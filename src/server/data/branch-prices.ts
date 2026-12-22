@@ -12,6 +12,7 @@ import {
   defaultEffectiveFrom,
   foldHomeRows,
   HOME_BRANCH_ID,
+  homeFollowers,
   homeOthers,
   homeReportRows,
   OPTION_MENU_ITEM_IDS,
@@ -32,9 +33,10 @@ import { addDays } from "@/lib/reminders";
 import type { SiteBranchPrice, SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor } from "@/lib/site-menu/slot";
 import { productAliases } from "@/lib/product-aliases";
-import { listBranches } from "@/server/branches";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
+import { listBranches, listBranchesTam } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
-import { satirGorunur } from "@/server/kapsam-kosulu";
+import { kapsamliKisiOf, satirGorunur } from "@/server/kapsam-kosulu";
 import { siteLinkSecret } from "@/server/site-link";
 import { loadPanelBranchItems, loadPanelBranchPriceHistory } from "@/server/menu/sale-items";
 import { loadProductAliases } from "@/server/data/product-aliases";
@@ -77,6 +79,11 @@ export interface BranchPriceItem {
    * › homeAhead). Sabitleme bu kalemi siteyle eşitlenene dek yazmaz
    */
   homeAhead?: boolean;
+  /**
+   * Yalnız Tuzla'da, şubelerle sınırlı yöneticide (docs/ROLLER.md): kalemin bütün boylarında tabanı onun olmayan bir şube de
+   * izliyor, fiyatı yazamaz ("Değiştir" ve "İptal" yok; sunucu yazarken yeniden denetler). Hangi şube olduğu istemciye gitmez
+   */
+  kilitli?: boolean;
 }
 
 export interface BranchPriceContext {
@@ -151,6 +158,13 @@ export async function loadBranchPrices(
   const t = now.getTime();
   const aliasesOf = opts.aliases ? await siteItemAliases(items) : new Map<string, string[]>();
   const home = branch.id === HOME_BRANCH_ID;
+  const kisi = home ? kapsamliKisiOf() : null;
+  // yönetici-kapsamı: tam-kutuk tabanı izleyen, onun olmayan şubeler: yalnız "yazılabilir mi" bilgisi çıkar
+  const disi = kisi ? (await listBranchesTam()).filter((b) => !yoneticiSubeyiGorur(kisi, b.id)) : [];
+  const kilitli = (i: SiteMenuItem) => {
+    const others = homeOthers(i, rows, disi);
+    return (i.priceMinorL > 0 ? (["M", "L"] as const) : (["M"] as const)).every((slot) => homeFollowers({ base: i, others, slots: [slot], at: t, next: i }).length > 0);
+  };
   const list = items
     .filter((i) => !OPTION_MENU_ITEM_IDS.includes(i.id))
     .map((i): BranchPriceItem => {
@@ -165,7 +179,7 @@ export async function loadBranchPrices(
         rows: own,
         aliases: aliasesOf.get(i.id),
         sold: siteSellsAt(i, branch.id),
-        ...(home ? { others: homeOthers(i, rows, branchList) } : { homeAhead: homeAhead(i, rowsOf(rows, i.id, HOME_BRANCH_ID), t) }),
+        ...(home ? { others: homeOthers(i, rows, branchList), ...(disi.length && kilitli(i) ? { kilitli: true } : {}) } : { homeAhead: homeAhead(i, rowsOf(rows, i.id, HOME_BRANCH_ID), t) }),
       };
     });
   return { ctx, branch, items: list };

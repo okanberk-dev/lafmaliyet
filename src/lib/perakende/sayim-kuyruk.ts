@@ -350,3 +350,15 @@ export function toplamlarEskiMi(ozet: { urun: number; bilinmeyen: number }, topl
   }
   return urun !== ozet.urun || bilinmeyen !== ozet.bilinmeyen;
 }
+
+/** Başka cihazın saydığı ürün sayılanlar listesine gelsin diye ekranın yeniden okunması en sık bu arayla (ilerleme her yanıtta sunucunun özetinden) */
+export const LISTE_YENILEME_MS = 30_000;
+const BEKLEYENLI_DONUS_MS = 2_000;
+
+/**
+ * Sayım ekranına dönünce yeniden okuma kaç ms sonra (0: hemen). Ürününü bekleyen okutma varken kişi büyük olasılıkla ürünü
+ * tanıtıp döndü: beklemez (sekmeler arası hızlı gidip gelme yine 2 saniyede bir okur)
+ */
+export function donusYenilemesi(gecen: number, bekleyenBarkodVar: boolean): number {
+  return Math.max(0, (bekleyenBarkodVar ? BEKLEYENLI_DONUS_MS : LISTE_YENILEME_MS) - Math.max(0, gecen));
+}

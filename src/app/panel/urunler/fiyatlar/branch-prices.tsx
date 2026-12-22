@@ -171,7 +171,7 @@ export function BranchPrices({
                               <li key={r.effectiveFrom} className="flex flex-wrap items-center gap-2 text-sm">
                                 <Badge tone="blue">{effectiveText(r.effectiveFrom)}</Badge>
                                 <span className="tabular">{rowText(r, i.base.L > 0)}</span>
-                                {canCancel ? (
+                                {canCancel && !i.kilitli ? (
                                   <Button size="sm" variant="ghost" onClick={() => cancel(i, r)} disabled={pending} aria-label={`${i.name} ${effectiveText(r.effectiveFrom)} fiyatını iptal et`}>
                                     İptal
                                   </Button>
@@ -185,11 +185,12 @@ export function BranchPrices({
                       </TD>
                       <TD className="text-right">
                         {/* Tuzla'nın satmadığı kalemde taban yalnız öteki şubelerin fiyatıdır: oradan değiştirilir */}
-                        {canWrite && (i.sold || !home) ? (
+                        {canWrite && (i.sold || !home) && !i.kilitli ? (
                           <Button size="sm" variant="secondary" onClick={() => setEditing(i)} className="pointer-coarse:h-11">
                             Değiştir
                           </Button>
                         ) : null}
+                        {i.sold && i.kilitli ? <span className="block text-xs text-ink-mute">Bütün şubelerin fiyatı; asıl yönetici değiştirir</span> : null}
                         {!i.sold ? (
                           <span className="block text-xs whitespace-nowrap text-ink-mute">
                             {home && i.others?.length ? `${locativeTR(branch.name)} satılmıyor; ${i.others.map((o) => o.name).join(", ")}'dan değiştirin` : `${locativeTR(branch.name)} satılmıyor`}

@@ -26,6 +26,8 @@ export interface InvoiceLinesResponse {
   source: "ubl" | "parasut" | null;
   /** E-faturaya bağlı ama belgesi henüz okunmadı */
   pending: boolean;
+  /** Kalemin bağlandığı ekranlar kişiye açık mı (şubelerle sınırlı yöneticide kapalı olabilir); değilse bağlantı çizilmez */
+  acik: { hammaddeler: boolean; parasut: boolean };
 }
 
 /** Faturadaki birimin net fiyatı (iskonto sonrası, KDV hariç); bedava kalemde 0 */

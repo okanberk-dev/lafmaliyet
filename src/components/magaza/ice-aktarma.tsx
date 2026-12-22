@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { eslesmeMetinleri } from "@/lib/perakende/eslesme-metin";
 import type {
   AktarmaDetayi,
   AktarmaDurumu,
@@ -418,6 +419,11 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
             <div role="status" className="flex flex-col gap-1 rounded-card bg-good-soft px-4 py-3 text-sm text-ink" data-ice-sonuc="">
               <span className="font-semibold">{m.sonucBaslik}</span>
               <span>{m.sonuc(sayi(s.yeni), sayi(s.guncel), sayi(s.arsivden))}</span>
+              {eslesmeMetinleri(s.eslesme, dil, "aktarma").map((x) => (
+                <span key={x} className="[overflow-wrap:anywhere]" data-eslesme="">
+                  {x}
+                </span>
+              ))}
             </div>
           ) : gorunum.durum === "geri_alindi" ? (
             <div role="status" className="flex flex-col gap-1 rounded-card bg-sunken px-4 py-3 text-sm text-ink" data-ice-geri-alindi="">

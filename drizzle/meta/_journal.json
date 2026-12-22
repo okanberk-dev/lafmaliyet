@@ -1058,6 +1058,13 @@
       "when": 1797934843826,
       "tag": "0150_bildirim_yalniz_sube",
       "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1797936942658,
+      "tag": "0151_bekleyen_barkod",
+      "breakpoints": true
     }
   ]
 }

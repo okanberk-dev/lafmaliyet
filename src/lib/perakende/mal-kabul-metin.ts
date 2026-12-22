@@ -108,6 +108,8 @@ export interface FisMetinleri {
   ozet: (urun: number, adet: number) => string;
   engelBaslik: string;
   engel: (e: TamamlamaEngeli) => string;
+  /** Okutma ekranı kaç okutma olduğunu bilmez, katalogda olmayan kaç farklı barkod kaldığını söyler */
+  engelBarkod: (barkod: number) => string;
   arsivde: string;
   yetkiliTamamlar: string;
   onayBekliyorNotu: string;
@@ -346,7 +348,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     nitelik: "Nitelik",
     adet: "Adet",
     bilinmeyenler: "Bilinmeyen barkodlar",
-    bilinmeyenAciklama: "Katalogda olmayan barkodlar stoğa giremez: ürünü kataloğa ekleyip yeniden okutun ya da okutmayı geri alın.",
+    bilinmeyenAciklama: "Katalogda olmayan barkodlar stoğa giremez. Belge açıkken ürünü kataloğa ekleyin ya da barkodunu tanıtın: okutma kendiliğinden eşleşir, yeniden okutmak gerekmez. Kapanmış belge değişmez.",
     okutma: (n) => `${tr(n)} okutma`,
     uygulanmayanlar: "Kasanın uygulamadığı satırlar",
     dahaFazla: (n) => `ve ${tr(n)} ürün daha`,
@@ -357,10 +359,11 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     ozet: (u, a) => `${tr(u)} ürün, toplam ${tr(a)} adet`,
     engelBaslik: "Tamamlanamaz",
     arsivde: "Arşivde: Tamamla'yı durdurur",
+    engelBarkod: (n) => `${tr(n)} barkod katalogda yok: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutması kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`,
     engel: (e) => {
       switch (e.kod) {
         case "bilinmeyen":
-          return `${tr(e.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyip yeniden okutun ya da okutmayı geri alın`;
+          return `${tr(e.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`;
         case "bos":
           return "Henüz okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin";
         case "cok_satir":
@@ -390,7 +393,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
         case "belge_degisti":
           return "Belge değişti, yeniden yükleyin";
         case "bilinmeyen":
-          return `${tr(h.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyip yeniden okutun ya da okutmayı geri alın`;
+          return `${tr(h.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`;
         case "arsiv":
           return `Arşivdeki ürün var (${h.ad}): ürünü arşivden geri alın ya da okutmayı geri alın`;
         case "bos":
@@ -635,7 +638,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     nitelik: "Details",
     adet: "Qty",
     bilinmeyenler: "Unknown barcodes",
-    bilinmeyenAciklama: "Barcodes that aren't in the catalogue can't go into stock: add the product to the catalogue and scan it again, or undo the scan.",
+    bilinmeyenAciklama: "Barcodes that aren't in the catalogue can't go into stock. While the document is open, add the product to the catalogue or give it this barcode: the scan is matched automatically, no need to scan again. A closed document doesn't change.",
     okutma: (n) => cogul(n, "scan", "scans"),
     uygulanmayanlar: "Lines the till didn't apply",
     dahaFazla: (n) => `and ${cogul(n, "more product", "more products")}`,
@@ -646,10 +649,11 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     ozet: (u, a) => `${cogul(u, "product", "products")}, ${cogul(a, "unit", "units")} in total`,
     engelBaslik: "Can't be completed",
     arsivde: "Archived: blocks Complete",
+    engelBarkod: (n) => `${cogul(n, "barcode isn't", "barcodes aren't")} in the catalogue: add the product or give it the barcode and its scans are matched automatically; undo them if scanned by mistake or the product isn't sold by the piece (metre, kilo)`,
     engel: (e) => {
       switch (e.kod) {
         case "bilinmeyen":
-          return `${cogul(e.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product to the catalogue and scan again, or undo the scan`;
+          return `${cogul(e.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product or give it this barcode and the scan is matched automatically; undo it if it was scanned by mistake or the product isn't sold by the piece (metre, kilo)`;
         case "bos":
           return "Nothing has been scanned yet: scan first, or cancel the document";
         case "cok_satir":
@@ -680,7 +684,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
         case "belge_degisti":
           return "The document has changed: reload the page";
         case "bilinmeyen":
-          return `${cogul(h.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product to the catalogue and scan again, or undo the scan`;
+          return `${cogul(h.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product or give it this barcode and the scan is matched automatically; undo it if it was scanned by mistake or the product isn't sold by the piece (metre, kilo)`;
         case "arsiv":
           return `An archived product is included (${h.ad}): restore it from the archive or undo the scan`;
         case "bos":

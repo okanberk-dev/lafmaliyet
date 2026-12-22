@@ -64,7 +64,7 @@ export function tamamlamaEngelleri(g: { bilinmeyen: number; satirlar: readonly T
 export function tamamlamaEngeliMetni(e: TamamlamaEngeli): string {
   switch (e.kod) {
     case "bilinmeyen":
-      return `Belgede bilinmeyen barkodlu okutma var (${e.sayi}): ürünü kataloğa ekleyip yeniden okutun ya da okutmayı geri alın`;
+      return `Belgede bilinmeyen barkodlu okutma var (${e.sayi}): ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`;
     case "bos":
       return "Belgede okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin";
     case "cok_satir":

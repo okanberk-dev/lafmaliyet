@@ -32,7 +32,7 @@ import {
   type UpcomingItem,
 } from "@/lib/reminders";
 import { METHOD_LABEL, type CariMethod } from "@/lib/cari/balance";
-import { ANA_GRUP_ADI, digestItemInGroup, digestPreviewGroup, emailKey, hasFirmDigestGroup, recipientRefusal, type DigestGroup } from "@/lib/notify-recipients";
+import { adresReddi, ANA_GRUP_ADI, digestItemInGroup, digestPreviewGroup, emailKey, hasFirmDigestGroup, recipientRefusal, type DigestGroup } from "@/lib/notify-recipients";
 import { digestItemBranch } from "@/lib/upcoming-scope";
 import { pastMonthLogSuffix, type MonthEffect } from "@/lib/cari/months";
 import { reminderUnchanged } from "@/lib/recent-paid";
@@ -640,11 +640,8 @@ async function refuseBlocked(email: string, branchIds: readonly string[]) {
   // yönetici-kapsamı: tam-kutuk e-postanın grubu bütün kasalardan kurulur; ad gösterilmez
   const hedef = adresHedefi(branchIds, await listBranchesTam());
   const reason = (await blockedAccounts(getDb(), [email], hedef)).get(emailKey(email));
-  if (reason) throw new UserError(kapsamliKisiOf() ? ADRES_REDDI(email) : recipientRefusal("digest", { email, reason }));
+  if (reason) throw new UserError(kapsamliKisiOf() ? adresReddi(email) : recipientRefusal("digest", { email, reason }));
 }
-
-/** Şubelerle sınırlı yöneticinin yazamadığı adres: başka şubenin adresi ya da hesabı olduğu söylenmez */
-const ADRES_REDDI = (email: string) => `${email} bu listeye eklenemiyor. Gerekirse asıl yöneticiye başvurun.`;
 
 /**
  * Kimliğiyle açılan bildirim adresi, yazmadan önce. Şubelerle sınırlı yönetici (docs/ROLLER.md) yalnız bütün şubeleri onun olan
@@ -690,7 +687,7 @@ export async function addRecipient(email: string, name: string | null) {
     const [dup] = await db.select({ id: s.notificationRecipients.id, branchIds: s.notificationRecipients.branchIds }).from(s.notificationRecipients).where(eq(s.notificationRecipients.email, e)).limit(1);
     if (dup) {
       const gorur = dup.branchIds.length > 0 ? dup.branchIds.every((b) => yoneticiSubeyiGorur(me, b)) : !kapsamliMi(me);
-      throw new UserError(gorur ? `${e} zaten listede` : ADRES_REDDI(e));
+      throw new UserError(gorur ? `${e} zaten listede` : adresReddi(e));
     }
     const branchIds = await yeniAdresSubeleri(e, me);
     // Sabah e-postasında ödemeler, fatura tutarları ve maliyet var: personel hesabının adresi alıcı olamaz, pasif hesaba

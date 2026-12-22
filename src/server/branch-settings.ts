@@ -5,12 +5,12 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { sortBranches, type BranchRow } from "@/lib/branches";
 import { branchSettingGroup, groupReadIds, legacyOwnerId, plainFields, type BranchSettingGroup } from "@/lib/branch-settings/groups";
 import { settingCloseError, settingLinkError, settingMode, settingSource, type SettingLink, type SettingMode } from "@/lib/branch-settings/rules";
-import { OBUR_SUBE } from "@/lib/yonetici-kapsami";
+import { OBUR_SUBE, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { UserError } from "@/server/actions/util";
 import { currentVia } from "@/server/activity-via";
 import { kutukPaylasiliyor, listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
-import { gorunenSubeAdi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
+import { genelYazimKapisi, gorunenSubeAdi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { open, seal } from "@/server/secret-box";
 
 /*
@@ -227,7 +227,8 @@ export async function logSetting(tx: Tx, me: { id?: number; name: string }, acti
 /**
  * Şubenin kendi değerini yazar (verilmeyen alan eskisi kalır; gizli alan: metin şifrelenir, null silinir, verilmezse
  * kalır). Şube başka şubenin ayarını kullanıyorsa yazmaz: önce "aynı" kapatılır (eski sekmeden gelen kayıt bağlı şubenin
- * değerini sessizce ayırmasın).
+ * değerini sessizce ayırmasın). Bu şubenin ayarını kullanan bir şube, şubelerle sınırlı yöneticinin değilse de yazmaz: değer
+ * o şubede de değişirdi (docs/ROLLER.md › Şubelerle sınırlı yönetici).
  */
 export async function putBranchSetting<T extends Record<string, unknown>>(
   tx: Tx,
@@ -245,6 +246,8 @@ export async function putBranchSetting<T extends Record<string, unknown>>(
     if (to === OBUR_SUBE) throw new UserError(`Bu şube ${group.label.toLocaleLowerCase("tr-TR")} için başka bir şubenin ayarını kullanıyor; ayrı ayar için önce “Diğer şubeyle aynı”yı kapatın`);
     throw new UserError(`Bu şube ${group.label.toLocaleLowerCase("tr-TR")} için ${to} şubesinin ayarını kullanıyor; ayrı ayar için önce “${to} ile aynı”yı kapatın`);
   }
+  const kisi = kapsamliKisiOf();
+  if (kisi && ayariOkuyanlar(group, branchId, rows, branches).some((b) => !yoneticiSubeyiGorur(kisi, b.id))) genelYazimKapisi();
   const current = await resolveWith(tx, group, branchId, rows, branches);
   const sealed = { ...(asObject(rows.find((r) => r.branchId === branchId)?.secrets) as Record<string, string>) };
   const plain: Record<string, unknown> = plainFields(group, current.value);
@@ -260,6 +263,12 @@ export async function putBranchSetting<T extends Record<string, unknown>>(
   const value = group.read({ ...plain }, process.env);
   await writeRow(tx, group, branchId, { value: plainFields(group, value), secrets: Object.keys(sealed).length ? sealed : null, sameAs: null }, by);
   return value;
+}
+
+/** Değeri bu şubeden okunan öbür açık şubeler: bağlı olanlar ve hedefi geçersiz kalıp varsayılan şubeye düşenler */
+function ayariOkuyanlar(group: BranchSettingGroup, branchId: string, rows: readonly Row[], branches: readonly BranchRow[]): BranchRow[] {
+  if (!group.linkable) return [];
+  return branches.filter((b) => b.id !== branchId && b.kind === "fiziksel" && b.active && settingSource(group, b.id, rows, branches).from === branchId);
 }
 
 /** Nesne prototipine dokunan anahtarlar: hiçbir alanın adı olamaz */

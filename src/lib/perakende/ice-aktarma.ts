@@ -25,6 +25,7 @@ import {
   vergiKoduHatasi,
   type SatisBirimi,
 } from "./katalog";
+import type { EslesmeSonucu } from "./stok-belgesi";
 import { kraAlanlariVar, magazaVergisi } from "./vergi";
 import {
   hucreMetni,
@@ -827,6 +828,8 @@ export interface IceSayilar {
   uyariKodlari: Partial<Record<string, number>>;
   /** Geri almanın sayıları (geri alınınca) */
   geri?: { geriDonen: number; arsivlenen: number; atlanan: number };
+  /** Uygulamada bekleyen okutmaların sonucu (docs/MAGAZA-STOK.md › Bekleyen barkod); yoksa anahtar yok */
+  eslesme?: EslesmeSonucu;
 }
 
 /** Değişiklik satırı (ekranda ilk 50, raporda hepsi): ekle'de `alanlar` boş */

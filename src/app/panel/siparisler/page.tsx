@@ -14,7 +14,7 @@ import { featureBranches, featureInScope, siparisSubeleri, siteScopeVisible } fr
 import { siteWideBadge } from "@/lib/branch-view";
 import { tillBranches } from "@/lib/branches";
 import { adminActor } from "@/lib/roles";
-import { isletmeDuzeyi } from "@/lib/yonetici-kapsami";
+import { acikAdres, isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
 import { loadSoldOut } from "@/server/data/menu-status";
@@ -123,7 +123,9 @@ async function SiparislerContent() {
   // Site siparişin, çağrının ve Tükendi'nin şubesini göndermiyor (şube ayrımı parça 6; sözleşme): tek şube seçiliyken
   // kartlar "Bütün şubeler" rozetiyle (site değişene kadar)
   const siteWide = siteWideBadge(view.scope, view.branches.filter((b) => b.active).length);
-  const recipes = Object.fromEntries(linked.filter((p) => p.siteMenuId && p.siteMenuSlot).map((p) => [`${p.siteMenuId}|${p.siteMenuSlot}`, p.name]));
+  // Reçete defteri şubelerle sınırlı yöneticiye kapalıysa satırlarda reçete bağlantısı da yok (öbür hesaplarda bugünkü gibi)
+  const receteAcik = !kapsamliMi(user) || acikAdres(user, "/panel/receteler") !== null;
+  const recipes = Object.fromEntries((receteAcik ? linked : []).filter((p) => p.siteMenuId && p.siteMenuSlot).map((p) => [`${p.siteMenuId}|${p.siteMenuSlot}`, p.name]));
   return (
     <>
       <SiparislerHeader role={user.role} refresh={<OrdersRefreshButton role={user.role} configured={configured} />} />

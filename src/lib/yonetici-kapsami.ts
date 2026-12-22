@@ -28,6 +28,7 @@ import {
   parseBranchScope,
   silinmis,
   sortBranches,
+  tillBranches,
   tumuMu,
   type BranchRow,
   type BranchScope,
@@ -690,6 +691,12 @@ export function acikAdres(user: KapsamKisisi, href: string): string | null {
   return href;
 }
 
+/** Satırların götürdüğü ekranlardan kişiye kapalı olanların adresleri: istemci o satırı bağlantısız çizer. Kapsamsız hesapta boş */
+export function kapaliAdresler(user: KapsamKisisi, satirlar: readonly { href: string }[]): string[] {
+  if (!kapsamliMi(user)) return [];
+  return [...new Set(satirlar.map((x) => x.href))].filter((href) => acikAdres(user, href) === null);
+}
+
 // ---------------------------------------------------------------- Küme belirteci
 
 // Belirtecin kendisi (kume:…) şube kurallarının dosyasında: seçim ve metin kuralları da onu tanır (src/lib/branches.ts)
@@ -746,6 +753,15 @@ export function kapsamliSubeSecimi(raw: unknown, k: KapsamKisisi, kutuk: readonl
 export function kapsamVarsayilani(k: KapsamKisisi, kutuk: readonly KutukSatiri[]): string {
   if (!kapsamliMi(k)) return DEFAULT_BRANCH_ID;
   return acikKapsamSubeleri(k.subeKapsami!, kutuk)[0]?.id ?? KUME_ONEKI;
+}
+
+/**
+ * Görünümün çalışma takviminin şubesi: "Tümü"de ve online kanalda varsayılan şubenin takvimi okunur. Sınırlı yöneticide
+ * varsayılan şube onun değilse şubelerinin ilk açık fiziksel şubesininki
+ */
+export function kapsamTakvimSubesi(k: KapsamKisisi, scope: BranchScope, branches: readonly BranchRow[]): BranchScope {
+  if (yoneticiSubeyiGorur(k, DEFAULT_BRANCH_ID) || branches.some((b) => b.id === scope && b.kind === "fiziksel")) return scope;
+  return tillBranches(branches).find((b) => yoneticiSubeyiGorur(k, b.id))?.id ?? scope;
 }
 
 // ---------------------------------------------------------------- Konsol seçimi

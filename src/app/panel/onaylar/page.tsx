@@ -16,7 +16,7 @@ import { num } from "@/lib/format";
 import { isUnpriced } from "@/lib/count-item";
 import { defaultNewProductBranches } from "@/lib/menu/branches";
 import { estimateNames, negativeQtyIssue, proposalGroupKey, qtyLabel, sameRecipe, type RecipeSnapshot } from "@/lib/recipe-change";
-import { isletmeDuzeyi } from "@/lib/yonetici-kapsami";
+import { acikAdres, isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -76,8 +76,13 @@ const RECETE_DEFTERI = (
   </ButtonLink>
 );
 
-/** Başlığın "Reçete defteri" düğmesi: Onaylar ve Reçete defteri seçili şubenin tipinde ve para biriminde açıksa */
+/**
+ * Başlığın "Reçete defteri" düğmesi: Onaylar ve Reçete defteri seçili şubenin tipinde ve para biriminde ve kişiye (şubelerle
+ * sınırlı yönetici, docs/ROLLER.md) açıksa
+ */
 async function ReceteDefteriDugmesi() {
+  const me = await requireCan("onay", "sube");
+  if (kapsamliMi(me) && acikAdres(me, "/panel/receteler") === null) return null;
   const [onaylar, receteler] = await Promise.all([ekranKapaliHatasi("/panel/onaylar"), ekranKapaliHatasi("/panel/receteler")]);
   return onaylar || receteler ? null : RECETE_DEFTERI;
 }

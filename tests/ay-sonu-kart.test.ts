@@ -166,6 +166,9 @@ test("kart: muhasebeci açamayacağı ekrana bağlantı görmez; kişi adı ve k
     assert.ok(admin.includes(attr), `yönetici: ${href}`);
     assert.equal(acc.includes(attr), openableHref("accountant", href) !== null, `muhasebeci: ${href}`);
   }
+  // Şubelerle sınırlı yönetici: sayfanın verdiği `acik` (acikAdres) rolün yerine geçer; uyarı kalır, bağlantısı çizilmez
+  const sinirli = renderToStaticMarkup(createElement(AySonuCard, { data: a, role: "admin", place: "gelir-gider", acik: (href) => (href.startsWith("/panel/vardiya") ? null : href) }));
+  assert.ok(sinirli.includes('href="/panel/kasa?gun=2026-11-18"') && !sinirli.includes('href="/panel/vardiya'), "kapalı ekranın bağlantısı yok");
   for (const html of [admin, acc]) {
     for (const s of ["Zerrin", "Uydurmaoğlu", "Kemal", "Örnekçi", "31.111", "1.777"]) assert.ok(!html.includes(s), `${s} kartta`);
     assert.doesNotMatch(html, /Hedef kâr/, "hedef kâr bu adımda yok");

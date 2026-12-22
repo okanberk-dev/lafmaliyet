@@ -318,4 +318,57 @@ describe("Yöneticinin şube kapsamı: konsoldan yazım", { skip: !SERVER_URL &&
     assert.deepEqual(rows.find((u) => u.id === w.id)?.subeKimlikleri, ["kenya"]);
     assert.equal(rows.find((u) => u.id === ids.ana)?.subeKimlikleri, null);
   });
+
+  test("bildirim adresi hesabından ayrılınca: şubelerinden fazlasına yazılı adres aynı işlemde kapanır, kendi şubelerininki açık kalır; ikisi de söylenir", async () => {
+    const { activeDigestEmails } = await import("../src/server/notify/recipients");
+    const satir = async (email: string) => (await db.select().from(s.notificationRecipients).where(eq(s.notificationRecipients.email, email)))[0];
+    const yaz = async (email: string, branchIds: string[]) => {
+      await db.delete(s.notificationRecipients);
+      await db.insert(s.notificationRecipients).values({ email, branchIds, active: true });
+    };
+    const notu = (r: { ok: boolean; data?: unknown; error?: string }) => {
+      assert.ok(r.ok, r.error);
+      return (r.data as { notice?: string | null }).notice ?? "";
+    };
+    const ac = async (email: string) => {
+      const r = await settings.createUser(davet(email, sec("tuzla")), PW);
+      return { id: (await byEmail(email)).id, not: notu(r) };
+    };
+    try {
+      // Silme
+      for (const [branchIds, acik] of [[[], false], [["tuzla", "marina"], false], [["tuzla"], true]] as [string[], boolean][]) {
+        const email = `silinen${branchIds.length}@ornek.com`;
+        await yaz(email, branchIds);
+        const u = await ac(email);
+        if (acik) assert.equal(u.not, "", "yalnız kendi şubesinin adresi: uyarı yok");
+        else assert.match(u.not, /şubelerle sınırlı yöneticiye bu e-posta gitmez/, "hesap açılırken söylenir");
+        await konsol();
+        const not = notu(await settings.deleteUser(u.id, PW));
+        const r = await satir(email);
+        assert.deepEqual([r.active, r.branchOnly], [acik, acik], email + branchIds.join());
+        assert.match(not, acik ? /bu adrese e-posta gider/ : /kapatıldı/);
+        if (!acik) assert.doesNotMatch(not, /e-posta gider/);
+        assert.deepEqual(await activeDigestEmails(), [], "firmanın e-postasını almaz");
+      }
+      // Giriş e-postası değişince
+      await yaz(BASE.n.email, []);
+      const kaydet = async (email: string) => {
+        await konsol();
+        const g = await seen("n");
+        return notu(await settings.saveUser({ id: ids.n, name: g.name, email, role: "admin", active: true, branchId: null, seen: g }, PW));
+      };
+      assert.match(await kaydet(BASE.n.email), /şubelerle sınırlı yöneticiye bu e-posta gitmez/, "değişmeden kaydedilince de söylenir");
+      assert.equal((await satir(BASE.n.email)).active, true);
+      assert.match(await kaydet("yeni-n@ornek.com"), /eski adresi n@ornek\.com.*kapatıldı/);
+      assert.equal((await satir(BASE.n.email)).active, false);
+      // Bütün şubeleri gören yöneticide değişmez
+      await yaz(BASE.genel.email, []);
+      await konsol();
+      const g = await seen("genel");
+      assert.equal(notu(await settings.saveUser({ id: ids.genel, name: g.name, email: "yeni-genel@ornek.com", role: "admin", active: true, branchId: null, seen: g }, PW)), "");
+      assert.equal((await satir(BASE.genel.email)).active, true);
+    } finally {
+      await db.delete(s.notificationRecipients);
+    }
+  });
 });

@@ -3,7 +3,7 @@ import "server-only";
 import { and, arrayContained, arrayContains, arrayOverlaps, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 
 import { isAnaAdmin } from "@/lib/asil-yonetici";
-import { aliciRetNedeni, digestGroups, emailKey, splitByBlocked, type AliciHedefi, type AliciHesabi, type BlockReason, type DigestGroup, type DroppedRecipient, type RecipientList } from "@/lib/notify-recipients";
+import { aliciRetNedeni, digestGroups, emailKey, RECIPIENT_LISTS, splitByBlocked, type AliciHedefi, type AliciHesabi, type BlockReason, type DigestGroup, type DroppedRecipient, type RecipientList } from "@/lib/notify-recipients";
 import { CASH_REPORT_GROUP } from "@/lib/branch-settings/groups";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, isKume, kumeIdleri, tillBranches } from "@/lib/branches";
 import { kapsamKiskaci, kapsamliHesapMi, kapsamliMi, oturumKapsami, type KapsamKisisi } from "@/lib/yonetici-kapsami";
@@ -82,6 +82,34 @@ export async function sendableRecipients(db: Reader, emails: readonly string[], 
 /** Şubelerle sınırlı yöneticinin bu listedeki adresleri: emailKey → kapsamı (sabah özetinin grupları, adres eklemek) */
 export async function sinirliAdresler(db: Reader, emails: readonly string[]): Promise<Map<string, KapsamKisisi>> {
   return new Map([...(await aliciHesaplari(db, emails))].flatMap(([k, h]) => (h.kapsam ? [[k, h.kapsam] as const] : [])));
+}
+
+/**
+ * Şubelerle sınırlı yöneticinin adresi hesabından ayrılıyor (hesap siliniyor ya da giriş e-postası değişiyor; docs/BILDIRIMLER.md):
+ * gönderim adresi artık hesaba bakarak süzemez. Yazımla aynı işlemde ve hesaptan ÖNCE çağrılır: onun şubelerinden fazlasına
+ * yazılı bildirim adresi (şubesiz ya da başka şubeli) kapatılır, işletme geneli onun değilse kendi şubelerinin adresi yalnız
+ * o şubelerin e-postasını almaya devam eder (`branch_only`). `sinirli`: adres sınırlı bir yöneticinindi; `kapandi`: satır kapatıldı
+ */
+export async function sinirliAdresiKapat(tx: Exclude<Reader, DB>, email: string): Promise<{ sinirli: boolean; kapandi: boolean }> {
+  const kisi = (await sinirliAdresler(tx, [email])).get(emailKey(email));
+  if (!kisi) return { sinirli: false, kapandi: false };
+  const adres = s.notificationRecipients;
+  const satirlar = await tx.select({ id: adres.id, active: adres.active, branchIds: adres.branchIds }).from(adres).where(eq(sql`lower(${adres.email})`, emailKey(email))).for("update");
+  let kapandi = false;
+  for (const r of satirlar) {
+    if (!r.branchIds.length || r.branchIds.some((id) => !kisi.subeKapsami!.includes(id))) {
+      if (!r.active) continue;
+      await tx.update(adres).set({ active: false }).where(eq(adres.id, r.id));
+      kapandi = true;
+    } else if (!kisi.anaIsletme) await tx.update(adres).set({ branchOnly: true }).where(eq(adres.id, r.id));
+  }
+  return { sinirli: true, kapandi };
+}
+
+/** Şubelerle sınırlı yöneticinin adresinin, şubelerinden fazlasını taşıdığı için e-posta almadığı listeler (açık olanlar) */
+export async function kapsamDisiListeler(email: string): Promise<RecipientList[]> {
+  const dusen = await blockedRecipientsNow();
+  return RECIPIENT_LISTS.filter((l) => dusen[l].some((d) => d.reason === "kapsamli" && emailKey(d.email) === emailKey(email)));
 }
 
 /**

@@ -164,7 +164,7 @@ test("ayda açık gün Ayarlar'ın formunda değil, şube başına; eski sekmeni
   const settings = read("src/server/actions/settings.ts");
   assert.doesNotMatch(settings, /^\s*acikGun:/m, "saveSettings acikGun yazmaz");
   const dataset = read("src/server/data/dataset.ts");
-  assert.match(dataset, /resolveBranchSetting\(CALENDAR_GROUP, scope, db\)/, "veri kümesi seçili şubenin takvimi");
+  assert.match(dataset, /resolveBranchSetting\(CALENDAR_GROUP, takvimSubesi\(scope, branches\), db\)/, "veri kümesi seçili şubenin takvimi");
   assert.match(dataset, /acikGun: calendar\.value\.openDays/);
 });
 
@@ -280,7 +280,7 @@ test("kaynak: zil ve Bugün kasa raporu saatini şubeden, akşam fişini şubeni
   assert.match(bell, /body: eveningText\(asilpos, evening\.deviceOf\(till\), beko\)/);
   assert.match(bell, /body: eveningText\(asilpos, evening\.deviceOf\(b\.id\), asilpos && bekos\.has\(b\.id\)\)/);
   const today = read("src/server/data/today.ts");
-  assert.match(today, /resolveBranchSetting\(CALENDAR_GROUP, karaokeScope\)\.then\(\(r\) => r\.value\.eveningHour\)/);
+  assert.match(today, /resolveBranchSetting\(CALENDAR_GROUP, takvimSubesi\(karaokeScope, featureRows\)\)\.then\(\(r\) => r\.value\.eveningHour\)/);
   assert.match(read("src/app/panel/bugun/logic.ts"), /const c = dayContext\(f\.now, f\.eveningHour\);/);
   // "Tümü"de kasa satırları her kasanın kendi saatiyle (zil gibi)
   assert.match(today, /resolveForTills\(CALENDAR_GROUP\)/);

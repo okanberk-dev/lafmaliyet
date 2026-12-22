@@ -42,6 +42,8 @@ export function PosChecklist(
     kasa?: KasaName;
     branchId?: string;
     branchName?: string | null;
+    /** Site menüsü ekranı kişiye açık mı (şubelerle sınırlı yöneticide kapalı olabilir): değilse adı bağlantısız */
+    siteAcik?: boolean;
   },
 ) {
   const { items } = props;
@@ -163,9 +165,13 @@ export function PosChecklist(
                   <>
                     AsilPOS siteye bağlı ürünlerin fiyatını siteden kendisi alır; burada yalnız siteye bağlı olmayan ve fiyatı AsilPOS başladıktan sonra değişen
                     ürünler çıkar. AsilPOS ürünü siteden alıyorsa (orada fiyatı değiştirilemez){" "}
-                    <Link href="/panel/urunler/site" className="font-medium text-ink underline underline-offset-2">
-                      Ürünler › Site menüsü
-                    </Link>
+                    {props.siteAcik === false ? (
+                      "Ürünler › Site menüsü"
+                    ) : (
+                      <Link href="/panel/urunler/site" className="font-medium text-ink underline underline-offset-2">
+                        Ürünler › Site menüsü
+                      </Link>
+                    )}
                     &apos;nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS&apos;ta yerel ürünse orada elle değiştirip işaretleyin. AsilPOS&apos;ta fiyatı
                     yönetici değiştirir, personele bu iş düşmez.
                   </>

@@ -22,12 +22,13 @@ import {
 import { yabanciMenuSubesiHatasi } from "@/lib/menu/branches";
 import { nothingToUndoText, undoPlan } from "@/lib/prices/history";
 import { fromMinor, toMinor } from "@/lib/site-menu/slot";
+import { kapsamliMi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
 import { loadBatch } from "@/server/data/prices";
-import { listBranches } from "@/server/branches";
+import { listBranches, listBranchesTam } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
-import { kapsamYazimKapisi } from "@/server/kapsam-kosulu";
+import { genelYazimKapisi, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { applyPriceBatch, CHANGED_ERROR, type BatchResult } from "@/server/prices/batch";
 import { applyBranchPriceBatch, cancelBranchPrice, writeBranchPrice } from "@/server/prices/branch-write";
@@ -132,12 +133,11 @@ async function branchOf(id: string, opts: { home?: boolean } = {}): Promise<{ id
 }
 
 /**
- * Şubelerle sınırlı yönetici (docs/ROLLER.md): fiyatın şubesi onun şubelerinden. Ana şubenin fiyatı tabandır, kendi fiyatı olmayan öbür
- * şubeleri de değiştirir: yalnız bütün Türk lirası şubeleri onunsa yazılır
+ * Şubelerle sınırlı yönetici (docs/ROLLER.md): ana şubenin fiyatı tabandır, kendi fiyatı olmayan öbür şubeleri de değiştirir. Etkilenen
+ * şubelerin hepsi onun değilse yazılmaz (kasanın Uzaktan ucuyla aynı kural, uzaktan-fiyat.ts › kapsamDisiIzleyen)
  */
-function fiyatSubesiKapisi(me: CurrentUser, branch: string): void {
-  kapsamYazimKapisi(branch, me);
-  if (branch === HOME_BRANCH_ID) kapsamYazimKapisi(null, me);
+function izleyenKapisi(me: CurrentUser, izleyenler: readonly { id: string }[]): void {
+  if (izleyenler.some((f) => !yoneticiSubeyiGorur(me, f.id))) genelYazimKapisi(me);
 }
 
 /**
@@ -158,20 +158,36 @@ const serverNow = () => new Date(Math.floor(Date.now() / 1000) * 1000).toISOStri
  * (kasanın Uzaktan ucuyla aynı kural, src/lib/prices/branch.ts › homeFollowers). Etkilenen şube varken `confirmed`
  * yoksa reddedilir (istemciye güvenilmez; pencere şubeleri adıyla gösterip onay ister)
  */
-async function checkHomeWrite(input: { siteMenuId: string; homeName: string; set: { M?: number; L?: number }; at: number; immediate: boolean; confirmed: boolean }): Promise<void> {
-  const [snapshot, prices, branches] = await Promise.all([readSiteSnapshot(), readBranchPrices(), listBranches()]);
+async function checkHomeWrite(me: CurrentUser, input: { siteMenuId: string; homeName: string; set: { M?: number; L?: number }; at: number; immediate: boolean; confirmed: boolean }): Promise<void> {
+  // yönetici-kapsamı: tam-kutuk tabanı izleyen bütün şubeler; onun olmayanın adı metne girmez
+  const [snapshot, prices, branches] = await Promise.all([readSiteSnapshot(), readBranchPrices(), listBranchesTam()]);
   const item = snapshot.items.find((i) => i.id === input.siteMenuId);
   if (!item) throw new UserError("Kalem sitenin son listesinde yok; Siteyle eşitleyip tekrar deneyin.");
   const others = homeOthers(item, prices.rows, branches);
   if (!siteSellsAt(item, HOME_BRANCH_ID)) {
-    const sellers = others.map((b) => b.name).join(", ");
+    const sellers = others.filter((b) => yoneticiSubeyiGorur(me, b.id)).map((b) => b.name).join(", ");
     throw new UserError(`${input.homeName} bu ürünü satmıyor; fiyatı ${sellers ? `${sellers} şubesinden` : "satan şubeden"} değiştirin.`);
   }
   const current = input.immediate ? { priceMinor: item.priceMinor, priceMinorL: item.priceMinorL } : branchPriceAt(item, rowsOf(prices.rows, item.id, HOME_BRANCH_ID), input.at);
   const slots = homeChangedSlots(current, input.set);
   const next = { priceMinor: input.set.M !== undefined ? toMinor(input.set.M) : current.priceMinor, priceMinorL: input.set.L !== undefined ? toMinor(input.set.L) : current.priceMinorL };
   const followers = homeFollowers({ base: item, others, slots, at: input.at, next });
+  izleyenKapisi(me, followers);
   if (followers.length && !input.confirmed) throw new UserError(homeFollowersText(followers, input.homeName));
+}
+
+/** Tuzla'nın bekleyen satırının iptalinden önce: satırın anında tabanı değişecek şubelerin hepsi sınırlı yöneticinin olmalı */
+async function checkHomeCancel(me: CurrentUser, input: { siteMenuId: string; at: number }): Promise<void> {
+  if (!kapsamliMi(me)) return;
+  // yönetici-kapsamı: tam-kutuk tabanı izleyen bütün şubeler; ad gösterilmez
+  const [snapshot, prices, branches] = await Promise.all([readSiteSnapshot(), readBranchPrices(), listBranchesTam()]);
+  const item = snapshot.items.find((i) => i.id === input.siteMenuId);
+  if (!item) throw new UserError("Kalem sitenin son listesinde yok; Siteyle eşitleyip tekrar deneyin.");
+  const rows = rowsOf(prices.rows, item.id, HOME_BRANCH_ID);
+  const ile = branchPriceAt(item, rows, input.at);
+  const olmadan = branchPriceAt(item, rows.filter((r) => Date.parse(r.effectiveFrom) !== input.at), input.at);
+  const slots = homeChangedSlots(olmadan, { M: fromMinor(ile.priceMinor), L: fromMinor(ile.priceMinorL) });
+  izleyenKapisi(me, homeFollowers({ base: item, others: homeOthers(item, prices.rows, branches), slots, at: input.at, next: olmadan }));
 }
 
 /**
@@ -244,7 +260,7 @@ export async function setBranchPrice(input: z.input<typeof branchSetSchema>) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const data = branchSetSchema.parse(input);
-    fiyatSubesiKapisi(me, data.branch);
+    kapsamYazimKapisi(data.branch, me);
     const branch = await branchOf(data.branch, { home: true });
     // Şube fiyatı şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts); ekran kapısından bağımsız
     // olarak menünün fiyatı ana para biriminde: yabancı para birimli şubeye şube fiyatı yazılmaz (P10c)
@@ -255,7 +271,7 @@ export async function setBranchPrice(input: z.input<typeof branchSetSchema>) {
     const expectFrom = data.expectFrom ?? {};
     if (branch.id === HOME_BRANCH_ID) {
       if ("base" in set) throw new UserError("Tuzla'nın fiyatı tabanın kendisidir; tabana dönülmez, yeni fiyat yazın");
-      await checkHomeWrite({ siteMenuId: data.siteMenuId, homeName: branch.name, set, at: Date.parse(effectiveFrom), immediate: data.immediate === true, confirmed: data.followersOk === true });
+      await checkHomeWrite(me, { siteMenuId: data.siteMenuId, homeName: branch.name, set, at: Date.parse(effectiveFrom), immediate: data.immediate === true, confirmed: data.followersOk === true });
     }
     if (branch.id === HOME_BRANCH_ID && data.immediate && !("base" in set)) {
       const h = await writeHomeBase(me, data.siteMenuId, set, expectFrom);
@@ -284,8 +300,9 @@ export async function cancelBranchPriceRow(input: { branch: string; siteMenuId: 
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const data = z.object({ branch: z.string().max(24), siteMenuId: zSiteMenuId, effectiveFrom: zEffective }).parse(input);
-    fiyatSubesiKapisi(me, data.branch);
+    kapsamYazimKapisi(data.branch, me);
     const branch = await branchOf(data.branch, { home: true });
+    if (branch.id === HOME_BRANCH_ID) await checkHomeCancel(me, { siteMenuId: data.siteMenuId, at: Date.parse(data.effectiveFrom) });
     const r = await cancelBranchPrice(me, { siteMenuId: data.siteMenuId, branch: branch.id, effectiveFrom: data.effectiveFrom });
     await logActivity(me, "Şube fiyatı iptal edildi", `${branch.name} · ${r.name} · ${effectiveText(data.effectiveFrom)}`);
     refresh();
@@ -310,7 +327,7 @@ export async function applyBranchPrices(input: z.input<typeof branchBulkSchema>)
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const data = branchBulkSchema.parse(input);
-    fiyatSubesiKapisi(me, data.branch);
+    kapsamYazimKapisi(data.branch, me);
     const branch = await branchOf(data.branch);
     await paraAcikOlmali("/panel/urunler/fiyatlar", branch.id);
     const items = data.items.filter((i) => toMinor(i.to) !== toMinor(i.from));
@@ -354,7 +371,7 @@ export async function pinBranch(input: z.input<typeof pinSchema>) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const data = pinSchema.parse(input);
-    fiyatSubesiKapisi(me, data.branch);
+    kapsamYazimKapisi(data.branch, me);
     const branch = await branchOf(data.branch);
     await paraAcikOlmali("/panel/urunler/fiyatlar", branch.id);
     // Sabitleme tabanı (Türk lirası) şubenin kendi fiyatı yapar: yabancı para birimli şubede yok (P10c)
@@ -378,7 +395,7 @@ export async function undoBranchPin(input: { branch: string }) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const data = z.object({ branch: z.string().max(24) }).parse(input);
-    fiyatSubesiKapisi(me, data.branch);
+    kapsamYazimKapisi(data.branch, me);
     const branch = await branchOf(data.branch);
     const result = await unpinBranchPrices(me, branch.id);
     if (result.applied.length) {

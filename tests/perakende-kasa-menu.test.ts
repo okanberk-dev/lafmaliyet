@@ -317,8 +317,9 @@ test("kaynak: katalog ve içe aktarmanın her yazım yolu menü işaretini aynı
   const olustur = parca("export async function urunOlustur", "function uyarilar(");
   assert.ok(olustur.indexOf("tx.insert(s.perakendeUrunler)") < olustur.indexOf("await touchBranchMenu(tx, [sube.id]);"), "oluşturma");
   const guncelle = parca("export async function urunGuncelle", "export async function urunArsivle");
-  assert.ok(guncelle.indexOf('if (!Object.keys(degisen).length) return { satir: eski, yazildi: false };') < guncelle.indexOf("await touchBranchMenu(tx, [sube.id]);"), "düzenleme: değişiklik yoksa işaret yok");
-  assert.match(guncelle, /await touchBranchMenu\(tx, \[sube\.id\]\);\s*return \{ satir: r, yazildi: true \};/);
+  const degismedi = guncelle.indexOf("if (!Object.keys(degisen).length) return { satir: eski, yazildi: false, eslesme: null };");
+  assert.ok(degismedi > 0 && degismedi < guncelle.indexOf("await touchBranchMenu(tx, [sube.id]);"), "düzenleme: değişiklik yoksa işaret yok");
+  assert.match(guncelle, /await touchBranchMenu\(tx, \[sube\.id\]\);\s*const eslesme = [^\n]+\n\s*return \{ satir: r, yazildi: true, eslesme \};/);
   const arsiv = parca("export async function urunArsivle", "export async function katalogSatiriVar");
   assert.ok(arsiv.indexOf("if (!!eski.arsivlendiAt === arsiv) return eski;") < arsiv.indexOf("await touchBranchMenu(tx, [sube.id]);"), "arşiv: zaten öyleyse işaret yok");
   const toplu = katalog.slice(katalog.indexOf("export async function topluUygula"));

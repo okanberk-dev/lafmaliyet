@@ -8,7 +8,7 @@ import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { ButtonLink } from "@/components/ui/button";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
-import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
+import { urunYolu, yeniUrunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { SON_OKUTULANLAR_EN_COK } from "@/lib/perakende/urun-ekrani";
 import { hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
@@ -41,9 +41,6 @@ interface SonOkutulan {
 }
 
 type Durum = { tur: "bos" } | { tur: "kart"; kart: UrunKarti } | { tur: "yok"; kod: string } | { tur: "hata"; metin: string };
-
-/** Bilinmeyen kodla yeni ürün formu (barkod dolu) */
-const yeniUrunAdresi = (kod: string) => `${MAGAZA_URUNLER_YOLU}/yeni?barkod=${encodeURIComponent(kod)}`;
 
 export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKodlu }: { subeId: string; kisiId: number; b: Bicim; katalogYonet: boolean; okuyucu: boolean; kdvKodlu: boolean }) {
   const m = urunMetinleri(b.dil);
@@ -107,7 +104,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
       if (!r.kart) {
         setDurum({ tur: "yok", kod });
         // Pencerede "Yeniden okut" kendiliğinden; kataloğu yönetene "Ürün ekle" (pencere kapanır, barkod dolu form)
-        const urunEkle = { ad: m.urunEkle, onSec: () => router.push(yeniUrunAdresi(kod)) };
+        const urunEkle = { ad: m.urunEkle, onSec: () => router.push(yeniUrunYolu(kod)) };
         return { tur: "ret", metin: `${m.bulunamadi}. ${m.bulunamadiAciklama(kod)}`, ...(katalogYonet ? { eylemler: [urunEkle] } : {}) };
       }
       kartaKaydir.current = kamera;
@@ -163,7 +160,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
             <p className="text-sm break-all text-ink-soft">{m.bulunamadiAciklama(durum.kod)}</p>
             {katalogYonet ? (
               <div>
-                <ButtonLink href={yeniUrunAdresi(durum.kod)} variant="primary" size="lg" data-urun-ekle="">
+                <ButtonLink href={yeniUrunYolu(durum.kod)} variant="primary" size="lg" data-urun-ekle="">
                   <Plus size={18} aria-hidden="true" />
                   {m.urunEkle}
                 </ButtonLink>

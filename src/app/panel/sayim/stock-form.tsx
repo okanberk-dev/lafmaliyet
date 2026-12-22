@@ -1240,6 +1240,7 @@ export function StockCountForm({
   monthLabel,
   prevMonthLabel,
   isAdmin,
+  hammaddelerAcik = isAdmin,
   groups,
   extrasVatRate = DEFAULT_SETTINGS.alisKdvGida,
   extras: initialExtras,
@@ -1262,6 +1263,8 @@ export function StockCountForm({
   monthLabel: string;
   prevMonthLabel: string;
   isAdmin: boolean;
+  /** Hammaddeler ekranı kişiye açık mı: şubelerle sınırlı yöneticide kapalı olabilir, o zaman oraya bağlantı ve düğme çizilmez */
+  hammaddelerAcik?: boolean;
   groups: FormGroup[];
   /** Listede olmayan kalemlerin KDV'si: gıdanın alış KDV'si (Ayarlar › Oranlar, %1) */
   extrasVatRate?: number;
@@ -1588,13 +1591,17 @@ export function StockCountForm({
       // Paket fiyatı yazıldıysa Tahmini kaydedildi (yönetici doğrular); yazılmadıysa 0 ₺
       description: isAdmin
         ? item.priced
-          ? "Paket fiyatı Tahmini olarak kaydedildi; Hammaddeler'den doğrulayın."
-          : "Paket fiyatı 0 ₺; fiyatını girince stok toplamına yansır."
+          ? hammaddelerAcik
+            ? "Paket fiyatı Tahmini olarak kaydedildi; Hammaddeler'den doğrulayın."
+            : "Paket fiyatı Tahmini olarak kaydedildi; bütün şubeleri gören yönetici doğrular."
+          : hammaddelerAcik
+            ? "Paket fiyatı 0 ₺; fiyatını girince stok toplamına yansır."
+            : "Paket fiyatı 0 ₺; fiyatını bütün şubeleri gören yönetici girer."
         : item.priced
           ? "Miktarını yazıp sayımı kaydedin. Yazdığınız fiyatı yönetici kontrol edecek."
           : "Miktarını yazıp sayımı kaydedin. Fiyatını yönetici girecek.",
       // Kaydedilmemiş sayım varken sayfadan çıkmadan önce sorulur (bağlantı tıklamasıyla aynı kural)
-      action: isAdmin ? { label: "Fiyatını gir", onClick: () => (dirtyRef.current ? setLeaveHref(href) : router.push(href)) } : undefined,
+      action: isAdmin && hammaddelerAcik ? { label: "Fiyatını gir", onClick: () => (dirtyRef.current ? setLeaveHref(href) : router.push(href)) } : undefined,
     });
   }
 
@@ -2072,9 +2079,13 @@ export function StockCountForm({
                 isAdmin ? (
                   <>
                     Hammaddelerde sayım birimi girilmiş aktif kalem yok.{" "}
-                    <Link href="/panel/hammaddeler" className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
-                      Hammaddelere git
-                    </Link>
+                    {hammaddelerAcik ? (
+                      <Link href="/panel/hammaddeler" className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
+                        Hammaddelere git
+                      </Link>
+                    ) : (
+                      "Bütün şubeleri gören yöneticiye haber verin."
+                    )}
                   </>
                 ) : (
                   "Hammaddelerde sayım birimi girilmiş aktif kalem yok. Yöneticiye haber verin."

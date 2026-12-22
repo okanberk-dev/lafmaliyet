@@ -20,7 +20,7 @@ import { todayTR } from "@/lib/reminders";
 import { salesSourceOf } from "@/lib/sales-source";
 import { siteMarker } from "@/lib/site-menu/view";
 import { HOME_BRANCH_ID } from "@/lib/prices/branch";
-import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
+import { acikAdres, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -57,7 +57,8 @@ const MORE_ASILPOS =
 const MORE_MIXED =
   "AsilPOS siteye bağlı ürünlerin fiyatını siteden alır; öteki kasada değiştirdiklerinizi Kasaya işle'de işaretleyin. Her fiyat değişikliği Geçmiş'te kalır.";
 
-function Header({ tabs, kasa = "Eski kasa" }: { tabs?: ReactNode; kasa?: KasaName | null }) {
+/** `urunlerAcik`: Ürünler ekranı kişiye açık mı (şubelerle sınırlı yöneticide kapalı olabilir: düğme kalkar); yüklenirken çizili */
+function Header({ tabs, kasa = "Eski kasa", urunlerAcik = true }: { tabs?: ReactNode; kasa?: KasaName | null; urunlerAcik?: boolean }) {
   return (
     <PageHeader
       path="/panel/urunler/fiyatlar"
@@ -65,9 +66,11 @@ function Header({ tabs, kasa = "Eski kasa" }: { tabs?: ReactNode; kasa?: KasaNam
       description={DESCRIPTION}
       more={kasa === null ? MORE_MIXED : kasa === "AsilPOS" ? MORE_ASILPOS : MORE}
       actions={
-        <ButtonLink href="/panel/urunler" variant="ghost" size="sm">
-          <ArrowLeft size={16} aria-hidden="true" /> Ürünler
-        </ButtonLink>
+        urunlerAcik ? (
+          <ButtonLink href="/panel/urunler" variant="ghost" size="sm">
+            <ArrowLeft size={16} aria-hidden="true" /> Ürünler
+          </ButtonLink>
+        ) : undefined
       }
       tabs={tabs}
     />
@@ -128,7 +131,7 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
     { value: "eski", label: "Eski fiyattan satılanlar", href: tabHref("eski") },
   ];
   const acikSekmeler = ortak ? options : options.filter((o) => o.value !== "toplu" && o.value !== "gecmis");
-  const header = <Header kasa={headerKasa} tabs={<SegmentedLinks label="Fiyatlar" value={tab} options={acikSekmeler} />} />;
+  const header = <Header kasa={headerKasa} urunlerAcik={acikAdres(me, "/panel/urunler") !== null} tabs={<SegmentedLinks label="Fiyatlar" value={tab} options={acikSekmeler} />} />;
 
   if (tab === "kasa") {
     const now = new Date();
@@ -139,7 +142,7 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
         <div className="space-y-4 lg:space-y-6">
           {tills.length ? null : <EmptyState title={CHANNEL_NO_TILL} description="Kasaya işle şubelerin kasasınındır; soldan bir şube ya da Tümü'nü seçin." />}
           {tills.map((t, i) => (
-            <PosChecklist key={t.branchId} items={lists[i]} kasa={t.kasa} branchId={t.branchId} branchName={t.name} />
+            <PosChecklist key={t.branchId} siteAcik={acikAdres(me, "/panel/urunler/site") !== null} items={lists[i]} kasa={t.kasa} branchId={t.branchId} branchName={t.name} />
           ))}
           <RecentPosMarks marks={marks} now={now.toISOString()} />
         </div>

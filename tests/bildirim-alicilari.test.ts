@@ -186,8 +186,11 @@ test("Kullanıcılar: kaydedilen ve eklenen hesap için liste uyarısı; yardım
   const save = fnBody(src, "saveUser");
   assert.match(save, /const notice = \[await listNotice\(data\), renamed\]\.filter\(Boolean\)\.join\(" "\) \|\| null;/);
   // Eski adres: yalnız e-posta değişince ve hesap önce ya da sonra e-posta almıyorsa
-  assert.match(save, /before\.email !== data\.email \? await oldAddressListNotice\(\{ name: data\.name, email: before\.email \}, Boolean\(blockReasonOf\(before\) \|\| blockReasonOf\(data\)\), "rename"\) : null/);
-  assert.match(fnBody(src, "deleteUser"), /return \{ notice: await oldAddressListNotice\(u, Boolean\(blockReasonOf\(u\)\), "delete"\) \};/);
+  assert.match(save, /before\.email !== data\.email \? await oldAddressListNotice\(\{ name: data\.name, email: before\.email \}, Boolean\(blockReasonOf\(before\) \|\| blockReasonOf\(data\)\), "rename", ayrilan\) : null/);
+  assert.match(fnBody(src, "deleteUser"), /return \{ notice: await oldAddressListNotice\(u, Boolean\(blockReasonOf\(u\)\), "delete", ayrilan\) \};/);
+  // Şubelerle sınırlı yöneticinin adresi hesabı değişmeden önce, aynı işlemde ayrılır
+  assert.match(save, /before\.email !== data\.email \? await sinirliAdresiKapat\(tx, before\.email\)[\s\S]*?\.update\(s\.users\)/);
+  assert.match(fnBody(src, "deleteUser"), /await sinirliAdresiKapat\(tx, u\.email\);\s*await tx\.delete\(s\.users\)/);
   assert.match(src, /^async function oldAddressListNotice\(/m);
   assert.match(fnBody(src, "createUser"), /const notice = \(await listNotice\(data\)\) \?\? undefined;/);
   const client = read("src/app/panel/kullanicilar/users-client.tsx");

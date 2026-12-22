@@ -64,6 +64,8 @@ describe("Şube fiyatı: veritabanında, sahte siteyle", { skip: !SERVER_URL && 
   // Sitenin şube satırları (bellekte); anahtar kalem + şube + an
   let rows: SiteBranchPrice[] = [];
   let announce = true;
+  // Site Tuzla'ya zamanlı satır kabul ediyor (`writes.homeBranchPrice`)
+  let homeTimed = false;
   // Bu kalemin yazımı sitede yapılır ama yanıt gelmez (zaman aşımı)
   let timeoutFor: string | null = null;
   const posts: Record<string, unknown>[] = [];
@@ -84,9 +86,17 @@ describe("Şube fiyatı: veritabanında, sahte siteyle", { skip: !SERVER_URL && 
         now: new Date().toISOString(),
         branch: "tuzla",
         items,
-        writes: announce ? { expect: true, branch: true, branchPrice: true } : { expect: true, branch: true },
+        writes: announce ? { expect: true, branch: true, branchPrice: true, ...(homeTimed ? { homeBranchPrice: true } : {}) } : { expect: true, branch: true },
         ...(announce ? { branchPrices: rows } : {}),
       });
+    }
+    const taban = JSON.parse(body) as { id: string; priceMinor?: number; priceMinorL?: number; branchPrice?: unknown };
+    if (!taban.branchPrice) {
+      // Tuzla'nın "Hemen"i: düz taban yazımı
+      posts.push(taban);
+      const k = items.find((i) => i.id === taban.id)!;
+      Object.assign(k, { ...(taban.priceMinor !== undefined ? { priceMinor: taban.priceMinor } : {}), ...(taban.priceMinorL !== undefined ? { priceMinorL: taban.priceMinorL } : {}), updatedAt: new Date().toISOString() });
+      return json(200, { item: k });
     }
     const req = JSON.parse(body) as { id: string; branch: string; branchPrice: { priceMinor?: number | null; priceMinorL?: number; effectiveFrom: string; cancel?: boolean } };
     posts.push(req);
@@ -418,5 +428,72 @@ describe("Şube fiyatı: veritabanında, sahte siteyle", { skip: !SERVER_URL && 
     assert.deepEqual(m.get("mnu-0091")?.current, { M: 180, L: 0, from: null }, "zaman aşımındaki sabitleme de geri alındı");
     const second2 = await actions.undoBranchPin({ branch: "marina" });
     assert.equal(second2.ok, false, "ikinci kez geri alınmaz");
+  });
+
+  test("şubelerle sınırlı yönetici: Tuzla'nın fiyatını, tabanı izleyen şubelerin hepsi onunsa yazar ve iptal eder; değilse hiçbir şey yazılmaz, şubenin adı geçmez", async () => {
+    const { kisiDeposu } = await import("../src/server/auth/istek-tutucusu");
+    const { KAPSAM_METINLERI } = await import("../src/lib/yonetici-kapsami");
+    const { GENEL } = KAPSAM_METINLERI.tr;
+    const id = "mnu-0100";
+    items.push(item(id, "Filtre", { priceMinor: 10_000, priceMinorL: 0 }));
+    const [c] = await db.select({ id: s.categories.id }).from(s.categories).limit(1);
+    await db.insert(s.products).values({ categoryId: c.id, name: "Filtre", size: "M", price: 100, sortOrder: 9, siteMenuId: id, siteMenuSlot: "M" });
+    const asil = { ...me };
+    const olarak = async <T,>(subeler: string[], fn: () => Promise<T>): Promise<T> => {
+      const kisi = Object.assign(me, { subeKapsami: subeler, anaIsletme: false });
+      try {
+        return await kisiDeposu.run({ kisi, okundu: true } as never, fn);
+      } finally {
+        for (const k of ["subeKapsami", "anaIsletme"]) delete (me as Record<string, unknown>)[k];
+        Object.assign(me, asil);
+      }
+    };
+    const yaz = (M: number, o: object = {}) => actions.setBranchPrice({ branch: "tuzla", siteMenuId: id, effectiveFrom: new Date().toISOString(), immediate: true, M, ...o });
+    const fiyat = async () => (await db.select({ p: s.products.price }).from(s.products).where(eq(s.products.siteMenuId, id)))[0].p;
+    const kalem = async () => {
+      const r = await data.loadBranchPrices("tuzla");
+      return { kilitli: r.items.find((i) => i.id === id)?.kilitli === true, metin: JSON.stringify(r) };
+    };
+    homeTimed = true;
+    try {
+      const at = new Date(inDays(6)).toISOString();
+      rows.push({ id, branch: "tuzla", priceMinor: 13_000, priceMinorL: 0, effectiveFrom: at, createdAt: new Date().toISOString() });
+      await new Promise((res) => setTimeout(res, 1100));
+      await sync.syncSiteMenu("manual");
+      const iptal = () => actions.cancelBranchPriceRow({ branch: "tuzla", siteMenuId: id, effectiveFrom: at });
+
+      // Marina tabanı izliyor, onun değil
+      const once = posts.length;
+      for (const r of [await olarak(["tuzla"], () => yaz(110)), await olarak(["tuzla"], () => yaz(110, { followersOk: true })), await olarak(["tuzla"], () => yaz(110, { immediate: false, effectiveFrom: inDays(3), followersOk: true })), await olarak(["tuzla"], iptal)])
+        assert.deepEqual(r, { ok: false, error: GENEL });
+      assert.equal(posts.length, once, "siteye gidilmez");
+      assert.equal(await fiyat(), 100);
+      const dar = await olarak(["tuzla"], kalem);
+      assert.equal(dar.kilitli, true);
+      assert.doesNotMatch(dar.metin, /marina/i);
+
+      // İki şube de onun (online kanal değil): bugünkü onayla yazar, iptal eder
+      const iki = ["tuzla", "marina"];
+      assert.equal((await olarak(iki, kalem)).kilitli, false);
+      const onaysiz = await olarak(iki, () => yaz(110));
+      assert.match(onaysiz.ok ? "" : onaysiz.error, /Marina/);
+      const r = await olarak(iki, () => yaz(110, { followersOk: true }));
+      assert.ok(r.ok, r.ok ? "" : r.error);
+      assert.equal(await fiyat(), 110);
+      const i2 = await olarak(iki, iptal);
+      assert.ok(i2.ok, i2.ok ? "" : i2.error);
+
+      // Marina'nın kendi fiyatı varken Tuzla'nınki yalnız Tuzla'yı değiştirir
+      const m = await olarak(iki, () => actions.setBranchPrice({ branch: "marina", siteMenuId: id, effectiveFrom: new Date().toISOString(), immediate: true, M: 115 }));
+      assert.ok(m.ok, m.ok ? "" : m.error);
+      assert.equal((await olarak(["tuzla"], kalem)).kilitli, false);
+      const t2 = await olarak(["tuzla"], () => yaz(120));
+      assert.ok(t2.ok, t2.ok ? "" : t2.error);
+      assert.equal(await fiyat(), 120);
+      // Öbür şubenin fiyatı ona kapalı
+      assert.deepEqual(await olarak(["tuzla"], () => actions.setBranchPrice({ branch: "marina", siteMenuId: id, effectiveFrom: inDays(1), M: 99 })), { ok: false, error: KAPSAM_METINLERI.tr.YAZIM });
+    } finally {
+      homeTimed = false;
+    }
   });
 });

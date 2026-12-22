@@ -202,6 +202,16 @@ const PAGE_SIZE = 25;
 const TABLE_FILTERS = ["ara", "grup", "zam", "satilmayan"];
 
 /** Gruplara girmeyen ürün: reçetesi boş (maliyeti bilinmiyor; insights.ts menuEngineering.noRecipe) */
+/** Ürünün kartına bağlantı; `href` null: Ürünler ekranı kişiye kapalı, aynı içerik bağlantısız. `acikken`: yalnız bağlantının sınıfları */
+function UrunBaglantisi({ href, className, acikken, children }: { href: string | null; className: string; acikken: string; children: ReactNode }) {
+  if (href === null) return <span className={className}>{children}</span>;
+  return (
+    <Link href={href} className={cn(className, acikken)}>
+      {children}
+    </Link>
+  );
+}
+
 interface SkippedItem {
   id: number;
   name: string;
@@ -212,9 +222,9 @@ interface SkippedItem {
 
 /**
  * Reçetesi boş ürünler: maliyeti 0 görünür, birim kârı ~fiyatı kadar olur; gruplara ve eşiklere girmez (denetim E-47).
- * Satılanlar önce; her ürün reçete kartına gider
+ * Satılanlar önce; her ürün reçete kartına gider (Ürünler ekranı kişiye kapalıysa yalnız adı)
  */
-function NoRecipeNote({ items, month }: { items: SkippedItem[]; month: string }) {
+function NoRecipeNote({ items, month, urunlerAcik }: { items: SkippedItem[]; month: string; urunlerAcik: boolean }) {
   if (!items.length) return null;
   const list = [...items].sort((a, b) => b.qty - a.qty || `${a.name} ${a.size}`.localeCompare(`${b.name} ${b.size}`, "tr"));
   const sold = list.filter((i) => i.qty > 0).length;
@@ -237,13 +247,14 @@ function NoRecipeNote({ items, month }: { items: SkippedItem[]; month: string })
       <ul className="flex flex-wrap gap-1.5 pt-1">
         {list.map((i) => (
           <li key={i.id}>
-            <Link
-              href={productHref(i.id, month)}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-[13px] font-medium text-ink ring-1 ring-line ring-inset hover:ring-line-strong pointer-coarse:min-h-11"
+            <UrunBaglantisi
+              href={urunlerAcik ? productHref(i.id, month) : null}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-[13px] font-medium text-ink ring-1 ring-line ring-inset pointer-coarse:min-h-11"
+              acikken="hover:ring-line-strong"
             >
               {i.name} · {i.size}
               <span className="font-normal text-ink-mute tabular">{num(i.qty)} adet</span>
-            </Link>
+            </UrunBaglantisi>
           </li>
         ))}
       </ul>
@@ -260,6 +271,7 @@ export function MenuEngineering({
   noRecipe: allNoRecipe = [],
   classInfo,
   categories,
+  urunlerAcik = true,
 }: {
   /** Seçili ay (YYYY-MM): ürün kartı bağlantısı bu ayı taşır */
   month: string;
@@ -271,6 +283,8 @@ export function MenuEngineering({
   noRecipe?: SkippedItem[];
   classInfo: Record<MenuClass, { label: string; advice: string; tone: string }>;
   categories: { id: number; name: string }[];
+  /** Ürünler ekranı kişiye açık mı (şubelerle sınırlı yöneticide kapalı olabilir): değilse ürün adı bağlantısız */
+  urunlerAcik?: boolean;
 }) {
   // Süzgeçler adreste: ?kategori=3&grup=yildiz&ara=latte&zam=1&satilmayan=1&sirala=satis-azalan
   const [catParam, setCatParam] = useQueryState<string>("kategori", "");
@@ -483,7 +497,7 @@ export function MenuEngineering({
               })}
             </div>
           </LayoutGroup>
-          <NoRecipeNote items={noRecipe} month={month} />
+          <NoRecipeNote items={noRecipe} month={month} urunlerAcik={urunlerAcik} />
         </CardContent>
       </Card>
 
@@ -491,7 +505,7 @@ export function MenuEngineering({
         <CardHeader
           icon={<ListOrdered />}
           title="Ürünler"
-          description="Başlığa tıklayınca sıralanır; ürün adı ürün kartını açar."
+          description={`Başlığa tıklayınca sıralanır${urunlerAcik ? "; ürün adı ürün kartını açar" : ""}.`}
           meta={
             <>
               <span>{catName}</span>
@@ -535,7 +549,7 @@ export function MenuEngineering({
               <ul className="divide-y divide-line border-t border-line xl:hidden">
                 {paged.slice.map((i) => (
                   <li key={i.id}>
-                    <Link href={productHref(i.id, month)} className="flex min-h-16 items-start gap-3 px-5 py-3 active:bg-surface/60">
+                    <UrunBaglantisi href={urunlerAcik ? productHref(i.id, month) : null} className="flex min-h-16 items-start gap-3 px-5 py-3" acikken="active:bg-surface/60">
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium break-words text-ink">
                           {i.name} · {i.size}
@@ -572,7 +586,7 @@ export function MenuEngineering({
                           ) : null}
                         </span>
                       </span>
-                    </Link>
+                    </UrunBaglantisi>
                   </li>
                 ))}
                 {shown.length > 1 ? (
@@ -624,9 +638,9 @@ export function MenuEngineering({
                     {paged.slice.map((i) => (
                       <TR key={i.id}>
                         <TD sticky className="min-w-40 max-sm:max-w-48">
-                          <Link href={productHref(i.id, month)} className="font-medium text-ink hover:underline">
+                          <UrunBaglantisi href={urunlerAcik ? productHref(i.id, month) : null} className="font-medium text-ink" acikken="hover:underline">
                             {i.name} · {i.size}
-                          </Link>
+                          </UrunBaglantisi>
                           <span className="block truncate text-xs text-ink-mute">{i.category}</span>
                         </TD>
                         <TD>
@@ -657,9 +671,11 @@ export function MenuEngineering({
                         </TD>
                         <TD className="w-0">
                           <div className="flex justify-end">
-                            <IconLink href={productHref(i.id, month)} label={`${i.name} · ${i.size} ürün kartını aç`}>
-                              <Eye size={15} aria-hidden="true" />
-                            </IconLink>
+                            {urunlerAcik ? (
+                              <IconLink href={productHref(i.id, month)} label={`${i.name} · ${i.size} ürün kartını aç`}>
+                                <Eye size={15} aria-hidden="true" />
+                              </IconLink>
+                            ) : null}
                           </div>
                         </TD>
                       </TR>
