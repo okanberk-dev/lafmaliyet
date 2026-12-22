@@ -10,7 +10,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.126.0 (22 Aralık 2026)
 
-- Mağazada iç depo açılabiliyor (Stok › Depolar): mal kabulde giriş yeri, stok çıkışında çıkış yeri, sayımda sayılan yer seçiliyor; sayım yalnız seçilen yeri sayıyor. Yeni Depo transferi belgesiyle ürün Mağaza ile depolar arasında barkod okutarak (telefon kamerasıyla da) taşınıyor; toplam stok değişmiyor. Stok özeti yere göre süzülüyor, Ürün bul ürünün yerlere dağılımını gösteriyor. Özellik şube ayarlarında "İç depolar" ile açılır ve kasanın güncel sürümünü ister.
+- Mağazada iç depo açılabiliyor (Stok › Depolar): mal kabulde giriş yeri, stok çıkışında çıkış yeri, sayımda sayılan yer seçiliyor; sayım yalnız seçilen yeri sayıyor. Yeni Depo transferi belgesiyle ürün Mağaza ile depolar arasında barkod okutarak (telefon kamerasıyla da) taşınıyor; toplam stok değişmiyor. Stok özeti yere göre süzülüyor (indirilen liste de seçili yerin), Ürün bul ürünün yerlere dağılımını gösteriyor. Özellik şube ayarlarında "İç depolar" ile açılır ve kasanın güncel sürümünü ister.
 
 ## 0.124.0 (22 Aralık 2026)
 
