@@ -1,0 +1,127 @@
+import { Banknote, CalendarClock, CreditCard, ListChecks, ShoppingBag } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { MonthPicker } from "@/components/panel/month-picker";
+import { PageHeader } from "@/components/panel/page-header";
+import { ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState, Stat } from "@/components/ui/misc";
+import { Notice } from "@/components/ui/notice";
+import type { SalesLine } from "@/lib/calc/types";
+import { magazaSatisDurumu, magazaSatisGruplari } from "@/lib/perakende/satis-gruplari";
+import { magazaSatisMetinleri } from "@/lib/perakende/satislar-metin";
+import { ALT_BIRIM } from "@/lib/perakende/katalog";
+import { miktarMetni } from "@/lib/perakende/urun-ekrani";
+import { fiyatMetni } from "@/lib/perakende/urun-metin";
+import { ulkeOf } from "@/lib/sube-tipi";
+import type { YabanciKartKomisyonu } from "@/lib/yabanci-rapor";
+import { satisUrunleri } from "@/server/perakende/satis-urunleri";
+
+import { MagazaSatisTablosu } from "./magaza-satis-tablosu";
+
+/**
+ * Yurt dışı mağazasının Satışlar'ı (docs/PARA-BICIMI.md › Mağazanın Satışlar'ı): satırlar AsilPOS'un gün sonlarından, perakende
+ * ürün kimliğine göre toplanır (src/lib/perakende/satis-gruplari.ts); kimliksiz kalan "Bağsız satırlar" bölümünde. Elle satır
+ * eklenmez: geçiş günü boşken satır yerine kurulumu söyleyen boş durum. Ay bilgisi formu (`ayBilgisi`) o zaman yalnız elle
+ * yazılmış değeri varsa çizilir. Önceden elle yazılmış satır bağsız bölümde durur ve silinebilir. Metinler ve sayı biçimi
+ * şubenin dilinde; form Satışlar'ın ortak bileşenidir (Türkçe)
+ */
+export async function MagazaSatislari({
+  sube,
+  aylar,
+  month,
+  gecisGunu,
+  satirlar,
+  toplam,
+  komisyon,
+  oranBiliniyor,
+  ayBilgisi,
+  ayBilgisiElle,
+}: {
+  sube: { id: string; name: string; country?: string | null; currency?: string | null; locale?: string | null };
+  aylar: string[];
+  month: string;
+  gecisGunu: string | null;
+  satirlar: readonly SalesLine[];
+  toplam: { qty: number; revenue: number };
+  komisyon: YabanciKartKomisyonu | null;
+  /** Ülkenin KDV oranı biliniyor: KDV hariç ciro ve kâr Genel bakış'ta ve Gelir-gider'de var */
+  oranBiliniyor: boolean;
+  ayBilgisi: ReactNode;
+  ayBilgisiElle: boolean;
+}) {
+  const dil = sube.locale === "en" ? "en" : "tr";
+  const m = magazaSatisMetinleri(dil);
+  const { yerel } = ulkeOf(sube.country);
+  const currency = sube.currency ?? ulkeOf(sube.country).paraBirimi;
+  const tutar = (n: number) => fiyatMetni(n * ALT_BIRIM, currency, yerel);
+  const tarih = (gun: string, bicim: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(dil === "tr" ? "tr-TR" : yerel, { ...bicim, timeZone: "UTC" }).format(new Date(`${gun}T00:00:00Z`));
+  const durum = magazaSatisDurumu(month, gecisGunu);
+  const { cesitler, bagsiz } = magazaSatisGruplari(satirlar, await satisUrunleri(sube.id, satirlar));
+  const satirVar = satirlar.length > 0;
+
+  const bos =
+    durum === "gecis-yok" ? (
+      <EmptyState
+        icon={<CalendarClock />}
+        title={m.gecisYok}
+        description={m.gecisYokAciklama}
+        action={
+          <ButtonLink href="/panel/ayarlar#asilpos" variant="secondary">
+            {m.gecisGir}
+          </ButtonLink>
+        }
+      />
+    ) : durum === "once" ? (
+      <EmptyState icon={<CalendarClock />} title={m.once} description={m.onceAciklama(tarih(gecisGunu!, { day: "numeric", month: "long", year: "numeric" }))} />
+    ) : (
+      <EmptyState icon={<ListChecks />} title={m.satirYok} description={m.satirYokAciklama} />
+    );
+
+  return (
+    <div lang={dil}>
+      <PageHeader title={m.baslik} path="/panel/satislar" description={m.aciklama} more={m.nasil} actions={<MonthPicker months={aylar} value={month} />} />
+
+      {bagsiz.some((b) => b.elle) ? <Notice tone="warn" size="sm" className="mb-4" title={m.elleBaslik} text={m.elleAciklama} /> : null}
+
+      {durum !== "gecis-yok" || satirVar ? (
+        <>
+          <Notice tone="neutral" size="sm" className="mb-4" title={m.notBaslik} text={oranBiliniyor ? m.notOranli : m.not} />
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-6">
+            <Stat
+              icon={<Banknote />}
+              label={m.ciro}
+              value={tutar(toplam.revenue)}
+              sub={m.ciroAlt(tarih(`${month}-01`, { month: "long", year: "numeric" }), cesitler.length + bagsiz.length)}
+            />
+            <Stat icon={<ShoppingBag />} label={m.satilan} value={miktarMetni(toplam.qty, yerel)} suffix={m.adet} sub={m.satilanAlt(cesitler.length)} />
+            <Stat
+              icon={<CreditCard />}
+              label={m.komisyon}
+              value={komisyon ? tutar(komisyon.tutar) : "–"}
+              sub={
+                komisyon
+                  ? m.komisyonAlt(tutar(komisyon.kart), komisyon.oran === null ? null : (komisyon.oran * 100).toLocaleString(yerel, { maximumFractionDigits: 2 }))
+                  : m.komisyonYok
+              }
+            />
+          </div>
+        </>
+      ) : null}
+
+      {durum !== "gecis-yok" || ayBilgisiElle ? (
+        <div className="mt-4 grid gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-12" lang="tr">
+          {ayBilgisi}
+        </div>
+      ) : null}
+
+      {/* Geçiş günü boşken boş durum elle yazılmış satırın üstünde de kalır: ne beklendiğini söyler */}
+      {!satirVar || durum === "gecis-yok" ? <Card className="mt-4 lg:mt-6">{bos}</Card> : null}
+      {satirVar ? (
+        <div className="mt-4 lg:mt-6">
+          <MagazaSatisTablosu cesitler={cesitler} bagsiz={bagsiz} toplam={toplam} dil={dil} yerel={yerel} currency={currency} />
+        </div>
+      ) : null}
+    </div>
+  );
+}

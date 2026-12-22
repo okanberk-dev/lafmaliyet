@@ -7,7 +7,8 @@
 //   eşleştirme, Türkiye'nin gider bölümleri) çizilmez. KDV hariç ciro ve kayıtlı giderlerle kâr P11'den beri yabancı
 //   şubenin kendi kartı ve satırıdır (sayıları tests/yabanci-kdv-db.test.ts sınar); not neyin dahil olmadığını söyler.
 //   Tuzla seçiliyken aynı sayfalar Türkiye görünümünü çizer (kartlar yerinde; Tuzla, Marina ve "Tümü"nün verisi bayt bayt
-//   para altınında);
+//   para altınında). Satışlar'da Nairobi mağazanın kendi görünümünü (satırlar AsilPOS'tan), Mombasa yurt dışı kafenin
+//   bugünkü görünümünü çizer;
 // - Satışlar'ın yazan eylemleri: Türkiye ürününe bağlayan, ürün açan (lira fiyatlı) ve ad hafızasına yazan yollar KES
 //   şubesinde reddedilir (P7; ekran "hazir" olunca para kapısı reddetmez, ret eylemin kendisinde); ay bilgisi ve satış
 //   satırı şubenin kendi satırına şilinle yazılır, küsurat reddedilir;
@@ -104,18 +105,20 @@ describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede
     }
   });
 
-  test("Satışlar (Nairobi): satır ve ay cirosu şilinle; eşleştirme, maliyet ve yeni ürün yok", async () => {
+  test("Satışlar (Nairobi, mağaza): satırlar AsilPOS'tan; geçiş günü boşken boş durum, elle satır girişi ve uymayan cümleler yok", async () => {
     await girisYap(o, o.users.admin, KENYA.id);
     const html = await sayfa("satislar", { ay: o.ay });
     const yazi = metin(html);
-    assert.match(yazi, /Kenya şubesinde satırlar KDV dahil/);
-    assert.match(yazi, /ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de/);
-    assert.match(yazi, /Satış satırları/);
+    assert.match(yazi, /Lines come from AsilPOS/);
+    assert.match(yazi, /Fills in once the till is set up and the switch-over day is entered/);
+    assert.match(html, /href="\/panel\/ayarlar#asilpos"/);
+    // Kurulumun önceden elle yazılmış satırı kaybolmaz: bağsız bölümde, silinebilir; yenisi eklenemez
+    assert.match(yazi, /Unlinked lines · 1 line/);
     assert.match(yazi, /Nairobi Espresso/);
-    assert.match(yazi, KES_IZ, "satırın cirosu şilinle");
+    assert.match(yazi, /777,777\s+KES/, "satırın cirosu şilinle, mağazanın sayı biçimiyle");
+    assert.match(html, /aria-label="Delete: Nairobi Espresso"/);
     assert.doesNotMatch(yazi, /₺|\bTL\b/, "Türk lirası işareti yok");
-    // "POS komisyonu" notun gerekçesinde geçer (neden çizilmediği); kartın kendisi ("Net ciro") yok
-    for (const kart of ["Brüt kâr", "Eşleşen ürün", "Ürünle eşleştir", "Yeni ürün aç", "Net ciro", "Kart payı"]) assert.ok(!yazi.includes(kart), `${kart} çizilmez`);
+    for (const kart of ["Satır ekle", "elle girilir", "Türk lirası", "Türkiye'nin ürünlerine", "Brüt kâr", "Eşleşen ürün", "Ürünle eşleştir", "Yeni ürün aç", "Net ciro", "Kart payı"]) assert.ok(!yazi.includes(kart), `${kart} çizilmez`);
   });
 
   test("Gelir-gider (Nairobi): salt okunur yıl tablosu şilinle; KDV hariç ciro ve kayıtlı giderlerle kâr var, personel yok", async () => {
@@ -192,6 +195,20 @@ describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede
     ret(await sales.createProductForSalesLine({ month: ay, posName: "MOMBASA CHAI", lineId: null, name: "Mombasa Chai", size: "Tek", categoryId: cat.id, price: 250 }), "yeni ürün (Mombasa seçiliyken, satırsız)");
     assert.equal((await o.db.select().from(s.salesLines).where(eq(s.salesLines.id, line.id)))[0].productId, null);
     assert.deepEqual({ urun: await urunSayisi(), hafiza: await hafiza() }, once, "ürün ve ad hafızası değişmedi");
+
+    // Mağaza olmayan yurt dışı şubesinin Satışlar'ı bugünkü gibi: elle satır girişi, notu ve ay bilgisi şilinle
+    const yazi = metin(await sayfa("satislar", { ay }));
+    assert.match(yazi, /Kenya şubesinde satırlar KDV dahil/);
+    assert.match(yazi, /ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de/);
+    assert.match(yazi, /MOMBASA LATTE/);
+    assert.match(yazi, /\b700\s+KES/);
+    assert.match(yazi, /Satır ekle/);
+    assert.doesNotMatch(yazi, /₺|\bTL\b/, "Türk lirası işareti yok");
+
+    // Mağazaya yeni elle satır yazılmaz: satışlar kasanın gün sonlarından gelir
+    const magaza = await sales.saveLine({ ...yeni, revenue: 700, branchId: KENYA.id });
+    assert.equal(magaza.ok, false);
+    assert.match(magaza.ok ? "" : (magaza.error ?? ""), /lines are not typed in/);
 
     // Tuzla'da aynı yollar bu kapılara takılmaz (kendi doğrulamaları sürer)
     await girisYap(o, o.users.admin, "tuzla");

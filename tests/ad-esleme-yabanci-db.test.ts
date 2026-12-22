@@ -228,11 +228,14 @@ describe("ad eşlemesi ve yabancı para birimli şube (P7): Nairobi'nin satırı
     assert.equal((await listeSatiri(o.db, tr.id)).productId, null, "aynı istekteki Tuzla satırı da yazılmadı (tek işlem)");
     assert.deepEqual({ urun: await urunSayisi(), hafiza: await hafizaSayisi() }, once);
     assert.equal((await hafiza(o.db, "ESPRESSO"))?.productId, t.espresso, "Türkiye'nin hafızası silinmedi");
-    // Nairobi'nin satırı P10a'dan beri yazılır (Satışlar şubenin para biriminde açık, ciro KES); hafıza uygulanmaz: ürünsüz
+    // Mağazaya yeni elle satır yazılmaz (satışları AsilPOS'tan gelir); duran satırın düzeltilmesinde hafıza uygulanmaz: ürünsüz.
+    // Mağaza olmayan yurt dışı şubesinin yeni satırı: tests/yabanci-rapor-db.test.ts (Mombasa)
     const yeni = await o.sales.saveLine({ id: null, month: "2026-10", posName: "ESPRESSO", qty: 1, revenue: 250, branchId: NAIROBI.id });
-    assert.equal(yeni.ok, true, JSON.stringify(yeni));
+    assert.equal(yeni.ok, false, "mağazaya elle satır");
+    const duzelt = await o.sales.saveLine({ id: ke.id, month: "2026-10", posName: "ESPRESSO", qty: 1, revenue: 250 });
+    assert.equal(duzelt.ok, true, JSON.stringify(duzelt));
     const keSatirlari = await o.db.select().from(s.salesLines).where(eq(s.salesLines.branchId, NAIROBI.id));
-    assert.equal(keSatirlari.length, 2);
+    assert.equal(keSatirlari.length, 1);
     assert.ok(keSatirlari.every((x) => x.productId === null && !x.isService), "Nairobi'nin satırlarına hafıza uygulanmadı");
     // Türkiye'nin elle eşleştirmesi Nairobi'nin aynı adlı AsilPOS gününe geçmez
     await gunYaz(o.db, NAIROBI.id, "2026-12-01", [{ posName: "WAFFLE" }]);

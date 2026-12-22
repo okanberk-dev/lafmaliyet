@@ -437,7 +437,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     Tuzla ile Marina soruluyordu; şimdi soru yalnız seçim bir kasa değilken ("Tümü", online kanal) sorulur
     (`kapsamKasalari`), düğmeleri yine "Tümü"nün listesi. Türkiye şubelerinde ve "Tümü"de aynı.
   - **Satışlar:** AsilPOS'un ay satırları (kimliği eksi, `asilpos.days`) yabancı şubenin satır tablosunda salt okunur:
-    Düzenle ve Sil yerine "AsilPOS · N gün" rozeti.
+    Düzenle ve Sil yerine "AsilPOS · N gün" rozeti. Mağazada aşağıdaki görünüm çizilir.
   - **Ayarlar › AsilPOS kartı:** yabancı para birimli kasanın gün satırı Z tutarını yazmaz (kart Türk lirası biçimiyle
     çizer; "Tümü"de şilin lira diye görünmesin); bağlanmayan adlar listesi ve Bağla yerine tek satır: "Bu şubenin satırları
     ürüne bağlanmaz (<ülke> kataloğu ayrı)" (ülkenin adı tablodan). Türkiye kasalarının bölümü bugünkü gibi.
@@ -569,6 +569,20 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     ortasında değişen oran sürümü, elle ciro, elle kartlı oran, kartsız ay, oran tablosunda olmayan şube, notlar) ve
     `tests/yabanci-kart-komisyonu-db.test.ts` (sunucu çizimi: elle ciroda "–", kasa kartıyla 70.000 × %1,5 = 1.050 KES,
     M-Pesa karta girmez, Tuzla ve "Tümü" Satışlar'ı bayt bayt aynı).
+- **Mağazanın Satışlar'ı (0.128.0).** Yabancı para birimli şubenin iş türü perakendeyse P10a'nın satır tablosu yerine
+  `MagazaSatislari` çizilir (`src/app/panel/satislar/magaza-satislari.tsx`, tablo `magaza-satis-tablosu.tsx`); yurt dışı kafesi
+  ve Türk lirası mağazası bugünkü görünümde.
+  - **Gruplama** (`src/lib/perakende/satis-gruplari.ts`, saf): satırın katalog ürününe bağlı günleri (`perakendeBaglari`)
+    ürün kimliğiyle toplanır, kasanın gönderdiği ada bakılmaz ("ad" ve "ad · nitelikler" aynı çeşit). Ad, nitelik ve stok
+    kodu katalogdan (`src/server/perakende/satis-urunleri.ts`; fiyat ve maliyet okunmaz). Kimliksiz kalan (birleşik eski
+    satır, hizmet, katalogda olmayan kimlik, elle yazılmış eski satır) "Bağsız satırlar"da; iki bölümün toplamı ayın toplamı.
+    Okuma sorgusu ve veri kümesi değişmedi.
+  - **Elle satır yok:** geçiş günü boşken "kasa kurulup geçiş günü girilince dolar" boş durumu (Ayarlar › AsilPOS
+    bağlantısıyla); `saveLine` da mağazanın yeni elle satırını reddeder. Önceden yazılmış satır uyarıyla gösterilir, silinir.
+    Ay bilgisi formu geçiş günü boşken yalnız elle yazılmış değeri varsa çizilir.
+  - **Metin:** `src/lib/perakende/satislar-metin.ts`, şubenin dilinde; sayı ve tutar şubenin yerel biçimiyle. Ay bilgisi formu ve
+    ay seçici ortak bileşendir, Türkçe kalır (kişiye bağlı dil işi).
+  - **Testler:** `tests/satislar-magaza-cesit.test.ts`, `tests/satislar-magaza-urunu-db.test.ts`, `tests/yabanci-rapor-db.test.ts`.
 - **Asistan ve Claude bağlantısının okuma araçları (PN08).** Hazır ekranlara karşılık gelen araçlar yabancı para birimli
   şubede (seçili ya da `sube` ile adıyla sorulan) açık, tutarlar şubenin para biriminde; kayıtları `cikti-para`'da `hazir`:
   `ay_ozeti`, `kasa_raporlari` (Claude bağlantısı, panel asistanı ve sesli asistan), `gunluk_satislar`, `asilpos_durumu`

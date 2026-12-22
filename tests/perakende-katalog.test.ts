@@ -493,6 +493,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // çağırır; araç yönetime açık, tutarlar yalnız yöneticiye okunur (müdüre miktar). Kafede, "Tümü"de ve online kanalda kafenin
     // kaçak yolu bugünkü gibi, katalog okunmaz (tests/kacak-magaza-db.test.ts, tests/asistan-yabanci-para.test.ts)
     "src/server/asistan-ses/ek-okuyucular.ts",
+    // Yurt dışı mağazasının Satışlar'ı: ay satırlarının bağlı olduğu ürünün adı, stok kodu ve nitelikleri (yalnız perakende
+    // şubede çizilen görünüm; Satışlar'ın sayfası kataloğa dokunmaz)
+    "src/server/perakende/satis-urunleri.ts",
+    "src/app/panel/satislar/magaza-satislari.tsx",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

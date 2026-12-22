@@ -11,8 +11,8 @@
 // | Marina Kurabiye | d1  | yok                    | 3    | 150  |
 // | Marina Kurabiye | d2  | 999.998 (reddedilen)   | 1    | 50   |
 //
-// Kenya mağazasında (Nairobi, KES; yabancı para birimli şubenin Satışlar'ı) AsilPOS'un ay satırı bütünüyle kimlikliyse rozeti
-// "Mağaza ürünü · AsilPOS · N gün" der; karışık satırın rozeti bugünkü gibi.
+// Kenya mağazasında (Nairobi, KES) ayın satırları perakende ürün kimliğine göre toplanır (src/lib/perakende/satis-gruplari.ts):
+// çeşit nitelikleriyle, kimliksiz satır bağsız bölümde; geçiş günü boşken boş durum.
 //
 // MAGAZA_URUNU_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi
 // geçici veritabanını açar, sonunda siler.
@@ -125,23 +125,51 @@ describe("Satışlar'da mağaza ürünü (PN07), veritabanında", { skip: !SERVE
     assert.doesNotMatch(yazi, /Mağaza ürünü|mağaza ürünü/);
   });
 
-  test("Kenya mağazası: bütünüyle kimlikli AsilPOS satırının rozeti 'Mağaza ürünü', karışık satırınki bugünkü gibi", async () => {
+  test("Kenya mağazası: ay ürün kimliğine göre; aynı adlı iki çeşit iki satır, eski ve yeni ad tek satır, kimliksiz eski satır bağsız", async () => {
     const b = KENYA.id;
     const { putBranchSetting } = await import("../src/server/branch-settings");
     const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
-    await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, b, { switchDay: `${o.ay}-01` }, "PN07 testi"));
     await o.db.delete(s.salesLines).where(eq(s.salesLines.branchId, b));
     await o.db.delete(s.posDailySales).where(eq(s.posDailySales.branchId, b));
     const { d1, d2 } = o.seed;
+    const nitelik = (renk: string) => [{ name: "Colour", value: renk }, { name: "Size", value: "24 cm" }];
+    const [mavi, krem] = await o.db
+      .insert(s.perakendeUrunler)
+      .values([
+        { branchId: b, ad: "Deneme Tabak", sku: "DT-1", nitelikler: nitelik("Mavi"), fiyat: 50_000 },
+        { branchId: b, ad: "Deneme Tabak", sku: "DT-2", nitelikler: nitelik("Krem"), fiyat: 50_000 },
+      ])
+      .returning({ id: s.perakendeUrunler.id });
+    const bagli = (id: number) => ({ branchId: b, perakendeKimligi: id, perakendeUrunId: id });
     await o.db.insert(s.posDailySales).values([
-      { date: d1, branchId: b, posName: "Duvet Cover", qty: 3, revenue: 3_480, perakendeKimligi: 999_999 },
-      { date: d1, branchId: b, posName: "Kahve", qty: 2, revenue: 400 },
-      { date: d2, branchId: b, posName: "Kahve", qty: 1, revenue: 200, perakendeKimligi: 999_998 },
+      // Eski kasa: iki rengi tek satırda birleştirmiş, kimliksiz
+      { date: d1, branchId: b, posName: "Deneme Tabak", qty: 4, revenue: 2_000 },
+      // Eski ad, kimlik duruyor (o gün tek renk satıldı); sonra yeni ad
+      { date: d2, ...bagli(mavi.id), posName: "Deneme Tabak", qty: 1, revenue: 500 },
+      { date: d2, ...bagli(krem.id), posName: "Deneme Tabak · Krem · 24 cm", qty: 3, revenue: 1_500 },
+      { date: d1, ...bagli(mavi.id), posName: "Deneme Tabak · Mavi · 24 cm", qty: 2, revenue: 1_000 },
+      // Katalogda olmayan kimlik (reddedilen)
+      { date: d1, branchId: b, posName: "Deneme Kase", qty: 1, revenue: 250, perakendeKimligi: 999_999 },
     ]);
     await girisYap(o, o.users.admin, b);
+    // Geçiş günü boşken günler deneme sayılır: satır yok, boş durum ve ayarın bağlantısı; elle satır eklenmez
+    const bos = await sayfa({ ay: o.ay });
+    assert.match(bos, /Fills in once the till is set up and the switch-over day is entered/);
+    assert.doesNotMatch(bos, /Deneme Tabak|Satır ekle|elle girilir/);
+
+    await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, b, { switchDay: `${o.ay}-01` }, "Mağazanın Satışlar'ı testi"));
+    await girisYap(o, o.users.admin, b);
     const yazi = await sayfa({ ay: o.ay });
-    assert.match(yazi, /Duvet Cover[\s\S]*?Mağaza ürünü · AsilPOS · 1 gün/);
-    assert.equal((yazi.match(/Mağaza ürünü · AsilPOS/g) ?? []).length, 2, "telefon ve masaüstü: yalnız Duvet Cover");
-    assert.match(yazi, /Kahve[\s\S]*?AsilPOS · 2 gün/);
+    // Telefon ve masaüstü: çeşitler niteliğiyle, sonra bağsız bölüm
+    assert.match(yazi, /Deneme Tabak\s*Krem · 24 cm · SKU DT-2\s*3\s*1,500\s+KES\s*500\s+KES/);
+    assert.match(yazi, /Deneme Tabak\s*Mavi · 24 cm · SKU DT-1\s*3\s*1,500\s+KES\s*500\s+KES/, "eski ve yeni ad tek satırda");
+    assert.match(yazi, /Unlinked lines · 2 lines[\s\S]*?Deneme Tabak\s*4\s*2,000\s+KES[\s\S]*?Deneme Kase\s*1\s*250\s+KES/);
+    assert.match(yazi, /Month total\s*11\s*5,250\s+KES/, "iki bölümün toplamı ayın toplamı");
+    assert.match(yazi, /4 lines[\s\S]*?2 products/);
+    assert.doesNotMatch(yazi, /₺|\bTL\b|Türk lirası|elle girilir|Satır ekle|Mağaza ürünü/);
+
+    // Geçişten önceki ay: AsilPOS'un hangi günden sayıldığını söyler
+    const onceki = (await import("../src/lib/reminders")).shiftMonth(o.ay, -1);
+    assert.match(await sayfa({ ay: onceki }), /This month is before the switch-over day[\s\S]*?AsilPOS sales count from 1 /);
   });
 });

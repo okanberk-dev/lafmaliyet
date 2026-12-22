@@ -30,12 +30,10 @@ export interface YabanciSatisSatiri {
   revenue: number;
   note: string | null;
   asilposGun?: number;
-  /** Mağaza ürünü (PN07): AsilPOS satırının bütün günleri kasanın mağaza kataloğundan (perakende kimlikli). Yalnız doğruyken */
-  magaza?: true;
 }
 
 /**
- * Yabancı para birimli şubenin satış satırları (P10a; docs/PARA-BICIMI.md › P10a): adı, adedi, cirosu ve ortalama fiyatı,
+ * Yabancı para birimli şubenin (mağaza dışında; mağaza: magaza-satis-tablosu.tsx) satış satırları (P10a; docs/PARA-BICIMI.md › P10a): adı, adedi, cirosu ve ortalama fiyatı,
  * şubenin para biriminde (Kenya şubesinde "5.260 KES", kuruşsuz). Türkiye tablosundaki eşleşen ürün, maliyet, POS
  * komisyonu, brüt kâr ve marj sütunları yok: ürün kataloğu ve reçeteler Türk lirası fiyatlı, satır Türkiye ürünlerine
  * bağlanmaz (P7; sunucu da reddeder). Ürün seçici, "Yeni ürün aç" ve öneriler bu yüzden çizilmez. Satır ekle / düzenle
@@ -76,8 +74,8 @@ export function YabanciSatisTablosu({
   const actions = (r: YabanciSatisSatiri, coarse?: boolean) =>
     r.asilposGun !== undefined ? (
       // AsilPOS'un ay toplamı (P12): salt okunur, düğme yok
-      <Badge tone="gray" title={r.magaza ? "Kasanın mağaza kataloğundan, gün sonlarından; düzenlenmez" : "Kasanın gün sonlarından; düzenlenmez"}>
-        {r.magaza ? "Mağaza ürünü · " : ""}AsilPOS · {num(r.asilposGun)} gün
+      <Badge tone="gray" title="Kasanın gün sonlarından; düzenlenmez">
+        AsilPOS · {num(r.asilposGun)} gün
       </Badge>
     ) : (
       <>
