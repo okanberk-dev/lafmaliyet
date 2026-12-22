@@ -7,6 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import type { InstallAction, ReleaseAction, SerbestBilgisi } from "@/components/sube-ekleme/sube-ekleme-client";
+import { UzaktanAnahtariNotu } from "@/components/sube-islemleri/uzaktan-anahtari";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -335,6 +336,7 @@ function SonucKutusu({ sonuc }: { sonuc: KurulumSonucu }) {
       ) : (
         <Notice tone="good" size="sm" title={`Bağlantı ${sonuc.email} adresine gönderildi`} text={`Son geçerlilik ${gunMetni(sonuc.expiresAt)}.`} />
       )}
+      <UzaktanAnahtariNotu uzaktan={sonuc.uzaktan} ekran="kurulum" />
       <code className="block rounded-lg bg-sunken p-3 text-[12px] break-all text-ink">{sonuc.link}</code>
       <Button
         type="button"

@@ -7,6 +7,7 @@ import { ASILPOS_GROUP, BRANCH_SETTING_GROUPS } from "@/lib/branch-settings/grou
 import { branchDeleteError, type BranchRow } from "@/lib/branches";
 import { ASILPOS_SWITCH_MAX_AHEAD, ASILPOS_SWITCH_MIN, switchEffects } from "@/lib/asilpos/switch";
 import type { KasaDurumu } from "@/lib/asilpos/kasa-durumu";
+import { uzaktanDurumu, type UzaktanDurumu } from "@/lib/asilpos/uzaktan-anahtari";
 import { businessDate } from "@/lib/cash-report";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { addDays } from "@/lib/reminders";
@@ -34,6 +35,8 @@ export interface SubeIslemVerisi {
   rows: BranchRow[];
   /** Fiziksel şubenin kasa durumu; online kanalda null */
   kasa: KasaDurumu | null;
+  /** Kasaya giden AsilPOS Uzaktan anahtarının durumu (değeri değil); online kanalda ve Silinenler'de null */
+  uzaktan: UzaktanDurumu | null;
   /** Son CANLI_GUN günde kasadan gün sonu geldi (canlı şube, bugün Marina): yıkıcı işlemlerde belirgin uyarı */
   canli: boolean;
   /**
@@ -75,10 +78,10 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
   // Silinenler'deki şubenin sayfası yalnız Silinenler durumunu gösterir (geri al; kalıcı silme): kasa ve ayar okunmaz
   if (branch.deletedAt) {
     const [row] = await db.select({ by: s.branches.deletedBy }).from(s.branches).where(eq(s.branches.id, id)).limit(1);
-    return { branch, rows, kasa: null, canli: false, silinemez: null, kayit, silen: row?.by ?? null, asilpos: null, eskiAnahtar: false, gecis: null, sahip };
+    return { branch, rows, kasa: null, uzaktan: null, canli: false, silinemez: null, kayit, silen: row?.by ?? null, asilpos: null, eskiAnahtar: false, gecis: null, sahip };
   }
   const silinemez = branchDeleteError(branch, 0) ?? (await branchSettingsCloseError(db, branch, BRANCH_SETTING_GROUPS));
-  if (branch.kind !== "fiziksel") return { branch, rows, kasa: null, canli: false, silinemez, kayit, asilpos: null, eskiAnahtar: false, gecis: null, sahip };
+  if (branch.kind !== "fiziksel") return { branch, rows, kasa: null, uzaktan: null, canli: false, silinemez, kayit, asilpos: null, eskiAnahtar: false, gecis: null, sahip };
 
   const [{ ids: tillIds }, [installed], setting, kasa, serbest] = await Promise.all([
     loadPosTillIds(db, now.getTime(), true),
@@ -124,6 +127,7 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
     branch,
     rows,
     kasa,
+    uzaktan: uzaktanDurumu({ id: branch.id, country: branch.country, businessType: branch.businessType }),
     canli: serbest[id]?.canli ?? false,
     silinemez,
     kayit,

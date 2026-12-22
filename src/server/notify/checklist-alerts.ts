@@ -7,6 +7,8 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { businessDate } from "@/lib/cash-report";
 import { alertPollDue, alertRecipients, alertSendInstant, checklistAlerts, remindableLists, type AlertShift, type ChecklistAlert } from "@/lib/checklist-alerts";
 import { checklistDay } from "@/lib/checklists";
+import { epostaMarkasiOf, markaliGonderen } from "@/lib/eposta-marka";
+import { listBranches } from "@/server/branches";
 import { loadAlertLists } from "@/server/checklists/store";
 import { closedMarksOn, isClosedDay } from "@/server/closed-days";
 import { getDb, schema as s } from "@/server/db";
@@ -73,13 +75,14 @@ export async function runChecklistAlerts(clock: Date = new Date(), deadlineAt: n
   const local = new Date(now.getTime() + 3 * 3_600_000);
   const at = { date: local.toISOString().slice(0, 10), minute: local.getUTCHours() * 60 + local.getUTCMinutes() };
   const yesterday = new Date(local.getTime() - 86_400_000).toISOString().slice(0, 10);
-  const [people, shiftRows] = await Promise.all([
+  const [people, shiftRows, branches] = await Promise.all([
     // Bildirim alabilen hesaplar: şubesi kapalı müdür (panele giremez) hatırlatma almaz
     reachableUsers(db),
     db
       .select({ branchId: s.shifts.branchId, userId: s.shifts.userId, date: s.shifts.date, startMin: s.shifts.startMin, endMin: s.shifts.endMin })
       .from(s.shifts)
       .where(and(inArray(s.shifts.date, [at.date, yesterday]), eq(s.shifts.kind, "work"), isNotNull(s.shifts.userId))),
+    listBranches(db),
   ]);
   const shifts: AlertShift[] = shiftRows.flatMap((r) => (r.userId === null || r.startMin === null || r.endMin === null ? [] : [{ branchId: r.branchId, userId: r.userId, date: r.date, startMin: r.startMin, endMin: r.endMin }]));
   const reach = new Map(alerts.map((a) => [a.key, new Set(alertRecipients(a.branchId, people, shifts, at).map((u) => u.id))]));
@@ -95,9 +98,11 @@ export async function runChecklistAlerts(clock: Date = new Date(), deadlineAt: n
     const mine: ChecklistAlert[] = alerts.filter((a) => reach.get(a.key)!.has(u.id));
     if (!mine.length || !u.email) continue;
     for (const a of mine) attempted.get(a.key)!.push(u.email);
-    const msg = renderChecklistAlert(mine, day);
+    // Kişinin kilitli olduğu şubenin markası: mağaza personelinin e-postasında L'Affogato yok
+    const marka = epostaMarkasiOf(branches, u.branchId);
+    const msg = renderChecklistAlert(mine, day, marka);
     const idem = createHash("sha256").update(`${mine.map((a) => a.key).join("|")}:${u.id}`).digest("hex");
-    const res = await sendEmail({ from, to: [u.email], ...msg, idempotencyKey: `kontrol-${idem}` }, { deadlineAt, attempts: 2 });
+    const res = await sendEmail({ from: markaliGonderen(from, marka), to: [u.email], ...msg, idempotencyKey: `kontrol-${idem}` }, { deadlineAt, attempts: 2 });
     if (res.ok) {
       sent++;
       for (const a of mine) delivered.get(a.key)!.push(u.email);

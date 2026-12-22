@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { TILL_DEVICE_GROUP, tillDeviceLabel } from "@/lib/branch-settings/groups";
 import { namedTill } from "@/lib/branches";
 import { cashEmailKey, cashEmailSections, cashLogKey, type CashTextSection } from "@/lib/cash-report";
+import { epostaMarkasiOf, markaliGonderen, type EpostaMarkasi } from "@/lib/eposta-marka";
 import type { ParaBicimi } from "@/lib/format";
 import { countAttention } from "@/lib/kor-sayim";
 import { allDroppedSentence, type DroppedRecipient } from "@/lib/notify-recipients";
@@ -43,12 +44,13 @@ export function allDroppedText(dropped: readonly DroppedRecipient[]): string {
  * Kayıtlı raporun WhatsApp metni bölümleri, yöneticinin satırlarıyla (AsilPOS gün sonu e-postasının gövdesi; sahibin
  * isteği, 5 Aralık 2026: gün sonu e-postaları WhatsApp metninin düzeninde). Girdiler kasa raporu e-postasınınkiyle aynı
  * (emailReport): zayi ve ikram, fotoğraflar, kasadan çıkanlar, AsilPOS'tan farklı yazılanlar, açılış ↔ devir, değişen.
- * `branchName`: gün sonu e-postası şubeyi her zaman yazar; `para`: şubenin para biçimi (gönderen verir; P8)
+ * `branchName`: gün sonu e-postası şubeyi her zaman yazar; `para`: şubenin para biçimi (gönderen verir; P8); `marka`:
+ * şubenin markası (src/lib/eposta-marka.ts)
  */
-export async function reportTextSections(row: typeof s.cashReports.$inferSelect, branchName: string | null, para: ParaBicimi): Promise<CashTextSection[]> {
+export async function reportTextSections(row: typeof s.cashReports.$inferSelect, branchName: string | null, para: ParaBicimi, marka?: EpostaMarkasi): Promise<CashTextSection[]> {
   const dto = toCashDTO(row);
   const [extras, integrity, waste] = await Promise.all([cashReportExtras(dto), cashReportIntegrity(dto), dayWaste(row.date, row.branchId)]);
-  return cashEmailSections({ ...dto, okcOutside: row.okcOutside }, { by: dto.submittedByName, revision: dto.revision, waste, branchName, ...extras, ...integrity, para });
+  return cashEmailSections({ ...dto, okcOutside: row.okcOutside }, { by: dto.submittedByName, revision: dto.revision, waste, branchName, marka, ...extras, ...integrity, para });
 }
 
 /**
@@ -96,6 +98,8 @@ export async function emailReport(
     const { device: kind, registerNo } = device.value;
     // Tutarlar raporun şubesinin para biriminde (Kenya'da KES); şube kütükte yoksa e-posta yazılmaz (Türk lirası varsayılmaz)
     const para = subeninParasi(branches, row.branchId);
+    // Rapor bir şubenin: alıcı kim olursa olsun o şubenin markasıyla (mağazanınkinde L'Affogato yok)
+    const marka = epostaMarkasiOf(branches, row.branchId);
     // Yazarkasa dışı tahsilat (sunucu sütunu) yalnız bu yönetici metnine: K4 onu da sayar, "tutmuyor" yanlış alarmı olmaz
     const msg = renderCashReport({ ...dto, okcOutside: row.okcOutside }, {
       by: dto.submittedByName,
@@ -114,9 +118,10 @@ export async function emailReport(
       ...integrity,
       blindCount: countAttention(counts, row.countedCash, para),
       para,
+      marka,
     });
     const notify = await loadNotifySettings();
-    const res = await sendEmail({ from: resolveFrom(notify.from), to: recipients, ...msg, idempotencyKey: o.idempotencyKey ?? cashEmailKey(row) });
+    const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: recipients, ...msg, idempotencyKey: o.idempotencyKey ?? cashEmailKey(row) });
     outcome = res.ok ? { status: "sent", error: null, to: recipients.length } : { status: "failed", error: res.error, to: 0 };
     await getDb()
       .insert(s.notificationLog)

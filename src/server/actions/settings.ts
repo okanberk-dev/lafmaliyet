@@ -4,7 +4,7 @@ import { and, count, eq, ne, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { linkAccessInfo, type AccessInfo } from "@/app/panel/kullanicilar/access";
+import { linkAccessInfo, markaAlani, type AccessInfo } from "@/app/panel/kullanicilar/access";
 import { asilAdresRet, asilHesapRet, yoneticiDuzenlemeIsi, yoneticiHesabi } from "@/lib/asil-yonetici";
 import { DEFAULT_SETTINGS, FIFO_OFF, ROLES, settingsFromRows, type Role } from "@/lib/constants";
 import { currentMonthTR } from "@/lib/calc/engine";
@@ -21,6 +21,7 @@ import { getYonetimUser, requireAdmin, requireAnaAdmin, startSession } from "@/s
 import { requireStepUp } from "@/server/auth/step-up";
 import { appUrl, INVITE_PASSWORD_HASH, TOKEN_HOURS } from "@/server/auth/tokens";
 import { expireUserTokens, issueUserToken } from "@/server/auth/user-tokens";
+import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 import { listBranches } from "@/server/branches";
 import { lockStaffLinks, staffLinkedTo } from "@/server/data/staff-links";
 import { getDb, schema as s } from "@/server/db";
@@ -451,7 +452,8 @@ export async function saveUser(input: z.input<typeof userSchema>, confirm?: Step
     // Yeni adres listede (hesap e-posta almıyorsa) ve eski adres listede kaldıysa (artık hiçbir hesabın değil): ikisi de
     const renamed = before.email !== data.email ? await oldAddressListNotice({ name: data.name, email: before.email }, Boolean(blockReasonOf(before) || blockReasonOf(data)), "rename") : null;
     const notice = [await listNotice(data), renamed].filter(Boolean).join(" ") || null;
-    return { handle: data.password ? accessMailHandle(data.id, data.password) : null, notice };
+    // Parola değiştiyse "Giriş bilgileri" penceresinin mesajı kişinin markasıyla (mağaza personelinde L'Affogato geçmez)
+    return { handle: data.password ? accessMailHandle(data.id, data.password) : null, notice, ...(data.password ? markaAlani(await hesapMarkasi(data.id)) : {}) };
   });
 }
 
@@ -562,9 +564,11 @@ export async function createUser(input: z.input<typeof createSchema>, confirm?: 
     );
     refresh();
     const notice = (await listNotice(data)) ?? undefined;
-    if (data.mode === "password") return { kind: "password", userId: u.id, name: u.name, email: u.email, loginUrl: `${appUrl()}/giris`, handle: accessMailHandle(u.id, data.password), notice };
+    // Mağazaya ya da yurt dışı şubesine kilitli kişinin mesajında L'Affogato geçmez
+    const marka = await hesapMarkasi(u.id);
+    if (data.mode === "password") return { kind: "password", userId: u.id, name: u.name, email: u.email, loginUrl: `${appUrl()}/giris`, handle: accessMailHandle(u.id, data.password), notice, ...markaAlani(marka) };
     const { raw, expiresAt } = await issueUserToken(u.id, "invite", TOKEN_HOURS.invite);
-    return { ...linkAccessInfo(appUrl(), u, "invite", raw, expiresAt), notice };
+    return { ...linkAccessInfo(appUrl(), u, "invite", raw, expiresAt, marka), notice };
   });
 }
 

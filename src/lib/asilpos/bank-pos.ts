@@ -1,4 +1,5 @@
 import { reportNo } from "@/lib/cash-report";
+import type { EpostaMarkasi } from "@/lib/eposta-marka";
 import type { ParaBicimi } from "@/lib/format";
 import { button, callout, emailShell, esc, heading, rows, sectionTitle, textRowHtml, type Row, type Tone } from "@/lib/email-kit";
 import { longDateTR } from "@/lib/reminders";
@@ -161,9 +162,9 @@ export function pavoSectionText(b: BankPos, para: ParaBicimi): string[] {
 
 /**
  * Kısa Pavo e-postası: gün sonu e-postası Pavo sonucundan önce gittiyse, sonuç gelince yalnız karşılaştırma gider (gün
- * sonu yeniden gönderilmez)
+ * sonu yeniden gönderilmez). `marka`: şubenin markası (src/lib/eposta-marka.ts)
  */
-export function renderPavoMail(m: { branchName: string; date: string; bankPos: BankPos; link: string }, para: ParaBicimi): { subject: string; html: string; text: string } {
+export function renderPavoMail(m: { branchName: string; date: string; bankPos: BankPos; link: string; marka?: EpostaMarkasi }, para: ParaBicimi): { subject: string; html: string; text: string } {
   const subject = pavoSubject(m.branchName, m.date, m.bankPos);
   const v = pavoView(m.bankPos, para);
   const html = emailShell({
@@ -175,6 +176,7 @@ export function renderPavoMail(m: { branchName: string; date: string; bankPos: B
 ${pavoSectionHtml(m.bankPos, para, { top: 24 })}
 ${button(m.link, "Panelde aç")}`,
     footer: "Bu e-posta kasa raporu alıcılarına gönderildi.",
+    marka: m.marka,
   });
   const text = [subject, "", ...pavoSectionText(m.bankPos, para), "", `Panelde aç: ${m.link}`].join("\n");
   return { subject, html, text };

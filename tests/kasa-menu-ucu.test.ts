@@ -433,7 +433,7 @@ test("bağlantı yanıtı: menu yalnız eklenir; özet (surum) yalnız bağlant�
   const route = read("src/app/api/panel/pos/baglanti/route.ts");
   // Eski alanlar önce ve değişmeden; menu ayrı, isteğe bağlı bir anahtar
   assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\), \.\.\.\(modpos \? \{ modpos \} : \{\}\), \.\.\.\(ozellikler \? \{ ozellikler \} : \{\}\), \.\.\.\(kimlik \? \{ kimlik \} : \{\}\), \.\.\.\(profil \? \{ profil \} : \{\}\), \.\.\.\(stok \? \{ stok \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
-  assert.match(route, /const out = dagitilanBaglantilar\(process\.env, \{ site \}\);/);
+  assert.match(route, /const out = dagitilanBaglantilar\(process\.env, \{ site, sube: uzaktanSubesi \}\);/);
   // Menü okunamazsa alan gitmez, yanıt yine döner (alan yoksa kasa kipini değiştirmez)
   assert.match(route, /const menu = await baglantiMenu\(db, branchId\);/);
   const core = read("src/server/asilpos/menu.ts");

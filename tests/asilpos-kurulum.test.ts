@@ -32,6 +32,8 @@ import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const KOD = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcde";
 const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
+/** Kafe şubesi: Uzaktan'a ortak anahtarla (mağaza ve yurt dışı şubesi kendi anahtarıyla: tests/uzaktan-anahtari.test.ts) */
+const KAFE = { id: "tuzla", country: "TR", businessType: "kafe" };
 /**
  * Site bağı olan şubenin (Tuzla, Marina) sahte değerlerle özeti: main'in 0102'den önceki koduyla hesaplandı (29 Kasım
  * 2026). Değişirse canlı kasalar ayarlarını yeniden yazar
@@ -98,17 +100,17 @@ test("kodun durumu: kullanıldı, iptal, süresi doldu, bekliyor", () => {
 
 test("kasaya giden bağlantılar: panel adresi her zaman; anahtar 32 karakterden kısaysa yok; Uzaktan ve site ortamda tanımlıysa", () => {
   const secret = "s".repeat(40);
-  assert.deepEqual(kurulumBaglantilari({ panelUrl: "https://ladmin.laffogato.net/panel", syncSecret: secret, site: true, env: {} }), {
+  assert.deepEqual(kurulumBaglantilari({ panelUrl: "https://ladmin.laffogato.net/panel", syncSecret: secret, site: true, sube: KAFE, env: {} }), {
     LAFMALIYET_URL: "https://ladmin.laffogato.net",
     LAFMALIYET_SYNC_SECRET: secret,
   });
-  assert.deepEqual(kurulumBaglantilari({ panelUrl: "https://ladmin.laffogato.net", syncSecret: "kisa", site: true, env: {} }), { LAFMALIYET_URL: "https://ladmin.laffogato.net" });
+  assert.deepEqual(kurulumBaglantilari({ panelUrl: "https://ladmin.laffogato.net", syncSecret: "kisa", site: true, sube: KAFE, env: {} }), { LAFMALIYET_URL: "https://ladmin.laffogato.net" });
   // Panelin ortamı: yeni ad (ASILPOS_*) ya da eski adı; kasaya giden Uzaktan anahtarları eski adla (kurulu kasanın beyaz listesi)
   const E = ESKI_ENV_ONEKI;
   const yeni = { ASILPOS_CLOUD_URL: `https://${KANAL_ALANI}`, ASILPOS_CLOUD_SECRET: "c".repeat(40), ASILPOS_SITE_URL: "https://laffogato.net", ASILPOS_SITE_SECRET: "kisa" };
   const eski = { [`${E}CLOUD_URL`]: `https://${KANAL_ALANI}`, [`${E}CLOUD_SECRET`]: "c".repeat(40), [`${E}SITE_URL`]: "https://laffogato.net", [`${E}SITE_SECRET`]: "kisa" };
   for (const env of [yeni, eski]) {
-    const full = kurulumBaglantilari({ panelUrl: "https://ladmin.laffogato.net", syncSecret: secret, site: true, env });
+    const full = kurulumBaglantilari({ panelUrl: "https://ladmin.laffogato.net", syncSecret: secret, site: true, sube: KAFE, env });
     assert.equal(full[TEL_UZAK_ADRES_ENV], `https://${KANAL_ALANI}`);
     assert.equal(full[TEL_UZAK_ANAHTAR_ENV], "c".repeat(40));
     assert.equal(full.ASILPOS_CLOUD_URL, undefined, "yeni ad kasaya gitmez (kurulu kasa tanımaz)");
@@ -116,18 +118,20 @@ test("kasaya giden bağlantılar: panel adresi her zaman; anahtar 32 karakterden
   }
 });
 
-test("site çifti yalnız site bağı olan şubenin kasasına (Tuzla, Marina); Uzaktan çifti her kasaya", () => {
+test("site çifti yalnız site bağı olan şubenin kasasına (Tuzla, Marina); ortak Uzaktan çifti kafelere", () => {
   const secret = "s".repeat(40);
   const env = { ASILPOS_CLOUD_URL: `https://${KANAL_ALANI}`, ASILPOS_CLOUD_SECRET: "c".repeat(40), ASILPOS_SITE_URL: "https://laffogato.net", ASILPOS_SITE_SECRET: "t".repeat(40) };
-  const acik = kurulumBaglantilari({ panelUrl: "https://ladmin.laffogato.net", syncSecret: secret, site: true, env });
+  const acik = kurulumBaglantilari({ panelUrl: "https://ladmin.laffogato.net", syncSecret: secret, site: true, sube: KAFE, env });
   assert.equal(acik.LAFFOGATO_URL, "https://laffogato.net");
   assert.equal(acik.LAFFOGATO_SYNC_SECRET, "t".repeat(40));
-  const kapali = kurulumBaglantilari({ panelUrl: "https://ladmin.laffogato.net", syncSecret: secret, site: false, env });
+  const kapali = kurulumBaglantilari({ panelUrl: "https://ladmin.laffogato.net", syncSecret: secret, site: false, sube: KAFE, env });
   assert.equal(kapali.LAFFOGATO_URL, undefined, "site bağı olmayan şubeye site adresi gitmez");
   assert.equal(kapali.LAFFOGATO_SYNC_SECRET, undefined, "site bağı olmayan şubeye site anahtarı gitmez");
-  assert.equal(kapali[TEL_UZAK_ADRES_ENV], `https://${KANAL_ALANI}`, "Uzaktan çifti her kasaya");
+  assert.equal(kapali[TEL_UZAK_ADRES_ENV], `https://${KANAL_ALANI}`, "Uzaktan çifti her kafeye");
   assert.equal(kapali[TEL_UZAK_ANAHTAR_ENV], "c".repeat(40));
   assert.equal(kapali.LAFMALIYET_SYNC_SECRET, secret);
+  const kenya = kurulumBaglantilari({ panelUrl: "https://ladmin.laffogato.net", syncSecret: secret, site: false, sube: { id: "nairobi", country: "KE", businessType: "perakende" }, env });
+  assert.deepEqual(kenya, { LAFMALIYET_URL: "https://ladmin.laffogato.net", LAFMALIYET_SYNC_SECRET: secret }, "mağaza: şubenin anahtarı tanımlı değilse yalnız panel çifti");
   // Şubenin site bağı özellikten: Tuzla ve Marina'da (0102), yeni şubede yok, okunmamış satırda yok (varsayılan kapalı)
   assert.equal(siteBagli({ id: "tuzla", kind: "fiziksel", active: true, features: ["karaoke", "siparis", "garson", "yemek_karti", "site"] }), true);
   assert.equal(siteBagli({ id: "marina", kind: "fiziksel", active: true, features: ["siparis", "garson", "yemek_karti", "site"] }), true);
@@ -137,8 +141,9 @@ test("site çifti yalnız site bağı olan şubenin kasasına (Tuzla, Marina); U
   // İki çağıran (kurulum kodu ve kasa açılışı) şubeyi özellikleriyle okur ve siteBagli'yi geçirir
   for (const f of ["src/server/asilpos/kurulum.ts", "src/server/asilpos/acilis.ts"]) {
     const src = read(f);
-    assert.ok(src.includes("kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch) })"), f);
+    assert.ok(src.includes("kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch), sube: branch })"), f);
     assert.ok(src.includes("features: s.branches.features"), `${f}: şubenin özellikleri okunur`);
+    assert.ok(src.includes("...KASA_PROFILI_SUTUNLARI"), `${f}: şubenin ülkesi ve iş türü okunur (Uzaktan'ın hangi anahtarı)`);
   }
 });
 
@@ -281,7 +286,7 @@ test("bağlantı yanıtı: site bağı olmayan şubeye site çifti gitmez; Tuzla
   const route = read("src/app/api/panel/pos/baglanti/route.ts");
   assert.ok(route.includes("const branch = await getBranch(db, branchId);"));
   assert.ok(route.includes("const site = branch !== null && siteBagli(branch);"));
-  assert.ok(route.includes("dagitilanBaglantilar(process.env, { site })"));
+  assert.ok(route.includes("dagitilanBaglantilar(process.env, { site, sube: uzaktanSubesi })"));
 });
 
 test("göç 0102: yeni şubenin varsayılanı yalnız yemek kartı; site yalnız Tuzla ve Marina'ya", () => {

@@ -8,6 +8,7 @@
 import type { BranchScope } from "@/lib/branches";
 import { button, C, callout, divider, emailShell, esc, FONT, heading, para, pill, rows as kitRows, sectionTitle, TABLE, TONE, type Tone } from "@/lib/email-kit";
 import { CASH_OUT_INVOICES_HREF } from "@/lib/cash-outs";
+import { MARKA_ADI, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { dateTR, monthLabel, type ParaBicimi } from "@/lib/format";
 import { SYSTEM_ALERT_HELP } from "@/lib/job-health";
 import { digestItemInGroup } from "@/lib/notify-recipients";
@@ -471,9 +472,9 @@ const DEFAULT_FOOTER = "Bu e-posta Asil yönetim panelinin bildirim adreslerine 
  * E-postaların ortak kabuğu: üstte L'Af başlığı ve tarih, ortada beyaz kart (`card`), altta alıcı notu. `card` ve
  * `brandSub` hazır (kaçışlı) HTML; `footer` düz metin (kaçışı burada; verilmezse bildirim adresleri notu).
  */
-export function emailLayout(o: { subject: string; preheader: string; brandSub: string; today: string; card: string; footer?: string }): string {
+export function emailLayout(o: { subject: string; preheader: string; brandSub: string; today: string; card: string; footer?: string; marka?: EpostaMarkasi }): string {
   // Tasarım tek yerde: src/lib/email-kit.ts (ferah kart, telefonda tek sütun)
-  return emailShell({ subject: o.subject, preheader: o.preheader, brandSubHtml: o.brandSub, dateLabel: longDateTR(o.today), cardHtml: o.card, footer: o.footer ?? DEFAULT_FOOTER });
+  return emailShell({ subject: o.subject, preheader: o.preheader, brandSubHtml: o.brandSub, dateLabel: longDateTR(o.today), cardHtml: o.card, footer: o.footer ?? DEFAULT_FOOTER, marka: o.marka });
 }
 
 /** Şubeye bağlı alıcının e-postasında kapsam notu (renderDigest `branch`) */
@@ -509,9 +510,10 @@ export function renderDigest(
   system?: DigestSystem | null,
   extras?: DigestExtras | null,
   branch?: string | null,
+  marka?: EpostaMarkasi,
 ) {
   // Türk lirası grupları (firmaya giden e-posta, Tuzla ve Marina'ya bağlı alıcılar, deneme): ana para biriminin işlevleri
-  return renderDigestPara({ para: ANA_PARA_BICIMI, rows, today, invoices, prices, system, extras, branch });
+  return renderDigestPara({ para: ANA_PARA_BICIMI, rows, today, invoices, prices, system, extras, branch, marka });
 }
 
 /** Sabah özetinin girdisi: `para` zorunlu (varsayılanı yok); `note` kartın üstündeki kapsam notu (verilmezse şube grubunun notu) */
@@ -525,6 +527,8 @@ export interface DigestRender {
   extras?: DigestExtras | null;
   branch?: string | null;
   note?: string;
+  /** Kapsamdaki şubelerin markası (src/lib/eposta-marka.ts kapsaminMarkasi); verilmezse L'Affogato */
+  marka?: EpostaMarkasi;
 }
 
 /**
@@ -532,7 +536,7 @@ export interface DigestRender {
  * `money` ve `tl` işlevlerinin kendisidir (çıktı bayt bayt aynı; tests/ozet-turkiye-ayni.test.ts). Yabancı para birimli
  * şubenin e-postası şubenin biçimiyle ve kendi kapsam notuyla (src/lib/ozet-para.ts yabanciOzetNotu) kurulur
  */
-export function renderDigestPara({ para: pb, rows, today, invoices, prices, system, extras, branch, note: scopeNote }: DigestRender) {
+export function renderDigestPara({ para: pb, rows, today, invoices, prices, system, extras, branch, note: scopeNote, marka }: DigestRender) {
   const counts = { overdue: 0, due: 0, before: 0 };
   for (const r of rows) counts[r.stage]++;
   const parts = [counts.overdue ? `${counts.overdue} gecikmiş` : null, counts.due ? `${counts.due} bugün` : null, counts.before ? `${counts.before} yaklaşan` : null].filter(Boolean);
@@ -733,6 +737,7 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
     preheader,
     brandSub: rows.length ? "Ödemeler &amp; hatırlatıcılar" : "Sabah özeti",
     today,
+    marka,
     card: [
       heading(headline, { eyebrow: `${rows.length ? "Günlük ödeme hatırlatması" : "Günlük sabah özeti"}${branch ? ` · ${branch}` : ""}` }),
       branch ? para(scopeNote ?? branchDigestNote(branch), { top: 10, muted: true, size: 14 }) : "",
@@ -751,7 +756,7 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
   });
 
   const text = [
-    `L'Affogato · ${dateTR(today)}`,
+    `${MARKA_ADI[marka ?? "laffogato"]} · ${dateTR(today)}`,
     subject,
     ...(branch ? [scopeNote ?? branchDigestNote(branch)] : []),
     ...(rows.length ? [`Toplam ${pb.money(total)}`] : []),

@@ -1,0 +1,50 @@
+// E-postanın markası (docs/BILDIRIMLER.md › E-postanın markası). İki kural: şubeyi anlatan e-posta (gün sonu, kasa raporu,
+// fotoğraf, Pavo, şubenin sabah ve haftalık özeti, kurulum) ANLATTIĞI şubenin markasıyla, alıcı kim olursa olsun; kişiye
+// giden e-posta (davet, parola, vardiya, kontrol listesi, yeni cihaz) KİŞİNİN kilitli olduğu şubenin markasıyla. Birden çok
+// şubenin raporunu alan kişiye her rapor ayrı e-postadır: her biri kendi şubesinin markasını taşır. Şube mağaza ya da yurt
+// dışıysa (`kimlikZorunlu`) L'Affogato'nun adı, logosu ve gönderen adı yok; yerinde panelin kendi adı. Kafeler, şubesiz hesap
+// ve işletme geneli e-posta L'Affogato markalı (bugünkü gibi, bayt bayt). Dil değişmez (Türkçe). Saf
+// (tests/eposta-marka.test.ts).
+
+import { kimlikZorunlu } from "./sube-tipi";
+
+/** `laffogato`: kafelerin markası (varsayılan); `asil`: panelin kendi adı (mağaza ve yurt dışı şubesi) */
+export type EpostaMarkasi = "laffogato" | "asil";
+
+/** Şubenin e-posta markası. Şube yoksa (yönetici, şubesiz personel) kafelerin markası */
+export function epostaMarkasi(sube: { country?: string | null; businessType?: string | null } | null | undefined): EpostaMarkasi {
+  return sube && kimlikZorunlu(sube) ? "asil" : "laffogato";
+}
+
+/** Kütükten, bir şubenin markası: kişinin kilitli olduğu ya da e-postanın anlattığı (şubesiz ya da kütükte olmayan: kafelerin markası) */
+export function epostaMarkasiOf(branches: readonly { id: string; country?: string | null; businessType?: string | null }[], branchId: string | null | undefined): EpostaMarkasi {
+  return epostaMarkasi(branchId ? branches.find((b) => b.id === branchId) : null);
+}
+
+/**
+ * Birden çok şubeyi kapsayabilen e-postanın markası (sabah özetinin alıcı grubu): yalnız kapsamdaki şubelerin HEPSİ mağaza
+ * ya da yurt dışıysa "asil". Kapsam boşsa (işletme geneli) ya da içinde bir kafe varsa kafelerin markası
+ */
+export function kapsaminMarkasi(branches: Parameters<typeof epostaMarkasiOf>[0], branchIds: readonly string[]): EpostaMarkasi {
+  return branchIds.length > 0 && branchIds.every((id) => epostaMarkasiOf(branches, id) === "asil") ? "asil" : "laffogato";
+}
+
+/** Metnin başındaki işletme satırı ("L'Affogato · 21.12.2026") */
+export const MARKA_ADI: Record<EpostaMarkasi, string> = { laffogato: "L'Affogato", asil: "Asil yönetim paneli" };
+/** Panelin adının gövdesi: "… yönetim paneline davet edildiniz" (ek çağıranda) */
+export const MARKA_YONETIM_PANELI: Record<EpostaMarkasi, string> = { laffogato: "L'Affogato yönetim panel", asil: "Asil yönetim panel" };
+/** Konuda kısa adı: "… paneline davetlisiniz" (ek çağıranda) */
+export const MARKA_PANELI: Record<EpostaMarkasi, string> = { laffogato: "L'Affogato panel", asil: "Asil yönetim panel" };
+
+/** Gönderen adı (ASCII: adı olduğu gibi e-posta başlığına girer) */
+const GONDEREN_ADI = "Asil Panel";
+
+/**
+ * Gönderen, alıcının markasıyla: `asil`'de yalnız görünen ad değişir ("Asil Panel <bildirim@…>"), adres aynı kalır
+ * (doğrulanmış alan adı tektir). Adres ayıklanamazsa gönderen olduğu gibi: yanlış gönderen e-postayı düşürürdü
+ */
+export function markaliGonderen(from: string, marka: EpostaMarkasi): string {
+  if (marka === "laffogato") return from;
+  const adres = /<\s*([^<>\s]+@[^<>\s]+)\s*>\s*$/.exec(from)?.[1] ?? (/^[^<>\s]+@[^<>\s]+$/.test(from.trim()) ? from.trim() : null);
+  return adres ? `${GONDEREN_ADI} <${adres}>` : from;
+}
