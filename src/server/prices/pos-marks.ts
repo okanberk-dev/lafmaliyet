@@ -21,6 +21,8 @@
 
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
+import { dilli } from "../../lib/dil/hata";
+import { kasaHata } from "../../lib/kasa-hata-metin";
 import { posMarkMax, posUndoRefusal, splitPosDone } from "../../lib/prices/pos";
 import type { DB } from "../db";
 import * as s from "../db/schema";
@@ -45,11 +47,11 @@ const label = (r: { name: string; size: string }) => `${r.name} ${r.size}`;
 
 /** `branchId` şubesinin kasasında değiştirildi: ürünler o şubenin listesinden düşer, her biri için bir işaret yazılır */
 export async function markPos(db: DB, user: PosMarkUser, items: readonly { productId: number; price: number }[], now: Date, branchId: string): Promise<MarkPosResult> {
-  if (!items.length) throw new UserError("Ürün seçin");
+  if (!items.length) throw new UserError(dilli(kasaHata, (m) => m.urunSecin));
   // yönetici-kapsamı: sube düzey; işaretin şubesi eylemde
-  if (items.length > posMarkMax(user.role)) throw new UserError(user.role === "admin" ? `Bir seferde en çok ${posMarkMax("admin")} ürün` : "Fiyatları tek tek işaretleyin");
+  if (items.length > posMarkMax(user.role)) throw new UserError(dilli(kasaHata, (m) => user.role === "admin" ? m.birSeferdeEnCokUrun(posMarkMax("admin")) : m.fiyatlariTekTekIsaretleyin));
   const seen = new Map(items.map((i) => [i.productId, i.price]));
-  if (seen.size !== items.length) throw new UserError("Aynı ürün iki kez seçilmiş");
+  if (seen.size !== items.length) throw new UserError(dilli(kasaHata, (m) => m.ayniUrunIkiKezSecilmis));
   return db.transaction(async (tx) => {
     const p = s.products;
     const locked = await tx
@@ -58,10 +60,10 @@ export async function markPos(db: DB, user: PosMarkUser, items: readonly { produ
       .where(inArray(p.id, [...seen.keys()]))
       .orderBy(asc(p.id))
       .for("update");
-    if (locked.length !== seen.size) throw new UserError("Ürün bulunamadı; sayfayı yenileyin");
+    if (locked.length !== seen.size) throw new UserError(dilli(kasaHata, (m) => m.urunBulunamadiSayfayiYenileyin));
     // Personel yalnız kendi listesindekileri (etkin ürünler) işaretler
     // yönetici-kapsamı: sube düzey; işaretin şubesi eylemde
-    if (user.role !== "admin" && locked.some((r) => !r.active)) throw new UserError("Bu ürün Kasadaki fiyatlar listesinde değil; sayfayı yenileyin");
+    if (user.role !== "admin" && locked.some((r) => !r.active)) throw new UserError(dilli(kasaHata, (m) => m.buUrunKasadakiFiyatlarListesinde));
     const ps = s.posStale;
     const stale = await tx
       .select({ productId: ps.productId, stalePrice: ps.stalePrice, since: ps.staleSince })
@@ -123,7 +125,7 @@ export async function undoPos(
   branchRefusal: (branchId: string) => string | null = () => null,
 ): Promise<UndoPosResult> {
   const ids = [...new Set(markIds)];
-  if (!ids.length) throw new UserError("İşaret seçin");
+  if (!ids.length) throw new UserError(dilli(kasaHata, (m) => m.isaretSecin));
   return db.transaction(async (tx) => {
     const m = s.posMarks;
     const marks = await tx.select().from(m).where(inArray(m.id, ids)).orderBy(asc(m.id)).for("update");
@@ -177,3 +179,4 @@ export async function undoPos(
     return out;
   });
 }
+

@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 
+import { dilli } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { TILL_DEVICE_GROUP, turkiyeCihaziOf } from "@/lib/branch-settings/groups";
 import { businessDate, LATE_REPORT_DAYS, revisionDataOf } from "@/lib/cash-report";
 import { bankPosSchema, okcSchema, posZSchema, type BankPos, type OkcProvider, type PosDayZ, type PosOkc } from "@/lib/asilpos/day";
@@ -237,7 +239,7 @@ export async function asilposAutoReport(db: Reader, reportId: number): Promise<b
 async function linkToReport(tx: CashTx, report: CashReportRow, photoId: number, kind: string, now: Date): Promise<void> {
   const linked = await tx.select({ id: s.cashReportPhotos.photoId, kind: s.cashReportPhotos.kind }).from(s.cashReportPhotos).where(eq(s.cashReportPhotos.reportId, report.id));
   if (linked.some((l) => l.id === photoId)) return;
-  if (linked.length >= MAX_REPORT_PHOTOS) throw new UserError(`Bir rapora en çok ${MAX_REPORT_PHOTOS} fotoğraf eklenir`);
+  if (linked.length >= MAX_REPORT_PHOTOS) throw new UserError(dilli(kasaHata, (m) => m.birRaporaEnCokFotograf(MAX_REPORT_PHOTOS)));
   if (linked.filter((l) => l.kind === "kasa-okc" || l.kind === "kasa-pos").length >= MAX_OKC_PHOTOS) throw new UserError(OKC_PHOTOS_TEXT);
   // Eski kayıt: `kasa-pos` yalnız eski bir fotoğrafın kendi türü bağlanırken korunur; yeni fotoğraf `kasa-okc` yüklenir
   await tx.insert(s.cashReportPhotos).values({ reportId: report.id, photoId, kind: kind === "kasa-pos" ? "kasa-pos" : "kasa-okc" });
@@ -323,12 +325,12 @@ export async function attachAsilposDayPhotoCore(db: Reader, actor: CashActor | K
   const role = me ? me.role : "staff";
   if (!(await asilposPhotoDayOpen(db, date, branchId, role, now))) {
     // yönetici-kapsamı: sube yazım düzeyi; günün şubesi eylemde denetlenir
-    throw new UserError(role === "admin" ? "Bu gün AsilPOS'un gün sonu gelmiş bir AsilPOS günü değil" : "Bu güne gün sonu fotoğrafı eklenemez (AsilPOS'un gün sonu yok ya da 14 günden eski)");
+    throw new UserError(dilli(kasaHata, (m) => role === "admin" ? m.buGunAsilposunGunSonu : m.buGuneGunSonuFotografi));
   }
   return db.transaction(async (tx) => {
     await lockLateDay(tx, date, branchId);
     const device = await asilposDayDevice(tx, date, branchId);
-    if (!device) throw new UserError("AsilPOS'un bu günün gün sonu gelmedi");
+    if (!device) throw new UserError(dilli(kasaHata, (m) => m.asilposunBuGununGunSonu));
     await tx.insert(s.asilposDayEnds).values({ date, branchId }).onConflictDoNothing();
     const [state] = await tx
       .select()
@@ -340,12 +342,12 @@ export async function attachAsilposDayPhotoCore(db: Reader, actor: CashActor | K
     // Başkasının fotoğrafı yalnız yöneticide ("admin" düzeyindeki müdür de yalnız kendi yüklediğini; linksAnyPhoto)
     // Kasanın ekleyeni yalnız yükleyeni boş olan fotoğrafı (kasanın kendi yüklediği) bağlar
     // yönetici-kapsamı: sube yazım düzeyi; günün şubesi eylemde denetlenir
-    if (!p || (p.kind !== "kasa-okc" && p.kind !== "kasa-pos") || (me ? (!linksAnyPhoto(me) && p.createdBy !== me.id) : p.createdBy !== null)) throw new UserError("Fotoğraf bulunamadı ya da süresi doldu; yeniden çekin");
+    if (!p || (p.kind !== "kasa-okc" && p.kind !== "kasa-pos") || (me ? (!linksAnyPhoto(me) && p.createdBy !== me.id) : p.createdBy !== null)) throw new UserError(dilli(kasaHata, (m) => m.fotografBulunamadiYaDaSuresi));
     const report = await lockCashReport(tx, date, branchId);
-    if (report && (state.reportId !== report.id || !state.autoValues)) throw new UserError("Bu günün raporu elle girildi; fotoğrafı raporun Düzenle'sinden ekleyin");
+    if (report && (state.reportId !== report.id || !state.autoValues)) throw new UserError(dilli(kasaHata, (m) => m.buGununRaporuElleGirildi));
     const already = report ? (await dayPhotoIds(tx, report.id)).includes(photoId) : state.pendingPhotos.includes(photoId);
     if (!already) {
-      if (!linkable(p, now)) throw new UserError("Fotoğraf bulunamadı ya da süresi doldu; yeniden çekin");
+      if (!linkable(p, now)) throw new UserError(dilli(kasaHata, (m) => m.fotografBulunamadiYaDaSuresi));
       // Onay bekleyen bir isteğin (geç rapor, kasadan çıkan) fotoğrafı buraya bağlanmaz
       await assertNotHeld(tx, photoId);
     }
@@ -465,7 +467,7 @@ export async function asilposPhotoState(db: DB, date: string, branchId: string, 
  */
 export async function setAsilposBankPosCore(db: DB, me: CashActor, input: { date: string; branchId: string; amount: number }, now = new Date(), hooks: WriteHooks = {}): Promise<void> {
   // yönetici-kapsamı: sube yazım düzeyi; günün şubesi eylemde denetlenir
-  if (me.role !== "admin") throw new UserError("Banka POS'u yalnız yönetici yazar");
+  if (me.role !== "admin") throw new UserError(dilli(kasaHata, (m) => m.bankaPosuYalnizYoneticiYazar));
   const { date, branchId, amount } = input;
   await db.transaction(async (tx) => {
     // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
@@ -479,8 +481,8 @@ export async function setAsilposBankPosCore(db: DB, me: CashActor, input: { date
       .where(and(eq(s.asilposDayEnds.date, date), eq(s.asilposDayEnds.branchId, branchId)))
       .for("update")
       .limit(1);
-    if (!device || !report || !state || state.reportId !== report.id || !state.autoValues) throw new UserError("Bu günün AsilPOS'tan yazılmış raporu yok");
-    if (report.bankPos !== null) throw new UserError("Banka POS zaten yazılı; değiştirmek için raporu Düzenle'yle açın");
+    if (!device || !report || !state || state.reportId !== report.id || !state.autoValues) throw new UserError(dilli(kasaHata, (m) => m.buGununAsilpostanYazilmisRaporu));
+    if (report.bankPos !== null) throw new UserError(dilli(kasaHata, (m) => m.bankaPosZatenYaziliDegistirmek));
     await tx.insert(s.cashReportRevisions).values({
       reportId: report.id,
       date: report.date,

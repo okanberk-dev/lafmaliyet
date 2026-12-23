@@ -4,6 +4,8 @@ import { and, eq, inArray, lte } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { dilli } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { COST_MODE_LABEL, COST_MODES, debtLabel, dueOf, invoiceLabel, type CostMode } from "@/lib/cari/account";
 import { CARI_METHODS, EPS, METHOD_LABEL, methodFromCard, round2, type CariMethod } from "@/lib/cari/balance";
 import { pastMonthLogSuffix, type MonthEffect } from "@/lib/cari/months";
@@ -676,7 +678,7 @@ export async function dismissCashOut(input: { cashOutId: number; undo?: boolean 
     await kapsamKayitlariKapisi(db, s.cashOuts, [id], me);
     const line = await db.transaction(async (tx) => {
       const [line] = await tx.select().from(s.cashOuts).where(eq(s.cashOuts.id, id)).limit(1);
-      if (!line) throw new UserError("Kasa satırı bulunamadı; silinmiş olabilir.");
+      if (!line) throw new UserError(dilli(kasaHata, (m) => m.kasaSatiriBulunamadiSilinmisOlabilir));
       await keepKasaApart(tx, [id], undo);
       return line;
     });

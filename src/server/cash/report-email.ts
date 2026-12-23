@@ -2,6 +2,9 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 
+import { dilli, hataKaydet, ikiDilde } from "@/lib/dil/hata";
+import { kasaRaporuMetin } from "@/lib/kasa-raporu-metin";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { TILL_DEVICE_GROUP, tillDeviceLabel } from "@/lib/branch-settings/groups";
 import { namedTill } from "@/lib/branches";
 import { cashEmailKey, cashEmailSections, cashLogKey, type CashTextSection } from "@/lib/cash-report";
@@ -37,7 +40,8 @@ export type CashEmailOutcome = { status: "sent" | "failed" | "off"; error: strin
  * "E-posta gitmedi: " ile başlar (emailFailedLine); burada yinelenmez
  */
 export function allDroppedText(dropped: readonly DroppedRecipient[]): string {
-  return `${allDroppedSentence("Alıcıların", dropped)} Kasa › Rapor alıcıları'na yöneticinin adresini yazın.`;
+  // Raporun satırında Türkçesi saklanır; iki dilin iletisi deftere yazılır
+  return hataKaydet(ikiDilde((dil) => kasaRaporuMetin(dil).staffErrors.yoneticininAdresi(allDroppedSentence("Alıcıların", dropped, dil))));
 }
 
 /**
@@ -65,7 +69,7 @@ export async function emailReport(
   o: { site?: Promise<TillOnlineRow | null>; approval?: string | null; idempotencyKey?: string } = {},
 ): Promise<CashEmailOutcome> {
   const [row] = await getDb().select().from(s.cashReports).where(eq(s.cashReports.id, reportId)).limit(1);
-  if (!row) throw new UserError("Rapor bulunamadı");
+  if (!row) throw new UserError(dilli(kasaHata, (m) => m.raporBulunamadi));
   const settings = await loadCashSettings(row.branchId);
   // Personel hesabının ya da pasif hesabın adresi (ayar kaydedildikten sonra personele indirilen, pasif yapılan) gönderim
   // anında düşer (E-53). Düşen adres yöneticinin zilinde ve Rapor alıcıları kartında görünür; hepsi düştüyse e-posta
@@ -78,7 +82,7 @@ export async function emailReport(
   } else if (!recipients.length) {
     outcome = { status: "failed", error: allDroppedText(dropped), to: 0 };
   } else if (!isEmailConfigured()) {
-    outcome = { status: "failed", error: "E-posta kurulmamış (RESEND_API_KEY); rapor kaydedildi, WhatsApp ile gönderebilirsiniz.", to: 0 };
+    outcome = { status: "failed", error: kasaRaporuMetin.tr.staffErrors.ePostaKurulmamis, to: 0 };
   } else {
     const dto = toCashDTO(row);
     const waste = await dayWaste(row.date, row.branchId);

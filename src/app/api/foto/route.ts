@@ -4,9 +4,11 @@ import { sniffMime } from "@/lib/documents";
 import { validDay } from "@/lib/photo-read/common";
 import { isPhotoKind, MAX_PHOTO_BYTES, PHOTO_MIMES, photoUrl, UPLOADS_PER_HOUR, type PhotoKind, type PhotoMime } from "@/lib/photo-rules";
 import { isScanKind, parseScanInfo } from "@/lib/photo-scan";
+import { fotoHata } from "@/lib/foto-hata-metin";
 import { can, READ_ONLY_TEXT } from "@/lib/roles";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
+import { hataYaniti } from "@/server/dil";
 import { readPhotoFor, type ReadOutcome } from "@/server/photo-read/read";
 import { canUploadPhoto } from "@/server/photo-read/rules";
 import { sameOrigin } from "@/server/same-origin";
@@ -31,9 +33,11 @@ import { PhotoError, recentUploads, savePhoto } from "@/server/storage/photos";
  */
 export const maxDuration = 60;
 
-const TOO_BIG = "Fotoğraf 2 MB'tan büyük; uygulama küçültemedi, yeniden deneyin.";
-const BAD_FORM = "Fotoğraf okunamadı. Yeniden çekin.";
-const BAD_TYPE = "Yalnız JPG, PNG ya da WebP fotoğraf eklenebilir.";
+const yol = fotoHata.tr.yol;
+
+const TOO_BIG = yol.cokBuyuk;
+const BAD_FORM = yol.acilamadi;
+const BAD_TYPE = yol.tur;
 
 const NO_READING: ReadOutcome = { reading: null, readError: null, readCode: null, canRetry: false };
 
@@ -45,44 +49,44 @@ const photoMime = (bytes: Uint8Array): PhotoMime | null => {
 
 export const POST = kapsamliRota(async function POST(request: NextRequest) {
   await connection();
-  if (!sameOrigin(request)) return Response.json({ error: "Geçersiz istek" }, { status: 403 });
+  if (!sameOrigin(request)) return await hataYaniti(yol.gecersizIstek, 403);
   const me = await getCurrentUser();
   // yönetici-kapsamı: kendi fotoğraf bağlanana kadar yükleyenindir
   const kapsamKapali = kapsamKapisi(me, "kendi");
   if (kapsamKapali) return kapsamKapali;
-  if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
+  if (!me) return await hataYaniti(yol.oturumKapanmis, 401);
   // Yazamayan rol (`kayit.yaz` yok) fotoğraf yükleyemez
-  if (!can(me.role, "kayit.yaz")) return Response.json({ error: READ_ONLY_TEXT }, { status: 403 });
+  if (!can(me.role, "kayit.yaz")) return await hataYaniti(READ_ONLY_TEXT, 403);
   // Gövde okunmadan: taranmış hâl ve asıl fotoğraf (ikisi de en çok 2 MB) için çok büyük istek belleğe alınmasın
   // (form alanlarına pay bırakılır)
-  if (Number(request.headers.get("content-length") ?? 0) > 2 * MAX_PHOTO_BYTES + 64 * 1024) return Response.json({ error: TOO_BIG }, { status: 413 });
+  if (Number(request.headers.get("content-length") ?? 0) > 2 * MAX_PHOTO_BYTES + 64 * 1024) return await hataYaniti(TOO_BIG, 413);
   let form: FormData;
   try {
     form = await request.formData();
   } catch {
-    return Response.json({ error: BAD_FORM }, { status: 400 });
+    return await hataYaniti(BAD_FORM, 400);
   }
   const file = form.get("dosya");
   const asil = form.get("asil");
   const kind = form.get("tur");
   const gun = form.get("gun");
   const day = typeof gun === "string" && validDay(gun) ? gun : null;
-  if (!(file instanceof File) || file.size === 0) return Response.json({ error: BAD_FORM }, { status: 400 });
-  if (!isPhotoKind(kind) || kind === "kontrol") return Response.json({ error: "Geçersiz fotoğraf türü." }, { status: 400 });
-  if (asil !== null && (!(asil instanceof File) || asil.size === 0 || !isScanKind(kind))) return Response.json({ error: BAD_FORM }, { status: 400 });
-  if (!(await canUploadPhoto(me, kind, day))) return Response.json({ error: "Bu gün için fotoğraf ekleyemezsiniz." }, { status: 403 });
+  if (!(file instanceof File) || file.size === 0) return await hataYaniti(BAD_FORM, 400);
+  if (!isPhotoKind(kind) || kind === "kontrol") return await hataYaniti(yol.gecersizTur, 400);
+  if (asil !== null && (!(asil instanceof File) || asil.size === 0 || !isScanKind(kind))) return await hataYaniti(BAD_FORM, 400);
+  if (!(await canUploadPhoto(me, kind, day))) return await hataYaniti(yol.gunKapali, 403);
   if ((await recentUploads(me.id)) >= UPLOADS_PER_HOUR) {
-    return Response.json({ error: "Kısa sürede çok fotoğraf yüklendi; biraz sonra yeniden deneyin." }, { status: 429 });
+    return await hataYaniti(yol.cokFotograf, 429);
   }
-  if (file.size > MAX_PHOTO_BYTES || (asil instanceof File && asil.size > MAX_PHOTO_BYTES)) return Response.json({ error: TOO_BIG }, { status: 413 });
+  if (file.size > MAX_PHOTO_BYTES || (asil instanceof File && asil.size > MAX_PHOTO_BYTES)) return await hataYaniti(TOO_BIG, 413);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mime = photoMime(bytes);
-  if (!mime) return Response.json({ error: BAD_TYPE }, { status: 415 });
+  if (!mime) return await hataYaniti(BAD_TYPE, 415);
   let original: { bytes: Uint8Array; contentType: PhotoMime } | null = null;
   if (asil instanceof File) {
     const ob = new Uint8Array(await asil.arrayBuffer());
     const om = photoMime(ob);
-    if (!om) return Response.json({ error: BAD_TYPE }, { status: 415 });
+    if (!om) return await hataYaniti(BAD_TYPE, 415);
     original = { bytes: ob, contentType: om };
   }
   const tarama = form.get("tarama");
@@ -93,9 +97,9 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
     const stored: PhotoKind = kind === "kasa-pos" ? "kasa-okc" : kind;
     ({ id } = await savePhoto({ kind: stored, bytes, contentType: mime, userId: me.id, original, scan }));
   } catch (e) {
-    if (e instanceof PhotoError) return Response.json({ error: e.message }, { status: e.status });
+    if (e instanceof PhotoError) return await hataYaniti(e.message, e.status);
     console.error("[foto] kaydedilemedi", e);
-    return Response.json({ error: "Fotoğraf kaydedilemedi; yeniden deneyin." }, { status: 500 });
+    return await hataYaniti(yol.kaydedilemedi, 500);
   }
   let out = NO_READING;
   if (form.get("oku") === "1") {
@@ -104,7 +108,7 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
       out = await readPhotoFor(kind, { photoId: id, bytes, contentType: mime, day: day!, me, ...(typeof sube === "string" && sube ? { ekranSubesi: sube } : {}) });
     } catch (e) {
       console.error("[foto] okuma", e instanceof Error ? e.message : e);
-      out = { reading: null, readError: "Fotoğraf okunamadı; rakamları elle yazın.", readCode: null, canRetry: true };
+      out = { reading: null, readError: yol.okunamadi, readCode: null, canRetry: true };
     }
   }
   // Eski sayfaya bildiği tür döner (fotoğraf veritabanında kasa-okc)

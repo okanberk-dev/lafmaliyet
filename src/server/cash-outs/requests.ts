@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, count, eq } from "drizzle-orm";
 
+import { dilli, zMetin } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { staffCanReport } from "@/lib/cash-report";
 import { okcHasFigures } from "@/lib/okc-z";
 import {
@@ -44,7 +46,7 @@ import { staffCashOutGate } from "./guard";
 import { assertOwnerRowOpen, attachReceiptPhoto, lockCashOut, removeCashOut, writeCashOut, type CashOutActor, type CashOutRow, type CashOutTx } from "./write";
 
 /** Onayda: satır istekten sonra yöneticinin bir tedarikçi ödemesine bağlandı */
-const CASH_OUT_LINKED_REVIEW = "Bu satır istekten sonra bir tedarikçi ödemesine bağlandı; isteği reddedin, değişikliği Tedarikçiler'den yapın.";
+const CASH_OUT_LINKED_REVIEW = zMetin(kasaHata, (m) => m.buSatirIstektenSonraBir);
 
 /*
  * Kasadan çıkan istekleri ve fotoğraf kaldırma (docs/KASA-RAPORU.md › Kasadan çıkan: kapanmış gün, yöneticinin satırı;
@@ -115,7 +117,7 @@ export async function proposeCashOutChange(db: DB, me: CashOutActor, input: Cash
   // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role === "admin") throw new UserError(CASH_OUT_REQUEST_TEXT.adminDirect);
   const message = input.message?.trim() || null;
-  if (message && message.length > 200) throw new UserError("Not en çok 200 karakter");
+  if (message && message.length > 200) throw new UserError(dilli(kasaHata, (m) => m.notEnCok200Karakter));
   return db.transaction(async (tx) => {
     // Eklemenin tutarı şubenin para birimindedir: şube satırı kilitli, para birimi bu arada değişemez (K-05; ilk sorgu).
     // Düzeltme ve silmede satırın kendisi zaten şubenin para kaydıdır
@@ -127,8 +129,8 @@ export async function proposeCashOutChange(db: DB, me: CashOutActor, input: Cash
     let subject: string;
     let photoIds: number[] = [];
     if (input.op === "ekle") {
-      if (!input.date || !input.line) throw new UserError("Satırı yazın");
-      if (!input.clientKey) throw new UserError("Sayfayı yenileyip yeniden deneyin");
+      if (!input.date || !input.line) throw new UserError(dilli(kasaHata, (m) => m.satiriYazin));
+      if (!input.clientKey) throw new UserError(dilli(kasaHata, (m) => m.sayfayiYenileyipYenidenDeneyin));
       if ((await staffCashOutGate(tx, me, { op: "ekle", date: input.date }, now)) === "direct") throw new UserError(CASH_OUT_REQUEST_TEXT.direct);
       const line = cleanLine(input.line);
       const branchId = await currentTillBranch();
@@ -159,7 +161,7 @@ export async function proposeCashOutChange(db: DB, me: CashOutActor, input: Cash
       const before = await beforeOf(tx, row);
       let line: CashOutLineT | null = null;
       if (input.op === "duzelt") {
-        if (!input.line) throw new UserError("Satırı yazın");
+        if (!input.line) throw new UserError(dilli(kasaHata, (m) => m.satiriYazin));
         // Kategori değiştirme isteği açılmaz; fotoğraf bu yoldan değişmez (fotoğrafsız satıra fiş: onaysız yol)
         if (input.line.categoryId !== null && input.line.categoryId !== before.categoryId) throw new UserError(CASH_OUT_REQUEST_TEXT.categoryChange);
         line = cleanLine({ ...input.line, categoryId: before.categoryId, photoId: row.photoId });
@@ -333,7 +335,7 @@ export async function reviewCashOutRequestCore(db: DB, me: CashOutActor, input: 
     await silinenSubeKarari(tx, input.id);
     // Kilit sırası isteği açan yolla aynı (proposeCashOutChange: satır, sonra istek): düzeltme ve silme onayında önce satır
     const peeked = await peekForReview(tx, me, input.id);
-    if (peeked.kind !== "kasa-cikan") throw new UserError("Bu istek kasadan çıkan isteği değil");
+    if (peeked.kind !== "kasa-cikan") throw new UserError(dilli(kasaHata, (m) => m.buIstekKasadanCikanIstegi));
     const target = CashOutRequestPayload.parse(peeked.payload).cashOutId;
     if (input.decision === "approve" && target !== null) await lockCashOut(tx, target);
     const row = await lockForReview(tx, me, { id: input.id, seenVersion: input.seenVersion, peeked }, now);
@@ -362,7 +364,7 @@ export async function reviewCashOutRequestCore(db: DB, me: CashOutActor, input: 
       return { status: "approved" as const, op: "ekle" as const, request, payload, cashOutId: out.id, expenseId: out.expenseId, line, date: payload.day, branchId };
     }
     const cur = await lockCashOut(tx, payload.cashOutId!);
-    if (!cur) throw new UserError("Satır silinmiş; isteği reddedin");
+    if (!cur) throw new UserError(dilli(kasaHata, (m) => m.satirSilinmisIstegiReddedin));
     // İstekten sonra bir tedarikçi ödemesine bağlanan satır buradan değişmez (docs/TEDARIKCILER.md "Hesap hareketleri")
     if (await cashOutPayment(tx, cur.id)) throw new UserError(CASH_OUT_LINKED_REVIEW);
     if (!input.force) {
@@ -409,7 +411,7 @@ export async function reviewPhotoRemovalCore(
     await silinenSubeKarari(tx, input.id);
     // Kilit sırası isteği açan yolla aynı (proposePhotoRemoval: rapor, sonra istek): onayda önce rapor
     const peeked = await peekForReview(tx, me, input.id);
-    if (peeked.kind !== "foto-kaldir") throw new UserError("Bu istek fotoğraf kaldırma isteği değil");
+    if (peeked.kind !== "foto-kaldir") throw new UserError(dilli(kasaHata, (m) => m.buIstekFotografKaldirmaIstegi));
     if (input.decision === "approve") await lockReport(tx, PhotoRemovalPayload.parse(peeked.payload).reportId);
     const row = await lockForReview(tx, me, { id: input.id, seenVersion: input.seenVersion, peeked }, now);
     const payload = PhotoRemovalPayload.parse(row.payload);

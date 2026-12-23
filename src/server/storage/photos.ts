@@ -6,6 +6,8 @@ import { join } from "node:path";
 import * as blob from "@vercel/blob";
 import { and, asc, count, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 
+import { dilli, type DilliMetin, hataKaydet, zMetin } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { POS_FOTO_KIND, posFotoKeyDay, posFotoMonthPrefixes } from "@/lib/asilpos/gun-fotografi";
 import { businessDate, LATE_REPORT_DAYS } from "@/lib/cash-report";
 import { sniffMime } from "@/lib/documents";
@@ -31,10 +33,10 @@ export { PHOTO_KINDS, type PhotoKind } from "@/lib/photo-rules";
 /** Yolların durum koduyla döndüğü hata (metni personele gösterilir) */
 export class PhotoError extends Error {
   constructor(
-    message: string,
+    message: string | DilliMetin,
     readonly status: number,
   ) {
-    super(message);
+    super(typeof message === "string" ? message : hataKaydet(message));
   }
 }
 
@@ -60,8 +62,8 @@ export type PhotoVariant = "goster" | "asil";
 type Db = ReturnType<typeof getDb>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-export const NO_STORAGE_TEXT = "Fotoğraf deposu bu ortamda kurulu değil.";
-export const NOT_FOUND_TEXT = "Fotoğraf bulunamadı; silinmiş ya da saklama süresi dolmuş olabilir.";
+export const NO_STORAGE_TEXT = zMetin(kasaHata, (m) => m.fotografDeposuBuOrtamdaKurulu);
+export const NOT_FOUND_TEXT = zMetin(kasaHata, (m) => m.fotografBulunamadiSilinmisYaDa);
 
 let testDriver: PhotoDriver | null | undefined;
 
@@ -114,11 +116,11 @@ export function mimeOfKey(key: string): PhotoMime {
 }
 
 /** Görselin denetimi: boyut, içerikten tür (gönderilen türle aynı olmalı), ölçü; tutmazsa PhotoError */
-function checkImage(bytes: Uint8Array, contentType: PhotoMime, what: "Fotoğraf" | "Asıl fotoğraf"): PhotoMime {
-  if (!bytes.length) throw new PhotoError(`${what} boş; yeniden çekin.`, 400);
-  if (bytes.length > MAX_PHOTO_BYTES) throw new PhotoError(`${what} 2 MB'tan büyük; uygulama küçültemedi, yeniden deneyin.`, 413);
+function checkImage(bytes: Uint8Array, contentType: PhotoMime, what: "yeni" | "asil"): PhotoMime {
+  if (!bytes.length) throw new PhotoError(dilli(kasaHata, (m) => m.bosYenidenCekin(m.foto[what])), 400);
+  if (bytes.length > MAX_PHOTO_BYTES) throw new PhotoError(dilli(kasaHata, (m) => m.s2MbtanBuyukUygulamaKucultemedi(m.foto[what])), 413);
   const mime = sniffMime(bytes);
-  if (!mime || mime === "application/pdf" || mime !== contentType) throw new PhotoError("Yalnız JPG, PNG ya da WebP fotoğraf eklenebilir.", 415);
+  if (!mime || mime === "application/pdf" || mime !== contentType) throw new PhotoError(dilli(kasaHata, (m) => m.yalnizJpgPngYaDa), 415);
   const problem = sizeProblem(imageSize(bytes));
   if (problem) throw new PhotoError(problem, 400);
   return contentType;
@@ -155,15 +157,15 @@ export async function savePhoto(input: {
 }): Promise<{ id: number }> {
   const driver = selectDriver();
   if (!driver) throw new PhotoError(NO_STORAGE_TEXT, 503);
-  if (!isPhotoKind(input.kind)) throw new PhotoError("Geçersiz fotoğraf türü.", 400);
-  if (input.original && !isScanKind(input.kind)) throw new PhotoError("Bu fotoğraf türü taranmaz.", 400);
-  const mime = checkImage(input.bytes, input.contentType, "Fotoğraf");
-  const original = input.original ? { bytes: input.original.bytes, mime: checkImage(input.original.bytes, input.original.contentType, "Asıl fotoğraf") } : null;
+  if (!isPhotoKind(input.kind)) throw new PhotoError(dilli(kasaHata, (m) => m.gecersizFotografTuru), 400);
+  if (input.original && !isScanKind(input.kind)) throw new PhotoError(dilli(kasaHata, (m) => m.buFotografTuruTaranmaz), 400);
+  const mime = checkImage(input.bytes, input.contentType, "yeni");
+  const original = input.original ? { bytes: input.original.bytes, mime: checkImage(input.original.bytes, input.original.contentType, "asil") } : null;
   const size = imageSize(input.bytes);
   const db = input.tx ?? getDb();
   const now = new Date();
   if (input.storageKey !== undefined && (!PHOTO_KEY_RE.test(input.storageKey) || !input.storageKey.startsWith(`${input.kind}/`) || !input.storageKey.endsWith(`.${photoExt(mime)}`))) {
-    throw new PhotoError("Geçersiz fotoğraf yolu.", 400);
+    throw new PhotoError(dilli(kasaHata, (m) => m.gecersizFotografYolu), 400);
   }
   const key = input.storageKey ?? photoKey(input.kind, now, randomUUID(), photoExt(mime));
   const originalKey = original ? photoKey(input.kind, now, randomUUID(), photoExt(original.mime)) : null;
