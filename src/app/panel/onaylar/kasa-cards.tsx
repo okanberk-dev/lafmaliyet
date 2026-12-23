@@ -2,10 +2,10 @@
 
 import { Check, ExternalLink, Pencil, Trash2, Wallet, X } from "lucide-react";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { useMetin, useDil } from "@/components/dil/dil-saglayici";
+import { DilSaglayici, useDil, useIstekDili, useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -326,6 +326,24 @@ const linkName = (l: { date: string; kind: "rapor" | "bekleyen" }, dil: Dil = "t
 };
 
 /**
+ * "Düzeltip onayla"nın formu: Kasa raporunun kendi formu, henüz Türkçe. Kutuları Türkçe yazımı okur ("1.250,50"), bu yüzden
+ * İngilizce gören kişide de tutarları, etiketleri ve kutuları birlikte Türkçe çizilir (docs/DIL.md › Sayılar: gösterim ile
+ * okuma kuralı aynı anda değişir). Form çevrilince bu sarmalayıcı kalkar
+ */
+export function DuzeltmeFormu(props: ComponentProps<typeof CashForm>) {
+  const dil = useDil();
+  const istek = useIstekDili();
+  if (dil === "tr") return <CashForm {...props} />;
+  return (
+    <div>
+      <DilSaglayici dil="tr" istek={istek}>
+        <CashForm {...props} />
+      </DilSaglayici>
+    </div>
+  );
+}
+
+/**
  * Geç kasa raporu (docs/KASA-RAPORU.md › Geç rapor): personelin girdiği gün, fotoğraflar ve okumalar, Z no sırası,
  * döküm ve teslim alan, devir zinciri iki yönde, ay satırı, kasadan çıkanlar. "Onayla ve kaydet" teslim varsa işaret
  * ister; "Düzeltip onayla" formu personelin değerleriyle açar; aynı aralıkta daha eski bekleyen gün ya da artık
@@ -423,7 +441,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
         <Notice tone="bad" size="sm" title={m.acilisDevirleTutmuyorVe} text={m.duzeltipOnaylayinVeNedeni} />
       ) : null}
       {correcting ? (
-        <CashForm
+        <DuzeltmeFormu
           date={card.date}
           report={null}
           carry={prev ? { date: prev.date, amount: prev.carry } : null}
