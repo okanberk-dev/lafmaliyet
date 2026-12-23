@@ -129,7 +129,7 @@ test("dilimler: 6 × 7 gün, ilki bugün; başlık ve aralık metni; ufuk Ödeme
   assert.equal(p.weeks[5].to, END);
   assert.equal(p.end, END);
   for (const w of p.weeks) assert.equal(daysBetween(w.from, w.to), 6);
-  assert.deepEqual([0, 1, 2, 5].map(weekTitle), ["Bu hafta", "Gelecek hafta", "3. hafta", "6. hafta"]);
+  assert.deepEqual([0, 1, 2, 5].map((i) => weekTitle(i)), ["Bu hafta", "Gelecek hafta", "3. hafta", "6. hafta"]);
   // Gün ile ay arasında bölünmez boşluk
   assert.equal(rangeText("2026-10-22", "2026-10-28"), "22–28\u00a0Eki");
   assert.equal(rangeText("2026-10-29", "2026-11-04"), "29\u00a0Eki – 4\u00a0Kas");
@@ -1159,7 +1159,7 @@ test("dil: satırlar, tahminler ve notlar kişinin dilinde; dil verilmezse Türk
   const yazilar = [
     ...lines(en).flatMap((l) => [lineLabel(l, "en"), l.detail ?? ""]),
     ...en.estimates.flatMap((e) => [e.title, e.note]),
-    ...planNotes(en, opts, "en").flatMap((n) => [n.title, n.text]),
+    ...planNotes(en, opts, "en").flatMap((n) => [n.title, n.text ?? ""]),
     ...en.weeks.map((w) => `${weekTitle(w.index, "en")} ${rangeText(w.from, w.to, "en")}`),
   ];
   assert.deepEqual(yazilar.filter((x) => turkceKalanlar(x, TURKCE_ASCII).length), []);

@@ -33,8 +33,8 @@ aşağıda) ve şunlar:
 müdür ve personel kendi mağazasında, şubenin dilinde ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §17). Özellik kataloğunda
 `varyant` artık "var"; öbür "sırada" satırlar koda bakılarak denetlendi, karşılıkları henüz yok. Kafelerin Yardım'ı aynı
 (`tests/fixtures/yardim-kafe.golden.json`; menü ya da kafenin Yardım'ı bilerek değişince `tests/helpers/yardim-sabit.ts`'teki
-komutla yenilenir). Kalanlar: Bugün, Kontrol listeleri ve Vardiya İngilizce olunca `yardim-metin.ts`'teki Türkçe düğme
-adları İngilizcesiyle değişir; "menü adları" sorusu menüsü Türkçe olana (dil seçmemiş kişiye) çıkar, `ekran.sube` kapısı açılınca kalkar; Yardım'ın sayfa başlığı o işle birlikte çevrilir; kasada bir düğmenin
+komutla yenilenir). Bugün, Kontrol listeleri ve Vardiya'nın düğme adları İngilizce metinde artık
+İngilizce (#615). Kalanlar: "menü adları" sorusu menüsü Türkçe olana (dil seçmemiş kişiye) çıkar, `ekran.sube` kapısı açılınca kalkar; Yardım'ın sayfa başlığı o işle birlikte çevrilir; kasada bir düğmenin
 adı değişince Yardım'daki adı ve testteki liste (`KASA_ADLARI`) elle güncellenir.
 
 **Yönetici şube kapsamı (#599, 0.130.0).** Yönetici seçilen şubelerle
@@ -66,8 +66,13 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Yapılıyor: `dil-gunluk`.** Kontrol listeleri, Vardiya, Personel, Karaoke, Hatırlatıcılar, Özel günler, Harcamalar, İşçilik raporu ve personelin
-Yardım'ı İngilizce de yazılır; dil seçmeyende ekran aynı kalır.
+**Dalda, birleşmeyi bekliyor: `dil-gunluk` (#615, 0.144.0, göç yok).** Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri
+ve avansları, Karaoke ve doluluğu, Ödemeler, Nakit planı, Aylık harcamalar, İşçilik / ciro ve personelin Yardım'ı kişinin
+dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişiklik yok. Bilerek Türkçe kalan: hazır ödeme
+şablonları, paylaşılan ödeme listesi, e-postalar ve önizlemeleri, zil satırları, işe giriş belgeleri. `ekran.sube` kapısının ön
+koşulu olan yol listesi `docs/DIL.md` › Mağaza müdürünün ve personelinin yolları: dört dal (#612 … #615) birleşince hepsi
+çevrilmiş olur. Birleştirirken: `src/lib/dil/turkce-ascii.ts` yeniden üretilir (`npx tsx scripts/turkce-ascii.ts`);
+`yardim/personel/page.tsx` #614 ile elle birleşir (buradaki hâli bütünüyle kişinin dilinde).
 
 **Dalda, birleşmeyi bekliyor: `dil-altyapi` (#610, 0.140.0, göç 0153, yalnız ekleme).** Panelin dili kişiye bağlı: Hesabım,
 Kullanıcılar, konsol ve giriş sayfalarından seçilir; kabuk, giriş, Hesabım, Hatırlatıcılarım ve ortak parçalar iki dilde,

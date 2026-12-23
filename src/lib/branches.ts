@@ -327,8 +327,9 @@ export function silinmemisler<T extends Pick<BranchRow, "deletedAt">>(rows: read
  * Silinenler'deki şube "Ad (Silinenler'de)" diye belli olur; öbürleri adıyla. Silinen şube yalnız ona bağlı kalmış kaydın
  * bugünkü değeri olarak görünür, başka kayıt için seçenek değildir (seçenek listesi bunu kayıtla süzer)
  */
-export function silinenAdi(b: Pick<BranchRow, "name" | "deletedAt">): string {
-  return silinmis(b) ? `${b.name} (Silinenler'de)` : b.name;
+export function silinenAdi(b: Pick<BranchRow, "name" | "deletedAt">, dil: SubeDili = "tr"): string {
+  if (!silinmis(b)) return b.name;
+  return dil === "en" ? `${b.name} (deleted)` : `${b.name} (Silinenler'de)`;
 }
 
 /** Seçenek listesi: `silinen` işaretli satır (Silinenler'deki şube) yalnız kaydın bugünkü değeriyse kalır; işaretli satır yoksa listenin kendisi */

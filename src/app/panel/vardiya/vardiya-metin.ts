@@ -130,7 +130,7 @@ export const vardiyaMetin = katalog("vardiya", {
     vardiyaAyarlama: "Shift planning",
     haftaninVardiyalariniYazipKaydedin: "Write the week’s shifts and save; the PDF is prepared for you and the plan can be edited later.",
     haftaninVardiyaPlaniPdf: "The week’s shift plan. You can open it as a PDF and save it.",
-    gununKutusunaSaatleriYazin: "Type the hours into each day’s box (“10-18”, “18-02 bar”), and “off” for a day off. Describe the week in “Fill by writing” and the boxes fill in as a draft; the text and the names are sent to Claude (Anthropic). The PDF is drawn from the saved plan. Staff with a shift that day get the e-mail reminders for karaoke bookings.",
+    gununKutusunaSaatleriYazin: "Type the hours into each day’s box (“10-18”, “18-02 bar”), and “off” for a day off. Describe the week in “Fill by writing” and the boxes fill in as a draft; the text and the names are sent to Claude (Anthropic). The PDF is drawn from the saved plan. Staff with a shift that day get the email reminders for karaoke bookings.",
     sonDegisiklik: (x) => `Last change: ${x}`,
     hangiSubeninVardiyasi: "Which branch’s shifts?",
     vardiyaPlaniSubeBasina: "Shifts are planned per branch. Choose the branch; its plan opens and Save writes to it.",

@@ -404,7 +404,7 @@ export const kontrolMetin = katalog("kontrol listeleri", {
     aciksaPersonelBuListeyi: "When on, staff fill in this checklist and see the last 7 days of records made after you turned it on (notes, values, photos).",
     acik: "On",
     kapali: "Off",
-    pasifListeBugunDe: "A checklist that is off doesn’t appear in Today, the bell or e-mail; its records stay.",
+    pasifListeBugunDe: "A checklist that is off doesn’t appear in Today, the bell or email; its records stay.",
     listeEtkin: "Checklist on",
     listeyiDuzenle: "Edit checklist",
     liste2: "Checklist",

@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.144.0 (23 Aralık 2026)
+
+- Dilini English seçen kişi Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri, Personel avansları, Karaoke, Ödemeler, Nakit planı, Aylık harcamalar ve İşçilik / ciro'yu artık İngilizce görüyor; uyarılar, onay soruları ve hata iletileri de İngilizce. Dil seçmeyen kimsede hiçbir şey değişmez.
+- Personelin Yardım'ı da iki dilde. Mağazanın Yardım'ında Bugün, Kontrol listeleri ve Vardiya'nın düğmeleri İngilizce metinde ekrandaki İngilizce adlarıyla yazıyor.
+- Bu ekranlarda İngilizce kullanan kişi sayıyı da İngilizce yazımıyla girer ("1,250.50"). "1,5" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, düzeltmenizi ister.
+- Liste, madde, kategori ve kişi adları ile yazılmış notlar yazıldığı gibi kalır. E-postalar, bildirimler, zildeki satırlar ve işe giriş belgeleri Türkçe.
+
 ## 0.141.0 (23 Aralık 2026)
 
 - Mağazada her ürüne kendi "Az kalan eşiği"ni verebilirsiniz: ürün stokta bu kadar ya da daha az kalınca Stok özetinde az kalan sayılır. Boş bırakırsanız mağazanın eşiği geçer, 0 yazarsanız ürün hiç az kalan sayılmaz.

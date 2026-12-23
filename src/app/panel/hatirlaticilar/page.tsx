@@ -163,7 +163,7 @@ async function RemindersContent() {
       tip={kisininKapsamTipi(scope.scope, scope.branches)}
       scopeBanner={<PaymentsBranchArea chip={<BranchViewChip area="odemeler" className="mb-3" dil={dil} />} shared={shared} unassigned={unassigned} hidden={sharedHidden} dil={dil} />}
       branches={{
-        options: allBranches.filter((b) => b.kind === "fiziksel" && (b.active || reminders.some((r) => r.branchId === b.id))).map((b) => ({ id: b.id, name: silinenAdi(b) })),
+        options: allBranches.filter((b) => b.kind === "fiziksel" && (b.active || reminders.some((r) => r.branchId === b.id))).map((b) => ({ id: b.id, name: silinenAdi(b, dil) })),
         // Yeni ödeme seçili fiziksel şubenin; "Tümü" ya da online kanalda tek etkin fiziksel şube varsa o, birden çoksa
         // şube sorulur ("" ), işletme geneli yalnız açıkça seçilince (şube ayrımı 1)
         defaultId: costBranchFormDefault(scope.scope, allBranches.filter((b) => b.kind === "fiziksel")),

@@ -85,7 +85,7 @@ export function BalanceDialog({ balance, carry, onClose }: { balance: number | n
           hint={
             carry
               ? (carry.tills ?? 1) > 1
-                ? m.sonKasaRaporlariEn(dayMonthTR(carry.date, dil), carry.tills, money(carry.amount))
+                ? m.sonKasaRaporlariEn(dayMonthTR(carry.date, dil), carry.tills ?? 1, money(carry.amount))
                 : m.sonKasaRaporuErtesi(dayMonthTR(carry.date, dil), money(carry.amount))
               : m.krediliHesaptaEksiYazabilirsiniz
           }

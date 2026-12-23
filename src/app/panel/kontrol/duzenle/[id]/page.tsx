@@ -68,7 +68,7 @@ async function EditorContent({ params }: { params: PageProps<"/panel/kontrol/duz
   // Ortak liste kafelerindir: kafesi olmayan sınırlı yöneticide yok
   if (salt && !all.some(ortakListeSubesi)) notFound();
   // Etkin fiziksel şubeler; listenin şubesi pasife alındıysa o da seçenekte kalır
-  const branches = all.filter((b) => b.kind === "fiziksel" && (b.active || b.id === t.branchId)).map((b) => ({ id: b.id, name: silinenAdi(b) }));
+  const branches = all.filter((b) => b.kind === "fiziksel" && (b.active || b.id === t.branchId)).map((b) => ({ id: b.id, name: silinenAdi(b, dil) }));
   const branchName = t.branchId ? all.find((b) => b.id === t.branchId)?.name : null;
   const photos = photoStorage().available;
   return (
