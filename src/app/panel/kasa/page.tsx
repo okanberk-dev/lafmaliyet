@@ -220,7 +220,7 @@ async function DilliSayfa({ searchParams }: { searchParams: PageProps<"/panel/ka
         }
         toplam={
           <Suspense fallback={null}>
-            <ToplamdaYok path="/panel/kasa" />
+            <ToplamdaYok path="/panel/kasa" dil={dil} />
           </Suspense>
         }
       />

@@ -72,6 +72,7 @@ import { SettingsNav } from "./section-nav";
 import { SiteLinksTest } from "./site-links-test";
 import { ISLETME_BOLUMLERI, SETTINGS_SECTIONS, SINIRLIYA_KAPALI_BOLUMLER } from "./sections";
 import { MonthChangesCard } from "./month-history";
+import { GecisGunuYolu } from "./gecis-gunu-yolu";
 import { ActivityLog, CategoriesEditor, SettingsForm } from "./settings-client";
 import { StockValuationCard, type ValuationRow } from "./stock-valuation";
 
@@ -89,7 +90,7 @@ export default function SettingsPage() {
         more="Kaydet'e basınca bütün hesaplar güncellenir."
       />
       <Suspense fallback={<SettingsSkeleton />}>
-        <EkranKapisi path="/panel/ayarlar">
+        <EkranKapisi path="/panel/ayarlar" baslik={<GecisGunuYolu />}>
           <SettingsContent />
         </EkranKapisi>
       </Suspense>

@@ -57,8 +57,7 @@ export interface MagazaSatisMetinleri {
   bagsizSayisi: (n: number) => string;
   // Boş durumlar
   gecisYok: string;
-  /** `konsol`: ekranı açan asıl yönetici (günü konsolda kendisi girer); öbür kişiler asıl yöneticiden ister */
-  gecisYokAciklama: (konsol: boolean) => string;
+  gecisYokAciklama: string;
   gecisGir: string;
   once: string;
   onceAciklama: (gun: string) => string;
@@ -109,10 +108,7 @@ const TR: MagazaSatisMetinleri = {
   bagsizAciklama: "Kasadan ürün kimliği olmadan geldi (renkleri tek satırda birleşmiş eski günler, hizmetler); hangi çeşit olduğu bilinmez. Ay toplamına dahildir.",
   bagsizSayisi: (n) => `${n.toLocaleString("tr-TR")} satır`,
   gecisYok: "Kasa kurulup geçiş günü girilince dolar",
-  gecisYokAciklama: (konsol) =>
-    `Satışlar AsilPOS'un gün sonlarından gelir, elle satır yazılmaz. ${
-      konsol ? `Geçiş günü girilene kadar gelen günler deneme sayılır. ${GECIS_GUNU_METNI.tr.konsolda}` : GECIS_GUNU_METNI.tr.istenir
-    }`,
+  gecisYokAciklama: `Satışlar AsilPOS'un gün sonlarından gelir, elle satır yazılmaz. Geçiş günü girilene kadar gelen günler deneme sayılır. ${GECIS_GUNU_METNI.tr.konsolda}`,
   gecisGir: "Geçiş gününü gir",
   once: "Bu ay geçiş gününden önce",
   onceAciklama: (gun) => `AsilPOS satışları ${gun} gününden itibaren sayılır.`,
@@ -163,10 +159,7 @@ const EN: MagazaSatisMetinleri = {
   bagsizAciklama: "The till sent these without a product ID (older days with colours merged into one line, services), so the exact product is not known. They are part of the month total.",
   bagsizSayisi: (n) => cogul(n, "line", "lines"),
   gecisYok: "Fills in once the till is set up and the switch-over day is entered",
-  gecisYokAciklama: (konsol) =>
-    `Sales come from the end of day on the AsilPOS till; lines are not typed in. ${
-      konsol ? `Days that arrive before the switch-over day is entered count as training. ${GECIS_GUNU_METNI.en.konsolda}` : GECIS_GUNU_METNI.en.istenir
-    }`,
+  gecisYokAciklama: `Sales come from the end of day on the AsilPOS till; lines are not typed in. Days that arrive before the switch-over day is entered count as training. ${GECIS_GUNU_METNI.en.konsolda}`,
   gecisGir: "Enter the switch-over day",
   once: "This month is before the switch-over day",
   onceAciklama: (gun) => `AsilPOS sales count from ${gun}.`,

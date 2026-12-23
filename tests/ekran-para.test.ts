@@ -767,7 +767,8 @@ test("düğmeler: mağazanın sayfalarındaki hiçbir bağlantı şubenin para b
     }
   }
   assert.ok(sayi > 40, `tarama çalışıyor (${sayi} bağlantı)`);
-  assert.deepEqual(kapali, []);
+  // Tek istisna "Geçiş gününü gir": kapalı Ayarlar'ın üstünde o şubenin yolu yazar (ayarlar/gecis-gunu-yolu.tsx)
+  assert.deepEqual(kapali, ["src/app/panel/satislar/magaza-satislari.tsx: /panel/ayarlar"]);
 });
 
 test("düğmeler: Şube ayarları'nın AsilPOS kartı para birimi başka şubede Ayarlar'a götürmez; Türk lirasında bugünkü bağlantı", () => {
