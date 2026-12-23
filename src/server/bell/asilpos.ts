@@ -2,19 +2,24 @@ import "server-only";
 
 import { and, eq, inArray } from "drizzle-orm";
 
-import { kapsamIcerir } from "@/lib/branches";
+import { anaParaSubesi, kapsamIcerir, type BranchRow } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { dateTR } from "@/lib/format";
 import { anahtarUyarilari, uyariGovdesi } from "@/lib/asilpos/anahtar-uyumu";
 import { dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
-import { rejectionBells } from "@/lib/asilpos/status";
+import { asilposSettingsHref } from "@/lib/asilpos/kart-yolu";
+import { rejectionBells, type RejectionBell } from "@/lib/asilpos/status";
+import { magazaDiliCoz } from "@/lib/dil";
+import { gunSonuRetSatirlari } from "@/lib/perakende/magaza-bildirim";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { addDays, todayTR } from "@/lib/reminders";
+import { isTuruOf } from "@/lib/sube-tipi";
 import type { PanelNotification } from "@/server/actions/notifications";
+import type { CurrentUser } from "@/server/auth/dal";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { kendiAnahtarliSubeler, readAnahtarUyumu } from "@/server/asilpos/anahtar-uyumu";
 import { readAsilposState } from "@/server/asilpos/status";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranches, currentBranchScope } from "@/server/branch-scope";
 import { loadPosTills } from "@/server/pos/tills";
 
 /*
@@ -25,12 +30,9 @@ import { loadPosTills } from "@/server/pos/tills";
  * da sitenin panelin dağıttığı kasa anahtarını reddettiğinin satırı (asilposAnahtarBell; anahtar değişimi, 27 Kasım 2026).
  */
 
-/** Ayarlar › AsilPOS (kasa) kartı, AsilPOS'un şubesi seçili (`?sube=`; başka şube seçiliyken kart "kullanılmıyor" der) */
-export const asilposSettingsHref = (branchId: string) => `/panel/ayarlar?sube=${encodeURIComponent(branchId)}#asilpos`;
-
 /**
  * Zilin Sistem başlığında "Marina gün sonu alınamadı: <neden>" (toplayıcı src/server/actions/notifications.ts yönetici
- * dalında çağırır), Ayarlar › AsilPOS'a götürür. Çok şube: her açık AsilPOS kasası kendi satırlarıyla, başlıkta şubenin
+ * dalında çağırır), şubenin AsilPOS kartına götürür (asilposSettingsHref: Türk lirasında Ayarlar, öbüründe şubenin sayfası). Çok şube: her açık AsilPOS kasası kendi satırlarıyla, başlıkta şubenin
  * adı; şube seçiliyken yalnız o şubenin kasası (`scope`; verilmezse seçicinin seçimi). Birden çok kasada Marina dışındaki
  * satırların kimliği şubeyi taşır (aynı günün iki reddi ayrı satır). Açık ret yoksa kasa başına tek sorgu (durum satırı)
  */
@@ -78,25 +80,8 @@ export async function asilposAnahtarBell(db: DB = getDb(), now = new Date(), env
 }
 
 async function tillRejectionBell(db: DB, branchId: string, switchDay: string | null, now: Date, many: boolean): Promise<PanelNotification[]> {
-  const state = await readAsilposState(db, branchId);
-  const dates = Object.keys(state.rejections);
-  if (!dates.length) return [];
-  const [days, [branch]] = await Promise.all([
-    db
-      .select({ date: s.posDayReports.date, receivedAt: s.posDayReports.receivedAt })
-      .from(s.posDayReports)
-      .where(and(inArray(s.posDayReports.date, dates), eq(s.posDayReports.branchId, branchId))),
-    db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1),
-  ]);
-  const rows = rejectionBells({
-    rejections: state.rejections,
-    switchDay,
-    received: Object.fromEntries(days.map((d) => [d.date, d.receivedAt.toISOString()])),
-    branchName: branch?.name ?? branchId,
-    today: businessDate(now),
-    now,
-  });
-  return rows.map((r) => ({
+  const { rows, branch } = await acikRetler(db, branchId, switchDay, now);
+  const satirlar: PanelNotification[] = rows.map((r) => ({
     // Eski kurulumun şubesinin kimliği değişmez (okundu işaretleri kalsın)
     id: many && branchId !== LEGACY_POS_BRANCH_ID ? `${r.id}-${branchId}` : r.id,
     kind: "danger",
@@ -107,4 +92,52 @@ async function tillRejectionBell(db: DB, branchId: string, switchDay: string | n
     href: asilposSettingsHref(branchId),
     group: "sistem",
   }));
+  // Para birimi Türk lirası olmayan şubede Ayarlar kapalı: kart şubenin kendi sayfasında
+  return branch && !anaParaSubesi(branch) ? satirlar.map((r) => ({ ...r, href: asilposSettingsHref(branch) })) : satirlar;
+}
+
+/** Kasanın zile düşen açık retleri (rejectionBells) ve şubenin satırı; ret yoksa tek sorgu (durum satırı) */
+async function acikRetler(db: DB, branchId: string, switchDay: string | null, now: Date): Promise<{ rows: RejectionBell[]; branch: Pick<BranchRow, "id" | "name" | "currency"> | null }> {
+  const state = await readAsilposState(db, branchId);
+  const dates = Object.keys(state.rejections);
+  if (!dates.length) return { rows: [], branch: null };
+  const [days, [branch]] = await Promise.all([
+    db
+      .select({ date: s.posDayReports.date, receivedAt: s.posDayReports.receivedAt })
+      .from(s.posDayReports)
+      .where(and(inArray(s.posDayReports.date, dates), eq(s.posDayReports.branchId, branchId))),
+    db.select({ id: s.branches.id, name: s.branches.name, currency: s.branches.currency }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1),
+  ]);
+  const rows = rejectionBells({
+    rejections: state.rejections,
+    switchDay,
+    received: Object.fromEntries(days.map((d) => [d.date, d.receivedAt.toISOString()])),
+    branchName: branch?.name ?? branchId,
+    today: businessDate(now),
+    now,
+    subeSayfasinda: branch ? !anaParaSubesi(branch) : false,
+  });
+  return { rows, branch: branch ?? null };
+}
+
+/**
+ * Mağaza müdürünün zilinde "Kasanın gün sonu panele yazılamadı": ayrıntı ve çözüm yok (onlar yöneticinin satırında),
+ * kime haber vereceği ve satışın sürdüğü yazar; kendi dilinde, seçmemişse şubenin dilinde. Kafe müdüründe satır da
+ * sorgu da yok (kütük isteğin belleğinden). Kütük okunamazsa satır atlanır: kafe müdürüne "yüklenemedi" düşmesin
+ */
+export async function mudurRetBell(user: Pick<CurrentUser, "role" | "branchId" | "locale">, db: DB = getDb(), now = new Date(), kutukOku: () => Promise<BranchRow[]> = currentBranches): Promise<PanelNotification[]> {
+  // yönetici-kapsamı: muaf müdürün kendi şubesi, şubesizde satır yok
+  if (user.role !== "manager" || !user.branchId) return [];
+  let sube: BranchRow | undefined;
+  try {
+    sube = (await kutukOku()).find((b) => b.id === user.branchId);
+  } catch (e) {
+    console.error("Zil: şube kütüğü okunamadı, gün sonu reddi satırı atlandı", e);
+    return [];
+  }
+  if (!sube?.active || isTuruOf(sube.businessType) !== "perakende") return [];
+  const { active, switchDays } = await loadPosTills(db);
+  if (!active.includes(sube.id)) return [];
+  const { rows } = await acikRetler(db, sube.id, switchDays[sube.id] ?? null, now);
+  return gunSonuRetSatirlari(rows, magazaDiliCoz(user, sube.locale));
 }

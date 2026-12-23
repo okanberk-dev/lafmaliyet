@@ -23,7 +23,7 @@ import type { PerakendeUrunu } from "@/server/perakende/katalog";
 
 import { useHataMetni } from "./hata-metni";
 import { Uyari } from "./sayim-bitir";
-import { eslesmeyiBirak } from "./urun-eslesmesi";
+import { eklendiyiBirak, eslesmeyiBirak } from "./urun-eslesmesi";
 
 /*
  * Ürünün formu (KP-23): yeni ürün ve düzenleme. Bütün katalog alanları; KRA alanları yalnız Kenya'da, katlanır bölümde
@@ -336,6 +336,7 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
       }
       eslesmeyiBirak(r.id, r.eslesme);
       if (!urun) {
+        if (fiyatOku(fiyat, kesir) !== 0) eklendiyiBirak(r.id);
         onEklendi?.();
         router.push(urunYolu(r.id));
         return;
@@ -465,7 +466,17 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
       </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={`${m.fiyat} (${currency})`} htmlFor={id("fiyat")}>
+        <Field
+          label={`${m.fiyat} (${currency})`}
+          htmlFor={id("fiyat")}
+          hint={
+            fiyatOku(fiyat, kesir) === 0 ? (
+              <Uyari ton="warn">
+                <span data-fiyat-sifir="">{m.fiyatSifir}</span>
+              </Uyari>
+            ) : undefined
+          }
+        >
           <Input id={id("fiyat")} name="fiyat" value={fiyat} inputMode="decimal" required autoComplete="off" onChange={(e) => setFiyat(e.target.value)} className="tabular" data-alan="fiyat" />
         </Field>
         <Field label={`${m.listeFiyati} (${currency})`} htmlFor={id("liste")} hint={m.listeIpucu}>
@@ -573,6 +584,11 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
           </span>
         ) : null}
       </div>
+      {kaydedildi && fiyatOku(fiyat, kesir) !== 0 ? (
+        <p className="text-sm text-ink-mute" data-kasaya-suresi="">
+          {m.kasayaSuresi}
+        </p>
+      ) : null}
     </form>
   );
 }

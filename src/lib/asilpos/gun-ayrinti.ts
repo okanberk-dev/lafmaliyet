@@ -126,6 +126,11 @@ export function asilposDayDetail(
       companyCard?: readonly CardExpenseLine[];
       /** Önceki gün iadeleri (gövdenin `iadeler`'i; saklı sütundan yeniden okunur). Yoksa bölüm yok */
       iadeler?: PosIadeler;
+      /**
+       * Şubede Türkiye'nin cihazları beklenir mi (`turkiyeCihaziOf`; P12). false iken yazarkasa satırları (yazarkasadan
+       * geçmeyen, yazarkasa Z no, cihaz belgesi) yok ve vergi dökümünün başlığı yalnız "KDV". Verilmezse true (bugünkü ayrıntı)
+       */
+      turkiyeCihazi?: boolean;
     },
   para: ParaBicimi,
   dil: Dil = "tr",
@@ -133,7 +138,8 @@ export function asilposDayDetail(
   const soz = asilposKasaMetin(dil);
   const sections: AsilposDayDetail["sections"] = [...iadeSections(d.iadeler, d.z.zTotal, para, dil)];
   const pay: [string, string][] = [];
-  if (d.offDevice) {
+  const cihazli = d.turkiyeCihazi !== false;
+  if (cihazli && d.offDevice) {
     pay.push([soz.gunAyrinti.yazarkasadanGecmeyenKart, para.money(d.offDevice.card)], [soz.gunAyrinti.yazarkasadanGecmeyenNakit, para.money(d.offDevice.cash)]);
   }
   // Tahsilat iptali (`kind: "tahsilat"`) ödeme iptallerinden ayrı; türsüz satır ödeme iptalidir (kasa satış
@@ -161,14 +167,14 @@ export function asilposDayDetail(
     sections.push({ title: soz.gunAyrinti.iptalEdilenKalemler, rows });
   }
   const fiscal: [string, string][] = [];
-  if (d.z.okcZNo !== undefined) fiscal.push([soz.gunAyrinti.yazarkasaZNo, d.z.okcZNo ?? soz.gunAyrinti.yok]);
+  if (cihazli && d.z.okcZNo !== undefined) fiscal.push([soz.gunAyrinti.yazarkasaZNo, d.z.okcZNo ?? soz.gunAyrinti.yok]);
   // Gün sonu tam: yazarkasanın cihaz belgeleri (kasa raporunun yazarkasa alanları bunlardan)
-  if (d.okc) {
+  if (cihazli && d.okc) {
     fiscal.push([soz.gunAyrinti.cihazBelgesi, soz.gunAyrinti.belge(d.okc.docs, para.money(d.okc.total))]);
     if (d.okc.voided.count) fiscal.push([soz.gunAyrinti.cihazdaIptal, `${d.okc.voided.count} · ${para.money(sum([d.okc.voided.cash, d.okc.voided.card]))}`]);
   }
   for (const v of d.z.vat ?? []) fiscal.push([rateLabel(v.rate, v.code, dil), soz.gunAyrinti.matrahKdv(para.money(v.base), para.money(v.vat))]);
-  if (fiscal.length) sections.push({ title: soz.gunAyrinti.yazarkasaVeKdv, rows: fiscal });
+  if (fiscal.length) sections.push({ title: cihazli ? soz.gunAyrinti.yazarkasaVeKdv : soz.gunAyrinti.kdvDokumu, rows: fiscal });
   // Kasa zinciri (Faz 3): beklenen bilinmiyorsa (önceki gerçek gün yok) yalnız o satır
   if (d.z.expectedOpening !== undefined) {
     const opening: [string, string][] = [[soz.gunAyrinti.beklenenAcilis, d.z.expectedOpening === null ? soz.gunAyrinti.bilinmiyor : para.money(d.z.expectedOpening)]];

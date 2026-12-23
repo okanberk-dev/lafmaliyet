@@ -2,7 +2,8 @@
  * Telefonun sayım sözlüğü (KP-48a; docs/MAGAZA-STOK.md › Telefonun okutma ucu › Sözlük): sayım açılınca bir kez indirilen
  * barkod → ürün eşlemesi. Okutma satırı sunucuyu beklemeden çizilir; eşleşmeyen barkod "bilinmeyen" görünür ve yine olay olarak
  * gönderilir. Eşleme sunucununkiyle aynı kural: önce tam eşitlik, yoksa denk biçim yalnız tek ürün çıkarsa (`denkBul`; 12
- * haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E). Sözlükte stok, beklenen ve fiyat YOK (kör sayım).
+ * haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E); o da yoksa barkodu olmayan, arşivde olmayan ürünün stok kodu, yalnız
+ * tek ürün çıkarsa (`StokKoduEslemesi`). Sözlükte stok, beklenen ve fiyat YOK (kör sayım).
  *
  * Bölüm sayımının kategori ağacı da burada (Sayım aç ekranı; yollar KP-20 kataloğunun kategori yollarıdır).
  *
@@ -31,18 +32,77 @@ export interface SozlukUrunu {
 export interface SozlukYaniti {
   v: number;
   urunler: SozlukSatiri[];
+  /** Barkodu olmayan, arşivde olmayan ürünler: aynı satır, barkodun yerinde stok kodu (yoksa boş metin). Eski telefon okumaz */
+  kodlar?: SozlukSatiri[];
+  /**
+   * Barkodlu ya da arşivdeki ürünlerin, `kodlar`'daki bir ürünün koduyla karışabilecek stok kodları (`stokKoduAnahtari` hali):
+   * bu kodlar başka ürüne eşlenmez, bilinmeyen kalır (`StokKoduEslemesi`). Karışan yoksa alan yok
+   */
+  kapaliKodlar?: string[];
+}
+
+/** Stok kodunun okutulan kodla karşılaştırılan hali: boşluksuz ve büyük harf (okutma da öyle saklanır: `okutmaBarkodu`) */
+export function stokKoduAnahtari(sku: string | null | undefined): string {
+  return okutmaBarkodu(sku) ?? "";
+}
+/** Ekranda sondaki nokta gösterilmez (`skuGosterimi`): görüldüğü gibi yazılan kod da bulunur */
+const noktasiz = (k: string) => k.replace(/\.+$/, "") || k;
+
+/** Stok kodunun ekranda görünen hali (sondaki noktasız anahtar): eşlemenin geniş adımı ve okutmanın ürününde kalması aynı hale bakar */
+export function gorunenStokKodu(sku: string | null | undefined): string {
+  return noktasiz(stokKoduAnahtari(sku));
+}
+
+/**
+ * Yazılan stok kodundan barkodsuz ürün: tam eşit kodlu tek ürün; hiç yoksa ekranda görünen (sondaki noktası atılmış) haliyle tek
+ * ürün. Birden çok ürün çıkarsa bulunamadı (null): yanlış ürüne sayım yazılmaz. Teklik şubenin BÜTÜN ürünleri arasında aranır:
+ * stok koduyla bulunmayan ürünün (barkodlu ya da arşivde) kodu `kapali` olarak verilir; kod onunsa başka ürüne gitmez, bilinmeyen
+ * kalır. Sunucu ve telefon aynı kuralı buradan alır
+ */
+export class StokKoduEslemesi<T> {
+  /** Koda uyan ürünler; null: stok koduyla bulunmayan ürün */
+  private readonly tam = new Map<string, (T | null)[]>();
+  private readonly gorunen = new Map<string, (T | null)[]>();
+
+  constructor(urunler: Iterable<{ sku: string | null | undefined; urun: T }>, kapali: Iterable<string | null | undefined> = []) {
+    for (const { sku, urun } of urunler) this.ekle(sku, urun);
+    for (const sku of kapali) this.ekle(sku, null);
+  }
+
+  private ekle(sku: string | null | undefined, urun: T | null) {
+    const k = stokKoduAnahtari(sku);
+    if (!k) return;
+    this.tam.set(k, [...(this.tam.get(k) ?? []), urun]);
+    this.gorunen.set(noktasiz(k), [...(this.gorunen.get(noktasiz(k)) ?? []), urun]);
+  }
+
+  bul(kod: string | null | undefined): T | null {
+    const k = stokKoduAnahtari(kod);
+    if (!k) return null;
+    const l = this.tam.get(k) ?? this.gorunen.get(noktasiz(k)) ?? [];
+    return l.length === 1 ? l[0] : null;
+  }
 }
 
 export class SayimSozlugu {
   private readonly byBarkod = new Map<string, SozlukUrunu>();
   private readonly byId = new Map<number, SozlukUrunu>();
+  private readonly stokKodlari: StokKoduEslemesi<SozlukUrunu>;
 
-  constructor(satirlar: readonly SozlukSatiri[]) {
+  constructor(satirlar: readonly SozlukSatiri[], kodlar: readonly SozlukSatiri[] = [], kapaliKodlar: readonly string[] = []) {
     for (const [id, barkod, ad, birim, nitelik, arsiv] of satirlar) {
       const u: SozlukUrunu = { id, barkod, ad, birim, nitelik, arsiv: arsiv === 1, adetli: adetleSayilir(birim) };
       this.byId.set(id, u);
       this.byBarkod.set(barkod, u);
     }
+    this.stokKodlari = new StokKoduEslemesi(
+      kodlar.map(([id, sku, ad, birim, nitelik, arsiv]) => {
+        const urun: SozlukUrunu = { id, barkod: "", ad, birim, nitelik, arsiv: arsiv === 1, adetli: adetleSayilir(birim) };
+        this.byId.set(id, urun);
+        return { sku, urun };
+      }),
+      kapaliKodlar,
+    );
   }
 
   get boyut(): number {
@@ -51,11 +111,11 @@ export class SayimSozlugu {
 
   /**
    * Okutulan koddan ürün: sunucunun eşlemesiyle aynı normalleştirme (okutmaBarkodu) ve aynı kural (önce tam eşitlik, yoksa
-   * denk biçimden yalnız tek ürün: `denkBul`)
+   * denk biçimden yalnız tek ürün: `denkBul`; o da yoksa barkodsuz ürünün stok kodu)
    */
   bul(kod: string | null | undefined): SozlukUrunu | null {
     const k = okutmaBarkodu(kod);
-    return k ? denkBul(k, (x) => this.byBarkod.get(x)) : null;
+    return k ? (denkBul(k, (x) => this.byBarkod.get(x)) ?? this.stokKodlari.bul(k)) : null;
   }
 
   urun(id: number | null | undefined): SozlukUrunu | null {

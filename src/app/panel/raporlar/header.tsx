@@ -23,6 +23,7 @@ export function ReportHeader({
   tip,
   para,
   yukleniyor = false,
+  toplam,
   dil,
 }: {
   path: string;
@@ -48,6 +49,8 @@ export function ReportHeader({
    * artığı: Kaçak raporu mağazada da açık, tipsiz sekmeler orada bir an kafenin dört sekmesini gösteriyordu)
    */
   yukleniyor?: boolean;
+  /** Rapor "Tümü"de toplam gösterir: toplama girmeyen şubelerin satırı (toplamda-yok.tsx); yükleme iskeletinde verilmez */
+  toplam?: ReactNode;
   /** Bağlam satırının ve sekmelerin dili (mağazanın raporu: mağaza ekranlarının dili); verilmezse Türkçe */
   dil?: Dil;
 }) {
@@ -60,6 +63,7 @@ export function ReportHeader({
       description={description}
       more={more}
       actions={actions}
+      toplam={toplam}
       tabs={yukleniyor ? <SectionTabsSkeleton /> : <SectionTabs section="raporlar" current={path} role={role} tip={tip} para={para} dil={dil} />}
     />
   );

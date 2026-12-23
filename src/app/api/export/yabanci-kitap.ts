@@ -48,7 +48,7 @@ export interface YabanciKitapGirdisi {
   };
   /** Dosyanın hazırlandığı an */
   now: Date;
-  /** İndiren hesabın markası (src/lib/eposta-marka.ts › hesapMarkasiOf); verilmezse kafelerin adı */
+  /** Dosyanın anlattığı şubenin markası (src/lib/eposta-marka.ts › epostaMarkasi); verilmezse kafelerin adı */
   marka?: EpostaMarkasi;
 }
 
@@ -77,6 +77,7 @@ export function buildYabanciWorkbook(g: YabanciKitapGirdisi): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   const isletme = MARKA_ADI[g.marka ?? "laffogato"];
   wb.creator = isletme;
+  if (g.marka === "asil") wb.title = `${isletme} – ${g.sube}`;
   wb.created = g.now;
   const money = yabanciParaBicimi(g.para);
   const kod = g.para.kod;

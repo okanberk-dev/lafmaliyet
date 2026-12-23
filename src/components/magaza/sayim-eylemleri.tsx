@@ -23,14 +23,14 @@ import { genelMetin, Uyari } from "./sayim-bitir";
  * sürümüyle; iptalin ve geri çekmenin nedeni zorunlu (sözleşme: ikisi de nedenlidir), hazır nedenler tek dokunuş
  */
 
-export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran" }: { belgeId: number; surum: number; durum: BelgeDurumu; dil: SubeDili; yer?: "ekran" | "liste" }) {
+export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yalniz }: { belgeId: number; surum: number; durum: BelgeDurumu; dil: SubeDili; yer?: "ekran" | "liste"; /** Yalnız bu eylem (uyarının içinde) */ yalniz?: Eylem }) {
   const om = onayMetinleri(dil);
   const router = useRouter();
   const [acik, setAcik] = useState<Eylem | null>(null);
   const [neden, setNeden] = useState("");
   const [hata, setHata] = useState<SayimEylemHatasi | null>(null);
   const [bekliyor, basla] = useActionTransition();
-  const eylemler = sayimEylemleriOf(durum);
+  const eylemler = sayimEylemleriOf(durum).filter((e) => !yalniz || e === yalniz);
   if (!eylemler.length) return null;
 
   const ac = (e: Eylem) => {

@@ -68,6 +68,11 @@ const SPREADSHEET = "application/vnd.openxmlformats-officedocument.spreadsheetml
 
 describe("yabancı şubenin aylık muhasebe dosyası (PN11), veritabanında", { skip: !SERVER_URL && "YABANCI_AYLIK_TEST_DATABASE_URL yok" }, () => {
   let o: Ortam;
+  const gecis = async (switchDay: string | null) => {
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+    await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, B, { switchDay }, "Aylık dosya testi"));
+  };
   /** Türkiye'nin muhasebe paketi Nairobi'nin ayı kurulmadan önce */
   const paketOnce = new Map<string, string>();
 
@@ -95,6 +100,7 @@ describe("yabancı şubenin aylık muhasebe dosyası (PN11), veritabanında", { 
     o = await kur(SERVER_URL!, DB_NAME, "verili");
     for (const [k, v] of await paketler()) paketOnce.set(k, v);
 
+    await gecis(`${o.seed.prevMonth}-01`);
     // Nairobi: ev ve yaşam mağazası, stok ve mobil para açık
     await o.db.update(s.branches).set({ sector: "ev_yasam", features: ["stok", "mobilpara"] }).where(eq(s.branches.id, B));
     const gun = (d: string) => and(eq(s.posDayReports.date, d), eq(s.posDayReports.branchId, B));
@@ -258,6 +264,34 @@ describe("yabancı şubenin aylık muhasebe dosyası (PN11), veritabanında", { 
     assert.doesNotMatch(metin, /No Z reports from the till this month\.|No refunds of earlier sales this month\./);
     assert.equal(wb.getWorksheet("Refunds")!.getRow(4).getCell(3).value, 11_600, "önceki ayın iadesi kendi ayında");
     assert.equal(wb.getWorksheet("Daily sales")!.getRow(4).getCell(4).value, 58_000);
+  });
+
+  test("geçiş gününden önceki gün denemedir: satışı, vergisi ve iadesi dosyada yok, sayısı yazılı; geçiş günü boşken her gün öyle", async () => {
+    const { loadYabanciAylik } = await import("../src/server/muhasebe/yabanci-aylik");
+    const { yabanciAylikOzet } = await import("../src/lib/muhasebe/yabanci-aylik");
+    const { listBranches } = await import("../src/server/branches");
+    const sube = (await listBranches()).find((x) => x.id === B)!;
+    const oku = async (switchDay: string | null) => {
+      await gecis(switchDay);
+      return loadYabanciAylik(sube, o.ay);
+    };
+    try {
+      const tam = await oku(o.seed.d2);
+      assert.deepEqual([tam.days.length, tam.iadeler.length, tam.deneme], [2, 1, undefined], "geçiş günü dahil");
+      // d2, d1'den önceki gün
+      const yari = await oku(o.seed.d1);
+      assert.deepEqual([yari.days.map((g) => g.date), yari.iadeler, yari.deneme], [[o.seed.d1], [], { gun: 1, gecisGunu: o.seed.d1 }]);
+      assert.equal(yabanciAylikOzet(yari).sales, 777_777);
+      const bos = await oku(null);
+      assert.deepEqual([bos.days, bos.iadeler, bos.mobileNames, bos.deneme], [[], [], [], { gun: 2, gecisGunu: null }]);
+      const res = await iste(`?sube=${B}&ay=${o.ay}`);
+      assert.equal(res.status, 200);
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(await res.arrayBuffer());
+      assert.match(JSON.stringify(kitapDokumu(wb)), /2 training day\(s\) are not in this file/);
+    } finally {
+      await gecis(`${o.seed.prevMonth}-01`);
+    }
   });
 
   test("Türkiye'nin muhasebe paketi (Tuzla, Marina, Tümü) Nairobi'nin ayı ve dosyası üretildikten sonra hücre hücre aynı", async () => {

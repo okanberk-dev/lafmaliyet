@@ -571,6 +571,17 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     await assert.rejects(b.acilisaCevir(mudur, depolu.id, db), /yalnız Mağaza'da yapılır/);
     await b.belgeyiIptalEt(mudur, depolu.id, "Baştan sayılacak", db);
 
+    // Kasa ürünleri henüz çekmemiş: sayılanların hiçbiri kasada yok. Onay reddedilir, açılış hakkı harcanmaz, sayım yeniden açılır
+    const erken = await b.belgeAc(mudur, sube, { tur: "sayim", kapsam: "tam", acilis: true }, db);
+    await okut(erken.id);
+    const erkenBitti = await b.sayimiBitir(personel, erken.id, db);
+    await b.kasaSonucuYaz(sube, { belge: erken.id, surum: erkenBitti.surum, kasa: KASA, egitim: false, satirlar: [[urunId, 0, 2, 0]], sayilmayanlar: [], kasadaYok: [urunId], disarida: 0 }, db);
+    assert.equal((await b.farkListesi(mudur, erken.id, sube, {}, db)).ozet.hicbiriKasadaYok, true);
+    for (const sayilmayanlar of ["degistirme", "sifirla"] as const)
+      await assert.rejects(b.sayimiOnayla(mudur, erken.id, { sayilmayanlar }, db), /Sayılan ürünler kasada henüz yok/);
+    assert.equal((await belgeOku(erken.id)).durum, "incelemede");
+    await b.belgeyiIptalEt(mudur, erken.id, "Baştan sayılacak", db);
+
     // Onaylanırken: kasa farkı hesapladı; çevirince fark kalır, eski sürümle onay reddedilir, kasaya açılış sayımı diye gider
     const son = await b.belgeAc(personel, sube, { tur: "sayim", kapsam: "tam" }, db);
     await okut(son.id);

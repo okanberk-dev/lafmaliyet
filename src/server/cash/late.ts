@@ -7,9 +7,10 @@ import { kasaHata } from "@/lib/kasa-hata-metin";
 import { carryCheck, carryDiffText, computeCash, openingNeedsNote, staffLateDay, type CashReportFields } from "@/lib/cash-report";
 import { CASH_REQUEST_TEXT, cashDaySubject, cashSubjectBranch, lateBranchOf, LatePayload, lateFields, lateTitle, olderFirstText, type LatePayloadT } from "@/lib/cash-requests";
 import { DELETED_REPORT_DAYS, MAX_OKC_PHOTOS, MAX_REPORT_PHOTOS, OKC_PHOTOS_TEXT, RELEASED_DAYS } from "@/lib/photo-rules";
+import { turkiyeCihaziOf } from "@/lib/branch-settings/groups";
 import { REQUEST_TEXT } from "@/lib/staff-requests";
 import { handedToName, type HandedToInput } from "@/lib/teslim";
-import { currentTillBranch } from "@/server/branch-scope";
+import { currentBranches, currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
 import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 import type { WriteHooks } from "@/server/closed-period";
@@ -137,8 +138,12 @@ export async function proposeLateReport(db: DB, me: CashActor, input: LateInput,
     // Gün sonu tam (24 Kasım 2026): AsilPOS gününün gün sonu geldiyse rapor AsilPOS'tan yazılır; personel yalnız gün sonu
     // fotoğrafını ekler (src/server/asilpos/foto.ts), geç rapor isteği açılmaz
     if (evidence === "asilpos") throw new UserError(CASH_REQUEST_TEXT.lateAsilpos);
-    if (evidence === "modpos-z" && !photos.some((p) => p.kind === "kasa-z")) throw new UserError(CASH_REQUEST_TEXT.lateZPhoto);
-    if (evidence === "okc-z" && !photos.some((p) => p.kind === "kasa-okc")) throw new UserError(CASH_REQUEST_TEXT.lateOkcPhoto);
+    // Türkiye'nin cihazı olmayan şubede (`turkiyeCihaziOf`) formda fiş fotoğrafı yok: kanıt istenmez
+    const fisBeklenir = turkiyeCihaziOf((await currentBranches()).find((b) => b.id === branchId)?.country);
+    if (fisBeklenir) {
+      if (evidence === "modpos-z" && !photos.some((p) => p.kind === "kasa-z")) throw new UserError(CASH_REQUEST_TEXT.lateZPhoto);
+      if (evidence === "okc-z" && !photos.some((p) => p.kind === "kasa-okc")) throw new UserError(CASH_REQUEST_TEXT.lateOkcPhoto);
+    }
     if (photos.filter((p) => p.kind === "kasa-okc").length > MAX_OKC_PHOTOS) throw new UserError(OKC_PHOTOS_TEXT);
     // Teslim alan: formun listesindeki etkin bir kullanıcı (cashCounters; adı sunucudan) ya da banka. Mağazanın ve yurt dışı
     // şubesinin listesi yalnız kendi kişileri: listede olmayan alıcının (bütün şubelerin yöneticisi) adı elle yazılır

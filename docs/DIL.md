@@ -285,6 +285,7 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 | Personelin Yardım'ı | İki dilde (kafede ve mağazada) |
 | Yardım | Mağazanınki başlığıyla iki dilde (kişinin ya da şubenin dilinde); kafenin yöneticisininki ve mağazada yöneticinin işletme geneli cevapları Türkçe |
 | Zildeki satırlar, e-posta, bildirim ve asistan | Türkçe |
+| Geçiş gününün satırları, reddedilen gün sonu, mağazanın stok koduyla sayımı ve kasaya gidiş süresi | İki dilde (kişinin, seçmemişse şubenin dilinde); konsoldaki satır Türkçe |
 | Kasa raporu (form, ay, Teslim defteri, AsilPOS ve eski kasa günleri, kapalı günler, istekler) | İki dilde; e-posta, WhatsApp metni ve kayıttaki notlar Türkçe |
 | Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok, Geçmiş dönem | İki dilde; işlem geçmişi ve indirilen dosya Türkçe |
 | Öteki ekranlar | Türkçe |

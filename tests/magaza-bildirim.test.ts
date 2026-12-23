@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { failedBellRows } from "../src/lib/bell-failed";
-import { MAGAZA_BILDIRIM_METINLERI, magazaPushMetni, magazaZilSatirlari, onayGrubuBasligi, subeliYol, type MagazaBekleyenleri } from "../src/lib/perakende/magaza-bildirim";
+import { gunSonuRetSatirlari, MAGAZA_BILDIRIM_METINLERI, magazaPushMetni, magazaZilSatirlari, onayGrubuBasligi, subeliYol, type MagazaBekleyenleri } from "../src/lib/perakende/magaza-bildirim";
 import { MAGAZA_GUNU_METINLERI } from "../src/lib/perakende/magaza-gunu";
 
 const read = (f: string) => readFileSync(f, "utf8");
@@ -132,6 +132,24 @@ test("zilin 'yüklenemedi' satırı: Onaylar grubunda, mağaza sayımlarına gö
   assert.deepEqual([row.group, row.title, row.href], ["onay", "Onaylar yüklenemedi", "/panel/magaza/sayim"]);
   assert.equal(row.body, "Onay bekleyen mağaza belgeleri şu an okunamadı; zili birazdan yeniden açın.");
   assert.equal(failedBellRows(["magaza"], "manager", "2026-12-14")[0].href, "/panel/magaza/sayim");
+});
+
+test("reddedilen gün sonu mağaza müdürüne tek satır: ayrıntısız, iki dilde, Kasa raporu'na götürür", () => {
+  assert.deepEqual(gunSonuRetSatirlari([], "en"), []);
+  const [en, ...baska] = gunSonuRetSatirlari([{ id: "ret-2" }, { id: "ret-1" }], "en");
+  assert.equal(baska.length, 0, "kaç ret olursa olsun tek satır");
+  assert.deepEqual(en, {
+    id: "mudur-ret-2",
+    kind: "danger",
+    title: "The till’s end of day was not accepted by the panel",
+    body: "Tell the administrator; you can go on selling",
+    timeLabel: "",
+    unread: true,
+    href: "/panel/kasa",
+    group: "kasa",
+  });
+  const [tr] = gunSonuRetSatirlari([{ id: "ret-2" }], "tr");
+  assert.deepEqual([tr.title, tr.body], ["Kasanın gün sonu panele yazılamadı", "Yöneticiye haber verin; satış sürer"]);
 });
 
 test("bağlantı: zilin iki rol dalında; itme ince katmanda, işlemden sonra ve yalnız yeni kasa sonucunda", () => {

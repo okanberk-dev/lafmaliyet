@@ -20,6 +20,7 @@ import {
   kategoriYoluCoz,
   kategoriYoluHatasi,
   kategoriYoluYaz,
+  KategoriYazimi,
   kraAlanHatasi,
   likeKacis,
   semaHatasi,
@@ -562,6 +563,18 @@ async function kuralHatasi(db: Exec, u: UrunKuralGirdisi, sube: KatalogSubesi): 
   return urunKuraliHatasi(u, { ...sube, vergiVarsayilani: await kdvVarsayilaniOku(db, sube.id) });
 }
 
+/** Yazılan kategori yolunun mağazada kayıtlı yazımı (`KategoriYazimi`); düzenlenen ürünün kendi yazımı (`haric`) sayılmaz */
+async function kategoriYaziminaUy(db: Exec, sube: KatalogSubesi, yol: string | null, haric: number | null): Promise<string | null> {
+  if (yol === null) return null;
+  const t = s.perakendeUrunler;
+  const rows = await db
+    .select({ yol: t.kategoriYolu, n: count() })
+    .from(t)
+    .where(and(eq(t.branchId, sube.id), isNotNull(t.kategoriYolu), ...(haric === null ? [] : [ne(t.id, haric)])))
+    .groupBy(t.kategoriYolu);
+  return new KategoriYazimi(rows, sube.country).uydur(yol);
+}
+
 /** Yeni ürün: ad ve fiyat zorunlu; tek işlemde satır ve işlem geçmişi */
 export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: UrunOlusturmaGirdisi, db: DB = getDb()): Promise<YazimSonucu> {
   const sube = await kapi(db, kisi, subeId, true);
@@ -604,6 +617,7 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
       // Bekleyen barkod: açık stok belgeleri üründen önce kilitlenir (kilit sırası acikBelgeleriKilitle'de)
       const belgeler = yeni.barkod ? await acikBelgeleriKilitle(tx, sube.id) : [];
       const cakisma = await tekillikHatasi(tx, sube.id, yeni, null);
+      yeni.kategoriYolu = await kategoriYaziminaUy(tx, sube, yeni.kategoriYolu, null);
       if (cakisma) throw new UserError(cakisma);
       const [r] = await tx.insert(s.perakendeUrunler).values(yeni).returning();
       const ek = [`fiyat ${tutarMetni(r.fiyat, sube.currency)}`, ...(r.listeFiyati != null ? [`liste fiyatı ${tutarMetni(r.listeFiyati, sube.currency)}`] : [])];
@@ -653,9 +667,9 @@ export function alanAdiMetni(alan: string, country: string | null | undefined): 
 }
 
 /**
- * Yazımda yalnız az kalan eşiği mi değişti. O zaman `rev` ve `updated_at` artmaz, menü işareti oynamaz: kasanın aldığı ürün ve
- * menünün parmak izi aynı kalır, kasa eşik için ürün çekmez (docs/MAGAZA-STOK.md › Az kalan eşiği). Kimin ne zaman yazdığı
- * ürünün geçmişinde ve işlem geçmişinde
+ * Yazımda yalnız az kalan eşiği mi değişti. O zaman `rev` ve `updated_at` artmaz (açık ürün formu ve toplu önizleme geçerli
+ * kalır), ama menü işareti oynar: eşik kasaya menü kaleminin `azEsigi` alanıyla gider (docs/MAGAZA-STOK.md › Az kalan eşiği).
+ * Kimin ne zaman yazdığı ürünün geçmişinde ve işlem geçmişinde
  */
 // dışa açık: yalnız src/server/perakende/* kullanır
 export function yalnizAzEsigi(degisenAlanlar: readonly string[]): boolean {
@@ -685,7 +699,7 @@ async function tanitmaKilidi(tx: Tx, subeId: string, id: number, d: { barkod?: s
 /**
  * Düzenleme (yama): yalnız gönderilen alanlar değişir, gönderilmeyen alan yerinde kalır. Arşivlenmiş ürün önce geri alınır.
  * Kurallar birleşmiş hâle bakar (liste fiyatı yeni fiyattan küçük olamaz). Değişen alan yoksa yazım yok (rev artmaz).
- * Yalnız az kalan eşiği değiştiyse eşik ve geçmiş yazılır, rev artmaz ve menü işareti oynamaz (`yalnizAzEsigi`)
+ * Yalnız az kalan eşiği değiştiyse eşik ve geçmiş yazılır, menü işareti oynar, rev artmaz (`yalnizAzEsigi`)
  */
 export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: number, yama: UrunDuzenlemeGirdisi, db: DB = getDb(), secenek: RevSecenegi = {}): Promise<YazimSonucu> {
   const sube = await kapi(db, kisi, subeId, true);
@@ -707,6 +721,8 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
       if (revDegisti(eski.rev, secenek.beklenenRev)) throw new UserError(URUN_DEGISTI);
       if (d.azEsigi !== undefined && secenek.beklenenAzEsigi !== undefined && eski.azEsigi !== secenek.beklenenAzEsigi) throw new UserError(URUN_DEGISTI);
       if (eski.arsivlendiAt) throw new UserError(magazaHata.tr.katalog.arsivde);
+      // Kategori değişiyorsa mağazadaki yazımıyla yazılır
+      if (d.kategoriYolu != null && d.kategoriYolu !== eski.kategoriYolu) d.kategoriYolu = await kategoriYaziminaUy(tx, sube, d.kategoriYolu, eski.id);
       const degisen: Partial<Satir> = {};
       for (const [k, v] of Object.entries(d) as [keyof typeof d, unknown][]) {
         if (v === undefined) continue;
@@ -722,16 +738,16 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
       const kra = kraAlanHatasi(degisen, guncel.country);
       if (kra) throw new UserError(kra);
       const sonra = { ...eski, ...degisen };
-      const kasaya = !yalnizAzEsigi(Object.keys(degisen));
+      const surumArtar = !yalnizAzEsigi(Object.keys(degisen));
       // Yalnız eşik değişiyorsa satış kuralları yeniden denetlenmez (eşik onlara girmez)
-      const kural = kasaya ? await kuralHatasi(tx, sonra, guncel) : null;
+      const kural = surumArtar ? await kuralHatasi(tx, sonra, guncel) : null;
       if (kural) throw new UserError(kural);
       tekil = { barkod: "barkod" in degisen ? sonra.barkod : null, sku: "sku" in degisen ? sonra.sku : null };
       const cakisma = await tekillikHatasi(tx, sube.id, tekil, eski.id);
       if (cakisma) throw new UserError(cakisma);
       const [r] = await tx
         .update(s.perakendeUrunler)
-        .set({ ...degisen, ...(kasaya ? { rev: sql`${s.perakendeUrunler.rev} + 1`, updatedAt: new Date(), guncelleyenId: kisi.id } : {}) })
+        .set({ ...degisen, ...(surumArtar ? { rev: sql`${s.perakendeUrunler.rev} + 1`, updatedAt: new Date(), guncelleyenId: kisi.id } : {}) })
         .where(eq(s.perakendeUrunler.id, eski.id))
         .returning();
       const etiket = urunEtiketi(r);
@@ -751,7 +767,7 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
         await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü güncellendi", `${etiket}: ${[...obur.map((k) => alanAdiMetni(k, guncel.country)), ...(secenek.gecmisNotu ? [secenek.gecmisNotu] : [])].join(", ")}`);
         await urunGecmisineYaz(tx, kisi, sube.id, r.id, "guncellendi", { alanlar: obur });
       }
-      if (kasaya) await touchBranchMenu(tx, [sube.id]);
+      await touchBranchMenu(tx, [sube.id]);
       const eslesme = tanitildi ? await tanitilanBarkodlariBagla(tx, kisi, sube.id, belgeler!, [eski.barkod, r.barkod]) : null;
       return { satir: r, yazildi: true, eslesme };
     });
@@ -1168,7 +1184,7 @@ export const PARTI = 1000;
  * Değişen her üründe rev + 1, işlem geçmişine ürün başına satır (fiyat: "Perakende fiyatı değişti" eski → yeni; kodlar:
  * "Perakende ürünü güncellendi") ve bir özet satırı ("Toplu fiyat: 120 ürün, %10 artış"); ürünün kendi geçmişine de. Değişmeyen
  * ürünün rev'i artmaz. Az kalan eşiğinde yalnız özet satırı ("Toplu az kalan eşiği: 120 ürün, 10") ve ürünlerin kendi geçmişi:
- * rev artmaz, menü işareti oynamaz (`yalnizAzEsigi`)
+ * rev artmaz, menü işareti oynar (`yalnizAzEsigi`)
  */
 export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: unknown, hedef: unknown, db: DB = getDb()): Promise<TopluUygulama> {
   const sube = await kapi(db, kisi, subeId, true);
@@ -1207,6 +1223,8 @@ export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: un
     }
     if (!yazilacak.length) return { uygulanan: 0, atlanan, degisenler };
     const simdi = new Date();
+    // Kilit sırası: şube, ürün satırları (yukarıda), sonra menü işareti; yazımla aynı işlemde
+    await touchBranchMenu(tx, [sube.id], simdi);
     if (d.tur === "az_esigi") {
       for (let i = 0; i < yazilacak.length; i += PARTI) {
         const partiIds = yazilacak.slice(i, i + PARTI).map(({ r }) => r.id);
@@ -1255,7 +1273,6 @@ export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: un
       return { branchId: sube.id, urunId: r.id, tur: (fiyatMi ? "fiyat" : "guncellendi") as GecmisTuru, degisim, toplu: true, kisiId: kisi.id, kisiAdi: kisi.name.slice(0, 80), at: simdi };
     });
     for (let i = 0; i < gecmis.length; i += PARTI) await tx.insert(s.perakendeUrunGecmisi).values(gecmis.slice(i, i + PARTI));
-    await touchBranchMenu(tx, [sube.id], simdi);
     return { uygulanan: yazilacak.length, atlanan, degisenler };
   });
 }

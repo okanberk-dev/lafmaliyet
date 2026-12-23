@@ -28,6 +28,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { BELGE_KAPALI } from "../src/lib/perakende/stok-belgesi";
 import * as s from "../src/server/db/schema";
 
@@ -585,13 +586,21 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
   });
 
   test("stok kapatılan mağazada belge yazılmaz ve okunmaz; kasada karşılığı olmayan ürünlü belge şubeyi kilitlemez (geri çekilir)", async () => {
-    // Kasada olmayan ürün: kasa "kasadaYok" der, yetkili yine onaylar ya da geri çeker; sayım şubeyi tutmaz
+    // Sayılanların hiçbiri kasada yok: mağazanın sonraki sayımında da onaylanmaz (sayılmayanlar kararı ne olursa olsun)
     const a = await b.belgeAc(kisi.nairobiPersoneli, "nairobi", { tur: "sayim", kapsam: "tam" }, db);
     await gonder(kisi.nairobiPersoneli, a.id, [olay({ barkod: "8680000000051" })]);
     const bit = await b.sayimiBitir(kisi.nairobiPersoneli, a.id, db);
     await b.kasaSonucuYaz("nairobi", { belge: a.id, surum: bit.surum, kasa: "KASA-0001-nairobi", egitim: false, satirlar: [], sayilmayanlar: [], kasadaYok: [urun.tava], disarida: 0 }, db);
     const m = await b.belgeGetir(kisi.nairobiMuduru, a.id, db);
     assert.equal(m.satirlar.find((x) => x.urunId === urun.tava)!.kasadaYok, true);
+    assert.equal((await b.farkListesi(kisi.nairobiMuduru, a.id, "nairobi", {}, db)).ozet.hicbiriKasadaYok, true);
+    for (const sayilmayanlar of ["degistirme", "sifirla"] as const) await red(b.sayimiOnayla(kisi.nairobiMuduru, a.id, { sayilmayanlar }, db), magazaHata.tr.belge.onay.hicbiriKasadaYok);
+    // Sayıma devam edilir; bir kısmı kasada yoksa yetkili onaylar ya da geri çeker, sayım şubeyi tutmaz
+    await b.saymayaDevam(kisi.nairobiMuduru, a.id, db);
+    await gonder(kisi.nairobiPersoneli, a.id, [olay({ barkod: "8680000000013" })]);
+    const bit2 = await b.sayimiBitir(kisi.nairobiPersoneli, a.id, db);
+    await b.kasaSonucuYaz("nairobi", { belge: a.id, surum: bit2.surum, kasa: "KASA-0001-nairobi", egitim: false, satirlar: [[urun.bej, 1, 0, 0]], sayilmayanlar: [], kasadaYok: [urun.tava], disarida: 0 }, db);
+    assert.equal((await b.farkListesi(kisi.nairobiMuduru, a.id, "nairobi", {}, db)).ozet.hicbiriKasadaYok, undefined);
     const on = await b.sayimiOnayla(kisi.nairobiMuduru, a.id, { sayilmayanlar: "degistirme" }, db);
     await b.kasaDurumuYaz("nairobi", { belge: a.id, surum: on.surum, kasa: "KASA-0001-nairobi", neden: "urun_yok", sayi: 1 }, db);
     await b.belgeyiGeriCek(kisi.nairobiMuduru, a.id, "Ürün kasada yok", db);

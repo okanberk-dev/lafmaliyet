@@ -5,6 +5,8 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { iadelerOf, iadelerOkunamadiOf, iadeVar } from "@/lib/asilpos/iadeler";
 import { hasFeature, mobilParaAcik } from "@/lib/branch-features";
 import { anaParaSubesi, type BranchRow } from "@/lib/branches";
+import { businessDate } from "@/lib/cash-report";
+import { isAsilposDay } from "@/lib/asilpos/switch";
 import { monthLastDay } from "@/lib/closed-period";
 import { paraBicimi } from "@/lib/format";
 import { sumKurus } from "@/lib/money";
@@ -20,6 +22,7 @@ import {
 } from "@/lib/muhasebe/yabanci-aylik";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { getDb, schema as s } from "@/server/db";
+import { switchDayOf } from "@/server/pos/tills";
 import { ayinStokCikislari } from "@/server/perakende/stok-belgesi";
 
 /*
@@ -30,7 +33,8 @@ import { ayinStokCikislari } from "@/server/perakende/stok-belgesi";
  *
  * Kaynak kasanın günüdür (pos_day_reports): Z toplamı, ödemeler, vergi dökümü (`z.vat`, kod ve oran başına) ve önceki gün
  * iadeleri (`iadeler`, iadenin yapıldığı gün). Kasa raporu (cash_reports) okunmaz: dosyadaki her tutar kasanın Z'siyle
- * aynıdır. Stok çıkışları mağaza stok belgelerinden (adet; tutar yok), stok belgesinin veri katmanıyla ve yalnız perakende
+ * aynıdır. Şubenin AsilPOS'a geçiş gününden önceki gün denemedir (panelin her yerindeki kural, isAsilposDay; geçiş günü
+ * boşken her gün öyle): satışı, vergisi ve iadesi dosyaya girmez, dosya sayısını yazar. Stok çıkışları mağaza stok belgelerinden (adet; tutar yok), stok belgesinin veri katmanıyla ve yalnız perakende
  * şubede (src/server/perakende/stok-belgesi.ts ayinStokCikislari): bu dosya stok ve katalog tablolarını kendisi okumaz.
  */
 
@@ -76,11 +80,14 @@ export async function loadYabanciAylik(branch: BranchRow, month: string, now = n
   const db = getDb();
   const { from, to } = ayGunleri(month);
   const perakende = isTuruOf(branch.businessType) === "perakende";
-  const gunler = await db
+  const gelen = await db
     .select({ date: s.posDayReports.date, z: s.posDayReports.z, payments: s.posDayReports.payments, iadeler: s.posDayReports.iadeler })
     .from(s.posDayReports)
     .where(and(eq(s.posDayReports.branchId, branch.id), gte(s.posDayReports.date, from), lte(s.posDayReports.date, to)))
     .orderBy(asc(s.posDayReports.date));
+  const gecisGunu = await switchDayOf(branch.id, db);
+  const gunler = gelen.filter((g) => isAsilposDay(g.date, gecisGunu));
+  const denemeGunu = gelen.length - gunler.length;
 
   const days: YabanciGun[] = [];
   const iadeler: YabanciIade[] = [];
@@ -117,6 +124,8 @@ export async function loadYabanciAylik(branch: BranchRow, month: string, now = n
     month,
     branch: { id: branch.id, name: branch.name, country: branch.country ?? "", currency: branch.currency ?? "", locale: branch.locale ?? null },
     createdAt: now,
+    ...(month === businessDate(now).slice(0, 7) ? { ayBitmedi: true as const } : {}),
+    ...(denemeGunu ? { deneme: { gun: denemeGunu, gecisGunu } } : {}),
     days,
     iadeler,
     iadeOkunamadi,

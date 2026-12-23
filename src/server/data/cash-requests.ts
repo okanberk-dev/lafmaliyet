@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 
 import { mobilParaAcik } from "@/lib/branch-features";
+import { turkiyeCihaziOf } from "@/lib/branch-settings/groups";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, tillBranches } from "@/lib/branches";
 import { businessDate, carryCheck, CHANGE_LABELS, computeCash, diffText, revisionChanges, type CashRevisionData, type FieldChange, changeLabels } from "@/lib/cash-report";
 import {
@@ -302,12 +303,12 @@ export type CashRequestCard = CorrectionCard | DeleteCard | LateCard | CashOutCa
 
 /**
  * "Düzeltip onayla" formunun şubeye bağlı alanları (Kasa sayfasınınkiyle aynı kural): mobil para ve ülkenin ödeme alanları.
- * Türkiye'nin formunda anahtar yok
+ * yurt dışında ayrıca yazarkasa ve fiş fotoğrafı yok. Türkiye'nin formunda anahtar yok
  */
-export function formAlanlari(b: BranchRow | undefined): Pick<LateCard, "mobilPara" | "odemeler"> {
+export function formAlanlari(b: BranchRow | undefined): Pick<LateCard, "mobilPara" | "odemeler" | "turkiyeCihazi"> {
   if (!b) return {};
   const odemeler = odemeAlanlari(b);
-  return { ...(mobilParaAcik(b) ? { mobilPara: true } : {}), ...(odemeler === TUM_ODEME_ALANLARI ? {} : { odemeler }) };
+  return { ...(mobilParaAcik(b) ? { mobilPara: true } : {}), ...(odemeler === TUM_ODEME_ALANLARI ? {} : { odemeler }), ...(turkiyeCihaziOf(b.country) ? {} : { turkiyeCihazi: false }) };
 }
 
 /**

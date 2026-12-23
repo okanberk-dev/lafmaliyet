@@ -254,14 +254,17 @@ async function baglamOku(is: DosyaIsi, ex: Exec, b: Belge, okunan: readonly Okun
   const denkAranan = barkodlar.filter((x) => !tamBarkodlar.has(x));
   const denkDegerler = [...new Set(denkAranan.flatMap(barkodDenkleri))];
   const denkler = new Map(taninan(await partili(denkDegerler, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.barkod, p))))).map((r) => [r.barkod!, r]));
-  const skulu = taninan(await partili(skular, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.sku, p)))));
+  const skuSatirlari = await partili(skular, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.sku, p))));
+  const skulu = taninan(skuSatirlari);
   const skuyla = new Map(skulu.map((r) => [r.sku!, r]));
-  // Tam tutmayan stok kodu ekrandaki yazımıyla (sondaki nokta sayılmaz) ve yalnız tek ürün çıkarsa eşlenir (`koduylaBul` gibi)
-  const noktasizAranan = skular.filter((x) => !skuyla.has(x));
+  // Tam tutmayan stok kodu ekrandaki yazımıyla (sondaki nokta sayılmaz) ve yalnız tek ürün çıkarsa eşlenir (`koduylaBul` gibi).
+  // Kod tanınmayan bir ürününse (geri alınan içe aktarma) benzer kodlu başka ürüne gitmez, bilinmeyen kalır
+  const sahipli = new Set(skuSatirlari.map((r) => r.sku));
+  const noktasizAranan = skular.filter((x) => !sahipli.has(x));
   const noktasizlar = new Map<string, (typeof skulu)[number] | null>();
-  for (const r of taninan(await partili([...new Set(noktasizAranan.map(skuGosterimi))], (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(noktasizSku(u.sku), p)))))) {
+  for (const r of await partili([...new Set(noktasizAranan.map(skuGosterimi))], (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(noktasizSku(u.sku), p))))) {
     const kod = skuGosterimi(r.sku!);
-    noktasizlar.set(kod, noktasizlar.has(kod) ? null : r);
+    noktasizlar.set(kod, noktasizlar.has(kod) || geriAlinan.has(r.id) ? null : r);
   }
   for (const x of noktasizAranan) {
     const r = noktasizlar.get(skuGosterimi(x));

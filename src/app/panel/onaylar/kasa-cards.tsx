@@ -442,6 +442,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
           birim={card.birim}
           odemeler={card.odemeler}
           mobilPara={card.mobilPara}
+          turkiyeCihazi={card.turkiyeCihazi}
           reviewPending={pending}
           onCancel={() => {
             setCorrecting(false);

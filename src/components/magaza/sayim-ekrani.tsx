@@ -6,13 +6,13 @@ import { useRouter } from "next/navigation";
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { KameraGorunumu, KameraSatiri } from "@/components/barkod/kamera-okutma";
-import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
+import { OkunamayanKod, OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
-import { barkodMetinleri } from "@/lib/barkod/metin";
-import type { Okutma } from "@/lib/barkod/okutma";
+import { barkodMetinleri, okunamadiMetni } from "@/lib/barkod/metin";
+import type { Okutma, OkutmaHatasi } from "@/lib/barkod/okutma";
 import { adetPlani, okutmaTurlari, satiraYerlestir } from "@/lib/barkod/okutma-listesi";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import type { FisTuru } from "@/lib/perakende/mal-kabul";
@@ -44,7 +44,7 @@ import {
   type KuyrukOgesi,
   type Parti,
 } from "@/lib/perakende/sayim-kuyruk";
-import { SayimSozlugu, seyreltici, sozlukEskidiMi, sozlukToplamlaraGoreEskiMi, type SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
+import { SayimSozlugu, seyreltici, sozlukEskidiMi, sozlukToplamlaraGoreEskiMi, type SozlukYaniti } from "@/lib/perakende/sayim-sozluk";
 import { SAYIM_BELGE_UCU, SAYIM_OLAY_UCU, SAYIM_SOZLESME_SURUMU, SAYIM_SOZLUK_UCU, type SayimOlayi, type SayimOlayYaniti, type SayimOzeti } from "@/lib/perakende/sayim-ucu";
 import { BOLUM_EN_COK, OLAY_ADET_EN_COK, okutmaBarkodu, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -117,9 +117,14 @@ interface BelgeYaniti {
   bilinmeyenler: { barkod: string; sayilan: number }[];
   kapsamUrun: number | null;
   son: SunucuOkutmasi[];
+  /** Belgenin barkodsuz ürünlerinin adları */
+  adlar?: { urunId: number; ad: string }[];
   /** Mal kabulde: dosyadan eklenmiş satırı var */
   dosyadan?: boolean;
 }
+
+/** Telefondaki sözlük kopyası (`etag`: koşullu istek) */
+type SozlukKopyasi = Partial<Pick<SozlukYaniti, "urunler" | "kodlar" | "kapaliKodlar">> & { etag?: string | null };
 
 const SON_EN_COK = 40;
 const LISTE_ILK = 50;
@@ -179,6 +184,8 @@ export function SayimEkrani({
   const [toplamlar, setToplamlar] = useState<Map<string, number>>(new Map());
   /** Sunucunun sayım özeti (bütün cihazlar): ilerleme bundan ve bu telefonda bekleyenlerden hesaplanır */
   const [ozet, setOzet] = useState<SayimOzeti | null>(null);
+  /** Sözlükte olmayan ürünlerin sunucudan gelen adları */
+  const [adlar, setAdlar] = useState<ReadonlyMap<number, string>>(() => new Map());
   const [kapsamUrun, setKapsamUrun] = useState<number | null>(ilkKapsam ?? null);
   const [son, setSon] = useState<Satir[]>([]);
   /** Mal kabulde dosyadan eklenmiş satır var: aynı ürünler yeniden okutulmasın */
@@ -226,17 +233,17 @@ export function SayimEkrani({
 
   /** Sözlük: telefondaki kopya ve ETag ile koşullu istek (değişmediyse 304) */
   const sozlukDogrula = useCallback(
-    async (kopya?: { etag?: string | null; urunler?: SozlukSatiri[] }) => {
+    async (kopya?: SozlukKopyasi) => {
       const depo = depoRef.current ?? (depoRef.current = await depoAc());
-      kopya ??= (await depo.oku(sozlukAnahtari(sube))) as { etag?: string | null; urunler?: SozlukSatiri[] } | undefined;
+      kopya ??= (await depo.oku(sozlukAnahtari(sube))) as SozlukKopyasi | undefined;
       try {
         const r = await istek(`${SAYIM_SOZLUK_UCU}?${new URLSearchParams({ sube })}`, { headers: kopya?.etag ? { "If-None-Match": kopya.etag } : {} });
         if (r.status === 200) {
-          const d = (await r.json()) as { urunler: SozlukSatiri[] };
+          const d = (await r.json()) as Pick<SozlukYaniti, "urunler" | "kodlar" | "kapaliKodlar">;
           const etag = r.headers.get("ETag");
-          setSozluk(new SayimSozlugu(d.urunler));
+          setSozluk(new SayimSozlugu(d.urunler, d.kodlar, d.kapaliKodlar));
           setSozlukDurumu("hazir");
-          await depo.yaz(sozlukAnahtari(sube), { etag, urunler: d.urunler });
+          await depo.yaz(sozlukAnahtari(sube), { etag, urunler: d.urunler, kodlar: d.kodlar, kapaliKodlar: d.kapaliKodlar } satisfies SozlukKopyasi);
         } else if (r.status !== 304 && !kopya?.urunler) setSozlukDurumu("yok");
       } catch {
         if (!kopya?.urunler) setSozlukDurumu("yok");
@@ -273,6 +280,7 @@ export function SayimEkrani({
           else sozlukEskidi();
         }
         setOzet(d.ozet);
+        if (d.adlar) setAdlar(new Map(d.adlar.map((x) => [x.urunId, x.ad])));
         setSon((eski) => {
           const sunucu = d.son
             .filter((x) => !x.geriAlinan)
@@ -446,9 +454,9 @@ export function SayimEkrani({
           .slice(0, SON_EN_COK),
       );
       // Sözlük: telefondaki kopya hemen, sonra ETag ile koşullu istek (değişmediyse 304)
-      const kopya = (await depo.oku(sozlukAnahtari(sube))) as { etag?: string | null; urunler?: SozlukSatiri[] } | undefined;
+      const kopya = (await depo.oku(sozlukAnahtari(sube))) as SozlukKopyasi | undefined;
       if (kopya?.urunler && !iptal) {
-        setSozluk(new SayimSozlugu(kopya.urunler));
+        setSozluk(new SayimSozlugu(kopya.urunler, kopya.kodlar, kopya.kapaliKodlar));
         setSozlukDurumu("hazir");
       }
       if (iptal) return;
@@ -545,7 +553,12 @@ export function SayimEkrani({
   }, [son]);
 
   // Klavye gibi okuyucu (USB, Bluetooth, DataWedge tuş olayları): yalnız okuyucusu açık mağazada
-  useBarkodOkuyucu({ etkin: okuyucu && acik, onOkut: okut, onHata: () => setUyari(null), tekrarSustur: false });
+  // Okunamayan kod belgeye yazılmaz: kataloğun tanıdığı kod (sağlaması tutmayan barkod, stok kodu) okutma sayılır, öbüründe hata sesi
+  // çalar ve nedeni yazılır
+  const taniyor = useCallback((kod: string) => sozlukRef.current?.bul(kod) != null, []);
+  const okunamadi = useCallback((h: OkutmaHatasi) => setUyari(h.kod.trim() ? okunamadiMetni(h.neden, dil) : null), [dil]);
+  const okunamayan = useMemo(() => ({ taniyor, onHata: okunamadi }), [taniyor, okunamadi]);
+  useBarkodOkuyucu({ etkin: okuyucu && acik, onOkut: okut, onHata: okunamadi, taniyor, tekrarSustur: false });
 
   const geriAl = (x: Satir) => {
     if (x.geriAlindi || x.durum === "reddedildi") return;
@@ -585,10 +598,10 @@ export function SayimEkrani({
         .filter(([, n]) => n > 0)
         .map(([k, n]) => {
           const u = k.startsWith("u") ? (sozluk?.urun(Number(k.slice(1))) ?? null) : null;
-          return { k, n, ad: u?.ad ?? (k.startsWith("u") ? `#${k.slice(1)}` : k.slice(1)), nitelik: u?.nitelik ?? "", bilinmeyen: k.startsWith("b"), arsiv: !!u?.arsiv };
+          return { k, n, ad: u?.ad ?? (k.startsWith("u") ? (adlar.get(Number(k.slice(1))) ?? m.urunAdsiz(Number(k.slice(1)))) : k.slice(1)), nitelik: u?.nitelik ?? "", bilinmeyen: k.startsWith("b"), arsiv: !!u?.arsiv };
         })
         .sort((a, b) => a.ad.localeCompare(b.ad, dil)),
-    [birlesik, sozluk, dil],
+    [birlesik, sozluk, dil, adlar, m],
   );
 
   // Fişte Tamamla'yı durduranlar (KP-49): bilinmeyen barkodlu okutma ve arşivdeki ürün (sunucunun kuralı: tamamlamaEngelleri)
@@ -712,8 +725,13 @@ export function SayimEkrani({
       ) : null}
 
       <section className="flex flex-col gap-3 rounded-card bg-surface p-3 ring-1 ring-line sm:p-4">
-        <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} kamera={okuyucu} kameraOtomatik kameraGorunumu={kameraGorunumu} />
+        <OkunamayanKod.Provider value={okunamayan}>
+          <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} kamera={okuyucu} kameraOtomatik kameraGorunumu={kameraGorunumu} />
+        </OkunamayanKod.Provider>
         {!okuyucu ? <p className="text-xs text-ink-mute">{m.okuyucuKapali}</p> : null}
+        <p className="text-xs text-ink-mute" data-stok-kodu-ipucu="">
+          {m.stokKoduIpucu}
+        </p>
         <div className={cn("flex flex-wrap items-end gap-3", fis && "justify-end")}>
           {fis ? null : (
           <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">

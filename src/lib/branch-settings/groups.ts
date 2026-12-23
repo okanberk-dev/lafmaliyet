@@ -580,7 +580,7 @@ export interface StoreLowStockSetting extends Record<string, unknown> {
 /**
  * Mağazanın varsayılan az kalan eşiği (docs/MAGAZA-STOK.md › Az kalan eşiği): kendi eşiği yazılmamış ürün bununla az kalan
  * sayılır. Stok özeti ekranında yazılır (src/server/perakende/az-kalan.ts); yalnız mağaza yazar ve okur, kafeye kart da
- * okuma da yok. Kasaya gitmez: menü işareti oynamaz. Şubenin kendisinin, "aynı" sunulmaz. Eski kayıt yok
+ * okuma da yok. Seçilen eşik kasaya menü kaleminin `azEsigi` alanıyla gider: yazım menü işaretini oynatır. Şubenin kendisinin, "aynı" sunulmaz. Eski kayıt yok
  */
 export const STORE_LOW_STOCK_GROUP: BranchSettingGroup<StoreLowStockSetting> = {
   id: "magaza.az-kalan",

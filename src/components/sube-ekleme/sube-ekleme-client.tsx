@@ -688,7 +688,7 @@ export function KurulumSonucDialog({ sonuc, girisHesabi, onClose }: { sonuc: Kur
           <li>Kasa ilk açılışta bu şubeye kendiliğinden bağlanır ve deneme modunda başlar.</li>
           <li>Gerçek kullanıma geçerken kasa Asil yönetim paneli girişi isterse {giris} hesabıyla girin.</li>
         </ol>
-        {sonuc.account === "acildi" ? <p className="text-[13px] text-ink-mute">Şubenin panel hesabı açıldı; davet bağlantısı aynı e-postada.</p> : null}
+        {sonuc.account === "acildi" ? <p className="text-[13px] text-ink-mute">{sonuc.mailError ? "Şubenin panel hesabı açıldı. E-posta gönderilmedi: bağlantıyı siz iletin." : "Şubenin panel hesabı açıldı; davet bağlantısı aynı e-postada."}</p> : null}
       </div>
     </Dialog>
   );

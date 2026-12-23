@@ -40,7 +40,7 @@ import { staffAutoNote, staffPhotoDiffs } from "@/lib/asilpos/foto";
 import { countNeedsReason, countReasonError, type BlindCountLock, blindCountText } from "@/lib/kor-sayim";
 import { blindText } from "@/lib/asilpos/kor-kasa";
 import { asilposOutsCheck, asilposSummary, formOutsAuto, formOutsTotal, unreceiptedCashOut, type AsilposDay, asilposNoCountText } from "@/lib/asilpos/prefill";
-import { OKC_PREFILL_ENABLED } from "@/lib/okc-z";
+import { OKC_PREFILL_ENABLED, okcHasFigures } from "@/lib/okc-z";
 import { okcNeedsHalves, okcHalvesText } from "@/lib/photo-read/okc";
 import type { PhotoUploadResponse } from "@/lib/photo-read/reading";
 import {
@@ -518,6 +518,7 @@ export function CashForm({
   handoverAdmins = [],
   birim,
   mobilPara = false,
+  turkiyeCihazi = true,
   elleTeslim = false,
 }: {
   date: string;
@@ -619,6 +620,12 @@ export function CashForm({
    * Diğer'in altında "Mobil para (M-Pesa)" alanı (Diğer'in içindeki pay). Kapalıyken alan yok, anahtar gönderilmez
    */
   mobilPara?: boolean;
+  /**
+   * Şubede Türkiye'nin cihazları (yazarkasa, banka POS Z'si) beklenir mi (`turkiyeCihaziOf`; docs/KASA-RAPORU.md › Ülkeye
+   * bağlı alanlar). false iken yazarkasa kartı ve fiş fotoğrafı kartı çizilmez; kayıtlı rakamı ya da fotoğrafı olan
+   * raporda yine çizilir (gizli alan değer düşürmez). Verilmezse Türkiye'nin formu
+   */
+  turkiyeCihazi?: boolean;
   /**
    * Geç raporun "Teslim alan"ında "Başka biri" (adı yazılır): mağazanın ve yurt dışı şubesinin kasasında liste yalnız o
    * şubenin kişileri. Kafelerde yok: liste bugünkü gibi
@@ -1145,13 +1152,15 @@ export function CashForm({
       }
       // Kanıt: ModPOS gününde Z raporunun fotoğrafı; AsilPOS gününde AsilPOS'un gün sonu, gelmediyse yazarkasa Z'sinin
       // fotoğrafı (sunucu da aynı kuralla: src/server/cash/late.ts)
-      if (!asilposMode && !photos.some((p) => p.kind === "kasa-z")) {
-        toast.error(soz.cashForm.zRaporununFotografiniEkleyin, { description: soz.cashForm.gecRaporZRaporunun });
-        return document.getElementById(fid("z-photos"))?.scrollIntoView({ block: "center" });
-      }
-      if (asilposMode && !asilpos && !photos.some((p) => p.kind === "kasa-okc")) {
-        toast.error(soz.cashForm.yazarkasaBankaPosZ, { description: soz.cashForm.asilposBuGununSonu });
-        return document.getElementById(fid("okc-photos"))?.scrollIntoView({ block: "center" });
+      if (turkiyeCihazi) {
+        if (!asilposMode && !photos.some((p) => p.kind === "kasa-z")) {
+          toast.error(soz.cashForm.zRaporununFotografiniEkleyin, { description: soz.cashForm.gecRaporZRaporunun });
+          return document.getElementById(fid("z-photos"))?.scrollIntoView({ block: "center" });
+        }
+        if (asilposMode && !asilpos && !photos.some((p) => p.kind === "kasa-okc")) {
+          toast.error(soz.cashForm.yazarkasaBankaPosZ, { description: soz.cashForm.asilposBuGununSonu });
+          return document.getElementById(fid("okc-photos"))?.scrollIntoView({ block: "center" });
+        }
       }
       const why = lateReason.trim();
       if (why.length < 3) {
@@ -1702,7 +1711,10 @@ export function CashForm({
   // Fiş fotoğrafları tek kartta, formun başında (ModPOS Z'si ve yazarkasa Z'si; telefonda iki ayrı seçici kartların
   // içinde dağılıyordu). AsilPOS gününde ModPOS Z'si yok; gün sonu geldiyse yazarkasanın fişi sayfanın "Gün sonu
   // fotoğrafı" kartından eklenir (`dayPhotoCard`): aynı fiş için ikinci seçici çizilmez
-  const photoKinds: ("kasa-z" | "kasa-okc")[] = photoUi.storage && !proposal && !review ? [...(asilposMode ? [] : (["kasa-z"] as const)), ...(dayPhotoCard ? [] : (["kasa-okc"] as const))] : [];
+  const formunFisleri: ("kasa-z" | "kasa-okc")[] = photoUi.storage && !proposal && !review ? [...(asilposMode ? [] : (["kasa-z"] as const)), ...(dayPhotoCard ? [] : (["kasa-okc"] as const))] : [];
+  // Türkiye'nin cihazı olmayan şubede fiş fotoğrafı istenmez; eklenmiş fotoğraf görünür kalır
+  const photoKinds = turkiyeCihazi ? formunFisleri : formunFisleri.filter((k) => photosOf(k).length + savedOf(k).length > 0);
+  const okcKarti = turkiyeCihazi || [report, initial].some((r) => r && okcHasFigures(r));
   const photoSection = (k: "kasa-z" | "kasa-okc") => {
     const up = k === "kasa-z" ? zUp : okcUp;
     return (
@@ -1823,12 +1835,16 @@ export function CashForm({
             title={soz.cashForm.gecRaporYoneticiOnaylayinca(longDateTR(date, dil))}
             text={
               !asilposMode
-                ? soz.cashForm.zRaporununFotografiVe
+                ? turkiyeCihazi
+                  ? soz.cashForm.zRaporununFotografiVe
+                  : soz.cashForm.zNoZorunluElle
                 : asilpos
                   ? asilposCompared
                     ? soz.cashForm.oncekiYazdiklarinizAsilposGun
                     : soz.cashForm.rakamlarAsilposGunSonundan
-                  : soz.cashForm.asilposBuGununSonu2
+                  : turkiyeCihazi
+                    ? soz.cashForm.asilposBuGununSonu2
+                    : soz.cashForm.asilposSonuGelmediZNo
             }
           />
         ) : null}
@@ -1880,7 +1896,9 @@ export function CashForm({
                     : soz.cashForm.asilposGunSonundanDoldu
                   : soz.cashForm.asilposBuGununSonu3
                 : isLate
-                  ? soz.cashForm.zNoZorunluRakamlar
+                  ? turkiyeCihazi
+                    ? soz.cashForm.zNoZorunluRakamlar
+                    : soz.cashForm.zNoZorunluRakamlarElle
                   : soz.cashForm.eskiKasadaGunSonu
             }
           />
@@ -2067,53 +2085,55 @@ export function CashForm({
             {asilposOuts ? <Notice tone="neutral" size="sm" className="sm:col-span-2" title={asilposOuts.text} /> : null}
           </div>
         </Card>
-        <OkcCard
-          birim={birim}
-          values={values}
-          field={field}
-          textField={textField}
-          yemekKarti={!gizli.includes("okcMealCard")}
-          marked={(k) => okcMarked(k)}
-          failed={(k) => Boolean(errors[k])}
-          posPrompt={
-            posPrompt ? (
-              // Pencere içi istisna: iki düğme (docs/planlar/ux-sade.md Ek A 97)
-              <Notice
-                tone="neutral"
-                size="sm"
-                title={soz.cashForm.buGununBirBanka(money(posPrompt.next))}
-                text={
-                  <>
-                    {posPrompt.unsure ? <span className="block text-warn-ink">{posPrompt.unsure}</span> : null}
-                    <span className="mt-1.5 flex flex-wrap gap-2">
-                      <Button size="xs" variant="secondary" onClick={() => posChoice(true)}>
-                        {soz.cashForm.toplamaEkle(money(posPrompt.prev + posPrompt.next))}
-                      </Button>
-                      <Button size="xs" variant="ghost" onClick={() => posChoice(false)}>
-                        {soz.cashForm.yerineYaz}
-                      </Button>
-                    </span>
-                  </>
-                }
-              />
-            ) : null
-          }
-          description={
-            dayPhotoCard
-              ? soz.cashForm.yazarkasaninKdvDokumluZ
-              : soz.cashForm.yazarkasaninKdvDokumluZ2
-          }
-          prevZ={prevOkcZ}
-          extraTakings={extraTakings}
-          day={date}
-          audience={photoUi.admin ? "admin" : "staff"}
-          kasa={asilposMode ? "AsilPOS" : "Eski kasa"} /* dil-sabit: kasanın kodu, sözü kasaHal yazar */
-          modpos={
-            values.card.trim()
-              ? { zTotal: num("zTotal"), cash: num("cash"), card: num("card"), mealCard: num("mealCard"), online: num("online"), other: num("other"), cardExtra: asilpos?.cardExtra ?? null, offDevice: asilpos?.offDevice ?? null }
-              : null
-          }
-        />
+        {okcKarti ? (
+          <OkcCard
+            birim={birim}
+            values={values}
+            field={field}
+            textField={textField}
+            yemekKarti={!gizli.includes("okcMealCard")}
+            marked={(k) => okcMarked(k)}
+            failed={(k) => Boolean(errors[k])}
+            posPrompt={
+              posPrompt ? (
+                // Pencere içi istisna: iki düğme (docs/planlar/ux-sade.md Ek A 97)
+                <Notice
+                  tone="neutral"
+                  size="sm"
+                  title={soz.cashForm.buGununBirBanka(money(posPrompt.next))}
+                  text={
+                    <>
+                      {posPrompt.unsure ? <span className="block text-warn-ink">{posPrompt.unsure}</span> : null}
+                      <span className="mt-1.5 flex flex-wrap gap-2">
+                        <Button size="xs" variant="secondary" onClick={() => posChoice(true)}>
+                          {soz.cashForm.toplamaEkle(money(posPrompt.prev + posPrompt.next))}
+                        </Button>
+                        <Button size="xs" variant="ghost" onClick={() => posChoice(false)}>
+                          {soz.cashForm.yerineYaz}
+                        </Button>
+                      </span>
+                    </>
+                  }
+                />
+              ) : null
+            }
+            description={
+              dayPhotoCard
+                ? soz.cashForm.yazarkasaninKdvDokumluZ
+                : soz.cashForm.yazarkasaninKdvDokumluZ2
+            }
+            prevZ={prevOkcZ}
+            extraTakings={extraTakings}
+            day={date}
+            audience={photoUi.admin ? "admin" : "staff"}
+            kasa={asilposMode ? "AsilPOS" : "Eski kasa"} /* dil-sabit: kasanın kodu, sözü kasaHal yazar */
+            modpos={
+              values.card.trim()
+                ? { zTotal: num("zTotal"), cash: num("cash"), card: num("card"), mealCard: num("mealCard"), online: num("online"), other: num("other"), cardExtra: asilpos?.cardExtra ?? null, offDevice: asilpos?.offDevice ?? null }
+                : null
+            }
+          />
+        ) : null}
       </div>
       <div ref={resultRef} className="space-y-4 xl:sticky xl:top-4 xl:self-start">
         <Card>

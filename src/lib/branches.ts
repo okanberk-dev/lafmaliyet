@@ -353,6 +353,11 @@ export function tumuDisindakiSubeIdleri(rows: readonly Pick<BranchRow, "id" | "c
   return sortBranches(rows.filter((b) => !anaParaSubesi(b) || silinmis(b))).map((b) => b.id);
 }
 
+/** "Tümü"nün başlığında adı yazılan şubeler (toplamda-yok.tsx): açık ve ana para biriminde olmayanlar, ekrandaki sırayla. Tek şube seçiliyken boş */
+export function toplamdaYokSubeler<T extends Pick<BranchRow, "id" | "name" | "currency" | "sortOrder" | "deletedAt" | "active">>(scope: BranchScope, rows: readonly T[]): T[] {
+  return tumuMu(scope) ? sortBranches(rows.filter((b) => b.active && !silinmis(b) && !anaParaSubesi(b))) : [];
+}
+
 /** Seçim yabancı para birimli tek bir şube mi ("Tümü" ve bilinmeyen kimlik değil) */
 export function yabanciParaKapsami(scope: BranchScope, rows: readonly Pick<BranchRow, "id" | "currency">[]): boolean {
   if (tumuMu(scope)) return false;

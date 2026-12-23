@@ -1033,6 +1033,19 @@ Yemek kartı ve yemek platformları Türkiye'dedir. Ülkesi TR olmayan şubenin 
 Tutarı olan alan her zaman çizilir (kayıtlı rapor, isteğin değerleri, AsilPOS'un gün sonu, taslak) ve değeri kaydedilir;
 kural hiçbir tutarı gizlemez ya da silmez. Geç rapor da aynı kuralla; Onaylar'ın "Düzeltip onayla" formu bütün alanları çizer.
 
+**Türkiye'nin cihazı olmayan şube** (ülkesi TR değil; `turkiyeCihaziOf`): formda Yazarkasa kartı ve fiş fotoğrafı kartı yoktur
+(Kasa sayfası, geç rapor, "Düzeltip onayla"). Geç rapor fotoğrafsız gider, sunucu da istemez; Girilmemiş günler hepsini açar.
+Kayıtlı yazarkasa rakamı ya da eklenmiş fotoğrafı olan raporda kart yine çizilir. Günün AsilPOS ayrıntısında ve gün sonu
+e-postasında yazarkasa satırı yoktur, vergi dökümünün başlığı "KDV"dir. Türkiye'de form, ayrıntı ve e-posta aynıdır
+(`tests/kasa-cihazsiz-sube.test.ts`).
+
+### Geçiş günü girilmemiş mağaza
+
+Ana para biriminde olmayan şubenin AsilPOS'a geçiş günü boşken gelen günler deneme sayılır ve rapor beklenmez: günden güne
+yalnız kaydı olan günleri listeler, "Rapor girilmedi" yazmaz. Sayfanın başında tek satır durur: müdüre ve öbür
+yöneticilere (şubeleriyle sınırlı olan da) geçiş günü girilmedi, asıl yöneticiden isteyin; asıl yöneticiye günün konsolda nereye
+girileceği (`GECIS_GUNU_METNI`). Türk lirası kasalarında satır da sorgu da yoktur.
+
 ### Kapalı günün metinleri
 
 "Kafe kapalıydı", "Kafenin kapalı olacağı günler" ve aynı işin öteki metinleri mağazada "Mağaza kapalıydı", "Mağazanın kapalı
@@ -1081,6 +1094,9 @@ e-posta bayt bayt bugünkü gibidir.
   doldurmada alan yoktur (bugünkü gibi). Alanı çizmeyen form mobil parayı doldurmaz, farklı saymaz, bantta saymaz
   (`cizilenAlanlar`). Ay görünümü ve zilin "AsilPOS'tan farklı yazılan"ı mobil
   parayı karşılaştırmaz.
+- **Günden güne:** ayın Z kutusunda ve günün satırında kartın yanında "· M-Pesa …" yazar (yalnız payı olan günde ve ayda).
+- **AsilPOS gün sonu e-postası:** rapor henüz yokken de mobil para kendi satırındadır, Diğer yalnız kalanı yazar. AsilPOS'un kendi
+  rakamları ayrıca yazılıyorsa satırın adı ödeme türününkidir ("M-Pesa"; günde birden çok mobil tür varsa "Mobil para").
 - Haftalık özet, gelir-gider, Satışlar, muhasebe paketi ve asistan mobil parayı ayrıca göstermez: Diğer'in içinde
   kalır.
 

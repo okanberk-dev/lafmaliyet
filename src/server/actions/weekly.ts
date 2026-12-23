@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { anaParaSubesi, tillBranches } from "@/lib/branches";
 import { dilli, ikiDilde } from "@/lib/dil/hata";
+import { epostaMarkasi } from "@/lib/eposta-marka";
 import { odemelerHata } from "@/lib/odemeler-hata-metin";
 import { epostaNedeni } from "@/lib/staff-errors";
 import { haftalikDurumMetin } from "@/lib/weekly/durum-metin";
@@ -54,7 +55,7 @@ export async function previewWeekly() {
       if (!tillBranches([branch]).length) throw new UserError(dilli(odemelerHata, (m) => m.haftalikOzetYok(branch.name)));
       const { summary, allFailed } = await buildForeignWeekly(new Date(), branch, { budgetMs: 6_000 });
       if (allFailed) throw new UserError(WEEKLY_ALL_FAILED_TEXT);
-      const { subject, html } = renderWeekly(summary, { today: summary.week.day, sube: branch.name });
+      const { subject, html } = renderWeekly(summary, { today: summary.week.day, sube: branch.name, marka: epostaMarkasi(branch) });
       return { subject, html, items: summary.items.length, failed: summary.failed.map((f) => haftalikDurumMetin(dil).kaynak[f]), empty: summary.items.length === 0, note: weeklyPreviewNote(branch.name, true, dil) };
     }
     // İşletme geneli özet Türk lirası şubelerinin hepsini ve işletme genelini taşır: şubelerle sınırlı yönetici yalnız onlar onunsa

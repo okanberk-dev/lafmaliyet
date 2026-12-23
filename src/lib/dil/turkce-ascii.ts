@@ -197,29 +197,29 @@ tedarik tek teknik tekrar tekrarlar tekstili telefon telefona telefonda telefond
 telefonlar telefonu telefonum telefonun telefonuna telefonunda telefonunuz telefonunuza telefonunuzdaki
 telefonunuzu tem tema temaya temizle temizlendi temizlenince temizlenmesini temizlensin temizler temizleyin
 temizlik temkinli temposu tempoyla tercih terminaliyle termometreyi termostat ters teslim teslimat teslimde
-teslimden teslime teslimi teslimleri tipi tire tireden toplam toplama toplamdaki toplamdan toplamlara toplu
-transferde transfere transferi transferin transferine transferiyle transferle turuncu tut tutacak tutar tutara
-tutarda tutardaki tutardan tutarla tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa tuttu tutulmadan
-tutulmaz tutulur tutuluyor tutun tutup tutuyor ucu un una unda undan unki unun unuttum unutulan unvan urun uyan
-uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar uygulamaya uygulamayla uygulamaz
-uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz uygular uygun uyku uykuya uymuyor uyumaz uyumlu
-uyumsuz uyumu uyumunu uyuyor uzak uzakta uzaktaki uzaktan uzat uzatma uzun uzunsa vade vadeden vadeli vadesi
-vadesinde vadesinden vadesiz vadeyi vakti var vardiya vardiyalardan varken varsa ve ver verdi verdim
-verdiyseniz veresiye vergi vergiler vergisi vergisiyle veri verildi verildiyse verilecek verilemez verilen
-veriler verilerinizi verilir veriliyor verilmedi verilmeyi verilmez verilmiyor verilsin verin verince verinin
-verip verir verisi verisini veriyle vermeden vermedi vermek vermesini vermezseniz vermiyor veya vitrinde webde
-webin wi ya yan yana yanda yandan yap yapabilir yapabilirsiniz yapacak yapamaz yapan yapana yapar yaparken
-yapay yapma yapmak yapmaz yapsa yasal yatak yatay yaz yazabilir yazabilirsiniz yazamaz yazan yazar yazarak
-yazarkasa yazarkasada yazarkasadan yazarken yazma yazmadan yazmak yazmamak yazmaya ye yedek yedekle yedekler
-yedekleri yedekte yedekten yemek yeni yeniden yenile yenileme yenilemeniz yenilendi yenilenecek yenilenemedi
-yenilenen yenilenince yenilenir yenileniyor yenilenmeli yeniler yenilerini yenileyebilirsiniz yenileyin
-yenileyince yenileyip yenisi yenisini yenisiyle yer yerde yerden yere yerel yerelde yeri yerin yerinde yerine
-yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki yetkiler yetkileri yetkilerini yetkilerinizi yetkili
-yetkilinin yetkiliye yetkiliyle yetkiniz yetkisi yetkisinden yetkisiz yetkiye yetkiyi yetmedi yetmeyebilir
-yetmiyor yi yine yinelenen yinelenir yle yok yokken yoklar yoksa yoktu yoktur yol yola yolda yoldan yolla yolu
-yolunda yu yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam zaman zamana zamlar zarar zarara zaten
-zayi zayide zayisi zayisine zayiyi zayiyse zeynep zil zilde zili zinciri zincirinin ziyaret ziyarette zorunlu
-zorunludur zorunluyken
+teslimden teslime teslimi teslimleri tipi tire tireden toplam toplama toplamda toplamdaki toplamdan toplamlara
+toplu transferde transfere transferi transferin transferine transferiyle transferle turuncu tut tutacak tutar
+tutara tutarda tutardaki tutardan tutarla tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa tuttu
+tutulmadan tutulmaz tutulur tutuluyor tutun tutup tutuyor ucu ucuza un una unda undan unki unun unuttum
+unutulan unvan urun uyan uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar uygulamaya
+uygulamayla uygulamaz uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz uygular uygun uyku uykuya
+uymuyor uyumaz uyumlu uyumsuz uyumu uyumunu uyuyor uzak uzakta uzaktaki uzaktan uzat uzatma uzun uzunsa vade
+vadeden vadeli vadesi vadesinde vadesinden vadesiz vadeyi vakti var vardiya vardiyalardan varken varsa ve ver
+verdi verdim verdiyseniz veresiye vergi vergiler vergisi vergisiyle veri verildi verildiyse verilecek verilemez
+verilen veriler verilerinizi verilir veriliyor verilmedi verilmeyi verilmez verilmiyor verilsin verin verince
+verinin verip verir verisi verisini veriyle vermeden vermedi vermek vermesini vermezseniz vermiyor veya
+vitrinde webde webin wi ya yan yana yanda yandan yap yapabilir yapabilirsiniz yapacak yapamaz yapan yapana
+yapar yaparken yapay yapma yapmak yapmaz yapsa yasal yatak yatay yaz yazabilir yazabilirsiniz yazamaz yazan
+yazar yazarak yazarkasa yazarkasada yazarkasadan yazarken yazma yazmadan yazmak yazmamak yazmaya ye yedek
+yedekle yedekler yedekleri yedekte yedekten yemek yeni yeniden yenile yenileme yenilemeniz yenilendi
+yenilenecek yenilenemedi yenilenen yenilenince yenilenir yenileniyor yenilenmeli yeniler yenilerini
+yenileyebilirsiniz yenileyin yenileyince yenileyip yenisi yenisini yenisiyle yer yerde yerden yere yerel
+yerelde yeri yerin yerinde yerine yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki yetkiler yetkileri
+yetkilerini yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkisi yetkisinden yetkisiz yetkiye
+yetkiyi yetmedi yetmeyebilir yetmiyor yi yine yinelenen yinelenir yle yok yokken yoklar yoksa yoktu yoktur yol
+yola yolda yoldan yolla yolu yolunda yu yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam zaman zamana
+zamlar zarar zarara zaten zayi zayide zayisi zayisine zayiyi zayiyse zeynep zil zilde zili zinciri zincirinin
+ziyaret ziyarette zorunlu zorunludur zorunluyken
 `
     .split(/\s+/)
     .filter(Boolean),

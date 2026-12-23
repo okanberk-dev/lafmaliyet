@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 
 import { KANAL_ALANI } from "@/lib/asilpos/eski-adlar";
+import { asilposSettingsHref } from "@/lib/asilpos/kart-yolu";
 import { gerideKalanlar, gerideKalanMetni, kanalCoz, type KanalSurumu, type KasaSurumRaporu } from "@/lib/asilpos/kasa-surum";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { addDays, todayTR } from "@/lib/reminders";
@@ -43,14 +44,14 @@ export async function readKasaSurumleri(db: DB = getDb()): Promise<KasaSurumRapo
   if (!active.length) return [];
   const [rows, branches] = await Promise.all([
     db.execute(sql`select key, value from integration_state where key in (${sql.join(active.map((id) => sql`${kasaSurumKey(id)}`), sql`, `)})`) as unknown as Promise<{ key: string; value: unknown }[]>,
-    db.select({ id: s.branches.id, name: s.branches.name }).from(s.branches),
+    db.select({ id: s.branches.id, name: s.branches.name, currency: s.branches.currency }).from(s.branches),
   ]);
-  const names = new Map(branches.map((b) => [b.id, b.name]));
+  const kutuk = new Map(branches.map((b) => [b.id, b]));
   return rows.flatMap((r) => {
     const v = r.value as { surum?: unknown; build?: unknown; at?: unknown } | null;
     const branchId = r.key.slice(kasaSurumKey("").length);
     if (!v || typeof v.surum !== "string" || typeof v.at !== "string") return [];
-    return [{ branchId, name: names.get(branchId) ?? branchId, surum: v.surum, build: typeof v.build === "number" ? v.build : null, at: v.at }];
+    return [{ branchId, name: kutuk.get(branchId)?.name ?? branchId, currency: kutuk.get(branchId)?.currency, surum: v.surum, build: typeof v.build === "number" ? v.build : null, at: v.at }];
   });
 }
 
@@ -93,7 +94,7 @@ export const kanalOnbellegiSifirla = () => {
 /**
  * Zilin Sistem başlığında geride kalan kasa (yalnız yönetici): "Marina kasası eski sürümde (0.7.0)". Kimlik şube, kasanın
  * sürümü ve kanalın sürümünden: kasa güncellenince satır kalkar, yeni bir sürümde yeniden okunmamış olur. Şube seçimine
- * bakılmaz (kasa sürümü işletme geneli bir bakım işidir). Ayarlar › AsilPOS'a, kasanın şubesi seçili götürür
+ * bakılmaz (kasa sürümü işletme geneli bir bakım işidir). Kasanın AsilPOS kartına götürür (asilposSettingsHref)
  */
 export async function kasaSurumBell(db: DB = getDb(), now: Date = new Date(), fetchImpl: typeof fetch = fetch): Promise<PanelNotification[]> {
   const raporlar = await readKasaSurumleri(db);
@@ -109,7 +110,7 @@ export async function kasaSurumBell(db: DB = getDb(), now: Date = new Date(), fe
       ...gerideKalanMetni(k, kanal),
       timeLabel: day === today ? "Bugün" : day === addDays(today, -1) ? "Dün" : dateTR(day),
       unread: true,
-      href: `/panel/ayarlar?sube=${encodeURIComponent(k.branchId || LEGACY_POS_BRANCH_ID)}#asilpos`,
+      href: asilposSettingsHref({ id: k.branchId || LEGACY_POS_BRANCH_ID, currency: k.currency ?? undefined }),
       group: "sistem" as const,
     };
   });

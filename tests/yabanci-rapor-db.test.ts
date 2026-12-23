@@ -111,7 +111,20 @@ describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede
     const yazi = metin(html);
     assert.match(yazi, /Lines come from AsilPOS/);
     assert.match(yazi, /Fills in once the till is set up and the switch-over day is entered/);
-    assert.match(html, /href="\/panel\/ayarlar#asilpos"/);
+    // Ayarlar bu para biriminde kapalı: günü giremeyen yönetici düğme değil kimden isteyeceğini görür, asıl yönetici konsolun yolunu
+    assert.match(yazi, /Ask the primary admin\./);
+    assert.doesNotMatch(html, /href="\/panel\/ayarlar/);
+    const oncekiAsil = process.env.LADMIN_ANA_ADMIN;
+    process.env.LADMIN_ANA_ADMIN = (await o.db.select({ email: s.users.email }).from(s.users).where(eq(s.users.id, o.users.admin)))[0].email;
+    try {
+      const asil = await sayfa("satislar", { ay: o.ay });
+      assert.match(asil, /href="[^"]*\/yonetim\/sube\/[^"]*"[^>]*>Enter the switch-over day</);
+      assert.match(metin(asil), /Enter it in the management console/);
+      assert.doesNotMatch(asil, /href="\/panel\/ayarlar/);
+    } finally {
+      if (oncekiAsil === undefined) delete process.env.LADMIN_ANA_ADMIN;
+      else process.env.LADMIN_ANA_ADMIN = oncekiAsil;
+    }
     // Kurulumun önceden elle yazılmış satırı kaybolmaz: bağsız bölümde, silinebilir; yenisi eklenemez
     assert.match(yazi, /Unlinked lines · 1 line/);
     assert.match(yazi, /Nairobi Espresso/);

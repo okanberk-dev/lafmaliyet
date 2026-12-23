@@ -190,6 +190,22 @@ test("boş sayfalar açıkça yazar: stok takibi kapalı, iade yok, Z yok; vergi
   assert.match(vergisiz.worksheets.flatMap(hucreler).join("\n"), /The till sent no VAT breakdown for this day/);
 });
 
+test("deneme günleri: dosyada olmayan günlerin sayısı ve nedeni Özet'te ve Günlük satış'ta, iki dilde; yokken satır da yok", () => {
+  const metin = (locale: string, o: Partial<YabanciAylikVeri>) => {
+    const wb = buildYabanciAylikWorkbook(veri({ branch: { ...veri().branch, locale }, ...o }));
+    return [wb.worksheets[0], wb.worksheets[1]].map((ws) => hucreler(ws).join("\n"));
+  };
+  for (const t of metin("en", { deneme: { gun: 3, gecisGunu: "2026-11-23" } })) assert.match(t, /3 training day\(s\) are not in this file: they are before the branch's switch-over day \(23\/11\/2026\)\./);
+  for (const t of metin("tr", { deneme: { gun: 3, gecisGunu: "2026-11-23" } })) assert.match(t, /3 deneme günü bu dosyada yok: şubenin AsilPOS'a geçiş gününden \(23\.11\.2026\) önce\./);
+  // Geçiş günü boş: gelen her gün denemedir; dosya boş, "Z raporu yok" demez
+  for (const t of metin("en", { days: [], iadeler: [], deneme: { gun: 2, gecisGunu: null } })) {
+    assert.match(t, /2 training day\(s\) are not in this file: the branch's switch-over day has not been entered\./);
+    assert.doesNotMatch(t, /No Z reports from the till/);
+  }
+  for (const t of metin("tr", { days: [], iadeler: [], deneme: { gun: 2, gecisGunu: null } })) assert.match(t, /2 deneme günü bu dosyada yok: şubenin AsilPOS'a geçiş günü girilmemiş\./);
+  for (const t of metin("en", {})) assert.doesNotMatch(t, /training day/);
+});
+
 test("stok çıkışları: satır başına ürün ve adet, neden şubenin dilinde, TOTAL adet", () => {
   const wb = buildYabanciAylikWorkbook(
     veri({
@@ -228,4 +244,30 @@ test("stok çıkışları: numune ayrı satır, mağaza kullanımından ayrı ad
 
 test("tanınmayan para biriminde dosya kurulmaz", () => {
   assert.throws(() => buildYabanciAylikWorkbook(veri({ branch: { ...veri().branch, currency: "USD" } })), /para birimi tanınmıyor/);
+});
+
+test("süren ay: listenin başında 'devam ediyor' diye, seçili gelen geçen ay; dosyanın başlığı ayın bitmediğini iki dilde söyler", async () => {
+  const { aylikKitapAylari } = await import("../src/app/panel/subeler/[id]/muhasebe-baglantisi-card");
+  const { months, varsayilan } = aylikKitapAylari("2026-01-05");
+  assert.deepEqual(months.slice(0, 2), [{ month: "2026-01", title: "Ocak 2026 (devam ediyor)" }, { month: "2025-12", title: "Aralık 2025" }]);
+  assert.deepEqual([months.length, varsayilan], [13, "2025-12"]);
+  const { buildYabanciAylikWorkbook } = await import("../src/lib/muhasebe/yabanci-aylik");
+  const baslik = (locale: string, ayBitmedi: boolean) =>
+    String(
+      buildYabanciAylikWorkbook({
+        month: "2026-01",
+        branch: { id: "nairobi", name: "Nairobi", country: "KE", currency: "KES", locale },
+        createdAt: new Date("2026-01-05T09:00:00Z"),
+        days: [],
+        iadeler: [],
+        iadeOkunamadi: [],
+        mobileNames: [],
+        mobileOn: true,
+        stok: { acik: false, satirlar: [] },
+        ...(ayBitmedi ? { ayBitmedi: true as const } : {}),
+      }).worksheets[0].getCell("A1").value,
+    );
+  assert.match(baslik("en", true), / · Month not finished$/);
+  assert.match(baslik("tr", true), / · Ay bitmedi$/);
+  assert.doesNotMatch(baslik("en", false), /not finished/);
 });

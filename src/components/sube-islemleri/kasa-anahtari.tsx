@@ -1,7 +1,7 @@
 "use client";
 
 import { KeyRound } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
@@ -53,6 +53,11 @@ export interface AsilposBranchData {
    */
   legacy: boolean;
   /**
+   * Yalnız para birimi Türk lirası olmayan şubede: Ayarlar orada kapalıdır, "Ayarlar › AsilPOS" düğmesi yerine asıl
+   * yöneticiye şubenin konsol sayfası (`gecisUrl`), öbür yöneticiye (null) düğme yok
+   */
+  yabanci?: { gecisUrl: string | null };
+  /**
    * Menünün kaynağı (şubenin kipi; docs/ASILPOS.md › Kasanın menü ucu), hazır metin. Yalnız gösterilir: bu ekranda
    * değiştirilemez. Verilmezse satır çizilmez (konsol)
    */
@@ -99,6 +104,7 @@ export function AsilposBranchCard({
   yer = "ladmin",
   konsolUrl = null,
   canli = null,
+  durum = null,
 }: {
   data: AsilposBranchData;
   yer?: SubeIslemYeri;
@@ -106,6 +112,8 @@ export function AsilposBranchCard({
   konsolUrl?: string | null;
   /** Canlı şubenin uyarı başlığı (canliBaslik); kartta ve parola penceresinde */
   canli?: string | null;
+  /** Kasanın durumu, retleri ve gelen günleri (sunucuda çizilir): yalnız Ayarlar'ın kapalı olduğu şubede */
+  durum?: ReactNode;
 }) {
   const [secret, setSecret] = useState("");
   /** Parola penceresi: yeni anahtarı kaydet ya da paneldekini sil */
@@ -145,11 +153,20 @@ export function AsilposBranchCard({
             <span className="min-w-0 flex-1 basis-48 text-ink">
               <span className="text-ink-mute">Geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (gelen günler deneme)"}
             </span>
-            <ButtonLink href={`/panel/ayarlar?sube=${encodeURIComponent(data.branchId)}#asilpos`} variant="secondary" size="sm" className="max-sm:w-full">
-              Ayarlar › AsilPOS
-            </ButtonLink>
+            {data.yabanci ? (
+              data.yabanci.gecisUrl ? (
+                <ButtonLink href={data.yabanci.gecisUrl} variant="secondary" size="sm" className="max-sm:w-full">
+                  {data.switchDay ? "Yönetim konsolu" : "Geçiş gününü gir"}
+                </ButtonLink>
+              ) : null
+            ) : (
+              <ButtonLink href={`/panel/ayarlar?sube=${encodeURIComponent(data.branchId)}#asilpos`} variant="secondary" size="sm" className="max-sm:w-full">
+                Ayarlar › AsilPOS
+              </ButtonLink>
+            )}
           </div>
         ) : null}
+        {durum}
         {/* Menünün kaynağı (kip): yalnız okunur satır; değiştirme geçiş ekranıyla gelecek */}
         {yer === "ladmin" && data.menuKaynagi ? (
           <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink ring-1 ring-line">

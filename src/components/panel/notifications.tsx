@@ -39,8 +39,8 @@ const BadIcon = TONE_ICON.bad;
 
 type Filter = "all" | "unread";
 
-/** Zilin altındaki iki kısayol, role göre */
-const FOOTER_LINKS: Record<Role, { href: string; ad: keyof typeof canliMetin.tr.bolum }[]> = {
+/** Zilin altındaki iki kısayol, role göre; menünün gösterdiği ekranlarla süzülür (`acik`) */
+export const FOOTER_LINKS: Record<Role, { href: string; ad: keyof typeof canliMetin.tr.bolum }[]> = {
   admin: [
     { href: "/panel/hatirlaticilar", ad: "odemeler" },
     { href: "/panel", ad: "genelBakis" },
@@ -65,6 +65,7 @@ export function NotificationMenu({
   align = "left",
   variant = "sidebar",
   role = "admin",
+  acik,
 }: {
   /** null: yükleniyor (failure yoksa) ya da hiç okunamadı */
   items: PanelNotification[] | null;
@@ -82,6 +83,8 @@ export function NotificationMenu({
   variant?: "sidebar" | "bar";
   /** Alttaki kısayollar role göre */
   role?: Role;
+  /** Ekran seçili şubede açık mı (menünün kuralı, sidebar.tsx): mağaza seçiliyken "Ödemeler" kısayolu yok */
+  acik?: (href: string) => boolean;
 }) {
   const m = useMetin(canliMetin);
   const dil = useDil();
@@ -97,6 +100,7 @@ export function NotificationMenu({
   const list = useMemo(() => (items ?? []).map((n) => ({ ...n, unread: n.unread && !read.has(n.id) })), [items, read]);
   const unread = list.filter((n) => n.unread).length;
   const visible = filter === "unread" ? list.filter((n) => n.unread) : list;
+  const kisayollar = FOOTER_LINKS[role].filter((l) => !acik || acik(l.href));
   const groups = [
     { id: "sistem", label: m.grup.sistem, items: visible.filter((n) => n.group === "sistem") },
     { id: "hatirlatici", label: m.bolum.hatirlaticilarim, items: visible.filter((n) => n.group === "hatirlatici") },
@@ -329,8 +333,8 @@ export function NotificationMenu({
               )}
             </div>
 
-            <div className="grid shrink-0 grid-cols-2 gap-1.5 p-2 pt-1">
-              {FOOTER_LINKS[role].map((l) => (
+            <div className={cn("grid shrink-0 gap-1.5 p-2 pt-1", kisayollar.length === 1 ? "grid-cols-1" : "grid-cols-2")}>
+              {kisayollar.map((l) => (
                 <Link
                   key={l.href}
                   href={l.href}

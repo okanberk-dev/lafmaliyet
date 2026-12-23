@@ -49,6 +49,9 @@ export interface TopluIslemProps {
   onUygulandi?: () => void;
 }
 
+/** Fiyatı değiştiren işlemler: sonucunda kasaya ne zaman gideceği de yazar */
+const FIYAT_ISLEMLERI: ReadonlySet<TopluTuru> = new Set(["fiyat", "yuzde", "indirim", "indirim_kaldir"]);
+
 export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir, hedef, vergi, azVarsayilan, ilkTur = "indirim", onUygulandi }: TopluIslemProps) {
   const hataMetni = useHataMetni();
   const m = urunMetinleri(dil);
@@ -270,6 +273,7 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
         {sonuc ? (
           <div className="flex flex-col gap-2" role="status" data-toplu-sonuc={sonuc.uygulanan}>
             <p className="text-base font-semibold text-ink">{sonuc.uygulanan > 0 ? m.uygulandi(sonuc.uygulanan) : m.degisenYok}</p>
+            {sonuc.uygulanan > 0 && FIYAT_ISLEMLERI.has(tur) ? <p className="text-sm text-ink-mute">{m.kasayaSuresi}</p> : null}
             <AtlananListesi atlanan={sonuc.atlanan} dil={dil} />
             {sonuc.degisenler.length ? <Uyari ton="warn">{m.degisenler(sonuc.degisenler.join(", "))}</Uyari> : null}
           </div>

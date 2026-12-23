@@ -2,7 +2,7 @@
 // - tek kural: boş eşik mağazanın varsayılanı, 0 hiç az kalan değil, eşikten küçük ya da eşit az kalan; sıfır ve eksi stok değil;
 // - Stok özetinin sayacı, süzgeci, satırı ve indirilen listesi aynı kuraldan; katalogda olmayan ürün varsayılanı kullanır;
 // - şemalar, mağazanın ayarı, toplu işlem, içe aktarma sütunu ve iki dilde metinler;
-// - kaynak: kasaya giden ürün okuması eşiği seçmez, eşiği karşılaştıran ikinci bir kural yok.
+// - kaynak: menü ucunun ortak yolu eşiği bilmez, eşiği karşılaştıran ikinci bir kural yok.
 // Çalıştırma: npx tsx --test tests/az-kalan.test.ts
 
 import assert from "node:assert/strict";
@@ -187,8 +187,9 @@ function kaynaklar(dir: string): string[] {
   });
 }
 
-test("kaynak: kasaya giden ürün okuması eşiği bilmez; az kalanı yalnız tek kural karşılaştırır", () => {
-  for (const f of ["src/lib/perakende/kasa-menu.ts", "src/server/perakende/kasa-menu.ts", "src/server/asilpos/menu.ts"]) assert.doesNotMatch(read(f), /azEsigi|az_esigi|az-kalan/, f);
+test("kaynak: menü ucunun ortak yolu (kafe) eşiği bilmez; az kalanı yalnız tek kural karşılaştırır", () => {
+  // Eşik kasaya yalnız mağaza kaleminde gider (kasa-menu.ts); kafenin okuması onu ne sorar ne yazar
+  for (const f of ["src/server/asilpos/menu.ts", "src/server/menu/sale-items.ts"]) assert.doesNotMatch(read(f), /azEsigi|az_esigi|az-kalan/, f);
   const kullanan = kaynaklar("src").filter((f) => /\bazKalan\(/.test(read(f)) && f !== "src/lib/perakende/az-kalan.ts");
   assert.deepEqual(kullanan.sort(), ["src/lib/perakende/stok-ozeti-suz.ts", "src/lib/perakende/stok-ozeti.ts"]);
   for (const f of kaynaklar("src")) assert.doesNotMatch(read(f), /(<=?|>=?)\s*(\w+\.)?(azEsigi|STOK_AZ_ESIGI)\b/, `${f}: ikinci kural`);

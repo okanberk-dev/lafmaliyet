@@ -18,6 +18,7 @@ import { consistency, COST_INCOMPLETE_TEXT, dashboard, missingRevenueText, openB
 import type { FixedPeriod, MonthField, MonthRange } from "../../../lib/calc/types";
 import { MONTH_FIELDS } from "../../../lib/cash-month";
 import { businessDate } from "../../../lib/cash-report";
+import { MARKA_ADI, type EpostaMarkasi } from "../../../lib/eposta-marka";
 import { countGroupName, datasetCountGroups, datasetIngredientCategories } from "../../../lib/ingredient-lists";
 import { categoryName, datasetCategories, isGoodsCategory, isSeparateCategory, reportCategories } from "../../../lib/invoice-categories";
 import { goodsPart } from "../../../lib/invoice-split";
@@ -69,6 +70,10 @@ const BRAND_TAB: Partial<ExcelJS.Color> = { argb: "FF64412A" };
 const MAX_AUTO_WIDTH = 48;
 /** Raporun adı (kapak, dosya özellikleri, sayfa üst bilgisi) */
 export const REPORT_TITLE = "L'Affogato – Maliyet ve Kârlılık Raporu";
+/** Dosyadaki işletme adı (üst bilgi, özellikler) */
+const isletmeAdi = (marka: EpostaMarkasi | undefined) => MARKA_ADI[marka ?? "laffogato"];
+/** Kapağın başlığı: mağazanın dosyasında panelin adı ve şube */
+const raporBasligi = (x: Pick<ExportExtras, "marka" | "scope">) => (x.marka === "asil" ? `${MARKA_ADI.asil} – ${x.scope?.label ?? ""}` : REPORT_TITLE);
 
 /** Gelir-gider bölüm başlıkları (ekrandaki SECTION_LABELS'ın büyük harfi) */
 export const PNL_SECTION_LABELS: Record<string, string> = {
@@ -90,6 +95,8 @@ const STATUS_LABEL = { active: "Devam ediyor", ended: "Bitti", upcoming: "Başla
 // ---------------------------------------------------------------------------- Girdi
 
 export interface ExportExtras {
+  /** Tek şubenin dosyasında şubenin markası (src/lib/eposta-marka.ts › epostaMarkasi); verilmezse kafelerin adı */
+  marka?: EpostaMarkasi;
   /**
    * Tek seferlik yatırımlar (Sabit Giderler altında, aylık gidere dahil değil). Şube dosyasında o şubenin ve işletme
    * genelinin (boş şube) yatırımları; "Tümü"de hepsi (şube ayrımı)
@@ -315,9 +322,9 @@ const hfText = (s: string) => s.replace(/&/g, "&&");
  * Yazdırma ve son biçim: A4, sayfaya sığdır, kenar boşlukları, üst bilgi (rapor · sayfa · dönem ve kapsam), alt bilgi
  * (oluşturulma, sayfa numarası), tablo başlığı her sayfada tekrar; sütun genişlikleri içeriğe göre
  */
-function finishSheet(ws: ExcelJS.Worksheet, period: string, created: string) {
+function finishSheet(ws: ExcelJS.Worksheet, period: string, created: string, isletme: string) {
   ws.pageSetup.margins = { left: 0.5, right: 0.5, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3 };
-  ws.headerFooter.oddHeader = `&L&B${hfText("L'Affogato")}&B&C${hfText(ws.name)}&R${hfText(period)}`;
+  ws.headerFooter.oddHeader = `&L&B${hfText(isletme)}&B&C${hfText(ws.name)}&R${hfText(period)}`;
   ws.headerFooter.oddFooter = `&L${hfText(`Oluşturulma: ${created}`)}&RSayfa &P / &N`;
   const head = HEADER_ROW.get(ws);
   if (head && !ws.pageSetup.printTitlesRow) ws.pageSetup.printTitlesRow = `${head}:${head}`;
@@ -414,12 +421,13 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
   const now = extras.now ?? new Date();
   const wb = new ExcelJS.Workbook();
   // Dosya özellikleri (Dosya › Bilgi): rapor adı, dönem, kapsam
-  wb.creator = "L'Affogato Panel";
-  wb.lastModifiedBy = "L'Affogato Panel";
+  const asil = extras.marka === "asil";
+  wb.creator = asil ? MARKA_ADI.asil : "L'Affogato Panel";
+  wb.lastModifiedBy = wb.creator;
   wb.created = now;
   wb.modified = now;
-  wb.company = "L'Affogato";
-  wb.title = `${REPORT_TITLE} · ${monthLabel(month)}`;
+  wb.company = isletmeAdi(extras.marka);
+  wb.title = `${raporBasligi(extras)} · ${monthLabel(month)}`;
   wb.subject = `${monthLabel(month)} · ${extras.scope?.label ?? "Tümü"}`;
   wb.keywords = "maliyet, kârlılık, gelir-gider, faturalar, sayım";
   wb.description = "Yönetim paneli dışa aktarımı. Rakamlar paneldeki hesapla aynıdır; dosyadaki değişiklik panele geri gitmez.";
@@ -654,14 +662,14 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
       if (ws) wb.removeWorksheet(ws.id);
     }
   }
-  fillGuide(guide, wb, model, month, now, extras.scope);
+  fillGuide(guide, wb, model, month, now, extras);
   // Son biçim: yazdırma düzeni, üst / alt bilgi, sütun genişlikleri (kapakta açıklama sütunu sabit)
   const period = `${label} · ${extras.scope?.label ?? "Tümü"}`;
   for (const ws of wb.worksheets) {
     if (ws === guide) {
       ws.pageSetup.margins = { left: 0.5, right: 0.5, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3 };
       ws.headerFooter.oddFooter = `&L${hfText(`Oluşturulma: ${dateTimeTR(now)}`)}&RSayfa &P / &N`;
-    } else finishSheet(ws, period, dateTimeTR(now));
+    } else finishSheet(ws, period, dateTimeTR(now), isletmeAdi(extras.marka));
   }
   // Dosya Özet'te açılsın (rehber hemen solunda)
   wb.views = [{ x: 0, y: 0, width: 28800, height: 17000, firstSheet: 0, activeTab: 1, visibility: "visible" }];
@@ -699,11 +707,12 @@ function sheetPurpose(name: string, label: string, kasa: MonthKasa["both"] = "Es
   return fixed[name] ?? "";
 }
 
-function fillGuide(ws: ExcelJS.Worksheet, wb: ExcelJS.Workbook, model: Model, month: string, now: Date, scope: ExportExtras["scope"]) {
+function fillGuide(ws: ExcelJS.Worksheet, wb: ExcelJS.Workbook, model: Model, month: string, now: Date, extras: Pick<ExportExtras, "scope" | "marka">) {
+  const scope = extras.scope;
   const label = monthLabel(month);
   ws.properties.tabColor = BRAND_TAB;
   ws.pageSetup.fitToPage = true;
-  const t = ws.addRow({ a: REPORT_TITLE });
+  const t = ws.addRow({ a: raporBasligi(extras) });
   t.font = TITLE_FONT;
   t.height = 26;
   ws.addRow({ a: "Yönetim paneli dışa aktarımı · tutarlar Türk lirası (₺)" }).font = MUTED_FONT;
@@ -729,7 +738,7 @@ function fillGuide(ws: ExcelJS.Worksheet, wb: ExcelJS.Workbook, model: Model, mo
       exportScopeText(scope),
     ],
     ["Oluşturulma", dateTimeTR(now)],
-    ["Kaynak", "L'Affogato yönetim paneli (paneldeki kayıtların o anki hâli)"],
+    ["Kaynak", `${extras.marka === "asil" ? MARKA_ADI.asil : "L'Affogato yönetim paneli"} (paneldeki kayıtların o anki hâli)`],
     ["Sayfalar", `${num(sheets.length)} sayfa${raw ? ` (${num(raw)} tanesi gri sekmede ham kayıt)` : ""}; liste aşağıda`],
   ]);
   block("BU DOSYA", [

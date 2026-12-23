@@ -106,6 +106,10 @@ export interface SayimMetinleri {
   sozlukYok: string;
   yukleniyor: string;
   okuyucuKapali: string;
+  /** Okutma kutusunun altında: barkodu olmayan ürün stok koduyla sayılır */
+  stokKoduIpucu: string;
+  /** Adı bilinmeyen ürün (sözlükte ve yanıtta yok) */
+  urunAdsiz: (id: number) => string;
   // Telefonda bekleyen başka kuyruklar (başka sayım, başka hesap) ve çıkış uyarısı
   telefondaBaslik: string;
   telefondaBekliyor: (belgeAdi: string, n: number) => string;
@@ -248,6 +252,8 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     sozlukYok: "Ürün listesi alınamadı: okutmalar yine sayılır, adlar sonra görünür.",
     yukleniyor: "Yükleniyor…",
     okuyucuKapali: "Bu şubede barkod okuyucu kapalı: barkodu kutuya yazıp Enter'a basın.",
+    stokKoduIpucu: "Barkodu olmayan ürünün stok kodunu yazın",
+    urunAdsiz: (id) => `Ürün #${id}`,
     telefondaBaslik: "Bu telefonda bekleyen okutmalar",
     telefondaBekliyor: (ad, n) => `${ad}: ${n.toLocaleString("tr-TR")} okutma gönderilmeyi bekliyor`,
     telefondaGonderilemedi: (ad, n) => `${ad}: ${n.toLocaleString("tr-TR")} okutma yazılamadı`,
@@ -388,6 +394,8 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     sozlukYok: "Couldn't load the product list: scans still count and names appear later.",
     yukleniyor: "Loading…",
     okuyucuKapali: "The barcode scanner is off for this branch: type the barcode in the box and press Enter.",
+    stokKoduIpucu: "For an item without a barcode, type its stock code",
+    urunAdsiz: (id) => `Product #${id}`,
     telefondaBaslik: "Scans waiting on this phone",
     telefondaBekliyor: (ad, n) => `${ad}: ${n.toLocaleString("en-GB")} ${n === 1 ? "scan" : "scans"} waiting to be sent`,
     telefondaGonderilemedi: (ad, n) => `${ad}: ${n.toLocaleString("en-GB")} ${n === 1 ? "scan" : "scans"} not recorded`,

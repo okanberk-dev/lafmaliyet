@@ -464,7 +464,7 @@ export const ROLE_PERMISSIONS: readonly ({ label: string; paths?: readonly strin
   { label: "Personelin isteklerini onaylama (Onaylar; müdür yalnız şubesininkileri)", admin: true, manager: true, staff: false },
   { label: "Vardiya planını yazma (müdür şubesinin)", admin: true, manager: true, staff: false },
   { label: "Teslim defteri: ayın teslimleri ve kimin aldığı (müdür şubesinin)", admin: true, manager: true, staff: false },
-  { label: "Şubenin günü (ciro, kasa farkı, geçen hafta) ve İşçilik / ciro (müdür yalnız şubesinin; kişi başı ücret yok)", admin: true, manager: true, staff: false },
+  { label: "Şubenin günü (ciro, kasa farkı, geçen hafta) ve İşçilik / ciro (müdür yalnız şubesinin; kişi başı ücret yok; mağazada bugün Kasa raporu'nda)", admin: true, manager: true, staff: false },
   { label: "Faturalar, gelir-gider, aylık harcamalar ve muhasebe paketinin indirmesi", admin: true, manager: false, staff: false },
   { label: "Bütün şubeler (müdür şubesine kilitli)", admin: true, manager: false, staff: false },
   { label: "Reçeteyi doğrudan düzenleme; reçete önerilerini onaylama", admin: true, manager: false, staff: false },

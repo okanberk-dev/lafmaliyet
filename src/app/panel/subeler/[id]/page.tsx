@@ -14,7 +14,7 @@ import { Notice } from "@/components/ui/notice";
 import { BRANCH_FEATURES, type BranchFeature, branchFeatures, featureBranches, featureListFor, hasFeature } from "@/lib/branch-features";
 import { BLIND_COUNT_GROUP, BRANCH_IDENTITY_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, OZET_TABANI_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, STOCK_LEDGER_GROUP, STORE_VAT_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
 import { businessDate } from "@/lib/cash-report";
-import { BRANCH_ID_PATTERN, tillBranches } from "@/lib/branches";
+import { anaParaSubesi, BRANCH_ID_PATTERN, tillBranches } from "@/lib/branches";
 import { effectiveSettings } from "@/lib/commission/report";
 import { blindCountSettingOn } from "@/lib/kor-sayim";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
@@ -52,6 +52,7 @@ import { MagazaKdvCard } from "./magaza-kdv-card";
 import { BranchHoursSection } from "./hours-section";
 import { BranchIdentityCard } from "./kimlik-card";
 import { BranchFeaturesCard } from "./features-card";
+import { SubeKasaDurumu } from "./kasa-durumu";
 import { MenuKaynagiCard } from "./menu-kaynagi-card";
 import { MuhasebeBaglantisiCard } from "./muhasebe-baglantisi-card";
 import { OzetTabaniCard } from "./ozet-tabani-card";
@@ -201,9 +202,12 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
               sourceModpos: branch.posSource !== "asilpos",
               till: tillHere,
               legacy: branch.id === LEGACY_POS_BRANCH_ID,
+              ...(anaParaSubesi(branch) ? {} : { yabanci: { gecisUrl: isAnaAdmin(me) ? panelden(konsolSubeYolu(branch.id)) : null } }),
             }}
             // Burada salt okunur: döndürmek ve silmek Yönetim konsolunda (saveAsilposSecret yalnız konsol oturumunu kabul eder)
             konsolUrl={konsolUrl}
+            // Ayarlar yalnız Türk lirası şubesinde açık: öbür şubenin kasa durumu, retleri ve günleri bu kartta
+            durum={anaParaSubesi(branch) ? null : <SubeKasaDurumu branchId={branch.id} />}
           />
         ) : (asilpos.secrets.secret ?? "none") !== "none" ? (
           <AsilposOldSecretCard branchId={branch.id} konsolUrl={konsolUrl} />

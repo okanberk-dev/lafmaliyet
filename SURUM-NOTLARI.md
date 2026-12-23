@@ -4,12 +4,27 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.146.0 (23 Aralık 2026)
+## 0.146.0 (24 Aralık 2026)
 
 - Dilini English seçen kişi Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri, Personel avansları, Karaoke, Ödemeler, Nakit planı, Aylık harcamalar ve İşçilik / ciro'yu artık İngilizce görüyor; uyarılar, onay soruları ve hata iletileri de İngilizce. Dil seçmeyen kimsede hiçbir şey değişmez.
 - Personelin Yardım'ı da iki dilde. Mağazanın Yardım'ı Kontrol listeleri ve Vardiya'nın düğmelerini okuyanın ekranında yazdığı adla anıyor: English seçene İngilizce, dil seçmeyene Türkçe adı ve karşılığı.
 - Bu ekranlarda İngilizce kullanan kişi sayıyı da İngilizce yazımıyla girer ("1,250.50"). "1,5" ya da tutarda "28.500" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, düzeltmenizi ister. Form açıkken dil değişirse yazdığınız tutar aynı kalır.
 - Liste, madde, kategori ve kişi adları ile yazılmış notlar yazıldığı gibi kalır. E-postalar, bildirimler, zildeki satırlar ve işe giriş belgeleri Türkçe.
+
+## 0.145.0 (24 Aralık 2026)
+
+- Mağazanın AsilPOS'a geçiş günü girilmemişse artık söyleniyor: yönetim konsolunun Genel durum'unda uyarı satırı var, basınca şubenin sayfası açılıyor. O gün girilene kadar gelen günler deneme sayılır. Mağaza müdürü de Kasa raporu'nda nedenini ve kime soracağını okuyor.
+- Mağaza kasasının gün sonu panele yazılamazsa zildeki satır artık şubenin sayfasındaki AsilPOS kartına götürüyor; reddedilen günler orada görünüyor. Mağaza müdürüne de kısa bir satır düşüyor.
+- Barkodu olmayan ürün sayımda ve mal kabulde stok kodu yazılarak sayılıyor. Bilinmeyen kodlar belgeyi bitirirken adıyla yazılıyor; okunamayan barkodda uyarı sesi çalıyor.
+- Mağaza sayımında sayılan ürünlerin hiçbiri kasada yoksa onay kapalı: önce kasada günü açmanız istenir, sayımınız boşa gitmez.
+- Yurt dışındaki mağazanın kasa raporunda yazarkasa bölümü ve fiş fotoğrafı yok, geç rapor da fotoğraf istemiyor. M-Pesa ay kutusunda, günün satırında ve gün sonu e-postasında ayrı yazıyor; "Diğer" yalnız kalanı gösteriyor.
+- Az kalan eşiği artık kasaya da gidiyor: kasanın az kalan listesi (kasa 0.103.0'dan beri) panelde seçilen eşiği kullanıyor.
+- Toplu indirim fiyatı artırmıyor: zaten daha ucuza satılan ürün, nedeni yazılarak atlanıyor.
+- Fiyatı 0 olan ürün için uyarı var: kasaya gitmez, satılamaz. Ürünü kaydedince kasaya ne kadar sürede gideceği yazıyor. Aynı kategori büyük ya da küçük harfle yazılınca ikinci kez açılmıyor. İçe aktarma önizlemesinde varyant ve fiyat adın yanında.
+- "Tümü" seçiliyken Genel bakış, Kasa raporu ve Raporlar toplama girmeyen şubeyi adıyla söylüyor ("Toplamda yok: …"); ada basınca o şube açılıyor.
+- Muhasebenin aylık dosyası süren ay için de indiriliyor, başlığında ayın bitmediği yazıyor. Geçiş gününden önceki deneme günleri bu dosyaya girmiyor, kaç gün olduğu dosyada yazıyor. Mağazanın Excel dosyasının içinde ve adında kafenin adı yok; haftalık özetin önizlemesi de mağazanın adını taşıyor.
+- Yeni şube eklerken davet e-postası gitmediyse ekran bunu söylüyor. Zilin altındaki kısayollar seçili şubede kapalı olan ekranı göstermiyor.
+- Kafelerin ekranları, rakamları, dosyaları ve kendi e-postaları aynı.
 
 ## 0.144.0 (23 Aralık 2026)
 

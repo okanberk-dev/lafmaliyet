@@ -7,6 +7,7 @@ import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
+import { ToplamdaYok } from "@/components/panel/toplamda-yok";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
@@ -108,7 +109,7 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
   if (!data) {
     return (
       <>
-        <ReportHeader path={PATH} title={soz.iscilikCiro} description={description} more={more} actions={actions} role={me.role} tip={tip} dil={dil} />
+        <ReportHeader path={PATH} title={soz.iscilikCiro} description={description} more={more} actions={actions} role={me.role} tip={tip} toplam={<ToplamdaYok path={PATH} dil={dil} />} dil={dil} />
         <BranchViewChip area="karsilastirma" className="mb-4" dil={dil} />
         <EmptyState icon={<Users />} {...(await compareEmpty(dil))} />
       </>
@@ -117,7 +118,7 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
   const list = data.total ? [...data.branches, { ...data.total, name: soz.subelerinToplami }] : data.branches;
   return (
     <>
-      <ReportHeader path={PATH} title={soz.iscilikCiro} description={description} more={more} actions={actions} role={me.role} tip={tip} dil={dil} />
+      <ReportHeader path={PATH} title={soz.iscilikCiro} description={description} more={more} actions={actions} role={me.role} tip={tip} toplam={<ToplamdaYok path={PATH} dil={dil} />} dil={dil} />
       <p className="-mt-2 mb-4 text-xs text-pretty text-ink-mute" role="note">
         {soz.yontem(cozHata(data.wages ? LABOR_METHOD : LABOR_METHOD_NO_WAGES, dil))}
       </p>

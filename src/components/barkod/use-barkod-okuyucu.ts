@@ -37,6 +37,8 @@ export interface BarkodOkuyucuSecenekleri {
   onOkut: (okutma: Okutma) => void;
   /** Okunamadı (EAN/UPC sağlama hanesi tutmadı ya da metin barkod olamaz) */
   onHata?: (hata: OkutmaHatasi) => void;
+  /** Okunamayan kodu ekran katalogdan tanıyor mu: tanınan kod okutma sayılır (geri-bildirim.ts › taninanOkutma) */
+  taniyor?: (kod: string) => boolean;
   /** Aynı kodun art arda okutulması susturulsun mu (varsayılan true; sayımda bilinçli tekrar için false) */
   tekrarSustur?: boolean;
   /** Ses (varsayılan true) */

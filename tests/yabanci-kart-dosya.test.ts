@@ -163,7 +163,7 @@ test("3. yabancı şubenin kitabı: hazır ekranların sekmeleri, şubenin para 
     now: new Date("2026-12-16T09:00:00.000Z"),
   };
   const wb = buildYabanciWorkbook(girdi);
-  // Dosyanın adı indiren hesabın markasıyla (docs/DIL.md › Panelin adı): verilmezse bugünkü
+  // Kitabın adı şubenin markasıyla (docs/MUHASEBE-PAKETI.md › Dosyanın adı ve markası): verilmezse bugünkü
   const adi = (w: typeof wb) => [w.creator, w.worksheets[0].getCell("A1").value];
   assert.deepEqual(adi(wb), ["L'Affogato", "L'Affogato – Nairobi şubesi raporu"]);
   assert.deepEqual(adi(buildYabanciWorkbook({ ...girdi, marka: "asil" })), ["Asil yönetim paneli", "Asil yönetim paneli – Nairobi şubesi raporu"]);

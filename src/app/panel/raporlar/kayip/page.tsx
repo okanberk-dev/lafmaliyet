@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
+import { ToplamdaYok } from "@/components/panel/toplamda-yok";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
@@ -91,7 +92,7 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
       <MonthPicker months={months} value={last} />
     </>
   );
-  const header = <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} para={para.birim} />;
+  const header = <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} para={para.birim} toplam={<ToplamdaYok path={PATH} />} />;
   if (!data) {
     // Online kanal seçiliyken kanalın kasası yok (şube ayrımı): rapor şubelerin
     const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);

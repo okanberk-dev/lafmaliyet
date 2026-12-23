@@ -1614,6 +1614,18 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   (`counted`, `switchDay`).
 - **Kasa başına** (aşağıda, "Şubeler"): bir kasanın geçiş günü öteki şubeleri etkilemez (Tuzla 29 Kasım 2026'ya dek eski kasada kaldı; o günden beri iki şube de AsilPOS'ta).
 
+**Geçiş günü unutulmasın (mağaza ve yurt dışı şubesi).** Kasası kurulu, geçiş günü boş, açık bir mağazada ya da yurt dışı
+şubesinde:
+
+- Konsolun Genel durum'unda "… şubesinin geçiş günü girilmedi" satırı durur ve şubenin konsol sayfasına götürür. Gelen son gün
+  deneme değilse satır kırmızıdır (`sube-gecis-yok`, `src/lib/konsol-durum.ts`). Kafede bu satır yoktur.
+- Ana para biriminde olmayan şubede Ayarlar kapalıdır: günü asıl yönetici konsolda girer. Şube sayfasındaki düğme onu oraya
+  götürür. Mağazanın Satışlar'ında ve kapalı Ayarlar'ın üstünde (`src/app/panel/ayarlar/gecis-gunu-yolu.tsx`) asıl yönetici
+  konsolun düğmesini, öbür yönetici kime soracağını görür.
+- Müdür ve öbür yöneticiler nedeni Kasa raporu'nda okur, asıl yönetici günü nereye gireceğini ([KASA-RAPORU.md](KASA-RAPORU.md) › Geçiş günü girilmemiş mağaza).
+- "Tümü"nün geçiş günü yalnız ana para birimindeki kasalardan okunur: yabancı para birimli şubenin günü kafelerin ay ekranını
+  oynatmaz (`src/server/data/dataset.ts`).
+
 ### Şubeler (çok şube, 27 Kasım 2026)
 
 Her fiziksel şubenin kendi AsilPOS kasası olabilir (sahibin kararı, 27 Kasım 2026). Kasa kütükten: Ayarlar › Şubeler'de
@@ -1802,6 +1814,11 @@ Z raporu › **Gönder**'e basılır; o güne kadar kart "AsilPOS'tan Gönder be
 geçmişi: "AsilPOS günü silindi · 26 Ekim 2026 · Z 127 · 42 satır". Deneme günlerini temizlemek için de kullanılır (aynı
 kural: yeniden gelmesi için Gönder). Günün Kasadan çıkanlar'daki AsilPOS satırları da aynı işlemde AsilPOS'tan ayrılır
 (yukarıda "Kasadan çıkanlar AsilPOS'tan"): deneme gününde AsilPOS'un açtıkları kalkar, sayılan günde hepsi kalır.
+
+**Ana para biriminde olmayan şubede kart şube sayfasındadır** (`/panel/subeler/<şube>#asilpos`; `asilposSettingsHref`): son
+günler, retler ve günü silme, aynı okuyucuyla ve aynı yetkilerle. Zildeki ret ve sürüm satırları da oraya götürür, mağaza
+seçiliyken de görünür. Mağazanın müdürü ayrıntısız tek satır alır: kasanın gün sonu panele yazılamadı, yöneticiye haber
+verin, satış sürer; neden, durum kodu ve Z no yazmaz, Kasa raporu'na götürür. Kafenin müdüründe satır yoktur.
 
 ## Kasanın sürümü (TUT-1, 3 Aralık 2026)
 
@@ -2681,7 +2698,7 @@ menüyü buradan alır.
   "priceMinorL": 0, "onMenu": true, "sort": 0, "image": null, "siteMenuId": null, "updatedAt": "2026-12-14T09:00:00.000Z",
   "barcode": "8680000000013", "sku": "MC-DCS-BEJ-200", "grup": "MC-DCS",
   "nitelikler": [{ "name": "Colour", "value": "Beige" }, { "name": "Size", "value": "200x220" }],
-  "birim": "takim", "taxCode": "B", "listPriceMinor": 284000 }
+  "birim": "takim", "taxCode": "B", "listPriceMinor": 284000, "azEsigi": 10 }
 ```
 
 | Alan | Katalogdan |
@@ -2696,6 +2713,7 @@ menüyü buradan alır.
 | `onMenu` | Satışta ve arşivde değil. Arşivlenen ya da satış dışına alınan ürün `false` ile iner (kasa ürünü silmez, satıştan kaldırır); arşivden dönen yeniden `true` |
 | `sort`, `image`, `siteMenuId` | 0, `null`, `null` |
 | `barcode`, `sku`, `grup`, `nitelikler`, `birim`, `listPriceMinor` | Barkod, stok kodu, grup kodu, ad ve değer çiftleri, satış birimi kodu, liste fiyatı. **Yalnız doluyken yazılır** (boşsa anahtar yok) |
+| `azEsigi` | İsteğe bağlı, 0–9999 tam sayı (yalnız ekleme): ürünün kendi stok eşiği, yoksa mağazanın seçtiği eşik. Miktar sıfırdan büyük ve eşikten küçük ya da eşitse ürün az kalandır; **0** ise hiç az kalan sayılmaz. **Alan yoksa** ne üründe ne mağazada eşik seçilmiştir: panel o ürünü 3 ile sayar (kasanın `STOK_ESIK_VARSAYILAN`'ıyla aynı sayı). Kafe kaleminde hiç gitmez. Alanı bilmeyen kasa yok sayar |
 
 - **Gitmeyenler:** alış maliyeti (okuma onu seçmez bile), KRA alanları (menşe ülke, ambalaj ve miktar birimi,
   sınıflandırma kodu; eTIMS dalgası), kişi adları.
@@ -2707,6 +2725,8 @@ menüyü buradan alır.
   arşivleme ve arşivden alma, toplu işlem (fiyat, indirim, vergi ve sınıflandırma kodu), içe aktarmanın uygulanması ve geri
   alınması, mağazanın KDV seçimi. Yazım olmayan yol (değişiklik yok, ürün zaten arşivde, toplu işlemde hepsi atlandı, aynı
   KDV seçimi) işareti oynatmaz. Kafe şubelerinin sayacı bunların hiçbirinde oynamaz.
+  **Ürünün stok eşiği** (ürününki, toplu, içe aktarma ve geri alması, mağazanınki) da işareti oynatır ama kalemin `rev`'ini ve
+  `updatedAt`'ini değiştirmez: kasa `azEsigi`'ni `rev` aynıyken de karşılaştırır.
 - **Türkiye mağazasının yazarkasası:** ÖKC'de kullanılan her KDV oranı için bir departman tanımlı olmalı (özellikle %1);
   bu kasa tarafında kurulur, panel yalnız `kdv`'yi gönderir.
 - **Eski kasa:** yeni alanları okumaz (kimlik, ad, fiyat, KDV, kategori ve `onMenu` ile ürünü yine yazar). Alanların kasada

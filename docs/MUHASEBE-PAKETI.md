@@ -97,6 +97,18 @@ ayrı). Şube ayarları › Fatura ve muhasebe bağlantısı kartında ay seçim
 - Varsayımlar (müşavirin istediği sütunlar bilinmiyor): brüt satış Z toplamıdır (KDV dahil, indirimler düşülmüş); vergi
   dökümü gelmeyen günün matrahı tahmin edilmez (boş, Not); stok çıkışının günü tamamlanma anının panel günü.
 
+**Süren ay** da seçilebilir, listenin başında "(devam ediyor)" sözüyle; varsayılan yine son biten aydır. Süren ayın dosyası o
+güne kadar gelen günleri taşır, başlık satırı "Ay bitmedi" ("Month not finished") der.
+
+**Deneme günleri.** Şubenin AsilPOS'a geçiş gününden önceki gün denemedir ([ASILPOS.md](ASILPOS.md)): Kasa raporu ve Satışlar
+gibi bu dosya da onu saymaz. Satışı, vergisi, ödemeleri ve o gün yapılan iade dosyada yoktur; Özet ve Günlük satış kaç günün
+neden dışarıda kaldığını yazar. Geçiş günü boşken gelen her gün denemedir: dosya boş gelir ve geçiş gününün girilmediğini söyler.
+Stok çıkışları bu kurala bağlı değildir: onlarda kasanın deneme kipi belgenin kendisinde yazılıdır.
+
+**Dosyanın adı ve markası.** Yabancı para birimli şubenin dışa aktarım dosyası başlığında ve oluşturanında kafenin adını değil
+"Asil yönetim paneli – şube"yi taşır (`epostaMarkasi`). İndirilen dosyanın adı da şubenin markasıyla başlar, indiren kim olursa
+olsun. Kafelerin ve "Tümü"nün dosyaları aynıdır.
+
 ## 3. Muhasebeciye e-posta kaldırıldı (4 Aralık 2026)
 
 Sahibin kararı: "Sistemi muhasebeciye vermek istemiyorum, o tarz şeyleri kaldır." Ay kapanış e-postası (ayın 1'inde, 2'si

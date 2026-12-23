@@ -58,6 +58,8 @@ export const GERIDE_ESIK_MS = 48 * 3_600_000;
 export interface KasaSurumRaporu {
   branchId: string;
   name: string;
+  /** Şubenin para birimi (zil satırının götürdüğü kart: asilposSettingsHref) */
+  currency?: string | null;
   surum: string;
   /** Kasanın derlemesi; eski kasa göndermez (null: "geride" denmez) */
   build: number | null;

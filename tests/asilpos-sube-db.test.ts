@@ -441,6 +441,33 @@ describe("Çok şubeli AsilPOS: veritabanında", { skip: !SERVER_URL && "ASILPOS
     }
   });
 
+  test("Tümü'nün geçiş günü ana para birimindeki kasalarınki: daha erken geçen yabancı mağaza kafelerin görünümünü değiştirmez", async () => {
+    const dataset = await import("../src/server/data/dataset");
+    const { withBranchScope } = await import("../src/server/branch-scope");
+    const { forgetPosTills } = await import("../src/server/pos/tills");
+    const oku = async () => {
+      forgetPosTills();
+      const tumu = await withBranchScope(ALL_BRANCHES, () => dataset.loadDataset());
+      const taban = await dataset.loadBaseSettings(db);
+      return { tumu: tumu.settings.asilposGecisGunu, taban: taban.asilposGecisGunu, satis: tumu.salesLines.length };
+    };
+    const once = await oku();
+    assert.ok(once.tumu, "kafelerin geçiş günü var");
+    const erken = "2029-01-01";
+    assert.ok(erken < once.tumu!);
+    await db.insert(s.branches).values({ id: "nairobi", name: "Nairobi", kind: "fiziksel", active: true, sortOrder: 40, posSource: "asilpos", country: "KE", currency: "KES", locale: "en", businessType: "perakende", sector: "ev_yasam" });
+    try {
+      await storeSwitch("nairobi", erken);
+      assert.deepEqual(await oku(), once);
+      forgetPosTills();
+      assert.equal((await withBranchScope("nairobi", () => dataset.loadDataset())).settings.asilposGecisGunu, erken, "mağaza seçiliyken kendi günü");
+    } finally {
+      await db.delete(s.branchSettings).where(eq(s.branchSettings.branchId, "nairobi"));
+      await db.delete(s.branches).where(eq(s.branches.id, "nairobi"));
+      forgetPosTills();
+    }
+  });
+
   test("kurulum kodu: aynı anda kod üretilip verilirse kasaya giden anahtar panelde saklanan anahtardır (kilit, inceleme 27 Kasım)", async () => {
     const kurulum = await import("../src/server/asilpos/kurulum");
     for (let i = 0; i < 5; i++) {

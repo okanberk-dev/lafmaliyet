@@ -101,6 +101,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
           <div className="flex min-w-0 flex-col gap-4">
             <UrunEslesmesi id={urun.id} dil={b.dil} />
             {urun.arsivlendi ? <Uyari ton="warn">{m.arsivdeAciklama}</Uyari> : null}
+            {urun.fiyat === 0 && !urun.arsivlendi ? <Uyari ton="warn">{m.fiyatSifir}</Uyari> : null}
             <section className="flex flex-wrap items-start gap-x-8 gap-y-3 rounded-card bg-surface p-4 ring-1 ring-line" data-urun-ozeti="">
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-ink-mute">{m.fiyat}</span>

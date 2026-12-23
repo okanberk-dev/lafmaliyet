@@ -154,6 +154,38 @@ test("kurulumu bitmemiş şube: yalnız açık, fiziksel, kasa programı AsilPOS
   assert.equal(d.kapaliSube, 1);
 });
 
+test("geçiş günü girilmemiş mağaza ya da yurt dışı şubesi: kasa kuruluysa söylenir, gerçek gün geliyorsa kırmızı; kafede hiç", () => {
+  const nairobi = { id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", active: true, country: "KE", businessType: "perakende" };
+  const kur = (sonGun: string | null, o: object = {}) => ({ durum: "kurulu" as const, sonGun, bekleyen: null, ...o });
+  const gecis = (sube: typeof nairobi, kasa: GenelDurumGirdisi["kasa"][string], gun: string | null | undefined) =>
+    genelDurum(girdi({ subeler: [sube], kasa: { [sube.id]: kasa }, personel: { [sube.id]: "teslim" }, gecisGunleri: gun === undefined ? {} : { [sube.id]: gun } })).dikkat.filter((m) => m.tur === "sube-gecis-yok");
+  assert.deepEqual(gecis(nairobi, kur(null), null), [
+    {
+      tur: "sube-gecis-yok",
+      ton: "warn",
+      baslik: "Nairobi şubesinin geçiş günü girilmedi",
+      metin: "Girilene kadar gelen günler deneme sayılır; satışlar ve raporlar boş görünür. İlk gerçek satış gününü seçin.",
+      href: konsolSubeYolu("nairobi"),
+      eylem: "Günü gir",
+    },
+  ]);
+  // Kasa eğitim gününü göndermez: bugünkü kurulumdan gelen gün gerçek gündür
+  const gercek = gecis(nairobi, kur("2026-12-09"), null);
+  assert.deepEqual([gercek[0].ton, gercek[0].metin], ["bad", "Kasadan gerçek günler geliyor ama sayılmıyor. İlk gerçek satış gününü seçin."]);
+  const an = (kuruldu: string, sonGunAt: string) => gecis(nairobi, kur("2026-12-09", { kuruldu, sonGunAt }), null)[0].ton;
+  assert.equal(an("2026-12-08T09:00:00Z", "2026-12-09T20:00:00Z"), "bad");
+  assert.equal(an("2026-12-10T09:00:00Z", "2026-12-09T20:00:00Z"), "warn", "son gün eski kurulumdan");
+  // Türkiye mağazası ve yurt dışı kafesi de; kafe, kapalı şube, kurulmamış kasa, okunmamış ve girilmiş gün değil
+  assert.equal(gecis({ ...nairobi, country: "TR" }, kur(null), null).length, 1);
+  assert.equal(gecis({ ...nairobi, businessType: "kafe" }, kur(null), null).length, 1);
+  assert.equal(gecis({ ...nairobi, country: "TR", businessType: "kafe" }, kur("2026-12-09"), null).length, 0, "kafede asla");
+  assert.equal(gecis({ ...nairobi, active: false }, kur(null), null).length, 0);
+  assert.equal(gecis({ ...nairobi, posSource: "yok" }, kur(null), null).length, 0);
+  assert.equal(gecis(nairobi, { durum: "yok" }, null).length, 0);
+  assert.equal(gecis(nairobi, kur(null), "2026-12-15").length, 0);
+  assert.equal(gecis(nairobi, kur(null), undefined).length, 0, "okunmayan gün için madde uydurulmaz");
+});
+
 test("iki adımlı doğrulama: kendi hesabı Yöneticiler'deki karta, öbür yöneticiler tek maddede Yöneticiler'e; pasif hesap sayılmaz", () => {
   const d = genelDurum(
     girdi({

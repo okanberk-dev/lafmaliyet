@@ -264,5 +264,5 @@ export const NAV_ARAMA_EN: Partial<Record<keyof typeof navMetin.tr, string>> = {
   stokOzeti: "store stock summary remaining out of stock negative balance last count value",
   depolar: "store stockrooms internal back room location archive",
   urunler: "store catalogue catalog product price discount barcode category tax code bulk",
-  urunBul: "store find product price stock colour color size variant barcode scan shelf",
+  urunBul: "store find a product find product price stock colour color size variant barcode scan shelf",
 };

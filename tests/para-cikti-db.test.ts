@@ -417,7 +417,7 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     const { GET: paket } = await import("../src/app/api/muhasebe/paket/route");
     const nairobiDosyasi = await disa({ nextUrl: new URL(`http://panel.test/api/export?ay=${o.ay}&sube=nairobi`) } as never);
     assert.equal(nairobiDosyasi.status, 200);
-    assert.equal(nairobiDosyasi.headers.get("Content-Disposition"), `attachment; filename="laffogato-${o.ay}-nairobi.xlsx"`);
+    assert.equal(nairobiDosyasi.headers.get("Content-Disposition"), `attachment; filename="asil-panel-${o.ay}-nairobi.xlsx"`);
     assert.equal((await disa({ nextUrl: new URL(`http://panel.test/api/export?ay=${o.ay}`) } as never)).status, 200);
     for (const [ne, get, yol] of [["muhasebe paketi", paket, "/api/muhasebe/paket"]] as const) {
       const res = await get({ nextUrl: new URL(`http://panel.test${yol}?ay=${o.ay}&sube=nairobi`) } as never);

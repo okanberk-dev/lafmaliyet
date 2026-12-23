@@ -323,7 +323,7 @@ describe("yabancı para birimli şubede işlem kartları ve dışa aktarım (PN1
     const res = await disaAktarim("nairobi");
     assert.equal(res.status, 200, await res.clone().text());
     assert.equal(res.headers.get("Content-Type"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    assert.equal(res.headers.get("Content-Disposition"), `attachment; filename="laffogato-${o.ay}-nairobi.xlsx"`);
+    assert.equal(res.headers.get("Content-Disposition"), `attachment; filename="asil-panel-${o.ay}-nairobi.xlsx"`, "adı şubenin markasıyla, indiren kim olursa olsun");
     const dokum = await kitap(res);
     assert.deepEqual(Object.keys(dokum), ["Nasıl Okunur", "Özet", `Gelir-Gider ${o.ay.slice(0, 4)}`, "Satış", "Sabit Giderler", "Aylık Harcamalar"]);
     const metin = kararli(dokum);

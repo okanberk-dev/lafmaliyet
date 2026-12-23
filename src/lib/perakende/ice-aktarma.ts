@@ -24,6 +24,7 @@ import {
   URUN_ALANLARI,
   vergiKoduHatasi,
   type SatisBirimi,
+  type UrunNiteligi,
 } from "./katalog";
 import { azEsigiOku } from "./az-kalan";
 import type { EslesmeSonucu } from "./stok-belgesi";
@@ -848,6 +849,8 @@ export interface DegisiklikSatiri {
   barkod: string | null;
   sku: string | null;
   alanlar: Record<string, [unknown, unknown]>;
+  /** Ekranda adın yanında (yalnız ilk ICE_EKRAN_DEGISIKLIK satırda): ürünün aktarmadan sonraki fiyatı (kuruş) ve varyantı */
+  urun?: { fiyat: number | null; nitelikler: UrunNiteligi[] };
 }
 
 /**
