@@ -175,9 +175,12 @@ const KAPALI = new RegExp(`^${AY} dönemi kapalı;`);
 const FAZLA = new RegExp(`^En fazla (\\d+) gün \\(${AY} `);
 
 /** İçinde ay adı geçen iki ret: ayın adı da çevrilir */
-hataKalibiKaydet((metin) => {
-  const k = KAPALI.exec(metin);
-  if (k) return `${ayEN(k[1], k[2])} is closed; its records can’t be changed. To change them, reopen the period in Settings › Period closing.`;
-  const f = FAZLA.exec(metin);
-  return f ? ayBilgisiMetin.en.enFazla(Number(f[1]), ayEN(f[2], f[3])) : null;
+hataKalibiKaydet({
+  en: (metin) => {
+    const k = KAPALI.exec(metin);
+    if (k) return `${ayEN(k[1], k[2])} is closed; its records can’t be changed. To change them, reopen the period in Settings › Period closing.`;
+    const f = FAZLA.exec(metin);
+    return f ? ayBilgisiMetin.en.enFazla(Number(f[1]), ayEN(f[2], f[3])) : null;
+  },
+  ingilizceMi: (metin) => /^[A-Z][a-z]+ \d{4} is closed; its records /.test(metin) || /^\d+ days at most \([A-Z][a-z]+ \d{4} /.test(metin),
 });

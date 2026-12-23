@@ -71,9 +71,9 @@ const zDuzeltme = z
     olayId: z.string({ message: magazaHata.tr.belge.okutma.duzeltilecekYok }),
     yeniAdet: z.number({ message: magazaHata.tr.belge.okutma.adetSayi }).int({ message: magazaHata.tr.belge.okutma.adetTam }).min(0, { message: magazaHata.tr.belge.okutma.adetEksi }).max(100_000, { message: magazaHata.tr.belge.okutma.adetBuyuk }),
     geriAlmaId: z.string({ message: magazaHata.tr.belge.okutma.geriAlmaKimligi }),
-    yeniOlayId: z.string().nullish(),
+    yeniOlayId: z.string({ message: magazaHata.tr.belge.okutma.yeniKimlik }).nullish(),
     cihaz: z.string({ message: magazaHata.tr.belge.okutma.cihazYok }),
-    cihazAdi: z.string().nullish(),
+    cihazAdi: z.string({ message: magazaHata.tr.belge.alan.cihazAdi.metin }).nullish(),
     zaman: z.string({ message: magazaHata.tr.belge.okutma.anYok }),
     gonderim: z.string({ message: magazaHata.tr.belge.an.gonderim.yok }),
   })
@@ -197,6 +197,6 @@ export async function stokTamamlamaOnizlemesi(belgeId: number, subeId: string) {
 export async function stokAyniBelgeNo(subeId: string, no: string, haric?: number | null) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(() => ayniBelgeNoluMalKabuller(me, zSubeId.parse(subeId), z.string().max(200).parse(no), getDb(), haric == null ? undefined : zBelgeId.parse(haric)));
+    return attempt(() => ayniBelgeNoluMalKabuller(me, zSubeId.parse(subeId), z.string({ message: magazaHata.tr.belge.alan.belgeNo.metin }).max(200, { message: magazaHata.tr.belge.alan.belgeNo.uzun(200) }).parse(no), getDb(), haric == null ? undefined : zBelgeId.parse(haric)));
   });
 }

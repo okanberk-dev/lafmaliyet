@@ -161,6 +161,9 @@ export const magazaHata = katalog("mağaza hataları", {
         gecersiz: "Toplu işlem geçersiz",
         yuzdeSifir: "Yüzde sıfırdan farklı ve en çok iki ondalıklı olmalı",
         yuzdeOndalik: "Yüzde en çok iki ondalıklı olmalı",
+        yuzdeSayi: "Yüzde sayı olmalı",
+        yuzdeSinir: (azalis: number, artis: number) => `Fiyat en çok %${azalis} düşürülür, en çok %${artis} artırılır`,
+        indirimSinir: "İndirim %0'dan büyük, %100'den küçük olmalı",
       },
     },
     etiket: {
@@ -451,6 +454,9 @@ export const magazaHata = katalog("mağaza hataları", {
         gecersiz: "The bulk change is not valid",
         yuzdeSifir: "The percentage must not be zero and takes at most two decimals",
         yuzdeOndalik: "The percentage takes at most two decimals",
+        yuzdeSayi: "The percentage must be a number",
+        yuzdeSinir: (azalis, artis) => `You can lower prices by at most ${azalis}% and raise them by at most ${artis}%`,
+        indirimSinir: "The discount must be more than 0% and less than 100%",
       },
     },
     etiket: {

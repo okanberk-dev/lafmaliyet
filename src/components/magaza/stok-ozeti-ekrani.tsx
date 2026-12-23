@@ -268,8 +268,8 @@ function Satir({ x, b, esik }: { x: StokOzetiSatiri; b: Bicim; esik: boolean }) 
         ) : null}
       </span>
       <span className="flex flex-col items-end gap-1 text-right">
-        <span className={cn("font-semibold tabular", x.durum === "eksi" ? "text-bad" : "text-ink")} aria-label={`${m.miktarSutun}: ${miktarMetni(x.miktar, b.yerel)} ${birimAdi(x.satisBirimi, b.dil, true)}`}>
-          {miktarMetni(x.miktar, b.yerel)} <span className="text-xs font-normal text-ink-mute">{birimAdi(x.satisBirimi, b.dil, true)}</span>
+        <span className={cn("font-semibold tabular", x.durum === "eksi" ? "text-bad" : "text-ink")} aria-label={`${m.miktarSutun}: ${miktarMetni(x.miktar, b.yerel)} ${birimAdi(x.satisBirimi, b.dil, true, x.miktar)}`}>
+          {miktarMetni(x.miktar, b.yerel)} <span className="text-xs font-normal text-ink-mute">{birimAdi(x.satisBirimi, b.dil, true, x.miktar)}</span>
         </span>
         {x.durum !== "kalan" ? <Badge tone={DURUM_TONU[x.durum]}>{m.durum[x.durum]}</Badge> : null}
         {esik ? (

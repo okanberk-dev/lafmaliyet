@@ -326,8 +326,8 @@ const serbestMetin = (alan: MetinAlani, enCok: number) =>
         .refine((v) => !denetimKarakteriVar(v), { message: magazaHata.tr.belge.alan[alan].karakter }),
     );
 const istegeBagliMetin = (alan: MetinAlani, enCok: number) =>
-  z
-    .union([serbestMetin(alan, enCok), z.null()])
+  serbestMetin(alan, enCok)
+    .nullable()
     .optional()
     .transform((v) => v || null);
 
@@ -471,26 +471,31 @@ const isoAn = (an: keyof typeof magazaHata.tr.belge.an) =>
     .transform((v) => new Date(v))
     .refine(anSaklanabilir, { message: magazaHata.tr.belge.an[an].gecersiz });
 
+const URUN_GECERSIZ = { message: magazaHata.tr.belge.okutma.urunGecersiz };
+const urunKimligi = z.number(URUN_GECERSIZ).int(URUN_GECERSIZ).min(1, URUN_GECERSIZ).max(2_147_483_647, URUN_GECERSIZ);
+
 /** Tek okutma olayı: barkod ya da ürün kimliği (elle seçim) zorunlu; adet sıfır olamaz, eksi yalnız geri almada */
 export const okutmaSemasi = z
   .object({
     id: olayKimligi,
     barkod: z
-      .union([z.string({ message: magazaHata.tr.belge.okutma.barkodMetin }).max(BARKOD_EN_COK, { message: magazaHata.tr.katalog.kodUzun.barkod(BARKOD_EN_COK) }), z.null()])
+      .string({ message: magazaHata.tr.belge.okutma.barkodMetin })
+      .max(BARKOD_EN_COK, { message: magazaHata.tr.katalog.kodUzun.barkod(BARKOD_EN_COK) })
+      .nullable()
       .optional()
       .transform((v) => (v == null ? null : aramaMetni(v) || null)),
-    urunId: z.union([z.number().int().min(1).max(2_147_483_647), z.null()], { message: magazaHata.tr.belge.okutma.urunGecersiz }).optional().transform((v) => v ?? null),
+    urunId: urunKimligi.nullable().optional().transform((v) => v ?? null),
     adet: z
       .number({ message: magazaHata.tr.belge.okutma.adetSayi })
       .int({ message: magazaHata.tr.belge.okutma.adetTam })
       .min(-OLAY_ADET_EN_COK, { message: magazaHata.tr.belge.okutma.adetBuyuk })
       .max(OLAY_ADET_EN_COK, { message: magazaHata.tr.belge.okutma.adetBuyuk })
       .refine((v) => v !== 0, { message: magazaHata.tr.belge.okutma.adetSifir }),
-    geriAlinan: z.union([olayKimligi, z.null()]).optional().transform((v) => v ?? null),
+    geriAlinan: olayKimligi.nullable().optional().transform((v) => v ?? null),
     bolum: istegeBagliMetin("bolum", BOLUM_EN_COK),
     not: istegeBagliMetin("not", 200),
     zaman: isoAn("okutma"),
-  })
+  }, { message: magazaHata.tr.belge.okutma.liste })
   .strict()
   .superRefine((v, ctx) => {
     if (!v.barkod && v.urunId == null) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.okutma.bos });
@@ -510,7 +515,7 @@ export const okutmaGonderimiSemasi = z
       .array(okutmaSemasi, { message: magazaHata.tr.belge.okutma.liste })
       .min(1, { message: magazaHata.tr.belge.okutma.yok })
       .max(OLAY_TOPLU_EN_COK, { message: magazaHata.tr.belge.okutma.cok(OLAY_TOPLU_EN_COK) }),
-  })
+  }, { message: magazaHata.tr.belge.bilgiGecersiz })
   .strict()
   .superRefine((v, ctx) => {
     const ids = new Set<string>();

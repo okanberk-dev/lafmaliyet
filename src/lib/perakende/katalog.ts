@@ -346,7 +346,7 @@ export function gecerliVergiKodu(kod: string | null, ulke: string | null, subeVa
 // ---------------------------------------------------------------- Girdi şeması
 
 /** Boş metni ve null'u null'a, metni `yaz` ile normalleştiren alan */
-const kodAlani = (yaz: (s: string) => string | null) => z.union([z.string(), z.null()]).transform((v) => (v == null ? null : yaz(v)));
+const kodAlani = (yaz: (s: string) => string | null) => z.string({ message: magazaHata.tr.katalog.bilgiGecersiz }).nullable().transform((v) => (v == null ? null : yaz(v)));
 
 /** Barkodun, stok kodunun ve grup kodunun sınırı (normalleştirilmiş halde): uzunluk ve karakter (`kodKarakterHatasi`) */
 const kodSiniri = (kod: KodTuru, yalnizAscii = false) =>
@@ -404,9 +404,9 @@ export const URUN_ALANLARI = {
     .transform((v) => kategoriYoluYaz(v)),
   satisBirimi: z.enum(SATIS_BIRIMLERI, { message: magazaHata.tr.katalog.satisBirimi(SATIS_BIRIMLERI.join(", ")) }),
   fiyat: tutar("fiyat"),
-  listeFiyati: z.union([tutar("liste"), z.null()]),
+  listeFiyati: tutar("liste").nullable(),
   vergiKodu: kodAlani(kodYaz).refine((v) => v == null || VERGI_KODU_BICIMI.test(v), { message: magazaHata.tr.katalog.vergiKoduBicimi }),
-  alisMaliyeti: z.union([tutar("maliyet"), z.null()]),
+  alisMaliyeti: tutar("maliyet").nullable(),
   azEsigi: z.union(
     [
       z
@@ -449,12 +449,12 @@ export const urunOlusturmaSemasi = z
     miktarBirimi: URUN_ALANLARI.miktarBirimi.optional(),
     siniflandirmaKodu: URUN_ALANLARI.siniflandirmaKodu.optional(),
     aktif: URUN_ALANLARI.aktif.optional(),
-  })
+  }, { message: magazaHata.tr.katalog.bilgiGecersiz })
   .strict();
 
 /** Düzenleme (yama): yalnız gönderilen alanlar; boş yama geçersiz */
 export const urunDuzenlemeSemasi = z
-  .object(Object.fromEntries(Object.entries(URUN_ALANLARI).map(([k, v]) => [k, v.optional()])) as { [K in keyof Alanlar]: z.ZodOptional<Alanlar[K]> })
+  .object(Object.fromEntries(Object.entries(URUN_ALANLARI).map(([k, v]) => [k, v.optional()])) as { [K in keyof Alanlar]: z.ZodOptional<Alanlar[K]> }, { message: magazaHata.tr.katalog.bilgiGecersiz })
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: magazaHata.tr.katalog.degisiklikYok });
 

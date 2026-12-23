@@ -1092,7 +1092,7 @@ const bosAtlanan = (): Record<AtlamaNedeni, number> => Object.fromEntries(ATLAMA
 /** Toplu işlemin şeması ve şubeye bağlı ön denetimi; vergi kodunun cümlesi mağazanın varsayılanını söyler (kuralHatasi gibi) */
 async function topluIslemOku(db: Exec, islem: unknown, sube: KatalogSubesi): Promise<TopluIslem> {
   const p = topluIslemSemasi.safeParse(islem);
-  if (!p.success) throw new UserError(p.error.issues[0]?.message ?? magazaHata.tr.katalog.toplu.gecersiz);
+  if (!p.success) throw new UserError(semaHatasi(p.error));
   if (topluIslemHatasi(p.data, sube)) throw new UserError(topluIslemHatasi(p.data, { ...sube, vergiVarsayilani: await kdvVarsayilaniOku(db, sube.id) })!);
   return p.data;
 }

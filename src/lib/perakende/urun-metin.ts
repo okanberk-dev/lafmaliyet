@@ -12,12 +12,14 @@
  */
 
 import { paraBicimi } from "../format";
+import { ingilizceIletiMi } from "../dil/hata";
 import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 // Şubelerle sınırlı yöneticinin ret cümleleri kayıt defterine bu modülle yazılır (magazaIngilizcesi oradan da bakar)
 import "../yonetici-kapsami";
 
 import { magazaIngilizcesi } from "./hata-metin";
+import "./magaza-yetkileri-metin";
 import { ALT_BIRIM, SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
 import type { AtlamaNedeni, GecmisTuru, ListeDurumu, TopluTuru } from "./urun-ekrani";
 import { kdvKoduGosterimi, type KdvGorunumu } from "./vergi";
@@ -547,7 +549,7 @@ const EN: UrunMetinleri = {
   yenidenYukle: "Reload",
   kapat: "Close",
   onizlemeOzeti: (d, t) => `${d.toLocaleString("en-GB")} of ${t.toLocaleString("en-GB")} ${t === 1 ? "product" : "products"} will change`,
-  sozcukIci: (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "product matches" : "products match"} only inside a longer word. They are listed first: check them before you apply`,
+  sozcukIci: (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "product matches" : "products match"} only inside a longer word. ${n === 1 ? "It is" : "They are"} listed first: check ${n === 1 ? "it" : "them"} before you apply`,
   ilkSatirlar: (n) => `First ${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"}`,
   eskiYeni: "Old → new",
   atlanan: "Skipped",
@@ -728,13 +730,20 @@ export function urunSayfaBasligi(sube: { locale?: string | null } | null | undef
   return m.urunAdi;
 }
 
-/** Satış biriminin adı şubenin dilinde (tanınmayan kod olduğu gibi) */
-export function birimAdi(birim: string, dil: SubeDili, kisa = false): string {
+/**
+ * Satış biriminin adı şubenin dilinde (tanınmayan kod olduğu gibi). Kısa ad miktarın yanında yazılıyorsa `miktar` verilir:
+ * İngilizcede ona uyar ("1 pc", "2 pcs", "3 pairs"); Türkçede sayıdan sonra ek gelmez
+ */
+export function birimAdi(birim: string, dil: SubeDili, kisa = false, miktar?: number): string {
   if (!satisBirimiMi(birim)) return birim;
-  if (kisa && birim === "adet") return dil === "en" ? "pcs" : "adet";
+  if (kisa && birim === "adet") return dil === "en" ? (cogulMu(miktar ?? 2) ? "pcs" : "pc") : "adet";
   const ad = SATIS_BIRIMI_ADLARI[birim][dil];
-  return kisa ? ad.toLocaleLowerCase(dil === "en" ? "en-GB" : "tr-TR") : ad;
+  if (!kisa) return ad;
+  return `${ad.toLocaleLowerCase(dil === "en" ? "en-GB" : "tr-TR")}${dil === "en" && miktar !== undefined && cogulMu(miktar) ? "s" : ""}`;
 }
+
+/** İngilizcede miktarın adı çoğul mu (yalnız 1 ve -1 tekil) */
+const cogulMu = (miktar: number) => Math.abs(miktar) !== 1;
 
 /**
  * Fiyat şubenin para biriminde ve yerel biçiminde: alt birimdeki tutar (100 = 1 şilin) şubenin kesriyle (KES tam şilin):
@@ -782,9 +791,9 @@ export function hataMetni(metin: string, dil: SubeDili | string | null | undefin
 /**
  * Eylemin ret cümlesi mağaza ekranında: eylem cümleyi isteğin dilinde döndürür (docs/DIL.md › Hatalar), ekran şubenin
  * dilinde olabilir. İki dil ayrıysa (dil seçmemiş kişi, İngilizce mağaza) `hataMetni`; ikisi de İngilizceyse cümle çoğunlukla
- * İngilizce gelmiştir, henüz anahtarsız Türkçe cümle yine çevrilir
+ * İngilizce gelmiştir: kataloglardan biriyse olduğu gibi, Türkçe geldiyse çevrilir, tanınmıyorsa genel cümle
  */
 export function hataGoster(metin: string, magazaDil: SubeDili | string | null | undefined, istekDil: string): string {
   if (magazaDil !== "en" || istekDil !== "en") return hataMetni(metin, magazaDil);
-  return magazaIngilizcesi(metin) ?? (/[çğıöşüÇĞİÖŞÜ]/.test(metin) ? EN.hataGenel : metin);
+  return magazaIngilizcesi(metin) ?? (ingilizceIletiMi(metin) ? metin : EN.hataGenel);
 }

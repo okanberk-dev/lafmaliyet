@@ -106,7 +106,7 @@ export const depoKaydetSemasi = z
       .transform((v) => metinYaz(v) || null)
       .refine((v) => v === null || v.length <= DEPO_NOT_EN_COK, { message: DEPO_NOT_UZUN })
       .refine((v) => !denetimKarakteriVar(v), { message: DEPO_YAZDIRILAMAZ }),
-  })
+  }, { message: magazaHata.tr.belge.bilgiGecersiz })
   .strict();
 export type DepoKaydiGirdisi = z.input<typeof depoKaydetSemasi>;
 export type DepoKaydi = z.output<typeof depoKaydetSemasi>;

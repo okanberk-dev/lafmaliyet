@@ -147,6 +147,6 @@ export function hataTablosu(k: Katalog<object>): HataTablosu {
     en: (metin) => tam.tr.get(metin) ?? coz((trKalip ??= kaliplar(girdiler, "tr")), metin),
     tr: (metin) => tam.en.get(metin) ?? coz((enKalip ??= kaliplar(girdiler, "en")), metin),
   };
-  hataKalibiKaydet(tablo.en);
+  hataKalibiKaydet({ en: tablo.en, ingilizceMi: (metin) => tablo.tr(metin) !== null });
   return tablo;
 }

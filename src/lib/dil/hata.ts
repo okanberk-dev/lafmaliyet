@@ -41,23 +41,32 @@ export function hatalariKaydet(k: Katalog<object>): void {
   gez(k.tr, k.en);
 }
 
-/** Değişkenli cümlelerin çeviricileri (hata-kalip.ts › hataTablosu): kayıt defterinde tam eşleşmeyen iletiye sırayla sorulur */
-const KALIPLAR: ((metin: string) => string | null)[] = [];
+/** Değişkenli cümlelerin çeviricisi (hata-kalip.ts › hataTablosu): kayıt defterinde tam eşleşmeyen iletiye sırayla sorulur */
+export interface HataKalibi {
+  /** Türkçe iletinin İngilizcesi; tanımıyorsa null */
+  en(metin: string): string | null;
+  /** İleti bu kalıbın İngilizcesi mi */
+  ingilizceMi(metin: string): boolean;
+}
+const KALIPLAR: HataKalibi[] = [];
 
-export function hataKalibiKaydet(f: (metin: string) => string | null): void {
-  KALIPLAR.push(f);
+export function hataKalibiKaydet(k: HataKalibi): void {
+  KALIPLAR.push(k);
 }
 
 /** İletinin İngilizcesi; ne kayıt defterinde ne kalıplarda varsa null */
 export function hataIngilizcesi(metin: string): string | null {
   const tam = KAYIT.get(metin);
   if (tam !== undefined) return tam;
-  for (const f of KALIPLAR) {
-    const v = f(metin);
+  for (const k of KALIPLAR) {
+    const v = k.en(metin);
     if (v !== null) return v;
   }
   return null;
 }
+
+/** İleti kayıtlı bir iletinin İngilizcesi mi: eylem isteğin dilinde döndürür, ekran tanımadığı cümleyi göstermez */
+export const ingilizceIletiMi = (metin: string): boolean => [...KAYIT.values()].includes(metin) || KALIPLAR.some((k) => k.ingilizceMi(metin));
 
 /** İletiyi dilde yazar; kayıt defterinde yoksa olduğu gibi */
 export const cozHata = (metin: string, dil: Dil): string => (dil === "en" ? (hataIngilizcesi(metin) ?? metin) : metin);
