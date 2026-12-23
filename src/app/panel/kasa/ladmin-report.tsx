@@ -15,7 +15,7 @@ import {
   type LadminReport,
 } from "@/lib/cash-ladmin";
 import { diffKind, diffText, reportNo, type CashRevisionRow } from "@/lib/cash-report";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { anaParaBicimi } from "@/lib/para";
 
 import { FactGrid, H3, LineList, MutedLines } from "./day-parts";
 import type { Dil } from "@/lib/dil";
@@ -74,7 +74,7 @@ export function LadminReportCard({
         description={m.ladminReport.kasaRaporu2(reportNo(report.date), ladminHeadline(report, dil))}
         actions={
           <Badge tone={kind === "even" ? "green" : "amber"} dot>
-            {diffText(report.cashDiff, ANA_PARA_BICIMI, dil)}
+            {diffText(report.cashDiff, anaParaBicimi(dil), dil)}
           </Badge>
         }
       />

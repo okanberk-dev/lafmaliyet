@@ -42,7 +42,7 @@ function rowSub(o: CashOutView, dil: Dil): string {
   const tail =
     o.kind === "teslim"
       ? null
-      : (o.categoryName ?? (o.expenseEntryId !== null ? m.cashOuts.harcamalaraYazildi : o.docType === "fatura" || o.docType === "e_arsiv" ? "fatura" : m.cashOuts.harcamalaraEklenmedi));
+      : (o.categoryName ?? (o.expenseEntryId !== null ? m.cashOuts.harcamalaraYazildi : o.docType === "fatura" || o.docType === "e_arsiv" ? m.cashOuts.fatura : m.cashOuts.harcamalaraEklenmedi));
   return [time(o.createdAt), o.createdByName, tail].filter(Boolean).join(" · ");
 }
 

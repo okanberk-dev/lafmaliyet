@@ -5,8 +5,11 @@
 // Çalıştırma: npx tsx --test tests/dil-kasa-sayim.test.ts
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
+import { anaParaBicimi, ANA_PARA_BICIMI } from "../src/lib/para";
 import { viewChipText } from "../src/lib/branch-view";
 import { amountOf } from "../src/app/panel/kasa/okc-form";
 import { closingOverrideText, countDraftJson, coverageSplit, counterLine, formQty, invalidCount, parseCountDraft, planAdminExtras, planHatasi, restoreDraftExtras, staffCountIssue } from "../src/app/panel/sayim/logic";
@@ -36,6 +39,9 @@ import { adjustNoteText, adjustReasonText, entryDayIssue, entryLineIssue, transf
 import { lastSealedNote, sealBlockedText, sealedTransferIssue, sealedWriteIssue, sealIssue, staffSealedListIssue } from "../src/lib/stok-defteri/muhur";
 import { stokHata } from "../src/lib/stok-hata-metin";
 import { HANDED_TO_BANK, handedOverLine } from "../src/lib/teslim";
+import { CEVRILEN } from "./helpers/dil-cevrilen.mjs";
+import { KOK } from "./helpers/dil-katalog";
+import { dosyalari } from "./helpers/dil-tarama";
 
 /** Ekranın verdiği biçim: kişinin dilinde, şubenin para biriminde */
 const para = (dil?: Dil) => ortakBicim(dil).paraBicimi("TRY");
@@ -408,4 +414,12 @@ test("Stok sayımının şube görünümü çipi: Türkçesi aynı, İngilizcesi
   const cip = (mode: "sube" | "firma", dil?: "tr" | "en") => { const t = viewChipText("stok_degeri", mode, "Marina", dil); return [t.title, t.switchLabel]; };
   assert.deepEqual([cip("sube"), cip("firma")], [["Marina görünümü", "Firma geneline geç"], ["Firma geneli · Marina seçili", "Yalnız Marina'yı göster"]]);
   assert.deepEqual([cip("sube", "en"), cip("firma", "en")], [["Marina view", "Show the whole company"], ["Whole company · Marina chosen", "Show only Marina"]]);
+});
+
+test("ana para birimi: Türkçesi bugünkü biçim, İngilizcesi İngilizce yazım; kasa ve sayım dosyaları Türkçe nesneyi almaz", () => {
+  for (const n of [0, 1000, -750.5, 1234567.89]) assert.deepEqual([anaParaBicimi("tr").money(n), anaParaBicimi("tr").tl(n)], [ANA_PARA_BICIMI.money(n), ANA_PARA_BICIMI.tl(n)]);
+  assert.match(anaParaBicimi("en").money(1000), /1,000/);
+  const ceviri = dosyalari(CEVRILEN.filter((x) => /panel\/(kasa|sayim)|lib\/(cash|stok|modpos|asilpos)/.test(x)));
+  assert.ok(ceviri.length > 30);
+  assert.deepEqual(ceviri.filter((f) => /\bANA_PARA_BICIMI\b/.test(readFileSync(join(KOK, f), "utf8"))), []);
 });

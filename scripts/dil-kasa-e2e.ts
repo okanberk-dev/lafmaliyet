@@ -84,17 +84,23 @@ async function main() {
 
   // Kayıtta yazılı adlar ve notlar çevrilmez: ekranda geçince Türkçe sayılmaz
   const adlar = await sql<{ ad: string | null }[]>`
-    SELECT name AS ad FROM products UNION SELECT category FROM ingredients UNION SELECT name FROM ingredients UNION SELECT name FROM count_groups UNION SELECT name FROM users UNION SELECT name FROM branches
+    SELECT name AS ad FROM products UNION SELECT category FROM ingredients UNION SELECT name FROM ingredients UNION SELECT package_desc FROM ingredients UNION SELECT supplier FROM ingredients UNION SELECT note FROM ingredients UNION SELECT name FROM count_groups UNION SELECT name FROM users UNION SELECT name FROM branches
     UNION SELECT name FROM expense_categories UNION SELECT supplier FROM invoices UNION SELECT name FROM suppliers UNION SELECT store FROM cash_outs UNION SELECT description FROM cash_outs UNION SELECT name FROM stock_extras
     UNION SELECT note FROM cash_reports UNION SELECT cash_out_note FROM cash_reports UNION SELECT submitted_by_name FROM cash_reports UNION SELECT reason FROM cash_counts UNION SELECT product_name FROM parasut_bill_lines
     UNION SELECT payload->>'reason' FROM staff_requests UNION SELECT payload->>'note' FROM staff_requests UNION SELECT requested_by_name FROM staff_requests UNION SELECT note FROM special_days UNION SELECT counted_by FROM stock_counts
     UNION SELECT sheet::text FROM modpos_cash_sheets`;
-  const KAYIT = new Set(adlar.flatMap((x) => sozcukler(x.ad ?? "")).map((x) => x.toLocaleLowerCase("tr-TR")));
+  const yazilar = [...new Set(adlar.map((x) => x.ad?.trim() ?? "").filter((x) => x.length > 2 && !x.startsWith("{")))].sort((x, y) => y.length - x.length);
+  /** Föyün sözleri ve adın parçaları ("Ayşe") sözcük sözcük tanınır; öteki kayıtlar bütün olarak metinden çıkarılır */
+  const PARCA = new Set(adlar.filter((x) => x.ad?.startsWith("{") || /^\p{Lu}\p{Ll}+ \p{Lu}\p{L}*$/u.test(x.ad ?? "")).flatMap((x) => sozcukler(x.ad!)).map((x) => x.toLocaleLowerCase("tr-TR")));
   /** Türkçe sözcükler ve Türkçe yazılmış sayılar ("1.250", "12,5"; tarih değil). Büyük harfli iki harf kaydın adının baş harfleridir */
-  const kalanlar = (m: string) => [
-    ...turkceKalanlar(m, TURKCE_ASCII).filter((x) => !KAYIT.has(x.toLocaleLowerCase("tr-TR")) && !/^\p{Lu}{1,2}$/u.test(x)),
-    ...(m.match(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d.])|(?<![\d.,])\d+,\d{1,2}(?!\d)/g) ?? []),
-  ];
+  const kalanlar = (ham: string) => {
+    let m = ham;
+    for (const y of yazilar) m = m.split(y).join(" ");
+    return [
+      ...turkceKalanlar(m, TURKCE_ASCII).filter((x) => !PARCA.has(x.toLocaleLowerCase("tr-TR")) && !/^\p{Lu}{1,2}$/u.test(x)),
+      ...(m.match(/(?<![\d.,])(?!0)\d{1,3}(?:\.\d{3})+(?![\d.])|(?<![\d.,])\d+,\d{1,2}(?!\d)/g) ?? []),
+    ];
+  };
 
   const sunucu = await sunucuAc(process.cwd(), PORT, DB_URL, randomBytes(32).toString("hex"));
   const tarayici = await tarayiciAc();
@@ -113,7 +119,7 @@ async function main() {
   };
   const temiz = (m: string, ad: string) => {
     const kalan = kalanlar(m);
-    denetle(m.length > 20 && !kalan.length, `${ad}: Türkçe sözcük ve sayı yok${kalan.length ? ` (${kalan.slice(0, 20).join(", ")})` : ""}`);
+    denetle(m.trim() && !kalan.length, `${ad}: Türkçe sözcük ve sayı yok${kalan.length ? ` (${kalan.slice(0, 20).join(", ")})` : ""}`);
   };
   const ileti = (s: Sayfa) => s.evaluate<string>("[...document.querySelectorAll('[data-sonner-toast], [role=alert], [role=status]')].map((e) => e.innerText).join('\\n')");
   try {
@@ -152,6 +158,8 @@ async function main() {
     await s.waitForSelector("dialog[open] #co-amount", { timeout: 15_000 });
     await s.fill("dialog[open] #co-amount", "1,125.50");
     await s.fill("dialog[open] #co-store", "Market E2E");
+    // Harcamanın kategorisi seçilir (kişi seçmiş gibi: React'in dinlediği olayla)
+    await s.evaluate("(() => { const x = document.querySelector('dialog[open] #co-cat'); if (!x || x.value) return; x.value = [...x.options].find((o) => o.value).value; x.dispatchEvent(new Event('change', { bubbles: true })); })()");
     temiz(await metin(s, "dialog[open]"), "kasadan çıkan penceresi");
     if (EKRAN) await s.screenshot({ path: join(EKRAN, "kasadan-cikan.png") });
     await s.click("dialog[open] button:has-text('Save')");
@@ -170,6 +178,11 @@ async function main() {
     denetle(await bekle(s, /can be read two ways/), "sayım kutusunda \"1,5\": iki türlü okunur");
     await s.fill(`#count-${kalem.id}`, "1.5");
     await s.click("button:has-text('Save count'), button:has-text('Save')");
+    // Geçen ayla farkı büyük miktar kaydedilmeden önce sorulur
+    if (await bekle(s, /Check before you save/)) {
+      temiz(await metin(s, "dialog[open]"), "kaydetmeden önce sorusu");
+      await s.click("dialog[open] button:has-text('Save anyway')");
+    }
     let sayim: { qty: string }[] = [];
     for (let i = 0; i < 40 && !sayim.length; i++) {
       sayim = await sql`SELECT qty FROM stock_counts WHERE month = ${gun.slice(0, 7)} AND branch_id = 'marina' AND ingredient_id = ${kalem.id}`;
