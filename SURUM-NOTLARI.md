@@ -12,6 +12,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Mağazanın ilk sayımında ürünlerin hiçbiri kasada yoksa onay kapalı: önce kasada günü açmanız istenir, sayımınız boşa gitmez.
 - Yurt dışındaki mağazanın kasa raporunda yazarkasa bölümü ve fiş fotoğrafı yok, geç rapor da fotoğraf istemiyor. M-Pesa ay kutusunda, günün satırında ve gün sonu e-postasında ayrı yazıyor; "Diğer" yalnız kalanı gösteriyor.
 - Az kalan eşiği artık kasaya da gidiyor. Kasa bu eşiği kendi sonraki sürümüyle kullanmaya başlayacak.
+- Toplu indirim fiyatı artırmıyor: zaten daha ucuza satılan ürün, nedeni yazılarak atlanıyor.
 - Fiyatı 0 olan ürün için uyarı var: kasaya gitmez, satılamaz. Ürünü kaydedince kasaya ne kadar sürede gideceği yazıyor. Aynı kategori büyük ya da küçük harfle yazılınca ikinci kez açılmıyor. İçe aktarma önizlemesinde varyant ve fiyat adın yanında.
 - "Tümü" seçiliyken Genel bakış, Kasa raporu ve Raporlar toplama girmeyen şubeyi adıyla söylüyor ("Toplamda yok: …"); ada basınca o şube açılıyor.
 - Muhasebenin aylık dosyası süren ay için de indiriliyor, başlığında ayın bitmediği yazıyor. Mağazanın Excel dosyasının içinde kafenin adı yok (indirilen dosyanın adı hesabınızın markasıyla başlar); haftalık özetin önizlemesi de mağazanın adını taşıyor.

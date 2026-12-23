@@ -347,14 +347,15 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
   test("toplu işlem: önizleme = uygulama; değişen üründe rev + 1, değişmeyende aynı; ürün başına geçmiş ve bir özet satırı", async () => {
     const hedefIds = [urun.bej, urun.gri, urun.beyaz, urun.eski];
     const once = new Map(await Promise.all(hedefIds.map(async (id) => [id, await satir(id)] as const)));
-    // Gri zaten %10'dan fazla indirimde değil: liste 5.990, fiyat 4.990; %10 indirim → 5.391 (liste korunur)
+    // Gri zaten %10 indirimden ucuza satılıyor: liste 5.990, fiyat 4.990; %10 indirim 5.391 olurdu, fiyat artmaz, ürün atlanır
     const on = await k.topluOnizle(kisi.mudur, "nairobi", { suzgec: { kategori: "Bedroom", durum: "hepsi" } }, { tur: "indirim", yuzde: 10 }, db);
     assert.equal(on.toplam, 4);
-    assert.equal(on.degisecek, 3);
+    assert.equal(on.degisecek, 2);
     assert.equal(on.atlanan.arsiv, 1, "arşivdeki atlanır");
+    assert.equal(on.atlanan.daha_ucuz, 1, "indirim fiyatı artırmaz");
     const beklenen = new Map(on.satirlar.map((x) => [x.id, x.yeni]));
     assert.deepEqual(beklenen.get(urun.bej), { fiyat: 4_491_00, listeFiyati: 4_990_00, vergiKodu: null, siniflandirmaKodu: null });
-    assert.deepEqual(beklenen.get(urun.gri), { fiyat: 5_391_00, listeFiyati: 5_990_00, vergiKodu: null, siniflandirmaKodu: null });
+    assert.equal(beklenen.has(urun.gri), false);
     // Önizleme yazmaz
     for (const id of hedefIds) assert.equal((await satir(id)).rev, once.get(id)!.rev);
 
@@ -367,18 +368,20 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
       assert.equal(r.rev, once.get(id)!.rev + 1, "rev + 1");
     }
     assert.equal((await satir(urun.eski)).rev, once.get(urun.eski)!.rev, "arşivdekinin rev'i aynı");
+    const griSon = await satir(urun.gri);
+    assert.deepEqual([griSon.fiyat, griSon.listeFiyati, griSon.rev], [4_990_00, 5_990_00, once.get(urun.gri)!.rev], "zaten daha ucuza satılan olduğu gibi kalır");
     // İşlem geçmişi: ürün başına satır ve bir özet
     const loglar = (await db.select().from(s.activityLog).where(eq(s.activityLog.branchId, "nairobi")).orderBy(s.activityLog.id)).filter((l) => l.id > log0);
-    assert.equal(loglar.filter((l) => l.action === "Perakende fiyatı değişti").length, 3);
-    assert.deepEqual(loglar.filter((l) => l.action === "Perakende toplu işlem").map((l) => l.detail), ["Toplu indirim: 3 ürün, %10 indirim"]);
+    assert.equal(loglar.filter((l) => l.action === "Perakende fiyatı değişti").length, 2);
+    assert.deepEqual(loglar.filter((l) => l.action === "Perakende toplu işlem").map((l) => l.detail), ["Toplu indirim: 2 ürün, %10 indirim"]);
     assert.ok(loglar.every((l) => l.userName === "Wanjiru"), "müdürün adıyla");
     // Ürünün kendi geçmişi: toplu, fiyat eski → yeni
     const g = await k.urunGecmisi(kisi.mudur, "nairobi", urun.bej, db);
     assert.deepEqual([g[0].tur, g[0].toplu, g[0].kisi, g[0].degisim], ["fiyat", true, "Wanjiru", { fiyat: [4_990_00, 4_491_00], liste: [null, 4_990_00] }]);
 
-    // Aynı indirimin ikinci önizlemesi: hepsi değişmeyen (rev artmaz)
+    // Aynı indirimin ikinci önizlemesi: değişen yok (rev artmaz), gri yine atlanır
     const iki = await k.topluOnizle(kisi.mudur, "nairobi", { ids: [urun.bej, urun.gri, urun.beyaz] }, { tur: "indirim", yuzde: 10 }, db);
-    assert.deepEqual([iki.degisecek, iki.atlanan.degismeyen], [0, 3]);
+    assert.deepEqual([iki.degisecek, iki.atlanan.degismeyen, iki.atlanan.daha_ucuz], [0, 2, 1]);
     // Liste fiyatı satıştan küçük kalırdı: %20 artış
     const art = await k.topluOnizle(kisi.mudur, "nairobi", { ids: [urun.bej, urun.havlu] }, { tur: "yuzde", yuzde: 20 }, db);
     assert.deepEqual([art.degisecek, art.atlanan.liste_kucuk], [1, 1]);

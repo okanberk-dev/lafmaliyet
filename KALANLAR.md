@@ -71,18 +71,17 @@ mağazada söylenir, reddedilen gün sonu şubenin sayfasına götürür, stok k
 onaylanmaz, yurt dışı şubesinin kasa raporunda yazarkasa yok ve M-Pesa ayrı satırda, az kalan eşiği kasaya menü kalemiyle gider
 (`docs/ASILPOS.md` › Geçiş günü, `docs/MAGAZA-STOK.md`, `docs/KASA-RAPORU.md` › Ülkeye bağlı alanlar). Sıradakiler:
 
-1. Toplu indirim, liste fiyatından hesaplanan fiyat bugünkü satış fiyatından yüksekse yine uygular (bugünkü kural, testle sabit).
-   Atlanıp atlanmayacağı sahibin kararı.
-2. Kasa menü kalemindeki `azEsigi`'ni okuyup kendi az kalan listesinde kullanmalı (kasa reposunun dilimi).
-3. Kasanın müşterisi tek adımda değişim: bugün iade ve yeni satış iki ayrı kayıttır.
-4. Var olan testlerin sabitlediği üç yer bu dilimde değişmedi, değişmesi sahibin kararı:
+1. Kasa menü kalemindeki `azEsigi`'ni okuyup kendi az kalan listesinde kullanmalı (kasa reposunun dilimi).
+2. Kasanın müşterisi tek adımda değişim: bugün iade ve yeni satış iki ayrı kayıttır.
+3. Var olan testlerin sabitlediği üç yer bilerek bugünkü gibi bırakıldı (23 Aralık 2026):
    - "Tümü"nün "Toplamda yok" satırı Kaçak raporu'nda yok (öbür raporlarda var).
    - Mağazanın Excel dosyasının içi mağazanın markasını taşır, indirilen dosyanın adı indiren hesabınkini.
    - Geçiş günü girilmemiş mağazanın Satışlar'ı bütün yöneticilerde aynıdır: düğme Ayarlar'a iner; asıl yönetici konsolun
      düğmesini, öbür yönetici kimden isteyeceğini kapalı Ayarlar'ın üstünde görür (Satışlar'dan doğrudan konsola gitmez).
-5. Bilinsin: az kalan eşiği kasaya gittiği için var olan üç testin beklentisi değişti (`tests/az-kalan-db.test.ts`,
+4. Bilinsin: az kalan eşiği kasaya gittiği için var olan üç testin beklentisi değişti (`tests/az-kalan-db.test.ts`,
    `tests/az-kalan.test.ts`, `tests/perakende-kasa-menu.test.ts`): eskiden yalnız eşik değişince menü işareti oynamazdı, şimdi
-   oynar. Kafe menüsünün sabit dosyaları değişmedi.
+   oynar. Kafe menüsünün sabit dosyaları değişmedi. Toplu indirimin testi (`tests/magaza-urun-db.test.ts`) de
+   artık fiyatı artıracak indirimin atlandığını bekler.
 
 **Birleşti (23 Aralık): `dil-magaza` (#614, 0.143.0, göç yok).** Mağaza ekranları ve bütün retleri iki dilde; mağazaya ya da yurt dışı şubesine
 bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`docs/DIL.md` › Panelin adı). Kafelerde değişiklik
