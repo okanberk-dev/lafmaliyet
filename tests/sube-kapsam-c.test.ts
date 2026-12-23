@@ -20,7 +20,6 @@ import { baslangicVeriKumesi } from "./fixtures/baslangic";
 
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const root = join(__dirname, "..");
 const read = turkceKaynak;
 const BRANCHES = [
   { id: "tuzla", name: "Tuzla" },
@@ -80,7 +79,7 @@ test("kaynak: Onaylar ve zil tek şubede şubenin istekleri; karaoke yalnız ken
   assert.match(read("src/app/panel/onaylar/kasa-section.tsx"), /loadCashRequestQueue\(undefined, await currentBranchScope\(\), me\.role !== "admin", allCategories, await istekDili\(\)\)/);
   assert.match(read("src/app/panel/onaylar/karaoke-section.tsx"), /if \(!\(await featureHere\("karaoke", await currentBranchScope\(\)\)\)\) return null;/);
   const kasa = read("src/server/bell/kasa.ts");
-  assert.match(kasa, /pendingCashBellRows\(scope\),\s+cashOutBellRow\(now, scope\),\s+pendingClosedRows\(scope\),/);
+  assert.match(kasa, /pendingCashBellRows\(scope\),\s+cashOutBellRow\(now, scope, strict\),\s+pendingClosedRows\(scope\),/);
   const ops = read("src/server/bell/ops.ts");
   assert.match(ops, /pendingWasteSummary\(\{ scope: await currentBranchScope\(\) \}\)/);
   assert.match(ops, /if \(!featureInScope\("karaoke", await currentBranchScope\(\), await listBranches\(\)\)\) return \[\];/);

@@ -477,14 +477,15 @@ async function expenseUpdatedAt(id: number): Promise<string | null> {
   return e?.updatedAt.toISOString() ?? null;
 }
 
-// ---------------------------------------------------------------- Zil (yönetici)
+// ---------------------------------------------------------------- Zil (yönetici, müdür)
 
 /**
- * Yöneticinin zilinde bekleyen kasadan çıkan ve fotoğraf kaldırma istekleri: tek satır ("3 kasa isteği onay bekliyor").
+ * Yöneticinin ve müdürün zilinde bekleyen kasadan çıkan ve fotoğraf kaldırma istekleri: tek satır ("3 kasa isteği onay bekliyor").
  * `scope`: tek şube seçiliyken yalnız o şubenin istekleri (şube kapsamı C P1-1; `requestBranches`). Silinenler'deki
- * şubenin istekleri yok (`silinenSubeIstekleri`)
+ * şubenin istekleri yok (`silinenSubeIstekleri`). `strict` (müdür): şubesi bilinmeyen istek ve kararını yalnız
+ * yöneticinin verebildiği istek (satırı yöneticinin kategorisinde; kartta `ownerDecides`) sayılmaz
  */
-export async function cashOutBellRow(now = new Date(), scope: BranchScope = ALL_BRANCHES): Promise<{ id: string; count: number; firstId: number; oldestAt: Date; text: string } | null> {
+export async function cashOutBellRow(now = new Date(), scope: BranchScope = ALL_BRANCHES, strict = false): Promise<{ id: string; count: number; firstId: number; oldestAt: Date; text: string } | null> {
   const db = getDb();
   const rows = await db
     .select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload, title: r.title, bumpedAt: r.bumpedAt, createdAt: r.createdAt, requestedByName: r.requestedByName })
@@ -493,7 +494,8 @@ export async function cashOutBellRow(now = new Date(), scope: BranchScope = ALL_
     .orderBy(asc(r.createdAt));
   // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi istekKapsamda ile süzülür
   const branchOf = (scope === ALL_BRANCHES && !kapsamliKisiOf()) || !rows.length ? null : await requestBranches(db, rows);
-  const live = await silinenSubeIstekleriniDusur(db, branchOf ? rows.filter((x) => istekKapsamda(branchOf.get(x.id) ?? null, scope)) : rows);
+  const kapsamda = await silinenSubeIstekleriniDusur(db, branchOf ? rows.filter((x) => istekKapsamda(branchOf.get(x.id) ?? null, scope) && (!strict || branchOf.get(x.id) === scope)) : rows);
+  const live = strict ? await mudurunKarari(kapsamda) : kapsamda;
   if (!live.length) return null;
   const newest = Math.max(...live.map((x) => x.bumpedAt.getTime()));
   return {
@@ -506,4 +508,23 @@ export async function cashOutBellRow(now = new Date(), scope: BranchScope = ALL_
       .map((x) => `${x.title} (${x.requestedByName})`)
       .join(" · "),
   };
+}
+
+/** Müdürün karar verebildiği istekler: satırı yöneticinin kategorisindeki düzeltme ve silme isteği düşer (assertOwnerRowOpen'ın kuralı) */
+async function mudurunKarari<T extends { kind: string; payload: unknown }>(rows: T[]): Promise<T[]> {
+  const satirOf = (x: T) => {
+    const p = x.kind === "kasa-cikan" ? CashOutRequestPayload.safeParse(x.payload) : null;
+    return p?.success ? p.data.cashOutId : null;
+  };
+  const ids = rows.flatMap((x) => satirOf(x) ?? []);
+  if (!ids.length) return rows;
+  const [satirlar, staffIds] = await Promise.all([
+    getDb()
+      .select({ id: s.expenseEntries.cashOutId, categoryId: s.expenseEntries.categoryId })
+      .from(s.expenseEntries)
+      .where(inArray(s.expenseEntries.cashOutId, ids)),
+    staffCategoryIds(),
+  ]);
+  const kapali = new Set(satirlar.filter((o) => ownerCategoryRow(o, staffIds)).map((o) => o.id));
+  return rows.filter((x) => !kapali.has(satirOf(x) ?? -1));
 }

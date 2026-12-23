@@ -98,7 +98,8 @@ değişmesin.
   hesabı "etkin" kaldığı için Web Push ve kişiye giden e-postalar (vardiya, kontrol listesi, karaoke) gitmeye devam
   ediyordu; alıcı kuralı tek yerde (`src/server/notify/reachable.ts`), şube yeniden açılınca kendiliğinden yeniden alır.
 - Onaylar'da yalnız şubesinin kasa ve zayi / ikram isteklerini görür ve karara bağlar; şubesi bilinmeyen istek ona
-  kapalı (`reviewBranchRefusal`, `loadCashRequestQueue(…, strict)`). Kartın gösterdiği, isteğin tuttuğu fotoğrafı
+  kapalı (`reviewBranchRefusal`, `loadCashRequestQueue(…, strict)`). Bekleyen kasa isteği zilinde de aynı süzgeçle
+  durur (`src/server/bell/kasa.ts` › `onayBekleyenler`); cihaz bildirimi ve e-posta gitmez. Kartın gösterdiği, isteğin tuttuğu fotoğrafı
   (geç kasa raporunun Z'si, kasadan çıkan isteğinin fişi; onaya kadar bağlanmaz, yükleyeni personel) /api/foto ona
   verir: karar veren görür, yalnız şubesinin isteğininki ve önerilen kategori yöneticinin değilse
   (`src/server/photo-read/rules.ts` › `heldForReview`). Personel isteğe karar vermez, tutulan fotoğrafı

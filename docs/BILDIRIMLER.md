@@ -63,7 +63,10 @@ istekleri durur (istek başına bir satır, `/panel/onaylar#istek-<id>`'e götü
 dakikada bir yeniden okunmamış olur; [ONAYLAR.md](ONAYLAR.md)). Personelde aynı başlığın adı **İsteklerim**: reçete
 önerilerinin ve isteklerinin sonucu ("22 Ekim kasa düzeltmeniz onaylandı", "Yönetici: <not>"). Kasadan çıkan ve
 fotoğraf kaldırma istekleri yöneticide tek satırdır ("3 kasa isteği onay bekliyor"); kapalı gün bildirimi istek başına
-"Kapalı gün onayı bekliyor", personelde sonucu "23 Eki Per: kapalı gün onaylandı / reddedildi / geri alındı". Geç zayi /
+"Kapalı gün onayı bekliyor", personelde sonucu "23 Eki Per: kapalı gün onaylandı / reddedildi / geri alındı". Müdürün
+zilinde de kasa isteklerinin bu üç satırı vardır (0.141.0): yalnız kendi şubesinin ve Onaylar'da karar verebildiği
+istekler (yöneticinin kategorisindeki satırın isteği yok); aynı kimlik, aynı okundu kuralı. Cihaz bildirimi ve e-posta
+müdüre gitmez, personelin zili değişmedi. Geç zayi /
 ikram ve zayi silme istekleri yöneticide tek satırdır ("3 zayi / ikram isteği onay bekliyor"); personelde sonucu "Geç
 kayıt onaylandı: 2× Latte M (15 Eki)", "Silme reddedildi: …", kaydı başkasının isteğiyle silinen kişiye "Kaydınız
 silindi: Süt 1,5 LT (15 Eki) · Ayşe istedi" ([ZAYI-IKRAM.md](ZAYI-IKRAM.md)). Karaoke sayacı silme istekleri
