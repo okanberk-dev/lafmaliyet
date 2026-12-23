@@ -6,13 +6,13 @@ import { useRouter } from "next/navigation";
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { KameraGorunumu, KameraSatiri } from "@/components/barkod/kamera-okutma";
-import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
+import { OkunamayanKod, OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
-import { barkodMetinleri } from "@/lib/barkod/metin";
-import type { Okutma } from "@/lib/barkod/okutma";
+import { barkodMetinleri, okunamadiMetni } from "@/lib/barkod/metin";
+import type { Okutma, OkutmaHatasi } from "@/lib/barkod/okutma";
 import { adetPlani, okutmaTurlari, satiraYerlestir } from "@/lib/barkod/okutma-listesi";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import type { FisTuru } from "@/lib/perakende/mal-kabul";
@@ -553,7 +553,12 @@ export function SayimEkrani({
   }, [son]);
 
   // Klavye gibi okuyucu (USB, Bluetooth, DataWedge tuş olayları): yalnız okuyucusu açık mağazada
-  useBarkodOkuyucu({ etkin: okuyucu && acik, onOkut: okut, onHata: () => setUyari(null), tekrarSustur: false });
+  // Okunamayan kod belgeye yazılmaz: kataloğun tanıdığı kod (sağlaması tutmayan barkod, stok kodu) okutma sayılır, öbüründe hata sesi
+  // çalar ve nedeni yazılır
+  const taniyor = useCallback((kod: string) => sozlukRef.current?.bul(kod) != null, []);
+  const okunamadi = useCallback((h: OkutmaHatasi) => setUyari(h.kod.trim() ? okunamadiMetni(h.neden, dil) : null), [dil]);
+  const okunamayan = useMemo(() => ({ taniyor, onHata: okunamadi }), [taniyor, okunamadi]);
+  useBarkodOkuyucu({ etkin: okuyucu && acik, onOkut: okut, onHata: okunamadi, taniyor, tekrarSustur: false });
 
   const geriAl = (x: Satir) => {
     if (x.geriAlindi || x.durum === "reddedildi") return;
@@ -720,7 +725,9 @@ export function SayimEkrani({
       ) : null}
 
       <section className="flex flex-col gap-3 rounded-card bg-surface p-3 ring-1 ring-line sm:p-4">
-        <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} kamera={okuyucu} kameraOtomatik kameraGorunumu={kameraGorunumu} />
+        <OkunamayanKod.Provider value={okunamayan}>
+          <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} kamera={okuyucu} kameraOtomatik kameraGorunumu={kameraGorunumu} />
+        </OkunamayanKod.Provider>
         {!okuyucu ? <p className="text-xs text-ink-mute">{m.okuyucuKapali}</p> : null}
         <p className="text-xs text-ink-mute" data-stok-kodu-ipucu="">
           {m.stokKoduIpucu}

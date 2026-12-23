@@ -42,7 +42,7 @@ import {
   type KameraHatasi,
   type KameraKesinSonuc,
 } from "../src/lib/barkod/kamera";
-import { kameraSonucunuBildir, TITRESIM } from "../src/components/barkod/geri-bildirim";
+import { kameraSonucunuBildir, sonucuBildir, TITRESIM } from "../src/components/barkod/geri-bildirim";
 import { kameraTercihi, kameraTercihiniYaz } from "../src/components/barkod/kamera-tercihi";
 import { KAMERA_TERCIH_ANAHTARI, KAMERA_YENILE_ANAHTARI } from "../src/lib/barkod/kamera-anahtar";
 import { KAMERA_TASLAK_ANAHTARI, KAMERA_TASLAK_EN_ESKI_MS, kameraTaslagiOku, kameraTaslagiYaz } from "../src/lib/barkod/kamera-taslak";
@@ -857,4 +857,28 @@ test("tek seferlik ekranlar: Ürün bul, Ürünler araması ve ürün formu kame
   assert.ok(sakla.includes("kameraTaslagiYaz(location.pathname, Date.now(), {"), "taslak sayfanın yoluyla");
   assert.doesNotMatch(sakla, /\b(?:fiyat|liste|alis)\b/, "tutarlar taslağa girmez");
   assert.match(form, /kameraTaslagiOku\(sessionStorage\.getItem\(KAMERA_TASLAK_ANAHTARI\), location\.pathname, Date\.now\(\)\);\s*sessionStorage\.removeItem\(KAMERA_TASLAK_ANAHTARI\);/, "okununca silinir");
+});
+
+test("okunamayan kod: ekranın katalogdan tanıdığı kod okutma sayılır (bozuk sağlama, stok kodu); öbürü okunamadı kalır", () => {
+  const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
+  const alinan: string[] = [];
+  const hatalar: string[] = [];
+  const s = { onOkut: (o: { kod: string }) => void alinan.push(o.kod), onHata: (h: { kod: string }) => void hatalar.push(h.kod), taniyor: (kod: string) => kod === EAN13_BOZUK, ses: false };
+  sonucuBildir(isleyici.isle(EAN13_BOZUK, "okuyucu", 0), s);
+  assert.deepEqual([alinan, hatalar], [[EAN13_BOZUK], []]);
+  const k = kameraSonucunuBildir(isleyici.isle(`]E0${EAN13_BOZUK}`, "kamera", 10), s);
+  assert.deepEqual([k.tur, alinan.length, hatalar], ["okundu", 2, []]);
+  const baska = `${EAN13_BOZUK.slice(0, 12)}${(Number(EAN13_BOZUK[12]) + 1) % 10}`;
+  const sonuc = isleyici.isle(baska === EAN13 ? `${EAN13_BOZUK.slice(0, 12)}${(Number(EAN13_BOZUK[12]) + 2) % 10}` : baska, "elle", 20);
+  sonucuBildir(sonuc, s);
+  assert.equal(sonuc.tur, "okunamadi");
+  assert.deepEqual([alinan.length, hatalar.length], [2, 1]);
+  // Tanıma verilmeyen ekran eskisi gibi
+  sonucuBildir(isleyici.isle(EAN13_BOZUK, "okuyucu", 30), { onOkut: s.onOkut, onHata: s.onHata, ses: false });
+  assert.deepEqual([alinan.length, hatalar.length], [2, 2]);
+  // Sayım ekranı iki yolda da (okuyucu, okutma kutusu) tanır ve nedeni yazar
+  const ekran = read("src/components/magaza/sayim-ekrani.tsx");
+  assert.match(ekran, /useBarkodOkuyucu\(\{[^}]*onHata: okunamadi, taniyor/);
+  assert.match(ekran, /<OkunamayanKod\.Provider value=\{okunamayan\}>\s*<OkutmaKutusu /);
+  assert.match(ekran, /okunamadiMetni\(h\.neden, dil\)/);
 });
