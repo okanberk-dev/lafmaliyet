@@ -9,7 +9,10 @@
  */
 
 import { type BranchScope, isKume, kapsamIcerir } from "./branches";
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import { priceProduct, type Model } from "./calc/engine";
+import type { Dil } from "./dil";
+import { ortakBicim } from "./dil/ortak-bicim";
 import { dateTR, num, tl2, tlUnit, type ParaBicimi } from "./format";
 import { sameFactor, type PackEvidence } from "./product-match";
 import { addDays } from "./reminders";
@@ -450,35 +453,37 @@ export function livePct(proposedUnit: number, currentUnit: number): number | nul
  * "+%52" / "−%45" / "+%1.103". İşaret ile yüzde arasında görünmez kelime birleştirici (U+2060): dar sütunda (zil)
  * "−" satır sonunda tek başına kalmasın
  */
-export function signedPct(p: number): string {
-  return `${p >= 0 ? "+" : "−"}\u2060%${num(Math.abs(p) * 100)}`;
+export function signedPct(p: number, dil: Dil = "tr"): string {
+  return `${p >= 0 ? "+" : "−"}\u2060${bugunOrtakMetin(dil).zam.yuzde(ortakBicim(dil).num(Math.abs(p) * 100))}`;
 }
 
 /** "Süt +%52, Karton bardak (ilk fiyat) ve 2 hammadde daha" (en çok 3); şimdiki fiyatı olmayanınki ilk fiyattır */
-export function holdsSummary(items: { name: string; pct: number | null }[], max = 3): string {
-  const head = items.slice(0, max).map((i) => (i.pct === null ? `${i.name} (${FIRST_PRICE_LABEL})` : `${i.name} ${signedPct(i.pct)}`));
-  return items.length > max ? `${head.join(", ")} ve ${items.length - max} hammadde daha` : head.join(", ");
+export function holdsSummary(items: { name: string; pct: number | null }[], max = 3, dil: Dil = "tr"): string {
+  const m = bugunOrtakMetin(dil);
+  const head = items.slice(0, max).map((i) => (i.pct === null ? `${i.name} (${m.fiyatOnayi.ilkFiyat})` : `${i.name} ${signedPct(i.pct, dil)}`));
+  return items.length > max ? m.zam.veDaha(head.join(", "), items.length - max) : head.join(", ");
 }
 
 /** Hammaddenin şimdiki fiyatı yokken faturadan gelen fiyat (priceStep: çarpanı kesin değilse onaya düşer) */
-export const FIRST_PRICE_LABEL = "ilk fiyat";
+export const FIRST_PRICE_LABEL = bugunOrtakMetin.tr.fiyatOnayi.ilkFiyat;
 
 /**
  * Onay bekleme nedeni (zil, e-posta, Genel bakış): "faturadaki fiyat şimdikinden %40'tan fazla farklı", yalnız ilk
  * fiyatlar varsa "faturadan gelen ilk fiyat, çarpanı kesin değil", ikisi birden varsa ikisi
  */
-export function holdReason(items: { pct: number | null }[]): string {
+export function holdReason(items: { pct: number | null }[], dil: Dil = "tr"): string {
+  const m = bugunOrtakMetin(dil).fiyatOnayi;
   const first = items.some((i) => i.pct === null);
   const jump = items.some((i) => i.pct !== null);
-  if (first && !jump) return "faturadan gelen ilk fiyat, çarpanı kesin değil";
-  if (first) return "faturadaki fiyat şimdikinden %40'tan fazla farklı ya da ilk fiyat";
-  return "faturadaki fiyat şimdikinden %40'tan fazla farklı";
+  if (first && !jump) return m.nedenIlk;
+  if (first) return m.nedenIkisi;
+  return m.nedenFark;
 }
 
 /** holdReason cümle başında (Genel bakış, Bugün, e-posta): "Faturadaki fiyat şimdikinden %40'tan fazla farklı" */
-export function holdReasonSentence(items: { pct: number | null }[]): string {
-  const r = holdReason(items);
-  return `${r.charAt(0).toLocaleUpperCase("tr-TR")}${r.slice(1)}`;
+export function holdReasonSentence(items: { pct: number | null }[], dil: Dil = "tr"): string {
+  const r = holdReason(items, dil);
+  return `${r.charAt(0).toLocaleUpperCase(dil === "tr" ? "tr-TR" : "en")}${r.slice(1)}`;
 }
 
 /** İşlem geçmişi için: "Süt +%52 (Sütaş 21.10.2026)" */
@@ -490,21 +495,22 @@ export function holdLogText(h: { name: string; pct: number | null; supplier: str
  * Onay beklerken maliyete etkisi: şimdiki fiyatı olan hammadde onu kullanır; ilk fiyatı bekleyenin (şimdiki fiyatı yok)
  * maliyeti 0 ₺ sayılır ("şimdiki fiyatla" demek maliyetin doğru olduğunu sandırırdı)
  */
-export function holdEffectSentence(items: { pct: number | null }[], para: ParaBicimi): string {
+export function holdEffectSentence(items: { pct: number | null }[], para: ParaBicimi, dil: Dil = "tr"): string {
+  const m = bugunOrtakMetin(dil).fiyatOnayi;
   const first = items.some((i) => i.pct === null);
   const jump = items.some((i) => i.pct !== null);
-  if (first && !jump) return `Onaylanana kadar maliyetlerde 0 ${para.simge} sayılır.`;
-  if (first) return `Onaylanana kadar maliyetler şimdiki fiyatla hesaplanır; ilk fiyatı bekleyenler 0 ${para.simge} sayılır.`;
-  return "Onaylanana kadar maliyetler şimdiki fiyatla hesaplanır.";
+  if (first && !jump) return m.etkiSifir(para.simge);
+  if (first) return m.etkiIkisi(para.simge);
+  return m.etki;
 }
 
 /** Genel bakış ve zil metni (insights.Alert biçimi); bekleyen yoksa null */
-export function holdAlert(holds: { name: string; pct: number | null }[], para: ParaBicimi): { level: "warning"; title: string; detail: string; href: string } | null {
+export function holdAlert(holds: { name: string; pct: number | null }[], para: ParaBicimi, dil: Dil = "tr"): { level: "warning"; title: string; detail: string; href: string } | null {
   if (!holds.length) return null;
   return {
     level: "warning",
-    title: `Fiyat onayı: ${holds.length} hammadde`,
-    detail: `${holdReasonSentence(holds)}: ${holdsSummary(holds)}. ${holdEffectSentence(holds, para)}`,
+    title: bugunOrtakMetin(dil).fiyatOnayi.baslik(holds.length),
+    detail: `${holdReasonSentence(holds, dil)}: ${holdsSummary(holds, 3, dil)}. ${holdEffectSentence(holds, para, dil)}`,
     href: HOLDS_HREF,
   };
 }

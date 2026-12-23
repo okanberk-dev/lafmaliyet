@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import type { ParaBicimi } from "./format";
 import { daysBetween } from "./reminders";
 import { kurus } from "./money";
@@ -445,9 +446,10 @@ export function matchCashOutInvoices<O extends InvoiceCashOut, I extends CashOut
 export const CASH_OUT_INVOICES_HREF = "/panel/faturalar?durum=kontrol#kasa-faturali";
 
 /** Bildirimdeki ve Bugün'deki özet: "Migros 2.400,00 ₺ (24.10)" ya da "Migros 2.400,00 ₺ ve 2 alım daha" */
-export function pendingCashOutSummary(rows: readonly Pick<InvoiceCashOut, "store" | "amount" | "date" | "receiptDate">[], para: ParaBicimi): string {
+export function pendingCashOutSummary(rows: readonly Pick<InvoiceCashOut, "store" | "amount" | "date" | "receiptDate">[], para: ParaBicimi, dil: Dil = "tr"): string {
   if (!rows.length) return "";
+  const m = bugunOrtakMetin(dil).kasaAlimi;
   const first = rows[0];
-  const head = `${first.store?.trim() || "Yeri yazılmamış alım"} ${para.money(first.amount)}`;
-  return rows.length > 1 ? `${head} ve ${rows.length - 1} alım daha` : head;
+  const head = `${first.store?.trim() || m.yersiz} ${para.money(first.amount)}`;
+  return rows.length > 1 ? m.daha(head, rows.length - 1) : head;
 }

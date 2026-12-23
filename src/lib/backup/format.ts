@@ -18,6 +18,9 @@
 import { ESKI_TABLOLAR } from "@/lib/asilpos/eski-adlar";
 import { formatBytes } from "@/lib/documents";
 
+import { bugunOrtakMetin } from "../bugun-ortak-metin";
+import type { Dil } from "../dil";
+
 export const BACKUP_FORMAT = "laffogato-yedek";
 export const BACKUP_VERSION = 1;
 /**
@@ -459,12 +462,13 @@ export function backupDue(lastAt: string | null, now: Date): boolean {
  * Zildeki yedek hatırlatması (yalnız canlıda; src/lib/job-health.ts › systemAlerts ekler). Kimlik son yedeğin
  * gününden: okundu işareti yeni bir yedek alınana kadar kalır.
  */
-export function backupReminder(lastAt: string | null, now: Date): { id: string; title: string; body: string } | null {
+export function backupReminder(lastAt: string | null, now: Date, dil: Dil = "tr"): { id: string; title: string; body: string } | null {
   if (!backupDue(lastAt, now)) return null;
+  const m = bugunOrtakMetin(dil).isler;
   return {
     id: `yedek-${lastAt ? trDay(new Date(lastAt)) : "yok"}`,
-    title: lastAt ? `Yedek almayalı ${backupAgeDays(lastAt, now)} gün oldu` : "Henüz yedek indirilmedi",
-    body: "Ayarlar › Yedek › Yedeği indir; dosyayı bilgisayarınızda ya da Drive'da saklayın.",
+    title: lastAt ? m.yedekEski(backupAgeDays(lastAt, now)) : m.yedekYok,
+    body: m.yedekNasil,
   };
 }
 

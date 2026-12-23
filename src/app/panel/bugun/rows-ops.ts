@@ -5,8 +5,10 @@
 // Olguları src/server/data/today-ops.ts toplar (iki rolde); personelin olgusunda tutar ve maliyet yok.
 // Testler: tests/bugun.test.ts.
 
+import { bugunMetin } from "@/lib/bugun-metin";
 import { isStarted } from "@/lib/checklists";
-import { num } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { posMarksText, staleForText, tillPosCounts } from "@/lib/prices/pos";
 import { soldOutLineText, type SoldOutFact } from "@/lib/site-menu/sold-out";
 
@@ -36,11 +38,13 @@ export interface OpsDayFacts {
  * yalnız menüyü yöneten (patron, müdür) değiştirir, kasiyer değiştiremez. Personelde satır yok. "Tümü"de birden çok
  * kasa açıkken sayı kasaların toplamıdır, ardından kasa başına: "Kasada değişecek 4 fiyat (Tuzla 3, Marina 1)".
  */
-export const posRow: DayRow = (f) => {
+export const posRow: DayRow = (f, { dil }) => {
+  const m = bugunMetin(dil);
+  const { num } = ortakBicim(dil);
   const p = f.pos;
   const pending = p && p.count > 0 ? p : null;
   const asilpos = p?.kasa === "AsilPOS";
-  const oldest = pending?.oldest ? ` En eskisi ${staleForText(pending.oldest, f.now)} bekliyor.` : "";
+  const oldest = pending?.oldest ? m.enEskisiBekliyor(staleForText(pending.oldest, f.now, dil)) : "";
   // "Tümü"de birden çok kasa açıkken kasa başına sayı: " (Tuzla 3, Marina 1)" (şube kapsamı A3)
   const counts = tillPosCounts(pending?.byBranch);
   const per = counts ? ` (${counts})` : "";
@@ -49,29 +53,29 @@ export const posRow: DayRow = (f) => {
     if (!pending || asilpos) return null;
     return {
       key: "modpos",
-      title: "Kasadaki fiyatlar",
+      title: m.kasadakiFiyatlar,
       status: "todo",
-      badge: `${num(pending.count)} fiyat`,
-      detail: `Eski kasada değişecek ${num(pending.count)} fiyat${per}; değiştirdikçe işaretleyin.${oldest}`,
+      badge: m.rozetFiyat(num(pending.count)),
+      detail: m.eskiKasadaDegisecekFiyat(num(pending.count), per, oldest),
       href: "/panel/kasa/fiyatlar",
-      action: "Listeyi aç",
+      action: m.listeyiAc,
     };
   }
-  const marks = posMarksText(f.ops?.posMarks ?? [], f.now);
+  const marks = posMarksText(f.ops?.posMarks ?? [], f.now, dil);
   if (!pending) {
     if (!marks) return null;
-    return { key: "modpos", title: "Kasadaki fiyatlar", status: "done", detail: marks, href: "/panel/urunler/fiyatlar?sekme=kasa#son-isaretlenenler", action: "Son işaretlenenler" };
+    return { key: "modpos", title: m.kasadakiFiyatlar, status: "done", detail: marks, href: "/panel/urunler/fiyatlar?sekme=kasa#son-isaretlenenler", action: m.sonIsaretlenenler };
   }
   return {
     key: "modpos",
-    title: "Kasadaki fiyatlar",
+    title: m.kasadakiFiyatlar,
     status: "todo",
-    badge: `${num(pending.count)} fiyat`,
+    badge: m.rozetFiyat(num(pending.count)),
     detail: asilpos
-      ? `Kasada değişecek ${num(pending.count)} fiyat${per} (siteye bağlı olmayan ürünler): AsilPOS'ta yerel ürünse orada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin; AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın.${oldest}${marks ? ` ${marks}` : ""}`
-      : `Kasada değişecek ${num(pending.count)} fiyat${per}: eski kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin.${oldest}${marks ? ` ${marks}` : ""}`,
+      ? m.kasadaDegisecekFiyatSiteye(num(pending.count), per, oldest, marks ? ` ${marks}` : "")
+      : m.kasadaDegisecekFiyatEski(num(pending.count), per, oldest, marks ? ` ${marks}` : ""),
     href: "/panel/urunler/fiyatlar?sekme=kasa",
-    action: "Kasaya işle",
+    action: m.kasayaIsle,
   };
 };
 
@@ -84,6 +88,9 @@ export const posRow: DayRow = (f) => {
  * beklerken açıklamanın sonunda not, yöneticiyi Onaylar'a götürür.
  */
 export const checklistYesterday: DayRow = (f, c) => {
+  const { dil } = c;
+  const m = bugunMetin(dil);
+  const { num } = ortakBicim(dil);
   const y = f.checklistsYesterday;
   if (!y) return null;
   // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
@@ -98,20 +105,20 @@ export const checklistYesterday: DayRow = (f, c) => {
   const problems = y.lists.flatMap((l) => l.run?.issues ?? []).filter((x) => admin || x.open);
   if (!missing.length && !problems.length) return null;
   const parts = [
-    ...missing.map((l) => (isStarted(l) && l.run ? `${l.name}: ${num(l.run.required - l.run.done)} madde yapılmadı` : `${l.name}: hiç açılmadı`)),
+    ...missing.map((l) => (isStarted(l) && l.run ? m.maddeYapilmadi(l.name, num(l.run.required - l.run.done)) : m.hicAcilmadi(l.name))),
     ...problems.map((x) => x.text),
   ];
   const pending = closed?.state === "pending";
-  const note = pending ? " · Personel kapalıydık dedi (onay bekliyor)" : admin && cashMissing ? " · Kasa raporu da yok; kafe kapalıysa önemsemeyin." : "";
+  const note = pending ? m.personelKapaliydikDediOnay : admin && cashMissing ? m.kasaRaporuDaYok : "";
   return {
     key: "liste-dun",
-    title: "Dünkü kontrol listeleri",
+    title: m.dunkuKontrolListeleri,
     status: admin ? "warn" : "todo",
-    badge: missing.length ? `${num(missing.length)} eksik` : `${num(problems.length)} sorun`,
+    badge: missing.length ? m.rozetEksik(num(missing.length)) : m.rozetSorun(num(problems.length)),
     detail: `${clip(parts.join(" · "), 160)}${note}`,
     ...(pending && admin
-      ? { href: closed.requestId ? `/panel/onaylar#istek-${closed.requestId}` : "/panel/onaylar", action: "Onaya bak" }
-      : { href: `/panel/kontrol/gecmis?gun=${y.day}`, action: "Geçmişe bak" }),
+      ? { href: closed.requestId ? `/panel/onaylar#istek-${closed.requestId}` : "/panel/onaylar", action: m.onayaBak }
+      : { href: `/panel/kontrol/gecmis?gun=${y.day}`, action: m.gecmiseBak }),
   };
 };
 
@@ -120,7 +127,7 @@ export const checklistYesterday: DayRow = (f, c) => {
  * Tükenenler kartına götürür. Personelin kaydı 16 saatten eskiyse uyarı rengi: "Tiramisu 2 gündür tükendi: geldiyse satışa açın"
  * (src/lib/site-menu/sold-out.ts › soldOutLineText). Olgu yoksa satır yok.
  */
-export function soldOutLine(f: DayFacts): CafeLine | null {
-  const line = soldOutLineText(f.ops?.soldOut?.items ?? [], f.now);
+export function soldOutLine(f: DayFacts, dil: Dil = "tr"): CafeLine | null {
+  const line = soldOutLineText(f.ops?.soldOut?.items ?? [], f.now, dil);
   return line ? { key: "tukendi", ...line, href: "/panel/siparisler#tukenenler" } : null;
 }

@@ -10,9 +10,9 @@ import { birimAdi } from "@/lib/dil/birim";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import type { ProposedProduct, RecipeSnapshot } from "@/server/db/schema";
 
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import { SIZE_LABELS } from "./constants";
 import { cleanName, formulaStartMessage, isUnpriced, nameKey, readMoneyText, startsLikeFormula, type MoneyRead } from "./count-item";
-import { num, type ParaBicimi } from "./format";
 import { receteOneriMetin } from "./recete-oneri-metin";
 
 export type { ProposedProduct, RecipeSnapshot };
@@ -284,9 +284,11 @@ export function groupNewProposals<T extends { id: number; name: string; size: Pr
 }
 
 /** Reçete defterindeki şerit: "2 reçete değişikliği ve 1 yeni ürün önerisi onay bekliyor" */
-export function pendingSummary(changes: number, newProducts: number): string {
-  const parts = [changes ? `${num(changes)} reçete değişikliği` : null, newProducts ? `${num(newProducts)} yeni ürün önerisi` : null].filter(Boolean);
-  return parts.length ? `${parts.join(" ve ")} onay bekliyor` : "";
+export function pendingSummary(changes: number, newProducts: number, dil: Dil = "tr"): string {
+  const m = bugunOrtakMetin(dil).onayOzeti;
+  const n = ortakBicim(dil).num;
+  const parts = [changes ? m.degisiklik(n(changes)) : null, newProducts ? m.yeniUrun(n(newProducts)) : null].filter(Boolean);
+  return parts.length ? m.bekliyor(parts.join(m.ve)) : "";
 }
 
 /**

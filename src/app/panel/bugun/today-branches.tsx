@@ -7,7 +7,11 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { GrowthPill } from "@/components/ui/misc";
 import { diffMatters, paymentShares, type BranchDayRow, type BranchDaySummary, type Payments } from "@/lib/branch-day";
-import { pct, type ParaBicimi } from "@/lib/format";
+import { bugunMetin } from "@/lib/bugun-metin";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { tarihEN } from "@/lib/dil/tarih";
+import type { ParaBicimi } from "@/lib/format";
 import { longDateTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 
@@ -20,24 +24,26 @@ const PAYMENT_COLOR: Record<keyof Payments, string> = {
   other: "bg-ink-quiet",
 };
 
-const signedPct = (g: number) => `${g >= 0.0005 ? "+" : ""}${pct(g, Math.abs(g) >= 1 ? 0 : 1)}`;
+const signedPct = (g: number, dil: Dil) => `${g >= 0.0005 ? "+" : ""}${ortakBicim(dil).pct(g, Math.abs(g) >= 1 ? 0 : 1)}`;
 
-/** "Perşembe" → "geçen perşembe" */
-const lastWeekLabel = (day: string) => `geçen ${longDateTR(day).split(" ")[2]?.toLocaleLowerCase("tr-TR") ?? "hafta"}`;
+/** "Perşembe" → "geçen perşembe" ("last Thursday") */
+const lastWeekLabel = (day: string, dil: Dil) => bugunMetin(dil).gecen(dil === "en" ? tarihEN.uzunGun(day).split(" ")[0] : (longDateTR(day, dil).split(" ")[2]?.toLocaleLowerCase("tr-TR") ?? "hafta"));
 
-function Change({ value, day, before, para }: { value: number | null; day: string; before: number | null; para: ParaBicimi }) {
+function Change({ value, day, before, para, dil = "tr" }: { value: number | null; day: string; before: number | null; para: ParaBicimi; dil?: Dil }) {
+  const m = bugunMetin(dil);
   if (value === null) return null;
   return (
-    <span title={`${lastWeekLabel(day)}: ${para.tl(before)}`} className="inline-flex">
+    <span title={`${lastWeekLabel(day, dil)}: ${para.tl(before)}`} className="inline-flex">
       <GrowthPill value={value}>
-        {signedPct(value)}
-        <span className="sr-only"> ({lastWeekLabel(day)} gününe göre)</span>
+        {signedPct(value, dil)}
+        <span className="sr-only"> {m.gununeGore(lastWeekLabel(day, dil))}</span>
       </GrowthPill>
     </span>
   );
 }
 
-function BranchLine({ row, day, para }: { row: BranchDayRow; day: string; para: ParaBicimi }) {
+function BranchLine({ row, day, para, dil = "tr" }: { row: BranchDayRow; day: string; para: ParaBicimi; dil?: Dil }) {
+  const m = bugunMetin(dil);
   const href = `/panel/kasa?gun=${day}&sube=${encodeURIComponent(row.id)}`;
   if (row.revenue === null) {
     return (
@@ -45,16 +51,16 @@ function BranchLine({ row, day, para }: { row: BranchDayRow; day: string; para: 
         <Link href={href} className="flex items-center justify-between gap-3 px-2 py-2.5 hover:bg-surface">
           <span className="min-w-0 truncate text-sm font-medium text-ink">{row.name}</span>
           <Badge tone="amber" dot>
-            Gün sonu yok
+            {m.gunSonuYok}
           </Badge>
         </Link>
       </li>
     );
   }
   const facts = [
-    row.receipts !== null ? `${row.receipts} fiş` : null,
-    row.avgReceipt !== null ? `ort. ${para.tl(row.avgReceipt)}` : null,
-    row.source === "asilpos" ? "AsilPOS gün sonu" : row.source === "modpos" ? "Eski kasa kaydından" : null,
+    row.receipts !== null ? m.fis(row.receipts) : null,
+    row.avgReceipt !== null ? m.ortalama(para.tl(row.avgReceipt)) : null,
+    row.source === "asilpos" ? m.asilposGunSonu2 : row.source === "modpos" ? m.eskiKasaKaydindan : null,
   ].filter(Boolean);
   return (
     <li>
@@ -63,14 +69,14 @@ function BranchLine({ row, day, para }: { row: BranchDayRow; day: string; para: 
           <span className="min-w-0 truncate text-sm font-medium text-ink">{row.name}</span>
           <span className="flex shrink-0 items-center gap-2">
             <span className="text-sm font-semibold tabular text-ink">{para.tl(row.revenue)}</span>
-            <Change value={row.change} day={day} before={row.lastWeek} para={para} />
+            <Change value={row.change} day={day} before={row.lastWeek} para={para} dil={dil} />
           </span>
         </span>
         <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-mute">
           <span>{facts.join(" · ")}</span>
           {diffMatters(row.cashDiff) ? (
             <Badge tone={row.cashDiff < 0 ? "red" : "amber"}>
-              Kasa {row.cashDiff < 0 ? "eksik" : "fazla"} {para.tl(Math.abs(row.cashDiff))}
+              {m.kasaFarki(row.cashDiff < 0 ? m.eksik : m.fazla)} {para.tl(Math.abs(row.cashDiff))}
             </Badge>
           ) : null}
         </span>
@@ -85,39 +91,41 @@ function BranchLine({ row, day, para }: { row: BranchDayRow; day: string; para: 
  * kapattıysa bugün, yoksa dün (src/lib/branch-day.ts pickDay). Satır o şubenin o günkü kasasına götürür. `para`: verinin
  * okunduğu kapsamın biçimi (loadBranchDay'in kapsamı, `seciliPara(await areaScope("karsilastirma"))`; sayfanın seçimi değil)
  */
-export function TodayBranches({ data, para }: { data: BranchDaySummary; para: ParaBicimi }) {
-  const shares = paymentShares(data.payments);
+export function TodayBranches({ data, para, dil = "tr" }: { data: BranchDaySummary; para: ParaBicimi; dil?: Dil }) {
+  const m = bugunMetin(dil);
+  const { pct } = ortakBicim(dil);
+  const shares = paymentShares(data.payments, dil);
   const reported = data.rows.length - data.missing;
   // Son sekiz günün çizgisi (Arc sparkline): gün sonu gelmeyen gün çizilmez, eksik şubeli gün adında söylenir
-  const trend = data.trend.flatMap((p) => (p.revenue === null ? [] : [{ label: `${longDateTR(p.day)}${p.missing ? ` · ${p.missing} şube eksik` : ""}`, value: p.revenue }]));
+  const trend = data.trend.flatMap((p) => (p.revenue === null ? [] : [{ label: `${longDateTR(p.day, dil)}${p.missing ? m.subeEksik(p.missing) : ""}`, value: p.revenue }]));
   const trendAvg = trend.length ? trend.reduce((a, p) => a + p.value, 0) / trend.length : null;
   return (
     <Card>
       <CardHeader
         icon={<Store />}
-        title={data.isToday ? "Şubelerde bugün" : "Şubelerde dün"}
-        description={longDateTR(data.day)}
+        title={data.isToday ? m.subelerdeBugun : m.subelerdeDun}
+        description={longDateTR(data.day, dil)}
         actions={
           <ButtonLink href={`/panel/kasa?gun=${data.day}`} variant="secondary" size="sm" className="pointer-coarse:h-11">
-            Kasa
+            {m.kasa}
           </ButtonLink>
         }
       />
       <CardContent className="flex flex-col gap-4 px-3 pb-4 sm:px-5 sm:pb-5">
         <div className="px-2">
           <p className="text-[13px] text-ink-mute">
-            {data.missing ? `${reported} / ${data.rows.length} şubenin cirosu` : data.rows.length > 1 ? `${data.rows.length} şubenin cirosu` : "Ciro"}
+            {data.missing ? m.subeninCirosu(reported, data.rows.length) : data.rows.length > 1 ? m.subeninCirosu2(data.rows.length) : m.ciro}
           </p>
           <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="text-3xl font-semibold tracking-tight tabular text-ink">{para.tl(data.revenue)}</span>
             {data.change !== null ? (
               <GrowthPill value={data.change}>
-                {signedPct(data.change)} {lastWeekLabel(data.day)}
+                {signedPct(data.change, dil)} {lastWeekLabel(data.day, dil)}
               </GrowthPill>
             ) : null}
           </div>
-          {data.receipts ? <p className="mt-1 text-xs text-ink-mute tabular">{data.receipts} fiş · ödenmez / ikram hariç</p> : null}
-          {trend.length > 1 && trendAvg !== null ? <MoneySparkline className="mt-3" label={`Son ${trend.length} gün`} birim={para.birim} change={`ort. ${para.tl(trendAvg)}`} points={trend} /> : null}
+          {data.receipts ? <p className="mt-1 text-xs text-ink-mute tabular">{m.fisOdenmezIkramHaric(data.receipts)}</p> : null}
+          {trend.length > 1 && trendAvg !== null ? <MoneySparkline className="mt-3" label={m.sonGun(trend.length)} birim={para.birim} change={m.ortalama(para.tl(trendAvg))} points={trend} /> : null}
         </div>
 
         {shares.length ? (
@@ -145,7 +153,7 @@ export function TodayBranches({ data, para }: { data: BranchDaySummary; para: Pa
 
         <ul className="flex flex-col divide-y divide-line">
           {data.rows.map((r) => (
-            <BranchLine key={r.id} row={r} day={data.day} para={para} />
+            <BranchLine key={r.id} row={r} day={data.day} para={para} dil={dil} />
           ))}
         </ul>
       </CardContent>

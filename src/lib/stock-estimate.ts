@@ -22,6 +22,10 @@ import { PACKAGING_CATEGORY } from "./constants";
 import { num } from "./format";
 import { panelWasteCounts } from "./asilpos/ikram";
 import { missingAsilposDays } from "./asilpos/status";
+import type { Dil } from "./dil";
+import { birimAdi } from "./dil/birim";
+import { ortakBicim } from "./dil/ortak-bicim";
+import { odemeKartiMetin } from "./odeme-karti-metin";
 import { tillDayKey } from "./pos/tills";
 import { addDays, shiftMonth, todayTR } from "./reminders";
 import { OPTION_KINDS, OPTION_PRODUCTS, optionProductId, optionTotals, productForLine, sizeLabel } from "./site-sales/calc";
@@ -356,11 +360,12 @@ export function suggestThreshold(dailyUse: number | null, leadDays: number, fact
 }
 
 /** "≈ 4 gün", "1 günden az", "60+ gün"; bilinmiyorsa "–" */
-export function daysLeftText(days: number | null): string {
+export function daysLeftText(days: number | null, dil: Dil = "tr"): string {
+  const m = odemeKartiMetin(dil);
   if (days === null) return "–";
-  if (days < 1) return "1 günden az";
-  if (days > 60) return "60+ gün";
-  return `≈ ${num(Math.floor(days))} gün`;
+  if (days < 1) return m.birGundenAz;
+  if (days > 60) return m.altmisUstu;
+  return m.yaklasikGun(ortakBicim(dil).num(Math.floor(days)));
 }
 
 /** Ekrandaki birim ve çarpanı: sayım birimi (KG, LT, ADET, DİLİM), yoksa kendi birimi */
@@ -389,8 +394,8 @@ export function recipePerUnit(items: readonly Pick<RecipeItem, "productId" | "in
 }
 
 /** Miktar ekrandaki birimde: "1,81 KG", "12 ADET" (KG ve LT iki, öteki birimler bir ondalık) */
-export function stockQty(own: number, d: { unit: string; factor: number }): string {
-  return `${num(own / d.factor, d.factor >= 1000 ? 2 : 1)} ${d.unit}`;
+export function stockQty(own: number, d: { unit: string; factor: number }, dil: Dil = "tr"): string {
+  return `${ortakBicim(dil).num(own / d.factor, d.factor >= 1000 ? 2 : 1)} ${birimAdi(d.unit, dil)}`;
 }
 
 /** Eşik alanının değeri (sayım biriminde, binlik ayraçsız): 2500 gr → "2,5" */
@@ -690,11 +695,11 @@ export interface StockAlertItem {
 }
 
 /** Genel bakış ve Bugün'ün kartı: en çok `max` kritik kalem ve kalanların sayısı */
-export function stockAlertItems(critical: readonly StockEstimateLine[], max = 4): { items: StockAlertItem[]; more: number } {
+export function stockAlertItems(critical: readonly StockEstimateLine[], max = 4, dil: Dil = "tr"): { items: StockAlertItem[]; more: number } {
   const items = critical.slice(0, max).map((l) => ({
     ingredientId: l.ingredientId,
     name: l.name,
-    text: `≈ ${stockQty(l.estimate ?? 0, l)} · eşik ${stockQty(l.threshold ?? 0, l)}${l.daysLeft !== null ? ` · ${daysLeftText(l.daysLeft)} yeter` : ""}`,
+    text: odemeKartiMetin(dil).esik(stockQty(l.estimate ?? 0, l, dil), stockQty(l.threshold ?? 0, l, dil), l.daysLeft !== null ? daysLeftText(l.daysLeft, dil) : null),
   }));
   return { items, more: Math.max(0, critical.length - items.length) };
 }

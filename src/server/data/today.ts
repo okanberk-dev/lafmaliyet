@@ -23,6 +23,7 @@ import { shiftMonth } from "@/lib/calc/engine";
 import { priceAlert } from "@/lib/calc/price-impact";
 import { branchDayKey, businessDate } from "@/lib/cash-report";
 import { pendingCashOutSummary } from "@/lib/cash-outs";
+import type { Dil } from "@/lib/dil";
 import { switchDayFor } from "@/lib/pos/tills";
 import { groupNewProposals } from "@/lib/recipe-change";
 import type { UpcomingItem } from "@/lib/reminders";
@@ -194,7 +195,7 @@ async function staffFacts(c: DayContext, channel = false): Promise<RoleFacts> {
  * `viewer`: bakan yönetici (kendi ertesi gün düzeltmesi uyarı sayılmaz; zil ile aynı kural). `view`: kasaların
  * görünümü ("Tümü"de birden çok kasa: zincir ve işaretler şube şube).
  */
-async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO[] | null>, view: Promise<CashView | null>): Promise<RoleFacts> {
+async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO[] | null>, view: Promise<CashView | null>, dil: Dil): Promise<RoleFacts> {
   // Seçili kapsam (şube ayrımı, 27 Kasım 2026): faturaların, eşlenmemiş ürünlerin, onayların ve ödemelerin sayısı yalnız
   // seçili şubenin (ve işletme genelinin); "Tümü"de hepsi
   const scope = await currentBranchScope();
@@ -223,7 +224,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
     // sonradan başarılı bir eşitleme olana kadar (bugun/logic.ts systemIssues; fatura satırı eşitlemeyi sormaz,
     // docs/planlar/CRITIQUE.md §3 today)
     isProductionRuntime() && !kapsamli
-      ? safe(Promise.all([loadJobsOverview(now), lastParasutSyncOkAt()]).then(([o, okAt]) => systemIssues(o, now, okAt)))
+      ? safe(Promise.all([loadJobsOverview(now), lastParasutSyncOkAt()]).then(([o, okAt]) => systemIssues(o, now, okAt, dil)))
       : Promise.resolve([]),
     // Şube seçiliyken o şubenin ve işletme genelinin ödemeleri ve faturaları (docs/SUBE.md › Ödemeler); kişinin şube
     // görünümü "Firma geneli" ise bütün şubelerin (şube ayrımı parça 4). Müdürde hep şubesi
@@ -249,7 +250,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         cashOuts:
           pending.length || duplicates.length
             ? // Faturalar işletme geneli, Türk lirası ("Tümü"de yalnız Türk lirası kasaları); satır yabancı şubede acikIsler ile düşer
-              { count: pending.length, summary: pendingCashOutSummary(pending, subeParasi(null)), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
+              { count: pending.length, summary: pendingCashOutSummary(pending, subeParasi(null), dil), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
             : null,
       })),
     ),
@@ -293,7 +294,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         const model = await modelP;
         if (!model) return null;
         const pa = await loadPriceAlerts(model);
-        const alert = priceAlert(pa.changes, pa.actionable, pa.loss.totalLoss, subeParasi(null));
+        const alert = priceAlert(pa.changes, pa.actionable, pa.loss.totalLoss, subeParasi(null), dil);
         return alert ? { detail: alert.detail, href: alert.href, count: pa.actionable.length } : null;
       })(),
     ),
@@ -338,7 +339,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
  * Bugün ekranının bütün verisi. Şimdiki zaman oturum okumasından (requireUser, çerez) sonra okunur: Cache Components
  * önceden render ederken saat okumaz; sayfa zaten isteğe göre çizilir.
  */
-export async function loadToday(user: CurrentUser): Promise<TodayData> {
+export async function loadToday(user: CurrentUser, dil: Dil = "tr"): Promise<TodayData> {
   const now = new Date();
   const c = dayContext(now);
   // yönetici-kapsamı: sube okumalar isteğin kapsamıyla; işletme geneli olgular adminFacts'te ayrıca kapalı
@@ -389,7 +390,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
     safe(closedYesterday(user, now)),
     // Operasyonun olguları (kasadaki fiyatlar, Tükendi, taslak): iki rolde, rolün kendi yükleyicileriyle
     opsFacts(user, now),
-    admin ? adminFacts(now, user.id, cashP, viewP) : staffFacts(c, channel !== null),
+    admin ? adminFacts(now, user.id, cashP, viewP, dil) : staffFacts(c, channel !== null),
     // AsilPOS'a geçiş günü: yalnız metinler (günün kasası; okunamazsa ModPOS, bugünkü gibi). Kasanın şubesinin geçiş
     // günü (çok şube): ModPOS'ta kalan şubede metinler ModPOS der
     safe(Promise.all([loadSwitchDays(), currentTillBranch()]).then(([d, b]) => switchDayFor(d, b))),
@@ -403,7 +404,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
   const photoMarks = !admin && reports?.length ? await safe(asilposPhotoMarks(getDb(), reports.map((r) => r.id))) : null;
   // Tuzla'nın Beko'sunda bekleyen fotoğrafın metni Beko'dan alınan Z raporu (öbür cihazda alan yok: eski Pavo metni)
   const pendingIds = photoMarks && reports ? reports.filter((r) => photoMarks.get(r.id) === "pending").map((r) => r.id) : [];
-  const bekoTexts = pendingIds.length ? await safe(asilposBekoPhotoTexts(getDb(), pendingIds)) : null;
+  const bekoTexts = pendingIds.length ? await safe(asilposBekoPhotoTexts(getDb(), pendingIds, dil)) : null;
   // Günün raporu; şube verilince o şubenin (işaretler de branchDayKey'le)
   const lite = (date: string, branchId?: string): CashLite | null => {
     const r = reports?.find((x) => x.date === date && (branchId === undefined || x.branchId === branchId));

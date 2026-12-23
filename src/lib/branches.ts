@@ -8,6 +8,7 @@
 
 import { z } from "zod";
 
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import { ANA_PARA_BIRIMI, type IsTuru, type Sahiplik, type SubeDili } from "./sube-tipi";
 
 import type { Dil } from "@/lib/dil";
@@ -413,7 +414,7 @@ export function selectedChannel<T extends Pick<BranchRow, "id" | "kind">>(scope:
 }
 
 /** Online kanal seçiliyken kasa ve stok satırlarının yerindeki tek metin (Bugün, Kasadaki fiyatlar) */
-export const CHANNEL_NO_TILL = "Bu kanalın kasası ve stoğu yok";
+export const CHANNEL_NO_TILL = bugunOrtakMetin.tr.kanalKasasiYok;
 
 /**
  * İşletme geneli ekranda gösterilen kasa satırları (Tedarikçiler'in işlenmemiş kasa ödemeleri; docs/SUBE.md › Ödemeler):

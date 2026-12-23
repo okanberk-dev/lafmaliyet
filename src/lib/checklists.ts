@@ -9,7 +9,10 @@
 import type { DigestBox } from "@/server/notify/digest-template";
 
 import { type BranchRow, type BranchScope, kapsamIcerir, tillBranches } from "./branches";
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import { businessDate, DAY_TURN_HOUR } from "./cash-report";
+import type { Dil } from "./dil";
+import { ortakBicim } from "./dil/ortak-bicim";
 import { num } from "./format";
 import { KEEP_DAYS } from "./photo-rules";
 import { addDays, isCalendarDate, longDateTR } from "./reminders";
@@ -600,8 +603,9 @@ export function groupBySection<T extends { section: string | null }>(items: T[])
 // ---------------------------------------------------------------- Metin
 
 /** "Açılış" → "Açılış listesi"; adında "liste" ya da "çizelge" geçen ad olduğu gibi kalır */
-export function listTitle(name: string): string {
-  return /liste|çizelge/.test(name.toLocaleLowerCase("tr-TR")) ? name : `${name} listesi`;
+export function listTitle(name: string, dil: Dil = "tr"): string {
+  const adinda = dil === "en" ? /liste|çizelge|list/ : /liste|çizelge/;
+  return adinda.test(name.toLocaleLowerCase("tr-TR")) ? name : bugunOrtakMetin(dil).liste.baslik(name);
 }
 
 /** İlk harf küçük (Türkçe: "İçecek" → "içecek") */
@@ -610,16 +614,19 @@ export function lowerFirst(s: string): string {
 }
 
 /** "Ayşe", "Ayşe ve Mehmet", "Ayşe, Mehmet ve Can", "Ayşe, Mehmet ve 2 kişi" */
-export function whoText(names: string[]): string {
+export function whoText(names: string[], dil: Dil = "tr"): string {
+  const m = bugunOrtakMetin(dil).liste;
   if (names.length <= 1) return names[0] ?? "";
-  if (names.length === 2) return `${names[0]} ve ${names[1]}`;
-  if (names.length === 3) return `${names[0]}, ${names[1]} ve ${names[2]}`;
-  return `${names[0]}, ${names[1]} ve ${names.length - 2} kişi`;
+  if (names.length === 2) return m.ve(names[0], names[1]);
+  if (names.length === 3) return m.ve(`${names[0]}, ${names[1]}`, names[2]);
+  return m.ve(`${names[0]}, ${names[1]}`, m.kisiDaha(names.length - 2));
 }
 
 /** "{n} madde, {p} fotoğraflı" (fotoğraflı madde yoksa yalnız madde sayısı) */
-export function itemsText(l: Pick<ChecklistLite, "required" | "photos">): string {
-  return `${num(l.required)} madde${l.photos > 0 ? `, ${num(l.photos)} fotoğraflı` : ""}`;
+export function itemsText(l: Pick<ChecklistLite, "required" | "photos">, dil: Dil = "tr"): string {
+  const m = bugunOrtakMetin(dil).liste;
+  const n = ortakBicim(dil).num;
+  return `${m.madde(n(l.required))}${l.photos > 0 ? m.fotografli(n(l.photos)) : ""}`;
 }
 
 /** Bugün'deki kısaltmayla aynı kural: en çok `max` karakter, kısalınca sonuna "…" */
