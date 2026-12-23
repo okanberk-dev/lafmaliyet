@@ -1158,8 +1158,8 @@ test("dil: satırlar, tahminler ve notlar kişinin dilinde; dil verilmezse Türk
   assert.deepEqual(planNotes(en, opts, "en").map((n) => n.key), planNotes(tr, opts).map((n) => n.key));
   const yazilar = [
     ...lines(en).flatMap((l) => [lineLabel(l, "en"), l.detail ?? ""]),
-    ...en.estimates.flatMap((e) => [e.title, e.note]),
-    ...planNotes(en, opts, "en").flatMap((n) => [n.title, n.text ?? ""]),
+    ...en.estimates.flatMap((e) => [e.title, e.note ?? ""]),
+    ...planNotes(en, opts, "en").flatMap((n) => [n.title, n.text]),
     ...en.weeks.map((w) => `${weekTitle(w.index, "en")} ${rangeText(w.from, w.to, "en")}`),
   ];
   assert.deepEqual(yazilar.filter((x) => turkceKalanlar(x, TURKCE_ASCII).length), []);
