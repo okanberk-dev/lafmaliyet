@@ -7,6 +7,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import * as k from "../src/lib/checklists";
+import { listBlock } from "../src/lib/checklist-month";
 import { cozHata } from "../src/lib/dil/hata";
 import * as v from "../src/lib/vardiya";
 import { applyDraft, draftSummary, draftToCells, shiftDraftSystem, SHIFT_DRAFT_SYSTEM } from "../src/lib/vardiya-taslak";
@@ -66,4 +68,28 @@ test("vardiya taslağı: kutular, atlananlar ve yönerge kişinin dilinde; Türk
   assert.deepEqual(draftToCells(ham, ctx).skipped, ["Ayşe, Salı: bu şubede hazır sabahçı vardiyası yok; saatleri yazın."]);
   assert.equal(applyDraft([{ ref: "u:1", userId: 1, name: "Ayşe", texts: ["Off", "", "", "", "", "", ""] }], en).changed, 0);
   assert.equal(draftSummary(1, 2, "en"), "1 box changed · 2 people added");
+});
+
+test("kontrol: aralık, değer, günler ve ret metinleri iki dilde", () => {
+  const olcu = { min: 0.5, max: 4, unit: "°C" };
+  assert.deepEqual([k.rangeText(olcu), k.rangeText(olcu, "en")], ["0,5–4 °C", "0.5–4 °C"]);
+  assert.deepEqual([k.rangeText({ min: null, max: 4, unit: null }), k.rangeText({ min: null, max: 4, unit: null }, "en")], ["en çok 4", "at most 4"]);
+  assert.deepEqual([k.valueText(olcu, 3.5), k.valueText(olcu, 3.5, "en")], ["3,5 °C", "3.5 °C"]);
+  assert.deepEqual([[1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5], [1, 3]].map((d) => k.weekdaysText(d, "en")), ["Every day", "Weekdays", "Mon, Wed"]);
+  for (const t of [k.DAY_CLOSED_TEXT, k.LIST_CHANGED_TEXT]) assert.ok(k.refreshNeeded(t) && k.refreshNeeded(cozHata(t, "en")));
+  assert.equal(k.refreshNeeded("Notu yazın"), false);
+});
+
+test("kontrol: ölçüm İngilizcede noktayla okunur, iki türlü okunan sayı sorulur; Türkçede ikisi de ondalıktır", () => {
+  assert.deepEqual(["3.5", "-18", "−18", "1,5", "abc"].map((r) => k.parseReading(r, false, "en")), [3.5, -18, -18, null, null]);
+  assert.deepEqual(["3.5", "3,5", "1,5"].map((r) => k.parseReading(r)), [3.5, 3.5, 1.5]);
+  assert.match(k.readingError("1,5", "Enter the number", "en"), /two ways/);
+  assert.equal(k.readingError("abc", "Enter the number", "en"), "Enter the number");
+  assert.equal(k.readingError("1,5", "Sayıyı yazın"), "Sayıyı yazın");
+});
+
+test("kontrol: aylık belgenin satırları şubenin dilinde", () => {
+  const girdi = { lite: { name: "Açılış", opensAt: "08:00", dueAt: "10:30", run: null }, run: null, items: [{ id: 1, label: "Vitrin", type: "check" as const, section: null, hint: null, required: true, unit: null, min: null, max: null }], answers: [] };
+  assert.deepEqual([listBlock(girdi).stateText, listBlock(girdi).items[0].answer], ["Doldurulmadı", "Yanıtsız"]);
+  assert.deepEqual([listBlock(girdi, "en").stateText, listBlock(girdi, "en").items[0].answer], ["Not filled in", "Not answered"]);
 });

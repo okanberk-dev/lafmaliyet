@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
+import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
@@ -11,22 +13,33 @@ import { listBranches } from "@/server/branches";
 import { loadChecklistTemplates } from "@/server/data/checklists";
 import { photoStorage } from "@/server/storage/photos";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 
 import { KontrolTabs } from "../tabs";
 import { TemplatesClient } from "./templates-client";
 
-export const metadata: Metadata = { title: "Listeleri düzenle" };
-
-const DESCRIPTION =
-  "Listelerin maddeleri ve saatleri; değişiklik o gün başlamış listeye değil sonrakilere uygulanır.";
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => kontrolMetin(dil).listeleriDuzenle);
 
 /** Listeleri düzenle (yalnız yönetici): listeler, etkin / pasif, yeni liste */
 export default function ChecklistTemplatesPage() {
   return (
+    <Suspense fallback={<PageSkeleton rows={4} />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa() {
+  const dil = await istekDili();
+  const m = kontrolMetin(dil);
+  return (
     <Suspense
       fallback={
         <>
-          <PageHeader path="/panel/kontrol/duzenle" title="Listeleri düzenle" description={DESCRIPTION} />
+          <PageHeader path="/panel/kontrol/duzenle" title={m.listeleriDuzenle} description={m.listelerinMaddeleriVeSaatleri} dil={dil} />
           <PageSkeleton rows={4} />
         </>
       }
@@ -37,6 +50,8 @@ export default function ChecklistTemplatesPage() {
 }
 
 async function TemplatesContent() {
+  const dil = await istekDili();
+  const m = kontrolMetin(dil);
   const sinirli = kapsamliMi(await requireAdmin("sube"));
   // Şube seçiliyken o şubenin ve bütün şubelerin listeleri (şube ayrımı, 27 Kasım 2026; Kontrol listeleri gibi `scoped`):
   // önceden Marina seçiliyken Tuzla'ya özel listeler de düzenlenebilir görünüyordu. "Tümü"de hepsi
@@ -46,14 +61,14 @@ async function TemplatesContent() {
   const storage = photoStorage();
   return (
     <>
-      <PageHeader path="/panel/kontrol/duzenle" title="Listeleri düzenle" description={DESCRIPTION} tabs={<KontrolTabs current="/panel/kontrol/duzenle" role="admin" />} />
+      <PageHeader path="/panel/kontrol/duzenle" title={m.listeleriDuzenle} description={m.listelerinMaddeleriVeSaatleri} tabs={<KontrolTabs current="/panel/kontrol/duzenle" role="admin" />} dil={dil} />
       {!storage.available ? (
         <Notice
           tone="neutral"
           className="mb-4"
-          title="Fotoğraf deposu kurulmadı: fotoğraflı maddeler görünmez"
+          title={m.fotografDeposuKurulmadiFotografli}
         >
-          Depo bağlanana kadar fotoğraf isteyen maddeler listelerde görünmez.
+          {m.depoBaglananaKadarFotograf}
         </Notice>
       ) : null}
       <TemplatesClient

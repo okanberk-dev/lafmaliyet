@@ -5,6 +5,8 @@ import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
 import { useMemo, useOptimistic, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { useClock } from "@/components/panel/live/clock";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +17,6 @@ import { Notice } from "@/components/ui/notice";
 import {
   clockInstant,
   clockText,
-  DAY_CLOSED_TEXT,
   groupBySection,
   inRange,
   isAnswered,
@@ -33,8 +34,10 @@ import {
   type AnswerLite,
   type ChecklistItemSnap,
   type RunLite,
+  refreshNeeded,
+  readingError,
 } from "@/lib/checklists";
-import { num } from "@/lib/format";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { cn } from "@/lib/utils";
 import { answerChecklistItem } from "@/server/actions/checklists";
 
@@ -47,12 +50,7 @@ type Op = { op: "ok" } | { op: "issue"; note: string } | { op: "value"; value: n
 export type Submit = (item: ChecklistItemSnap, op: Op, optimistic?: AnswerLite | null) => Promise<boolean>;
 
 /** Sıcaklık maddesinde aralık dışı ölçümün hazır notları (nota eklenir) */
-const QUICK_NOTES = ["Kapı kapatıldı", "Termostat ayarlandı", "Ürünler başka dolaba alındı", "Servis arandı"];
-
-/** Eylem hiç yanıt vermedi (ağ kesik); fotoğraf yüklemesinin bağlantı hatasıyla aynı söz */
-const OFFLINE_TEXT = "Kaydedilemedi: bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.";
-/** Sayfa eski sürümün eylemini çağırdı (bu arada panel güncellendi): yenileyince düzelir */
-const STALE_TEXT = "Panel güncellendi; sayfayı yenileyip yeniden deneyin.";
+const QUICK_NOTES = (soz: typeof kontrolMetin.tr) => [soz.kapiKapatildi, soz.termostatAyarlandi, soz.urunlerBaskaDolabaAlindi, soz.servisArandi];
 
 /**
  * Listeyi doldurma formu. Yanıtlar sunucudan gelir (prop); yerelde yalnız katmanlar durur: işaretlerin iyimser hâli
@@ -85,6 +83,8 @@ export function RunForm({
   photos: boolean;
   me: string;
 }) {
+  const dil = useDil();
+  const soz = useMetin(kontrolMetin);
   const router = useRouter();
   const [, start] = useActionTransition();
   // Yüklenen fotoğrafların yanıtı: sayfa yenilenip (renderedAt ilerleyince) sunucunun yanıtı gelene kadar
@@ -109,7 +109,7 @@ export function RunForm({
   const refused = (error: string) => {
     toast.error(error);
     // Gün 05:00'te döndü (ya da liste değişti): sayfa yeni günün listesini açar
-    if (error === DAY_CLOSED_TEXT || error.startsWith("Liste değişti")) router.refresh();
+    if (refreshNeeded(error)) router.refresh();
   };
 
   // Eylem atılırsa (ağ kesildi, panel güncellendi) hata geçişten taşıp sayfayı hata ekranına düşürmesin: iyimser
@@ -117,9 +117,9 @@ export function RunForm({
   // tek kimlikle: art arda dokunuşlar üst üste yığılmaz.
   const unreachable = (e: unknown) => {
     if (unstable_isUnrecognizedActionError(e)) {
-      toast.error(STALE_TEXT, { id: "kontrol-kayit", duration: 30_000, action: { label: "Yenile", onClick: () => window.location.reload() } });
+      toast.error(soz.panelGuncellendiSayfayiYenileyip, { id: "kontrol-kayit", duration: 30_000, action: { label: soz.yenile, onClick: () => window.location.reload() } });
     } else {
-      toast.error(OFFLINE_TEXT, { id: "kontrol-kayit" });
+      toast.error(soz.kaydedilemediBaglantiKurulamadiInternetinizi, { id: "kontrol-kayit" });
     }
   };
 
@@ -140,14 +140,14 @@ export function RunForm({
           resolve(false);
           return;
         }
-        if (res.data.completedNow) toast.success(`${title} tamam. Teşekkürler!`);
+        if (res.data.completedNow) toast.success(soz.tamamTesekkurler(title));
         resolve(true);
       });
     });
 
   const onUploaded = (itemId: number, answer: AnswerLite, completedNow: boolean) => {
     setUploaded((u) => ({ ...u, [itemId]: answer }));
-    if (completedNow) toast.success(`${title} tamam. Teşekkürler!`);
+    if (completedNow) toast.success(soz.tamamTesekkurler(title));
     router.refresh();
   };
 
@@ -177,10 +177,10 @@ export function RunForm({
         <Notice
           tone="good"
           live="polite"
-          title={`Liste tamam${summary.completedAt ? ` · ${timeTR(summary.completedAt)}` : ""} · ${whoText(summary.contributors)}`}
+          title={soz.listeTamam(summary.completedAt ? ` · ${timeTR(summary.completedAt)}` : "", whoText(summary.contributors, dil))}
           action={
             <ButtonLink href="/panel/bugun" variant="secondary" size="xs">
-              Bugün&apos;e dön
+              {soz.bugunEDon}
             </ButtonLink>
           }
         />
@@ -207,14 +207,14 @@ export function RunForm({
         });
         if (hourly) return <HourlySection key={g.section ?? "-"} section={g.section ?? ""} items={g.items} shown={shown} day={day} nowMs={nowMs}>{rows}</HourlySection>;
         return (
-          <section key={g.section ?? "-"} aria-label={g.section ?? "Maddeler"} className="space-y-2.5">
+          <section key={g.section ?? "-"} aria-label={g.section ?? soz.maddeler} className="space-y-2.5">
             {g.section ? <h2 className="px-1 text-[12px] font-semibold tracking-wide text-ink-mute uppercase">{g.section}</h2> : null}
             {rows}
           </section>
         );
       })}
       <ButtonLink href="/panel/bugun" variant="ghost" className="max-sm:h-12 max-sm:w-full">
-        Bugün&apos;e dön
+        {soz.bugunEDon}
       </ButtonLink>
     </div>
   );
@@ -222,17 +222,19 @@ export function RunForm({
 
 /** Yapışkan ilerleme: "3 / 11 madde · 1 fotoğraf kaldı"; tamamken "Liste tamam" */
 function ProgressBar({ summary: s }: { summary: RunLite }) {
+  const soz = useMetin(kontrolMetin);
+  const { num } = ortakBicim(dil);
   return (
     <div className="sticky top-(--mobile-top-h) z-20 -mx-4 border-b border-line bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
       <p role="status" aria-live="polite" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink tabular">
         {s.complete ? (
           <>
-            <CircleCheck size={16} className="text-good" aria-hidden="true" /> Liste tamam
+            <CircleCheck size={16} className="text-good" aria-hidden="true" /> {soz.listeTamam2}
           </>
         ) : (
           <>
-            {num(s.done)} / {num(s.required)} madde
-            {s.photosLeft ? <span className="font-normal text-ink-mute"> · {num(s.photosLeft)} fotoğraf kaldı</span> : null}
+            {soz.madde3(num(s.done), num(s.required))}
+            {s.photosLeft ? <span className="font-normal text-ink-mute"> {soz.fotografKaldi2(num(s.photosLeft))}</span> : null}
           </>
         )}
       </p>
@@ -260,16 +262,17 @@ function sectionUnits(groups: Group[], day: string, nowMs: number): Unit[] {
 
 /** Saati gelmemiş saatlik bölümler: sıradaki saat ve açılacağı an, sonrakiler tek satırda */
 function LockedSlots({ groups, day }: { groups: Group[]; day: string }) {
+  const soz = useMetin(kontrolMetin);
   const [next, ...rest] = groups;
   const at = slotOpensInstant(day, next.section);
   return (
-    <section aria-label="Saati gelmemiş bölümler" className="rounded-card border border-dashed border-line-strong p-4 text-sm text-ink-mute">
+    <section aria-label={soz.saatiGelmemisBolumler} className="rounded-card border border-dashed border-line-strong p-4 text-sm text-ink-mute">
       <p className="flex items-center gap-2 font-medium text-ink">
-        <Clock size={16} aria-hidden="true" /> Sıradaki: {next.section}
-        {at ? <span className="font-normal text-ink-mute tabular">· açılış {timeTR(at.toISOString())}</span> : null}
+        <Clock size={16} aria-hidden="true" /> {soz.siradaki(next.section)}
+        {at ? <span className="font-normal text-ink-mute tabular">{soz.acilis(timeTR(at.toISOString()))}</span> : null}
       </p>
-      {rest.length ? <p className="mt-1.5 leading-6 tabular">Sonra: {rest.map((g) => sectionSlot(g.section)).join(", ")}</p> : null}
-      <p className="mt-1.5 text-[13px] leading-5">Her saatin imzası ve fotoğrafı saati gelince atılır; önceden doldurulamaz.</p>
+      {rest.length ? <p className="mt-1.5 leading-6 tabular">{soz.sonra2(rest.map((g) => sectionSlot(g.section)).join(", "))}</p> : null}
+      <p className="mt-1.5 text-[13px] leading-5">{soz.herSaatinImzasiVe}</p>
     </section>
   );
 }
@@ -293,6 +296,7 @@ function HourlySection({
   nowMs: number;
   children: ReactNode;
 }) {
+  const soz = useMetin(kontrolMetin);
   const slot = sectionSlot(section) ?? "05:00";
   const answers = items.map((i) => shown.get(i.id) ?? null);
   const requiredDone = items.every((i, n) => !i.required || isAnswered(i, answers[n]));
@@ -303,12 +307,12 @@ function HourlySection({
   const first = answers.filter((a): a is AnswerLite => a !== null).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
   const status = requiredDone ? (
     <span className={cn("text-xs font-medium", issue ? "text-warn" : "text-good-ink")}>
-      {issue ? "Sorun var" : "İmzalandı"}
+      {issue ? soz.sorunVar : soz.imzalandi}
       {first ? ` · ${first.by} ${timeTR(first.at)}` : ""}
     </span>
   ) : passed ? (
     <Badge tone="red" dot>
-      Eksik
+      {soz.eksik2}
     </Badge>
   ) : (
     <span className="text-xs text-ink-mute tabular">
@@ -330,12 +334,13 @@ function HourlySection({
 
 /** Bir maddenin satırı: ad, "isteğe bağlı", ipucu, yanıt veren ve saati */
 function ItemRow({ item, answer, children }: { item: ChecklistItemSnap; answer: AnswerLite | null; children: ReactNode }) {
+  const soz = useMetin(kontrolMetin);
   return (
     <div className="rounded-card bg-surface p-4 ring-1 ring-line">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="min-w-0 text-[15px] leading-6 font-medium text-pretty text-ink">
           {item.label}
-          {!item.required ? <span className="ml-2 text-xs font-normal text-ink-mute">isteğe bağlı</span> : null}
+          {!item.required ? <span className="ml-2 text-xs font-normal text-ink-mute">{soz.istegeBagli}</span> : null}
         </p>
         {answer ? <Meta answer={answer} /> : null}
       </div>
@@ -376,8 +381,9 @@ const hadIssue = (a: AnswerLite) => a.status === "issue" || a.history.some((v) =
 
 /** `sign`: saatlik bölümde düğme "İmzala" der, yanıt "İmzalandı" (yanıtı veren ve saati imzadır) */
 function CheckItem({ item, answer, submit, draft, sign = false }: ItemProps & { sign?: boolean }) {
-  const okText = sign ? "İmzala" : "Tamam";
-  const doneText = sign ? "İmzalandı" : "Tamam";
+  const soz = useMetin(kontrolMetin);
+  const okText = sign ? soz.imzala : soz.tamam;
+  const doneText = sign ? soz.imzalandi : soz.tamam;
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -395,7 +401,7 @@ function CheckItem({ item, answer, submit, draft, sign = false }: ItemProps & { 
   const saveIssue = async (e: FormEvent) => {
     e.preventDefault();
     const text = note.trim();
-    if (!text) return setError("Sorunu kısaca yazın");
+    if (!text) return setError(soz.sorunuKisacaYazin);
     setSaving(true);
     const done = await submit(item, { op: "issue", note: text }, draft(item, { status: "issue", note: text }));
     setSaving(false);
@@ -405,12 +411,12 @@ function CheckItem({ item, answer, submit, draft, sign = false }: ItemProps & { 
   if (editing) {
     return (
       <form onSubmit={saveIssue} className="space-y-3">
-        <Field label="Ne sorun var?" error={error} htmlFor={`sorun-${item.id}`}>
+        <Field label={soz.neSorunVar} error={error} htmlFor={`sorun-${item.id}`}>
           <Textarea
             id={`sorun-${item.id}`}
             value={note}
             maxLength={NOTE_MAX}
-            placeholder="ör. buz makinesi su kaçırıyor"
+            placeholder={soz.orBuzMakinesiSu}
             aria-invalid={error ? true : undefined}
             onChange={(e) => {
               setNote(e.target.value);
@@ -420,7 +426,7 @@ function CheckItem({ item, answer, submit, draft, sign = false }: ItemProps & { 
         </Field>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={saving} className="max-sm:h-12 max-sm:flex-1">
-            Kaydet
+            {soz.kaydet}
           </Button>
           {answer ? (
             <Button variant="secondary" onClick={ok} disabled={saving} className="max-sm:h-12 max-sm:flex-1">
@@ -428,7 +434,7 @@ function CheckItem({ item, answer, submit, draft, sign = false }: ItemProps & { 
             </Button>
           ) : null}
           <Button variant="ghost" onClick={() => setEditing(false)} disabled={saving} className="max-sm:h-12">
-            Vazgeç
+            {soz.vazgec}
           </Button>
         </div>
       </form>
@@ -440,14 +446,14 @@ function CheckItem({ item, answer, submit, draft, sign = false }: ItemProps & { 
         <Button variant="secondary" onClick={ok} className="flex-1 text-ink max-sm:h-12">
           {sign ? <PenLine size={17} aria-hidden="true" /> : <Check size={17} aria-hidden="true" />} {okText}
         </Button>
-        <TextButton onClick={openEditor}>Sorun var</TextButton>
+        <TextButton onClick={openEditor}>{soz.sorunVar}</TextButton>
       </div>
     );
   }
   if (answer.status === "issue") {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <Notice tone="warn" size="sm" className="min-w-0 flex-1" title={`Sorun: ${answer.note}`} action={<TextButton onClick={openEditor}>Düzelt</TextButton>} />
+        <Notice tone="warn" size="sm" className="min-w-0 flex-1" title={soz.sorun2(answer.note)} action={<TextButton onClick={openEditor}>{soz.duzelt}</TextButton>} />
       </div>
     );
   }
@@ -458,10 +464,10 @@ function CheckItem({ item, answer, submit, draft, sign = false }: ItemProps & { 
         {sign && answer.by ? <span className="font-normal">· {answer.by}</span> : null}
       </p>
       {hadIssue(answer) ? (
-        <TextButton onClick={openEditor}>Sorun var</TextButton>
+        <TextButton onClick={openEditor}>{soz.sorunVar}</TextButton>
       ) : (
         <TextButton onClick={() => void submit(item, { op: "clear" }, null)}>
-          <Undo2 size={14} aria-hidden="true" /> Geri al
+          <Undo2 size={14} aria-hidden="true" /> {soz.geriAl}
         </TextButton>
       )}
     </div>
@@ -470,10 +476,10 @@ function CheckItem({ item, answer, submit, draft, sign = false }: ItemProps & { 
 
 // ---------------------------------------------------------------- Sayı / sıcaklık
 
-/** Alanın gösterdiği sayı: işaret düğmesi varsa işaretsiz (işareti düğme taşır) */
-const rawOf = (v: number, signed: boolean) => (signed ? Math.abs(v) : v).toString().replace(".", ",");
-
 function NumberItem({ item, answer, submit, draft }: ItemProps) {
+  const dil = useDil();
+  const soz = useMetin(kontrolMetin);
+  const { sayiGirdisi } = ortakBicim(dil);
   const mode = signMode(item);
   const signed = mode !== "none";
   const [editing, setEditing] = useState(false);
@@ -482,8 +488,8 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const range = rangeText(item);
-  const typed = parseReading(raw);
+  const range = rangeText(item, dil);
+  const typed = parseReading(raw, false, dil);
   // İşaret düğmesi "−" iken yazılan sayı eksi saklanır (iOS'un ondalık klavyesinde eksi yok)
   const value = typed === null ? null : signed && negative ? -Math.abs(typed) : typed;
   const out = value !== null && !inRange(item, value);
@@ -492,7 +498,8 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
 
   const startEdit = () => {
     if (answer?.value !== null && answer?.value !== undefined) {
-      setRaw(rawOf(answer.value, signed));
+      // İşaret düğmesi varsa işaretsiz (işareti düğme taşır)
+      setRaw(sayiGirdisi(signed ? Math.abs(answer.value) : answer.value, 6));
       if (signed) setNegative(answer.value < 0);
     }
     setNote(answer?.note ?? "");
@@ -501,10 +508,10 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
   };
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (value === null) return setError("Sayıyı yazın");
+    if (value === null) return setError(readingError(raw, soz.sayiyiYazin, dil));
     // Not yalnız aralık dışı değerde istenir ve gösterilir; aralıktaki yeni ölçüm eski notu taşımaz (o, önceki hâlde kalır)
     const n = out ? note.trim() || null : null;
-    if (out && !n) return setError("Ne yaptığınızı yazın");
+    if (out && !n) return setError(soz.neYaptiginiziYazin);
     setSaving(true);
     const ok = await submit(item, { op: "value", value, note: n }, draft(item, { status: out ? "issue" : "ok", value, note: n }));
     setSaving(false);
@@ -521,18 +528,18 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn("rounded-full px-3 py-1 text-sm font-semibold tabular", bad ? "bg-bad-soft text-bad" : "bg-lime/25 text-good-ink")}>
-            {valueText(item, answer.value)}
-            {bad ? " · aralık dışı" : ""}
+            {valueText(item, answer.value, dil)}
+            {bad ? soz.aralikDisi2 : ""}
           </span>
-          {range ? <span className="text-[13px] text-ink-mute">İzin verilen: {range}</span> : null}
+          {range ? <span className="text-[13px] text-ink-mute">{soz.izinVerilen(range)}</span> : null}
           <span className="ml-auto">
-            <TextButton onClick={startEdit}>Değiştir</TextButton>
+            <TextButton onClick={startEdit}>{soz.degistir}</TextButton>
           </span>
         </div>
-        {answer.note ? <p className="text-[13px] leading-5 text-pretty break-words text-ink-soft">Not: {answer.note}</p> : null}
+        {answer.note ? <p className="text-[13px] leading-5 text-pretty break-words text-ink-soft">{soz.not2(answer.note)}</p> : null}
         {prevVersion && prevVersion.value !== null ? (
           <p className="text-xs text-ink-mute">
-            Önceki ölçüm: {valueText(item, prevVersion.value)} · {timeTR(prevVersion.at)}
+            {soz.oncekiOlcum(valueText(item, prevVersion.value, dil), timeTR(prevVersion.at))}
           </p>
         ) : null}
       </div>
@@ -546,9 +553,9 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
             <Button
               variant="secondary"
               size="icon"
-              aria-label={negative ? "Eksi (artıya çevir)" : "Artı (eksiye çevir)"}
+              aria-label={negative ? soz.eksiArtiyaCevir : soz.artiEksiyeCevir}
               aria-pressed={negative}
-              title="İşaret"
+              title={soz.isaret}
               onClick={() => setNegative((v) => !v)}
               className="shrink-0 text-lg font-semibold text-ink max-sm:size-12"
             >
@@ -572,21 +579,21 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
             {item.unit ? <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-ink-mute">{item.unit}</span> : null}
           </div>
           <Button type="submit" disabled={saving} className="shrink-0 max-sm:h-12">
-            Kaydet
+            {soz.kaydet}
           </Button>
         </div>
         {error && !out ? (
           <p className="text-xs text-bad">{error}</p>
         ) : range ? (
           <p id={`aralik-${item.id}`} className="text-xs text-ink-mute">
-            İzin verilen: {range}
+            {soz.izinVerilen(range)}
           </p>
         ) : null}
       </div>
       {out && value !== null ? (
         <div className="space-y-2.5 rounded-card bg-warn-soft p-3 text-[13px] text-warn">
           <label htmlFor={`not-${item.id}`} className="block font-medium">
-            {valueText(item, value)} izin verilen aralığın dışında ({range}). Ne yaptınız?
+            {soz.izinVerilenAraliginDisinda(valueText(item, value, dil), range)}
           </label>
           <Textarea
             id={`not-${item.id}`}
@@ -601,7 +608,7 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
           />
           {item.unit === "°C" ? (
             <div className="flex flex-wrap gap-1.5">
-              {QUICK_NOTES.map((q) => (
+              {QUICK_NOTES(soz).map((q) => (
                 <Button
                   key={q}
                   variant="secondary"
@@ -617,12 +624,12 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
             </div>
           ) : null}
           {error ? <p className="text-xs text-bad">{error}</p> : null}
-          <p className="text-xs text-warn/90">Yarım saat sonra yeniden ölçüp yeni değeri yazın; ilk ölçüm de kayıtta kalır.</p>
+          <p className="text-xs text-warn/90">{soz.yarimSaatSonraYeniden}</p>
         </div>
       ) : null}
       {editing ? (
         <Button variant="ghost" size="sm" onClick={() => setEditing(false)} disabled={saving}>
-          Vazgeç
+          {soz.vazgec}
         </Button>
       ) : null}
     </form>
@@ -632,6 +639,7 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
 // ---------------------------------------------------------------- Kısa not
 
 function TextItem({ item, answer, submit, draft }: ItemProps) {
+  const soz = useMetin(kontrolMetin);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
@@ -660,7 +668,7 @@ function TextItem({ item, answer, submit, draft }: ItemProps) {
             setEditing(true);
           }}
         >
-          Değiştir
+          {soz.degistir}
         </TextButton>
       </div>
     );
@@ -668,13 +676,13 @@ function TextItem({ item, answer, submit, draft }: ItemProps) {
   return (
     <form onSubmit={save} className="flex flex-wrap items-center gap-2">
       {/* İpucu satırın üstünde yazıyor: yer tutucu onu yinelemez */}
-      <Input aria-label={item.label} value={text} maxLength={NOTE_MAX} placeholder="Kısa not" onChange={(e) => setText(e.target.value)} className="min-w-0 flex-1 max-sm:h-12" />
+      <Input aria-label={item.label} value={text} maxLength={NOTE_MAX} placeholder={soz.kisaNot} onChange={(e) => setText(e.target.value)} className="min-w-0 flex-1 max-sm:h-12" />
       <Button type="submit" disabled={saving || (!text.trim() && !answer)} className="max-sm:h-12">
-        Kaydet
+        {soz.kaydet}
       </Button>
       {editing ? (
         <Button variant="ghost" size="sm" onClick={() => setEditing(false)} disabled={saving}>
-          Vazgeç
+          {soz.vazgec}
         </Button>
       ) : null}
     </form>

@@ -4,12 +4,14 @@ import { Camera, LoaderCircle, RotateCcw, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
+import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { PhotoViewer } from "@/components/panel/photo-viewer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
-import { DAY_CLOSED_TEXT, NOTE_MAX, timeTR, type AnswerLite, type ChecklistItemSnap, type RunLite } from "@/lib/checklists";
-import { compressImage, COMPRESS_ERROR_TEXT, PhotoCompressError, PHOTO_COMPRESS } from "@/lib/photo-compress";
+import { NOTE_MAX, refreshNeeded, timeTR, type AnswerLite, type ChecklistItemSnap, type RunLite } from "@/lib/checklists";
+import { compressImage, compressErrorText, PhotoCompressError, PHOTO_COMPRESS } from "@/lib/photo-compress";
 import { photoUrl, uploadErrorText } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +58,8 @@ export function PhotoItem({
   onUploaded: (itemId: number, answer: AnswerLite, completedNow: boolean) => void;
   onRefused: (error: string) => void;
 }) {
+  const dil = useDil();
+  const m = useMetin(kontrolMetin);
   const inputRef = useRef<HTMLInputElement>(null);
   const blobRef = useRef<Blob | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -90,9 +94,9 @@ export function PhotoItem({
     }
     const ok = status === 200 && body !== null && (body as { ok?: unknown }).ok === true;
     if (!ok) {
-      const message = uploadErrorText(status, body);
+      const message = uploadErrorText(status, body, dil);
       // Gün döndü ya da liste değişti: fotoğraf bırakılır, sayfa yeni günün listesini açar
-      if (message === DAY_CLOSED_TEXT || message.startsWith("Liste değişti")) {
+      if (refreshNeeded(message)) {
         blobRef.current = null;
         setPhase({ kind: "idle" });
         onRefused(message);
@@ -115,10 +119,10 @@ export function PhotoItem({
     setPhase({ kind: "preparing" });
     let blob: Blob;
     try {
-      blob = await compressImage(file, PHOTO_COMPRESS);
+      blob = await compressImage(file, PHOTO_COMPRESS, dil);
     } catch (err) {
       setPhase({ kind: "idle" });
-      toast.error(err instanceof PhotoCompressError ? err.message : COMPRESS_ERROR_TEXT);
+      toast.error(err instanceof PhotoCompressError ? err.message : compressErrorText(dil));
       return;
     }
     blobRef.current = blob;
@@ -141,7 +145,7 @@ export function PhotoItem({
   };
 
   if (!photos && !answer?.photoAt) {
-    return <p className="text-[13px] text-ink-mute">Fotoğraf deposu bu ortamda kurulu değil; bu madde şimdilik doldurulamaz.</p>;
+    return <p className="text-[13px] text-ink-mute">{m.fotografDeposuBuOrtamda}</p>;
   }
 
   return (
@@ -153,7 +157,7 @@ export function PhotoItem({
           <img src={preview} alt="" className={cn("h-24 w-32 shrink-0 rounded-xl object-cover ring-1 ring-line", phase.kind === "uploading" && "opacity-60")} />
           {phase.kind === "uploading" ? (
             <p aria-live="polite" className="flex items-center gap-2 text-[13px] text-ink-mute">
-              <LoaderCircle size={14} className="shrink-0 animate-spin" aria-hidden="true" /> Yükleniyor…
+              <LoaderCircle size={14} className="shrink-0 animate-spin" aria-hidden="true" /> {m.yukleniyor}
             </p>
           ) : null}
         </div>
@@ -162,24 +166,24 @@ export function PhotoItem({
           <button
             type="button"
             onClick={() => setViewer({ id: answer.photoId!, caption: item.label })}
-            aria-label={`${item.label} fotoğrafını büyüt`}
+            aria-label={m.fotografiniBuyut(item.label)}
             className="h-24 w-32 shrink-0 cursor-pointer overflow-hidden rounded-xl bg-panel ring-1 ring-line hover:ring-line-strong"
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- yetkili yol; görsel iyileştirici giriş çerezini taşımaz */}
             <img src={photoUrl(answer.photoId)} alt="" decoding="async" className="size-full object-cover" />
           </button>
           <div className="min-w-0 flex-1 space-y-1 text-[13px]">
-            <p className="text-ink-mute">Çekildi {answer.photoAt ? timeTR(answer.photoAt) : ""}</p>
-            {answer.note && !noting ? <p className="text-pretty break-words text-ink-soft">Not: {answer.note}</p> : null}
+            <p className="text-ink-mute">{m.cekildi(answer.photoAt ? timeTR(answer.photoAt) : "")}</p>
+            {answer.note && !noting ? <p className="text-pretty break-words text-ink-soft">{m.not2(answer.note)}</p> : null}
           </div>
         </div>
       ) : answer?.photoAt ? (
-        <p className="text-[13px] text-ink-mute">Fotoğraf çekildi; şu an görüntülenemiyor.</p>
+        <p className="text-[13px] text-ink-mute">{m.fotografCekildiSuAn}</p>
       ) : null}
 
       {phase.kind === "preparing" ? (
         <p aria-live="polite" className="flex items-center gap-2 text-[13px] text-ink-mute">
-          <LoaderCircle size={14} className="shrink-0 animate-spin" aria-hidden="true" /> Hazırlanıyor…
+          <LoaderCircle size={14} className="shrink-0 animate-spin" aria-hidden="true" /> {m.hazirlaniyor}
         </p>
       ) : null}
       {phase.kind === "error" ? (
@@ -187,10 +191,10 @@ export function PhotoItem({
           tone="bad"
           size="sm"
           live="assertive"
-          title={`Yüklenemedi: ${phase.message}`}
+          title={m.yuklenemedi(phase.message)}
           action={
             <Button size="xs" variant="secondary" onClick={retry}>
-              <RotateCw size={14} aria-hidden="true" /> Tekrar dene
+              <RotateCw size={14} aria-hidden="true" /> {m.tekrarDene}
             </Button>
           }
         />
@@ -198,12 +202,12 @@ export function PhotoItem({
 
       {noting ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Input aria-label={`${item.label}: not`} value={note} maxLength={NOTE_MAX} placeholder="Kısa not" onChange={(e) => setNote(e.target.value)} className="min-w-0 flex-1 max-sm:h-12" />
+          <Input aria-label={m.not3(item.label)} value={note} maxLength={NOTE_MAX} placeholder={m.kisaNot} onChange={(e) => setNote(e.target.value)} className="min-w-0 flex-1 max-sm:h-12" />
           <Button onClick={saveNote} disabled={savingNote} className="max-sm:h-12">
-            Kaydet
+            {m.kaydet}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setNoting(false)} disabled={savingNote}>
-            Vazgeç
+            {m.vazgec}
           </Button>
         </div>
       ) : null}
@@ -211,11 +215,11 @@ export function PhotoItem({
       <div className="flex flex-wrap items-center gap-2">
         {answer?.photoAt || phase.kind === "error" ? (
           <Button variant="secondary" onClick={take} disabled={busy || !photos} className="text-ink max-sm:h-12 max-sm:flex-1">
-            <RotateCcw size={16} aria-hidden="true" /> Yeniden çek
+            <RotateCcw size={16} aria-hidden="true" /> {m.yenidenCek}
           </Button>
         ) : (
           <Button variant="secondary" onClick={take} disabled={busy} className="w-full text-ink max-sm:h-12 sm:w-auto">
-            <Camera size={16} aria-hidden="true" /> Fotoğraf çek
+            <Camera size={16} aria-hidden="true" /> {m.fotografCek}
           </Button>
         )}
         {answer?.photoAt && !noting && !busy ? (
@@ -228,7 +232,7 @@ export function PhotoItem({
             }}
             className="text-ink underline decoration-line-strong underline-offset-2"
           >
-            {answer.note ? "Notu değiştir" : "Not ekle"}
+            {answer.note ? m.notuDegistir : m.notEkle}
           </Button>
         ) : null}
       </div>

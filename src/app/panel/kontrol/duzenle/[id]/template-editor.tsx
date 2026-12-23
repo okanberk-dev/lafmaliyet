@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -14,8 +16,10 @@ import { Field, Input } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import { groupBySection, ITEM_TYPE_LABEL, ITEM_TYPES, listTitle, parseReading, PHOTO_PRIVACY_HINT, rangeText, type ChecklistItemType } from "@/lib/checklists";
-import { num } from "@/lib/format";
+import { groupBySection, ITEM_TYPE_LABEL, ITEM_TYPES, listTitle, parseReading, PHOTO_PRIVACY_HINT, rangeText, readingError, type ChecklistItemType } from "@/lib/checklists";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { cn } from "@/lib/utils";
 import {
   deleteChecklistTemplate,
@@ -37,17 +41,18 @@ const TYPE_ICON: Record<ChecklistItemType, ReactNode> = {
   text: <Type size={16} aria-hidden="true" />,
 };
 
-const PLACEHOLDER: Record<ChecklistItemType, string> = {
-  check: "ör. Tezgâh dezenfekte edildi",
-  photo: "ör. Bar tezgâhı hazır",
-  number: "ör. Bar buzdolabı sıcaklığı",
-  text: "ör. Eksik malzeme",
-};
+const PLACEHOLDER = (m: typeof kontrolMetin.tr): Record<ChecklistItemType, string> => ({
+  check: m.orTezgahDezenfekteEdildi,
+  photo: m.orBarTezgahiHazir,
+  number: m.orBarBuzdolabiSicakligi,
+  text: m.orEksikMalzeme,
+});
 
 /** Satırın alt yazısı: "0–4 °C · zorunlu", "fotoğraf · zorunlu", "kısa not · isteğe bağlı" */
-function itemSub(i: ItemDTO): string {
-  const kind = i.type === "number" ? rangeText(i) || "sayı" : i.type === "photo" ? "fotoğraf" : i.type === "text" ? "kısa not" : null;
-  return [kind, i.required ? "zorunlu" : "isteğe bağlı"].filter(Boolean).join(" · ");
+function itemSub(i: ItemDTO, dil: Dil = "tr"): string {
+  const m = kontrolMetin(dil);
+  const kind = i.type === "number" ? rangeText(i, dil) || m.sayi : i.type === "photo" ? m.fotograf : i.type === "text" ? m.kisaNot2 : null;
+  return [kind, i.required ? "zorunlu" : m.istegeBagli].filter(Boolean).join(" · ");
 }
 
 /**
@@ -56,6 +61,9 @@ function itemSub(i: ItemDTO): string {
  * gün başlamış listeye değil sonrakilere uygulanır.
  */
 export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: { template: TemplateDTO; branches: readonly BranchOption[]; ortakYok?: boolean; magazaVar?: boolean }) {
+  const dil = useDil();
+  const m = useMetin(kontrolMetin);
+  const { num } = ortakBicim(dil);
   const router = useRouter();
   const [draft, setDraft] = useState<TemplateDraft>({
     name: t.name,
@@ -82,7 +90,7 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
     // Atılan eylem (E-51): bildirim çıktı, yazılanlar yerinde
     if (!res) return;
     if (!res.ok) return setError(res.error);
-    toast.success(`${listTitle(draft.name.trim())} kaydedildi`);
+    toast.success(m.kaydedildi(listTitle(draft.name.trim(), dil)));
   };
 
   const remove = () =>
@@ -93,7 +101,7 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
         return;
       }
       setDeleting(false);
-      toast.success(`${listTitle(t.name)} silindi`);
+      toast.success(m.silindi(listTitle(t.name, dil)));
       router.push("/panel/kontrol/duzenle");
     });
 
@@ -108,7 +116,7 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
       const res = await setChecklistItemActive(item.id, active);
       if (!res.ok) return void toast.error(res.error);
       setRemoving(null);
-      toast.success(active ? `${item.label} geri eklendi` : `${item.label} kaldırıldı`);
+      toast.success(active ? m.geriEklendi(item.label) : m.kaldirildi(item.label));
     });
 
   const field = error ? fieldOf(error) : null;
@@ -118,7 +126,7 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
       <Card className="min-w-0 xl:order-2">
-        <CardHeader icon={<ListChecks />} title="Liste" />
+        <CardHeader icon={<ListChecks />} title={m.liste2} />
         <CardContent>
           <form onSubmit={save} className="space-y-4">
             <TemplateFields
@@ -137,15 +145,15 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
               <Notice tone="bad" size="sm" live="assertive" title={error} />
             ) : null}
             <Button type="submit" disabled={saving} className="max-sm:h-12 max-sm:w-full">
-              {saving ? "Bekleyin…" : "Kaydet"}
+              {saving ? m.bekleyin : m.kaydet}
             </Button>
           </form>
           <div className="mt-5 border-t border-line pt-4">
             {t.hasRuns ? (
-              <p className="text-[13px] text-ink-mute">Kayıtları olduğu için silinemez; kullanılmayacaksa pasife alın.</p>
+              <p className="text-[13px] text-ink-mute">{m.kayitlariOlduguIcinSilinemez}</p>
             ) : (
               <Button variant="ghost" onClick={() => setDeleting(true)} className="text-bad hover:bg-bad-soft hover:text-bad">
-                <Trash2 size={15} aria-hidden="true" /> Listeyi sil
+                <Trash2 size={15} aria-hidden="true" /> {m.listeyiSil}
               </Button>
             )}
           </div>
@@ -154,18 +162,18 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
 
       <Card className="min-w-0">
         <CardHeader
-          title="Maddeler"
-          meta={<span>{num(t.items.length)} madde</span>}
+          title={m.maddeler}
+          meta={<span>{m.madde4(num(t.items.length))}</span>}
           actions={
             <Button onClick={() => setEditing("new")}>
-              <Plus size={16} aria-hidden="true" /> Madde ekle
+              <Plus size={16} aria-hidden="true" /> {m.maddeEkle}
             </Button>
           }
         />
         <div className="space-y-4 px-5 pb-5">
           {groups.length ? (
             groups.map((g) => (
-              <section key={g.section ?? "-"} aria-label={g.section ?? "Bölümsüz maddeler"}>
+              <section key={g.section ?? "-"} aria-label={g.section ?? m.bolumsuzMaddeler}>
                 {g.section ? <h3 className="mb-1.5 text-[12px] font-semibold tracking-wide text-ink-mute uppercase">{g.section}</h3> : null}
                 <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                   {g.items.map((i, k) => (
@@ -174,19 +182,19 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
                       <span className="shrink-0 text-ink-mute">{TYPE_ICON[i.type]}</span>
                       <div className="min-w-0 flex-1 basis-[calc(100%-1.75rem)] sm:basis-0">
                         <p className="text-sm font-medium text-pretty text-ink">{i.label}</p>
-                        <p className="text-xs text-ink-mute">{itemSub(i)}</p>
+                        <p className="text-xs text-ink-mute">{itemSub(i, dil)}</p>
                       </div>
                       <div className="ml-7 flex shrink-0 items-center gap-1.5 sm:ml-0">
-                        <IconButton label="Yukarı taşı" onClick={() => move(i, "up")} disabled={pending || k === 0}>
+                        <IconButton label={m.yukariTasi} onClick={() => move(i, "up")} disabled={pending || k === 0}>
                           <ArrowUp size={15} />
                         </IconButton>
-                        <IconButton label="Aşağı taşı" onClick={() => move(i, "down")} disabled={pending || k === g.items.length - 1}>
+                        <IconButton label={m.asagiTasi} onClick={() => move(i, "down")} disabled={pending || k === g.items.length - 1}>
                           <ArrowDown size={15} />
                         </IconButton>
-                        <IconButton label="Düzenle" onClick={() => setEditing(i)}>
+                        <IconButton label={m.duzenle} onClick={() => setEditing(i)}>
                           <Pencil size={15} />
                         </IconButton>
-                        <IconButton label="Kaldır" tone="danger" onClick={() => setRemoving(i)} disabled={pending}>
+                        <IconButton label={m.kaldir} tone="danger" onClick={() => setRemoving(i)} disabled={pending}>
                           <Trash2 size={15} />
                         </IconButton>
                       </div>
@@ -196,12 +204,12 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
               </section>
             ))
           ) : (
-            <EmptyState title="Bu listede madde yok" description="Madde ekle ile tamam işareti, fotoğraf, sıcaklık ya da kısa not ekleyin." />
+            <EmptyState title={m.buListedeMaddeYok} description={m.maddeEkleIleTamam} />
           )}
           {t.archived.length ? (
             <details className="group rounded-card bg-surface ring-1 ring-line">
               <summary className="flex min-h-11 cursor-pointer list-none items-center px-3.5 text-[13px] font-semibold text-ink-soft [&::-webkit-details-marker]:hidden">
-                Kaldırılan maddeler ({num(t.archived.length)})
+                {m.kaldirilanMaddeler(num(t.archived.length))}
               </summary>
               <ul className="divide-y divide-line border-t border-line">
                 {t.archived.map((i) => (
@@ -209,7 +217,7 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
                     <span className="shrink-0 text-ink-quiet">{TYPE_ICON[i.type]}</span>
                     <p className="min-w-0 flex-1 text-sm text-ink-mute">{i.label}</p>
                     <Button variant="secondary" size="sm" onClick={() => setActive(i, true)} disabled={pending}>
-                      <RotateCcw size={14} aria-hidden="true" /> Geri ekle
+                      <RotateCcw size={14} aria-hidden="true" /> {m.geriEkle}
                     </Button>
                   </li>
                 ))}
@@ -224,17 +232,17 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
         open={removing !== null}
         onClose={() => setRemoving(null)}
         onConfirm={() => removing && setActive(removing, false)}
-        title="Madde kaldırılsın mı?"
-        description="Geçmiş kayıtlarda görünmeye devam eder."
-        confirmLabel="Kaldır"
+        title={m.maddeKaldirilsinMi}
+        description={m.gecmisKayitlardaGorunmeyeDevam}
+        confirmLabel={m.kaldir}
         pending={pending}
       />
       <ConfirmDialog
         open={deleting}
         onClose={() => setDeleting(false)}
         onConfirm={remove}
-        title={`"${t.name}" silinsin mi?`}
-        description="Maddeleriyle birlikte silinir."
+        title={m.silinsinMi(t.name)}
+        description={m.maddeleriyleBirlikteSilinir}
         pending={pending}
       />
     </div>
@@ -247,7 +255,7 @@ const boundText = (v: number | null) => (v === null ? "" : String(v).replace("."
 /** Madde penceresinin hatası: alanınınsa alanın altında (alan odaklanır), değilse formun başında */
 type ItemError = { text: string; field: "label" | "min" | "max" | "range" | null };
 
-const FIELD_ID: Record<NonNullable<ItemError["field"]>, string> = { label: "madde-ad", min: "madde-en-az", max: "madde-en-cok", range: "madde-en-az" };
+const FIELD_ID: Record<NonNullable<ItemError["field"]>, string> = { label: "madde-ad", min: "madde-en-az", max: "madde-en-cok", range: "madde-en-az" }; // dil-sabit: form alanının kimliği
 
 /**
  * Sunucunun hata metninden alan (fieldOf gibi). Sınırın aralık hatası hangi sınır olduğunu söylemez: -100 – 1000
@@ -262,6 +270,7 @@ function itemFieldOf(text: string, lo: number | null): ItemError["field"] {
 
 /** Madde ekle / düzenle: tür, ad, bölüm, açıklama; sayıda birim ve aralık; zorunlu */
 function ItemDialog({ templateId, item, sections, onClose }: { templateId: number; item: ItemDTO | null; sections: string[]; onClose: () => void }) {
+  const m = useMetin(kontrolMetin);
   const [type, setType] = useState<ChecklistItemType>(item?.type ?? "check");
   const [label, setLabel] = useState(item?.label ?? "");
   const [section, setSection] = useState(item?.section ?? "");
@@ -282,20 +291,21 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
     else alertRef.current?.scrollIntoView({ block: "nearest" });
   }, [error]);
 
+  const privacyHint = cozHata(PHOTO_PRIVACY_HINT, dil);
   const pickType = (next: ChecklistItemType) => {
     // Fotoğraflı maddenin ipucu: fotoğrafta insan olmasın
-    if (next === "photo" && !hint.trim()) setHint(PHOTO_PRIVACY_HINT);
-    if (next !== "photo" && hint === PHOTO_PRIVACY_HINT) setHint("");
+    if (next === "photo" && !hint.trim()) setHint(privacyHint);
+    if (next !== "photo" && hint === privacyHint) setHint("");
     setType(next);
     setError(null);
   };
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    const lo = min.trim() ? parseReading(min) : null;
-    const hi = max.trim() ? parseReading(max) : null;
+    const lo = min.trim() ? parseReading(min, false, dil) : null;
+    const hi = max.trim() ? parseReading(max, false, dil) : null;
     if (type === "number" && ((min.trim() && lo === null) || (max.trim() && hi === null))) {
-      return setError({ text: "Sınırı sayı olarak yazın (ör. -18 ya da 4)", field: min.trim() && lo === null ? "min" : "max" });
+      return setError({ text: readingError(min.trim() && lo === null ? min : max, m.siniriSayiOlarakYazin, dil), field: min.trim() && lo === null ? "min" : "max" });
     }
     setSaving(true);
     const res = await tryAction(() =>
@@ -310,7 +320,7 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
     setSaving(false);
     if (!res) return;
     if (!res.ok) return setError({ text: res.error, field: itemFieldOf(res.error, lo) });
-    toast.success(item ? "Madde kaydedildi" : "Madde eklendi");
+    toast.success(item ? m.maddeKaydedildi : m.maddeEklendi);
     onClose();
   };
 
@@ -321,14 +331,14 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
     <Dialog
       open
       onClose={() => !saving && onClose()}
-      title={item ? "Maddeyi düzenle" : "Madde ekle"}
+      title={item ? m.maddeyiDuzenle : m.maddeEkle}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={saving} className="max-sm:bg-panel">
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button type="submit" form="madde" disabled={saving}>
-            {saving ? "Bekleyin…" : "Kaydet"}
+            {saving ? m.bekleyin : m.kaydet}
           </Button>
         </>
       }
@@ -337,8 +347,8 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
         {error && !error.field ? (
           <Notice ref={alertRef} tone="bad" size="sm" live="assertive" className="scroll-my-3" title={error.text} />
         ) : null}
-        <Field label="Tür">
-          <div role="radiogroup" aria-label="Tür" className="grid grid-cols-2 gap-2">
+        <Field label={m.tur}>
+          <div role="radiogroup" aria-label={m.tur} className="grid grid-cols-2 gap-2">
             {ITEM_TYPES.map((k) => (
               <button
                 key={k}
@@ -352,17 +362,17 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
                   type === k ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line-strong hover:text-ink",
                 )}
               >
-                {TYPE_ICON[k]} {ITEM_TYPE_LABEL[k]}
+                {TYPE_ICON[k]} {cozHata(ITEM_TYPE_LABEL[k], dil)}
               </button>
             ))}
           </div>
         </Field>
-        <Field label="Madde" htmlFor="madde-ad" error={error?.field === "label" ? error.text : undefined}>
+        <Field label={m.madde5} htmlFor="madde-ad" error={error?.field === "label" ? error.text : undefined}>
           <Input
             id="madde-ad"
             value={label}
             maxLength={120}
-            placeholder={PLACEHOLDER[type]}
+            placeholder={PLACEHOLDER(m)[type]}
             aria-invalid={bad("label")}
             onChange={(e) => {
               setLabel(e.target.value);
@@ -370,31 +380,31 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
             }}
           />
         </Field>
-        <Field label="Bölüm" htmlFor="madde-bolum">
-          <Input id="madde-bolum" list="madde-bolumler" value={section} maxLength={40} placeholder="ör. Bar, Salon, Karaoke odası" onChange={(e) => setSection(e.target.value)} />
+        <Field label={m.bolum} htmlFor="madde-bolum">
+          <Input id="madde-bolum" list="madde-bolumler" value={section} maxLength={40} placeholder={m.orBarSalonKaraoke} onChange={(e) => setSection(e.target.value)} />
           <datalist id="madde-bolumler">
             {sections.map((s) => (
               <option key={s} value={s} />
             ))}
           </datalist>
         </Field>
-        <Field label="Açıklama" hint="Personele küçük bir ipucu (ör. termometreyi orta rafta okuyun)." htmlFor="madde-ipucu">
+        <Field label={m.aciklama} hint={m.personeleKucukBirIpucu} htmlFor="madde-ipucu">
           <Input id="madde-ipucu" value={hint} maxLength={200} onChange={(e) => setHint(e.target.value)} />
         </Field>
         {type === "number" ? (
           <div className="space-y-1.5">
             <div className="grid grid-cols-3 gap-3">
-              <Field label="Birim" htmlFor="madde-birim">
+              <Field label={m.birim} htmlFor="madde-birim">
                 <Input id="madde-birim" value={unit} maxLength={10} onChange={(e) => setUnit(e.target.value)} />
               </Field>
-              <Field label="En az" htmlFor="madde-en-az">
+              <Field label={m.enAz} htmlFor="madde-en-az">
                 {/* Eksi yazılabilsin: iOS'un ondalık klavyesinde eksi yok */}
                 <Input
                   id="madde-en-az"
                   inputMode="text"
                   autoComplete="off"
                   value={min}
-                  placeholder="ör. 0"
+                  placeholder={m.or0}
                   aria-invalid={bad("min", "range")}
                   aria-describedby="madde-aralik"
                   onChange={(e) => {
@@ -404,13 +414,13 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
                   className="text-right tabular"
                 />
               </Field>
-              <Field label="En çok" htmlFor="madde-en-cok">
+              <Field label={m.enCok} htmlFor="madde-en-cok">
                 <Input
                   id="madde-en-cok"
                   inputMode="text"
                   autoComplete="off"
                   value={max}
-                  placeholder="ör. 4"
+                  placeholder={m.or4}
                   aria-invalid={bad("max", "range")}
                   aria-describedby="madde-aralik"
                   onChange={(e) => {
@@ -427,12 +437,12 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
               </p>
             ) : (
               <p id="madde-aralik" className="text-xs text-ink-mute">
-                Aralık dışındaki değerde not istenir ve size bildirilir.
+                {m.aralikDisindakiDegerdeNot}
               </p>
             )}
           </div>
         ) : null}
-        <ToggleRow title="Zorunlu" description="Kapalıysa liste bu madde boş da olsa tamam sayılır." checked={required} onChange={setRequired} label="Zorunlu" onText="Evet" offText="Hayır" />
+        <ToggleRow title={m.zorunlu} description={m.kapaliysaListeBuMadde} checked={required} onChange={setRequired} label={m.zorunlu} onText={m.evet} offText={m.hayir} />
       </form>
     </Dialog>
   );
