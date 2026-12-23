@@ -4,7 +4,7 @@
 // Çalıştırma: npx tsx --test tests/sube-ayrimi-kolonlar.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -14,9 +14,10 @@ import { checklistBell, checklistHref, checklistKey, sharedListName, sharedRunBr
 import { closedDayBellLists, type ClosedMarks } from "../src/lib/closed-days";
 import { investmentBranchLabel, investmentTotals } from "../src/lib/investments";
 import { semaKaynagi } from "./helpers/bolunmus-kaynak";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = process.cwd();
-const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
+const read = turkceKaynak;
 function walk(dir: string): string[] {
   return readdirSync(join(ROOT, dir)).flatMap((n) => {
     const p = `${dir}/${n}`;

@@ -9,8 +9,11 @@ import { closingLayers, layersValue, type StockLayer } from "@/lib/calc/fifo";
 
 export { invoiceLayer, layerText } from "@/lib/calc/fifo";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
+import { bugunOrtakMetin } from "@/lib/bugun-ortak-metin";
 import { businessDate } from "@/lib/cash-report";
 import { DEFAULT_SETTINGS, type Role } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { dateTimeTR, monthLabel, num, tl, type ParaBicimi } from "@/lib/format";
 import { genitive } from "@/lib/recipe-change";
 import { isLastDayOfMonth } from "@/lib/reminders";
@@ -920,16 +923,18 @@ export const EXTRAS_ANCHOR = "listede-olmayanlar";
  * maliyeti o kadar yüksek çıkar. "Ekim 2026: 2 ek kalemin fiyatı yok" → o ayın sayımının ek kalemler bölümü. Kimlik
  * sayı ve en yeni kalemden; fiyat girilince satır kalkar. Personele gösterilmez (tutar konusu).
  */
-export function unpricedExtrasNotice(u: UnpricedExtras, para: ParaBicimi): { id: string; title: string; body: string; href: string } | null {
+export function unpricedExtrasNotice(u: UnpricedExtras, para: ParaBicimi, dil: Dil = "tr"): { id: string; title: string; body: string; href: string } | null {
   if (u.count <= 0) return null;
+  const m = bugunOrtakMetin(dil).sayimUyari;
+  const { monthLabel, num } = ortakBicim(dil);
   const shown = u.names.slice(0, 3);
   const rest = u.count - shown.length;
-  const list = rest > 0 ? `${shown.join(", ")} ve ${num(rest)} kalem daha` : shown.join(", ");
+  const list = rest > 0 ? m.kalemDaha(shown.join(", "), num(rest)) : shown.join(", ");
   // Kimlik şubeyi taşımaz: en yeni kalemin kimliği şubeler arasında zaten tektir
   return {
     id: `sayim-ek-fiyatsiz-${u.month}-${u.count}-${u.newestId}`,
-    title: `${monthLabel(u.month)}${u.branch ? ` (${u.branch.name})` : ""}: ${num(u.count)} ek kalemin fiyatı yok`,
-    body: `${list} · Birim fiyatı girilmezse kapanış stoğuna 0 ${para.simge} girer, ayın mal maliyeti o kadar yüksek çıkar.`,
+    title: m.ekFiyatsiz(`${monthLabel(u.month)}${u.branch ? ` (${u.branch.name})` : ""}`, num(u.count)),
+    body: m.ekFiyatsizGovde(list, para.simge),
     href: `/panel/sayim?ay=${u.month}${u.branch ? `&sube=${encodeURIComponent(u.branch.id)}` : ""}#${EXTRAS_ANCHOR}`,
   };
 }
@@ -978,17 +983,19 @@ export function loggedItems(detail: string | null): number {
  * penceresi) değiştirdi. Geçen ayın kapanışı mal maliyetini, kârı, bu ayın açılışını ve FIFO'yu belirler; yönetici
  * bakmalı. "Ayşe, Ekim 2026 sayımını değiştirdi" · "Ay bittikten sonra 2 kayıt, 5 kalem". Kimlik en son kayıttan.
  */
-export function staffLateEditNotice(month: string, edits: StaffLateEdit[]): { id: string; title: string; body: string; href: string; lastAt: string } | null {
+export function staffLateEditNotice(month: string, edits: StaffLateEdit[], dil: Dil = "tr"): { id: string; title: string; body: string; href: string; lastAt: string } | null {
   if (!edits.length) return null;
+  const m = bugunOrtakMetin(dil).sayimUyari;
+  const { monthLabel, num } = ortakBicim(dil);
   const sorted = [...edits].sort((a, b) => (a.lastAt < b.lastAt ? 1 : -1));
   const names = sorted.map((e) => e.name);
-  const who = names.length > 2 ? `${names.slice(0, 2).join(", ")} ve ${num(names.length - 2)} kişi` : names.join(" ve ");
+  const who = names.length > 2 ? m.kisiDaha(names.slice(0, 2).join(", "), num(names.length - 2)) : names.length === 2 ? bugunOrtakMetin(dil).liste.ve(names[0], names[1]) : names[0];
   const saves = edits.reduce((a, e) => a + e.saves, 0);
   const items = edits.reduce((a, e) => a + e.items, 0);
   return {
     id: `sayim-personel-${month}-${Math.max(...edits.map((e) => e.lastId))}`,
-    title: `${who}, ${monthLabel(month)} sayımını değiştirdi`,
-    body: `Ay bittikten sonra ${num(saves)} kayıt${items ? `, ${num(items)} kalem` : ""}. Geçen ayın kapanışı mal maliyetini, kârı ve bu ayın açılışını değiştirir: kontrol edin.`,
+    title: m.gecDuzeltme(who, monthLabel(month)),
+    body: m.gecDuzeltmeGovde(num(saves), items ? num(items) : null),
     href: `/panel/sayim?ay=${month}`,
     lastAt: sorted[0].lastAt,
   };

@@ -66,27 +66,36 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Dalda, birleşmeyi bekliyor: `dil-altyapi` (#610, 0.140.0, göç 0153, yalnız ekleme).** Panelin dili kişiye bağlı: Hesabım,
+**Yayında (23 Aralık): `dil-altyapi` (#610, 0.140.0, göç 0153, yalnız ekleme).** Panelin dili kişiye bağlı: Hesabım,
 Kullanıcılar, konsol ve giriş sayfalarından seçilir; kabuk, giriş, Hesabım, Hatırlatıcılarım ve ortak parçalar iki dilde,
 dil bağlı personelin kasasına gider. Kural `docs/DIL.md`. Dil seçmeyen kimsede hiçbir şey değişmez. Kasanın eşi `kisi-dili`
 (0.94.0); hangisinin önce yayına girdiği fark etmez. Sırada (hangi ekranın hangi dalgada çevrileceği `docs/DIL.md` › Hangi
 ekran İngilizce tablosundan izlenir):
 
-1. Mağaza ekranlarının kalan Türkçe parçaları; Bugün ve Genel bakış; Kasa raporu ve Sayım; günlük ekranlar; e-posta,
+1. Mağaza ekranlarının kalan Türkçe parçaları; Kasa raporu ve Sayım; ay sonu tahmini ile İçgörüler kartı; günlük ekranlar; e-posta,
    bildirim ve zil satırları. Sonra ürünler, satışlar, giderler, faturalar, ayarlar, konsolun sayfaları, asistan, yardım.
 2. Şubesinden gelen dilin kapıları (`EV_DILI_KAPILARI`) ilgili ekranlar bitince açılır; bugün kapalı.
-3. Kendi dalgasına kalan ortak parçalar: `charts.tsx`, `pos-checklist`, `scan-editor`, `line-ai`, `recipe-diff`,
+3. Kendi dalgasına kalan ortak parçalar: `charts.tsx`, `pos-checklist`, `scan-editor`, `line-ai`,
    `same-as-toggle`, `sirket-tipi-formu`, `konsol-notu`, şube görünümü rozeti.
 4. Var olan yöneticinin dili konsolun Yöneticiler penceresinden değiştirilmiyor (kendisi Hesabım'dan seçer); istenirse eklenir.
 5. `docs/TERIMLER.md` üretilen dosyadır, İngilizce sözlük `docs/DIL.md` › Terimler'de.
 6. **AGENTS.md sahibin onayını ister, dokunulmadı.** Eklenecek cümle: "Ekran metni kataloğa iki dilde yazılır (docs/DIL.md);
    çevrilmiş dosyada katalog dışında görünür metin durmaz, dil kişinindir, fiş şubenin."
 
+**Dalda, birleşmeyi bekliyor: `dil-bugun` (#612, 0.142.0, göç yok).** Bugün, Genel bakış, Onaylar, Zayi & ikram ve Siparişler
+kişinin dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişiklik yok. Ayrı işleme: bekleyen kasa isteğinin
+zil satırı şubenin müdüründe de görünür (`docs/BILDIRIMLER.md`). Bilerek Türkçe kalan: ay sonu tahmini ve İçgörüler kartı,
+isteğin kayıttaki başlığı (Onaylar › son kararlar), zil satırları, "Düzeltip onayla" formu. `dil-kasa-sayim` (#613) ile ortak
+dosyalar (`src/lib/kasa-hata-metin.ts`, `sube-metin.ts`, `para-metin.ts` ve kasanın retleri): hangisi ikinci birleşirse
+`src/lib/dil/turkce-ascii.ts` yeniden üretilir (`npx tsx scripts/turkce-ascii.ts`), #613 formu İngilizce okuyunca
+`onaylar/kasa-cards.tsx` › `DuzeltmeFormu` sarmalı kalkar. Kalan: sayısı 1 olan İngilizce
+metnin tekil denetimi (`tests/dil-katalog.test.ts`) mağazanın eski kataloglarına (`src/lib/perakende`) henüz bakmıyor.
+
 Uyarlanan testler: ekran sözünü kaynakta arayan testler çevrilmiş dosyayı `turkceKaynak` ile okuyor (savları aynı); bağlantı
 yanıtının alan listesi `kisiDilleri` ile, sorgu listesi `kdil` ile uzadı; yönetici kapsamı ve üst çubuk testlerinde birer sav
 yeni biçime uyarlandı.
 
-**Dalda, birleşmeyi bekliyor: `magaza-az-kalan-esigi` (#611, 0.141.0, göç 0154, yalnız ekleme).** Mağazada ürün başına az kalan
+**Yayında (23 Aralık): `magaza-az-kalan-esigi` (#611, 0.141.0, göç 0154, yalnız ekleme).** Mağazada ürün başına az kalan
 eşiği (form, toplu işlem, içe aktarma sütunu) ve mağazanın kendi eşiği (Stok özetinde). Kural `docs/MAGAZA-STOK.md` › Az kalan
 eşiği. Kafeler ve kasanın aldığı ürün listesi aynı. Sırada:
 

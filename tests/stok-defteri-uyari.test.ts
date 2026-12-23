@@ -81,7 +81,7 @@ test("metin: yöneticiye miktar ve asgari, personele yalnız durum (K9)", () => 
 });
 
 test("kaynak: Bugün'ün kartı personelde miktarsız; Eldeki stok'un personel görünümü yalnız ad ve durum", () => {
-  assert.match(read("src/app/panel/bugun/page.tsx"), /loadStockAlert\(\{ amounts: user\.role === "admin" \}\)/);
+  assert.match(read("src/app/panel/bugun/page.tsx"), /loadStockAlert\(\{ amounts: user\.role === "admin", dil \}\)/);
   // Personelin satırları tek yerde (ST1-7: asistanın stok_durumu aracı da aynı işlevi kullanır)
   const page = read("src/app/panel/sayim/eldeki/page.tsx");
   assert.match(page, /staffAlertRows\(view\)/);

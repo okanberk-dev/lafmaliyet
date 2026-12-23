@@ -6,12 +6,18 @@
  *
  * Metin üç kuraldan birine takılır:
  *   1. Türkçe harf içeren her metin (nerede olursa olsun);
- *   2. Türkçe harfsiz Türkçe sözcük, metin cümle gibi yazılmışsa (boşluklu ya da büyük harfle başlıyor); koddaki Türkçe
- *      kimlikler ("adet", "kasa") takılmaz;
+ *   2. Türkçe harfsiz Türkçe sözcük, metin cümle gibi yazılmışsa (boşluklu ya da büyük harfle başlıyor) ya da şablonda bir
+ *      değerin yanında boşlukla duruyorsa (`nakit ${tutar}`); koddaki Türkçe kimlikler ("adet", `kasa-${id}`) takılmaz;
  *   3. kullanıcının gördüğü yerdeki harfli her metin, dili ne olursa olsun: JSX metni, görünür özellikler, `label`, `title`
  *      gibi alanlar, bildirim ve onay işlevlerinin ilk değeri, `UserError`, zod iletisi.
  * Ayrıca sayfanın Türkçe biçimleyicileri doğrudan içe aktarması (`useBicim` / `bicim(dil)` kullanılmalı) ve dili verilmezse
- * Türkçe dönen işlevin ya da bileşenin dilsiz kullanılması (`dilsizTara`).
+ * Türkçe dönen işlevin ya da bileşenin dilsiz kullanılması (`dilsizTara`). Bir de iki çevrilmiş ekran tuzağı:
+ *   - katalog metniyle karşılaştırma (`p.status !== m.receteYok`): kayıttaki değer dile göre değişmez, karşılaştırma
+ *     İngilizcede sessizce yanlış çıkar (`karsilastirma`);
+ *   - başka dosyadan gelen Türkçe sabit (`BRANCH_REQUIRED`): dosyanın kendisinde Türkçe görünmez (`sabitTara`);
+ *   - kayıttaki değerin olduğu gibi yazılması (`{r.reason}`, `(${c.unit})`): birim ve neden kayıtta Türkçedir, ekrana
+ *     adını çeviren işlevle çıkar (`birimAdi`, `qtyText`, `wasteReasonText`; `ham`).
+ * Resmî ad da (KDV) katalogdan gelir: İngilizcesi "VAT".
  *
  * İstisna: satırda ya da bir üst satırda `dil-sabit: <neden>` yorumu; katalog dosyaları (`*metin.ts`).
  */
@@ -21,7 +27,7 @@ import { dirname, join } from "node:path";
 
 import ts from "typescript";
 
-import { MARKALAR, sozcukler } from "../../src/lib/dil/terimler";
+import { KORUNAN_TERIMLER, MARKALAR, sozcukler } from "../../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../../src/lib/dil/turkce-ascii";
 
 import { KOK, tsDosyalari } from "./dil-katalog";
@@ -29,17 +35,25 @@ import { KOK, tsDosyalari } from "./dil-katalog";
 export interface Bulgu {
   dosya: string;
   satir: number;
-  kural: "harf" | "sozcuk" | "gorunur" | "bicimleyici" | "dilsiz";
+  kural: "harf" | "sozcuk" | "gorunur" | "bicimleyici" | "dilsiz" | "karsilastirma" | "sabit" | "ham";
   metin: string;
 }
 
 const TURKCE_HARF = /[çğıöşüÇĞİÖŞÜ]/;
 const MARKA = new Set(MARKALAR.map((m) => m.toLowerCase()));
+/** İngilizcesi başka yazılan resmî adlar ("KDV" → "VAT") */
+const RESMI = new Set(KORUNAN_TERIMLER.map((t) => t.toLowerCase()).filter((t) => !MARKA.has(t)));
+/** Değeri kayıtta Türkçe duran alanlar */
+const KAYIT_ALANI = new Set(["unit", "countUnit", "reason"]);
 
 const GORUNUR_OZELLIK = new Set(["title", "placeholder", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext", "alt", "label", "description", "baslik", "aciklama", "hint", "emptyText"]);
 const GORUNUR_ALAN = new Set(["label", "title", "description", "baslik", "aciklama", "placeholder", "text"]);
-/** Değeri hiç görünmeyen özellikler */
-const ATLANAN_OZELLIK = /^(className|href|id|key|lang|role|type|name|value|src|rel|target|method|action|autoComplete|inputMode|htmlFor|style|d|viewBox|fill|stroke|data-.*|.*ClassName)$/;
+/** Değeri hiç görünmeyen özellikler. `name` yalnız form ögesinde kimliktir; bileşende (`<Kart name="…" />`) ekrana çıkabilir */
+const ATLANAN_OZELLIK = /^(className|href|id|key|lang|role|type|value|src|rel|target|method|action|autoComplete|inputMode|htmlFor|style|d|viewBox|fill|stroke|data-.*|.*ClassName)$/;
+const atlananMi = (a: ts.JsxAttribute, sf: ts.SourceFile): boolean => {
+  const ad = a.name.getText(sf);
+  return ATLANAN_OZELLIK.test(ad) || (ad === "name" && /^[a-z]/.test(a.parent.parent.tagName.getText(sf)));
+};
 const ILK_DEGER = /^(toast(\.\w+)?|notify\w*|confirm\w*|bildir\w*)$/;
 const ZOD_ILETI = new Set(["message", "error"]);
 const BICIMLEYICI: Record<string, ReadonlySet<string>> = {
@@ -65,7 +79,7 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
     if (TURKCE_HARF.test(s) && !yalnizMarka(s)) return ekle(n, "harf", s);
     if (!gorunur && s.includes("var(--")) return;
     if (gorunur && !yalnizMarka(s)) return ekle(n, "gorunur", s);
-    if ((/\p{L}\s+\p{L}/u.test(s) || /^\s*[A-Z]/.test(s)) && sozcukler(s).some((w) => TURKCE_ASCII.has(w.toLowerCase()) && !MARKA.has(w.toLowerCase()))) ekle(n, "sozcuk", s);
+    if ((/\p{L}\s+\p{L}/u.test(s) || /^\s*[A-Z]/.test(s)) && sozcukler(s).some((w) => (TURKCE_ASCII.has(w.toLowerCase()) || RESMI.has(w.toLowerCase())) && !MARKA.has(w.toLowerCase()))) ekle(n, "sozcuk", s);
   };
   /** Düğümün değeri görünür yerde mi: koşullu, birleştirmeli ve şablonlu ifadelerin dalları da */
   const gorunurMu = (n: ts.Node): boolean => {
@@ -100,7 +114,42 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
   };
   const zodCagrisi = (n: ts.Node) => ts.isCallExpression(n) && /^z\.|\.(min|max|regex|refine|email|length)$/.test(n.expression.getText(sf));
   const icindekiJsx = (n: ts.Node): void => (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n) ? gez(n) : ts.forEachChild(n, icindekiJsx));
+  // Katalogdan alınan nesnenin adı: `const m = useMetin(…)`, `const m = zayiMetin(dil)`
+  const katalogAdi = new Set<string>();
+  const katalogCagrisi = (n: ts.Node): boolean => ts.isCallExpression(n) && /^(useMetin|useKitMetni)$|[a-z]Metin$/.test(n.expression.getText(sf));
+  const katalogTopla = (n: ts.Node): void => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && katalogCagrisi(n.initializer)) katalogAdi.add(n.name.text);
+    ts.forEachChild(n, katalogTopla);
+  };
+  katalogTopla(sf);
+  const katalogMetni = (n: ts.Node): boolean => {
+    if (ts.isParenthesizedExpression(n)) return katalogMetni(n.expression);
+    if (ts.isCallExpression(n)) return ts.isPropertyAccessExpression(n.expression) && katalogMetni(n.expression);
+    return ts.isPropertyAccessExpression(n) && (katalogCagrisi(n.expression) || (ts.isIdentifier(n.expression) && katalogAdi.has(n.expression.text)));
+  };
+  /** Değer ekrana olduğu gibi mi çıkıyor: JSX çocuğu, görünür özellik ya da katalog işlevinin değeri (`[a, b].join(" · ")` dahil) */
+  const hamGorunur = (n: ts.Node): boolean => {
+    let c: ts.Node = n;
+    for (let p = n.parent; p; c = p, p = p.parent) {
+      if (ts.isConditionalExpression(p)) {
+        if (p.condition === c) return false;
+      } else if (ts.isBinaryExpression(p)) {
+        const op = p.operatorToken.kind;
+        if (op !== ts.SyntaxKind.QuestionQuestionToken && op !== ts.SyntaxKind.BarBarToken && op !== ts.SyntaxKind.PlusToken && !(op === ts.SyntaxKind.AmpersandAmpersandToken && p.right === c)) return false;
+      } else if (ts.isPropertyAccessExpression(p)) {
+        if (!/^(filter|join|trim)$/.test(p.name.text)) return false;
+      } else if (ts.isCallExpression(p)) {
+        if (p.expression !== c) return katalogMetni(p.expression);
+      } else if (ts.isJsxExpression(p)) return !ts.isJsxAttribute(p.parent) || GORUNUR_OZELLIK.has(p.parent.name.getText(sf));
+      else if (!ts.isParenthesizedExpression(p) && !ts.isTemplateSpan(p) && !ts.isTemplateExpression(p) && !ts.isArrayLiteralExpression(p) && !ts.isNonNullExpression(p)) return false;
+    }
+    return false;
+  };
+  const ESITLIK = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken]);
   const gez = (n: ts.Node): void => {
+    if (ts.isBinaryExpression(n) && ESITLIK.has(n.operatorToken.kind) && (katalogMetni(n.left) || katalogMetni(n.right))) ekle(n, "karsilastirma", n.getText(sf));
+    if (ts.isPropertyAccessExpression(n) && KAYIT_ALANI.has(n.name.text) && !katalogMetni(n) && hamGorunur(n)) ekle(n, "ham", n.getText(sf));
+    if (ts.isCaseClause(n) && katalogMetni(n.expression)) ekle(n, "karsilastirma", n.expression.getText(sf));
     if (ts.isImportDeclaration(n)) {
       const nereden = (n.moduleSpecifier as ts.StringLiteral).text;
       const yasak = BICIMLEYICI[nereden];
@@ -110,10 +159,12 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
     }
     if (ts.isExportDeclaration(n) || ts.isTypeNode(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)) return;
     // Atlanan özelliğin kendi değeri görünmez; içindeki JSX görünür (`action={<Button>…</Button>}`)
-    if (ts.isJsxAttribute(n) && ATLANAN_OZELLIK.test(n.name.getText(sf))) return void ts.forEachChild(n, icindekiJsx);
+    if (ts.isJsxAttribute(n) && atlananMi(n, sf)) return void ts.forEachChild(n, icindekiJsx);
     if (ts.isCallExpression(n)) {
       const ad = n.expression.getText(sf);
       if (/^console\.|\.localeCompare$/.test(ad)) return;
+      // İşlem geçmişi satırı veridir: herkes aynı Türkçe kaydı görür
+      if (ad === "logActivity") return;
     }
     // Arama sözcükleri görünmez ve bilerek iki dillidir (nav.ts, paletDilde)
     if (ts.isPropertyAssignment(n) && n.name.getText(sf) === "keywords") return;
@@ -125,7 +176,11 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
     if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return metinDenetle(n, n.text, gorunurMu(n));
     if (ts.isTemplateExpression(n)) {
       const tam = n.head.text + n.templateSpans.map((s) => ` ${s.literal.text}`).join("");
+      const once = out.length;
       metinDenetle(n, tam, gorunurMu(n));
+      // Tek küçük harfli sözcük, değerin yanında ("nakit 3.100 ₺"): boşlukla ayrılmış tam sözcükse metindir
+      const parcali = n.head.text + n.templateSpans.map((s) => `\0${s.literal.text}`).join("");
+      if (out.length === once && !tam.includes("var(--") && parcali.split(/\s+/).length > 1 && parcali.split(/\s+/).some((w) => /^[a-z]+[.,:;]?$/.test(w) && TURKCE_ASCII.has(w.replace(/\W/, "")) && !MARKA.has(w))) ekle(n, "sozcuk", tam);
       n.templateSpans.forEach((s) => gez(s.expression));
       return;
     }
@@ -194,6 +249,87 @@ export function dilsizKaynakTara(dosya: string, kaynak: string, varsayilanlilar:
 }
 
 const oku = (f: string) => readFileSync(join(KOK, f), "utf8");
+
+/** Adı büyük harfli dışa açık sabit Türkçe metin mi (yazılı metin, kataloğun `.tr` yarısı ya da kayıtlı ileti): "yol#AD" */
+export function turkceSabitler(dosyalar: readonly { dosya: string; kaynak: string }[]): Set<string> {
+  const out = new Set<string>();
+  const aktarilan: [string, string][] = [];
+  /** Seçenek ya da görünüm nesnesi (`{ value, label }`, `{ icon, tone, label }`): adını çeviren işlevle birlikte kullanılır */
+  const nesneListesi = (n: ts.Expression): boolean =>
+    ts.isAsExpression(n) ? nesneListesi(n.expression) : ts.isArrayLiteralExpression(n) ? n.elements.some(ts.isObjectLiteralExpression) : ts.isObjectLiteralExpression(n) && n.properties.some((x) => ts.isPropertyAssignment(x) && ts.isObjectLiteralExpression(x.initializer));
+  const turkceMi = (n: ts.Node): boolean => {
+    if (ts.isTypeNode(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n)) return false;
+    // Kataloğun kendisi iki dillidir
+    if (ts.isCallExpression(n) && n.expression.getText() === "katalog") return false;
+    if (ts.isPropertyAccessExpression(n) && n.name.text === "tr") return /etin$/.test(n.expression.getText());
+    if (ts.isCallExpression(n) && /^(hataKaydet|dilli|ikiDilde)$/.test(n.expression.getText())) return true;
+    if (ts.isPropertyAssignment(n)) return turkceMi(n.initializer);
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return TURKCE_HARF.test(n.text) && !yalnizMarka(n.text);
+    if (ts.isTemplateExpression(n)) return TURKCE_HARF.test(n.getText());
+    return ts.forEachChild(n, (c) => turkceMi(c) || undefined) ?? false;
+  };
+  for (const { dosya, kaynak } of dosyalar) {
+    const sf = ts.createSourceFile(dosya, kaynak, ts.ScriptTarget.Latest, true, /x$/.test(dosya) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    for (const n of sf.statements) {
+      if (ts.isVariableStatement(n) && n.modifiers?.some((x) => x.kind === ts.SyntaxKind.ExportKeyword))
+        for (const d of n.declarationList.declarations) if (ts.isIdentifier(d.name) && BUYUK.test(d.name.text) && d.initializer && !nesneListesi(d.initializer) && turkceMi(d.initializer)) out.add(`${dosya}#${d.name.text}`);
+      if (ts.isExportDeclaration(n) && n.exportClause && ts.isNamedExports(n.exportClause) && n.moduleSpecifier)
+        for (const e of n.exportClause.elements) for (const y of yollari(dosya, (n.moduleSpecifier as ts.StringLiteral).text)) aktarilan.push([`${dosya}#${e.name.text}`, `${y}#${(e.propertyName ?? e.name).text}`]);
+    }
+  }
+  for (let once = -1; once !== out.size; ) {
+    once = out.size;
+    for (const [ad, asil] of aktarilan) if (out.has(asil)) out.add(ad);
+  }
+  return out;
+}
+const BUYUK = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
+const yollari = (dosya: string, yol: string): string[] => {
+  const taban = yol.startsWith("@/") ? join("src", yol.slice(2)) : yol.startsWith(".") ? join(dirname(dosya), yol) : null;
+  return taban ? [".ts", ".tsx", "/index.ts"].map((u) => `${taban}${u}`) : [];
+};
+
+/**
+ * Çevrilmiş dosyanın içe aktardığı Türkçe sabiti ekrana yazması. Hata olarak atılan sabit (`new UserError(X)`, zod iletisi)
+ * serbest: İngilizcesi kayıttan gelir (tests/dil-ileti.test.ts); karşılaştırma ve işlem geçmişi satırı da
+ */
+export function sabitKaynakTara(dosya: string, kaynak: string, sabitler: ReadonlySet<string>): Bulgu[] {
+  const sf = ts.createSourceFile(dosya, kaynak, ts.ScriptTarget.Latest, true, /x$/.test(dosya) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const satirlar = kaynak.split("\n");
+  const yerel = new Set<string>();
+  for (const n of sf.statements) {
+    if (!ts.isImportDeclaration(n) || !n.importClause?.namedBindings || !ts.isNamedImports(n.importClause.namedBindings)) continue;
+    for (const e of n.importClause.namedBindings.elements)
+      if (yollari(dosya, (n.moduleSpecifier as ts.StringLiteral).text).some((y) => sabitler.has(`${y}#${(e.propertyName ?? e.name).text}`))) yerel.add(e.name.text);
+  }
+  const out: Bulgu[] = [];
+  const serbest = (n: ts.Node): boolean => {
+    for (let c = n, p = n.parent; p; c = p, p = p.parent) {
+      if (ts.isNewExpression(p) && /Error$/.test(p.expression.getText(sf))) return true;
+      if (ts.isCallExpression(p) && c !== p.expression && /^z\.|\.(min|max|regex|refine|email|length)$|^(hataKaydet|cozHata|logActivity)$/.test(p.expression.getText(sf))) return true;
+      if (ts.isBinaryExpression(p) && /^[!=]==?$/.test(p.operatorToken.getText(sf))) return true;
+      if (ts.isStatement(p)) return false;
+    }
+    return false;
+  };
+  const gez = (n: ts.Node): void => {
+    if (ts.isImportDeclaration(n) || ts.isTypeNode(n)) return;
+    if (ts.isIdentifier(n) && yerel.has(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && !(ts.isPropertyAssignment(n.parent) && n.parent.name === n) && !serbest(n)) {
+      const satir = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line;
+      if (!/dil-sabit:/.test(satirlar[satir] ?? "") && !/dil-sabit:/.test(satirlar[satir - 1] ?? "")) out.push({ dosya, satir: satir + 1, kural: "sabit", metin: n.text });
+    }
+    ts.forEachChild(n, gez);
+  };
+  gez(sf);
+  return out;
+}
+
+export function sabitTara(onekler: readonly string[]): Bulgu[] {
+  const hepsi = tsDosyalari("src");
+  const s = turkceSabitler(hepsi.map((f) => ({ dosya: f, kaynak: oku(f) })));
+  return dosyalari(onekler, hepsi).flatMap((f) => sabitKaynakTara(f, oku(f), s));
+}
+
 export function dilsizTara(onekler: readonly string[]): Bulgu[] {
   const hepsi = tsDosyalari("src");
   const v = dilVarsayilanlilar(hepsi.map((f) => ({ dosya: f, kaynak: oku(f) })));

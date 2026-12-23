@@ -100,7 +100,7 @@ test("metinlerde para, beklenen, fark ve adet yok; iki dil aynı anahtarlarla", 
   for (const m of metinler) assert.doesNotMatch(m, /₺|TL\b|KES|tutar|amount|beklenen|expected|fiyat|price|maliyet|cost|\badet\b|units?\b/i, m);
 });
 
-test("zilin Onaylar başlığı: yöneticide hep Onaylar; müdürde mağaza satırı varken Onaylar, yokken (kafe) İsteklerim", () => {
+test("zilin Onaylar başlığı: yöneticide hep Onaylar; müdürde karar bekleyen satır varken Onaylar, yokken İsteklerim", () => {
   const magaza = magazaZilSatirlari([nairobi({ sayim: { sayi: 1, id: 12, surum: 40 } })]);
   const istek = { id: "istek-sonuc-7", group: "onay" as const };
   const recete = { id: "recete-sonuc-3", group: "onay" as const };
@@ -114,12 +114,17 @@ test("zilin Onaylar başlığı: yöneticide hep Onaylar; müdürde mağaza sat�
   }
   // Mağaza müdürü: onay bekleyen belge onun işi
   assert.equal(onayGrubuBasligi("manager", [...magaza, istek]), "Onaylar");
+  // Şubenin müdürü: Onaylar'da karar bekleyen istek de onun işi; kendi isteğinin sonucu Kasa'ya götürür, başlık değişmez
+  const bekleyen = { id: "istek-9-1766480000000", group: "onay" as const, href: "/panel/onaylar#istek-9" };
+  assert.equal(onayGrubuBasligi("manager", [istek, bekleyen]), "Onaylar");
+  assert.equal(onayGrubuBasligi("manager", [bekleyen], "en"), "Approvals");
+  assert.equal(onayGrubuBasligi("manager", [{ ...istek, href: "/panel/kasa#isteklerim" }]), "İsteklerim");
   // Mağaza okunamadıysa satır yok: başlık İsteklerim, yüklenemedi satırı da "İstekleriniz yüklenemedi" (ikisi uyumlu)
   const [dusen] = failedBellRows(["magaza"], "manager", "2026-12-14");
   assert.equal(onayGrubuBasligi("manager", [dusen, istek]), "İsteklerim");
   assert.equal(dusen.title, "İstekleriniz yüklenemedi");
   // Zil bileşeni başlığı bu işlevle koyar
-  assert.match(read("src/components/panel/notifications.tsx"), /\{ id: "onay", label: onayGrubuBasligi\(role, list\), items: visible\.filter\(\(n\) => n\.group === "onay"\) \}/);
+  assert.match(read("src/components/panel/notifications.tsx"), /\{ id: "onay", label: onayGrubuBasligi\(role, list, dil\), items: visible\.filter\(\(n\) => n\.group === "onay"\) \}/);
 });
 
 test("zilin 'yüklenemedi' satırı: Onaylar grubunda, mağaza sayımlarına götürür", () => {

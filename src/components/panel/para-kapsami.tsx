@@ -2,7 +2,9 @@
 
 import { createContext, use, type ReactNode } from "react";
 
-import { paraBicimi, type ParaBicimi } from "@/lib/format";
+import { useDil } from "@/components/dil/dil-saglayici";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import type { ParaBicimi } from "@/lib/format";
 import type { ParaDurumu } from "@/lib/para";
 
 /**
@@ -26,9 +28,10 @@ export function ParaKapsami({ para, children }: { para: Promise<ParaDurumu>; chi
  * Seçili şubenin biçimleyicileri (`tl`, `money`, `tl2`, `tlUnit`, `simge`, `kesir`; src/lib/format.ts paraBicimi). Değer
  * gelene dek bileşen ASKIDA kalır (React `use`): en yakın Suspense'in yükleniyor görünümü çizilir, "—" ya da yanlış işaret
  * çizilmez. Türkiye'de (Tuzla, Marina, "Tümü") değer gelince bugünkü Türk lirası işlevleri döner. Sağlayıcı yoksa ya da
- * para birimi okunamadıysa her tutar "—"
+ * para birimi okunamadıysa her tutar "—". Rakamlar bölümün dilinde yazılır (İngilizcede "1,250.50")
  */
 export function useParaBicimi(): ParaBicimi {
+  const { paraBicimi } = ortakBicim(useDil());
   const soz = use(ParaBaglami);
   if (!soz) return paraBicimi(null);
   return paraBicimi(use(soz).birim);

@@ -3,7 +3,9 @@ import { ChevronDown } from "lucide-react";
 import { CheckCircleIcon, ListChecksIcon } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import type { MonthState } from "@/lib/calc/insights";
-import { monthLabel } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { genelBakisKartMetin } from "@/lib/genel-bakis-kart-metin";
 import { cn } from "@/lib/utils";
 
 import { ChecklistTasks } from "./dashboard-checklist-tasks";
@@ -20,18 +22,20 @@ import { TASK_BAR } from "./task-style";
  * kapanır (<details>; JavaScript'siz de açılıp kapanır). Telefonda sıradaki iş tam kart, diğerleri "Diğer N iş" arkasında
  * (dashboard-checklist-tasks.tsx).
  */
-export function DashboardChecklist({ month, state, tasks, className }: { month: string; state: MonthState; tasks: MonthTask[]; className?: string }) {
+export function DashboardChecklist({ month, state, tasks, className, dil = "tr" }: { month: string; state: MonthState; tasks: MonthTask[]; className?: string; dil?: Dil }) {
+  const m = genelBakisKartMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
   const s = taskSummary(tasks);
-  const laterLabel = state === "running" ? "Ay sonunda" : state === "future" ? "Ay başlamadı" : "Sonra";
+  const laterLabel = state === "running" ? m.aySonunda : state === "future" ? m.ayBaslamadi3 : m.sonra;
   // Açıklama (sonda nokta yok); geniş ekranda nokta ve ek cümle, telefonda yerine aynı satırda ilerleme
   const description = s.allDone
     ? s.later
-      ? `Şimdilik yapılacak iş yok; ${s.later} iş ${state === "running" ? "ay sonunda" : "sonra"} yapılır`
-      : "Ayın bütün işleri tamam; rakamlar eksiksiz veriyle hesaplanıyor"
-    : `${s.open} iş bekliyor${s.warn ? ` (${s.warn} sorun)` : ""}`;
+      ? m.simdilikYapilacakIsYok(s.later, state === "running" ? m.aySonunda2 : m.sonra2)
+      : m.ayinButunIsleriTamam
+    : m.isBekliyor(s.open, s.warn ? m.sorun(s.warn) : "");
   const progress = (
     <span className="font-medium whitespace-nowrap text-ink tabular">
-      {s.done} / {s.total} tamam
+      {m.tamam(s.done, s.total)}
     </span>
   );
 
@@ -47,7 +51,7 @@ export function DashboardChecklist({ month, state, tasks, className }: { month: 
             </span>
             <span className="min-w-0">
               <span role="heading" aria-level={2} className="block text-base leading-6 font-semibold tracking-tight text-ink">
-                {monthLabel(month)} işleri
+                {m.isleri(monthLabel(month))}
               </span>
               <span className="mt-0.5 block text-[13px] leading-5 text-pretty text-ink-mute">
                 {description}
@@ -66,7 +70,7 @@ export function DashboardChecklist({ month, state, tasks, className }: { month: 
             </span>
             <span className="flex size-8 items-center justify-center rounded-full text-ink-mute transition-colors group-hover/cl:bg-sunken group-hover/cl:text-ink">
               <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open/cl:rotate-180" />
-              <span className="sr-only">Listeyi aç / kapat</span>
+              <span className="sr-only">{m.listeyiAcKapat}</span>
             </span>
           </span>
         </summary>

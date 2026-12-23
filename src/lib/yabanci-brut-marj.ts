@@ -8,22 +8,24 @@
  */
 
 import type { SalesLine } from "./calc/types";
-import { pct } from "./format";
+import { ortakBicim } from "./dil/ortak-bicim";
+import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 import { kurus, sumKurus } from "./money";
 import { ALT_BIRIM } from "./perakende/katalog";
 import { maliyetGirilmis, maliyetTutari } from "./perakende/maliyet-tutari";
 
+import type { Dil } from "./dil";
+
 /** Brüt marjın adı (PN12): Genel bakış'ın kartında ve Gelir-gider'in tablosunda aynı */
-export const YABANCI_BRUT_ETIKETI = "Brüt kâr (alış fiyatıyla)";
+export const YABANCI_BRUT_ETIKETI = genelBakisHesapMetin.tr.brutKarAlisFiyatiyla;
 
 /**
  * Brüt marjın nasıl bulunduğu (kartın ve tablonun alt yazısı). `iadeli`: ayda (ya da yılda) önceki günlerin fişinden iade var
  * (PN05): iadeler satış satırlarında olmadığı için brüt marja girmez, cümle yalnız o zaman
  */
-export function yabanciBrutNotu(iadeli = false): string {
-  return `KDV hariç satış − alış fiyatı × satılan adet, yalnız alış fiyatı bilinen satırlarla. Alış fiyatı girilmemiş, kataloğa bağlanmamış ya da vergi kodu tanınmayan satırlar maliyeti bilinmeyen satış olarak ayrı sayılır; brüt kâra maliyetsiz girmez. Alış fiyatı ürünün bugünkü fiyatıdır.${
-    iadeli ? " Önceki günlerin fişinden yapılan iadeler satış satırlarında olmadığı için brüt marja girmez." : ""
-  }`;
+export function yabanciBrutNotu(iadeli = false, dil: Dil = "tr"): string {
+  const m = genelBakisHesapMetin(dil);
+  return m.kdvHaricSatisAlis(iadeli ? m.oncekiGunlerinFisindenYapilanIadeler : "");
 }
 
 /** Brüt marjın ürün bilgisi (src/server/perakende/brut-marj.ts) */
@@ -137,8 +139,10 @@ export function yabanciBrutMarjToplami(aylar: readonly YabanciBrutMarj[]): Yaban
  * (KDV dahil, cirodaki payı %8,0; 3 kalem)"; bilinmeyen yoksa "Bütün satışların alış fiyatı bilinir". `tl` şubenin para
  * biçimi
  */
-export function bilinmeyenMaliyetMetni(m: Pick<YabanciBrutMarj, "bilinmeyen">, tl: (v: number) => string): string {
-  const b = m.bilinmeyen;
-  if (b.ciro === 0 && b.kalem === 0) return "Bütün satışların alış fiyatı bilinir.";
-  return `Maliyeti bilinmeyen satış ${tl(b.ciro)} (KDV dahil${b.pay !== null ? `, cirodaki payı ${pct(b.pay)}` : ""}; ${b.kalem} kalem).`;
+export function bilinmeyenMaliyetMetni(marj: Pick<YabanciBrutMarj, "bilinmeyen">, tl: (v: number) => string, dil: Dil = "tr"): string {
+  const m = genelBakisHesapMetin(dil);
+  const { pct } = ortakBicim(dil);
+  const b = marj.bilinmeyen;
+  if (b.ciro === 0 && b.kalem === 0) return m.butunSatislarinAlisFiyati;
+  return m.maliyetiBilinmeyenSatisKdv(tl(b.ciro), b.pay !== null ? m.cirodakiPayi(pct(b.pay)) : "", b.kalem);
 }

@@ -2,6 +2,8 @@ import "server-only";
 
 import { inArray } from "drizzle-orm";
 
+import { zMetin } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { type BranchScope, tumuMu } from "@/lib/branches";
 import { paraBicimi, type ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, kapsamParaBirimiKodu, kapsamParasi, subeninParasi, type ParaDurumu } from "@/lib/para";
@@ -102,7 +104,7 @@ export async function ayniParaKaydi(...subeler: (string | null | undefined)[]): 
 type Islem = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /** Para kaydı kilidinin reddi: kaydın tutarları yazıldığı para biriminde değil, şube bu arada başka para birimine geçti */
-export const PARA_BIRIMI_DEGISTI = "Şubenin para birimi bu arada değişti: sayfayı yenileyip yeniden deneyin";
+export const PARA_BIRIMI_DEGISTI = zMetin(kasaHata, (m) => m.subeninParaBirimiBuArada);
 
 /**
  * Para kaydı yazan işlemin şube kilidi (K-05): kaydın şubelerinin satırı işlem sonuna dek paylaşımlı kilitlenir ve para

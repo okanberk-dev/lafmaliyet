@@ -2,7 +2,9 @@
 // tests/personel-part-time.test.ts). Hiçbiri veriyi değiştirmez: yalnız söyler (Genel bakış uyarısı ve Maaşlar).
 
 import { isPartTime, MEAL_CARD_ROW_LABEL, partTimeUnlinkedText, type Model } from "./engine";
+import { personelUyariMetin } from "./personel-uyari-metin";
 import type { FixedExpense, Staff } from "./types";
+import type { Dil } from "../dil";
 
 /** Gelir-gider'in yemek kartı satırının adı (engine.ts MEAL_CARD_ROW_LABEL) */
 export const MEAL_CARD_LABEL = MEAL_CARD_ROW_LABEL;
@@ -63,11 +65,14 @@ const names = (xs: readonly { name: string }[]) => [...new Set(xs.map((x) => x.n
  * - parttime-other-branch: hesabıyla bağlı part-time kişinin, ona bağlı maaş satırı olmayan şubedeki çalışma günleri
  *   (model.strayPartTimeShifts): o günler hiçbir satıra girmiyor ("Tümü"de görülür; şube seçiliyken yalnız o şubenin
  *   vardiyaları okunur).
+ * `dil`: uyarıyı okuyanın dili (Genel bakış); verilmezse Türkçe.
  */
 export function staffWarnings(
   model: Pick<Model, "personnelFor" | "fixedInMonth" | "settings"> & Partial<Pick<Model, "strayPartTimeShifts" | "asilposUnseenOf" | "settingsAt">>,
   month: string,
+  dil: Dil = "tr",
 ): StaffWarning[] {
+  const m = personelUyariMetin(dil);
   const out: StaffWarning[] = [];
   const rows = model.personnelFor(month).rows;
   const flagged: Staff[] = rows.filter((r) => r.mealCard > 0 || (r.staff.mealCard && isPartTime(r.staff))).map((r) => r.staff);
@@ -79,8 +84,8 @@ export function staffWarnings(
       out.push({
         kind: "meal-double",
         level: "warning",
-        title: "Personel yemeği iki kez sayılabilir: yemek kartı ve sabit gider",
-        detail: `${names(hits)} yemek kartı işaretli (Maaşlar); bu ay "${names(items)}" sabit gideri de sayılıyor. Yemek kartıyla ödenen yemek sabit giderde de duruyorsa sabit gideri bitirin ya da tutarını düşürün. Tutarlar kendiliğinden değişmez.`,
+        title: m.yemekIkiKez,
+        detail: m.yemekIkiKezNeden(names(hits), names(items)),
         staffIds: hits.map((s) => s.id),
         href: "/panel/personel",
       });
@@ -90,8 +95,8 @@ export function staffWarnings(
       out.push({
         kind: "meal-extras",
         level: "info",
-        title: "Ek ödemede yemek kartı olabilir",
-        detail: `${names(extras)}: yemek kartı işaretli ve "Yemek / yol / prim" tutarı yemek kartı gibi duruyor. Yemek kartı artık kendi alanında; ekte de yazılıysa iki kez sayılır, ekten düşün.`,
+        title: m.ekteYemekKarti,
+        detail: m.ekteYemekKartiNeden(names(extras)),
         staffIds: extras.map((s) => s.id),
         href: "/panel/personel",
       });
@@ -102,8 +107,8 @@ export function staffWarnings(
     out.push({
       kind: "meal-asilpos-unseen",
       level: "warning",
-      title: "Yemek kartı işaretli kişi AsilPOS'ta görünmüyor",
-      detail: `${names(unseen)}: bu ayın AsilPOS gün sonları çalışanlarıyla geliyor ama bu kişi hiçbir günde yok. AsilPOS'ta kullanıcısı bu maaş satırına bağlı değil ya da "Devam ettir"den önceki satıra bağlı. Yemek kartı Ayarlar'daki günle sayıldı; AsilPOS'ta Personel bağlantısından doğru satıra bağlayın.`,
+      title: m.asilpostaYok,
+      detail: m.asilpostaYokNeden(names(unseen)),
       staffIds: unseen.map((s) => s.id),
       href: "/panel/personel",
     });
@@ -118,8 +123,8 @@ export function staffWarnings(
       out.push({
         kind: "parttime-double",
         level: "warning",
-        title: "Part-time iki kez sayılabilir: sabit gider ve günlük ücret",
-        detail: `Bu ay "${names(items)}" sabit gideri sayılıyor ve ${names(hits)} günlük part-time olarak Vardiya'daki günleriyle de sayılıyor. Günlük modele geçildiyse sabit giderin son ayını girin (Giderler › Sabit giderler). Tutarlar kendiliğinden değişmez.`,
+        title: m.partTimeIkiKez,
+        detail: m.partTimeIkiKezNeden(names(items), names(hits)),
         staffIds: hits.map((s) => s.id),
         href: "/panel/giderler",
       });
@@ -130,8 +135,8 @@ export function staffWarnings(
     out.push({
       kind: "parttime-unlinked",
       level: "warning",
-      title: "Part-time personelin Vardiya bağlantısı yok",
-      detail: partTimeUnlinkedText(unlinked),
+      title: m.baglantisiz,
+      detail: partTimeUnlinkedText(unlinked, dil),
       staffIds: unlinked.map((s) => s.id),
       href: "/panel/personel",
     });
@@ -141,8 +146,8 @@ export function staffWarnings(
     out.push({
       kind: "parttime-other-branch",
       level: "warning",
-      title: "Part-time'ın başka şubedeki günleri sayılmıyor",
-      detail: `${stray.map((x) => `${x.staff.name}: ${x.branchName} şubesinde ${x.days} gün`).join(", ")}. Part-time ücreti maaş satırının şubesindeki vardiyalardan sayılır; o şubede bu kişiye bağlı bir part-time satırı yok, günler hiçbir yere girmiyor. Maaşlar'da o şube için bir part-time satırı açıp aynı hesaba bağlayın. Tutarlar kendiliğinden değişmez.`,
+      title: m.baskaSube,
+      detail: m.baskaSubeNeden(stray.map((x) => m.subedekiGun(x.staff.name, x.branchName, x.days)).join(", ")),
       staffIds: [...new Set(stray.map((x) => x.staff.id))],
       href: "/panel/personel",
     });

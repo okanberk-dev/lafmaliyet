@@ -1,5 +1,6 @@
 import { isCalendarDay, ASILPOS_SWITCH_MIN, readAsilposSwitchDay } from "@/lib/constants";
 import { genitive } from "@/lib/recipe-change";
+import type { Dil } from "@/lib/dil";
 import { ESKI_KASA, type KasaName } from "./kasa-adi";
 import { addDays, dayMonthTR, daysBetween, shiftMonth } from "@/lib/reminders";
 
@@ -114,8 +115,8 @@ export function switchAffectedMonths(prev: string | null, next: string | null, t
 }
 
 /** "2026-11-10" → "10 Kasım 2026" */
-export function dayMonthYearTR(day: string): string {
-  return `${dayMonthTR(day)} ${day.slice(0, 4)}`;
+export function dayMonthYearTR(day: string, dil: Dil = "tr"): string {
+  return `${dayMonthTR(day, dil)} ${day.slice(0, 4)}`;
 }
 
 /** Geçiş gününe kalan gün: "yarın", "4 gün sonra"; bugün ya da geçmişse null */
@@ -133,7 +134,7 @@ export function daysUntilText(day: string, today: string): string | null {
 export function switchEffects(o: { branchName: string; modposNames: readonly string[]; stockEstimate: boolean }): string[] {
   const own = genitive(o.branchName);
   const others = o.modposNames.length
-    ? `${o.modposNames.map(genitive).join(" ve ")} kasası eski kasa olarak kalır; eski kasa kaydı artık çekilmez (canlı bağlantı kaldırıldı), saklanan eski kayıtlar Kasa'da okunur; Kasa raporu, geç rapor, ürün satış listesi, ürün ikramı ve kasadaki fiyatlar orada bugünkü gibidir; Komisyon & hakediş o kasaların raporlarını kasa raporu kuralıyla ekler.`
+    ? `${o.modposNames.map((x) => genitive(x)).join(" ve ")} kasası eski kasa olarak kalır; eski kasa kaydı artık çekilmez (canlı bağlantı kaldırıldı), saklanan eski kayıtlar Kasa'da okunur; Kasa raporu, geç rapor, ürün satış listesi, ürün ikramı ve kasadaki fiyatlar orada bugünkü gibidir; Komisyon & hakediş o kasaların raporlarını kasa raporu kuralıyla ekler.`
     : "Başka şubenin kasası bundan etkilenmez: her AsilPOS kasasının kendi geçiş günü vardır.";
   return [
     ...ASILPOS_SWITCH_COMMON,

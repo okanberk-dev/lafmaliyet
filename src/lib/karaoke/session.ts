@@ -1,3 +1,6 @@
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+
 /**
  * Karaoke oturumunun saf hesapları (sunucu ve tarayıcı; tests/karaoke.test.ts): sitedeki rezervasyonun hangi olayı
  * doğurduğu (yeni, onay, iptal, saat değişti), oturumun evresi (başlamadı, sürüyor, süre doldu, bitti), uyarıların
@@ -178,9 +181,13 @@ export function trClock(ms: number): { date: string; time: string } {
 
 const dayShift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-/** "Bugün", "Yarın", "Dün", "24 Eki Cuma" */
-export function dayLabel(date: string, nowMs: number): string {
+/** "Bugün", "Yarın", "Dün", "24 Eki Cuma" / "Today", "Tomorrow", "Yesterday", "Friday 24 Oct" */
+export function dayLabel(date: string, nowMs: number, dil: Dil = "tr"): string {
   const today = trClock(nowMs).date;
+  if (dil === "en") {
+    const { gunAdi, monthShort } = ortakBicim(dil);
+    return date === today ? "Today" : date === dayShift(today, 1) ? "Tomorrow" : date === dayShift(today, -1) ? "Yesterday" : `${gunAdi(date)} ${Number(date.slice(8, 10))} ${monthShort(date.slice(0, 7))}`;
+  }
   if (date === today) return "Bugün";
   if (date === dayShift(today, 1)) return "Yarın";
   if (date === dayShift(today, -1)) return "Dün";
@@ -189,8 +196,9 @@ export function dayLabel(date: string, nowMs: number): string {
 }
 
 /** Göreli olmayan kısa gün: "24 Eki" (kalıcı metinlerde: istek başlığı, işlem geçmişi) */
-export function dayShortTR(date: string): string {
+export function dayShortTR(date: string, dil: Dil = "tr"): string {
   const [, m, d] = date.split("-").map(Number);
+  if (dil === "en") return `${d} ${ortakBicim(dil).monthShort(date.slice(0, 7))}`;
   return `${d} ${MONTHS[m - 1]}`;
 }
 

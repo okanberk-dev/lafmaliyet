@@ -7,6 +7,8 @@ import { longDateTR } from "@/lib/reminders";
 import type { BankPos } from "./day";
 import { TEL_KART_ALANI } from "./eski-adlar";
 import { kurus } from "../money";
+import type { Dil } from "@/lib/dil";
+import { asilposKasaMetin } from "./kasa-metin";
 
 /**
  * Pavo – AsilPOS kart karşılaştırması (saf; şema src/lib/asilpos/day.ts bankPosSchema): gün sonu e-postası, kısa Pavo
@@ -14,7 +16,8 @@ import { kurus } from "../money";
  * bununla ilgili değildir (o yazarkasanın Z'si içindir, src/lib/asilpos/gun-sonu.ts MISSING_LABEL).
  */
 
-export const PAVO_TITLE = "Pavo – AsilPOS kart karşılaştırması";
+export const pavoTitle = (dil: Dil = "tr") => asilposKasaMetin(dil).bankPos.pavoAsilposKartKarsilastirmasi;
+export const PAVO_TITLE = pavoTitle();
 
 /** "uyumlu": fark 0; "fark": FARK VAR; "yok": Pavo sonucu alınamadı ya da tutar eksik (karşılaştırılamadı) */
 export type PavoState = "uyumlu" | "fark" | "yok";
@@ -63,56 +66,61 @@ export function pavoState(b: BankPos): PavoState {
   return Math.abs(d) < 0.005 ? "uyumlu" : "fark";
 }
 
-const STATUS_TEXT: Record<BankPos["status"], string> = {
-  ok: "Pavo sonucu geldi",
-  failed: "Pavo sonucu alınamadı",
-  unknown: "Pavo sonucu belli değil",
-};
+const STATUS_TEXT = (soz: typeof asilposKasaMetin.tr): Record<BankPos["status"], string> => ({
+  ok: soz.bankPos.pavoSonucuGeldi,
+  failed: soz.bankPos.pavoSonucuAlinamadi,
+  unknown: soz.bankPos.pavoSonucuBelliDegil,
+});
 
 /** Başlığın parantezi: cihazın açıklaması ve hata kodu ("(Gün sonu alınamadı; hata kodu 5085)"); ikisi de yoksa boş */
-function detailOf(b: BankPos): string {
-  const parts = [b.message, b.errorCode ? `hata kodu ${b.errorCode}` : null].filter(Boolean);
+function detailOf(b: BankPos, dil: Dil = "tr"): string {
+  const soz = asilposKasaMetin(dil);
+  const parts = [b.message, b.errorCode ? soz.bankPos.hataKodu(b.errorCode) : null].filter(Boolean);
   return parts.length ? ` (${parts.join("; ")})` : "";
 }
 
-const diffText = (d: number | null, para: ParaBicimi) => (d === null ? "yok" : Math.abs(d) < 0.005 ? `${para.money(0)} · Uyumlu` : `${para.money(Math.abs(d))} ${d > 0 ? "fazla" : "eksik"} · FARK VAR`);
+const diffText = (d: number | null, para: ParaBicimi, dil: Dil = "tr") => {
+  const soz = asilposKasaMetin(dil);
+  return (d === null ? soz.bankPos.yok : Math.abs(d) < 0.005 ? soz.bankPos.uyumlu(para.money(0)) : soz.bankPos.farkVar(para.money(Math.abs(d)), d > 0 ? soz.bankPos.fazla : soz.bankPos.eksik));
+};
 
-export function pavoView(b: BankPos, para: ParaBicimi): PavoView {
+export function pavoView(b: BankPos, para: ParaBicimi, dil: Dil = "tr"): PavoView {
+  const soz = asilposKasaMetin(dil);
   const state = pavoState(b);
   const day = b.status === "ok" ? pavoDay(b) : null;
   const d = day ? day.diff : pavoDiff(b);
   // Kartla cari tahsilatı başka bir POS'tan çekildiyse Pavo'da görünmez (AsilPOS'un tabanı onu Pavo'da sayar)
-  const hint = " Kart slipleri ve AsilPOS'taki kart ödemeleri kontrol edilmeli; kartla cari tahsilatı başka bir POS'tan çekildiyse Pavo'da görünmez.";
+  const hint = soz.bankPos.kartSlipleriVeAsilpos;
   const headline =
     state === "uyumlu"
       ? day
-        ? `Uyumlu: Pavo'nun günü (${day.count} gün sonu, ${para.money(day.sum)}) AsilPOS'un bütün gün kartıyla aynı.`
-        : "Uyumlu: Pavo ile AsilPOS'un kart toplamı aynı."
+        ? soz.bankPos.uyumluPavoGunuGun(day.count, para.money(day.sum))
+        : soz.bankPos.uyumluPavoIleAsilpos
       : state === "fark"
-        ? `FARK VAR: ${para.money(Math.abs(d!))} (${d! > 0 ? "Pavo fazla" : "Pavo eksik"}).${day ? ` Pavo'nun günü ${day.count} gün sonu, ${para.money(day.sum)}; AsilPOS'un bütün gün kartı ${para.money(day.dayCard)}.` : ""}${hint}`
-        : `${STATUS_TEXT[b.status]}${b.status === "ok" ? ": tutar eksik, karşılaştırılamadı" : ""}${detailOf(b)}.`;
+        ? soz.bankPos.farkVar2(para.money(Math.abs(d!)), d! > 0 ? soz.bankPos.pavoFazla : soz.bankPos.pavoEksik, day ? soz.bankPos.pavoGunuGunSonu(day.count, para.money(day.sum), para.money(day.dayCard)) : "", hint)
+        : `${STATUS_TEXT(soz)[b.status]}${b.status === "ok" ? soz.bankPos.tutarEksikKarsilastirilamadi : ""}${detailOf(b, dil)}.`;
   const rows: [string, string][] = day
     ? [
-        ["Pavo günün toplamı", para.money(day.sum)],
-        ["AsilPOS bütün gün kartı", para.money(day.dayCard)],
-        ["Günün farkı", diffText(day.diff, para)],
+        [soz.bankPos.pavoGununToplami, para.money(day.sum)],
+        [soz.bankPos.asilposButunGunKarti, para.money(day.dayCard)],
+        [soz.bankPos.gununFarki, diffText(day.diff, para, dil)],
       ]
     : [];
   // Son batch'in ayrıntısı (gün sonu tam gövdesinde ayrıntı; eski gövdede karşılaştırmanın kendisi). Gün sonu alınamadıysa
   // (batch yok) AsilPOS'un kart toplamı yine bilinir: bütün gün kartı (dayCard; son denetim, 24 Kasım 2026)
   const posCard = b[TEL_KART_ALANI] ?? (b.status !== "ok" ? (b.dayCard ?? null) : null);
   rows.push(
-    ["Pavo kart toplamı", b.pavoCard === null ? "yok" : para.money(b.pavoCard)],
-    ["AsilPOS kart toplamı", posCard === null ? "yok" : para.money(posCard)],
-    [day ? "Son gün sonunun farkı" : "Fark", diffText(pavoDiff(b), para)],
+    [soz.bankPos.pavoKartToplami, b.pavoCard === null ? soz.bankPos.yok : para.money(b.pavoCard)],
+    [soz.bankPos.asilposKartToplami, posCard === null ? soz.bankPos.yok : para.money(posCard)],
+    [day ? soz.bankPos.sonGunSonununFarki : soz.bankPos.fark, diffText(pavoDiff(b), para, dil)],
   );
   if (b.batchNo) rows.push(["Batch no", b.batchNo]);
   // Cihazın hata kodu (Faz 2; alınamayan gün sonu, ör. 5085): bankaya ya da Pavo'ya sorulurken söylenir
-  if (b.errorCode) rows.push(["Hata kodu", b.errorCode]);
-  const acquirers: [string, string][] = b.acquirers.map((a) => [`· ${a.name}${a.count !== null ? ` (${a.count})` : ""}`, a.total === null ? "yok" : para.money(a.total)]);
+  if (b.errorCode) rows.push([soz.bankPos.hataKodu2, b.errorCode]);
+  const acquirers: [string, string][] = b.acquirers.map((a) => [`· ${a.name}${a.count !== null ? ` (${a.count})` : ""}`, a.total === null ? soz.bankPos.yok : para.money(a.total)]);
   const batches: [string, string][] = (b.batches ?? []).map((x) => [
-    `Batch ${x.batchNo ?? "(no yok)"} · ${x.trigger}${x.dayClosed ? " · kapanış" : ""}`,
-    x.total === null ? "okunamadı" : para.money(x.total),
+    `Batch ${x.batchNo ?? soz.bankPos.noYok} · ${x.trigger}${x.dayClosed ? soz.bankPos.kapanis : ""}`,
+    x.total === null ? soz.bankPos.okunamadi : para.money(x.total),
   ]);
   return { state, headline, rows, batches, acquirers };
 }

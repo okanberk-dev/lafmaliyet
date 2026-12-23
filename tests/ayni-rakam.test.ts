@@ -4,8 +4,6 @@
 // Çalıştırma: npx tsx --test tests/ayni-rakam.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { breakEvenNeeds, profitGroups, scenarioBreakEvenItems, scenarioFixedItems } from "../src/app/panel/analiz/breakdowns";
@@ -22,8 +20,9 @@ import { addDays, fixedReminderFollow, fixedReminderFollows, fixedReminderNextAm
 import type { SiteSalesMonth } from "../src/lib/site-sales/schema";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
-const root = join(__dirname, "..");
-const read = (path: string) => readFileSync(join(root, path), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
 const base: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };
 const ZERO = { priceChangePct: 0, costChangePct: 0, volumeChangePct: 0, extraFixed: 0 };

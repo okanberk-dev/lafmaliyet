@@ -3,6 +3,8 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { dilli, zMetin } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { CASH_OUT_REQUEST_TEXT } from "@/lib/cash-out-requests";
 import { cashOutWritesExpense, isInvoiceDoc, staffCategory, staffExpenseLocked, staffToExpenses, type CashOutSnapshot } from "@/lib/cash-outs";
 import { ASILPOS_CASH_OUT_TEXT, asilposCashOutChange } from "@/lib/asilpos/cash-moves";
@@ -70,10 +72,10 @@ export const cashOutSchema = z.object({
 export type CashOutInput = z.input<typeof cashOutSchema>;
 export type CashOutData = z.output<typeof cashOutSchema>;
 
-const PHOTO_GONE = "Fotoğraf bulunamadı ya da süresi doldu; yeniden çekin";
+const PHOTO_GONE = zMetin(kasaHata, (m) => m.fotografBulunamadiYaDaSuresi);
 /** Personel ve müdür personelin kategorileri dışına (maaş, kira, reklam) yazamaz */
-const CATEGORY_ADMIN_ONLY ="Bu kategoriye yalnız yönetici yazabilir";
-const EXPENSE_LOCKED_EDIT = "Bu satır yöneticinin harcama kaydına bağlı; türünü ve kategorisini yönetici değiştirir";
+const CATEGORY_ADMIN_ONLY =zMetin(kasaHata, (m) => m.buKategoriyeYalnizYoneticiYazabilir);
+const EXPENSE_LOCKED_EDIT = zMetin(kasaHata, (m) => m.buSatirYoneticininHarcamaKaydina);
 
 /**
  * Geri al: satır silinince fotoğrafı bırakılır (7 gün). Personel başkasının yüklediği fotoğrafı yalnız az önce
@@ -155,7 +157,7 @@ export async function writeCashOut(tx: CashOutTx, me: CashOutActor, d: CashOutDa
   const allCategories = writesAllCategories(me);
   const harcama = d.kind === "harcama";
   const prev = o.prev !== undefined ? o.prev : d.id ? await lockCashOut(tx, d.id) : null;
-  if (d.id && !prev) throw new UserError("Satır bulunamadı; silinmiş olabilir");
+  if (d.id && !prev) throw new UserError(dilli(kasaHata, (m) => m.satirBulunamadiSilinmisOlabilir));
   // AsilPOS satırı (Faz 3): tutar, tür ve gün AsilPOS'undur; yönetici de değiştiremez (yeniden gönderim geri yazardı)
   const asilposLock = prev && !o.asilpos ? asilposCashOutChange(prev, d) : null;
   if (asilposLock) throw new UserError(asilposLock);
@@ -194,10 +196,10 @@ export async function writeCashOut(tx: CashOutTx, me: CashOutActor, d: CashOutDa
   // Kategori: personel yalnız alım kategorilerinden (satırın şimdiki kategorisi kalabilir). Geri almada silinen
   // kaydın kategorisi sonradan kapatılmış olsa da geri gelir (kayıt onu taşıyordu)
   if (toExpenses) {
-    if (!d.categoryId) throw new UserError("Kategori seçin");
+    if (!d.categoryId) throw new UserError(dilli(kasaHata, (m) => m.kategoriSecin));
     const [cat] = await tx.select().from(s.expenseCategories).where(eq(s.expenseCategories.id, d.categoryId)).limit(1);
     const unchanged = existing?.categoryId === d.categoryId;
-    if (!cat || (!cat.active && !unchanged && !o.restore)) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
+    if (!cat || (!cat.active && !unchanged && !o.restore)) throw new UserError(dilli(kasaHata, (m) => m.kategoriBulunamadiSayfayiYenileyin));
     if ((!admin || (!allCategories && !o.restore)) && !staffCategory(cat) && !unchanged) throw new UserError(CATEGORY_ADMIN_ONLY);
   }
 
@@ -327,7 +329,7 @@ export async function removeCashOut(tx: CashOutTx, row: CashOutRow, o: { exceptR
  * fiş türünde, bağlanmamış ve bir istekte tutulmuyor olmalı.
  */
 export async function attachReceiptPhoto(tx: CashOutTx, me: CashOutActor, row: CashOutRow, photoId: number): Promise<void> {
-  if (row.kind !== "harcama" || row.photoId !== null) throw new UserError("Fiş yalnız fotoğrafsız alışveriş satırına eklenir");
+  if (row.kind !== "harcama" || row.photoId !== null) throw new UserError(dilli(kasaHata, (m) => m.fisYalnizFotografsizAlisverisSatirina));
   const p = await getPhoto(photoId, tx);
   const expired = !p || (p.expiresAt !== null && p.expiresAt.getTime() <= Date.now());
   // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
+  hedefOku,
   parseProfitTargets,
   PROFIT_TARGET_KEY,
   PROFIT_TARGET_MAX,
@@ -42,6 +43,18 @@ test("hedef: yazma ve kaldırma yalnız o kapsamı değiştirir", () => {
   assert.deepEqual(withProfitTarget(w, "tuzla", null), { [ALL_BRANCHES]: 60_000 });
   assert.deepEqual(withProfitTarget({ tuzla: 1, bozuk: "x" }, "tuzla", null), {}, "bozuk kapsam yazarken temizlenir");
   assert.deepEqual(w, { tuzla: 40_000, [ALL_BRANCHES]: 60_000 }, "girdi değişmez");
+});
+
+test("hedef kutusu: Türkçede her zamanki okuma; İngilizce Genel bakış'ta iki türlü okunan sayı sorulur, kaydedilmez", () => {
+  for (const [yazi, sayi] of [["50.000", 50_000], ["50000", 50_000], ["1.250,5", 1250.5], ["50,000", 50], ["çok", null]] as const) {
+    assert.equal(hedefOku(yazi), sayi, yazi);
+    assert.equal(hedefOku(yazi, "tr"), sayi, yazi);
+  }
+  for (const [yazi, sayi] of [["50000", 50_000], ["1250.5", 1250.5], ["1,250.50", 1250.5], ["1,250,000", 1_250_000], ["many", null]] as const) assert.equal(hedefOku(yazi, "en"), sayi, yazi);
+  for (const yazi of ["50,000", "50.000", "1.250,50", "1,5"]) assert.deepEqual(hedefOku(yazi, "en"), { hata: "belirsiz" }, yazi);
+  // Dili yalnız çevrilmiş sayfa verir; Gelir-gider'de sayılar Türkçe
+  assert.match(read("src/app/panel/page.tsx"), /<ProfitTargetButton [^\n]*dil=\{dil\}/);
+  assert.doesNotMatch(read("src/app/panel/gelir-gider/page.tsx"), /<ProfitTargetButton [^\n]*dil=/);
 });
 
 test("hedef: kapsamın adı ve işlem geçmişinin metni", () => {

@@ -3,12 +3,16 @@ import "server-only";
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 
 import { supplierMatchKey } from "@/app/panel/faturalar/rules";
+import { dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
+import { bicim } from "@/lib/dil/bicim";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { ALL_BRANCHES } from "@/lib/branches";
 import type { AllocationLine } from "@/lib/cari/account";
 import { EPS, round2 } from "@/lib/cari/balance";
 import { KASA_DEBT_DAYS, kasaMatches, type KasaFound } from "@/lib/cari/match";
 import type { MonthEffect } from "@/lib/cari/months";
-import { dateTR, tl } from "@/lib/format";
+import { tl } from "@/lib/format";
 import { ASILPOS_CASH_OUT_TEXT } from "@/lib/asilpos/cash-moves";
 import { addDays } from "@/lib/reminders";
 import { UserError } from "@/server/actions/util";
@@ -31,7 +35,7 @@ type CashOutRow = typeof s.cashOuts.$inferSelect;
 type ExpenseRow = typeof s.expenseEntries.$inferSelect;
 
 /** Personelin bağlı satırda gördüğü sabit mesaj: tutar ve tedarikçi söylenmez (R9a) */
-export const CARI_LOCKED_STAFF = "Bu satır yöneticinin kaydına bağlı; düzeltmek için yöneticiye haber verin.";
+export const CARI_LOCKED_STAFF = zMetin(kasaHata, (m) => m.buSatirYoneticininKaydinaBagli);
 
 // ---------------------------------------------------------------- Ayrı tut
 
@@ -113,7 +117,7 @@ export async function resolveKasaChoice(
 ): Promise<{ action: "none" } | { action: "ayri"; apart: number[]; teslim: number[] } | { action: "pesin" | "kapat"; line: KasaFound }> {
   if (choice && choice.action !== "ayri" && !found.some((l) => l.id === choice.cashOutId)) {
     if (found.length) throw new NeedsKasa([...found]);
-    throw new UserError("Kasa satırı bu arada işlendi ya da silindi; yeniden kaydedin.");
+    throw new UserError(dilli(kasaHata, (m) => m.kasaSatiriBuAradaIslendi));
   }
   if (!found.length) return { action: "none" };
   const seen = new Set(choice?.seen ?? []);
@@ -127,11 +131,11 @@ export async function resolveKasaChoice(
   }
   const line = found.find((l) => l.id === choice.cashOutId)!;
   if (choice.action === "pesin") {
-    if (line.kind !== "harcama") throw new UserError("Teslim satırı peşin alım değildir; “Bu satırla kapat” ya da “Ayrı alım” seçin.");
+    if (line.kind !== "harcama") throw new UserError(dilli(kasaHata, (m) => m.teslimSatiriPesinAlimDegildir));
     await keepKasaApart(tx, [line.id]);
     return { action: "pesin", line };
   }
-  if (line.kind !== "teslim") throw new UserError("Alışveriş satırıyla borç kapatılmaz; “Kasadan peşin ödendi” ya da “Ayrı alım” seçin.");
+  if (line.kind !== "teslim") throw new UserError(dilli(kasaHata, (m) => m.alisverisSatiriylaBorcKapatilmazKasadan));
   return { action: "kapat", line };
 }
 
@@ -170,12 +174,12 @@ export async function convertCashOut(
   termDays: number,
 ): Promise<ConvertResult> {
   const [line] = await tx.select().from(s.cashOuts).where(eq(s.cashOuts.id, input.cashOutId)).for("update").limit(1);
-  if (!line) throw new UserError("Kasa satırı bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
-  if (line.kind !== "harcama") throw new UserError("Satır zaten Teslim · ödeme; Ödeme ekle › Kasadan ile bağlayın.");
+  if (!line) throw new UserError(dilli(kasaHata, (m) => m.kasaSatiriBulunamadiSilinmisOlabilir2));
+  if (line.kind !== "harcama") throw new UserError(dilli(kasaHata, (m) => m.satirZatenTeslimOdemeOdeme));
   // AsilPOS'tan gelen satırın türü AsilPOS'undur (Faz 3): Teslim'e çevrilemez
   if (line.asilposId) throw new UserError(ASILPOS_CASH_OUT_TEXT.locked);
   const [taken] = await tx.select({ id: s.supplierEntries.id }).from(s.supplierEntries).where(eq(s.supplierEntries.cashOutId, line.id)).limit(1);
-  if (taken) throw new UserError("Bu kasa satırı başka bir ödemeye bağlı");
+  if (taken) throw new UserError(dilli(kasaHata, (m) => m.buKasaSatiriBaskaBir));
   const [exp] = await tx.select().from(s.expenseEntries).where(eq(s.expenseEntries.cashOutId, line.id)).for("update").limit(1);
   const [cat] = exp ? await tx.select({ name: s.expenseCategories.name }).from(s.expenseCategories).where(eq(s.expenseCategories.id, exp.categoryId)).limit(1) : [];
   // Ödeme gider değildir: satırın gideri silinir
@@ -227,10 +231,10 @@ export async function undoConversion(
 ): Promise<{ card: Card; line: CashOutRow; expenseRestored: boolean; effects: MonthEffect[] }> {
   const card = await lockCard(tx, snap.cardId);
   const [p] = await tx.select().from(s.supplierEntries).where(eq(s.supplierEntries.id, snap.paymentId)).for("update").limit(1);
-  if (!p || p.cashOutId !== snap.cashOutId) throw new UserError("Ödeme bu arada silindi ya da değişti; Tedarikçiler'den düzeltin.");
-  if (snap.stamp && p.updatedAt.toISOString() !== snap.stamp) throw new UserError("Ödeme sonradan düzenlendi; Tedarikçiler'den silin.");
+  if (!p || p.cashOutId !== snap.cashOutId) throw new UserError(dilli(kasaHata, (m) => m.odemeBuAradaSilindiYa));
+  if (snap.stamp && p.updatedAt.toISOString() !== snap.stamp) throw new UserError(dilli(kasaHata, (m) => m.odemeSonradanDuzenlendiTedarikcilerdenSilin));
   const [line] = await tx.select().from(s.cashOuts).where(eq(s.cashOuts.id, snap.cashOutId)).for("update").limit(1);
-  if (!line) throw new UserError("Kasa satırı silinmiş; geri alınamaz.");
+  if (!line) throw new UserError(dilli(kasaHata, (m) => m.kasaSatiriSilinmisGeriAlinamaz));
   // Gider kaydı ancak kategorisi duruyor ve satıra bu arada başka kayıt yazılmamışsa geri gelir; geçmiş aya geliyorsa
   // ay sorulur (yazımdan önce)
   let restore: ConvertSnapshot["expense"] = null;
@@ -290,9 +294,9 @@ export async function syncLinkedCashOut(
   const link = await cashOutPayment(tx, cashOutId);
   if (!link) return null;
   if (!next.admin) throw new UserError(CARI_LOCKED_STAFF);
-  if (!peeked || peeked.id !== link.id) throw new UserError("Satır bu arada bir ödemeye bağlandı; sayfayı yenileyin.");
+  if (!peeked || peeked.id !== link.id) throw new UserError(dilli(kasaHata, (m) => m.satirBuAradaBirOdemeye));
   const [card] = await tx.select({ name: s.suppliers.name }).from(s.suppliers).where(eq(s.suppliers.id, link.supplierId)).limit(1);
-  if (next.kind !== "teslim") throw new UserError("Ödemeye bağlı satır alışverişe çevrilemez; önce Tedarikçiler'de ödemeyi silin.");
+  if (next.kind !== "teslim") throw new UserError(dilli(kasaHata, (m) => m.odemeyeBagliSatirAlisveriseCevrilemez));
   const [p] = await tx.select().from(s.supplierEntries).where(eq(s.supplierEntries.id, link.id)).for("update").limit(1);
   const [sum] = await tx
     .select({ total: sql<number>`coalesce(sum(${s.supplierAllocations.amount}), 0)` })
@@ -300,7 +304,7 @@ export async function syncLinkedCashOut(
     .where(eq(s.supplierAllocations.paymentId, link.id));
   const total = round2(Number(sum?.total ?? 0));
   const amount = round2(next.amount);
-  if (amount < total - EPS) throw new UserError(`Bu satırın ödemesinin ${tl(total, 2)}'si kalemlere sayılmış; tutar bundan az olamaz. Önce Tedarikçiler'de 'Neye sayıldı'dan azaltın.`);
+  if (amount < total - EPS) throw new UserError(ikiDilde((dil) => kasaHata(dil).buSatirinOdemesininSiKalemlere(dil === "tr" ? tl(total, 2) : bicim(dil).tl(total, 2))));
   if (p && (Math.abs(p.amount - amount) > EPS || p.date !== next.date)) {
     await tx.update(s.supplierEntries).set({ amount, date: next.date, updatedAt: new Date() }).where(eq(s.supplierEntries.id, link.id));
     // Ödemenin kapattığı faturaların ödeme günü ödemeyi izler
@@ -318,6 +322,9 @@ export async function assertCashOutDeletable(tx: Tx, cashOutId: number, admin: b
   const [card] = await tx.select({ name: s.suppliers.name }).from(s.suppliers).where(eq(s.suppliers.id, link.supplierId)).limit(1);
   const [p] = await tx.select({ date: s.supplierEntries.date, created: s.supplierEntries.cashOutCreated }).from(s.supplierEntries).where(eq(s.supplierEntries.id, link.id)).limit(1);
   throw new UserError(
-    `Bu satır bir tedarikçi ödemesine bağlı (${card?.name ?? "tedarikçi"}${p ? `, ${dateTR(p.date)}` : ""}); ödemeyi Tedarikçiler'den silin${p?.created ? ", kasaya açtığı bu satır da silinir" : ""}.`,
+    ikiDilde((dil) => {
+      const m = kasaHata(dil);
+      return m.buSatirBirTedarikciOdemesine(card?.name ?? m.tedarikci, p ? `, ${ortakBicim(dil).tarih(p.date)}` : "", p?.created ? m.satirDaSilinir : "");
+    }),
   );
 }

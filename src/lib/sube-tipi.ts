@@ -195,7 +195,7 @@ const MAGAZA_EKI: Readonly<Record<string, string>> = { nin: "nın", den: "dan", 
  */
 export function isYeriMetni(metin: string, isTuru: string | null | undefined): string {
   if (isTuruOf(isTuru) === "kafe") return metin;
-  return metin.replace(KAFE_SOZU, (_, k: string, ek?: string) => `${k === "K" ? "M" : "m"}ağaza${ek ? MAGAZA_EKI[ek] : ""}`);
+  return metin.replace(KAFE_SOZU, (_, k: string, ek?: string) => `${k === "K" ? "M" : "m"}ağaza${ek ? MAGAZA_EKI[ek] : ""}`).replace(/([Cc])afé(s?)/g, (_, c: string, s: string) => `${c === "C" ? "S" : "s"}tore${s}`);
 }
 
 export type Sektor = (typeof SEKTORLER)[number];

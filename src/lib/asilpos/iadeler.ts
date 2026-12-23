@@ -1,9 +1,12 @@
-import { dateTR, type ParaBicimi } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 
 import type { TillRow } from "../cash-month";
 
 import { posDaySchema, type PosIadeler } from "./day";
 import { kurus } from "../money";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { asilposKasaMetin } from "./kasa-metin";
 
 /**
  * Önceki gün iadeleri (KP-17a, mağaza kasası; AsilPOS deposu docs/kenya/iade-tasarim.md §4): mağaza kasasının o gün önceki
@@ -45,7 +48,8 @@ export function iadelerOkunamadiOf(raw: unknown): string | null {
 }
 
 /** Okunamayan bloğun cümlesi (otomatik raporun notu: personele de gider, kör kasada rakam yok) */
-export const IADELER_OKUNAMADI_TEXT = "AsilPOS'un önceki gün iadeleri okunamadı: nakit iade olması gerekenden düşülmedi, kasa farkı iade kadar yanlış olabilir.";
+export const iadelerOkunamadiText = (dil: Dil = "tr") => asilposKasaMetin(dil).iadeler.asilposOncekiGunIadeleri;
+export const IADELER_OKUNAMADI_TEXT = iadelerOkunamadiText();
 
 /**
  * Gün sonu e-postasının (yalnız yönetici) satırları: cümle ve kasanın kendi olması gerekeni (biliniyorsa; fark ondan
@@ -59,19 +63,24 @@ export function iadelerOkunamadiRows(expectedCash: number | null | undefined, pa
 }
 
 /** E-postadaki bölümün başlığı */
-export const IADELER_OKUNAMADI_BASLIGI = "Önceki gün iadeleri okunamadı";
+export const iadelerOkunamadiBasligi = (dil: Dil = "tr") => asilposKasaMetin(dil).iadeler.oncekiGunIadeleriOkunamadi;
+export const IADELER_OKUNAMADI_BASLIGI = iadelerOkunamadiBasligi();
 
 /** Neden kodunun adı (kasanın sabit listesi; AsilPOS deposu shared/iade.ts IADE_NEDEN_ADLARI ile aynı) */
-export const IADE_NEDEN_ADLARI: Record<string, string> = {
-  kusurlu: "Kusurlu",
-  beden: "Beden, ebat ya da renk uymadı",
-  vazgecti: "Müşteri vazgeçti",
-  yanlis: "Yanlış ürün",
-  diger: "Diğer",
+export const iadeNedenAdlari = (dil: Dil = "tr"): Record<string, string> => {
+  const m = asilposKasaMetin(dil);
+  return {
+    kusurlu: m.iadeler.kusurlu,
+    beden: m.iadeler.bedenEbatYaDa,
+    vazgecti: m.iadeler.musteriVazgecti,
+    yanlis: m.iadeler.yanlisUrun,
+    diger: m.iadeler.diger,
+  };
 };
+export const IADE_NEDEN_ADLARI = iadeNedenAdlari();
 
 /** Nedenin adı; tanınmayan kod olduğu gibi */
-export const iadeNedenAdi = (code: string): string => IADE_NEDEN_ADLARI[code] ?? code;
+export const iadeNedenAdi = (code: string, dil: Dil = "tr"): string => iadeNedenAdlari(dil)[code] ?? code;
 
 /** Net ciro: Z toplamı − iade toplamı (hesap sözleşmesi §5) */
 export const iadeNetCiro = (zTotal: number, b: Pick<PosIadeler, "total">): number => kurus(zTotal - b.total);
@@ -88,7 +97,10 @@ export type IadeOzeti = Omit<PosIadeler, "docs">;
 export const iadeOzetiOf = (b: PosIadeler): IadeOzeti => ({ count: b.count, total: b.total, cash: b.cash, payments: b.payments, vat: b.vat });
 
 /** KDV satırının adı: "KDV %16", vergi kodluda "KDV A %16" */
-const vatLabel = (v: PosIadeler["vat"][number]) => `KDV ${v.code ? `${v.code} ` : ""}%${v.rate}`;
+const vatLabel = (v: PosIadeler["vat"][number], dil: Dil = "tr") => {
+  const m = asilposKasaMetin(dil);
+  return m.iadeler.kdv(v.code ? `${v.code} ` : "", v.rate);
+};
 
 /**
  * Kasa raporu metninin "Önceki gün iadeleri" bölümü (WhatsApp ve e-posta; Z bölümünden sonra). Kasanın metniyle
@@ -105,7 +117,8 @@ export function iadeTextLines(b: IadeOzeti | null | undefined, zTotal: number, p
 }
 
 /** Gün ekranının özet bölümünün başlığı (gün sonu e-postası, WhatsApp düzenindeki bölüm varken bunu yinelemez) */
-export const IADE_OZET_BASLIGI = "Önceki gün iadeleri (AsilPOS)";
+export const iadeOzetBasligi = (dil: Dil = "tr") => asilposKasaMetin(dil).iadeler.oncekiGunIadeleriAsilpos;
+export const IADE_OZET_BASLIGI = iadeOzetBasligi();
 
 /** Gün ekranında satır satır yazılan en çok iade belgesi (fazlası tek satırda sayılır) */
 /**
@@ -113,14 +126,15 @@ export const IADE_OZET_BASLIGI = "Önceki gün iadeleri (AsilPOS)";
  * düşer (`engine.ts` `iadeOf`: ciro elle devralındıysa ya da kasa raporları ay ortasında başladıysa düşmez); muhasebe
  * paketinin notuyla (`IADE_PACKAGE_NOTE`) aynı koşul
  */
-export const IADE_KARTI_ACIKLAMASI =
-  "Önceki günlerin fişinden yapılan iadeler; günün Z'sine girmez. Gelir-gider'de iadenin ayının cirosundan ve KDV'sinden düşülür (cirosu kasadan gelen ayda; ciro elle yazıldıysa düşülmez); nakdi Gün içinde çıkan'da";
+export const iadeKartiAciklamasi = (dil: Dil = "tr") => asilposKasaMetin(dil).iadeler.oncekiGunlerinFisindenYapilan;
+export const IADE_KARTI_ACIKLAMASI = iadeKartiAciklamasi();
 
 export const IADE_DOCS_SHOWN = 20;
 
 /** Belgenin satırları kısaca: "Kot pantolon ×1, Tişört ×2 (hasarlı)" (en çok 4 satır, kalanı "+2") */
-function docLines(lines: PosIadeler["docs"][number]["lines"]): string {
-  const shown = lines.slice(0, 4).map((l) => `${l.name} ×${l.qty}${l.restock ? "" : " (hasarlı)"}`);
+function docLines(lines: PosIadeler["docs"][number]["lines"], dil: Dil = "tr"): string {
+  const m = asilposKasaMetin(dil);
+  const shown = lines.slice(0, 4).map((l) => `${l.name} ×${l.qty}${l.restock ? "" : m.iadeler.hasarli}`);
   return lines.length > 4 ? `${shown.join(", ")} +${lines.length - 4}` : shown.join(", ");
 }
 
@@ -132,9 +146,11 @@ export interface IadeDocView {
   detail: string;
 }
 
-export function iadeDocView(d: PosIadeler["docs"][number], para: ParaBicimi, i = 0): IadeDocView {
-  const original = `${dateTR(d.originalDate)} fişi${d.originalZNo !== null ? ` (Z ${d.originalZNo})` : ""}`;
-  const detail = [iadeNedenAdi(d.reason), d.late ? "süre dışı" : null, docLines(d.lines) || null].filter(Boolean).join(" · ");
+export function iadeDocView(d: PosIadeler["docs"][number], para: ParaBicimi, i = 0, dil: Dil = "tr"): IadeDocView {
+  const m = asilposKasaMetin(dil);
+  const { tarih: dateTR } = ortakBicim(dil);
+  const original = m.iadeler.fisi(dateTR(d.originalDate), d.originalZNo !== null ? ` (Z ${d.originalZNo})` : "");
+  const detail = [iadeNedenAdi(d.reason, dil), d.late ? m.iadeler.sureDisi : null, docLines(d.lines, dil) || null].filter(Boolean).join(" · ");
   return { key: `${d.no}:${i}`, title: `${d.no} · ${original}`, amount: para.money(d.total), detail };
 }
 
@@ -142,12 +158,13 @@ export function iadeDocView(d: PosIadeler["docs"][number], para: ParaBicimi, i =
  * Özet satırları (etiket, değer): belge sayısı ve toplam (ciroya girmez), ödeme yolu başına, KDV oran (ve kod) başına, net
  * ciro ve nakdin kasadan çıktığı
  */
-export function iadeSummaryRows(b: PosIadeler, zTotal: number, para: ParaBicimi): [string, string][] {
-  const rows: [string, string][] = [["İade belgesi", `${b.count} · ${para.money(b.total)} · ciroya girmez`]];
-  for (const p of b.payments) rows.push([`İade · ${p.name}`, `${p.count} · ${para.money(p.amount)}`]);
-  for (const v of b.vat) rows.push([vatLabel(v), `matrah ${para.money(v.base)} · KDV ${para.money(v.vat)}`]);
-  rows.push(["Net ciro (satış − iade)", para.money(iadeNetCiro(zTotal, b))]);
-  if (b.cash > 0) rows.push(["Nakit iade", `${para.money(b.cash)} · kasadan çıktı, olması gerekenden düşüldü`]);
+export function iadeSummaryRows(b: PosIadeler, zTotal: number, para: ParaBicimi, dil: Dil = "tr"): [string, string][] {
+  const m = asilposKasaMetin(dil);
+  const rows: [string, string][] = [[m.iadeler.iadeBelgesi, m.iadeler.ciroyaGirmez(b.count, para.money(b.total))]];
+  for (const p of b.payments) rows.push([m.iadeler.iade(p.name), `${p.count} · ${para.money(p.amount)}`]);
+  for (const v of b.vat) rows.push([vatLabel(v, dil), m.iadeler.matrahKdv(para.money(v.base), para.money(v.vat))]);
+  rows.push([m.iadeler.netCiroSatisIade, para.money(iadeNetCiro(zTotal, b))]);
+  if (b.cash > 0) rows.push([m.iadeler.nakitIade, m.iadeler.kasadanCiktiOlmasiGerekenden(para.money(b.cash))]);
   return rows;
 }
 
@@ -155,23 +172,25 @@ export function iadeSummaryRows(b: PosIadeler, zTotal: number, para: ParaBicimi)
 export const iadeDocsMore = (b: PosIadeler): number => Math.max(0, b.count - Math.min(b.docs.length, IADE_DOCS_SHOWN));
 
 /** Belgeler bölümünün başlığı */
-export const IADE_BELGE_BASLIGI = "İade belgeleri (AsilPOS)";
+export const iadeBelgeBasligi = (dil: Dil = "tr") => asilposKasaMetin(dil).iadeler.iadeBelgeleriAsilpos;
+export const IADE_BELGE_BASLIGI = iadeBelgeBasligi();
 
 /**
  * Gün sonu e-postasının (ve gün ayrıntısının) iki bölümü: özet (iadeSummaryRows) ve belge belge (no, asıl fişin günü ve
  * Z no'su, tutar, neden, süre dışı, satırlar). İade yoksa boş. Kasa ekranında aynı bilgi ayrı kartta
  * (src/app/panel/kasa/iade-card.tsx)
  */
-export function iadeSections(b: PosIadeler | null | undefined, zTotal: number, para: ParaBicimi): { title: string; rows: [string, string][] }[] {
+export function iadeSections(b: PosIadeler | null | undefined, zTotal: number, para: ParaBicimi, dil: Dil = "tr"): { title: string; rows: [string, string][] }[] {
+  const m = asilposKasaMetin(dil);
   if (!iadeVar(b)) return [];
   const docs: [string, string][] = b.docs.slice(0, IADE_DOCS_SHOWN).map((d, i) => {
-    const v = iadeDocView(d, para, i);
+    const v = iadeDocView(d, para, i, dil);
     return [v.title, [v.amount, v.detail].filter(Boolean).join(" · ")];
   });
   const more = iadeDocsMore(b);
-  if (more > 0) docs.push(["…", `${more} iade belgesi daha`]);
+  if (more > 0) docs.push(["…", m.iadeler.iadeBelgesiDaha(more)]);
   return [
-    { title: IADE_OZET_BASLIGI, rows: iadeSummaryRows(b, zTotal, para) },
-    ...(docs.length ? [{ title: IADE_BELGE_BASLIGI, rows: docs }] : []),
+    { title: iadeOzetBasligi(dil), rows: iadeSummaryRows(b, zTotal, para, dil) },
+    ...(docs.length ? [{ title: iadeBelgeBasligi(dil), rows: docs }] : []),
   ];
 }

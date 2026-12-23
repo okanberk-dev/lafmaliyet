@@ -9,7 +9,9 @@
  */
 
 import type { FixedSection } from "./calc/types";
-import { PANEL_FIXED_GROUPS, PANEL_GROUP_CHOICE_NOTE, PANEL_GROUP_KEYWORDS, type PanelFixedGroup } from "./constants";
+import { PANEL_FIXED_GROUPS, PANEL_GROUP_KEYWORDS, type PanelFixedGroup } from "./constants";
+import type { Dil } from "./dil";
+import { giderGrubuMetin } from "./gider-grubu-metin";
 
 /** Türkçe küçük harf, ı→i, aksansız: anahtar kelime aramak için */
 function foldKey(s: string): string {
@@ -109,9 +111,9 @@ export function fixedChoiceForm(i: {
  * ve seçimin nerede yapıldığı; "Bu aya özel giderler" satırında satırın kendi açıklaması. Model, çalışma kitabı ve dışa
  * aktarım satırın `hint`'ini taşır, bu metni değil (para altını)
  */
-export function panelFlowInfo(l: { key: PanelFixedGroup | "extras"; hint: string }): string {
-  const g = PANEL_FIXED_GROUPS.find((x) => x.key === l.key);
-  return g ? `${g.panelHint ?? l.hint} ${PANEL_GROUP_CHOICE_NOTE}` : l.hint;
+export function panelFlowInfo(l: { key: PanelFixedGroup | "extras"; hint: string }, dil: Dil = "tr"): string {
+  const m = giderGrubuMetin(dil);
+  return l.key === "extras" ? l.hint : `${m[l.key].panel} ${m.secim}`;
 }
 
 /** Grubun kısa adı (işlem geçmişi): "Reklam", "Diğer sabit giderler" */

@@ -5,8 +5,6 @@
 // Çalıştırma: npx tsx --test tests/yeni-urun-onerisi.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -27,8 +25,9 @@ import {
 } from "../src/lib/recipe-change";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { semaKaynagi } from "./helpers/bolunmus-kaynak";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = turkceKaynak;
 const products = [
   { name: "Çilekli Latte", size: "M" },
   { name: "Latte", size: "L" },
@@ -314,16 +313,16 @@ test("onay (denetim E-55): kardeş boy kilit altında aranır, adı ondan; pasif
   const lock = approve.indexOf("await lockNewProducts(tx);");
   const pair = approve.indexOf("approvedNewPairs(tx, [");
   assert.ok(lock >= 0 && pair > lock && pair > approve.indexOf('.for("update")'), "kardeş boy kilitten sonra");
-  assert.match(approve, /const paired = pairedName\(data\.name, size, pair\);\s+if \(paired\.error !== null\) throw new UserError\(paired\.error\);/);
+  assert.match(approve, /const paired = pairedName\(data\.name, size, pair, "tr"\);\s+if \(paired\.error !== null\) throw new UserError\(pairedName\(data\.name, size, pair\)\.error \?\? paired\.error\);/);
   // Aynı ad + boy denetimi ve ürünün adı onaylanan addan (yazılandan değil)
   assert.ok(approve.indexOf("const name = paired.name;") < approve.indexOf("nameKey(p.name) === nameKey(name)"));
   assert.match(approve, /select\(\{ id: s\.ingredients\.id, active: s\.ingredients\.active \}\)/);
-  assert.match(approve, /inactiveIngredientsIssue\(req\.after\.items\.filter\(\(i\) => found\.some\(\(f\) => f\.id === i\.ingredientId && !f\.active\)\)/);
-  assert.match(approve, /const negative = negativeQtyIssue\(line, qty\);\s+if \(negative\) throw new UserError\(negative\);/);
+  assert.match(approve, /const pasifler = req\.after\.items\.filter\(\(i\) => found\.some\(\(f\) => f\.id === i\.ingredientId && !f\.active\)\)/);
+  assert.match(approve, /const negative = negativeQtyIssue\(line, qty, "tr"\);\s+if \(negative\) throw new UserError\(negativeQtyIssue\(line, qty\) \?\? negative\);/);
   assert.ok(approve.indexOf("negativeQtyIssue(") < approve.indexOf("insertProduct("), "ürün açılmadan önce");
   assert.match(approve, /return \{ productId: outcome\.productId, name: outcome\.name, branches: names \};/);
   // Değişiklik önerisinin onayı da eksi miktarı reddeder
-  assert.match(body("reviewRecipeChange"), /const negative = negativeQtyIssue\(line, qty\);\s+if \(negative\) throw new UserError\(negative\);/);
+  assert.match(body("reviewRecipeChange"), /const negative = negativeQtyIssue\(line, qty, "tr"\);\s+if \(negative\) throw new UserError\(negativeQtyIssue\(line, qty\) \?\? negative\);/);
   // Onaylar sayfası: kardeş boy ve satır sorunları kartta; Onayla düğmesi engelde kapalı, ad kardeşten salt okunur
   const page = read("src/app/panel/onaylar/page.tsx");
   assert.match(page, /const pairs = await approvedNewPairs\(/);
@@ -359,7 +358,7 @@ test("satış fiyatı öneride saklanır (eski önerilerde yok), onayda alan onu
   assert.match(approvals, /estimate: !!ing && ing\.isEstimate && !unpriced,/);
   const list = read("src/app/panel/onaylar/review-list.tsx");
   assert.match(list, /const \[price, setPrice\] = useState\(proposed !== null \? priceText\(proposed\) : ""\);/);
-  assert.match(list, /Personelin önerisi:\{" "\}/);
+  assert.match(list, /Personelin önerisi: /);
   assert.match(list, /\) : l\.estimate \? \(\s+<Badge tone="amber" dot className="ml-1\.5" title="Paket fiyatı tahmini \(faturadan gelmedi\); maliyet kesin değil">\s+Tahmini/);
   assert.match(body("approveNewProduct"), /price: data\.price \}/);
   assert.match(actions, /price: zMoney\.positive\("Satış fiyatını yazın"\)/);

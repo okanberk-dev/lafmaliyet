@@ -21,6 +21,8 @@ import {
   type CashReportFields,
   type FieldChange,
 } from "@/lib/cash-report";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { CASH_OUT_NOTE_REQUIRED, cashOutNoteMissing, cashOutNoteOf, type CashOutKind } from "@/lib/cash-outs";
 import { CASH_REQUEST_TEXT, cashDaySubject } from "@/lib/cash-requests";
 import type { Role } from "@/lib/constants";
@@ -184,12 +186,11 @@ export function tamTutarOlmali(data: Partial<CashReportFields>, para: ParaBicimi
  * orana göre sıralı (boşsa null). Gönderilmeyen anahtar eksik kalır (yazımda kayıtlı değer korunur, withOkcOf)
  */
 export function okcFieldsIn<T extends OkcInput>(data: T): Omit<T, "okcVat"> & { okcVat?: OkcVatLine[] | null } {
-  const err = okcFormError(data);
-  if (err) throw new UserError(err);
+  if (okcFormError(data)) throw new UserError(ikiDilde((dil) => okcFormError(data, dil)!));
   if (data.okcVat === undefined) return data as Omit<T, "okcVat">;
   const lines = data.okcVat ?? [];
-  for (const l of lines) if (!OKC_KNOWN_RATES.includes(l.rate)) throw new UserError(`KDV oranı %${l.rate} olamaz: %1, %10 ya da %20 yazın`);
-  if (new Set(lines.map((l) => l.rate)).size !== lines.length) throw new UserError("Aynı KDV oranı iki kez yazılmış");
+  for (const l of lines) if (!OKC_KNOWN_RATES.includes(l.rate)) throw new UserError(dilli(kasaHata, (m) => m.kdvOraniOlamaz110(l.rate)));
+  if (new Set(lines.map((l) => l.rate)).size !== lines.length) throw new UserError(dilli(kasaHata, (m) => m.ayniKdvOraniIkiKez));
   const vat = normalizeVat(lines.filter((l): l is OkcVatLine => l.total !== null && l.vat !== null));
   return { ...data, okcVat: vat.length ? vat : null };
 }
@@ -331,8 +332,8 @@ export async function hasLaterReport(tx: CashTx, date: string, branchId: string)
  */
 export async function resolveCounter(tx: CashTx, me: CashActor, branchId: string, counterId: number, kept: number | null): Promise<{ id: number; name: string }> {
   const [counter] = await tx.select({ id: s.users.id, name: s.users.name, active: s.users.active }).from(s.users).where(eq(s.users.id, counterId)).limit(1);
-  if (!counter || (!counter.active && counter.id !== kept)) throw new UserError("Sayan kişi bulunamadı; listeden seçin");
-  if (counter.id !== kept && !(await kasaKisisiYazilir(tx, counterId, { branchId, genelYonetici: genelYoneticiMi(me) }))) throw new UserError("Sayan kişi bulunamadı; listeden seçin");
+  if (!counter || (!counter.active && counter.id !== kept)) throw new UserError(dilli(kasaHata, (m) => m.sayanKisiBulunamadiListedenSecin));
+  if (counter.id !== kept && !(await kasaKisisiYazilir(tx, counterId, { branchId, genelYonetici: genelYoneticiMi(me) }))) throw new UserError(dilli(kasaHata, (m) => m.sayanKisiBulunamadiListedenSecin));
   return { id: counter.id, name: counter.name };
 }
 
@@ -350,9 +351,9 @@ export async function carryBefore(tx: CashTx, date: string, branchId: string): P
 /** Ekranda görülen sürüm hâlâ raporun sürümü mü (arada başkası gönderdiyse üzerine yazılmaz) */
 export function assertRevision(prev: CashReportRow | null, revision: number): void {
   if (prev && prev.revision !== revision) {
-    throw new UserError(`Bu günün raporunu az önce ${prev.submittedByName} gönderdi; sayfayı yenileyip onun girdiklerini kontrol edin`);
+    throw new UserError(dilli(kasaHata, (m) => m.buGununRaporunuAzOnce(prev.submittedByName)));
   }
-  if (!prev && revision !== 0) throw new UserError("Rapor bu arada silinmiş; sayfayı yenileyin");
+  if (!prev && revision !== 0) throw new UserError(dilli(kasaHata, (m) => m.raporBuAradaSilinmisSayfayi));
 }
 
 /** Kişinin bu şubenin bu günkü raporu için bekleyen silme isteği var mı (varken raporu düzenleyemez ve düzeltme öneremez) */
@@ -450,7 +451,7 @@ export interface WriteResult {
  * (nedeni notta), fotoğraflar (Z / POS, bağlanabilir, personelde kendisinin, rapor başına en çok 6).
  */
 export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashReportFields, o: WriteOptions): Promise<WriteResult> {
-  if (data.handedOver > data.countedCash) throw new UserError("Teslim edilen, sayılan nakitten fazla olamaz");
+  if (data.handedOver > data.countedCash) throw new UserError(dilli(kasaHata, (m) => m.teslimEdilenSayilanNakittenFazla));
   // Metinlerin tutarı raporun şubesinin para biriminde (açılış notu, değişenler)
   const para = await kayitParasi(o.branchId);
   const prev = o.prev === undefined ? await lockCashReport(tx, data.date, o.branchId) : o.prev;
@@ -460,8 +461,7 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
   // Yazarkasa alanları: gönderilmeyen anahtar kayıtlı değeri korur; kural formla aynı (okcFormError), döküm normal biçimde.
   // Mobil para (Diğer'in içindeki pay) yalnız özelliği açık şubede, Diğer'i aşmadan (withMobileOf)
   const okc = withMobileOf(withOkcOf(data, prev), prev, await mobilParaSubede(o.branchId));
-  const okcError = okcFormError(okc);
-  if (okcError) throw new UserError(okcError);
+  if (okcFormError(okc)) throw new UserError(ikiDilde((dil) => okcFormError(okc, dil)!));
   const okcVat = normalizeVat(okc.okcVat);
   const handed = await resolveHandedTo(tx, actor, o.branchId, data.handedOver, o.handedTo, prev);
   const submitter = o.submittedBy ?? { id: actor.id, name: actor.name };
@@ -471,7 +471,7 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
   // Açılış önceki raporun devriyle tutmuyorsa nedeni nota yazılır (yeni raporda ya da açılış değiştiyse)
   const check = o.skipOpeningNote ? null : carryCheck(data.date, data.openingCash, await carryBefore(tx, data.date, o.branchId));
   if (check && openingNeedsNote({ check, openingCash: data.openingCash, prevOpening: prev?.openingCash ?? null, note: data.note })) {
-    throw new UserError(`Açılış önceki günün devrinden farklı (${carryDiffText(check, para)}): nedenini nota yazın`);
+    throw new UserError(ikiDilde((dil) => kasaHata(dil).acilisOncekiGununDevrindenFarkli(carryDiffText(check, para, dil))));
   }
   // Yerine yenisi gelen sürüm geçmişe: satır kilitliyken aynı işlemde (iki gönderim bir sürümü kaybetmez)
   if (prev) {
@@ -521,7 +521,7 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
   let okcLinked = !prev && (await adoptPendingDayPhotos(tx, row)) > 0;
   if (ids.length) {
     const linked = await tx.select({ kind: s.cashReportPhotos.kind }).from(s.cashReportPhotos).where(eq(s.cashReportPhotos.reportId, row.id));
-    if (linked.length + ids.length > MAX_REPORT_PHOTOS) throw new UserError(`Bir rapora en çok ${MAX_REPORT_PHOTOS} fotoğraf eklenir`);
+    if (linked.length + ids.length > MAX_REPORT_PHOTOS) throw new UserError(dilli(kasaHata, (m) => m.birRaporaEnCokFotograf(MAX_REPORT_PHOTOS)));
     let okcCount = linked.filter((l) => l.kind === "kasa-okc").length;
     for (const id of ids) {
       const p = await getPhoto(id, tx);
@@ -529,7 +529,7 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
       // Başkasının fotoğrafı: yalnız yönetici; müdür onayladığı geç raporun fotoğraflarını (heldBy) bağlar (linksAnyPhoto)
       // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
       if (!p || (p.kind !== "kasa-z" && p.kind !== "kasa-pos" && p.kind !== "kasa-okc") || !linkable(p) || (!linksAnyPhoto(actor, o.heldBy !== undefined) && p.createdBy !== actor.id)) {
-        throw new UserError("Fotoğraf bulunamadı ya da süresi doldu; yeniden çekin");
+        throw new UserError(dilli(kasaHata, (m) => m.fotografBulunamadiYaDaSuresi));
       }
       // Yazarkasa Z bölümüne en çok 3 fotoğraf (uzun fişin parçaları)
       if (p.kind === "kasa-okc" && ++okcCount > MAX_OKC_PHOTOS) throw new UserError(OKC_PHOTOS_TEXT);
@@ -629,13 +629,13 @@ export async function okcServerColumns(tx: CashTx, row: CashReportRow): Promise<
  */
 export async function clearOkcCumulativeCore(db: DB, me: CashActor, reportId: number, hooks: WriteHooks = {}): Promise<{ date: string; cumTotal: number | null; cumVat: number | null }> {
   // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
-  if (me.role !== "admin") throw new UserError("Kümülatifi yalnız yönetici temizler");
+  if (me.role !== "admin") throw new UserError(dilli(kasaHata, (m) => m.kumulatifiYalnizYoneticiTemizler));
   return db.transaction(async (tx) => {
     // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
     await hooks.beforeWrite?.(tx);
     const [row] = await tx.select().from(s.cashReports).where(eq(s.cashReports.id, reportId)).for("update").limit(1);
-    if (!row) throw new UserError("Rapor bulunamadı");
-    if (row.okcCumTotal === null && row.okcCumVat === null) throw new UserError("Bu raporda saklanmış kümülatif yok");
+    if (!row) throw new UserError(dilli(kasaHata, (m) => m.raporBulunamadi));
+    if (row.okcCumTotal === null && row.okcCumVat === null) throw new UserError(dilli(kasaHata, (m) => m.buRapordaSaklanmisKumulatifYok));
     await tx.update(s.cashReports).set({ okcCumTotal: null, okcCumVat: null }).where(eq(s.cashReports.id, row.id));
     const { money } = await kayitParasi(row.branchId);
     const detail = [
@@ -672,7 +672,7 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
   // değişmiş olabilir. Gün bir kez değil, şube başına bir kez girilir
   const branchId = await currentTillBranch();
   const data = okcFieldsIn(form);
-  if (data.date > businessDate(now)) throw new UserError("İleri bir günün raporu girilemez");
+  if (data.date > businessDate(now)) throw new UserError(dilli(kasaHata, (m) => m.ileriBirGununRaporuGirilemez));
   const para = await kayitParasi(branchId);
   tamTutarOlmali(data, para);
   // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
@@ -686,7 +686,7 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
         .limit(1);
       if (!had) return { kind: "needsApproval", request: "kasa-gec", gate: "gec" };
     }
-    throw new UserError("Personel yalnız bugünün ve dünün raporunu girebilir; daha eskisi için yöneticiye yazın");
+    throw new UserError(dilli(kasaHata, (m) => m.personelYalnizBugununVeDunun));
   }
   return db.transaction(async (tx) => {
     // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
@@ -758,7 +758,7 @@ export async function removeCashReport(tx: CashTx, id: number, o: { exceptReques
     countedByName: s.cashReports.countedByName,
     branchId: s.cashReports.branchId,
   });
-  if (!row) throw new UserError("Rapor bulunamadı");
+  if (!row) throw new UserError(dilli(kasaHata, (m) => m.raporBulunamadi));
   // Yalnız bu raporun istekleri: şubenin günündeki düzeltme ve silme, raporun fotoğraflarının kaldırma istekleri. Gün
   // ile kapatılsaydı Tuzla'nın raporu silinince Marina'nın aynı gündeki istekleri de kapanırdı
   const superseded = [

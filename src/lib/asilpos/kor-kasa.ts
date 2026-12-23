@@ -1,6 +1,8 @@
 import { staffAsilposEntryClosed } from "./cash-moves";
 import { ESKI_URUN_ADI } from "./eski-adlar";
 import type { AsilposDay } from "./prefill";
+import type { Dil } from "@/lib/dil";
+import { asilposKasaMetin } from "./kasa-metin";
 
 /**
  * Kör kasa (Marina; denetim 25 Kasım 2026, bulgu 0; docs/ASILPOS.md › Kör kasa). AsilPOS'ta kasiyer çekmeceyi kör sayar
@@ -35,20 +37,24 @@ export function staffBlindView(o: { admin: boolean; till: boolean; asilposDay: b
 }
 
 /** Personelin gördüğü metinler */
-export const BLIND_TEXT = {
-  /** Kayıtlı raporun büyük satırı (fark yerine) */
-  headline: "Gün sonu alındı",
-  /** Altındaki satır ("AsilPOS'ta düzeltin" değil: düzeltmeyi istemek farkı ima ederdi) */
-  line: "Rakamlar AsilPOS'tan geldi; kasayı yönetici kontrol eder.",
-  /** Elle girilmiş (otomatik olmayan) raporda aynı satır: rakamlar AsilPOS'tan gelmedi */
-  manualLine: "Rapor elle girildi; kasayı yönetici kontrol eder.",
-  /** Raporu girilmiş AsilPOS gününde sayfanın alt başlığı ("kasadaki nakdi sayın ve buraya girin" değil) */
-  description: "Gün sonu AsilPOS'ta alınır; bu günün kasa raporu girildi, kasayı yönetici kontrol eder.",
-  /** Dökümün kasa bölümünde açılış, sayılan ve farkın yerine */
-  breakdown: "Kör sayım: açılış, sayılan nakit ve kasa farkı yalnız yöneticide.",
-  /** Son 7 gün listesinde farkın rozeti yerine */
-  badge: "Sayım AsilPOS'ta",
-} as const;
+export const blindText = (dil: Dil = "tr") => {
+  const m = asilposKasaMetin(dil);
+  return {
+    /** Kayıtlı raporun büyük satırı (fark yerine) */
+    headline: m.korKasa.gunSonuAlindi,
+    /** Altındaki satır ("AsilPOS'ta düzeltin" değil: düzeltmeyi istemek farkı ima ederdi) */
+    line: m.korKasa.rakamlarAsilposGeldiKasayi,
+    /** Elle girilmiş (otomatik olmayan) raporda aynı satır: rakamlar AsilPOS'tan gelmedi */
+    manualLine: m.korKasa.raporElleGirildiKasayi,
+    /** Raporu girilmiş AsilPOS gününde sayfanın alt başlığı ("kasadaki nakdi sayın ve buraya girin" değil) */
+    description: m.korKasa.gunSonuAsilposAlinir,
+    /** Dökümün kasa bölümünde açılış, sayılan ve farkın yerine */
+    breakdown: m.korKasa.korSayimAcilisSayilan,
+    /** Son 7 gün listesinde farkın rozeti yerine */
+    badge: m.korKasa.sayimAsilpos,
+  } as const;
+};
+export const BLIND_TEXT = blindText();
 
 /**
  * Otomatik notun sayımı ele veren cümleleri (src/lib/asilpos/gun-sonu.ts autoNote): açılışın önceki devirden farkı ve

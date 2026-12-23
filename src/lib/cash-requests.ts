@@ -16,12 +16,16 @@ import {
 } from "./cash-report";
 import { DEFAULT_BRANCH_ID } from "./branches";
 import { closedBellTitle } from "./closed-days";
+import type { Dil } from "./dil";
+import { tarihEN } from "./dil/tarih";
 import type { ParaBicimi } from "./format";
 import { OKC_KNOWN_RATES, sameVat, type OkcVatLine } from "./okc-z";
 import { MAX_REPORT_PHOTOS } from "./photo-rules";
 import { dayLocativeTR, dayMonthTR, daysBetween, longDateTR, monthShortTR, todayTR } from "./reminders";
 import { kurus } from "./money";
 import { HANDED_TO_MAX } from "./teslim";
+import { zMetin } from "@/lib/dil/hata";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
 
 /**
  * Personelin kasa raporu istekleri (saf; docs/KASA-RAPORU.md › Sonradan düzeltme ve silme isteği; plan
@@ -41,14 +45,14 @@ export const OkcVatSchema = z
   .array(
     z
       .object({
-        rate: z.number().refine((r) => OKC_KNOWN_RATES.includes(r), "KDV oranı %0, %1, %8, %10, %18 ya da %20 olmalı"),
-        total: amount.min(0, "Tutar eksi olamaz"),
-        vat: amount.min(0, "Tutar eksi olamaz"),
+        rate: z.number().refine((r) => OKC_KNOWN_RATES.includes(r), zMetin(kasaRaporuMetin, (m) => m.cashRequests.kdvOrani01)),
+        total: amount.min(0, zMetin(kasaRaporuMetin, (m) => m.cashRequests.tutarEksiOlamaz)),
+        vat: amount.min(0, zMetin(kasaRaporuMetin, (m) => m.cashRequests.tutarEksiOlamaz)),
       })
-      .refine((l) => l.vat <= l.total + 0.005, { message: "KDV toplamından büyük olamaz" }),
+      .refine((l) => l.vat <= l.total + 0.005, { message: zMetin(kasaRaporuMetin, (m) => m.cashRequests.kdvToplamindanBuyukOlamaz) }),
   )
   .max(OKC_KNOWN_RATES.length)
-  .refine((ls) => new Set(ls.map((l) => l.rate)).size === ls.length, "Aynı KDV oranı iki kez yazılmış") satisfies z.ZodType<OkcVatLine[], unknown>;
+  .refine((ls) => new Set(ls.map((l) => l.rate)).size === ls.length, zMetin(kasaRaporuMetin, (m) => m.cashRequests.ayniKdvOraniIki)) satisfies z.ZodType<OkcVatLine[], unknown>;
 
 /**
  * Raporun formu (gün hariç); bilinmeyen anahtarlar düşer. Yazarkasa alanları ve mobil para isteğe bağlı (`optional`):
@@ -174,38 +178,36 @@ export function lateFields(p: LatePayloadT): CashReportFields {
   return { ...fields, discounts: fields.discounts ?? null };
 }
 
-/** "Mehmet'e", "bankaya" (teslim alan; yöneticinin kartı) */
-export function handedToText(h: LatePayloadT["handedTo"]): string | null {
-  if (!h) return null;
-  return h.kind === "banka" ? "bankaya" : h.name;
-}
-
 /** Eylemlerin ve çekirdeğin metinleri (sunucuda kurulur, personele olduğu gibi gösterilir) */
-export const CASH_REQUEST_TEXT = {
-  adminDirect: "Yönetici raporu doğrudan düzeltir",
-  direct: "Bu değişikliği doğrudan kaydedebilirsiniz",
-  closed: "Bu günün raporunu artık yalnız yönetici düzeltir",
-  stale: "Rapor bu arada değişti; sayfayı yenileyin",
-  noReport: "Bu günün raporu yok; sayfayı yenileyin",
-  noChange: "Öneri raporu değiştirmiyor",
-  deletePending: "Silme isteğiniz bekliyor; önce geri çekin",
-  reviewStale: "Rapor siz bakarken değişti; yeniden bakın",
-  nothingToApply: "Rapor zaten bu hâlde; isteği kapatın",
-  lateWindow: "Bu gün geç rapor penceresinde değil: dünden eski son 14 gün girilir; daha eskisi için yöneticiye yazın",
-  lateReported: "Bu günün raporu girilmiş; sayfayı yenileyin",
-  lateBeforeFirst: "Kasa raporları bu günden sonra başladı; bu gün girilmez",
-  lateClosed: "Bu gün kafe kapalı işaretli; açıksa yöneticiye yazın",
-  lateTwice: "Bu gün için iki isteğiniz kapandı; bu günü yöneticiye yazın",
-  lateStale: "İsteğiniz bu arada değişti ya da karara bağlandı; sayfayı yenileyin",
-  lateZPhoto: "Z raporunun fotoğrafını ekleyin",
-  lateOkcPhoto: "AsilPOS'un bu günün sonu gelmedi: yazarkasa (Banka POS) Z raporunun fotoğrafını ekleyin",
-  /** Gün sonu tam: AsilPOS gününün gün sonu geldi; rapor AsilPOS'tan yazılır, personel yalnız fotoğraf ekler */
-  lateAsilpos: "AsilPOS'un bu günün sonu geldi: rapor AsilPOS'tan yazılır. Kasa raporu sayfasında yalnız gün sonu fotoğrafını ekleyin",
-  latePhoto: "Fotoğraf bulunamadı ya da başka bir kayıtta; yeniden çekin",
-  lateHandedTo: "Teslim edileni kimin aldığını seçin",
-  lateExists: "Bu günün raporu artık var; isteği reddedin",
-  lateHandover: "Teslimi aldığınızı ya da bankada gördüğünüzü işaretleyin",
-} as const;
+export const cashRequestText = (dil: Dil = "tr") => {
+  const soz = kasaRaporuMetin(dil);
+  return {
+    adminDirect: soz.cashRequests.yoneticiRaporuDogrudanDuzeltir,
+    direct: soz.cashRequests.buDegisikligiDogrudan,
+    closed: soz.cashRequests.buGununRaporunuArtik,
+    stale: soz.cashRequests.raporBuAradaDegisti,
+    noReport: soz.cashRequests.buGununRaporuYok,
+    noChange: soz.cashRequests.oneriRaporuDegistirmiyor,
+    deletePending: soz.cashRequests.silmeIsteginizBekliyorOnce,
+    reviewStale: soz.cashRequests.raporSizBakarkenDegisti,
+    nothingToApply: soz.cashRequests.raporZatenBuHalde,
+    lateWindow: soz.cashRequests.buGunGecRapor,
+    lateReported: soz.cashRequests.buGununRaporuGirilmis,
+    lateBeforeFirst: soz.cashRequests.kasaRaporlariBuGunden,
+    lateClosed: soz.cashRequests.buGunKafeKapali,
+    lateTwice: soz.cashRequests.buGunIcinIki,
+    lateStale: soz.cashRequests.isteginizBuAradaDegisti,
+    lateZPhoto: soz.cashRequests.zRaporununFotografiniEkleyin,
+    lateOkcPhoto: soz.cashRequests.asilposBuGununSonu,
+    /** Gün sonu tam: AsilPOS gününün gün sonu geldi; rapor AsilPOS'tan yazılır, personel yalnız fotoğraf ekler */
+    lateAsilpos: soz.cashRequests.asilposBuGununSonu2,
+    latePhoto: soz.cashRequests.fotografBulunamadiYaDa,
+    lateHandedTo: soz.cashRequests.teslimEdileniKiminAldigini,
+    lateExists: soz.cashRequests.buGununRaporuArtik,
+    lateHandover: soz.cashRequests.teslimiAldiginiziYaDa,
+  } as const;
+};
+export const CASH_REQUEST_TEXT = cashRequestText();
 
 const FIELD_KEYS = [
   "zNo",
@@ -288,8 +290,8 @@ function mergedMobile(current: CashRevisionData, base: CashRevisionData, propose
 const withBaseMobile = (base: CashRevisionData, p: ProposedFields): ProposedFields => (p.mobileMoney === undefined && mobileMoneyOf(base) ? { ...p, mobileMoney: base.mobileMoney } : p);
 
 /** Önerinin tabana göre değişiklikleri (yoksa boş: eylem reddeder) */
-export function proposalChanges(base: CashRevisionData, proposed: ProposedFields, para: ParaBicimi): FieldChange[] {
-  return revisionChanges(base, proposedData(base.date, withBaseMobile(base, proposed)), para);
+export function proposalChanges(base: CashRevisionData, proposed: ProposedFields, para: ParaBicimi, dil: Dil = "tr"): FieldChange[] {
+  return revisionChanges(base, proposedData(base.date, withBaseMobile(base, proposed)), para, dil);
 }
 
 /** Ertesi güne devir */
@@ -303,30 +305,33 @@ export function proposalSummary(
   before: CashRevisionData,
   proposed: ProposedFields,
   para: ParaBicimi,
+  dil: Dil = "tr",
 ): { changes: FieldChange[]; lines: string[]; result: string | null; carry: string | null } {
   const after = proposedData(before.date, withBaseMobile(before, proposed));
-  const changes = revisionChanges(before, after, para);
-  return { changes, lines: changes.map((c) => changeLine(c)), ...resultLines(before, after, para) };
+  const changes = revisionChanges(before, after, para, dil);
+  return { changes, lines: changes.map((c) => changeLine(c, undefined, dil)), ...resultLines(before, after, para, dil) };
 }
 
 /** İki hâlin kasa farkı ve devir satırları (değişmediyse null) */
-export function resultLines(before: CashReportFields, after: CashReportFields, para: ParaBicimi): { result: string | null; carry: string | null } {
+export function resultLines(before: CashReportFields, after: CashReportFields, para: ParaBicimi, dil: Dil = "tr"): { result: string | null; carry: string | null } {
+  const soz = kasaRaporuMetin(dil);
   const a = computeCash(before).cashDiff;
   const b = computeCash(after).cashDiff;
   const ca = carryOf(before);
   const cb = carryOf(after);
   return {
-    result: Math.abs(a - b) >= 0.005 ? `Kasa farkı: ${diffText(a, para)} → ${diffText(b, para)}` : null,
-    carry: Math.abs(ca - cb) >= 0.005 ? `Ertesi güne devir: ${para.money(ca)} → ${para.money(cb)}` : null,
+    result: Math.abs(a - b) >= 0.005 ? soz.cashRequests.kasaFarki(diffText(a, para, dil), diffText(b, para, dil)) : null,
+    carry: Math.abs(ca - cb) >= 0.005 ? soz.cashRequests.ertesiGuneDevir(para.money(ca), para.money(cb)) : null,
   };
 }
 
 /** Alanın ekrandaki değeri (yöneticinin üç sütunu): tutar, metin ya da "—" */
-export function fieldValue(key: FieldChange["key"], d: Partial<CashRevisionData>, para: ParaBicimi): string {
+export function fieldValue(key: FieldChange["key"], d: Partial<CashRevisionData>, para: ParaBicimi, dil: Dil = "tr"): string {
+  const soz = kasaRaporuMetin(dil);
   if (key === "okcVat") {
     // "%10 8.110 ₺ · KDV 737,27 ₺; %20 1.240 ₺ · KDV 206,67 ₺"
     const lines = d.okcVat ?? [];
-    return lines.length ? lines.map((l) => `%${l.rate} ${para.money(l.total)} · KDV ${para.money(l.vat)}`).join("; ") : "—";
+    return lines.length ? lines.map((l) => soz.cashRequests.kdv(l.rate, para.money(l.total), para.money(l.vat))).join("; ") : "—";
   }
   const v = d[key] ?? null;
   if (v === null || v === "") return "—";
@@ -336,7 +341,10 @@ export function fieldValue(key: FieldChange["key"], d: Partial<CashRevisionData>
 }
 
 /** Kasa farkının kısa hâli ("120 ₺ eksik", "tutuyor") */
-const diffShort = (d: number, para: ParaBicimi) => diffText(d, para).replace("Kasa tutuyor", "tutuyor");
+const diffShort = (d: number, para: ParaBicimi, dil: Dil = "tr") => {
+  const soz = kasaRaporuMetin(dil);
+  return diffText(d, para, dil).replace(soz.cashRequests.kasaTutuyor, soz.cashRequests.tutuyor);
+};
 
 /** Metnin ilk `max` karakteri (fazlası "…") */
 export const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
@@ -370,7 +378,8 @@ export function deleteBell(o: { date: string; by: string; reason: string | null 
 const MONTHS_ACC_TR = ["Ocak'ı", "Şubat'ı", "Mart'ı", "Nisan'ı", "Mayıs'ı", "Haziran'ı", "Temmuz'u", "Ağustos'u", "Eylül'ü", "Ekim'i", "Kasım'ı", "Aralık'ı"];
 
 /** "Önce 13 Ekim'i karara bağlayın" (daha eski bir bekleyen geç rapor varken onay kapalı) */
-export function olderFirstText(date: string): string {
+export function olderFirstText(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return `Decide on ${dayMonthTR(date, dil)} first`;
   return `Önce ${Number(date.slice(8, 10))}\u00a0${MONTHS_ACC_TR[Number(date.slice(5, 7)) - 1]} karara bağlayın`;
 }
 
@@ -378,7 +387,8 @@ export function olderFirstText(date: string): string {
 const WEEKDAY_SHORT_TR = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"] as const;
 
 /** Gün çipi: "14 Eki Çar" (girilmemiş günler, geç raporun sayfası) */
-export function shortDayTR(date: string): string {
+export function shortDayTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.kisaGun(date);
   const weekday = WEEKDAY_SHORT_TR[new Date(`${date}T12:00:00Z`).getUTCDay()];
   return `${Number(date.slice(8, 10))} ${monthShortTR(date)} ${weekday}`;
 }
@@ -392,8 +402,9 @@ export function lateBell(o: { date: string; by: string; zTotal: number; cashDiff
 }
 
 /** Kaç gün sonra girildi: "7 gün sonra" (rapor günü ile isteğin günü arası, takvim) */
-export function lateByText(date: string, at: Date): string {
-  return `${daysBetween(date, todayTR(at))} gün sonra`;
+export function lateByText(date: string, at: Date, dil: Dil = "tr"): string {
+  const soz = kasaRaporuMetin(dil);
+  return soz.cashRequests.gunSonra(daysBetween(date, todayTR(at)));
 }
 
 /** İşlem geçmişinde geç rapor: "14 Ekim Salı · Z 12.400 ₺ · 120 ₺ eksik · <neden>" */

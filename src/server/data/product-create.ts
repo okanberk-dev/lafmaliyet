@@ -3,6 +3,8 @@ import "server-only";
 import { and, eq, max } from "drizzle-orm";
 
 import { categoryFireDefault } from "@/app/panel/urunler/logic";
+import { dilli } from "@/lib/dil/hata";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { UserError } from "@/server/actions/util";
 import { EMPTY_SNAPSHOT } from "@/lib/recipe-change";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
@@ -70,11 +72,11 @@ export async function insertProduct(
     .select({ id: s.products.id })
     .from(s.products)
     .where(and(eq(s.products.name, data.name), eq(s.products.size, data.size)));
-  if (dup) throw new UserError(`“${data.name} · ${data.size}” zaten var; başka bir boy seçin ya da adı değiştirin`);
+  if (dup) throw new UserError(dilli(kararHata, (m) => m.ayniUrunVar(data.name, data.size)));
   let initial: { fireOverride: number | null; note: string | null };
   if (copyFromId) {
     const [src] = await tx.select({ fireOverride: s.products.fireOverride, note: s.products.note }).from(s.products).where(eq(s.products.id, copyFromId));
-    if (!src) throw new UserError("Kopyalanacak ürün bulunamadı; sayfayı yenileyip tekrar deneyin");
+    if (!src) throw new UserError(dilli(kararHata, (m) => m.kopyalanacakYok));
     initial = src;
   } else {
     const peers = await tx.select({ id: s.products.id, fireOverride: s.products.fireOverride }).from(s.products).where(eq(s.products.categoryId, data.categoryId));

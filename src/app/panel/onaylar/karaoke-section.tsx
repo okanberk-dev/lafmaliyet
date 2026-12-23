@@ -2,6 +2,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { featureHere } from "@/server/branches";
 import { loadKaraokeRequestQueue } from "@/server/data/karaoke-requests";
+import { istekDili } from "@/server/dil";
 
 import { KaraokeRequestCards } from "./karaoke-cards";
 
@@ -14,7 +15,7 @@ import { KaraokeRequestCards } from "./karaoke-cards";
 export async function KaraokeRequests() {
   await requireAdmin("isletme");
   if (!(await featureHere("karaoke", await currentBranchScope()))) return null;
-  const cards = await loadKaraokeRequestQueue();
+  const cards = await loadKaraokeRequestQueue(undefined, await istekDili());
   if (!cards.length) return null;
   return <KaraokeRequestCards cards={cards} />;
 }

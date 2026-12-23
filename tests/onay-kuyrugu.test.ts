@@ -238,8 +238,8 @@ test("genel eylem dosyası: tek eylem (withdrawStaffRequest), önce oturum; baş
 });
 
 test("/panel/onaylar: adı Onaylar; bölümler sırasıyla kendi Suspense'inde, her biri requireAdmin ile başlar", () => {
-  const page = read("src/app/panel/onaylar/page.tsx");
-  assert.match(page, /title: "Onaylar"/);
+  const page = turkceKaynak("src/app/panel/onaylar/page.tsx");
+  assert.match(page, /sayfaBasligi\(\(dil\) => "Onaylar"\)/);
   assert.match(page, /title="Onaylar"/);
   assert.match(
     page,
@@ -251,7 +251,8 @@ test("/panel/onaylar: adı Onaylar; bölümler sırasıyla kendi Suspense'inde, 
   // Rolün bölümleri bir Suspense'te (müdür yalnız Kasa ve Zayi; docs/ROLLER.md), içinde altı bölüm (asistanın fiyat
   // önerileri dahil; docs/ASISTAN-SES.md) ve tek şube seçiliyken "öbür şubelerde N istek daha" notu (şube kapsamı C P1-1)
   // Dokuzuncusu başlığın "Reçete defteri" düğmesi: kapı kapalıysa (P3, para birimi ya da tip) kalkar, yüklenirken çizili
-  assert.equal(page.match(/<Suspense /g)?.length, 9);
+  // Onuncusu isteğin dilini okuyan kabuk (DilKoku; docs/DIL.md)
+  assert.equal(page.match(/<Suspense /g)?.length, 10);
   assert.match(page, /async function ApprovalSections\(\) \{\s+const me = await requireCan\("onay"(?:, "\w+")?\);/);
   assert.ok(page.indexOf("<OtherBranchRequests />") < order[0], "şube notu bölümlerden önce");
   assert.match(page.slice(page.indexOf("async function ApprovalsContent")), /^async function ApprovalsContent\(\) \{\s+await requireAdmin\((?:"\w+")?\);/);

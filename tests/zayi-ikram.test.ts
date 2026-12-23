@@ -16,6 +16,8 @@ import { matchesChoice, productLabel, summarize } from "../src/lib/waste";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
 const ds: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };
@@ -135,26 +137,26 @@ test("kasa raporu: ödenmez tutarı ve günün zayi / ikramı WhatsApp metninde"
 });
 
 test("yetki: personel bugüne ve düne (dün kilitlenene kadar) girer, kendi kaydını o yolda siler; maliyet personele gitmez", () => {
-  const src = readFileSync(join(root, "src/server/actions/waste.ts"), "utf8");
+  const src = turkceKaynak("src/server/actions/waste.ts");
   assert.match(src, /\.refine\(\(d\) => \(d\.productId === null\) !== \(d\.ingredientId === null\)/);
   // Kip çekirdekte (dalga 10 §2.8; tests/zayi-istek.test.ts): personelde doğrudan değilse ret
-  const core = readFileSync(join(root, "src/server/waste/core.ts"), "utf8");
+  const core = turkceKaynak("src/server/waste/core.ts");
   // Kilit şube başına (denetim 21 Kasım #13): yeni kayıtta kaydın ineceği şube, silmede kaydın kendi şubesi
   assert.match(core, /if \(me\.role !== "admin"\) \{\s+const mode = staffWasteMode\(data\.date, now, await wasteLock\(tx, data\.date, branchId\)\);\s+if \(mode !== "direct"\)/);
   assert.match(core, /if \(me\.role !== "admin" && staffDeleteMode\(row, me, now, await wasteLock\(tx, row\.date, row\.branchId\)\) !== "direct"\)/);
-  const page = readFileSync(join(root, "src/app/panel/zayi/page.tsx"), "utf8");
+  const page = turkceKaynak("src/app/panel/zayi/page.tsx");
   // Ay özeti (maliyet) yalnız yöneticiye: personel dalı ondan önce döner
   assert.ok(page.indexOf("if (!admin)") < page.indexOf("<WasteMonth"), "personel maliyet özetini görmez");
   // Müdür "admin" düzeyinde yazar (opsLevel) ama ay özeti gerçek role bakar; özetin kendisi de yöneticiyi ister (bulgu 4)
   assert.match(page, /const costs = user\.role === "admin";/, "müdür ('admin' düzeyi) ay özetinin malzeme maliyetini görmez");
   assert.match(page, /\{costs \? <WasteMonth month=\{month\} today=\{today\} \/> : null\}/, "müdür ('admin' düzeyi) ay özetinin malzeme maliyetini görmez");
   assert.match(page.slice(page.indexOf("async function WasteMonth(")), /^async function WasteMonth\([^)]*\) \{\s+await requireAdmin\((?:"\w+")?\);/, "müdür ('admin' düzeyi) ay özetinin malzeme maliyetini görmez");
-  const choices = readFileSync(join(root, "src/server/data/waste.ts"), "utf8");
+  const choices = turkceKaynak("src/server/data/waste.ts");
   assert.doesNotMatch(choices.slice(0, choices.indexOf("export interface WasteEntryDTO")), /price|cost/i, "seçenekler fiyat taşımaz");
 });
 
 test("ikram formu: uygulamanın ödül içeceği ikram değildir (online satışta sayılır; iki kez düşülmesin)", () => {
-  const board = readFileSync(join(root, "src/app/panel/zayi/waste-board.tsx"), "utf8");
+  const board = turkceKaynak("src/app/panel/zayi/waste-board.tsx");
   // AsilPOS gününde (ürün ikramı AsilPOS'ta) not AsilPOS'unkiyle yer değiştirir; öteki günlerde bu not
   assert.match(board, /kind === "ikram" \? \(\s*<p[^>]*>\s*Uygulamadaki ödülle \(damga kartı, davet kuponu\) verilen içecek ikram değildir/);
 });

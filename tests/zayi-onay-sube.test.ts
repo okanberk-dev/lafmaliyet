@@ -10,15 +10,14 @@
 // kuralı ve kaynaktaki bağlantılar.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { branchDayHref, kasaDayHref } from "../src/app/panel/onaylar/branch-badge";
 import { staffWasteMode } from "../src/lib/waste-requests";
 
-const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 test("#29 günün bağlantısı: birden çok kasa açıkken isteğin şubesinde, tek kasada bugünkü gibi", () => {
   assert.equal(kasaDayHref({ date: "2026-11-21", branch: { id: "marina" } }), "/panel/kasa?gun=2026-11-21&sube=marina");
@@ -79,7 +78,7 @@ test("#28 kaynak: zayi kartının bağlamı isteğin şubesinden, model şube ba
   // Onaylar: yöneticinin seçimiyle kurulan model değil, şubenin modeli (istek başına şube başına bir kez)
   assert.match(read("src/server/data/model-once.ts"), /export const loadBranchModelOnce = cache\(\(branchId: string\) => loadModel\(\{ scope: branchId \}\)\);/);
   const section = read("src/app/panel/onaylar/ops-section.tsx");
-  assert.match(section, /loadWasteRequestQueue\(loadBranchModelOnce, now, await currentBranchScope\(\)\)/);
+  assert.match(section, /loadWasteRequestQueue\(loadBranchModelOnce, now, await currentBranchScope\(\), await istekDili\(\)\)/);
   assert.doesNotMatch(section, /loadModelOnce/);
   // Bakana giden kartlar sunucuda süzülür: müdüre yalnız şubesininkiler, malzeme maliyeti olmadan (bulgu 4)
   assert.match(section, /const waste = wasteCardsFor\(me, all\);/);

@@ -18,6 +18,7 @@ import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { currentBranches, paraBranchWhere, paraBranchWhereWithShared, paraKutugu } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { ikiDilde } from "@/lib/dil/hata";
 import { UserError } from "@/server/user-error";
 
 /*
@@ -114,8 +115,8 @@ export async function assertPeriodOpen(db: Reader, rec: PeriodRecord | readonly 
   const p = await loadClosedPeriods(db);
   if (!Object.keys(p.months).length) return;
   const recs: readonly PeriodRecord[] = rec === null ? [] : Array.isArray(rec) ? rec : [rec as PeriodRecord];
-  const refusal = lockRefusal([...recs.map((r) => accountDate(r, p)), ...dates], p);
-  if (refusal) throw new UserError(refusal);
+  const gunler = [...recs.map((r) => accountDate(r, p)), ...dates];
+  if (lockRefusal(gunler, p)) throw new UserError(ikiDilde((dil) => lockRefusal(gunler, p, dil)!));
 }
 
 /**

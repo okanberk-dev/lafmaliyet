@@ -7,8 +7,6 @@
 // Çalıştırma: npx tsx --test tests/tukendi.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 // logic.ts önce: rows-ops.ts onu döngüsel içe aktarır (satır listeleri logic.ts'te kurulur)
@@ -39,8 +37,9 @@ import {
 } from "../src/lib/site-menu/sold-out";
 
 import { assertNoCostKeys, assertNoLira, stripComments } from "./helpers/leak-scan";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = turkceKaynak;
 
 /** Türkiye saatiyle an */
 const tr = (local: string) => new Date(`${local}:00+03:00`);

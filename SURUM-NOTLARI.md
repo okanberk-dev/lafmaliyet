@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.142.0 (23 Aralık 2026)
+
+- Dilini English seçen kişi Bugün, Genel bakış, Onaylar, Zayi & ikram ve Siparişler'i artık İngilizce görüyor: başlıklar, uyarılar, düğmeler, onay ve hata iletileri. Dil seçmeyen kimsede hiçbir şey değişmez.
+- Bu ekranlarda sayılar İngilizce yazımıyla ("1,250.50 ₺"); zayi miktarı ve Onaylar'daki satış fiyatı kutuları da öyle okunur. "1,5" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, sorar.
+- Ürün, tedarikçi ve kişi adları, yazılmış notlar ve kayıtların başlıkları yazıldığı gibi kalır. Genel bakış'taki ay sonu tahmini ve İçgörüler kartı, Onaylar'da açılan kasa raporu formu ("Düzeltip onayla"), zildeki satırlar, e-postalar ve bildirimler şimdilik Türkçe.
+- Dili İngilizce olan mağazada Satışlar'daki ay bilgisi formu (henüz Türkçe) tutarları da Türkçe yazımıyla gösteriyor: formda görünen "412.350" kutuya aynen yazılınca aynı sayı okunur.
+- Bekleyen kasa isteği ("Onay bekliyor") artık şubenin müdürünün zilinde de görünüyor: yalnız kendi şubesinin, Onaylar'da karar verebildiği istekler. Ayrıca bildirim ya da e-posta gitmez.
+
 ## 0.141.0 (23 Aralık 2026)
 
 - Mağazada her ürüne kendi "Az kalan eşiği"ni verebilirsiniz: ürün stokta bu kadar ya da daha az kalınca Stok özetinde az kalan sayılır. Boş bırakırsanız mağazanın eşiği geçer, 0 yazarsanız ürün hiç az kalan sayılmaz.

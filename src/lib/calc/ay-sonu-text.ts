@@ -5,9 +5,14 @@
  * rakamlar tam lira. Başlıklarda sonda nokta yok. Kişi adı yok (maaş "Sabit giderler"in içinde, bölüm toplamıyla)
  */
 
+import { aySonuRakamMetin } from "../ay-sonu-rakam-metin";
 import type { BreakdownGroup } from "../breakdown";
 import { SHARED_COSTS_NOTE } from "../branch-view";
 import { MONTH_NAMES } from "../constants";
+import type { Dil } from "../dil";
+import { bicim } from "../dil/bicim";
+import { ortakBicim } from "../dil/ortak-bicim";
+import { genelBakisDokumMetin } from "../genel-bakis-dokum-metin";
 import { monthShort, numPossessive, pct, tl } from "../format";
 import { addDays, dayMonthTR, longDateTR } from "../reminders";
 import { AY_SONU, type AySonu, type AySonuNoteCode } from "./ay-sonu";
@@ -19,9 +24,12 @@ import { COGS_METHOD_LABELS } from "./engine";
 export const roundTl = (v: number) => Math.round(v / AY_SONU.ROUND_TL) * AY_SONU.ROUND_TL;
 const MINUS = "−";
 /** "−18.000 ₺" (eksi işaretiyle) */
-export const signedTl = (v: number) => (v < 0 && Math.round(-v) !== 0 ? `${MINUS}${tl(-v)}` : tl(Math.abs(v) < 0.5 ? 0 : v));
+export const signedTl = (v: number, dil: Dil = "tr") => {
+  const { tl } = bicim(dil);
+  return v < 0 && Math.round(-v) !== 0 ? `${MINUS}${tl(-v)}` : tl(Math.abs(v) < 0.5 ? 0 : v);
+};
 /** Tahmin: "≈ 31.500 ₺", eksi "≈ −18.000 ₺" */
-export const approx = (v: number) => `≈ ${signedTl(roundTl(v))}`;
+export const approx = (v: number, dil: Dil = "tr") => `≈ ${signedTl(roundTl(v), dil)}`;
 /** Ayın adı: "Kasım" */
 export const monthName = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
 /** "%102'si" (oranın yüzdesi, tam sayıya yuvarlı, iyelik ekiyle) */
@@ -33,7 +41,7 @@ export const cutoffDate = (a: Pick<AySonu, "month" | "todate">) =>
 function daysText(dates: readonly string[]): string {
   if (!dates.length) return "";
   const sameMonth = dates.every((d) => d.slice(0, 7) === dates[0].slice(0, 7));
-  if (!sameMonth) return dates.map(dayMonthTR).join(", ");
+  if (!sameMonth) return dates.map((d) => dayMonthTR(d)).join(", ");
   return `${dates.map((d) => Number(d.slice(8, 10))).join(", ")} ${monthName(dates[0])}`;
 }
 
@@ -54,15 +62,23 @@ export const pnlHref = (month: string) => `/panel/gelir-gider?yil=${month.slice(
 export const AY_SONU_INFO =
   "Bugüne kadar: Gelir-gider'in bu ayki sütunu. Ay sonu: kalan günlerin cirosu son 4 haftanın aynı günlerinin ortancasıyla (kapalı işaretli günler hariç); bu cironun değişken maliyeti bu ayın oranıyla; kira, maaş ve öteki sabit giderler ayın tamamıyla; henüz girilmemiş her ay giderleri geçen ayın tutarıyla. Başabaş: kalan günlerde kârı sıfırlayan ciro.";
 /** Genel bakış'taki "Ay sonu tahmini kâr/zarar" rakamının bilgi ipucu */
-export const AY_SONU_STAT_INFO =
-  "Böyle giderse: bugüne kadarki Gelir-gider kârı + kalan günlerin cirosu × katkı payı − ayın kalan sabit gideri. Ayrıntısı Ay sonu tahmini kartında.";
+export const aySonuBilgisi = (dil: Dil = "tr") => aySonuRakamMetin(dil).bilgi;
+export const AY_SONU_STAT_INFO = aySonuRakamMetin.tr.bilgi;
 /** Standart ayın başabaş KPI'ının adı ve ipucu cümlesi (§12.1, §12.6): bağımlılıksız modülde, istemci bileşenleri için */
 export { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_MONTHLY_LABEL, BREAK_EVEN_STANDARD_NOTE } from "./break-even-label";
 
 // ---------------------------------------------------------------- Kartın başlığı ve blokları (§12.2, §12.3)
 
 /** "Kasım ay sonu tahmini" */
-export const aySonuTitle = (month: string) => `${monthName(month)} ay sonu tahmini`;
+export const aySonuTitle = (month: string, dil: Dil = "tr") => aySonuRakamMetin(dil).baslik(dil === "tr" ? monthName(month) : ortakBicim(dil).monthLabel(month).split(" ")[0]);
+
+/** Tahmin yokken rakamın altındaki kısa neden (kartın `erken` ve `oran-yok` uyarısının başlığı); başka durumda null */
+export function aySonuErken(a: AySonu, dil: Dil = "tr"): string | null {
+  const note = a.notes.find((n) => n.code === "erken" || n.code === "oran-yok");
+  if (!note) return null;
+  const m = aySonuRakamMetin(dil);
+  return note.code === "oran-yok" ? m.oranYok : m.erken(num(note.data, "n") ?? 0, a.scope.kind === "sube");
+}
 
 /** Kartın başlığı ve açıklaması: "20 Kasım itibarıyla · 10 gün kaldı"; şube seçiliyse önünde şube adı */
 export function aySonuHeader(a: AySonu): { title: string; description: string } {
@@ -380,12 +396,12 @@ export function aySonuNotes(a: AySonu, opts: { openable?: (href: string) => stri
         return {
           code: note.code,
           tone: "neutral",
-          title: n > 0 ? `Henüz erken: ${n} günlük kasa verisi var` : sube ? "Henüz erken: bu şubede kasa verisi yok" : "Henüz erken: kasa verisi yok",
+          title: aySonuRakamMetin.tr.erken(n, sube),
           text: `Tahmin için en az ${AY_SONU.MIN_DAYS} kasa günü gerekiyor (açılış günü sayılmaz). Bugüne kadar ve başabaş yine görünür.`,
         };
       }
       case "oran-yok":
-        return { code: note.code, tone: "neutral", title: "Henüz erken: maliyet oranı için veri az", text: "Bu ay en az 7 açık gün ya da geçen ayın Gelir-gider'i gerekiyor." };
+        return { code: note.code, tone: "neutral", title: aySonuRakamMetin.tr.oranYok, text: "Bu ay en az 7 açık gün ya da geçen ayın Gelir-gider'i gerekiyor." };
     }
   });
 }
@@ -483,51 +499,49 @@ export interface AySonuBreakdown {
   empty?: string;
 }
 
-const SECTION_LABELS = { personel: "Personel", faturalar: "Faturalar", kira: "Kira", genel: "İşletme genel giderleri" } as const;
-
 /**
  * Genel bakış'taki "Ay sonu tahmini kâr/zarar" rakamının ve kartın "Ayrıntı"sının dökümü (§12.5): Bugüne kadar
  * (Gelir-gider bölümleri), Kalan günler (kalan ciro × katkı payı), Ayın kalan sabit gideri (bölüm bölüm), Tahmin edilen
  * kalemler; toplam orta tahmin. Tahmin yoksa boş
  */
-export function aySonuBreakdown(a: AySonu): AySonuBreakdown {
-  const title = aySonuTitle(a.month);
-  const description =
-    "Böyle giderse: bugüne kadarki Gelir-gider kârı + kalan günlerin cirosu × katkı payı − ayın kalan sabit gideri − henüz girilmemiş giderlerin tahmini.";
+export function aySonuBreakdown(a: AySonu, dil: Dil = "tr"): AySonuBreakdown {
+  const m = aySonuRakamMetin(dil);
+  const title = aySonuTitle(a.month, dil);
+  const description = m.aciklama;
   const r = a.ratios;
   const k = a.remaining.kasa;
   if (a.state !== "tahmin" || !a.profit || !r || !k) {
-    return { title, description, groups: [], empty: r ? "Kasa verisi az: tahmin için en az 14 kasa günü gerekiyor." : "Maliyet oranı için bu ay en az 7 açık gün ya da geçen ayın Gelir-gider'i gerekiyor." };
+    return { title, description, groups: [], empty: r ? m.kasaVerisiAz : m.oranIcinVeriAz };
   }
   const t = a.todate;
   const sec = a.sections;
   const sections = ["personel", "faturalar", "kira", "genel"] as const;
   const todateRows = [
-    { key: "ciro", label: "Ciro (KDV hariç)", amount: t.total },
-    { key: "mal", label: "Ürün maliyeti", amount: -t.cogs },
-    { key: "komisyon", label: "Kart ve platform komisyonu", amount: -(t.posCommission + t.invoiceCommission) },
-    ...(sec ? sections.map((s) => ({ key: s, label: SECTION_LABELS[s], amount: -sec.todate[s] })) : [{ key: "sabit", label: "Sabit giderler", amount: -t.fixed }]),
+    { key: "ciro", label: m.ciroKdvHaric, amount: t.total },
+    { key: "mal", label: m.urunMaliyeti, amount: -t.cogs },
+    { key: "komisyon", label: m.komisyon, amount: -(t.posCommission + t.invoiceCommission) },
+    ...(sec ? sections.map((s) => ({ key: s, label: m[s], amount: -sec.todate[s] })) : [{ key: "sabit", label: m.sabitGiderler, amount: -t.fixed }]),
   ];
   const remainingNet = r.netRatio * k.mid + a.remaining.site;
   const restRows = sec
-    ? sections.map((s) => ({ key: s, label: SECTION_LABELS[s], amount: -(sec.end[s] - sec.todate[s]) })).filter((x) => Math.abs(x.amount) >= 0.005)
-    : [{ key: "sabit", label: "Sabit giderler", amount: -(a.fixedEnd.engine - t.fixed) }];
+    ? sections.map((s) => ({ key: s, label: m[s], amount: -(sec.end[s] - sec.todate[s]) })).filter((x) => Math.abs(x.amount) >= 0.005)
+    : [{ key: "sabit", label: m.sabitGiderler, amount: -(a.fixedEnd.engine - t.fixed) }];
   const estimateRows = [
-    ...a.fixedEnd.estimates.map((e) => ({ key: e.key, label: e.label, sub: e.source, amount: -e.amount })),
-    ...(a.fixedEnd.commissionLag > 0.005 ? [{ key: "komisyon-gecikme", label: "Gelmemiş komisyon faturaları", sub: "geçen ayın oranıyla", amount: -a.fixedEnd.commissionLag }] : []),
+    ...a.fixedEnd.estimates.map((e) => ({ key: e.key, label: genelBakisDokumMetin(dil).satirAdi(e.key) ?? e.label, sub: m.kaynak(e.source), amount: -e.amount })),
+    ...(a.fixedEnd.commissionLag > 0.005 ? [{ key: "komisyon-gecikme", label: m.gelmemisKomisyon, sub: m.gecenAyinOraniyla, amount: -a.fixedEnd.commissionLag }] : []),
   ];
   const groups: BreakdownGroup[] = [
-    { key: "bugune-kadar", label: "Bugüne kadar", rows: todateRows },
+    { key: "bugune-kadar", label: m.buguneKadar, rows: todateRows },
     {
       key: "kalan",
-      label: `Kalan ${a.remaining.days} gün`,
+      label: m.kalanGun(a.remaining.days),
       rows: [
-        { key: "ciro", label: "Kalan günlerin cirosu (KDV hariç)", sub: "son 4 haftanın aynı günlerinin ortancası", amount: remainingNet },
-        { key: "degisken", label: `Değişken maliyet ${pct(r.variable)}`, amount: -r.variable * remainingNet },
+        { key: "ciro", label: m.kalanCiro, sub: m.ortanca, amount: remainingNet },
+        { key: "degisken", label: m.degiskenMaliyet(ortakBicim(dil).pct(r.variable)), amount: -r.variable * remainingNet },
       ],
     },
-    { key: "sabit", label: "Ayın kalan sabit gideri", rows: restRows },
-    ...(estimateRows.length ? [{ key: "tahmin", label: "Tahmin edilen kalemler", rows: estimateRows }] : []),
+    { key: "sabit", label: m.kalanSabitGider, rows: restRows },
+    ...(estimateRows.length ? [{ key: "tahmin", label: m.tahminEdilenler, rows: estimateRows }] : []),
   ];
-  return { title, description, groups, total: a.profit.mid, totalLabel: "Tahmini kâr / zarar" };
+  return { title, description, groups, total: a.profit.mid, totalLabel: m.tahminiKarZarar };
 }

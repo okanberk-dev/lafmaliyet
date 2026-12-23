@@ -26,6 +26,8 @@ import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { getDb, schema as s } from "@/server/db";
 import { kapsamKosulu } from "@/server/kapsam-kosulu";
 import { paraKaydiKilidi } from "@/server/para";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { GoneError, UserError } from "@/server/user-error";
 
 /**
@@ -538,7 +540,7 @@ export async function setSaleItemMenuRemoved(
     .from(s.saleItems)
     .where(eq(s.saleItems.id, input.saleItemId))
     .limit(1);
-  if (!item || item.archivedAt !== null) throw new UserError("Ürün bulunamadı; sayfayı yenileyin");
+  if (!item || item.archivedAt !== null) throw new UserError(dilli(kararHata, (m) => m.urunYok));
   if (item.siteMenuId !== null) throw new UserError("Bu ürün laffogato.net'e bağlı: menüden kaldırma önce sitede yazılır; sayfayı yenileyin.");
   const branches = (await saleItemBranchIds(tx, [item.id])).sort();
   if (input.removed === (item.menuRemovedAt !== null)) return { changed: false, name: item.name, branches };
@@ -566,7 +568,7 @@ export async function setSaleItemImage(
     .from(s.saleItems)
     .where(eq(s.saleItems.id, input.saleItemId))
     .limit(1);
-  if (!item || item.archivedAt !== null) throw new UserError("Ürün bulunamadı; sayfayı yenileyin");
+  if (!item || item.archivedAt !== null) throw new UserError(dilli(kararHata, (m) => m.urunYok));
   const branches = (await saleItemBranchIds(tx, [item.id])).sort();
   const url = input.url?.trim() || null;
   if ((item.imageUrl ?? null) === url) return { changed: false, name: item.name, branches };
@@ -1305,8 +1307,8 @@ async function itemForBranchWrite(tx: Pick<Tx, "select">, saleItemId: number): P
     .from(s.saleItems)
     .where(eq(s.saleItems.id, saleItemId))
     .limit(1);
-  if (!item) throw new GoneError("Ürün bulunamadı; sayfayı yenileyin");
-  if (item.archivedAt !== null) throw new GoneError("Bu ürün menüden kaldırılmış; sayfayı yenileyin");
+  if (!item) throw new GoneError(dilli(kararHata, (m) => m.urunYok));
+  if (item.archivedAt !== null) throw new GoneError(dilli(kararHata, (m) => m.urunMenudenKalkmis));
   // Bağlı kalemin şubeleri ve şube fiyatı sitenin (tasarım §2.4, §8.1): panelden yazılmaz
   if (item.siteMenuId !== null) throw new UserError(BOUND_BRANCHES_TEXT);
   return { id: item.id, name: item.name, bound: false };
@@ -1342,7 +1344,7 @@ export async function setSaleItemBranches(
   const wanted = new Map<string, boolean>();
   for (const c of input.changes) wanted.set(c.branchId, c.onMenu);
   const unknown = [...wanted.keys()].find((id) => !allowed.includes(id));
-  if (unknown) throw new UserError("Bu şube açık bir şube değil; sayfayı yenileyin");
+  if (unknown) throw new UserError(dilli(kararHata, (m) => m.subeAcikDegil));
   const current = await tx
     .select({ branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu })
     .from(s.saleItemBranches)
@@ -1354,8 +1356,8 @@ export async function setSaleItemBranches(
   // P10c: ana para birimi olmayan şube menüye alınmaz (yabanciMenuSubesiHatasi); zaten menüdeyse değişiklik yok, çıkarmak serbest
   for (const [branchId, onMenu] of wanted) {
     if (!onMenu || onBefore.includes(branchId)) continue;
-    const yabanci = yabanciMenuSubesiHatasi(selling.find((b) => b.id === branchId)!);
-    if (yabanci) throw new UserError(yabanci);
+    const sube = selling.find((b) => b.id === branchId)!;
+    if (yabanciMenuSubesiHatasi(sube)) throw new UserError(ikiDilde((dil) => yabanciMenuSubesiHatasi(sube, dil)!));
   }
   const added: string[] = [];
   const flipped: string[] = [];
@@ -1422,7 +1424,7 @@ async function itemBase(tx: Pick<Tx, "select">, saleItemId: number): Promise<{ p
     .from(s.products)
     .where(eq(s.products.saleItemId, saleItemId));
   const slots = slotRows(rows);
-  if (!slots.M) throw new UserError("Ürünün satırı yok; sayfayı yenileyin");
+  if (!slots.M) throw new UserError(dilli(kararHata, (m) => m.urununSatiriYok));
   return { priceMinor: toMinor(slots.M.price), priceMinorL: slots.L ? toMinor(slots.L.price) : 0 };
 }
 

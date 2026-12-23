@@ -1,3 +1,7 @@
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
+import type { Dil } from "./dil";
+import { ortakBicim } from "./dil/ortak-bicim";
+
 /*
  * Veritabanı kotası uyarısının saf kuralları (tests/db-kota.test.ts; docs/YEDEK.md › Veritabanı kotası).
  *
@@ -73,10 +77,10 @@ export function asDbQuotaState(v: unknown): DbQuotaState {
   };
 }
 
-const num = (n: number, digits = 0) => new Intl.NumberFormat("tr-TR", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
 
 /** "361 MB / 512 MB" (1 GB ve üstü kota "1 GB", "1,5 GB") */
-export function quotaUsageText(bytes: number, mb: number): string {
+export function quotaUsageText(bytes: number, mb: number, dil: Dil = "tr"): string {
+  const { num } = ortakBicim(dil);
   const used = bytes / MB;
   const quota = mb >= 1024 ? `${num(mb / 1024, mb % 1024 ? 1 : 0)} GB` : `${num(mb)} MB`;
   return `${num(used, used < 10 ? 1 : 0)} MB / ${quota}`;
@@ -91,25 +95,25 @@ export function quotaTone(pct: number): "ok" | "warn" | "bad" {
 }
 
 /** Ne yapılacağı (zil, e-posta ve Ayarlar › Veritabanı'ndaki uyarı) */
-export const QUOTA_ADVICE = "Neon'da ücretli plana geçin ya da geliştiriciden eski kayıtların temizlenmesini isteyin.";
+export const QUOTA_ADVICE = bugunOrtakMetin.tr.isler.kotaNe;
 
 /** Bildirimin başlığı ve gövdesi (zil ve e-posta aynı sözü kullanır) */
-export function quotaMessage(level: 70 | 90, bytes: number, mb: number): { title: string; body: string } {
-  const usage = `${quotaUsageText(bytes, mb)} (${quotaPctText(quotaPct(bytes, mb))})`;
-  return level === 90
-    ? { title: "Veritabanı kotasının %90'ı doldu", body: `${usage}. Kota dolarsa panel kayıt yazamaz: satış, fatura ve kasa raporu girilemez. ${QUOTA_ADVICE}` }
-    : { title: "Veritabanı kotasının %70'i doldu", body: `${usage}. Henüz bir şey bozulmadı; %90'da yeniden uyarılır. ${QUOTA_ADVICE}` };
+export function quotaMessage(level: 70 | 90, bytes: number, mb: number, dil: Dil = "tr"): { title: string; body: string } {
+  const m = bugunOrtakMetin(dil).isler;
+  const yuzde = quotaPct(bytes, mb);
+  const usage = `${quotaUsageText(bytes, mb, dil)} (${dil === "en" ? `${Math.floor(yuzde)}%` : quotaPctText(yuzde)})`;
+  return { title: m.kota(level), body: `${usage}. ${level === 90 ? m.kota90 : m.kota70} ${m.kotaNe}` };
 }
 
 /** Zildeki uyarı (src/lib/job-health.ts › systemAlerts ekler); seviye 0'sa null. %90 Genel bakış şeridinde de görünür */
-export function quotaAlert(state: DbQuotaState): { id: string; level: "warning"; title: string; body: string; banner?: boolean; actionLabel?: string } | null {
+export function quotaAlert(state: DbQuotaState, dil: Dil = "tr"): { id: string; level: "warning"; title: string; body: string; banner?: boolean; actionLabel?: string } | null {
   if (state.level === 0) return null;
-  const msg = quotaMessage(state.level, state.bytes, state.quotaMb);
+  const msg = quotaMessage(state.level, state.bytes, state.quotaMb, dil);
   return {
     id: `db-kota-${state.level}-${(state.since ?? "").slice(0, 10) || "x"}`,
     level: "warning",
     ...msg,
-    ...(state.level === 90 ? { banner: true, actionLabel: "Veritabanı" } : {}),
+    ...(state.level === 90 ? { banner: true, actionLabel: bugunOrtakMetin(dil).isler.veritabani } : {}),
   };
 }
 

@@ -2,12 +2,15 @@
 
 import { z } from "zod";
 
+import { dilli, zMetin, ikiDilde } from "@/lib/dil/hata";
 import { SITE_ORDER_ID } from "@/lib/site-orders/schema";
 import { canAdvance, STAGE_PATH, staleMessage, stageDoneMessage, stageFailureMessage, UNREADABLE_MESSAGE } from "@/lib/site-orders/stage";
 import { buildStageBody, readStageAnswer } from "@/lib/site-orders/stage-request";
 import { adminActor } from "@/lib/roles";
+import { siparisMetin } from "@/lib/site-orders/siparis-metin";
 import { requireCan } from "@/server/auth/dal";
 import { assertStaffFeature } from "@/server/branch-features";
+import { istekDili } from "@/server/dil";
 import { siteLinkSecret } from "@/server/site-link";
 import { callSite, SiteRequestError } from "@/server/site-menu/sync";
 import { readOrdersSnapshot, syncSiteOrders } from "@/server/site-orders/sync";
@@ -25,12 +28,12 @@ import { attempt, UserError } from "./util";
 
 const zStage = z
   .object({
-    id: z.string().regex(SITE_ORDER_ID, "Geçersiz sipariş"),
-    action: z.enum(["preparing", "ready", "delivered"], { message: "Geçersiz işlem" }),
+    id: z.string().regex(SITE_ORDER_ID, zMetin(siparisMetin, (m) => m.gecersizSiparis)),
+    action: z.enum(["preparing", "ready", "delivered"], { message: zMetin(siparisMetin, (m) => m.gecersizIslem) }),
     /** Panelin son gördüğü aşama: arada değiştiyse site 409 verir */
-    from: z.enum(["new", "preparing", "ready"], { message: "Geçersiz aşama" }),
+    from: z.enum(["new", "preparing", "ready"], { message: zMetin(siparisMetin, (m) => m.gecersizAsama) }),
   })
-  .refine((d) => canAdvance(d.action, d.from), { message: "Bu işlem siparişin aşamasından yapılamaz; ekranı yenileyin" });
+  .refine((d) => canAdvance(d.action, d.from), { message: zMetin(siparisMetin, (m) => m.buIslemSiparisinAsamasindan) });
 
 export interface StageResult {
   /** "#10234 hazır" */
@@ -58,20 +61,22 @@ export async function advanceSiteOrder(input: z.input<typeof zStage>) {
     const me = adminActor(await requireCan("kayit.yaz", "sube"));
     // Şube özelliği (docs/SUBE.md › Şube özellikleri): uygulama siparişi kapalı şubeye kilitli personel çağıramaz
     await assertStaffFeature(me, "siparis");
+    const dil = await istekDili();
+    const m = siparisMetin(dil);
     const data = zStage.parse(input);
     const secret = siteLinkSecret();
     // Kurulum ayrıntısı (anahtar adı, imza, sitenin sürümü) yalnız yöneticiye; personel sabit metni görür (E-64)
-    if (!secret) throw new UserError(stageFailureMessage({ kind: "off" }, me.role));
+    if (!secret) throw new UserError(ikiDilde((dil) => stageFailureMessage({ kind: "off" }, me.role, dil)));
     // Numara ve teslim biçimi son listenin kopyasından (istemcinin gönderdiğine güvenilmez)
     const known = (await readOrdersSnapshot()).orders.find((o) => o.id === data.id) ?? null;
     if (known && !canAdvance(data.action, data.from, known.fulfillment)) {
-      throw new UserError("Teslim edildi yalnız gel-al siparişinde işaretlenir; ekranı yenileyin");
+      throw new UserError(dilli(siparisMetin, (m) => m.teslimEdildiYalnizGel));
     }
     let res: Awaited<ReturnType<typeof callSite>>;
     try {
       res = await callSite(secret, STAGE_PATH, { method: "POST", body: JSON.stringify(buildStageBody({ ...data, actor: me.name })) });
     } catch (e) {
-      if (e instanceof SiteRequestError) throw new UserError(stageFailureMessage(e.failure, me.role));
+      if (e instanceof SiteRequestError) throw new UserError(ikiDilde((dil) => stageFailureMessage(e.failure, me.role, dil)));
       throw e;
     }
     const answer = readStageAnswer(res, data.id);
@@ -81,14 +86,14 @@ export async function advanceSiteOrder(input: z.input<typeof zStage>) {
       console.error("[siparis] aşama", data.id, data.action, res.status, failure.kind === "http" ? (failure.error ?? "") : "");
       // Sipariş sitede artık bar ekranında değil: ekrandan da kalksın
       if (failure.kind === "http" && failure.status === 404 && failure.error) await resync();
-      throw new UserError(stageFailureMessage(failure, me.role));
+      throw new UserError(ikiDilde((dil) => stageFailureMessage(failure, me.role, dil)));
     }
     const synced = await resync();
-    if (answer.kind === "stale") throw new UserError(staleMessage(answer.now));
+    if (answer.kind === "stale") throw new UserError(ikiDilde((dil) => staleMessage(answer.now, dil)));
     if (answer.kind === "unreadable") throw new UserError(UNREADABLE_MESSAGE);
     return {
-      message: stageDoneMessage(known?.orderNo ?? answer.order?.orderNo, data.action, known?.fulfillment ?? answer.order?.fulfillment),
-      note: synced ? null : "Ekran sitenin bildirimiyle birazdan güncellenir.",
+      message: stageDoneMessage(known?.orderNo ?? answer.order?.orderNo, data.action, known?.fulfillment ?? answer.order?.fulfillment, dil),
+      note: synced ? null : m.ekranSiteninBildirimiyleBirazdan,
     };
   });
 }

@@ -1,6 +1,8 @@
 import { hasFeature, type FeatureBranch } from "@/lib/branch-features";
-import { parseNumberTR } from "@/lib/calc/expr";
 import { bolumTipteAcik, subeninKatalogu } from "@/lib/sube-tipi";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
 
 /**
  * Kasa raporu formunun ülkeye bağlı ödeme alanları (docs/KASA-RAPORU.md › Ülkeye bağlı alanlar). Yemek kartı ve yemek
@@ -36,10 +38,11 @@ export const GIZLENEN_ODEMELER = ["mealCard", "online", "okcMealCard"] as const;
 export type GizlenenOdeme = (typeof GIZLENEN_ODEMELER)[number];
 
 /** Alanda sıfırdan başka bir şey yazılı mı (okunamayan metin de yazılıdır: gizlenirse hatası görünmezdi) */
-export function tutarYazili(v: string | number | null | undefined): boolean {
+export function tutarYazili(v: string | number | null | undefined, dil: Dil = "tr"): boolean {
+  const { sayiOku } = ortakBicim(dil);
   if (v === null || v === undefined) return false;
   if (typeof v === "number") return v !== 0;
-  return v.trim() !== "" && parseNumberTR(v) !== 0;
+  return v.trim() !== "" && sayiOku(v) !== 0;
 }
 
 /** Kaynaklardan (kayıtlı rapor, isteğin değerleri, ön doldurma, formdaki metin) birinde tutarı olan alanlar */
@@ -58,6 +61,7 @@ export function onlineEtiketi(kural: OdemeAlanlari): string {
 }
 
 /** Z'nin katlı bölümünün boşkenki özeti: yalnız çizilen alanların adı */
-export function zKatiOzeti(gizli: readonly GizlenenOdeme[], mobilPara: boolean): string {
-  return [gizli.includes("mealCard") ? null : "yemek kartı", gizli.includes("online") ? null : "online", mobilPara ? "mobil para" : null, "indirim", "fiş sayısı"].filter(Boolean).join(", ");
+export function zKatiOzeti(gizli: readonly GizlenenOdeme[], mobilPara: boolean, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
+  return [gizli.includes("mealCard") ? null : m.kasaAlanlari.yemekKarti, gizli.includes("online") ? null : "online", mobilPara ? m.kasaAlanlari.mobilPara : null, m.kasaAlanlari.indirim, m.kasaAlanlari.fisSayisi].filter(Boolean).join(", ");
 }

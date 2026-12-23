@@ -92,7 +92,7 @@ test("kodda kaldırılan ekranlara bağlantı, eylem ya da modül kalmadı (yön
       /Hızlı sayım|Mal siparişi|Sipariş taslağı/,
     ]) {
       // İstisnalar: şemadaki tablo tanımları (geçmiş için) ve eski isteklerin tür etiketleri ("Mal siparişi taslağı")
-      const kept = (SEMA_DOSYALARI.includes(f) && re.source.includes("quickCounts")) || (f === "src/lib/staff-requests.ts" && re.source.startsWith("Hızlı"));
+      const kept = (SEMA_DOSYALARI.includes(f) && re.source.includes("quickCounts")) || (["src/lib/staff-requests.ts", "src/lib/personel-istek-metin.ts"].includes(f) && re.source.startsWith("Hızlı"));
       if (re.test(src) && !kept) bad.push(`${f}: ${re.source}`);
     }
   }

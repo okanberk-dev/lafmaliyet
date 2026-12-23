@@ -51,6 +51,8 @@ import { okcReconcile } from "../src/lib/okc-z";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 /** Boşlukları (₺ önündeki bölünmez boşluk dahil) düz boşluğa çevirir */
 const plain = (s: string) => s.replace(/ /g, " ");
 
@@ -458,10 +460,10 @@ test("varsayılan alıcılar ortamdan: ayrıştırılır, yoksa boş", () => {
 });
 
 test("yetki: personel bugünü ve dünü gönderir, silme ve ayarlar yöneticinin; varsayılan alıcılar", () => {
-  const src = readFileSync(join(process.cwd(), "src/server/actions/cash-report.ts"), "utf8");
+  const src = turkceKaynak("src/server/actions/cash-report.ts");
   assert.match(src, /export async function submitCashReport[\s\S]*?requireCan\("kayit\.yaz"(?:, "\w+")?\)[\s\S]*?saveCashReport\(getDb\(\), asActor\(me, opsLevel\(me\.role\)\), data, undefined, \{ beforeWrite/);
   // Yazım yolu ayrı (sunucu eylemi olmayan) modülde: personel kuralı ve sürüm denetimi orada
-  const store = readFileSync(join(process.cwd(), "src/server/cash/report-store.ts"), "utf8");
+  const store = turkceKaynak("src/server/cash/report-store.ts");
   assert.match(store, /export async function saveCashReport[\s\S]*?me\.role !== "admin" && !staffCanReport\(data\.date, now\)/);
   // Arada başkası gönderdiyse üzerine yazılmaz
   assert.match(store, /export function assertRevision[\s\S]*?if \(prev && prev\.revision !== revision\)/);
@@ -471,13 +473,13 @@ test("yetki: personel bugünü ve dünü gönderir, silme ve ayarlar yöneticini
   }
   // Varsayılan alıcılar kodda değil, ortamda (CASH_REPORT_RECIPIENTS): yerel kurulum gerçek kişilere rapor göndermez
   // (ayarlar şube başına: src/lib/branch-settings/groups.ts, kayıt yokken ortamın alıcıları)
-  const data = readFileSync(join(process.cwd(), "src/server/data/cash-reports.ts"), "utf8");
+  const data = turkceKaynak("src/server/data/cash-reports.ts");
   assert.doesNotMatch(data, /[a-z0-9._-]+@[a-z0-9-]+\.[a-z]{2,}/i);
-  const groups = readFileSync(join(process.cwd(), "src/lib/branch-settings/groups.ts"), "utf8");
+  const groups = turkceKaynak("src/lib/branch-settings/groups.ts");
   assert.doesNotMatch(groups, /[a-z0-9._-]+@[a-z0-9-]+\.[a-z]{2,}/i);
   assert.match(groups, /\?\? defaultCashRecipients\(env\)/);
   // Personel alıcı adreslerini görmez (yalnız sayısı gider)
-  const page = readFileSync(join(process.cwd(), "src/app/panel/kasa/page.tsx"), "utf8");
+  const page = turkceKaynak("src/app/panel/kasa/page.tsx");
   assert.match(page, /const mailTo = showForm \? await cashMailTo\(settings, view\.till\) : 0;/);
   // E-posta kapalıysa ya da gönderim kurulmamışsa 0: form "e-posta gider" demez (denetim UI-05)
   assert.match(page, /if \(!settings\.emailEnabled \|\| !isEmailConfigured\(\)\) return 0;\n\s+return \(await cashEmailRecipients\(getDb\(\), settings\.recipients, till\)\)\.length;/);
@@ -845,7 +847,7 @@ test("geç rapor kaynakta: geç kipte kasadan çıkan kartı ve DTO yok; e-posta
 });
 
 test("geç rapor kartı: düzeltirken teslim işareti de görünür (personel 0, yönetici teslim yazınca onaylanabilsin); vazgeçince sıfırlanır", () => {
-  const src = readFileSync(join(process.cwd(), "src/app/panel/onaylar/kasa-cards.tsx"), "utf8");
+  const src = turkceKaynak("src/app/panel/onaylar/kasa-cards.tsx");
   const item = src.slice(src.indexOf("function LateItem"));
   assert.match(item, /\{\(handover \|\| correcting\) && !blocked \? \(\s*<Checkbox/);
   // Düzeltirken etiket personelin eski tutarını yazmaz
@@ -855,7 +857,7 @@ test("geç rapor kartı: düzeltirken teslim işareti de görünür (personel 0,
   assert.match(item, /onCancel=\{\(\) => \{\s*setCorrecting\(false\);\s*setSeen\(false\);\s*\}\}/);
   // İstemci ve sunucu denetimi kalır
   assert.match(item, /if \(\(handover \|\| fields\.handedOver > 0\) && !seen\) return void toast\.error/);
-  const late = readFileSync(join(process.cwd(), "src/server/cash/late.ts"), "utf8");
+  const late = turkceKaynak("src/server/cash/late.ts");
   assert.match(late, /if \(\(requested\.handedOver > 0 \|\| finalFields\.handedOver > 0\) && !input\.handoverSeen\) throw new UserError\(CASH_REQUEST_TEXT\.lateHandover\)/);
 });
 
@@ -925,7 +927,7 @@ test("açılıştan önce AsilPOS gün sonu gelmiş gün kayıttır: ay satırı
   const liste = beklenenGunler(monthDays("2026-12", "2026-12-12", [rapor]), bas, new Set(["2026-12-08"]));
   assert.deepEqual(liste.map((d) => d.date), ["2026-12-11", "2026-12-10", "2026-12-08"]);
   // Sayfa ay satırının AsilPOS günlerini kayıtlı günlere verir
-  assert.match(readFileSync(join(process.cwd(), "src/app/panel/kasa/page.tsx"), "utf8"), /beklenenGunler\([^\n]*monthAsilpos\.map\(\(x\) => x\.date\)/);
+  assert.match(turkceKaynak("src/app/panel/kasa/page.tsx"), /beklenenGunler\([^\n]*monthAsilpos\.map\(\(x\) => x\.date\)/);
   const now = new Date("2026-12-14T12:00:00+03:00");
   const gunler = (kanit?: ReadonlySet<string>) => lateMissingDays(["2026-12-01"], "2026-12-01", [], new Map(), now, bas, kanit).map((d) => d.date);
   assert.deepEqual(gunler(new Set(["2026-12-08"])), ["2026-12-12", "2026-12-11", "2026-12-10", "2026-12-08"]);

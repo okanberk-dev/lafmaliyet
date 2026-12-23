@@ -99,7 +99,8 @@ export function IcgoruKarti({
   const important = items.filter((x) => x.onem === "yuksek").length;
 
   return (
-    <Card className={className}>
+    // Metni henüz yalnız Türkçe (docs/DIL.md): İngilizce sayfada da ekran okuyucu Türkçe okur
+    <Card lang="tr" className={className}>
       <CardHeader
         icon={<Lightbulb />}
         title="İçgörüler"

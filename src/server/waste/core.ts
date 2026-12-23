@@ -21,6 +21,8 @@ import {
   type WasteLock,
 } from "@/lib/waste-requests";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
+import { dilli, ikiDilde, type DilliMetin } from "@/lib/dil/hata";
+import { zayiMetin } from "@/lib/zayi-ekran-metin";
 import { currentPhysicalBranch, staffBranchRefusal } from "@/server/branch-scope";
 import { closedDayRefusal } from "@/server/closed-days";
 import { resolveWasteTarget } from "@/server/data/waste";
@@ -84,7 +86,7 @@ export async function wasteLock(db: Tx, date: string, branchId: string): Promise
  * bakılır: geçiş günü yalnız AsilPOS'un şubesinin kasasınındır, ModPOS'ta kalan şubenin ürün ikramı panele girilir; gün
  * sonu da kaydın şubesininki (branchSwitchDay; denetim 21 Kasım #5)
  */
-async function asilposIkramRefusal(tx: Tx, data: Pick<WasteInput, "date" | "kind" | "productId">, branchId: string, now: Date, where: "zayi" | "onay"): Promise<string | null> {
+async function asilposIkramRefusal(tx: Tx, data: Pick<WasteInput, "date" | "kind" | "productId">, branchId: string, now: Date, where: "zayi" | "onay"): Promise<DilliMetin | null> {
   if (data.kind !== "ikram" || data.productId === null) return null;
   const switchDay = await loadBranchSwitchDay(branchId, tx);
   if (!switchDay || data.date < switchDay) return null;
@@ -93,7 +95,8 @@ async function asilposIkramRefusal(tx: Tx, data: Pick<WasteInput, "date" | "kind
     .from(s.posDayReports)
     .where(and(eq(s.posDayReports.date, data.date), eq(s.posDayReports.branchId, branchId)))
     .limit(1);
-  return productIkramRefusal(data, switchDay, { received: Boolean(day), today: businessDate(now) }, where);
+  const gun = { received: Boolean(day), today: businessDate(now) };
+  return productIkramRefusal(data, switchDay, gun, where) ? ikiDilde((dil) => productIkramRefusal(data, switchDay, gun, where, dil) ?? "") : null;
 }
 
 /** Ürün ikramı AsilPOS gününde reddedilir (AsilPOS'ta işaretlenir) */
@@ -116,7 +119,7 @@ export async function addWaste(
   branch?: string,
 ): Promise<{ id: number; name: string; unit: string; qty: number; repeated: boolean }> {
   const { clientKey = null, ...fields } = data;
-  if (fields.date > businessDate(now)) throw new UserError("İleri bir güne kayıt girilemez");
+  if (fields.date > businessDate(now)) throw new UserError(dilli(zayiMetin, (m) => m.ileriBirGuneKayit));
   // Zayi şube başına (stok gibi): formun şubesine (`branch`; eylem formBranch(…, "waste") ile doğrular). Verilmezse
   // seçili fiziksel şube ("Tümü" ya da online kanal seçiliyken Tuzla; docs/SUBE.md). Kilit, kapalı gün ve AsilPOS reddi de
   // o şubenin
@@ -126,7 +129,7 @@ export async function addWaste(
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`zayi-anahtar:${clientKey}`}))`);
       const [same] = await tx.select().from(s.wasteEntries).where(eq(s.wasteEntries.clientKey, clientKey)).limit(1);
       if (same) {
-        if (same.createdBy !== me.id) throw new UserError("Bu kayıt başka bir hesaptan girilmiş; sayfayı yenileyin");
+        if (same.createdBy !== me.id) throw new UserError(dilli(zayiMetin, (m) => m.buKayitBaskaBir));
         return { id: same.id, name: same.name, unit: same.unit, qty: same.qty, repeated: true };
       }
     }
@@ -165,7 +168,7 @@ async function closeDeleteRequests(tx: Tx, entryId: number, now: Date, exceptId?
 export async function removeWaste(db: DB, me: WasteActor, id: number, now = new Date()): Promise<WasteRow> {
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(s.wasteEntries).where(eq(s.wasteEntries.id, id)).for("update");
-    if (!row) throw new UserError("Kayıt bulunamadı");
+    if (!row) throw new UserError(dilli(zayiMetin, (m) => m.kayitBulunamadi));
     await refuseOtherBranch(me, row);
     // Kilit kaydın kendi şubesinin kasasından (seçili şubeden değil)
     // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
@@ -257,7 +260,7 @@ export async function proposeWasteDelete(
   return db.transaction(async (tx) => {
     // Kayıt kilitlenir (kayıt, sonra istek): aynı anda verilen onay ya da doğrudan silmeyle sıraya girer, silinmiş kayda istek açılmaz
     const [row] = await tx.select().from(s.wasteEntries).where(eq(s.wasteEntries.id, input.id)).for("update");
-    if (!row) throw new UserError("Kayıt bulunamadı");
+    if (!row) throw new UserError(dilli(zayiMetin, (m) => m.kayitBulunamadi));
     await refuseOtherBranch(me, row);
     const mode = staffDeleteMode(row, me, now, await wasteLock(tx, row.date, row.branchId));
     if (mode === "direct") throw new UserError(WASTE_REQUEST_TEXT.deleteDirect);
@@ -323,9 +326,9 @@ export async function reviewWasteRequestCore(
       // İstek geçiş günü seçilmeden ya da gün sonu gelmeden önce açılmış olabilir: ürün ikramı o güne panelden
       // kapalıysa onaylanmaz, reddedilir
       const refusal = await asilposIkramRefusal(tx, p, p.branchId ?? DEFAULT_BRANCH_ID, now, "onay");
-      if (refusal) throw new UserError(`${refusal} İsteği reddedin.`);
+      if (refusal) throw new UserError(ikiDilde((dil) => zayiMetin(dil).istegiReddedin(refusal[dil])));
       const target = await resolveWasteTarget(tx, p, { requireActive: false }).catch(() => null);
-      if (!target || target.name !== p.name || target.unit !== p.unit) throw new UserError("Kalem silinmiş ya da adı değişmiş; isteği reddedin");
+      if (!target || target.name !== p.name || target.unit !== p.unit) throw new UserError(dilli(zayiMetin, (m) => m.kalemSilinmisYaDa));
       const [entry] = await tx
         .insert(s.wasteEntries)
         .values({

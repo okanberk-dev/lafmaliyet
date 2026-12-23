@@ -16,7 +16,6 @@
 // Çalıştırma: npx tsx --test tests/is-turu-ekranlari.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -42,8 +41,9 @@ import {
   varsayilanSubeyeOrtukBaglanir,
 } from "../src/lib/sube-tipi";
 
-const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 const ROLES = ["admin", "manager", "staff"] as const;
 
@@ -365,7 +365,7 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
   }
   // Bugün'ün satırları tipe göre süzülür (sayım, Paraşüt bağlantısı, fiyatsız hammadde); KP-56'dan beri aynı süzgeç para
   // birimine de bakar (yabancı para birimli mağazada Bugün parasız: tests/ekran-para.test.ts)
-  assert.match(read("src/app/panel/bugun/page.tsx"), /const tasks = acik\(acikIsler\(dayTasks\(data\.facts, bicim\), tip, para\)\);/);
+  assert.match(read("src/app/panel/bugun/page.tsx"), /const tasks = acik\(acikIsler\(dayTasks\(data\.facts, dilde\(bicim\.birim\)\), tip, para\)\);/);
   assert.match(read("src/app/panel/bugun/logic.ts"), /return tasks\.filter\(\(t\) => !t\.href \|\| \(ekranTipteAcik\(t\.href, tip\) && ekranParadaAcik\(t\.href, para, tip\)\)\);/);
   // Kenar çubuğu tipi kapsamdan alır ve ağaca, palete ve alt menüye verir
   const sidebar = read("src/components/panel/sidebar.tsx");

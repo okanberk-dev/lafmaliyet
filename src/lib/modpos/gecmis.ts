@@ -1,4 +1,6 @@
 import { dayMonthYearTR } from "@/lib/asilpos/switch";
+import type { Dil } from "@/lib/dil";
+import { kasaRaporuMetin } from "@/lib/kasa-raporu-metin";
 import { dayMonthTR, todayTR } from "@/lib/reminders";
 
 /**
@@ -7,22 +9,23 @@ import { dayMonthTR, todayTR } from "@/lib/reminders";
  */
 
 /** Günün yazısı: bu yılsa "2 Kasım", değilse "2 Kasım 2025" */
-export function modposDayText(day: string, now: Date): string {
-  return day.slice(0, 4) === todayTR(now).slice(0, 4) ? dayMonthTR(day) : dayMonthYearTR(day);
+export function modposDayText(day: string, now: Date, dil: Dil = "tr"): string {
+  return day.slice(0, 4) === todayTR(now).slice(0, 4) ? dayMonthTR(day, dil) : dayMonthYearTR(day, dil);
 }
 
 /** "bugün 08:02", "dün 23:10", "2 Kasım 08:02" (TR) */
-export function timeText(iso: string, now: Date): string {
+export function timeText(iso: string, now: Date, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil).gecmis;
   const t = new Date(iso);
   // Bozuk saklanmış an sayfayı düşürmesin
-  if (Number.isNaN(t.getTime())) return "bilinmeyen bir anda";
+  if (Number.isNaN(t.getTime())) return m.bilinmeyenAn;
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(t);
   const hm = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(t);
   const today = todayTR(now);
-  if (day === today) return `bugün ${hm}`;
+  if (day === today) return m.bugun(hm);
   const y = new Date(Date.parse(`${today}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  if (day === y) return `dün ${hm}`;
-  return `${modposDayText(day, now)} ${hm}`;
+  if (day === y) return m.dun(hm);
+  return `${modposDayText(day, now, dil)} ${hm}`;
 }
 
 /**

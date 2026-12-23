@@ -10,8 +10,11 @@
  *   kalem kendiliğinden "azaldı" olurdu).
  * - Personel (K9) yalnız malzemenin adını ve durumu görür; miktar, asgari seviye ve TL yöneticide.
  */
-import { num } from "@/lib/format";
 
+import type { Dil } from "../dil";
+import { miktarBirimi } from "../dil/birim";
+import { ortakBicim } from "../dil/ortak-bicim";
+import { odemeKartiMetin } from "../odeme-karti-metin";
 import type { OnHandLine } from "./eldeki";
 import type { StockLedgerKip } from "./mal-girisi";
 
@@ -19,7 +22,7 @@ const EPS = 1e-9;
 
 export type LedgerAlertStatus = "bitti" | "azaldi" | "yeterli";
 
-export const LEDGER_ALERT_LABEL: Record<Exclude<LedgerAlertStatus, "yeterli">, string> = { bitti: "Bitti", azaldi: "Azaldı" };
+export const LEDGER_ALERT_LABEL: Record<Exclude<LedgerAlertStatus, "yeterli">, string> = { bitti: odemeKartiMetin.tr.bitti, azaldi: odemeKartiMetin.tr.azaldi };
 
 /** Satırın durumu: eldeki ≤ 0 bitti; eldeki ≤ asgari azaldı; asgari yoksa ya da üstündeyse yeterli */
 export function ledgerAlertStatus(qty: number, threshold: number | null | undefined): LedgerAlertStatus {
@@ -48,6 +51,7 @@ export function ledgerAlerts(
   lines: readonly Pick<OnHandLine, "ingredientId" | "name" | "qty" | "factor" | "countUnit" | "moves" | "recount" | "openingCountQty">[],
   thresholds: ReadonlyMap<number, number>,
   kip: StockLedgerKip,
+  dil: Dil = "tr",
 ): LedgerAlert[] {
   const out: (LedgerAlert & { ratio: number })[] = [];
   for (const l of lines) {
@@ -58,7 +62,7 @@ export function ledgerAlerts(
     // Bitti uyarısı asgari seviyesi girilmiş ya da dönemde girişi olan kalemde: hiç kullanılmayan, sıfır sayılmış kalem gürültü olmasın
     if (status === "bitti" && threshold === null && !hasEntry(l) && !(l.openingCountQty > EPS)) continue;
     if (kip === "faturasiz" && !hasEntry(l) && !(threshold !== null && l.openingCountQty * l.factor > threshold + EPS)) continue;
-    const unit = (own: number) => `${num(own / l.factor, l.factor >= 1000 ? 2 : 1)} ${l.countUnit}`;
+    const unit = (own: number) => miktarBirimi(ortakBicim(dil).num(own / l.factor, l.factor >= 1000 ? 2 : 1), l.countUnit, dil);
     out.push({
       ingredientId: l.ingredientId,
       name: l.name,
@@ -74,7 +78,8 @@ export function ledgerAlerts(
 }
 
 /** Kartın satır metni: yöneticiye "1,2 KG · asgari 2 KG"; personele yalnız durum (K9) */
-export function ledgerAlertText(a: LedgerAlert, amounts: boolean): string {
-  if (!amounts) return LEDGER_ALERT_LABEL[a.status];
-  return `${LEDGER_ALERT_LABEL[a.status]} · ${a.qtyText}${a.thresholdText ? ` · asgari ${a.thresholdText}` : ""}`;
+export function ledgerAlertText(a: LedgerAlert, amounts: boolean, dil: Dil = "tr"): string {
+  const m = odemeKartiMetin(dil);
+  if (!amounts) return m[a.status];
+  return `${m[a.status]} · ${a.qtyText}${a.thresholdText ? m.asgari(a.thresholdText) : ""}`;
 }

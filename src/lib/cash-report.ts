@@ -3,6 +3,7 @@ import { DEFAULT_BRANCH_ID } from "./branches";
 import { CASH_OUT_LINES_SHOWN, cashOutShortLine, type CashOutLine } from "./cash-outs";
 import { dayRevenue } from "./cash-revenue";
 import { MARKA_ADI, type EpostaMarkasi } from "./eposta-marka";
+import type { Dil } from "./dil";
 import type { ParaBicimi } from "./format";
 import { moreLess, okcFromDevice, okcHasFigures, okcReconcile, sameVat, type OkcReconcileLine, type OkcReportFields, type OkcVatLine } from "./okc-z";
 import { asilposDiffsLine, type AsilposDiff } from "./asilpos/diffs";
@@ -13,6 +14,8 @@ import { photoDiffText, type PhotoDiff } from "./photo-read/kasa";
 import { addDays, dayMonthTR, daysBetween, longDateTR, todayTR } from "./reminders";
 import { handedOverLine } from "./teslim";
 import { kurus } from "./money";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
+import { onayKasaEkMetin } from "./onaylar-kasa-ek-metin";
 
 /**
  * Gün sonu kasa raporu (saf; testli: tests/kasa-raporu.test.ts). Personel her akşam ModPOS'un Z raporuna ve kasaya
@@ -113,9 +116,10 @@ export function diffKind(diff: number): DiffKind {
 }
 
 /** "120 ₺ eksik", "30 ₺ fazla", "Kasa tutuyor" */
-export function diffText(diff: number, para: ParaBicimi): string {
+export function diffText(diff: number, para: ParaBicimi, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
   const k = diffKind(diff);
-  return k === "even" ? "Kasa tutuyor" : `${para.money(Math.abs(diff))} ${k === "short" ? "eksik" : "fazla"}`;
+  return k === "even" ? m.cashReport.kasaTutuyor : `${para.money(Math.abs(diff))} ${k === "short" ? m.cashReport.eksik : m.cashReport.fazla}`;
 }
 
 export interface CashResult {
@@ -265,8 +269,9 @@ export function carryCheck(date: string, openingCash: number, prev: { date: stri
 }
 
 /** "120 ₺ az", "30 ₺ fazla" (açılış devre göre) */
-export function carryDiffText(c: Pick<CarryCheck, "diff">, para: ParaBicimi): string {
-  return `${para.money(Math.abs(c.diff))} ${c.diff < 0 ? "az" : "fazla"}`;
+export function carryDiffText(c: Pick<CarryCheck, "diff">, para: ParaBicimi, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
+  return `${para.money(Math.abs(c.diff))} ${c.diff < 0 ? m.cashReport.az : m.cashReport.fazla}`;
 }
 
 /**
@@ -331,37 +336,41 @@ export type CashRevisionData = CashReportFields & { cashDiff: number; countedByN
 type ChangeKey = Exclude<keyof CashRevisionData, "date" | "cashDiff">;
 
 /** Değişiklik listesindeki adlar ve sıra: önce kasa (nakit), sonra ModPOS Z raporu, yazarkasa (banka POS) Z'si, kart ve notlar */
-export const CHANGE_LABELS: Record<ChangeKey, string> = {
-  openingCash: "Açılış",
-  cash: "Nakit satış",
-  cashIn: "Gün içinde giren",
-  cashOut: "Gün içinde çıkan",
-  countedCash: "Sayılan nakit",
-  handedOver: "Teslim edilen",
-  zTotal: "Toplam satış",
-  card: "Kart",
-  mealCard: "Yemek kartı",
-  online: "Online",
-  other: "Diğer",
-  mobileMoney: "Mobil para",
-  discounts: "İndirim",
-  offRevenue: "Ödenmez / ikram",
-  okcTotal: "Yazarkasa toplam",
-  okcCash: "Yazarkasa nakit",
-  okcCard: "Yazarkasa kart",
-  okcMealCard: "Yazarkasa yemek kartı",
-  okcOther: "Yazarkasa diğer",
-  okcVatTotal: "Yazarkasa KDV",
-  okcVat: "KDV dökümü",
-  bankPos: "Banka gün sonu",
-  zNo: "Z no",
-  receipts: "Fiş sayısı",
-  okcZNo: "Yazarkasa Z no",
-  okcReceipts: "Yazarkasa fiş sayısı",
-  cashOutNote: "Neye çıktı",
-  note: "Not",
-  countedByName: "Sayan",
+export const changeLabels = (dil: Dil = "tr"): Record<ChangeKey, string> => {
+  const m = kasaRaporuMetin(dil);
+  return {
+    openingCash: m.cashReport.acilis,
+    cash: m.cashReport.nakitSatis,
+    cashIn: m.cashReport.gunIcindeGiren,
+    cashOut: m.cashReport.gunIcindeCikan,
+    countedCash: m.cashReport.sayilanNakit,
+    handedOver: m.cashReport.teslimEdilen,
+    zTotal: m.cashReport.toplamSatis,
+    card: m.cashReport.kart,
+    mealCard: m.cashReport.yemekKarti,
+    online: "Online",
+    other: m.cashReport.diger,
+    mobileMoney: m.cashReport.mobilPara,
+    discounts: m.cashReport.indirim,
+    offRevenue: m.cashReport.odenmezIkram,
+    okcTotal: m.cashReport.yazarkasaToplam,
+    okcCash: m.cashReport.yazarkasaNakit,
+    okcCard: m.cashReport.yazarkasaKart,
+    okcMealCard: m.cashReport.yazarkasaYemekKarti,
+    okcOther: m.cashReport.yazarkasaDiger,
+    okcVatTotal: m.cashReport.yazarkasaKdv,
+    okcVat: m.cashReport.kdvDokumu,
+    bankPos: m.cashReport.bankaGunSonu,
+    zNo: "Z no",
+    receipts: m.cashReport.fisSayisi,
+    okcZNo: m.cashReport.yazarkasaZNo,
+    okcReceipts: m.cashReport.yazarkasaFisSayisi,
+    cashOutNote: m.cashReport.neyeCikti,
+    note: m.cashReport.not,
+    countedByName: m.cashReport.sayan,
+  };
 };
+export const CHANGE_LABELS = changeLabels();
 
 /**
  * Kasadaki nakdi değiştiren alanlar ve kasayı sayan: bunlar iş günü kapandıktan sonra değişirse yönetici uyarılır,
@@ -396,13 +405,13 @@ const valueOf = (d: Partial<CashRevisionData>, k: ChangeKey) => (k === "cashIn" 
  * İki sürüm arasındaki değişiklikler. Tutarlar 0,005 hassasiyetle, boş "—"; metin alanı (not, neye çıktı) içeriği
  * yazılmadan "Not değişti". Değişiklik yoksa boş liste.
  */
-export function revisionChanges(before: Partial<CashRevisionData>, after: Partial<CashRevisionData>, para: ParaBicimi): FieldChange[] {
+export function revisionChanges(before: Partial<CashRevisionData>, after: Partial<CashRevisionData>, para: ParaBicimi, dil: Dil = "tr"): FieldChange[] {
   const out: FieldChange[] = [];
-  for (const key of Object.keys(CHANGE_LABELS) as ChangeKey[]) {
+  for (const key of Object.keys(changeLabels(dil)) as ChangeKey[]) {
     const quiet = QUIET_FIELDS.includes(key);
     if (key === "okcVat") {
       // Döküm sıralı ve kuruşa yuvarlı karşılaştırılır: aynı döküm farklı sırada değişmemiştir, boş ve [] eşit
-      if (!sameVat(before.okcVat, after.okcVat)) out.push({ key, label: CHANGE_LABELS[key], from: "", to: "", sensitive: false });
+      if (!sameVat(before.okcVat, after.okcVat)) out.push({ key, label: changeLabels(dil)[key], from: "", to: "", sensitive: false });
       continue;
     }
     const a = valueOf(before, key) as string | number | null;
@@ -413,20 +422,21 @@ export function revisionChanges(before: Partial<CashRevisionData>, after: Partia
       : (a === null && b === null) || (a !== null && b !== null && Math.abs(Number(a) - Number(b)) < 0.005);
     if (same) continue;
     const shown = (v: string | number | null) => (v === null || v === "" ? "—" : PLAIN_FIELDS.includes(key) ? String(v) : para.money(Number(v)));
-    out.push({ key, label: CHANGE_LABELS[key], from: quiet ? "" : shown(a), to: quiet ? "" : shown(b), sensitive: SENSITIVE.includes(key) });
+    out.push({ key, label: changeLabels(dil)[key], from: quiet ? "" : shown(a), to: quiet ? "" : shown(b), sensitive: SENSITIVE.includes(key) });
   }
   return out;
 }
 
 /** "Sayılan nakit: 2.880 ₺ → 2.980 ₺", metin alanında ve KDV dökümünde "Not değişti" (`colon: false`: iki noktasız, satır içi) */
-export function changeLine(c: FieldChange, colon = true): string {
-  if (QUIET_FIELDS.includes(c.key)) return `${c.label} değişti`;
+export function changeLine(c: FieldChange, colon = true, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
+  if (QUIET_FIELDS.includes(c.key)) return m.cashReport.degisti(c.label);
   return `${c.label}${colon ? ":" : ""} ${c.from} → ${c.to}`;
 }
 
 /** "Sayılan nakit 2.880 ₺ → 2.980 ₺; Not değişti" */
-export function changesText(changes: FieldChange[]): string {
-  return changes.map((c) => changeLine(c, false)).join("; ");
+export function changesText(changes: FieldChange[], dil: Dil = "tr"): string {
+  return changes.map((c) => changeLine(c, false, dil)).join("; ");
 }
 
 /** İş günü kapandıktan sonra (ertesi gün 05:00'ten sonra) yapılan gönderim */
@@ -488,20 +498,21 @@ const zNumber = (z: string | null | undefined): number | null => {
 /**
  * Z no sırası (yöneticinin geç rapor kartı): önceki halkanın Z no'su bu rapordan küçük, sonrakininki büyük olmalı.
  * `ok`: null yargı yok (Z no sayı değil ya da sayılı komşu yok), false sıra tutmuyor. Metin: "Z no 1204 · önceki 1203
- * (13 Ekim) · sonraki 1206 (15 Ekim, onay bekliyor)" ya da "Z no sırası tutmuyor: …".
+ * (13 Ekim) · sonraki 1206 (15 Ekim, onay bekliyor)" ya da "Z no sırası tutmuyor: …". `dil`: kartı okuyanın dili.
  */
-export function zNoOrder(prev: ZLink | null, zNo: string | null, next: ZLink | null): { ok: boolean | null; text: string } {
+export function zNoOrder(prev: ZLink | null, zNo: string | null, next: ZLink | null, dil: Dil = "tr"): { ok: boolean | null; text: string } {
+  const m = onayKasaEkMetin(dil);
   const n = zNumber(zNo);
-  const label = (l: ZLink) => `${l.zNo?.trim() || "Z no yok"} (${dayMonthTR(l.date)}${l.pending ? ", onay bekliyor" : ""})`;
-  const parts = [prev ? `önceki ${label(prev)}` : null, next ? `sonraki ${label(next)}` : null].filter((x): x is string => Boolean(x));
-  if (n === null) return { ok: null, text: [`Z no ${zNo?.trim() || "yok"}`, ...parts].join(" · ") };
+  const parca = (l: ZLink) => [l.zNo?.trim() || m.zYok, `${dayMonthTR(l.date, dil)}${l.pending ? m.zBekliyor : ""}`] as const;
+  const parts = [prev ? m.zOnceki(...parca(prev)) : null, next ? m.zSonraki(...parca(next)) : null].filter((x): x is string => Boolean(x));
+  if (n === null) return { ok: null, text: [zNo?.trim() ? m.zNo(zNo.trim()) : m.zYokBas, ...parts].join(" · ") };
   const p = zNumber(prev?.zNo);
   const q = zNumber(next?.zNo);
-  const bad = [p !== null && p >= n ? `önceki ${label(prev!)} bu rapordan büyük ya da eşit` : null, q !== null && q <= n ? `sonraki ${label(next!)} bu rapordan küçük ya da eşit` : null].filter(
+  const bad = [p !== null && p >= n ? `${m.zOnceki(...parca(prev!))} ${m.raporBuyuk}` : null, q !== null && q <= n ? `${m.zSonraki(...parca(next!))} ${m.raporKucuk}` : null].filter(
     (x): x is string => Boolean(x),
   );
-  if (bad.length) return { ok: false, text: `Z no sırası tutmuyor: ${bad.join("; ")} (bu rapor ${zNo!.trim()})` };
-  return { ok: p === null && q === null ? null : true, text: [`Z no ${zNo!.trim()}`, ...parts].join(" · ") };
+  if (bad.length) return { ok: false, text: m.zSirasiTutmuyor(bad.join("; "), zNo!.trim()) };
+  return { ok: p === null && q === null ? null : true, text: [m.zNo(zNo!.trim()), ...parts].join(" · ") };
 }
 
 /**
@@ -622,6 +633,7 @@ export function historyOf(
   revisions: CashRevisionRow[],
   para: ParaBicimi,
   proposedBy?: ReadonlyMap<number, string>,
+  dil: Dil = "tr",
 ): { entries: RevisionEntry[]; first: { at: string; by: string | null } } {
   const snaps = [...revisions].filter((r) => r.revision < report.revision).sort((a, b) => a.revision - b.revision);
   const versions = [
@@ -631,7 +643,7 @@ export function historyOf(
   const entries: RevisionEntry[] = [];
   for (let i = 1; i < versions.length; i++) {
     const v = versions[i];
-    const changes = revisionChanges(versions[i - 1].data, v.data, para);
+    const changes = revisionChanges(versions[i - 1].data, v.data, para, dil);
     entries.push({
       revision: v.revision,
       at: v.at,
@@ -657,20 +669,21 @@ export function integrityOf(
   next: { date: string; openingCash: number } | null,
   revisions: CashRevisionRow[],
   para: ParaBicimi,
+  dil: Dil = "tr",
 ): CashReportIntegrity {
   return {
     countedBy: r.countedByName,
     carry: carryCheck(r.date, r.openingCash, prev),
     next: next ? carryCheck(next.date, next.openingCash, { date: r.date, amount: kurus(r.countedCash - r.handedOver) }) : null,
-    changes: lastRevision(r, revisions, para)?.changes ?? null,
+    changes: lastRevision(r, revisions, para, dil)?.changes ?? null,
   };
 }
 
 /** Gönderim anı, Türkiye saatiyle: "22 Ekim 10:05" */
-export function stampTR(iso: string): string {
+export function stampTR(iso: string, dil: Dil = "tr"): string {
   const d = new Date(iso);
   const time = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(d);
-  return `${dayMonthTR(todayTR(d))} ${time}`;
+  return `${dayMonthTR(todayTR(d), dil)} ${time}`;
 }
 
 /** Son düzeltme (şimdiki sürüm ile bir önceki kopya): e-posta ve WhatsApp'taki "Değişen:" satırı */
@@ -678,10 +691,11 @@ export function lastRevision(
   report: CashReportFields & { revision: number; cashDiff: number; countedByName: string | null; submittedByName: string; updatedAt: string },
   revisions: CashRevisionRow[],
   para: ParaBicimi,
+  dil: Dil = "tr",
 ): { changes: FieldChange[]; late: boolean } | null {
   const prev = revisions.find((r) => r.revision === report.revision - 1);
   if (!prev) return null;
-  const changes = revisionChanges(withCounter(prev.data, prev.submittedByName), revisionDataOf(report), para);
+  const changes = revisionChanges(withCounter(prev.data, prev.submittedByName), revisionDataOf(report), para, dil);
   return { changes, late: isLateEdit(report.date, new Date(report.updatedAt)) && changes.some((c) => c.sensitive) };
 }
 
@@ -725,24 +739,29 @@ export function whatsappLink(text: string, phone?: string | null): string {
   return `https://wa.me/${p ?? ""}?text=${encodeURIComponent(text)}`;
 }
 
-const PAYMENTS: { key: "cash" | "card" | "mealCard" | "online" | "other"; label: string }[] = [
-  { key: "cash", label: "Nakit" },
-  { key: "card", label: "Kredi / banka kartı" },
-  { key: "mealCard", label: "Yemek kartı" },
-  { key: "online", label: "Online" },
-  { key: "other", label: "Diğer" },
+const PAYMENTS = (m: typeof kasaRaporuMetin.tr): { key: "cash" | "card" | "mealCard" | "online" | "other"; label: string }[] => [
+  { key: "cash", label: m.cashReport.nakit },
+  { key: "card", label: m.cashReport.krediBankaKarti },
+  { key: "mealCard", label: m.cashReport.yemekKarti },
+  { key: "online", label: m.cashReport.online },
+  { key: "other", label: m.cashReport.diger },
 ];
 
 /** Raporun "Mobil para" satırının adı (ekran, e-posta, metin); formdaki alan "Mobil para (M-Pesa)" */
-export const MOBILE_MONEY_LABEL = "Mobil para";
+export const mobileMoneyLabel = (dil: Dil = "tr") => kasaRaporuMetin(dil).cashReport.mobilPara;
+export const MOBILE_MONEY_LABEL = mobileMoneyLabel();
 
 /** Mobil paranın formdaki ve sunucudaki kuralları (docs/KASA-RAPORU.md › Mobil para) */
-export const MOBILE_MONEY_TEXT = {
-  /** Diğer'in içindeki pay Diğer'i aşamaz */
-  over: "Mobil para, Diğer'den büyük olamaz: M-Pesa ile alınan tutar Diğer'in içindedir, Diğer'e de yazın",
-  /** Özelliği kapalı şubeden gelen dolu değer */
-  off: "Bu şubede mobil para (M-Pesa) kullanılmıyor",
-} as const;
+export const mobileMoneyText = (dil: Dil = "tr") => {
+  const m = kasaRaporuMetin(dil);
+  return {
+    /** Diğer'in içindeki pay Diğer'i aşamaz */
+    over: m.cashReport.mobilParaDigerBuyuk,
+    /** Özelliği kapalı şubeden gelen dolu değer */
+    off: m.cashReport.buSubedeMobilPara,
+  } as const;
+};
+export const MOBILE_MONEY_TEXT = mobileMoneyText();
 
 /** Raporun mobil parası: yoksa, boşsa ya da 0'sa 0 (anahtarı olmayan eski kopya ve Türkiye raporu dahil) */
 export function mobileMoneyOf(f: Pick<CashReportFields, "mobileMoney">): number {
@@ -750,8 +769,8 @@ export function mobileMoneyOf(f: Pick<CashReportFields, "mobileMoney">): number 
 }
 
 /** Mobil paranın hatası: Diğer'den büyükse (0 ≤ mobil ≤ Diğer; boş ve 0 her zaman geçer); yoksa null */
-export function mobileMoneyError(f: Pick<CashReportFields, "other" | "mobileMoney">): string | null {
-  return mobileMoneyOf(f) - f.other >= 0.005 ? MOBILE_MONEY_TEXT.over : null;
+export function mobileMoneyError(f: Pick<CashReportFields, "other" | "mobileMoney">, dil: Dil = "tr"): string | null {
+  return mobileMoneyOf(f) - f.other >= 0.005 ? mobileMoneyText(dil).over : null;
 }
 
 /**
@@ -760,12 +779,13 @@ export function mobileMoneyError(f: Pick<CashReportFields, "other" | "mobileMone
  * Kayıtlı mobil para Diğer'i aşıyorsa (yazım kuralı engeller; Diğer'i sonradan düşüren bir yol kalırsa, ör. AsilPOS'un
  * otomatik güncellemesi Diğer'i düşürüp elle düzeltilen mobil parayı korursa, P12) satır Diğer kadar gösterilir: Diğer eksiye düşmez
  */
-export function paymentLines(f: CashReportFields): { label: string; amount: number }[] {
+export function paymentLines(f: CashReportFields, dil: Dil = "tr"): { label: string; amount: number }[] {
+  const m = kasaRaporuMetin(dil);
   const mobile = Math.min(mobileMoneyOf(f), Math.max(f.other, 0));
-  const amountOf = (k: (typeof PAYMENTS)[number]["key"]) => (k === "other" && mobile ? kurus(f.other - mobile) : f[k]);
-  return PAYMENTS.flatMap((p) => {
+  const amountOf = (k: ReturnType<typeof PAYMENTS>[number]["key"]) => (k === "other" && mobile ? kurus(f.other - mobile) : f[k]);
+  return PAYMENTS(m).flatMap((p) => {
     const line = p.key === "cash" || p.key === "card" || amountOf(p.key) !== 0 ? [{ label: p.label, amount: amountOf(p.key) }] : [];
-    return p.key === "other" && mobile ? [{ label: MOBILE_MONEY_LABEL, amount: mobile }, ...line] : line;
+    return p.key === "other" && mobile ? [{ label: mobileMoneyLabel(dil), amount: mobile }, ...line] : line;
   });
 }
 
@@ -835,13 +855,15 @@ export function withCardExtra<T extends object>(
  * Kart bölümünde düşülen AsilPOS kartla bahşiş + cari tahsilatı (G11): kayıtlı görünümün ve e-postanın satır adı. Banka
  * POS ile kart arasındaki farkın neden "yok" olduğunu söyler; tutarı yöneticiye yazılır, personele "düşüldü"
  */
-export const CARD_EXTRA_LABEL = "− AsilPOS kartla bahşiş + cari tahsilatı";
+export const cardExtraLabel = (dil: Dil = "tr") => kasaRaporuMetin(dil).cashReport.asilposKartlaBahsisCari;
+export const CARD_EXTRA_LABEL = cardExtraLabel();
 
 /**
  * Kart bölümünde AsilPOS'un kartından düşülen yazarkasadan geçmeyen kart (Faz 2): kayıtlı görünümün ve e-postanın satır
  * adı. AsilPOS kartı − bu = yazarkasanın ya da banka gün sonunun beklenen kartı; tutarı yöneticiye, personele "düşüldü"
  */
-export const OFF_DEVICE_CARD_LABEL = "− Yazarkasadan geçmeyen kart";
+export const offDeviceCardLabel = (dil: Dil = "tr") => kasaRaporuMetin(dil).cashReport.yazarkasadanGecmeyenKart;
+export const OFF_DEVICE_CARD_LABEL = offDeviceCardLabel();
 
 /**
  * WhatsApp ve e-posta metninin kart satırının eki: " (bahşiş / cari tahsilatı düşüldü)", " (yazarkasadan geçmeyen kart
@@ -859,8 +881,9 @@ export function cardExtraSuffix(extra: number | null | undefined, audience: Cash
 }
 
 /** Z bölümünün adı: "ModPOS Z raporu", AsilPOS günlerinde "AsilPOS gün sonu (Z)" */
-export function zSectionTitle(kasa: CashReportExtras["kasa"]): string {
-  return kasa === "AsilPOS" ? "AsilPOS gün sonu (Z)" : "Eski kasa Z raporu";
+export function zSectionTitle(kasa: CashReportExtras["kasa"], dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
+  return kasa === "AsilPOS" ? m.cashReport.asilposGunSonuZ : m.cashReport.eskiKasaZRaporu;
 }
 
 /**
@@ -923,8 +946,9 @@ export function carryWarning(c: CarryCheck, para: ParaBicimi): string {
 }
 
 /** "22 Ekim açılışı (1.200 ₺) bu devirle tutmuyor" */
-export function nextWarning(c: CarryCheck, para: ParaBicimi): string {
-  return `${dayMonthTR(c.date)} açılışı (${para.money(c.opening)}) bu devirle tutmuyor`;
+export function nextWarning(c: CarryCheck, para: ParaBicimi, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
+  return m.cashReport.acilisiBuDevirleTutmuyor(dayMonthTR(c.date, dil), para.money(c.opening));
 }
 
 /** Başlıktaki kişi: "Mehmet", sayan başkaysa "Mehmet · sayan Ayşe" */
@@ -1059,20 +1083,25 @@ export function whatsappText(
  * Ödemelerin toplamı neye göre ölçülüyor: ödenmez Z toplamının içindeyse ciroya, değilse Z toplamına ("… cirodan 120 ₺
  * eksik" / "… Z toplamından 120 ₺ eksik")
  */
-export function revenueWord(c: Pick<CashResult, "offInZTotal">): string {
-  return c.offInZTotal ? "cirodan" : "Z toplamından";
+export function revenueWord(c: Pick<CashResult, "offInZTotal">, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
+  return c.offInZTotal ? m.cashReport.cirodan : m.cashReport.zToplamindan;
 }
 
 /**
  * Fişsiz çıkışın yöneticiye satırı (Kontrol listesi, e-posta): "Fişsiz çıkış: 500 ₺ (kasadan çıkan satırlarından fazla)".
  * Rozet ve özet kısa adı (`unreceiptedLabel`) kullanır
  */
-export function unreceiptedText(amount: number, para: ParaBicimi): string {
-  return `${unreceiptedLabel(amount, para)} (kasadan çıkan satırlarından fazla)`;
+export function unreceiptedText(amount: number, para: ParaBicimi, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
+  return m.cashReport.kasadanCikanSatirlarindanFazla(unreceiptedLabel(amount, para, dil));
 }
 
 /** Fişsiz çıkışın kısa adı: ay listesinin rozeti ve tek gün görünümünün özeti */
-export const unreceiptedLabel = (amount: number, para: ParaBicimi) => `Fişsiz çıkış: ${para.money(amount)}`;
+export const unreceiptedLabel = (amount: number, para: ParaBicimi, dil: Dil = "tr") => {
+  const m = kasaRaporuMetin(dil);
+  return m.cashReport.fissizCikis(para.money(amount));
+};
 
 /**
  * Rapor metninin bölümünün anahtarı, WhatsApp metnindeki sırayla: başlık (rapor numarası, tarih ve kişi, Z no, fotoğraf,

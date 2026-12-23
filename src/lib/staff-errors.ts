@@ -1,4 +1,6 @@
 import type { Role } from "./constants";
+import type { Dil } from "./dil";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
 
 /**
  * Personele giden hata metinleri (denetim E-64, D-08): kurulum ayrıntısı (anahtar adı, imza, sitenin sürümü, Resend
@@ -27,17 +29,19 @@ export function siteErrorFor(role: Role, error: string | null | undefined): stri
 }
 
 /** Kasa raporunun e-postası gitmedi: personelin gördüğü tam cümle (Resend anahtarı ve alıcı ayrıntısı yöneticide) */
-export const STAFF_EMAIL_ERROR = "E-posta gitmedi; yöneticiye haber verin. Raporu WhatsApp ile gönderebilirsiniz.";
+export const staffEmailError = (dil: Dil = "tr") => kasaRaporuMetin(dil).staffErrors.ePostaGitmediYoneticiye;
+export const STAFF_EMAIL_ERROR = staffEmailError();
 
 /** Kasa e-postasının hata metni okuyana göre: yöneticiye olduğu gibi, personele sabit metin; hata yoksa null */
-export function emailErrorFor(role: Role, error: string | null | undefined): string | null {
+export function emailErrorFor(role: Role, error: string | null | undefined, dil: Dil = "tr"): string | null {
   if (!error) return null;
   // yönetici-kapsamı: muaf yalnız hata metninin ayrıntısı
-  return role === "admin" ? error : STAFF_EMAIL_ERROR;
+  return role === "admin" ? error : staffEmailError(dil);
 }
 
 /** Kayıtlı raporun e-posta satırı: "E-posta gitmedi: …"; personelin metni zaten tam cümle */
-export function emailFailedLine(error: string | null | undefined): string {
-  if (error === STAFF_EMAIL_ERROR) return error;
-  return `E-posta gitmedi: ${error ?? "bilinmeyen hata"}`;
+export function emailFailedLine(error: string | null | undefined, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
+  if (error === STAFF_EMAIL_ERROR || error === staffEmailError(dil)) return staffEmailError(dil);
+  return m.staffErrors.ePostaGitmedi(error ?? m.staffErrors.bilinmeyenHata);
 }

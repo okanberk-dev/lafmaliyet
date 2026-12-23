@@ -154,7 +154,7 @@ test("/api/mcp: IP sınırı anahtar doğrulandıktan sonra ve yalnız hatalı a
 test("her uç önce açık mı diye bakar (önizleme ve MCP_DISABLED → 404)", () => {
   for (const f of ROUTES) {
     const src = read(f);
-    const handlers = [...src.matchAll(/export async function (GET|POST|OPTIONS)\([^)]*\) \{\n([\s\S]*?)\n\}/g)];
+    const handlers = [...src.matchAll(/export (?:const \w+ = kapsamliRota\()?async function (GET|POST|OPTIONS)\([^)]*\) \{\n([\s\S]*?)\n\}/g)];
     assert.ok(handlers.length > 0, f);
     for (const h of handlers) {
       const lines = h[2]

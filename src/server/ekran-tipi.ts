@@ -1,10 +1,12 @@
 import "server-only";
 
-import { screenFeatureOn } from "@/components/panel/nav";
+import { navAdi, screenFeatureOn } from "@/components/panel/nav";
 import { branchFeatures, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { type BranchRow, type BranchScope, tillBranches } from "@/lib/branches";
-import { ekranParadaAcik, paraKapaliHatasiMetni } from "@/lib/ekran-para";
-import { ekranTipteAcik, type SubeTipi, tipliEkran } from "@/lib/sube-tipi";
+import { type DilliMetin, ikiDilde } from "@/lib/dil/hata";
+import { ekranParadaAcik, ekranParaKaydi, paraKapaliHatasiMetni } from "@/lib/ekran-para";
+import { kararHata } from "@/lib/karar-hata-metin";
+import { ekranTipteAcik, type SubeTipi, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 
 import { currentBranchScope } from "./branch-scope";
 import { listBranches } from "./branches";
@@ -64,14 +66,20 @@ export async function paraKapaliHatasi(href: string, branchId?: string | null): 
   return ekranParadaAcik(href, await paraBirimiOf(branchId), await tipOf(branchId)) ? null : paraKapaliHatasiMetni(href);
 }
 
+/** Eylemin para reddi iki dilde; ekranın İngilizce adı menüdeki ad (tipli ekranın kendi İngilizcesi aynıdır) */
+function paraReddi(href: string): DilliMetin {
+  const ad = ekranParaKaydi(href)?.ad;
+  const en = tipliEkran(href)?.en ?? (ad && navAdi(ad, "en") !== ad ? navAdi(ad, "en") : kararHata.en.buEkran);
+  return { tr: paraKapaliHatasiMetni(href), en: kararHata.en.ekranParadaKapali(en) };
+}
+
 /**
  * Tutar yazan eylemin başı (P3): şubenin para biriminde ekran kapalıysa UserError (attempt metni kullanıcıya verir).
  * Tipe bağlı olmayan ekranın eylemi bunu çağırır (orada ekranAcikOlmali ile aynı sonucu verir); tipe bağlı ekranın
  * eylemi ekranAcikOlmali'yi çağırır (iki boyut birden)
  */
 export async function paraAcikOlmali(href: string, branchId?: string | null): Promise<void> {
-  const err = await paraKapaliHatasi(href, branchId);
-  if (err) throw new UserError(err);
+  if (await paraKapaliHatasi(href, branchId)) throw new UserError(paraReddi(href));
 }
 
 /**
@@ -92,7 +100,9 @@ export async function ekranKapaliHatasi(href: string, branchId?: string | null):
 /** Ekranın veri yazan eylemlerinin başı: şubenin tipinde ya da para biriminde ekran kapalıysa UserError (attempt metni kullanıcıya verir) */
 export async function ekranAcikOlmali(href: string, branchId?: string | null): Promise<void> {
   const err = await ekranKapaliHatasi(href, branchId);
-  if (err) throw new UserError(err);
+  if (!err) return;
+  const e = tipliEkran(href);
+  throw new UserError(e && err === tipKapaliMetni(e, "tr").baslik ? ikiDilde((dil) => tipKapaliMetni(e, dil).baslik) : paraReddi(href));
 }
 
 /**

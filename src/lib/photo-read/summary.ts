@@ -10,38 +10,42 @@ import type { ParaBicimi } from "@/lib/format";
 import { printedAmount } from "./common";
 import { isAsilposPaper, okcPaperView } from "./okc";
 import type { AmountRaw, KasaOkc } from "./schemas";
+import type { Dil } from "@/lib/dil";
+import { fotoMetin } from "./foto-metin";
 
-const DOC_LABEL: Record<KasaOkc["documentType"], string> = {
-  z_report: "Z raporu",
-  x_report: "X raporu (gün içi, Z değil)",
-  period_report: "Dönem / mali hafıza raporu",
-  batch_slip: "Banka gün sonu fişi",
-  software_z: "Kasa programının raporu (mali Z değil)",
-  other: "Tanınmayan belge",
-};
+const DOC_LABEL = (m: typeof fotoMetin.tr): Record<KasaOkc["documentType"], string> => ({
+  z_report: m.summary.zRaporu,
+  x_report: m.summary.xRaporuGunIci,
+  period_report: m.summary.donemMaliHafizaRaporu,
+  batch_slip: m.summary.bankaGunSonuFisi,
+  software_z: m.summary.kasaProgramininRaporuMali,
+  other: m.summary.taninmayanBelge,
+});
 
-const PAY_LABEL: Record<KasaOkc["payments"][number]["kind"], string> = {
-  cash: "Nakit",
-  card: "Kart",
-  meal_card: "Yemek kartı",
-  other: "Diğer",
-  bank_subline: "Banka",
-  drawer: "Çekmece",
-  unknown: "Diğer",
-};
+const PAY_LABEL = (m: typeof fotoMetin.tr): Record<KasaOkc["payments"][number]["kind"], string> => ({
+  cash: m.summary.nakit,
+  card: m.summary.kart,
+  meal_card: m.summary.yemekKarti,
+  other: m.summary.diger,
+  bank_subline: m.summary.banka,
+  drawer: m.summary.cekmece,
+  unknown: m.summary.diger,
+});
 
 /** Basılı ve okunmuş tutar, şubenin para biriminde: "9.350 ₺", güveni düşükse "9.350 ₺ (belirsiz)"; okunmadıysa null */
-function amountText(a: AmountRaw, para: ParaBicimi): string | null {
+function amountText(a: AmountRaw, para: ParaBicimi, dil: Dil = "tr"): string | null {
+  const m = fotoMetin(dil);
   const p = printedAmount(a);
   if (p.value === null) return null;
-  return `${para.money(p.value)}${p.confidence === "low" || p.mismatch ? " (belirsiz)" : ""}`;
+  return `${para.money(p.value)}${p.confidence === "low" || p.mismatch ? m.summary.belirsiz : ""}`;
 }
 
 /** Belgenin türü: Pavo'nun detaylı Z'si (Z + banka gün sonu tek fişte) ayrıca adlandırılır */
-export function okcDocumentLabel(raw: KasaOkc): string {
-  if (isAsilposPaper(raw)) return raw.batches.length ? "AsilPOS'un gün sonu kâğıdı (banka bölümü)" : "AsilPOS'un gün sonu kâğıdı (mali Z değil)";
-  if (raw.documentType === "z_report" && raw.batches.length) return "Z raporu ve banka gün sonu (tek fişte)";
-  return DOC_LABEL[raw.documentType];
+export function okcDocumentLabel(raw: KasaOkc, dil: Dil = "tr"): string {
+  const m = fotoMetin(dil);
+  if (isAsilposPaper(raw)) return raw.batches.length ? m.summary.asilposGunSonuKagidi : m.summary.asilposGunSonuKagidi2;
+  if (raw.documentType === "z_report" && raw.batches.length) return m.summary.zRaporuVeBanka;
+  return DOC_LABEL(m)[raw.documentType];
 }
 
 /**
@@ -49,33 +53,34 @@ export function okcDocumentLabel(raw: KasaOkc): string {
  * KDV dökümü, toplam KDV, batch'ler. AsilPOS'un kendi kâğıdında yalnız banka kısmı (Z'si mali değildir; okcPaperView).
  * Tutarlar şubenin para biriminde (`para`; P8)
  */
-export function okcReadRows(read: KasaOkc, para: ParaBicimi): [string, string][] {
+export function okcReadRows(read: KasaOkc, para: ParaBicimi, dil: Dil = "tr"): [string, string][] {
+  const m = fotoMetin(dil);
   const raw = okcPaperView(read);
-  const rows: [string, string][] = [["Belge", okcDocumentLabel(read)]];
-  if (!raw.readable) rows.push(["Durum", "rakamlar seçilmedi (bulanık, kesik ya da soluk)"]);
-  if (raw.date) rows.push(["Tarih", `${raw.date.split("-").reverse().join(".")}${raw.time ? ` ${raw.time}` : ""}`]);
+  const rows: [string, string][] = [[m.summary.belge, okcDocumentLabel(read, dil)]];
+  if (!raw.readable) rows.push([m.summary.durum, m.summary.rakamlarSecilmediBulanikKesik]);
+  if (raw.date) rows.push([m.summary.tarih, `${raw.date.split("-").reverse().join(".")}${raw.time ? ` ${raw.time}` : ""}`]);
   const zNo = raw.zNo.text ?? (raw.zNo.value !== null ? String(raw.zNo.value) : null);
-  if (zNo) rows.push(["Z no", `${zNo}${raw.zNo.confidence === "low" ? " (belirsiz)" : ""}`]);
+  if (zNo) rows.push(["Z no", `${zNo}${raw.zNo.confidence === "low" ? m.summary.belirsiz : ""}`]);
   const receipts = raw.receiptCount.value ?? (raw.receiptCount.text ? Number(raw.receiptCount.text) : null);
-  if (receipts !== null && Number.isFinite(receipts)) rows.push(["Fiş sayısı", String(receipts)]);
-  const total = amountText(raw.dailyTotal, para);
-  if (total) rows.push(["Günün toplamı", total]);
+  if (receipts !== null && Number.isFinite(receipts)) rows.push([m.summary.fisSayisi, String(receipts)]);
+  const total = amountText(raw.dailyTotal, para, dil);
+  if (total) rows.push([m.summary.gununToplami, total]);
   for (const p of raw.payments) {
     if (p.kind === "drawer") continue;
-    const v = amountText(p.amount, para);
-    if (v) rows.push([`${PAY_LABEL[p.kind]}${p.label && PAY_LABEL[p.kind] === "Diğer" ? ` (${p.label})` : ""}`, v]);
+    const v = amountText(p.amount, para, dil);
+    if (v) rows.push([`${PAY_LABEL(m)[p.kind]}${p.label && PAY_LABEL(m)[p.kind] === m.summary.diger ? ` (${p.label})` : ""}`, v]);
   }
   for (const g of raw.kdvGroups) {
-    const t = amountText(g.total, para);
-    const v = amountText(g.vat, para);
-    if (t || v) rows.push([`KDV %${g.rate}`, [t ? `toplam ${t}` : null, v ? `KDV ${v}` : null].filter(Boolean).join(" · ")]);
+    const t = amountText(g.total, para, dil);
+    const v = amountText(g.vat, para, dil);
+    if (t || v) rows.push([m.summary.kdv(g.rate), [t ? m.summary.toplam(t) : null, v ? m.summary.kdv2(v) : null].filter(Boolean).join(" · ")]);
   }
-  const vat = amountText(raw.totalVat, para);
-  if (vat) rows.push(["Toplam KDV", vat]);
+  const vat = amountText(raw.totalVat, para, dil);
+  if (vat) rows.push([m.summary.toplamKdv, vat]);
   for (const b of raw.batches) {
-    const net = amountText(b.netTotal, para) ?? amountText(b.salesTotal, para);
+    const net = amountText(b.netTotal, para, dil) ?? amountText(b.salesTotal, para, dil);
     const name = [b.batchNo ? `Batch ${b.batchNo}` : "Batch", b.bank].filter(Boolean).join(" · ");
-    rows.push([name, net ?? "tutar okunamadı"]);
+    rows.push([name, net ?? m.summary.tutarOkunamadi]);
   }
   return rows;
 }

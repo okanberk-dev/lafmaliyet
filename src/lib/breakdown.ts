@@ -56,10 +56,13 @@ export interface PreparedBreakdown {
   base: number;
 }
 
-/** Pay yazısı: %10'dan küçükte bir ondalık (%4,3), büyükte tam (%25); %0,05'ten küçük artı pay "%0,1'den az" */
-export function shareLabel(share: number): string {
-  if (share > 0 && share < 0.0005) return "%0,1'den az";
-  return pct(share, Math.abs(share) < 0.1 ? 1 : 0);
+/**
+ * Pay yazısı: %10'dan küçükte bir ondalık (%4,3), büyükte tam (%25); %0,05'ten küçük artı pay "%0,1'den az". `yazi`:
+ * kişinin dilindeki yüzde biçimi ve küçük payın sözü (döküm penceresi verir); verilmezse Türkçe
+ */
+export function shareLabel(share: number, yazi: { pct: (v: number, digits?: number) => string; azPay: string } = { pct, azPay: "%0,1'den az" }): string {
+  if (share > 0 && share < 0.0005) return yazi.azPay;
+  return yazi.pct(share, Math.abs(share) < 0.1 ? 1 : 0);
 }
 
 /** Kuruştan küçük tutarlar (0, kayan nokta artığı) dökümde satır olmaz */
