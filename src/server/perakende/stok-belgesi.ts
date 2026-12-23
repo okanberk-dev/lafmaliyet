@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, not, or, sql, type SQL } from "drizzle-orm";
 import type { ZodError } from "zod";
 
 import { hasFeature } from "@/lib/branch-features";
@@ -77,7 +77,7 @@ import {
   type OnaySatiri,
   type SayimCihazi,
 } from "@/lib/perakende/sayim-onay";
-import { stokKoduAnahtari, StokKoduEslemesi, type SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
+import { gorunenStokKodu, stokKoduAnahtari, StokKoduEslemesi, type SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
 import { KOR_SAYIM_DURUMLARI, type AcikSayimKapsami } from "@/lib/perakende/urun-ekrani";
 import { DEPO_KAPALI, depoBakiyeleriOku, kaynakFazlalari, yerBakiyeleri } from "@/lib/perakende/ic-depo";
 import { bakiyeleriOku } from "@/lib/perakende/stok-ozeti";
@@ -435,8 +435,8 @@ const ESLESEN_ALANLAR = { id: s.perakendeUrunler.id, barkod: s.perakendeUrunler.
  * biçimler (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E) yalnız tek ürün çıkarsa (`denkBul`). Okutma anındaki eşleme
  * de bekleyen okutmanın sonradan bağlanması da bunu kullanır. Eşleşmeyen kod sonuçta yoktur. Geri alınan içe aktarmanın
  * arşivlediği ürün tanınmaz (`geriArsivlenenOku`): kodunun her okutması, eskisi de yenisi de bekler, bir belgede ikiye bölünmez.
- * En sonda barkodu olmayan, arşivde olmayan ürünün stok kodu, yalnız tek ürün çıkarsa (`StokKoduEslemesi`); barkodu olan ürün stok
- * koduyla bulunmaz
+ * En sonda barkodu olmayan, arşivde olmayan ürünün stok kodu, yalnız şubenin bütün ürünleri arasında tek ürün çıkarsa
+ * (`StokKoduEslemesi`); barkodu olan ürün stok koduyla bulunmaz, kodu başka ürüne de gitmez
  */
 async function barkodlariEsle(db: Exec, subeId: string, kodlar: readonly string[]): Promise<Map<string, EslesenUrun>> {
   const u = s.perakendeUrunler;
@@ -462,7 +462,7 @@ async function barkodlariEsle(db: Exec, subeId: string, kodlar: readonly string[
   }
   const acik = denkAranan.filter((x) => !out.has(x));
   if (!acik.length) return out;
-  const stokKodu = await barkodsuzlariOku(db, subeId, acik);
+  const stokKodu = await stokKoduEslemesiOku(db, subeId, acik);
   for (const k of acik) {
     const r = stokKodu.bul(k);
     if (r) out.set(k, r);
@@ -473,19 +473,26 @@ async function barkodlariEsle(db: Exec, subeId: string, kodlar: readonly string[
 /** Stok kodunun okutulan kodla karşılaştırılan hali, sondaki noktasız (saklanan kod zaten büyük harf); kural `StokKoduEslemesi`'nde */
 const stokKoduSutunu = sql`rtrim(regexp_replace(${s.perakendeUrunler.sku}, '\\s+', '', 'g'), '.')`;
 
-/** Barkodu olmayan, arşivde olmayan ürünlerden stok kodu bu kodlardan birine uyabilecekler */
-async function barkodsuzlariOku(db: Exec, subeId: string, kodlar: readonly string[]): Promise<StokKoduEslemesi<EslesenUrun>> {
+/** Stok koduyla bulunan ürün: barkodu olmayan, arşivde olmayan */
+const stokKoduylaBulunur = and(isNull(s.perakendeUrunler.barkod), isNull(s.perakendeUrunler.arsivlendiAt))!;
+
+/** Şubenin ürünlerinden stok kodu bu kodlardan birine uyabilecekler; barkodlu ve arşivdeki ürün yalnız kodunu kapatır */
+async function stokKoduEslemesiOku(db: Exec, subeId: string, kodlar: readonly string[]): Promise<StokKoduEslemesi<EslesenUrun>> {
   const u = s.perakendeUrunler;
-  const aranan = [...new Set(kodlar.map((x) => stokKoduAnahtari(x).replace(/\.+$/, "")))].filter(Boolean);
+  const aranan = [...new Set(kodlar.map(gorunenStokKodu))].filter(Boolean);
   const out: { sku: string | null; urun: EslesenUrun }[] = [];
+  const kapali: (string | null)[] = [];
   for (let i = 0; i < aranan.length; i += 5000) {
     const rows = await db
       .select({ ...ESLESEN_ALANLAR, sku: u.sku })
       .from(u)
-      .where(and(eq(u.branchId, subeId), isNull(u.barkod), isNull(u.arsivlendiAt), isNotNull(u.sku), inArray(stokKoduSutunu, aranan.slice(i, i + 5000))));
-    for (const { sku, ...urun } of rows) out.push({ sku, urun });
+      .where(and(eq(u.branchId, subeId), isNotNull(u.sku), inArray(stokKoduSutunu, aranan.slice(i, i + 5000))));
+    for (const { sku, ...urun } of rows) {
+      if (urun.barkod === null && !urun.arsivlendiAt) out.push({ sku, urun });
+      else kapali.push(sku);
+    }
   }
-  return new StokKoduEslemesi(out);
+  return new StokKoduEslemesi(out, kapali);
 }
 
 // ---------------------------------------------------------------- Bekleyen barkod (docs/MAGAZA-STOK.md › Bekleyen barkod)
@@ -557,14 +564,15 @@ async function eslemePlani(db: Exec, subeId: string, belgeler: readonly Pick<Bel
   const ayrilan = [...new Set(satirlar.filter((x) => x.urunId !== null && urunler.get(x.kod)?.id !== x.urunId).map((x) => x.urunId!))];
   const stokKodu = new Map<number, string>();
   for (let i = 0; i < ayrilan.length; i += 5000) {
-    for (const r of await db.select({ id: s.perakendeUrunler.id, sku: s.perakendeUrunler.sku }).from(s.perakendeUrunler).where(inArray(s.perakendeUrunler.id, ayrilan.slice(i, i + 5000)))) stokKodu.set(r.id, stokKoduAnahtari(r.sku));
+    for (const r of await db.select({ id: s.perakendeUrunler.id, sku: s.perakendeUrunler.sku }).from(s.perakendeUrunler).where(inArray(s.perakendeUrunler.id, ayrilan.slice(i, i + 5000)))) stokKodu.set(r.id, gorunenStokKodu(r.sku));
   }
   const plan: (EslemeDegisimi & { adet: number })[] = [];
   for (const x of satirlar) {
     const u = urunler.get(x.kod);
     if (x.urunId !== null && u?.id === x.urunId) continue;
-    // Stok koduyla bağlanmış okutmanın ürününe barkod verildi: okutma yerinde kalır (belge ikiye bölünmez)
-    if (x.urunId !== null && !u && stokKodu.get(x.urunId) === x.kod) continue;
+    // Stok koduyla bağlanmış okutmanın ürününe barkod verildi: okutma yerinde kalır (belge ikiye bölünmez). Kod bağlayan
+    // eşlemenin baktığı halle karşılaştırılır: noktasız yazılmış kod da kalır
+    if (x.urunId !== null && !u && stokKodu.get(x.urunId) === gorunenStokKodu(x.kod)) continue;
     const yeni = u && adetleSayilir(u.satisBirimi) ? u.id : null;
     if (yeni !== x.urunId) plan.push({ belgeId: x.belgeId, kod: x.kod, eski: x.urunId, yeni, okutma: Number(x.okutma), adet: Number(x.adet) });
   }
@@ -2515,17 +2523,23 @@ export async function sayimSozlugu(kisi: StokKisisi, subeId: string, db: DB = ge
   return rows.filter((r) => !geriAlinan?.has(r.id)).map((r) => [r.id, r.barkod!, r.ad, r.birim, niteliklerOzeti(r.nitelikler), r.arsiv ? 1 : 0]);
 }
 
-/** Sözlüğün barkodsuz ürünleri: aynı satır, barkodun yerinde stok kodu (kuralı `barkodlariEsle` ile aynı; arşivdekiler yok) */
-export async function sayimStokKodlari(kisi: StokKisisi, subeId: string, db: DB = getDb()): Promise<SozlukSatiri[]> {
+/**
+ * Sözlüğün barkodsuz ürünleri: aynı satır, barkodun yerinde stok kodu (kuralı `barkodlariEsle` ile aynı; arşivdekiler yok).
+ * `kapali`: barkodlu ve arşivdeki ürünlerin bunlardan biriyle karışabilecek kodları (yalnız kod; telefon da eşlemesin)
+ */
+export async function sayimStokKodlari(kisi: StokKisisi, subeId: string, db: DB = getDb()): Promise<{ kodlar: SozlukSatiri[]; kapali: string[] }> {
   kisiKapisi(kisi, "stok.say");
   const sube = await subeKapisi(db, kisi, subeId, false);
   const u = s.perakendeUrunler;
   const rows = await db
     .select({ id: u.id, sku: u.sku, ad: u.ad, birim: u.satisBirimi, nitelikler: u.nitelikler })
     .from(u)
-    .where(and(eq(u.branchId, sube.id), isNull(u.barkod), isNull(u.arsivlendiAt)))
+    .where(and(eq(u.branchId, sube.id), stokKoduylaBulunur))
     .orderBy(asc(u.id));
-  return rows.map((r) => [r.id, r.sku ?? "", r.ad, r.birim, niteliklerOzeti(r.nitelikler), 0]);
+  const gorunen = new Set(rows.map((r) => gorunenStokKodu(r.sku)).filter(Boolean));
+  const obur = gorunen.size ? await db.select({ sku: u.sku }).from(u).where(and(eq(u.branchId, sube.id), isNotNull(u.sku), not(stokKoduylaBulunur))) : [];
+  const kapali = [...new Set(obur.filter((r) => gorunen.has(gorunenStokKodu(r.sku))).map((r) => stokKoduAnahtari(r.sku)))].sort();
+  return { kodlar: rows.map((r) => [r.id, r.sku ?? "", r.ad, r.birim, niteliklerOzeti(r.nitelikler), 0]), kapali };
 }
 
 /** Bölüm sayımının seçilebilir kategori yolları ve her yoldaki arşivlenmemiş ürün sayısı (Sayım aç ekranı) */

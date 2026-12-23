@@ -567,6 +567,22 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     assert.deepEqual(await gonderOf(["8680000000563"]), [sepet]);
     const net = await db.select({ urunId: s.magazaStokOkutmalari.urunId, n: sql<number>`sum(adet)::int` }).from(s.magazaStokOkutmalari).where(sql`belge_id = ${sayimId} and urun_id = ${sepet}`).groupBy(s.magazaStokOkutmalari.urunId);
     assert.deepEqual(net, [{ urunId: sepet, n: 3 }]);
+    // Yazılan kodun kendi ürünü barkodlu ya da arşivde: benzer kodlu barkodsuz ürüne yazılmaz, telefon da aynısını söyler.
+    // Benzerlik: ekranda gösterilmeyen sondaki nokta ya da yalnız boşluğun yeri. Tam yazılan kod yine kendi ürününü bulur
+    await yeni("Throw", "NV-1", "8680000000587");
+    const noktaliEs = await yeni("Throw Long", "NV-1.");
+    const arsivli = await yeni("Tray", "TR-1");
+    await db.update(u).set({ arsivlendiAt: new Date() }).where(eq(u.id, arsivli));
+    await yeni("Tray Long", "TR-1.");
+    await yeni("Rug", "RG 1 23", "8680000000594");
+    await yeni("Rug Long", "RG 12 3");
+    const benzer = ["NV-1", "nv-1", "TR-1", "RG 1 23", "NV-1."];
+    const benzerBeklenen = [null, null, null, null, noktaliEs];
+    assert.deepEqual(await gonderOf(benzer), benzerBeklenen);
+    const g2 = (await sozlukAl("mombasa")).govde as unknown as import("../src/lib/perakende/sayim-sozluk").SozlukYaniti;
+    const sozluk2 = new SayimSozlugu(g2.urunler, g2.kodlar, g2.kapaliKodlar);
+    assert.deepEqual(benzer.map((x) => sozluk2.bul(x)?.id ?? null), benzerBeklenen);
+    assert.deepEqual(g2.kapaliKodlar, ["NV-1", "RG123", "TR-1"], "yalnız barkodsuz bir ürünle karışabilecek kodlar gider");
   });
 
   test("sayılan yer (İç depolar): eylem depoyu geçirir; açılışta, başka şubenin deposunda ve eski kasada depo koduyla reddedilir; tek açık sayım", async () => {

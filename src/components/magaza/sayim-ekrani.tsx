@@ -124,7 +124,7 @@ interface BelgeYaniti {
 }
 
 /** Telefondaki sözlük kopyası (`etag`: koşullu istek) */
-type SozlukKopyasi = Partial<Pick<SozlukYaniti, "urunler" | "kodlar">> & { etag?: string | null };
+type SozlukKopyasi = Partial<Pick<SozlukYaniti, "urunler" | "kodlar" | "kapaliKodlar">> & { etag?: string | null };
 
 const SON_EN_COK = 40;
 const LISTE_ILK = 50;
@@ -239,11 +239,11 @@ export function SayimEkrani({
       try {
         const r = await istek(`${SAYIM_SOZLUK_UCU}?${new URLSearchParams({ sube })}`, { headers: kopya?.etag ? { "If-None-Match": kopya.etag } : {} });
         if (r.status === 200) {
-          const d = (await r.json()) as Pick<SozlukYaniti, "urunler" | "kodlar">;
+          const d = (await r.json()) as Pick<SozlukYaniti, "urunler" | "kodlar" | "kapaliKodlar">;
           const etag = r.headers.get("ETag");
-          setSozluk(new SayimSozlugu(d.urunler, d.kodlar));
+          setSozluk(new SayimSozlugu(d.urunler, d.kodlar, d.kapaliKodlar));
           setSozlukDurumu("hazir");
-          await depo.yaz(sozlukAnahtari(sube), { etag, urunler: d.urunler, kodlar: d.kodlar } satisfies SozlukKopyasi);
+          await depo.yaz(sozlukAnahtari(sube), { etag, urunler: d.urunler, kodlar: d.kodlar, kapaliKodlar: d.kapaliKodlar } satisfies SozlukKopyasi);
         } else if (r.status !== 304 && !kopya?.urunler) setSozlukDurumu("yok");
       } catch {
         if (!kopya?.urunler) setSozlukDurumu("yok");
@@ -456,7 +456,7 @@ export function SayimEkrani({
       // Sözlük: telefondaki kopya hemen, sonra ETag ile koşullu istek (değişmediyse 304)
       const kopya = (await depo.oku(sozlukAnahtari(sube))) as SozlukKopyasi | undefined;
       if (kopya?.urunler && !iptal) {
-        setSozluk(new SayimSozlugu(kopya.urunler, kopya.kodlar));
+        setSozluk(new SayimSozlugu(kopya.urunler, kopya.kodlar, kopya.kapaliKodlar));
         setSozlukDurumu("hazir");
       }
       if (iptal) return;

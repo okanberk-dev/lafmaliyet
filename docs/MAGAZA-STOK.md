@@ -111,7 +111,8 @@ yeteneklerin özeti:
   barkodlu ürünü eşlenmez): önce tam eşitlik, yoksa aynı barkodun başka yazımı (12 haneli UPC-A ↔ 13 hane, 14 haneli koli
   kodu, UPC-E ↔ UPC-A; [BARKOD.md](BARKOD.md) › Aynı barkodun başka yazımı) yalnız tek ürün çıkarsa. O da yoksa **stok
   kodu**: barkodu olmayan, arşivde olmayan ürünün stok kodu (boşluk ve büyük-küçük harf ayırmaz; ekranda görünen, sondaki
-  noktasız yazımı da bulunur) yalnız tek ürün çıkarsa. Barkodu olan ürün stok koduyla bulunmaz. İki ürün çıkarsa ya da
+  noktasız yazımı da bulunur) yalnız tek ürün çıkarsa. Barkodu olan ürün stok koduyla bulunmaz; teklik şubenin bütün ürünleri
+  arasında aranır: yazılan kod barkodlu ya da arşivdeki bir ürününse benzer kodlu başka ürüne yazılmaz. İki ürün çıkarsa ya da
   hiçbiri bulunmazsa olay ürünsüz yazılır (bilinmeyen barkod); okunan ham kod olduğu gibi saklanır; sayımda bitişi durdurmaz (belgede listelenir),
   mal kabulde ve çıkışta tamamlamayı durdurur (o adet stoğa giremezdi). Ürün kataloğa eklenince ya da barkodu tanıtılınca okutma
   kendiliğinden eşleşir, yeniden okutulmaz (aşağıda, Bekleyen barkod); yanlış okutulduysa geri alınır.
@@ -460,7 +461,8 @@ bilmediği bir ürün söylerse de (`sozlukToplamlaraGoreEskiMi`: bekleyen okutm
 Sözlük sunucunun kuralıyla eşler (`okutmaBarkodu`, sonra `denkBul`): önce tam eşitlik, yoksa aynı barkodun başka yazımı
 (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E ↔ UPC-A) yalnız tek ürün çıkarsa; iki ürün çıkarsa "bilinmeyen".
 Barkodu olmayan ürünler sözlükte ayrı bir isteğe bağlı listededir (`kodlar`; eski telefon okumaz): barkodla bulunmayan kod
-orada stok koduyla aranır. Okutma kutusunun altında "Barkodu olmayan ürünün stok kodunu yazın" durur. Adı sözlükte olmayan
+orada stok koduyla aranır. Barkodlu ve arşivdeki ürünlerin bu listedeki bir kodla karışabilecek stok kodları da gider
+(`kapaliKodlar`; yalnız kod, ürünü ve adı yok): telefon da onları başka ürüne eşlemez. Okutma kutusunun altında "Barkodu olmayan ürünün stok kodunu yazın" durur. Adı sözlükte olmayan
 barkodsuz ürünün (arşivdeki) adı belgenin yanıtında gelir (`adlar`), o da yoksa "Ürün #…".
 Telefon ve sunucu aynı ürünü söyler, sözlük boşuna yeniden istenmez. Katalogdaki barkod ve okunan kod değiştirilmez.
 

@@ -275,8 +275,8 @@ export async function sozluguVer(request: Request): Promise<Response> {
   return kapiyla(async () => {
     const q = new URL(request.url).searchParams;
     const { kisi, subeId } = await kapi(q.get("sube"), false);
-    const [urunler, kodlar] = await Promise.all([sayimSozlugu(kisi, subeId), sayimStokKodlari(kisi, subeId)]);
-    const govde = JSON.stringify({ v: SAYIM_SOZLESME_SURUMU, urunler, ...(kodlar.length ? { kodlar } : {}) } satisfies SozlukYaniti);
+    const [urunler, { kodlar, kapali }] = await Promise.all([sayimSozlugu(kisi, subeId), sayimStokKodlari(kisi, subeId)]);
+    const govde = JSON.stringify({ v: SAYIM_SOZLESME_SURUMU, urunler, ...(kodlar.length ? { kodlar } : {}), ...(kapali.length ? { kapaliKodlar: kapali } : {}) } satisfies SozlukYaniti);
     const etag = `"${createHash("sha1").update(govde).digest("base64url")}"`;
     const basliklar = { "Cache-Control": "private, no-cache", ETag: etag, Vary: "Cookie" };
     const gelen = request.headers.get("if-none-match");

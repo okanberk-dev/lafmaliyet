@@ -51,7 +51,7 @@ import {
   type KuyrukOgesi,
 } from "../src/lib/perakende/sayim-kuyruk";
 import { redMetni, sayimMetinleri, sayimSayfaBasligi } from "../src/lib/perakende/sayim-metin";
-import { kategoriAgaci, SayimSozlugu, sozlukEskidiMi, sozlukToplamlaraGoreEskiMi } from "../src/lib/perakende/sayim-sozluk";
+import { kategoriAgaci, SayimSozlugu, sozlukEskidiMi, sozlukToplamlaraGoreEskiMi, type SozlukSatiri } from "../src/lib/perakende/sayim-sozluk";
 import { KOR_SAYIM_YASAK_ANAHTARLAR, olayDenetle, SAYIM_ISTEK_HATALARI, SAYIM_OLAY_REDLERI, SAYIM_TOPLU_EN_COK, sayimZarfiSemasi, type SayimOlayi } from "../src/lib/perakende/sayim-ucu";
 
 const root = join(__dirname, "..");
@@ -566,4 +566,22 @@ test("sözlük: barkod stok kodundan önce; aynı kodlu iki ürün bulunmaz; ekr
   );
   assert.deepEqual(["8680000000013", "mat-07", "MAT-07.", "CNDL", "a 1", ""].map((x) => sozluk.bul(x)?.id ?? null), [1, 3, 3, null, 6, null]);
   assert.equal(sozluk.urun(7)?.ad, "Codeless", "kodu olmayan ürünün adı da bilinir");
+});
+
+test("sözlük: barkodlu ya da arşivdeki ürünün stok kodu benzer kodlu başka ürüne gitmez; tam yazılan kod kendi ürününü bulur", () => {
+  const kodlar: SozlukSatiri[] = [
+    [2, "NV-1.", "Barcodeless", "adet", "", 0],
+    [3, "MC 12 3", "Spaced", "adet", "", 0],
+    [4, "TK-1", "Plain", "adet", "", 0],
+  ];
+  const bul = (kapali: string[]) => {
+    const sozluk = new SayimSozlugu([], kodlar, kapali);
+    return ["nv-1", "NV-1.", "MC 1 23", "TK-1"].map((x) => sozluk.bul(x)?.id ?? null);
+  };
+  assert.deepEqual(bul([]), [2, 2, 3, 4], "engel yokken bugünkü kural");
+  assert.deepEqual(bul(["NV-1", "MC 1 23", "TK-1."]), [null, 2, null, 4]);
+  // Telefondaki kopya da kodları taşır: sunucu "değişmedi" (304) deyince sözlük kopyadan kurulur
+  const ekran = read("src/components/magaza/sayim-ekrani.tsx");
+  assert.match(ekran, /depo\.yaz\(sozlukAnahtari\(sube\), \{ etag, urunler: d\.urunler, kodlar: d\.kodlar, kapaliKodlar: d\.kapaliKodlar \}/);
+  assert.match(ekran, /new SayimSozlugu\(kopya\.urunler, kopya\.kodlar, kopya\.kapaliKodlar\)/);
 });

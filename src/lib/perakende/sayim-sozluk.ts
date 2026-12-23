@@ -34,6 +34,11 @@ export interface SozlukYaniti {
   urunler: SozlukSatiri[];
   /** Barkodu olmayan, arşivde olmayan ürünler: aynı satır, barkodun yerinde stok kodu (yoksa boş metin). Eski telefon okumaz */
   kodlar?: SozlukSatiri[];
+  /**
+   * Barkodlu ya da arşivdeki ürünlerin, `kodlar`'daki bir ürünün koduyla karışabilecek stok kodları (`stokKoduAnahtari` hali):
+   * bu kodlar başka ürüne eşlenmez, bilinmeyen kalır (`StokKoduEslemesi`). Karışan yoksa alan yok
+   */
+  kapaliKodlar?: string[];
 }
 
 /** Stok kodunun okutulan kodla karşılaştırılan hali: boşluksuz ve büyük harf (okutma da öyle saklanır: `okutmaBarkodu`) */
@@ -43,21 +48,32 @@ export function stokKoduAnahtari(sku: string | null | undefined): string {
 /** Ekranda sondaki nokta gösterilmez (`skuGosterimi`): görüldüğü gibi yazılan kod da bulunur */
 const noktasiz = (k: string) => k.replace(/\.+$/, "") || k;
 
+/** Stok kodunun ekranda görünen hali (sondaki noktasız anahtar): eşlemenin geniş adımı ve okutmanın ürününde kalması aynı hale bakar */
+export function gorunenStokKodu(sku: string | null | undefined): string {
+  return noktasiz(stokKoduAnahtari(sku));
+}
+
 /**
  * Yazılan stok kodundan barkodsuz ürün: tam eşit kodlu tek ürün; hiç yoksa ekranda görünen (sondaki noktası atılmış) haliyle tek
- * ürün. Birden çok ürün çıkarsa bulunamadı (null): yanlış ürüne sayım yazılmaz. Sunucu ve telefon aynı kuralı buradan alır
+ * ürün. Birden çok ürün çıkarsa bulunamadı (null): yanlış ürüne sayım yazılmaz. Teklik şubenin BÜTÜN ürünleri arasında aranır:
+ * stok koduyla bulunmayan ürünün (barkodlu ya da arşivde) kodu `kapali` olarak verilir; kod onunsa başka ürüne gitmez, bilinmeyen
+ * kalır. Sunucu ve telefon aynı kuralı buradan alır
  */
 export class StokKoduEslemesi<T> {
-  private readonly tam = new Map<string, T[]>();
-  private readonly gorunen = new Map<string, T[]>();
+  /** Koda uyan ürünler; null: stok koduyla bulunmayan ürün */
+  private readonly tam = new Map<string, (T | null)[]>();
+  private readonly gorunen = new Map<string, (T | null)[]>();
 
-  constructor(urunler: Iterable<{ sku: string | null | undefined; urun: T }>) {
-    for (const { sku, urun } of urunler) {
-      const k = stokKoduAnahtari(sku);
-      if (!k) continue;
-      this.tam.set(k, [...(this.tam.get(k) ?? []), urun]);
-      this.gorunen.set(noktasiz(k), [...(this.gorunen.get(noktasiz(k)) ?? []), urun]);
-    }
+  constructor(urunler: Iterable<{ sku: string | null | undefined; urun: T }>, kapali: Iterable<string | null | undefined> = []) {
+    for (const { sku, urun } of urunler) this.ekle(sku, urun);
+    for (const sku of kapali) this.ekle(sku, null);
+  }
+
+  private ekle(sku: string | null | undefined, urun: T | null) {
+    const k = stokKoduAnahtari(sku);
+    if (!k) return;
+    this.tam.set(k, [...(this.tam.get(k) ?? []), urun]);
+    this.gorunen.set(noktasiz(k), [...(this.gorunen.get(noktasiz(k)) ?? []), urun]);
   }
 
   bul(kod: string | null | undefined): T | null {
@@ -73,7 +89,7 @@ export class SayimSozlugu {
   private readonly byId = new Map<number, SozlukUrunu>();
   private readonly stokKodlari: StokKoduEslemesi<SozlukUrunu>;
 
-  constructor(satirlar: readonly SozlukSatiri[], kodlar: readonly SozlukSatiri[] = []) {
+  constructor(satirlar: readonly SozlukSatiri[], kodlar: readonly SozlukSatiri[] = [], kapaliKodlar: readonly string[] = []) {
     for (const [id, barkod, ad, birim, nitelik, arsiv] of satirlar) {
       const u: SozlukUrunu = { id, barkod, ad, birim, nitelik, arsiv: arsiv === 1, adetli: adetleSayilir(birim) };
       this.byId.set(id, u);
@@ -85,6 +101,7 @@ export class SayimSozlugu {
         this.byId.set(id, urun);
         return { sku, urun };
       }),
+      kapaliKodlar,
     );
   }
 
