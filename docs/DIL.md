@@ -172,7 +172,7 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 
 Perakende şubesine kilitli müdürün ve personelin açabildiği yolların tamamı (rol: `canOpen`, şubenin tipi: `ekranTipteAcik`,
 para birimi: `ekranParadaAcik`). Şubenin dilinin bütün panele geçmesi (`ekran.sube` kapısı) bu listenin tamamının çevrilmesini
-ister; liste değişirse önce burası ve çevirisi, sonra kapı.
+ister. Bir yol eklenince `tests/dil-magaza-yollari.test.ts` kırılır: önce çevirisi ve bu satır, sonra kapı.
 
 | Yol | Kim | Çevrildiği iş |
 | --- | --- | --- |
@@ -186,8 +186,8 @@ ister; liste değişirse önce burası ve çevirisi, sonra kapı.
 | `/panel/vardiya` | İkisi | `dil-gunluk` (#615) |
 | `/panel/yardim/personel` | İkisi | `dil-gunluk` (#615); mağazanın soruları #605 |
 | `/panel/raporlar/iscilik` (yalnız Türk lirası şubesi) | Müdür | `dil-gunluk` (#615) |
-| `/panel/magaza/urun-bul`, `sayim`, `mal-kabul`, `stok-cikisi`, `depo-transferi` (yeni, belge ve dosya sayfalarıyla) | İkisi | `dil-magaza` (#614) |
-| `/panel/magaza/urunler` (ürün, yeni, içe aktarma), `stok`, `depolar` | Müdür | `dil-magaza` (#614) |
+| `/panel/magaza/urun-bul`, `/panel/magaza/sayim`, `/panel/magaza/mal-kabul`, `/panel/magaza/stok-cikisi`, `/panel/magaza/depo-transferi` (yeni, belge ve dosya sayfalarıyla) | İkisi | `dil-magaza` (#614) |
+| `/panel/magaza/urunler` (ürün, yeni, içe aktarma), `/panel/magaza/stok`, `/panel/magaza/depolar` | Müdür | `dil-magaza` (#614) |
 
 Dört dal birleşince listede Türkçe kalan yol yoktur. Kafeye özel ekranlar (Siparişler, Karaoke, Zayi & ikram, Reçete defteri,
 Stok sayımı) mağazada kapalıdır; adresleri "Bu şubede kullanılmıyor" kartını gösterir.

@@ -87,12 +87,12 @@ test("formlar: varsayılan kuraldan, sorulurken boş seçimle kaydedilmez; İşl
   assert.doesNotMatch(client, /branchId: branch \|\| null/);
   assert.match(client, /effectiveFrom: fromMonth, branchId: r\.branchId \?\? EXPENSE_SHARED/, "devam ettirmede şubesiz kalem açıkça işletme geneli kalır");
   assert.match(read("src/app/panel/harcamalar/page.tsx"), /defaultId: costBranchFormDefault\(scope, branchRows\),/);
-  assert.match(read("src/app/panel/harcamalar/monthly-expenses.tsx"), /if \(branches\.ask && !d\.branchId\) return void toast\.error\(BRANCH_REQUIRED\);/);
+  assert.match(read("src/app/panel/harcamalar/monthly-expenses.tsx"), /if \(branches\.ask && !d\.branchId\) return void toast\.error\(cozHata\(BRANCH_REQUIRED\)\);/);
   assert.match(read("src/app/panel/tedarikciler/[cari]/page.tsx"), /defaultId: costBranchFormDefault\(scope, branches\),/);
   assert.match(read("src/app/panel/tedarikciler/[cari]/debt-dialog.tsx"), /if \(mode === "gider" && expenseBranches\.ask && !expenseBranch\) return void setError\(BRANCH_REQUIRED\);/);
   assert.match(read("src/components/panel/expense-branch-field.tsx"), /\{value === "" \? <option value="">Şubeyi seçin<\/option> : null\}/);
   const hat = read("src/app/panel/hatirlaticilar/reminder-sheet.tsx");
-  assert.match(hat, /if \(showBranch && !branchId\) return void toast\.error\(BRANCH_REQUIRED\);/);
+  assert.match(hat, /if \(showBranch && !branchId\) return void toast\.error\(cozHata\(BRANCH_REQUIRED\)\);/);
   assert.match(hat, /<option value=\{EXPENSE_SHARED\}>İşletme geneli<\/option>/);
   assert.match(read("src/app/panel/hatirlaticilar/page.tsx"), /defaultId: costBranchFormDefault\(scope\.scope, allBranches\.filter\(\(b\) => b\.kind === "fiziksel"\)\),/);
 });

@@ -268,7 +268,8 @@ test("yollar ve ekran: asıl fotoğraf aynı denetimden geçer, aynı erişim ku
   assert.match(claude, /\[SCAN_FEATURE\]: SCAN_HINT_DAILY_CAP/, "köşe ipucunun kendi günlük sınırı (okuma sınırını yemez)");
   // Yükleme: belge türünde önce tarama ekranı, kontrol listesinin yolu tarama bilmez
   const picker = read("src/components/panel/photo-picker.tsx");
-  assert.ok(picker.indexOf("if (isScanKind(o.kind))") < picker.indexOf("compressImage(scan.original, ORIGINAL_COMPRESS)"));
+  const sikistir = picker.indexOf("compressImage(scan.original, ORIGINAL_COMPRESS, dil)");
+  assert.ok(sikistir > 0 && picker.indexOf("if (isScanKind(o.kind))") < sikistir);
   assert.match(picker, /openScan\(file, o\.kind, o\.read,/, "yapay zekâya köşe yalnız okuma açıkken");
   assert.doesNotMatch(read("src/app/api/kontrol/foto/route.ts"), /asil|tarama/);
   // Ağır iş Web Worker'da (Turbopack kalıbı), açılamazsa ana iş parçacığında
