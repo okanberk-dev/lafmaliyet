@@ -9,7 +9,7 @@ Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse
 
 ### Güncel durum (23 Aralık 2026)
 
-**Ana dal 0.138.1'de** (23 Aralık; göç 0152'ye kadar). 22 ve 23 Aralık'ta girenler: #586–#595 zinciri (0.124.0, tablosu
+**Ana dal 0.139.0'da** (23 Aralık; göç 0152'ye kadar). 22 ve 23 Aralık'ta girenler: #586–#595 zinciri (0.124.0, tablosu
 aşağıda) ve şunlar:
 
 | PR | Sürüm | Ne |
@@ -27,6 +27,7 @@ aşağıda) ve şunlar:
 | #605 | 0.137.0 | Mağazanın kendi Yardım'ı, şubenin dilinde |
 | #607 | 0.138.0 | Mal kabule çeki listesini dosyadan ekleme (göç 0152, yalnız dizin) |
 | #608 | 0.138.1 | Müdürün uyarı kartında kapattığı ses ve seçtiği hoparlör uyarıya işler |
+| #609 | 0.139.0 | Mağazada raf ve ürün etiketi, barkodsuz ürüne mağaza içi kod |
 
 **Mağazanın Yardım'ı (#605, 0.137.0).** Mağazanın kendi Yardım'ı: yönetici mağaza seçiliyken,
 müdür ve personel kendi mağazasında, şubenin dilinde ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §17). Özellik kataloğunda
@@ -157,7 +158,7 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
 - "Her şeyi kalan önerdiğin gibi yap, soruları kendin cevapla."
 
 **Süren (23 Aralık):**
-- Dalda: `dil-altyapi` (kişiye bağlı dilin altyapısı ve menü), `magaza-etiket` (barkod ve fiyat etiketi).
+- Dalda: `dil-altyapi` (kişiye bağlı dilin altyapısı ve menü).
 - Sonra: panel ekranlarının kişinin diline çevrilmesi (`docs/` altındaki dil belgesi `dil-altyapi` ile gelir), kritik stok
   sınırının ürün başına ayarlanması (göç ister).
 
@@ -170,6 +171,9 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
 - Mal kabule dosyadan ekleme `docs/MAGAZA-STOK.md` §12: bilinmeyen barkod okutmadaki gibi ürününü bekler, aynı dosya ikinci kez
   eklenmez. Dosyanın tek satırı ekranda geri alınmaz; dosyanın tamamı geri alınıp düzeltilir. Yanıtı kaybolan okutma dört
   belge türünde de bir kez sayılır (testli).
+- Raf ve ürün etiketi (KP-52, 0.139.0) `docs/PERAKENDE-KATALOG.md` §9.10: Ürünler'den ya da mal kabulden A4 PDF, üç boy;
+  barkodsuz ürüne mağaza içi kod. Kalan: mağazanın kendi yazıcısı ve etiket kâğıdıyla deneme baskısı (üç boy, kasadaki
+  okuyucuyla okutma). Rulo etiket yazıcısı istenirse ayrı iş.
 
 **Sıradaki:** yukarıdakiler bitince dalga 4'ün kalanları. Panel: `kontrol-hatirlatma-bildirimi`, `raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri` (para),
 `icgoru-gider-sicramasi`, `karaoke-gelmedi` (para), `mudur-ekibe-hatirlatici`; asistan `as1-8-kalici-izin-hafiza`,
@@ -180,7 +184,7 @@ PR kalmayınca: L9-d (`createModel`'in bölünmesi).
 kayıtlar geri alınamaz biçimde taşınırdı), işletme belgeleri (ruhsat, poliçe; kayıt yeri yok, sahibin tasarım kararı),
 faturalar listesinin sunucu sayfalaması (ölçülmüş bir yavaşlık yok), kontrol listesinde bağlantısız kuyruk (belge
 "bağlantı yoksa işaret geri döner" diyor), uyarı sesi saatlerinin şubeye ayrılması (ayar bilerek ortak). Sahibe sorulanlar
-§5'te: zayi kaydını düzeltme, raf etiketi (KP-52), fiyatsız hediye fişi (KP-36).
+§5'te: zayi kaydını düzeltme (raf etiketi KP-52 0.139.0'da, fiyatsız hediye fişi KP-36 kasanın 0.95.0'ında geldi).
 
 **Zincire dal ekleme (ana oturumun işi):** dal zincirin ucuna merge edilir (çakışmada `package.json`, `package-lock.json`,
 `SURUM-NOTLARI.md` uçtan alınır, asistan bilgisi `npm run asistan:bilgi` ile yeniden üretilir), sürüm ve sürüm notu
@@ -1947,7 +1951,8 @@ cirosu (Uzaktan › Raporlar).
   yükler: Kenya mağazası seçiliyken Mağaza › Ürünler › İçe aktar; ön izleme ne yazılacağını gösterir, yükleme geri
   alınabilir. Kenya'da Paraşüt yok (yalnız Türkiye şubeleri), döküm Paraşüt'e dokunmaz.
 - Zayi kaydı düzeltilebilsin mi? Bugün yalnız eklenir ve silinir; düzeltme geçmiş ayın maliyetini değiştirir.
-- Raf etiketi çıktısı (KP-52) ve fiyatsız hediye fişi (KP-36) kasa planında sahibe bağlı duruyor; istenirse dilim olur.
+- ~~Raf etiketi çıktısı (KP-52) ve fiyatsız hediye fişi (KP-36)~~ **Yanıtlandı (sahip: evet).** Hediye fişi kasanın
+  0.95.0'ında, raf ve ürün etiketi panelin 0.139.0'ında (`docs/PERAKENDE-KATALOG.md` §9.10).
 - Tedarikçi dökümünde kategorisi bilerek boş bırakılan yedi madde kodu öneki var (banyo seti, "royal set", karışık bir
   grup, maşrapa, supla, kase önekinin içindeki mini tabak ile fırın kabı, şap taşı; gerçek dökümde 1.403 ürünün 68'i):
   hangi kategoriye girsinler? Yanıt gelince kütüğe eklenir; o zamana dek bu ürünler kategorisiz gelir, ekrandan elle seçilir.

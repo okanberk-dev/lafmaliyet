@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_ICE_AKTAR_YOLU, MAGAZA_URUNLER_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { hasFeature } from "@/lib/branch-features";
 import { agacDuzlestir, LISTE_DURUMLARI, maliyetsiz, listeAdresi, listeDurumuOf, sayfaOf, yolZinciri, type KategoriDugumu, type ListeDurumu } from "@/lib/perakende/urun-ekrani";
 import { urunMetinleri, urunSayfaBasligi } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -167,6 +168,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
               suzgec={{ arama: q || undefined, kategori: kategori ?? undefined, durum }}
               kategori={secili ? { yol: secili.yol, sayi: secili.sayi } : null}
               vergi={k.vergi}
+              etiket={hasFeature(k.sube, "etiket")}
             />
           )}
           {sayfaSayisi > 1 ? (

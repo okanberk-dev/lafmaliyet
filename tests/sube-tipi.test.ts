@@ -156,7 +156,7 @@ test("katalog: kafe bugünkü beş kimlikten ibaret; perakende ev ve yaşam yirm
     assert.equal(o.aciklama, f.description);
   }
   // Var olanlar: kafenin beşi ve mağaza kasasında çalışanlar (barkod KP-15a, renk ve ebat: ürünün grup kodu ve kasada öbür çeşitler, stok KP-16a, mal kabul KP-49, sayım KP-48,
-  // iade KP-17a, M-Pesa işlem koduyla elle, başka POS'tan kart KP-41, müşteri kaydı); öbürleri sırada (K-07)
+  // iade KP-17a, M-Pesa işlem koduyla elle, başka POS'tan kart KP-41, müşteri kaydı, hediye fişi KP-36) ile panelin bastığı etiket (KP-52); öbürleri sırada (K-07)
   assert.deepEqual(OZELLIK_KATALOGU.filter((o) => o.durum === "var").map((o) => o.id), [
     ...KAFE_OZELLIK_IDS,
     "barkod",
@@ -168,6 +168,8 @@ test("katalog: kafe bugünkü beş kimlikten ibaret; perakende ev ve yaşam yirm
     "mobilpara",
     "haricikart",
     "musteri",
+    "hediyefisi",
+    "etiket",
     "icdepo",
   ]);
   // Mağaza kredisi sırada; iade yalnız iadeyi söyler (değişim ve kredi sahibin kararı, S-04)
