@@ -572,7 +572,9 @@ async function YabanciSatislar({ searchParams, para, konsol }: { searchParams: P
         aylar={availableMonths(model)}
         month={month}
         gecisGunu={gecisGunu}
-        gecisYolu={konsol ? panelden(konsolSubeYolu(sube.id)) : null}
+        // Öbür yöneticide düğme bugünkü yerinde (KALANLAR.md › Mağazanın açılış düzeltmeleri)
+        gecisYolu={konsol ? panelden(konsolSubeYolu(sube.id)) : "/panel/ayarlar#asilpos"}
+        konsol={konsol}
         satirlar={sales.lines.map((l) => l.line)}
         toplam={{ qty: sales.qty, revenue: sales.revenue }}
         komisyon={komisyon}
