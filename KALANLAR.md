@@ -66,6 +66,9 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**Yapılıyor: `dil-gunluk`.** Kontrol listeleri, Vardiya, Personel, Karaoke, Hatırlatıcılar, Özel günler, Harcamalar, İşçilik raporu ve personelin
+Yardım'ı İngilizce de yazılır; dil seçmeyende ekran aynı kalır.
+
 **Dalda, birleşmeyi bekliyor: `dil-altyapi` (#610, 0.140.0, göç 0153, yalnız ekleme).** Panelin dili kişiye bağlı: Hesabım,
 Kullanıcılar, konsol ve giriş sayfalarından seçilir; kabuk, giriş, Hesabım, Hatırlatıcılarım ve ortak parçalar iki dilde,
 dil bağlı personelin kasasına gider. Kural `docs/DIL.md`. Dil seçmeyen kimsede hiçbir şey değişmez. Kasanın eşi `kisi-dili`
