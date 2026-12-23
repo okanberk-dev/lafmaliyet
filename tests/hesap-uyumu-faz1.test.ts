@@ -9,12 +9,11 @@
 // Çalıştırma: npx tsx --test tests/hesap-uyumu-faz1.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 
 // --- 4. Kasa formunun "Diğer" ipucu ---------------------------------------------------------------------------
 
@@ -623,6 +622,7 @@ test("Komisyon ekranı: markası belirsiz satırı ve şube görünümünün not
 
 import { duplicateAlertDetail, duplicateCellWarn, duplicateExpenses, sameExpenseName } from "../src/lib/calc/duplicate-expense";
 import { fixedCellRefusal } from "../src/lib/fixed-expense-rules";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 test("bitmiş sabit gider: bitişten sonraki aya yeni tutar yazılmaz; var olanı düzeltmek ve silmek serbest", () => {
   const item = { name: "Part-time çalışan", endMonth: "2026-11" };

@@ -13,7 +13,7 @@
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -50,9 +50,10 @@ import {
 } from "../src/lib/menu/pos-menu";
 import type { BranchMenuItem } from "../src/lib/menu/sale-items";
 import { SEMA_DOSYALARI } from "./helpers/bolunmus-kaynak";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (path: string) => readFileSync(join(root, path), "utf8");
+const read = (path: string) => yalinKaynak(path);
 const walk = (dir: string): string[] =>
   readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []));
 

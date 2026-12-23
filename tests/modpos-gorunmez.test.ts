@@ -21,6 +21,7 @@ import { kasaName, monthSource } from "../src/lib/asilpos/switch";
 import { BRANCH_POS_SOURCES } from "../src/lib/branches";
 import { SEMA_DOSYALARI } from "./helpers/bolunmus-kaynak";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
 const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "src"], { cwd: root, encoding: "utf8" })
@@ -39,7 +40,7 @@ function code(file: string): { n: number; text: string }[] {
 
 /** Yorumsuz kaynak metni (blok ve tam satır yorumları atılır) */
 const yorumsuz = (file: string) =>
-  readFileSync(join(root, file), "utf8")
+  yalinKaynak(file)
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "");
 

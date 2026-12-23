@@ -5,7 +5,6 @@
 // Çalıştırma: npx tsx --test tests/site-satis.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -34,9 +33,10 @@ import { monthRange, parseSiteSales, readSalesRecord, SiteSalesFormatError, type
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (path: string) => readFileSync(join(root, path), "utf8");
+const read = (path: string) => yalinKaynak(path);
 const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
 const base: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };
 

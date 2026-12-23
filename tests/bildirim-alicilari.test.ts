@@ -7,8 +7,6 @@
 // Çalıştırma: npx tsx --test tests/bildirim-alicilari.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { karaokePullError } from "../src/lib/karaoke/sync-text";
@@ -32,8 +30,9 @@ import { pullFailureMessage, pushFailureMessage, type PushFailure } from "../src
 import { siteFailureText, SOLD_OUT_TEXT } from "../src/lib/site-menu/sold-out";
 import { isStageSetupFailure, STAGE_OFF_ERROR, STAGE_STAFF_ERROR, stageFailureMessage, type StageFailure } from "../src/lib/site-orders/stage";
 import { emailErrorFor, emailFailedLine, siteErrorFor, STAFF_EMAIL_ERROR, STAFF_SITE_ERROR, staffSiteText } from "../src/lib/staff-errors";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 
 function fnBody(src: string, name: string): string {
   const start = src.indexOf(`export async function ${name}`);

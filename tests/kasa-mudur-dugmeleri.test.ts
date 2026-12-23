@@ -3,7 +3,6 @@
 // reddediliyordu. Ekran artık sunucuyla AYNI kurala (`isAdmin`, requireAdmin'in kuralı) bakar; sunucunun kapısı değişmedi.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -17,9 +16,10 @@ import type { AsilposPhotoCheck } from "../src/lib/asilpos/foto";
 import type { CashReportFields } from "../src/lib/cash-report";
 import { allActionGates } from "./helpers/action-gates";
 import { paraKapsaminda } from "./helpers/para-kapsami";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 
 // Bileşenlerin dosyaları sunucu eylemlerini içe aktarır ("server-only" Next dışında hata fırlatır)
 async function components() {

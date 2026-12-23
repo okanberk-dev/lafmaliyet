@@ -9,7 +9,7 @@
 // Çalıştırma: npx tsx --test tests/magaza-yetkileri.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 
@@ -50,9 +50,10 @@ import { eylemYetkisi } from "../src/lib/perakende/stok-belgesi";
 import { sayimMetinleri } from "../src/lib/perakende/sayim-metin";
 import { urunMetinleri } from "../src/lib/perakende/urun-metin";
 import { can, canOpen, CAPABILITIES, isAdmin, managerWithoutBranch, type Capability } from "../src/lib/roles";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 const ROLLER = ["admin", "manager", "staff"] as const;
 const satirOf = (id: string): YetkiSatiri => {
   const x = MAGAZA_YETKI_TABLOSU.find((s) => s.id === id);
@@ -516,9 +517,9 @@ test("kural b, \"Tümü\" ve yazım: kilitsiz personelin göremediği şubeler; 
   assert.match(kapsam, /return \{ kutuk, subeler: seciciSubeleri\(kutuk, kisi, kilit\), gizli: gorunmeyenSubeler\(kutuk, kisi, kilit\), kilit \};/);
   // Formun şubesi: göremediği şube önce reddedilir, formun kuralı görebildiği şubelerle çalışır
   const form = kapsam.slice(kapsam.indexOf("export async function formBranch(raw: string | null | undefined, kind: FormBranchKind"));
-  assert.match(form, /const gizli = gorunmeyenSubeRet\(g, raw, "yazim"\);\n\s+if \(gizli\) throw new UserError\(gizli\);\n\s+const \{ subeler: known, kilit: lock \} = g;/);
+  assert.match(form, /if \(gorunmeyenSubeRet\(g, raw, "yazim"\)\) throw new UserError\([^\n]+\);\n\s+const \{ subeler: known, kilit: lock \} = g;/);
   // Kimlikle açılan kayıt: göremediği şube (mağazanın hesabına şubenin adı söylenmez), sonra kilitli personelin kuralı
-  assert.match(kapsam, /return gorunmeyenSubeRet\(g, branchId, "kayit"\) \?\? otherBranchError\(branchId, g\.kutuk, g\.kilit\);/);
+  assert.match(kapsam, /const ret = \(dil: Dil\) => gorunmeyenSubeRet\(g, branchId, "kayit", dil\) \?\? otherBranchError\(branchId, g\.kutuk, g\.kilit, dil\);/);
 });
 
 test("kural b, şube sorusu: kasa, vardiya ve stok sayfalarının \"Hangi şubenin …?\" sorusu kişinin görebildiği şubelerle (KP-56 artığı)", () => {

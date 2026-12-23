@@ -11,7 +11,6 @@
 // Çalıştırma: npx tsx --test tests/form-sube.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -31,9 +30,10 @@ import {
 } from "../src/lib/branches";
 import { karaokeBranchOf } from "../src/lib/branch-features";
 import { karaokeAudience, staffMailRecipients } from "../src/lib/karaoke/staff-mail";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 
 const BRANCHES: BranchRow[] = DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }));
 const ONLY_TUZLA: BranchRow[] = BRANCHES.map((b) => (b.id === "marina" ? { ...b, active: false } : b));
@@ -118,7 +118,7 @@ test("form-sube ortak kapı: kasa ve sayım formBranch'ten geçer; zFormBranch t
   const scope = read("src/server/branch-scope.ts");
   assert.match(scope, /export async function formTillBranch\(raw: string \| null \| undefined\): Promise<string> \{\n\s*return formBranch\(raw, "till"\);/);
   assert.match(scope, /export async function formCountBranch\(raw: string \| null \| undefined\): Promise<string> \{\n\s*return formBranch\(raw, "count"\);/);
-  assert.match(scope, /const picked = pickFormBranch\(\{ raw, kind, scope, known, lock, requireExplicit: opts\?\.requireExplicit, \.\.\.\(kume \? \{ varsayilan: [^\n]*\} : \{\}\) \}\);/);
+  assert.match(scope, /const secim = \{ raw, kind, scope, known, lock, requireExplicit: opts\?\.requireExplicit, \.\.\.\(kume \? \{ varsayilan: [^\n]*\} : \{\}\) \};\n\s*const picked = pickFormBranch\(secim\);/);
   for (const f of ["src/server/actions/stock.ts", "src/app/panel/sayim/actions.ts"]) {
     assert.match(read(f), /import \{ zFormBranch \} from "@\/lib\/branches";/, f);
     assert.doesNotMatch(read(f), /const zFormBranch =/, f);

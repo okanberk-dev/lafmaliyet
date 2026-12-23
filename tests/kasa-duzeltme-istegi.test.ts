@@ -6,8 +6,6 @@
 // Çalıştırma: npx tsx --test tests/kasa-duzeltme-istegi.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -41,8 +39,9 @@ import {
 } from "../src/lib/cash-requests";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { assertNoCostKeys } from "./helpers/leak-scan";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 /** Türkiye saatiyle an */
 const tr = (local: string) => new Date(`${local}:00+03:00`);
 /** Bölünmez boşluklar düz boşluğa (tarih ve tutar biçimi NBSP yazar) */

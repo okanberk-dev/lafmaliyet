@@ -6,7 +6,6 @@
 // Çalıştırma: npx tsx --test tests/giris-cihaz.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -16,8 +15,9 @@ import { logPerson, nameTakenBy, sameName } from "../src/lib/activity-person";
 import { TABLE_RULES } from "../src/lib/backup/format";
 import { CASH_OUT_UNDO_MS, cashOutUndoJson, readCashOutUndo, type CashOutSnapshot } from "../src/lib/cash-outs";
 import * as schema from "../src/server/db/schema";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 // Girişin korumaları kasa açılışının girişiyle ortak modülde (src/server/auth/giris-korumalari.ts): ikisi birlikte okunur
 const AUTH = read("src/server/actions/auth.ts") + "\n" + read("src/server/auth/giris-korumalari.ts");
 const fn = (name: string) => AUTH.slice(AUTH.indexOf(`export async function ${name}`), AUTH.indexOf("\nexport ", AUTH.indexOf(`export async function ${name}`) + 1));

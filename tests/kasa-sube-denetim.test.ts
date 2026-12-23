@@ -7,7 +7,6 @@
 //     kapsamında çalıştırır. Gönderim anındaki çerez (başka sekmede değişmiş olabilir) yazımın şubesini seçmez.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -16,9 +15,10 @@ import { branchPart, cashLogKey, reportSubject, whatsappText, type CashReportFie
 import { longDateTR } from "../src/lib/reminders";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 const plain = (s: string) => s.replace(/ /g, " ");
 
 const BRANCHES: BranchRow[] = DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }));
@@ -121,8 +121,8 @@ test("#12 formTillBranch: kimlik yoksa seçili kasa, varsa doğrulanır (kilit d
   assert.match(gate, /gorunurSubeler\(\)/);
   assert.match(gate, /const \{ subeler: known, kilit: lock \} = g;/);
   assert.match(scope, /const kilit = await lockedBranch\(kutuk\);/);
-  assert.match(gate, /pickFormBranch\(\{ raw, kind, scope, known, lock/);
-  assert.match(gate, /throw new UserError\(picked\.error\)/);
+  assert.match(gate, /const secim = \{ raw, kind, scope, known, lock[^\n]*\n\s+const picked = pickFormBranch\(secim\);/);
+  assert.match(gate, /if \("error" in picked\)\s+throw new UserError\(/);
 });
 
 test("#12 yazımlar formun kasasının kapsamında: rapor, istekler, geç rapor ve kasadan çıkan", () => {

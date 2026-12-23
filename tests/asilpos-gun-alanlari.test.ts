@@ -6,7 +6,6 @@
 // Çalıştırma: npx tsx --test tests/asilpos-gun-alanlari.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -32,8 +31,9 @@ import { okcReconcile } from "../src/lib/okc-z";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const sum = (xs: readonly number[]) => r2(xs.reduce((a, v) => a + v, 0));
 

@@ -5,7 +5,7 @@
 // Çalıştırma: npx tsx --test tests/sube-kapsam-c.test.ts
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -17,9 +17,10 @@ import type { Dataset, ExpenseCategory, ExpenseEntry, Invoice } from "../src/lib
 import { branchesClosed, digestGroups, digestItemInGroup } from "../src/lib/notify-recipients";
 import { soldOutAllBranchesText } from "../src/lib/site-menu/sold-out";
 import { baslangicVeriKumesi } from "./fixtures/baslangic";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 const BRANCHES = [
   { id: "tuzla", name: "Tuzla" },
   { id: "marina", name: "Marina" },
