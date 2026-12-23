@@ -86,8 +86,9 @@ async function main() {
   const [{ id: kodlu }] = await sql<{ id: number }[]>`
     INSERT INTO perakende_urunler (branch_id, ad, sku, satis_birimi, fiyat) VALUES (${MAGAZA}, 'Glass Vase Tall', 'GV-100', 'adet', 249000) RETURNING id`;
 
-  const sunucu = await sunucuAc(process.cwd(), PORT, DB_URL, randomBytes(32).toString("hex"));
+  // Tarayıcı önce: açılmazsa arkada koşan sunucu kalmaz
   const tarayici = await tarayiciAc();
+  const sunucu = await sunucuAc(process.cwd(), PORT, DB_URL, randomBytes(32).toString("hex"));
   const ac = async (kisi: Kisi, o: Record<string, unknown>, sube: string | null = null) => {
     const b = await tarayici.newContext(o);
     const s = await b.newPage();
@@ -106,7 +107,10 @@ async function main() {
     const satir = `${MAGAZA_ADI} şubesinin geçiş günü girilmedi`;
     await git(konsol, "/yonetim");
     denetle((await metni(konsol)).includes(satir), "Genel durum'da geçiş günü satırı");
-    const hedef = await konsol.evaluate<string | null>(`[...document.querySelectorAll("li, article, div")].filter((e) => e.innerText?.includes(${JSON.stringify(satir)}) && e.querySelector("a[href*='${MAGAZA}']")).at(-1)?.querySelector("a[href*='${MAGAZA}']")?.getAttribute("href") ?? null`);
+    const kayitlar = await konsol.evaluate<{ metin: string; href: string }[]>(
+      `[...document.querySelectorAll("li, article, div")].map((e) => ({ metin: e.innerText ?? "", href: e.querySelector("a[href*='${MAGAZA}']")?.getAttribute("href") ?? "" }))`,
+    );
+    const hedef = kayitlar.filter((x) => x.href && x.metin.includes(satir)).at(-1)?.href;
     denetle(!!hedef?.includes("/yonetim/") && hedef.includes(MAGAZA), `satır şubenin konsol sayfasına götürür (${hedef})`);
     await tasma(konsol, "Genel durum");
     await resim(konsol, "1-genel-durum");
