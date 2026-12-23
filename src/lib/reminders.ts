@@ -7,7 +7,10 @@ import type { FixedPeriod, FixedSection } from "./calc/types";
 import type { CostMode } from "./cari/account";
 import { openBalance } from "./cari/balance";
 import { fixedVatRate } from "./constants";
+import type { Dil } from "./dil";
+import { tarihEN } from "./dil/tarih";
 import { money, monthLabel } from "./format";
+import { odemeKartiMetin } from "./odeme-karti-metin";
 import type { SirketTipi } from "./vergi/sirket";
 
 export type ReminderKind = "odeme" | "vergi" | "kira" | "maas" | "fatura" | "diger";
@@ -381,12 +384,13 @@ export function digestSummary({
     .join(" · ");
 }
 
-export function daysLeftLabel(daysLeft: number): string {
-  if (daysLeft === 0) return "Bugün";
-  if (daysLeft === 1) return "Yarın";
-  if (daysLeft > 1) return `${daysLeft} gün kaldı`;
-  if (daysLeft === -1) return "Dün geçti";
-  return `${-daysLeft} gün gecikti`;
+export function daysLeftLabel(daysLeft: number, dil: Dil = "tr"): string {
+  const m = odemeKartiMetin(dil).kalan;
+  if (daysLeft === 0) return m.bugun;
+  if (daysLeft === 1) return m.yarin;
+  if (daysLeft > 1) return m.kaldi(daysLeft);
+  if (daysLeft === -1) return m.dun;
+  return m.gecikti(-daysLeft);
 }
 
 const CTV_NOTE = "Tutarı ve günü belediyenin tahakkukundan yazın; gün tahakkuka göre değişebilir.";
@@ -575,16 +579,7 @@ function foldTR(s: string): string {
 /** Ekrandaki ikon ve renk: veritabanındaki türe ek olarak SGK ve abonelik başlıktan ayrılır */
 export type ReminderCategory = "kira" | "vergi" | "sgk" | "maas" | "abonelik" | "fatura" | "odeme" | "diger";
 
-export const CATEGORY_LABEL: Record<ReminderCategory, string> = {
-  kira: "Kira",
-  vergi: "Vergi",
-  sgk: "SGK",
-  maas: "Maaş",
-  abonelik: "Abonelik",
-  fatura: "Fatura",
-  odeme: "Ödeme",
-  diger: "Diğer",
-};
+export const CATEGORY_LABEL: Record<ReminderCategory, string> = odemeKartiMetin.tr.tur;
 
 export function reminderCategory(kind: ReminderKind, title: string): ReminderCategory {
   const t = foldTR(title);
@@ -935,11 +930,7 @@ export function travelingAmountKind(r: Pick<ReminderRow, "kind" | "title" | "amo
 }
 
 /** Ödendi bildiriminin cümlesi: "Muhtasar tutarı her ay değiştiği için silindi." */
-export const AMOUNT_CLEARED_TEXT: Record<"kdv" | "muhtasar" | "gecici", string> = {
-  kdv: "KDV tutarı her ay değiştiği için silindi.",
-  muhtasar: "Muhtasar tutarı her ay değiştiği için silindi.",
-  gecici: "Geçici vergi tutarı her dönem değiştiği için silindi.",
-};
+export const AMOUNT_CLEARED_TEXT: Record<"kdv" | "muhtasar" | "gecici", string> = odemeKartiMetin.tr.silinenTutar;
 
 /** Yerel vergi hatırlatıcısı: çevre temizlik vergisi ("ÇTV") ya da ilan ve reklam vergisi; değilse null */
 export function isLocalTaxReminder(r: Pick<ReminderRow, "title">): "ctv" | "ilan" | null {
@@ -1126,17 +1117,20 @@ export function repeatLabel(repeat: ReminderRepeat, dueDate: string, anchorDate?
 }
 
 /** Takvim karosu: "Eki" */
-export function monthShortTR(date: string): string {
+export function monthShortTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.ayKisa(date);
   return MONTHS_TR[Number(date.slice(5, 7)) - 1].slice(0, 3);
 }
 
 /** "Ekim 2026" */
-export function monthTitleTR(month: string): string {
+export function monthTitleTR(month: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.ayYil(month);
   return `${MONTHS_TR[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 }
 
 /** "20 Ekim Salı" */
-export function longDateTR(date: string): string {
+export function longDateTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.uzunGun(date);
   return `${Number(date.slice(8, 10))} ${MONTHS_TR[Number(date.slice(5, 7)) - 1]} ${WEEKDAYS_TR[new Date(toUTC(date)).getUTCDay()]}`;
 }
 
@@ -1145,7 +1139,8 @@ const MONTHS_LOC_TR = ["Ocak'ta", "Şubat'ta", "Mart'ta", "Nisan'da", "Mayıs'ta
 const MONTHS_GEN_TR = ["Ocak'ın", "Şubat'ın", "Mart'ın", "Nisan'ın", "Mayıs'ın", "Haziran'ın", "Temmuz'un", "Ağustos'un", "Eylül'ün", "Ekim'in", "Kasım'ın", "Aralık'ın"];
 
 /** Ayın bulunma hâli: "2026-09" (ya da "2026-09-14") → "Eylül'de" */
-export function monthLocativeTR(month: string): string {
+export function monthLocativeTR(month: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.ay(month);
   return MONTHS_LOC_TR[Number(month.slice(5, 7)) - 1];
 }
 
@@ -1167,7 +1162,8 @@ export function clockSuffixTR(text: string, kind: "loc" | "abl" = "loc"): string
 }
 
 /** Ayın tamlayan hâli: "2026-09" → "Eylül'ün" */
-export function monthGenitiveTR(month: string): string {
+export function monthGenitiveTR(month: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.ay(month);
   return MONTHS_GEN_TR[Number(month.slice(5, 7)) - 1];
 }
 
@@ -1175,17 +1171,20 @@ export function monthGenitiveTR(month: string): string {
 const NBSP = "\u00a0";
 
 /** "2026-11-01" → "1 Kasım" */
-export function dayMonthTR(date: string): string {
+export function dayMonthTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.gunAy(date);
   return `${Number(date.slice(8, 10))}${NBSP}${MONTHS_TR[Number(date.slice(5, 7)) - 1]}`;
 }
 
 /** Günün bulunma hâli: "2026-11-01" → "1 Kasım'da" */
-export function dayLocativeTR(date: string): string {
+export function dayLocativeTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.gunAy(date);
   return `${Number(date.slice(8, 10))}${NBSP}${monthLocativeTR(date)}`;
 }
 
 /** Günün ayrılma hâli: "2026-11-10" → "10 Kasım'dan", "2026-08-03" → "3 Ağustos'tan" */
-export function dayAblativeTR(date: string): string {
+export function dayAblativeTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.gunAy(date);
   return `${dayLocativeTR(date)}n`;
 }
 

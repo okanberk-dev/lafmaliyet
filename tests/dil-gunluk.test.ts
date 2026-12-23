@@ -1,0 +1,69 @@
+/**
+ * Günlük işlerin ekranları iki dilde (docs/DIL.md): Kontrol listeleri, Vardiya, Personel, Karaoke, Ödemeler, Özel günler,
+ * Harcamalar, İşçilik / ciro, personelin Yardım'ı. Türkçe yazımı öteki testler sabitler; burada onların görmediği Türkçe
+ * metinler ve İngilizcenin davranışı durur.
+ */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { cozHata } from "../src/lib/dil/hata";
+import * as v from "../src/lib/vardiya";
+import { applyDraft, draftSummary, draftToCells, shiftDraftSystem, SHIFT_DRAFT_SYSTEM } from "../src/lib/vardiya-taslak";
+
+const hazir: v.ShiftPreset[] = [
+  { key: "morning", label: "Sabahçı", startMin: 540, endMin: 1080 },
+  { key: "evening", label: "Akşamcı", startMin: 960, endMin: 1500 },
+];
+
+test("vardiya: kutunun İngilizcesi Türkçe kayıtla aynı hücreye okunur", () => {
+  for (const cell of [
+    { kind: "off", note: null },
+    { kind: "off", note: "raporlu" },
+    { kind: "work", startMin: 600, endMin: 1080, note: "kasa" },
+  ] as v.ShiftCell[])
+    for (const dil of ["tr", "en"] as const) {
+      const p = v.parseShiftCell(v.formatShiftCell(cell, dil));
+      assert.deepEqual(p.ok && p.cell, cell, dil);
+    }
+  assert.equal(v.formatShiftCell({ kind: "off", note: null }, "en"), "Off");
+  assert.equal(v.formatShiftCell({ kind: "off", note: null }), "İzin");
+});
+
+test("vardiya: hazır vardiyanın harfi ve kısaltması kişinin dilinde", () => {
+  assert.deepEqual(hazir.map((p) => v.presetShort(p)), ["S", "A"]);
+  assert.deepEqual(hazir.map((p) => v.presetShort(p, "en")), ["M", "E"]);
+  assert.equal(v.expandShiftAbbr(hazir, "m till", "en"), "09:00–18:00 till");
+  assert.equal(v.expandShiftAbbr(hazir, "Evening", "en"), "16:00–01:00");
+  assert.equal(v.expandShiftAbbr(hazir, "s", "en"), "09:00–18:00", "Türkçe kısaltma İngilizcede de okunur");
+  assert.equal(v.expandShiftAbbr(hazir, "m"), "m", "Türkçede yeni kısaltma yok");
+});
+
+test("vardiya: hafta, gün ve saat yazımı", () => {
+  assert.deepEqual([v.weekLabel("2026-11-23", "en"), v.weekLabel("2026-11-30", "en"), v.weekLabel("2026-12-28", "en")], ["23–29 November 2026", "30 November – 6 December 2026", "28 December 2026 – 3 January 2027"]);
+  assert.equal(v.dayLong("2026-11-23", 0, "en"), "Monday 23 November");
+  assert.equal(v.dayHeading("2026-11-30", 0, true, "en"), "Mon 30 Nov");
+  assert.deepEqual([0, 2400, 2250, 440].map((n) => v.hoursLabel(n, "en")), ["0 h", "40 h", "37.5 h", "7 h 20 min"]);
+  assert.deepEqual([0, 2400, 2250, 440].map((n) => v.hoursLabel(n)), ["0 sa", "40 sa", "37,5 sa", "7 sa 20 dk"]);
+});
+
+test("vardiya: okunamayan kutunun ve çakışmanın iletisi iki dilde", () => {
+  const p = v.parseShiftCell("10-10");
+  assert.equal(!p.ok && cozHata(p.error, "en"), "The end can’t be the same as the start.");
+  assert.equal(v.staleText([{ name: "Ayşe", day: 1 }, { name: "Ali", day: 4 }], "en"), "The plan changed while you were looking at it (Ayşe, Tuesday and 1 more box); refresh the page.");
+  assert.equal(cozHata(v.SHIFT_STALE, "en"), v.staleText([], "en"));
+});
+
+test("vardiya taslağı: kutular, atlananlar ve yönerge kişinin dilinde; Türkçe yönerge aynı", () => {
+  assert.equal(shiftDraftSystem("tr"), SHIFT_DRAFT_SYSTEM);
+  assert.match(shiftDraftSystem("en"), /written in English or Turkish/);
+  assert.match(shiftDraftSystem("en"), /one short sentence in English/);
+  const ctx = { branch: { id: "tuzla", name: "Tuzla" }, presets: [], people: [{ key: "p1", ref: "u:1", userId: 1, name: "Ayşe", cells: ["", "", "", "", "", "", ""] }] };
+  const ham = { assignments: [{ person: "p1", newName: null, days: ["mon"], shift: "off", start: null, end: null, note: null }, { person: "p1", newName: null, days: ["tue"], shift: "morning", start: null, end: null, note: null }], unclear: null } as never;
+  const en = draftToCells(ham, ctx, [], "en");
+  assert.deepEqual(en.cells, [{ ref: "u:1", day: 0, text: "Off" }]);
+  assert.deepEqual(en.skipped, ["Ayşe, Tuesday: this branch has no morning shift set up; write the hours."]);
+  assert.deepEqual(draftToCells(ham, ctx).skipped, ["Ayşe, Salı: bu şubede hazır sabahçı vardiyası yok; saatleri yazın."]);
+  assert.equal(applyDraft([{ ref: "u:1", userId: 1, name: "Ayşe", texts: ["Off", "", "", "", "", "", ""] }], en).changed, 0);
+  assert.equal(draftSummary(1, 2, "en"), "1 box changed · 2 people added");
+});

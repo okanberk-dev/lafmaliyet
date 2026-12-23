@@ -52,7 +52,9 @@ import {
 import { LAF_BEAN_PATH, LAF_LETTERS_PATH, LAF_MARK_BOX } from "../src/server/vardiya/logo";
 import { renderShiftPdf, SHIFT_FONT_FILES } from "../src/server/vardiya/pdf";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 const cell = (text: string): ShiftCell | null => {
   const p = parseShiftCell(text);

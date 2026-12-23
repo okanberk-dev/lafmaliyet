@@ -1,10 +1,12 @@
 import { z } from "zod";
 
+import type { Dil } from "@/lib/dil";
+import { cozHata, zMetin } from "@/lib/dil/hata";
 import { isCalendarDate } from "@/lib/reminders";
 import {
   cleanName,
-  DAY_NAMES,
   formatShiftCell,
+  gunAdlari,
   nameRef,
   parseShiftCell,
   presetText,
@@ -15,6 +17,8 @@ import {
   weekDays,
   type ShiftPreset,
 } from "@/lib/vardiya";
+
+import { taslakMetin } from "./vardiya-taslak-metin";
 
 /**
  * Vardiyayı yazarak doldurma (operatör, 22 Kasım 2026: "vardiya kısmına prompt yazarak ekleme yap ... sabahçı akşamcıyı
@@ -59,11 +63,11 @@ export type ShiftDraftRaw = z.infer<typeof ShiftDraftRaw>;
 /** Sunucu eyleminin girdisi: yazılan metin ve ızgaranın o anki hâli (kaydedilmemiş kutular dahil) */
 export const draftWeekSchema = z.object({
   branchId: z.string().min(2).max(24),
-  week: z.string().refine(isCalendarDate, "Geçerli bir hafta seçin"),
+  week: z.string().refine(isCalendarDate, zMetin(taslakMetin, (m) => m.gecerliBirHaftaSecin)),
   prompt: z
     .string()
     .transform((v) => v.replace(/\r\n?/g, "\n").trim())
-    .pipe(z.string().min(SHIFT_PROMPT_MIN, "Ne yapılacağını birkaç sözcükle yazın").max(SHIFT_PROMPT_MAX, `Metin en çok ${SHIFT_PROMPT_MAX} karakter olabilir`)),
+    .pipe(z.string().min(SHIFT_PROMPT_MIN, zMetin(taslakMetin, (m) => m.neYapilacaginiBirkacSozcukle)).max(SHIFT_PROMPT_MAX, zMetin(taslakMetin, (m) => m.metinEnCokKarakter(SHIFT_PROMPT_MAX)))),
   rows: z
     .array(
       z.object({
@@ -72,7 +76,7 @@ export const draftWeekSchema = z.object({
         cells: z.array(z.string().max(120)).length(7),
       }),
     )
-    .max(SHIFT_PEOPLE_MAX, `Bir haftada en çok ${SHIFT_PEOPLE_MAX} kişi planlanır`),
+    .max(SHIFT_PEOPLE_MAX, zMetin(taslakMetin, (m) => m.birHaftadaEnCok(SHIFT_PEOPLE_MAX))),
 });
 export type DraftWeekInput = z.input<typeof draftWeekSchema>;
 
@@ -119,6 +123,13 @@ Order matters: assignments are applied in the order you list them, and a later o
 note is a short duty note for the cell ("kasa", "bar", "açılış") only when the instruction gives one, at most ${SHIFT_NOTE_MAX} characters; otherwise null.
 
 unclear: one short sentence in Turkish naming whatever you could not apply (an ambiguous name, a day outside the week, a request that is not about this week's shifts). null when everything was applied. If the instruction is not about shifts at all, return no assignments and say so here.`;
+
+/**
+ * Yönergenin kişinin diline göre hâli: İngilizce gören yöneticide metin İngilizce ya da Türkçe olabilir ve modelin notu
+ * (`unclear`) İngilizce yazılır; Türkçede yönergenin kendisidir
+ */
+export const shiftDraftSystem = (dil: Dil): string =>
+  dil === "tr" ? SHIFT_DRAFT_SYSTEM : SHIFT_DRAFT_SYSTEM.replace("written in Turkish", "written in English or Turkish").replace("one short sentence in Turkish", "one short sentence in English");
 
 export interface DraftContext {
   branch: { id: string; name: string };
@@ -171,18 +182,19 @@ const CLOCK = /^([01]?\d|2[0-4])[:.]([0-5]\d)$/;
 const SKIPPED_MAX = 8;
 
 /** Atamanın kutu metni (okuyucudan geçmeden önce); yazılamıyorsa nedeni */
-function draftText(presets: readonly ShiftPreset[], a: ShiftDraftRaw["assignments"][number]): { text: string } | { error: string } {
+function draftText(presets: readonly ShiftPreset[], a: ShiftDraftRaw["assignments"][number], dil: Dil = "tr"): { text: string } | { error: string } {
+  const m = taslakMetin(dil);
   const note = cleanName(a.note ?? "").slice(0, SHIFT_NOTE_MAX);
   const withNote = (head: string) => (note ? `${head} ${note}` : head);
   if (a.shift === "clear") return { text: "" };
-  if (a.shift === "off") return { text: withNote("İzin") };
+  if (a.shift === "off") return { text: withNote(m.izin) };
   if (a.shift === "hours") {
     const [start, end] = [a.start?.trim() ?? "", a.end?.trim() ?? ""];
-    if (!CLOCK.test(start) || !CLOCK.test(end)) return { error: "saatleri anlaşılamadı" };
+    if (!CLOCK.test(start) || !CLOCK.test(end)) return { error: m.saatleriAnlasilamadi };
     return { text: withNote(`${start.replace(".", ":")}-${end.replace(".", ":")}`) };
   }
   const preset = presets.find((p) => p.key === a.shift);
-  if (!preset) return { error: `bu şubede hazır ${a.shift === "morning" ? "sabahçı" : "akşamcı"} vardiyası yok; saatleri yazın` };
+  if (!preset) return { error: m.buSubedeHazirVardiyasi(a.shift === "morning" ? m.sabahci : m.aksamci) };
   return { text: withNote(presetText(preset)) };
 }
 
@@ -192,7 +204,8 @@ function draftText(presets: readonly ShiftPreset[], a: ShiftDraftRaw["assignment
  * de atlanır. Aynı kişi ve günde sonraki atama öncekinin üstüne yazar. Yeni kişi adı bir hesabınkiyle aynıysa o hesabın
  * satırı olur ("Kişi ekle" ile aynı kural).
  */
-export function draftToCells(raw: ShiftDraftRaw, ctx: Pick<DraftContext, "branch" | "people" | "presets">, accounts: readonly { id: number; name: string }[] = []): DraftResult {
+export function draftToCells(raw: ShiftDraftRaw, ctx: Pick<DraftContext, "branch" | "people" | "presets">, accounts: readonly { id: number; name: string }[] = [], dil: Dil = "tr"): DraftResult {
+  const m = taslakMetin(dil);
   type Person = { ref: string; userId: number | null; name: string };
   const byKey = new Map(ctx.people.map((p) => [p.key, p]));
   const known = new Map<string, Person>(ctx.people.map((p) => [fold(p.name), { ref: p.ref, userId: p.userId, name: p.name }]));
@@ -213,11 +226,11 @@ export function draftToCells(raw: ShiftDraftRaw, ctx: Pick<DraftContext, "branch
     else {
       const name = cleanName(a.newName ?? "");
       if (!name) {
-        skip("Bir kişi tanınamadı; adını listedeki gibi yazın.");
+        skip(m.birKisiTaninamadiAdini);
         continue;
       }
       if (name.length > SHIFT_NAME_MAX) {
-        skip(`“${name.slice(0, 20)}…” adı çok uzun.`);
+        skip(m.adiCokUzun(name.slice(0, 20)));
         continue;
       }
       let person = known.get(fold(name));
@@ -228,7 +241,7 @@ export function draftToCells(raw: ShiftDraftRaw, ctx: Pick<DraftContext, "branch
         const row = everyone.find((p) => p.ref === fresh.ref);
         if (!row) {
           if (everyone.length >= SHIFT_PEOPLE_MAX) {
-            skip(`${name} eklenemedi: bir haftada en çok ${SHIFT_PEOPLE_MAX} kişi planlanır.`);
+            skip(m.eklenemediBirHaftadaEn(name, SHIFT_PEOPLE_MAX));
             continue;
           }
           added.push(fresh);
@@ -239,19 +252,19 @@ export function draftToCells(raw: ShiftDraftRaw, ctx: Pick<DraftContext, "branch
       }
       targets = [person];
     }
-    const made = draftText(ctx.presets, a);
+    const made = draftText(ctx.presets, a, dil);
     for (const t of targets) {
       for (const day of days) {
         if ("error" in made) {
-          skip(`${t.name}, ${DAY_NAMES[day]}: ${made.error}.`);
+          skip(`${t.name}, ${gunAdlari(dil)[day]}: ${made.error}.`);
           continue;
         }
         const parsed = parseShiftCell(made.text);
         if (!parsed.ok) {
-          skip(`${t.name}, ${DAY_NAMES[day]}: ${parsed.error}`);
+          skip(`${t.name}, ${gunAdlari(dil)[day]}: ${cozHata(parsed.error, dil)}`);
           continue;
         }
-        cells.set(`${t.ref}|${day}`, { ref: t.ref, day, text: formatShiftCell(parsed.cell) });
+        cells.set(`${t.ref}|${day}`, { ref: t.ref, day, text: formatShiftCell(parsed.cell, dil) });
       }
     }
   }
@@ -294,6 +307,7 @@ export function applyDraft<R extends DraftRow>(rows: readonly R[], draft: Pick<D
 }
 
 /** Sonucun yöneticiye özeti: "12 kutu değişti · 1 kişi eklendi" */
-export function draftSummary(changed: number, people: number): string {
-  return [`${changed} kutu değişti`, people ? `${people} kişi eklendi` : null].filter(Boolean).join(" · ");
+export function draftSummary(changed: number, people: number, dil: Dil = "tr"): string {
+  const m = taslakMetin(dil);
+  return [m.kutuDegisti(changed), people ? m.kisiEklendi(people) : null].filter(Boolean).join(" · ");
 }

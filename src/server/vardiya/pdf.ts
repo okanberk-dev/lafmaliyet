@@ -4,7 +4,10 @@ import { join } from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 
-import { DAY_NAMES, dayHeadcount, hoursLabel, plannedRows, presetOf, presetShort, presetText, rowMinutes, shiftTimes, weekDays, weekLabel, type ShiftPreset, type ShiftRow } from "@/lib/vardiya";
+import { dilYereli, type Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { dayHeadcount, gunAdlari, hoursLabel, plannedRows, presetName, presetOf, presetShort, presetText, rowMinutes, shiftTimes, weekDays, weekLabel, type ShiftPreset, type ShiftRow } from "@/lib/vardiya";
+import { vardiyaOrtakMetin } from "@/lib/vardiya-ortak-metin";
 
 import { LAF_BEAN_PATH, LAF_LETTERS_PATH, LAF_MARK_BOX } from "./logo";
 
@@ -43,6 +46,8 @@ export interface ShiftPdfInput {
   /** Plana en son kim, ne zaman dokundu */
   updated: { by: string | null; at: string } | null;
   generatedAt: Date;
+  /** Belgenin dili: şubenin dili (`subeDili`), indirenin değil (docs/DIL.md); verilmezse Türkçe */
+  dil?: Dil;
 }
 
 // A4 yatay (punto)
@@ -77,14 +82,11 @@ const FOOT_ROW_H = 22;
 /** Sayfanın altında (kenar boşluğu dahil) açıklama ve alt bilgi için ayrılan yükseklik */
 const BOTTOM_RESERVE = MARGIN + 26;
 
-const MONTHS_SHORT = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
-const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-const upperTR = (v: string) => v.toLocaleUpperCase("tr-TR");
 
 /** Türkiye saatiyle "22 Kasım 2026 16:45" */
-function stampTR(at: Date): string {
+function stampTR(at: Date, dil: Dil): string {
   const tr = new Date(at.getTime() + 3 * 3_600_000).toISOString();
-  return `${Number(tr.slice(8, 10))} ${MONTHS[Number(tr.slice(5, 7)) - 1]} ${tr.slice(0, 4)} ${tr.slice(11, 16)}`;
+  return `${ortakBicim(dil).uzunTarih(tr.slice(0, 10))} ${tr.slice(11, 16)}`;
 }
 
 /** Genişliğe sığmayan metin "…" ile kısalır */
@@ -118,14 +120,17 @@ export async function renderShiftPdf(input: ShiftPdfInput): Promise<Uint8Array> 
   // Dosyalar zaten Latin ve Türkçe harflere indirilmiş (≈52 KB): yeniden alt küme çıkarılmaz
   const regular = await doc.embedFont(bytes.regular, { subset: false });
   const bold = await doc.embedFont(bytes.bold, { subset: false });
-  const title = `Vardiya planı · ${input.branchName} · ${weekLabel(input.monday)}`;
+  const dil = input.dil ?? "tr";
+  const ortak = vardiyaOrtakMetin(dil);
+  const m = ortak.pdf;
+  const title = m.baslik(input.branchName, weekLabel(input.monday, dil));
   doc.setTitle(title);
   doc.setAuthor("L'Affogato");
   doc.setCreator("ladmin.laffogato.net");
   doc.setProducer("ladmin.laffogato.net");
   doc.setCreationDate(input.generatedAt);
   doc.setModificationDate(input.generatedAt);
-  doc.setLanguage("tr-TR");
+  doc.setLanguage(dilYereli(dil));
 
   const presets = input.presets ?? [];
   const days = weekDays(input.monday);
@@ -160,24 +165,24 @@ export async function renderShiftPdf(input: ShiftPdfInput): Promise<Uint8Array> 
     page.drawSvgPath(LAF_LETTERS_PATH, { x: MARGIN, y: top, scale, color: GREEN });
     page.drawSvgPath(LAF_BEAN_PATH, { x: MARGIN, y: top, scale, color: GOLD });
     const textX = MARGIN + logoW + 18;
-    spaced(page, "VARDİYA PLANI", textX, top - 9, 7.5, bold, MUTE, 1.6);
-    page.drawText(weekLabel(input.monday), { x: textX, y: top - 31, size: 21, font: bold, color: INK });
-    const tag = pages > 1 ? `ŞUBE · SAYFA ${p + 1} / ${pages}` : "ŞUBE";
+    spaced(page, m.ust, textX, top - 9, 7.5, bold, MUTE, 1.6);
+    page.drawText(weekLabel(input.monday, dil), { x: textX, y: top - 31, size: 21, font: bold, color: INK });
+    const tag = pages > 1 ? m.sayfa(p + 1, pages) : m.sube;
     spaced(page, tag, right - spacedWidth(tag, 7.5, bold, 1.6), top - 9, 7.5, bold, MUTE, 1.6);
     page.drawText(branch, { x: right - regular.widthOfTextAtSize(branch, 21), y: top - 31, size: 21, font: regular, color: GREEN });
     page.drawLine({ start: { x: MARGIN, y: top - HEADER_H + 4 }, end: { x: right, y: top - HEADER_H + 4 }, thickness: 1, color: GREEN });
 
     // ---- Tablo başlığı: günün adı küçük ve aralıklı, altında günün sayısı
     let y = tableTop;
-    spaced(page, "KİŞİ", MARGIN, y - 12, 7, bold, MUTE, 1.2);
+    spaced(page, m.kisi, MARGIN, y - 12, 7, bold, MUTE, 1.2);
     days.forEach((date, i) => {
       const x = MARGIN + NAME_W + i * DAY_W;
-      spaced(page, upperTR(DAY_NAMES[i]), x + 2, y - 12, 7, bold, MUTE, 1.2);
+      spaced(page, gunAdlari(dil)[i].toLocaleUpperCase(dilYereli(dil)), x + 2, y - 12, 7, bold, MUTE, 1.2);
       const num = String(Number(date.slice(8, 10)));
       page.drawText(num, { x: x + 2, y: y - 28, size: 14, font: bold, color: INK });
-      page.drawText(MONTHS_SHORT[Number(date.slice(5, 7)) - 1], { x: x + 2 + bold.widthOfTextAtSize(num, 14) + 4, y: y - 28, size: 8.5, font: regular, color: MUTE });
+      page.drawText(ortakBicim(dil).monthLabel(date.slice(0, 7)).slice(0, 3), { x: x + 2 + bold.widthOfTextAtSize(num, 14) + 4, y: y - 28, size: 8.5, font: regular, color: MUTE });
     });
-    const totalHead = "TOPLAM";
+    const totalHead = m.toplam;
     spaced(page, totalHead, right - spacedWidth(totalHead, 7, bold, 1.2), y - 12, 7, bold, MUTE, 1.2);
     y -= HEAD_H;
     page.drawLine({ start: { x: MARGIN, y }, end: { x: right, y }, thickness: 0.6, color: QUIET });
@@ -185,7 +190,7 @@ export async function renderShiftPdf(input: ShiftPdfInput): Promise<Uint8Array> 
     // ---- Satırlar: kutu yok; daire, saat ve altında not. Aralarında ince çizgi
     const slice = rows.slice(p * perPage, (p + 1) * perPage);
     if (!rows.length) {
-      page.drawText("Bu hafta için vardiya yazılmadı.", { x: MARGIN, y: y - 24, size: 11, font: regular, color: MUTE });
+      page.drawText(m.bos, { x: MARGIN, y: y - 24, size: 11, font: regular, color: MUTE });
       y -= rowH;
     }
     const r = density.dot;
@@ -200,17 +205,17 @@ export async function renderShiftPdf(input: ShiftPdfInput): Promise<Uint8Array> 
         const cy = note ? mid + density.note * 0.55 : mid;
         const tx = x + 2 + 2 * r + 5;
         if (cell.kind === "off") {
-          mark(page, x + 2 + r, cy, r, { letter: "İ" });
-          page.drawText("İzin", { x: tx, y: cy - density.time * 0.36, size: density.time, font: regular, color: MUTE });
+          mark(page, x + 2 + r, cy, r, { letter: ortak.izinHarfi });
+          page.drawText(ortak.izin, { x: tx, y: cy - density.time * 0.36, size: density.time, font: regular, color: MUTE });
         } else {
           const preset = presetOf(presets, cell);
-          mark(page, x + 2 + r, cy, r, preset ? { fill: DOT[preset.key], letter: presetShort(preset) } : {});
+          mark(page, x + 2 + r, cy, r, preset ? { fill: DOT[preset.key], letter: presetShort(preset, dil) } : {});
           page.drawText(shiftTimes(cell), { x: tx, y: cy - density.time * 0.36, size: density.time, font: regular, color: INK });
         }
         if (note) page.drawText(note, { x: tx, y: cy - density.time * 0.36 - density.note - 2, size: density.note, font: regular, color: MUTE });
       });
       const minutes = rowMinutes(row);
-      const total = minutes ? hoursLabel(minutes) : "–";
+      const total = minutes ? hoursLabel(minutes, dil) : "–";
       page.drawText(total, { x: right - bold.widthOfTextAtSize(total, 10), y: mid - 3.5, size: 10, font: bold, color: minutes ? INK : QUIET });
       y -= rowH;
       page.drawLine({ start: { x: MARGIN, y }, end: { x: right, y }, thickness: 0.5, color: HAIR });
@@ -218,11 +223,11 @@ export async function renderShiftPdf(input: ShiftPdfInput): Promise<Uint8Array> 
 
     // ---- Son sayfada özet: gün gün çalışan sayısı ve toplam saat
     if (p === pages - 1 && rows.length) {
-      spaced(page, "ÇALIŞAN", MARGIN, y - 14.5, 7, bold, MUTE, 1.2);
+      spaced(page, m.calisan, MARGIN, y - 14.5, 7, bold, MUTE, 1.2);
       headcount.forEach((n, i) => {
-        if (n) page.drawText(`${n} kişi`, { x: MARGIN + NAME_W + i * DAY_W + 2, y: y - 15, size: 9, font: regular, color: MUTE });
+        if (n) page.drawText(ortak.kisi(n), { x: MARGIN + NAME_W + i * DAY_W + 2, y: y - 15, size: 9, font: regular, color: MUTE });
       });
-      const sum = hoursLabel(totalMinutes);
+      const sum = hoursLabel(totalMinutes, dil);
       page.drawText(sum, { x: right - bold.widthOfTextAtSize(sum, 10), y: y - 15, size: 10, font: bold, color: GREEN });
     }
 
@@ -235,11 +240,11 @@ export async function renderShiftPdf(input: ShiftPdfInput): Promise<Uint8Array> 
       page.drawText(text, { x: lx + 14, y: fy, size: 8, font: regular, color: MUTE });
       lx += 14 + regular.widthOfTextAtSize(text, 8) + 18;
     };
-    for (const preset of presets) legend(`${preset.label} ${presetText(preset)}`, { fill: DOT[preset.key], letter: presetShort(preset) });
-    if (presets.length) legend("Başka saat", {});
-    legend("İzin", { letter: "İ" });
-    const changed = input.updated ? ` · Son değişiklik: ${[input.updated.by ? safe(input.updated.by, regular) : null, stampTR(new Date(input.updated.at))].filter(Boolean).join(", ")}` : "";
-    const stamp = fit(`Oluşturulma: ${stampTR(input.generatedAt)}${changed}`, regular, 7.5, right - lx - 8);
+    for (const preset of presets) legend(`${presetName(preset, dil)} ${presetText(preset)}`, { fill: DOT[preset.key], letter: presetShort(preset, dil) });
+    if (presets.length) legend(m.baskaSaat, {});
+    legend(ortak.izin, { letter: ortak.izinHarfi });
+    const changed = input.updated ? m.sonDegisiklik([input.updated.by ? safe(input.updated.by, regular) : null, stampTR(new Date(input.updated.at), dil)].filter(Boolean).join(", ")) : "";
+    const stamp = fit(m.olusturulma(stampTR(input.generatedAt, dil), changed), regular, 7.5, right - lx - 8);
     page.drawText(stamp, { x: right - regular.widthOfTextAtSize(stamp, 7.5), y: fy, size: 7.5, font: regular, color: QUIET });
   }
   return doc.save();

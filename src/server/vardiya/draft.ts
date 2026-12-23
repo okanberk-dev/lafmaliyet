@@ -1,11 +1,14 @@
 import "server-only";
 
+import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { todayTR } from "@/lib/reminders";
 import { cleanName, formatShiftCell, nameRef, parseShiftCell, refUserId, shiftAccountRefused, userRef, weekStart } from "@/lib/vardiya";
-import { draftPeople, draftToCells, draftWeekSchema, SHIFT_DRAFT_SYSTEM, ShiftDraftRaw, shiftDraftTask, type DraftResult, type DraftWeekInput } from "@/lib/vardiya-taslak";
+import { vardiyaOrtakMetin } from "@/lib/vardiya-ortak-metin";
+import { draftPeople, draftToCells, draftWeekSchema, ShiftDraftRaw, shiftDraftSystem, shiftDraftTask, type DraftResult, type DraftWeekInput } from "@/lib/vardiya-taslak";
 import { extractText, shiftDraftStatus } from "@/server/ai/claude";
 import { listBranches } from "@/server/branches";
 import { schema as s, type DB } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { kapsamKimlikleri } from "@/server/yonetici-kapsami";
 import { UserError } from "@/server/user-error";
@@ -27,9 +30,11 @@ export const shiftDraftState = async (now: Date = new Date()) => (await shiftDra
  */
 export async function draftShiftWeek(db: DB, me: { id: number }, raw: DraftWeekInput, now: Date = new Date()): Promise<DraftResult> {
   const data = draftWeekSchema.parse(raw);
+  // Kutuların metni, atlananlar ve modelin notu yöneticinin okuyacağı dilde
+  const dil = await istekDili();
   const monday = weekStart(data.week);
   const branch = shiftBranches(await listBranches(db)).find((b) => b.id === data.branchId);
-  if (!branch) throw new UserError("Şube bulunamadı ya da kapalı; sayfayı yenileyin.");
+  if (!branch) throw new UserError(dilli(vardiyaOrtakMetin, (m) => m.subeYok));
   const users = await db.select({ id: s.users.id, name: s.users.name, active: s.users.active, role: s.users.role, branchId: s.users.branchId, subeKapsami: kapsamKimlikleri() }).from(s.users);
   // Şubelerle sınırlı yöneticide taslak da yalnız onun görebildiği kişileri önerir
   const goren = kapsamliKisiOf();
@@ -43,7 +48,7 @@ export async function draftShiftWeek(db: DB, me: { id: number }, raw: DraftWeekI
     if (uid !== null && !allowed.has(uid)) {
       // Boş satır yok sayılır, dolu satırda kayıt da reddederdi
       if (r.cells.every((t) => !t.trim())) return [];
-      throw new UserError(shiftAccountRefused(typed));
+      throw new UserError(ikiDilde((dil) => shiftAccountRefused(typed, dil)));
     }
     // Hesabı duran kişi güncel adıyla (istemcinin gönderdiği ad eski olabilir); hesabı olmayan çalışan yazılan adıyla
     const name = uid !== null ? (names.get(uid) ?? typed) : typed;
@@ -53,17 +58,17 @@ export async function draftShiftWeek(db: DB, me: { id: number }, raw: DraftWeekI
     // Okunamayan kutu modele boş gider (ekran onu zaten kırmızı gösterir)
     const cells = r.cells.map((t) => {
       const p = parseShiftCell(t);
-      return p.ok ? formatShiftCell(p.cell) : "";
+      return p.ok ? formatShiftCell(p.cell, dil) : "";
     });
     return [{ ref, userId: uid !== null && names.has(uid) ? uid : null, name, cells }];
   });
   // Hazır vardiyalar şubenin ayarından (ekrandaki S / A düğmeleriyle aynı saatler)
   const ctx = { branch: { id: branch.id, name: branch.name }, presets: await loadShiftPresets(branch.id, db), monday, today: todayTR(now), people: draftPeople(rows) };
-  const res = await extractText({ userId: me.id, system: SHIFT_DRAFT_SYSTEM, task: shiftDraftTask(ctx, data.prompt), schema: ShiftDraftRaw });
+  const res = await extractText({ userId: me.id, system: shiftDraftSystem(dil), task: shiftDraftTask(ctx, data.prompt), schema: ShiftDraftRaw });
   if (!res.ok) throw new UserError(res.message);
   // Yeni kişi adı ızgarada olmayan etkin bir hesabınkiyse o hesabın satırı olur ("Kişi ekle" ile aynı)
   // Başka şubeye kilitli hesap önerilmez (şube kapsamı C P2-11; shiftCandidate)
   const sube = await vardiyaSubesi(db, branch.id);
   const accounts = users.filter((u) => u.active && !seen.has(userRef(u.id)) && shiftCandidate(u, sube, goren)).map((u) => ({ id: u.id, name: u.name }));
-  return draftToCells(res.data, ctx, accounts);
+  return draftToCells(res.data, ctx, accounts, dil);
 }

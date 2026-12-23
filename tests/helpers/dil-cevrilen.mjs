@@ -16,6 +16,7 @@ export const CEVRILEN = [
   "src/app/panel/kapsam-disi",
   "src/app/panel/layout.tsx",
   "src/app/panel/system-banner.tsx",
+  "src/app/panel/vardiya",
   "src/app/yonetim/(konsol)/kabuk.tsx",
   "src/app/yonetim/(konsol)/layout.tsx",
   "src/app/yonetim/(konsol)/sekmeler.tsx",
@@ -50,4 +51,8 @@ export const CEVRILEN = [
   "src/components/panel/top-actions.tsx",
   "src/server/actions/branch-view.ts",
   "src/server/actions/push.ts",
+  "src/server/actions/vardiya.ts",
+  "src/app/api/vardiya",
+  "src/server/vardiya/draft.ts",
+  "src/server/vardiya/pdf.ts",
 ];

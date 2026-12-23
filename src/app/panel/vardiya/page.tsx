@@ -2,34 +2,36 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { SegmentedLinks } from "@/components/ui/segmented";
+import { dilYereli, type Dil } from "@/lib/dil";
 import { addDays, todayTR } from "@/lib/reminders";
 import { buildRows, canEditShifts, formatShiftCell, shiftGridLinks, userRef, VARDIYA_PATH, weekLabel, weekParam, type ShiftRow } from "@/lib/vardiya";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { shiftDraftState } from "@/server/vardiya/draft";
 import { loadShiftPresets } from "@/server/vardiya/presets";
 import { loadShiftEntries, loadShiftWeek, shiftBranches } from "@/server/vardiya/store";
 
 import { ShiftGrid, type GridRow } from "./shift-grid";
+import { vardiyaMetin } from "./vardiya-metin";
 
-export const metadata: Metadata = { title: "Vardiya" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => vardiyaMetin(dil).vardiya);
 // "Yazarak doldur" bu sayfanın sunucu eylemiyle çalışır (istek en çok 45 sn bekler; src/server/ai/run.ts AI_TIMEOUTS)
 export const maxDuration = 60;
 
 /** Bir ekran bir ad: yönetici planı ayarlar, personel yalnız görür */
-const TITLE = { admin: "Vardiya ayarlama", staff: "Vardiya" } as const;
-const DESCRIPTION = {
-  admin: "Haftanın vardiyalarını yazıp kaydedin; PDF'i kendiliğinden hazırlanır, plan sonradan düzenlenir.",
-  staff: "Haftanın vardiya planı. PDF olarak açıp kaydedebilirsiniz.",
-} as const;
-const MORE =
-  "Günün kutusuna saatleri yazın (“10-18”, “18-02 bar”), izin için “izin”. “Yazarak doldur”a haftayı cümleyle yazınca kutular taslak olarak dolar; metin ve adlar Claude'a (Anthropic) gönderilir. PDF kaydedilen plandan çizilir. O gün vardiyası olan personel karaoke rezervasyonlarının e-posta hatırlatmalarını alır.";
+const TITLE = (soz: typeof vardiyaMetin.tr) => ({ admin: soz.vardiyaAyarlama, staff: soz.vardiya } as const);
+const DESCRIPTION = (soz: typeof vardiyaMetin.tr) => ({
+  admin: soz.haftaninVardiyalariniYazipKaydedin,
+  staff: soz.haftaninVardiyaPlaniPdf,
+} as const);
 
 /**
  * Vardiya planı (docs/VARDIYA.md): hafta `?hafta=YYYY-AA-GG` (haftanın herhangi bir günü; yoksa bu hafta), şube panelin
@@ -37,12 +39,25 @@ const MORE =
  * birden çok şube açıksa önce "Hangi şubenin vardiyası?" sorulur; tek şube açıksa o şube. Yönetici ızgarayı düzenler;
  * personel salt okunur görür.
  */
-export default function VardiyaPage({ searchParams }: PageProps<"/panel/vardiya">) {
+export default function VardiyaPage(props: PageProps<"/panel/vardiya">) {
+  return (
+    <Suspense fallback={<PageSkeleton rows={8} />}>
+      <DilKoku>
+        <DilliSayfa {...props} />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa({ searchParams }: PageProps<"/panel/vardiya">) {
+  const dil = await istekDili();
+  const soz = vardiyaMetin(dil);
   return (
     <Suspense
       fallback={
         <>
-          <PageHeader path={VARDIYA_PATH} role="staff" title={TITLE.staff} description={DESCRIPTION.staff} />
+          <PageHeader path={VARDIYA_PATH} role="staff" title={TITLE(soz).staff} description={DESCRIPTION(soz).staff} dil={dil} />
           <PageSkeleton rows={8} />
         </>
       }
@@ -52,16 +67,19 @@ export default function VardiyaPage({ searchParams }: PageProps<"/panel/vardiya"
   );
 }
 
-const toGrid = (rows: readonly ShiftRow[]): GridRow[] => rows.map((r) => ({ ref: r.ref, userId: r.userId, name: r.name, texts: r.cells.map(formatShiftCell) }));
+const toGrid = (rows: readonly ShiftRow[], dil: Dil = "tr"): GridRow[] => rows.map((r) => ({ ref: r.ref, userId: r.userId, name: r.name, texts: r.cells.map((c) => formatShiftCell(c, dil)) }));
 
 /** "Son değişiklik: Okan · 22 Kas 16:40" (Türkiye saati) */
-function updatedLine(u: { by: string | null; at: string } | null): string | null {
+function updatedLine(u: { by: string | null; at: string } | null, dil: Dil = "tr"): string | null {
+  const soz = vardiyaMetin(dil);
   if (!u) return null;
-  const at = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(new Date(u.at));
-  return `Son değişiklik: ${[u.by, at].filter(Boolean).join(" · ")}`;
+  const at = new Intl.DateTimeFormat(dilYereli(dil), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(new Date(u.at));
+  return soz.sonDegisiklik([u.by, at].filter(Boolean).join(" · "));
 }
 
 async function VardiyaContent({ searchParams }: { searchParams: PageProps<"/panel/vardiya">["searchParams"] }) {
+  const dil = await istekDili();
+  const soz = vardiyaMetin(dil);
   const user = await requireCan("kayit.yaz", "sube");
   const sp = await searchParams;
   const today = todayTR();
@@ -81,10 +99,10 @@ async function VardiyaContent({ searchParams }: { searchParams: PageProps<"/pane
   if (physical.length > 1 && !physical.some((b) => b.id === scope)) {
     return (
       <>
-        <PageHeader path={VARDIYA_PATH} role={user.role} title={TITLE[view]} description={DESCRIPTION[view]} more={canEdit ? MORE : undefined} />
+        <PageHeader path={VARDIYA_PATH} role={user.role} title={TITLE(soz)[view]} description={DESCRIPTION(soz)[view]} more={canEdit ? soz.gununKutusunaSaatleriYazin : undefined} dil={dil} />
         <BranchChooser
-          title="Hangi şubenin vardiyası?"
-          description={canEdit ? "Vardiya planı şube başına yazılır. Şubeyi seçin; plan o şubeyle açılır, Kaydet o şubeye yazar." : "Vardiya planı şube başına. Şubeyi seçin; o şubenin planı açılır."}
+          title={soz.hangiSubeninVardiyasi}
+          description={canEdit ? soz.vardiyaPlaniSubeBasina : soz.vardiyaPlaniSubeBasinaSubeyi}
           path={VARDIYA_PATH}
           params={{ hafta: hafta ? monday : undefined }}
           branches={physical}
@@ -111,30 +129,31 @@ async function VardiyaContent({ searchParams }: { searchParams: PageProps<"/pane
       <PageHeader
         path={VARDIYA_PATH}
         role={user.role}
-        title={TITLE[view]}
-        description={DESCRIPTION[view]}
-        more={canEdit ? MORE : undefined}
+        title={TITLE(soz)[view]}
+        description={DESCRIPTION(soz)[view]}
+        more={canEdit ? soz.gununKutusunaSaatleriYazin : undefined}
         actions={
           <>
-            <ButtonLink href={href(prevMonday)} variant="secondary" size="sm" aria-label={`Önceki hafta: ${weekLabel(prevMonday)}`}>
-              <ChevronLeft size={15} aria-hidden="true" /> Önceki
+            <ButtonLink href={href(prevMonday)} variant="secondary" size="sm" aria-label={soz.oncekiHafta(weekLabel(prevMonday, dil))}>
+              <ChevronLeft size={15} aria-hidden="true" /> {soz.onceki}
             </ButtonLink>
             {monday !== thisWeek ? (
               <ButtonLink href={href(thisWeek)} variant="secondary" size="sm">
-                Bu hafta
+                {soz.buHafta}
               </ButtonLink>
             ) : null}
-            <ButtonLink href={href(addDays(monday, 7))} variant="secondary" size="sm" aria-label={`Sonraki hafta: ${weekLabel(addDays(monday, 7))}`}>
-              Sonraki <ChevronRight size={15} aria-hidden="true" />
+            <ButtonLink href={href(addDays(monday, 7))} variant="secondary" size="sm" aria-label={soz.sonrakiHafta(weekLabel(addDays(monday, 7), dil))}>
+              {soz.sonraki} <ChevronRight size={15} aria-hidden="true" />
             </ButtonLink>
           </>
         }
+        dil={dil}
       />
       <div className="space-y-4">
         {/* Birden çok şube açıkken hangi şubenin planı: seçim panelin şube seçicisine yazılır (?sube= benimsenir).
             Şubesine kilitli personelde seçici yok */}
         {physical.length > 1 && !lock ? (
-          <SegmentedLinks label="Şube" value={branch.id} options={physical.map((b) => ({ value: b.id, label: b.name, href: href(monday, b.id) }))} />
+          <SegmentedLinks label={soz.sube} value={branch.id} options={physical.map((b) => ({ value: b.id, label: b.name, href: href(monday, b.id) }))} />
         ) : null}
         {/* Şube değişince ızgara baştan kurulur (doldurma biçimi şubenin hazır vardiyasına göre açılır) */}
         <ShiftGrid
@@ -145,11 +164,11 @@ async function VardiyaContent({ searchParams }: { searchParams: PageProps<"/pane
           today={today}
           canEdit={canEdit}
           meRef={userRef(user.id)}
-          rows={toGrid(week.rows)}
+          rows={toGrid(week.rows, dil)}
           others={week.others}
-          previous={previous ? toGrid(buildRows(prevMonday, [], previous.entries)) : null}
+          previous={previous ? toGrid(buildRows(prevMonday, [], previous.entries), dil) : null}
           stamp={`${week.branch.id}:${monday}:${week.updated?.at ?? "bos"}:${week.rows.length}:${week.rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0)}`}
-          updatedText={updatedLine(week.updated)}
+          updatedText={updatedLine(week.updated, dil)}
           draftState={draft}
           // Şube ayarları ve Ayarlar bağlantıları yalnız açabilen role (müdürde null; src/lib/vardiya.ts › shiftGridLinks)
           links={shiftGridLinks(user.role, week.branch.id)}

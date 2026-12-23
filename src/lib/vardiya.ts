@@ -1,8 +1,12 @@
 import { z } from "zod";
 
 import type { Role } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
+import { hatalariKaydet, zMetin } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { can, openableHref } from "@/lib/roles";
 import { addDays, isCalendarDate } from "@/lib/reminders";
+import { vardiyaOrtakMetin } from "@/lib/vardiya-ortak-metin";
 
 /**
  * Vardiya planı: saf kurallar ve metinler (ekran, sunucu eylemi, PDF ve testler paylaşır; tests/vardiya.test.ts).
@@ -29,15 +33,9 @@ export type ShiftCell = { kind: "work"; startMin: number; endMin: number; note: 
 
 export type ParsedCell = { ok: true; cell: ShiftCell | null } | { ok: false; error: string };
 
-export const SHIFT_TEXT = {
-  format: "Saatleri “10-18” ya da “10:30-18:00” gibi yazın; izin için “izin”.",
-  hour: "Saat 00–23 arasında olmalı (bitiş için 24 de yazılır).",
-  minute: "Dakika 00–59 arasında olmalı.",
-  same: "Bitiş başlangıçla aynı olamaz.",
-  late: "Vardiya en geç ertesi gün 06:00'da biter.",
-  long: "Vardiya 16 saatten uzun olamaz; saatleri kontrol edin.",
-  note: `Not en çok ${SHIFT_NOTE_MAX} karakter.`,
-} as const;
+/** Kutunun iletileri (Türkçesi); İngilizcesi kayıt defterinden, `cozHata` (src/lib/dil/hata.ts) */
+export const SHIFT_TEXT = vardiyaOrtakMetin.tr.hucre;
+hatalariKaydet({ tr: vardiyaOrtakMetin.tr.hucre, en: vardiyaOrtakMetin.en.hucre });
 
 const two = (n: number) => String(n).padStart(2, "0");
 const fold = (v: string) => v.toLocaleLowerCase("tr-TR");
@@ -114,7 +112,9 @@ export interface ShiftPreset {
 /** Hazır vardiyaların anahtarları, ekrandaki sırayla */
 export const PRESET_KEYS = ["morning", "evening"] as const satisfies readonly ShiftPreset["key"][];
 /** Hazır vardiyanın adı: düğmenin harfi ve "s" / "a" kısaltması bundan */
-export const PRESET_LABELS: Record<ShiftPreset["key"], string> = { morning: "Sabahçı", evening: "Akşamcı" };
+export const PRESET_LABELS: Record<ShiftPreset["key"], string> = vardiyaOrtakMetin.tr.hazir;
+/** Hazır vardiyanın adı kişinin dilinde (`label` Türkçedir: şubenin kaydından gelir, işlem geçmişi ve asistan onu okur) */
+export const presetName = (p: Pick<ShiftPreset, "key" | "label">, dil: Dil = "tr") => (dil === "tr" ? p.label : vardiyaOrtakMetin(dil).hazir[p.key]);
 
 /**
  * Tohum (TUT-1 PR-8): şube ayarı (Şube ayarları › Hazır vardiyalar) hiç kaydedilmemiş şubenin hazır vardiyaları, şube
@@ -188,12 +188,13 @@ export function presetOf(presets: readonly ShiftPreset[], cell: ShiftCell | null
 /** Hazır vardiyanın kutuya yazılan metni: "09:00–18:00" */
 export const presetText = (p: Pick<ShiftPreset, "startMin" | "endMin">) => `${clockOf(p.startMin)}–${clockOf(p.endMin)}`;
 
-/** Hazır vardiyanın ızgaradaki tek harfli düğmesi: "S" (sabahçı), "A" (akşamcı) */
-export const presetShort = (p: ShiftPreset) => p.label.charAt(0);
+/** Hazır vardiyanın ızgaradaki tek harfli düğmesi: "S" (sabahçı), "A" (akşamcı); İngilizcede "M" ve "E" */
+export const presetShort = (p: ShiftPreset, dil: Dil = "tr") => presetName(p, dil).charAt(0);
 
-const ABBR: Record<ShiftPreset["key"], RegExp> = {
-  morning: /^(sabahçı|sabahci|sabah|s)(?:\s+(.*))?$/,
-  evening: /^(akşamcı|aksamci|akşam|aksam|a)(?:\s+(.*))?$/,
+const ABBR: Record<Dil, Record<ShiftPreset["key"], RegExp>> = {
+  tr: { morning: /^(sabahçı|sabahci|sabah|s)(?:\s+(.*))?$/, evening: /^(akşamcı|aksamci|akşam|aksam|a)(?:\s+(.*))?$/ },
+  // İngilizce ekranın harfleri ("m", "e"); Türkçe kısaltmalar orada da okunur
+  en: { morning: /^(morning|m|sabahçı|sabahci|sabah|s)(?:\s+(.*))?$/, evening: /^(evening|e|akşamcı|aksamci|akşam|aksam|a)(?:\s+(.*))?$/ },
 };
 
 /**
@@ -201,11 +202,12 @@ const ABBR: Record<ShiftPreset["key"], RegExp> = {
  * açılır; ardından görev notu yazılabilir ("s kasa" → "09:00–18:00 kasa"). Hazır vardiyası olmayan şubede ve başka her
  * metinde metin olduğu gibi döner (saat olarak okunur).
  */
-export function expandShiftAbbr(presets: readonly ShiftPreset[], text: string): string {
+export function expandShiftAbbr(presets: readonly ShiftPreset[], text: string, dil: Dil = "tr"): string {
   const raw = text.trim();
-  const low = fold(raw);
+  // "MORNING" Türkçe küçültmede noktasız ı alır: İngilizcede kendi küçültmesi
+  const low = dil === "en" ? raw.toLowerCase() : fold(raw);
   for (const p of presets) {
-    const m = ABBR[p.key].exec(low);
+    const m = ABBR[dil][p.key].exec(low);
     if (!m) continue;
     const note = raw.slice(m[1].length).trim();
     return note ? `${presetText(p)} ${note}` : presetText(p);
@@ -213,10 +215,10 @@ export function expandShiftAbbr(presets: readonly ShiftPreset[], text: string): 
   return text;
 }
 
-/** Hücrenin ekrandaki ve kutudaki metni: "10:00–18:00 · kasa", "İzin", planlanmadıysa boş */
-export function formatShiftCell(cell: ShiftCell | null): string {
+/** Hücrenin ekrandaki ve kutudaki metni: "10:00–18:00 · kasa", "İzin" ("Off"), planlanmadıysa boş. İki dilin yazımını da parseShiftCell okur */
+export function formatShiftCell(cell: ShiftCell | null, dil: Dil = "tr"): string {
   if (!cell) return "";
-  const head = cell.kind === "off" ? "İzin" : shiftTimes(cell);
+  const head = cell.kind === "off" ? vardiyaOrtakMetin(dil).izin : shiftTimes(cell);
   return cell.note ? `${head} · ${cell.note}` : head;
 }
 
@@ -226,13 +228,14 @@ export function shiftMinutes(cell: ShiftCell | null): number {
 }
 
 /** Dakika → "40 sa", "37,5 sa", "7 sa 20 dk" (çeyrek ve yarım saat ondalıkla, başkası dakikayla) */
-export function hoursLabel(minutes: number): string {
-  if (minutes <= 0) return "0 sa";
+export function hoursLabel(minutes: number, dil: Dil = "tr"): string {
+  const soz = vardiyaOrtakMetin(dil);
+  if (minutes <= 0) return soz.saat("0");
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (!m) return `${h} sa`;
-  if (m % 15 === 0) return `${String(h + m / 60).replace(".", ",")} sa`;
-  return `${h} sa ${m} dk`;
+  if (!m) return soz.saat(`${h}`);
+  if (m % 15 === 0) return soz.saat(ortakBicim(dil).sayiGirdisi(h + m / 60));
+  return soz.saatDakika(h, m);
 }
 
 export const sameCell = (a: ShiftCell | null, b: ShiftCell | null) => formatShiftCell(a) === formatShiftCell(b) && a?.kind === b?.kind;
@@ -257,30 +260,34 @@ export function weekDays(monday: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 }
 
-const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-export const DAY_NAMES = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"] as const;
-export const DAY_SHORT = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"] as const;
+/** Haftanın günleri, Pazartesi'den; ekranda `gunAdlari(dil)` */
+export const DAY_NAMES: readonly string[] = vardiyaOrtakMetin.tr.gunler;
+export const DAY_SHORT: readonly string[] = vardiyaOrtakMetin.tr.gunlerKisa;
+export const gunAdlari = (dil: Dil = "tr"): readonly string[] => vardiyaOrtakMetin(dil).gunler;
+export const gunKisaltmalari = (dil: Dil = "tr"): readonly string[] => vardiyaOrtakMetin(dil).gunlerKisa;
 
 const dayOf = (date: string) => Number(date.slice(8, 10));
-const monthOf = (date: string) => MONTHS[Number(date.slice(5, 7)) - 1];
+/** "Kasım" / "November" */
+const monthOf = (date: string, dil: Dil) => ortakBicim(dil).monthLabel(date.slice(0, 7)).split(" ")[0];
 const yearOf = (date: string) => date.slice(0, 4);
 
 /** "23–29 Kasım 2026", "30 Kasım – 6 Aralık 2026", "28 Aralık 2026 – 3 Ocak 2027" */
-export function weekLabel(monday: string): string {
+export function weekLabel(monday: string, dil: Dil = "tr"): string {
   const sunday = addDays(monday, 6);
-  if (yearOf(monday) !== yearOf(sunday)) return `${dayOf(monday)} ${monthOf(monday)} ${yearOf(monday)} – ${dayOf(sunday)} ${monthOf(sunday)} ${yearOf(sunday)}`;
-  if (monthOf(monday) !== monthOf(sunday)) return `${dayOf(monday)} ${monthOf(monday)} – ${dayOf(sunday)} ${monthOf(sunday)} ${yearOf(sunday)}`;
-  return `${dayOf(monday)}–${dayOf(sunday)} ${monthOf(sunday)} ${yearOf(sunday)}`;
+  if (yearOf(monday) !== yearOf(sunday)) return `${dayOf(monday)} ${monthOf(monday, dil)} ${yearOf(monday)} – ${dayOf(sunday)} ${monthOf(sunday, dil)} ${yearOf(sunday)}`;
+  if (monthOf(monday, dil) !== monthOf(sunday, dil)) return `${dayOf(monday)} ${monthOf(monday, dil)} – ${dayOf(sunday)} ${monthOf(sunday, dil)} ${yearOf(sunday)}`;
+  return `${dayOf(monday)}–${dayOf(sunday)} ${monthOf(sunday, dil)} ${yearOf(sunday)}`;
 }
 
 /** Gün başlığı: "Pzt 23" (ay değişen haftada "Pzt 30 Kas") */
-export function dayHeading(date: string, index: number, withMonth = false): string {
-  return `${DAY_SHORT[index]} ${dayOf(date)}${withMonth ? ` ${monthOf(date).slice(0, 3)}` : ""}`;
+export function dayHeading(date: string, index: number, withMonth = false, dil: Dil = "tr"): string {
+  return `${gunKisaltmalari(dil)[index]} ${dayOf(date)}${withMonth ? ` ${monthOf(date, dil).slice(0, 3)}` : ""}`;
 }
 
-/** "23 Kasım Pazartesi" */
-export function dayLong(date: string, index: number): string {
-  return `${dayOf(date)} ${monthOf(date)} ${DAY_NAMES[index]}`;
+/** "23 Kasım Pazartesi" / "Monday 23 November" */
+export function dayLong(date: string, index: number, dil: Dil = "tr"): string {
+  const gun = `${dayOf(date)} ${monthOf(date, dil)}`;
+  return dil === "en" ? `${gunAdlari(dil)[index]} ${gun}` : `${gun} ${gunAdlari(dil)[index]}`;
 }
 
 // ---------------------------------------------------------------- Kişi
@@ -374,13 +381,14 @@ export const dayHeadcount = (rows: readonly Pick<ShiftRow, "cells">[]) => Array.
 export const plannedRows = <T extends Pick<ShiftRow, "cells">>(rows: readonly T[]) => rows.filter((r) => r.cells.some(Boolean));
 
 /** İşlem geçmişinin ve bildirimin özeti: "5 kişi · 28 vardiya · 3 izin" */
-export function weekSummary(rows: readonly Pick<ShiftRow, "cells">[]): string {
+export function weekSummary(rows: readonly Pick<ShiftRow, "cells">[], dil: Dil = "tr"): string {
+  const m = vardiyaOrtakMetin(dil);
   const planned = plannedRows(rows);
   const cells = planned.flatMap((r) => r.cells);
   const work = cells.filter((c) => c?.kind === "work").length;
   const off = cells.filter((c) => c?.kind === "off").length;
-  if (!planned.length) return "plan boş";
-  return [`${planned.length} kişi`, `${work} vardiya`, off ? `${off} izin` : null].filter(Boolean).join(" · ");
+  if (!planned.length) return m.bosPlan;
+  return [m.kisi(planned.length), m.vardiya(work), off ? m.izinli(off) : null].filter(Boolean).join(" · ");
 }
 
 /** PDF'in dosya adı: vardiya-tuzla-2026-11-23.pdf */
@@ -394,13 +402,13 @@ export function pdfHref(branchId: string, monday: string): string {
 // ---------------------------------------------------------------- Kaydetme
 
 /** Kaydedilen kutuyu ekran açıldıktan sonra başka biri (başka yönetici, başka sekme, asistan) değiştirmiş */
-export const SHIFT_STALE = "Plan siz bakarken değişti, sayfayı yenileyin.";
+export const SHIFT_STALE = zMetin(vardiyaOrtakMetin, (m) => m.degisti);
 
 /**
  * Satırın hesabı bu şubenin planına yazılamaz (src/server/vardiya/store.ts › shiftAccounts). Ad, istemcinin yazdığıdır:
  * hesabın adı okunmaz, metin her nedende aynı (hesabın var olup olmadığını söylemez)
  */
-export const shiftAccountRefused = (typed: string) => `${typed || "Bir satırdaki kişi"} bu şubenin vardiyasına hesabıyla eklenemez; sayfayı yenileyin.`;
+export const shiftAccountRefused = (typed: string, dil: Dil = "tr"): string => vardiyaOrtakMetin(dil).hesapYazilamaz(typed);
 
 /**
  * Sunucu eyleminin girdisi: ızgaradaki her satır, hücreler ekrandaki metniyle. Metin sunucuda aynı okuyucudan geçer
@@ -410,7 +418,7 @@ export const shiftAccountRefused = (typed: string) => `${typed || "Bir satırdak
  */
 export const saveWeekSchema = z.object({
   branchId: z.string().min(2).max(24),
-  week: z.string().refine(isCalendarDate, "Geçerli bir hafta seçin"),
+  week: z.string().refine(isCalendarDate, zMetin(vardiyaOrtakMetin, (m) => m.haftaSecin)),
   rows: z
     .array(
       z.object({
@@ -420,7 +428,7 @@ export const saveWeekSchema = z.object({
         seen: z.array(z.string().max(120), { error: SHIFT_STALE }).length(7, SHIFT_STALE),
       }),
     )
-    .max(SHIFT_PEOPLE_MAX, `Bir haftada en çok ${SHIFT_PEOPLE_MAX} kişi planlanır`),
+    .max(SHIFT_PEOPLE_MAX, zMetin(vardiyaOrtakMetin, (m) => m.enCokKisi(SHIFT_PEOPLE_MAX))),
 });
 
 export type SaveWeekInput = z.input<typeof saveWeekSchema>;
@@ -495,11 +503,11 @@ export function weekSaveDiff(
 }
 
 /** Reddin metni: "Plan siz bakarken değişti (Ayşe, Salı), sayfayı yenileyin." */
-export function staleText(stale: readonly StaleCell[]): string {
+export function staleText(stale: readonly StaleCell[], dil: Dil = "tr"): string {
+  const m = vardiyaOrtakMetin(dil);
   const first = stale[0];
-  if (!first) return SHIFT_STALE;
-  const more = stale.length > 1 ? ` ve ${stale.length - 1} kutu daha` : "";
-  return SHIFT_STALE.replace(",", ` (${first.name}, ${DAY_NAMES[first.day]}${more}),`);
+  if (!first) return m.degisti;
+  return m.degistiKim(first.name, m.gunler[first.day], stale.length - 1);
 }
 
 /** Bugün'ün "Bugün kafede" satırında en çok bu kadar kişi adıyla yazılır (kalanı "ve 2 kişi") */

@@ -7,8 +7,6 @@
 // Veritabanı tarafı tests/vardiya-sube-db.test.ts. Çalıştırma: npx tsx --test tests/vardiya-sube.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { alertQuietDuring } from "../src/lib/audio-output";
@@ -29,7 +27,9 @@ import {
   validPresetMinutes,
 } from "../src/lib/vardiya";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 const text = (list: readonly { label: string; startMin: number; endMin: number }[]) => list.map((p) => `${p.label} ${presetText(p)}`);
 
 test("grup: vardiya.hazir şube başına, 'aynı' yok; eski kayıt yok; şimdilik ortak listesinden düştü", () => {

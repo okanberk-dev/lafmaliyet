@@ -6,6 +6,8 @@
  * takvimi nasıl eklenir: docs/OZEL-GUNLER.md › Kod. Kaynaklar CALENDAR_SOURCES'ta.
  */
 
+import type { Dil } from "@/lib/dil";
+import { tarihEN } from "@/lib/dil/tarih";
 import { addDays, daysBetween } from "@/lib/reminders";
 
 export type EventKind = "resmi" | "arife" | "ramazan-bayrami" | "kurban-bayrami";
@@ -163,12 +165,14 @@ export function coverageNote(today: string): string | null {
 }
 
 /** "22 Eki Per" */
-export function shortDateTR(date: string): string {
+export function shortDateTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.kisaGun(date);
   return `${Number(date.slice(8, 10))} ${MONTH_SHORT[Number(date.slice(5, 7)) - 1]} ${WEEKDAY_SHORT[weekdayOf(date)]}`;
 }
 
 /** Aralık: aynı gün "28 Ekim Çarşamba", aynı ay "16–20 Kasım", ayrı aylar "27 Haziran – 13 Eylül" */
-export function rangeTR(from: string, to: string): string {
+export function rangeTR(from: string, to: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.aralik(from, to);
   const d = (x: string) => Number(x.slice(8, 10));
   const m = (x: string) => MONTH_NAMES[Number(x.slice(5, 7)) - 1];
   if (from === to) return `${d(from)} ${m(from)} ${WEEKDAY_NAMES[weekdayOf(from)]}`;
@@ -177,7 +181,8 @@ export function rangeTR(from: string, to: string): string {
 }
 
 /** Kısa aralık: aynı gün "25 Eki Cmt", aynı ay "16–20 Kas", ayrı aylar "30 Eki – 2 Kas" */
-export function shortRangeTR(from: string, to: string): string {
+export function shortRangeTR(from: string, to: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.kisaAralik(from, to);
   if (from === to) return shortDateTR(from);
   const d = (x: string) => Number(x.slice(8, 10));
   const m = (x: string) => MONTH_SHORT[Number(x.slice(5, 7)) - 1];

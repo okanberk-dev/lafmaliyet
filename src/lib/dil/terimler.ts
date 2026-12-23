@@ -30,6 +30,7 @@ haccp happy hello her home hour http https iban in influencer internet karaoke k
 migros mm mode net netplwiz no normal not null online panel param password pay per pesa pin plan platform pluxee port post program redis ref salon salt say
 self set setcard shift shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber update upstash vercel web
 webhook xls xlsx
+anthropic can instagram part production time
 `
   .split(/\s+/)
   .filter(Boolean);
