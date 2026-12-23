@@ -117,7 +117,7 @@ const sayi = (n: number) => n.toLocaleString("en-GB");
 const cogul = (n: number, tek: string, cok: string) => `${sayi(n)} ${n === 1 ? tek : cok}`;
 
 const EN: MagazaSatisMetinleri = {
-  baslik: "Sales",
+  baslik: "Sales list",
   aciklama: "Lines come from AsilPOS: the products sold this month, in this store's currency.",
   nasil:
     "The till's end-of-day figures are added up by product over the month; a product in another colour or size has its own line. A line the till sent without a product ID is under Unlinked lines. In the current month a day counts once its cash report is in.",
