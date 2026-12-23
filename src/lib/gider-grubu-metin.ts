@@ -33,8 +33,8 @@ export const giderGrubuMetin = katalog("sabit gider grupları", {
     },
     personel: {
       ad: "Staff (salary + SGK, part-time, meals)",
-      model: "Employer cost in Salaries + part-time + staff meals. The accountant counts under Other.",
-      panel: "Employer cost in Salaries + part-time + staff meals. The accountant counts under Other unless its group is selected.",
+      model: "Employer cost in Payroll + part-time + staff meals. The accountant counts under Other.",
+      panel: "Employer cost in Payroll + part-time + staff meals. The accountant counts under Other unless its group is selected.",
     },
     reklam: {
       ad: "Advertising (Instagram, influencers)",

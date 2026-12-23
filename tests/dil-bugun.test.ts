@@ -18,6 +18,8 @@ import { cozHata } from "../src/lib/dil/hata";
 import { ortakBicim } from "../src/lib/dil/ortak-bicim";
 import { genelBakisDokumMetin } from "../src/lib/genel-bakis-dokum-metin";
 import { genelBakisKartMetin } from "../src/lib/genel-bakis-kart-metin";
+import { giderGrubuMetin } from "../src/lib/gider-grubu-metin";
+import { onayMetin } from "../src/lib/onaylar-metin";
 import { inactiveIngredientsIssue, negativeQtyIssue, pendingSummary } from "../src/lib/recipe-change";
 import { daysLeftLabel } from "../src/lib/reminders";
 import { callAckDoneMessage, callGoneMessage } from "../src/lib/site-orders/calls";
@@ -125,4 +127,10 @@ test("biçimlenmiş sayının İngilizcesi de tekil ve çoğul", () => {
   assert.equal(genelBakisKartMetin("en").satirYuklendi(num(1)), "1 line uploaded");
   assert.equal(genelBakisKartMetin("en").satirYuklendi(num(1250)), "1,250 lines uploaded");
   assert.equal(genelBakisKartMetin("tr").satirYuklendi(bicim("tr").num(1250)), "1.250 satır yüklendi");
+});
+
+test("önerinin onayı ve personel giderinin notu İngilizcede menünün sözcükleriyle", () => {
+  assert.equal(onayMetin("en").onerisiOnaylandi("Ayşe"), "The proposal from Ayşe was approved.");
+  assert.match(JSON.stringify(giderGrubuMetin("en")), /Employer cost in Payroll/);
+  assert.doesNotMatch(JSON.stringify(giderGrubuMetin("en")), /Salaries/);
 });

@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { menuAverageRow } from "../src/app/panel/urunler/logic";
 import { alertTone } from "../src/app/panel/alert-tone";
 import * as dokum from "../src/app/panel/dashboard-breakdowns";
 import { monthTaskFacts, monthTasks, overdueNotice, type PaymentFacts } from "../src/app/panel/dashboard-tasks";
@@ -110,4 +111,14 @@ test("geciken ödeme satırı", () => {
   assert.deepEqual(turkceKalan([overdueNotice(null, "en")!.title]), []);
   assert.deepEqual(turkceKalan([overdueNotice(odemeler, "en")!.title]), []);
   assert.deepEqual(overdueNotice(odemeler), overdueNotice(odemeler, "tr"));
+});
+
+test("'Bütün menü' ortalaması kayıttaki duruma bakar: reçetesi olmayan ürün hiçbir dilde katılmaz", () => {
+  const r = menuAverageRow([
+    { status: "Aktif", costRatio: 0.3, margin: 0.7, unitProfit: 100 },
+    { status: "Aktif", costRatio: 0.5, margin: 0.5, unitProfit: 50 },
+    { status: "Reçete yok", costRatio: 0, margin: 1, unitProfit: 900 },
+  ] as Parameters<typeof menuAverageRow>[0]);
+  assert.deepEqual([r.count, r.costRatio, r.margin, r.unitProfit], [2, 0.4, 0.6, 75]);
+  assert.equal(menuAverageRow([]).unitProfit, null);
 });

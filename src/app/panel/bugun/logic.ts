@@ -876,6 +876,7 @@ const commissionRow: Row = (f, c) => {
   const list = f.role === "admin" ? f.commission?.overdue : null;
   if (!list?.length) return null;
   const [first] = list;
+  // dil-sabit: ayın Türkçe adı; İngilizcesi yanındaki dalda
   const month = first.month.slice(0, 4) === c.today.slice(0, 4) ? (dil === "en" ? tarihEN.ay(first.month) : MONTH_NAMES[Number(first.month.slice(5, 7)) - 1]) : monthLabel(first.month);
   const more = list.length > 1 ? m.hakedisDahaGecikti(num(list.length - 1)) : "";
   return {

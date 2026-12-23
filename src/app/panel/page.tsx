@@ -40,8 +40,8 @@ import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { ALL_BRANCHES, BRANCH_PARAM, branchViewNote, type BranchScope, tumuMu } from "@/lib/branches";
 import { sharedRecordsNote } from "@/lib/branch-view";
 import type { AySonu } from "@/lib/calc/ay-sonu";
-import { approx, AY_SONU_STAT_INFO, aySonuBreakdown, aySonuNotes, aySonuTitle, BREAK_EVEN_STANDARD_NOTE, roundTl } from "@/lib/calc/ay-sonu-text";
-import { shiftMonth, type ProductStatus } from "@/lib/calc/engine";
+import { approx, aySonuBilgisi, aySonuBreakdown, aySonuErken, aySonuTitle, roundTl } from "@/lib/calc/ay-sonu-text";
+import { shiftMonth } from "@/lib/calc/engine";
 import {
   alerts,
   dailyChange,
@@ -125,7 +125,7 @@ import { yabanciGunlukDokumu, yabanciKarDokumu, yabanciNetSatisDokumu, yabanciPo
 import { StockAlertCard } from "./stock-alert-card";
 import { debtFacts, defaultTaskMonth, monthCashOuts, monthTaskFacts, monthTasks, overdueNotice, paymentFacts, taskSummary, type MonthTask, type ParasutFacts } from "./dashboard-tasks";
 import { SystemBanner } from "./system-banner";
-import { menuAverages, productHref } from "./urunler/logic";
+import { menuAverageRow, productHref } from "./urunler/logic";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => genelBakisMetin(dil).genelBakis);
 
@@ -497,7 +497,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // Ürünler ekranı kişiye açık mı: değilse sekmelerde, kartlarda ve dökümde ürün ve kategori adı bağlantısız
   const urunlerAcik = satirAcik(me, "/panel/urunler");
   const tabs: DashboardTab[] = [
-    { value: "kategori", label: m.kategoriler, content: <CategoriesTab urunlerAcik={urunlerAcik} d={d} target={st.hedefMaliyet} menu={menuAverageRow(model.products.filter((p) => p.product.active), dil)} dil={dil} /> },
+    { value: "kategori", label: m.kategoriler, content: <CategoriesTab urunlerAcik={urunlerAcik} d={d} target={st.hedefMaliyet} menu={menuAverageRow(model.products.filter((p) => p.product.active))} dil={dil} /> },
     ...(d.hasSales
       ? [
           {
@@ -760,7 +760,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
               icon={<Target />}
               label={basabasMetin(dil).olaganBirAydaGunluk}
               // Toplam paranteze alınır: (A + B − C) ÷ oran ÷ gün (dökümle aynı)
-              info={m.zararEtmemekIcinGereken(d.breakEven.expensesTotal || d.onlineCover ? "(" : "", para.tl(d.fixedStandardTotal), d.breakEven.expensesTotal ? m.herAyGirilenHarcamalar(para.tl(d.breakEven.expensesTotal)) : "", d.onlineCover ? m.laffogatoNetOnlineSatisinin(monthLabel(d.onlineCover.month), para.tl(d.onlineCover.grossProfit)) : "", d.breakEven.expensesTotal || d.onlineCover ? ")" : "", d.refMonth ? `${monthLabel(d.refMonth)} ` : "", pct(d.grossRatio), st.acikGun, d.breakEven.sharedHidden ? m.isletmeGeneliSabitGiderler : d.breakEven.shared > 0 ? m.isletmeGeneliSabitGiderlerSubenin(para.tl(d.breakEven.shared)) : "", BREAK_EVEN_STANDARD_NOTE)}
+              info={m.zararEtmemekIcinGereken(d.breakEven.expensesTotal || d.onlineCover ? "(" : "", para.tl(d.fixedStandardTotal), d.breakEven.expensesTotal ? m.herAyGirilenHarcamalar(para.tl(d.breakEven.expensesTotal)) : "", d.onlineCover ? m.laffogatoNetOnlineSatisinin(monthLabel(d.onlineCover.month), para.tl(d.onlineCover.grossProfit)) : "", d.breakEven.expensesTotal || d.onlineCover ? ")" : "", d.refMonth ? `${monthLabel(d.refMonth)} ` : "", pct(d.grossRatio), st.acikGun, d.breakEven.sharedHidden ? m.isletmeGeneliSabitGiderler : d.breakEven.shared > 0 ? m.isletmeGeneliSabitGiderlerSubenin(para.tl(d.breakEven.shared)) : "", basabasMetin(dil).buStandartBirAyin)}
               value={<CountUp value={d.breakEvenDaily} birim={para.birim} />}
               sub={
                 showBreakEven ? (
@@ -1261,26 +1261,26 @@ function ThirdStat({ d, aySonu, breakdown, para, dil = "tr" }: { d: DashboardDat
   // Kartla aynı rakam: orta tahmin, 100 ₺'ye yuvarlı ("≈")
   const own = aySonu && aySonu.month === d.month ? aySonu : null;
   const mid = own?.profit ? roundTl(own.profit.mid) : null;
-  const early = own && !own.profit ? aySonuNotes(own).find((n) => n.code === "erken" || n.code === "oran-yok") : undefined;
+  const early = own && !own.profit ? aySonuErken(own, dil) : null;
   return (
     <ParaStatBreakdown birim={para.birim} {...breakdown}>
       <Stat
         compact
         icon={mid !== null && mid < 0 ? <TrendingDown /> : <TrendingUp />}
         label={m.aySonuTahminiKar}
-        info={AY_SONU_STAT_INFO}
+        info={aySonuBilgisi(dil)}
         value={mid === null ? <CountUp value={null} birim={para.birim} /> : <>≈ <CountUp value={mid} birim={para.birim} /></>}
         tone={mid === null ? "default" : mid < 0 ? "bad" : "good"}
         sub={
           own?.profit ? (
             // Dar kartta iki satıra iner: "·"dan kırılır
             <>
-              <span className="whitespace-nowrap">{m.temkinli(approx(own.profit.low))}</span> · <span className="whitespace-nowrap">{m.iyimser(approx(own.profit.high))}</span>
+              <span className="whitespace-nowrap">{m.temkinli(approx(own.profit.low, dil))}</span> · <span className="whitespace-nowrap">{m.iyimser(approx(own.profit.high, dil))}</span>
             </>
           ) : d.monthState === "future" ? (
             m.ayBaslamadi
           ) : early ? (
-            early.title
+            early
           ) : (
             m.kasasiOlanSubedeHesaplanir
           )
@@ -1293,10 +1293,10 @@ function ThirdStat({ d, aySonu, breakdown, para, dil = "tr" }: { d: DashboardDat
 /** Süren ayın "Ay sonu tahmini kâr/zarar" rakamının dökümü: kartın dökümüyle aynı (aySonuBreakdown, §12.5) */
 function aySonuStatBreakdown(d: DashboardData, aySonu: AySonu | null, dil: Dil = "tr"): CardBreakdown {
   const m = genelBakisMetin(dil);
-  if (aySonu && aySonu.month === d.month) return { ...aySonuBreakdown(aySonu), order: "given", shares: false };
+  if (aySonu && aySonu.month === d.month) return { ...aySonuBreakdown(aySonu, dil), order: "given", shares: false };
   return {
-    title: aySonuTitle(d.month),
-    description: AY_SONU_STAT_INFO,
+    title: aySonuTitle(d.month, dil),
+    description: aySonuBilgisi(dil),
     groups: [],
     empty: d.monthState === "future" ? m.ayBaslamadi2 : m.tahminYalnizSurenAy,
   };
@@ -1485,22 +1485,6 @@ function WaterfallCard({ month, t, rows, para, dil = "tr" }: { month: string; t:
       </CardContent>
     </Card>
   );
-}
-
-/**
- * "Bütün menü" alt satırının ortalamaları: basit ortalama (her ürün bir oy),
- * reçetesi olmayan ürün katılmaz (Ürünler listesinin alt satırıyla aynı kural: menuAverages).
- */
-function menuAverageRow(products: { status: ProductStatus; costRatio: number; margin: number; unitProfit: number }[], dil: Dil = "tr") {
-  const m = genelBakisMetin(dil);
-  const avg = menuAverages(products);
-  const reciped = products.filter((p) => p.status !== m.receteYok);
-  return {
-    count: avg.count,
-    margin: avg.margin,
-    costRatio: avg.costRatio,
-    unitProfit: reciped.length ? reciped.reduce((a, p) => a + p.unitProfit, 0) / reciped.length : null,
-  };
 }
 
 // para-ağacı: kategori marjları Türk lirası fiyatlı ürünlerden; Türkiye görünümünün sekmesi

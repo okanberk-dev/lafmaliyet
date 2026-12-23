@@ -302,7 +302,7 @@ export const onayMetin = katalog("onay kartları", {
     son30GundePersonel: "Results of staff requests in the last 30 days: cash, waste and comps, karaoke.",
     istedi: (requestedByName) => `requested by ${requestedByName}`,
     recetesiGuncellendi: (productName, x) => `${productName} · ${x} recipe updated`,
-    onerisiOnaylandi: (requestedByName) => `${requestedByName} proposal was approved.`,
+    onerisiOnaylandi: (requestedByName) => `The proposal from ${requestedByName} was approved.`,
     onerisiReddedildi: (productName) => `The ${productName} proposal was rejected`,
     personelSonucuOnerilerimDe: "Staff can see the result under My proposals.",
     onayBekleyenler: "Waiting for approval",
