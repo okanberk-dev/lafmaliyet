@@ -536,10 +536,10 @@ test("sabit sayı eki kalmadı (UI-06): sayı, yüzde ya da gün sayısından so
   const files = walk("src").filter((f) => /\.tsx?$/.test(f));
   assert.ok(files.length > 300, String(files.length));
   for (const f of files) assert.doesNotMatch(read(f), fixed, f);
-  assert.match(read("src/app/panel/page.tsx"), /gününün \$\{numPossessive\(t\.listPeriod\.days\)\}\)/);
+  assert.match(read("src/app/panel/page.tsx"), /gününün \$\{dil === "tr" \? numPossessive\(t\.listPeriod\.days\) : num\(t\.listPeriod\.days\)\}\)/);
   const breakdowns = read("src/app/panel/dashboard-breakdowns.ts");
-  assert.match(breakdowns, /satışının %\$\{numPossessive\(o\.share \* 100\)\}/);
-  assert.match(breakdowns, /gününün \$\{numPossessive\(t\.listPeriod\.days\)\}\)/);
+  assert.match(breakdowns, /satışının %\$\{dil === "tr" \? numPossessive\(o\.share \* 100\) : num\(o\.share \* 100\)\}/);
+  assert.match(breakdowns, /gününün \$\{dil === "tr" \? numPossessive\(t\.listPeriod\.days\) : num\(t\.listPeriod\.days\)\}\)/);
   // Ek yardımcısı tek yerde: fiyat ekranları da oradan alır
   assert.doesNotMatch(read("src/lib/prices/bulk.ts"), /numPossessive/);
 });

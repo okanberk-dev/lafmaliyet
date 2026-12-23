@@ -3,12 +3,12 @@
 // Çalıştırma: npx tsx --test tests/genel-bakis-gunluk.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { monthDays } from "../src/app/panel/dashboard-daily";
 import { tillMonths, type TillRow } from "../src/lib/cash-month";
+
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const row = (date: string, over: Partial<TillRow> = {}): TillRow => ({ date, zTotal: 1000, card: 600, mealCard: 0, discounts: null, offRevenue: null, payments: 1000, ...over });
 
@@ -34,7 +34,7 @@ test("toplam ve gün sayısı ay bilgisiyle aynı (tillMonths posRevenue, openDa
 });
 
 test("sayfa: kasa satırları okunamazsa ya da ay kasadan gelmiyorsa kart çizilmez", () => {
-  const page = readFileSync(join(process.cwd(), "src/app/panel/page.tsx"), "utf8");
+  const page = turkceKaynak("src/app/panel/page.tsx");
   assert.match(page, /tillRows\(\)\.catch\(\(\) => null\)/);
   assert.match(page, /till && d\.info\?\.sources\?\.posRevenue === "kasa" \? monthDays\(till, month\) : \[\]/);
   // Grafik seçili şubenin para biriminde (P10a: Kenya şubesinde KES; Türk lirasında bugünkü yazı)

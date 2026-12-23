@@ -780,7 +780,7 @@ export function mobileMoneyError(f: Pick<CashReportFields, "other" | "mobileMone
 export function paymentLines(f: CashReportFields, dil: Dil = "tr"): { label: string; amount: number }[] {
   const m = kasaRaporuMetin(dil);
   const mobile = Math.min(mobileMoneyOf(f), Math.max(f.other, 0));
-  const amountOf = (k: (typeof ReturnType<typeof PAYMENTS>)[number]["key"]) => (k === "other" && mobile ? kurus(f.other - mobile) : f[k]);
+  const amountOf = (k: ReturnType<typeof PAYMENTS>[number]["key"]) => (k === "other" && mobile ? kurus(f.other - mobile) : f[k]);
   return PAYMENTS(m).flatMap((p) => {
     const line = p.key === "cash" || p.key === "card" || amountOf(p.key) !== 0 ? [{ label: p.label, amount: amountOf(p.key) }] : [];
     return p.key === "other" && mobile ? [{ label: mobileMoneyLabel(dil), amount: mobile }, ...line] : line;

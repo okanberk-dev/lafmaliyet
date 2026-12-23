@@ -390,6 +390,7 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
     // tutarı ve Ödemeler'in hatırlatıcı cümlesi Türk lirasıyla, yabancı şubede çizilmez ve yazılmaz.
     // Asistanın önerisi (AS1-7): İçgörüler'deki öneri ve kartı yalnız ana para birimli görünümde; kart sözleşmenin Türk
     // lirası önizlemesiyle açılır (yabancı şube önerisiz döner)
+    // Genel bakış'ın katalogları: Türkiye görünümünün uyarı ve fiyat kontrolü cümleleri (iki dilde birer satır)
     // Onaylar: reçete ve menü fiyatı bölümleri Türk lirası; Reçete defteri'nin kapalı olduğu şubede çizilmez
     [
       "src/app/panel/bugun/page.tsx",
@@ -445,6 +446,12 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
       "src/app/panel/satislar/page.tsx",
       "src/app/panel/yardim/page.tsx",
       "src/app/panel/zayi/page.tsx",
+      "src/lib/genel-bakis-hesap-metin.ts",
+      "src/lib/genel-bakis-hesap-metin.ts",
+      "src/lib/genel-bakis-hesap-metin.ts",
+      "src/lib/genel-bakis-hesap-metin.ts",
+      "src/lib/genel-bakis-metin.ts",
+      "src/lib/genel-bakis-metin.ts",
       "src/lib/perakende/ice-aktarma.ts",
       "src/lib/photo-read/prompts.ts",
       "src/lib/site-sales/calc.ts",
@@ -801,7 +808,7 @@ test("başlıklar: açık ekranın sekmeleri ve kapalı ekranın başlığı kap
   assert.deepEqual(sectionTabsFor("stok", "admin", { businessType: "kafe", country: "TR" }, "TRY").map((t) => t.href), sectionTabsFor("stok", "admin").map((t) => t.href), "Türkiye'de bugünkü gibi");
   // Onaylar: başlık kapının dışında; "Reçete defteri" düğmesi Onaylar ve Reçete defteri açıksa (yüklenirken çizili)
   const onaylar = read("src/app/panel/onaylar/page.tsx");
-  assert.match(onaylar, /<Suspense fallback=\{<ReceteDefteri\s*\/>\}>\s*<ReceteDefteriDugmesi \/>/);
+  assert.match(onaylar, /<Suspense fallback=\{receteDefteri\(\)\}>\s*<ReceteDefteriDugmesi \/>/);
   assert.match(onaylar, /ekranKapaliHatasi\("\/panel\/onaylar"\), ekranKapaliHatasi\("\/panel\/receteler"\)/);
-  assert.match(onaylar, /return onaylar \|\| receteler \? null : <ReceteDefteri dil=\{await istekDili\(\)\} \/>;/);
+  assert.match(onaylar, /return onaylar \|\| receteler \? null : receteDefteri\(await istekDili\(\)\);/);
 });

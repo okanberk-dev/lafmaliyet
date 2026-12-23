@@ -13,7 +13,10 @@
  */
 
 import { MONTH_NAMES } from "../constants";
-import { money } from "../format";
+import type { Dil } from "../dil";
+import { bicim } from "../dil/bicim";
+import { tarihEN } from "../dil/tarih";
+import { genelBakisHesapMetin } from "../genel-bakis-hesap-metin";
 
 /** Eşleşen öteki kayıt */
 export interface DuplicateMatch {
@@ -110,10 +113,10 @@ export function duplicateExpenses(input: {
 const keyWords = (key: string) => key.replace(/^[a-z]+:/, "").replace(/_/g, " ");
 
 /** Türü okunur: "harcama", "fatura", "Gelir-gider'e elle yazılan tutar" */
-export const DUPLICATE_KIND_TEXT: Record<DuplicateMatch["kind"], string> = { fatura: "fatura", harcama: "harcama", elle: "Gelir-gider'e elle yazılan tutar" };
+export const DUPLICATE_KIND_TEXT: Record<DuplicateMatch["kind"], string> = genelBakisHesapMetin.tr.ikiKezTur;
 
 /** Uyarının başlığı (Genel bakış, zil, Tutarlılık; zil kimliği başlıktan) */
-export const DUPLICATE_ALERT_TITLE = "Aynı gider iki kez sayılıyor olabilir";
+export const DUPLICATE_ALERT_TITLE = genelBakisHesapMetin.tr.ikiKezBaslik;
 
 /** Hücredeki eşleşme: "harcama olarak da girildi (Muhasebe)", "faturası da var (Yıldız Muhasebe)" */
 const CELL_PART: Record<DuplicateMatch["kind"], (label: string) => string> = {
@@ -146,9 +149,11 @@ export function duplicateCellWarn(d: DuplicateExpense): string {
  * Uyarının metni (alerts): "Muhasebe: sabit gider ve Kasım ayında harcama (Muhasebe, 5.000 ₺). İkisi aynı ödemeyse
  * birini silin ya da sabit gidere bu ay 0 yazın." En çok üç kalem, fazlası "ve N kalem daha"
  */
-export function duplicateAlertDetail(list: readonly DuplicateExpense[], month: string): string {
-  const ay = MONTH_NAMES[Number(month.slice(5, 7)) - 1];
-  const items = list.slice(0, 3).map((d) => `${d.fixedName}: sabit gider ve ${ay} ayında ${uniqueMatches(d).map((m) => `${DUPLICATE_KIND_TEXT[m.kind]} (${m.label}, ${money(m.amount)})`).join(", ")}`);
-  const more = list.length > 3 ? ` ve ${list.length - 3} kalem daha` : "";
-  return `${items.join("; ")}${more}. İkisi aynı ödemeyse birini silin ya da sabit gidere bu ay 0 yazın.`;
+export function duplicateAlertDetail(list: readonly DuplicateExpense[], month: string, dil: Dil = "tr"): string {
+  const m = genelBakisHesapMetin(dil);
+  const { money } = bicim(dil);
+  const ay = dil === "tr" ? MONTH_NAMES[Number(month.slice(5, 7)) - 1] : tarihEN.ay(month);
+  const items = list.slice(0, 3).map((d) => m.ikiKezKalem(d.fixedName, ay, uniqueMatches(d).map((x) => `${m.ikiKezTur[x.kind]} (${x.label}, ${money(x.amount)})`).join(", ")));
+  const more = list.length > 3 ? m.ikiKezDaha(list.length - 3) : "";
+  return `${items.join("; ")}${more}. ${m.ikiKezNeYapilir}`;
 }

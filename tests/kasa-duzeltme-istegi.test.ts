@@ -373,7 +373,7 @@ test("kasa e-postasına personel adresi yazılamaz ve gönderimde düşer; perso
 
 test("gün çipi: kısa gün adları karışmaz (Paz / Pzt, Cum / Cmt)", () => {
   assert.deepEqual(
-    ["2026-10-18", "2026-10-19", "2026-10-14", "2026-10-16", "2026-10-17"].map(shortDayTR),
+    ["2026-10-18", "2026-10-19", "2026-10-14", "2026-10-16", "2026-10-17"].map((d) => shortDayTR(d)),
     ["18 Eki Paz", "19 Eki Pzt", "14 Eki Çar", "16 Eki Cum", "17 Eki Cmt"],
   );
 });

@@ -9,8 +9,11 @@ import type { FieldSource } from "@/lib/calc/types";
 import { missingText } from "@/lib/cash-month";
 import { CASH_OUT_INVOICES_HREF, cashOutInvoiceDay, pendingCashOutSummary, type InvoiceCashOut } from "@/lib/cash-outs";
 import { datasetCategories, isSeparateCategory } from "@/lib/invoice-categories";
-import { dateTimeTR, money, monthLabel, num, tl } from "@/lib/format";
 import { commonListWaitText, asilposMonthNotes } from "@/lib/asilpos/sales";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { genelBakisKartMetin } from "@/lib/genel-bakis-kart-metin";
 import { salesSourceOf, type SalesSource } from "@/lib/sales-source";
 import type { UpcomingItem } from "@/lib/reminders";
 import { unreachable } from "@/lib/unreachable";
@@ -176,11 +179,12 @@ export function paymentFacts(items: UpcomingItem[], unpaid: { count: number; tot
 export function monthCashOuts(
   state: { pending: readonly Pick<InvoiceCashOut, "store" | "amount" | "date" | "receiptDate">[]; duplicates: readonly Pick<InvoiceCashOut, "date" | "receiptDate">[] },
   month: string,
+  dil: Dil = "tr",
 ): MonthTaskFacts["cashOuts"] {
   const inMonth = (r: Pick<InvoiceCashOut, "date" | "receiptDate">) => cashOutInvoiceDay(r).startsWith(month);
   const pending = state.pending.filter(inMonth);
   const duplicates = state.duplicates.filter(inMonth).length;
-  return pending.length || duplicates ? { count: pending.length, summary: pendingCashOutSummary(pending, ANA_PARA_BICIMI), duplicates } : null;
+  return pending.length || duplicates ? { count: pending.length, summary: pendingCashOutSummary(pending, ANA_PARA_BICIMI, dil), duplicates } : null;
 }
 
 /** Modelden seçili ayın gerçekleri; ödemeler ve Paraşüt sunucuda ayrıca okunur */
@@ -190,6 +194,7 @@ export function monthTaskFacts(
   state: MonthState,
   refMonth: string | null,
   extra: { payments: PaymentFacts | null; parasut: ParasutFacts | null; cashOuts?: MonthTaskFacts["cashOuts"] },
+  dil: Dil = "tr",
 ): MonthTaskFacts {
   const sales = model.monthSales(month);
   const info = model.monthInfo.get(month);
@@ -227,7 +232,7 @@ export function monthTaskFacts(
       summaryRows: sales.lines.filter((l) => isSummaryRow(l.line.posName)).length,
       refMonth,
       ...(lp && st ? { asilpos: { source: st.source, days: st.asilpos?.days ?? 0, warning: asilposMonthNotes(st, lp.switchDay).warnings[0] ?? null } } : {}),
-      source: (({ kind, manual, missing }) => ({ kind, manual, missing }))(salesSourceOf(month, lp?.switchDay ?? model.settings.asilposGecisGunu, lp)),
+      source: (({ kind, manual, missing }) => ({ kind, manual, missing }))(salesSourceOf(month, lp?.switchDay ?? model.settings.asilposGecisGunu, lp, undefined, dil)),
       ...(() => {
         const c = model.ds.commonLists?.find((x) => x.month === month && x.through === null);
         return c ? { commonMissing: { branch: c.branch } } : {};
@@ -270,137 +275,142 @@ const later = (state: MonthState) => state !== "closed";
  * "2 satılan ürünün reçetesi boş (Pumpkin Latte · M, Pumpkin Latte · L)": en çok satılan üç ürünün adı ve boyuyla. Biri
  * reçeteli ama malzemeleri fiyatsızsa (maliyeti yine 0) "reçetesi boş ya da malzemesi fiyatsız"
  */
-function noRecipeText(n: { count: number; names: string[]; unpriced: number }): string {
+function noRecipeText(n: { count: number; names: string[]; unpriced: number }, dil: Dil = "tr"): string {
+  const m = genelBakisKartMetin(dil);
+  const { num } = ortakBicim(dil);
   const shown = n.names.slice(0, 3).join(", ");
-  const more = n.names.length > 3 ? ` ve ${num(n.names.length - 3)} ürün daha` : "";
-  return `${num(n.count)} satılan ürünün ${n.unpriced ? "reçetesi boş ya da malzemesi fiyatsız" : "reçetesi boş"} (${shown}${more})`;
+  const more = n.names.length > 3 ? m.veUrunDaha(num(n.names.length - 3)) : "";
+  return m.satilanUrunun(num(n.count), n.unpriced ? m.recetesiBosYaDa : m.recetesiBos, shown, more);
 }
 
 /** Seçili ayın işleri, Satışlar → Ödemeler sırasıyla */
-export function monthTasks(f: MonthTaskFacts): MonthTask[] {
-  const m = f.month;
-  const label = monthLabel(m);
-  const ref = f.sales.refMonth && f.sales.refMonth !== m ? monthLabel(f.sales.refMonth) : null;
+export function monthTasks(f: MonthTaskFacts, dil: Dil = "tr"): MonthTask[] {
+  const { monthLabel, num, tl, tarihSaat: dateTimeTR, money } = bicim(dil);
+  const m = genelBakisKartMetin(dil);
+  const ay = f.month;
+  const label = monthLabel(ay);
+  const ref = f.sales.refMonth && f.sales.refMonth !== ay ? monthLabel(f.sales.refMonth) : null;
   const notStarted = f.state === "future";
   const out: MonthTask[] = [];
 
   // 1. Satış raporu
   {
-    const href = `/panel/satislar?ay=${m}`;
+    const href = `/panel/satislar?ay=${ay}`;
     const s = f.sales;
     if (s.lines && s.summaryRows) {
       out.push({
         key: "satis",
-        title: "Satış raporu",
+        title: m.satisRaporu,
         status: "warn",
-        detail: `Listede ${s.summaryRows} toplam satırı ürün gibi sayılıyor; ciro ve kâr şişiyor. Satırı silin.`,
+        detail: m.listedeToplamSatiriUrun(s.summaryRows),
         href: `${href}#satirlar`,
-        action: "Satırı sil",
+        action: m.satiriSil,
       });
     } else if (s.commonMissing && !s.lines && !notStarted) {
       // "Tümü"de ortak dönem yok (bulgu 62): Marina'nın AsilPOS satırları da ModPOS şubesinin listesi gelince sayılır
       out.push({
         key: "satis",
-        title: "Satış raporu",
+        title: m.satisRaporu,
         status: f.state === "running" ? "later" : "todo",
-        detail: commonListWaitText(m, s.commonMissing.branch, f.state === "running"),
+        detail: commonListWaitText(ay, s.commonMissing.branch, f.state === "running", dil),
         href,
-        action: "Satışları aç",
+        action: m.satislariAc,
       });
     } else if (s.asilpos?.warning && !notStarted) {
       // AsilPOS'a geçilen ayda eksik ya da sayılmayan gün, liste ↔ Z farkı: satırlar olsa da ay tamam değil
-      out.push({ key: "satis", title: "Satış raporu", status: "warn", detail: s.asilpos.warning, href, action: "Satışlara bak" });
+      out.push({ key: "satis", title: m.satisRaporu, status: "warn", detail: s.asilpos.warning, href, action: m.satislaraBak });
     } else if (s.lines && s.unmatched) {
-      const noRecipe = s.noRecipe ? ` Ayrıca ${noRecipeText(s.noRecipe)}.` : "";
+      const noRecipe = s.noRecipe ? m.ayrica(noRecipeText(s.noRecipe, dil)) : "";
       out.push({
         key: "satis",
-        title: "Satış raporu",
+        title: m.satisRaporu,
         status: "todo",
-        detail: `${s.asilpos ? `${num(s.lines)} satır` : `${num(s.lines)} satır yüklendi`}; ${num(s.unmatched)} POS ürünü reçeteyle eşleşmedi, bunlara ortalama maliyet oranı uygulanıyor.${noRecipe}`,
+        detail: m.posUrunuReceteyleEslesmedi(s.asilpos ? m.satir(num(s.lines)) : m.satirYuklendi(num(s.lines)), num(s.unmatched), noRecipe),
         href: `${href}&durum=eslesmeyen#satirlar`,
-        action: "Eşleştir",
+        action: m.eslestir,
       });
     } else if (s.lines && s.noRecipe) {
       // Satırlar ürüne bağlı ama ürünün reçetesi boş: maliyeti 0 değil, ortalama oranla tahmini (denetim E-47)
       out.push({
         key: "satis",
-        title: "Satış raporu",
+        title: m.satisRaporu,
         status: "todo",
-        detail: `${num(s.lines)} satır ürünlere bağlı ama ${noRecipeText(s.noRecipe)}: maliyetleri ortalama maliyet oranıyla tahmin ediliyor. ${s.noRecipe.unpriced ? "Reçetelerini ve malzeme fiyatlarını girin." : "Reçetelerini girin."}`,
+        detail: m.satirUrunlereBagliAma(num(s.lines), noRecipeText(s.noRecipe, dil), s.noRecipe.unpriced ? m.receteleriniVeMalzemeFiyatlarini : m.receteleriniGirin),
         // Ürünler pasifleri ?pasif=1 olmadan göstermez: adı geçen pasif ürün listede bulunsun
-        href: `/panel/urunler?${new URLSearchParams({ durum: "Reçete yok", ...(s.noRecipe.inactive ? { pasif: "1" } : {}), ay: m })}`,
-        action: "Reçete gir",
+        // dil-sabit: adres değeri (Ürünler süzgecinin durumu)
+        href: `/panel/urunler?${new URLSearchParams({ durum: "Reçete yok", ...(s.noRecipe.inactive ? { pasif: "1" } : {}), ay })}`,
+        action: m.receteGir,
       });
     } else if (s.lines) {
       const detail =
         s.asilpos?.source === "asilpos"
-          ? `AsilPOS'tan ${num(s.asilpos.days)} gün geldi (${num(s.lines)} satır), hepsi reçeteyle eşleşti.`
+          ? m.asilposTanGunGeldi(num(s.asilpos.days), num(s.lines))
           : s.asilpos
-            ? `Eski kasa ürün listesi ve AsilPOS'tan ${num(s.asilpos.days)} gün (${num(s.lines)} satır), hepsi reçeteyle eşleşti.`
-            : `${num(s.lines)} satır yüklendi, hepsi reçeteyle eşleşti.`;
-      out.push({ key: "satis", title: "Satış raporu", status: "done", detail, href, action: "Satışları aç" });
+            ? m.eskiKasaUrunListesi(num(s.asilpos.days), num(s.lines))
+            : m.satirYuklendiHepsiReceteyle(num(s.lines));
+      out.push({ key: "satis", title: m.satisRaporu, status: "done", detail, href, action: m.satislariAc });
     } else if (s.source?.kind === "modpos-baglanti") {
       // Eski kasa bağlantısının getirdiği ay (ileride): liste yüklenmez
       out.push({
         key: "satis",
-        title: "Satış raporu",
+        title: m.satisRaporu,
         status: notStarted || f.state === "running" ? "later" : "todo",
-        detail: notStarted ? "Ay başlamadı." : `${s.source.missing}.`,
+        detail: notStarted ? m.ayBaslamadi : `${s.source.missing}.`,
         href,
-        action: "Satışları aç",
+        action: m.satislariAc,
       });
     } else if (s.source ? !s.source.manual : s.asilpos?.source === "asilpos") {
       // Ayın tamamı AsilPOS'tan: liste yüklenmez, satırlar gün sonunda gelir
       out.push({
         key: "satis",
-        title: "Satış raporu",
+        title: m.satisRaporu,
         status: notStarted || f.state === "running" ? "later" : "todo",
         detail: notStarted
-          ? "Ay başlamadı."
+          ? m.ayBaslamadi
           : f.state === "running"
-            ? "Satışlar her gün sonunda AsilPOS'tan gelir; bu ay henüz sayılan gün sonu yok."
-            : "Bu aya AsilPOS gün sonu gelmedi: reçeteye göre kâr hesaplanamıyor. Ayarlar › AsilPOS kartına bakın.",
+            ? m.satislarHerGunSonunda
+            : m.buAyaAsilposGun,
         href: notStarted || f.state === "running" ? href : "/panel/ayarlar#asilpos",
-        action: notStarted || f.state === "running" ? "Satışları aç" : "AsilPOS'a bak",
+        action: notStarted || f.state === "running" ? m.satislariAc : m.asilposABak,
       });
     } else {
-      const ratio = ref ? ` Kâr oranı şimdilik ${ref} satışlarından alınıyor.` : "";
+      const ratio = ref ? m.karOraniSimdilikSatislarindan(ref) : "";
       out.push({
         key: "satis",
-        title: "Satış raporu",
+        title: m.satisRaporu,
         status: later(f.state) ? "later" : "todo",
         detail: notStarted
-          ? "Ay başlamadı."
+          ? m.ayBaslamadi
           : f.state === "running"
             ? s.asilpos
-              ? `Geçiş ayı: geçiş gününden önceki günlerin eski kasa listesi yok (artık yüklenmez); sonrası AsilPOS'tan gelir.${ratio}`
-              : `Eski kasa ürün listesi artık yüklenmez; bu ayın ürün satışı AsilPOS'a geçilince gelir.${ratio}`
-            : `Eski kasa ürün listesi yok ve artık yüklenmez: reçeteye göre kâr hesaplanamıyor.${ratio}`,
+              ? m.gecisAyiGecisGununden(ratio)
+              : m.eskiKasaUrunListesiArtik(ratio)
+            : m.eskiKasaUrunListesiYok(ratio),
         href,
-        action: "Satışları aç",
+        action: m.satislariAc,
       });
     }
   }
 
   // 2. Açık gün ve POS cirosu (Satışlar › ay bilgileri; boşsa kasa raporlarından)
   {
-    const href = `/panel/satislar?ay=${m}#m-days`;
+    const href = `/panel/satislar?ay=${ay}#m-days`;
     const od = f.info.openDays ?? 0;
     const pos = f.info.posRevenue ?? 0;
-    const title = "Açık gün ve POS cirosu";
+    const title = m.acikGunVePos;
     const fromKasa = f.info.source?.openDays === "kasa" || f.info.source?.posRevenue === "kasa";
     const missing = f.info.till?.missing ?? [];
     if (od > f.dim) {
-      out.push({ key: "gun", title, status: "warn", detail: `Açık gün (${od}) ayın gün sayısından (${f.dim}) fazla; sabit giderler fazla çıkar.`, href, action: "Düzelt" });
+      out.push({ key: "gun", title, status: "warn", detail: m.acikGunAyinGun(od, f.dim), href, action: m.duzelt });
     } else if (fromKasa && od > 0 && f.state === "closed" && missing.length) {
       // Kapanmış ayda raporu girilmemiş gün: kasadan gelen açık gün ve ciro eksik kalır (sessizce düzeltilmez)
       out.push({
         key: "gun",
         title,
         status: "warn",
-        detail: `${missing.length} günün kasa raporu yok (${missingText(missing, 5, f.info.till?.pending ?? [])}); açık gün ve ciro eksik olabilir.`,
-        href: `/panel/kasa?ay=${m}`,
-        action: "Kasaya bak",
+        detail: m.gununKasaRaporuYok(missing.length, missingText(missing, 5, f.info.till?.pending ?? [], dil)),
+        href: `/panel/kasa?ay=${ay}`,
+        action: m.kasayaBak,
       });
     } else if (fromKasa && od > 0 && pos > 0) {
       out.push({
@@ -409,10 +419,10 @@ export function monthTasks(f: MonthTaskFacts): MonthTask[] {
         status: "done",
         detail:
           f.state === "running"
-            ? `Kasa raporlarından: bugüne kadar ${od} gün · POS ${tl(pos)}. Her akşamki raporla güncellenir.`
-            : `Kasa raporlarından: ${od} / ${f.dim} gün açık · POS ${tl(pos)}.`,
+            ? m.kasaRaporlarindanBuguneKadar(od, tl(pos))
+            : m.kasaRaporlarindanGunAcik(od, f.dim, tl(pos)),
         href,
-        action: "Ay bilgileri",
+        action: m.ayBilgileri,
       });
     } else if (od > 0 && pos > 0) {
       out.push({
@@ -421,42 +431,42 @@ export function monthTasks(f: MonthTaskFacts): MonthTask[] {
         status: "done",
         detail:
           f.state === "running"
-            ? `Bugüne kadar ${od} gün açık · POS ${tl(pos)}. Ay sonu tahmini bu tempoyla yapılıyor; ay bitince gerçek sayıyı yazın.`
-            : `${od} / ${f.dim} gün açık · POS ${tl(pos)}.`,
+            ? m.buguneKadarGunAcik(od, tl(pos))
+            : m.gunAcikPos(od, f.dim, tl(pos)),
         href,
-        action: "Ay bilgileri",
+        action: m.ayBilgileri,
       });
     } else if (od > 0) {
-      out.push({ key: "gun", title, status: "todo", detail: `${od} gün açık girildi; POS cirosu yok, günlük ortalama ve tahmin çıkmaz.`, href: `/panel/satislar?ay=${m}#m-pos`, action: "POS cirosunu gir" });
+      out.push({ key: "gun", title, status: "todo", detail: m.gunAcikGirildiPos(od), href: `/panel/satislar?ay=${ay}#m-pos`, action: m.posCirosunuGir });
     } else {
       out.push({
         key: "gun",
         title,
         status: notStarted ? "later" : "todo",
         detail: notStarted
-          ? "Ay başlamadı."
+          ? m.ayBaslamadi
           : f.state === "running"
-            ? "Bugüne kadarki açık gün sayısını ve POS cirosunu girin; ay sonu tahmini bunlarla yapılır."
-            : "Girilmedi: sabit giderler tam ay sayılır, günlük ortalama ve başabaş karşılaştırması çıkmaz.",
+            ? m.buguneKadarkiAcikGun
+            : m.girilmediSabitGiderlerTam,
         href,
-        action: "Ay bilgilerini gir",
+        action: m.ayBilgileriniGir,
       });
     }
   }
 
   // 3. Faturalar (+ Paraşüt)
   {
-    const href = `/panel/faturalar?ay=${m}`;
+    const href = `/panel/faturalar?ay=${ay}`;
     const p = f.parasut;
-    const sync = p ? (p.lastOkAt ? ` Paraşüt son eşitleme ${dateTimeTR(p.lastOkAt)}.` : " Paraşüt henüz eşitlenmedi.") : "";
+    const sync = p ? (p.lastOkAt ? m.parasutSonEsitleme(dateTimeTR(p.lastOkAt)) : m.parasutHenuzEsitlenmedi) : "";
     if (p?.lastStatus === "error") {
       out.push({
         key: "fatura",
-        title: "Faturalar",
+        title: m.faturalar,
         status: "warn",
-        detail: `Son Paraşüt eşitlemesi hata verdi${p.lastRunAt ? ` (${dateTimeTR(p.lastRunAt)})` : ""}; yeni faturalar gelmemiş olabilir.${f.invoices.count ? ` Bu ay ${num(f.invoices.count)} fatura var.` : ""}`,
+        detail: m.sonParasutEsitlemesiHata(p.lastRunAt ? ` (${dateTimeTR(p.lastRunAt)})` : "", f.invoices.count ? m.buAyFaturaVar(num(f.invoices.count)) : ""),
         href: "/panel/parasut",
-        action: "Paraşüt'e bak",
+        action: m.parasutEBak,
       });
     } else if (f.invoices.review || f.cashOuts?.count || f.cashOuts?.duplicates) {
       // Kasadan faturalı alımlar (E-42): faturası yokken mal alımı eksik, gider kaydı da varken iki kez sayılıyor;
@@ -464,39 +474,39 @@ export function monthTasks(f: MonthTaskFacts): MonthTask[] {
       const cash = f.cashOuts;
       const parts = [
         // İki sayı ayrı kümelerden (kafe dışı faturalar da kontrol bekleyebilir): "N fatura · M tanesinin" denmez
-        f.invoices.review ? `${num(f.invoices.review)} fatura kontrol bekliyor; doğruysa tek dokunuşla onaylayın.` : "",
-        cash?.count ? `${num(cash.count)} kasa alımı Faturalar'da yok (${cash.summary}): Faturalar'a ekleyin ya da Aylık harcamalar'a yazın, yoksa mal alımı eksik kalır.` : "",
-        cash?.duplicates ? `${num(cash.duplicates)} kasa alımı iki kez sayılıyor (Aylık harcamalar'a yazılmıştı, faturası sonra geldi): gider kaydını silin.` : "",
+        f.invoices.review ? m.faturaKontrolBekliyorDogruysa(num(f.invoices.review)) : "",
+        cash?.count ? m.kasaAlimiFaturalarDa(num(cash.count), cash.summary) : "",
+        cash?.duplicates ? m.kasaAlimiIkiKez(num(cash.duplicates)) : "",
       ].filter(Boolean);
       out.push({
         key: "fatura",
-        title: "Faturalar",
+        title: m.faturalar,
         status: "todo",
-        detail: `${parts.join(" ")}${f.invoices.count ? ` Bu ay ${num(f.invoices.count)} kafe faturası var.` : ""}${sync}`,
-        href: cash?.count || cash?.duplicates ? CASH_OUT_INVOICES_HREF : `/panel/faturalar?ay=${m}&durum=kontrol`,
-        action: "Kontrol et",
+        detail: `${parts.join(" ")}${f.invoices.count ? m.buAyKafeFaturasi(num(f.invoices.count)) : ""}${sync}`,
+        href: cash?.count || cash?.duplicates ? CASH_OUT_INVOICES_HREF : `/panel/faturalar?ay=${ay}&durum=kontrol`,
+        action: m.kontrolEt,
       });
     } else if (f.invoices.count) {
       out.push({
         key: "fatura",
-        title: "Faturalar",
+        title: m.faturalar,
         status: "done",
-        detail: `${num(f.invoices.count)} fatura · mal alımı ${tl(f.invoices.goods)} (KDV hariç).${sync}`,
+        detail: m.faturaMalAlimiKdv(num(f.invoices.count), tl(f.invoices.goods), sync),
         href,
-        action: "Faturaları aç",
+        action: m.faturalariAc,
       });
     } else {
       out.push({
         key: "fatura",
-        title: "Faturalar",
+        title: m.faturalar,
         status: later(f.state) ? "later" : "todo",
         detail: notStarted
-          ? `Ay başlamadı.${sync}`
+          ? m.ayBaslamadi2(sync)
           : f.state === "running"
-            ? `Bu ay henüz fatura yok; geldikçe ekleyin.${sync}`
-            : `${label} için fatura yok: faturaya göre maliyet ve kâr eksik çıkar.${sync}`,
+            ? m.buAyHenuzFatura(sync)
+            : m.icinFaturaYokFaturaya(label, sync),
         href,
-        action: "Fatura ekle",
+        action: m.faturaEkle,
       });
     }
   }
@@ -504,56 +514,56 @@ export function monthTasks(f: MonthTaskFacts): MonthTask[] {
   // 3b. Aylık harcamalar (reklam, influencer, fatura dışı): yalnız kategori tanımlıysa
   if (f.expenses && (f.expenses.missing.length || f.expenses.entered) && !notStarted) {
     const e = f.expenses;
-    const href = `/panel/harcamalar?ay=${m}`;
+    const href = `/panel/harcamalar?ay=${ay}`;
     if (e.missing.length) {
       out.push({
         key: "harcama",
-        title: "Aylık harcamalar",
+        title: m.aylikHarcamalar,
         status: later(f.state) ? "later" : "todo",
-        detail: `${e.missing.join(", ")} ${label} için girilmedi${e.entered ? ` · girilen ${tl(e.total)}` : ""}. Girilmezse o ayın gideri eksik görünür.`,
+        detail: m.icinGirilmediGirilmezseO(e.missing.join(", "), label, e.entered ? m.girilen(tl(e.total)) : ""),
         href,
-        action: "Harcama gir",
+        action: m.harcamaGir,
       });
     } else {
-      out.push({ key: "harcama", title: "Aylık harcamalar", status: "done", detail: `${num(e.entered)} kategori · ${tl(e.total)}.`, href, action: "Harcamaları aç" });
+      out.push({ key: "harcama", title: m.aylikHarcamalar, status: "done", detail: m.kategoriTutar(num(e.entered), tl(e.total)), href, action: m.harcamalariAc });
     }
   }
 
   // 4. Su faturası (Gelir-gider › SU GİDERİ): sabit gider satırı (su + buz maliyeti reçetelere dağıtılmaz; su fiyatı
   // hesabı 29 Kasım 2026'da kaldırıldı, docs/planlar/modpos-kaldirma.md)
   {
-    const href = `/panel/gelir-gider?yil=${m.slice(0, 4)}&ara=su+gideri`;
-    const title = "Su faturası";
+    const href = `/panel/gelir-gider?yil=${ay.slice(0, 4)}&ara=su+gideri`;
+    const title = m.suFaturasi;
     if (f.water.bill !== null && f.water.bill > 0) {
-      out.push({ key: "su", title, status: "done", detail: `${tl(f.water.bill)} girildi (sabit gider).`, href, action: "Gelir-gider" });
+      out.push({ key: "su", title, status: "done", detail: m.girildiSabitGider(tl(f.water.bill)), href, action: m.gelirGider });
     } else {
       out.push({
         key: "su",
         title,
         status: later(f.state) ? "later" : "todo",
-        detail: later(f.state) ? "Fatura gelince Gelir-gider'deki SU GİDERİ satırına KDV hariç yazın." : "Girilmedi. Gelir-gider'deki SU GİDERİ satırına KDV hariç yazın.",
+        detail: later(f.state) ? m.faturaGelinceGelirGider : m.girilmediGelirGiderDeki,
         href,
-        action: "Su faturasını gir",
+        action: m.suFaturasiniGir,
       });
     }
   }
 
   // 5. Ay sonu stok sayımı
   {
-    const href = `/panel/sayim?ay=${m}`;
-    const title = "Ay sonu stok sayımı";
+    const href = `/panel/sayim?ay=${ay}`;
+    const title = m.aySonuStokSayimi;
     // Tamam = listedeki her kalem sayıldı (countStatus); tek satır kaydedilmiş ay "Tamam" değil
     const complete = f.stock.listed > 0 && f.stock.counted >= f.stock.listed;
     if (complete) {
-      out.push({ key: "sayim", title, status: "done", detail: `${num(f.stock.lines)} kalem sayıldı · devreden stok ${tl(f.stock.total)} (KDV hariç).`, href, action: "Sayımı aç" });
+      out.push({ key: "sayim", title, status: "done", detail: m.kalemSayildiDevredenStok(num(f.stock.lines), tl(f.stock.total)), href, action: m.sayimiAc });
     } else if (f.stock.lines) {
       out.push({
         key: "sayim",
         title,
         status: "todo",
-        detail: `Yarım: ${num(f.stock.counted)} / ${num(f.stock.listed)} kalem sayıldı. Kalanların stoğu 0 sayılır; mal maliyeti yüksek çıkar.`,
+        detail: m.yarimKalemSayildiKalanlarin(num(f.stock.counted), num(f.stock.listed)),
         href,
-        action: "Sayımı tamamla",
+        action: m.sayimiTamamla,
       });
     } else {
       out.push({
@@ -561,10 +571,10 @@ export function monthTasks(f: MonthTaskFacts): MonthTask[] {
         title,
         status: later(f.state) ? "later" : "todo",
         detail: later(f.state)
-          ? "Ayın son günü kapanıştan sonra sayın; personel hesabıyla telefondan da girilir."
-          : `Sayım yok: ${uncountedCogsText(f.stock.cogsMethod ?? null)}.`,
+          ? m.ayinSonGunuKapanistan
+          : m.sayimYok(uncountedCogsText(f.stock.cogsMethod ?? null, dil)),
         href,
-        action: "Sayım gir",
+        action: m.sayimGir,
       });
     }
   }
@@ -572,35 +582,35 @@ export function monthTasks(f: MonthTaskFacts): MonthTask[] {
   // 6. Ödemeler (bugüne göre, aydan bağımsız)
   {
     const href = "/panel/hatirlaticilar";
-    const title = "Ödemeler · bugün";
+    const title = m.odemelerBugun;
     const p = f.payments;
     // Faturasız borçlar (cari): gecikmiş ve yaklaşan listede zaten sayılanlar "dahil" diye söylenir (iki kez sayılmaz);
     // geciken ya da yaklaşan yoksa ek olarak "· 2 faturasız borç"
-    const debtCount = p?.debts?.count ? `${num(p.debts.count)} faturasız borç (${money(p.debts.total)})` : "";
-    const inside = (n: number | undefined) => (n ? `, ${num(n)} faturasız borç dahil` : "");
+    const debtCount = p?.debts?.count ? m.faturasizBorc(num(p.debts.count), money(p.debts.total)) : "";
+    const inside = (n: number | undefined) => (n ? m.faturasizBorcDahil(num(n)) : "");
     if (!p) {
-      out.push({ key: "odeme", title, status: "later", detail: "Ödeme listesi şu an okunamadı.", href, action: "Ödemeler" });
+      out.push({ key: "odeme", title, status: "later", detail: m.odemeListesiSuAn, href, action: m.odemeler });
     } else if (p.overdue) {
       out.push({
         key: "odeme",
         title,
         status: "warn",
-        detail: `${num(p.overdue)} ödeme gecikti (${money(p.overdueTotal)}${inside(p.debts?.overdue)}). Ödendiyse işaretleyin.${p.soon ? ` Yaklaşan: ${num(p.soon)}.` : ""}`,
+        detail: m.odemeGeciktiOdendiyseIsaretleyin(num(p.overdue), money(p.overdueTotal), inside(p.debts?.overdue), p.soon ? m.yaklasan(num(p.soon)) : ""),
         href,
-        action: "Ödemelere bak",
+        action: m.odemelereBak,
       });
     } else if (p.soon) {
-      out.push({ key: "odeme", title, status: "todo", detail: `Yaklaşan ${num(p.soon)} ödeme (${money(p.soonTotal)}${inside(p.debts?.soon)}); geciken yok.`, href, action: "Ödemelere bak" });
+      out.push({ key: "odeme", title, status: "todo", detail: m.yaklasanOdemeGecikenYok(num(p.soon), money(p.soonTotal), inside(p.debts?.soon)), href, action: m.odemelereBak });
     } else {
       out.push({
         key: "odeme",
         title,
         status: "done",
         detail: p.unpaidInvoices
-          ? `Geciken ya da yaklaşan ödeme yok · ${num(p.unpaidInvoices)} fatura ödenmemiş, kalan ${money(p.unpaidTotal)}${debtCount ? ` · ${debtCount}` : ""}.`
-          : `Geciken ya da yaklaşan ödeme yok${debtCount ? ` · ${debtCount}` : ""}.`,
+          ? m.gecikenYaDaYaklasan(num(p.unpaidInvoices), money(p.unpaidTotal), debtCount ? ` · ${debtCount}` : "")
+          : m.gecikenYaDaYaklasanOdeme(debtCount ? ` · ${debtCount}` : ""),
         href: p.unpaidInvoices ? "/panel/faturalar?durum=odenmedi" : p.debts?.count ? "/panel/hatirlaticilar?kaynak=cari" : href,
-        action: p.unpaidInvoices ? "Ödenmemiş faturalar" : p.debts?.count ? "Faturasız borçlar" : "Ödemeler",
+        action: p.unpaidInvoices ? m.odenmemisFaturalar : p.debts?.count ? m.faturasizBorclar : m.odemeler,
       });
     }
   }
@@ -624,9 +634,11 @@ export function defaultTaskMonth(now: Date, monthOpen: (month: string) => number
  * aynı olgularından. Gecikme varsa kırmızı tek satır (para riski, hiç katlanmaz); liste okunamadıysa nötr satır;
  * yalnız yaklaşan ödeme varsa satır yok ("Yaklaşan ödemeler" kartı zaten gösterir).
  */
-export function overdueNotice(p: PaymentFacts | null): { tone: "bad"; risk: "para"; title: string } | { tone: "neutral"; title: string } | null {
-  if (!p) return { tone: "neutral", title: "Ödeme listesi şu an okunamadı" };
-  if (p.overdue) return { tone: "bad", risk: "para", title: `${num(p.overdue)} ödeme gecikti · ${money(p.overdueTotal)}` };
+export function overdueNotice(p: PaymentFacts | null, dil: Dil = "tr"): { tone: "bad"; risk: "para"; title: string } | { tone: "neutral"; title: string } | null {
+  const m = genelBakisKartMetin(dil);
+  const { num, money } = bicim(dil);
+  if (!p) return { tone: "neutral", title: m.odemeListesiSuAnOkunamadi };
+  if (p.overdue) return { tone: "bad", risk: "para", title: m.odemeGecikti(num(p.overdue), money(p.overdueTotal)) };
   return null;
 }
 

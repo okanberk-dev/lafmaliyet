@@ -1,5 +1,7 @@
 import { money, monthLabel, num, pct, tl } from "../../format";
 import { dayRangeTR } from "../../asilpos/sales";
+import type { Dil } from "../../dil";
+import { genelBakisHesapMetin } from "../../genel-bakis-hesap-metin";
 import type { OptionKind, SiteRevenue } from "../../site-sales/calc";
 import type { SiteSalesLine } from "../../site-sales/schema";
 import type { StockLayer } from "../fifo";
@@ -504,11 +506,9 @@ export const COGS_METHOD_LABELS: Record<CogsMethod, string> = {
  * Sayımı olmayan ayın mal maliyeti nasıl hesaplandı (uyarı metinleri; küçük harfle başlar, sonda nokta yok). Yöntem yoksa
  * (hiç sayım yok) eski kural: kapanış 0
  */
-export function uncountedCogsText(method: CogsMethod | null): string {
-  if (method === "sube") return "mal maliyeti şubenin satışından reçeteye göre (faturalar ve stok devri işletme genelinde)";
-  if (method === "dagitim") return "mal maliyeti sayım aralığına reçeteye göre tüketim oranında dağıtıldı (tahmini)";
-  if (method === "tahmin") return "mal maliyeti reçeteye göre tahmini; ay sonu sayımı girilince gerçek hesaba döner";
-  return "kapanış stoğu 0 sayıldı, alınan malın tamamı maliyet";
+export function uncountedCogsText(method: CogsMethod | null, dil: Dil = "tr"): string {
+  const m = genelBakisHesapMetin(dil).sayimsizYontem;
+  return method === "sube" || method === "dagitim" || method === "tahmin" ? m[method] : m.yok;
 }
 
 /** Sayımı olmayan aylar yöntemlerine göre: "Temmuz 2026, Ağustos 2026: mal maliyeti … ; Kasım 2026: mal maliyeti …" */

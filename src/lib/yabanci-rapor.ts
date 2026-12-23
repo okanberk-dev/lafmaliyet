@@ -28,10 +28,13 @@
 
 import { type BranchRow, type BranchScope, tumuMu } from "./branches";
 import { anaParaBiriminde } from "./ekran-para";
-import { pct } from "./format";
 import type { PosCommission } from "./calc/engine";
+import { ortakBicim } from "./dil/ortak-bicim";
+import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 import { sumKurus } from "./money";
-import { bolumTipteAcik, PARA_BIRIMI_GRUP_ADI, PARA_BIRIMLERI, ulkeOf, type ParaBirimi } from "./sube-tipi";
+import { bolumTipteAcik, PARA_BIRIMLERI, ulkeOf, type ParaBirimi } from "./sube-tipi";
+
+import type { Dil } from "./dil";
 
 /** Seçimin para birimi ana para biriminden başka mı (yabancı şube): "Tümü", online kanal ve Türk lirası şubesinde false */
 export function yabanciParada(birim: string | null | undefined): boolean {
@@ -39,15 +42,17 @@ export function yabanciParada(birim: string | null | undefined): boolean {
 }
 
 /** Para biriminin adı ("Kenya şilini"); tabloda yoksa kodu, kod da yoksa "şubenin para birimi" */
-export function paraBirimiAdi(birim: string | null | undefined): string {
-  if (birim && (PARA_BIRIMLERI as readonly string[]).includes(birim)) return PARA_BIRIMI_GRUP_ADI[birim as ParaBirimi];
-  return birim || "şubenin para birimi";
+export function paraBirimiAdi(birim: string | null | undefined, dil: Dil = "tr"): string {
+  const m = genelBakisHesapMetin(dil);
+  if (birim && (PARA_BIRIMLERI as readonly string[]).includes(birim)) return m.paraAdi[birim as ParaBirimi];
+  return birim || m.subeninParaBirimi;
 }
 
 /** Notların yeri: "Kenya şubesinde" (şubenin ülkesi); şube kütükte yoksa ya da "Tümü"yse "Bu şubede" */
-export function subeYeri(scope: BranchScope, branches: readonly Pick<BranchRow, "id" | "country">[]): string {
+export function subeYeri(scope: BranchScope, branches: readonly Pick<BranchRow, "id" | "country">[], dil: Dil = "tr"): string {
+  const m = genelBakisHesapMetin(dil);
   const b = tumuMu(scope) ? undefined : branches.find((x) => x.id === scope);
-  return b?.country ? `${ulkeOf(b.country).ad.tr} şubesinde` : "Bu şubede";
+  return b?.country ? m.subesinde(ulkeOf(b.country).ad[dil]) : m.buSubede;
 }
 
 /** Seçili şubenin Genel bakış ve Gelir-gider'i brüt marjı çizer mi (PN12; iş türü perakende): ekran dışındaki cevabın notu bunu sorar */
@@ -59,8 +64,8 @@ export function brutMarjEkranda(scope: BranchScope, branches: readonly Pick<Bran
 export type YabanciRaporEkrani = "genel-bakis" | "satislar" | "gelir-gider";
 
 /** Oranın yazısı: 0,16 → "%16" (kesirli oran bir ondalıkla: 0,165 → "%16,5") */
-export function oranYazisi(oran: number): string {
-  return pct(oran, Math.round(oran * 1000) % 10 === 0 ? 0 : 1);
+export function oranYazisi(oran: number, dil: Dil = "tr"): string {
+  return ortakBicim(dil).pct(oran, Math.round(oran * 1000) % 10 === 0 ? 0 : 1);
 }
 
 /**
@@ -72,24 +77,23 @@ export function oranYazisi(oran: number): string {
  * brüt marjın nasıl bulunduğunu söyleyene, Gelir-gider'de kâr cümlesinin ardına brüt marjın yeri eklenir. Verilmezse not
  * bugünkü gibi
  */
-export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: string | null | undefined, oran?: number | null, iadeli = false, brut: boolean | "ekranda" = false): { title: string; text: string } {
+export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: string | null | undefined, oran?: number | null, iadeli = false, brut: boolean | "ekranda" = false, dil: Dil = "tr"): { title: string; text: string } {
+  const m = genelBakisHesapMetin(dil);
   // "ekranda": görünümün kendisi brüt marjı vermez (asistanın cevabı, çalışma kitabı), ama şubenin ekranı verir: nerede olduğu söylenir
-  const brutYeri = brut === "ekranda" ? YABANCI_BRUT_EKRANDA : YABANCI_BRUT_YERI;
-  const ad = paraBirimiAdi(birim);
+  const brutYeri = brut === "ekranda" ? m.brutMarjBuradaVerilmez : m.brutMarjMagazaninKatalogundaki;
+  const ad = paraBirimiAdi(birim, dil);
   if (oran !== null && oran !== undefined) {
-    const kdv = `günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (${oranYazisi(oran)})`;
+    const kdv = m.gununKdvSiKasanin(oranYazisi(oran, dil));
     // Önceki gün iadeli ay ya da yıl (PN05): cümle yalnız o zaman; iadesiz görünümün notu bugünkü gibi
-    const iade = iadeli ? ` ${IADE_CIRO_NOTU}` : "";
+    const iade = iadeli ? ` ${m.oncekiGunlerinFisindenYapilan}` : "";
     switch (ekran) {
       case "genel-bakis":
         return {
-          title: `${yer} kâr kayıtlı giderlerle hesaplanır`,
+          title: m.karKayitliGiderlerleHesaplanir(yer),
           // Brüt marj (PN12) yalnız çizildiği görünümde söylenir; çizilmeyen görünümün notu bugünkü gibi
-          text: `Tutarlar ${ad} ile. Net satış KDV hariçtir: ${kdv}.${iade} Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. ${YABANCI_KAR_NOTU} ${
-            brut
-              ? `${brutYeri} Başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez.`
-              : "Brüt marj, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez."
-          } Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok.`,
+          text: m.tutarlarIleNetSatis(ad, kdv, iade, m.malStogununDegisimiVe, brut
+              ? m.basabasAySonuTahmini(brutYeri)
+              : m.brutMarjBasabasAy),
         };
       case "satislar":
         return {
@@ -101,17 +105,17 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
         };
       case "gelir-gider":
         return {
-          title: `${yer} kâr kayıtlı giderlerle hesaplanır`,
+          title: m.karKayitliGiderlerleHesaplanir(yer),
           text: `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}.${iade} Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${YABANCI_KAR_NOTU}${brut ? ` ${brutYeri}` : ""} Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. ${KART_KOMISYONU_YERI} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
         };
     }
   }
-  const title = `${yer} KDV hariç rakamlar henüz hesaplanmıyor`;
+  const title = m.kdvHaricRakamlarHenuz(yer);
   switch (ekran) {
     case "genel-bakis":
       return {
         title,
-        text: `Tutarlar ${ad} ile, kasa raporlarından (KDV dahil). Net satış, kâr, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin KDV oranlarıyla, bordrosuyla ve ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok.`,
+        text: m.tutarlarIleKasaRaporlarindan(ad),
       };
     case "satislar":
       return {
@@ -150,10 +154,10 @@ export function yabanciGiderSatiriMi(key: string): boolean {
  * görünümde yazılır
  */
 export const IADE_CIRO_NOTU =
-  "Önceki günlerin fişinden yapılan iadeler iadenin yapıldığı ayda cirodan KDV'siyle düşülür (POS cirosu satışların cirosudur, değişmez); KDV hariç ciro ve kâr iade düşülmüştür.";
+  genelBakisHesapMetin.tr.oncekiGunlerinFisindenYapilan;
 
 /** Gelir-gider'in yabancı tablosunda net ciro satırının adı ve alt yazısı (Türkiye tablosunun IADE_NET_KEY satırı) */
-export const IADE_NET_ETIKETI = "Net ciro (KDV dahil – önceki gün iadeleri düşülmüş)";
+export const IADE_NET_ETIKETI = genelBakisHesapMetin.tr.netCiroKdvDahil;
 export const IADE_NET_ALT = "Aylık ciro − önceki günlerin fişinden yapılan iadeler (iadenin yapıldığı ayda)";
 
 /**
@@ -210,10 +214,10 @@ export function yabanciKartKomisyonu(
 }
 
 /** Yabancı şubenin kârının adı (P11): Genel bakış'ta, Gelir-gider'de ve dökümde aynı */
-export const YABANCI_KAR_ETIKETI = "Kâr / zarar (kayıtlı giderlerle)";
+export const YABANCI_KAR_ETIKETI = genelBakisHesapMetin.tr.karZararKayitliGiderlerle;
 
 /** Kârın yanındaki tek cümle: neyin dahil olmadığı */
-export const YABANCI_KAR_NOTU = "Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer.";
+export const YABANCI_KAR_NOTU = genelBakisHesapMetin.tr.malStogununDegisimiVe;
 
 /** Yabancı şubenin ayının kârı ve girdileri (`yabanciKar`) */
 export interface YabanciKar {
@@ -270,11 +274,11 @@ export function yabanciKar(pm: {
  * bileşenleri bu dosyayı da içe aktarır: katalog kuralı oraya taşınmaz)
  */
 export const YABANCI_BRUT_YERI =
-  "Brüt marj mağazanın kataloğundaki alış fiyatlarıyla, maliyeti bilinen satıştan hesaplanır; maliyeti bilinmeyen satış ayrı söylenir, kâr / zarara girmez.";
+  genelBakisHesapMetin.tr.brutMarjMagazaninKatalogundaki;
 
 /** Aynı yer, brüt marjı kendisi vermeyen cevap ve dosyada (kdvHaricNotu `brut` "ekranda"; ay_ozeti, PN10'un çalışma kitabı) */
 export const YABANCI_BRUT_EKRANDA =
-  "Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde.";
+  genelBakisHesapMetin.tr.brutMarjBuradaVerilmez;
 
 /**
  * Gelir-gider'in elle hücresi (setPnlCell) yabancı para birimli şube seçiliyken: hücreler (pnl_entries) şubesiz ve Türk
@@ -304,8 +308,9 @@ export type YabanciKayitEkrani = "giderler" | "harcamalar" | "zayi" | "kayip";
  * Yabancı şubede ekranın başındaki not: tutarların neyle yazıldığı ve neyin düştüğü (sade Türkçe; ekran ekran). `yer`
  * `subeYeri`'nin metni, `birim` şubenin para birimi
  */
-export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: string | null | undefined): { title: string; text: string } {
-  const ad = paraBirimiAdi(birim);
+export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: string | null | undefined, dil: Dil = "tr"): { title: string; text: string } {
+  const m = genelBakisHesapMetin(dil);
+  const ad = paraBirimiAdi(birim, dil);
   switch (ekran) {
     case "giderler":
       return {
@@ -319,12 +324,12 @@ export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: 
       };
     case "zayi":
       return {
-        title: `${yer} zayi ve ikramın maliyeti henüz hesaplanmıyor`,
-        text: `Kayıtlar adetiyle. Malzeme maliyeti ve panelde girilen ikramın menü değeri Türk lirası reçete ve ürün fiyatlarıyla hesaplandığı için bu şubede gösterilmez; AsilPOS satırlarının menü değeri ve kasanın ödenmez tutarı ${ad} ile.`,
+        title: m.zayiVeIkraminMaliyeti(yer),
+        text: m.kayitlarAdetiyleMalzemeMaliyeti(ad),
       };
     case "kayip":
       return {
-        title: `${yer} zayi ve ikramın maliyeti henüz hesaplanmıyor`,
+        title: m.zayiVeIkraminMaliyeti(yer),
         text: `Kasa farkı, kör sayım, ikram ve indirim ${ad} ile, şubenin kasa raporlarından. Zayi ve ikram kayıtlarının malzeme maliyeti Türk lirası reçetelerle hesaplandığı için bu şubede gösterilmez; kayıt sayısı kalır.`,
       };
   }

@@ -5,8 +5,6 @@
 // Çalıştırma: npx tsx --test tests/bugun.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -38,7 +36,9 @@ import { KIND_COUNT_LABEL, RETIRED_REQUEST_KINDS, STAFF_REQUEST_KINDS } from "..
 import type { UpcomingItem, UpcomingStatus } from "../src/lib/reminders";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 
-const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 /** Türkiye saatiyle an: "2026-10-22T14:00" */
 const tr = (local: string) => new Date(`${local}:00+03:00`);
@@ -1063,14 +1063,14 @@ test("kaynak: sayfa iki role açık (requireUser); yönetici olguları yalnız a
   // Satış tahmini: personel yalnız tutarsız görünümü yükler
   assert.ok(!src.replace(staffBody, "").replace(/^import .*$/gm, "").includes("dayWaste("), "dayWaste staffFacts dışında");
   // Rol seçimi: personel yalnız staffFacts'i çağırır
-  assert.match(src, /admin \? adminFacts\(now, user\.id, cashP, viewP\) : staffFacts\(c, channel !== null\)/);
+  assert.match(src, /admin \? adminFacts\(now, user\.id, cashP, viewP, dil\) : staffFacts\(c, channel !== null\)/);
   // Zam metni Genel bakış ve zil ile aynı (ayda Türk lirası etkisiyle: hammadde fiyatı işletme geneli kayıt, P8)
-  assert.match(admin, /priceAlert\(pa\.changes, pa\.actionable, pa\.loss\.totalLoss, subeParasi\(null\)\)/);
+  assert.match(admin, /priceAlert\(pa\.changes, pa\.actionable, pa\.loss\.totalLoss, subeParasi\(null\), dil\)/);
   // Bugün parasut_sync_runs'ı kendisi sormaz (R4: günlük işlerin sağlığı ops'un modülünden)
   assert.doesNotMatch(src, /parasutSyncRuns/);
   // Paraşüt işinin hatası, sonraki başarılı eşitlemeyle düşer (systemIssues); kasanın bütünlüğü saf cashFlags'ten, zincir
   // listenin sırasına güvenmeden en eski günden
-  assert.match(admin, /systemIssues\(o, now, okAt\)/);
+  assert.match(admin, /systemIssues\(o, now, okAt, dil\)/);
   assert.match(admin, /const oldest = reports\.map\(\(r\) => r\.date\)\.sort\(\)\[0\];/);
   // Tek kasada devir o kasanın (online kanalda Tuzla; denetim 21 Kasım #26)
   assert.match(admin, /previousCarryOver\(oldest, v\?\.till \?\? undefined\)/);

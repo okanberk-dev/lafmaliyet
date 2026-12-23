@@ -320,7 +320,7 @@ test("kaynak: İşletme geneli giderler veri kümesinin bayrağı; ekranları ç
   assert.match(harcama, /sharedTotal: branchView && !sharedHidden \?/);
   const gider = read("src/app/panel/giderler/page.tsx");
   assert.match(gider, /const shownInvestments = sharedHidden \? investments\.filter\(\(i\) => i\.branchId !== null\) : investments;/);
-  assert.match(read("src/app/panel/dashboard-fixed.tsx"), /f\.sharedHidden \? ` \$\{SHARED_COSTS_NOTE\}\.`/);
+  assert.match(read("src/app/panel/dashboard-fixed.tsx"), /f\.sharedHidden \? ` \$\{"İşletme geneli giderler bu şubenin kârına girmez \(Tümü'de sayılır\)"\}\.`/);
   // Dışa aktarım işletme geneli yatırımı da aynı kuralla düşürür
   assert.match(read("src/app/api/export/route.ts"), /investments: sharedHidden \? investments\.filter\(\(i\) => i\.branchId !== null\) : investments,/);
 });

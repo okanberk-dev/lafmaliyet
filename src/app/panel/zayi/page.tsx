@@ -343,7 +343,7 @@ async function WasteMonth({ month, today }: { month: string; today: string }) {
   const top = [...rows.values()].sort((a, b) => (yabanci ? b.count - a.count : b.cost - a.cost)).slice(0, 15);
   const off = model.monthInfo.get(month)?.offRevenue ?? 0;
   const source = monthSource(month, model.ds.settings.asilposGecisGunu ?? null);
-  const note = yabanci ? yabanciKayitNotu("zayi", subeYeri(await currentBranchScope(), await listBranches()), para.birim) : null;
+  const note = yabanci ? yabanciKayitNotu("zayi", subeYeri(await currentBranchScope(), await listBranches(), dil), para.birim, dil) : null;
   return (
     <Card>
       <CardHeader

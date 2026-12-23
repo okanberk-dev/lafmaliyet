@@ -1,5 +1,6 @@
 import { GECIS_GUNU_AYARI } from "./asilpos/eski-adlar";
 import type { CountUnit, FixedPeriod, FixedSection, LandlordType, Settings, Size, Unit } from "./calc/types";
+import { giderGrubuMetin } from "./gider-grubu-metin";
 
 export const DEFAULT_SETTINGS: Settings = {
   kdv: 0.1,
@@ -197,25 +198,13 @@ export type PanelFixedGroup = "kira" | "personel" | "reklam" | "diger";
  * yalnız panelin Genel bakış balonu, kalemin grubu seçilebildiği için (DP7) addan kuralı "grubu seçilmedikçe" diye anlatır;
  * yoksa `hint`. Balon sonuna PANEL_GROUP_CHOICE_NOTE eklenir (src/lib/fixed-expense-choices.ts panelFlowInfo)
  */
-export const PANEL_FIXED_GROUPS: { key: PanelFixedGroup; label: string; hint: string; panelHint?: string }[] = [
-  {
-    key: "kira",
-    label: "Kira",
-    hint: "Sabit Giderler'deki kira satırı. Ortak gider / aidat Diğer'de sayılır.",
-    panelHint: "Sabit Giderler'deki kira satırı. Ortak gider / aidat, grubu seçilmedikçe Diğer'de sayılır.",
-  },
-  {
-    key: "personel",
-    label: "Personel (maaş + SGK, part-time, yemek)",
-    hint: "Maaşlar'daki işveren maliyeti + part-time + personel yemeği. Muhasebeci Diğer'de sayılır.",
-    panelHint: "Maaşlar'daki işveren maliyeti + part-time + personel yemeği. Muhasebeci, grubu seçilmedikçe Diğer'de sayılır.",
-  },
-  { key: "reklam", label: "Reklam (Instagram, influencer)", hint: "Reklam, Instagram, influencer gibi tanıtım giderleri." },
-  { key: "diger", label: "Diğer sabit giderler", hint: "Elektrik, muhasebe, güvenlik, yazılım, ortak gider…" },
-];
+export const PANEL_FIXED_GROUPS: { key: PanelFixedGroup; label: string; hint: string; panelHint?: string }[] = (["kira", "personel", "reklam", "diger"] as const).map((key) => {
+  const g = giderGrubuMetin.tr[key];
+  return { key, label: g.ad, hint: g.model, ...(g.panel !== g.model ? { panelHint: g.panel } : {}) };
+});
 
 /** Genel bakış balonunda her grubun açıklamasının sonu (yalnız panel; model ve dışa aktarım taşımaz) */
-export const PANEL_GROUP_CHOICE_NOTE = "Kalemin grubu Giderler'deki sabit gider penceresinden seçilir; seçilmeyen kalem adından bulunur.";
+export const PANEL_GROUP_CHOICE_NOTE = giderGrubuMetin.tr.secim;
 
 /**
  * Sabit gider adından Panel grubunu bulmak için anahtar kelimeler. Ad Türkçe küçük harfe çevrilip

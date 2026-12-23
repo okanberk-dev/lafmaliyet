@@ -5,8 +5,6 @@
 // Çalıştırma: npx tsx --test tests/genel-bakis-online.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { createModel } from "../src/lib/calc/engine";
@@ -20,8 +18,9 @@ import { siteGross, siteRevenue, siteVat } from "../src/lib/site-sales/calc";
 import type { SiteSalesLine, SiteSalesMonth } from "../src/lib/site-sales/schema";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
-const root = join(__dirname, "..");
-const read = (path: string) => readFileSync(join(root, path), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
 const base: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };
 

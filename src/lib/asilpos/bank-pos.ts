@@ -58,12 +58,11 @@ export function pavoDay(b: BankPos): { count: number; sum: number; dayCard: numb
   return { count: b.batches.length, sum, dayCard: b.dayCard, diff: kurus(sum - b.dayCard) };
 }
 
-export function pavoState(b: BankPos, dil: Dil = "tr"): PavoState {
-  const soz = asilposKasaMetin(dil);
-  if (b.status !== "ok") return soz.bankPos.yok;
+export function pavoState(b: BankPos): PavoState {
+  if (b.status !== "ok") return "yok";
   const day = pavoDay(b);
   const d = day ? day.diff : pavoDiff(b);
-  if (d === null) return soz.bankPos.yok;
+  if (d === null) return "yok";
   return Math.abs(d) < 0.005 ? "uyumlu" : "fark";
 }
 
@@ -87,7 +86,7 @@ const diffText = (d: number | null, para: ParaBicimi, dil: Dil = "tr") => {
 
 export function pavoView(b: BankPos, para: ParaBicimi, dil: Dil = "tr"): PavoView {
   const soz = asilposKasaMetin(dil);
-  const state = pavoState(b, dil);
+  const state = pavoState(b);
   const day = b.status === "ok" ? pavoDay(b) : null;
   const d = day ? day.diff : pavoDiff(b);
   // Kartla cari tahsilatı başka bir POS'tan çekildiyse Pavo'da görünmez (AsilPOS'un tabanı onu Pavo'da sayar)

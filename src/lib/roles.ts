@@ -20,6 +20,8 @@
  */
 
 import type { Role } from "./constants";
+import type { Dil } from "./dil";
+import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 
 // ---------------------------------------------------------------- Yetenekler (eylem düzeyi)
 
@@ -369,16 +371,13 @@ export function retiredRedirect(pathname: string): string | null {
 
 /** Kaldırılan bölümün notu (`?kaldirildi=`): yönlendirilen ekranın başındaki kısa açıklama */
 export const REMOVED_NOTICES: Readonly<Record<string, { title: string; text: string }>> = {
-  mutabakat: {
-    title: "Mutabakat bölümü kaldırıldı",
-    text: "Banka ve tedarikçi ekstresi eşleştirmesi ile POS hakediş karşılaştırması panelden çıktı. Yüklenen ekstreler silinmedi; 90 günlük saklama süresi eskisi gibi işler. Gelir-gider, Ödemeler ve Nakit planı aynı.",
-  },
+  mutabakat: genelBakisHesapMetin.tr.kaldirilanMutabakat,
 };
 
 /** Sorgudaki `kaldirildi` değerinin notu; bilinmeyen değerde null */
-export function removedNotice(value: string | string[] | null | undefined): { title: string; text: string } | null {
+export function removedNotice(value: string | string[] | null | undefined, dil: Dil = "tr"): { title: string; text: string } | null {
   const key = Array.isArray(value) ? value[0] : value;
-  return key && Object.hasOwn(REMOVED_NOTICES, key) ? REMOVED_NOTICES[key] : null;
+  return key && Object.hasOwn(REMOVED_NOTICES, key) ? (dil === "en" && key === "mutabakat" ? genelBakisHesapMetin.en.kaldirilanMutabakat : REMOVED_NOTICES[key]) : null;
 }
 
 /** Kaldırılan ekranın notunun sorgu adı (yönlendirmede rolün ana ekranına taşınır) */

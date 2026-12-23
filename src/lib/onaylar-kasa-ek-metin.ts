@@ -4,7 +4,7 @@ import { katalog } from "./dil/katalog";
 /** Onaylar'ın kasa kartlarına sunucunun kurduğu cümleler (başlık, bağlam, uyarı, olası tekrar, yazarkasa Z zinciri) */
 export const onayKasaEkMetin = katalog("onay kasa bağlamı", {
   tr: {
-    kasadanCikan: (is: string, gun: string, _op: CashOutOp) => `Kasadan çıkan ${is} · ${gun}`,
+    kasadanCikan: ((is, gun) => `Kasadan çıkan ${is} · ${gun}`) as (is: string, gun: string, op: CashOutOp) => string,
     fotografKaldirma: (tur: string, gun: string) => `Fotoğraf kaldırma · ${tur} · ${gun}`,
     sayilan: (tutar: string) => `sayılan ${tutar}`,
     sayan: (ad: string) => `sayan ${ad}`,

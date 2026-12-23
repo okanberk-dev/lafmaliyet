@@ -16,7 +16,6 @@
 // Çalıştırma: npx tsx --test tests/is-turu-ekranlari.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -42,8 +41,9 @@ import {
   varsayilanSubeyeOrtukBaglanir,
 } from "../src/lib/sube-tipi";
 
-const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 const ROLES = ["admin", "manager", "staff"] as const;
 

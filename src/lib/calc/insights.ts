@@ -7,15 +7,21 @@ import {
 import { coveredByAllocations, isPartiallyPaid, openBalance, type BalanceInvoice } from "../cari/balance";
 import { isUnpriced } from "../count-item";
 import { panelGroupOf } from "../fixed-expense-choices";
-import { DUPLICATE_ALERT_TITLE, duplicateAlertDetail } from "./duplicate-expense";
-import { currentMonthTR, fixedMonthly, ratioOrZero, MEAL_CARD_KEY, PART_TIME_KEY, RENT_STOPAJ_TWIN_TITLE, shiftMonth, uncountedCogsText, type ListPeriod, type Model, type MonthlyExpensePlan, type OnlineMonthCalc, type ProductCalc, type StockSheet } from "./engine";
-import { monthLabel, num, tl } from "../format";
+import { duplicateAlertDetail } from "./duplicate-expense";
+import { currentMonthTR, fixedMonthly, ratioOrZero, MEAL_CARD_KEY, PART_TIME_KEY, shiftMonth, uncountedCogsText, type ListPeriod, type Model, type MonthlyExpensePlan, type OnlineMonthCalc, type ProductCalc, type StockSheet } from "./engine";
+import { monthLabel, num } from "../format";
 import { OPTION_PRODUCTS } from "../site-sales/calc";
 import { isSummaryRow } from "./pos-paste";
 import { staffWarnings } from "./personnel";
 import { MANAGED_QTY_NOTE, NO_PURCHASE_NOTE } from "../purchase-notes";
 import { HOLDS_HREF } from "../price-hold";
 import type { FixedSection, Ingredient, Settings } from "./types";
+
+import type { Dil } from "../dil";
+import { bicim } from "../dil/bicim";
+import { ortakBicim } from "../dil/ortak-bicim";
+import { genelBakisHesapMetin } from "../genel-bakis-hesap-metin";
+import { giderGrubuMetin } from "../gider-grubu-metin";
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 /** Kuruş altı kayan nokta gürültüsü sıfır sayılır */
@@ -248,7 +254,8 @@ export interface FixedMonthBreakdown {
  * SU GİDERİ öteki elle satırlar gibi sabit giderdir (su + buz maliyeti reçetelere dağıtılmaz; su fiyatı hesabı
  * 29 Kasım 2026'da kaldırıldı, docs/planlar/modpos-kaldirma.md).
  */
-export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreakdown {
+export function fixedCostsForMonth(model: Model, month: string, dil: Dil = "tr"): FixedMonthBreakdown {
+  const m = genelBakisHesapMetin(dil);
   // Ayın ayarı (docs/AYARLAR.md): KDV ve fire sonradan değişse de geçmiş ay kendi değeriyle
   const st = model.settingsAt(month);
   const pm = model.pnlMonth(month);
@@ -262,14 +269,14 @@ export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreak
   const own = (key: string) => !branchView || !pm.shared.keys.has(key);
 
   const defs: Omit<FixedLine, "computed" | "value" | "overridden">[] = [
-    { key: "personnel:net", label: "Personel maaş (net)", section: "personel", group: "personel", standard: p.net },
-    { key: "personnel:employer", label: "Personel SGK, kesintiler + ek ödemeler (maliyet − net)", section: "personel", group: "personel", standard: p.total - p.partTime.total - p.net - p.mealCard },
+    { key: "personnel:net", label: m.personelMaasNet, section: "personel", group: "personel", standard: p.net },
+    { key: "personnel:employer", label: m.personelSgkKesintilerEk, section: "personel", group: "personel", standard: p.total - p.partTime.total - p.net - p.mealCard },
     // Yemek kartı ve part-time (Faz 5): kendi satırları, Gelir-gider'deki gibi
     ...(p.mealCard + p.partTime.mealCard > 0 || pm.cells.has(MEAL_CARD_KEY)
-      ? [{ key: MEAL_CARD_KEY, label: "Personel yemek kartı", section: "personel" as const, group: "personel" as const, standard: p.mealCard + p.partTime.mealCard }]
+      ? [{ key: MEAL_CARD_KEY, label: m.personelYemekKarti, section: "personel" as const, group: "personel" as const, standard: p.mealCard + p.partTime.mealCard }]
       : []),
     ...(p.partTime.people > 0 || pm.cells.has(PART_TIME_KEY)
-      ? [{ key: PART_TIME_KEY, label: "Part-time (günlük ücret)", section: "personel" as const, group: "personel" as const, standard: p.partTime.wages + p.partTime.extras }]
+      ? [{ key: PART_TIME_KEY, label: m.partTimeGunlukUcret, section: "personel" as const, group: "personel" as const, standard: p.partTime.wages + p.partTime.extras }]
       : []),
     ...model.fixedInMonth(month).filter((fe) => own(`fixed:${fe.id}`)).flatMap((fe) => [
       {
@@ -281,7 +288,7 @@ export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreak
       },
       // Resmi kirası olan kalemin stopajı (Gelir-gider "Kira stopajı" satırı)
       ...(model.rentStopajMonthly(fe, month) > 0
-        ? [{ key: `stopaj:${fe.id}`, label: `${fe.name} stopajı`, section: fe.section, group: panelGroupOf(fe), standard: model.rentStopajMonthly(fe, month) }]
+        ? [{ key: `stopaj:${fe.id}`, label: m.stopaji(fe.name), section: fe.section, group: panelGroupOf(fe), standard: model.rentStopajMonthly(fe, month) }]
         : []),
     ]),
     // Aylık harcamalar (reklam, influencer, fatura dışı): o ay girilen tutar, kategorinin grubunda; mal kategorileri
@@ -306,7 +313,7 @@ export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreak
     const fe = byId.get(key);
     defs.push({
       key,
-      label: fe ? `${fe.name} (bu ay dönemi dışında)` : "Silinmiş gider kalemi",
+      label: fe ? m.buAyDonemiDisinda(fe.name) : m.silinmisGiderKalemi,
       section: fe?.section ?? "genel",
       group: fe ? panelGroupOf(fe) : "diger",
       standard: 0,
@@ -344,7 +351,7 @@ export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreak
   const manual = nonZero(manualRaw) ? manualRaw : 0;
   // Motorun bilinmeyen bir satırı varsa (ör. sonradan eklenen elle satır) toplam yine tutsun
   const residual = manual - sum(manualRows.map((r) => r.amount));
-  if (nonZero(residual)) manualRows.push({ key: "manual:other", label: "Diğer Gelir-gider satırları", section: "genel", amount: residual });
+  if (nonZero(residual)) manualRows.push({ key: "manual:other", label: m.digerGelirGiderSatirlari, section: "genel", amount: residual });
 
   // Standart = standart aylık sabit gider (model.fixedStandardTotalFor); aylık harcamalar ayrı bileşen
   const isExpense = (l: FixedLine) => l.key.startsWith("expense:");
@@ -358,17 +365,18 @@ export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreak
   const itemNames = (ls: FixedLine[]) => {
     const names: string[] = [];
     for (const l of [...ls].filter((x) => x.value > 0).sort((a, b) => b.value - a.value)) {
-      const n = l.key.startsWith("personnel:") ? "Maaş + SGK" : l.label;
+      const n = l.key.startsWith("personnel:") ? m.maasSgk : l.label;
       if (!names.includes(n)) names.push(n);
     }
     return names.slice(0, 3);
   };
+  const gm = giderGrubuMetin(dil);
   const flow: FixedFlowLine[] = PANEL_FIXED_GROUPS.map((g) => {
     const ls = lines.filter((l) => l.group === g.key);
     return {
       key: g.key,
-      label: g.label,
-      hint: g.hint,
+      label: gm[g.key].ad,
+      hint: gm[g.key].model,
       amount: sum(ls.map((l) => l.value)),
       standard: sum(ls.filter((l) => !isExpense(l)).map((l) => l.standard)),
       items: itemNames(ls),
@@ -378,8 +386,8 @@ export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreak
   if (nonZero(manual)) {
     flow.push({
       key: "extras",
-      label: "Bu aya özel giderler (Gelir-gider)",
-      hint: "Gelir-gider tablosunda yalnızca bu ay için girilen satırlar (doğalgaz, ciro kirası, harici giderler…).",
+      label: m.buAyaOzelGiderler,
+      hint: m.gelirGiderTablosundaYalnizca,
       amount: manual,
       standard: 0,
       items: [...manualRows].sort((a, b) => b.amount - a.amount).slice(0, 3).map((r) => r.label),
@@ -605,9 +613,11 @@ export function breakEvenOf(model: Model, month: string): BreakEven {
  * "Ekim 2026 girişi" / "Eylül 2026 tutarı taşındı (bu ay girilmedi)" / "… (bu ay girilen daha az)": başabaş ve tahmin
  * dökümlerinin alt satırı
  */
-export function expensePlanSub(x: Pick<MonthlyExpensePlan, "source" | "from" | "entered">): string {
-  if (x.source === "entered") return `${monthLabel(x.from)} girişi`;
-  return `${monthLabel(x.from)} tutarı taşındı (${x.entered > 0.005 ? "bu ay girilen daha az" : "bu ay girilmedi"})`;
+export function expensePlanSub(x: Pick<MonthlyExpensePlan, "source" | "from" | "entered">, dil: Dil = "tr"): string {
+  const m = genelBakisHesapMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
+  if (x.source === "entered") return m.girisi(monthLabel(x.from));
+  return m.tutariTasindi(monthLabel(x.from), x.entered > 0.005 ? m.buAyGirilenDaha : m.buAyGirilmedi);
 }
 
 /** Genel bakış'ın Gelir-gider kârının temeli ve faturaya göre rakamları (profitBasisOf) */
@@ -629,13 +639,14 @@ export interface ProfitBasis {
  * rakamlar çizilmez. Bulgu 64: Marina seçiliyken işletmenin bütün mal alımı Marina'nın satışına bölünüyor, "faturaya
  * göre %70" ve büyük bir fark kaçak gibi görünüyordu.
  */
-export function profitBasisOf(branchView: { name: string } | null | undefined): ProfitBasis {
-  if (!branchView) return { invoices: true, label: "faturaya göre", title: "Faturaya göre", sharedNote: null };
+export function profitBasisOf(branchView: { name: string } | null | undefined, dil: Dil = "tr"): ProfitBasis {
+  const m = genelBakisHesapMetin(dil);
+  if (!branchView) return { invoices: true, label: m.faturayaGore, title: m.faturayaGore2, sharedNote: null };
   return {
     invoices: false,
-    label: "Gelir-gider'e göre",
-    title: "Gelir-gider'e göre",
-    sharedNote: `${branchView.name} seçili: faturalar işletme genelinde, şubeye bölünmez. Faturaya göre oran ve alınan − harcanan Tümü seçiliyken görünür; şubenin mal maliyeti satışından reçeteye göre.`,
+    label: m.gelirGiderEGore,
+    title: m.gelirGiderEGore,
+    sharedNote: m.seciliFaturalarIsletmeGenelinde(branchView.name),
   };
 }
 
@@ -645,17 +656,18 @@ export function profitBasisOf(branchView: { name: string } | null | undefined): 
  * gerekmez; başka bir gün için `{ today }` ya da `{ currentMonth }` verin. Süren ayın ay sonu tahmini burada değil:
  * src/lib/calc/ay-sonu.ts › aySonuOf (docs/AY-SONU-TAHMINI.md)
  */
-export function dashboard(model: Model, month: string, opts?: DashboardOptions) {
+export function dashboard(model: Model, month: string, opts?: DashboardOptions, dil: Dil = "tr") {
+  const m = genelBakisHesapMetin(dil);
   // Ayın ayarı (docs/AYARLAR.md): KDV ve fire sonradan değişse de geçmiş ay kendi değeriyle
   const st = model.settingsAt(month);
   const info = model.monthInfo.get(month);
   const sales = model.monthSales(month);
   const hasSales = sales.lines.length > 0;
   const pm = model.pnlMonth(month);
-  const profitBasis = profitBasisOf(model.ds.branchView);
+  const profitBasis = profitBasisOf(model.ds.branchView, dil);
   const openDays = info?.openDays ?? 0;
 
-  const fixedMonth = fixedCostsForMonth(model, month);
+  const fixedMonth = fixedCostsForMonth(model, month, dil);
   /** Standart aylık sabit gider, o ayda geçerli kalemler ve tutarlarla */
   const fixedStandardTotal = model.fixedStandardTotalFor(month);
   // Süren ayda kasa raporlarından kısa bir dönemin satış listesi (engine listPeriod): listeye dayanan her şey o dönemle,
@@ -752,12 +764,12 @@ export function dashboard(model: Model, month: string, opts?: DashboardOptions) 
 
   // Başabaşın sabit gideriyle aynı kalemler: personel, sabit giderler ve her ay girilen harcamalar (toplam breakEven.fixed)
   const topExpenses = [
-    { name: "Personel (maaş + SGK)", amount: model.personnelFor(month).total },
+    { name: m.personelMaasSgk, amount: model.personnelFor(month).total },
     ...model.fixedOwnInMonth(month).flatMap((f) => [
       { name: f.name, amount: fixedMonthly(f, st) },
-      ...(model.rentStopajMonthly(f, month) > 0 ? [{ name: `${f.name} stopajı`, amount: model.rentStopajMonthly(f, month) }] : []),
+      ...(model.rentStopajMonthly(f, month) > 0 ? [{ name: m.stopaji(f.name), amount: model.rentStopajMonthly(f, month) }] : []),
     ]),
-    ...breakEven.expenses.map((x) => ({ name: `${x.cat.name} (Aylık harcamalar)`, amount: x.amount })),
+    ...breakEven.expenses.map((x) => ({ name: m.aylikHarcamalar(x.cat.name), amount: x.amount })),
   ]
     .filter((e) => e.amount > 0)
     .sort((a, b) => b.amount - a.amount);
@@ -910,8 +922,10 @@ export function yearTotals(model: Model, year: number): YearTotals {
 }
 
 /** "Kasım 2026: ciro girilmedi; 5.110 ₺ gider kâra girmedi" (Gelir-gider kartlarının notu, Claude'un kaynak satırı) */
-export function missingRevenueText(m: YearTotals["missingRevenue"][number]): string {
-  return `${monthLabel(m.month)}: ciro girilmedi; ${tl(m.expenses)} gider${m.online ? ` ve ${tl(m.online)} online satış` : ""} kâra girmedi`;
+export function missingRevenueText(r: YearTotals["missingRevenue"][number], dil: Dil = "tr"): string {
+  const m = genelBakisHesapMetin(dil);
+  const { monthLabel, tl } = bicim(dil);
+  return m.ciroGirilmediGiderKara(monthLabel(r.month), tl(r.expenses), r.online ? m.veOnlineSatis(tl(r.online)) : "");
 }
 
 // ============================================================================
@@ -947,23 +961,25 @@ export function unpaidSummary(invoices: InvoiceBalance[]) {
 // ============================================================================
 
 /** "1–15 Kasım" (listenin dönemi; ay adıyla) */
-export function listDaysText(lp: Pick<ListPeriod, "from" | "through">): string {
+export function listDaysText(lp: Pick<ListPeriod, "from" | "through">, dil: Dil = "tr"): string {
   const d = (iso: string) => Number(iso.slice(8, 10));
-  return `${d(lp.from)}–${d(lp.through)} ${monthLabel(lp.through.slice(0, 7)).split(" ")[0]}`;
+  return `${d(lp.from)}–${d(lp.through)} ${ortakBicim(dil).monthLabel(lp.through.slice(0, 7)).split(" ")[0]}`;
 }
 
 /** Ayın satış maliyeti eksik (MonthSales.costIncomplete; EX1 PR 13): uyarının başlığı ve metni (Genel bakış, Satışlar, dışa aktarım) */
-export const COST_INCOMPLETE_TITLE = "Satış maliyeti eksik: reçeteli ürüne bağlı satış yok";
-export const COST_INCOMPLETE_TEXT =
-  "Bu ay hiçbir satış satırı reçetesi olan bir ürüne bağlı değil; eşleşmeyen ve reçetesi boş satırların maliyeti ortalama oranla tahmin edilemedi ve 0 sayıldı. Brüt kâr olduğundan yüksek görünür. Satırları ürünlere bağlayın ya da ürünlere reçete girin."
+export const COST_INCOMPLETE_TITLE = genelBakisHesapMetin.tr.satisMaliyetiEksikReceteli;
+export const COST_INCOMPLETE_TEXT = genelBakisHesapMetin.tr.buAyHicbirSatis;
 
 /** Uyarı metnindeki ad listesi: ilk `max` ad, kalanı sayıyla ("A, B, C ve 3 ürün daha") */
-export function nameList(names: string[], max: number, noun: string): string {
+export function nameList(names: string[], max: number, noun: string, dil: Dil = "tr"): string {
   const head = names.slice(0, max).join(", ");
-  return names.length > max ? `${head} ve ${num(names.length - max)} ${noun} daha` : head;
+  return names.length > max ? genelBakisHesapMetin(dil).veDaha(head, names.length - max, noun) : head;
 }
 
-export function alerts(model: Model, month: string): Alert[] {
+export function alerts(model: Model, month: string, dil: Dil = "tr"): Alert[] {
+  const m = genelBakisHesapMetin(dil);
+  const { num } = ortakBicim(dil);
+  const urun = (names: string[]) => nameList(names, 5, m.urunAdi, dil);
   const out: Alert[] = [];
   const sales = model.monthSales(month);
   const info = model.monthInfo.get(month);
@@ -973,11 +989,11 @@ export function alerts(model: Model, month: string): Alert[] {
   if (summaryLines.length) {
     out.push({
       level: "danger",
-      title: "Satış listesinde toplam satırı var",
-      detail: `${summaryLines
+      title: m.satisListesindeToplamSatiri,
+      detail: m.urunGibiSayiliyorCiro(summaryLines
         .slice(0, 3)
-        .map((l) => `“${l.line.posName}” ${Math.round(l.line.revenue).toLocaleString("tr-TR")} ₺`)
-        .join(", ")} ürün gibi sayılıyor, ciro ve kâr şişiyor. Satışlar sayfasından bu satırı silin.`,
+        .map((l) => `“${l.line.posName}” ${num(Math.round(l.line.revenue))} ₺`)
+        .join(", ")),
       href: `/panel/satislar${ay}`,
     });
   }
@@ -985,8 +1001,8 @@ export function alerts(model: Model, month: string): Alert[] {
   if (sales.costIncomplete) {
     out.push({
       level: "warning",
-      title: COST_INCOMPLETE_TITLE,
-      detail: COST_INCOMPLETE_TEXT,
+      title: m.satisMaliyetiEksikReceteli,
+      detail: m.buAyHicbirSatis,
       href: `/panel/satislar${ay}`,
     });
   }
@@ -994,8 +1010,8 @@ export function alerts(model: Model, month: string): Alert[] {
   if (unmatched.length) {
     out.push({
       level: "warning",
-      title: `${unmatched.length} POS ürününün reçetesi yok`,
-      detail: `${nameList(unmatched.map((l) => l.line.posName), 5, "ürün")}. Bunlara ortalama maliyet oranı uygulanıyor.`,
+      title: m.posUrunununRecetesiYok(unmatched.length),
+      detail: m.bunlaraOrtalamaMaliyetOrani(urun(unmatched.map((l) => l.line.posName))),
       href: `/panel/satislar${ay}&durum=eslesmeyen`,
     });
   }
@@ -1004,12 +1020,9 @@ export function alerts(model: Model, month: string): Alert[] {
   if (siteUnmapped.length) {
     out.push({
       level: "warning",
-      title: `${siteUnmapped.length} online satış satırı panel ürününe bağlı değil`,
-      detail: `${nameList(
-        siteUnmapped.map((l) => `${l.name}${l.size === "single" ? "" : ` ${l.size}`}`),
-        5,
-        "ürün",
-      )}. Ürünü laffogato.net menüsündeki kalemine bağlayın; bağlanana kadar bu satışların malzemesi tutarlılıkta sayılmaz.`,
+      title: m.onlineSatisSatiriPanel(siteUnmapped.length),
+      detail: m.urunuLaffogatoNetMenusundeki(urun(
+        siteUnmapped.map((l) => `${l.name}${l.size === "single" ? "" : ` ${l.size}`}`))),
       href: "/panel/urunler/site",
     });
   }
@@ -1021,8 +1034,8 @@ export function alerts(model: Model, month: string): Alert[] {
     if (Math.abs(diff) >= 1000) {
       out.push({
         level: "warning",
-        title: "Satış listesi ile POS cirosu tutmuyor",
-        detail: `Fark ${Math.round(diff).toLocaleString("tr-TR")} ₺${lp ? ` (listenin günleri: ${listDaysText(lp)})` : ""}. Satış raporunu ve indirimleri kontrol edin.`,
+        title: m.satisListesiIlePos,
+        detail: m.farkSatisRaporunuVe(num(Math.round(diff)), lp ? m.listeninGunleri(listDaysText(lp, dil)) : ""),
         href: `/panel/tutarlilik${ay}`,
       });
     }
@@ -1031,8 +1044,8 @@ export function alerts(model: Model, month: string): Alert[] {
   if (low.length) {
     out.push({
       level: "danger",
-      title: `${low.length} ürünün kârı düşük`,
-      detail: `Maliyet oranı hedefin (%${Math.round(model.settings.hedefMaliyet * 100)}) 10 puandan fazla üstünde. Önerilen fiyatlara bakın.`,
+      title: m.urununKariDusuk(low.length),
+      detail: m.maliyetOraniHedefin10(Math.round(model.settings.hedefMaliyet * 100)),
       href: "/panel/urunler?durum=Düşük kâr",
     });
   }
@@ -1044,8 +1057,8 @@ export function alerts(model: Model, month: string): Alert[] {
   if (noRecipe.length) {
     out.push({
       level: "warning",
-      title: `${noRecipe.length} ürünün reçetesi boş`,
-      detail: nameList(noRecipe.map((p) => p.key), 5, "ürün"),
+      title: m.urununRecetesiBos(noRecipe.length),
+      detail: urun(noRecipe.map((p) => p.key)),
       href: "/panel/urunler?durum=Reçete yok",
     });
   }
@@ -1059,16 +1072,16 @@ export function alerts(model: Model, month: string): Alert[] {
   if (typeUse.length) {
     out.push({
       level: "warning",
-      title: `${typeUse.length} ürünün maliyeti eksik`,
-      detail: `${nameList(typeUse.map((p) => p.key), 5, "ürün")}. Reçetesinde fiyatı girilmemiş hammadde var; Hammaddeler'den paket fiyatını girin.`,
+      title: m.urununMaliyetiEksik(typeUse.length),
+      detail: m.recetesindeFiyatiGirilmemisHammadde(urun(typeUse.map((p) => p.key))),
       href: "/panel/hammaddeler?durum=fiyatsiz",
     });
   }
   if (holdUse.length) {
     out.push({
       level: "warning",
-      title: `${holdUse.length} ürünün maliyeti fiyat onayında`,
-      detail: `${nameList(holdUse.map((p) => p.key), 5, "ürün")}. Reçetesindeki hammaddenin faturadan gelen ilk fiyatı onay bekliyor; onaylanana kadar maliyette 0 ₺ sayılır.`,
+      title: m.urununMaliyetiFiyatOnayinda(holdUse.length),
+      detail: m.recetesindekiHammaddeninFaturadanGelen(urun(holdUse.map((p) => p.key))),
       href: HOLDS_HREF,
     });
   }
@@ -1078,8 +1091,8 @@ export function alerts(model: Model, month: string): Alert[] {
   if (zeroQty.length) {
     out.push({
       level: "info",
-      title: `${zeroQty.length} reçete satırında miktar eksik`,
-      detail: nameList(zeroQty.map(({ p, l }) => `${p.key}: ${l.ingredient?.name}`), 4, "satır"),
+      title: m.receteSatirindaMiktarEksik(zeroQty.length),
+      detail: nameList(zeroQty.map(({ p, l }) => `${p.key}: ${l.ingredient?.name}`), 4, m.satirAdi, dil),
       href: `/panel/urunler/${zeroQty[0].p.product.id}?ay=${month}`,
     });
   }
@@ -1087,8 +1100,8 @@ export function alerts(model: Model, month: string): Alert[] {
   if (estimates.length) {
     out.push({
       level: "info",
-      title: `${estimates.length} hammaddenin fiyatı tahmini`,
-      detail: "Faturada bulunamayan fiyatlar. Gerçek fiyatı girince bütün ürün maliyetleri güncellenir.",
+      title: m.hammaddeninFiyatiTahmini(estimates.length),
+      detail: m.faturadaBulunamayanFiyatlarGercek,
       href: "/panel/hammaddeler?durum=tahmini",
     });
   }
@@ -1097,8 +1110,8 @@ export function alerts(model: Model, month: string): Alert[] {
   if (unused.length) {
     out.push({
       level: "info",
-      title: `${unused.length} hammadde hiçbir reçetede yok`,
-      detail: `${nameList(unused.map((i) => i.name), 4, "hammadde")}. Hangi üründe kullanılıyorsa reçeteye ekleyin.`,
+      title: m.hammaddeHicbirRecetedeYok(unused.length),
+      detail: m.hangiUrundeKullaniliyorsaReceteye(nameList(unused.map((i) => i.name), 4, m.hammaddeAdi, dil)),
       href: "/panel/hammaddeler?durum=kullanilmayan",
     });
   }
@@ -1106,8 +1119,8 @@ export function alerts(model: Model, month: string): Alert[] {
   if (model.monthInfo.has(prev) && !model.stockSheet(prev).hasData) {
     out.push({
       level: "info",
-      title: "Geçen ayın stok sayımı yok",
-      detail: `Sayım olmadan ${uncountedCogsText(model.pnlMonth(prev).cogsMethod)}.`,
+      title: m.gecenAyinStokSayimi,
+      detail: m.sayimOlmadan(uncountedCogsText(model.pnlMonth(prev).cogsMethod, dil)),
       href: `/panel/sayim?ay=${prev}`,
     });
   }
@@ -1116,22 +1129,22 @@ export function alerts(model: Model, month: string): Alert[] {
   const duplicates = model.duplicateExpenses(month);
   if (duplicates.length) {
     const q = new URLSearchParams({ yil: month.slice(0, 4), ay: month, ...(duplicates.length === 1 ? { ara: duplicates[0].fixedName } : {}) });
-    out.push({ level: "warning", title: DUPLICATE_ALERT_TITLE, detail: duplicateAlertDetail(duplicates, month), href: `/panel/gelir-gider?${q}` });
+    out.push({ level: "warning", title: genelBakisHesapMetin(dil).ikiKezBaslik, detail: duplicateAlertDetail(duplicates, month, dil), href: `/panel/gelir-gider?${q}` });
   }
   // Personel (Faz 5): yemek kartı ile "Personel yemeği" sabit gideri, ekte yemek kartı; part-time'ın Vardiya bağlantısı
   // ve haftalık part-time kalemiyle çift sayım (personnel.ts; tutarlar değişmez)
   for (const w of staffWarnings(model, month)) out.push({ level: w.level, title: w.title, detail: w.detail, href: w.href });
   // Kira stopajı tek kaynak (Faz 5): resmi kiradan hesaplanan stopaj + ayrıca girilmiş "Kira stopajı" sabit gideri
   const stopajWarn = [...model.pnlMonth(month).cells].find(([k, c]) => k.startsWith("stopaj:") && c.warn)?.[1].warn;
-  if (stopajWarn) out.push({ level: "warning", title: RENT_STOPAJ_TWIN_TITLE, detail: stopajWarn, href: `/panel/gelir-gider?yil=${month.slice(0, 4)}&ara=stopaj` });
+  if (stopajWarn) out.push({ level: "warning", title: m.stopajIkiKez, detail: m.stopajIkiKezNeden(stopajWarn), href: `/panel/gelir-gider?yil=${month.slice(0, 4)}&ara=stopaj` });
   const unpaid = model.ds.invoices.filter(isOpenInvoice);
   if (unpaid.length) {
     out.push({
       level: "warning",
-      title: `${unpaid.length} fatura ödenmemiş görünüyor`,
+      title: m.faturaOdenmemisGorunuyor(unpaid.length),
       detail: unpaid
         .slice(0, 3)
-        .map((i) => `${i.supplier} ${Math.round(openBalance(i)).toLocaleString("tr-TR")} ₺${isPartiallyPaid(i) ? " kalan" : ""}`)
+        .map((i) => `${i.supplier} ${num(Math.round(openBalance(i)))} ₺${isPartiallyPaid(i) ? m.kalanEki : ""}`)
         .join(", "),
       href: "/panel/faturalar?durum=odenmedi",
     });

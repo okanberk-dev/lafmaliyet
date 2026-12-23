@@ -311,7 +311,7 @@ function asilposZLine(day: AsilposDay, { money }: ParaBicimi, dil: Dil = "tr"): 
   const n = (k: keyof typeof v) => (v[k] ? Number(v[k]!.value) : null);
   const parts = [
     v.zNo ? `Z ${v.zNo.value}` : null,
-    n("receipts") !== null ? m.fis(n("receipts")) : null,
+    n("receipts") !== null ? m.fis(n("receipts") ?? 0) : null,
     n("zTotal") !== null ? money(n("zTotal")!) : null,
     n("cash") !== null ? `nakit ${money(n("cash")!)}` : null,
     n("countedCash") !== null ? m.sayilan(money(n("countedCash")!)) : m.sayimYok,
@@ -388,7 +388,8 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
       </p>
       {/* Yazarkasa Z'si iki komşusuyla: Z no sırası ve kümülatif zinciri (docs/planlar/okc-z.md §3.8) */}
       {card.okcChain ? <p className={cn("text-sm break-words tabular", card.okcChain.ok === false ? "font-medium text-bad" : "text-ink-soft")}>{card.okcChain.text}</p> : null}
-      <CashBreakdown report={f} carry={prevCheck} next={nextCheck} audience="admin" kasa={card.asilpos.asilpos ? "AsilPOS" : m.eskiKasa} cardExtra={card.asilpos.day?.cardExtra ?? null} offDevice={card.asilpos.day?.offDevice ?? null} birim={card.birim} />
+      {/* dil-sabit: kasanın kodu, adını kart yazar */}
+      <CashBreakdown report={f} carry={prevCheck} next={nextCheck} audience="admin" kasa={card.asilpos.asilpos ? "AsilPOS" : "Eski kasa"} cardExtra={card.asilpos.day?.cardExtra ?? null} offDevice={card.asilpos.day?.offDevice ?? null} birim={card.birim} />
       {handover ? (
         <p className="text-sm text-ink">
           {m.teslimEdilen(money(f.handedOver))}

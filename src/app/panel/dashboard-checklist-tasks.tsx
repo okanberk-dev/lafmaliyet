@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type ComponentType } from "react";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { Badge } from "@/components/ui/badge";
 import {
   CalendarCheckIcon,
@@ -15,6 +16,7 @@ import {
   ReceiptIcon,
   WalletIcon,
 } from "@/components/icons";
+import { genelBakisKartMetin } from "@/lib/genel-bakis-kart-metin";
 import { cn } from "@/lib/utils";
 
 import { checklistFold, phoneChecklist, type ChecklistView, type MonthTask, type TaskKey } from "./dashboard-tasks";
@@ -42,6 +44,7 @@ const TASK_ICON: Record<TaskKey, ComponentType<{ weight?: "duotone"; className?:
  * görünümünü CSS ile verir: ilk boyamada yer kaymaz.
  */
 export function ChecklistTasks({ tasks, laterLabel }: { tasks: MonthTask[]; laterLabel: string }) {
+  const m = useMetin(genelBakisKartMetin);
   const [more, setMore] = useState(false);
   const listId = useId();
   const { rows } = phoneChecklist(tasks);
@@ -71,7 +74,7 @@ export function ChecklistTasks({ tasks, laterLabel }: { tasks: MonthTask[]; late
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex items-center gap-2">
-                    {next ? <span className="sr-only">Sıradaki iş: </span> : null}
+                    {next ? <span className="sr-only">{m.siradakiIs} </span> : null}
                     <span className="truncate text-sm font-semibold text-ink">{t.title}</span>
                     <Badge tone={st.tone} className="shrink-0">
                       {t.status === "later" ? laterLabel : st.label}
@@ -103,7 +106,7 @@ export function ChecklistTasks({ tasks, laterLabel }: { tasks: MonthTask[]; late
           className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line transition-colors ring-inset hover:bg-sunken hover:text-ink sm:hidden"
         >
           <ChevronDown size={15} aria-hidden="true" className={cn("motion-safe:transition-transform", more && "rotate-180")} />
-          {more ? "Gizle" : `Diğer ${others} iş`}
+          {more ? m.gizle : m.digerIs(others)}
         </button>
       ) : null}
     </div>

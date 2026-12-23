@@ -1,7 +1,10 @@
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import type { AsilposSalesMonth, PerakendeBagi, PerakendeKimlikli, SalesLine } from "@/lib/calc/types";
 import { missingText } from "@/lib/cash-month";
-import { monthLabel, money, pct, tl } from "@/lib/format";
+import { money, monthLabel, pct, tl } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { genelBakisHesapMetin } from "@/lib/genel-bakis-hesap-metin";
 import { genitive } from "@/lib/recipe-change";
 import { coverageFor } from "@/lib/sales-coverage";
 import { addDays, dayAblativeTR, dayMonthTR, monthEnd } from "@/lib/reminders";
@@ -288,11 +291,13 @@ export function mergeSalesSources(input: SalesSourcesInput): SalesSources {
  * şubelerin satışı da o güne kadar sayılır." Listesi yoksa: "Tuzla'nın Aralık 2026 satış listesi yok: öteki şubelerin bu
  * ayki satışı da sayılmaz (şubeyi seçince görünür)."
  */
-export function commonListText(month: string, branchName: string, through: string | null): string {
-  const owner = genitive(branchName);
+export function commonListText(month: string, branchName: string, through: string | null, dil: Dil = "tr"): string {
+  const m = genelBakisHesapMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
+  const owner = genitive(branchName, dil);
   return through === null
-    ? `${owner} ${monthLabel(month)} satış listesi yok: öteki şubelerin bu ayki satışı da sayılmaz (şubeyi seçince görünür).`
-    : `${owner} satış listesinin son günü ${dayMonthTR(through)}: öteki şubelerin satışı da o güne kadar sayılır.`;
+    ? m.satisListesiYokOteki(owner, monthLabel(month))
+    : m.satisListesininSonGunu(owner, dayMonthTR(through, dil));
 }
 
 /**
@@ -300,16 +305,16 @@ export function commonListText(month: string, branchName: string, through: strin
  * ve başlığın kaynak satırı "AsilPOS … sayılıyor" demez, satırların liste gelince sayıldığını söyler (bant da öyle).
  * `running`: süren ay (liste ay sonunda yüklenir) ya da bitmiş ay (yüklenmedi). Cümle, sonda nokta
  */
-export function commonListWaitText(month: string, branchName: string, running: boolean): string {
-  const owner = genitive(branchName);
-  return running
-    ? `Tümü'de bu ayın satışları ${owner} listesi gelince sayılır; şubeyi seçince gün gün görünür.`
-    : `${owner} ${monthLabel(month)} satış listesi yüklenmedi: Tümü'de bu ayın satışları sayılmıyor (şubeyi seçince görünür).`;
+export function commonListWaitText(month: string, branchName: string, running: boolean, dil: Dil = "tr"): string {
+  const m = genelBakisHesapMetin(dil);
+  const owner = genitive(branchName, dil);
+  return running ? m.ortakListeBekleniyor(owner) : m.ortakListeYuklenmedi(owner, ortakBicim(dil).monthLabel(month));
 }
 
 /** Başlığın altındaki kaynak satırı, ortak dönemi olmayan ayda ("Tümü"; commonListWaitText) */
-export function commonListSourceLine(branchName: string): string {
-  return `Satışlar: Tümü'de ${genitive(branchName)} listesi gelince (şube seçiliyken gün gün)`;
+export function commonListSourceLine(branchName: string, dil: Dil = "tr"): string {
+  const m = genelBakisHesapMetin(dil);
+  return m.satislarTumuDeListesi(genitive(branchName, dil));
 }
 
 /**
@@ -377,9 +382,9 @@ export function asilposMonthStatus(i: {
  * Gün aralığı: "5–9 Kasım", tek gün "9 Kasım". Çizgiden sonra sözcük birleştirici (U+2060), gün ile ay arasında bölünmez
  * boşluk: telefonda satır "1–" ile "19 Kasım" arasında kırılmaz
  */
-export function dayRangeTR(from: string, to: string): string {
-  if (from === to) return dayMonthTR(from);
-  return `${Number(from.slice(8, 10))}–\u2060${dayMonthTR(to)}`;
+export function dayRangeTR(from: string, to: string, dil: Dil = "tr"): string {
+  if (from === to) return dayMonthTR(from, dil);
+  return `${Number(from.slice(8, 10))}–\u2060${dayMonthTR(to, dil)}`;
 }
 
 /** ModPOS listesi geçiş ayında o günlerin Z toplamını bu oranda aşarsa uyarı (liste geçiş gününden sonrasını da içeriyor olabilir) */

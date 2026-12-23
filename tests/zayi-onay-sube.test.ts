@@ -10,7 +10,6 @@
 // kuralı ve kaynaktaki bağlantılar.
 
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { branchDayHref, kasaDayHref } from "../src/app/panel/onaylar/branch-badge";

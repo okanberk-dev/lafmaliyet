@@ -73,7 +73,7 @@ async function DilliSayfa() {
         actions={
           // Kapalı ekranın başlığı eylemsiz ve düğme kapalı ekrana götürmez (KP-10, P3): yüklenirken düğme çizili (Tuzla, Marina
           // ve Tümü'de hiç değişmez), kapı kapalı derse kalkar
-          <Suspense fallback={<ReceteDefteri dil={dil} />}>
+          <Suspense fallback={receteDefteri(dil)}>
             <ReceteDefteriDugmesi />
           </Suspense>
         }
@@ -90,13 +90,13 @@ async function DilliSayfa() {
   );
 }
 
-function ReceteDefteri({ dil }: { dil: Dil }) {
+const receteDefteri = (dil: Dil) => {
   return (
     <ButtonLink href="/panel/receteler" variant="secondary">
       <BookOpen size={16} aria-hidden="true" /> {onayMetin(dil).receteDefteri}
     </ButtonLink>
   );
-}
+};
 
 /**
  * Başlığın "Reçete defteri" düğmesi: Onaylar ve Reçete defteri seçili şubenin tipinde ve para biriminde ve kişiye (şubelerle
@@ -106,7 +106,7 @@ async function ReceteDefteriDugmesi() {
   const me = await requireCan("onay", "sube");
   if (kapsamliMi(me) && acikAdres(me, "/panel/receteler") === null) return null;
   const [onaylar, receteler] = await Promise.all([ekranKapaliHatasi("/panel/onaylar"), ekranKapaliHatasi("/panel/receteler")]);
-  return onaylar || receteler ? null : <ReceteDefteri dil={await istekDili()} />;
+  return onaylar || receteler ? null : receteDefteri(await istekDili());
 }
 
 /**

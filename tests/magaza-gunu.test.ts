@@ -9,9 +9,7 @@
 // Çalıştırma: npx tsx --test tests/magaza-gunu.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
 import { before, test } from "node:test";
 
 import { createElement, type FunctionComponent } from "react";
@@ -22,8 +20,9 @@ import { magazaGunuMetinleri, magazaGunuSatirlari, MAGAZA_GUNU_METINLERI, type M
 import type { SubeTipi } from "../src/lib/sube-tipi";
 import { todayShiftText } from "../src/lib/vardiya";
 
-const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 const require = createRequire(import.meta.url);
 const stub = (id: string, exports: unknown) => {

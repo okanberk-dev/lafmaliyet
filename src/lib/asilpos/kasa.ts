@@ -1,4 +1,6 @@
 import type { AsilposSalesMonth } from "@/lib/calc/types";
+import type { Dil } from "@/lib/dil";
+import { genelBakisHesapMetin } from "@/lib/genel-bakis-hesap-metin";
 import { addDays, dayAblativeTR, monthEnd } from "@/lib/reminders";
 
 import { dayRangeTR } from "./sales";
@@ -38,26 +40,28 @@ const MODPOS_MONTH: MonthKasa = { source: "modpos", short: ESKI_KASA, both: ESKI
  *   "ModPOS listesi yok", AsilPOS'tan henüz sayılan gün yoksa "AsilPOS 10 Kasım'dan itibaren". Liste ayın tamamını
  *   kapsıyorsa (AsilPOS sayılmıyor) ay ModPOS'tur. `sales` null ise (ayın özeti yok) geçiş günündeki bölünme.
  */
-export function monthKasa(month: string, switchDay: string | null, sales?: AsilposSalesMonth | null): MonthKasa {
+export function monthKasa(month: string, switchDay: string | null, sales?: AsilposSalesMonth | null, dil: Dil = "tr"): MonthKasa {
+  const m = genelBakisHesapMetin(dil).ayinKasasi;
+  const eskiKasa = dil === "tr" ? MODPOS_MONTH : { ...MODPOS_MONTH, short: m.eskiKasa, both: m.eskiKasa, long: m.eskiKasa, report: m.eskiKasaRaporu };
   const source = monthSource(month, switchDay);
-  if (source === "modpos" || switchDay === null) return MODPOS_MONTH;
+  if (source === "modpos" || switchDay === null) return eskiKasa;
   if (source === "asilpos") return { source, short: "AsilPOS", both: "AsilPOS", long: "AsilPOS", report: "AsilPOS" };
   const first = `${month}-01`;
-  let long = `Kasa (Eski kasa ${dayRangeTR(first, addDays(switchDay, -1))} · AsilPOS ${dayRangeTR(switchDay, monthEnd(first))})`;
+  let long = m.gunleri(dayRangeTR(first, addDays(switchDay, -1), dil), dayRangeTR(switchDay, monthEnd(first), dil));
   if (sales) {
-    if (sales.from === null) return MODPOS_MONTH;
-    const modpos = sales.modpos?.counted ? `Eski kasa ${dayRangeTR(first, sales.modpos.through)}` : "Eski kasa ürün listesi yok";
+    if (sales.from === null) return eskiKasa;
+    const modpos = sales.modpos?.counted ? m.eskiGunler(dayRangeTR(first, sales.modpos.through, dil)) : m.eskiListeYok;
     // Sayılan son AsilPOS günü: kasa raporunu bekleyen günler (held) henüz sayılmaz
     const last = sales.asilpos ? (sales.held ? addDays(sales.held.from, -1) : sales.asilpos.last) : null;
-    const asilpos = last !== null && last >= sales.from ? `AsilPOS ${dayRangeTR(sales.from, last)}` : `AsilPOS ${dayAblativeTR(sales.from)} itibaren`;
-    long = `Kasa (${modpos} · ${asilpos})`;
+    const asilpos = last !== null && last >= sales.from ? `AsilPOS ${dayRangeTR(sales.from, last, dil)}` : m.itibaren(dayAblativeTR(sales.from, dil));
+    long = m.parca(modpos, asilpos);
   }
-  return { source, short: "Kasa", both: "Eski kasa / AsilPOS", long, report: long };
+  return { source, short: m.kasa, both: m.ikisi, long, report: long };
 }
 
 /** Ürün satışlarının etiketi için ayın kasası: modelin ayıyla (Dataset.asilposSales; geçiş günü yoksa alan yok) */
-export function salesMonthKasa(month: string, switchDay: string | null, asilposSales: { months: readonly AsilposSalesMonth[] } | undefined): MonthKasa {
-  return monthKasa(month, switchDay, asilposSales?.months.find((m) => m.month === month) ?? null);
+export function salesMonthKasa(month: string, switchDay: string | null, asilposSales: { months: readonly AsilposSalesMonth[] } | undefined, dil: Dil = "tr"): MonthKasa {
+  return monthKasa(month, switchDay, asilposSales?.months.find((m) => m.month === month) ?? null, dil);
 }
 
 /**

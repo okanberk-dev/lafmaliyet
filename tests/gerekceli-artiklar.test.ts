@@ -9,7 +9,6 @@
 // Çalıştırma: npx tsx --test tests/gerekceli-artiklar.test.ts
 
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { before, test } from "node:test";
 
 import { createElement } from "react";

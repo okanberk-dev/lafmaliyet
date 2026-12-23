@@ -120,7 +120,7 @@ export function modposDiffText(d: ModposDiff, dil: Dil = "tr"): string {
 /** "ModPOS API'den farklı: Nakit 8.190 ₺ (ModPOS API'de 8.210 ₺); …" */
 export function modposDiffsLine(diffs: readonly ModposDiff[], dil: Dil = "tr"): string | null {
   const soz = kasaRaporuMetin(dil);
-  return diffs.length ? soz.compare.eskiKasaKaydindanFarkli(diffs.map(modposDiffText).join("; ")) : null;
+  return diffs.length ? soz.compare.eskiKasaKaydindanFarkli(diffs.map((d) => modposDiffText(d)).join("; ")) : null;
 }
 
 export type CompareTone = "same" | "diff" | "info" | "none";

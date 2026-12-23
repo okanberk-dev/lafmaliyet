@@ -128,7 +128,7 @@ export async function proposeRecipeChanges(input: z.input<typeof proposalSchema>
               try {
                 qty = evaluateExpression(line.qtyExpr, settings);
               } catch (e) {
-                throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi(productLabel(product), ing.name, line.qtyExpr, formulNedeni(e, dil))));
+                throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi(productLabel(product), ing.name, line.qtyExpr ?? "", formulNedeni(e, dil))));
               }
               if (qty < 0) throw new UserError(dilli(onayMetin, (m) => m.miktarNegatifOlamaz2(productLabel(product), ing.name)));
             }
@@ -245,7 +245,7 @@ export async function reviewRecipeChange(input: z.input<typeof reviewSchema>) {
           try {
             qty = evaluateExpression(line.qtyExpr, settings);
           } catch (e) {
-            throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi2(line.name, line.qtyExpr, formulNedeni(e, dil))));
+            throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi2(line.name, line.qtyExpr ?? "", formulNedeni(e, dil))));
           }
         }
         // Formül bugünkü ayarlarla eksiye düşebilir (ayar öneriden sonra değişti; denetim E-55)
@@ -364,7 +364,7 @@ export async function proposeNewProduct(input: z.input<typeof newProductSchema>)
               try {
                 qty = evaluateExpression(line.qtyExpr, settings);
               } catch (e) {
-                throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi(label, ing.name, line.qtyExpr, formulNedeni(e, dil))));
+                throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi(label, ing.name, line.qtyExpr ?? "", formulNedeni(e, dil))));
               }
               if (qty < 0) throw new UserError(dilli(onayMetin, (m) => m.miktarNegatifOlamaz2(label, ing.name)));
             }
@@ -501,7 +501,7 @@ export async function approveNewProduct(input: z.input<typeof approveNewSchema>)
           try {
             qty = evaluateExpression(line.qtyExpr, settings);
           } catch (e) {
-            throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi2(line.name, line.qtyExpr, formulNedeni(e, dil))));
+            throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi2(line.name, line.qtyExpr ?? "", formulNedeni(e, dil))));
           }
         }
         // Formül bugünkü ayarlarla eksiye düşebilir (ayar öneriden sonra değişti)
