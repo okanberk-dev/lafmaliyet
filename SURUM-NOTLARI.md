@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.138.1 (23 Aralık 2026)
+
+- Müdürün Hatırlatıcılarım, Siparişler ve Karaoke ekranındaki "Bu cihazda uyarılar" kartında kapattığı ses, seçtiği hoparlör ve öteki seçimler artık uyarılara işliyor. Müdür bu seçimleri bir kez yeniden yapmalı; sipariş zili müdürde kapalı başlar, aynı karttan açılır.
+
 ## 0.138.0 (22 Aralık 2026)
 
 - Mağazada mal kabule "Dosyadan ekle" geldi: tedarikçinin çeki listesini Excel ya da CSV olarak yükleyin (barkod ya da stok kodu, adet). Satırlar okutulmuş gibi eklenir; önce önizleme görürsünüz, hiçbir şey yazılmadan sorunlar gösterilir.
