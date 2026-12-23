@@ -1,6 +1,8 @@
 import { anaParaSubesi, tumuMu, type BranchRow, type BranchScope } from "@/lib/branches";
 import { branchPriceAt, BRANCH_PRICE_MAX_AHEAD_MS, BRANCH_PRICE_PAST_SLACK_MS, type BranchPriceRule, type BranchPriceSet, type SlotPrices } from "@/lib/prices/branch";
 import { SITE_MONEY_MAX_MINOR } from "@/lib/site-menu/schema";
+import type { Dil } from "@/lib/dil";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { fromMinor, toMinor } from "@/lib/site-menu/slot";
 import { paraBirimiAdi } from "@/lib/yabanci-rapor";
 
@@ -27,9 +29,9 @@ import { paraBirimiAdi } from "@/lib/yabanci-rapor";
  * birimindeki şubede null. Yeni ürün penceresi ve ürün kartı böyle şubeyi önermez (üye olduğu şube çıkarılabilsin diye
  * kartta kalır)
  */
-export function yabanciMenuSubesiHatasi(b: Pick<BranchRow, "name" | "currency">): string | null {
+export function yabanciMenuSubesiHatasi(b: Pick<BranchRow, "name" | "currency">, dil: Dil = "tr"): string | null {
   if (anaParaSubesi(b)) return null;
-  return `${b.name} şubesi ${paraBirimiAdi(b.currency)} ile çalışıyor; ürünün fiyatı Türk lirasıyla tutulur. Bu şubenin menüsüne ürün ve fiyat buradan yazılmaz.`;
+  return kararHata(dil).yabanciMenuSubesi(b.name, paraBirimiAdi(b.currency, dil));
 }
 
 /**
@@ -59,8 +61,7 @@ export interface ItemMembership {
 export const UNASSIGNED_LABEL = "Şubesiz";
 
 /** Bağlı kalemin şubeleri neden değişmez (kartta ve eylemin hatasında aynı metin; eski site) */
-export const BOUND_BRANCHES_TEXT =
-  "Bu ürün laffogato.net menüsüne bağlı: şubeleri sitenin durumunu izler. Sitede ürünün şubesi kalıcı bilgi olunca (tasarım §8.1) buradan değiştirilecek; o güne dek değişmez.";
+export const BOUND_BRANCHES_TEXT = kararHata.tr.bagliUrununSubeleri;
 
 /**
  * Bağlı kalemin şubeleri, site şube şube yazımı duyurduysa (P5): ana şubenin yeri bugünkü gibi sitenin; öbür site

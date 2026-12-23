@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, asc, count, desc, eq, gt, inArray, lt, ne } from "drizzle-orm";
 
+import { dilli, ikiDilde } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { carryCheck, carryDiffText, computeCash, openingNeedsNote, staffLateDay, type CashReportFields } from "@/lib/cash-report";
 import { CASH_REQUEST_TEXT, cashDaySubject, cashSubjectBranch, lateBranchOf, LatePayload, lateFields, lateTitle, olderFirstText, type LatePayloadT } from "@/lib/cash-requests";
 import { DELETED_REPORT_DAYS, MAX_OKC_PHOTOS, MAX_REPORT_PHOTOS, OKC_PHOTOS_TEXT, RELEASED_DAYS } from "@/lib/photo-rules";
@@ -58,11 +60,11 @@ export async function proposeLateReport(db: DB, me: CashActor, input: LateInput,
   let fields = input.fields;
   const date = fields.date;
   if (!staffLateDay(date, now)) throw new UserError(CASH_REQUEST_TEXT.lateWindow);
-  if (!fields.zNo?.trim()) throw new UserError("Z no gerekli");
-  if (fields.handedOver > fields.countedCash) throw new UserError("Teslim edilen, sayılan nakitten fazla olamaz");
+  if (!fields.zNo?.trim()) throw new UserError(dilli(kasaHata, (m) => m.zNoGerekli));
+  if (fields.handedOver > fields.countedCash) throw new UserError(dilli(kasaHata, (m) => m.teslimEdilenSayilanNakittenFazla));
   if (fields.handedOver > 0 && !input.handedTo) throw new UserError(CASH_REQUEST_TEXT.lateHandedTo);
   const ids = [...new Set(input.photoIds)];
-  if (ids.length > MAX_REPORT_PHOTOS) throw new UserError(`Bir rapora en çok ${MAX_REPORT_PHOTOS} fotoğraf eklenir`);
+  if (ids.length > MAX_REPORT_PHOTOS) throw new UserError(dilli(kasaHata, (m) => m.birRaporaEnCokFotograf(MAX_REPORT_PHOTOS)));
   // Formun kasası: requestLateCashReport formun gönderdiği kasayı doğrulayıp kapsamı ona çevirir (formTillBranch)
   const branchId = await currentTillBranch();
   const para = await kayitParasi(branchId);
@@ -115,7 +117,8 @@ export async function proposeLateReport(db: DB, me: CashActor, input: LateInput,
     const prevBlind = prev ? await staffBlindOn(prev.date, branchId, tx) : false;
     const check = prevBlind ? null : carryCheck(date, fields.openingCash, prev ? { date: prev.date, amount: prev.carry } : null);
     if (check && openingNeedsNote({ check, openingCash: fields.openingCash, prevOpening: null, note: fields.note })) {
-      throw new UserError(`Açılış önceki günün devrinden farklı (${carryDiffText(check, await kayitParasi(branchId))}): nedenini nota yazın`);
+      const para = await kayitParasi(branchId);
+      throw new UserError(ikiDilde((dil) => kasaHata(dil).acilisOncekiGununDevrindenFarkli(carryDiffText(check, para, dil))));
     }
     // Fişsiz çıkış (bulgu 2): o günün kasadan çıkan satırlarından fazlası yazıldıysa neye çıktığı zorunlu
     await assertStaffOutNote(tx, date, branchId, fields, null);
@@ -142,10 +145,10 @@ export async function proposeLateReport(db: DB, me: CashActor, input: LateInput,
     let handedTo: LatePayloadT["handedTo"] = null;
     if (fields.handedOver > 0 && input.handedTo?.kind === "user") {
       const [u] = await tx.select({ id: s.users.id, name: s.users.name, active: s.users.active }).from(s.users).where(eq(s.users.id, input.handedTo.id)).limit(1);
-      if (!u?.active || !(await kasaKisisiYazilir(tx, u.id, { branchId, genelYonetici: genelYoneticiMi(me) }))) throw new UserError("Teslim alan kişi bulunamadı; listeden seçin");
+      if (!u?.active || !(await kasaKisisiYazilir(tx, u.id, { branchId, genelYonetici: genelYoneticiMi(me) }))) throw new UserError(dilli(kasaHata, (m) => m.teslimAlanKisiBulunamadiListeden));
       handedTo = { kind: "user", id: u.id, name: u.name };
     } else if (fields.handedOver > 0 && input.handedTo?.kind === "ad") {
-      if (!(await magazaKasasi(tx, branchId))) throw new UserError("Teslim alan kişi bulunamadı; listeden seçin");
+      if (!(await magazaKasasi(tx, branchId))) throw new UserError(dilli(kasaHata, (m) => m.teslimAlanKisiBulunamadiListeden));
       const name = handedToName(input.handedTo.name);
       if (!name) throw new UserError(CASH_REQUEST_TEXT.lateHandedTo);
       handedTo = { kind: "ad", name };
@@ -192,7 +195,7 @@ export async function reviewLate(tx: CashTx, me: CashActor, row: StaffRequestRow
   if (input.decision === "reject") {
     return { kind: "kasa-gec", status: "rejected", request: await decide(tx, row, me, "rejected", { note: input.note, releaseDays: DELETED_REPORT_DAYS }, now) };
   }
-  if (input.decision === "close") throw new UserError("Geç rapor kapatılmaz; onaylayın ya da reddedin");
+  if (input.decision === "close") throw new UserError(dilli(kasaHata, (m) => m.gecRaporKapatilmazOnaylayinYa));
   const date = payload.date;
   // İsteğin kasası (isteyenin şubesi), yöneticinin şube seçimi değil: "Tümü"den onaylanan Marina'nın geç raporu
   // Tuzla'ya yazılmasın
@@ -222,13 +225,13 @@ export async function reviewLate(tx: CashTx, me: CashActor, row: StaffRequestRow
       )
       .orderBy(asc(s.staffRequests.day))
   ).filter((x) => cashSubjectBranch(x.subject) === branchId);
-  if (older?.day) throw new UserError(olderFirstText(older.day));
+  if (older?.day) throw new UserError(ikiDilde((dil) => olderFirstText(older.day, dil)));
   const requested = lateFields(payload);
   const finalFields: CashReportFields = input.fields ? { ...input.fields, discounts: input.fields.discounts ?? null, date } : requested;
   // İsteyenin ve ("Düzeltip onayla"da) yöneticinin değerleri isteğin şubesinin bugünkü para biriminde
   const para = await kayitParasi(branchId);
   for (const f of [requested, finalFields]) tamTutarOlmali(f, para);
-  if (finalFields.handedOver > finalFields.countedCash) throw new UserError("Teslim edilen, sayılan nakitten fazla olamaz");
+  if (finalFields.handedOver > finalFields.countedCash) throw new UserError(dilli(kasaHata, (m) => m.teslimEdilenSayilanNakittenFazla));
   if ((requested.handedOver > 0 || finalFields.handedOver > 0) && !input.handoverSeen) throw new UserError(CASH_REQUEST_TEXT.lateHandover);
   // Fotoğraflar: hâlâ bağlanabilenler bağlanır (bu istek tuttuğu için başka bir yere bağlanmamış olmalı)
   const link: number[] = [];

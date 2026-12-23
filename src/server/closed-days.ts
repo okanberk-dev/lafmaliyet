@@ -10,6 +10,7 @@ import {
   branchChecklistRuns,
   branchStaffWrites,
   CLOSED_TEXT,
+  closedText,
   ClosedDayPayload,
   closedDaysIn,
   closedMarksOf,
@@ -28,6 +29,7 @@ import { posZSchema, type PosDayZ } from "@/lib/asilpos/day";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import { isAsilposDay, kasaName } from "@/lib/asilpos/switch";
 import type { Dil } from "@/lib/dil";
+import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { countedTillIds, switchDayFor } from "@/lib/pos/tills";
 import { addDays, longDateTR } from "@/lib/reminders";
@@ -100,6 +102,9 @@ export async function closedMarksOn(day: string, db: Db | Tx = getDb()): Promise
   ]);
   return closedMarksOf(rows, branches, day);
 }
+
+// Mağazanın sözcüğüyle dönen ret de iki dilde bilinsin (kafeninki kataloğundan kayıtlı)
+hataKaydet(ikiDilde((dil) => isYeriMetni(closedText(dil).refusal, "perakende")));
 
 /**
  * Personelin yazımı (kasadan çıkan, zayi / ikram) kapalı işaretli güne düşüyorsa nedeni; yönetici ve açık gün null.

@@ -54,6 +54,8 @@ import { listBranches, listBranchesTam } from "./branches";
 import { getDb, schema as s, type DB } from "./db";
 import { istekAni, onGetirmeBitti } from "./istek-ani";
 import { kapsamKosulu, kiskac, kumeKosulu, ortakGorunur } from "./kapsam-kosulu";
+import type { Dil } from "@/lib/dil";
+import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { UserError } from "./user-error";
 
 /**
@@ -192,13 +194,13 @@ export async function gorunurKutuk(branches: readonly BranchRow[]): Promise<read
  * Kural b'nin yazım ve kayıt kapısı: kimlik kişinin göremediği şubeninse kullanıcının göreceği metin (`tur` "yazim": formun
  * şubesi; "kayit": kimliğiyle açılan kaydın şubesi), değilse null
  */
-export function gorunmeyenSubeRet(g: Pick<GorunurSubeler, "kutuk" | "gizli" | "kapsamli" | "kilit">, branchId: string | null | undefined, tur: "yazim" | "kayit"): string | null {
+export function gorunmeyenSubeRet(g: Pick<GorunurSubeler, "kutuk" | "gizli" | "kapsamli" | "kilit">, branchId: string | null | undefined, tur: "yazim" | "kayit", dil: Dil = "tr"): string | null {
   if (!branchId || !g.gizli.includes(branchId)) return null;
   // Kapsamlı yöneticiye kümesinin, mağazaya kilitli hesaba şubesinin dışındaki şubenin adı da kimliği de söylenmez
-  const dil = g.kapsamli?.dil ?? (g.kilit ? subeDili(g.kilit, g.kutuk) : null);
-  if (dil) return KAPSAM_METINLERI[dil][tur === "yazim" ? "YAZIM" : "KAYIT"];
+  const kapsamDili = g.kapsamli?.dil ?? (g.kilit ? subeDili(g.kilit, g.kutuk) : null);
+  if (kapsamDili) return KAPSAM_METINLERI[kapsamDili][tur === "yazim" ? "YAZIM" : "KAYIT"];
   const ad = g.kutuk.find((b) => b.id === branchId)?.name ?? branchId;
-  return tur === "yazim" ? gorunmeyenSubeyeYazilmazMetni(ad) : gorunmeyenSubeninKaydiMetni(ad);
+  return tur === "yazim" ? gorunmeyenSubeyeYazilmazMetni(ad, dil) : gorunmeyenSubeninKaydiMetni(ad, dil);
 }
 
 /**
@@ -216,7 +218,9 @@ export async function staffBranchRefusal(_me: { role: string }, branchId: string
   const g = await gorunurSubeler();
   // Kapsamlı yönetici: önce kümesi (şubesiz kayıt yalnız işletme geneli de onunsa); metin şube adı ya da kimliği taşımaz
   if (g.kapsamli) return yoneticiSubeyiGorur(g.kapsamli.kisi, branchId) ? null : KAPSAM_METINLERI[g.kapsamli.dil].KAYIT;
-  return gorunmeyenSubeRet(g, branchId, "kayit") ?? otherBranchError(branchId, g.kutuk, g.kilit);
+  const ret = (dil: Dil) => gorunmeyenSubeRet(g, branchId, "kayit", dil) ?? otherBranchError(branchId, g.kutuk, g.kilit, dil);
+  // İki dilin iletisi deftere yazılır: çağıran Türkçesini atar, eylem kişinin diline çevirir (src/lib/dil/hata.ts)
+  return ret("tr") === null ? null : hataKaydet(ikiDilde((dil) => ret(dil)!));
 }
 
 /**
@@ -556,8 +560,7 @@ export async function formBranch(raw: string | null | undefined, kind: "expense"
 export async function formBranch(raw: string | null | undefined, kind: Exclude<FormBranchKind, "expense">, opts?: { requireExplicit?: boolean }): Promise<string>;
 export async function formBranch(raw: string | null | undefined, kind: FormBranchKind, opts?: { requireExplicit?: boolean }): Promise<string | null> {
   const [scope, g] = await Promise.all([currentBranchScope(), gorunurSubeler()]);
-  const gizli = gorunmeyenSubeRet(g, raw, "yazim");
-  if (gizli) throw new UserError(gizli);
+  if (gorunmeyenSubeRet(g, raw, "yazim")) throw new UserError(ikiDilde((dil) => gorunmeyenSubeRet(g, raw, "yazim", dil)!));
   const { subeler: known, kilit: lock } = g;
   // Kapsamlı yönetici: gövdedeki şube kümenin açık şubesi olmalı; şubesiz (işletme geneli) gider yalnız bütün Türk lirası
   // şubeleri onunsa. Metin şube adı ya da kimliği taşımaz (kütükte olmayan kimlik de aynı metni alır)
@@ -565,8 +568,15 @@ export async function formBranch(raw: string | null | undefined, kind: FormBranc
   const yazimRet = () => new UserError(KAPSAM_METINLERI[kume!.dil].YAZIM);
   if (kume && raw && !(kind === "expense" && raw === EXPENSE_SHARED) && !known.some((b) => b.id === raw)) throw yazimRet();
   if (kume && raw === EXPENSE_SHARED && !kume.kisi.anaIsletme) throw yazimRet();
-  const picked = pickFormBranch({ raw, kind, scope, known, lock, requireExplicit: opts?.requireExplicit, ...(kume ? { varsayilan: kapsamVarsayilani(kume.kisi, known) } : {}) });
-  if ("error" in picked) throw new UserError(picked.error);
+  const secim = { raw, kind, scope, known, lock, requireExplicit: opts?.requireExplicit, ...(kume ? { varsayilan: kapsamVarsayilani(kume.kisi, known) } : {}) };
+  const picked = pickFormBranch(secim);
+  if ("error" in picked)
+    throw new UserError(
+      ikiDilde((dil) => {
+        const p = pickFormBranch(secim, dil);
+        return "error" in p ? p.error : "";
+      }),
+    );
   if (kume && !yoneticiSubeyiGorur(kume.kisi, picked.id)) throw yazimRet();
   // Şube göndermeyen yazım (eski sekme) "Tümü"de birden çok kasa açıkken varsayılan şubeye iner: bugün izin verilir
   // (kasa, sayım, kasadan çıkan; sayfalar artık şubeyi sorar), ama izi kalsın. Eski sekmeler bitince requireExplicit

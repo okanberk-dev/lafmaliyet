@@ -5,6 +5,7 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import type { Dil } from "@/lib/dil";
 import { belirsizMi, ortakBicim, type OkunanSayi } from "@/lib/dil/ortak-bicim";
 import { tl } from "@/lib/format";
+import { kararHata } from "@/lib/karar-hata-metin";
 
 /**
  * Ay sonu tahmininin hedef kârı (docs/planlar/ay-sonu-tahmini.md §9, kullanıcı belgesi docs/AY-SONU-TAHMINI.md): saf
@@ -17,7 +18,7 @@ export const PROFIT_TARGET_KEY = "aySonuHedef";
 /** Bir kapsamın hedefi en çok bu kadar olabilir (yanlış yazılan sıfırları yakalar) */
 export const PROFIT_TARGET_MAX = 100_000_000;
 
-export const PROFIT_TARGET_ERROR = "Hedef kâr sıfırdan büyük bir tutar olmalı";
+export const PROFIT_TARGET_ERROR = kararHata.tr.hedefSifirdanBuyuk;
 
 /**
  * Kutuya yazılan hedef. Kart Türkçe rakamla ("50.000 ₺"), İngilizce Genel bakış'ın geri kalanı "50,000" yazar: İngilizce

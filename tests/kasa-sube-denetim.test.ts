@@ -121,8 +121,8 @@ test("#12 formTillBranch: kimlik yoksa seçili kasa, varsa doğrulanır (kilit d
   assert.match(gate, /gorunurSubeler\(\)/);
   assert.match(gate, /const \{ subeler: known, kilit: lock \} = g;/);
   assert.match(scope, /const kilit = await lockedBranch\(kutuk\);/);
-  assert.match(gate, /pickFormBranch\(\{ raw, kind, scope, known, lock/);
-  assert.match(gate, /throw new UserError\(picked\.error\)/);
+  assert.match(gate, /const secim = \{ raw, kind, scope, known, lock[^\n]*\n\s+const picked = pickFormBranch\(secim\);/);
+  assert.match(gate, /if \("error" in picked\)\s+throw new UserError\(/);
 });
 
 test("#12 yazımlar formun kasasının kapsamında: rapor, istekler, geç rapor ve kasadan çıkan", () => {

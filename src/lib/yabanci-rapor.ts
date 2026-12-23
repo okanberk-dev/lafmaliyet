@@ -29,6 +29,7 @@
 import { type BranchRow, type BranchScope, tumuMu } from "./branches";
 import { anaParaBiriminde } from "./ekran-para";
 import type { PosCommission } from "./calc/engine";
+import { kararHata } from "./karar-hata-metin";
 import { ortakBicim } from "./dil/ortak-bicim";
 import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 import { sumKurus } from "./money";
@@ -294,7 +295,7 @@ export const YABANCI_PNL_HUCRESI =
  * kayıtlı giderlerle kârı var, ama ay sonu tahmini yok: hedef yazılmaz. Genel bakış "hazir" olduğu için para kapısı
  * reddetmez; eylem bu metinle reddeder
  */
-export const YABANCI_KAR_HEDEFI = "Ay sonu tahmini bu şubede henüz hesaplanmıyor; kâr hedefi yazılmaz.";
+export const YABANCI_KAR_HEDEFI = kararHata.tr.yabanciHedefYok;
 
 // ---------------------------------------------------------------- P10b: giderler, harcamalar, zayi, kayıp önleme
 

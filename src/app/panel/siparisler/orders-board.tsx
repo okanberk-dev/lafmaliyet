@@ -34,6 +34,7 @@ import type { Role } from "@/lib/constants";
 import { trClock } from "@/lib/karaoke/session";
 import type { LiveOrders } from "@/lib/live";
 import { pushCovers } from "@/lib/live-poll";
+import { siteHatasi } from "@/lib/site-menu/site-hata-metin";
 import { openCalls } from "@/lib/site-orders/calls";
 import { lineLabel, scheduleLabel, siteOrderUrl, sortForScreen, stageLabel, waitInfo, yerAdi } from "@/lib/site-orders/feed";
 import { boardBusy } from "@/lib/site-orders/follow";
@@ -151,6 +152,7 @@ export function useOrdersFeed(role: Role, serverNow: number) {
  */
 function useManualPull(role: Role) {
   const m = useMetin(siparisMetin);
+  const dil = useDil();
   const [pulling, setPulling] = useState(false);
   const manual = useCallback(async () => {
     setPulling(true);
@@ -158,9 +160,9 @@ function useManualPull(role: Role) {
     setPulling(false);
     if (r === null) toast.error(m.paneleUlasilamadiBaglantiyiKontrol);
     // yönetici-kapsamı: muaf yalnız metin
-    else if (r.status === "error") toast.error(m.laffogatoNetEUlasilamadi, { description: role === "admin" ? r.error : m.sorunSurerseYoneticiyeHaber });
+    else if (r.status === "error") toast.error(m.laffogatoNetEUlasilamadi, { description: role === "admin" ? siteHatasi(r.error, dil) : m.sorunSurerseYoneticiyeHaber });
     else if (r.status === "off") toast.error(m.laffogatoNetBaglantisiKurulmamis);
-  }, [m, role]);
+  }, [m, dil, role]);
   return { pulling, manual };
 }
 
@@ -285,6 +287,7 @@ export function OrdersBoard({
  */
 function StatusLines({ data, now, role }: { data: LiveOrders | null; now: number; role: Role }) {
   const m = useMetin(siparisMetin);
+  const dil = useDil();
   const { tarihSaat: dateTimeTR, num } = useBicim();
   if (!data || !data.configured) return null;
   const lines: string[] = [];
@@ -295,7 +298,7 @@ function StatusLines({ data, now, role }: { data: LiveOrders | null; now: number
     lines.push(
       // yönetici-kapsamı: muaf yalnız metin
       role === "admin"
-        ? m.sonKontrolBasarisizSiparisleri(`${data.error}${since}`)
+        ? m.sonKontrolBasarisizSiparisleri(`${siteHatasi(data.error, dil)}${since}`)
         : m.siparislerSuAnSiteden(since),
     );
   }

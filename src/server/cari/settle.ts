@@ -17,6 +17,9 @@ import {
 } from "@/lib/cari/account";
 import { arrivalBase, coveredByAllocations, EPS, paidViaOf, round2, takesCreditOnArrival, trackingBase, type CariMethod } from "@/lib/cari/balance";
 import { linkableInvoice } from "@/lib/cari/match";
+import { bicim } from "@/lib/dil/bicim";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { dateTR, tl } from "@/lib/format";
 import { categoryName } from "@/lib/invoice-categories";
 import { todayTR } from "@/lib/reminders";
@@ -47,7 +50,7 @@ const uniq = (ids: Iterable<number>) => [...new Set(ids)].sort(byId);
 /** Kart satırını kilitler (K24); yoksa kullanıcıya söylenir */
 export async function lockCard(tx: Tx, cardId: number) {
   const [card] = await tx.select().from(s.suppliers).where(eq(s.suppliers.id, cardId)).for("update").limit(1);
-  if (!card) throw new UserError("Tedarikçi bulunamadı; başka bir oturumda silinmiş olabilir. Sayfayı yenileyin.");
+  if (!card) throw new UserError(dilli(kararHata, (m) => m.tedarikciGitmis));
   return card;
 }
 
@@ -475,9 +478,8 @@ export async function assertNotCovered(db: DB | Tx, invoiceIds: readonly number[
     .innerJoin(s.supplierEntries, eq(s.supplierAllocations.paymentId, s.supplierEntries.id))
     .where(eq(s.supplierAllocations.invoiceId, first.id));
   const days = [...new Set(pays.map((p) => p.date))].sort().map((d) => dateTR(d).slice(0, 5));
-  const from = days.length > 1 ? `${days.slice(0, -1).join(", ")} ve ${days.at(-1)} ödemelerinden` : `${days[0] ?? "cari"} ödemesinden`;
-  const who = covered.length > 1 || ids.length > 1 ? `${invoiceLabel(first)}: ` : "";
-  throw new UserError(`${who}Bu faturaya ${from} ${tl(first.allocated, 2)} sayılmış; ödenmedi yapmak için Hesap hareketleri'nde 'Ödemeden çıkar'.`);
+  const adiyla = covered.length > 1 || ids.length > 1;
+  throw new UserError(ikiDilde((dil) => kararHata(dil).faturayaSayilmis(adiyla ? `${invoiceLabel(first, dil)}: ` : "", days, bicim(dil).tl(first.allocated, 2))));
 }
 
 // ---------------------------------------------------------------- Faturası geldi (bağlama) ve bağın çözülmesi

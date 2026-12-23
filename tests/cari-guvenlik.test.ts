@@ -8,6 +8,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 const SETTLE = "src/server/cari/settle.ts";
@@ -220,7 +222,7 @@ test("Kasa (§6.8, §8): bağlı satır personele kilitli, yöneticinin düzeltm
   const review = body(read("src/server/cash-outs/requests.ts"), "export async function reviewCashOutRequestCore(");
   assert.ok(review.indexOf("cashOutPayment(tx, cur.id)") >= 0 && review.indexOf("cashOutPayment(tx, cur.id)") < review.indexOf("removeCashOut(tx, cur"));
   // Personelin gördüğü mesaj sunucuyla aynı ve tutar içermez
-  const server = read("src/server/cari/kasa.ts").match(/CARI_LOCKED_STAFF = "([^"]+)"/)?.[1];
+  const server = turkceKaynak("src/server/cari/kasa.ts").match(/CARI_LOCKED_STAFF = "([^"]+)"/)?.[1];
   const client = read("src/app/panel/kasa/cash-outs.tsx").match(/LOCKED_TEXT = "([^"]+)"/)?.[1];
   assert.ok(server && server === client, "aynı sabit mesaj");
   assert.doesNotMatch(server!, /₺|\d/);

@@ -24,6 +24,9 @@ import { EPS, round2, type CariMethod } from "@/lib/cari/balance";
 import { candidateOf, linkCandidates } from "@/lib/cari/match";
 import { missingPastConfirm, pastMonthEffects, type MonthEffect } from "@/lib/cari/months";
 import { businessDate } from "@/lib/cash-report";
+import { bicim } from "@/lib/dil/bicim";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { dateTR, tl } from "@/lib/format";
 import { asilposCashOutChange } from "@/lib/asilpos/cash-moves";
 import { linkedUntil, RELEASED_DAYS } from "@/lib/photo-rules";
@@ -74,7 +77,7 @@ type EntryRow = typeof s.supplierEntries.$inferSelect;
 type ExpenseRow = typeof s.expenseEntries.$inferSelect;
 type CashOutRow = typeof s.cashOuts.$inferSelect;
 
-const GONE = "Kayıt bulunamadı; başka bir oturumda silinmiş olabilir. Sayfayı yenileyin.";
+const GONE = kararHata.tr.kayitGitmis;
 const PHOTO_GONE = "Fotoğraf bulunamadı ya da süresi doldu; yeniden çekin";
 
 /** Geçmiş ay onayı eksik (K18): işlem yazılmadan geri döner, istemci ayları gösterip onay ister */
@@ -225,7 +228,7 @@ export async function writePayment(tx: Tx, me: Actor, card: Card, input: Payment
     [cur] = await tx.select().from(s.supplierEntries).where(eq(s.supplierEntries.id, input.id)).for("update").limit(1);
     if (!cur || cur.kind !== "odeme" || cur.supplierId !== card.id) throw new UserError(GONE);
     counted = await paymentAllocated(tx, cur.id);
-    if (input.amount < counted - EPS) throw new UserError(`Bu ödemenin ${tl(counted, 2)}'si faturalara sayılmış; önce 'Neye sayıldı'dan azaltın`);
+    if (input.amount < counted - EPS) throw new UserError(ikiDilde((dil) => kararHata(dil).odemeninSayilani(bicim(dil).tl(counted, 2))));
   }
   const amount = round2(input.amount);
 
@@ -234,7 +237,7 @@ export async function writePayment(tx: Tx, me: Actor, card: Card, input: Payment
   let cashOutCreated = false;
   let dropLine: number | null = null;
   if (input.method === "kasa") {
-    if (input.date > businessDate()) throw new UserError("Kasadan ödemenin günü kasanın bugünkü gününden ileri olamaz");
+    if (input.date > businessDate()) throw new UserError(dilli(kararHata, (m) => m.kasadanOdemeIleride));
     if (cur?.method === "kasa" && cur.cashOutId !== null && !input.cashOut) {
       // Aynı satır: günü ve tutarı ödemeyi izler
       cashOutId = cur.cashOutId;
@@ -242,23 +245,23 @@ export async function writePayment(tx: Tx, me: Actor, card: Card, input: Payment
       // AsilPOS'tan gelen satırın günü ve tutarı AsilPOS'undur (Faz 3): ödeme onları değiştiremez
       const [own] = await tx.select({ asilposId: s.cashOuts.asilposId, kind: s.cashOuts.kind, amount: s.cashOuts.amount, date: s.cashOuts.date }).from(s.cashOuts).where(eq(s.cashOuts.id, cashOutId)).limit(1);
       const asilposLock = own ? asilposCashOutChange(own, { kind: own.kind, amount, date: input.date }) : null;
-      if (asilposLock) throw new UserError(asilposLock);
+      if (own && asilposLock) throw new UserError(ikiDilde((dil) => asilposCashOutChange(own, { kind: own.kind, amount, date: input.date }, dil)!));
       await tx.update(s.cashOuts).set({ date: input.date, amount, updatedAt: new Date() }).where(eq(s.cashOuts.id, cashOutId));
     } else {
       const choice = input.cashOut;
-      if (!choice) throw new UserError("Kasa satırını seçin ya da kasaya yeni satır ekleyin");
+      if (!choice) throw new UserError(dilli(kararHata, (m) => m.kasaSatiriSecin));
       if (choice.mode === "existing") {
         const [line] = await tx.select().from(s.cashOuts).where(eq(s.cashOuts.id, choice.id)).for("update").limit(1);
         if (!line) throw new UserError("Kasa satırı bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
-        if (line.kind !== "teslim") throw new UserError("Alışveriş satırı ödemeye bağlanamaz; Teslim satırı seçin ya da kasaya yeni satır ekleyin.");
+        if (line.kind !== "teslim") throw new UserError(dilli(kararHata, (m) => m.alisverisBaglanmaz));
         const [taken] = await tx
           .select({ id: s.supplierEntries.id })
           .from(s.supplierEntries)
           .where(cur ? and(eq(s.supplierEntries.cashOutId, line.id), ne(s.supplierEntries.id, cur.id)) : eq(s.supplierEntries.cashOutId, line.id))
           .limit(1);
         if (taken) throw new UserError("Bu kasa satırı başka bir ödemeye bağlı");
-        if (line.date !== input.date) throw new UserError(`Kasa satırı ${dateTR(line.date)} gününün; ödeme günü de o gün olmalı`);
-        if (Math.abs(line.amount - amount) > EPS) throw new UserError(`Tutar kasa satırıyla aynı olmalı (${tl(line.amount, 2)})`);
+        if (line.date !== input.date) throw new UserError(dilli(kararHata, (m) => m.kasaSatirininGunu(dateTR(line.date))));
+        if (Math.abs(line.amount - amount) > EPS) throw new UserError(ikiDilde((dil) => kararHata(dil).kasaSatirininTutari(bicim(dil).tl(line.amount, 2))));
         cashOutId = line.id;
       } else {
         // Kasa şube başına: satır pencerede seçilen şubenin kasasında açılır; "Tümü"de birden çok kasa varken seçimsiz
@@ -312,8 +315,9 @@ export async function writePayment(tx: Tx, me: Actor, card: Card, input: Payment
     items = (await lockAccount(tx, card.id, termDays)).items;
     if (input.allocation.mode === "auto") lines = allocateFifo(items.filter((i) => i.quiet !== "link"), amount).lines;
     else {
-      const problem = validateManual(input.allocation.lines, items, amount);
-      if (problem) throw new UserError(problem);
+      const secilen = input.allocation.lines;
+      const acik = items;
+      if (validateManual(secilen, acik, amount)) throw new UserError(ikiDilde((dil) => validateManual(secilen, acik, amount, dil)!));
       lines = input.allocation.lines.map((l) => ({ kind: l.kind, id: l.id, amount: round2(l.amount) })).filter((l) => l.amount > EPS);
     }
     await writeAllocations(tx, row.id, lines, me.name);
@@ -636,7 +640,7 @@ export async function deleteEntry(tx: Tx, id: number, confirmPast: readonly stri
   const entry: EntrySnapshot["entry"] = { ...withoutStamps(e), linkedAt: e.linkedAt ? e.linkedAt.toISOString() : null };
   const out: DeleteResult = { snapshot: { entry, allocations: [], expense: null, cashOut: null }, effects: [], reopened: 0, kept: 0, touched: [] };
   if (e.kind === "borc") {
-    if (e.invoiceId !== null) throw new UserError("Faturaya bağlı alım silinemez; önce bağı kaldırın");
+    if (e.invoiceId !== null) throw new UserError(dilli(kararHata, (m) => m.alimFaturali));
     const [owned] = await tx.select().from(s.expenseEntries).where(eq(s.expenseEntries.supplierEntryId, e.id)).for("update").limit(1);
     // "Gideri zaten girildi": kayıt durur, sahiplenmeden önceki gününe ve tutarına döner (borç eklemenin "Geri al"ı dahil)
     const back = owned && e.costMode !== "gider" && e.adoptPrev?.id === owned.id ? e.adoptPrev : null;
@@ -910,9 +914,9 @@ export async function payDebtTx(
   const { items } = await lockAccount(tx, card.id, termDays);
   const [d] = await tx.select().from(s.supplierEntries).where(eq(s.supplierEntries.id, debtId)).for("update").limit(1);
   if (!d || d.kind !== "borc" || d.supplierId !== card.id) throw new UserError(GONE);
-  if (d.invoiceId !== null) throw new UserError("Bu alım bir faturaya bağlı; faturayı ödendi yapın");
+  if (d.invoiceId !== null) throw new UserError(dilli(kararHata, (m) => m.alimBirFaturada));
   const room = round2(d.amount - (await debtAllocated(tx, d.id)));
-  if (room <= EPS) throw new UserError("Bu alım zaten ödenmiş");
+  if (room <= EPS) throw new UserError(dilli(kararHata, (m) => m.alimOdenmis));
   // Hesaptaki paradan yalnız bu kaleme düşen pay (Ödemeler'deki satırın gösterdiği mahsup: para önce daha erken
   // vadeli kalemlere düşer); ödeme kaydı satırda görünen kalan kadar açılır
   const credit = round2((await paymentCredits(tx, card.id)).reduce((a, p) => a + p.credit, 0));

@@ -45,7 +45,7 @@ test("#14 staffBranchRefusal: yönetici sorgusuz serbest; kilit isteğin kullan�
   // Kilit gorunurSubeler'den (lockedBranch); kilitsiz personelde mağaza ve yurt dışı şubesinin kaydı da reddedilir (KP-56 kural b);
   // mağazanın hesabında öbür şubenin adı söylenmez: görünmeyen şube kuralı önce
   assert.match(fn, /const g = await gorunurSubeler\(\);/);
-  assert.match(fn, /return gorunmeyenSubeRet\(g, branchId, "kayit"\) \?\? otherBranchError\(branchId, g\.kutuk, g\.kilit\);/);
+  assert.match(fn, /const ret = \(dil: Dil\) => gorunmeyenSubeRet\(g, branchId, "kayit", dil\) \?\? otherBranchError\(branchId, g\.kutuk, g\.kilit, dil\);/);
   assert.match(body(read("src/server/branch-scope.ts"), "export async function gorunurSubeler("), /const kilit = await lockedBranch\(kutuk\);/);
 });
 

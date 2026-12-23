@@ -29,6 +29,7 @@
  * Saf: veritabanına ve Next'e bağlı değil.
  */
 
+import { kararHata } from "./karar-hata-metin";
 import { ANA_PARA_BIRIMI, isTuruOf, type SubeTipi } from "./sube-tipi";
 
 export type EkranParaSinifi = "parasiz" | "para" | "hazir";
@@ -267,5 +268,5 @@ export function paraKapaliNedeni(href: string): string {
 
 /** Para birimince kapalı ekranın eylem reddi ("Aylık harcamalar bu şubenin para biriminde henüz kullanılamıyor") */
 export function paraKapaliHatasiMetni(href: string): string {
-  return `${ekranParaKaydi(href)?.ad ?? "Bu ekran"} bu şubenin para biriminde henüz kullanılamıyor`;
+  return kararHata.tr.ekranParadaKapali(ekranParaKaydi(href)?.ad ?? kararHata.tr.buEkran);
 }

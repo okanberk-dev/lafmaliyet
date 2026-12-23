@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, count, eq } from "drizzle-orm";
 
+import { dilli } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { carryCheck, computeCash, openingNeedsNote, revisionChanges, revisionDataOf, staffCanReport, staffCashGate, type CashReportFields, type FieldChange } from "@/lib/cash-report";
 import {
   CASH_REQUEST_TEXT,
@@ -82,7 +84,7 @@ export async function proposeCashCorrection(db: DB, me: CashActor, input: Correc
   if (me.role === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
   const date = input.date;
   const data: CashReportFields = { ...input.fields, date };
-  if (data.handedOver > data.countedCash) throw new UserError("Teslim edilen, sayılan nakitten fazla olamaz");
+  if (data.handedOver > data.countedCash) throw new UserError(dilli(kasaHata, (m) => m.teslimEdilenSayilanNakittenFazla));
   if (!staffCanReport(date, now)) throw new UserError(CASH_REQUEST_TEXT.closed);
   // Formun kasası: eylem formun gönderdiği kasayı doğrulayıp kapsamı ona çevirir (formTillBranch)
   const branchId = await currentTillBranch();
@@ -219,7 +221,7 @@ async function reviewCorrection(tx: CashTx, me: CashActor, row: StaffRequestRow,
   if (input.seenRevision !== report.revision) throw new UserError(CASH_REQUEST_TEXT.reviewStale);
   const { merged, changes } = mergedOf(report, payload, await kayitParasi(report.branchId));
   if (input.decision === "close") {
-    if (changes.length) throw new UserError("Öneri raporu hâlâ değiştiriyor; onaylayın ya da reddedin");
+    if (changes.length) throw new UserError(dilli(kasaHata, (m) => m.oneriRaporuHalaDegistiriyorOnaylayin));
     return { kind: "kasa-duzeltme", status: "superseded", request: await decide(tx, row, me, "superseded", { note: input.note ?? "Rapor zaten bu hâlde" }, now) };
   }
   if (!changes.length) throw new UserError(CASH_REQUEST_TEXT.nothingToApply);
@@ -236,7 +238,7 @@ async function reviewCorrection(tx: CashTx, me: CashActor, row: StaffRequestRow,
 async function reviewDelete(tx: CashTx, me: CashActor, row: StaffRequestRow, input: ReviewInput, now: Date): Promise<ReviewOutcome> {
   const payload = DeletePayload.parse(row.payload);
   if (input.decision === "reject") return { kind: "kasa-silme", status: "rejected", request: await decide(tx, row, me, "rejected", { note: input.note }, now) };
-  if (input.decision === "close") throw new UserError("Silme isteği kapatılmaz; onaylayın ya da reddedin");
+  if (input.decision === "close") throw new UserError(dilli(kasaHata, (m) => m.silmeIstegiKapatilmazOnaylayinYa));
   const [report] = await tx.select().from(s.cashReports).where(and(eq(s.cashReports.id, payload.reportId))).for("update").limit(1);
   if (!report) throw new UserError(CASH_REQUEST_TEXT.noReport);
   if (input.seenRevision !== report.revision) throw new UserError(CASH_REQUEST_TEXT.reviewStale);
@@ -285,6 +287,6 @@ export async function reviewCashRequestCore(db: DB, me: CashActor, input: Review
     if (row.kind === "kasa-duzeltme") return reviewCorrection(tx, me, row, input, now);
     if (row.kind === "kasa-silme") return reviewDelete(tx, me, row, input, now);
     if (row.kind === "kasa-gec") return reviewLate(tx, me, row, input, now);
-    throw new UserError("Bu istek kasa raporu isteği değil");
+    throw new UserError(dilli(kasaHata, (m) => m.buIstekKasaRaporuIstegi));
   });
 }

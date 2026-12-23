@@ -6,6 +6,7 @@ import type { Dil } from "@/lib/dil";
 import { cozHata, ikiDilde, zMetin } from "@/lib/dil/hata";
 import type { PushFailure } from "@/lib/site-menu/push";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
+import { siteHatasi } from "@/lib/site-menu/site-hata-metin";
 import { linkStatus } from "@/lib/site-menu/slot";
 import {
   capRefusal,
@@ -92,7 +93,7 @@ async function sitePush(
   try {
     return await pushSaleChange(me, before, desired, consequence, tx, { live });
   } catch (e) {
-    if (e instanceof UserError) throw new UserError(ikiDilde((dil) => siteFailureText(cozHata(e.message, dil), e.cause as PushFailure | undefined, me.role, { consequence: cozHata(consequence, dil) }, dil)));
+    if (e instanceof UserError) throw new UserError(ikiDilde((dil) => siteFailureText(siteHatasi(e.message, dil), e.cause as PushFailure | undefined, me.role, { consequence: cozHata(consequence, dil) }, dil)));
     throw e;
   }
 }
@@ -105,7 +106,7 @@ async function liveItem(me: Actor, secret: string, id: string, consequence: stri
   try {
     return (await fetchSiteMenu(secret)).items.find((i) => i.id === id);
   } catch (e) {
-    if (e instanceof SiteRequestError) throw new UserError(ikiDilde((dil) => siteFailureText(`${cozHata(e.message, dil)}; ${cozHata(consequence, dil)}.`, e.failure, me.role, { consequence: cozHata(consequence, dil), read: true }, dil)));
+    if (e instanceof SiteRequestError) throw new UserError(ikiDilde((dil) => siteFailureText(`${siteHatasi(e.message, dil)}; ${cozHata(consequence, dil)}.`, e.failure, me.role, { consequence: cozHata(consequence, dil), read: true }, dil)));
     throw e;
   }
 }

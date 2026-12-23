@@ -16,7 +16,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
-import { BRANCH_REQUIRED } from "@/lib/branches";
+import { branchRequired } from "@/lib/branches";
 import { ortakBicim, belirsizMi } from "@/lib/dil/ortak-bicim";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
 import { clockTR } from "@/lib/ozel-gun";
@@ -166,7 +166,7 @@ export function WasteBoard({
     if (belirsizMi(n)) return void (toast.error(sayiMetin(dil).belirsiz), document.getElementById("zi-miktar")?.focus());
     if (n === null || n <= 0) return void (toast.error(m.miktariYazinOr1), document.getElementById("zi-miktar")?.focus());
     if (late && message.trim().length < 3) return void (toast.error(T.messageShort), document.getElementById("zi-aciklama")?.focus());
-    if (!branchId) return void (setBranchTried(true), toast.error(BRANCH_REQUIRED), document.getElementById("zi-sube")?.focus());
+    if (!branchId) return void (setBranchTried(true), toast.error(branchRequired(dil)), document.getElementById("zi-sube")?.focus());
     const input = {
       branchId,
       date,
@@ -363,6 +363,7 @@ export function WasteBoard({
             </Field>
           </div>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={m.neden}>
+            {/* dil-sabit: kayda yazılan neden; ekrandaki adı wasteReasonText ile */}
             {WASTE_REASONS[kind].map((r) => (
               <button
                 key={r}
