@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, type ReactNode } from "react";
 import type { Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 
@@ -67,4 +67,11 @@ export function PageHeader({
       {tabs ? <div className="no-print mt-5">{tabs}</div> : null}
     </header>
   );
+}
+
+/** Kapalı ekranın başlığı, kafenin adını görmeyen hesapta (tip-kapisi.tsx): açıklaması kafeyi anıyorsa açıklamasız */
+export function kafesizBaslik(baslik: ReactNode): ReactNode {
+  if (!isValidElement<{ description?: ReactNode }>(baslik)) return baslik;
+  const { description } = baslik.props;
+  return typeof description === "string" && /affogato/i.test(description) ? cloneElement(baslik, { description: undefined }) : baslik;
 }

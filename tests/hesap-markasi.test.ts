@@ -8,12 +8,13 @@ import { createRequire } from "node:module";
 import { before, test } from "node:test";
 
 import { PDFDocument } from "pdf-lib";
-import type { ReactNode } from "react";
+import { createElement, type ReactElement, type ReactNode } from "react";
 
 import { girisMetin } from "../src/app/giris/giris-metin";
 import { hesapMetin } from "../src/app/panel/hesap/hesap-metin";
 import { kabukMetin } from "../src/components/panel/kabuk-metin";
 import { mobileTitleFor } from "../src/components/panel/nav";
+import { kafesizBaslik, PageHeader } from "../src/components/panel/page-header";
 import { kitMetin } from "../src/components/ui/kit-metin";
 import { buildMonthReport } from "../src/lib/checklist-month";
 import { hesapMarkasiOf } from "../src/lib/eposta-marka";
@@ -91,6 +92,12 @@ test("menüde olmayan adresin başlığı: varsayılan bugünkü, bağlı hesapt
   assert.equal(mobileTitleFor("/panel/olmayan"), "L'Affogato");
   assert.equal(mobileTitleFor("/panel/olmayan", markaMetin.en.panelAdi), "Asil admin panel");
   assert.equal(mobileTitleFor("/panel/kasa", markaMetin.en.panelAdi), mobileTitleFor("/panel/kasa"));
+});
+
+test("kapalı ekranın başlığı: kafeyi anan açıklama kalkar, öbür açıklama ve başlık durur", () => {
+  const b = (description: string) => (kafesizBaslik(createElement(PageHeader, { title: "Siparişler", description })) as ReactElement<{ title: string; description?: string }>).props;
+  assert.deepEqual([b("laffogato.net'ten siparişler").title, b("laffogato.net'ten siparişler").description, b("Masa çağrıları").description], ["Siparişler", undefined, "Masa çağrıları"]);
+  assert.equal(kafesizBaslik(null), null);
 });
 
 test("panelin kendi metinleri: iki dilde kafenin adı yok; kafelerin metinleri değişmedi", () => {
