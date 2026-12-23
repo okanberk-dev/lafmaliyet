@@ -1,5 +1,7 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { kurus } from "../money";
+import type { Dil } from "@/lib/dil";
+import { kasaRaporuMetin } from "@/lib/kasa-raporu-metin";
 
 /**
  * ModPOS (Gafdigi) Kasa Föyü API'sinin yanıtı (saf; sunucu, betik ve testler paylaşır; tests/modpos-foy.test.ts).
@@ -25,15 +27,19 @@ export const MODPOS_DAYANAK = ["Z_RAPORU", "CANLI", "OTOMATIK_KAPANIS"] as const
 export type ModposDayanak = (typeof MODPOS_DAYANAK)[number];
 
 /** Uyarı kodları (belge §5.5); listede olmayan kod da saklanır, metni servisin mesajıdır */
-export const MODPOS_UYARI = {
-  GUN_ACIK: "Gün henüz kapanmadı",
-  OTOMATIK_KAPANDI: "Gün 06:00'da kendiliğinden kapandı",
-  KAPANISTAN_SONRA_CIRO_DEGISTI: "Kapanıştan sonra ciro değişti",
-  Z_BEKLENEN_NAKIT_TUTMUYOR: "Güncel beklenen nakit Z raporundakinden farklı",
-  DEFTER_GIRILMEMIS: "Kasa defteri girilmemiş",
-  KASA_FARKI: "Kasada fark var",
-  DEGISIM_DENKLESMEDI: "Ürün değişimi mahsubu denkleşmemiş",
-} as const;
+export const modposUyari = (dil: Dil = "tr") => {
+  const soz = kasaRaporuMetin(dil);
+  return {
+    GUN_ACIK: soz.foy.gunHenuzKapanmadi,
+    OTOMATIK_KAPANDI: soz.foy.gun0600Kendiliginden,
+    KAPANISTAN_SONRA_CIRO_DEGISTI: soz.foy.kapanistanSonraCiroDegisti,
+    Z_BEKLENEN_NAKIT_TUTMUYOR: soz.foy.guncelBeklenenNakitZ,
+    DEFTER_GIRILMEMIS: soz.foy.kasaDefteriGirilmemis,
+    KASA_FARKI: soz.foy.kasadaFarkVar,
+    DEGISIM_DENKLESMEDI: soz.foy.urunDegisimiMahsubuDenklesmemis,
+  } as const;
+};
+export const MODPOS_UYARI = modposUyari();
 
 export interface FoyKirilim {
   ad: string;

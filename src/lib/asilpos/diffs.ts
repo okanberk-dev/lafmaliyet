@@ -3,6 +3,8 @@ import { fieldText, sameValue, type PrefillField } from "@/lib/photo-read/kasa";
 
 import type { AsilposDay } from "./prefill";
 import { kurus, toKurus } from "../money";
+import type { Dil } from "@/lib/dil";
+import { asilposKasaMetin } from "./kasa-metin";
 
 /*
  * Gönderilmiş kasa raporu ile AsilPOS'un gün sonu (saf; denetim E-09, docs/ASILPOS.md › Kasa raporu): kayıtlı görünüm,
@@ -40,24 +42,24 @@ export interface AsilposSavedFields {
   handedOver: number;
 }
 
-const DIFF_LABELS: Record<string, string> = {
+const DIFF_LABELS = (m: typeof asilposKasaMetin.tr): Record<string, string> => ({
   zNo: "Z no",
-  receipts: "Fiş sayısı",
-  zTotal: "Toplam satış",
-  cash: "Nakit",
-  card: "Kart",
-  mealCard: "Yemek kartı",
+  receipts: m.diffs.fisSayisi,
+  zTotal: m.diffs.toplamSatis,
+  cash: m.diffs.nakit,
+  card: m.diffs.kart,
+  mealCard: m.diffs.yemekKarti,
   online: "Online",
-  other: "Diğer",
-  offRevenue: "Ödenmez / ikram",
-  discounts: "İndirim",
-  openingCash: "Açılış",
-  cashIn: "Gün içinde giren",
-  cashOut: "Gün içinde çıkan",
-  countedCash: "Sayılan nakit",
-  outflow: "Gün içinde çıkan + teslim edilen",
-  carry: "Ertesi güne devir (sayılan − teslim)",
-};
+  other: m.diffs.diger,
+  offRevenue: m.diffs.odenmezIkram,
+  discounts: m.diffs.indirim,
+  openingCash: m.diffs.acilis,
+  cashIn: m.diffs.gunIcindeGiren,
+  cashOut: m.diffs.gunIcindeCikan,
+  countedCash: m.diffs.sayilanNakit,
+  outflow: m.diffs.gunIcindeCikanTeslim,
+  carry: m.diffs.ertesiGuneDevirSayilan,
+});
 
 /**
  * Gönderilmiş rapor ile AsilPOS'un gün sonu (denetim E-09; yalnız AsilPOS günlerinde çağrılır): personelin yazdığı ve
@@ -67,10 +69,11 @@ const DIFF_LABELS: Record<string, string> = {
  * biçimde yazılmıştır: o zaman çıkan + teslim AsilPOS'un harcama + teslimiyle, devir (sayılan − teslim) AsilPOS'un
  * sayımıyla karşılaştırılır. AsilPOS'ta sayım yoksa sayılan karşılaştırılmaz. Tutarlar 1 kuruş hassasiyetle.
  */
-export function asilposDiffs(saved: AsilposSavedFields, day: Pick<AsilposDay, "prefill" | "till">): AsilposDiff[] {
+export function asilposDiffs(saved: AsilposSavedFields, day: Pick<AsilposDay, "prefill" | "till">, dil: Dil = "tr"): AsilposDiff[] {
+  const m = asilposKasaMetin(dil);
   const out: AsilposDiff[] = [];
   const v = day.prefill.values;
-  const push = (field: AsilposDiff["field"], s: number | string, l: number | string) => out.push({ field, label: DIFF_LABELS[field], saved: s, asilpos: l });
+  const push = (field: AsilposDiff["field"], s: number | string, l: number | string) => out.push({ field, label: DIFF_LABELS(m)[field], saved: s, asilpos: l });
   const cmp = (field: PrefillField, s: number | string | null | undefined) => {
     const l = v[field]?.value;
     if (l === undefined || s === null || s === undefined) return;
@@ -97,11 +100,13 @@ export function asilposDiffs(saved: AsilposSavedFields, day: Pick<AsilposDay, "p
 const diffShown = (d: AsilposDiff, x: number | string, para: ParaBicimi) => (d.field === "zNo" || d.field === "receipts" ? String(x) : para.money(Number(x)));
 
 /** "Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)" */
-export function asilposDiffText(d: AsilposDiff, para: ParaBicimi): string {
-  return `${d.label} ${diffShown(d, d.saved, para)} (AsilPOS'ta ${diffShown(d, d.asilpos, para)})`;
+export function asilposDiffText(d: AsilposDiff, para: ParaBicimi, dil: Dil = "tr"): string {
+  const m = asilposKasaMetin(dil);
+  return m.diffs.asilpos(d.label, diffShown(d, d.saved, para), diffShown(d, d.asilpos, para));
 }
 
 /** Rapor metninin satırı: "AsilPOS'tan farklı yazılan: Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)" */
-export function asilposDiffsLine(diffs: readonly AsilposDiff[], para: ParaBicimi): string | null {
-  return diffs.length ? `AsilPOS'tan farklı yazılan: ${diffs.map((d) => asilposDiffText(d, para)).join("; ")}` : null;
+export function asilposDiffsLine(diffs: readonly AsilposDiff[], para: ParaBicimi, dil: Dil = "tr"): string | null {
+  const m = asilposKasaMetin(dil);
+  return diffs.length ? m.diffs.asilposFarkliYazilan(diffs.map((d) => asilposDiffText(d, para, dil)).join("; ")) : null;
 }
