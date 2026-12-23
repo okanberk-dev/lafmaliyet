@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { UrunArsivDugmesi } from "@/components/magaza/urun-arsiv";
 import { UrunEslesmesi } from "@/components/magaza/urun-eslesmesi";
-import { UrunFormu } from "@/components/magaza/urun-formu";
+import { DuzenlenenUrunFormu } from "@/components/magaza/urun-formu";
 import { DurumRozeti, Fiyat, StokBilgisi, type Bicim } from "@/components/magaza/urun-parcalari";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { PageHeader } from "@/components/panel/page-header";
@@ -116,9 +116,8 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
             </section>
             {urun.arsivlendi ? null : (
               <section className="rounded-card bg-surface p-4 ring-1 ring-line sm:p-6">
-                <UrunFormu
-                  // Yalnız az kalan eşiği değişince sürüm artmaz: eşik de anahtarda, sayfa yenilenince form yeni değerle açılır
-                  key={`${urun.rev}-${urun.azEsigi ?? ""}`}
+                <DuzenlenenUrunFormu
+                  key={urun.id}
                   subeId={k.sube.id}
                   dil={b.dil}
                   currency={b.currency}
@@ -127,7 +126,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
                   urun={formUrunu}
                   kategoriOnerileri={agacDuzlestir(agac.kokler).map((d) => d.yol)}
                   vergi={k.vergi}
-                azVarsayilan={azVarsayilan.esik}
+                  azVarsayilan={azVarsayilan.esik}
                   okuyucu={k.okuyucu}
                 />
               </section>

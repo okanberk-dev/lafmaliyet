@@ -74,6 +74,8 @@ export interface UrunFormuProps {
   okuyucu: boolean;
   /** Yeni ürün yazıldı (ürünün sayfasına geçilmeden) */
   onEklendi?: () => void;
+  /** "Kaydedildi" notu formun dışında tutulur: kayıttan sonra sayfa yenilenince form yeni değerlerle baştan kurulur (DuzenlenenUrunFormu) */
+  kayitNotu?: readonly [boolean, (kaydedildi: boolean) => void];
 }
 
 type Nitelik = UrunNiteligi & { k: number };
@@ -107,7 +109,19 @@ export function YeniUrunFormu(props: Omit<UrunFormuProps, "urun" | "onEklendi">)
   );
 }
 
-export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kategoriOnerileri, vergi, azVarsayilan, okuyucu, onEklendi }: UrunFormuProps) {
+/**
+ * Ürün sayfasının formu. Kaydedilen ürünün sürümü (ya da yalnız eşiği) değişince form yeni değerlerle baştan kurulur (`key`);
+ * "Kaydedildi" notu burada durur, yenilemeyle silinmez. Bir alan değişince ya da sayfadan ayrılınca kalkar (Next gizlenen
+ * sayfanın durumunu saklar). Başka ürünün formunu sayfa `key` ile ayırır
+ */
+export function DuzenlenenUrunFormu(props: Omit<UrunFormuProps, "urun" | "onEklendi" | "kayitNotu"> & { urun: PerakendeUrunu }) {
+  const kayitNotu = useState(false);
+  const [, notuYaz] = kayitNotu;
+  useLayoutEffect(() => () => notuYaz(false), [notuYaz]);
+  return <UrunFormu key={`${props.urun.rev}-${props.urun.azEsigi ?? ""}`} {...props} kayitNotu={kayitNotu} />;
+}
+
+export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kategoriOnerileri, vergi, azVarsayilan, okuyucu, onEklendi, kayitNotu }: UrunFormuProps) {
   const hataMetni = useHataMetni();
   const m = urunMetinleri(dil);
   const router = useRouter();
@@ -134,7 +148,8 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
   const [rev, setRev] = useState(urun?.rev ?? null);
   const duzenleme = Boolean(urun);
   const [hata, setHata] = useState<{ metin: string; degisti?: boolean } | null>(null);
-  const [kaydedildi, setKaydedildi] = useState(false);
+  const kendiNotu = useState(false);
+  const [kaydedildi, setKaydedildi] = kayitNotu ?? kendiNotu;
   const [bekliyor, setBekliyor] = useState(false);
   const [okutmaBilgisi, setOkutmaBilgisi] = useState<{ metin: string; hata: boolean } | null>(null);
   const barkodKutusu = useRef<HTMLInputElement>(null);
