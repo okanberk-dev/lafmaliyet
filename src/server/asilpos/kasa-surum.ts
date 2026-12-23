@@ -110,7 +110,7 @@ export async function kasaSurumBell(db: DB = getDb(), now: Date = new Date(), fe
       ...gerideKalanMetni(k, kanal),
       timeLabel: day === today ? "Bugün" : day === addDays(today, -1) ? "Dün" : dateTR(day),
       unread: true,
-      href: asilposSettingsHref({ id: k.branchId || LEGACY_POS_BRANCH_ID, currency: k.currency }),
+      href: asilposSettingsHref({ id: k.branchId || LEGACY_POS_BRANCH_ID, currency: k.currency ?? undefined }),
       group: "sistem" as const,
     };
   });

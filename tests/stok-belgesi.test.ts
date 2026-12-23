@@ -482,6 +482,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Kişinin dili denemeleri: kendi deneme mağazalarının belgelerini yazar ve sayfalarını açar (yerel veritabanı)
     "scripts/dil-e2e-ortak.ts",
     "scripts/dil-magaza-e2e.ts",
+    // Açılış adımlarının tarayıcı denemesi (geçiş günü, reddedilen gün sonu, stok koduyla sayım): aynı deneme mağazası
+    "scripts/magaza-acilis-e2e.ts",
     "scripts/dil-aynilik-e2e.ts",
     // Stok özeti (KP-24a): kasanın gerçek ya da deneme özeti (stokOzeti), son onaylı ya da uygulanmış sayımın anı ve açılış
     // sayımı yapıldı mı (yalnız okur; belgeye yazmaz; yalnız stok.onay, kafede ve "Tümü"de mağaza kapısı inmez)

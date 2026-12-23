@@ -21,6 +21,7 @@ import {
   type SayimOlayYaniti,
 } from "@/lib/perakende/sayim-ucu";
 import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
+import type { SozlukYaniti } from "@/lib/perakende/sayim-sozluk";
 import { BELGE_KAPALI, BELGE_TURLERI, OKUTMA_RED_NEDENLERI, okutmaBarkodu, type OkutmaGirdisi, type OkutmaRedNedeni } from "@/lib/perakende/stok-belgesi";
 import { can, isAdmin } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";

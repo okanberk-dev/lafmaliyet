@@ -62,7 +62,7 @@ export function bazPuan(yuzde: number): number {
 
 /**
  * Toplu işlemin türleri: fiyat ata, yüzde artır ya da azalt, indirim, indirimi kaldır, vergi kodu, sınıflandırma kodu, az
- * kalan eşiği (docs/MAGAZA-STOK.md › Az kalan eşiği; kasaya gitmez).
+ * kalan eşiği (docs/MAGAZA-STOK.md › Az kalan eşiği).
  * Sınıflandırma kodu KRA alanıdır: yalnız Kenya mağazasında sunulur ve kabul edilir (`topluTurleri`, `topluIslemHatasi`)
  */
 export const TOPLU_TURLERI = ["fiyat", "yuzde", "indirim", "indirim_kaldir", "vergi", "siniflandirma", "az_esigi"] as const;

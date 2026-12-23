@@ -59,7 +59,7 @@ export const perakendeUrunler = pgTable(
     vergiKodu: text("vergi_kodu"),
     /** Alış maliyeti, alt birimde; yalnız maliyet gören rol okur */
     alisMaliyeti: integer("alis_maliyeti"),
-    /** Az kalan eşiği (docs/MAGAZA-STOK.md › Az kalan eşiği): boş = mağazanın varsayılanı, 0 = hiç az kalan sayılmaz; kasaya gitmez */
+    /** Az kalan eşiği (docs/MAGAZA-STOK.md › Az kalan eşiği): boş = mağazanın varsayılanı, 0 = hiç az kalan sayılmaz; kasaya menü kalemiyle gider */
     azEsigi: integer("az_esigi"),
     /** KRA alanları: menşe ülke (ISO 3166-1 alfa-2), ambalaj ve miktar birimi kodu, ürün sınıflandırma kodu */
     menseUlke: text("mense_ulke"),
@@ -70,7 +70,7 @@ export const perakendeUrunler = pgTable(
     aktif: boolean("aktif").notNull().default(true),
     /** Silme yerine arşiv: stok belgesi satırı ürüne bağlanacak (KP-46a); arşivden geri alınır */
     arsivlendiAt: timestamp("arsivlendi_at", { withTimezone: true }),
-    /** Her yazımda bir artar (KP-22'de kasaya giden kalemin sürümü); yalnız az kalan eşiği değişince artmaz (kasaya gitmez) */
+    /** Her yazımda bir artar (KP-22'de kasaya giden kalemin sürümü); yalnız az kalan eşiği değişince artmaz (menü işareti oynar) */
     rev: integer("rev").notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

@@ -334,16 +334,16 @@ describe("AsilPOS durumu ve onarımı: veritabanında", { skip: !SERVER_URL && "
       assert.doesNotMatch(m.body, /Ayarlar/);
       assert.match(rows.find((r) => r.href.startsWith("/panel/ayarlar") && r.id.includes("z_conflict"))!.body, /Ayarlar › AsilPOS'ta bu günün/, "Türk lirası şubesinin metni aynı");
       const kutuk = async () => (await db.select().from(s.branches)) as never;
-      const mudur = (branchId: string, locale: "tr" | "en" | null = null) => bell.mudurRetBell({ role: "manager", branchId, locale }, db, later(1), kutuk);
+      const mudur = (branchId: string, locale: "tr" | "en" | null = null) => bell.mudurRetBell({ role: "manager", branchId, locale } as never, db, later(1), kutuk);
       assert.deepEqual(
         (await mudur("ornekmagaza")).map((r) => [r.title, r.body, r.href, r.group]),
         [["The till’s end of day was not accepted by the panel", "Tell the administrator; you can go on selling", "/panel/kasa", "kasa"]],
       );
       assert.equal((await mudur("ornekmagaza", "tr"))[0].title, "Kasanın gün sonu panele yazılamadı", "kişinin seçtiği dil");
       assert.deepEqual(await mudur("marina"), [], "kafe müdürü");
-      assert.deepEqual(await bell.mudurRetBell({ role: "staff", branchId: "ornekmagaza", locale: null }, db, later(1), kutuk), [], "personel");
+      assert.deepEqual(await bell.mudurRetBell({ role: "staff", branchId: "ornekmagaza" }, db, later(1), kutuk), [], "personel");
       assert.deepEqual(
-        await bell.mudurRetBell({ role: "manager", branchId: "ornekmagaza", locale: null }, db, later(1), async () => {
+        await bell.mudurRetBell({ role: "manager", branchId: "ornekmagaza" }, db, later(1), async () => {
           throw new Error("kütük okunamadı");
         }),
         [],

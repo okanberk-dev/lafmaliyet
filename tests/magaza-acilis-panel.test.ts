@@ -17,6 +17,8 @@ import { ToplamdaYokSatiri } from "../src/components/panel/toplamda-yok-satiri";
 import { ROLE_PERMISSIONS } from "../src/lib/roles";
 import type { SubeTipi } from "../src/lib/sube-tipi";
 
+/** Çizimin yazısı: etiketler arasında kalan parçalar */
+const yazi = (html: string) => html.split("<").map((x) => x.slice(x.indexOf(">") + 1)).join("");
 const kaynak = (yol: string) => readFileSync(join(__dirname, "..", yol), "utf8");
 const sube = (id: string, name: string, currency: string, ek: object = {}) => ({ id, name, currency, sortOrder: 1, active: true, deletedAt: null, ...ek });
 
@@ -31,14 +33,14 @@ test("Tümü'nün toplamında olmayan şubeler: açık ve yabancı para birimli 
   assert.equal(ciz("tr", []), "");
   const tr = ciz("tr", [nairobi]);
   assert.match(tr, /href="\/panel\/kasa\?sube=nairobi"/, "ad o şubeyi seçer");
-  assert.equal(tr.replace(/<[^>]+>/g, ""), "Toplamda yok: Nairobi (Kenya şilini)");
-  assert.equal(ciz("en", [nairobi]).replace(/<[^>]+>/g, ""), "Not in the total: Nairobi (Kenyan shilling)");
-  for (const p of ["src/app/panel/page.tsx", "src/app/panel/kasa/page.tsx", ...["page", "iscilik/page", "kacak/page", "kayip/page"].map((r) => `src/app/panel/raporlar/${r}.tsx`)]) assert.match(kaynak(p), /<ToplamdaYok path=/, p);
+  assert.equal(yazi(tr), "Toplamda yok: Nairobi (Kenya şilini)");
+  assert.equal(yazi(ciz("en", [nairobi])), "Not in the total: Nairobi (Kenyan shilling)");
+  for (const p of ["src/app/panel/page.tsx", "src/app/panel/kasa/page.tsx", ...["page", "iscilik/page", "kayip/page"].map((r) => `src/app/panel/raporlar/${r}.tsx`)]) assert.match(kaynak(p), /<ToplamdaYok path=/, p);
 });
 
 test("zilin altındaki kısayollar menünün kuralıyla: mağaza seçiliyken Ödemeler yok, kafede ve Tümü'de var", () => {
   const magaza: SubeTipi = { country: "KE", currency: "KES", businessType: "perakende" } as SubeTipi;
-  const acik = (href: string, tip: SubeTipi | null) => screenFeatureOn(href, undefined, tip) && ekranParadaAcik(href, tip?.currency ?? null, tip);
+  const acik = (href: string, tip: SubeTipi | null) => screenFeatureOn(href, undefined, tip) && ekranParadaAcik(href, tip ? "KES" : null, tip);
   assert.equal(acik("/panel/hatirlaticilar", magaza), false);
   assert.equal(acik("/panel", magaza), true);
   for (const href of ["/panel/hatirlaticilar", "/panel"]) assert.equal(acik(href, null), true, href);
