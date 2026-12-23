@@ -1,0 +1,65 @@
+// Mağazanın açılışından önce panelde düzeltilen küçük yerler: "Tümü"nün toplamında olmayan şubenin satırı, zilin altındaki
+// kısayollar, menünün İngilizce adları ve arama sözcükleri, kurulum sonucunun davet cümlesi, rol tablosunun günü.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { ekranParadaAcik } from "../src/lib/ekran-para";
+import { ALL_BRANCHES, toplamdaYokSubeler } from "../src/lib/branches";
+import { screenFeatureOn } from "../src/components/panel/nav";
+import { NAV_ARAMA_EN, navMetin } from "../src/components/panel/nav-metin";
+import { ToplamdaYokSatiri } from "../src/components/panel/toplamda-yok-satiri";
+import { ROLE_PERMISSIONS } from "../src/lib/roles";
+import type { SubeTipi } from "../src/lib/sube-tipi";
+
+const kaynak = (yol: string) => readFileSync(join(__dirname, "..", yol), "utf8");
+const sube = (id: string, name: string, currency: string, ek: object = {}) => ({ id, name, currency, sortOrder: 1, active: true, deletedAt: null, ...ek });
+
+test("Tümü'nün toplamında olmayan şubeler: açık ve yabancı para birimli olanlar; tek şubede ve yokken satır yok", () => {
+  const kafeler = [sube("tuzla", "Tuzla", "TRY"), sube("marina", "Marina", "TRY")];
+  const nairobi = sube("nairobi", "Nairobi", "KES", { sortOrder: 3 });
+  assert.deepEqual(toplamdaYokSubeler(ALL_BRANCHES, kafeler), []);
+  assert.deepEqual(toplamdaYokSubeler(ALL_BRANCHES, [...kafeler, nairobi]).map((b) => b.id), ["nairobi"]);
+  assert.deepEqual(toplamdaYokSubeler("tuzla", [...kafeler, nairobi]), []);
+  assert.deepEqual(toplamdaYokSubeler(ALL_BRANCHES, [...kafeler, { ...nairobi, active: false }]), []);
+  const ciz = (dil: "tr" | "en", subeler: (typeof nairobi)[]) => renderToStaticMarkup(createElement(ToplamdaYokSatiri, { path: "/panel/kasa", dil, subeler }));
+  assert.equal(ciz("tr", []), "");
+  const tr = ciz("tr", [nairobi]);
+  assert.match(tr, /href="\/panel\/kasa\?sube=nairobi"/, "ad o şubeyi seçer");
+  assert.equal(tr.replace(/<[^>]+>/g, ""), "Toplamda yok: Nairobi (Kenya şilini)");
+  assert.equal(ciz("en", [nairobi]).replace(/<[^>]+>/g, ""), "Not in the total: Nairobi (Kenyan shilling)");
+  for (const p of ["src/app/panel/page.tsx", "src/app/panel/kasa/page.tsx", ...["page", "iscilik/page", "kacak/page", "kayip/page"].map((r) => `src/app/panel/raporlar/${r}.tsx`)]) assert.match(kaynak(p), /<ToplamdaYok path=/, p);
+});
+
+test("zilin altındaki kısayollar menünün kuralıyla: mağaza seçiliyken Ödemeler yok, kafede ve Tümü'de var", () => {
+  const magaza: SubeTipi = { country: "KE", currency: "KES", businessType: "perakende" } as SubeTipi;
+  const acik = (href: string, tip: SubeTipi | null) => screenFeatureOn(href, undefined, tip) && ekranParadaAcik(href, tip?.currency ?? null, tip);
+  assert.equal(acik("/panel/hatirlaticilar", magaza), false);
+  assert.equal(acik("/panel", magaza), true);
+  for (const href of ["/panel/hatirlaticilar", "/panel"]) assert.equal(acik(href, null), true, href);
+  const zil = kaynak("src/components/panel/notifications.tsx");
+  assert.match(zil, /FOOTER_LINKS\[role\]\.filter\(\(l\) => !acik \|\| acik\(l\.href\)\)/);
+  const cubuk = kaynak("src/components/panel/sidebar.tsx");
+  assert.equal(cubuk.split("<NotificationMenu ").length, cubuk.split("acik={ekranAcik}").length, "zilin her çizimi kuralı verir");
+});
+
+test("menünün İngilizce adları sayfa başlıklarıyla aynı; eski adlar aramada bulunur", () => {
+  assert.deepEqual([navMetin.en.stokCikisi, navMetin.en.depoTransferi, navMetin.en.urunBul], ["Stock removal", "Stock transfer", "Find product"]);
+  assert.match(NAV_ARAMA_EN.stokCikisi!, /stock issue/);
+  assert.match(NAV_ARAMA_EN.depoTransferi!, /stockroom transfer/);
+  assert.match(NAV_ARAMA_EN.urunBul!, /find a product/);
+});
+
+test("kurulumun sonucu: davetin aynı e-postada olduğu yalnız e-posta gittiyse yazılır", () => {
+  const k = kaynak("src/components/sube-ekleme/sube-ekleme-client.tsx");
+  assert.match(k, /sonuc\.mailError \? "Şubenin panel hesabı açıldı\. E-posta gönderilmedi: bağlantıyı siz iletin\." : "Şubenin panel hesabı açıldı; davet bağlantısı aynı e-postada\."/);
+});
+
+test("rol tablosu: Şubenin günü mağazada bugün Kasa raporu'nda", () => {
+  assert.ok(ROLE_PERMISSIONS.some((r) => r.label.startsWith("Şubenin günü (") && r.label.includes("mağazada bugün Kasa raporu'nda")));
+});

@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
+import { ToplamdaYok } from "@/components/panel/toplamda-yok";
 import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
@@ -197,6 +198,11 @@ export default function CashPage({ searchParams }: PageProps<"/panel/kasa">) {
         description={
           <Suspense fallback={STAFF_DESCRIPTION}>
             <CashDescription searchParams={searchParams} />
+          </Suspense>
+        }
+        toplam={
+          <Suspense fallback={null}>
+            <ToplamdaYok path="/panel/kasa" />
           </Suspense>
         }
       />

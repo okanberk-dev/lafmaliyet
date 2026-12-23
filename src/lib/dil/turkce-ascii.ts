@@ -160,25 +160,26 @@ tarih tarihe tarihi tarihinde tarihine tarihini tarihli tarihten taslak taslakta
 tekrar tekstili telefon telefona telefonda telefondaki telefondan telefonla telefonlar telefonu telefonum
 telefonun telefonuna telefonunda telefonunuz telefonunuza telefonunuzdaki telefonunuzu tem tema temaya temizle
 temizlenmesini temizler temizleyin temizlik temkinli temposu tempoyla tercih terminaliyle ters teslim teslimat
-teslimde teslimden teslime teslimi tipi tire tireden toplam toplama toplamdaki toplamdan toplamlara toplu
-transferi transferine transferiyle transferle turuncu tut tutacak tutar tutarda tutardaki tutardan tutarla
-tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa tuttu tutulmadan tutulmaz tutulur tutuluyor tutun
-tutup tutuyor ucu ucuza un una unda undan unki unuttum unutulan unvan urun uyan uyar uygula uygulama uygulamada
-uygulamadaki uygulamadan uygulamalar uygulamaya uygulamayla uygulamaz uygulanacak uygulananlar uygulanmayacak
-uygulanmayan uygulanmaz uygular uygun uyku uykuya uymuyor uyumaz uyumlu uyumu uyumunu uyuyor uzakta uzaktaki
-uzaktan uzat uzatma uzun vade vakti var vardiya vardiyalardan varken varsa ve ver verdi verdim veresiye vergi
-vergisi veri verildi verildiyse verilecek verilemez verilen veriler verilerinizi verilir verilmedi verilmeyi
-verilmez verilmiyor verin verip verir verisi verisini veriyle vermeden vermedi vermek vermesini vermezseniz
-vermiyor vitrinde webde webin wi ya yan yana yanda yap yapabilir yapamaz yapan yapana yapar yaparken yapay
-yapma yapmak yapsa yatak yatay yaz yazabilir yazabilirsiniz yazamaz yazan yazar yazarak yazarkasa yazarkasada
-yazarkasadan yazma yazmadan ye yedek yedekle yedekler yedekleri yedekte yedekten yemek yeni yeniden yenile
-yenileme yenilemeniz yenilendi yenilenecek yenilenemedi yenilenir yenileniyor yenilenmeli yeniler yenilerini
-yenileyebilirsiniz yenileyin yenileyince yenileyip yenisi yenisini yenisiyle yer yerde yerden yere yerel yeri
-yerin yerinde yerine yerler yerlerde yerlere yeter yeterli yetki yetkiler yetkileri yetkilerini yetkilerinizi
-yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkisi yetkisinden yetkiye yetkiyi yetmeyebilir yetmiyor yi
-yine yinelenen yinelenir yle yok yokken yoklar yoksa yoktu yoktur yol yola yolda yoldan yolla yolu yolunda yu
-yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam zaman zamana zamlar zarar zarara zaten zayi zayisi
-zayisine zayiyi zayiyse zil zili zinciri zincirinin ziyaret ziyarette zorunlu zorunludur zorunluyken
+teslimde teslimden teslime teslimi tipi tire tireden toplam toplama toplamda toplamdaki toplamdan toplamlara
+toplu transferi transferine transferiyle transferle turuncu tut tutacak tutar tutarda tutardaki tutardan
+tutarla tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa tuttu tutulmadan tutulmaz tutulur tutuluyor
+tutun tutup tutuyor ucu ucuza un una unda undan unki unuttum unutulan unvan urun uyan uyar uygula uygulama
+uygulamada uygulamadaki uygulamadan uygulamalar uygulamaya uygulamayla uygulamaz uygulanacak uygulananlar
+uygulanmayacak uygulanmayan uygulanmaz uygular uygun uyku uykuya uymuyor uyumaz uyumlu uyumu uyumunu uyuyor
+uzakta uzaktaki uzaktan uzat uzatma uzun vade vakti var vardiya vardiyalardan varken varsa ve ver verdi verdim
+veresiye vergi vergisi veri verildi verildiyse verilecek verilemez verilen veriler verilerinizi verilir
+verilmedi verilmeyi verilmez verilmiyor verin verip verir verisi verisini veriyle vermeden vermedi vermek
+vermesini vermezseniz vermiyor vitrinde webde webin wi ya yan yana yanda yap yapabilir yapamaz yapan yapana
+yapar yaparken yapay yapma yapmak yapsa yatak yatay yaz yazabilir yazabilirsiniz yazamaz yazan yazar yazarak
+yazarkasa yazarkasada yazarkasadan yazma yazmadan ye yedek yedekle yedekler yedekleri yedekte yedekten yemek
+yeni yeniden yenile yenileme yenilemeniz yenilendi yenilenecek yenilenemedi yenilenir yenileniyor yenilenmeli
+yeniler yenilerini yenileyebilirsiniz yenileyin yenileyince yenileyip yenisi yenisini yenisiyle yer yerde
+yerden yere yerel yeri yerin yerinde yerine yerler yerlerde yerlere yeter yeterli yetki yetkiler yetkileri
+yetkilerini yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkisi yetkisinden yetkiye yetkiyi
+yetmeyebilir yetmiyor yi yine yinelenen yinelenir yle yok yokken yoklar yoksa yoktu yoktur yol yola yolda
+yoldan yolla yolu yolunda yu yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam zaman zamana zamlar
+zarar zarara zaten zayi zayisi zayisine zayiyi zayiyse zil zili zinciri zincirinin ziyaret ziyarette zorunlu
+zorunludur zorunluyken
 `
     .split(/\s+/)
     .filter(Boolean),
