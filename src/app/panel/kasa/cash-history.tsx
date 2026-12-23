@@ -308,7 +308,8 @@ export function CashHistory({
                   {waiting ? (
                     <>
                       <span className="min-w-0 flex-1 text-warn">
-                        {soz.cashHistory.onayBekliyorGirdi(waiting.requestedByName, sheetLine)}
+                        {soz.cashHistory.onayBekliyorGirdi(waiting.requestedByName)}
+                        {sheetLine}
                       </span>
                       <ButtonLink href={`/panel/onaylar#istek-${waiting.id}`} variant="ghost" size="xs">
                         {soz.cashHistory.incele}
@@ -317,7 +318,8 @@ export function CashHistory({
                   ) : (
                     <>
                       <span className="min-w-0 flex-1 text-ink-mute">
-                        {soz.cashHistory.raporGirilmedi(sheetLine)}
+                        {soz.cashHistory.raporGirilmedi}
+                        {sheetLine}
                       </span>
                       <ButtonLink href={dayHref(date)} variant="ghost" size="xs">
                         <Pencil size={13} />{" "}{soz.cashHistory.gir}

@@ -127,7 +127,7 @@ function heldLog(record: string, lead: string, change: ClosedChange, period: str
  * yazılır (putChange; kalemlerden ilk çıkan ve ilk giren), `log(record)` işlem geçmişine (heldLog)
  */
 export function changeWaitsNote(lead: string, change: ClosedChange): { core: string; add: string; log: (record: string) => string } {
-  const titles = change.months.map(monthTitle);
+  const titles = change.months.map((a) => monthTitle(a));
   const period = pendingPeriod(titles);
   const parts = [...change.amounts, ...(change.lines ? [change.lines.text(1, true)] : [])];
   const core = `(${parts.join(", ")}); ${period}`;

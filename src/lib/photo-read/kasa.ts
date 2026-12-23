@@ -365,8 +365,8 @@ export function normalizeZ(raw: KasaZ, ctx: { day: string; prevZNo: string | nul
   const cur = zNo && /^\d+$/.test(zNo) ? Number(zNo) : null;
   const prev = ctx.prevZNo && /^\d+$/.test(ctx.prevZNo.trim()) ? Number(ctx.prevZNo.trim()) : null;
   if (cur !== null && prev !== null) {
-    if (cur > prev + 1) checks.push({ fields: [], level: "info", text: m.kasa.oncekiRaporunZNo(ctx.prevZNo!.trim(), zNo, cur - prev - 1) });
-    else if (cur <= prev) checks.push({ fields: ["zNo"], level: "warn", text: m.kasa.zNoOncekiRaporunkinden(zNo, ctx.prevZNo!.trim()) });
+    if (cur > prev + 1) checks.push({ fields: [], level: "info", text: m.kasa.oncekiRaporunZNo(ctx.prevZNo!.trim(), zNo ?? "", cur - prev - 1) });
+    else if (cur <= prev) checks.push({ fields: ["zNo"], level: "warn", text: m.kasa.zNoOncekiRaporunkinden(zNo ?? "", ctx.prevZNo!.trim()) });
   }
   checks.push(...issueChecks(raw.issues, values, undefined, dil));
 

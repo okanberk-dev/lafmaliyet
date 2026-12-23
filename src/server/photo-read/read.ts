@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq, gte, isNull, lt, lte, or } from "drizzle-orm";
 import type { z } from "zod";
 
+import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { fotoHata } from "@/lib/foto-hata-metin";
 import { staffCategory, staffExpenseLocked } from "@/lib/cash-outs";
@@ -16,7 +17,6 @@ import type { PhotoReading } from "@/lib/photo-read/reading";
 import { normalizeReceipt, receiptToStore } from "@/lib/photo-read/receipt";
 import { KasaOkcRaw, KasaZRaw, ReceiptRaw } from "@/lib/photo-read/schemas";
 import { addDays } from "@/lib/reminders";
-import { istekDili } from "@/server/dil";
 import { extractImage, loadAiSettings, type AiErrorCode, type AiResult } from "@/server/ai/claude";
 import { OKC_EFFORT, OKC_MAX_TOKENS, RETRYABLE, type AiEffort, type AiImageType, type AiTimeouts } from "@/server/ai/run";
 import { can, opsLevel } from "@/lib/roles";
@@ -191,12 +191,12 @@ async function fotografParasi(kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis", 
  */
 export async function readPhotoFor(
   kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis",
-  input: { photoId: number; bytes: Uint8Array; contentType: AiImageType; day: string; me: CurrentUser; ekranSubesi?: string },
+  input: { photoId: number; bytes: Uint8Array; contentType: AiImageType; day: string; me: CurrentUser; ekranSubesi?: string; dil?: Dil },
 ): Promise<ReadOutcome> {
   const feature = kind === "kasa-pos" ? "kasa-okc" : kind;
   const base = { feature, userId: input.me.id, photoId: input.photoId, image: { bytes: input.bytes, mediaType: input.contentType } } as const;
-  // Okumanın uyarıları ve hatası formu açan kişinin dilinde
-  const dil = await istekDili();
+  // Okumanın uyarıları ve hatası formu açan kişinin dilinde (dili yol verir)
+  const dil = input.dil ?? "tr";
   const failed = (code: AiErrorCode, message: string): ReadOutcome => ({ reading: null, readError: cozHata(message, dil), readCode: code, canRetry: RETRYABLE.includes(code) });
   // Önce ucuz model, okunuş eksik ya da tutarsızsa bir kez güçlü model (src/lib/photo-read/cheap-first.ts; sahibin isteği,
   // 25 Kasım 2026). Modeller Ayarlar'dan (ai.settings › photoModels). Okunan şubenin parası ayarlarla birlikte okunur

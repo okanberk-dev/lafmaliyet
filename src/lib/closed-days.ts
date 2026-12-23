@@ -239,7 +239,7 @@ export function zGapOf(
   if (p === null || q === null || !prev || !next) return null;
   const gap = q - p - 1;
   if (gap <= 0) return null;
-  const text = soz.closedDays.zNoIleArasinda(prev.zNo, dayMonthTR(prev.date, dil), next.zNo, dayMonthTR(next.date, dil), gap);
+  const text = soz.closedDays.zNoIleArasinda(prev.zNo ?? "", dayMonthTR(prev.date, dil), next.zNo ?? "", dayMonthTR(next.date, dil), gap);
   return gap > otherOpenDays ? { level: "red", text } : { level: "warn", text: soz.closedDays.aradaRaporsuzBaskaGun(text) };
 }
 

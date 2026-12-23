@@ -7,7 +7,7 @@ import { photoUrl, type PhotoKind, type PhotoMime } from "@/lib/photo-rules";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
-import { hataYaniti } from "@/server/dil";
+import { hataYaniti, istekDili } from "@/server/dil";
 import { readPhotoFor } from "@/server/photo-read/read";
 import { canUploadPhoto } from "@/server/photo-read/rules";
 import { sameOrigin } from "@/server/same-origin";
@@ -53,7 +53,7 @@ export const POST = kapsamliRota(async function POST(request: NextRequest, { par
     const file = await readPhoto(id);
     if (!file) return await hataYaniti(NOT_FOUND_TEXT, 404);
     if (target !== photo.kind) await setPhotoKind(id, target);
-    const out = await readPhotoFor(kind, { photoId: id, bytes: file.bytes, contentType: file.contentType as PhotoMime, day, me });
+    const out = await readPhotoFor(kind, { photoId: id, bytes: file.bytes, contentType: file.contentType as PhotoMime, day, me, dil: await istekDili() });
     return Response.json({ ok: true, photo: { id, kind, url: photoUrl(id) }, ...out });
   } catch (e) {
     if (e instanceof PhotoError) return await hataYaniti(e.message, e.status);

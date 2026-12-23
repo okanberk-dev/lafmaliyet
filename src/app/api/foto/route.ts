@@ -8,7 +8,7 @@ import { fotoHata } from "@/lib/foto-hata-metin";
 import { can, READ_ONLY_TEXT } from "@/lib/roles";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
-import { hataYaniti } from "@/server/dil";
+import { hataYaniti, istekDili } from "@/server/dil";
 import { readPhotoFor, type ReadOutcome } from "@/server/photo-read/read";
 import { canUploadPhoto } from "@/server/photo-read/rules";
 import { sameOrigin } from "@/server/same-origin";
@@ -105,7 +105,7 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
   if (form.get("oku") === "1") {
     try {
       const sube = form.get("sube");
-      out = await readPhotoFor(kind, { photoId: id, bytes, contentType: mime, day: day!, me, ...(typeof sube === "string" && sube ? { ekranSubesi: sube } : {}) });
+      out = await readPhotoFor(kind, { photoId: id, bytes, contentType: mime, day: day!, me, dil: await istekDili(), ...(typeof sube === "string" && sube ? { ekranSubesi: sube } : {}) });
     } catch (e) {
       console.error("[foto] okuma", e instanceof Error ? e.message : e);
       out = { reading: null, readError: yol.okunamadi, readCode: null, canRetry: true };

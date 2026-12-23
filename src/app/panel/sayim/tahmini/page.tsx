@@ -208,7 +208,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
         {admin && estimate.missingDays.length ? (
           <Notice tone="neutral" title={`${num(estimate.missingDays.length)} günün AsilPOS gün sonu gelmedi`} text="O günlerin satışı tahmine girmedi; stok olduğundan fazla görünür.">
             <p>
-              {estimate.missingDays.map(dayMonthTR).join(", ")}. AsilPOS&apos;ta Kasa › Geçmiş günler&apos;de o günün Z raporundan Gönder&apos;e basın.
+              {estimate.missingDays.map((d) => dayMonthTR(d)).join(", ")}. AsilPOS&apos;ta Kasa › Geçmiş günler&apos;de o günün Z raporundan Gönder&apos;e basın.
             </p>
           </Notice>
         ) : null}

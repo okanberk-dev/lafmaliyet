@@ -172,7 +172,7 @@ function readDraft(key: string): string | null {
   }
 }
 
-function initialValues(report: CashReportFields | null, carry: { amount: number } | null, outs: CashOutView[], till: AsilposDay["till"] | null, dil: Dil): Values {
+function initialValues(report: CashReportFields | null, carry: { amount: number } | null, outs: CashOutView[], till: AsilposDay["till"] | null | undefined, dil: Dil): Values {
   const { sayiGirdisi: input } = ortakBicim(dil);
   if (report) {
     return {
@@ -1830,7 +1830,7 @@ export function CashForm({
           <div className="space-y-1.5">
             <Notice
               tone="neutral"
-              title={soz.cashForm.asilposGunSonu(asilposZNo !== null ? ` · Z ${asilposZNo}` : "", asilposAt)}
+              title={soz.cashForm.asilposGunSonu(asilposZNo !== null ? ` · Z ${asilposZNo}` : "", asilposAt ?? "")}
               text={asilposNote ?? soz.cashForm.zVeKasaRakamlari}
               action={
                 <Button size="xs" variant="secondary" onClick={fillFromAsilpos} disabled={pending}>
