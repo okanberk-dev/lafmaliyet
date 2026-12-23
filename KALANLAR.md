@@ -66,6 +66,8 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+- Mağazanın açılış düzeltmeleri (panel): kasaya geçiş günü eksikse uyarı, reddedilen gün sonunun yolu, stok koduyla sayım, kasada olmayan ürünün açılış sayımı, toplu indirim, kasa raporunda mobil ödeme, az kalan eşiğinin kasaya gitmesi.
+
 **PR'da: `dil-magaza` (#614, 0.143.0, göç yok).** Mağaza ekranları ve bütün retleri iki dilde; mağazaya ya da yurt dışı şubesine
 bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`docs/DIL.md` › Panelin adı). Kafelerde değişiklik
 yok; dil seçmeyende Türkiye mağazası da Türkçe kalır. Dil seçmemiş yönetici İngilizce mağazayı seçince Kaçak raporu ile
