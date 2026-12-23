@@ -53,7 +53,7 @@ test("§9 #26 ve sadeleşenler: tek satır boş durumlar, Sayım (personel), KPI
   assert.doesNotMatch(review, /<EmptyState/);
   const kontrol = read("src/app/panel/kontrol/page.tsx");
   assert.match(kontrol, /title="Bugün açık liste yok"/);
-  assert.match(kontrol, /`\$\{listTitle\(tomorrow\.name\)\} yarın \$\{clockSuffixTR\(tomorrow\.opensAt\)\} başlar\.`/);
+  assert.match(kontrol, /`\$\{listTitle\(tomorrow\.name\)\} yarın \$\{dil === "en" \? tomorrow\.opensAt : clockSuffixTR\(tomorrow\.opensAt\)\} başlar\.`/);
   assert.match(read("src/app/panel/sayim/stock-form.tsx"), /"Listede olmayan bir şey varsa buraya ekleyin; fiyatını yönetici girer\."/);
   // Başabaş KPI'ının adı tek yerden (docs/planlar/ay-sonu-tahmini.md §12.1): "Olağan bir ayda günlük başabaş"
   assert.match(read("src/app/panel/page.tsx"), /label="Olağan bir ayda günlük başabaş"/);
