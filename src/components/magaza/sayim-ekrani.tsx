@@ -830,13 +830,13 @@ export function SayimEkrani({
           <p className="text-2xl font-semibold text-ink tabular-nums" data-ilerleme-urun="">
             {ilerleme.urun.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}
           </p>
-          <p className="text-sm text-ink-mute">{m.farkliUrun}</p>
+          <p className="text-sm text-ink-mute">{m.farkliUrun(ilerleme.urun)}</p>
         </div>
         <div className="rounded-card bg-surface px-4 py-3 ring-1 ring-line">
           <p className="text-2xl font-semibold text-ink tabular-nums" data-ilerleme-adet="">
             {ilerleme.adet.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}
           </p>
-          <p className="text-sm text-ink-mute">{m.adet}</p>
+          <p className="text-sm text-ink-mute">{m.sayacAdedi(ilerleme.adet)}</p>
         </div>
         {belge.kapsam === "bolum" && kapsamUrun != null ? <p className="col-span-2 text-sm text-ink-mute">{m.kapsamUrun(kapsamUrun)}</p> : null}
       </section>

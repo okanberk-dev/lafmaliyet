@@ -92,7 +92,7 @@ export const ayBilgisiMetin = katalog("ay bilgisi formu", {
     kasadakiniKullan: "Use the till’s figure",
     kasaKutusu: "From the cash reports; tap to change",
     sayiGirin: "Enter a number, with a dot for decimals (e.g. 1250.50)",
-    tutarlariKontrol: "Check the amounts (e.g. 429,698 or 11,997.50)",
+    tutarlariKontrol: "Check the amounts (e.g. 412,350 or 1,250.50)",
     tutarli: "Adds up",
     kontrolEdin: "Please check",
     fark: (o) =>

@@ -71,7 +71,8 @@ bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`doc
 yok; dil seçmeyende Türkiye mağazası da Türkçe kalır. Dil seçmemiş yönetici İngilizce mağazayı seçince Kaçak raporu ile
 Satışlar'daki ay bilgisi formu artık mağazanın dilinde; formun sayı kutuları da o dilin yazımını okur (binlik virgül, ondalık
 nokta). Sonraya kalan: kasa raporu iki dilde birleşince Satışlar'daki ay bilgisi formunun durum satırı (`ayDurumuEN`)
-`missingSentence(t, dil)`'e geçer.
+`missingSentence(t, dil)`'e geçer; panelin dışındaki bir adresin "Sayfa bulunamadı" ekranı hesabı bilmeden çizilir ve herkeste
+aynı işareti taşır, istenirse mağaza hesabında panelin işaretine döner.
 
 **Yayında (23 Aralık): `dil-altyapi` (#610, 0.140.0, göç 0153, yalnız ekleme).** Panelin dili kişiye bağlı: Hesabım,
 Kullanıcılar, konsol ve giriş sayfalarından seçilir; kabuk, giriş, Hesabım, Hatırlatıcılarım ve ortak parçalar iki dilde,

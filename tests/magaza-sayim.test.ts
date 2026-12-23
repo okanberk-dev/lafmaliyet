@@ -314,6 +314,8 @@ test("metin: iki dil aynı anahtarlarla; her red ve istek kodu iki dilde; İngil
 test("kamera penceresinin durum satırı: sayı ve ad birlikte, İngilizcede tekil ve çoğul; Türkçesi aynı", () => {
   const tr = sayimMetinleri("tr");
   const en = sayimMetinleri("en");
+  // Büyük sayacın altındaki ad da sayıya uyar
+  assert.deepEqual([en.farkliUrun(1), en.farkliUrun(2), en.sayacAdedi(1), en.sayacAdedi(3)], ["product", "products", "unit", "units"]);
   assert.equal(en.durumSatiri(1, 1), "1 product · 1 unit");
   assert.equal(en.durumSatiri(1, 2), "1 product · 2 units");
   assert.equal(en.durumSatiri(1_200, 3_400), "1,200 products · 3,400 units");

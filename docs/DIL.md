@@ -137,7 +137,7 @@ e-postadaki gibi panelin adını görür.
 | Vardiya planının ve kontrol listelerinin PDF'i | kafenin adı ve logosu yok |
 | Yabancı para birimli şubenin dışa aktarma dosyası (sınırlı yönetici indirince) | panelin adı |
 
-Metinleri `src/lib/marka-metin.ts`'te. Hesap bilinmeden çizilen yerler (giriş formu, tanınmayan bağlantı) hesabı izleyemez;
+Metinleri `src/lib/marka-metin.ts`'te. Hesap bilinmeden çizilen yerler (giriş formu, tanınmayan bağlantı, panelin dışındaki adresin "Sayfa bulunamadı" ekranı) hesabı izleyemez;
 sekmenin ve telefona kurulan uygulamanın adı ve açıklaması, okunamayan bildirimin başlığı herkeste panelin adıdır. Kapsama yeni yer girerse testi `tests/hesap-markasi.test.ts`.
 
 ## Terimler
