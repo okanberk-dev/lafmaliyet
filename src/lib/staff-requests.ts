@@ -225,7 +225,7 @@ export function approvalsDigestLines(rows: readonly { title: string; requestedBy
 export interface ApprovalsDigestFacts {
   /** Kapsamdaki bekleyen istekler */
   rows: readonly { id: number; title: string; requestedByName: string; createdAt: Date }[];
-  /** Operasyonun bilgi satırları (ör. Tükendi); bütün şubelerin, her kapsamda aynı */
+  /** Operasyonun bilgi satırları (ör. Tükendi); bütün kafelerin, her kafenin kapsamında aynı (mağazanınkinde yok) */
   ops: DigestBox["lines"];
   /** Geçen ayın yarım sayımı: kapsamın satırları ve sayım ekranının yolu */
   count: { lines: DigestBox["lines"]; href: string | null };

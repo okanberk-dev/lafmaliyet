@@ -211,7 +211,7 @@ async function recipeNotifications(user: CurrentUser): Promise<PanelNotification
       pending
         .filter((r) => r.kind === "new")
         .map((r) => ({ id: r.id, name: r.productName, size: r.size, by: r.requestedByName, message: r.message, price: r.proposedPrice })),
-      // Menünün fiyatı Türkiye'nin (Türk lirası); yabancı şubede satır süzgeçle düşer (Onaylar kapalı)
+      // Menünün fiyatı Türkiye'nin (Türk lirası); Reçete defteri kapalı şubede öneri okunmaz (loadReviewQueue)
       subeParasi(null),
     );
     for (const g of proposals) {

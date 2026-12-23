@@ -12,9 +12,12 @@ import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { tillBranches, tumuMu } from "@/lib/branches";
 import { shiftMonth } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
-import { money, monthLabel } from "@/lib/format";
+import { monthLabel, paraBicimi, type ParaBicimi } from "@/lib/format";
+import { kutukParasi, subeParaBirimi } from "@/lib/para";
 import { dayMonthTR } from "@/lib/reminders";
-import { HANDOVER_TEXT, ledgerByRecipient, ledgerTotal, type HandoverRow } from "@/lib/teslim";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
+import { HANDOVER_TEXT, ledgerByCurrency, type HandoverRow, type LedgerCurrency } from "@/lib/teslim";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -29,8 +32,9 @@ const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
 /**
  * Teslim defteri (/panel/kasa/teslim; Dalga 2, 25 Kasım 2026; docs/KASA-RAPORU.md › Teslim defteri), yalnız yönetici:
- * ayın teslimleri tarih, şube, tutar, alan ve kaydedenle. Şube panelin seçicisinden ("Tümü"de iki şube birlikte, şube
- * sütunuyla); ay ?ay= ile. Kaynaklar src/server/data/handover-ledger.ts, kurallar src/lib/teslim.ts
+ * ayın teslimleri tarih, şube, tutar, alan ve kaydedenle. Şube panelin seçicisinden ("Tümü"de şubeler birlikte, şube
+ * sütunuyla); ay ?ay= ile. Kaynaklar src/server/data/handover-ledger.ts, kurallar src/lib/teslim.ts. Satır kendi
+ * şubesinin para biriminde; toplam ve alana göre özet para birimi başına (lira ile şilin toplanmaz)
  */
 export default function HandoverLedgerPage({ searchParams }: PageProps<"/panel/kasa/teslim">) {
   return (
@@ -51,7 +55,7 @@ export default function HandoverLedgerPage({ searchParams }: PageProps<"/panel/k
 
 async function HandoverLedgerContent({ searchParams }: { searchParams: PageProps<"/panel/kasa/teslim">["searchParams"] }) {
   // Yönetici ve müdür (müdürde yalnız şubesinin teslimleri: okumalar şube kapsamıyla, kapsamı kilitli)
-  await requireCan("isletme.yonet", "sube");
+  const me = await requireCan("isletme.yonet", "sube");
   const sp = await searchParams;
   const current = businessDate().slice(0, 7);
   const ay = pick(sp.ay);
@@ -63,8 +67,15 @@ async function HandoverLedgerContent({ searchParams }: { searchParams: PageProps
   const many = tumuMu(scope) && tillBranches(branches).length > 1;
   const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
   const scopeName = tumuMu(scope) ? null : nameOf(scope);
-  const total = ledgerTotal(rows);
-  const byRecipient = ledgerByRecipient(rows);
+  const birimOf = (id: string) => {
+    const b = branches.find((x) => x.id === id);
+    return b ? subeParaBirimi(b) : null;
+  };
+  const gruplar = ledgerByCurrency(rows, birimOf);
+  // "Tümü"nün başlığı toplamın şubeleri: kişinin gördüğü, toplamla aynı para birimindeki kasalar
+  const kasalar = tillBranches(branches).filter((b) => yoneticiSubeyiGorur(me, b.id) && subeParaBirimi(b) === (gruplar[0]?.birim ?? ANA_PARA_BIRIMI));
+  const tumunun = kasalar.length === 1 ? kasalar[0].name : kasalar.length === 2 ? "iki şube" : `${kasalar.length} şube`;
+  const baslik = monthLabel(month);
   return (
     <>
       <PageHeader
@@ -81,30 +92,17 @@ async function HandoverLedgerContent({ searchParams }: { searchParams: PageProps
         }
       />
       <div className="mx-auto max-w-3xl space-y-4">
-        <Card>
-          <CardHeader
-            icon={<HandCoins />}
-            title={`${monthLabel(month)}${scopeName ? ` · ${scopeName}` : many ? " · iki şube" : ""}`}
-            description={rows.length ? `${rows.length} teslim · ${money(total)}` : "Bu ay teslim yok"}
-          />
-          {byRecipient.length ? (
-            <ul className="flex flex-wrap gap-2 px-5 pb-5" aria-label="Alana göre">
-              {byRecipient.map((r) => (
-                <li key={r.to ?? ""}>
-                  <Badge tone={r.to ? "gray" : "amber"}>
-                    {r.to ?? HANDOVER_TEXT.noRecipient}: {money(r.amount)}
-                    {r.count > 1 ? ` (${r.count})` : ""}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </Card>
+        {gruplar.length > 1 ? (
+          // Birden çok para birimi: her birinin toplamı kendi kartında, şubelerinin adıyla
+          gruplar.map((g) => <Toplam key={g.birim ?? ""} baslik={`${baslik} · ${g.subeler.map(nameOf).join(", ")}`} grup={g} />)
+        ) : (
+          <Toplam baslik={`${baslik}${scopeName ? ` · ${scopeName}` : many ? ` · ${tumunun}` : ""}`} grup={gruplar[0] ?? null} />
+        )}
         {rows.length ? (
           <Card>
             <ul className="divide-y divide-line">
               {rows.map((r) => (
-                <LedgerRow key={"report" in r.ref ? `r${r.ref.report}` : `o${r.ref.cashOut}`} row={r} branch={many ? nameOf(r.branchId) : null} />
+                <LedgerRow key={"report" in r.ref ? `r${r.ref.report}` : `o${r.ref.cashOut}`} row={r} para={kutukParasi(branches, r.branchId)} branch={many ? nameOf(r.branchId) : null} />
               ))}
             </ul>
           </Card>
@@ -120,15 +118,37 @@ async function HandoverLedgerContent({ searchParams }: { searchParams: PageProps
   );
 }
 
+/** Bir para biriminin toplamı ve alana göre özeti */
+function Toplam({ baslik, grup }: { baslik: string; grup: LedgerCurrency | null }) {
+  const { money } = paraBicimi(grup?.birim);
+  return (
+    <Card>
+      <CardHeader icon={<HandCoins />} title={baslik} description={grup ? `${grup.count} teslim · ${money(grup.total)}` : "Bu ay teslim yok"} />
+      {grup ? (
+        <ul className="flex flex-wrap gap-2 px-5 pb-5" aria-label="Alana göre">
+          {grup.byRecipient.map((r) => (
+            <li key={r.to ?? ""}>
+              <Badge tone={r.to ? "gray" : "amber"}>
+                {r.to ?? HANDOVER_TEXT.noRecipient}: {money(r.amount)}
+                {r.count > 1 ? ` (${r.count})` : ""}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Card>
+  );
+}
+
 /** Tek satır: telefonda iki satır (üstte gün, şube ve tutar; altta alan, kaydeden, tür) */
-function LedgerRow({ row, branch }: { row: HandoverRow; branch: string | null }) {
+function LedgerRow({ row, para, branch }: { row: HandoverRow; para: ParaBicimi; branch: string | null }) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-5 py-3 text-sm">
       <span className="min-w-0 font-medium text-ink">
         {dayMonthTR(row.date)}
         {branch ? <span className="font-normal text-ink-mute"> · {branch}</span> : null}
       </span>
-      <span className="font-semibold text-ink tabular">{money(row.amount)}</span>
+      <span className="font-semibold text-ink tabular">{para.money(row.amount)}</span>
       <span className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ink-mute">
         <span className={row.to ? "text-ink" : "text-warn"}>Kime: {row.to ?? "yazılmamış"}</span>
         <span>· Kaydeden: {row.by}</span>

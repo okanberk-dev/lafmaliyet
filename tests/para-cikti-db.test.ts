@@ -264,7 +264,7 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     assert.doesNotMatch(JSON.stringify(tuzla), KENYA_IZ);
   });
 
-  test("(e) zil: Nairobi seçiliyken kasa satırı şilinle, maliyet modelinin satırı ve kapalı ekrana (Onaylar) satır yok; Tümü'de istek satırı şilinle", async () => {
+  test("(e) zil: Nairobi seçiliyken kasa satırı şilinle, istek satırı şilinle; maliyet modelinin satırı ve kapalı ekrana satır yok; Tümü'de istek satırı yine şilinle", async () => {
     const { loadPanelNotifications } = await import("../src/server/actions/notifications");
     const { ekranParadaAcik } = await import("../src/lib/ekran-para");
     const { revisionDataOf } = await import("../src/lib/cash-report");
@@ -288,8 +288,8 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       const kasa = nairobi.find((r) => r.group === "kasa" && /Nairobi/.test(r.title));
       assert.ok(kasa, `kasa satırı yok: ${JSON.stringify(nairobi).slice(0, 400)}`);
       assert.match(duz(kasa.body), /açılış 7\.777 KES, önceki devir 785\.554 KES/);
-      // İstek satırı Onaylar'a gider: Onaylar yabancı şubede kapalı, satır süzgeçle düşer
-      assert.equal(istekSatiri(nairobi), undefined, "Onaylar kapalı");
+      // İstek satırı Onaylar'a gider: şubenin para biriminde
+      assert.match(duz(istekSatiri(nairobi)?.body ?? ""), /Sayılan nakit 785\.554 KES → 786\.554 KES/, JSON.stringify(nairobi).slice(0, 400));
       // Maliyet modeli Türk lirası: satırları (uyarılar, ay sonu, zam, okunamadı) Nairobi'de kurulmaz
       assert.deepEqual(nairobi.filter((r) => /^uyari-(\d{4}-\d{2}|zam|aysonu|model)-/.test(r.id)).map((r) => r.id), []);
       // Kapalı ekrana giden satır yok (Bugün'ün kuralı)

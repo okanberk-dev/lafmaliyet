@@ -176,7 +176,7 @@ Kenya kafesinin kasa menüsü bugün boş gelir. Mağazanın (perakende) kasa me
 Var olan şubenin ülkesi (para birimi ondan gelir) yalnız Yönetim konsolunda, asıl yönetici değiştirir ve şu durumlarda
 değişmez (`src/server/actions/branches.ts` `profilDegisimi`, ilk tutan ret döner, hiçbir şey yazılmaz): şube siteye bağlıysa (Tuzla ve Marina: "Siteye bağlı şubenin ülkesi ve iş türü
 değişmez"); kasa kullanımdaysa (geçiş günü ya da kasadan gelmiş gün); şubede para kaydı varsa (kasa raporu, gider, kira,
-maaş, fatura, tutarlı mal girişi, tutarlı ödeme hatırlatıcısı, 24 saatlik süresi dolmamış içe aktarma taslağı…; KP-8, P10c); perakende kataloğunda ürün ya da şubenin stok belgesi varsa; kasası kuruluysa
+maaş, fatura, tutarlı mal girişi, tutarlı ödeme hatırlatıcısı, 24 saatlik süresi dolmamış içe aktarma taslağı, karar bekleyen geç kasa raporu ya da kasadan çıkan ekleme isteği…; KP-8, P10c); perakende kataloğunda ürün ya da şubenin stok belgesi varsa; kasası kuruluysa
 (kasadan henüz gün gelmemiş olsa da; P9): "Şubede kurulu kasa var: ülke ve para birimi değişmez (önce kasayı serbest
 bırakın)". Kasa profili kurulumda uygular ve gerçek kullanımdan sonra ülke değişikliğini kendisi de reddeder; panelde
 ülke değişip kasada değişmeseydi günler para birimi uyuşmazlığıyla beklerdi. Kaydı ve kasası olmayan şubenin ülkesi
@@ -437,7 +437,7 @@ değilse boş. P8 ve P10 bir çıktıyı açarken yalnız kaydını `hazir` yapa
 | İşlem kartları | "Hangi şube" sorusu ana para birimindeki kasalarla; para dışı kart (vardiya) bütün şubeleri sorar. Ürün fiyatı kartının kasaları ve şube fiyatları ana para birimindeki şubelerin | Tutar taşıyan kart açılmaz (kapalı metin asistana döner, kart "₺" göstermez); yazımı P3 zaten reddeder. Vardiya ve Tükendi kartları açık |
 | Dışa aktarım ve muhasebe paketi | Ana para birimindeki şubelerin ve işletme geneli kayıtların (`paraBranchWhere`) | Ekranda bağlantı yerine kapalı metin: Genel bakış'ın "Dışa aktar"ı, Ayarlar › Yedek'in şube dosyası ve Muhasebe paketi'nin şube paketi kapıyı kendileri sorar (bağlantılar `download` taşır, tarayıcı ucun açıklamasını göstermez, başarısız bir indirme başlatır). Uç da reddeder: 409 ve düz metin açıklama, dosya yok (açıklamalı bir .xlsx başarılı indirme sanılırdı). "Bütün şubeler" bağlantısı açık. Muhasebe paketi perakende şubede ekranda zaten gizli (KP-10) |
 | Kasa raporu e-postası (P8a) | Değişmedi | Raporun şubesinin para biriminde gider (KES kuruşsuz; "₺" ve "TL" yok): elle rapor, yeniden gönderim ve deneme e-postası açık |
-| Zil (P8b-3) | Değişmedi; yabancı şubenin satırı (kasa isteği) satırın şubesinin para biriminde | Kasa satırları şubenin para biriminde; kapalı ekrana (Ödemeler, Faturalar, Onaylar, Komisyon …) giden satır ve maliyet modelinin satırları (uyarılar, ay sonu, zam) yok |
+| Zil (P8b-3) | Değişmedi; yabancı şubenin satırı (kasa isteği) satırın şubesinin para biriminde | Kasa satırları şubenin para biriminde; kasa isteğinin satırı da (0.136.0); kapalı ekrana (Ödemeler, Faturalar, Komisyon …) giden satır ve maliyet modelinin satırları (uyarılar, ay sonu, zam) yok |
 | Asistanın Bugün özeti, bekleyen işleri ve gün sonu (P8b-3) | Değişmedi | Açık: Bugün ve zil gibi süzülür, tutarlar şubenin para biriminde (gün sonu kaynağı "Tutarlar KES"); sesli asistan "5.260 Kenya şilini" okur |
 | Hazır ekranların okuma araçları (PN08) | Değişmedi | Açık, şubenin para biriminde: ay özeti (Genel bakış ve Gelir-gider'in rakamları; kâr kayıtlı giderlerle), kasa raporları, günlük satışlar, AsilPOS durumu; sesli asistanın gelir-gideri (mal maliyeti yok), kaçak raporu (yalnız miktar), zayi ve hatırlatıcıları (yalnız şubenin kendi kaydı). [PARA-BICIMI.md](PARA-BICIMI.md) |
 | Gün sonu e-postaları (P8b-3, P12) | Değişmedi | Günün şubesinin para biriminde (gün sonu, personelin, Pavo, fotoğraf). P12'den beri yabancı şubenin AsilPOS günü kabul edilir (`GUN_KABUL_PARA_BIRIMLERI` = şube açılabilen para birimleri): gün sonu e-postası gider, Pavo ve yazarkasa gelmediyse boşluk diye yazılmaz |
@@ -953,8 +953,8 @@ birindedir:
 | Sınıf | Anlamı | Para birimi Türk lirası olmayan şubede |
 | --- | --- | --- |
 | Parasız | Tutar göstermez ve yazmaz: Vardiya, Kontrol listeleri (düzenleme ve geçmiş dahil), Hatırlatıcılarım, Personel belgeleri, Tahmini stok, Kullanıcılar, Şubeler, Şube ayarları, Yardım, Hesabım | Açık |
-| Para | Tutar gösterir ya da yazar ve henüz şubenin para birimine geçmedi: geri kalan 34 ekran (Onaylar, Maaşlar, Ürünler, Şube karşılaştırma, Ayarlar…) | Kapalı |
-| Hazır | Şubenin para birimine geçti: Kasa raporu (P8a; kasanın şubesinin para biriminde, KES kuruşsuz), Bugün (P8; mağazada parasız, aşağıda), Genel bakış, Satışlar ve Gelir-gider (P10a; Türkiye'ye özgü kartlar düşer, aşağıda), Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme (P10b; yalnız şubenin kendi kayıtları, aşağıda) ve mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım ekranı (KP-24b: yöneticinin farkın değeri) | Açık |
+| Para | Tutar gösterir ya da yazar ve henüz şubenin para birimine geçmedi: geri kalan 32 ekran (Maaşlar, Ürünler, Şube karşılaştırma, Ayarlar…) | Kapalı |
+| Hazır | Şubenin para birimine geçti: Kasa raporu (P8a; kasanın şubesinin para biriminde, KES kuruşsuz), Onaylar ve Teslim defteri (0.136.0; kart ve satır kendi şubesinin para biriminde, para birimleri toplanmaz), Bugün (P8; mağazada parasız, aşağıda), Genel bakış, Satışlar ve Gelir-gider (P10a; Türkiye'ye özgü kartlar düşer, aşağıda), Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme (P10b; yalnız şubenin kendi kayıtları, aşağıda) ve mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım ekranı (KP-24b: yöneticinin farkın değeri) | Açık |
 
 - **Bugün mağaza (perakende) şubesinde parasız açılır** (KP-56, 14 Aralık 2026): Nairobi gibi para birimi Türk lirası
   olmayan mağazada Bugün kapalı değildir; para biçimleyen kart (Şubelerde dün / bugün, İçgörüler, kritik stok, Yaklaşan
@@ -995,8 +995,8 @@ birindedir:
   kalemler ve harcamalar, faturalar ve zayi ile ikramın malzeme maliyeti (Türk lirası reçete) çizilmez; başta not neyin
   neden düştüğünü söyler. Formda yalnız aynı para birimli şubeler seçilir, "İşletme geneli" yok. Tutar yazan eylem
   kaydın şubesine bakar (`ayniParaKaydi`): Tuzla ya da "Tümü" seçiliyken yabancı şubenin kaydına, yabancı şube
-  seçiliyken Türkiye şubesinin ya da işletme genelinin kaydına yazılmaz. Personelin zayi isteği o şubede gönderilmez
-  (Onaylar kapalı). Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu "para"da kaldı (lira ile şilin aynı tabloda
+  seçiliyken Türkiye şubesinin ya da işletme genelinin kaydına yazılmaz. Personelin zayi isteği Onaylar'a gider
+  (0.136.0). Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu "para"da kaldı (lira ile şilin aynı tabloda
   toplanamaz, ülkeye göre bordro yok; reçete maliyeti ve sayım P12). Kaçak raporu mağazada hazır (PN13): mağazanın
   sayımlarından, şubenin para biriminde. Ayrıntı [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
 - **Kafenin hazır ekranları Kasa raporu, Bugün, Genel bakış, Satışlar, Gelir-gider, Sabit giderler, Aylık harcamalar,
@@ -1028,16 +1028,15 @@ birindedir:
   başka para birimindeyse "Bu kayıt başka bir para biriminde tutuluyor…"). Gelir-gider'in elle hücresi ve kâr hedefi
   yabancı şubede kendi metinleriyle, ürüne bağlama ve ürün açma P7'nin metniyle reddedilir; elle hücre yabancı şubenin
   sabit giderine hiçbir kapsamda yazılmaz. Zayi ve geç zayi isteği P10b'den beri bu kapıdan geçmez: kayıt adetle
-  yazılır, personelin isteği yabancı şubede Onaylar kapalı olduğu için reddedilir.
+  yazılır, personelin isteği her şubede Onaylar'a gider (0.136.0).
 - **Faturanın şubesi Türk lirasıyla çalışan şubedir**: yabancı para birimli şube fatura penceresinin, toplu "Şube ata…"nın
   ve tedarikçi kartının "Faturaların şubesi" seçeneklerinde yoktur, eylem reddeder (`invoiceBranchError`). Eski kayıtta
   kalmış böyle bir kart varsayılanı ya da Paraşüt hesabının şubesi yok sayılır: yeni fatura şubesi seçilmemiş açılır
   (`tlFaturaSubesi`; elle girilen fatura ve eşitleme).
 - **Kasa raporu açıktır** (P8a, 0.85.0): rapor, sayım, kasadan çıkan ve banka POS toplamı kasanın şubesinin para
-  biriminde yazılır ve gösterilir; KES'te küsuratlı tutar reddedilir. Onaylar Türk lirasıyla kaldığı için kasa
-  istekleri (düzeltme, silme, geç rapor, kasadan çıkanın değişikliği, fotoğraf kaldırma) sunucuda "Bu şubenin para
-  biriminde düzeltme isteği henüz gönderilemiyor; yöneticiniz Kasa raporundan düzeltir." ile reddedilir, ekranda istek
-  düğmeleri yoktur. WhatsApp metni yalnız Türkiye şubesinde.
+  biriminde yazılır ve gösterilir; KES'te küsuratlı tutar reddedilir. Personelin kasa
+  istekleri (düzeltme, silme, geç rapor, kasadan çıkanın değişikliği, fotoğraf kaldırma, kapalı gün) Onaylar'a gider ve
+  orada aynı para biriminde karara bağlanır (0.136.0). WhatsApp metni yalnız Türkiye şubesinde.
 - **Şube ayarları** açıktır: para gösteren kartı yok. Kasa raporu alıcıları kartının "Deneme e-postası" örnek raporu
   kartın şubesinin para biriminde yazar.
 - **Tuzla, Marina ve "Tümü"de hiçbir şey değişmez**: para birimi boyutu yalnız tek şube seçiliyken ve o şubenin para

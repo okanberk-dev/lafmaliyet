@@ -25,7 +25,16 @@ değildir, davranış aynıdır: sınırlamayı sahip yapar (§5). Bilinçli tek
 seçilmiş bildirim adresi, yurt dışı şubesinin belgesini ve isteğini artık almaz. Birleşmeden önce uçta tam takım ve
 `next build` koşulur. Dalın eski göç numarasıyla (0148) kurulmuş bir yerel deneme veritabanı varsa silinip yeniden kurulur.
 
-Bu dilimin bıraktıkları (her biri ayrı iş):
+**Dalda, birleşmeyi bekliyor: `magaza-onaylar-teslim` (PR #606, 0.136.0, göç yok; M-P6).** Onaylar ve Teslim defteri her kartı ve satırı
+şubesinin para biriminde yazar, farklı para birimleri hiçbir yerde toplanmaz (Teslim defteri "Tümü"de para birimi başına ayrı
+toplam). Personelin kasa, kasadan çıkan, kapalı gün ve zayi istekleri yabancı şubede de gönderilir; mağazanın sabah
+e-postasına kendi "Onay bekleyenler"i eklendi. Kural `docs/ONAYLAR.md` ve `docs/PARA-BICIMI.md` › Dönüşen ekranlar; test
+`tests/onaylar-para-db.test.ts`. Kasa düzeltmesi ve geç rapor isteği mobil parayı (M-Pesa) da taşır; karar bekleyen tutarlı istek
+şubenin para birimini kilitler (`tests/kasa-mobil-istek-db.test.ts`, `tests/para-kaydi-kilidi-db.test.ts`). Bıraktığı: iki sayfanın ve isteklerin Türkçe metinlerinin mağazanın
+dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli). Tam takım PR'da geçti. Paraya dokunur: birleşmeden önce
+bağımsız inceleme.
+
+`yonetici-sube-kapsami` diliminin bıraktıkları (her biri ayrı iş):
 
 1. **Öncelikli, kasa deposu:** AsilPOS Uzaktan üyeliğinde üye başına şube seçimi (üyenin görebildiği kasalar).
 2. Panel asistanı, sesli asistan ve Claude bağlantısının şubelerle sınırlı yöneticiye açılması: araç katmanı kişinin
@@ -501,8 +510,8 @@ her biri sonradan değiştirilebilir):
     altınına eklenmedi (Türkiye altını yeniden üretilirdi); gün sızıntı taramasında ayrı testle taranır.
   - **PN09:** yabancı şubenin sabah ve haftalık özeti Türkiye özetine eklenmez, şubenin parasıyla ayrı e-posta olarak
     gider (sabah: yalnız o şubeye bağlı adreslere; haftalık: yöneticilere). Bölümler ekranların para sınıfını izler: bugün
-    sabahta kontrol listeleri ve personel belgeleri, haftalıkta kasa raporları ve kontrol listeleri. Ödemeler, Komisyon,
-    Onaylar ve Zam'ı "hazır" yapan dilim yabancı e-postayı da sınamalı. Türkiye e-postaları değişiklik öncesi özetlerle
+    sabahta kontrol listeleri, onay bekleyenler (0.136.0) ve personel belgeleri, haftalıkta kasa raporları ve kontrol listeleri. Ödemeler, Komisyon,
+    Zam'ı "hazır" yapan dilim yabancı e-postayı da sınamalı. Türkiye e-postaları değişiklik öncesi özetlerle
     (sha256) sabit. Bağımsız incelemeden sonra: (1) firmaya giden e-posta yabancı şubenin para dışı kalemlerini (personel
     belgesi, dünkü kontrol listesi; tutar yok) PN09'dan önceki gibi taşımaya devam eder. Kapsamı Türk lirası kasalarına
     daraltmak, Kenya'nın verisi olduğu gün Türkiye çıktısını değiştirirdi ("Tuzla ve Marina bayt bayt aynı"); belge
@@ -773,8 +782,8 @@ için Kenya mağazasında Şube ayarları › Özellikler'de "Mobil para (M-Pesa
 
 **P8'in bıraktıkları (16 Aralık'ta dağıtıldı):** otomatik kasa notu, açılış notu ve düzeltme metninin para birimi P12'de
 kapandı. Fotoğraf okuma istemi, sesli okunuşta para adları ve iki fark sözcüğü yardımcısı PN-K'de; haftalık özetin kasa
-geçmişi PN09'da; kasa farkı toleransı sahipte (§0 "Kapsam kararları"). Onaylar yabancı şubede "para" sınıfında kalır (P8'in
-kararı: onaya giden istekler orada kapalı, yönetici Kasa raporundan düzeltir).
+geçmişi PN09'da; kasa farkı toleransı sahipte (§0 "Kapsam kararları"). Onaylar ve Teslim defteri 0.136.0'da
+şubenin para birimine geçti (M-P6): personelin istekleri yabancı şubede de gönderilir.
 
 **Kenya P9 (açılış kapısına KES):** dal `p9-kes-acilis`, okanberk-dev/lafmaliyet#487, sürüm **0.89.0**, göç yok; 15 Ara
 14:24'te birleşti. Yeni şube sihirbazında Kenya seçilir: şube Kenya şiliniyle açılır, dil İngilizce, perakendede
@@ -821,7 +830,7 @@ ve stok) "para"da kaldı. **Sabit giderler:** şubenin kendi kalemleri ve yatır
 işletme geneli kalemler ve "KDV hariç" ibareleri düşer, formda ev sahibi türü, resmi kira, KDV ve stopaj sorulmaz.
 **Aylık harcamalar:** şubenin kendi harcamaları; fatura kartları, cari borç ve işletme geneli düşer. **Zayi & ikram**
 (kafede): kayıtlar adetle, AsilPOS satırlarının menü değeri şilinle; malzeme maliyeti (Türk lirası reçete) düşer, personelin
-geç kayıt ve silme isteği gönderilmez (Onaylar Kenya'da kapalı). **Kayıp önleme:** kasa farkı, kör sayım, iptal, ikram ve
+geç kayıt ve silme isteği 0.136.0'dan beri Onaylar'a gider. **Kayıp önleme:** kasa farkı, kör sayım, iptal, ikram ve
 indirim şilinle; zayi ve ikram maliyeti düşer. Eylem kapısı `ayniParaKaydi` (`src/server/para.ts`): kaydın şubesinin para
 birimi seçimin para birimiyle aynı olmalı (Türkiye ya da "Tümü" seçiliyken Kenya kaydına lira, Kenya seçiliyken Türkiye ya
 da işletme geneli kayda şilin yazılmaz). Türkiye'ye özgü gider alanları Kenya kaydında reddedilir. Gelir-gider elle hücresi
@@ -937,7 +946,7 @@ bağlanmayan adları listeler ve testle sabit; metin kasanın işi, o şubede Ba
 metni küsuratı söylemiyor (yanıtta ayrı neden kodu yok); elle "AsilPOS'tan doldur" mobil parayı doldurmuyor; Nairobi'nin
 Kasa raporu alıcıları boşsa gün sonu e-postası "bütün şubeler" alıcılarına (KES ile) gider: birleştirmeden önce
 `switchDay` ile birlikte Nairobi'nin alıcıları kurulmalı; fotoğraf okuma istemi Türk lirası varsayar (`photo-read/read.ts`; Kenya'da fotoğraf
-istenmez); Onaylar "para" sınıfında; haftalık özetin kasa geçmişi (`digest.ts`), ana sayfa görevleri, kıyas kartı ve
+istenmez); haftalık özetin kasa geçmişi (`digest.ts`), ana sayfa görevleri, kıyas kartı ve
 yönetici raporu Türk lirası; zam bildirimi; sesli okunuşta yalnız "Kenya şilini"; iki fark sözcüğü yardımcısının
 birleştirilmesi; kasa farkı toleransı 1 ana birim (sözleşme §9 "1 TL" SHA'lı, iki depo birlikte değişmeli); kart komisyonu,
 KP-50, ay sonu tahmini, kâr hedefi, başabaş; asistanın "Tümü"deki AsilPOS kartı ilk kasayı okur
@@ -1556,8 +1565,8 @@ durum verir, menü, palet ve alt menü mağaza öğesi göstermez. **Bugün:** m
 mağazada" kartı (şubenin dilinde): süren sayım, taslak mal kabul, yetkiliye onay bekleyen sayım ve tamamlanmayı bekleyen stok
 çıkışı, vardiya; yalnız sayı ve bağlantı (veri katmanının `magazaGunu`'su). Yabancı para birimli mağazada Bugün açılır, para
 kartları çizilmez, işlerde yalnız parasız ekrana gidenler kalır (ekran-para kaydında Bugün `perakende: "parasiz"`, tipi verilmeyen
-çağrıda kapalı). **Alt menü** mağazada Sayım'la başlar (TRY: müdür "…, Bugün, Onaylar", personel "…, Bugün, Kasa"; KES ikisi
-"Sayım, Ürün bul, Mal kabul, Bugün, Kontrol"; yönetici asistanla da beş hücre: son yedek düşer). Kafenin ekranları, menüsü,
+çağrıda kapalı). **Alt menü** mağazada Sayım'la başlar (TRY: müdür "…, Bugün, Onaylar", personel "…, Bugün, Kasa"; KES'te
+ikisi de aynı, 0.136.0); yönetici asistanla da beş hücre: son yedek düşer). Kafenin ekranları, menüsü,
 Bugün'ü ve Kullanıcılar & roller ekranı aynı. Testler: `tests/magaza-yetkileri.test.ts` (saf, her hücre ve belge tablosu),
 `tests/magaza-gunu.test.ts` (kart), `tests/ekran-para.test.ts` (Bugün'ün mağaza sınıfı), `tests/magaza-yetkileri-db.test.ts`
 (25 senaryo: beş kişi, her eylem satırı veri katmanında, sayfa kapıları ve Bugün kartı oturumla, kayıt kuralları, şubesiz

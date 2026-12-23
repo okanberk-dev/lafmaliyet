@@ -22,7 +22,6 @@ import {
   YABANCI_GIDER_ALANI,
   YABANCI_ISLETME_GENELI,
   YABANCI_SABIT_HUCRESI,
-  YABANCI_ZAYI_ISTEGI,
   yabanciKayitNotu,
   type YabanciKayitEkrani,
 } from "../src/lib/yabanci-rapor";
@@ -69,7 +68,7 @@ test("notlar: yer şubenin ülkesi, para biriminin adı; ₺ ya da TL yazılmaz"
   }
   // Bilinmeyen para birimi kodu: kodun kendisi
   assert.match(yabanciKayitNotu("harcamalar", "Bu şubede", "XYZ").text, /XYZ ile/);
-  for (const m of [BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI, YABANCI_GIDER_ALANI, YABANCI_ZAYI_ISTEGI, YABANCI_SABIT_HUCRESI]) {
+  for (const m of [BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI, YABANCI_GIDER_ALANI, YABANCI_SABIT_HUCRESI]) {
     assert.doesNotMatch(m, TL_IZI, m);
     assert.ok(m.endsWith("."), `${m}: cümle`);
   }

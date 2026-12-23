@@ -67,7 +67,7 @@ export function loadYalnizSubeExtras(today: string, subeId: string): Promise<Dig
 
 /**
  * Yabancı para birimli şubenin özetinin ek kutuları (PN09): yalnız o şubenin kapsamıyla ve yalnız ekranı o para biriminde
- * açık kaynaklar (bugün kontrol listeleri ve personel belgeleri; komisyon ve onaylar kapalı). Okuması önizleme gibi
+ * açık kaynaklar (kontrol listeleri, onay bekleyenler ve personel belgeleri; komisyon kapalı). Okuması önizleme gibi
  * (şube gruplarıyla aynı: branchGroupExtras). Günlük anahtarları şube ekli (yabanciGunlukAnahtari, PN09-eksik): firmaya
  * giden e-posta aynı belgeyi ya da listeyi ekli olmayan anahtarla bildirir, biri düşerse öbürü yinelemez
  */
@@ -79,7 +79,7 @@ export function loadForeignDigestExtras(today: string, sube: OzetSubesi): Promis
 /**
  * Ek kutulardan, verilen şubelerin kendi kayıtları çıkarılınca haber kalıyor mu (PN09-eksik): yabancı para birimli kasanın
  * belgesi ya da kontrol listesi o şubenin kendi e-postasıyla gider, Türk lirası şubelerinin haberi sayılmaz. Kaydın şubesini
- * bilmeyen kutu (komisyon, onay bekleyenler) olduğu gibi sayılır. Şube verilmezse `news`in kendisi
+ * bilmeyen kutu (komisyon) olduğu gibi sayılır. Şube verilmezse `news`in kendisi
  */
 export function extrasNewsWithout(r: DigestExtrasResult, branchIds: ReadonlySet<string>): boolean {
   if (!branchIds.size || !r.news) return r.news;

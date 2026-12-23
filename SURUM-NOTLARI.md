@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.136.0 (22 Aralık 2026)
+
+- Onaylar mağazada ve yurt dışı şubesinde açıldı, tutarlar şubenin kendi parasıyla yazıyor. Kasa düzeltmesi, silme, geç rapor, kasadan çıkan, kapalı gün ve zayi isteği artık orada da gönderilebiliyor; önceden "henüz gönderilemiyor" deniyordu.
+- Personelin kasa düzeltmesi ve geç raporu M-Pesa tutarını da taşıyor: kartta görünüyor, onaylayınca rapora yazılıyor. Geç rapor formunda ve "Düzeltip onayla"da da M-Pesa alanı var.
+- Teslim defteri de şubenin parasıyla. "Tümü" seçiliyken lira ile şilin toplanmıyor: her para biriminin kendi toplam kartı var. Kafelerin defteri aynı görünüyor.
+- Mağaza seçiliyken Onaylar'da kafelerin reçete, fiyat ve karaoke bölümleri çizilmiyor; bekleyen istek yoksa sayfa bunu mağazanın dilinde söylüyor.
+- Telefonda mağaza müdürünün alt menüsüne Kasa'nın yerine Onaylar geldi (Kasa menüde duruyor). Mağazanın sabah e-postası bekleyen kendi isteklerini de sayıyor.
+
 ## 0.134.0 (22 Aralık 2026)
 
 - Kasa raporu'nda şubenin açılışından önceki günler artık "Rapor girilmedi" diye görünmüyor ve "Rapor girilen gün" sayısına katılmıyor. Kasası AsilPOS'a sonradan geçen mağazada günler geçiş gününden başlıyor. Personelin "Girilmemiş günler"i, Bugün, zil, sabah e-postası, ay bilgisi ve asistan da aynı güne bakıyor. Daha önce girilmiş raporlar ve gün sonu gelmiş günler listede kalıyor.
