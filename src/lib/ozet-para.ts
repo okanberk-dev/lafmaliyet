@@ -15,7 +15,9 @@
  */
 
 import { anaParaSubesi, type BranchRow } from "./branches";
+import type { Dil } from "./dil";
 import { ekranParadaAcik } from "./ekran-para";
+import { odemelerHata } from "./odemeler-hata-metin";
 import { HOLDS_HREF } from "./price-hold";
 import type { SubeTipi } from "./sube-tipi";
 import type { WeeklySource } from "./weekly/core";
@@ -82,11 +84,12 @@ export function epostasizKalemler<T>(kalemler: readonly T[], yabanciKasalar: rea
 }
 
 /** Hiçbir sabah özetine girmeyen ödeme kalemlerinin notu (Günlük işler ve önizleme); kalem yoksa null */
-export function epostasizNotu(liste: readonly { sube: Pick<BranchRow, "name" | "currency">; sayi: number }[]): string | null {
+export function epostasizNotu(liste: readonly { sube: Pick<BranchRow, "name" | "currency">; sayi: number }[], dil: Dil = "tr"): string | null {
   if (!liste.length) return null;
+  const m = odemelerHata(dil);
   const sayi = liste.reduce((a, x) => a + x.sayi, 0);
-  const subeler = liste.map((x) => `${x.sube.name} (${x.sube.currency ?? "bilinmeyen para birimi"})`).join(", ");
-  return `${sayi} ödeme kalemi hiçbir e-postaya girmiyor: şubesi başka para birimiyle çalışıyor (${subeler}), Ödemeler orada kapalı, Türk lirası özetine de katılmaz`;
+  const subeler = liste.map((x) => `${x.sube.name} (${x.sube.currency ?? m.bilinmeyenPara})`).join(", ");
+  return m.epostasiz(sayi, subeler);
 }
 
 /** Yabancı şubenin sabah özetinde kartın üstündeki kapsam notu (Türk lirası şubesinin `branchDigestNote`'u yerine) */

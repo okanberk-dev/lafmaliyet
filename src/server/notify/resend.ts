@@ -1,5 +1,7 @@
 import "server-only";
 
+import { odemelerHata } from "@/lib/odemeler-hata-metin";
+
 import { postEmail, type EmailMessage, type SendOptions, type SendResult } from "./resend-http";
 
 export { resendErrorText, sendFailureText, type EmailAttachment, type EmailMessage, type SendOptions, type SendResult } from "./resend-http";
@@ -9,7 +11,7 @@ export { resendErrorText, sendFailureText, type EmailAttachment, type EmailMessa
  * bkz. laffogato deposu docs/EMAIL-RESEND.md). Ortam: RESEND_API_KEY (zorunlu), EMAIL_FROM (isteğe bağlı).
  * Gönderen sırası: paneldeki ayar → EMAIL_FROM → varsayılan.
  */
-export const DEFAULT_FROM = "L'Affogato Panel <bildirim@laffogato.net>";
+export const DEFAULT_FROM = "L'Affogato Panel <bildirim@laffogato.net>"; // dil-sabit: gönderen adı veridir
 
 /** Anahtar Vercel'e küçük harfle de girilmiş olabilir (resend_api_key); ikisi de kabul edilir */
 function resendApiKey(): string | undefined {
@@ -36,6 +38,6 @@ export function resolveFrom(panelFrom?: string | null): string {
  */
 export async function sendEmail(msg: EmailMessage, opts?: SendOptions): Promise<SendResult> {
   const key = resendApiKey();
-  if (!key) return { ok: false, error: "RESEND_API_KEY tanımlı değil; e-posta gönderilemiyor." };
+  if (!key) return { ok: false, error: odemelerHata.tr.anahtarYokGonderilemiyor };
   return postEmail(key, msg, opts);
 }

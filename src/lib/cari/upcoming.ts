@@ -18,7 +18,9 @@ import {
   type UpcomingHint,
   type UpcomingItem,
 } from "../reminders";
+import type { Dil } from "../dil";
 import { dateTR, type ParaBicimi } from "../format";
+import { odemelerOrtakMetin } from "../odemeler-ortak-metin";
 import { netCredit, type NetItem } from "./account";
 import { coveredByAllocations, EPS, openBalance, type BalanceInvoice } from "./balance";
 import { linkTolerance, type KasaLine } from "./match";
@@ -64,6 +66,8 @@ export function upcomingWithCari(
     horizonDays?: number;
     invoiceDaysBefore?: number;
     invoiceTermDays?: number;
+    /** Ayrıntı satırının dili ("Fatura …", "vade tahmini"); verilmezse Türkçe */
+    dil?: Dil;
   } = {},
 ): UpcomingCari {
   const horizonDays = opts.horizonDays ?? 45;
@@ -80,14 +84,14 @@ export function upcomingWithCari(
     // Takip öncesi kısım ve panelde sayılanlar tamamen karşılıyorsa (kalan 0) kalem yok; ödendi işareti yeniden
     // dengelemede yazılır (Genel bakış'ın açık fatura kuralıyla aynı)
     if (coveredByAllocations({ ...inv, unpaid: true })) continue;
-    const item = invoiceItem(inv, today, invoiceDaysBefore, invoiceTermDays);
+    const item = invoiceItem(inv, today, invoiceDaysBefore, invoiceTermDays, opts.dil);
     if (inv.cardId !== null && inv.cardId !== undefined)
       item.supplierId = inv.cardId;
     dates.set(item.ref, inv.date);
     payables.push(item);
   }
   for (const d of input.debts ?? []) {
-    const item = cariItem(d, today, invoiceDaysBefore, invoiceTermDays);
+    const item = cariItem(d, today, invoiceDaysBefore, invoiceTermDays, opts.dil);
     item.supplierId = d.cardId;
     const href = input.hrefOf?.(d.cardId);
     if (href) item.href = href;
@@ -176,16 +180,18 @@ export function cariHints(
   invoices: readonly (Omit<BalanceInvoice, "unpaid"> & { id: number; date: string; cardId: number | null })[],
   debts: readonly { id: number; date: string; cardId: number; remaining: number; dismissedCashOutIds?: readonly number[] }[],
   para: ParaBicimi,
+  dil: Dil = "tr",
 ): Map<string, { quiet?: "link" | "kasa"; hint: UpcomingHint }> {
+  const m = odemelerOrtakMetin(dil);
   const out = new Map<string, { quiet?: "link" | "kasa"; hint: UpcomingHint }>();
   if (!index.strong.length && !index.kasaPending.length) return out;
   for (const c of index.strong) {
     const href = index.hrefOf(c.cardId);
     if (!href || out.has(`invoice:${c.invoiceId}`)) continue;
-    const what = c.debts.map((d) => `${dateTR(d.date).slice(0, 5)} · ${d.description?.trim() || "alım"}`);
+    const what = c.debts.map((d) => `${dateTR(d.date).slice(0, 5)} · ${d.description?.trim() || m.alim}`);
     out.set(`invoice:${c.invoiceId}`, {
       quiet: "link",
-      hint: { kind: "link", text: `Faturasız alımın faturası olabilir${what.length ? ` (${what.join(", ")})` : ""}`, href: `${href}?bagla=${c.invoiceId}`, invoiceId: c.invoiceId, debtIds: c.debtIds },
+      hint: { kind: "link", text: m.faturasiOlabilir(what.join(", ")), href: `${href}?bagla=${c.invoiceId}`, invoiceId: c.invoiceId, debtIds: c.debtIds },
     });
   }
   if (!index.kasaPending.length) return out;
@@ -221,7 +227,7 @@ export function cariHints(
       ...(own ? { quiet: "kasa" as const } : {}),
       hint: {
         kind: "kasa",
-        text: `Kasadan ödenmiş olabilir: ${dateTR(line.date).slice(0, 5)} ${line.kind === "teslim" ? "Teslim" : "Alışveriş"} · ${line.store ?? ""} ${para.tl(line.amount, 2)}`,
+        text: m.kasadanOdenmis(dateTR(line.date).slice(0, 5), line.kind === "teslim", line.store ?? "", para.tl(line.amount, 2)),
         href: `${href}?kasa=${line.id}`,
         cashOutId: line.id,
       },

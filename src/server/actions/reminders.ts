@@ -9,7 +9,11 @@ import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { epostasizKalemler, epostasizNotu } from "@/lib/ozet-para";
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
 import { kapsaminMarkasi } from "@/lib/eposta-marka";
-import { dateTR, monthLabel, tl, type ParaBicimi } from "@/lib/format";
+import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { kararHata } from "@/lib/karar-hata-metin";
+import { odemelerHata } from "@/lib/odemeler-hata-metin";
+import { dateTR, tl, type ParaBicimi } from "@/lib/format";
 import {
   addDays,
   advancePast,
@@ -39,6 +43,7 @@ import { reminderUnchanged } from "@/lib/recent-paid";
 import { unreachable } from "@/lib/unreachable";
 import { KAPSAM_METINLERI, kapsamliMi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
+import { istekDili } from "@/server/dil";
 import { deleteRecentPayment, NeedsPastConfirm } from "@/server/cari/entries";
 import { undoConversion, type ConvertSnapshot } from "@/server/cari/kasa";
 import { dropAllocations } from "@/server/cari/settle";
@@ -83,10 +88,10 @@ const reminderSchema = z.object({
   id: z.number().int().positive().nullable(),
   title: zText("Başlık", 120),
   kind: z.enum(["odeme", "vergi", "kira", "maas", "fatura", "diger"]),
-  amount: z.number({ message: "Tutar sayı olmalı" }).finite("Tutar sayı olmalı").min(0, "Tutar negatif olamaz").nullable(),
+  amount: z.number({ message: zMetin(odemelerHata, (m) => m.tutarSayi) }).finite(zMetin(odemelerHata, (m) => m.tutarSayi)).min(0, zMetin(odemelerHata, (m) => m.tutarEksi)).nullable(),
   dueDate: zDate,
   repeat: z.enum(["none", "weekly", "monthly", "quarterly", "yearly"]),
-  remindDaysBefore: z.number().int().min(0, "Gün negatif olamaz").max(60, "En fazla 60 gün"),
+  remindDaysBefore: z.number().int().min(0, zMetin(odemelerHata, (m) => m.gunEksi)).max(60, zMetin(odemelerHata, (m) => m.enFazla60)),
   note: zOptText(500),
   active: z.boolean(),
   /** Ayın son günü seçiliyse tekrarlar her ayın son gününe kayar (SGK gibi); verilmezse eski davranış */
@@ -108,7 +113,7 @@ const reminderSchema = z.object({
 async function reminderBranch(branchId: string | null, keep?: string | null): Promise<string | null> {
   if (!branchId) return null;
   const b = (await listBranches()).find((x) => x.id === branchId && x.kind === "fiziksel" && (x.active || x.id === keep));
-  if (!b) throw new UserError("Şube bulunamadı ya da pasif (sayfayı yenileyin)");
+  if (!b) throw new UserError(dilli(kararHata, (m) => m.subeYokYaDaPasif));
   return b.id;
 }
 
@@ -132,7 +137,7 @@ export async function saveReminder(input: z.input<typeof reminderSchema>) {
     const fresh = eom ? endOfMonthAnchor(data.dueDate) : data.dueDate;
     if (id) {
       const [prev] = await db.select().from(s.reminders).where(eq(s.reminders.id, id)).limit(1);
-      if (!prev) throw new UserError("Hatırlatıcı bulunamadı");
+      if (!prev) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiYok));
       // Tarih elle değişirse tekrarların günü de yeni tarihe bağlanır
       let anchorDate = prev.dueDate !== data.dueDate ? fresh : prev.anchorDate;
       // Aynı tarihte "ayın son günü" açıldı ya da kapandı
@@ -189,7 +194,7 @@ export async function setReminderActive(id: number, active: boolean) {
     const db = getDb();
     await kapsamKayitlariKapisi(db, s.reminders, [rid], me);
     const [r] = await db.select().from(s.reminders).where(eq(s.reminders.id, rid)).limit(1);
-    if (!r) throw new UserError("Hatırlatıcı bulunamadı");
+    if (!r) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiYok));
     // Yeniden açılan tekrarlı hatırlatıcı geçmişte kalmasın: bugünden sonraki ilk döneme alınır
     const today = todayTR();
     const dueDate = on && r.repeat !== "none" && r.dueDate < today ? (advancePast(r.dueDate, r.repeat as ReminderRepeat, r.anchorDate, addDaysBack(today)) ?? r.dueDate) : r.dueDate;
@@ -224,7 +229,7 @@ export async function markReminderDone(id: number, through?: string) {
     const db = getDb();
     await kapsamKayitlariKapisi(db, s.reminders, [rid], me);
     const [r] = await db.select().from(s.reminders).where(eq(s.reminders.id, rid)).limit(1);
-    if (!r) throw new UserError("Hatırlatıcı bulunamadı");
+    if (!r) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiYok));
     // Ödemeler'in kaydetmesiyle aynı kapı (saveReminder): seçili şubede ve kaydın şubesinde para birimi kapalıysa ret. Metin
     // kaydın şubesinin parasıyla (kapıdan geçen şube bugün hep Türk lirası: metin aynı)
     const para = await reminderPara(r.branchId);
@@ -314,12 +319,12 @@ export async function restoreReminder(id: number, prev: z.input<typeof snapshotS
     const rid = zId.parse(id);
     const snap = snapshotSchema.parse(prev);
     const extra = removeId === undefined || removeId === null ? null : zId.parse(removeId);
-    if (extra === rid) throw new UserError("Geçersiz geri alma");
+    if (extra === rid) throw new UserError(dilli(kararHata, (m) => m.gecersizGeriAlma));
     const db = getDb();
     await kapsamKayitlariKapisi(db, s.reminders, [rid, extra], me);
     // Ödendi'nin kapısı: geri yazılan kayıt (ve ertelemenin açtığı kopya) yabancı para birimli şubenin olamaz
     const rows = await db.select({ id: s.reminders.id, branchId: s.reminders.branchId }).from(s.reminders).where(inArray(s.reminders.id, extra ? [rid, extra] : [rid]));
-    if (!rows.some((x) => x.id === rid)) throw new UserError("Hatırlatıcı bulunamadı");
+    if (!rows.some((x) => x.id === rid)) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiYok));
     await paraAcikOlmali(REMINDERS_HREF);
     for (const b of new Set(rows.flatMap((x) => (x.branchId ? [x.branchId] : [])))) await paraAcikOlmali(REMINDERS_HREF, b);
     const title = await db.transaction(async (tx) => {
@@ -336,7 +341,7 @@ export async function restoreReminder(id: number, prev: z.input<typeof snapshotS
         })
         .where(eq(s.reminders.id, rid))
         .returning({ title: s.reminders.title, branchId: s.reminders.branchId });
-      if (!r) throw new UserError("Hatırlatıcı bulunamadı");
+      if (!r) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiYok));
       // Geri gelen tutar şubenin para kaydı olur: şube satırı kilitli (K-05); kaydın şubesi yukarıdaki kapıdan geçti (Türk lirası)
       if (snap.amount !== undefined) await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, r.branchId);
       if (extra) await tx.delete(s.reminders).where(eq(s.reminders.id, extra));
@@ -368,7 +373,7 @@ export async function undoRecentPaid(kind: "invoice" | "reminder" | "cari", id: 
     // Hata dönen durumlarda da liste yenilenir: geri alınamayan satır ekranda kalmasın (liveRecentPaid gizler)
     if (!entry) {
       refresh();
-      throw new UserError("Bu ödeme artık listede yok (geri alınmış ya da 30 günü geçmiş olabilir)");
+      throw new UserError(dilli(kararHata, (m) => m.odemeListedeYok));
     }
     const db = getDb();
     switch (k) {
@@ -385,7 +390,7 @@ export async function undoRecentPaid(kind: "invoice" | "reminder" | "cari", id: 
         await forgetPaid("invoice", [rid]);
         if (!row) {
           refresh();
-          throw new UserError("Fatura bulunamadı (silinmiş olabilir)");
+          throw new UserError(dilli(kararHata, (m) => m.faturaSilinmis));
         }
         await logActivity(me, "Fatura ödenmedi işaretlendi", `${row.supplier} ${tl(row.payable, 2)} · son ödenenlerden geri alındı`);
         break;
@@ -395,14 +400,14 @@ export async function undoRecentPaid(kind: "invoice" | "reminder" | "cari", id: 
         if (!cur) {
           await forgetPaid("reminder", [rid]);
           refresh();
-          throw new UserError("Hatırlatıcı bulunamadı (silinmiş olabilir)");
+          throw new UserError(dilli(kararHata, (m) => m.hatirlaticiSilinmis));
         }
         // Ödendi ve Geri al'ın kapısı burada da: yabancı para birimli şubenin kaydına Türk lirası tutarı geri yazılmaz
         await reminderPara(cur.branchId);
         const prev = entry.prev;
         if (!prev || !reminderUnchanged(entry, cur)) {
           refresh();
-          throw new UserError("Hatırlatıcı ödendikten sonra değişti (yeniden ödendi, ertelendi ya da düzenlendi); tarihini düzenleyerek düzeltin");
+          throw new UserError(dilli(kararHata, (m) => m.hatirlaticiOdendiktenSonra));
         }
         // Ödendi'de silinen KDV tutarı geri yazılır; ödendikten sonra yeni yazılmış tutar ezilmez
         const amount = prev.amount === null || (typeof prev.amount === "number" && Number.isFinite(prev.amount) && prev.amount >= 0) ? prev.amount : undefined;
@@ -424,7 +429,7 @@ export async function undoRecentPaid(kind: "invoice" | "reminder" | "cari", id: 
         });
         if (!done) {
           refresh();
-          throw new UserError("Hatırlatıcı bu arada değişti; sayfa yenilendi, yeniden deneyin");
+          throw new UserError(dilli(kararHata, (m) => m.hatirlaticiBuArada));
         }
         await forgetPaid("reminder", [rid]);
         await logActivity(me, "Hatırlatıcı geri alındı", `${cur.title} · ${dateTR(prev.dueDate)} · son ödenenlerden`);
@@ -458,7 +463,7 @@ export async function undoRecentPaid(kind: "invoice" | "reminder" | "cari", id: 
         await forgetPaid("cari", [rid]);
         if (!r) {
           refresh();
-          throw new UserError("Ödeme bulunamadı (silinmiş olabilir)");
+          throw new UserError(dilli(kararHata, (m) => m.odemeSilinmis));
         }
         const e = r.snapshot.entry;
         const after = [r.reopened ? `${r.reopened} fatura ödenmemişe döndü` : "", r.kept ? `${r.kept} fatura başka biçimde ödendi işaretli, bırakıldı` : ""].filter(Boolean).join("; ");
@@ -492,13 +497,13 @@ export async function postponeReminder(id: number, by: "week" | "month") {
     const db = getDb();
     await kapsamKayitlariKapisi(db, s.reminders, [rid], me);
     const [r] = await db.select().from(s.reminders).where(eq(s.reminders.id, rid)).limit(1);
-    if (!r) throw new UserError("Hatırlatıcı bulunamadı");
-    if (!r.active) throw new UserError("Kapalı hatırlatıcı ertelenemez");
+    if (!r) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiYok));
+    if (!r.active) throw new UserError(dilli(kararHata, (m) => m.kapaliErtelenmez));
     // Gecikmiş dönem bugünden ertelenir; tekrar edenin yeni tarihi sıradaki dönemin üstüne binemez
     const repeat = r.repeat as ReminderRepeat;
     const { target, next, conflict } = postponePlan({ dueDate: r.dueDate, repeat, anchorDate: r.anchorDate }, step, todayTR());
     if (conflict && next) {
-      throw new UserError(`Sıradaki dönem ${dateTR(next)} tarihinde; ${step === "month" ? "1 ay" : "1 hafta"} ertelemek aynı ödemeyi iki kez gösterirdi. Daha kısa erteleyin ya da tarihi düzenleyin.`);
+      throw new UserError(dilli(kararHata, (m) => m.siradakiDoneme(dateTR(next), step)));
     }
     const prev = snapshot(r);
     let createdId: number | null = null;
@@ -556,8 +561,8 @@ export async function postponeInvoice(id: number, by: "week" | "month") {
       .from(s.invoices)
       .where(eq(s.invoices.id, iid))
       .limit(1);
-    if (!inv) throw new UserError("Fatura bulunamadı");
-    if (!inv.unpaid) throw new UserError("Bu fatura ödenmiş görünüyor");
+    if (!inv) throw new UserError(dilli(kararHata, (m) => m.faturaYok));
+    if (!inv.unpaid) throw new UserError(dilli(kararHata, (m) => m.faturaOdenmisGorunuyor));
     const [settings, termDays] = await Promise.all([loadNotifySettings(), loadTermDays()]);
     const current = inv.dueDate ?? addDays(inv.date, termDays(inv.supplier, inv.supplierTaxNumber) ?? settings.invoiceTermDays);
     // Gecikmiş vade bugünden ertelenir (eski vadeden sayılsa yine geçmişte kalırdı)
@@ -590,13 +595,13 @@ export async function addFixedExpenseReminder(fixedExpenseId: number, firstDate:
     const db = getDb();
     await kapsamKayitlariKapisi(db, s.fixedExpenses, [zId.parse(fixedExpenseId)], me);
     const [f] = await db.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, zId.parse(fixedExpenseId))).limit(1);
-    if (!f) throw new UserError("Sabit gider bulunamadı");
+    if (!f) throw new UserError(dilli(odemelerHata, (m) => m.sabitGiderYok));
     // Ödemeler Türk lirasıyla çalışır (para birimine bağlı, işletme geneli ekran): yabancı para birimli şubenin kalemi
     // (P10b'den beri Sabit giderler'de yazılır) hatırlatıcı olmaz. Arayüz o kalemi aday göstermez; bu, elle kurulmuş isteğe
     if (f.branchId) await paraAcikOlmali("/panel/hatirlaticilar", f.branchId);
     // Biten gider: hatırlatıcı bitişten sonra başlamaz (yoksa nakit planı bitmiş gideri her ay öderdi; E-62)
     if (f.endMonth && dueDate.slice(0, 7) > f.endMonth) {
-      throw new UserError(`${f.name} ${monthLabel(f.endMonth)} ayında bitiyor; ilk ödeme en geç ${monthLabel(f.endMonth)} içinde olmalı`);
+      throw new UserError(ikiDilde((d) => odemelerHata(d).giderBitiyor(f.name, ortakBicim(d).monthLabel(f.endMonth!))));
     }
     const versions = await db
       .select({ fromMonth: s.fixedExpenseVersions.fromMonth, period: s.fixedExpenseVersions.period, amount: s.fixedExpenseVersions.amount })
@@ -607,7 +612,7 @@ export async function addFixedExpenseReminder(fixedExpenseId: number, firstDate:
     // Stopajlı kalemde stopaj düşülür: bankadan çıkan net (stopajı muhasebeci muhtasarla öder); yurt dışı hizmette KDV
     // yok
     const at = fixedReminderAt(paidFixedRatesOf(f, Number(dueDate.slice(0, 4))), versions, dueDate.slice(0, 7));
-    if (at.period === "gunluk") throw new UserError("Günlük giderler için hatırlatıcı oluşturulmaz");
+    if (at.period === "gunluk") throw new UserError(dilli(odemelerHata, (m) => m.gunlukGider));
     const repeat = at.period === "yillik" ? "yearly" : at.period === "haftalik" ? "weekly" : "monthly";
     const kind = f.section === "kira" ? "kira" : f.section === "personel" ? "maas" : "odeme";
     await db.insert(s.reminders).values({
@@ -629,7 +634,7 @@ export async function addFixedExpenseReminder(fixedExpenseId: number, firstDate:
 }
 
 // ---------------------------------------------------------------- Bildirim adresleri ve ayarlar
-const emailSchema = z.string().trim().toLowerCase().email("Geçerli bir e-posta girin");
+const emailSchema = z.string().trim().toLowerCase().email(zMetin(odemelerHata, (m) => m.ePostaGirin));
 
 /**
  * Adresin hesabı bu şubelerin e-postasını almıyorsa (personel, müdür, pasif; şubelerle sınırlı yöneticinin şubeleri değilse)
@@ -640,7 +645,7 @@ async function refuseBlocked(email: string, branchIds: readonly string[]) {
   // yönetici-kapsamı: tam-kutuk e-postanın grubu bütün kasalardan kurulur; ad gösterilmez
   const hedef = adresHedefi(branchIds, await listBranchesTam());
   const reason = (await blockedAccounts(getDb(), [email], hedef)).get(emailKey(email));
-  if (reason) throw new UserError(kapsamliKisiOf() ? adresReddi(email) : recipientRefusal("digest", { email, reason }));
+  if (reason) throw new UserError(ikiDilde((d) => (kapsamliKisiOf() ? adresReddi(email, d) : recipientRefusal("digest", { email, reason }, d))));
 }
 
 /**
@@ -668,7 +673,7 @@ async function yeniAdresSubeleri(email: string, me: CurrentUser): Promise<string
   if (!kisi) return [];
   // yönetici-kapsamı: tam-kutuk yalnız adresin kasaları seçilir; ad gösterilmez
   const ids = tillBranches(await listBranchesTam()).filter((b) => kisi.subeKapsami!.includes(b.id)).map((b) => b.id);
-  if (!ids.length) throw new UserError(`${email} için e-posta gidecek açık bir şube yok.`);
+  if (!ids.length) throw new UserError(dilli(odemelerHata, (m) => m.acikSubeYok(email)));
   return ids;
 }
 
@@ -687,7 +692,7 @@ export async function addRecipient(email: string, name: string | null) {
     const [dup] = await db.select({ id: s.notificationRecipients.id, branchIds: s.notificationRecipients.branchIds }).from(s.notificationRecipients).where(eq(s.notificationRecipients.email, e)).limit(1);
     if (dup) {
       const gorur = dup.branchIds.length > 0 ? dup.branchIds.every((b) => yoneticiSubeyiGorur(me, b)) : !kapsamliMi(me);
-      throw new UserError(gorur ? `${e} zaten listede` : adresReddi(e));
+      throw new UserError(ikiDilde((d) => (gorur ? odemelerHata(d).zatenListede(e) : adresReddi(e, d))));
     }
     const branchIds = await yeniAdresSubeleri(e, me);
     // Sabah e-postasında ödemeler, fatura tutarları ve maliyet var: personel hesabının adresi alıcı olamaz, pasif hesaba
@@ -730,18 +735,18 @@ export async function setRecipientBranches(id: number, branchIds: string[]) {
     const rid = zId.parse(id);
     const wanted = [...new Set(z.array(z.string().max(BRANCH_ID_MAX)).max(20).parse(branchIds))];
     const onceki = await adresKapisi(rid, me);
-    if (!onceki) throw new UserError("Adres bulunamadı (sayfayı yenileyin)");
+    if (!onceki) throw new UserError(dilli(odemelerHata, (m) => m.adresYok));
     if (!wanted.length) genelYazimKapisi(me);
     for (const b of wanted) kapsamYazimKapisi(b, me);
     const tills = tillBranches(await listBranches());
     const unknown = wanted.find((b) => !tills.some((t) => t.id === b));
-    if (unknown) throw new UserError("Şube bulunamadı ya da kapalı (sayfayı yenileyin)");
+    if (unknown) throw new UserError(dilli(odemelerHata, (m) => m.subeKapali));
     const hepsi = !kapsamliMi(me) && !yabanciKasalar(tills).length && tills.every((t) => wanted.includes(t.id));
     const ids = hepsi ? [] : tills.filter((t) => wanted.includes(t.id)).map((t) => t.id);
     // Şubelerle sınırlı yöneticinin adresi yalnız onun şubelerine bağlanır (firmaya giden e-posta ona hiç gitmez)
     if ((await sinirliAdresler(getDb(), [onceki.email])).size) await refuseBlocked(onceki.email, ids);
     const [r] = await getDb().update(s.notificationRecipients).set({ branchIds: ids, branchOnly: yalnizSubeYazari(me) }).where(eq(s.notificationRecipients.id, rid)).returning({ email: s.notificationRecipients.email });
-    if (!r) throw new UserError("Adres bulunamadı (sayfayı yenileyin)");
+    if (!r) throw new UserError(dilli(odemelerHata, (m) => m.adresYok));
     const names = ids.map((b) => tills.find((t) => t.id === b)?.name ?? b);
     await logActivity(me, "Bildirim adresinin şubesi", `${r.email} · ${names.length ? names.join(", ") : "Bütün şubeler"}`);
     refresh();
@@ -769,9 +774,9 @@ const notifySchema = z.object({
     .max(160)
     .nullable()
     .transform((v) => (v ? v : null))
-    .refine((v) => v === null || /^(?:[^<>]+<\s*)?[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+\s*>?$/.test(v), "Gönderen biçimi: Ad <ad@laffogato.net>"),
-  invoiceDaysBefore: z.number().int("Tam gün girin").min(0, "Gün negatif olamaz").max(30, "En fazla 30 gün önce"),
-  invoiceTermDays: z.number().int("Tam gün girin").min(0, "Gün negatif olamaz").max(120, "Vade en fazla 120 gün"),
+    .refine((v) => v === null || /^(?:[^<>]+<\s*)?[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+\s*>?$/.test(v), zMetin(odemelerHata, (m) => m.gonderenBicimi)),
+  invoiceDaysBefore: z.number().int(zMetin(odemelerHata, (m) => m.tamGun)).min(0, zMetin(odemelerHata, (m) => m.gunEksi)).max(30, zMetin(odemelerHata, (m) => m.enFazla30)),
+  invoiceTermDays: z.number().int(zMetin(odemelerHata, (m) => m.tamGun)).min(0, zMetin(odemelerHata, (m) => m.gunEksi)).max(120, zMetin(odemelerHata, (m) => m.vade120)),
 });
 
 export async function saveNotificationSettings(input: z.input<typeof notifySchema>) {
@@ -790,7 +795,7 @@ export async function sendTestNotification() {
     await requireAdmin();
     const r = await sendTestEmail();
     if (!r.ok) throw new UserError(r.error);
-    return { recipients: r.recipients, skipped: r.skipped };
+    return { recipients: r.recipients, skipped: r.skipped && cozHata(r.skipped, await istekDili()) };
   });
 }
 
@@ -814,7 +819,7 @@ export async function previewDigest() {
     const secili = branches.find((b) => b.id === scope);
     if (secili && !anaParaSubesi(secili)) {
       const kasa = yabanciKasalar(branches).find((b) => b.id === scope);
-      if (!kasa) throw new UserError(`${secili.name} için sabah özeti yok: özet kasası olan şubeye gider.`);
+      if (!kasa) throw new UserError(dilli(odemelerHata, (m) => m.sabahOzetiYok(secili.name)));
       // şube-ayrımı: eposta.firma
       return withBranchScope(ALL_BRANCHES, () => foreignDigestPreview(kasa));
     }
@@ -949,7 +954,7 @@ async function epostasizPreviewNote<T extends { key: string }>(due: readonly T[]
         )
     ).map((r) => r.key),
   );
-  return epostasizNotu(epostasizKalemler(adaylar.filter((d) => !sent.has(d.key)), foreignTills, branchOf));
+  return epostasizNotu(epostasizKalemler(adaylar.filter((d) => !sent.has(d.key)), foreignTills, branchOf), await istekDili());
 }
 
 /** Yabancı şubenin önizlemesinde haber yokken örnek kutu (ödeme satırı yerine: Ödemeler o şubede kapalı) */
@@ -1009,9 +1014,9 @@ export async function runDigestNow() {
     // Bir alıcı grubu düştü: gidenler gitti; yeniden gönderim yalnız düşen gruba yeni iletidir (gidenlere aynı içerik gitmez)
     if (r.status === "sent" && r.partialError) {
       refresh();
-      throw new UserError(`Bazı adreslere gidemedi (${r.partialError}). Yeniden gönderebilirsiniz; giden adreslere ikinci kez gitmez.`);
+      throw new UserError(ikiDilde((d) => odemelerHata(d).baziAdresler(cozHata(r.partialError!, d))));
     }
     refresh();
-    return r;
+    return r.status === "skipped" ? { ...r, reason: cozHata(r.reason, await istekDili()) } : r;
   });
 }

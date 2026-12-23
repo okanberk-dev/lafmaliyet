@@ -27,7 +27,9 @@ import {
   type WeeklyRunResult,
   type WeeklySettings,
 } from "@/lib/weekly/core";
+import { odemelerHata } from "@/lib/odemeler-hata-metin";
 import { yabanciKasalar, type BranchRow } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
 import { haftalikGecmisAnahtari, haftalikKayitAnahtari } from "@/lib/ozet-para";
 import { epostaMarkasi, markaliGonderen } from "@/lib/eposta-marka";
 import { addDays } from "@/lib/reminders";
@@ -55,7 +57,7 @@ import { buildForeignWeekly, buildWeekly } from "./collect";
  */
 
 /** Hiçbir kaynak okunamadığında önizleme ve örneğin iletisi */
-export const WEEKLY_ALL_FAILED_TEXT = "Özet hazırlanamadı: hiçbir bilgi okunamadı. Biraz sonra yeniden deneyin.";
+export const WEEKLY_ALL_FAILED_TEXT = odemelerHata.tr.ozetHazirlanamadi;
 
 /** Ayar; yoksa ya da bozuksa açık */
 export async function loadWeeklySettings(): Promise<WeeklySettings> {
@@ -301,7 +303,7 @@ export async function sendWeeklySampleTo(me: CurrentUser, now: Date): Promise<{ 
 }
 
 /** Ödemeler › E-posta bildirimleri › Haftalık özet satırı: açık mı, kime gider, bu haftanın durumu */
-export async function loadWeeklyPanel(now: Date): Promise<{ enabled: boolean; recipients: string[]; status: string; onStatus: string }> {
+export async function loadWeeklyPanel(now: Date, dil: Dil = "tr"): Promise<{ enabled: boolean; recipients: string[]; status: string; onStatus: string }> {
   const week = weekInfo(businessDate(now));
   const db = getDb();
   const [settings, recipients, row, [lastOk], history, runs] = await Promise.all([
@@ -339,8 +341,8 @@ export async function loadWeeklyPanel(now: Date): Promise<{ enabled: boolean; re
   return {
     enabled: settings.enabled,
     recipients: recipients.map((r) => r.name),
-    status: weeklyStatusText({ ...input, enabled: settings.enabled }),
+    status: weeklyStatusText({ ...input, enabled: settings.enabled }, dil),
     // Anahtar açılırken gösterilen satır (sunucunun yanıtından önce): açıkken aynı kural
-    onStatus: weeklyStatusText({ ...input, enabled: true }),
+    onStatus: weeklyStatusText({ ...input, enabled: true }, dil),
   };
 }

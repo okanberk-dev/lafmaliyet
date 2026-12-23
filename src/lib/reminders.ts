@@ -8,21 +8,25 @@ import type { CostMode } from "./cari/account";
 import { openBalance } from "./cari/balance";
 import { fixedVatRate } from "./constants";
 import type { Dil } from "./dil";
+import { bicim } from "./dil/bicim";
 import { tarihEN } from "./dil/tarih";
-import { money, monthLabel } from "./format";
 import { odemeKartiMetin } from "./odeme-karti-metin";
+import { odemelerOrtakMetin } from "./odemeler-ortak-metin";
 import type { SirketTipi } from "./vergi/sirket";
 
 export type ReminderKind = "odeme" | "vergi" | "kira" | "maas" | "fatura" | "diger";
 export type ReminderRepeat = "none" | "weekly" | "monthly" | "quarterly" | "yearly";
 
+/** Adların Türkçesi; ekran kişinin dilindekini aynı anahtarla `odemelerOrtakMetin(dil)`den alır */
+const ORTAK = odemelerOrtakMetin.tr;
+
 export const REMINDER_KINDS: { value: ReminderKind; label: string }[] = [
-  { value: "odeme", label: "Ödeme" },
-  { value: "vergi", label: "Vergi / SGK" },
-  { value: "kira", label: "Kira" },
-  { value: "maas", label: "Maaş" },
-  { value: "fatura", label: "Fatura" },
-  { value: "diger", label: "Diğer" },
+  { value: "odeme", label: ORTAK.tur.odeme },
+  { value: "vergi", label: ORTAK.tur.vergi },
+  { value: "kira", label: ORTAK.tur.kira },
+  { value: "maas", label: ORTAK.tur.maas },
+  { value: "fatura", label: ORTAK.tur.fatura },
+  { value: "diger", label: ORTAK.tur.diger },
 ];
 
 /**
@@ -35,17 +39,17 @@ export type MuhtasarRolu = "muhtasar" | "kira_stopaji" | "degil";
 
 /** Düzenleme penceresinin seçenekleri (sırasıyla) */
 export const MUHTASAR_ROLLERI: { value: MuhtasarRolu; label: string }[] = [
-  { value: "muhtasar", label: "Muhtasar" },
-  { value: "kira_stopaji", label: "Kira stopajı" },
-  { value: "degil", label: "Hiçbiri" },
+  { value: "muhtasar", label: ORTAK.rol.muhtasar },
+  { value: "kira_stopaji", label: ORTAK.rol.kira_stopaji },
+  { value: "degil", label: ORTAK.rol.degil },
 ];
 
 export const REMINDER_REPEATS: { value: ReminderRepeat; label: string }[] = [
-  { value: "none", label: "Bir kez" },
-  { value: "weekly", label: "Her hafta" },
-  { value: "monthly", label: "Her ay" },
-  { value: "quarterly", label: "Üç ayda bir" },
-  { value: "yearly", label: "Her yıl" },
+  { value: "none", label: ORTAK.tekrar.none },
+  { value: "weekly", label: ORTAK.tekrar.weekly },
+  { value: "monthly", label: ORTAK.tekrar.monthly },
+  { value: "quarterly", label: ORTAK.tekrar.quarterly },
+  { value: "yearly", label: ORTAK.tekrar.yearly },
 ];
 
 export interface ReminderRow {
@@ -256,7 +260,8 @@ export const byDueThenTitle = (a: UpcomingItem, b: UpcomingItem) => a.dueDate.lo
  * Ödenmemiş faturanın ödeme satırı; vadesizse fatura tarihinden sonraki tahmini vade: tedarikçinin kartındaki vade
  * günü (`termDays`), yoksa `invoiceTermDays`
  */
-export function invoiceItem(inv: UnpaidInvoiceRow, today: string, invoiceDaysBefore: number, invoiceTermDays: number): UpcomingItem {
+export function invoiceItem(inv: UnpaidInvoiceRow, today: string, invoiceDaysBefore: number, invoiceTermDays: number, dil: Dil = "tr"): UpcomingItem {
+  const m = odemelerOrtakMetin(dil);
   const term = inv.termDays ?? invoiceTermDays;
   const due = inv.dueDate ?? addDays(inv.date, term);
   const daysLeft = daysBetween(today, due);
@@ -266,7 +271,7 @@ export function invoiceItem(inv: UnpaidInvoiceRow, today: string, invoiceDaysBef
     sourceId: inv.id,
     kind: "fatura",
     title: inv.supplier,
-    detail: [inv.invoiceNo ? `Fatura ${inv.invoiceNo}` : "Ödenmemiş fatura", inv.dueDate ? null : `vade tahmini (${term} gün)`].filter(Boolean).join(" · "),
+    detail: [inv.invoiceNo ? m.faturaNo(inv.invoiceNo) : m.odenmemisFatura, inv.dueDate ? null : m.vadeTahmini(term)].filter(Boolean).join(" · "),
     // Kalan borç: Tedarikçiler'le aynı kural (ödenmemiş fatura listesi; cari takipte panelde sayılan düşülür)
     amount: openBalance({ ...inv, unpaid: true }),
     dueDate: due,
@@ -278,9 +283,10 @@ export function invoiceItem(inv: UnpaidInvoiceRow, today: string, invoiceDaysBef
 }
 
 /** Faturasız borcun ayrıntı etiketi: "Faturasız alım · süt", "Fatura bekleniyor · süt", "Eski borç" */
-export function cariDetailLabel(d: Pick<CariDebtRow, "costMode" | "description">): string {
+export function cariDetailLabel(d: Pick<CariDebtRow, "costMode" | "description">, dil: Dil = "tr"): string {
+  const m = odemelerOrtakMetin(dil);
   const what = d.description?.trim();
-  const head = d.costMode === "fatura" ? "Fatura bekleniyor" : d.costMode === "devir" ? "Eski borç" : "Faturasız alım";
+  const head = d.costMode === "fatura" ? m.faturaBekleniyor : d.costMode === "devir" ? m.eskiBorc : m.faturasizAlim;
   return what ? `${head} · ${what}` : head;
 }
 
@@ -288,7 +294,7 @@ export function cariDetailLabel(d: Pick<CariDebtRow, "costMode" | "description">
  * Faturasız borcun (cari kayıt) ödeme satırı: faturanınki gibi; vadesizse alım gününden kartın vade günü, yoksa
  * `invoiceTermDays` sonra. Tutar borcun kalanı (sayılan ödemeler düşülmüş)
  */
-export function cariItem(d: CariDebtRow, today: string, invoiceDaysBefore: number, invoiceTermDays: number): UpcomingItem {
+export function cariItem(d: CariDebtRow, today: string, invoiceDaysBefore: number, invoiceTermDays: number, dil: Dil = "tr"): UpcomingItem {
   const term = d.termDays ?? invoiceTermDays;
   const due = d.dueDate ?? addDays(d.date, term);
   const daysLeft = daysBetween(today, due);
@@ -298,7 +304,7 @@ export function cariItem(d: CariDebtRow, today: string, invoiceDaysBefore: numbe
     sourceId: d.id,
     kind: "odeme",
     title: d.supplier,
-    detail: [cariDetailLabel(d), d.dueDate ? null : `vade tahmini (${term} gün)`].filter(Boolean).join(" · "),
+    detail: [cariDetailLabel(d, dil), d.dueDate ? null : odemelerOrtakMetin(dil).vadeTahmini(term)].filter(Boolean).join(" · "),
     amount: d.remaining,
     dueDate: due,
     daysLeft,
@@ -370,15 +376,17 @@ export function digestSummary({
   holds?: number;
   /** Haber olan ek kutuların konu parçaları, parçası olmayanın adı (komisyon, kontrol; src/server/notify/digest-extras.ts) */
   boxes?: string[];
-}): string {
+}, dil: Dil = "tr"): string {
+  const m = odemelerOrtakMetin(dil).ozet;
   return [
-    count ? `${count} hatırlatma` : "",
-    invoices ? `${invoices} yeni fatura` : "",
-    holds ? `${holds} fiyat onayı` : "",
-    ...boxes,
-    prices ? `${prices} zam` : "",
-    syncError ? "Paraşüt eşitleme hatası" : "",
-    system ? `${system} sistem uyarısı` : "",
+    count ? m.hatirlatma(count) : "",
+    invoices ? m.yeniFatura(invoices) : "",
+    holds ? m.fiyatOnayi(holds) : "",
+    // Kutuların parçaları e-postanın konusundandır (Türkçe); İngilizce özette sayısı
+    ...(dil === "en" && boxes.length ? [m.digerBolumler(boxes.length)] : boxes),
+    prices ? m.zam(prices) : "",
+    syncError ? m.esitleme : "",
+    system ? m.sistem(system) : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -456,7 +464,7 @@ export type ReminderPreset = (typeof REMINDER_PRESETS)[number];
 export const TAX_LINK_PRESETS: readonly (ReminderPreset & { label: string })[] = [
   {
     key: "kdv2",
-    label: "KDV-2",
+    label: ORTAK.sablon.kdv2,
     title: "KDV-2 beyannamesi ve ödemesi",
     kind: "vergi",
     repeat: "monthly",
@@ -466,7 +474,7 @@ export const TAX_LINK_PRESETS: readonly (ReminderPreset & { label: string })[] =
   },
   {
     key: "gelir1",
-    label: "Gelir vergisi 1. taksit",
+    label: ORTAK.sablon.gelir1,
     title: "Yıllık gelir vergisi beyanı ve 1. taksit",
     kind: "vergi",
     repeat: "yearly",
@@ -477,7 +485,7 @@ export const TAX_LINK_PRESETS: readonly (ReminderPreset & { label: string })[] =
   },
   {
     key: "gelir2",
-    label: "Gelir vergisi 2. taksit",
+    label: ORTAK.sablon.gelir2,
     title: "Yıllık gelir vergisi 2. taksit",
     kind: "vergi",
     repeat: "yearly",
@@ -510,23 +518,21 @@ export function presetCardKeys(tip: SirketTipi | null): string[] {
   return out;
 }
 
-const linkLabel = (key: string) => TAX_LINK_PRESETS.find((p) => p.key === key)?.label ?? key;
-
 /** Şablon kartının adı ve rengi (anahtar: presetCardKeys); gelir vergisi kartları bağlantı şablonunun adını kullanır */
 export const PRESET_CARD_META: Readonly<Record<string, { label: string; category: ReminderCategory }>> = {
-  kdv: { label: "KDV", category: "vergi" },
-  muhtasar: { label: "Muhtasar", category: "vergi" },
-  sgk: { label: "SGK", category: "sgk" },
-  gecici: { label: "Geçici vergi", category: "vergi" },
-  gelir1: { label: linkLabel("gelir1"), category: "vergi" },
-  gelir2: { label: linkLabel("gelir2"), category: "vergi" },
-  maas: { label: "Maaş", category: "maas" },
-  kira: { label: "Kira", category: "kira" },
-  abonelik: { label: "Abonelik", category: "abonelik" },
-  kv: { label: "Kurumlar vergisi", category: "vergi" },
-  ctv1: { label: "ÇTV 1. taksit", category: "vergi" },
-  ctv2: { label: "ÇTV 2. taksit", category: "vergi" },
-  ilan: { label: "İlan-reklam", category: "vergi" },
+  kdv: { label: ORTAK.sablon.kdv, category: "vergi" },
+  muhtasar: { label: ORTAK.sablon.muhtasar, category: "vergi" },
+  sgk: { label: ORTAK.sablon.sgk, category: "sgk" },
+  gecici: { label: ORTAK.sablon.gecici, category: "vergi" },
+  gelir1: { label: ORTAK.sablon.gelir1, category: "vergi" },
+  gelir2: { label: ORTAK.sablon.gelir2, category: "vergi" },
+  maas: { label: ORTAK.sablon.maas, category: "maas" },
+  kira: { label: ORTAK.sablon.kira, category: "kira" },
+  abonelik: { label: ORTAK.sablon.abonelik, category: "abonelik" },
+  kv: { label: ORTAK.sablon.kv, category: "vergi" },
+  ctv1: { label: ORTAK.sablon.ctv1, category: "vergi" },
+  ctv2: { label: ORTAK.sablon.ctv2, category: "vergi" },
+  ilan: { label: ORTAK.sablon.ilan, category: "vergi" },
 };
 
 /** Tekrar eden hatırlatıcıyı, tarihi verilen günü geçene kadar ilerletir (ödendi / yeniden etkinleştirme) */
@@ -613,7 +619,7 @@ export function postponedFrom(note: string | null): string | null {
 }
 
 /** "Sabit giderlerden ekle"nin hatırlatıcıya yazdığı not: Ödemeler'de kaynağı, nakit planında bordro olmadığını gösterir */
-export const FIXED_REMINDER_NOTE = "Sabit giderlerden";
+export const FIXED_REMINDER_NOTE = ORTAK.sabitGiderlerden;
 
 /**
  * "Sabit giderlerden ekle"nin hatırlatıcıya yazdığı dönem ve tutar: ilk ödeme ayında geçerli sürümden (o aydan
@@ -720,23 +726,22 @@ export function fixedReminderFollow(
   return next !== null && Math.abs(next - r.amount) <= 1 ? { kind: "same", ...later } : { kind: "update", amount: next, ...later };
 }
 
-const FIXED_PERIOD_LABEL: Record<FixedPeriod, string> = { aylik: "aylık", haftalik: "haftalık", yillik: "yıllık", gunluk: "günlük" };
-
 /** "Sabit giderlerden ekle" listesindeki satır: seçilen ilk ödeme ayında hatırlatıcıya yazılacak olan (eylemle aynı) */
-export function fixedReminderText(...args: Parameters<typeof fixedReminderAt>): string {
-  const at = fixedReminderAt(...args);
-  const period = FIXED_PERIOD_LABEL[at.period];
-  const withheld = args[0].withholdingRate ?? 0;
-  const vat = (at.vatRate > 0 ? ` (%${Math.round(at.vatRate * 100)} KDV dahil)` : "") + (withheld > 0 ? ` (stopaj %${Math.round(withheld * 100)} düşüldü, muhtasarda)` : "");
-  const [, versions, month] = args;
+export function fixedReminderText(f: Parameters<typeof fixedReminderAt>[0], versions: Parameters<typeof fixedReminderAt>[1], month: string, dil: Dil = "tr"): string {
+  const m = odemelerOrtakMetin(dil);
+  const { money, monthLabel } = bicim(dil);
+  const at = fixedReminderAt(f, versions, month);
+  const period = m.donem[at.period];
+  const withheld = f.withholdingRate ?? 0;
+  const vat = (at.vatRate > 0 ? m.kdvDahil(Math.round(at.vatRate * 100)) : "") + (withheld > 0 ? m.stopajDusuldu(Math.round(withheld * 100)) : "");
   const periodFrom = versions
     .filter((v) => v.fromMonth > month && v.period !== at.period)
     .map((v) => v.fromMonth)
     .sort()[0];
   if (at.amount === null && at.gross > 0 && periodFrom)
-    return `${money(at.gross)}${vat} · ${period} · ${monthLabel(periodFrom)} itibarıyla dönemi değişiyor: tutar yazılmaz, nakit planı Giderler'deki tutarı izler`;
-  if (at.amount === null) return `Tutar yazılmaz · ${period}`;
-  if (at.changesFrom) return `${money(at.amount)}${vat} · ${period} · ${monthLabel(at.changesFrom)} itibarıyla değişiyor: hatırlatıcı yeni tutarı izler`;
+    return `${money(at.gross)}${vat} · ${period} · ${m.donemiDegisiyor(monthLabel(periodFrom))}`;
+  if (at.amount === null) return `${m.tutarYazilmaz} · ${period}`;
+  if (at.changesFrom) return `${money(at.amount)}${vat} · ${period} · ${m.tutariDegisiyor(monthLabel(at.changesFrom))}`;
   return `${money(at.amount)}${vat} · ${period}`;
 }
 
@@ -845,23 +850,18 @@ export function muhtasarRoluLog(prev: MuhtasarRolu | null, next: MuhtasarRolu | 
   return ` · muhtasar rolü: ${MUHTASAR_ROLLERI.find((x) => x.value === next)!.label}`;
 }
 
-const MUHTASAR_ROLU_ANLAMI: Record<MuhtasarRolu, string> = {
-  muhtasar: "Muhtasarın tamamı: muhasebecinin tahakkuk fişindeki toplam, kira stopajı dahil.",
-  kira_stopaji: "Muhtasarın içindeki kira stopajı: aynı ay tutarlı muhtasar da varsa nakit planı onu muhtasardan düşer.",
-  degil: "Muhtasar sayılmaz.",
-};
-
 /**
  * Düzenleme penceresinin "Muhtasar" seçimi: sorulur mu (vergi türünde; başlıktan muhtasar ya da stopaj bulunan, seçimi
  * olan ya da pencerede seçilen hatırlatıcıda), hangi değer gösterilir (seçim; yoksa başlıktan bulunan, `suggested`) ve
  * altındaki açıklama. `rolu` pencerenin seçimi (açılışta kayıttaki), `saved` kayıttaki seçim
  */
-export function muhtasarRoluShown(i: { kind: ReminderKind; rolu: MuhtasarRolu | null; guess: MuhtasarRolu | null; saved: MuhtasarRolu | null }) {
+export function muhtasarRoluShown(i: { kind: ReminderKind; rolu: MuhtasarRolu | null; guess: MuhtasarRolu | null; saved: MuhtasarRolu | null }, dil: Dil = "tr") {
+  const m = odemelerOrtakMetin(dil);
   const value = i.rolu ?? i.guess;
   const text =
     value === null
-      ? "Başlıktan: muhtasarla ödenen başka bir stopaj (toplam ya da kira stopajı değil). Seçmezseniz böyle sayılır."
-      : `${i.rolu ? "Seçildi; başlık değişse de kalır." : "Başlıktan bulundu; seçerseniz saklanır."} ${MUHTASAR_ROLU_ANLAMI[value]}`;
+      ? m.rolBaslikBaska
+      : `${i.rolu ? m.rolSecildi : m.rolBasliktan} ${m.rolAnlami[value]}`;
   return {
     asked: i.kind === "vergi" || i.guess !== "degil" || i.rolu !== null || i.saved !== null,
     value,
@@ -944,11 +944,11 @@ export function isLocalTaxReminder(r: Pick<ReminderRow, "title">): "ctv" | "ilan
 export type TimelineGroup = "overdue" | "today" | "week" | "month" | "later";
 
 export const TIMELINE_GROUPS: { key: TimelineGroup; label: string }[] = [
-  { key: "overdue", label: "Gecikti" },
-  { key: "today", label: "Bugün" },
-  { key: "week", label: "Bu hafta" },
-  { key: "month", label: "Bu ay" },
-  { key: "later", label: "Daha sonra" },
+  { key: "overdue", label: ORTAK.grup.overdue },
+  { key: "today", label: ORTAK.grup.today },
+  { key: "week", label: ORTAK.grup.week },
+  { key: "month", label: ORTAK.grup.month },
+  { key: "later", label: ORTAK.grup.later },
 ];
 
 /** Haftanın pazar günü (Türkiye'de hafta pazartesi başlar) */
@@ -1098,10 +1098,27 @@ export function dayLocative(day: number): string {
   return `${day}'${s}${/[ıu]$/.test(s) ? "nda" : "nde"}`;
 }
 
+/** `repeatLabel`in İngilizcesi: "Monthly on day 28", "Last day of every month", "Every Tuesday" (`day` null = ay sonu) */
+function repeatLabelEN(repeat: ReminderRepeat, dueDate: string, day: number | null): string | null {
+  switch (repeat) {
+    case "none":
+      return null;
+    case "weekly":
+      return `Every ${tarihEN.uzunGun(dueDate).split(" ")[0]}`;
+    case "monthly":
+      return day === null ? "Last day of every month" : `Monthly on day ${day}`;
+    case "quarterly":
+      return day === null ? "Every three months · month end" : `Every three months · day ${day}`;
+    case "yearly":
+      return `Every year on ${Number(dueDate.slice(8, 10))} ${tarihEN.ay(dueDate)}`;
+  }
+}
+
 /** Tekrar rozeti: "Her ay 28'inde", "Her ayın son günü", "Her hafta Salı", "Üç ayda bir · 17'sinde", "Her yıl 17 Şubat" */
-export function repeatLabel(repeat: ReminderRepeat, dueDate: string, anchorDate?: string | null): string | null {
+export function repeatLabel(repeat: ReminderRepeat, dueDate: string, anchorDate?: string | null, dil: Dil = "tr"): string | null {
   const anchorDay = Number((anchorDate ?? "").slice(8, 10)) || Number(dueDate.slice(8, 10));
   const endOfMonth = anchorDay >= 31;
+  if (dil === "en") return repeatLabelEN(repeat, dueDate, endOfMonth ? null : anchorDay);
   switch (repeat) {
     case "none":
       return null;

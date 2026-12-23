@@ -59,7 +59,7 @@ async function DilliSayfa({ searchParams }: PageProps<"/panel/raporlar/iscilik">
         <>
           {/* Rol henüz bilinmiyor: ekranı müdür de açar. İskelet müdürün başlığıdır (sekme yok, kişisel ücretsiz
               açıklama); yöneticinin sekmeleri ve açıklaması içerik gelince çizilir */}
-          <ReportHeader path={PATH} title={soz.iscilikCiro} description={soz.personelinAylikUcretlerininCiroya} more={soz.tamZamanlininAylikMaliyeti} actions={<MonthPickerSkeleton dil={dil} />} role="manager" dil={dil} />
+          <ReportHeader path={PATH} title={soz.iscilikCiro} description={soz.personelinAylikUcretlerininCiroya} more={soz.tamZamanlininAylikMaliyeti} actions={<MonthPickerSkeleton />} role="manager" dil={dil} />
           <PageSkeleton rows={12} />
         </>
       }
@@ -109,7 +109,7 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
     return (
       <>
         <ReportHeader path={PATH} title={soz.iscilikCiro} description={description} more={more} actions={actions} role={me.role} tip={tip} dil={dil} />
-        <BranchViewChip area="karsilastirma" className="mb-4" />
+        <BranchViewChip area="karsilastirma" className="mb-4" dil={dil} />
         <EmptyState icon={<Users />} {...(await compareEmpty(dil))} />
       </>
     );
@@ -121,7 +121,7 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
       <p className="-mt-2 mb-4 text-xs text-pretty text-ink-mute" role="note">
         {soz.yontem(cozHata(data.wages ? LABOR_METHOD : LABOR_METHOD_NO_WAGES, dil))}
       </p>
-      <BranchViewChip area="karsilastirma" className="mb-4" />
+      <BranchViewChip area="karsilastirma" className="mb-4" dil={dil} />
       {data.missing.length ? (
         <Notice
           tone="warn"

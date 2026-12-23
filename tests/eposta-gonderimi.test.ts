@@ -232,5 +232,5 @@ test("gerçek ağla (varsayılan): fetch'e AbortSignal verilir; sendEmail anahta
   assert.doesNotMatch(http, /^import "server-only"|process\.env/m);
   const resend = read("src/server/notify/resend.ts");
   assert.ok(resend.startsWith('import "server-only";'));
-  assert.match(resend, /export async function sendEmail\(msg: EmailMessage, opts\?: SendOptions\): Promise<SendResult> \{\s*const key = resendApiKey\(\);\s*if \(!key\) return \{ ok: false, error: "RESEND_API_KEY tanımlı değil; e-posta gönderilemiyor\." \};\s*return postEmail\(key, msg, opts\);/);
+  assert.match(resend, /export async function sendEmail\(msg: EmailMessage, opts\?: SendOptions\): Promise<SendResult> \{\s*const key = resendApiKey\(\);\s*if \(!key\) return \{ ok: false, error: odemelerHata\.tr\.anahtarYokGonderilemiyor \};\s*return postEmail\(key, msg, opts\);/);
 });

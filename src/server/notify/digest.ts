@@ -13,6 +13,10 @@ import { pendingCashOutSummary } from "@/lib/cash-outs";
 import { allDroppedSentence, ANA_GRUP_ADI, ANA_GRUP_NOTU, digestItemInGroup, droppedListText, droppedLogSuffix, emailKey, hasFirmDigestGroup, type DigestGroup, type DroppedRecipient } from "@/lib/notify-recipients";
 import { epostasizKalemler, epostasizNotu, ozetBolumuAcik, SABAH_OZETI_EKRANLARI, yabanciOzetGruplari, yabanciOzetNotu, type OzetSubesi } from "@/lib/ozet-para";
 import { epostaMarkasi, kapsaminMarkasi, markaliGonderen } from "@/lib/eposta-marka";
+import type { Dil } from "@/lib/dil";
+import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { odemelerHata } from "@/lib/odemeler-hata-metin";
 import { categoryName } from "@/lib/invoice-categories";
 import { dueNotifications, todayTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
@@ -64,9 +68,10 @@ export { APP_URL, invoiceNewsOf, renderDigest } from "./digest-template";
  * şubenin ve işletme genelinin, faturalar şubenin ve işletme genelinin (şubesi seçilmemişler `unassigned` sayısında),
  * faturasız borçlar (cari) firmanın "İşletme geneli" bölümünde (`shared`; src/lib/upcoming-scope.ts). Mahsup firmanın
  * hesabıyla yapılır: liste bütün faturalarla kurulur, sonra süzülür. Verilmezse (sabah e-postası, haftalık özet)
- * bütün ödemeler. "Tümü"nde şubeye ait hatırlatıcının başlığına şubesi eklenir ("Kira · Marina").
+ * bütün ödemeler. "Tümü"nde şubeye ait hatırlatıcının başlığına şubesi eklenir ("Kira · Marina"). `dil`: kalemlerin
+ * ayrıntı ve ipucu satırının dili, yalnız ekran verir (e-posta, zil ve asistan Türkçe).
  */
-export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchScope; shared?: boolean } = {}) {
+export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchScope; shared?: boolean; dil?: Dil } = {}) {
   const db = getDb();
   // Şubelerle sınırlı yönetici (docs/ROLLER.md): kapsam verilmese de onun şubeleri (kıskaç; öbür hesaplarda ve istek dışında kendisi).
   // İşletme geneli onun değilse faturasız borç, hesap ipucu, cari özeti ve işletme geneli kalemlerin sayısı da yok
@@ -115,14 +120,14 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
     termDays: i.dueDate ? null : index.termDays(i.supplier, supplierTaxNumber),
     cardId: index.resolveCard(i.supplier, supplierTaxNumber),
   }));
-  const opts = { invoiceDaysBefore: settings.invoiceDaysBefore, invoiceTermDays: settings.invoiceTermDays };
+  const opts = { invoiceDaysBefore: settings.invoiceDaysBefore, invoiceTermDays: settings.invoiceTermDays, dil: scope.dil };
   const debts = (ortak ? index.openDebts : []).flatMap((d) => {
     const card = index.cards.get(d.supplierId);
     return card ? [{ ...d, supplier: card.name, remaining: d.remaining, cardId: card.id, termDays: card.paymentTermDays }] : [];
   });
   // Cari işletme geneli Türk lirası kayıt: ipucunun tutarı açıkça ana para biriminde
   // İpucu faturasız alımın açıklamasını yazar: işletme geneli onun değilse yalnız kendi kasasının satırları
-  const hints = cariHints(ortak ? index : { ...index, strong: [] }, invoices, debts, subeParasi(null));
+  const hints = cariHints(ortak ? index : { ...index, strong: [] }, invoices, debts, scope.dil === "en" ? ortakBicim("en").paraBicimi(null) : subeParasi(null), scope.dil);
   // Bütün şubeler birlikteyken şubeye ait ödeme hangi şubenin, listede ve e-postada görünsün. Silinenler'deki şubenin
   // ödemeleri "Tümü"den düşer (docs/SUBE.md › Silme ve Silinenler): zil ve sabah e-postası onları hatırlatmaz
   const kutuk = !single && okunan.some((r) => r.branchId) ? await listBranches(db) : null;
@@ -430,8 +435,8 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   const db = getDb();
   // şube-ayrımı: eposta.firma
   const { today, settings, items, reminders, invoiceBranches } = await loadUpcoming();
-  if (!settings.emailEnabled) return { status: "skipped", reason: "Hatırlatma e-postaları kapalı.", off: "disabled" };
-  if (!isEmailConfigured()) return { status: "skipped", reason: "RESEND_API_KEY tanımlı değil.", off: "nokey" };
+  if (!settings.emailEnabled) return { status: "skipped", reason: odemelerHata.tr.ePostalarKapali, off: "disabled" };
+  if (!isEmailConfigured()) return { status: "skipped", reason: odemelerHata.tr.anahtarYok, off: "nokey" };
 
   // Ek kutular ötekilerle aynı anda yüklenir (her biri en çok 4 sn; hata fırlatmaz)
   const extrasP = loadDigestExtras(today);
@@ -518,7 +523,7 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   if (!anyTrNews && !foreignGroups.some((g) => g.news)) {
     return notlu({
       status: "skipped",
-      reason: due.length ? "Bugünkü hatırlatmalar zaten gönderildi; yeni fatura ya da zam yok." : "Bugün haber verilecek bir ödeme, yeni fatura ya da zam yok.",
+      reason: due.length ? odemelerHata.tr.zatenGonderildi : odemelerHata.tr.haberYok,
     });
   }
   // Türk lirası şubelerinin haberi var ama etkin adreslerin hepsi yabancı para birimli şubeye bağlı: o haber kimseye
@@ -638,8 +643,8 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
     if (error) return notlu({ status: "error", error });
     // Adreslerin hepsi yabancı para birimli şubeye bağlı: "adres yok" denmez, neden söylenir
     if (!allDropped.length && foreignOnly) return notlu({ status: "skipped", reason: FOREIGN_ONLY_REASON, off: "norecipient", paraAtlandi: foreignOnly });
-    if (!allDropped.length) return notlu({ status: "skipped", reason: "Etkin bildirim adresi yok.", off: "norecipient" });
-    return notlu({ status: "skipped", reason: allDroppedSentence("Etkin bildirim adreslerinin", allDropped), off: "norecipient", blocked: droppedListText(allDropped) });
+    if (!allDropped.length) return notlu({ status: "skipped", reason: odemelerHata.tr.etkinAdresYok, off: "norecipient" });
+    return notlu({ status: "skipped", reason: hataKaydet(ikiDilde((d) => allDroppedSentence("Etkin bildirim adreslerinin", allDropped, d))), off: "norecipient", blocked: droppedListText(allDropped) });
   }
   return notlu({
     status: "sent",
@@ -662,7 +667,7 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
  * Adreslerin hepsi yabancı para birimli şubeye bağlıyken Türk lirası şubelerinin haberinin gitmeme nedeni (P6, PN09):
  * yabancı şubenin kendi özeti ayrıca gider
  */
-export const FOREIGN_ONLY_REASON = "Bildirim adreslerinin hepsi başka para birimli şubeye bağlı: Türk lirası şubelerinin özeti gidecek adres yok.";
+export const FOREIGN_ONLY_REASON = odemelerHata.tr.yalnizYabanci;
 
 /**
  * Yabancı para birimli şubenin sabah özetinin içeriği (PN09; src/lib/ozet-para.ts): yalnız o para biriminde açık ekranların
@@ -712,7 +717,7 @@ export async function sendTestEmail(): Promise<{ ok: true; recipients: number; s
   const db = getDb();
   const settings = await loadNotifySettings();
   const { to, dropped } = await sendableRecipients(db, await activeDigestEmails(db));
-  if (!to.length) return { ok: false, error: dropped.length ? allDroppedSentence("Etkin bildirim adreslerinin", dropped) : "Önce bir bildirim adresi ekleyin." };
+  if (!to.length) return { ok: false, error: dropped.length ? hataKaydet(ikiDilde((d) => allDroppedSentence("Etkin bildirim adreslerinin", dropped, d))) : odemelerHata.tr.adresEkleyin };
   const today = todayTR();
   const sample: UpcomingItem = {
     ref: "test:0",
@@ -731,5 +736,5 @@ export async function sendTestEmail(): Promise<{ ok: true; recipients: number; s
   const { html, text } = renderDigest([{ item: sample, stage: "due" }], today);
   const res = await sendEmail({ from: resolveFrom(settings.from), to, subject: "L'Affogato · deneme bildirimi", html, text });
   if (!res.ok) return { ok: false, error: res.error };
-  return { ok: true, recipients: to.length, skipped: dropped.length ? droppedListText(dropped) : null };
+  return { ok: true, recipients: to.length, skipped: dropped.length ? hataKaydet(ikiDilde((d) => droppedListText(dropped, d))) : null };
 }

@@ -26,6 +26,8 @@ import { daysInMonth, officialRentGross, shiftMonth, type Model } from "./calc/e
 import type { FixedExpense, FixedPeriod, FixedSection, Withholding } from "./calc/types";
 import { dayRevenue } from "./cash-revenue";
 import { FIXED_ESTIMATE_DESCRIPTION, fixedVatRate, MONTH_NAMES } from "./constants";
+import type { Dil } from "./dil";
+import { bicim } from "./dil/bicim";
 import { monthLabel, num, numPossessive, pct, tl } from "./format";
 import { isGoodsCategory, type InvoiceCategories } from "./invoice-categories";
 import {
@@ -45,6 +47,7 @@ import {
   type ReminderRow,
   type UpcomingItem,
 } from "./reminders";
+import { odemelerOrtakMetin } from "./odemeler-ortak-metin";
 import { unreachable } from "./unreachable";
 import { kurus } from "./money";
 
@@ -459,9 +462,11 @@ function cadenceOf(repeat: ReminderRow["repeat"]): FixedPeriod | null {
 }
 
 /** Ödemeler'deki "farklı tutar" notu: "Kira: Ocak 2027'den sabit giderde 240.000 ₺; hatırlatıcıda 192.000 ₺" */
-export function reminderDriftText(d: ReminderDrift): string {
-  if (d.ended) return `${d.title}: sabit gider ${monthLabel(d.ended)} ayında bitti; hatırlatıcı ${monthLabel(d.month)} döneminde hâlâ ${tl(d.reminderAmount)}`;
-  return `${d.title}: ${monthLabel(d.month)} döneminde sabit giderde ${tl(d.fixedAmount)} (KDV dahil); hatırlatıcıda ${tl(d.reminderAmount)}`;
+export function reminderDriftText(d: ReminderDrift, dil: Dil = "tr"): string {
+  const m = odemelerOrtakMetin(dil);
+  const { monthLabel, tl } = bicim(dil);
+  if (d.ended) return m.sabitGiderBitti(d.title, monthLabel(d.ended), monthLabel(d.month), tl(d.reminderAmount));
+  return m.sabitGiderFarkli(d.title, monthLabel(d.month), tl(d.fixedAmount), tl(d.reminderAmount));
 }
 
 /**

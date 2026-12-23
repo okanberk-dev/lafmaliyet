@@ -14,6 +14,9 @@
 import type { Role } from "./constants";
 import { isRetiredRole } from "./roles";
 import { kapsamliMi, type KapsamKisisi } from "./yonetici-kapsami";
+import type { Dil } from "./dil";
+import { aliciEkranMetin } from "./alici-ekran-metin";
+import { aliciMetin } from "./alici-metin";
 
 /**
  * Adres neden e-posta almaz: personel ya da müdür hesabının ya da pasif bir hesabın adresi; `kapsamli`: şubelerle sınırlı
@@ -31,10 +34,14 @@ export type RecipientList = "cash" | "digest";
 
 export const RECIPIENT_LISTS: readonly RecipientList[] = ["cash", "digest"];
 
-export const RECIPIENT_LIST_LABEL: Record<RecipientList, string> = {
-  cash: "kasa raporu alıcıları",
-  digest: "sabah e-postasının bildirim adresleri",
+export const recipientListLabel = (dil: Dil = "tr"): Record<RecipientList, string> => {
+  const m = aliciMetin(dil);
+  return {
+    cash: m.kasaRaporuAlicilari,
+    digest: m.sabahEPostasininBildirim,
+  };
 };
+export const RECIPIENT_LIST_LABEL = recipientListLabel();
 
 /** Hesabın e-posta alması engelleniyor mu; engelliyse nedeni (hesap yoksa null: adres e-postayı alır) */
 export function blockReasonOf(account: { role: Role; active: boolean } | null | undefined): BlockReason | null {
@@ -90,19 +97,23 @@ export function splitByBlocked(emails: readonly string[], blocked: ReadonlyMap<s
   return { to, dropped };
 }
 
-const REASON_SHORT: Record<BlockReason, string> = { staff: "personel hesabı", manager: "müdür hesabı", inactive: "pasif hesap", kapsamli: "şubelerle sınırlı yönetici" };
+const REASON_SHORT = (m: typeof aliciMetin.tr): Record<BlockReason, string> => ({ staff: m.personelHesabi, manager: m.mudurHesabi, inactive: m.pasifHesap, kapsamli: m.subelerleSinirliYonetici });
 
 /** Listedeki satırın notu: "Personel hesabının adresi · e-posta gitmez" */
-export const BLOCK_ROW_TEXT: Record<BlockReason, string> = {
-  staff: "Personel hesabının adresi · e-posta gitmez",
-  manager: "Müdür hesabının adresi · e-posta gitmez",
-  inactive: "Pasif bir hesabın adresi · e-posta gitmez",
-  kapsamli: "Şubelerle sınırlı yöneticinin adresi · seçili şubelerin hepsi onun değil, e-posta gitmez",
+export const blockRowText = (dil: Dil = "tr"): Record<BlockReason, string> => {
+  const m = aliciMetin(dil);
+  return {
+    staff: m.personelHesabininAdresiE,
+    manager: m.mudurHesabininAdresiE,
+    inactive: m.pasifBirHesabinAdresi,
+    kapsamli: m.subelerleSinirliYoneticininAdresi,
+  };
 };
+export const BLOCK_ROW_TEXT = blockRowText();
 
 /** "ayse@ornek.com (personel hesabı), eski@ornek.com (pasif hesap)" */
-export function droppedListText(dropped: readonly DroppedRecipient[]): string {
-  return dropped.map((d) => `${d.email} (${REASON_SHORT[d.reason]})`).join(", ");
+export function droppedListText(dropped: readonly DroppedRecipient[], dil: Dil = "tr"): string {
+  return dropped.map((d) => `${d.email} (${REASON_SHORT(aliciMetin(dil))[d.reason]})`).join(", ");
 }
 
 /** Düşenlerin arasında şubelerle sınırlı yönetici var mı (metinler yalnız o zaman değişir) */
@@ -114,30 +125,32 @@ export function droppedLogSuffix(dropped: readonly { reason: BlockReason }[]): s
 }
 
 /** Listeye neden konmadığı */
-const WHY: Record<RecipientList, string> = {
-  cash: "kasa e-postasında karaoke ön ödemesi var",
-  digest: "sabah e-postasında ödemeler, fatura tutarları ve maliyet rakamları var",
-};
+const WHY = (m: typeof aliciMetin.tr): Record<RecipientList, string> => ({
+  cash: m.kasaEPostasindaKaraoke,
+  digest: m.sabahEPostasindaOdemeler,
+});
 
-/** Müdürün adresinde ret metninin sonu: kasa raporunu panelde şubesinin rakamlarıyla görür */
-const MANAGER_NOTE = "Müdür kasa raporunu panelde görür; yöneticinin adresini girin.";
 
 /**
  * Yöneticinin listeye yazdığı adres bir hesabın ve o hesap e-postayı almıyor (Kasa › Rapor alıcıları; Hatırlatıcılar ›
  * Bildirim adresleri)
  */
-export function recipientRefusal(list: RecipientList, d: DroppedRecipient): string {
-  if (d.reason === "staff") return `${d.email} bir personel hesabının adresi; ${WHY[list]}. Yöneticinin adresini girin.`;
-  if (d.reason === "manager") return `${d.email} bir müdür hesabının adresi; ${WHY[list]}. ${MANAGER_NOTE}`;
-  if (d.reason === "kapsamli") return `${d.email} şubelerle sınırlı bir yöneticinin adresi; ona yalnız kendi şubelerinin e-postası gider. Yalnız onun şubelerini seçin.`;
-  return `${d.email} pasif bir hesabın adresi; pasif hesaba e-posta gitmez. Hesabı Kullanıcılar'dan silerseniz adres alıcı olabilir.`;
+export function recipientRefusal(list: RecipientList, d: DroppedRecipient, dil: Dil = "tr"): string {
+  const m = aliciMetin(dil);
+  if (d.reason === "staff") return m.birPersonelHesabininAdresi(d.email, WHY(m)[list]);
+  if (d.reason === "manager") return m.birMudurHesabininAdresi(d.email, WHY(m)[list], m.mudurKasaRaporunuPanelde);
+  if (d.reason === "kapsamli") return m.subelerleSinirliBirYoneticinin(d.email);
+  return m.pasifBirHesabinAdresi2(d.email);
 }
 
 /**
  * Şubelerle sınırlı yöneticinin yazamadığı adres (bildirim adresleri ve kasa raporu alıcıları): adresin başka şubenin
  * listesinde ya da hesabında olduğu ve hesabın türü söylenmez
  */
-export const adresReddi = (email: string) => `${email} bu listeye eklenemiyor. Gerekirse asıl yöneticiye başvurun.`;
+export const adresReddi = (email: string, dil: Dil = "tr") => {
+  const m = aliciMetin(dil);
+  return m.buListeyeEklenemiyorGerekirse(email);
+};
 
 /**
  * Personel ve müdür Hesabım'da giriş e-postasını bir bildirim listesindeki adrese çeviremez (E-52): o adres gönderimde
@@ -154,9 +167,10 @@ export const PROFILE_LIST_REFUSAL = "Bu adres giriş e-postanız olamaz; başka 
 export const PROFILE_OWN_LIST_REFUSAL = "Giriş e-postanız bildirim listesinde; değiştirmek için yöneticiye yazın.";
 
 /** "kasa raporu alıcıları" / "kasa raporu alıcıları ve sabah e-postasının bildirim adresleri" */
-export function listsText(lists: readonly RecipientList[]): string {
-  const labels = lists.map((l) => RECIPIENT_LIST_LABEL[l]);
-  return labels.length > 2 ? `${labels.slice(0, -1).join(", ")} ve ${labels[labels.length - 1]}` : labels.join(" ve ");
+export function listsText(lists: readonly RecipientList[], dil: Dil = "tr"): string {
+  const m = aliciMetin(dil);
+  const labels = lists.map((l) => recipientListLabel(dil)[l]);
+  return labels.length > 2 ? m.ve(labels.slice(0, -1).join(", "), labels[labels.length - 1]) : labels.join(m.ve2);
 }
 
 /**
@@ -189,9 +203,12 @@ export function kapananAdresNotu(user: { name: string; email: string }, why: "re
 }
 
 /** Listenin bütün adresleri düştü: "Alıcıların hepsi personel, müdür ya da pasif hesaba ait: ayse@… (personel hesabı)." */
-export function allDroppedSentence(subject: "Alıcıların" | "Etkin bildirim adreslerinin", dropped: readonly DroppedRecipient[]): string {
-  if (sinirliVar(dropped)) return `${subject} hiçbiri bu e-postayı alamıyor: ${droppedListText(dropped)}.`;
-  return `${subject} hepsi personel, müdür ya da pasif hesaba ait: ${droppedListText(dropped)}.`;
+export function allDroppedSentence(subject: "Alıcıların" | "Etkin bildirim adreslerinin", dropped: readonly DroppedRecipient[], dil: Dil = "tr"): string {
+  const m = aliciMetin(dil);
+  // Özne Türkçede tamlayan hâlinde gelir; İngilizce cümle kendi öznesiyle başlar
+  const ozne = dil === "en" ? (subject === "Alıcıların" ? "The recipients" : "The active notification addresses") : subject;
+  if (sinirliVar(dropped)) return m.hicbiriBuEPostayi(ozne, droppedListText(dropped, dil));
+  return m.hepsiPersonelMudurYa(ozne, droppedListText(dropped, dil));
 }
 
 /** Zilin satırı: listenin adı, ayarın yeri ve bağlantısı */
@@ -229,7 +246,7 @@ export interface DigestGroup {
 }
 
 /** `ana` grubunun adı (önizleme, hata satırı) */
-export const ANA_GRUP_ADI = "Türk lirası şubeleri";
+export const ANA_GRUP_ADI = aliciEkranMetin.tr.anaGrup;
 /** `ana` grubunun e-postasının kapsam notu */
 export const ANA_GRUP_NOTU = "Türk lirası şubelerinin ve işletme genelinin e-postası; yurt dışı şubelerin kayıtları burada yok.";
 
@@ -281,12 +298,14 @@ export function foreignBranchNote(
   branchIds: readonly string[] | undefined,
   tills: readonly { id: string }[],
   foreignTills: readonly { id: string; name: string; currency?: string | null }[],
+  dil: Dil = "tr",
 ): string | null {
+  const m = aliciEkranMetin(dil);
   const hit = foreignTills.filter((t) => branchIds?.includes(t.id));
   if (!hit.length) return null;
-  const adlar = hit.map((b) => `${b.name} (${b.currency ?? "bilinmeyen para birimi"})`).join(", ");
+  const adlar = hit.map((b) => `${b.name} (${b.currency ?? m.bilinmeyenPara})`).join(", ");
   const only = branchesClosed(branchIds, tills);
-  return `${adlar} için ayrı sabah özeti gider: şubenin parasıyla, yalnız o para biriminde açık bölümlerle${only ? "" : ". Öteki şubelerin e-postası da gider"}`;
+  return m.yabanciOzet(adlar, only);
 }
 
 /**
@@ -302,18 +321,20 @@ export function digestPreviewGroup<T extends { id: string }>(scope: string, till
  * Önizlemenin başlığındaki alıcı grubu (şube ayrımı parça 6): şube seçiliyken o şubeye bağlı alıcıların e-postası,
  * "Tümü"de firmaya giden e-posta (şubelerle sınırlı yöneticide `ANA_GRUP_ADI`)
  */
-export function previewGroupText(group: string | null): string {
-  if (group === ANA_GRUP_ADI) return "Türk lirası şubelerinin hepsine bağlı adreslerin e-postası (işletme geneli dahil, yurt dışı şubeler hariç). ";
-  return group ? `${group} şubesine bağlı alıcıların e-postası (yalnız şubenin ödemeleri; işletme geneli ve şubesiz kalemler firmaya giden e-postada). ` : "Firmaya giden e-posta (bütün şubeler). ";
+export function previewGroupText(group: string | null, dil: Dil = "tr"): string {
+  const m = aliciEkranMetin(dil);
+  if (group === ANA_GRUP_ADI) return m.onizlemeAna;
+  return group ? m.onizlemeSube(group) : m.onizlemeFirma;
 }
 
 /**
  * Haftalık özetin önizlemesinde şube seçiliyken not (şube ayrımı parça 6): haftalık özetin şube grubu yok, firmaya gider
  */
-export function weeklyPreviewNote(branch: string | null, yabanci = false): string | null {
+export function weeklyPreviewNote(branch: string | null, yabanci = false, dil: Dil = "tr"): string | null {
+  const m = aliciEkranMetin(dil);
   // Başka para birimli kasa (PN09): o şubenin ayrı özeti, yöneticilere; işletme geneli özet ayrıca gider
-  if (branch && yabanci) return `${branch} başka para biriminde: haftalık özeti ayrı gider, şubenin parasıyla ve yalnız o para biriminde açık bölümlerle (işletme geneli özet ayrıca).`;
-  return branch ? `Haftalık özet şube şube gitmez: firmaya giden e-posta, bütün şubeler (${branch} seçili olsa da).` : null;
+  if (branch && yabanci) return m.haftalikYabanci(branch);
+  return branch ? m.haftalikSube(branch) : null;
 }
 
 /** Adres şubeye bağlı ama seçili şubelerinin hiçbiri açık kasa değil: sabah e-postasını ve gün sonu yedeğini almaz */

@@ -71,6 +71,7 @@ export const CEVRILEN = [
   "src/server/actions/push.ts",
   "src/server/actions/staff-docs.ts",
   "src/server/actions/vardiya.ts",
+  "src/server/actions/weekly.ts",
   "src/app/api/kontrol",
   "src/app/api/personel",
   "src/app/api/vardiya",
@@ -88,4 +89,7 @@ export const CEVRILEN = [
   "src/lib/karaoke/overlap.ts",
   "src/lib/karaoke/sync-text.ts",
   "src/lib/iscilik.ts",
+  "src/lib/upcoming-scope.ts",
+  "src/server/notify/resend-http.ts",
+  "src/server/notify/resend.ts",
 ];

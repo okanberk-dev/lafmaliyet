@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { requestPayer } from "@/app/panel/tedarikciler/logic";
 import { PRODUCT_NAME } from "@/components/akmanos/lib/brand";
+import { DilKoku } from "@/components/dil/dil-koku";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -25,6 +26,7 @@ import { loadSirketAyari } from "@/server/data/vergi";
 import { areaScope, branchScope, sharedShownFor } from "@/server/branch-scope";
 import { listBranches, listBranchesTam } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { loadUpcoming, recentNotifications } from "@/server/notify/digest";
 import { kisininKapsamTipi } from "@/server/ekran-tipi";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
@@ -33,23 +35,37 @@ import { DEFAULT_FROM, isEmailConfigured, resolveFrom } from "@/server/notify/re
 import { loadWeeklyPanel } from "@/server/weekly/send";
 
 import { PaymentsBranchArea } from "./branch-area";
+import { odemelerMetin } from "./odemeler-metin";
 import { RemindersClient } from "./reminders-client";
 
-export const metadata: Metadata = { title: "Ödemeler" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => odemelerMetin(dil).odemeler);
 // Haftalık özet önizlemesi ve örnek gönderimi (en çok ~16 sn): bu sayfanın sunucu eylemleri sayfanın süresini kullanır
 export const maxDuration = 30;
 
 export default function RemindersPage() {
   return (
+    <Suspense fallback={<PageSkeleton rows={6} />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa() {
+  const dil = await istekDili();
+  const m = odemelerMetin(dil);
+  return (
     <Suspense
       fallback={
         <>
-          <PageHeader path="/panel/hatirlaticilar" title="Ödemeler" description="Kira, vergi, SGK, maaş ve fatura ödemeleri; zamanı gelenler sabah e-postayla gelir." tabs={<SectionTabs section="odeme" current="/panel/hatirlaticilar" role="admin" />} />
+          <PageHeader path="/panel/hatirlaticilar" dil={dil} title={m.odemeler} description={m.kiraVergiSgkMaas} tabs={<SectionTabs section="odeme" current="/panel/hatirlaticilar" role="admin" dil={dil} />} />
           <PageSkeleton rows={6} />
         </>
       }
     >
-      <EkranKapisi path="/panel/hatirlaticilar" baslik={<PageHeader path="/panel/hatirlaticilar" title="Ödemeler" description="Kira, vergi, SGK, maaş ve fatura ödemeleri; zamanı gelenler sabah e-postayla gelir." />}>
+      <EkranKapisi path="/panel/hatirlaticilar" baslik={<PageHeader path="/panel/hatirlaticilar" dil={dil} title={m.odemeler} description={m.kiraVergiSgkMaas} />}>
         <RemindersContent />
       </EkranKapisi>
     </Suspense>
@@ -57,6 +73,8 @@ export default function RemindersPage() {
 }
 
 async function RemindersContent() {
+  const dil = await istekDili();
+  const m = odemelerMetin(dil);
   const me = await requireAdmin("sube");
   // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli ödeme yalnız bütün Türk lirası şubeleri onunsa yazılır
   const ortak = yoneticiSubeyiGorur(me, null);
@@ -69,7 +87,7 @@ async function RemindersContent() {
   // şube-ayrımı: alan.odemeler
   const [scope, allBranches, area] = await Promise.all([branchScope(), listBranches(db), areaScope("odemeler")]);
   const [{ today, settings, reminders, items, laterInvoices, covered, shared, sharedHidden, unassigned }, recipients, log, fixedData, unpaid, recentPaid, weekly, sirket] = await Promise.all([
-    loadUpcoming(undefined, { branch: area }),
+    loadUpcoming(undefined, { branch: area, dil }),
     // Bildirim adresleri: şube kipinde o şubeye bağlı ve bütün şubelerin adresleri (`branchIds` boş); öbür şubeninki yok
     loadRecipientsInScope(db, area),
     // Son gönderimler: şubenin ve işletme genelinin (şube ayrımı, notification_log.branch_id)
@@ -88,7 +106,7 @@ async function RemindersContent() {
     // Son ödenenler: şube kipinde öbür şubenin ve şubesi seçilmemiş faturası ve faturasız borcun (cari) ödemesi yok
     loadRecentPaid(area),
     // Haftalık özetin satırı; okunamazsa satır gösterilmez, sayfa açılır
-    loadWeeklyPanel(now).catch((e) => {
+    loadWeeklyPanel(now, dil).catch((e) => {
       console.error("[haftalik] Ödemeler satırı", e);
       return null;
     }),
@@ -136,14 +154,14 @@ async function RemindersContent() {
   const fixed = fixedData.candidates.map((f) => {
     const own = versions.filter((v) => v.fixedExpenseId === f.id).map((v) => ({ fromMonth: v.fromMonth, period: v.period, amount: v.amount }));
     // "Tümü"de birden çok kasa açıkken kalemin şubesi adıyla ("Marina", "İşletme geneli"); hatırlatıcı kalemin şubesini alır
-    const branchName = tumuMu(scope.scope) && tillBranches(allBranches).length > 1 ? (f.branchId ? (allBranches.find((b) => b.id === f.branchId)?.name ?? f.branchId) : "İşletme geneli") : null;
+    const branchName = tumuMu(scope.scope) && tillBranches(allBranches).length > 1 ? (f.branchId ? (allBranches.find((b) => b.id === f.branchId)?.name ?? f.branchId) : m.isletmeGeneli) : null;
     return { id: f.id, name: f.name, amount: f.amount, basePeriod: f.period, period: fixedReminderAt(f, own, firstMonth).period, section: f.section, vatRate: f.vatRate, withholdingRate: f.withholdingRate, versions: own, endMonth: f.endMonth, branchName };
   });
 
   return (
     <RemindersClient
       tip={kisininKapsamTipi(scope.scope, scope.branches)}
-      scopeBanner={<PaymentsBranchArea chip={<BranchViewChip area="odemeler" className="mb-3" />} shared={shared} unassigned={unassigned} hidden={sharedHidden} />}
+      scopeBanner={<PaymentsBranchArea chip={<BranchViewChip area="odemeler" className="mb-3" dil={dil} />} shared={shared} unassigned={unassigned} hidden={sharedHidden} dil={dil} />}
       branches={{
         options: allBranches.filter((b) => b.kind === "fiziksel" && (b.active || reminders.some((r) => r.branchId === b.id))).map((b) => ({ id: b.id, name: silinenAdi(b) })),
         // Yeni ödeme seçili fiziksel şubenin; "Tümü" ya da online kanalda tek etkin fiziksel şube varsa o, birden çoksa
@@ -160,12 +178,12 @@ async function RemindersContent() {
       reminders={reminders.map((r) => ({ ...r, lastDoneAt: r.lastDoneAt?.toISOString() ?? null, createdAt: r.createdAt.toISOString() }))}
       recipients={recipients.map((r) => ({ id: r.id, email: r.email, name: r.name, active: r.active, blocked: blocked.get(emailKey(r.email)) ?? null, branchIds: r.branchIds, ...(ortak && r.branchOnly ? { yalnizSube: true } : {}), branchClosed: branchesClosed(r.branchIds, tillBranches(allBranches)),
         // Başka para birimli şubeye bağlı adres (P6): o şubenin payı henüz gitmez, bildirim günlüğüne yazılır
-        foreignNote: foreignBranchNote(r.branchIds, toplamaSubeleri(allBranches), yabanciKasalar(allBranches)),
+        foreignNote: foreignBranchNote(r.branchIds, toplamaSubeleri(allBranches), yabanciKasalar(allBranches), dil),
       }))}
       log={log.map((l) => ({ id: l.id, key: l.key, subject: l.subject, recipients: l.recipients, ok: l.ok, error: l.error, sentAt: l.sentAt.toISOString() }))}
       fixedExpenses={fixed}
       // Sabit gidere bağlı tutarlı hatırlatıcının tutarı Giderler'deki sürümden farklı (E-46): nakit planı eski tutarı öderdi
-      drifts={fixedReminderDrifts(reminders, fixedData.all, versions, today, undefined, fixedData.monthlyExpenseNames).map((d) => ({ ...d, text: reminderDriftText(d) }))}
+      drifts={fixedReminderDrifts(reminders, fixedData.all, versions, today, undefined, fixedData.monthlyExpenseNames).map((d) => ({ ...d, text: reminderDriftText(d, dil) }))}
       invoiceSource={Object.fromEntries(unpaid.map((i) => [i.id, i.source]))}
       recentPaid={undoable.map(({ conversion, ...e }) => (conversion ? { ...e, converted: true } : e))}
       email={{

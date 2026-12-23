@@ -12,6 +12,7 @@ import { gecmisMetin } from "../src/app/panel/giderler/gecmis-metin";
 import { harcamaMetin } from "../src/app/panel/harcamalar/harcama-metin";
 import type { CategoryRow, EntryRow } from "../src/app/panel/harcamalar/monthly-expenses";
 import { expenseBreakdowns } from "../src/app/panel/harcamalar/summary";
+import { odemelerMetin } from "../src/app/panel/hatirlaticilar/odemeler-metin";
 import { dolulukMetin } from "../src/app/panel/karaoke/doluluk/doluluk-metin";
 import { karaokeMetin } from "../src/app/panel/karaoke/karaoke-metin";
 import { kontrolMetin } from "../src/app/panel/kontrol/kontrol-metin";
@@ -23,6 +24,7 @@ import { partTimeUnlinkedText } from "../src/lib/calc/engine/model-tanimlari";
 import * as k from "../src/lib/checklists";
 import { compareEmptyText } from "../src/lib/branch-view";
 import { listBlock } from "../src/lib/checklist-month";
+import { reminderDriftText } from "../src/lib/cash-plan";
 import { listeAyMetin } from "../src/lib/checklist-month-metin";
 import { cozHata } from "../src/lib/dil/hata";
 import { giderHata } from "../src/lib/giderler-hata-metin";
@@ -38,6 +40,12 @@ import { fromMonthAblative, sgkOffLegalText, versionValueText } from "../src/lib
 import { advanceProblem, balanceWarning } from "../src/lib/staff-advances";
 import { docInputProblem, docKindCountryProblem, docStatusText, docTitle } from "../src/lib/staff-docs";
 import { calisanYokMetni } from "../src/lib/sube-tipi";
+import { epostasizNotu } from "../src/lib/ozet-para";
+import { odemelerHata } from "../src/lib/odemeler-hata-metin";
+import { odemelerOrtakMetin } from "../src/lib/odemeler-ortak-metin";
+import { digestSummary, repeatLabel } from "../src/lib/reminders";
+import { unassignedText } from "../src/lib/upcoming-scope";
+import { resendErrorText } from "../src/server/notify/resend-http";
 import * as v from "../src/lib/vardiya";
 import { applyDraft, draftSummary, draftToCells, shiftDraftSystem, SHIFT_DRAFT_SYSTEM } from "../src/lib/vardiya-taslak";
 
@@ -214,10 +222,31 @@ test("işçilik / ciro: gün ve hafta yazımı, yöntem ve boş hâl kişinin di
   assert.equal(iscilikMetin("en").kisininUcretiHesabaGirmedi(1), "The pay of 1 person isn’t included");
 });
 
+test("ödemeler: özet, fark, tekrar ve gönderim yanıtı kişinin dilinde; dil verilmeyen çağrı Türkçe", () => {
+  const nbsp = (x: string | null) => x?.replaceAll("\u00a0", " ");
+  const sonuc = { count: 3, invoices: 1, prices: 2, system: 1, holds: 1, boxes: ["dünkü kontrol listeleri"] };
+  assert.equal(digestSummary(sonuc), "3 hatırlatma · 1 yeni fatura · 1 fiyat onayı · dünkü kontrol listeleri · 2 zam · 1 sistem uyarısı");
+  assert.equal(digestSummary(sonuc, "en"), "3 reminders · 1 new invoice · 1 price approval · 1 other section · 2 price rises · 1 system alert");
+  const fark = { title: "Kira", ended: null, month: "2026-11", fixedAmount: 25000, reminderAmount: 24000 } as unknown as Parameters<typeof reminderDriftText>[0];
+  assert.equal(nbsp(reminderDriftText(fark)), "Kira: Kasım 2026 döneminde sabit giderde 25.000 ₺ (KDV dahil); hatırlatıcıda 24.000 ₺");
+  assert.equal(nbsp(reminderDriftText({ ...fark, ended: "2026-10" })), "Kira: sabit gider Ekim 2026 ayında bitti; hatırlatıcı Kasım 2026 döneminde hâlâ 24.000 ₺");
+  assert.equal(nbsp(reminderDriftText(fark, "en")), "Kira: the fixed expense is 25,000 ₺ (incl. VAT) for November 2026; the reminder has 24,000 ₺");
+  assert.deepEqual([unassignedText(2), unassignedText(1, "en")], ["2 faturanın şubesi seçilmemiş", "1 invoice has no branch chosen"]);
+  assert.deepEqual([repeatLabel("monthly", "2026-11-05"), repeatLabel("monthly", "2026-11-05", null, "en"), repeatLabel("yearly", "2026-04-30", null, "en")], ["Her ay 5'inde", "Monthly on day 5", "Every year on 30 April"]);
+  const not = [{ sube: { name: "Örnek", currency: "KES" }, sayi: 2 }];
+  assert.equal(epostasizNotu(not), "2 ödeme kalemi hiçbir e-postaya girmiyor: şubesi başka para birimiyle çalışıyor (Örnek (KES)), Ödemeler orada kapalı, Türk lirası özetine de katılmaz");
+  assert.match(epostasizNotu(not, "en") ?? "", /^2 payments aren’t in any email/);
+  // Günlüğe ve bildirime Türkçesi yazılır; ekran İngilizcesini kayıt defterinden bulur
+  const alan = resendErrorText(403, JSON.stringify({ message: "The ornek.com domain is not verified." }));
+  assert.equal(alan, "ornek.com alan adı Resend'de doğrulanmamış; bu adresten e-posta çıkmaz. Doğrulanmış bir gönderen adresi yazın.");
+  assert.match(cozHata(alan, "en"), /^The domain ornek\.com isn’t verified in Resend/);
+  assert.equal(cozHata(resendErrorText(429, ""), "en"), "Resend is getting too many requests now; try again in a little while.");
+});
+
 test("cümle parçası olan metnin başındaki ve sonundaki boşluk iki dilde de durur", async () => {
   const bosluk = (x: string) => `${/^\s/.test(x)}-${/\s$/.test(x)}`;
   const farkli: string[] = [];
-  for (const katalog of [belgeMetin, gecmisMetin, giderHata, dolulukMetin, harcamaMetin, iscilikMetin, karaokeMetin, karaokeOrtakMetin, kontrolMetin, listeAyMetin, personelMetin, vardiyaMetin] as unknown as Record<"tr" | "en", Record<string, unknown>>[])
+  for (const katalog of [belgeMetin, gecmisMetin, giderHata, dolulukMetin, harcamaMetin, iscilikMetin, karaokeMetin, karaokeOrtakMetin, kontrolMetin, listeAyMetin, odemelerHata, odemelerMetin, odemelerOrtakMetin, personelMetin, vardiyaMetin] as unknown as Record<"tr" | "en", Record<string, unknown>>[])
     for (const [k, tr] of Object.entries(katalog.tr)) {
       const yaz = (v: unknown) => (typeof v === "function" ? (v as (...a: unknown[]) => unknown)("X", "Y", "Z", "T", "U") : v);
       const [a, b] = [yaz(tr), yaz(katalog.en[k])];

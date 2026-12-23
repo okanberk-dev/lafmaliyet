@@ -245,7 +245,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
     <>
       <Header actions={<MonthPicker months={months} value={month} />} role={viewer.role} tip={await seciliSubeTipi()} para={await seciliParaBirimi()} />
       {/* İşletme geneli giderler alanının çipi (şube ayrımı parça 6) */}
-      <BranchViewChip area="ortak_gider" className="mb-4" />
+      <BranchViewChip area="ortak_gider" className="mb-4" dil={dil} />
       {note ? <Notice tone="neutral" size="sm" className="mb-4" title={note.title} text={note.text} /> : null}
       {/* Ay değişince form baştan kurulur: tarih yeni ayın tarihi olur (yalnız ?ay= değişince istemci durumu korunurdu) */}
       <MonthlyExpenses

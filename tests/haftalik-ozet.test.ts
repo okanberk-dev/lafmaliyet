@@ -728,7 +728,7 @@ test("Son gönderimler: haftalık özetin gidemeyen kaydı adıyla, iç işarets
   assert.equal(row("haftalik:2026-W45", null, true), null);
   assert.equal(row("digest:2026-10-26", "Alıcı adresi geçerli biçimde değil."), null);
   // Liste onu kullanır
-  assert.match(readFileSync(join(process.cwd(), "src/app/panel/hatirlaticilar/notifications-section.tsx"), "utf8"), /const weekly = weeklyLogText\(l\);[\s\S]*?weekly\?\.title \?\? "Gönderilemedi"/);
+  assert.match(readFileSync(join(process.cwd(), "src/app/panel/hatirlaticilar/notifications-section.tsx"), "utf8"), /const weekly = weeklyLogText\(l, dil\);[\s\S]*?weekly\?\.title \?\? m\.gonderilemedi/);
 });
 
 // ---------------------------------------------------------------- Kaynak denetimleri

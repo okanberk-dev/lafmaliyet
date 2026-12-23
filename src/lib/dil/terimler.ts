@@ -28,7 +28,7 @@ inspector localhost code caps lock ok story openssl rand hex
 ad affogato alarm an art cron drive jobs neon attributes authenticator bar barista batch beko card checklist connect cup dark dashboard demo disk eats fa false fire go google instagram part time
 anthropic can model production
 haccp happy hello her home hour http https iban in influencer internet karaoke kenya kg kilo kilogram latte log mac mar market may metre metropol microsoft
-migros mm mode net netplwiz no normal not null online panel param password pay per pesa pin plan platform pluxee port post program redis ref salon salt say
+migros mm mode net netplwiz no normal not null online panel param password pay per pesa pin plan platform pluxee port post program redis ref resend salon salt say
 self set setcard shift shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber update upstash vercel web
 webhook xls xlsx
 `

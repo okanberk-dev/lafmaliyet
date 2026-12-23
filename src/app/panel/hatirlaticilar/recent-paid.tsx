@@ -5,41 +5,46 @@ import { useOptimistic, useState } from "react";
 import { toast } from "sonner";
 
 import { EntryConfirm } from "@/app/panel/tedarikciler/[cari]/entry-confirm";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { AnchorNote } from "@/components/panel/anchor-note";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
-import { METHOD_LABEL } from "@/lib/cari/balance";
 import type { MonthEffect } from "@/lib/cari/months";
-import { dateTimeTR, dateTR, money, num, tl } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { odemeKartiMetin } from "@/lib/odeme-karti-metin";
 import { recentPaidKey, RECENT_PAID_DAYS, type RecentPaid } from "@/lib/recent-paid";
 import { unreachable } from "@/lib/unreachable";
 import { undoRecentPaid } from "@/server/actions/reminders";
 
+import { odemelerMetin } from "./odemeler-metin";
+
 /** Geri alınınca bildirim: başlık ve açıklama */
-function undoneText(e: RecentPaid): { title: string; description: string } {
+function undoneText(e: RecentPaid, dil: Dil = "tr"): { title: string; description: string } {
+  const m = odemelerMetin(dil);
   switch (e.kind) {
     case "invoice":
-      return { title: `${e.title} faturası ödenmemişe döndü`, description: "Ödendi işareti geri alındı." };
+      return { title: m.faturasiOdenmemiseDondu(e.title), description: m.odendiIsaretiGeriAlindi };
     case "reminder":
-      return { title: `${e.title} geri alındı`, description: "Hatırlatıcı ödenmeden önceki tarihine döndü." };
+      return { title: m.geriAlindi(e.title), description: m.hatirlaticiOdenmedenOncekiTarihine };
     case "cari":
       return e.converted
-        ? { title: `${e.title} ödemesi silindi`, description: "Kasa satırı eski türüne, gider kaydı yerine döndü; kapattığı kalemler yeniden açık." }
-        : { title: `${e.title} ödemesi silindi`, description: "Ödeme sayıldığı kalemlerden çıktı; kapattığı kalemler yeniden açık." };
+        ? { title: m.odemesiSilindi(e.title), description: m.kasaSatiriEskiTurune }
+        : { title: m.odemesiSilindi(e.title), description: m.odemeSayildigiKalemlerdenCikti };
     default:
       return unreachable(e.kind);
   }
 }
 
 /** Satırın türü: "Fatura", "Hatırlatıcı", "Hesaba ödeme" */
-function kindText(e: RecentPaid): string {
+function kindText(e: RecentPaid, dil: Dil = "tr"): string {
+  const m = odemelerMetin(dil);
   switch (e.kind) {
     case "invoice":
-      return "Fatura";
+      return m.fatura;
     case "reminder":
-      return "Hatırlatıcı";
+      return m.hatirlatici;
     case "cari":
-      return "Hesaba ödeme";
+      return m.hesabaOdeme;
     default:
       return unreachable(e.kind);
   }
@@ -51,13 +56,16 @@ function kindText(e: RecentPaid): string {
  * girilen ödeme silinir.
  */
 export function RecentPaidList({ items }: { items: RecentPaid[] }) {
+  const dil = useDil();
+  const m = useMetin(odemelerMetin);
+  const { money, num, tarih, tarihSaat, tl } = useBicim();
   const [pending, start] = useActionTransition();
   const [shown, hide] = useOptimistic(items, (state, key: string) => state.filter((e) => recentPaidKey(e) !== key));
   // Ödemeye çevir'in geri alınması gider kaydını geçmiş aya yazacaksa ay adıyla sorulur (K18)
   const [asking, setAsking] = useState<{ entry: RecentPaid; effects: MonthEffect[] } | null>(null);
 
   const undone = (e: RecentPaid) => {
-    const t = undoneText(e);
+    const t = undoneText(e, dil);
     toast.success(t.title, { description: t.description });
   };
   const undo = (e: RecentPaid) =>
@@ -71,9 +79,9 @@ export function RecentPaidList({ items }: { items: RecentPaid[] }) {
 
   const confirm = asking ? (
     <EntryConfirm
-      title="Ödemeye çevirmeyi geri al"
-      description={`${asking.entry.title}${asking.entry.amount ? ` · ${tl(asking.entry.amount, 2)}` : ""}: ödeme silinir, Kasa satırı alışverişe, gider kaydı yerine döner.`}
-      confirmLabel="Geri al"
+      title={m.odemeyeCevirmeyiGeriAl}
+      description={m.cevirmeGeriAlinir(`${asking.entry.title}${asking.entry.amount ? ` · ${tl(asking.entry.amount, 2)}` : ""}`)}
+      confirmLabel={m.geriAl}
       tone="primary"
       initialPast={asking.effects}
       run={(months) => undoRecentPaid(asking.entry.kind, asking.entry.id, months)}
@@ -86,7 +94,7 @@ export function RecentPaidList({ items }: { items: RecentPaid[] }) {
     return (
       <>
         <AnchorNote id="son-odenenler" className="mt-4 px-1 text-xs leading-5">
-          Son ödenenler: son {RECENT_PAID_DAYS} günde “Ödendi” denen kayıt şu an yok.
+          {m.sonOdenenlerSonGunde(RECENT_PAID_DAYS)}
         </AnchorNote>
         {confirm}
       </>
@@ -98,8 +106,8 @@ export function RecentPaidList({ items }: { items: RecentPaid[] }) {
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-card px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
           <RotateCcw size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium text-ink">Son ödenenler · {num(shown.length)}</span>
-            <span className="block text-xs text-ink-mute">Son {RECENT_PAID_DAYS} günde “Ödendi” denenler; yanlışlıkla işaretlediyseniz geri alın.</span>
+            <span className="block text-sm font-medium text-ink">{m.sonOdenenler(num(shown.length))}</span>
+            <span className="block text-xs text-ink-mute">{m.sonGundeOdendiDenenler(RECENT_PAID_DAYS)}</span>
           </span>
           <ChevronDown size={16} className="shrink-0 text-ink-quiet transition-transform group-open/r:rotate-180" aria-hidden="true" />
         </summary>
@@ -109,15 +117,15 @@ export function RecentPaidList({ items }: { items: RecentPaid[] }) {
               <div className="min-w-0">
                 <p className="text-sm font-medium break-words text-ink">{e.title}</p>
                 <p className="mt-0.5 text-xs break-words text-ink-mute">
-                  {kindText(e)}
-                  {e.dueDate ? ` · ${dateTR(e.dueDate)}` : ""}
+                  {kindText(e, dil)}
+                  {e.dueDate ? ` · ${tarih(e.dueDate)}` : ""}
                   {e.amount ? <span className="tabular"> · {money(e.amount)}</span> : null}
-                  {e.kind === "cari" && e.method ? ` · ${METHOD_LABEL[e.method]}` : ""}
-                  {e.kind === "cari" && e.items ? ` · ${num(e.items)} kalem` : ""} · {e.kind === "cari" ? "girildi" : "ödendi"} {dateTimeTR(e.at)}
+                  {e.kind === "cari" && e.method ? ` · ${odemeKartiMetin(dil).yontem[e.method]}` : ""}
+                  {e.kind === "cari" && e.items ? m.kalem(num(e.items)) : ""} · {e.kind === "cari" ? m.girildi : m.odendi} {tarihSaat(e.at)}
                 </p>
               </div>
-              <Button size="sm" variant="secondary" disabled={pending} onClick={() => undo(e)} aria-label={`${e.title}: ${e.kind === "cari" ? "ödemeyi geri al" : "ödendi işaretini geri al"}`} className="shrink-0">
-                <RotateCcw size={14} aria-hidden="true" /> Geri al
+              <Button size="sm" variant="secondary" disabled={pending} onClick={() => undo(e)} aria-label={`${e.title}: ${e.kind === "cari" ? m.odemeyiGeriAl : m.odendiIsaretiniGeriAl}`} className="shrink-0">
+                <RotateCcw size={14} aria-hidden="true" /> {m.geriAl}
               </Button>
             </li>
           ))}
