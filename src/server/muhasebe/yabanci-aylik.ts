@@ -5,6 +5,7 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { iadelerOf, iadelerOkunamadiOf, iadeVar } from "@/lib/asilpos/iadeler";
 import { hasFeature, mobilParaAcik } from "@/lib/branch-features";
 import { anaParaSubesi, type BranchRow } from "@/lib/branches";
+import { businessDate } from "@/lib/cash-report";
 import { monthLastDay } from "@/lib/closed-period";
 import { paraBicimi } from "@/lib/format";
 import { sumKurus } from "@/lib/money";
@@ -117,6 +118,7 @@ export async function loadYabanciAylik(branch: BranchRow, month: string, now = n
     month,
     branch: { id: branch.id, name: branch.name, country: branch.country ?? "", currency: branch.currency ?? "", locale: branch.locale ?? null },
     createdAt: now,
+    ...(month === businessDate(now).slice(0, 7) ? { ayBitmedi: true as const } : {}),
     days,
     iadeler,
     iadeOkunamadi,

@@ -229,3 +229,29 @@ test("stok çıkışları: numune ayrı satır, mağaza kullanımından ayrı ad
 test("tanınmayan para biriminde dosya kurulmaz", () => {
   assert.throws(() => buildYabanciAylikWorkbook(veri({ branch: { ...veri().branch, currency: "USD" } })), /para birimi tanınmıyor/);
 });
+
+test("süren ay: listenin başında 'devam ediyor' diye, seçili gelen geçen ay; dosyanın başlığı ayın bitmediğini iki dilde söyler", async () => {
+  const { aylikKitapAylari } = await import("../src/app/panel/subeler/[id]/muhasebe-baglantisi-card");
+  const { months, varsayilan } = aylikKitapAylari("2026-01-05");
+  assert.deepEqual(months.slice(0, 2), [{ month: "2026-01", title: "Ocak 2026 (devam ediyor)" }, { month: "2025-12", title: "Aralık 2025" }]);
+  assert.deepEqual([months.length, varsayilan], [13, "2025-12"]);
+  const { buildYabanciAylikWorkbook } = await import("../src/lib/muhasebe/yabanci-aylik");
+  const baslik = (locale: string, ayBitmedi: boolean) =>
+    String(
+      buildYabanciAylikWorkbook({
+        month: "2026-01",
+        branch: { id: "nairobi", name: "Nairobi", country: "KE", currency: "KES", locale },
+        createdAt: new Date("2026-01-05T09:00:00Z"),
+        days: [],
+        iadeler: [],
+        iadeOkunamadi: [],
+        mobileNames: [],
+        mobileOn: true,
+        stok: { acik: false, satirlar: [] },
+        ...(ayBitmedi ? { ayBitmedi: true as const } : {}),
+      }).worksheets[0].getCell("A1").value,
+    );
+  assert.match(baslik("en", true), / · Month not finished$/);
+  assert.match(baslik("tr", true), / · Ay bitmedi$/);
+  assert.doesNotMatch(baslik("en", false), /not finished/);
+});

@@ -79,6 +79,8 @@ export interface YabanciAylikVeri {
   /** Şubenin profili: ülke, para birimi ve dil buradan (sabit yok) */
   branch: { id: string; name: string; country: string; currency: string; locale?: string | null };
   createdAt: Date;
+  /** Ay sürüyor: dosyada gelen günler var, başlık bunu söyler */
+  ayBitmedi?: true;
   /** Z'si olan günler (tarih sırasıyla) */
   days: YabanciGun[];
   /** İadesi olan günler (tarih sırasıyla); iade bu dosyanın ayında yapıldı, satışın ayı ne olursa olsun */
@@ -114,6 +116,7 @@ interface Metinler {
   muaf: string;
   sayfa: { ozet: string; gunluk: string; iade: string; stok: string };
   baslik: (sube: string, ay: string) => string;
+  ayBitmedi: string;
   olusturma: (an: string, birim: string, ulke: string) => string;
   kaynak: string;
   bolum: { satis: string; vergi: string; odeme: string; stok: string };
@@ -150,6 +153,7 @@ const TR: Metinler = {
   muaf: "muaf",
   sayfa: { ozet: "Özet", gunluk: "Günlük satış", iade: "Önceki gün iadeleri", stok: "Stok çıkışları" },
   baslik: (sube, ay) => `${sube} · Aylık muhasebe dosyası · ${ay}`,
+  ayBitmedi: "Ay bitmedi",
   olusturma: (an, birim, ulke) => `Oluşturulma: ${an} · Para birimi: ${birim} · Ülke: ${ulke}`,
   kaynak: "Tutarlar kasanın gün sonu Z raporlarından, şubenin para biriminde. Panelin kayıtlarıdır; resmi defter ve beyan muhasebecinindir.",
   bolum: { satis: "Satış", vergi: "Vergi koduna göre matrah ve vergi", odeme: "Ödeme türleri", stok: "Stok çıkışları" },
@@ -186,6 +190,7 @@ const EN: Metinler = {
   muaf: "exempt",
   sayfa: { ozet: "Summary", gunluk: "Daily sales", iade: "Refunds", stok: "Stock exits" },
   baslik: (sube, ay) => `${sube} · Monthly accounts file · ${ay}`,
+  ayBitmedi: "Month not finished",
   olusturma: (an, birim, ulke) => `Created: ${an} · Currency: ${birim} · Country: ${ulke}`,
   kaynak: "Amounts are from the till's end-of-day Z reports, in the branch's currency. These are the panel's records; the official books and tax returns are the accountant's.",
   bolum: { satis: "Sales", vergi: "Taxable amount and VAT by tax code", odeme: "Payment types", stok: "Stock exits" },
@@ -431,7 +436,7 @@ export function buildYabanciAylikWorkbook(d: YabanciAylikVeri): ExcelJS.Workbook
   // ---------------------------------------------------------------- Özet
   const ov = wb.addWorksheet(m.sayfa.ozet, { pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
   ov.columns = [{ width: 34 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }];
-  ov.addRow([m.baslik(d.branch.name, ayAdi)]).font = { bold: true, size: 16, color: { argb: HEADER_ARGB } };
+  ov.addRow([`${m.baslik(d.branch.name, ayAdi)}${d.ayBitmedi ? ` · ${m.ayBitmedi}` : ""}`]).font = { bold: true, size: 16, color: { argb: HEADER_ARGB } };
   ov.addRow([m.olusturma(an, para.kod, ulke.kod === d.branch.country ? ulke.ad[dil] : d.branch.country)]).font = MUTED;
   ov.addRow([m.kaynak]).font = MUTED;
   ov.addRow([]);
