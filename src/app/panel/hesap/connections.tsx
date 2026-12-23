@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { hesapMetin } from "@/app/panel/hesap/hesap-metin";
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +21,7 @@ import { revokeAllConnections, revokeConnection } from "@/server/actions/mcp";
  * Claude'da "Bağlan" gerekir. Bu bileşen istemci kimliğini ya da anahtarı hiç almaz.
  */
 export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[]; calls: CallView[]; mcpUrl: string }) {
+  const m = useMetin(hesapMetin);
   const [confirm, setConfirm] = useState<ConnectionView | "all" | null>(null);
   const [pending, start] = useActionTransition();
 
@@ -32,16 +35,16 @@ export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[
         return;
       }
       setConfirm(null);
-      toast.success(target === "all" ? "Bağlantılar kaldırıldı" : "Bağlantı kaldırıldı");
+      toast.success(target === "all" ? m.bagli.kaldirildiCok : m.bagli.kaldirildi);
     });
   }
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(mcpUrl);
-      toast.success("Adres kopyalandı");
+      toast.success(m.bagli.adresKopyalandi);
     } catch {
-      toast.error("Kopyalanamadı; adresi elle seçip kopyalayın");
+      toast.error(m.bagli.adresKopyalanamadi);
     }
   }
 
@@ -49,8 +52,8 @@ export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[
     <>
       <CardHeader
         icon={<PlugZap />}
-        title="Bağlı uygulamalar"
-        description="Claude gibi uygulamalar panelinizi yalnız okuyabilir, değişiklik yapamaz. Bağlantıyı buradan kaldırabilirsiniz."
+        title={m.bagli.baslik}
+        description={m.bagli.aciklama}
       />
       <CardContent className="space-y-3">
         {rows.length ? (
@@ -65,21 +68,21 @@ export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[
                   {/* Telefonda satır yalnız ayraçlarda kırılır ("Son kullanım" ile tarihi ayrılmaz) */}
                   <p className="mt-1 text-[13px] leading-5 text-ink-mute">
                     <span className="whitespace-nowrap">
-                      Bağlandı: <span className="tabular">{r.connected}</span>
+                      {m.bagli.baglandi} <span className="tabular">{r.connected}</span>
                     </span>{" "}
                     ·{" "}
                     <span className="whitespace-nowrap">
                       {r.lastUsed ? (
                         <>
-                          Son kullanım: <span className="tabular">{r.lastUsed}</span>
+                          {m.bagli.sonKullanim} <span className="tabular">{r.lastUsed}</span>
                         </>
                       ) : (
-                        "Henüz kullanılmadı"
+                        m.bagli.kullanilmadi
                       )}
                     </span>{" "}
                     ·{" "}
                     <span className="whitespace-nowrap">
-                      Sona erer: <span className="tabular">{r.expires}</span>
+                      {m.bagli.sonaErer} <span className="tabular">{r.expires}</span>
                     </span>
                   </p>
                 </div>
@@ -89,24 +92,24 @@ export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[
                   className="shrink-0 text-bad hover:bg-bad-soft hover:text-bad max-sm:h-11"
                   disabled={pending}
                   onClick={() => setConfirm(r)}
-                  aria-label={`${r.label} (${r.host}) bağlantısını kaldır`}
+                  aria-label={m.bagli.kaldirAd(r.label, r.host)}
                 >
-                  Kaldır
+                  {m.bagli.kaldir}
                 </Button>
               </li>
             ))}
           </ul>
         ) : (
           <>
-            <p className="text-sm text-ink-soft">Bağlı uygulama yok.</p>
+            <p className="text-sm text-ink-soft">{m.bagli.yok}</p>
             <Well className="space-y-3 text-sm leading-6 text-ink-soft ring-1 ring-line">
               {/* Claude'un menü adları İngilizce (Anthropic'in belgesindeki gibi); bağlantı doğrudan o sayfayı açar */}
               <p>
-                Claude&apos;dan panele soru sormak için Claude&apos;da (web ya da masaüstü){" "}
+                {m.bagli.nasil1}{" "}
                 <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer" className="font-semibold whitespace-nowrap text-ink underline underline-offset-2">
-                  Customize › Connectors
+                  {/* dil-sabit: Claude'daki düğmenin adı */ "Customize › Connectors"}
                 </a>{" "}
-                sayfasında <strong className="font-semibold text-ink">Add custom connector</strong> düğmesine basıp bu adresi girin:
+                {m.bagli.nasil2} <strong className="font-semibold text-ink">{/* dil-sabit: Claude'daki düğmenin adı */ "Add custom connector"}</strong> {m.bagli.nasil3}
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 {/* Adres tek satırda, sığmazsa kayar (ortadan bölünmez); telefonda kendi satırında, Kopyala altında */}
@@ -114,7 +117,7 @@ export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[
                   {mcpUrl}
                 </code>
                 <Button variant="secondary" size="sm" onClick={copy}>
-                  <Copy size={14} /> Kopyala
+                  <Copy size={14} /> {m.kopyala}
                 </Button>
               </div>
               {/* Yardım'daki soru aramayla açılır (?ara=, ilk eşleşen cevap açık gelir) */}
@@ -122,7 +125,7 @@ export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[
                 href={`/panel/yardim?ara=${encodeURIComponent("Claude'dan panele")}`}
                 className="inline-flex min-h-11 items-center font-medium text-ink underline underline-offset-2 sm:min-h-0"
               >
-                Nasıl yapılır? → Yardım
+                {m.bagli.yardim}
               </Link>
             </Well>
           </>
@@ -131,7 +134,7 @@ export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[
         {rows.length || calls.length ? (
           <details className="group/calls rounded-card bg-surface ring-1 ring-line">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 py-2.5 text-sm font-medium text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
-              Son sorular ({calls.length})
+              {m.bagli.sonSorular(calls.length)}
               <ChevronDown size={16} className="shrink-0 text-ink-quiet transition-transform group-open/calls:rotate-180" aria-hidden="true" />
             </summary>
             {calls.length ? (
@@ -143,27 +146,27 @@ export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[
                     </span>
                     {c.ok ? null : (
                       <Badge tone="red" className="shrink-0">
-                        hata
+                        {m.bagli.hata}
                       </Badge>
                     )}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="px-4 pb-3 text-[13px] text-ink-mute">Henüz soru yok.</p>
+              <p className="px-4 pb-3 text-[13px] text-ink-mute">{m.bagli.soruYok}</p>
             )}
           </details>
         ) : null}
 
         <p className="text-[13px] leading-5 text-pretty text-ink-mute">
-          Parolanızı değiştirince, iki adımlı doğrulamayı açıp kapatınca ya da diğer cihazlardaki oturumları kapatınca Claude bağlantısı da kapanır.
+          {m.bagli.kapanir}
         </p>
       </CardContent>
       {rows.length >= 2 ? (
         <CardFooter>
-          <span>{rows.length} bağlı uygulama</span>
+          <span>{m.bagli.uygulama(rows.length)}</span>
           <Button variant="secondary" size="sm" disabled={pending} onClick={() => setConfirm("all")} className="max-sm:h-11">
-            Hepsini kaldır
+            {m.bagli.hepsiniKaldir}
           </Button>
         </CardFooter>
       ) : null}
@@ -173,13 +176,13 @@ export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[
         onClose={() => (pending ? undefined : setConfirm(null))}
         onConfirm={run}
         pending={pending}
-        title={confirm === "all" ? "Bütün bağlantılar kaldırılsın mı?" : "Claude bağlantısı kaldırılsın mı?"}
+        title={confirm === "all" ? m.bagli.soruCok : m.bagli.soruTek}
         description={
           confirm === "all"
-            ? `${rows.length} uygulama panelinizi bir daha okuyamaz.`
-            : "Claude panelinizi bir daha okuyamaz. Yeniden bağlamak için Claude'da bağlayıcıya tekrar “Bağlan” demeniz gerekir."
+            ? m.bagli.okuyamazCok(rows.length)
+            : m.bagli.okuyamazTek
         }
-        confirmLabel={confirm === "all" ? "Hepsini kaldır" : "Bağlantıyı kaldır"}
+        confirmLabel={confirm === "all" ? m.bagli.hepsiniKaldir : m.bagli.baglantiyiKaldir}
       />
     </>
   );

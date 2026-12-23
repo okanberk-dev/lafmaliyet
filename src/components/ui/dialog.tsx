@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { cn } from "@/lib/utils";
 
 /** Telefon genişliği (Tailwind sm altı): pencere alttan açılan sayfa (bottom sheet) olur */
@@ -57,7 +58,7 @@ export function Dialog({
   footerStart,
   footerStartOnPhone = "footer",
   size = "md",
-  closeLabel = "Kapat",
+  closeLabel: closeLabelVer,
 }: {
   open: boolean;
   onClose: () => void;
@@ -77,6 +78,8 @@ export function Dialog({
   /** Kapat düğmesinin erişilebilir adı (şubenin dilinde konuşan ekranlar: mağaza sayımı "Close") */
   closeLabel?: string;
 }) {
+  const m = useKitMetni();
+  const closeLabel = closeLabelVer ?? m.kapat;
   const ref = useRef<HTMLDialogElement>(null);
   // Arka plana tıklama yalnızca basış da arka planda başladıysa kapatır (alandan dışarı sürüklenen seçim kapatmasın)
   const downOnBackdrop = useRef(false);

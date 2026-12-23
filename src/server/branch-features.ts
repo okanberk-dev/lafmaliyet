@@ -5,9 +5,11 @@ import { eq, sql } from "drizzle-orm";
 import { profilDegisiyor } from "@/lib/asilpos/profil";
 import { type BranchFeature, branchFeatures, featureBranches, featureChangeError, featureLabel, featureOffText, staffFeatureError, withFeature } from "@/lib/branch-features";
 import { sortBranches } from "@/lib/branches";
+import { magazaDiliCoz } from "@/lib/dil";
 import { magazaKilidi } from "@/lib/perakende/magaza-yetkileri";
 import { kimlikZorunlu } from "@/lib/sube-tipi";
 import { KAPSAM_METINLERI, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
+import { requestUser } from "@/server/auth/istek-kullanicisi";
 import { gorunurSubeler, staffBranchLock } from "@/server/branch-scope";
 import { logSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
@@ -100,7 +102,7 @@ export async function magazaHesabinaKapali(): Promise<string | null> {
   const { kutuk, kilit, subeler, kapsamli } = await gorunurSubeler();
   if (kapsamli) return subeler.some((b) => b.kind === "fiziksel" && !kimlikZorunlu(b)) ? null : KAPSAM_METINLERI[kapsamli.dil].YAZIM;
   if (!magazaKilidi(kutuk, kilit)) return null;
-  return KAPSAM_METINLERI[kutuk.find((b) => b.id === kilit)?.locale === "en" ? "en" : "tr"].YAZIM;
+  return KAPSAM_METINLERI[magazaDiliCoz(await requestUser().then((u) => u ?? {}), kutuk.find((b) => b.id === kilit)?.locale)].YAZIM;
 }
 
 /** `magazaHesabinaKapali`'nın eylem hâli: kapalıysa UserError */

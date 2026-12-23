@@ -14,12 +14,13 @@ import type { Okutma, OkutmaHatasi } from "@/lib/barkod/okutma";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import { barkodBicimi, barkodYaz, NITELIK_EN_COK, SATIS_BIRIMLERI, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { urunYolu } from "@/lib/perakende/magaza-ekranlari";
-import { birimAdi, fiyatAlani, fiyatOku, hataMetni, kdvBosSecenegi, urunMetinleri } from "@/lib/perakende/urun-metin";
+import { birimAdi, fiyatAlani, fiyatOku, kdvBosSecenegi, urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { KdvGorunumu } from "@/lib/perakende/vergi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { magazaUrunuKaydet } from "@/server/actions/magaza-urun";
 import type { PerakendeUrunu } from "@/server/perakende/katalog";
 
+import { useHataMetni } from "./hata-metni";
 import { Uyari } from "./sayim-bitir";
 import { eslesmeyiBirak } from "./urun-eslesmesi";
 
@@ -104,6 +105,7 @@ export function YeniUrunFormu(props: Omit<UrunFormuProps, "urun" | "onEklendi">)
 }
 
 export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kategoriOnerileri, vergi, okuyucu, onEklendi }: UrunFormuProps) {
+  const hataMetni = useHataMetni();
   const m = urunMetinleri(dil);
   const router = useRouter();
   const kimlik = useId();

@@ -3,7 +3,9 @@
 import { Ban, Eye, Loader2, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import { baglanMetin } from "@/app/baglan/baglan-metin";
 import { AuthError, AuthHeading, authButton, authCard, FloatingPasswordField } from "@/app/giris/auth-ui";
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { actionErrorText, useActionTransition } from "@/components/ui/action-error";
 import type { ConsentText, Rich } from "@/lib/mcp/oauth";
 import { approveConnection, denyConnection } from "@/server/actions/mcp";
@@ -47,10 +49,11 @@ function Notice({ children }: { children: ReactNode }) {
 
 /** Personel ya da bağlantı tavanı: yalnız "Reddet ve Claude'a dön" */
 export function DenyButton({ istek, label }: { istek: string; label: string }) {
+  const m = useMetin(baglanMetin);
   const [pending, start] = useActionTransition();
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (leaving) return <Leaving text="Reddedildi. Claude'a dönülüyor…" />;
+  if (leaving) return <Leaving text={m.form.reddedildi} />;
   return (
     <div className="flex flex-col gap-3">
       {error ? <AuthError>{error}</AuthError> : null}
@@ -76,6 +79,7 @@ export function DenyButton({ istek, label }: { istek: string; label: string }) {
 }
 
 export function ConsentForm({ istek, text }: { istek: string; text: ConsentText }) {
+  const m = useMetin(baglanMetin);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
@@ -100,7 +104,7 @@ export function ConsentForm({ istek, text }: { istek: string; text: ConsentText 
         setError(res.error);
         return;
       }
-      setLeaving(kind === "approve" ? "Claude'a dönülüyor…" : "Reddedildi. Claude'a dönülüyor…");
+      setLeaving(kind === "approve" ? m.form.donuluyor : m.form.reddedildi);
       window.location.replace(res.data.redirectTo);
     });
   }
@@ -136,7 +140,7 @@ export function ConsentForm({ istek, text }: { istek: string; text: ConsentText 
           </section>
           <div className="flex flex-col gap-1.5 text-[15px] leading-6 text-black/70">
             <p className="break-words">
-              Hesap: <strong className="font-semibold text-black/90">{text.account.name}</strong> <span className="break-all">({text.account.email})</span>
+              {m.form.hesap} <strong className="font-semibold text-black/90">{text.account.name}</strong> <span className="break-all">({text.account.email})</span>
             </p>
             <p>
               <Strong parts={text.validity} />
@@ -152,7 +156,7 @@ export function ConsentForm({ istek, text }: { istek: string; text: ConsentText 
             <input type="hidden" name="username" autoComplete="username" value={text.account.email} readOnly />
             <FloatingPasswordField
               id="password"
-              label="Parolanız"
+              label={m.form.parolaniz}
               name="password"
               autoComplete="current-password"
               required
@@ -169,11 +173,11 @@ export function ConsentForm({ istek, text }: { istek: string; text: ConsentText 
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <button type="button" disabled={busy !== null} onClick={() => go("deny")} className={`${secondaryButton} max-sm:w-full`}>
                 {busy === "deny" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-                Reddet
+                {m.form.reddet}
               </button>
               <button type="submit" disabled={busy !== null} className={`${authButton} max-sm:w-full`}>
                 {busy === "approve" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-                {busy === "approve" ? "Bekleyin…" : "İzin ver"}
+                {busy === "approve" ? m.form.bekleyin : m.form.izinVer}
               </button>
             </div>
           </form>

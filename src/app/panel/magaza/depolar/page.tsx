@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { DepoListesi } from "@/components/magaza/depo-listesi";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { PageHeader } from "@/components/panel/page-header";
@@ -45,14 +46,16 @@ async function Icerik() {
     );
   const [depolar, kasa] = await Promise.all([depolariListele(stokKisisiOf(k.me), k.sube.id), kasaStokDestegi(k.sube.id)]);
   return (
-    <div lang={k.dil} className="flex flex-col gap-4">
-      <PageHeader title={m.baslik} path={MAGAZA_DEPOLAR_YOLU} role={k.me.role} description={`${k.sube.name} · ${m.aciklama}`} />
-      {depoSeviyede(kasa.seviye) ? null : (
-        <Uyari ton="warn">
-          <span data-depo-kasa-eski="">{m.hata.kasa_eski}</span>
-        </Uyari>
-      )}
-      <DepoListesi sube={k.sube.id} dil={k.dil} depolar={depolar} />
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil} className="flex flex-col gap-4">
+        <PageHeader title={m.baslik} path={MAGAZA_DEPOLAR_YOLU} role={k.me.role} description={`${k.sube.name} · ${m.aciklama}`} />
+        {depoSeviyede(kasa.seviye) ? null : (
+          <Uyari ton="warn">
+            <span data-depo-kasa-eski="">{m.hata.kasa_eski}</span>
+          </Uyari>
+        )}
+        <DepoListesi sube={k.sube.id} dil={k.dil} depolar={depolar} />
+      </div>
+    </DilKoku>
   );
 }

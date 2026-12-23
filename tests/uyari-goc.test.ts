@@ -7,12 +7,13 @@
 // Çalıştırma: npx tsx --test tests/uyari-goc.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = process.cwd();
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 
 /** Bekçinin kapsamı: panelin ekranları ve panel bileşenleri (.tsx) */
 function scopeFiles(): string[] {

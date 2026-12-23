@@ -27,6 +27,7 @@ import { KapsamRozetleri } from "@/components/yonetici-kapsami/rozetler";
 import { twoFactorRequiredFor } from "@/lib/admin-security";
 import { ASIL_ADRES_KAYNAGI_METNI, ASIL_EPOSTA_SABIT, ASIL_HER_SUBE, ASIL_YONETICI } from "@/lib/asil-yonetici";
 import { ROLES, type Role } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 import type { AssignableRole } from "@/lib/roles";
 import { passwordProblem } from "@/lib/password-rules";
 import { isStepUpError, type StepUpConfirm } from "@/lib/step-up";
@@ -73,6 +74,8 @@ export interface AdayHesap {
   role: AltRol;
   active: boolean;
   branchId: string | null;
+  /** Kendi dil seçimi (Yönetici ekle sihirbazı gösterir); seçmediyse null */
+  locale: Dil | null;
 }
 /** Yöneticiliği alınan hesabın yeni rolü: müdür ya da personel (muhasebeci 4 Aralık 2026'da kaldırıldı) */
 const ALT_ROLLER: readonly YeniAltRol[] = ["manager", "staff"];

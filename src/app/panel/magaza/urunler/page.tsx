@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { MagazaKdv } from "@/components/magaza/magaza-kdv";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { KategoriSecici, UrunArama } from "@/components/magaza/urun-arama";
@@ -11,11 +12,13 @@ import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_ICE_AKTAR_YOLU, MAGAZA_URUNLER_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { hasFeature } from "@/lib/branch-features";
 import { agacDuzlestir, LISTE_DURUMLARI, maliyetsiz, listeAdresi, listeDurumuOf, sayfaOf, yolZinciri, type KategoriDugumu, type ListeDurumu } from "@/lib/perakende/urun-ekrani";
-import { urunMetinleri, urunSayfaBasligi } from "@/lib/perakende/urun-metin";
+import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { urunSayfaBasligi } from "@/server/magaza-basligi";
 import { katalogAgaclari, katalogListele, SAYFA_BOYU } from "@/server/perakende/katalog";
 import { stokGorunumleri } from "@/server/perakende/urun-bul";
 import { UserError } from "@/server/user-error";
@@ -24,7 +27,7 @@ import { UrunKapali, urunKapisi } from "./ortak";
 
 /** Sekme başlığı şubenin dilinde ("Products" / "Ürünler") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: urunSayfaBasligi(await selectedBranchRow().catch(() => null), "liste") };
+  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "liste") };
 }
 
 /**
@@ -101,100 +104,103 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   );
 
   return (
-    <div lang={b.dil}>
-      <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} description={m.listeAciklama(k.sube.name, tam.toplam)} actions={eylem} />
-      <div className="mb-4">
-        <MagazaKdv subeId={k.sube.id} dil={b.dil} vergi={k.vergi} />
-      </div>
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        <aside className="hidden w-64 shrink-0 lg:block" aria-label={m.kategoriler} data-kategori-agaci="">
-          <h2 className="mb-2 text-sm font-semibold text-ink">{m.kategoriler}</h2>
-          <ul className="flex flex-col gap-0.5 text-sm">
-            <li>
-              <Link href={adres({ kategori: null, sayfa: 1 })} className={dugumSinifi(!kategori)} aria-current={!kategori ? "page" : undefined}>
-                <span className="min-w-0 flex-1 break-words">{m.tumKategoriler}</span>
-                <span className="text-xs text-ink-mute tabular">{sayi(agac.toplam, b.dil)}</span>
-              </Link>
-            </li>
-            <Dugumler dugumler={agac.kokler} acik={new Set(yolZinciri(kategori))} secili={kategori} adres={(yol) => adres({ kategori: yol, sayfa: 1 })} dil={b.dil} />
-          </ul>
-        </aside>
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="flex flex-col gap-3">
-            <UrunArama subeId={k.sube.id} dil={b.dil} okuyucu={k.okuyucu} q={q} durum={durum} kategori={kategori} />
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <nav aria-label={m.durumEtiket} className="flex flex-wrap gap-1.5" data-durum-suzgeci="">
-                {LISTE_DURUMLARI.map((d) => (
-                  <Link
-                    key={d}
-                    href={adres({ durum: d, sayfa: 1 })}
-                    aria-current={d === durum ? "page" : undefined}
-                    className={cn(
-                      "inline-flex min-h-11 items-center rounded-full px-4 text-sm ring-1 ring-inset",
-                      d === durum ? "bg-ink font-medium text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line-strong hover:bg-sunken",
-                    )}
-                    data-durum={d}
-                  >
-                    {m.durum[d]}
-                  </Link>
-                ))}
-              </nav>
-              <KategoriSecici dil={b.dil} secenekler={duz} kategori={kategori} q={q} durum={durum} className="lg:hidden sm:ml-auto sm:w-64" />
+    <DilKoku dil={b.dil}>
+      <div lang={b.dil}>
+        <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} description={m.listeAciklama(k.sube.name, tam.toplam)} actions={eylem} />
+        <div className="mb-4">
+          <MagazaKdv subeId={k.sube.id} dil={b.dil} vergi={k.vergi} />
+        </div>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+          <aside className="hidden w-64 shrink-0 lg:block" aria-label={m.kategoriler} data-kategori-agaci="">
+            <h2 className="mb-2 text-sm font-semibold text-ink">{m.kategoriler}</h2>
+            <ul className="flex flex-col gap-0.5 text-sm">
+              <li>
+                <Link href={adres({ kategori: null, sayfa: 1 })} className={dugumSinifi(!kategori)} aria-current={!kategori ? "page" : undefined}>
+                  <span className="min-w-0 flex-1 break-words">{m.tumKategoriler}</span>
+                  <span className="text-xs text-ink-mute tabular">{sayi(agac.toplam, b.dil)}</span>
+                </Link>
+              </li>
+              <Dugumler dugumler={agac.kokler} acik={new Set(yolZinciri(kategori))} secili={kategori} adres={(yol) => adres({ kategori: yol, sayfa: 1 })} dil={b.dil} />
+            </ul>
+          </aside>
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            <div className="flex flex-col gap-3">
+              <UrunArama subeId={k.sube.id} dil={b.dil} okuyucu={k.okuyucu} q={q} durum={durum} kategori={kategori} />
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <nav aria-label={m.durumEtiket} className="flex flex-wrap gap-1.5" data-durum-suzgeci="">
+                  {LISTE_DURUMLARI.map((d) => (
+                    <Link
+                      key={d}
+                      href={adres({ durum: d, sayfa: 1 })}
+                      aria-current={d === durum ? "page" : undefined}
+                      className={cn(
+                        "inline-flex min-h-11 items-center rounded-full px-4 text-sm ring-1 ring-inset",
+                        d === durum ? "bg-ink font-medium text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line-strong hover:bg-sunken",
+                      )}
+                      data-durum={d}
+                    >
+                      {m.durum[d]}
+                    </Link>
+                  ))}
+                </nav>
+                <KategoriSecici dil={b.dil} secenekler={duz} kategori={kategori} q={q} durum={durum} className="lg:hidden sm:ml-auto sm:w-64" />
+              </div>
             </div>
-          </div>
-          {hata ? (
-            <Uyari ton="bad" alert>
-              {b.dil === "en" ? "The filter could not be applied: check the search and the category" : hata}
-            </Uyari>
-          ) : null}
-          <p className="text-sm text-ink-mute" data-liste-toplam={liste.toplam}>
-            {m.urunSayisi(liste.toplam)}
-            {secili ? ` · ${secili.yol}` : ""}
-          </p>
-          {liste.urunler.length === 0 ? (
-            tam.toplam === 0 && !q && durum === "acik" ? (
-              <EmptyState icon={<Tags size={22} aria-hidden="true" />} title={m.bosKatalog} description={m.bosKatalogAciklama} />
+            {hata ? (
+              <Uyari ton="bad" alert>
+                {b.dil === "en" ? "The filter could not be applied: check the search and the category" : hata}
+              </Uyari>
+            ) : null}
+            <p className="text-sm text-ink-mute" data-liste-toplam={liste.toplam}>
+              {m.urunSayisi(liste.toplam)}
+              {secili ? ` · ${secili.yol}` : ""}
+            </p>
+            {liste.urunler.length === 0 ? (
+              tam.toplam === 0 && !q && durum === "acik" ? (
+                <EmptyState icon={<Tags size={22} aria-hidden="true" />} title={m.bosKatalog} description={m.bosKatalogAciklama} />
+              ) : (
+                <EmptyState icon={<Tags size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
+              )
             ) : (
-              <EmptyState icon={<Tags size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
-            )
-          ) : (
-            <UrunListesi
-              subeId={k.sube.id}
-              b={b}
-              kesir={k.kesir}
-              urunler={urunler}
-              toplam={liste.toplam}
-              suzgec={{ arama: q || undefined, kategori: kategori ?? undefined, durum }}
-              kategori={secili ? { yol: secili.yol, sayi: secili.sayi } : null}
-              vergi={k.vergi}
-            />
-          )}
-          {sayfaSayisi > 1 ? (
-            <nav className="flex items-center justify-between gap-2" aria-label={m.sayfa(liste.sayfa, sayfaSayisi)} data-sayfalama="">
-              {liste.sayfa > 1 ? (
-                <ButtonLink href={adres({ sayfa: liste.sayfa - 1 })} variant="secondary" size="lg" data-onceki="">
-                  <ChevronLeft size={18} aria-hidden="true" />
-                  {m.onceki}
-                </ButtonLink>
-              ) : (
-                <span />
-              )}
-              <span className="text-sm text-ink-mute tabular" data-sayfa={liste.sayfa}>
-                {m.sayfa(liste.sayfa, sayfaSayisi)}
-              </span>
-              {liste.sayfa < sayfaSayisi ? (
-                <ButtonLink href={adres({ sayfa: liste.sayfa + 1 })} variant="secondary" size="lg" data-sonraki="">
-                  {m.sonraki}
-                  <ChevronRight size={18} aria-hidden="true" />
-                </ButtonLink>
-              ) : (
-                <span />
-              )}
-            </nav>
-          ) : null}
+              <UrunListesi
+                subeId={k.sube.id}
+                b={b}
+                kesir={k.kesir}
+                urunler={urunler}
+                toplam={liste.toplam}
+                suzgec={{ arama: q || undefined, kategori: kategori ?? undefined, durum }}
+                kategori={secili ? { yol: secili.yol, sayi: secili.sayi } : null}
+                vergi={k.vergi}
+                etiket={hasFeature(k.sube, "etiket")}
+              />
+            )}
+            {sayfaSayisi > 1 ? (
+              <nav className="flex items-center justify-between gap-2" aria-label={m.sayfa(liste.sayfa, sayfaSayisi)} data-sayfalama="">
+                {liste.sayfa > 1 ? (
+                  <ButtonLink href={adres({ sayfa: liste.sayfa - 1 })} variant="secondary" size="lg" data-onceki="">
+                    <ChevronLeft size={18} aria-hidden="true" />
+                    {m.onceki}
+                  </ButtonLink>
+                ) : (
+                  <span />
+                )}
+                <span className="text-sm text-ink-mute tabular" data-sayfa={liste.sayfa}>
+                  {m.sayfa(liste.sayfa, sayfaSayisi)}
+                </span>
+                {liste.sayfa < sayfaSayisi ? (
+                  <ButtonLink href={adres({ sayfa: liste.sayfa + 1 })} variant="secondary" size="lg" data-sonraki="">
+                    {m.sonraki}
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </ButtonLink>
+                ) : (
+                  <span />
+                )}
+              </nav>
+            ) : null}
+          </div>
         </div>
       </div>
-    </div>
+    </DilKoku>
   );
 }
 

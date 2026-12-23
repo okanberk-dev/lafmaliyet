@@ -1,9 +1,10 @@
 import "server-only";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { after } from "next/server";
 
 import { branchFeatures } from "@/lib/branch-features";
+import { gecerliDil, magazaDiliCoz, type Dil } from "@/lib/dil";
 import { magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
 import { magazaPushMetni } from "@/lib/perakende/magaza-bildirim";
 import { can, isAdmin } from "@/lib/roles";
@@ -17,7 +18,7 @@ import { reachableUsers } from "./reachable";
 
 /*
  * Mağaza belgelerinin telefon bildirimi (docs/BILDIRIMLER.md › Mağaza belgeleri): belge yetkilinin işine düşünce,
- * yöneticilere ve o mağazanın müdürüne "Onay bildirimleri" konusunda kısa bildirim (metin şubenin dilinde, tutar ve adet yok;
+ * yöneticilere ve o mağazanın müdürüne "Onay bildirimleri" konusunda kısa bildirim (metin alıcının dilinde, seçmemişse şubenin; tutar ve adet yok;
  * src/lib/perakende/magaza-bildirim.ts). İki an:
  * - sayım: kasa farkı yazıp sayım `incelemede`ye geçince (kasanın `sonuc` bildirimi; src/server/asilpos/stok-belgesi.ts). Aynı
  *   sonucun yeniden gönderimi (`tekrar`) bildirim göndermez. "Saymaya devam"dan sonra yeniden bitirilen sayım yeni sürümle yeniden
@@ -95,6 +96,23 @@ export async function magazaBelgePush(
     .filter((u) => can(u.role, "stok.onay") && (isAdmin(u.role) ? yoneticiSubeyiGorur(u, belge.subeId) : u.branchId === belge.subeId))
     .map((u) => u.id);
   if (!alicilar.length) return null;
-  const metin = magazaPushMetni({ tur: o.tur, belgeId: belge.id, subeId: belge.subeId, subeAdi: sube.name, dil: sube.locale });
-  return gonder("approvals", { kind: "approvals", ...metin }, { userIds: alicilar, ttl: 24 * 3600, urgency: "normal" });
+  // Alıcılar dillerine göre öbeklenir (docs/DIL.md): kimse dil seçmemişse tek gönderim, şubenin dilinde
+  const secenler = await db.select({ id: s.users.id, locale: s.users.locale }).from(s.users).where(and(inArray(s.users.id, alicilar), isNotNull(s.users.locale)));
+  const secim = new Map(secenler.map((u) => [u.id, u.locale]));
+  const obekler = new Map<Dil, number[]>();
+  for (const id of alicilar) {
+    const l = secim.get(id);
+    const dil = magazaDiliCoz({ locale: gecerliDil(l) ? l : null }, sube.locale);
+    obekler.set(dil, [...(obekler.get(dil) ?? []), id]);
+  }
+  const toplam: PushResult = { sent: 0, removed: 0, failed: 0 };
+  for (const [dil, userIds] of obekler) {
+    const metin = magazaPushMetni({ tur: o.tur, belgeId: belge.id, subeId: belge.subeId, subeAdi: sube.name, dil });
+    const r = await gonder("approvals", { kind: "approvals", ...metin }, { userIds, ttl: 24 * 3600, urgency: "normal" });
+    if (obekler.size === 1) return r;
+    toplam.sent += r.sent;
+    toplam.removed += r.removed;
+    toplam.failed += r.failed;
+  }
+  return toplam;
 }

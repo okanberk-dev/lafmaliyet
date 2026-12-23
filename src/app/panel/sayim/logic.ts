@@ -3,6 +3,7 @@
  * Burada veritabanı ya da tarayıcı yok.
  */
 import { shiftMonth } from "@/lib/calc/engine";
+import { countText, parseCount } from "@/lib/calc/adet";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { closingLayers, layersValue, type StockLayer } from "@/lib/calc/fifo";
 
@@ -730,23 +731,8 @@ export function counterLine(rows: { by: string | null; last: Date | string | nul
 
 // ---------------------------------------------------------------- Sayım kutusu: yazım, olağan dışı değer, birleştirme
 
-/**
- * Sayım kutusundaki sayı. KG ve LT'de tek nokta ondalıktır ("1.500" = 1,5 KG): telefonların ondalık klavyesi çoğu
- * zaman yalnız nokta verir, tartıdan okunan değer de öyle yazılır. ADET ve DİLİM'de Türkçe yazım geçerli (1.500 = bin
- * beş yüz adet). Okunamazsa null.
- */
-export function parseCount(raw: string, unit: string, parse: (s: string) => number | null): number | null {
-  const s = raw.trim().replace(/\s/g, "");
-  if (!s) return null;
-  if ((unit === "KG" || unit === "LT") && /^\d+\.\d+$/.test(s)) return Number(s);
-  return parse(s);
-}
-
-/** Kutunun yazımı: binlik ayırıcısız, ondalık virgüllü ("1500", "1,5"); kutudan yeniden okununca aynı sayı */
-export function countText(qty: number | null): string {
-  if (qty === null) return "";
-  return String(Math.round(qty * 1000) / 1000).replace(".", ",");
-}
+// Yazım ve okunuş src/lib/calc/adet.ts'te (dilin biçimi de oradan alır)
+export { countText, parseCount };
 
 /**
  * Geçen aya göre olağan dışı miktar (yazım hatası olabilir, ör. 1,5 yerine 15): en az beş katı ve 2 birimden fazla

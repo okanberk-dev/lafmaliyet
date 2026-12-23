@@ -1,5 +1,7 @@
 "use client";
 
+import { sayfaDili } from "@/components/dil/dil-saglayici";
+import { canliMetin } from "@/components/panel/live/canli-metin";
 import { needsLabelPermission, resolveOutput, selectableOutputs, suggestedOutput, systemDefaultLabel, type OutputDevice } from "@/lib/audio-output";
 import type { Role } from "@/lib/constants";
 
@@ -49,7 +51,7 @@ export async function syncQuietFlag(on: boolean): Promise<void> {
  */
 export async function revealOutputs(): Promise<{ ok: true; picked: OutputDevice | null; devices: OutputDevice[] } | { ok: false; error: string }> {
   const md = typeof navigator === "undefined" ? undefined : (navigator.mediaDevices as SelectableMediaDevices | undefined);
-  if (!md?.enumerateDevices) return { ok: false, error: "Bu tarayıcı hoparlör seçimini desteklemiyor" };
+  if (!md?.enumerateDevices) return { ok: false, error: canliMetin(sayfaDili()).cikis.desteksiz };
   try {
     if (md.selectAudioOutput) {
       const d = await md.selectAudioOutput();
@@ -62,12 +64,12 @@ export async function revealOutputs(): Promise<{ ok: true; picked: OutputDevice 
   } catch (e) {
     const name = e instanceof DOMException ? e.name : "";
     if (name === "NotAllowedError" || name === "SecurityError") {
-      return { ok: false, error: "İzin verilmedi. Adres çubuğundaki site ayarlarından (kilit) Mikrofon'u “İzin ver” yapıp yeniden deneyin; mikrofon kullanılmaz, yalnız hoparlör adları için gerekir." };
+      return { ok: false, error: canliMetin(sayfaDili()).cikis.izinYok };
     }
     if (name === "NotFoundError") {
-      return { ok: false, error: "Bu bilgisayarda mikrofon olmadığı için Chrome hoparlör adlarını göstermiyor. Windows'ta Ayarlar › Sistem › Ses › Ses karıştırıcı'dan Chrome'un çıkışını bilgisayar hoparlörü yapın." };
+      return { ok: false, error: canliMetin(sayfaDili()).cikis.mikrofonYok };
     }
-    return { ok: false, error: "Hoparlörler listelenemedi" };
+    return { ok: false, error: canliMetin(sayfaDili()).cikis.listelenemedi };
   }
 }
 

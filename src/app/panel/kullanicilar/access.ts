@@ -3,6 +3,7 @@
  * e-postası. Saf modül: hem "Giriş bilgileri" penceresi (istemci) hem e-posta eylemi (sunucu) aynı metni üretir.
  */
 
+import type { Dil } from "@/lib/dil";
 import { button, C, divider, emailShell, esc, FONT, heading, para, TABLE } from "@/lib/email-kit";
 import { MARKA_PANELI, MARKA_YONETIM_PANELI, type EpostaMarkasi } from "@/lib/eposta-marka";
 
@@ -44,9 +45,12 @@ export interface AccessInfo {
   marka?: EpostaMarkasi;
 }
 
-/** Tek kullanımlık bağlantının adresi: https://ladmin.laffogato.net/davet?t=… */
-export function accessLink(baseUrl: string, raw: string): string {
-  return `${baseUrl.replace(/\/+$/, "")}/davet?t=${encodeURIComponent(raw)}`;
+/**
+ * Tek kullanımlık bağlantının adresi: https://ladmin.laffogato.net/davet?t=… `dil`: kişinin dili (`iletiDiliOf`); İngilizceyse
+ * sonuna `&dil=en` gelir, kişi kendi cihazında sayfayı İngilizce açar (docs/DIL.md). Türkçede adres aynı
+ */
+export function accessLink(baseUrl: string, raw: string, dil: Dil = "tr"): string {
+  return `${baseUrl.replace(/\/+$/, "")}/davet?t=${encodeURIComponent(raw)}${dil === "en" ? "&dil=en" : ""}`;
 }
 
 /** Bağlantı için "Giriş bilgileri" verisi (ham anahtar yalnızca oluşturulduğu yanıtta bir kez döner) */
@@ -57,9 +61,10 @@ export function linkAccessInfo(
   raw: string,
   expiresAt: Date,
   marka: EpostaMarkasi = "laffogato",
+  dil: Dil = "tr",
 ): AccessInfo {
   const base = baseUrl.replace(/\/+$/, "");
-  return { kind, userId: user.id, name: user.name, email: user.email, loginUrl: `${base}/giris`, link: accessLink(base, raw), token: raw, expiresAt: expiresAt.toISOString(), ...markaAlani(marka) };
+  return { kind, userId: user.id, name: user.name, email: user.email, loginUrl: `${base}/giris`, link: accessLink(base, raw, dil), token: raw, expiresAt: expiresAt.toISOString(), ...markaAlani(marka) };
 }
 
 /** `AccessInfo.marka`: yalnız varsayılandan farklıysa (kafe hesabının verisi bugünkü gibi) */
@@ -68,10 +73,11 @@ export const markaAlani = (marka: EpostaMarkasi): Pick<AccessInfo, "marka"> => (
 const TZ = "Europe/Istanbul";
 
 /** "23 Ekim 2026 Cuma 14:30" (kafenin saatiyle) */
-export function formatExpiry(iso: string): string {
+export function formatExpiry(iso: string, dil: Dil = "tr"): string {
   const d = new Date(iso);
-  const day = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: TZ });
-  const time = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+  const yer = dil === "en" ? "en-GB" : "tr-TR";
+  const day = d.toLocaleDateString(yer, { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: TZ });
+  const time = d.toLocaleTimeString(yer, { hour: "2-digit", minute: "2-digit", timeZone: TZ });
   return `${day} ${time}`;
 }
 

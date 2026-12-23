@@ -4,7 +4,9 @@
  * saati yok). İşletmenin ödeme hatırlatıcılarının yardımcılarını kullanır (src/lib/reminders.ts).
  */
 
-import { addDays, addMonthsAnchored, dayLocative, todayTR } from "./reminders";
+import type { Dil } from "./dil";
+import { hatirlaticiOrtakMetin } from "./hatirlatici-ortak-metin";
+import { addDays, addMonthsAnchored, todayTR } from "./reminders";
 
 export type UserRepeat = "none" | "daily" | "weekly" | "monthly";
 
@@ -15,18 +17,19 @@ export type UserRepeat = "none" | "daily" | "weekly" | "monthly";
  */
 export type UserSound = "tek" | "surekli" | "yok";
 
-export const USER_SOUNDS: { value: UserSound; label: string; hint: string }[] = [
-  { value: "tek", label: "Tek ses", hint: "Bir kez çalar" },
-  { value: "surekli", label: "Sürekli", hint: "Durdurana kadar çalar" },
-  { value: "yok", label: "Sessiz", hint: "Yalnız bildirim" },
-];
+export const userSounds = (dil: Dil): { value: UserSound; label: string; hint: string }[] => {
+  const m = hatirlaticiOrtakMetin(dil).ses;
+  return [
+    { value: "tek", label: m.tek, hint: m.tekNot },
+    { value: "surekli", label: m.surekli, hint: m.surekliNot },
+    { value: "yok", label: m.yok, hint: m.yokNot },
+  ];
+};
+export const USER_SOUNDS = userSounds("tr");
 
-export const USER_REPEATS: { value: UserRepeat; label: string }[] = [
-  { value: "none", label: "Bir kez" },
-  { value: "daily", label: "Her gün" },
-  { value: "weekly", label: "Her hafta" },
-  { value: "monthly", label: "Her ay" },
-];
+export const userRepeats = (dil: Dil): { value: UserRepeat; label: string }[] =>
+  (["none", "daily", "weekly", "monthly"] as const).map((value) => ({ value, label: hatirlaticiOrtakMetin(dil).tekrar[value] }));
+export const USER_REPEATS = userRepeats("tr");
 
 export interface UserReminderLike {
   dueDate: string;
@@ -36,8 +39,6 @@ export interface UserReminderLike {
 }
 
 const TR_OFFSET_MS = 3 * 3_600_000;
-const WEEKDAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
-const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 
 export const isTime = (v: string | null | undefined): v is string => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
@@ -132,13 +133,9 @@ export function postponeTarget(r: Pick<UserReminderLike, "dueDate" | "dueTime">,
 
 export type DueGroup = "overdue" | "today" | "tomorrow" | "week" | "later";
 
-export const DUE_GROUPS: { key: DueGroup; label: string }[] = [
-  { key: "overdue", label: "Gecikti" },
-  { key: "today", label: "Bugün" },
-  { key: "tomorrow", label: "Yarın" },
-  { key: "week", label: "Bu hafta" },
-  { key: "later", label: "Daha sonra" },
-];
+export const dueGroups = (dil: Dil): { key: DueGroup; label: string }[] =>
+  (["overdue", "today", "tomorrow", "week", "later"] as const).map((key) => ({ key, label: hatirlaticiOrtakMetin(dil).grup[key] }));
+export const DUE_GROUPS = dueGroups("tr");
 
 /** Listedeki grubu: saati geçmiş bugünkü hatırlatma da "Gecikti" sayılır */
 export function dueGroup(r: Pick<UserReminderLike, "dueDate" | "dueTime">, now: Date): DueGroup {
@@ -154,27 +151,29 @@ export function dueGroup(r: Pick<UserReminderLike, "dueDate" | "dueTime">, now: 
 }
 
 /** "Bugün 15:00", "Yarın", "Dün", "24 Eki Cuma 09:30" */
-export function whenLabel(r: Pick<UserReminderLike, "dueDate" | "dueTime">, now: Date): string {
+export function whenLabel(r: Pick<UserReminderLike, "dueDate" | "dueTime">, now: Date, dil: Dil = "tr"): string {
+  const m = hatirlaticiOrtakMetin(dil);
   const today = todayTR(now);
   const time = isTime(r.dueTime) ? ` ${r.dueTime}` : "";
-  if (r.dueDate === today) return `Bugün${time}`;
-  if (r.dueDate === addDays(today, 1)) return `Yarın${time}`;
-  if (r.dueDate === addDays(today, -1)) return `Dün${time}`;
-  const [, m, d] = r.dueDate.split("-").map(Number);
-  return `${d} ${MONTHS[m - 1]} ${WEEKDAYS[weekday(r.dueDate)]}${time}`;
+  if (r.dueDate === today) return `${m.grup.today}${time}`;
+  if (r.dueDate === addDays(today, 1)) return `${m.grup.tomorrow}${time}`;
+  if (r.dueDate === addDays(today, -1)) return `${m.dun}${time}`;
+  const [, ay, d] = r.dueDate.split("-").map(Number);
+  return `${d} ${m.aylar[ay - 1]} ${m.gunler[weekday(r.dueDate)]}${time}`;
 }
 
 /** Tekrar rozeti: "Her gün", "Her hafta Salı", "Her ay 15'inde" */
-export function userRepeatLabel(r: Pick<UserReminderLike, "repeat" | "anchorDate">): string | null {
+export function userRepeatLabel(r: Pick<UserReminderLike, "repeat" | "anchorDate">, dil: Dil = "tr"): string | null {
+  const m = hatirlaticiOrtakMetin(dil);
   switch (r.repeat) {
     case "none":
       return null;
     case "daily":
-      return "Her gün";
+      return m.tekrar.daily;
     case "weekly":
-      return `Her hafta ${WEEKDAYS[weekday(r.anchorDate)]}`;
+      return m.haftalik(m.gunler[weekday(r.anchorDate)]);
     case "monthly":
-      return `Her ay ${dayLocative(Number(r.anchorDate.slice(8, 10)))}`;
+      return m.aylik(Number(r.anchorDate.slice(8, 10)));
   }
 }
 
@@ -255,13 +254,14 @@ export function ringingReminders(owners: string): number[] {
 }
 
 /** Saatinden bu yana geçen süre: "az önce", "12 dk önce", "2 saat önce", "3 gün önce" */
-export function sinceLabel(atMs: number, nowMs: number): string {
+export function sinceLabel(atMs: number, nowMs: number, dil: Dil = "tr"): string {
+  const m = hatirlaticiOrtakMetin(dil);
   const min = Math.floor((nowMs - atMs) / 60_000);
-  if (min < 1) return "az önce";
-  if (min < 60) return `${min} dk önce`;
+  if (min < 1) return m.azOnce;
+  if (min < 60) return m.dkOnce(min);
   const h = Math.floor(min / 60);
-  if (h < 24) return `${h} saat önce`;
-  return `${Math.floor(h / 24)} gün önce`;
+  if (h < 24) return m.saatOnce(h);
+  return m.gunOnce(Math.floor(h / 24));
 }
 
 /**

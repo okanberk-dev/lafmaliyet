@@ -10,6 +10,8 @@ import { NotificationBell } from "@/components/ui/notification-bell";
 import { TONE_ICON, TONE_TILE, type NoticeTone } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { alertTone } from "@/app/panel/alert-tone";
+import { useMetin } from "@/components/dil/dil-saglayici";
+import { canliMetin } from "@/components/panel/live/canli-metin";
 import type { Role } from "@/lib/constants";
 import { onayGrubuBasligi } from "@/lib/perakende/magaza-bildirim";
 import { cn } from "@/lib/utils";
@@ -38,18 +40,18 @@ const BadIcon = TONE_ICON.bad;
 type Filter = "all" | "unread";
 
 /** Zilin altındaki iki kısayol, role göre */
-const FOOTER_LINKS: Record<Role, { href: string; label: string }[]> = {
+const FOOTER_LINKS: Record<Role, { href: string; ad: keyof typeof canliMetin.tr.bolum }[]> = {
   admin: [
-    { href: "/panel/hatirlaticilar", label: "Ödemeler" },
-    { href: "/panel", label: "Genel bakış" },
+    { href: "/panel/hatirlaticilar", ad: "odemeler" },
+    { href: "/panel", ad: "genelBakis" },
   ],
   staff: [
-    { href: "/panel/kasa", label: "Kasa raporu" },
-    { href: "/panel/hatirlaticilarim", label: "Hatırlatıcılarım" },
+    { href: "/panel/kasa", ad: "kasaRaporu" },
+    { href: "/panel/hatirlaticilarim", ad: "hatirlaticilarim" },
   ],
   manager: [
-    { href: "/panel/kasa", label: "Kasa raporu" },
-    { href: "/panel/onaylar", label: "Onaylar" },
+    { href: "/panel/kasa", ad: "kasaRaporu" },
+    { href: "/panel/onaylar", ad: "onaylar" },
   ],
   // Muhasebeci 4 Aralık 2026'da kaldırıldı: oturumu tanınmaz
   accountant: [],
@@ -81,6 +83,7 @@ export function NotificationMenu({
   /** Alttaki kısayollar role göre */
   role?: Role;
 }) {
+  const m = useMetin(canliMetin);
   const reduce = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -94,16 +97,16 @@ export function NotificationMenu({
   const unread = list.filter((n) => n.unread).length;
   const visible = filter === "unread" ? list.filter((n) => n.unread) : list;
   const groups = [
-    { id: "sistem", label: "Sistem", items: visible.filter((n) => n.group === "sistem") },
-    { id: "hatirlatici", label: "Hatırlatıcılarım", items: visible.filter((n) => n.group === "hatirlatici") },
+    { id: "sistem", label: m.grup.sistem, items: visible.filter((n) => n.group === "sistem") },
+    { id: "hatirlatici", label: m.bolum.hatirlaticilarim, items: visible.filter((n) => n.group === "hatirlatici") },
     // Yöneticide onay bekleyen öneri ve istekler; personelde önerilerinin ve isteklerinin sonucu (docs/ONAYLAR.md). Mağaza
     // müdüründe onay bekleyen mağaza belgesi varken "Onaylar" (src/lib/perakende/magaza-bildirim.ts onayGrubuBasligi)
     { id: "onay", label: onayGrubuBasligi(role, list), items: visible.filter((n) => n.group === "onay") },
-    { id: "kasa", label: "Kasa", items: visible.filter((n) => n.group === "kasa") },
-    { id: "kontrol", label: "Kontrol listeleri", items: visible.filter((n) => n.group === "kontrol") },
-    { id: "odeme", label: "Ödemeler", items: visible.filter((n) => n.group === "odeme") },
-    { id: "fatura", label: "Faturalar", items: visible.filter((n) => n.group === "fatura") },
-    { id: "uyari", label: "Uyarılar", items: visible.filter((n) => !n.group || n.group === "uyari") },
+    { id: "kasa", label: m.grup.kasa, items: visible.filter((n) => n.group === "kasa") },
+    { id: "kontrol", label: m.grup.kontrol, items: visible.filter((n) => n.group === "kontrol") },
+    { id: "odeme", label: m.bolum.odemeler, items: visible.filter((n) => n.group === "odeme") },
+    { id: "fatura", label: m.grup.faturalar, items: visible.filter((n) => n.group === "fatura") },
+    { id: "uyari", label: m.grup.uyarilar, items: visible.filter((n) => !n.group || n.group === "uyari") },
   ].filter((g) => g.items.length);
 
   const markRead = (ids: string[]) => {
@@ -158,7 +161,7 @@ export function NotificationMenu({
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={items === null ? (failure ? "Bildirimler okunamadı" : "Bildirimler yükleniyor") : unread > 0 ? `Bildirimler, ${unread} okunmamış` : "Bildirimler"}
+        aria-label={items === null ? (failure ? m.zil.okunamadi : m.zil.yukleniyor) : unread > 0 ? m.zil.okunmamis(unread) : m.zil.ad}
         badgeClassName="ring-2 ring-chart-metric-bg"
         className="rounded-full bg-sunken hover:bg-panel-deep"
       />
@@ -168,7 +171,7 @@ export function NotificationMenu({
           <motion.div
             id={menuId}
             role="region"
-            aria-label="Bildirimler"
+            aria-label={m.zil.ad}
             initial={reduce ? false : { opacity: 0, scale: 0.96, y: -8 }}
             // Kapanırken dokunuş almaz: solan liste altındaki kenar çubuğu öğesine giden ilk tıklamayı yutmasın
             animate={{ opacity: 1, scale: 1, y: 0, pointerEvents: "auto" }}
@@ -186,9 +189,9 @@ export function NotificationMenu({
           >
             <div className="flex shrink-0 items-start justify-between gap-3 px-4 pt-4 pb-3">
               <div className="min-w-0">
-                <p className="text-[0.95rem] font-semibold tracking-tight text-foreground">Bildirimler</p>
+                <p className="text-[0.95rem] font-semibold tracking-tight text-foreground">{m.zil.ad}</p>
                 <p className="mt-0.5 text-[12px] text-chart-muted" aria-live="polite">
-                  {items === null ? (failure ? "Okunamadı" : "Yükleniyor…") : unread > 0 ? `${unread} okunmamış` : list.length ? "Hepsi okundu" : failure ? "Okunamadı" : "Dikkat isteyen bir şey yok"}
+                  {items === null ? (failure ? m.zil.okunamadiKisa : m.zil.yukleniyorKisa) : unread > 0 ? m.zil.okunmamisKisa(unread) : list.length ? m.zil.hepsiOkundu : failure ? m.zil.okunamadiKisa : m.zil.bos}
                 </p>
               </div>
               <button
@@ -198,7 +201,7 @@ export function NotificationMenu({
                 className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-chart-muted outline-none transition-colors hover:bg-chart-bg hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent pointer-coarse:h-11"
               >
                 <CheckCheck className="size-3.5" strokeWidth={1.75} aria-hidden />
-                Tümünü okundu say
+                {m.zil.tumunuOku}
               </button>
             </div>
 
@@ -206,12 +209,12 @@ export function NotificationMenu({
               <div className="shrink-0 px-3 pb-2">
                 <Segmented<Filter>
                   stretch
-                  label="Bildirim süzgeci"
+                  label={m.zil.suzgec}
                   value={filter}
                   onChange={setFilter}
                   options={[
-                    { value: "all", label: "Tümü", count: list.length },
-                    { value: "unread", label: "Okunmamış", count: unread },
+                    { value: "all", label: m.zil.tumu, count: list.length },
+                    { value: "unread", label: m.zil.okunmamisSuzgec, count: unread },
                   ]}
                 />
               </div>
@@ -223,11 +226,11 @@ export function NotificationMenu({
                   <BadIcon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
                   <span className="min-w-0 flex-1">
                     {failure === "stale"
-                      ? "Panel güncellendi; bildirimler için sayfayı yenileyin."
+                      ? m.zil.guncellendi
                       : // Son okuma boş döndüyse altında gösterilen bir liste yok: "son okunan liste" denmez
                         items === null || items.length === 0
-                        ? "Bildirimler okunamadı; bağlantıyı kontrol edip yeniden deneyin."
-                        : "Bildirimler yenilenemedi; son okunan liste gösteriliyor."}
+                        ? m.zil.baglanti
+                        : m.zil.eski}
                   </span>
                   <button
                     type="button"
@@ -235,7 +238,7 @@ export function NotificationMenu({
                     onClick={() => (failure === "stale" ? window.location.reload() : onOpen?.())}
                     className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-background px-3 text-[12px] font-semibold text-foreground outline-none ring-1 ring-black/10 transition-colors dark:ring-line-strong hover:bg-chart-bg focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:opacity-60 pointer-coarse:h-11"
                   >
-                    {failure === "stale" ? "Yenile" : loading ? "Deneniyor…" : "Yeniden dene"}
+                    {failure === "stale" ? m.yenile : loading ? m.deneniyor : m.yenidenDene}
                   </button>
                 </div>
               ) : null}
@@ -257,11 +260,11 @@ export function NotificationMenu({
                 failure && !(filter === "unread" && list.length) ? null : (
                   <p className="px-3 py-10 text-center text-[13px] text-chart-muted">
                     {filter === "unread" && list.length
-                      ? "Okunmamış bildirim yok."
+                      ? m.zil.okunmamisYok
                       // yönetici-kapsamı: muaf yalnız boş zilin metni
                       : role === "admin"
-                        ? "Dikkat isteyen bir şey yok. Gecikmiş ödeme ya da uyarı olunca burada görünür."
-                        : "Dikkat isteyen bir şey yok. Hatırlatıcılarınız, önerilerinizin ve isteklerinizin sonucu burada görünür."}
+                        ? m.zil.bosYonetici
+                        : m.zil.bosPersonel}
                   </p>
                 )
               ) : (
@@ -310,7 +313,7 @@ export function NotificationMenu({
                                 <span className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-chart-muted">{n.body}</span>
                               </span>
                               {n.unread ? (
-                                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-foreground" role="img" aria-label="Okunmamış" />
+                                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-foreground" role="img" aria-label={m.zil.okunmamisSuzgec} />
                               ) : (
                                 <span className="mt-2 size-1.5 shrink-0" aria-hidden="true" />
                               )}
@@ -332,7 +335,7 @@ export function NotificationMenu({
                   onClick={() => setOpen(false)}
                   className="flex h-10 items-center justify-center rounded-full bg-chart-bg text-[13px] font-semibold pointer-coarse:h-11 text-foreground outline-none transition-colors hover:bg-foreground hover:text-background focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
-                  {l.label}
+                  {m.bolum[l.ad]}
                 </Link>
               ))}
             </div>

@@ -647,7 +647,7 @@ ucu, aynı çevrimdışı kuyruk, aynı sözleşme (`v: 1`). Ekranlar perakende 
 |---|---|
 | `/panel/magaza/mal-kabul` | Mal kabul listesi (durum rozeti, kaynak, belge no, tedarikçi, açan, ürün ve adet; telefonda bekleyen okutmalar) |
 | `/panel/magaza/mal-kabul/yeni` | Açma formu: kaynak (ithalat, tedarikçi, düzeltme), belge no, tedarikçi adı (serbest), not |
-| `/panel/magaza/mal-kabul/[id]` | Taslakta okutma ekranı (Tamamla); sonra durum kartı, eylemler ve ürünler |
+| `/panel/magaza/mal-kabul/[id]` | Taslakta okutma ekranı (Tamamla); sonra durum kartı, eylemler, "Etiket bas" (`katalog.yonet`; [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §9.10) ve ürünler |
 | `/panel/magaza/mal-kabul/[id]/dosya` | Mal kabule dosyadan ekleme (okutma ekranının "Dosyadan ekle" bağlantısı; aşağıda) |
 | `/panel/magaza/stok-cikisi` | Stok çıkışı listesi (neden, açan, ürün ve adet; "Onay bekliyor") |
 | `/panel/magaza/stok-cikisi/yeni` | Açma formu: neden (hasar, kayıp, tedarikçiye iade, mağaza kullanımı, numune, diğer), not |
@@ -976,6 +976,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Depo ekle, düzenle, arşivle, arşivden çıkar | ✓ | ✓ | ✗ | ✗ |  |
 | A Ürün ekle, düzenle, arşivle; kategori, vergi kodu ve mağazanın KDV'si | ✓ | ✓ kendi mağazasının | ✗ | ✗ | S13: plan varsayımı "bugün Asil'in yöneticisi"; kod müdüre açık |
 | A Satış ve liste fiyatı, indirim, toplu fiyat | ✓ | ✓ kendi mağazasının (kafede fiyat yalnız yöneticinin) | ✗ | ✗ | S13: müdür fiyat yazsın mı, yalnız önersin mi |
+| A Etiket bas, barkodsuz ürüne mağaza içi kod ver | ✓ | ✓ | ✗ | ✗ |  |
 | A Ürünleri dosyadan içe aktar, aktarmayı geri al | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ |  |
 | A Alış maliyetini görmek ve yazmak | ✓ | ✗ | ✗ | ✗ |  |
 | A Son bilinen stok adedi (Ürün bul, Ürünler) | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ | S16: kör sayımda kapsam dışındaki ürünün adedi personele açık (bugün açık) |
@@ -1319,11 +1320,13 @@ yerine mağazanınkini çizer. Kafede, "Tümü"de ve online kanalında iki sayfa
 | Kim | Ne görür |
 | --- | --- |
 | Personel | Mağazanın günü (açılış, okutma, gelen ve çıkan ürün, kasada gün sonu, çıkmadan önce) ve soruları: kasada, barkod okutmak, sayım, mal kabul ve stok çıkışı, günlük işler |
-| Müdür | Aynısı ve yetkilinin işleri: sayım onayı, açılış sayımı, dosyadan yükleme, stok çıkışını tamamlama, stok özeti, depolar, ürünler, toplu fiyat, KDV, içe aktarma. Vardiyada personelin sorusu yerine planı yazmak |
+| Müdür | Aynısı ve yetkilinin işleri: sayım onayı, açılış sayımı, dosyadan yükleme, stok çıkışını tamamlama, stok özeti, depolar, ürünler, toplu fiyat, etiket basmak (şubede özelliği açıksa), KDV, içe aktarma. Vardiyada personelin sorusu yerine planı yazmak |
 | Şubelerle sınırlı yönetici | Müdürünki ve yöneticininki: kaçak raporu, mağazanın kontrol listesi, hesap açma. "Tümü"de şubelerinin hepsi mağazaysa ilk mağazasınınki |
 | Yönetici | `/panel/yardim`'da hepsi, altında işletme genelinin mağazada da geçerli soruları (Türkçe) ve mağazanın ekran listesi. `/personel`'de personelin gördüğü |
 
-- **Metin** `src/lib/perakende/yardim-metin.ts`: Türkçe ve İngilizce, aynı anahtarlarla; dil şubenin `locale`'i. Hangi sorunun
+- **Metin** `src/lib/perakende/yardim-metin.ts`: Türkçe ve İngilizce, aynı anahtarlarla; dil kişinin seçimi, seçmemişse şubenin
+  `locale`'i ([DIL.md](DIL.md)). Menüdeki adlar menünün dilinde yazılır; menüsü İngilizce olan kişiye "menü adları" sorusu
+  çıkmaz. Hangi sorunun
   kime, hangi ekran, özellik ve ülke için çıktığı aynı dosyada (`YARDIM_GRUPLARI`). Yeni bir mağaza ekranı gelince sorusu ve
   `ekranAdi` satırı buraya eklenir (İngilizce adı olmayan menü ekranı testi düşürür).
 - **Yazım:** `**ad**` ekrandaki düğme ya da alan, `{yol:/panel/…}` okuyanın kendi menüsündeki yol. Koyu her ad mağaza

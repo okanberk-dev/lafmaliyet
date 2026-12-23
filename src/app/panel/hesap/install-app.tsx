@@ -4,6 +4,8 @@ import { Check, Download, EllipsisVertical, Share, SquarePlus, Smartphone } from
 import { useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
 
+import { hesapMetin } from "@/app/panel/hesap/hesap-metin";
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardHeader } from "@/components/ui/card";
@@ -33,6 +35,7 @@ function Step({ n, icon, children }: { n: number; icon: React.ReactNode; childre
  * Ana Ekrana Ekle adımları, ötekilerde tarayıcı menüsü. Uygulama penceresinde açıksa yalnız "açık" rozeti.
  */
 export function InstallAppCard() {
+  const m = useMetin(hesapMetin);
   const state = useSyncExternalStore(subscribeInstall, installSnapshot, installServerSnapshot);
   const [pending, start] = useTransition();
   const done = state.standalone || state.installed;
@@ -41,13 +44,13 @@ export function InstallAppCard() {
     <>
       <CardHeader
         icon={<Smartphone />}
-        title="Telefona uygulama olarak ekle"
-        description="Panel ana ekrandan kendi penceresinde açılır: tarayıcı çubuğu yok, AsilPOS simgesi; sayfanın başında aşağı çekip bırakınca yenilenir."
+        title={m.uygulama.baslik}
+        description={m.uygulama.aciklama}
       />
       <CardContent className="space-y-4">
         {done ? (
           <Badge tone="green" dot>
-            {state.standalone ? "Bu cihazda uygulama olarak açık" : "Yüklendi: ana ekrandaki AsilPOS simgesinden açın"}
+            {state.standalone ? m.uygulama.acik : m.uygulama.yuklendi}
           </Badge>
         ) : state.canPrompt ? (
           <Button
@@ -56,32 +59,32 @@ export function InstallAppCard() {
             onClick={() =>
               start(async () => {
                 const ok = await promptInstall();
-                if (ok) toast.success("Yüklendi: ana ekrandaki AsilPOS simgesinden açın");
+                if (ok) toast.success(m.uygulama.yuklendi);
               })
             }
             className="max-sm:w-full"
           >
-            <Download size={16} aria-hidden="true" /> Uygulamayı yükle
+            <Download size={16} aria-hidden="true" /> {m.uygulama.yukle}
           </Button>
         ) : state.platform === "ios" ? (
-          <ol className="space-y-3" aria-label="iPhone ve iPad'de ana ekrana ekleme">
+          <ol className="space-y-3" aria-label={m.uygulama.iosBaslik}>
             <Step n={1} icon={<Share />}>
-              Safari&apos;de Paylaş düğmesine dokunun
+              {m.uygulama.ios1}
             </Step>
             <Step n={2} icon={<SquarePlus />}>
-              Listeden “Ana Ekrana Ekle”yi seçin
+              {m.uygulama.ios2}
             </Step>
             <Step n={3} icon={<Check />}>
-              Sağ üstte “Ekle”ye dokunun
+              {m.uygulama.ios3}
             </Step>
           </ol>
         ) : (
-          <ol className="space-y-3" aria-label="Ana ekrana ekleme">
+          <ol className="space-y-3" aria-label={m.uygulama.digerBaslik}>
             <Step n={1} icon={<EllipsisVertical />}>
-              Tarayıcının menüsünü açın
+              {m.uygulama.diger1}
             </Step>
             <Step n={2} icon={<Download />}>
-              “Uygulamayı yükle” ya da “Ana ekrana ekle”yi seçin
+              {m.uygulama.diger2}
             </Step>
           </ol>
         )}

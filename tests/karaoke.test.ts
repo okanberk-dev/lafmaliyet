@@ -28,6 +28,7 @@ import { deskLogLine } from "../src/lib/karaoke/desk";
 import { canonicalQuery, sign, signedHeaders, verifySignature } from "../src/lib/karaoke/signature";
 import { extendLogDetail, sessionLogRef } from "../src/lib/karaoke/timer-requests";
 import { cancelledAtFor, goneSiteRows, parseSiteResponse, siteTime } from "../src/lib/karaoke/site";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const SECRET = "test-secret-0123456789-abcdefghijklmnop";
 const T = 1760000000;
@@ -401,12 +402,12 @@ test("Web Push gövdesinde misafirin adı yok (kilit ekranı); ekrandaki zil sat
   const announce = sync.slice(sync.indexOf("async function announce"));
   assert.match(announce, /for \(const m of pushMessages\(events, nowMs\)\)/);
   assert.doesNotMatch(announce, /firstName|eventMessage|\bnote\b/);
-  const alerts = readFileSync(join(process.cwd(), "src/components/panel/live/alert-center.tsx"), "utf8");
+  const alerts = turkceKaynak("src/components/panel/live/alert-center.tsx");
   assert.match(alerts, /eventMessage\(s\.lastEvent, \{[^}]*name: s\.customerName/);
 });
 
 test("panelin kendi sistem bildirimleri (sekme arkadayken) misafirin adını taşımaz; ekrandaki toast'ta ad kalır", () => {
-  const src = readFileSync(join(process.cwd(), "src/components/panel/live/alert-center.tsx"), "utf8");
+  const src = turkceKaynak("src/components/panel/live/alert-center.tsx");
   // Her `void notify(...)` çağrısının argümanları (parantez dengesiyle)
   const calls: string[] = [];
   for (let i = src.indexOf("void notify("); i !== -1; i = src.indexOf("void notify(", i + 1)) {

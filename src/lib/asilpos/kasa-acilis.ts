@@ -6,6 +6,7 @@
 // (docs/planlar/yonetim-konsolu.md). Kurallar ve metinler burada; bu dosya saf (tests/kasa-acilis.test.ts). Sunucu
 // tarafı src/server/asilpos/acilis.ts.
 
+import type { Dil } from "../dil";
 import type { KasaDurumu } from "./kasa-durumu";
 
 /** Belirtecin amacı (imzalı kısa ömürlü belirteç; src/server/auth/session.ts) ve ömrü */
@@ -164,6 +165,8 @@ export interface IlkPersonel {
   rol: IlkPersonelRolu;
   ad: string;
   pin: string;
+  /** Kişinin kasadaki dili; seçilmediyse alan yoktur (kasa şubenin dilinde açılır) */
+  dil?: Dil;
 }
 
 export const rolEtiketi = (rol: IlkPersonelRolu) => ILK_PERSONEL_ROLLERI.find((r) => r.rol === rol)!.etiket;
@@ -208,8 +211,8 @@ export function ilkPersonelHatasi(list: readonly { rol: string; ad: string; pin:
 }
 
 /** Formdaki üç satırdan dolu olanlar (ad ya da PIN yazılmış); hepsi boşsa boş liste */
-export function doluSatirlar(rows: readonly { rol: IlkPersonelRolu; ad: string; pin: string }[]): IlkPersonel[] {
-  return rows.filter((r) => r.ad.trim() || r.pin.trim()).map((r) => ({ rol: r.rol, ad: r.ad.trim(), pin: r.pin.trim() }));
+export function doluSatirlar(rows: readonly IlkPersonel[]): IlkPersonel[] {
+  return rows.filter((r) => r.ad.trim() || r.pin.trim()).map((r) => ({ rol: r.rol, ad: r.ad.trim(), pin: r.pin.trim(), ...(r.dil ? { dil: r.dil } : {}) }));
 }
 
 /** Kasaya teslimden (yanıtta gönderildikten) sonra onay gelmezse PIN'ler bu kadar sonra silinir */
@@ -218,7 +221,7 @@ export const TESLIM_SAAT = 24;
 export const BEKLEME_GUN = 30;
 
 /**
- * integration_state `asilpos.ilk-personel:<şube>`: `muhur` mühürlü JSON ([{rol, ad, pin}]; src/server/secret-box.ts,
+ * integration_state `asilpos.ilk-personel:<şube>`: `muhur` mühürlü JSON ([{rol, ad, pin, dil?}]; src/server/secret-box.ts,
  * amaç "asilpos-ilk-personel"). `gonderildi`: kasaya ilk gönderildiği an (bağlama ya da kurulum kodu yanıtında);
  * `teslim`: kasanın onayladığı an (o zaman mühür silinir, iz kalır). Düz PIN hiçbir yerde durmaz
  */

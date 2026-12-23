@@ -4,7 +4,7 @@
 // Çalıştırma: npx tsx --test tests/zil-bildirim-sifre.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -15,8 +15,9 @@ import { morphGlyphs, passwordLevel, STRENGTH_LEVELS, toggleLabel } from "../src
 import { TONE_LABEL, TONE_TILE } from "../src/components/ui/notice";
 import { TOAST_PREFIX, TOAST_TILE } from "../src/components/ui/toast-icon";
 import { passwordProblem } from "../src/lib/password-rules";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = turkceKaynak;
 
 async function html(load: () => Promise<unknown>, props: Record<string, unknown>): Promise<string> {
   const { renderToStaticMarkup } = await import("react-dom/server");
@@ -215,7 +216,7 @@ test("geçiş katmanı HTML'i: gizlerken yalnız noktalar (karakter yok), göste
   const hide = await html(load, { to: "hide", glyphs: morphGlyphs(SECRET, "hide"), box });
   assert.equal(hide.match(/data-slot="password-morph-dot"/g)?.length, SECRET.length);
   assert.doesNotMatch(hide, /password-morph-char/);
-  for (const c of new Set(SECRET.replace(/-/g, ""))) assert.ok(!hide.replace(/<[^>]*>/g, "").includes(c), c);
+  for (const c of new Set(SECRET.replace(/-/g, ""))) assert.ok(!hide.split(/<[^>]*>/).join("").includes(c), c);
   assert.match(hide, /^<span aria-hidden="true" data-slot="password-morph"/);
   const show = await html(load, { to: "show", glyphs: morphGlyphs("Ab", "show"), box });
   assert.equal(show.match(/data-slot="password-morph-char"/g)?.length, 2);

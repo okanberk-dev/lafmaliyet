@@ -24,7 +24,7 @@ import { urunMetinleri } from "../src/lib/perakende/urun-metin";
 import type { SubeDili } from "../src/lib/sube-tipi";
 
 const KOK = join(process.cwd(), "src");
-const TUM = ["barkod", "varyant", "stok", "malkabul", "sayim", "iade", "mobilpara", "haricikart", "musteri", "icdepo"];
+const TUM = ["barkod", "varyant", "stok", "malkabul", "sayim", "iade", "mobilpara", "haricikart", "musteri", "icdepo", "etiket"];
 const sube = (o: Partial<BranchRow> = {}): BranchRow =>
   ({ id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 4, country: "KE", currency: "KES", businessType: "perakende", sector: "ev_yasam", locale: "en", features: TUM, ...o }) as BranchRow;
 const KE = sube();
@@ -236,6 +236,24 @@ test("Türkiye mağazası: Türkçe, kendi KDV sorusu; M-Pesa ve menü adları y
   assert.doesNotMatch(metin("staff", TR), /alış maliyet|para değeri|stoğun değeri/i);
 });
 
+test("kişinin dili: seçen mağazanın Yardım'ını kendi dilinde okur, menüdeki adlar menünün dilinde", () => {
+  // Menüsü İngilizce olan kişiye menü adlarının karşılığı listelenmez, yol ekrandaki menü gibi yazılır
+  const en = magazaYardimi({ rol: "manager", sube: TR, kisi: null, dil: "en", menuDili: "en" });
+  assert.equal(en.gruplar[0].title, "At the till");
+  assert.ok(!en.gruplar.flatMap((g) => g.items).some((f) => f.id === "menu-adlari"));
+  assert.ok(en.gruplar.every((g) => g.items.length));
+  const agac = magazaMenusu("manager", KE, null);
+  const yol = (menuDili?: SubeDili) => duz(metniCiz("{yol:/panel/kontrol}", agac, en.t, menuDili));
+  assert.equal(yol("en"), "Checklists");
+  assert.equal(yol(), "Kontrol listeleri");
+  // Türkçe seçen kişi İngilizce mağazada Türkçe okur
+  const tr = magazaYardimi({ rol: "manager", sube: KE, kisi: null, dil: "tr", menuDili: "tr" });
+  assert.equal(tr.t, MAGAZA_YARDIM_METINLERI.tr);
+  assert.ok(tr.gruplar.flatMap((g) => g.items).some((f) => f.id === "kdv-kenya"), "sorular mağazanın ülkesine göre");
+  // Seçmeyen: şubenin dili, menü Türkçe
+  assert.deepEqual(kimlikler("manager", KE), magazaYardimi({ rol: "manager", sube: KE, kisi: null, dil: "en", menuDili: "tr" }).gruplar.flatMap((g) => g.items.map((f) => f.id)));
+});
+
 test("kafeye özgü iş ve ekran adı mağazanın Yardım'ında yok", () => {
   for (const rol of ROLLER) {
     assert.doesNotMatch(metin(rol, TR), /Bar ekranı|karaoke|reçete|zayi|ikram|hammadde|barista|garson|ModPOS|Tuzla|Marina/i, rol);
@@ -247,9 +265,15 @@ test("kapalı özellik ve ekran anlatılmaz: depo kapalıyken depo, stok kapalı
   const deposuz = kimlikler("admin", sube({ features: TUM.filter((f) => f !== "icdepo") as never }));
   for (const yok of ["depolar", "depo-transferi"]) assert.ok(!deposuz.includes(yok), yok);
   assert.ok(deposuz.includes("mal-kabul"));
+  // Etiket özelliği kapalı mağazada "Etiket bas" yok, sorusu da yok; açıkken yalnız ürünü düzenleyebilene
+  assert.ok(!kimlikler("admin", sube({ features: TUM.filter((f) => f !== "etiket") as never })).includes("etiket"));
+  for (const b of [KE, TR]) {
+    for (const rol of ["manager", "admin"] as const) assert.ok(kimlikler(rol, b).includes("etiket"), `${b.id} ${rol}`);
+    assert.ok(!kimlikler("staff", b).includes("etiket"), b.id);
+  }
   const stoksuz = magazaYardimi({ rol: "admin", sube: sube({ features: ["barkod"] as never }), kisi: null });
   const ids = stoksuz.gruplar.flatMap((g) => g.items.map((f) => f.id));
-  for (const yok of ["sayim", "mal-kabul", "stok-cikisi", "stok-ozeti", "urunler", "urun-bul", "iade", "mpesa"]) assert.ok(!ids.includes(yok), yok);
+  for (const yok of ["sayim", "mal-kabul", "stok-cikisi", "stok-ozeti", "urunler", "urun-bul", "etiket", "iade", "mpesa"]) assert.ok(!ids.includes(yok), yok);
   for (const var_ of ["gun-ac", "gun-sonu", "liste-doldur", "vardiya-yaz"]) assert.ok(ids.includes(var_), var_);
   assert.deepEqual(stoksuz.adimlar.map((a) => a.id), ["acilis", "gun-sonu", "kapanis"]);
 });

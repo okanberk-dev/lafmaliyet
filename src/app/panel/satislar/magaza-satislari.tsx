@@ -1,6 +1,7 @@
 import { Banknote, CalendarClock, CreditCard, ListChecks, ShoppingBag } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import type { SalesLine } from "@/lib/calc/types";
+import { magazaYereli } from "@/lib/dil";
 import { magazaSatisDurumu, magazaSatisGruplari } from "@/lib/perakende/satis-gruplari";
 import { elleSatirNotu, magazaSatisMetinleri } from "@/lib/perakende/satislar-metin";
 import { ALT_BIRIM } from "@/lib/perakende/katalog";
@@ -15,6 +17,7 @@ import { miktarMetni } from "@/lib/perakende/urun-ekrani";
 import { fiyatMetni } from "@/lib/perakende/urun-metin";
 import { ulkeOf } from "@/lib/sube-tipi";
 import type { YabanciKartKomisyonu } from "@/lib/yabanci-rapor";
+import { magazaDili } from "@/server/dil";
 import { satisUrunleri } from "@/server/perakende/satis-urunleri";
 
 import { MagazaSatisTablosu } from "./magaza-satis-tablosu";
@@ -52,9 +55,9 @@ export async function MagazaSatislari({
   /** Ayın elle ya da kasa raporlarından gelen bir değeri var */
   ayBilgisiVar: boolean;
 }) {
-  const dil = sube.locale === "en" ? "en" : "tr";
+  const dil = await magazaDili(sube);
   const m = magazaSatisMetinleri(dil);
-  const { yerel } = ulkeOf(sube.country);
+  const yerel = magazaYereli(dil, sube);
   const currency = sube.currency ?? ulkeOf(sube.country).paraBirimi;
   const tutar = (n: number) => fiyatMetni(n * ALT_BIRIM, currency, yerel);
   const tarih = (gun: string, bicim: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(dil === "tr" ? "tr-TR" : yerel, { ...bicim, timeZone: "UTC" }).format(new Date(`${gun}T00:00:00Z`));
@@ -84,53 +87,55 @@ export async function MagazaSatislari({
     );
 
   return (
-    <div lang={dil}>
-      <PageHeader title={m.baslik} path="/panel/satislar" description={m.aciklama} more={m.nasil} actions={<MonthPicker months={aylar} value={month} />} />
+    <DilKoku dil={dil}>
+      <div lang={dil}>
+        <PageHeader title={m.baslik} path="/panel/satislar" description={m.aciklama} more={m.nasil} actions={<MonthPicker months={aylar} value={month} />} />
 
-      {elleNotu ? <Notice tone={elleNotu.tone} size="sm" className="mb-4" title={m.elleBaslik} text={elleNotu.text} /> : null}
+        {elleNotu ? <Notice tone={elleNotu.tone} size="sm" className="mb-4" title={m.elleBaslik} text={elleNotu.text} /> : null}
 
-      {sayac || komisyon ? (
-        <>
-          {sayac ? <Notice tone="neutral" size="sm" className="mb-4" title={m.notBaslik} text={oranBiliniyor ? m.notOranli : m.not} /> : null}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-6">
-            {sayac ? (
-              <>
-                <Stat
-                  icon={<Banknote />}
-                  label={m.ciro}
-                  value={tutar(toplam.revenue)}
-                  sub={m.ciroAlt(tarih(`${month}-01`, { month: "long", year: "numeric" }), cesitler.length + bagsiz.length)}
-                />
-                <Stat icon={<ShoppingBag />} label={m.satilan} value={miktarMetni(toplam.qty, yerel)} suffix={m.adet} sub={m.satilanAlt(cesitler.length)} />
-              </>
-            ) : null}
-            <Stat
-              icon={<CreditCard />}
-              label={m.komisyon}
-              value={komisyon ? tutar(komisyon.tutar) : "–"}
-              sub={
-                komisyon
-                  ? m.komisyonAlt(tutar(komisyon.kart), komisyon.oran === null ? null : (komisyon.oran * 100).toLocaleString(yerel, { maximumFractionDigits: 2 }))
-                  : m.komisyonYok
-              }
-            />
+        {sayac || komisyon ? (
+          <>
+            {sayac ? <Notice tone="neutral" size="sm" className="mb-4" title={m.notBaslik} text={oranBiliniyor ? m.notOranli : m.not} /> : null}
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-6">
+              {sayac ? (
+                <>
+                  <Stat
+                    icon={<Banknote />}
+                    label={m.ciro}
+                    value={tutar(toplam.revenue)}
+                    sub={m.ciroAlt(tarih(`${month}-01`, { month: "long", year: "numeric" }), cesitler.length + bagsiz.length)}
+                  />
+                  <Stat icon={<ShoppingBag />} label={m.satilan} value={miktarMetni(toplam.qty, yerel)} suffix={m.adet} sub={m.satilanAlt(cesitler.length)} />
+                </>
+              ) : null}
+              <Stat
+                icon={<CreditCard />}
+                label={m.komisyon}
+                value={komisyon ? tutar(komisyon.tutar) : "–"}
+                sub={
+                  komisyon
+                    ? m.komisyonAlt(tutar(komisyon.kart), komisyon.oran === null ? null : (komisyon.oran * 100).toLocaleString(yerel, { maximumFractionDigits: 2 }))
+                    : m.komisyonYok
+                }
+              />
+            </div>
+          </>
+        ) : null}
+
+        {durum !== "gecis-yok" || ayBilgisiVar ? (
+          <div className="mt-4 grid gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-12" lang="tr">
+            {ayBilgisi}
           </div>
-        </>
-      ) : null}
+        ) : null}
 
-      {durum !== "gecis-yok" || ayBilgisiVar ? (
-        <div className="mt-4 grid gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-12" lang="tr">
-          {ayBilgisi}
-        </div>
-      ) : null}
-
-      {/* Geçiş günü boşken boş durum elle yazılmış satırın üstünde de kalır: ne beklendiğini söyler */}
-      {!satirVar || durum === "gecis-yok" ? <Card className="mt-4 lg:mt-6">{bos}</Card> : null}
-      {satirVar ? (
-        <div className="mt-4 lg:mt-6">
-          <MagazaSatisTablosu cesitler={cesitler} bagsiz={bagsiz} toplam={toplam} dil={dil} yerel={yerel} currency={currency} />
-        </div>
-      ) : null}
-    </div>
+        {/* Geçiş günü boşken boş durum elle yazılmış satırın üstünde de kalır: ne beklendiğini söyler */}
+        {!satirVar || durum === "gecis-yok" ? <Card className="mt-4 lg:mt-6">{bos}</Card> : null}
+        {satirVar ? (
+          <div className="mt-4 lg:mt-6">
+            <MagazaSatisTablosu cesitler={cesitler} bagsiz={bagsiz} toplam={toplam} dil={dil} yerel={yerel} currency={currency} />
+          </div>
+        ) : null}
+      </div>
+    </DilKoku>
   );
 }

@@ -1,29 +1,35 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 
+import { hatirlaticiMetin } from "@/app/panel/hatirlaticilarim/hatirlatici-metin";
+import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
+import type { Dil } from "@/lib/dil";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { loadMyReminders, assignablePeople } from "@/server/data/user-reminders";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 
 import { MyReminders } from "./my-reminders";
 
-export const metadata: Metadata = { title: "Hatırlatıcılarım" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => hatirlaticiMetin(dil).baslik);
 
 /** Başlık iki rolde: bağlam satırı rolün ağacından (yöneticide "Kafe"; personelde üst düzey ekran, satır yok) */
-function MyRemindersHeader({ role }: { role: "admin" | "staff" }) {
+function MyRemindersHeader({ role, dil }: { role: "admin" | "staff"; dil: Dil }) {
+  const m = hatirlaticiMetin(dil);
   return (
     <PageHeader
-      title="Hatırlatıcılarım"
+      title={m.baslik}
       path="/panel/hatirlaticilarim"
       role={role}
+      dil={dil}
       description={
         // yönetici-kapsamı: muaf başlığın metni
         role === "admin"
-          ? "Kendinize ya da ekibinize kurun; saatinde o kişinin ekranında açılır, yalnız o görür."
-          : "Kendinize notlar: sipariş, temizlik, aranacaklar. Yalnız siz görürsünüz."
+          ? m.aciklamaYonetici
+          : m.aciklama
       }
     />
   );
@@ -31,20 +37,35 @@ function MyRemindersHeader({ role }: { role: "admin" | "staff" }) {
 
 export default function MyRemindersPage() {
   return (
+    <Suspense fallback={<PageSkeleton rows={6} />}>
+      <DilKoku>
+        <DilliSayfa>
+          <MyRemindersContent />
+        </DilliSayfa>
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: liste okunurken de görünür */
+async function DilliSayfa({ children }: { children: ReactNode }) {
+  const dil = await istekDili();
+  return (
     <Suspense
       fallback={
         <>
-          <MyRemindersHeader role="staff" />
+          <MyRemindersHeader role="staff" dil={dil} />
           <PageSkeleton rows={6} />
         </>
       }
     >
-      <MyRemindersContent />
+      {children}
     </Suspense>
   );
 }
 
 async function MyRemindersContent() {
+  const dil = await istekDili();
   const user = adminActor(await requireCan("kayit.yaz", "kendi"));
   const [{ open, done }, people] = await Promise.all([
     loadMyReminders(user.id),
@@ -55,7 +76,7 @@ async function MyRemindersContent() {
   ]);
   return (
     <>
-      <MyRemindersHeader role={user.role} />
+      <MyRemindersHeader role={user.role} dil={dil} />
       <MyReminders role={user.role} open={open} done={done} people={people} />
     </>
   );

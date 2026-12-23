@@ -1,5 +1,7 @@
+import { kabukMetin } from "@/components/panel/kabuk-metin";
 import { Notice, NoticeGroup, NoticeLink } from "@/components/ui/notice";
 import { JOBS_HREF, type SystemAlert } from "@/lib/job-health";
+import { istekDili } from "@/server/dil";
 import { loadSystemAlerts } from "@/server/jobs/alerts";
 
 /**
@@ -13,12 +15,13 @@ import { loadSystemAlerts } from "@/server/jobs/alerts";
 export async function SystemBanner() {
   const items = (await loadSystemAlerts().catch(() => [])).filter((a) => a.level === "danger" || a.banner);
   if (!items.length) return null;
+  const m = kabukMetin(await istekDili());
   // Sayfayla gelen uyarı: role="note" (alert değil; docs/planlar/ux-sade.md §4.5). Kırmızı ve veri riski: katlanmaz
-  const actionFor = (a: SystemAlert) => <NoticeLink href={a.href || JOBS_HREF}>{a.actionLabel ?? "Günlük işler"}</NoticeLink>;
+  const actionFor = (a: SystemAlert) => <NoticeLink href={a.href || JOBS_HREF}>{a.actionLabel ?? m.gunlukIsler}</NoticeLink>;
   if (items.length === 1) return <Notice tone="bad" risk="veri" title={items[0].title} text={items[0].body} action={actionFor(items[0])} />;
   return (
     <NoticeGroup
-      label="Sistem uyarıları"
+      label={m.sistemUyarilari}
       items={items.map((i) => ({ key: i.id, tone: "bad" as const, risk: "veri" as const, title: i.title, text: i.body, action: actionFor(i) }))}
     />
   );

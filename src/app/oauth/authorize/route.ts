@@ -4,6 +4,7 @@ import { checkAuthorize, isUrlClientId, loopbackAllowed, mcpEnabled } from "@/li
 import { clientIp } from "@/server/auth/rate-limit";
 import { LEGACY_COOKIES, readCookie, SESSION_COOKIE, verifySession } from "@/server/auth/session";
 import { getDb } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { mcpBase, sealRequest } from "@/server/mcp/base";
 import { resolveCimdClient } from "@/server/mcp/cimd";
 import { authorizeLimiter, notFound, oauthErrorPage } from "@/server/mcp/http";
@@ -23,7 +24,7 @@ const redirect = (to: string) => new Response(null, { status: 302, headers: { Lo
 export async function GET(request: NextRequest) {
   await connection();
   if (!mcpEnabled(process.env)) return notFound();
-  if (!authorizeLimiter.hit(clientIp(request.headers))) return oauthErrorPage("Çok fazla deneme", "Çok fazla deneme. Birkaç dakika sonra yeniden deneyin.", 429);
+  if (!authorizeLimiter.hit(clientIp(request.headers))) return oauthErrorPage("Çok fazla deneme", "Çok fazla deneme. Birkaç dakika sonra yeniden deneyin.", 429, await istekDili());
 
   const params = request.nextUrl.searchParams;
   const base = mcpBase(request);
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
   const client = !clientId || clientId.length > 500 ? null : isUrlClientId(clientId) ? await resolveCimdClient(db, clientId, now, { loopback }) : await findClient(db, clientId);
 
   const check = checkAuthorize(params, client, { base, loopback, now: now.getTime() });
-  if (!check.ok) return check.redirect ? redirect(check.to) : oauthErrorPage(check.title, check.text, check.status);
+  if (!check.ok) return check.redirect ? redirect(check.to) : oauthErrorPage(check.title, check.text, check.status, await istekDili());
   const consent = `/baglan?istek=${encodeURIComponent(sealRequest(check.req))}`;
   // Oturum çerezi yoksa doğrudan girişe (dönüşte onay ekranı); varsa onay ekranı oturumu kendisi denetler
   const session = await verifySession(readCookie(request.cookies, SESSION_COOKIE, LEGACY_COOKIES.session.name));

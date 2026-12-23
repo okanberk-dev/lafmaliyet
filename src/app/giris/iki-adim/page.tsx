@@ -2,17 +2,19 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { girisMetin } from "@/app/giris/giris-metin";
+import { DilKoku } from "@/components/dil/dil-koku";
 import { setupContinueHref } from "@/lib/admin-security";
 import { homeFor } from "@/lib/roles";
 import { requireSignedIn } from "@/server/auth/dal";
+import { istekDili } from "@/server/dil";
 
 import { AuthShell } from "../auth-shell";
 import { TwoFactorSetup } from "./setup";
 
-export const metadata: Metadata = {
-  title: "İki adımlı doğrulamayı kurun",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: girisMetin(await istekDili()).baslik.ikiAdim, robots: { index: false, follow: false } };
+}
 
 /**
  * Zorunlu iki adımlı kurulum (yalnız ADMIN_2FA_REQUIRED=1 iken; src/lib/admin-security.ts; docs/DEPLOY.md › 6a): iki adımlısı kapalı yönetici ya da müdür girişten
@@ -24,6 +26,7 @@ export const metadata: Metadata = {
 export default function TwoFactorSetupPage({ searchParams }: PageProps<"/giris/iki-adim">) {
   return (
     <AuthShell>
+      {/* dil-sabit: iskelet önceden çizilir, kişiyi bilmez */}
       <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[420px] w-full animate-pulse rounded-3xl bg-white/15" />}>
         <SetupContent searchParams={searchParams} />
       </Suspense>
@@ -36,5 +39,9 @@ async function SetupContent({ searchParams }: { searchParams: PageProps<"/giris/
   const next = setupContinueHref((await searchParams).next, homeFor(me.role));
   // Buraya işi olmayan (personel; zorunluluk kapalıyken iki adımlısız herkes) kendi sayfasına
   if (!me.needsTwoFactor && !me.totpEnabled) redirect(next);
-  return <TwoFactorSetup userId={me.id} email={me.email} enabled={me.totpEnabled} next={next} />;
+  return (
+    <DilKoku kok="oturum">
+      <TwoFactorSetup userId={me.id} email={me.email} enabled={me.totpEnabled} next={next} />
+    </DilKoku>
+  );
 }

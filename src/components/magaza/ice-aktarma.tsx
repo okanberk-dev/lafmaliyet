@@ -23,7 +23,6 @@ import { ICE_DOSYA_EN_COK } from "@/lib/perakende/ice-aktarma-dosya";
 import { alanDegeriMetni, alanEtiketi, alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni, iceYerel, sutunAdi } from "@/lib/perakende/ice-aktarma-metin";
 import { MAGAZA_ICE_AKTAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { anMetni } from "@/lib/perakende/urun-ekrani";
-import { hataMetni } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import {
@@ -35,6 +34,7 @@ import {
   magazaIceAktarmaYenidenOnizle,
 } from "@/server/actions/magaza-ice-aktarma";
 
+import { useHataMetni } from "./hata-metni";
 import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
@@ -102,6 +102,7 @@ export interface IceAktarmaProps {
 }
 
 export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, gecmis, secili }: IceAktarmaProps) {
+  const hataMetni = useHataMetni();
   const m = iceAktarmaMetinleri(dil);
   const router = useRouter();
   const sayi = (n: number) => n.toLocaleString(iceYerel(dil));

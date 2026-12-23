@@ -3,6 +3,7 @@
 import { Check, SlidersHorizontal, X } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,13 +26,15 @@ export const SHEET_BTN = "max-sm:min-h-12 max-sm:text-[15px]";
 export const BIG_FIELDS = "max-sm:[&_input:not([type=checkbox])]:h-12 max-sm:[&_select]:h-12";
 
 /** Telefondaki "Süzgeç" düğmesi: etkin süzgeç sayısı rozetle */
-export function FilterButton({ count, onClick, label = "Süzgeç" }: { count: number; onClick: () => void; label?: string }) {
+export function FilterButton({ count, onClick, label: labelVer }: { count: number; onClick: () => void; label?: string }) {
+  const m = useKitMetni();
+  const label = labelVer ?? m.suzgec.ad;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-haspopup="dialog"
-      aria-label={count ? `${label}, ${count} etkin` : label}
+      aria-label={count ? m.suzgec.etkin(label, count) : label}
       className={cn(
         "inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium ring-1 ring-inset transition-colors",
         count ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line-strong hover:text-ink",
@@ -59,9 +62,10 @@ export interface ActiveFilter {
  * kenarlarda 4px daha geniş (44px), çipler arasındaki 8px boşluk dokunma alanlarını üst üste bindirmez.
  */
 export function ActiveFilters({ items, className }: { items: ActiveFilter[]; className?: string }) {
+  const m = useKitMetni();
   if (!items.length) return null;
   return (
-    <ul className={cn("flex flex-wrap gap-2", className)} aria-label="Etkin süzgeçler">
+    <ul className={cn("flex flex-wrap gap-2", className)} aria-label={m.suzgec.etkinler}>
       {items.map((f) => (
         <li key={f.key}>
           <button
@@ -71,7 +75,7 @@ export function ActiveFilters({ items, className }: { items: ActiveFilter[]; cla
           >
             <span className="min-w-0 truncate">{f.label}</span>
             <X size={14} className="shrink-0 text-ink-mute" aria-hidden="true" />
-            <span className="sr-only"> süzgecini kaldır</span>
+            <span className="sr-only"> {m.suzgec.kaldir}</span>
           </button>
         </li>
       ))}

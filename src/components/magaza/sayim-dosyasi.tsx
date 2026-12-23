@@ -23,12 +23,12 @@ import {
 } from "@/lib/perakende/sayim-dosya";
 import { sayimDosyaMetinleri, sayimDosyaSorunMetni, sayimDosyaYereli } from "@/lib/perakende/sayim-dosya-metin";
 import { anMetni } from "@/lib/perakende/urun-ekrani";
-import { hataMetni } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { magazaMalKabulDosyalari, magazaMalKabulDosyasiniGeriAl, magazaMalKabulDosyasiOnizle, magazaMalKabulDosyasiYukle } from "@/server/actions/magaza-mal-kabul-dosya";
 import { magazaSayimDosyalari, magazaSayimDosyasiniGeriAl, magazaSayimDosyasiOnizle, magazaSayimDosyasiYukle } from "@/server/actions/magaza-sayim-dosya";
 
+import { useHataMetni } from "./hata-metni";
 import { Uyari } from "./sayim-bitir";
 
 /*
@@ -71,6 +71,7 @@ export interface SayimDosyaEkraniProps {
 }
 
 export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, saatDilimi, acik: ilkAcik, dosyalar: ilkDosyalar }: SayimDosyaEkraniProps) {
+  const hataMetni = useHataMetni();
   const m = sayimDosyaMetinleri(dil, tur).ekran;
   const malKabul = tur === "mal_kabul";
   const sayi = (n: number) => n.toLocaleString(sayimDosyaYereli(dil));

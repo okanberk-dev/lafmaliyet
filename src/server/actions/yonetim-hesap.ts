@@ -7,10 +7,12 @@ import { isAnaAdmin, yalnizAsilYonetici } from "@/lib/asil-yonetici";
 import { rememberDevice, requireYonetim, startYonetimSession, type CurrentUser } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { ikiAdimiKapat, ikiAdimKurulumuBaslat, ikiAdimKurulumundanVazgec, ikiAdimKurulumunuOnayla, kurtarmaKodlariniYenile } from "@/server/auth/iki-adim";
+import { dilimiYaz, dilSorusunuYanitla } from "@/server/auth/kisi-dili";
 import { parolayiDegistir, type PasswordState } from "@/server/auth/parola-degistir";
 import { parolaKodlariUret, parolaKoduListesi, parolaKoduOzeti } from "@/server/auth/parola-kurtarma-kodu";
 import { requirePassword } from "@/server/auth/step-up";
 import { getDb, schema as s } from "@/server/db";
+import { iletiCevir } from "@/server/dil";
 
 import { logActivity } from "./log";
 import { attempt, UserError } from "./util";
@@ -107,7 +109,7 @@ export async function konsolParolaDegistir(_prev: PasswordState, formData: FormD
     if (!isAnaAdmin(me)) return { error: yalnizAsilYonetici("hesapDuzenleme") };
     const r = await parolayiDegistir(me, formData, konsolOturumunuYenile, "Yönetim konsolu");
     if (r.ok) refresh();
-    return r;
+    return iletiCevir(r);
   });
 }
 
@@ -127,5 +129,23 @@ export async function konsolParolaKodlariniOlustur(password: string) {
     await logActivity(me, once ? "Parola kurtarma kodları yenilendi" : "Parola kurtarma kodları oluşturuldu", `${me.email} · ${codes.length} kod${once ? ` (önceki ${once} kod geçersiz)` : ""}`);
     refresh();
     return { codes, email: me.email };
+  });
+}
+
+/** Konsolun kişi menüsü › Dil: kişinin kendi dili (panelde de geçer; docs/DIL.md). Konsol yeni dilde yeniden çizilir */
+export async function konsolDiliniKaydet(dil: "tr" | "en" | null) {
+  return attempt(async () => {
+    const r = await dilimiYaz(await requireYonetim(), dil);
+    refresh();
+    return r;
+  });
+}
+
+/** Konsolun girişindeki "Bu hesapta … kullanılsın mı?" sorusunun yanıtı */
+export async function konsolDilOnerisiniYanitla(evet: boolean) {
+  return attempt(async () => {
+    await dilSorusunuYanitla(await requireYonetim(), evet);
+    refresh();
+    return null;
   });
 }

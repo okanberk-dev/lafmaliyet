@@ -5,12 +5,14 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { ALL_BRANCHES } from "@/lib/branches";
-import { dateTR } from "@/lib/format";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { hatirlaticiSiniri } from "@/lib/hatirlatici-ortak-metin";
 import { todayTR } from "@/lib/reminders";
 import { anchorTimeOnEdit, completeTarget, isTime, postponeTarget, type UserRepeat } from "@/lib/user-reminders";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { hesapSeciciKosulu } from "@/server/yonetici-kapsami";
 
 import { attempt, UserError, zDate, zOptText, zText } from "./util";
@@ -70,11 +72,7 @@ export async function saveUserReminder(input: z.input<typeof reminderSchema>) {
         .from(s.userReminders)
         .where(and(eq(s.userReminders.userId, hedef), eq(s.userReminders.active, true)));
       if (n >= MAX_ACTIVE) {
-        throw new UserError(
-          hedef === me.id
-            ? `En fazla ${MAX_ACTIVE} açık hatırlatıcı olabilir; tamamlananları ya da gereksizleri silin`
-            : `Bu kişinin ${MAX_ACTIVE} açık hatırlatıcısı var; önce birkaçını kapatması gerekir`,
-        );
+        throw new UserError(hatirlaticiSiniri(hedef === me.id, MAX_ACTIVE));
       }
       await db.insert(s.userReminders).values({
         ...data,
@@ -142,7 +140,7 @@ export async function completeUserReminder(id: number) {
       .where(mine(rid, me.id));
     refresh();
     const next = target?.dueDate ?? null;
-    return { next, prev, nextLabel: next ? dateTR(next) : null };
+    return { next, prev, nextLabel: next ? ortakBicim(await istekDili()).tarih(next) : null };
   });
 }
 

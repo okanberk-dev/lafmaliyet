@@ -3,21 +3,23 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { YeniUrunFormu } from "@/components/magaza/urun-formu";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { barkodYaz } from "@/lib/perakende/katalog";
 import { MAGAZA_URUNLER_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { agacDuzlestir } from "@/lib/perakende/urun-ekrani";
-import { urunMetinleri, urunSayfaBasligi } from "@/lib/perakende/urun-metin";
+import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { katalogAgaci, maliyetGorur } from "@/server/perakende/katalog";
+import { urunSayfaBasligi } from "@/server/magaza-basligi";
 
 import { UrunKapali, urunKapisi } from "../ortak";
 
 /** Sekme başlığı şubenin dilinde ("New product" / "Yeni ürün") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: urunSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni") };
+  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni") };
 }
 
 /**
@@ -49,26 +51,28 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const barkod = typeof ham === "string" ? (barkodYaz(ham.slice(0, 80)) ?? "") : "";
   const agac = await katalogAgaci(k.kisi, k.sube.id, "hepsi");
   return (
-    <div lang={k.b.dil}>
-      <Link href={MAGAZA_URUNLER_YOLU} className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-ink-mute hover:text-ink">
-        <ChevronLeft size={16} aria-hidden="true" />
-        {m.geri}
-      </Link>
-      <PageHeader title={m.yeniUrun} path={MAGAZA_URUNLER_YOLU} role={k.me.role} description={k.sube.name} />
-      <div className="max-w-3xl rounded-card bg-surface p-4 ring-1 ring-line sm:p-6">
-        <YeniUrunFormu
-          key={barkod}
-          subeId={k.sube.id}
-          dil={k.b.dil}
-          currency={k.b.currency}
-          kesir={k.kesir}
-          maliyet={maliyetGorur(k.me.role)}
-          on={{ barkod }}
-          kategoriOnerileri={agacDuzlestir(agac.kokler).map((d) => d.yol)}
-          vergi={k.vergi}
-          okuyucu={k.okuyucu}
-        />
+    <DilKoku dil={k.b.dil}>
+      <div lang={k.b.dil}>
+        <Link href={MAGAZA_URUNLER_YOLU} className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-ink-mute hover:text-ink">
+          <ChevronLeft size={16} aria-hidden="true" />
+          {m.geri}
+        </Link>
+        <PageHeader title={m.yeniUrun} path={MAGAZA_URUNLER_YOLU} role={k.me.role} description={k.sube.name} />
+        <div className="max-w-3xl rounded-card bg-surface p-4 ring-1 ring-line sm:p-6">
+          <YeniUrunFormu
+            key={barkod}
+            subeId={k.sube.id}
+            dil={k.b.dil}
+            currency={k.b.currency}
+            kesir={k.kesir}
+            maliyet={maliyetGorur(k.me.role)}
+            on={{ barkod }}
+            kategoriOnerileri={agacDuzlestir(agac.kokler).map((d) => d.yol)}
+            vergi={k.vergi}
+            okuyucu={k.okuyucu}
+          />
+        </div>
       </div>
-    </div>
+    </DilKoku>
   );
 }

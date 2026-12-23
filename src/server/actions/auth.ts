@@ -10,7 +10,9 @@ import { ASIL_EPOSTA_SABIT, asilAdresRet, isAnaAdmin, isAnaAdminEmail } from "@/
 import { needsTwoFactorSetup, twoFactorSetupHref } from "@/lib/admin-security";
 import { PROFILE_LIST_REFUSAL, PROFILE_OWN_LIST_REFUSAL } from "@/lib/notify-recipients";
 import { PERSONEL_SUBESI_KAPALI, personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
+import { authMetin } from "@/lib/auth-metin";
 import type { Role } from "@/lib/constants";
+import { dilli } from "@/lib/dil/hata";
 import { canOpen, homeFor, isRetiredRole } from "@/lib/roles";
 import { canOpenFor, KAPSAM_METINLERI, kapsamliHesapMi, kapsamliMi, kapsamliYoneticiSubesiz } from "@/lib/yonetici-kapsami";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
@@ -27,6 +29,8 @@ import { ikiAdimiKapat, ikiAdimKurulumuBaslat, ikiAdimKurulumundanVazgec, ikiAdi
 import { parolayiDegistir, type PasswordState as ParolaDurumu } from "@/server/auth/parola-degistir";
 import { expireUserTokens } from "@/server/auth/user-tokens";
 import { getDb, schema as s } from "@/server/db";
+import { formIletisi } from "@/server/dil";
+import { dilOnerisiniKur } from "@/server/dil-cerez";
 import { listsWithEmail } from "@/server/notify/recipients";
 import { open } from "@/server/secret-box";
 
@@ -84,12 +88,13 @@ async function completeLogin(user: typeof s.users.$inferSelect, next: string | u
 
 export async function loginAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const started = Date.now();
+  const ileti = await formIletisi(formData);
   const parsed = loginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
     next: formData.get("next") || undefined,
   });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message, email: String(formData.get("email") ?? "") };
+  if (!parsed.success) return { error: ileti(parsed.error.issues[0].message), email: String(formData.get("email") ?? "") };
   const { email, password, next } = parsed.data;
   const db = getDb();
 
@@ -110,7 +115,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   // Her başarısız yanıt aynı sürede ve aynı sözlerle döner: kayıtlı / kayıtsız e-posta ayırt edilemesin
   const fail = async (error: string): Promise<LoginState> => {
     await padTo(started);
-    return { error, email };
+    return { error: ileti(error), email };
   };
   const deviceId = user?.active ? knownDeviceId(user, await readDevice()) : null;
   const ip = clientIp(await headers());
@@ -162,6 +167,8 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     return fail(KAPSAM_METINLERI.tr.GIRIS);
   }
 
+  // Giriş sayfasındaki dil düğmesini bu girişte kullanan kişiye bir kez sorulur (docs/DIL.md › Ortak cihaz)
+  await dilOnerisiniKur(formData, user);
   if (user.totpEnabled && user.totpSecret) {
     await refund(user.id, deviceId);
     await startPending(user, next ?? "");
@@ -175,23 +182,24 @@ export type TotpState = { error?: string; expired?: boolean };
 
 /** Giriş, ikinci adım: doğrulama uygulamasındaki 6 haneli kod ya da tek seferlik kurtarma kodu */
 export async function verifyLoginCodeAction(_prev: TotpState, formData: FormData): Promise<TotpState> {
+  const ileti = await formIletisi(formData);
   const pending = await verifyPending(await readPending());
-  if (!pending) return { error: "Süre doldu, yeniden giriş yapın.", expired: true };
+  if (!pending) return { error: ileti("Süre doldu, yeniden giriş yapın."), expired: true };
   const code = String(formData.get("code") ?? "").trim();
-  if (!code) return { error: "Kodu girin" };
+  if (!code) return { error: ileti("Kodu girin") };
 
   const db = getDb();
   const [user] = await db.select().from(s.users).where(eq(s.users.id, Number(pending.sub))).limit(1);
   if (!user || !user.active || isRetiredRole(user.role) || !user.totpEnabled || !user.totpSecret || user.sessionVersion !== pending.sv) {
     await clearPending();
-    return { error: "Oturum açılamadı, yeniden giriş yapın.", expired: true };
+    return { error: ileti("Oturum açılamadı, yeniden giriş yapın."), expired: true };
   }
   const deviceId = knownDeviceId(user, await readDevice());
   // Kod da doğrulanmadan önce sayılır: aynı anda gönderilen yüzlerce kod 15 dakikada 5 denemeyi aşamaz
   const r = await charge(user.id, deviceId, isAnaAdmin(user));
   if (!r.ok) {
     await clearPending();
-    return { error: lockedMessage(r.until), expired: true };
+    return { error: ileti(lockedMessage(r.until)), expired: true };
   }
 
   // Kod ve kurtarma kodu oturum açılmadan önce tek yazımda tüketilir: aynı kod aynı anda iki kez gönderilirse yalnız
@@ -214,10 +222,10 @@ export async function verifyLoginCodeAction(_prev: TotpState, formData: FormData
   await slow();
   if (r.locked) {
     await clearPending();
-    return { error: lockedMessage(r.locked), expired: true };
+    return { error: ileti(lockedMessage(r.locked)), expired: true };
   }
   // Kurtarma kodu kipinde (form `mode` gönderir) ya da kod 6 haneli değilse metin kurtarma koduna göre
-  return { error: wrongLoginCodeMessage(code, formData.get("mode") === "recovery") };
+  return { error: ileti(wrongLoginCodeMessage(code, formData.get("mode") === "recovery")) };
 }
 
 export async function cancelLoginCodeAction() {
@@ -267,7 +275,7 @@ export async function changePasswordAction(_prev: PasswordState, formData: FormD
 }
 
 const profileSchema = z.object({
-  name: zText("Ad", 80),
+  name: zText(dilli(authMetin, (m) => m.ad), 80),
   email: z.string().trim().toLowerCase().email("Geçerli bir e-posta girin"),
   password: z.string().min(1, "Değişikliği onaylamak için parolanızı girin"),
 });

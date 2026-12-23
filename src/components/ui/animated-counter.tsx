@@ -5,8 +5,10 @@ import type { ComponentProps, ReactNode, Ref } from "react";
 import { animate, AnimatePresence, motion, useMotionValue, useTransform, type Transition } from "motion/react";
 
 import { cn } from "@/lib/utils";
-import { num, paraBicimi, PARA_BILINMIYOR } from "@/lib/format";
+import { PARA_BILINMIYOR } from "@/lib/format";
+import { useIstekDili } from "@/components/dil/dil-saglayici";
 import { useCalmMotion } from "@/components/ui/motion";
+import { useKitBicimi } from "./kit-dili";
 import { format, isNegative, measure, mod, toCells } from "./animated-counter-core";
 
 /**
@@ -227,6 +229,10 @@ export function AnimatedCounter({
   );
 }
 
+/** Binlik ve ondalık ayırıcı kişinin dilinde; Türkçede bileşenin kendi varsayılanı */
+const EN_AYRAC = { separator: ",", decimalSeparator: "." } as const;
+const useAyraclar = () => (useIstekDili() === "en" ? EN_AYRAC : undefined);
+
 /**
  * Para biriminin sayacı (P10a; docs/PARA-BICIMI.md): `paraBicimi(birim).tl(v, digits)` ile aynı yazı, kayan rakamlarla
  * (TRY "12.500 ₺", KES "5.260 KES"). Ondalık para biriminin kesrini aşmaz (KES'te hep tam). `kind: "num"` para işaretsiz
@@ -245,11 +251,13 @@ export function ParaCounter({
   digits?: number;
   className?: string;
 }) {
+  const { num, paraBicimi } = useKitBicimi();
+  const ayraclar = useAyraclar();
   const para = paraBicimi(birim);
   if (value === null || value === undefined || !Number.isFinite(value)) return <>{num(value)}</>;
   if (kind === "tl" && !para.bilinen) return <>{PARA_BILINMIYOR}</>;
   const kesir = kind === "tl" ? Math.min(Math.max(0, digits), para.kesir) : digits;
-  return <AnimatedCounter value={value} decimals={kesir} suffix={kind === "tl" ? `${NBSP}${para.simge}` : undefined} className={className} />;
+  return <AnimatedCounter value={value} decimals={kesir} suffix={kind === "tl" ? `${NBSP}${para.simge}` : undefined} {...ayraclar} className={className} />;
 }
 
 /**
@@ -267,9 +275,11 @@ export function TlCounter({
   digits?: number;
   className?: string;
 }) {
+  const { num } = useKitBicimi();
+  const ayraclar = useAyraclar();
   if (value === null || value === undefined || !Number.isFinite(value)) return <>{num(value)}</>;
   return (
-    <AnimatedCounter value={value} decimals={digits} suffix={kind === "tl" ? `${NBSP}₺` : undefined} className={className} />
+    <AnimatedCounter value={value} decimals={digits} suffix={kind === "tl" ? `${NBSP}₺` : undefined} {...ayraclar} className={className} />
   );
 }
 

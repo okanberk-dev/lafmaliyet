@@ -34,6 +34,7 @@ import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { accessLink } from "../src/app/panel/kullanicilar/access";
 import { anaAdminEmail } from "../src/lib/asilpos/kurulum";
 import { databaseTarget, databaseUrl } from "../src/lib/backup/format";
+import { iletiDiliCoz } from "../src/lib/dil";
 import { appUrl, generateToken, hashToken, TOKEN_HOURS, tokenExpiry } from "../src/server/auth/tokens";
 import { createDb, type DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
@@ -204,7 +205,7 @@ export async function sifirlamaBaglantisiUret(
       .where(and(eq(s.userTokens.userId, u.id), isNull(s.userTokens.usedAt), gt(s.userTokens.expiresAt, now)));
     await tx.insert(s.userTokens).values({ userId: u.id, kind: "reset", tokenHash: hashToken(raw), expiresAt });
     await tx.insert(s.activityLog).values({ userName: KURTARMA_YAPAN, userId: null, action: BAGLANTI_KAYDI, detail: `${u.email} · ${TOKEN_HOURS.forgot} saat`, branchId: null });
-    return { yazildi: true, email: u.email, userId: u.id, link: accessLink(appUrl(), raw), expiresAt };
+    return { yazildi: true, email: u.email, userId: u.id, link: accessLink(appUrl(), raw, iletiDiliCoz(u)), expiresAt };
   });
 }
 

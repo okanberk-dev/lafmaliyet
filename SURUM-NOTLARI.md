@@ -4,6 +4,28 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.140.0 (23 Aralık 2026)
+
+- Panelin dilini artık herkes kendisi seçiyor: Hesabım'daki "Dil" kartından Türkçe ya da English. Seçim yalnız sizin ekranınızı değiştirir; seçmeyen kimsede hiçbir şey değişmez.
+- İngilizce seçince menü, arama, giriş sayfaları, Hesabım, Hatırlatıcılarım ve hata iletileri İngilizce; mağaza ekranları da kişinin diline bakıyor. Öteki ekranlar sırayla çevriliyor, çevrilmeyen yer Türkçe görünür.
+- İngilizceye çevrilen ekranlarda sayılar İngilizce yazımıyla ("1,250.50") görünür. Sayı yazılan kutular şimdilik eskisi gibi; kendi ekranları çevrilince değişecek.
+- Giriş sayfasına TR | EN düğmesi geldi. Düğme yalnız o cihazın giriş sayfasını değiştirir, sonraki kişinin ekranına geçmez; hesabınızda da kullanılsın mı diye bir kez sorulur.
+- Yönetici başkasının dilini Kullanıcılar'dan, yeni yöneticininkini Yönetim konsolu'ndan seçebilir. Şube kurarken ilk personele de dil verilebilir.
+- Panel hesabı kasadaki kişiye bağlıysa dili kasaya da gider (AsilPOS 0.94.0 ve sonrası). Kasada kendisi seçtiyse o geçer. Fişler ve müşteri ekranı şubenin dilinde kalır.
+
+## 0.139.0 (23 Aralık 2026)
+
+- Mağazada raf ve ürün etiketi basılıyor: Ürünler'de ürünleri seçip (seçmezseniz listedeki bütün ürünler) "Etiket bas"a dokunun, A4 etiket kâğıdına basılacak PDF iniyor. Etikette ürünün adı, rengi ve ebadı, satış fiyatı ve barkodu var; fiyat mağazanın para biriminde, metreyle ya da kiloyla satılanda birimi de yanında yazıyor.
+- Üç etiket boyu var: sayfada 65, 21 ya da 14 etiket. Ürün başına kopyayı ve yarım kalan kâğıtta ilk boş etiketi seçiyorsunuz; kaç etiket ve kaç sayfa çıkacağı basmadan önce yazıyor.
+- Tamamlanmış bir mal kabulden de etiket basılıyor, isterseniz her üründen kabul edilen adet kadar.
+- Barkodu olmayan ürüne aynı pencereden mağaza içi kod veriliyor; kod mağazada tek, kasada ve telefonda okunuyor. Barkodu olan ürüne dokunulmuyor. Verilen kod, ürünün barkodu sonradan değişse de başka ürüne verilmiyor.
+- Fiyatı 0 olan ürünün etiketi basılmıyor; pencere hangi ürünler olduğunu yazıyor.
+- Uzun ürün adı etikete sığsın diye küçülüyor; yine sığmazsa ortasından kısalıyor, sonu ("Tek Kişilik", "Çift Kişilik" gibi) kalıyor. Pencere adı kısalan ürünleri ve tam sığdığı etiket boyunu yazıyor.
+- Barkodu hatalı olan ya da seçilen etikete sığmayan ürünler pencerede nedeniyle yazıyor; bu ürünlerin etiketinde çizgi yerine kodun kendisi basılıyor.
+- Şubenin özelliklerinde "Raf ve ürün etiketi" ile "Hediye fişi" artık bugün çalışanlar arasında.
+- Mağazanın Yardım'ında etiket basmak anlatılıyor.
+- Kafelerde değişiklik yok.
+
 ## 0.138.1 (23 Aralık 2026)
 
 - Müdürün Hatırlatıcılarım, Siparişler ve Karaoke ekranındaki "Bu cihazda uyarılar" kartında kapattığı ses, seçtiği hoparlör ve öteki seçimler artık uyarılara işliyor. Müdür bu seçimleri bir kez yeniden yapmalı; sipariş zili müdürde kapalı başlar, aynı karttan açılır.

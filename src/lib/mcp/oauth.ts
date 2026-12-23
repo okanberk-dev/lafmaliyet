@@ -7,8 +7,11 @@
 
 import { z } from "zod";
 
-import { dateTR, monthLabel } from "../format";
+import type { Dil } from "../dil";
+import { ortakBicim } from "../dil/ortak-bicim";
 import { addDays, todayTR } from "../reminders";
+import { cagriMetin } from "./cagri-metin";
+import { onayMetin } from "./onay-metin";
 
 /** Tek kapsam: paneli okumak. offline_access yenileme anahtarı isteyen istemciler için listede (Claude ekler) */
 export const MCP_SCOPE = "panel:oku";
@@ -556,26 +559,21 @@ export interface ConsentText {
 }
 
 /** Onay ekranının metinleri (sunucu ve sayfa aynı kaynaktan; host her zaman görünür) */
-export function consentLines(i: { host: string; clientName: string; loopback: boolean; userName: string; email: string; totpEnabled: boolean }): ConsentText {
+export function consentLines(i: { host: string; clientName: string; loopback: boolean; userName: string; email: string; totpEnabled: boolean; dil?: Dil }): ConsentText {
   const self = cleanName(i.clientName, 40);
+  const m = onayMetin(i.dil ?? "tr");
   return {
-    title: "Claude panelinize bağlanmak istiyor",
-    from: ["İstek ", i.host, " adresinden geliyor."],
+    title: m.baslik,
+    from: [m.istek[0], i.host, m.istek[1]],
     host: i.host,
-    selfName: self && self !== "Claude" ? `Uygulama kendini “${self}” olarak tanıtıyor.` : null,
-    abilitiesTitle: "Claude neler yapabilir?",
-    abilities: [
-      "Maliyet, kâr, satış, fatura, tedarikçi, ödeme ve kasa verilerinizi okuyabilir.",
-      "Panelde hiçbir şeyi değiştiremez, silemez, ödendi işaretleyemez.",
-      "Parolalar, e-posta adresleri, IBAN ve telefon gibi bilgiler gönderilmez.",
-    ],
+    selfName: self && self !== "Claude" ? m.kendiniTanitiyor(self) : null,
+    abilitiesTitle: m.neYapabilir,
+    abilities: m.yapabilir,
     account: { name: i.userName, email: i.email },
-    validity: ["Bağlantı ", `${GRANT_MAX_DAYS} gün`, " geçerli. İstediğiniz zaman Hesabım › Bağlı uygulamalar'dan kaldırabilirsiniz."],
-    warning: ["Bu isteği siz başlatmadıysanız (Claude'da az önce “Bağlan”a siz dokunmadıysanız) ", "Reddet", "'e dokunun."],
-    loopbackWarning: i.loopback
-      ? "Bu istek bu bilgisayardaki bir programdan geliyor (localhost). Claude Code ya da MCP Inspector'ı siz başlatmadıysanız Reddet'e dokunun."
-      : null,
-    totpHint: i.totpEnabled ? null : "İki adımlı doğrulama kapalı. Hesabım'dan açmanız önerilir.",
+    validity: m.gecerlilik(GRANT_MAX_DAYS),
+    warning: m.uyari,
+    loopbackWarning: i.loopback ? m.localhost : null,
+    totpHint: i.totpEnabled ? null : m.ikiAdim,
   };
 }
 
@@ -597,59 +595,50 @@ export interface CallView {
 }
 
 /** Son sorular'daki zaman, İstanbul saatiyle: "Bugün 15:12", "Dün 21:03", "20.10.2026 09:15" */
-export function whenLabel(at: Date, now: Date): string {
+export function whenLabel(at: Date, now: Date, dil: Dil = "tr"): string {
+  const m = cagriMetin(dil);
   const time = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
   const day = todayTR(at);
   const today = todayTR(now);
-  if (day === today) return `Bugün ${time}`;
-  if (day === addDays(today, -1)) return `Dün ${time}`;
-  return `${dateTR(day)} ${time}`;
+  if (day === today) return m.bugun(time);
+  if (day === addDays(today, -1)) return m.dun(time);
+  return `${ortakBicim(dil).tarih(day)} ${time}`;
 }
 
 /** Araçların Hesabım › Son sorular'daki adları */
-export const TOOL_LABELS: Record<string, string> = {
-  ay_ozeti: "Ay özeti",
-  urun_karliligi: "Ürün kârlılığı",
-  zam_etkisi: "Zam etkisi",
-  tedarikci_ozeti: "Tedarikçi",
-  odemeler: "Ödemeler",
-  kasa_raporlari: "Kasa raporları",
-  ara: "Arama",
-};
-
-const ODEME_ARALIK: Record<string, string> = { gecikmis: "gecikenler", hafta: "bu hafta", ay: "bu ay", "45gun": "45 gün" };
-const SIRALAMA: Record<string, string> = { toplam_kar: "toplam kâr", birim_kar: "birim kâr", marj: "marj", adet: "adet", zarar: "en az kâr" };
+export const TOOL_LABELS: Record<string, string> = cagriMetin.tr.arac;
 
 const str = (v: unknown) => (typeof v === "string" ? cleanName(v, 40) : null);
-const monthOr = (v: unknown) => (typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? monthLabel(v) : null);
-const dayOr = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? dateTR(v) : null);
-/** "01.01.2026–22.10.2026", yalnız başlangıç "01.01.2026 sonrası", yalnız bitiş "bitiş 22.10.2026" */
-const period = (from: unknown, to: unknown) => {
-  const a = dayOr(from);
-  const b = dayOr(to);
-  return a && b ? `${a}–${b}` : a ? `${a} sonrası` : b ? `bitiş ${b}` : null;
-};
-
 /** "Son sorular" satırı: "Ürün kârlılığı · Eylül 2026, 5 ürün" (girdiden; yanıt saklanmaz) */
-export function callSummary(tool: string, args: Record<string, unknown> | null | undefined): string {
+export function callSummary(tool: string, args: Record<string, unknown> | null | undefined, dil: Dil = "tr"): string {
+  const m = cagriMetin(dil);
+  const f = ortakBicim(dil);
+  const monthOr = (v: unknown) => (typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? f.monthLabel(v) : null);
+  const dayOr = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? f.tarih(v) : null);
+  /** "01.01.2026–22.10.2026", yalnız başlangıç "01.01.2026 sonrası", yalnız bitiş "bitiş 22.10.2026" */
+  const period = (from: unknown, to: unknown) => {
+    const a = dayOr(from);
+    const b = dayOr(to);
+    return a && b ? `${a}–${b}` : a ? m.sonrasi(a) : b ? m.bitis(b) : null;
+  };
   const a = args ?? {};
-  const label = TOOL_LABELS[tool] ?? cleanName(tool, 40);
+  const label = m.arac[tool] ?? cleanName(tool, 40);
   const parts: (string | null)[] = [];
   switch (tool) {
     case "ay_ozeti":
-      parts.push(typeof a.yil === "number" ? `${a.yil} yılı` : (monthOr(a.ay) ?? "bu ay"));
+      parts.push(typeof a.yil === "number" ? m.yil(a.yil) : (monthOr(a.ay) ?? m.buAy));
       break;
     case "urun_karliligi":
-      parts.push(monthOr(a.ay), str(a.urun), str(a.kategori), typeof a.siralama === "string" ? (SIRALAMA[a.siralama] ?? null) : null, typeof a.limit === "number" ? `${a.limit} ürün` : null);
+      parts.push(monthOr(a.ay), str(a.urun), str(a.kategori), typeof a.siralama === "string" ? (m.siralama[a.siralama] ?? null) : null, typeof a.limit === "number" ? m.urun(a.limit) : null);
       break;
     case "zam_etkisi":
-      parts.push(dayOr(a.baslangic) ? `${dayOr(a.baslangic)} sonrası` : "son 30 gün", typeof a.limit === "number" ? `${a.limit} ürün` : null);
+      parts.push(dayOr(a.baslangic) ? m.sonrasi(dayOr(a.baslangic)!) : m.son30, typeof a.limit === "number" ? m.urun(a.limit) : null);
       break;
     case "tedarikci_ozeti":
-      parts.push(str(a.tedarikci) ?? "bütün tedarikçiler", period(a.baslangic, a.bitis), !a.tedarikci && a.siralama === "borc" ? "borca göre" : null);
+      parts.push(str(a.tedarikci) ?? m.butunTedarikciler, period(a.baslangic, a.bitis), !a.tedarikci && a.siralama === "borc" ? m.borcaGore : null);
       break;
     case "odemeler":
-      parts.push(typeof a.aralik === "string" ? (ODEME_ARALIK[a.aralik] ?? null) : "45 gün", a.nakitPlani === true ? "nakit planı" : null);
+      parts.push(typeof a.aralik === "string" ? (m.aralik[a.aralik] ?? null) : m.gun45, a.nakitPlani === true ? m.nakitPlani : null);
       break;
     case "kasa_raporlari":
       parts.push(period(a.baslangic, a.bitis));

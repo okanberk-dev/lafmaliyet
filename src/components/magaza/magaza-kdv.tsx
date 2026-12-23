@@ -6,11 +6,12 @@ import { useOptimistic, useState } from "react";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Field, Select } from "@/components/ui/form";
-import { hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
+import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { kasaNotu, kdvAdi, kdvKoduGosterimi, kdvSecenekAdi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { magazaKdvKaydet } from "@/server/actions/magaza-urun";
 
+import { useHataMetni } from "./hata-metni";
 import { Uyari } from "./sayim-bitir";
 
 /*
@@ -26,6 +27,7 @@ import { Uyari } from "./sayim-bitir";
 export type MagazaKdvGorunumu = KdvGorunumu & { gitmeyen: number };
 
 export function MagazaKdv({ subeId, dil, vergi }: { subeId: string; dil: SubeDili; vergi: MagazaKdvGorunumu }) {
+  const hataMetni = useHataMetni();
   const m = urunMetinleri(dil).kdv;
   const router = useRouter();
   const [bekliyor, basla] = useActionTransition();

@@ -8,14 +8,20 @@
 import { BarChart } from "@/components/arc/bar-chart/bar-chart";
 import { LineChart, type LineChartSeries } from "@/components/arc/line-chart/line-chart";
 import { Sparkline } from "@/components/arc/sparkline/sparkline";
-import { num, paraBicimi } from "@/lib/format";
+import { useIstekDili } from "@/components/dil/dil-saglayici";
+import { useKitBicimi, useKitMetni } from "@/components/ui/kit-dili";
+import { kitMetin } from "@/components/ui/kit-metin";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { cn } from "@/lib/utils";
 
-/** Eksen etiketi: 12 B, 1,2 Mn (charts.tsx ile aynı kısaltma) */
-function compactTl(v: number): string {
+/** Eksen etiketi: 12 B, 1,2 Mn (charts.tsx ile aynı kısaltma); İngilizcede 12k, 1.2m */
+function compactTl(v: number, dil: Dil): string {
+  const { num } = ortakBicim(dil);
+  const m = kitMetin(dil).grafik;
   const a = Math.abs(v);
-  if (a >= 1_000_000) return `${num(v / 1_000_000, 1)} Mn`;
-  if (a >= 1_000) return `${num(v / 1_000, 0)} B`;
+  if (a >= 1_000_000) return m.milyon(num(v / 1_000_000, 1));
+  if (a >= 1_000) return m.bin(num(v / 1_000, 0));
   return num(v, 0);
 }
 
@@ -35,27 +41,29 @@ export interface YearPoint {
  * Seriler: ciro, gider, kâr (kesik çizgi). Ciro alanı yalnız eksen sıfırdan başlarken dolu: Arc alanı grafiğin dibine
  * kadar boyar, zararlı ay ekseni eksiye indirince alan sıfırın altına taşmasın
  */
-const yearSeries = (area: boolean): LineChartSeries[] => [
-  { key: "revenue", label: "Ciro (KDV hariç)", color: "var(--series-1)", area },
-  { key: "expenses", label: "Giderler", color: "var(--series-2)" },
-  { key: "profit", label: "Kâr / zarar", color: "var(--series-3)", dashed: true },
+const yearSeries = (area: boolean, m: typeof kitMetin.tr): LineChartSeries[] => [
+  { key: "revenue", label: m.grafik.ciro, color: "var(--series-1)", area },
+  { key: "expenses", label: m.grafik.giderler, color: "var(--series-2)" },
+  { key: "profit", label: m.grafik.karZarar, color: "var(--series-3)", dashed: true },
 ];
 
 /** Genel bakış › yıllık gelir-gider: aylık ciro, gider ve kâr (Gelir-gider tablosundan). `birim`: tutarların para birimi */
 export function YearLineChart({ data, label, birim, className }: { data: YearPoint[]; label: string; birim: string; className?: string }) {
-  const para = paraBicimi(birim);
+  const dil = useIstekDili();
+  const m = kitMetin(dil);
+  const para = ortakBicim(dil).paraBicimi(birim);
   const area = data.every((d) => d.revenue >= 0 && d.expenses >= 0 && d.profit >= 0);
   return (
     <div className={cn("arc", className)}>
       <LineChart
         label={label}
-        categoryLabel="Ay"
-        series={yearSeries(area)}
+        categoryLabel={m.ay.ad}
+        series={yearSeries(area, m)}
         data={data.map((d) => ({ key: d.key, label: d.label, axisLabel: d.axis, values: { revenue: d.revenue, expenses: d.expenses, profit: d.profit } }))}
         formatValue={(v) => para.tl(v)}
-        formatTick={compactTl}
+        formatTick={(v) => compactTl(v, dil)}
         height={260}
-        emptyLabel="Bu yıl için Gelir-gider verisi yok"
+        emptyLabel={m.grafik.yilBos}
       />
     </div>
   );
@@ -76,6 +84,8 @@ export interface DayBar {
  * birimi (işareti başlıkta; KES'te "KES")
  */
 export function DailyRevenueBars({ days, label, period, birim, className }: { days: DayBar[]; label: string; period: string; birim: string; className?: string }) {
+  const m = useKitMetni();
+  const { num, paraBicimi } = useKitBicimi();
   const para = paraBicimi(birim);
   return (
     <div className={cn("arc", className)}>
@@ -83,9 +93,9 @@ export function DailyRevenueBars({ days, label, period, birim, className }: { da
         label={label}
         period={period}
         data={days.map((d) => ({ key: d.key, label: d.label, axisLabel: d.axis, value: d.value }))}
-        averageLabel="Günlük ortalama"
-        valueLabel="Günün cirosu"
-        categoryLabel="Gün"
+        averageLabel={m.grafik.gunlukOrtalama}
+        valueLabel={m.grafik.gununCirosu}
+        categoryLabel={m.grafik.gun}
         // Para biriminin işareti ayrı birim olarak (başlıkta küçük, eksende yok): eksen etiketleri dar sütuna sığar.
         // Tanınmayan para biriminde tutar yok ("—")
         unit={para.simge}
@@ -119,6 +129,7 @@ export function MoneySparkline({
   tone?: "accent" | "success" | "warning" | "danger";
   className?: string;
 }) {
+  const { paraBicimi } = useKitBicimi();
   if (points.length < 2) return null;
   const para = paraBicimi(birim);
   return (

@@ -34,6 +34,8 @@ import {
   type BranchScope,
 } from "./branches";
 import type { Role } from "./constants";
+import { hatalariKaydet } from "./dil/hata";
+import { katalog } from "./dil/katalog";
 import { canOpen } from "./roles";
 import type { SubeDili } from "./sube-tipi";
 
@@ -268,6 +270,9 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/auth.ts#signOutOtherSessions": "kendi",
   "src/server/actions/auth.ts#disableTotp": "kendi",
   "src/server/actions/auth.ts#regenerateRecoveryCodes": "kendi",
+  // Dil: kişinin kendi seçimi (docs/DIL.md)
+  "src/server/actions/dil.ts#kisiDiliniKaydet": "kendi",
+  "src/server/actions/dil.ts#dilOnerisiniYanitla": "kendi",
   // Bildirim aboneliği kişinin kendi cihazıdır (kabuk her sayfada eşitler); hangi bildirimin gittiğini kitle kuralları belirler
   "src/server/actions/push.ts#savePushSubscription": "kendi",
   "src/server/actions/push.ts#deletePushSubscription": "kendi",
@@ -301,6 +306,8 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/magaza-urun.ts#magazaUrununuAc": "sube",
   "src/server/actions/magaza-urun.ts#magazaTopluOnizle": "sube",
   "src/server/actions/magaza-urun.ts#magazaTopluUygula": "sube",
+  "src/server/actions/magaza-urun.ts#magazaEtiketOzeti": "sube",
+  "src/server/actions/magaza-urun.ts#magazaIciKodlariVer": "sube",
   "src/server/actions/magaza-urun.ts#magazaKdvKaydet": "sube",
   "src/server/actions/magaza-urun.ts#magazaUrunBul": "sube",
   "src/server/actions/magaza-urun.ts#magazaUrunKarti": "sube",
@@ -1026,6 +1033,8 @@ export function sinirlamaGovdesi(ad: string, sube: string, kapanan: number): str
 // ---------------------------------------------------------------- Panel metinleri (tr, en)
 
 export interface KapsamMetinleri {
+  /** Kapalı ekranın sekme başlığı */
+  EKRAN_SEKME: string;
   EKRAN_BASLIK: string;
   /** `{şubeler}` / `{branches}`: kişinin şubelerinin adları (`kapsamMetni`) */
   EKRAN_GOVDE: string;
@@ -1044,9 +1053,10 @@ export interface KapsamMetinleri {
   GENEL: string;
 }
 
-/** Kapsamlı yöneticinin panelde gördüğü metinler; dil seçili şubenin dili ("Tümü"de Türkçe) */
-export const KAPSAM_METINLERI: Readonly<Record<SubeDili, KapsamMetinleri>> = {
+/** Kapsamlı yöneticinin panelde gördüğü metinler; dil kişinin (docs/DIL.md), mağaza ekranında seçmemişse şubenin */
+export const KAPSAM_METINLERI = katalog<KapsamMetinleri>("yönetici kapsamı", {
   tr: {
+    EKRAN_SEKME: "Ekran kapalı",
     EKRAN_BASLIK: "Bu ekran hesabınıza kapalı",
     EKRAN_GOVDE:
       "Hesabınız {şubeler} şubeleriyle sınırlı. Bu ekran bütün işletmenin verisini gösterdiği için yalnız bütün şubeleri gören yöneticilere açık. Gerekirse asıl yöneticiye başvurun.",
@@ -1063,6 +1073,7 @@ export const KAPSAM_METINLERI: Readonly<Record<SubeDili, KapsamMetinleri>> = {
     GENEL: "Bu kayıt bütün şubelere uygulanıyor; yalnız bütün şubeleri gören yönetici değiştirebilir. Gerekirse asıl yöneticiye başvurun.",
   },
   en: {
+    EKRAN_SEKME: "Screen closed",
     EKRAN_BASLIK: "This screen is closed to your account",
     EKRAN_GOVDE:
       "Your account is limited to {branches}. This screen shows data for the whole business, so only administrators who see every branch can open it. Ask the main administrator if you need it.",
@@ -1078,7 +1089,9 @@ export const KAPSAM_METINLERI: Readonly<Record<SubeDili, KapsamMetinleri>> = {
     TUMU_IPUCU: "All your branches",
     GENEL: "This record applies to every branch; only an administrator who sees every branch can change it. Ask the main administrator if you need it.",
   },
-};
+});
+// Ret metinleri `UserError`a düz metin olarak geçer: İngilizce gören kişiye karşılığı kayıttan yazılır
+hatalariKaydet(KAPSAM_METINLERI);
 
 /** Şubelerle sınırlı yöneticinin "bütün şubeler" yerine gördüğü seçenek (dosyalar, bildirim adresi) */
 export const SUBELERIMIN_HEPSI = "Şubelerimin hepsi";

@@ -93,6 +93,7 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   "depo-yonet": ["✓", "✓", "✗", "✗"],
   "urun-yaz": ["✓", "✓ kendi mağazasının", "✗", "✗"],
   fiyat: ["✓", "✓ kendi mağazasının (kafede fiyat yalnız yöneticinin)", "✗", "✗"],
+  etiket: ["✓", "✓", "✗", "✗"],
   "ice-aktarma": ["✓", "✓ alış maliyeti sütunu yazılmaz", "✗", "✗"],
   maliyet: ["✓", "✗", "✗", "✗"],
   "stok-adedi": ["✓", "✓", "✓ açık sayımın kapsamındaki üründe gizli", "✗"],

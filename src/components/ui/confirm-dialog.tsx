@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 
+import { useKitMetni } from "@/components/ui/kit-dili";
+
 import { Button } from "./button";
 import { Dialog } from "./dialog";
 
@@ -15,7 +17,7 @@ export function ConfirmDialog({
   onConfirm,
   title,
   description,
-  confirmLabel = "Sil",
+  confirmLabel: confirmLabelVer,
   pending,
   confirmDisabled,
   tone = "danger",
@@ -31,6 +33,8 @@ export function ConfirmDialog({
   confirmDisabled?: boolean;
   tone?: "danger" | "primary";
 }) {
+  const m = useKitMetni();
+  const confirmLabel = confirmLabelVer ?? m.sil;
   return (
     <Dialog
       open={open}
@@ -40,10 +44,10 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={pending} data-autofocus className="max-sm:bg-panel">
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button variant={tone} onClick={onConfirm} disabled={pending || confirmDisabled}>
-            {pending ? "Bekleyin…" : confirmLabel}
+            {pending ? m.bekleyin : confirmLabel}
           </Button>
         </>
       }

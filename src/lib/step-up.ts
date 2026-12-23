@@ -4,6 +4,7 @@
  * buradan karar verir, sunucu aynı kuralı veritabanındaki "önceki" hâlle yeniden denetler. Saf modül.
  */
 
+import { authMetin } from "./auth-metin";
 import type { Role } from "./constants";
 
 /** Kural parola istedi, çağrıda parola yok (istemci eski satıra bakıyorsa da gelir) */
@@ -17,8 +18,12 @@ export const TOO_MANY_REAUTH = `Çok fazla hatalı parola. ${REAUTH_MINUTES} dak
 
 /** Parola penceresinde kalan hatalar; ötekiler (aynı e-posta, son yönetici…) pencereyi kapatıp yerinde gösterilir */
 export function isStepUpError(message: string): boolean {
-  return message === STEP_UP_REQUIRED || message === PASSWORD_MISSING || message === WRONG_PASSWORD || message === TOO_MANY_REAUTH;
+  // Eylemin iletisi kişinin dilinde gelir (src/lib/auth-metin.ts)
+  return (["tr", "en"] as const).some((d) => (Object.values(authMetin[d].onay) as string[]).includes(message));
 }
+
+/** Kural parola istedi: iletinin iki dildeki sözü */
+export const isStepUpRequired = (message: string): boolean => message === STEP_UP_REQUIRED || message === authMetin.en.onay.gerekli;
 
 /** Eylemlere giden onay. Nesne: ileride iki adımlı kod alanı eylem imzaları değişmeden eklenebilir */
 export type StepUpConfirm = { password: string };

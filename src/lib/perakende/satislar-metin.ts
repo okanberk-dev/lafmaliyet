@@ -6,7 +6,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
-import type { SubeDili } from "../sube-tipi";
+import { katalog } from "../dil/katalog";
 
 import type { MagazaSatisDurumu } from "./satis-gruplari";
 
@@ -163,11 +163,11 @@ const EN: MagazaSatisMetinleri = {
   kapat: "Close",
 };
 
-const METINLER: Readonly<Record<SubeDili, MagazaSatisMetinleri>> = { tr: TR, en: EN };
+export const magazaSatisMetin = katalog<MagazaSatisMetinleri>("mağaza satışları", { tr: TR, en: EN });
 
 /** Dilin metinleri; tanınmayan dil Türkçe */
 export function magazaSatisMetinleri(dil: string | null | undefined): MagazaSatisMetinleri {
-  return dil === "en" ? METINLER.en : METINLER.tr;
+  return magazaSatisMetin(dil);
 }
 
 /**

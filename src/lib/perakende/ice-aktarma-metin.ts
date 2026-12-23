@@ -8,6 +8,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
+import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 
 import { SUTUN, sutunBasligi, type IceAlan, type IceSayilar, type IceSorun, type IceSorunKodu } from "./ice-aktarma";
@@ -337,9 +338,11 @@ const EN: IceAktarmaMetinleri = {
   cikisUyarisi: "The import is still running: leave the page?",
 };
 
+export const iceAktarmaMetin = katalog<IceAktarmaMetinleri>("mağaza içe aktarma", { tr: TR, en: EN });
+
 /** Şubenin dilindeki metinler; tanınmayan dil Türkçe */
 export function iceAktarmaMetinleri(dil: SubeDili | string | null | undefined): IceAktarmaMetinleri {
-  return dil === "en" ? EN : TR;
+  return iceAktarmaMetin(dil);
 }
 
 /**

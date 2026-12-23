@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
@@ -17,6 +18,7 @@ type Variant = "taranmis" | "asil";
  * aynı yetkili yoldan, indirmeden sorulur (HEAD /api/foto/{id}?v=asil).
  */
 export function PhotoViewer({ photo, onClose }: { photo: { id: number; caption: string } | null; onClose: () => void }) {
+  const m = useKitMetni();
   const [failed, setFailed] = useState<string | null>(null);
   const [withOriginal, setWithOriginal] = useState<number | null>(null);
   const [choice, setChoice] = useState<{ id: number; variant: Variant } | null>(null);
@@ -39,11 +41,11 @@ export function PhotoViewer({ photo, onClose }: { photo: { id: number; caption: 
     <Dialog
       open={photo !== null}
       onClose={onClose}
-      title={photo?.caption ?? "Fotoğraf"}
+      title={photo?.caption ?? m.foto.ad}
       size="lg"
       footer={
         <Button variant="secondary" onClick={onClose}>
-          Kapat
+          {m.kapat}
         </Button>
       }
     >
@@ -51,25 +53,25 @@ export function PhotoViewer({ photo, onClose }: { photo: { id: number; caption: 
         <div className="flex flex-col gap-3">
           {withOriginal === photo.id ? (
             <Segmented
-              label="Fotoğrafın hâli"
+              label={m.foto.hali}
               value={variant}
               onChange={(v) => setChoice({ id: photo.id, variant: v })}
               options={[
-                { value: "taranmis", label: "Taranmış" },
-                { value: "asil", label: "Orijinal" },
+                { value: "taranmis", label: m.foto.taranmis },
+                { value: "asil", label: m.foto.orijinal },
               ]}
               className="self-center"
             />
           ) : null}
           <div className="flex justify-center rounded-card bg-panel p-2">
             {failed === src ? (
-              <p className="px-3 py-8 text-sm text-ink-mute">Fotoğraf açılamadı; silinmiş ya da saklama süresi dolmuş olabilir.</p>
+              <p className="px-3 py-8 text-sm text-ink-mute">{m.foto.acilamadi}</p>
             ) : (
               // eslint-disable-next-line @next/next/no-img-element -- yetkili yol; görsel iyileştirici giriş çerezini taşımaz
               <img
                 key={src}
                 src={src}
-                alt={variant === "asil" ? `${photo.caption} (orijinal)` : photo.caption}
+                alt={variant === "asil" ? m.foto.orijinalAd(photo.caption) : photo.caption}
                 decoding="async"
                 className="max-h-[70vh] w-auto max-w-full rounded-xl object-contain"
                 onError={() => setFailed(src)}

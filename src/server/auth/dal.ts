@@ -10,11 +10,13 @@ import { redirect } from "next/navigation";
 import { needsTwoFactorSetup, TWO_FACTOR_SETUP_PATH } from "@/lib/admin-security";
 import type { Role } from "@/lib/constants";
 import { isAnaAdmin, KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi } from "@/lib/asil-yonetici";
+import { evDiliCoz, istekDiliCoz, type Dil, type EvKaynagi, type KisiDiliGirdisi } from "@/lib/dil";
 import { personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import { BRANCH_ROLES, can, homeFor, isAdmin, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
 import { KAPSAM_METINLERI, kapsamliHesapMi, kapsamliYoneticiSubesiz, oturumKapsami, yuzeyAcik, type OturumKapsamSatiri, type YuzeySinifi } from "@/lib/yonetici-kapsami";
 import { getDb, schema as s } from "@/server/db";
+import { oturumDiliniSil, oturumDiliniYaz } from "@/server/dil-cerez";
 import { istekAni } from "@/server/istek-ani";
 import { UserError } from "@/server/user-error";
 
@@ -74,6 +76,11 @@ export interface CurrentUser {
   subeKapsami: readonly string[] | null;
   /** Kapsamlı yöneticinin şubeleri silinmemiş bütün Türk lirası şubelerini kapsıyor mu (işletme geneli); kapsamsızda false */
   anaIsletme: boolean;
+  /** Kişinin seçtiği dil (docs/DIL.md); seçmemişse alan yok */
+  locale?: Dil;
+  /** Şubesinden gelen dil (şubeye kilitli ya da şubeleriyle sınırlı hesap); yalnız kapısı açıkken geçer (src/lib/dil) */
+  evDili?: Dil;
+  evKaynagi?: EvKaynagi;
 }
 
 /** Oturumun kullanıcısı ve iki adımlıyı kurmadan panele giremeyen kişi mi (zorunluluk açıkken yönetici, müdür; src/lib/admin-security.ts) */
@@ -106,6 +113,8 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
       branchActive: s.branches.active,
       branchCountry: s.branches.country,
       branchBusinessType: s.branches.businessType,
+      locale: s.users.locale,
+      branchLocale: s.branches.locale,
     })
     .from(s.users)
     .leftJoin(s.revokedSessions, jti ? eq(s.revokedSessions.id, jti) : sql`false`)
@@ -123,7 +132,7 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   if (isRetiredRole(u.role)) return null;
   // yönetici-kapsamı: muaf yöneticinin şubesi yok, kapsamı aşağıda ayrıca kurulur
   const branchId = (BRANCH_ROLES as readonly string[]).includes(u.role) ? u.branchId : null;
-  const temel = { id: u.id, name: u.name, email: u.email, role: u.role, branchId, needsTwoFactor: needsTwoFactorSetup(u), totpEnabled: u.totpEnabled };
+  const temel = { id: u.id, name: u.name, email: u.email, role: u.role, branchId, needsTwoFactor: needsTwoFactorSetup(u), totpEnabled: u.totpEnabled, ...(u.locale ? { locale: u.locale } : {}) };
   // Şubelerle sınırlı yönetici (bayrak açık, asıl değil): ikinci sorgu yalnız bu hesapta çalışır, öbür hesaplarda maliyet
   // yok ve davranış bugünküyle aynı (K2). Açık şubesi yoksa oturum yok (I4). Kişi isteğin tutucusuna yazılır; tutucusu
   // kurulmamış bağlamda (sarılmamış eylem ya da rota) oturum verilmez, kapsam okunamadan "Tümü"ye düşülmez (K20)
@@ -132,21 +141,22 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   if (!kapsamliHesapMi(hesap)) {
     // Kapsamsız hesap: şube kütüğünün süzgeci oturumu yeniden sormaz (src/server/branches.ts › suzulecekKisi)
     if (tutucu) tutucu.okundu = true;
-    return { ...temel, subeKapsami: null, anaIsletme: false };
+    return { ...temel, subeKapsami: null, anaIsletme: false, ...evDiliCoz({ branchId, branchLocale: u.branchLocale, kapsamDilleri: null }) };
   }
   if (!tutucu) throw new KapsamTutucusuYok();
   const satirlar = await kapsamSatirlari(u.id);
   if (kapsamliYoneticiSubesiz(hesap, satirlar)) return null;
   const kapsam = oturumKapsami(hesap, satirlar)!;
   tutucu.kisi = { role: u.role, subeKapsami: kapsam.subeKapsami, anaIsletme: kapsam.anaIsletme };
-  return { ...temel, ...kapsam };
+  const kapsamDilleri = satirlar.filter((b) => kapsam.subeKapsami.includes(b.id)).map((b) => b.locale);
+  return { ...temel, ...kapsam, ...evDiliCoz({ branchId, branchLocale: null, kapsamDilleri }) };
 });
 
 /**
  * Kapsamlı yöneticinin oturum ve giriş sorgusu: kütüğün her şubesi ve bu hesabın kapsamında mı (src/lib/yonetici-kapsami.ts ›
  * oturumKapsami, kapsamliYoneticiSubesiz)
  */
-export async function kapsamSatirlari(userId: number, db = getDb()): Promise<OturumKapsamSatiri[]> {
+export async function kapsamSatirlari(userId: number, db = getDb()): Promise<(OturumKapsamSatiri & { locale: string })[]> {
   return db
     .select({
       id: s.branches.id,
@@ -155,6 +165,7 @@ export async function kapsamSatirlari(userId: number, db = getDb()): Promise<Otu
       sortOrder: s.branches.sortOrder,
       currency: s.branches.currency,
       deletedAt: s.branches.deletedAt,
+      locale: s.branches.locale,
       kapsamda: sql<boolean>`(${s.userBranchScopes.userId} is not null)`,
     })
     .from(s.branches)
@@ -164,7 +175,17 @@ export async function kapsamSatirlari(userId: number, db = getDb()): Promise<Otu
 // Şubesi kapalı müdürün kuralı saf dosyada (src/lib/roles.ts): oturum, giriş ve bildirim aynı kuralı okur
 export { managerWithoutBranch };
 
-const toCurrent = ({ id, name, email, role, branchId, subeKapsami, anaIsletme }: SessionUser): CurrentUser => ({ id, name, email, role, branchId, subeKapsami, anaIsletme });
+const toCurrent = ({ id, name, email, role, branchId, subeKapsami, anaIsletme, locale, evDili, evKaynagi }: SessionUser): CurrentUser => ({
+  id,
+  name,
+  email,
+  role,
+  branchId,
+  subeKapsami,
+  anaIsletme,
+  ...(locale ? { locale } : {}),
+  ...(evDili ? { evDili, evKaynagi } : {}),
+});
 
 /**
  * Oturumdaki kullanıcı. İki adımlıyı kurmamış yönetici ya da müdür (zorunluluk açıkken; docs/DEPLOY.md › 6a) burada oturumsuz
@@ -183,6 +204,12 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
  */
 export async function awaitingTwoFactorSetup(): Promise<boolean> {
   return (await readSessionUser())?.needsTwoFactor === true;
+}
+
+/** Oturumdaki kişinin dili için gerekenler (src/server/dil.ts); iki adımlıyı kurmamış kişi de. Oturum yoksa null */
+export async function oturumDilKisisi(): Promise<KisiDiliGirdisi | null> {
+  const u = await readSessionUser();
+  return u && { locale: u.locale, evDili: u.evDili, evKaynagi: u.evKaynagi };
 }
 
 /** Oturum yoksa ya da geçersizse giriş sayfası (requireUser ve requireSignedIn ortak) */
@@ -319,6 +346,7 @@ export async function getYonetimUser(): Promise<CurrentUser | null> {
       sessionVersion: s.users.sessionVersion,
       totpEnabled: s.users.totpEnabled,
       revoked: s.revokedSessions.id,
+      locale: s.users.locale,
     })
     .from(s.users)
     .leftJoin(s.revokedSessions, jti ? eq(s.revokedSessions.id, jti) : sql`false`)
@@ -330,7 +358,7 @@ export async function getYonetimUser(): Promise<CurrentUser | null> {
   // Konsolun isteğinde kişi asıl yöneticidir: şube kütüğü süzülmez (aynı tarayıcıda açık bir panel oturumuna bakılmaz)
   const tutucu = istekTutucusu();
   if (tutucu && !tutucu.kisi) tutucu.okundu = true;
-  return { id: u.id, name: u.name, email: u.email, role: u.role, branchId: null, subeKapsami: null, anaIsletme: false };
+  return { id: u.id, name: u.name, email: u.email, role: u.role, branchId: null, subeKapsami: null, anaIsletme: false, ...(u.locale ? { locale: u.locale } : {}) };
 }
 
 /**
@@ -350,12 +378,13 @@ export async function requireYonetim(): Promise<CurrentUser> {
  * Konsola yeni oturum: bu tarayıcıdaki önceki konsol oturumu kapatılır; panelin çerezine dokunulmaz. Çerez belirteçle
  * aynı anda biter (YONETIM_SAAT): tarayıcıda 30 gün kalmaz
  */
-export async function startYonetimSession(user: { id: number; name: string; role: Role; sessionVersion: number }) {
+export async function startYonetimSession(user: { id: number; name: string; role: Role; sessionVersion: number; locale?: Dil | null }) {
   const token = await signYonetim({ sub: String(user.id), name: user.name, role: user.role, sv: user.sessionVersion });
   const jar = await cookies();
   await revokeSession(await verifyYonetim(jar.get(YONETIM_COOKIE)?.value));
   jar.set(YONETIM_PENDING_COOKIE, "", { ...COOKIE_BASE, maxAge: 0 });
   jar.set(YONETIM_COOKIE, token, { ...COOKIE_BASE, sameSite: "lax", maxAge: YONETIM_SAAT * 3600 });
+  if (user.locale !== undefined) oturumDiliniYaz(jar, istekDiliCoz({ locale: user.locale }));
 }
 
 /** Konsoldan çıkış: konsol oturumu sunucuda kapatılır, yalnız konsol çerezleri silinir (panel oturumu açık kalır) */
@@ -364,6 +393,7 @@ export async function endYonetimSession() {
   await revokeSession(await verifyYonetim(jar.get(YONETIM_COOKIE)?.value));
   jar.set(YONETIM_COOKIE, "", { ...COOKIE_BASE, maxAge: 0 });
   jar.set(YONETIM_PENDING_COOKIE, "", { ...COOKIE_BASE, maxAge: 0 });
+  oturumDiliniSil(jar);
 }
 
 /** Konsolda parola doğru; iki adımlı kod istenecek */
@@ -397,13 +427,15 @@ async function revokeSession(session: SessionPayload | null) {
  * Bu tarayıcıya yeni oturum. Tarayıcıda önceki bir oturum varsa (ad değişikliği, oturumların yenilenmesi, ortak
  * tablette sıradaki kişinin girişi) o oturum da kapatılır: yerine yenisi geldi, eski çerezin kopyası geçmesin.
  */
-export async function startSession(user: { id: number; name: string; role: Role; sessionVersion: number }) {
+export async function startSession(user: { id: number; name: string; role: Role; sessionVersion: number; locale?: Dil | null }) {
   const token = await signSession({ sub: String(user.id), name: user.name, role: user.role, sv: user.sessionVersion });
   const jar = await cookies();
   await revokeSession(await verifySession(readCookie(jar, SESSION_COOKIE, LEGACY_COOKIES.session.name)));
   drop(jar, PENDING_COOKIE, LEGACY_COOKIES.pending);
   if (LEGACY_COOKIES.session.name !== SESSION_COOKIE) jar.set(LEGACY_COOKIES.session.name, "", { path: "/", maxAge: 0 });
   jar.set(SESSION_COOKIE, token, { ...COOKIE_BASE, sameSite: "lax", maxAge: SESSION_DAYS * 24 * 60 * 60 });
+  // Şubesinden gelen dil burada bilinmez; ayna panel açılınca kendiliğinden doğrulanır (dil-saglayici.tsx)
+  if (user.locale !== undefined) oturumDiliniYaz(jar, istekDiliCoz({ locale: user.locale }));
 }
 
 /**
@@ -415,6 +447,7 @@ export async function endSession() {
   await revokeSession(await verifySession(readCookie(jar, SESSION_COOKIE, LEGACY_COOKIES.session.name)));
   drop(jar, SESSION_COOKIE, LEGACY_COOKIES.session);
   drop(jar, PENDING_COOKIE, LEGACY_COOKIES.pending);
+  oturumDiliniSil(jar);
 }
 
 /** Parola doğru; iki adımlı doğrulama kodu istenecek */

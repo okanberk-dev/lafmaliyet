@@ -7,6 +7,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
+import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 
 import type { KameraHatasi } from "./kamera";
@@ -123,7 +124,7 @@ export interface BarkodKaliplari {
   kameraArsivFis: (ad: string) => string;
 }
 
-export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
+export const BARKOD_METINLERI = katalog<BarkodMetinleri>("barkod", {
   tr: {
     kutuAdi: "Barkod okut",
     yerTutucu: "Okutun ya da kodu yazıp Enter'a basın",
@@ -230,12 +231,12 @@ export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
     kameraYenilemeOnayi: "The page will reload once to start the camera. What you typed is kept, except prices",
     kameraYenileVeAc: "Reload and start",
   },
-};
+});
 
 const trSayi = (n: number) => n.toLocaleString("tr-TR");
 const enSayi = (n: number) => n.toLocaleString("en-GB");
 
-export const BARKOD_KALIPLARI: Readonly<Record<SubeDili, BarkodKaliplari>> = {
+export const BARKOD_KALIPLARI = katalog<BarkodKaliplari>("barkod kalıpları", {
   tr: {
     kameraYakinlik: (n) => `Yakınlaştırma: ${trSayi(n)}×`,
     kameraSonuc: (ad, n) => `${ad}, adet ${trSayi(n)}`,
@@ -258,7 +259,7 @@ export const BARKOD_KALIPLARI: Readonly<Record<SubeDili, BarkodKaliplari>> = {
     kameraBilinmeyenFis: (kod) => `${kod} isn't in the catalogue. The document can't be completed while this line is on it: it is matched automatically once the product is added; undo the scan if it was a mistake`,
     kameraArsivFis: (ad) => `${ad} is archived. The document can't be completed while this line is on it`,
   },
-};
+});
 
 /** Düz cümleler ve kalıplar birlikte (her çağrıda yeni nesne kurulmaz) */
 const TUM: Readonly<Record<SubeDili, BarkodMetinleri & BarkodKaliplari>> = {

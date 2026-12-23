@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { ACCESS_REASONS, accessEmail, linkAccessInfo, markaAlani, type AccessInfo, type AccessKind } from "@/app/panel/kullanicilar/access";
 import { asilHesapRet, yoneticiHesabi } from "@/lib/asil-yonetici";
+import type { Dil } from "@/lib/dil";
 import { markaliGonderen, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { needsStepUp, stepUpWhat, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
 import { openAccessMailHandle } from "@/server/auth/access-handle";
@@ -18,6 +19,7 @@ import { requireStepUp } from "@/server/auth/step-up";
 import { appUrl, isPendingInvite, TOKEN_HOURS, tokenStatus, type TokenKind, type TokenStatus } from "@/server/auth/tokens";
 import { consumeTokenAndSetPassword, countTokenAttempt, issueUserToken, loadToken, recentResetCount } from "@/server/auth/user-tokens";
 import { getDb, schema as s } from "@/server/db";
+import { formIletisi, iletiDiliOf } from "@/server/dil";
 import { hesapKapisi } from "@/server/kapsam-kosulu";
 import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
@@ -34,8 +36,8 @@ import { attempt, UserError } from "./util";
 
 const zId = z.number().int().positive();
 
-const linkInfo = (user: { id: number; name: string; email: string }, kind: TokenKind, raw: string, expiresAt: Date, marka: EpostaMarkasi) =>
-  linkAccessInfo(appUrl(), user, kind, raw, expiresAt, marka);
+const linkInfo = (user: { id: number; name: string; email: string }, kind: TokenKind, raw: string, expiresAt: Date, marka: EpostaMarkasi, dil: Dil) =>
+  linkAccessInfo(appUrl(), user, kind, raw, expiresAt, marka, dil);
 
 /**
  * Yönetici: davet bekleyen kişiye yeni davet bağlantısı (72 saat), parolası olan kişiye parola sıfırlama
@@ -70,7 +72,7 @@ export async function createAccessLink(id: number, confirm?: StepUpConfirm) {
     const { raw, expiresAt } = await issueUserToken(u.id, kind, kind === "invite" ? TOKEN_HOURS.invite : TOKEN_HOURS.reset);
     await logActivity(me, kind === "invite" ? "Davet bağlantısı yenilendi" : "Parola sıfırlama bağlantısı oluşturuldu", `${u.name} (${u.email})`);
     refresh();
-    return linkInfo(u, kind, raw, expiresAt, marka);
+    return linkInfo(u, kind, raw, expiresAt, marka, await iletiDiliOf(u.id));
   });
 }
 
@@ -112,7 +114,7 @@ export async function emailAccess(input: z.input<typeof emailSchema>) {
       if (!found || found.token.userId !== u.id || found.token.kind !== data.kind || tokenStatus(found.token, found.user) !== "ok") {
         throw new UserError("Bu bağlantı artık geçerli değil; yeni bağlantı oluşturun");
       }
-      info = { ...linkInfo(u, data.kind, data.secret, found.token.expiresAt, marka), reason: data.reason };
+      info = { ...linkInfo(u, data.kind, data.secret, found.token.expiresAt, marka, await iletiDiliOf(u.id)), reason: data.reason };
     }
     const mail = accessEmail(info);
     const notify = await loadNotifySettings();
@@ -142,10 +144,11 @@ export type SetPasswordState = {
  * tekrar alanı denemeyi saymadan önce denetlenir: sayfanın da gösterdiği bu hatalar bağlantının hakkından düşmez (YO-06).
  */
 export async function setPasswordWithToken(_prev: SetPasswordState, formData: FormData): Promise<SetPasswordState> {
+  const ileti = await formIletisi(formData);
   const raw = formData.get("t");
   const password = String(formData.get("password") ?? "");
   const repeat = String(formData.get("repeat") ?? "");
-  if (!setPasswordIp.hit(clientIp(await headers()))) return { error: "Çok fazla deneme yapıldı. 15 dakika sonra yeniden deneyin." };
+  if (!setPasswordIp.hit(clientIp(await headers()))) return { error: ileti("Çok fazla deneme yapıldı. 15 dakika sonra yeniden deneyin.") };
   const found = await loadToken(raw);
   if (!found) return { status: "invalid" };
   // Kullanılamayan bağlantı (süresi doldu, kullanıldı, hakkı bitti) parola hatasından önce söylenir
@@ -153,8 +156,8 @@ export async function setPasswordWithToken(_prev: SetPasswordState, formData: Fo
   if (before !== "ok") return { status: before };
 
   const problem = passwordProblem(password, found.user.email);
-  if (problem) return { error: problem };
-  if (password !== repeat) return { error: "İki parola aynı değil" };
+  if (problem) return { error: ileti(problem) };
+  if (password !== repeat) return { error: ileti("İki parola aynı değil") };
 
   // Yazmaya giden deneme sayılır; sayım ile denetim tek adımda (aynı anda gelen istekler sınırı aşamasın)
   const attempts = await countTokenAttempt(found.token.id);
@@ -196,13 +199,14 @@ async function padTo(started: number, ms: number) {
  */
 export async function requestPasswordReset(_prev: ForgotState, formData: FormData): Promise<ForgotState> {
   const started = Date.now();
+  const ileti = await formIletisi(formData);
   const parsed = z.string().trim().toLowerCase().email().max(200).safeParse(formData.get("email"));
-  if (!parsed.success) return { error: "Geçerli bir e-posta girin" };
-  if (!isEmailConfigured()) return { message: NO_EMAIL, tone: "info" };
+  if (!parsed.success) return { error: ileti("Geçerli bir e-posta girin") };
+  if (!isEmailConfigured()) return { message: ileti(NO_EMAIL), tone: "info" };
   const email = parsed.data;
   if (!forgotIp.hit(clientIp(await headers())) || !forgotEmail.hit(email)) {
     await padTo(started, 800);
-    return { error: "Çok fazla istek yapıldı. Biraz sonra yeniden deneyin." };
+    return { error: ileti("Çok fazla istek yapıldı. Biraz sonra yeniden deneyin.") };
   }
   // Arama ve gönderim yanıttan sonra çalışır: yanıt süresi hesabın var olup olmadığını ele vermez
   // yönetici-kapsamı: kapali fırsatçı değil, oturumsuz: giriş sayfasından gelir, kişi kendi hesabına bağlantı ister
@@ -216,7 +220,7 @@ export async function requestPasswordReset(_prev: ForgotState, formData: FormDat
       if (!u?.active || (await recentResetCount(u.id, 60)) >= RESETS_PER_HOUR) return;
       const { raw, expiresAt } = await issueUserToken(u.id, "reset", TOKEN_HOURS.forgot);
       const marka = await hesapMarkasi(u.id);
-      const mail = accessEmail(linkInfo(u, "reset", raw, expiresAt, marka));
+      const mail = accessEmail(linkInfo(u, "reset", raw, expiresAt, marka, await iletiDiliOf(u.id)));
       const notify = await loadNotifySettings();
       const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: [u.email], subject: mail.subject, html: mail.html, text: mail.text });
       if (res.ok) await logActivity({ id: u.id, name: u.name }, "Parola sıfırlama istendi", u.email);
@@ -226,5 +230,5 @@ export async function requestPasswordReset(_prev: ForgotState, formData: FormDat
     }
   });
   await padTo(started, 800);
-  return { message: GENERIC, tone: "ok" };
+  return { message: ileti(GENERIC), tone: "ok" };
 }

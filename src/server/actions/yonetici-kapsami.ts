@@ -188,13 +188,13 @@ export async function yoneticiyiSubeyleSinirla(subeId: string, userId: number, s
  * satırı tek işlemde; bir an bile bütün şubeleri görmez). Parolasını davet bağlantısıyla kendisi kurar. Kapalı şubeye
  * yönetici eklenmez
  */
-export async function subeyeYoneticiDavetEt(subeId: string, kisi: { name: string; email: string }, confirm?: StepUpConfirm) {
+export async function subeyeYoneticiDavetEt(subeId: string, kisi: { name: string; email: string; locale?: "tr" | "en" }, confirm?: StepUpConfirm) {
   return attempt(async () => {
     await requireAnaAdmin("yoneticiKapsami");
     // yönetici-kapsamı: tam-kutuk konsol: şubenin sayfası
     const sube = sayfaninSubesi(z.string().max(64).parse(subeId), await listBranchesTam());
     if (!sube.active) throw new UserError(SUBENIN_YONETICILERI.KAPALI);
-    const r = await createUser({ mode: "invite", name: kisi.name, email: kisi.email, role: "admin", active: true, branchId: null, kapsam: { tur: "secili", subeler: [sube.id] } }, confirm);
+    const r = await createUser({ mode: "invite", name: kisi.name, email: kisi.email, role: "admin", active: true, branchId: null, kapsam: { tur: "secili", subeler: [sube.id] }, ...(kisi.locale ? { locale: kisi.locale } : {}) }, confirm);
     if (!r.ok) throw new UserError(r.error);
     revalidatePath("/yonetim/yoneticiler");
     revalidatePath(`/yonetim/sube/${sube.id}`);

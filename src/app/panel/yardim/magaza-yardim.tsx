@@ -24,6 +24,7 @@ import {
   Palette,
   PauseCircle,
   Percent,
+  Printer,
   RefreshCw,
   ScanBarcode,
   ScanSearch,
@@ -41,12 +42,13 @@ import {
 } from "lucide-react";
 import { Fragment, type ReactNode, Suspense } from "react";
 
-import { kapsamAgaci, NAV_FOOTER, navTreeFor, type NavNode, paraAgaci, screenFeatureOn } from "@/components/panel/nav";
+import { kapsamAgaci, NAV_FOOTER, navAdi, navDilde, navTreeFor, type NavNode, paraAgaci, screenFeatureOn } from "@/components/panel/nav";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { IconTile, toneFor } from "@/components/ui/icon-tile";
 import { branchFeatures } from "@/lib/branch-features";
 import type { BranchRow, BranchScope } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
+import { subeDili } from "@/lib/dil";
 import {
   type AdimKimligi,
   type MagazaYardimMetinleri,
@@ -103,6 +105,7 @@ const SORU_IKONU: Readonly<Record<SoruKimligi, LucideIcon>> = {
   urunler: Tag,
   cesitler: Palette,
   "toplu-fiyat": Tags,
+  etiket: Printer,
   "kdv-kenya": Percent,
   "kdv-turkiye": Percent,
   "ice-aktar": FileSpreadsheet,
@@ -148,19 +151,19 @@ export function magazadaAcik(rol: Role, sube: BranchRow, kisi: KapsamKisisi | nu
   };
 }
 
-/** Menüdeki yol: ["Stok", "Sayım"]; menüde ayrı satırı olmayan Hesabım profil menüsünden */
-function menuYolu(agac: readonly NavNode[], href: string): string[] {
-  for (const n of agac) {
+/** Menüdeki yol: ["Stok", "Sayım"], menünün dilinde; menüde ayrı satırı olmayan Hesabım profil menüsünden */
+function menuYolu(agac: readonly NavNode[], href: string, menuDili: SubeDili): string[] {
+  for (const n of navDilde([...agac], menuDili)) {
     if (n.href === href) return [n.label];
     const c = n.children?.find((x) => x.href === href);
     if (c) return [n.label, c.label];
   }
   const alt = NAV_FOOTER.find((i) => i.href === href);
-  return alt ? [alt.label] : [];
+  return alt ? [navAdi(alt.label, menuDili)] : [];
 }
 
-/** Metnin işaretleri: `**Düğme**` koyu ad, `{yol:/panel/…}` okuyanın menüsündeki yol (menü Türkçe: ekran okuyucuya da Türkçe) */
-export function metniCiz(metin: string, agac: readonly NavNode[], t: MagazaYardimMetinleri): ReactNode {
+/** Metnin işaretleri: `**Düğme**` koyu ad, `{yol:/panel/…}` okuyanın menüsündeki yol (`menuDili`: menü kişinin dilinde, ekran okuyucuya da) */
+export function metniCiz(metin: string, agac: readonly NavNode[], t: MagazaYardimMetinleri, menuDili: SubeDili = "tr"): ReactNode {
   return metin.split(/(\*\*[^*]+\*\*|\{yol:[^}]+\})/).map((p, i) => {
     if (p.startsWith("**"))
       return (
@@ -170,9 +173,9 @@ export function metniCiz(metin: string, agac: readonly NavNode[], t: MagazaYardi
       );
     if (p.startsWith("{yol:")) {
       const href = p.slice(5, -1);
-      const yol = menuYolu(agac, href);
+      const yol = menuYolu(agac, href, menuDili);
       return (
-        <strong key={i} className="font-semibold text-ink" lang={yol.length ? "tr" : undefined}>
+        <strong key={i} className="font-semibold text-ink" lang={yol.length ? menuDili : undefined}>
           {yol.length ? yol.join(" › ") : ((t.ekranAdi as Record<string, string>)[href] ?? "")}
         </strong>
       );
@@ -197,13 +200,23 @@ export interface MagazaYardimi {
   gruplar: { title: string; items: FaqItem[] }[];
 }
 
+interface Okuyan {
+  rol: Role;
+  sube: BranchRow;
+  kisi: KapsamKisisi | null;
+  /** Yardım'ın dili (`magazaDili`: kişinin seçimi, yoksa şubenin dili); verilmezse şubenin dili */
+  dil?: SubeDili;
+  /** Menünün dili (`istekDili`): dil seçmemiş kişide Türkçe. Menü de İngilizceyse menüdeki adların karşılıkları listelenmez */
+  menuDili?: SubeDili;
+}
+
 /** Okuyana çıkan bütün içerik; çizimden ayrı, testler bunu okur. */
-export function magazaYardimi({ rol, sube, kisi }: { rol: Role; sube: BranchRow; kisi: KapsamKisisi | null }): MagazaYardimi {
-  const dil: SubeDili = sube.locale === "en" ? "en" : "tr";
+export function magazaYardimi({ rol, sube, kisi, dil = subeDili(sube.locale), menuDili = "tr" }: Okuyan): MagazaYardimi {
   const t = magazaYardimMetinleri(dil);
   const agac = magazaMenusu(rol, sube, kisi);
   const kime: YardimKitlesi = rol === "admin" ? "yonetici" : rol === "manager" ? "yetkili" : "herkes";
-  const { adimlar, gruplar } = yardimSuz({ dil, ulke: ulkeOf(sube.country).kod, kime, ozellikler: branchFeatures(sube), acik: magazadaAcik(rol, sube, kisi) });
+  const { adimlar, gruplar: hepsi } = yardimSuz({ dil, ulke: ulkeOf(sube.country).kod, kime, ozellikler: branchFeatures(sube), acik: magazadaAcik(rol, sube, kisi) });
+  const gruplar = menuDili === "tr" ? hepsi : hepsi.map((g) => ({ ...g, sorular: g.sorular.filter((s) => s.id !== "menu-adlari") })).filter((g) => g.sorular.length);
   return {
     dil,
     t,
@@ -211,7 +224,7 @@ export function magazaYardimi({ rol, sube, kisi }: { rol: Role; sube: BranchRow;
       id,
       href: YARDIM_ADIMLARI.find((a) => a.id === id)!.yol,
       baslik: t.adim[id].baslik,
-      govde: metniCiz(t.adim[id].metin, agac, t),
+      govde: metniCiz(t.adim[id].metin, agac, t, menuDili),
     })),
     gruplar: gruplar.map((g) => ({
       title: t.grup[g.id],
@@ -232,7 +245,7 @@ export function magazaYardimi({ rol, sube, kisi }: { rol: Role; sube: BranchRow;
               </span>
             </>
           ) : (
-            metniCiz(t.soru[s.id].c, agac, t)
+            metniCiz(t.soru[s.id].c, agac, t, menuDili)
           ),
         icon: SORU_IKONU[s.id] ?? CircleHelp,
         links: s.bag?.length ? s.bag.map((href) => ({ href, label: t.ekranAdi[href] })) : undefined,
@@ -242,12 +255,12 @@ export function magazaYardimi({ rol, sube, kisi }: { rol: Role; sube: BranchRow;
 }
 
 /**
- * Mağazanın Yardım'ı: günün sırası ve sorular, şubenin dilinde. `ekGruplar`: sayfanın kendi sorularından mağazada da geçerli
+ * Mağazanın Yardım'ı: günün sırası ve sorular, kişinin dilinde, seçmemişse şubenin. `ekGruplar`: sayfanın kendi sorularından mağazada da geçerli
  * olanlar (Türkçe). `kisi` yalnız şubelerle sınırlı yöneticide dolu. Async: sızıntı süpürmesi (tests/helpers/sunucu-cizimi.ts)
  * yalnız async bileşenin içini tarar
  */
-export async function MagazaYardim({ rol, sube, kisi = null, ekGruplar = [], kafeNotu = false, children }: { rol: Role; sube: BranchRow; kisi?: KapsamKisisi | null; ekGruplar?: FaqGroup[]; kafeNotu?: boolean; children?: ReactNode }) {
-  const { dil, t, adimlar, gruplar } = magazaYardimi({ rol, sube, kisi });
+export async function MagazaYardim({ ekGruplar = [], kafeNotu = false, children, ...okuyan }: Okuyan & { ekGruplar?: FaqGroup[]; kafeNotu?: boolean; children?: ReactNode }) {
+  const { dil, t, adimlar, gruplar } = magazaYardimi(okuyan);
   const faq = [...buildFaq(gruplar, () => undefined), ...ekGruplar];
   return (
     <div lang={dil} className="space-y-4">

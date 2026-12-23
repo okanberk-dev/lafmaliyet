@@ -3,6 +3,8 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { SiralaSozu } from "./kit-sozu";
+
 /**
  * Kitin tablosu (DESIGN.md §5.7): beyaz kartın içinde, başlık satırı 13px gri (büyük harf yok), satırlar ince çizgiyle
  * ayrılır, üzerine gelince kuyu grisine döner; sayılar sağa hizalı ve tabular.
@@ -91,7 +93,9 @@ export function SortButton({
     >
       {children}
       <Icon size={13} strokeWidth={2} className={dir ? "text-ink" : "text-ink-mute"} aria-hidden="true" />
-      <span className="sr-only">{dir === "asc" ? "artan sırada" : dir === "desc" ? "azalan sırada" : "sırala"}</span>
+      <span className="sr-only">
+        <SiralaSozu yon={dir === "asc" ? "artan" : dir === "desc" ? "azalan" : "yok"} />
+      </span>
     </button>
   );
 }

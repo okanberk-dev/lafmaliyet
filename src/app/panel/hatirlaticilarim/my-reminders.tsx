@@ -4,6 +4,8 @@ import { AlarmClock, BellRing, Check, ChevronDown, Clock, MoreHorizontal, Pencil
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { hatirlaticiMetin } from "@/app/panel/hatirlaticilarim/hatirlatici-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { DeviceAlerts } from "@/components/panel/live/device-alerts";
 import { refreshLive } from "@/components/panel/live/store";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
@@ -17,9 +19,9 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { Segmented } from "@/components/ui/segmented";
 import type { Role } from "@/lib/constants";
-import { dateTimeTR } from "@/lib/format";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { addDays, todayTR } from "@/lib/reminders";
-import { DUE_GROUPS, dueGroup, isTime, USER_REPEATS, USER_SOUNDS, userRepeatLabel, whenLabel, type UserRepeat, type UserSound } from "@/lib/user-reminders";
+import { dueGroups, dueGroup, isTime, userRepeats, userSounds, userRepeatLabel, whenLabel, type UserRepeat, type UserSound } from "@/lib/user-reminders";
 import { cn } from "@/lib/utils";
 import { completeUserReminder, deleteUserReminder, postponeUserReminder, restoreUserReminder, saveUserReminder } from "@/server/actions/user-reminders";
 import type { UserReminderDTO } from "@/server/data/user-reminders";
@@ -30,6 +32,8 @@ import type { UserReminderDTO } from "@/server/data/user-reminders";
  * hafta altta durur. Saatli hatırlatma panel açıkken saatinde çalar (uyarı motoru, src/components/panel/live).
  */
 export function MyReminders({ role, open, done, people }: { role: Role; open: UserReminderDTO[]; done: UserReminderDTO[]; people: { id: number; name: string }[] }) {
+  const m = useMetin(hatirlaticiMetin);
+  const dil = useDil();
   const [now, setNow] = useState(() => new Date());
   const [editing, setEditing] = useState<UserReminderDTO | "new" | null>(null);
   const [deleting, setDeleting] = useState<UserReminderDTO | null>(null);
@@ -52,9 +56,9 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
       const res = await completeUserReminder(r.id);
       if (!res.ok) return void toast.error(res.error);
       const prev = res.data.prev;
-      toast.success(res.data.next ? `${r.title}: sıradaki ${res.data.nextLabel}` : `${r.title} tamamlandı`, {
+      toast.success(res.data.next ? m.siradaki(r.title, res.data.nextLabel) : m.tamamlandi(r.title), {
         action: {
-          label: "Geri al",
+          label: m.geriAl,
           onClick: () =>
             void tryAction(() => restoreUserReminder(r.id, prev)).then((x) => {
               if (x && !x.ok) toast.error(x.error);
@@ -71,10 +75,10 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
       const res = await postponeUserReminder(r.id, by);
       if (!res.ok) return void toast.error(res.error);
       const prev = res.data.prev;
-      toast.success(`${r.title} ertelendi`, {
-        description: whenLabel({ dueDate: res.data.dueDate, dueTime: res.data.dueTime }, new Date()),
+      toast.success(m.ertelendi(r.title), {
+        description: whenLabel({ dueDate: res.data.dueDate, dueTime: res.data.dueTime }, new Date(), dil),
         action: {
-          label: "Geri al",
+          label: m.geriAl,
           onClick: () =>
             void tryAction(() => restoreUserReminder(r.id, prev)).then((x) => {
               if (x && !x.ok) toast.error(x.error);
@@ -90,7 +94,7 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
     start(async () => {
       const res = await restoreUserReminder(r.id, { dueDate: r.dueDate < todayTR() ? todayTR() : r.dueDate, dueTime: r.dueTime, active: true, doneAt: null });
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`${r.title} yeniden açıldı`);
+      toast.success(m.yenidenAcildi(r.title));
       await after();
     });
   }
@@ -105,13 +109,13 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
       if (!res.ok) return void toast.error(res.error);
       setQuick("");
       setQuickTime("");
-      toast.success("Hatırlatıcı eklendi", { description: `${title} · ${quickDay === "today" ? "Bugün" : "Yarın"}${quickTime ? ` ${quickTime}` : ""}` });
+      toast.success(m.eklendi, { description: `${title} · ${quickDay === "today" ? m.bugun : m.yarin}${quickTime ? ` ${quickTime}` : ""}` });
       await after();
       // Yanıt yolda kaybolursa hatırlatıcı eklenmiş olabilir (ikinci dokunuş ikincisini ekler)
     }, { maybeSaved: true });
   }
 
-  const groups = DUE_GROUPS.map((g) => ({ ...g, items: open.filter((r) => dueGroup(r, now) === g.key) })).filter((g) => g.items.length);
+  const groups = dueGroups(dil).map((g) => ({ ...g, items: open.filter((r) => dueGroup(r, now) === g.key) })).filter((g) => g.items.length);
 
   return (
     <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -119,32 +123,32 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
         <Card>
           <CardHeader
             icon={<AlarmClock />}
-            title="Hatırlatıcılarım"
-            description={open.length ? `${open.length} açık hatırlatıcı` : "Henüz hatırlatıcı yok"}
+            title={m.baslik}
+            description={open.length ? m.acik(open.length) : m.yok}
             actions={
               <Button variant="secondary" onClick={() => setEditing("new")} className="max-lg:hidden">
-                <Plus size={16} /> Yeni hatırlatıcı
+                <Plus size={16} /> {m.yeniHatirlatici}
               </Button>
             }
           />
           <form onSubmit={quickAdd} className="flex flex-wrap items-end gap-2 px-5 pb-4">
-            <Field label="Hızlı ekle" htmlFor="hz-baslik" className="min-w-[12rem] flex-1">
-              <Input id="hz-baslik" value={quick} onChange={(e) => setQuick(e.target.value)} maxLength={120} placeholder="ör. Süt siparişi ver" autoComplete="off" />
+            <Field label={m.hizliEkle} htmlFor="hz-baslik" className="min-w-[12rem] flex-1">
+              <Input id="hz-baslik" value={quick} onChange={(e) => setQuick(e.target.value)} maxLength={120} placeholder={m.hizliOrnek} autoComplete="off" />
             </Field>
             <Segmented<"today" | "tomorrow">
-              label="Gün"
+              label={m.gun}
               value={quickDay}
               onChange={setQuickDay}
               options={[
-                { value: "today", label: "Bugün" },
-                { value: "tomorrow", label: "Yarın" },
+                { value: "today", label: m.bugun },
+                { value: "tomorrow", label: m.yarin },
               ]}
             />
-            <Field label="Saat" htmlFor="hz-saat" className="w-28">
+            <Field label={m.saat} htmlFor="hz-saat" className="w-28">
               <Input id="hz-saat" type="time" value={quickTime} onChange={(e) => setQuickTime(e.target.value)} />
             </Field>
             <Button type="submit" disabled={pending || !quick.trim()}>
-              <Plus size={15} /> Ekle
+              <Plus size={15} /> {m.ekle}
             </Button>
           </form>
           {groups.length ? (
@@ -175,11 +179,11 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
           ) : (
             <EmptyState
               icon={<AlarmClock />}
-              title="Açık hatırlatıcı yok"
-              description="Yukarıdan hızlıca ekleyin ya da tekrar eden bir hatırlatıcı (her gün, her hafta, her ay) oluşturun."
+              title={m.acikYok}
+              description={m.acikYokNot}
               action={
                 <Button variant="secondary" onClick={() => setEditing("new")}>
-                  <Plus size={15} /> Yeni hatırlatıcı
+                  <Plus size={15} /> {m.yeniHatirlatici}
                 </Button>
               }
             />
@@ -188,16 +192,16 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
             <details className="group border-t border-line">
               <summary className="flex cursor-pointer items-center gap-1.5 px-5 py-3 text-[13px] font-medium text-ink-mute hover:text-ink">
                 <ChevronDown size={14} className="transition-transform group-open:rotate-180" aria-hidden="true" />
-                Tamamlananlar (son 14 gün) <span className="tabular">{done.length}</span>
+                {m.tamamlananlar} <span className="tabular">{done.length}</span>
               </summary>
               <ul className="divide-y divide-line pb-2">
                 {done.map((r) => (
                   <li key={r.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
                     <Check size={16} className="shrink-0 text-good-ink" aria-hidden="true" />
                     <span className="min-w-0 flex-1 break-words text-ink-mute line-through">{r.title}</span>
-                    <span className="text-xs text-ink-mute tabular">{r.doneAt ? dateTimeTR(r.doneAt) : ""}</span>
+                    <span className="text-xs text-ink-mute tabular">{r.doneAt ? ortakBicim(dil).tarihSaat(r.doneAt) : ""}</span>
                     <Button variant="ghost" size="sm" disabled={pending} onClick={() => reopen(r)}>
-                      <RotateCcw size={14} /> Geri al
+                      <RotateCcw size={14} /> {m.geriAl}
                     </Button>
                   </li>
                 ))}
@@ -209,8 +213,8 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
       <div className="space-y-4">
         <DeviceAlerts role={role} />
       </div>
-      <Fab onClick={() => setEditing("new")} aria-label="Yeni hatırlatıcı">
-        <Plus size={20} aria-hidden="true" /> Yeni
+      <Fab onClick={() => setEditing("new")} aria-label={m.yeniHatirlatici}>
+        <Plus size={20} aria-hidden="true" /> {m.yeni}
       </Fab>
       {editing ? (
         <ReminderDialog
@@ -233,12 +237,12 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
           start(async () => {
             const res = await deleteUserReminder(r.id);
             if (!res.ok) return void toast.error(res.error);
-            toast.success(`${r.title} silindi`);
+            toast.success(m.silindi(r.title));
             await after();
           });
         }}
-        title={deleting ? `“${deleting.title}” silinsin mi?` : ""}
-        description="Hatırlatıcı kalıcı olarak silinir. Yalnızca bu seferlik bittiyse “Tamamlandı” deyin."
+        title={deleting ? m.silSoru(deleting.title) : ""}
+        description={m.silNot}
       />
     </div>
   );
@@ -263,9 +267,11 @@ function ReminderRow({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const m = useMetin(hatirlaticiMetin);
+  const dil = useDil();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const repeat = userRepeatLabel(r);
+  const repeat = userRepeatLabel(r, dil);
   // Menü dışına dokununca ya da Esc ile kapanır
   useEffect(() => {
     if (!menu) return;
@@ -288,8 +294,8 @@ function ReminderRow({
         type="button"
         onClick={onComplete}
         disabled={pending}
-        aria-label={`${r.title} tamamlandı`}
-        title="Tamamlandı"
+        aria-label={m.tamamlandi(r.title)}
+        title={m.bitti}
         className="mt-0.5 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full ring-2 ring-line-strong ring-inset transition-colors hover:bg-lime/30 hover:ring-good disabled:opacity-50 pointer-coarse:size-8"
       >
         <Check size={14} className="text-good-ink opacity-0 transition-opacity hover:opacity-100" aria-hidden="true" />
@@ -298,7 +304,7 @@ function ReminderRow({
         <p className="font-medium break-words text-ink">{r.title}</p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
           <span className={cn("inline-flex items-center gap-1 tabular", overdue ? "font-medium text-bad" : "text-ink-mute")}>
-            <Clock size={13} aria-hidden="true" /> {whenLabel(r, now)}
+            <Clock size={13} aria-hidden="true" /> {whenLabel(r, now, dil)}
           </span>
           {repeat ? (
             <Badge tone="gray">
@@ -308,17 +314,17 @@ function ReminderRow({
           {/* Sürekli çalan uyarı listede de görünsün: hangi hatırlatıcının sesi kesilmeyecek belli olsun */}
           {r.sound === "surekli" ? (
             <Badge tone="amber">
-              <BellRing size={11} aria-hidden="true" /> Sürekli ses
+              <BellRing size={11} aria-hidden="true" /> {m.surekliSes}
             </Badge>
           ) : null}
-          {r.sound === "yok" ? <Badge tone="gray">Sessiz</Badge> : null}
+          {r.sound === "yok" ? <Badge tone="gray">{m.sessiz}</Badge> : null}
           {/* Yönetici kurduysa kim kurdu (kendi kurduğunda yazmaz) */}
-          {r.createdByName ? <Badge tone="blue">{r.createdByName} kurdu</Badge> : null}
+          {r.createdByName ? <Badge tone="blue">{r.createdByName} {m.kurdu}</Badge> : null}
         </p>
         {r.note ? <p className="mt-1 text-[13px] break-words whitespace-pre-line text-ink-mute">{r.note}</p> : null}
       </div>
       <div ref={menuRef} className="relative flex shrink-0 items-center gap-1.5">
-        <IconButton label={`${r.title} için ertele ve diğer işlemler`} aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+        <IconButton label={m.islemler(r.title)} aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
           <MoreHorizontal size={15} />
         </IconButton>
         {menu ? (
@@ -327,10 +333,10 @@ function ReminderRow({
             className="absolute top-[calc(100%+0.25rem)] right-0 z-20 w-48 overflow-hidden rounded-card bg-surface p-1 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line"
           >
             {[
-              ...(isTime(r.dueTime) ? [{ label: "1 saat ertele", icon: Clock, run: () => onPostpone("hour") }] : []),
-              { label: "Yarına ertele", icon: AlarmClock, run: () => onPostpone("day") },
-              { label: "Düzenle", icon: Pencil, run: onEdit },
-              { label: "Sil", icon: Trash2, run: onDelete, danger: true },
+              ...(isTime(r.dueTime) ? [{ label: m.saatErtele, icon: Clock, run: () => onPostpone("hour") }] : []),
+              { label: m.yarinaErtele, icon: AlarmClock, run: () => onPostpone("day") },
+              { label: m.duzenle, icon: Pencil, run: onEdit },
+              { label: m.sil, icon: Trash2, run: onDelete, danger: true },
             ].map((item) => (
               <button
                 key={item.label}
@@ -367,6 +373,8 @@ function ReminderDialog({
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }) {
+  const m = useMetin(hatirlaticiMetin);
+  const dil = useDil();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [date, setDate] = useState(initial?.dueDate ?? todayTR());
   const [withTime, setWithTime] = useState(Boolean(initial?.dueTime));
@@ -381,8 +389,8 @@ function ReminderDialog({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return setError("Ne hatırlatılacağını yazın");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError("Tarih seçin");
+    if (!title.trim()) return setError(m.form.neYazin);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError(m.form.tarihSecin);
     setBusy(true);
     const res = await tryAction(
       () =>
@@ -403,7 +411,7 @@ function ReminderDialog({
     if (!res) return;
     if (!res.ok) return setError(res.error);
     const kisi = people.find((p) => p.id === forUserId);
-    toast.success(initial ? "Hatırlatıcı güncellendi" : kisi ? `${kisi.name} için hatırlatıcı kuruldu` : "Hatırlatıcı eklendi");
+    toast.success(initial ? m.form.guncellendi : kisi ? m.form.kuruldu(kisi.name) : m.eklendi);
     await onSaved();
   }
 
@@ -411,21 +419,21 @@ function ReminderDialog({
     <Dialog
       open
       onClose={() => !busy && onClose()}
-      title={initial ? "Hatırlatıcıyı düzenle" : "Yeni hatırlatıcı"}
-      description={initial || !people.length ? "Yalnızca siz görürsünüz." : "Kendinize ya da bir arkadaşınıza kurun."}
+      title={initial ? m.form.duzenle : m.yeniHatirlatici}
+      description={initial || !people.length ? m.form.yalnizSiz : m.form.kime}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy} className="max-sm:h-11">
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button type="submit" form="hatirlatici-form" disabled={busy} className="max-sm:h-11 max-sm:flex-1">
-            {busy ? "Kaydediliyor…" : "Kaydet"}
+            {busy ? m.form.kaydediliyor : m.form.kaydet}
           </Button>
         </>
       }
     >
       <form id="hatirlatici-form" onSubmit={submit} noValidate className="space-y-4 pb-2">
-        <Field label="Ne hatırlatılsın?" htmlFor="ht-baslik" error={error ?? undefined}>
+        <Field label={m.form.ne} htmlFor="ht-baslik" error={error ?? undefined}>
           <Input
             id="ht-baslik"
             value={title}
@@ -434,23 +442,23 @@ function ReminderDialog({
               setError(null);
             }}
             maxLength={120}
-            placeholder="ör. Kahve makinesini temizle"
+            placeholder={m.form.neOrnek}
             aria-invalid={error ? true : undefined}
           />
         </Field>
         {/* Kime en üstte (yalnız eklemede ve yalnız yöneticide): kimin ekranında açılıp çalacağı ilk bakışta seçilir */}
         {!initial && people.length ? (
           <Field
-            label="Kime"
+            label={m.form.kimeAlan}
             htmlFor="ht-kime"
             hint={
               forUserId && !withTime
-                ? "Saat verin: o saatte onun ekranında (ör. kasa bilgisayarında) açılır ve çalar."
-                : "Başkasına kurarsanız saatinde onun ekranında açılır; yalnız o görür ve tamamlar, adınız hatırlatıcıda yazar."
+                ? m.form.saatVerin
+                : m.form.baskasi
             }
           >
             <Select id="ht-kime" value={String(forUserId)} onChange={(e) => setForUserId(Number(e.target.value))}>
-              <option value="0">Kendime</option>
+              <option value="0">{m.form.kendime}</option>
               {people.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -460,35 +468,35 @@ function ReminderDialog({
           </Field>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Tarih" htmlFor="ht-tarih">
+          <Field label={m.form.tarih} htmlFor="ht-tarih">
             <Input id="ht-tarih" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
           <Field
-            label="Saat"
+            label={m.saat}
             htmlFor="ht-saat"
-            hint={withTime ? "Saatinde ekranın ortasında açılır ve çalar; “Yaptım” denene kadar köşede durur." : "Saat vermezseniz gün boyu listede durur."}
+            hint={withTime ? m.form.saatinde : m.form.saatsizNot}
           >
             <div className="flex items-center gap-2">
               <Input id="ht-saat" type="time" value={time} onChange={(e) => setTime(e.target.value)} disabled={!withTime} className="flex-1" />
               <Button variant={withTime ? "ghost" : "secondary"} size="sm" onClick={() => setWithTime((v) => !v)}>
-                {withTime ? "Saatsiz" : "Saat ekle"}
+                {withTime ? m.form.saatsiz : m.form.saatEkle}
               </Button>
             </div>
           </Field>
         </div>
         <fieldset>
-          <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Tekrar</legend>
-          <Segmented<UserRepeat> label="Tekrar" value={repeat} onChange={setRepeat} options={USER_REPEATS.map((r) => ({ value: r.value, label: r.label }))} />
+          <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{m.form.tekrar}</legend>
+          <Segmented<UserRepeat> label={m.form.tekrar} value={repeat} onChange={setRepeat} options={userRepeats(dil).map((r) => ({ value: r.value, label: r.label }))} />
         </fieldset>
         <fieldset>
-          <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Bilgisayarda ses</legend>
-          <Segmented<UserSound> label="Ses" value={sound} onChange={setSound} options={USER_SOUNDS.map((x) => ({ value: x.value, label: x.label }))} />
+          <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{m.form.bilgisayardaSes}</legend>
+          <Segmented<UserSound> label={m.form.ses} value={sound} onChange={setSound} options={userSounds(dil).map((x) => ({ value: x.value, label: x.label }))} />
           <p className="mt-1.5 text-xs text-ink-mute">
-            {USER_SOUNDS.find((x) => x.value === sound)?.hint}
-            {withTime ? "" : " · Saat vermeden ses çalmaz"}
+            {userSounds(dil).find((x) => x.value === sound)?.hint}
+            {withTime ? "" : m.form.sesYok}
           </p>
         </fieldset>
-        <Field label="Not (isteğe bağlı)" htmlFor="ht-not">
+        <Field label={m.form.not} htmlFor="ht-not">
           <Textarea id="ht-not" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={3} />
         </Field>
       </form>

@@ -78,8 +78,8 @@ test("kaynak yalıtımı: personelin sayfası yöneticinin Yardım'ını almaz, 
     assert.doesNotMatch(src, /requireAdmin/);
     assert.doesNotMatch(src, /\bFAQ_GROUPS\b|\bROUTINE\b|\bFORMULAS\b|\bMENU_LAYOUT\b|\bpathOf\b/);
     // İstisnalar şube kütüğü (ad ve kasa programı: Marina'nın personeli ModPOS yönergesi görmez, src/app/panel/yardim/kasa-metni.tsx)
-    // ve şubelerle sınırlı yöneticinin seçimi ile ekran koşulu (hiçbiri kayıt okumaz)
-    assert.doesNotMatch(src, /@\/server\/(?!auth\/dal"|branches"|branch-scope"|ekran-tipi")/, "sunucu verisi okunmaz");
+    // ve şubelerle sınırlı yöneticinin seçimi ile ekran koşulu, okuyanın dili (hiçbiri kayıt okumaz)
+    assert.doesNotMatch(src, /@\/server\/(?!auth\/dal"|branches"|branch-scope"|dil"|ekran-tipi")/, "sunucu verisi okunmaz");
   }
   assert.doesNotMatch(BUILD, /FAQ_GROUPS|STAFF_FAQ_GROUPS|ROUTINE|from "\.\/page"|from "\.\/personel/);
   // İçerik bir Suspense çocuğunda, requireUser'dan sonra

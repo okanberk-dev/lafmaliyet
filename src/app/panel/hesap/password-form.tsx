@@ -5,14 +5,18 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { hesapMetin } from "@/app/panel/hesap/hesap-metin";
 import { catchingFormAction, useActionTransition } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { EASE_OUT } from "@/components/akmanos/lib/motion-ease";
 import { AsilAvatar } from "@/components/brand";
+import { sayfaDili, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { PasswordInput } from "@/components/ui/password-input";
+import "@/lib/auth-metin";
+import { cozHata } from "@/lib/dil/hata";
 import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
 import { changePasswordAction, updateProfile, type PasswordState } from "@/server/actions/auth";
 import { konsolParolaDegistir } from "@/server/actions/yonetim-hesap";
@@ -45,6 +49,8 @@ export function AccountAvatar({ name, className }: { name: string; className?: s
  * (konsolun eylemi; bu tarayıcının konsol oturumu yenilenir, öteki oturumlar kapanır)
  */
 export function PasswordForm({ email, konsol = false }: { email: string; konsol?: boolean }) {
+  const m = useMetin(hesapMetin);
+  const dil = useDil();
   const [state, action, pending] = useActionState<PasswordState, FormData>(konsol ? changePasswordKonsol : changePassword, {});
   const ref = useRef<HTMLFormElement>(null);
   // Yazarken uyarı: kısa parola ve tekrarın tutmaması gönderilmeden görünsün (sunucu yine denetler)
@@ -56,7 +62,8 @@ export function PasswordForm({ email, konsol = false }: { email: string; konsol?
   const mismatch = repeat.length > 0 && repeat !== next;
   useEffect(() => {
     if (state.ok) {
-      toast.success("Parolanız değiştirildi");
+      // Dil değişince yeniden söylenmesin: metin o an okunur
+      toast.success(hesapMetin(sayfaDili()).parola.degisti);
       ref.current?.reset();
     }
   }, [state]);
@@ -70,11 +77,11 @@ export function PasswordForm({ email, konsol = false }: { email: string; konsol?
       }}
       className="space-y-4"
     >
-      <Field label="Mevcut parola" htmlFor="pw-c">
+      <Field label={m.parola.mevcut} htmlFor="pw-c">
         <PasswordInput id="pw-c" name="current" autoComplete="current-password" required />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Yeni parola" hint="En az 8 karakter" error={tooShort ? `En az ${PASSWORD_MIN} karakter (şu an ${next.length})` : (weak ?? undefined)} htmlFor="pw-n">
+        <Field label={m.parola.yeni} hint={m.parola.enAz8} error={tooShort ? m.parola.enAzSimdi(PASSWORD_MIN, next.length) : (weak ? cozHata(weak, dil) : undefined)} htmlFor="pw-n">
           <PasswordInput
             id="pw-n"
             name="next"
@@ -87,7 +94,7 @@ export function PasswordForm({ email, konsol = false }: { email: string; konsol?
             strength={{ email }}
           />
         </Field>
-        <Field label="Yeni parola (tekrar)" error={mismatch ? "İki parola aynı değil" : undefined} htmlFor="pw-r">
+        <Field label={m.parola.tekrar} error={mismatch ? m.parola.ayniDegil : undefined} htmlFor="pw-r">
           <PasswordInput
             id="pw-r"
             name="repeat"
@@ -104,7 +111,7 @@ export function PasswordForm({ email, konsol = false }: { email: string; konsol?
         <Notice tone="bad" size="sm" live="assertive" title={state.error} />
       ) : null}
       <Button type="submit" disabled={pending || tooShort || Boolean(weak) || mismatch} className="w-full">
-        {pending ? "Kaydediliyor…" : "Parolayı değiştir"}
+        {pending ? m.kaydediliyor : m.parola.degistir}
       </Button>
     </form>
   );
@@ -115,6 +122,7 @@ export function PasswordForm({ email, konsol = false }: { email: string; konsol?
  * bağlı; docs/ROLLER.md › Asıl yönetici): alan salt okunur, nedeni altında (sunucu da reddeder)
  */
 export function ProfileForm({ name: initialName, email: initialEmail, emailLocked = null }: { name: string; email: string; emailLocked?: string | null }) {
+  const m = useMetin(hesapMetin);
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [email, setEmail] = useState(initialEmail);
@@ -130,7 +138,7 @@ export function ProfileForm({ name: initialName, email: initialEmail, emailLocke
       const res = await updateProfile({ name, email, password });
       if (!res.ok) return setError(res.error);
       setPassword("");
-      toast.success("Bilgileriniz güncellendi");
+      toast.success(m.bilgi.guncellendi);
       router.refresh();
     });
   }
@@ -138,10 +146,10 @@ export function ProfileForm({ name: initialName, email: initialEmail, emailLocke
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Ad" htmlFor="pr-n">
+        <Field label={m.bilgi.ad} htmlFor="pr-n">
           <Input id="pr-n" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required maxLength={80} />
         </Field>
-        <Field label="Giriş e-postası" htmlFor="pr-e" hint={emailLocked ?? undefined}>
+        <Field label={m.bilgi.girisEposta} htmlFor="pr-e" hint={emailLocked ?? undefined}>
           <Input
             id="pr-e"
             type="email"
@@ -155,7 +163,7 @@ export function ProfileForm({ name: initialName, email: initialEmail, emailLocke
         </Field>
       </div>
       {dirty ? (
-        <Field label="Parolanız (onay için)" htmlFor="pr-p" hint="Değişikliği kaydetmek için mevcut parolanızı girin">
+        <Field label={m.bilgi.parola} htmlFor="pr-p" hint={m.bilgi.parolaNeden}>
           <PasswordInput id="pr-p" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </Field>
       ) : null}
@@ -163,7 +171,7 @@ export function ProfileForm({ name: initialName, email: initialEmail, emailLocke
         <Notice tone="bad" size="sm" live="assertive" title={error} />
       ) : null}
       <Button type="submit" variant="secondary" disabled={pending || !dirty || !password} className="w-full sm:w-auto">
-        {pending ? "Kaydediliyor…" : "Bilgileri kaydet"}
+        {pending ? m.kaydediliyor : m.bilgi.kaydet}
       </Button>
     </form>
   );

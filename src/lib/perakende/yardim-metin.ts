@@ -41,10 +41,10 @@ interface Kosul {
   /** Bu ekran okuyana kapalıysa çıkmaz (menüyle aynı kural); yoksa her mağazada */
   ekran?: string;
   /** Bu şube özelliği kapalıysa çıkmaz */
-  ozellik?: "iade" | "mobilpara";
+  ozellik?: "iade" | "mobilpara" | "etiket";
   /** Yalnız bu ülkenin mağazasında */
   ulke?: Ulke;
-  /** Yalnız menüsü ekranın dilinden başka dilde olan mağazada (bugün İngilizce mağaza: menü Türkçe) */
+  /** Yalnız menüsü ekranın dilinden başka dilde olan mağazada (dil seçmemiş kişi İngilizce mağazada: menü Türkçe) */
   dil?: SubeDili;
 }
 
@@ -119,6 +119,7 @@ export type SoruKimligi =
   | "urunler"
   | "cesitler"
   | "toplu-fiyat"
+  | "etiket"
   | "kdv-kenya"
   | "kdv-turkiye"
   | "ice-aktar"
@@ -188,6 +189,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "urunler", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, bag: [MAGAZA_URUNLER_YOLU] },
       { id: "cesitler", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU },
       { id: "toplu-fiyat", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, bag: [MAGAZA_URUNLER_YOLU] },
+      { id: "etiket", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, ozellik: "etiket", bag: [MAGAZA_URUNLER_YOLU] },
       { id: "kdv-kenya", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, ulke: "KE", bag: [MAGAZA_URUNLER_YOLU] },
       { id: "kdv-turkiye", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, ulke: "TR", bag: [MAGAZA_URUNLER_YOLU] },
       { id: "ice-aktar", kime: "yetkili", ekran: MAGAZA_ICE_AKTAR_YOLU, bag: [MAGAZA_ICE_AKTAR_YOLU] },
@@ -454,6 +456,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "Birçok ürünün fiyatını değiştirmek",
         c: "{yol:/panel/magaza/urunler} ekranında ürünleri süzüp seçin, **Toplu işlem**: **Fiyat ata**, **Yüzdeyle artır ya da azalt**, **İndirim yap** ya da **İndirimi kaldır**. İndirimde liste fiyatı korunur, satış fiyatı düşer. **Önizle** eski ve yeni fiyatı gösterir; onaylamadan hiçbir şey değişmez. Yeni fiyat kasaya kendiliğinden gider.",
       },
+      etiket: {
+        s: "Raf ve ürün etiketi basmak",
+        c: "{yol:/panel/magaza/urunler} ekranında ürünleri seçin (seçmezseniz listedekilerin hepsi) ve **Etiket bas**'a basın. **Etiket boyu** ile **Ürün başına kopya**'yı seçin; yarım kalan kâğıtta **İlk boş etiket**'i yazın. **PDF'i indir**, A4 etiket kâğıdına %100 ölçekle basın, önce düz kâğıtta deneyin. Barkodu olmayan ürünler pencerede yazar: altındaki düğme onlara mağaza içi kod verir, kasa ve telefon bu kodu okur. Fiyatı 0 olan ürünün etiketi basılmaz. Tamamlanan mal kabulün sayfasında da **Etiket bas** vardır; orada **Kabul edilen adet kadar bas** seçilebilir. Fiyat değişince etiketi yeniden basın.",
+      },
       "kdv-kenya": {
         s: "Mağazanın KDV'si",
         c: "{yol:/panel/magaza/urunler} ekranının üstünde **Mağazanın KDV'si** kutusunda **Varsayılan KDV oranı**'nı seçin; seçince kaydedilir. Seçilmezse kasanın varsayılanı geçer (B, %16). Oranı farklı ürünün formunda **Vergi dairesi (KRA) alanları**'nı açıp **Vergi kodu** seçin: B genel oran, C sıfır oranlı, A muaf. Hangi ürünün hangi oranda olduğunu mali müşavirinize sorun.",
@@ -711,6 +717,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "toplu-fiyat": {
         s: "Changing many prices at once",
         c: "In **Products** filter and select the items, then **Bulk change**: **Set the price**, **Raise or lower by a percentage**, **Discount** or **Remove the discount**. A discount keeps the list price and lowers the sale price. **Preview** shows the old and new prices; nothing changes until you apply it. New prices reach the till by themselves.",
+      },
+      etiket: {
+        s: "Printing shelf and product labels",
+        c: "In **Products** select the items (select none to print the whole list) and press **Print labels**. Choose the **Label size** and **Copies per product**; on a half-used sheet enter the **First empty label**. Press **Download the PDF** and print it on A4 label sheets at 100% scale, trying it on plain paper first. Products without a barcode are listed in the window: the button below the list gives them an in-store code, which the till and phones can scan. A product with a price of 0 gets no label. A completed goods receipt has **Print labels** too, and there you can choose **Print as many as were received**. When a price changes, print the label again.",
       },
       "kdv-kenya": {
         s: "Choosing the store's VAT",

@@ -40,6 +40,7 @@ import { ensureKaraokeFresh, syncKaraoke } from "@/server/karaoke/sync";
 import { endKaraokeCore, proposeKaraokeDelete, removeKaraokeTimerCore, reopenKaraokeCore, reviewKaraokeDeleteCore } from "@/server/karaoke/timer";
 import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 
+import "./canli-hata-metin";
 import { logActivity } from "./log";
 import { attempt, UserError, zOptText, type ActionResult } from "./util";
 

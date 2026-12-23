@@ -69,7 +69,13 @@ import {
   magazaEkraniAcik,
   magazaEkraniMi,
 } from "@/lib/perakende/magaza-ekranlari";
+import type { Dil } from "@/lib/dil";
 import { ekranTipteAcik, isTuruOf, type IsTuru, type SubeTipi } from "@/lib/sube-tipi";
+
+import { NAV_ARAMA_EN, navMetin } from "./nav-metin";
+
+/** Ağacın ve listelerin kendi adları Türkçedir (testler ve asistan bunu okur); ekrana `navDilde` ile kişinin dilinde çıkar */
+const E = navMetin.tr;
 
 export interface NavItem {
   href: string;
@@ -80,6 +86,8 @@ export interface NavItem {
   match?: string[];
   /** Komut paletinde bulunsun diye ek arama sözcükleri */
   keywords?: string;
+  /** Öteki dilin adı ve arama sözcükleri (`paletDilde`): palet onları da bulur, kişinin dilindekilerin arkasına koyar */
+  ote?: string;
 }
 
 /**
@@ -95,12 +103,12 @@ export interface NavItem {
  */
 export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
-    title: "Genel",
+    title: E.genel,
     items: [
-      { href: "/panel", label: "Genel bakış", icon: LayoutDashboard, roles: ["admin"], keywords: "panel özet dashboard kâr zarar başabaş" },
+      { href: "/panel", label: E.genelBakis, icon: LayoutDashboard, roles: ["admin"], keywords: "panel özet dashboard kâr zarar başabaş" },
       {
         href: "/panel/bugun",
-        label: "Bugün",
+        label: E.bugun,
         icon: ListTodo,
         roles: ["admin", "manager", "staff"],
         keywords: "bugün yapılacaklar günün işleri liste kontrol kasa zayi sayım",
@@ -108,17 +116,17 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       // Personelin onaya giden istekleri ve reçete önerileri (docs/ONAYLAR.md); kenar çubuğunda Bugün'ün hemen altında, tek tıkla
       {
         href: "/panel/onaylar",
-        label: "Onaylar",
+        label: E.onaylar,
         icon: ClipboardCheck,
         roles: ["admin", "manager"],
         keywords: "onay bekleyen reçete değişikliği personel önerisi istek kasa düzeltme geç rapor zayi kapalı gün",
       },
-      { href: "/panel/kasa", label: "Kasa raporu", icon: Banknote, roles: ["admin", "manager", "staff"], keywords: "kasa z raporu gün sonu modpos nakit sayım eksik fazla kapanış whatsapp kafe kapalı kapalı gün tatil bayram tadilat özel gün" },
+      { href: "/panel/kasa", label: E.kasaRaporu, icon: Banknote, roles: ["admin", "manager", "staff"], keywords: "kasa z raporu gün sonu modpos nakit sayım eksik fazla kapanış whatsapp kafe kapalı kapalı gün tatil bayram tadilat özel gün" },
       // Kasa raporu'nun alt ekranı, yalnız yönetici (kenar çubuğunda ayrı öğesi yok; Kasa'nın ay görünümünden ve ⌘K'dan;
       // docs/KASA-RAPORU.md › Teslim defteri)
       {
         href: "/panel/kasa/teslim",
-        label: "Teslim defteri",
+        label: E.teslimDefteri,
         icon: HandCoins,
         roles: ["admin", "manager"],
         keywords: "teslim defteri kime teslim edildi patron banka yatırıldı nakit teslim alan kasadan çıkan asilpos alıcı",
@@ -126,28 +134,28 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: "Kafe",
+    title: E.kafe,
     items: [
       // Uygulama siparişleri ve masa çağrıları (docs/SITE-SIPARIS.md); 6 Kas 2026'da Karaoke'den kendi ekranına
       {
         href: "/panel/siparisler",
-        label: "Siparişler",
+        label: E.siparisler,
         icon: ShoppingBag,
         roles: ["admin", "manager", "staff"],
         keywords: "sipariş uygulama siparişi masa gel-al kurye laffogato.net garson çağır masa çağrısı su peçete zil bar ekranı hazır aşama tükendi tükenen satışa aç",
       },
-      { href: "/panel/karaoke", label: "Karaoke", icon: MicVocal, roles: ["admin", "manager", "staff"], keywords: "karaoke rezervasyon sayaç süre alarm oda bar ekranı laffogato.net" },
+      { href: "/panel/karaoke", label: E.karaoke, icon: MicVocal, roles: ["admin", "manager", "staff"], keywords: "karaoke rezervasyon sayaç süre alarm oda bar ekranı laffogato.net" },
       // Karaoke'nin alt ekranı, yalnız yönetici (kenar çubuğunda ayrı öğesi yok, ⌘K'da bulunur; docs/KARAOKE.md)
       {
         href: "/panel/karaoke/doluluk",
-        label: "Karaoke doluluğu",
+        label: E.karaokeDolulugu,
         icon: Grid3x3,
         roles: ["admin"],
         keywords: "karaoke doluluk ısı haritası boş saat dolu saat oda gelir saat başı uzatma iptal son dakika rezervasyon kaç gün önceden ay karşılaştırma",
       },
       {
         href: "/panel/kontrol",
-        label: "Kontrol listeleri",
+        label: E.kontrolListeleri,
         icon: ListChecks,
         roles: ["admin", "manager", "staff"],
         keywords: "açılış kapanış kontrol listesi checklist temizlik hijyen buzdolabı sıcaklık derece haccp denetim fotoğraf mikrofon",
@@ -156,20 +164,20 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       // çubuğunda adı "Vardiya ayarlama"; palet ve telefon başlığı iki rolde "Vardiya"
       {
         href: "/panel/vardiya",
-        label: "Vardiya",
+        label: E.vardiya,
         icon: CalendarClock,
         roles: ["admin", "manager", "staff"],
         keywords: "vardiya ayarlama vardiya planı çizelge shift nöbet izin haftalık program çalışma saatleri kim çalışıyor pdf yazdır",
       },
-      { href: "/panel/hatirlaticilarim", label: "Hatırlatıcılarım", icon: AlarmClock, roles: ["admin", "manager", "staff"], keywords: "hatırlatma not yapılacak kişisel alarm" },
+      { href: "/panel/hatirlaticilarim", label: E.hatirlaticilarim, icon: AlarmClock, roles: ["admin", "manager", "staff"], keywords: "hatırlatma not yapılacak kişisel alarm" },
     ],
   },
   {
-    title: "Menü",
+    title: E.menu,
     items: [
       {
         href: "/panel/urunler",
-        label: "Ürünler & kârlılık",
+        label: E.urunlerKarlilik,
         icon: Coffee,
        
         roles: ["admin"],
@@ -178,7 +186,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       // Ürünler'in alt ekranı (kenar çubuğunda ayrı öğesi yok, ⌘K'da bulunur)
       {
         href: "/panel/urunler/site",
-        label: "Site menüsü",
+        label: E.siteMenusu,
         icon: Globe,
         roles: ["admin"],
         keywords: "laffogato.net site menü eşleştirme bağlantı bağla fiyat satışta tükendi eşitle",
@@ -186,7 +194,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       // Ürünler'in alt ekranı: kasada açılmış, panelde karşılığı olmayan ürünler (HER-ÜRÜN; kasa K7)
       {
         href: "/panel/urunler/kasada",
-        label: "Kasada var, panelde yok",
+        label: E.kasadaVarPaneldeYok,
         icon: Store,
         roles: ["admin"],
         keywords: "kasa yerel ürün panele al bağla eksik ürün asilpos bitki çayı",
@@ -194,60 +202,60 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       // Ürünler'in alt ekranı: toplu fiyat, kasaya (ModPOS) işle, fiyat geçmişi (docs/FIYATLAR.md)
       {
         href: "/panel/urunler/fiyatlar",
-        label: "Fiyatlar",
+        label: E.fiyatlar,
         icon: Tags,
         roles: ["admin"],
         keywords: "toplu fiyat zam indirim yüzde yuvarla modpos kasa fiyat geçmişi geri al",
       },
-      { href: "/panel/hammaddeler", label: "Hammaddeler", icon: Package, roles: ["admin"], keywords: "birim fiyat tedarikçi" },
-      { href: "/panel/receteler", label: "Reçete defteri", icon: BookOpen, roles: ["admin", "manager", "staff"], keywords: "barista tarif öneri değişiklik" },
+      { href: "/panel/hammaddeler", label: E.hammaddeler, icon: Package, roles: ["admin"], keywords: "birim fiyat tedarikçi" },
+      { href: "/panel/receteler", label: E.receteDefteri, icon: BookOpen, roles: ["admin", "manager", "staff"], keywords: "barista tarif öneri değişiklik" },
     ],
   },
   {
-    title: "Stok",
+    title: E.stok,
     items: [
       {
         href: "/panel/sayim",
-        label: "Stok sayımı",
+        label: E.stokSayimi,
         icon: ClipboardList,
        
         roles: ["admin", "manager", "staff"],
         keywords: "envanter tutarlılık fark",
       },
-      { href: "/panel/zayi", label: "Zayi & ikram", icon: Gift, roles: ["admin", "manager", "staff"], keywords: "zayi fire atılan bozulan ikram ödenmez personel tadım" },
+      { href: "/panel/zayi", label: E.zayiIkram, icon: Gift, roles: ["admin", "manager", "staff"], keywords: "zayi fire atılan bozulan ikram ödenmez personel tadım" },
       // Stok'un üçüncü sekmesi, yalnız yönetici; kendi adıyla aranır (eskiden Stok sayımı'nın eşi olarak)
-      { href: "/panel/tutarlilik", label: "Tutarlılık", icon: ClipboardList, roles: ["admin"], keywords: "tutarlılık kontrolü fark sapma reçeteden fazla alım" },
+      { href: "/panel/tutarlilik", label: E.tutarlilik, icon: ClipboardList, roles: ["admin"], keywords: "tutarlılık kontrolü fark sapma reçeteden fazla alım" },
     ],
   },
   {
-    title: "Satış",
+    title: E.satis,
     items: [
-      { href: "/panel/satislar", label: "Satışlar", icon: Receipt, roles: ["admin"], keywords: "pos rapor" },
+      { href: "/panel/satislar", label: E.satislar, icon: Receipt, roles: ["admin"], keywords: "pos rapor" },
       // Yemek kartı ve platform komisyonunun gerçek oranı, faturadaki ücretler ve hakediş takibi (docs/KOMISYON.md)
       {
         href: "/panel/komisyonlar",
-        label: "Komisyon & hakediş",
+        label: E.komisyonHakedis,
         icon: Percent,
         roles: ["admin"],
         keywords: "komisyon hakediş yemek kartı pluxee sodexo multinet edenred setcard metropol yemeksepeti trendyol getir migros oran yüzde 6 erken ödeme kesinti platform",
       },
-      { href: "/panel/analiz", label: "Analiz & senaryo", icon: BarChart3, roles: ["admin"], keywords: "menü mühendisliği senaryo simülatör" },
+      { href: "/panel/analiz", label: E.analizSenaryo, icon: BarChart3, roles: ["admin"], keywords: "menü mühendisliği senaryo simülatör" },
     ],
   },
   {
-    title: "Alış & gider",
+    title: E.alisGider,
     items: [
-      { href: "/panel/faturalar", label: "Faturalar", icon: FileText, roles: ["admin"], keywords: "alış tedarikçi gider" },
+      { href: "/panel/faturalar", label: E.faturalar, icon: FileText, roles: ["admin"], keywords: "alış tedarikçi gider" },
       {
         href: "/panel/tedarikciler",
-        label: "Tedarikçiler",
+        label: E.tedarikciler,
         icon: Truck,
         roles: ["admin"],
         keywords: "cari hesap kart unvan vergi no vkn vergi dairesi iban banka telefon borç bakiye ödeme talebi ödendi ödenmedi vade",
       },
       {
         href: "/panel/giderler",
-        label: "Giderler & maaşlar",
+        label: E.giderlerMaaslar,
         icon: Wallet,
        
         roles: ["admin"],
@@ -255,36 +263,36 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         keywords: "kira fatura maaş sgk yatırım reklam influencer harcama nakit fatura dışı aylık gider giderler & personel sabit gider kira aidat",
       },
       // Giderler & maaşlar'ın sekmeleri ve bölümü: kenar çubuğunda tek öğenin altında, burada adıyla
-      { href: "/panel/harcamalar", label: "Aylık harcamalar", icon: Wallet, roles: ["admin"], keywords: "harcama reklam influencer nakit alım bakım fatura dışı" },
-      { href: "/panel/personel", label: "Maaşlar", icon: UserRound, roles: ["admin"], keywords: "personel maaş net brüt bordro çalışan işveren maliyeti" },
-      { href: "/panel/personel#sgk-oranlari", label: "SGK oranı", icon: Percent, roles: ["admin"], keywords: "sgk oranı işveren payı işsizlik prim oranı" },
+      { href: "/panel/harcamalar", label: E.aylikHarcamalar, icon: Wallet, roles: ["admin"], keywords: "harcama reklam influencer nakit alım bakım fatura dışı" },
+      { href: "/panel/personel", label: E.maaslar, icon: UserRound, roles: ["admin"], keywords: "personel maaş net brüt bordro çalışan işveren maliyeti" },
+      { href: "/panel/personel#sgk-oranlari", label: E.sgkOrani, icon: Percent, roles: ["admin"], keywords: "sgk oranı işveren payı işsizlik prim oranı" },
       // Maaşlar'ın yanındaki iki sekme (docs/PERSONEL-BELGE.md); kenar çubuğunda ayrı öğesi yok
       {
         href: "/panel/personel/belgeler",
-        label: "Personel belgeleri",
+        label: E.personelBelgeleri,
         icon: FileBadge,
         roles: ["admin"],
         keywords: "hijyen eğitimi sağlık raporu portör muayene sgk işe giriş bildirgesi belge geçerlilik bitiş süresi doldu",
       },
-      { href: "/panel/personel/avans", label: "Personel avansları", icon: HandCoins, roles: ["admin"], keywords: "avans borç maaştan düşme kesinti bakiye personel avansı" },
+      { href: "/panel/personel/avans", label: E.personelAvanslari, icon: HandCoins, roles: ["admin"], keywords: "avans borç maaştan düşme kesinti bakiye personel avansı" },
     ],
   },
   {
     // Kâr ettim mi (Gelir-gider), ne ödeyeceğim (Ödemeler), param yeter mi (Nakit planı), ne kadar vergi (Vergi)
-    title: "Kâr & ödemeler",
+    title: E.karOdemeler,
     items: [
-      { href: "/panel/gelir-gider", label: "Gelir-gider", icon: CalendarRange, roles: ["admin"], keywords: "aylık tablo kâr zarar online satış laffogato.net site uygulama ciro" },
-      { href: "/panel/gelir-gider#kar-zarar", label: "Kâr / zarar", icon: Scale, roles: ["admin"], keywords: "kâr zarar kar zarar net kâr yıl" },
+      { href: "/panel/gelir-gider", label: E.gelirGider, icon: CalendarRange, roles: ["admin"], keywords: "aylık tablo kâr zarar online satış laffogato.net site uygulama ciro" },
+      { href: "/panel/gelir-gider#kar-zarar", label: E.karZarar, icon: Scale, roles: ["admin"], keywords: "kâr zarar kar zarar net kâr yıl" },
       {
         href: "/panel/hatirlaticilar",
-        label: "Ödemeler",
+        label: E.odemeler,
         icon: BellRing,
         roles: ["admin"],
         keywords: "ödeme vade kira vergi kdv sgk maaş bildirim e-posta hatırlatma haftalık özet ödemeler & hatırlatıcılar ödeme ekle ödendi",
       },
       {
         href: "/panel/hatirlaticilar/nakit",
-        label: "Nakit planı",
+        label: E.nakitPlani,
         icon: ChartNoAxesColumn,
         roles: ["admin"],
         keywords: "nakit akış tahmin bakiye kalan para haftalık plan sıkışık param yeter mi",
@@ -292,23 +300,23 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       // Sade Vergi ekranı (14 Aralık 2026; docs/VERGI.md): yalnız yönetici; kartlar kare adresiyle de açılır
       {
         href: "/panel/vergi",
-        label: "Vergi",
+        label: E.vergi,
         icon: Landmark,
         roles: ["admin"],
         keywords: "vergi kdv kâr vergisi kurumlar vergisi gelir vergisi geçici vergi muhtasar sgk beyanname vergi takvimi şirket tipi tahmin",
       },
-      { href: "/panel/vergi#kdv", label: "KDV tahmini", icon: Landmark, roles: ["admin"], keywords: "kdv ödenecek kdv devreden kdv beyannamesi kdv-2 tevkifat" },
-      { href: "/panel/vergi#gecici", label: "Geçici vergi", icon: Landmark, roles: ["admin"], keywords: "geçici vergi çeyrek dönem beyanı 17'si" },
+      { href: "/panel/vergi#kdv", label: E.kdvTahmini, icon: Landmark, roles: ["admin"], keywords: "kdv ödenecek kdv devreden kdv beyannamesi kdv-2 tevkifat" },
+      { href: "/panel/vergi#gecici", label: E.geciciVergi, icon: Landmark, roles: ["admin"], keywords: "geçici vergi çeyrek dönem beyanı 17'si" },
     ],
   },
   {
     // Raporlar (docs/RAPORLAR.md): dört ekran, hepsi yalnız yöneticinin; kenar çubuğunda Kâr & ödemeler'in ardından
-    title: "Raporlar",
+    title: E.raporlar,
     items: [
-      { href: "/panel/raporlar", label: "Şube karşılaştırma", icon: BarChart3, roles: ["admin"], keywords: "rapor şubeler yan yana ay ay kıyas ciro kâr fiş ortalama sepet kasa farkı ikram zayi" },
-      { href: "/panel/raporlar/iscilik", label: "İşçilik / ciro", icon: BarChart3, roles: ["admin", "manager"], keywords: "rapor işçilik maliyeti personel oranı günlük haftalık şube maaş vardiya" },
-      { href: "/panel/raporlar/kacak", label: "Kaçak raporu", icon: BarChart3, roles: ["admin"], keywords: "rapor kaçak ay sonu tahmini stok sayım farkı marina fire kayıp" },
-      { href: "/panel/raporlar/kayip", label: "Kayıp önleme", icon: BarChart3, roles: ["admin"], keywords: "rapor kayıp önleme kişi bazında kasa farkı iptal ikram indirim sapma" },
+      { href: "/panel/raporlar", label: E.subeKarsilastirma, icon: BarChart3, roles: ["admin"], keywords: "rapor şubeler yan yana ay ay kıyas ciro kâr fiş ortalama sepet kasa farkı ikram zayi" },
+      { href: "/panel/raporlar/iscilik", label: E.iscilikCiro, icon: BarChart3, roles: ["admin", "manager"], keywords: "rapor işçilik maliyeti personel oranı günlük haftalık şube maaş vardiya" },
+      { href: "/panel/raporlar/kacak", label: E.kacakRaporu, icon: BarChart3, roles: ["admin"], keywords: "rapor kaçak ay sonu tahmini stok sayım farkı marina fire kayıp" },
+      { href: "/panel/raporlar/kayip", label: E.kayipOnleme, icon: BarChart3, roles: ["admin"], keywords: "rapor kayıp önleme kişi bazında kasa farkı iptal ikram indirim sapma" },
     ],
   },
 ];
@@ -318,23 +326,23 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
  * (sidebar.tsx); kare adresli kayıtlar (Ayarlar'ın bölümleri, Paraşüt'ün ürün bağlantıları) başka yere girmez.
  */
 export const NAV_FOOTER: NavItem[] = [
-  { href: "/panel/parasut", label: "Paraşüt entegrasyonu", icon: Plug, roles: ["admin"], keywords: "parasut fatura eşitleme muhasebe e-fatura" },
+  { href: "/panel/parasut", label: E.parasutEntegrasyonu, icon: Plug, roles: ["admin"], keywords: "parasut fatura eşitleme muhasebe e-fatura" },
   {
     href: "/panel/parasut#urun-baglantilari",
-    label: "Fatura kalemini hammaddeye bağla",
+    label: E.faturaKaleminiHammaddeyeBagla,
     icon: Plug,
     roles: ["admin"],
     keywords: "ürün hammadde bağlantısı eşleştir fatura kalemi",
   },
-  { href: "/panel/ayarlar", label: "Ayarlar", icon: Settings, roles: ["admin"], keywords: "kdv komisyon qr menü yedek kategori laffogato.net bağlantı asilpos kasa geçiş günü modpos geçmişi" },
-  { href: "/panel/ayarlar#gorunum", label: "Görünüm (açık / koyu tema)", icon: SunMoon, roles: ["admin"], keywords: "koyu tema karanlık mod gece modu dark mode açık tema renk görünüm siyah" },
-  { href: "/panel/ayarlar#oranlar", label: "KDV ve komisyon oranları", icon: Percent, roles: ["admin"], keywords: "kdv oranı %10 %20 hizmet pos komisyon oranı" },
-  { href: "/panel/ayarlar#gecmis", label: "İşlem geçmişi", icon: History, roles: ["admin"], keywords: "kim neyi değiştirdi kayıt geçmiş log" },
-  { href: "/panel/ayarlar#yedek", label: "Yedek", icon: HardDriveDownload, roles: ["admin"], keywords: "yedek indir dışa aktar xlsx çalışma kitabı" },
-  { href: "/panel/kullanicilar", label: "Kullanıcılar & roller", icon: Users, roles: ["admin"], keywords: "kullanıcı rol yetki personel yönetici parola iki adımlı 2fa güvenlik" },
-  { href: "/panel/subeler", label: "Şubeler", icon: Building2, roles: ["admin"], keywords: "şube sube marina tuzla kanal laffogato.net online kasa kaynağı modpos asilpos" },
-  { href: "/panel/yardim", label: "Yardım", icon: HelpCircle, roles: ["admin"], keywords: "nasıl kullanılır" },
-  { href: "/panel/hesap", label: "Hesabım", icon: UserRound, roles: ["admin", "manager", "staff"], keywords: "parola şifre e-posta iki adımlı doğrulama 2fa authenticator" },
+  { href: "/panel/ayarlar", label: E.ayarlar, icon: Settings, roles: ["admin"], keywords: "kdv komisyon qr menü yedek kategori laffogato.net bağlantı asilpos kasa geçiş günü modpos geçmişi" },
+  { href: "/panel/ayarlar#gorunum", label: E.gorunumAcikKoyuTema, icon: SunMoon, roles: ["admin"], keywords: "koyu tema karanlık mod gece modu dark mode açık tema renk görünüm siyah" },
+  { href: "/panel/ayarlar#oranlar", label: E.kdvVeKomisyonOranlari, icon: Percent, roles: ["admin"], keywords: "kdv oranı %10 %20 hizmet pos komisyon oranı" },
+  { href: "/panel/ayarlar#gecmis", label: E.islemGecmisi, icon: History, roles: ["admin"], keywords: "kim neyi değiştirdi kayıt geçmiş log" },
+  { href: "/panel/ayarlar#yedek", label: E.yedek, icon: HardDriveDownload, roles: ["admin"], keywords: "yedek indir dışa aktar xlsx çalışma kitabı" },
+  { href: "/panel/kullanicilar", label: E.kullanicilarRoller, icon: Users, roles: ["admin"], keywords: "kullanıcı rol yetki personel yönetici parola iki adımlı 2fa güvenlik" },
+  { href: "/panel/subeler", label: E.subeler, icon: Building2, roles: ["admin"], keywords: "şube sube marina tuzla kanal laffogato.net online kasa kaynağı modpos asilpos" },
+  { href: "/panel/yardim", label: E.yardim, icon: HelpCircle, roles: ["admin"], keywords: "nasıl kullanılır" },
+  { href: "/panel/hesap", label: E.hesabim, icon: UserRound, roles: ["admin", "manager", "staff"], keywords: "parola şifre e-posta iki adımlı doğrulama 2fa authenticator" },
 ];
 
 export function isNavActive(item: Pick<NavItem, "href" | "match">, pathname: string) {
@@ -375,151 +383,151 @@ export interface NavNode {
  * yöneticide.
  */
 export const NAV_TREE: NavNode[] = [
-  { id: "genel", label: "Genel bakış", icon: LayoutDashboard, href: "/panel", roles: ["admin"] },
+  { id: "genel", label: E.genelBakis, icon: LayoutDashboard, href: "/panel", roles: ["admin"] },
   // Günün işleri (docs/BUGUN.md); personelde ağacın ilk öğesi ve girişte açılan ekran
-  { id: "bugun", label: "Bugün", icon: ListTodo, href: "/panel/bugun", roles: ["admin", "manager", "staff"] },
+  { id: "bugun", label: E.bugun, icon: ListTodo, href: "/panel/bugun", roles: ["admin", "manager", "staff"] },
   // Personelin istekleri ve reçete önerileri (docs/ONAYLAR.md); yalnız yönetici, Bugün'ün hemen altında
-  { id: "onaylar", label: "Onaylar", icon: ClipboardCheck, href: "/panel/onaylar", roles: ["admin", "manager"] },
+  { id: "onaylar", label: E.onaylar, icon: ClipboardCheck, href: "/panel/onaylar", roles: ["admin", "manager"] },
   // Uygulama siparişleri ve masa çağrıları (6 Kas 2026): personelin üst düzey öğesi, Bugün'ün hemen altında; yönetici
   // Kafe altında görür. Satırda açık sipariş + çağrı sayısı
-  { id: "siparisler", label: "Siparişler", icon: ShoppingBag, href: "/panel/siparisler", roles: ["manager", "staff"], badge: "orders" },
+  { id: "siparisler", label: E.siparisler, icon: ShoppingBag, href: "/panel/siparisler", roles: ["manager", "staff"], badge: "orders" },
   // Personelin üst düzey öğesi; yönetici Kafe altında görür
-  { id: "karaoke", label: "Karaoke", icon: MicVocal, href: "/panel/karaoke", roles: ["manager", "staff"] },
+  { id: "karaoke", label: E.karaoke, icon: MicVocal, href: "/panel/karaoke", roles: ["manager", "staff"] },
   // Gün sonu kasa raporu: iki rolde de üst düzeyde, tek tıkla
-  { id: "kasa", label: "Kasa raporu", icon: Banknote, href: "/panel/kasa", roles: ["admin", "manager", "staff"] },
+  { id: "kasa", label: E.kasaRaporu, icon: Banknote, href: "/panel/kasa", roles: ["admin", "manager", "staff"] },
   // Vardiya planı (22 Kas 2026, sahibin isteği: "vardiya ayarlama diye ayrı sekme"; docs/VARDIYA.md): iki rolde üst
   // düzeyde, tek tıkla. Yönetici planı yazar (adı "Vardiya ayarlama"), personel yalnız görür ("Vardiya")
-  { id: "vardiya", label: "Vardiya", labelFor: { admin: "Vardiya ayarlama", manager: "Vardiya ayarlama" }, icon: CalendarClock, href: "/panel/vardiya", roles: ["admin", "manager", "staff"] },
+  { id: "vardiya", label: E.vardiya, labelFor: { admin: E.vardiyaAyarlama, manager: E.vardiyaAyarlama }, icon: CalendarClock, href: "/panel/vardiya", roles: ["admin", "manager", "staff"] },
   // Açılış ve kapanış listeleri (docs/KONTROL-LISTELERI.md); personelde üst düzeyde, yönetici Kafe altında görür
-  { id: "kontrol", label: "Kontrol listeleri", icon: ListChecks, href: "/panel/kontrol", roles: ["manager", "staff"] },
+  { id: "kontrol", label: E.kontrolListeleri, icon: ListChecks, href: "/panel/kontrol", roles: ["manager", "staff"] },
   {
     // Kafenin günlük işleyişi: uygulama siparişleri, karaoke odası, açılış / kapanış, kişisel hatırlatıcılar. Özel günler
     // 4 Aralık 2026'da kaldırıldı (L5): kafe kapalı günler Kasa raporu'nda, eski adres oraya yönlenir
     id: "kafe",
-    label: "Kafe",
+    label: E.kafe,
     // Perakende şube seçiliyken (KP-10) grupta yalnız Kontrol listeleri ve Hatırlatıcılarım kalır; adı "Mağaza"
-    labelForTur: { perakende: "Mağaza" },
+    labelForTur: { perakende: E.magaza },
     icon: Store,
     roles: ["admin"],
     children: [
-      { id: "siparisler-yonetici", label: "Siparişler", href: "/panel/siparisler", roles: ["admin", "manager", "staff"], badge: "orders" },
-      { id: "karaoke-yonetici", label: "Karaoke", href: "/panel/karaoke", roles: ["admin", "manager", "staff"] },
-      { id: "kontrol-listeleri", label: "Kontrol listeleri", href: "/panel/kontrol", roles: ["admin", "manager", "staff"] },
-      { id: "hatirlaticilarim-yonetici", label: "Hatırlatıcılarım", href: "/panel/hatirlaticilarim", roles: ["admin", "manager", "staff"] },
+      { id: "siparisler-yonetici", label: E.siparisler, href: "/panel/siparisler", roles: ["admin", "manager", "staff"], badge: "orders" },
+      { id: "karaoke-yonetici", label: E.karaoke, href: "/panel/karaoke", roles: ["admin", "manager", "staff"] },
+      { id: "kontrol-listeleri", label: E.kontrolListeleri, href: "/panel/kontrol", roles: ["admin", "manager", "staff"] },
+      { id: "hatirlaticilarim-yonetici", label: E.hatirlaticilarim, href: "/panel/hatirlaticilarim", roles: ["admin", "manager", "staff"] },
     ],
   },
   {
     id: "menu",
-    label: "Menü",
+    label: E.menu,
     // Mağazada (KP-23) grupta kafenin ekranları kapalı (tipte ve para biriminde); kalan Ürünler ve Ürün bul "Katalog" altında.
     // Personelde tek öğe kalır (Ürün bul) ve grup doğrudan ona bağlanır
-    labelForTur: { perakende: "Katalog" },
+    labelForTur: { perakende: E.katalog },
     icon: Coffee,
     roles: ["admin", "manager", "staff"],
     children: [
-      { id: "urunler", label: "Ürünler & kârlılık", href: "/panel/urunler", roles: ["admin"] },
+      { id: "urunler", label: E.urunlerKarlilik, href: "/panel/urunler", roles: ["admin"] },
       // Toplu fiyat ve kasaya işleme (docs/FIYATLAR.md); Ürünler'in alt adresi ama kendi satırı (activeChildOf)
-      { id: "fiyatlar", label: "Fiyatlar", href: "/panel/urunler/fiyatlar", roles: ["admin"] },
-      { id: "hammaddeler", label: "Hammaddeler", href: "/panel/hammaddeler", roles: ["admin"] },
-      { id: "receteler", label: "Reçete defteri", href: "/panel/receteler", roles: ["admin", "manager", "staff"] },
+      { id: "fiyatlar", label: E.fiyatlar, href: "/panel/urunler/fiyatlar", roles: ["admin"] },
+      { id: "hammaddeler", label: E.hammaddeler, href: "/panel/hammaddeler", roles: ["admin"] },
+      { id: "receteler", label: E.receteDefteri, href: "/panel/receteler", roles: ["admin", "manager", "staff"] },
       // Mağazanın kataloğu (KP-23): yalnız tek perakende şubesi seçiliyken ve stok açıkken (magazaEkraniAcik); kafede ve
       // "Tümü"de yok. Ürünler katalog.yonet (yönetici, müdür), Ürün bul katalog.yonet ya da stok.say (personel de)
-      { id: "magaza-urunler", label: "Ürünler", href: MAGAZA_URUNLER_YOLU, roles: ["admin", "manager"] },
-      { id: "magaza-urun-bul", label: "Ürün bul", href: MAGAZA_URUN_BUL_YOLU, roles: ["admin", "manager", "staff"] },
+      { id: "magaza-urunler", label: E.urunler, href: MAGAZA_URUNLER_YOLU, roles: ["admin", "manager"] },
+      { id: "magaza-urun-bul", label: E.urunBul, href: MAGAZA_URUN_BUL_YOLU, roles: ["admin", "manager", "staff"] },
     ],
   },
   {
     id: "stok",
-    label: "Stok",
+    label: E.stok,
     icon: Boxes,
     roles: ["admin", "manager", "staff"],
     children: [
-      { id: "sayim", label: "Stok sayımı", href: "/panel/sayim", roles: ["admin", "manager", "staff"] },
-      { id: "zayi", label: "Zayi & ikram", href: "/panel/zayi", roles: ["admin", "manager", "staff"] },
-      { id: "tutarlilik", label: "Tutarlılık", href: "/panel/tutarlilik", roles: ["admin"] },
+      { id: "sayim", label: E.stokSayimi, href: "/panel/sayim", roles: ["admin", "manager", "staff"] },
+      { id: "zayi", label: E.zayiIkram, href: "/panel/zayi", roles: ["admin", "manager", "staff"] },
+      { id: "tutarlilik", label: E.tutarlilik, href: "/panel/tutarlilik", roles: ["admin"] },
       // Mağazanın sayımı (KP-48a): yalnız tek perakende şubesi seçiliyken ve stok açıkken (magazaEkraniAcik); kafede ve
       // "Tümü"de yok, Stok sekmelerine de girmez (treeTabs)
-      { id: "magaza-sayim", label: "Sayım", href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"] },
+      { id: "magaza-sayim", label: E.sayim, href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"] },
       // Mal kabul ve stok çıkışı (KP-49): sayımla aynı kapı; perakende şubede Zayi yok (tipte kapalı), Stok grubu bunlar ve Stok özeti
-      { id: "magaza-mal-kabul", label: "Mal kabul", href: MAGAZA_MAL_KABUL_YOLU, roles: ["admin", "manager", "staff"] },
-      { id: "magaza-stok-cikisi", label: "Stok çıkışı", href: MAGAZA_STOK_CIKISI_YOLU, roles: ["admin", "manager", "staff"] },
+      { id: "magaza-mal-kabul", label: E.malKabul, href: MAGAZA_MAL_KABUL_YOLU, roles: ["admin", "manager", "staff"] },
+      { id: "magaza-stok-cikisi", label: E.stokCikisi, href: MAGAZA_STOK_CIKISI_YOLU, roles: ["admin", "manager", "staff"] },
       // Depo transferi ve Depolar: ayrıca İç depolar özelliği açıkken (depoEkraniAcik); Depolar yalnız stok.onay
-      { id: "magaza-depo-transferi", label: "Depo transferi", href: MAGAZA_DEPO_TRANSFERI_YOLU, roles: ["admin", "manager", "staff"] },
+      { id: "magaza-depo-transferi", label: E.depoTransferi, href: MAGAZA_DEPO_TRANSFERI_YOLU, roles: ["admin", "manager", "staff"] },
       // Stok özeti (KP-24a): kasanın son bildirdiği stok; stok.onay (yönetici, müdür), personel açmaz (kör sayım)
-      { id: "magaza-stok", label: "Stok özeti", href: MAGAZA_STOK_YOLU, roles: ["admin", "manager"] },
-      { id: "magaza-depolar", label: "Depolar", href: MAGAZA_DEPOLAR_YOLU, roles: ["admin", "manager"] },
+      { id: "magaza-stok", label: E.stokOzeti, href: MAGAZA_STOK_YOLU, roles: ["admin", "manager"] },
+      { id: "magaza-depolar", label: E.depolar, href: MAGAZA_DEPOLAR_YOLU, roles: ["admin", "manager"] },
     ],
   },
   {
     // Gelen para: satış listesi, yemek kartı / platform kesintisi, menü mühendisliği
     id: "satis",
-    label: "Satış",
+    label: E.satis,
     icon: Receipt,
     roles: ["admin"],
     children: [
-      { id: "satislar", label: "Satışlar", href: "/panel/satislar", roles: ["admin"] },
-      { id: "komisyonlar", label: "Komisyon & hakediş", href: "/panel/komisyonlar", roles: ["admin"] },
-      { id: "analiz", label: "Analiz & senaryo", href: "/panel/analiz", roles: ["admin"] },
+      { id: "satislar", label: E.satislar, href: "/panel/satislar", roles: ["admin"] },
+      { id: "komisyonlar", label: E.komisyonHakedis, href: "/panel/komisyonlar", roles: ["admin"] },
+      { id: "analiz", label: E.analizSenaryo, href: "/panel/analiz", roles: ["admin"] },
     ],
   },
   {
     // Giden para: alış faturaları, cari hesaplar, sabit giderler ve maaşlar
     id: "alis",
-    label: "Alış & gider",
+    label: E.alisGider,
     icon: Truck,
     roles: ["admin"],
     children: [
-      { id: "faturalar", label: "Faturalar", href: "/panel/faturalar", roles: ["admin"] },
-      { id: "tedarikciler", label: "Tedarikçiler", href: "/panel/tedarikciler", roles: ["admin"] },
+      { id: "faturalar", label: E.faturalar, href: "/panel/faturalar", roles: ["admin"] },
+      { id: "tedarikciler", label: E.tedarikciler, href: "/panel/tedarikciler", roles: ["admin"] },
       // Sabit giderler, Aylık harcamalar ve Maaşlar tek satırın sekmeleri (SECTION_TABS.giderler)
-      { id: "giderler", label: "Giderler & maaşlar", href: "/panel/giderler", roles: ["admin"], match: ["/panel/personel", "/panel/harcamalar"] },
+      { id: "giderler", label: E.giderlerMaaslar, href: "/panel/giderler", roles: ["admin"], match: ["/panel/personel", "/panel/harcamalar"] },
     ],
   },
   {
     // Kâr ve ödemeler: aylık tablo (kâr ettim mi), ödemeler (ne ödeyeceğim), nakit planı (param yeter mi), vergi (ne kadar vergi)
     id: "finans",
-    label: "Kâr & ödemeler",
+    label: E.karOdemeler,
     icon: Scale,
     roles: ["admin"],
     children: [
-      { id: "gelir-gider", label: "Gelir-gider", href: "/panel/gelir-gider", roles: ["admin"] },
-      { id: "hatirlaticilar", label: "Ödemeler", href: "/panel/hatirlaticilar", roles: ["admin"] },
-      { id: "nakit", label: "Nakit planı", href: "/panel/hatirlaticilar/nakit", roles: ["admin"] },
-      { id: "vergi", label: "Vergi", href: "/panel/vergi", roles: ["admin"] },
+      { id: "gelir-gider", label: E.gelirGider, href: "/panel/gelir-gider", roles: ["admin"] },
+      { id: "hatirlaticilar", label: E.odemeler, href: "/panel/hatirlaticilar", roles: ["admin"] },
+      { id: "nakit", label: E.nakitPlani, href: "/panel/hatirlaticilar/nakit", roles: ["admin"] },
+      { id: "vergi", label: E.vergi, href: "/panel/vergi", roles: ["admin"] },
     ],
   },
   {
     // Raporlar (docs/RAPORLAR.md): şubeler yan yana, işçilik / ciro, Marina'nın kaçağı, kişi bazında kayıp önleme;
     // sekmeleri bu gruptan türer (SECTION_TABS.raporlar)
     id: "raporlar",
-    label: "Raporlar",
+    label: E.raporlar,
     icon: BarChart3,
     roles: ["admin", "manager"],
     children: [
-      { id: "rapor-subeler", label: "Şube karşılaştırma", href: "/panel/raporlar", roles: ["admin"] },
-      { id: "rapor-iscilik", label: "İşçilik / ciro", href: "/panel/raporlar/iscilik", roles: ["admin", "manager"] },
-      { id: "rapor-kacak", label: "Kaçak raporu", href: "/panel/raporlar/kacak", roles: ["admin"] },
-      { id: "rapor-kayip", label: "Kayıp önleme", href: "/panel/raporlar/kayip", roles: ["admin"] },
+      { id: "rapor-subeler", label: E.subeKarsilastirma, href: "/panel/raporlar", roles: ["admin"] },
+      { id: "rapor-iscilik", label: E.iscilikCiro, href: "/panel/raporlar/iscilik", roles: ["admin", "manager"] },
+      { id: "rapor-kacak", label: E.kacakRaporu, href: "/panel/raporlar/kacak", roles: ["admin"] },
+      { id: "rapor-kayip", label: E.kayipOnleme, href: "/panel/raporlar/kayip", roles: ["admin"] },
     ],
   },
   // Personelde üst düzeyde; yönetici Kafe altında görür
-  { id: "hatirlaticilarim", label: "Hatırlatıcılarım", icon: AlarmClock, href: "/panel/hatirlaticilarim", roles: ["manager", "staff"] },
+  { id: "hatirlaticilarim", label: E.hatirlaticilarim, icon: AlarmClock, href: "/panel/hatirlaticilarim", roles: ["manager", "staff"] },
   {
     id: "ayarlar",
-    label: "Ayarlar",
+    label: E.ayarlar,
     icon: Settings,
     roles: ["admin"],
     children: [
-      { id: "genel-ayarlar", label: "Genel ayarlar", href: "/panel/ayarlar", roles: ["admin"] },
-      { id: "kullanicilar", label: "Kullanıcılar & roller", href: "/panel/kullanicilar", roles: ["admin"] },
+      { id: "genel-ayarlar", label: E.genelAyarlar, href: "/panel/ayarlar", roles: ["admin"] },
+      { id: "kullanicilar", label: E.kullanicilarRoller, href: "/panel/kullanicilar", roles: ["admin"] },
       // Şube açma ve kasa kurma Yönetim konsolunda (28 Kas 2026, K-C; docs/SUBE.md › Şube ekleme): menüde ve palette yok
-      { id: "subeler", label: "Şubeler", href: "/panel/subeler", roles: ["admin"] },
-      { id: "parasut", label: "Paraşüt entegrasyonu", href: "/panel/parasut", roles: ["admin"] },
+      { id: "subeler", label: E.subeler, href: "/panel/subeler", roles: ["admin"] },
+      { id: "parasut", label: E.parasutEntegrasyonu, href: "/panel/parasut", roles: ["admin"] },
     ],
   },
-  { id: "yardim", label: "Yardım", icon: HelpCircle, href: "/panel/yardim", roles: ["admin"] },
+  { id: "yardim", label: E.yardim, icon: HelpCircle, href: "/panel/yardim", roles: ["admin"] },
   // Personelin kendi Yardım'ı (yönetici bölümleri gönderilmez); ağacın en altında
-  { id: "yardim-personel", label: "Yardım", icon: HelpCircle, href: "/panel/yardim/personel", roles: ["manager", "staff"] },
+  { id: "yardim-personel", label: E.yardim, icon: HelpCircle, href: "/panel/yardim/personel", roles: ["manager", "staff"] },
 ];
 
 /** Bölüm sekmesi; `roles`: sekmeyi kimin gördüğü (sayfanın kendi yetkisiyle aynı) */
@@ -531,11 +539,11 @@ export interface SectionTab {
 
 /** Sekmede kısa ad: başlık zaten "Stok", sekme "Sayım" der */
 const TAB_LABELS: Record<string, string> = {
-  "/panel/sayim": "Sayım",
+  "/panel/sayim": E.sayim,
   // Raporlar'ın sekmeleri kısaltılmış adla (390 px'te kaydırmasız; sekme yalnız kısaltır)
-  "/panel/raporlar": "Şubeler",
-  "/panel/raporlar/iscilik": "İşçilik",
-  "/panel/raporlar/kacak": "Kaçak",
+  "/panel/raporlar": E.subeler,
+  "/panel/raporlar/iscilik": E.iscilik,
+  "/panel/raporlar/kacak": E.kacak,
 };
 
 /** Kenar çubuğundaki bir grubun alt sayfaları, aynı sırada ve aynı rollerle */
@@ -551,18 +559,18 @@ function treeTabs(id: string): SectionTab[] {
  */
 export const SECTION_TABS: Record<"giderler" | "stok" | "odeme" | "raporlar", readonly SectionTab[]> = {
   giderler: [
-    { href: "/panel/giderler", label: "Sabit giderler", roles: ["admin"] },
-    { href: "/panel/harcamalar", label: "Aylık harcamalar", roles: ["admin"] },
-    { href: "/panel/personel", label: "Maaşlar", roles: ["admin"] },
-    { href: "/panel/personel/belgeler", label: "Belgeler", roles: ["admin"] },
-    { href: "/panel/personel/avans", label: "Avanslar", roles: ["admin"] },
+    { href: "/panel/giderler", label: E.sabitGiderler, roles: ["admin"] },
+    { href: "/panel/harcamalar", label: E.aylikHarcamalar, roles: ["admin"] },
+    { href: "/panel/personel", label: E.maaslar, roles: ["admin"] },
+    { href: "/panel/personel/belgeler", label: E.belgeler, roles: ["admin"] },
+    { href: "/panel/personel/avans", label: E.avanslar, roles: ["admin"] },
   ],
   stok: treeTabs("stok"),
   // Şubeler · İşçilik · Kaçak · Kayıp önleme (docs/RAPORLAR.md)
   raporlar: treeTabs("raporlar"),
   odeme: [
-    { href: "/panel/hatirlaticilar", label: "Ödemeler", roles: ["admin"] },
-    { href: "/panel/hatirlaticilar/nakit", label: "Nakit planı", roles: ["admin"] },
+    { href: "/panel/hatirlaticilar", label: E.odemeler, roles: ["admin"] },
+    { href: "/panel/hatirlaticilar/nakit", label: E.nakitPlani, roles: ["admin"] },
   ],
 };
 
@@ -679,6 +687,15 @@ export function contextLineOf(pathname: string, role: Role, title: string): stri
   return group === title ? undefined : group;
 }
 
+/** `contextLineOf`, ekranın dilinde: grubun çevrilmiş adı başlıkla aynıysa satır çizilmez */
+export const baglamSatiri =
+  (dil: Dil = "tr") =>
+  (pathname: string, role: Role, title: string): string | undefined => {
+    const satir = contextLineOf(pathname, role, title);
+    const ad = satir && navAdi(satir, dil);
+    return ad === title ? undefined : ad;
+  };
+
 /**
  * Kenar çubuğunun kaydırma kutusunda etkin sayfanın satırı görünmüyorsa kutunun ne kadar kaydırılacağı (artı: aşağı),
  * görünüyorsa 0 (sidebar-nav.tsx). Satır kenara yapışmasın diye `pad` kadar pay kalır; kutudan uzun satırda üst kenar
@@ -752,29 +769,29 @@ export interface BottomNavItem {
 
 export const BOTTOM_NAV: Record<Role, BottomNavItem[]> = {
   admin: [
-    { id: "genel", label: "Genel bakış", icon: LayoutDashboard, href: "/panel" },
-    { id: "bugun", label: "Bugün", icon: ListTodo, href: "/panel/bugun" },
-    { id: "kasa", label: "Kasa", icon: Banknote, href: "/panel/kasa" },
-    { id: "odemeler", label: "Ödemeler", icon: BellRing, href: "/panel/hatirlaticilar", badge: "overdue" },
-    { id: "menu", label: "Tümü", icon: LayoutGrid },
+    { id: "genel", label: E.genelBakis, icon: LayoutDashboard, href: "/panel" },
+    { id: "bugun", label: E.bugun, icon: ListTodo, href: "/panel/bugun" },
+    { id: "kasa", label: E.kasa, icon: Banknote, href: "/panel/kasa" },
+    { id: "odemeler", label: E.odemeler, icon: BellRing, href: "/panel/hatirlaticilar", badge: "overdue" },
+    { id: "menu", label: E.tumu, icon: LayoutGrid },
   ],
   // Günün işleri; Zayi, Sayım ve Hatırlatıcılarım çekmece menüde (Stok grubunda; Zayi ve ay sonu sayımı Bugün'de satır
   // olarak da, Hatırlatıcılarım zilde de), Hesabım profil menüsünde. Siparişler 6 Kas 2026'da Zayi'nin yerine geldi
   // (uygulama siparişleri ve masa çağrıları Karaoke'den kendi ekranına taşındı; satırda açık sayısı)
   staff: [
-    { id: "bugun", label: "Bugün", icon: ListTodo, href: "/panel/bugun" },
-    { id: "siparisler", label: "Siparişler", icon: ShoppingBag, href: "/panel/siparisler", badge: "orders" },
-    { id: "karaoke", label: "Karaoke", icon: MicVocal, href: "/panel/karaoke" },
-    { id: "kasa", label: "Kasa", icon: Banknote, href: "/panel/kasa" },
-    { id: "receteler", label: "Reçeteler", icon: BookOpen, href: "/panel/receteler" },
+    { id: "bugun", label: E.bugun, icon: ListTodo, href: "/panel/bugun" },
+    { id: "siparisler", label: E.siparisler, icon: ShoppingBag, href: "/panel/siparisler", badge: "orders" },
+    { id: "karaoke", label: E.karaoke, icon: MicVocal, href: "/panel/karaoke" },
+    { id: "kasa", label: E.kasa, icon: Banknote, href: "/panel/kasa" },
+    { id: "receteler", label: E.receteler, icon: BookOpen, href: "/panel/receteler" },
   ],
   // Müdür: personelinki gibi günün beş ekranı (çekmece üst çubuktaki düğmeden); Onaylar Karaoke'nin, Zayi Reçeteler'in yerinde
   manager: [
-    { id: "bugun", label: "Bugün", icon: ListTodo, href: "/panel/bugun" },
-    { id: "siparisler", label: "Siparişler", icon: ShoppingBag, href: "/panel/siparisler", badge: "orders" },
-    { id: "onaylar", label: "Onaylar", icon: ClipboardCheck, href: "/panel/onaylar" },
-    { id: "kasa", label: "Kasa", icon: Banknote, href: "/panel/kasa" },
-    { id: "zayi", label: "Zayi", icon: Gift, href: "/panel/zayi" },
+    { id: "bugun", label: E.bugun, icon: ListTodo, href: "/panel/bugun" },
+    { id: "siparisler", label: E.siparisler, icon: ShoppingBag, href: "/panel/siparisler", badge: "orders" },
+    { id: "onaylar", label: E.onaylar, icon: ClipboardCheck, href: "/panel/onaylar" },
+    { id: "kasa", label: E.kasa, icon: Banknote, href: "/panel/kasa" },
+    { id: "zayi", label: E.zayi, icon: Gift, href: "/panel/zayi" },
   ],
   // Muhasebeci 4 Aralık 2026'da kaldırıldı (docs/ROLLER.md): oturumu tanınmaz, menüsü yok
   accountant: [],
@@ -789,19 +806,19 @@ export const BOTTOM_NAV: Record<Role, BottomNavItem[]> = {
  */
 export const BOTTOM_SPARES: Record<Role, BottomNavItem[]> = {
   admin: [
-    { id: "vardiya", label: "Vardiya", icon: CalendarClock, href: "/panel/vardiya" },
-    { id: "kontrol", label: "Kontrol", icon: ListChecks, href: "/panel/kontrol" },
+    { id: "vardiya", label: E.vardiya, icon: CalendarClock, href: "/panel/vardiya" },
+    { id: "kontrol", label: E.kontrol, icon: ListChecks, href: "/panel/kontrol" },
   ],
   staff: [
-    { id: "zayi", label: "Zayi", icon: Gift, href: "/panel/zayi" },
-    { id: "kontrol", label: "Kontrol", icon: ListChecks, href: "/panel/kontrol" },
+    { id: "zayi", label: E.zayi, icon: Gift, href: "/panel/zayi" },
+    { id: "kontrol", label: E.kontrol, icon: ListChecks, href: "/panel/kontrol" },
     // Üçüncü yedek yalnız üç öğesi birden kapalı şubede (perakende, KP-10: Siparişler, Karaoke ve Reçeteler) girer
-    { id: "vardiya", label: "Vardiya", icon: CalendarClock, href: "/panel/vardiya" },
+    { id: "vardiya", label: E.vardiya, icon: CalendarClock, href: "/panel/vardiya" },
   ],
   manager: [
-    { id: "kontrol", label: "Kontrol", icon: ListChecks, href: "/panel/kontrol" },
-    { id: "receteler", label: "Reçeteler", icon: BookOpen, href: "/panel/receteler" },
-    { id: "vardiya", label: "Vardiya", icon: CalendarClock, href: "/panel/vardiya" },
+    { id: "kontrol", label: E.kontrol, icon: ListChecks, href: "/panel/kontrol" },
+    { id: "receteler", label: E.receteler, icon: BookOpen, href: "/panel/receteler" },
+    { id: "vardiya", label: E.vardiya, icon: CalendarClock, href: "/panel/vardiya" },
   ],
   accountant: [],
 };
@@ -817,11 +834,11 @@ export function withSpares(items: readonly BottomNavItem[], spares: readonly Bot
 }
 
 /** Mağazanın Sayım öğesi (KP-48a): perakende şubesinde alt menünün ilk hücresi */
-export const MAGAZA_SAYIM_TAB: BottomNavItem = { id: "magaza-sayim", label: "Sayım", icon: ScanBarcode, href: MAGAZA_SAYIM_YOLU };
+export const MAGAZA_SAYIM_TAB: BottomNavItem = { id: "magaza-sayim", label: E.sayim, icon: ScanBarcode, href: MAGAZA_SAYIM_YOLU };
 /** Mağazanın Mal kabul öğesi (KP-49): personelin ve müdürün alt menüsünde Sayım'ın yanında */
-export const MAGAZA_MAL_KABUL_TAB: BottomNavItem = { id: "magaza-mal-kabul", label: "Mal kabul", icon: PackagePlus, href: MAGAZA_MAL_KABUL_YOLU };
+export const MAGAZA_MAL_KABUL_TAB: BottomNavItem = { id: "magaza-mal-kabul", label: E.malKabul, icon: PackagePlus, href: MAGAZA_MAL_KABUL_YOLU };
 /** Mağazanın Ürün bul öğesi (KP-23): personelin ve müdürün alt menüsünde Sayım'dan sonra (rafta fiyat ve stok sorusu) */
-export const MAGAZA_URUN_BUL_TAB: BottomNavItem = { id: "magaza-urun-bul", label: "Ürün bul", icon: ScanSearch, href: MAGAZA_URUN_BUL_YOLU };
+export const MAGAZA_URUN_BUL_TAB: BottomNavItem = { id: "magaza-urun-bul", label: E.urunBul, icon: ScanSearch, href: MAGAZA_URUN_BUL_YOLU };
 
 /**
  * Komut paletinin mağaza ekranları (KP-49; docs/MAGAZA-STOK.md › Mal kabul ve stok çıkışı ekranları). NAV_GROUPS'ta değil:
@@ -829,17 +846,17 @@ export const MAGAZA_URUN_BUL_TAB: BottomNavItem = { id: "magaza-urun-bul", label
  * kapısıyla ekler (`paletSayfalari`): kapı yalnız tek perakende şubesinde, stok açıkken açık; kafede ve "Tümü"de liste aynı
  */
 export const MAGAZA_PALETI: readonly NavItem[] = [
-  { href: MAGAZA_SAYIM_YOLU, label: "Sayım", icon: ScanBarcode, roles: ["admin", "manager", "staff"], keywords: "mağaza stok sayımı barkod okut say" },
-  { href: MAGAZA_MAL_KABUL_YOLU, label: "Mal kabul", icon: PackagePlus, roles: ["admin", "manager", "staff"], keywords: "mağaza mal kabul gelen ürün ithalat tedarikçi fatura koli barkod okut" },
-  { href: MAGAZA_STOK_CIKISI_YOLU, label: "Stok çıkışı", icon: PackageMinus, roles: ["admin", "manager", "staff"], keywords: "mağaza stok çıkışı hasar kayıp iade numune barkod okut" },
+  { href: MAGAZA_SAYIM_YOLU, label: E.sayim, icon: ScanBarcode, roles: ["admin", "manager", "staff"], keywords: "mağaza stok sayımı barkod okut say" },
+  { href: MAGAZA_MAL_KABUL_YOLU, label: E.malKabul, icon: PackagePlus, roles: ["admin", "manager", "staff"], keywords: "mağaza mal kabul gelen ürün ithalat tedarikçi fatura koli barkod okut" },
+  { href: MAGAZA_STOK_CIKISI_YOLU, label: E.stokCikisi, icon: PackageMinus, roles: ["admin", "manager", "staff"], keywords: "mağaza stok çıkışı hasar kayıp iade numune barkod okut" },
   // Depo transferi ve Depolar: yalnız İç depolar özelliği açıkken (screenFeatureOn › depoEkraniAcik)
-  { href: MAGAZA_DEPO_TRANSFERI_YOLU, label: "Depo transferi", icon: ArrowLeftRight, roles: ["admin", "manager", "staff"], keywords: "mağaza depo transferi aktar taşı arka depo raf" },
+  { href: MAGAZA_DEPO_TRANSFERI_YOLU, label: E.depoTransferi, icon: ArrowLeftRight, roles: ["admin", "manager", "staff"], keywords: "mağaza depo transferi aktar taşı arka depo raf" },
   // Stok özeti (KP-24a): yalnız stok.onay
-  { href: MAGAZA_STOK_YOLU, label: "Stok özeti", icon: Boxes, roles: ["admin", "manager"], keywords: "mağaza stok özeti kalan tükenen eksi bakiye son sayım değer" },
-  { href: MAGAZA_DEPOLAR_YOLU, label: "Depolar", icon: Warehouse, roles: ["admin", "manager"], keywords: "mağaza depolar iç depo arka depo yer arşiv" },
+  { href: MAGAZA_STOK_YOLU, label: E.stokOzeti, icon: Boxes, roles: ["admin", "manager"], keywords: "mağaza stok özeti kalan tükenen eksi bakiye son sayım değer" },
+  { href: MAGAZA_DEPOLAR_YOLU, label: E.depolar, icon: Warehouse, roles: ["admin", "manager"], keywords: "mağaza depolar iç depo arka depo yer arşiv" },
   // Ürünler ve Ürün bul (KP-23)
-  { href: MAGAZA_URUNLER_YOLU, label: "Ürünler", icon: Tags, roles: ["admin", "manager"], keywords: "mağaza katalog ürün fiyat indirim barkod kategori vergi kodu toplu" },
-  { href: MAGAZA_URUN_BUL_YOLU, label: "Ürün bul", icon: ScanSearch, roles: ["admin", "manager", "staff"], keywords: "mağaza ürün bul fiyat stok renk ebat çeşit barkod okut raf" },
+  { href: MAGAZA_URUNLER_YOLU, label: E.urunler, icon: Tags, roles: ["admin", "manager"], keywords: "mağaza katalog ürün fiyat indirim barkod kategori vergi kodu toplu" },
+  { href: MAGAZA_URUN_BUL_YOLU, label: E.urunBul, icon: ScanSearch, roles: ["admin", "manager", "staff"], keywords: "mağaza ürün bul fiyat stok renk ebat çeşit barkod okut raf" },
 ];
 
 /** Komut paletinin ekranları: menü grupları, alt satır ve (kapı açıksa) mağaza ekranları, bu sırayla */
@@ -883,7 +900,7 @@ function magazaninSayimi(role: Role, items: BottomNavItem[], opts: { features?: 
  * alt menünün ortasındaki bu sekmeden açılır. Yöneticide ve müdürde (AS1-6), asistan bu kurulumda açıkken (ASISTAN_KAPALI
  * değil): bottomNavFor.
  */
-export const ASSISTANT_TAB: BottomNavItem = { id: "asistan", label: "Asistan", icon: Sparkles, action: "assistant" };
+export const ASSISTANT_TAB: BottomNavItem = { id: "asistan", label: E.asistan, icon: Sparkles, action: "assistant" };
 
 /**
  * Rolün alt menüsü. Yönetici ve asistan açıkken beş öğe yine beş kalır (390 px'te hücre başına 78 px; altıncı öğe
@@ -945,44 +962,44 @@ export function badgeText(n: number): string | null {
  * (docs/planlar/ux-sade.md §3.6): üst çubuk yalnız kısaltır, başka ad koymaz.
  */
 const SHORT_TITLES: Record<string, string> = {
-  "/panel": "Genel bakış",
-  "/panel/urunler": "Ürünler",
-  "/panel/urunler/site": "Site menüsü",
-  "/panel/urunler/kasada": "Kasada var",
-  "/panel/urunler/fiyatlar": "Fiyatlar",
-  "/panel/giderler": "Sabit giderler",
-  "/panel/personel": "Maaşlar",
-  "/panel/personel/belgeler": "Belgeler",
-  "/panel/personel/avans": "Avanslar",
-  "/panel/harcamalar": "Harcamalar",
-  "/panel/hatirlaticilar": "Ödemeler",
-  "/panel/hatirlaticilar/nakit": "Nakit planı",
-  "/panel/sayim": "Stok sayımı",
+  "/panel": E.genelBakis,
+  "/panel/urunler": E.urunler,
+  "/panel/urunler/site": E.siteMenusu,
+  "/panel/urunler/kasada": E.kasadaVar,
+  "/panel/urunler/fiyatlar": E.fiyatlar,
+  "/panel/giderler": E.sabitGiderler,
+  "/panel/personel": E.maaslar,
+  "/panel/personel/belgeler": E.belgeler,
+  "/panel/personel/avans": E.avanslar,
+  "/panel/harcamalar": E.harcamalar,
+  "/panel/hatirlaticilar": E.odemeler,
+  "/panel/hatirlaticilar/nakit": E.nakitPlani,
+  "/panel/sayim": E.stokSayimi,
   // Mağazanın sayımı (KP-48a), mal kabulü ve stok çıkışı (KP-49)
-  [MAGAZA_SAYIM_YOLU]: "Sayım",
-  [MAGAZA_MAL_KABUL_YOLU]: "Mal kabul",
-  [MAGAZA_STOK_CIKISI_YOLU]: "Stok çıkışı",
-  [MAGAZA_STOK_YOLU]: "Stok özeti",
+  [MAGAZA_SAYIM_YOLU]: E.sayim,
+  [MAGAZA_MAL_KABUL_YOLU]: E.malKabul,
+  [MAGAZA_STOK_CIKISI_YOLU]: E.stokCikisi,
+  [MAGAZA_STOK_YOLU]: E.stokOzeti,
   // İç depolar ve depo transferi
-  [MAGAZA_DEPOLAR_YOLU]: "Depolar",
-  [MAGAZA_DEPO_TRANSFERI_YOLU]: "Depo transferi",
+  [MAGAZA_DEPOLAR_YOLU]: E.depolar,
+  [MAGAZA_DEPO_TRANSFERI_YOLU]: E.depoTransferi,
   // Mağazanın Ürünler ve Ürün bul ekranları (KP-23)
-  [MAGAZA_URUNLER_YOLU]: "Ürünler",
-  [MAGAZA_URUN_BUL_YOLU]: "Ürün bul",
+  [MAGAZA_URUNLER_YOLU]: E.urunler,
+  [MAGAZA_URUN_BUL_YOLU]: E.urunBul,
   // Stok sayımı'nın alt ekranı (yalnız Marina; docs/STOK-TAHMINI.md)
-  "/panel/sayim/tahmini": "Tahmini stok",
-  "/panel/tutarlilik": "Tutarlılık",
-  "/panel/kullanicilar": "Kullanıcılar",
-  "/panel/parasut": "Paraşüt",
-  "/panel/onaylar": "Onaylar",
-  "/panel/kontrol/gecmis": "Kontrol geçmişi",
-  "/panel/kasa/fiyatlar": "Kasadaki fiyatlar",
-  "/panel/kasa/teslim": "Teslim defteri",
-  "/panel/kontrol/duzenle": "Listeleri düzenle",
-  "/panel/karaoke/doluluk": "Doluluk",
-  "/panel/komisyonlar": "Komisyonlar",
+  "/panel/sayim/tahmini": E.tahminiStok,
+  "/panel/tutarlilik": E.tutarlilik,
+  "/panel/kullanicilar": E.kullanicilar,
+  "/panel/parasut": E.parasut,
+  "/panel/onaylar": E.onaylar,
+  "/panel/kontrol/gecmis": E.kontrolGecmisi,
+  "/panel/kasa/fiyatlar": E.kasadakiFiyatlar,
+  "/panel/kasa/teslim": E.teslimDefteri,
+  "/panel/kontrol/duzenle": E.listeleriDuzenle,
+  "/panel/karaoke/doluluk": E.doluluk,
+  "/panel/komisyonlar": E.komisyonlar,
   // Eski adres: menüde yok, asıl yönetici Yönetim konsoluna yönlenir, öteki yönetici tek cümle görür (K-C)
-  "/panel/sube-ekleme": "Şube ekleme",
+  "/panel/sube-ekleme": E.subeEkleme,
 };
 
 /** Üst çubuk başlığı: en uzun eşleşen yol kazanır (/panel/urunler/12 → "Ürünler") */
@@ -997,4 +1014,30 @@ export function mobileTitleFor(pathname: string): string {
     if (hit && (!best || href.length > best.href.length)) best = { href, label };
   }
   return best?.label ?? "L'Affogato";
+}
+
+// ---------------------------------------------------------------- Dil (docs/DIL.md)
+
+/** Türkçe ad → katalogdaki anahtarı (adlar tekil) */
+const ANAHTAR = new Map(Object.entries(navMetin.tr).map(([k, tr]) => [tr as string, k as keyof typeof navMetin.tr]));
+
+/** Ekranın adı kişinin dilinde (`NAV_TREE`'nin, sekmelerin, telefon başlığının adı); tanınmayan ad olduğu gibi */
+export const navAdi = (ad: string, dil: Dil): string => {
+  const k = dil === "en" ? ANAHTAR.get(ad) : undefined;
+  return k ? navMetin.en[k] : ad;
+};
+
+/** Ağaç ya da liste kişinin dilinde; Türkçede dizinin kendisi */
+export function navDilde<T extends { label: string; children?: { label: string }[] }>(liste: T[], dil: Dil): T[] {
+  if (dil === "tr") return liste;
+  return liste.map((n) => ({ ...n, label: navAdi(n.label, dil), ...(n.children ? { children: n.children.map((c) => ({ ...c, label: navAdi(c.label, dil) })) } : {}) }));
+}
+
+/** Paletin sayfaları: ad ve sözcükler kişinin dilinde, ötekininkiler `ote`'de (iki dilli ekip ikisini de yazar) */
+export function paletDilde(sayfalar: readonly NavItem[], dil: Dil): NavItem[] {
+  return sayfalar.map((s) => {
+    const k = ANAHTAR.get(s.label);
+    const en = { ad: navAdi(s.label, "en"), arama: k && NAV_ARAMA_EN[k] };
+    return dil === "en" ? { ...s, label: en.ad, keywords: en.arama, ote: [s.label, s.keywords].filter(Boolean).join(" ") } : { ...s, ote: [en.ad, en.arama].filter(Boolean).join(" ") };
+  });
 }

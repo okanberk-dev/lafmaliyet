@@ -8,6 +8,8 @@ import { generatePassword, type AccessInfo } from "@/app/panel/kullanicilar/acce
 import { AccessSheet } from "@/app/panel/kullanicilar/access-sheet";
 import { PasswordField } from "@/app/panel/kullanicilar/password-field";
 import { STEP_UP_CLOSING, stepUpText } from "@/app/panel/kullanicilar/step-up-text";
+import { DilAlani } from "@/components/dil/dil-alani";
+import { DIL_ADI, dilMetin } from "@/components/dil/dil-metin";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -16,6 +18,7 @@ import { Notice } from "@/components/ui/notice";
 import { useWizard, WizardPanel, type WizardStep } from "@/components/ui/wizard";
 import { KapsamAlani } from "@/components/yonetici-kapsami/kapsam-alani";
 import { ROLES } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 import { izinliAdim, yoneticiTaslakHatalari, type YoneticiHatalari, type YoneticiTaslagi } from "@/lib/konsol-sihirbazlari";
 import { isStepUpError } from "@/lib/step-up";
 import { BOS_KAPSAM_TASLAGI, kapsamSecimiAdi, taslakSecimi, yalnizSubeleri, type KapsamTaslagi, type KutukSatiri } from "@/lib/yonetici-kapsami";
@@ -44,6 +47,8 @@ export interface YoneticiAdayi {
   role: "manager" | "staff";
   active: boolean;
   branchId: string | null;
+  /** Kendi dil seçimi; seçmediyse null */
+  locale: Dil | null;
 }
 
 const ADIMLAR: readonly WizardStep[] = [
@@ -56,6 +61,7 @@ const ADIMLAR: readonly WizardStep[] = [
 export function YoneticiEkleSihirbazi({
   adaylar,
   kapsamSubeleri,
+  ingilizceSubeler = [],
   subeAdi,
   emailConfigured,
   ikiAdimZorunlu,
@@ -66,6 +72,8 @@ export function YoneticiEkleSihirbazi({
   adaylar: YoneticiAdayi[];
   /** "Gördüğü şubeler" seçiminin şubeleri (silinmemiş hepsi) */
   kapsamSubeleri: KutukSatiri[];
+  /** Dili İngilizce şubeler: yalnız onları görecek yöneticinin dil alanı "Varsayılan"ın ne olacağını yazar */
+  ingilizceSubeler?: readonly string[];
   subeAdi: Record<string, string>;
   emailConfigured: boolean;
   /** Yönetici rolünde iki adımlı doğrulama ayarla zorunlu mu (yalnız bilgi) */
@@ -79,6 +87,7 @@ export function YoneticiEkleSihirbazi({
   const [t, setT] = useState<YoneticiTaslagi>(() => ({ kaynak: "yeni", ad: "", eposta: "", giris: "parola", parola: generatePassword() }));
   const [kapsamT, setKapsamT] = useState<KapsamTaslagi>(BOS_KAPSAM_TASLAGI);
   const { secim: kapsam } = taslakSecimi(kapsamT, kapsamSubeleri);
+  const [dilSecimi, setDilSecimi] = useState<{ aday: number | null; dil: Dil | null } | null>(null);
   const [soru, setSoru] = useState(false);
   const [giris, setGiris] = useState<AccessInfo | null>(null);
   const [bitti, setBitti] = useState<string | null>(null);
@@ -86,6 +95,9 @@ export function YoneticiEkleSihirbazi({
 
   const eposta = t.eposta.trim().toLowerCase();
   const aday = t.kaynak === "var" ? (adaylar.find((a) => a.email.toLowerCase() === eposta) ?? null) : null;
+  /** Dil alanı var olan hesabın kendi diliyle başlar; seçim yalnız yapıldığı kişinindir (aday değişince geçmez) */
+  const kayitliDil = aday?.locale ?? null;
+  const dil = dilSecimi && dilSecimi.aday === (aday?.id ?? null) ? dilSecimi.dil : kayitliDil;
   const hatalar = (adim: "kisi" | "giris") => yoneticiTaslakHatalari(adim, t, { adayVar: aday !== null, adayPasif: aday?.active === false });
   const kisiH = hatalar("kisi");
   const girisH = hatalar("giris");
@@ -108,13 +120,13 @@ export function YoneticiEkleSihirbazi({
     let r: { ok: true } | { ok: false; error: string };
     if (t.kaynak === "var" && aday) {
       const seen = { name: aday.name, email: aday.email, role: aday.role, active: aday.active, branchId: aday.branchId };
-      const girdi = { id: aday.id, name: aday.name, email: aday.email, role: "admin" as const, active: aday.active, branchId: null, kapsam, seen };
+      const girdi = { id: aday.id, name: aday.name, email: aday.email, role: "admin" as const, active: aday.active, branchId: null, kapsam, seen, ...(dil === kayitliDil ? {} : { locale: dil }) };
       r = await saveAction(girdi, { password });
     } else {
       const payload =
         t.giris === "parola"
-          ? ({ mode: "password", name: t.ad.trim(), email: eposta, role: "admin", active: true, password: t.parola, branchId: null, kapsam } as const)
-          : ({ mode: "invite", name: t.ad.trim(), email: eposta, role: "admin", active: true, branchId: null, kapsam } as const);
+          ? ({ mode: "password", name: t.ad.trim(), email: eposta, role: "admin", active: true, password: t.parola, branchId: null, kapsam, ...(dil ? { locale: dil } : {}) } as const)
+          : ({ mode: "invite", name: t.ad.trim(), email: eposta, role: "admin", active: true, branchId: null, kapsam, ...(dil ? { locale: dil } : {}) } as const);
       const c = await createAction(payload, { password });
       if (c.ok) setGiris(t.giris === "parola" ? { ...c.data, password: t.parola, reason: "new" } : { ...c.data, reason: "new" });
       r = c;
@@ -137,6 +149,7 @@ export function YoneticiEkleSihirbazi({
     ? "İki adımlı doğrulama: bu panelde yöneticiler için açık; ilk girişte kurması istenir."
     : "İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar.";
 
+  const ingilizceKapsam = kapsam?.tur === "secili" && kapsam.subeler.length > 0 && kapsam.subeler.every((id) => ingilizceSubeler.includes(id));
   const kapsamAdi = kapsam ? kapsamSecimiAdi(kapsam, kapsamSubeleri) : "Seçilmedi";
   const gorecegi = kapsam?.tur === "secili" ? `${yalnizSubeleri(kapsam, kapsamSubeleri)} görür; gördüğü şubelerde` : "bütün şubelerde";
   const soruMetni =
@@ -255,6 +268,7 @@ export function YoneticiEkleSihirbazi({
             ]}
           />
           <KapsamAlani deger={kapsamT} subeler={kapsamSubeleri} onDegis={setKapsamT} />
+          <DilAlani deger={dil} onDegis={(v) => setDilSecimi({ aday: aday?.id ?? null, dil: v })} not={`${dilMetin.tr.konsolNot}${ingilizceKapsam ? ` ${dilMetin.tr.konsolIngilizce}` : ""}`} />
           <p className="text-[13px] text-ink-mute">
             Tek şubeye bağlı müdür ya da personel mi açacaksınız?{" "}
             <a href={kullanicilarAdresi} className="font-medium text-ink underline underline-offset-2">
@@ -295,6 +309,7 @@ export function YoneticiEkleSihirbazi({
               ["Hesap", t.kaynak === "var" && aday ? `Var olan hesap (${ROLES[aday.role]}${aday.active ? "" : ", pasif"})` : "Yeni hesap"],
               ["Rol", "Yönetici"],
               ["Gördüğü şubeler", kapsamAdi],
+              ["Dil", dil ? DIL_ADI[dil] : dilMetin.tr.varsayilanKisa],
               ["Giriş", t.kaynak === "var" ? "Bugünkü parolasıyla" : t.giris === "parola" ? "Sizin belirlediğiniz parolayla" : "Davet bağlantısıyla"],
             ]}
           />

@@ -14,6 +14,7 @@ import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { type CurrentUser, requireUser } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { istekDili, magazaDili } from "@/server/dil";
 import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 
 import { buildFaq } from "../faq-build";
@@ -146,8 +147,9 @@ async function StaffShopHelp({ me, sube, sinirli }: { me: CurrentUser; sube: Bra
   const kasaSorulari = magazaKasaSorulari(sube, kasaAcik);
   const mudurKarti = rol !== "staff" && kasaAcik("/panel/kasa");
   const acik = magazadaAcik(rol, sube, kisi);
+  const [dil, menuDili] = await Promise.all([magazaDili(sube), istekDili()]);
   return (
-    <MagazaYardim rol={rol} sube={sube} kisi={kisi} ekGruplar={buildFaq(kasaSorulari, staffPathText)}>
+    <MagazaYardim rol={rol} sube={sube} kisi={kisi} dil={dil} menuDili={menuDili} ekGruplar={buildFaq(kasaSorulari, staffPathText)}>
       {mudurKarti ? (
         <Card>
           <CardHeader icon={<BriefcaseBusiness />} title={sinirli ? "Müdür ne yapar?" : "Müdür olarak"} description="Personelin ekranlarına ek olarak şubede yapılanlar." />

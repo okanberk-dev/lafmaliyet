@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { WRONG_PASSWORD } from "@/lib/step-up";
 import { logActivity } from "@/server/actions/log";
 import { getDb, schema as s } from "@/server/db";
+import { iletiCevir } from "@/server/dil";
 
 import type { CurrentUser } from "./dal";
 import type { OturumYenile } from "./iki-adim";
@@ -32,10 +33,10 @@ export async function parolayiDegistir(me: CurrentUser, formData: FormData, rota
   const next = String(formData.get("next") ?? "");
   const repeat = String(formData.get("repeat") ?? "");
   const problem = passwordProblem(next, me.email);
-  if (problem) return { error: problem };
-  if (next !== repeat) return { error: "Yeni parolalar aynı değil" };
+  if (problem) return iletiCevir({ error: problem });
+  if (next !== repeat) return iletiCevir({ error: "Yeni parolalar aynı değil" });
   const c = await confirmPassword(me, current, where);
-  if (!c.ok) return { error: c.error === WRONG_PASSWORD ? "Mevcut parola hatalı" : c.error };
+  if (!c.ok) return iletiCevir({ error: c.error === WRONG_PASSWORD ? "Mevcut parola hatalı" : c.error });
   await getDb().update(s.users).set({ passwordHash: await hashPassword(next) }).where(eq(s.users.id, me.id));
   // Bekleyen sıfırlama / davet bağlantıları eski parolayla birlikte geçersiz olur
   await expireUserTokens(me.id);

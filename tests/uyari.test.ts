@@ -5,8 +5,6 @@
 // Çalıştırma: npx tsx --test tests/uyari.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { alertTone } from "../src/app/panel/alert-tone";
@@ -14,9 +12,9 @@ import { overdueNotice } from "../src/app/panel/dashboard-tasks";
 import { foldPlan, TONE_ICON, TONE_LABEL, TONE_TILE } from "../src/components/ui/notice";
 import { money } from "../src/lib/format";
 import { soundRow } from "../src/lib/live-poll";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const ROOT = process.cwd();
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 
 // ---------------------------------------------------------------- foldPlan
 

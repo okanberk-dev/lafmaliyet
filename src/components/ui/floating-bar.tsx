@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,6 +15,7 @@ import { cn } from "@/lib/utils";
  * --floating-bar-h): telefonda iki satıra sarılan çubuk da son satırları örtmez.
  */
 export function FloatingBar({ open, children, className }: { open: boolean; children: ReactNode; className?: string }) {
+  const m = useKitMetni();
   const reduce = useReducedMotion();
   const region = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -43,7 +45,7 @@ export function FloatingBar({ open, children, className }: { open: boolean; chil
           <div
             ref={region}
             role="region"
-            aria-label="Kaydetme çubuğu"
+            aria-label={m.kaydetCubugu}
             className={cn(
               "pointer-events-auto flex w-full max-w-2xl flex-wrap items-center gap-3 rounded-card bg-surface px-4 py-3 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong",
               className,

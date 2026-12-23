@@ -10,6 +10,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
+import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 
 import { SAYIM_SUTUN_ADLARI, type DosyaBelgesi, type SatirDurumu, type SayimDosyaHataKodu, type SayimDosyaSorunKodu, type SayimDosyaSorunu, type SayimSutunu } from "./sayim-dosya";
@@ -388,6 +389,8 @@ const EN: SayimDosyaMetinleri = {
   },
 };
 
+export const sayimDosyaMetin = katalog<SayimDosyaMetinleri>("sayım dosyası", { tr: TR, en: EN });
+
 /** Mal kabulün cümleleri: sayımınkinden yalnız ayrılanlar */
 interface MalKabulFarklari {
   sorun: Partial<SayimDosyaMetinleri["sorun"]>;
@@ -486,12 +489,11 @@ const malKabulMetni = (t: SayimDosyaMetinleri, f: MalKabulFarklari): SayimDosyaM
   sorun: { ...t.sorun, ...f.sorun },
   ekran: { ...t.ekran, ...f.ekran, hata: { ...t.ekran.hata, ...f.ekran.hata } },
 });
-const MAL_KABUL = { tr: malKabulMetni(TR, TR_MAL_KABUL), en: malKabulMetni(EN, EN_MAL_KABUL) };
+export const malKabulDosyaMetin = katalog<SayimDosyaMetinleri>("mal kabul dosyası", { tr: malKabulMetni(TR, TR_MAL_KABUL), en: malKabulMetni(EN, EN_MAL_KABUL) });
 
-/** Şubenin dilindeki metinler (varsayılan sayımınki); tanınmayan dil Türkçe */
+/** Dilin metinleri (varsayılan sayımınki); tanınmayan dil Türkçe */
 export function sayimDosyaMetinleri(dil: SubeDili | string | null | undefined, belge: DosyaBelgesi = "sayim"): SayimDosyaMetinleri {
-  if (belge === "mal_kabul") return dil === "en" ? MAL_KABUL.en : MAL_KABUL.tr;
-  return dil === "en" ? EN : TR;
+  return belge === "mal_kabul" ? malKabulDosyaMetin(dil) : sayimDosyaMetin(dil);
 }
 
 /** Dilin sayı biçimi ("en-GB" / "tr-TR") */

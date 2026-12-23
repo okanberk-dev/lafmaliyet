@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 
+import { kilitIletisi } from "@/lib/auth-metin";
 import { KILIT_KADEMELERI_DK, KILIT_SERI_SAAT, kalanSureMetni, kilitDakikasi, kilitSuresiMetni } from "@/lib/giris-kilidi";
 import { logActivity } from "@/server/actions/log";
 import { getDb, schema as s } from "@/server/db";
@@ -67,7 +68,8 @@ export const knownDeviceId = (user: { id: number; sessionVersion: number }, devi
 
 /** Kilidin sözü: bir saate kadar dakika, kademeli kilitte (asıl yönetici) saat */
 export function lockedMessage(until: Date) {
-  return `Çok fazla hatalı deneme. ${kalanSureMetni(until)} sonra yeniden deneyin.`;
+  const kalan = kalanSureMetni(until);
+  return kilitIletisi(`Çok fazla hatalı deneme. ${kalan} sonra yeniden deneyin.`, kalan);
 }
 
 /**

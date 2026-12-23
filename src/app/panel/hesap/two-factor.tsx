@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { hesapMetin } from "@/app/panel/hesap/hesap-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -14,12 +16,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
-import { ADMIN_2FA_DISABLE_NOTE, twoFactorCardNote } from "@/lib/admin-security";
+import { authMetin } from "@/lib/auth-metin";
 import { isSetupEnded } from "@/lib/two-factor-setup";
 import { beginTotpSetup, cancelTotpSetup, confirmTotpSetup, disableTotp, regenerateRecoveryCodes } from "@/server/actions/auth";
 import { konsolIkiAdimBaslat, konsolIkiAdimKapat, konsolIkiAdimOnayla, konsolIkiAdimVazgec, konsolKurtarmaKodlari } from "@/server/actions/yonetim-hesap";
 
-import { sessionsNote } from "./session-note";
+import { oturumNotuOf } from "./session-note";
 
 type Setup = { qr: string; secret: string; uri: string };
 
@@ -30,7 +32,7 @@ type Setup = { qr: string; secret: string; uri: string };
  */
 
 /** Kapatmada kod alanının hatası mı (parola alanının değil) */
-const kodHatasi = (e: string) => /kod/i.test(e) && !/parola/i.test(e);
+const kodHatasi = (e: string) => /kod|code/i.test(e) && !/parola|password/i.test(e);
 
 /**
  * İki adımlı doğrulama (isteğe bağlı; ADMIN_2FA_REQUIRED=1 iken yönetici, müdürde zorunlu, `required`:
@@ -56,6 +58,11 @@ export function TwoFactorCard({
   konsol?: boolean;
   oturumNotu?: string;
 }) {
+  const m = useMetin(hesapMetin);
+  const a = useMetin(authMetin).ikiAdim;
+  const sessionsNote = oturumNotuOf(useDil());
+  const twoFactorCardNote = (zorunlu: boolean) => (zorunlu ? a.buHesaptaZorunlu : a.istegeBagli);
+  const ADMIN_2FA_DISABLE_NOTE = a.kapatmaNotu;
   const router = useRouter();
   const [setup, setSetup] = useState<Setup | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
@@ -63,23 +70,23 @@ export function TwoFactorCard({
   const [kapatmaKodu, setKapatmaKodu] = useState("");
   const [kapatmaHatasi, setKapatmaHatasi] = useState<string | null>(null);
   // Açmak ve kapatmak oturum sürümünü artırır: pencereler bunu önceden söyler (konsolda kendi sözü)
-  const acilmaNotu = oturumNotu ?? sessionsNote(claude, "Açılınca");
+  const acilmaNotu = oturumNotu ?? sessionsNote(claude, "Açılınca"); // dil-sabit: cümlenin adı (session-note.ts)
   const kapanmaNotu = oturumNotu ?? sessionsNote(claude);
 
   return (
     <>
       <CardHeader
         icon={<ShieldCheck />}
-        title="İki adımlı doğrulama"
-        description={`${twoFactorCardNote(required)}. Açıkken girişte parolanın ardından telefonunuzdaki doğrulama uygulamasının 6 haneli kodu istenir.`}
+        title={m.ikiAdim.baslik}
+        description={m.ikiAdim.aciklama(twoFactorCardNote(required))}
         meta={
           enabled ? (
             <Badge dot tone="green">
-              Açık · {recoveryLeft} kurtarma kodu kaldı
+              {m.ikiAdim.acikKod(recoveryLeft)}
             </Badge>
           ) : (
             <Badge dot tone="gray">
-              Kapalı
+              {m.ikiAdim.kapali}
             </Badge>
           )
         }
@@ -88,14 +95,14 @@ export function TwoFactorCard({
         {enabled ? (
           <>
             {recoveryLeft <= 2 ? (
-              <Notice tone="warn" size="sm" risk="veri" live="polite" title="Kurtarma kodunuz azaldı: yenilerini oluşturun" text="Güvenli bir yere kaydedin." />
+              <Notice tone="warn" size="sm" risk="veri" live="polite" title={m.ikiAdim.azaldi} text={m.ikiAdim.azaldiNot} />
             ) : null}
             <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
               <Button variant="secondary" onClick={() => setAskPassword("regenerate")}>
-                <KeyRound size={16} /> Yeni kurtarma kodları
+                <KeyRound size={16} /> {m.ikiAdim.yeniKodlar}
               </Button>
               <Button variant="ghost" onClick={() => setAskPassword("disable")}>
-                <ShieldOff size={16} /> Kapat
+                <ShieldOff size={16} /> {m.ikiAdim.kapat}
               </Button>
             </div>
           </>
@@ -103,17 +110,17 @@ export function TwoFactorCard({
           <>
             <ol className="space-y-1.5 text-sm text-ink-soft">
               <li className="flex gap-2">
-                <span className="tabular font-semibold text-ink">1.</span> Telefona Google Authenticator, Microsoft Authenticator ya da 1Password kurun.
+                <span className="tabular font-semibold text-ink">1.</span> {m.ikiAdim.adim1}
               </li>
               <li className="flex gap-2">
-                <span className="tabular font-semibold text-ink">2.</span> Ekrandaki QR kodu uygulamayla okutun.
+                <span className="tabular font-semibold text-ink">2.</span> {m.ikiAdim.adim2}
               </li>
               <li className="flex gap-2">
-                <span className="tabular font-semibold text-ink">3.</span> Uygulamadaki kodu girin, kurtarma kodlarını saklayın.
+                <span className="tabular font-semibold text-ink">3.</span> {m.ikiAdim.adim3}
               </li>
             </ol>
             <Button variant="dark" onClick={() => setAskPassword("enable")} className="w-full sm:w-auto">
-              <Smartphone size={16} /> İki adımlı doğrulamayı aç
+              <Smartphone size={16} /> {m.ikiAdim.ac}
             </Button>
           </>
         )}
@@ -134,9 +141,9 @@ export function TwoFactorCard({
       ) : null}
       {askPassword === "enable" ? (
         <ConfirmPasswordDialog
-          title="İki adımlı doğrulamayı aç"
-          description={`Onaylamak için parolanızı girin; ardından QR kodu gösterilir. ${acilmaNotu}`}
-          confirmLabel="Devam"
+          title={m.ikiAdim.ac}
+          description={m.ikiAdim.acOnay(acilmaNotu)}
+          confirmLabel={m.devam}
           onClose={() => setAskPassword(null)}
           onConfirm={async (password) => {
             const res = konsol ? await konsolIkiAdimBaslat(password) : await beginTotpSetup(password);
@@ -148,12 +155,12 @@ export function TwoFactorCard({
         />
       ) : askPassword === "disable" ? (
         <ConfirmPasswordDialog
-          title="İki adımlı doğrulama kapatılsın mı?"
-          description={required ? `${ADMIN_2FA_DISABLE_NOTE} ${kapanmaNotu}` : `Girişte yalnızca parola istenir. ${kapanmaNotu}`}
-          confirmLabel="Kapat"
+          title={m.ikiAdim.kapatSoru}
+          description={required ? `${ADMIN_2FA_DISABLE_NOTE} ${kapanmaNotu}` : m.ikiAdim.kapatNot(kapanmaNotu)}
+          confirmLabel={m.ikiAdim.kapat}
           danger
           after={
-            <Field label="Uygulamadaki kod ya da kurtarma kodu" htmlFor="totp-off-code" error={kapatmaHatasi}>
+            <Field label={m.ikiAdim.kapatKodu} htmlFor="totp-off-code" error={kapatmaHatasi}>
               <Input
                 id="totp-off-code"
                 autoComplete="one-time-code"
@@ -174,7 +181,7 @@ export function TwoFactorCard({
           onConfirm={async (password) => {
             setKapatmaHatasi(null);
             if (!kapatmaKodu.trim()) {
-              setKapatmaHatasi("Kodu girin");
+              setKapatmaHatasi(m.ikiAdim.koduGirin);
               return null;
             }
             const res = konsol ? await konsolIkiAdimKapat(password, kapatmaKodu) : await disableTotp(password, kapatmaKodu);
@@ -183,7 +190,7 @@ export function TwoFactorCard({
               setKapatmaHatasi(res.error);
               return null;
             }
-            toast.success("İki adımlı doğrulama kapatıldı");
+            toast.success(m.ikiAdim.kapatildi);
             setAskPassword(null);
             setKapatmaKodu("");
             // Zorunluyken (yönetici) yenileme kurulum ekranına götürür
@@ -193,14 +200,14 @@ export function TwoFactorCard({
         />
       ) : askPassword === "regenerate" ? (
         <ConfirmPasswordDialog
-          title="Yeni kurtarma kodları"
-          description="Eski kodların hepsi geçersiz olur. Onaylamak için parolanızı girin."
-          confirmLabel="Oluştur"
+          title={m.ikiAdim.yeniKodlar}
+          description={m.ikiAdim.yeniKodNot}
+          confirmLabel={m.ikiAdim.olustur}
           onClose={() => setAskPassword(null)}
           onConfirm={async (password) => {
             const res = konsol ? await konsolKurtarmaKodlari(password) : await regenerateRecoveryCodes(password);
             if (!res.ok) return res.error;
-            toast.success("Yeni kurtarma kodları oluşturuldu");
+            toast.success(m.ikiAdim.yeniKodOldu);
             setAskPassword(null);
             setCodes(res.data.codes);
             router.refresh();
@@ -218,6 +225,7 @@ export function TwoFactorCard({
  * durdurulan kurulumda pencere kapanır, kurulum parolayla yeniden başlar (src/lib/two-factor-setup.ts).
  */
 function SetupDialog({ setup, note, konsol, onClose, onDone }: { setup: Setup; note: string; konsol: boolean; onClose: () => void; onDone: (codes: string[]) => void }) {
+  const m = useMetin(hesapMetin);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useActionTransition();
@@ -238,7 +246,7 @@ function SetupDialog({ setup, note, konsol, onClose, onDone }: { setup: Setup; n
         toast.error(res.error);
         return onClose();
       }
-      toast.success("İki adımlı doğrulama açıldı");
+      toast.success(m.ikiAdim.acildi);
       onDone(res.data.codes);
     });
   }
@@ -247,15 +255,15 @@ function SetupDialog({ setup, note, konsol, onClose, onDone }: { setup: Setup; n
     <Dialog
       open
       onClose={cancel}
-      title="İki adımlı doğrulamayı aç"
-      description={`QR kodu doğrulama uygulamasıyla okutun, ardından uygulamadaki 6 haneli kodu girin. ${note}`}
+      title={m.ikiAdim.ac}
+      description={m.ikiAdim.qrNot(note)}
       footer={
         <>
           <Button variant="ghost" onClick={cancel}>
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button type="submit" form="totp-setup" disabled={pending || code.replace(/\s/g, "").length !== 6}>
-            {pending ? "Doğrulanıyor…" : "Doğrula ve aç"}
+            {pending ? m.ikiAdim.dogrulaniyor : m.ikiAdim.dogrulaAc}
           </Button>
         </>
       }
@@ -263,16 +271,16 @@ function SetupDialog({ setup, note, konsol, onClose, onDone }: { setup: Setup; n
       <form id="totp-setup" onSubmit={submit} className="space-y-4 pb-2">
         <div className="flex flex-col items-center gap-3 rounded-card bg-panel p-4 sm:flex-row sm:items-start">
           {/* eslint-disable-next-line @next/next/no-img-element -- sunucuda üretilen data: URL */}
-          <img src={setup.qr} alt="Doğrulama uygulaması için QR kod" width={168} height={168} className="size-42 shrink-0 rounded-2xl bg-white p-1.5" />
+          <img src={setup.qr} alt={m.ikiAdim.qrAd} width={168} height={168} className="size-42 shrink-0 rounded-2xl bg-white p-1.5" />
           <div className="min-w-0 space-y-2 text-sm">
-            <p className="text-ink-soft">QR okutamıyorsanız uygulamada &ldquo;anahtarı elle gir&rdquo;i seçip bu anahtarı yazın:</p>
-            <CopyField value={setup.secret} label="Anahtar" />
+            <p className="text-ink-soft">{m.ikiAdim.elle}</p>
+            <CopyField value={setup.secret} label={m.ikiAdim.anahtar} />
             <a href={setup.uri} className="inline-flex min-h-11 items-center text-[13px] font-medium text-ink underline-offset-2 hover:underline sm:hidden">
-              Bu telefondaki uygulamada aç
+              {m.ikiAdim.buTelefon}
             </a>
           </div>
         </div>
-        <Field label="Uygulamadaki kod" htmlFor="totp-code" error={error}>
+        <Field label={m.ikiAdim.uygulamadakiKod} htmlFor="totp-code" error={error}>
           {/* Telefonda kendiliğinden odaklanmaz: klavye QR'ı, anahtarı ve "uygulamada aç" bağlantısını örtmesin (kod
               doğrulama uygulamasından dönünce yazılır); geniş ekranda pencere açılınca bu alana odaklanılır */}
           <Input
@@ -302,8 +310,8 @@ function SetupDialog({ setup, note, konsol, onClose, onDone }: { setup: Setup; n
 export function RecoveryCodesDialog({
   codes,
   onClose,
-  title = "Kurtarma kodlarınız",
-  description = "Telefonunuz yanınızda değilken girişte bu kodlardan birini kullanabilirsiniz. Her kod bir kez çalışır ve bir daha gösterilmez.",
+  title: verilenBaslik,
+  description: verilenAciklama,
   text: givenText,
   filename = "laffogato-kurtarma-kodlari.txt",
   printable = false,
@@ -318,7 +326,11 @@ export function RecoveryCodesDialog({
   /** Yazdır düğmesi (yalnız kodları içeren ayrı bir baskı) */
   printable?: boolean;
 }) {
-  const text = givenText ?? `L'Affogato Panel kurtarma kodları\n(her kod bir kez kullanılır)\n\n${codes.join("\n")}\n`;
+  const m = useMetin(hesapMetin);
+  const dil = useDil();
+  const title = verilenBaslik ?? m.kodlar.baslik;
+  const description = verilenAciklama ?? m.kodlar.aciklama;
+  const text = givenText ?? m.kodlar.dosya(codes.join("\n"));
   const [saved, setSaved] = useState(false);
   const [askClose, setAskClose] = useState(false);
   const requestClose = () => (saved ? onClose() : setAskClose(true));
@@ -336,7 +348,7 @@ export function RecoveryCodesDialog({
     const frame = Object.assign(document.createElement("iframe"), { title, ariaHidden: "true" });
     frame.style.cssText = "position:fixed;width:0;height:0;border:0;opacity:0";
     const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    frame.srcdoc = `<!doctype html><html lang="tr"><meta charset="utf-8"><title>${title.replace(/</g, "&lt;")}</title><pre style="font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap">${esc}</pre></html>`;
+    frame.srcdoc = `<!doctype html><html lang="${dil}"><meta charset="utf-8"><title>${title.replace(/</g, "&lt;")}</title><pre style="font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap">${esc}</pre></html>`;
     frame.onload = () => {
       frame.contentWindow?.print();
       setTimeout(() => frame.remove(), 1000);
@@ -354,7 +366,7 @@ export function RecoveryCodesDialog({
         description={description}
         footer={
           <Button onClick={requestClose} variant={saved ? "primary" : "secondary"}>
-            {saved ? "Kaydettim, kapat" : "Kapat"}
+            {saved ? m.kodlar.kaydettim : m.ikiAdim.kapat}
           </Button>
         }
       >
@@ -368,12 +380,12 @@ export function RecoveryCodesDialog({
           </ul>
           <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
             <Button variant="secondary" onClick={download}>
-              <Download size={16} /> İndir (.txt)
+              <Download size={16} /> {m.kodlar.indir}
             </Button>
-            <CopyButton value={codes.join("\n")} label="Kopyala" onCopied={() => setSaved(true)} />
+            <CopyButton value={codes.join("\n")} label={m.kopyala} onCopied={() => setSaved(true)} />
             {printable ? (
               <Button variant="secondary" onClick={print}>
-                <Printer size={16} /> Yazdır
+                <Printer size={16} /> {m.kodlar.yazdir}
               </Button>
             ) : null}
           </div>
@@ -388,15 +400,16 @@ export function RecoveryCodesDialog({
           setAskClose(false);
           onClose();
         }}
-        title="Kodlar kaydedilmedi"
-        description="Kurtarma kodları bir daha gösterilmez. Kapatırsanız yeni kodları ancak parolanızla yeniden oluşturabilirsiniz."
-        confirmLabel="Yine de kapat"
+        title={m.kodlar.kaydedilmedi}
+        description={m.kodlar.kaydedilmediNot}
+        confirmLabel={m.kodlar.yineKapat}
       />
     </>
   );
 }
 
 function CopyButton({ value, label, onCopied }: { value: string; label: string; onCopied?: () => void }) {
+  const m = useMetin(hesapMetin);
   const [done, setDone] = useState(false);
   return (
     <Button
@@ -408,16 +421,17 @@ function CopyButton({ value, label, onCopied }: { value: string; label: string; 
           onCopied?.();
           setTimeout(() => setDone(false), 1600);
         } catch {
-          toast.error("Kopyalanamadı; elle seçip kopyalayın");
+          toast.error(m.kopyalanamadi);
         }
       }}
     >
-      {done ? <Check size={16} /> : <Copy size={16} />} {done ? "Kopyalandı" : label}
+      {done ? <Check size={16} /> : <Copy size={16} />} {done ? m.kopyalandi : label}
     </Button>
   );
 }
 
 function CopyField({ value, label }: { value: string; label: string }) {
+  const m = useMetin(hesapMetin);
   const [done, setDone] = useState(false);
   return (
     <div className="flex items-center gap-1 rounded-xl bg-surface py-1 pr-1 pl-3 ring-1 ring-line ring-inset">
@@ -432,11 +446,11 @@ function CopyField({ value, label }: { value: string; label: string }) {
             setDone(true);
             setTimeout(() => setDone(false), 1600);
           } catch {
-            toast.error("Kopyalanamadı; elle seçip kopyalayın");
+            toast.error(m.kopyalanamadi);
           }
         }}
         className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-mute hover:bg-ink/[0.05] hover:text-ink pointer-coarse:size-11"
-        aria-label={done ? "Kopyalandı" : `${label} kopyala`}
+        aria-label={done ? m.kopyalandi : m.kopyalaAd(label)}
       >
         {done ? <Check size={15} /> : <Copy size={15} />}
       </button>

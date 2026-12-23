@@ -180,6 +180,7 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
     "islem:harcama_ekle",
     "dosya:/api/export",
     "dosya:/api/muhasebe/yabanci-aylik",
+    "dosya:/api/magaza/etiket",
     "bildirim:src/server/actions/cash-report.ts",
   ]);
   for (const k of ["arac:vardiya", "arac:ara", "arac:stok_tahmini", "islem:vardiya_hucre_yaz", "arac:panel_rehberi"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "parasiz", k);

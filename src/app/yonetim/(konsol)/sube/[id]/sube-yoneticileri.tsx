@@ -29,6 +29,9 @@ import {
   type KapsamSecimi,
 } from "@/lib/yonetici-kapsami";
 import { setUserActive } from "@/server/actions/settings";
+import { DilAlani } from "@/components/dil/dil-alani";
+import { dilMetin } from "@/components/dil/dil-metin";
+import type { Dil } from "@/lib/dil";
 import { subeyeYoneticiDavetEt, subeyiYoneticiyeEkle, yoneticiyiSubedenCikar, yoneticiyiSubeyleSinirla } from "@/server/actions/yonetici-kapsami";
 import type { SubeYoneticileri } from "@/server/yonetici-hesaplari";
 
@@ -44,7 +47,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TAP = "h-11 pointer-coarse:h-11";
 
 type Soru =
-  | { tur: "davet"; name: string; email: string }
+  | { tur: "davet"; name: string; email: string; dil: Dil | null }
   | { tur: "ekle"; u: UserRow }
   | { tur: "cikar"; u: UserRow }
   /** Son şube: çıkarmak yerine erişimi kapatmak */
@@ -54,7 +57,7 @@ type Soru =
 const secimi = (u: UserRow): KapsamSecimi => kapsamSecimiOf(u.kapsam ?? { tur: "tum" });
 const izi = (u: UserRow) => kapsamParmakIzi(secimi(u));
 
-export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: string; active: boolean }; v: SubeYoneticileri }) {
+export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: string; active: boolean; ingilizce?: boolean }; v: SubeYoneticileri }) {
   const [davet, setDavet] = useState(false);
   const [varOlan, setVarOlan] = useState(false);
   const [soru, setSoru] = useState<Soru | null>(null);
@@ -94,7 +97,7 @@ export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: str
     let r: { ok: true } | { ok: false; error: string };
     let tamam: string;
     if (q.tur === "davet") {
-      const c = await subeyeYoneticiDavetEt(sube.id, { name: q.name, email: q.email }, confirm);
+      const c = await subeyeYoneticiDavetEt(sube.id, { name: q.name, email: q.email, ...(q.dil ? { locale: q.dil } : {}) }, confirm);
       if (c.ok) setGiris({ ...c.data, reason: "new" });
       r = c;
       tamam = `${q.name} yalnız bu şubeyle eklendi`;
@@ -196,7 +199,7 @@ export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: str
           </ul>
         </div>
       ) : null}
-      {davet ? <DavetPenceresi sube={sube.name} onClose={() => setDavet(false)} onGonder={(name, email) => setSoru({ tur: "davet", name, email })} /> : null}
+      {davet ? <DavetPenceresi sube={sube} onClose={() => setDavet(false)} onGonder={(name, email, dil) => setSoru({ tur: "davet", name, email, dil })} /> : null}
       {varOlan ? <VarOlanPenceresi adaylar={v.eklenebilir} onClose={() => setVarOlan(false)} onSec={(u) => setSoru({ tur: "ekle", u })} /> : null}
       {giris ? <AccessSheet info={giris} emailConfigured={v.emailConfigured} onClose={() => setGiris(null)} /> : null}
       {soru && istek ? (
@@ -214,7 +217,8 @@ export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: str
 }
 
 /** Yönetici ekle: ad ve giriş e-postası; hesap davetle açılır ve baştan yalnız bu şubeyle sınırlıdır */
-function DavetPenceresi({ sube, onClose, onGonder }: { sube: string; onClose: () => void; onGonder: (name: string, email: string) => void }) {
+function DavetPenceresi({ sube, onClose, onGonder }: { sube: { name: string; ingilizce?: boolean }; onClose: () => void; onGonder: (name: string, email: string, dil: Dil | null) => void }) {
+  const [dil, setDil] = useState<Dil | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [hata, setHata] = useState<{ name?: string; email?: string }>({});
@@ -224,14 +228,14 @@ function DavetPenceresi({ sube, onClose, onGonder }: { sube: string; onClose: ()
     if (!name.trim()) h.name = "Adı yazın";
     if (!EMAIL_RE.test(email.trim())) h.email = "Geçerli bir e-posta girin";
     setHata(h);
-    if (!h.name && !h.email) onGonder(name.trim(), email.trim().toLowerCase());
+    if (!h.name && !h.email) onGonder(name.trim(), email.trim().toLowerCase(), dil);
   }
   return (
     <Dialog
       open
       onClose={onClose}
       title="Bu şubeye yönetici ekle"
-      description={`Yeni yönetici yalnız ${sube} şubesini görür. Parolasını davet bağlantısıyla kendisi kurar.`}
+      description={`Yeni yönetici yalnız ${sube.name} şubesini görür. Parolasını davet bağlantısıyla kendisi kurar.`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} className="max-sm:h-11">
@@ -250,6 +254,7 @@ function DavetPenceresi({ sube, onClose, onGonder }: { sube: string; onClose: ()
         <Field label="Giriş e-postası" htmlFor="sy-eposta" error={hata.email} hint={hata.email ? undefined : "Kişi Asil yönetim paneline bu adresle girer."}>
           <Input id="sy-eposta" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" className={TAP} />
         </Field>
+        <DilAlani deger={dil} onDegis={setDil} not={`${dilMetin.tr.konsolNot}${sube.ingilizce ? ` ${dilMetin.tr.konsolIngilizce}` : ""}`} />
         <p className="rounded-card bg-panel px-3.5 py-3 text-[13px] leading-5 text-ink-soft">Tek kullanımlık bağlantı oluşur (72 saat); bağlantıyı sonraki ekrandan iletirsiniz.</p>
       </form>
     </Dialog>

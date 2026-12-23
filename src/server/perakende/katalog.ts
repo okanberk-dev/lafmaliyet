@@ -450,6 +450,8 @@ export async function urunGetir(kisi: KatalogKisisi, subeId: string, id: number,
  */
 export interface RevSecenegi {
   beklenenRev?: number | null;
+  /** İşlem geçmişinde değişen alanın yanına yazılan not: elle yazılan barkodla mağaza içi kod ayrılsın ("barkod, mağaza içi kod") */
+  gecmisNotu?: string;
 }
 
 function revDegisti(rev: number, beklenen: number | null | undefined): boolean {
@@ -457,7 +459,9 @@ function revDegisti(rev: number, beklenen: number | null | undefined): boolean {
 }
 
 /** Barkodun ve stok kodunun tekillik cümleleri (denk biçimle çakışmada öbür ürünün saklanan barkodu da yazılır) */
-const barkodCakisti = (ad: string, denk?: string) => `Bu barkod bu şubede başka bir üründe: ${denk ? `${ad} (${denk})` : ad}`;
+/** Barkod çakışmasının cümlesinin başı (mağaza içi kod veren iş çakışmayı bununla tanır) */
+export const BARKOD_CAKISTI = "Bu barkod bu şubede başka bir üründe";
+const barkodCakisti = (ad: string, denk?: string) => `${BARKOD_CAKISTI}: ${denk ? `${ad} (${denk})` : ad}`;
 const skuCakisti = (ad: string) => `Bu stok kodu (SKU) bu şubede başka bir üründe: ${ad}`;
 
 /**
@@ -719,7 +723,7 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
       }
       const obur = Object.keys(degisen).filter((k) => k !== "fiyat" && k !== "listeFiyati");
       if (obur.length) {
-        await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü güncellendi", `${etiket}: ${obur.map((k) => alanAdiMetni(k, guncel.country)).join(", ")}`);
+        await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü güncellendi", `${etiket}: ${[...obur.map((k) => alanAdiMetni(k, guncel.country)), ...(secenek.gecmisNotu ? [secenek.gecmisNotu] : [])].join(", ")}`);
         await urunGecmisineYaz(tx, kisi, sube.id, r.id, "guncellendi", { alanlar: obur });
       }
       await touchBranchMenu(tx, [sube.id]);
@@ -1066,7 +1070,8 @@ async function topluIslemOku(db: Exec, islem: unknown, sube: KatalogSubesi): Pro
  * Seçimin satırları (şubenin; en çok 5.000). Süzgecin tamamında yalnız bir sözcüğün içinde geçen eşleşmeler (`sozcukIci`)
  * başta: aranan ürün olmayabilirler, önizlemenin ilk satırlarında görünsünler
  */
-async function secimSatirlari(db: Exec, sube: AramaSubesi, secim: TopluSecim): Promise<{ satir: Satir; sozcukIci: boolean }[]> {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export async function secimSatirlari(db: Exec, sube: AramaSubesi, secim: TopluSecim): Promise<{ satir: Satir; sozcukIci: boolean }[]> {
   const t = s.perakendeUrunler;
   if (secim && typeof secim === "object" && "ids" in secim) {
     const ids = Array.isArray(secim.ids) ? [...new Set(secim.ids.filter(kimlikGecerli))] : [];

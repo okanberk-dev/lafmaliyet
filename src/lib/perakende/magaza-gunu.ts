@@ -8,7 +8,7 @@
  * Saf: veritabanına ve Next'e bağlı değil. Veri src/server/perakende/stok-belgesi.ts › magazaGunu.
  */
 
-import type { SubeDili } from "../sube-tipi";
+import { katalog } from "../dil/katalog";
 import { MAGAZA_MAL_KABUL_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU } from "./magaza-ekranlari";
 
 /** Mağazanın süren işleri (veri katmanının yanıtı) */
@@ -49,7 +49,7 @@ export interface MagazaGunuMetinleri {
 const sayiTr = (n: number) => n.toLocaleString("tr-TR");
 const sayiEn = (n: number) => n.toLocaleString("en-GB");
 
-export const MAGAZA_GUNU_METINLERI: Readonly<Record<SubeDili, MagazaGunuMetinleri>> = {
+export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza günü", {
   tr: {
     baslik: "Bugün mağazada",
     sayimDugmesi: "Sayım",
@@ -70,7 +70,7 @@ export const MAGAZA_GUNU_METINLERI: Readonly<Record<SubeDili, MagazaGunuMetinler
     bos: "No count in progress and no drafts",
     onemli: "Important",
   },
-};
+});
 
 export function magazaGunuMetinleri(dil: string | null | undefined): MagazaGunuMetinleri {
   return MAGAZA_GUNU_METINLERI[dil === "en" ? "en" : "tr"];

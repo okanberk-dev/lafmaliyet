@@ -6,15 +6,17 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
+import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { magazaUrunuArsivle } from "@/server/actions/magaza-urun";
 
+import { useHataMetni } from "./hata-metni";
 import { Uyari } from "./sayim-bitir";
 import { eslesmeyiBirak } from "./urun-eslesmesi";
 
 /** Arşivle ya da arşivden al, onay penceresiyle (KP-23): ürünün açıldığı sürümle; arada değiştiyse yeniden yüklenir */
 export function UrunArsivDugmesi({ subeId, id, rev, arsivde, dil }: { subeId: string; id: number; rev: number; arsivde: boolean; dil: SubeDili }) {
+  const hataMetni = useHataMetni();
   const m = urunMetinleri(dil);
   const router = useRouter();
   const [acik, setAcik] = useState(false);

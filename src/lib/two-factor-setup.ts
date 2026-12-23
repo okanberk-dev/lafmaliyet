@@ -6,6 +6,8 @@
  * sunucu eylemi (src/server/actions/auth.ts) ve kurulum penceresi aynı metinleri kullanır.
  */
 
+import { authMetin } from "./auth-metin";
+
 /** Bir bekleyen anahtarla en fazla bu kadar hatalı onay kodu */
 export const SETUP_MAX = 5;
 /** Yarım kalan kurulumun anahtarı bu süreden sonra onaylanamaz (QR'ı okutup kodu girmek için bol) */
@@ -16,7 +18,8 @@ export const SETUP_STOPPED = `Kod ${SETUP_MAX} kez tutmadı; güvenlik için kur
 
 /** Bu hata kurulumu bitirdi: pencere kapanır, kurulum parolayla yeniden başlar */
 export function isSetupEnded(message: string): boolean {
-  return message === SETUP_EXPIRED || message === SETUP_STOPPED;
+  const { sureDoldu, durduruldu } = authMetin.en.ikiAdim;
+  return [SETUP_EXPIRED, SETUP_STOPPED, sureDoldu, durduruldu].includes(message);
 }
 
 /** Bekleyen anahtarın şifrelenmeden önceki biçimi: "kurulum:<başlangıç ms>:<anahtar>" */

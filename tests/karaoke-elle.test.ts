@@ -6,8 +6,6 @@
 // Çalıştırma: npx tsx --test tests/karaoke-elle.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { karaokeToday } from "../src/app/panel/bugun/logic";
@@ -46,8 +44,9 @@ import {
   type KaraokeSessionDTO,
 } from "../src/lib/karaoke/session";
 import { parseSiteResponse, readDeskFlags, sessionChannel } from "../src/lib/karaoke/site";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+const read = turkceKaynak;
 const at = (iso: string) => Date.parse(iso);
 
 /** Sitenin GET satırı (saatler UTC; İstanbul = UTC+3) */

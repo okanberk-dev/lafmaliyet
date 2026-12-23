@@ -4,6 +4,8 @@ import { BRANCH_PARAM } from "@/lib/branches";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ekranTipteAcik, type SubeDili, type SubeTipi } from "@/lib/sube-tipi";
 
+import { ozellikKapaliMetin } from "./ozellik-kapali-metin";
+
 /**
  * Seçili şubede kullanılmayan özelliğin ekranı (şube özellikleri, src/lib/branch-features.ts; docs/SUBE.md › Şube
  * özellikleri): "Karaoke bu şubede kullanılmıyor" ve özelliğin açık olduğu şubeler. Şubesine kilitli olmayan kişi
@@ -41,16 +43,11 @@ export function FeatureOff({
   dil?: SubeDili;
 }) {
   const acik = on.filter((b) => ekranTipteAcik(path, b) && ekranParadaAcik(path, b.currency, b));
+  const m = ozellikKapaliMetin(dil);
   const names = acik.map((b) => b.name).join(", ");
   const description = acik.length
-    ? dil === "en"
-      ? `Open in ${names}.${locked ? "" : ` Choose ${acik.length > 1 ? "one of those branches" : "that branch"} to see it here.`}`
-      : `${names} ${acik.length > 1 ? "şubelerinde" : "şubesinde"} açık.${locked ? "" : " O şubeyi seçince burada görünür."}`
-    : emptyText
-      ? emptyText
-      : admin
-        ? "Hiçbir şubede açık değil. Şubeler › Şube ayarları › Özellikler'den açılır."
-        : "Hiçbir şubede açık değil.";
+    ? m.acikSubeler(names, acik.length, locked)
+    : (emptyText ?? (admin ? m.hicbiriYonetici : m.hicbiri));
   const action =
     !locked && acik.length ? (
       <>
@@ -62,7 +59,7 @@ export function FeatureOff({
       </>
     ) : !acik.length && admin && !emptyText ? (
       <ButtonLink href="/panel/subeler" variant="secondary" className="min-h-11">
-        Şubeler
+        {m.subeler}
       </ButtonLink>
     ) : undefined;
   return <EmptyState title={title} description={description} action={action} />;

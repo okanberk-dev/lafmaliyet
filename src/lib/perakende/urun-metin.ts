@@ -11,6 +11,7 @@
  */
 
 import { paraBicimi } from "../format";
+import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 import { KAPSAM_METINLERI } from "../yonetici-kapsami";
 
@@ -670,11 +671,11 @@ const EN: UrunMetinleri = {
   degisti: "The product changed while you were editing: reload",
 };
 
-const METINLER: Readonly<Record<SubeDili, UrunMetinleri>> = { tr: TR, en: EN };
+export const urunMetin = katalog<UrunMetinleri>("mağaza ürünleri", { tr: TR, en: EN });
 
 /** Dilin metinleri; tanınmayan dil Türkçe */
 export function urunMetinleri(dil: string | null | undefined): UrunMetinleri {
-  return dil === "en" ? METINLER.en : METINLER.tr;
+  return urunMetin(dil);
 }
 
 /**
@@ -757,6 +758,13 @@ const CEVIRI: Readonly<Record<string, string>> = {
   "Vergi dairesi (KRA) alanları yalnız Kenya mağazasında kullanılır": "The tax authority (KRA) fields are used only in a Kenya store",
   "Sınıflandırma kodu yalnız Kenya mağazasında kullanılır": "The classification code is used only in a Kenya store",
   "Şube bulunamadı": "Branch not found",
+  // Etiket (src/server/perakende/etiket.ts)
+  "Bu mağazada etiket basma kapalı: şubenin özelliklerinden açılır": "Label printing is off in this store: turn it on in the branch features",
+  "Etiketi basılacak ürün yok": "There is no product to print a label for",
+  "Mağaza içi kod kalmadı": "There are no in-store codes left",
+  "Etiket isteği geçersiz": "The label request is not valid",
+  "Oturum kapandı: yeniden giriş yapın": "You were signed out: sign in again",
+  "PDF hazırlanamadı; biraz sonra yeniden deneyin": "Couldn't prepare the PDF: try again in a moment",
   // Şubelerle sınırlı yönetici kendi şubeleri dışındaki mağazada
   [KAPSAM_METINLERI.tr.KAYIT]: KAPSAM_METINLERI.en.KAYIT,
   [KAPSAM_METINLERI.tr.YAZIM]: KAPSAM_METINLERI.en.YAZIM,
@@ -810,6 +818,8 @@ const CEVIRI: Readonly<Record<string, string>> = {
 const KALIPLAR: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   [/^Bu barkod bu şubede başka bir üründe(?:: (.+))?$/, (m) => `This barcode is already on another product in this store${m[1] ? `: ${m[1]}` : ""}`],
   [/^Bu stok kodu \(SKU\) bu şubede başka bir üründe(?:: (.+))?$/, (m) => `This SKU is already on another product in this store${m[1] ? `: ${m[1]}` : ""}`],
+  [/^Bir dosyada en çok [\d.]+ etiket olur/, () => "One file holds at most 5,000 labels: choose fewer products or copies"],
+  [/^Bir seferde en çok (\d+) ürüne kod verilir$/, (m) => `At most ${m[1]} products are given a code at a time`],
   [/^Toplu işlem en çok [\d.]+ ürüne uygulanır/, () => "A bulk change covers at most 5,000 products: narrow the filter"],
   [/^Bu katalog (.+) şubesinin; hesabınız (.+) şubesinde$/, (m) => `This catalogue belongs to ${m[1]}; your account is at ${m[2]}`],
   [/^Fiyat tam (\w+) olmalı/, (m) => `The price must be a whole ${m[1]} amount (no cents in this currency)`],
@@ -831,12 +841,25 @@ const KALIPLAR: readonly [RegExp, (m: RegExpExecArray) => string][] = [
 
 /** Veri katmanının ret cümlesi şubenin dilinde: Türkçede olduğu gibi; İngilizcede bilinen cümle çevrilir, bilinmeyen genel cümle */
 export function hataMetni(metin: string, dil: SubeDili | string | null | undefined): string {
-  if (dil !== "en") return metin;
+  return dil === "en" ? (cevrilen(metin) ?? EN.hataGenel) : metin;
+}
+
+function cevrilen(metin: string): string | null {
   const tam = CEVIRI[metin];
   if (tam) return tam;
   for (const [k, f] of KALIPLAR) {
     const m = k.exec(metin);
     if (m) return f(m);
   }
-  return EN.hataGenel;
+  return null;
+}
+
+/**
+ * Eylemin ret cümlesi mağaza ekranında: eylem cümleyi isteğin dilinde döndürür (docs/DIL.md › Hatalar), ekran şubenin
+ * dilinde olabilir. İki dil ayrıysa (dil seçmemiş kişi, İngilizce mağaza) `hataMetni`; ikisi de İngilizceyse cümle çoğunlukla
+ * İngilizce gelmiştir, henüz anahtarsız Türkçe cümle yine çevrilir
+ */
+export function hataGoster(metin: string, magazaDil: SubeDili | string | null | undefined, istekDil: string): string {
+  if (magazaDil !== "en" || istekDil !== "en") return hataMetni(metin, magazaDil);
+  return cevrilen(metin) ?? (/[çğıöşüÇĞİÖŞÜ]/.test(metin) ? EN.hataGenel : metin);
 }

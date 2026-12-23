@@ -3,6 +3,7 @@ import "server-only";
 import { ArrowLeftRight, Warehouse } from "lucide-react";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { FisAcFormu } from "@/components/magaza/fis-ac-formu";
 import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
@@ -52,27 +53,31 @@ async function Icerik({ tur }: { tur: FisTuru }) {
     const kasaEski = !depoSeviyede(kasa.seviye);
     const fm = fisMetinleri(k.dil);
     return (
-      <div lang={k.dil}>
-        {baslik}
-        <EmptyState
-          icon={kasaEski ? <ArrowLeftRight size={22} aria-hidden="true" /> : <Warehouse size={22} aria-hidden="true" />}
-          title={tm.baslik}
-          description={<span data-transfer-kapali={kasaEski ? "kasa_eski" : "depo_yok"}>{kasaEski ? icDepoMetinleri(k.dil).hata.kasa_eski : fm.depoYok}</span>}
-          action={
-            !kasaEski && can(k.me.role, "stok.onay") ? (
-              <ButtonLink href={MAGAZA_DEPOLAR_YOLU} variant="secondary" size="lg">
-                {fm.depolaraGit}
-              </ButtonLink>
-            ) : undefined
-          }
-        />
-      </div>
+      <DilKoku dil={k.dil}>
+        <div lang={k.dil}>
+          {baslik}
+          <EmptyState
+            icon={kasaEski ? <ArrowLeftRight size={22} aria-hidden="true" /> : <Warehouse size={22} aria-hidden="true" />}
+            title={tm.baslik}
+            description={<span data-transfer-kapali={kasaEski ? "kasa_eski" : "depo_yok"}>{kasaEski ? icDepoMetinleri(k.dil).hata.kasa_eski : fm.depoYok}</span>}
+            action={
+              !kasaEski && can(k.me.role, "stok.onay") ? (
+                <ButtonLink href={MAGAZA_DEPOLAR_YOLU} variant="secondary" size="lg">
+                  {fm.depolaraGit}
+                </ButtonLink>
+              ) : undefined
+            }
+          />
+        </div>
+      </DilKoku>
     );
   }
   return (
-    <div lang={k.dil}>
-      {baslik}
-      <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} />
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil}>
+        {baslik}
+        <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} />
+      </div>
+    </DilKoku>
   );
 }

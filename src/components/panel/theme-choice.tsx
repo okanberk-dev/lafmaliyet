@@ -3,6 +3,9 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useRef, useSyncExternalStore, type KeyboardEvent } from "react";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
+import { temaAdi, temaMetin } from "@/lib/tema-metin";
 import { readThemePref, saveThemePref, THEME_EVENT, THEME_KEY, THEME_OPTIONS, type ThemePref } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +36,8 @@ export function useThemePref(): ThemePref | null {
  * saklanır. Her seçenek 44 px yüksek (dokunma hedefi). Profil menüsünün içinde `inMenu`: seçenekler menuitemradio,
  * Tab ile gezilir; dışarıda radiogroup, ok tuşlarıyla.
  */
-export function ThemeChoice({ inMenu, className, label = "Görünüm" }: { inMenu?: boolean; className?: string; label?: string }) {
+export function ThemeChoice({ inMenu, className, label }: { inMenu?: boolean; className?: string; label?: string }) {
+  const m = useMetin(temaMetin);
   const pref = useThemePref();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = THEME_OPTIONS.findIndex((o) => o.value === pref);
@@ -51,7 +55,7 @@ export function ThemeChoice({ inMenu, className, label = "Görünüm" }: { inMen
   return (
     <div
       role={inMenu ? "group" : "radiogroup"}
-      aria-label={label}
+      aria-label={label ?? m.gorunum}
       onKeyDown={onKeyDown}
       className={cn("grid grid-cols-3 gap-1 rounded-xl bg-panel p-1 dark:bg-surface", className)}
     >
@@ -77,7 +81,7 @@ export function ThemeChoice({ inMenu, className, label = "Görünüm" }: { inMen
             )}
           >
             <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span className="truncate">{o.label}</span>
+            <span className="truncate">{temaAdi(o.value, m)}</span>
           </button>
         );
       })}
@@ -86,7 +90,8 @@ export function ThemeChoice({ inMenu, className, label = "Görünüm" }: { inMen
 }
 
 /** Seçimin kısa adı (Ayarlar'da kapalı satırın özeti) */
-export function themePrefLabel(pref: ThemePref | null): string {
+export function themePrefLabel(pref: ThemePref | null, dil?: Dil): string {
   if (pref === null) return "";
-  return pref === "sistem" ? "Sistem (cihazın ayarı)" : pref === "acik" ? "Açık" : "Koyu";
+  const m = temaMetin(dil);
+  return pref === "sistem" ? m.sistem : pref === "acik" ? m.acik : m.koyu;
 }

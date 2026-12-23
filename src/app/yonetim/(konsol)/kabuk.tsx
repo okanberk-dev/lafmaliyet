@@ -4,6 +4,12 @@ import { ChevronDown, Monitor, Moon, Sun } from "lucide-react";
 import { useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import { AsilAvatar } from "@/components/brand";
+import { dilMetin } from "@/components/dil/dil-metin";
+import { useMetin } from "@/components/dil/dil-saglayici";
+import { HesapDili } from "@/components/dil/dil-secimi";
+import type { Dil } from "@/lib/dil";
+import { temaAdi, temaMetin } from "@/lib/tema-metin";
+import { konsolMetin } from "@/lib/yonetim-metin";
 import { Dialog } from "@/components/ui/dialog";
 import { readThemePref, saveThemePref, THEME_EVENT, THEME_KEY, THEME_OPTIONS, type ThemePref } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -40,6 +46,7 @@ function useGorunum(): ThemePref | null {
  * okuyucuda ve ipucunda); menüde adlarıyla
  */
 export function GorunumSecimi({ kisa, className }: { kisa?: boolean; className?: string }) {
+  const m = useMetin(temaMetin);
   const secim = useGorunum();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const simdiki = THEME_OPTIONS.findIndex((o) => o.value === secim);
@@ -54,7 +61,7 @@ export function GorunumSecimi({ kisa, className }: { kisa?: boolean; className?:
   };
 
   return (
-    <div role="radiogroup" aria-label="Görünüm" onKeyDown={tus} className={cn("inline-grid grid-cols-3 gap-0.5 rounded-full bg-sunken p-0.5", className)}>
+    <div role="radiogroup" aria-label={m.gorunum} onKeyDown={tus} className={cn("inline-grid grid-cols-3 gap-0.5 rounded-full bg-sunken p-0.5", className)}>
       {THEME_OPTIONS.map((o, i) => {
         const Simge = SIMGE[o.value];
         const acik = secim === o.value;
@@ -67,8 +74,8 @@ export function GorunumSecimi({ kisa, className }: { kisa?: boolean; className?:
             type="button"
             role="radio"
             aria-checked={acik}
-            aria-label={kisa ? o.label : undefined}
-            title={kisa ? o.label : undefined}
+            aria-label={kisa ? temaAdi(o.value, m) : undefined}
+            title={kisa ? temaAdi(o.value, m) : undefined}
             tabIndex={acik || (simdiki < 0 && i === 0) ? 0 : -1}
             onClick={() => saveThemePref(o.value)}
             className={cn(
@@ -78,7 +85,7 @@ export function GorunumSecimi({ kisa, className }: { kisa?: boolean; className?:
             )}
           >
             <Simge className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            {kisa ? null : <span>{o.label}</span>}
+            {kisa ? null : <span>{temaAdi(o.value, m)}</span>}
           </button>
         );
       })}
@@ -87,10 +94,13 @@ export function GorunumSecimi({ kisa, className }: { kisa?: boolean; className?:
 }
 
 /**
- * Dar ekranda (1024 px altı) kişi menüsü: adın baş harfleri; açılınca ad, e-posta, görünüm, panel bağlantısı ve Çıkış
+ * Dar ekranda (1024 px altı) kişi menüsü: adın baş harfleri; açılınca ad, e-posta, görünüm, dil, panel bağlantısı ve Çıkış
  * (telefonda alttan açılan pencere)
  */
-export function KisiMenusu({ ad, email, children }: { ad: string; email: string; children: ReactNode }) {
+export function KisiMenusu({ ad, email, dil, children }: { ad: string; email: string; dil: Dil | null; children: ReactNode }) {
+  const m = useMetin(konsolMetin);
+  const tema = useMetin(temaMetin);
+  const dilM = useMetin(dilMetin);
   const [acik, setAcik] = useState(false);
   return (
     <>
@@ -99,7 +109,7 @@ export function KisiMenusu({ ad, email, children }: { ad: string; email: string;
         onClick={() => setAcik(true)}
         aria-haspopup="dialog"
         aria-expanded={acik}
-        aria-label={`${ad}: hesap ve görünüm`}
+        aria-label={m.hesapVeGorunum(ad)}
         className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full py-1 pr-2 pl-1 text-ink-mute transition-colors hover:bg-sunken hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
       >
         <AsilAvatar name={ad} />
@@ -108,8 +118,12 @@ export function KisiMenusu({ ad, email, children }: { ad: string; email: string;
       <Dialog open={acik} onClose={() => setAcik(false)} title={ad} description={email} size="sm">
         <div className="space-y-5">
           <div>
-            <p className="mb-2 text-[13px] font-medium text-ink-mute">Görünüm</p>
+            <p className="mb-2 text-[13px] font-medium text-ink-mute">{tema.gorunum}</p>
             <GorunumSecimi className="w-full" />
+          </div>
+          <div>
+            <p className="mb-2 text-[13px] font-medium text-ink-mute">{dilM.dil}</p>
+            <HesapDili deger={dil} konsol className="flex w-full" />
           </div>
           <div className="flex flex-col gap-2">{children}</div>
         </div>

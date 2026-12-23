@@ -3,9 +3,11 @@
 import { Check, CircleCheck, Copy, Download, Loader2, LogOut, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { girisMetin } from "@/app/giris/giris-metin";
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { forgetDeviceOnSignOut } from "@/components/panel/live/push-client";
 import { actionErrorText, useActionTransition } from "@/components/ui/action-error";
-import { ADMIN_2FA_REQUIRED_TEXT } from "@/lib/admin-security";
+import { authMetin } from "@/lib/auth-metin";
 import { forgetAssistantData } from "@/lib/assistant/history";
 import { isSetupEnded } from "@/lib/two-factor-setup";
 import { beginTotpSetup, cancelTotpSetup, confirmTotpSetup, logoutAction } from "@/server/actions/auth";
@@ -32,6 +34,8 @@ function safeStore(kind: "localStorage" | "sessionStorage"): Storage | null {
  * atarsa (bağlantı koptu, panel güncellendi) kart hata ekranına düşmez, neden kartın kendi hata satırında görünür.
  */
 export function TwoFactorSetup({ userId, email, enabled, next }: { userId: number; email: string; enabled: boolean; next: string }) {
+  const m = useMetin(girisMetin);
+  const ADMIN_2FA_REQUIRED_TEXT = useMetin(authMetin).ikiAdim.zorunlu;
   const [step, setStep] = useState<Step>({ at: "start" });
   const [error, setError] = useState<string | null>(null);
   const [pending, startAction] = useActionTransition();
@@ -104,12 +108,12 @@ export function TwoFactorSetup({ userId, email, enabled, next }: { userId: numbe
       disabled={leaving}
       className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 self-start text-[15px] font-semibold text-black/70 hover:text-black disabled:cursor-default disabled:opacity-60"
     >
-      <LogOut className="size-4" aria-hidden /> Çıkış yap
+      <LogOut className="size-4" aria-hidden /> {m.kurulum.cikis}
     </button>
   );
 
   if (step.at === "codes") {
-    const text = `L'Affogato Panel kurtarma kodları\n(her kod bir kez kullanılır)\n\n${step.codes.join("\n")}\n`;
+    const text = m.kurulum.kodDosyasi(step.codes.join("\n"));
     const download = () => {
       const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
       const a = Object.assign(document.createElement("a"), { href: url, download: "laffogato-kurtarma-kodlari.txt" });
@@ -124,12 +128,12 @@ export function TwoFactorSetup({ userId, email, enabled, next }: { userId: numbe
         setSaved(true);
         setTimeout(() => setCopied(false), 1600);
       } catch {
-        setError("Kopyalanamadı; kodları elle seçip kopyalayın ya da indirin.");
+        setError(m.kurulum.kopyalanamadi);
       }
     };
     return (
       <div className={authCard}>
-        <AuthHeading title="Kurtarma kodlarınız" subtitle="İki adımlı doğrulama açıldı. Telefonunuz yanınızda değilken girişte bu kodlardan birini kullanırsınız; her kod bir kez çalışır ve bir daha gösterilmez." />
+        <AuthHeading title={m.kurulum.kodlariniz} subtitle={m.kurulum.kodlarNot} />
         <div className="flex flex-col gap-5">
           <ul className="grid grid-cols-2 gap-2 rounded-xl bg-black/[0.04] p-3 font-mono text-sm tracking-wide text-black/90">
             {step.codes.map((c) => (
@@ -140,20 +144,20 @@ export function TwoFactorSetup({ userId, email, enabled, next }: { userId: numbe
           </ul>
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             <button type="button" onClick={download} className={`inline-flex min-h-11 items-center gap-1.5 text-[15px] ${authLink}`}>
-              <Download className="size-4" aria-hidden /> İndir (.txt)
+              <Download className="size-4" aria-hidden /> {m.kurulum.indir}
             </button>
             <button type="button" onClick={copy} className={`inline-flex min-h-11 items-center gap-1.5 text-[15px] ${authLink}`}>
-              {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />} {copied ? "Kopyalandı" : "Kopyala"}
+              {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />} {copied ? m.kurulum.kopyalandi : m.kurulum.kopyala}
             </button>
           </div>
           <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[15px] leading-6 text-black/80">
             <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="mt-1 size-5 shrink-0 accent-[#f04e14]" />
-            <span>Kodları güvenli bir yere kaydettim.</span>
+            <span>{m.kurulum.kaydettim}</span>
           </label>
           {error ? <AuthError>{error}</AuthError> : null}
           {/* Tam sayfa geçiş: panel yenilenen oturum çereziyle baştan yüklenir */}
           <button type="button" disabled={!saved} onClick={() => window.location.assign(next)} className={`${authButton} w-full`}>
-            Panele geç
+            {m.kurulum.paneleGec}
           </button>
         </div>
       </div>
@@ -163,14 +167,14 @@ export function TwoFactorSetup({ userId, email, enabled, next }: { userId: numbe
   if (enabled) {
     return (
       <div className={authCard}>
-        <AuthHeading title="İki adımlı doğrulama açık" subtitle={email} />
+        <AuthHeading title={m.kurulum.acik} subtitle={email} />
         <div className="flex flex-col gap-5">
           <p className="flex items-start gap-2.5 text-[15px] leading-6 text-black/70">
             <CircleCheck className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
-            <span>Hesabınız iki adımlı doğrulamayla korunuyor. Kurtarma kodlarını Hesabım › İki adımlı doğrulama&apos;dan yenileyebilirsiniz.</span>
+            <span>{m.kurulum.acikNot}</span>
           </p>
           <button type="button" onClick={() => window.location.assign(next)} className={`${authButton} w-full`}>
-            Panele geç
+            {m.kurulum.paneleGec}
           </button>
         </div>
       </div>
@@ -181,21 +185,21 @@ export function TwoFactorSetup({ userId, email, enabled, next }: { userId: numbe
     const { setup } = step;
     return (
       <div className={authCard}>
-        <AuthHeading title="QR kodu okutun" subtitle="Doğrulama uygulamasıyla (Google Authenticator, Microsoft Authenticator, 1Password) okutun, ardından uygulamadaki 6 haneli kodu girin." />
+        <AuthHeading title={m.kurulum.qrOkut} subtitle={m.kurulum.qrNot} />
         <form onSubmit={confirm} className="flex flex-col gap-5">
           <div className="flex flex-col items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- sunucuda üretilen data: URL */}
-            <img src={setup.qr} alt="Doğrulama uygulaması için QR kod" width={184} height={184} className="size-46 rounded-xl border border-black/10 bg-white p-1.5" />
+            <img src={setup.qr} alt={m.kurulum.qrAd} width={184} height={184} className="size-46 rounded-xl border border-black/10 bg-white p-1.5" />
             <p className="text-center text-sm leading-6 text-black/60">
-              QR okutamıyorsanız uygulamada &ldquo;anahtarı elle gir&rdquo;i seçin:
+              {m.kurulum.elle}
               <code className="mt-1 block font-mono text-[13px] break-all text-black/90 select-all">{setup.secret}</code>
             </p>
             <a href={setup.uri} className={`inline-flex min-h-11 items-center text-[15px] sm:hidden ${authLink}`}>
-              Bu telefondaki uygulamada aç
+              {m.kurulum.buTelefon}
             </a>
           </div>
           <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold text-black/70">Uygulamadaki kod</span>
+            <span className="text-sm font-semibold text-black/70">{m.kurulum.uygulamadakiKod}</span>
             <input
               name="code"
               inputMode="numeric"
@@ -213,11 +217,11 @@ export function TwoFactorSetup({ userId, email, enabled, next }: { userId: numbe
           {error ? <AuthError>{error}</AuthError> : null}
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <button type="button" onClick={back} className="inline-flex min-h-11 cursor-pointer items-center self-start text-[15px] font-semibold text-black/70 hover:text-black">
-              Geri
+              {m.geri}
             </button>
             <button type="submit" disabled={pending || code.replace(/\s/g, "").length !== 6} className={`${authButton} max-sm:w-full`}>
               {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-              {pending ? "Doğrulanıyor…" : "Doğrula ve aç"}
+              {pending ? m.kod.dogrulaniyor : m.kurulum.dogrulaAc}
             </button>
           </div>
         </form>
@@ -227,25 +231,24 @@ export function TwoFactorSetup({ userId, email, enabled, next }: { userId: numbe
 
   return (
     <div className={authCard}>
-      <AuthHeading title="İki adımlı doğrulamayı kurun" subtitle={ADMIN_2FA_REQUIRED_TEXT} />
+      <AuthHeading title={m.baslik.ikiAdim} subtitle={ADMIN_2FA_REQUIRED_TEXT} />
       <form onSubmit={begin} className="flex flex-col gap-5">
         <p className="flex items-start gap-2.5 text-[15px] leading-6 text-black/70">
           <ShieldCheck className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
           <span>
-            Birkaç dakika sürer: telefonunuza bir doğrulama uygulaması (Google Authenticator, Microsoft Authenticator ya da 1Password) kurun, parolanızı girin, QR kodu okutun. Bundan sonra
-            girişte parolanın ardından uygulamadaki 6 haneli kod istenir. Açılınca diğer cihazlardaki oturumlarınız kapanır.
+            {m.kurulum.giris}
             <span className="block font-semibold text-black/90">{email}</span>
           </span>
         </p>
         {/* Parola yöneticisi doğru hesabı önersin */}
         <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-        <FloatingPasswordField id="setup-password" label="Parolanız" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <FloatingPasswordField id="setup-password" label={m.parolaniz} name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         {error ? <AuthError>{error}</AuthError> : null}
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           {signOutButton}
           <button type="submit" disabled={pending || !password} className={`${authButton} max-sm:w-full`}>
             {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-            {pending ? "Denetleniyor…" : "Devam"}
+            {pending ? m.kurulum.denetleniyor : m.kurulum.devam}
           </button>
         </div>
       </form>
