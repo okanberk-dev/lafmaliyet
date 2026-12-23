@@ -307,9 +307,9 @@ describe("Ay sonu tahmini kartı: veritabanında, iki ekran ve roller", { skip: 
       assert.ok(!(r && typeof r === "object" && "ok" in r && r.ok === true), `reddedilmeli: ${JSON.stringify(input)}`);
     };
     await signIn("ali");
-    // Genel bakış'ta yöneticiye düğme var, hedef yokken satır yok
-    const before = findProps<{ data: AySonu; actions?: { props: { id: string; name: string; amount: number | null } } }>(await genelBakis("tuzla"), isCard)!;
-    assert.deepEqual(before.actions?.props, { id: "tuzla", name: "Tuzla", amount: null });
+    // Genel bakış'ta yöneticiye düğme var, hedef yokken satır yok; dil seçmeyende kutu Türkçe yazımı okur
+    const before = findProps<{ data: AySonu; actions?: { props: { id: string; name: string; amount: number | null; dil?: string } } }>(await genelBakis("tuzla"), isCard)!;
+    assert.deepEqual(before.actions?.props, { id: "tuzla", name: "Tuzla", amount: null, dil: "tr" });
     assert.equal(before.data.target, null);
 
     assert.deepEqual(await saveProfitTarget({ scope: "tuzla", amount: 40_000 }), { ok: true, data: null });
