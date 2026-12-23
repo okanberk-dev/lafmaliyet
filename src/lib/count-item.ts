@@ -218,7 +218,7 @@ export function readMoneyText(text: string, field: { label: string; accusative: 
   const soz = sayimOrtakMetin(dil);
   const t = text.trim();
   if (!t) return { value: null, error: null };
-  const parsed = t.includes("%") ? null : ortakBicim(dil).sayiOku(t);
+  const parsed = t.includes("%") ? null : ortakBicim(dil).tutarOku(t);
   if (belirsizMi(parsed)) return { value: null, error: sayiMetin(dil).belirsiz };
   if (parsed === null) return { value: null, error: soz.kalem.sayiylaYazin(field.accusative) };
   const value = Math.round(parsed * 100) / 100;

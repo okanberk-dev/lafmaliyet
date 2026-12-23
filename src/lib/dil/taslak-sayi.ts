@@ -1,5 +1,5 @@
 import type { Dil } from "../dil";
-import { ortakBicim, sayiYa } from "./ortak-bicim";
+import { ortakBicim, sayiYa, type OkunanSayi } from "./ortak-bicim";
 
 /**
  * Bu cihazda taslak olarak duran sayının dili (docs/DIL.md › Sayılar): taslak kutudaki yazımı tutar, ortak telefonda sonraki
@@ -11,10 +11,21 @@ export const taslakDili = (v: unknown): Dil => (v === "en" ? "en" : "tr");
 /** Taslağa yazılacak işaret; Türkçe taslağa eklenmez (saklanan metin bugünkü gibi) */
 export const taslakDilIsareti = (dil: Dil): { y?: "en" } => (dil === "en" ? { y: "en" } : {});
 
-/** `birim`: sayım kutusu (KG ve LT'de noktalı yazım ondalıktır). Okunamayan yazım olduğu gibi kalır, kutu hatasını söyler */
+/**
+ * Kutudaki yazım başka dile çevrilir. `birim` verilmezse para tutarı, verilirse sayım kutusu (KG ve LT'de noktalı yazım
+ * ondalıktır). Okunamayan ya da belirsiz yazım olduğu gibi kalır, kutu hatasını söyler
+ */
 export function taslakSayisi(raw: string, yazildigi: Dil, dil: Dil, birim?: string): string {
-  if (yazildigi === dil || !raw.trim()) return raw;
   const b = ortakBicim(yazildigi);
-  const v = sayiYa(birim === undefined ? b.sayiOku(raw) : b.adetOku(raw, birim));
-  return v === null ? raw : ortakBicim(dil).sayiGirdisi(v, 6);
+  return cevir(raw, yazildigi, dil, birim ?? "", () => (birim === undefined ? b.tutarOku(raw) : b.adetOku(raw, birim)));
+}
+
+/** Sayım kutusu olmayan miktar (ek kalem, mal girişi, paket, eşik): Türkçede "1.500" KG'de de bin beş yüzdür */
+export const taslakMiktari = (raw: string, yazildigi: Dil, dil: Dil, birim: string): string =>
+  cevir(raw, yazildigi, dil, birim, () => ortakBicim(yazildigi).miktarOku(raw, birim));
+
+function cevir(raw: string, yazildigi: Dil, dil: Dil, birim: string, oku: () => OkunanSayi): string {
+  if (yazildigi === dil || !raw.trim()) return raw;
+  const v = sayiYa(oku());
+  return v === null ? raw : ortakBicim(dil).miktarGirdisi(v, birim, 6);
 }

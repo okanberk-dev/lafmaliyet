@@ -26,9 +26,11 @@ import {
 
 import { addCountItem } from "./actions";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { birimAdi } from "@/lib/dil/birim";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakMiktari, taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { sayimMetin } from "./metin";
 
 /** Paket içeriğinin açıklaması, malzemenin birimine göre */
@@ -73,7 +75,7 @@ export function useCountItemForm({
 }) {
   const dil = useDil();
   const m = useMetin(sayimMetin);
-  const { num, sayiOku, sayiGirdisi } = ortakBicim(dil);
+  const { num, miktarOku, sayiGirdisi } = ortakBicim(dil);
   // Kutunun dolu gelen yazımı; İngilizcede binlik ayırıcısız
   const kutu = (v: number) => (dil === "tr" ? num(v) : sayiGirdisi(v));
   const ownId = useId();
@@ -92,6 +94,14 @@ export function useCountItemForm({
   const [groupError, setGroupError] = useState<string | null>(null);
   const [sizeError, setSizeError] = useState<string | null>(null);
   const [priceError, setPriceError] = useState<string | null>(null);
+
+  // Pencere açıkken dil değişti: yazılmış içerik ve fiyat yeni dile çevrilir
+  useYazimDili(dil, (yazildigi) => {
+    setSizeValue(sizeTouched ? taslakMiktari(size, yazildigi, dil, BASE_UNIT[unit]) : kutu(defaultPackageSize(unit)));
+    setPriceValue(taslakSayisi(price, yazildigi, dil));
+    setSizeError(null);
+    setPriceError(null);
+  });
 
   function changeUnit(u: CountUnit) {
     setUnit(u);
@@ -158,7 +168,7 @@ export function useCountItemForm({
         focus(ids.group);
         return null;
       }
-      const okunan = sayiOku(size);
+      const okunan = miktarOku(size, BASE_UNIT[unit]);
       const packageSize = sayiYa(okunan);
       if (packageSize === null || !(packageSize > 0)) {
         setSizeError(belirsizMi(okunan) ? sayiMetin(dil).belirsiz : m.ekle.paketIcerigini0Buyuk);

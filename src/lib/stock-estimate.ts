@@ -400,21 +400,24 @@ export function stockQty(own: number, d: { unit: string; factor: number }, dil: 
   return `${ortakBicim(dil).num(own / d.factor, d.factor >= 1000 ? 2 : 1)} ${birimAdi(d.unit, dil)}`;
 }
 
+/** Eşik kutusunun birimi: çarpanı 1000 olan KG ve LT'dir (gr, ml), üç ondalık orada olağandır */
+export const esikBirimi = (factor: number): string => (factor >= 1000 ? "KG" : "ADET"); // dil-sabit: birimin kaydı
+
 /** Eşik alanının değeri (sayım biriminde, binlik ayraçsız): 2500 gr → "2,5" */
 export function thresholdInputValue(own: number | null, factor: number, dil: Dil = "tr"): string {
-  return own === null ? "" : ortakBicim(dil).sayiGirdisi(own / factor, 3);
+  return own === null ? "" : ortakBicim(dil).miktarGirdisi(own / factor, esikBirimi(factor));
 }
 
 /**
  * Yazılan eşik (sayım biriminde) → kendi biriminde: "2,5" KG → 2500. Boş: eşik yok (silinir). Okunamayan, eksi ya da
- * dev değer hata metni döner (eylem de aynı kuralla reddeder).
+ * dev değer hata metni döner (eylem de aynı kuralla reddeder). `dil`: kutunun yazıldığı dil, `ileti`: hatanın dili
  */
-export function parseThresholdInput(raw: string, factor: number, dil: Dil = "tr"): { value: number | null } | { error: string } {
-  const soz = sayimOrtakMetin(dil);
+export function parseThresholdInput(raw: string, factor: number, dil: Dil = "tr", ileti: Dil = dil): { value: number | null } | { error: string } {
+  const soz = sayimOrtakMetin(ileti);
   const text = raw.trim();
   if (!text) return { value: null };
-  const v = ortakBicim(dil).sayiOku(text);
-  if (belirsizMi(v)) return { error: sayiMetin(dil).belirsiz };
+  const v = ortakBicim(dil).miktarOku(text, esikBirimi(factor));
+  if (belirsizMi(v)) return { error: sayiMetin(ileti).belirsiz };
   if (v === null) return { error: soz.tahmin.esigiSayiylaYazinOr };
   if (v < 0) return { error: soz.tahmin.esikEksiOlamaz };
   if (v > 100_000) return { error: soz.tahmin.esikCokBuyuk };

@@ -34,6 +34,8 @@ const thresholdSchema = z.object({
   ingredientId: z.number().int().positive(),
   /** Sayım biriminde yazılan eşik ("2,5"); boş: eşik silinir */
   value: z.string().max(40),
+  /** Kutunun yazıldığı dil; göndermeyen eski sayfada isteğin dili */
+  yazim: z.enum(["tr", "en"]).optional(),
   /** Formun gösterdiği şube */
   branchId: z.string().max(40).nullish(),
 });
@@ -50,7 +52,7 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
   return attempt(async () => {
     const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/sayim/tahmini");
-    const { ingredientId, value, branchId } = thresholdSchema.parse(input);
+    const { ingredientId, value, yazim, branchId } = thresholdSchema.parse(input);
     const branch = await stockBranch(branchId);
     const db = getDb();
     const [ing] = await db
@@ -60,8 +62,15 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
       .limit(1);
     if (!ing) throw new UserError(dilli(stokHata, (m) => m.malzemeBulunamadiSayfayiYenileyin2));
     const unit = displayUnit(ing);
-    const parsed = parseThresholdInput(value, unit.factor, await istekDili());
-    if ("error" in parsed) throw new UserError(parsed.error);
+    const yazildigi = yazim ?? (await istekDili());
+    const parsed = parseThresholdInput(value, unit.factor, yazildigi);
+    if ("error" in parsed)
+      throw new UserError(
+        ikiDilde((dil) => {
+          const p = parseThresholdInput(value, unit.factor, yazildigi, dil);
+          return "error" in p ? p.error : "";
+        }),
+      );
     const where = and(eq(s.stockThresholds.branchId, branch.id), eq(s.stockThresholds.ingredientId, ingredientId));
     const [prev] = await db.select({ qty: s.stockThresholds.qty }).from(s.stockThresholds).where(where).limit(1);
     const before = prev?.qty ?? null;

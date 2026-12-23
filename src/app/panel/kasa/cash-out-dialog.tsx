@@ -34,6 +34,8 @@ import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import type { Dil } from "@/lib/dil";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakSayisi } from "@/lib/dil/taslak-sayi";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { kasaCikanMetin } from "./cikan-metin";
 
 /** Pencerenin taslağı (metin alanları formdaki gibi) */
@@ -153,7 +155,7 @@ export function CashOutDialog({
 }) {
   const dil = useDil();
   const m = useMetin(kasaCikanMetin);
-  const { sayiOku } = ortakBicim(dil);
+  const { tutarOku } = ortakBicim(dil);
   const para = useKasaParasi();
   const { money } = para;
   const line = mode.mode === "edit" ? mode.line : null;
@@ -169,10 +171,21 @@ export function CashOutDialog({
   const [note, setNote] = useState("");
   const [clientKey] = useState(newClientKey);
 
+  // Pencere açıkken dil değişti: yazılmış tutar ve KDV (ve "Fişten" rozetinin karşılaştırdığı yazım) yeni dile çevrilir
+  const cevriliyor = useYazimDili(dil, (yazildigi) => {
+    const cevir = <T extends { amount?: string; vat?: string }>(d: T): T => ({
+      ...d,
+      ...(d.amount === undefined ? {} : { amount: taslakSayisi(d.amount, yazildigi, dil) }),
+      ...(d.vat === undefined ? {} : { vat: taslakSayisi(d.vat, yazildigi, dil) }),
+    });
+    setDraft(cevir(draft));
+    setFilled(cevir(filled));
+  });
+
   // Okuma gelince (yükleme pencere açıkken biter) taslağa bir kez uygulanır; o arada yazılanlar kalır
   const fresh = uploaded && uploaded.reading?.kind === "fis" ? uploaded.reading : null;
   const freshKey = uploaded ? uploaded.photo.id * 10 + (fresh ? 1 : 0) : null;
-  if (freshKey !== null && freshKey !== applied) {
+  if (!cevriliyor && freshKey !== null && freshKey !== applied) {
     setApplied(freshKey);
     if (fresh) {
       setReading(fresh.ok ? fresh : null);
@@ -230,11 +243,11 @@ export function CashOutDialog({
   const warn = (k: ReceiptField) => (warnFields.has(k) ? true : undefined);
 
   function save() {
-    const okunan = sayiOku(draft.amount);
+    const okunan = tutarOku(draft.amount);
     const amount = sayiYa(okunan);
     if (amount === null || amount <= 0) return void (toast.error(belirsizMi(okunan) ? sayiMetin(dil).belirsiz : m.cashOutDialog.tutariYazinOr412), document.getElementById("co-amount")?.focus());
     if (kesirAsar(amount, para)) return void (toast.error(paraMetin(dil).kesirsizTutar), document.getElementById("co-amount")?.focus());
-    const okunanKdv = draft.vat.trim() ? sayiOku(draft.vat) : null;
+    const okunanKdv = draft.vat.trim() ? tutarOku(draft.vat) : null;
     const vat = sayiYa(okunanKdv);
     if (draft.vat.trim() && (vat === null || vat < 0)) return void (toast.error(belirsizMi(okunanKdv) ? sayiMetin(dil).belirsiz : m.cashOutDialog.kdvTutarOlarakYazin), document.getElementById("co-vat")?.focus());
     if (writes && !draft.categoryId) return void (toast.error(m.cashOutDialog.kategoriSecin), document.getElementById("co-cat")?.focus());

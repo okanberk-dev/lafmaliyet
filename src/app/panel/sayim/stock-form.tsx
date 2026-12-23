@@ -74,7 +74,10 @@ import {
   coverageSplit,
   lotScopeNote,
   draftConflicts,
+  ekKalemleriCevir,
   EXTRAS_ANCHOR,
+  extraPrice,
+  extraQty,
   extraKey,
   countedLineIds,
   extrasBase,
@@ -94,6 +97,7 @@ import {
   parseCountDraft,
   restoreDraftExtras,
   restoredPrefilled,
+  sayimKutulariniCevir,
   unusualCount,
   withoutId,
   type CountLineValue,
@@ -102,6 +106,7 @@ import {
   type LiveTotals,
 } from "./logic";
 import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import type { Dil } from "@/lib/dil";
 import { birimAdi, birimKaydi } from "@/lib/dil/birim";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
@@ -155,26 +160,24 @@ const QUERY_KEYS = ["ara", "durum", "grup"];
 const BLANK_EXTRA: Extra = { name: "", unit: "ADET", qty: "", unitPrice: "", priced: false }; // dil-sabit: birimin kaydı
 /** Hiçbir alanı doldurulmamış ek satır: kayıtta zaten düşer, "kaydedilmedi" çubuğunu da açmaz */
 const isBlankExtra = (e: Extra) => !e.name.trim() && !e.qty.trim() && !e.unitPrice.trim();
-const badNumber = (v: string, dil: Dil) => {
-  const n = sayiYa(ortakBicim(dil).sayiOku(v));
-  return v.trim() !== "" && (n === null || n < 0);
-};
+const badNumber = (v: string, n: number | null) => v.trim() !== "" && (n === null || n < 0);
+const badQty = (e: Extra, dil: Dil) => badNumber(e.qty, extraQty(e, dil));
+const badPrice = (e: Extra, dil: Dil) => badNumber(e.unitPrice, extraPrice(e, dil));
 /** Kayıtlı hâliyle karşılaştırma imzası (fiyat bilgisi `priced` hariç) */
 const extraSig = (list: Extra[]) => JSON.stringify(list.map((e) => [e.name, e.unit, e.qty, e.unitPrice]));
 /** Taslağa yazılan biçim (fiyat yalnız yöneticide) */
 const draftRow = (e: Extra, isAdmin: boolean) => ({ name: e.name, unit: e.unit, qty: e.qty, unitPrice: isAdmin ? e.unitPrice : "" });
 /** İki ek satır aynı mı (ad + birim, miktar ve fiyat sayı olarak) */
-const sameExtra = (a: Extra, b: Extra, dil: Dil) => {
-  const oku = (v: string) => sayiYa(ortakBicim(dil).sayiOku(v));
-  return extraKey(a.name, a.unit) === extraKey(b.name, b.unit) && oku(a.qty) === oku(b.qty) && (oku(a.unitPrice) ?? 0) === (oku(b.unitPrice) ?? 0);
-};
+const sameExtra = (a: Extra, b: Extra, dil: Dil) =>
+  extraKey(a.name, a.unit) === extraKey(b.name, b.unit) && extraQty(a, dil) === extraQty(b, dil) && (extraPrice(a, dil) ?? 0) === (extraPrice(b, dil) ?? 0);
 /** Kutunun dolu gelen yazımı; İngilizcede binlik ayırıcısız (virgüllü yazım iki türlü okunur) */
-const kutu = (v: number, hane: number, dil: Dil) => (dil === "tr" ? ortakBicim(dil).num(v, hane) : ortakBicim(dil).sayiGirdisi(v, hane));
+const miktarKutusu = (v: number, unit: string, dil: Dil) => (dil === "tr" ? ortakBicim(dil).num(v, 3) : ortakBicim(dil).miktarGirdisi(v, unit));
+const fiyatKutusu = (v: number, dil: Dil) => (dil === "tr" ? ortakBicim(dil).num(v, 2) : ortakBicim(dil).sayiGirdisi(v, 2));
 const toExtra = (e: ExtraProp, isAdmin: boolean, dil: Dil): Extra => ({
   name: e.name,
   unit: e.unit,
-  qty: kutu(e.qty, 3, dil),
-  unitPrice: isAdmin ? kutu(e.unitPrice, 2, dil) : "",
+  qty: miktarKutusu(e.qty, e.unit, dil),
+  unitPrice: isAdmin ? fiyatKutusu(e.unitPrice, dil) : "",
   priced: e.priced,
 });
 /** Ayın son günü (sayım tarihi: ay sonu) */
@@ -748,8 +751,9 @@ const CountRow = memo(function CountRow({
   const nowUnit = birimAdi(l.unitNow ?? l.countUnit, dil);
   const unusual = invalid || v === l.qty ? null : unusualCount(v, prevComparable(l));
   const prev = prevComparable(l);
-  // "1.500" gibi noktalı (İngilizcede "1,500" gibi virgüllü) yazımın nasıl okunduğu
-  const echo = !invalid && v !== null && raw.includes(dil === "en" ? "," : ".") ? `= ${countText(v)} ${nowUnit}` : null;
+  // "1.500" gibi noktalı yazımın nasıl okunduğu; İngilizcede kişinin yazdığı her ayraçlı yazımın (kayıtlı "1.5" söylenmez)
+  const ayracli = dil === "en" ? /[.,]/.test(raw) && raw !== countText(l.qty, l.unitNow ?? l.countUnit) : raw.includes(".");
+  const echo = !invalid && v !== null && ayracli ? `= ${countText(v)} ${nowUnit}` : null;
   return (
     <li
       // Telefonda satırın herhangi bir yerine dokunmak kutuya odaklanır (ad etiketinin yanı sıra)
@@ -797,7 +801,7 @@ const CountRow = memo(function CountRow({
               : soz.form.buAyIleSayildi(birimAdi(l.countUnit, dil), nowUnit, nowUnit)}
           </p>
         ) : null}
-        {invalid ? <p className="mt-0.5 text-xs font-medium text-bad">{belirsizMi(ortakBicim(dil).sayiOku(raw)) ? sayiMetin(dil).belirsiz : soz.form.gecersizMiktarYalnizcaSayi}</p> : null}
+        {invalid ? <p className="mt-0.5 text-xs font-medium text-bad">{belirsizMi(ortakBicim(dil).adetOku(raw, l.unitNow ?? l.countUnit)) ? sayiMetin(dil).belirsiz : soz.form.gecersizMiktarYalnizcaSayi}</p> : null}
         {echo ? <p className="mt-0.5 text-xs font-medium text-ink-soft tabular">{echo}</p> : null}
         {unusual && prev !== null ? (
           <p className="mt-0.5 text-xs font-medium text-warn">
@@ -1313,9 +1317,7 @@ export function StockCountForm({
 }) {
   const dil = useDil();
   const soz = useMetin(sayimFormMetin);
-  const { sayiOku, num, tl, pct, adetGirdisi: countText, adetOku } = useBicim();
-  // İki türlü okunan yazım ("1,5" İngilizcede) sayı sayılmaz; kutu uyarısını satır gösterir
-  const parseNumberTR = useCallback((v: string) => sayiYa(sayiOku(v)), [sayiOku]);
+  const { num, tl, pct, adetGirdisi: countText, adetOku } = useBicim();
   const all = useMemo(() => groups.flatMap((g) => g.lines), [groups]);
   /** Bugünkü sayım listesindeki kalemler (ilerleme bunlarla); arşiv satırları salt okunur */
   const countable = useMemo(() => all.filter((l) => !l.archived), [all]);
@@ -1323,7 +1325,7 @@ export function StockCountForm({
   const savedExtras: Extra[] = useMemo(() => initialExtras.map((e) => toExtra(e, isAdmin, dil)), [initialExtras, isAdmin, dil]);
   const savedKeys = new Set(savedExtras.map((e) => extraKey(e.name, e.unit)));
   // Binlik ayırıcısız ("1500", "1,5"): KG/LT kutusunda nokta ondalık okunur, kayıtlı değer yanlış okunmasın
-  const savedValues = () => Object.fromEntries(all.map((l) => [l.id, countText(l.qty)])) as Record<number, string>;
+  const savedValues = () => Object.fromEntries(all.map((l) => [l.id, countText(l.qty, l.unitNow ?? l.countUnit)])) as Record<number, string>;
   const [values, setValues] = useState<Record<number, string>>(savedValues);
   /** Bu kişi yazarken başkasının da kaydettiği satırlar (kaydederse onunkinin yerine geçer) */
   const [conflicts, setConflicts] = useState<Set<number>>(() => new Set());
@@ -1333,21 +1335,33 @@ export function StockCountForm({
   const [saveCheck, setSaveCheck] = useState<{ prefilled: number; unusual: string[] } | null>(null);
   // Sunucudan yeni sayım gelince (kendi kaydımız, başkasının kaydı, yenileme) dokunulmayan satırlar yeni değeri alır
   const [syncedGroups, setSyncedGroups] = useState(groups);
-  if (syncedGroups !== groups) {
-    const lineMap = (gs: FormGroup[]) => new Map(gs.flatMap((g) => g.lines.map((l) => [l.id, l.qty] as const)));
-    const units = new Map(all.map((l) => [l.id, l.unitNow ?? l.countUnit]));
-    const merged = mergeCounts(values, lineMap(syncedGroups), lineMap(groups), (id, raw) => sayiYa(adetOku(raw, units.get(id) ?? "")), dil);
-    setSyncedGroups(groups);
-    setValues(merged.values);
-    setConflicts(new Set(merged.conflicts));
-  }
   const [extras, setExtras] = useState(savedExtras);
   // Ek kalemler de satırlar gibi tazelenir: başkasının kaydettiği liste gelince dokunulmayan kalemler yeni değeri alır,
   // iki tarafın değiştirdiği kalem "çakışma" diye söylenir (kaydederse onunkinin yerine geçer)
   const [syncedExtras, setSyncedExtras] = useState(initialExtras);
   /** Ek kalemlerde iki tarafın da değiştirdiği kalemlerin adı (kartta söylenir) */
   const [extraConflicts, setExtraConflicts] = useState<string[]>([]);
-  if (syncedExtras !== initialExtras) {
+  // Dil form açıkken değişti: kutular çevrilir, sunucudan gelen değerler sonraki çizimde bunlarla birleşir
+  const cevriliyor = useYazimDili(dil, (yazildigi) => {
+    setValues(
+      sayimKutulariniCevir(
+        values,
+        syncedGroups.flatMap((g) => g.lines),
+        yazildigi,
+        dil,
+      ),
+    );
+    setExtras(ekKalemleriCevir(extras, (d) => syncedExtras.map((e) => toExtra(e, isAdmin, d)), yazildigi, dil));
+  });
+  if (!cevriliyor && syncedGroups !== groups) {
+    const lineMap = (gs: FormGroup[]) => new Map(gs.flatMap((g) => g.lines.map((l) => [l.id, l.qty] as const)));
+    const units = new Map(all.map((l) => [l.id, l.unitNow ?? l.countUnit]));
+    const merged = mergeCounts(values, lineMap(syncedGroups), lineMap(groups), (id, raw) => sayiYa(adetOku(raw, units.get(id) ?? "")), dil, (id) => units.get(id) ?? "");
+    setSyncedGroups(groups);
+    setValues(merged.values);
+    setConflicts(new Set(merged.conflicts));
+  }
+  if (!cevriliyor && syncedExtras !== initialExtras) {
     const before = syncedExtras.map((e) => toExtra(e, isAdmin, dil));
     const merged = mergeExtras(extras, before, savedExtras, (a, b) => sameExtra(a, b, dil));
     setSyncedExtras(initialExtras);
@@ -1389,14 +1403,14 @@ export function StockCountForm({
   const filledExtras = extras.filter((e) => !isBlankExtra(e));
   const extrasDirty = extraSig(filledExtras) !== extraSig(savedExtras);
   /** Miktarı ya da fiyatı yazılmış ama adı boş ek satır: kayıtta sessizce düşmesin */
-  const extraProblem = filledExtras.find((e) => !e.name.trim() || badNumber(e.qty, dil) || badNumber(e.unitPrice, dil));
+  const extraProblem = filledExtras.find((e) => !e.name.trim() || badQty(e, dil) || badPrice(e, dil));
   /** Kayıt başarılı, sunucudan yenilenmiş veri bekleniyor: bu arada kaydetme çubuğu tekrar görünmesin */
   const [syncingFor, setSyncingFor] = useState<FormGroup[] | null>(null);
   const syncing = syncingFor === groups;
   const dirty = !syncing && (changedLines.length > 0 || extrasDirty || invalidLines.length > 0);
   /** Kayıtlı miktarı silinen satırlar: kaydedince o ayın sayımından çıkar (çubukta ayrıca söylenir) */
   const clearedLines = changedLines.filter((l) => qtyOf(l) === null);
-  const extraTotal = (e: Extra) => (parseNumberTR(e.qty) ?? 0) * (parseNumberTR(e.unitPrice) ?? 0);
+  const extraTotal = (e: Extra) => (extraQty(e, dil) ?? 0) * (extraPrice(e, dil) ?? 0);
   const byId = useMemo(() => new Map(all.map((l) => [l.id, l])), [all]);
 
   // Sayaçlar, toplamlar ve döküm ertelenmiş değerlerle (denetim E-21): tuşa basınca önce yalnız yazılan satır çizilir,
@@ -1413,8 +1427,8 @@ export function StockCountForm({
   const groupChips = useMemo(() => progress.groups.map((p, i): GroupChip => ({ ...p, key: groups[i].key })), [progress, groups]);
   const progressByKey = useMemo(() => new Map(groupChips.map((p) => [p.key, p])), [groupChips]);
   const deferredExtras = useMemo(
-    () => deferred.extras.map((e) => ({ name: e.name, unit: e.unit, qty: parseNumberTR(e.qty), unitPrice: parseNumberTR(e.unitPrice) })),
-    [deferred, parseNumberTR],
+    () => deferred.extras.map((e) => ({ name: e.name, unit: e.unit, qty: extraQty(e, dil), unitPrice: extraPrice(e, dil) })),
+    [deferred, dil],
   );
   // Personele fiyat gelmez (hepsi 0): toplam hiç hesaplanmaz
   const live = useMemo(
@@ -1441,7 +1455,7 @@ export function StockCountForm({
     () => ({ ...countStatus({ groups }), hasData: all.some((l) => l.qty !== null) || initialExtras.length > 0 }),
     [groups, all, initialExtras],
   );
-  const unpricedExtras = isAdmin ? filledExtras.filter((e) => (parseNumberTR(e.qty) ?? 0) > 0 && !((parseNumberTR(e.unitPrice) ?? 0) > 0)) : [];
+  const unpricedExtras = isAdmin ? filledExtras.filter((e) => (extraQty(e, dil) ?? 0) > 0 && !((extraPrice(e, dil) ?? 0) > 0)) : [];
   /** Personel kayıtlı fiyatlı satırı silemez, adını / birimini değiştiremez (fiyat o ada bağlı) */
   const lockedExtra = (e: Extra) => !isAdmin && e.priced && savedKeys.has(extraKey(e.name, e.unit));
   /** Sayım listesindeki kalemlerin adları: aynı adlı ek kalem iki kez sayılır (uyarılır, geçen aydan taşınmaz) */
@@ -1774,7 +1788,7 @@ export function StockCountForm({
     if (fill.length) {
       setValues((v) => {
         const next = { ...v };
-        for (const l of fill) next[l.id] = countText(l.prevQty ?? 0);
+        for (const l of fill) next[l.id] = countText(l.prevQty ?? 0, l.unitNow ?? l.countUnit);
         return next;
       });
       setPrefilled((x) => new Set([...x, ...fill.map((l) => l.id)]));
@@ -1872,10 +1886,10 @@ export function StockCountForm({
     // Formun gördüğü ek kalem listesi: arada başkası kaydettiyse sunucu yazmaz (sayımlardaki base gibi)
     const base = extrasBase(initialExtras);
     if (extrasDirty) {
-      const clean = filledExtras.map((e) => ({ name: e.name.trim(), unit: e.unit.trim().toLocaleUpperCase("tr-TR") || "ADET", qty: parseNumberTR(e.qty) ?? 0 })); // dil-sabit: birimin kaydı
+      const clean = filledExtras.map((e) => ({ name: e.name.trim(), unit: e.unit.trim().toLocaleUpperCase("tr-TR") || "ADET", qty: extraQty(e, dil) ?? 0 })); // dil-sabit: birimin kaydı
       const partial = lineCount ? soz.form.kalemlerinSayimiKaydedildiEk2 : undefined;
       if (isAdmin) {
-        const prices = filledExtras.map((e) => parseNumberTR(e.unitPrice) ?? 0);
+        const prices = filledExtras.map((e) => extraPrice(e, dil) ?? 0);
         const ex = await saveStockExtras(
           month,
           clean.map((e, i) => ({ ...e, unitPrice: prices[i] })),
@@ -1884,7 +1898,7 @@ export function StockCountForm({
         );
         if (!ex.ok) return void toast.error(ex.error, { description: partial });
         // Sunucunun yazdığı biçime getir (boş satır düşer, "2,0" → "2"): kayıttan sonra çubuk açık kalmasın
-        setExtras(clean.map((e, i) => ({ name: e.name, unit: e.unit, qty: kutu(e.qty, 3, dil), unitPrice: kutu(prices[i], 2, dil), priced: prices[i] > 0 })));
+        setExtras(clean.map((e, i) => ({ name: e.name, unit: e.unit, qty: miktarKutusu(e.qty, e.unit, dil), unitPrice: fiyatKutusu(prices[i], dil), priced: prices[i] > 0 })));
       } else {
         const ex = await saveStaffStockExtras(month, clean, base, branchId);
         if (!ex.ok) return void toast.error(ex.error, { description: partial });
@@ -2241,7 +2255,7 @@ export function StockCountForm({
                   const locked = lockedExtra(e);
                   const last = i === extras.length - 1;
                   const onEnter = (ev: KeyboardEvent<HTMLInputElement>) => focusNext(ev, "data-extra-input", last ? addExtra : undefined);
-                  const unpriced = isAdmin && (parseNumberTR(e.qty) ?? 0) > 0 && !((parseNumberTR(e.unitPrice) ?? 0) > 0);
+                  const unpriced = isAdmin && (extraQty(e, dil) ?? 0) > 0 && !((extraPrice(e, dil) ?? 0) > 0);
                   return (
                     <li key={i} className={cn("grid grid-cols-12 items-center gap-2 rounded-card max-sm:bg-surface/60 max-sm:p-2", extraGrid)}>
                       {locked ? (
@@ -2306,7 +2320,7 @@ export function StockCountForm({
                         onChange={(ev) => updateExtra(i, { qty: ev.target.value })}
                         placeholder={soz.form.miktar}
                         aria-label={soz.form.miktari(e.name.trim() || soz.form.ekKalem2, birimAdi(e.unit || "ADET", dil))} /* dil-sabit: birimin kaydı */
-                        aria-invalid={badNumber(e.qty, dil) || undefined}
+                        aria-invalid={badQty(e, dil) || undefined}
                         className={cn("cell-input order-2 sm:order-none sm:col-span-1", extraCell)}
                       />
                       {isAdmin ? (
@@ -2319,7 +2333,7 @@ export function StockCountForm({
                             onChange={(ev) => updateExtra(i, { unitPrice: ev.target.value })}
                             placeholder={soz.form.fiyat}
                             aria-label={soz.form.birimFiyatiKdvHaric(e.name.trim() || soz.form.ekKalem2)}
-                            aria-invalid={badNumber(e.unitPrice, dil) || undefined}
+                            aria-invalid={badPrice(e, dil) || undefined}
                             className="cell-input order-2 col-span-4 sm:order-none sm:col-span-1"
                           />
                           <p className="order-3 col-span-12 text-right text-xs text-ink-mute tabular sm:order-none sm:col-span-1 sm:text-sm sm:font-semibold sm:text-ink">

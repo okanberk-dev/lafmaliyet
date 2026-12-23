@@ -46,7 +46,7 @@ export function okcValuesOf(r: Partial<CashReportFields> | null, dil: Dil = "tr"
 export const amountOf = (s: string, dil: Dil = "tr"): number | null => {
   const t = s.trim();
   if (!t) return null;
-  const n = sayiYa(ortakBicim(dil).sayiOku(t));
+  const n = sayiYa(ortakBicim(dil).tutarOku(t));
   return n === null || n < 0 ? null : kurus(n);
 };
 
@@ -76,12 +76,12 @@ export function okcFigures(v: OkcValues, dil: Dil = "tr"): OkcFormValues & { lin
  */
 export function okcFieldsOf(v: OkcValues, para: Pick<ParaBicimi, "kesir">, dil: Dil = "tr"): { fields: Pick<CashReportFields, "okcZNo" | "okcReceipts" | "okcTotal" | "okcVatTotal" | "okcVat" | "okcCash" | "okcCard" | "okcMealCard" | "okcOther"> | null; errors: Partial<Record<OkcKey, string>> } {
   const m = kasaFormMetin(dil);
-  const { sayiOku } = ortakBicim(dil);
+  const { tutarOku } = ortakBicim(dil);
   const errors: Partial<Record<OkcKey, string>> = {};
-  for (const k of OKC_MONEY_KEYS) if (v[k].trim() && amountOf(v[k], dil) === null) errors[k] = belirsizMi(sayiOku(v[k])) ? sayiMetin(dil).belirsiz : m.okcForm.gecerliBirTutarYazin;
+  for (const k of OKC_MONEY_KEYS) if (v[k].trim() && amountOf(v[k], dil) === null) errors[k] = belirsizMi(tutarOku(v[k])) ? sayiMetin(dil).belirsiz : m.okcForm.gecerliBirTutarYazin;
   // Kesirsiz para biriminde (KES) küsurat reddedilir, sessizce yuvarlanmaz (kasanın öbür tutarları gibi); Türk lirası değişmez
   for (const k of OKC_MONEY_KEYS) {
-    const n = v[k].trim() ? sayiYa(sayiOku(v[k].trim())) : null;
+    const n = v[k].trim() ? sayiYa(tutarOku(v[k].trim())) : null;
     if (!errors[k] && n !== null && n >= 0 && kesirAsar(n, para)) errors[k] = paraMetin(dil).kesirsizTutar;
   }
   if (Object.keys(errors).length) return { fields: null, errors };

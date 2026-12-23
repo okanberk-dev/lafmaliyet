@@ -94,7 +94,7 @@ test("formdaki ek kalemler tazelenir: başkasının eklediği gelir, dokunulmaya
   assert.deepEqual(del, { extras: [e("Sünger", "ADET", "2")], conflicts: ["Peçete"] });
   // Form tarafı: yeni props gelince birleştirir, kart çakışmayı söyler; kayıt gördüğü listenin imzasını gönderir
   const form = read("src/app/panel/sayim/stock-form.tsx");
-  assert.match(form, /if \(syncedExtras !== initialExtras\) \{/);
+  assert.match(form, /if \(!cevriliyor && syncedExtras !== initialExtras\) \{/);
   assert.match(form, /const merged = mergeExtras\(extras, before, savedExtras, \(a, b\) => sameExtra\(a, b\)\);/);
   assert.match(form, /const base = extrasBase\(initialExtras\);/);
   assert.match(form, /saveStaffStockExtras\(month, clean, base, branchId\)/);

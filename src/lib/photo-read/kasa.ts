@@ -422,7 +422,7 @@ export function fieldText(field: PrefillField, value: number | string, dil: Dil 
 /** Formdaki değer okunanla aynı mı (tutarlar 0,005 hassasiyetle; Z no baştaki sıfırlar sayılmadan) */
 export function sameValue(field: PrefillField, typed: string, value: number | string, dil: Dil = "tr"): boolean {
   if (ZNO_FIELDS.includes(field)) return normalizeZNo(typed) === normalizeZNo(String(value));
-  const n = ortakBicim(dil).sayiOku(typed);
+  const n = ortakBicim(dil).tutarOku(typed);
   return typeof n === "number" && Math.abs(n - Number(value)) < 0.005;
 }
 

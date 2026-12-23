@@ -12,7 +12,7 @@ import { businessDate } from "@/lib/cash-report";
 import { DEFAULT_SETTINGS, type Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
-import { taslakDili, taslakDilIsareti, taslakSayisi } from "@/lib/dil/taslak-sayi";
+import { taslakDili, taslakDilIsareti, taslakMiktari, taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import type { ParaBicimi } from "@/lib/format";
 import { genitive } from "@/lib/recipe-change";
@@ -509,7 +509,7 @@ export function parseCountDraft(json: string | null, branch?: string, dil: Dil =
       Array.isArray(v)
         ? v
             .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
-            .map((x) => ({ name: str(x.name), unit: str(x.unit), qty: taslakSayisi(str(x.qty), yazildigi, dil), unitPrice: taslakSayisi(str(x.unitPrice), yazildigi, dil) }))
+            .map((x) => ({ name: str(x.name), unit: str(x.unit), qty: taslakMiktari(str(x.qty), yazildigi, dil, str(x.unit)), unitPrice: taslakSayisi(str(x.unitPrice), yazildigi, dil) }))
         : null;
     const base =
       o.b && typeof o.b === "object" && !Array.isArray(o.b)
@@ -561,14 +561,47 @@ export function draftConflicts(draft: CountDraft, ids: number[], saved: (id: num
   });
 }
 
+/** Ek kalemin kutularındaki sayılar; boş, okunamayan ya da belirsiz yazım null */
+export const extraQty = (e: { unit: string; qty: string }, dil: Dil = "tr"): number | null => sayiYa(ortakBicim(dil).miktarOku(e.qty, e.unit));
+export const extraPrice = (e: { unitPrice: string }, dil: Dil = "tr"): number | null => sayiYa(ortakBicim(dil).tutarOku(e.unitPrice));
+
+/**
+ * Dil form açıkken değişti: sayım kutuları yeni dilin yazımına çevrilir. Dokunulmamış kutu kayıtlı sayıdan yeniden yazılır
+ * (form "değişti" görünmesin), yazılan kutu yazıldığı dilde okunur
+ */
+export function sayimKutulariniCevir(values: Record<number, string>, lines: FormQtyLine[], yazildigi: Dil, dil: Dil): Record<number, string> {
+  const next = { ...values };
+  for (const l of lines) {
+    const raw = values[l.id];
+    if (raw === undefined) continue;
+    const unit = l.unitNow ?? l.countUnit;
+    next[l.id] = raw === ortakBicim(yazildigi).adetGirdisi(l.qty, unit) ? ortakBicim(dil).adetGirdisi(l.qty, unit) : taslakSayisi(raw, yazildigi, dil, unit);
+  }
+  return next;
+}
+
+/** Aynı kural ek kalemlerde; `saved(dil)`: kayıtlı listenin o dildeki yazımı */
+export function ekKalemleriCevir<T extends DraftExtra>(extras: T[], saved: (dil: Dil) => T[], yazildigi: Dil, dil: Dil): T[] {
+  const eski = saved(yazildigi);
+  const yeni = saved(dil);
+  return extras.map((e) => {
+    const i = eski.findIndex((s) => s.name === e.name && s.unit === e.unit);
+    const kayitli = i >= 0 ? { eski: eski[i], yeni: yeni[i] } : null;
+    return {
+      ...e,
+      qty: kayitli && kayitli.eski.qty === e.qty ? kayitli.yeni.qty : taslakMiktari(e.qty, yazildigi, dil, e.unit),
+      unitPrice: kayitli && kayitli.eski.unitPrice === e.unitPrice ? kayitli.yeni.unitPrice : taslakSayisi(e.unitPrice, yazildigi, dil),
+    };
+  });
+}
+
 /**
  * Taslağın ek kalemi ile kayıtlı kalem aynı mı: ad + birim, miktar sayı olarak; fiyat yalnız iki tarafta da yazılıysa
  * (personelin taslağında ve formunda fiyat yok, yöneticinin taslağını personel açarsa fiyat düşer).
  */
 export function sameDraftExtra(a: DraftExtra, b: DraftExtra, dil: Dil = "tr"): boolean {
-  const parseNumberTR = (v: string) => sayiYa(ortakBicim(dil).sayiOku(v));
-  if (extraKey(a.name, a.unit) !== extraKey(b.name, b.unit) || parseNumberTR(a.qty) !== parseNumberTR(b.qty)) return false;
-  return !a.unitPrice.trim() || !b.unitPrice.trim() || (parseNumberTR(a.unitPrice) ?? 0) === (parseNumberTR(b.unitPrice) ?? 0);
+  if (extraKey(a.name, a.unit) !== extraKey(b.name, b.unit) || extraQty(a, dil) !== extraQty(b, dil)) return false;
+  return !a.unitPrice.trim() || !b.unitPrice.trim() || (extraPrice(a, dil) ?? 0) === (extraPrice(b, dil) ?? 0);
 }
 
 /**
@@ -585,14 +618,13 @@ export function restoreDraftExtras(
   withPrices: boolean,
   dil: Dil = "tr",
 ): { extras: DraftExtra[]; conflicts: string[]; changed: number } | null {
-  const parseNumberTR = (v: string) => sayiYa(ortakBicim(dil).sayiOku(v));
   if (!draft.extras) return null;
   const strip = (rows: DraftExtra[]) => (withPrices ? rows : rows.map((e) => ({ ...e, unitPrice: "" })));
   const key = (e: DraftExtra) => extraKey(e.name, e.unit);
   const savedByKey = new Map(saved.map((e) => [key(e), e]));
   const merged = mergeExtras(strip(draft.extras), strip(draft.extrasBase ?? []), strip(saved), (a, b) => sameDraftExtra(a, b, dil));
   const extras = merged.extras.map((e) => (e.unitPrice.trim() || !withPrices ? e : { ...e, unitPrice: savedByKey.get(key(e))?.unitPrice ?? "" }));
-  const exact = (a: DraftExtra, b: DraftExtra) => sameDraftExtra(a, b, dil) && (parseNumberTR(a.unitPrice) ?? 0) === (parseNumberTR(b.unitPrice) ?? 0);
+  const exact = (a: DraftExtra, b: DraftExtra) => sameDraftExtra(a, b, dil) && (extraPrice(a, dil) ?? 0) === (extraPrice(b, dil) ?? 0);
   const mine = new Map(extras.map((e) => [key(e), e]));
   const keys = new Set([...mine.keys(), ...savedByKey.keys()]);
   const changed = [...keys].filter((k) => {
@@ -777,6 +809,7 @@ export function mergeCounts(
   after: Map<number, number | null>,
   read: (id: number, raw: string) => number | null,
   dil: Dil = "tr",
+  unit: (id: number) => string = () => "KG",
 ): { values: Record<number, string>; conflicts: number[] } {
   const { adetGirdisi: countText } = ortakBicim(dil);
   const next = { ...values };
@@ -785,7 +818,7 @@ export function mergeCounts(
     const was = before.get(id) ?? null;
     if (was === now) continue;
     const mine = read(id, values[id] ?? "");
-    if (mine === was) next[id] = countText(now);
+    if (mine === was) next[id] = countText(now, unit(id));
     else if (mine !== now) conflicts.push(id);
   }
   return { values: next, conflicts };

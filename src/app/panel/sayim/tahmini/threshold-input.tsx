@@ -7,7 +7,10 @@ import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { NumberInput } from "@/components/ui/form";
 import { saveStockThreshold } from "@/server/actions/stock-estimate";
-import { useMetin } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
+import { taslakMiktari } from "@/lib/dil/taslak-sayi";
+import { esikBirimi } from "@/lib/stock-estimate";
 import { tahminiMetin } from "./metin";
 
 /**
@@ -23,6 +26,7 @@ export function ThresholdInput({
   ingredientId,
   name,
   unit,
+  factor,
   initial,
   suggestion,
 }: {
@@ -31,19 +35,24 @@ export function ThresholdInput({
   ingredientId: number;
   name: string;
   unit: string;
+  /** Sayım biriminin çarpanı (KG ve LT'de 1000) */
+  factor: number;
   initial: string;
   suggestion?: string | null;
 }) {
+  const dil = useDil();
   const m = useMetin(tahminiMetin);
   const [value, setValue] = useState(initial);
   const [invalid, setInvalid] = useState(false);
   const [pending, start] = useActionTransition();
+  // Dil değişince yazılmış eşik yeni dile çevrilir
+  useYazimDili(dil, (yazildigi) => setValue(taslakMiktari(value, yazildigi, dil, esikBirimi(factor))));
   const dirty = value.trim() !== initial;
 
   function save() {
     if (!dirty || pending) return;
     start(async () => {
-      const res = await saveStockThreshold({ ingredientId, value, branchId });
+      const res = await saveStockThreshold({ ingredientId, value, yazim: dil, branchId });
       if (!res.ok) {
         setInvalid(true);
         toast.error(`${name}: ${res.error}`);

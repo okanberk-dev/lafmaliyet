@@ -51,6 +51,13 @@ export function cashDraftJson(d: CashDraft, dil: Dil = "tr"): string {
 /** Sayı olmayan ya da ayırıcısız tam sayı olan kutular: dil değişince de yazıldığı gibi kalır */
 const TEXT_FIELDS = new Set(["zNo", "receipts", "okcZNo", "okcReceipts", "note", "cashOutNote"]);
 
+/** Formun bir kutusundaki yazım başka dilde: tutar yazıldığı dilde okunup yeni dilde yazılır, öbür kutular aynı kalır */
+export const kasaYaziminiCevir = (key: string, raw: string, yazildigi: Dil, dil: Dil): string => (TEXT_FIELDS.has(key) ? raw : taslakSayisi(raw, yazildigi, dil));
+
+/** Formun bütün kutuları (dil form açıkken değişince; docs/DIL.md › Sayılar) */
+export const kasaKutulariniCevir = <T extends Record<string, string>>(values: T, yazildigi: Dil, dil: Dil): T =>
+  Object.fromEntries(Object.entries(values).map(([k, v]) => [k, kasaYaziminiCevir(k, v, yazildigi, dil)])) as T;
+
 const PHOTO_KINDS = new Set(["kasa-z", "kasa-pos", "kasa-okc"]);
 
 /**
@@ -69,7 +76,7 @@ export function parseCashDraft(json: string | null, expect: { branch: string; da
     const values = Object.fromEntries(
       Object.entries(raw)
         .filter((e): e is [string, string] => known.has(e[0]) && typeof e[1] === "string")
-        .map(([k, v]) => [k, TEXT_FIELDS.has(k) ? v : taslakSayisi(v, taslakDili(o.y), dil)]),
+        .map(([k, v]) => [k, kasaYaziminiCevir(k, v, taslakDili(o.y), dil)]),
     );
     const photos = Array.isArray(o.p)
       ? o.p.filter(
