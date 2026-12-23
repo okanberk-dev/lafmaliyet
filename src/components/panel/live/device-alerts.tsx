@@ -97,6 +97,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
   async function test() {
     setBusy(true);
     // Bağlantı yoksa "Gönderilemedi" (kaydedilen bir şey yok; "Kaydedilemedi" kasa raporu kayboldu sandırır)
+    // dil-sabit: bildirim bu sabiti kişinin diline çevirir (action-error.ts eylemMetni)
     const res = await tryAction(() => sendTestPush(), { offline: SEND_OFFLINE_TEXT });
     setBusy(false);
     if (!res) return;

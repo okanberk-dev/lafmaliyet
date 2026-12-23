@@ -85,8 +85,10 @@ ekran İngilizce tablosundan izlenir):
 **Dalda, birleşmeyi bekliyor: `dil-bugun` (#612, 0.142.0, göç yok).** Bugün, Genel bakış, Onaylar, Zayi & ikram ve Siparişler
 kişinin dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişiklik yok. Ayrı işleme: bekleyen kasa isteğinin
 zil satırı şubenin müdüründe de görünür (`docs/BILDIRIMLER.md`). Bilerek Türkçe kalan: ay sonu tahmini ve İçgörüler kartı,
-isteğin kayıttaki başlığı (Onaylar › son kararlar), zil satırları. `dil-kasa-sayim` (#613) ile ortak dosyalar: hangisi ikinci
-birleşirse `src/lib/dil/turkce-ascii.ts` yeniden üretilir (`npx tsx scripts/turkce-ascii.ts`). Kalan: sayısı 1 olan İngilizce
+isteğin kayıttaki başlığı (Onaylar › son kararlar), zil satırları, "Düzeltip onayla" formu. `dil-kasa-sayim` (#613) ile ortak
+dosyalar (`src/lib/kasa-hata-metin.ts`, `sube-metin.ts`, `para-metin.ts` ve kasanın retleri): hangisi ikinci birleşirse
+`src/lib/dil/turkce-ascii.ts` yeniden üretilir (`npx tsx scripts/turkce-ascii.ts`), #613 formu İngilizce okuyunca
+`onaylar/kasa-cards.tsx` › `DuzeltmeFormu` sarmalı kalkar. Kalan: sayısı 1 olan İngilizce
 metnin tekil denetimi (`tests/dil-katalog.test.ts`) mağazanın eski kataloglarına (`src/lib/perakende`) henüz bakmıyor.
 
 Uyarlanan testler: ekran sözünü kaynakta arayan testler çevrilmiş dosyayı `turkceKaynak` ile okuyor (savları aynı); bağlantı

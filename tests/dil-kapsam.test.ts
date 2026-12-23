@@ -9,7 +9,7 @@ import { test } from "node:test";
 
 import { CEVRILEN } from "./helpers/dil-cevrilen.mjs";
 import { KOK } from "./helpers/dil-katalog";
-import { dilsizKaynakTara, dilsizTara, dilVarsayilanlilar, dosyalari, kaynakTara, tara } from "./helpers/dil-tarama";
+import { dilsizKaynakTara, dilsizTara, dilVarsayilanlilar, dosyalari, kaynakTara, sabitKaynakTara, sabitTara, tara, turkceSabitler } from "./helpers/dil-tarama";
 
 const kurallar = (kaynak: string, dosya = "x.tsx") => kaynakTara(dosya, kaynak).map((b) => b.kural);
 
@@ -68,6 +68,29 @@ test("tarama: dili verilmezse Türkçe dönen işlev ve bileşen dilsiz kullanı
   assert.deepEqual(adlar('import { etiket as e, kisa } from "@/lib/x";\nimport { Baslik } from "./y";\nconst a = [e(1), kisa()]; const b = <Baslik ad="x" />;'), ["e", "kisa", "Baslik"]);
   assert.deepEqual(adlar('import { etiket, kisa } from "@/lib/x";\nimport { Baslik } from "./y";\nconst a = [etiket(1, dil), kisa(dil)]; const b = <Baslik ad="x" dil={dil} />;'), []);
   assert.deepEqual(adlar('import { etiket } from "@/lib/baska";\nconst a = etiket(1);'), [], "aynı adlı başka işlev");
+});
+
+test("tarama: kayıttaki değer katalog metniyle karşılaştırılmaz", () => {
+  assert.deepEqual(kurallar("const m = genelBakisMetin(dil); const l = x.filter((p) => p.status !== m.receteYok);"), ["karsilastirma"]);
+  assert.deepEqual(kurallar("const m = useMetin(k); if (m.tur === x || x === (m.ad(3))) f();"), ["karsilastirma", "karsilastirma"]);
+  assert.deepEqual(kurallar("const m = useMetin(k); switch (x) { case m.kasa: f(); }"), ["karsilastirma"]);
+  assert.deepEqual(kurallar("const x = y === zayiMetin(dil).diger;"), ["karsilastirma"]);
+  assert.deepEqual(kurallar("const l = rows.filter((m) => m.id === id && m.status !== kod);"), [], "katalog olmayan nesne");
+});
+
+test("tarama: başka dosyadan gelen Türkçe sabit ekrana yazılmaz", () => {
+  const s = turkceSabitler([
+    { dosya: "src/lib/a.ts", kaynak: 'export const GEREKLI = "Şube seçin";\nexport const NOTU = aMetin.tr.not;\nexport const ILETI = hataKaydet(ikiDilde((dil) => aMetin(dil).x));\nexport const EN_COK = 5;\nexport const YOL = "/panel";\nexport const SECENEK = [{ value: "a", label: "Açık" }];\nexport const ADLAR = { a: "Açık" };' },
+    { dosya: "src/lib/b.ts", kaynak: 'export { NOTU as BASKA } from "./a";' },
+  ]);
+  assert.deepEqual([...s].map((x) => x.split("#")[1]).sort(), ["ADLAR", "BASKA", "GEREKLI", "ILETI", "NOTU"]);
+  const bul = (govde: string) => sabitKaynakTara("src/app/x.tsx", `import { GEREKLI, ADLAR, EN_COK, ILETI } from "@/lib/a";\nimport { BASKA } from "@/lib/b";\n${govde}`, s).map((b) => b.metin);
+  assert.deepEqual(bul("toast.error(GEREKLI); const x = <p title={ADLAR.a}>{BASKA}</p>;"), ["GEREKLI", "ADLAR", "BASKA"]);
+  assert.deepEqual(bul("if (x === GEREKLI) throw new UserError(ILETI); f(EN_COK); // dil-sabit: örnek\nf(BASKA);"), [], "karşılaştırma, atılan ileti ve gerekçeli istisna");
+});
+
+test("çevrilmiş dosyalarda başka dosyadan gelen Türkçe sabit yok", () => {
+  assert.deepEqual(sabitTara(CEVRILEN).map((b) => `${b.dosya}:${b.satir} ${b.metin}`), []);
 });
 
 test("çevrilmiş dosyalarda dilsiz çağrı yok", () => {

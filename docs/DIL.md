@@ -89,6 +89,11 @@ Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda is
 - Çevrilmiş ekranın çağırdığı eylemin iletileri ekranla birlikte çevrilir: tamamı çevrilen eylem dosyası da
   `tests/helpers/dil-cevrilen.mjs` listesine girer (`push.ts`, `branch-view.ts`), bir bölümü çevrilenin iletileri kaydedilir
   (`canliHata`, `src/server/actions/canli-hata-metin.ts`).
+- Metni dil alan işlev kuruyorsa ileti de iki dilde kurulur: `new UserError(ikiDilde((dil) => kapaliGunMetni(gun, dil)))`;
+  tutar `bicim(dil)` ile yazılır. Ödeme, geri alma ve menü eylemlerinin retleri `src/lib/karar-hata-metin.ts`,
+  kasanınkiler `src/lib/kasa-hata-metin.ts`.
+- laffogato.net'in ve siteye yazan yolun iletileri kayıtta ve öteki ekranlarda Türkçe kalır; çevrilmiş ekran gösterirken
+  `siteHatasi(metin, dil)` ile çevirir (`src/lib/site-menu/site-hata-metin.ts`).
 - Bir Türkçe metnin iki ayrı İngilizcesi olamaz (geliştirmede hata verir).
 
 ## Sayılar
@@ -128,7 +133,10 @@ Ekranın adı metinde menüdekiyle aynı yazılır. "unpaid" yalnız borçtur; �
 - `tests/dil-katalog.test.ts`: iki dilin anahtarları, işlevleri, yerleri aynı; İngilizcede Türkçe sözcük yok, sözlükteki
   terim ve ekran adı her katalogda aynı, sayısı 1 olan metin tekil.
 - `tests/dil-kapsam.test.ts`: listedeki dosyada katalog dışında ekran metni yok. Bilerek sabit metin satırında ya da üstündeki
-  satırda `// dil-sabit: <neden>` ister.
+  satırda `// dil-sabit: <neden>` ister. İçe aktarılan Türkçe sabit (`BÜYÜK_HARF`) de metindir; kayıttaki değer
+  katalog metniyle karşılaştırılmaz (durum dile göre değişmez).
+- `tests/dil-ileti.test.ts`: çevrilmiş ekranların çağırdığı eylemlerden ulaşılan her `UserError` iki dilde ya da kayıtlı;
+  değişkenle gelen ileti testte kaynağıyla yazılır. `tests/dil-site-hatasi.test.ts`: sitenin bütün iletileri çevriliyor.
 - `tests/dil-cozum*.test.ts`, `tests/dil-cerez.test.ts`, `tests/dil-hesap-db.test.ts`: sıra, kapılar, çerezler, seçim.
 - `tests/dil-sabit-db.test.ts`: kimse dil seçmediyse kasaya giden yanıt bayt bayt aynı; kasayla sözleşme.
 - Kaynağı metin olarak sınayan test, çevrilmiş dosyayı `turkceKaynak(yol)` ile okur (`tests/helpers/turkce-kaynak.ts`):
@@ -149,8 +157,8 @@ Ekranın adı metinde menüdekiyle aynı yazılır. "unpaid" yalnız borçtur; �
 | Giriş, iki adımlı, davet, parola, uygulama bağlama onayı, indirme sayfası | İki dilde |
 | Hesabım, Hatırlatıcılarım | İki dilde |
 | Bugün | İki dilde; içgörü satırları Türkçe, "Bugün mağazada" kartı şubenin ya da kişinin dilinde |
-| Genel bakış | İki dilde; ay sonu tahmini ve İçgörüler kartı Türkçe (sonraki dilim) |
-| Onaylar, Zayi & ikram, Siparişler | İki dilde; isteğin kayıttaki başlığı, not ve adlar yazıldığı gibi |
+| Genel bakış | İki dilde (ay sonu rakamı ve dökümü dahil); ay sonu tahmini kartı ve İçgörüler Türkçe (sonraki dilim) |
+| Onaylar, Zayi & ikram, Siparişler | İki dilde; isteğin kayıttaki başlığı, not ve adlar yazıldığı gibi. Geç raporun kasa dökümü ve fotoğrafları Kasa raporu çevrilene dek Türkçe; "Düzeltip onayla" formu bütünüyle Türkçe (yazımı ve okuması aynı kuralda) |
 | Yönetim konsolu: giriş, kabuk, menü | İki dilde; sayfaları Türkçe |
 | Mağaza ekranları | Çoğu iki dilde (şubenin ya da kişinin dilinde); kalan Türkçe parçalar sırada |
 | Kullanıcılar | Yalnız dil alanı eklendi; sayfa Türkçe |

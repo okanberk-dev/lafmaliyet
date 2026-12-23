@@ -139,6 +139,8 @@ type Phase = "aciliyor" | "canli" | "cekiliyor" | "duraklatildi";
 
 export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: (r: LiveCameraResult) => void }) {
   const m = useKitMetni();
+  // dil-sabit: kamerayı yalnız Türkçe ekranlar açar (Kasa raporu, Faturalar, asistan); onlarla birlikte çevrilir
+  const ipucu = LIVE_HINT_TEXT;
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -463,14 +465,14 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
       : phase === "duraklatildi"
         ? m.kamera.durdu
         : phase === "cekiliyor"
-          ? LIVE_HINT_TEXT.cekiliyor
+          ? ipucu.cekiliyor
           : !detecting
             ? m.kamera.cerceve
             : hint === "karanlik" && torch.supported && !torch.on
               ? m.kamera.isikAz
               : hint === "hazir" || (ready && !auto)
-                ? LIVE_HINT_TEXT.hazir
-                : LIVE_HINT_TEXT[hint];
+                ? ipucu.hazir
+                : ipucu[hint];
 
   return (
     <dialog

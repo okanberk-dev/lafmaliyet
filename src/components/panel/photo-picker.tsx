@@ -139,6 +139,7 @@ export function usePhotoUpload() {
         original = await compressImage(scan.original, ORIGINAL_COMPRESS);
       } else blob = await compressImage(source);
     } catch (e) {
+      // dil-sabit: fotoğraf yüklemeyi yalnız Türkçe ekranlar kullanır; onlarla birlikte çevrilir
       setPhase({ kind: "error", message: e instanceof PhotoCompressError ? e.message : COMPRESS_ERROR_TEXT });
       return null;
     }
