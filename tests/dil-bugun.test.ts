@@ -10,23 +10,32 @@ import { test } from "node:test";
 
 import ts from "typescript";
 
+import { zNoOrder } from "../src/lib/cash-report";
 import { cashOutCardTitle, cashOutFlags, cashOutRequestTitle, lineChanges, lineText, type CashOutLineT } from "../src/lib/cash-out-requests";
+import { bugunMetin } from "../src/lib/bugun-metin";
+import { kasaIc } from "../src/lib/asilpos/kasa-adi";
 import { unpricedNotice } from "../src/lib/count-item";
 import type { Dil } from "../src/lib/dil";
 import { bicim } from "../src/lib/dil/bicim";
 import { cozHata } from "../src/lib/dil/hata";
 import { ortakBicim } from "../src/lib/dil/ortak-bicim";
+import { ekranParaMetin } from "../src/lib/ekran-para-metin";
+import { paraKapaliNedeni } from "../src/lib/ekran-para";
 import { genelBakisDokumMetin } from "../src/lib/genel-bakis-dokum-metin";
 import { genelBakisKartMetin } from "../src/lib/genel-bakis-kart-metin";
 import { giderGrubuMetin } from "../src/lib/gider-grubu-metin";
 import { onayKasaMetin } from "../src/lib/onaylar-kasa-metin";
 import { onayMetin } from "../src/lib/onaylar-metin";
-import { inactiveIngredientsIssue, negativeQtyIssue, pendingSummary } from "../src/lib/recipe-change";
+import { onayGrubuBasligi } from "../src/lib/perakende/magaza-bildirim";
+import { inactiveIngredientsIssue, negativeQtyIssue, pendingSummary, qtyLabel } from "../src/lib/recipe-change";
 import { daysLeftLabel } from "../src/lib/reminders";
+import { soldOutLineText } from "../src/lib/site-menu/sold-out";
 import { callAckDoneMessage, callGoneMessage } from "../src/lib/site-orders/calls";
 import { staleMessage } from "../src/lib/site-orders/stage";
 import { requestCountsText } from "../src/lib/staff-requests";
+import { qtyText } from "../src/lib/waste";
 import { wasteItemText } from "../src/lib/waste-requests";
+import { zayiMetin } from "../src/lib/zayi-ekran-metin";
 import { zayiIstekMetin } from "../src/lib/zayi-metin";
 
 import { KOK, tsDosyalari } from "./helpers/dil-katalog";
@@ -72,6 +81,58 @@ const CUMLELER: [string, (dil?: Dil) => unknown, unknown, unknown][] = [
     { title: "Fiyatı girilmemiş 4 hammadde", body: "Milk, Ice, Flour ve 1 hammadde daha · Hammaddeler'den paket fiyatını girin." },
     { title: "4 ingredients without a price", body: "Milk, Ice, Flour and 1 more ingredient · Enter the pack price under Ingredients." },
   ],
+  ["tek ve çok birim", (d) => [1, 2, 0.5].map((n) => qtyText(n, "DİLİM", d)), ["1 DİLİM", "2 DİLİM", "0,5 DİLİM"], ["1 SLICE", "2 SLICES", "0.5 SLICES"]],
+  ["reçete satırının tek dilimi", (d) => qtyLabel({ qty: 1, qtyExpr: null, unit: "dilim" }, d), "1 dilim", "1 slice"],
+  [
+    "yabancı kafede ayın zayi kaydı",
+    (d) => [1, 2].map((n) => zayiMetin(d).kayit("", n)),
+    ["kayıt", "kayıt"],
+    ["entry", "entries"],
+  ],
+  [
+    "uzun süredir tükenmiş ürün",
+    (d) => soldOutLineText([{ id: "1", name: "Tiramisu", by: "Ayşe", at: "2026-12-21T09:00:00Z", staff: true }], new Date("2026-12-23T10:00:00Z"), d),
+    { text: "Tiramisu 2 gündür tükendi: geldiyse satışa açın", tone: "warn" },
+    { text: "Tiramisu has been sold out for 2 days. If it has arrived, put it back on sale", tone: "warn" },
+  ],
+  [
+    "kapalı gün: önce kasaya bakın (Bugün)",
+    (d) => bugunMetin(d).icinDediOnaylamadanOnce("Ayşe", "X", bugunMetin(d).kafeKapaliydi, kasaIc("Eski kasa", d)),
+    "Ayşe X için kafe kapalıydı dedi. Onaylamadan önce o günün eski kasa / banka POS'una bakın.",
+    "Ayşe said the café was closed on X. Before you approve, check the old till / the card terminal for that day.",
+  ],
+  [
+    "kapalı gün: önce kasaya bakın (Onaylar)",
+    (d) => ["Eski kasa", "AsilPOS"].map((k) => onayKasaMetin(d).onaylamadanOnceOGunun(kasaIc(k, d))),
+    ["Onaylamadan önce o günün eski kasa / banka POS'una bakın; satış varsa reddedin.", "Onaylamadan önce o günün AsilPOS / banka POS'una bakın; satış varsa reddedin."],
+    ["Before you approve, check the old till / the card terminal for that day; reject it if there were sales.", "Before you approve, check AsilPOS / the card terminal for that day; reject it if there were sales."],
+  ],
+  [
+    "geç raporun Z no sırası",
+    (d) => {
+      const [once, sonra] = [{ date: "2026-10-13", zNo: "1203" }, { date: "2026-10-15", zNo: "1206", pending: true }];
+      return [zNoOrder(once, "1204", sonra, d), zNoOrder(once, "12", null, d), zNoOrder(null, "1207", sonra, d), zNoOrder({ ...once, zNo: null }, null, null, d)].map((z) => z.text.replace(/\u00a0/g, " "));
+    },
+    [
+      "Z no 1204 · önceki 1203 (13 Ekim) · sonraki 1206 (15 Ekim, onay bekliyor)",
+      "Z no sırası tutmuyor: önceki 1203 (13 Ekim) bu rapordan büyük ya da eşit (bu rapor 12)",
+      "Z no sırası tutmuyor: sonraki 1206 (15 Ekim, onay bekliyor) bu rapordan küçük ya da eşit (bu rapor 1207)",
+      "Z no yok · önceki Z no yok (13 Ekim)",
+    ],
+    [
+      "Z no. 1204 · previous 1203 (13 October) · next 1206 (15 October, waiting for approval)",
+      "Z numbers are out of order: previous 1203 (13 October) is higher than or equal to this report’s (this report 12)",
+      "Z numbers are out of order: next 1206 (15 October, waiting for approval) is lower than or equal to this report’s (this report 1207)",
+      "No Z number · previous no Z number (13 October)",
+    ],
+  ],
+  [
+    "para biriminde kapalı ekran",
+    (d) => [ekranParaMetin(d).baslik, paraKapaliNedeni("/panel/siparisler", d)],
+    ["Bu ekran bu şubenin para biriminde henüz gösterilmiyor", "Türk lirasıyla çalışan şubelerde açık."],
+    ["This screen isn’t available in this branch’s currency yet", "Open in branches that work in Turkish lira."],
+  ],
+  ["zilin onay grubu", (d) => [onayGrubuBasligi("admin", [], d), onayGrubuBasligi("staff", [], d)], ["Onaylar", "İsteklerim"], ["Approvals", "My requests"]],
 ];
 
 for (const [ad, cagri, tr, en] of CUMLELER)

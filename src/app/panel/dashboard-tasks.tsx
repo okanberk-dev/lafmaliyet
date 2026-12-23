@@ -9,9 +9,10 @@ import type { FieldSource } from "@/lib/calc/types";
 import { missingText } from "@/lib/cash-month";
 import { CASH_OUT_INVOICES_HREF, cashOutInvoiceDay, pendingCashOutSummary, type InvoiceCashOut } from "@/lib/cash-outs";
 import { datasetCategories, isSeparateCategory } from "@/lib/invoice-categories";
-import { commonListWaitText, asilposMonthNotes } from "@/lib/asilpos/sales";
+import { asilposMonthWarnings, commonListWaitText } from "@/lib/asilpos/sales";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
+import { boyKodu } from "@/lib/dil/birim";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { genelBakisKartMetin } from "@/lib/genel-bakis-kart-metin";
 import { subeParasi } from "@/lib/para";
@@ -206,7 +207,7 @@ export function monthTaskFacts(
     .sort((a, b) => b[1] - a[1])
     .map(([id]) => model.products.find((p) => p.product.id === id))
     .filter((p) => !!p);
-  const noRecipeNames = noRecipeProducts.map((p) => `${p.product.name} · ${p.product.size}`);
+  const noRecipeNames = noRecipeProducts.map((p) => `${p.product.name} · ${boyKodu(p.product.size, dil)}`);
   // Satırı olan ama maliyeti 0 çıkan ürün: reçetesi boş değil, malzemeleri fiyatsız (durumu yine "Reçete yok")
   const unpricedRecipes = noRecipeProducts.filter((p) => p.lines.length > 0).length;
   const pm = model.pnlMonth(month);
@@ -231,7 +232,7 @@ export function monthTaskFacts(
         : {}),
       summaryRows: sales.lines.filter((l) => isSummaryRow(l.line.posName)).length,
       refMonth,
-      ...(lp && st ? { asilpos: { source: st.source, days: st.asilpos?.days ?? 0, warning: asilposMonthNotes(st, lp.switchDay).warnings[0] ?? null } } : {}),
+      ...(lp && st ? { asilpos: { source: st.source, days: st.asilpos?.days ?? 0, warning: asilposMonthWarnings(st, lp.switchDay, dil)[0] ?? null } } : {}),
       source: (({ kind, manual, missing }) => ({ kind, manual, missing }))(salesSourceOf(month, lp?.switchDay ?? model.settings.asilposGecisGunu, lp, undefined, dil)),
       ...(() => {
         const c = model.ds.commonLists?.find((x) => x.month === month && x.through === null);

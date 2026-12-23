@@ -7,6 +7,7 @@ import { dayRangeTR } from "@/lib/asilpos/sales";
 import { basabasMetin } from "@/lib/basabas-metin";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
+import { boyKodu } from "@/lib/dil/birim";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { genelBakisDokumMetin } from "@/lib/genel-bakis-dokum-metin";
 import { kurus } from "@/lib/money";
@@ -168,7 +169,7 @@ function salesBuckets(d: DashboardData, urunlerAcik = true, dil: Dil = "tr"): Sa
             key: `kategori:${pc.category?.id ?? 0}`,
             label: pc.category?.name ?? m.kategorisiz,
             item: `urun:${pc.product.id}`,
-            name: pc.product.size ? `${pc.product.name} · ${pc.product.size}` : pc.product.name,
+            name: pc.product.size ? `${pc.product.name} · ${boyKodu(pc.product.size, dil)}` : pc.product.name,
             href: urunlerAcik ? productHref(pc.product.id, d.month) : undefined,
           };
     let b = buckets.get(where.key);

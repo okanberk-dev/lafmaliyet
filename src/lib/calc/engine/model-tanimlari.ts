@@ -5,6 +5,7 @@ import { genelBakisHesapMetin } from "../../genel-bakis-hesap-metin";
 import type { OptionKind, SiteRevenue } from "../../site-sales/calc";
 import type { SiteSalesLine } from "../../site-sales/schema";
 import type { StockLayer } from "../fifo";
+import { personelUyariMetin } from "../personel-uyari-metin";
 import type {
   Category,
   ExpenseCategory,
@@ -191,8 +192,8 @@ export function partTimeCountText(rows: readonly Pick<StaffCost, "calledDays">[]
 }
 
 /** Bağlantısız part-time uyarısı (hücre ve Maaşlar) */
-export function partTimeUnlinkedText(people: readonly Pick<Staff, "name">[]): string {
-  return `${people.map((p) => p.name).join(", ")}: Vardiya kişisi bağlı değil, çağrıldığı gün bilinmiyor; günlük ücret sayılmadı (tahmin yok). Maaşlar'da Vardiya bağlantısını seçin.`;
+export function partTimeUnlinkedText(people: readonly Pick<Staff, "name">[], dil: Dil = "tr"): string {
+  return personelUyariMetin(dil).baglantisizNeden(people.map((p) => p.name).join(", "));
 }
 
 /** Bağlantısız part-time uyarısının kişisiz hâli (maaşı görmeyen rol): kişi sayısı, ad yok; Maaşlar yöneticinin */

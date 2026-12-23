@@ -10,7 +10,7 @@ import { NotificationBell } from "@/components/ui/notification-bell";
 import { TONE_ICON, TONE_TILE, type NoticeTone } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { alertTone } from "@/app/panel/alert-tone";
-import { useMetin } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { canliMetin } from "@/components/panel/live/canli-metin";
 import type { Role } from "@/lib/constants";
 import { onayGrubuBasligi } from "@/lib/perakende/magaza-bildirim";
@@ -84,6 +84,7 @@ export function NotificationMenu({
   role?: Role;
 }) {
   const m = useMetin(canliMetin);
+  const dil = useDil();
   const reduce = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -101,7 +102,7 @@ export function NotificationMenu({
     { id: "hatirlatici", label: m.bolum.hatirlaticilarim, items: visible.filter((n) => n.group === "hatirlatici") },
     // Yöneticide onay bekleyen öneri ve istekler; personelde önerilerinin ve isteklerinin sonucu (docs/ONAYLAR.md). Mağaza
     // müdüründe onay bekleyen mağaza belgesi varken "Onaylar" (src/lib/perakende/magaza-bildirim.ts onayGrubuBasligi)
-    { id: "onay", label: onayGrubuBasligi(role, list), items: visible.filter((n) => n.group === "onay") },
+    { id: "onay", label: onayGrubuBasligi(role, list, dil), items: visible.filter((n) => n.group === "onay") },
     { id: "kasa", label: m.grup.kasa, items: visible.filter((n) => n.group === "kasa") },
     { id: "kontrol", label: m.grup.kontrol, items: visible.filter((n) => n.group === "kontrol") },
     { id: "odeme", label: m.bolum.odemeler, items: visible.filter((n) => n.group === "odeme") },

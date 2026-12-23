@@ -363,7 +363,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
   // Z no sırası yalnız aynı kasanın komşusuyla (AsilPOS'a geçişte Z numarası 1'den başlar)
   const zPrev = prev && card.asilpos.sameTill.prev ? { date: prev.date, zNo: prev.zNo, pending: prev.kind === "bekleyen" } : null;
   const zNext = next && card.asilpos.sameTill.next ? { date: next.date, zNo: next.zNo, pending: next.kind === "bekleyen" } : null;
-  const z = zNoOrder(zPrev, f.zNo, zNext);
+  const z = zNoOrder(zPrev, f.zNo, zNext, dil);
   const zOtherTill = (prev && !card.asilpos.sameTill.prev) || (next && !card.asilpos.sameTill.next);
   const carry = computeCash(f).carryOver;
   const blocked = card.reported ? m.buGununRaporuArtik : card.olderPending ? olderFirstText(card.olderPending, dil) : null;
@@ -414,7 +414,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
           {card.handedTo ? (
             <span className="text-ink-soft">
               {" "}
-              · {card.handedTo === "bankaya" ? m.bankayaYatirildi : m.alan2(card.handedTo)} {m.yazdi(card.requestedByName)}
+              · {card.handedTo.kind === "banka" ? m.bankayaYatirildi : m.alan2(card.handedTo.name)} {m.yazdi(card.requestedByName)}
             </span>
           ) : null}
         </p>
@@ -491,7 +491,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
               ? handover
                 ? m.teslimiAldimBankadaGordum
                 : m.teslimYazdiysanizTeslimiAldim
-              : m.buTeslimiAldimBankada(money(f.handedOver), card.handedTo ? `, ${card.handedTo === "bankaya" ? m.banka : card.handedTo}` : "")
+              : m.buTeslimiAldimBankada(money(f.handedOver), card.handedTo ? `, ${card.handedTo.kind === "banka" ? m.banka : card.handedTo.name}` : "")
           }
         />
       ) : null}

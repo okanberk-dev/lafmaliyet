@@ -9,6 +9,8 @@
 // Çalıştırma: npx tsx --test tests/gerekceli-artiklar.test.ts
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { before, test } from "node:test";
 
 import { createElement } from "react";
@@ -94,10 +96,10 @@ test("KP-49: tipte kapalı kart şubenin dilinde; Türkçe metin bugünküyle ay
   // Mağazanın kendi "Stock count"ıyla karışmaz
   assert.equal(TIPLI_EKRANLAR.find((e) => e.href === "/panel/sayim")?.en, "Ingredient stock count");
   // Kapı şubenin dilini okur; Türkçe şubede (ve dil verilmezse) FeatureOff bugünkü gibi
-  const kapi = read("src/components/panel/tip-kapisi.tsx");
+  const kapi = readFileSync(join(__dirname, "../src/components/panel/tip-kapisi.tsx"), "utf8");
   assert.match(kapi, /const dil: SubeDili = view\.branches\.find\(\(b\) => b\.id === view\.scope\)\?\.locale === "en" \? "en" : "tr";/);
   assert.match(kapi, /<FeatureOff title=\{m\.baslik\} [^>]*emptyText=\{m\.neden\} dil=\{dil\} \/>/);
-  assert.match(kapi, /<FeatureOff title=\{PARA_KAPALI_BASLIK\} [^>]*emptyText=\{paraKapaliNedeni\(path\)\} \/>/, "para biriminin kartı değişmedi");
+  assert.match(kapi, /<FeatureOff title=\{ekranParaMetin\(dil\)\.baslik\} [^>]*emptyText=\{paraKapaliNedeni\(path, dil\)\} dil=\{dil\} \/>/, "para biriminin kartı kişinin dilinde");
 });
 
 test("KP-49: FeatureOff'un açık şubeler cümlesi şubenin dilinde; Türkçe çıktı bugünkü gibi", () => {

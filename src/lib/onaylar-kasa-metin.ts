@@ -267,7 +267,7 @@ export const onayKasaMetin = katalog("onay kasa kartları", {
     oGunPanelde: "In the panel that day",
     kasaRaporuKasadanCikan: "No cash report, cash out, waste, checklist, karaoke or staff activity.",
     gunuAc: "Open day",
-    onaylamadanOnceOGunun: (kasa) => `Before approving, check that day’s ${kasa} / bank POS; reject it if there were sales.`,
+    onaylamadanOnceOGunun: (kasa) => `Before you approve, check ${kasa} / the card terminal for that day; reject it if there were sales.`,
     notButunPersoneleGorunur: "Note (all staff can see it; don’t write amounts)",
     oGunKayitVar: "That day has records; it can’t be approved as closed.",
     opEkle: "Addition",

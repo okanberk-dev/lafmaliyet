@@ -104,7 +104,11 @@ Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda is
 okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Katalog işlevine biçimlenmiş sayı
 (`num(n)`) giderse İngilizcenin tekili `String(n) === "1"` ile seçilir. Tarih iki dilde gün.ay.yıl; para biriminin işareti
 değişmez. Sayı yazılan ekran çevrilirken kutusu gösterimle **aynı anda** okuma kuralına (`sayiOku`, `yuzdeOku`,
-`adetOku`) geçer: Zayi'nin miktarı ve Onaylar'da yeni ürünün satış fiyatı geçti; çevrilmemiş ekranın kutusu Türkçe yazımı okur. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
+`adetOku`) geçer: Zayi'nin miktarı ve Onaylar'da yeni ürünün satış fiyatı geçti; çevrilmemiş ekranın kutusu Türkçe yazımı okur.
+Çevrilmemiş form İngilizce bir bölümün içinde çizilecekse `<DilSaglayici dil="tr" istek={istek}>` ile sarılır, tutarları da
+Türkçe yazılır: Onaylar'daki kasa raporu formu (`DuzeltmeFormu`) ve mağazanın Satışlar'ındaki ay bilgisi formu
+(`MonthInfoForm`). Miktarın birimi `miktarBirimi(num(n), birim, dil)` ile yazılır ("1 SLICE", "2 SLICES"); miktarsız yerde
+`birimAdi(birim, dil)` çoğuldur. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
 her para birimine açık ekranlar `src/lib/dil/ortak-bicim.ts`'i kullanır ([PARA-BICIMI.md](PARA-BICIMI.md)). Dosyadan ya da
 yapıştırmadan gelen sayı belgenin dilindedir, kişinin değil (`// dil-sabit: belge`).
 
@@ -137,7 +141,8 @@ Ekranın adı metinde menüdekiyle aynı yazılır. "unpaid" yalnız borçtur; �
 - `tests/dil-kapsam.test.ts`: listedeki dosyada katalog dışında ekran metni yok. Bilerek sabit metin satırında ya da üstündeki
   satırda `// dil-sabit: <neden>` ister. İçe aktarılan Türkçe sabit (`BÜYÜK_HARF`) de metindir; kayıttaki değer
   katalog metniyle karşılaştırılmaz (durum dile göre değişmez), kayıttaki birim ve neden ekrana olduğu gibi yazılmaz
-  (`birimAdi`, `qtyText`, `wasteReasonText`). Resmî ad da ("KDV") katalogdan gelir.
+  (`birimAdi`, `boyKodu`, `qtyText`, `wasteReasonText`). Sunucu karta sözü değil türü gönderir (teslim alan `banka`
+  ya da ad), sözü kart kendi dilinde seçer. Resmî ad da ("KDV") katalogdan gelir.
 - `tests/dil-ileti.test.ts`: çevrilmiş ekranların çağırdığı eylemlerden ulaşılan her `UserError` iki dilde ya da kayıtlı;
   değişkenle gelen ileti testte kaynağıyla yazılır. `tests/dil-site-hatasi.test.ts`: sitenin bütün iletileri çevriliyor.
 - `tests/dil-cozum*.test.ts`, `tests/dil-cerez.test.ts`, `tests/dil-hesap-db.test.ts`: sıra, kapılar, çerezler, seçim.
@@ -146,6 +151,8 @@ Ekranın adı metinde menüdekiyle aynı yazılır. "unpaid" yalnız borçtur; �
   katalogdaki Türkçe metin kullanıldığı yere geri yazılır, testin savı değişmez.
 - `tests/dil-bugun.test.ts`, `tests/dil-genel-bakis.test.ts`: Bugün, Onaylar, Zayi, Siparişler ve Genel bakış'ın kurduğu
   cümleler; dil verilmeyen çağrı eski Türkçesiyle aynı, İngilizcesinde Türkçe sözcük yok, tutar ve bağlantı aynı.
+- `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: çevrilmemiş formun gösterdiği tutar, kutusuna aynen
+  yazılınca aynı sayı okunur; geç raporun kartında teslim alan ve Z no sırası kartın dilinde.
 - `scripts/dil-onay-e2e.ts`: İngilizce müdür onaylar ve reddeder, beş ekranda Türkçe sözcük ve yatay taşma aranır.
 - `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı. İkisi de CI işi değildir; ekran çeviren her PR'da koşulur.

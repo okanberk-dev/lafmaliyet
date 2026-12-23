@@ -1,5 +1,5 @@
 import type { Dil } from "./dil";
-import { birimAdi } from "./dil/birim";
+import { miktarBirimi } from "./dil/birim";
 import { ortakBicim } from "./dil/ortak-bicim";
 import { zayiMetin } from "./zayi-ekran-metin";
 
@@ -54,7 +54,7 @@ export function productLabel(p: { name: string; size: string }): string {
 
 /** "2 adet", "1,5 KG" */
 export function qtyText(qty: number, unit: string, dil: Dil = "tr"): string {
-  return `${ortakBicim(dil).num(qty, 3)} ${birimAdi(unit, dil)}`;
+  return miktarBirimi(ortakBicim(dil).num(qty, 3), unit, dil);
 }
 
 export interface WasteLine {

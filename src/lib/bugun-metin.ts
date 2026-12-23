@@ -237,7 +237,7 @@ export const bugunMetin = katalog("bugün", {
     raporaBak: "Open the report",
     sayimYok: "No count",
     onayBekliyor: "Waiting for approval",
-    icinDediOnaylamadanOnce: (by, yesterday, x, x2) => `${by} said ${x} on ${yesterday}. Before you approve, check the ${x2} / bank card terminal for that day.`,
+    icinDediOnaylamadanOnce: (by, yesterday, x, x2) => `${by} said ${x} on ${yesterday}. Before you approve, check ${x2} / the card terminal for that day.`,
     kafeKapaliydi: "the café was closed",
     onayaBak: "Go to approval",
     onayda: "In approval",

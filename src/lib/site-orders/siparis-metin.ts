@@ -332,7 +332,7 @@ export const siparisMetin = katalog("siparişler", {
     dun: (ms) => `yesterday ${ms}`,
     dakikadir: (x) => `for ${x} min`,
     gundur: (hour_ms) => `for ${hour_ms} ${String(hour_ms) === "1" ? "day" : "days"}`,
-    tukendiGeldiyseSatisaAcin: (name, now) => `${now}: ${name} sold out. If it has arrived, put it back on sale`,
+    tukendiGeldiyseSatisaAcin: (name, now) => `${name} has been sold out ${now}. If it has arrived, put it back on sale`,
     tukendi3: (sorted) => `Sold out: ${sorted}`,
     gecersizCagri: "Invalid call",
     ekranSiteninBildirimiyleBirazdan: "The screen will update shortly when the site reports it.",

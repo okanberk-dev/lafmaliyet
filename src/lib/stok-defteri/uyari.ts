@@ -12,7 +12,7 @@
  */
 
 import type { Dil } from "../dil";
-import { birimAdi } from "../dil/birim";
+import { miktarBirimi } from "../dil/birim";
 import { ortakBicim } from "../dil/ortak-bicim";
 import { odemeKartiMetin } from "../odeme-karti-metin";
 import type { OnHandLine } from "./eldeki";
@@ -62,7 +62,7 @@ export function ledgerAlerts(
     // Bitti uyarısı asgari seviyesi girilmiş ya da dönemde girişi olan kalemde: hiç kullanılmayan, sıfır sayılmış kalem gürültü olmasın
     if (status === "bitti" && threshold === null && !hasEntry(l) && !(l.openingCountQty > EPS)) continue;
     if (kip === "faturasiz" && !hasEntry(l) && !(threshold !== null && l.openingCountQty * l.factor > threshold + EPS)) continue;
-    const unit = (own: number) => `${ortakBicim(dil).num(own / l.factor, l.factor >= 1000 ? 2 : 1)} ${birimAdi(l.countUnit, dil)}`;
+    const unit = (own: number) => miktarBirimi(ortakBicim(dil).num(own / l.factor, l.factor >= 1000 ? 2 : 1), l.countUnit, dil);
     out.push({
       ingredientId: l.ingredientId,
       name: l.name,

@@ -10,6 +10,7 @@
  */
 
 import { BRANCH_PARAM } from "../branches";
+import type { Dil } from "../dil";
 import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 import { magazaGunuMetinleri } from "./magaza-gunu";
@@ -43,6 +44,9 @@ export interface MagazaBildirimMetinleri {
   cikisGovde: (n: number) => string;
   /** Telefon bildiriminin çıkış başlığı (tek belge) */
   cikisBaslik: string;
+  /** Zilin `onay` grubunun başlığı (onayGrubuBasligi) */
+  onaylar: string;
+  isteklerim: string;
 }
 
 export const MAGAZA_BILDIRIM_METINLERI = katalog<MagazaBildirimMetinleri>("mağaza bildirimi", {
@@ -50,11 +54,15 @@ export const MAGAZA_BILDIRIM_METINLERI = katalog<MagazaBildirimMetinleri>("mağa
     sayimGovde: "Kasa farkı hesapladı; farkı inceleyip onaylayın.",
     cikisGovde: () => "Okutulan ürünleri denetleyip tamamlayın.",
     cikisBaslik: "Stok çıkışı tamamlanmanızı bekliyor",
+    onaylar: "Onaylar",
+    isteklerim: "İsteklerim",
   },
   en: {
     sayimGovde: "The till has worked out the differences; review and approve them.",
     cikisGovde: (n) => (n === 1 ? "Check the scanned items and complete it." : "Check the scanned items and complete them."),
     cikisBaslik: "A stock removal is waiting for you to complete it",
+    onaylar: "Approvals",
+    isteklerim: "My requests",
   },
 });
 
@@ -69,12 +77,13 @@ export const MAGAZA_ZIL_ONEKI = "magaza-";
  * Zilin `onay` grubunun başlığı (src/components/panel/notifications.tsx). Yöneticide hep "Onaylar". Öteki rollerde
  * "İsteklerim" (önerilerinin ve isteklerinin sonucu; docs/ONAYLAR.md); ama grupta mağazanın onay bekleyen belgesi varsa
  * (mağaza müdürü) "Onaylar": satır onun yapacağı iş. Mağaza satırı yalnız yöneticiye ve mağazanın müdürüne gider, kafe
- * şubesinin müdüründe ve personelde başlık bugünkü gibi "İsteklerim" kalır
+ * şubesinin müdüründe ve personelde başlık bugünkü gibi "İsteklerim" kalır. `dil`: zili açanın dili
  */
-export function onayGrubuBasligi(role: string, satirlar: readonly { id: string; group?: string | null }[]): "Onaylar" | "İsteklerim" {
+export function onayGrubuBasligi(role: string, satirlar: readonly { id: string; group?: string | null }[], dil: Dil = "tr"): string {
+  const m = MAGAZA_BILDIRIM_METINLERI(dil);
   // yönetici-kapsamı: muaf yalnız başlık metni
-  if (role === "admin") return "Onaylar";
-  return satirlar.some((n) => n.group === "onay" && n.id.startsWith(MAGAZA_ZIL_ONEKI)) ? "Onaylar" : "İsteklerim";
+  if (role === "admin") return m.onaylar;
+  return satirlar.some((n) => n.group === "onay" && n.id.startsWith(MAGAZA_ZIL_ONEKI)) ? m.onaylar : m.isteklerim;
 }
 
 /** Bağlantıya mağazanın seçimi: seçici `?sube=`'yi çereze benimsetir (yönetici "Tümü"deyken de belge açılır) */

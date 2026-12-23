@@ -187,7 +187,7 @@ async function branchContinuity(
   let others = 0;
   for (let d = addDays(prev.date, 1); d < next.date; d = addDays(d, 1)) if (d !== date && !shut.has(d)) others++;
   return {
-    zGap: zGapOf(date, prev, next, others),
+    zGap: zGapOf(date, prev, next, others, dil),
     opening: openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: next.date, opening: next.opening }, ortakBicim(dil).paraBicimi((await kayitParasi(prev.branchId)).birim), dil),
   };
 }

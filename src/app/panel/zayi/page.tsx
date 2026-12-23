@@ -370,8 +370,8 @@ async function WasteMonth({ month, today }: { month: string; today: string }) {
       ) : null}
       {yabanci ? (
         <div className="grid grid-cols-2 gap-3 px-5 pb-4 lg:grid-cols-3">
-          <Stat label={m.zayi} value={num(sum.zayi.count)} sub={m.kayit(sum.zayi.asilpos ? m.asilpostan(num(sum.zayi.asilpos)) : "")} compact />
-          <Stat label={m.ikram} value={num(sum.ikram.count)} sub={m.kayit(sum.ikram.asilpos ? m.asilpostan(num(sum.ikram.asilpos)) : "")} compact />
+          <Stat label={m.zayi} value={num(sum.zayi.count)} sub={m.kayit(sum.zayi.asilpos ? m.asilpostan(num(sum.zayi.asilpos)) : "", sum.zayi.count)} compact />
+          <Stat label={m.ikram} value={num(sum.ikram.count)} sub={m.kayit(sum.ikram.asilpos ? m.asilpostan(num(sum.ikram.asilpos)) : "", sum.ikram.count)} compact />
           <Stat
             label={m[OFF_LABEL[source]]}
             value={off ? tl(off) : "–"}

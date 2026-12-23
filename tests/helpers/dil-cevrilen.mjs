@@ -68,6 +68,7 @@ export const CEVRILEN = [
   "src/components/panel/sidebar-nav.tsx",
   "src/components/panel/sidebar.tsx",
   "src/components/panel/theme-choice.tsx",
+  "src/components/panel/tip-kapisi.tsx",
   "src/components/panel/top-actions.tsx",
   "src/lib/site-orders/calls.ts",
   "src/lib/site-orders/stage.ts",

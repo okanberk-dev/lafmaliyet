@@ -119,7 +119,7 @@ test("zilin Onaylar başlığı: yöneticide hep Onaylar; müdürde mağaza sat�
   assert.equal(onayGrubuBasligi("manager", [dusen, istek]), "İsteklerim");
   assert.equal(dusen.title, "İstekleriniz yüklenemedi");
   // Zil bileşeni başlığı bu işlevle koyar
-  assert.match(read("src/components/panel/notifications.tsx"), /\{ id: "onay", label: onayGrubuBasligi\(role, list\), items: visible\.filter\(\(n\) => n\.group === "onay"\) \}/);
+  assert.match(read("src/components/panel/notifications.tsx"), /\{ id: "onay", label: onayGrubuBasligi\(role, list, dil\), items: visible\.filter\(\(n\) => n\.group === "onay"\) \}/);
 });
 
 test("zilin 'yüklenemedi' satırı: Onaylar grubunda, mağaza sayımlarına götürür", () => {

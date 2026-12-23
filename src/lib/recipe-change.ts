@@ -6,7 +6,7 @@
  */
 
 import type { Dil } from "@/lib/dil";
-import { birimAdi } from "@/lib/dil/birim";
+import { miktarBirimi } from "@/lib/dil/birim";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import type { ProposedProduct, RecipeSnapshot } from "@/server/db/schema";
 
@@ -118,7 +118,7 @@ export function sameRecipe(a: RecipeSnapshot, b: RecipeSnapshot): boolean {
 
 /** "18 gr", formülde "2*ShotCift (36 gr)" */
 export function qtyLabel(line: Pick<SnapshotLine, "qty" | "qtyExpr" | "unit">, dil: Dil = "tr"): string {
-  const value = `${ortakBicim(dil).num(line.qty, 3)} ${birimAdi(line.unit, dil)}`.trim();
+  const value = miktarBirimi(ortakBicim(dil).num(line.qty, 3), line.unit, dil).trim();
   return line.qtyExpr ? `${line.qtyExpr.replace(/^=/, "")} (${value})` : value;
 }
 
@@ -339,7 +339,7 @@ export function negativeQtyIssue(line: Pick<SnapshotLine, "name" | "qtyExpr" | "
   if (Number.isFinite(qty) && qty >= 0) return null;
   const expr = line.qtyExpr ? line.qtyExpr.replace(/^=/, "").trim() : "";
   if (!Number.isFinite(qty)) return m.miktarHesaplanamiyor(line.name, expr ? ` (${expr})` : "");
-  const value = `${ortakBicim(dil).num(qty, 3)} ${birimAdi(line.unit, dil)}`.trim();
+  const value = miktarBirimi(ortakBicim(dil).num(qty, 3), line.unit, dil).trim();
   return m.miktarNegatif(line.name, expr ? `${expr} = ${value}` : value);
 }
 

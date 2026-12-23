@@ -23,7 +23,7 @@ import { num } from "./format";
 import { panelWasteCounts } from "./asilpos/ikram";
 import { missingAsilposDays } from "./asilpos/status";
 import type { Dil } from "./dil";
-import { birimAdi } from "./dil/birim";
+import { miktarBirimi } from "./dil/birim";
 import { ortakBicim } from "./dil/ortak-bicim";
 import { odemeKartiMetin } from "./odeme-karti-metin";
 import { tillDayKey } from "./pos/tills";
@@ -395,7 +395,7 @@ export function recipePerUnit(items: readonly Pick<RecipeItem, "productId" | "in
 
 /** Miktar ekrandaki birimde: "1,81 KG", "12 ADET" (KG ve LT iki, öteki birimler bir ondalık) */
 export function stockQty(own: number, d: { unit: string; factor: number }, dil: Dil = "tr"): string {
-  return `${ortakBicim(dil).num(own / d.factor, d.factor >= 1000 ? 2 : 1)} ${birimAdi(d.unit, dil)}`;
+  return miktarBirimi(ortakBicim(dil).num(own / d.factor, d.factor >= 1000 ? 2 : 1), d.unit, dil);
 }
 
 /** Eşik alanının değeri (sayım biriminde, binlik ayraçsız): 2500 gr → "2,5" */

@@ -1,7 +1,7 @@
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import type { AsilposSalesMonth, PerakendeBagi, PerakendeKimlikli, SalesLine } from "@/lib/calc/types";
 import { missingText } from "@/lib/cash-month";
-import { money, monthLabel, pct, tl } from "@/lib/format";
+import { money, monthLabel, tl } from "@/lib/format";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { genelBakisHesapMetin } from "@/lib/genel-bakis-hesap-metin";
@@ -11,6 +11,7 @@ import { addDays, dayAblativeTR, dayMonthTR, monthEnd } from "@/lib/reminders";
 
 import { countedTillIds, earliestSwitchDay, switchDayFor, type PosFroms, type SwitchDays } from "@/lib/pos/tills";
 
+import { satisUyariMetin } from "./satis-uyari-metin";
 import { asilposCountFrom, asilposSalesFrom, modposListCounts, monthSource } from "./switch";
 import { ayniTutar, kurus } from "../money";
 
@@ -411,12 +412,14 @@ export function modposZBetween(
  * indirimden öncedir, Z indirimden sonra: liste − indirim = Z (hesap sözleşmesi §11). `discounts`: listenin günlerinin
  * kasa raporlarındaki indirim (verilmezse 0; eskiden hiç düşülmüyordu, Marina'nın doğru listesi "%8 fazla" görünürdü)
  */
-export function modposOverZText(revenue: number, z: number | null, from: string, through: string, discounts = 0): string | null {
+export function modposOverZText(revenue: number, z: number | null, from: string, through: string, discounts = 0, dil: Dil = "tr"): string | null {
   const net = kurus(revenue - discounts);
   if (z === null || !(z > 0) || net <= z * (1 + MODPOS_OVER_Z)) return null;
-  const total = discounts > 0 ? `indirimden sonraki toplamı (${money(net)}: liste ${money(revenue)} − indirim ${money(discounts)})` : `toplamı (${tl(revenue)})`;
-  const zText = discounts > 0 ? money(z) : tl(z);
-  return `Eski kasa ürün listesinin ${total} ${dayRangeTR(from, through)} kasa raporlarının Z toplamından (${zText}) ${pct(net / z - 1, 0)} fazla: liste sonraki günlerin satışını da içeriyor olabilir, o günler AsilPOS'tan da sayılır.`;
+  const m = satisUyariMetin(dil);
+  const { pct, paraBicimi } = ortakBicim(dil);
+  const { money, tl } = paraBicimi("TRY");
+  const total = discounts > 0 ? m.indirimdenSonra(money(net), money(revenue), money(discounts)) : m.toplam(tl(revenue));
+  return m.listeZdenFazla(total, dayRangeTR(from, through, dil), discounts > 0 ? money(z) : tl(z), pct(net / z - 1, 0));
 }
 
 export interface AsilposMonthNotes {
@@ -461,10 +464,9 @@ export function iadeText(b: AsilposSalesMonth["iadeler"], gg?: GelirGiderIadesi)
   return `${head} (satışların cirosuna girmez; Gelir-gider'de ve Genel bakış'ta bu ayın cirosundan ve KDV'sinden düşülür).${fark} Net ciro (AYLIK CİRO − iade): ${money(gg.net)}`;
 }
 
-/** Ayın tutarlılık denetimleri (asilposMonthNotes checks) ve Z'yi tutmayan AsilPOS günlerinin uyarıları */
-function salesZChecks(st: AsilposSalesMonth): { checks: AsilposMonthNotes["checks"]; warnings: string[] } {
+/** Ayın tutarlılık denetimleri (asilposMonthNotes checks) */
+function salesZChecks(st: AsilposSalesMonth): AsilposMonthNotes["checks"] {
   const checks: AsilposMonthNotes["checks"] = [];
-  const warnings: string[] = [];
   if (st.modpos?.counted && st.modposZ != null) {
     const disc = st.modposDiscounts ?? 0;
     const diff = kurus(st.modpos.revenue - disc - st.modposZ);
@@ -476,16 +478,43 @@ function salesZChecks(st: AsilposSalesMonth): { checks: AsilposMonthNotes["check
         : { ok: false, text: `${head}: liste − indirim Z'den ${tl(Math.abs(diff), 2)} ${diff > 0 ? "fazla" : "az"}. Liste indirimden öncedir; fark listede olmayan ya da fazla satırdır.` },
     );
   }
-  if (st.zCheck && st.zCheck.days > 0) {
-    if (!st.zCheck.off.length) checks.push({ ok: true, text: `AsilPOS: her günün ürün satırları Z'yi tutuyor (${st.zCheck.days} gün)` });
-    for (const d of st.zCheck.off) {
-      const diff = kurus(d.lines - d.z);
-      warnings.push(
-        `${dayMonthTR(d.date)}: AsilPOS'un ürün satırlarının toplamı (${tl(d.lines, 2)}) Z'den (${tl(d.z, 2)}) ${tl(Math.abs(diff), 2)} ${diff > 0 ? "fazla" : "az"}. Satır eksik gelmiş olabilir: AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın.`,
-      );
-    }
+  if (st.zCheck && st.zCheck.days > 0 && !st.zCheck.off.length) checks.push({ ok: true, text: `AsilPOS: her günün ürün satırları Z'yi tutuyor (${st.zCheck.days} gün)` });
+  return checks;
+}
+
+/**
+ * Ayın uyarıları (Satışlar'ın bandı, asilposMonthNotes; ilki Genel bakış'ın ay işinde): gelmeyen gün sonu, sayılmayan liste,
+ * sayılmayan ve hiçbir kaynakta olmayan günler, Z'yi aşan liste, Z'yi tutmayan AsilPOS günü. `dil`: okuyanın dili
+ */
+export function asilposMonthWarnings(st: AsilposSalesMonth, switchDay: string, dil: Dil = "tr"): string[] {
+  const m = satisUyariMetin(dil);
+  const { monthLabel, paraBicimi } = ortakBicim(dil);
+  const { tl } = paraBicimi("TRY");
+  const name = monthLabel(st.month).split(" ")[0];
+  const missing = st.missing?.length ? [m.gunSonuGelmedi(st.missing.length, missingText(st.missing, undefined, undefined, dil))] : [];
+  const z = (st.zCheck?.off ?? []).map((d) => {
+    const diff = kurus(d.lines - d.z);
+    return m.satirlarZyiTutmuyor(dayMonthTR(d.date, dil), tl(d.lines, 2), tl(d.z, 2), tl(Math.abs(diff), 2), diff > 0);
+  });
+  if (st.source === "asilpos") return [...missing, ...(st.modpos ? [m.listeSayilmiyor(st.modpos.lines, name)] : []), ...z];
+  const out: string[] = [];
+  const first = `${st.month}-01`;
+  const gecis = dayAblativeTR(switchDay, dil);
+  if (st.overlap) {
+    const whole = st.modpos && st.modpos.through >= monthEnd(first);
+    out.push(m.ikiKezSaymamak(whole ? m.listeAyinTamami(name) : m.listeGuneKadar(name, dayMonthTR(st.modpos!.through, dil)), dayRangeTR(st.overlap.from, st.overlap.to, dil)));
   }
-  return { checks, warnings };
+  if (st.gap) {
+    const gunler = dayRangeTR(st.gap.from, st.gap.to, dil);
+    out.push(st.modpos ? m.hicbirKaynakta(gunler, dayMonthTR(st.modpos.through, dil), gecis) : m.eskiKasaYuklenmedi(gunler, gecis));
+  }
+  out.push(...missing);
+  if (st.modpos?.counted) {
+    // modposZ listenin kendi günlerinin (ayın 1'i → listenin son günü) Z toplamı; liste o günlerin indiriminden sonra
+    const over = modposOverZText(st.modpos.revenue, st.modposZ, first, st.modpos.through, st.modposDiscounts ?? 0, dil);
+    if (over) out.push(over);
+  }
+  return [...out, ...z];
 }
 
 /**
@@ -502,50 +531,12 @@ export function heldText(held: AsilposSalesMonth["held"], nameOf?: (branchId: st
 /** Satışlar'ın bandı: ayın kaynağı ve sorunlar (sakin dille; çözümüyle). `nameOf`: şube adı (kasa kasa metinler) */
 export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, nameOf?: (branchId: string) => string, gg?: GelirGiderIadesi): AsilposMonthNotes {
   const name = monthLabel(st.month).split(" ")[0];
-  const warnings: string[] = [];
   const held = heldText(st.held, nameOf);
   const days = st.asilpos ? ` (${st.asilpos.days} gün geldi, son gün ${dayMonthTR(st.asilpos.last)}${held})` : "";
-  const missing = st.missing?.length
-    ? `${st.missing.length} günün AsilPOS gün sonu gelmedi, kasa raporu var: ${missingText(st.missing)}. Bu günlerin satışı hesapta yok; AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın.`
-    : null;
-  const z = salesZChecks(st);
-  if (st.source === "asilpos") {
-    if (missing) warnings.push(missing);
-    if (st.modpos) {
-      warnings.push(
-        `Bu aya yüklenmiş eski kasa ürün listesi (${st.modpos.lines} satır) sayılmıyor: ${name} AsilPOS'tan geliyor (veri silinmedi, durur).`,
-      );
-    }
-    return {
-      info: `${name} AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir${days}. Eski kasa ürün listesi yüklenmez.`,
-      warnings: [...warnings, ...z.warnings],
-      checks: z.checks,
-      ...iadeOf(st, gg),
-    };
-  }
-  const first = `${st.month}-01`;
+  const ortak = { warnings: asilposMonthWarnings(st, switchDay), checks: salesZChecks(st), ...iadeOf(st, gg) };
+  if (st.source === "asilpos") return { info: `${name} AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir${days}. Eski kasa ürün listesi yüklenmez.`, ...ortak };
   const lastModpos = addDays(switchDay, -1);
-  const info = `${name} geçiş ayı: eski kasa ürün listesi ${dayRangeTR(first, lastModpos)}, AsilPOS ${dayAblativeTR(switchDay)} itibaren${days}.`;
-  if (st.overlap) {
-    const whole = st.modpos && st.modpos.through >= monthEnd(first);
-    warnings.push(
-      `${whole ? `${name} listesi ayın tamamını kapsıyor` : `${name} listesi ${dayMonthTR(st.modpos!.through)} gününe kadar`}: AsilPOS'un ${dayRangeTR(st.overlap.from, st.overlap.to)} günleri aynı satışları iki kez saymamak için sayılmıyor.`,
-    );
-  }
-  if (st.gap) {
-    warnings.push(
-      st.modpos
-        ? `${dayRangeTR(st.gap.from, st.gap.to)} satışı hiçbir kaynakta yok: eski kasa ürün listesi ${dayMonthTR(st.modpos.through)} gününe kadar, AsilPOS ${dayAblativeTR(switchDay)} itibaren.`
-        : `${dayRangeTR(st.gap.from, st.gap.to)} eski kasa satışı yüklenmedi: AsilPOS ${dayAblativeTR(switchDay)} itibaren sayılıyor.`,
-    );
-  }
-  if (missing) warnings.push(missing);
-  if (st.modpos?.counted) {
-    // modposZ listenin kendi günlerinin (ayın 1'i → listenin son günü) Z toplamı; liste o günlerin indiriminden sonra
-    const over = modposOverZText(st.modpos.revenue, st.modposZ, first, st.modpos.through, st.modposDiscounts ?? 0);
-    if (over) warnings.push(over);
-  }
-  return { info, warnings: [...warnings, ...z.warnings], checks: z.checks, ...iadeOf(st, gg) };
+  return { info: `${name} geçiş ayı: eski kasa ürün listesi ${dayRangeTR(`${st.month}-01`, lastModpos)}, AsilPOS ${dayAblativeTR(switchDay)} itibaren${days}.`, ...ortak };
 }
 
 /** Notların iade alanı yalnız iade varken (kafenin notları bugünkü gibi) */

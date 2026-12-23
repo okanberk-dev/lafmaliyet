@@ -1133,7 +1133,7 @@ export function alerts(model: Model, month: string, dil: Dil = "tr"): Alert[] {
   }
   // Personel (Faz 5): yemek kartı ile "Personel yemeği" sabit gideri, ekte yemek kartı; part-time'ın Vardiya bağlantısı
   // ve haftalık part-time kalemiyle çift sayım (personnel.ts; tutarlar değişmez)
-  for (const w of staffWarnings(model, month)) out.push({ level: w.level, title: w.title, detail: w.detail, href: w.href });
+  for (const w of staffWarnings(model, month, dil)) out.push({ level: w.level, title: w.title, detail: w.detail, href: w.href });
   // Kira stopajı tek kaynak (Faz 5): resmi kiradan hesaplanan stopaj + ayrıca girilmiş "Kira stopajı" sabit gideri
   const stopajWarn = [...model.pnlMonth(month).cells].find(([k, c]) => k.startsWith("stopaj:") && c.warn)?.[1].warn;
   if (stopajWarn) out.push({ level: "warning", title: m.stopajIkiKez, detail: m.stopajIkiKezNeden(stopajWarn), href: `/panel/gelir-gider?yil=${month.slice(0, 4)}&ara=stopaj` });

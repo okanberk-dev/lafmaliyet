@@ -1,5 +1,6 @@
 // Onaylar'ın içinde açılan Kasa raporu formu (docs/DIL.md › Sayılar): tutarların yazımı ile kutuların okuma kuralı aynı
-// dildedir. İngilizce gören kişide formun gösterdiği tutar, kutusuna aynen yazılınca aynı sayı okunur.
+// dildedir. İngilizce gören kişide formun gösterdiği tutar, kutusuna aynen yazılınca aynı sayı okunur. Geç raporun kartı:
+// teslim alan ve Z no sırası kartın dilinde.
 // Çalıştırma: npx tsx --test tests/dil-onay-formu.test.ts
 
 import assert from "node:assert/strict";
@@ -17,6 +18,7 @@ import { metin } from "./helpers/sunucu-cizimi";
 
 let Form: ComponentType<Record<string, unknown>>;
 let CashForm: ComponentType<Record<string, unknown>>;
+let Kartlar: ComponentType<Record<string, unknown>>;
 let Saglayici: ComponentType<Record<string, unknown>>;
 
 before(async () => {
@@ -28,6 +30,7 @@ before(async () => {
   stub("server-only", {});
   stub("next/navigation", { useRouter: () => ({ push() {}, replace() {}, refresh() {} }), usePathname: () => "/panel/onaylar", useSearchParams: () => new URLSearchParams() });
   Form = (await import("../src/app/panel/onaylar/kasa-cards")).DuzeltmeFormu as unknown as typeof Form;
+  Kartlar = (await import("../src/app/panel/onaylar/kasa-cards")).KasaRequestCards as unknown as typeof Kartlar;
   CashForm = (await import("../src/app/panel/kasa/cash-form")).CashForm as unknown as typeof CashForm;
   Saglayici = (await import("../src/components/dil/dil-saglayici")).DilSaglayici as unknown as typeof Saglayici;
 });
@@ -84,4 +87,54 @@ test("İngilizce Onaylar'da düzeltme formunun tutarları kutularının okuduğu
 
 test("Türkçe görende formun kendisi: sarmalayıcı hiçbir şey eklemez", () => {
   assert.equal(ciz(Form, "tr"), ciz(CashForm, "tr"));
+});
+
+/** Geç kasa raporu kartı: 1.000 ₺ teslim, önceki raporun Z no'su 11 */
+const GEC = (handedTo: unknown) => ({
+  kind: "kasa-gec",
+  branchId: "tuzla",
+  id: 7,
+  version: 1,
+  date: "2026-12-20",
+  branch: null,
+  birim: "TRY",
+  requestedByName: "Ayşe",
+  createdAt: "2026-12-22T09:00:00.000Z",
+  waited: "",
+  message: null,
+  lateBy: "2 days later",
+  fields: { ...RAPOR, handedOver: 1_000 },
+  cashDiff: 0,
+  handedTo,
+  photos: [],
+  diffs: [],
+  unread: false,
+  readings: [],
+  chain: { prev: { kind: "rapor", date: "2026-12-19", zNo: "11", carry: 1_250.5 }, next: null, prevCheck: null, nextCheck: null },
+  okcChain: null,
+  okcPrevZ: null,
+  monthLine: "",
+  outs: { count: 0, total: 0, warning: null, asilposHanded: null, unreceipted: 0 },
+  reported: false,
+  olderPending: null,
+  asilpos: { asilpos: false, day: null, diffs: [], sameTill: { prev: true, next: true } },
+});
+const gecKart = (dil: Dil, handedTo: unknown) =>
+  metin(renderToStaticMarkup(createElement(Saglayici, { dil }, createElement(Kartlar, { cards: [GEC(handedTo)], counters: {}, categories: [] })))).replace(/\s+/g, " ");
+
+test("geç raporun teslim alanı türünden yazılır: bankaya yatırılan iki dilde de banka", () => {
+  const banka = { kind: "banka" };
+  const kisi = { kind: "ad", name: "Mehmet" };
+  assert.match(gecKart("tr", banka), /· bankaya yatırıldı \(Ayşe yazdı\)/);
+  assert.match(gecKart("tr", banka), /bankada gördüm \(1\.000 ₺, banka\)/);
+  assert.match(gecKart("tr", kisi), /· alan: Mehmet \(Ayşe yazdı\)/);
+  assert.match(gecKart("en", banka), /· deposited in the bank \(written by Ayşe\)/);
+  assert.match(gecKart("en", banka), /saw it in the bank \(1,000 ₺, bank\)/);
+  assert.match(gecKart("en", kisi), /· received by: Mehmet \(written by Ayşe\)/);
+  assert.match(gecKart("en", kisi), /\(1,000 ₺, Mehmet\)/);
+});
+
+test("geç raporun Z no sırası kartın dilinde", () => {
+  assert.match(gecKart("tr", null), /Z no 12 · önceki 11 \(19 Aralık\)/);
+  assert.match(gecKart("en", null), /Z no\. 12 · previous 11 \(19 December\)/);
 });

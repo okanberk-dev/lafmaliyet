@@ -19,9 +19,10 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
-import { useMemo, useOptimistic, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useOptimistic, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { DilSaglayici, useDil, useIstekDili } from "@/components/dil/dil-saglayici";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { ParaCounter } from "@/components/ui/animated-counter";
@@ -219,13 +220,29 @@ function AllMonthButton({ dim, onPick }: { dim: number; onPick: () => void }) {
 const INFO_IDS: Record<MonthField, string> = { posRevenue: "m-pos", openDays: "m-days", discounts: "m-disc", offRevenue: "m-off", cardShare: "m-card" };
 
 /**
+ * Ay bilgisi formu henüz Türkçe ve kutuları Türkçe yazımı okur ("429.698"). İngilizce bölümde (dili İngilizce olan mağazanın
+ * Satışlar'ı) de tutarları, etiketleri ve kutuları birlikte Türkçe çizilir (docs/DIL.md › Sayılar: gösterim ile okuma kuralı
+ * aynı anda değişir). Form çevrilince bu sarmalayıcı kalkar
+ */
+export function MonthInfoForm(props: ComponentProps<typeof AyBilgisiFormu>) {
+  const dil = useDil();
+  const istek = useIstekDili();
+  if (dil === "tr") return <AyBilgisiFormu {...props} />;
+  return (
+    <DilSaglayici dil="tr" istek={istek}>
+      <AyBilgisiFormu {...props} />
+    </DilSaglayici>
+  );
+}
+
+/**
  * Ayın bilgileri: POS cirosu, açık gün, indirim, ödenmez ve kartlı satış oranı. Kasa raporu olan ayda boş bırakılan
  * alanlar kasa raporlarından dolar (src/lib/cash-month.ts): alan "Kasadan" rozetiyle salt okunur görünür, dokununca
  * "Elle" kipine geçer; "Kasadakini kullan" geri döndürür. Elle yazılan her zaman geçerlidir. Kaydederken kasa kipindeki
  * ve boş bırakılan alanlar boş (null) gider: değer bir sonraki raporla kendiliğinden değişir. Tutarlar sayfanın para
  * birimiyle (P10a; `SayfaParasi` içinde): Kenya şubesinde etiketler "(KES)", tutarlar kuruşsuz.
  */
-export function MonthInfoForm({
+function AyBilgisiFormu({
   month,
   label,
   branchId,

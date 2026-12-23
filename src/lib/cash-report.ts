@@ -15,6 +15,7 @@ import { addDays, dayMonthTR, daysBetween, longDateTR, todayTR } from "./reminde
 import { handedOverLine } from "./teslim";
 import { kurus } from "./money";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
+import { onayKasaEkMetin } from "./onaylar-kasa-ek-metin";
 
 /**
  * Gün sonu kasa raporu (saf; testli: tests/kasa-raporu.test.ts). Personel her akşam ModPOS'un Z raporuna ve kasaya
@@ -497,20 +498,21 @@ const zNumber = (z: string | null | undefined): number | null => {
 /**
  * Z no sırası (yöneticinin geç rapor kartı): önceki halkanın Z no'su bu rapordan küçük, sonrakininki büyük olmalı.
  * `ok`: null yargı yok (Z no sayı değil ya da sayılı komşu yok), false sıra tutmuyor. Metin: "Z no 1204 · önceki 1203
- * (13 Ekim) · sonraki 1206 (15 Ekim, onay bekliyor)" ya da "Z no sırası tutmuyor: …".
+ * (13 Ekim) · sonraki 1206 (15 Ekim, onay bekliyor)" ya da "Z no sırası tutmuyor: …". `dil`: kartı okuyanın dili.
  */
-export function zNoOrder(prev: ZLink | null, zNo: string | null, next: ZLink | null): { ok: boolean | null; text: string } {
+export function zNoOrder(prev: ZLink | null, zNo: string | null, next: ZLink | null, dil: Dil = "tr"): { ok: boolean | null; text: string } {
+  const m = onayKasaEkMetin(dil);
   const n = zNumber(zNo);
-  const label = (l: ZLink) => `${l.zNo?.trim() || "Z no yok"} (${dayMonthTR(l.date)}${l.pending ? ", onay bekliyor" : ""})`;
-  const parts = [prev ? `önceki ${label(prev)}` : null, next ? `sonraki ${label(next)}` : null].filter((x): x is string => Boolean(x));
-  if (n === null) return { ok: null, text: [`Z no ${zNo?.trim() || "yok"}`, ...parts].join(" · ") };
+  const parca = (l: ZLink) => [l.zNo?.trim() || m.zYok, `${dayMonthTR(l.date, dil)}${l.pending ? m.zBekliyor : ""}`] as const;
+  const parts = [prev ? m.zOnceki(...parca(prev)) : null, next ? m.zSonraki(...parca(next)) : null].filter((x): x is string => Boolean(x));
+  if (n === null) return { ok: null, text: [zNo?.trim() ? m.zNo(zNo.trim()) : m.zYokBas, ...parts].join(" · ") };
   const p = zNumber(prev?.zNo);
   const q = zNumber(next?.zNo);
-  const bad = [p !== null && p >= n ? `önceki ${label(prev!)} bu rapordan büyük ya da eşit` : null, q !== null && q <= n ? `sonraki ${label(next!)} bu rapordan küçük ya da eşit` : null].filter(
+  const bad = [p !== null && p >= n ? `${m.zOnceki(...parca(prev!))} ${m.raporBuyuk}` : null, q !== null && q <= n ? `${m.zSonraki(...parca(next!))} ${m.raporKucuk}` : null].filter(
     (x): x is string => Boolean(x),
   );
-  if (bad.length) return { ok: false, text: `Z no sırası tutmuyor: ${bad.join("; ")} (bu rapor ${zNo!.trim()})` };
-  return { ok: p === null && q === null ? null : true, text: [`Z no ${zNo!.trim()}`, ...parts].join(" · ") };
+  if (bad.length) return { ok: false, text: m.zSirasiTutmuyor(bad.join("; "), zNo!.trim()) };
+  return { ok: p === null && q === null ? null : true, text: [m.zNo(zNo!.trim()), ...parts].join(" · ") };
 }
 
 /**
