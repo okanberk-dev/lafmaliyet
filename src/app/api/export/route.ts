@@ -7,7 +7,7 @@ import { anaParaSubesi, BRANCH_PARAM, branchScopeLabel, type BranchRow, type Bra
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { createModel, fixedMonthly } from "@/lib/calc/engine";
 import { FIXED_PERIODS, FIXED_SECTIONS } from "@/lib/constants";
-import { hesapMarkasiOf, type EpostaMarkasi } from "@/lib/eposta-marka";
+import { epostaMarkasi, hesapMarkasiOf, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
 import { subeParasi } from "@/lib/para";
 import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciKayitNotu } from "@/lib/yabanci-rapor";
@@ -61,8 +61,11 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   // biriminde. Türkiye'nin kitabı (exportWorkbook) bu yoldan geçmez
   const sube = tumuMu(scope) ? undefined : branches.find((b) => b.id === scope);
   if (sube && !anaParaSubesi(sube)) return withBranchScope(scope, () => yabanciExport(request, sube, branches, hesapMarkasiOf(branches, user)));
-  return withBranchScope(scope, () => exportWorkbook(request, scope));
+  return withBranchScope(scope, () => exportWorkbook(request, scope, epostaMarkasi(sube)));
 });
+
+/** Dosya adının başı, markaya göre */
+const DOSYA_ONEKI: Record<EpostaMarkasi, string> = { laffogato: "laffogato", asil: "asil-panel" };
 
 const PERIOD_LABEL = new Map(FIXED_PERIODS.map((p) => [p.key, p.label]));
 const SECTION_LABEL = new Map(FIXED_SECTIONS.map((s) => [s.key, s.label]));
@@ -71,9 +74,10 @@ const PAYMENT_LABEL: Record<string, string> = { nakit: "Nakit", kart: "Kart", ha
 /**
  * Yabancı para birimli şubenin dosyası (PN10; ./yabanci-kitap.ts): ekranların okuduğu yoldan (veri kümesi şubenin kendi
  * kayıtlarıyla: dataset.ts, sharedCostsHidden). Özet ve Gelir-Gider ay_ozeti'nin yabancı karşılığından (PN08: Genel bakış
- * ve Gelir-gider'in rakamları), Satış, Sabit Giderler ve Aylık Harcamalar ekranlarının satırlarından. Para dönüşümü yok
+ * ve Gelir-gider'in rakamları), Satış, Sabit Giderler ve Aylık Harcamalar ekranlarının satırlarından. Para dönüşümü yok.
+ * Kitabın başlığı ve özellikleri şubenin markasıyla, dosyanın adı indiren hesabınkiyle (`dosyaMarkasi`)
  */
-async function yabanciExport(request: NextRequest, sube: BranchRow, branches: BranchRow[], marka: EpostaMarkasi): Promise<Response> {
+async function yabanciExport(request: NextRequest, sube: BranchRow, branches: BranchRow[], dosyaMarkasi: EpostaMarkasi): Promise<Response> {
   try {
     const para = subeParasi(sube);
     // Tanınmayan para birimi: tutarlar "—" olurdu; dosya kurulmaz
@@ -131,13 +135,13 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
         not: yabanciKayitNotu("harcamalar", yer, para.birim),
       },
       now: new Date(),
-      marka,
+      marka: epostaMarkasi(sube),
     });
     const buffer = await wb.xlsx.writeBuffer();
     return new Response(buffer as ArrayBuffer, {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="${marka === "asil" ? "asil-panel" : "laffogato"}-${month}-${sube.id}.xlsx"`,
+        "Content-Disposition": `attachment; filename="${DOSYA_ONEKI[dosyaMarkasi]}-${month}-${sube.id}.xlsx"`,
         "Cache-Control": "no-store",
       },
     });
@@ -150,7 +154,7 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
   }
 }
 
-async function exportWorkbook(request: NextRequest, scope: BranchScope): Promise<Response> {
+async function exportWorkbook(request: NextRequest, scope: BranchScope, marka: EpostaMarkasi): Promise<Response> {
   try {
     const db = getDb();
     const branches = await listBranches();
@@ -189,6 +193,7 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope): Promise
         branch: !whole,
         areas: { tutarlilik: modeOfScope(consistencyScope), tedarikciler: modeOfScope(cariScope), sharedHidden },
       },
+      marka,
       branchNames: new Map(branches.map((b) => [b.id, b.name])),
       ...(sinirli ? { sinirli: { isletme: sinirli.anaIsletme } } : {}),
     });
@@ -196,7 +201,7 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope): Promise
     return new Response(buffer as ArrayBuffer, {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="laffogato-${month}${whole ? "" : `-${scope}`}.xlsx"`,
+        "Content-Disposition": `attachment; filename="${DOSYA_ONEKI[marka]}-${month}${whole ? "" : `-${scope}`}.xlsx"`,
         "Cache-Control": "no-store",
       },
     });
