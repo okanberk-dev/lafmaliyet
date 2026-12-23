@@ -160,7 +160,7 @@ function useManualPull(role: Role) {
     setPulling(false);
     if (r === null) toast.error(m.paneleUlasilamadiBaglantiyiKontrol);
     // yönetici-kapsamı: muaf yalnız metin
-    else if (r.status === "error") toast.error(m.laffogatoNetEUlasilamadi, { description: role === "admin" ? siteHatasi(r.error, dil) : m.sorunSurerseYoneticiyeHaber });
+    else if (r.status === "error") toast.error(m.laffogatoNetEUlasilamadi, { description: role === "admin" ? r.error && siteHatasi(r.error, dil) : m.sorunSurerseYoneticiyeHaber });
     else if (r.status === "off") toast.error(m.laffogatoNetBaglantisiKurulmamis);
   }, [m, dil, role]);
   return { pulling, manual };
