@@ -16,6 +16,7 @@ import { mergeSalesSources, perakendeKimlikliOf, type AsilposMonthLine } from ".
 import { createModel } from "../src/lib/calc/engine";
 import { dashboard } from "../src/lib/calc/insights";
 import type { Dataset, PerakendeKimlikli } from "../src/lib/calc/types";
+import { magazaSatisMetinleri } from "../src/lib/perakende/satislar-metin";
 import { yabanciBrutMarj } from "../src/lib/yabanci-brut-marj";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
@@ -174,4 +175,18 @@ test("toplu öneri mağaza ürününe uygulanmaz (panelin ürününe bağlanmaz)
   const row = (perakende?: boolean) => ({ id: 1, posName: "WAFFLE", matched: false, isService: false, legacy: false, ...(perakende ? { perakende } : {}) });
   assert.equal(collectSuggestions([row()], products).length, 1);
   assert.equal(collectSuggestions([row(true)], products).length, 0);
+});
+
+test("geçiş günü girilmemiş yurt dışı mağazası: asıl yönetici konsola gider, öbür kişi kimden isteyeceğini okur", () => {
+  const tr = magazaSatisMetinleri("tr");
+  const en = magazaSatisMetinleri("en");
+  assert.match(tr.gecisYokAciklama(true), /Geçiş günü Yönetim konsolu › Şubeler ve kasalar › şubenin sayfasında girilir\.$/);
+  assert.match(en.gecisYokAciklama(true), /Enter it in the management console, on the branch’s page\.$/);
+  assert.match(tr.gecisYokAciklama(false), /Geçiş günü henüz girilmedi: gelen günler deneme sayılır\. Asıl yöneticiden isteyin\.$/);
+  assert.match(en.gecisYokAciklama(false), /The switch-over day has not been entered: days that arrive count as training\. Ask the primary admin\.$/);
+  for (const m of [tr, en]) for (const konsol of [true, false]) assert.doesNotMatch(m.gecisYokAciklama(konsol), /Ayarlar|Settings/, "Ayarlar bu para biriminde kapalı");
+  // Düğme yalnız asıl yöneticide ve konsolun şube sayfasına
+  const ekran = readFileSync(join(__dirname, "../src/app/panel/satislar/magaza-satislari.tsx"), "utf8");
+  assert.match(ekran, /gecisYolu \? \(\s*<ButtonLink href=\{gecisYolu\}/);
+  assert.match(readFileSync(join(__dirname, "../src/app/panel/satislar/page.tsx"), "utf8"), /gecisYolu=\{konsol \? panelden\(konsolSubeYolu\(sube\.id\)\) : null\}/);
 });

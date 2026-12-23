@@ -11,6 +11,7 @@
 import { geride, kurulumlariEsle, lisansAktif, type KasaKurulumu, type KasaListesi } from "./asilpos/kasa-guncelleme";
 import type { IlkPersonelDurumu } from "./asilpos/kasa-acilis";
 import type { KasaDurumu } from "./asilpos/kasa-durumu";
+import { kimlikZorunlu } from "./sube-tipi";
 import {
   KONSOL_ASILPOS_GECIS_YOLU,
   KONSOL_EPOSTA_YOLU,
@@ -38,9 +39,11 @@ export interface GenelDurumGirdisi {
   now: number;
   /** Oturumdaki asıl yönetici: kendi iki adımlı durumu ayrı madde (bağlantısı Yöneticiler'deki iki adımlı kartı) */
   meId: number;
-  subeler: readonly { id: string; name: string; kind: string; posSource: string; active: boolean }[];
+  subeler: readonly { id: string; name: string; kind: string; posSource: string; active: boolean; country?: string | null; businessType?: string | null }[];
   /** Fiziksel şubelerin kasa durumu (subeEklemeVerisi) */
   kasa: Readonly<Record<string, KasaDurumu>>;
+  /** Mağaza ve yurt dışı şubelerinin geçiş günü (subeEklemeVerisi); okunmayan şube burada yok, onun için madde yazılmaz */
+  gecisGunleri?: Readonly<Record<string, string | null>>;
   /** Fiziksel şubelerin ilk personel durumu (subeEklemeVerisi) */
   personel: Readonly<Record<string, IlkPersonelDurumu>>;
   /** Yönetici hesapları (yoneticiHesaplariVerisi) */
@@ -57,6 +60,7 @@ export type DikkatTuru =
   | "kasa-sessiz"
   | "kasa-lisans"
   | "kasa-eski-surum"
+  | "sube-gecis-yok"
   | "sube-kasa-yok"
   | "sube-personel-yok"
   | "sube-kurulum-bekliyor"
@@ -169,6 +173,22 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
         eylem: "Güncellemeye git",
       });
     }
+  }
+
+  // Kasası kurulu mağaza ya da yurt dışı şubesinde geçiş günü girilmemiş: günleri deneme sayılır, müdür boş ekran görür.
+  // Kasa kurulum modundaki (eğitim) günü panele göndermez; bugünkü kurulumdan gelen gün bu yüzden gerçek gündür
+  for (const b of acikFiziksel) {
+    const d = g.kasa[b.id];
+    if (b.posSource !== "asilpos" || !kimlikZorunlu(b) || d?.durum !== "kurulu" || g.gecisGunleri?.[b.id] !== null) continue;
+    const gercekGun = d.sonGun !== null && (!d.kuruldu || !d.sonGunAt || Date.parse(d.sonGunAt) >= Date.parse(d.kuruldu));
+    dikkat.push({
+      tur: "sube-gecis-yok",
+      ton: gercekGun ? "bad" : "warn",
+      baslik: `${b.name} şubesinin geçiş günü girilmedi`,
+      metin: `${gercekGun ? "Kasadan gerçek günler geliyor ama sayılmıyor." : "Girilene kadar gelen günler deneme sayılır; satışlar ve raporlar boş görünür."} İlk gerçek satış gününü seçin.`,
+      href: konsolSubeYolu(b.id),
+      eylem: "Günü gir",
+    });
   }
 
   // Kurulumu bitmemiş şube: açık, fiziksel, kasa programı AsilPOS

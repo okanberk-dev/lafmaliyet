@@ -13,6 +13,7 @@ import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { GrowthPill, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ParaStatBreakdown } from "@/components/ui/stat-breakdown";
+import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { DEFAULT_BRANCH_ID, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import { IADE_NET_KEY } from "@/lib/calc/engine";
 import { COST_INCOMPLETE_TEXT, COST_INCOMPLETE_TITLE, listDaysText } from "@/lib/calc/insights";
@@ -30,6 +31,7 @@ import { salesSourceOf, type SalesSourceKind } from "@/lib/sales-source";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciParada } from "@/lib/yabanci-rapor";
 import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
+import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentWriteBranch, paraBranchWhere, selectedBranchRow } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -101,7 +103,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   const eslestirilir = yoneticiSubeyiGorur(me, null);
   // Seçili şubenin para birimi (P10a): yabancı para birimli şubede ayrı görünüm (YabanciSatislar), Türkiye'de Türk lirası
   const para = await seciliPara();
-  if (yabanciParada(para.birim)) return <YabanciSatislar searchParams={searchParams} para={para} />;
+  if (yabanciParada(para.birim)) return <YabanciSatislar searchParams={searchParams} para={para} konsol={isAnaAdmin(me)} />;
   const sp = await searchParams;
   const [model, mappings] = await Promise.all([
     // para-ağacı: Türkiye görünümü; motorun bilgi metinleri (bordro, yemek kartı, komisyon) Türk lirasıyla, yabancı şube YabanciSatislar'a gider
@@ -506,7 +508,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
  * Mağazada (iş türü perakende) bu görünümün yerine MagazaSatislari çizilir: satırlar elle girilmez, AsilPOS'tan gelir ve
  * çeşide göre toplanır
  */
-async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps<"/panel/satislar">["searchParams"]; para: ParaBicimi }) {
+async function YabanciSatislar({ searchParams, para, konsol }: { searchParams: PageProps<"/panel/satislar">["searchParams"]; para: ParaBicimi; /** Asıl yönetici: geçiş gününü konsolda kendisi girer */ konsol: boolean }) {
   const sp = await searchParams;
   // Modelden yalnız ayın elle girilen satış satırları, ay bilgisi ve kart komisyonunun sayıları (PN06) okunur
   // para-ağacı: motorun Türk lirası metinleri (bordro, yemek kartı, komisyon) bu görünümde yazılmaz
@@ -570,6 +572,7 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
         aylar={availableMonths(model)}
         month={month}
         gecisGunu={gecisGunu}
+        gecisYolu={konsol ? panelden(konsolSubeYolu(sube.id)) : null}
         satirlar={sales.lines.map((l) => l.line)}
         toplam={{ qty: sales.qty, revenue: sales.revenue }}
         komisyon={komisyon}

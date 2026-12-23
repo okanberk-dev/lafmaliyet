@@ -53,6 +53,11 @@ export interface AsilposBranchData {
    */
   legacy: boolean;
   /**
+   * Yalnız para birimi Türk lirası olmayan şubede: Ayarlar orada kapalıdır, "Ayarlar › AsilPOS" düğmesi yerine asıl
+   * yöneticiye şubenin konsol sayfası (`gecisUrl`), öbür yöneticiye (null) düğme yok
+   */
+  yabanci?: { gecisUrl: string | null };
+  /**
    * Menünün kaynağı (şubenin kipi; docs/ASILPOS.md › Kasanın menü ucu), hazır metin. Yalnız gösterilir: bu ekranda
    * değiştirilemez. Verilmezse satır çizilmez (konsol)
    */
@@ -145,9 +150,17 @@ export function AsilposBranchCard({
             <span className="min-w-0 flex-1 basis-48 text-ink">
               <span className="text-ink-mute">Geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (gelen günler deneme)"}
             </span>
-            <ButtonLink href={`/panel/ayarlar?sube=${encodeURIComponent(data.branchId)}#asilpos`} variant="secondary" size="sm" className="max-sm:w-full">
-              Ayarlar › AsilPOS
-            </ButtonLink>
+            {data.yabanci ? (
+              data.yabanci.gecisUrl ? (
+                <ButtonLink href={data.yabanci.gecisUrl} variant="secondary" size="sm" className="max-sm:w-full">
+                  {data.switchDay ? "Yönetim konsolu" : "Geçiş gününü gir"}
+                </ButtonLink>
+              ) : null
+            ) : (
+              <ButtonLink href={`/panel/ayarlar?sube=${encodeURIComponent(data.branchId)}#asilpos`} variant="secondary" size="sm" className="max-sm:w-full">
+                Ayarlar › AsilPOS
+              </ButtonLink>
+            )}
           </div>
         ) : null}
         {/* Menünün kaynağı (kip): yalnız okunur satır; değiştirme geçiş ekranıyla gelecek */}

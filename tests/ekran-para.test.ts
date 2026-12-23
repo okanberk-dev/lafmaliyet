@@ -81,11 +81,13 @@ function html<P extends object>(component: FunctionComponent<P>, props: P): stri
 
 let FeatureOff: typeof import("../src/components/panel/feature-off").FeatureOff;
 let ekranAcikSubeler: typeof import("../src/server/ekran-tipi").ekranAcikSubeler;
+let AsilposBranchCard: typeof import("../src/components/sube-islemleri/kasa-anahtari").AsilposBranchCard;
 let CashSettingsCard: typeof import("../src/app/panel/kasa/cash-settings").CashSettingsCard;
 
 before(async () => {
   ({ FeatureOff } = await import("../src/components/panel/feature-off"));
   ({ ekranAcikSubeler } = await import("../src/server/ekran-tipi"));
+  ({ AsilposBranchCard } = await import("../src/components/sube-islemleri/kasa-anahtari"));
   ({ CashSettingsCard } = await import("../src/app/panel/kasa/cash-settings"));
 });
 
@@ -739,6 +741,45 @@ test("düğmeler: kapalı ekranın şube düğmeleri yalnız ekranın açık old
   // Profilsiz şube satırı (para birimi okunmamış) Türk lirası sayılır: düğmesi bugünkü gibi
   const eski = html(FeatureOff, { title: "x", path: "/panel/karaoke", on: [{ id: "tuzla", name: "Tuzla" }], locked: false, admin: true });
   assert.match(eski, /Tuzla şubesinde açık/);
+});
+
+test("düğmeler: mağazanın sayfalarındaki hiçbir bağlantı şubenin para biriminde kapalı ekrana götürmez", () => {
+  const tip = { businessType: "perakende", country: "KE" };
+  const dosyalar = [
+    ...["src/app/panel/magaza", "src/components/magaza", "src/lib/perakende", "src/app/panel/raporlar/kacak"].flatMap((d) =>
+      readdirSync(join(root, d), { recursive: true })
+        .map((f) => join(d, String(f)))
+        .filter((f) => /\.tsx?$/.test(f) && (d !== "src/app/panel/raporlar/kacak" || f.includes("magaza"))),
+    ),
+    ...readdirSync(join(root, "src/app/panel/satislar"))
+      .filter((f) => f.startsWith("magaza-"))
+      .map((f) => `src/app/panel/satislar/${f}`),
+  ];
+  const kapali: string[] = [];
+  let sayi = 0;
+  for (const f of dosyalar) {
+    for (const [, yol] of readFileSync(join(root, f), "utf8").matchAll(/["'`](\/panel(?:\/(?:[\w-]+|\$\{[^}]*\}))*\/?)(?=["'`?#])/g)) {
+      const href = yol.replace(/\$\{[^}]*\}/g, "1").replace(/\/$/, "/1");
+      // Ortak kök, kendisi sayfa değil
+      if (href === "/panel/magaza") continue;
+      sayi++;
+      if (!ekranParadaAcik(href, "KES", tip)) kapali.push(`${f}: ${yol}`);
+    }
+  }
+  assert.ok(sayi > 40, `tarama çalışıyor (${sayi} bağlantı)`);
+  assert.deepEqual(kapali, []);
+});
+
+test("düğmeler: Şube ayarları'nın AsilPOS kartı para birimi başka şubede Ayarlar'a götürmez; Türk lirasında bugünkü bağlantı", () => {
+  const data = { branchId: "nairobi", switchDay: null, stored: "saved", source: "panel", problem: null, envName: "X", sourceModpos: false, till: true, legacy: false } as const;
+  const ciz = (d: object) => html(AsilposBranchCard as FunctionComponent<never>, { data: { ...data, ...d }, konsolUrl: null } as never);
+  assert.match(ciz({ branchId: "marina" }), /href="\/panel\/ayarlar\?sube=marina#asilpos"/);
+  const asil = ciz({ yabanci: { gecisUrl: "/yonetim/sube/nairobi" } });
+  assert.match(asil, /href="\/yonetim\/sube\/nairobi"[^>]*>Geçiş gününü gir</);
+  assert.doesNotMatch(asil, /\/panel\/ayarlar/);
+  assert.match(ciz({ switchDay: "2026-12-23", yabanci: { gecisUrl: "/yonetim/sube/nairobi" } }), /href="\/yonetim\/sube\/nairobi"/);
+  const oteki = ciz({ yabanci: { gecisUrl: null } });
+  assert.doesNotMatch(oteki, /href=/);
 });
 
 // ---------------------------------------------------------------- Şube ayarları
