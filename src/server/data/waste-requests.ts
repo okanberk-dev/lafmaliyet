@@ -8,11 +8,13 @@ import type { Model } from "@/lib/calc/engine";
 import { businessDate, stampTR } from "@/lib/cash-report";
 import type { Role } from "@/lib/constants";
 import { ikramTillDays, productIkramRefusal, recordedOffRevenue } from "@/lib/asilpos/ikram";
+import type { Dil } from "@/lib/dil";
 import { switchDayFor, tillDayKey } from "@/lib/pos/tills";
 import { subeParaBirimi } from "@/lib/para";
 import { longDateTR, monthTitleTR, shiftMonth, addDays } from "@/lib/reminders";
 import { waitedText } from "@/lib/staff-requests";
 import { LateWastePayload, WasteDeletePayload, wasteEntryMatches, wasteItemText, type LateWastePayloadT, type WasteDeletePayloadT } from "@/lib/waste-requests";
+import { zayiMetin } from "@/lib/zayi-ekran-metin";
 import { listBranches } from "@/server/branches";
 import { asilposSwitchDaysOf } from "@/server/data/asilpos-ikram";
 import { getDb, schema as s } from "@/server/db";
@@ -304,7 +306,8 @@ export type WasteRequestCard = LateWasteCard | WasteDeleteCard;
  * günleri o şubenin; maliyet modeli de şubenin kapsamıyla (`modelOf`; Onaylar'da istek başına şube başına bir kez,
  * loadBranchModelOnce). Önceden günle okunuyordu: Marina'nın isteği Tuzla'nın raporunu ve iki şubenin ikramını gösteriyordu.
  */
-export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promise<Model>, now: Date = new Date(), scope: BranchScope = ALL_BRANCHES): Promise<WasteRequestCard[]> {
+export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promise<Model>, now: Date = new Date(), scope: BranchScope = ALL_BRANCHES, dil: Dil = "tr"): Promise<WasteRequestCard[]> {
+  const m = zayiMetin(dil);
   const db = getDb();
   // Tek şube seçiliyken öbür şubenin geç kayıt istekleri baştan düşer (modeli de yüklenmez); silme isteği kaydın şubesiyle
   // sonda süzülür (şube kapsamı C P1-1)
@@ -404,21 +407,21 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
           ...base,
           kind: "zayi-gec",
           date: p.date,
-          dayLong: longDateTR(p.date),
-          item: wasteItemText(p),
+          dayLong: longDateTR(p.date, dil),
+          item: wasteItemText(p, dil),
           branch: namedTill(branches, sube),
           branchId: sube,
           birim: birimOf(sube),
           p,
           ...(yabanci ? {} : { cost: Math.round(model.wasteCost(p) * 100) / 100 }),
           menuValue: menu !== null ? Math.round(menu * p.qty * 100) / 100 : null,
-          sameDay: dayEntries.filter(same).map((e) => `${wasteItemText(e)} (${e.createdByName} ${time(e.createdAt)})`),
+          sameDay: dayEntries.filter(same).map((e) => `${wasteItemText(e, dil)} (${e.createdByName} ${time(e.createdAt)})`),
           otherPending: [...new Set(others)],
           report: { exists: !!report, emailed: !!report?.emailedAt, offRevenue: report?.offRevenue ?? null },
           ikramRecorded: ikramRecorded !== null ? Math.round(ikramRecorded * 100) / 100 : null,
           ikramFromAsilpos: asilposDays.has(tillDayKey(sube, p.date)),
-          countDone: countedMonths.has(p.date.slice(0, 7)) ? `${monthTitleTR(p.date.slice(0, 7)).split(" ")[0]} sayımı girilmiş: onaylanırsa tutarlılık değişir` : null,
-          asilposRefusal: productIkramRefusal(p, switchDayFor(switchDays, p.branchId), { received: asilposDays.has(tillDayKey(sube, p.date)), today }, "onay"),
+          countDone: countedMonths.has(p.date.slice(0, 7)) ? m.sayimiGirilmisOnaylanirsaTutarlilik(monthTitleTR(p.date.slice(0, 7), dil).split(" ")[0]) : null,
+          asilposRefusal: productIkramRefusal(p, switchDayFor(switchDays, p.branchId), { received: asilposDays.has(tillDayKey(sube, p.date)), today }, "onay", dil),
         },
       ];
     }
@@ -435,15 +438,15 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
         ...base,
         kind: "zayi-sil",
         date: p.entry.date,
-        dayLong: longDateTR(p.entry.date),
-        item: wasteItemText(p.entry),
+        dayLong: longDateTR(p.entry.date, dil),
+        item: wasteItemText(p.entry, dil),
         branch: current ? namedTill(branches, current.branchId) : null,
         branchId: current?.branchId ?? null,
         birim: birimOf(current?.branchId ?? null),
         entry: p.entry,
         entryId: p.entryId,
         gone,
-        enteredText: `${p.entry.createdByName} girdi · ${stampTR(p.entry.createdAt)}`,
+        enteredText: `${p.entry.createdByName} girdi · ${stampTR(p.entry.createdAt, dil)}`,
         inReportMail: !gone && !!report?.emailedAt && report.emailedAt.getTime() > createdAt.getTime(),
       },
     ];

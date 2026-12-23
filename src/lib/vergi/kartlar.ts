@@ -280,7 +280,7 @@ function karKarti(g: VergiGirdisi, tip: SirketTipi | null): { kart: VergiKarti; 
   }
   notlar.push("Gelir-gider'in kârıdır (kasa cirosu, yönetim verisi): beyandaki matrah mali Z'ye, demirbaşın amortismanına ve indirilemeyen giderlere göre farklı olabilir.");
   const eksik = (g.eksikAylar ?? []).filter((m) => m.startsWith(`${yil}-`));
-  if (eksik.length) notlar.push(`${eksik.map(monthTitleTR).join(", ")}: ciro girilmedi; ${eksik.length > 1 ? "bu ayların" : "o ayın"} gideri kâra girmedi.`);
+  if (eksik.length) notlar.push(`${eksik.map((a) => monthTitleTR(a)).join(", ")}: ciro girilmedi; ${eksik.length > 1 ? "bu ayların" : "o ayın"} gideri kâra girmedi.`);
   if (tahmini) notlar.push(tahminiYilNotu(yil)!);
   return {
     tutarlar,

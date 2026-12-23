@@ -10,15 +10,15 @@
 // kuralı ve kaynaktaki bağlantılar.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { branchDayHref, kasaDayHref } from "../src/app/panel/onaylar/branch-badge";
 import { staffWasteMode } from "../src/lib/waste-requests";
 
-const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 test("#29 günün bağlantısı: birden çok kasa açıkken isteğin şubesinde, tek kasada bugünkü gibi", () => {
   assert.equal(kasaDayHref({ date: "2026-11-21", branch: { id: "marina" } }), "/panel/kasa?gun=2026-11-21&sube=marina");

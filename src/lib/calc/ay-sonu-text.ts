@@ -33,7 +33,7 @@ export const cutoffDate = (a: Pick<AySonu, "month" | "todate">) =>
 function daysText(dates: readonly string[]): string {
   if (!dates.length) return "";
   const sameMonth = dates.every((d) => d.slice(0, 7) === dates[0].slice(0, 7));
-  if (!sameMonth) return dates.map(dayMonthTR).join(", ");
+  if (!sameMonth) return dates.map((d) => dayMonthTR(d)).join(", ");
   return `${dates.map((d) => Number(d.slice(8, 10))).join(", ")} ${monthName(dates[0])}`;
 }
 

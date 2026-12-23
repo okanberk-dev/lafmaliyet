@@ -17,6 +17,7 @@ export const CEVRILEN = [
   "src/app/panel/layout.tsx",
   "src/app/panel/siparisler",
   "src/app/panel/system-banner.tsx",
+  "src/app/panel/zayi",
   "src/app/yonetim/(konsol)/kabuk.tsx",
   "src/app/yonetim/(konsol)/layout.tsx",
   "src/app/yonetim/(konsol)/sekmeler.tsx",
@@ -56,4 +57,6 @@ export const CEVRILEN = [
   "src/server/actions/push.ts",
   "src/server/actions/site-orders.ts",
   "src/server/actions/table-calls.ts",
+  "src/server/actions/waste-requests.ts",
+  "src/server/actions/waste.ts",
 ];

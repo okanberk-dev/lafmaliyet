@@ -7,6 +7,8 @@ import type { FixedPeriod, FixedSection } from "./calc/types";
 import type { CostMode } from "./cari/account";
 import { openBalance } from "./cari/balance";
 import { fixedVatRate } from "./constants";
+import type { Dil } from "./dil";
+import { tarihEN } from "./dil/tarih";
 import { money, monthLabel } from "./format";
 import type { SirketTipi } from "./vergi/sirket";
 
@@ -1126,17 +1128,20 @@ export function repeatLabel(repeat: ReminderRepeat, dueDate: string, anchorDate?
 }
 
 /** Takvim karosu: "Eki" */
-export function monthShortTR(date: string): string {
+export function monthShortTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.ayKisa(date);
   return MONTHS_TR[Number(date.slice(5, 7)) - 1].slice(0, 3);
 }
 
 /** "Ekim 2026" */
-export function monthTitleTR(month: string): string {
+export function monthTitleTR(month: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.ayYil(month);
   return `${MONTHS_TR[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 }
 
 /** "20 Ekim Salı" */
-export function longDateTR(date: string): string {
+export function longDateTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.uzunGun(date);
   return `${Number(date.slice(8, 10))} ${MONTHS_TR[Number(date.slice(5, 7)) - 1]} ${WEEKDAYS_TR[new Date(toUTC(date)).getUTCDay()]}`;
 }
 
@@ -1145,7 +1150,8 @@ const MONTHS_LOC_TR = ["Ocak'ta", "Şubat'ta", "Mart'ta", "Nisan'da", "Mayıs'ta
 const MONTHS_GEN_TR = ["Ocak'ın", "Şubat'ın", "Mart'ın", "Nisan'ın", "Mayıs'ın", "Haziran'ın", "Temmuz'un", "Ağustos'un", "Eylül'ün", "Ekim'in", "Kasım'ın", "Aralık'ın"];
 
 /** Ayın bulunma hâli: "2026-09" (ya da "2026-09-14") → "Eylül'de" */
-export function monthLocativeTR(month: string): string {
+export function monthLocativeTR(month: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.ay(month);
   return MONTHS_LOC_TR[Number(month.slice(5, 7)) - 1];
 }
 
@@ -1167,7 +1173,8 @@ export function clockSuffixTR(text: string, kind: "loc" | "abl" = "loc"): string
 }
 
 /** Ayın tamlayan hâli: "2026-09" → "Eylül'ün" */
-export function monthGenitiveTR(month: string): string {
+export function monthGenitiveTR(month: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.ay(month);
   return MONTHS_GEN_TR[Number(month.slice(5, 7)) - 1];
 }
 
@@ -1175,17 +1182,20 @@ export function monthGenitiveTR(month: string): string {
 const NBSP = "\u00a0";
 
 /** "2026-11-01" → "1 Kasım" */
-export function dayMonthTR(date: string): string {
+export function dayMonthTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.gunAy(date);
   return `${Number(date.slice(8, 10))}${NBSP}${MONTHS_TR[Number(date.slice(5, 7)) - 1]}`;
 }
 
 /** Günün bulunma hâli: "2026-11-01" → "1 Kasım'da" */
-export function dayLocativeTR(date: string): string {
+export function dayLocativeTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.gunAy(date);
   return `${Number(date.slice(8, 10))}${NBSP}${monthLocativeTR(date)}`;
 }
 
 /** Günün ayrılma hâli: "2026-11-10" → "10 Kasım'dan", "2026-08-03" → "3 Ağustos'tan" */
-export function dayAblativeTR(date: string): string {
+export function dayAblativeTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.gunAy(date);
   return `${dayLocativeTR(date)}n`;
 }
 

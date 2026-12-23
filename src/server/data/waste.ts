@@ -5,11 +5,13 @@ import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { countFactor } from "@/lib/calc/engine";
 import type { DayWaste } from "@/lib/cash-report";
 import { asilposListByKind, panelWasteCounts, type AsilposZKinds } from "@/lib/asilpos/ikram";
+import { dilli } from "@/lib/dil/hata";
 import { productLabel, summarize, type WasteChoice, type WasteKind, type WasteLine } from "@/lib/waste";
 import { currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { ingredientCategoryName } from "@/server/ingredient-lists";
 import { tillDayKey } from "@/lib/pos/tills";
+import { zayiMetin } from "@/lib/zayi-ekran-metin";
 import { UserError } from "@/server/user-error";
 
 import { loadDayAsilposIkram } from "./asilpos-ikram";
@@ -179,16 +181,16 @@ export async function resolveWasteTarget(
 ): Promise<{ name: string; unit: string; factor: number }> {
   if (data.productId !== null) {
     const [p] = await db.select({ name: s.products.name, size: s.products.size, active: s.products.active }).from(s.products).where(eq(s.products.id, data.productId)).limit(1);
-    if (!p || (o.requireActive && !p.active)) throw new UserError("Ürün bulunamadı (sayfayı yenileyin)");
-    if (!Number.isInteger(data.qty)) throw new UserError("Ürün adetle girilir (ör. 2)");
+    if (!p || (o.requireActive && !p.active)) throw new UserError(dilli(zayiMetin, (m) => m.urunBulunamadiSayfayiYenileyin));
+    if (!Number.isInteger(data.qty)) throw new UserError(dilli(zayiMetin, (m) => m.urunAdetleGirilirOr));
     return { name: productLabel(p), unit: "adet", factor: 1 };
   }
-  if (data.ingredientId === null) throw new UserError("Bir ürün ya da bir hammadde seçin");
+  if (data.ingredientId === null) throw new UserError(dilli(zayiMetin, (m) => m.birUrunYaDa));
   const [i] = await db
     .select({ name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit, active: s.ingredients.active })
     .from(s.ingredients)
     .where(eq(s.ingredients.id, data.ingredientId))
     .limit(1);
-  if (!i || (o.requireActive && !i.active)) throw new UserError("Hammadde bulunamadı (sayfayı yenileyin)");
+  if (!i || (o.requireActive && !i.active)) throw new UserError(dilli(zayiMetin, (m) => m.hammaddeBulunamadiSayfayiYenileyin));
   return i.countUnit ? { name: i.name, unit: i.countUnit, factor: countFactor(i.countUnit) } : { name: i.name, unit: i.unit, factor: 1 };
 }

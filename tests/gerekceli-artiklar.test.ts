@@ -9,7 +9,6 @@
 // Çalıştırma: npx tsx --test tests/gerekceli-artiklar.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { before, test } from "node:test";
 
@@ -21,8 +20,9 @@ import { DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { KESIR_NEDENI, parseAsilposState, rejectionBells, rejectionText, type AsilposRejection } from "../src/lib/asilpos/status";
 import { TIPLI_EKRANLAR, tipKapaliMetni } from "../src/lib/sube-tipi";
 
-const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 let FeatureOff: typeof import("../src/components/panel/feature-off").FeatureOff;
 let SectionTabsSkeleton: typeof import("../src/components/panel/section-tabs").SectionTabsSkeleton;
@@ -61,7 +61,7 @@ test("P3: Zayi ve Tahmini stok yüklenirken sekme çizilmez, yerinde aynı boyda
     ["src/app/panel/sayim/tahmini/page.tsx", '<Header role="staff" yukleniyor />', '<SectionTabs section="stok" current="/panel/sayim" role={role} tip={tip} para={para} />'],
   ] as const) {
     const src = read(f);
-    const fallback = src.slice(src.indexOf("fallback={"), src.indexOf("</Suspense>", src.indexOf("fallback={")));
+    const fallback = src.slice(src.lastIndexOf("fallback={"), src.indexOf("</Suspense>", src.lastIndexOf("fallback={")));
     assert.ok(fallback.includes(cagri), `${f}: iskelet yükleniyor kipinde`);
     assert.ok(src.includes(`tabs={yukleniyor ? <SectionTabsSkeleton /> : ${sekme}}`), `${f}: yüklenirken iskelet, sonra tipli sekmeler`);
     // İçerikteki başlıkların hiçbiri yükleniyor kipinde değil

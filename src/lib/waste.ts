@@ -1,4 +1,8 @@
+import type { Dil } from "./dil";
+import { birimAdi } from "./dil/birim";
+import { ortakBicim } from "./dil/ortak-bicim";
 import { num } from "./format";
+import { zayiMetin } from "./zayi-ekran-metin";
 
 /**
  * Zayi ve ikram (saf; testli: tests/zayi-ikram.test.ts). Personel gün içinde atılan / bozulan (zayi) ve ödenmeden
@@ -8,13 +12,28 @@ import { num } from "./format";
 
 export type WasteKind = "zayi" | "ikram";
 
-export const WASTE_KIND_LABEL: Record<WasteKind, string> = { zayi: "Zayi", ikram: "İkram" };
+export const WASTE_KIND_LABEL: Record<WasteKind, string> = { zayi: zayiMetin.tr.zayi, ikram: zayiMetin.tr.ikram };
 
 /** Hızlı seçilen nedenler (serbest not ayrıca yazılır) */
 export const WASTE_REASONS: Record<WasteKind, string[]> = {
-  zayi: ["Bozuldu / tarihi geçti", "Döküldü / kırıldı", "Yanlış hazırlandı", "Müşteri geri gönderdi", "Diğer"],
-  ikram: ["Müşteri", "Personel", "Tadım / deneme", "Diğer"],
+  zayi: [zayiMetin.tr.bozulduTarihiGecti, zayiMetin.tr.dokulduKirildi, zayiMetin.tr.yanlisHazirlandi, zayiMetin.tr.musteriGeriGonderdi, zayiMetin.tr.diger],
+  ikram: [zayiMetin.tr.musteri, zayiMetin.tr.personel, zayiMetin.tr.tadimDeneme, zayiMetin.tr.diger],
 };
+
+/** Türün adı kişinin dilinde */
+export const wasteKindLabel = (kind: WasteKind, dil: Dil = "tr"): string => zayiMetin(dil)[kind];
+
+/**
+ * Hızlı seçilen nedenin adı kişinin dilinde. Kayda hep Türkçesi yazılır (herkesin göreceği tek değer); elle yazılmış ya da
+ * AsilPOS'tan gelen neden olduğu gibi kalır
+ */
+export function wasteReasonText(reason: string, dil: Dil = "tr"): string {
+  if (dil === "tr") return reason;
+  const tr = zayiMetin.tr;
+  const a = NEDENLER.find((k) => tr[k] === reason);
+  return a ? zayiMetin(dil)[a] : reason;
+}
+const NEDENLER = ["bozulduTarihiGecti", "dokulduKirildi", "yanlisHazirlandi", "musteriGeriGonderdi", "diger", "musteri", "personel", "tadimDeneme"] as const;
 
 /** Seçilebilen kalem: menü ürünü (adet) ya da hammadde (sayım biriminde; yoksa kendi biriminde) */
 export interface WasteChoice {
@@ -35,8 +54,8 @@ export function productLabel(p: { name: string; size: string }): string {
 }
 
 /** "2 adet", "1,5 KG" */
-export function qtyText(qty: number, unit: string): string {
-  return `${num(qty, 3)} ${unit}`;
+export function qtyText(qty: number, unit: string, dil: Dil = "tr"): string {
+  return `${ortakBicim(dil).num(qty, 3)} ${birimAdi(unit, dil)}`;
 }
 
 export interface WasteLine {

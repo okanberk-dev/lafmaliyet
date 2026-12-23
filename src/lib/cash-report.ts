@@ -3,6 +3,7 @@ import { DEFAULT_BRANCH_ID } from "./branches";
 import { CASH_OUT_LINES_SHOWN, cashOutShortLine, type CashOutLine } from "./cash-outs";
 import { dayRevenue } from "./cash-revenue";
 import { MARKA_ADI, type EpostaMarkasi } from "./eposta-marka";
+import type { Dil } from "./dil";
 import type { ParaBicimi } from "./format";
 import { moreLess, okcFromDevice, okcHasFigures, okcReconcile, sameVat, type OkcReconcileLine, type OkcReportFields, type OkcVatLine } from "./okc-z";
 import { asilposDiffsLine, type AsilposDiff } from "./asilpos/diffs";
@@ -667,10 +668,10 @@ export function integrityOf(
 }
 
 /** Gönderim anı, Türkiye saatiyle: "22 Ekim 10:05" */
-export function stampTR(iso: string): string {
+export function stampTR(iso: string, dil: Dil = "tr"): string {
   const d = new Date(iso);
   const time = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(d);
-  return `${dayMonthTR(todayTR(d))} ${time}`;
+  return `${dayMonthTR(todayTR(d), dil)} ${time}`;
 }
 
 /** Son düzeltme (şimdiki sürüm ile bir önceki kopya): e-posta ve WhatsApp'taki "Değişen:" satırı */

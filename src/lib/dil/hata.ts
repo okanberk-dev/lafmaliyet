@@ -10,8 +10,6 @@
 import type { Dil } from "./index";
 import type { Katalog } from "./katalog";
 
-import { dilli, zMetin, ikiDilde } from "@/lib/dil/hata";
-
 export interface DilliMetin {
   readonly tr: string;
   readonly en: string;

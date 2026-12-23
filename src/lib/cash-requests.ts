@@ -16,6 +16,8 @@ import {
 } from "./cash-report";
 import { DEFAULT_BRANCH_ID } from "./branches";
 import { closedBellTitle } from "./closed-days";
+import type { Dil } from "./dil";
+import { tarihEN } from "./dil/tarih";
 import type { ParaBicimi } from "./format";
 import { OKC_KNOWN_RATES, sameVat, type OkcVatLine } from "./okc-z";
 import { MAX_REPORT_PHOTOS } from "./photo-rules";
@@ -378,7 +380,8 @@ export function olderFirstText(date: string): string {
 const WEEKDAY_SHORT_TR = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"] as const;
 
 /** Gün çipi: "14 Eki Çar" (girilmemiş günler, geç raporun sayfası) */
-export function shortDayTR(date: string): string {
+export function shortDayTR(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return tarihEN.kisaGun(date);
   const weekday = WEEKDAY_SHORT_TR[new Date(`${date}T12:00:00Z`).getUTCDay()];
   return `${Number(date.slice(8, 10))} ${monthShortTR(date)} ${weekday}`;
 }

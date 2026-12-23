@@ -2,9 +2,11 @@ import { z } from "zod";
 
 import { businessDate, staffDayEditable } from "./cash-report";
 import { shortDayTR } from "./cash-requests";
-import { num } from "./format";
+import type { Dil } from "./dil";
+import { ortakBicim } from "./dil/ortak-bicim";
 import { addDays, monthShortTR } from "./reminders";
 import { qtyText, type WasteKind } from "./waste";
+import { zayiIstekMetin } from "./zayi-metin";
 
 /**
  * Geç zayi / ikram ve silme isteği (saf; plan docs/planlar/personel-yetki.md §2.8; docs/ZAYI-IKRAM.md › Geç kayıt ve
@@ -58,14 +60,14 @@ export function lateWasteDays(now: Date): string[] {
 }
 
 /** Seçicinin ve kartın kısa günü: "22 Eki Per" */
-export const wasteDayLabel = (day: string) => shortDayTR(day);
+export const wasteDayLabel = (day: string, dil: Dil = "tr") => shortDayTR(day, dil);
 
 /** "15 Eki" (başlık ve zil) */
 const dayShort = (day: string) => `${Number(day.slice(8, 10))} ${monthShortTR(day)}`;
 
 /** Kalem ve miktar: ürün "2× Latte M", hammadde "Süt 1,5 LT" */
-export function wasteItemText(w: { name: string; qty: number; unit: string }): string {
-  return w.unit === "adet" ? `${num(w.qty, 3)}× ${w.name}` : `${w.name} ${qtyText(w.qty, w.unit)}`;
+export function wasteItemText(w: { name: string; qty: number; unit: string }, dil: Dil = "tr"): string {
+  return w.unit === "adet" ? `${ortakBicim(dil).num(w.qty, 3)}× ${w.name}` : `${w.name} ${qtyText(w.qty, w.unit, dil)}`;
 }
 
 const KIND_WORD: Record<WasteKind, string> = { zayi: "zayi", ikram: "ikram" };
@@ -82,27 +84,7 @@ export function wasteDeleteTitle(p: { kind: WasteKind; name: string; qty: number
 }
 
 /** Ortak metinler (personele de görünür; tutar yok) */
-export const WASTE_REQUEST_TEXT = {
-  windowOld: "Bu gün 14 günden eski; yalnız yönetici girer",
-  backToday: "Bugüne dön",
-  lateTitle: "Geç kayıt isteği",
-  lateHint: "Bu güne kayıt yöneticinin onayıyla girer. Onaylanınca listeye eklenir.",
-  messageLabel: "Yöneticiye açıklama",
-  send: "Onaya gönder",
-  sameRequest: "Aynı istek bekliyor; miktarı birleştirmek için geri çekip yeniden gönderin",
-  useDirect: "Bu güne doğrudan girebilirsiniz; istek gerekmez",
-  directOnly: "Personel doğrudan yalnız bugüne ya da düne (kasa raporu girilene kadar) kayıt girer; önceki günler için geç kayıt isteği gönderin",
-  deleteOnly: "Bu kaydı yalnız giren kişi bugün ya da dün (kasa raporu girilene kadar) siler; öteki durumda silinmesini isteyin",
-  deleteDirect: "Bu kaydı kendiniz silebilirsiniz; istek gerekmez",
-  deleteOld: "Bu kayıt 14 günden eski; yalnız yönetici siler",
-  deleteAsk: "Silinmesini iste",
-  reasonLabel: "Neden?",
-  pending: "Onay bekliyor",
-  withdraw: "Geri çek",
-  gone: "Kayıt zaten silinmişti",
-  deleted: "Kayıt silindi",
-  messageShort: "Açıklama en az 3 karakter olmalı",
-} as const;
+export const WASTE_REQUEST_TEXT = zayiIstekMetin.tr;
 
 /** Geç kayıt isteğinin yükü (staff_requests.payload): kalem istek anındaki adı, birimi ve çarpanıyla */
 export const LateWastePayload = z.object({
