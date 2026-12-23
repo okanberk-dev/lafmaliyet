@@ -19,12 +19,12 @@
 import { DEFAULT_BRANCH_ID } from "./branches";
 import type { FieldSource, Month, MonthField, TillMonth } from "./calc/types";
 import { dayRevenue } from "./cash-revenue";
-import { MONTH_NAMES } from "./constants";
 import type { ParaBicimi } from "./format";
 import { posFromOf, type PosFroms } from "./pos/tills";
 import { addDays, dayAblativeTR, dayLocativeTR, monthEnd } from "./reminders";
 import { kurus, sumKurus, toKurus } from "./money";
 import type { Dil } from "./dil";
+import { ortakBicim } from "./dil/ortak-bicim";
 import { kasaAyMetin } from "./kasa-ay-metin";
 
 /** Ay bilgisine giden alanlar (kasa raporundan bunlar okunur) */
@@ -647,7 +647,7 @@ export function missingText(days: string[], max = 5, pending: readonly string[] 
   if (!days.length) return "";
   const shown = days.slice(0, max);
   const sameMonth = shown.every((d) => d.slice(0, 7) === shown[0].slice(0, 7));
-  const name = (d: string) => MONTH_NAMES[Number(d.slice(5, 7)) - 1];
+  const name = (d: string) => ortakBicim(dil).monthLabel(d.slice(0, 7)).split(" ")[0];
   const mark = (d: string) => (pending.includes(d) ? soz.cashMonth.onayBekliyor : "");
   const list = sameMonth
     ? `${shown.map((d) => `${Number(d.slice(8, 10))}${mark(d)}`).join(", ")} ${name(shown[0])}`

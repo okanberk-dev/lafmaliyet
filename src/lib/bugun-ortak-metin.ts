@@ -107,7 +107,7 @@ export const bugunOrtakMetin = katalog("bugün ve genel bakış ortak", {
       veDaha: (adlar, n) => `${adlar} and ${n} more ${n === 1 ? "ingredient" : "ingredients"}`,
       yuzde: (v) => `${v}%`,
       kayip: (tutar) => ` These increases take ≈ ${tutar} of profit a month.`,
-      baslik: (n) => `Ingredient price increase: check the price of ${n} ${n === 1 ? "product" : "products"}`,
+      baslik: (n) => `Ingredient price increase: check the price of ${n} ${String(n) === "1" ? "product" : "products"}`,
       ayrinti: (ozet, urunler, kayip) => `${ozet}. ${urunler}: the cost ratio is above target, a suggested price is ready.${kayip}`,
     },
     fiyatOnayi: {
@@ -118,7 +118,7 @@ export const bugunOrtakMetin = katalog("bugün ve genel bakış ortak", {
       etkiSifir: (simge) => `Counts as 0 ${simge} in costs until you approve it.`,
       etkiIkisi: (simge) => `Costs use the current price until you approve; those waiting for a first price count as 0 ${simge}.`,
       etki: "Costs use the current price until you approve.",
-      baslik: (n) => `Price approval: ${n} ${n === 1 ? "ingredient" : "ingredients"}`,
+      baslik: (n) => `Price approval: ${n} ${String(n) === "1" ? "ingredient" : "ingredients"}`,
     },
     fiyatsiz: {
       baslik: (n) => `${n} ${n === "1" ? "ingredient" : "ingredients"} without a price`,

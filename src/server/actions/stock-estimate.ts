@@ -9,7 +9,7 @@ import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { istekDili } from "@/server/dil";
 import { stokHata } from "@/lib/stok-hata-metin";
 import { currentMonthTR } from "@/lib/calc/engine";
-import { monthLabel } from "@/lib/format";
+import { monthLabel } from "@/lib/format"; // dil-sabit: işlem geçmişinin ay adı
 import { siteBranchOf } from "@/lib/site-sales/calc";
 import { displayUnit, parseThresholdInput, stockQty } from "@/lib/stock-estimate";
 import { logActivity } from "@/server/actions/log";
@@ -77,7 +77,7 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
         });
     }
     if (before !== parsed.value) {
-      const text = (v: number | null) => (v === null ? "yok" : stockQty(v, unit));
+      const text = (v: number | null) => (v === null ? "yok" : stockQty(v, unit, "tr"));
       await logActivity(me, "Kritik stok eşiği", `${branch.name} · ${ing.name}: ${text(before)} → ${text(parsed.value)}`);
     }
     refresh();
@@ -111,7 +111,7 @@ export async function refreshStockOnline(input: z.input<typeof onlineSchema>) {
     const failed = r.results.filter((x): x is Extract<typeof x, { status: "error" }> => x.status === "error");
     if (failed.length && !ok.length) throw new UserError(ikiDilde((dil) => failed.map((x) => `${ortakBicim(dil).monthLabel(x.month)}: ${cozHata(x.error, dil)}`).join(" · ")));
     const dil = await istekDili();
-    return { ok: ok.map((m) => ortakBicim(dil).monthLabel(m)), failed: failed.map((x) => ({ month: x.month, error: x.error })) };
+    return { ok: ok.map((m) => ortakBicim(dil).monthLabel(m)), failed: failed.map((x) => ({ month: x.month, error: cozHata(x.error, dil) })) };
   });
 }
 

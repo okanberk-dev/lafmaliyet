@@ -467,7 +467,7 @@ export async function loadLedger(
   }
   // "Sayım mühürden sonra değişti" (ST1-6 dilim 6-3b): son mühürlü dönemin saklı özeti bugünkü sayımla karşılaştırılır (yalnız
   // miktarlar; bildirim yok, kendiliğinden yeniden mühür yok). Yalnız mühür durumunu isteyene (Eldeki stok'un yönetici sayfası)
-  const reseal = opts.seal ? await resealStateOf(periods, model) : null;
+  const reseal = opts.seal ? await resealStateOf(periods, model, opts.dil) : null;
   // Açılışa ekle (§10d): açık, açılışı donmuş ve önceli mühürlü olmayan dönemde açılış ayının sayımı açılışla karşılaştırılır
   // (sorgu yok: model ve dönemler elde; mühür durumunu istemeyen okuyucuda da aynı). Önceli mühürlü dönemde sonradan sayılan
   // kalemi Yeniden mühürle geçirir

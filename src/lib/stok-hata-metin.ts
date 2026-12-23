@@ -129,7 +129,7 @@ export const stokHata = katalog("stok hataları", {
     paketFiyatiCokBuyuk: "The pack price is too high",
     paketFiyati0danBuyukOlmali: "The pack price must be above 0",
     kaleminAdiniYazin: "Enter the item name",
-    adCokUzun: "The name is too long",
+    adCokUzun: "Name is too long",
     adEnAzHarfOlmali: (sayi) => `The name must be at least ${sayi} letters`,
     sayimBiriminiSecin: "Choose a count unit",
     paketIcerigiCokBuyuk: "The pack size is too large",

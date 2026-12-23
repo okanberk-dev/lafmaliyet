@@ -191,7 +191,7 @@ export function PullInvoicesButton({ branchId }: { branchId: string }) {
         toast.error(res.error);
         return;
       }
-      toast.success(m.eylem.faturalarCekildi, { description: res.data.summary });
+      toast.success(m.eylem.faturalarCekildi, { description: m.eylem.cekimOzeti(res.data.summary, res.data.partial) || undefined });
     });
   }
   return (

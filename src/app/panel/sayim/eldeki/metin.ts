@@ -159,6 +159,8 @@ export const eldekiMetin = katalog("eldeki", {
       hepsiniStogaEkle: (x: string | number) => `Hepsini stoğa ekle${x}`,
       stogaEkle: "Stoğa ekle",
       faturalarCekildi: "Faturalar çekildi",
+      /** Eşitlemenin özeti kayıttır (Türkçe); İngilizcede yalnız yarım kaldığı söylenir */
+      cekimOzeti: (...a: [ozet: string, yarim: boolean]): string => a[0],
       faturalariGunlukOtomatikCekimi: "Faturaları günlük otomatik çekimi beklemeden şimdi alır. Arka arkaya en az 2 dakika arayla.",
       cekiliyor: "Çekiliyor…",
       faturalariSimdiCek: "Faturaları şimdi çek",
@@ -330,6 +332,7 @@ export const eldekiMetin = katalog("eldeki", {
       hepsiniStogaEkle: (x) => `Add all to stock${x}`,
       stogaEkle: "Add to stock",
       faturalarCekildi: "Invoices imported",
+      cekimOzeti: (_ozet, yarim) => (yarim ? "Time ran out; the rest comes with the next import." : ""),
       faturalariGunlukOtomatikCekimi: "Gets the invoices now, without waiting for the daily automatic import. At least 2 minutes apart.",
       cekiliyor: "Taking the photo…",
       faturalariSimdiCek: "Import invoices now",

@@ -271,7 +271,7 @@ export function sealPendingLine(p: LedgerSealPending, dil: Dil = "tr"): string |
     ...(p.missingDays > 0 ? [soz.muhur.gunSonuGelmeyenGun(p.missingDays)] : []),
   ];
   if (!parts.length) return null;
-  const list = parts.length === 1 ? parts[0] : soz.muhur.ve(parts.slice(0, -1).join(", "), parts.at(-1));
+  const list = parts.length === 1 ? parts[0] : soz.muhur.ve(parts.slice(0, -1).join(", "), parts[parts.length - 1]);
   return soz.muhur.donemdeVarMuhurleninceBunlar(list);
 }
 

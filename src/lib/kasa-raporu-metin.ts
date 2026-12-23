@@ -672,7 +672,7 @@ export const kasaRaporuMetin = katalog("kasaRaporu", {
       asilposZAlinmisSatis: (zNo) => `Z ${zNo} was taken in AsilPOS, no sales`,
       zNoIleArasinda: (zNo, date, zNo2, date2, gap) => `${gap} Z ${Number(gap) === 1 ? "report is" : "reports are"} missing between Z no. ${zNo} (${date}) and ${zNo2} (${date2})`,
       aradaRaporsuzBaskaGun: (text) => `${text}; there are other days without a report in between`,
-      acilisiDevriyle: (date, date2) => `The opening on ${date} compared with the carry-over from ${date2}:`,
+      acilisiDevriyle: (date, date2) => `${date} opening against the ${date2} carry-over:`,
       tutuyor: (head) => `${head} matches`,
       tutmuyor: (head, x, x2) => `${head} doesn’t match, ${x} ${x2}`,
       az: "under",

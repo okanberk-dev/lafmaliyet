@@ -9,7 +9,7 @@ import { stokHata } from "@/lib/stok-hata-metin";
 import { isPanelAssistantVia } from "@/lib/activity-via";
 import { BRANCH_ID_MAX, tillBranches, zFormBranch } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
-import { num } from "@/lib/format";
+import { num } from "@/lib/format"; // dil-sabit: işlem geçmişinin sayısı
 import { ENTRY_FORM_KINDS, entryDayIssue, entryLineIssue, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, stockEntryLineSchema, transferIssue } from "@/lib/stok-defteri/mal-girisi";
 import { currentVia } from "@/server/activity-via";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
@@ -56,12 +56,12 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
     if (d.invoiceId && !admin) throw new UserError(dilli(stokHata, (m) => m.faturayaBaglamayiYalnizYoneticiYapar));
     if (d.invoiceId && d.kind !== "giris") throw new UserError(dilli(stokHata, (m) => m.yalnizMalGirisiFaturayaBaglanir));
     for (const l of d.lines) {
-      if (entryLineIssue(d.kind, l)) throw new UserError(ikiDilde((dil) => entryLineIssue(d.kind, l, dil)!));
+      if (entryLineIssue(d.kind, l, "tr")) throw new UserError(ikiDilde((dil) => entryLineIssue(d.kind, l, dil)!));
     }
     const today = businessDate();
     // Personel ve müdür her zaman bugünün iş gününe yazar: gece açık kalan sekmenin dünkü günü yok sayılır
     const date = admin ? d.date : today;
-    if (entryDayIssue(date, today)) throw new UserError(ikiDilde((dil) => entryDayIssue(date, today, "giris", dil)!));
+    if (entryDayIssue(date, today, "giris", "tr")) throw new UserError(ikiDilde((dil) => entryDayIssue(date, today, "giris", dil)!));
     // "kasa:" öneki kasanın anahtarlarına ayrılmıştır (kasa:<şube>:<anahtar>): panel onu taklit edemez
     if (d.clientKey?.startsWith("kasa:")) throw new UserError(dilli(stokHata, (m) => m.gecersizFormAnahtariSayfayiYenileyin));
     const branchId = await formBranch(raw, "count");
@@ -171,12 +171,12 @@ export async function addStockTransfer(input: z.input<typeof transferSchema>) {
     const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/sayim/mal-girisi");
     const d = transferSchema.parse(input);
-    if (transferIssue(d.fromBranchId, d.toBranchId)) throw new UserError(ikiDilde((dil) => transferIssue(d.fromBranchId, d.toBranchId, dil)!));
+    if (transferIssue(d.fromBranchId, d.toBranchId, "tr")) throw new UserError(ikiDilde((dil) => transferIssue(d.fromBranchId, d.toBranchId, dil)!));
     for (const l of d.lines) {
-      if (entryLineIssue("transfer", l)) throw new UserError(ikiDilde((dil) => entryLineIssue("transfer", l, dil)!));
+      if (entryLineIssue("transfer", l, "tr")) throw new UserError(ikiDilde((dil) => entryLineIssue("transfer", l, dil)!));
     }
     const today = businessDate();
-    if (entryDayIssue(d.date, today, "transfer")) throw new UserError(ikiDilde((dil) => entryDayIssue(d.date, today, "transfer", dil)!));
+    if (entryDayIssue(d.date, today, "transfer", "tr")) throw new UserError(ikiDilde((dil) => entryDayIssue(d.date, today, "transfer", dil)!));
     if (d.clientKey?.startsWith("kasa:")) throw new UserError(dilli(stokHata, (m) => m.gecersizFormAnahtariSayfayiYenileyin));
     for (const b of [d.fromBranchId, d.toBranchId]) kapsamKaydiKapisi(b, me);
     const tills = tillBranches(await listBranches());

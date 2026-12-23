@@ -9,7 +9,7 @@ import { dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
 import { stokHata } from "@/lib/stok-hata-metin";
 import { countFactor } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
-import { monthLabel } from "@/lib/format";
+import { monthLabel } from "@/lib/format"; // dil-sabit: işlem geçmişinin ay adı
 import { dayAblativeTR } from "@/lib/reminders";
 import { openingAdditionDoneText, openingAdditionLogText, resealDoneText, sheetCounts, startIssue, startsOnFor } from "@/lib/stok-defteri";
 import { requireAdmin } from "@/server/auth/dal";
@@ -79,7 +79,7 @@ export async function startStockLedger(input: { branchId: string; month: string 
       return created;
     });
     const name = view.branch?.name ?? branchId;
-    await logActivity(me, "Sürekli stok başlatıldı", `${name} · ${monthLabel(month)} sayımından, ${dayAblativeTR(startsOn)} itibaren`, { branchId });
+    await logActivity(me, "Sürekli stok başlatıldı", `${name} · ${monthLabel(month)} sayımından, ${dayAblativeTR(startsOn, "tr")} itibaren`, { branchId });
     refresh();
     return row;
   });
@@ -150,7 +150,7 @@ export async function sealStockLedger(input: { branchId: string; periodId: numbe
       await logActivity(
         me,
         "Sürekli stok dönemi mühürlendi",
-        `${name} · ${monthLabel(res.openingMonth)} → ${monthLabel(res.closingMonth)} sayımı; yeni dönem ${dayAblativeTR(startsOnFor(res.closingMonth))} itibaren`,
+        `${name} · ${monthLabel(res.openingMonth)} → ${monthLabel(res.closingMonth)} sayımı; yeni dönem ${dayAblativeTR(startsOnFor(res.closingMonth), "tr")} itibaren`,
         { branchId },
       );
     } catch (e) {
@@ -381,7 +381,7 @@ export async function acceptInvoicesToStock(input: { branchId: string; invoiceId
     await logActivity(
       me,
       "Faturalar stoğa eklendi",
-      `${name} · ${added.length} fatura (${shown.join(", ")}${targets.length > 3 ? "…" : ""}), ${dayAblativeTR(today)} itibaren`,
+      `${name} · ${added.length} fatura (${shown.join(", ")}${targets.length > 3 ? "…" : ""}), ${dayAblativeTR(today, "tr")} itibaren`,
       { branchId },
     );
     refresh();

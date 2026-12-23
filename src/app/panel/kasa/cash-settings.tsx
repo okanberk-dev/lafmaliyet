@@ -151,7 +151,7 @@ export function CashSettingsCard({
             title={linked ? m.cashSettings.ileAyni(link.gizli ? m.cashSettings.baskaBirSube : (link.toName ?? targetName)) : link.targets.length === 1 ? m.cashSettings.ileAyni(targetName) : m.cashSettings.digerSubeyleAyni}
             description={
               linked
-                ? m.cashSettings.alicilariniKullanir(here, link.gizli ? m.cashSettings.baskaBirSubenin : m.cashSettings.subesinin(link.toName), whatsappHere ? m.cashSettings.veWhatsappNumarasini : "")
+                ? m.cashSettings.alicilariniKullanir(here, link.gizli ? m.cashSettings.baskaBirSubenin : m.cashSettings.subesinin(link.toName ?? targetName), whatsappHere ? m.cashSettings.veWhatsappNumarasini : "")
                 : m.cashSettings.acarsanizBuSubeninAlicilari
             }
             label={m.cashSettings.digerSubeyleAyniAlicilar}

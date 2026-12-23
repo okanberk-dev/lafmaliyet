@@ -62,8 +62,13 @@ export const CEVRILEN = [
   "src/server/actions/cash-report.ts",
   "src/server/actions/cash-requests.ts",
   "src/server/actions/closed-days.ts",
+  "src/server/actions/invoice-line-ai.ts",
   "src/server/actions/photos.ts",
   "src/server/actions/pos-marks.ts",
   "src/server/actions/push.ts",
   "src/server/actions/special-days.ts",
+  "src/server/actions/stock-estimate.ts",
+  "src/server/actions/stock.ts",
+  "src/server/actions/stok-defteri.ts",
+  "src/server/actions/stok-girisi.ts",
 ];

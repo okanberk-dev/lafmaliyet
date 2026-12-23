@@ -36,12 +36,14 @@ export async function suggestInvoiceLineAi(productKey: string) {
     const me = await requireAdmin("isletme");
     const key = keySchema.parse(productKey);
     const r = await suggestInvoiceLine({ productKey: key, userId: me.id });
-    if (!r.ok) return { ...r, message: cozHata(r.message, await istekDili()) };
-    const view = lineSuggestionView(r.stored, await lineAiIngredients());
+    const dil = await istekDili();
+    if (!r.ok) return { ...r, message: cozHata(r.message, dil) };
+    const ingredients = await lineAiIngredients();
     if (!r.cached) {
-      await logActivity(me, "Fatura kalemi için yapay zekâ önerisi", `${r.stored.suggestion?.productName ?? key}: ${view.text}${view.strong ? " · güçlü modelle" : ""}`);
+      const kayit = lineSuggestionView(r.stored, ingredients, "tr");
+      await logActivity(me, "Fatura kalemi için yapay zekâ önerisi", `${r.stored.suggestion?.productName ?? key}: ${kayit.text}${kayit.strong ? " · güçlü modelle" : ""}`); // dil-sabit: işlem geçmişi
     }
-    return { ok: true, cached: r.cached, dismissed: r.dismissed, view };
+    return { ok: true, cached: r.cached, dismissed: r.dismissed, view: lineSuggestionView(r.stored, ingredients, dil) };
   });
 }
 

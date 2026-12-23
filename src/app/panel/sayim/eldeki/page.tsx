@@ -80,7 +80,7 @@ import { bicim } from "@/lib/dil/bicim";
 import { birimAdi } from "@/lib/dil/birim";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { istekDili, sayfaBasligi } from "@/server/dil";
-import { odemeKartiMetin } from "../odeme-karti-metin";
+import { odemeKartiMetin } from "@/lib/odeme-karti-metin";
 import { eldekiMetin } from "./metin";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => eldekiMetin(dil).sayfa.eldekiStok);
@@ -435,7 +435,7 @@ async function LineBadges({ line, kip, threshold }: { line: OnHandLine; kip: Sto
           {odemeKartiMetin(dil).bitti}
         </Badge>
       ) : status === "azaldi" ? (
-        <Badge tone="amber" dot title={m.sayfa.asgariSeviye(asgari)}>
+        <Badge tone="amber" dot title={m.sayfa.asgariSeviye(asgari ?? "")}>
           {odemeKartiMetin(dil).azaldi}
         </Badge>
       ) : null}

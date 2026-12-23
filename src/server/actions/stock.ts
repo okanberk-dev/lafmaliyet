@@ -165,7 +165,7 @@ export async function saveStockCounts(month: string, entries: { ingredientId: nu
         return deleted;
       });
       // İşlem geçmişi silinen sayımları da söyler ("2 sayım silindi"); hiçbir şey değişmediyse kayıt yazılmaz
-      const parts = [filled.length ? `${filled.length} kalem` : "", removed ? `${removed} sayım silindi` : ""].filter(Boolean);
+      const parts = [filled.length ? `${filled.length} kalem` : "", removed ? `${removed} sayım silindi` : ""].filter(Boolean); // dil-sabit: işlem geçmişi
       if (parts.length) await logActivity(me, "Stok sayımı", countLogDetail(m, parts.join(", "), await branchName(sube)));
       refresh();
       return { saved: filled.length, removed };
@@ -219,7 +219,7 @@ export async function saveStockExtras(
     await ekranAcikOlmali("/panel/sayim");
     const m = zMonth.parse(month);
     const data = z
-      .array(z.object({ name: zText("Ad", 120), unit: zText("Birim", 20), qty: z.number().finite().min(0), unitPrice: z.number().finite().min(0) }))
+      .array(z.object({ name: zText(dilli(stokHata, (k) => k.ad), 120), unit: zText(dilli(stokHata, (k) => k.birim), 20), qty: z.number().finite().min(0), unitPrice: z.number().finite().min(0) }))
       .max(100)
       .parse(extras);
     const b = z.string().max(20_000).optional().parse(base);
@@ -237,7 +237,7 @@ export async function saveStockExtras(
         await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, sube);
         await assertMonthOpen(tx, m);
         const existing = await lockExtras(tx, m, sube, b);
-        const res = planAdminExtras(existing, data);
+        const res = planAdminExtras(existing, data, "tr");
         if (!res.ok) throw new UserError(ikiDilde((dil) => planHatasi(planAdminExtras(existing, data, dil))));
         const { updates, deletes, inserts } = res.plan;
         if (inserts.length) await tx.insert(s.months).values({ month: m, branchId: sube }).onConflictDoNothing();
