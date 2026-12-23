@@ -495,7 +495,7 @@ export async function cashOutBellRow(now = new Date(), scope: BranchScope = ALL_
   // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi istekKapsamda ile süzülür
   const branchOf = (scope === ALL_BRANCHES && !kapsamliKisiOf()) || !rows.length ? null : await requestBranches(db, rows);
   const kapsamda = await silinenSubeIstekleriniDusur(db, branchOf ? rows.filter((x) => istekKapsamda(branchOf.get(x.id) ?? null, scope) && (!strict || branchOf.get(x.id) === scope)) : rows);
-  const live = strict ? await mudurunKarari(kapsamda) : kapsamda;
+  const live = strict ? await mudurunKarari(kapsamda, scope) : kapsamda;
   if (!live.length) return null;
   const newest = Math.max(...live.map((x) => x.bumpedAt.getTime()));
   return {
@@ -511,7 +511,7 @@ export async function cashOutBellRow(now = new Date(), scope: BranchScope = ALL_
 }
 
 /** Müdürün karar verebildiği istekler: satırı yöneticinin kategorisindeki düzeltme ve silme isteği düşer (assertOwnerRowOpen'ın kuralı) */
-async function mudurunKarari<T extends { kind: string; payload: unknown }>(rows: T[]): Promise<T[]> {
+async function mudurunKarari<T extends { kind: string; payload: unknown }>(rows: T[], sube: BranchScope): Promise<T[]> {
   const satirOf = (x: T) => {
     const p = x.kind === "kasa-cikan" ? CashOutRequestPayload.safeParse(x.payload) : null;
     return p?.success ? p.data.cashOutId : null;
@@ -520,9 +520,10 @@ async function mudurunKarari<T extends { kind: string; payload: unknown }>(rows:
   if (!ids.length) return rows;
   const [satirlar, staffIds] = await Promise.all([
     getDb()
-      .select({ id: s.expenseEntries.cashOutId, categoryId: s.expenseEntries.categoryId })
-      .from(s.expenseEntries)
-      .where(inArray(s.expenseEntries.cashOutId, ids)),
+      .select({ id: s.cashOuts.id, categoryId: s.expenseEntries.categoryId })
+      .from(s.cashOuts)
+      .leftJoin(s.expenseEntries, eq(s.expenseEntries.cashOutId, s.cashOuts.id))
+      .where(and(eq(s.cashOuts.branchId, sube), inArray(s.cashOuts.id, ids))),
     staffCategoryIds(),
   ]);
   const kapali = new Set(satirlar.filter((o) => ownerCategoryRow(o, staffIds)).map((o) => o.id));
