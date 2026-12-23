@@ -4,6 +4,7 @@ import { ListChecks, Trash2 } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useHataMetni } from "@/components/magaza/hata-metni";
 import { tryAction } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -85,6 +86,7 @@ export function MagazaSatisTablosu({
       satirlar: bagsiz.map((b) => ({ key: `b${b.id}`, ad: b.ad, alt: b.not ?? "", qty: b.qty, revenue: b.revenue, elle: b.elle ? b : null })),
     });
 
+  const hataMetni = useHataMetni();
   async function sil() {
     if (!silinecek) return;
     setBekliyor(true);
@@ -92,7 +94,7 @@ export function MagazaSatisTablosu({
     const r = await tryAction(() => deleteLine(silinecek.id));
     setBekliyor(false);
     if (!r) return;
-    if (!r.ok) return void toast.error(r.error);
+    if (!r.ok) return void toast.error(hataMetni(r.error, dil));
     setSilinecek(null);
     toast.success(m.silindi);
   }

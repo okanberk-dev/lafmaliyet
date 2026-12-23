@@ -439,7 +439,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
               settingsCardShare={model.settingsAt(month).kartOrani}
               listTotal={formBranch ? null : sales.revenue}
               listPeriod={
-                !formBranch && listPeriod ? { label: listDaysText(listPeriod), posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null
+                !formBranch && listPeriod ? { label: listDaysText(listPeriod), from: listPeriod.from, through: listPeriod.through, posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null
               }
               // AsilPOS günlerinin indirimi satırlarda zaten düşülmüş (engine listDiscounts); "Tümü"de yalnız formun şubesi AsilPOS'unsa
               asilposList={
@@ -556,7 +556,7 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
       kasa={formInfo?.kasa ?? null}
       settingsCardShare={model.settingsAt(month).kartOrani}
       listTotal={sales.revenue}
-      listPeriod={listPeriod ? { label: listDaysText(listPeriod), posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null}
+      listPeriod={listPeriod ? { label: listDaysText(listPeriod), from: listPeriod.from, through: listPeriod.through, posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null}
       currentMonth={model.currentMonth}
       kartOrani={false}
     />

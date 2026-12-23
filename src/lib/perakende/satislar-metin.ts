@@ -1,7 +1,7 @@
 /**
  * Yurt dışı mağazasının Satışlar ekranının metinleri, şubenin diline göre (desen src/lib/perakende/stok-ozeti-metin.ts). Her
  * metin iki dilde; tanınmayan dil Türkçe; İngilizcede Türkçe harf yok (tests/satislar-magaza-cesit.test.ts tarar). Başlıklarda
- * sonda nokta yok. Ürün adı ve nitelikler çevrilmez. Ay bilgisi formu Satışlar'ın ortak bileşenidir, metni burada değil.
+ * sonda nokta yok. Ürün adı ve nitelikler çevrilmez. Ay bilgisi formununki src/app/panel/satislar/ay-bilgisi-metin.ts'te (kafeyle ortak).
  *
  * Saf: DOM'a ve Next'e bağlı değil.
  */

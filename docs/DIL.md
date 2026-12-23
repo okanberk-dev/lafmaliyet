@@ -99,7 +99,7 @@ Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda is
 
 Çevrilmiş ekranda İngilizce gören kişi "1,250.50" görür ve öyle yazar. `useBicim()` / `bicim(dil)` yazımı ve okumayı birlikte verir. İki türlü
 okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Tarih iki dilde gün.ay.yıl; para biriminin işareti
-değişmez. Mağaza ekranlarının kutuları kendi kuralını okur (`fiyatOku`, adet); öteki çevrilmiş ekranlarda henüz sayı kutusu yok: okuma kuralı (`sayiOku`, `yuzdeOku`, `adetOku`) hazırdır, sayı yazılan
+değişmez. Mağaza ekranlarının kutuları kendi kuralını okur (`fiyatOku`, adet), Satışlar'daki ay bilgisi formu `sayiOku`'yu; öteki çevrilmiş ekranlarda henüz sayı kutusu yok: okuma kuralı (`sayiOku`, `yuzdeOku`, `adetOku`) hazırdır, sayı yazılan
 ekran çevrilirken gösterimle **aynı anda** ona geçer; o zamana kadar kutular Türkçe yazımı okur. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
 her para birimine açık ekranlar `src/lib/dil/ortak-bicim.ts`'i kullanır ([PARA-BICIMI.md](PARA-BICIMI.md)). Dosyadan ya da
 yapıştırmadan gelen sayı belgenin dilindedir, kişinin değil (`// dil-sabit: belge`).
@@ -151,7 +151,8 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 - `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı; kafenin yanında Türkiye mağazasının müdürü ve personeli de.
   `scripts/dil-magaza-e2e.ts`: Kenya mağazasının İngilizce seçmiş müdürü ve personeli telefonda mağazanın her yolunu, her
-  belge durumunu ve sayfadaki her düğmeyi açar; Türkçe sözcük ve kafenin adı aranır. CI işi değildirler; ekran çeviren her
+  belge durumunu ve sayfadaki her düğmeyi açar; Türkçe sözcük ve kafenin adı aranır. Mağaza seçili yönetici de aynı
+  sayfaları, Satışlar'ı ve Kaçak raporunu açar. CI işi değildirler; ekran çeviren her
   PR'da koşulur.
 
 ## Hangi ekran İngilizce
@@ -166,7 +167,7 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Yönetim konsolu: giriş, kabuk, menü | İki dilde; sayfaları Türkçe |
 | Mağaza ekranları: ürünler, stok özeti, sayım, mal kabul, stok çıkışı, depolar ve transfer, Ürün bul, barkod ve telefonla okutma, etiket penceresi, dosyadan aktarma, baskılar, indirilen dosyaların başlıkları | İki dilde (kişinin, seçmemişse şubenin dilinde); retler de |
 | Mağazanın Kaçak raporu | İki dilde |
-| Mağazanın Satışlar'ı | Satış tablosu iki dilde; ay bilgisi formu Türkçe (kafeninkiyle ortak) |
+| Mağazanın Satışlar'ı | İki dilde; ay bilgisi formu kafeyle ortaktır, kafede Türkçe |
 | Kullanıcılar | Yalnız dil alanı eklendi; sayfa Türkçe |
 | Yardım | Mağazanınki başlığıyla iki dilde (kişinin ya da şubenin dilinde); kafeninki, yöneticinin işletme geneli cevapları ve Türkiye mağazasının kasa raporu soruları Türkçe |
 | Zildeki satırlar, e-posta, bildirim ve asistan | Türkçe |

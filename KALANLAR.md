@@ -68,7 +68,8 @@ Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yal
 
 **PR'da: `dil-magaza` (#614, 0.142.0, göç yok).** Mağaza ekranları ve bütün retleri iki dilde; mağazaya ya da yurt dışı şubesine
 bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`docs/DIL.md` › Panelin adı). Kafelerde ve dil
-seçmeyende değişiklik yok. Bilerek sonraya kalan: Satışlar'daki ay bilgisi formu (kafeyle ortak, satış dalgasında).
+seçmeyende değişiklik yok. Sonraya kalan: kasa raporu iki dilde birleşince Satışlar'daki ay bilgisi formunun durum satırı
+(`ayDurumuEN`) `missingSentence(t, dil)`'e geçer.
 
 **Birleşti: `dil-altyapi` (#610, 0.140.0, göç 0153, yalnız ekleme).** Panelin dili kişiye bağlı: Hesabım,
 Kullanıcılar, konsol ve giriş sayfalarından seçilir; kabuk, giriş, Hesabım, Hatırlatıcılarım ve ortak parçalar iki dilde,

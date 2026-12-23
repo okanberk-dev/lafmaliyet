@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.142.0 (23 Aralık 2026)
 
-- İngilizce seçen kişide mağaza ekranlarının tamamı İngilizce: ürünler, sayım, mal kabul, stok çıkışı, depolar, stok özeti, kaçak raporu, barkod okutma, baskılar, indirilen listelerin başlıkları ve bütün uyarılar. Türkçe seçen kişi aynı ekranları tamamen Türkçe görür; seçmeyende mağazanın dili geçer.
+- İngilizce seçen kişide mağaza ekranlarının tamamı İngilizce: ürünler, sayım, mal kabul, stok çıkışı, depolar, stok özeti, satışlar, kaçak raporu, barkod okutma, baskılar, indirilen listelerin başlıkları ve bütün uyarılar. Türkçe seçen kişi aynı ekranları tamamen Türkçe görür; seçmeyende mağazanın dili geçer.
 - Mağazaya ya da yurt dışı şubesine bağlı hesaplar panelde artık kafenin adını görmüyor: menünün başında kendi şubelerinin adı ve "Asil yönetim paneli" yazıyor. Davet ve parola sayfaları, kurtarma kodlarının dosyası ve vardiya planının PDF'i de öyle. Yöneticide ve kafelerde değişiklik yok.
 - Mağazada ürünü kaydedince "Kaydedildi" yazısı artık ekranda kalıyor; bir alanı değiştirince kalkıyor.
 

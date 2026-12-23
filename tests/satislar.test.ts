@@ -212,7 +212,7 @@ test("geçerli değer: kasadakine dokunup değiştirmemek kasadakini korur (tuta
   assert.equal(effectiveValue("posRevenue", { mode: "elle", text: "", kasa: null, payload: null }), null);
   // Ekran bu kuralı kullanır
   const client = readFileSync(join(root, "src/app/panel/satislar/sales-client.tsx"), "utf8");
-  assert.match(client, /const effective = \(f: MonthField\) => effectiveValue\(f, \{ mode: modes\[f\], text: texts\[f\], kasa: kasaOf\(f\), payload: payloads\[f\] \}\);/);
+  assert.match(client, /const effective = \(f: MonthField\) => effectiveValue\(f, \{ mode: modes\[f\], text: texts\[f\], kasa: kasaOf\(f\), payload: payloads\[f\] \}(?:, dil)?\);/);
 });
 
 test("ay bilgisi kaydedildi: bütün alanlar boşalınca kasa raporu olan ay 'boşaltıldı' sayılmaz (bilgiler kasadan gelir)", () => {
