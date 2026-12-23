@@ -1,5 +1,6 @@
 import { yabanciParaKapsami } from "@/lib/branches";
 import { showViewChip, type ViewArea, viewChipText } from "@/lib/branch-view";
+import type { Dil } from "@/lib/dil";
 import { getCurrentUser } from "@/server/auth/dal";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { currentBranchScope, currentBranchView, staffBranchLock } from "@/server/branch-scope";
@@ -16,7 +17,7 @@ import { BranchViewChipClient } from "./branch-view-chip-client";
  * 27 Kasım 2026'da kaldırılınca not da kalktı.
  * Sunucu bileşeni: seçimi ve tercihi kendisi okur (sayfanın okuması başka kapsamla sarılı olsa da).
  */
-export async function BranchViewChip({ area, className }: { area: ViewArea; className?: string }) {
+export async function BranchViewChip({ area, className, dil = "tr" }: { area: ViewArea; className?: string; dil?: Dil }) {
   const [user, scope, branches, lock] = await Promise.all([getCurrentUser(), currentBranchScope(), listBranches(), staffBranchLock()]);
   // yönetici-kapsamı: kapali şube görünümü çipi kapsamlı yöneticide yok (seçimi kümedir; docs/SUBE.md)
   if (!user || kapsamliMi(user)) return null;
@@ -25,5 +26,5 @@ export async function BranchViewChip({ area, className }: { area: ViewArea; clas
   const branch = branches.find((b) => b.id === scope);
   if (!branch) return null;
   const mode = await currentBranchView(area);
-  return <BranchViewChipClient area={area} mode={mode} text={viewChipText(area, mode, branch.name)} className={className} />;
+  return <BranchViewChipClient area={area} mode={mode} text={viewChipText(area, mode, branch.name, dil)} className={className} dil={dil} />;
 }

@@ -14,6 +14,8 @@ import type { LotSourceRow } from "@/lib/calc/fifo";
 import { dayMonthTR } from "@/lib/reminders";
 
 import type { LedgerMoveInput } from "./turler";
+import type { Dil } from "@/lib/dil";
+import { defterMetin } from "./defter-metin";
 
 const EPS = 1e-9;
 
@@ -134,33 +136,41 @@ export const PENDING_ENTRY_KINDS = ["kabul", "eslesmedi", "sube-yok", "carpan", 
 export type PendingEntryKind = (typeof PENDING_ENTRY_KINDS)[number];
 
 /** Türün ekrandaki adı */
-export const PENDING_ENTRY_LABEL: Record<PendingEntryKind, string> = {
-  kabul: "Stoğa ekle bekliyor",
-  eslesmedi: "Hammaddeye bağlı değil",
-  "sube-yok": "Faturanın şubesi seçilmedi",
-  carpan: "Çarpan onayı bekliyor",
-  okunmadi: "Kalemler okunmadı",
-  elle: "Elle girilmiş fatura",
-  birim: "Birimi çevrilemedi",
-  gec: "Geç gelen fatura",
+export const pendingEntryLabel = (dil: Dil = "tr"): Record<PendingEntryKind, string> => {
+  const soz = defterMetin(dil);
+  return {
+    kabul: soz.giris.stogaEkleBekliyor,
+    eslesmedi: soz.giris.hammaddeyeBagliDegil,
+    "sube-yok": soz.giris.faturaninSubesiSecilmedi,
+    carpan: soz.giris.carpanOnayiBekliyor,
+    okunmadi: soz.giris.kalemlerOkunmadi,
+    elle: soz.giris.elleGirilmisFatura,
+    birim: soz.giris.birimiCevrilemedi,
+    gec: soz.giris.gecGelenFatura,
+  };
 };
+export const PENDING_ENTRY_LABEL = pendingEntryLabel();
 
 /**
  * Türün çözüm bağlantısı: var olan ekran (eşleme Paraşüt'te, fatura şubesi Faturalar'da) ve düğme adı. Elle girilmiş kalemsiz
  * fatura "kontrol bekleyen" değildir (o süzgeç yalnız kategorisi tahminle yazılanları tutar): süzgeçsiz listeye gider
  */
-export const PENDING_ENTRY_ACTION: Record<PendingEntryKind, { href: string; label: string } | null> = {
-  // Kabul düğmesi ekranda (satır satır ve toplu "Stoğa ekle"), başka ekrana gitmez
-  kabul: null,
-  eslesmedi: { href: "/panel/parasut", label: "Paraşüt › hammaddeye bağla" },
-  "sube-yok": { href: "/panel/faturalar?sube=hepsi#subesiz", label: "Faturanın şubesini seç" },
-  carpan: { href: "/panel/parasut", label: "Paraşüt › fiyat onayı" },
-  okunmadi: { href: "/panel/parasut", label: "Paraşüt › kalemleri oku" },
-  // Kalemleri mal girişiyle girilir, giriş faturaya bağlanır (ST1-4c, §8.4; ekran `?fatura=<kimlik>` ile faturayı seçili açar)
-  elle: { href: "/panel/sayim/mal-girisi", label: "Mal girişiyle kalemlerini gir" },
-  birim: { href: "/panel/parasut", label: "Paraşüt › bağlantılar" },
-  gec: null,
+export const pendingEntryAction = (dil: Dil = "tr"): Record<PendingEntryKind, { href: string; label: string } | null> => {
+  const soz = defterMetin(dil);
+  return {
+    // Kabul düğmesi ekranda (satır satır ve toplu "Stoğa ekle"), başka ekrana gitmez
+    kabul: null,
+    eslesmedi: { href: "/panel/parasut", label: soz.giris.parasutHammaddeyeBagla },
+    "sube-yok": { href: "/panel/faturalar?sube=hepsi#subesiz", label: soz.giris.faturaninSubesiniSec },
+    carpan: { href: "/panel/parasut", label: soz.giris.parasutFiyatOnayi },
+    okunmadi: { href: "/panel/parasut", label: soz.giris.parasutKalemleriOku },
+    // Kalemleri mal girişiyle girilir, giriş faturaya bağlanır (ST1-4c, §8.4; ekran `?fatura=<kimlik>` ile faturayı seçili açar)
+    elle: { href: "/panel/sayim/mal-girisi", label: soz.giris.malGirisiyleKalemleriniGir },
+    birim: { href: "/panel/parasut", label: soz.giris.parasutBaglantilar },
+    gec: null,
+  };
 };
+export const PENDING_ENTRY_ACTION = pendingEntryAction();
 
 /** Bekleyen kaleme ya da faturaya ait ham satır (okuyucu SQL'den çıkarır) */
 export interface PendingRawLine {
@@ -206,13 +216,14 @@ export interface PendingEntry {
   info: boolean;
 }
 
-const days = (first: string, last: string) => (first === last ? dayMonthTR(first) : `${dayMonthTR(first)} – ${dayMonthTR(last)}`);
+const days = (first: string, last: string, dil: Dil = "tr") => (first === last ? dayMonthTR(first, dil) : `${dayMonthTR(first, dil)} – ${dayMonthTR(last, dil)}`);
 
 /**
  * Ham satırlardan ekranın listesi: türe göre sıralı (iş bekleyenler önce, bilgi satırı sona), tür içinde fatura sayısı
  * çoktan aza, sonra ad. Nedeni her satırın kendisi söyler; çözüm bağlantısı türe göre (PENDING_ENTRY_ACTION)
  */
-export function buildPendingEntries(raw: PendingRaw): PendingEntry[] {
+export function buildPendingEntries(raw: PendingRaw, dil: Dil = "tr"): PendingEntry[] {
+  const soz = defterMetin(dil);
   const out: PendingEntry[] = [];
   const add = (kind: PendingEntryKind, l: PendingRawLine, title: string, reason: string) =>
     out.push({ kind, key: l.key, title, reason, invoices: l.invoices, lines: l.lines, first: l.first, last: l.last, info: kind === "gec" });
@@ -220,19 +231,19 @@ export function buildPendingEntries(raw: PendingRaw): PendingEntry[] {
     add(
       "kabul",
       l,
-      invoiceTitle(l),
-      "Faturayla stok girişi o gün kapalıydı: kalemleri stoğa girmedi. “Stoğa ekle” deyince bugünden girer; eklemezseniz stok olduğundan düşük görünür.",
+      invoiceTitle(l, dil),
+      soz.giris.faturaylaStokGirisiO,
     );
   for (const l of raw.eslesmedi)
-    add("eslesmedi", l, l.name, "Paraşüt ürünü bir hammaddeye bağlı değil: kalemi stoğa girmedi. Bağlanınca kendi gününe girer.");
+    add("eslesmedi", l, l.name, soz.giris.parasutUrunuBirHammaddeye);
   for (const l of raw["sube-yok"])
     add(
       "sube-yok",
       l,
-      invoiceTitle(l),
+      invoiceTitle(l, dil),
       l.companyWide
-        ? "Fatura işletme geneli işaretli: hiçbir şubenin stoğuna girmedi. Hangi şubeye girdiyse onu seçin."
-        : "Faturanın şubesi seçilmedi: hiçbir şubenin stoğuna girmedi. Şubesini seçince o şubenin stoğuna girer.",
+        ? soz.giris.faturaIsletmeGeneliIsaretli
+        : soz.giris.faturaninSubesiSecilmediHicbir,
     );
   for (const l of raw.carpan)
     add(
@@ -240,27 +251,27 @@ export function buildPendingEntries(raw: PendingRaw): PendingEntry[] {
       l,
       l.ingredient ? `${l.name} → ${l.ingredient}` : l.name,
       l.held === "rejected"
-        ? "Bu çarpanla gelen fiyat reddedildi: kalem stoğa girmedi. Bağlantının çarpanını düzeltince girer."
-        : "Bağlantının çarpanı fiyat onayı bekliyor: kalem stoğa girmedi. Onaylanınca (ya da çarpan düzelince) girer.",
+        ? soz.giris.buCarpanlaGelenFiyat
+        : soz.giris.baglantininCarpaniFiyatOnayi,
     );
-  for (const l of raw.okunmadi) add("okunmadi", l, invoiceTitle(l), "E-faturanın kalemleri henüz okunmadı. Okununca eşlenmiş kalemleri stoğa girer.");
+  for (const l of raw.okunmadi) add("okunmadi", l, invoiceTitle(l, dil), soz.giris.eFaturaninKalemleriHenuz);
   for (const l of raw.elle)
-    add("elle", l, invoiceTitle(l), "Elle girilmiş mal alışı faturasının kalemi yok: stoğa girmedi. Faturanın Paraşüt kalemleri gelince girer; mal girişi sonraki adımda.");
+    add("elle", l, invoiceTitle(l, dil), soz.giris.elleGirilmisMalAlisi);
   for (const l of raw.birim)
     add(
       "birim",
       l,
       l.ingredient ? `${l.name} → ${l.ingredient}` : l.name,
       l.unit === "aile"
-        ? "Malzemenin birimi sayımdan sonra başka aileye çevrildi (gr ↔ adet): fatura girişi bakiyeye katılmadı. Yeniden sayılınca başlar."
-        : "Bağlantının çarpanı geçersiz (sıfır ya da eksi): miktar malzemenin birimine çevrilemedi, kalem girmedi. Çarpanı düzeltin.",
+        ? soz.giris.malzemeninBirimiSayimdanSonra
+        : soz.giris.baglantininCarpaniGecersizSifir,
     );
   for (const l of raw.gec)
     add(
       "gec",
       l,
-      invoiceTitle(l),
-      "Başlangıç sayımından önceki tarihli fatura sonradan geldi: mal o sayımda zaten sayıldı, deftere girmez (bilgi).",
+      invoiceTitle(l, dil),
+      soz.giris.baslangicSayimindanOncekiTarihli,
     );
   const order = new Map(PENDING_ENTRY_KINDS.map((k, i) => [k, i]));
   return out.sort(
@@ -268,8 +279,8 @@ export function buildPendingEntries(raw: PendingRaw): PendingEntry[] {
   );
 }
 
-function invoiceTitle(l: PendingRawLine): string {
-  return `${l.name}${l.invoiceNo ? ` · ${l.invoiceNo}` : ""} · ${days(l.first, l.last)}`;
+function invoiceTitle(l: PendingRawLine, dil: Dil = "tr"): string {
+  return `${l.name}${l.invoiceNo ? ` · ${l.invoiceNo}` : ""} · ${days(l.first, l.last, dil)}`;
 }
 
 /** Bekleyenlerin sayısı: bilgi satırları sayılmaz (iş beklemez) */

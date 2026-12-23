@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { BranchChooser } from "@/components/panel/branch-chooser";
+import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { ToplamdaYok } from "@/components/panel/toplamda-yok";
 import { SayfaParasi } from "@/components/panel/para-sayfasi";
@@ -42,7 +43,7 @@ import { sheetCashOutsByDate, staffCashOutRow } from "@/lib/cash-outs";
 import type { ParaBicimi } from "@/lib/format";
 import { shortDayTR } from "@/lib/cash-requests";
 import type { KasaName, MonthKasa } from "@/lib/asilpos/kasa";
-import { kasaHal } from "@/lib/asilpos/kasa-adi";
+import { kasaAdi, kasaHal } from "@/lib/asilpos/kasa-adi";
 import { odemeAlanlari, type OdemeAlanlari } from "@/lib/kasa-alanlari";
 import { beklenenGunler, importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "@/lib/kasa-gunden-gune";
 import { genitive } from "@/lib/recipe-change";
@@ -50,19 +51,19 @@ import { cumulativeRejectedText, okcCumulativeToStore, okcHasFigures, okcMonth, 
 import { photoDiffs, savedFields, suspiciousDiffs, type CashReading } from "@/lib/photo-read/kasa";
 import { okcReadFigures } from "@/lib/photo-read/okc";
 import {
-  ASILPOS_STAFF_BEFORE_DAY_END_DESCRIPTION,
   staffBeforeDayEndTextOf,
-  ASILPOS_STAFF_NO_COUNT,
   asilposPhotoLabel,
   staffAutoNote,
   staffBeforeAsilposDayEnd,
   staffAsilposAutoOf,
   staffAsilposDescriptionOf,
   staffPhotoDiffs,
+  asilposStaffBeforeDayEndDescription,
+  asilposStaffNoCount,
 } from "@/lib/asilpos/foto";
-import { ASILPOS_STAFF_ENTRY_LINE, staffAsilposEntryClosed } from "@/lib/asilpos/cash-moves";
+import { staffAsilposEntryClosed, asilposStaffEntryLine } from "@/lib/asilpos/cash-moves";
 import { countAttention, countLines, lockOf } from "@/lib/kor-sayim";
-import { BLIND_TEXT, blindAsilposDay, blindReport, staffBlindDay, staffBlindView } from "@/lib/asilpos/kor-kasa";
+import { blindAsilposDay, blindReport, staffBlindDay, staffBlindView, blindText } from "@/lib/asilpos/kor-kasa";
 import { formAsilposDay } from "@/lib/asilpos/prefill";
 import { LEGACY_POS_BRANCH_ID, posTillIds } from "@/lib/pos/tills";
 import { addDays, dayLocativeTR, isCalendarDate, longDateTR, monthTitleTR, shiftMonth, todayTR } from "@/lib/reminders";
@@ -139,12 +140,12 @@ import { AsilposDayCard } from "./asilpos-day-card";
 import { IadeCard } from "./iade-card";
 import { AsilposPhotoCard } from "./asilpos-photo";
 import { PavoCard } from "./pavo-card";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { istekDili, sayfaBasligi } from "@/server/dil";
+import { kasaMetin } from "./metin";
 
-export const metadata: Metadata = { title: "Kasa raporu" };
-
-/** Açıklama role göre (docs/planlar/ux-sade.md §8): personel ne yapacağını, yönetici neye baktığını okur */
-const STAFF_DESCRIPTION = "Kapanışta Z raporunu alın, kasadaki nakdi sayın ve buraya girin.";
-const ADMIN_DESCRIPTION = "Personelin akşam raporları: eksik, fazla ve gelmeyen günler.";
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => kasaMetin(dil).sayfa.kasaRaporu);
 
 /**
  * Gönderilen raporun e-postasının gideceği adres sayısı: e-posta kapalıysa, gönderim kurulmamışsa (RESEND_API_KEY) ya da
@@ -159,10 +160,11 @@ async function cashMailTo(settings: Awaited<ReturnType<typeof loadCashSettings>>
  * Yöneticinin "Nasıl çalışır?"u (AsilPOS; eski kasanın yönergesi kalktı); e-posta kapalıysa e-posta cümlesi yok. Türkiye'nin
  * cihazları olmayan şubede (P12; `turkiyeCihaziOf`) fotoğraf istenmez, Pavo cümlesi yok
  */
-function more(email: boolean, cihazsiz = false) {
+function more(email: boolean, cihazsiz = false, dil: Dil = "tr") {
+  const soz = kasaMetin(dil);
   if (cihazsiz)
-    return `Kapanışta AsilPOS'ta Günü kapat'a basılır; rapor AsilPOS'un gün sonundan kendiliğinden yazılır, bu şubede gün sonu fotoğrafı istenmez.${email ? " Gün sonu e-postası kendiliğinden gider." : ""} AsilPOS göndermezse raporu siz girersiniz.`;
-  return `Kapanışta AsilPOS'ta Günü kapat'a basılır; rapor AsilPOS'un gün sonundan kendiliğinden yazılır, personel yalnız Pavo fişinin fotoğrafını ekler.${email ? " Gün sonu e-postası kendiliğinden gider." : ""} AsilPOS göndermezse raporu siz girersiniz.`;
+    return soz.sayfa.kapanistaAsilposGunuKapat(email ? soz.sayfa.gunSonuEPostasi : "");
+  return soz.sayfa.kapanistaAsilposGunuKapat2(email ? soz.sayfa.gunSonuEPostasi : "");
 }
 
 /**
@@ -170,8 +172,10 @@ function more(email: boolean, cihazsiz = false) {
  * otomatik gününde (gün sonu tam) personel rakam girmez: alt başlık yalnız fotoğrafı ister
  */
 async function CashDescription({ searchParams }: { searchParams: PageProps<"/panel/kasa">["searchParams"] }) {
+  const dil = await istekDili();
+  const soz = kasaMetin(dil);
   const user = await requireUser("sube");
-  if (!can(user.role, "kasa.rakam")) return (await staffAsilposDescription(searchParams)) ?? STAFF_DESCRIPTION;
+  if (!can(user.role, "kasa.rakam")) return (await staffAsilposDescription(searchParams, dil)) ?? soz.sayfa.kapanistaZRaporunuAlin;
   // Açıklamanın kasası: tek şubede o şube; "Tümü"de birden çok kasa açıkken herhangi birinin e-postası gidiyorsa "e-posta
   // gider" (her şubenin kartı kendi alıcılarını ayrıca söyler; yalnız Tuzla'nınkine bakılmaz)
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
@@ -184,19 +188,33 @@ async function CashDescription({ searchParams }: { searchParams: PageProps<"/pan
   const cihazsiz = tek !== undefined && !turkiyeCihaziOf(tek.country);
   return (
     <>
-      {ADMIN_DESCRIPTION} <InfoTip text={more(mailTo > 0, cihazsiz)} label="Nasıl çalışır?" />
+      {soz.sayfa.personelinAksamRaporlariEksik} <InfoTip text={more(mailTo > 0, cihazsiz, dil)} label={soz.sayfa.nasilCalisir} />
     </>
   );
 }
 
 export default function CashPage({ searchParams }: PageProps<"/panel/kasa">) {
   return (
+    <Suspense fallback={<PageSkeleton rows={8} />}>
+      <DilKoku>
+        <DilliSayfa searchParams={searchParams} />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa({ searchParams }: { searchParams: PageProps<"/panel/kasa">["searchParams"] }) {
+  const dil = await istekDili();
+  const soz = kasaMetin(dil);
+  return (
     <>
       <PageHeader
-        title="Kasa raporu"
+        dil={dil}
+        title={soz.sayfa.kasaRaporu}
         path="/panel/kasa"
         description={
-          <Suspense fallback={STAFF_DESCRIPTION}>
+          <Suspense fallback={soz.sayfa.kapanistaZRaporunuAlin}>
             <CashDescription searchParams={searchParams} />
           </Suspense>
         }
@@ -222,19 +240,19 @@ const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
  * AsilPOS'tan gelecek" (staffAsilposDescriptionOf); değilse null
  * (ModPOS günü, elle girilen rapor: eski metin). Gün seçimi cashContentFor'unki gibi (bugün, dün ya da son 14 günün biri)
  */
-async function staffAsilposDescription(searchParams: PageProps<"/panel/kasa">["searchParams"]): Promise<string | null> {
+async function staffAsilposDescription(searchParams: PageProps<"/panel/kasa">["searchParams"], dil: Dil): Promise<string | null> {
   const gun = pick((await searchParams).gun);
   const today = businessDate();
   const date = isDay(gun) && gun <= today && (staffCanReport(gun) || staffLateDay(gun)) ? gun : today;
   const till = await currentTillBranch();
   const state = await asilposPhotoState(getDb(), date, till, "staff").catch(() => null);
-  if (state) return staffAsilposDescriptionOf(state);
+  if (state) return staffAsilposDescriptionOf(state, dil);
   // Gün sonundan önce: rapor AsilPOS'tan gelecek (formun yerindeki bilgiyle aynı kural)
   // kasa.asilpos: günün kasanın kendi şubesinin AsilPOS günü olup olmadığı (çok şube; loadKasaAsilpos şubenin geçiş günüyle)
-  const [kasa, report] = await Promise.all([loadKasaAsilpos(date, getDb(), till).catch(() => NO_ASILPOS), getCashReport(date, "staff", till).then(Boolean).catch(() => true)]);
-  if (staffBeforeAsilposDayEnd({ admin: false, asilposDay: kasa.asilpos, dayEnd: kasa.day !== null, hasReport: report })) return ASILPOS_STAFF_BEFORE_DAY_END_DESCRIPTION;
+  const [kasa, report] = await Promise.all([loadKasaAsilpos(date, getDb(), till, dil).catch(() => NO_ASILPOS), getCashReport(date, "staff", till).then(Boolean).catch(() => true)]);
+  if (staffBeforeAsilposDayEnd({ admin: false, asilposDay: kasa.asilpos, dayEnd: kasa.day !== null, hasReport: report })) return asilposStaffBeforeDayEndDescription(dil);
   // Raporu elle girilmiş kör gün (yönetici gün sonundan önce girdi): "kasadaki nakdi sayın ve buraya girin" denmez
-  return report && staffBlindDay({ admin: false, asilposDay: kasa.asilpos }) ? BLIND_TEXT.description : null;
+  return report && staffBlindDay({ admin: false, asilposDay: kasa.asilpos }) ? blindText(dil).description : null;
 }
 /**
  * Gün sonu fotoğrafı istenmiyor ve eklenmemiş (P12; ülkesi TR olmayan şube, Pavo ve yazarkasa yok): Kasa sayfası fotoğraf
@@ -292,6 +310,8 @@ interface KasaView {
  *   Tuzla'ya iniyordu.
  */
 async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/kasa">["searchParams"] }) {
+  const dil = await istekDili();
+  const soz = kasaMetin(dil);
   const user = await requireUser("sube");
   const sp = await searchParams;
   // Şube sorusu ve "birden çok kasa" kişinin görebildiği şubelerle (KP-56 kural b, `gorunurSubeler`): şubesiz personele mağaza
@@ -306,12 +326,12 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   // yönetici-kapsamı: sube `tills` kişinin görebildiği kasalar (gorunurSubeler)
   if (can(user.role, "sube.tumu") && can(user.role, "kasa.rakam") && tumuMu(scope) && many && !isDay(pick(sp.gun))) {
     const parts = await Promise.all(
-      tills.map((b, i) => withBranchScope(b.id, () => cashContentFor(user, sp, { till: b.id, branch: { id: b.id, name: b.name }, isTuru: b.businessType, scopeLabel: null, settings: i === 0 ? "rapor-alicilari" : `rapor-alicilari-${b.id}` }))),
+      tills.map((b, i) => withBranchScope(b.id, () => cashContentFor(user, sp, { till: b.id, branch: { id: b.id, name: b.name }, isTuru: b.businessType, scopeLabel: null, settings: i === 0 ? "rapor-alicilari" : `rapor-alicilari-${b.id}` }, dil))),
     );
     return (
       <div className="space-y-8">
-        <nav className="flex flex-wrap items-center gap-2" aria-label="Şubelerin kasaları">
-          <span className="text-sm text-ink-mute">Tümü: her şubenin kasası ayrı</span>
+        <nav className="flex flex-wrap items-center gap-2" aria-label={soz.sayfa.subelerinKasalari}>
+          <span className="text-sm text-ink-mute">{soz.sayfa.tumuHerSubeninKasasi}</span>
           {tills.map((b) => (
             <ButtonLink key={b.id} href={`#kasa-${b.id}`} variant="secondary" size="sm">
               {b.name}
@@ -319,7 +339,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
           ))}
         </nav>
         {parts.map((part, i) => (
-          <section key={tills[i].id} id={`kasa-${tills[i].id}`} aria-label={`${tills[i].name} kasası`} className="scroll-mt-20">
+          <section key={tills[i].id} id={`kasa-${tills[i].id}`} aria-label={soz.sayfa.kasasi(tills[i].name)} className="scroll-mt-20">
             <SayfaParasi kapsam={tills[i].id}>{part}</SayfaParasi>
           </section>
         ))}
@@ -333,8 +353,8 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   if (many && !kapsamKasalari(scope, g.subeler).some((b) => b.id === scope)) {
     return (
       <BranchChooser
-        title="Hangi şubenin kasası?"
-        description="Kasa raporu şube başına girilir. Şubeyi seçin; sayfa o şubenin kasasıyla açılır."
+        title={soz.sayfa.hangiSubeninKasasi}
+        description={soz.sayfa.kasaRaporuSubeBasina}
         path="/panel/kasa"
         params={{ gun: pick(sp.gun) }}
         branches={tills}
@@ -351,15 +371,16 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
     whatsappHere: own ? bolumTipteAcik("kasaWhatsapp", own) : true,
     mobilPara: own ? mobilParaAcik(own) : false,
     elleTeslim: own ? kimlikZorunlu(own) : false,
-    scopeLabel: many && scope !== till ? branchScopeLabel(scope, branches) : null,
+    scopeLabel: many && scope !== till ? branchScopeLabel(scope, branches, dil) : null,
     settings: "rapor-alicilari",
   };
   // Para birimi kasanın şubesinin (docs/PARA-BICIMI.md): sayfa verisiyle aynı kapsam
-  return <SayfaParasi kapsam={till}>{await withBranchScope(till, () => cashContentFor(user, sp, view))}</SayfaParasi>;
+  return <SayfaParasi kapsam={till}>{await withBranchScope(till, () => cashContentFor(user, sp, view, dil))}</SayfaParasi>;
 }
 
 /** Tek kasanın sayfası; çağıran `withBranchScope` içinde çağırır (bütün okumalar o şubenin) */
-async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/kasa">["searchParams"]>, view: KasaView) {
+async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/kasa">["searchParams"]>, view: KasaView, dil: Dil) {
+  const soz = kasaMetin(dil);
   // Rakam gören rol yöneticinin görünümünü alır (docs/ROLLER.md): müdür şubesinde düzeltir.
   // Yalnız yöneticinin kalanlar (kasanın rapor ayarları, tedarikçi önerileri) `owner` ile
   const audience = cashAudience(user.role);
@@ -383,7 +404,9 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     if (asilposPhoto) return StaffAsilposDay({ date: gun, view, photo: asilposPhoto });
   }
   // Kasanın şubesinin para biçimi (Kenya'da KES, Türkiye'de bugünkü Türk lirası işlevleri)
-  const para = await seciliPara(view.till);
+  // WhatsApp metni işletmenin dilinde kalır (docs/DIL.md): biçimi `metinParasi`, ekranınki kişinin dilinde
+  const metinParasi = await seciliPara(view.till);
+  const para = ortakBicim(dil).paraBicimi(metinParasi.birim);
   const { money } = para;
   if (!admin && isDay(gun) && staffLateDay(gun) && (await staffLateDayOpen(gun))) return StaffLateDay({ date: gun, user, view });
   let date = isDay(gun) && gun <= today ? gun : today;
@@ -402,7 +425,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     showForm ? previousCarryOver(date) : Promise.resolve(null),
     // Kör kasa (bulgu 0): AsilPOS günlerinin sayımı personelin listesine gelmez
     admin ? Promise.resolve([]) : cashReportsBetween(addDays(today, -6), today).then((r) => blindForStaff(r, "staff")),
-    showForm ? dayWaste(date) : Promise.resolve(null),
+    showForm ? dayWaste(date, undefined, dil) : Promise.resolve(null),
     aiStatus(),
     showForm ? cashOutsOn(date) : Promise.resolve([]),
     showForm ? cashOutCategories(allCategories ? "admin" : "staff") : Promise.resolve([]),
@@ -414,7 +437,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     showForm ? previousOkc(date) : Promise.resolve<OkcPrev>({ z: null, cum: null }),
     // Günün kasası ve AsilPOS'un bu günün sonu ("AsilPOS'tan doldur", docs/ASILPOS.md): yalnız geçiş gününden sonraki
     // günlerde; okunamazsa (null) form ModPOS'a göre açılır, bant görünmez; kör kasa kapalı kalır (staffBlindView)
-    showForm ? loadKasaAsilpos(date).catch(() => null) : Promise.resolve(NO_ASILPOS),
+    showForm ? loadKasaAsilpos(date, undefined, undefined, dil).catch(() => null) : Promise.resolve(NO_ASILPOS),
     // AsilPOS kasaları (kütükten; okunamazsa null: eski kurulumun şubesi kasa sayılır, kör kasa kapalı kalır)
     loadPosTillIds()
       .then((t) => t.ids)
@@ -424,7 +447,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     report && report.revision > 1 ? cashRevisionsFor([report.id]) : Promise.resolve([]),
     report && report.revision > 1 ? proposedByForReports([report.id]) : Promise.resolve(new Map<number, Map<number, string>>()),
     // Personel: bu raporun bekleyen istekleri (kendisininki tam, başkalarınınki yalnız adı); yönetici: formdaki bant
-    !admin && report ? pendingCashForDay(date, user) : Promise.resolve(null),
+    !admin && report ? pendingCashForDay(date, user, dil) : Promise.resolve(null),
     admin && showForm ? pendingCashForDayAdmin(date) : Promise.resolve([]),
     admin ? Promise.resolve([]) : myCashRequests(user.id),
     // Personel: dünden eski, raporu girilmemiş son 14 gün (geç rapor)
@@ -526,14 +549,15 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
               ...extras,
               photoDiffs: staffPhotoDiffs(extras.photoDiffs ?? null, { admin, asilposAuto: staffAsilposAuto }),
               countedBy: report.countedByName,
-              para,
+              para: metinParasi,
             },
             { blind: true },
           );
           return { text, link: whatsappLink(text, settings.whatsapp) };
         }
         const extras = extrasFrom(photoInfo, shownOuts, report, asilposState);
-        const shown = staffAsilposAuto ? { ...report, note: staffAutoNote(report.note, report) } : report;
+        // dil-sabit: WhatsApp metni işletmenin dilinde (Türkçe), okuyanın değil
+        const shown = staffAsilposAuto ? { ...report, note: staffAutoNote(report.note, report, "tr") } : report;
         const text = whatsappText(shown, {
           by: report.submittedByName,
           revision: report.revision,
@@ -542,8 +566,9 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           branchName: view.branch?.name ?? null,
           ...extras,
           photoDiffs: staffPhotoDiffs(extras.photoDiffs ?? null, { admin, asilposAuto: staffAsilposAuto }),
-          ...integrityOf(report, carry, next, revisions, para),
-          para,
+          // WhatsApp metni ve e-posta Türkçe (docs/DIL.md)
+          ...integrityOf(report, carry, next, revisions, metinParasi, "tr"),
+          para: metinParasi,
         });
         return { text, link: whatsappLink(text, settings.whatsapp) };
       })()
@@ -552,7 +577,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const counterId = report ? (report.countedBy ?? report.submittedBy) : user.id;
   const counterOptions =
     report && counterId !== null && !counters.some((c) => c.id === counterId)
-      ? [...counters, { id: counterId, name: `${report.countedByName ?? report.submittedByName} (pasif)` }]
+      ? [...counters, { id: counterId, name: soz.sayfa.pasif(report.countedByName ?? report.submittedByName) }]
       : counters;
   const photoUi = { storage: storage.available, reading: ai.state, admin, me: user.name };
   // AsilPOS gününde personel Kasa sayfasından kasadan çıkan ve zayi / ikram eklemez (sahibin kararı, 24 Kasım 2026): harcama
@@ -561,7 +586,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // Günün zayi ve ikramı: kasa raporuyla birlikte gider (ModPOS'ta ödenmez görünen ikramla karşılaştırılır). Tek satır,
   // personelde formdan ÖNCE: metni "kasa raporundan önce girin" derken kart Gönder'in altında duruyordu (inceleme).
   // AsilPOS gününde personelin satırı yok (Kasadan çıkanlar kartı söyler), yalnız gelenler
-  const wasteItems = waste ? [waste.ikram ? { label: "İkram", text: waste.ikram } : null, waste.zayi ? { label: "Zayi", text: waste.zayi } : null].filter((x) => x !== null) : [];
+  const wasteItems = waste ? [waste.ikram ? { label: soz.sayfa.ikram, text: waste.ikram } : null, waste.zayi ? { label: soz.sayfa.zayi, text: waste.zayi } : null].filter((x) => x !== null) : [];
   const wasteCard = waste ? (
     <Card>
       <div className="space-y-2 px-5 py-4 text-sm">
@@ -570,12 +595,12 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             <Gift size={18} strokeWidth={1.75} />
           </span>
           <p className="min-w-0 flex-1">
-            <span className="font-semibold text-ink">Zayi &amp; ikram</span>
-            {wasteItems.length ? null : <span className="text-ink-mute"> · {entryClosed || waste.asilpos?.received ? "yok" : "girilmedi"}</span>}
+            <span className="font-semibold text-ink">{soz.sayfa.zayiIkram}</span>
+            {wasteItems.length ? null : <span className="text-ink-mute"> · {entryClosed || waste.asilpos?.received ? soz.sayfa.yok : soz.sayfa.girilmedi}</span>}
           </p>
           {entryClosed ? null : (
             <ButtonLink href={`/panel/zayi?gun=${date}`} variant="secondary" size="sm">
-              <Gift size={14} /> Ekle
+              <Gift size={14} />{" "}{soz.sayfa.ekle}
             </ButtonLink>
           )}
         </div>
@@ -586,23 +611,23 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
         ))}
         {!wasteItems.length && !entryClosed ? (
           <p className="text-[13px] leading-5 text-ink-mute">
-            {waste.asilpos ? "Atılan ya da hammadde ikramı olduysa ekleyin; ürün ikramı AsilPOS'ta işaretlenir." : "Ödenmeden verilen ya da atılan bir şey olduysa raporu göndermeden ekleyin."}
+            {waste.asilpos ? soz.sayfa.atilanYaDaHammadde : soz.sayfa.odenmedenVerilenYaDa}
           </p>
         ) : null}
         {/* AsilPOS gününde (geçiş gününden itibaren) ürün ikramı AsilPOS'tan; panele girilen ürün ikramı sayılmaz */}
         {waste.asilpos?.received && waste.asilpos.notCounted ? (
-          <p className="text-[13px] leading-5 text-warn">Panele girilen {waste.asilpos.notCounted} ürün ikramı sayılmıyor: AsilPOS&apos;taki sayılıyor.</p>
+          <p className="text-[13px] leading-5 text-warn">{soz.sayfa.paneleGirilenUrunIkrami(waste.asilpos.notCounted)}</p>
         ) : null}
       </div>
     </Card>
   ) : null;
   // Önceki gün iadeleri (KP-17a, mağaza kasası): AsilPOS gününde ve iade varken ayrı kart; kafede yok
   const iadeCard =
-    asilposState.asilpos && asilposState.day?.iadeler ? <IadeCard iadeler={asilposState.day.iadeler} zTotal={Number(asilposState.day.prefill.values.zTotal?.value ?? 0)} para={para} /> : null;
+    asilposState.asilpos && asilposState.day?.iadeler ? <IadeCard iadeler={asilposState.day.iadeler} zTotal={Number(asilposState.day.prefill.values.zTotal?.value ?? 0)} para={para} dil={dil} /> : null;
   // laffogato.net'in o günkü online satışı: bilgi satırı, sayfayı bekletmez (site gelene kadar boş, gelmezse yok)
   const siteRow = showForm ? (
     <Suspense fallback={null}>
-      <SiteDayRow date={date} till={view.till} karaoke={can(user.role, "karaoke.tutar")} kasa={asilposState.asilpos ? "AsilPOS" : "Eski kasa"} />
+      <SiteDayRow date={date} till={view.till} karaoke={can(user.role, "karaoke.tutar")} kasa={asilposState.asilpos ? "AsilPOS" : "Eski kasa"} /> {/* dil-sabit: kasanın kodu, sözü kasaHal yazar */}
     </Suspense>
   ) : null;
   const form = showForm ? (
@@ -636,7 +661,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       asilposMode={asilposState.asilpos}
       asilposAuto={admin ? (asilposPhoto?.auto ?? false) : staffAsilposAuto}
       // AsilPOS gününün gün sonu fotoğrafının adı ("Banka POS Z" yerine "Pavo gün sonu fişi")
-      asilposPhotoLabel={asilposPhoto ? asilposPhotoLabel(asilposPhoto.need) : undefined}
+      asilposPhotoLabel={asilposPhoto ? asilposPhotoLabel(asilposPhoto.need, dil) : undefined}
       // Gün sonu geldiyse yazarkasanın fişi "Gün sonu fotoğrafı" kartından (formda ikinci seçici yok)
       dayPhotoCard={photoCard !== null}
       odemeler={view.odemeler}
@@ -646,24 +671,24 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       elleTeslim={view.elleTeslim === true}
       // Kümülatif ve yazarkasa dışı tahsilat yalnız yöneticiye: personelin yükünde anahtarı da yok
       // yönetici-kapsamı: sube kasa kişinin şubesi (view.till)
-      {...(admin && report ? { okcAdmin: okcAdminView(report, photoInfo?.readings ?? [], prevOkc.cum ?? null, isAdmin(user.role), para) } : {})}
+      {...(admin && report ? { okcAdmin: okcAdminView(report, photoInfo?.readings ?? [], prevOkc.cum ?? null, isAdmin(user.role), para, dil) } : {})}
     />
   ) : null;
   // Yönetici: bu gün için personelin bekleyen istekleri (Onaylar'daki karta götürür; yöneticinin düzeltmesi isteği kapatmaz)
   const adminBand = adminRequests.length ? (
     <Notice
       tone="warn"
-      title={`Bu gün için ${adminRequests.length} personel isteği bekliyor`}
+      title={soz.sayfa.buGunIcinPersonel(adminRequests.length)}
       text={adminRequests.map((r) => (
         <span key={r.id} className="flex flex-wrap items-center gap-x-2">
           <span className="min-w-0">
             {r.kind === "kasa-silme"
-              ? `${r.requestedByName} raporun silinmesini istedi`
+              ? soz.sayfa.raporunSilinmesiniIstedi(r.requestedByName)
               : r.kind === "kasa-gec"
-                ? `${r.requestedByName} bu günün raporunu ${dayLocativeTR(todayTR(new Date(r.createdAt)))} onaya gönderdi. Burada girerseniz onun isteği kapanır.`
-                : `${genitive(r.requestedByName)} düzeltme önerisi bekliyor`}
+                ? soz.sayfa.buGununRaporunuOnaya(r.requestedByName, dayLocativeTR(todayTR(new Date(r.createdAt)), dil))
+                : soz.sayfa.duzeltmeOnerisiBekliyor(genitive(r.requestedByName, dil))}
           </span>
-          <NoticeLink href={`/panel/onaylar#istek-${r.id}`}>Onaylar&apos;da bakın</NoticeLink>
+          <NoticeLink href={`/panel/onaylar#istek-${r.id}`}>{soz.sayfa.onaylarBakin}</NoticeLink>
         </span>
       ))}
     />
@@ -692,14 +717,14 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     />
   ) : null;
   // Yöneticinin kör sayım satırları: sayım geçmişi, kilitlendikten sonra değiştiyse ya da raporla tutmuyorsa turuncu
-  const countWarn = admin && countState?.rows.length ? countAttention(countState.rows, report?.countedCash ?? null, para) : null;
+  const countWarn = admin && countState?.rows.length ? countAttention(countState.rows, report?.countedCash ?? null, para, dil) : null;
   const countCard =
     admin && countState?.rows.length ? (
       <Notice
         tone={countWarn ? "warn" : "neutral"}
         size="sm"
-        title={countWarn ?? <Terim ad="kör sayım">Kör sayım</Terim>}
-        text={countLines(countState.rows, para).map((l, i) => (
+        title={countWarn ?? /* dil-sabit: sözlük anahtarı */ <Terim ad="kör sayım">{soz.sayfa.korSayim}</Terim>}
+        text={countLines(countState.rows, para, dil).map((l, i) => (
           <span key={i} className="block">
             {l}
           </span>
@@ -708,20 +733,20 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     ) : null;
   const yesterday = addDays(today, -1);
   // Raporsuz geçmiş gün: "Kafe kapalıydı" (personel yalnız dün için, yöneticinin onayıyla; yönetici doğrudan)
-  const closedBar = showForm && !report && date < today ? await closedBarFor(date, admin, user, yesterday, view) : null;
+  const closedBar = showForm && !report && date < today ? await closedBarFor(date, admin, user, yesterday, view, dil) : null;
   const dayChips = (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Rapor günü">
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={soz.sayfa.raporGunu}>
       {admin && isDay(gun) ? (
         <ButtonLink href="/panel/kasa" variant="ghost" size="sm">
-          <ArrowLeft size={14} /> Günden güne
+          <ArrowLeft size={14} />{" "}{soz.sayfa.gundenGune}
         </ButtonLink>
       ) : null}
       {[today, yesterday].map((d) => (
         <ButtonLink key={d} href={`/panel/kasa?gun=${d}`} variant={d === date ? "primary" : "secondary"} size="sm" aria-current={d === date ? "page" : undefined}>
-          {d === today ? "Bugün" : "Dün"} · {longDateTR(d).split(" ").slice(0, 2).join(" ")}
+          {d === today ? soz.sayfa.bugun : soz.sayfa.dun} · {longDateTR(d, dil).split(" ").slice(0, 2).join(" ")}
         </ButtonLink>
       ))}
-      {admin && isDay(gun) && date !== today && date !== yesterday ? <Badge tone="blue">{longDateTR(date)}</Badge> : null}
+      {admin && isDay(gun) && date !== today && date !== yesterday ? <Badge tone="blue">{longDateTR(date, dil)}</Badge> : null}
       <TillBadge view={view} />
     </div>
   );
@@ -744,9 +769,9 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           <>
             {photoCard}
             {waitingAsilpos ? (
-              <Notice tone="warn" title={ASILPOS_STAFF_NO_COUNT.title} text={ASILPOS_STAFF_NO_COUNT.text} />
+              <Notice tone="warn" title={asilposStaffNoCount(dil).title} text={asilposStaffNoCount(dil).text} />
             ) : beforeDayEnd ? (
-              <Notice tone="neutral" title="Kasa raporu AsilPOS'tan gelecek" text={staffBeforeDayEndTextOf(beforeDayEndBeko)} />
+              <Notice tone="neutral" title={soz.sayfa.kasaRaporuAsilposGelecek} text={staffBeforeDayEndTextOf(beforeDayEndBeko, dil)} />
             ) : (
               form
             )}
@@ -767,37 +792,37 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
         {siteRow}
         <LateDaysCard days={lateDays} storage={storage.available} isTuru={view.isTuru} />
         <Card>
-          <CardHeader icon={<ReceiptText />} title="Son 7 gün" description="Gönderilen raporlar" />
+          <CardHeader icon={<ReceiptText />} title={soz.sayfa.son7Gun} description={soz.sayfa.gonderilenRaporlar} />
           <ul className="divide-y divide-line border-t border-line">
             {recent.length ? (
               recent.map((r) => (
                 // Telefonda iki satır: üstte gün ve fark, altta gönderen ve Z (dar sütunda 4 satıra kırılıyordu)
                 <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-5 py-2.5 text-sm sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
-                  <span className="font-medium text-ink">{shortDayTR(r.date)}</span>
+                  <span className="font-medium text-ink">{shortDayTR(r.date, dil)}</span>
                   <span className="col-span-2 row-start-2 min-w-0 truncate text-ink-mute sm:col-span-1 sm:row-start-1">
                     {r.submittedByName} · Z {money(r.zTotal)}
                   </span>
                   {r.blind ? (
                     // Kör kasa: AsilPOS gününün farkı personele gösterilmez
                     <Badge tone="gray" className="col-start-2 row-start-1 justify-self-end sm:col-start-3">
-                      {BLIND_TEXT.badge}
+                      {blindText(dil).badge}
                     </Badge>
                   ) : (
                     <Badge tone={DIFF_TONE[diffKind(r.cashDiff)]} dot className="col-start-2 row-start-1 justify-self-end sm:col-start-3">
-                      {diffText(r.cashDiff, para)}
+                      {diffText(r.cashDiff, para, dil)}
                     </Badge>
                   )}
                 </li>
               ))
             ) : (
-              <li className="px-5 py-4 text-sm text-ink-mute">Henüz rapor yok.</li>
+              <li className="px-5 py-4 text-sm text-ink-mute">{soz.sayfa.henuzRaporYok}</li>
             )}
           </ul>
         </Card>
         <MyCashRequests requests={myRequests} />
         {/* Kapalı gün bildirimlerim: yalnız bildirim varken (boş kart günlük ekranı kalabalıklaştırmasın). Bildirim yokken de
             çapa yerinde: eski Özel günler adresi, yardım ve asistan /panel/kasa#kapali-gunler'e gönderir */}
-        {closedMine.length ? <ClosedRequestsCard closed={closedMine} isTuru={view.isTuru} /> : <span id="kapali-gunler" aria-hidden className="block scroll-mt-24" />}
+        {closedMine.length ? <ClosedRequestsCard closed={closedMine} isTuru={view.isTuru} dil={dil} /> : <span id="kapali-gunler" aria-hidden className="block scroll-mt-24" />}
       </div>
     );
   }
@@ -831,7 +856,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     cashRevisionsFor(revised),
     proposedByForReports(revised),
     // Geç raporlar: onaylananlar (rapora göre) ve onay bekleyenler (güne göre)
-    lateRequestsByReport(monthReports.map((r) => r.id)),
+    lateRequestsByReport(monthReports.map((r) => r.id), dil),
     pendingLateByDay(`${month}-01`, monthEnd),
     // ModPOS kasa föyü (docs/arsiv/MODPOS-API.md › Nerede görünür), yalnız yöneticiye: saklanan föy okunur, ModPOS'a istek
     // gitmez; okunamazsa kart, rozet ve satır görünmez, sayfa bozulmaz. Personel dalı bunları hiç okumaz
@@ -842,7 +867,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     // AsilPOS gününün Pavo – AsilPOS kart karşılaştırması (yalnız yöneticiye; okunamazsa kart görünmez)
     showForm && asilposState.asilpos ? loadAsilposBankPos(date, undefined, view.till).catch(() => null) : Promise.resolve(null),
     // AsilPOS gününün Faz 2 ayrıntısı (yazarkasadan geçmeyen, iptaller, yazarkasa Z no, KDV, düzeltme; yalnız yöneticiye)
-    showForm && asilposState.asilpos ? loadAsilposDayDetail(date, undefined, view.till).catch(() => null) : Promise.resolve(null),
+    showForm && asilposState.asilpos ? loadAsilposDayDetail(date, undefined, view.till, dil).catch(() => null) : Promise.resolve(null),
   ]);
   const checks = carryChecks(monthReports, before);
   const lastReport = monthReports[0];
@@ -885,7 +910,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       tillMonths([...monthReports, ...monthAsilpos, ...monthModpos], addDays(today, -1), firstRow, undefined, undefined, firstEver ?? undefined, firstModpos, opened, { froms: null, tills: posTillIds(branchList) })[0],
     ),
     para,
-  );
+   dil);
   const todays = monthReports.find((r) => r.date === today) ?? (month === today.slice(0, 7) ? null : await getCashReport(today, "admin", undefined, user.role));
   // Günden güne: fotoğraflı raporlar, fotoğraftan farklı yazılanlar ve günlerin kasadan çıkanları
   const [infos, photoBadges] = await Promise.all([cashReportPhotoInfo(monthReports, "admin"), asilposPhotoBadges(getDb(), monthReports.map((r) => r.id)).catch(() => new Map())]);
@@ -899,7 +924,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   let lastCum = okcBefore.cum ?? null;
   for (const r of [...monthReports].reverse()) {
     // yönetici-kapsamı: sube görünüm düzeyi; kasa kişinin şubesi
-    const view = okcAdminView(r, infos.get(r.id)?.readings ?? [], lastCum, isAdmin(user.role), para);
+    const view = okcAdminView(r, infos.get(r.id)?.readings ?? [], lastCum, isAdmin(user.role), para, dil);
     if (view) okcAdmin[r.id] = view;
     if (r.okcCumTotal != null && r.okcZNo) lastCum = { date: r.date, zNo: r.okcZNo, cumTotal: r.okcCumTotal, cumVat: r.okcCumVat ?? null };
   }
@@ -911,8 +936,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
         r.id,
         {
           photos: info?.photos ?? [],
-          diffs: info ? photoDiffs(info.readings, saved) : [],
-          suspicious: info ? suspiciousDiffs(info.readings, saved) : [],
+          diffs: info ? photoDiffs(info.readings, saved, dil) : [],
+          suspicious: info ? suspiciousDiffs(info.readings, saved, dil) : [],
           extras: extrasFrom(info, outsByDate[r.date] ?? [], r, asilposOf(r.date)),
           asilposPhoto: photoBadges.get(r.id) ?? null,
         },
@@ -928,7 +953,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   for (const d of days) {
     const m = modposOf(d.date, d.report?.branchId);
     // para-ağacı: ModPOS yalnız Türkiye şubelerinin eski kasası
-    if (m.z) modposDays[d.date] = modposDayView(d.report, m.z);
+    if (m.z) modposDays[d.date] = modposDayView(d.report, m.z, dil);
   }
   // Listenin içe aktarılan günleri (raporu ve onay bekleyen geç raporu olmayan günde; aynı gün iki kez çizilmez) ve ay
   // başlığının ayrı satırı (aynı günler: sayı listedeki etiketli satırlarla tutar)
@@ -949,14 +974,14 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           {photoCard}
           {countCard}
           {form}
-          {modposDay?.modpos ? <ModposSections date={date} sheet={modposDay.sheet} z={modposDay.z} report={report} ladmin={ladmin} now={new Date()} /> : null}
+          {modposDay?.modpos ? <ModposSections date={date} sheet={modposDay.sheet} z={modposDay.z} report={report} ladmin={ladmin} now={new Date()} dil={dil} /> : null}
           {wasteCard}
           {siteRow}
           {iadeCard}
           {bankPos || asilposDetail ? (
-            <DayDetails pavo={bankPos ? pavoView(bankPos, para).state : null} asilpos={asilposDetail !== null} notes={dayDetailNotes(asilposDetail)}>
-              {bankPos ? <PavoCard bankPos={bankPos} para={para} /> : null}
-              {asilposDetail ? <AsilposDayCard detail={asilposDetail} /> : null}
+            <DayDetails pavo={bankPos ? pavoView(bankPos, para, dil).state : null} asilpos={asilposDetail !== null} notes={dayDetailNotes(asilposDetail, dil)}>
+              {bankPos ? <PavoCard bankPos={bankPos} para={para} dil={dil} /> : null}
+              {asilposDetail ? <AsilposDayCard detail={asilposDetail} dil={dil} /> : null}
             </DayDetails>
           ) : null}
         </>
@@ -965,15 +990,15 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
           <CashHistory
-            monthLabel={monthTitleTR(month)}
+            monthLabel={monthTitleTR(month, dil)}
             prevHref={prevMonth ? `/panel/kasa?ay=${prevMonth}` : null}
             nextHref={month < today.slice(0, 7) ? `/panel/kasa?ay=${shiftMonth(month, 1)}` : null}
             days={days}
             totals={monthTotals(days)}
             month={month}
             months={months}
-            imported={Object.fromEntries(importedDays.map((d) => [d.date, importedDayView(d, para)]))}
-            importedLine={importedMonthLine(importedDays, para)}
+            imported={Object.fromEntries(importedDays.map((d) => [d.date, importedDayView(d, para, dil)]))}
+            importedLine={importedMonthLine(importedDays, para, dil)}
             photos={historyPhotos}
             // Pencereye yalnız satırın adı, tutarı ve fişi (beyaz liste): müdüre maaş, kira gibi kategorideki satırın yalnız tutarı
             cashOuts={sheetCashOutsByDate(shownMonthOuts)}
@@ -993,15 +1018,15 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
               okcBefore.cum ? [{ date: okcBefore.cum.date, zTotal: 0, okcZNo: okcBefore.cum.zNo, okcCumTotal: okcBefore.cum.cumTotal, okcCumVat: okcBefore.cum.cumVat }, ...monthOkc] : monthOkc,
               month,
               // Ayın kasası (E-39): ayın 1'i AsilPOS günüyse AsilPOS, yalnız sonu AsilPOS ise geçiş ayı ("Kasa")
-              asilposOf(`${month}-01`).asilpos ? "AsilPOS" : asilposOf(monthEnd).asilpos ? "Kasa" : "Eski kasa",
+              asilposOf(`${month}-01`).asilpos ? "AsilPOS" : asilposOf(monthEnd).asilpos ? "Kasa" : "Eski kasa", /* dil-sabit: kasanın kodu, sözü kasaHal yazar */
               para,
-            )}
+             dil)}
             monthLine={
               monthLine && !owner ? (
                 <span className="font-medium text-ink">{monthLine}</span>
               ) : monthLine ? (
                 <Link href={`/panel/satislar?ay=${month}#m-days`} className="font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink pointer-coarse:inline-block pointer-coarse:py-2.5">
-                  {monthLine} → Satışlar
+                  {soz.sayfa.satislar(monthLine)}
                 </Link>
               ) : null
             }
@@ -1010,20 +1035,20 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
         <div className="space-y-4 lg:space-y-6">
           {!showForm ? (
             <Card>
-              <CardHeader icon={<ReceiptText />} title={view.branch ? `Bugünün raporu · ${view.branch.name}` : "Bugünün raporu"} description={longDateTR(today)} />
+              <CardHeader icon={<ReceiptText />} title={view.branch ? soz.sayfa.bugununRaporu(view.branch.name) : soz.sayfa.bugununRaporu2} description={longDateTR(today, dil)} />
               <div className="space-y-3 px-5 pb-5">
                 {todays ? (
                   <p className={cn("text-2xl font-semibold tracking-tight", diffKind(todays.cashDiff) === "short" ? "text-bad" : diffKind(todays.cashDiff) === "over" ? "text-warn" : "text-good")}>
-                    {diffText(todays.cashDiff, para)}
+                    {diffText(todays.cashDiff, para, dil)}
                     <span className="block text-sm font-normal text-ink-mute">
                       {todays.submittedByName} · Z {money(todays.zTotal)}
                     </span>
                   </p>
                 ) : (
-                  <p className="text-sm text-ink-mute">Bugünün raporu henüz girilmedi; personel kapanışta girer.</p>
+                  <p className="text-sm text-ink-mute">{soz.sayfa.bugununRaporuHenuzGirilmedi}</p>
                 )}
                 <ButtonLink href={`/panel/kasa?gun=${today}${view.branch ? `&sube=${encodeURIComponent(view.branch.id)}` : ""}`} variant={todays ? "secondary" : "primary"} className="w-full">
-                  {todays ? "Raporu aç" : "Raporu gir"}
+                  {todays ? soz.sayfa.raporuAc : soz.sayfa.raporuGir}
                 </ButtonLink>
               </div>
             </Card>
@@ -1031,10 +1056,10 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           {/* Teslim defteri (docs/KASA-RAPORU.md › Teslim defteri): "Tümü"de yalnız ilk şubenin bölümünde (defter seçiciye göre süzer) */}
           {view.settings === "rapor-alicilari" && can(user.role, "isletme.yonet") ? (
             <Card>
-              <CardHeader icon={<HandCoins />} title="Teslim defteri" description="Ayın teslimleri ve kimin aldığı; AsilPOS kasalarının teslimleri dahil." />
+              <CardHeader icon={<HandCoins />} title={soz.sayfa.teslimDefteri} description={soz.sayfa.ayinTeslimleriVeKimin} />
               <div className="px-5 pb-5">
                 <ButtonLink href={`/panel/kasa/teslim?ay=${month}`} variant="secondary" className="w-full">
-                  Teslim defterini aç
+                  {soz.sayfa.teslimDefteriniAc}
                 </ButtonLink>
               </div>
             </Card>
@@ -1065,14 +1090,16 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
  * özet ve form üstte, döküm istenince. Pavo farkı varsa, karşılaştırılamadıysa ya da AsilPOS'un dökümünde hassas işlem
  * varsa (`notes`: günü düzeltti, ödeme iptali) açık gelir ve özet söyler (para riski ve hassas işlem gizlenmez)
  */
-function DayDetails({ pavo, asilpos, notes, children }: { pavo: "uyumlu" | "fark" | "yok" | null; asilpos: boolean; notes: string[]; children: ReactNode }) {
-  const parts = [pavo ? `Pavo kart: ${pavo === "uyumlu" ? "uyumlu" : pavo === "fark" ? "FARK VAR" : "karşılaştırılamadı"}` : null, asilpos ? "AsilPOS gün sonu dökümü" : null].filter(Boolean).join(" · ");
+async function DayDetails({ pavo, asilpos, notes, children }: { pavo: "uyumlu" | "fark" | "yok" | null; asilpos: boolean; notes: string[]; children: ReactNode }) {
+  const dil = await istekDili();
+  const soz = kasaMetin(dil);
+  const parts = [pavo ? soz.sayfa.pavoKart(pavo === "uyumlu" ? soz.sayfa.uyumlu : pavo === "fark" ? soz.sayfa.farkVar : soz.sayfa.karsilastirilamadi) : null, asilpos ? soz.sayfa.asilposGunSonuDokumu : null].filter(Boolean).join(" · ");
   return (
     <details open={(pavo !== null && pavo !== "uyumlu") || notes.length > 0} className="group/d space-y-4">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-card bg-panel px-5 py-3 text-sm text-ink-soft select-none [&::-webkit-details-marker]:hidden">
         <ChevronDown size={16} aria-hidden="true" className="shrink-0 motion-safe:transition-transform group-open/d:rotate-180" />
         <span className="min-w-0 flex-1">
-          <span className="font-medium text-ink">Ayrıntı</span> · <span className={pavo === "fark" ? "font-semibold text-bad-ink" : undefined}>{parts}</span>
+          <span className="font-medium text-ink">{soz.sayfa.ayrinti}</span> · <span className={pavo === "fark" ? "font-semibold text-bad-ink" : undefined}>{parts}</span>
           {notes.length ? <span className="font-medium text-warn"> · {notes.join(" · ")}</span> : null}
         </span>
       </summary>
@@ -1093,6 +1120,8 @@ function tillIdsOf(ids: readonly string[] | null, branchId: string): boolean {
  * Kasadan çıkanlar, e-posta, WhatsApp ve karaoke yok; zayi / ikram için Zayi sayfasının istek yolu.
  */
 async function StaffLateDay({ date, user, view }: { date: string; user: { id: number; name: string }; view: KasaView }) {
+  const dil = await istekDili();
+  const soz = kasaMetin(dil);
   const today = businessDate();
   const [request, chain, counters, ai, myRequests, prevOkc, asilposState, asilposBranch] = await Promise.all([
     lateRequestFor(date, user),
@@ -1102,7 +1131,7 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
     myCashRequests(user.id),
     previousOkc(date),
     // AsilPOS gününde Z AsilPOS'un gün sonundan dolar, fotoğraf gerekmez; gelmediyse yazarkasa Z'si (G8)
-    loadKasaAsilpos(date).catch(() => NO_ASILPOS),
+    loadKasaAsilpos(date, undefined, undefined, dil).catch(() => NO_ASILPOS),
     loadPosTillIds()
       .then((t) => t.ids)
       .catch(() => null),
@@ -1115,14 +1144,14 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
   return (
     <div className="space-y-4">
       <ScopeNote view={view} />
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Rapor günü">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={soz.sayfa.raporGunu}>
         {[today, yesterday].map((d) => (
           <ButtonLink key={d} href={`/panel/kasa?gun=${d}`} variant="secondary" size="sm">
-            {d === today ? "Bugün" : "Dün"} · {longDateTR(d).split(" ").slice(0, 2).join(" ")}
+            {d === today ? soz.sayfa.bugun : soz.sayfa.dun} · {longDateTR(d, dil).split(" ").slice(0, 2).join(" ")}
           </ButtonLink>
         ))}
         <ButtonLink href={`/panel/kasa?gun=${date}`} variant="primary" size="sm" aria-current="page">
-          {shortDayTR(date)}
+          {shortDayTR(date, dil)}
         </ButtonLink>
         <TillBadge view={view} />
       </div>
@@ -1143,16 +1172,16 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
         asilposMode={asilposState.asilpos}
       />
       <Card>
-        <CardHeader icon={<Gift />} title="Günün zayi & ikramı" description="Geç rapora eklenmez" />
+        <CardHeader icon={<Gift />} title={soz.sayfa.gununZayiIkrami} description={soz.sayfa.gecRaporaEklenmez} />
         <div className="space-y-2 px-5 pb-5 text-sm">
           {/* AsilPOS gününde ikram / zayi gün sonundan gelir (staffAsilposEntryClosed; kasanın günüyle aynı kural) */}
           {staffAsilposEntryClosed({ admin: false, asilposDay: asilposState.asilpos }) ? (
-            <p className="text-[13px] text-ink-mute">{ASILPOS_STAFF_ENTRY_LINE}</p>
+            <p className="text-[13px] text-ink-mute">{asilposStaffEntryLine(dil)}</p>
           ) : (
             <>
-              <p className="text-ink-mute">Bu günün zayi / ikramı için Zayi &amp; ikram › Önceki gün&apos;den istek gönderin.</p>
+              <p className="text-ink-mute">{soz.sayfa.buGununZayiIkrami}</p>
               <ButtonLink href={`/panel/zayi?gun=${date}`} variant="secondary" size="sm">
-                <Gift size={14} /> Zayi &amp; ikram
+                <Gift size={14} />{" "}{soz.sayfa.zayiIkram}
               </ButtonLink>
             </>
           )}
@@ -1168,6 +1197,8 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
  * yok; rakamlar AsilPOS'tan, personelin tek işi gün sonu fotoğrafı
  */
 async function StaffAsilposDay({ date, view, photo }: { date: string; view: KasaView; photo: AsilposPhotoState }) {
+  const dil = await istekDili();
+  const soz = kasaMetin(dil);
   const today = businessDate();
   // Kör kasa (bulgu 0): eski AsilPOS gününde de sayım personele gelmez
   const [ai, report] = await Promise.all([aiStatus(), getCashReport(date, "staff").then(async (r) => (r ? (await blindForStaff([r], "staff"))[0] : null))]);
@@ -1176,37 +1207,39 @@ async function StaffAsilposDay({ date, view, photo }: { date: string; view: Kasa
   return (
     <div className="space-y-4">
       <ScopeNote view={view} />
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Rapor günü">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={soz.sayfa.raporGunu}>
         {[today, yesterday].map((d) => (
           <ButtonLink key={d} href={`/panel/kasa?gun=${d}`} variant="secondary" size="sm">
-            {d === today ? "Bugün" : "Dün"} · {longDateTR(d).split(" ").slice(0, 2).join(" ")}
+            {d === today ? soz.sayfa.bugun : soz.sayfa.dun} · {longDateTR(d, dil).split(" ").slice(0, 2).join(" ")}
           </ButtonLink>
         ))}
         <ButtonLink href={`/panel/kasa?gun=${date}`} variant="primary" size="sm" aria-current="page">
-          {shortDayTR(date)}
+          {shortDayTR(date, dil)}
         </ButtonLink>
         <TillBadge view={view} />
       </div>
       {fotografIstenmez(photo) ? null : <AsilposPhotoCard date={date} branchId={view.till} state={photo} storage={storage.available} reading={ai.state} />}
       {report ? (
         <Card>
-          <CardHeader icon={<ReceiptText />} title={`Kasa raporu · ${longDateTR(date)}`} description="AsilPOS'un gün sonundan" />
+          <CardHeader icon={<ReceiptText />} title={soz.sayfa.kasaRaporu2(longDateTR(date, dil))} description={soz.sayfa.asilposGunSonundan} />
           <div className="px-5 pb-5">
-            <CashBreakdown report={{ ...report, note: staffAutoNote(report.note, report) }} audience="staff" kasa="AsilPOS" blind={report.blind === true} />
+            <CashBreakdown report={{ ...report, note: staffAutoNote(report.note, report, dil) }} audience="staff" kasa="AsilPOS" blind={report.blind === true} />
           </div>
         </Card>
       ) : (
-        <Notice tone="warn" title={ASILPOS_STAFF_NO_COUNT.title} text={ASILPOS_STAFF_NO_COUNT.text} />
+        <Notice tone="warn" title={asilposStaffNoCount(dil).title} text={asilposStaffNoCount(dil).text} />
       )}
     </div>
   );
 }
 
 /** Birden çok şube açıkken formun kasası: hangi şubenin raporu */
-function TillBadge({ view }: { view: KasaView }) {
+async function TillBadge({ view }: { view: KasaView }) {
+  const dil = await istekDili();
+  const soz = kasaMetin(dil);
   return view.branch ? (
     <Badge tone="blue" dot>
-      {view.branch.name} kasası
+      {soz.sayfa.kasasi(view.branch.name)}
     </Badge>
   ) : null;
 }
@@ -1215,11 +1248,13 @@ function TillBadge({ view }: { view: KasaView }) {
  * Seçili kapsam bir şubenin kasası değilken ("Tümü", online kanal): form raporun yazılacağı şubenin kasasıdır ve bunu
  * söyler (docs/SUBE.md › Yazarken hangi şube)
  */
-function ScopeNote({ view }: { view: KasaView }) {
+async function ScopeNote({ view }: { view: KasaView }) {
+  const dil = await istekDili();
+  const soz = kasaMetin(dil);
   if (!view.branch || !view.scopeLabel) return null;
   return (
-    <Notice tone="neutral" title={`${view.scopeLabel} seçili: bu sayfa ${genitive(view.branch.name)} kasası`}>
-      Kasa raporu şube başına girilir; buraya girilen rapor ve kasadan çıkanlar {genitive(view.branch.name)} kasasına yazılır. Başka bir şubenin kasası için soldan o şubeyi seçin.
+    <Notice tone="neutral" title={soz.sayfa.seciliBuSayfaKasasi(view.scopeLabel, genitive(view.branch.name, dil))}>
+      {soz.sayfa.kasaRaporuSubeBasina2(genitive(view.branch.name, dil))}
     </Notice>
   );
 }
@@ -1232,12 +1267,14 @@ function ScopeNote({ view }: { view: KasaView }) {
  * gösterilmez ve tarayıcıya da gitmez (docs/ROLLER.md › Müdür; kasa e-postası da onlara gitmez).
  */
 async function SiteDayRow({ date, till, karaoke, kasa }: { date: string; till: string; karaoke: boolean; kasa: KasaName }) {
+  const dil = await istekDili();
+  const soz = kasaMetin(dil);
   // Kasanın şubesinin online satışı (Marina'nın masa siparişi Tuzla'nın satırına yazılmaz; docs/SITE-SATIS.md)
   const row = await fetchTillOnlineRow(date, till);
   if (!row) return null;
   return (
-    <Notice tone="neutral" title={siteDayTitle(row, longDateTR(date), karaoke)}>
-      Kasa farkına ve Z raporuna girmez; {kasaHal(kasa, "un")} &quot;Online&quot; ödemesi (Yemeksepeti, Getir…) ayrı. Sitenin günü gece yarısında biter.
+    <Notice tone="neutral" title={siteDayTitle(row, longDateTR(date, dil), karaoke, dil)}>
+      {soz.sayfa.kasaFarkinaVeZ(kasaHal(kasa, "un", undefined, dil))}
     </Notice>
   );
 }
@@ -1246,14 +1283,14 @@ async function SiteDayRow({ date, till, karaoke, kasa }: { date: string; till: s
  * Raporsuz geçmiş günün "Kafe kapalıydı" çubuğu: gün kapalı işaretliyse yalnız bilgi; personelde yalnız dün için
  * (bekleyen ya da reddedilen bildirim, düğme), yöneticide pencerede o günün izleri uyarı olarak
  */
-async function closedBarFor(date: string, admin: boolean, user: { id: number }, yesterday: string, view: KasaView) {
+async function closedBarFor(date: string, admin: boolean, user: { id: number }, yesterday: string, view: KasaView, dil: Dil) {
   if (!admin && date !== yesterday) return null;
   // Kapalı gün kasanın şubesinin (docs/SUBE.md › Kapalı gün): işaret, kanıt ve bildirim o şubenin; düğme kasayı gönderir
   const till = { id: view.till, name: view.branch?.name ?? null };
   const marked = await isClosedDay(date, getDb(), view.till);
   if (admin) {
-    const evidence = marked ? null : await closedDayEvidence(getDb(), date, view.till);
-    const lines = evidence ? closedEvidenceText(evidence) : { red: [], warn: [], info: [] };
+    const evidence = marked ? null : await closedDayEvidence(getDb(), date, view.till, dil);
+    const lines = evidence ? closedEvidenceText(evidence, dil) : { red: [], warn: [], info: [] };
     return <ClosedDayBar role="admin" isTuru={view.isTuru} date={date} till={till} marked={marked} warnings={[...lines.red, ...lines.warn]} />;
   }
   const state = await staffClosedState(date, user);
@@ -1266,7 +1303,8 @@ async function closedBarFor(date: string, admin: boolean, user: { id: number }, 
  * Yalnız rakam gören rolün dalında çağrılır (personelin DTO'sunda sunucu sütunları yok). `canClear`: "Kümülatifi temizle",
  * yalnız yönetici (`isAdmin`, sunucunun `requireAdmin`iyle aynı kural)
  */
-function okcAdminView(r: CashReportDTO, readings: CashReading[], prevCum: OkcPrev["cum"], canClear: boolean, para: ParaBicimi): OkcAdminView | null {
+function okcAdminView(r: CashReportDTO, readings: CashReading[], prevCum: OkcPrev["cum"], canClear: boolean, para: ParaBicimi, dil: Dil): OkcAdminView | null {
+  const soz = kasaMetin(dil);
   if (!okcHasFigures(r)) return null;
   const { money } = para;
   let note: string | null = null;
@@ -1283,9 +1321,9 @@ function okcAdminView(r: CashReportDTO, readings: CashReading[], prevCum: OkcPre
       outside: read.outside,
       prevCum,
     });
-    if (res.rejected !== null) note = cumulativeRejectedText(res.rejected, para);
+    if (res.rejected !== null) note = cumulativeRejectedText(res.rejected, para, dil);
     // Temizlenmiş de olabilir, yazıldığı an önceki bir kümülatifle tutmamış da: hangisi olduğu kayıtlı değil
-    else if (res.cumTotal !== null) note = `Kümülatif saklı değil (okunan ${money(res.cumTotal)}). Yeni bir yazarkasa Z fotoğrafı okununca yeniden yazılır.`;
+    else if (res.cumTotal !== null) note = soz.sayfa.kumulatifSakliDegilOkunan(money(res.cumTotal));
   }
   return { reportId: r.id, cumTotal: r.okcCumTotal ?? null, cumVat: r.okcCumVat ?? null, outside: r.okcOutside ?? null, note, canClear };
 }
@@ -1295,14 +1333,16 @@ function okcAdminView(r: CashReportDTO, readings: CashReading[], prevCum: OkcPre
  * Yalnız bilgi; hiçbir hesaba girmez. Yazarkasa Z'si girilmemiş ayda yok. `kasa` ayın kasası (geçiş gününden
  * itibaren AsilPOS, geçiş ayında "Kasa"; denetim E-39)
  */
-function okcMonthLine(rows: Awaited<ReturnType<typeof okcRows>>, month: string, kasa: MonthKasa["short"], { money }: ParaBicimi): string[] | null {
+function okcMonthLine(rows: Awaited<ReturnType<typeof okcRows>>, month: string, kasa: MonthKasa["short"], { money }: ParaBicimi, dil: Dil): string[] | null {
+  const soz = kasaMetin(dil);
   const m = okcMonth(rows, month);
   if (!m.days) return null;
   const modpos = rows.filter((r) => r.date.slice(0, 7) === month && r.okcTotal != null).reduce((a, r) => a + r.zTotal, 0);
   const share = modpos > 0 ? Math.round(((modpos - m.total) / modpos) * 100) : null;
-  const vs = share === null ? "" : share === 0 ? ` · ${kasa} toplamıyla aynı` : ` · ${kasa} toplamından %${Math.abs(share)} ${share > 0 ? "az" : "fazla"}`;
-  const out = [`Yazarkasa (mali) toplamı: ${money(m.total)} · ${m.days} / ${m.reportDays} gün${vs}`];
-  if (m.byRate.length) out.push(`KDV: ${m.byRate.map((g) => `%${g.rate} ${money(g.vat)}`).join(" · ")}${m.vatMissing.length ? ` · Yazarkasa KDV dökümü eksik: ${m.vatMissing.length} gün` : ""}`);
-  else if (m.vatMissing.length) out.push(`Yazarkasa KDV dökümü eksik: ${m.vatMissing.length} gün`);
+  const ad = kasaAdi(kasa, dil);
+  const vs = share === null ? "" : share === 0 ? soz.sayfa.toplamiylaAyni(ad) : soz.sayfa.toplamindan(ad, Math.abs(share), share > 0 ? soz.sayfa.az : soz.sayfa.fazla);
+  const out = [soz.sayfa.yazarkasaMaliToplamiGun(money(m.total), m.days, m.reportDays, vs)];
+  if (m.byRate.length) out.push(soz.sayfa.kdv(m.byRate.map((g) => soz.sayfa.kdvOrani(g.rate, money(g.vat))).join(" · "), m.vatMissing.length ? soz.sayfa.yazarkasaKdvDokumuEksik(m.vatMissing.length) : ""));
+  else if (m.vatMissing.length) out.push(soz.sayfa.yazarkasaKdvDokumuEksik2(m.vatMissing.length));
   return out;
 }

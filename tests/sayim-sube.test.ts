@@ -6,7 +6,6 @@
 // Çalıştırma: npx tsx --test tests/sayim-sube.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -27,9 +26,10 @@ import type { Dataset, PnlEntry } from "../src/lib/calc/types";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { semaKaynagi } from "./helpers/bolunmus-kaynak";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 /** ₺ ile tutar arasındaki bölünmez boşluk düz boşluk olur */
 const plain = (s: string | null) => s?.replace(/\u00a0/g, " ") ?? null;
 
@@ -62,7 +62,7 @@ test("#8 form taslağı şubesiyle yazar ve okur; sayfa şubeyi verir", () => {
   assert.match(form, /const draftKey = countDraftKey\(branchId, month\);/);
   assert.doesNotMatch(form, /laf:sayim-taslak:\$\{month\}/, "şubesiz anahtar kalmadı");
   assert.match(form, /extrasBase: extrasDirty \? savedExtras\.map\(\(e\) => draftRow\(e, isAdmin\)\) : null,\s+branch: branchId,/);
-  assert.match(form, /parseCountDraft\(storedDraft && !dirty && !draftGone \? storedDraft : null, branchId\)/);
+  assert.match(form, /parseCountDraft\(storedDraft && !dirty && !draftGone \? storedDraft : null, branchId, /);
   // Bant birden çok şube açıkken şubeyi söyler
   assert.match(form, /text=\{`\$\{branchLabel \? `\$\{branchLabel\} · ` : ""\}\$\{monthLabel\} sayımı; sayfa kapanmış ya da bağlantı gitmiş olabilir\.`\}/);
   const page = read("src/app/panel/sayim/page.tsx");

@@ -39,10 +39,10 @@ export type GizlenenOdeme = (typeof GIZLENEN_ODEMELER)[number];
 
 /** Alanda sıfırdan başka bir şey yazılı mı (okunamayan metin de yazılıdır: gizlenirse hatası görünmezdi) */
 export function tutarYazili(v: string | number | null | undefined, dil: Dil = "tr"): boolean {
-  const { sayiOku } = ortakBicim(dil);
+  const { tutarOku } = ortakBicim(dil);
   if (v === null || v === undefined) return false;
   if (typeof v === "number") return v !== 0;
-  return v.trim() !== "" && sayiOku(v) !== 0;
+  return v.trim() !== "" && tutarOku(v) !== 0;
 }
 
 /** Kaynaklardan (kayıtlı rapor, isteğin değerleri, ön doldurma, formdaki metin) birinde tutarı olan alanlar */

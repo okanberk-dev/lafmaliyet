@@ -9,7 +9,7 @@
 // Çalıştırma: npx tsx --test tests/magaza-yetkileri.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 
@@ -50,9 +50,10 @@ import { eylemYetkisi } from "../src/lib/perakende/stok-belgesi";
 import { sayimMetinleri } from "../src/lib/perakende/sayim-metin";
 import { urunMetinleri } from "../src/lib/perakende/urun-metin";
 import { can, canOpen, CAPABILITIES, isAdmin, managerWithoutBranch, type Capability } from "../src/lib/roles";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 const ROLLER = ["admin", "manager", "staff"] as const;
 const satirOf = (id: string): YetkiSatiri => {
   const x = MAGAZA_YETKI_TABLOSU.find((s) => s.id === id);

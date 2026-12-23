@@ -2,7 +2,9 @@ import "server-only";
 
 import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
 
+import { zMetin } from "@/lib/dil/hata";
 import { DEFAULT_PARASUT_ACCOUNT, parasutKey, parseInvoiceScope, type ParasutInvoiceScope } from "@/lib/parasut/accounts";
+import { parasutHata } from "@/lib/parasut/hata-metin";
 import {
   missingSettings,
   PARASUT_SETTING_KEYS,
@@ -240,7 +242,7 @@ export function assertOidcSettings(cfg: Pick<ParasutConfig, "invalid">, only?: r
 export function configFrom(r: ResolvedSettings, account: string = DEFAULT_PARASUT_ACCOUNT): ParasutConfig {
   const missing = missingSettings(r);
   if (missing.length) {
-    throw new Error(`Paraşüt bağlantı ayarları eksik: ${missing.map((k) => PARASUT_SETTINGS[k].label).join(", ")}. Paraşüt entegrasyonu › Bağlantı kartından girin.`);
+    throw new Error(zMetin(parasutHata, (m) => m.ayarEksik(missing.map((k) => (k === "companyId" ? m.firmaNo : PARASUT_SETTINGS[k].label)).join(", "))));
   }
   const invalid: string[] = [];
   const https = (name: string) => {

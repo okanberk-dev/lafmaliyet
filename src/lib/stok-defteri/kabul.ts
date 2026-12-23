@@ -12,6 +12,8 @@
  * geçmişi zıplamaz: mal "o gün eklendi").
  */
 import type { LotSourceRow } from "@/lib/calc/fifo";
+import type { Dil } from "@/lib/dil";
+import { defterMetin } from "./defter-metin";
 
 /** Ayarın bir değişikliği: `from` gününden itibaren fatura girişi açık (`on`) ya da kapalı */
 export interface InvoiceToStockChange {
@@ -66,17 +68,19 @@ export function planInvoiceToStock(
   changes: readonly InvoiceToStockChange[],
   today: string,
   next: InvoiceToStockChange,
+  dil: Dil = "tr",
 ): { changes: InvoiceToStockChange[] } | { error: string } {
-  if (!DAY.test(next.from)) return { error: "Geçersiz tarih" };
-  if (next.from < today) return { error: "Geçmiş bir günden başlatılamaz: defterin geçmişi değişmez. Bugünü ya da ileri bir günü seçin." };
+  const m = defterMetin(dil);
+  if (!DAY.test(next.from)) return { error: m.kabul.gecersizTarih };
+  if (next.from < today) return { error: m.kabul.gecmisBirGundenBaslatilamaz };
   const kept = changes.filter((c) => c.from < next.from);
   // Durum zaten o ve silinecek (aynı gün ya da ileri tarihli) bir talimat da yok, ya da aynı talimat yinelendi: yazılacak bir şey yok
   const result = [...kept, next];
   const repeated = result.length === changes.length && result.every((c, i) => c.from === changes[i].from && c.on === changes[i].on);
   if (repeated || (invoiceToStockOn(kept, next.from) === next.on && kept.length === changes.length)) {
-    return { error: next.on ? "Faturayla stok girişi o günden itibaren zaten açık." : "Faturayla stok girişi o günden itibaren zaten kapalı." };
+    return { error: next.on ? m.kabul.faturaylaStokGirisiO : m.kabul.faturaylaStokGirisiO2 };
   }
-  if (result.length > INVOICE_TO_STOCK_MAX) return { error: `Bu ayar en çok ${INVOICE_TO_STOCK_MAX} kez değiştirilebilir (eski değişiklikler silinse defterin geçmişi değişirdi).` };
+  if (result.length > INVOICE_TO_STOCK_MAX) return { error: m.kabul.buAyarEnCok(INVOICE_TO_STOCK_MAX) };
   return { changes: result };
 }
 
@@ -136,6 +140,7 @@ export function splitInvoiceEntries(
 }
 
 /** Ayarın işlem geçmişindeki ve ekrandaki cümlesi ("açık", "5 Aralık'tan itibaren kapalı") */
-export function invoiceToStockText(on: boolean, from: string | null, label: (day: string) => string): string {
-  return `${on ? "açık" : "kapalı"}${from ? ` (${label(from)} itibaren)` : ""}`;
+export function invoiceToStockText(on: boolean, from: string | null, label: (day: string) => string, dil: Dil = "tr"): string {
+  const m = defterMetin(dil);
+  return `${on ? m.kabul.acik : m.kabul.kapali}${from ? m.kabul.itibaren(label(from)) : ""}`;
 }

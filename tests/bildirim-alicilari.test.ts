@@ -30,10 +30,9 @@ import { pullFailureMessage, pushFailureMessage, type PushFailure } from "../src
 import { siteFailureText, SOLD_OUT_TEXT } from "../src/lib/site-menu/sold-out";
 import { isStageSetupFailure, STAGE_OFF_ERROR, STAGE_STAFF_ERROR, stageFailureMessage, type StageFailure } from "../src/lib/site-orders/stage";
 import { emailErrorFor, emailFailedLine, siteErrorFor, STAFF_EMAIL_ERROR, STAFF_SITE_ERROR, staffSiteText } from "../src/lib/staff-errors";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-import { turkceKaynak } from "./helpers/turkce-kaynak";
-
-const read = turkceKaynak;
+const read = (f: string) => yalinKaynak(f);
 
 function fnBody(src: string, name: string): string {
   const start = src.indexOf(`export async function ${name}`);
@@ -324,8 +323,8 @@ test("kasa e-postası: personel nedenini (Resend anahtarı, alıcılar) görmez;
   assert.equal(emailFailedLine(raw), `E-posta gitmedi: ${raw}`);
   assert.equal(emailFailedLine(null), "E-posta gitmedi: bilinmeyen hata");
   const actions = read("src/server/actions/cash-report.ts");
-  assert.match(fnBody(actions, "submitCashReport"), /email: outcomeFor\(me\.role, email\),/);
-  assert.match(fnBody(actions, "resendCashReportEmail"), /return outcomeFor\(me\.role, email\);/);
+  assert.match(fnBody(actions, "submitCashReport"), /email: outcomeFor\(me\.role, email, await istekDili\(\)\),/);
+  assert.match(fnBody(actions, "resendCashReportEmail"), /return outcomeFor\(me\.role, email, await istekDili\(\)\);/);
   assert.match(actions, /^const outcomeFor = /m, "dışa açılmaz");
   // Kayıtlı raporun DTO'su: DTO'nun düzeyine değil okuyanın gerçek rolüne bakar, rol verilmezse sabit metin (bulgu 9;
   // davranışı tests/roller-db.test.ts ve tests/bildirim-alicilari-db.test.ts)

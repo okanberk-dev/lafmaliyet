@@ -108,7 +108,7 @@ export function tekilsizler(v: unknown, yol = ""): { yol: string; metin: string 
 
 /** "1 orders", "1 new orders": 1'den sonra en çok iki sıfat ve çoğul ad. "3 / 1 items", "of 1 rows" bütünün sayısıdır, sayılmaz */
 const TEKILSIZ =
-  /(?<![\d.,:–/-])(?<!\d )(?<!\/ )(?<!of )(?<!month’s )\b1 (?:(?!(?:is|isn|was|wasn|has|its|this|and|to|a|the|in|of|on|or|with|for|from|under|can|by|at|gross|net|sales|product|standard|already|list|looks|matches|field|line|day|online)\b)[A-Za-z-]+ ){0,2}(?!(?:is|was|has|its|this|as|does|across|less|gross|sales|series|pcs|looks|matches|stays|ends|relies|yes)\b)[a-z]+s(?![\w-])/;
+  /(?<![\d.,:–/-])(?<!\d )(?<!\/ )(?<!of )(?<!month’s )\b1 (?:(?!(?:is|isn|was|wasn|has|its|this|and|to|a|the|in|of|on|or|with|for|from|under|can|by|at|gross|net|sales|product|standard|already|list|looks|matches|field|line|day|online)\b)[A-Za-z-]+ ){0,2}(?!(?:is|was|has|its|this|as|does|across|less|gross|sales|series|address|pcs|looks|matches|stays|ends|relies|yes)\b)[a-z]+s(?![\w-])/;
 
 /** Türkçe harf içermeyen, en az iki harfli sözcükler (küçük harf); adres, kod ve karışık harfli adlar dışarıda */
 export function asciiSozcukler(metin: string): string[] {

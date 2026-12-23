@@ -1,16 +1,16 @@
 import { connection, type NextRequest } from "next/server";
 
 import { contentDisposition } from "@/lib/documents";
+import { fotoHata } from "@/lib/foto-hata-metin";
 import { photoExt, type PhotoMime } from "@/lib/photo-rules";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
+import { hataYaniti } from "@/server/dil";
 import { canViewPhoto, FORBIDDEN_TEXT } from "@/server/storage/photo-access";
 import { getPhoto, NOT_FOUND_TEXT, PhotoError, readPhoto, type PhotoRow } from "@/server/storage/photos";
 
 /** Özel kopya, her gösterişte sunucuya sorulur (yetki yeniden denetlenir) */
 const PHOTO_CACHE = "private, no-cache";
-
-const NO_ORIGINAL_TEXT = "Bu fotoğrafın taranmamış hâli yok.";
 
 type Allowed = { ok: true; photo: PhotoRow; id: number; original: boolean } | { ok: false; res: Response };
 
@@ -20,17 +20,18 @@ type Allowed = { ok: true; photo: PhotoRow; id: number; original: boolean } | { 
  */
 async function allowed(request: NextRequest, params: Promise<{ id: string }>): Promise<Allowed> {
   const me = await getCurrentUser();
-  if (!me) return { ok: false, res: Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 }) };
+  if (!me) return { ok: false, res: await hataYaniti(fotoHata.tr.yol.oturumKapanmis, 401) };
   // yönetici-kapsamı: sube sınırlı yönetici yalnız kendi şubelerinin kaydındaki fotoğrafı (canViewPhoto)
   const kapsamKapali = kapsamKapisi(me, "sube");
   if (kapsamKapali) return { ok: false, res: kapsamKapali };
   const id = Number((await params).id);
-  if (!Number.isInteger(id) || id <= 0) return { ok: false, res: Response.json({ error: NOT_FOUND_TEXT }, { status: 404 }) };
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, res: await hataYaniti(NOT_FOUND_TEXT, 404) };
   const photo = await getPhoto(id);
-  if (!photo || (photo.expiresAt && photo.expiresAt.getTime() <= Date.now())) return { ok: false, res: Response.json({ error: NOT_FOUND_TEXT }, { status: 404 }) };
-  if (!(await canViewPhoto(me, photo))) return { ok: false, res: Response.json({ error: FORBIDDEN_TEXT }, { status: 403 }) };
+  if (!photo || (photo.expiresAt && photo.expiresAt.getTime() <= Date.now())) return { ok: false, res: await hataYaniti(NOT_FOUND_TEXT, 404) };
+  // dil-sabit: hataYaniti kişinin diline çevirir
+  if (!(await canViewPhoto(me, photo))) return { ok: false, res: await hataYaniti(FORBIDDEN_TEXT, 403) };
   const original = request.nextUrl.searchParams.get("v") === "asil";
-  if (original && photo.originalSize === null) return { ok: false, res: Response.json({ error: NO_ORIGINAL_TEXT }, { status: 404 }) };
+  if (original && photo.originalSize === null) return { ok: false, res: await hataYaniti(fotoHata.tr.yol.asilYok, 404) };
   return { ok: true, photo, id, original };
 }
 
@@ -56,7 +57,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest, { param
   if (request.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers: cache });
   try {
     const file = await readPhoto(id, original ? "asil" : "goster");
-    if (!file) return Response.json({ error: NOT_FOUND_TEXT }, { status: 404 });
+    if (!file) return hataYaniti(NOT_FOUND_TEXT, 404);
     return new Response(new Uint8Array(file.bytes), {
       headers: {
         "Content-Type": file.contentType,
@@ -68,9 +69,9 @@ export const GET = kapsamliRota(async function GET(request: NextRequest, { param
       },
     });
   } catch (e) {
-    if (e instanceof PhotoError) return Response.json({ error: e.message }, { status: e.status });
+    if (e instanceof PhotoError) return hataYaniti(e.message, e.status);
     console.error("[foto] okunamadı", id, e instanceof Error ? e.message : e);
-    return Response.json({ error: "Fotoğraf açılamadı; biraz sonra yeniden deneyin." }, { status: 500 });
+    return hataYaniti(fotoHata.tr.yol.gosterilemedi, 500);
   }
 });
 

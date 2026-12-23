@@ -30,6 +30,7 @@ import { ALL_BRANCHES, type BranchScope, kapsamIcerir, tumuMu } from "./branches
 import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import type { Role } from "./constants";
 import { accusativeTR } from "./format";
+import { gorunumCipMetin } from "./gorunum-cip-metin";
 import { can, canOpen } from "./roles";
 
 import type { Dil } from "@/lib/dil";
@@ -220,9 +221,13 @@ export interface ViewChipText {
   firmOnly: string | null;
 }
 
-/** Ekranın çipinin metni (alanın kipine ve seçili şubenin adına göre) */
-export function viewChipText(area: ViewArea, mode: ViewMode, branchName: string): ViewChipText {
-  const only = `Yalnız ${accusativeTR(branchName)} göster`;
+/**
+ * Ekranın çipinin metni (alanın kipine ve seçili şubenin adına göre). `dil`: çevrilmiş ekran verir; Şubeler yan yana ve
+ * İşletme geneli kayıtlar alanlarının ekranları çevrilince onların sözleri de kataloğa girer (docs/DIL.md)
+ */
+export function viewChipText(area: ViewArea, mode: ViewMode, branchName: string, dil: Dil = "tr"): ViewChipText {
+  const m = gorunumCipMetin(dil);
+  const only = m.yalniz(dil === "en" ? branchName : accusativeTR(branchName));
   if (area === "karsilastirma") {
     return mode === "sube"
       ? { title: `${branchName} görünümü`, switchLabel: "Şubeleri yan yana göster", switchTo: "firma", firmOnly: null }
@@ -234,8 +239,8 @@ export function viewChipText(area: ViewArea, mode: ViewMode, branchName: string)
       : { title: `İşletme geneli kayıtlar tutarıyla · ${branchName} seçili`, switchLabel: "Yalnız not", switchTo: "sube", firmOnly: null };
   }
   return mode === "sube"
-    ? { title: `${branchName} görünümü`, switchLabel: "Firma geneline geç", switchTo: "firma", firmOnly: VIEW_AREAS[area].firmOnly }
-    : { title: `Firma geneli · ${branchName} seçili`, switchLabel: only, switchTo: "sube", firmOnly: null };
+    ? { title: m.subeGorunumu(branchName), switchLabel: m.firmayaGec, switchTo: "firma", firmOnly: VIEW_AREAS[area].firmOnly }
+    : { title: m.firmaGeneli(branchName), switchLabel: only, switchTo: "sube", firmOnly: null };
 }
 
 /**

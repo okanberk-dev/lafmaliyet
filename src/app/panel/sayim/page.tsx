@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { DilKoku } from "@/components/dil/dil-koku";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPickerSkeleton } from "@/components/panel/month-picker";
@@ -18,7 +19,6 @@ import { countFactor, shiftMonth } from "@/lib/calc/engine";
 import { stockVatSummary } from "@/lib/calc/insights";
 import { countGroupOptions } from "@/lib/count-item";
 import { countGroupName, datasetCountGroups } from "@/lib/ingredient-lists";
-import { monthLabel, monthShort } from "@/lib/format";
 import { STOCK_ESTIMATE_PATH } from "@/lib/stock-estimate";
 import { STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
 import { sealedCountNotice } from "@/lib/stok-defteri/muhur";
@@ -34,56 +34,67 @@ import { sealedClosingsOf, sealedCountMonths } from "@/server/stok-defteri-muhur
 
 import { counterLine, countComplete, countOpeningNote, countOpeningOf, countStatus, defaultCountMonth, staffCountMonths, stockOverrides } from "./logic";
 import { CountMonthPicker, StockCountForm, type FormGroup } from "./stock-form";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { istekDili, sayfaBasligi } from "@/server/dil";
+import { sayimMetin } from "./metin";
 
-export const metadata: Metadata = { title: "Stok sayımı" };
-
-/** Başlığın açıklaması; ayın adı önüne gelir */
-const COUNT_RULE = "ay sonu sayımı: ayın son günü kapanıştan sonra sayın. Miktarı sayım biriminde yazın (KG, LT, ADET, DİLİM); yarım = 0,5.";
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => sayimMetin(dil).sayfa.stokSayimi);
 
 /**
  * Sayım başlığı. Yükleme ekranı (`month` null) yüklenen sayfayla aynı boyda çizilir: açıklama aynı metin, ay adının
  * yerinde bir iskelet; ay seçicinin yerinde onun boyunda bir kutu. Böylece içerik gelince sekme satırı aşağı kaymaz,
  * telefonda sekmeye dokunan açıklamaya basmış olmaz (denetim B04 incelemesi, K1).
  */
-function StockHeader({ month, role, picker, branch }: { month: string | null; role: "admin" | "staff"; picker?: ReactNode; branch?: string | null }) {
+async function StockHeader({ month, role, picker, branch }: { month: string | null; role: "admin" | "staff"; picker?: ReactNode; branch?: string | null }) {
+  const dil = await istekDili();
+  const soz = sayimMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
   return (
     <PageHeader
+      dil={dil}
       path="/panel/sayim"
       role={role}
-      title="Stok sayımı"
+      title={soz.sayfa.stokSayimi}
       description={
         month ? (
-          `${branch ? `${branch} · ` : ""}${monthLabel(month)} ${COUNT_RULE}`
+          `${branch ? `${branch} · ` : ""}${monthLabel(month)} ${soz.sayfa.aySonuSayimiAyin}`
         ) : (
           <>
-            <span aria-hidden className="inline-block h-3.5 w-[4.5rem] animate-pulse rounded bg-panel align-middle" /> {COUNT_RULE}
+            <span aria-hidden className="inline-block h-3.5 w-[4.5rem] animate-pulse rounded bg-panel align-middle" /> {soz.sayfa.aySonuSayimiAyin}
           </>
         )
       }
       actions={picker ?? <MonthPickerSkeleton />}
-      tabs={<SectionTabs section="stok" current="/panel/sayim" role={role} />}
+      tabs={<SectionTabs dil={dil} section="stok" current="/panel/sayim" role={role} />}
     />
   );
 }
 
 export default function StockPage({ searchParams }: PageProps<"/panel/sayim">) {
   return (
-    <Suspense
-      fallback={
-        <>
-          {/* Rol ve ay henüz bilinmiyor: iki rolün de gördüğü sekmeler (Sayım, Zayi & ikram), yöneticinin Tutarlılık'ı
-              içerik yüklenince eklenir; başlık yüklenen sayfanınkiyle aynı boyda, sekme satırı yer değiştirmez */}
-          <StockHeader month={null} role="staff" />
-          <PageSkeleton rows={12} />
-        </>
-      }
-    >
-      <StockContent searchParams={searchParams} />
+    <Suspense fallback={<PageSkeleton rows={12} />}>
+      <DilKoku>
+        <Suspense
+          fallback={
+            <>
+              {/* Rol ve ay henüz bilinmiyor: iki rolün de gördüğü sekmeler (Sayım, Zayi & ikram), yöneticinin Tutarlılık'ı
+                  içerik yüklenince eklenir; başlık yüklenen sayfanınkiyle aynı boyda, sekme satırı yer değiştirmez */}
+              <StockHeader month={null} role="staff" />
+              <PageSkeleton rows={12} />
+            </>
+          }
+        >
+          <StockContent searchParams={searchParams} />
+        </Suspense>
+      </DilKoku>
     </Suspense>
   );
 }
 
 async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/sayim">["searchParams"] }) {
+  const dil = await istekDili();
+  const soz = sayimMetin(dil);
+  const { monthLabel, monthShort } = ortakBicim(dil);
   const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   // yönetici-kapsamı: sube görünüm düzeyi; şube currentPhysicalBranch
@@ -91,7 +102,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
   if (kapali) {
     return (
       <>
-        <PageHeader path="/panel/sayim" role={user.role} title="Stok sayımı" />
+        <PageHeader dil={dil} path="/panel/sayim" role={user.role} title={soz.sayfa.stokSayimi} />
         {kapali}
       </>
     );
@@ -113,10 +124,10 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
     const ay = Array.isArray(sp.ay) ? sp.ay[0] : sp.ay;
     return (
       <>
-        <PageHeader path="/panel/sayim" role={user.role} title="Stok sayımı" description={`${COUNT_RULE.charAt(0).toLocaleUpperCase("tr-TR")}${COUNT_RULE.slice(1)}`} tabs={<SectionTabs section="stok" current="/panel/sayim" role={user.role} />} />
+        <PageHeader dil={dil} path="/panel/sayim" role={user.role} title={soz.sayfa.stokSayimi} description={`${soz.sayfa.aySonuSayimiAyin.charAt(0).toLocaleUpperCase(dil === "en" ? "en" : "tr-TR")}${soz.sayfa.aySonuSayimiAyin.slice(1)}`} tabs={<SectionTabs dil={dil} section="stok" current="/panel/sayim" role={user.role} />} />
         <BranchChooser
-          title="Hangi şubeyi sayıyorsunuz?"
-          description="Stok sayımı şube başına tutulur. Şubeyi seçin; sayım o şubenin listesiyle açılır."
+          title={soz.sayfa.hangiSubeyiSayiyorsunuz}
+          description={soz.sayfa.stokSayimiSubeBasina}
           path="/panel/sayim"
           params={{ ay }}
           branches={tills}
@@ -203,7 +214,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
   const countGroups = datasetCountGroups(model.ds);
   const groups: FormGroup[] = sheet.groups.map((g, gi) => ({
     key: g.name,
-    name: countGroupName(countGroups, g.name),
+    name: countGroupName(countGroups, g.name, dil),
     rate: vat.groups[gi]?.rate ?? 0,
     mismatches: isAdmin ? (vat.groups[gi]?.mismatches ?? []).map((x) => ({ name: x.ingredient.name, vatRate: x.vatRate })) : [],
     lines: g.lines.map((l) => {
@@ -249,37 +260,37 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
           <>
             {model.settings.asilposGecisGunu ? (
               <ButtonLink href={STOCK_ESTIMATE_PATH} variant="secondary">
-                Tahmini stok
+                {soz.sayfa.tahminiStok}
               </ButtonLink>
             ) : null}
             {/* Sürekli stok (docs/STOK-DEFTERI.md): başlat / durdur ve eldeki stok; bu sürümde yalnız yönetici */}
             {isAdmin ? (
               <ButtonLink href={STOCK_LEDGER_PATH} variant="secondary">
-                Eldeki stok
+                {soz.sayfa.eldekiStok}
               </ButtonLink>
             ) : null}
             {/* Mal girişi (ST1-4): faturasız gelen mal; personel bugüne yazar, tutarı yalnız yönetici */}
             <ButtonLink href={STOCK_ENTRY_PATH} variant="secondary">
-              Mal girişi
+              {soz.sayfa.malGirisi}
             </ButtonLink>
             <CountMonthPicker months={[...new Set([...(isAdmin ? [...availableMonths(model), model.currentMonth] : staffMonths), month])].sort()} value={month} />
           </>
         }
       />
       {/* Şube seçiliyken: Stok değeri alanının kipi (şube ayrımı D); yalnız yöneticide (çip bütün şubeleri görene) */}
-      <BranchViewChip area="stok_degeri" className="mb-4" />
+      <BranchViewChip area="stok_degeri" className="mb-4" dil={dil} />
       {/* Bu ayın sayımı ay sonunda yapılır; anlık stok Eldeki stok'ta (yalnız yönetici: Eldeki stok yöneticinin ekranı) */}
       {isAdmin && month === model.currentMonth ? (
         <Notice
           tone="neutral"
           size="sm"
           className="mb-4"
-          title="Bu ayın sayımı ay sonunda yapılır"
-          text="Şu an ne kadar stok olduğunu görmek için Eldeki stok'a bakın."
-          action={<NoticeLink href={STOCK_LEDGER_PATH}>Eldeki stok</NoticeLink>}
+          title={soz.sayfa.buAyinSayimiAy}
+          text={soz.sayfa.suAnNeKadar}
+          action={<NoticeLink href={STOCK_LEDGER_PATH}>{soz.sayfa.eldekiStok}</NoticeLink>}
         />
       ) : null}
-      {sealedHere ? <Notice tone="warn" size="sm" className="mb-4" {...sealedCountNotice(sealedHere.name, sealedHere.span)} /> : null}
+      {sealedHere ? <Notice tone="warn" size="sm" className="mb-4" {...sealedCountNotice(sealedHere.name, sealedHere.span, dil)} /> : null}
       <StockCountForm
         key={`${branch.id}:${month}`}
         branchId={branch.id}
@@ -307,9 +318,9 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
         prevExtras={prev.extras.map((e) => ({ name: e.name, unit: e.unit, qty: e.qty, unitPrice: isAdmin ? e.unitPrice : 0, priced: e.unitPrice > 0 }))}
         hasPrev={prev.hasData}
         history={history}
-        prevTotal={opening && (prev.hasData || opening.source !== "sayim") ? { value: opening.value, note: countOpeningNote(opening, month, branchLabel) } : null}
+        prevTotal={opening && (prev.hasData || opening.source !== "sayim") ? { value: opening.value, note: countOpeningNote(opening, month, branchLabel, dil) } : null}
         closingOverride={isAdmin ? overrides.closing : null}
-        counter={counterLine(counters)}
+        counter={counterLine(counters, dil)}
         me={user.name}
         denied={denied ? monthLabel(denied) : null}
         // "Listeye ekle": personel yalnız sayımını değiştirebildiği ayda (bu ay, ilk 10 günde geçen ay; sunucu da denetler)

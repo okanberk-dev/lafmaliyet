@@ -62,6 +62,11 @@ export async function iletiCevir<T extends { error?: string }>(sonuc: T): Promis
   return sonuc.error ? { ...sonuc, error: cozHata(sonuc.error, await istekDili()) } : sonuc;
 }
 
+/** Yolun (route) hata yanıtı kişinin dilinde: metin Türkçesiyle verilir, defterdeki karşılığı yazılır */
+export async function hataYaniti(metin: string, status: number): Promise<Response> {
+  return Response.json({ error: cozHata(metin, await istekDili()) }, { status });
+}
+
 /** Girişten önceki formun dili: sayfanın gösterildiği dil formdadır (`dil`), yoksa isteğin dili */
 export async function formIletisi(formData: FormData): Promise<(metin: string) => string> {
   const v = formData.get("dil");

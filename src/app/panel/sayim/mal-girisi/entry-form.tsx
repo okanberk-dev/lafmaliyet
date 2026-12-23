@@ -12,25 +12,41 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
 import { BRANCH_LEAVE, useLeaveGuard } from "@/components/ui/leave-guard";
 import { Notice } from "@/components/ui/notice";
-import { parseNumberTR } from "@/lib/calc/expr";
-import { ADJUST_REASONS, SAME_DAY_INVOICE_TEXT, SAME_DAY_INVOICE_TITLE, sameDayInvoiceLine, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, type StockEntryKind } from "@/lib/stok-defteri/mal-girisi";
+import {
+  sameDayInvoiceLine,
+  STOCK_ENTRY_MAX_LINES,
+  type StockEntryKind,
+  ADJUST_REASONS,
+  adjustReasonText,
+  sameDayInvoiceText,
+  sameDayInvoiceTitle,
+  stockEntryLabel,
+} from "@/lib/stok-defteri/mal-girisi";
 import {
   droppedEntryLinesText,
-  ENTRY_DRAFT_NO_AMOUNTS,
   entryDraftJson,
   entryDraftKey,
   entryDraftOf,
   entryDraftTitle,
   entryLeaveText,
   parseEntryDraft,
-  REPEATED_ENTRY_TEXT,
   restoreEntryDraft,
   staleEntryDraftKeys,
   type EntryDraft,
+  entryDraftNoAmounts,
+  repeatedEntryText,
 } from "@/lib/stok-defteri/mal-girisi-taslak";
 import { addStockEntries, addStockTransfer, voidStockEntry } from "@/server/actions/stok-girisi";
 
 import { groupIngredients, IngredientCombobox } from "../../parasut/ingredient-combobox";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
+import { birimAdi } from "@/lib/dil/birim";
+import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
+import { okunanMiktar } from "@/lib/dil/okunan-miktar";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakMiktari, taslakSayisi } from "@/lib/dil/taslak-sayi";
+import { malGirisiMetin } from "./metin";
 
 /** Formun malzemesi: sayım birimi önce, sonra malzemenin kendi birimi */
 export interface EntryIngredient {
@@ -103,6 +119,9 @@ export function StockEntryForm({
   transferTargets?: { id: string; name: string }[];
   invoiceLines?: string[];
 }) {
+  const dil = useDil();
+  const m = useMetin(malGirisiMetin);
+  const { tutarOku, miktarOku } = ortakBicim(dil);
   const [kind, setKind] = useState<StockEntryKind>("giris");
   const [invoiceId, setInvoiceId] = useState<string>(presetInvoice ? String(presetInvoice) : "");
   const [toBranch, setToBranch] = useState<string>(transferTargets[0]?.id ?? "");
@@ -116,10 +135,18 @@ export function StockEntryForm({
   const [error, setError] = useState<string | null>(null);
   const [clientKey, setClientKey] = useState(() => crypto.randomUUID());
   const [pending, run] = useActionTransition();
-  const groups = useMemo(() => groupIngredients(ingredients), [ingredients]);
+  const groups = useMemo(() => groupIngredients(ingredients, dil), [ingredients, dil]);
   const byId = useMemo(() => new Map(ingredients.map((i) => [String(i.id), i])), [ingredients]);
   const invoiceKeys = useMemo(() => new Set(invoiceLines), [invoiceLines]);
-  const unitLabel = (u: string) => u;
+  const unitLabel = (u: string) => birimAdi(u, dil);
+
+  /** Satırın birimi: seçilen, yoksa malzemenin sayım birimi */
+  const lineUnitOf = (l: { ingredientId: string; unit: string }) => l.unit || byId.get(l.ingredientId)?.units[0]?.unit || "";
+  // Form açıkken dil değişti: yazılmış miktar ve tutar yeni dile çevrilir
+  useYazimDili(dil, (yazildigi) => {
+    setLines(lines.map((l) => ({ ...l, qty: taslakMiktari(l.qty, yazildigi, dil, lineUnitOf(l)), amount: taslakSayisi(l.amount, yazildigi, dil) })));
+    setError(null);
+  });
 
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
@@ -137,7 +164,7 @@ export function StockEntryForm({
   useEffect(() => {
     try {
       if (draftBody) {
-        window.localStorage.setItem(draftKey, entryDraftJson({ ...(JSON.parse(draftBody) as Omit<EntryDraft, "at">), at: new Date().toISOString() }));
+        window.localStorage.setItem(draftKey, entryDraftJson({ ...(JSON.parse(draftBody) as Omit<EntryDraft, "at">), at: new Date().toISOString() }, dil));
         wroteDraft.current = true;
       } else if (wroteDraft.current) {
         window.localStorage.removeItem(draftKey);
@@ -146,7 +173,7 @@ export function StockEntryForm({
     } catch {
       // Gizli pencere ya da dolu depolama: taslaksız devam
     }
-  }, [draftBody, draftKey]);
+  }, [draftBody, draftKey, dil]);
   // Bugünden eski iş günlerinin taslakları (artık önerilmez) bir kez temizlenir
   useEffect(() => {
     try {
@@ -168,8 +195,8 @@ export function StockEntryForm({
   );
   const [draftGone, setDraftGone] = useState(false);
   if (draftBody && !draftGone) setDraftGone(true);
-  const draft = !dirty && !draftGone ? parseEntryDraft(storedDraft, { userId, branch: branchId, day: today }) : null;
-  const back = draft ? restoreEntryDraft(draft, { ingredients: byId, invoices: invoices.map((i) => i.id), admin, today }) : null;
+  const draft = !dirty && !draftGone ? parseEntryDraft(storedDraft, { userId, branch: branchId, day: today }, dil, (id) => lineUnitOf({ ingredientId: id, unit: "" })) : null;
+  const back = draft ? restoreEntryDraft(draft, { ingredients: byId, invoices: invoices.map((i) => i.id), admin, today }, dil) : null;
   function forgetDraft() {
     try {
       window.localStorage.removeItem(draftKey);
@@ -190,8 +217,8 @@ export function StockEntryForm({
     if (back.date) setDate(back.date);
     if (back.clientKey) setClientKey(back.clientKey);
     setError(null);
-    toast.success("Mal girişi geri yüklendi", {
-      description: [back.dropped ? droppedEntryLinesText(back.dropped) : null, admin ? ENTRY_DRAFT_NO_AMOUNTS : null, "Kontrol edip kaydedin."].filter(Boolean).join(" "),
+    toast.success(m.form.malGirisiGeriYuklendi, {
+      description: [back.dropped ? droppedEntryLinesText(back.dropped, dil) : null, admin ? entryDraftNoAmounts(dil) : null, m.form.kontrolEdipKaydedin].filter(Boolean).join(" "),
     });
   }
   const router = useRouter();
@@ -203,19 +230,23 @@ export function StockEntryForm({
     for (const l of lines) {
       if (!l.ingredientId && !l.qty) continue;
       const ing = byId.get(l.ingredientId);
-      const qty = parseNumberTR(l.qty);
-      if (!ing) return setError("Her satırda malzeme seçin");
-      if (qty === null || !(qty > 0)) return setError(`${ing.name}: miktarı sıfırdan büyük yazın`);
+      const okunan = miktarOku(l.qty, lineUnitOf(l));
+      const qty = sayiYa(okunan);
+      if (!ing) return setError(m.form.herSatirdaMalzemeSecin);
+      if (belirsizMi(okunan)) return setError(m.form.satirda(ing.name, sayiMetin(dil).belirsiz));
+      if (qty === null || !(qty > 0)) return setError(m.form.miktariSifirdanBuyukYazin(ing.name));
       const u = ing.units.find((x) => x.unit === (l.unit || ing.units[0].unit)) ?? ing.units[0];
-      const amount = admin && kind === "giris" && l.amount.trim() ? parseNumberTR(l.amount) : null;
+      const tutar = admin && kind === "giris" && l.amount.trim() ? tutarOku(l.amount) : null;
+      const amount = sayiYa(tutar);
+      if (belirsizMi(tutar)) return setError(m.form.satirda(ing.name, sayiMetin(dil).belirsiz));
       // Transferde tutar yok: mal çıkan şubenin maliyetiyle geçer
-      if (admin && kind === "giris" && l.amount.trim() && (amount === null || amount < 0)) return setError(`${ing.name}: tutar geçersiz`);
+      if (admin && kind === "giris" && l.amount.trim() && (amount === null || amount < 0)) return setError(m.form.tutarGecersiz(ing.name));
       parsed.push({ ingredientId: ing.id, qty: kind === "duzeltme" && dir === "dus" ? -qty : qty, unit: u.unit, factor: u.factor, amount });
     }
-    if (!parsed.length) return setError("En az bir satır girin");
-    const why = kind === "duzeltme" ? [reason === "Başka" ? "" : reason, note.trim()].filter(Boolean).join(" · ") : note.trim();
-    if (kind === "duzeltme" && !why) return setError("Düzeltmenin nedenini yazın");
-    if (kind === "transfer" && !toBranch) return setError("Giren şubeyi seçin");
+    if (!parsed.length) return setError(m.form.enAzBirSatir);
+    const why = kind === "duzeltme" ? [reason === ADJUST_REASONS.at(-1) ? "" : reason, note.trim()].filter(Boolean).join(" · ") : note.trim();
+    if (kind === "duzeltme" && !why) return setError(m.form.duzeltmeninNedeniniYazin);
+    if (kind === "transfer" && !toBranch) return setError(m.form.girenSubeyiSecin);
     run(async () => {
       const r =
         kind === "transfer"
@@ -225,8 +256,8 @@ export function StockEntryForm({
       forgetDraft();
       // Aynı gönderim anahtarı ikinci kez yazılmaz; anahtar ilk gönderimin satırlarını tutar. Yanıtı gelmeyen gönderimden ya da
       // geri yüklenen taslaktan sonra satır eklendiyse ya da değiştirildiyse o satırlar yazılmamıştır: kullanıcıya açıkça söylenir
-      if (r.data.repeated) toast.warning("Bu kayıt zaten yazılmıştı", { description: REPEATED_ENTRY_TEXT, duration: 12_000 });
-      else toast.success(`${STOCK_ENTRY_LABEL[kind]} kaydedildi · ${r.data.count} kalem`);
+      if (r.data.repeated) toast.warning(m.form.buKayitZatenYazilmisti, { description: repeatedEntryText(dil), duration: 12_000 });
+      else toast.success(m.form.kaydedildiKalem(stockEntryLabel(dil)[kind], r.data.count));
       setInvoiceId("");
       setLines([blank()]);
       setSupplier("");
@@ -236,7 +267,7 @@ export function StockEntryForm({
   };
 
   const draftTime = draft?.at ? draftClock(draft.at) : null;
-  const leave = entryLeaveText(leaveHref !== null && draftBody !== "" && readDraft(draftKey) !== null, admin && kind === "giris" && lines.some((l) => l.amount.trim() !== ""));
+  const leave = entryLeaveText(leaveHref !== null && draftBody !== "" && readDraft(draftKey) !== null, admin && kind === "giris" && lines.some((l) => l.amount.trim() !== ""), dil);
 
   return (
     <div className="space-y-4">
@@ -244,37 +275,37 @@ export function StockEntryForm({
         <Notice
           tone="neutral"
           live="polite"
-          title={entryDraftTitle(back.lines.filter((l) => l.ingredientId !== "").length)}
-          text={`${draftTime ? `Bu cihazda son yazılış ${draftTime}. ` : ""}Kaydedilmedi; sayfa kapanmış ya da bağlantı gitmiş olabilir.${back.dropped ? ` ${droppedEntryLinesText(back.dropped)}` : ""}`}
+          title={entryDraftTitle(back.lines.filter((l) => l.ingredientId !== "").length, dil)}
+          text={m.form.kaydedilmediSayfaKapanmisYa(draftTime ? m.form.buCihazdaSonYazilis(draftTime) : "", back.dropped ? ` ${droppedEntryLinesText(back.dropped, dil)}` : "")}
           action={
             <span className="flex flex-wrap gap-1.5">
               <Button size="xs" onClick={restoreDraft}>
-                Geri yükle
+                {m.form.geriYukle}
               </Button>
               <Button size="xs" variant="ghost" onClick={forgetDraft}>
-                Sil
+                {m.form.sil}
               </Button>
             </span>
           }
         />
       ) : null}
       {admin ? (
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kayıt türü">
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={m.form.kayitTuru}>
           {(transferTargets.length ? (["giris", "duzeltme", "transfer"] as const) : (["giris", "duzeltme"] as const)).map((k) => (
             <Button key={k} type="button" size="sm" variant={kind === k ? "primary" : "outline"} aria-pressed={kind === k} onClick={() => setKind(k)}>
-              {STOCK_ENTRY_LABEL[k]}
+              {stockEntryLabel(dil)[k]}
             </Button>
           ))}
         </div>
       ) : null}
       {kind === "duzeltme" ? (
         <>
-          <Notice tone="neutral" size="sm" title="Düzeltme sayım değildir" text="Düşülen miktar stoktan en eski partiden çıkar, eklenen miktar son alış fiyatıyla girer. Nedeni zorunlu." />
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Düzeltmenin yönü">
+          <Notice tone="neutral" size="sm" title={m.form.duzeltmeSayimDegildir} text={m.form.dusulenMiktarStoktanEn} />
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={m.form.duzeltmeninYonu}>
             {(
               [
-                ["dus", "Stoktan düş"],
-                ["ekle", "Stoğa ekle"],
+                ["dus", m.form.stoktanDus],
+                ["ekle", m.form.stogaEkle],
               ] as const
             ).map(([k, label]) => (
               <Button key={k} type="button" size="sm" variant={dir === k ? "primary" : "outline"} aria-pressed={dir === k} onClick={() => setDir(k)}>
@@ -285,14 +316,14 @@ export function StockEntryForm({
         </>
       ) : null}
       {kind === "transfer" ? (
-        <Notice tone="neutral" size="sm" title={`${branchName}'dan başka şubeye`} text="Mal bu şubenin en eski partisinden düşer, giren şubeye aynı maliyetle girer. İptal iki şubede birden geri alır." />
+        <Notice tone="neutral" size="sm" title={m.form.baskaSubeye(branchName)} text={m.form.malBuSubeninEn} />
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Gün" htmlFor="giris-gun" hint={admin ? `${branchName} · geçmiş gün seçilebilir` : `${branchName} · bugün`}>
+        <Field label={m.form.gun} htmlFor="giris-gun" hint={admin ? m.form.gecmisGunSecilebilir(branchName) : m.form.bugun(branchName)}>
           <Input id="giris-gun" type="date" value={date} max={today} disabled={!admin} onChange={(e) => setDate(e.target.value)} className="text-base sm:text-sm" />
         </Field>
         {kind === "transfer" ? (
-          <Field label="Giren şube" htmlFor="giris-giren-sube">
+          <Field label={m.form.girenSube} htmlFor="giris-giren-sube">
             <Select id="giris-giren-sube" value={toBranch} onChange={(e) => setToBranch(e.target.value)}>
               {transferTargets.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -302,15 +333,16 @@ export function StockEntryForm({
             </Select>
           </Field>
         ) : kind === "giris" ? (
-          <Field label="Tedarikçi (isteğe bağlı)" htmlFor="giris-tedarikci">
+          <Field label={m.form.tedarikciIstegeBagli} htmlFor="giris-tedarikci">
             <Input id="giris-tedarikci" value={supplier} maxLength={120} onChange={(e) => setSupplier(e.target.value)} className="text-base sm:text-sm" />
           </Field>
         ) : (
-          <Field label="Neden" htmlFor="giris-neden">
+          <Field label={m.form.neden} htmlFor="giris-neden">
             <Select id="giris-neden" value={reason} onChange={(e) => setReason(e.target.value)}>
+              {/* Kayıtta nedenin Türkçesi durur; her okuyan kendi dilinde görür (adjustNoteText) */}
               {ADJUST_REASONS.map((r) => (
                 <option key={r} value={r}>
-                  {r}
+                  {adjustReasonText(r, dil)}
                 </option>
               ))}
             </Select>
@@ -319,9 +351,9 @@ export function StockEntryForm({
       </div>
 
       {admin && kind === "giris" && invoices.length ? (
-        <Field label="Elle girilmiş faturaya bağla (isteğe bağlı)" htmlFor="giris-fatura" hint="Faturanın kalemleri sonradan Paraşüt'ten gelirse bu giriş kendiliğinden düşer: mal iki kez sayılmaz">
+        <Field label={m.form.elleGirilmisFaturayaBagla} htmlFor="giris-fatura" hint={m.form.faturaninKalemleriSonradanParasut}>
           <Select id="giris-fatura" value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)}>
-            <option value="">Bağlama</option>
+            <option value="">{m.form.baglama}</option>
             {invoices.map((inv) => (
               <option key={inv.id} value={inv.id}>
                 {inv.label}
@@ -336,26 +368,26 @@ export function StockEntryForm({
           return (
             <li key={l.key} className="rounded-card border border-line p-3">
               <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-                <IngredientCombobox value={l.ingredientId} onChange={(id) => update(l.key, { ingredientId: id, unit: "" })} groups={groups} unitLabel={unitLabel} label={`${i + 1}. satırın malzemesi`} />
-                <Field label="Miktar" htmlFor={`giris-miktar-${i}`}>
-                  <NumberInput id={`giris-miktar-${i}`} value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} className="text-base sm:text-sm" placeholder="Ör. 2" />
+                <IngredientCombobox value={l.ingredientId} onChange={(id) => update(l.key, { ingredientId: id, unit: "" })} groups={groups} unitLabel={unitLabel} label={m.form.satirinMalzemesi(i + 1)} />
+                <Field label={m.form.miktar} htmlFor={`giris-miktar-${i}`} hint={okunanMiktar(l.qty, lineUnitOf(l), dil) ?? undefined}>
+                  <NumberInput id={`giris-miktar-${i}`} value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} className="text-base sm:text-sm" placeholder={m.form.or2} />
                 </Field>
-                <Field label="Birim" htmlFor={`giris-birim-${i}`}>
+                <Field label={m.form.birim} htmlFor={`giris-birim-${i}`}>
                   <Select id={`giris-birim-${i}`} value={l.unit || ing?.units[0]?.unit || ""} disabled={!ing} onChange={(e) => update(l.key, { unit: e.target.value })}>
                     {(ing?.units ?? []).map((u) => (
                       <option key={u.unit} value={u.unit}>
-                        {u.unit}
+                        {birimAdi(u.unit, dil)}
                       </option>
                     ))}
                   </Select>
                 </Field>
-                <Button type="button" variant="ghost" size="icon" aria-label={`${i + 1}. satırı sil`} disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                <Button type="button" variant="ghost" size="icon" aria-label={m.form.satiriSil(i + 1)} disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
                   <Trash2 size={16} aria-hidden="true" />
                 </Button>
               </div>
-              {sameDayInvoiceLine(invoiceKeys, kind, date, l.ingredientId) ? <Notice tone="warn" risk="veri" size="sm" className="mt-2" title={SAME_DAY_INVOICE_TITLE} text={SAME_DAY_INVOICE_TEXT} /> : null}
+              {sameDayInvoiceLine(invoiceKeys, kind, date, l.ingredientId) ? <Notice tone="warn" risk="veri" size="sm" className="mt-2" title={sameDayInvoiceTitle(dil)} text={sameDayInvoiceText(dil)} /> : null}
               {admin && kind === "giris" ? (
-                <Field label="Tutar, KDV hariç (isteğe bağlı)" htmlFor={`giris-tutar-${i}`} hint="Boşsa son alış fiyatıyla tahmini" className="mt-2">
+                <Field label={m.form.tutarKdvHaricIstege} htmlFor={`giris-tutar-${i}`} hint={m.form.bossaSonAlisFiyatiyla} className="mt-2">
                   <NumberInput id={`giris-tutar-${i}`} value={l.amount} onChange={(e) => update(l.key, { amount: e.target.value })} className="text-base sm:text-sm" />
                 </Field>
               ) : null}
@@ -365,15 +397,15 @@ export function StockEntryForm({
       </ul>
       <Button type="button" variant="outline" size="sm" disabled={lines.length >= STOCK_ENTRY_MAX_LINES} onClick={() => setLines((ls) => [...ls, blank()])}>
         <Plus size={14} aria-hidden="true" />
-        Satır ekle
+        {m.form.satirEkle}
       </Button>
-      <Field label={kind === "duzeltme" ? "Açıklama" : "Not (isteğe bağlı)"} htmlFor="giris-not">
+      <Field label={kind === "duzeltme" ? m.form.aciklama : m.form.notIstegeBagli} htmlFor="giris-not">
         <Textarea id="giris-not" value={note} maxLength={300} rows={2} onChange={(e) => setNote(e.target.value)} className="text-base sm:text-sm" />
       </Field>
       {error ? <Notice tone="bad" size="sm" title={error} /> : null}
       <div className="flex justify-end">
         <Button type="button" disabled={pending} onClick={submit} className="max-sm:w-full">
-          Kaydet
+          {m.form.kaydet}
         </Button>
       </div>
       {/* Kaydedilmemiş formdan çıkış (menü, sekmeler, şube seçici): önce sorulur. Mal girişinin taslağı bu cihazda kalır;
@@ -387,7 +419,7 @@ export function StockEntryForm({
             setLeaveHref(null);
             router.push(href);
           }}
-          title={`Kaydedilmemiş ${STOCK_ENTRY_LABEL[kind].toLocaleLowerCase("tr")} var`}
+          title={m.form.kaydedilmemisVar(stockEntryLabel(dil)[kind].toLocaleLowerCase(dil === "en" ? "en" : "tr"))}
           {...leave}
         />
       ) : null}
@@ -397,6 +429,7 @@ export function StockEntryForm({
 
 /** Yöneticinin "İptal et" düğmesi ve nedeni (silme yok; satır kalır, deftere girmez) */
 export function VoidEntryButton({ id, label }: { id: number; label: string }) {
+  const m = useMetin(malGirisiMetin);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -404,18 +437,18 @@ export function VoidEntryButton({ id, label }: { id: number; label: string }) {
   return (
     <>
       <Button type="button" variant="ghost" size="xs" onClick={() => setOpen(true)}>
-        İptal et
+        {m.form.iptalEt}
       </Button>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Kaydı iptal et"
+        title={m.form.kaydiIptalEt}
         description={label}
         size="sm"
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Vazgeç
+              {m.form.vazgec}
             </Button>
             <Button
               type="button"
@@ -426,16 +459,16 @@ export function VoidEntryButton({ id, label }: { id: number; label: string }) {
                   const r = await voidStockEntry({ id, reason });
                   if (!r.ok) return void setError(r.error);
                   setOpen(false);
-                  toast.success("Kayıt iptal edildi");
+                  toast.success(m.form.kayitIptalEdildi);
                 })
               }
             >
-              İptal et
+              {m.form.iptalEt}
             </Button>
           </>
         }
       >
-        <Field label="Neden" htmlFor={`iptal-${id}`} error={error ?? undefined}>
+        <Field label={m.form.neden} htmlFor={`iptal-${id}`} error={error ?? undefined}>
           <Input id={`iptal-${id}`} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} className="text-base sm:text-sm" />
         </Field>
       </Dialog>

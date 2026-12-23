@@ -11,7 +11,7 @@
 // Çalıştırma: npx tsx --test tests/sayim-ekle.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -55,8 +55,9 @@ import {
 } from "../src/lib/count-item";
 import { newProductIssue } from "../src/lib/recipe-change";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 /** Kaynaktaki bir işlevin gövdesi: adından sonraki ilk "export async function"a kadar */
 const fnBody = (file: string, name: string) => {
   const src = read(file);
@@ -101,8 +102,8 @@ test("formül gibi başlayan ad ve paket kabul edilmez (Hammaddeler / Ürünler 
   // Sunucu ve pencere aynı kuralı uygular; yeni ürün önerisi de (personelin adı Ürünler CSV'sine gider). Şema ortak
   // çekirdekte, iki eylem de onunla doğrular
   const actions = read(CORE);
-  assert.match(actions, /\.refine\(\(v\) => !startsLikeFormula\(v\), formulaStartMessage\("Ad"\)\)/);
-  assert.match(actions, /packageDesc: zOptText\(160\)\.refine\(\(v\) => !v \|\| !startsLikeFormula\(v\), formulaStartMessage\("Paket"\)\)/);
+  assert.match(actions, /\.refine\(\(v\) => !startsLikeFormula\(v\), hataKaydet\(formulaStartMessage\("Ad"\)\)\)/);
+  assert.match(actions, /packageDesc: zOptText\(160\)\.refine\(\(v\) => !v \|\| !startsLikeFormula\(v\), hataKaydet\(formulaStartMessage\("Paket"\)\)\)/);
   // Listeye ekle formun şubesini de gönderir (ortak şema + branchId; aynı adlı ek kalem uyarısı o şubenin listesine)
   assert.match(read("src/app/panel/sayim/actions.ts"), /const addSchema = countItemSchema\.extend\(\{ branchId: zFormBranch \}\);/);
   assert.match(fnBody("src/app/panel/sayim/actions.ts", "addCountItem"), /const \{ branchId, \.\.\.data \} = addSchema\.parse\(input\);/);
@@ -707,13 +708,13 @@ test("personel kalem ekler (bu ay ve geçen ay); paket fiyatını yalnız yazar,
   assert.match(add, /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/);
   assert.doesNotMatch(add, /requireAdmin/);
   // "Listede olmayanlar" da aynı ay kuralıyla (Listeye ekle'ninki aşağıda, ortak çekirdekte)
-  assert.match(fnBody("src/app/panel/sayim/actions.ts", "saveStaffStockExtras"), /const monthIssue = staffCountIssue\(me\.role, m\);\s+if \(monthIssue\) throw new UserError\(monthIssue\);/);
+  assert.match(fnBody("src/app/panel/sayim/actions.ts", "saveStaffStockExtras"), /if \(staffCountIssue\(me\.role, m, undefined, "tr"\)\) throw new UserError\(staffCountIssue\(me\.role, m\)!\);/);
   // Reçete önerisindeki "Yeni malzeme" de personelin; ay kuralı ve kilit ikisi için ortak çekirdekte
   const recipe = fnBody("src/server/actions/recipe-requests.ts", "addProposalIngredient");
   assert.match(recipe, /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/);
   assert.doesNotMatch(recipe, /requireAdmin/);
   const core = fnBody(CORE, "createCountItem");
-  assert.match(core, /const monthIssue = staffCountIssue\(adminLevel\(me\.role\), m\);\s+if \(monthIssue\) throw new UserError\(monthIssue\);/);
+  assert.match(core, /if \(staffCountIssue\(adminLevel\(me\.role\), m, undefined, "tr"\)\) throw new UserError\(staffCountIssue\(adminLevel\(me\.role\), m\)!\);/);
   assert.ok(core.indexOf("staffCountIssue(") < core.indexOf("getDb().transaction("), "ay kuralı yazmadan önce");
   assert.match(core, /pg_advisory_xact_lock\(hashtext\('sayim-listeye-ekle'\)\)/);
   assert.doesNotMatch(read(CORE), /"use server"/, "çekirdek dışarıdan çağrılan bir uç değil");

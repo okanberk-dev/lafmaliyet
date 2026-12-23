@@ -12,10 +12,10 @@ import { importedOnly, kasaImportedDays, kasaImportWindow, modposDay, modposDays
 import { money } from "../src/lib/format";
 import { IMPORTED_LABEL, importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "../src/lib/kasa-gunden-gune";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
-import { turkceKaynak } from "./helpers/turkce-kaynak";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const ROOT = join(__dirname, "..");
-const read = (p: string) => turkceKaynak(p);
+const read = (p: string) => yalinKaynak(p);
 function walk(dir: string): string[] {
   return readdirSync(join(ROOT, dir)).flatMap((n) => {
     const p = `${dir}/${n}`;

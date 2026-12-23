@@ -6,7 +6,7 @@
 // Çalıştırma: npx tsx --test tests/kapali-gun.test.ts
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -37,8 +37,9 @@ import type { ChecklistLite } from "../src/lib/checklists";
 import { channelTill } from "../src/lib/commission/report";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { assertNoCostKeys } from "./helpers/leak-scan";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 const tr = (local: string) => new Date(`${local}:00+03:00`);
 const sp = (v: string) => v.replace(/ /g, " ");
 

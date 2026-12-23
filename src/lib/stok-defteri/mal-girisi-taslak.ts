@@ -13,6 +13,9 @@
  *   aynı anahtarla gider; sunucu "zaten yazılmıştı" der, mal iki kez yazılmaz.
  */
 import { entryDayIssue, STOCK_ENTRY_MAX_LINES } from "./mal-girisi";
+import type { Dil } from "@/lib/dil";
+import { taslakDili, taslakDilIsareti, taslakMiktari } from "@/lib/dil/taslak-sayi";
+import { defterMetin } from "./defter-metin";
 
 const PREFIX = "laf:mal-girisi-taslak:";
 
@@ -78,7 +81,7 @@ export function entryDraftOf(form: {
 }
 
 /** Taslağın saklanan metni: alanlar tek tek seçilir (satıra eklenmiş tutar ya da başka alan geçmez) */
-export function entryDraftJson(d: EntryDraft): string {
+export function entryDraftJson(d: EntryDraft, dil: Dil = "tr"): string {
   return JSON.stringify({
     u: d.userId,
     s: d.branch,
@@ -90,6 +93,7 @@ export function entryDraftJson(d: EntryDraft): string {
     f: d.invoiceId,
     k: d.clientKey,
     t: d.at,
+    ...taslakDilIsareti(dil),
   });
 }
 
@@ -97,9 +101,10 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max
 
 /**
  * Taslağı okur ve doğrular. Başka kişinin, şubenin ya da iş gününün taslağı, okunamayan metin ve boş taslak null: yanlış
- * kişiye, şubeye ya da güne geri yüklenmez. Bozuk satır atılır; en çok bir kaydın satır sınırı kadar satır okunur
+ * kişiye, şubeye ya da güne geri yüklenmez. Bozuk satır atılır; en çok bir kaydın satır sınırı kadar satır okunur.
+ * `birim`: birimi seçilmemiş satırın malzemesine göre birimi (formun önerdiği)
  */
-export function parseEntryDraft(json: string | null, expect: { userId: number; branch: string; day: string }): EntryDraft | null {
+export function parseEntryDraft(json: string | null, expect: { userId: number; branch: string; day: string }, dil: Dil = "tr", birim: (ingredientId: string) => string = () => ""): EntryDraft | null {
   if (!json) return null;
   try {
     const o = JSON.parse(json) as unknown;
@@ -109,6 +114,7 @@ export function parseEntryDraft(json: string | null, expect: { userId: number; b
     const lines = (Array.isArray(r.l) ? r.l : [])
       .filter((x): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x))
       .map((x) => ({ ingredientId: typeof x.i === "string" && /^\d+$/.test(x.i) ? x.i : "", qty: str(x.q, 32), unit: str(x.b, 12) }))
+      .map((l) => ({ ...l, qty: taslakMiktari(l.qty, taslakDili(r.y), dil, l.unit || birim(l.ingredientId)) }))
       .filter(filled)
       .slice(0, STOCK_ENTRY_MAX_LINES);
     const supplier = str(r.ted, SUPPLIER_MAX);
@@ -166,6 +172,7 @@ export interface EntryDraftRestore {
 export function restoreEntryDraft(
   draft: EntryDraft,
   o: { ingredients: ReadonlyMap<string, { units: readonly { unit: string }[] }>; invoices: readonly number[]; admin: boolean; today: string },
+  dil: Dil = "tr",
 ): EntryDraftRestore | null {
   let dropped = 0;
   const lines: EntryDraftLine[] = [];
@@ -183,40 +190,44 @@ export function restoreEntryDraft(
   }
   if (!lines.length && !draft.supplier.trim() && !draft.note.trim()) return null;
   const invoiceId = o.admin && draft.invoiceId !== null && o.invoices.includes(draft.invoiceId) ? draft.invoiceId : null;
-  const date = o.admin && draft.date !== o.today && entryDayIssue(draft.date, o.today) === null ? draft.date : null;
+  const date = o.admin && draft.date !== o.today && entryDayIssue(draft.date, o.today, undefined, dil) === null ? draft.date : null;
   return { lines, dropped, supplier: draft.supplier, note: draft.note, invoiceId, date, clientKey: draft.clientKey };
 }
 
 /** Geri yüklenmeyen satırların cümlesi (sonda nokta) */
-export function droppedEntryLinesText(n: number): string {
-  return `Malzemesi artık listede olmayan ${n} satır geri yüklenmez.`;
+export function droppedEntryLinesText(n: number, dil: Dil = "tr"): string {
+  const m = defterMetin(dil);
+  return m.taslak.malzemesiArtikListedeOlmayan(n);
 }
 
 /** Bandın başlığı: geri yüklenecek dolu satır sayısıyla */
-export function entryDraftTitle(lines: number): string {
-  return lines ? `Yarım kalan mal girişi: ${lines} kalem` : "Yarım kalan mal girişi";
+export function entryDraftTitle(lines: number, dil: Dil = "tr"): string {
+  const m = defterMetin(dil);
+  return lines ? m.taslak.yarimKalanMalGirisi(lines) : m.taslak.yarimKalanMalGirisi2;
 }
 
 /** Taslağın tutmadığı tutarların cümlesi (yöneticiye; sonda nokta) */
-export const ENTRY_DRAFT_NO_AMOUNTS = "Tutarlar taslakta tutulmaz; gerekirse yeniden yazın.";
+export const entryDraftNoAmounts = (dil: Dil = "tr") => defterMetin(dil).taslak.tutarlarTaslaktaTutulmazGerekirse;
+export const ENTRY_DRAFT_NO_AMOUNTS = entryDraftNoAmounts();
 
 /**
  * Kayıt yapılmadan çıkış penceresinin metni: taslak bu cihazda duruyorsa kalır (yöneticinin yazdığı tutarlar hariç),
  * durmuyorsa (düzeltme, transfer, gizli pencere, dolu depolama) kaybolur
  */
-export function entryLeaveText(kept: boolean, amounts = false): { description: string; confirmLabel: string; tone: "danger" | "primary" } {
+export function entryLeaveText(kept: boolean, amounts = false, dil: Dil = "tr"): { description: string; confirmLabel: string; tone: "danger" | "primary" } {
+  const m = defterMetin(dil);
   return kept
     ? {
-        description: `Yazdığınız satırlar henüz kaydedilmedi. Bu cihazda kalır; bugün Mal girişi'ne dönünce geri yükleyebilirsiniz.${amounts ? ` ${ENTRY_DRAFT_NO_AMOUNTS}` : ""}`,
-        confirmLabel: "Sayfadan çık",
+        description: m.taslak.yazdiginizSatirlarHenuz(amounts ? ` ${entryDraftNoAmounts(dil)}` : ""),
+        confirmLabel: m.taslak.sayfadanCik,
         tone: "primary",
       }
-    : { description: "Yazdığınız satırlar henüz kaydedilmedi; sayfadan çıkarsanız kaybolur.", confirmLabel: "Kaydetmeden çık", tone: "danger" };
+    : { description: m.taslak.yazdiginizSatirlarHenuz2, confirmLabel: m.taslak.kaydetmedenCik, tone: "danger" };
 }
 
 /**
  * Aynı gönderim anahtarıyla ikinci gönderimin bildirimi: sunucu ilk gönderimin satırlarını tutar, yenisini yazmaz. İlk
  * gönderimden sonra eklenen ya da değiştirilen satır varsa yazılmamıştır; kullanıcı listeden bakıp eksiği yeni giriş yazar
  */
-export const REPEATED_ENTRY_TEXT =
-  "Aynı malı ikinci kez yazmamak için bu gönderim yeniden yazılmadı. İlk gönderimden sonra satır eklediyseniz ya da değiştirdiyseniz onlar kaydedilmedi: Son kayıtlar'dan bakıp eksik kalanı yeni giriş olarak yazın.";
+export const repeatedEntryText = (dil: Dil = "tr") => defterMetin(dil).taslak.ayniMaliIkinciKez;
+export const REPEATED_ENTRY_TEXT = repeatedEntryText();

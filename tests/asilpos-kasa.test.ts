@@ -6,8 +6,6 @@
 // Çalıştırma: npx tsx --test tests/asilpos-kasa.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { htmlText } from "./helpers/html-metin";
@@ -23,8 +21,9 @@ import { okcReconcile } from "../src/lib/okc-z";
 import { prefillPlan } from "../src/lib/photo-read/kasa";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 /** ₺ ve gün-ay arasındaki bölünmez boşluk düz boşluğa */
 const plain = (s: string) => s.replace(/ /g, " ");
 
@@ -369,7 +368,7 @@ test("inceleme U1/U4/U5/U6: geç rapor ve onay formu karşılaştırmayı doğru
   assert.match(form, /setAsilposCompared\(asilpos !== null\);/, "Düzenle (ve öneri) karşılaştırır");
   assert.match(form, /"Yazılan rakamlar AsilPOS'un gün sonuyla karşılaştırıldı: farklı olanlar turuncu, altında AsilPOS'taki\."/);
   assert.match(form, /Önceki yazdıklarınız AsilPOS'un gün sonuyla karşılaştırıldı, farklı olanlar turuncu/);
-  assert.match(form, /review \? "staff" : "self",/);
+  assert.match(form, /review \? "staff" : "self"/);
   assert.doesNotMatch(form, /Personelin yazdığı değişmedi; farklı olanlar turuncu/);
   const plan = (fill: number, differs: number) => ({ fill: new Array(fill).fill(null), differs: new Array(differs).fill(null), missing: [] });
   assert.equal(asilposSummary(plan(0, 0), "staff"), "Personelin yazdıkları AsilPOS'takiyle aynı.");

@@ -7,8 +7,7 @@ import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Notice } from "@/components/ui/notice";
-import { dateTR } from "@/lib/format";
-import { OPENING_ADD_LABEL } from "@/lib/stok-defteri/acilis-ekle";
+import { openingAddLabel } from "@/lib/stok-defteri/acilis-ekle";
 import {
   acceptInvoicesToStock,
   addToStockLedgerOpening,
@@ -20,12 +19,16 @@ import {
   undoZeroFill,
   zeroRemainingCounts,
 } from "@/server/actions/stok-defteri";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { eldekiMetin } from "./metin";
 
 /**
  * Sürekli stoğu başlat (yönetici; docs/STOK-DEFTERI.md): onay penceresi başlangıç sayımını, ilk günü ve geri alınamaz
  * olduğunu söyler. Ay sunucunun seçtiği tek aydır (şubenin en son tam sayımı); sunucu yeniden denetler.
  */
 export function StartLedgerButton({ branchId, month, title, description }: { branchId: string; month: string; title: string; description: ReactNode }) {
+  const m = useMetin(eldekiMetin);
   const [open, setOpen] = useState(false);
   const [pending, start] = useActionTransition();
   function confirm() {
@@ -36,19 +39,20 @@ export function StartLedgerButton({ branchId, month, title, description }: { bra
         return;
       }
       setOpen(false);
-      toast.success("Sürekli stok başladı");
+      toast.success(m.eylem.surekliStokBasladi);
     });
   }
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Sürekli stoğu başlat</Button>
-      <ConfirmDialog open={open} onClose={() => setOpen(false)} onConfirm={confirm} title={title} description={description} confirmLabel="Başlat" tone="primary" pending={pending} />
+      <Button onClick={() => setOpen(true)}>{m.eylem.surekliStoguBaslat}</Button>
+      <ConfirmDialog open={open} onClose={() => setOpen(false)} onConfirm={confirm} title={title} description={description} confirmLabel={m.eylem.baslat} tone="primary" pending={pending} />
     </>
   );
 }
 
 /** Sürekli stoğu durdur (yönetici): açık dönem kapanır, okunur kalır; yeniden başlatma yalnız daha yeni bir tam sayımla */
 export function StopLedgerButton({ branchId, branchName }: { branchId: string; branchName: string }) {
+  const m = useMetin(eldekiMetin);
   const [open, setOpen] = useState(false);
   const [pending, start] = useActionTransition();
   function confirm() {
@@ -59,21 +63,21 @@ export function StopLedgerButton({ branchId, branchName }: { branchId: string; b
         return;
       }
       setOpen(false);
-      toast.success("Sürekli stok durduruldu");
+      toast.success(m.eylem.surekliStokDurduruldu);
     });
   }
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        Durdur
+        {m.eylem.durdur}
       </Button>
       <ConfirmDialog
         open={open}
         onClose={() => setOpen(false)}
         onConfirm={confirm}
-        title={`${branchName}: sürekli stok durdurulsun mu?`}
-        description="Dönem kapanır ve okunur kalır; hiçbir kayıt silinmez, Stok sayımı ve Gelir-gider değişmez. Yeniden başlatmak için daha yeni bir tam sayım gerekir."
-        confirmLabel="Durdur"
+        title={m.eylem.surekliStokDurdurulsunMu(branchName)}
+        description={m.eylem.donemKapanirVeOkunur}
+        confirmLabel={m.eylem.durdur}
         pending={pending}
       />
     </>
@@ -85,6 +89,7 @@ export function StopLedgerButton({ branchId, branchName }: { branchId: string; b
  * sıfırlanacağını, neden gerektiğini (boş "sayılmadı"dır, tam sayım olmadan sürekli stok başlamaz) ve geri alınabileceğini söyler.
  */
 export function ZeroRemainingButton({ branchId, month, monthName, missing, names }: { branchId: string; month: string; monthName: string; missing: number; names: string[] }) {
+  const m = useMetin(eldekiMetin);
   const [open, setOpen] = useState(false);
   const [pending, start] = useActionTransition();
   function confirm() {
@@ -95,24 +100,22 @@ export function ZeroRemainingButton({ branchId, month, monthName, missing, names
         return;
       }
       setOpen(false);
-      toast.success(`${res.data.count} kalem 0 sayıldı`, { description: "Yanlışsa Eldeki stok'tan boşa döndürebilirsiniz." });
+      toast.success(m.eylem.kalem0Sayildi(res.data.count), { description: m.eylem.yanlissaEldekiStokBosa });
     });
   }
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        Kalan kalemleri 0 say
+        {m.eylem.kalanKalemleri0Say}
       </Button>
       <ConfirmDialog
         open={open}
         onClose={() => setOpen(false)}
         onConfirm={confirm}
-        title={`${monthName} sayımında kalan ${missing} kalem 0 sayılsın mı?`}
+        title={m.eylem.sayimindaKalanKalem0(monthName, missing)}
         description={
           <>
-            Boş kalan kalemlere 0 yazılır{names.length ? ` (${names.join(", ")}${missing > names.length ? " ve diğerleri" : ""})` : ""}. Boş “sayılmadı” demektir ve sürekli stok tam sayım olmadan başlamaz;
-            0 ise o kalem stokta yok sayılır, satışta eksiye düşebilir. Gerçekten bitmemiş kalem varsa önce onu sayın. Yazılan sıfırlar sürekli stok başlamadan
-            boşa döndürülebilir.
+            {m.eylem.bosKalanKalemlere0(names.length ? ` (${names.join(", ")}${missing > names.length ? m.eylem.veDigerleri : ""})` : "")}
           </>
         }
         confirmLabel="0 say"
@@ -124,6 +127,7 @@ export function ZeroRemainingButton({ branchId, month, monthName, missing, names
 
 /** "Kalan kalemleri 0 say"ı geri al (yönetici): sıfırlananlar boşa döner; sonradan düzeltilen satıra dokunulmaz */
 export function UndoZeroFillButton({ branchId, fillId }: { branchId: string; fillId: number }) {
+  const m = useMetin(eldekiMetin);
   const [open, setOpen] = useState(false);
   const [pending, start] = useActionTransition();
   function confirm() {
@@ -134,21 +138,21 @@ export function UndoZeroFillButton({ branchId, fillId }: { branchId: string; fil
         return;
       }
       setOpen(false);
-      toast.success(`${res.data.removed} kalem boşa döndürüldü`);
+      toast.success(m.eylem.kalemBosaDonduruldu(res.data.removed));
     });
   }
   return (
     <>
       <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        Boşa döndür
+        {m.eylem.bosaDondur}
       </Button>
       <ConfirmDialog
         open={open}
         onClose={() => setOpen(false)}
         onConfirm={confirm}
-        title="Sıfırlanan kalemler boşa dönsün mü?"
-        description="“Kalan kalemleri 0 say” ile yazılan 0'lar silinir, o kalemler yeniden “sayılmadı” olur. Sonradan sayılıp düzeltilmiş kaleme dokunulmaz."
-        confirmLabel="Boşa döndür"
+        title={m.eylem.sifirlananKalemlerBosaDonsun}
+        description={m.eylem.kalanKalemleri0Say2}
+        confirmLabel={m.eylem.bosaDondur}
         pending={pending}
       />
     </>
@@ -157,6 +161,7 @@ export function UndoZeroFillButton({ branchId, fillId }: { branchId: string; fil
 
 /** Bekleyen faturayı stoğa ekle (yönetici): satır satır (`invoiceId`) ya da toplu (`null`: bekleyenlerin hepsi) */
 export function AcceptInvoiceButton({ branchId, invoiceId, count }: { branchId: string; invoiceId: number | null; count?: number }) {
+  const m = useMetin(eldekiMetin);
   const [pending, start] = useActionTransition();
   function accept() {
     start(async () => {
@@ -165,18 +170,19 @@ export function AcceptInvoiceButton({ branchId, invoiceId, count }: { branchId: 
         toast.error(res.error);
         return;
       }
-      toast.success(res.data.added === 1 ? "Fatura stoğa eklendi" : `${res.data.added} fatura stoğa eklendi`);
+      toast.success(res.data.added === 1 ? m.eylem.faturaStogaEklendi : m.eylem.faturaStogaEklendi2(res.data.added));
     });
   }
   return (
     <Button variant="secondary" size="sm" onClick={accept} disabled={pending}>
-      {invoiceId === null ? `Hepsini stoğa ekle${count ? ` (${count})` : ""}` : "Stoğa ekle"}
+      {invoiceId === null ? m.eylem.hepsiniStogaEkle(count ? ` (${count})` : "") : m.eylem.stogaEkle}
     </Button>
   );
 }
 
 /** "Faturaları şimdi çek" (yönetici): şubenin Paraşüt hesabını bekletmeden eşitler; günlük otomatik çekim sürer */
 export function PullInvoicesButton({ branchId }: { branchId: string }) {
+  const m = useMetin(eldekiMetin);
   const [pending, start] = useActionTransition();
   function pull() {
     start(async () => {
@@ -185,12 +191,12 @@ export function PullInvoicesButton({ branchId }: { branchId: string }) {
         toast.error(res.error);
         return;
       }
-      toast.success("Faturalar çekildi", { description: res.data.summary });
+      toast.success(m.eylem.faturalarCekildi, { description: m.eylem.cekimOzeti(res.data.summary, res.data.partial) || undefined });
     });
   }
   return (
-    <Button variant="secondary" onClick={pull} disabled={pending} title="Faturaları günlük otomatik çekimi beklemeden şimdi alır. Arka arkaya en az 2 dakika arayla.">
-      {pending ? "Çekiliyor…" : "Faturaları şimdi çek"}
+    <Button variant="secondary" onClick={pull} disabled={pending} title={m.eylem.faturalariGunlukOtomatikCekimi}>
+      {pending ? m.eylem.cekiliyor : m.eylem.faturalariSimdiCek}
     </Button>
   );
 }
@@ -222,6 +228,8 @@ export function SealLedgerButton({
   title: string;
   lines: string[];
 }) {
+  const m = useMetin(eldekiMetin);
+  const { tarih: dateTR } = ortakBicim(useDil());
   const [open, setOpen] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, start] = useActionTransition();
@@ -239,7 +247,7 @@ export function SealLedgerButton({
           return;
         }
         setOpen(false);
-        toast.success(`${branchName}: stok dönemi mühürlendi`, { description: `${dateTR(res.data.endsOn)} tarihine kadar kapandı; yeni dönem açıldı.` });
+        toast.success(m.eylem.stokDonemiMuhurlendi(branchName), { description: m.eylem.tarihineKadarKapandiYeni(dateTR(res.data.endsOn)) });
       } finally {
         sending.current = false;
       }
@@ -256,7 +264,7 @@ export function SealLedgerButton({
         disabled={issue !== null || !closingMonth}
         title={issue ?? undefined}
       >
-        Dönemi mühürle
+        {m.eylem.donemiMuhurle}
       </Button>
       <ConfirmDialog
         open={open}
@@ -268,10 +276,10 @@ export function SealLedgerButton({
             {lines.map((l) => (
               <p key={l}>{l}</p>
             ))}
-            {failure ? <Notice tone="warn" size="sm" title="Dönem mühürlenmedi" text={failure} live="polite" /> : null}
+            {failure ? <Notice tone="warn" size="sm" title={m.eylem.donemMuhurlenmedi} text={failure} live="polite" /> : null}
           </div>
         }
-        confirmLabel="Mühürle"
+        confirmLabel={m.eylem.muhurle}
         pending={pending}
       />
     </>
@@ -300,6 +308,7 @@ export function ResealLedgerButton({
   title: string;
   lines: string[];
 }) {
+  const m = useMetin(eldekiMetin);
   const [open, setOpen] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, start] = useActionTransition();
@@ -317,7 +326,7 @@ export function ResealLedgerButton({
           return;
         }
         setOpen(false);
-        toast.success(`${branchName}: stok dönemi yeniden mühürlendi`, { description: res.data.text });
+        toast.success(m.eylem.stokDonemiYenidenMuhurlendi(branchName), { description: res.data.text });
       } finally {
         sending.current = false;
       }
@@ -334,7 +343,7 @@ export function ResealLedgerButton({
         disabled={issue !== null}
         title={issue ?? undefined}
       >
-        Yeniden mühürle
+        {m.eylem.yenidenMuhurle}
       </Button>
       <ConfirmDialog
         open={open}
@@ -346,10 +355,10 @@ export function ResealLedgerButton({
             {lines.map((l) => (
               <p key={l}>{l}</p>
             ))}
-            {failure ? <Notice tone="warn" size="sm" title="Dönem yeniden mühürlenmedi" text={failure} live="polite" /> : null}
+            {failure ? <Notice tone="warn" size="sm" title={m.eylem.donemYenidenMuhurlenmedi} text={failure} live="polite" /> : null}
           </div>
         }
-        confirmLabel="Yeniden mühürle"
+        confirmLabel={m.eylem.yenidenMuhurle}
         pending={pending}
       />
     </>
@@ -363,6 +372,8 @@ export function ResealLedgerButton({
  * pencerenin gösterdiği eklemenin anahtarını gönderir, sunucu farklı bulursa yazmaz. Yazılmazsa neden pencerede kalır
  */
 export function AddOpeningButton({ branchId, branchName, periodId, addKey, title, lines }: { branchId: string; branchName: string; periodId: number; addKey: string; title: string; lines: string[] }) {
+  const dil = useDil();
+  const m = useMetin(eldekiMetin);
   const [open, setOpen] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, start] = useActionTransition();
@@ -380,7 +391,7 @@ export function AddOpeningButton({ branchId, branchName, periodId, addKey, title
           return;
         }
         setOpen(false);
-        toast.success(`${branchName}: kalemler açılışa eklendi`, { description: res.data.text });
+        toast.success(m.eylem.kalemlerAcilisaEklendi(branchName), { description: res.data.text });
       } finally {
         sending.current = false;
       }
@@ -396,7 +407,7 @@ export function AddOpeningButton({ branchId, branchName, periodId, addKey, title
           setOpen(true);
         }}
       >
-        {OPENING_ADD_LABEL}
+        {openingAddLabel(dil)}
       </Button>
       <ConfirmDialog
         open={open}
@@ -408,10 +419,10 @@ export function AddOpeningButton({ branchId, branchName, periodId, addKey, title
             {lines.map((l) => (
               <p key={l}>{l}</p>
             ))}
-            {failure ? <Notice tone="warn" size="sm" title="Açılışa eklenmedi" text={failure} live="polite" /> : null}
+            {failure ? <Notice tone="warn" size="sm" title={m.eylem.acilisaEklenmedi} text={failure} live="polite" /> : null}
           </div>
         }
-        confirmLabel={OPENING_ADD_LABEL}
+        confirmLabel={openingAddLabel(dil)}
         pending={pending}
       />
     </>

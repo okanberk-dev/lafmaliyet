@@ -5,13 +5,16 @@ import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 
+import type { Dil } from "@/lib/dil";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { BRANCH_ID_MAX, DEFAULT_BRANCH_ID, namedTill, tillBranches, zFormBranch } from "@/lib/branches";
 import { businessDate, carryCheck, changesText, diffText, parseEmails, staffCanReport, waPhone, type CashReportFields } from "@/lib/cash-report";
 import type { Role } from "@/lib/constants";
 import { epostaMarkasiOf, markaliGonderen } from "@/lib/eposta-marka";
 import { adresReddi, allDroppedSentence, droppedListText, recipientRefusal } from "@/lib/notify-recipients";
 import { longDateTR } from "@/lib/reminders";
-import { emailErrorFor } from "@/lib/staff-errors";
+import { emailErrorFor, epostaNedeni } from "@/lib/staff-errors";
 import { adminActor, asActor, cashAudience, opsLevel } from "@/lib/roles";
 import { bolumTipteAcik } from "@/lib/sube-tipi";
 import { requireAdmin, requireCan, requireUser } from "@/server/auth/dal";
@@ -29,6 +32,7 @@ import { renderCashReport } from "@/server/notify/cash-report-template";
 import { blockedAccounts, sendableRecipients } from "@/server/notify/recipients";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
+import { istekDili } from "@/server/dil";
 import { subeninParasi } from "@/server/para";
 import { attachAsilposDayPhotoCore, refreshDayPhotoCheck, setAsilposBankPosCore } from "@/server/asilpos/foto";
 import { sendPhotoEmail } from "@/server/asilpos/gun-sonu";
@@ -48,7 +52,7 @@ import { assertMonthOpen } from "@/server/closed-period";
  * görür ("E-posta gitmedi; yöneticiye haber verin…"); yönetici olduğu gibi. Kayıtlı raporun satırı da aynı kuralla
  * (toCashDTO).
  */
-const outcomeFor = (role: Role, e: CashEmailOutcome): CashEmailOutcome => ({ ...e, error: emailErrorFor(role, e.error) });
+const outcomeFor = (role: Role, e: CashEmailOutcome, dil: Dil): CashEmailOutcome => ({ ...e, error: emailErrorFor(role, e.error, dil) });
 
 const submitSchema = reportSchema.extend({
   /** Formun gösterdiği kasa (docs/SUBE.md › Yazarken hangi şube); göndermeyen eski sekmede seçili kasa */
@@ -83,7 +87,7 @@ export async function submitCashReport(input: z.input<typeof submitSchema>) {
     await logActivity(
       me,
       saved.revision > 1 ? "Kasa raporu güncellendi" : "Kasa raporu",
-      `${longDateTR(data.date)}: ${diffText(cashDiff, para)}${changes.length ? ` · ${changesText(changes)}` : ""}`,
+      `${longDateTR(data.date, "tr")}: ${diffText(cashDiff, para, "tr")}${changes.length ? ` · ${changesText(changes, "tr")}` : ""}`,
       { branchId: saved.branchId },
     );
     refresh();
@@ -104,7 +108,7 @@ export async function submitCashReport(input: z.input<typeof submitSchema>) {
       id: saved.id,
       revision: saved.revision,
       cashDiff,
-      email: outcomeFor(me.role, email),
+      email: outcomeFor(me.role, email, await istekDili()),
       whatsapp,
       next: integrity.next ?? null,
       // Bu düzeltmeyle mi bozuldu: sonraki raporun açılışı önceki sürümün devriyle tutuyordu
@@ -149,13 +153,13 @@ export async function resendCashReportEmail(id: number) {
   return attempt(async () => {
     const me = await requireCan("kayit.yaz", "sube");
     const [row] = await getDb().select().from(s.cashReports).where(eq(s.cashReports.id, z.number().int().positive().parse(id))).limit(1);
-    if (!row) throw new UserError("Rapor bulunamadı");
+    if (!row) throw new UserError(dilli(kasaHata, (m) => m.raporBulunamadi));
     const otherBranch = await staffBranchRefusal(me, row.branchId);
     if (otherBranch) throw new UserError(otherBranch);
-    if (opsLevel(me.role) !== "admin" && (row.submittedBy !== me.id || !staffCanReport(row.date))) throw new UserError("Bu raporu yalnız yönetici yeniden gönderebilir");
+    if (opsLevel(me.role) !== "admin" && (row.submittedBy !== me.id || !staffCanReport(row.date))) throw new UserError(dilli(kasaHata, (m) => m.buRaporuYalnizYoneticiYeniden));
     const email = await emailReport(row.id);
     refresh();
-    return outcomeFor(me.role, email);
+    return outcomeFor(me.role, email, await istekDili());
   });
 }
 
@@ -183,7 +187,7 @@ export async function deleteCashReport(id: number) {
     await logActivity(
       me,
       "Kasa raporu silindi",
-      [longDateTR(row.date), till, `Z ${money(row.zTotal)}`, `sayılan ${money(row.countedCash)}`, diffText(row.cashDiff, para), row.countedByName ?? row.by, photos ? `${photos} fotoğraf` : null]
+      [longDateTR(row.date, "tr"), till, `Z ${money(row.zTotal)}`, `sayılan ${money(row.countedCash)}`, diffText(row.cashDiff, para, "tr"), row.countedByName ?? row.by, photos ? `${photos} fotoğraf` : null]
         .filter(Boolean)
         .join(" · "),
       { branchId: row.branchId },
@@ -287,25 +291,25 @@ export async function updateCashSettings(input: z.input<typeof settingsSchema>) 
     kapsamKaydiKapisi(branchId ?? DEFAULT_BRANCH_ID, me);
     const report = data.recipients !== undefined;
     const { valid, invalid } = parseEmails(data.recipients ?? "");
-    if (invalid.length) throw new UserError(`Geçersiz e-posta: ${invalid.slice(0, 3).join(", ")}`);
-    if (valid.length > 10) throw new UserError("En çok 10 adres girilebilir");
+    if (invalid.length) throw new UserError(dilli(kasaHata, (m) => m.gecersizEPosta(invalid.slice(0, 3).join(", "))));
+    if (valid.length > 10) throw new UserError(dilli(kasaHata, (m) => m.enCok10AdresGirilebilir));
     const emailEnabled = data.emailEnabled ?? true;
-    if (report && emailEnabled && !valid.length) throw new UserError("E-posta açıkken en az bir adres girin");
+    if (report && emailEnabled && !valid.length) throw new UserError(dilli(kasaHata, (m) => m.ePostaAcikkenEnAz));
     // Kasa e-postasında karaoke ön ödemesi var: personel hesabının adresi alıcı olamaz; pasif hesaba e-posta gitmez (E-53).
     // Gönderim aynı kuralla süzer (kayıttan sonra personele indirilen ya da pasif yapılan hesap da düşer)
     const blocked = await blockedAccounts(getDb(), valid, { subeler: [branchId ?? DEFAULT_BRANCH_ID] });
     const first = valid.find((e) => blocked.has(e));
-    if (first) throw new UserError(kapsamliKisiOf(me) ? adresReddi(first) : recipientRefusal("cash", { email: first, reason: blocked.get(first)! }));
+    if (first) throw new UserError(ikiDilde((dil) => (kapsamliKisiOf(me) ? adresReddi(first, dil) : recipientRefusal("cash", { email: first, reason: blocked.get(first)! }, dil))));
     const whatsapp = data.whatsapp?.trim() ? waPhone(data.whatsapp) : null;
-    if (data.whatsapp?.trim() && !whatsapp) throw new UserError("WhatsApp numarası geçersiz (ör. 0532 123 45 67)");
+    if (data.whatsapp?.trim() && !whatsapp) throw new UserError(dilli(kasaHata, (m) => m.whatsappNumarasiGecersizOr0532));
     // Çalışan listesi (AsilPOS gün sonunun kısa e-postası): personel hesabı olabilir, rapor ayrıntısı ve karaoke ödemesi gitmez
     const staffGiven = data.staffRecipients !== undefined;
-    if (!report && !staffGiven) throw new UserError("Kaydedilecek bir şey yok");
+    if (!report && !staffGiven) throw new UserError(dilli(kasaHata, (m) => m.kaydedilecekBirSeyYok));
     const staff = parseEmails(data.staffRecipients ?? "");
-    if (staff.invalid.length) throw new UserError(`Geçersiz çalışan e-postası: ${staff.invalid.slice(0, 3).join(", ")}`);
-    if (staff.valid.length > 20) throw new UserError("Çalışan listesine en çok 20 adres girilebilir");
+    if (staff.invalid.length) throw new UserError(dilli(kasaHata, (m) => m.gecersizCalisanEPostasi(staff.invalid.slice(0, 3).join(", "))));
+    if (staff.valid.length > 20) throw new UserError(dilli(kasaHata, (m) => m.calisanListesineEnCok20));
     // Çalışan listesi şubenin AsilPOS kasasınındır (çok şube): şubesiz (eski sekme) kayıt hangi kasanın olduğunu bilemez
-    if (staffGiven && !branchId) throw new UserError("Çalışan listesinin şubesi bilinmiyor; sayfayı yenileyip yeniden kaydedin");
+    if (staffGiven && !branchId) throw new UserError(dilli(kasaHata, (m) => m.calisanListesininSubesiBilinmiyorSayfayi));
     const branches = await listBranches();
     // Birden çok kasa açıkken işlem geçmişinde ayarın şubesi
     const branchName = branchId && tillBranches(branches).length > 1 ? (namedTill(branches, branchId)?.name ?? branchId) : null;
@@ -320,8 +324,8 @@ export async function updateCashSettings(input: z.input<typeof settingsSchema>) 
         branchId,
         { tx, by: me.name },
       );
-      const what = report ? valid.join(", ") || "e-posta kapalı" : `çalışanlar: ${staff.valid.join(", ") || "yok"}`;
-      await logSetting(tx, me, "Kasa raporu alıcıları", branchName ? `${branchName} · ${what}` : what, branchId ?? null);
+      const what = report ? valid.join(", ") || "e-posta kapalı" : `çalışanlar: ${staff.valid.join(", ") || "yok"}`; // dil-sabit: işlem geçmişi
+      await logSetting(tx, me, "Kasa raporu alıcıları", branchName ? `${branchName} · ${what}` : what, branchId ?? null); // dil-sabit: işlem geçmişi
     });
     refresh();
     // Şubesiz (eski sekme) kayıtta alıcılar varsayılan şubenin (çalışan listesi şubesiz yazılmaz)
@@ -338,13 +342,13 @@ export async function sendCashTestEmail(branchId?: string | null) {
     const till = zFormBranch.parse(branchId) || DEFAULT_BRANCH_ID;
     kapsamKaydiKapisi(till, me);
     const branches = await listBranches();
-    if (!tillBranches(branches).some((b) => b.id === till)) throw new UserError("Şube bulunamadı; sayfayı yenileyin");
+    if (!tillBranches(branches).some((b) => b.id === till)) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadiSayfayiYenileyin));
     const settings = await loadCashSettings(till);
-    if (!settings.recipients.length) throw new UserError("Önce bir adres girin");
+    if (!settings.recipients.length) throw new UserError(dilli(kasaHata, (m) => m.onceBirAdresGirin));
     // Personel hesabının ya da pasif hesabın adresi (ayar kaydedildikten sonra değişen) deneme e-postasını da almaz
     const { to: recipients, dropped } = await sendableRecipients(getDb(), settings.recipients, { subeler: [till] });
-    if (!recipients.length) throw new UserError(`${allDroppedSentence("Alıcıların", dropped)} Yöneticinin adresini girin.`);
-    if (!isEmailConfigured()) throw new UserError("E-posta kurulmamış: Vercel'de RESEND_API_KEY tanımlı değil");
+    if (!recipients.length) throw new UserError(ikiDilde((dil) => kasaHata(dil).yoneticininAdresiniGirin(allDroppedSentence("Alıcıların", dropped, dil)))); // dil-sabit: öznenin kodu (allDroppedSentence çevirir)
+    if (!isEmailConfigured()) throw new UserError(dilli(kasaHata, (m) => m.ePostaKurulmamisVerceldeResend));
     const [last] = await withBranchScope(till, () => cashReportsBetween("2000-01-01", businessDate()));
     const sample: CashReportFields = last ?? {
       date: businessDate(),
@@ -359,13 +363,13 @@ export async function sendCashTestEmail(branchId?: string | null) {
       openingCash: 500,
       cashIn: 0,
       cashOut: 100,
-      cashOutNote: "süt",
+      cashOutNote: "süt", // dil-sabit: örnek raporun verisi (e-posta Türkçe)
       countedCash: 2_880,
       handedOver: 2_400,
       bankPos: 7_000,
       offRevenue: null,
       discounts: null,
-      note: "Örnek rapor",
+      note: "Örnek rapor", // dil-sabit: örnek raporun verisi (e-posta Türkçe)
       // Banka POS Z (yazarkasa) bölümü de görünsün (docs/planlar/okc-z.md §8): tek oranlı gün, kart ModPOS'la aynı
       okcZNo: "0001",
       okcReceipts: 42,
@@ -381,11 +385,11 @@ export async function sendCashTestEmail(branchId?: string | null) {
     const branch = last ? namedTill(branches, last.branchId) : null;
     // Kartın şubesinin para birimiyle (Kenya'da KES; örnek raporun rakamları da o birimde okunur)
     const marka = epostaMarkasiOf(branches, till);
-    const msg = renderCashReport(sample, { by: last?.submittedByName ?? "Örnek", revision: 1, submittedAt: new Date(), para: subeninParasi(branches, till), branch, marka });
+    const msg = renderCashReport(sample, { by: last?.submittedByName ?? "Örnek", revision: 1, submittedAt: new Date(), para: subeninParasi(branches, till), branch, marka }); // dil-sabit: örnek raporun verisi (e-posta Türkçe)
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: recipients, ...msg, subject: `[Deneme] ${msg.subject}` });
-    if (!res.ok) throw new UserError(res.error);
-    return { to: recipients.length, skipped: dropped.length ? droppedListText(dropped) : null };
+    if (!res.ok) throw new UserError(ikiDilde((dil) => epostaNedeni(res.error, dil)));
+    return { to: recipients.length, skipped: dropped.length ? droppedListText(dropped, await istekDili()) : null };
   });
 }
 
@@ -399,16 +403,16 @@ export async function cashReportWhatsapp(date: string, branchId?: string | null)
     const me = await requireUser("sube");
     const d = zDate.parse(date);
     // Salt okunur: rakam gören rol (yönetici, müdür şubesinin) her günü, personel düzenleyebildiği günü
-    if (cashAudience(me.role) !== "admin" && !staffCanReport(d)) throw new UserError("Bu raporu yalnız yönetici görebilir");
+    if (cashAudience(me.role) !== "admin" && !staffCanReport(d)) throw new UserError(dilli(kasaHata, (m) => m.buRaporuYalnizYoneticiGorebilir));
     const till = await formTillBranch(zFormBranch.parse(branchId));
     // WhatsApp metni Türkçe kasa metnidir, yalnız Türkiye şubesinde (KP-10; tutarlar Türk lirasıyla)
     const own = (await listBranches()).find((b) => b.id === till);
-    if (own && !bolumTipteAcik("kasaWhatsapp", own)) throw new UserError("Bu şubenin kasa raporunda WhatsApp metni yok");
+    if (own && !bolumTipteAcik("kasaWhatsapp", own)) throw new UserError(dilli(kasaHata, (m) => m.buSubeninKasaRaporundaWhatsapp));
     // Kör kasa (bulgu 0; sahibin isteği, 28 Kasım 2026): personel AsilPOS gününün metnini sayımsız alır (Kasa sayfasındaki
     // gibi): açılış, sayılan, teslim, olması gereken, fark ve devir yok; açılış ↔ devir ve "Değişen" yok, yalnız sayan
     const blind = cashAudience(me.role) !== "admin" && (await isAsilposTillDay(getDb(), d, till));
     const r = await getCashReport(d, "staff", till);
-    if (!r) throw new UserError("Bu günün raporu yok");
+    if (!r) throw new UserError(dilli(kasaHata, (m) => m.buGununRaporuYok));
     return cashWhatsapp(r, me, { blind });
   });
 }

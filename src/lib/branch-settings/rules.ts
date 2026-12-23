@@ -5,9 +5,11 @@
  */
 
 import { DEFAULT_BRANCH_ID, type BranchRow } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
 import { ayarKartiTipteAcik, type SubeTipi, type TipliAyarKarti, varsayilanSubeyeOrtukBaglanir } from "@/lib/sube-tipi";
 
 import type { BranchSettingGroup } from "./groups";
+import { ayarGrubuAdi, subeAyariMetin } from "./metin";
 
 /** Bir grubun bir şubedeki satırı (yalnız bağ bilgisi) */
 export interface SettingLink {
@@ -35,9 +37,9 @@ export type SettingBranch = string | ({ id: string } & Pick<SubeTipi, "country" 
  * Türkiye şubesi de Kenya mağazasının "hesabına" bağlanmaz. Yalnız yeni bağ reddedilir: kayıtlı bağ okunur (settingSource),
  * ayrılabilir (unlink), silinmez. Kafe Türkiye şubeleri (Tuzla, Marina) iki uçta da tipte: seçimleri bugünkü gibi
  */
-export const TIPLI_GRUPLAR: ReadonlyMap<string, { kart: TipliAyarKarti; ad: string; nerede: string }> = new Map([
-  ["parasut", { kart: "parasut", ad: "Paraşüt", nerede: "Türkiye'deki şubelerde" }],
-  ["komisyon", { kart: "komisyon", ad: "komisyon ve yemek kartı", nerede: "Türkiye'deki kafelerde" }],
+export const TIPLI_GRUPLAR: ReadonlyMap<string, { kart: TipliAyarKarti; ret: "parasutYok" | "komisyonYok" }> = new Map([
+  ["parasut", { kart: "parasut", ret: "parasutYok" }],
+  ["komisyon", { kart: "komisyon", ret: "komisyonYok" }],
 ]);
 
 /** Grup bu şubenin tipinde kullanılıyor mu (tipe bağlı olmayan grupta, kimliksiz grupta ve kütükte olmayan şubede evet) */
@@ -47,9 +49,8 @@ function grupTipteAcik(group: { id?: string }, branch: Branch | undefined): bool
 }
 
 /** Tipe bağlı grubun "kullanılmıyor" reddi: "Nairobi şubesinde Paraşüt kullanılmıyor (Türkiye'deki şubelerde)" */
-function grupTipteKapaliMetni(group: { id?: string }, branch: Branch): string {
-  const t = TIPLI_GRUPLAR.get(group.id ?? "");
-  return t ? `${branch.name} şubesinde ${t.ad} kullanılmıyor (${t.nerede})` : `${branch.name} şubesinde bu ayar kullanılmıyor`;
+function grupTipteKapaliMetni(group: { id?: string }, branch: Branch, dil: Dil): string {
+  return subeAyariMetin(dil).bagRet[TIPLI_GRUPLAR.get(group.id ?? "")!.ret](branch.name);
 }
 
 /**
@@ -110,19 +111,21 @@ export function settingLinkError(
   rows: readonly SettingLink[],
   branches: readonly Branch[],
   defaultBranchId = DEFAULT_BRANCH_ID,
+  dil: Dil = "tr",
 ): string | null {
+  const soz = subeAyariMetin(dil).bagRet;
   const name = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
-  if (!group.linkable) return `${group.label} şube başına tutulur; başka şubeyle aynı seçilemez`;
-  if (target === branchId) return "Şube kendisiyle aynı seçilemez";
-  if (branchId === defaultBranchId) return `${name(branchId)} öbür şubelerin bağlandığı ana ayardır; başka şubeye bağlanamaz`;
+  if (!group.linkable) return soz.bagsizGrup(ayarGrubuAdi(group, dil));
+  if (target === branchId) return soz.kendisi;
+  if (branchId === defaultBranchId) return soz.anaAyar(name(branchId));
   const t = branches.find((b) => b.id === target);
-  if (!isTill(t)) return "Bağlanacak şube açık bir şube olmalı";
+  if (!isTill(t)) return soz.acikDegil;
   const self = branches.find((b) => b.id === branchId);
-  if (self && !grupTipteAcik(group, self)) return grupTipteKapaliMetni(group, self);
-  if (!grupTipteAcik(group, t)) return grupTipteKapaliMetni(group, t);
-  if (settingMode(group, t, rows, defaultBranchId).kind !== "own") return `${t.name} de başka şubenin ayarını kullanıyor; doğrudan o şubeyi seçin`;
+  if (self && !grupTipteAcik(group, self)) return grupTipteKapaliMetni(group, self, dil);
+  if (!grupTipteAcik(group, t)) return grupTipteKapaliMetni(group, t, dil);
+  if (settingMode(group, t, rows, defaultBranchId).kind !== "own") return soz.hedefBagli(t.name);
   const deps = settingDependents(group, branchId, rows, branches, defaultBranchId);
-  if (deps.length) return `${deps.map((d) => d.name).join(", ")} bu şubenin ayarını kullanıyor; önce onu ayırın`;
+  if (deps.length) return soz.bagliVar(deps.map((d) => d.name).join(", "));
   return null;
 }
 

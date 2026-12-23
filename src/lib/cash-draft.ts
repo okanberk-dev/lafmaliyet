@@ -1,5 +1,8 @@
 import { LATE_REPORT_DAYS } from "./cash-report";
 import { addDays } from "./reminders";
+import type { Dil } from "./dil";
+import { taslakDili, taslakDilIsareti, taslakSayisi } from "./dil/taslak-sayi";
+import { kasaAyMetin } from "./kasa-ay-metin";
 
 /**
  * Kasa raporu formunun bu cihazdaki taslağı (denetim 25 Kasım 2026, bulgu 87; docs/KASA-RAPORU.md › Ekranın düzeni ›
@@ -41,18 +44,28 @@ export interface CashDraft {
   at: string;
 }
 
-export function cashDraftJson(d: CashDraft): string {
-  return JSON.stringify({ v: d.values, c: d.counter, p: d.photos, r: d.revision, s: d.branch, d: d.date, by: d.by, t: d.at });
+export function cashDraftJson(d: CashDraft, dil: Dil = "tr"): string {
+  return JSON.stringify({ v: d.values, c: d.counter, p: d.photos, r: d.revision, s: d.branch, d: d.date, by: d.by, t: d.at, ...taslakDilIsareti(dil) });
 }
+
+/** Sayı olmayan ya da ayırıcısız tam sayı olan kutular: dil değişince de yazıldığı gibi kalır */
+const TEXT_FIELDS = new Set(["zNo", "receipts", "okcZNo", "okcReceipts", "note", "cashOutNote"]);
+
+/** Formun bir kutusundaki yazım başka dilde: tutar yazıldığı dilde okunup yeni dilde yazılır, öbür kutular aynı kalır */
+export const kasaYaziminiCevir = (key: string, raw: string, yazildigi: Dil, dil: Dil): string => (TEXT_FIELDS.has(key) ? raw : taslakSayisi(raw, yazildigi, dil));
+
+/** Formun bütün kutuları (dil form açıkken değişince; docs/DIL.md › Sayılar) */
+export const kasaKutulariniCevir = <T extends Record<string, string>>(values: T, yazildigi: Dil, dil: Dil): T =>
+  Object.fromEntries(Object.entries(values).map(([k, v]) => [k, kasaYaziminiCevir(k, v, yazildigi, dil)])) as T;
 
 const PHOTO_KINDS = new Set(["kasa-z", "kasa-pos", "kasa-okc"]);
 
 /**
  * Taslağı okur. Başka şubenin, başka günün ya da başka sürümün taslağı (arada rapor gönderildi ya da düzeltildi) ve
  * okunamayan metin null: yanlış kasaya ya da eski rakamın üstüne geri yüklenmez. `keys`: formun bildiği alanlar (bilinmeyen
- * alan atılır)
+ * alan atılır), `dil`: formun dili (tutarlar yazıldığı dilde okunup bu dilde yazılır)
  */
-export function parseCashDraft(json: string | null, expect: { branch: string; date: string; revision: number; keys: readonly string[] }): CashDraft | null {
+export function parseCashDraft(json: string | null, expect: { branch: string; date: string; revision: number; keys: readonly string[] }, dil: Dil = "tr"): CashDraft | null {
   if (!json) return null;
   try {
     const o = JSON.parse(json) as Record<string, unknown>;
@@ -60,7 +73,11 @@ export function parseCashDraft(json: string | null, expect: { branch: string; da
     if (o.s !== expect.branch || o.d !== expect.date || o.r !== expect.revision) return null;
     const known = new Set(expect.keys);
     const raw = o.v && typeof o.v === "object" ? (o.v as Record<string, unknown>) : {};
-    const values = Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => known.has(e[0]) && typeof e[1] === "string"));
+    const values = Object.fromEntries(
+      Object.entries(raw)
+        .filter((e): e is [string, string] => known.has(e[0]) && typeof e[1] === "string")
+        .map(([k, v]) => [k, kasaYaziminiCevir(k, v, taslakDili(o.y), dil)]),
+    );
     const photos = Array.isArray(o.p)
       ? o.p.filter(
           (p): p is CashDraftPhoto =>
@@ -126,16 +143,18 @@ export function restorableDraftPhotos(photos: readonly CashDraftPhoto[], o: { ad
 }
 
 /** Taslağın geri yüklenmeyen fotoğraflarının cümlesi (sonda nokta) */
-export function droppedPhotosText(n: number): string {
-  return `Başkasının yüklediği ${n} fotoğraf geri yüklenmez; yeniden çekin.`;
+export function droppedPhotosText(n: number, dil: Dil = "tr"): string {
+  const m = kasaAyMetin(dil);
+  return m.cashDraft.baskasininYukledigiFotografGeri(n);
 }
 
 /**
  * Gönderilmemiş rapordan çıkış penceresinin metni, hedefe göre (inceleme, 25 Kasım 2026): başka güne ya da şubeye
  * geçilince taslak silinir (yıkıcı, kırmızı), başka sayfaya gidilince bu cihazda kalır (nötr)
  */
-export function leaveDialogText(drops: boolean): { description: string; confirmLabel: string; tone: "danger" | "primary" } {
+export function leaveDialogText(drops: boolean, dil: Dil = "tr"): { description: string; confirmLabel: string; tone: "danger" | "primary" } {
+  const m = kasaAyMetin(dil);
   return drops
-    ? { description: "Yazdığınız rakamlar henüz gönderilmedi. Başka güne ya da şubeye geçerseniz bu taslak silinir.", confirmLabel: "Taslağı silip geç", tone: "danger" }
-    : { description: "Yazdığınız rakamlar henüz gönderilmedi. Bu cihazda kalır; sayfaya dönünce geri yükleyebilirsiniz.", confirmLabel: "Sayfadan çık", tone: "primary" };
+    ? { description: m.cashDraft.yazdiginizRakamlarHenuz, confirmLabel: m.cashDraft.taslagiSilipGec, tone: "danger" }
+    : { description: m.cashDraft.yazdiginizRakamlarHenuz2, confirmLabel: m.cashDraft.sayfadanCik, tone: "primary" };
 }

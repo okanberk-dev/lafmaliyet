@@ -9,13 +9,14 @@
  */
 
 import { bugunOrtakMetin } from "./bugun-ortak-metin";
-import { parseNumberTR } from "./calc/expr";
 import type { CountUnit, Unit } from "./calc/types";
 import type { Dil } from "./dil";
-import { ortakBicim } from "./dil/ortak-bicim";
+import { belirsizMi, ortakBicim } from "./dil/ortak-bicim";
+import { sayiMetin } from "./dil/sayi-metin";
 import { money, monthLabel } from "./format";
 import { OTHER_INGREDIENT_CATEGORY } from "./ingredient-lists";
 import { listIndex, listName, type NamedList } from "./named-list";
+import { sayimOrtakMetin } from "./sayim-metin";
 
 /** Kayıtlı ad: baştaki / sondaki boşluk gider, aradaki boşluklar teke iner */
 export function cleanName(name: string): string {
@@ -54,7 +55,10 @@ export function startsLikeFormula(text: string): boolean {
 }
 
 /** "Ad =, +, - ya da @ ile başlayamaz" */
-export const formulaStartMessage = (label: string) => `${label} =, +, - ya da @ ile başlayamaz`;
+export const formulaStartMessage = (label: string, dil: Dil = "tr") => {
+  const soz = sayimOrtakMetin(dil);
+  return soz.kalem.yaDaIleBaslayamaz(label);
+};
 
 /** Sayım biriminden malzemenin kendi birimi (stok değeri ve reçete bu birimle hesaplanır) */
 export const BASE_UNIT: Record<CountUnit, Unit> = { KG: "gr", LT: "ml", ADET: "adet", "DİLİM": "dilim" };
@@ -99,14 +103,15 @@ export function laterCountItem<T extends ExistingIngredient>(name: string, exist
 }
 
 /** Aynı ad bulununca gösterilen metin; yönetici ne yapacağını, personel kime yazacağını okur */
-export function duplicateMessage(dup: CountItemDuplicate, role: "admin" | "staff"): string {
+export function duplicateMessage(dup: CountItemDuplicate, role: "admin" | "staff", dil: Dil = "tr"): string {
+  const soz = sayimOrtakMetin(dil);
   const n = `“${dup.name}”`;
-  if (dup.kind === "counted") return `${n} zaten sayım listesinde.`;
+  if (dup.kind === "counted") return soz.kalem.zatenSayimListesinde(n);
   if (dup.kind === "uncounted")
     // yönetici-kapsamı: muaf yalnız metin
-    return role === "admin" ? `${n} hammaddelerde var ama sayılmıyor; Hammaddeler'den sayım birimini seçin.` : `${n} hammaddelerde var ama sayılmıyor; yöneticiye yazın.`;
+    return role === "admin" ? soz.kalem.hammaddelerdeVarAmaSayilmiyor(n) : soz.kalem.hammaddelerdeVarAmaSayilmiyor2(n);
   // yönetici-kapsamı: muaf yalnız metin
-  return role === "admin" ? `${n} pasif; Hammaddeler'den yeniden açabilirsiniz.` : `${n} pasif; yönetici Hammaddeler'den yeniden açabilir.`;
+  return role === "admin" ? soz.kalem.pasifHammaddelerYeniden(n) : soz.kalem.pasifYoneticiHammaddelerYeniden(n);
 }
 
 /** ingredients.vat_rate sütununun varsayılanı (%1) */
@@ -209,14 +214,16 @@ export interface MoneyRead {
  * ("1250.5") yazılır, kuruşa yuvarlanır. Yüzde işareti tutar değildir. `label` yalın ("Satış fiyatı"), `accusative`
  * belirtme hâlinde ("Satış fiyatını") verilir.
  */
-export function readMoneyText(text: string, field: { label: string; accusative: string; max: number }): MoneyRead {
+export function readMoneyText(text: string, field: { label: string; accusative: string; max: number }, dil: Dil = "tr"): MoneyRead {
+  const soz = sayimOrtakMetin(dil);
   const t = text.trim();
   if (!t) return { value: null, error: null };
-  const parsed = t.includes("%") ? null : parseNumberTR(t);
-  if (parsed === null) return { value: null, error: `${field.accusative} sayıyla yazın` };
+  const parsed = t.includes("%") ? null : ortakBicim(dil).tutarOku(t);
+  if (belirsizMi(parsed)) return { value: null, error: sayiMetin(dil).belirsiz };
+  if (parsed === null) return { value: null, error: soz.kalem.sayiylaYazin(field.accusative) };
   const value = Math.round(parsed * 100) / 100;
-  if (!(value > 0)) return { value: null, error: `${field.label} 0'dan büyük olmalı` };
-  if (value > field.max) return { value: null, error: `${field.label} çok büyük` };
+  if (!(value > 0)) return { value: null, error: soz.kalem.s0BuyukOlmali(field.label) };
+  if (value > field.max) return { value: null, error: soz.kalem.cokBuyuk(field.label) };
   return { value, error: null };
 }
 
@@ -224,8 +231,9 @@ export function readMoneyText(text: string, field: { label: string; accusative: 
 export const COUNT_ITEM_PRICE_MAX = 1_000_000;
 
 /** "Paket fiyatı (₺, biliyorsanız)": boş bırakılabilir */
-export function readPackagePrice(text: string): MoneyRead {
-  return readMoneyText(text, { label: "Paket fiyatı", accusative: "Paket fiyatını", max: COUNT_ITEM_PRICE_MAX });
+export function readPackagePrice(text: string, dil: Dil = "tr"): MoneyRead {
+  const soz = sayimOrtakMetin(dil);
+  return readMoneyText(text, { label: soz.kalem.paketFiyati, accusative: soz.kalem.paketFiyatini, max: COUNT_ITEM_PRICE_MAX }, dil);
 }
 
 // ---------------------------------------------------------------- Kalemin yazılacak değerleri

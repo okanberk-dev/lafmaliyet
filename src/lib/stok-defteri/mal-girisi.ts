@@ -21,6 +21,9 @@ import { addDays } from "@/lib/reminders";
 
 import { displayUnit, toBaseQty } from "./birim";
 import type { LedgerMoveInput } from "./turler";
+import type { Dil } from "@/lib/dil";
+import { zMetin } from "@/lib/dil/hata";
+import { defterMetin } from "./defter-metin";
 
 export const STOCK_ENTRY_KINDS = ["giris", "duzeltme", "transfer"] as const;
 export type StockEntryKind = (typeof STOCK_ENTRY_KINDS)[number];
@@ -28,7 +31,11 @@ export type StockEntryKind = (typeof STOCK_ENTRY_KINDS)[number];
 export const ENTRY_FORM_KINDS = ["giris", "duzeltme"] as const;
 export type EntryFormKind = (typeof ENTRY_FORM_KINDS)[number];
 
-export const STOCK_ENTRY_LABEL: Record<StockEntryKind, string> = { giris: "Mal girişi", duzeltme: "Düzeltme", transfer: "Transfer" };
+export const stockEntryLabel = (dil: Dil = "tr"): Record<StockEntryKind, string> => {
+  const soz = defterMetin(dil);
+  return { giris: soz.malGirisi.malGirisi2, duzeltme: soz.malGirisi.duzeltme, transfer: "Transfer" };
+};
+export const STOCK_ENTRY_LABEL = stockEntryLabel();
 
 /** Ekran yolu: Stok sayımı › Mal girişi */
 export const STOCK_ENTRY_PATH = "/panel/sayim/mal-girisi";
@@ -37,38 +44,51 @@ export const STOCK_ENTRY_PATH = "/panel/sayim/mal-girisi";
 export const STOCK_ENTRY_MAX_LINES = 40;
 
 /** Düzeltmenin hazır nedenleri (tasarım §9.4); "Başka" serbest metinle */
-export const ADJUST_REASONS = ["Bozuldu", "Kayıt hatası", "Sayım düzeltmesi", "Başka"] as const;
+export const adjustReasons = (dil: Dil = "tr"): readonly string[] => {
+  const soz = defterMetin(dil);
+  return [soz.malGirisi.bozuldu, soz.malGirisi.kayitHatasi, soz.malGirisi.sayimDuzeltmesi, soz.malGirisi.baska];
+};
+export const ADJUST_REASONS = adjustReasons();
+/** Kayıttaki nedenin sözü: hazır neden kişinin dilinde, serbest metin yazıldığı gibi (kayıtta her zaman Türkçesi durur) */
+export const adjustReasonText = (reason: string, dil: Dil = "tr"): string => adjustReasons(dil)[ADJUST_REASONS.indexOf(reason)] ?? reason;
+/** Düzeltmenin kayıttaki notu ("Bozuldu · dolap arızası"): baştaki hazır neden okuyanın dilinde, gerisi yazıldığı gibi */
+export const adjustNoteText = (note: string, dil: Dil = "tr"): string => {
+  const [reason, ...rest] = note.split(" · ");
+  return [adjustReasonText(reason, dil), ...rest].join(" · ");
+};
 
 /** Hareketin kaynağı: "giris:12" (mal girişi ya da düzeltme kaydının kimliği) */
 export const entryRef = (id: number) => `giris:${id}`;
 
-const zQty = z.number({ message: "Miktar girin" }).finite();
+const zQty = z.number({ message: zMetin(defterMetin, (m) => m.malGirisi.miktarGirin) }).finite();
 
 /** Formun bir satırı: malzeme, girilen miktar ve birimi (sayım birimi önerilir), isteğe bağlı tutar */
 export const stockEntryLineSchema = z.object({
   ingredientId: z.number().int().positive(),
-  qty: zQty.refine((v) => v !== 0, "Miktar sıfır olamaz").refine((v) => Math.abs(v) <= 1_000_000, "Miktar çok büyük"),
+  qty: zQty.refine((v) => v !== 0, zMetin(defterMetin, (m) => m.malGirisi.miktarSifirOlamaz)).refine((v) => Math.abs(v) <= 1_000_000, zMetin(defterMetin, (m) => m.malGirisi.miktarCokBuyuk)),
   /** Girilen birimin adı (KG, LT, ADET, gr…) ve malzemenin kendi birimine çarpanı (KG → gr: 1000) */
   unit: z.string().trim().min(1).max(12),
   factor: z.number().finite().positive().max(1_000_000),
   /** Satırın tutarı, KDV hariç; boş = son alış fiyatıyla tahmini */
-  amount: z.number().finite().min(0, "Tutar eksi olamaz").max(100_000_000).nullable().optional(),
+  amount: z.number().finite().min(0, zMetin(defterMetin, (m) => m.malGirisi.tutarEksiOlamaz)).max(100_000_000).nullable().optional(),
 });
 export type StockEntryLineInput = z.input<typeof stockEntryLineSchema>;
 
 /** Satırın denetimi: mal girişi ve transfer artı miktar; düzeltmede ve transferde tutar yok (son alış fiyatı ya da FIFO) */
-export function entryLineIssue(kind: StockEntryKind, line: { qty: number; amount?: number | null }): string | null {
-  if (kind === "giris" && !(line.qty > 0)) return "Mal girişinde miktar sıfırdan büyük olmalı";
-  if (kind === "transfer" && !(line.qty > 0)) return "Transferde miktar sıfırdan büyük olmalı";
+export function entryLineIssue(kind: StockEntryKind, line: { qty: number; amount?: number | null }, dil: Dil = "tr"): string | null {
+  const soz = defterMetin(dil);
+  if (kind === "giris" && !(line.qty > 0)) return soz.malGirisi.malGirisindeMiktarSifirdan;
+  if (kind === "transfer" && !(line.qty > 0)) return soz.malGirisi.transferdeMiktarSifirdanBuyuk;
   const amount = line.amount !== null && line.amount !== undefined;
-  if (kind === "duzeltme" && amount) return "Düzeltmeye tutar yazılmaz: artı düzeltme son alış fiyatıyla girer";
-  if (kind === "transfer" && amount) return "Transfere tutar yazılmaz: mal çıkan şubenin maliyetiyle geçer";
+  if (kind === "duzeltme" && amount) return soz.malGirisi.duzeltmeyeTutarYazilmazArti;
+  if (kind === "transfer" && amount) return soz.malGirisi.transfereTutarYazilmazMal;
   return null;
 }
 
 /** Transferin denetimi: iki ayrı şube */
-export function transferIssue(from: string, to: string): string | null {
-  return from === to ? "Çıkan ve giren şube aynı olamaz" : null;
+export function transferIssue(from: string, to: string, dil: Dil = "tr"): string | null {
+  const soz = defterMetin(dil);
+  return from === to ? soz.malGirisi.cikanVeGirenSube : null;
 }
 
 /**
@@ -186,17 +206,22 @@ export function transferCostsFrom(pairs: ReadonlyMap<number, number>, outMoves: 
  */
 export const STOCK_LEDGER_KIPS = ["faturali", "faturasiz"] as const;
 export type StockLedgerKip = (typeof STOCK_LEDGER_KIPS)[number];
-export const STOCK_LEDGER_KIP_LABEL: Record<StockLedgerKip, string> = { faturali: "Faturalı", faturasiz: "Faturasız" };
+export const stockLedgerKipLabel = (dil: Dil = "tr"): Record<StockLedgerKip, string> => {
+  const soz = defterMetin(dil);
+  return { faturali: soz.malGirisi.faturali, faturasiz: soz.malGirisi.faturasiz };
+};
+export const STOCK_LEDGER_KIP_LABEL = stockLedgerKipLabel();
 
 export function effectiveKip(kip: StockLedgerKip | null | undefined, invoicesLinked: boolean): StockLedgerKip {
   return kip ?? (invoicesLinked ? "faturali" : "faturasiz");
 }
 
 /** Eksi bakiyenin rozeti ve açıklaması, kipe göre */
-export function negativeBalanceBadge(kip: StockLedgerKip): { tone: "red" | "gray"; label: string; title: string } {
+export function negativeBalanceBadge(kip: StockLedgerKip, dil: Dil = "tr"): { tone: "red" | "gray"; label: string; title: string } {
+  const soz = defterMetin(dil);
   return kip === "faturali"
-    ? { tone: "red", label: "Eksi", title: "Faturası gelmemiş olabilir: Bekleyen girişlere bakın" }
-    : { tone: "gray", label: "Eksi", title: "Giriş kaydı yok: gelen malı Mal girişi'nden ya da transferle yazın" };
+    ? { tone: "red", label: soz.malGirisi.eksi, title: soz.malGirisi.faturasiGelmemisOlabilirBekleyen }
+    : { tone: "gray", label: soz.malGirisi.eksi, title: soz.malGirisi.girisKaydiYokGelen };
 }
 
 /** Yöneticinin elle stok hareketini (mal girişi, düzeltme, transfer) geçmişe yazabileceği en çok gün */
@@ -206,9 +231,10 @@ export const STOCK_ENTRY_BACK_DAYS = 62;
  * Elle stok hareketinin gün kuralı (eylem ve asistanın mal girişi kartı aynı işlevi sorar): ileri güne yazılmaz, bugünün iş
  * gününden `STOCK_ENTRY_BACK_DAYS` günden eskiye yazılmaz. İhlal iletisi ya da null. `what`: iletideki hareketin adı
  */
-export function entryDayIssue(date: string, today: string, what: "giriş" | "transfer" = "giriş"): string | null {
-  if (date > today) return `İleri tarihe ${what} yazılmaz`;
-  if (date < addDays(today, -STOCK_ENTRY_BACK_DAYS)) return `En çok ${STOCK_ENTRY_BACK_DAYS} gün geriye yazılır`;
+export function entryDayIssue(date: string, today: string, what: "giris" | "transfer" = "giris", dil: Dil = "tr"): string | null {
+  const soz = defterMetin(dil);
+  if (date > today) return soz.malGirisi.ileriTariheYazilmaz(soz.malGirisi.hareket[what]);
+  if (date < addDays(today, -STOCK_ENTRY_BACK_DAYS)) return soz.malGirisi.enCokGunGeriye(STOCK_ENTRY_BACK_DAYS);
   return null;
 }
 
@@ -216,8 +242,10 @@ export function entryDayIssue(date: string, today: string, what: "giriş" | "tra
 export const invoiceLineKey = (date: string, ingredientId: number | string) => `${date}|${ingredientId}`;
 
 /** Satırın altındaki uyarının başlığı (sonuç, TASARIM.md §4: ≤ 10 sözcük, sonda nokta yok) ve ne yapılacağı */
-export const SAME_DAY_INVOICE_TITLE = "Bu gün bu malzemenin fatura kalemi deftere girdi";
-export const SAME_DAY_INVOICE_TEXT = "Faturalı malı yeniden girmeyin, iki kez sayılır.";
+export const sameDayInvoiceTitle = (dil: Dil = "tr") => defterMetin(dil).malGirisi.buGunBuMalzemenin;
+export const SAME_DAY_INVOICE_TITLE = sameDayInvoiceTitle();
+export const sameDayInvoiceText = (dil: Dil = "tr") => defterMetin(dil).malGirisi.faturaliMaliYenidenGirmeyin;
+export const SAME_DAY_INVOICE_TEXT = sameDayInvoiceText();
 /** Asistanın mal girişi kartındaki aynı uyarı (kartta tek cümle dizisi) */
 export const SAME_DAY_INVOICE_WARNING = `${SAME_DAY_INVOICE_TITLE}. ${SAME_DAY_INVOICE_TEXT}`;
 

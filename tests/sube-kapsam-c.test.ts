@@ -17,10 +17,9 @@ import type { Dataset, ExpenseCategory, ExpenseEntry, Invoice } from "../src/lib
 import { branchesClosed, digestGroups, digestItemInGroup } from "../src/lib/notify-recipients";
 import { soldOutAllBranchesText } from "../src/lib/site-menu/sold-out";
 import { baslangicVeriKumesi } from "./fixtures/baslangic";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-import { turkceKaynak } from "./helpers/turkce-kaynak";
-
-const read = turkceKaynak;
+const read = (p: string) => yalinKaynak(p);
 const BRANCHES = [
   { id: "tuzla", name: "Tuzla" },
   { id: "marina", name: "Marina" },

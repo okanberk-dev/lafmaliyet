@@ -11,14 +11,11 @@ import { test } from "node:test";
 
 import { cozHata } from "../src/lib/dil/hata";
 import { KULLANICI_HATASI, iletiler } from "./helpers/dil-ileti";
-import { KOK, kataloglar, tsDosyalari } from "./helpers/dil-katalog";
+import { KOK, ciftleri, kataloglar, tsDosyalari } from "./helpers/dil-katalog";
 import { CEVRILEN } from "./helpers/dil-cevrilen.mjs";
 
 /** Eylemin kendisi Türkçe kalan bir özelliğin (asistanın öneri kartı; docs/DIL.md) */
 const TURKCE_OZELLIK = new Set(["asistan-onerisi"]);
-
-/** Kendisi çevrilmemiş ekranın parçası: İngilizce ekranda Türkçe sarmalıyla çizilir (onaylar/kasa-cards.tsx › DuzeltmeFormu) */
-const TURKCE_EKRAN = /^src\/app\/panel\/kasa\//;
 
 /** Kaynaktan okunamayan ileti (`dosya ifade`) → metni nereden gelir. Kaynağı kataloglu ve kayıtlı olmalı */
 const DEGISKENLE: Record<string, string> = {
@@ -41,13 +38,35 @@ const DEGISKENLE: Record<string, string> = {
   "src/server/waste/core.ts closed": "closedDayRefusal: CLOSED_TEXT, mağazanın sözcüğüyle de kayıtlı",
   "src/server/waste/core.ts refusal": "asilposIkramRefusal (iki dilli) ve staffBranchRefusal",
   "src/server/actions/recipe-requests.ts chosen.error": "resolveNewProductBranches: istekHataMetin",
-  "src/server/branch-settings.ts `Bu şube ${group.label.toLocaleLowerCase(\"tr-TR\")} için başka bir şubenin ayarını kullanıyor; ayrı ayar için önce “Diğer şubeyle aynı”yı kapatın`": "mağazanın KDV'si ve az kalan eşiği başka şubeye bağlanamaz (linkable: false); Ayarlar çevrilince kataloga",
-  "src/server/branch-settings.ts `Bu şube ${group.label.toLocaleLowerCase(\"tr-TR\")} için ${to} şubesinin ayarını kullanıyor; ayrı ayar için önce “${to} ile aynı”yı kapatın`": "aynı",
   "src/server/auth/step-up.ts c.error": "confirmPassword: authMetin",
   "src/server/auth/iki-adim.ts wrongLoginCodeMessage(kod, false)": "authMetin",
   "src/server/actions/auth.ts address": "asilAdresRet: authMetin",
   "src/server/actions/branches.ts KAPSAM_METINLERI[g.kapsamli!.dil].SECIM": "KAPSAM_METINLERI",
   "src/server/actions/user-reminders.ts hatirlaticiSiniri(hedef === me.id, MAX_ACTIVE)": "hatirlatici-ortak-metin.ts, iki dili kendisi kaydeder",
+  "src/server/cash-outs/guard.ts refusal": "staffBranchRefusal: iki dilli kaydeder",
+  "src/server/cash-outs/guard.ts closed": "closedDayRefusal: CLOSED_TEXT",
+  "src/server/cash-outs/requests.ts asilposLock": "asilposCashOutChange: ASILPOS_CASH_OUT_TEXT",
+  "src/server/cash-outs/requests.ts otherBranch": "staffBranchRefusal",
+  "src/server/actions/cash-outs.ts otherBranch": "staffBranchRefusal",
+  "src/server/actions/cash-outs.ts refusal": "staffBranchRefusal",
+  "src/server/actions/cash-report.ts otherBranch": "staffBranchRefusal",
+  "src/server/actions/cash-report.ts refusal": "staffBranchRefusal",
+  "src/server/actions/special-days.ts refusal": "staffBranchRefusal",
+  "src/server/cash/report-store.ts asilpos": "staffAsilposRefusal: ASILPOS_STAFF_WRITE_TEXT",
+  "src/server/actions/invoice-line-ai.ts r.error": "başka eylemin sonucu: kişinin dilinde gelir",
+  "src/server/actions/stok-defteri.ts res.error": "runParasutSync'in sonucu: kişinin dilinde gelir",
+  "src/server/actions/photos.ts e.message": "PhotoError: iletisini iki dilde kaydeder",
+  "src/server/actions/pos-marks.ts r.refused[0].reason": "POS_UNDO_TEXT, kasaHata, staffBranchRefusal, KAPSAM_METINLERI",
+  "src/server/actions/stock.ts sealedIssue": "STAFF_SEALED_COUNT_MESSAGE",
+  "src/server/stok-defteri-muhur.ts SEAL_WRITE_FAILED_TEXT": "defterMetin",
+  "src/server/stok-defteri-muhur.ts RESEAL_WRITE_FAILED_TEXT": "defterMetin",
+  "src/server/stok-defteri-muhur.ts OPENING_ADD_WRITE_FAILED_TEXT": "defterMetin",
+  "src/server/actions/stok-defteri.ts res.reason": "mühür, yeniden mühür ve açılışa ekleme: defterMetin, stokHata",
+  "src/server/actions/stok-girisi.ts out.message": "writeStockEntries, writeStockTransfer: stokHata, defterMetin",
+  "src/server/actions/stok-girisi.ts sealed": "sealedWriteCheck: iki dilli kaydeder",
+  "src/server/actions/parasut.ts (e as Error).message": "configFrom: parasutHata",
+  "src/server/actions/parasut.ts r.error": "syncParasut: parasutHata ya da Paraşüt'ün kendi yanıtı (olduğu gibi)",
+  "src/server/invoice-categories.ts message": "eşitleme anahtarsız çağırır, bu ret yalnız Faturalar'ın formunda",
   "src/server/site-menu/sold-out-core.ts refusal": "toggleRefusal, capRefusal, reopenRefusal: SOLD_OUT_TEXT",
 };
 
@@ -71,7 +90,6 @@ function cagrilanEylemler(): string[] {
       .flatMap((y) => [`${y}.ts`, `${y}.tsx`].filter((d) => existsSync(join(KOK, d)))),
   );
   for (const f of new Set([...ekranlar, ...parcalar])) {
-    if (TURKCE_EKRAN.test(f)) continue;
     const kaynak = readFileSync(join(KOK, f), "utf8");
     for (const m of kaynak.matchAll(/import \{([^}]*)\} from "@\/server\/actions\/([\w-]+)"/g)) {
       if (TURKCE_OZELLIK.has(m[2])) continue;
@@ -107,6 +125,22 @@ test("çevrilmiş ekranın çağırdığı eylem, kayıtlı olmayan Türkçe ile
   assert.deepEqual(Object.keys(DEGISKENLE).filter((k) => !kullanilan.has(k)), [], "artık kullanılmayan istisna");
 });
 
+test("iletisi kaydedilen kataloglarda aynı Türkçe cümlenin tek İngilizcesi var", async () => {
+  const kaydedilen = new Set(tsDosyalari("src").flatMap((f) => [...readFileSync(join(KOK, f), "utf8").matchAll(/\b(?:dilli|zMetin|hatalariKaydet)\((\w+)/g)].map((m) => m[1])));
+  const ilk = new Map<string, { en: string; yer: string }>();
+  const cakisan = new Set<string>();
+  for (const { ad, katalog: k } of await kataloglar()) {
+    if (!kaydedilen.has(ad)) continue;
+    for (const { yol, tr, en } of ciftleri(k.tr, k.en)) {
+      if (!tr.includes(" ")) continue; // tek sözcük ekrandaki addır, ileti değil
+      const x = ilk.get(tr);
+      if (!x) ilk.set(tr, { en, yer: `${ad}.${yol}` });
+      else if (x.en !== en) cakisan.add(`"${tr}": ${x.yer} "${x.en}" / ${ad}.${yol} "${en}"`);
+    }
+  }
+  assert.deepEqual([...cakisan], [], "kayıt defteri ikisinden birini gösterirdi (src/lib/dil/hata.ts hataKaydet)");
+});
+
 test("eylemlerde kullanılan UserError türleri taramada", () => {
   const eksik: string[] = [];
   const TARANMAYAN = new Set(["PriceChangedError", "Skip", "HomeAheadError", "StaleCopy", "CountItemExists"]); // Fiyatlar ve sayım: çevrilmedi
@@ -128,6 +162,12 @@ test("değişkenle gelen iletilerin kaynakları iki dilde bilinir", async () => 
   const { WRONG_PASSWORD, TOO_MANY_REAUTH } = await import("../src/lib/step-up");
   const { ASIL_ADRES_ALINAMAZ } = await import("../src/lib/asil-yonetici");
   const { wrongLoginCodeMessage } = await import("../src/server/auth/totp");
+  const { POS_UNDO_TEXT } = await import("../src/lib/prices/pos");
+  const { ASILPOS_STAFF_WRITE_TEXT } = await import("../src/lib/asilpos/foto");
+  const { STAFF_SEALED_COUNT_MESSAGE, SEAL_WRITE_FAILED_TEXT, RESEAL_WRITE_FAILED_TEXT } = await import("../src/lib/stok-defteri/muhur");
+  const { OPENING_ADD_WRITE_FAILED_TEXT, openingAdditionIssue } = await import("../src/lib/stok-defteri/acilis-ekle");
+  const { parasutHata } = await import("../src/lib/parasut/hata-metin");
+  const { READ_ONLY_TEXT } = await import("../src/lib/roles");
   const secim = chooseTill("yok", "tuzla", []);
   assert.ok("error" in secim);
   const metinler = [
@@ -143,7 +183,16 @@ test("değişkenle gelen iletilerin kaynakları iki dilde bilinir", async () => 
     KAPSAM_METINLERI.tr.YAZIM,
     KAPSAM_METINLERI.tr.GENEL,
     KAPSAM_METINLERI.tr.SECIM,
-    ...[SOLD_OUT_TEXT, CLOSED_TEXT, CASH_OUT_REQUEST_TEXT, MOBILE_MONEY_TEXT, ASILPOS_CASH_OUT_TEXT, REQUEST_TEXT].flatMap((k) => Object.values(k as Record<string, unknown>).filter((v): v is string => typeof v === "string")),
+    STAFF_SEALED_COUNT_MESSAGE,
+    SEAL_WRITE_FAILED_TEXT,
+    RESEAL_WRITE_FAILED_TEXT,
+    OPENING_ADD_WRITE_FAILED_TEXT,
+    openingAdditionIssue({ open: false, frozen: false, sealedBefore: false })!,
+    openingAdditionIssue({ open: true, frozen: false, sealedBefore: false })!,
+    openingAdditionIssue({ open: true, frozen: true, sealedBefore: true })!,
+    parasutHata.tr.suruyor,
+    READ_ONLY_TEXT,
+    ...[POS_UNDO_TEXT, ASILPOS_STAFF_WRITE_TEXT, SOLD_OUT_TEXT, CLOSED_TEXT, CASH_OUT_REQUEST_TEXT, MOBILE_MONEY_TEXT, ASILPOS_CASH_OUT_TEXT, REQUEST_TEXT].flatMap((k) => Object.values(k as Record<string, unknown>).filter((v): v is string => typeof v === "string")),
   ];
   assert.deepEqual(metinler.filter((m) => cozHata(m, "en") === m), []);
 });

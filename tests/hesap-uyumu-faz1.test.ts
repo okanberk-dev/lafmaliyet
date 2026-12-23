@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const read = turkceKaynak;
+const read = (p: string) => yalinKaynak(p);
 
 // --- 4. Kasa formunun "Diğer" ipucu ---------------------------------------------------------------------------
 
@@ -621,8 +621,8 @@ test("Komisyon ekranı: markası belirsiz satırı ve şube görünümünün not
 
 import { duplicateAlertDetail, duplicateCellWarn, duplicateExpenses, sameExpenseName } from "../src/lib/calc/duplicate-expense";
 import { fixedCellRefusal } from "../src/lib/fixed-expense-rules";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 test("bitmiş sabit gider: bitişten sonraki aya yeni tutar yazılmaz; var olanı düzeltmek ve silmek serbest", () => {
   const item = { name: "Part-time çalışan", endMonth: "2026-11" };

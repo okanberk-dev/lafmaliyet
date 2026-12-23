@@ -4,8 +4,9 @@ import { and, asc, eq, ne, or, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 
 import { extrasBase } from "@/app/panel/sayim/logic";
-import type { getDb } from "@/server/db";
-import { schema as s } from "@/server/db";
+import { zMetin } from "@/lib/dil/hata";
+import { stokHata } from "@/lib/stok-hata-metin";
+import { type getDb, schema as s } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -25,7 +26,7 @@ export function baskaIsletmeninSubeleri(tx: Tx, branch: string) {
 
 /** Ek kalemler formun gördüğünden farklıysa (arada başkası kaydetti) */
 export const EXTRAS_CHANGED_MESSAGE =
-  "Listede olmayanlar bu arada başkası tarafından kaydedildi; ek kalemlerde hiçbir şey kaydedilmedi. Güncel listeyi kontrol edip yeniden kaydedin.";
+  zMetin(stokHata, (m) => m.listedeOlmayanlarBuAradaBaskasi);
 
 /**
  * Ayın ek kalemlerini aynı anda tek kayıt yazsın (işlem kilidi) ve formun gördüğü listeyle karşılaştırsın (`base`:

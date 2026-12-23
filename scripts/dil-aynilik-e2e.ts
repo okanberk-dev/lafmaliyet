@@ -12,7 +12,9 @@
  *   NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=postgres://localhost/lm_dil_e2e \
  *     E2E_ONCEKI=<önceki sürümün klasörü> npx tsx scripts/dil-aynilik-e2e.ts
  *
- * Seçenekler: E2E_PORT (3953; öncekininki bir fazlası), E2E_KANAL (chrome), E2E_KLASOR (bu dalın derlemesi başka klasördeyse), E2E_YOLLAR (virgülle; verilmezse menünün yolları).
+ * Seçenekler: E2E_PORT (3953; öncekininki bir fazlası), E2E_KANAL (chrome), E2E_KLASOR (bu dalın derlemesi başka klasördeyse), E2E_YOLLAR (virgülle; verilmezse menünün yolları),
+ * E2E_SUBELER (virgülle; yönetici aynı yolları bu şubeler seçiliyken de gezer: örnek kasa ve sayım kayıtlarıyla
+ * `E2E_SUBELER=tuzla,marina E2E_YOLLAR=/panel/kasa?gun=…`).
  */
 
 import type { ChildProcess } from "node:child_process";
@@ -129,7 +131,7 @@ async function main() {
     const belgeler = (await sql<{ id: number; tur: string }[]>`SELECT id, tur FROM magaza_stok_belgeleri WHERE branch_id = ${TR_MAGAZA} ORDER BY id`).map((b) => `/panel/magaza/${TUR_YOLU[b.tur]}/${b.id}`);
     const yollar = process.env.E2E_YOLLAR?.split(",").map((y) => y.trim()).filter(Boolean);
     const menu = (rol: "admin" | "manager" | "staff", sube: string | null) => [
-      ...new Set([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER, ...(sube ? MAGAZA_PALETI : [])].filter((x) => x.roles.includes(rol)).map((x) => x.href.split("#")[0])),
+      ...new Set([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER, ...(sube === TR_MAGAZA ? MAGAZA_PALETI : [])].filter((x) => x.roles.includes(rol)).map((x) => x.href.split("#")[0])),
     ];
     for (const [kisi, rol, sube] of [
       ["asil", "admin", null],
@@ -138,6 +140,7 @@ async function main() {
       ["asil", "admin", TR_MAGAZA],
       ["trMudur", "manager", TR_MAGAZA],
       ["trPersonel", "staff", TR_MAGAZA],
+      ...(process.env.E2E_SUBELER?.split(",").map((x) => x.trim()).filter(Boolean) ?? []).map((x) => ["asil", "admin", x]),
     ] as [KisiAdi | MagazaKisiAdi, "admin" | "manager" | "staff", string | null][]) {
       const bagli = Boolean(sube) && rol !== "admin";
       const ad = sube ? `${rol} (${sube})` : rol;
@@ -148,7 +151,7 @@ async function main() {
       await girisYap(yeni, k[kisi].eposta, parola);
       await girisYap(eski, k[kisi].eposta, parola);
       if (sube && !bagli) for (const [b, p] of [[yeniB, PORT], [eskiB, PORT + 1]] as const) await b.addCookies([{ name: BRANCH_COOKIE, value: sube, url: `http://localhost:${p}`, sameSite: "Lax" }]);
-      for (const yol of yollar ?? [...menu(rol, sube), ...(sube ? belgeler : [])]) await karsilastir(ad, yeni, eski, yol, bagli);
+      for (const yol of yollar ?? [...menu(rol, sube), ...(sube === TR_MAGAZA ? belgeler : [])]) await karsilastir(ad, yeni, eski, yol, bagli);
       if (kisi === "asil" && !sube && !yollar) {
         await karsilastir("konsol", yeni, eski, "/yonetim/giris");
         await girisYap(yeni, k.asil.eposta, parola);

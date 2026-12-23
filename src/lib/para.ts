@@ -10,13 +10,18 @@
  */
 
 import { type BranchRow, type BranchScope, tumuMu } from "./branches";
+import type { Dil } from "./dil";
 import { zMetin } from "./dil/hata";
+import { ortakBicim } from "./dil/ortak-bicim";
 import { paraBicimi, type ParaBicimi } from "./format";
 import { paraMetin } from "./para-metin";
 import { ANA_PARA_BIRIMI } from "./sube-tipi";
 
 /** Ana para biriminin biçimi ("Tümü", firma kipi, işletme geneli kayıt) */
 export const ANA_PARA_BICIMI: ParaBicimi = paraBicimi(ANA_PARA_BIRIMI);
+
+/** Aynısı kişinin dilinde (Türkçesi `ANA_PARA_BICIMI`); çevrilmiş ekran bunu kullanır */
+export const anaParaBicimi = (dil: Dil): ParaBicimi => ortakBicim(dil).paraBicimi(ANA_PARA_BIRIMI);
 
 /** Şubenin para birimi kodu (para birimi okunmamış satır ana para birimi) */
 export function subeParaBirimi(sube: Pick<BranchRow, "currency">): string {

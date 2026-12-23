@@ -15,6 +15,7 @@ import type { Role } from "./constants";
 import { isRetiredRole } from "./roles";
 import { kapsamliMi, type KapsamKisisi } from "./yonetici-kapsami";
 import type { Dil } from "./dil";
+import { geriOku } from "./dil/geri-oku";
 import { aliciMetin } from "./alici-metin";
 
 /**
@@ -111,8 +112,8 @@ export const blockRowText = (dil: Dil = "tr"): Record<BlockReason, string> => {
 export const BLOCK_ROW_TEXT = blockRowText();
 
 /** "ayse@ornek.com (personel hesabı), eski@ornek.com (pasif hesap)" */
-export function droppedListText(dropped: readonly DroppedRecipient[]): string {
-  return dropped.map((d) => `${d.email} (${REASON_SHORT(aliciMetin.tr)[d.reason]})`).join(", ");
+export function droppedListText(dropped: readonly DroppedRecipient[], dil: Dil = "tr"): string {
+  return dropped.map((d) => `${d.email} (${REASON_SHORT(aliciMetin(dil))[d.reason]})`).join(", ");
 }
 
 /** Düşenlerin arasında şubelerle sınırlı yönetici var mı (metinler yalnız o zaman değişir) */
@@ -204,8 +205,22 @@ export function kapananAdresNotu(user: { name: string; email: string }, why: "re
 /** Listenin bütün adresleri düştü: "Alıcıların hepsi personel, müdür ya da pasif hesaba ait: ayse@… (personel hesabı)." */
 export function allDroppedSentence(subject: "Alıcıların" | "Etkin bildirim adreslerinin", dropped: readonly DroppedRecipient[], dil: Dil = "tr"): string {
   const m = aliciMetin(dil);
-  if (sinirliVar(dropped)) return m.hicbiriBuEPostayi(subject, droppedListText(dropped));
-  return m.hepsiPersonelMudurYa(subject, droppedListText(dropped));
+  const ozne = subject === "Alıcıların" ? m.alicilarin : m.etkinAdreslerin;
+  if (sinirliVar(dropped)) return m.hicbiriBuEPostayi(ozne, droppedListText(dropped, dil));
+  return m.hepsiPersonelMudurYa(ozne, droppedListText(dropped, dil));
+}
+
+/** Saklanan `allDroppedSentence` (Türkçe) okuyanın dilinde: adresler aynı, hesapların türü çevrilir; o cümle değilse null */
+export function allDroppedOku(metin: string, dil: Dil): string | null {
+  const [tr, m] = [aliciMetin.tr, aliciMetin(dil)];
+  for (const k of ["hepsiPersonelMudurYa", "hicbiriBuEPostayi"] as const) {
+    const p = geriOku(tr[k], metin);
+    const ozne = p?.[0] === tr.alicilarin ? m.alicilarin : p?.[0] === tr.etkinAdreslerin ? m.etkinAdreslerin : null;
+    if (!p || !ozne) continue;
+    const [eski, yeni] = [REASON_SHORT(tr), REASON_SHORT(m)];
+    return m[k](ozne, (Object.keys(eski) as BlockReason[]).reduce((s, r) => s.replaceAll(`(${eski[r]})`, `(${yeni[r]})`), p[1]));
+  }
+  return null;
 }
 
 /** Zilin satırı: listenin adı, ayarın yeri ve bağlantısı */

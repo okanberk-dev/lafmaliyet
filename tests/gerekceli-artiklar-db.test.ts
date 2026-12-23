@@ -34,12 +34,11 @@ describe("gerekçeli artıklar, veritabanında", { skip: !SERVER_URL && "GEREKCE
   let o: Ortam;
   const sayfa: Record<"kacak" | "zayi" | "tahmini", Sayfa> = {} as never;
   const kok = (p: Sayfa, sp: Record<string, string> = {}) => p({ searchParams: Promise.resolve(sp) }) as Suspense;
-
   /** Yükleme yeri: çevrilmiş sayfada (docs/DIL.md) dış kabuk dili okur, iskelet onun içindeki Suspense'te */
   const iskelet = async (p: Sayfa): Promise<ReactNode> => {
     const dis = kok(p);
-    const icerik = (dis.props.children as { props: { children?: { type?: unknown; props?: object } } } | undefined)?.props?.children;
-    if (typeof icerik?.type !== "function" || icerik.type.name !== "DilliSayfa") return dis.props.fallback;
+    const icerik = (dis.props.children as { props: { children?: { type?: unknown; props?: { fallback?: ReactNode } } } } | undefined)?.props?.children;
+    if (typeof icerik?.type !== "function" || icerik.type.name !== "DilliSayfa") return icerik?.props?.fallback ?? dis.props.fallback;
     return ((await (icerik.type as (x: object) => Promise<unknown>)(icerik.props ?? {})) as Suspense).props.fallback;
   };
 

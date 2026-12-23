@@ -3,6 +3,9 @@ import "server-only";
 import { and, desc, eq, gte, isNull, lt, lte, or } from "drizzle-orm";
 import type { z } from "zod";
 
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
+import { fotoHata } from "@/lib/foto-hata-metin";
 import { staffCategory, staffExpenseLocked } from "@/lib/cash-outs";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { normalizeZ } from "@/lib/photo-read/kasa";
@@ -188,11 +191,13 @@ async function fotografParasi(kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis", 
  */
 export async function readPhotoFor(
   kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis",
-  input: { photoId: number; bytes: Uint8Array; contentType: AiImageType; day: string; me: CurrentUser; ekranSubesi?: string },
+  input: { photoId: number; bytes: Uint8Array; contentType: AiImageType; day: string; me: CurrentUser; ekranSubesi?: string; dil?: Dil },
 ): Promise<ReadOutcome> {
   const feature = kind === "kasa-pos" ? "kasa-okc" : kind;
   const base = { feature, userId: input.me.id, photoId: input.photoId, image: { bytes: input.bytes, mediaType: input.contentType } } as const;
-  const failed = (code: AiErrorCode, message: string): ReadOutcome => ({ reading: null, readError: message, readCode: code, canRetry: RETRYABLE.includes(code) });
+  // Okumanın uyarıları ve hatası formu açan kişinin dilinde (dili yol verir)
+  const dil = input.dil ?? "tr";
+  const failed = (code: AiErrorCode, message: string): ReadOutcome => ({ reading: null, readError: cozHata(message, dil), readCode: code, canRetry: RETRYABLE.includes(code) });
   // Önce ucuz model, okunuş eksik ya da tutarsızsa bir kez güçlü model (src/lib/photo-read/cheap-first.ts; sahibin isteği,
   // 25 Kasım 2026). Modeller Ayarlar'dan (ai.settings › photoModels). Okunan şubenin parası ayarlarla birlikte okunur
   // (istem ondan kurulur; okuma beklemez): fotoğrafParasi
@@ -213,7 +218,7 @@ export async function readPhotoFor(
     const res = run.result;
     logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
     if (!res.ok) return failed(res.code, res.message);
-    return { reading: normalizeZ(res.data, { day: input.day, prevZNo }, para), readError: null, readCode: null, canRetry: false };
+    return { reading: normalizeZ(res.data, { day: input.day, prevZNo }, para, dil), readError: null, readCode: null, canRetry: false };
   }
   if (kind === "kasa-okc" || kind === "kasa-pos") {
     // AsilPOS gününün kasa fotoğrafı (Pavo'nun detaylı Z'si): önce ucuz model, gerekirse bir kez güçlü model, yapay zekâ
@@ -226,13 +231,13 @@ export async function readPhotoFor(
       const failure = formFailureOf(asilpos);
       if (failure || !asilpos.raw) {
         const code = failure && failure.code !== "ocr" ? failure.code : null;
-        return { reading: null, readError: failure?.message ?? "Fotoğraf okunamadı; rakamları elle yazın.", readCode: code, canRetry: code !== null && RETRYABLE.includes(code) };
+        return { reading: null, readError: cozHata(failure?.message ?? fotoHata.tr.yol.okunamadi, dil), readCode: code, canRetry: code !== null && RETRYABLE.includes(code) };
       }
       const [prev, recentTotals] = await Promise.all([previousOkc(input.day), okcTypical(input.day)]);
       // Pavo gününde yalnız banka gün sonu okunduysa "Z'yi de çekin" denmez (Pavo ayrı mali Z basmaz; rakamlar AsilPOS'tan)
-      const full = okcReadingOnAsilposDay(normalizeOkc(asilpos.raw, { day: input.day, prev, recentTotals }, para), asilpos.device);
+      const full = okcReadingOnAsilposDay(normalizeOkc(asilpos.raw, { day: input.day, prev, recentTotals }, para, dil), asilpos.device, dil);
       const reading = opsLevel(input.me.role) === "admin" ? full : toStaffReading(full);
-      return { reading: kind === "kasa-pos" ? okcToLegacyPos(reading) : reading, readError: null, readCode: null, canRetry: false };
+      return { reading: kind === "kasa-pos" ? okcToLegacyPos(reading, {}, dil) : reading, readError: null, readCode: null, canRetry: false };
     }
     const [prev, recentTotals, asilposDay, run] = await Promise.all([
       previousOkc(input.day),
@@ -251,10 +256,10 @@ export async function readPhotoFor(
     const res = run.result;
     logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
     if (!res.ok) return failed(res.code, res.message);
-    const normalized = normalizeOkc(res.data, { day: input.day, prev, recentTotals }, para);
-    const full = isAsilposDay(input.day, asilposDay.switchDay) ? okcReadingOnAsilposDay(normalized, asilposDay.device) : normalized;
+    const normalized = normalizeOkc(res.data, { day: input.day, prev, recentTotals }, para, dil);
+    const full = isAsilposDay(input.day, asilposDay.switchDay) ? okcReadingOnAsilposDay(normalized, asilposDay.device, dil) : normalized;
     const reading = opsLevel(input.me.role) === "admin" ? full : toStaffReading(full);
-    return { reading: kind === "kasa-pos" ? okcToLegacyPos(reading) : reading, readError: null, readCode: null, canRetry: false };
+    return { reading: kind === "kasa-pos" ? okcToLegacyPos(reading, {}, dil) : reading, readError: null, readCode: null, canRetry: false };
   }
   const staff = opsLevel(input.me.role) !== "admin";
   // Önerilen kategori kişinin yazabildiklerinden (writeCashOut'un kuralı): müdür "admin" düzeyinde yazar ama maaş, kira,
@@ -272,6 +277,6 @@ export async function readPhotoFor(
   const res = run.result;
   logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
   if (!res.ok) return failed(res.code, res.message);
-  return { reading: { kind: "fis", ...normalizeReceipt(res.data, { day: input.day, categories, recent, staff }, para) }, readError: null, readCode: null, canRetry: false, paraBirimi: para.birim };
+  return { reading: { kind: "fis", ...normalizeReceipt(res.data, { day: input.day, categories, recent, staff }, para, dil) }, readError: null, readCode: null, canRetry: false, paraBirimi: para.birim };
 }
 

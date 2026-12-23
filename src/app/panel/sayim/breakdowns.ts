@@ -4,11 +4,15 @@
  * miktar × fiyat), döküm kartın rakamını kuruşu kuruşuna tutar.
  */
 import type { BreakdownGroup, BreakdownRow } from "@/lib/breakdown";
-import { num, tl } from "@/lib/format";
 
 import { listHref as hammaddeHref } from "../hammaddeler/breakdowns";
 
 import { isFifoLine, lineAmount, type CountLineValue } from "./logic";
+import type { Dil } from "@/lib/dil";
+import { birimAdi, miktarBirimi } from "@/lib/dil/birim";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { bicim } from "@/lib/dil/bicim";
+import { sayimFormMetin } from "./form-metin";
 
 export interface StockBreakdownLine extends CountLineValue {
   name: string;
@@ -32,7 +36,10 @@ export function lineUnit(line: StockBreakdownLine, value: number | null): string
 }
 
 /** "2,5 KG × 412,30 ₺" */
-const qtyPrice = (qty: number, unit: string, price: number) => `${num(qty, 3)} ${unit} × ${tl(price, 2)}`;
+const qtyPrice = (qty: number, unit: string, price: number, dil: Dil = "tr") => {
+  const { num, tl } = bicim(dil);
+  return `${miktarBirimi(num(qty, 3), unit, dil)} × ${tl(price, 2)}`;
+};
 
 /**
  * Toplam stok (KDV hariç) grup grup, malzeme malzeme; "Listede olmayanlar" ayrı bölüm. Sayılıp birim fiyatı olmayan
@@ -43,7 +50,10 @@ export function stockBreakdown(
   groups: { name: string; lines: StockBreakdownLine[] }[],
   valueOf: (line: StockBreakdownLine) => number | null,
   extras: StockBreakdownExtra[],
+  dil: Dil = "tr",
 ): BreakdownGroup[] {
+  const m = sayimFormMetin(dil);
+  const { num } = ortakBicim(dil);
   const unpriced: BreakdownRow[] = [];
   const out: BreakdownGroup[] = groups.map((g) => {
     const rows: BreakdownRow[] = [];
@@ -59,16 +69,16 @@ export function stockBreakdown(
         unpriced.push({
           key: `l${l.id}`,
           label: l.name,
-          sub: `${num(v, 3)} ${unit} · ${g.name}`,
+          sub: `${miktarBirimi(num(v, 3), unit, dil)} · ${g.name}`,
           amount: 0,
-          display: "Fiyat yok",
+          display: m.dokum.fiyatYok,
           tone: "warn",
           // Hammaddeler'de süzülmüş listeye iner (çapa: liste kartların altında)
           href: hammaddeHref({ ara: l.name }),
         });
         continue;
       }
-      rows.push({ key: `l${l.id}`, label: l.name, sub: `${qtyPrice(v, unit, price)}${isFifoLine(l) ? " · FIFO" : ""}${l.archived ? " · arşiv kalemi" : ""}`, amount });
+      rows.push({ key: `l${l.id}`, label: l.name, sub: `${qtyPrice(v, unit, price, dil)}${isFifoLine(l) ? m.dokum.fifo : ""}${l.archived ? m.dokum.arsivKalemi : ""}`, amount });
     }
     return { key: `g:${g.name}`, label: g.name, rows };
   });
@@ -78,20 +88,20 @@ export function stockBreakdown(
     const q = e.qty ?? 0;
     if (!Number.isFinite(q) || q === 0) return;
     const price = e.unitPrice ?? 0;
-    const label = e.name.trim() || "Adı yazılmamış kalem";
-    const unit = e.unit.trim() || "ADET";
+    const label = e.name.trim() || m.dokum.adiYazilmamisKalem;
+    const unit = e.unit.trim() || "ADET"; // dil-sabit: birimin kaydı, ekrana birimAdi yazar
     if (!price) {
-      unpriced.push({ key: `e${i}`, label, sub: `${num(q, 3)} ${unit} · Listede olmayanlar`, amount: 0, display: "Fiyat yok", tone: "warn" });
+      unpriced.push({ key: `e${i}`, label, sub: m.dokum.listedeOlmayanlar(num(q, 3), birimAdi(unit, dil, num(q, 3))), amount: 0, display: m.dokum.fiyatYok, tone: "warn" });
       return;
     }
-    extraRows.push({ key: `e${i}`, label, sub: qtyPrice(q, unit, price), amount: q * price });
+    extraRows.push({ key: `e${i}`, label, sub: qtyPrice(q, unit, price, dil), amount: q * price });
   });
-  out.push({ key: "ek", label: "Listede olmayanlar", rows: extraRows });
+  out.push({ key: "ek", label: m.dokum.listedeOlmayanlar2, rows: extraRows });
 
   out.push({
     key: "fiyatsiz",
-    label: "Birim fiyatı olmayanlar",
-    note: "Sayıldı ama birim fiyatı yok; toplama 0 ₺ girer. Malzemenin fiyatı Hammaddeler'de, ek kalemin fiyatı Listede olmayanlar tablosunda girilir.",
+    label: m.dokum.birimFiyatiOlmayanlar,
+    note: m.dokum.sayildiAmaBirimFiyati,
     apart: true,
     noSubtotal: true,
     rows: unpriced,

@@ -15,9 +15,11 @@ import {
   type LadminReport,
 } from "@/lib/cash-ladmin";
 import { diffKind, diffText, reportNo, type CashRevisionRow } from "@/lib/cash-report";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { anaParaBicimi } from "@/lib/para";
 
 import { FactGrid, H3, LineList, MutedLines } from "./day-parts";
+import type { Dil } from "@/lib/dil";
+import { kasaGunMetin } from "./gun-metin";
 
 /**
  * Yöneticinin gün görünümündeki "Panelde yazılan rapor" bölümü (docs/KASA-RAPORU.md): panelde yazılan kasa raporunun
@@ -34,6 +36,7 @@ export function LadminReportCard({
   prev,
   next,
   waste = null,
+  dil = "tr",
 }: {
   report: LadminReport | null;
   outs: readonly LadminCashOut[];
@@ -45,77 +48,80 @@ export function LadminReportCard({
   next: { date: string; openingCash: number } | null;
   /** Günün panelde girilen zayi ve ikramı (ModPOS'un ödenmez / ikram dökümünün karşılığı) */
   waste?: { ikram: string | null; zayi: string | null } | null;
+  dil?: Dil;
 }) {
-  const wasteBlock = <WasteBlock waste={waste} />;
+  const m = kasaGunMetin(dil);
+  const wasteBlock = <WasteBlock waste={waste} dil={dil} />;
   if (!report) {
     return (
-      <Card aria-label="Panelde yazılan rapor">
-        <CardHeader icon={<NotebookPen />} title="Panelde yazılan rapor" description="Kasa raporu" actions={<Badge tone="gray">Rapor yok</Badge>} />
+      <Card aria-label={m.ladminReport.paneldeYazilanRapor}>
+        <CardHeader icon={<NotebookPen />} title={m.ladminReport.paneldeYazilanRapor} description={m.ladminReport.kasaRaporu} actions={<Badge tone="gray">{m.ladminReport.raporYok}</Badge>} />
         <CardContent className="space-y-4">
-          <p className="text-sm text-ink-mute">Bu gün için panelde kasa raporu girilmedi.</p>
+          <p className="text-sm text-ink-mute">{m.ladminReport.buGunIcinPanelde}</p>
           {wasteBlock}
         </CardContent>
       </Card>
     );
   }
   const kind = diffKind(report.cashDiff);
-  const okc = ladminOkc(report);
-  const outLines = ladminOuts(outs);
+  const okc = ladminOkc(report, dil);
+  const outLines = ladminOuts(outs, dil);
   return (
-    <Card aria-label="Panelde yazılan rapor">
+    <Card aria-label={m.ladminReport.paneldeYazilanRapor}>
       <CardHeader
         icon={<NotebookPen />}
-        title="Panelde yazılan rapor"
-        description={`Kasa raporu ${reportNo(report.date)} · ${ladminHeadline(report)}`}
+        title={m.ladminReport.paneldeYazilanRapor}
+        description={m.ladminReport.kasaRaporu2(reportNo(report.date), ladminHeadline(report, dil))}
         actions={
           <Badge tone={kind === "even" ? "green" : "amber"} dot>
-            {diffText(report.cashDiff, ANA_PARA_BICIMI)}
+            {diffText(report.cashDiff, anaParaBicimi(dil), dil)}
           </Badge>
         }
       />
       <CardContent className="space-y-4">
-        <FactGrid facts={ladminFacts(report)} label="Panelde yazılan rapor özeti" />
+        <FactGrid facts={ladminFacts(report, dil)} label={m.ladminReport.paneldeYazilanRaporOzeti} />
         <div className="grid gap-5 sm:grid-cols-2">
-          <LineList title="Ödemeler (Z raporu)" lines={ladminPayments(report)} />
-          <LineList title="Nakit kasa" lines={ladminCash(report, prev, next)} />
-          <LineList title="Kart" lines={ladminCard(report)} />
-          <LineList title="Yazarkasa Z" lines={okc} />
-          <LineList title="Kasadan çıkanlar" lines={outLines} />
+          <LineList title={m.ladminReport.odemelerZRaporu} lines={ladminPayments(report, dil)} />
+          <LineList title={m.ladminReport.nakitKasa} lines={ladminCash(report, prev, next, dil)} />
+          <LineList title={m.ladminReport.kart} lines={ladminCard(report, dil)} />
+          <LineList title={m.ladminReport.yazarkasaZ} lines={okc} />
+          <LineList title={m.ladminReport.kasadanCikanlar} lines={outLines} />
           {wasteBlock}
           {report.note ? (
-            <section aria-label="Not">
-              <h3 className={H3}>Not</h3>
+            <section aria-label={m.ladminReport.not}>
+              <h3 className={H3}>{m.ladminReport.not}</h3>
               <p className="pt-1.5 text-sm break-words whitespace-pre-line text-ink">{report.note}</p>
             </section>
           ) : null}
         </div>
-        <MutedLines lines={ladminMeta(report, { photos, revisions })} />
+        <MutedLines lines={ladminMeta(report, { photos, revisions }, dil)} />
       </CardContent>
     </Card>
   );
 }
 
 /** Panelde girilen zayi ve ikram (Zayi / ikram sayfası); ikisi de boşsa "girilmedi" */
-function WasteBlock({ waste }: { waste: { ikram: string | null; zayi: string | null } | null }) {
+function WasteBlock({ waste, dil }: { waste: { ikram: string | null; zayi: string | null } | null; dil: Dil }) {
+  const m = kasaGunMetin(dil);
   if (!waste) return null;
   return (
-    <section aria-label="Zayi ve ikram">
-      <h3 className={H3}>Zayi / ikram (panelde girilen)</h3>
+    <section aria-label={m.ladminReport.zayiVeIkram}>
+      <h3 className={H3}>{m.ladminReport.zayiIkramPaneldeGirilen}</h3>
       {waste.ikram || waste.zayi ? (
         <div className="space-y-1 pt-1.5 text-sm break-words">
           {waste.ikram ? (
             <p>
-              <span className="font-medium text-ink">İkram:</span> <span className="text-ink-soft">{waste.ikram}</span>
+              <span className="font-medium text-ink">{m.ladminReport.ikram}</span> <span className="text-ink-soft">{waste.ikram}</span>
             </p>
           ) : null}
           {waste.zayi ? (
             <p>
-              <span className="font-medium text-ink">Zayi:</span> <span className="text-ink-soft">{waste.zayi}</span>
+              <span className="font-medium text-ink">{m.ladminReport.zayi}</span> <span className="text-ink-soft">{waste.zayi}</span>
             </p>
           ) : null}
         </div>
       ) : (
-        <p className="pt-1.5 text-sm text-ink-mute">Bu gün zayi ya da ikram girilmedi.</p>
+        <p className="pt-1.5 text-sm text-ink-mute">{m.ladminReport.buGunZayiYa}</p>
       )}
     </section>
   );

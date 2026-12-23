@@ -11,6 +11,8 @@ import { asilposDayDetail, type AsilposDayDetail } from "@/lib/asilpos/gun-ayrin
 import { asilposDayOf, type AsilposDay } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { mobilParaAcik } from "@/lib/branch-features";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { subeninParasi } from "@/lib/para";
 import { currentBranches, currentTillBranch } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -37,10 +39,10 @@ export async function loadKasaAsilposDay(date: string, db: DB = getDb(), branchI
  * Kasa tek şubenindir (verilen şube, yoksa kasanın şubesi): geçiş günü yalnız AsilPOS'un şubesinin kasasına uygulanır,
  * ModPOS'ta kalan şubenin her günü ModPOS günüdür (çok şube: her kasa kendi geçiş günüyle; denetim 21 Kasım #5).
  */
-export async function loadKasaAsilpos(date: string, db: DB = getDb(), branchId?: string): Promise<{ asilpos: boolean; day: AsilposDay | null }> {
+export async function loadKasaAsilpos(date: string, db: DB = getDb(), branchId?: string, dil: Dil = "tr"): Promise<{ asilpos: boolean; day: AsilposDay | null }> {
   const sube = branchId ?? (await currentTillBranch());
   if (!isAsilposDay(date, await loadBranchSwitchDay(sube, db))) return { asilpos: false, day: null };
-  return { asilpos: true, day: await loadAsilposDay(date, db, sube) };
+  return { asilpos: true, day: await loadAsilposDay(date, db, sube, dil) };
 }
 
 /**
@@ -146,7 +148,7 @@ export async function loadKasaAsilposDays(
  * (otomatik raporun kuralı, autoMobileOf): ödeme satırları özete girmez, tarayıcıya gitmez. Mobil parası olmayan şubede
  * (Türkiye) okuma ve özet bugünkü gibi
  */
-export async function loadAsilposDay(date: string, db: DB = getDb(), branchId?: string): Promise<AsilposDay | null> {
+export async function loadAsilposDay(date: string, db: DB = getDb(), branchId?: string, dil: Dil = "tr"): Promise<AsilposDay | null> {
   // Tek kasanın günü: verilen şube, yoksa kasanın şubesi (seçili fiziksel şube, "Tümü"de Tuzla)
   const sube = branchId ?? (await currentTillBranch());
   const [row] = await db
@@ -159,10 +161,11 @@ export async function loadAsilposDay(date: string, db: DB = getDb(), branchId?: 
   if (!z.success) return null;
   // Kütük isteğin belleğinden (kayitParasi'nin okuması): para birimi ve mobil para aynı satırdan
   const kutuk = await currentBranches();
-  const para = subeninParasi(kutuk, sube);
+  // Formun bilgi satırları (olması gereken, mobil para) ekranın dilinde
+  const para = ortakBicim(dil).paraBicimi(subeninParasi(kutuk, sube).birim);
   const satir = kutuk.find((b) => b.id === sube);
   const mobil = satir && mobilParaAcik(satir) ? await dayPayments(db, date, sube) : null;
-  return asilposDayOf(z.data, row.receivedAt, para, offDeviceOf(row.offDevice), okcOf(row.okc), iadelerOf(row.iadeler), mobil);
+  return asilposDayOf(z.data, row.receivedAt, para, offDeviceOf(row.offDevice), okcOf(row.okc), iadelerOf(row.iadeler), mobil, dil);
 }
 
 /** Günün ödeme satırları (yalnız mobil paralı şubede; tür ve tutar), yoksa boş */
@@ -213,9 +216,9 @@ export async function loadAsilposBankPos(date: string, db: DB = getDb(), branchI
  * Günün AsilPOS ayrıntısı (Faz 2; src/lib/asilpos/gun-ayrinti.ts), yalnız yöneticinin gün görünümü okur: yazarkasadan
  * geçmeyen, ödeme iptalleri, iptal edilen kalemler, yazarkasa Z no, KDV dökümü, gönderim sırası ve düzeltme; kaç kez
  * gönderildiği sürüm geçmişinden (pos_day_revisions). Gün gelmediyse ya da Z okunamıyorsa null; eski AsilPOS'un gününde
- * bölümler boş
+ * bölümler boş. `dil`: ekranın dili (bölüm başlıkları, etiketler, tutar ve gün yazımı)
  */
-export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branchId?: string): Promise<(AsilposDayDetail & { sends: number }) | null> {
+export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branchId?: string, dil: Dil = "tr"): Promise<(AsilposDayDetail & { sends: number }) | null> {
   const sube = branchId ?? (await currentTillBranch());
   const where = and(eq(s.posDayReports.date, date), eq(s.posDayReports.branchId, sube));
   const [[row], sends] = await Promise.all([
@@ -259,6 +262,6 @@ export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branc
     shiftCounts: row.shiftCounts ? sh.shiftCounts.parse(row.shiftCounts) : undefined,
     discountLines: row.discountLines ? sh.discountLines.parse(row.discountLines) : undefined,
     iadeler: iadelerOf(row.iadeler) ?? undefined,
-  }, await kayitParasi(sube));
+  }, ortakBicim(dil).paraBicimi((await kayitParasi(sube)).birim), dil);
   return { ...detail, sends: Number(sends[0]?.n ?? 0) };
 }

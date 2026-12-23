@@ -178,6 +178,25 @@ describe("tahmini stok şube başına", { skip: !SERVER_URL && "STOK_SUBE_TEST_D
     assert.deepEqual((await db.select().from(s.stockThresholds)).map((r) => r.branchId), ["marina"]);
   });
 
+  test("eşiğin yazıldığı dil: göndermeyen eski sayfa Türkçe yazmıştır, kişinin dili İngilizce olsa da", async () => {
+    const { saveStockThreshold } = await import("../src/server/actions/stock-estimate");
+    const yaz = async (value: string, yazim?: "tr" | "en") => {
+      const r = await saveStockThreshold({ ingredientId: sut, value, yazim, branchId: "marina" });
+      return r.ok ? r.data.value : r.error;
+    };
+    await db.update(s.users).set({ locale: "en" }).where(eq(s.users.id, adminId));
+    await signIn("marina");
+    try {
+      assert.deepEqual([await yaz("1.500"), await yaz("2,5"), await yaz("1.500", "tr"), await yaz("1.500", "en")], [1_500_000, 2500, 1_500_000, 1500]);
+      // Ret yine kişinin dilinde
+      assert.match(String(await yaz("-1")), /negative/i);
+    } finally {
+      await saveStockThreshold({ ingredientId: sut, value: "5", yazim: "tr", branchId: "marina" });
+      await db.update(s.users).set({ locale: null }).where(eq(s.users.id, adminId));
+      await signIn("marina");
+    }
+  });
+
   test("şube seçimi: seçili şube; Tümü'de iki kasa açıkken sorulur; kart seçime göre", async () => {
     await signIn("tuzla");
     assert.deepEqual(await est.pickStockBranch(), { id: "tuzla", name: "Tuzla" });

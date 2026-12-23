@@ -4,6 +4,8 @@ import { and, asc, eq, inArray, lt, notInArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
+import { stokHata } from "@/lib/stok-hata-metin";
 import { zFormBranch } from "@/lib/branches";
 import { countItemLogDetail } from "@/lib/count-item";
 import { logActivity } from "@/server/actions/log";
@@ -21,7 +23,7 @@ import { ekranAcikOlmali } from "@/server/ekran-tipi";
 import { paraKaydiKilidi } from "@/server/para";
 import { lockLedgerForCount, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
 
-import { countLogDetail, planStaffExtras, staffCountIssue } from "./logic";
+import { countLogDetail, planStaffExtras, planHatasi, staffCountIssue } from "./logic";
 
 const addSchema = countItemSchema.extend({ branchId: zFormBranch });
 
@@ -74,10 +76,9 @@ export async function saveStaffStockExtras(month: string, extras: { name: string
     const me = adminActor(await requireCan("kayit.yaz"));
     const m = zMonth.parse(month);
     // Personel bu ayı, geçen ayı yalnız ayın ilk 10 gününde değiştirir (sayim/logic.ts staffCountIssue)
-    const monthIssue = staffCountIssue(me.role, m);
-    if (monthIssue) throw new UserError(monthIssue);
+    if (staffCountIssue(me.role, m, undefined, "tr")) throw new UserError(ikiDilde((dil) => staffCountIssue(me.role, m, undefined, dil)!));
     const data = z
-      .array(z.object({ name: zText("Kalem adı", 120), unit: zText("Birim", 20), qty: z.number().finite().min(0, "Miktar negatif olamaz") }))
+      .array(z.object({ name: zText(dilli(stokHata, (m) => m.kalemAdi), 120), unit: zText(dilli(stokHata, (m) => m.birim), 20), qty: z.number().finite().min(0, zMetin(stokHata, (m) => m.miktarNegatifOlamaz)) }))
       .max(100)
       .parse(extras);
     const b = z.string().max(20_000).optional().parse(base);
@@ -110,8 +111,8 @@ export async function saveStaffStockExtras(month: string, extras: { name: string
           .select()
           .from(s.stockExtras)
           .where(and(lt(s.stockExtras.month, m), notInArray(s.stockExtras.branchId, baskaIsletmeninSubeleri(tx, sube))));
-        const res = planStaffExtras(existing, data, history, prefer);
-        if (!res.ok) throw new UserError(res.error);
+        const res = planStaffExtras(existing, data, history, prefer, "tr");
+        if (!res.ok) throw new UserError(ikiDilde((dil) => planHatasi(planStaffExtras(existing, data, history, prefer, dil))));
         const { updates, deletes, inserts } = res.plan;
         for (const u of updates) await tx.update(s.stockExtras).set({ qty: u.qty }).where(and(eq(s.stockExtras.id, u.id), buSube));
         if (deletes.length) await tx.delete(s.stockExtras).where(and(buSube, inArray(s.stockExtras.id, deletes)));
