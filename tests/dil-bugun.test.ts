@@ -4,7 +4,11 @@
 // Çalıştırma: npx tsx --test tests/dil-bugun.test.ts
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
+
+import ts from "typescript";
 
 import { cashOutCardTitle, cashOutFlags, cashOutRequestTitle, lineChanges, lineText, type CashOutLineT } from "../src/lib/cash-out-requests";
 import { unpricedNotice } from "../src/lib/count-item";
@@ -22,6 +26,8 @@ import { requestCountsText } from "../src/lib/staff-requests";
 import { wasteItemText } from "../src/lib/waste-requests";
 import { zayiIstekMetin } from "../src/lib/zayi-metin";
 
+import { KOK, tsDosyalari } from "./helpers/dil-katalog";
+
 const SATIR: CashOutLineT = { kind: "harcama", amount: 125.5, store: "Market", description: "Buz", receiptDate: null, receiptNo: null, vat: null, docType: "yok", categoryId: null, photoId: null };
 /** Ekranın verdiği biçim: kişinin dilinde, kaydın para biriminde */
 const para = (dil?: Dil) => ortakBicim(dil).paraBicimi("TRY");
@@ -36,7 +42,7 @@ const CUMLELER: [string, (dil?: Dil) => unknown, unknown, unknown][] = [
     "istekteki işaret",
     (d) => cashOutFlags({ op: "ekle", line: { kind: "harcama", amount: 9000, photoId: null }, dayClosed: true, reportDiff: -20 }, para(d), d),
     ["Kapanmış güne fişsiz çıkış ekleniyor"],
-    ["Cash out without a receipt is being added to a closed day"],
+    ["Cash out without a receipt is being added to a day already closed out"],
   ],
   ["bekleyen öneriler", (d) => pendingSummary(2, 1, d), "2 reçete değişikliği ve 1 yeni ürün önerisi onay bekliyor", "2 recipe changes and 1 new product proposal waiting for approval"],
   [
@@ -70,6 +76,34 @@ for (const [ad, cagri, tr, en] of CUMLELER)
     assert.deepEqual(cagri("tr"), tr);
     assert.deepEqual(cagri("en"), en);
   });
+
+/** İşlevin içinde kişinin dilinden kurulan değişkenler: `const dil = await istekDili()`, `const { money } = bicim(dil)` … */
+function kisininDilindeYazan(kaynak: string, dosya = "x.ts"): string[] {
+  const sf = ts.createSourceFile(dosya, kaynak, ts.ScriptTarget.Latest, true);
+  const out: string[] = [];
+  const gecer = (n: ts.Node, adlar: ReadonlySet<string>): boolean => {
+    if (ts.isIdentifier(n)) return n.text === "istekDili" || (adlar.has(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && !(ts.isPropertyAssignment(n.parent) && n.parent.name === n));
+    return ts.forEachChild(n, (c) => gecer(c, adlar) || undefined) ?? false;
+  };
+  const adlari = (n: ts.BindingName): string[] => (ts.isIdentifier(n) ? [n.text] : n.elements.flatMap((e) => (ts.isOmittedExpression(e) ? [] : adlari(e.name))));
+  const gez = (n: ts.Node, adlar: ReadonlySet<string>): void => {
+    if (ts.isBlock(n) || ts.isSourceFile(n)) adlar = new Set(adlar);
+    // Metin ve biçim taşıyan değer: içinde sorgu ya da işlem olan (`await db…`) değişken kaydın kendisidir
+    if (ts.isVariableDeclaration(n) && n.initializer && gecer(n.initializer, adlar) && !/\bdb\b|\btx\b|transaction/.test(n.initializer.getText(sf))) for (const a of adlari(n.name)) (adlar as Set<string>).add(a);
+    if (ts.isCallExpression(n) && n.expression.getText(sf) === "logActivity" && n.arguments.some((a) => gecer(a, adlar))) out.push(`${dosya}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`);
+    ts.forEachChild(n, (c) => gez(c, adlar));
+  };
+  gez(sf, new Set());
+  return out;
+}
+
+test("işlem geçmişinin satırı işlemi yapanın dilinde kurulmaz: tutarı, günü ve eki hep Türkçe", () => {
+  assert.equal(kisininDilindeYazan('async function f() { const { money } = bicim(await istekDili()); await logActivity(me, "Ürün", `${money(3)}`); }').length, 1);
+  assert.equal(kisininDilindeYazan('async function f() { const dil = await istekDili(); const ek = ` (${longDateTR(g, dil)})`; await logActivity(me, "Ürün", `x${ek}`); }').length, 1);
+  assert.equal(kisininDilindeYazan('async function f() { await logActivity(me, "Ürün", bicim("tr").money(3)); return genitive(ad, await istekDili()); }').length, 0);
+  const dosyalar = tsDosyalari("src").filter((f) => !/metin\.ts$/.test(f));
+  assert.deepEqual(dosyalar.flatMap((f) => { const k = readFileSync(join(KOK, f), "utf8"); return k.includes("logActivity(") && k.includes("istekDili") ? kisininDilindeYazan(k, f) : []; }), []);
+});
 
 test("isteğin kayda yazılan başlığı Türkçe", () => {
   assert.equal(cashOutRequestTitle("ekle", "2026-10-22"), "22\u00a0Ekim kasadan çıkan ekleme");

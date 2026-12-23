@@ -69,6 +69,47 @@ export function metinleri(v: unknown, yol = ""): { yol: string; metin: string }[
   return [];
 }
 
+/** Aynı metnin iki dildeki hâli: işlevler iki dilde aynı örnek değerlerle çağrılır (`metinleri` gibi, düşen örnek atlanır) */
+export function ciftleri(tr: unknown, en: unknown, yol = ""): { yol: string; tr: string; en: string }[] {
+  if (typeof tr === "string" && typeof en === "string") return [{ yol, tr: cogulYeri(tr), en: cogulYeri(en) }];
+  if (typeof tr === "function" && typeof en === "function")
+    return ornekler(Math.max(tr.length, en.length)).flatMap((o) => {
+      try {
+        return ciftleri((tr as (...a: unknown[]) => unknown)(...o), (en as (...a: unknown[]) => unknown)(...o), `${yol}()`);
+      } catch {
+        return [];
+      }
+    });
+  if (Array.isArray(tr) && Array.isArray(en)) return tr.flatMap((x, i) => ciftleri(x, en[i], `${yol}[${i}]`));
+  if (tr && en && typeof tr === "object" && typeof en === "object" && !("$$typeof" in tr)) return Object.entries(tr).flatMap(([k, x]) => ciftleri(x, (en as Record<string, unknown>)[k], yol ? `${yol}.${k}` : k));
+  return [];
+}
+
+/**
+ * Sayısı 1 iken çoğul yazan İngilizce işlevler ("1 orders"). Sayı `1` ya da biçimlenmiş `"1"` gelir; işlev ikisinden
+ * birinde doğru yazıyorsa çağıranı onu veriyordur (tipi denetler)
+ */
+export function tekilsizler(v: unknown, yol = ""): { yol: string; metin: string }[] {
+  if (typeof v === "function") {
+    const cikti = [1, "1"].map((bir) => {
+      try {
+        return metinleri((v as (...a: unknown[]) => unknown)(...Array.from({ length: v.length }, () => bir))).map((m) => m.metin);
+      } catch {
+        return [];
+      }
+    });
+    const [sayi, yazi] = cikti.map((c) => c.find((m) => TEKILSIZ.test(m)));
+    return sayi && yazi ? [{ yol: `${yol}()`, metin: sayi }] : [];
+  }
+  if (Array.isArray(v)) return v.flatMap((x, i) => tekilsizler(x, `${yol}[${i}]`));
+  if (v && typeof v === "object" && !("$$typeof" in v)) return Object.entries(v).flatMap(([k, x]) => tekilsizler(x, yol ? `${yol}.${k}` : k));
+  return [];
+}
+
+/** "1 orders", "1 new orders": 1'den sonra en çok iki sıfat ve çoğul ad. "3 / 1 items", "of 1 rows" bütünün sayısıdır, sayılmaz */
+const TEKILSIZ =
+  /(?<![\d.,:–/-])(?<!\d )(?<!\/ )(?<!of )(?<!month’s )\b1 (?:(?!(?:is|isn|was|wasn|has|its|this|and|to|a|the|in|of|on|or|with|for|from|under|can|by|at|gross|net|sales|product|standard|already|list|looks|matches|field|line|day|online)\b)[A-Za-z-]+ ){0,2}(?!(?:is|was|has|its|this|as|does|across|less|gross|sales|series|pcs|looks|matches|stays|ends|relies|yes)\b)[a-z]+s(?![\w-])/;
+
 /** Türkçe harf içermeyen, en az iki harfli sözcükler (küçük harf); adres, kod ve karışık harfli adlar dışarıda */
 export function asciiSozcukler(metin: string): string[] {
   return (metin.replace(/\{\w+\}/g, " ").replace(/\S*[@/_]\S*|\S+\.\w+/g, " ").match(/\p{L}+/gu) ?? []).filter((s) => /^[A-Za-z]?[a-z]+$/.test(s) && s.length > 1 && !/true|false|null/.test(s)).map((s) => s.toLowerCase());

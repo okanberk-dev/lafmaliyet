@@ -28,8 +28,8 @@ export const giderGrubuMetin = katalog("sabit gider grupları", {
   en: {
     kira: {
       ad: "Rent",
-      model: "The rent row in Fixed costs. Shared building costs count under Other.",
-      panel: "The rent row in Fixed costs. Shared building costs count under Other unless their group is selected.",
+      model: "The rent row in Fixed expenses. Shared building costs count under Other.",
+      panel: "The rent row in Fixed expenses. Shared building costs count under Other unless their group is selected.",
     },
     personel: {
       ad: "Staff (salary + SGK, part-time, meals)",

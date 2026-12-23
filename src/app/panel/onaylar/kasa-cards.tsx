@@ -313,7 +313,7 @@ function asilposZLine(day: AsilposDay, { money }: ParaBicimi, dil: Dil = "tr"): 
     v.zNo ? `Z ${v.zNo.value}` : null,
     n("receipts") !== null ? m.fis(n("receipts") ?? 0) : null,
     n("zTotal") !== null ? money(n("zTotal")!) : null,
-    n("cash") !== null ? `nakit ${money(n("cash")!)}` : null,
+    n("cash") !== null ? m.nakit(money(n("cash")!)) : null,
     n("countedCash") !== null ? m.sayilan(money(n("countedCash")!)) : m.sayimYok,
   ].filter(Boolean);
   return m.asilposGunSonu(parts.join(" · "));

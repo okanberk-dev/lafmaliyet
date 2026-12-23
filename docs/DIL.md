@@ -118,10 +118,15 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Zayi & ikram | Waste & comps | Siparişler | Orders |
 | Genel bakış | Overview | Bugün | Today |
 | Kasadan çıkan | Cash out | Gün sonu | End of day |
+| Ödenmez / ikram | No charge / comp | Aylık harcamalar | Monthly spending |
+| Kapalı gün (kafe açılmadı) | Closed day | Kapanmış gün (günün işlemi bitti) | Day already closed out |
+
+Ekranın adı metinde menüdekiyle aynı yazılır. "unpaid" yalnız borçtur; ödenmez ve ikram için kullanılmaz.
 
 ## Testler
 
-- `tests/dil-katalog.test.ts`: iki dilin anahtarları, işlevleri, yerleri aynı; İngilizcede Türkçe sözcük yok.
+- `tests/dil-katalog.test.ts`: iki dilin anahtarları, işlevleri, yerleri aynı; İngilizcede Türkçe sözcük yok, sözlükteki
+  terim ve ekran adı her katalogda aynı, sayısı 1 olan metin tekil.
 - `tests/dil-kapsam.test.ts`: listedeki dosyada katalog dışında ekran metni yok. Bilerek sabit metin satırında ya da üstündeki
   satırda `// dil-sabit: <neden>` ister.
 - `tests/dil-cozum*.test.ts`, `tests/dil-cerez.test.ts`, `tests/dil-hesap-db.test.ts`: sıra, kapılar, çerezler, seçim.

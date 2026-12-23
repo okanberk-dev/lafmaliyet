@@ -6,8 +6,8 @@
  *
  * Metin üç kuraldan birine takılır:
  *   1. Türkçe harf içeren her metin (nerede olursa olsun);
- *   2. Türkçe harfsiz Türkçe sözcük, metin cümle gibi yazılmışsa (boşluklu ya da büyük harfle başlıyor); koddaki Türkçe
- *      kimlikler ("adet", "kasa") takılmaz;
+ *   2. Türkçe harfsiz Türkçe sözcük, metin cümle gibi yazılmışsa (boşluklu ya da büyük harfle başlıyor) ya da şablonda bir
+ *      değerin yanında boşlukla duruyorsa (`nakit ${tutar}`); koddaki Türkçe kimlikler ("adet", `kasa-${id}`) takılmaz;
  *   3. kullanıcının gördüğü yerdeki harfli her metin, dili ne olursa olsun: JSX metni, görünür özellikler, `label`, `title`
  *      gibi alanlar, bildirim ve onay işlevlerinin ilk değeri, `UserError`, zod iletisi.
  * Ayrıca sayfanın Türkçe biçimleyicileri doğrudan içe aktarması (`useBicim` / `bicim(dil)` kullanılmalı) ve dili verilmezse
@@ -38,8 +38,12 @@ const MARKA = new Set(MARKALAR.map((m) => m.toLowerCase()));
 
 const GORUNUR_OZELLIK = new Set(["title", "placeholder", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext", "alt", "label", "description", "baslik", "aciklama", "hint", "emptyText"]);
 const GORUNUR_ALAN = new Set(["label", "title", "description", "baslik", "aciklama", "placeholder", "text"]);
-/** Değeri hiç görünmeyen özellikler */
-const ATLANAN_OZELLIK = /^(className|href|id|key|lang|role|type|name|value|src|rel|target|method|action|autoComplete|inputMode|htmlFor|style|d|viewBox|fill|stroke|data-.*|.*ClassName)$/;
+/** Değeri hiç görünmeyen özellikler. `name` yalnız form ögesinde kimliktir; bileşende (`<Kart name="…" />`) ekrana çıkabilir */
+const ATLANAN_OZELLIK = /^(className|href|id|key|lang|role|type|value|src|rel|target|method|action|autoComplete|inputMode|htmlFor|style|d|viewBox|fill|stroke|data-.*|.*ClassName)$/;
+const atlananMi = (a: ts.JsxAttribute, sf: ts.SourceFile): boolean => {
+  const ad = a.name.getText(sf);
+  return ATLANAN_OZELLIK.test(ad) || (ad === "name" && /^[a-z]/.test(a.parent.parent.tagName.getText(sf)));
+};
 const ILK_DEGER = /^(toast(\.\w+)?|notify\w*|confirm\w*|bildir\w*)$/;
 const ZOD_ILETI = new Set(["message", "error"]);
 const BICIMLEYICI: Record<string, ReadonlySet<string>> = {
@@ -110,7 +114,7 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
     }
     if (ts.isExportDeclaration(n) || ts.isTypeNode(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)) return;
     // Atlanan özelliğin kendi değeri görünmez; içindeki JSX görünür (`action={<Button>…</Button>}`)
-    if (ts.isJsxAttribute(n) && ATLANAN_OZELLIK.test(n.name.getText(sf))) return void ts.forEachChild(n, icindekiJsx);
+    if (ts.isJsxAttribute(n) && atlananMi(n, sf)) return void ts.forEachChild(n, icindekiJsx);
     if (ts.isCallExpression(n)) {
       const ad = n.expression.getText(sf);
       if (/^console\.|\.localeCompare$/.test(ad)) return;
@@ -127,7 +131,11 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
     if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return metinDenetle(n, n.text, gorunurMu(n));
     if (ts.isTemplateExpression(n)) {
       const tam = n.head.text + n.templateSpans.map((s) => ` ${s.literal.text}`).join("");
+      const once = out.length;
       metinDenetle(n, tam, gorunurMu(n));
+      // Tek küçük harfli sözcük, değerin yanında ("nakit 3.100 ₺"): boşlukla ayrılmış tam sözcükse metindir
+      const parcali = n.head.text + n.templateSpans.map((s) => `\0${s.literal.text}`).join("");
+      if (out.length === once && !tam.includes("var(--") && parcali.split(/\s+/).length > 1 && parcali.split(/\s+/).some((w) => /^[a-z]+[.,:;]?$/.test(w) && TURKCE_ASCII.has(w.replace(/\W/, "")) && !MARKA.has(w))) ekle(n, "sozcuk", tam);
       n.templateSpans.forEach((s) => gez(s.expression));
       return;
     }

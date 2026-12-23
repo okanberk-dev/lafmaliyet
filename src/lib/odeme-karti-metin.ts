@@ -72,9 +72,9 @@ export const odemeKartiMetin = katalog("ödeme ve stok kartı", {
     kalan: {
       bugun: "Today",
       yarin: "Tomorrow",
-      kaldi: (n) => `${n} days left`,
+      kaldi: (n) => `${n} ${String(n) === "1" ? "day" : "days"} left`,
       dun: "Was due yesterday",
-      gecikti: (n) => `${n} days overdue`,
+      gecikti: (n) => `${n} ${String(n) === "1" ? "day" : "days"} overdue`,
     },
     tur: { kira: "Rent", vergi: "Tax", sgk: "SGK", maas: "Salary", abonelik: "Subscription", fatura: "Invoice", odeme: "Payment", diger: "Other" },
     yontem: { kasa: "From the till", elden: "In cash (not from the till)", havale: "Bank transfer", kart: "Card", cek: "Cheque / note", diger: "Other" },

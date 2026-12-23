@@ -99,7 +99,7 @@ export const bugunOrtakMetin = katalog("bugün ve genel bakış ortak", {
     liste: {
       baslik: (ad) => `${ad} checklist`,
       ve: (a, b) => `${a} and ${b}`,
-      kisiDaha: (n) => `${n} others`,
+      kisiDaha: (n) => `${n} ${n === 1 ? "other" : "others"}`,
       madde: (n) => `${n} ${n === "1" ? "item" : "items"}`,
       fotografli: (n) => `, ${n} with a photo`,
     },
@@ -127,7 +127,7 @@ export const bugunOrtakMetin = katalog("bugün ve genel bakış ortak", {
     kasadaki: {
       bugundenBeri: "since today",
       dundenBeri: "since yesterday",
-      gundur: (n) => `for ${n} days`,
+      gundur: (n) => `for ${n} ${String(n) === "1" ? "day" : "days"}`,
       once: (n) => (n === 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`),
       isaret: (kim, ne, n) => `${kim} (${ne}, ${n} ${n === "1" ? "price" : "prices"})`,
       isaretledi: (liste) => `Marked at the till: ${liste}.`,
@@ -174,7 +174,7 @@ export const bugunOrtakMetin = katalog("bugün ve genel bakış ortak", {
       parasutKesildi: "The Paraşüt job was cut off",
       parasutKesildiNeden: "The function ran out of time; the next run carries on from there.",
       personelEposta: "The staff email couldn’t be sent",
-      yedekEski: (n) => `${n} days since the last backup`,
+      yedekEski: (n) => `${n} ${String(n) === "1" ? "day" : "days"} since the last backup`,
       yedekYok: "No backup downloaded yet",
       yedekNasil: "Settings › Backup › Download backup; keep the file on your computer or in Drive.",
       kota: (n) => `The database is ${n}% full`,

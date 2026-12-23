@@ -308,7 +308,7 @@ export const fotoMetin = katalog("foto", {
       kdvToplamin20Fazla: "VAT looks like more than 20% of the total; check it.",
       kategoriSecin: "Choose a category.",
       fisKartlaOdenmisGorunuyor: "The receipt looks paid by card. If the money didn’t come from the till, don’t add it here.",
-      buBirParasutDe: (x) => `This is an ${x}. If it will also reach the accounting system (Paraşüt), don’t add it to Monthly expenses.`,
+      buBirParasutDe: (x) => `This is an ${x}. If it will also reach the accounting system (Paraşüt), don’t add it to Monthly spending.`,
       eArsivFatura: "e-Archive invoice (e-Arşiv)",
       fatura: "invoice",
       toplamOkunamadiTutariElle: "The total couldn’t be read; enter the amount by hand.",

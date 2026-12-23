@@ -28,6 +28,8 @@ test("tarama: gömülü metin yakalanır", () => {
   assert.deepEqual(kurallar('const m = "Tutar eksik";'), ["sozcuk"]);
   assert.deepEqual(kurallar("const m = `${n} kayıt`;"), ["harf"]);
   assert.deepEqual(kurallar('const x = <Kutu action={acik ? <Button value="kasa">Yeni</Button> : null} />;'), ["gorunur"], "atlanan özelliğin içindeki JSX");
+  assert.deepEqual(kurallar('const x = <Kart name="Bütün menü" />;'), ["harf"], "bileşenin adı ekrana çıkar");
+  assert.deepEqual(kurallar("const s = [`nakit ${money(n)}`, `${n} adet`];"), ["sozcuk", "sozcuk"], "değerin yanındaki tek sözcük");
 });
 
 test("tarama: kod, kimlik, marka ve gerekçeli istisna takılmaz", () => {
@@ -44,6 +46,8 @@ test("tarama: kod, kimlik, marka ve gerekçeli istisna takılmaz", () => {
     'const x = "Muhtasar beyannamesi"; // dil-sabit: resmî dosya adı',
     '{/* dil-sabit: dosya */}\nconst y = "Şube";',
     "type T = { a: 'Şube' };",
+    'const x = <input name="şube" />;',
+    "const id = `kasa-${n}`; const k = `adet:${n}`; const c = `flex ${ek}`;",
   ])
     assert.deepEqual(kaynakTara("x.tsx", k), [], k);
 });

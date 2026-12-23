@@ -72,12 +72,12 @@ export const ikramMetin = katalog("ikram", {
     notCounted: "Not counted: the comp in AsilPOS is counted",
     listTitle: "Comps and waste marked in AsilPOS",
     none: "No comps or waste were marked in AsilPOS on this day.",
-    waiting: "AsilPOS hasn’t closed this day yet; comps and waste arrive with the end of day.",
+    waiting: "The AsilPOS end of day for this day hasn’t arrived; comps and waste arrive with the end of day.",
     unmatched: "not linked to a product: not counted in usage",
     service: "service: not counted in usage",
     maybeTwice: "Also entered as waste in AsilPOS: if it’s the same item, this entry should be deleted",
     zayiNote: "Products marked with “Write off” on the AsilPOS till arrive here with the end of day; don’t enter them here again.",
-    waitingPast: "AsilPOS never closed this day. Product comps can be entered here for this day; if the end of day arrives later, the AsilPOS ones are counted.",
+    waitingPast: "The AsilPOS end of day for this day hasn’t arrived. Product comps can be entered here for this day; if it arrives later, the AsilPOS ones are counted.",
   },
 });
 hatalariKaydet(ikramMetin);

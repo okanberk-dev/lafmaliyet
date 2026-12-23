@@ -190,7 +190,7 @@ export function CategoriesPanel({
             </ul>
             <CategoryCard
               total
-              name="Bütün menü"
+              name={m.butunMenu}
               info={
                 menu && menu.count !== totalCount
                   ? m.ortalamalarRecetesiOlanUrunun(num(menu.count), num(totalCount - menu.count))

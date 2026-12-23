@@ -45,7 +45,7 @@ export const aliciMetin = katalog("alici", {
     birMudurHesabininAdresi: (email, x, mANAGERNOTE) => `${email} is the address of a branch manager account; ${x}. ${mANAGERNOTE}`,
     subelerleSinirliBirYoneticinin: (email) => `${email} is the address of an admin limited to some branches; they only get e-mails for their own branches. Select only their branches.`,
     pasifBirHesabinAdresi2: (email) => `${email} is the address of an inactive account; no e-mail is sent to it. If you delete the account under Users, the address can be a recipient.`,
-    buListeyeEklenemiyorGerekirse: (email) => `${email} can’t be added to this list. If needed, ask the main admin.`,
+    buListeyeEklenemiyorGerekirse: (email) => `${email} can’t be added to this list. If needed, ask the primary admin.`,
     ve: (x, x2) => `${x} and ${x2}`,
     ve2: " and ",
     hicbiriBuEPostayi: (subject, dropped) => `${subject}: none of them can receive this e-mail: ${dropped}.`,

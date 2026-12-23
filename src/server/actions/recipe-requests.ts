@@ -43,13 +43,15 @@ import { recordRecipeVersion } from "@/server/data/recipe-versions";
 import { approvedNewPairs, lockNewProducts } from "@/server/data/recipe-requests";
 import { currentSnapshot } from "@/server/data/recipe-snapshot";
 import { getDb, schema as s } from "@/server/db";
-import { istekDili } from "@/server/dil";
 import { loadIngredientCategories } from "@/server/ingredient-lists";
 import { lockMenu } from "@/server/site-menu/sync";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMoney, zOptText } from "./util";
 import { ekranAcikOlmali } from "@/server/ekran-tipi";
+
+/** İşlem geçmişinin tutarı: kayıt herkesindir, işlemi yapanın dilinde yazılmaz (docs/DIL.md) */
+const { money: gecmisTutari } = bicim("tr");
 
 const zId = z.number().int().positive();
 
@@ -316,7 +318,6 @@ const newProductSchema = z.object({
  * yeniden hesaplanır.
  */
 export async function proposeNewProduct(input: z.input<typeof newProductSchema>) {
-  const { money } = bicim(await istekDili());
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "isletme"));
     await kafeIsiKapisi();
@@ -384,7 +385,7 @@ export async function proposeNewProduct(input: z.input<typeof newProductSchema>)
       }
     });
     // "Çilekli Matcha · M (önerilen 185 ₺), L"
-    const sizes = data.sizes.map((x) => (x.price !== null ? `${x.size} (önerilen ${money(x.price)})` : x.size)).join(", "); // dil-sabit: işlem geçmişi
+    const sizes = data.sizes.map((x) => (x.price !== null ? `${x.size} (önerilen ${gecmisTutari(x.price)})` : x.size)).join(", "); // dil-sabit: işlem geçmişi
     await logActivity(me, "Yeni ürün önerisi", `${data.name} · ${sizes}`);
     refresh();
     return { sizes: data.sizes.length };
@@ -452,7 +453,6 @@ const approveNewSchema = z.object({
  * `name` yazılan addır.
  */
 export async function approveNewProduct(input: z.input<typeof approveNewSchema>) {
-  const { money } = bicim(await istekDili());
   return attempt(async () => {
     const me = await requireAdmin("isletme");
     const data = approveNewSchema.parse(input);
@@ -521,12 +521,12 @@ export async function approveNewProduct(input: z.input<typeof approveNewSchema>)
       return { productId: created.id, name, size, who: req.requestedByName, proposedPrice: req.proposed.price ?? null, branches: created.branches };
     });
     // Personelin önerdiği fiyat değiştirildiyse o da yazılır: "Çilekli Matcha M · 190 ₺ (önerilen 185 ₺) · Ayşe'nin önerisi"
-    const proposed = outcome.proposedPrice !== null && Math.abs(outcome.proposedPrice - data.price) >= 0.005 ? ` (önerilen ${money(outcome.proposedPrice)})` : ""; // dil-sabit: işlem geçmişi
+    const proposed = outcome.proposedPrice !== null && Math.abs(outcome.proposedPrice - data.price) >= 0.005 ? ` (önerilen ${gecmisTutari(outcome.proposedPrice)})` : ""; // dil-sabit: işlem geçmişi
     const names = outcome.branches.map((id) => selling.find((b) => b.id === id)?.name ?? id);
     await logActivity(
       me,
       "Yeni ürün (öneriden)",
-      `${outcome.name} ${outcome.size} · ${money(data.price)}${proposed} · ${genitive(outcome.who, "tr")} önerisi${names.length ? ` · satıldığı şube: ${names.join(", ")}` : ""}`,
+      `${outcome.name} ${outcome.size} · ${gecmisTutari(data.price)}${proposed} · ${genitive(outcome.who, "tr")} önerisi${names.length ? ` · satıldığı şube: ${names.join(", ")}` : ""}`,
       // Tek şubeyse kaydın şubesi o; birden çoksa işletme geneli (Yeni ürün ile aynı)
       outcome.branches.length === 1 ? { branchId: outcome.branches[0] } : outcome.branches.length > 1 ? { branchId: null } : {},
     );

@@ -86,7 +86,8 @@ ekran İngilizce tablosundan izlenir):
 kişinin dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişiklik yok. Ayrı işleme: bekleyen kasa isteğinin
 zil satırı şubenin müdüründe de görünür (`docs/BILDIRIMLER.md`). Bilerek Türkçe kalan: ay sonu tahmini ve İçgörüler kartı,
 isteğin kayıttaki başlığı (Onaylar › son kararlar), zil satırları. `dil-kasa-sayim` (#613) ile ortak dosyalar: hangisi ikinci
-birleşirse `src/lib/dil/turkce-ascii.ts` yeniden üretilir (`npx tsx scripts/turkce-ascii.ts`).
+birleşirse `src/lib/dil/turkce-ascii.ts` yeniden üretilir (`npx tsx scripts/turkce-ascii.ts`). Kalan: sayısı 1 olan İngilizce
+metnin tekil denetimi (`tests/dil-katalog.test.ts`) mağazanın eski kataloglarına (`src/lib/perakende`) henüz bakmıyor.
 
 Uyarlanan testler: ekran sözünü kaynakta arayan testler çevrilmiş dosyayı `turkceKaynak` ile okuyor (savları aynı); bağlantı
 yanıtının alan listesi `kisiDilleri` ile, sorgu listesi `kdil` ile uzadı; yönetici kapsamı ve üst çubuk testlerinde birer sav
