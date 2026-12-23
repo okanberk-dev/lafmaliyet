@@ -190,6 +190,10 @@ async function main() {
     }
     denetle([1.5, 1500].includes(Number(sayim[0]?.qty)), `"1.5" KG sayıldı (${JSON.stringify(sayim[0] ?? null)})`);
     temiz(await metin(s), "kaydedilen sayım");
+    // Süzgeç açıkken görünen sayaç ve birimi ("1 / 72 items")
+    await s.fill("main input[placeholder='Search items']", kalem.name);
+    denetle(await bekle(s, /\d+ \/ \d+ items/), "aranan kalemin sayacı İngilizce");
+    temiz(await metin(s), "süzülmüş sayım");
 
     console.log("4. Ekranlar (İngilizce)");
     const { s: m } = await kisiyle(k.mudur.eposta, null);

@@ -36,7 +36,7 @@ export interface Bulgu {
 const TURKCE_HARF = /[çğıöşüÇĞİÖŞÜ]/;
 const MARKA = new Set(MARKALAR.map((m) => m.toLowerCase()));
 
-const GORUNUR_OZELLIK = new Set(["title", "placeholder", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext", "alt", "label", "description", "baslik", "aciklama", "hint", "emptyText"]);
+const GORUNUR_OZELLIK = new Set(["title", "placeholder", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext", "alt", "label", "description", "baslik", "aciklama", "hint", "emptyText", "unit"]);
 const GORUNUR_ALAN = new Set(["label", "title", "description", "baslik", "aciklama", "placeholder", "text"]);
 /** Değeri hiç görünmeyen özellikler */
 const ATLANAN_OZELLIK = /^(className|href|id|key|lang|role|type|name|value|src|rel|target|method|action|autoComplete|inputMode|htmlFor|style|d|viewBox|fill|stroke|data-.*|.*ClassName)$/;

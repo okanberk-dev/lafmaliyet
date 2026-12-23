@@ -1166,7 +1166,7 @@ const CountToolbar = memo(function CountToolbar({
         onClear={onClear}
         shown={filtered ? shownCount : undefined}
         total={filtered ? total : undefined}
-        unit="kalem"
+        unit={soz.form.kalemBirimi}
         className="max-sm:[&>p]:w-full"
       >
         <SearchField className="flex-1 basis-28 sm:basis-56" value={q} onChange={onQuery} placeholder={soz.form.kalemAra} label={soz.form.sayimKalemlerindeAra} />
