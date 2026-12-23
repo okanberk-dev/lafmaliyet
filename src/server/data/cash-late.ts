@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 
 import { branchDayKey, businessDate, carryCheck, LATE_REPORT_DAYS, lateMissingDays, type CarryCheck, type CashReportFields } from "@/lib/cash-report";
 import { partialStart, tillOpenedOn, type TillOpening } from "@/lib/cash-month";
-import { cashDaySubject, cashSubjectBranch, handedToText, lateBell, lateBranchOf, lateByText, LatePayload, lateFields, type LatePayloadT } from "@/lib/cash-requests";
+import { cashDaySubject, cashSubjectBranch, lateBell, lateBranchOf, lateByText, LatePayload, lateFields, type LatePayloadT } from "@/lib/cash-requests";
 import { asilposDiffs, type AsilposDiff } from "@/lib/asilpos/diffs";
 import { formAsilposDay, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -257,8 +257,8 @@ export interface LateCard {
   lateBy: string;
   fields: CashReportFields;
   cashDiff: number;
-  /** "Teslim edilen 3.000 ₺ · Ayşe'ye göre: Mehmet'e" için teslim alan ("Mehmet", "bankaya") */
-  handedTo: string | null;
+  /** "Teslim edilen 3.000 ₺ · Ayşe'ye göre: Mehmet'e" için teslim alan; sözünü ("Mehmet'e", "bankaya") kart kişinin dilinde türüne göre yazar */
+  handedTo: { kind: "banka" } | { kind: "ad"; name: string } | null;
   photos: CashPhotoDTO[];
   /** Fotoğraftan farklı yazılanlar (okumaya göre) */
   diffs: PhotoDiff[];
@@ -406,7 +406,7 @@ export async function lateCards(now = new Date(), dil: Dil = "tr"): Promise<(Lat
       lateBy: lateByText(date, x.createdAt, dil),
       fields,
       cashDiff: p.cashDiff,
-      handedTo: handedToText(p.handedTo, dil),
+      handedTo: !p.handedTo || p.handedTo.kind === "banka" ? p.handedTo : { kind: "ad", name: p.handedTo.name },
       photos: photos.photos,
       diffs: photoDiffs(photos.readings, savedFields(fields), dil),
       // AsilPOS'un gün sonu varken kanıt odur: okunmamış fotoğraf uyarısı yok

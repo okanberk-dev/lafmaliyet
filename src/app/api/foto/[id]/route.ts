@@ -28,6 +28,7 @@ async function allowed(request: NextRequest, params: Promise<{ id: string }>): P
   if (!Number.isInteger(id) || id <= 0) return { ok: false, res: await hataYaniti(NOT_FOUND_TEXT, 404) };
   const photo = await getPhoto(id);
   if (!photo || (photo.expiresAt && photo.expiresAt.getTime() <= Date.now())) return { ok: false, res: await hataYaniti(NOT_FOUND_TEXT, 404) };
+  // dil-sabit: hataYaniti kişinin diline çevirir
   if (!(await canViewPhoto(me, photo))) return { ok: false, res: await hataYaniti(FORBIDDEN_TEXT, 403) };
   const original = request.nextUrl.searchParams.get("v") === "asil";
   if (original && photo.originalSize === null) return { ok: false, res: await hataYaniti(fotoHata.tr.yol.asilYok, 404) };

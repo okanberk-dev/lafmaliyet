@@ -115,6 +115,7 @@ export function BranchViewCard({ rows, prefs, always }: { rows: BranchViewRow[];
         <ul className="space-y-1.5">
           {always.map((a) => (
             <li key={a.title} className="leading-5">
+              {/* dil-sabit: ikisi de kataloğun kişinin dilindeki yarısından (gorunumMetin › herZaman) */}
               <span className="font-medium text-ink-soft">{a.title}</span>: {a.reason}
             </li>
           ))}

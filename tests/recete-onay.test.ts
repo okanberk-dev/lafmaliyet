@@ -3,11 +3,11 @@
 // Çalıştırma: npx tsx --test tests/recete-onay.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { diffRecipe, estimateNames, qtyLabel, sameQty, sameRecipe, summarizeDiff, type RecipeSnapshot } from "../src/lib/recipe-change";
+
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const line = (ingredientId: number, name: string, qty: number, unit = "ml", qtyExpr: string | null = null, note: string | null = null) => ({
   ingredientId,
@@ -99,12 +99,12 @@ test("özet uzunsa kısaltılır", () => {
 // sonra değiştiyse önce bugünkü hâl; onay ürünün yalnız reçetesini ve notunu yazar) gerçek veritabanında:
 // tests/recete-onay-db.test.ts
 test("Onaylar sayfasının adı ve reçete bölümünün son kararları", () => {
-  assert.match(readFileSync(join(process.cwd(), "src/app/panel/onaylar/page.tsx"), "utf8"), /title="Onaylar"/);
-  assert.match(readFileSync(join(process.cwd(), "src/app/panel/onaylar/review-list.tsx"), "utf8"), /title="Reçete: son kararlar"/);
+  assert.match(turkceKaynak("src/app/panel/onaylar/page.tsx"), /title="Onaylar"/);
+  assert.match(turkceKaynak("src/app/panel/onaylar/review-list.tsx"), /title="Reçete: son kararlar"/);
 });
 
 test("personelin reçete defteri verisinde fiyat ve maliyet yok", () => {
-  const page = readFileSync(join(process.cwd(), "src/app/panel/receteler/page.tsx"), "utf8");
+  const page = turkceKaynak("src/app/panel/receteler/page.tsx");
   for (const word of ["unitCost", "price", "cost", "packagePrice", "hedefMaliyet", "kdv"]) {
     assert.doesNotMatch(page, new RegExp(`\\b${word}\\b`), `${word} reçete defterine geçmemeli`);
   }
@@ -127,9 +127,9 @@ test("değişiklik önerisi: eklenen ya da miktarı değişen satırın tahmini 
   };
   assert.deepEqual(estimateNames(before, after, byId), ["Süt", "Lavanta şurubu"]);
   assert.deepEqual(estimateNames(before, before, byId), []);
-  const page = readFileSync(join(process.cwd(), "src/app/panel/onaylar/page.tsx"), "utf8");
+  const page = turkceKaynak("src/app/panel/onaylar/page.tsx");
   assert.match(page, /estimates: estimateNames\(r\.before, r\.after, model\.ingById\)/);
-  const list = readFileSync(join(process.cwd(), "src/app/panel/onaylar/review-list.tsx"), "utf8");
+  const list = turkceKaynak("src/app/panel/onaylar/review-list.tsx");
   assert.match(list, /<EstimateNote names=\{item\.estimates\} \/>/);
   assert.match(list, /Tahmini fiyatlı: \{names\.join\(", "\)\}\. Paket fiyatı faturadan gelmedi; maliyet kesin değil\./);
 });

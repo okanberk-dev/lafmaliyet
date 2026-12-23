@@ -5,10 +5,13 @@ import { z } from "zod";
 
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
 import { siparisSubeleri } from "@/lib/branch-features";
+import { zMetin } from "@/lib/dil/hata";
+import { siparisMetin } from "@/lib/site-orders/siparis-metin";
 import { isletmeDuzeyi, KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { kafeIsiKapisi } from "@/server/branch-features";
 import { listBranches } from "@/server/branches";
+import { istekDili } from "@/server/dil";
 import { holdSoldOutCore, setSoldOutCore } from "@/server/site-menu/sold-out-core";
 
 import { attempt, UserError } from "./util";
@@ -18,7 +21,7 @@ import { attempt, UserError } from "./util";
  * çekirdekte (src/server/site-menu/sold-out-core.ts). Dönüşte yalnız değişti mi, metin ve ürünün adı: fiyat yok.
  */
 
-const zSiteMenuId = z.string().regex(SITE_MENU_ID, "Geçersiz ürün");
+const zSiteMenuId = z.string().regex(SITE_MENU_ID, zMetin(siparisMetin, (m) => m.gecersizUrun));
 const zSet = z.object({ siteMenuId: zSiteMenuId, soldOut: z.boolean() });
 const zHold = z.object({ siteMenuId: zSiteMenuId });
 
@@ -30,7 +33,7 @@ export async function setSoldOut(input: z.input<typeof zSet>) {
     await kafeIsiKapisi();
     // Şubelerle sınırlı yönetici: şubelerinden biri siteye bağlı olmalı; işletme geneli onun değilse müdür gibi yazar
     if (kapsamliMi(me) && !siparisSubeleri(await listBranches()).length) throw new UserError(KAPSAM_METINLERI.tr.YAZIM);
-    const r = await setSoldOutCore({ id: me.id, name: me.name, role: isletmeDuzeyi(me) }, data);
+    const r = await setSoldOutCore({ id: me.id, name: me.name, role: isletmeDuzeyi(me) }, data, undefined, await istekDili());
     refresh();
     return { changed: r.changed, message: r.message, name: r.name };
   });
@@ -41,7 +44,7 @@ export async function holdSoldOut(input: z.input<typeof zHold>) {
   return attempt(async () => {
     const me = await requireAdmin("isletme");
     const data = zHold.parse(input);
-    const r = await holdSoldOutCore({ id: me.id, name: me.name, role: "admin" }, data);
+    const r = await holdSoldOutCore({ id: me.id, name: me.name, role: "admin" }, data, undefined, await istekDili());
     refresh();
     return { changed: r.changed, message: r.message, name: r.name };
   });

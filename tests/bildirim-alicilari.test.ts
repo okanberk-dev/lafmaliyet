@@ -305,8 +305,8 @@ test("Tükendi: personel okuma ve yazımın kurulum hatasında sabit metin (sonu
   assert.equal(staffSiteText(), STAFF_SITE_ERROR);
   // Çekirdek iki yolda da rolü ve sonucu verir (okuma da: önceden yöneticinin metniyle dönüyordu)
   const core = read("src/server/site-menu/sold-out-core.ts");
-  assert.match(core, /siteFailureText\(e\.message, e\.cause as PushFailure \| undefined, me\.role, \{ consequence \}\)/);
-  assert.match(core, /siteFailureText\(`\$\{e\.message\}; \$\{consequence\}\.`, e\.failure, me\.role, \{ consequence, read: true \}\)/);
+  assert.match(core, /siteFailureText\(siteHatasi\(e\.message\), e\.cause as PushFailure \| undefined, me\.role, \{ consequence: cozHata\(consequence\) \}\)/);
+  assert.match(core, /siteFailureText\(`\$\{siteHatasi\(e\.message\)\}; \$\{cozHata\(consequence\)\}\.`, e\.failure, me\.role, \{ consequence: cozHata\(consequence\), read: true \}\)/);
   assert.equal([...core.matchAll(/await liveItem\(me, secret, c\.id, /g)].length, 2);
 });
 

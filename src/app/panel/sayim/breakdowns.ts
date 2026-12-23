@@ -9,7 +9,7 @@ import { listHref as hammaddeHref } from "../hammaddeler/breakdowns";
 
 import { isFifoLine, lineAmount, type CountLineValue } from "./logic";
 import type { Dil } from "@/lib/dil";
-import { birimAdi } from "@/lib/dil/birim";
+import { birimAdi, miktarBirimi } from "@/lib/dil/birim";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { bicim } from "@/lib/dil/bicim";
 import { sayimFormMetin } from "./form-metin";
@@ -38,7 +38,7 @@ export function lineUnit(line: StockBreakdownLine, value: number | null): string
 /** "2,5 KG × 412,30 ₺" */
 const qtyPrice = (qty: number, unit: string, price: number, dil: Dil = "tr") => {
   const { num, tl } = bicim(dil);
-  return `${num(qty, 3)} ${birimAdi(unit, dil)} × ${tl(price, 2)}`;
+  return `${miktarBirimi(num(qty, 3), unit, dil)} × ${tl(price, 2)}`;
 };
 
 /**
@@ -69,7 +69,7 @@ export function stockBreakdown(
         unpriced.push({
           key: `l${l.id}`,
           label: l.name,
-          sub: `${num(v, 3)} ${birimAdi(unit, dil)} · ${g.name}`,
+          sub: `${miktarBirimi(num(v, 3), unit, dil)} · ${g.name}`,
           amount: 0,
           display: m.dokum.fiyatYok,
           tone: "warn",
@@ -91,7 +91,7 @@ export function stockBreakdown(
     const label = e.name.trim() || m.dokum.adiYazilmamisKalem;
     const unit = e.unit.trim() || "ADET"; // dil-sabit: birimin kaydı, ekrana birimAdi yazar
     if (!price) {
-      unpriced.push({ key: `e${i}`, label, sub: m.dokum.listedeOlmayanlar(num(q, 3), birimAdi(unit, dil)), amount: 0, display: m.dokum.fiyatYok, tone: "warn" });
+      unpriced.push({ key: `e${i}`, label, sub: m.dokum.listedeOlmayanlar(num(q, 3), birimAdi(unit, dil, num(q, 3))), amount: 0, display: m.dokum.fiyatYok, tone: "warn" });
       return;
     }
     extraRows.push({ key: `e${i}`, label, sub: qtyPrice(q, unit, price, dil), amount: q * price });

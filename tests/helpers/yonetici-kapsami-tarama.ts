@@ -87,6 +87,8 @@ const METODLAR = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
  * (asistan, sesli asistan) oturumu kendi tutucusuyla okur ve kapsamlı yöneticiyi orada durdurur
  */
 const OTURUM_OKUYAN = /from "@\/server\/auth\/dal"/;
+/** İsteğin dili oturumdaki kişiden okunur (src/server/dil.ts); `formIletisi` dili formdan alır */
+const DIL_OKUYAN = /\b(istekDili|iletiCevir|magazaDili|requestUser)\(/;
 const YARDIMCIDAN_OKUYAN = /from "@\/server\/perakende\/sayim-telefon"/;
 
 /** T11: oturum okuyan rotalarda sarılmamış işleyiciler ("dosya#METOD") */
@@ -94,7 +96,7 @@ export function sarilmamisRotalar(root: string): string[] {
   const out: string[] = [];
   for (const f of dosyalar(root, "src/app").filter((x) => x.endsWith("/route.ts"))) {
     const metin = readFileSync(join(root, f), "utf8");
-    if (!YARDIMCIDAN_OKUYAN.test(metin)) {
+    if (!YARDIMCIDAN_OKUYAN.test(metin) && !DIL_OKUYAN.test(metin)) {
       if (!OTURUM_OKUYAN.test(metin)) continue;
       // Yönetim konsolu yalnız konsol oturumunu okur (getYonetimUser): panel oturumu yok
       if (!/getCurrentUser|require(User|Admin|Can|Role|SignedIn)\(/.test(metin)) continue;
@@ -117,9 +119,10 @@ export function tutucusuzEylemler(root: string): string[] {
       if (!ts.isFunctionDeclaration(st) || !st.name || !st.body) continue;
       if (!ts.getModifiers(st)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
       const govde = st.body.getText(sf);
-      if (!/\b(require\w*|getCurrentUser)\(/.test(govde)) continue;
+      const okur = (x: string) => /\b(require\w*|getCurrentUser)\(/.test(x) || DIL_OKUYAN.test(x);
+      if (!okur(govde)) continue;
       // Oturumu okuyan ilk deyim sarmalayıcının kendisi olmalı (önündeki "başlangıç anı" gibi deyimler oturum okumaz)
-      const ilk = st.body.statements.map((x) => x.getText(sf)).find((x) => /\b(require\w*|getCurrentUser)\(/.test(x)) ?? "";
+      const ilk = st.body.statements.map((x) => x.getText(sf)).find(okur) ?? "";
       if (/^return (await )?(attempt\w*|tutucuyla)(<\w+(\[\])?>)?\(/.test(ilk)) continue;
       out.push(`${f}#${st.name.text}`);
     }

@@ -1,4 +1,5 @@
 import { paidWithholdingRate } from "../../bordro/stopaj";
+import { genelBakisHesapMetin } from "../../genel-bakis-hesap-metin";
 import type { FixedExpense, Month, Settings } from "../types";
 import { daysInMonth } from "./yardimcilar";
 
@@ -62,7 +63,7 @@ export const rentStopajTwinText = (name: string) =>
   `"${name}" sabit gideri de sayılıyor: kira stopajı resmi kiradan bu satırda hesaplanır, aynı stopaj iki kez girer. Sabit gideri bitirin (Giderler › Sabit giderler). Tutar kendiliğinden değişmez.`;
 
 /** Kira stopajının çift sayım uyarısının başlığı (Genel bakış) */
-export const RENT_STOPAJ_TWIN_TITLE = "Kira stopajı iki kez sayılabilir";
+export const RENT_STOPAJ_TWIN_TITLE = genelBakisHesapMetin.tr.stopajIkiKez;
 
 /** Gelir-gider'in kira stopajı satırının anahtarı (kalem başına) */
 export const stopajKey = (fixedId: number) => `stopaj:${fixedId}`;

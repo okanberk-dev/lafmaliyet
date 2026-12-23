@@ -13,6 +13,9 @@
 import { dayRevenue } from "@/lib/cash-revenue";
 import { addDays } from "@/lib/reminders";
 
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
+import type { Dil } from "./dil";
+
 /** Bir şubenin bir günü, kaynağı ne olursa olsun */
 export interface BranchDaySource {
   branchId: string;
@@ -195,20 +198,14 @@ export function diffMatters(diff: number | null): diff is number {
   return diff !== null && Math.abs(diff) >= DIFF_TOLERANCE;
 }
 
-export const PAYMENT_LABELS: Record<keyof Payments, string> = {
-  card: "Kart",
-  cash: "Nakit",
-  mealCard: "Yemek kartı",
-  online: "Online",
-  other: "Diğer",
-};
+export const PAYMENT_LABELS: Record<keyof Payments, string> = bugunOrtakMetin.tr.odemeTuru;
 
 /** Ödeme dağılımının dilimleri: sıfır olanlar düşer, büyükten küçüğe; pay ödemelerin kendi toplamına göre */
-export function paymentShares(p: Payments): { key: keyof Payments; label: string; value: number; share: number }[] {
+export function paymentShares(p: Payments, dil: Dil = "tr"): { key: keyof Payments; label: string; value: number; share: number }[] {
   const total = p.cash + p.card + p.mealCard + p.online + p.other;
   if (total <= 0) return [];
   return (Object.keys(PAYMENT_LABELS) as (keyof Payments)[])
-    .map((key) => ({ key, label: PAYMENT_LABELS[key], value: p[key], share: p[key] / total }))
+    .map((key) => ({ key, label: bugunOrtakMetin(dil).odemeTuru[key], value: p[key], share: p[key] / total }))
     .filter((x) => x.value >= 0.5)
     .sort((a, b) => b.value - a.value);
 }

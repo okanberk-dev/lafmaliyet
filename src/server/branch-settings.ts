@@ -2,10 +2,12 @@ import "server-only";
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
-import { dilli } from "@/lib/dil/hata";
+import type { Dil } from "@/lib/dil";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { kasaHata } from "@/lib/kasa-hata-metin";
 import { sortBranches, type BranchRow } from "@/lib/branches";
 import { branchSettingGroup, groupReadIds, legacyOwnerId, plainFields, type BranchSettingGroup } from "@/lib/branch-settings/groups";
+import { ayarGrubuCumlede } from "@/lib/branch-settings/metin";
 import { settingCloseError, settingLinkError, settingMode, settingSource, type SettingLink, type SettingMode } from "@/lib/branch-settings/rules";
 import { OBUR_SUBE, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { UserError } from "@/server/actions/util";
@@ -245,8 +247,8 @@ export async function putBranchSetting<T extends Record<string, unknown>>(
   const mode = settingMode(group, branch, rows);
   if (mode.kind === "linked") {
     const to = gorunenSubeAdi(mode.to, branches);
-    if (to === OBUR_SUBE) throw new UserError(dilli(kasaHata, (m) => m.buSubeIcinBaskaBir(group.label.toLocaleLowerCase("tr-TR"))));
-    throw new UserError(dilli(kasaHata, (m) => m.buSubeIcinSubesininAyarini(group.label.toLocaleLowerCase("tr-TR"), to, to)));
+    if (to === OBUR_SUBE) throw new UserError(ikiDilde((dil) => kasaHata(dil).buSubeIcinBaskaBir(ayarGrubuCumlede(group, dil))));
+    throw new UserError(ikiDilde((dil) => kasaHata(dil).buSubeIcinSubesininAyarini(ayarGrubuCumlede(group, dil), to, to)));
   }
   const kisi = kapsamliKisiOf();
   if (kisi && ayariOkuyanlar(group, branchId, rows, branches).some((b) => !yoneticiSubeyiGorur(kisi, b.id))) genelYazimKapisi();
@@ -285,8 +287,8 @@ export async function linkBranchSetting(tx: Tx, group: BranchSettingGroup, branc
   // Ret metninde adı geçen şube şubelerle sınırlı yöneticinin değilse "başka bir şube"
   const branches = kutuk.map((b) => ({ ...b, name: gorunenSubeAdi(b.id, kutuk) }));
   const rows = await rowsOf(tx, group.id);
-  const err = settingLinkError(group, branchId, target, rows, branches);
-  if (err) throw new UserError(err);
+  const err = (dil: Dil) => settingLinkError(group, branchId, target, rows, branches, undefined, dil);
+  if (err("tr")) throw new UserError(ikiDilde((dil) => err(dil)!));
   await writeRow(tx, group, branchId, { value: {}, secrets: null, sameAs: target }, by);
 }
 

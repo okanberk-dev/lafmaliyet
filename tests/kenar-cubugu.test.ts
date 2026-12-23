@@ -4,7 +4,7 @@
 // Çalıştırma: npx tsx --test tests/kenar-cubugu.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -37,7 +37,7 @@ import { wordHit } from "../src/lib/word-hit";
 
 import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const src = (path: string) => readFileSync(join(process.cwd(), "src/components/panel", path), "utf8");
+const src = (path: string) => yalinKaynak(join("src/components/panel", path));
 
 test("vurgu: fare ya da klavye bir öğedeyse orada, değilse etkin sayfada", () => {
   // Kimse bir öğenin üstünde değil: yalnız etkin sayfa yanar
@@ -565,7 +565,7 @@ test("Şube ekleme menüde ve komut paletinde yok (Yönetim konsolunda); asıl y
   const sidebar = src("sidebar.tsx");
   assert.match(sidebar, /navTreeFor\(user\.role, features, tip\)/);
   assert.doesNotMatch(sidebar, /anaAdmin/);
-  assert.doesNotMatch(readFileSync(join(process.cwd(), "src/app/panel/layout.tsx"), "utf8"), /anaAdmin|isAnaAdmin/);
+  assert.doesNotMatch(yalinKaynak("src/app/panel/layout.tsx"), /anaAdmin|isAnaAdmin/);
   assert.doesNotMatch(src("nav.ts"), /anaAdmin/);
   // Eski adresin telefon başlığı (asıl yönetici konsola yönlenir, öteki yönetici tek cümle görür)
   assert.equal(mobileTitleFor("/panel/sube-ekleme"), "Şube ekleme");

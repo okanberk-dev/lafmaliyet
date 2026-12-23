@@ -94,7 +94,7 @@ export function LineAiSlot({ productKey, initial, state, dismissed = false, hamm
         <span className="font-medium">{view.text}</span>
         {view.strong ? <Badge tone={view.confidence ? TONE[view.confidence] : "gray"}>{m.oneri.gucluModelle}</Badge> : null}
       </p>
-      {view.reason ? <p className="text-ink-mute">{view.reason}</p> : null}
+      {/* dil-sabit: önerinin serbest metni */ view.reason ? <p className="text-ink-mute">{view.reason}</p> : null}
       {view.warnings.length ? <p className="text-warn">{view.warnings.join(" · ")}</p> : null}
       <p className="flex flex-wrap items-center gap-2 pt-0.5">
         {view.applicable ? (

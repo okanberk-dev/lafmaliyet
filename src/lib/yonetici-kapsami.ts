@@ -1077,18 +1077,18 @@ export const KAPSAM_METINLERI = katalog<KapsamMetinleri>("yönetici kapsamı", {
     EKRAN_SEKME: "Screen closed",
     EKRAN_BASLIK: "This screen is closed to your account",
     EKRAN_GOVDE:
-      "Your account is limited to {branches}. This screen shows data for the whole business, so only administrators who see every branch can open it. Ask the main administrator if you need it.",
+      "Your account is limited to {branches}. This screen shows data for the whole business, so only administrators who see every branch can open it. Ask the primary admin if you need it.",
     EKRAN_DUGME: "Back to home",
     KAYIT: "This record is not in your branches.",
     YAZIM: "You cannot save records to a branch outside your branches.",
     HESAP: "This account is not in your branches.",
     SECIM: "This branch is not one of your branches.",
     API: "This data is outside your branches.",
-    GIRIS: "All branches of your administrator account are closed. Ask the main administrator to add an open branch.",
-    HESABIM: "Your branches: {branches}. Ask the main administrator to change them.",
+    GIRIS: "All branches of your administrator account are closed. Ask the primary admin to add an open branch.",
+    HESABIM: "Your branches: {branches}. Ask the primary admin to change them.",
     KULLANICILAR_NOTU: "Only accounts of your branches are listed.",
     TUMU_IPUCU: "All your branches",
-    GENEL: "This record applies to every branch; only an administrator who sees every branch can change it. Ask the main administrator if you need it.",
+    GENEL: "This record applies to every branch; only an administrator who sees every branch can change it. Ask the primary admin if you need it.",
   },
 });
 // Ret metinleri `UserError`a düz metin olarak geçer: İngilizce gören kişiye karşılığı kayıttan yazılır

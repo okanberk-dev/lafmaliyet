@@ -226,6 +226,7 @@ export function CountItemFields({ form, nameNotice, priceHint, autoFocusName = t
         </Select>
       </Field>
       <Field label={m.ekle.sayimBirimi} hint={m.ekle.siseYaDaKutu}>
+        {/* dil-sabit: birimin kaydı, ekrana birimAdi yazar */}
         <Segmented<CountUnit> label={m.ekle.sayimBirimi} value={form.unit} onChange={form.chooseUnit} options={COUNT_UNITS.map((u) => ({ value: u, label: birimAdi(u, dil) }))} stretch />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">

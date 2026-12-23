@@ -457,7 +457,7 @@ describe("Geç kasa raporu: veritabanında istek, zincir ve karar", { skip: !URL
     const out = await magazada(() => propose(derya, DAY, { photoIds: [z], handedTo: { kind: "ad", name: "  Veli   Bey " }, now: AT }));
     assert.deepEqual((out.row.payload as { handedTo: unknown }).handedTo, { kind: "ad", name: "Veli Bey" });
     const [kart] = (await cards.lateCards(AT)).filter((c) => c.id === out.row.id);
-    assert.equal(kart?.handedTo, "Veli Bey");
+    assert.deepEqual(kart?.handedTo, { kind: "ad", name: "Veli Bey" });
     const onay = await magazada(() => review(users.ali, out.row.id, out.row.version, "approve", { now: AT }));
     assert.equal(onay.status, "approved");
     const [rapor] = await db.select().from(s.cashReports).where(and(eq(s.cashReports.date, DAY), eq(s.cashReports.branchId, MAGAZA)));

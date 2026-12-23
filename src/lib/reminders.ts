@@ -10,6 +10,7 @@ import { fixedVatRate } from "./constants";
 import type { Dil } from "./dil";
 import { tarihEN } from "./dil/tarih";
 import { money, monthLabel } from "./format";
+import { odemeKartiMetin } from "./odeme-karti-metin";
 import type { SirketTipi } from "./vergi/sirket";
 
 export type ReminderKind = "odeme" | "vergi" | "kira" | "maas" | "fatura" | "diger";
@@ -383,12 +384,13 @@ export function digestSummary({
     .join(" · ");
 }
 
-export function daysLeftLabel(daysLeft: number): string {
-  if (daysLeft === 0) return "Bugün";
-  if (daysLeft === 1) return "Yarın";
-  if (daysLeft > 1) return `${daysLeft} gün kaldı`;
-  if (daysLeft === -1) return "Dün geçti";
-  return `${-daysLeft} gün gecikti`;
+export function daysLeftLabel(daysLeft: number, dil: Dil = "tr"): string {
+  const m = odemeKartiMetin(dil).kalan;
+  if (daysLeft === 0) return m.bugun;
+  if (daysLeft === 1) return m.yarin;
+  if (daysLeft > 1) return m.kaldi(daysLeft);
+  if (daysLeft === -1) return m.dun;
+  return m.gecikti(-daysLeft);
 }
 
 const CTV_NOTE = "Tutarı ve günü belediyenin tahakkukundan yazın; gün tahakkuka göre değişebilir.";
@@ -577,16 +579,7 @@ function foldTR(s: string): string {
 /** Ekrandaki ikon ve renk: veritabanındaki türe ek olarak SGK ve abonelik başlıktan ayrılır */
 export type ReminderCategory = "kira" | "vergi" | "sgk" | "maas" | "abonelik" | "fatura" | "odeme" | "diger";
 
-export const CATEGORY_LABEL: Record<ReminderCategory, string> = {
-  kira: "Kira",
-  vergi: "Vergi",
-  sgk: "SGK",
-  maas: "Maaş",
-  abonelik: "Abonelik",
-  fatura: "Fatura",
-  odeme: "Ödeme",
-  diger: "Diğer",
-};
+export const CATEGORY_LABEL: Record<ReminderCategory, string> = odemeKartiMetin.tr.tur;
 
 export function reminderCategory(kind: ReminderKind, title: string): ReminderCategory {
   const t = foldTR(title);
@@ -937,11 +930,7 @@ export function travelingAmountKind(r: Pick<ReminderRow, "kind" | "title" | "amo
 }
 
 /** Ödendi bildiriminin cümlesi: "Muhtasar tutarı her ay değiştiği için silindi." */
-export const AMOUNT_CLEARED_TEXT: Record<"kdv" | "muhtasar" | "gecici", string> = {
-  kdv: "KDV tutarı her ay değiştiği için silindi.",
-  muhtasar: "Muhtasar tutarı her ay değiştiği için silindi.",
-  gecici: "Geçici vergi tutarı her dönem değiştiği için silindi.",
-};
+export const AMOUNT_CLEARED_TEXT: Record<"kdv" | "muhtasar" | "gecici", string> = odemeKartiMetin.tr.silinenTutar;
 
 /** Yerel vergi hatırlatıcısı: çevre temizlik vergisi ("ÇTV") ya da ilan ve reklam vergisi; değilse null */
 export function isLocalTaxReminder(r: Pick<ReminderRow, "title">): "ctv" | "ilan" | null {

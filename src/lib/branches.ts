@@ -8,10 +8,13 @@
 
 import { z } from "zod";
 
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
+import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 import { ANA_PARA_BIRIMI, type IsTuru, type Sahiplik, type SubeDili } from "./sube-tipi";
 
 import type { Dil } from "@/lib/dil";
-import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
+import { kararHata } from "./karar-hata-metin";
+import { hataKaydet, ikiDilde } from "./dil/hata";
 import { subeMetin } from "./sube-metin";
 
 /** Panelin varsayılan şubesi; şubesiz geçmiş veri bununla işaretlendi (migration 0054) */
@@ -415,7 +418,7 @@ export function selectedChannel<T extends Pick<BranchRow, "id" | "kind">>(scope:
 }
 
 /** Online kanal seçiliyken kasa ve stok satırlarının yerindeki tek metin (Bugün, Kasadaki fiyatlar) */
-export const CHANNEL_NO_TILL = "Bu kanalın kasası ve stoğu yok";
+export const CHANNEL_NO_TILL = bugunOrtakMetin.tr.kanalKasasiYok;
 
 /**
  * İşletme geneli ekranda gösterilen kasa satırları (Tedarikçiler'in işlenmemiş kasa ödemeleri; docs/SUBE.md › Ödemeler):
@@ -452,7 +455,7 @@ function varsayilanSube(branches: readonly Pick<BranchRow, "id">[]): string | nu
 }
 
 /** Kasadan ödemenin kasası belirsizken (Tümü ya da online kanal, birden çok kasa) eylemin ve formun metni */
-export const TILL_REQUIRED = "Kasadan ödeme hangi şubenin kasasından çıktı? Şubeyi seçin";
+export const TILL_REQUIRED = kararHata.tr.hangiKasadan;
 
 /**
  * Tedarikçiye kasadan ödemenin yeni Teslim satırının varsayılan kasası (docs/SUBE.md › Yazarken hangi şube): seçili
@@ -472,7 +475,7 @@ export function defaultTill(scope: BranchScope, branches: readonly BranchRow[]):
  * belirsizse kayıt reddedilir (seçimsiz kayıt "Tümü"de Tuzla'ya inmez).
  */
 export function chooseTill(raw: string | null | undefined, scope: BranchScope, branches: readonly BranchRow[]): { id: string } | { error: string } {
-  if (raw) return tillBranches(branches).some((b) => b.id === raw) ? { id: raw } : { error: "Şube bulunamadı ya da pasif (sayfayı yenileyin)" };
+  if (raw) return tillBranches(branches).some((b) => b.id === raw) ? { id: raw } : { error: kararHata.tr.subeYokYaDaPasif };
   const id = defaultTill(scope, branches);
   return id ? { id } : { error: TILL_REQUIRED };
 }
@@ -842,19 +845,8 @@ export function monthWriteNote(scope: BranchScope, known: readonly BranchRow[]):
  * Şube görünümünün bilgi notu (Gelir-gider, Genel bakış): neyin şubenin, neyin işletme genelinin olduğu
  * (docs/SUBE.md › Şube görünümünde maliyet)
  */
-export function branchViewNote(b: { name: string; kind: BranchKind }, opts: { sharedHidden?: boolean } = {}): { title: string; text: string } {
-  const [what, to, of] = b.kind === "online" ? ["kanal", "kanala", "kanalın"] : ["şube", "şubeye", "şubenin"];
+export function branchViewNote(b: { name: string; kind: BranchKind }, opts: { sharedHidden?: boolean } = {}, dil: Dil = "tr"): { title: string; text: string } {
   // İşletme geneli giderler alanı (şube ayrımı parça 6): "Yalnız not" kipinde tutar yazılmaz, "Tutarla göster" kipinde
   // bilgi satırı (Faz 5)
-  const shared = opts.sharedHidden
-    ? `${of} kârına girmez, tutarı burada yazılmaz; Tümü'de bir kez sayılır (bölüştürme yok; tutarıyla görmek için Hesabım › Şube görünümü › İşletme geneli giderler: Tutarla göster).`
-    : `${of} kârına girmez: "İşletme geneli payı (bilgi)" satırında toplamı görünür, Tümü'de bir kez sayılır (bölüştürme yok).`;
-  return {
-    title: `${b.name} seçili: yalnız bu ${what}; işletme geneli giderler ${opts.sharedHidden ? "yalnız not" : "bilgi olarak"}`,
-    text:
-      `Ciro, kasa, personel ve bu ${to} bağlı giderler yalnız bu ${of}. İşletme geneli giderler (şubesi seçilmemiş harcama ve sabit ` +
-      `gider, işletme geneli faturalar, Gelir-gider'e elle yazılan tutarlar, komisyon faturaları) ${shared} Bu ${to} seçilmiş faturalar ${of} giderinde; ` +
-      `şubesi seçilmemiş faturalar hiçbir şubede yok (Faturalar › Tümü'de "Şubesi seçilmemiş" kutusu). Mal maliyeti ${of} satışından ` +
-      `reçeteye göre (stok devri işletme genelinde). İşletmenin toplamı, sayımlı mal maliyeti ve elle yazılan tutarlar için soldan Tümü'nü seçin.`,
-  };
+  return genelBakisHesapMetin(dil).subeSecili(b.name, b.kind === "online", Boolean(opts.sharedHidden));
 }

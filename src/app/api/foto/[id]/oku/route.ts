@@ -43,6 +43,7 @@ export const POST = kapsamliRota(async function POST(request: NextRequest, { par
   const photo = await getPhoto(id);
   if (!photo || !linkable(photo)) return await hataYaniti(NOT_FOUND_TEXT, 404);
   // yönetici-kapsamı: sube sınırlı yönetici başkasının fotoğrafını yalnız görebiliyorsa (şubesinin bekleyen isteği) okutur
+  // dil-sabit: hataYaniti kişinin diline çevirir
   if (photo.createdBy !== me.id && (me.role !== "admin" || (kapsamliMi(me) && !(await canViewPhoto(me, photo))))) return await hataYaniti(FORBIDDEN_TEXT, 403);
   // Kasa fotoğrafı ModPOS Z ile yazarkasa Z arasında değişebilir (eski kasa-pos → kasa-okc); fiş fiş kalır
   const cash = (k: string) => k === "kasa-z" || k === "kasa-pos" || k === "kasa-okc";

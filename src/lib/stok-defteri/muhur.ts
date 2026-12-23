@@ -43,7 +43,7 @@ import { openingMoves } from "./fifo";
 import { withEntryCosts } from "./mal-girisi";
 import type { LedgerMove, LedgerMoveInput, LedgerMoveKind, LedgerOpening, OpeningExtra, OpeningLine } from "./turler";
 import type { Dil } from "@/lib/dil";
-import { birimAdi } from "@/lib/dil/birim";
+import { miktarBirimi } from "@/lib/dil/birim";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { bicim } from "@/lib/dil/bicim";
 import { defterMetin } from "./defter-metin";
@@ -1279,7 +1279,7 @@ const countText = (base: number | null, c: Pick<ResealChange, "countUnit" | "fac
   {
   const soz = defterMetin(dil);
   const { num } = ortakBicim(dil);
-  return base === null ? soz.muhur.sayilmadi : `${num(base / (c.factor || 1), 3)}${c.countUnit ? ` ${birimAdi(c.countUnit, dil)}` : ""}`;
+  return base === null ? soz.muhur.sayilmadi : c.countUnit ? miktarBirimi(num(base / (c.factor || 1), 3), c.countUnit, dil) : num(base / (c.factor || 1), 3);
 };
 
 /** Değişen kalemlerin listesi (en çok `max` kalem, kalanı sayıyla): "Espresso çekirdeği 12 → 14,5 KG; Karton bardak 0 → 24 ADET" */

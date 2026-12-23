@@ -325,7 +325,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
   const countHref = yt.uncounted.length ? openableHref(viewer.role, `/panel/sayim?ay=${yt.uncounted[yt.uncounted.length - 1]}`) : null;
   const yearNotes = [
     // para-ağacı: yılın notları Türkiye görünümünün yıl toplamından (mal maliyeti, sayım); yabancı şubede çizilmez
-    ...yt.missingRevenue.map(missingRevenueText),
+    ...yt.missingRevenue.map((r) => missingRevenueText(r)),
     ...(yt.uncounted.length ? [`Ay sonu sayımı yok: ${uncountedCogsSummary((m) => model.pnlMonth(m).cogsMethod, yt.uncounted)}`] : []),
   ];
 
@@ -465,7 +465,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
         <p className="-mt-2 mb-6 text-xs text-pretty text-ink-mute" role="note">
           Yıl kartları POS cirosu girilmiş {yt.counted.length} ayın toplamı. {
             // para-ağacı: cirosu girilmemiş ayların notu Türkiye görünümünün yıl toplamından; yabancı şubede çizilmez (tablo boş hücreyi gösterir)
-            yt.missingRevenue.map(missingRevenueText).join(" · ")
+            yt.missingRevenue.map((r) => missingRevenueText(r)).join(" · ")
           }
           .
         </p>

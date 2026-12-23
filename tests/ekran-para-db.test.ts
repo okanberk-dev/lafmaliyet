@@ -29,6 +29,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaSinifi, PARA_KAPALI_BASLIK, paraKapaliHatasiMetni } from "../src/lib/ekran-para";
+import { ekranParaMetin } from "../src/lib/ekran-para-metin";
 import { dateTR, tl } from "../src/lib/format";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
 import { ekranTipteAcik, tipKapaliMetni, tipliEkran } from "../src/lib/sube-tipi";
@@ -200,6 +201,26 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
       // Bugün: perakende Nairobi'de parasız içerikle (KP-56), kafe Mombasa'da şubenin para biriminde (P8) açık; eylem kapısı aynı
       assert.equal(await kapi.tipKapisi("/panel/bugun", { admin: true }), null, `${sube}: Bugün açık`);
       assert.equal(await ekran.paraKapaliHatasi("/panel/bugun"), null, `${sube}: Bugün'ün eylem kapısı sayfayla aynı`);
+    }
+  });
+
+  test("para birimince kapalı ekranın kartı kişinin dilinde: İngilizce seçende başlık, neden ve açık şubeler İngilizce", async () => {
+    const kartlar = async () => {
+      await oturum("mombasa");
+      return Promise.all(["/panel/urunler", "/panel/faturalar"].map(async (yol) => metin(await kapi.tipKapisi(yol, { admin: true }))));
+    };
+    const tr = await kartlar();
+    await db.update(s.users).set({ locale: "en" }).where(eq(s.users.id, adminId));
+    try {
+      const en = await kartlar();
+      for (const [i, html] of en.entries()) {
+        assert.ok(tr[i].includes(PARA_KAPALI_BASLIK), "dil seçmeyende Türkçe");
+        assert.ok(html.includes(ekranParaMetin.en.baslik), html);
+        assert.doesNotMatch(html.replace(/<[^>]*>/g, " "), /[çğıöşüÇĞİÖŞÜ]|şube|para birimi/, html);
+        assert.match(html, /sube=tuzla/);
+      }
+    } finally {
+      await db.update(s.users).set({ locale: null }).where(eq(s.users.id, adminId));
     }
   });
 

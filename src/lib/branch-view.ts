@@ -27,6 +27,7 @@
  */
 
 import { ALL_BRANCHES, type BranchScope, kapsamIcerir, tumuMu } from "./branches";
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import type { Role } from "./constants";
 import { accusativeTR } from "./format";
 import { gorunumCipMetin } from "./gorunum-cip-metin";
@@ -296,8 +297,8 @@ export function sharedCostsHidden(branchSelected: boolean, mode: ViewMode): bool
  * Faturalar, Tedarikçiler ve öbür ekranlarda işletme geneli kayıt listeye, toplama ve sayıya girmez; yerinde yalnız sayı
  * ("3 işletme geneli kayıt · Tümü'de"). Tutar ve ad yazılmaz
  */
-export function sharedRecordsNote(n: number): string {
-  return `${n} işletme geneli kayıt · Tümü'de`;
+export function sharedRecordsNote(n: number, dil: Dil = "tr"): string {
+  return bugunOrtakMetin(dil).isletmeGeneli(n);
 }
 
 /**

@@ -77,7 +77,7 @@ import {
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { bicim } from "@/lib/dil/bicim";
-import { birimAdi } from "@/lib/dil/birim";
+import { birimAdi, miktarBirimi } from "@/lib/dil/birim";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 import { odemeKartiMetin } from "@/lib/odeme-karti-metin";
@@ -423,7 +423,7 @@ async function LineBadges({ line, kip, threshold }: { line: OnHandLine; kip: Sto
   const minus = negativeBalanceBadge(kip, dil);
   // Asgari seviye (ST1-5b, §11.3): eldeki ≤ asgari "Azaldı", sıfır "Bitti" (eksi bakiyenin kendi rozeti var)
   const status = line.recount ? "yeterli" : ledgerAlertStatus(line.qty, threshold);
-  const asgari = threshold !== null ? `${num(threshold / line.factor, line.factor >= 1000 ? 2 : 1)} ${birimAdi(line.countUnit, dil)}` : null;
+  const asgari = threshold !== null ? `${miktarBirimi(num(threshold / line.factor, line.factor >= 1000 ? 2 : 1), line.countUnit, dil)}` : null;
   return (
     <>
       {line.qty < -1e-9 ? (
@@ -450,7 +450,7 @@ async function LineBadges({ line, kip, threshold }: { line: OnHandLine; kip: Sto
 
 const countText = (qty: number, l: Pick<OnHandLine, "countUnit">, dil: Dil) => {
   const { num } = ortakBicim(dil);
-  return `${num(qty, 3)} ${birimAdi(l.countUnit, dil)}`;
+  return `${miktarBirimi(num(qty, 3), l.countUnit, dil)}`;
 };
 const qtyText = (l: OnHandLine, dil: Dil) => countText(l.countQty, l, dil);
 const historyHref = (id: number) => `${STOCK_LEDGER_PATH}?malzeme=${id}#gecmis`;
@@ -588,10 +588,10 @@ async function LinesCard({
                     <TD>
                       <span className="font-medium">{e.name}</span> <span className="text-ink-mute">· {e.reason === "su" ? m.sayfa.suVeBuz : m.sayfa.listedeOlmayan}</span>
                     </TD>
-                    <TD numeric className="text-ink-mute">{`${num(e.qty, 3)} ${birimAdi(e.unit, dil)}`}</TD>
+                    <TD numeric className="text-ink-mute">{`${miktarBirimi(num(e.qty, 3), e.unit, dil)}`}</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD numeric className="text-ink-mute">–</TD>
-                    <TD numeric>{`${num(e.qty, 3)} ${birimAdi(e.unit, dil)}`}</TD>
+                    <TD numeric>{`${miktarBirimi(num(e.qty, 3), e.unit, dil)}`}</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD className="text-ink-mute">–</TD>
@@ -652,7 +652,7 @@ async function LinesCard({
                   <li key={`${e.name}:${i}`} className="flex items-start justify-between gap-3 py-3">
                     <span className="min-w-0 font-medium text-ink">{e.name}</span>
                     <span className="shrink-0 text-right tabular">
-                      <span className="block text-ink">{`${num(e.qty, 3)} ${birimAdi(e.unit, dil)}`}</span>
+                      <span className="block text-ink">{`${miktarBirimi(num(e.qty, 3), e.unit, dil)}`}</span>
                       <span className="block text-[12px] text-ink-mute">{tl(e.value, 2)}</span>
                     </span>
                   </li>
@@ -848,7 +848,7 @@ async function HistoryCard({ line, invoices }: { line: OnHandLine; invoices: Rea
                     <span className="block text-[12px] text-ink-mute">
                       {moveSourceText(r.ref, invoices, dil)}
                       <InvoiceLink refKey={r.ref} invoices={invoices} />
-                      {r.short > 1e-9 ? m.sayfa.eksikPartiden(num(r.short, 3), birimAdi(line.countUnit, dil)) : ""}
+                      {r.short > 1e-9 ? m.sayfa.eksikPartiden(num(r.short, 3), birimAdi(line.countUnit, dil, num(r.short, 3))) : ""}
                     </span>
                   </TD>
                   <TD numeric>{countText(r.qty, line, dil)}</TD>
@@ -971,7 +971,7 @@ async function PendingEntriesCard({ entries, branchId, lineAi, acik }: { entries
                   <span className="font-medium text-ink">{e.title}</span>
                 </span>
                 <span className="text-[12px] text-ink-mute">
-                  {e.reason}
+                  {/* dil-sabit: buildPendingEntries kişinin dilinde yazar */ e.reason}
                   {e.lines > 0 ? m.sayfa.kalem(num(e.lines), e.invoices > 1 ? m.sayfa.fatura(num(e.invoices)) : "") : ""}
                 </span>
                 {action ? (

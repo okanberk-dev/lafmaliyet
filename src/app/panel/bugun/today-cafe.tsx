@@ -4,6 +4,8 @@ import { ActivityItem, ActivityList } from "@/components/ui/activity";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { PastelTone } from "@/components/ui/icon-tile";
+import { bugunMetin } from "@/lib/bugun-metin";
+import type { Dil } from "@/lib/dil";
 
 import type { CafeLine } from "./logic";
 
@@ -34,15 +36,16 @@ function look(line: CafeLine): { icon: React.ReactNode; tone: PastelTone } {
  * ör. Tükenenler) götürür. Tutar yok. Karaoke seçili şubede kullanılmıyorsa (şube özelliği) bar ekranı Siparişler
  * (`barHref`).
  */
-export function TodayCafe({ lines, barHref = "/panel/karaoke" }: { lines: CafeLine[]; barHref?: string }) {
+export function TodayCafe({ lines, barHref = "/panel/karaoke", dil = "tr" }: { lines: CafeLine[]; barHref?: string; dil?: Dil }) {
+  const m = bugunMetin(dil);
   return (
     <Card>
       <CardHeader
         icon={<MicVocal />}
-        title="Bugün kafede"
+        title={m.bugunKafede}
         actions={
           <ButtonLink href={barHref} variant="secondary" size="sm" className="pointer-coarse:h-11">
-            Bar ekranı
+            {m.barEkrani}
           </ButtonLink>
         }
       />

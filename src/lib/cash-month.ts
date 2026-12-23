@@ -19,12 +19,14 @@
 import { DEFAULT_BRANCH_ID } from "./branches";
 import type { FieldSource, Month, MonthField, TillMonth } from "./calc/types";
 import { dayRevenue } from "./cash-revenue";
+import { MONTH_NAMES } from "./constants";
+import { tarihEN } from "./dil/tarih";
+import { eksikGunMetin } from "./eksik-gun-metin";
 import type { ParaBicimi } from "./format";
 import { posFromOf, type PosFroms } from "./pos/tills";
 import { addDays, dayAblativeTR, dayLocativeTR, monthEnd } from "./reminders";
 import { kurus, sumKurus, toKurus } from "./money";
 import type { Dil } from "./dil";
-import { ortakBicim } from "./dil/ortak-bicim";
 import { kasaAyMetin } from "./kasa-ay-metin";
 
 /** Ay bilgisine giden alanlar (kasa raporundan bunlar okunur) */
@@ -643,16 +645,16 @@ export function pendingLateDays(rows: readonly { day: string | null; branchId: s
  * onay bekleyen günler, "12 (onay bekliyor)"
  */
 export function missingText(days: string[], max = 5, pending: readonly string[] = [], dil: Dil = "tr"): string {
-  const soz = kasaAyMetin(dil);
   if (!days.length) return "";
+  const m = eksikGunMetin(dil);
   const shown = days.slice(0, max);
   const sameMonth = shown.every((d) => d.slice(0, 7) === shown[0].slice(0, 7));
-  const name = (d: string) => ortakBicim(dil).monthLabel(d.slice(0, 7)).split(" ")[0];
-  const mark = (d: string) => (pending.includes(d) ? soz.cashMonth.onayBekliyor : "");
+  const name = (d: string) => (dil === "tr" ? MONTH_NAMES[Number(d.slice(5, 7)) - 1] : tarihEN.ay(d));
+  const mark = (d: string) => (pending.includes(d) ? m.onayBekliyor : "");
   const list = sameMonth
     ? `${shown.map((d) => `${Number(d.slice(8, 10))}${mark(d)}`).join(", ")} ${name(shown[0])}`
     : shown.map((d) => `${Number(d.slice(8, 10))} ${name(d)}${mark(d)}`).join(", ");
-  return days.length > max ? soz.cashMonth.veGunDaha(list, days.length - max) : list;
+  return days.length > max ? m.gunDaha(list, days.length - max) : list;
 }
 
 /**

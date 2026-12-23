@@ -1,16 +1,21 @@
 // Metin katalogları (docs/DIL.md): her katalogun iki yarısı aynı anahtarlarda, işlevlerle ve aynı `{ad}`
-// yerleriyle; boş metin yok; başlıkta sonda nokta yok; İngilizcede Türkçe harf ve Türkçe harfsiz Türkçe sözcük yok.
+// yerleriyle; boş metin yok; başlıkta sonda nokta yok; İngilizcede Türkçe harf ve Türkçe harfsiz Türkçe sözcük yok;
+// sözlükteki terim ve ekran adı her yerde aynı, 1'in yanındaki ad tekil.
 // Kataloglar dosya taramasıyla bulunur: yeni katalog kendiliğinden denetlenir.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { navMetin } from "../src/components/panel/nav-metin";
 import { cozHata, dilli, hataKaydet, zMetin } from "../src/lib/dil/hata";
 import { katalog, katalogAdi, katalogMu } from "../src/lib/dil/katalog";
 import { INGILIZCEDE_DE_VAR, KORUNAN_TERIMLER, MARKALAR, turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import { onayKasaEkMetin } from "../src/lib/onaylar-kasa-ek-metin";
+import { onayKasaMetin } from "../src/lib/onaylar-kasa-metin";
+import { ikramMetin } from "../src/lib/zayi-metin";
 
-import { asciiSozcukler, katalogDosyalari, kataloglar, metinleri } from "./helpers/dil-katalog";
+import { asciiSozcukler, ciftleri, katalogDosyalari, kataloglar, metinleri, tekilsizler } from "./helpers/dil-katalog";
 
 /** Adı `metin.ts` ile bitmeyen katalog dosyaları: metni kuralıyla aynı dosyada duran eski modüller */
 const METIN_ADSIZ = ["src/lib/perakende/magaza-bildirim.ts", "src/lib/perakende/magaza-gunu.ts", "src/lib/yonetici-kapsami.ts"];
@@ -72,6 +77,109 @@ test("İngilizcede Türkçe harf ve Türkçe sözcük kalmamış", async () => {
       if (s.length) kalan.push(`${ad}.${yol}: ${s.join(", ")} (${metin.slice(0, 80)})`);
     }
   assert.deepEqual([...new Set(kalan)], []);
+});
+
+test("işlevin yeri dolmuş: çıktıda `${` kalmaz", async () => {
+  const kalan = (await kataloglar()).flatMap(({ ad, katalog: k }) => [...metinleri(k.tr, "tr"), ...metinleri(k.en, "en")].filter((m) => m.metin.includes("${")).map((m) => `${ad}.${m.yol}: ${m.metin.slice(0, 80)}`));
+  assert.deepEqual([...new Set(kalan)], []);
+});
+
+/**
+ * Sözlük (docs/DIL.md › Terimler): Türkçesi geçen metnin İngilizcesinde karşılığı da geçer. Ekran adları menüdekiyle
+ * aynıdır: kişi metinde okuduğu adı menüde bulur
+ */
+const SOZLUK: readonly [turkcesi: RegExp, ingilizcesi: RegExp][] = [
+  [/ödenmez/i, /no[ -]charge/i],
+  [/aylık harcama/i, new RegExp(navMetin.en.aylikHarcamalar, "i")],
+  [/analiz & senaryo/i, new RegExp(navMetin.en.analizSenaryo, "i")],
+  [/asıl yönetici/i, /primary admin/i],
+  // Resmî ad ilk geçişinde aslıyla: "VAT (KDV)"; "KDV" tek başına kalmaz
+  [/\bKDV\b/, /\bVAT/],
+];
+
+test("sözlük: rol, ödenmez ve ekran adları her katalogda aynı", async () => {
+  const yanlis: string[] = [];
+  for (const { ad, katalog: k } of await kataloglar())
+    for (const { yol, tr, en } of ciftleri(k.tr, k.en)) {
+      const yaz = () => yanlis.push(`${ad}.${yol}: ${tr.slice(0, 80)} → ${en.slice(0, 80)}`);
+      // Yönetici = admin, müdür = manager; mağazada ikisini birden anlatan "yetkili" de manager'dır
+      if (/\bmanagers?\b/i.test(en) && !/müdür|yetkili/i.test(tr)) yaz();
+      if (SOZLUK.some(([t, i]) => t.test(tr) && !i.test(en))) yaz();
+    }
+  assert.deepEqual([...new Set(yanlis)], []);
+});
+
+test("Onaylar: kafenin kapalı olduğu gün ile işlemi bitmiş gün ayrı sözle; gelmeyen gün sonu 'kapatılmadı' değil", () => {
+  const { kapaliGun2, kapanmisGun, kilitliGun, asilposUnBuGun } = onayKasaMetin("en");
+  assert.equal(new Set([kapaliGun2, kapanmisGun, kilitliGun]).size, 3);
+  for (const s of [kapanmisGun, onayKasaEkMetin("en").kapaliyaTeslim, onayKasaEkMetin("en").kapaliyaFissiz]) assert.doesNotMatch(s, /closed day/i);
+  for (const s of [asilposUnBuGun, ikramMetin("en").waiting, ikramMetin("en").waitingPast]) {
+    assert.match(s, /end of day for this day hasn’t arrived/);
+    assert.doesNotMatch(s, /closed/);
+  }
+});
+
+/** 1'i hiç almayan işlevler: değeri sabit (sınır, gün sayısı) ya da çağıranı 1'i ayrı yazıyor */
+const TEKILI_GEREKMEYEN = new Set<string>([
+  // Sabit sınır ve süre
+  "girisMetin.davet.enAzSimdi()",
+  "girisMetin.davet.enAz()",
+  "hesapMetin.parola.enAzSimdi()",
+  "kasaHata.enCokGunSecilebilir()",
+  "kasaHata.enCokGunGeriyeIsaretlenebilir()",
+  "kasaHata.notEnCokKarakter()",
+  "kasaHata.birRaporaEnCokFotograf()",
+  "kasaHata.birSeferdeEnCokUrun()",
+  "kasaRaporuMetin.photoRules.yazarkasaZBolumuneEn()",
+  "kasaRaporuMetin.korSayim.sayimiNedenDegistirdiginiziYazin()",
+  "kasaFormMetin.cashForm.birRaporaEnCok()",
+  "kasaGunIsleriMetin.closedAhead.yarindanItibarenTekGun()",
+  "sayimMetin.ekle.adEnAzHarf()",
+  "tahminiMetin.sayfa.oneriSonGununGunluk()",
+  "tahminiMetin.sayfa.kacGunYetecegiVe()",
+  "kalemOneriHata.cap()",
+  "defterMetin.kabul.buAyarEnCok()",
+  "defterMetin.malGirisi.enCokGunGeriye()",
+  "stokHata.birKayittaEnCokSatir()",
+  "stokHata.adEnAzHarfOlmali()",
+  "onayMetin.gecerlilik()",
+  "onayMetin.urunAdiEnAz()",
+  "istekSiniriMetin.bugun()",
+  "istekSiniriMetin.konu()",
+  "siparisMetin.tukenenlerListesiDoluUrun()",
+  // "3 / 8": yapılan ve toplam birlikte
+  "bugunMetin.sayimiYarimKaldiKalem()",
+  "bugunMetin.aySonuSayimiYarim()",
+  "bugunMetin.kalemSayildiKalanlariDa()",
+  "bugunMetin.maddeSonSaatIdi()",
+  "bugunMetin.maddeSonSaat()",
+  // Tarih, ad ya da hazır cümle: sayı almaz
+  "kasaAyarMetin.cashSettings.alicilariniKullanir()",
+  "kasaGunIsleriMetin.closedAhead.yenidenAcikGunSayilir()",
+  "subeAyariMetin.bagRet.anaAyar()",
+  "subeAyariMetin.bagRet.hedefBagli()",
+  "sayimFormMetin.form.gelirGiderdeBuAyin()",
+  "sayimMetin.kural.gelirGiderdeIcinOnceki()",
+  "defterMetin.muhur.sayimi0500Kesinlesir()",
+  "defterMetin.muhur.gunuBuTransferYazilmaz()",
+  "defterMetin.muhur.tarihindeAcilanDoneminAcilisi()",
+  // Çağıran 1'i ayrı yazar
+  "kasaIsleMetin.pos.gunOnce()",
+  "kasaIsleMetin.pos.fiyatIsaretlenmediBuSirada()",
+  "taramaMetin.scanEditor.parcaSaklandi2()",
+  // Ayın ya da dönemin adı
+  "genelBakisDokumMetin.gunSonlarininCirosuKdv()",
+  "genelBakisKartMetin.isleri()",
+  // En az iki günde çizilir
+  "bugunMetin.sonGun()",
+  "onayKasaMetin.gunUstUsteKapali()",
+]);
+
+test("sayısı 1 olan İngilizce metin tekil", async () => {
+  // Mağaza ekranlarının eski katalogları (src/lib/perakende) bu denetime sonra girer
+  const kalan = (await kataloglar()).filter((k) => !k.dosya.includes("/perakende/")).flatMap(({ ad, katalog: k }) => tekilsizler(k.en).map((m) => ({ ad: `${ad}.${m.yol}`, metin: m.metin })));
+  assert.deepEqual(kalan.filter((m) => !TEKILI_GEREKMEYEN.has(m.ad)).map((m) => `${m.ad}: ${m.metin.slice(0, 80)}`), []);
+  assert.deepEqual([...TEKILI_GEREKMEYEN].filter((a) => !kalan.some((m) => m.ad === a)), [], "gereksiz istisna");
 });
 
 test("Türkçe harfsiz sözcük listesi güncel (npx tsx scripts/turkce-ascii.ts)", async () => {

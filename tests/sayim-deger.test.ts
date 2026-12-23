@@ -21,6 +21,7 @@ import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { yalinKaynak } from "./helpers/yalin-kaynak";
 
+
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
 const base: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };

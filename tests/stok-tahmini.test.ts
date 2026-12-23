@@ -3,8 +3,6 @@
 // Çalıştırma: npx tsx --test tests/stok-tahmini.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { DEFAULT_SETTINGS } from "../src/lib/constants";
@@ -30,7 +28,9 @@ import {
   type StockEstimateInput,
 } from "../src/lib/stock-estimate";
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 // Malzemeler: süt (ml, LT), çekirdek (gr, KG), bardak (adet, ADET; Ambalaj), şurup (hiç sayılmadı)
 const SUT = 1;
@@ -323,8 +323,8 @@ test("şube başına: tahmin sabit bir şubeye bağlı değil; okuyucu verilen �
   const sayim = read("src/app/panel/sayim/page.tsx");
   assert.match(sayim, /model\.settings\.asilposGecisGunu \? \(/);
   // Genel bakış ve Bugün kartı okuyucudan geçer
-  assert.match(read("src/app/panel/page.tsx"), /loadStockAlert\(\)/);
-  assert.match(read("src/app/panel/bugun/page.tsx"), /loadStockAlert\(\{ amounts: user\.role === "admin" \}\)/);
+  assert.match(read("src/app/panel/page.tsx"), /loadStockAlert\(\{ dil \}\)/);
+  assert.match(read("src/app/panel/bugun/page.tsx"), /loadStockAlert\(\{ amounts: user\.role === "admin", dil \}\)/);
   // Sayfa, Kaçak raporu ve asistan aynı metni söyler; şube sorulacaksa seçici gelir
   assert.match(read("src/app/panel/sayim/tahmini/page.tsx"), /<BranchChooser/);
   assert.match(read("src/app/panel/raporlar/kacak/page.tsx"), /<BranchChooser/);

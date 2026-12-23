@@ -1,5 +1,8 @@
 import type { AsilposSalesMonth } from "@/lib/calc/types";
 import { periodKasa, salesMonthKasa } from "@/lib/asilpos/kasa";
+import type { Dil } from "./dil";
+
+import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 
 /*
  * Ayın ürün satışlarının kaynağı, tek yerden (docs/planlar/ux-sade.md §10, K20): ekranların hiçbiri "satış = ay sonunda
@@ -36,35 +39,37 @@ export function salesSourceOf(
   switchDay: string | null,
   asilposSales: { months: readonly AsilposSalesMonth[] } | undefined,
   connectedMonths?: ReadonlySet<string>,
+  dil: Dil = "tr",
 ): SalesSource {
+  const m = genelBakisHesapMetin(dil);
   if (connectedMonths?.has(month)) {
     return {
       kind: "modpos-baglanti",
-      label: "Eski kasa bağlantısı",
-      line: "Satışlar: eski kasa bağlantısı (kendiliğinden)",
-      missing: "Eski kasa bağlantısı bu ayı henüz getirmedi",
+      label: m.eskiKasaBaglantisi,
+      line: m.satislarEskiKasaBaglantisi,
+      missing: m.eskiKasaBaglantisiBu,
       manual: false,
     };
   }
-  const kasa = salesMonthKasa(month, switchDay, asilposSales);
+  const kasa = salesMonthKasa(month, switchDay, asilposSales, dil);
   if (kasa.source === "asilpos") {
-    return { kind: "asilpos", label: "AsilPOS", line: "Satışlar: AsilPOS (her gece kendiliğinden)", missing: "AsilPOS gün sonları her gece gelir", manual: false };
+    return { kind: "asilpos", label: "AsilPOS", line: m.satislarAsilposHerGece, missing: m.asilposGunSonlariHer, manual: false };
   }
   if (kasa.source === "gecis") {
     // Geçiş ayı: geçiş gününden önceki günlerin eski kasa listesi (yüklenmişse), sonrası AsilPOS'tan gelir
     return {
       kind: "gecis",
-      label: "Eski kasa raporu + AsilPOS",
-      line: `Satışlar: ${kasa.long}`,
-      missing: "Geçiş gününden önceki günlerin eski kasa listesi yok ve artık yüklenmez; AsilPOS gün sonları her gece gelir",
+      label: m.eskiKasaRaporuAsilpos,
+      line: m.satislar(kasa.long),
+      missing: m.gecisGunundenOncekiGunlerin,
       manual: true,
     };
   }
   return {
     kind: "modpos-rapor",
-    label: "Eski kasa raporu",
-    line: "Satışlar: eski kasa raporu (salt okunur)",
-    missing: "Bu ayın eski kasa ürün listesi yok ve artık yüklenmez",
+    label: m.eskiKasaRaporu,
+    line: m.satislarEskiKasaRaporu,
+    missing: m.buAyinEskiKasa,
     manual: true,
   };
 }
@@ -83,5 +88,5 @@ export function periodSalesSource(
   const last = sources.at(-1);
   if (!last) throw new Error("periodSalesSource: ay yok");
   if (sources.every((s) => s.kind === last.kind)) return last;
-  return { ...last, line: `Satışlar: ${periodKasa(months, switchDay).both}` };
+  return { ...last, line: genelBakisHesapMetin.tr.satislar(periodKasa(months, switchDay).both) };
 }

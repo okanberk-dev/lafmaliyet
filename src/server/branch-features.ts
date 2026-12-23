@@ -15,6 +15,7 @@ import { logSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
+import { ikiDilde } from "@/lib/dil/hata";
 import { UserError } from "@/server/user-error";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -83,14 +84,13 @@ export async function setBranchFeatureTx(
 export async function assertStaffFeature(me: { role: string }, feature: BranchFeature): Promise<void> {
   // Şubelerle sınırlı yönetici: özellik onun şubelerinden birinde açık olmalı (kütük yalnız onun şubeleri)
   if (kapsamliKisiOf(me)) {
-    if (!featureBranches(await listBranches(), feature).length) throw new UserError(featureOffText(feature));
+    if (!featureBranches(await listBranches(), feature).length) throw new UserError(ikiDilde((dil) => featureOffText(feature, dil)));
     return;
   }
   // yönetici-kapsamı: sube sınırlı yönetici yukarıda
   if (me.role === "admin") return;
   const [branches, lock] = await Promise.all([listBranches(), staffBranchLock()]);
-  const error = staffFeatureError(me, lock, branches, feature);
-  if (error) throw new UserError(error);
+  if (staffFeatureError(me, lock, branches, feature)) throw new UserError(ikiDilde((dil) => featureOffText(feature, dil)));
 }
 
 /**

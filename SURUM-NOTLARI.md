@@ -6,9 +6,17 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.143.0 (23 Aralık 2026)
 
-- Dilini English seçen kişi Kasa raporu'nu ve Sayım'ı artık İngilizce görüyor: rapor formu, ay görünümü, Teslim defteri, kasadan çıkanlar, kapalı günler, düzeltme ve geç rapor istekleri; Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok ve Geçmiş dönem. Uyarılar ve hata iletileri de İngilizce. Dil seçmeyen kimsede hiçbir şey değişmez.
+- Dilini English seçen kişi Kasa raporu'nu ve Sayım'ı artık İngilizce görüyor: rapor formu, ay görünümü, Teslim defteri, kasadan çıkanlar, kapalı günler, düzeltme ve geç rapor istekleri; Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok ve Geçmiş dönem. Onaylar'da açılan kasa raporu formu ("Düzeltip onayla"), uyarılar ve hata iletileri de İngilizce. Dil seçmeyen kimsede hiçbir şey değişmez.
 - Bu ekranlarda İngilizce kullanan kişi sayıyı da İngilizce yazımıyla girer ("1,250.50"). "1,5" ya da tutarda "1.250" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, düzeltmenizi ister. Dil form açıkken değişirse yazılmış sayılar korunur.
 - Malzeme, tedarikçi ve kişi adları ile yazılmış notlar yazıldığı gibi kalır. Kasa raporunun e-postası, WhatsApp metni ve indirilen dosyalar Türkçe.
+
+## 0.142.0 (23 Aralık 2026)
+
+- Dilini English seçen kişi Bugün, Genel bakış, Onaylar, Zayi & ikram ve Siparişler'i artık İngilizce görüyor: başlıklar, uyarılar, düğmeler, onay ve hata iletileri. Dil seçmeyen kimsede hiçbir şey değişmez.
+- Bu ekranlarda sayılar İngilizce yazımıyla ("1,250.50 ₺"); zayi miktarı ve Onaylar'daki satış fiyatı kutuları da öyle okunur. "1,5" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, sorar.
+- Ürün, tedarikçi ve kişi adları, yazılmış notlar ve kayıtların başlıkları yazıldığı gibi kalır. Genel bakış'taki ay sonu tahmini ve İçgörüler kartı, Onaylar'da açılan kasa raporu formu ("Düzeltip onayla"), zildeki satırlar, e-postalar ve bildirimler şimdilik Türkçe.
+- Dili İngilizce olan mağazada Satışlar'daki ay bilgisi formu (henüz Türkçe) tutarları da Türkçe yazımıyla gösteriyor: formda görünen "412.350" kutuya aynen yazılınca aynı sayı okunur.
+- Bekleyen kasa isteği ("Onay bekliyor") artık şubenin müdürünün zilinde de görünüyor: yalnız kendi şubesinin, Onaylar'da karar verebildiği istekler. Ayrıca bildirim ya da e-posta gitmez.
 
 ## 0.141.0 (23 Aralık 2026)
 

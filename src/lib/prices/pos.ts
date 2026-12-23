@@ -14,6 +14,7 @@
 
 import { kasaIc } from "../asilpos/kasa-adi";
 import type { KasaName } from "../asilpos/kasa";
+import { bugunOrtakMetin } from "../bugun-ortak-metin";
 import { daysBetween, todayTR } from "../reminders";
 import { PRICE_PUSH_REMINDER } from "../site-menu/push";
 import { toMinor } from "../site-menu/slot";
@@ -21,6 +22,7 @@ import { num } from "../format";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { bicim } from "@/lib/dil/bicim";
+import { hataKaydet } from "@/lib/dil/hata";
 import { kasaIsleMetin } from "./kasa-isle-metin";
 
 export interface PosState {
@@ -55,10 +57,9 @@ export function agoLabel(at: Date | string, now: Date = new Date(), dil: Dil = "
 
 /** Kasanın ne zamandan beri geride olduğu: "bugünden beri", "dünden beri", "3 gündür" */
 export function staleForText(since: Date | string, now: Date = new Date(), dil: Dil = "tr"): string {
-  const soz = kasaIsleMetin(dil);
-  const { num } = ortakBicim(dil);
+  const m = bugunOrtakMetin(dil).kasadaki;
   const d = daysAgo(since, now);
-  return d === 0 ? soz.pos.bugundenBeri : d === 1 ? soz.pos.dundenBeri : soz.pos.gundur(num(d));
+  return d === 0 ? m.bugundenBeri : d === 1 ? m.dundenBeri : m.gundur(ortakBicim(dil).num(d));
 }
 
 /** Bağlı olmayan ürünün fiyatı değişince bildirimin açıklaması */
@@ -246,6 +247,7 @@ export const posUndoText = (dil: Dil = "tr") => {
   } as const;
 };
 export const POS_UNDO_TEXT = posUndoText();
+for (const [k, en] of Object.entries(posUndoText("en"))) hataKaydet({ tr: POS_UNDO_TEXT[k as keyof typeof POS_UNDO_TEXT], en });
 
 /** Kasaya işle işareti (pos_marks satırı; anlar Date ya da ISO) */
 export interface PosMarkLite {
@@ -377,9 +379,11 @@ export function posBell(role: "admin" | "staff", p: PosSummaryLite, now: Date, k
  * Yöneticinin Bugün satırına personelin son 48 saatteki işaretleri: "Ayşe dün 3 fiyatı kasada işaretledi.", birden çok
  * kişide "Mehmet bugün 1 fiyatı, Ayşe dün 34 fiyatı kasada işaretledi." (verilen sırayla). Yoksa null.
  */
-export function posMarksText(marks: readonly { by: string; count: number; at: string }[], now: Date): string | null {
+export function posMarksText(marks: readonly { by: string; count: number; at: string }[], now: Date, dil: Dil = "tr"): string | null {
   if (!marks.length) return null;
-  return `${marks.map((m) => `${m.by} ${agoLabel(m.at, now).toLocaleLowerCase("tr-TR")} ${num(m.count)} fiyatı`).join(", ")} kasada işaretledi.`;
+  const m = bugunOrtakMetin(dil).kasadaki;
+  const ne = (at: string) => (dil === "en" ? m.once(daysAgo(at, now)) : agoLabel(at, now).toLocaleLowerCase("tr-TR"));
+  return m.isaretledi(marks.map((x) => m.isaret(x.by, ne(x.at), ortakBicim(dil).num(x.count))).join(", "));
 }
 
 /** Personelin son işaretleri penceresi (Bugün'deki "son 48 saat") */

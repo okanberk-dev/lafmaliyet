@@ -25,7 +25,7 @@ import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { bicim } from "@/lib/dil/bicim";
-import { birimAdi } from "@/lib/dil/birim";
+import { birimAdi, miktarBirimi } from "@/lib/dil/birim";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 import { donemMetin } from "./metin";
@@ -176,7 +176,7 @@ const sign = (v: number, digits = 3, dil: Dil = "tr") => {
 };
 const qty = (v: number, l: Pick<PeriodLine, "countUnit">, dil: Dil) => {
   const { num } = ortakBicim(dil);
-  return `${num(v, 3)} ${birimAdi(l.countUnit, dil)}`;
+  return `${miktarBirimi(num(v, 3), l.countUnit, dil)}`;
 };
 const diffClass = (v: number | null) => (v === null || Math.abs(v) < 1e-9 ? "text-ink-mute" : v < 0 ? "text-bad-ink" : "text-warn-ink");
 
@@ -248,10 +248,10 @@ async function LinesCard({ report, countGroups }: { report: NonNullable<Awaited<
                     <TD numeric className="text-ink-mute">{Math.abs(l.inflow) > 1e-9 ? qty(l.inflow, l, dil) : "–"}</TD>
                     <TD numeric className="text-ink-mute">{l.sold > 1e-9 ? qty(-l.sold, l, dil) : "–"}</TD>
                     <TD numeric className="text-ink-mute">{l.wasted > 1e-9 ? qty(-l.wasted, l, dil) : "–"}</TD>
-                    {adjustedAny ? <TD numeric className="text-ink-mute">{Math.abs(l.adjusted) > 1e-9 ? `${sign(l.adjusted, undefined, dil)} ${birimAdi(l.countUnit, dil)}` : "–"}</TD> : null}
+                    {adjustedAny ? <TD numeric className="text-ink-mute">{Math.abs(l.adjusted) > 1e-9 ? `${miktarBirimi(sign(l.adjusted, undefined, dil), l.countUnit, dil)}` : "–"}</TD> : null}
                     <TD numeric>{qty(l.expected, l, dil)}</TD>
                     <TD numeric>{l.counted === null ? <span className="text-ink-mute">{m.sayfa.sayilmadi2}</span> : qty(l.counted, l, dil)}</TD>
-                    <TD numeric className={diffClass(l.diff)}>{l.diff === null ? "–" : `${sign(l.diff, undefined, dil)} ${birimAdi(l.countUnit, dil)}`}</TD>
+                    <TD numeric className={diffClass(l.diff)}>{l.diff === null ? "–" : `${miktarBirimi(sign(l.diff, undefined, dil), l.countUnit, dil)}`}</TD>
                     <TD numeric className={diffClass(l.diffValue)}>{l.diffValue === null ? "–" : tl(l.diffValue, 2)}</TD>
                   </TR>
                 ))}
@@ -283,14 +283,14 @@ async function LinesCard({ report, countGroups }: { report: NonNullable<Awaited<
                     <span className="min-w-0">
                       <span className="block font-medium text-ink">{l.name}</span>
                       <span className="block text-[12px] text-ink-mute tabular">
-                        {m.sayfa.acilis3(qty(l.opening, l, dil), Math.abs(l.inflow) > 1e-9 ? m.sayfa.giren2(qty(l.inflow, l, dil)) : "", l.sold > 1e-9 ? m.sayfa.satis(qty(-l.sold, l, dil)) : "", l.wasted > 1e-9 ? m.sayfa.zayi(qty(-l.wasted, l, dil)) : "", Math.abs(l.adjusted) > 1e-9 ? m.sayfa.duzeltme2(sign(l.adjusted, undefined, dil), birimAdi(l.countUnit, dil)) : "")}
+                        {m.sayfa.acilis3(qty(l.opening, l, dil), Math.abs(l.inflow) > 1e-9 ? m.sayfa.giren2(qty(l.inflow, l, dil)) : "", l.sold > 1e-9 ? m.sayfa.satis(qty(-l.sold, l, dil)) : "", l.wasted > 1e-9 ? m.sayfa.zayi(qty(-l.wasted, l, dil)) : "", Math.abs(l.adjusted) > 1e-9 ? m.sayfa.duzeltme2(sign(l.adjusted, undefined, dil), birimAdi(l.countUnit, dil, sign(l.adjusted, undefined, dil))) : "")}
                       </span>
                       <span className="block text-[12px] text-ink-mute tabular">
                         {m.sayfa.beklenenSayilan(qty(l.expected, l, dil), l.counted === null ? m.sayfa.sayilmadi2 : qty(l.counted, l, dil))}
                       </span>
                     </span>
                     <span className={`shrink-0 text-right tabular ${diffClass(l.diff)}`}>
-                      <span className="block">{l.diff === null ? "–" : `${sign(l.diff, undefined, dil)} ${birimAdi(l.countUnit, dil)}`}</span>
+                      <span className="block">{l.diff === null ? "–" : `${miktarBirimi(sign(l.diff, undefined, dil), l.countUnit, dil)}`}</span>
                       <span className="block text-[12px]">{l.diffValue === null ? "" : tl(l.diffValue, 2)}</span>
                     </span>
                   </li>

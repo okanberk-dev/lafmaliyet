@@ -146,13 +146,18 @@ export function limitRefusal(kind: StaffRequestKind, c: { open: number; today: n
   return null;
 }
 
+/** Bir türün sayısı: "2 kasa düzeltmesi" (İngilizcede çoğul eki; "late waste / comp" çoğul almaz) */
+export function requestCountText(k: StaffRequestKind, n: number, dil: Dil = "tr"): string {
+  return `${num(n)} ${dil === "en" ? istekSayiMetin.en[k] + (n === 1 || k === "zayi-gec" ? "" : "s") : KIND_COUNT_LABEL[k]}`;
+}
+
 /** "1 kasa düzeltmesi · 3 geç zayi / ikram · 1 zayi silme isteği" (türlerin sırasıyla; sıfırlar ve kaldırılan türler yazılmaz) */
 export function requestCountsText(counts: readonly { kind: StaffRequestKind; count: number }[], dil: Dil = "tr"): string {
   const retired: readonly StaffRequestKind[] = RETIRED_REQUEST_KINDS;
   return STAFF_REQUEST_KINDS.flatMap((k) => {
     if (retired.includes(k)) return [];
     const n = counts.filter((c) => c.kind === k).reduce((a, c) => a + c.count, 0);
-    return n > 0 ? [`${num(n)} ${dil === "en" ? istekSayiMetin.en[k] + (n === 1 || k === "zayi-gec" ? "" : "s") : KIND_COUNT_LABEL[k]}`] : [];
+    return n > 0 ? [requestCountText(k, n, dil)] : [];
   }).join(" · ");
 }
 

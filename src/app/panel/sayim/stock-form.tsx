@@ -108,7 +108,7 @@ import {
 import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useYazimDili } from "@/components/dil/yazim-dili";
 import type { Dil } from "@/lib/dil";
-import { birimAdi, birimKaydi } from "@/lib/dil/birim";
+import { birimAdi, birimKaydi, miktarBirimi } from "@/lib/dil/birim";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { okunanMiktar } from "@/lib/dil/okunan-miktar";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
@@ -723,7 +723,7 @@ const CountRow = memo(function CountRow({
             <span className="min-w-0 break-words">{l.name}</span>
             <Badge tone="gray">{l.archivedReason === "pasif" ? soz.form.pasif : soz.form.sayilmaz2}</Badge>
             <InfoTip
-              text={soz.form.hammaddelerYapildiIcinKayitli(why, monthLabel, num(l.qty, 3), birimAdi(l.countUnit, dil))}
+              text={soz.form.hammaddelerYapildiIcinKayitli(why, monthLabel, num(l.qty, 3), birimAdi(l.countUnit, dil, num(l.qty, 3)))}
             />
           </p>
           {l.packageDesc ? (
@@ -792,7 +792,7 @@ const CountRow = memo(function CountRow({
         ) : null}
         {l.prevQty !== null ? (
           <p className="mt-0.5 text-xs text-ink-mute tabular">
-            {soz.form.gecenAy(num(l.prevQty, 3), birimAdi(l.prevUnit ?? l.countUnit, dil))}
+            {soz.form.gecenAy(num(l.prevQty, 3), birimAdi(l.prevUnit ?? l.countUnit, dil, num(l.prevQty, 3)))}
           </p>
         ) : null}
         {l.unitChanged ? (
@@ -811,7 +811,7 @@ const CountRow = memo(function CountRow({
         ) : null}
         {conflict ? (
           <p className="mt-0.5 text-xs font-medium text-warn">
-            {soz.form.baskasiBuAradaSizinki(l.qty === null ? soz.form.sayimiSildi : soz.form.kaydetti(countText(l.qty), birimAdi(l.countUnit, dil)))}
+            {soz.form.baskasiBuAradaSizinki(l.qty === null ? soz.form.sayimiSildi : soz.form.kaydetti(countText(l.qty), birimAdi(l.countUnit, dil, countText(l.qty))))}
           </p>
         ) : null}
         {isPrefilled ? (
@@ -1614,7 +1614,7 @@ export function StockCountForm({
     if (item.sealedNote) toast.warning(item.sealedNote, { duration: 20_000 });
     // Aynı adlı ek kalem bu ay "Listede olmayanlar"da: ikisi de sayılırsa stok iki kez sayılır
     if (item.extraTwin)
-      toast.warning(soz.form.listedeOlmayanlarDaVar(item.extraTwin.name, countText(item.extraTwin.qty), birimAdi(item.extraTwin.unit, dil)), {
+      toast.warning(soz.form.listedeOlmayanlarDaVar(item.extraTwin.name, countText(item.extraTwin.qty), birimAdi(item.extraTwin.unit, dil, countText(item.extraTwin.qty))), {
         duration: 20_000,
         description: soz.form.ayniKalemseMiktariListedeki,
       });
@@ -1840,7 +1840,7 @@ export function StockCountForm({
     if (extraProblem) return toast.error(!extraProblem.name.trim() ? soz.form.ekKaleminAdiniYazin : soz.form.gecersizMiktarYaDa(extraProblem.name));
     // Kontrol edilmemiş doldurma ya da geçen aya göre çok farklı miktar (yazım hatası olabilir): önce sor
     const unchecked = changedLines.filter((l) => prefilled.has(l.id)).length;
-    const unusual = changedLines.filter((l) => unusualOf(l)).map((l) => `${l.name} ${countText(qtyOf(l))} ${birimAdi(l.unitNow ?? l.countUnit, dil)}`);
+    const unusual = changedLines.filter((l) => unusualOf(l)).map((l) => `${l.name} ${miktarBirimi(countText(qtyOf(l)), l.unitNow ?? l.countUnit, dil)}`);
     if (!confirmed && (unchecked || unusual.length)) return setSaveCheck({ prefilled: unchecked, unusual });
     setSaveCheck(null);
     setBusy(true);

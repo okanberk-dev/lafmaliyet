@@ -56,6 +56,7 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
   if (kapsamKapali) return kapsamKapali;
   if (!me) return await hataYaniti(yol.oturumKapanmis, 401);
   // Yazamayan rol (`kayit.yaz` yok) fotoğraf yükleyemez
+  // dil-sabit: hataYaniti kişinin diline çevirir
   if (!can(me.role, "kayit.yaz")) return await hataYaniti(READ_ONLY_TEXT, 403);
   // Gövde okunmadan: taranmış hâl ve asıl fotoğraf (ikisi de en çok 2 MB) için çok büyük istek belleğe alınmasın
   // (form alanlarına pay bırakılır)

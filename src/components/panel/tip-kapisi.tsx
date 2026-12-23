@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
 import { kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
-import { ekranParadaAcik, PARA_KAPALI_BASLIK, paraKapaliBasligi, paraKapaliNedeni } from "@/lib/ekran-para";
+import { ekranParadaAcik, paraKapaliNedeni } from "@/lib/ekran-para";
+import { ekranParaMetin } from "@/lib/ekran-para-metin";
 import { ekranTipteAcik, tipKapaliMetni, tipliEkran, type SubeDili } from "@/lib/sube-tipi";
 import { requireUser } from "@/server/auth/dal";
 import { branchScope, gorunurKutuk, type BranchScopeState } from "@/server/branch-scope";
@@ -47,16 +48,11 @@ export async function tipKapisi(path: string, opts: { admin: boolean }): Promise
   }
   // Tip para biriminin sınıfına da girer (KP-56): Bugün yabancı para birimli mağazada parasız içerikle açık
   if (ekranParadaAcik(path, kapsamParaBirimi(view.scope, view.branches, sinirli), kapsamSubeTipi(view.scope, view.branches, sinirli))) return null;
-  // İngilizce seçmiş kişiye kart İngilizce; seçmeyende bugünkü metin (şube İngilizce olsa da)
-  if ((await istekDili()) === "en")
-    return (
-      <Card>
-        <FeatureOff title={paraKapaliBasligi("en")} path={path} on={ekranAcikSubeler(path, await gorunurKutuk(view.branches))} locked={view.locked} admin={opts.admin} emptyText={paraKapaliNedeni(path, "en")} dil="en" />
-      </Card>
-    );
+  // Panelin ekranı: kart kişinin dilinde (seçmemişse Türkçe; sayfanın başlığı da öyle)
+  const dil = await istekDili();
   return (
     <Card>
-      <FeatureOff title={PARA_KAPALI_BASLIK} path={path} on={ekranAcikSubeler(path, await gorunurKutuk(view.branches))} locked={view.locked} admin={opts.admin} emptyText={paraKapaliNedeni(path)} />
+      <FeatureOff title={ekranParaMetin(dil).baslik} path={path} on={ekranAcikSubeler(path, await gorunurKutuk(view.branches))} locked={view.locked} admin={opts.admin} emptyText={paraKapaliNedeni(path, dil)} dil={dil} />
     </Card>
   );
 }

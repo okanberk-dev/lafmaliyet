@@ -11,6 +11,7 @@ import { asilposPhotoCheck, asilposPhotoDone, asilposPhotoNeed, staffPhotoLine, 
 import { ASILPOS_AUTO_BY, autoMissing, deviceCompareReport } from "@/lib/asilpos/gun-sonu";
 import type { ParaBicimi } from "@/lib/format";
 import { isAsilposDay } from "@/lib/asilpos/switch";
+import type { Dil } from "@/lib/dil";
 import { OCR_MODEL, readingSourceOf } from "@/lib/photo-read/models";
 import { KasaOkcRaw } from "@/lib/photo-read/schemas";
 import { okcReadRows } from "@/lib/photo-read/summary";
@@ -528,7 +529,7 @@ export async function asilposPhotoMarks(db: DB, reportIds: readonly number[]): P
  * Bugün satırı ve zil (personel): bekleyen gün sonu fotoğrafının metni YALNIZ Tuzla'nın Beko'su (tokenkablo) günlerinde;
  * öbür cihazın günü listede yok ve oradaki eski Pavo metni değişmez. Rapor kimliğine göre; günün `okc`'si gövdeden
  */
-export async function asilposBekoPhotoTexts(db: DB, reportIds: readonly number[]): Promise<Map<number, string>> {
+export async function asilposBekoPhotoTexts(db: DB, reportIds: readonly number[], dil: Dil = "tr"): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   if (!reportIds.length) return out;
   const rows = await db
@@ -539,7 +540,7 @@ export async function asilposBekoPhotoTexts(db: DB, reportIds: readonly number[]
   for (const r of rows) {
     const okc = r.reportId !== null && r.okc ? okcSchema.safeParse(r.okc) : null;
     if (r.reportId === null || !okc?.success || okc.data.provider !== "tokenkablo") continue;
-    out.set(r.reportId, staffPhotoLine(asilposPhotoNeed({ bankPos: null, okc: okc.data }), 0, null));
+    out.set(r.reportId, staffPhotoLine(asilposPhotoNeed({ bankPos: null, okc: okc.data }), 0, null, dil));
   }
   return out;
 }

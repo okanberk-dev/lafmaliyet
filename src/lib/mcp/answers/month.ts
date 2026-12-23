@@ -319,7 +319,7 @@ export function yearSummary(model: Model, year: number, ctx: { base: string }): 
       ? `Yıl toplamı cirosu girilmiş ${num(active.length)} ay: ${active.map((r) => monthLabel(r.month)).join(", ")} → ciro ${tl(toplam.ciroKdvHaric)} − gider ${tl(toplam.gider)} = ${tl(toplam.kar)}`
       : `${year} yılında cirosu girilmiş ay yok`,
   ];
-  const missing = yt.missingRevenue.map(missingRevenueText);
+  const missing = yt.missingRevenue.map((r) => missingRevenueText(r));
   return {
     yil: year,
     aylar: rows.map((r, i) => ({

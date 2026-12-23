@@ -22,7 +22,7 @@ import { openingFromSheet } from "./baslangic";
 import type { LedgerOpening, OpeningLine } from "./turler";
 import { monthLabel } from "@/lib/format";
 import type { Dil } from "@/lib/dil";
-import { birimAdi } from "@/lib/dil/birim";
+import { miktarBirimi } from "@/lib/dil/birim";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { bicim } from "@/lib/dil/bicim";
 import { defterMetin } from "./defter-metin";
@@ -187,7 +187,7 @@ export function openingAdditionIssue(c: { open: boolean; frozen: boolean; sealed
 /** "Kış çayı 0,2 KG (120,00 ₺)": sayım biriminde miktar ve değer */
 function itemText(l: LedgerOpeningAdditionState["lines"][number], dil: Dil = "tr"): string {
   const { num, tl } = bicim(dil);
-  return `${l.name} ${num(l.factor ? l.qty / l.factor : l.qty, 3)} ${birimAdi(l.countUnit, dil)} (${tl(l.value, 2)})`;
+  return `${l.name} ${miktarBirimi(num(l.factor ? l.qty / l.factor : l.qty, 3), l.countUnit, dil)} (${tl(l.value, 2)})`;
 }
 
 /** İlk `max` metin, kalanı sayıyla ("…, X ve 2 kalem daha") */

@@ -3,7 +3,7 @@
 // veritabanında tests/sube-ayarlari-2-db.test.ts.
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -31,7 +31,9 @@ import { CASH_EVENING_HOUR, isCashEvening } from "../src/lib/cash-report";
 import { businessPayDays } from "../src/lib/commission/report";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 /** İstanbul saatiyle an ("2026-11-25T21:00" → UTC+3) */
 const tr = (local: string) => new Date(`${local}:00+03:00`);
 
@@ -104,9 +106,9 @@ test("okuma kuralları: bozuk ya da eksik alan varsayılana düşer; anahtar şi
   assert.equal(tillDeviceLabel("tokenkablo"), "Beko (Token kablolu)");
   assert.equal(TILL_DEVICE_GROUP.summary({ device: "tokenkablo", registerNo: "BK1", bank: null }), "Beko (Token kablolu) · sicil BK1");
   assert.equal(tillDeviceGenitive("tokenkablo"), "Beko'nun");
-  assert.match(readFileSync("src/server/actions/branch-settings.ts", "utf8"), /z\.enum\(\["pavo", "tokenx", "tokenkablo", "diger"\]/);
+  assert.match(turkceKaynak("src/server/actions/branch-settings.ts"), /z\.enum\(\["pavo", "tokenx", "tokenkablo", "diger"\]/);
   // AsilPOS cihazı göndermediyse ayardaki Beko ayrı mali Z basan yazarkasa sayılır (Beko'nun fotoğraf metni ve hatırlatması)
-  assert.match(readFileSync("src/server/asilpos/foto.ts", "utf8"), /device === "tokenkablo" \? \{ provider: device, zReport: device !== "pavo" \}/);
+  assert.match(turkceKaynak("src/server/asilpos/foto.ts"), /device === "tokenkablo" \? \{ provider: device, zReport: device !== "pavo" \}/);
 });
 
 test("kasa raporu saati şubenin: akşam kuralı, Bugün'ün günü ve yenilenme anı", () => {

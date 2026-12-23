@@ -26,7 +26,7 @@ import { entryInvoiceWarning, invoiceLineDays } from "@/server/stok-girisi";
 
 import { StockEntryForm, VoidEntryButton, type EntryIngredient } from "./entry-form";
 import { bicim } from "@/lib/dil/bicim";
-import { birimAdi } from "@/lib/dil/birim";
+import { birimAdi, miktarBirimi } from "@/lib/dil/birim";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 import { malGirisiMetin } from "./metin";
@@ -168,7 +168,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
                   <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
                     <div className="min-w-0">
                       <p className="text-sm text-ink">
-                        {r.ingredientName} · <span className="tabular">{num(r.enteredQty)}</span> {birimAdi(r.enteredUnit, dil)}
+                        {r.ingredientName} · <span className="tabular">{num(r.enteredQty)}</span> {birimAdi(r.enteredUnit, dil, num(r.enteredQty))}
                         {r.amount !== null ? <span className="text-ink-mute"> · {tl(r.amount, 2)}</span> : null}{" "}
                         {r.kind === "duzeltme" ? <Badge tone="gray">{stockEntryLabel(dil).duzeltme}</Badge> : null}
                         {r.transfer ? <Badge tone="gray">{r.transfer.dir === "cikis" ? m.sayfa.transfer(branchName(r.transfer.otherBranchId)) : m.sayfa.transfer2(branchName(r.transfer.otherBranchId))}</Badge> : null}{" "}
@@ -184,7 +184,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
                       </p>
                     </div>
                     {admin && !r.voided && (!r.transfer || satirGorunur(r.transfer.otherBranchId)) ? (
-                      <VoidEntryButton id={r.id} label={`${r.ingredientName} ${num(r.enteredQty)} ${birimAdi(r.enteredUnit, dil)} (${dateTR(r.date)})${r.transfer ? m.sayfa.transferinIkiSubedekiSatiri : ""}`} />
+                      <VoidEntryButton id={r.id} label={`${r.ingredientName} ${miktarBirimi(num(r.enteredQty), r.enteredUnit, dil)} (${dateTR(r.date)})${r.transfer ? m.sayfa.transferinIkiSubedekiSatiri : ""}`} />
                     ) : null}
                   </li>
                 ))}

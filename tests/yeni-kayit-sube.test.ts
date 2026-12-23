@@ -71,7 +71,7 @@ test("sunucu: gider, sabit gider, yatırım ve hatırlatıcı aynı kuralı ça�
   assert.match(reminders, /if \(rawBranch === ""\) throw new UserError\(BRANCH_REQUIRED\);/);
   assert.match(reminders, /rawBranch === EXPENSE_SHARED \? null : rawBranch \? await reminderBranch\(rawBranch\) : await currentExpenseBranch\(\)/);
   // Harcama: formBranch → pickFormBranch → costBranchDefault
-  assert.match(read("src/lib/branches.ts"), /const d = costBranchDefault\(o\.scope, o\.known\);\s+return "ask" in d \? \{ error: (?:BRANCH_REQUIRED|branchRequired\(\)) \} : \{ id: d\.id \};/);
+  assert.match(read("src/lib/branches.ts"), /const d = costBranchDefault\(o\.scope, o\.known\);\s+return "ask" in d \? \{ error: (?:BRANCH_REQUIRED|branchRequired\((?:dil)?\)) \} : \{ id: d\.id \};/);
   // Cari: boş dize red, gönderilmeyen düzeltmede önceki gider kalır
   assert.match(read("src/server/actions/cari.ts"), /d\.expenseBranch !== undefined && d\.expenseBranch !== null \? await formBranch\(d\.expenseBranch, "expense"\)/);
 });

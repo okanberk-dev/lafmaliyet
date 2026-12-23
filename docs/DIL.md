@@ -82,6 +82,8 @@ geçişinde de değişir: büyük harf kuralı (`text-transform: uppercase`) `la
 
 Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda isteğin dilinde yazılır.
 
+- Eylem dili `attempt`in (ya da `tutucuyla`nın) içinde, yetki kapısından sonra okur; oturumu okuyan rota `kapsamliRota` ile
+  sarılır. Dil oturumdaki kişinindir, oturum kurulmuş tutucu ister ([ROLLER.md](ROLLER.md) › Şubelerle sınırlı yönetici).
 - Yeni ileti: `throw new UserError(dilli(katalog, (m) => m.…))`. Hatanın `message`'ı Türkçesidir (günlük ve testler).
 - Doğrulama: `zMetin(katalog, (m) => m.…)`, alan adı için `zText(dilli(katalog, (m) => m.ad), 80)`. Değeri Türkçe metnin
   kendisidir.
@@ -91,15 +93,23 @@ Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda is
 - Çevrilmiş ekranın çağırdığı eylemin iletileri ekranla birlikte çevrilir: tamamı çevrilen eylem dosyası da
   `tests/helpers/dil-cevrilen.mjs` listesine girer (`push.ts`, `branch-view.ts`), bir bölümü çevrilenin iletileri kaydedilir
   (`canliHata`, `src/server/actions/canli-hata-metin.ts`).
+- Metni dil alan işlev kuruyorsa ileti de iki dilde kurulur: `new UserError(ikiDilde((dil) => kapaliGunMetni(gun, dil)))`;
+  tutar `bicim(dil)` ile yazılır. Ödeme, geri alma ve menü eylemlerinin retleri `src/lib/karar-hata-metin.ts`,
+  kasanınkiler `src/lib/kasa-hata-metin.ts`.
+- laffogato.net'in ve siteye yazan yolun iletileri kayıtta ve öteki ekranlarda Türkçe kalır; çevrilmiş ekran gösterirken
+  `siteHatasi(metin, dil)` ile çevirir (`src/lib/site-menu/site-hata-metin.ts`).
 - Bir Türkçe metnin iki ayrı İngilizcesi olamaz (geliştirmede hata verir).
 
 ## Sayılar
 
 Çevrilmiş ekranda İngilizce gören kişi "1,250.50" görür ve öyle yazar. `useBicim()` / `bicim(dil)` yazımı ve okumayı birlikte verir. İki türlü
-okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Tarih iki dilde gün.ay.yıl; para biriminin işareti
+okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Katalog işlevine biçimlenmiş sayı
+(`num(n)`) giderse İngilizcenin tekili `String(n) === "1"` ile seçilir. Tarih iki dilde gün.ay.yıl; para biriminin işareti
 değişmez. Sayı yazılan ekran çevrilirken kutusu gösterimle **aynı anda** okuma kuralına (`sayiOku`, `yuzdeOku`, `adetOku`)
-geçer: Kasa raporu'nun tutarları, sayım, mal girişi ve kritik eşik kutuları geçti; çevrilmemiş ekranın kutusu Türkçe yazımı
-okur. Cihazda duran taslak yazıldığı dili taşır; başka dildeki formda o dilde okunur, formun dilinde yazılır
+geçer: Zayi'nin miktarı, Onaylar'da yeni ürünün satış fiyatı, Kasa raporu'nun tutarları, sayım, mal girişi ve kritik eşik kutuları geçti;
+çevrilmemiş ekranın kutusu Türkçe yazımı okur. Çevrilmemiş form İngilizce bir bölümün içinde çizilecekse
+`<DilSaglayici dil="tr" istek={istek}>` ile sarılır, tutarları da Türkçe yazılır: mağazanın Satışlar'ındaki ay bilgisi formu
+(`MonthInfoForm`). Cihazda duran taslak yazıldığı dili taşır; başka dildeki formda o dilde okunur, formun dilinde yazılır
 (`src/lib/dil/taslak-sayi.ts`). Dil form açıkken değişirse kutudaki yazım yazıldığı dilde okunur, yeni dilde yazılır
 (`useYazimDili`, `src/components/dil/yazim-dili.ts`): sayı ve taslak değişmez.
 
@@ -108,7 +118,8 @@ türlü okunur sayılır ve sorulur (`tutarOku`, `miktarOku`; "1,250" ya da "125
 altında okunan miktar yazar ("= 1.25 KG"; `okunanMiktar`, `src/lib/dil/okunan-miktar.ts`): sayım satırı, listede olmayanlar, mal girişi ve
 kritik eşik. Miktar okuyan yeni kutu da bunu yazar; testi arar.
 
-Kayıttaki birim adı değişmez, ekranda `birimAdi` ile okunur; kayıttaki hazır neden (`adjustReasonText`) okuyanın dilinde gösterilir. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
+Kayıttaki birim adı değişmez: miktarın birimi `miktarBirimi(num(n), birim, dil)` ile yazılır ("1 SLICE", "2 SLICES"), miktarsız yerde
+`birimAdi(birim, dil)` çoğuldur; kayıttaki hazır neden (`adjustReasonText`) okuyanın dilinde gösterilir. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
 her para birimine açık ekranlar `src/lib/dil/ortak-bicim.ts`'i kullanır ([PARA-BICIMI.md](PARA-BICIMI.md)). Dosyadan ya da
 yapıştırmadan gelen sayı belgenin dilindedir, kişinin değil (`// dil-sabit: belge`).
 
@@ -139,18 +150,32 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | İki adımlı doğrulama | 2-step verification | Yönetim konsolu | Management console |
 | Kasa raporu | Cash report | Hatırlatıcılarım | My reminders |
 | Teslim defteri | Handover log | Teslim | Handover |
-| Kasadan çıkanlar | Cash-outs | Devir (kasada kalan) | Carry-over |
-| Kör sayım | Blind count | Kapalı gün | Closed day |
+| Devir (kasada kalan) | Carry-over | Dönemi mühürle | Lock the period |
 | Stok sayımı | Stock count | Eldeki stok | Stock on hand |
 | Mal girişi | Goods in | Tahmini stok | Estimated stock |
-| Sürekli stok | Continuous stock | Dönemi mühürle | Lock the period |
+| Sürekli stok | Continuous stock | Kör sayım | Blind count |
 | Hammadde | Ingredient | Sayım düzeltmesi | Count correction |
+| Onaylar | Approvals | Onayla / Reddet | Approve / Reject |
+| Zayi & ikram | Waste & comps | Siparişler | Orders |
+| Genel bakış | Overview | Bugün | Today |
+| Kasadan çıkan (tutar) | Cash out | Kasadan çıkanlar (kayıtlar) | Cash-outs |
+| Gün sonu | End of day | Aylık harcamalar | Monthly spending |
+| Ödenmez / ikram | No charge / comp | | |
+| Kapalı gün (kafe açılmadı) | Closed day | Kapanmış gün (günün işlemi bitti) | Day already closed out |
+
+Ekranın adı metinde menüdekiyle aynı yazılır. "unpaid" yalnız borçtur; ödenmez ve ikram için kullanılmaz.
 
 ## Testler
 
-- `tests/dil-katalog.test.ts`: iki dilin anahtarları, işlevleri, yerleri aynı; İngilizcede Türkçe sözcük yok.
+- `tests/dil-katalog.test.ts`: iki dilin anahtarları, işlevleri, yerleri aynı; İngilizcede Türkçe sözcük yok, sözlükteki
+  terim ve ekran adı her katalogda aynı, sayısı 1 olan metin tekil.
 - `tests/dil-kapsam.test.ts`: listedeki dosyada katalog dışında ekran metni yok. Bilerek sabit metin satırında ya da üstündeki
-  satırda `// dil-sabit: <neden>` ister.
+  satırda `// dil-sabit: <neden>` ister. İçe aktarılan Türkçe sabit (`BÜYÜK_HARF`) de metindir; kayıttaki değer
+  katalog metniyle karşılaştırılmaz (durum dile göre değişmez), kayıttaki birim ve neden ekrana olduğu gibi yazılmaz
+  (`birimAdi`, `boyKodu`, `qtyText`, `wasteReasonText`). Sunucu karta sözü değil türü gönderir (teslim alan `banka`
+  ya da ad), sözü kart kendi dilinde seçer. Resmî ad da ("KDV") katalogdan gelir.
+- `tests/dil-ileti.test.ts`: çevrilmiş ekranların çağırdığı eylemlerden ulaşılan her `UserError` iki dilde ya da kayıtlı;
+  değişkenle gelen ileti testte kaynağıyla yazılır. `tests/dil-site-hatasi.test.ts`: sitenin bütün iletileri çevriliyor.
 - `tests/dil-cozum*.test.ts`, `tests/dil-cerez.test.ts`, `tests/dil-hesap-db.test.ts`: sıra, kapılar, çerezler, seçim.
 - `tests/dil-sabit-db.test.ts`: kimse dil seçmediyse kasaya giden yanıt bayt bayt aynı; kasayla sözleşme.
 - Kaynağı metin olarak sınayan test, çevrilmiş dosyayı `turkceKaynak(yol)` ile okur (`tests/helpers/turkce-kaynak.ts`):
@@ -162,6 +187,11 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
   `tests/dil-otomatik-not.test.ts`, `tests/dil-eposta-nedeni.test.ts`: saklanan metin okuyanın dilinde, Türkçesi birebir.
 - `scripts/dil-kasa-e2e.ts`: İngilizce kişi kasa raporu ve sayım girer, dil form açıkken değişir; Kasa ve Sayım'ın ekranlarında
   Türkçe sözcük ve yatay taşma aranır.
+- `tests/dil-bugun.test.ts`, `tests/dil-genel-bakis.test.ts`: Bugün, Onaylar, Zayi, Siparişler ve Genel bakış'ın kurduğu
+  cümleler; dil verilmeyen çağrı eski Türkçesiyle aynı, İngilizcesinde Türkçe sözcük yok, tutar ve bağlantı aynı.
+- `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: formun gösterdiği tutar, kutusuna aynen yazılınca
+  aynı sayı okunur; geç raporun kartında teslim alan ve Z no sırası kartın dilinde.
+- `scripts/dil-onay-e2e.ts`: İngilizce müdür onaylar ve reddeder, beş ekranda Türkçe sözcük ve yatay taşma aranır.
 - `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı. İkisi de CI işi değildir; ekran çeviren her PR'da koşulur.
 
@@ -174,6 +204,9 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Menü, arama, üst ve alt çubuk, zil penceresi, şube seçici, hata sayfaları, ortak parçalar | İki dilde |
 | Giriş, iki adımlı, davet, parola, uygulama bağlama onayı, indirme sayfası | İki dilde |
 | Hesabım, Hatırlatıcılarım | İki dilde |
+| Bugün | İki dilde; içgörü satırları Türkçe, "Bugün mağazada" kartı şubenin ya da kişinin dilinde |
+| Genel bakış | İki dilde (ay sonu rakamı ve dökümü dahil); ay sonu tahmini kartı ve İçgörüler Türkçe (sonraki dilim) |
+| Onaylar, Zayi & ikram, Siparişler | İki dilde; isteğin kayıttaki başlığı, not ve adlar yazıldığı gibi. Geç raporun dökümü, fotoğrafları ve "Düzeltip onayla" formu da iki dilde |
 | Yönetim konsolu: giriş, kabuk, menü | İki dilde; sayfaları Türkçe |
 | Mağaza ekranları | Çoğu iki dilde (şubenin ya da kişinin dilinde); kalan Türkçe parçalar sırada |
 | Kullanıcılar | Yalnız dil alanı eklendi; sayfa Türkçe |

@@ -187,11 +187,11 @@ export function layerText(layers: StockLayer[], factor: number, countUnit: strin
     .filter((l) => !l.fallback)
     .map((l) =>
       l.countMonth
-        ? soz.katman.sayimindanFifoBaslangicindanOnce(num(l.qty / f, 3), unit, monthShort(l.countMonth), tl(l.unitCost * f, 2), unit)
-        : soz.katman.faturasi(num(l.qty / f, 3), unit, `${Number(l.date!.slice(8, 10))} ${monthShort(l.date!.slice(0, 7))}`, tl(l.unitCost * f, 2), unit),
+        ? soz.katman.sayimindanFifoBaslangicindanOnce(num(l.qty / f, 3), birimAdi(countUnit, dil, num(l.qty / f, 3)), monthShort(l.countMonth), tl(l.unitCost * f, 2), unit)
+        : soz.katman.faturasi(num(l.qty / f, 3), birimAdi(countUnit, dil, num(l.qty / f, 3)), `${Number(l.date!.slice(8, 10))} ${monthShort(l.date!.slice(0, 7))}`, tl(l.unitCost * f, 2), unit),
     );
   const rest = layers.filter((l) => l.fallback).reduce((a, l) => a + l.qty, 0);
-  const tail = rest > 0 ? soz.katman.faturasiBulunamadiAySonu(num(rest / f, 3), unit, tl((layers.find((l) => l.fallback)?.unitCost ?? 0) * f, 2), unit) : "";
+  const tail = rest > 0 ? soz.katman.faturasiBulunamadiAySonu(num(rest / f, 3), birimAdi(countUnit, dil, num(rest / f, 3)), tl((layers.find((l) => l.fallback)?.unitCost ?? 0) * f, 2), unit) : "";
   if (!parts.length) return tail;
   return `${parts.join(" + ")}${tail ? ` · ${tail}` : "."}`;
 }

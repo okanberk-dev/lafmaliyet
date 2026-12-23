@@ -3,6 +3,8 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { dilli } from "@/lib/dil/hata";
+import { onayMetin } from "@/lib/onaylar-metin";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb } from "@/server/db";
 import { fiyatOnerisiOkundu } from "@/server/fiyat-onerileri";
@@ -22,7 +24,7 @@ export async function markFiyatOnerisiOkundu(input: z.input<typeof okunduSchema>
     const me = await requireAdmin("isletme");
     const { id, surum } = okunduSchema.parse(input);
     const ok = await fiyatOnerisiOkundu(getDb(), { id, surum, userId: me.id, userName: me.name }, new Date());
-    if (!ok) throw new UserError("Bu öneri değişti ya da kapandı; sayfayı yenileyin.");
+    if (!ok) throw new UserError(dilli(onayMetin, (m) => m.buOneriDegistiYa));
     await logActivity(me, "Fiyat önerisi okundu", `#${id}`);
     refresh();
     return null;

@@ -19,8 +19,6 @@ export const kasaAyMetin = katalog("kasaAy", {
       sayfadanCik: "Sayfadan çık",
     },
     cashMonth: {
-      onayBekliyor: " (onay bekliyor)",
-      veGunDaha: (list: string | number, x: string | number) => `${list} ve ${x} gün daha`,
       asilposGunSonundanVe: "AsilPOS'un gün sonundan ve eski kasa kaydından",
       eskiKasaKaydindan: "eski kasa kaydından",
       asilposGunSonundan: "AsilPOS'un gün sonundan",
@@ -65,8 +63,6 @@ export const kasaAyMetin = katalog("kasaAy", {
       sayfadanCik: "Leave the page",
     },
     cashMonth: {
-      onayBekliyor: " (waiting for approval)",
-      veGunDaha: (list, x) => `${list} and ${x} more ${Number(x) === 1 ? "day" : "days"}`,
       asilposGunSonundanVe: "from AsilPOS’s end of day and the old till record",
       eskiKasaKaydindan: "from the old till record",
       asilposGunSonundan: "from AsilPOS’s end of day",

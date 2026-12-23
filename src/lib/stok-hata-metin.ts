@@ -114,7 +114,7 @@ export const stokHata = katalog("stok hataları", {
     surekliStokBuSayimdanAcildi2: "Continuous stock was started from this count; the zeroed items can’t be set back to empty any more.",
     stogaEklenecekBekleyenFaturaYok: "There are no pending invoices to add to stock (refresh the page).",
     buSubedeFaturaBaglantisiYok: "There is no invoice connection for this branch.",
-    faturalarAzOnceCekildiSaniye: (wait) => `Invoices were imported just now; try again in ${wait} seconds.`,
+    faturalarAzOnceCekildiSaniye: (wait) => `Invoices were imported just now; try again in ${wait} ${String(wait) === "1" ? "second" : "seconds"}.`,
     birKayittaEnCokSatir: (enCok) => `At most ${enCok} rows in one entry`,
     enAzBirSatirGirin: "Enter at least one row",
     duzeltmeyiYalnizYoneticiYapar: "Only an admin can make an adjustment",

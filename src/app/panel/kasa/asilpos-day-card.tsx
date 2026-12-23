@@ -47,7 +47,7 @@ export function AsilposDayCard({ detail, dil = "tr" }: { detail: AsilposDayDetai
                 <li key={i} className="flex items-baseline justify-between gap-4 py-1.5">
                   <span className="min-w-0 break-words text-ink-soft">
                     {r.name}
-                    {r.reason ? ` · ${r.reason}` : ""}
+                    {/* dil-sabit: neden kasada yazıldığı gibi */ r.reason ? ` · ${r.reason}` : ""}
                   </span>
                   <span className="shrink-0 text-right text-ink tabular">{r.amount}</span>
                 </li>

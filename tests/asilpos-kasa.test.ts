@@ -6,7 +6,6 @@
 // Çalıştırma: npx tsx --test tests/asilpos-kasa.test.ts
 
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { htmlText } from "./helpers/html-metin";

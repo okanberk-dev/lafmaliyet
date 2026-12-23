@@ -4,12 +4,13 @@ import { and, eq, inArray, lte } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { dilli } from "@/lib/dil/hata";
 import { kasaHata } from "@/lib/kasa-hata-metin";
 import { COST_MODE_LABEL, COST_MODES, debtLabel, dueOf, invoiceLabel, type CostMode } from "@/lib/cari/account";
 import { CARI_METHODS, EPS, METHOD_LABEL, methodFromCard, round2, type CariMethod } from "@/lib/cari/balance";
 import { pastMonthLogSuffix, type MonthEffect } from "@/lib/cari/months";
 import { zFormBranch } from "@/lib/branches";
+import { dilli, zMetin } from "@/lib/dil/hata";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { dateTR, monthLabel, tl } from "@/lib/format";
 import { addDays, postponeDate, todayTR } from "@/lib/reminders";
 import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
@@ -413,14 +414,14 @@ export async function setPaymentAllocation(input: z.input<typeof setAllocationSc
 export async function removeAllocations(input: { allocationIds: number[] }) {
   return attempt(async () => {
     const me = await requireAdmin("isletme");
-    const ids = z.array(zId).min(1, "Dağıtım seçin").max(1000).parse(input.allocationIds);
+    const ids = z.array(zId).min(1, zMetin(kararHata, (m) => m.dagitimSecin)).max(1000).parse(input.allocationIds);
     const r = await getDb().transaction(async (tx) => {
       const rows = await tx
         .select({ id: s.supplierAllocations.id, paymentId: s.supplierAllocations.paymentId, card: s.supplierEntries.supplierId })
         .from(s.supplierAllocations)
         .innerJoin(s.supplierEntries, eq(s.supplierAllocations.paymentId, s.supplierEntries.id))
         .where(inArray(s.supplierAllocations.id, ids));
-      if (!rows.length) throw new UserError("Dağıtım bulunamadı; değişmiş olabilir. Sayfayı yenileyin.");
+      if (!rows.length) throw new UserError(dilli(kararHata, (m) => m.dagitimYok));
       await lockCards(tx, rows.map((x) => x.card));
       const paymentIds = [...new Set(rows.map((x) => x.paymentId))];
       const before = await tx.select().from(s.supplierAllocations).where(inArray(s.supplierAllocations.paymentId, paymentIds));
@@ -573,7 +574,7 @@ export async function dismissLinkCandidate(input: { debtIds: number[]; invoiceId
       }
       return rows;
     });
-    if (!rows.length) throw new UserError("Alım bulunamadı; sayfayı yenileyin.");
+    if (!rows.length) throw new UserError(dilli(kararHata, (m) => m.alimYok));
     if (!undo) await logActivity(me, "Ayrı alım işaretlendi", `${rows.map((r) => debtLabel(r)).join(", ")} · fatura #${invoiceId} bu alımın faturası değil`);
     refresh();
     return null;
@@ -587,7 +588,7 @@ export async function snoozeDebt(input: { debtId: number }) {
     const debtId = zId.parse(input.debtId);
     const until = addDays(todayTR(), 45);
     const [row] = await getDb().update(s.supplierEntries).set({ remindAfter: until, updatedAt: new Date() }).where(and(eq(s.supplierEntries.id, debtId), eq(s.supplierEntries.kind, "borc"))).returning();
-    if (!row) throw new UserError("Alım bulunamadı; sayfayı yenileyin.");
+    if (!row) throw new UserError(dilli(kararHata, (m) => m.alimYok));
     await logActivity(me, "Faturası gelmeyen alım beklemeye alındı", `${dateTR(row.date)} ${row.description ?? ""} · ${tl(row.amount, 2)} · ${dateTR(until)} tarihine kadar`);
     refresh();
     return { until };
@@ -606,7 +607,7 @@ export async function payDebt(debtId: number) {
     const id = zId.parse(debtId);
     const { card, r } = await getDb().transaction(async (tx) => {
       const [peek] = await tx.select({ supplierId: s.supplierEntries.supplierId }).from(s.supplierEntries).where(eq(s.supplierEntries.id, id)).limit(1);
-      if (!peek) throw new UserError("Alım bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      if (!peek) throw new UserError(dilli(kararHata, (m) => m.alimSilinmis));
       const card = await lockCard(tx, peek.supplierId);
       const method = methodFromCard(card.paymentMethod);
       return { card, r: await payDebtTx(tx, me, card, id, method, await termDaysOf(card)) };
@@ -633,7 +634,7 @@ export async function postponeSupplierDebt(debtId: number, by: "week" | "month")
     const step = z.enum(["week", "month"]).parse(by);
     const db = getDb();
     const [d] = await db.select().from(s.supplierEntries).where(and(eq(s.supplierEntries.id, id), eq(s.supplierEntries.kind, "borc"))).limit(1);
-    if (!d) throw new UserError("Alım bulunamadı; sayfayı yenileyin.");
+    if (!d) throw new UserError(dilli(kararHata, (m) => m.alimYok));
     const [card] = await db.select().from(s.suppliers).where(eq(s.suppliers.id, d.supplierId)).limit(1);
     const due = dueOf(d, card ? await termDaysOf(card) : 30).date;
     const next = postponeDate(due, step, todayTR());
@@ -658,7 +659,7 @@ export async function setSupplierDebtDueDate(debtId: number, due: string | null)
       .returning();
     if (!row) {
       const [exists] = await getDb().select({ id: s.supplierEntries.id }).from(s.supplierEntries).where(and(eq(s.supplierEntries.id, id), eq(s.supplierEntries.kind, "borc"))).limit(1);
-      throw new UserError(exists ? "Vade alım gününden önce olamaz" : "Alım bulunamadı; sayfayı yenileyin.");
+      throw new UserError(dilli(kararHata, (m) => (exists ? m.vadeAlimdanOnce : m.alimYok)));
     }
     await logActivity(me, "Faturasız alımın vadesi değişti", `${debtLabel(row)} · ${date ? dateTR(date) : "tahmini vade"}`);
     refresh();

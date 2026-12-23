@@ -19,7 +19,6 @@ import { soldOutAllBranchesText } from "../src/lib/site-menu/sold-out";
 import { baslangicVeriKumesi } from "./fixtures/baslangic";
 import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const root = join(__dirname, "..");
 const read = (p: string) => yalinKaynak(p);
 const BRANCHES = [
   { id: "tuzla", name: "Tuzla" },
@@ -76,10 +75,10 @@ test("Tükendi: birden çok şube açıkken bütün şubelerde kapandığı söy
 });
 
 test("kaynak: Onaylar ve zil tek şubede şubenin istekleri; karaoke yalnız kendi şubesinde", () => {
-  assert.match(read("src/app/panel/onaylar/kasa-section.tsx"), /loadCashRequestQueue\(undefined, await currentBranchScope\(\), me\.role !== "admin", allCategories\)/);
+  assert.match(read("src/app/panel/onaylar/kasa-section.tsx"), /loadCashRequestQueue\(undefined, await currentBranchScope\(\), me\.role !== "admin", allCategories, await istekDili\(\)\)/);
   assert.match(read("src/app/panel/onaylar/karaoke-section.tsx"), /if \(!\(await featureHere\("karaoke", await currentBranchScope\(\)\)\)\) return null;/);
   const kasa = read("src/server/bell/kasa.ts");
-  assert.match(kasa, /pendingCashBellRows\(scope\),\s+cashOutBellRow\(now, scope\),\s+pendingClosedRows\(scope\),/);
+  assert.match(kasa, /pendingCashBellRows\(scope\),\s+cashOutBellRow\(now, scope, strict\),\s+pendingClosedRows\(scope\),/);
   const ops = read("src/server/bell/ops.ts");
   assert.match(ops, /pendingWasteSummary\(\{ scope: await currentBranchScope\(\) \}\)/);
   assert.match(ops, /if \(!featureInScope\("karaoke", await currentBranchScope\(\), await listBranches\(\)\)\) return \[\];/);

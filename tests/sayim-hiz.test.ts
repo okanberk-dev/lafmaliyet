@@ -4,7 +4,6 @@
 // Çalıştırma: npx tsx --test tests/sayim-hiz.test.ts
 
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseCount } from "../src/lib/calc/adet";

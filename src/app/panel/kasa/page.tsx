@@ -419,7 +419,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     showForm ? previousCarryOver(date) : Promise.resolve(null),
     // Kör kasa (bulgu 0): AsilPOS günlerinin sayımı personelin listesine gelmez
     admin ? Promise.resolve([]) : cashReportsBetween(addDays(today, -6), today).then((r) => blindForStaff(r, "staff")),
-    showForm ? dayWaste(date) : Promise.resolve(null),
+    showForm ? dayWaste(date, undefined, dil) : Promise.resolve(null),
     aiStatus(),
     showForm ? cashOutsOn(date) : Promise.resolve([]),
     showForm ? cashOutCategories(allCategories ? "admin" : "staff") : Promise.resolve([]),

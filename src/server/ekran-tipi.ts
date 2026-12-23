@@ -1,10 +1,11 @@
 import "server-only";
 
-import { screenFeatureOn } from "@/components/panel/nav";
+import { navAdi, screenFeatureOn } from "@/components/panel/nav";
 import { branchFeatures, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { type BranchRow, type BranchScope, tillBranches } from "@/lib/branches";
-import { hataKaydet } from "@/lib/dil/hata";
-import { EKRAN_PARA_SINIFI, ekranParadaAcik, paraKapaliHatasiMetni } from "@/lib/ekran-para";
+import { type DilliMetin, hataKaydet, ikiDilde } from "@/lib/dil/hata";
+import { EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaKaydi, paraKapaliHatasiMetni } from "@/lib/ekran-para";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { ekranTipteAcik, type SubeTipi, TIPLI_EKRANLAR, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 
 import { currentBranchScope } from "./branch-scope";
@@ -23,11 +24,11 @@ import { UserError } from "./user-error";
  * eylemleri reddedilir. İki boyut birlikte kapalıysa tipin metni gelir.
  */
 
-// Kasa ve Sayım eylemlerinin reddi (docs/DIL.md › Hata iletileri): ret Türkçe metniyle dolaşır, kişinin dilindeki sözü
-// defterden. Yalnız çevrilmiş ekranlar ve Faturalar (Sayım › Tahmini stok faturanın şubesini seçer): öteki ekranın reddini kendi dalgası kaydeder (bir Türkçenin tek İngilizcesi olur)
-const CEVRILMIS_EKRAN = /^\/panel\/(kasa|sayim)(\/|$)/;
-for (const e of TIPLI_EKRANLAR) if (CEVRILMIS_EKRAN.test(e.href)) hataKaydet({ tr: tipKapaliMetni(e, "tr").baslik, en: tipKapaliMetni(e, "en").baslik });
-for (const href of Object.keys(EKRAN_PARA_SINIFI)) if (CEVRILMIS_EKRAN.test(href) || href === "/panel/faturalar") hataKaydet({ tr: paraKapaliHatasiMetni(href), en: paraKapaliHatasiMetni(href, "en") });
+// Ret metin olarak da dolaşır (ekranKapaliHatasi): Kasa, Sayım ve Faturalar'ınki (Tahmini stok faturanın şubesini seçer)
+// defterden kişinin diline çevrilir (docs/DIL.md › Hata iletileri)
+const CEVRILMIS_EKRAN = /^\/panel\/(kasa|sayim|faturalar)(\/|$)/;
+for (const e of TIPLI_EKRANLAR) if (CEVRILMIS_EKRAN.test(e.href)) hataKaydet(ikiDilde((dil) => tipKapaliMetni(e, dil).baslik));
+for (const href of Object.keys(EKRAN_PARA_SINIFI)) if (CEVRILMIS_EKRAN.test(href)) hataKaydet(paraReddi(href));
 
 /**
  * Kapsamın ekran koşulu (tip ve para birimi), isteğin kişisiyle: şubelerle sınırlı yöneticinin "Tümü"sünde ve online kanalında
@@ -71,14 +72,20 @@ export async function paraKapaliHatasi(href: string, branchId?: string | null): 
   return ekranParadaAcik(href, await paraBirimiOf(branchId), await tipOf(branchId)) ? null : paraKapaliHatasiMetni(href);
 }
 
+/** Eylemin para reddi iki dilde; ekranın İngilizce adı menüdeki ad (tipli ekranın kendi İngilizcesi aynıdır) */
+function paraReddi(href: string): DilliMetin {
+  const ad = ekranParaKaydi(href)?.ad;
+  const en = tipliEkran(href)?.en ?? (ad && navAdi(ad, "en") !== ad ? navAdi(ad, "en") : kararHata.en.buEkran);
+  return { tr: paraKapaliHatasiMetni(href), en: kararHata.en.ekranParadaKapali(en) };
+}
+
 /**
  * Tutar yazan eylemin başı (P3): şubenin para biriminde ekran kapalıysa UserError (attempt metni kullanıcıya verir).
  * Tipe bağlı olmayan ekranın eylemi bunu çağırır (orada ekranAcikOlmali ile aynı sonucu verir); tipe bağlı ekranın
  * eylemi ekranAcikOlmali'yi çağırır (iki boyut birden)
  */
 export async function paraAcikOlmali(href: string, branchId?: string | null): Promise<void> {
-  const err = await paraKapaliHatasi(href, branchId);
-  if (err) throw new UserError(err);
+  if (await paraKapaliHatasi(href, branchId)) throw new UserError(paraReddi(href));
 }
 
 /**
@@ -99,7 +106,9 @@ export async function ekranKapaliHatasi(href: string, branchId?: string | null):
 /** Ekranın veri yazan eylemlerinin başı: şubenin tipinde ya da para biriminde ekran kapalıysa UserError (attempt metni kullanıcıya verir) */
 export async function ekranAcikOlmali(href: string, branchId?: string | null): Promise<void> {
   const err = await ekranKapaliHatasi(href, branchId);
-  if (err) throw new UserError(err);
+  if (!err) return;
+  const e = tipliEkran(href);
+  throw new UserError(e && err === tipKapaliMetni(e, "tr").baslik ? ikiDilde((dil) => tipKapaliMetni(e, dil).baslik) : paraReddi(href));
 }
 
 /**

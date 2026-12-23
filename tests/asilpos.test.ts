@@ -5,7 +5,6 @@
 // Çalıştırma: npx tsx --test tests/asilpos.test.ts
 
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { ALL_BRANCHES } from "../src/lib/branches";

@@ -103,6 +103,9 @@ export async function closedMarksOn(day: string, db: Db | Tx = getDb()): Promise
   return closedMarksOf(rows, branches, day);
 }
 
+// Mağazanın sözcüğüyle dönen ret de iki dilde bilinsin (kafeninki kataloğundan kayıtlı)
+hataKaydet(ikiDilde((dil) => isYeriMetni(closedText(dil).refusal, "perakende")));
+
 /**
  * Personelin yazımı (kasadan çıkan, zayi / ikram) kapalı işaretli güne düşüyorsa nedeni; yönetici ve açık gün null.
  * Kapalı satırı yalnız yöneticinin yazımıdır (onaylı). `branchId`: yazımın şubesi (öteki şubenin kapalı günü engellemez)

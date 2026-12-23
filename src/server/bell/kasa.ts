@@ -4,7 +4,7 @@ import { inArray } from "drizzle-orm";
 
 import { logBellFailed, type BellFailed } from "@/lib/bell-failed";
 import { CALENDAR_GROUP, TILL_DEVICE_GROUP, tillDeviceFor, tillDeviceGenitive, type TillDevice } from "@/lib/branch-settings/groups";
-import { DEFAULT_BRANCH_ID, selectedChannel, toplamaSubeleri, tumuMu } from "@/lib/branches";
+import { DEFAULT_BRANCH_ID, selectedChannel, toplamaSubeleri, tumuMu, type BranchScope } from "@/lib/branches";
 import {
   branchDayKey,
   businessDate,
@@ -31,6 +31,7 @@ import { asilposMovesPending, unreceiptedCashOut } from "@/lib/asilpos/prefill";
 import { kasaName } from "@/lib/asilpos/switch";
 import { switchDayFor } from "@/lib/pos/tills";
 import { addDays, longDateTR, todayTR } from "@/lib/reminders";
+import { can } from "@/lib/roles";
 import { waitedText } from "@/lib/staff-requests";
 import { subeParasi } from "@/lib/para";
 import type { PanelNotification } from "@/server/actions/notifications";
@@ -428,9 +429,62 @@ async function carryOf(reports: CashReportDTO[], oldest: string, tills: BellTill
 }
 
 /**
- * Kasa istekleri (docs/ONAYLAR.md): yöneticiye bekleyen her düzeltme ve silme isteği bir satır (Onaylar'daki karta;
- * kimlik isteğin zil anından, güncellenince en çok 10 dakikada bir yeniden okunmamış olur); personele son 7 günde
- * sonuçlanan kendi istekleri ("22 Ekim kasa düzeltmeniz onaylandı"). Personelin satırında tutar yok.
+ * Karar bekleyen kasa istekleri, Onaylar'daki kartlarıyla aynı küme (yönetici ve müdür): her düzeltme ve silme isteği bir satır
+ * (Onaylar'daki karta; kimlik isteğin zil anından, güncellenince en çok 10 dakikada bir yeniden okunmamış olur), kasadan çıkan ve
+ * fotoğraf kaldırma istekleri tek satır, kapalı gün bildirimleri. `strict` müdürün kuralı (loadCashRequestQueue): şubesi
+ * bilinmeyen istek de düşer, yalnız kendi şubesininkiler
+ */
+async function onayBekleyenler(now: Date, scope: BranchScope, strict = false): Promise<PanelNotification[]> {
+  const [rows, outs, closedRows] = await Promise.all([
+    pendingCashBellRows(scope),
+    cashOutBellRow(now, scope, strict),
+    pendingClosedRows(scope),
+  ]);
+  const subesinde = (r: { branchId: string }) => !strict || r.branchId === scope;
+  const out: PanelNotification[] = rows.filter(subesinde).map((r) => ({
+    id: `istek-${r.id}-${r.bumpedAt.getTime()}`,
+    kind: "warning" as const,
+    title: r.title,
+    body: r.body,
+    timeLabel: waitedText(r.createdAt, now),
+    unread: true,
+    href: `/panel/onaylar#istek-${r.id}`,
+    group: "onay" as const,
+  }));
+  // Kasadan çıkan ve fotoğraf kaldırma istekleri tek satır ("3 kasa isteği onay bekliyor")
+  if (outs) {
+    out.push({
+      id: outs.id,
+      kind: "warning",
+      title: `${outs.count} kasa isteği onay bekliyor`,
+      body: outs.text,
+      timeLabel: waitedText(outs.oldestAt, now),
+      unread: true,
+      href: `/panel/onaylar#istek-${outs.firstId}`,
+      group: "onay",
+    });
+  }
+  // Kapalı gün bildirimleri: "Kapalı gün onayı bekliyor"
+  for (const r of closedRows.filter(subesinde)) {
+    out.push({
+      id: `istek-${r.id}-${r.bumpedAt.getTime()}`,
+      kind: "warning",
+      title: "Kapalı gün onayı bekliyor",
+      body: `${longDateTR(r.day)} · ${r.requestedByName}`,
+      timeLabel: waitedText(r.createdAt, now),
+      unread: true,
+      href: `/panel/onaylar#istek-${r.id}`,
+      group: "onay",
+    });
+  }
+  return out;
+}
+
+/**
+ * Kasa istekleri (docs/ONAYLAR.md): karar verebilene bekleyenler (yöneticiye seçili kapsamın, müdüre yalnız kendi şubesinin;
+ * `onayBekleyenler`), yöneticiye kapalı gün bilgileri; müdüre ve personele son 7 günde sonuçlanan kendi istekleri ("22 Ekim
+ * kasa düzeltmeniz onaylandı"). Personelin satırında tutar yok. Müdürün satırı yalnız zildedir: cihaz bildirimi ve e-posta
+ * alıcıları değişmez.
  */
 async function requestNotifications(user: CurrentUser): Promise<PanelNotification[]> {
   const now = new Date();
@@ -438,49 +492,11 @@ async function requestNotifications(user: CurrentUser): Promise<PanelNotificatio
   if (user.role === "admin") {
     // Tek şube seçiliyken yalnız o şubenin istekleri (şube kapsamı C P1-1; Onaylar da öyle süzer)
     const scope = await currentBranchScope();
-    const [rows, outs, closedRows, info] = await Promise.all([
-      pendingCashBellRows(scope),
-      cashOutBellRow(now, scope),
-      pendingClosedRows(scope),
+    const [out, info] = await Promise.all([
+      onayBekleyenler(now, scope),
       // Kapalı gün olayları ve personelin özel günleri: şubenin ve işletme geneli (şube ayrımı, kaydın şubesi)
       closedInfoRows(new Date(now.getTime() - 3 * 86_400_000), scope).catch(() => []),
     ]);
-    const out: PanelNotification[] = rows.map((r) => ({
-      id: `istek-${r.id}-${r.bumpedAt.getTime()}`,
-      kind: "warning" as const,
-      title: r.title,
-      body: r.body,
-      timeLabel: waitedText(r.createdAt, now),
-      unread: true,
-      href: `/panel/onaylar#istek-${r.id}`,
-      group: "onay" as const,
-    }));
-    // Kasadan çıkan ve fotoğraf kaldırma istekleri tek satır ("3 kasa isteği onay bekliyor")
-    if (outs) {
-      out.push({
-        id: outs.id,
-        kind: "warning",
-        title: `${outs.count} kasa isteği onay bekliyor`,
-        body: outs.text,
-        timeLabel: waitedText(outs.oldestAt, now),
-        unread: true,
-        href: `/panel/onaylar#istek-${outs.firstId}`,
-        group: "onay",
-      });
-    }
-    // Kapalı gün bildirimleri: "Kapalı gün onayı bekliyor"
-    for (const r of closedRows) {
-      out.push({
-        id: `istek-${r.id}-${r.bumpedAt.getTime()}`,
-        kind: "warning",
-        title: "Kapalı gün onayı bekliyor",
-        body: `${longDateTR(r.day)} · ${r.requestedByName}`,
-        timeLabel: waitedText(r.createdAt, now),
-        unread: true,
-        href: `/panel/onaylar#istek-${r.id}`,
-        group: "onay",
-      });
-    }
     // Bilgi: kapalı işaret kanıtla kalktı, kapalı aralığa rapor girildi; personel özel gün ekledi / düzeltti / sildi.
     // Özel günler ekranı 4 Aralık 2026'da kaldırıldı (L5): satır Kasa raporu'nun kapalı günler bölümüne gider
     // (/panel/kasa#kapali-gunler; eski /panel/ozel-gunler de oraya yönlenir, /panel/tahmin 4 Kasım 2026'da kalkmıştı)
@@ -499,6 +515,13 @@ async function requestNotifications(user: CurrentUser): Promise<PanelNotificatio
     }
     return out;
   }
+  // Müdür (docs/ROLLER.md): Onaylar'da karar verebildiği istekler, yalnız kilitli olduğu şubenin; şubesiz hesapta yok
+  const bekleyen = can(user.role, "onay") && user.branchId ? await onayBekleyenler(now, user.branchId, true) : [];
+  return [...bekleyen, ...(await kendiSonuclari(user, now))];
+}
+
+/** Personelin ve müdürün kendi kasa isteklerinin sonucu, son 7 gün */
+async function kendiSonuclari(user: CurrentUser, now: Date): Promise<PanelNotification[]> {
   const today = todayTR(now);
   const rows = (await myCashRequests(user.id))
     .filter((r) => r.day && (r.status === "approved" || r.status === "rejected" || r.status === "superseded" || r.status === "expired" || r.status === "revoked"))

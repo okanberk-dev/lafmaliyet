@@ -178,13 +178,6 @@ export function lateFields(p: LatePayloadT): CashReportFields {
   return { ...fields, discounts: fields.discounts ?? null };
 }
 
-/** "Mehmet'e", "bankaya" (teslim alan; yöneticinin kartı) */
-export function handedToText(h: LatePayloadT["handedTo"], dil: Dil = "tr"): string | null {
-  const soz = kasaRaporuMetin(dil);
-  if (!h) return null;
-  return h.kind === "banka" ? soz.cashRequests.bankaya : h.name;
-}
-
 /** Eylemlerin ve çekirdeğin metinleri (sunucuda kurulur, personele olduğu gibi gösterilir) */
 export const cashRequestText = (dil: Dil = "tr") => {
   const soz = kasaRaporuMetin(dil);

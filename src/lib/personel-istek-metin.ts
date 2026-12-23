@@ -127,7 +127,7 @@ export const istekSiniriMetin = katalog("istek sınırları", {
     konu: (n: string) => `Bu konuda bugün en çok ${n} istek açılabilir; yöneticiye yazın`,
   },
   en: {
-    acik: (n) => `You have ${n} requests waiting for approval; wait for the admin to decide or withdraw one`,
+    acik: (n) => `You have ${n} ${String(n) === "1" ? "request" : "requests"} waiting for approval; wait for the admin to decide or withdraw one`,
     bugun: (n) => `Up to ${n} requests can be opened today; try again tomorrow`,
     konu: (n) => `Up to ${n} requests can be opened about this today; write to an admin`,
   },

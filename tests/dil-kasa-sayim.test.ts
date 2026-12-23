@@ -154,7 +154,7 @@ const CUMLELER: [string, (dil?: Dil) => unknown, unknown, unknown][] = [
     "faturanın şubesi olamaz",
     (d) => ["yok", "nairobi"].map((id) => invoiceBranchError(id, [{ id: "nairobi", active: true, currency: "KES" }], d)),
     ["Şube bulunamadı; sayfayı yenileyin", "Faturalar bu şubenin para biriminde henüz kullanılamıyor"],
-    ["Branch not found; refresh the page", "This cannot be used in this branch’s currency yet"],
+    ["Branch not found; refresh the page", "This screen can’t be used in this branch’s currency yet"],
   ],
   [
     "kaç gün sonra girildi",
@@ -490,7 +490,7 @@ test("şubede kapalı ekran: kartın ve eylem reddinin Türkçesi aynı, İngili
     "İşletme geneli kayıtlar Türk lirasıyla tutulur; Türk lirasıyla çalışan şubelerde açık.",
   ]);
   assert.equal(paraKapaliHatasiMetni("/panel/sayim"), "Stok sayımı bu şubenin para biriminde henüz kullanılamıyor");
-  assert.deepEqual(turkceKalanlar([ekranParaMetin.en.paraKapali, paraKapaliNedeni("/panel/sayim", "en"), paraKapaliNedeni("/panel/faturalar", "en")].join(" "), TURKCE_ASCII), []);
+  assert.deepEqual(turkceKalanlar([ekranParaMetin.en.baslik, paraKapaliNedeni("/panel/sayim", "en"), paraKapaliNedeni("/panel/faturalar", "en")].join(" "), TURKCE_ASCII), []);
   // Kasa ve Sayım'ın retleri sunucudaki kapı yüklenince kaydedilir (src/server/ekran-tipi.ts)
   const sunucu = createRequire(import.meta.url).resolve("server-only");
   require.cache[sunucu] = { id: sunucu, filename: sunucu, loaded: true, exports: {} } as unknown as NodeJS.Module;
@@ -499,6 +499,10 @@ test("şubede kapalı ekran: kartın ve eylem reddinin Türkçesi aynı, İngili
   const para = Object.keys(EKRAN_PARA_SINIFI).filter(bizim);
   const tip = TIPLI_EKRANLAR.filter((e) => bizim(e.href));
   assert.ok(para.length >= 8 && tip.length >= 1);
-  for (const href of para) assert.equal(cozHata(paraKapaliHatasiMetni(href), "en"), "This cannot be used in this branch’s currency yet", href);
+  for (const href of para) {
+    const en = cozHata(paraKapaliHatasiMetni(href), "en");
+    assert.match(en, / can’t be used in this branch’s currency yet$/, href);
+    assert.deepEqual(turkceKalanlar(en, TURKCE_ASCII), [], href);
+  }
   for (const e of tip) assert.equal(cozHata(tipKapaliMetni(e, "tr").baslik, "en"), tipKapaliMetni(e, "en").baslik, e.href);
 });

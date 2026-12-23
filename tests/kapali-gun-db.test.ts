@@ -357,6 +357,10 @@ describe("Kapalı gün ve personelin özel günleri: veritabanında", { skip: !U
     const uyari = await en("2027-10-02");
     assert.equal(uyari?.level, "warn");
     assert.match(uyari?.text ?? "", /are missing between Z no\. 1262 .* and 1265 .*; there are other days without a report in between$/);
+    // Onaylar'ın kartı kişinin dilinde: Z boşluğu da
+    const kart = await closed.closedDayEvidence(db, C, undefined, "en");
+    assert.equal(kart.zGap?.level, "red");
+    assert.match(kart.zGap?.text ?? "", /^1 Z report is missing between .*1260 .* and .*1262 /);
   });
 
   test("yöneticinin doğrudan işareti bekleyen bildirimi onaylar; raporlu gün işaretlenemez; bildirim günde bir kez geri çekilir", async () => {

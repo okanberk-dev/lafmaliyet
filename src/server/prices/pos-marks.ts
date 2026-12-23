@@ -21,7 +21,7 @@
 
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
-import { dilli } from "../../lib/dil/hata";
+import { dilli, zMetin } from "../../lib/dil/hata";
 import { kasaHata } from "../../lib/kasa-hata-metin";
 import { posMarkMax, posUndoRefusal, splitPosDone } from "../../lib/prices/pos";
 import type { DB } from "../db";
@@ -146,7 +146,7 @@ export async function undoPos(
       : [];
     const staleOf = (branchId: string, productId: number) => stale.find((x) => x.branchId === branchId && x.productId === productId)?.stalePrice ?? null;
     const out: UndoPosResult = { undone: [], refused: [] };
-    for (const id of ids.filter((i) => !marks.some((x) => x.id === i))) out.refused.push({ markId: id, label: "", reason: "İşaret bulunamadı; sayfayı yenileyin" });
+    for (const id of ids.filter((i) => !marks.some((x) => x.id === i))) out.refused.push({ markId: id, label: "", reason: zMetin(kasaHata, (m) => m.isaretBulunamadi) });
     for (const mark of marks) {
       const product = products.find((x) => x.id === mark.productId) ?? null;
       // Ürünün bu şubedeki en son işareti (geri alınmışlar dahil), ürün kilitliyken: araya yeni işaret giremez
