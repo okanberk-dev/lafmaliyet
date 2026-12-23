@@ -52,6 +52,7 @@ import { MagazaKdvCard } from "./magaza-kdv-card";
 import { BranchHoursSection } from "./hours-section";
 import { BranchIdentityCard } from "./kimlik-card";
 import { BranchFeaturesCard } from "./features-card";
+import { SubeKasaDurumu } from "./kasa-durumu";
 import { MenuKaynagiCard } from "./menu-kaynagi-card";
 import { MuhasebeBaglantisiCard } from "./muhasebe-baglantisi-card";
 import { OzetTabaniCard } from "./ozet-tabani-card";
@@ -205,6 +206,8 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
             }}
             // Burada salt okunur: döndürmek ve silmek Yönetim konsolunda (saveAsilposSecret yalnız konsol oturumunu kabul eder)
             konsolUrl={konsolUrl}
+            // Ayarlar yalnız Türk lirası şubesinde açık: öbür şubenin kasa durumu, retleri ve günleri bu kartta
+            durum={anaParaSubesi(branch) ? null : <SubeKasaDurumu branchId={branch.id} />}
           />
         ) : (asilpos.secrets.secret ?? "none") !== "none" ? (
           <AsilposOldSecretCard branchId={branch.id} konsolUrl={konsolUrl} />

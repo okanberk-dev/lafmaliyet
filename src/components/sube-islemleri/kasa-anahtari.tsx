@@ -1,7 +1,7 @@
 "use client";
 
 import { KeyRound } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
@@ -104,6 +104,7 @@ export function AsilposBranchCard({
   yer = "ladmin",
   konsolUrl = null,
   canli = null,
+  durum = null,
 }: {
   data: AsilposBranchData;
   yer?: SubeIslemYeri;
@@ -111,6 +112,8 @@ export function AsilposBranchCard({
   konsolUrl?: string | null;
   /** Canlı şubenin uyarı başlığı (canliBaslik); kartta ve parola penceresinde */
   canli?: string | null;
+  /** Kasanın durumu, retleri ve gelen günleri (sunucuda çizilir): yalnız Ayarlar'ın kapalı olduğu şubede */
+  durum?: ReactNode;
 }) {
   const [secret, setSecret] = useState("");
   /** Parola penceresi: yeni anahtarı kaydet ya da paneldekini sil */
@@ -163,6 +166,7 @@ export function AsilposBranchCard({
             )}
           </div>
         ) : null}
+        {durum}
         {/* Menünün kaynağı (kip): yalnız okunur satır; değiştirme geçiş ekranıyla gelecek */}
         {yer === "ladmin" && data.menuKaynagi ? (
           <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink ring-1 ring-line">
