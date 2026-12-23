@@ -13,6 +13,7 @@ export const CEVRILEN = [
   "src/app/panel/error.tsx",
   "src/app/panel/hatirlaticilarim",
   "src/app/panel/hesap",
+  "src/app/panel/kapsam-disi",
   "src/app/panel/layout.tsx",
   "src/app/panel/system-banner.tsx",
   "src/app/yonetim/(konsol)/kabuk.tsx",

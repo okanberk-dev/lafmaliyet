@@ -1031,6 +1031,8 @@ export function sinirlamaGovdesi(ad: string, sube: string, kapanan: number): str
 // ---------------------------------------------------------------- Panel metinleri (tr, en)
 
 export interface KapsamMetinleri {
+  /** Kapalı ekranın sekme başlığı */
+  EKRAN_SEKME: string;
   EKRAN_BASLIK: string;
   /** `{şubeler}` / `{branches}`: kişinin şubelerinin adları (`kapsamMetni`) */
   EKRAN_GOVDE: string;
@@ -1049,9 +1051,10 @@ export interface KapsamMetinleri {
   GENEL: string;
 }
 
-/** Kapsamlı yöneticinin panelde gördüğü metinler; dil seçili şubenin dili ("Tümü"de Türkçe) */
+/** Kapsamlı yöneticinin panelde gördüğü metinler; dil kişinin (docs/DIL.md), mağaza ekranında seçmemişse şubenin */
 export const KAPSAM_METINLERI = katalog<KapsamMetinleri>("yönetici kapsamı", {
   tr: {
+    EKRAN_SEKME: "Ekran kapalı",
     EKRAN_BASLIK: "Bu ekran hesabınıza kapalı",
     EKRAN_GOVDE:
       "Hesabınız {şubeler} şubeleriyle sınırlı. Bu ekran bütün işletmenin verisini gösterdiği için yalnız bütün şubeleri gören yöneticilere açık. Gerekirse asıl yöneticiye başvurun.",
@@ -1068,6 +1071,7 @@ export const KAPSAM_METINLERI = katalog<KapsamMetinleri>("yönetici kapsamı", {
     GENEL: "Bu kayıt bütün şubelere uygulanıyor; yalnız bütün şubeleri gören yönetici değiştirebilir. Gerekirse asıl yöneticiye başvurun.",
   },
   en: {
+    EKRAN_SEKME: "Screen closed",
     EKRAN_BASLIK: "This screen is closed to your account",
     EKRAN_GOVDE:
       "Your account is limited to {branches}. This screen shows data for the whole business, so only administrators who see every branch can open it. Ask the main administrator if you need it.",
