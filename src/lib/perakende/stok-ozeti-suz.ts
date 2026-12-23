@@ -4,12 +4,13 @@
  */
 
 import { barkodDenkleri } from "../gs1";
+import { azKalan } from "./az-kalan";
 import { aramaMetni, barkodYaz, urunKoduYaz, type UrunNiteligi } from "./katalog";
 import { aramaParcalari, fold, magazaEslesir, similarTokens } from "./magaza-arama";
-import { azKalan, STOK_ARAMA_EN_COK, type StokOzetiSatiri, type StokSuzgeci } from "./stok-ozeti";
+import { STOK_ARAMA_EN_COK, type StokOzetiSatiri, type StokSuzgeci } from "./stok-ozeti";
 
 /**
- * Süzgeç ve arama: süzgeç durumla (tükenen, eksi) ya da miktarla (az kalan); arama Ürünler listesinin kuralıyla: ad ve
+ * Süzgeç ve arama: süzgeç durumla (tükenen, eksi) ya da miktar ve ürüne geçen eşikle (az kalan); arama Ürünler listesinin kuralıyla: ad ve
  * nitelik değerleri (harf katlanmış, sözcüklerin her biri; `esanlamli`: dili Türkçe olmayan mağazada eşanlamlılar da,
  * magaza-arama.ts), barkod tam ya da denk biçimi (`barkodDenkleri`: 12 haneli UPC-A 13 haneli kaydı da bulur), stok kodu başı.
  * Bilinmeyen ürün yalnız kimliğiyle ("#123" ya da "123") bulunur
@@ -17,7 +18,7 @@ import { azKalan, STOK_ARAMA_EN_COK, type StokOzetiSatiri, type StokSuzgeci } fr
 export function stokOzetiSuz(satirlar: readonly StokOzetiSatiri[], p: { suzgec?: StokSuzgeci; arama?: string | null; esanlamli?: boolean }): StokOzetiSatiri[] {
   const suzgec = p.suzgec ?? "tumu";
   const q = aramaMetni((p.arama ?? "").slice(0, STOK_ARAMA_EN_COK));
-  const durumda = suzgec === "tumu" ? satirlar : satirlar.filter((x) => (suzgec === "az" ? azKalan(x.miktar) : x.durum === suzgec));
+  const durumda = suzgec === "tumu" ? satirlar : satirlar.filter((x) => (suzgec === "az" ? azKalan(x.miktar, x.azEsigi) : x.durum === suzgec));
   if (!q) return [...durumda];
   const sozcukler = fold(q).split(/\s+/).filter(Boolean);
   const parcalar = p.esanlamli ? aramaParcalari(q) : [];

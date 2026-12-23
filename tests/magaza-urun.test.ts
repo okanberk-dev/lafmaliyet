@@ -139,9 +139,9 @@ test("toplu: vergi ve sınıflandırma kodu; şubenin ön denetimi; özet satır
 });
 
 test("toplu (sahibin kararı, 15 Aralık 2026: Türkiye ve Kenya ayrı): sınıflandırma kodu yalnız Kenya'da; Türkiye'de özet KDV oranı", () => {
-  // Tür listesi: Kenya'da altı tür, Türkiye'de sınıflandırma kodu (KRA alanı) yok
+  // Tür listesi: Kenya'da yedi tür, Türkiye'de sınıflandırma kodu (KRA alanı) yok
   assert.deepEqual(topluTurleri(true), TOPLU_TURLERI);
-  assert.deepEqual(topluTurleri(false), ["fiyat", "yuzde", "indirim", "indirim_kaldir", "vergi"]);
+  assert.deepEqual(topluTurleri(false), ["fiyat", "yuzde", "indirim", "indirim_kaldir", "vergi", "az_esigi"]);
   // Sunucunun ön denetimi: Türkiye'de toplu sınıflandırma (eski sekme, elle istek) reddedilir; boşaltmak da (yazım). Kenya'da aynı
   assert.equal(topluIslemHatasi(islem({ tur: "siniflandirma", kod: "6302600000" }), TR), TOPLU_SINIFLANDIRMA_YALNIZ_KENYA);
   assert.equal(topluIslemHatasi(islem({ tur: "siniflandirma", kod: null }), TR), TOPLU_SINIFLANDIRMA_YALNIZ_KENYA);
@@ -260,7 +260,7 @@ test("maliyet: maliyetsiz kopyada anahtar yok; Ürün bul ekranı ve uçları ma
   const k = read("src/server/perakende/katalog.ts");
   for (const fn of ["koduylaBul", "urunGetirMaliyetsiz", "grupCesitleri", "adlaBul"]) {
     const govde = k.slice(k.indexOf(`export async function ${fn}`), k.indexOf("\n}\n", k.indexOf(`export async function ${fn}`)));
-    assert.match(govde, /yanit\(r, false\)/, fn);
+    assert.match(govde, /yanit\(r, false, false\)/, `${fn}: maliyet de az kalan eşiği de yok`);
     assert.doesNotMatch(govde, /maliyetGorur|yanit\(r, true\)/, fn);
   }
   // Ürün sayfası: form maliyeti yalnız yöneticide alır; liste maliyetsiz

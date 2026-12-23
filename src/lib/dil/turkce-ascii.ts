@@ -102,11 +102,11 @@ kuponu kur kurabilir kurabilirsiniz kural kurala kurana kurdu kurduktan kurmaz k
 kurulacak kurulan kuruldu kurulduysa kurulmaz kurulsun kurulu kurulum kurulumda kurulumluktur kurulumu
 kurulumun kurulumunda kurulumunuz kurulunca kurulup kurulur kuruluyor kurumlar kurun kurunca kurye kuryeye
 kusurlu kusurluysa kutu kutunuza kutusu kutusunun kutuya kuyrukta le lekeli ler leri lerini li lisans liste
-listede listeden listelenemedi listelenen listelenir listeleri listenin listesi listesinde listesinden
-listesine listesini listesinin listeye listeyi listeyle madde mahalle mahsubu makinesini mal mali maliyet
-maliyeti maliyetin maliyetini maliyetiyle maliyetler maliyetlerde maliyetleri maliyetsiz maliyette malzeme
-malzemeler malzemelerde malzemenin malzemesi malzemesiyle malzemeyi marj marja masa masada masadaki masalar
-masaya masraf matrah mavi merkez merkezde mesai mesajdaki metin metni mevcut meyveli mi mikrofon miktar
+listede listeden listelenemedi listelenen listelenir listeleri listenin listesi listesinde listesindeki
+listesinden listesine listesini listesinin listeye listeyi listeyle madde mahalle mahsubu makinesini mal mali
+maliyet maliyeti maliyetin maliyetini maliyetiyle maliyetler maliyetlerde maliyetleri maliyetsiz maliyette
+malzeme malzemeler malzemelerde malzemenin malzemesi malzemesiyle malzemeyi marj marja masa masada masadaki
+masalar masaya masraf matrah mavi merkez merkezde mesai mesajdaki metin metni mevcut meyveli mi mikrofon miktar
 miktarfalse miktarlar miktarnull miktartrue misiniz mn mobil mod moddan modemde modemden modu modunda modunu
 montaj montlu mu muaf muayene muhasebe muhasebeci mutabakat mutfak na nakde nakdi nakdine nakdini nakit nakiti
 nakitse nakitten nda ndaki ndan nde nden ne neden nedene nedeni nedeninde nedenini nedeniyle nedenler negatif

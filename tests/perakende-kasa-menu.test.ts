@@ -334,7 +334,8 @@ test("kaynak: katalog ve içe aktarmanın her yazım yolu menü işaretini aynı
   const uygula = ice.slice(ice.indexOf("export async function iceAktarmaUygula"), ice.indexOf("async function planiYaz"));
   assert.ok(uygula.indexOf("await planiYaz(") < uygula.indexOf("await touchBranchMenu(tx, [guncel.id], at);"), "içe aktarma uygulaması");
   const geri = ice.slice(ice.indexOf("export async function iceAktarmaGeriAl("), ice.indexOf("// ---------------------------------------------------------------- Okumalar"));
-  assert.match(geri, /if \(yazilan\.length\) await touchBranchMenu\(tx, \[guncel\.id\], at\);/, "geri alma: yazım varsa");
+  // Yalnız az kalan eşiği geri dönen aktarmada (ve yazımı olmayanda) oynamaz: boş listede `every` doğrudur
+  assert.match(geri, /if \(!yazilan\.every\(geriYalnizEsik\)\) await touchBranchMenu\(tx, \[guncel\.id\], at\);/, "geri alma: yazım varsa");
   assert.equal([...ice.matchAll(/await touchBranchMenu\(/g)].length, 2);
   // Perakende ürün tablosuna başka yazan dosya yok (yeni yazım yolu işareti de oynatmalı)
   const yazanlar = kaynaklar("src").filter((f) => {

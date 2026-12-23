@@ -1063,7 +1063,7 @@ test("kaynak: sayfa iki role açık (requireUser); yönetici olguları yalnız a
   // Satış tahmini: personel yalnız tutarsız görünümü yükler
   assert.ok(!src.replace(staffBody, "").replace(/^import .*$/gm, "").includes("dayWaste("), "dayWaste staffFacts dışında");
   // Rol seçimi: personel yalnız staffFacts'i çağırır
-  assert.match(src, /admin \? adminFacts\(now, user\.id, cashP, viewP, dil\) : staffFacts\(c, channel !== null\)/);
+  assert.match(src, /admin \? adminFacts\(now, user\.id, cashP, viewP, dil\) : staffFacts\(c, channel !== null, dil\)/);
   // Zam metni Genel bakış ve zil ile aynı (ayda Türk lirası etkisiyle: hammadde fiyatı işletme geneli kayıt, P8)
   assert.match(admin, /priceAlert\(pa\.changes, pa\.actionable, pa\.loss\.totalLoss, subeParasi\(null\), dil\)/);
   // Bugün parasut_sync_runs'ı kendisi sormaz (R4: günlük işlerin sağlığı ops'un modülünden)

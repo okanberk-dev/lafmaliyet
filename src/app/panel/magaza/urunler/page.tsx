@@ -19,6 +19,7 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { urunSayfaBasligi } from "@/server/magaza-basligi";
+import { magazaAzVarsayilani } from "@/server/perakende/az-kalan";
 import { katalogAgaclari, katalogListele, SAYFA_BOYU } from "@/server/perakende/katalog";
 import { stokGorunumleri } from "@/server/perakende/urun-bul";
 import { UserError } from "@/server/user-error";
@@ -82,7 +83,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   // Sayaçlar aramaya uyar (`agac`); başlığın ürün sayısı ve kategorinin toplu işlemi aramadan bağımsızdır (`tam`)
   const { tam, agac } = agaclar;
   const sayfaSayisi = Math.max(1, Math.ceil(liste.toplam / SAYFA_BOYU));
-  const stok = await stokGorunumleri(k.kisi, k.sube.id, liste.urunler);
+  const [stok, azVarsayilan] = await Promise.all([stokGorunumleri(k.kisi, k.sube.id, liste.urunler), magazaAzVarsayilani(k.kisi, k.sube.id)]);
   // Alış maliyeti listeye ve istemciye gitmez (yöneticide de: liste maliyet göstermez)
   const urunler: ListeUrunu[] = liste.urunler.map((u) => ({ ...maliyetsiz(u), stok: stok.get(u.id) ?? { durum: "bildirilmedi" } }));
   const duz = agacDuzlestir(agac.kokler);
@@ -171,6 +172,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
                 suzgec={{ arama: q || undefined, kategori: kategori ?? undefined, durum }}
                 kategori={secili ? { yol: secili.yol, sayi: secili.sayi } : null}
                 vergi={k.vergi}
+                azVarsayilan={azVarsayilan.esik}
                 etiket={hasFeature(k.sube, "etiket")}
               />
             )}

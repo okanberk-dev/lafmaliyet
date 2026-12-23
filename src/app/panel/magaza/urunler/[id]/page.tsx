@@ -16,6 +16,7 @@ import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari"
 import { agacDuzlestir, anMetni, maliyetsiz } from "@/lib/perakende/urun-ekrani";
 import { fiyatMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { magazaAzVarsayilani } from "@/server/perakende/az-kalan";
 import { grupCesitleri, katalogAgaci, maliyetGorur, urunGecmisi, urunGetir, type UrunGecmisSatiri } from "@/server/perakende/katalog";
 import { urunSayfaBasligi } from "@/server/magaza-basligi";
 import { stokGorunumleri } from "@/server/perakende/urun-bul";
@@ -72,10 +73,11 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </DilKoku>
     );
-  const [cesitler, gecmis, agac] = await Promise.all([
+  const [cesitler, gecmis, agac, azVarsayilan] = await Promise.all([
     grupCesitleri(k.kisi, k.sube.id, urun.grupKodu, urun.id),
     urunGecmisi(k.kisi, k.sube.id, urun.id),
     katalogAgaci(k.kisi, k.sube.id, "hepsi"),
+    magazaAzVarsayilani(k.kisi, k.sube.id),
   ]);
   const stok = await stokGorunumleri(k.kisi, k.sube.id, [urun, ...cesitler]);
   const maliyet = maliyetGorur(k.me.role);
@@ -114,7 +116,8 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
             {urun.arsivlendi ? null : (
               <section className="rounded-card bg-surface p-4 ring-1 ring-line sm:p-6">
                 <UrunFormu
-                  key={urun.rev}
+                  // Yalnız az kalan eşiği değişince sürüm artmaz: eşik de anahtarda, sayfa yenilenince form yeni değerle açılır
+                  key={`${urun.rev}-${urun.azEsigi ?? ""}`}
                   subeId={k.sube.id}
                   dil={b.dil}
                   currency={b.currency}
@@ -123,6 +126,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
                   urun={formUrunu}
                   kategoriOnerileri={agacDuzlestir(agac.kokler).map((d) => d.yol)}
                   vergi={k.vergi}
+                azVarsayilan={azVarsayilan.esik}
                   okuyucu={k.okuyucu}
                 />
               </section>

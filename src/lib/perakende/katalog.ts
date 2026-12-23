@@ -13,6 +13,7 @@ import { z } from "zod";
 import { gs1SaglamaHanesi, gs1Tutar, upcEGenislet } from "@/lib/gs1";
 import { ulkeOf } from "@/lib/sube-tipi";
 
+import { AZ_ESIGI_HATASI, URUN_AZ_ESIGI_EN_AZ, URUN_AZ_ESIGI_EN_COK } from "./az-kalan";
 import { gecerliKdvKodu, KRA_ALANLARI, kdvKodlariMetni, kdvKoduGecerli, kraAlanlariVar, magazaVergisi, type KraAlani } from "./vergi";
 
 // ---------------------------------------------------------------- Sınırlar (kasayla aynı)
@@ -402,6 +403,17 @@ export const URUN_ALANLARI = {
   listeFiyati: z.union([tutar("Liste fiyatı"), z.null()]),
   vergiKodu: kodAlani(kodYaz).refine((v) => v == null || VERGI_KODU_BICIMI.test(v), { message: "Vergi kodu en çok 4 harf ya da rakam olur (ör. B)" }),
   alisMaliyeti: z.union([tutar("Alış maliyeti"), z.null()]),
+  azEsigi: z.union(
+    [
+      z
+        .number({ message: AZ_ESIGI_HATASI })
+        .int({ message: AZ_ESIGI_HATASI })
+        .min(URUN_AZ_ESIGI_EN_AZ, { message: AZ_ESIGI_HATASI })
+        .max(URUN_AZ_ESIGI_EN_COK, { message: AZ_ESIGI_HATASI }),
+      z.null(),
+    ],
+    { message: AZ_ESIGI_HATASI },
+  ),
   menseUlke: kodAlani(kodYaz).refine((v) => v == null || MENSE_ULKE_BICIMI.test(v), { message: "Menşe ülke iki harfli ülke kodu olmalı (ör. TR)" }),
   ambalajBirimi: kodAlani(kodYaz).refine((v) => v == null || KRA_BIRIM_BICIMI.test(v), { message: "Ambalaj birimi kodu en çok 5 harf ya da rakam olur" }),
   miktarBirimi: kodAlani(kodYaz).refine((v) => v == null || KRA_BIRIM_BICIMI.test(v), { message: "Miktar birimi kodu en çok 5 harf ya da rakam olur" }),
@@ -427,6 +439,7 @@ export const urunOlusturmaSemasi = z
     listeFiyati: URUN_ALANLARI.listeFiyati.optional(),
     vergiKodu: URUN_ALANLARI.vergiKodu.optional(),
     alisMaliyeti: URUN_ALANLARI.alisMaliyeti.optional(),
+    azEsigi: URUN_ALANLARI.azEsigi.optional(),
     menseUlke: URUN_ALANLARI.menseUlke.optional(),
     ambalajBirimi: URUN_ALANLARI.ambalajBirimi.optional(),
     miktarBirimi: URUN_ALANLARI.miktarBirimi.optional(),

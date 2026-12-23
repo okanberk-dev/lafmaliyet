@@ -486,6 +486,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // kafede, "Tümü"de ve stok özelliği kapalı şubede inmez; alış maliyeti ve değer yalnız yöneticinin dosyasında, müdürün
     // sorgusu maliyeti okumaz: tests/magaza-stok-ozeti-db.test.ts)
     "src/server/actions/magaza-stok-ozeti.ts",
+    // Az kalan eşiği: saf kural ve mağazanın varsayılanı (şube ayarı; katalogdan yalnız kapıyı ve şube kilidini alır, ürün
+    // tablosunu okumaz). Kafede kapı reddeder
+    "src/lib/perakende/az-kalan.ts",
+    "src/server/perakende/az-kalan.ts",
     // Gün alımında mağaza satırı (KP-20b): kasanın gönderdiği perakende kimliklerinden şubenin kendi kataloğunda olanlar
     // (yalnız kimlik okunur) ve gün alımının çekirdeği. Çekirdek okumayı yalnız iş türü perakende olan şubede ve kimlikli satır
     // gelince çağırır; kafe günü katalog ve iş türü okumaz, sorguları bugünkü gibi (tests/asilpos-perakende-kimligi-db.test.ts

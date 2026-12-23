@@ -260,13 +260,13 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
     );
     assert.equal(yon.ad, "Nairobi-stock-summary-2026-12-21.xlsx");
     assert.deepEqual(yon.satir(1), ["Stock summary: Nairobi · All · 4 products"]);
-    assert.deepEqual(yon.satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Summary time", "Value (KES)", "Purchase cost (KES)"]);
+    assert.deepEqual(yon.satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Low-stock threshold", "Summary time", "Value (KES)", "Purchase cost (KES)"]);
     const an = "2026-12-13 22:05";
     assert.deepEqual(yon.veri, [
-      ["Bath Towel", undefined, "8680000000044", "TW-70", 0, "pcs", "Sold out", an, 0, 400],
-      ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "pcs", "In stock", an, 12 * 2_100, 2_100],
-      ["Linen Curtain", undefined, undefined, "CU-140", -2, "pcs", "Below zero", an, "Not in value", 3_000],
-      ["Old Pillow", undefined, "8680000000051", undefined, 5, "pcs", "In stock", an, 5 * 300, 300],
+      ["Bath Towel", undefined, "8680000000044", "TW-70", 0, "pcs", "Sold out", 3, an, 0, 400],
+      ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "pcs", "In stock", 3, an, 12 * 2_100, 2_100],
+      ["Linen Curtain", undefined, undefined, "CU-140", -2, "pcs", "Below zero", 3, an, "Not in value", 3_000],
+      ["Old Pillow", undefined, "8680000000051", undefined, 5, "pcs", "In stock", 3, an, 5 * 300, 300],
     ]);
     // Müdür: aynı satırlar, değer ve maliyet sütunu yok; sorgusu alış maliyetini okumaz
     gunluk.length = 0;
@@ -280,11 +280,11 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
       [],
       "müdürün dosyasının sorgusu alış maliyetini okumaz",
     );
-    assert.deepEqual(mud.satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Summary time"]);
-    assert.equal(mud.ws.columnCount, 8);
+    assert.deepEqual(mud.satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Low-stock threshold", "Summary time"]);
+    assert.equal(mud.ws.columnCount, 9);
     assert.deepEqual(
       mud.veri,
-      yon.veri.map((r) => r.slice(0, 8)),
+      yon.veri.map((r) => r.slice(0, 9)),
     );
     assert.doesNotMatch(JSON.stringify([mud.satir(1), mud.satir(2), ...mud.veri]), /Value|Purchase|cost|2100|3000/, "müdürün dosyasında değer ya da maliyet izi yok");
     // Süzgeç ve arama: dosyanın satırları ekranın bütün sayfalarının satırları (aynı sıra)
@@ -461,10 +461,10 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
     console.log(`# ölçüm: dosya ${eksiSayisi} satır (yönetici, eksi) ${ms.toFixed(0)} ms, ${d.bayt.byteLength} bayt`);
     assert.equal(dosya.veri.length, eksiSayisi);
     assert.ok(
-      dosya.veri.every((r) => typeof r[4] === "number" && r[4] < 0 && r[8] === "Not in value"),
+      dosya.veri.every((r) => typeof r[4] === "number" && r[4] < 0 && r[9] === "Not in value"),
       "yalnız eksiler; eksi değere katılmaz",
     );
-    assert.equal(dosya.satir(2).length, 10);
+    assert.equal(dosya.satir(2).length, 11);
     assert.ok(ms < 20_000, `${eksiSayisi} satırlık dosya ${ms} ms`);
   });
 

@@ -21,6 +21,7 @@ import { DEFAULT_SETTINGS, readAsilposSwitchDay } from "@/lib/constants";
 import { menuKaynagiOku, type MenuKaynagi } from "@/lib/menu/pos-menu";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { GECIS_GUNU_AYARI, SUBE_AYAR_GRUBU } from "@/lib/asilpos/eski-adlar";
+import { magazaAzEsigiGecerli } from "@/lib/perakende/az-kalan";
 import { clockSuffixTR } from "@/lib/reminders";
 import { ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
 import { invoiceToStockOn, readInvoiceToStock, type InvoiceToStockChange } from "@/lib/stok-defteri/kabul";
@@ -570,6 +571,29 @@ export const STORE_VAT_GROUP: BranchSettingGroup<StoreVatSetting> = {
   summary: (v) => (v.varsayilan ? `varsayılan ${v.varsayilan}` : "seçilmedi"),
 };
 
+/** Mağazanın varsayılan az kalan eşiği */
+export interface StoreLowStockSetting extends Record<string, unknown> {
+  /** Kendi eşiği yazılmamış ürünlerin eşiği (1 ile 999 arası tam sayı); null: seçilmedi, panelin varsayılanı (3) geçer */
+  varsayilan: number | null;
+}
+
+/**
+ * Mağazanın varsayılan az kalan eşiği (docs/MAGAZA-STOK.md › Az kalan eşiği): kendi eşiği yazılmamış ürün bununla az kalan
+ * sayılır. Stok özeti ekranında yazılır (src/server/perakende/az-kalan.ts); yalnız mağaza yazar ve okur, kafeye kart da
+ * okuma da yok. Kasaya gitmez: menü işareti oynamaz. Şubenin kendisinin, "aynı" sunulmaz. Eski kayıt yok
+ */
+export const STORE_LOW_STOCK_GROUP: BranchSettingGroup<StoreLowStockSetting> = {
+  id: "magaza.az-kalan",
+  label: "Mağazanın az kalan eşiği",
+  description: "Kendi eşiği yazılmamış ürünler stokta bu kadar ya da daha az kalınca az kalan sayılır; yalnız mağaza şubesinde.",
+  linkable: false,
+  legacy: "default",
+  legacyKey: null,
+  secretFields: [],
+  read: (raw) => ({ varsayilan: magazaAzEsigiGecerli(raw.varsayilan) ? raw.varsayilan : null }),
+  summary: (v) => (v.varsayilan !== null ? `varsayılan ${v.varsayilan}` : "seçilmedi"),
+};
+
 /** Haftalık özetin tabanları, şubenin parasıyla (tam sayı); null: girilmedi, bugünkü sayı geçer */
 export interface OzetTabaniSetting extends Record<string, unknown> {
   /** Tutarlı maddenin (kasa eksiği) tabanı; girilmemişse WEEKLY_MIN_TL (100) */
@@ -639,6 +663,7 @@ export const BRANCH_SETTING_GROUPS = [
   STOCK_LEDGER_GROUP,
   BRANCH_IDENTITY_GROUP,
   STORE_VAT_GROUP,
+  STORE_LOW_STOCK_GROUP,
   OZET_TABANI_GROUP,
 ] as const;
 

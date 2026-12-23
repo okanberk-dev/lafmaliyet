@@ -5,7 +5,8 @@
  *
  * - İlk satır neyin listesi olduğunu söyler (şube, seçiliyse yer, süzgeç, arama, ürün sayısı); deneme özetinde "deneme" uyarısıyla başlar.
  *   İkinci satır başlıklar (şubenin dilinde, src/lib/perakende/stok-ozeti-metin.ts), sonra ürünler.
- * - Sütunlar: ürün, nitelikler, barkod, stok kodu, miktar, birim, durum, özetin anı. Değer ve alış maliyeti sütunları YALNIZ
+ * - Sütunlar: ürün, nitelikler, barkod, stok kodu, miktar, birim, durum, az kalan eşiği (ürüne geçen; 0: hiç az kalan
+ *   sayılmaz), özetin anı. Değer ve alış maliyeti sütunları YALNIZ
  *   maliyetler verilince (veri katmanı yalnız yöneticide verir: `maliyetGorur`); verilmezse başlık da hücre de yoktur.
  * - Tutar şubenin para biriminde, ana birimde sayı hücresi (şubenin kesriyle); para dönüşümü yok. Barkod ve stok kodu Metin
  *   biçiminde. Özetin anı şubenin saat diliminde "YYYY-AA-GG SS:DD". Hiçbir hücre formül değildir.
@@ -70,11 +71,11 @@ export function ozetAniYazisi(iso: string, saatDilimi: string): string {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
 
-type Sutun = "urun" | "nitelik" | "barkod" | "sku" | "miktar" | "birim" | "durum" | "an" | "deger" | "maliyet";
+type Sutun = "urun" | "nitelik" | "barkod" | "sku" | "miktar" | "birim" | "durum" | "esik" | "an" | "deger" | "maliyet";
 
 /** Sütunların sırası; değer ve alış maliyeti yalnız maliyet görende */
 export function stokDosyasiSutunlari(maliyet: boolean): Sutun[] {
-  return ["urun", "nitelik", "barkod", "sku", "miktar", "birim", "durum", "an", ...(maliyet ? (["deger", "maliyet"] as const) : [])];
+  return ["urun", "nitelik", "barkod", "sku", "miktar", "birim", "durum", "esik", "an", ...(maliyet ? (["deger", "maliyet"] as const) : [])];
 }
 
 /** Listenin çalışma kitabı: tek sayfa, ilk satır neyin listesi, ikinci satır başlıklar (dondurulmuş, süzgeçli) */
@@ -140,6 +141,9 @@ export function stokOzetiKitabi(satirlar: readonly StokOzetiSatiri[], o: StokOze
           break;
         case "durum":
           c.value = m.durum[x.durum];
+          break;
+        case "esik":
+          c.value = x.azEsigi;
           break;
         case "an":
           c.value = an;

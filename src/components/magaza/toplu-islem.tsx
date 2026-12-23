@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
+import { AZ_ESIGI_HATASI, azEsigiOku, URUN_AZ_ESIGI_EN_COK } from "@/lib/perakende/az-kalan";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { ATLAMA_NEDENLERI, topluTurleri, type TopluDeger, type TopluTuru } from "@/lib/perakende/urun-ekrani";
 import { fiyatMetni, fiyatOku, kdvBosSecenegi, urunMetinleri } from "@/lib/perakende/urun-metin";
@@ -40,13 +41,15 @@ export interface TopluIslemProps {
   hedef: TopluHedef;
   /** Ülkenin KDV tablosu ve mağazanın oranı (src/lib/perakende/vergi.ts kdvGorunumu) */
   vergi: KdvGorunumu;
+  /** Mağazanın varsayılan az kalan eşiği (ürünün kendi eşiği boşken geçen) */
+  azVarsayilan: number;
   /** Açılışta seçili tür (kategori düğmesi: sınıflandırma; KRA alanı olmayan ülkede indirime düşer) */
   ilkTur?: TopluTuru;
   /** Uygulandıktan sonra (seçimi temizlemek için) */
   onUygulandi?: () => void;
 }
 
-export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir, hedef, vergi, ilkTur = "indirim", onUygulandi }: TopluIslemProps) {
+export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir, hedef, vergi, azVarsayilan, ilkTur = "indirim", onUygulandi }: TopluIslemProps) {
   const hataMetni = useHataMetni();
   const m = urunMetinleri(dil);
   const router = useRouter();
@@ -84,6 +87,11 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
       case "vergi":
       case "siniflandirma":
         return { islem: { tur, kod: t || null } };
+      case "az_esigi": {
+        const e = azEsigiOku(t);
+        if (e !== null && !(e <= URUN_AZ_ESIGI_EN_COK)) return { hata: hataMetni(AZ_ESIGI_HATASI, dil) };
+        return { islem: { tur, esik: e } };
+      }
     }
   };
 
@@ -133,7 +141,7 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
   const hedefMetni =
     hedef.tur === "secim" ? m.hedefSecilen(hedef.ids.length) : hedef.kategori ? `${m.hedefKategori(hedef.kategori)} (${m.urunSayisi(hedef.toplam)})` : m.hedefSuzgec(hedef.toplam);
   const para = (v: number | null) => (v == null ? "–" : fiyatMetni(v, currency, yerel));
-  const degerMetni = (d: TopluDeger) => (fiyatTuru ? para(d.fiyat) : tur === "vergi" ? (d.vergiKodu ? kodMetni(d.vergiKodu) : vergi.varsayilan ? `(${kodMetni(vergi.varsayilan)})` : "–") : (d.siniflandirmaKodu ?? "–"));
+  const degerMetni = (d: TopluDeger) => (fiyatTuru ? para(d.fiyat) : tur === "az_esigi" ? (d.azEsigi != null ? String(d.azEsigi) : `(${azVarsayilan})`) : tur === "vergi" ? (d.vergiKodu ? kodMetni(d.vergiKodu) : vergi.varsayilan ? `(${kodMetni(vergi.varsayilan)})` : "–") : (d.siniflandirmaKodu ?? "–"));
 
   return (
     <Dialog
@@ -187,7 +195,7 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
           <p className="text-sm text-ink-soft">{m.indirimKaldirIpucu}</p>
         ) : (
           <Field
-            label={tur === "fiyat" ? `${m.yeniFiyat} (${currency})` : tur === "yuzde" ? m.yuzde : tur === "indirim" ? m.indirimYuzdesi : tur === "vergi" && !vergi.kodlu ? m.kdv.alan : m.kod}
+            label={tur === "fiyat" ? `${m.yeniFiyat} (${currency})` : tur === "yuzde" ? m.yuzde : tur === "indirim" ? m.indirimYuzdesi : tur === "vergi" && !vergi.kodlu ? m.kdv.alan : tur === "az_esigi" ? m.azEsigi : m.kod}
             htmlFor="toplu-deger"
             hint={
               tur === "yuzde"
@@ -209,7 +217,9 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
                         : m.kdv.topluIpucu(vergi.aciklama)
                     : tur === "siniflandirma"
                       ? m.siniflandirmaIpucu
-                      : undefined
+                      : tur === "az_esigi"
+                        ? m.azEsigiTopluIpucu(String(azVarsayilan))
+                        : undefined
             }
           >
             {tur === "vergi" ? (
@@ -233,7 +243,8 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
               <Input
                 id="toplu-deger"
                 value={deger}
-                inputMode={tur === "siniflandirma" ? "text" : "decimal"}
+                inputMode={tur === "siniflandirma" ? "text" : tur === "az_esigi" ? "numeric" : "decimal"}
+                placeholder={tur === "az_esigi" ? String(azVarsayilan) : undefined}
                 autoComplete="off"
                 data-barkod-yok=""
                 data-toplu-deger=""

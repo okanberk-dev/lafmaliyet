@@ -24,11 +24,10 @@ import { MAGAZA_PALETI, NAV_GROUPS, NAV_TREE, screenFeatureOn } from "../src/com
 import { ekranParaKaydi, ekranParadaAcik } from "../src/lib/ekran-para";
 import { MAGAZA_STOK_YOLU, magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import { kitapBaytlari } from "../src/lib/perakende/ice-aktarma-kitap";
+import { azKalan, STOK_AZ_ESIGI } from "../src/lib/perakende/az-kalan";
 import {
   bakiyeleriOku,
-  azKalan,
   ozetYokDurumu,
-  STOK_AZ_ESIGI,
   STOK_DOSYA_EN_COK,
   STOK_SAYFA_BOYU,
   stokDurumu,
@@ -161,7 +160,7 @@ test("süzgeç ve arama: tükenen, eksi; ad içinde (ı/İ duyarsız), barkod ta
 
 test("az kalan: sıfırdan büyük ve 3 ya da daha az (kasanın varsayılan eşiği); tükenen ve eksi girmez, stokta sayılmaya devam eder", () => {
   assert.equal(STOK_AZ_ESIGI, 3, "kasanın kuralı: shared/stok-listesi.ts STOK_ESIK_VARSAYILAN");
-  assert.deepEqual([-1, 0, 0.5, 1, 3, 3.001, 4].map(azKalan), [false, false, true, true, true, false, false]);
+  assert.deepEqual([-1, 0, 0.5, 1, 3, 3.001, 4].map((x) => azKalan(x, STOK_AZ_ESIGI)), [false, false, true, true, true, false, false]);
   const h = stokOzetiHesapla(BAKIYE, KATALOG);
   const ids = (x: { id: number }[]) => x.map((y) => y.id);
   const az = stokOzetiSuz(h.satirlar, { suzgec: "az" });
@@ -175,7 +174,7 @@ test("az kalan: sıfırdan büyük ve 3 ya da daha az (kasanın varsayılan eşi
   for (const d of ["tr", "en"] as const) {
     const m = stokOzetiMetinleri(d);
     assert.ok(m.suzgec.az.length > 2, d);
-    assert.ok(m.azAciklama.includes(String(STOK_AZ_ESIGI)), d);
+    assert.ok(m.azAciklama(STOK_AZ_ESIGI).includes(String(STOK_AZ_ESIGI)), d);
   }
   const ekran = read("src/components/magaza/stok-ozeti-ekrani.tsx");
   assert.match(ekran, /suzgec === "az" \? \(/, "açıklama yalnız süzgeç seçiliyken");
@@ -345,43 +344,43 @@ test("indirme: yöneticinin dosyası; sütunlar ve başlıklar şubenin dilinde,
   const { ws, satir, veri } = await oku(h.satirlar, { ...KE, maliyetler: MALIYETLER });
   assert.equal(ws.name, "Stock summary");
   assert.deepEqual(satir(1), ["Stock summary: Nairobi · All · 7 products"]);
-  assert.deepEqual(satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Summary time", "Value (KES)", "Purchase cost (KES)"]);
+  assert.deepEqual(satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Low-stock threshold", "Summary time", "Value (KES)", "Purchase cost (KES)"]);
   const an = "2026-12-13 22:05";
   assert.deepEqual(veri, [
-    ["Bath Towel", undefined, "8680000000044", "TW-70", 0, "pcs", "Sold out", an, 0, 400],
-    ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "pcs", "In stock", an, 25_200, 2_100],
-    ["İpek Yastık", undefined, undefined, "IY-1", 3, "pcs", "In stock", an, "No cost"],
-    ["Linen Curtain", undefined, undefined, "CU-140", -2, "pcs", "Below zero", an, "Not in value", 1_000],
-    ["Old Pillow", undefined, undefined, undefined, 5, "pcs", "In stock", an, 1_500, 300],
-    ["Rope", undefined, undefined, undefined, 2.5, "metre", "In stock", an, Math.round(2.5 * 133) / 100, 1.33],
-    ["Unknown product (#999)", undefined, undefined, undefined, 4, "pcs", "In stock", an, "No cost"],
+    ["Bath Towel", undefined, "8680000000044", "TW-70", 0, "pcs", "Sold out", 3, an, 0, 400],
+    ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "pcs", "In stock", 3, an, 25_200, 2_100],
+    ["İpek Yastık", undefined, undefined, "IY-1", 3, "pcs", "In stock", 3, an, "No cost"],
+    ["Linen Curtain", undefined, undefined, "CU-140", -2, "pcs", "Below zero", 3, an, "Not in value", 1_000],
+    ["Old Pillow", undefined, undefined, undefined, 5, "pcs", "In stock", 3, an, 1_500, 300],
+    ["Rope", undefined, undefined, undefined, 2.5, "metre", "In stock", 3, an, Math.round(2.5 * 133) / 100, 1.33],
+    ["Unknown product (#999)", undefined, undefined, undefined, 4, "pcs", "In stock", 3, an, "No cost"],
   ]);
   // Kod sütunları Metin, tutar KES'in kesriyle (tam şilin), ilk iki satır dondurulmuş, süzgeç başlıktan
   assert.equal(ws.getCell("C4").numFmt, "@");
   assert.equal(ws.getCell("D4").numFmt, "@");
-  assert.equal(ws.getCell("I4").numFmt, "#,##0");
   assert.equal(ws.getCell("J4").numFmt, "#,##0");
+  assert.equal(ws.getCell("K4").numFmt, "#,##0");
   assert.deepEqual(ws.views[0] as { state?: string; ySplit?: number }, { ...ws.views[0], state: "frozen", ySplit: 2 }, "ilk iki satır dondurulmuş");
-  assert.deepEqual(ws.autoFilter, "A2:J9");
+  assert.deepEqual(ws.autoFilter, "A2:K9");
   // Türkiye mağazası: Türkçe başlıklar, TRY ve kuruşlu biçim; ₺ işareti hücreye yazılmaz (sayı hücresi)
   const tr = await oku(h.satirlar, { ...TR, maliyetler: MALIYETLER });
   assert.equal(tr.ws.name, "Stok özeti");
   assert.deepEqual(tr.satir(1), ["Stok özeti: Kadıköy Mağaza · Tümü · 7 ürün"]);
-  assert.deepEqual(tr.satir(2), ["Ürün", "Nitelikler", "Barkod", "Stok kodu", "Miktar", "Birim", "Durum", "Özetin anı", "Değer (TRY)", "Alış maliyeti (TRY)"]);
-  assert.deepEqual(tr.veri[1], ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "adet", "Stokta", "2026-12-13 22:05", 25_200, 2_100]);
-  assert.equal(tr.ws.getCell("I4").numFmt, "#,##0.00");
-  assert.deepEqual(tr.veri[3].slice(6, 9), ["Eksiye düştü", "2026-12-13 22:05", "Değere katılmaz"]);
+  assert.deepEqual(tr.satir(2), ["Ürün", "Nitelikler", "Barkod", "Stok kodu", "Miktar", "Birim", "Durum", "Az kalan eşiği", "Özetin anı", "Değer (TRY)", "Alış maliyeti (TRY)"]);
+  assert.deepEqual(tr.veri[1], ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "adet", "Stokta", 3, "2026-12-13 22:05", 25_200, 2_100]);
+  assert.equal(tr.ws.getCell("J4").numFmt, "#,##0.00");
+  assert.deepEqual(tr.veri[3].slice(6, 10), ["Eksiye düştü", 3, "2026-12-13 22:05", "Değere katılmaz"]);
   assert.equal(tr.veri[6][0], "Bilinmeyen ürün (#999)");
 });
 
 test("indirme: müdürün dosyasında değer ve alış maliyeti sütunu yok (başlık da hücre de)", async () => {
   const mudur = stokOzetiHesapla(BAKIYE, KATALOG, { yerel: "en-GB" });
   const { ws, satir, veri } = await oku(mudur.satirlar, KE);
-  assert.deepEqual(stokDosyasiSutunlari(false), ["urun", "nitelik", "barkod", "sku", "miktar", "birim", "durum", "an"]);
-  assert.deepEqual(satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Summary time"]);
-  assert.equal(ws.columnCount, 8);
-  for (const r of veri) assert.ok(r.length <= 8, `satırda değer ya da maliyet hücresi yok: ${JSON.stringify(r)}`);
-  assert.deepEqual(veri[1], ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "pcs", "In stock", "2026-12-13 22:05"]);
+  assert.deepEqual(stokDosyasiSutunlari(false), ["urun", "nitelik", "barkod", "sku", "miktar", "birim", "durum", "esik", "an"]);
+  assert.deepEqual(satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Low-stock threshold", "Summary time"]);
+  assert.equal(ws.columnCount, 9);
+  for (const r of veri) assert.ok(r.length <= 9, `satırda değer ya da maliyet hücresi yok: ${JSON.stringify(r)}`);
+  assert.deepEqual(veri[1], ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "pcs", "In stock", 3, "2026-12-13 22:05"]);
   const bayt = Buffer.from(await kitapBaytlari(stokOzetiKitabi(mudur.satirlar, KE)));
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(bayt as unknown as ArrayBuffer);
@@ -390,9 +389,9 @@ test("indirme: müdürün dosyasında değer ve alış maliyeti sütunu yok (ba�
   assert.doesNotMatch(JSON.stringify(hepsi), /Value|Purchase cost|No cost|Not in value|2100|25200/, "müdürün dosyasında değer ya da maliyet izi yok");
   // Maliyetler verilmeden değerli satırlar gelse bile (yalnız veri katmanının hatası olabilir) sütun açılmaz
   const yonetici = stokOzetiHesapla(BAKIYE, KATALOG, { deger: true });
-  assert.equal((await oku(yonetici.satirlar, KE)).ws.columnCount, 8, "sütunları maliyetler açar");
+  assert.equal((await oku(yonetici.satirlar, KE)).ws.columnCount, 9, "sütunları maliyetler açar");
   // Türkçe müdür dosyası
-  assert.deepEqual((await oku(mudur.satirlar, TR)).satir(2), ["Ürün", "Nitelikler", "Barkod", "Stok kodu", "Miktar", "Birim", "Durum", "Özetin anı"]);
+  assert.deepEqual((await oku(mudur.satirlar, TR)).satir(2), ["Ürün", "Nitelikler", "Barkod", "Stok kodu", "Miktar", "Birim", "Durum", "Az kalan eşiği", "Özetin anı"]);
 });
 
 test("indirme: süzgeçli ve aramalı listenin satırları, sayfasız; ilk satır süzgeci ve aramayı söyler", async () => {
@@ -410,7 +409,7 @@ test("indirme: süzgeçli ve aramalı listenin satırları, sayfasız; ilk satı
   // Boş liste: başlıklar var, satır yok
   const bos = await oku([], { ...KE, suzgec: "eksi", arama: "nothing" });
   assert.deepEqual(bos.satir(1), ['Stock summary: Nairobi · Below zero · search "nothing" · 0 products']);
-  assert.equal(bos.satir(2).length, 8);
+  assert.equal(bos.satir(2).length, 9);
   assert.deepEqual(bos.veri, []);
   // Ekranın 50'lik sayfası dosyada yok: 120 satırın hepsi
   const cok = Array.from({ length: 120 }, (_, i) => ({ ...satirlar[0], id: 10_000 + i, ad: `Item ${String(i).padStart(3, "0")}` }));

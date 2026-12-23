@@ -17,6 +17,7 @@ import ExcelJS from "exceljs";
 import { fileSlug } from "../documents";
 import type { SubeDili } from "../sube-tipi";
 
+import { URUN_AZ_ESIGI_EN_AZ, URUN_AZ_ESIGI_EN_COK } from "./az-kalan";
 import { SUTUN, sutunBasligi, type IceAlan, type IceRapor, type IceSayilar, type IceSorun } from "./ice-aktarma";
 import { ICE_AKTARMA_EN_COK, ICE_DOSYA_EN_COK, ICE_SUTUN_EN_COK } from "./ice-aktarma-dosya";
 import { alanDegeriMetni, alanEtiketi, iceSorunMetni, iceYerel, sutunAdi } from "./ice-aktarma-metin";
@@ -182,7 +183,7 @@ const TR_KITAP: KitapMetinleri = {
     "Panel no satırı ürüne bağlar: değiştirmeyin. Yeni üründe boş bırakın.",
     "Her satırda Panel no, SKU ya da barkod olmalı. Bilinen SKU ya da barkodlu satır o ürünü günceller.",
     "Yeni ürünün adı ve fiyatı olmalı.",
-    `Boş hücre değeri değiştirmez. Bir değeri silmek için - yazın (liste fiyatı, ${o.kdvOrani ? "KDV oranı" : "vergi kodu"}, kategori, grup kodu, nitelikler, ${o.kra ? "KRA kodları, " : ""}alış maliyeti).`,
+    `Boş hücre değeri değiştirmez. Bir değeri silmek için - yazın (liste fiyatı, ${o.kdvOrani ? "KDV oranı" : "vergi kodu"}, kategori, grup kodu, nitelikler, az kalan eşiği, ${o.kra ? "KRA kodları, " : ""}alış maliyeti).`,
     o.kesir === 0 ? `Fiyatlar ${o.currency}, tam tutar (kuruşsuz): 1990 ya da 1.990.` : `Fiyatlar ${o.currency}: 1990 ya da 1.990,50.`,
     !o.vergi
       ? "Vergi kodu: bu ülkede kullanılmaz, boş bırakın."
@@ -193,6 +194,7 @@ const TR_KITAP: KitapMetinleri = {
     "Kategorinin seviyeleri > ile ayrılır: Yatak odası > Nevresim.",
     `Nitelik sütununun adı "Nitelik: <ad>" biçimindedir, ör. "Nitelik: Renk". Ürün başına en çok ${NITELIK_EN_COK} nitelik.`,
     "Satışta: Evet ya da Hayır.",
+    `Az kalan eşiği: ${URUN_AZ_ESIGI_EN_AZ} ile ${URUN_AZ_ESIGI_EN_COK} arasında tam sayı. Ürün stokta bu kadar ya da daha az kalınca Stok özetinde az kalan sayılır; 0 yazılan ürün hiç sayılmaz. Mağazanın eşiğine bırakmak için - yazın.`,
     "SKU ve Barkod sütunlarını Metin biçiminde tutun: sayıya dönen kod baştaki sıfırları kaybeder, uzun kod 6,29E+12 gibi kısalır.",
     "Dosyada olmayan ürün olduğu gibi kalır: satır silmek ürünü silmez ya da arşive kaldırmaz.",
     `Sınırlar: en çok ${ICE_AKTARMA_EN_COK.toLocaleString("tr-TR")} satır, ${ICE_SUTUN_EN_COK} sütun ve ${ICE_DOSYA_EN_COK / 1024 / 1024} MB.`,
@@ -243,7 +245,7 @@ const EN_KITAP: KitapMetinleri = {
     "Panel ID links a row to a product: do not change it. Leave it empty for a new product.",
     "Each row needs a Panel ID, a SKU or a barcode. A row with a known SKU or barcode updates that product.",
     "A new product needs Name and Price.",
-    `An empty cell keeps the value. Type - to remove a value (list price, ${o.kdvOrani ? "VAT rate" : "tax code"}, category, group code, attributes, ${o.kra ? "KRA codes, " : ""}cost).`,
+    `An empty cell keeps the value. Type - to remove a value (list price, ${o.kdvOrani ? "VAT rate" : "tax code"}, category, group code, attributes, low-stock threshold, ${o.kra ? "KRA codes, " : ""}cost).`,
     o.kesir === 0 ? `Prices are in ${o.currency}, whole amounts only (no cents): 1990 or 1,990.` : `Prices are in ${o.currency}: 1990 or 1,990.50.`,
     !o.vergi
       ? "Tax code: not used in this country, leave it empty."
@@ -254,6 +256,7 @@ const EN_KITAP: KitapMetinleri = {
     "Category levels are separated by >: Bedroom > Bed Linen.",
     `An attribute column is named "Attribute: <name>", e.g. "Attribute: Colour". At most ${NITELIK_EN_COK} attributes per product.`,
     "On sale: Yes or No.",
+    `Low-stock threshold: a whole number from ${URUN_AZ_ESIGI_EN_AZ} to ${URUN_AZ_ESIGI_EN_COK}. The product counts as low stock in the Stock summary at this many left or fewer; a product with 0 is never counted. Type - to put it back on the store's threshold.`,
     "Keep SKU and Barcode columns as Text: a code stored as a number loses its leading zeros and a long code turns into 6.29E+12.",
     "Products that are not in the file stay as they are: removing a row never deletes or archives a product.",
     `Limits: at most ${ICE_AKTARMA_EN_COK.toLocaleString("en-GB")} rows, ${ICE_SUTUN_EN_COK} columns and ${ICE_DOSYA_EN_COK / 1024 / 1024} MB.`,
@@ -386,6 +389,7 @@ export function katalogKitabi(urunler: readonly KatalogSatiri[], o: KatalogKitab
     ...nitelikler.map((ad) => ({ tur: "nitelik" as const, ad })),
     ...([
       "aktif",
+      "azEsigi",
       ...(kraAlanlariVar(o.country) ? (["menseUlke", "ambalajBirimi", "miktarBirimi", "siniflandirmaKodu"] as const) : []),
       ...(o.maliyet ? (["alisMaliyeti"] as const) : []),
     ] as const).map((alan) => ({ tur: "alan" as const, alan })),
@@ -426,12 +430,14 @@ export function katalogKitabi(urunler: readonly KatalogSatiri[], o: KatalogKitab
           c.value = v / ALT_BIRIM;
           c.numFmt = tutarBicimi;
         }
+      } else if (a === "azEsigi") {
+        if (u.azEsigi != null) c.value = u.azEsigi;
       } else if (a === "satisBirimi") {
         c.value = satisBirimiMi(u.satisBirimi) ? SATIS_BIRIMI_ADLARI[u.satisBirimi][dil] : metin(u.satisBirimi);
       } else if (a === "aktif") {
         c.value = u.aktif ? (dil === "en" ? "Yes" : "Evet") : dil === "en" ? "No" : "Hayır";
       } else {
-        const v = u[a as Exclude<IceAlan, "panelNo" | "fiyat" | "listeFiyati" | "alisMaliyeti" | "satisBirimi" | "aktif">];
+        const v = u[a as Exclude<IceAlan, "panelNo" | "fiyat" | "listeFiyati" | "alisMaliyeti" | "satisBirimi" | "aktif" | "azEsigi">];
         if (v != null && v !== "") {
           c.value = metin(String(v));
           if (KOD_ALANLARI.has(a)) c.numFmt = "@";
@@ -482,6 +488,7 @@ function aciklamaSayfasi(wb: ExcelJS.Workbook, o: KatalogKitabiSecenekleri, sutu
     satisBirimi: SATIS_BIRIMI_ADLARI.adet[dil],
     kategoriYolu: dil === "en" ? "Bath > Towels" : "Banyo > Havlular",
     aktif: dil === "en" ? "Yes" : "Evet",
+    azEsigi: 10,
     ...(o.vergiAciklama && ornekVergiKodu(o.vergiAciklama) ? { vergiKodu: ornekVergiKodu(o.vergiAciklama)! } : {}),
   };
   basliklar.forEach((b, i) => {
@@ -498,8 +505,9 @@ function aciklamaSayfasi(wb: ExcelJS.Workbook, o: KatalogKitabiSecenekleri, sutu
     const v = ornek[s.alan];
     if (v === undefined) return;
     c.value = v;
-    if (typeof v === "number") c.numFmt = tutarBicimi;
-    else if (KOD_ALANLARI.has(s.alan)) c.numFmt = "@";
+    if (typeof v === "number") {
+      if (SUTUN[s.alan].tur === "tutar") c.numFmt = tutarBicimi;
+    } else if (KOD_ALANLARI.has(s.alan)) c.numFmt = "@";
   });
 }
 
