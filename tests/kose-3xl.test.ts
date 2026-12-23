@@ -76,7 +76,7 @@ test("pencere ve alt sayfa rounded-modal; bölüm, katlanır özet ve kuyu round
   // Kartın kenarına oturan katlanır bölüm: kap ve özet aynı köşede (yoksa özetin odak halkası temel kuralın 10 px'iyle
   // kartın köşesinden taşar)
   for (const [f, ozet] of [
-    ["src/app/panel/personel/belgeler/docs-board.tsx", "Ayrılanların belgeleri"],
+    ["src/app/panel/personel/belgeler/docs-board.tsx", "\\{soz\\.ayrilanlarinBelgeleriKisiHatirlatilmaz"],
     ["src/app/panel/raporlar/kacak/page.tsx", "Bütün kalemler"],
     ["src/app/panel/raporlar/kacak/magaza.tsx", "Bütün ürünler"],
   ]) {

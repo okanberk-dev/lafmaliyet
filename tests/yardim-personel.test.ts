@@ -313,7 +313,7 @@ test("şubeye göre: Kenya mağazasının personeli kasa raporu, yazarkasa, bar 
   for (const var_ of ["kasa-aksam", "kasa-yazarkasa", "isteklerim"]) assert.ok(trIds.includes(var_), `Türkiye mağazası: ${var_} kalır`);
   for (const yok of ["bar-siparis", "karaoke-elle", "zayi-gir", "sayim", "recete"]) assert.ok(!trIds.includes(yok), `Türkiye mağazası: ${yok} yok`);
   // Sayfa okuyanın şubesini menünün kuralıyla süzer
-  assert.match(STAFF_PAGE, /: ekranAcik\(own, own\?\.currency\);\s+const \{ routine, groups \} = staffHelpFor\(acik\);/);
+  assert.match(STAFF_PAGE, /: ekranAcik\(own, own\?\.currency\);\s+const \{ routine, groups \} = yardimDilde\(staffHelpFor\(acik\), dil\);/);
   assert.match(STAFF_PAGE, /const turkiye = ulkeOf\(tip\.country\)\.kod === VARSAYILAN_ULKE;/);
   assert.match(STAFF_PAGE, /return \(href\) => ekranTipteAcik\(href, tip\) && ekranParadaAcik\(href\.split\(\/\[\?#\]\/\)\[0\], para, tip\) && \(turkiye \|\| !href\.startsWith\("\/panel\/kasa"\)\);/);
 });

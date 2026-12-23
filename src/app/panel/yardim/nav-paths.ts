@@ -1,7 +1,8 @@
 // Yardım sayfasının menü yolları ve sekmeleri: kenar çubuğu ağacından (nav.ts) türer, el yazısı ad yok.
 // Saf işlevler; testleri tests/yardim.test.ts.
 
-import { NAV_TREE, navTreeFor, SECTION_TABS } from "@/components/panel/nav";
+import { NAV_TREE, navAdi, navTreeFor, SECTION_TABS } from "@/components/panel/nav";
+import type { Dil } from "@/lib/dil";
 
 /** Bölüm sekmeleri (ilk sekme menü öğesinin kendi adresi) */
 const TAB_LISTS: readonly (readonly { href: string; label: string }[])[] = Object.values(SECTION_TABS);
@@ -44,9 +45,11 @@ export const tabsOf = (href: string) => TAB_LISTS.find((tabs) => tabs[0].href ==
  * Bugün'deki satırdan (ve zilden), Geçmiş Kontrol listeleri'nin sekmesinden açılır. Hesabım profil menüsündedir
  * (kenar çubuğunun altında adınıza dokununca).
  */
+/** Kontrol listeleri'nin sekmesi; menü kataloğunda adı yok */
+const GECMIS = "Geçmiş";
 const STAFF_SUBPAGES: readonly { href: string; via: string; label: string }[] = [
   { href: "/panel/kasa/fiyatlar", via: "/panel/bugun", label: "Kasadaki fiyatlar" },
-  { href: "/panel/kontrol/gecmis", via: "/panel/kontrol", label: "Geçmiş" },
+  { href: "/panel/kontrol/gecmis", via: "/panel/kontrol", label: GECMIS },
 ];
 
 /**
@@ -55,7 +58,8 @@ const STAFF_SUBPAGES: readonly { href: string; via: string; label: string }[] = 
  * yöneticinin adları ve ekranları hiç girmez. Adresin ?sorgu ve #çapa kısmı atılır. Personelin açamadığı ya da
  * menüde bulunmayan ekran için boş dizi (personel Yardım'ının testi her yolun dolu olduğunu denetler).
  */
-export function staffPathOf(href: string): string[] {
+export function staffPathOf(href: string, dil: Dil = "tr"): string[] {
+  if (dil === "en") return staffPathOf(href).map((ad) => (ad === GECMIS ? "History" : navAdi(ad, dil)));
   const path = href.replace(/[?#].*$/, "");
   if (path === "/panel/hesap") return ["Hesabım"];
   for (const n of navTreeFor("staff")) {

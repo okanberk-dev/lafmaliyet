@@ -251,7 +251,7 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
   const [extending, startExtend] = useActionTransition();
   const extend = (minutes: number, force = false) =>
     startExtend(async () => {
-      const res = await extendKaraokeSession(s.id, minutes, { force }, dil);
+      const res = await extendKaraokeSession(s.id, minutes, { force });
       if (!res.ok) return void toast.error(res.error);
       if (res.data.conflict) return void setClash({ minutes, title: res.data.conflict.title, message: res.data.conflict.message });
       await refreshLive();
@@ -306,7 +306,7 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
           <Plus size={15} /> {soz.n30Dk}
         </Button>
         {p === "overtime" ? (
-          <Button disabled={pending} onClick={() => run(() => endKaraokeSession(s.id, dil), soz.alarmSusturuldu)} className="ml-auto">
+          <Button disabled={pending} onClick={() => run(() => endKaraokeSession(s.id), soz.alarmSusturuldu)} className="ml-auto">
             {soz.haberVerdim}
           </Button>
         ) : (
@@ -320,7 +320,7 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
         onClose={() => setConfirmEnd(false)}
         onConfirm={() => {
           setConfirmEnd(false);
-          run(() => endKaraokeSession(s.id, dil), soz.bitirildi(nameOf(s)));
+          run(() => endKaraokeSession(s.id), soz.bitirildi(nameOf(s)));
         }}
         title={soz.simdiBitirilsinMi(nameOf(s))}
         description={soz.sayacDururAlarmCalmaz}
@@ -461,7 +461,7 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
   };
   function remove() {
     startAction(async () => {
-      const res = await deleteKaraokeTimer(s.id, dil);
+      const res = await deleteKaraokeTimer(s.id);
       if (!res.ok) return void toast.error(res.error);
       // Pencere açıkken 10 dakika doldu: sayaç silinmedi, neden sorulur
       if (!res.data.deleted) return void (toast.info(cozHata(KARAOKE_REQUEST_TEXT.askOnly, dil)), openAsk());
@@ -474,7 +474,7 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
     if (!key) return;
     if (reason.trim().length < 3) return void (toast.error(cozHata(KARAOKE_REQUEST_TEXT.messageShort, dil)), document.getElementById(`ks-sil-neden-${s.id}`)?.focus());
     startAction(async () => {
-      const res = await requestKaraokeTimerDelete({ id: s.id, message: reason.trim(), clientKey: key }, dil);
+      const res = await requestKaraokeTimerDelete({ id: s.id, message: reason.trim(), clientKey: key });
       if (!res.ok) return void toast.error(res.error);
       toast.success(soz.silmeIstegiYoneticiyeGonderildi, { description: soz.onaylananaKadarSayacListede });
       setAskKey(null);
@@ -578,7 +578,7 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           </Button>
         ) : null}
         {p === "done" && s.endedAt && !reopenRefusal(s, now) ? (
-          <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => reopenKaraokeSession(s.id, dil), soz.sayacYenidenAcildi)}>
+          <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => reopenKaraokeSession(s.id), soz.sayacYenidenAcildi)}>
             <RotateCcw size={14} /> {soz.geriAc}
           </Button>
         ) : null}

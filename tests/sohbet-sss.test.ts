@@ -102,7 +102,7 @@ test("Yardım: iki sayfanın listesi sohbet SSS'i; arama, grup başlığı, bağ
   assert.match(BUILD, /<GoLinks links=\{f\.links\} \/>/);
   for (const p of ["src/app/panel/yardim/page.tsx", "src/app/panel/yardim/personel/page.tsx"]) {
     // Liste okuyanın kasasına göre istekte kurulur (src/app/panel/yardim/kasa-metni.tsx): yerel `faq`
-    assert.match(read(p), /<Suspense fallback=\{<HelpFaqFallback groups=\{faq\} \/>\}>\s*<HelpFaq groups=\{faq\} \/>/, p);
+    assert.match(read(p), /<Suspense fallback=\{<HelpFaqFallback groups=\{faq\}(?: metin=\{ortak\?\.arama\})? \/>\}>\s*<HelpFaq groups=\{faq\}(?: metin=\{ortak\?\.arama\})? \/>/, p);
   }
 });
 

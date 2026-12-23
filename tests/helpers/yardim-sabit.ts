@@ -34,12 +34,24 @@ export const YARDIM_GORUNUMLERI: readonly (readonly [string, Kisi, string, strin
   ["personelinki, şubesiz personel", "subesiz", PERSONEL, null],
 ];
 
+type Dugum = { props?: Record<string, unknown> };
+/**
+ * Dil altyapısı ölçülmez: ağacın en dışındaki Türkçe dil kökü (DilKoku ve yükleme iskeleti) ile Türkçe seçili `dil` prop'ları
+ * atılır. Başka dil atılmaz; ekrandaki yazı HTML'de olduğu gibi karşılaştırılır (docs/DIL.md)
+ */
+function dilsiz(agac: string): string {
+  let kok = JSON.parse(agac, (k, v: unknown) => (k === "dil" && v === "tr" ? undefined : v)) as Dugum;
+  const ic = kok.props?.children as Dugum | undefined;
+  if (kok.props?.fallback && ic?.props?.istek === "tr" && !("dil" in ic.props)) kok = ic.props.children as Dugum;
+  return JSON.stringify(kok);
+}
+
 /** Ekrana yazılan her şey, görünüm atılmış: sınıflar, simgelerin çizimi ve React'in ürettiği kimlikler dışarıda */
 function icerik({ agac, html }: { agac: string; html: string }): string {
   const duzHtml = yorumsuz(html.replace(/<svg[\s\S]*?<\/svg>/g, ""))
     .replace(/ (?:class|style)="[^"]*"/g, "")
     .replace(/ (?:id|for|name|aria-controls|aria-labelledby|aria-describedby)="[^"]*(?:_[rR]_|:[rR]|«)[^"]*"/g, "");
-  const duzAgac = agac.replace(/"(?:className|strokeWidth|size|tone)":(?:"(?:[^"\\]|\\.)*"|[\d.]+),?/g, "");
+  const duzAgac = dilsiz(agac).replace(/"(?:className|strokeWidth|size|tone)":(?:"(?:[^"\\]|\\.)*"|[\d.]+),?/g, "");
   return `${duzAgac}\n${duzHtml}`;
 }
 

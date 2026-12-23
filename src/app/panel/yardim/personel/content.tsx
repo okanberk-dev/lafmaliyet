@@ -33,7 +33,7 @@ import { CASH_EVENING_HOUR, DAY_TURN_HOUR, LATE_REPORT_DAYS } from "@/lib/cash-r
 import { OKC_PREFILL_ENABLED } from "@/lib/okc-z";
 import { REQUEST_DAYS } from "@/lib/cash-out-requests";
 import { CASH_OUT_UNDO_TOAST_MS } from "@/lib/cash-outs";
-import { ANSWER_GRACE_MIN, STAFF_HISTORY_DAYS } from "@/lib/checklists";
+import { STAFF_HISTORY_DAYS } from "@/lib/checklists";
 import { POS_UNDO_WINDOW_MS } from "@/lib/prices/pos";
 import { clockSuffixTR } from "@/lib/reminders";
 import { STAFF_SOLD_OUT_MAX } from "@/lib/site-menu/sold-out";
@@ -42,9 +42,11 @@ import { CALL_OPEN_MS } from "@/lib/site-orders/calls";
 import { STAFF_APPROVAL_KINDS } from "@/lib/staff-requests";
 import { LATE_WINDOW_DAYS } from "@/lib/waste-requests";
 
-import type { FaqItem, PathText } from "../faq-build";
+import type { FaqItem } from "../faq-build";
 import { ModposOnly } from "../kasa-metni";
-import { staffPathOf } from "../nav-paths";
+import { B, graceEnd, hour, StaffPath, staffPathText } from "./parcalar";
+
+export { StaffPath, staffPathText };
 
 /**
  * Personelin Yardım'ının içeriği (plan docs/planlar/personel-yetki.md §2.10): yalnız personelin ekranları, yalnız
@@ -52,28 +54,11 @@ import { staffPathOf } from "../nav-paths";
  * yalnız soru listesinin kurucusu (../faq-build.tsx). Sayılar koddan gelir. Metinde maliyet, ücret ya da para sözcüğü
  * yoktur; "fiyat" yalnız satış fiyatı ve paket fiyatı olarak geçer (tests/yardim-personel.test.ts tutar). Yeni bir
  * personel ekranı ya da onaya giden yeni bir tür eklenince buraya da yazılır: test her STAFF_PATHS öğesini ve her
- * STAFF_APPROVAL_KINDS satırını arar.
+ * STAFF_APPROVAL_KINDS satırını arar. İngilizcesi ingilizce.tsx'te (dilde.ts eşler; tests/yardim-dil.test.ts).
  */
 
-/** "05:00" */
-const hour = (h: number) => `${String(h).padStart(2, "0")}:00`;
-/** "05:30": başlamış listenin yeni günde bitirilebildiği son an */
-const graceEnd = `${String(DAY_TURN_HOUR).padStart(2, "0")}:${String(ANSWER_GRACE_MIN).padStart(2, "0")}`;
 const minutes = (ms: number) => `${Math.round(ms / 60_000)} dakika`;
 const seconds = (ms: number) => `${Math.round(ms / 1000)} saniye`;
-
-/** Personelin menüsündeki yol, ör. "Stok › Stok sayımı" */
-export function StaffPath({ href }: { href: string }) {
-  return <span className="font-medium text-ink">{staffPathOf(href).join(" › ")}</span>;
-}
-
-/** Arama metninde <StaffPath> menüdeki adlarla okunur */
-export const staffPathText: PathText = (el) => (el.type === StaffPath && el.props.href ? staffPathOf(el.props.href).join(" ") : undefined);
-
-/** Gövdedeki düğme ve ekran adları */
-function B({ children }: { children: ReactNode }) {
-  return <strong className="font-semibold text-ink">{children}</strong>;
-}
 
 // ---------------------------------------------------------------- Ne zaman ne yapılır?
 

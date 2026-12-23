@@ -56,7 +56,7 @@ export default function StaffDocsPage() {
 }
 
 /** Başlık kişinin dilinde: içerik okunurken de görünür */
-function DilliSayfa() {
+async function DilliSayfa() {
   return (
     <Suspense
       fallback={

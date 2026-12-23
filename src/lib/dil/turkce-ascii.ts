@@ -59,11 +59,11 @@ fotokopisi galeriden garson garsona gece geceler gecenin gecikenler gecikti gel 
 gelebilir gelecek gelecekte gelen gelene gelenler gelince gelir gelire geliyor geliyorsa gelmeden gelmedi
 gelmesi gelmeyenler gelmez gelmiyor gelsin genel genelde geneli genelidir geneline genellikle gereken gerekir
 gerekirse gerekiyor gerekiyordu gerekiyorsa gerekli gerekmez gerektirir gerektirmeyen geri geriye getirilecek
-getirir gezin gibi gidecek gidemedi gidemez giden gider giderde giderdeki gidere gideri giderin giderine
-giderler giderlerde giderlerdeki giderleri giderlerini giderlerle gidiyor gir girdi girdikten girdirin girecek
-giremez giren girenler girer girerse girersiniz girildi girilecek girilecekler girilemez girilen girilene
-girilenler girilince girilir giriliyor giriliyorsa girilmeden girilmedi girilmez girilmezse girilsin girin
-girince girintili girip giriyor girmedi girmesi girmeyecekse girmeyin girmez girmiyor girsin git gitmeden
+getirir gezin gibi gidecek gidemedi gidemez giden gidenler gider giderde giderdeki gidere gideri giderin
+giderine giderler giderlerde giderlerdeki giderleri giderlerini giderlerle gidiyor gir girdi girdikten girdirin
+girecek giremez giren girenler girer girerse girersiniz girildi girilecek girilecekler girilemez girilen
+girilene girilenler girilince girilir giriliyor giriliyorsa girilmeden girilmedi girilmez girilmezse girilsin
+girin girince girintili girip giriyor girmedi girmesi girmeyecekse girmeyin girmez girmiyor girsin git gitmeden
 gitmedi gitmesin gitmeyecek gitmez gitmezse gitmiyor gitti giyim gizle gizlemeyi gizlendi gizlenecek gizlenir
 gizli gri gruba grubu grubuna grubunda grubundaki grup gruplar grupta gruptaki haber hafta haftada haftadan
 haftam haftaya hammadde hammaddeler hammaddelerde hammaddeye hane haneli hanesi hangi hangilerinin hangisi
@@ -72,7 +72,7 @@ hareketlerine hareketlerini harf harfe harfiyle harfle harfleri harita hasar hat
 hedefi hedefin hediye hediyesi hem hemen hep hepsi hepsini herkes herkese herkesin hesaba hesap hesapla
 hesaplanamaz hesaplanmaz hesaplar hesaplarda hesapta hesaptaki hesaptan hf hijyen hizmet hizmetler iade iadede
 iadeleri iadesi iadesinde iadesini iadesinin iki ikinci ikisi ikisini ikiz ikram ile ileri ilerledi iletin
-iletir ilk ilkesiyle imalat imi imza inceleyip inde indir indirildi indirilecek indirilemedi indiriliyor
+iletir ilgili ilk ilkesiyle imalat imi imza inceleyip inde indir indirildi indirilecek indirilemedi indiriliyor
 indirilmedi indirilmesi indirim indirime indirimi indirimini indirimleri indirimli indirimsiz indirin indirip
 indirmek indirmesi inen iner ini iniz inizi inizle inmeyen internete internetine internetinizi internetteki
 iptal iptalde iptali iptalin iptaline iptaller iptalleri iptallerin ipucu isim iskonto istasyon istasyonlar
@@ -145,8 +145,8 @@ senaryo senet senkron sepet sepeti sepetler serbest seri seriden serileri servis
 sesini sesinin sesler sesleri seslerinin sesli sessiz seti setleri seviyeler seviyeye si sil silebilirsiniz
 silemez siler silin silindi silinebilir silinecek silinemez silinemiyor silinen silinir silinirse silinmeden
 silinmedi silinmesi silinmesini silinmez silinsin silme silmek silmeyi simgesi simgesinden sini sistem sisteme
-sistemin sitede sitedeki sitedekiyle siteden sitenin siteye siteyle siyah siz sizin sizinki sizinkiler slibi
-slibindeki slipinde slipindeki sn sol soldan solu soluk son sona sonda sonra sonradan sonraki sonrakilere
+sistemin sitede sitedeki sitedekiyle siteden sitenin siteye siteyle siyah siz sizde sizin sizinki sizinkiler
+slibi slibindeki slipinde slipindeki sn sol soldan solu soluk son sona sonda sonra sonradan sonraki sonrakilere
 sonraya sonu sonucu sonucun sonuna sonunda sonundan sonunu sor sormak soru sorulan sorular sorulmaz sorulur
 soruluyor sorun sorunca sorunlar sorunlu sorunlular sorunu sorusunu soyad sss stok stokla stoklu stokta stoktan
 su sube sunucu sunucuda sunucudakini sunucunun sunucusuna sunucusunda sunucuya susar susturuldu sut sutun
