@@ -4,7 +4,9 @@
 // Çalıştırma: npx tsx --test tests/hesap-markasi.test.ts
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import { before, test } from "node:test";
 
 import { PDFDocument } from "pdf-lib";
@@ -16,6 +18,7 @@ import { kabukMetin } from "../src/components/panel/kabuk-metin";
 import { mobileTitleFor } from "../src/components/panel/nav";
 import { kafesizBaslik, PageHeader } from "../src/components/panel/page-header";
 import { kitMetin } from "../src/components/ui/kit-metin";
+import { authMetin } from "../src/lib/auth-metin";
 import { buildMonthReport } from "../src/lib/checklist-month";
 import { hesapMarkasiOf } from "../src/lib/eposta-marka";
 import { markaMetin } from "../src/lib/marka-metin";
@@ -111,6 +114,36 @@ test("panelin kendi metinleri: iki dilde kafenin adı yok; kafelerin metinleri d
   assert.equal(girisMetin.tr.davet.belirleyin, "L'Affogato paneli için parolanızı belirleyin");
   assert.equal(girisMetin.tr.kurulum.kodDosyasi("X"), "L'Affogato Panel kurtarma kodları\n(her kod bir kez kullanılır)\n\nX\n");
   assert.equal(hesapMetin.tr.kodlar.dosya("X"), girisMetin.tr.kurulum.kodDosyasi("X"));
+});
+
+test("hesap bilinmeden çizilen yerler: sayfanın ve uygulamanın açıklaması, okunamayan bildirimin başlığı panelin adı", async () => {
+  // Kök düzen yazı tiplerini derleyiciyle yükler: burada kaynağından okunur
+  const kok = (f: string) => readFileSync(join(__dirname, "..", f), "utf8");
+  assert.match(kok("src/app/layout.tsx"), /^ {2}description: "Asil yönetim paneli",$/m);
+  assert.doesNotMatch(kok("src/app/layout.tsx").replace(/new URL\("[^"]*"\)/, ""), /affogato/i);
+  assert.doesNotMatch(JSON.stringify((await import("../src/app/manifest")).default()), /affogato/i);
+  // Bildirim işçisi: içerik okunamayınca gösterilen başlık
+  const dinleyici: Record<string, (e: unknown) => void> = {};
+  const gosterilen: [string, { body: string }][] = [];
+  const self = {
+    addEventListener: (ad: string, f: (e: unknown) => void) => (dinleyici[ad] = f),
+    clients: { matchAll: async () => [] },
+    registration: { showNotification: async (baslik: string, o: { body: string }) => void gosterilen.push([baslik, o]) },
+  };
+  new Function("self", "caches", kok("public/sw.js"))(self, { open: async () => ({ match: async () => undefined }) });
+  const gonder = async (data: unknown) => {
+    let is: Promise<unknown> = Promise.resolve();
+    dinleyici.push({ data, waitUntil: (p: Promise<unknown>) => (is = p) });
+    await is;
+  };
+  await gonder(null);
+  await gonder({ json: () => JSON.parse("{") });
+  await gonder({ json: () => ({ title: "Yeni sipariş", body: "Masa 4" }) });
+  assert.deepEqual(gosterilen.map(([b, o]) => [b, o.body]), [["Asil yönetim paneli", "Panelde yeni bir şey var."], ["Asil yönetim paneli", "Panelde yeni bir şey var."], ["Yeni sipariş", "Masa 4"]]);
+  // Parola kuralının İngilizcesi işletmenin türünü söylemez; Türkçesi bugünkü
+  assert.match(hesapMetin.en.parola.aciklama(""), /the business’s name/);
+  for (const m of [hesapMetin.en.parola.aciklama(""), authMetin.en.parola.kafeAdi]) assert.doesNotMatch(m, /caf[eé]/i);
+  assert.match(hesapMetin.tr.parola.aciklama(""), /kafenin adı/);
 });
 
 test("kök hata sayfası markayı düşen sayfanın <html>'inden okur (kabuk yazmıştı)", async () => {

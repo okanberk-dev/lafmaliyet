@@ -12,7 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/panel",
     name: "Asil yönetim paneli",
     short_name: "Asil panel",
-    description: "L'Affogato maliyet, kârlılık ve stok yönetim paneli",
+    description: "Asil yönetim paneli",
     lang: "tr",
     dir: "ltr",
     start_url: "/panel",

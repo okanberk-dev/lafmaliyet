@@ -7,7 +7,7 @@
  *    İngilizce: Türkçe harfli ya da harfsiz Türkçe sözcük yok; yatay taşma yok.
  * 2. Sayfanın içindeki her düğmeye bir kez basılır (pencere, uyarı, doğrulama iletisi, bildirim): çıkan metin de İngilizce.
  * 3. Kafenin adı yok: menüdeki her yolda (başka dilimlerin ekranları dahil), tanınmayan adreste, davet ve parola yenileme
- *    sayfasında; kenar çubuğunda şubenin ve panelin adı.
+ *    sayfasında; sayfanın başındaki açıklamada ve uygulama bildiriminde; kenar çubuğunda şubenin ve panelin adı.
  * 4. Aynı müdür Türkçe seçince mağaza ekranlarında `lang="en"` bölge kalmaz.
  * 5. Mağaza seçiliyken yönetici ve kafenin müdürü bugünkü adı görür (kenar çubuğunda L'Affogato).
  *
@@ -54,6 +54,8 @@ const OKU = `(() => {
     for (const a of ["aria-label", "placeholder", "title", "alt"]) { const v = e.getAttribute(a); if (v) n.push(v); }
   return document.title + "\\n" + document.body.innerText + "\\n" + n.join("\\n");
 })()`;
+/** Sayfanın görünmeyen yazıları: başlıktaki açıklama ve adlar, telefona yüklenen uygulamanın bildirimi */
+const BASTAKILER = `(async () => [...document.head.querySelectorAll("title,meta[name][content],meta[property][content]")].map((e) => e.content ?? e.textContent).join("\\n") + "\\n" + (await (await fetch("/manifest.webmanifest")).text()))()`;
 /** Bildirim kutusunun kısayol adı ("Notifications alt+T") metin değildir */
 const oku = async (s: Sayfa) => (await s.evaluate<string>(OKU)).replace(/alt\+T/g, "");
 const git = async (s: Sayfa, yol: string) => {
@@ -166,6 +168,10 @@ async function main() {
         }
       }
       console.log(`  ${basilan.size} düğme`);
+      if (rol !== "admin") {
+        const bas = await s.evaluate<string>(BASTAKILER);
+        denetle(/Asil yönetim paneli/.test(bas) && !/affogato/i.test(bas), `${ad}: sayfanın başında ya da uygulama bildiriminde kafenin adı`);
+      }
       for (const yol of rol === "admin" ? [] : [...menu(rol), "/panel/olmayan-sayfa"]) {
         await git(s, yol);
         denetle(!/affogato/i.test(await oku(s)), `${ad} ${yol}: kafenin adı: ${(await oku(s)).split("\n").find((x) => /affogato/i.test(x))?.slice(0, 160)}`);

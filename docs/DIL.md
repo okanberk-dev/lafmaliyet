@@ -93,6 +93,9 @@ Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda is
   (`hataTablosu`, `src/lib/dil/hata-kalip.ts`) kataloglardan kurulur, elle yazılmaz; içinde sayı ya da ad geçen ileti kalıbıyla
   bulunur. Mağaza ekranı Türkçe gelen reddi `useHataMetni()` ile, sunucu `magazaIngilizcesi` ile çevirir. `tests/magaza-hata.test.ts`
   mağaza dosyalarındaki her reddin İngilizcesini ister.
+- Şemanın her sınırı ve tür denetimi iletisini söyler (`z.number({ message })`, `.min(…, { message })`): iletisiz sınırda
+  zod'un teknik cümlesi çıkar. Mağaza ekranı İngilizce istekte de yalnız kayıtlı iletiyi gösterir (`ingilizceIletiMi`),
+  tanımadığını genel cümleyle söyler.
 - Bir Türkçe metnin iki ayrı İngilizcesi olamaz (geliştirmede hata verir).
 
 ## Sayılar
@@ -123,7 +126,7 @@ e-postadaki gibi panelin adını görür.
 | Yabancı para birimli şubenin dışa aktarma dosyası (sınırlı yönetici indirince) | panelin adı |
 
 Metinleri `src/lib/marka-metin.ts`'te. Hesap bilinmeden çizilen yerler (giriş formu, tanınmayan bağlantı) hesabı izleyemez;
-sekmenin ve telefona kurulan uygulamanın adı zaten panelin adıdır. Kapsama yeni yer girerse testi `tests/hesap-markasi.test.ts`.
+sekmenin ve telefona kurulan uygulamanın adı ve açıklaması, okunamayan bildirimin başlığı herkeste panelin adıdır. Kapsama yeni yer girerse testi `tests/hesap-markasi.test.ts`.
 
 ## Terimler
 
@@ -138,6 +141,12 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Kullanıcılar | Users | Hesabım | My account |
 | İki adımlı doğrulama | 2-step verification | Yönetim konsolu | Management console |
 | Kasa raporu | Cash report | Hatırlatıcılarım | My reminders |
+| Sayım | Stock count | Mal kabul | Goods receipt |
+| Stok çıkışı | Stock removal | Depo transferi | Stock transfer |
+| Ürün bul | Find product | Kaçak raporu | Leakage report |
+
+Bir ekranın tek adı vardır: menüde, sayfanın başlığında, sekmede ve Yardım'da aynı yazılır (`tests/dil-kabuk.test.ts`).
+Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cogul`, yer tutuculu metinde `{sayi|tekil|çoğul}`.
 
 ## Testler
 

@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     default: "Asil yönetim paneli",
     template: "%s · Asil yönetim paneli",
   },
-  description: "L'Affogato maliyet, kârlılık ve stok yönetim paneli",
+  description: "Asil yönetim paneli",
   applicationName: "Asil yönetim paneli",
   // Panel arama motorlarında görünmez (ayrıca her yanıtta X-Robots-Tag başlığı; robots.txt taramayı açık bırakır ki
   // Google bu noindex'i görsün)
