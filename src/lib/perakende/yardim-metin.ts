@@ -251,6 +251,10 @@ export function yardimSuz(o: YardimOkuyani): { adimlar: AdimKimligi[]; gruplar: 
 // ---------------------------------------------------------------- Metin
 
 export interface MagazaYardimMetinleri {
+  /** Sayfanın başlığı (sekmede de) ve açıklaması; `personelinki`: yöneticinin sayfasından personelinkine düğme */
+  sayfa: { baslik: string; aciklama: string; yoneticiAciklama: string; personelinki: string };
+  /** Yöneticinin sayfasındaki menü kartı; adlar menününkiler */
+  ekranlar: { baslik: string; aciklama: string; sayfalari: (ad: string) => string; sekmeleri: (ad: string) => string; profil: string };
   baslik: string;
   aciklama: string;
   gunBaslik: string;
@@ -278,6 +282,19 @@ const en = (n: number) => n.toLocaleString("en-GB");
 
 export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMetinleri>> = {
   tr: {
+    sayfa: {
+      baslik: "Yardım",
+      aciklama: "Ekranlarınızda ne yapılır, adım adım",
+      yoneticiAciklama: "Ne zaman ne yapılır, sık sorular, formüller ve menüdeki ekranlar.",
+      personelinki: "Personelin Yardım'ı",
+    },
+    ekranlar: {
+      baslik: "Ekranlar",
+      aciklama: "Menüdeki her ekran ve sekmeleri; adına dokununca açılır.",
+      sayfalari: (ad) => `${ad} sayfaları`,
+      sekmeleri: (ad) => `${ad} sekmeleri`,
+      profil: "Profil menüsü",
+    },
     baslik: "Mağazanın yardımı",
     aciklama: "Mağazanın günü, sayım, mal kabul, ürünler ve kasa, adım adım.",
     gunBaslik: "Mağazanın günü",
@@ -540,6 +557,19 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
     },
   },
   en: {
+    sayfa: {
+      baslik: "Help",
+      aciklama: "What to do on your screens, step by step",
+      yoneticiAciklama: "What to do when, common questions and the screens in the menu.",
+      personelinki: "Staff help",
+    },
+    ekranlar: {
+      baslik: "Screens",
+      aciklama: "Every screen in the menu and its tabs; tap a name to open it.",
+      sayfalari: (ad) => `${ad} pages`,
+      sekmeleri: (ad) => `${ad} tabs`,
+      profil: "Profile menu",
+    },
     baslik: "Store help",
     aciklama: "The store's day, counting, deliveries, products and the till, step by step.",
     gunBaslik: "The store's day",
