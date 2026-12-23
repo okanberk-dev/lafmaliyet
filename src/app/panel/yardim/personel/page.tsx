@@ -14,7 +14,7 @@ import { magazaYardimMetinleri } from "@/lib/perakende/yardim-metin";
 import { ekranTipteAcik, type SubeTipi, ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { type CurrentUser, requireUser } from "@/server/auth/dal";
-import { currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
+import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { istekDili, magazaDili } from "@/server/dil";
 import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
@@ -75,14 +75,33 @@ export default function StaffHelpPage() {
   );
 }
 
-/** Başlık kişinin dilinde (mağazada mağaza ekranlarının dilinde): içerik okunurken de görünür */
+/**
+ * Okuyanın şubesi ve Yardım'ını okuduğu mağaza (kafede null). Başlık ile içerik buradan okur: ikisi hep aynı dildedir.
+ * `secili`: şubesine kilitli kişinin şubesi, şubelerle sınırlı yöneticinin seçimi ("Tümü"de şubelerinin hepsi mağazaysa
+ * ilk açık mağaza); bütün şubeleri gören yöneticide yalnız seçili şube mağazaysa personelinki
+ */
+async function okuyaninYeri(me: CurrentUser) {
+  const branches = await listBranches().catch(() => null);
+  const sinirli = kapsamliMi(me);
+  const secili = me.branchId ?? (sinirli ? await currentBranchScope() : null);
+  // yönetici-kapsamı: muaf kapsamı currentBranchScope verir; yalnız mağazanın Yardım'ı mı seçilir, veri okunmaz
+  const kapsam = secili ?? (me.role === "admin" ? await currentBranchScope() : null);
+  const magaza = yardimMagazasi(kapsam, kapsam && branches ? kisininKapsamTipi(kapsam, branches) : null, branches);
+  return { branches, sinirli, secili, magaza };
+}
+
+/**
+ * Başlık içeriğin dilinde (kafede kişinin, mağazada mağaza ekranlarının): içerik okunurken de görünür. Mağazada kendi dil
+ * köküyle çizilir: dili sayfanınkinden farklıysa ekran okuyucu da o dilde okur
+ */
 async function DilliSayfa() {
-  const sube = await selectedBranchRow().catch(() => null);
-  const dil = await (sube && yardimMagazasi(sube.id, sube, [sube]) ? magazaDili(sube) : istekDili());
+  const { magaza } = await okuyaninYeri(await requireUser("sube"));
+  const dil = await (magaza ? magazaDili(magaza) : istekDili());
   const m = personelYardimMetin(dil);
+  const baslik = <PageHeader path="/panel/yardim/personel" role="staff" title={m.baslik} description={m.aciklama} dil={dil} />;
   return (
     <>
-      <PageHeader path="/panel/yardim/personel" role="staff" title={m.baslik} description={m.aciklama} dil={dil} />
+      {magaza ? <DilKoku dil={dil}>{baslik}</DilKoku> : baslik}
       <Suspense fallback={<PageSkeleton rows={6} />}>
         <StaffHelpContent />
       </Suspense>
@@ -92,14 +111,8 @@ async function DilliSayfa() {
 
 async function StaffHelpContent() {
   const me = await requireUser("sube");
-  const branches = await listBranches().catch(() => null);
-  const sinirli = kapsamliMi(me);
-  const secili = me.branchId ?? (sinirli ? await currentBranchScope() : null);
+  const { branches, sinirli, secili, magaza } = await okuyaninYeri(me);
   const own = secili ? branches?.find((b) => b.id === secili) : undefined;
-  // Mağazanın Yardım'ı (şubenin dilinde): okuyanın şubesi mağazaysa; bütün şubeleri gören yöneticide seçili şube mağazaysa personelinki
-  // yönetici-kapsamı: muaf kapsamı currentBranchScope verir; yalnız mağazanın Yardım'ı mı seçilir, veri okunmaz
-  const kapsam = secili ?? (me.role === "admin" ? await currentBranchScope() : null);
-  const magaza = yardimMagazasi(kapsam, kapsam && branches ? kisininKapsamTipi(kapsam, branches) : null, branches);
   if (magaza) return <StaffShopHelp me={me} sube={magaza} sinirli={sinirli} />;
   const dil = await istekDili();
   const m = personelYardimMetin(dil);

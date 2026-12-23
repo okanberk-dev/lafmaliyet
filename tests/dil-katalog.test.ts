@@ -168,6 +168,9 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   "kasaIsleMetin.pos.fiyatIsaretlenmediBuSirada()",
   "taramaMetin.scanEditor.parcaSaklandi2()",
   // Ayın ya da dönemin adı
+  "gecmisAyMetin.kategoriDegisir()",
+  "gecmisAyMetin.giderAzalir()",
+  "gecmisAyMetin.giderArtar()",
   "genelBakisDokumMetin.gunSonlarininCirosuKdv()",
   "genelBakisKartMetin.isleri()",
   "ayBilgisiMetin.baslik()",

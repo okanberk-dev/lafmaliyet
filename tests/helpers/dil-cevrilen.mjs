@@ -59,6 +59,7 @@ export const CEVRILEN = [
   "src/app/panel/siparisler",
   "src/app/panel/stock-alert-card.tsx",
   "src/app/panel/system-banner.tsx",
+  "src/app/panel/tedarikciler/[cari]/entry-confirm.tsx",
   "src/app/panel/vardiya",
   "src/app/panel/yardim/personel/dilde.ts",
   "src/app/panel/yardim/personel/page.tsx",

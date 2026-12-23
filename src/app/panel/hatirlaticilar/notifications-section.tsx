@@ -406,7 +406,7 @@ export function NotificationsSection({
                   <Field label={m.faturaVadesindenKacGun} htmlFor={`${settingsForm}-days`} tip={m.odenmemisFaturalarIcinIlk} error={daysError}>
                     <div className="relative">
                       <NumberInput id={`${settingsForm}-days`} inputMode="numeric" value={daysBefore} onChange={(e) => setDaysBefore(e.target.value)} aria-invalid={Boolean(daysError) || undefined} className={cn("pr-10", BIG)} />
-                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">{m.gun}</span>
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">{m.gun(daysBefore.trim())}</span>
                     </div>
                   </Field>
                   <Field
@@ -417,7 +417,7 @@ export function NotificationsSection({
                   >
                     <div className="relative">
                       <NumberInput id={`${settingsForm}-term`} inputMode="numeric" value={term} onChange={(e) => setTerm(e.target.value)} aria-invalid={Boolean(termError) || undefined} className={cn("pr-10", BIG)} />
-                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">{m.gun}</span>
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">{m.gun(term.trim())}</span>
                     </div>
                   </Field>
                 </div>

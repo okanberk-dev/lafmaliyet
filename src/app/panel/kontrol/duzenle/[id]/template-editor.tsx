@@ -30,7 +30,8 @@ import {
 } from "@/server/actions/checklists";
 import type { TemplateDTO } from "@/server/data/checklists";
 
-import { draftOf, fieldOf, TemplateFields, type BranchOption, type TemplateDraft } from "../template-fields";
+import { fieldOf, itemFieldOf, type ItemField } from "../hata-alani";
+import { draftOf, TemplateFields, type BranchOption, type TemplateDraft } from "../template-fields";
 
 type ItemDTO = TemplateDTO["items"][number];
 
@@ -253,20 +254,9 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
 const boundText = (v: number | null, dil: Dil) => (v === null ? "" : olcumCevir(String(v).replace(".", ","), "tr", dil));
 
 /** Madde penceresinin hatası: alanınınsa alanın altında (alan odaklanır), değilse formun başında */
-type ItemError = { text: string; field: "label" | "min" | "max" | "range" | null };
+type ItemError = { text: string; field: ItemField | null };
 
 const FIELD_ID: Record<NonNullable<ItemError["field"]>, string> = { label: "madde-ad", min: "madde-en-az", max: "madde-en-cok", range: "madde-en-az" }; // dil-sabit: form alanının kimliği
-
-/**
- * Sunucunun hata metninden alan (fieldOf gibi). Sınırın aralık hatası hangi sınır olduğunu söylemez: -100 – 1000
- * dışındaki "En az" ise o, değilse "En çok".
- */
-function itemFieldOf(text: string, lo: number | null): ItemError["field"] {
-  if (/^Madde adı/.test(text)) return "label";
-  if (/en çoktan büyük/.test(text)) return "range";
-  if (/^Sınır|^Sayı yazın/.test(text)) return lo !== null && (lo < -100 || lo > 1000) ? "min" : "max";
-  return null;
-}
 
 /** Madde ekle / düzenle: tür, ad, bölüm, açıklama; sayıda birim ve aralık; zorunlu */
 function ItemDialog({ templateId, item, sections, onClose }: { templateId: number; item: ItemDTO | null; sections: string[]; onClose: () => void }) {

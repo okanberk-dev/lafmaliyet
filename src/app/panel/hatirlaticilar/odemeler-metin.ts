@@ -1,4 +1,4 @@
-import { cogul } from "@/lib/dil/cogul";
+import { bir, cogul } from "@/lib/dil/cogul";
 import { katalog } from "@/lib/dil/katalog";
 
 /** Ödemeler ve hatırlatıcılar (docs/HATIRLATICILAR.md) */
@@ -44,7 +44,8 @@ export const odemelerMetin = katalog("ödemeler", {
     silindi: (title: string | number) => `“${title}” silindi`,
     odemeEkle: "Ödeme ekle",
     ozetVeAralikSuzgeci: "Özet ve aralık süzgeci",
-    odeme: "ödeme",
+    /** Yanındaki sayıya göre (İngilizcede 1 tekil) */
+    odeme: (() => "ödeme") as (n: number | string) => string,
     hatirlaticininTutariSabitGiderden: (n: number) => `${n} hatırlatıcının tutarı sabit giderden farklı`,
     nakitPlaniHatirlaticidakiTutari: "Nakit planı hatırlatıcıdaki tutarı öder.",
     tutariGuncelleyinYaDa: "Tutarı güncelleyin ya da boşaltın (boşken plan Giderler'deki tutarı izler); gider bittiyse hatırlatıcıyı kapatın.",
@@ -120,7 +121,8 @@ export const odemelerMetin = katalog("ödemeler", {
     kacGunOnceHaber: "Kaç gün önce haber verilsin",
     oGunEPosta: "O gün e-posta gider; son gün ve gecikince bir kez daha hatırlatılır.",
     birGunAzalt: "Bir gün azalt",
-    gun: "gün",
+    /** Kutudaki sayının birimi */
+    gun: (() => "gün") as (n: number | string) => string,
     birGunArtir: "Bir gün artır",
     sube: "Şube",
     subeninOdemelerIndeGorunur: "Şubenin Ödemeler'inde görünür. İşletme geneli (vergi, muhasebe) her şubede görünür.",
@@ -161,7 +163,7 @@ export const odemelerMetin = katalog("ödemeler", {
     kapali: (n: string | number) => ` · ${n} kapalı`,
     henuzHatirlaticiYok: "Henüz hatırlatıcı yok",
     kiraKdvSgkYa: "Kira, KDV, SGK ya da maaş gibi düzenli ödemeleri ekleyin; tarih yaklaşınca e-posta gelir.",
-    hatirlatici2: "hatırlatıcı",
+    hatirlatici2: (() => "hatırlatıcı") as (n: number | string) => string,
     hatirlaticiAra: "Hatırlatıcı ara",
     durum: "Durum",
     etkin: "Etkin",
@@ -187,6 +189,7 @@ export const odemelerMetin = katalog("ödemeler", {
     odemeListesi: "Ödeme listesi",
     odemeTedarikciBasinaIban: (scope: string | number, count: string | number, total: string | number) => `${scope} · ${count} ödeme · ${total}. Tedarikçi başına IBAN ve tutarla tek metin; ödemeyi yapacak kişiye gönderin.`,
     odemeListesiKopyalandi: "Ödeme listesi kopyalandı",
+    kopyalanamadi: "Kopyalanamadı; metni basılı tutup elle kopyalayın",
     listeyiKopyala: "Listeyi kopyala",
     whatsappIlePaylas: "WhatsApp ile paylaş",
     ibanIEksikTedarikciler: (n: string | number) => `IBAN'ı eksik tedarikçiler (${n})`,
@@ -356,7 +359,7 @@ export const odemelerMetin = katalog("ödemeler", {
   },
   en: {
     odemeler: "Payments",
-    kiraVergiSgkMaas: "Rent, tax, SGK, salary and invoice payments; the ones that are due arrive by email in the morning.",
+    kiraVergiSgkMaas: "Rent, tax, social security (SGK), salary and invoice payments; the ones that are due arrive by email in the morning.",
     isletmeGeneli: "Whole business",
     gecikmis: "Overdue",
     gecikenYok: "None overdue",
@@ -393,7 +396,7 @@ export const odemelerMetin = katalog("ödemeler", {
     silindi: (title) => `“${title}” deleted`,
     odemeEkle: "Add payment",
     ozetVeAralikSuzgeci: "Summary and range filter",
-    odeme: "payments",
+    odeme: (n) => (bir(n) ? "payment" : "payments"),
     hatirlaticininTutariSabitGiderden: (n) => `${cogul(n, "reminder has an amount that differs", "reminders have amounts that differ")} from the fixed expense`,
     nakitPlaniHatirlaticidakiTutari: "The cash plan pays the amount on the reminder.",
     tutariGuncelleyinYaDa: "Update the amount or clear it (when it is empty, the plan follows the amount in Expenses); if the expense has ended, turn the reminder off.",
@@ -468,7 +471,7 @@ export const odemelerMetin = katalog("ödemeler", {
     kacGunOnceHaber: "How many days before to remind",
     oGunEPosta: "The email goes out that day; you are reminded again on the due date and once more when it is overdue.",
     birGunAzalt: "One day less",
-    gun: "days",
+    gun: (n) => (bir(n) ? "day" : "days"),
     birGunArtir: "One day more",
     sube: "Branch",
     subeninOdemelerIndeGorunur: "Shown in the branch’s Payments. Whole business (tax, accounting) is shown in every branch.",
@@ -507,8 +510,8 @@ export const odemelerMetin = katalog("ödemeler", {
     tumHatirlaticilar: "All reminders",
     kapali: (n) => ` · ${n} off`,
     henuzHatirlaticiYok: "No reminders yet",
-    kiraKdvSgkYa: "Add regular payments such as rent, VAT, SGK or salaries; you get an email when the date is near.",
-    hatirlatici2: "reminders",
+    kiraKdvSgkYa: "Add regular payments such as rent, VAT, social security (SGK) or salaries; you get an email when the date is near.",
+    hatirlatici2: (n) => (bir(n) ? "reminder" : "reminders"),
     hatirlaticiAra: "Search reminders",
     durum: "Status",
     etkin: "On",
@@ -533,6 +536,7 @@ export const odemelerMetin = katalog("ödemeler", {
     odemeListesi: "Payment list",
     odemeTedarikciBasinaIban: (scope, count, total) => `${scope} · ${cogul(count, "payment", "payments")} · ${total}. One text with the IBAN and amount for each supplier; send it to the person who will make the payments.`,
     odemeListesiKopyalandi: "Payment list copied",
+    kopyalanamadi: "It couldn’t be copied; press and hold the text to copy it by hand",
     listeyiKopyala: "Copy the list",
     whatsappIlePaylas: "Share on WhatsApp",
     ibanIEksikTedarikciler: (n) => `Suppliers without an IBAN (${n})`,

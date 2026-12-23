@@ -9,6 +9,11 @@ import { linkPreview, missingPastConfirm, pastMonthConfirmText, pastMonthEffects
 
 const plain = (s: string) => s.replace(/ /g, " ");
 
+test("geçmiş ay onayı İngilizce: ay adı ve tutar o dilde", () => {
+  assert.equal(plain(pastMonthText({ month: "2026-09", delta: -1200 }, "en")), "September 2026 expenses go down by 1,200.00 ₺ (past month)");
+  assert.equal(pastMonthConfirmText([{ month: "2026-08", delta: 300 }, { month: "2026-09", delta: -1200 }], "en"), "I understand that the closed figures of August 2026, September 2026 will change");
+});
+
 test("geçmiş ay: bugünün ayı onay istemez, önceki aylar ay ay toplanır", () => {
   const today = "2026-10-24";
   assert.deepEqual(pastMonthEffects([{ date: "2026-10-01", delta: -600 }], today), []);

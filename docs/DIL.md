@@ -247,6 +247,8 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 - `scripts/dil-onay-e2e.ts`: İngilizce müdür onaylar ve reddeder, beş ekranda Türkçe sözcük ve yatay taşma aranır.
 - `tests/dil-gunluk.test.ts`, `tests/yardim-dil.test.ts`: günlük ekranların kurduğu cümleler ve personelin Yardım'ı; dil
   verilmeyen çağrı eski Türkçesiyle aynı.
+- `tests/dil-gunluk-parcalar.test.ts`: çevrilmiş ekrana başka bölümden gelen parça (geçmiş ay onayı, kopyalama bildirimi)
+  o ekranın dilinde; formun alanı sunucunun reddinden iki dilde bulunur (metin, sunucunun kataloğuyla karşılaştırılır).
 - `tests/helpers/yardim-sabit.ts`: kafenin Yardım'ının sabit kaydı, sayfayı saran Türkçe dil kökünü saymaz.
 - `scripts/dil-gunluk-e2e.ts`: İngilizce personel kontrol listesini doldurur ve istek gönderir, yönetici sayaç, harcama, avans
   ve ödeme girer; günlük ekranlarda Türkçe sözcük ve yatay taşma aranır.

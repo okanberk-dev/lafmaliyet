@@ -229,6 +229,7 @@ test("Aylık harcamalar uyarısı: yazılmamış kart harcamaları neden neden; 
   assert.deepEqual(unwrittenCardExpenses([], new Set(), cats), []);
   assert.deepEqual(unwrittenCardExpenses(days, new Set(days.flatMap((d) => d.moves.map((m) => m.id))), cats), [], "hepsi yazılmış: uyarı yok");
   assert.deepEqual(out.map((x) => unwrittenCardReasonText(x.reason)), ["gün yeniden gönderilince yazılır", "kategorisiz", "kategorisi panelde yok"]);
+  assert.deepEqual(out.map((x) => unwrittenCardReasonText(x.reason, "en")), ["goes in when the day is sent again", "no category", "its category isn’t in the panel"]);
 });
 
 test("Aylık harcamalar uyarısı: sayfada yükleyiciyle, uyarı metni ve toplamlara dokunmaz", () => {

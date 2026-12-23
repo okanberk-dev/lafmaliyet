@@ -44,7 +44,7 @@ export function PaymentListShare({
   const soz = useMetin(odemelerMetin);
   const { money, num } = useBicim();
   const [open, setOpen] = useState(false);
-  const { copied, copy } = useCopied();
+  const { copied, copy } = useCopied({ hata: soz.kopyalanamadi });
   const list = useMemo(() => paymentListText(items, data, { payer: data.payer, scope: metinScope, today, money: bicim("tr").money }), [items, data, metinScope, today]);
   const empty = list.count === 0;
   const share = cn(buttonClass("secondary", "md", cn("text-ink", SHEET_BTN)), empty && "pointer-events-none opacity-45");

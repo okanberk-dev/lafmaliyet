@@ -19,7 +19,8 @@ import { listTitle, weekdaysText } from "@/lib/checklists";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { createChecklistTemplate, setChecklistTemplateActive } from "@/server/actions/checklists";
 
-import { draftOf, EMPTY_TEMPLATE, fieldOf, TemplateFields, type BranchOption, type TemplateDraft } from "./template-fields";
+import { fieldOf } from "./hata-alani";
+import { draftOf, EMPTY_TEMPLATE, TemplateFields, type BranchOption, type TemplateDraft } from "./template-fields";
 
 export interface TemplateRow {
   id: number;

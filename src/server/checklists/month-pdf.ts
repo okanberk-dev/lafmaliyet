@@ -189,7 +189,7 @@ export async function renderChecklistMonthPdf(report: MonthReport, generatedAt: 
     text(m.yanit, MARGIN + COLS.answer.x, y, 7, bold, MUTE);
     text(m.isaretleyen, MARGIN + COLS.by.x, y, 7, bold, MUTE);
     text(m.saat, MARGIN + COLS.time.x, y, 7, bold, MUTE);
-    text("Foto", MARGIN + COLS.photo.x, y, 7, bold, MUTE);
+    text(m.foto, MARGIN + COLS.photo.x, y, 7, bold, MUTE);
     y -= 4;
     page.drawLine({ start: { x: MARGIN, y }, end: { x: RIGHT, y }, thickness: 0.5, color: QUIET });
     y -= 10;
@@ -219,7 +219,7 @@ export async function renderChecklistMonthPdf(report: MonthReport, generatedAt: 
       for (const it of b.items) {
         if (it.section && it.section !== section) {
           need(14);
-          text(it.section.toLocaleUpperCase("tr-TR"), MARGIN, y, 6.8, bold, MUTE);
+          text(it.section.toLocaleUpperCase(dilYereli(dil)), MARGIN, y, 6.8, bold, MUTE);
           y -= 10;
           section = it.section;
         }

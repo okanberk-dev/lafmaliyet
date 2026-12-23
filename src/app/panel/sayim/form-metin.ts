@@ -1,5 +1,6 @@
 /** Sayım formunun metinleri: satırlar, ilerleme, toplam, ek kalemler, kayıt */
 
+import { bir } from "@/lib/dil/cogul";
 import { katalog } from "@/lib/dil/katalog";
 
 export const sayimFormMetin = katalog("sayimForm", {
@@ -89,7 +90,7 @@ export const sayimFormMetin = katalog("sayimForm", {
       kalemAra: "Kalem ara",
       sayimKalemlerindeAra: "Sayım kalemlerinde ara",
       gosterilenKalemler: "Gösterilen kalemler",
-      kalemBirimi: "kalem",
+      kalemBirimi: (() => "kalem") as (n: number | string) => string,
       tumu: "Tümü",
       kalan: "Kalan",
       sayilmayanlar: "Sayılmayanlar",
@@ -326,7 +327,7 @@ export const sayimFormMetin = katalog("sayimForm", {
       kalemAra: "Search items",
       sayimKalemlerindeAra: "Search the count items",
       gosterilenKalemler: "Items shown",
-      kalemBirimi: "items",
+      kalemBirimi: (n) => (bir(n) ? "item" : "items"),
       tumu: "All",
       kalan: "Left",
       sayilmayanlar: "Not counted yet",

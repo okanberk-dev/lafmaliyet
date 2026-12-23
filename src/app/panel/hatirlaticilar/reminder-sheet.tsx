@@ -596,7 +596,7 @@ function FormSheet({
                 aria-invalid={Boolean(beforeError) || undefined}
                 className={cn("pr-10 text-center", BIG)}
               />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">{soz.gun}</span>
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">{soz.gun(before.trim())}</span>
             </div>
             <button
               type="button"

@@ -139,7 +139,7 @@ export function AllReminders({
         ) : (
           <>
             <div className="space-y-2 px-3 pb-3 sm:px-5">
-              <FilterBar active={filterActive} onClear={clear} shown={rows.length} total={reminders.length} unit={m.hatirlatici2}>
+              <FilterBar active={filterActive} onClear={clear} shown={rows.length} total={reminders.length} unit={m.hatirlatici2(reminders.length)}>
                 <SearchField value={q} onChange={setQ} placeholder={m.hatirlaticiAra} className="w-full sm:w-64" shortcut={false} />
                 <Segmented<StatusFilter>
                   label={m.durum}

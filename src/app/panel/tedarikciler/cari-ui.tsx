@@ -3,6 +3,7 @@
 import { CalendarClock } from "lucide-react";
 import { useState } from "react";
 
+import { useDil } from "@/components/dil/dil-saglayici";
 import { PhotoPicker, PhotoStatus, PhotoThumb, usePhotoUpload } from "@/components/panel/photo-picker";
 import { PhotoViewer } from "@/components/panel/photo-viewer";
 import { Checkbox } from "@/components/ui/form";
@@ -23,17 +24,18 @@ export const amountText = (v: number | null | undefined) => (v === null || v ===
 
 /**
  * Geçmiş ay onayı (K18): işlem kapanmış bir ayın giderini değiştiriyorsa ay ay ne olacağı yazılır ve onay kutusu
- * işaretlenmeden kayıt yapılmaz. Sunucu da onaysız isteği reddeder.
+ * işaretlenmeden kayıt yapılmaz. Sunucu da onaysız isteği reddeder. Bulunduğu ekranın dilinde (Tedarikçiler Türkçe).
  */
 export function PastConfirm({ effects, checked, onChange, className }: { effects: readonly MonthEffect[]; checked: boolean; onChange: (v: boolean) => void; className?: string }) {
+  const dil = useDil();
   if (!effects.length) return null;
   return (
     <div className={cn("space-y-2 rounded-card bg-warn-soft px-3.5 py-3 text-[13px] leading-5 text-warn", className)} role="alert">
       <p className="flex items-start gap-2 font-medium">
         <CalendarClock size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-        <span>{effects.map(pastMonthText).join(" · ")}</span>
+        <span>{effects.map((e) => pastMonthText(e, dil)).join(" · ")}</span>
       </p>
-      <Checkbox checked={checked} onChange={(e) => onChange(e.target.checked)} label={<span className="text-ink">{pastMonthConfirmText(effects)}</span>} className="items-start" />
+      <Checkbox checked={checked} onChange={(e) => onChange(e.target.checked)} label={<span className="text-ink">{pastMonthConfirmText(effects, dil)}</span>} className="items-start" />
     </div>
   );
 }

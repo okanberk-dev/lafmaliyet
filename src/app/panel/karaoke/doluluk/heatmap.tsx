@@ -5,6 +5,7 @@ import { Fragment, useState, type CSSProperties } from "react";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Card, CardHeader } from "@/components/ui/card";
+import { karaokeOrtakMetin } from "@/lib/karaoke/karaoke-ortak-metin";
 import type { RoomHours } from "@/lib/karaoke/occupancy";
 import { weekdayName, weekdayShort } from "@/lib/karaoke/occupancy-text";
 import { cn } from "@/lib/utils";
@@ -45,11 +46,11 @@ const TONE: Record<0 | 1 | 2 | 3 | 4, string> = {
 };
 const SWATCH: Record<0 | 1 | 2 | 3 | 4, string> = { 0: "bg-ink/[.06]", 1: "bg-ink/20", 2: "bg-ink/40", 3: "bg-ink/65", 4: "bg-ink/90" };
 const LEGEND: [string, 0 | 1 | 2 | 3 | 4][] = [
-  ["%0", 0],
-  ["%1–24", 1],
-  ["%25–49", 2],
-  ["%50–74", 3],
-  ["%75+", 4],
+  ["0", 0],
+  ["1–24", 1],
+  ["25–49", 2],
+  ["50–74", 3],
+  ["75+", 4],
 ];
 
 /** Kapalı saat: beyaz zeminde 45° tarama (renk değil, desen) */
@@ -60,12 +61,13 @@ const DENSE_COLUMNS = 16;
 
 function Legend() {
   const m = useMetin(dolulukMetin);
+  const { yuzde } = useMetin(karaokeOrtakMetin);
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       {LEGEND.map(([text, b]) => (
         <span key={b} className="inline-flex items-center gap-1">
           <span aria-hidden="true" className={cn("size-3 rounded-[3px]", SWATCH[b])} />
-          {text}
+          {yuzde(text)}
         </span>
       ))}
       <span className="inline-flex items-center gap-1">

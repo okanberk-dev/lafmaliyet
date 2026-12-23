@@ -1,4 +1,4 @@
-import { cogul } from "@/lib/dil/cogul";
+import { bir, cogul } from "@/lib/dil/cogul";
 import { katalog } from "@/lib/dil/katalog";
 
 /** Maaşlar, personel belgeleri ve avanslar */
@@ -79,7 +79,7 @@ export const personelMetin = katalog("personel", {
     buAyKisi: (n: number) => `Bu ay · ${n} kişi`,
     baslayacak: (n: number) => `· Başlayacak · ${n}`,
     ayrilan: (n: number) => `· Ayrılan · ${n}`,
-    kisi: "kişi",
+    kisi: (() => "kişi") as (n: number | string) => string,
     personelAra: "Personel ara",
     personelYok: "Personel yok",
     personelEkleyipNetMaasi: "Personel ekleyip net maaşı yazın; brüt ve işveren maliyeti otomatik hesaplanır, Sabit giderler ve Gelir-gider tablosuna geçer.",
@@ -286,7 +286,7 @@ export const personelMetin = katalog("personel", {
     buAyKisi: (n) => `This month · ${cogul(n, "person", "people")}`,
     baslayacak: (n) => `· Starting · ${n}`,
     ayrilan: (n) => `· Left · ${n}`,
-    kisi: "people",
+    kisi: (n) => (bir(n) ? "person" : "people"),
     personelAra: "Search staff",
     personelYok: "No staff",
     personelEkleyipNetMaasi: "Add staff and enter their net pay; gross pay and employer cost are worked out automatically and go into Fixed expenses and the Income & expenses table.",

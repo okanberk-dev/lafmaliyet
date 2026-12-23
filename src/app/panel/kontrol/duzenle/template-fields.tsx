@@ -143,14 +143,4 @@ export function TemplateFields({
   );
 }
 
-/** Sunucunun hata metninden alan (pencerede ilgili alanın altında görünsün) */
-export function fieldOf(error: string): keyof TemplateDraft | null {
-  if (/^Liste adı|adda bir liste/.test(error)) return "name";
-  if (/Son saat|Aralık en az/.test(error)) return "dueAt";
-  if (/Saati 08:00/.test(error)) return "opensAt";
-  if (/En az bir gün/.test(error)) return "weekdays";
-  if (/Şube/.test(error)) return "branchId";
-  return null;
-}
-
 export const draftOf = (d: TemplateDraft) => ({ ...d, name: d.name.trim(), description: d.description.trim() || null, branchId: d.branchId || null });

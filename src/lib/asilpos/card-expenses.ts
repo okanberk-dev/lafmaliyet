@@ -260,13 +260,14 @@ export function unwrittenCardExpenses(
 }
 
 /** Uyarı satırının neden metni */
-export function unwrittenCardReasonText(reason: UnwrittenCardReason): string {
+export function unwrittenCardReasonText(reason: UnwrittenCardReason, dil: Dil = "tr"): string {
+  const m = asilposKasaMetin(dil).kartHarcamasi;
   switch (reason) {
     case "kategorisiz":
-      return "kategorisiz";
+      return m.kategorisiz;
     case "kategori-yok":
-      return "kategorisi panelde yok";
+      return m.kategorisiPaneldeYok;
     case "yazilmadi":
-      return "gün yeniden gönderilince yazılır";
+      return m.gunYenidenGonderilince;
   }
 }

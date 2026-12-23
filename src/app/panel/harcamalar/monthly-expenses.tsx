@@ -425,7 +425,7 @@ export function MonthlyExpenses({
                   <span className="text-ink">{x.description || soz.aciklamasiz}</span>
                   <span className="ml-1.5 text-xs text-ink-mute">
                     {tarih(x.date)}
-                    {x.branchName ? ` · ${x.branchName}` : ""} · {unwrittenCardReasonText(x.reason)}
+                    {x.branchName ? ` · ${x.branchName}` : ""} · {unwrittenCardReasonText(x.reason, dil)}
                   </span>
                 </span>
                 <span className="flex items-baseline gap-3">

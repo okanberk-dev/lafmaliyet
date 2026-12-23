@@ -426,7 +426,7 @@ function RemindersView({
               <span>
                 <span className="flex items-baseline gap-1.5">
                   <span className={cn("text-2xl leading-7 font-semibold tracking-tight tabular", on ? "text-on-solid" : alert ? "text-bad" : "text-ink")}>{num(s.count)}</span>
-                  <span className={cn("text-[13px]", on ? "text-on-solid/70" : "text-ink-mute")}>{soz.odeme}</span>
+                  <span className={cn("text-[13px]", on ? "text-on-solid/70" : "text-ink-mute")}>{soz.odeme(s.count)}</span>
                 </span>
                 <span className={cn("mt-0.5 block text-[13px] leading-5 tabular", on ? "text-on-solid/80" : alert ? "font-medium text-bad" : "text-ink-mute")}>
                   {s.count ? money(s.total) : t.empty}

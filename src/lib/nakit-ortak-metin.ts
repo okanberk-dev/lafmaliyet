@@ -121,7 +121,7 @@ export const nakitOrtakMetin = katalog("nakit planı ortak", {
   en: {
     hafta: (i) => (i === 0 ? "This week" : i === 1 ? "Next week" : `Week ${i + 1}`),
     tahmini: "estimated",
-    firmaVergiNotu: "Tax and SGK payments are for the whole company: see them under All",
+    firmaVergiNotu: "Tax and social security (SGK) payments are for the whole company: see them under All",
     stopajli: (ad, brut, oran, odenen) => `${ad} ${brut} gross · ${oran}% withholding tax taken off the payment · paid ${odenen}`,
     cariTuru: { fatura: "waiting for the invoice", devir: "old debt", alim: "purchase without an invoice" },
     giderBitti: (ay, tutar) => `The fixed expense ended in ${ay}; the plan counts the ${tutar} on the reminder. If the payment has ended, turn it off in Payments`,
@@ -133,7 +133,7 @@ export const nakitOrtakMetin = katalog("nakit planı ortak", {
     sabitYayildi: (kdv, kalemler, stopaj) => `Spread over the month${kdv ? " (incl. the VAT on the invoice)" : ""}: ${kalemler}${stopaj ? `; ${stopaj}` : ""}`,
     harcamaYayildi: (kalemler) => `Entered every month, spread over the month: ${kalemler}`,
     maaslar: "Salaries",
-    sgkPrimi: "SGK premium",
+    sgkPrimi: "SGK social security premium",
     sabitGiderler: "Fixed expenses",
     aylikHarcamalar: "Monthly spending",
     malAlimiYeni: "Goods (new invoices)",
@@ -146,7 +146,7 @@ export const nakitOrtakMetin = katalog("nakit planı ortak", {
     tutarliHatirlatici: "Has a reminder with an amount in Payments",
     maasGununde: "On the day of the salary reminder",
     ayinBirinde: "on the 1st of every month",
-    sgkPrimleri: "SGK premiums",
+    sgkPrimleri: "SGK social security premiums",
     sgkGununde: "On the day of the SGK reminder",
     ayinSonGunu: "last day of the following month",
     malFaturalarindan: (gun) => `from the goods invoices of the last ${cogul(gun, "day", "days")}, on the supplier’s due date`,
@@ -184,7 +184,7 @@ export const nakitOrtakMetin = katalog("nakit planı ortak", {
     maasHatirlatici: "The amount you wrote on the salary reminder, on its day; no separate estimate was made.",
     maasMetni: (kisi, tutar, gun) =>
       `Net salary and extra payments of ${kisi === 1 ? "1 person" : `${kisi} people`} (${tutar} a month), ${gun.charAt(0).toLowerCase()}${gun.slice(1)}. If you add a salary reminder with an amount to Payments, its day and amount are used.`,
-    sgk: "SGK",
+    sgk: "Social security (SGK)",
     sgkKapali: "SGK premiums aren’t in the estimate (turn them on under Included in the estimate).",
     sgkHatirlatici: "The amount you wrote on the SGK reminder, on its day; no separate estimate was made.",
     sgkMetni: (tutar, gun, dayanak) => `Employee and employer SGK and unemployment shares (${tutar} a month), ${gun.charAt(0).toLowerCase()}${gun.slice(1)}. ${dayanak}`,
@@ -206,7 +206,7 @@ export const nakitOrtakMetin = katalog("nakit planı ortak", {
         dusen.length ? ` ${dusen.map((r) => `The estimate for ${r.ad} was lowered by the ${r.tutar} whose invoice is awaited`).join("; ")}.` : ""
       }`,
     malYok: "The goods estimate needs at least 2 weeks of invoices.",
-    vergiVeSgk: "Tax and SGK",
+    vergiVeSgk: "Tax and social security (SGK)",
     ciftSayim: "Counted twice",
     ciftMetni: (cari) =>
       `If the same payment is both a reminder and an invoice, it is counted twice (as in Payments). Turn off a fixed expense whose invoice arrives separately under “Included in the estimate”.${

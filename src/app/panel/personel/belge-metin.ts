@@ -110,7 +110,7 @@ export const belgeMetin = katalog("personel belgeleri ve avans", {
   },
   en: {
     personelBelgeleri: "Staff documents",
-    hijyenEgitimiSaglikRaporu: "Hygiene training, health report and SGK documents; you’re reminded 30 days before they expire.",
+    hijyenEgitimiSaglikRaporu: "Hygiene training, health report and social security (SGK) documents; you’re reminded 30 days before they expire.",
     hijyenEgitimiSaglikRaporuVe: "Hygiene training, health report and other documents; you’re reminded 30 days before they expire.",
     belgeyiTuruDuzenlenmeVe: "Enter the document with its type, issue date and expiry date; you can attach a PDF or photo (up to 4 MB, only admins can open it). You’re reminded in the bell and the morning email 30 days before expiry and when it expires; there’s no reminder for a renewed document or someone who has left.",
     yenilendi: "Renewed",

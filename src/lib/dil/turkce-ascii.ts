@@ -67,17 +67,17 @@ eskiye et etiket etiketi etiketiyle etiketle etkilenmez etkiliyor etkiliyorsa et
 etkisini etkisizdir etme etmedi etmek etmemek etmez etti ettir ev evdeki evet eyl eylemler eylemleri ezmez fark
 farklar farkta fatura faturada faturadaki faturadan faturalar faturalara faturalarda faturalardaki faturalardan
 faturalarla faturaya faturayla fazla fazlaysa feneri fi firma firmaya fiyat fiyata fiyatla fiyatlar fiyatlara
-fiyatlarla fiziksel forma formda formdaki formun formunda formuyla fotokopisi galeriden garson garsona gece
-geceler gecenin gecesi gecikebilir geciken gecikenler gecikince gecikti gel geldi geldiniz geldiyse gelebilir
-gelecek gelecekse gelecekte gelen gelene geleni gelenler gelenleri gelince gelir gelirdi gelire geliri gelirse
-geliyor geliyorsa gelmeden gelmedi gelmediyse gelmesi gelmeye gelmeyen gelmeyenler gelmez gelmezse gelmiyor
-gelse gelsin genel genelde geneli genelidir genelinde geneline genelinin genellikle gerek gereken gerekenden
-gerekenler gerekir gerekirse gerekiyor gerekiyordu gerekiyorsa gerekli gerekmez gerektiren gerektirir
-gerektirmeyen geri geriye getiren getirildi getirilecek getirilen getirip getirir getirmedi gezin gibi gidecek
-gidemedi gidemeyecek gidemez giden gidenden gidenler gider giderde giderdeki giderden gidere gideri giderin
-giderinde giderine giderle giderler giderlerde giderlerdeki giderlerden giderlere giderleri giderlerin
-giderlerini giderlerle giderse gidince gidiyor gir girdi girdiklerini girdikten girdirin girdiyse girebilir
-girebilirsiniz girecek giremez giren girenler girer girerse girerseniz girersiniz girildi girildiyse
+fiyatlarla fiziksel forma formda formdaki formun formunda formuyla foto fotokopisi galeriden garson garsona
+gece geceler gecenin gecesi gecikebilir geciken gecikenler gecikince gecikti gel geldi geldiniz geldiyse
+gelebilir gelecek gelecekse gelecekte gelen gelene geleni gelenler gelenleri gelince gelir gelirdi gelire
+geliri gelirse geliyor geliyorsa gelmeden gelmedi gelmediyse gelmesi gelmeye gelmeyen gelmeyenler gelmez
+gelmezse gelmiyor gelse gelsin genel genelde geneli genelidir genelinde geneline genelinin genellikle gerek
+gereken gerekenden gerekenler gerekir gerekirse gerekiyor gerekiyordu gerekiyorsa gerekli gerekmez gerektiren
+gerektirir gerektirmeyen geri geriye getiren getirildi getirilecek getirilen getirip getirir getirmedi gezin
+gibi gidecek gidemedi gidemeyecek gidemez giden gidenden gidenler gider giderde giderdeki giderden gidere
+gideri giderin giderinde giderine giderle giderler giderlerde giderlerdeki giderlerden giderlere giderleri
+giderlerin giderlerini giderlerle giderse gidince gidiyor gir girdi girdiklerini girdikten girdirin girdiyse
+girebilir girebilirsiniz girecek giremez giren girenler girer girerse girerseniz girersiniz girildi girildiyse
 girilebilir girilecek girilecekler girilemez girilen girilene girilenler girilenlerin girilince girilir
 girilirse giriliyor giriliyorsa girilmeden girilmedi girilmeyen girilmez girilmezse girilsin girin girince
 girintili girip giriyor girme girmedi girmek girmesi girmeyecekse girmeyen girmeyenler girmeyi girmeyin girmez

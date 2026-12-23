@@ -606,7 +606,7 @@ export function StaffEditor({
 
         {showSearch ? (
           <div className="px-5 pb-3">
-            <FilterBar active={q.trim() !== ""} onClear={() => setQ("")} shown={visible.length} total={live.length} unit={soz.kisi}>
+            <FilterBar active={q.trim() !== ""} onClear={() => setQ("")} shown={visible.length} total={live.length} unit={soz.kisi(live.length)}>
               <SearchField value={q} onChange={setQ} placeholder={soz.personelAra} className="w-full sm:w-56" />
             </FilterBar>
           </div>
