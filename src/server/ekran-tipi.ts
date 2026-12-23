@@ -24,9 +24,11 @@ import { UserError } from "./user-error";
  * eylemleri reddedilir. İki boyut birlikte kapalıysa tipin metni gelir.
  */
 
-// Eylem retlerinin İngilizcesi (docs/DIL.md › Hata iletileri): ret Türkçe metniyle dolaşır, kişinin dilindeki sözü defterden
-for (const e of TIPLI_EKRANLAR) hataKaydet({ tr: tipKapaliMetni(e, "tr").baslik, en: tipKapaliMetni(e, "en").baslik });
-for (const href of Object.keys(EKRAN_PARA_SINIFI)) hataKaydet({ tr: paraKapaliHatasiMetni(href), en: ekranParaMetin.en.eylem("") });
+// Kasa ve Sayım eylemlerinin reddi (docs/DIL.md › Hata iletileri): ret Türkçe metniyle dolaşır, kişinin dilindeki sözü
+// defterden. Yalnız çevrilmiş ekranlar: öteki ekranın reddini kendi dalgası kaydeder (bir Türkçenin tek İngilizcesi olur)
+const CEVRILMIS_EKRAN = /^\/panel\/(kasa|sayim)(\/|$)/;
+for (const e of TIPLI_EKRANLAR) if (CEVRILMIS_EKRAN.test(e.href)) hataKaydet({ tr: tipKapaliMetni(e, "tr").baslik, en: tipKapaliMetni(e, "en").baslik });
+for (const href of Object.keys(EKRAN_PARA_SINIFI)) if (CEVRILMIS_EKRAN.test(href)) hataKaydet({ tr: paraKapaliHatasiMetni(href), en: ekranParaMetin.en.eylem("") });
 
 /**
  * Kapsamın ekran koşulu (tip ve para birimi), isteğin kişisiyle: şubelerle sınırlı yöneticinin "Tümü"sünde ve online kanalında

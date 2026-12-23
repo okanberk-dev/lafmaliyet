@@ -443,10 +443,14 @@ test("şubede kapalı ekran: kartın ve eylem reddinin Türkçesi aynı, İngili
   ]);
   assert.equal(paraKapaliHatasiMetni("/panel/sayim"), "Stok sayımı bu şubenin para biriminde henüz kullanılamıyor");
   assert.deepEqual(turkceKalanlar([ekranParaMetin.en.paraKapali, paraKapaliNedeni("/panel/sayim", "en"), paraKapaliNedeni("/panel/faturalar", "en")].join(" "), TURKCE_ASCII), []);
-  // Retler sunucudaki kapı yüklenince kaydedilir (src/server/ekran-tipi.ts); aynı Türkçenin iki İngilizcesi burada hata verir
+  // Kasa ve Sayım'ın retleri sunucudaki kapı yüklenince kaydedilir (src/server/ekran-tipi.ts)
   const sunucu = createRequire(import.meta.url).resolve("server-only");
   require.cache[sunucu] = { id: sunucu, filename: sunucu, loaded: true, exports: {} } as unknown as NodeJS.Module;
   await import("../src/server/ekran-tipi");
-  for (const href of Object.keys(EKRAN_PARA_SINIFI)) assert.equal(cozHata(paraKapaliHatasiMetni(href), "en"), "This cannot be used in this branch’s currency yet", href);
-  for (const e of TIPLI_EKRANLAR) assert.equal(cozHata(tipKapaliMetni(e, "tr").baslik, "en"), tipKapaliMetni(e, "en").baslik, e.href);
+  const bizim = (href: string) => /^\/panel\/(kasa|sayim)(\/|$)/.test(href);
+  const para = Object.keys(EKRAN_PARA_SINIFI).filter(bizim);
+  const tip = TIPLI_EKRANLAR.filter((e) => bizim(e.href));
+  assert.ok(para.length >= 8 && tip.length >= 1);
+  for (const href of para) assert.equal(cozHata(paraKapaliHatasiMetni(href), "en"), "This cannot be used in this branch’s currency yet", href);
+  for (const e of tip) assert.equal(cozHata(tipKapaliMetni(e, "tr").baslik, "en"), tipKapaliMetni(e, "en").baslik, e.href);
 });
