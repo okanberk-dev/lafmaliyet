@@ -35,7 +35,6 @@ export async function MagazaSatislari({
   aylar,
   month,
   gecisGunu,
-  konsolYolu,
   satirlar,
   toplam,
   komisyon,
@@ -47,8 +46,6 @@ export async function MagazaSatislari({
   aylar: string[];
   month: string;
   gecisGunu: string | null;
-  /** Geçiş gününün girildiği yer (şubenin konsol sayfası): yalnız asıl yöneticide; öbür kişi kimden isteyeceğini okur */
-  konsolYolu: string | null;
   satirlar: readonly SalesLine[];
   toplam: { qty: number; revenue: number };
   komisyon: YabanciKartKomisyonu | null;
@@ -76,10 +73,10 @@ export async function MagazaSatislari({
       <EmptyState
         icon={<CalendarClock />}
         title={m.gecisYok}
-        description={m.gecisYokAciklama(konsolYolu !== null)}
+        description={m.gecisYokAciklama}
         action={
-          // Öbür yöneticide Ayarlar: bu para biriminde kapalı, üstünde kimden isteneceği yazar (ayarlar/gecis-gunu-yolu.tsx)
-          <ButtonLink href={konsolYolu ?? "/panel/ayarlar#asilpos"} variant="secondary">
+          // Ayarlar bu para biriminde kapalı; kapalı ekranın üstünde yol yazar (ayarlar/gecis-gunu-yolu.tsx)
+          <ButtonLink href="/panel/ayarlar#asilpos" variant="secondary">
             {m.gecisGir}
           </ButtonLink>
         }

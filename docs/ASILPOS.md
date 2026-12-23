@@ -1620,8 +1620,8 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
 - Konsolun Genel durum'unda "… şubesinin geçiş günü girilmedi" satırı durur ve şubenin konsol sayfasına götürür. Gelen son gün
   deneme değilse satır kırmızıdır (`sube-gecis-yok`, `src/lib/konsol-durum.ts`). Kafede bu satır yoktur.
 - Ana para biriminde olmayan şubede Ayarlar kapalıdır: günü asıl yönetici konsolda girer. Şube sayfasındaki düğme onu oraya
-  götürür, mağazanın Satışlar'ındaki de. Öbür yönetici Satışlar'da günü asıl yöneticiden isteyeceğini okur; onun düğmesi
-  Ayarlar'a iner, kapalı ekranın üstünde aynı cümle yazar (`src/app/panel/ayarlar/gecis-gunu-yolu.tsx`).
+  götürür. Mağazanın Satışlar'ındaki düğme Ayarlar'a iner; kapalı ekranın üstünde asıl yönetici konsolun düğmesini, öbür
+  yönetici kime soracağını görür (`src/app/panel/ayarlar/gecis-gunu-yolu.tsx`). Satışlar her yöneticide aynıdır.
 - Mağaza müdürü nedeni Kasa raporu'nda okur ([KASA-RAPORU.md](KASA-RAPORU.md) › Geçiş günü girilmemiş mağaza).
 - "Tümü"nün geçiş günü yalnız ana para birimindeki kasalardan okunur: yabancı para birimli şubenin günü kafelerin ay ekranını
   oynatmaz (`src/server/data/dataset.ts`).

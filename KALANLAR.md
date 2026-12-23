@@ -75,9 +75,6 @@ onaylanmaz, yurt dışı şubesinin kasa raporunda yazarkasa yok ve M-Pesa ayrı
    Atlanıp atlanmayacağı sahibin kararı.
 2. Kasa menü kalemindeki `azEsigi`'ni okuyup kendi az kalan listesinde kullanmalı (kasa reposunun dilimi).
 3. Kasanın müşterisi tek adımda değişim: bugün iade ve yeni satış iki ayrı kayıttır.
-4. Var olan testlerin sabitlediği üç yer bu dilimde değişmedi, değişmesi sahibin kararı: "Tümü"nün "Toplamda yok" satırı Kaçak
-   raporu'nda yok (öbür raporlarda var); mağazanın Excel dosyasının içi mağazanın markasını taşır, indirilen dosyanın adı
-   indiren hesabınkini; geçiş günü girilmemiş mağazanın Satışlar'ında asıl olmayan yöneticinin düğmesi Ayarlar'a iner.
 
 **Birleşti (23 Aralık): `dil-magaza` (#614, 0.143.0, göç yok).** Mağaza ekranları ve bütün retleri iki dilde; mağazaya ya da yurt dışı şubesine
 bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`docs/DIL.md` › Panelin adı). Kafelerde değişiklik

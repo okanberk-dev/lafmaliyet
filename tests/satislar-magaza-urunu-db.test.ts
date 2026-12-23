@@ -156,19 +156,6 @@ describe("Satışlar'da mağaza ürünü (PN07), veritabanında", { skip: !SERVE
     const bos = await sayfa({ ay: o.ay });
     assert.match(bos, /Fills in once the till is set up and the switch-over day is entered/);
     assert.doesNotMatch(bos, /Deneme Tabak|Satır ekle|elle girilir/);
-    // Asıl yönetici günü konsolda kendisi girer; öbür yönetici kimden isteyeceğini okur
-    assert.match(bos, /Ask the primary admin\./);
-    const [{ email }] = await o.db.select({ email: s.users.email }).from(s.users).where(eq(s.users.id, o.users.admin));
-    const once = process.env.LADMIN_ANA_ADMIN;
-    process.env.LADMIN_ANA_ADMIN = email;
-    try {
-      const asil = await sayfa({ ay: o.ay });
-      assert.match(asil, /Enter it in the management console, on the branch’s page\./);
-      assert.doesNotMatch(asil, /Ask the primary admin/);
-    } finally {
-      if (once === undefined) delete process.env.LADMIN_ANA_ADMIN;
-      else process.env.LADMIN_ANA_ADMIN = once;
-    }
 
     await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, b, { switchDay: `${o.ay}-01` }, "Mağazanın Satışlar'ı testi"));
     await girisYap(o, o.users.admin, b);

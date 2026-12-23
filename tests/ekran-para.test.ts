@@ -767,7 +767,7 @@ test("düğmeler: mağazanın sayfalarındaki hiçbir bağlantı şubenin para b
     }
   }
   assert.ok(sayi > 40, `tarama çalışıyor (${sayi} bağlantı)`);
-  // Tek istisna "Geçiş gününü gir"in asıl olmayan yöneticideki hâli: kapalı Ayarlar'ın üstünde kimden isteneceği yazar (ayarlar/gecis-gunu-yolu.tsx)
+  // Tek istisna "Geçiş gününü gir": kapalı Ayarlar'ın üstünde o şubenin yolu yazar (ayarlar/gecis-gunu-yolu.tsx)
   assert.deepEqual(kapali, ["src/app/panel/satislar/magaza-satislari.tsx: /panel/ayarlar"]);
 });
 
