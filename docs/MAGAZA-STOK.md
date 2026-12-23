@@ -1122,6 +1122,13 @@ Türkçe olmayan mağazada eşanlamlılarıyla), barkodda tam ya da aynı barkod
 bilinmeyen ürün kimliğiyle (`#123`) bulunur. Sıra: ada göre (şubenin dili), bilinmeyen ürünler sonda. Telefonda (320 px) satırlar
 kart, sayaçlar iki sütun; 768 px ve üstünde dört sütun. Metinler iki dilde (`src/lib/perakende/stok-ozeti-metin.ts`).
 
+### Az kalan eşiği
+
+Her ürünün kendi eşiği olabilir (`perakende_urunler.az_esigi`): boşsa mağazanın varsayılanı (3) geçer, 0 ise ürün hiç az kalan
+sayılmaz, 1 … 9999 ise miktarı sıfırdan büyük ve eşikten küçük ya da eşitken az kalandır. Eşiği ürünü düzenleyebilen verir:
+ürün formunda, listede toplu ya da içe aktarma dosyasının sütunuyla. Kasaya gitmez; yalnız eşik değişince kasanın ürün listesi
+ve menü işareti değişmez.
+
 ### Listeyi indir
 
 Başlıkta **Listeyi indir** / **Download list** (`src/components/magaza/stok-ozeti-indir.tsx`; 44 px düğme). Özet varken ve
