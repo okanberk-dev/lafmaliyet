@@ -43,12 +43,12 @@ async function Icerik({ tur }: { tur: FisTuru }) {
   if (!k.acik)
     return (
       <>
-        <PageHeader title={tm.yeni} path={yol} role={k.me.role} />
+        <PageHeader title={tm.yeni} path={yol} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} tur={tur} />
       </>
     );
   const [kasa, depolar] = await Promise.all([kasaStokDestegi(k.sube.id), depoSecenekleri(stokKisisiOf(k.me), k.sube.id)]);
-  const baslik = <PageHeader title={tm.yeni} path={yol} role={k.me.role} description={k.sube.name} />;
+  const baslik = <PageHeader title={tm.yeni} path={yol} role={k.me.role} dil={k.dil} description={k.sube.name} />;
   if (tur === "transfer" && (!depoSeviyede(kasa.seviye) || !depolar.length)) {
     const kasaEski = !depoSeviyede(kasa.seviye);
     const fm = fisMetinleri(k.dil);

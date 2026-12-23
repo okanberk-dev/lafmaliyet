@@ -52,7 +52,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
     const metin = k.neden === "tumu" ? m.tumuSecili : k.neden === "kafe" ? m.kafeSubesi : k.neden === "subesiz" ? m.subesiz : m.stokKapali;
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} dil={k.dil} />
         <EmptyState icon={<Boxes size={22} aria-hidden="true" />} title={m.baslik} description={metin} />
       </>
     );
@@ -72,7 +72,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   if (!veri)
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} dil={k.dil} />
         <EmptyState icon={<Boxes size={22} aria-hidden="true" />} title={m.baslik} description={hata ?? m.acilamadi} />
       </>
     );
@@ -84,6 +84,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
           title={m.baslik}
           path={MAGAZA_STOK_YOLU}
           role={k.me.role}
+          dil={k.dil}
           description={m.aciklama(k.sube.name)}
           actions={veri.ozet && veri.toplam > 0 ? <StokOzetiIndir key={`${suzgec}|${q}|${deneme}|${veri.yer}`} subeId={k.sube.id} dil={k.dil} suzgec={suzgec} q={q} deneme={deneme} yer={yerSorgusu(veri.yer)} /> : undefined}
         />

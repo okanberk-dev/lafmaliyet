@@ -409,7 +409,9 @@ export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
   if (/okutulmuş ürün yok/.test(m)) return { kod: "okutma_yok" };
   const kesirli = /adetle sayılmayan ürün var \((.*)\)/.exec(m);
   if (kesirli) return { kod: "kesirli", ad: kesirli[1] };
+  // dil-sabit: Türkçe cümle koda çevrilir (turkceHata)
   if (/kasaya tek parça gidemeyecek/.test(m)) return m.startsWith("Sıfırla") ? { kod: "sifirla_olmaz" } : { kod: "kasaya_sigmaz" };
+  // dil-sabit: Türkçe cümle koda çevrilir (turkceHata)
   if (m.startsWith("Sıfırla seçilemez")) return { kod: "sifirla_olmaz" };
   if (/(ürünü|satırı) aşıyor/.test(m)) return { kod: "cok_satir" };
   if (/Sayılmayan ürünler için seçim yapın/.test(m)) return { kod: "karar_yok" };

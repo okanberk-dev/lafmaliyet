@@ -29,6 +29,7 @@ export const BICIM_ADI: Readonly<Record<BarkodBicimi, string>> = {
   upc_a: "UPC-A",
   upc_e: "UPC-E",
   code_128: "Code 128",
+  // dil-sabit: biçimin kendi adı; ekrana çıkmaz
   diger: "Code 128 / diğer",
 };
 

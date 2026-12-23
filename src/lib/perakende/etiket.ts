@@ -122,6 +122,7 @@ export type KullanilanSiralar = Readonly<Record<string, number>>;
 
 /** Sağlama hanesi eklenmiş 13 hane */
 export function ean13Yap(oniki: string): string {
+  // dil-sabit: iç denetim; ekrana çıkmaz
   if (!/^\d{12}$/.test(oniki)) throw new Error("EAN-13 gövdesi 12 hane olmalı");
   return `${oniki}${gs1SaglamaHanesi(oniki)}`;
 }

@@ -46,6 +46,8 @@ export interface OnayMetinleri {
   vazgec: string;
   kapat: string;
   yenidenYukle: string;
+  /** Bağlantı kopunca ya da nedeni bilinmeyen hatada */
+  baglantiHatasi: string;
   saymayaDevam: string;
   saymayaDevamBaslik: string;
   saymayaDevamAciklama: string;
@@ -170,6 +172,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     vazgec: "Vazgeç",
     kapat: "Kapat",
     yenidenYukle: "Yeniden yükle",
+    baglantiHatasi: "Tamamlanamadı. Bağlantıyı denetleyip yeniden deneyin.",
     saymayaDevam: "Saymaya devam",
     saymayaDevamBaslik: "Sayım yeniden açılsın mı?",
     saymayaDevamAciklama: "Kasanın farkı silinir, telefonlar yeniden okutabilir. Sayım bitince fark yeniden hesaplanır.",
@@ -359,6 +362,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     vazgec: "Not now",
     kapat: "Close",
     yenidenYukle: "Reload",
+    baglantiHatasi: "Couldn't finish. Check the connection and try again.",
     saymayaDevam: "Reopen count",
     saymayaDevamBaslik: "Reopen this count?",
     saymayaDevamAciklama: "The till's difference is cleared and phones can scan again. The difference is worked out again when the count is finished.",

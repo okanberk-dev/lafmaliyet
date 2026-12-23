@@ -61,7 +61,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   if (!k.acik)
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} />
       </>
     );
@@ -91,6 +91,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         title={m.belgeAdi(belge.id)}
         path={MAGAZA_SAYIM_YOLU}
         role={k.me.role}
+        dil={k.dil}
         description={alt}
         meta={
           <>

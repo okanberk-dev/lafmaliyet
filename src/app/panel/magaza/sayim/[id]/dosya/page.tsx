@@ -50,7 +50,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   if (!k.acik)
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} />
       </>
     );
@@ -74,7 +74,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   const baslik = (
     <>
       <Geri href={sayimYolu} metin={m.sayimaDon} />
-      <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={[sm.belgeAdi(belge.id), belge.acilis ? sm.acilis : null, sm.durum[belge.durum]].filter(Boolean).join(" · ")} />
+      <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={[sm.belgeAdi(belge.id), belge.acilis ? sm.acilis : null, sm.durum[belge.durum]].filter(Boolean).join(" · ")} />
     </>
   );
   if (!belge.acilis)

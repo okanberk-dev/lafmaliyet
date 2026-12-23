@@ -74,6 +74,7 @@ export interface UrunMetinleri {
   yeniFiyat: string;
   yuzde: string;
   yuzdeIpucu: string;
+  yuzdeYok: string;
   indirimYuzdesi: string;
   indirimIpucu: string;
   indirimKaldirIpucu: string;
@@ -88,6 +89,7 @@ export interface UrunMetinleri {
   uygula: (n: number) => string;
   uygulaniyor: string;
   vazgec: string;
+  yenidenYukle: string;
   kapat: string;
   onizlemeOzeti: (degisecek: number, toplam: number) => string;
   /** Aranan sözcük adında yalnız başka bir sözcüğün içinde geçen ürünler (önizlemede başta) */
@@ -109,6 +111,7 @@ export interface UrunMetinleri {
   nitelikler: string;
   nitelikIpucu: string;
   nitelikAdi: string;
+  nitelikOrnegi: string;
   nitelikDegeri: string;
   nitelikEkle: string;
   nitelikKaldir: (n: number) => string;
@@ -302,6 +305,7 @@ const TR: UrunMetinleri = {
   yeniFiyat: "Yeni fiyat",
   yuzde: "Yüzde",
   yuzdeIpucu: "Artış için 10, azalış için -10 yazın",
+  yuzdeYok: "Yüzdeyi yazın",
   indirimYuzdesi: "İndirim yüzdesi",
   indirimIpucu: "Liste fiyatı korunur, satış fiyatı liste fiyatının bu yüzde eksiği olur; liste fiyatı yoksa bugünkü fiyat liste fiyatı olur",
   indirimKaldirIpucu: "Satış fiyatı liste fiyatına döner, liste fiyatı boşalır",
@@ -315,6 +319,7 @@ const TR: UrunMetinleri = {
   uygula: (n) => `${n.toLocaleString("tr-TR")} ürüne uygula`,
   uygulaniyor: "Uygulanıyor",
   vazgec: "Vazgeç",
+  yenidenYukle: "Yeniden yükle",
   kapat: "Kapat",
   onizlemeOzeti: (d, t) => `${t.toLocaleString("tr-TR")} üründen ${d.toLocaleString("tr-TR")} ürün değişecek`,
   sozcukIci: (n) => `${n.toLocaleString("tr-TR")} üründe aradığınız yalnız başka bir sözcüğün içinde geçiyor. Listenin başındalar: uygulamadan önce bakın`,
@@ -342,6 +347,7 @@ const TR: UrunMetinleri = {
   nitelikler: "Nitelikler",
   nitelikIpucu: "Renk, ebat gibi; en çok 8",
   nitelikAdi: "Nitelik",
+  nitelikOrnegi: "Renk",
   nitelikDegeri: "Değer",
   nitelikEkle: "Nitelik ekle",
   nitelikKaldir: (n) => `${n}. niteliği kaldır`,
@@ -524,6 +530,7 @@ const EN: UrunMetinleri = {
   yeniFiyat: "New price",
   yuzde: "Percentage",
   yuzdeIpucu: "Type 10 to raise, -10 to lower",
+  yuzdeYok: "Enter a percentage",
   indirimYuzdesi: "Discount percentage",
   indirimIpucu: "The list price stays; the sale price becomes the list price less this percentage. Without a list price, today's price becomes the list price",
   indirimKaldirIpucu: "The sale price goes back to the list price and the list price is cleared",
@@ -537,6 +544,7 @@ const EN: UrunMetinleri = {
   uygula: (n) => `Apply to ${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"}`,
   uygulaniyor: "Applying",
   vazgec: "Cancel",
+  yenidenYukle: "Reload",
   kapat: "Close",
   onizlemeOzeti: (d, t) => `${d.toLocaleString("en-GB")} of ${t.toLocaleString("en-GB")} ${t === 1 ? "product" : "products"} will change`,
   sozcukIci: (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "product matches" : "products match"} only inside a longer word. They are listed first: check them before you apply`,
@@ -564,6 +572,7 @@ const EN: UrunMetinleri = {
   nitelikler: "Attributes",
   nitelikIpucu: "Such as colour and size; at most 8",
   nitelikAdi: "Attribute",
+  nitelikOrnegi: "Colour",
   nitelikDegeri: "Value",
   nitelikEkle: "Add attribute",
   nitelikKaldir: (n) => `Remove attribute ${n}`,

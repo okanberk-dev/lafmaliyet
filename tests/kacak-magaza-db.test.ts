@@ -50,6 +50,8 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
 
   before(async () => {
     o = await kur(SERVER_URL!, DB_NAME, "verili");
+    // Rapor mağaza ekranlarının dilinde (kişinin seçimi, yoksa şubeninki); aşağıdaki testler Türkçe seçmiş yöneticiyle
+    await o.db.update(s.users).set({ locale: "tr" }).where(eq(s.users.id, o.users.admin));
     await o.db.update(s.branches).set({ features: ["stok"] }).where(eq(s.branches.id, KENYA.id));
     const urun = async (ad: string, sku: string, alisMaliyeti: number | null) => {
       const [x] = await o.db.insert(s.perakendeUrunler).values({ branchId: KENYA.id, ad, sku, fiyat: 500_000, alisMaliyeti }).returning({ id: s.perakendeUrunler.id });
@@ -168,6 +170,33 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
     assert.ok(html.includes('href="/panel/raporlar/kayip"'), "Kayıp önleme sekmesi");
     assert.ok(html.includes('href="/panel/raporlar/kacak"'), "Kaçak raporu sekmesi");
     assert.ok(!html.includes('href="/panel/raporlar"') && !html.includes('href="/panel/raporlar/iscilik"'), "para ekranlarının sekmesi yok");
+  });
+
+  test("Nairobi: rapor mağazanın dilinde; İngilizcede Türkçe metin kalmaz, dil seçmemiş yöneticide şubenin dili", async () => {
+    const { generateMetadata } = await import("../src/app/panel/raporlar/kacak/page");
+    for (const locale of ["en", null] as const) {
+      await o.db.update(s.users).set({ locale }).where(eq(s.users.id, o.users.admin));
+      await girisYap(o, o.users.admin, KENYA.id);
+      const yazi = metin(await ciz1(yeni, { ay: o.ay }));
+      assert.match(yazi, /Leakage report/);
+      assert.match(yazi, /Leakage \(short\)\s*5,300\sKES/);
+      assert.match(yazi, /3 approved counts/);
+      assert.match(yazi, /this month received 20 · sold 14 · removed 1/);
+      assert.match(yazi, /The difference of 1 product with no purchase cost has no value: Pillow/);
+      assert.match(yazi, /1 product in the scope of the count but not counted/);
+      // Ortak parçalar (ay seçici, uyarının düğmesi) isteğin dilindedir: dil seçmemiş kişide bugünkü gibi Türkçe
+      if (locale) assert.doesNotMatch(yazi, /[çğışöü]/, "Türkçe harf");
+      assert.match(metin(await ciz1(yeni, { ay: "2025-01" })), /No count at Nairobi in January 2025/);
+      assert.deepEqual(await generateMetadata(), { title: "Leakage report" });
+    }
+    await o.db.update(s.users).set({ locale: "tr" }).where(eq(s.users.id, o.users.admin));
+    await girisYap(o, o.users.admin, KENYA.id);
+    assert.deepEqual(await generateMetadata(), { title: "Kaçak raporu" });
+    // Kafede sekmenin adı bugünkü, dil ne olursa olsun (rapor kafede henüz Türkçe)
+    await o.db.update(s.users).set({ locale: "en" }).where(eq(s.users.id, o.users.admin));
+    await girisYap(o, o.users.admin, "marina");
+    assert.deepEqual(await generateMetadata(), { title: "Kaçak raporu" });
+    await o.db.update(s.users).set({ locale: "tr" }).where(eq(s.users.id, o.users.admin));
   });
 
   test("Nairobi: ayın satırları; açılış, deneme ve geri çekilen sayım girmez; önceki ay seçilir; sayımsız ay boş durum", async () => {

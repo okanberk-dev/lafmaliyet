@@ -48,7 +48,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   if (!k.acik)
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_MAL_KABUL_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_MAL_KABUL_YOLU} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} tur="mal_kabul" />
       </>
     );
@@ -78,6 +78,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
           title={m.baslik}
           path={MAGAZA_MAL_KABUL_YOLU}
           role={k.me.role}
+          dil={k.dil}
           description={
             <span className="[overflow-wrap:anywhere]">{[tm.belgeAdi(belge.id), fisAltSatiri(belge, "mal_kabul", k.dil), belge.depo?.ad].filter(Boolean).join(" · ")}</span>
           }

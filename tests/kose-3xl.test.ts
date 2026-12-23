@@ -78,7 +78,7 @@ test("pencere ve alt sayfa rounded-modal; bölüm, katlanır özet ve kuyu round
   for (const [f, ozet] of [
     ["src/app/panel/personel/belgeler/docs-board.tsx", "Ayrılanların belgeleri"],
     ["src/app/panel/raporlar/kacak/page.tsx", "Bütün kalemler"],
-    ["src/app/panel/raporlar/kacak/magaza.tsx", "Bütün ürünler"],
+    ["src/app/panel/raporlar/kacak/magaza.tsx", "\\{m\\.hepsi\\("],
   ]) {
     const s = read(f);
     const m = s.match(new RegExp(`<details className="([^"]+)">\\s*<summary className="([^"]+)">${ozet}`));

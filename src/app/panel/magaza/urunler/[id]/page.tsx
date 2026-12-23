@@ -48,7 +48,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
     const m = urunMetinleri(k.dil);
     return (
       <>
-        <PageHeader title={m.urunAdi} path={MAGAZA_URUNLER_YOLU} role={k.me.role} />
+        <PageHeader title={m.urunAdi} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.dil} />
         <UrunKapali dil={k.dil} neden={k.neden} />
       </>
     );
@@ -68,7 +68,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
       <DilKoku dil={b.dil}>
         <div lang={b.dil}>
           {geri}
-          <PageHeader title={m.urunAdi} path={MAGAZA_URUNLER_YOLU} role={k.me.role} />
+          <PageHeader title={m.urunAdi} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.dil} />
           <EmptyState icon={<PackageSearch size={22} aria-hidden="true" />} title={m.urunYok} />
         </div>
       </DilKoku>
@@ -92,6 +92,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
           title={urun.ad}
           path={MAGAZA_URUNLER_YOLU}
           role={k.me.role}
+          dil={k.dil}
           description={niteliklerOzeti(urun.nitelikler) || undefined}
           actions={<UrunArsivDugmesi subeId={k.sube.id} id={urun.id} rev={urun.rev} arsivde={!!urun.arsivlendi} dil={b.dil} />}
         />

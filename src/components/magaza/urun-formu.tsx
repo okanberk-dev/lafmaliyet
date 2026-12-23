@@ -399,7 +399,7 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
                 value={n.name}
                 maxLength={30}
                 autoComplete="off"
-                placeholder={dil === "en" ? "Colour" : "Renk"}
+                placeholder={m.nitelikOrnegi}
                 onChange={(e) => setNitelikler((l) => l.map((x) => (x.k === n.k ? { ...x, name: e.target.value } : x)))}
                 data-nitelik-adi={i}
               />
@@ -517,6 +517,7 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
             {vergi.kra ? (
               <>
                 <Field label={m.menseUlke} htmlFor={id("mense")}>
+                  {/* dil-sabit: ülke kodu örneği */}
                   <Input id={id("mense")} name="menseUlke" value={mense} maxLength={2} autoComplete="off" placeholder="KE" onChange={(e) => setMense(e.target.value)} data-alan="menseUlke" />
                 </Field>
                 <Field label={m.ambalajBirimi} htmlFor={id("ambalaj")}>
@@ -543,7 +544,7 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
         {hata?.degisti ? (
           <Button type="button" variant="primary" size="lg" onClick={() => window.location.reload()} data-yeniden-yukle="">
             <RotateCw size={16} aria-hidden="true" />
-            {dil === "en" ? "Reload" : "Yeniden yükle"}
+            {m.yenidenYukle}
           </Button>
         ) : (
           <Button type="submit" variant="primary" size="lg" disabled={bekliyor} data-urun-kaydet="">

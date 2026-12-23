@@ -1,7 +1,10 @@
 import "server-only";
 
+import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
+import { kacakMetin } from "@/lib/perakende/kacak-metin";
 import { sayimDosyaSayfaBasligi as dosya } from "@/lib/perakende/sayim-dosya-metin";
 import { fisSayfaBasligi as fis } from "@/lib/perakende/mal-kabul-metin";
+import { magazaSatisMetinleri } from "@/lib/perakende/satislar-metin";
 import { sayimSayfaBasligi as sayim } from "@/lib/perakende/sayim-metin";
 import { stokOzetiSayfaBasligi as stok } from "@/lib/perakende/stok-ozeti-metin";
 import { urunSayfaBasligi as urun } from "@/lib/perakende/urun-metin";
@@ -19,4 +22,7 @@ export const urunSayfaBasligi = async (sube: Sube, sayfa: Parameters<typeof urun
 export const sayimSayfaBasligi = async (sube: Sube, sayfa: Parameters<typeof sayim>[1]) => sayim(await dilde(sube), sayfa);
 export const fisSayfaBasligi = async (sube: Sube, tur: Parameters<typeof fis>[1], sayfa: Parameters<typeof fis>[2]) => fis(await dilde(sube), tur, sayfa);
 export const stokOzetiSayfaBasligi = async (sube: Sube) => stok(await dilde(sube));
+export const depolarSayfaBasligi = async (sube: Sube) => icDepoMetinleri(await magazaDili(sube)).baslik;
+export const satislarSayfaBasligi = async (sube: Sube) => magazaSatisMetinleri(await magazaDili(sube)).baslik;
+export const kacakSayfaBasligi = async (sube: Sube) => kacakMetin(await magazaDili(sube)).baslik;
 export const sayimDosyaSayfaBasligi = async (sube: Sube, belge?: Parameters<typeof dosya>[1]) => dosya(await dilde(sube), belge);

@@ -89,7 +89,7 @@ export async function MagazaSatislari({
   return (
     <DilKoku dil={dil}>
       <div lang={dil}>
-        <PageHeader title={m.baslik} path="/panel/satislar" description={m.aciklama} more={m.nasil} actions={<MonthPicker months={aylar} value={month} />} />
+        <PageHeader title={m.baslik} path="/panel/satislar" dil={dil} description={m.aciklama} more={m.nasil} actions={<MonthPicker months={aylar} value={month} />} />
 
         {elleNotu ? <Notice tone={elleNotu.tone} size="sm" className="mb-4" title={m.elleBaslik} text={elleNotu.text} /> : null}
 
