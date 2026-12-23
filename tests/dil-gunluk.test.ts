@@ -8,11 +8,21 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
+import { gecmisMetin } from "../src/app/panel/giderler/gecmis-metin";
+import { harcamaMetin } from "../src/app/panel/harcamalar/harcama-metin";
+import type { CategoryRow, EntryRow } from "../src/app/panel/harcamalar/monthly-expenses";
+import { expenseBreakdowns } from "../src/app/panel/harcamalar/summary";
+import { kontrolMetin } from "../src/app/panel/kontrol/kontrol-metin";
+import { belgeMetin } from "../src/app/panel/personel/belge-metin";
+import { personelMetin } from "../src/app/panel/personel/personel-metin";
+import { vardiyaMetin } from "../src/app/panel/vardiya/vardiya-metin";
 import { pendingRulesNotice } from "../src/lib/bordro/rules";
 import { partTimeUnlinkedText } from "../src/lib/calc/engine/model-tanimlari";
 import * as k from "../src/lib/checklists";
 import { listBlock } from "../src/lib/checklist-month";
+import { listeAyMetin } from "../src/lib/checklist-month-metin";
 import { cozHata } from "../src/lib/dil/hata";
+import { giderHata } from "../src/lib/giderler-hata-metin";
 import { fromMonthAblative, sgkOffLegalText, versionValueText } from "../src/lib/month-settings";
 import { advanceProblem, balanceWarning } from "../src/lib/staff-advances";
 import { docInputProblem, docKindCountryProblem, docStatusText, docTitle } from "../src/lib/staff-docs";
@@ -140,7 +150,31 @@ test("maaşlar: ay değeri, SGK uyarısı, bordro kuralı ve bağlantı metinler
 test("sabit giderin hatırlatıcı cümlesi: Türkçesi bugünkü, İngilizcede tutar ve ay İngilizce yazılır", async () => {
   const { fixedReminderMessage } = await sunucu<typeof import("../src/server/data/fixed-follow")>("../src/server/data/fixed-follow");
   const r = { updated: [{ title: "Kira", from: 192000, to: 240000 }], later: [{ title: "Kira", month: "2027-01", amount: 1250 }], manual: [] };
-  assert.equal(fixedReminderMessage(r), "Ödemeler'deki “Kira” hatırlatıcısı da güncellendi: 192.000 ₺ → 240.000 ₺ (KDV dahil). Ödemeler'deki “Kira” hatırlatıcısı Ocak 2027 itibarıyla 1.250 ₺ (KDV dahil) sayılır; nakit planı da öyle öder.");
-  assert.equal(fixedReminderMessage(r, "en"), "The “Kira” reminder in Payments was updated too: ₺192,000 → ₺240,000 (VAT included). The “Kira” reminder in Payments counts as ₺1,250 (VAT included) from January 2027; the cash plan pays it that way too.");
+  assert.equal(fixedReminderMessage(r)?.replaceAll("\u00a0", " "), "Ödemeler'deki “Kira” hatırlatıcısı da güncellendi: 192.000 ₺ → 240.000 ₺ (KDV dahil). Ödemeler'deki “Kira” hatırlatıcısı Ocak 2027 itibarıyla 1.250 ₺ (KDV dahil) sayılır; nakit planı da öyle öder.");
+  assert.equal(fixedReminderMessage(r, "en")?.replaceAll("\u00a0", " "), "The “Kira” reminder in Payments was updated too: 192,000 ₺ → 240,000 ₺ (VAT included). The “Kira” reminder in Payments counts as 1,250 ₺ (VAT included) from January 2027; the cash plan pays it that way too.");
   assert.equal(fixedReminderMessage({ updated: [], later: [], manual: [] }, "en"), null);
+});
+
+test("harcamalar: döküm satırları iki dilde; yazılan ad ve açıklama olduğu gibi", () => {
+  const c = { id: 1, name: "Reklam", panelGroup: "reklam", invoiceCategory: "reklam", invoiceCategoryName: "Reklam & Tabela" } as unknown as CategoryRow;
+  const e = { id: 7, categoryId: 1, date: "2026-12-05", description: "", note: "ilk", photoId: 3, amount: 1250 } as unknown as EntryRow;
+  const f = { id: 9, categoryId: 1, date: "2026-12-06", supplier: "Örnek Tabela", net: 100, invoiceCategory: "Reklam & Tabela" };
+  const yaz = (dil?: "en") => {
+    const d = expenseBreakdowns("2026-12", [c], [e], [f], false, dil);
+    return [d.offInvoice[0].rows[0].label, d.offInvoice[0].rows[0].sub, d.fromInvoices[0].note, d.fromInvoices[0].rows[0].sub, d.fromInvoices[0].rows[0].label];
+  };
+  assert.deepEqual(yaz(), ["Harcama", "05.12.2026 · ilk · fişli", "“Reklam & Tabela” faturaları", "06.12.2026 · faturadan (Reklam & Tabela, KDV hariç)", "Örnek Tabela"]);
+  assert.deepEqual(yaz("en"), ["Spending", "05.12.2026 · ilk · with receipt", "“Reklam & Tabela” invoices", "06.12.2026 · from an invoice (Reklam & Tabela, excl. VAT)", "Örnek Tabela"]);
+});
+
+test("cümle parçası olan metnin başındaki ve sonundaki boşluk iki dilde de durur", async () => {
+  const bosluk = (x: string) => `${/^\s/.test(x)}-${/\s$/.test(x)}`;
+  const farkli: string[] = [];
+  for (const katalog of [belgeMetin, gecmisMetin, giderHata, harcamaMetin, kontrolMetin, listeAyMetin, personelMetin, vardiyaMetin] as unknown as Record<"tr" | "en", Record<string, unknown>>[])
+    for (const [k, tr] of Object.entries(katalog.tr)) {
+      const yaz = (v: unknown) => (typeof v === "function" ? (v as (...a: unknown[]) => unknown)("X", "Y", "Z", "T", "U") : v);
+      const [a, b] = [yaz(tr), yaz(katalog.en[k])];
+      if (typeof a === "string" && typeof b === "string" && bosluk(a) !== bosluk(b)) farkli.push(k);
+    }
+  assert.deepEqual(farkli, []);
 });

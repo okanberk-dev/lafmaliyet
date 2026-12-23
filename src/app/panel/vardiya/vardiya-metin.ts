@@ -183,7 +183,7 @@ export const vardiyaMetin = katalog("vardiya", {
     kisiToplam: (n, totalMinutes) => `${n} people · ${totalMinutes} in total`,
     buHaftaIcinVardiya: "No shifts written for this week",
     yoneticiPlaniKaydedinceBurada: "It appears here once an admin saves the plan.",
-    bugun3: "· today",
+    bugun3: " · today",
     kisiCalisiyor: (headcount) => `${headcount} working`,
     calisanYazilmadi: "nobody planned",
     siz: "You",

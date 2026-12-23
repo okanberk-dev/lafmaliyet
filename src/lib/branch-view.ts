@@ -28,7 +28,9 @@
 
 import { ALL_BRANCHES, type BranchScope, kapsamIcerir, tumuMu } from "./branches";
 import type { Role } from "./constants";
+import { zMetin } from "./dil/hata";
 import { accusativeTR } from "./format";
+import { giderHata } from "./giderler-hata-metin";
 import { can, canOpen } from "./roles";
 
 export const VIEW_MODES = ["sube", "firma"] as const;
@@ -274,7 +276,7 @@ export function compareEmptyText(scope: BranchScope, known: readonly { id: strin
  * İşletme geneli giderler alanının "Yalnız not" kipindeki metni (şube ayrımı parça 6): şube seçiliyken işletme geneli
  * giderlerin tutarı yazılmaz, yalnız bu not. "Tutarla göster" kipinde bugünkü "İşletme geneli payı (bilgi)" satırı
  */
-export const SHARED_COSTS_NOTE = "İşletme geneli giderler bu şubenin kârına girmez (Tümü'de sayılır)";
+export const SHARED_COSTS_NOTE = zMetin(giderHata, (m) => m.isletmeGeneliGiderNotu);
 
 /**
  * İşletme geneli giderlerin tutarı gizli mi: tek şube seçili ve alan "Yalnız not" kipinde. "Tümü"de gizlenecek bir şey

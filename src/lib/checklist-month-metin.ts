@@ -47,7 +47,7 @@ export const listeAyMetin = katalog("m", {
   en: {
     var: "Yes",
     yok: "No",
-    aralikDisi: "· out of range",
+    aralikDisi: " · out of range",
     sorunVar: (note) => `Issue${note}`,
     notYazilmadi: "No note written",
     tamam: (ek) => `Done${ek}`,

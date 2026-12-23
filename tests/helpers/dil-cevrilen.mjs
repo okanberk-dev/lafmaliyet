@@ -14,6 +14,7 @@ export const CEVRILEN = [
   "src/app/panel/error.tsx",
   "src/app/panel/giderler/history-text.ts",
   "src/app/panel/giderler/history-ui.tsx",
+  "src/app/panel/harcamalar",
   "src/app/panel/hatirlaticilarim",
   "src/app/panel/hesap",
   "src/app/panel/kapsam-disi",

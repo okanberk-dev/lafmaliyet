@@ -24,7 +24,7 @@ export const MARKALAR: readonly string[] = [
  * (`npx tsx scripts/turkce-ascii.ts` yeni eklenen sözcükleri yazar; İngilizcesi de olan buraya taşınır)
  */
 export const INGILIZCEDE_DE_VAR: readonly string[] = `
-inspector localhost code caps lock
+inspector localhost code caps lock ok story
 ad affogato alarm an art cron drive jobs neon attributes authenticator bar barista batch beko card checklist connect cup dark dashboard demo disk eats fa false fire go google instagram part time
 anthropic can model production
 haccp happy hello her home hour http https iban in influencer internet karaoke kenya kg kilo kilogram latte log mac mar market may metre metropol microsoft

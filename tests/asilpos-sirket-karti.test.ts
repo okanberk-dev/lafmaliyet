@@ -6,7 +6,6 @@
 // Çalıştırma: npx tsx --test tests/asilpos-sirket-karti.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -17,7 +16,9 @@ import { asilposDayDetail, CARD_LINES_MAX, companyCardSection } from "../src/lib
 import { autoValuesOf } from "../src/lib/asilpos/gun-sonu";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 const NOW = new Date("2026-11-23T12:00:00+03:00");
 const golden = () => JSON.parse(read("tests/fixtures/asilpos-gun.golden.json")) as Record<string, unknown> & { z: Record<string, unknown>; cashMoves: Record<string, unknown>[] };
 const ulid = (tag: string) => `01M9${tag}`.padEnd(26, "0");

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ExpenseBranchField, expenseBranchName, type ExpenseBranchChoice } from "@/components/panel/expense-branch-field";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { PhotoThumb } from "@/components/panel/photo-picker";
@@ -25,9 +26,12 @@ import { Switch } from "@/components/ui/switch";
 import { unwrittenCardReasonText, type UnwrittenCardReason } from "@/lib/asilpos/card-expenses";
 import { SHARED_COSTS_NOTE } from "@/lib/branch-view";
 import { BRANCH_REQUIRED, EXPENSE_SHARED } from "@/lib/branches";
-import { parseNumberTR } from "@/lib/calc/expr";
 import { PANEL_FIXED_GROUPS } from "@/lib/constants";
-import { dateTR, monthLabel, num } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
+import { belirsizMi, ortakBicim } from "@/lib/dil/ortak-bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { giderGrubuMetin } from "@/lib/gider-grubu-metin";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { genitive } from "@/lib/recipe-change";
 import { yabanciParada } from "@/lib/yabanci-rapor";
@@ -41,6 +45,7 @@ import {
   saveExpenseEntry,
 } from "@/server/actions/expenses";
 
+import { harcamaMetin } from "./harcama-metin";
 import { expenseBreakdowns, missingCategories } from "./summary";
 
 type Section = "mal" | "personel" | "faturalar" | "kira" | "genel";
@@ -137,29 +142,28 @@ export interface FixedCandidate {
   amount: number;
 }
 
-const SECTION_LABEL: Record<Section, string> = {
-  mal: "Mal maliyeti (nakit / market alımı)",
-  personel: "Personel giderleri",
-  faturalar: "Fatura giderleri (elektrik, su…)",
-  kira: "Kira giderleri",
-  genel: "İşletme genel giderleri",
-};
-const SECTION_SHORT: Record<Section, string> = { mal: "Mal maliyeti", personel: "Personel", faturalar: "Faturalar", kira: "Kira", genel: "Genel gider" };
-const GROUP_LABEL: Record<Group, string> = Object.fromEntries(PANEL_FIXED_GROUPS.map((g) => [g.key, g.label])) as Record<Group, string>;
-const METHODS: { value: Method; label: string }[] = [
-  { value: "nakit", label: "Nakit" },
-  { value: "kart", label: "Kart" },
-  { value: "havale", label: "Havale/EFT" },
-  { value: "diger", label: "Diğer" },
+const SECTION_LABEL = (soz: typeof harcamaMetin.tr): Record<Section, string> => ({
+  mal: soz.malMaliyetiNakitMarket,
+  personel: soz.personelGiderleri,
+  faturalar: soz.faturaGiderleriElektrikSu,
+  kira: soz.kiraGiderleri,
+  genel: soz.isletmeGenelGiderleri,
+});
+const SECTION_SHORT = (soz: typeof harcamaMetin.tr): Record<Section, string> => ({ mal: soz.malMaliyeti, personel: soz.personel, faturalar: soz.faturalar, kira: soz.kira, genel: soz.genelGider });
+const METHODS = (soz: typeof harcamaMetin.tr): { value: Method; label: string }[] => [
+  { value: "nakit", label: soz.nakit },
+  { value: "kart", label: soz.kart },
+  { value: "havale", label: soz.havaleEft },
+  { value: "diger", label: soz.diger },
 ];
-const METHOD_LABEL = Object.fromEntries(METHODS.map((m) => [m.value, m.label])) as Record<Method, string>;
+const METHOD_LABEL = (soz: typeof harcamaMetin.tr) => Object.fromEntries(METHODS(soz).map((m) => [m.value, m.label])) as Record<Method, string>;
 
 /** Yerel saatle bugün (YYYY-AA-GG) */
 function localToday() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-const moneyText = (v: number) => (v ? num(v, 2).replace(/,00$/, "") : "");
+const moneyText = (v: number, dil: Dil = "tr") => (v ? ortakBicim(dil).num(v, 2).replace(/[.,]00$/, "") : "");
 
 type EntryDraft = {
   id: number | null;
@@ -213,6 +217,9 @@ export function MonthlyExpenses({
   invoiceCategories: { key: string; name: string }[];
   branches: ExpenseBranchChoice;
 }) {
+  const dil = useDil();
+  const soz = useMetin(harcamaMetin);
+  const { monthLabel, num, sayiOku, tarih } = ortakBicim(dil);
   const [pending, start] = useActionTransition();
   // Tutarlar sayfanın para biriminde (P10b; SayfaParasi). Yabancı para birimli şubede fatura (Türk lirası, işletme geneli)
   // yok: "Fatura dışı" ve "Faturadan" kartları, fatura cümleleri ve Faturalar bağlantıları çizilmez
@@ -247,18 +254,19 @@ export function MonthlyExpenses({
   const sharedNote = sharedHidden && categories.some((c) => c.sharedNote);
   const missing = missingCategories(categories);
   const shownFixed = showAllFixed ? fixed : fixed.filter((f) => f.group === "reklam");
-  const breakdown = expenseBreakdowns(month, categories, entries, invoices, viewBranch !== null);
+  const breakdown = expenseBreakdowns(month, categories, entries, invoices, viewBranch !== null, dil);
 
   const save = (d: EntryDraft, done: () => void) => {
-    const amount = parseNumberTR(d.amount);
-    if (!d.categoryId) return void toast.error("Kategori seçin");
-    if (amount === null || !amount) return void toast.error("Tutarı yazın (ör. 12.500)");
+    const amount = sayiOku(d.amount);
+    if (!d.categoryId) return void toast.error(soz.kategoriSecin);
+    if (belirsizMi(amount)) return void toast.error(sayiMetin(dil).belirsiz);
+    if (amount === null || !amount) return void toast.error(soz.tutariYazinOr12);
     // Kuruşsuz para biriminde (KES) küsurat yazılmaz (eylem de reddeder); Türk lirasında hep false
-    if (kesirAsar(amount, para)) return void toast.error(KESIRSIZ_TUTAR);
-    if (!d.date) return void toast.error("Tarih seçin");
+    if (kesirAsar(amount, para)) return void toast.error(cozHata(KESIRSIZ_TUTAR, dil));
+    if (!d.date) return void toast.error(soz.tarihSecin);
     // yönetici-kapsamı: muaf form denetimi (sunucu kapsamı denetler)
-    if (branches.ask && !d.branchId) return void toast.error(BRANCH_REQUIRED);
-    if (!d.date.startsWith(month) && !d.id) toast.message(`Tarih ${monthLabel(d.date.slice(0, 7))} ayında; o ayın harcamalarına yazılır`);
+    if (branches.ask && !d.branchId) return void toast.error(cozHata(BRANCH_REQUIRED, dil));
+    if (!d.date.startsWith(month) && !d.id) toast.message(soz.tarihAyindaOAyin(monthLabel(d.date.slice(0, 7))));
     start(async () => {
       const r = await saveExpenseEntry({
         id: d.id,
@@ -272,7 +280,7 @@ export function MonthlyExpenses({
       });
       if (!r.ok) return void toast.error(r.error);
       const cat = categories.find((c) => c.id === Number(d.categoryId));
-      toast.success(`${d.id ? "Düzeltildi" : "Eklendi"}: ${cat?.name ?? "harcama"} · ${tl(amount, 2)}${branches.ask ? ` · ${branchName(d.branchId)}` : ""}`);
+      toast.success(`${d.id ? soz.duzeltildi : soz.eklendi}: ${cat?.name ?? soz.harcama2} · ${tl(amount, 2)}${branches.ask ? ` · ${branchName(d.branchId)}` : ""}`);
       done();
     });
   };
@@ -281,14 +289,14 @@ export function MonthlyExpenses({
       const r = await deleteExpenseEntry(e.id);
       if (!r.ok) return void toast.error(r.error);
       setEditing(null);
-      toast.success(`Silindi: ${tl(e.amount, 2)}${e.cashOutId ? " · kasa satırı kalır" : ""}`, {
+      toast.success(soz.silindi(tl(e.amount, 2), e.cashOutId ? soz.kasaSatiriKalir : ""), {
         action: {
-          label: "Geri al",
+          label: soz.geriAl,
           onClick: () =>
             start(async () => {
               const x = await restoreExpenseEntry(r.data);
               if (!x.ok) return void toast.error(x.error);
-              toast.success(`Geri alındı: ${tl(e.amount, 2)}`);
+              toast.success(soz.geriAlindi(tl(e.amount, 2)));
             }),
         },
       });
@@ -305,66 +313,66 @@ export function MonthlyExpenses({
       <div className={yabanci ? "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-2 lg:gap-6" : "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6"}>
         <ParaStatBreakdown
           birim={para.birim}
-          title={`${monthLabel(month)} harcamaları`}
-          description={yabanci ? "Kategori kategori: girilen harcamalar (ödenen tutar)." : "Kategori kategori: girilen harcamalar (ödenen tutar, KDV dahil) ve bağlı faturalar (KDV hariç)."}
+          title={soz.harcamalari(monthLabel(month))}
+          description={yabanci ? soz.kategoriKategoriGirilenHarcamalar : soz.kategoriKategoriGirilenHarcamalarOdenen}
           groups={breakdown.total}
           total={total}
           exact
-          empty="Bu ay harcama yok."
+          empty={soz.buAyHarcamaYok}
         >
           <Stat
             compact
             icon={<Wallet />}
-            label={`${monthLabel(month)} toplamı`}
+            label={soz.toplami(monthLabel(month))}
             value={tl(total)}
-            sub={shared ? `İşletme geneli ${tl(shared)} ayrı` : prevTotal ? `Geçen ay ${tl(prevTotal)}` : "Geçen ay kayıt yok"}
+            sub={shared ? soz.isletmeGeneliAyri(tl(shared)) : prevTotal ? soz.gecenAy(tl(prevTotal)) : soz.gecenAyKayitYok}
             info={
               yabanci
-                ? "Bu sayfadaki bütün kategoriler: girilen harcamalar, ödendiği gibi. Gelir-gider'de her kategori kendi satırında bu tutarla sayılır."
-                : "Bu sayfadaki bütün kategoriler: girilen harcamalar (ödenen tutar, KDV dahil; fişin KDV'si ayrılmaz) ve kategoriye bağlı faturalar (KDV hariç). Gelir-gider'de her kategori kendi satırında bu tutarla sayılır."
+                ? soz.buSayfadakiButunKategoriler
+                : soz.buSayfadakiButunKategorilerGirilen
             }
           />
         </ParaStatBreakdown>
         <ParaStatBreakdown
           birim={para.birim}
-          title={`Reklam & influencer · ${monthLabel(month)}`}
-          description={yabanci ? "Reklam grubundaki kategoriler, kayıt kayıt." : "Reklam grubundaki kategoriler, kayıt kayıt. Faturaya dokununca Faturalar'da açılır."}
+          title={soz.reklamInfluencer(monthLabel(month))}
+          description={yabanci ? soz.reklamGrubundakiKategorilerKayit : soz.reklamGrubundakiKategorilerKayitKayit}
           groups={breakdown.ads}
           total={ads}
           exact
-          empty="Bu ay reklam harcaması yok."
+          empty={soz.buAyReklamHarcamasi}
         >
           {/* Yabancı para birimli şubenin Genel bakış'ında "Para nereye gitti?" çizilmez (P10a): orayı göstermez */}
-          <Stat compact icon={<Megaphone />} label="Reklam & influencer" value={tl(ads)} sub={yabanci ? "Reklam grubundaki kategoriler" : "“Para nereye gitti”de Reklam grubunda"} />
+          <Stat compact icon={<Megaphone />} label={soz.reklamInfluencer2} value={tl(ads)} sub={yabanci ? soz.reklamGrubundakiKategoriler : soz.paraNereyeGittiDe} />
         </ParaStatBreakdown>
         {yabanci ? null : (
           <>
             <ParaStatBreakdown
               birim={para.birim}
-              title={`Fatura dışı · ${monthLabel(month)}`}
-              description="Bu sayfada girilen harcamalar (ödenen tutar, KDV dahil), kategori kategori."
+              title={soz.faturaDisi(monthLabel(month))}
+              description={soz.buSayfadaGirilenHarcamalar}
               groups={breakdown.offInvoice}
               total={offInvoice}
               exact
-              empty="Bu ay girilmiş harcama yok."
+              empty={soz.buAyGirilmisHarcama}
             >
-              <Stat compact icon={<ReceiptText />} label="Fatura dışı" value={tl(offInvoice)} sub="Bu sayfada girilenler, KDV dahil" />
+              <Stat compact icon={<ReceiptText />} label={soz.faturaDisi2} value={tl(offInvoice)} sub={soz.buSayfadaGirilenlerKdv} />
             </ParaStatBreakdown>
             <ParaStatBreakdown
               birim={para.birim}
-              title={`Faturadan · ${monthLabel(month)}`}
-              description="Kategorilere bağlı fatura kategorilerinden (KDV hariç, iskonto düşülmüş). Faturaya dokununca Faturalar'da açılır."
+              title={soz.faturadan(monthLabel(month))}
+              description={soz.kategorilereBagliFaturaKategorilerinden}
               groups={breakdown.fromInvoices}
               total={fromInvoices}
               exact
-              empty="Bu ay bağlı kategorilerden fatura yok."
+              empty={soz.buAyBagliKategorilerden}
             >
               <Stat
                 compact
                 icon={<Tags />}
-                label="Faturadan"
+                label={soz.faturadan2}
                 value={tl(fromInvoices)}
-                sub={fromInvoices ? (viewBranch ? (sharedHidden ? `${viewBranch} şubesine seçilmiş faturalar` : "İşletme geneli; şubenin toplamına girmez") : "Bağlı fatura kategorilerinden") : "Bağlı fatura yok"}
+                sub={fromInvoices ? (viewBranch ? (sharedHidden ? soz.subesineSecilmisFaturalar(viewBranch) : soz.isletmeGeneliSubeninToplamina) : soz.bagliFaturaKategorilerinden) : soz.bagliFaturaYok}
               />
             </ParaStatBreakdown>
           </>
@@ -376,8 +384,8 @@ export function MonthlyExpenses({
           tone="neutral"
           size="sm"
           className="mb-4"
-          title={`${viewBranch} seçili: yalnız ${genitive(viewBranch)} harcamaları`}
-          text={`${SHARED_COSTS_NOTE}: şubesi seçilmemiş harcamalar ve kategoriye bağlı işletme geneli faturalar burada listelenmez. Tutarıyla görmek için Hesabım › Şube görünümü › İşletme geneli giderler: Tutarla göster; hepsi için soldan Tümü.`}
+          title={soz.seciliYalnizHarcamalari(viewBranch, genitive(viewBranch))}
+          text={soz.subesiSecilmemisHarcamalarVe(cozHata(SHARED_COSTS_NOTE, dil))}
         />
       ) : null}
       {viewBranch && shared ? (
@@ -385,8 +393,8 @@ export function MonthlyExpenses({
           tone="neutral"
           size="sm"
           className="mb-4"
-          title={`${viewBranch} seçili: toplam yalnız ${genitive(viewBranch)} harcamaları`}
-          text={`Şubesi seçilmemiş harcamalar ve kategoriye bağlı faturalar işletme genelidir (${tl(shared)}): satırlarda “İşletme geneli” rozetiyle görünür, Gelir-gider'de “İşletme geneli payı (bilgi)” satırındadır. Hepsi için soldan Tümü'nü seçin.`}
+          title={soz.seciliToplamYalnizHarcamalari(viewBranch, genitive(viewBranch))}
+          text={soz.subesiSecilmemisHarcamalarVeKategoriye(tl(shared))}
         />
       ) : null}
       {cardMissing.length ? (
@@ -395,27 +403,27 @@ export function MonthlyExpenses({
           risk="para"
           className="mb-4"
           defaultOpen={cardMissing.length <= 5}
-          detailsLabel="Harcamalar"
-          title={`Şirket kartıyla ödenen ${cardMissing.length} harcama (${tl(cardMissing.reduce((a, x) => a + x.amount, 0), 2)}) Aylık harcamalar'a yazılmadı`}
+          detailsLabel={soz.harcamalar}
+          title={soz.sirketKartiylaOdenenHarcama(cardMissing.length, tl(cardMissing.reduce((a, x) => a + x.amount, 0), 2))}
           text={
             cardMissing.every((x) => x.reason === "yazilmadi")
-              ? "Bu tutar Gelir-gider'de eksik. Gün kasadan yeniden gönderilince yazılır."
-              : "Kategorisi olmadığı için Gelir-gider'de eksik. Kasada kategori seçilip gün yeniden gönderilince yazılır."
+              ? soz.buTutarGelirGider
+              : soz.kategorisiOlmadigiIcinGelir
           }
         >
           <ul className="divide-y divide-ink/[0.06]">
             {cardMissing.map((x) => (
               <li key={x.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5">
                 <span className="min-w-0">
-                  <span className="text-ink">{x.description || "Açıklamasız"}</span>
+                  <span className="text-ink">{x.description || soz.aciklamasiz}</span>
                   <span className="ml-1.5 text-xs text-ink-mute">
-                    {dateTR(x.date)}
+                    {tarih(x.date)}
                     {x.branchName ? ` · ${x.branchName}` : ""} · {unwrittenCardReasonText(x.reason)}
                   </span>
                 </span>
                 <span className="flex items-baseline gap-3">
                   <span className="font-medium text-ink tabular">{tl(x.amount, 2)}</span>
-                  {x.href ? <NoticeLink href={x.href}>Kasada aç</NoticeLink> : null}
+                  {x.href ? <NoticeLink href={x.href}>{soz.kasadaAc}</NoticeLink> : null}
                 </span>
               </li>
             ))}
@@ -428,8 +436,8 @@ export function MonthlyExpenses({
           risk="para"
           live="polite"
           className="mb-4"
-          title={`${missing.map((c) => c.name).join(", ")} ${monthLabel(month)} için girilmedi`}
-          text="Girilmezse ayın gideri eksik görünür."
+          title={soz.icinGirilmedi(missing.map((c) => c.name).join(", "), monthLabel(month))}
+          text={soz.girilmezseAyinGideriEksik}
         />
       ) : null}
 
@@ -437,13 +445,13 @@ export function MonthlyExpenses({
         <Card className="lg:col-span-5">
           <CardHeader
             icon={<Plus />}
-            title="Harcama ekle"
-            description={yabanci ? "Reklam, influencer ödemesi, nakit alım, bakım…" : "Reklam, influencer ödemesi, nakit alım, bakım… Fatura Paraşüt'ten geliyorsa buraya ayrıca yazmayın."}
+            title={soz.harcamaEkle}
+            description={yabanci ? soz.reklamInfluencerOdemesiNakit : soz.reklamInfluencerOdemesiNakitAlim}
           />
           <CardContent>
             {active.length ? (
               <form className="grid gap-3 sm:grid-cols-2" onSubmit={onSubmit}>
-                <Field label="Kategori" htmlFor="x-cat" className="sm:col-span-2">
+                <Field label={soz.kategori} htmlFor="x-cat" className="sm:col-span-2">
                   <Select
                     id="x-cat"
                     value={draft.categoryId}
@@ -454,31 +462,31 @@ export function MonthlyExpenses({
                         {c.name}
                       </option>
                     ))}
-                    <option value="__new">＋ Yeni kategori…</option>
+                    <option value="__new">{soz.yeniKategori}</option>
                   </Select>
                 </Field>
-                <Field label={`Tutar (${para.simge})`} htmlFor="x-amt" tip="Ödenen tutar (KDV ayrılmaz). İade ya da düzeltme için eksi yazabilirsiniz.">
+                <Field label={soz.tutar(para.simge)} htmlFor="x-amt" tip={soz.odenenTutarKdvAyrilmaz}>
                   <NumberInput id="x-amt" inputMode="text" value={draft.amount} onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value }))} placeholder="0" enterKeyHint="done" />
                 </Field>
-                <Field label="Tarih" htmlFor="x-date">
+                <Field label={soz.tarih} htmlFor="x-date">
                   <Input id="x-date" type="date" value={draft.date} onChange={(e) => setDraft((d) => ({ ...d, date: e.target.value }))} />
                 </Field>
-                <Field label="Açıklama" htmlFor="x-desc" className="sm:col-span-2">
+                <Field label={soz.aciklama} htmlFor="x-desc" className="sm:col-span-2">
                   <Input
                     id="x-desc"
                     value={draft.description}
                     onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
-                    placeholder="ör. @kahvesever story, Instagram kampanyası"
+                    placeholder={soz.orKahveseverStoryInstagram}
                     autoComplete="off"
                   />
                 </Field>
-                <Field label="Ödeme" className="sm:col-span-2">
+                <Field label={soz.odeme} className="sm:col-span-2">
                   <Segmented<Method | "">
-                    label="Ödeme şekli"
+                    label={soz.odemeSekli}
                     stretch
                     value={draft.paymentMethod ?? ""}
                     onChange={(v) => setDraft((d) => ({ ...d, paymentMethod: v === d.paymentMethod ? null : (v as Method) || null }))}
-                    options={METHODS}
+                    options={METHODS(soz)}
                   />
                 </Field>
                 {branches.ask ? (
@@ -492,18 +500,18 @@ export function MonthlyExpenses({
                 ) : null}
                 <div className="sm:col-span-2">
                   <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-                    <Plus size={16} /> {pending ? "Kaydediliyor…" : "Ekle"}
+                    <Plus size={16} /> {pending ? soz.kaydediliyor : soz.ekle}
                   </Button>
                 </div>
               </form>
             ) : (
               <EmptyState
-                title="Önce bir kategori ekleyin"
-                description="ör. Reklam, Influencer, Nakit malzeme alımı"
+                title={soz.onceBirKategoriEkleyin}
+                description={soz.orReklamInfluencerNakit}
                 action={
                   kategoriNotu ? undefined : (
                     <Button onClick={() => setCatEdit("new")}>
-                      <Plus size={16} /> Kategori ekle
+                      <Plus size={16} /> {soz.kategoriEkle}
                     </Button>
                   )
                 }
@@ -515,13 +523,13 @@ export function MonthlyExpenses({
         <Card className="lg:col-span-7">
           <CardHeader
             icon={<ReceiptText />}
-            title={`${monthLabel(month)} harcamaları`}
-            description={yabanci ? "Kategori kategori; kalemin üstüne dokunarak düzeltilir." : "Kategori kategori. Faturadan gelenler Faturalar'da düzeltilir; buradakiler kalemin üstüne dokunarak."}
+            title={soz.harcamalari(monthLabel(month))}
+            description={yabanci ? soz.kategoriKategoriKaleminUstune : soz.kategoriKategoriFaturadanGelenler}
             meta={<span className="font-semibold text-ink tabular">{tl(total)}</span>}
           />
           <CardContent className="space-y-3">
             {categories.filter((c) => c.monthTotal || c.sharedTotal || c.sharedNote || c.expected).length === 0 ? (
-              <EmptyState title="Bu ay harcama yok" description="Soldan ekledikçe burada kategori kategori listelenir." />
+              <EmptyState title={soz.buAyHarcamaYok2} description={soz.soldanEkledikceBuradaKategori} />
             ) : (
               categories
                 .filter((c) => c.monthTotal || c.sharedTotal || c.sharedNote || c.expected)
@@ -534,15 +542,15 @@ export function MonthlyExpenses({
                         <h3 className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink">
                           {c.name}
                           <Badge tone={c.panelGroup === "reklam" ? "violet" : c.section === "mal" ? "green" : "gray"}>
-                            {c.panelGroup === "reklam" ? "Reklam" : SECTION_SHORT[c.section]}
+                            {c.panelGroup === "reklam" ? soz.reklam : SECTION_SHORT(soz)[c.section]}
                           </Badge>
-                          {c.monthly ? <Badge tone="gray">her ay</Badge> : null}
+                          {c.monthly ? <Badge tone="gray">{soz.herAy}</Badge> : null}
                         </h3>
                         <p className="text-sm text-ink tabular">
                           <span className="font-semibold">{tl(c.monthTotal)}</span>
-                          {c.sharedTotal ? <span className="ml-1.5 text-xs text-ink-mute">+ işletme geneli {tl(c.sharedTotal)}</span> : null}
-                          {c.sharedNote ? <span className="ml-1.5 text-xs text-ink-mute">+ işletme geneli (Tümü&apos;de)</span> : null}
-                          {c.prevTotal ? <span className="ml-1.5 text-xs text-ink-mute">geçen ay {tl(c.prevTotal)}</span> : null}
+                          {c.sharedTotal ? <span className="ml-1.5 text-xs text-ink-mute">{soz.isletmeGeneli(tl(c.sharedTotal))}</span> : null}
+                          {c.sharedNote ? <span className="ml-1.5 text-xs text-ink-mute">{soz.isletmeGeneliTumuDe}</span> : null}
+                          {c.prevTotal ? <span className="ml-1.5 text-xs text-ink-mute">{soz.gecenAy2(tl(c.prevTotal))}</span> : null}
                         </p>
                       </div>
                       <ul className="mt-1.5 divide-y divide-ink/[0.06]">
@@ -556,7 +564,7 @@ export function MonthlyExpenses({
                                   date: e.date,
                                   categoryId: String(e.categoryId),
                                   description: e.description ?? "",
-                                  amount: moneyText(e.amount),
+                                  amount: moneyText(e.amount, dil),
                                   paymentMethod: e.paymentMethod,
                                   note: e.note ?? "",
                                   photoId: e.photoId ?? null,
@@ -569,27 +577,27 @@ export function MonthlyExpenses({
                             >
                               <span className="min-w-0">
                                 <span className="flex flex-wrap items-center gap-1.5 text-sm break-words text-ink">
-                                  {e.description || "Harcama"}
-                                  {e.photoId ? <Camera size={13} className="shrink-0 text-ink-mute" aria-label="Fişli" role="img" /> : null}
-                                  {e.cashOutId ? <Badge tone="gray">Kasadan</Badge> : null}
-                                  {e.cari ? <Badge tone="amber">Cari · {e.cari.name}</Badge> : null}
-                                  {e.shared ? <Badge tone="gray">İşletme geneli</Badge> : null}
-                                  {e.companyCard ? <Badge tone="gray">Şirket kartı</Badge> : null}
+                                  {e.description || soz.harcama}
+                                  {e.photoId ? <Camera size={13} className="shrink-0 text-ink-mute" aria-label={soz.fisli2} role="img" /> : null}
+                                  {e.cashOutId ? <Badge tone="gray">{soz.kasadan}</Badge> : null}
+                                  {e.cari ? <Badge tone="amber">{soz.cari(e.cari.name)}</Badge> : null}
+                                  {e.shared ? <Badge tone="gray">{soz.isletmeGeneli2}</Badge> : null}
+                                  {e.companyCard ? <Badge tone="gray">{soz.sirketKarti}</Badge> : null}
                                   {e.passiveCategory ? (
-                                    <Badge tone="amber" title="Kategori pasif; kasa harcamayı pasif yapılmadan önceki listeden seçti. Kategoriyi düzeltin">
-                                      Pasif kategori
+                                    <Badge tone="amber" title={soz.kategoriPasifKasaHarcamayi}>
+                                      {soz.pasifKategori}
                                     </Badge>
                                   ) : null}
                                   {e.twin ? (
-                                    <Badge tone="amber" title="Aynı gün, aynı tutar ve kategoride hem kasanın şirket kartı kaydı hem elle girilmiş kayıt var; iki kez sayılmış olabilir. Fazla olan elle kaydı silin (kasanın kaydı silinmez)">
-                                      Çift olabilir
+                                    <Badge tone="amber" title={soz.ayniGunAyniTutar}>
+                                      {soz.ciftOlabilir}
                                     </Badge>
                                   ) : null}
                                 </span>
                                 <span className="block text-xs text-ink-mute">
-                                  {dateTR(e.date)}
+                                  {tarih(e.date)}
                                   {branches.ask ? ` · ${branchName(e.branchId ?? EXPENSE_SHARED)}` : ""}
-                                  {e.paymentMethod ? ` · ${METHOD_LABEL[e.paymentMethod]}` : ""}
+                                  {e.paymentMethod ? ` · ${METHOD_LABEL(soz)[e.paymentMethod]}` : ""}
                                   {e.note ? ` · ${e.note}` : ""}
                                 </span>
                               </span>
@@ -607,13 +615,13 @@ export function MonthlyExpenses({
                                 {i.supplier}
                               </Link>
                               <span className="block text-xs text-ink-mute">
-                                {dateTR(i.date)} · faturadan ({i.invoiceCategory}, KDV hariç){viewBranch ? " · işletme geneli" : ""}
+                                {soz.faturadanKdvHaric2(tarih(i.date), i.invoiceCategory, viewBranch ? soz.isletmeGeneli3 : "")}
                               </span>
                             </span>
                             <span className="shrink-0 text-sm text-ink-soft tabular">{tl(i.net, 2)}</span>
                           </li>
                         ))}
-                        {!rows.length && !invs.length ? <li className="py-2 text-xs text-warn">Bu ay girilmedi</li> : null}
+                        {!rows.length && !invs.length ? <li className="py-2 text-xs text-warn">{soz.buAyGirilmedi}</li> : null}
                       </ul>
                     </section>
                   );
@@ -627,8 +635,8 @@ export function MonthlyExpenses({
         <Card className="mt-4">
           <CardHeader
             icon={<ArrowRightLeft />}
-            title="Her ay aynı tutarla sayılan giderler"
-            description="Sabit giderlerdeki bu kalemler her ay aynı tutarla sayılıyor. Tutarı aydan aya değişiyorsa aylık girişe çevirin: sabit kalem geçen ay biter (geçmiş aylar aynı kalır), bundan sonra tutarı bu sayfada girersiniz."
+            title={soz.herAyAyniTutarla}
+            description={soz.sabitGiderlerdekiBuKalemler}
           />
           <CardContent>
             <ul className="divide-y divide-ink/[0.06] rounded-2xl bg-surface px-3">
@@ -637,19 +645,19 @@ export function MonthlyExpenses({
                   <span className="min-w-0">
                     <span className="block text-sm font-medium break-words text-ink">{f.name}</span>
                     <span className="block text-xs text-ink-mute">
-                      {GROUP_LABEL[f.group]} · ayda {tl(f.amount)}
+                      {soz.ayda(giderGrubuMetin(dil)[f.group].ad, tl(f.amount))}
                     </span>
                   </span>
                   <Button size="sm" variant="secondary" disabled={pending} onClick={() => setConverting(f)}>
-                    <ArrowRightLeft size={14} /> Aylık girişe çevir
+                    <ArrowRightLeft size={14} /> {soz.aylikGiriseCevir}
                   </Button>
                 </li>
               ))}
-              {!shownFixed.length ? <li className="py-2.5 text-sm text-ink-mute">Reklam grubunda sabit gider yok.</li> : null}
+              {!shownFixed.length ? <li className="py-2.5 text-sm text-ink-mute">{soz.reklamGrubundaSabitGider}</li> : null}
             </ul>
             {fixed.length > fixed.filter((f) => f.group === "reklam").length ? (
               <button type="button" onClick={() => setShowAllFixed((v) => !v)} className="mt-2 cursor-pointer text-xs font-medium text-ink-soft hover:text-ink pointer-coarse:min-h-11">
-                {showAllFixed ? "Yalnız reklam giderlerini göster" : `Diğer sabit giderleri de göster (${num(fixed.length - fixed.filter((f) => f.group === "reklam").length)})`}
+                {showAllFixed ? soz.yalnizReklamGiderleriniGoster : soz.digerSabitGiderleriDe(num(fixed.length - fixed.filter((f) => f.group === "reklam").length))}
               </button>
             ) : null}
           </CardContent>
@@ -659,38 +667,38 @@ export function MonthlyExpenses({
       <Card className="mt-4">
         <CardHeader
           icon={<Tags />}
-          title="Kategoriler"
+          title={soz.kategoriler}
           description={
             yabanci
-              ? "Her kategori Gelir-gider'de kendi satırında, seçtiğiniz bölümde sayılır. Kategoriler bütün şubelerde ortaktır."
-              : "Her kategori Gelir-gider'de kendi satırında, seçtiğiniz bölümde sayılır. İsterseniz Faturalar'daki bir kategorinin faturaları da buraya eklenir (ör. Reklam & Tabela)."
+              ? soz.herKategoriGelirGider
+              : soz.herKategoriGelirGiderDe
           }
           meta={
             kategoriNotu ? undefined : (
               <Button size="sm" variant="secondary" onClick={() => setCatEdit("new")}>
-                <Plus size={14} /> Kategori ekle
+                <Plus size={14} /> {soz.kategoriEkle}
               </Button>
             )
           }
         />
         <CardContent>
-          {kategoriNotu ? <Notice tone="neutral" size="sm" className="mb-3" title="Kategoriler ortak" text={kategoriNotu} /> : null}
+          {kategoriNotu ? <Notice tone="neutral" size="sm" className="mb-3" title={soz.kategorilerOrtak} text={kategoriNotu} /> : null}
           <ul className="divide-y divide-ink/[0.06] rounded-card bg-surface px-3">
             {categories.map((c) => (
               <li key={c.id} className={cn("flex flex-wrap items-center justify-between gap-2 py-2.5", !c.active && "opacity-60")}>
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-ink">
                     {c.name}
-                    {c.monthly ? <Badge tone="gray">her ay</Badge> : null}
-                    {!c.active ? <Badge tone="gray">pasif</Badge> : null}
+                    {c.monthly ? <Badge tone="gray">{soz.herAy}</Badge> : null}
+                    {!c.active ? <Badge tone="gray">{soz.pasif}</Badge> : null}
                   </span>
                   <span className="block text-xs text-ink-mute">
-                    {SECTION_LABEL[c.section]} · {GROUP_LABEL[c.panelGroup]}
-                    {c.invoiceCategory && !yabanci ? ` · + “${c.invoiceCategoryName ?? c.invoiceCategory}” faturaları` : ""}
+                    {SECTION_LABEL(soz)[c.section]} · {giderGrubuMetin(dil)[c.panelGroup].ad}
+                    {c.invoiceCategory && !yabanci ? soz.faturalari2(c.invoiceCategoryName ?? c.invoiceCategory) : ""}
                   </span>
                 </span>
                 {kategoriNotu ? null : (
-                  <IconButton label={`${c.name} kategorisini düzenle`} onClick={() => setCatEdit(c)}>
+                  <IconButton label={soz.kategorisiniDuzenle(c.name)} onClick={() => setCatEdit(c)}>
                     <Pencil size={15} />
                   </IconButton>
                 )}
@@ -733,13 +741,13 @@ export function MonthlyExpenses({
         open={converting !== null}
         onClose={() => setConverting(null)}
         tone="primary"
-        confirmLabel="Aylık girişe çevir"
-        title={converting ? `${converting.name} aylık girilsin mi?` : ""}
+        confirmLabel={soz.aylikGiriseCevir}
+        title={converting ? soz.aylikGirilsinMi(converting.name) : ""}
         description={
           converting
             ? yabanci
-              ? `${monthLabel(month)}'dan itibaren ${converting.name} sabit giderlerde sayılmaz; tutarı her ay bu sayfada girersiniz ("her ay" kategorisi, girilmezse hatırlatılır). Geçmiş aylar aynı kalır. ${monthLabel(month)} için şimdilik sabit giderdeki tutar (${tl(converting.amount)}) tahmini harcama olarak yazılır; ödediğiniz tutarı girince düzeltin.`
-              : `${monthLabel(month)}'dan itibaren ${converting.name} sabit giderlerde sayılmaz; tutarı her ay bu sayfada girersiniz ("her ay" kategorisi, girilmezse hatırlatılır). Geçmiş aylar aynı kalır. ${monthLabel(month)} için şimdilik sabit giderdeki KDV hariç tutar (${tl(converting.amount)}) tahmini harcama olarak yazılır; ödediğiniz tutarı (KDV dahil) girince düzeltin. Başabaş, ay sonu tahmini ve nakit planı bu gideri buradaki tutarıyla saymaya devam eder (bu ay girilmezse geçen ayın tutarıyla). Gelir-gider'de bu aylara elle yazılmış tutarlar buraya taşınır.`
+              ? soz.danItibarenSabitGiderlerde(monthLabel(month), converting.name, monthLabel(month), tl(converting.amount))
+              : soz.danItibarenSabitGiderlerdeSayilmaz(monthLabel(month), converting.name, monthLabel(month), tl(converting.amount))
             : undefined
         }
         pending={pending}
@@ -752,8 +760,8 @@ export function MonthlyExpenses({
             setConverting(null);
             toast.success(
               yabanci
-                ? `${f.name} artık aylık giriliyor${r.data.estimated ? " · bu ay için tahmini tutar yazıldı" : ""}`
-                : `${f.name} artık aylık giriliyor${r.data.moved ? ` · ${r.data.moved} ayın tutarı taşındı` : ""}${r.data.estimated ? " · bu ay için tahmini tutar (KDV hariç) yazıldı" : ""} · başabaş ve nakit planı buradaki tutarı sayar`,
+                ? soz.artikAylikGiriliyor(f.name, r.data.estimated ? soz.buAyIcinTahmini : "")
+                : soz.artikAylikGiriliyorBasabas(f.name, r.data.moved ? soz.ayinTutariTasindi(r.data.moved) : "", r.data.estimated ? soz.buAyIcinTahminiTutar : ""),
             );
           });
         }}
@@ -781,6 +789,9 @@ function EntryDialog({
   onSave: () => void;
   onDelete: () => void;
 }) {
+  const soz = useMetin(harcamaMetin);
+  const dil = useDil();
+  const { tarih } = ortakBicim(dil);
   const set = (p: Partial<EntryDraft>) => onChange({ ...draft, ...p });
   const router = useRouter();
   // Tutar etiketinde sayfanın para birimi (P10b; SayfaParasi)
@@ -792,33 +803,33 @@ function EntryDialog({
     <Dialog
       open
       onClose={onClose}
-      title="Harcamayı düzenle"
+      title={soz.harcamayiDuzenle}
       footerStart={
         <Button variant="ghost" className="text-bad" disabled={pending} onClick={onDelete}>
-          <Trash2 size={15} /> Sil
+          <Trash2 size={15} /> {soz.sil}
         </Button>
       }
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={pending}>
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button onClick={onSave} disabled={pending}>
-            {pending ? "Kaydediliyor…" : "Kaydet"}
+            {pending ? soz.kaydediliyor : soz.kaydet}
           </Button>
         </>
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {draft.photoId ? (
-          <PhotoThumb id={draft.photoId} caption="Fişin fotoğrafı" onOpen={() => setViewer({ id: draft.photoId!, caption: "Fişin fotoğrafı" })} className="sm:col-span-2" />
+          <PhotoThumb id={draft.photoId} caption={soz.fisinFotografi} onOpen={() => setViewer({ id: draft.photoId!, caption: soz.fisinFotografi })} className="sm:col-span-2" />
         ) : null}
         {cari ? (
           <Notice
             tone="warn"
             size="sm"
             className="sm:col-span-2"
-            title={`Bu harcama ${cari.name} tedarikçisinin faturasız alımından. Tutarını, gününü ve kategorisini Tedarikçiler'de düzeltin.`}
+            title={soz.buHarcamaTedarikcisininFaturasiz(cari.name)}
             action={
               cari.href ? (
                 <Button
@@ -829,7 +840,7 @@ function EntryDialog({
                     router.push(cari.href!);
                   }}
                 >
-                  Tedarikçiye git
+                  {soz.tedarikciyeGit}
                 </Button>
               ) : undefined
             }
@@ -839,7 +850,7 @@ function EntryDialog({
             tone="neutral"
             size="sm"
             className="sm:col-span-2"
-            title={`Kasa raporundaki bir fişten (${dateTR(draft.cashOutDate!)}). Tutarı ve tarihi Kasa raporu'nda düzeltin.`}
+            title={soz.kasaRaporundakiBirFisten(tarih(draft.cashOutDate!))}
             action={
               <Button
                 size="xs"
@@ -850,14 +861,14 @@ function EntryDialog({
                   router.push(`/panel/kasa?gun=${draft.cashOutDate}`);
                 }}
               >
-                Kasa raporuna git
+                {soz.kasaRaporunaGit}
               </Button>
             }
           />
         ) : null}
         <fieldset className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-2">
-          <legend className="sr-only">Harcamanın bilgileri</legend>
-          <Field label="Kategori" htmlFor="e-cat" className="sm:col-span-2">
+          <legend className="sr-only">{soz.harcamaninBilgileri}</legend>
+          <Field label={soz.kategori} htmlFor="e-cat" className="sm:col-span-2">
             <Select id="e-cat" value={draft.categoryId} onChange={(e) => set({ categoryId: e.target.value })} disabled={Boolean(cari)}>
               {categories
                 .filter((c) => c.active || String(c.id) === draft.categoryId)
@@ -868,22 +879,22 @@ function EntryDialog({
                 ))}
             </Select>
           </Field>
-          <Field label={`Tutar (${para.simge})`} htmlFor="e-amt" tip="Ödenen tutar (KDV ayrılmaz). İade ya da düzeltme için eksi yazabilirsiniz.">
+          <Field label={soz.tutar(para.simge)} htmlFor="e-amt" tip={soz.odenenTutarKdvAyrilmaz}>
             <NumberInput id="e-amt" inputMode="text" value={draft.amount} onChange={(e) => set({ amount: e.target.value })} readOnly={linked} disabled={linked} />
           </Field>
-          <Field label="Tarih" htmlFor="e-date">
+          <Field label={soz.tarih} htmlFor="e-date">
             <Input id="e-date" type="date" value={draft.date} onChange={(e) => set({ date: e.target.value })} readOnly={linked} disabled={linked} />
           </Field>
-          <Field label="Açıklama" htmlFor="e-desc" className="sm:col-span-2">
+          <Field label={soz.aciklama} htmlFor="e-desc" className="sm:col-span-2">
             <Input id="e-desc" value={draft.description} onChange={(e) => set({ description: e.target.value })} autoComplete="off" />
           </Field>
-          <Field label="Ödeme" className="sm:col-span-2">
+          <Field label={soz.odeme} className="sm:col-span-2">
             <Segmented<Method | "">
-              label="Ödeme şekli"
+              label={soz.odemeSekli}
               stretch
               value={draft.paymentMethod ?? ""}
               onChange={(v) => set({ paymentMethod: v === draft.paymentMethod ? null : (v as Method) || null })}
-              options={METHODS}
+              options={METHODS(soz)}
             />
           </Field>
           {branches.ask ? (
@@ -894,10 +905,10 @@ function EntryDialog({
               value={draft.branchId}
               onChange={(v) => set({ branchId: v })}
               // Kaynağa bağlı kaydın şubesi kaynağın: kasadan çıkanınki o kasanın, cari giderinki Tedarikçiler'de
-              locked={cari ? "Şubesi Tedarikçiler'deki faturasız alımda seçilir." : draft.cashOutDate ? "Şubesi fişin çıktığı kasanın şubesidir." : null}
+              locked={cari ? soz.subesiTedarikcilerDekiFaturasiz : draft.cashOutDate ? soz.subesiFisinCiktigiKasanin : null}
             />
           ) : null}
-          <Field label="Not" htmlFor="e-note" className="sm:col-span-2">
+          <Field label={soz.not} htmlFor="e-note" className="sm:col-span-2">
             <Textarea id="e-note" rows={2} value={draft.note} onChange={(e) => set({ note: e.target.value })} />
           </Field>
         </fieldset>
@@ -923,6 +934,9 @@ function CategoryDialog({
   onClose: () => void;
   onSaved: (id: number | null) => void;
 }) {
+  const soz = useMetin(harcamaMetin);
+  const dil = useDil();
+  const { num } = ortakBicim(dil);
   const [pending, start] = useActionTransition();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [f, setF] = useState({
@@ -937,7 +951,7 @@ function CategoryDialog({
     start(async () => {
       const r = await saveExpenseCategory({ id: category?.id ?? null, ...f, invoiceCategory: f.invoiceCategory || null });
       if (!r.ok) return void toast.error(r.error);
-      toast.success(category ? `${f.name} kaydedildi` : `${f.name} eklendi`);
+      toast.success(category ? soz.kaydedildi(f.name) : soz.eklendi2(f.name));
       onSaved(category ? null : r.data.id);
     });
   return (
@@ -945,21 +959,21 @@ function CategoryDialog({
       <Dialog
         open
         onClose={onClose}
-        title={category ? "Kategoriyi düzenle" : "Yeni harcama kategorisi"}
+        title={category ? soz.kategoriyiDuzenle : soz.yeniHarcamaKategorisi}
         footerStart={
           category ? (
             <Button variant="ghost" className="text-bad" disabled={pending} onClick={() => setConfirmDelete(true)}>
-              <Trash2 size={15} /> Sil
+              <Trash2 size={15} /> {soz.sil}
             </Button>
           ) : undefined
         }
         footer={
           <>
             <Button variant="ghost" onClick={onClose} disabled={pending}>
-              Vazgeç
+              {soz.vazgec}
             </Button>
             <Button onClick={submit} disabled={pending || !f.name.trim()}>
-              {pending ? "Kaydediliyor…" : "Kaydet"}
+              {pending ? soz.kaydediliyor : soz.kaydet}
             </Button>
           </>
         }
@@ -971,49 +985,49 @@ function CategoryDialog({
             submit();
           }}
         >
-          <Field label="Ad" htmlFor="c-name">
-            <Input id="c-name" value={f.name} onChange={(e) => setF((x) => ({ ...x, name: e.target.value }))} placeholder="ör. Influencer, Google reklamı, Nakit alım" data-autofocus />
+          <Field label={soz.ad} htmlFor="c-name">
+            <Input id="c-name" value={f.name} onChange={(e) => setF((x) => ({ ...x, name: e.target.value }))} placeholder={soz.orInfluencerGoogleReklami} data-autofocus />
           </Field>
-          <Field label="Gelir-gider'de nerede sayılsın" htmlFor="c-sec" tip="Mal maliyeti seçilirse ayın mal alımına eklenir (faturasız market/pazar alımları için); ötekiler gider bölümlerinde.">
+          <Field label={soz.gelirGiderDeNerede} htmlFor="c-sec" tip={soz.malMaliyetiSecilirseAyin}>
             <Select id="c-sec" value={f.section} onChange={(e) => setF((x) => ({ ...x, section: e.target.value as Section }))}>
-              {(Object.keys(SECTION_LABEL) as Section[]).map((k) => (
+              {(Object.keys(SECTION_LABEL(soz)) as Section[]).map((k) => (
                 <option key={k} value={k}>
-                  {SECTION_LABEL[k]}
+                  {SECTION_LABEL(soz)[k]}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Genel bakış grubu" htmlFor="c-grp" tip="“Para nereye gitti?” bölümünde hangi grupta görünsün.">
+          <Field label={soz.genelBakisGrubu} htmlFor="c-grp" tip={soz.paraNereyeGittiBolumunde}>
             <Select id="c-grp" value={f.panelGroup} onChange={(e) => setF((x) => ({ ...x, panelGroup: e.target.value as Group }))}>
               {PANEL_FIXED_GROUPS.map((g) => (
                 <option key={g.key} value={g.key}>
-                  {g.label}
+                  {giderGrubuMetin(dil)[g.key].ad}
                 </option>
               ))}
             </Select>
           </Field>
           {invoicesShown ? (
             <Field
-              label="Faturalar'dan da say"
+              label={soz.faturalarDanDaSay}
               htmlFor="c-inv"
-              tip="Seçilen kategorideki faturalar (Paraşüt'ten gelen ya da elle girilen, KDV hariç) bu satıra eklenir. Aynı gideri burada ayrıca girmeyin; iki kez sayılır."
-              hint={f.invoiceCategory ? `"${invoiceCategories.find((c) => c.key === f.invoiceCategory)?.name ?? f.invoiceCategory}" faturaları bu kategoriye eklenir; aynısını elle girmeyin.` : "Yalnız bu sayfada girilenler sayılır."}
+              tip={soz.secilenKategoridekiFaturalarParasut}
+              hint={f.invoiceCategory ? soz.faturalariBuKategoriyeEklenir(invoiceCategories.find((c) => c.key === f.invoiceCategory)?.name ?? f.invoiceCategory) : soz.yalnizBuSayfadaGirilenler}
             >
               <Select id="c-inv" value={f.invoiceCategory} onChange={(e) => setF((x) => ({ ...x, invoiceCategory: e.target.value }))}>
-                <option value="">Hayır</option>
+                <option value="">{soz.hayir}</option>
                 {invoiceCategories.map((c) => (
                   <option key={c.key} value={c.key} disabled={usedInvoiceCategories.includes(c.key)}>
                     {c.name}
-                    {usedInvoiceCategories.includes(c.key) ? " (başka kategoride)" : ""}
+                    {usedInvoiceCategories.includes(c.key) ? soz.baskaKategoride : ""}
                   </option>
                 ))}
               </Select>
             </Field>
           ) : null}
           <div className="flex flex-wrap gap-x-6 gap-y-2">
-            <Switch checked={f.monthly} onChange={(v) => setF((x) => ({ ...x, monthly: v }))} label="Her ay girilsin" showText onText="Her ay girilir" offText="Arada bir" />
-            <InfoTip text="Her ay girilecek kategori o ay boş kalırsa bu sayfada ve Genel bakış › Bu ayın işleri'nde hatırlatılır." />
-            {category ? <Switch checked={f.active} onChange={(v) => setF((x) => ({ ...x, active: v }))} label="Kategori etkin" showText onText="Etkin" offText="Pasif" /> : null}
+            <Switch checked={f.monthly} onChange={(v) => setF((x) => ({ ...x, monthly: v }))} label={soz.herAyGirilsin} showText onText={soz.herAyGirilir} offText={soz.aradaBir} />
+            <InfoTip text={soz.herAyGirilecekKategori} />
+            {category ? <Switch checked={f.active} onChange={(v) => setF((x) => ({ ...x, active: v }))} label={soz.kategoriEtkin} showText onText={soz.etkin} offText={soz.pasif2} /> : null}
           </div>
           <button type="submit" hidden />
         </form>
@@ -1022,14 +1036,14 @@ function CategoryDialog({
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title={category?.entryCount ? `${category.name} silinemiyor` : `${category?.name ?? ""} silinsin mi?`}
+        title={category?.entryCount ? soz.silinemiyor(category.name) : soz.silinsinMi(category?.name ?? "")}
         description={
           category?.entryCount
-            ? `Bu kategoride ${num(category.entryCount)} harcama var; silinemez. ${category.active ? "Bunun yerine pasif yapabilirsiniz: geçmiş aylar korunur, kategori yeni harcamalarda listelenmez." : "Kategori zaten pasif; geçmiş aylar korunur."}`
-            : "Kategori silinir. Harcaması yok, hiçbir ay değişmez."
+            ? soz.buKategorideHarcamaVar(num(category.entryCount), category.active ? soz.bununYerinePasifYapabilirsiniz : soz.kategoriZatenPasifGecmis)
+            : soz.kategoriSilinirHarcamasiYok
         }
         tone={category?.entryCount ? "primary" : "danger"}
-        confirmLabel={category?.entryCount ? (category.active ? "Pasif yap" : "Tamam") : "Sil"}
+        confirmLabel={category?.entryCount ? (category.active ? soz.pasifYap : soz.tamam) : soz.sil}
         pending={pending}
         onConfirm={() =>
           start(async () => {
@@ -1040,13 +1054,13 @@ function CategoryDialog({
               const { id, name, section, panelGroup, invoiceCategory, monthly } = category;
               const p = await saveExpenseCategory({ id, name, section, panelGroup, invoiceCategory, monthly, active: false });
               if (!p.ok) return void toast.error(p.error);
-              toast.success(`${name} pasif yapıldı`);
+              toast.success(soz.pasifYapildi(name));
               setConfirmDelete(false);
               return void onSaved(null);
             }
             const r = await deleteExpenseCategory(category.id);
             if (!r.ok) return void toast.error(r.error);
-            toast.success(`${category.name} silindi`);
+            toast.success(soz.silindi2(category.name));
             setConfirmDelete(false);
             onSaved(null);
           })
