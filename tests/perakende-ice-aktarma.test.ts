@@ -1671,7 +1671,7 @@ test("metin: her sorun kodunun iki dilde metni var; yerler aynı; İngilizcede T
   const en = iceAktarmaMetinleri("en");
   assert.deepEqual(Object.keys(tr.sorun).sort(), Object.keys(ICE_SORUNLARI).sort());
   assert.deepEqual(Object.keys(en.sorun).sort(), Object.keys(ICE_SORUNLARI).sort());
-  const yerler = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+  const yerler = (s: string) => [...s.matchAll(/\{(\w+)(?:\|[^}]*)?\}/g)].map((m) => m[1]).sort();
   for (const k of Object.keys(ICE_SORUNLARI) as IceSorunKodu[]) {
     assert.ok(tr.sorun[k] && en.sorun[k], `${k} iki dilde`);
     assert.deepEqual(yerler(tr.sorun[k]), yerler(en.sorun[k]), `${k} yerleri aynı`);
@@ -1698,9 +1698,25 @@ test("metin: ekranın metinleri iki dilde aynı anahtarlarla; İngilizcede Türk
   assert.equal(tr.baslik, "Ürünleri içe aktar");
   assert.equal(en.uygula("120", "3"), "Apply 120 rows (3 rows with errors are skipped)");
   assert.equal(en.uygulanacakYok, "Nothing to change");
-  assert.equal(en.sonuc("1", "2", "3"), "1 products added, 2 updated, 3 restored");
+  assert.equal(en.sonuc("1", "2", "3"), "1 product added, 2 updated, 3 restored");
+  assert.equal(en.sonuc("0", "1", "0"), "0 products added, 1 updated, 0 restored");
   assert.equal(en.dosyadaOlmayan("4"), "4 products that are not in the file stay as they are");
-  assert.equal(en.geriAlOnay("1", "2", "3"), "1 products go back to their previous values, 2 products are archived, 3 products changed since or are in use and stay as they are.");
+  assert.equal(en.geriAlOnay("1", "2", "3"), "1 product goes back to its previous values, 2 products are archived, 3 products changed since or are in use and stay as they are.");
+  assert.equal(en.geriAlOnay("2", "1", "1"), "2 products go back to their previous values, 1 product is archived, 1 product changed since or is in use and stays as it is.");
+  // Tek satır, tek ürün
+  assert.equal(en.uygula("1", "0"), "Apply 1 row");
+  assert.equal(en.uygula("1", "1"), "Apply 1 row (1 row with errors is skipped)");
+  assert.equal(en.temizlenen("1"), "1 value removed");
+  assert.equal(en.temizlenen("2"), "2 values removed");
+  assert.equal(en.dosyadaOlmayan("1"), "1 product that is not in the file stays as it is");
+  assert.equal(
+    en.onay({ yeni: "1", guncel: "0", arsivden: "1", h: "1", sifir: "1", sicrama: "1", barkod: "1" }),
+    "This adds 1 product, changes 0, restores 1 and skips 1 row. 1 product costs 0, 1 price changes by more than half, 1 barcode changes. Continue?",
+  );
+  assert.equal(
+    en.onay({ yeni: "2", guncel: "3", arsivden: "0", h: "0", sifir: "0", sicrama: "2", barkod: "1,200" }),
+    "This adds 2 products, changes 3 and skips 0 rows. 0 products cost 0, 2 prices change by more than half, 1,200 barcodes change. Continue?",
+  );
   assert.deepEqual(en.durum, { taslak: "Previewed", uygulandi: "Applied", geri_alindi: "Undone" });
   // Değerin yazımı: boş, tutar şubenin para biriminde, Satışta, birim, nitelikler
   const o = { dil: "en", currency: "KES", country: "KE" } as const;
@@ -1726,6 +1742,15 @@ test("metin: sema ve kural hataMetni'nden geçer; yerler değişkenlerle ve süt
   assert.equal(iceSorunMetni(iceSorun("bilimsel_gosterim", { param: { deger: "8.68E+12" } }), "en", "KE"), "The spreadsheet app shortened this code to 8.68E+12: format the column as Text and type it again");
   assert.equal(iceSorunMetni(iceSorun("hata_hucresi", { deger: "#N/A" }), "tr", "KE"), "Hücrede hata var (#N/A)", "değer değişkende yoksa hücrenin metni");
   assert.equal(iceSorunMetni(iceSorun("gizli_satir", { param: { sayi: 1_234 } }), "en", "KE"), "1,234 hidden rows were read too (a filter does not remove rows)");
+  const sayili = (kod: IceSorunKodu, param: Record<string, number>) => iceSorunMetni(iceSorun(kod, { param }), "en", "KE");
+  assert.equal(sayili("gizli_satir", { sayi: 1 }), "1 hidden row was read too (a filter does not remove rows)");
+  assert.equal(sayili("formul_sonucu", { sayi: 1 }), "1 formula cell: its saved result was used");
+  assert.equal(sayili("formul_sonucu", { sayi: 2 }), "2 formula cells: their saved results were used");
+  assert.equal(sayili("sayi_hucresi_kod", { sayi: 1 }), "1 barcode or SKU was a number in the file: check leading zeros");
+  assert.equal(sayili("dokum_yinelenen", { sayi: 1 }), "1 identical row was merged (the same product on more than one invoice)");
+  assert.match(sayili("dokum_kategori", { bulunan: 1, bulunmayan: 1 }), /found for 1 row, 1 row has none$/);
+  assert.match(sayili("dokum_kategori", { bulunan: 5, bulunmayan: 0 }), /found for 5 rows, 0 rows have none$/);
+  assert.equal(iceSorunMetni(iceSorun("gizli_satir", { param: { sayi: 1 } }), "tr", "KE"), "1 gizli satır da okundu (süzgeç satırı çıkarmaz)");
   assert.equal(iceSorunMetni(iceSorun("dosyada_cift", { param: { alan: "nitelik:Colour", satirlar: "3" } }), "en", "KE"), "The same Colour is also on row(s) 3");
 });
 
