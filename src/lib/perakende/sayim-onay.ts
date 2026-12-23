@@ -163,6 +163,18 @@ export function cihazEtiketi(c: Pick<SayimCihazi, "cihaz" | "cihazAdi">, kasaAdi
   return `${c.cihazAdi || telefonAdi} · ${c.cihaz.slice(-4).toUpperCase()}`;
 }
 
+/** Pencerelerde adıyla yazılan bilinmeyen kod en çok bu kadar; kalanı sayısıyla */
+export const BILINMEYEN_KOD_EN_COK = 5;
+/** Belgenin katalogda karşılığı olmayan kodları: ilk birkaçı ve hepsinin sayısı */
+export interface BilinmeyenKodlar {
+  kodlar: string[];
+  sayi: number;
+}
+/** Kod listesinden pencerenin satırı; bilinmeyen kod yoksa null */
+export function bilinmeyenKodOzeti(kodlar: readonly string[]): BilinmeyenKodlar | null {
+  return kodlar.length ? { kodlar: kodlar.slice(0, BILINMEYEN_KOD_EN_COK), sayi: kodlar.length } : null;
+}
+
 // ---------------------------------------------------------------- Fark listesi
 
 /** Fark listesinin süzgeçleri: hepsi, fark olan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
@@ -207,6 +219,20 @@ export function onayaGirer(x: OnaySatiri): boolean {
  */
 export function sifirlamayaGirer(x: Pick<OnaySatiri, "sayilmadi" | "karar">): boolean {
   return x.sayilmadi && x.karar !== "ret";
+}
+
+/**
+ * Sayılmış satır var ve HEPSİ "kasada yok": kasa ilk gününü açmadan bitirilen sayım. Kasanın yazacağı satır yoktur, onaylanırsa
+ * mağazanın açılış sayımı boş yere harcanır: onaylanmaz (`onayDugmesiEtkin`, sunucuda `sayimiOnayla`), sayım yeniden açılır
+ */
+export function hicbiriKasadaYok(satirlar: readonly Pick<OnaySatiri, "sayilmadi" | "kasadaYok">[]): boolean {
+  let sayilan = 0;
+  for (const x of satirlar) {
+    if (x.sayilmadi) continue;
+    if (!x.kasadaYok) return false;
+    sayilan++;
+  }
+  return sayilan > 0;
 }
 
 export interface FarkOzeti {
@@ -351,9 +377,9 @@ export function kararGerekli(sayilmayan: number): boolean {
   return sayilmayan > 0;
 }
 
-/** Onay düğmesi etkin mi: belge incelemede, iş sürmüyor ve sayılmayan varsa karar seçilmiş */
-export function onayDugmesiEtkin(o: { durum: string; sayilmayan: number; karar: SayilmayanlarKarari | null; bekliyor?: boolean }): boolean {
-  if (o.durum !== "incelemede" || o.bekliyor) return false;
+/** Onay düğmesi etkin mi: belge incelemede, iş sürmüyor, sayılanların kasada karşılığı var ve sayılmayan varsa karar seçilmiş */
+export function onayDugmesiEtkin(o: { durum: string; sayilmayan: number; karar: SayilmayanlarKarari | null; bekliyor?: boolean; hicbiriKasadaYok?: boolean }): boolean {
+  if (o.durum !== "incelemede" || o.bekliyor || o.hicbiriKasadaYok) return false;
   return !kararGerekli(o.sayilmayan) || o.karar === "degistirme" || o.karar === "sifirla";
 }
 

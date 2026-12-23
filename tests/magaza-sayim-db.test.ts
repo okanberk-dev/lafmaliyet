@@ -525,6 +525,50 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     assert.equal(sonra.durum, 200, "sözlük değişti: telefonun koşullu isteği yeni sözlüğü alır");
     assert.ok((sonra.govde as { urunler: unknown[][] }).urunler.some((x) => x[0] === yeniUrun && x[2] === "New Arrival Throw"));
   });
+  test("stok kodu: barkodu olmayan ürün yazılan koduyla sayılır; aynı kodlu iki ürün, barkodlu ve arşivdeki ürün bilinmeyen kalır; sonradan verilen barkod okutmayı ayırmaz", async () => {
+    await oturum(kisi.mombasaMuduru);
+    const id = (await eylem.magazaSayimiAc("mombasa", { kapsam: "tam" })) as { ok: boolean; id?: number; kod?: string };
+    const sayimId = id.ok ? id.id! : (await db.select().from(s.magazaStokBelgeleri).where(sql`branch_id = 'mombasa' and durum = 'sayiliyor'`))[0].id;
+    const k = await import("../src/server/perakende/katalog");
+    const u = s.perakendeUrunler;
+    const yeni = async (ad: string, sku: string, barkod?: string) => (await k.urunOlustur(kisi.ana, "mombasa", { ad, sku, ...(barkod ? { barkod } : {}), fiyat: 500_00 })).urun.id;
+    const sepet = await yeni("Woven Basket", "BSK-01");
+    const noktali = await yeni("Bath Mat", "MAT-07.");
+    const ciftler = [await yeni("Candle Red", "CNDL-A"), await yeni("Candle Blue", "CNDL-B")];
+    await db.update(u).set({ sku: "CNDL" }).where(sql`id in (${ciftler[0]}, ${ciftler[1]})`).catch(() => undefined);
+    const cift = (await db.select({ sku: u.sku }).from(u).where(eq(u.id, ciftler[1])))[0].sku === "CNDL" ? "CNDL" : null;
+    await yeni("Clock", "CLK-01", "8680000000556");
+    const eski = await yeni("Old Vase", "VASE-01");
+    await db.update(u).set({ arsivlendiAt: new Date() }).where(eq(u.id, eski));
+    const gonderOf = async (kodlar: string[]) => {
+      const olaylar = kodlar.map((x) => olay(x));
+      const y = (await gonder({ ...zarf(kisi.mombasaMuduru, sayimId, olaylar), sube: "mombasa" })).govde as unknown as SayimOlayYaniti;
+      const by = new Map(y.sonuclar.map((x) => [x.id, x.urunId ?? null]));
+      return olaylar.map((o) => by.get(o.id));
+    };
+    const kodlar = ["BSK-01", "bsk-01", "MAT-07", ...(cift ? [cift] : []), "CLK-01", "VASE-01", "8680000000556"];
+    const beklenen = [sepet, sepet, noktali, ...(cift ? [null] : []), null, null];
+    const sonuc = await gonderOf(kodlar);
+    assert.deepEqual(sonuc.slice(0, -1), beklenen);
+    assert.ok(sonuc.at(-1), "barkoduyla bulunur");
+    // Telefonun sözlüğü aynı ürünleri aynı kuralla bulur (çevrimdışı ad ve ses doğru); eski telefonun okuduğu liste değişmez
+    const { SayimSozlugu } = await import("../src/lib/perakende/sayim-sozluk");
+    const g = (await sozlukAl("mombasa")).govde as unknown as import("../src/lib/perakende/sayim-sozluk").SozlukYaniti;
+    const sozluk = new SayimSozlugu(g.urunler, g.kodlar);
+    assert.deepEqual(kodlar.slice(0, -1).map((x) => sozluk.bul(x)?.id ?? null), beklenen);
+    assert.equal(sozluk.bul("BSK-01")?.ad, "Woven Basket");
+    assert.ok(g.urunler.every((x) => x[1]), "barkodlu ürünlerin listesinde barkodsuz ürün yok");
+    // Bitir penceresi bilinmeyen kodları söyler
+    const { sayimCihazlari } = await import("../src/server/perakende/stok-belgesi");
+    const c = await sayimCihazlari(kisi.mombasaMuduru, sayimId, "mombasa", db);
+    assert.deepEqual(c.bilinmeyen, { kodlar: ["CLK-01", ...(cift ? [cift] : []), "VASE-01"].sort(), sayi: cift ? 3 : 2 });
+    // Barkod sonradan verildi: sayılan adet aynı üründe
+    await k.urunGuncelle(kisi.ana, "mombasa", sepet, { barkod: "8680000000563" }, db);
+    assert.deepEqual(await gonderOf(["8680000000563"]), [sepet]);
+    const net = await db.select({ urunId: s.magazaStokOkutmalari.urunId, n: sql<number>`sum(adet)::int` }).from(s.magazaStokOkutmalari).where(sql`belge_id = ${sayimId} and urun_id = ${sepet}`).groupBy(s.magazaStokOkutmalari.urunId);
+    assert.deepEqual(net, [{ urunId: sepet, n: 3 }]);
+  });
+
   test("sayılan yer (İç depolar): eylem depoyu geçirir; açılışta, başka şubenin deposunda ve eski kasada depo koduyla reddedilir; tek açık sayım", async () => {
     const b = await import("../src/server/perakende/stok-belgesi");
     const d = await import("../src/server/perakende/ic-depo");

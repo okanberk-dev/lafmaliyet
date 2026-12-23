@@ -109,7 +109,9 @@ yeteneklerin özeti:
 - Toplu gönderim en çok 200 olay; aynı kimlik gönderimde iki kez olamaz; daha önce yazılmış kimlik "yinelenen" sayılır.
 - Barkod okutulan metinden kasanın kuralıyla normalleştirilir ve **belgenin şubesinin** kataloğuyla eşlenir (başka şubenin aynı
   barkodlu ürünü eşlenmez): önce tam eşitlik, yoksa aynı barkodun başka yazımı (12 haneli UPC-A ↔ 13 hane, 14 haneli koli
-  kodu, UPC-E ↔ UPC-A; [BARKOD.md](BARKOD.md) › Aynı barkodun başka yazımı) yalnız tek ürün çıkarsa. İki ürün çıkarsa ya da
+  kodu, UPC-E ↔ UPC-A; [BARKOD.md](BARKOD.md) › Aynı barkodun başka yazımı) yalnız tek ürün çıkarsa. O da yoksa **stok
+  kodu**: barkodu olmayan, arşivde olmayan ürünün stok kodu (boşluk ve büyük-küçük harf ayırmaz; ekranda görünen, sondaki
+  noktasız yazımı da bulunur) yalnız tek ürün çıkarsa. Barkodu olan ürün stok koduyla bulunmaz. İki ürün çıkarsa ya da
   hiçbiri bulunmazsa olay ürünsüz yazılır (bilinmeyen barkod); okunan ham kod olduğu gibi saklanır; sayımda bitişi durdurmaz (belgede listelenir),
   mal kabulde ve çıkışta tamamlamayı durdurur (o adet stoğa giremezdi). Ürün kataloğa eklenince ya da barkodu tanıtılınca okutma
   kendiliğinden eşleşir, yeniden okutulmaz (aşağıda, Bekleyen barkod); yanlış okutulduysa geri alınır.
@@ -457,6 +459,9 @@ bilmediği bir ürün söylerse de (`sozlukToplamlaraGoreEskiMi`: bekleyen okutm
 özet yeniden okunur.
 Sözlük sunucunun kuralıyla eşler (`okutmaBarkodu`, sonra `denkBul`): önce tam eşitlik, yoksa aynı barkodun başka yazımı
 (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E ↔ UPC-A) yalnız tek ürün çıkarsa; iki ürün çıkarsa "bilinmeyen".
+Barkodu olmayan ürünler sözlükte ayrı bir isteğe bağlı listededir (`kodlar`; eski telefon okumaz): barkodla bulunmayan kod
+orada stok koduyla aranır. Okutma kutusunun altında "Barkodu olmayan ürünün stok kodunu yazın" durur. Adı sözlükte olmayan
+barkodsuz ürünün (arşivdeki) adı belgenin yanıtında gelir (`adlar`), o da yoksa "Ürün #…".
 Telefon ve sunucu aynı ürünü söyler, sözlük boşuna yeniden istenmez. Katalogdaki barkod ve okunan kod değiştirilmez.
 
 ### Ölçüm
@@ -562,6 +567,14 @@ hesaplar: hafif sorgu bugünkü maliyeti tek seferde seçer, özetin değeri bü
 satırlarına satırın değeri (`farkSatirDegeri`). Müdürün sorgusu `alis_maliyeti`'ni seçmez, yanıtında `deger` anahtarı yoktur;
 müdürün ve personelin ekranı değişmedi. Sayım ekranı (`/panel/magaza/sayim/[id]`) bu yüzden para sınıfında `hazir`dır
 (`src/lib/ekran-para.ts`): yabancı para birimli mağazada da açık.
+
+**Bilinmeyen kodlar** Bitir, Tamamla ve Onayla pencerelerinde adıyla yazılır: ilk beşi ve kalanın sayısı ("Bilinmeyen kodlar
+(stoğa girmez): …"; `bilinmeyenKodOzeti`). Kapanışta kendiliğinden eşlenecek kod bu satıra girmez.
+
+**Kasada karşılığı olmayan ilk sayım.** Mağazada uygulanmış sayım yokken sayılan ürünlerin hepsi kasada yoksa (kasa ürünleri henüz çekmemiş) onay kapalıdır, sunucu
+da reddeder (`hicbiriKasadaYok`): uygulanacak satır yoktur ve mağazanın tek açılış sayımı boşa giderdi. Ekran kasada günün
+açılmasını, birkaç dakika beklenmesini ve sayımın yeniden açılıp bitirilmesini söyler, "Saymaya devam" düğmesi yanındadır. Bir
+kısmı kasada yoksa onaylanır; pencere sayısını yazar ("N ürün kasada yok: adedi yazılmaz").
 
 **Onay** (`stok.onay`). Kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçilir; **varsayılan yok**, seçmeden Onayla
 kapalı (sunucu da reddeder). Sayılmayan yoksa soru çıkmaz (Değiştirme gönderilir). Pencere: "Onay geri alınmaz; kasa

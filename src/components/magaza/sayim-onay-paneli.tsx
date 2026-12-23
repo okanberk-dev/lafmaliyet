@@ -7,7 +7,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
-import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
+import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type BilinmeyenKodlar, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { degerYaz, onayMetinleri, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
@@ -15,7 +16,8 @@ import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { stokSayiminiOnayla } from "@/server/actions/stok-belgesi";
 
-import { genelMetin, Uyari } from "./sayim-bitir";
+import { SayimEylemleri } from "./sayim-eylemleri";
+import { BilinmeyenKodUyarisi, genelMetin, Uyari } from "./sayim-bitir";
 
 /*
  * Onay (KP-48b; yalnız `stok.onay`, incelemede): kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçimi zorunlu
@@ -34,6 +36,10 @@ export interface OnayOzeti {
   fazla: number;
   sayilmayan: number;
   sayilmayanBeklenen: number;
+  /** Sayılan ama kasada karşılığı olmayan ürün (adedi yazılmaz) */
+  kasadaYok?: number;
+  /** Sayılanların hiçbiri kasada yok: onay kapalı, sayım yeniden açılır */
+  hicbiriKasadaYok?: boolean;
   /** Yalnız yöneticinin özetinde */
   deger?: FarkDegeri;
 }
@@ -47,6 +53,7 @@ export function SayimOnayPaneli({
   kasa,
   para,
   acilisDegil = false,
+  bilinmeyen,
 }: {
   belgeId: number;
   surum: number;
@@ -56,6 +63,8 @@ export function SayimOnayPaneli({
   kasa: KasaStokDurumu;
   para?: DegerParasi;
   acilisDegil?: boolean;
+  /** Katalogda karşılığı olmayan kodlar (pencerede ilk beşi) */
+  bilinmeyen?: BilinmeyenKodlar;
 }) {
   const om = onayMetinleri(dil);
   const router = useRouter();
@@ -63,8 +72,9 @@ export function SayimOnayPaneli({
   const [acik, setAcik] = useState(false);
   const [hata, setHata] = useState<SayimEylemHatasi | null>(null);
   const [bekliyor, basla] = useActionTransition();
-  const sor = kararGerekli(ozet.sayilmayan);
-  const etkin = onayDugmesiEtkin({ durum: "incelemede", sayilmayan: ozet.sayilmayan, karar, bekliyor });
+  // Kasada hiçbir karşılığı olmayan sayımda sorulacak karar da yok: yol sayımı yeniden açmak
+  const sor = !ozet.hicbiriKasadaYok && kararGerekli(ozet.sayilmayan);
+  const etkin = onayDugmesiEtkin({ durum: "incelemede", sayilmayan: ozet.sayilmayan, karar, bekliyor, hicbiriKasadaYok: ozet.hicbiriKasadaYok });
   const gidecek = gonderilecekKarar(ozet.sayilmayan, karar);
   const { degisecek, sifirlanacak } = kararlaDegisen(ozet, gidecek);
   const deger = ozet.deger && para ? ozet.deger : null;
@@ -108,6 +118,12 @@ export function SayimOnayPaneli({
       </h2>
       {egitim ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
       {kasa !== "destekliyor" ? <Uyari ton="warn">{om.kasaStok[kasa]}</Uyari> : null}
+      {ozet.hicbiriKasadaYok ? (
+        <div className="flex flex-col gap-2" data-hicbiri-kasada-yok="">
+          <Uyari ton="warn">{magazaHata[dil].belge.onay.hicbiriKasadaYok}</Uyari>
+          <SayimEylemleri belgeId={belgeId} surum={surum} durum="incelemede" dil={dil} yalniz="devam" />
+        </div>
+      ) : null}
       {sor ? (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium text-ink">{om.karar}</legend>
@@ -153,6 +169,7 @@ export function SayimOnayPaneli({
           <ul className="flex flex-col gap-1.5 text-sm text-ink">
             <li data-degisecek={degisecek}>{om.degisecek(degisecek)}</li>
             {sor ? <li data-sifirlanacak={sifirlanacak}>{gidecek === "sifirla" ? om.sifirlanacak(sifirlanacak) : om.sayilmayanDegismez(ozet.sayilmayan)}</li> : null}
+            {ozet.kasadaYok ? <li data-kasada-yok={ozet.kasadaYok}>{om.kasadaYokSatiri(ozet.kasadaYok)}</li> : null}
             <li className="text-ink-mute">{om.eksikFazla(ozet.eksik, ozet.fazla)}</li>
           </ul>
           {deger && para ? (
@@ -176,6 +193,7 @@ export function SayimOnayPaneli({
               ) : null}
             </ul>
           ) : null}
+          <BilinmeyenKodUyarisi bilinmeyen={bilinmeyen} dil={dil} />
           {egitim ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
           {hata ? (
             <Uyari ton="bad" alert>

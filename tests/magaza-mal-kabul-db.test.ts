@@ -917,6 +917,22 @@ describe("mağazada mal kabul ve stok çıkışı, veritabanında", { skip: !SER
     for (const x of [eski, mk]) assert.ok((await eylem.stokBelgesiniIptalEt(x.id, "Deneme belgesi")).ok, "iptal");
   });
 
+  test("mal kabul: barkodu olmayan ürün stok koduyla alınır; barkodlu ve arşivdeki ürünün stok kodu Tamamla'yı durdurur ve adıyla yazılır", async () => {
+    await oturum(kisi.mudur);
+    const k = await import("../src/server/perakende/katalog");
+    const tepsi = (await k.urunOlustur(kisi.ana, "nairobi", { ad: "Serving Board", sku: "BRD-9", kategoriYolu: "Kitchen > Boards", fiyat: 700_00 })).urun.id;
+    await k.urunOlustur(kisi.ana, "nairobi", { ad: "Jug", sku: "JUG-9", barkod: "8680000000570", kategoriYolu: "Kitchen > Jugs", fiyat: 700_00 });
+    const eski = (await k.urunOlustur(kisi.ana, "nairobi", { ad: "Old Jar", sku: "JAR-9", kategoriYolu: "Kitchen > Jars", fiyat: 700_00 })).urun.id;
+    await db.update(s.perakendeUrunler).set({ arsivlendiAt: new Date() }).where(eq(s.perakendeUrunler.id, eski));
+    const mk = await malKabulAc("INV-0909");
+    assert.equal((await gonder(kisi.mudur, mk.id, TELEFON_B, [olay("brd-9", 4), olay("JUG-9"), olay("JAR-9")])).durum, 200);
+    assert.deepEqual(await netOf(mk.id), { [tepsi]: 4, "JUG-9": 1, "JAR-9": 1 });
+    const { tamamlamaOnizlemesi } = await import("../src/server/perakende/stok-belgesi");
+    const o = await tamamlamaOnizlemesi(kisi.mudur, mk.id, "nairobi", db);
+    assert.deepEqual([o.engeller.map((e) => e.kod), o.bilinmeyen], [["bilinmeyen"], { kodlar: ["JAR-9", "JUG-9"], sayi: 2 }]);
+    assert.ok((await eylem.stokBelgesiniIptalEt(mk.id, "Deneme belgesi")).ok);
+  });
+
   // ---------------------------------------------------------------- Yanıtı kaybolan gönderim
 
   test("yanıtı kaybolan okutma ve adet düzeltmesi dört belge türünde de bir kez sayılır", async () => {

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { kuyrukAnahtari, kuyrukOku } from "@/lib/perakende/sayim-kuyruk";
-import { cihazEtiketi, geridekiCihazlar, sayimEylemHatasi, type SayimCihazi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
+import { cihazEtiketi, geridekiCihazlar, sayimEylemHatasi, type BilinmeyenKodlar, type SayimCihazi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { kuyrukMetni, onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -33,6 +33,7 @@ export interface CihazVerisi {
   simdi: string;
   yerel: number;
   buCihaz: string;
+  bilinmeyen?: BilinmeyenKodlar;
 }
 
 export function SayimBitir({
@@ -81,7 +82,7 @@ export function SayimBitir({
         return;
       }
       const d = r.data;
-      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi() });
+      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}) });
       if (d.belge.surum !== surum || d.belge.durum !== "sayiliyor") setHata({ kod: "belge_degisti" });
     } catch {
       setYukHatasi({ kod: "genel", metin: "" });
@@ -186,6 +187,7 @@ export function OkutanCihazlar({ veri, kisiId, dil, geriKalanNotu }: { veri: Cih
             {geriKalanNotu === null ? null : <p className="text-ink-mute">{geriKalanNotu ?? om.geriKalanNotu}</p>}
           </div>
         ) : null}
+        <BilinmeyenKodUyarisi bilinmeyen={veri.bilinmeyen} dil={dil} />
         {veri.yerel > 0 ? <Uyari ton="warn">{om.yerelBekleyen(veri.yerel)}</Uyari> : null}
         {veri.kasa !== "destekliyor" ? <Uyari ton="warn">{om.kasaStok[veri.kasa]}</Uyari> : null}
         <section className="flex flex-col gap-2">
@@ -229,6 +231,16 @@ export function OkutanCihazlar({ veri, kisiId, dil, geriKalanNotu }: { veri: Cih
           </p>
         </section>
     </>
+  );
+}
+
+/** Katalogda karşılığı olmayan kodlar: Bitir, Tamamla ve Onayla pencerelerinde aynı satır */
+export function BilinmeyenKodUyarisi({ bilinmeyen, dil }: { bilinmeyen?: BilinmeyenKodlar | null; dil: SubeDili }) {
+  if (!bilinmeyen?.sayi) return null;
+  return (
+    <Uyari ton="warn">
+      <span data-bilinmeyen-kodlar={bilinmeyen.sayi}>{onayMetinleri(dil).bilinmeyenKodlar(bilinmeyen.kodlar.join(", "), bilinmeyen.sayi - bilinmeyen.kodlar.length)}</span>
+    </Uyari>
   );
 }
 

@@ -41,6 +41,7 @@ import {
   sayimBasligi,
   sayimDurumu,
   sayimSozlugu,
+  sayimStokKodlari,
   STOK_BASKA_SUBE,
   STOK_KAPALI,
   STOK_PERAKENDE_DEGIL,
@@ -273,8 +274,8 @@ export async function sozluguVer(request: Request): Promise<Response> {
   return kapiyla(async () => {
     const q = new URL(request.url).searchParams;
     const { kisi, subeId } = await kapi(q.get("sube"), false);
-    const urunler = await sayimSozlugu(kisi, subeId);
-    const govde = JSON.stringify({ v: SAYIM_SOZLESME_SURUMU, urunler });
+    const [urunler, kodlar] = await Promise.all([sayimSozlugu(kisi, subeId), sayimStokKodlari(kisi, subeId)]);
+    const govde = JSON.stringify({ v: SAYIM_SOZLESME_SURUMU, urunler, ...(kodlar.length ? { kodlar } : {}) } satisfies SozlukYaniti);
     const etag = `"${createHash("sha1").update(govde).digest("base64url")}"`;
     const basliklar = { "Cache-Control": "private, no-cache", ETag: etag, Vary: "Cookie" };
     const gelen = request.headers.get("if-none-match");

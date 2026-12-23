@@ -659,3 +659,23 @@ test("onay paneli ve penceresi: sayılmayan tek üründe İngilizce tekil, Türk
   assert.equal(tr.kararAciklama(1), "Kasa 1 ürünün sayılmadığını bildirdi. Ne olsun? Seçmeden onaylanmaz.");
   assert.equal(tr.sayilmayanDegismez(1), "1 sayılmayan ürün değişmeyecek");
 });
+
+test("sayılanların hepsi kasada yoksa onay kapalı; bir kısmı yoksa açık; metinler iki dilde", async () => {
+  const { hicbiriKasadaYok } = await import("../src/lib/perakende/sayim-onay");
+  const yok = satir(3, { kasadaYok: true, beklenen: 0 });
+  const sayilmayan = satir(null, { sayilmadi: true, beklenen: 4 });
+  assert.equal(hicbiriKasadaYok([yok, yok, sayilmayan]), true);
+  assert.equal(hicbiriKasadaYok([yok, satir(0)]), false, "biri kasada");
+  assert.equal(hicbiriKasadaYok([sayilmayan]), false, "sayılmış satır yok");
+  assert.equal(hicbiriKasadaYok([]), false);
+  const o = { durum: "incelemede", sayilmayan: 0, karar: null };
+  assert.equal(onayDugmesiEtkin(o), true);
+  assert.equal(onayDugmesiEtkin({ ...o, hicbiriKasadaYok: true }), false);
+  assert.equal(onayDugmesiEtkin({ ...o, sayilmayan: 2, karar: "sifirla", hicbiriKasadaYok: true }), false);
+  assert.equal(onayMetinleri("tr").kasadaYokSatiri(3), "3 ürün kasada yok: adedi yazılmaz");
+  assert.equal(onayMetinleri("en").kasadaYokSatiri(3), "3 products are not at the till: their quantity will not be saved");
+  const { magazaHata, magazaIngilizcesi } = await import("../src/lib/perakende/hata-metin");
+  const tr = magazaHata.tr.belge.onay.hicbiriKasadaYok;
+  assert.ok(tr.includes(`“${onayMetinleri("tr").saymayaDevam}”`), "düğmenin adı ekrandaki gibi");
+  assert.equal(magazaIngilizcesi(tr), magazaHata.en.belge.onay.hicbiriKasadaYok);
+});

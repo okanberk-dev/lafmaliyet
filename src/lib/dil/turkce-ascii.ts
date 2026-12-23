@@ -163,7 +163,7 @@ temizlenmesini temizler temizleyin temizlik temkinli temposu tempoyla tercih ter
 teslimde teslimden teslime teslimi tipi tire tireden toplam toplama toplamdaki toplamdan toplamlara toplu
 transferi transferine transferiyle transferle turuncu tut tutacak tutar tutarda tutardaki tutardan tutarla
 tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa tuttu tutulmadan tutulmaz tutulur tutuluyor tutun
-tutup tutuyor ucu un una unda undan unki unuttum unutulan unvan urun uyan uyar uygula uygulama uygulamada
+tutup tutuyor ucu ucuza un una unda undan unki unuttum unutulan unvan urun uyan uyar uygula uygulama uygulamada
 uygulamadaki uygulamadan uygulamalar uygulamaya uygulamayla uygulamaz uygulanacak uygulananlar uygulanmayacak
 uygulanmayan uygulanmaz uygular uygun uyku uykuya uymuyor uyumaz uyumlu uyumu uyumunu uyuyor uzakta uzaktaki
 uzaktan uzat uzatma uzun vade vakti var vardiya vardiyalardan varken varsa ve ver verdi verdim veresiye vergi

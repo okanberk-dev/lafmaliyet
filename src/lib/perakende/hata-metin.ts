@@ -331,6 +331,7 @@ export const magazaHata = katalog("mağaza hataları", {
       onay: {
         karar: "Sayılmayan ürünler için seçim yapın: Değiştirme ya da Sıfırla",
         cok: (n: number) => `Sayım ${tr(n)} satırı aşıyor: saymaya devam edip bölüm bölüm sayın`,
+        hicbiriKasadaYok: "Sayılan ürünler kasada henüz yok. Kasada günü açın, birkaç dakika bekleyin, sonra “Saymaya devam” ile sayımı açıp yeniden bitirin.",
         kesirli: (ad: string) => `Sayımda adetle sayılmayan ürün var (${ad}): saymaya devam edip okutmasını geri alın`,
         sifirlaCok: (n: number) => `Sıfırla seçilemez: belge ${tr(n)} satırı aşıyor; bölüm bölüm sayın ya da Değiştirme'yi seçin`,
         sifirlaSigmaz: `Sıfırla seçilemez: belge ${SIGMAZ_TR}; bölüm bölüm sayın ya da Değiştirme'yi seçin`,
@@ -624,6 +625,7 @@ export const magazaHata = katalog("mağaza hataları", {
       onay: {
         karar: "Choose what happens to the products that weren't counted: Keep or Set to zero",
         cok: (n) => `The count has more than ${en(n)} lines: continue counting and count section by section`,
+        hicbiriKasadaYok: "The counted products are not at the till yet. Open the day on the till, wait a few minutes, then reopen the count and finish it again.",
         kesirli: (ad) => `The count has a product that isn't counted in units (${ad}): continue counting and undo its scans`,
         sifirlaCok: (n) => `Set to zero isn't possible: the document has more than ${en(n)} lines. Count section by section or choose Keep`,
         sifirlaSigmaz: `Set to zero isn't possible: the document is ${SIGMAZ_EN}. Count section by section or choose Keep`,
