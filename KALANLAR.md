@@ -71,11 +71,10 @@ mağazada söylenir, reddedilen gün sonu şubenin sayfasına götürür, stok k
 onaylanmaz, yurt dışı şubesinin kasa raporunda yazarkasa yok ve M-Pesa ayrı satırda, az kalan eşiği kasaya menü kalemiyle gider
 (`docs/ASILPOS.md` › Geçiş günü, `docs/MAGAZA-STOK.md`, `docs/KASA-RAPORU.md` › Ülkeye bağlı alanlar). Sıradakiler:
 
-1. Kasa menü kalemindeki `azEsigi`'ni okuyup kendi az kalan listesinde kullanmalı (kasa reposunun dilimi).
-2. Kasanın müşterisi tek adımda değişim: bugün iade ve yeni satış iki ayrı kayıttır.
-3. Var olan testlerin sabitlediği bir yer bilerek bugünkü gibi bırakıldı (23 Aralık 2026): "Tümü"nün "Toplamda yok" satırı
+1. Kasa tarafı bitti: menü kalemindeki `azEsigi`'ni kasa 0.103.0 okur, tek akışta değişim kasa 0.102.0'da.
+2. Var olan testlerin sabitlediği bir yer bilerek bugünkü gibi bırakıldı (23 Aralık 2026): "Tümü"nün "Toplamda yok" satırı
    Kaçak raporu'nda yok (öbür raporlarda var).
-4. Bilinsin: az kalan eşiği kasaya gittiği için var olan üç testin beklentisi değişti (`tests/az-kalan-db.test.ts`,
+3. Bilinsin: az kalan eşiği kasaya gittiği için var olan üç testin beklentisi değişti (`tests/az-kalan-db.test.ts`,
    `tests/az-kalan.test.ts`, `tests/perakende-kasa-menu.test.ts`): eskiden yalnız eşik değişince menü işareti oynamazdı, şimdi
    oynar. Kafe menüsünün sabit dosyaları değişmedi. Toplu indirimin testi (`tests/magaza-urun-db.test.ts`) de
    artık fiyatı artıracak indirimin atlandığını bekler. Yurt dışı mağazasının Satışlar testi (`tests/yabanci-rapor-db.test.ts`)
@@ -127,8 +126,8 @@ listesi #613'ün açıklamasında.
 eşiği (form, toplu işlem, içe aktarma sütunu) ve mağazanın kendi eşiği (Stok özetinde). Kural `docs/MAGAZA-STOK.md` › Az kalan
 eşiği. Kafeler ve kasanın aldığı ürün listesi aynı. Sırada:
 
-1. **Eşiğin kasada okunması** (kasa deposu): panel eşiği 0.145.0'dan beri menü kaleminde gönderir (`azEsigi`), yalnız eşik
-   değişince de menü işareti oynar. Kasanın Yönetim › Stok ekranı onu okuyana dek kendi eşiğiyle süzer.
+1. **Eşiğin kasada okunması bitti** (kasa 0.103.0): panel eşiği 0.145.0'dan beri menü kaleminde gönderir (`azEsigi`), yalnız eşik
+   değişince de menü işareti oynar. Kasanın Yönetim › Stok ekranı eşiği gelen ürünü onunla süzer; daha eski kasa kendi sınırıyla.
 2. Bugün ekranı, zil, mağazanın sabah e-postası ve asistan mağazanın az kalan ürününü henüz saymıyor; eklenince
    `src/lib/perakende/az-kalan.ts` çağrılır.
 3. "Tümü" görünümü mağazanın az kalanını göstermez (bugünkü gibi).

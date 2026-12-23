@@ -199,7 +199,7 @@ deposu `shared/urun-alanlari.ts`, KP-13; vergi kodu KP-6) aynı anlamda ve aynı
 | `rev`, `updated_at` | `rev`, `updatedAt` | değişiklik işareti |
 | `mense_ulke`, `ambalaj_birimi`, `miktar_birimi`, `siniflandirma_kodu` | gitmez | KRA alanları (eTIMS dalgası) |
 | `alis_maliyeti` | gitmez (okunmaz bile) | — |
-| `az_esigi` | `azEsigi` (ürününki; boşsa mağazanın seçtiği eşik; ikisi de yoksa alan yok) | kasanın sonraki dilimi okur; bilmeyen kasa yok sayar |
+| `az_esigi` | `azEsigi` (ürününki; boşsa mağazanın seçtiği eşik; ikisi de yoksa alan yok) | kasa 0.103.0'dan beri okur; bilmeyen kasa yok sayar |
 
 Kataloğa yazan her yol (ekle, düzenle, arşivle, arşivden al, toplu işlem, içe aktarmanın uygulanması ve geri alınması) ve
 mağazanın KDV seçimi aynı işlemde şubenin menü işaretini oynatır; yazım yoksa oynatmaz. Yalnız az kalan eşiği yazıldıysa ürünün

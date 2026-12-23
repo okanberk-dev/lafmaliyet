@@ -4,14 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.145.0 (23 Aralık 2026)
+## 0.145.0 (24 Aralık 2026)
 
 - Mağazanın AsilPOS'a geçiş günü girilmemişse artık söyleniyor: yönetim konsolunun Genel durum'unda uyarı satırı var, basınca şubenin sayfası açılıyor. O gün girilene kadar gelen günler deneme sayılır. Mağaza müdürü de Kasa raporu'nda nedenini ve kime soracağını okuyor.
 - Mağaza kasasının gün sonu panele yazılamazsa zildeki satır artık şubenin sayfasındaki AsilPOS kartına götürüyor; reddedilen günler orada görünüyor. Mağaza müdürüne de kısa bir satır düşüyor.
 - Barkodu olmayan ürün sayımda ve mal kabulde stok kodu yazılarak sayılıyor. Bilinmeyen kodlar belgeyi bitirirken adıyla yazılıyor; okunamayan barkodda uyarı sesi çalıyor.
 - Mağaza sayımında sayılan ürünlerin hiçbiri kasada yoksa onay kapalı: önce kasada günü açmanız istenir, sayımınız boşa gitmez.
 - Yurt dışındaki mağazanın kasa raporunda yazarkasa bölümü ve fiş fotoğrafı yok, geç rapor da fotoğraf istemiyor. M-Pesa ay kutusunda, günün satırında ve gün sonu e-postasında ayrı yazıyor; "Diğer" yalnız kalanı gösteriyor.
-- Az kalan eşiği artık kasaya da gidiyor. Kasa bu eşiği kendi sonraki sürümüyle kullanmaya başlayacak.
+- Az kalan eşiği artık kasaya da gidiyor: kasanın az kalan listesi (kasa 0.103.0'dan beri) panelde seçilen eşiği kullanıyor.
 - Toplu indirim fiyatı artırmıyor: zaten daha ucuza satılan ürün, nedeni yazılarak atlanıyor.
 - Fiyatı 0 olan ürün için uyarı var: kasaya gitmez, satılamaz. Ürünü kaydedince kasaya ne kadar sürede gideceği yazıyor. Aynı kategori büyük ya da küçük harfle yazılınca ikinci kez açılmıyor. İçe aktarma önizlemesinde varyant ve fiyat adın yanında.
 - "Tümü" seçiliyken Genel bakış, Kasa raporu ve Raporlar toplama girmeyen şubeyi adıyla söylüyor ("Toplamda yok: …"); ada basınca o şube açılıyor.
