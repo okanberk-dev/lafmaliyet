@@ -193,3 +193,9 @@ test("gönderenler markayı alıcıdan okur; kişiye giden hiçbir yol atlanmaz"
   assert.ok(!/sendEmail\(\{ from: resolveFrom/.test(davet));
   assert.match(read("src/server/actions/branches.ts"), /name: subeHesapAdi\(b\.name, tip\.locale\)/);
 });
+
+test("haftalık özetin önizlemesi gidecek e-postayla aynı markada: şubenin özeti şubenin markasıyla", () => {
+  const eylem = read("src/server/actions/weekly.ts");
+  assert.match(eylem, /renderWeekly\(summary, \{ today: summary\.week\.day, sube: branch\.name, marka: epostaMarkasi\(branch\) \}\)/);
+  assert.match(eylem, /renderWeekly\(summary, \{ today: summary\.week\.day \}\)/, "işletme geneli özet kafelerin markasıyla");
+});
