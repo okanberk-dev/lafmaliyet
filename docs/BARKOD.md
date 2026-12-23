@@ -348,6 +348,8 @@ Okuyucu yalnız metni gönderir; biçim metinden tanınır:
   içinde denetler. 6 haneli sayı ya da harfli kod bu gruptadır.
 - Mağazanın kendi etiketleri Code 128 ile basılmış 8, 12 ya da 13 haneli sayılarsa EAN sanılıp reddedilebilir. O zaman
   okuyucuda "AIM kimliği" açılır: okuyucu kodun önüne simgeyi yazar, panel onu atar ve Code 128 kodunu denetlemeden alır.
+  Panelin bastığı etikette bu olmaz: 8, 12 ve 13 haneli kod EAN ya da UPC olarak çizilir, sağlaması tutmayan hiç çizilmez;
+  mağaza içi kod da sağlama haneli EAN-13'tür ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) › Etiket).
 - Boş, 80 karakterden uzun ya da yazdırılamayan karakterli metin barkod sayılmaz.
 
 ### Aynı barkodun başka yazımı (denk biçimler)

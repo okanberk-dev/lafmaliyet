@@ -261,7 +261,7 @@ yalnız kendi oranı seçilmemiş ürünlere geçer; ayrık ürün formdan, topl
 
 KP-20b (gün alımında perakende satırını bu kataloğa bağlamak; geldi, §1 ve [ASILPOS.md](ASILPOS.md) › Mağaza satırı), KP-21 (toplu içe aktarma; geldi, §10; KP-21b tedarikçi dökümü geldi, §10.14), KP-22 (menü ucunda perakende
 kalemi; panel payı geldi, §7; alanların kasada ürüne yazılması kasa deposunda), KP-23 (ürün ekranı ve sunucu eylemleri; geldi, §9), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
-kimin gördüğü orada kesinleşti: yalnız yönetici; geldi, [MAGAZA-STOK.md](MAGAZA-STOK.md) §14).
+kimin gördüğü orada kesinleşti: yalnız yönetici; geldi, [MAGAZA-STOK.md](MAGAZA-STOK.md) §14), KP-52 (raf ve ürün etiketi; geldi, §9.10).
 
 ## 9. Ürün ekranı (KP-23)
 
@@ -449,6 +449,61 @@ veritabanıyla akış `tests/magaza-urun-db.test.ts` (liste, kapı, maliyet, kö
 tarayıcıda `scripts/magaza-urun-e2e.ts` (320, 768 ve 1280 px; yatay taşma, 44 px hedef, İngilizcede Türkçe harf); Türkiye
 ve Kenya mağazalarının ayrımı (KRA alanları, KDV oranı adı, mal kabulün belge numarası örneği) `scripts/magaza-tr-ke-e2e.ts`. Tarayıcı
 denemesi Turbopack derlemesiyle koşar: Tailwind yalnız Turbopack'in yükleyicisinde, `--webpack` derlemesi biçimsiz çizer.
+
+### 9.10 Etiket (KP-52)
+
+Ürünler'de "Etiket bas": seçilen ürünler, seçim yoksa süzgecin tamamı. Tamamlanmış mal kabulün sayfasında da var (fişin
+ürünleri; istenirse kabul edilen adet kadar). Düğme `katalog.yonet` ile (yönetici, müdür) ve şubede "Raf ve ürün etiketi"
+(`etiket`) açıkken görünür; veri katmanı aynı kapıyı yeniden denetler. Arşivdeki ürünün etiketi basılmaz, sayısı yazar. Fiyatı 0 olan ürünün etiketi de basılmaz (kasa da o ürünü
+almaz); pencere bu ürünleri adıyla yazar. Satış dışı ürünün etiketi basılır, kaç ürün olduğu yazar.
+Pencere ekranın dilindedir (kişinin seçimi, yoksa şubenin; [DIL.md](DIL.md)); basılan etiket ve dosyanın adı fiş gibi şubenin
+dilinde kalır, kimin bastığına göre değişmez.
+
+**Etikette:** ürünün adı (dosyadaki gibi: çevrilmez, harfi büyütülmez; satırlara bölünür), renk
+ve ebat, satış fiyatı (`fiyatMetni`: KES tam şilin, TRY kuruşlu; sığmazsa yazısı küçülür, kısalmaz), barkod ve haneleri.
+Metre ve kilogramla satılanda birim fiyatın hemen yanında yazar ("1,250 KES / metre") ve o da kısalmaz. Sığmayan renk ve
+ebatta önce en uzun değer "…" ile kısalır, ebat gibi kısa değer bütün kalır. Küçük etikette fiyatın yanına sığmayan renk ve
+ebat adın ikinci satırına geçer. **Sığmayan ad:** yazısı küçülür (küçük etikette 5, ortada 7, rafta 9 puntoya kadar; küçük etikette
+gerekirse iki sık satır ad, altında nitelik), yine sığmazsa ortasından "…" ile kısalır: "… Tek Kişilik" ile "… Çift Kişilik" gibi
+yalnız sonu farklı adlar ayrı kalır. Adı ya da niteliği seçilen boyda kısalan ürünler pencerede, tam sığdığı boyla birlikte
+yazar (`etiketKisalir`; pencere ve PDF aynı harf genişlikleriyle ölçer, `src/lib/perakende/etiket-yazi.ts`). Yazı tipi vardiya PDF'ininki (Inter'in Türkçe alt kümesi, `src/server/vardiya/fonts`):
+içinde olmayan karakterin yerine "?" basılır ve pencere hangi ürünler olduğunu söyler.
+
+| Boy | Ölçü | Sayfada | Çizgi (EAN-13) |
+| --- | --- | --- | --- |
+| Küçük ürün etiketi | 38,1 × 21,2 mm | 65 (5 × 13) | 0,30 mm |
+| Ürün ve küçük raf etiketi | 63,5 × 38,1 mm | 21 (3 × 7) | 0,34 mm |
+| Raf etiketi | 99,1 × 38,1 mm | 14 (2 × 7) | 0,34 mm |
+
+Ölçüler ve yerleşim `src/lib/perakende/etiket.ts`'te (saf); pencere sayfa sayısını PDF'in kullandığı aynı kuralla hesaplar.
+Ürün başına 1-100 kopya, ilk boş etiketin sırası (yarım kalan kâğıt), bir dosyada en çok 5.000 etiket. Seçimler sunucuda ve
+tarayıcıda saklanmaz. Yazdırma ölçeği %100 olmalı; PDF yazdırma penceresinden ölçeklenmeden açılmayı ister.
+
+**Barkodun simgesi** (`barkodCizimi`): 13 hane EAN-13, 12 hane UPC-A, 8 hane EAN-8; UPC-E numarası ve başka her kod Code 128
+(kodun kendisi). Çizgi genişliği yazıcının tam noktasıdır (600 nokta/inçte 8, 7 ya da 6 nokta; en incesi 0,25 mm), sığan en
+kalını seçilir; iki yanda simgenin sessiz alanı boş kalır. Şu kodlar **çizilmez**, etikette yalnız yazıyla durur ve pencere
+ürünü nedeniyle yazar: sağlama hanesi tutmayan 8, 12 ve 13 hane (okuyucu reddeder), boşluk ya da ASCII dışı karakter
+taşıyan, `]` ile başlayan, seçilen etikete en ince çizgiyle sığmayan. Çizilen her simge testte kameranın kendi okuyucusuyla
+okunur: çıkan kod kayıtlı kod ya da denk yazımı olmalı (`tests/magaza-etiket.test.ts`).
+
+**Mağaza içi kod** (`magazaIciKodVer`): barkodsuz ürüne GS1'in dükkâna ayırdığı 20-29 önekinden EAN-13: `2000`, sekiz haneli
+sıra, sağlama hanesi (blok dolarsa `2100`, `2200` …). **Verilen kod başka ürüne geçmez:** ürünün barkodu sonradan değişse ya da
+silinse de etiketi rafta kalmış olabilir. Şubenin verilmiş en büyük sırası `branch_settings`'te durur (`magaza.ici-kod`; ayar
+değil sayaç, ekranı yok) ve sıra ondan, ürünlerin (arşiv dahil) ve bütün okutmaların kodlarından sonrakidir. Parti başlarken
+kodları sayaçtan ayrılır, yazılmayan sıra boş kalır (sırada atlama olağandır). Yazım ürün düzenlemenin yoludur (`urunGuncelle`): tekillik, sürüm, kasanın ürün
+listesi ve bekleyen okutmaların bağlanması elle yazılan barkoddaki gibi işler; işlem geçmişine "Perakende ürünü güncellendi"
+satırında "barkod, mağaza içi kod" diye yazılır. Var olan barkodun üstüne yazılmaz: ürün barkodsuz okunduğu andaki sürümüyle
+yazılır, arada barkodu yazıldıysa olduğu gibi kalır ve pencere söyler. Birkaç kişi aynı anda kod verirse sayaç onları
+sıraya sokar, her biri kendi ayırdığı kodları yazar. Pencere 25'erli partilerle ilerler; yarıda kalırsa verilen kodlar geçerlidir, yeniden basınca kalanlara verilir. Kod
+yalnız bu şubede geçerlidir: başka mağaza aynı kodu başka ürüne verebilir.
+
+**PDF ucu** `POST /api/magaza/etiket` (`{ sube, hedef, boy, kopya, baslangic }`): oturum, `katalog.yonet`, panelin kendi sayfası
+(Origin = Host); ret `{ metin }`.
+
+**Ölçüm (geliştirme bilgisayarı, 22 Aralık 2026):** 5.000 ayrı ürünün etiketi boşta 2,5-3,6, yük altında 4-7 saniyede çizilir,
+dosya 0,9-1,0 MB (tek yanıtın sınırı 4,5 MB, ucun süresi 60 saniye); kataloğun tamamı (1.400 ürün) küçük etikette 22 sayfa.
+
+**Yapılmadı:** etiket yazıcısı (rulo) ve ZPL, eski fiyatı üstü çizili indirim etiketi, kendi ölçüsünü yazma.
 
 ## 10. Toplu içe aktarma (KP-21)
 

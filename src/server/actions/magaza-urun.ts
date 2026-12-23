@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import type { UrunDuzenlemeGirdisi, UrunOlusturmaGirdisi } from "@/lib/perakende/katalog";
+import { etiketHedefiOku } from "@/lib/perakende/etiket";
 import type { EslesmeSonucu } from "@/lib/perakende/stok-belgesi";
 import { requireCan } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
@@ -22,6 +23,7 @@ import {
   type TopluSecim,
   type TopluUygulama,
 } from "@/server/perakende/katalog";
+import { etiketOzeti, magazaIciKodVer, type EtiketOzeti, type KodSonucu } from "@/server/perakende/etiket";
 import { magazaKisisiOf as kisiOf } from "@/server/perakende/kisi";
 import { urunAdlaBul, urunBul, urunKarti, type AdlaBulunanlar, type UrunKarti } from "@/server/perakende/urun-bul";
 import { UserError } from "@/server/user-error";
@@ -194,5 +196,27 @@ export async function magazaUrunAdlaBul(subeId: string, arama: string): Promise<
     const me = await requireCan("stok.say", "sube");
     const r = await sarmala(() => urunAdlaBul(kisiOf(me), String(subeId), String(arama ?? ""), getDb()));
     return r.ok ? { ok: true, sonuc: r.deger } : r;
+  });
+}
+
+/** Etiket penceresinin özeti (KP-52; yazım yok). PDF'in kendisi src/app/api/magaza/etiket/route.ts */
+export async function magazaEtiketOzeti(subeId: string, hedef: unknown): Promise<{ ok: true; ozet: EtiketOzeti } | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    const h = etiketHedefiOku(hedef);
+    if (!h) return { ok: false, kod: "genel", metin: "Etiket isteği geçersiz" };
+    const r = await sarmala(() => etiketOzeti(kisiOf(me), String(subeId), h, getDb()));
+    return r.ok ? { ok: true, ozet: r.deger } : r;
+  });
+}
+
+/** Barkodsuz ürünlere mağaza içi kod (en çok 25; pencere çok ürünü parça parça gönderir). Var olan barkoda dokunmaz */
+export async function magazaIciKodlariVer(subeId: string, ids: unknown): Promise<{ ok: true; sonuc: KodSonucu } | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    const r = await sarmala(() => magazaIciKodVer(kisiOf(me), String(subeId), Array.isArray(ids) ? ids : [], getDb()));
+    if (!r.ok) return r;
+    if (r.deger.verilen > 0) yenile();
+    return { ok: true, sonuc: r.deger };
   });
 }

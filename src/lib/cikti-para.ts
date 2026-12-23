@@ -151,6 +151,7 @@ export const CIKTI_PARA_SINIFI = {
   ),
   "dosya:/api/muhasebe/paket": para("muhasebe paketi", "dosya", "Perakende şubede ekranda zaten gizli (KP-10); uç da reddeder. PN10'da da kapalı (Türkiye muhasebesinin paketi)"),
   "dosya:/api/muhasebe/yabanci-aylik": hazir("aylık muhasebe dosyası", "dosya", "PN11 (KP-50). Yalnız para birimi Türk lirası olmayan tek şubenin, kendi para biriminde; Türk lirası şubesi ve Tümü uçta reddedilir"),
+  "dosya:/api/magaza/etiket": hazir("raf ve ürün etiketi", "dosya", "KP-52. Yalnız perakende şubesinin; fiyat şubenin para biriminde ve kesriyle (src/lib/perakende/urun-metin.ts fiyatMetni)"),
   "dosya:/api/faturalar/[id]/belge": parasiz("faturanın belgesi", "dosya", "Faturanın kendi PDF'i ya da fotoğrafı; panel tutar yazmaz"),
   "dosya:/api/foto/[id]": parasiz("fotoğraf", "dosya"),
   "dosya:/api/kontrol/pdf": parasiz("kontrol listesi PDF'i", "dosya"),

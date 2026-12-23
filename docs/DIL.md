@@ -1,6 +1,6 @@
 # Ekranın dili: kişiye bağlı, Türkçe ve İngilizce
 
-Panelin ve Yönetim konsolunun dili kişinindir (0.139.0). Kişinin dili hesabında durur (`users.locale`: `tr`, `en` ya da
+Panelin ve Yönetim konsolunun dili kişinindir (0.140.0). Kişinin dili hesabında durur (`users.locale`: `tr`, `en` ya da
 boş). Boş, "seçmedi" demektir: o kişide bugüne kadarki kural geçer ve hiçbir ekran, yanıt, e-posta ya da dosya değişmez.
 Dil tarayıcıdan, ülkeden ya da para biriminden çıkarılmaz. Kasanın karşılığı AsilPOS `docs/10-DIL.md`; ikisinin arasındaki
 köprü [ASILPOS.md](ASILPOS.md) › Kişi dilleri.

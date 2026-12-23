@@ -58,7 +58,7 @@ class Jar {
   }
 }
 
-const STOKLU = ["barkod", "varyant", "stok", "malkabul", "sayim"];
+const STOKLU = ["barkod", "varyant", "stok", "malkabul", "sayim", "etiket"];
 const MAGAZA = { kind: "fiziksel" as const, posSource: "asilpos" as const, active: true, country: "KE", currency: "KES", businessType: "perakende" as const, sector: "ev_yasam", locale: "en" as const, features: STOKLU };
 
 type DB = import("../src/server/db").DB;
@@ -88,6 +88,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   let ia: typeof import("../src/server/perakende/ice-aktarma");
   let sd: typeof import("../src/server/perakende/sayim-dosya");
   let d: typeof import("../src/server/perakende/ic-depo");
+  let et: typeof import("../src/server/perakende/etiket");
   let YETKI_CUMLELERI: readonly string[] = [];
   let jar = new Jar();
   let reqHeaders = new Headers({ "next-action": "test", host: HOST });
@@ -166,6 +167,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     ia = await import("../src/server/perakende/ice-aktarma");
     sd = await import("../src/server/perakende/sayim-dosya");
     d = await import("../src/server/perakende/ic-depo");
+    et = await import("../src/server/perakende/etiket");
     YETKI_CUMLELERI = [DEPO_YETKI_YOK, b.STOK_YETKI_YOK, b.STOK_ONAY_YOK, b.STOK_SUBESIZ, b.STOK_BASKA_SUBE, b.BELGE_YOK, b.ACILIS_YETKI_YOK, k.KATALOG_YETKI_YOK, k.KATALOG_SUBESIZ, k.URUN_BULMA_YETKI_YOK, BASKA_KATALOG];
     const yeni = async (sube: string, girdi: Parameters<typeof k.urunOlustur>[2]) => (await k.urunOlustur(kisi.ana, sube, girdi)).urun.id;
     urun.bej = await yeni("nairobi", { ad: "Duvet Cover Beige", barkod: "8680000000013", kategoriYolu: "Bedroom > Bed Linen", fiyat: 1_990_00, alisMaliyeti: 900_00 });
@@ -373,6 +375,12 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       { ad: "urunGuncelle (fiyat)", yap: (x) => k.urunGuncelle(x, "nairobi", urun.gri, { fiyat: 2_100_00 }), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
       { ad: "topluOnizle", yap: (x) => k.topluOnizle(x, "nairobi", { ids: [urun.gri] }, { tur: "yuzde", yuzde: 10 }), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
       { ad: "topluUygula", yap: async (x) => k.topluUygula(x, "nairobi", { tur: "yuzde", yuzde: 10 }, [[urun.gri, await rev(urun.gri)]]), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
+    ],
+    // Etiket (KP-52): PDF'in verisi ve mağaza içi kod da ürün düzenlemenin kapısında
+    etiket: [
+      { ad: "etiketOzeti", yap: (x) => et.etiketOzeti(x, "nairobi", { ids: [urun.bej] }), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
+      { ad: "etiketVerisi", yap: (x) => et.etiketVerisi(x, "nairobi", { hedef: { ids: [urun.bej] }, boy: "orta", kopya: 1, baslangic: 1 }), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
+      { ad: "magazaIciKodVer", yap: (x) => et.magazaIciKodVer(x, "nairobi", [urun.bej]), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
     ],
     "ice-aktarma": [
       { ad: "iceAktarmaOnizle", yap: (x) => ia.iceAktarmaOnizle(x, "nairobi", URUN_DOSYASI), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
@@ -947,6 +955,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "cikis-tamamla": ["belgeyiTamamla (çıkış)"],
       "urun-yaz": ["urunOlustur", "urunArsivle", "urunGetir", "magazaKdvYaz"],
       fiyat: ["urunGuncelle (fiyat)", "topluOnizle", "topluUygula"],
+      etiket: ["etiketOzeti", "etiketVerisi", "magazaIciKodVer"],
       "ice-aktarma": ["iceAktarmaOnizle", "iceAktarmaGecmisi"],
       "stok-adedi": ["urunBul (stok adedi)"],
       depolar: ["depolariListele"],
