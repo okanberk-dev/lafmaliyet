@@ -72,18 +72,20 @@ export function magazaBildirimMetinleri(dil: string | null | undefined): MagazaB
 
 /** Zilin mağaza satırlarının kimlik öneki (`magazaZilSatirlari`) */
 export const MAGAZA_ZIL_ONEKI = "magaza-";
+/** Onaylar'da karar bekleyen isteğin kartı: isteğin sonucunu yazan satır oraya götürmez */
+const ISTEK_KARTI = "/panel/onaylar#istek-";
 
 /**
  * Zilin `onay` grubunun başlığı (src/components/panel/notifications.tsx). Yöneticide hep "Onaylar". Öteki rollerde
- * "İsteklerim" (önerilerinin ve isteklerinin sonucu; docs/ONAYLAR.md); ama grupta mağazanın onay bekleyen belgesi varsa
- * (mağaza müdürü) "Onaylar": satır onun yapacağı iş. Mağaza satırı yalnız yöneticiye ve mağazanın müdürüne gider, kafe
- * şubesinin müdüründe ve personelde başlık bugünkü gibi "İsteklerim" kalır. `dil`: zili açanın dili
+ * "İsteklerim" (önerilerinin ve isteklerinin sonucu; docs/ONAYLAR.md); ama grupta karar bekleyen satır varsa "Onaylar":
+ * satır onun yapacağı iş. Karar bekleyen satır mağazanın belgesi (mağaza müdürü) ya da Onaylar'daki bir istektir (şubenin
+ * müdürü; src/server/bell/kasa.ts › onayBekleyenler). Personele ikisi de gitmez. `dil`: zili açanın dili
  */
-export function onayGrubuBasligi(role: string, satirlar: readonly { id: string; group?: string | null }[], dil: Dil = "tr"): string {
+export function onayGrubuBasligi(role: string, satirlar: readonly { id: string; group?: string | null; href?: string }[], dil: Dil = "tr"): string {
   const m = MAGAZA_BILDIRIM_METINLERI(dil);
   // yönetici-kapsamı: muaf yalnız başlık metni
   if (role === "admin") return m.onaylar;
-  return satirlar.some((n) => n.group === "onay" && n.id.startsWith(MAGAZA_ZIL_ONEKI)) ? m.onaylar : m.isteklerim;
+  return satirlar.some((n) => n.group === "onay" && (n.id.startsWith(MAGAZA_ZIL_ONEKI) || n.href?.startsWith(ISTEK_KARTI))) ? m.onaylar : m.isteklerim;
 }
 
 /** Bağlantıya mağazanın seçimi: seçici `?sube=`'yi çereze benimsetir (yönetici "Tümü"deyken de belge açılır) */

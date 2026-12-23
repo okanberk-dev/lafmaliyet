@@ -65,7 +65,8 @@ dakikada bir yeniden okunmamış olur; [ONAYLAR.md](ONAYLAR.md)). Personelde ayn
 fotoğraf kaldırma istekleri yöneticide tek satırdır ("3 kasa isteği onay bekliyor"); kapalı gün bildirimi istek başına
 "Kapalı gün onayı bekliyor", personelde sonucu "23 Eki Per: kapalı gün onaylandı / reddedildi / geri alındı". Müdürün
 zilinde de kasa isteklerinin bu üç satırı vardır (0.142.0): yalnız kendi şubesinin ve Onaylar'da karar verebildiği
-istekler (yöneticinin kategorisindeki satırın isteği yok); aynı kimlik, aynı okundu kuralı. Cihaz bildirimi ve e-posta
+istekler (yöneticinin kategorisindeki satırın isteği yok); aynı kimlik, aynı okundu kuralı; satır varken başlık onda
+da **Onaylar**'dır. Cihaz bildirimi ve e-posta
 müdüre gitmez, personelin zili değişmedi. Geç zayi /
 ikram ve zayi silme istekleri yöneticide tek satırdır ("3 zayi / ikram isteği onay bekliyor"); personelde sonucu "Geç
 kayıt onaylandı: 2× Latte M (15 Eki)", "Silme reddedildi: …", kaydı başkasının isteğiyle silinen kişiye "Kaydınız
@@ -726,7 +727,7 @@ Mağazada (perakende şube, stok açık) yetkilinin işi olan iki belge zilde ve
 mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
 
 - **Zil** (Onaylar başlığı, mağaza başına; `src/server/bell/magaza.ts`. Müdürde bu grubun adı normalde **İsteklerim**dir;
-  mağaza satırı varken **Onaylar** olur, çünkü satır onun yapacağı iş. Kafe şubesinin müdüründe ve personelde başlık
+  mağaza satırı ya da karar bekleyen kasa isteği varken **Onaylar** olur, çünkü satır onun yapacağı iş. Personelde başlık
   değişmez): "Sayım onayınızı bekliyor · Nairobi" (kasa farkı
   hesapladı, sayım incelemede) ve "2 stok çıkışı tamamlanmayı bekliyor · Nairobi" (geri alınmamış en az bir okutması olan taslak
   çıkışlar; boş açılıp bırakılan ya da bütün okutmaları geri alınan sayılmaz). Tek belge varsa satır

@@ -101,7 +101,8 @@ export function NotificationMenu({
     { id: "sistem", label: m.grup.sistem, items: visible.filter((n) => n.group === "sistem") },
     { id: "hatirlatici", label: m.bolum.hatirlaticilarim, items: visible.filter((n) => n.group === "hatirlatici") },
     // Yöneticide onay bekleyen öneri ve istekler; personelde önerilerinin ve isteklerinin sonucu (docs/ONAYLAR.md). Mağaza
-    // müdüründe onay bekleyen mağaza belgesi varken "Onaylar" (src/lib/perakende/magaza-bildirim.ts onayGrubuBasligi)
+    // müdüründe onay bekleyen mağaza belgesi, şubenin müdüründe karar bekleyen istek varken "Onaylar"
+    // (src/lib/perakende/magaza-bildirim.ts onayGrubuBasligi)
     { id: "onay", label: onayGrubuBasligi(role, list, dil), items: visible.filter((n) => n.group === "onay") },
     { id: "kasa", label: m.grup.kasa, items: visible.filter((n) => n.group === "kasa") },
     { id: "kontrol", label: m.grup.kontrol, items: visible.filter((n) => n.group === "kontrol") },
