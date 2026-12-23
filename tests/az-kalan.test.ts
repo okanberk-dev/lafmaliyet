@@ -12,7 +12,8 @@ import { test } from "node:test";
 
 import { STORE_LOW_STOCK_GROUP } from "../src/lib/branch-settings/groups";
 import { AZ_ESIGI_HATASI, AZ_VARSAYILAN_HATASI, azEsigiOku, azKalan, gecerliAzEsigi, magazaAzEsigiGecerli, STOK_AZ_ESIGI } from "../src/lib/perakende/az-kalan";
-import { basliklariTani, satirOku, type HamHucre } from "../src/lib/perakende/ice-aktarma";
+import { basliklariTani, satirOku } from "../src/lib/perakende/ice-aktarma";
+import type { HamHucre } from "../src/lib/perakende/ice-aktarma-dosya";
 import { geriAlmaPlani, planKur, planOzu, type KatalogSatiri } from "../src/lib/perakende/ice-aktarma-plan";
 import { urunDuzenlemeSemasi, urunOlusturmaSemasi } from "../src/lib/perakende/katalog";
 import { stokOzetiHesapla, type StokKatalogSatiri } from "../src/lib/perakende/stok-ozeti";

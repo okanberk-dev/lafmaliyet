@@ -291,7 +291,7 @@ describe("az kalan eşiği, veritabanında", { skip: !SERVER_URL && "AZ_KALAN_TE
       await red(az.magazaAzVarsayilani(x, sube, db), cumle);
       await red(k.urunGuncelle(x, sube, urun.havlu, { azEsigi: 5 }, db), cumle);
       await red(k.topluOnizle(x, sube, { ids: [urun.havlu] }, islem, db), cumle);
-      await red(k.topluUygula(x, sube, islem, [{ id: urun.havlu, rev: 1 }] as Parameters<typeof k.topluUygula>[4], db), cumle);
+      await red(k.topluUygula(x, sube, islem, [{ id: urun.havlu, rev: 1 }] as Parameters<typeof k.topluUygula>[3], db), cumle);
     }
     assert.deepEqual(await db.select({ id: U.id, azEsigi: U.azEsigi }).from(U).orderBy(U.id), once);
     // Personelin açtığı Ürün bul'da eşik yok
