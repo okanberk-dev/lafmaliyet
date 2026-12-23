@@ -471,8 +471,8 @@ test("veri katmanının cümlesi ekranın koduna: Bitir'in, onayın, iptalin ve 
   // İngilizce mağaza Türkçe cümle görmez (genel hata da)
   for (const [m] of ornek) assert.doesNotMatch(ONAY_METINLERI.en.hata(sayimEylemHatasi(m)).replace("Kumaş", ""), /[çğışöüÇĞİŞÖÜ]/, m);
   assert.doesNotMatch(ONAY_METINLERI.en.hata({ kod: "genel", metin: "Türkçe cümle" }), /[çğışöüÇĞİŞÖÜ]/);
-  // Kaynakta adı geçen cümleler gerçekten veri katmanında
-  const kaynak = read("src/server/perakende/stok-belgesi.ts") + read("src/lib/perakende/stok-belgesi.ts");
+  // Kaynakta adı geçen cümleler gerçekten veri katmanının hata kataloğunda
+  const kaynak = read("src/lib/perakende/hata-metin.ts");
   for (const parca of ["okutulmuş ürün yok", "adetle sayılmayan ürün var (", "Sayılmayan ürünler için seçim yapın", "Sıfırla seçilemez", "zaten bitirildi", "zaten onaylandı", "kasada uygulandı: geri çekilmez", "Nedenini yazın"]) {
     assert.ok(kaynak.includes(parca), `veri katmanı hâlâ "${parca}" diyor`);
   }

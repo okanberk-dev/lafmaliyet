@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import { describeError, redactText } from "../error-log";
 
+import { magazaHata } from "./hata-metin";
 import { anMakul, anSaklanabilir, BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI_ADI_EN_COK, OLAY_TOPLU_EN_COK, okutmaGonderimiSemasi, UYGULANMAMA_NEDENLERI, type OkutmaGonderimiGirdisi } from "./stok-belgesi";
 
 // ---------------------------------------------------------------- Seviye ve sınırlar (sözleşme › Sınırlar, Sürüm uyumu)
@@ -35,7 +36,7 @@ export function numuneSeviyede(seviye: number | null | undefined): boolean {
 }
 
 /** `belgeAc`'ın reddi: kasanın sürümü `numune`'u bilmiyor (formda `numune_kasa`, src/lib/perakende/mal-kabul.ts) */
-export const NUMUNE_KASA_ESKI = "Kasanın sürümü numune nedenini bilmiyor: kasa güncellenince seçilebilir";
+export const NUMUNE_KASA_ESKI = magazaHata.tr.kasa.numuneEski;
 
 /** İç depoların ve depo transferinin sözleşme seviyesi (sözleşme › Sürüm uyumu, seviye 3) */
 export const DEPO_SEVIYESI = 3;
@@ -49,7 +50,7 @@ export function depoSeviyede(seviye: number | null | undefined): boolean {
 }
 
 /** `belgeAc`'ın ve depo seçimlerinin reddi: kasanın sürümü depoları bilmiyor */
-export const DEPO_KASA_ESKI = "Kasanın sürümü depoları bilmiyor: kasa güncellenince depo seçilebilir ve depo transferi açılabilir";
+export const DEPO_KASA_ESKI = magazaHata.tr.depo.kasaEski;
 
 /** Liste yanıtının üst sınırı (sıkıştırmasız): aşan belge sonraki sayfaya kalır (`devam`) */
 export const LISTE_EN_COK_BAYT = 1024 * 1024;
@@ -120,9 +121,9 @@ export function baglantiStokAlani(enBuyukSurum: number | null | undefined): Bagl
 export type KasaStokDurumu = "destekliyor" | "kapali" | "desteklemiyor" | "bilinmiyor";
 
 export const KASA_STOK_METNI: Readonly<Record<Exclude<KasaStokDurumu, "destekliyor">, string>> = {
-  desteklemiyor: "Kasanın sürümü stok belgesini desteklemiyor; kasa güncellenince kendiliğinden alır",
-  kapali: "Kasada stok kapalı (şube profili kasaya henüz ulaşmadı)",
-  bilinmiyor: "Kasa panele henüz bağlanmadı: belgeyi kasa bağlanınca alır",
+  desteklemiyor: magazaHata.tr.kasa.desteklemiyor,
+  kapali: magazaHata.tr.kasa.kapali,
+  bilinmiyor: magazaHata.tr.kasa.bilinmiyor,
 };
 
 export function kasaStokDurumu(kayit: { seviye: number | null } | null): KasaStokDurumu {

@@ -4,8 +4,9 @@
  * (tests/magaza-urun.test.ts tarar). Başlıklarda sonda nokta yok. Fiyat şubenin para biriminde ve kesrinde (paraBicimi; KES
  * tam şilin), sayı şubenin yerel biçimiyle.
  *
- * Veri katmanının ret cümleleri Türkçedir (denetim kaydı ve kafe ekranlarıyla aynı dil); İngilizce şubede `hataMetni` bilinen
- * cümleleri çevirir, bilinmeyeni genel bir cümleyle söyler (Türkçe cümle İngilizce ekrana gitmez).
+ * Veri katmanının ret cümleleri Türkçedir (denetim kaydı ve kafe ekranlarıyla aynı dil); İngilizce şubede `hataMetni` onları
+ * hata kataloğundan üretilen tablodan çevirir (hata-metin.ts), bilinmeyeni genel bir cümleyle söyler (Türkçe cümle İngilizce
+ * ekrana gitmez).
  *
  * Saf: DOM'a ve Next'e bağlı değil.
  */
@@ -13,9 +14,10 @@
 import { paraBicimi } from "../format";
 import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
-import { KAPSAM_METINLERI } from "../yonetici-kapsami";
+// Şubelerle sınırlı yöneticinin ret cümleleri kayıt defterine bu modülle yazılır (magazaIngilizcesi oradan da bakar)
+import "../yonetici-kapsami";
 
-import { AZ_ESIGI_HATASI, AZ_VARSAYILAN_HATASI, MAGAZA_AZ_ESIGI_EN_AZ, MAGAZA_AZ_ESIGI_EN_COK, URUN_AZ_ESIGI_EN_AZ, URUN_AZ_ESIGI_EN_COK } from "./az-kalan";
+import { magazaIngilizcesi } from "./hata-metin";
 import { ALT_BIRIM, SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
 import type { AtlamaNedeni, GecmisTuru, ListeDurumu, TopluTuru } from "./urun-ekrani";
 import { kdvKoduGosterimi, type KdvGorunumu } from "./vergi";
@@ -760,116 +762,12 @@ export function fiyatAlani(altBirim: number | null | undefined, kesir: number): 
 
 // ---------------------------------------------------------------- Veri katmanının cümleleri
 
-/** Tam eşleşen cümleler (veri katmanı ve şema) */
-const CEVIRI: Readonly<Record<string, string>> = {
-  "Perakende kataloğunu yalnız yönetici ve müdür açabilir": "Only the owner and the store manager can open the catalogue",
-  "Ürün bulmayı yalnız mağazanın çalışanları açabilir": "Only the store's team can find products",
-  "Perakende kataloğu tek mağazada açılır: önce şubeyi seçin": "The catalogue opens in one store: choose the store first",
-  "Hesabınızda şube yok: mağazanın ürünleri yalnız şubesi seçilmiş hesapla açılır": "Your account has no branch: the store's products open only for an account with a branch",
-  "Bu şube perakende şubesi değil: perakende kataloğu yalnız mağazada tutulur": "This branch is not a store: the catalogue is kept only in a store",
-  "Kapalı şubenin kataloğu değiştirilemez": "The catalogue of a closed branch cannot be changed",
-  "Ürün bu şubenin kataloğunda yok": "This product is not in this store's catalogue",
-  "Ürün siz düzenlerken değişti: yeniden yükleyin": "The product changed while you were editing: reload",
-  "Bu oran mağazanın ülkesinin KDV oranlarından biri değil: listeden seçin": "This rate is not one of the store country's VAT rates: choose from the list",
-  "Vergi dairesi (KRA) alanları yalnız Kenya mağazasında kullanılır": "The tax authority (KRA) fields are used only in a Kenya store",
-  "Sınıflandırma kodu yalnız Kenya mağazasında kullanılır": "The classification code is used only in a Kenya store",
-  "Şube bulunamadı": "Branch not found",
-  [AZ_ESIGI_HATASI]: `The low-stock threshold must be a whole number from ${URUN_AZ_ESIGI_EN_AZ} to ${URUN_AZ_ESIGI_EN_COK}`,
-  [AZ_VARSAYILAN_HATASI]: `The store's low-stock threshold must be a whole number from ${MAGAZA_AZ_ESIGI_EN_AZ} to ${MAGAZA_AZ_ESIGI_EN_COK}`,
-  // Etiket (src/server/perakende/etiket.ts)
-  "Bu mağazada etiket basma kapalı: şubenin özelliklerinden açılır": "Label printing is off in this store: turn it on in the branch features",
-  "Etiketi basılacak ürün yok": "There is no product to print a label for",
-  "Mağaza içi kod kalmadı": "There are no in-store codes left",
-  "Etiket isteği geçersiz": "The label request is not valid",
-  "Oturum kapandı: yeniden giriş yapın": "You were signed out: sign in again",
-  "PDF hazırlanamadı; biraz sonra yeniden deneyin": "Couldn't prepare the PDF: try again in a moment",
-  // Şubelerle sınırlı yönetici kendi şubeleri dışındaki mağazada
-  [KAPSAM_METINLERI.tr.KAYIT]: KAPSAM_METINLERI.en.KAYIT,
-  [KAPSAM_METINLERI.tr.YAZIM]: KAPSAM_METINLERI.en.YAZIM,
-  "Ürün arşivde: önce arşivden geri alın": "The product is archived: unarchive it first",
-  "Alış maliyetini yalnız yönetici yazar": "Only the owner writes the purchase cost",
-  "Liste fiyatı satış fiyatından küçük olamaz": "The list price cannot be below the sale price",
-  "Ürünün adını yazın": "Enter the product name",
-  "Değiştirilecek bir alan yok": "Nothing to change",
-  "Toplu işlem için ürün seçin": "Select products for the bulk change",
-  "Uygulanacak ürün yok: önce önizleyin": "Nothing to apply: preview first",
-  "Toplu işlemin türünü seçin": "Choose the kind of bulk change",
-  "Yüzde sıfırdan farklı ve en çok iki ondalıklı olmalı": "The percentage must not be zero and takes at most two decimals",
-  "Yüzde en çok iki ondalıklı olmalı": "The percentage takes at most two decimals",
-  "Bilinmeyen durum süzgeci": "Unknown status filter",
-  "Kategori yolunda boş seviye var": "The category path has an empty level",
-  "Kategori adında > işareti olamaz (seviyeleri ayırır)": "A category name cannot contain > (it separates the levels)",
-  "Vergi kodu en çok 4 harf ya da rakam olur (ör. B)": "A tax code is at most 4 letters or digits (e.g. B)",
-  "Sınıflandırma kodu en çok 20 harf ya da rakam olur": "A classification code is at most 20 letters or digits",
-  "Menşe ülke iki harfli ülke kodu olmalı (ör. TR)": "Country of origin must be a two-letter country code (e.g. KE)",
-  "Ambalaj birimi kodu en çok 5 harf ya da rakam olur": "A packaging unit code is at most 5 letters or digits",
-  "Miktar birimi kodu en çok 5 harf ya da rakam olur": "A quantity unit code is at most 5 letters or digits",
-  "Fiyat çok büyük": "The price is too large",
-  "Nitelikte yazdırılamayan karakter var": "An attribute has a non-printing character",
-  "Niteliğin adını yazın (ör. Renk)": "Enter the attribute name (e.g. Colour)",
-  "Ürün adında yazdırılamayan karakter var": "The product name has a non-printing character",
-  "Kategori adında yazdırılamayan karakter var": "A category name has a non-printing character",
-  "Niteliğin adını yazın": "Enter the attribute name",
-  "Niteliğin değerini yazın": "Enter the attribute value",
-  "Nitelikler ad ve değer çiftlerinin listesi olmalı": "Attributes must be a list of name and value pairs",
-  "Kategori yolu metin olmalı": "The category path must be text",
-  "Satış durumu evet ya da hayır olmalı": "Active must be yes or no",
-  "Ürün bilgisi geçersiz": "The product details are not valid",
-  // Toplu içe aktarma (KP-21; src/server/perakende/ice-aktarma.ts)
-  "İçe aktarma bulunamadı: dosyayı yeniden seçin": "Import not found: choose the file again",
-  "Önizlemenin süresi doldu: dosyayı yeniden seçin": "This preview has expired: choose the file again",
-  "Bu önizlemeyi başka biri açtı: dosyayı kendiniz yükleyin": "Someone else opened this preview: upload the file yourself",
-  "Katalog önizlemeden sonra değişti: yeniden önizleyin": "The catalogue changed after the preview: preview again",
-  "Bir barkod ya da stok kodu bu sırada başka bir üründe kullanıldı: yeniden önizleyin": "A barcode or SKU was just used on another product: preview again",
-  "Katalogda başka bir yazım sürüyor: biraz sonra yeniden deneyin": "Another change to the catalogue is running: try again in a moment",
-  "Uygulanacak satır yok": "There is nothing to apply",
-  "Bu içe aktarma uygulanmadı": "This import was not applied",
-  "Bu içe aktarma zaten geri alındı": "This import was already undone",
-  "Yalnız son içe aktarma geri alınır": "Only the latest import can be undone",
-  "İçe aktarma 7 günden eski: geri alınamaz": "This import is more than 7 days old: it cannot be undone",
-  "Alış maliyeti yazan içe aktarmayı yalnız yönetici geri alır": "Only the owner can undo an import that wrote purchase costs",
-  "İçe aktarılacak dosyayı seçin": "Choose the file to import",
-  "Bu içe aktarmanın raporu artık saklanmıyor": "The report of this import is no longer kept",
-};
-
-/** Değişken parçalı cümleler: kalıp → İngilizcesi */
-const KALIPLAR: readonly [RegExp, (m: RegExpExecArray) => string][] = [
-  [/^Bu barkod bu şubede başka bir üründe(?:: (.+))?$/, (m) => `This barcode is already on another product in this store${m[1] ? `: ${m[1]}` : ""}`],
-  [/^Bu stok kodu \(SKU\) bu şubede başka bir üründe(?:: (.+))?$/, (m) => `This SKU is already on another product in this store${m[1] ? `: ${m[1]}` : ""}`],
-  [/^Bir dosyada en çok [\d.]+ etiket olur/, () => "One file holds at most 5,000 labels: choose fewer products or copies"],
-  [/^Bir seferde en çok (\d+) ürüne kod verilir$/, (m) => `At most ${m[1]} products are given a code at a time`],
-  [/^Toplu işlem en çok [\d.]+ ürüne uygulanır/, () => "A bulk change covers at most 5,000 products: narrow the filter"],
-  [/^Bu katalog (.+) şubesinin; hesabınız (.+) şubesinde$/, (m) => `This catalogue belongs to ${m[1]}; your account is at ${m[2]}`],
-  [/^Fiyat tam (\w+) olmalı/, (m) => `The price must be a whole ${m[1]} amount (no cents in this currency)`],
-  [/^Liste fiyatı tam (\w+) olmalı/, (m) => `The list price must be a whole ${m[1]} amount (no cents in this currency)`],
-  [/^Vergi kodu (.+) kodlarından biri olmalı \(boşsa şubenin varsayılanı (\w+)\)$/, (m) => `The tax code must be one of ${m[1]} (empty means the branch default ${m[2]})`],
-  [/^KDV oranı (.+) olmalı$/, (m) => `The VAT rate must be ${m[1].replace(/%(\d+)/g, "$1%").replace(" ya da ", " or ")}`],
-  [/^Bir üründe en çok (\d+) nitelik olur$/, (m) => `A product has at most ${m[1]} attributes`],
-  [/^"(.+)" niteliğinin değerini yazın$/, (m) => `Enter a value for "${m[1]}"`],
-  [/^"(.+)" niteliği iki kez yazılmış$/, (m) => `"${m[1]}" is written twice`],
-  [/^Nitelik adı en çok (\d+) karakter$/, (m) => `An attribute name is at most ${m[1]} characters`],
-  [/^Nitelik değeri en çok (\d+) karakter$/, (m) => `An attribute value is at most ${m[1]} characters`],
-  [/^Kategori yolu en çok (\d+) seviye olur$/, (m) => `A category path has at most ${m[1]} levels`],
-  [/^Kategori adı en çok (\d+) karakter$/, (m) => `A category name is at most ${m[1]} characters`],
-  [/^Ürün adı en çok (\d+) karakter$/, (m) => `A product name is at most ${m[1]} characters`],
-  [/^(Barkod|Stok kodu|Grup kodu)/, (m) => `${m[1] === "Barkod" ? "The barcode" : m[1] === "Stok kodu" ? "The SKU" : "The group code"} is not valid: check it and type it again`],
-  [/^Tanınmayan alan: (.+)$/, (m) => `Unknown field: ${m[1]}`],
-  [/(Fiyat|Liste fiyatı|Alış maliyeti)/, (m) => `${m[1] === "Fiyat" ? "The price" : m[1] === "Liste fiyatı" ? "The list price" : "The purchase cost"} is not valid`],
-];
-
-/** Veri katmanının ret cümlesi şubenin dilinde: Türkçede olduğu gibi; İngilizcede bilinen cümle çevrilir, bilinmeyen genel cümle */
+/**
+ * Veri katmanının ret cümlesi şubenin dilinde: Türkçede olduğu gibi; İngilizcede hata kataloglarından üretilen tablodan
+ * (hata-metin.ts › magazaHata), hiçbirinde olmayan cümle genel cümle
+ */
 export function hataMetni(metin: string, dil: SubeDili | string | null | undefined): string {
-  return dil === "en" ? (cevrilen(metin) ?? EN.hataGenel) : metin;
-}
-
-function cevrilen(metin: string): string | null {
-  const tam = CEVIRI[metin];
-  if (tam) return tam;
-  for (const [k, f] of KALIPLAR) {
-    const m = k.exec(metin);
-    if (m) return f(m);
-  }
-  return null;
+  return dil === "en" ? (magazaIngilizcesi(metin) ?? EN.hataGenel) : metin;
 }
 
 /**
@@ -879,5 +777,5 @@ function cevrilen(metin: string): string | null {
  */
 export function hataGoster(metin: string, magazaDil: SubeDili | string | null | undefined, istekDil: string): string {
   if (magazaDil !== "en" || istekDil !== "en") return hataMetni(metin, magazaDil);
-  return cevrilen(metin) ?? (/[çğıöşüÇĞİÖŞÜ]/.test(metin) ? EN.hataGenel : metin);
+  return magazaIngilizcesi(metin) ?? (/[çğıöşüÇĞİÖŞÜ]/.test(metin) ? EN.hataGenel : metin);
 }

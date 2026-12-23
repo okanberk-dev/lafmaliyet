@@ -14,6 +14,7 @@ import { gs1SaglamaHanesi, gs1Tutar, upcEGenislet } from "@/lib/gs1";
 import { ulkeOf } from "@/lib/sube-tipi";
 
 import { AZ_ESIGI_HATASI, URUN_AZ_ESIGI_EN_AZ, URUN_AZ_ESIGI_EN_COK } from "./az-kalan";
+import { magazaHata } from "./hata-metin";
 import { gecerliKdvKodu, KRA_ALANLARI, kdvKodlariMetni, kdvKoduGecerli, kraAlanlariVar, magazaVergisi, type KraAlani } from "./vergi";
 
 // ---------------------------------------------------------------- Sınırlar (kasayla aynı)
@@ -128,17 +129,20 @@ const LATIN_DISI = /[\uFF00-\uFFEF]|(?![0-9])\p{Nd}|(?!\p{Script=Latin})\p{L}/u;
 /** Barkodun karakterleri: yazdırılabilir ASCII (Code 128 ve EAN yalnız bunları taşır; okuyucu başka karakter göndermez) */
 const BARKOD_KARAKTERI = /^[\x21-\x7E]*$/;
 
+/** Kural cümlesinin öznesi olan kod */
+export type KodTuru = keyof typeof magazaHata.tr.katalog.kodUzun;
+
 /**
  * Barkodun, stok kodunun ve grup kodunun karakter hatası ya da null: görünmeyen karakter, birleştirici işaret, tam genişlikli
  * ya da Latin olmayan harf ve rakam; barkodda (`yalnizAscii`) ayrıca ASCII dışı karakter (Türkçe harf, simge). Saklanan hal
  * kasanınkiyle aynı kalır (kasanın `barkodYaz`'ı ve `urunKoduYaz`'ı bunları ayıklamaz): panel bu değerleri reddeder, kasaya hiç
- * gitmez. `ad` cümlenin öznesidir: "Barkodda", "Stok kodunda (SKU)", "Grup kodunda"
+ * gitmez
  */
-export function kodKarakterHatasi(v: string | null | undefined, ad: string, yalnizAscii = false): string | null {
+export function kodKarakterHatasi(v: string | null | undefined, kod: KodTuru, yalnizAscii = false): string | null {
   if (!v) return null;
-  if (GORUNMEZ.test(v) || BIRLESTIRICI.test(v)) return `${ad} görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın`;
-  if (LATIN_DISI.test(v)) return `${ad} tam genişlikli ya da Latin olmayan karakter var: kodu Latin harf ve rakamla yazın`;
-  if (yalnizAscii && !BARKOD_KARAKTERI.test(v)) return `${ad} okutulamayan bir karakter var: barkod Türkçe harf ve simge almaz`;
+  if (GORUNMEZ.test(v) || BIRLESTIRICI.test(v)) return magazaHata.tr.katalog.kodGorunmez[kod];
+  if (LATIN_DISI.test(v)) return magazaHata.tr.katalog.kodLatinDisi[kod];
+  if (yalnizAscii && !BARKOD_KARAKTERI.test(v)) return magazaHata.tr.katalog.kodOkutulamaz[kod];
   return null;
 }
 
@@ -176,16 +180,16 @@ export interface UrunNiteligi {
 
 /** Nitelik listesinin hatası (yazım sınırları; kasanın `niteliklerGecerli`'siyle aynı kural) ya da null */
 export function niteliklerHatasi(liste: readonly UrunNiteligi[]): string | null {
-  if (liste.length > NITELIK_EN_COK) return `Bir üründe en çok ${NITELIK_EN_COK} nitelik olur`;
+  if (liste.length > NITELIK_EN_COK) return magazaHata.tr.katalog.nitelik.cok(NITELIK_EN_COK);
   const adlar = new Set<string>();
   for (const n of liste) {
-    if (denetimKarakteriVar(n.name) || denetimKarakteriVar(n.value)) return "Nitelikte yazdırılamayan karakter var";
-    if (!n.name) return "Niteliğin adını yazın (ör. Renk)";
-    if (!n.value) return `"${n.name}" niteliğinin değerini yazın`;
-    if (n.name.length > NITELIK_ADI_EN_COK) return `Nitelik adı en çok ${NITELIK_ADI_EN_COK} karakter`;
-    if (n.value.length > NITELIK_DEGERI_EN_COK) return `Nitelik değeri en çok ${NITELIK_DEGERI_EN_COK} karakter`;
+    if (denetimKarakteriVar(n.name) || denetimKarakteriVar(n.value)) return magazaHata.tr.katalog.nitelik.karakter;
+    if (!n.name) return magazaHata.tr.katalog.nitelik.adOrnekli;
+    if (!n.value) return magazaHata.tr.katalog.nitelik.degerAdli(n.name);
+    if (n.name.length > NITELIK_ADI_EN_COK) return magazaHata.tr.katalog.nitelik.adUzun(NITELIK_ADI_EN_COK);
+    if (n.value.length > NITELIK_DEGERI_EN_COK) return magazaHata.tr.katalog.nitelik.degerUzun(NITELIK_DEGERI_EN_COK);
     const k = nitelikAnahtari(n.name);
-    if (adlar.has(k)) return `"${n.name}" niteliği iki kez yazılmış`;
+    if (adlar.has(k)) return magazaHata.tr.katalog.nitelik.ikiKez(n.name);
     adlar.add(k);
   }
   return null;
@@ -230,7 +234,7 @@ export function barkodUyarisi(kod: string | null | undefined): string | null {
   if (!kod) return null;
   const b = barkodBicimi(kod);
   if (b.saglama !== false) return null;
-  return `${kod} barkodunun sağlama hanesi tutmuyor (${BARKOD_BICIMI_ADI[b.bicim]}): yanlış yazılmış olabilir, etiketiyle karşılaştırın`;
+  return magazaHata.tr.katalog.barkodUyarisi(kod, BARKOD_BICIMI_ADI[b.bicim]);
 }
 
 // ---------------------------------------------------------------- Kategori yolu
@@ -247,12 +251,12 @@ export function kategoriYoluCoz(yol: string | readonly string[] | null | undefin
 
 /** Seviyelerin hatası ya da null: en çok 6 seviye, seviye boş olamaz, en çok 80 karakter, ">" içeremez */
 export function kategoriYoluHatasi(seviyeler: readonly string[]): string | null {
-  if (seviyeler.length > KATEGORI_SEVIYE_EN_COK) return `Kategori yolu en çok ${KATEGORI_SEVIYE_EN_COK} seviye olur`;
+  if (seviyeler.length > KATEGORI_SEVIYE_EN_COK) return magazaHata.tr.katalog.kategori.cok(KATEGORI_SEVIYE_EN_COK);
   for (const s of seviyeler) {
-    if (!s) return "Kategori yolunda boş seviye var";
-    if (denetimKarakteriVar(s)) return "Kategori adında yazdırılamayan karakter var";
-    if (s.includes(">")) return "Kategori adında > işareti olamaz (seviyeleri ayırır)";
-    if (s.length > KATEGORI_SEVIYE_UZUNLUGU) return `Kategori adı en çok ${KATEGORI_SEVIYE_UZUNLUGU} karakter`;
+    if (!s) return magazaHata.tr.katalog.kategori.bos;
+    if (denetimKarakteriVar(s)) return magazaHata.tr.katalog.kategori.karakter;
+    if (s.includes(">")) return magazaHata.tr.katalog.kategori.ayirac;
+    if (s.length > KATEGORI_SEVIYE_UZUNLUGU) return magazaHata.tr.katalog.kategori.uzun(KATEGORI_SEVIYE_UZUNLUGU);
   }
   return null;
 }
@@ -297,10 +301,10 @@ export interface UrunKuralSubesi {
  */
 export function urunKuraliHatasi(u: UrunKuralGirdisi, sube: UrunKuralSubesi): string | null {
   const ulke = ulkeOf(sube.country);
-  if (u.listeFiyati != null && u.listeFiyati < u.fiyat) return "Liste fiyatı satış fiyatından küçük olamaz";
+  if (u.listeFiyati != null && u.listeFiyati < u.fiyat) return magazaHata.tr.katalog.listeKucuk;
   if (ulke.kesir === 0) {
-    if (u.fiyat % ALT_BIRIM !== 0) return `Fiyat tam ${ulke.paraBirimi} olmalı (bu para biriminde kuruş yok)`;
-    if (u.listeFiyati != null && u.listeFiyati % ALT_BIRIM !== 0) return `Liste fiyatı tam ${ulke.paraBirimi} olmalı (bu para biriminde kuruş yok)`;
+    if (u.fiyat % ALT_BIRIM !== 0) return magazaHata.tr.katalog.tutar.fiyat.kurussuz(ulke.paraBirimi);
+    if (u.listeFiyati != null && u.listeFiyati % ALT_BIRIM !== 0) return magazaHata.tr.katalog.tutar.liste.kurussuz(ulke.paraBirimi);
   }
   if (u.vergiKodu != null && !kdvKoduGecerli(u.vergiKodu, sube.country)) return vergiKoduHatasi(sube);
   return null;
@@ -313,12 +317,12 @@ export function urunKuraliHatasi(u: UrunKuralGirdisi, sube: UrunKuralSubesi): st
  */
 export function vergiKoduHatasi(sube: UrunKuralSubesi): string {
   const v = magazaVergisi(sube.country);
-  if (!v.kodGider) return `KDV oranı ${kdvKodlariMetni(sube.country)} olmalı`;
-  return `Vergi kodu ${v.oranlar.map((o) => o.kod).join(", ")} kodlarından biri olmalı (boşsa şubenin varsayılanı ${gecerliKdvKodu(null, sube.country, sube.vergiVarsayilani)})`;
+  if (!v.kodGider) return magazaHata.tr.katalog.kdvOrani(kdvKodlariMetni(sube.country));
+  return magazaHata.tr.katalog.vergiKodu(v.oranlar.map((o) => o.kod).join(", "), String(gecerliKdvKodu(null, sube.country, sube.vergiVarsayilani)));
 }
 
 /** Türkiye mağazasında ürüne yeni KRA değeri yazılmak istenince (ürün formu, elle gönderilen istek) */
-export const KRA_YALNIZ_KENYA = "Vergi dairesi (KRA) alanları yalnız Kenya mağazasında kullanılır";
+export const KRA_YALNIZ_KENYA = magazaHata.tr.katalog.kraYalnizKenya;
 
 /**
  * KRA alanlarının yazım kuralı (sahibin kararı, 15 Aralık 2026; src/lib/perakende/vergi.ts kraAlanlariVar): KRA alanı olmayan
@@ -345,22 +349,22 @@ export function gecerliVergiKodu(kod: string | null, ulke: string | null, subeVa
 const kodAlani = (yaz: (s: string) => string | null) => z.union([z.string(), z.null()]).transform((v) => (v == null ? null : yaz(v)));
 
 /** Barkodun, stok kodunun ve grup kodunun sınırı (normalleştirilmiş halde): uzunluk ve karakter (`kodKarakterHatasi`) */
-const kodSiniri = (ad: string, bulunma: string, yalnizAscii = false) =>
+const kodSiniri = (kod: KodTuru, yalnizAscii = false) =>
   z.union([z.string(), z.null()]).superRefine((v, ctx) => {
     if (v == null) return;
-    if (v.length > URUN_KODU_EN_COK) ctx.addIssue({ code: "custom", message: `${ad} en çok ${URUN_KODU_EN_COK} karakter` });
+    if (v.length > URUN_KODU_EN_COK) ctx.addIssue({ code: "custom", message: magazaHata.tr.katalog.kodUzun[kod](URUN_KODU_EN_COK) });
     else {
-      const hata = kodKarakterHatasi(v, bulunma, yalnizAscii);
+      const hata = kodKarakterHatasi(v, kod, yalnizAscii);
       if (hata) ctx.addIssue({ code: "custom", message: hata });
     }
   });
 
-const tutar = (ad: string) =>
+const tutar = (alan: keyof typeof magazaHata.tr.katalog.tutar) =>
   z
-    .number({ message: `${ad} sayı olmalı` })
-    .int({ message: `${ad} alt birimde tam sayı olmalı` })
-    .min(0, { message: `${ad} eksi olamaz` })
-    .max(TUTAR_EN_COK, { message: `${ad} çok büyük` });
+    .number({ message: magazaHata.tr.katalog.tutar[alan].sayi })
+    .int({ message: magazaHata.tr.katalog.tutar[alan].tam })
+    .min(0, { message: magazaHata.tr.katalog.tutar[alan].eksi })
+    .max(TUTAR_EN_COK, { message: magazaHata.tr.katalog.tutar[alan].buyuk });
 
 /**
  * Alan şemaları (varsayılansız). Oluşturma şeması zorunlu alanları ve varsayılanları ekler; düzenleme şeması her alanı
@@ -369,21 +373,21 @@ const tutar = (ad: string) =>
  */
 export const URUN_ALANLARI = {
   ad: z
-    .string({ message: "Ürünün adını yazın" })
+    .string({ message: magazaHata.tr.katalog.ad })
     .transform(metinYaz)
     .pipe(
       z
         .string()
-        .min(1, { message: "Ürünün adını yazın" })
-        .max(URUN_ADI_EN_COK, { message: `Ürün adı en çok ${URUN_ADI_EN_COK} karakter` })
-        .refine((v) => !denetimKarakteriVar(v), { message: "Ürün adında yazdırılamayan karakter var" }),
+        .min(1, { message: magazaHata.tr.katalog.ad })
+        .max(URUN_ADI_EN_COK, { message: magazaHata.tr.katalog.adUzun(URUN_ADI_EN_COK) })
+        .refine((v) => !denetimKarakteriVar(v), { message: magazaHata.tr.katalog.adKarakter }),
     ),
-  barkod: kodAlani(barkodYaz).pipe(kodSiniri("Barkod", "Barkodda", true)),
-  sku: kodAlani(urunKoduYaz).pipe(kodSiniri("Stok kodu (SKU)", "Stok kodunda (SKU)")),
-  grupKodu: kodAlani(urunKoduYaz).pipe(kodSiniri("Grup kodu", "Grup kodunda")),
+  barkod: kodAlani(barkodYaz).pipe(kodSiniri("barkod", true)),
+  sku: kodAlani(urunKoduYaz).pipe(kodSiniri("sku")),
+  grupKodu: kodAlani(urunKoduYaz).pipe(kodSiniri("grup")),
   nitelikler: z
-    .union([z.array(z.object({ name: z.string({ message: "Niteliğin adını yazın" }), value: z.string({ message: "Niteliğin değerini yazın" }) }).strict()), z.null()], {
-      message: "Nitelikler ad ve değer çiftlerinin listesi olmalı",
+    .union([z.array(z.object({ name: z.string({ message: magazaHata.tr.katalog.nitelik.ad }), value: z.string({ message: magazaHata.tr.katalog.nitelik.deger }) }).strict()), z.null()], {
+      message: magazaHata.tr.katalog.nitelik.liste,
     })
     .transform((v) => (v ?? []).map((n) => ({ name: metinYaz(n.name), value: metinYaz(n.value) })))
     .superRefine((v, ctx) => {
@@ -391,18 +395,18 @@ export const URUN_ALANLARI = {
       if (hata) ctx.addIssue({ code: "custom", message: hata });
     }),
   kategoriYolu: z
-    .union([z.string(), z.array(z.string()), z.null()], { message: "Kategori yolu metin olmalı" })
+    .union([z.string(), z.array(z.string()), z.null()], { message: magazaHata.tr.katalog.kategori.metin })
     .transform((v) => kategoriYoluCoz(v))
     .superRefine((v, ctx) => {
       const hata = kategoriYoluHatasi(v);
       if (hata) ctx.addIssue({ code: "custom", message: hata });
     })
     .transform((v) => kategoriYoluYaz(v)),
-  satisBirimi: z.enum(SATIS_BIRIMLERI, { message: `Satış birimi ${SATIS_BIRIMLERI.join(", ")} kodlarından biri olmalı` }),
-  fiyat: tutar("Fiyat"),
-  listeFiyati: z.union([tutar("Liste fiyatı"), z.null()]),
-  vergiKodu: kodAlani(kodYaz).refine((v) => v == null || VERGI_KODU_BICIMI.test(v), { message: "Vergi kodu en çok 4 harf ya da rakam olur (ör. B)" }),
-  alisMaliyeti: z.union([tutar("Alış maliyeti"), z.null()]),
+  satisBirimi: z.enum(SATIS_BIRIMLERI, { message: magazaHata.tr.katalog.satisBirimi(SATIS_BIRIMLERI.join(", ")) }),
+  fiyat: tutar("fiyat"),
+  listeFiyati: z.union([tutar("liste"), z.null()]),
+  vergiKodu: kodAlani(kodYaz).refine((v) => v == null || VERGI_KODU_BICIMI.test(v), { message: magazaHata.tr.katalog.vergiKoduBicimi }),
+  alisMaliyeti: z.union([tutar("maliyet"), z.null()]),
   azEsigi: z.union(
     [
       z
@@ -414,13 +418,13 @@ export const URUN_ALANLARI = {
     ],
     { message: AZ_ESIGI_HATASI },
   ),
-  menseUlke: kodAlani(kodYaz).refine((v) => v == null || MENSE_ULKE_BICIMI.test(v), { message: "Menşe ülke iki harfli ülke kodu olmalı (ör. TR)" }),
-  ambalajBirimi: kodAlani(kodYaz).refine((v) => v == null || KRA_BIRIM_BICIMI.test(v), { message: "Ambalaj birimi kodu en çok 5 harf ya da rakam olur" }),
-  miktarBirimi: kodAlani(kodYaz).refine((v) => v == null || KRA_BIRIM_BICIMI.test(v), { message: "Miktar birimi kodu en çok 5 harf ya da rakam olur" }),
+  menseUlke: kodAlani(kodYaz).refine((v) => v == null || MENSE_ULKE_BICIMI.test(v), { message: magazaHata.tr.katalog.menseUlke }),
+  ambalajBirimi: kodAlani(kodYaz).refine((v) => v == null || KRA_BIRIM_BICIMI.test(v), { message: magazaHata.tr.katalog.ambalajBirimi }),
+  miktarBirimi: kodAlani(kodYaz).refine((v) => v == null || KRA_BIRIM_BICIMI.test(v), { message: magazaHata.tr.katalog.miktarBirimi }),
   siniflandirmaKodu: kodAlani(kodYaz).refine((v) => v == null || SINIFLANDIRMA_KODU_BICIMI.test(v), {
-    message: "Sınıflandırma kodu en çok 20 harf ya da rakam olur",
+    message: magazaHata.tr.katalog.siniflandirma,
   }),
-  aktif: z.boolean({ message: "Satış durumu evet ya da hayır olmalı" }),
+  aktif: z.boolean({ message: magazaHata.tr.katalog.satisDurumu }),
 } as const;
 
 type Alanlar = typeof URUN_ALANLARI;
@@ -452,7 +456,7 @@ export const urunOlusturmaSemasi = z
 export const urunDuzenlemeSemasi = z
   .object(Object.fromEntries(Object.entries(URUN_ALANLARI).map(([k, v]) => [k, v.optional()])) as { [K in keyof Alanlar]: z.ZodOptional<Alanlar[K]> })
   .strict()
-  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: "Değiştirilecek bir alan yok" });
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: magazaHata.tr.katalog.degisiklikYok });
 
 export type UrunOlusturmaGirdisi = z.input<typeof urunOlusturmaSemasi>;
 export type UrunDuzenlemeGirdisi = z.input<typeof urunDuzenlemeSemasi>;
@@ -461,7 +465,7 @@ export type UrunDuzenlemesi = z.output<typeof urunDuzenlemeSemasi>;
 /** Şemanın ilk hatasının metni (kullanıcıya giden; bilinmeyen alan da doğal cümleyle) */
 export function semaHatasi(e: z.ZodError): string {
   const i = e.issues[0];
-  if (!i) return "Ürün bilgisi geçersiz";
-  if (i.code === "unrecognized_keys") return `Tanınmayan alan: ${i.keys.join(", ")}`;
+  if (!i) return magazaHata.tr.katalog.bilgiGecersiz;
+  if (i.code === "unrecognized_keys") return magazaHata.tr.ortak.taninmayanAlan(i.keys.join(", "));
   return i.message;
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { MAGAZA_STOK_YOLU, MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import type { UrunDuzenlemeGirdisi, UrunOlusturmaGirdisi } from "@/lib/perakende/katalog";
 import { etiketHedefiOku } from "@/lib/perakende/etiket";
@@ -66,7 +67,7 @@ export type UrunKayitSonucu = { ok: true; id: number; rev: number; uyarilar: str
 export async function magazaUrunuKaydet(subeId: string, girdi: { id?: number | null; rev?: number | null; azEsigiOnce?: number | null; alanlar: unknown }): Promise<UrunKayitSonucu> {
   return tutucuyla(async () => {
     const me = await requireCan("katalog.yonet", "sube");
-    if (typeof subeId !== "string" || !girdi || typeof girdi !== "object" || !girdi.alanlar || typeof girdi.alanlar !== "object") return { ok: false, kod: "genel", metin: "Ürün bilgisi geçersiz" };
+    if (typeof subeId !== "string" || !girdi || typeof girdi !== "object" || !girdi.alanlar || typeof girdi.alanlar !== "object") return { ok: false, kod: "genel", metin: magazaHata.tr.katalog.bilgiGecersiz };
     const kisi = kisiOf(me);
     const db = getDb();
     const r = await sarmala(() =>
@@ -89,7 +90,7 @@ export type ArsivSonucu = { ok: true; rev: number; arsivde: boolean; eslesme?: E
 export async function magazaUrunuArsivle(subeId: string, id: number, arsiv: boolean, rev: number | null): Promise<ArsivSonucu> {
   return tutucuyla(async () => {
     const me = await requireCan("katalog.yonet", "sube");
-    if (typeof subeId !== "string" || typeof arsiv !== "boolean") return { ok: false, kod: "genel", metin: "Ürün bilgisi geçersiz" };
+    if (typeof subeId !== "string" || typeof arsiv !== "boolean") return { ok: false, kod: "genel", metin: magazaHata.tr.katalog.bilgiGecersiz };
     const r = await sarmala(() => urunArsivle(kisiOf(me), subeId, Number(id), arsiv, getDb(), { beklenenRev: typeof rev === "number" ? rev : null }));
     if (!r.ok) return r;
     yenile(r.deger.id);
@@ -132,7 +133,7 @@ export async function magazaTopluOnizle(subeId: string, secim: unknown, islem: u
   return tutucuyla(async () => {
     const me = await requireCan("katalog.yonet", "sube");
     const s = secimOku(secim);
-    if (!s) return { ok: false, kod: "genel", metin: "Toplu işlem için ürün seçin" };
+    if (!s) return { ok: false, kod: "genel", metin: magazaHata.tr.katalog.toplu.sec };
     const r = await sarmala(() => topluOnizle(kisiOf(me), String(subeId), s, islem, getDb()));
     return r.ok ? { ok: true, onizleme: r.deger } : r;
   });
@@ -228,7 +229,7 @@ export async function magazaEtiketOzeti(subeId: string, hedef: unknown): Promise
   return tutucuyla(async () => {
     const me = await requireCan("katalog.yonet", "sube");
     const h = etiketHedefiOku(hedef);
-    if (!h) return { ok: false, kod: "genel", metin: "Etiket isteği geçersiz" };
+    if (!h) return { ok: false, kod: "genel", metin: magazaHata.tr.etiket.gecersiz };
     const r = await sarmala(() => etiketOzeti(kisiOf(me), String(subeId), h, getDb()));
     return r.ok ? { ok: true, ozet: r.deger } : r;
   });

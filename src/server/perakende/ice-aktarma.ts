@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { subeDili, type Dil } from "@/lib/dil";
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import {
   basliklariTani,
   baslikPuani,
@@ -90,20 +91,20 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Exec = DB | Tx;
 
 /** Veri katmanının cümleleri (kullanıcıya gider; ekran src/lib/perakende/urun-metin.ts hataMetni ile çevirir) */
-export const ICE_TASLAK_YOK = "İçe aktarma bulunamadı: dosyayı yeniden seçin";
-export const ICE_SURE_DOLDU = "Önizlemenin süresi doldu: dosyayı yeniden seçin";
-export const ICE_BASKASININ = "Bu önizlemeyi başka biri açtı: dosyayı kendiniz yükleyin";
-export const ICE_DEGISTI = "Katalog önizlemeden sonra değişti: yeniden önizleyin";
-export const ICE_YARIS = "Bir barkod ya da stok kodu bu sırada başka bir üründe kullanıldı: yeniden önizleyin";
-export const ICE_MESGUL = "Katalogda başka bir yazım sürüyor: biraz sonra yeniden deneyin";
-export const ICE_UYGULANACAK_YOK = "Uygulanacak satır yok";
-export const ICE_UYGULANMADI = "Bu içe aktarma uygulanmadı";
-export const ICE_GERI_ALINDI = "Bu içe aktarma zaten geri alındı";
-export const ICE_YALNIZ_SON = "Yalnız son içe aktarma geri alınır";
-export const ICE_GERI_SURE = "İçe aktarma 7 günden eski: geri alınamaz";
-export const ICE_MALIYET_GERI = "Alış maliyeti yazan içe aktarmayı yalnız yönetici geri alır";
-export const ICE_DOSYA_SECIN = "İçe aktarılacak dosyayı seçin";
-export const ICE_RAPOR_YOK = "Bu içe aktarmanın raporu artık saklanmıyor";
+export const ICE_TASLAK_YOK = magazaHata.tr.iceAktarma.taslakYok;
+export const ICE_SURE_DOLDU = magazaHata.tr.iceAktarma.sureDoldu;
+export const ICE_BASKASININ = magazaHata.tr.iceAktarma.baskasinin;
+export const ICE_DEGISTI = magazaHata.tr.iceAktarma.degisti;
+export const ICE_YARIS = magazaHata.tr.iceAktarma.yaris;
+export const ICE_MESGUL = magazaHata.tr.iceAktarma.mesgul;
+export const ICE_UYGULANACAK_YOK = magazaHata.tr.iceAktarma.uygulanacakYok;
+export const ICE_UYGULANMADI = magazaHata.tr.iceAktarma.uygulanmadi;
+export const ICE_GERI_ALINDI = magazaHata.tr.iceAktarma.geriAlindi;
+export const ICE_YALNIZ_SON = magazaHata.tr.iceAktarma.yalnizSon;
+export const ICE_GERI_SURE = magazaHata.tr.iceAktarma.geriSure;
+export const ICE_MALIYET_GERI = magazaHata.tr.iceAktarma.maliyetGeri;
+export const ICE_DOSYA_SECIN = magazaHata.tr.iceAktarma.dosyaSecin;
+export const ICE_RAPOR_YOK = magazaHata.tr.iceAktarma.raporYok;
 
 const A = s.perakendeIceAktarmalar;
 const K = s.perakendeIceAktarmaUrunleri;

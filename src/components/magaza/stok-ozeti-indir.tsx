@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { StokSuzgeci } from "@/lib/perakende/stok-ozeti";
 import { stokOzetiMetinleri } from "@/lib/perakende/stok-ozeti-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { magazaIngilizcesi } from "@/lib/perakende/hata-metin";
 import { magazaStokOzetiDosyasi } from "@/server/actions/magaza-stok-ozeti";
 
 import { genelMetin } from "./sayim-bitir";
@@ -33,7 +34,7 @@ export function StokOzetiIndir({ subeId, dil, suzgec, q, deneme, yer }: { subeId
     try {
       const r = await magazaStokOzetiDosyasi(subeId, { suzgec, arama: q, deneme, yer });
       if (!r.ok) {
-        setHata(r.kod !== "genel" ? m.indirHatasi[r.kod] : dil === "en" ? m.indirHatasi.genel : r.metin);
+        setHata(r.kod !== "genel" ? m.indirHatasi[r.kod] : dil === "en" ? (magazaIngilizcesi(r.metin) ?? m.indirHatasi.genel) : r.metin);
         return;
       }
       const ikili = atob(r.deger.base64);

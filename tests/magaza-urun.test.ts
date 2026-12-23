@@ -48,6 +48,7 @@ import {
   type TopluUrun,
 } from "../src/lib/perakende/urun-ekrani";
 import { fiyatAlani, fiyatMetni, fiyatOku, hataMetni, urunMetinleri, urunSayfaBasligi } from "../src/lib/perakende/urun-metin";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
@@ -306,7 +307,8 @@ test("metin: veri katmanının ve şemanın her ret cümlesi İngilizceye çevri
   ];
   let sayi = 0;
   for (const f of dosyalar) {
-    const src = read(f);
+    // Cümleler hata kataloğunda (hata-metin.ts): okuyucu Türkçesini kullanıldığı yere yazar
+    const src = turkceKaynak(f);
     for (const m of src.matchAll(/(?:UserError\(|message: |return |= )"([^"]*[ğüşıöçĞÜŞİÖÇ][^"]*)"/g)) {
       sayi++;
       const en = hataMetni(m[1], "en");

@@ -1,5 +1,6 @@
 "use server";
 
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { yerSorgusuOku } from "@/lib/perakende/ic-depo";
 import { STOK_ARAMA_EN_COK, stokSuzgeciOf } from "@/lib/perakende/stok-ozeti";
 import { requireCan } from "@/server/auth/dal";
@@ -28,7 +29,7 @@ export async function magazaStokOzetiDosyasi(
 ): Promise<{ ok: true; deger: { ad: string; base64: string } } | StokDosyasiHatasi> {
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
-    if (typeof subeId !== "string") return { ok: false, kod: "genel", metin: "Şube bulunamadı" };
+    if (typeof subeId !== "string") return { ok: false, kod: "genel", metin: magazaHata.tr.ortak.subeYok };
     const s = secenek && typeof secenek === "object" ? secenek : {};
     try {
       const d = await stokOzetiDosyasi(

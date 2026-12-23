@@ -9,6 +9,7 @@
 import type { SayimEylemHatasi, FarkSuzgeci, GeridekiNeden } from "./sayim-onay";
 import type { KasaStokDurumu } from "./stok-kasa";
 import { fiyatMetni } from "./urun-metin";
+import { magazaIngilizcesi } from "./hata-metin";
 import { katalog } from "../dil/katalog";
 
 type Sayi = (n: number) => string;
@@ -514,7 +515,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
         case "acilis_duze_dondu":
           return "Another count has already been applied in this store. This one is now a normal count, not the opening count: its differences are treated as losses. It wasn't approved; reload the page and approve it again.";
         case "genel":
-          return "Couldn't complete this. Reload and try again.";
+          return magazaIngilizcesi(h.metin) ?? "Couldn't complete this. Reload and try again.";
       }
     },
     tamam: { bitir: "Count finished and sent to the till", devam: "Count reopened for scanning", onayla: "Count approved, on its way to the till", iptal: "Count cancelled", geri_cek: "Count withdrawn" },
