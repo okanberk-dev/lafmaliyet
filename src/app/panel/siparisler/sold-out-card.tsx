@@ -4,6 +4,7 @@ import { LoaderCircle, PackageX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useClock } from "@/components/panel/live/clock";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -13,8 +14,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { SearchInput } from "@/components/ui/form";
 import type { Role } from "@/lib/constants";
-import { num } from "@/lib/format";
-import { SOLD_OUT_TEXT, STAFF_TOGGLE_LIMIT, soldOutAllBranchesText, soldOutMeta, soldOutWhen, type SoldOutEntry } from "@/lib/site-menu/sold-out";
+import type { Dil } from "@/lib/dil";
+import { STAFF_TOGGLE_LIMIT, soldOutAllBranchesText, soldOutMeta, soldOutWhen, type SoldOutEntry } from "@/lib/site-menu/sold-out";
+import { siparisMetin } from "@/lib/site-orders/siparis-metin";
 import { holdSoldOut, setSoldOut } from "@/server/actions/menu-status";
 
 import { siteNameDiffers, soldOutHits } from "./sold-out-search";
@@ -50,9 +52,12 @@ export function SoldOutCard({
   /** Tek şube seçiliyken "Bütün şubeler" rozeti (site şubeyi göndermiyor; şube ayrımı parça 6, siteWideBadge) */
   siteWide?: string | null;
 }) {
+  const dil = useDil();
+  const m = useMetin(siparisMetin);
+  const { num } = useBicim();
   // yönetici-kapsamı: isletme düzey sayfadan (isletmeDuzeyi)
   const admin = role === "admin";
-  const allText = soldOutAllBranchesText(branches);
+  const allText = soldOutAllBranchesText(branches, dil);
   const [confirming, setConfirming] = useState<Pick<SoldOutEntry, "id" | "name"> | null>(null);
   const clock = useClock(60_000);
   const now = new Date(clock || serverNow);
@@ -102,8 +107,8 @@ export function SoldOutCard({
         else if (soldOut) {
           toast.success(res.data.message, {
             id: `tukendi-${entry.id}`,
-            description: SOLD_OUT_TEXT.everywhere,
-            action: { label: "Geri al", onClick: () => toggle(entry, false) },
+            description: m.laffogatoNetUygulamaVe,
+            action: { label: m.geriAl, onClick: () => toggle(entry, false) },
           });
         } else toast.success(res.data.message, { id: `tukendi-${entry.id}` });
       } finally {
@@ -128,7 +133,7 @@ export function SoldOutCard({
 
   const button = (
     <Button variant="secondary" size="sm" className="pointer-coarse:h-11" onClick={() => setOpen(true)}>
-      Tükendi işaretle
+      {m.tukendiIsaretle}
     </Button>
   );
 
@@ -141,31 +146,31 @@ export function SoldOutCard({
           </div>
           <div className="min-w-0">
             <h2 className="flex items-center gap-2 text-base leading-6 font-semibold tracking-tight text-ink">
-              Tükenenler
+              {m.tukenenler}
               {onCard.length ? <Badge tone="amber">{num(onCard.length)}</Badge> : null}
               {siteWide ? <Badge tone="gray">{siteWide}</Badge> : null}
             </h2>
-            {onCard.length ? null : <p className="text-[13px] leading-5 text-ink-mute">Biten ürün yok.</p>}
+            {onCard.length ? null : <p className="text-[13px] leading-5 text-ink-mute">{m.bitenUrunYok}</p>}
           </div>
         </div>
         {button}
       </div>
       {onCard.length ? (
-        <ul className="mx-5 mb-5 divide-y divide-line rounded-card bg-surface ring-1 ring-line" aria-label="Tükenen ürünler">
+        <ul className="mx-5 mb-5 divide-y divide-line rounded-card bg-surface ring-1 ring-line" aria-label={m.tukenenUrunler}>
           {onCard.map((e) => (
             <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-ink">{e.name}</p>
-                <p className="truncate text-[13px] text-ink-mute">{soldOutMeta(e, now)}</p>
+                <p className="truncate text-[13px] text-ink-mute">{soldOutMeta(e, now, dil)}</p>
               </div>
               {admin ? (
                 <Button variant="ghost" size="sm" className="pointer-coarse:min-h-11" disabled={busy !== null} onClick={() => hold(e)}>
-                  Kapalı tut
+                  {m.kapaliTut}
                 </Button>
               ) : null}
               <Button variant="secondary" size="sm" className="min-h-11" disabled={busy !== null || locked.has(e.id)} onClick={() => toggle(e, false)}>
                 {busy === e.id ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : null}
-                Satışa aç
+                {m.satisaAc}
               </Button>
             </li>
           ))}
@@ -190,9 +195,9 @@ export function SoldOutCard({
           setConfirming(null);
           if (e) toggle(e, true);
         }}
-        title={confirming ? `${confirming.name} tükendi yapılsın mı?` : ""}
+        title={confirming ? m.tukendiYapilsinMi(confirming.name) : ""}
         description={allText}
-        confirmLabel="Tükendi"
+        confirmLabel={m.tukendi}
         tone="primary"
       />
     </Card>
@@ -200,11 +205,12 @@ export function SoldOutCard({
 }
 
 /** Durum rozeti: satışta, kartla kapatıldı, yöneticinin kapattığı, sonra sitede değişti */
-function stateBadge(e: SoldOutEntry, now: Date) {
-  if (e.state === "on") return <Badge tone="green">Satışta</Badge>;
-  if (e.state === "card" && e.marker) return <Badge tone="amber">{`Tükendi · ${e.marker.by} ${soldOutWhen(e.marker.at, now)}`}</Badge>;
-  if (e.state === "drifted" && e.marker) return <Badge className="whitespace-normal">{`${e.marker.by} tükendi yaptı; sonra sitede değişti · yönetici açar`}</Badge>;
-  return <Badge>Kapalı · yönetici açar</Badge>;
+function stateBadge(e: SoldOutEntry, now: Date, dil: Dil = "tr") {
+  const m = siparisMetin(dil);
+  if (e.state === "on") return <Badge tone="green">{m.satista}</Badge>;
+  if (e.state === "card" && e.marker) return <Badge tone="amber">{m.tukendi2(e.marker.by, soldOutWhen(e.marker.at, now, dil))}</Badge>;
+  if (e.state === "drifted" && e.marker) return <Badge className="whitespace-normal">{m.tukendiYaptiSonraSitede(e.marker.by)}</Badge>;
+  return <Badge>{m.kapaliYoneticiAcar}</Badge>;
 }
 
 /**
@@ -233,18 +239,20 @@ function SoldOutDialog({
   allText: string | null;
   onToggle: (e: SoldOutEntry, soldOut: boolean) => void;
 }) {
+  const dil = useDil();
+  const m = useMetin(siparisMetin);
   const [query, setQuery] = useState("");
   const groups = useMemo(() => {
     const hits = soldOutHits(entries, query);
     const map = new Map<string, SoldOutEntry[]>();
-    for (const e of hits) map.set(e.category || "Diğer", [...(map.get(e.category || "Diğer") ?? []), e]);
+    for (const e of hits) map.set(e.category || m.diger, [...(map.get(e.category || m.diger) ?? []), e]);
     return [...map];
-  }, [entries, query]);
+  }, [m, entries, query]);
 
   return (
-    <Dialog open={open} onClose={onClose} title="Tükendi işaretle" description={allText ? `${SOLD_OUT_TEXT.sizesTogether} ${allText}` : SOLD_OUT_TEXT.sizesTogether} size="lg">
+    <Dialog open={open} onClose={onClose} title={m.tukendiIsaretle} description={allText ? `${m.sitedeBoyBoyDurum} ${allText}` : m.sitedeBoyBoyDurum} size="lg">
       <div className="space-y-4">
-        <SearchInput placeholder="Ürün ara" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ürün ara" />
+        <SearchInput placeholder={m.urunAra} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={m.urunAra} />
         {groups.length ? (
           groups.map(([category, list]) => (
             <section key={category} aria-label={category}>
@@ -257,8 +265,8 @@ function SoldOutDialog({
                         {e.name}
                         {e.sizes.length > 1 ? <span className="ml-1.5 text-[13px] font-normal text-ink-mute">{e.sizes.join(" · ")}</span> : null}
                       </p>
-                      {siteNameDiffers(e) ? <p className="truncate text-[13px] text-ink-mute">sitede: {e.siteName}</p> : null}
-                      <div className="mt-1">{stateBadge(e, now)}</div>
+                      {siteNameDiffers(e) ? <p className="truncate text-[13px] text-ink-mute">{m.sitede(e.siteName)}</p> : null}
+                      <div className="mt-1">{stateBadge(e, now, dil)}</div>
                     </div>
                     {e.state === "on" ? (
                       <Button
@@ -268,11 +276,11 @@ function SoldOutDialog({
                         onClick={() => onToggle(e, true)}
                       >
                         {busy === e.id ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : null}
-                        Tükendi
+                        {m.tukendi}
                       </Button>
                     ) : admin && e.state !== "card" && e.reopenable ? (
                       <Button variant="ghost" size="sm" disabled={busy !== null || locked.has(e.id)} onClick={() => onToggle(e, false)}>
-                        Satışa aç
+                        {m.satisaAc}
                       </Button>
                     ) : null}
                   </li>
@@ -281,7 +289,7 @@ function SoldOutDialog({
             </section>
           ))
         ) : (
-          <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">{query ? "Bu adla ürün yok." : "Siteye bağlı ürün yok."}</p>
+          <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">{query ? m.buAdlaUrunYok : m.siteyeBagliUrunYok}</p>
         )}
       </div>
     </Dialog>

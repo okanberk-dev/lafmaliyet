@@ -1,6 +1,8 @@
-import { MONTH_NAMES } from "@/lib/constants";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import type { Dil } from "@/lib/dil";
+import { zMetin } from "@/lib/dil/hata";
 import { addDays, todayTR } from "@/lib/reminders";
-import { staffSiteText } from "@/lib/staff-errors";
+import { siparisMetin } from "@/lib/site-orders/siparis-metin";
 
 import type { PushFailure } from "./push";
 import type { LinkStatus, SiteMenuSlot } from "./slot";
@@ -39,34 +41,35 @@ const SOLD_OUT_BURST = 3;
  * Tükendi" yok, ürün bütün şubelerin menüsünde kapanır. Pencere bunu söyler; şubesine kilitli personelin dokunuşu önce
  * onay ister (öbür şubeyi de etkiler). Şube başına durum site sözleşmesi gelince (laffogato) eklenir. Tek şubede null
  */
-export function soldOutAllBranchesText(branchNames: readonly string[]): string | null {
+export function soldOutAllBranchesText(branchNames: readonly string[], dil: Dil = "tr"): string | null {
+  const m = siparisMetin(dil);
   if (branchNames.length < 2) return null;
-  const list = branchNames.length === 2 ? branchNames.join(" ve ") : `${branchNames.slice(0, -1).join(", ")} ve ${branchNames.at(-1)}`;
-  return `Bütün şubelerde kapanır (${list}): sitede şube başına durum yok.`;
+  const list = branchNames.length === 2 ? branchNames.join(` ${m.ve} `) : `${branchNames.slice(0, -1).join(", ")} ${m.ve} ${branchNames.at(-1)}`;
+  return m.butunSubelerdeKapanirSitede(list);
 }
 
 export const SOLD_OUT_ACTIONS = { close: "Tükendi", open: "Satışa açıldı", hold: "Tükendi: kapalı tutuldu" } as const;
 
 export const SOLD_OUT_TEXT = {
-  off: "Site bağlantısı kurulmamış; Tükendi işaretlenemiyor. Yöneticiye haber verin.",
-  missing: "Bu ürün sitede bulunamadı; yöneticiye haber verin.",
-  noRow: "Bu ürünün satışta olan bir boyu yok; yöneticiye haber verin.",
-  adminClosed: "Bu ürünü yönetici kapattı; satışa yönetici açar.",
-  cap: `Tükenenler listesi dolu (${STAFF_SOLD_OUT_MAX} ürün). Gelenleri satışa açın ya da yöneticiye haber verin.`,
-  tooMany: "Kısa sürede çok işlem yapıldı (10 dakikada en çok 20). Biraz sonra yeniden deneyin.",
-  tooSoon: "Az önce değişti; birkaç saniye sonra yeniden deneyin.",
+  off: zMetin(siparisMetin, (m) => m.siteBaglantisiKurulmamisTukendi),
+  missing: zMetin(siparisMetin, (m) => m.buUrunSitedeBulunamadi),
+  noRow: zMetin(siparisMetin, (m) => m.buUrununSatistaOlan),
+  adminClosed: zMetin(siparisMetin, (m) => m.buUrunuYoneticiKapatti),
+  cap: zMetin(siparisMetin, (m) => m.tukenenlerListesiDoluUrun(STAFF_SOLD_OUT_MAX)),
+  tooMany: zMetin(siparisMetin, (m) => m.kisaSuredeCokIslem),
+  tooSoon: zMetin(siparisMetin, (m) => m.azOnceDegistiBirkac),
   /**
    * Yazım zaman aşımına uğradı (site yazmış olabilir, panel yanıttan sonra okur); personel Site menüsünü açamaz. Site
    * yazdıysa panelde kayıt yoktur: ürün kartta değil, pencerede durumuyla görünür ("Kapalı · yönetici açar" ya da "Satışta")
    */
   siteSlow:
-    "Site geç yanıt verdi; değişiklik sitede yapılmış olabilir. Birkaç saniye sonra Tükendi işaretle penceresinde ürünün durumuna bakın; değişmediyse yeniden deneyin.",
+    zMetin(siparisMetin, (m) => m.siteGecYanitVerdi),
   /** Site yazdı ama panelin işlemi düştü */
-  closedNotSaved: "Sitede tükendi oldu ama panele yazılamadı; yöneticiye haber verin.",
-  openedNotSaved: "Sitede satışa açıldı ama panele yazılamadı; yöneticiye haber verin.",
+  closedNotSaved: zMetin(siparisMetin, (m) => m.sitedeTukendiOlduAma),
+  openedNotSaved: zMetin(siparisMetin, (m) => m.sitedeSatisaAcildiAma),
   /** Kartın açıklaması ve toast'un alt satırı */
-  everywhere: "laffogato.net, uygulama ve QR menüde satışta değil",
-  sizesTogether: "Sitede boy boy durum yok: M ve L birlikte kapanır.",
+  everywhere: zMetin(siparisMetin, (m) => m.laffogatoNetUygulamaVe),
+  sizesTogether: zMetin(siparisMetin, (m) => m.sitedeBoyBoyDurum),
 } as const;
 
 /** Bir kalemin kartla kapatılma kaydı */
@@ -225,13 +228,14 @@ export function reopenRefusal(input: {
   rows: readonly Pick<SoldOutRow, "name" | "size" | "active" | "link">[];
   marker: Pick<SoldOutMarker, "siteUpdatedAt"> | null;
   live: Pick<SoldOutItem, "isActive" | "updatedAt"> | null;
-}): string | null {
+}, dil: Dil = "tr"): string | null {
+  const m = siparisMetin(dil);
   if (!input.live) return SOLD_OUT_TEXT.missing;
   const off = input.rows.find((r) => r.link === "ok" && !r.active);
   if (off) {
     const label = `${off.name} ${off.size}`;
     // yönetici-kapsamı: isletme düzey eylemden gelir (isletmeDuzeyi)
-    return input.role === "admin" ? `${label} menüde pasif; satışa açmak onu da açardı. Önce ürün kartından açın.` : `${label} menüde pasif; satışa yönetici açar.`;
+    return input.role === "admin" ? m.menudePasifSatisaAcmak(label) : m.menudePasifSatisaYonetici(label);
   }
   // yönetici-kapsamı: isletme düzey eylemden gelir (isletmeDuzeyi)
   if (input.role === "admin") return null;
@@ -252,16 +256,17 @@ export function siteFailureText(
   message: string,
   cause: PushFailure | null | undefined,
   role: "admin" | "staff" = "admin",
-  o: { consequence?: string; read?: boolean } = {},
+  o: { consequence?: string; read?: boolean } = {}, dil: Dil = "tr",
 ): string {
+  const m = siparisMetin(dil);
   const stale = cause?.kind === "http" && cause.status === 409 && cause.error === "stale";
   if (role === "staff") {
-    if (cause?.kind === "timeout" && !o.read) return SOLD_OUT_TEXT.siteSlow;
-    if (cause?.kind === "off" || (cause?.kind === "http" && !stale)) return staffSiteText(o.consequence);
+    if (cause?.kind === "timeout" && !o.read) return m.siteGecYanitVerdi;
+    if (cause?.kind === "off" || (cause?.kind === "http" && !stale)) return o.consequence ? m.siteSorunu(o.consequence) : m.siteSorunuKisa;
     return message;
   }
   const link = cause?.kind === "off" || (cause?.kind === "http" && [400, 401, 404, 409].includes(cause.status) && !stale);
-  return link ? `${message.trim()} Yöneticiye haber verin.` : message;
+  return link ? m.yoneticiyeHaberVerin2(message.trim()) : message;
 }
 
 /**
@@ -279,23 +284,23 @@ const TR_OFFSET_MS = 3 * HOUR_MS;
 const hhmm = (ms: number) => new Date(ms + TR_OFFSET_MS).toISOString().slice(11, 16);
 
 /** Kaydın anı: bugünse "21:40", dünse "dün 21:40", daha eskisi "20 Eki 09:05" (Türkiye saati) */
-export function soldOutWhen(at: string, now: Date): string {
+export function soldOutWhen(at: string, now: Date, dil: Dil = "tr"): string {
   const ms = Date.parse(at);
   if (!Number.isFinite(ms)) return "";
   const day = todayTR(new Date(ms));
   const today = todayTR(now);
   if (day === today) return hhmm(ms);
-  if (day === addDays(today, -1)) return `dün ${hhmm(ms)}`;
-  const [, m, d] = day.split("-").map(Number);
-  return `${d} ${MONTH_NAMES[m - 1].slice(0, 3)} ${hhmm(ms)}`;
+  if (day === addDays(today, -1)) return siparisMetin(dil).dun(hhmm(ms));
+  return `${Number(day.slice(8, 10))} ${ortakBicim(dil).monthShort(day.slice(0, 7))} ${hhmm(ms)}`;
 }
 
 /** Ne zamandır tükendi: "50 dakikadır", "17 saattir", "2 gündür" */
-export function soldOutAge(at: string, now: Date): string {
+export function soldOutAge(at: string, now: Date, dil: Dil = "tr"): string {
+  const m = siparisMetin(dil);
   const ms = Math.max(0, now.getTime() - Date.parse(at));
-  if (ms < HOUR_MS) return `${Math.max(1, Math.floor(ms / 60_000))} dakikadır`;
-  if (ms < 24 * HOUR_MS) return `${Math.floor(ms / HOUR_MS)} saattir`;
-  return `${Math.floor(ms / (24 * HOUR_MS))} gündür`;
+  if (ms < HOUR_MS) return m.dakikadir(Math.max(1, Math.floor(ms / 60_000)));
+  if (ms < 24 * HOUR_MS) return m.saattir(Math.floor(ms / HOUR_MS));
+  return m.gundur(Math.floor(ms / (24 * HOUR_MS)));
 }
 
 /** Bugün, zil ve sabah e-postasının okuduğu kayıt (Bugün olgusu; src/app/panel/bugun/rows-ops.ts › OpsDayFacts) */
@@ -314,12 +319,13 @@ const firstNames = (items: readonly { name: string }[], max = 3) => `${items.sli
  * "Bugün kafede"nin Tükendi satırı (iki rol): "Tükendi: Tiramisu, Cheesecake" (en eskisi önce, en çok 3 ad).
  * Personelin bir kaydı 16 saatten eskiyse uyarı: "Tiramisu 2 gündür tükendi: geldiyse satışa açın".
  */
-export function soldOutLineText(items: readonly SoldOutFact[], now: Date): { text: string; tone: "info" | "warn" } | null {
+export function soldOutLineText(items: readonly SoldOutFact[], now: Date, dil: Dil = "tr"): { text: string; tone: "info" | "warn" } | null {
+  const m = siparisMetin(dil);
   if (!items.length) return null;
   const sorted = oldestFirst(items);
   const stale = sorted.find((i) => i.staff && now.getTime() - Date.parse(i.at) >= SOLD_OUT_WARN_MS);
-  if (stale) return { text: `${stale.name} ${soldOutAge(stale.at, now)} tükendi: geldiyse satışa açın`, tone: "warn" };
-  return { text: `Tükendi: ${firstNames(sorted)}`, tone: "info" };
+  if (stale) return { text: m.tukendiGeldiyseSatisaAcin(stale.name, soldOutAge(stale.at, now, dil)), tone: "warn" };
+  return { text: m.tukendi3(firstNames(sorted)), tone: "info" };
 }
 
 /**
@@ -327,7 +333,8 @@ export function soldOutLineText(items: readonly SoldOutFact[], now: Date): { tex
  * bir saatte personel 3 ya da daha çok ürün kapattıysa; yoksa bilgi. Kimlik kalemlerden ve en yeni kayıttan: yeni bir
  * kapatma zili yeniden okunmamış yapar, ürün satışa açılınca satır kalkar.
  */
-export function soldOutBell(items: readonly SoldOutFact[], now: Date): { id: string; kind: "info" | "warning"; title: string; body: string; href: string } | null {
+export function soldOutBell(items: readonly SoldOutFact[], now: Date, dil: Dil = "tr"): { id: string; kind: "info" | "warning"; title: string; body: string; href: string } | null {
+  const m = siparisMetin(dil);
   const staff = oldestFirst(items.filter((i) => i.staff));
   if (!staff.length) return null;
   const t = now.getTime();
@@ -340,21 +347,21 @@ export function soldOutBell(items: readonly SoldOutFact[], now: Date): { id: str
       .sort()
       .join(",")}-${newest}`,
     kind: old || burst ? "warning" : "info",
-    title: `Tükendi: ${firstNames(staff)}`,
-    body: `Personel kapattı: ${staff.map((i) => `${i.by} ${soldOutWhen(i.at, now)}`).join(" · ")}. Sitede, uygulamada ve QR menüde satışta değil.`,
+    title: m.tukendi3(firstNames(staff)),
+    body: `Personel kapattı: ${staff.map((i) => `${i.by} ${soldOutWhen(i.at, now, dil)}`).join(" · ")}. Sitede, uygulamada ve QR menüde satışta değil.`,
     href: "/panel/siparisler#tukenenler",
   };
 }
 
 /** Sabah e-postasının satırı: "Personelin tükendi yaptığı ürünler: Tiramisu (Selin, 2 gündür)". Yalnız ad ve süre */
-export function soldOutDigestLine(items: readonly SoldOutFact[], now: Date): string | null {
+export function soldOutDigestLine(items: readonly SoldOutFact[], now: Date, dil: Dil = "tr"): string | null {
   const staff = oldestFirst(items.filter((i) => i.staff));
   if (!staff.length) return null;
-  return `Personelin tükendi yaptığı ürünler: ${staff.map((i) => `${i.name} (${i.by}, ${soldOutAge(i.at, now)})`).join(", ")}`;
+  return `Personelin tükendi yaptığı ürünler: ${staff.map((i) => `${i.name} (${i.by}, ${soldOutAge(i.at, now, dil)})`).join(", ")}`;
 }
 
 /** Kartın satır altı: "M · L · Selin, 21:40" */
-export function soldOutMeta(entry: Pick<SoldOutEntry, "sizes" | "marker">, now: Date): string {
-  const who = entry.marker ? `${entry.marker.by}, ${soldOutWhen(entry.marker.at, now)}` : null;
+export function soldOutMeta(entry: Pick<SoldOutEntry, "sizes" | "marker">, now: Date, dil: Dil = "tr"): string {
+  const who = entry.marker ? `${entry.marker.by}, ${soldOutWhen(entry.marker.at, now, dil)}` : null;
   return [...entry.sizes, who].filter(Boolean).join(" · ");
 }

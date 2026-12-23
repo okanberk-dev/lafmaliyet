@@ -9,9 +9,7 @@
 // Çalıştırma: npx tsx --test tests/sitesiz-sube.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
 import { before, test } from "node:test";
 
 import { createElement, type FunctionComponent } from "react";
@@ -24,6 +22,8 @@ import { customerMenuChoice } from "../src/lib/menu/branches";
 import { MENU_KAYNAGI_PANEL_SITESIZ, MENU_KAYNAGI_SITESIZ, MENU_KAYNAGI_SITESIZ_KURULU, menuKaynagiSecenekleri, yeniSubeMenuKaynagi } from "../src/lib/menu/pos-menu";
 import { POS_PRICE_REMINDER, POS_PRICE_REMINDER_SITESIZ, priceReminder, SHARED_ITEM_LABEL, SHARED_ITEM_TITLE, SHARED_PRICE_NOTE } from "../src/lib/prices/pos";
 import { soldSourceTexts } from "../src/app/panel/urunler/logic";
+
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const require = createRequire(import.meta.url);
 const stub = (id: string, exports: unknown) => {
@@ -40,7 +40,7 @@ stub("next/navigation", {
   },
 });
 
-const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
+const read = turkceKaynak;
 
 /** Ş-E9'un yasak sözleri: "site" (sitede, siteye, Sitedeki…), "uygulama", "web", "laffogato"; sözcük başında */
 const YASAK = /(^|[^a-zçğıöşüA-ZÇĞİÖŞÜ])(site|uygulama|web|laffogato)/i;
@@ -213,7 +213,7 @@ test("tarama: Siparişler'in 'bu şubede kullanılmıyor' ekranı site sözü ta
   const on = BRANCHES.filter((b) => b.kind === "fiziksel" && b.id !== "kadikoy").map((b) => ({ id: b.id, name: b.name }));
   for (const admin of [true, false]) yasakYok(html(FeatureOff, { title: "Siparişler bu şubede kullanılmıyor", path: "/panel/siparisler", on, locked: false, admin }), `yönetici ${admin}`);
   const page = read("src/app/panel/siparisler/page.tsx");
-  const m = page.match(/const DESCRIPTION_SITESIZ = "([^"]+)";/);
+  const m = page.match(/if \(!site\) return <PageHeader [^>]*description="([^"]+)"/);
   assert.ok(m);
   yasakYok(m[1], "Siparişler açıklaması");
   // Sitesiz şubede siteye istek gitmez: kapı, Tükenenler ve sipariş okumasından önce

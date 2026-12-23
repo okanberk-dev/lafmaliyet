@@ -1,13 +1,30 @@
+import type { Dil } from "@/lib/dil";
 import { dayLabel, trClock } from "@/lib/karaoke/session";
 
 import type { OrderStage, SiteOrder, SiteOrderLine } from "./schema";
+import { siparisMetin } from "./siparis-metin";
 
 /**
  * Bar ekranının sipariş kuralları (saf; sunucu, ekran ve testler paylaşır): sitenin listesinde ilk kez görülen yeni
  * sipariş, listenin değişip değişmediği, kartın metinleri, sıralama ve "Sitede aç" adresi. Ayrıntı: docs/SITE-SIPARIS.md.
  */
 
-export const STAGE_LABEL: Record<OrderStage, string> = { new: "Yeni", preparing: "Hazırlanıyor", ready: "Teslime hazır" };
+export const STAGE_LABEL: Record<OrderStage, string> = { new: siparisMetin.tr.yeni2, preparing: siparisMetin.tr.hazirlaniyor, ready: siparisMetin.tr.teslimeHazir };
+
+/** Aşamanın adı kişinin dilinde */
+export function stageLabel(stage: OrderStage, dil: Dil = "tr"): string {
+  const m = siparisMetin(dil);
+  return stage === "new" ? m.yeni2 : stage === "preparing" ? m.hazirlaniyor : m.teslimeHazir;
+}
+
+/** Siparişin ve çağrının yeri: site "Masa 4", "Gel-al", "Kurye" yazar; İngilizce gören kişide karşılığı, bilinmeyen ad olduğu gibi */
+export function yerAdi(label: string, dil: Dil = "tr"): string {
+  if (dil === "tr") return label;
+  const m = siparisMetin(dil);
+  const masa = /^Masa(?: (.+))?$/.exec(label);
+  if (masa) return masa[1] ? `${m.masa} ${masa[1]}` : m.masa;
+  return label === "Gel-al" ? m.gelAl : label === "Kurye" ? m.kurye : label;
+}
 
 /**
  * Sitenin listesinde ilk kez görülen yeni (`new`) siparişler: önceki listede kimliği olmayanlar. Önceki liste hiç
@@ -49,12 +66,13 @@ export function lineText(line: Pick<SiteOrderLine, "qty" | "name" | "detail">): 
 }
 
 /** Bugünse "14:30 için", değilse "Yarın 09:00 için" (Türkiye saati); planlı değilse null */
-export function scheduleLabel(scheduledFor: string, nowMs: number): string | null {
+export function scheduleLabel(scheduledFor: string, nowMs: number, dil: Dil = "tr"): string | null {
+  const m = siparisMetin(dil);
   const at = Date.parse(scheduledFor);
   if (!scheduledFor || !Number.isFinite(at)) return null;
   const c = trClock(at);
-  const day = c.date === trClock(nowMs).date ? "" : `${dayLabel(c.date, nowMs)} `;
-  return `${day}${c.time} için`;
+  const day = c.date === trClock(nowMs).date ? "" : `${dayLabel(c.date, nowMs, dil)} `;
+  return m.icin(`${day}${c.time}`);
 }
 
 /** Ödemeden bu yana geçen dakika (saat farkıyla eksiye düşmez) */
@@ -64,12 +82,13 @@ export function minutesSince(iso: string, nowMs: number): number {
 }
 
 /** "az önce", "7 dk", "1 sa 5 dk" */
-export function waitLabel(minutes: number): string {
-  if (minutes < 1) return "az önce";
-  if (minutes < 60) return `${minutes} dk`;
+export function waitLabel(minutes: number, dil: Dil = "tr"): string {
+  const m = siparisMetin(dil);
+  if (minutes < 1) return m.azOnce;
+  if (minutes < 60) return m.dk(minutes);
   const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m ? `${h} sa ${m} dk` : `${h} sa`;
+  const kalan = minutes % 60;
+  return kalan ? m.saDk(h, kalan) : m.sa(h);
 }
 
 /** Vakti: planlı saat, yoksa ödeme anı (sitenin sıralamasıyla aynı) */
@@ -127,15 +146,16 @@ export function ordersToRing<T extends Pick<SiteOrder, "id" | "stage" | "fulfill
  * "9 sa önce ödendi" diye gecikmiş görünmüyordu artık. Planlı değilse ödemeden bu yana ("Ödendi · 12 dk önce"); yeni
  * sipariş 10 dakikayı geçince vurgulu.
  */
-export function waitInfo(o: Pick<SiteOrder, "scheduledFor" | "paidAt" | "stage">, nowMs: number): { text: string; late: boolean } {
+export function waitInfo(o: Pick<SiteOrder, "scheduledFor" | "paidAt" | "stage">, nowMs: number, dil: Dil = "tr"): { text: string; late: boolean } {
+  const m = siparisMetin(dil);
   const due = Date.parse(o.scheduledFor);
   if (o.scheduledFor && Number.isFinite(due)) {
-    if (due > nowMs) return { text: `${waitLabel(Math.ceil((due - nowMs) / 60_000))} kaldı`, late: false };
+    if (due > nowMs) return { text: m.kaldi(waitLabel(Math.ceil((due - nowMs) / 60_000), dil)), late: false };
     const late = Math.floor((nowMs - due) / 60_000);
-    return { text: late < 1 ? "Vakti geldi" : `${waitLabel(late)} gecikti`, late: o.stage === "new" && late >= 1 };
+    return { text: late < 1 ? m.vaktiGeldi : m.gecikti(waitLabel(late, dil)), late: o.stage === "new" && late >= 1 };
   }
   const waited = minutesSince(o.paidAt, nowMs);
-  return { text: `Ödendi · ${waitLabel(waited)}${waited >= 1 ? " önce" : ""}`, late: o.stage === "new" && waited >= 10 };
+  return { text: m.odendi(waited >= 1 ? m.once(waitLabel(waited, dil)) : waitLabel(waited, dil)), late: o.stage === "new" && waited >= 10 };
 }
 
 /** Planlı siparişin hazırlanma zili vaktinden bu kadar önce çalar */
@@ -175,24 +195,26 @@ export function dueSoonToRing<T extends Pick<SiteOrder, "id" | "stage" | "fulfil
 }
 
 /** Hazırlanma zilinin metni: "Planlı sipariş · Gel-al" ve "09:00 için · 2× Latte, 1× Su"; adı geçmez (kilit ekranı) */
-export function dueRingMessage(orders: readonly Pick<SiteOrder, "label" | "lines" | "scheduledFor">[], nowMs: number): { title: string; body: string } {
+export function dueRingMessage(orders: readonly Pick<SiteOrder, "label" | "lines" | "scheduledFor">[], nowMs: number, dil: Dil = "tr"): { title: string; body: string } {
+  const m = siparisMetin(dil);
   if (!orders.length) return { title: "", body: "" };
   if (orders.length === 1) {
     const o = orders[0];
     const items = o.lines.map((l) => `${l.qty}× ${l.name}`);
     const list = items.length > 3 ? `${items.slice(0, 3).join(", ")} +${items.length - 3}` : items.join(", ");
-    return { title: `Planlı sipariş · ${o.label}`, body: [scheduleLabel(o.scheduledFor, nowMs), list].filter(Boolean).join(" · ") };
+    return { title: m.planliSiparis(yerAdi(o.label, dil)), body: [scheduleLabel(o.scheduledFor, nowMs, dil), list].filter(Boolean).join(" · ") };
   }
-  return { title: `${orders.length} planlı siparişin vakti yaklaştı`, body: orders.map((o) => `${o.label} (${scheduleLabel(o.scheduledFor, nowMs) ?? ""})`).join(" · ") };
+  return { title: m.planliSiparisinVaktiYaklasti(orders.length), body: orders.map((o) => `${yerAdi(o.label, dil)} (${scheduleLabel(o.scheduledFor, nowMs, dil) ?? ""})`).join(" · ") };
 }
 
 /** Zil ve bildirim metni: "Yeni sipariş · Masa 4" ve satırlar ("2× Latte, 1× Su"); adı geçmez (kilit ekranı) */
-export function ringMessage(orders: readonly Pick<SiteOrder, "label" | "lines">[]): { title: string; body: string } {
+export function ringMessage(orders: readonly Pick<SiteOrder, "label" | "lines">[], dil: Dil = "tr"): { title: string; body: string } {
+  const m = siparisMetin(dil);
   if (!orders.length) return { title: "", body: "" };
   if (orders.length === 1) {
     const o = orders[0];
     const items = o.lines.map((l) => `${l.qty}× ${l.name}`);
-    return { title: `Yeni sipariş · ${o.label}`, body: items.length > 3 ? `${items.slice(0, 3).join(", ")} +${items.length - 3}` : items.join(", ") };
+    return { title: m.yeniSiparis(yerAdi(o.label, dil)), body: items.length > 3 ? `${items.slice(0, 3).join(", ")} +${items.length - 3}` : items.join(", ") };
   }
-  return { title: `${orders.length} yeni sipariş`, body: orders.map((o) => o.label).join(" · ") };
+  return { title: m.yeniSiparis2(orders.length), body: orders.map((o) => yerAdi(o.label, dil)).join(" · ") };
 }

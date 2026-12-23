@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useClock } from "@/components/panel/live/clock";
 import { updatePrefs, usePrefs } from "@/components/panel/live/prefs";
 import { pushSupport, useDeviceTopics } from "@/components/panel/live/push-client";
@@ -30,14 +31,14 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import type { Role } from "@/lib/constants";
-import { dateTimeTR, num } from "@/lib/format";
 import { trClock } from "@/lib/karaoke/session";
 import type { LiveOrders } from "@/lib/live";
 import { pushCovers } from "@/lib/live-poll";
 import { openCalls } from "@/lib/site-orders/calls";
-import { lineLabel, scheduleLabel, siteOrderUrl, sortForScreen, STAGE_LABEL, waitInfo } from "@/lib/site-orders/feed";
+import { lineLabel, scheduleLabel, siteOrderUrl, sortForScreen, stageLabel, waitInfo, yerAdi } from "@/lib/site-orders/feed";
 import { boardBusy } from "@/lib/site-orders/follow";
 import type { OrderStage, SiteOrder } from "@/lib/site-orders/schema";
+import { siparisMetin } from "@/lib/site-orders/siparis-metin";
 import { stageButtons, type StageAction, type StageButton } from "@/lib/site-orders/stage";
 import { lineSlot } from "@/lib/site-sales/calc";
 import { cn } from "@/lib/utils";
@@ -149,26 +150,28 @@ export function useOrdersFeed(role: Role, serverNow: number) {
  * vermezse (ağ yok, sunucu hata verdi) de söylenir: liste eski kalır, kişi yenilendiğini sanmasın (denetim SB-05)
  */
 function useManualPull(role: Role) {
+  const m = useMetin(siparisMetin);
   const [pulling, setPulling] = useState(false);
   const manual = useCallback(async () => {
     setPulling(true);
     const r = await pullOrders(0);
     setPulling(false);
-    if (r === null) toast.error("Panele ulaşılamadı; bağlantıyı kontrol edip tekrar deneyin.");
+    if (r === null) toast.error(m.paneleUlasilamadiBaglantiyiKontrol);
     // yönetici-kapsamı: muaf yalnız metin
-    else if (r.status === "error") toast.error("laffogato.net'e ulaşılamadı", { description: role === "admin" ? r.error : "Sorun sürerse yöneticiye haber verin." });
-    else if (r.status === "off") toast.error("laffogato.net bağlantısı kurulmamış; yönetici Ayarlar'dan bakabilir");
-  }, [role]);
+    else if (r.status === "error") toast.error(m.laffogatoNetEUlasilamadi, { description: role === "admin" ? r.error : m.sorunSurerseYoneticiyeHaber });
+    else if (r.status === "off") toast.error(m.laffogatoNetBaglantisiKurulmamis);
+  }, [m, role]);
   return { pulling, manual };
 }
 
 /** Başlığın "Yenile" düğmesi (bağlantı kurulu değilse yok) */
 export function OrdersRefreshButton({ role, configured }: { role: Role; configured: boolean }) {
+  const m = useMetin(siparisMetin);
   const { pulling, manual } = useManualPull(role);
   if (!configured) return null;
   return (
-    <Button variant="secondary" size="sm" onClick={() => void manual()} disabled={pulling} aria-label="Siparişleri siteden yenile">
-      <RefreshCw size={14} className={cn(pulling && "animate-spin")} aria-hidden="true" /> {pulling ? "Yenileniyor…" : "Yenile"}
+    <Button variant="secondary" size="sm" onClick={() => void manual()} disabled={pulling} aria-label={m.siparisleriSitedenYenile}>
+      <RefreshCw size={14} className={cn(pulling && "animate-spin")} aria-hidden="true" /> {pulling ? m.yenileniyor : m.yenile}
     </Button>
   );
 }
@@ -203,9 +206,11 @@ export function OrdersBoard({
    */
   siteWide?: string | null;
 }) {
+  const m = useMetin(siparisMetin);
+  const { num } = useBicim();
   const { data, list, calls, now, prefs } = useOrdersFeed(role, serverNow);
   // Sayfanın çizdiği metin ya da canlı ucun işareti (seçim başka sekmede değişince sayfa yenilenene dek de doğru söyler)
-  const offText = ordersOff ?? (data?.off?.orders ? "Uygulama siparişleri bu şubede kullanılmıyor." : null);
+  const offText = ordersOff ?? (data?.off?.orders ? m.uygulamaSiparisleriBuSubedeKullanilmiyor : null);
   // Bar ekranı: cihazın "Ekran açık kalsın" tercihiyle ekran kararmaz (Karaoke ekranı gibi)
   useWakeLock(prefs.wakeLock);
   const tables = list.filter((o) => o.fulfillment === "table" && o.stage !== "ready").length;
@@ -220,10 +225,10 @@ export function OrdersBoard({
             <Notice
               tone="neutral"
               size="sm"
-              title="Bu cihazda sipariş zili kapalı; sipariş ve çağrıda ses çalmaz"
+              title={m.buCihazdaSiparisZili}
               action={
                 <Button size="xs" variant="secondary" onClick={() => updatePrefs(role, { orderAlerts: true })}>
-                  Zili aç
+                  {m.ziliAc}
                 </Button>
               }
             />
@@ -234,17 +239,17 @@ export function OrdersBoard({
       <Card>
         <CardHeader
           icon={<ShoppingBag />}
-          title="Uygulama siparişleri"
-          description="Aşamayı buradan tek dokunuşla ilerletin; iade ve iptal sitenin panelinde."
+          title={m.uygulamaSiparisleri}
+          description={m.asamayiBuradanTekDokunusla}
           meta={
             list.length || siteWide ? (
               <>
                 {list.length ? (
                   <Badge tone={fresh ? "amber" : "gray"} dot>
-                    {num(list.length)} açık{fresh ? ` · ${num(fresh)} yeni` : ""}
+                    {m.acik(num(list.length))}{fresh ? m.yeni(num(fresh)) : ""}
                   </Badge>
                 ) : null}
-                {tables ? <Badge tone="violet">{num(tables)} masada</Badge> : null}
+                {tables ? <Badge tone="violet">{m.masada(num(tables))}</Badge> : null}
                 {siteWide ? <Badge tone="gray">{siteWide}</Badge> : null}
               </>
             ) : undefined
@@ -257,14 +262,14 @@ export function OrdersBoard({
             {offText ? (
               <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">{offText}</p>
             ) : list.length ? (
-              <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" aria-label="Açık uygulama siparişleri">
+              <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" aria-label={m.acikUygulamaSiparisleri}>
                 {list.map((o) => (
                   <OrderCard key={o.id} order={o} now={now} siteBase={siteBase} recipes={recipes} />
                 ))}
               </ul>
             ) : (
               <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">
-                Açık uygulama siparişi yok. Sitede bir sipariş ödenince burada görünür ve zil çalar.
+                {m.acikUygulamaSiparisiYok}
               </p>
             )}
           </div>
@@ -279,22 +284,24 @@ export function OrdersBoard({
  * satır yok: sayfanın başındaki tek kutu söylüyor (docs/planlar/ux-sade.md U6 / U7).
  */
 function StatusLines({ data, now, role }: { data: LiveOrders | null; now: number; role: Role }) {
+  const m = useMetin(siparisMetin);
+  const { tarihSaat: dateTimeTR, num } = useBicim();
   if (!data || !data.configured) return null;
   const lines: string[] = [];
   if (data.error) {
     const ok = data.okAt ? Date.parse(data.okAt) : NaN;
-    const since = Number.isFinite(ok) ? ` (son başarılı çekme ${trClock(ok).date === trClock(now).date ? trClock(ok).time : dateTimeTR(data.okAt)})` : "";
+    const since = Number.isFinite(ok) ? m.sonBasariliCekme(trClock(ok).date === trClock(now).date ? trClock(ok).time : dateTimeTR(data.okAt)) : "";
     // Hatanın ayrıntısı (anahtar adı, imza, sitenin sürümü) yalnız yöneticiye; personel yöneticiye haber verir
     lines.push(
       // yönetici-kapsamı: muaf yalnız metin
       role === "admin"
-        ? `Son kontrol başarısız: ${data.error}${since}. Siparişleri sitenin panelinde de kontrol edin.`
-        : `Siparişler şu an siteden alınamıyor${since}. Yeni sipariş burada görünmeyebilir; sorun sürerse yöneticiye haber verin.`,
+        ? m.sonKontrolBasarisizSiparisleri(`${data.error}${since}`)
+        : m.siparislerSuAnSiteden(since),
     );
   }
-  if (!data.complete) lines.push("Sitede çok açık sipariş var; en yakın 200'ü gösteriliyor.");
-  if (data.skipped) lines.push(`${num(data.skipped)} sipariş okunamadı (panel güncel olmayabilir); sitenin panelinde kontrol edin.`);
-  if (data.callsSkipped) lines.push(`${num(data.callsSkipped)} masa çağrısı okunamadı (panel güncel olmayabilir).`);
+  if (!data.complete) lines.push(m.sitedeCokAcikSiparis);
+  if (data.skipped) lines.push(m.siparisOkunamadiPanelGuncel(num(data.skipped)));
+  if (data.callsSkipped) lines.push(m.masaCagrisiOkunamadiPanel(num(data.callsSkipped)));
   const [first, ...rest] = lines;
   if (!first) return null;
   return (
@@ -329,6 +336,7 @@ async function refreshAfterAction(): Promise<void> {
  * (geçiş başlamadan gelen ikinci dokunuş) gönderilmez. Sonuç bildirimle söylenir, ekran canlı uçtan yenilenir.
  */
 function useStageAction(o: SiteOrder) {
+  const m = useMetin(siparisMetin);
   const [pending, start] = useActionTransition();
   const [tapped, setTapped] = useState<StageAction | null>(null);
   const busy = useRef(false);
@@ -342,7 +350,7 @@ function useStageAction(o: SiteOrder) {
         if (res.ok) toast.success(res.data.message, res.data.note ? { description: res.data.note } : undefined);
         else toast.error(res.error);
       } catch {
-        toast.error("Panele ulaşılamadı; bağlantıyı kontrol edip tekrar deneyin.");
+        toast.error(m.paneleUlasilamadiBaglantiyiKontrol);
       } finally {
         await refreshAfterAction();
         busy.current = false;
@@ -354,13 +362,15 @@ function useStageAction(o: SiteOrder) {
 }
 
 function OrderCard({ order: o, now, siteBase, recipes }: { order: SiteOrder; now: number; siteBase: string; recipes: Record<string, string> }) {
+  const dil = useDil();
+  const m = useMetin(siparisMetin);
   const url = siteOrderUrl(siteBase, o.path);
-  const planned = scheduleLabel(o.scheduledFor, now);
+  const planned = scheduleLabel(o.scheduledFor, now, dil);
   // Planlı sipariş vaktinden sayılır (vakti gelmeden "kaldı", geçince "gecikti"); değilse ödemeden bu yana
-  const wait = waitInfo(o, now);
+  const wait = waitInfo(o, now, dil);
   const table = o.fulfillment === "table";
   const isNew = o.stage === "new";
-  const buttons = stageButtons(o);
+  const buttons = stageButtons(o, dil);
   const { pending, tapped, advance } = useStageAction(o);
   return (
     <li
@@ -373,7 +383,7 @@ function OrderCard({ order: o, now, siteBase, recipes }: { order: SiteOrder; now
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className={cn("text-lg leading-6 font-semibold tracking-tight break-words text-ink", table && "text-xl")}>{o.label}</p>
+          <p className={cn("text-lg leading-6 font-semibold tracking-tight break-words text-ink", table && "text-xl")}>{yerAdi(o.label, dil)}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-mute">
             {o.firstName ? <span className="font-medium text-ink-soft">{o.firstName}</span> : null}
             <span className="tabular">#{o.orderNo}</span>
@@ -385,7 +395,7 @@ function OrderCard({ order: o, now, siteBase, recipes }: { order: SiteOrder; now
           </p>
         </div>
         <Badge tone={STAGE_TONE[o.stage]} dot className="text-xs">
-          {STAGE_LABEL[o.stage]}
+          {stageLabel(o.stage, dil)}
         </Badge>
       </div>
       {o.note ? (
@@ -393,7 +403,7 @@ function OrderCard({ order: o, now, siteBase, recipes }: { order: SiteOrder; now
         <p className="flex items-start gap-1.5 rounded-card bg-warn-soft px-3 py-2 text-[14px] leading-5 font-medium break-words text-warn">
           <MessageSquareText size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0">
-            <span className="sr-only">Müşterinin notu: </span>
+            <span className="sr-only">{m.musterininNotu} </span>
             {o.note}
           </span>
         </p>
@@ -406,7 +416,7 @@ function OrderCard({ order: o, now, siteBase, recipes }: { order: SiteOrder; now
               <span className="min-w-0 break-words">
                 <span className="font-semibold tabular">{l.qty}×</span> {lineLabel(l)}
                 {/* Müşterinin bu içeceğe notu: hazırlayan görmeli */}
-                {l.note ? <span className="mt-0.5 block text-[13px] leading-5 font-medium text-warn">Not: {l.note}</span> : null}
+                {l.note ? <span className="mt-0.5 block text-[13px] leading-5 font-medium text-warn">{m.not(l.note)}</span> : null}
               </span>
               {recipe ? (
                 // İstemci geçişi: sayfa yeniden yüklenmez, ses kilidi ve zil kabukta açık kalır
@@ -414,8 +424,8 @@ function OrderCard({ order: o, now, siteBase, recipes }: { order: SiteOrder; now
                   href={`/panel/receteler?ara=${encodeURIComponent(recipe)}`}
                   prefetch={false}
                   className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-ink-quiet hover:bg-panel hover:text-ink pointer-coarse:size-11"
-                  aria-label={`${l.name} reçetesi`}
-                  title="Reçete defterinde aç"
+                  aria-label={m.recetesi(l.name)}
+                  title={m.receteDefterindeAc}
                 >
                   <BookOpen size={14} aria-hidden="true" />
                 </Link>
@@ -433,9 +443,9 @@ function OrderCard({ order: o, now, siteBase, recipes }: { order: SiteOrder; now
               target="_blank"
               rel="noopener noreferrer"
               className={buttonClass("secondary", "sm")}
-              title="Siparişi sitenin panelinde aç (iade ve iptal orada)"
+              title={m.siparisiSiteninPanelindeAc}
             >
-              Sitede aç <ExternalLink size={13} aria-hidden="true" />
+              {m.sitedeAc} <ExternalLink size={13} aria-hidden="true" />
             </a>
           ) : null}
         </div>
@@ -452,7 +462,7 @@ function OrderCard({ order: o, now, siteBase, recipes }: { order: SiteOrder; now
                   className="h-auto min-h-12 flex-1 basis-40 py-2 text-center text-base leading-tight whitespace-normal"
                   disabled={pending}
                   onClick={() => advance(b.action)}
-                  aria-label={`${o.label} #${o.orderNo}: ${b.label}`}
+                  aria-label={`${yerAdi(o.label, dil)} #${o.orderNo}: ${b.label}`}
                 >
                   {tapped === b.action ? <LoaderCircle size={18} className="shrink-0 animate-spin" aria-hidden="true" /> : <Icon size={18} className="shrink-0" aria-hidden="true" />}
                   {b.label}

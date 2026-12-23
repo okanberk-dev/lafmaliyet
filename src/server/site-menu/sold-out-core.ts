@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, count, eq, gte, inArray, sql } from "drizzle-orm";
 
+import type { Dil } from "@/lib/dil";
+import { cozHata, ikiDilde, zMetin } from "@/lib/dil/hata";
 import type { PushFailure } from "@/lib/site-menu/push";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { linkStatus } from "@/lib/site-menu/slot";
@@ -18,6 +20,7 @@ import {
   type SoldOutRecord,
   type SoldOutRow,
 } from "@/lib/site-menu/sold-out";
+import { siparisMetin } from "@/lib/site-orders/siparis-metin";
 import { logActivity } from "@/server/actions/log";
 import { toSoldOutItem } from "@/server/data/menu-status";
 import { getDb, schema as s } from "@/server/db";
@@ -64,6 +67,10 @@ async function itemRows(tx: Tx, id: string, item: SiteMenuItem | undefined): Pro
     .sort((a, b) => slotFirst(a) - slotFirst(b));
 }
 
+/** Dokunuşun sitede yapılmadığını söyleyen parça; İngilizcesi kayıt defterinden (cozHata) */
+const YAPILMADI = zMetin(siparisMetin, (m) => m.urunTukendiYapilmadi);
+const ACILMADI = zMetin(siparisMetin, (m) => m.urunSatisaAcilmadi);
+
 /** "(M, L)" ya da tek boyda boş */
 function sizesText(rows: readonly Row[]): string {
   const sizes = rows.filter((r) => r.link === "ok" && r.active && r.size !== "Tek").map((r) => r.size);
@@ -85,7 +92,7 @@ async function sitePush(
   try {
     return await pushSaleChange(me, before, desired, consequence, tx, { live });
   } catch (e) {
-    if (e instanceof UserError) throw new UserError(siteFailureText(e.message, e.cause as PushFailure | undefined, me.role, { consequence }));
+    if (e instanceof UserError) throw new UserError(ikiDilde((dil) => siteFailureText(cozHata(e.message, dil), e.cause as PushFailure | undefined, me.role, { consequence: cozHata(consequence, dil) }, dil)));
     throw e;
   }
 }
@@ -98,7 +105,7 @@ async function liveItem(me: Actor, secret: string, id: string, consequence: stri
   try {
     return (await fetchSiteMenu(secret)).items.find((i) => i.id === id);
   } catch (e) {
-    if (e instanceof SiteRequestError) throw new UserError(siteFailureText(`${e.message}; ${consequence}.`, e.failure, me.role, { consequence, read: true }));
+    if (e instanceof SiteRequestError) throw new UserError(ikiDilde((dil) => siteFailureText(`${cozHata(e.message, dil)}; ${cozHata(consequence, dil)}.`, e.failure, me.role, { consequence: cozHata(consequence, dil), read: true }, dil)));
     throw e;
   }
 }
@@ -196,7 +203,7 @@ async function closeOnSite(
   // Kopya "Satışta" diyor: panel satırı geride kalmış olsa da yazım gitsin (önceki durum sitedeki gibi)
   const before: SaleRow = { ...row, showOnMenu: true };
   const desired = { price: row.price, active: row.active, showOnMenu: false };
-  const push = await sitePush(tx, me, before, desired, "ürün tükendi yapılmadı", opts.marker ? opts.liveBefore : undefined);
+  const push = await sitePush(tx, me, before, desired, YAPILMADI, opts.marker ? opts.liveBefore : undefined);
   // Site bu yazımla kapattı: az önce canlı listede satıştaydı, yanıtın damgası o andakinden farklı ve isteğin
   // başından yeni ("değişmedi" yanıtı eski damgayla, başkasının az önceki kapatmasınınkiyle döner)
   const ours = opts.marker && !!opts.liveBefore?.isActive && push.kind === "pushed" && push.item?.updatedAt !== opts.liveBefore.updatedAt;
@@ -234,10 +241,10 @@ async function closeOnSite(
 type Logged = { action: string; detail: string } | null;
 
 /** Siparişler ekranının "Tükendi" / "Satışa aç" dokunuşu */
-export async function setSoldOutCore(me: Actor, input: { siteMenuId: string; soldOut: boolean }, now: Date = new Date()): Promise<SoldOutResult> {
+export async function setSoldOutCore(me: Actor, input: { siteMenuId: string; soldOut: boolean }, now: Date = new Date(), dil: Dil = "tr"): Promise<SoldOutResult> {
   const secret = siteLinkSecret();
   if (!secret) throw new UserError(SOLD_OUT_TEXT.off);
-  const { result, log } = await withItemLock(input.siteMenuId, (tx) => (input.soldOut ? closeLocked(tx, me, input.siteMenuId, secret, now) : openLocked(tx, me, input.siteMenuId, secret, now)));
+  const { result, log } = await withItemLock(input.siteMenuId, (tx) => (input.soldOut ? closeLocked(tx, me, input.siteMenuId, secret, now, dil) : openLocked(tx, me, input.siteMenuId, secret, now, dil)));
   if (log) await logActivity(me, log.action, log.detail);
   return result;
 }
@@ -245,43 +252,45 @@ export async function setSoldOutCore(me: Actor, input: { siteMenuId: string; sol
 const WHERE = "laffogato.net, uygulama ve QR menü";
 
 /** "Tükendi" (kalemin kilidi altında) */
-async function closeLocked(tx: Tx, me: Actor, id: string, secret: string, now: Date): Promise<{ result: SoldOutResult; log: Logged }> {
+async function closeLocked(tx: Tx, me: Actor, id: string, secret: string, now: Date, dil: Dil): Promise<{ result: SoldOutResult; log: Logged }> {
+  const m = siparisMetin(dil);
   const c = await context(tx, id);
   // Kopyada zaten kapalı: siteye gidilmez (kartla kapatıldıysa "zaten tükendi", değilse yönetici açar)
   if (!c.snap.isActive) {
     const card = c.record.items[c.id]?.siteUpdatedAt === c.snap.updatedAt;
-    return { log: null, result: { changed: false, name: c.name, message: card ? `${c.name} zaten tükendi` : `${c.name} zaten tükendi (sitede kapatılmış; yönetici açar)` } };
+    return { log: null, result: { changed: false, name: c.name, message: card ? m.zatenTukendi(c.name) : m.zatenTukendiSitede(c.name) } };
   }
   await assertPace(tx, me, c, now);
   // Kopya eski olabilir (sahip sitede, yönetici ürün kartından az önce kapatmış): kaydın koşulu canlı hâle bakar
-  const liveBefore = await liveItem(me, secret, c.id, "ürün tükendi yapılmadı");
+  const liveBefore = await liveItem(me, secret, c.id, YAPILMADI);
   const r = await closeOnSite(tx, me, c, now, { marker: true, liveBefore });
   const log = r.written || r.capHit ? { action: SOLD_OUT_ACTIONS.close, detail: `${c.name}${sizesText(c.rows)} · ${WHERE}${r.capHit ? " (Tükenenler listesi dolu)" : ""}` } : null;
-  if (r.written) return { log, result: { changed: true, name: c.name, message: `${c.name} tükendi` } };
-  if (r.already) return { log, result: { changed: false, name: c.name, message: `${c.name} zaten tükendi` } };
-  if (r.capHit) return { log, result: { changed: false, name: c.name, message: `${c.name} sitede tükendi oldu ama Tükenenler listesi dolu; satışa yönetici açar.` } };
-  return { log, result: { changed: false, name: c.name, message: `${c.name} zaten tükendi (sitede kapatılmış; yönetici açar)` } };
+  if (r.written) return { log, result: { changed: true, name: c.name, message: m.tukendiYapildi(c.name) } };
+  if (r.already) return { log, result: { changed: false, name: c.name, message: m.zatenTukendi(c.name) } };
+  if (r.capHit) return { log, result: { changed: false, name: c.name, message: m.listeDolu(c.name) } };
+  return { log, result: { changed: false, name: c.name, message: m.zatenTukendiSitede(c.name) } };
 }
 
 /** "Satışa aç" (kalemin kilidi altında: yöneticinin aynı anda verdiği "Kapalı tut" ya önce biter ve kaydı düşürür, ya sonra gelir ve yeniden kapatır) */
-async function openLocked(tx: Tx, me: Actor, id: string, secret: string, now: Date): Promise<{ result: SoldOutResult; log: Logged }> {
+async function openLocked(tx: Tx, me: Actor, id: string, secret: string, now: Date, dil: Dil): Promise<{ result: SoldOutResult; log: Logged }> {
+  const m = siparisMetin(dil);
   const c = await context(tx, id);
   // Satışa aç: sitenin canlı listesi (kopya eski olabilir; sahibin sitede yaptığı değişiklik damgayı değiştirir)
   await assertPace(tx, me, c, now);
-  const live = await liveItem(me, secret, c.id, "ürün satışa açılmadı");
+  const live = await liveItem(me, secret, c.id, ACILMADI);
   if (live?.isActive) {
     const record = await lockSoldOut(tx);
     delete record.items[c.id];
     await saveSoldOut(tx, record, now);
-    return { log: null, result: { changed: false, name: c.name, message: `${c.name} zaten satışta` } };
+    return { log: null, result: { changed: false, name: c.name, message: m.zatenSatista(c.name) } };
   }
-  const refusal = reopenRefusal({ role: me.role, rows: c.rows, marker: c.record.items[c.id] ?? null, live: live ? toSoldOutItem(live) : null });
-  if (refusal) throw new UserError(refusal);
+  const engel = (d: Dil) => reopenRefusal({ role: me.role, rows: c.rows, marker: c.record.items[c.id] ?? null, live: live ? toSoldOutItem(live) : null }, d);
+  if (engel("tr")) throw new UserError(ikiDilde((d) => engel(d) ?? ""));
   const row = pickRow(c.rows, c.snap);
   if (!row) throw new UserError(SOLD_OUT_TEXT.noRow);
   const before: SaleRow = { ...row, showOnMenu: false };
   const desired = { price: row.price, active: true, showOnMenu: true };
-  const push = await sitePush(tx, me, before, desired, "ürün satışa açılmadı", live);
+  const push = await sitePush(tx, me, before, desired, ACILMADI, live);
   try {
     const sale = push.kind === "pushed" ? await applyPushed(tx, push, before, desired, now) : desired;
     await tx.update(s.products).set({ showOnMenu: sale.showOnMenu, updatedAt: now }).where(eq(s.products.id, row.id));
@@ -293,14 +302,14 @@ async function openLocked(tx: Tx, me: Actor, id: string, secret: string, now: Da
     console.error("[tukendi] panel yazımı", e);
     throw new UserError(SOLD_OUT_TEXT.openedNotSaved);
   }
-  return { log: { action: SOLD_OUT_ACTIONS.open, detail: `${c.name}${sizesText(c.rows)} · ${WHERE}` }, result: { changed: true, name: c.name, message: `${c.name} satışta` } };
+  return { log: { action: SOLD_OUT_ACTIONS.open, detail: `${c.name}${sizesText(c.rows)} · ${WHERE}` }, result: { changed: true, name: c.name, message: m.satisaAcildi(c.name) } };
 }
 
 /**
  * Yönetici: "Kapalı tut". Kalem satıştaysa önce kapatır (kayıtsız), ardından kartın kaydını düşürür: artık yalnız
  * yönetici açar. Kalemin kilidi altında: personelin aynı anda açtığı kalem önce açılır, sonra burada yeniden kapanır.
  */
-export async function holdSoldOutCore(me: Actor, input: { siteMenuId: string }, now: Date = new Date()): Promise<SoldOutResult> {
+export async function holdSoldOutCore(me: Actor, input: { siteMenuId: string }, now: Date = new Date(), dil: Dil = "tr"): Promise<SoldOutResult> {
   if (!siteLinkSecret()) throw new UserError(SOLD_OUT_TEXT.off);
   const c = await withItemLock(input.siteMenuId, async (tx) => {
     const c = await context(tx, input.siteMenuId);
@@ -313,5 +322,5 @@ export async function holdSoldOutCore(me: Actor, input: { siteMenuId: string }, 
     return c;
   });
   await logActivity(me, SOLD_OUT_ACTIONS.hold, `${c.name}${sizesText(c.rows)} · satışa yalnız yönetici açar`);
-  return { changed: true, name: c.name, message: `${c.name} kapalı tutuluyor; satışa yalnız yönetici açar` };
+  return { changed: true, name: c.name, message: siparisMetin(dil).kapaliTutuluyor(c.name) };
 }

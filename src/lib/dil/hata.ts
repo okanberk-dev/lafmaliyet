@@ -10,12 +10,17 @@
 import type { Dil } from "./index";
 import type { Katalog } from "./katalog";
 
+import { dilli, zMetin, ikiDilde } from "@/lib/dil/hata";
+
 export interface DilliMetin {
   readonly tr: string;
   readonly en: string;
 }
 
 export const dilli = <T>(k: Katalog<T>, f: (m: T) => string): DilliMetin => ({ tr: f(k.tr), en: f(k.en) });
+
+/** Metni dil alan bir işlevin kurduğu ileti: `new UserError(ikiDilde((dil) => kapaliGunMetni(gun, dil)))` */
+export const ikiDilde = (f: (dil: Dil) => string): DilliMetin => ({ tr: f("tr"), en: f("en") });
 
 const KAYIT = new Map<string, string>();
 
