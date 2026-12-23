@@ -1,0 +1,2 @@
+ALTER TABLE "perakende_urunler" ADD COLUMN "az_esigi" integer;--> statement-breakpoint
+ALTER TABLE "perakende_urunler" ADD CONSTRAINT "perakende_urunler_az_esigi_ck" CHECK ("perakende_urunler"."az_esigi" is null or "perakende_urunler"."az_esigi" between 0 and 9999);

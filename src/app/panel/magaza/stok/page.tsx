@@ -12,6 +12,7 @@ import { MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { stokOzetiMetinleri } from "@/lib/perakende/stok-ozeti-metin";
 import { STOK_ARAMA_EN_COK, stokSuzgeciOf } from "@/lib/perakende/stok-ozeti";
 import { saatDilimiOf, sayfaOf } from "@/lib/perakende/urun-ekrani";
+import { can } from "@/lib/roles";
 import { ulkeOf } from "@/lib/sube-tipi";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { stokOzetiSayfaBasligi } from "@/server/magaza-basligi";
@@ -86,7 +87,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
           description={m.aciklama(k.sube.name)}
           actions={veri.ozet && veri.toplam > 0 ? <StokOzetiIndir key={`${suzgec}|${q}|${deneme}|${veri.yer}`} subeId={k.sube.id} dil={k.dil} suzgec={suzgec} q={q} deneme={deneme} yer={yerSorgusu(veri.yer)} /> : undefined}
         />
-        <StokOzetiEkrani veri={veri} b={b} q={q} suzgec={suzgec} deneme={deneme} />
+        <StokOzetiEkrani veri={veri} b={b} q={q} suzgec={suzgec} deneme={deneme} azYazar={can(k.me.role, "katalog.yonet")} />
       </div>
     </DilKoku>
   );

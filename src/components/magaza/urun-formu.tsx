@@ -12,6 +12,7 @@ import { KAMERA_TASLAK_ANAHTARI, kameraTaslagiOku, kameraTaslagiYaz } from "@/li
 import { barkodMetinleri, okunamadiMetni } from "@/lib/barkod/metin";
 import type { Okutma, OkutmaHatasi } from "@/lib/barkod/okutma";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
+import { AZ_ESIGI_HATASI, azEsigiOku, URUN_AZ_ESIGI_EN_COK } from "@/lib/perakende/az-kalan";
 import { barkodBicimi, barkodYaz, NITELIK_EN_COK, SATIS_BIRIMLERI, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { birimAdi, fiyatAlani, fiyatOku, kdvBosSecenegi, urunMetinleri } from "@/lib/perakende/urun-metin";
@@ -67,6 +68,8 @@ export interface UrunFormuProps {
   kategoriOnerileri: string[];
   /** Ülkenin KDV tablosu ve mağazanın oranı (src/lib/perakende/vergi.ts kdvGorunumu) */
   vergi: KdvGorunumu;
+  /** Mağazanın varsayılan az kalan eşiği (ürünün kendi eşiği boşken geçen; alanın örneği) */
+  azVarsayilan: number;
   /** Barkod okuyucu bu şubede etkin mi (okuyucuEtkin; kafede hiç) */
   okuyucu: boolean;
   /** Yeni ürün yazıldı (ürünün sayfasına geçilmeden) */
@@ -104,7 +107,7 @@ export function YeniUrunFormu(props: Omit<UrunFormuProps, "urun" | "onEklendi">)
   );
 }
 
-export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kategoriOnerileri, vergi, okuyucu, onEklendi }: UrunFormuProps) {
+export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kategoriOnerileri, vergi, azVarsayilan, okuyucu, onEklendi }: UrunFormuProps) {
   const hataMetni = useHataMetni();
   const m = urunMetinleri(dil);
   const router = useRouter();
@@ -125,6 +128,9 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
   const [ambalaj, setAmbalaj] = useState(urun?.ambalajBirimi ?? "");
   const [miktar, setMiktar] = useState(urun?.miktarBirimi ?? "");
   const [sinif, setSinif] = useState(urun?.siniflandirmaKodu ?? "");
+  const [esik, setEsik] = useState(urun?.azEsigi != null ? String(urun.azEsigi) : "");
+  // Kayıtlı eşik: eşik yalnız değiştiyse gider, yanında bu eski değer (yalnız eşik değişince ürünün sürümü artmaz)
+  const [esikOnce, setEsikOnce] = useState(urun?.azEsigi ?? null);
   const [rev, setRev] = useState(urun?.rev ?? null);
   const duzenleme = Boolean(urun);
   const [hata, setHata] = useState<{ metin: string; degisti?: boolean } | null>(null);
@@ -171,6 +177,8 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
           ambalaj,
           miktar,
           sinif,
+          esik,
+          esikOnce,
           rev,
         }),
       );
@@ -207,6 +215,7 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
       yazi("ambalaj", setAmbalaj);
       yazi("miktar", setMiktar);
       yazi("sinif", setSinif);
+      yazi("esik", setEsik);
       if (typeof a.aktif === "boolean") setAktif(a.aktif);
       if (Array.isArray(a.nitelikler)) {
         const satirlar = a.nitelikler.filter((n): n is UrunNiteligi => !!n && typeof n === "object" && typeof n.name === "string" && typeof n.value === "string");
@@ -214,6 +223,7 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
       }
       // Düzenlemede yenilemeden önceki sürüm: arada başka biri yazdıysa kayıt yine "değişti" der
       if (duzenleme && typeof a.rev === "number") setRev(a.rev);
+      if (duzenleme && (typeof a.esikOnce === "number" || a.esikOnce === null)) setEsikOnce(a.esikOnce);
     }, 0);
     return () => clearTimeout(t);
   }, [okuyucu, duzenleme]);
@@ -276,6 +286,8 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
     const a = maliyet ? tutarAlani(alis, m.alisMaliyeti) : null;
     for (const x of [f, l, a]) if (x && typeof x === "object") return setHata({ metin: x.hata });
     if (!ad.trim() || f == null) return setHata({ metin: m.zorunlu });
+    const yeniEsik = azEsigiOku(esik);
+    if (yeniEsik !== null && !(yeniEsik <= URUN_AZ_ESIGI_EN_COK)) return setHata({ metin: hataMetni(AZ_ESIGI_HATASI, dil) });
     const alanlar: Record<string, unknown> = {
       ad,
       barkod: barkod.trim() || null,
@@ -298,9 +310,11 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
     }
     // Alış maliyeti yalnız yöneticinin formundan gider (müdürün isteğinde anahtar yok)
     if (maliyet) alanlar.alisMaliyeti = a;
+    const esikDegisti = yeniEsik !== esikOnce;
+    if (esikDegisti) alanlar.azEsigi = yeniEsik;
     setBekliyor(true);
     try {
-      const r = await magazaUrunuKaydet(subeId, { id: urun?.id ?? null, rev, alanlar });
+      const r = await magazaUrunuKaydet(subeId, { id: urun?.id ?? null, rev, ...(esikDegisti ? { azEsigiOnce: esikOnce } : {}), alanlar });
       if (!r.ok) {
         setHata({ metin: r.kod === "degisti" ? m.degisti : hataMetni(r.metin, dil), degisti: r.kod === "degisti" });
         return;
@@ -312,6 +326,7 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
         return;
       }
       setRev(r.rev);
+      setEsikOnce(yeniEsik);
       setKaydedildi(true);
       router.refresh();
     } catch {
@@ -471,6 +486,9 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
               </option>
             ))}
           </Select>
+        </Field>
+        <Field label={m.azEsigi} htmlFor={id("esik")} hint={m.azEsigiIpucu(String(azVarsayilan))}>
+          <Input id={id("esik")} name="azEsigi" value={esik} inputMode="numeric" maxLength={4} autoComplete="off" placeholder={String(azVarsayilan)} onChange={(e) => setEsik(e.target.value)} className="tabular" data-alan="azEsigi" />
         </Field>
         <label className="flex min-h-11 cursor-pointer items-center gap-3 self-end sm:col-span-2">
           <input type="checkbox" className="size-5 cursor-pointer accent-accent" checked={aktif} onChange={(e) => setAktif(e.target.checked)} data-alan="aktif" />

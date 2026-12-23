@@ -59,6 +59,8 @@ export const perakendeUrunler = pgTable(
     vergiKodu: text("vergi_kodu"),
     /** Alış maliyeti, alt birimde; yalnız maliyet gören rol okur */
     alisMaliyeti: integer("alis_maliyeti"),
+    /** Az kalan eşiği (docs/MAGAZA-STOK.md › Az kalan eşiği): boş = mağazanın varsayılanı, 0 = hiç az kalan sayılmaz; kasaya gitmez */
+    azEsigi: integer("az_esigi"),
     /** KRA alanları: menşe ülke (ISO 3166-1 alfa-2), ambalaj ve miktar birimi kodu, ürün sınıflandırma kodu */
     menseUlke: text("mense_ulke"),
     ambalajBirimi: text("ambalaj_birimi"),
@@ -68,7 +70,7 @@ export const perakendeUrunler = pgTable(
     aktif: boolean("aktif").notNull().default(true),
     /** Silme yerine arşiv: stok belgesi satırı ürüne bağlanacak (KP-46a); arşivden geri alınır */
     arsivlendiAt: timestamp("arsivlendi_at", { withTimezone: true }),
-    /** Her yazımda bir artar (KP-22'de kasaya giden kalemin sürümü) */
+    /** Her yazımda bir artar (KP-22'de kasaya giden kalemin sürümü); yalnız az kalan eşiği değişince artmaz (kasaya gitmez) */
     rev: integer("rev").notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -87,6 +89,7 @@ export const perakendeUrunler = pgTable(
     check("perakende_urunler_nitelikler_ck", sql`jsonb_typeof(${t.nitelikler}) = 'array'`),
     check("perakende_urunler_fiyat_ck", sql`${t.fiyat} >= 0 and (${t.listeFiyati} is null or ${t.listeFiyati} >= ${t.fiyat})`),
     check("perakende_urunler_maliyet_ck", sql`${t.alisMaliyeti} is null or ${t.alisMaliyeti} >= 0`),
+    check("perakende_urunler_az_esigi_ck", sql`${t.azEsigi} is null or ${t.azEsigi} between 0 and 9999`),
     check("perakende_urunler_vergi_ck", sql`${t.vergiKodu} is null or ${t.vergiKodu} ~ '^[A-Z0-9]{1,4}$'`),
     check(
       "perakende_urunler_kra_ck",

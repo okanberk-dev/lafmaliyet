@@ -279,7 +279,7 @@ test("ekranlar: kayıt sürerken seçim seçilen oranı gösterir; mağaza oran 
   assert.match(form, /vergi\.varsayilan === null \? \(\s*<Uyari ton="warn">\s*<span data-kdv-alan-secilmedi="">\{m\.kdv\.secilmediAlan\}<\/span>\s*<\/Uyari>\s*\) : \(\s*m\.kdv\.alanIpucu\s*\)/);
   // Toplu işlem: Türkiye'de değer alanı "KDV oranı" (Kenya "Kod"), oran yokken aynı uyarı
   const toplu = read("src/components/magaza/toplu-islem.tsx");
-  assert.ok(toplu.includes('tur === "vergi" && !vergi.kodlu ? m.kdv.alan : m.kod'), "toplu işlemin değer alanının etiketi");
+  assert.ok(toplu.includes('tur === "vergi" && !vergi.kodlu ? m.kdv.alan : tur === "az_esigi" ? m.azEsigi : m.kod'), "toplu işlemin değer alanının etiketi");
   assert.ok(toplu.includes("{m.kdv.secilmediAlan}"), "toplu işlemde oran yokken uyarı");
 });
 

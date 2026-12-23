@@ -647,6 +647,7 @@ const EN_BASLIKLAR = [
   "Category",
   "Group code",
   "On sale",
+  "Low-stock threshold",
   "Country of origin (KRA)",
   "Packaging unit (KRA)",
   "Quantity unit (KRA)",
@@ -1986,8 +1987,8 @@ test("kitap (sahibin kararı, 15 Aralık 2026: Türkiye ve Kenya ayrı): Türkiy
     assert.ok(
       metinler.includes(
         dil === "en"
-          ? "An empty cell keeps the value. Type - to remove a value (list price, VAT rate, category, group code, attributes, cost)."
-          : "Boş hücre değeri değiştirmez. Bir değeri silmek için - yazın (liste fiyatı, KDV oranı, kategori, grup kodu, nitelikler, alış maliyeti).",
+          ? "An empty cell keeps the value. Type - to remove a value (list price, VAT rate, category, group code, attributes, low-stock threshold, cost)."
+          : "Boş hücre değeri değiştirmez. Bir değeri silmek için - yazın (liste fiyatı, KDV oranı, kategori, grup kodu, nitelikler, az kalan eşiği, alış maliyeti).",
       ),
       `${dil}: silinebilenler`,
     );
@@ -2002,7 +2003,7 @@ test("kitap (sahibin kararı, 15 Aralık 2026: Türkiye ve Kenya ayrı): Türkiy
   await kewb.xlsx.load(Buffer.from(await kitapBaytlari(katalogKitabi([urun({ id: 1 })], { ...KE_KITAP, maliyet: true }))) as unknown as ArrayBuffer);
   const kemetin: string[] = [];
   kewb.getWorksheet("Instructions")!.eachRow((row) => row.eachCell((c) => void kemetin.push(String(c.value))));
-  assert.ok(kemetin.includes("An empty cell keeps the value. Type - to remove a value (list price, tax code, category, group code, attributes, KRA codes, cost)."));
+  assert.ok(kemetin.includes("An empty cell keeps the value. Type - to remove a value (list price, tax code, category, group code, attributes, low-stock threshold, KRA codes, cost)."));
   // Şablon başlığı ülkeye göre
   assert.equal(sablonBasligi("vergiKodu", "tr", "TRY", "TR"), "KDV oranı");
   assert.equal(sablonBasligi("vergiKodu", "en", "TRY", "TR"), "VAT rate");
@@ -2145,6 +2146,7 @@ test("kitap: kod sütunları Metin biçiminde ve metin; tutar sayı, birim ve Sa
     "Group code",
     "Attribute: Colour",
     "On sale",
+    "Low-stock threshold",
     "Country of origin (KRA)",
     "Packaging unit (KRA)",
     "Quantity unit (KRA)",
@@ -2152,7 +2154,7 @@ test("kitap: kod sütunları Metin biçiminde ve metin; tutar sayı, birim ve Sa
     "Cost (KES)",
   ]);
   const r = ws.getRow(2);
-  const kodlu: Record<string, string> = { A: "7", B: "000123", C: "0012345678905", G: "B", J: "007", M: "KE", N: "NT", O: "U", P: "0052121600" };
+  const kodlu: Record<string, string> = { A: "7", B: "000123", C: "0012345678905", G: "B", J: "007", N: "KE", O: "NT", P: "U", Q: "0052121600" };
   for (const [sutun, deger] of Object.entries(kodlu)) {
     const c = ws.getCell(`${sutun}2`);
     assert.equal(c.value, deger, `${sutun} metin değeri`);
@@ -2161,7 +2163,7 @@ test("kitap: kod sütunları Metin biçiminde ve metin; tutar sayı, birim ve Sa
   assert.equal(r.getCell(5).value, 1990, "fiyat sayı (ana birim)");
   assert.equal(r.getCell(5).numFmt, "#,##0", "KES tam tutar biçimi");
   assert.equal(r.getCell(6).value, 2500);
-  assert.equal(r.getCell(17).value, 900, "yöneticide maliyet");
+  assert.equal(r.getCell(18).value, 900, "yöneticide maliyet");
   assert.equal(r.getCell(8).value, "Pair", "birim şubenin dilinde");
   assert.equal(r.getCell(12).value, "No", "Satışta Yes/No");
   assert.equal(r.getCell(9).value, "Bath > Towels");

@@ -15,6 +15,7 @@ import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 import { KAPSAM_METINLERI } from "../yonetici-kapsami";
 
+import { AZ_ESIGI_HATASI, AZ_VARSAYILAN_HATASI, MAGAZA_AZ_ESIGI_EN_AZ, MAGAZA_AZ_ESIGI_EN_COK, URUN_AZ_ESIGI_EN_AZ, URUN_AZ_ESIGI_EN_COK } from "./az-kalan";
 import { ALT_BIRIM, SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
 import type { AtlamaNedeni, GecmisTuru, ListeDurumu, TopluTuru } from "./urun-ekrani";
 import { kdvKoduGosterimi, type KdvGorunumu } from "./vergi";
@@ -77,6 +78,8 @@ export interface UrunMetinleri {
   kod: string;
   vergiIpucu: (kodlar: string) => string;
   siniflandirmaIpucu: string;
+  /** Toplu işlemde az kalan eşiği (mağazanın eşiği: boş bırakılınca geçen) */
+  azEsigiTopluIpucu: (magazaninki: string) => string;
   yuvarlama: (kesir: number, para: string) => string;
   onizle: string;
   onizleniyor: string;
@@ -110,6 +113,9 @@ export interface UrunMetinleri {
   kategoriYolu: string;
   kategoriIpucu: string;
   satisBirimi: string;
+  /** Ürünün kendi az kalan eşiği (docs/MAGAZA-STOK.md › Az kalan eşiği) */
+  azEsigi: string;
+  azEsigiIpucu: (magazaninki: string) => string;
   fiyat: string;
   listeFiyati: string;
   listeIpucu: string;
@@ -289,6 +295,7 @@ const TR: UrunMetinleri = {
     indirim_kaldir: "İndirimi kaldır",
     vergi: "Vergi kodu ata",
     siniflandirma: "Sınıflandırma kodu ata",
+    az_esigi: "Az kalan eşiği ver",
   },
   yeniFiyat: "Yeni fiyat",
   yuzde: "Yüzde",
@@ -299,6 +306,7 @@ const TR: UrunMetinleri = {
   kod: "Kod",
   vergiIpucu: (kodlar) => `${kodlar}; boş bırakılırsa şubenin varsayılanı`,
   siniflandirmaIpucu: "KRA'nın ürün sınıflandırma kodu; boş bırakılırsa silinir",
+  azEsigiTopluIpucu: (magazaninki) => `Ürün stokta bu kadar ya da daha az kalınca az kalan sayılır; 0 yazılırsa hiç sayılmaz, boş bırakılırsa mağazanın eşiği (${magazaninki}) geçer`,
   yuvarlama: (kesir, para) => (kesir === 0 ? `Fiyat en yakın tam ${para} tutarına yuvarlanır; tam yarıda yukarı` : "Fiyat en yakın kuruşa yuvarlanır; tam yarıda yukarı"),
   onizle: "Önizle",
   onizleniyor: "Önizleniyor",
@@ -338,6 +346,8 @@ const TR: UrunMetinleri = {
   kategoriYolu: "Kategori yolu",
   kategoriIpucu: "Seviyeler > ile: Yatak odası > Ev tekstili > Nevresim takımı",
   satisBirimi: "Satış birimi",
+  azEsigi: "Az kalan eşiği",
+  azEsigiIpucu: (magazaninki) => `Stokta bu kadar ya da daha az kalınca Stok özetinde az kalan sayılır. Boşsa mağazanın eşiği (${magazaninki}); 0 yazılırsa hiç sayılmaz`,
   fiyat: "Fiyat",
   listeFiyati: "Liste fiyatı",
   listeIpucu: "İndirimdeyse indirimsiz fiyat; boşsa indirim yok",
@@ -419,6 +429,7 @@ const TR: UrunMetinleri = {
     satisBirimi: "satış birimi",
     vergiKodu: "vergi kodu",
     alisMaliyeti: "alış maliyeti",
+    azEsigi: "az kalan eşiği",
     menseUlke: "menşe ülke",
     ambalajBirimi: "ambalaj birimi",
     miktarBirimi: "miktar birimi",
@@ -506,6 +517,7 @@ const EN: UrunMetinleri = {
     indirim_kaldir: "Remove the discount",
     vergi: "Set the tax code",
     siniflandirma: "Set the classification code",
+    az_esigi: "Set the low-stock threshold",
   },
   yeniFiyat: "New price",
   yuzde: "Percentage",
@@ -516,6 +528,7 @@ const EN: UrunMetinleri = {
   kod: "Code",
   vergiIpucu: (kodlar) => `${kodlar}; left empty, the branch default`,
   siniflandirmaIpucu: "The KRA item classification code; left empty, it is cleared",
+  azEsigiTopluIpucu: (magazaninki) => `The product counts as low stock at this many left or fewer; 0 means never, left empty the store's threshold (${magazaninki}) applies`,
   yuvarlama: (kesir, para) => (kesir === 0 ? `Prices are rounded to the nearest whole ${para}, halves up` : "Prices are rounded to the nearest cent, halves up"),
   onizle: "Preview",
   onizleniyor: "Previewing",
@@ -555,6 +568,8 @@ const EN: UrunMetinleri = {
   kategoriYolu: "Category path",
   kategoriIpucu: "Levels separated by >: Bedroom > Bed Linen > Duvet Covers",
   satisBirimi: "Sold by",
+  azEsigi: "Low-stock threshold",
+  azEsigiIpucu: (magazaninki) => `Counts as low stock in the Stock summary at this many left or fewer. Empty means the store's threshold (${magazaninki}); 0 means never`,
   fiyat: "Price",
   listeFiyati: "List price",
   listeIpucu: "The price before the discount; empty means no discount",
@@ -636,6 +651,7 @@ const EN: UrunMetinleri = {
     satisBirimi: "unit",
     vergiKodu: "tax code",
     alisMaliyeti: "purchase cost",
+    azEsigi: "low-stock threshold",
     menseUlke: "country of origin",
     ambalajBirimi: "packaging unit",
     miktarBirimi: "quantity unit",
@@ -758,6 +774,8 @@ const CEVIRI: Readonly<Record<string, string>> = {
   "Vergi dairesi (KRA) alanları yalnız Kenya mağazasında kullanılır": "The tax authority (KRA) fields are used only in a Kenya store",
   "Sınıflandırma kodu yalnız Kenya mağazasında kullanılır": "The classification code is used only in a Kenya store",
   "Şube bulunamadı": "Branch not found",
+  [AZ_ESIGI_HATASI]: `The low-stock threshold must be a whole number from ${URUN_AZ_ESIGI_EN_AZ} to ${URUN_AZ_ESIGI_EN_COK}`,
+  [AZ_VARSAYILAN_HATASI]: `The store's low-stock threshold must be a whole number from ${MAGAZA_AZ_ESIGI_EN_AZ} to ${MAGAZA_AZ_ESIGI_EN_COK}`,
   // Etiket (src/server/perakende/etiket.ts)
   "Bu mağazada etiket basma kapalı: şubenin özelliklerinden açılır": "Label printing is off in this store: turn it on in the branch features",
   "Etiketi basılacak ürün yok": "There is no product to print a label for",

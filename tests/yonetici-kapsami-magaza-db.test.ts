@@ -253,6 +253,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     const yaz = await urunEylemi.magazaUrunuKaydet(NAIROBI, { id: urunler.nairobi, rev: u!.rev, alanlar: { alisMaliyeti: 75_000 } });
     assert.ok(yaz.ok, JSON.stringify(yaz));
     assert.ok((await urunEylemi.magazaKdvKaydet(NAIROBI, "A")).ok, "mağazanın KDV'si");
+    assert.ok((await urunEylemi.magazaAzVarsayilaniKaydet(NAIROBI, 5)).ok, "mağazanın az kalan eşiği");
     const bul = await urunEylemi.magazaUrunBul(NAIROBI, "8680000000013");
     assert.ok(bul.ok && bul.kart?.urun.id === urunler.nairobi, "Ürün bul");
     const st = await sayfada(async () => ozet.stokOzetiEkrani(kapi.stokKisisiOf(await dal.requireCan("stok.onay", "sube")), NAIROBI, {}, db));
@@ -325,6 +326,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
         ["ürün aç", await urunEylemi.magazaUrununuAc(MOMBASA, "8680000000099"), M.KAYIT],
         ["arşivle", await urunEylemi.magazaUrunuArsivle(MOMBASA, urunler.mombasa, true, null), M.YAZIM],
         ["kdv", await urunEylemi.magazaKdvKaydet(MOMBASA, "A"), M.YAZIM],
+        ["az kalan eşiği", await urunEylemi.magazaAzVarsayilaniKaydet(MOMBASA, 5), M.YAZIM],
         ["ürün bul", await urunEylemi.magazaUrunBul(MOMBASA, "8680000000099"), M.KAYIT],
         ["ürün kartı", await urunEylemi.magazaUrunKarti(MOMBASA, urunler.mombasa), M.KAYIT],
         ["ürün adla arama", await urunEylemi.magazaUrunAdlaBul(MOMBASA, "deneme"), M.KAYIT],
