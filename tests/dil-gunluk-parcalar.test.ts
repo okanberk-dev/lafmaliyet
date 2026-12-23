@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { createElement, type ReactNode } from "react";
+import { createElement, type FunctionComponent, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { odemelerMetin } from "../src/app/panel/hatirlaticilar/odemeler-metin";
@@ -29,7 +29,7 @@ import { KOK, tsDosyalari } from "./helpers/dil-katalog";
 const sunucuIsareti = createRequire(import.meta.url).resolve("server-only");
 createRequire(import.meta.url).cache[sunucuIsareti] = { id: sunucuIsareti, filename: sunucuIsareti, loaded: true, exports: {} } as unknown as NodeJS.Module;
 
-const ciz = (oge: ReactNode, dil?: Dil) => renderToStaticMarkup(dil ? createElement(DilSaglayici, { dil }, oge) : oge).replace(/\u00a0/g, " ");
+const ciz = (oge: ReactNode, dil?: Dil) => renderToStaticMarkup(dil ? createElement(DilSaglayici as FunctionComponent<{ dil: Dil; children?: ReactNode }>, { dil }, oge) : oge).replace(/\u00a0/g, " ");
 const yazi = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 const TURKCE = /[çğıöşüÇĞİÖŞÜ]/;
 
