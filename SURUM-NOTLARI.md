@@ -14,7 +14,12 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Uzun ürün adı etikete sığsın diye küçülüyor; yine sığmazsa ortasından kısalıyor, sonu ("Tek Kişilik", "Çift Kişilik" gibi) kalıyor. Pencere adı kısalan ürünleri ve tam sığdığı etiket boyunu yazıyor.
 - Barkodu hatalı olan ya da seçilen etikete sığmayan ürünler pencerede nedeniyle yazıyor; bu ürünlerin etiketinde çizgi yerine kodun kendisi basılıyor.
 - Şubenin özelliklerinde "Raf ve ürün etiketi" ile "Hediye fişi" artık bugün çalışanlar arasında.
+- Mağazanın Yardım'ında etiket basmak anlatılıyor.
 - Kafelerde değişiklik yok.
+
+## 0.138.1 (23 Aralık 2026)
+
+- Müdürün Hatırlatıcılarım, Siparişler ve Karaoke ekranındaki "Bu cihazda uyarılar" kartında kapattığı ses, seçtiği hoparlör ve öteki seçimler artık uyarılara işliyor. Müdür bu seçimleri bir kez yeniden yapmalı; sipariş zili müdürde kapalı başlar, aynı karttan açılır.
 
 ## 0.138.0 (22 Aralık 2026)
 
