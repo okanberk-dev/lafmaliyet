@@ -30,7 +30,7 @@ const TR = {
   kabulKadar: "Kabul edilen adet kadar bas",
   kopyaHatasi: `1 ile ${KOPYA_EN_COK} arasında bir sayı yazın`,
   baslangic: "İlk boş etiket",
-  baslangicIpucu: "Yarım kalan sayfada soldan sağa, yukarıdan aşağıya say ya da resimde yerine dokun",
+  baslangicIpucu: "Yarım kalan sayfada soldan sağa, yukarıdan aşağıya sayın ya da resimde yerine dokunun",
   baslangicHatasi: (n: number) => `1 ile ${n} arasında bir sayı yazın`,
   onizleme: (etiket: string, sayfa: string) => `${etiket} etiket, ${sayfa} sayfa`,
   ilkSayfa: "İlk sayfa",

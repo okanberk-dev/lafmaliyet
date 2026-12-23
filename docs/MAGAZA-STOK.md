@@ -1313,7 +1313,7 @@ yerine mağazanınkini çizer. Kafede, "Tümü"de ve online kanalında iki sayfa
 | Kim | Ne görür |
 | --- | --- |
 | Personel | Mağazanın günü (açılış, okutma, gelen ve çıkan ürün, kasada gün sonu, çıkmadan önce) ve soruları: kasada, barkod okutmak, sayım, mal kabul ve stok çıkışı, günlük işler |
-| Müdür | Aynısı ve yetkilinin işleri: sayım onayı, açılış sayımı, dosyadan yükleme, stok çıkışını tamamlama, stok özeti, depolar, ürünler, toplu fiyat, KDV, içe aktarma. Vardiyada personelin sorusu yerine planı yazmak |
+| Müdür | Aynısı ve yetkilinin işleri: sayım onayı, açılış sayımı, dosyadan yükleme, stok çıkışını tamamlama, stok özeti, depolar, ürünler, toplu fiyat, etiket basmak (şubede özelliği açıksa), KDV, içe aktarma. Vardiyada personelin sorusu yerine planı yazmak |
 | Şubelerle sınırlı yönetici | Müdürünki ve yöneticininki: kaçak raporu, mağazanın kontrol listesi, hesap açma. "Tümü"de şubelerinin hepsi mağazaysa ilk mağazasınınki |
 | Yönetici | `/panel/yardim`'da hepsi, altında işletme genelinin mağazada da geçerli soruları (Türkçe) ve mağazanın ekran listesi. `/personel`'de personelin gördüğü |
 
