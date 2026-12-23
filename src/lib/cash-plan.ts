@@ -28,7 +28,9 @@ import { dayRevenue } from "./cash-revenue";
 import { FIXED_ESTIMATE_DESCRIPTION, fixedVatRate, MONTH_NAMES } from "./constants";
 import type { Dil } from "./dil";
 import { bicim } from "./dil/bicim";
-import { monthLabel, num, numPossessive, pct, tl } from "./format";
+import { ortakBicim } from "./dil/ortak-bicim";
+import { tarihEN } from "./dil/tarih";
+import { numPossessive } from "./format";
 import { isGoodsCategory, type InvoiceCategories } from "./invoice-categories";
 import {
   addDays,
@@ -47,6 +49,7 @@ import {
   type ReminderRow,
   type UpcomingItem,
 } from "./reminders";
+import { nakitOrtakMetin } from "./nakit-ortak-metin";
 import { odemelerOrtakMetin } from "./odemeler-ortak-metin";
 import { unreachable } from "./unreachable";
 import { kurus } from "./money";
@@ -139,9 +142,10 @@ function withheldParts(f: Pick<FixedItem, "period" | "amount" | "vatRate" | "wit
 }
 
 /** Stopajlı sabit giderin notu: "Kira 160.000 ₺ brüt · stopaj %20 ödemeden kesildi · ödenen 128.000 ₺" (aylık karşılığıyla) */
-function withheldNote(f: Pick<FixedItem, "name" | "period" | "amount" | "vatRate" | "withholdingRate">, acikGun: number): string | null {
+function withheldNote(f: Pick<FixedItem, "name" | "period" | "amount" | "vatRate" | "withholdingRate">, acikGun: number, dil: Dil): string | null {
+  const { num, tl } = bicim(dil);
   const w = withheldParts(f, acikGun);
-  return w ? `${f.name} ${tl(w.gross)} brüt · stopaj %${num(w.rate * 100)} ödemeden kesildi · ödenen ${tl(w.paid)}` : null;
+  return w ? nakitOrtakMetin(dil).stopajli(f.name, tl(w.gross), num(w.rate * 100), tl(w.paid)) : null;
 }
 
 /**
@@ -213,6 +217,8 @@ export function salesDaily(
 export const MEAL_CARD_CUT = 0.06;
 
 export interface CashPlanInput {
+  /** Satırların, tahmin satırlarının ve açıklamalarının dili; verilmezse Türkçe */
+  dil?: Dil;
   today: string;
   opening: { amount: number; date: string } | null;
   excluded: readonly string[];
@@ -410,7 +416,7 @@ export interface CashPlan {
 }
 
 /** Şubenin nakit akışının notu: vergi ve SGK ödemeleri şubeye bölünmez (sahibin kararı 27 Kasım 2026) */
-export const FIRM_TAX_NOTE = "Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür";
+export const FIRM_TAX_NOTE = nakitOrtakMetin.tr.firmaVergiNotu;
 
 /** components/ui/filters.tsx `fold` ile aynı: Ödemeler'deki "Listede var" eşleşmesiyle aynı sonucu verir (lib istemci dosyası içe aktarmaz) */
 export function foldName(text: string): string {
@@ -703,30 +709,33 @@ export function planInputFromModel(
 }
 
 /** "Bu hafta" | "Gelecek hafta" | "3. hafta" */
-export function weekTitle(index: number): string {
-  return index === 0 ? "Bu hafta" : index === 1 ? "Gelecek hafta" : `${index + 1}. hafta`;
+export function weekTitle(index: number, dil: Dil = "tr"): string {
+  return nakitOrtakMetin(dil).hafta(index);
 }
 
-const shortMonth = (date: string) => MONTH_NAMES[Number(date.slice(5, 7)) - 1].slice(0, 3);
+const shortMonth = (date: string, dil: Dil) => ortakBicim(dil).monthShort(date.slice(0, 7));
+/** Ayın adı, yılsız: "Ekim", "October" */
+const monthName = (month: string, dil: Dil) => (dil === "en" ? tarihEN.ay(month) : MONTH_NAMES[Number(month.slice(5, 7)) - 1]); // dil-sabit: Türkçe dal
 const dayOf = (date: string) => Number(date.slice(8, 10));
 
 // Gün ile ay arasında bölünmez boşluk (satır sarılınca tarih bölünmesin)
 const NBSP = "\u00a0";
 
 /** "22–28 Eki"; ay geçişinde "29 Eki – 4 Kas" */
-export function rangeText(from: string, to: string): string {
-  return from.slice(0, 7) === to.slice(0, 7) ? `${dayOf(from)}–${dayOf(to)}${NBSP}${shortMonth(to)}` : `${shortDate(from)} – ${shortDate(to)}`;
+export function rangeText(from: string, to: string, dil: Dil = "tr"): string {
+  return from.slice(0, 7) === to.slice(0, 7) ? `${dayOf(from)}–${dayOf(to)}${NBSP}${shortMonth(to, dil)}` : `${shortDate(from, dil)} – ${shortDate(to, dil)}`;
 }
 
 /** "1 Kas" */
-export function shortDate(date: string): string {
-  return `${dayOf(date)}${NBSP}${shortMonth(date)}`;
+export function shortDate(date: string, dil: Dil = "tr"): string {
+  return `${dayOf(date)}${NBSP}${shortMonth(date, dil)}`;
 }
 
 /** Satırın etiketi, tahminiyse belirtilerek: "Maaşlar (Ekim, tahmini)", "Kira (tahmini)" */
-export function lineLabel(l: Pick<PlanLine, "title" | "estimated">): string {
+export function lineLabel(l: Pick<PlanLine, "title" | "estimated">, dil: Dil = "tr"): string {
   if (!l.estimated) return l.title;
-  return l.title.endsWith(")") ? `${l.title.slice(0, -1)}, tahmini)` : `${l.title} (tahmini)`;
+  const { tahmini } = nakitOrtakMetin(dil);
+  return l.title.endsWith(")") ? `${l.title.slice(0, -1)}, ${tahmini})` : `${l.title} (${tahmini})`;
 }
 
 /**
@@ -754,6 +763,9 @@ const REPEAT_PER_MONTH: Record<Exclude<ReminderRow["repeat"], "none">, number> =
 const CADENCE_OF: Record<Exclude<ReminderRow["repeat"], "none">, FixedPeriod | null> = { weekly: "haftalik", monthly: "aylik", quarterly: null, yearly: "yillik" };
 
 export function buildCashPlan(input: CashPlanInput): CashPlan {
+  const dil = input.dil ?? "tr";
+  const metin = nakitOrtakMetin(dil);
+  const { monthLabel, num, tl } = bicim(dil);
   const { today, settings: st } = input;
   const N = PLAN_DAYS;
   const dates = Array.from({ length: N }, (_, i) => addDays(today, i));
@@ -863,7 +875,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
       case "cari":
         cari = true;
         key = `cari:${it.sourceId}`;
-        title = `${it.title} · ${it.costMode === "fatura" ? "fatura bekleniyor" : it.costMode === "devir" ? "eski borç" : "faturasız alım"}`;
+        title = `${it.title} · ${it.costMode === "fatura" ? metin.cariTuru.fatura : it.costMode === "devir" ? metin.cariTuru.devir : metin.cariTuru.alim}`;
         href = "/panel/hatirlaticilar?kaynak=cari";
         break;
       case "reminder":
@@ -974,26 +986,26 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
           if (c.endMonth && m > c.endMonth && e === undefined) {
             if (!drifted) drift.push({ reminderId: r.id, title: r.title, month: m, reminderAmount: r.amount!, fixedAmount: 0, ended: c.endMonth });
             drifted = true;
-            reminderLine(r, o, { detail: `Sabit gider ${monthLabel(c.endMonth)} ayında bitti; plan hatırlatıcıdaki ${tl(r.amount!)} tutarını sayar, ödeme bittiyse Ödemeler'de kapatın` });
+            reminderLine(r, o, { detail: metin.giderBitti(monthLabel(c.endMonth), tl(r.amount!)) });
             continue;
           }
           // Tutar sabit giderin o ayki sürümünden (aynı dönem, KDV dahil) farklıysa satırda ve uyarıda söylenir (E-46)
           const expected = grossIn(m);
           if (expected !== null && Math.abs(expected - r.amount!) > 1) {
             if (follows) {
-              reminderLine(r, o, { amount: expected, detail: `Sabit giderdeki ${monthLabel(m)} tutarı (KDV dahil); hatırlatıcı gideri izler` });
+              reminderLine(r, o, { amount: expected, detail: metin.gideriIzler(monthLabel(m)) });
               continue;
             }
             if (!drifted) drift.push({ reminderId: r.id, title: r.title, month: m, reminderAmount: r.amount!, fixedAmount: expected });
             drifted = true;
-            reminderLine(r, o, { detail: `Sabit giderde ${monthLabel(m)} tutarı ${tl(expected)} (KDV dahil); plan hatırlatıcıdaki ${tl(r.amount!)} tutarını sayar, Ödemeler'de güncelleyin` });
+            reminderLine(r, o, { detail: metin.giderFarkli(monthLabel(m), tl(expected), tl(r.amount!)) });
           } else reminderLine(r, o);
         } else if (r.amount === null && e !== undefined && !fixedIn(o.due.slice(0, 7)).some((x) => x.id === c.id)) {
           // Sabit gider aylık girişe çevrilmiş (dönemi bitmiş): hatırlatıcı Aylık harcamalar'daki tutarı taşır (o ay girilmiş
           // olan ödenmiş sayılır: 0 kalırsa satır yok)
           const amount = off(`expense:${e}`) ? 0 : expenseForReminder(r, o, e);
           if (amount === null) addUnknown(r, o.date);
-          else if (amount > 0) reminderLine(r, o, { kind: "expense", amount, estimated: true, detail: "Aylık harcamalar'daki tutar" });
+          else if (amount > 0) reminderLine(r, o, { kind: "expense", amount, estimated: true, detail: metin.harcamaTutari });
         } else if (r.amount === null && !off(`fixed:${c.id}`)) {
           const f = fixedIn(o.due.slice(0, 7)).find((x) => x.id === c.id) ?? fixedIn(o.date.slice(0, 7)).find((x) => x.id === c.id);
           // O ayın sürümü hatırlatıcının dönemine çevrilir: dönemi sonradan değişen gider (aylık → yıllık) her ayda
@@ -1001,8 +1013,8 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
           const rep = r.repeat === "none" ? null : r.repeat;
           const converted = f !== undefined && rep !== null && f.period !== CADENCE_OF[rep] && !(f.period === "gunluk" && rep === "monthly");
           const amount = !f ? 0 : converted && rep !== null ? monthlyOf(f, st.acikGun) * REPEAT_PER_MONTH[rep] : paidOut(f, f.period === "gunluk" ? f.amount * Math.min(30, st.acikGun) : f.amount);
-          const withheld = f ? withheldNote(f, st.acikGun) : null;
-          const detail = `Sabit giderdeki tutar${converted ? ", hatırlatıcının dönemine çevrildi" : ""}${f?.vatRate ? ` + %${num(f.vatRate * 100)} KDV` : ""}${withheld ? `; ${withheld}` : ""}`;
+          const withheld = f ? withheldNote(f, st.acikGun, dil) : null;
+          const detail = metin.sabitTutar(converted, f?.vatRate ? num(f.vatRate * 100) : null, withheld);
           if (amount > 0) reminderLine(r, o, { kind: "fixed", amount, estimated: true, detail });
           else addUnknown(r, o.date);
         }
@@ -1014,7 +1026,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
         else if (r.amount === null && !off(`expense:${c.id}`)) {
           const amount = expenseForReminder(r, o, c.id);
           if (amount === null) addUnknown(r, o.date);
-          else if (amount > 0) reminderLine(r, o, { kind: "expense", amount, estimated: true, detail: "Aylık harcamalar'daki tutar" });
+          else if (amount > 0) reminderLine(r, o, { kind: "expense", amount, estimated: true, detail: metin.harcamaTutari });
         }
       }
     } else {
@@ -1037,7 +1049,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
         }
         rentTaken.add(m);
         const amount = Math.max(0, r2(r.amount! - rent));
-        const detail = `Kira stopajı (${tl(rent)}) Ödemeler'de ayrı satırda; burada düşüldü (hatırlatıcıdaki tutar ${tl(r.amount!)}).`;
+        const detail = metin.kiraStopaji(tl(rent), tl(r.amount!));
         if (amount > 0) reminderLine(r, o, { amount, detail });
       }
     }
@@ -1071,7 +1083,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
         else if (r.id === carrier) {
           if (off(key)) continue;
           const { amount, month } = amountFor(o.due);
-          if (amount > 0) reminderLine(r, o, { kind: key, amount, estimated: true, title: `${r.title} (${MONTH_NAMES[Number(month.slice(5, 7)) - 1]})` });
+          if (amount > 0) reminderLine(r, o, { kind: key, amount, estimated: true, title: `${r.title} (${monthName(month, dil)})` });
         } else addUnknown(r, o.date);
       }
     }
@@ -1086,7 +1098,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
       const month = salaryMonthOf(date);
       return { amount: payrollOf(month).net, month };
     },
-    (month) => `Maaşlar (${MONTH_NAMES[Number(month.slice(5, 7)) - 1]})`,
+    (month) => `${metin.maaslar} (${monthName(month, dil)})`,
     firsts,
   );
   const sgkMode = staffLines(
@@ -1096,7 +1108,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
       const month = sgkMonthOf(date);
       return { amount: payrollOf(month).sgk, month };
     },
-    (month) => `SGK primi (${MONTH_NAMES[Number(month.slice(5, 7)) - 1]})`,
+    (month) => `${metin.sgkPrimi} (${monthName(month, dil)})`,
     lasts,
   );
 
@@ -1114,7 +1126,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
       if (f.vatRate) fixedVat = true;
       const v = paidOut(f, f.period === "aylik" ? f.amount / dim : f.period === "haftalik" ? f.amount / 7 : f.amount * openRatio);
       fixedOut[i] += v;
-      const part = fixedParts.get(f.id) ?? { name: f.name, perDay: dates.map(() => 0), withheld: withheldNote(f, st.acikGun) };
+      const part = fixedParts.get(f.id) ?? { name: f.name, perDay: dates.map(() => 0), withheld: withheldNote(f, st.acikGun, dil) };
       part.perDay[i] += v;
       fixedParts.set(f.id, part);
     }
@@ -1249,18 +1261,22 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
         key: "fixed",
         kind: "fixed",
         direction: "out",
-        title: "Sabit giderler",
+        title: metin.sabitGiderler,
         date: null,
         amount: fixedSum,
         estimated: true,
         overdue: false,
-        detail: `Ay içine yayıldı${fixedVat ? " (faturadaki KDV dahil)" : ""}: ${topParts(fixedNamed(), a, b)
-          .map((x) => `${x.name} ${tl(x.sum)}`)
-          .join(" · ")}${fixedParts.size > 4 ? " …" : ""}${(() => {
+        detail: metin.sabitYayildi(
+          fixedVat,
+          `${topParts(fixedNamed(), a, b)
+            .map((x) => `${x.name} ${tl(x.sum)}`)
+            .join(" · ")}${fixedParts.size > 4 ? " …" : ""}`,
           // Stopajlı kalem (bu hafta yayılan): brütü, stopajı ve bankadan çıkanı
-          const notes = [...fixedParts.values()].filter((p) => p.withheld && p.perDay.slice(a, b + 1).some((v) => v > 0)).map((p) => p.withheld);
-          return notes.length ? `; ${notes.join("; ")}` : "";
-        })()}`,
+          [...fixedParts.values()]
+            .filter((p) => p.withheld && p.perDay.slice(a, b + 1).some((v) => v > 0))
+            .map((p) => p.withheld)
+            .join("; "),
+        ),
       });
     }
     const expenseSum = sum(expenseOut);
@@ -1269,14 +1285,16 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
         key: "expense",
         kind: "expense",
         direction: "out",
-        title: "Aylık harcamalar",
+        title: metin.aylikHarcamalar,
         date: null,
         amount: expenseSum,
         estimated: true,
         overdue: false,
-        detail: `Her ay girilenler, ay içine yayıldı: ${topParts(expenseNamed(), a, b)
-          .map((x) => `${x.name} ${tl(x.sum)}`)
-          .join(" · ")}${expenseParts.size > 4 ? " …" : ""}`,
+        detail: metin.harcamaYayildi(
+          `${topParts(expenseNamed(), a, b)
+            .map((x) => `${x.name} ${tl(x.sum)}`)
+            .join(" · ")}${expenseParts.size > 4 ? " …" : ""}`,
+        ),
         href: "/panel/harcamalar",
       });
     }
@@ -1286,7 +1304,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
         key: "goods",
         kind: "goods",
         direction: "out",
-        title: "Mal alımı (yeni faturalar)",
+        title: metin.malAlimiYeni,
         date: null,
         amount: goodsSum,
         estimated: true,
@@ -1298,9 +1316,9 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
     }
     const incoming: PlanLine[] = [];
     const salesSum = sum(salesIn);
-    if (salesSum >= 0.5) incoming.push({ key: "sales", kind: "sales", direction: "in", title: "Satışlar", date: null, amount: salesSum, estimated: true, overdue: false });
+    if (salesSum >= 0.5) incoming.push({ key: "sales", kind: "sales", direction: "in", title: metin.satislar, date: null, amount: salesSum, estimated: true, overdue: false });
     const onlineSum = sum(onlineIn);
-    if (onlineSum >= 0.5) incoming.push({ key: "online", kind: "online", direction: "in", title: "laffogato.net online", date: null, amount: onlineSum, estimated: true, overdue: false });
+    if (onlineSum >= 0.5) incoming.push({ key: "online", kind: "online", direction: "in", title: metin.online, date: null, amount: onlineSum, estimated: true, overdue: false });
     let low = { date: dates[a], value: track[a] };
     for (let i = a + 1; i <= b; i++) if (track[i] < low.value) low = { date: dates[i], value: track[i] };
     const wIn = sum(inDay);
@@ -1327,11 +1345,11 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
     if (i >= 0) {
       const dayLines: PlanLine[] = [
         ...dated.filter((l) => dayOfLine(l) === i),
-        ...(fixedOut[i] >= 0.5 ? [{ key: "fixed", kind: "fixed" as const, direction: "out" as const, title: "Sabit giderler", date: null, amount: fixedOut[i], estimated: true, overdue: false }] : []),
+        ...(fixedOut[i] >= 0.5 ? [{ key: "fixed", kind: "fixed" as const, direction: "out" as const, title: metin.sabitGiderler, date: null, amount: fixedOut[i], estimated: true, overdue: false }] : []),
         ...(expenseOut[i] >= 0.5
-          ? [{ key: "expense", kind: "expense" as const, direction: "out" as const, title: "Aylık harcamalar", date: null, amount: expenseOut[i], estimated: true, overdue: false }]
+          ? [{ key: "expense", kind: "expense" as const, direction: "out" as const, title: metin.aylikHarcamalar, date: null, amount: expenseOut[i], estimated: true, overdue: false }]
           : []),
-        ...(goodsOut[i] >= 0.5 ? [{ key: "goods", kind: "goods" as const, direction: "out" as const, title: "Mal alımı (yeni faturalar)", date: null, amount: goodsOut[i], estimated: true, overdue: false }] : []),
+        ...(goodsOut[i] >= 0.5 ? [{ key: "goods", kind: "goods" as const, direction: "out" as const, title: metin.malAlimiYeni, date: null, amount: goodsOut[i], estimated: true, overdue: false }] : []),
       ];
       firstNegative = { date: dates[i], balance: bal[i], top: dayLines.sort((x, y) => y.amount - x.amount).slice(0, 2) };
     }
@@ -1347,37 +1365,37 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
   const status = (key: string, coveredBy: boolean): EstimateRow["status"] => (coveredBy ? "covered" : off(key) ? "off" : "on");
   estimatesRows.push({
     key: "sales",
-    title: "Satışlar",
+    title: metin.satislar,
     monthly: salesPerDay * 30,
     status: status("sales", false),
-    note: sales.kind === "kasa" ? "son 28 günün kasa raporlarından" : sales.kind === "pos" ? `${monthLabel(sales.month)} POS cirosundan` : "satış verisi yok",
+    note: sales.kind === "kasa" ? metin.kasaRaporlarindan : sales.kind === "pos" ? metin.posCirosundan(monthLabel(sales.month)) : metin.satisVerisiYok,
     direction: "in",
   });
-  if (input.online) estimatesRows.push({ key: "online", title: "laffogato.net online", monthly: input.online.perDay * 30, status: status("online", false), note: `${monthLabel(input.online.month)} satışından`, direction: "in" });
+  if (input.online) estimatesRows.push({ key: "online", title: metin.online, monthly: input.online.perDay * 30, status: status("online", false), note: metin.satisindan(monthLabel(input.online.month)), direction: "in" });
   if (payroll.people > 0) {
     estimatesRows.push({
       key: "salary",
-      title: "Maaşlar",
+      title: metin.maaslar,
       monthly: payroll.net,
       status: status("salary", salaryMode === "reminder"),
-      note: salaryMode === "reminder" ? "Ödemeler'de tutarlı hatırlatıcısı var" : salaryMode === "carrier" ? "Maaş hatırlatıcısının gününde" : "her ayın 1'inde",
+      note: salaryMode === "reminder" ? metin.tutarliHatirlatici : salaryMode === "carrier" ? metin.maasGununde : metin.ayinBirinde,
       direction: "out",
     });
     estimatesRows.push({
       key: "sgk",
-      title: "SGK primleri",
+      title: metin.sgkPrimleri,
       monthly: payroll.sgk,
       status: status("sgk", sgkMode === "reminder"),
-      note: sgkMode === "reminder" ? "Ödemeler'de tutarlı hatırlatıcısı var" : sgkMode === "carrier" ? "SGK hatırlatıcısının gününde" : "takip eden ayın son günü",
+      note: sgkMode === "reminder" ? metin.tutarliHatirlatici : sgkMode === "carrier" ? metin.sgkGununde : metin.ayinSonGunu,
       direction: "out",
     });
   }
   estimatesRows.push({
     key: "goods",
-    title: "Mal alımı (yeni faturalar)",
+    title: metin.malAlimiYeni,
     monthly: goodsBasis ? (goodsBasis.weekly * 30) / 7 : 0,
     status: status("goods", false),
-    note: goodsBasis ? `son ${num(goodsBasis.spanDays)} günün mal faturalarından, tedarikçinin vadesinde` : "en az 2 haftalık fatura gerekir",
+    note: goodsBasis ? metin.malFaturalarindan(num(goodsBasis.spanDays)) : metin.enAzIkiHafta,
     direction: "out",
   });
   for (const f of [...horizonFixed.values()].filter((f) => f.amount > 0)) {
@@ -1389,9 +1407,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
       title: f.name,
       monthly: monthlyOf(f, st.acikGun),
       status: st2,
-      note: `${st2 === "yearly" ? "Yıllık: gününü bilmek için Ödemeler'e ekleyin" : st2 === "covered" ? "Ödemeler'de hatırlatıcısı var" : "ay içine yayılır"}${f.vatRate ? ` · %${num(f.vatRate * 100)} KDV dahil` : ""}${
-        w ? ` · ${tl(w.gross)} brüt, stopaj %${num(w.rate * 100)} ödemeden kesildi` : ""
-      }`,
+      note: `${st2 === "yearly" ? metin.yillik : st2 === "covered" ? metin.hatirlaticisiVar : metin.ayIcineYayilir}${f.vatRate ? metin.kdvDahil(num(f.vatRate * 100)) : ""}${w ? metin.brutStopaj(tl(w.gross), num(w.rate * 100)) : ""}`,
       direction: "out",
     });
   }
@@ -1405,8 +1421,8 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
       status: st3,
       note:
         st3 === "covered"
-          ? "Ödemeler'de hatırlatıcısı var"
-          : `Aylık harcamalar'daki ${monthLabel(x.from)} tutarı${x.linked ? " (bağlı faturalar KDV dahil)" : ""} · ay içine yayılır`,
+          ? metin.hatirlaticisiVar
+          : metin.harcamaAyi(monthLabel(x.from), Boolean(x.linked)),
       direction: "out",
     });
   }
@@ -1461,125 +1477,120 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
  * Satış notunun gün parantezi: tek kasada boş (gün = rapor); şube şube "(Tuzla 28 gün, Marina 7 gün; şube
  * ortalamalarının toplamı)"; şubesiz birden çok rapor aynı güne düştüyse "(10 gün, şubelerin toplamı)"
  */
-function salesDaysText(s: { reports: number; days: number; branches?: { name: string; days: number }[] }): string {
-  if (s.branches && s.branches.length > 1) return ` (${s.branches.map((b) => `${b.name} ${num(b.days)} gün`).join(", ")}; şube ortalamalarının toplamı)`;
-  return s.days === s.reports ? "" : ` (${num(s.days)} gün, şubelerin toplamı)`;
+function salesDaysText(s: { reports: number; days: number; branches?: { name: string; days: number }[] }, dil: Dil): string {
+  const metin = nakitOrtakMetin(dil);
+  const { num } = bicim(dil);
+  if (s.branches && s.branches.length > 1) return metin.subeGunleri(s.branches.map((b) => ({ ad: b.name, gun: num(b.days) })));
+  return s.days === s.reports ? "" : metin.gunToplami(num(s.days));
 }
 
-export function planNotes(plan: CashPlan, opts: { komisyon: number; acikGun: number; invoiceTermDays: number }): { key: string; title: string; text: string }[] {
+export function planNotes(plan: CashPlan, opts: { komisyon: number; acikGun: number; invoiceTermDays: number }, dil: Dil = "tr"): { key: string; title: string; text: string }[] {
+  const metin = nakitOrtakMetin(dil);
+  const { monthLabel, num, pct, tl } = bicim(dil);
+  // Yüzde ek ya da işaret alır: Türkçede sayının bölünmez hâli (numPossessive)
+  const payi = (v: number) => (dil === "en" ? num(v, 1) : numPossessive(v, 1));
   const off = (key: string) => plan.excluded.includes(key);
   const b = plan.basis;
   const out: { key: string; title: string; text: string }[] = [];
   const s = b.sales;
-  const commission = (share: number) => `Kartla ödenen ${pct(share, 0)} için ${pct(opts.komisyon, 1)} komisyon düşüldü; ayda ${num(opts.acikGun)} açık gün (Ayarlar).`;
+  const commission = (share: number) => metin.komisyon(pct(share, 0), pct(opts.komisyon, 1), num(opts.acikGun));
   // Kasa raporu yolunda Gelir-gider'in kuralı (EX1 PR 12)
   const kasaCommission = (c: { bank: number; meal: number; share: number }) =>
-    `Banka kartının POS komisyonu şubenin oranıyla (Gelir-gider'deki gibi, ${tl(c.bank)})${c.meal > 0.005 ? ` ve yemek kartının hakediş kesintisi (en çok ${pct(MEAL_CARD_CUT, 0)}, ${tl(c.meal)})` : ""} düşüldü: cironun %${numPossessive(c.share * 100, 1)}; ayda ${num(opts.acikGun)} açık gün (Ayarlar).`;
-  const fromTomorrow = "Tahmin yarından başlar: bugünkü satış elinizdeki paraya dahil sayılır.";
+    metin.kasaKomisyonu(tl(c.bank), c.meal > 0.005 ? { enCok: pct(MEAL_CARD_CUT, 0), tutar: tl(c.meal) } : null, payi(c.share * 100), num(opts.acikGun));
   out.push({
     key: "sales",
-    title: "Satışlar",
+    title: metin.satislar,
     text: off("sales")
-      ? "Satışlar tahmine katılmıyor (Tahmine katılanlar'dan açın)."
+      ? metin.satisKapali
       : s.kind === "kasa"
-        ? `Son 28 günün ${num(s.reports)} kasa raporuna${salesDaysText(s)} göre günde ortalama ${tl(s.daily)} (Z toplamı, ödenmez / ikram hariç${s.platformShare >= 0.005 ? `; Z'deki online platform ödemeleri (Yemeksepeti, Getir…) ${pct(s.platformShare, 0)}, aynı gün ve kesintisiz sayıldı` : ""}). ${s.commission ? kasaCommission(s.commission) : commission(s.cardShare)} ${fromTomorrow}`
+        ? `${metin.satisKasadan(num(s.reports), salesDaysText(s, dil), tl(s.daily), s.platformShare >= 0.005 ? pct(s.platformShare, 0) : null)} ${s.commission ? kasaCommission(s.commission) : commission(s.cardShare)} ${metin.yarindan}`
         : s.kind === "pos"
-          ? `Son 28 günde yeterli kasa raporu yok; ${monthLabel(s.month)} POS cirosuna göre günde ${tl(s.daily)} (${num(s.openDays)} açık gün). ${commission(s.cardShare)} ${fromTomorrow}`
-          : "Satış verisi yok: gelen para sayılmadı. Kasa raporu girildikçe tahmin oluşur.",
+          ? `${metin.satisPosla(monthLabel(s.month), tl(s.daily), num(s.openDays))} ${commission(s.cardShare)} ${metin.yarindan}`
+          : metin.satisYok,
   });
   if (b.closedDays.length && !off("sales")) {
     out.push({
       key: "closed",
-      title: "Kapalı günler",
-      text: `Kafe kapalı işaretli ${num(b.closedDays.length)} günde (${b.closedDays.map(shortDate).join(", ")}) satış ve online girişi yazılmadı (Özel günler).`,
+      title: metin.kapaliGunler,
+      text: metin.kapaliGunMetni(b.closedDays.length, b.closedDays.map((d) => shortDate(d, dil)).join(", ")),
     });
   }
   if (b.online) {
     out.push({
       key: "online",
-      title: "laffogato.net online",
+      title: metin.online,
       text: off("online")
-        ? "laffogato.net online satışları tahmine katılmıyor."
-        : `laffogato.net ${monthLabel(b.online.month)} online satışına göre günde ${tl(b.online.perDay)} (iadeler düşülmüş). Kasadan geçmez, Z raporundaki online platformlardan ayrıdır. Ödeme kuruluşunun kesintisi ve aktarım günü düşülmedi.`,
+        ? metin.onlineKapali
+        : metin.onlineMetni(monthLabel(b.online.month), tl(b.online.perDay)),
     });
   }
   out.push({
     key: "invoices",
-    title: "Faturalar",
-    text: `Ödenmemiş faturaların kalan borcu, vade gününde. Vadesi yazılmamışsa tedarikçinin vadesi, yoksa ${num(opts.invoiceTermDays)} gün.${b.overdueInvoices ? ` Gecikmiş ${num(b.overdueInvoices)} fatura bugüne yazıldı.` : ""}${
-      b.cari.count ? ` Tedarikçilere faturasız borçlar (${num(b.cari.count)}) da kesin kalem, aynı kuralla.` : ""
-    }`,
+    title: metin.faturalar,
+    text: metin.faturalarMetni(num(opts.invoiceTermDays), b.overdueInvoices, b.cari.count),
   });
   if (b.cari.credited) {
-    out.push({ key: "credit", title: "Hesaptaki ödeme", text: "Tedarikçinin hesabındaki sayılmamış ödeme borcundan düşüldü (en eski vadeden başlayarak)." });
+    out.push({ key: "credit", title: metin.hesaptakiOdeme, text: metin.hesaptakiMetni });
   }
-  out.push({ key: "reminders", title: "Hatırlatıcılar", text: "Ödemeler'deki hatırlatıcılar, her tekrarıyla." });
+  out.push({ key: "reminders", title: metin.hatirlaticilar, text: metin.hatirlaticilarMetni });
   if (b.payroll) {
     out.push({
       key: "salary",
-      title: "Maaşlar",
+      title: metin.maaslar,
       text: off("salary")
-        ? "Maaşlar tahmine katılmıyor (Tahmine katılanlar'dan açın)."
+        ? metin.maasKapali
         : b.salaryMode === "reminder"
-          ? "Maaş hatırlatıcısına yazdığınız tutar, onun gününde; ayrıca tahmin yapılmadı."
-          : `${num(b.payroll.people)} kişinin net maaşı ve ek ödemeleri (ayda ${tl(b.payroll.net)}), ${b.salaryMode === "carrier" ? "Maaş hatırlatıcısının gününde" : "her ayın 1'inde"}. Ödemeler'e tutarlı bir Maaş hatırlatıcısı eklerseniz onun günü ve tutarı geçerli olur.`,
+          ? metin.maasHatirlatici
+          : metin.maasMetni(b.payroll.people, tl(b.payroll.net), b.salaryMode === "carrier" ? metin.maasGununde : metin.ayinBirinde),
     });
     // Şubenin akışında SGK yok (vergi ve SGK şubeye bölünmez): notu aşağıdaki tek "Vergi ve SGK" notu
     if (!plan.taxFirmWide) {
       out.push({
         key: "sgk",
-        title: "SGK",
+        title: metin.sgk,
         text: off("sgk")
-          ? "SGK primleri tahmine katılmıyor (Tahmine katılanlar'dan açın)."
+          ? metin.sgkKapali
           : b.sgkMode === "reminder"
-            ? "SGK hatırlatıcısına yazdığınız tutar, onun gününde; ayrıca tahmin yapılmadı."
-            : `İşçi ve işveren SGK + işsizlik payları (ayda ${tl(b.payroll.sgk)}), ${b.sgkMode === "carrier" ? "SGK hatırlatıcısının gününde" : "takip eden ayın son günü"}. ${sgkBasis(b)}`,
+            ? metin.sgkHatirlatici
+            : metin.sgkMetni(tl(b.payroll.sgk), b.sgkMode === "carrier" ? metin.sgkGununde : metin.ayinSonGunu, sgkBasis(b, dil)),
       });
     }
   }
   if (b.fixedSpread.count) {
     out.push({
       key: "fixed",
-      title: "Sabit giderler",
-      text: `Hatırlatıcısı olmayan ${num(b.fixedSpread.count)} sabit gider (ayda ${tl(b.fixedSpread.monthly)}${b.fixedSpread.vat ? ", faturadaki KDV dahil" : ""}) ay içine eşit yayıldı. Giderler'de KDV hariç girilen tutara kalemin KDV'si eklenir (kira, faturalar ve genel giderler varsayılan %20, personel KDV'siz; kalemde değiştirilir).${
-        b.fixedSpread.withheld
-          ? " Stopajlı kalemde (şahsa kira, serbest meslek) ödemeden kesilen stopaj düşüldü: stopajı muhasebeciniz muhtasarla öder, plan vergi tahmini yapmaz (tutarını Ödemeler'e yazarsanız planda görünür)."
-          : ""
-      } Gününü bilmek için Ödemeler'e ekleyin.`,
+      title: metin.sabitGiderler,
+      text: metin.sabitMetni(b.fixedSpread.count, tl(b.fixedSpread.monthly), b.fixedSpread.vat, b.fixedSpread.withheld),
     });
   }
   if (b.expenseSpread.count) {
     out.push({
       key: "expense",
-      title: "Aylık harcamalar",
-      text: `Aylık harcamalar'da her ay girilen ${num(b.expenseSpread.count)} kategori (ayda ${tl(b.expenseSpread.monthly)}): o ay girilen tutar, daha azsa geçen ayınki; bağlı faturalar KDV dahil. Bu ay girilen kadarı ve bu ayın bağlı faturaları ödenmiş sayılır (sabit gideri çevirmenin tahmini kaydı sayılmaz), kalanı ayın kalan günlerine eşit yayılır. Gününü bilmek için Ödemeler'e aynı adla ekleyin.`,
+      title: metin.aylikHarcamalar,
+      text: metin.harcamaMetni(b.expenseSpread.count, tl(b.expenseSpread.monthly)),
     });
   }
   out.push({
     key: "goods",
-    title: "Mal alımı",
+    title: metin.malAlimi,
     text: off("goods")
-      ? "Yeni mal faturaları tahmine katılmıyor (Tahmine katılanlar'dan açın)."
+      ? metin.malKapali
       : b.goods
-        ? `Son ${num(b.goods.spanDays)} günün mal faturalarına göre haftada ${tl(b.goods.weekly)}. Yeni faturalar tedarikçinin vadesinde ödenir, peşin çalışılanlar hemen.${
-            b.goodsReduced.length ? ` ${b.goodsReduced.map((r) => `${r.name} tahmini, faturası beklenen ${tl(r.amount)} kadar düşürüldü`).join("; ")}.` : ""
-          }`
-        : "Mal alımı tahmini için en az 2 haftalık fatura gerekir.",
+        ? metin.malMetni(num(b.goods.spanDays), tl(b.goods.weekly), b.goodsReduced.map((r) => ({ ad: r.name, tutar: tl(r.amount) })))
+        : metin.malYok,
   });
   // Şubenin akışı: SGK notunun yerine tek not (vergi ve SGK şubeye bölünmez)
-  if (plan.taxFirmWide) out.push({ key: "vergi", title: "Vergi ve SGK", text: `${FIRM_TAX_NOTE}.` });
+  if (plan.taxFirmWide) out.push({ key: "vergi", title: metin.vergiVeSgk, text: `${metin.firmaVergiNotu}.` });
   out.push({
     key: "double",
-    title: "Çift sayım",
-    text: `Aynı ödeme hem hatırlatıcı hem fatura olarak duruyorsa iki kez sayılır (Ödemeler'deki gibi). Faturası ayrıca gelen sabit gideri “Tahmine katılanlar”dan çıkarın.${
-      b.cari.count || b.goodsReduced.length ? " Faturasız borçlar kesin kalemde; faturası beklenenler kadar mal tahmini düşürüldü, faturası gelmiş olabilecek fatura bağlanana kadar plana girmez." : ""
-    }`,
+    title: metin.ciftSayim,
+    text: metin.ciftMetni(Boolean(b.cari.count || b.goodsReduced.length)),
   });
   const yearly = plan.notIncluded.map((n) => n.title);
   out.push({
     key: "excluded",
-    title: "Dahil değil",
-    text: `${plan.taxFirmWide ? "Vergi ve SGK ödemeleri (firma geneli)" : "Vergiler (KDV, muhtasar, geçici ve kurumlar vergisi, damga; muhasebeciniz yürütür, tutarını Ödemeler'e yazarsanız planda görünür)"}, Aylık harcamalar'da her ay girilmeyen (tek seferlik) ödemeler (cari borçların gider kayıtları dahil), yıllık giderler${yearly.length ? ` (${yearly.join(", ")})` : ""}, yatırım ve kredi.`,
+    title: metin.dahilDegil,
+    text: metin.dahilDegilMetni(Boolean(plan.taxFirmWide), yearly.join(", ")),
   });
   return out;
 }
@@ -1588,9 +1599,10 @@ export function planNotes(plan: CashPlan, opts: { komisyon: number; acikGun: num
  * SGK notunun bordro cümlesi: yasal oranlarla hesaplandıysa oranlar ("işveren %19,75 + %2"); ücretin gelir ve damga
  * vergisi (muhtasar) planda yok
  */
-function sgkBasis(b: CashPlan["basis"]): string {
-  if (!b.sgkRates) return "Gelir ve damga vergisi dahil değil.";
+function sgkBasis(b: CashPlan["basis"], dil: Dil): string {
+  const metin = nakitOrtakMetin(dil);
+  const { num } = bicim(dil);
+  if (!b.sgkRates) return metin.sgkVergisiz;
   const r = b.sgkRates;
-  const rates = `${r.year} yasal oranlarıyla (işveren %${num(r.isveren * 100, 0, 2)} + %${num(r.issizlik * 100, 0, 2)})`;
-  return `Brüt, gelir ve damga vergisiyle; ${rates} hesaplanır; gelir ve damga vergisi (muhtasar) bu planda yok.`;
+  return metin.sgkDayanagi(r.year, num(r.isveren * 100, 0, 2), num(r.issizlik * 100, 0, 2));
 }

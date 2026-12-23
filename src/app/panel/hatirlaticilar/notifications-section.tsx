@@ -13,6 +13,7 @@ import { Field, Input, NumberInput, Select } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/icon-tile";
 import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
+import { sayiYa } from "@/lib/dil/bicim";
 import { cozHata } from "@/lib/dil/hata";
 import { aliciEkranMetin } from "@/lib/alici-ekran-metin";
 import { blockRowText, type BlockReason, PARA_ATLANDI_ONEKI, previewGroupText } from "@/lib/notify-recipients";
@@ -149,8 +150,8 @@ export function NotificationsSection({
   const secimOf = (r: Recipient) => (ana && r.branchIds && ana.every((id) => r.branchIds!.includes(id)) && r.branchIds.length === ana.length ? ANA_SECIM : (r.branchIds?.[0] ?? ""));
 
   const dirty = from !== (settings.from ?? "") || daysBefore !== String(settings.invoiceDaysBefore) || term !== String(settings.invoiceTermDays);
-  const daysN = sayiOku(daysBefore);
-  const termN = sayiOku(term);
+  const daysN = sayiYa(sayiOku(daysBefore));
+  const termN = sayiYa(sayiOku(term));
   const daysError = daysN === null || daysN < 0 || daysN > 30 ? m.n0Ile30Gun : null;
   const termError = termN === null || termN < 0 || termN > 120 ? m.n0Ile120Gun : null;
   const addrInvalid = addr.trim() !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr.trim());

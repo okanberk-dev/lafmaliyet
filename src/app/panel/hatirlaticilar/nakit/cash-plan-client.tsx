@@ -4,6 +4,7 @@ import { ArrowDownLeft, ArrowUpRight, CalendarClock, ChartNoAxesColumn, ChevronD
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useState } from "react";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { Badge } from "@/components/ui/badge";
@@ -14,27 +15,29 @@ import { EmptyState, InfoTip, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { lineLabel, rangeText, shortDate, STALE_BALANCE_DAYS, weekTitle, type CashPlan, type CashPlanState, type PlanLine, type PlanWeek } from "@/lib/cash-plan";
 import type { BranchCashFlow, SharedWeek } from "@/lib/cash-plan-branch";
-import { monthLabel, money, tl } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
 import { dayLocativeTR, dayMonthTR, daysBetween, longDateTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 
 import { DateTile } from "../payment-ui";
 import { BalanceDialog } from "./balance-dialog";
 import { EstimatesSheet } from "./estimates-sheet";
+import { nakitMetin } from "./nakit-metin";
 
 /** Haftanın kesin ödemelerinden ilk bu kadarı listelenir (kalanı "ve N ödeme daha") */
 const MAX_KNOWN = 8;
 
 /** "+42.000 ₺" / "−12.400 ₺" (tipografik eksi) */
-const signed = (v: number) => `${v < 0 ? "−" : "+"}${tl(Math.abs(v))}`;
+const signed = (v: number, dil: Dil) => `${v < 0 ? "−" : "+"}${bicim(dil).tl(Math.abs(v))}`;
 /** Yayılan satırın ne olduğu (günü belli değil) */
-const SPREAD_NOTE: Partial<Record<PlanLine["kind"], string>> = {
-  fixed: "ay içine yayıldı",
-  expense: "ay içine yayıldı",
-  goods: "tedarikçinin vadesinde",
-  sales: "günlük ortalamayla",
-  online: "günlük ortalamayla",
-};
+const spreadNote = (m: typeof nakitMetin.tr): Partial<Record<PlanLine["kind"], string>> => ({
+  fixed: m.ayIcineYayildi,
+  expense: m.ayIcineYayildi,
+  goods: m.tedarikcininVadesinde,
+  sales: m.gunlukOrtalamayla,
+  online: m.gunlukOrtalamayla,
+});
 
 /**
  * Nakit planı ekranı: karolar, uyarı şeridi, 6 haftanın listesi (aç / kapa), "Nasıl hesaplandı" ve tutarı girilmemiş
@@ -64,6 +67,9 @@ export function CashPlanClient({
   /** Şube kipinde şubenin akışının notu (branchFlowNote); yoksa null */
   scopeNote?: { title: string; text: string } | null;
 }) {
+  const dil = useDil();
+  const m = useMetin(nakitMetin);
+  const { monthLabel, tl } = useBicim();
   const [ask, setAsk] = useQueryState("bakiye", "");
   const [balanceOpen, setBalanceOpen] = useState(false);
   const [estimatesOpen, setEstimatesOpen] = useState(false);
@@ -82,7 +88,7 @@ export function CashPlanClient({
   const stale = opening !== null && opening.staleDays > STALE_BALANCE_DAYS;
   const balanceButton = (
     <Button onClick={() => setBalanceOpen(true)}>
-      <Wallet size={16} aria-hidden="true" /> {opening ? "Bakiyeyi güncelle" : "Bakiyeyi gir"}
+      <Wallet size={16} aria-hidden="true" /> {opening ? m.bakiyeyiGuncelle : m.bakiyeyiGir}
     </Button>
   );
 
@@ -93,7 +99,8 @@ export function CashPlanClient({
         title={title}
         description={description}
         actions={balanceButton}
-        tabs={<SectionTabs section="odeme" current="/panel/hatirlaticilar/nakit" role="admin" />}
+        tabs={<SectionTabs section="odeme" current="/panel/hatirlaticilar/nakit" role="admin" dil={dil} />}
+        dil={dil}
       />
       {scopeChip}
 
@@ -101,11 +108,11 @@ export function CashPlanClient({
         <Card>
           <EmptyState
             icon={<ChartNoAxesColumn />}
-            title="Plan için veri yok"
-            description="Kasa raporu, hatırlatıcı, fatura ya da personel girildikçe önümüzdeki 6 hafta burada görünür."
+            title={m.planIcinVeriYok}
+            description={m.kasaRaporuHatirlaticiFatura}
             action={
               <ButtonLink href="/panel/hatirlaticilar" variant="primary">
-                Ödemelere git
+                {m.odemelereGit}
               </ButtonLink>
             }
           />
@@ -118,67 +125,67 @@ export function CashPlanClient({
               <Stat
                 compact
                 icon={<Wallet />}
-                label="Elinizdeki para · Firma geneli"
-                value={flow.firmOpening ? tl(flow.firmOpening.amount) : "Girilmedi"}
-                sub={carry ? `${flow.name} kasasında ${tl(carry.amount)} (${shortDate(carry.date)}) · bakiye firmanın` : "Bakiye firmanın; şubenin akışına girmez"}
+                label={m.elinizdekiParaFirmaGeneli}
+                value={flow.firmOpening ? tl(flow.firmOpening.amount) : m.girilmedi}
+                sub={carry ? m.kasasindaBakiyeFirmanin(flow.name, tl(carry.amount), shortDate(carry.date, dil)) : m.bakiyeFirmaninSubeninAkisina}
               />
             ) : (
               <Stat
                 compact
                 icon={<Wallet />}
-                label="Elinizdeki para"
-                value={opening ? tl(opening.amount) : "Girilmedi"}
+                label={m.elinizdekiPara}
+                value={opening ? tl(opening.amount) : m.girilmedi}
                 tone={opening && opening.amount < 0 ? "bad" : "default"}
                 sub={
                   opening ? (
                     stale ? (
                       <span className="font-medium text-warn">
-                        {opening.staleDays} gün önce girildi ·{" "}
+                        {m.gunOnceGirildi(opening.staleDays)}
                         <button type="button" onClick={() => setBalanceOpen(true)} className="cursor-pointer underline underline-offset-2 pointer-coarse:py-2">
-                          güncelleyin
+                          {m.guncelleyin}
                         </button>
                       </span>
                     ) : (
-                      `${dayLocativeTR(opening.date)} girildi`
+                      m.girildi(dayLocativeTR(opening.date, dil))
                     )
                   ) : (
                     <Button size="xs" variant="secondary" onClick={() => setBalanceOpen(true)} className="mt-0.5">
-                      Gir
+                      {m.gir}
                     </Button>
                   )
                 }
               />
             )}
-            <Stat compact icon={<ArrowDownLeft />} label="Gelecek para" value={tl(totals.in)} sub={plan.basis.online ? "Satışlar ve laffogato.net, tahmini" : "Satışlar, tahmini"} />
-            <Stat compact icon={<ArrowUpRight />} label="Ödenecek" value={tl(out)} sub={`Kesin ${tl(totals.outKnown)} · tahmini ${tl(totals.outEstimated)}`} />
+            <Stat compact icon={<ArrowDownLeft />} label={m.gelecekPara} value={tl(totals.in)} sub={plan.basis.online ? m.satislarVeLaffogatoNet : m.satislarTahmini} />
+            <Stat compact icon={<ArrowUpRight />} label={m.odenecek} value={tl(out)} sub={m.kesinTahmini(tl(totals.outKnown), tl(totals.outEstimated))} />
             {flow ? (
               <Stat
                 compact
                 icon={<PiggyBank />}
-                label="Net akış"
-                value={signed(totals.net)}
+                label={m.netAkis}
+                value={signed(totals.net, dil)}
                 tone={totals.net < 0 ? "bad" : "good"}
-                sub={flow.hidden ? "İşletme geneli ödemeler Tümü'de" : `İşletme geneli ${tl(flow.sharedTotal)} ayrıca`}
+                sub={flow.hidden ? m.isletmeGeneliOdemelerTumu : m.isletmeGeneliAyrica(tl(flow.sharedTotal))}
               />
             ) : opening ? (
               <Stat
                 compact
                 icon={<PiggyBank />}
-                label="6 hafta sonra"
+                label={m.n6HaftaSonra}
                 value={tl(totals.endBalance)}
                 tone={totals.endBalance !== null && totals.endBalance < 0 ? "bad" : "default"}
-                sub={lowest ? `En sıkışık: ${shortDate(lowest.date)} · ${tl(lowest.value)}` : undefined}
+                sub={lowest ? m.enSikisik(shortDate(lowest.date, dil), tl(lowest.value)) : undefined}
               />
             ) : plan.requiredCash > 0 ? (
               <Stat
                 compact
                 icon={<PiggyBank />}
-                label="Gereken en az para"
+                label={m.gerekenEnAzPara}
                 value={tl(plan.requiredCash)}
-                sub={lowest ? `${dayLocativeTR(lowest.date)}ki ödemeler için` : undefined}
+                sub={lowest ? m.kiOdemelerIcin(dayLocativeTR(lowest.date, dil)) : undefined}
               />
             ) : (
-              <Stat compact icon={<PiggyBank />} label="Net" value={signed(totals.net)} tone="good" sub="Gelen gidenden fazla" />
+              <Stat compact icon={<PiggyBank />} label={m.net} value={signed(totals.net, dil)} tone="good" sub={m.gelenGidendenFazla} />
             )}
           </div>
 
@@ -191,27 +198,27 @@ export function CashPlanClient({
               risk="para"
               live="polite"
               className="mb-4"
-              title={`${longDateTR(firstNegative.date)} para yetmeyebilir: tahmini ${signed(firstNegative.balance)}`}
+              title={m.paraYetmeyebilirTahmini(longDateTR(firstNegative.date, dil), signed(firstNegative.balance, dil))}
             >
-              {firstNegative.top.length ? `O gün: ${firstNegative.top.map((l) => `${lineLabel(l)} ${tl(l.amount)}`).join(", ")}.` : null}
+              {firstNegative.top.length ? m.oGun(firstNegative.top.map((l) => `${lineLabel(l, dil)} ${tl(l.amount)}`).join(", ")) : null}
             </Notice>
           ) : !opening && plan.requiredCash > 0 && lowest ? (
             <Notice
               tone="neutral"
               live="polite"
               className="mb-4"
-              title={`Bakiye girilmedi: bugün en az ${tl(plan.requiredCash)} gerekir`}
-              text={`En sıkışık gün ${dayMonthTR(lowest.date)}.`}
+              title={m.bakiyeGirilmediBugunEn(tl(plan.requiredCash))}
+              text={m.enSikisikGun(dayMonthTR(lowest.date, dil))}
             />
           ) : opening && lowest ? (
-            <Notice tone="good" live="polite" className="mb-4" title="6 hafta boyunca para yetiyor" text={`En sıkışık gün ${dayMonthTR(lowest.date)}: ${tl(lowest.value)}.`} />
+            <Notice tone="good" live="polite" className="mb-4" title={m.n6HaftaBoyuncaPara} text={m.enSikisikGun2(dayMonthTR(lowest.date, dil), tl(lowest.value))} />
           ) : null}
 
           <div className="grid gap-4 lg:gap-6 xl:grid-cols-12 xl:items-start">
             <Weeks plan={plan} shared={flow?.shared ?? null} className="xl:col-span-8" />
             <div className="space-y-4 xl:col-span-4">
               <Card>
-                <CardHeader icon={<Layers />} title="Nasıl hesaplandı" description="Her varsayım rakamlarıyla. Tahminler gerçek ödemeyle kesinleşir." />
+                <CardHeader icon={<Layers />} title={m.nasilHesaplandi} description={m.herVarsayimRakamlariylaTahminler} />
                 <CardContent>
                   <dl className="space-y-3 text-[13px] leading-5">
                     {notes.map((n) => (
@@ -224,7 +231,7 @@ export function CashPlanClient({
                 </CardContent>
                 <CardFooter>
                   <Button variant="secondary" size="sm" onClick={() => setEstimatesOpen(true)} className="pointer-coarse:h-11">
-                    <SlidersHorizontal size={14} aria-hidden="true" /> Tahmine katılanlar
+                    <SlidersHorizontal size={14} aria-hidden="true" /> {m.tahmineKatilanlar}
                   </Button>
                 </CardFooter>
               </Card>
@@ -232,8 +239,8 @@ export function CashPlanClient({
                 <Card>
                   <CardHeader
                     icon={<CalendarClock />}
-                    title="Hatırlatıcı tutarı sabit giderden farklı"
-                    description="Plan hatırlatıcıdaki tutarı öder. Giderler'de zam girildiyse hatırlatıcının tutarını güncelleyin ya da boşaltın (boşken plan Giderler'deki tutarı izler); gider bittiyse hatırlatıcıyı kapatın."
+                    title={m.hatirlaticiTutariSabitGiderden}
+                    description={m.planHatirlaticidakiTutariOder}
                   />
                   <CardContent className="space-y-3">
                     <ul className="divide-y divide-line rounded-card bg-surface px-3 text-sm">
@@ -242,32 +249,32 @@ export function CashPlanClient({
                           <span className="block min-w-0 break-words text-ink">{d.title}</span>
                           <span className="block text-xs text-ink-mute tabular">
                             {d.ended
-                              ? `Sabit gider ${monthLabel(d.ended)} ayında bitti · ${monthLabel(d.month)}: hatırlatıcıda ${tl(d.reminderAmount)}`
-                              : `${monthLabel(d.month)}: sabit giderde ${tl(d.fixedAmount)} · hatırlatıcıda ${tl(d.reminderAmount)}`}
+                              ? m.sabitGiderAyindaBitti(monthLabel(d.ended), monthLabel(d.month), tl(d.reminderAmount))
+                              : m.sabitGiderdeHatirlaticida(monthLabel(d.month), tl(d.fixedAmount), tl(d.reminderAmount))}
                           </span>
                         </li>
                       ))}
                     </ul>
                     <ButtonLink href="/panel/hatirlaticilar" variant="secondary" size="sm" className="pointer-coarse:h-11">
-                      Ödemeler&apos;de düzeltin
+                      {m.odemelerDeDuzeltin}
                     </ButtonLink>
                   </CardContent>
                 </Card>
               ) : null}
               {plan.unknownAmounts.length ? (
                 <Card>
-                  <CardHeader icon={<CalendarClock />} title="Tutarı girilmemiş ödemeler" description="Tutarı bilinmediği için plana girmedi." />
+                  <CardHeader icon={<CalendarClock />} title={m.tutariGirilmemisOdemeler} description={m.tutariBilinmedigiIcinPlana} />
                   <CardContent className="space-y-3">
                     <ul className="divide-y divide-line rounded-card bg-surface px-3 text-sm">
                       {plan.unknownAmounts.map((u) => (
                         <li key={u.key} className="flex items-baseline justify-between gap-3 py-2.5">
                           <span className="min-w-0 break-words text-ink">{u.title}</span>
-                          <span className="shrink-0 text-ink-mute tabular">{shortDate(u.date)}</span>
+                          <span className="shrink-0 text-ink-mute tabular">{shortDate(u.date, dil)}</span>
                         </li>
                       ))}
                     </ul>
                     <ButtonLink href="/panel/hatirlaticilar" variant="secondary" size="sm" className="pointer-coarse:h-11">
-                      Ödemeler&apos;de tutar girin
+                      {m.odemelerDeTutarGirin}
                     </ButtonLink>
                   </CardContent>
                 </Card>
@@ -285,6 +292,8 @@ export function CashPlanClient({
 
 /** Haftalar: her biri açılır satır; ilk eksi günün haftası (yoksa bu hafta) açık gelir */
 function Weeks({ plan, shared = null, className }: { plan: CashPlan; shared?: SharedWeek[] | null; className?: string }) {
+  const dil = useDil();
+  const m = useMetin(nakitMetin);
   const firstOpen = plan.firstNegative ? Math.max(0, plan.weeks.findIndex((w) => w.from <= plan.firstNegative!.date && plan.firstNegative!.date <= w.to)) : 0;
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set([firstOpen]));
   // Çubuklar en büyük haftalık tutara göre ölçeklenir
@@ -300,8 +309,8 @@ function Weeks({ plan, shared = null, className }: { plan: CashPlan; shared?: Sh
     <Card className={className}>
       <CardHeader
         icon={<ChartNoAxesColumn />}
-        title="Haftalar"
-        description={`${rangeText(plan.today, plan.end)} · kesin ödemeler ve tahminler`}
+        title={m.haftalar}
+        description={m.kesinOdemelerVeTahminler(rangeText(plan.today, plan.end, dil))}
       />
       <CardContent className="px-3 sm:px-5">
         <ul className="space-y-2">
@@ -344,12 +353,15 @@ function WeekRow({
   withBalance: boolean;
   shared?: SharedWeek | null;
 }) {
+  const dil = useDil();
+  const m = useMetin(nakitMetin);
+  const { tl } = useBicim();
   const panelId = useId();
   const out = w.outKnown + w.outEstimated;
   const end = withBalance ? w.endBalance! : w.net;
   const endText = (
     <span className="text-[13px] whitespace-nowrap text-ink-mute tabular">
-      {withBalance ? "Hafta sonu" : shared !== undefined ? "Net akış" : "Net"} <span className={cn("text-[15px] font-semibold", end < 0 ? "text-bad" : "text-ink")}>{withBalance ? tl(end) : signed(end)}</span>
+      {withBalance ? m.haftaSonu : shared !== undefined ? m.netAkis : m.net} <span className={cn("text-[15px] font-semibold", end < 0 ? "text-bad" : "text-ink")}>{withBalance ? tl(end) : signed(end, dil)}</span>
     </span>
   );
   const known = w.lines.filter((l) => l.direction === "out" && !l.estimated);
@@ -360,17 +372,17 @@ function WeekRow({
       <button type="button" aria-expanded={open} aria-controls={panelId} onClick={onToggle} className="flex min-h-11 w-full cursor-pointer flex-col gap-2 rounded-card p-3 text-left focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:p-4">
         <span className="flex items-center gap-3">
           <span className="min-w-0 flex-1 text-[15px] leading-5 font-semibold text-ink">
-            {weekTitle(w.index)} <span className="font-normal text-ink-mute">· {rangeText(w.from, w.to)}</span>
+            {weekTitle(w.index, dil)} <span className="font-normal text-ink-mute">· {rangeText(w.from, w.to, dil)}</span>
           </span>
           <span className="max-sm:hidden">{endText}</span>
           <ChevronDown size={18} className={cn("shrink-0 text-ink-mute transition-transform", open && "rotate-180")} aria-hidden="true" />
         </span>
         <span className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-mute tabular">
           <span>
-            Gelen <span className="font-semibold text-good">+{tl(w.in)}</span>
+            {m.gelen} <span className="font-semibold text-good">+{tl(w.in)}</span>
           </span>
           <span>
-            Giden <span className="font-semibold text-bad">−{tl(out)}</span>
+            {m.giden} <span className="font-semibold text-bad">−{tl(out)}</span>
           </span>
         </span>
         <span className="block space-y-1" aria-hidden="true">
@@ -386,20 +398,19 @@ function WeekRow({
       {open ? (
         <div id={panelId} className="space-y-4 border-t border-line px-3 pt-3 pb-4 sm:px-4">
           {known.length ? (
-            <LineGroup title="Ödenecekler (kesin)" lines={known.slice(0, MAX_KNOWN)} today={today} more={known.length - MAX_KNOWN} />
+            <LineGroup title={m.odeneceklerKesin} lines={known.slice(0, MAX_KNOWN)} today={today} more={known.length - MAX_KNOWN} />
           ) : null}
-          {estimated.length ? <LineGroup title="Tahmini" lines={estimated} today={today} /> : null}
-          {incoming.length ? <LineGroup title="Gelecek" lines={incoming} today={today} /> : null}
-          {!w.lines.length ? <p className="text-sm text-ink-mute">Bu hafta ödeme ya da gelir yok.</p> : null}
+          {estimated.length ? <LineGroup title={m.tahmini} lines={estimated} today={today} /> : null}
+          {incoming.length ? <LineGroup title={m.gelecek} lines={incoming} today={today} /> : null}
+          {!w.lines.length ? <p className="text-sm text-ink-mute">{m.buHaftaOdemeYa}</p> : null}
           {shared && shared.amount >= 0.5 ? (
             <div className="rounded-card bg-panel/60 px-3 py-2.5">
               <p className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="font-medium text-ink">İşletme geneli</span>
+                <span className="font-medium text-ink">{m.isletmeGeneli}</span>
                 <span className="font-semibold text-ink-soft tabular">−{tl(shared.amount)}</span>
               </p>
               <p className="mt-0.5 text-xs text-ink-mute">
-                {shared.top.map((l) => `${l.title} ${tl(l.amount)}`).join(" · ")}
-                {shared.count > shared.top.length ? ` · ${shared.count - shared.top.length} kalem daha` : ""}. Şubenin akışına girmez.
+                {m.subeninAkisinaGirmez(shared.top.map((l) => `${l.title} ${tl(l.amount)}`).join(" · "), shared.count > shared.top.length ? m.kalemDaha(shared.count - shared.top.length) : "")}
               </p>
             </div>
           ) : null}
@@ -410,6 +421,7 @@ function WeekRow({
 }
 
 function LineGroup({ title, lines, today, more = 0 }: { title: string; lines: PlanLine[]; today: string; more?: number }) {
+  const m = useMetin(nakitMetin);
   return (
     <section aria-label={title}>
       <h3 className="mb-1 text-[13px] font-semibold text-ink">{title}</h3>
@@ -420,7 +432,7 @@ function LineGroup({ title, lines, today, more = 0 }: { title: string; lines: Pl
       </ul>
       {more > 0 ? (
         <Link href="/panel/hatirlaticilar" className="mt-1 inline-flex min-h-8 items-center text-[13px] text-ink-mute underline-offset-2 hover:underline pointer-coarse:min-h-11">
-          ve {more} ödeme daha
+          {m.veOdemeDaha(more)}
         </Link>
       ) : null}
     </section>
@@ -428,6 +440,8 @@ function LineGroup({ title, lines, today, more = 0 }: { title: string; lines: Pl
 }
 
 function PlanLineRow({ line: l, today }: { line: PlanLine; today: string }) {
+  const m = useMetin(nakitMetin);
+  const { money, tl } = useBicim();
   const tileDate = l.due ?? l.date;
   const shownDetail = l.detail && !l.estimated ? l.detail : null;
   const tipDetail = l.detail && l.estimated ? l.detail : null;
@@ -461,12 +475,12 @@ function PlanLineRow({ line: l, today }: { line: PlanLine; today: string }) {
         <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs leading-[18px] text-ink-mute">
           {l.overdue ? (
             <Badge tone="red" dot>
-              Gecikmiş
+              {m.gecikmis}
             </Badge>
           ) : null}
-          {l.estimated ? <Badge tone="gray">tahmini</Badge> : null}
+          {l.estimated ? <Badge tone="gray">{m.tahmini2}</Badge> : null}
           {shownDetail ? <span className="wrap-anywhere">{shownDetail}</span> : null}
-          {!l.date && SPREAD_NOTE[l.kind] ? <span>{SPREAD_NOTE[l.kind]}</span> : null}
+          {!l.date && spreadNote(m)[l.kind] ? <span>{spreadNote(m)[l.kind]}</span> : null}
         </p>
       </div>
     </li>

@@ -12,6 +12,7 @@ import { gecmisMetin } from "../src/app/panel/giderler/gecmis-metin";
 import { harcamaMetin } from "../src/app/panel/harcamalar/harcama-metin";
 import type { CategoryRow, EntryRow } from "../src/app/panel/harcamalar/monthly-expenses";
 import { expenseBreakdowns } from "../src/app/panel/harcamalar/summary";
+import { nakitMetin } from "../src/app/panel/hatirlaticilar/nakit/nakit-metin";
 import { odemelerMetin } from "../src/app/panel/hatirlaticilar/odemeler-metin";
 import { dolulukMetin } from "../src/app/panel/karaoke/doluluk/doluluk-metin";
 import { karaokeMetin } from "../src/app/panel/karaoke/karaoke-metin";
@@ -40,6 +41,7 @@ import { fromMonthAblative, sgkOffLegalText, versionValueText } from "../src/lib
 import { advanceProblem, balanceWarning } from "../src/lib/staff-advances";
 import { docInputProblem, docKindCountryProblem, docStatusText, docTitle } from "../src/lib/staff-docs";
 import { calisanYokMetni } from "../src/lib/sube-tipi";
+import { nakitOrtakMetin } from "../src/lib/nakit-ortak-metin";
 import { epostasizNotu } from "../src/lib/ozet-para";
 import { odemelerHata } from "../src/lib/odemeler-hata-metin";
 import { odemelerOrtakMetin } from "../src/lib/odemeler-ortak-metin";
@@ -246,7 +248,7 @@ test("ödemeler: özet, fark, tekrar ve gönderim yanıtı kişinin dilinde; dil
 test("cümle parçası olan metnin başındaki ve sonundaki boşluk iki dilde de durur", async () => {
   const bosluk = (x: string) => `${/^\s/.test(x)}-${/\s$/.test(x)}`;
   const farkli: string[] = [];
-  for (const katalog of [belgeMetin, gecmisMetin, giderHata, dolulukMetin, harcamaMetin, iscilikMetin, karaokeMetin, karaokeOrtakMetin, kontrolMetin, listeAyMetin, odemelerHata, odemelerMetin, odemelerOrtakMetin, personelMetin, vardiyaMetin] as unknown as Record<"tr" | "en", Record<string, unknown>>[])
+  for (const katalog of [belgeMetin, gecmisMetin, giderHata, dolulukMetin, harcamaMetin, iscilikMetin, karaokeMetin, karaokeOrtakMetin, kontrolMetin, listeAyMetin, nakitMetin, nakitOrtakMetin, odemelerHata, odemelerMetin, odemelerOrtakMetin, personelMetin, vardiyaMetin] as unknown as Record<"tr" | "en", Record<string, unknown>>[])
     for (const [k, tr] of Object.entries(katalog.tr)) {
       const yaz = (v: unknown) => (typeof v === "function" ? (v as (...a: unknown[]) => unknown)("X", "Y", "Z", "T", "U") : v);
       const [a, b] = [yaz(tr), yaz(katalog.en[k])];

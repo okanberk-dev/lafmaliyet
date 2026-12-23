@@ -32,7 +32,7 @@ const MARK = new RegExp(`${READ_MARKER}\\s*([A-Za-z0-9._-]+)`);
 // ---------------------------------------------------------------- (a) seçimi aşan okumalar
 
 /** Seçimi aşan okuma: "Tümü"yle sarmak, "Tümü"yle model, kapsamsız yükleyiciler, alanın kapsamı */
-const COMPANY_READ = /withBranchScope\(ALL_BRANCHES|scope: ALL_BRANCHES|\bloadUpcoming\(\)|\bunlinkedProducts\([^,()]*\)|\bcountUnlinkedProducts\(\)|\bareaScope\(/;
+const COMPANY_READ = /withBranchScope\(ALL_BRANCHES|scope: ALL_BRANCHES|\bloadUpcoming\((?:undefined, \{ dil \})?\)|\bunlinkedProducts\([^,()]*\)|\bcountUnlinkedProducts\(\)|\bareaScope\(/;
 /** Bildirimler (işlevin kendisi), saf dosyalar (okuma yapmaz) ve bu kural sayılmaz */
 const DEFINITION = /\bfunction (areaScope|countUnlinkedProducts|unlinkedProducts|loadUpcoming)\b/;
 
@@ -81,7 +81,7 @@ test("(a) tarama sağlam: bugünkü firma geneli okumalar bulunuyor", () => {
   const sites = companyReadSites();
   assert.ok(sites.length >= 30, `${sites.length} yer`);
   assert.ok(sites.some((s) => s.file === "src/server/actions/costs.ts" && /withBranchScope\(ALL_BRANCHES/.test(s.text)));
-  assert.ok(sites.some((s) => s.file === "src/server/data/cash-plan.ts" && /loadUpcoming\(\)/.test(s.text)));
+  assert.ok(sites.some((s) => s.file === "src/server/data/cash-plan.ts" && /loadUpcoming\(undefined, \{ dil \}\)/.test(s.text)));
 });
 
 test("(a) seçimi aşan her okumanın üstünde kayıtlı bir işaret var", () => {

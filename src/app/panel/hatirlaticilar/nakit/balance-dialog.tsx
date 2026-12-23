@@ -3,26 +3,33 @@
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { tryAction } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, NumberInput } from "@/components/ui/form";
-import { parseNumberTR } from "@/lib/calc/expr";
-import { money, num } from "@/lib/format";
+import { belirsizMi, sayiYa } from "@/lib/dil/bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
 import { dayMonthTR } from "@/lib/reminders";
 import { saveCashBalance } from "@/server/actions/cash-plan";
+
+import { nakitMetin } from "./nakit-metin";
 
 /**
  * Elinizdeki para: bankadaki ve kasadaki paranın bugünkü toplamı; plan bu tutardan başlar. Eksi yazılabilir (kredili
  * hesap). Son kasa raporunun ertesi güne devrettiği nakit ipucu olarak yazılır; birden çok şubede kasaların toplamı.
  */
 export function BalanceDialog({ balance, carry, onClose }: { balance: number | null; carry: { date: string; amount: number; tills?: number } | null; onClose: () => void }) {
+  const dil = useDil();
+  const m = useMetin(nakitMetin);
+  const { money, num, sayiOku } = useBicim();
   const formId = useId();
   const [text, setText] = useState(balance === null ? "" : num(balance, 2));
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
-  const value = text.trim() ? parseNumberTR(text) : null;
-  const error = tried && !text.trim() ? "Tutar girin" : text.trim() && value === null ? "Tutarı sayı olarak yazın, ör. 85.000" : null;
+  const okunan = text.trim() ? sayiOku(text) : null;
+  const value = sayiYa(okunan);
+  const error = belirsizMi(okunan) ? sayiMetin(dil).belirsiz : tried && !text.trim() ? m.tutarGirin : text.trim() && value === null ? m.tutariSayiOlarakYazin : null;
 
   async function save(amount: number | null) {
     setBusy(true);
@@ -31,7 +38,7 @@ export function BalanceDialog({ balance, carry, onClose }: { balance: number | n
     // Atılan eylem (E-51): bildirim çıktı, pencere açık kalır
     if (!r) return;
     if (!r.ok) return void toast.error(r.error);
-    toast.success(amount === null ? "Bakiye kaldırıldı" : `Bakiye kaydedildi: ${money(amount)}`);
+    toast.success(amount === null ? m.bakiyeKaldirildi : m.bakiyeKaydedildi(money(amount)));
     onClose();
   }
 
@@ -40,22 +47,22 @@ export function BalanceDialog({ balance, carry, onClose }: { balance: number | n
       open
       onClose={onClose}
       size="sm"
-      title="Elinizdeki para"
-      description="Bankadaki ve kasadaki paranın bugünkü toplamı. Plan bu tutardan başlar; birkaç günde bir güncelleyin."
+      title={m.elinizdekiPara}
+      description={m.bankadakiVeKasadakiParanin}
       footerStart={
         balance !== null ? (
           <Button variant="ghost" disabled={busy} onClick={() => void save(null)}>
-            Bakiyeyi kaldır
+            {m.bakiyeyiKaldir}
           </Button>
         ) : undefined
       }
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button type="submit" form={formId} disabled={busy}>
-            {busy ? "Kaydediliyor…" : "Kaydet"}
+            {busy ? m.kaydediliyor : m.kaydet}
           </Button>
         </>
       }
@@ -72,15 +79,15 @@ export function BalanceDialog({ balance, carry, onClose }: { balance: number | n
         }}
       >
         <Field
-          label="Tutar (₺)"
+          label={m.tutar}
           htmlFor="nakit-bakiye"
           error={error}
           hint={
             carry
               ? (carry.tills ?? 1) > 1
-                ? `Son kasa raporları (en yenisi ${dayMonthTR(carry.date)}): ${carry.tills} şubenin kasası ertesi güne toplam ${money(carry.amount)} devretti.`
-                : `Son kasa raporu (${dayMonthTR(carry.date)}): ertesi güne ${money(carry.amount)} devretti.`
-              : "Kredili hesapta eksi yazabilirsiniz."
+                ? m.sonKasaRaporlariEn(dayMonthTR(carry.date, dil), carry.tills, money(carry.amount))
+                : m.sonKasaRaporuErtesi(dayMonthTR(carry.date, dil), money(carry.amount))
+              : m.krediliHesaptaEksiYazabilirsiniz
           }
         >
           {/* Tam klavye: iPhone'un ondalık tuş takımında eksi yok, kredili hesapta eksi yazılır */}

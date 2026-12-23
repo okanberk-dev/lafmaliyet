@@ -56,6 +56,8 @@ export const odemelerHata = katalog("ödemeler iletileri", {
     kabulEtmedi: (kod: number, ileti: string) => `Resend iletiyi kabul etmedi (HTTP ${kod})${ileti ? `: ${ileti}` : "."}`,
     ulasilamadi: (neden: string) => `Resend'e ulaşılamadı: ${neden}`,
     sureYetmedi: "Süre yetmedi; e-posta gönderilmedi.",
+    tutarKucuk: "Tutar çok küçük",
+    gecersizKalem: "Geçersiz kalem",
   },
   en: {
     tutarSayi: "The amount must be a number",
@@ -103,6 +105,8 @@ export const odemelerHata = katalog("ödemeler iletileri", {
     kabulEtmedi: (kod, ileti) => `Resend didn’t accept the message (HTTP ${kod})${ileti ? `: ${ileti}` : "."}`,
     ulasilamadi: (neden) => `Couldn’t reach Resend: ${neden}`,
     sureYetmedi: "There wasn’t enough time; the email wasn’t sent.",
+    tutarKucuk: "The amount is too small",
+    gecersizKalem: "Invalid item",
   },
 });
 hatalariKaydet(odemelerHata);
