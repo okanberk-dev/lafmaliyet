@@ -9,13 +9,14 @@ import { MAGAZA_URUN_BUL_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { can } from "@/lib/roles";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { urunSayfaBasligi } from "@/server/magaza-basligi";
 
 import { UrunKapali, urunKapisi } from "../urunler/ortak";
 
 /** Sekme başlığı şubenin dilinde ("Find product" / "Ürün bul") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "bul") };
+  return hazirBaslik(await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "bul"));
 }
 
 /**

@@ -12,13 +12,14 @@ import { kategoriAgaci } from "@/lib/perakende/sayim-sozluk";
 import { depoSecenekleri } from "@/server/perakende/ic-depo";
 import { acikSayim, acilisBekleniyor, acilisSecilebilir, sayimKategorileri } from "@/server/perakende/stok-belgesi";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { sayimSayfaBasligi } from "@/server/magaza-basligi";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
 
 /** Sekme başlığı şubenin dilinde (İngilizce mağazada "Start a count") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni") };
+  return hazirBaslik(await sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni"));
 }
 
 /**

@@ -13,6 +13,7 @@ import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { sayimDosyaSayfaBasligi } from "@/server/magaza-basligi";
 import { sayimDosyalari } from "@/server/perakende/sayim-dosya";
 import { sayimBasligi, type SayimBasligi } from "@/server/perakende/stok-belgesi";
@@ -25,7 +26,7 @@ export const maxDuration = 60;
 
 /** Sekme başlığı şubenin dilinde ("Load counts from a file" / "Dosyadan sayım yükle") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null)) };
+  return hazirBaslik(await sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null)));
 }
 
 /**

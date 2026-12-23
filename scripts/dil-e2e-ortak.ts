@@ -166,7 +166,8 @@ export async function magazaHazirla(sql: postgres.Sql, parola: string): Promise<
         await sql`INSERT INTO magaza_stok_okutmalari (id, belge_id, urun_id, adet, kisi_id, kisi_adi, cihaz, zaman, istemci_zamani) VALUES (gen_random_uuid(), ${b.id}, ${urun}, ${i + 2}, ${acan.id}, ${acan.ad}, 'e2e-cihaz', now(), now())`;
       }
     };
-    for (const d of ["sayiliyor", "kasada", "incelemede", "onaylandi", "uygulandi", "iptal", "geri_cekildi"]) await belge("sayim", d, { kapsam: "tam" });
+    // Mağazada tek sayım açık olabilir: öteki açık durumlara acikSayimDurumu geçirir
+    for (const d of ["sayiliyor", "uygulandi", "iptal", "geri_cekildi"]) await belge("sayim", d, { kapsam: "tam" });
     for (const d of ["taslak", "onaylandi", "uygulandi", "iptal", "geri_cekildi"]) {
       await belge("mal_kabul", d, { kaynak_tur: d === "taslak" ? "tedarikci" : "ithalat" });
       await belge("cikis", d, { neden: d === "taslak" ? "hasar" : "numune" });
@@ -174,6 +175,16 @@ export async function magazaHazirla(sql: postgres.Sql, parola: string): Promise<
     }
   }
   return cikti;
+}
+
+/** Mağazanın açık sayımı, verilen durumda (kasanın hesabı ve yöneticinin onayı elle yazılır) */
+export async function acikSayimDurumu(sql: postgres.Sql, sube: string, durum: "sayiliyor" | "kasada" | "incelemede" | "onaylandi" | "iptal"): Promise<void> {
+  const [b] = await sql<{ id: number }[]>`SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${sube} AND tur = 'sayim' ORDER BY id LIMIT 1`;
+  const bitti = durum !== "sayiliyor";
+  const sonuc = durum === "incelemede" || durum === "onaylandi";
+  await sql`UPDATE magaza_stok_belgeleri SET durum = ${durum}, bitiren_id = ${bitti ? sql`acan_id` : null}, bitti_at = ${bitti ? sql`now()` : null}, sonuc_at = ${sonuc ? sql`now()` : null},
+            onaylayan_adi = ${durum === "onaylandi" ? "Owner E2E" : null}, onaylandi_at = ${durum === "onaylandi" ? sql`now()` : null}, sayilmayanlar = ${durum === "onaylandi" ? "degistirme" : null}, uygulandi_at = NULL, iptal_at = ${durum === "iptal" ? sql`now()` : null}, iptal_nedeni = NULL WHERE id = ${b.id}`;
+  await sql`UPDATE magaza_stok_belge_satirlari SET beklenen = ${sonuc ? 4 : null}, fark = ${sonuc ? sql`sayilan - 4` : null}, hareket_gordu = ${sonuc ? false : null}, karar = NULL WHERE belge_id = ${b.id}`;
 }
 
 /** Derlenmiş panel (`next build`) verilen klasörden, verilen portta */

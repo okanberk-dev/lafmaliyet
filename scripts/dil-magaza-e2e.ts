@@ -29,7 +29,7 @@ import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { generateToken, hashToken } from "../src/server/auth/tokens";
 
-import { durul, girisYap, hazirla, MAGAZA, MAGAZA_ADI, magazaHazirla, sunucuAc, sunucuKapat, tarayiciAc, type Kisi, type Sayfa } from "./dil-e2e-ortak";
+import { acikSayimDurumu, durul, girisYap, hazirla, MAGAZA, MAGAZA_ADI, magazaHazirla, sunucuAc, sunucuKapat, tarayiciAc, type Kisi, type Sayfa } from "./dil-e2e-ortak";
 import { isLocalDbUrl } from "./test-db";
 
 const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
@@ -53,8 +53,11 @@ const OKU = `(() => {
     for (const a of ["aria-label", "placeholder", "title", "alt"]) { const v = e.getAttribute(a); if (v) n.push(v); }
   return document.title + "\\n" + document.body.innerText + "\\n" + n.join("\\n");
 })()`;
-const oku = (s: Sayfa) => s.evaluate<string>(OKU);
+/** Bildirim kutusunun kısayol adı ("Notifications alt+T") metin değildir */
+const oku = async (s: Sayfa) => (await s.evaluate<string>(OKU)).replace(/alt\+T/g, "");
 const git = async (s: Sayfa, yol: string) => {
+  // Yalnız `#` farkı sayfayı yenilemez: önce boş sayfa
+  if (yol.includes("#")) await s.goto("about:blank");
   await s.goto(`${BASE}${yol}`, { waitUntil: "networkidle" }).catch(() => {});
   await durul(s);
 };
@@ -81,9 +84,13 @@ async function main() {
   const belgeler = await sql<{ id: number; tur: string; durum: string }[]>`SELECT id, tur, durum FROM magaza_stok_belgeleri WHERE branch_id = ${MAGAZA} ORDER BY id`;
   const [{ id: urun }] = await sql<{ id: number }[]>`SELECT id FROM perakende_urunler WHERE branch_id = ${MAGAZA} ORDER BY id LIMIT 1`;
   const TUR_YOLU: Record<string, string> = { sayim: "sayim", mal_kabul: "mal-kabul", cikis: "stok-cikisi", transfer: "depo-transferi" };
+  // Açık sayımın sayfası her durumunda: `#`dan sonrası durum (adres değil)
+  const DURUMLAR = ["sayiliyor", "kasada", "incelemede", "onaylandi"] as const;
+  const acik = belgeler.find((b) => b.tur === "sayim")!.id;
   const ortakYollar = [
     ...Object.values(TUR_YOLU).flatMap((t) => [`/panel/magaza/${t}`, `/panel/magaza/${t}/yeni`]),
-    ...belgeler.map((b) => `/panel/magaza/${TUR_YOLU[b.tur]}/${b.id}`),
+    ...DURUMLAR.map((d) => `/panel/magaza/sayim/${acik}#${d}`),
+    ...belgeler.filter((b) => b.id !== acik).map((b) => `/panel/magaza/${TUR_YOLU[b.tur]}/${b.id}`),
     "/panel/magaza/urun-bul",
     "/panel/hesap",
     "/panel/hatirlaticilarim",
@@ -112,8 +119,11 @@ async function main() {
       console.log(`${ad}: ${yollar.length} sayfa`);
       const basilan = new Set<string>();
       for (const yol of yollar) {
+        // Açık sayım varken "Sayım aç" onu açar: o sayfada açık sayım yok
+        const durum = yol === "/panel/magaza/sayim/yeni" ? "iptal" : (DURUMLAR.find((d) => d === yol.split("#")[1]) ?? "sayiliyor");
+        await acikSayimDurumu(sql, MAGAZA, durum);
         await git(s, yol);
-        denetle((await s.evaluate<string>("location.pathname")) === yol.split("?")[0], `${ad} ${yol}: açılmadı (${await s.evaluate<string>("location.pathname")})`);
+        denetle((await s.evaluate<string>("location.pathname")) === yol.split(/[?#]/)[0], `${ad} ${yol}: açılmadı (${await s.evaluate<string>("location.pathname")})`);
         const metin = await oku(s);
         ingilizce(metin, `${ad} ${yol}`);
         denetle(!/affogato/i.test(metin), `${ad} ${yol}: kafenin adı`);
@@ -122,19 +132,23 @@ async function main() {
         await s.emulateMedia({ media: "print" });
         ingilizce(await oku(s), `${ad} ${yol} (baskı)`);
         await s.emulateMedia({ media: "screen" });
-        if (process.env.E2E_DUGMESIZ) continue;
-        const kalip = yol.replace(/\d+/g, "#");
+        // Hesabım ve Hatırlatıcılarım'ın düğmeleri scripts/dil-e2e.ts'te (dil düğmesi kişinin dilini değiştirir)
+        if (process.env.E2E_DUGMESIZ || !yol.startsWith("/panel/magaza")) continue;
+        const kalip = yol.replace(/\d+/g, "N");
         const adlar = await s.evaluate<string[]>(`${DUGMELER}.map((e) => (e.getAttribute("aria-label") || e.innerText || e.textContent || "").replace(/\\s+/g, " ").trim())`);
         let basildi = false;
         for (const [i, dugme] of adlar.entries()) {
           const imza = `${kalip} ${dugme.replace(/\d+/g, "#")}`;
           if (basilan.has(imza)) continue;
           basilan.add(imza);
-          if (basildi) await git(s, yol);
+          if (basildi) {
+            await acikSayimDurumu(sql, MAGAZA, durum);
+            await git(s, yol);
+          }
           await s.evaluate(`void ${DUGMELER}[${i}]?.click()`).catch(() => {});
           await new Promise((r) => setTimeout(r, 700));
           basildi = true;
-          if (!new URL(s.url()).pathname.startsWith("/panel/magaza") && new URL(s.url()).pathname !== yol) continue;
+          if (!new URL(s.url()).pathname.startsWith("/panel/magaza") && new URL(s.url()).pathname !== yol.split(/[?#]/)[0]) continue;
           ingilizce(await oku(s).catch(() => ""), `${ad} ${yol} › "${dugme.slice(0, 40)}"`);
         }
       }

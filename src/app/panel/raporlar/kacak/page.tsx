@@ -22,6 +22,7 @@ import { listBranches } from "@/server/branches";
 import { monthParam } from "@/server/data/dataset";
 import { loadLeakReport, type LeakData } from "@/server/data/kacak";
 import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
+import { hazirBaslik } from "@/server/dil";
 import { kacakSayfaBasligi } from "@/server/magaza-basligi";
 
 import { ReportHeader } from "../header";
@@ -30,7 +31,7 @@ import { MagazaKacak } from "./magaza";
 /** Sekme başlığı mağazada mağaza ekranlarının dilinde; kafede, "Tümü"de ve şube okunamazsa Türkçe */
 export async function generateMetadata(): Promise<Metadata> {
   const sube = await selectedBranchRow().catch(() => null);
-  return { title: sube && isTuruOf(sube.businessType) === "perakende" ? await kacakSayfaBasligi(sube) : TITLE };
+  return sube && isTuruOf(sube.businessType) === "perakende" ? hazirBaslik(await kacakSayfaBasligi(sube)) : { title: TITLE };
 }
 
 const PATH = "/panel/raporlar/kacak";

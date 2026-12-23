@@ -18,6 +18,7 @@ import { fiyatMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { magazaAzVarsayilani } from "@/server/perakende/az-kalan";
 import { grupCesitleri, katalogAgaci, maliyetGorur, urunGecmisi, urunGetir, type UrunGecmisSatiri } from "@/server/perakende/katalog";
+import { hazirBaslik } from "@/server/dil";
 import { urunSayfaBasligi } from "@/server/magaza-basligi";
 import { stokGorunumleri } from "@/server/perakende/urun-bul";
 
@@ -25,7 +26,7 @@ import { UrunKapali, urunKapisi } from "../ortak";
 
 /** Sekme başlığı şubenin dilinde ("Product" / "Ürün") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "urun") };
+  return hazirBaslik(await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "urun"));
 }
 
 /**

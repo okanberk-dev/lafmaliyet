@@ -10,6 +10,7 @@ import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { MAGAZA_DEPOLAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { depoSeviyede } from "@/lib/perakende/stok-kasa";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { depolarSayfaBasligi } from "@/server/magaza-basligi";
 import { depolariListele } from "@/server/perakende/ic-depo";
 import { kasaStokDestegi } from "@/server/perakende/stok-belgesi";
@@ -18,7 +19,7 @@ import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/k
 
 /** Sekme başlığı şubenin dilinde ("Stockrooms" / "Depolar") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await depolarSayfaBasligi(await selectedBranchRow().catch(() => null)) };
+  return hazirBaslik(await depolarSayfaBasligi(await selectedBranchRow().catch(() => null)));
 }
 
 /**

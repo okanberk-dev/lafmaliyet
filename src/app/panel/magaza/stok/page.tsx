@@ -15,6 +15,7 @@ import { saatDilimiOf, sayfaOf } from "@/lib/perakende/urun-ekrani";
 import { can } from "@/lib/roles";
 import { ulkeOf } from "@/lib/sube-tipi";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { stokOzetiSayfaBasligi } from "@/server/magaza-basligi";
 import { stokOzetiEkrani } from "@/server/perakende/stok-ozeti";
 import { UserError } from "@/server/user-error";
@@ -23,7 +24,7 @@ import { magazaKapisi, stokKisisiOf } from "../sayim/kapi";
 
 /** Sekme başlığı şubenin dilinde ("Stock summary" / "Stok özeti") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await stokOzetiSayfaBasligi(await selectedBranchRow().catch(() => null)) };
+  return hazirBaslik(await stokOzetiSayfaBasligi(await selectedBranchRow().catch(() => null)));
 }
 
 /**

@@ -119,3 +119,11 @@ export async function sayfaBasligi(baslik: (dil: Dil) => string, alan: keyof typ
   const dil = await istekDili();
   return dil === "tr" ? { title: baslik(dil) } : { title: { absolute: `${baslik(dil)} · ${BASLIK_EKI[alan]}` } };
 }
+
+/**
+ * Mağaza sayfasının `generateMetadata`'sı: başlık ekranın dilinde hazır gelir (magazaDili: kişinin, seçmemişse şubenin dili),
+ * ardındaki panelin adı kişinin dilinde. Dil seçmeyende düzenin kalıbı eki koyar (bugünkü başlık)
+ */
+export async function hazirBaslik(baslik: string): Promise<Metadata> {
+  return (await istekDili()) === "tr" ? { title: baslik } : { title: { absolute: `${baslik} · ${BASLIK_EKI.panel}` } };
+}

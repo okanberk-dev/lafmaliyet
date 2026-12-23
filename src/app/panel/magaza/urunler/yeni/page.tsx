@@ -14,13 +14,14 @@ import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { magazaAzVarsayilani } from "@/server/perakende/az-kalan";
 import { katalogAgaci, maliyetGorur } from "@/server/perakende/katalog";
+import { hazirBaslik } from "@/server/dil";
 import { urunSayfaBasligi } from "@/server/magaza-basligi";
 
 import { UrunKapali, urunKapisi } from "../ortak";
 
 /** Sekme başlığı şubenin dilinde ("New product" / "Yeni ürün") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni") };
+  return hazirBaslik(await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni"));
 }
 
 /**

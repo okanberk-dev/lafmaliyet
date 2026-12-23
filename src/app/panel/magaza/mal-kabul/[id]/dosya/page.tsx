@@ -12,6 +12,7 @@ import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { sayimDosyaSayfaBasligi } from "@/server/magaza-basligi";
 import { malKabulDosyalari } from "@/server/perakende/sayim-dosya";
 import { fisBasligi } from "@/server/perakende/stok-belgesi";
@@ -25,7 +26,7 @@ export const maxDuration = 60;
 
 /** Sekme başlığı şubenin dilinde ("Add from file" / "Dosyadan ekle") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null), "mal_kabul") };
+  return hazirBaslik(await sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null), "mal_kabul"));
 }
 
 /**

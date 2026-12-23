@@ -25,6 +25,7 @@ import { acilisUyarisi, beklenenGorur, farkListesi, sayimBasligi, sayimSonrasi, 
 import { sayimYeri } from "@/server/perakende/ic-depo";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { sayimSayfaBasligi } from "@/server/magaza-basligi";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
@@ -32,7 +33,7 @@ import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
 /** Sekme başlığı şubenin dilinde ("Count #7" / "Sayım #7") */
 export async function generateMetadata({ params }: PageProps<"/panel/magaza/sayim/[id]">): Promise<Metadata> {
   const [{ id }, sube] = await Promise.all([params, selectedBranchRow().catch(() => null)]);
-  return { title: await sayimSayfaBasligi(sube, id) };
+  return hazirBaslik(await sayimSayfaBasligi(sube, id));
 }
 
 /**

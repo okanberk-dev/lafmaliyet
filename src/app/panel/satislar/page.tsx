@@ -37,6 +37,7 @@ import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset"
 import { loadProductAliases } from "@/server/data/product-aliases";
 import { pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
+import { hazirBaslik } from "@/server/dil";
 import { satislarSayfaBasligi } from "@/server/magaza-basligi";
 import { seciliPara } from "@/server/para";
 import { loadSiteLinks } from "@/server/site-menu/view";
@@ -51,7 +52,7 @@ import { YabanciSatisTablosu, type YabanciSatisSatiri } from "./yabanci-satislar
 /** Sekme başlığı yurt dışı mağazasında mağaza ekranlarının dilinde (MagazaSatislari); öbür şubelerde ve "Tümü"de Türkçe */
 export async function generateMetadata(): Promise<Metadata> {
   const sube = await selectedBranchRow().catch(() => null);
-  return { title: sube && yabanciParada(sube.currency) && isTuruOf(sube.businessType) === "perakende" ? await satislarSayfaBasligi(sube) : "Satışlar" };
+  return sube && yabanciParada(sube.currency) && isTuruOf(sube.businessType) === "perakende" ? hazirBaslik(await satislarSayfaBasligi(sube)) : { title: "Satışlar" };
 }
 
 /**
