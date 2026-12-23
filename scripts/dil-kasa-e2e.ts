@@ -90,8 +90,8 @@ async function main() {
     UNION SELECT payload->>'reason' FROM staff_requests UNION SELECT payload->>'note' FROM staff_requests UNION SELECT requested_by_name FROM staff_requests UNION SELECT note FROM special_days UNION SELECT counted_by FROM stock_counts
     UNION SELECT sheet::text FROM modpos_cash_sheets`;
   const yazilar = [...new Set(adlar.map((x) => x.ad?.trim() ?? "").filter((x) => x.length > 2 && !x.startsWith("{")))].sort((x, y) => y.length - x.length);
-  /** Föyün sözleri ve adın parçaları ("Ayşe") sözcük sözcük tanınır; öteki kayıtlar bütün olarak metinden çıkarılır */
-  const PARCA = new Set(adlar.filter((x) => x.ad?.startsWith("{") || /^\p{Lu}\p{Ll}+ \p{Lu}\p{L}*$/u.test(x.ad ?? "")).flatMap((x) => sozcukler(x.ad!)).map((x) => x.toLocaleLowerCase("tr-TR")));
+  /** Föyün sözleri, iki harfli adlar ("Su") ve adın parçaları ("Ayşe") sözcük sözcük tanınır; öteki kayıtlar bütün olarak metinden çıkarılır */
+  const PARCA = new Set(adlar.filter((x) => x.ad?.startsWith("{") || (x.ad && x.ad.trim().length < 3) || /^\p{Lu}\p{Ll}+ \p{Lu}\p{L}*$/u.test(x.ad ?? "")).flatMap((x) => sozcukler(x.ad!)).map((x) => x.toLocaleLowerCase("tr-TR")));
   /** Türkçe sözcükler ve Türkçe yazılmış sayılar ("1.250", "12,5"; tarih değil). Büyük harfli iki harf kaydın adının baş harfleridir */
   const kalanlar = (ham: string) => {
     let m = ham;
@@ -102,8 +102,12 @@ async function main() {
     ];
   };
 
-  const sunucu = await sunucuAc(process.cwd(), PORT, DB_URL, randomBytes(32).toString("hex"));
+  // Önce tarayıcı: Playwright bulunamazsa geride açık sunucu kalmasın
   const tarayici = await tarayiciAc();
+  const sunucu = await sunucuAc(process.cwd(), PORT, DB_URL, randomBytes(32).toString("hex")).catch(async (e) => {
+    await tarayici.close();
+    throw e;
+  });
   const kisiyle = async (eposta: string, sube: string | null) => {
     const b = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
     const s = await b.newPage();

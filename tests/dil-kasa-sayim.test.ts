@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { anaParaBicimi, ANA_PARA_BICIMI } from "../src/lib/para";
+import { TOAST_PREFIX, toastPrefix } from "../src/components/ui/toast-icon";
 import { viewChipText } from "../src/lib/branch-view";
 import { amountOf } from "../src/app/panel/kasa/okc-form";
 import { closingOverrideText, countDraftJson, coverageSplit, counterLine, formQty, invalidCount, parseCountDraft, planAdminExtras, planHatasi, restoreDraftExtras, staffCountIssue } from "../src/app/panel/sayim/logic";
@@ -422,4 +423,10 @@ test("ana para birimi: Türkçesi bugünkü biçim, İngilizcesi İngilizce yaz�
   const ceviri = dosyalari(CEVRILEN.filter((x) => /panel\/(kasa|sayim)|lib\/(cash|stok|modpos|asilpos)/.test(x)));
   assert.ok(ceviri.length > 30);
   assert.deepEqual(ceviri.filter((f) => /\bANA_PARA_BICIMI\b/.test(readFileSync(join(KOK, f), "utf8"))), []);
+});
+
+test("bildirim kartının ekran okuyucu öneki: Türkçesi aynı, İngilizcesi İngilizce", () => {
+  const turler = ["success", "error", "warning", "info", "loading"] as const;
+  assert.deepEqual(turler.map((t) => toastPrefix(t, "tr")), turler.map((t) => TOAST_PREFIX[t]));
+  assert.deepEqual(turler.map((t) => toastPrefix(t, "en")), ["Done", "Important", "Warning", "Info", null]);
 });

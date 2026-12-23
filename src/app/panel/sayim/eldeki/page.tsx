@@ -588,10 +588,10 @@ async function LinesCard({
                     <TD>
                       <span className="font-medium">{e.name}</span> <span className="text-ink-mute">· {e.reason === "su" ? m.sayfa.suVeBuz : m.sayfa.listedeOlmayan}</span>
                     </TD>
-                    <TD numeric className="text-ink-mute">{`${num(e.qty, 3)} ${e.unit}`}</TD>
+                    <TD numeric className="text-ink-mute">{`${num(e.qty, 3)} ${birimAdi(e.unit, dil)}`}</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD numeric className="text-ink-mute">–</TD>
-                    <TD numeric>{`${num(e.qty, 3)} ${e.unit}`}</TD>
+                    <TD numeric>{`${num(e.qty, 3)} ${birimAdi(e.unit, dil)}`}</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD className="text-ink-mute">–</TD>
@@ -652,7 +652,7 @@ async function LinesCard({
                   <li key={`${e.name}:${i}`} className="flex items-start justify-between gap-3 py-3">
                     <span className="min-w-0 font-medium text-ink">{e.name}</span>
                     <span className="shrink-0 text-right tabular">
-                      <span className="block text-ink">{`${num(e.qty, 3)} ${e.unit}`}</span>
+                      <span className="block text-ink">{`${num(e.qty, 3)} ${birimAdi(e.unit, dil)}`}</span>
                       <span className="block text-[12px] text-ink-mute">{tl(e.value, 2)}</span>
                     </span>
                   </li>

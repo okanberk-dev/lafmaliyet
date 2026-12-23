@@ -77,7 +77,7 @@ export const kasaAyarMetin = katalog("kasaAyar", {
     cashSettings: {
       buSube: "This branch",
       kasaRaporuAlicilariKaydedildi: "Cash report recipients saved",
-      ePostaKapali: "E-mail is off",
+      ePostaKapali: "Email is off",
       denemeEPostasiAdrese: (to) => `Test email sent to ${to} ${Number(to) === 1 ? "address" : "addresses"}`,
       gonderilmediGelmezseIstenmeyenSpam: (skipped) => `Not sent: ${skipped}. If it doesn’t arrive, check the spam folder.`,
       gelmezseIstenmeyenSpamKlasorune: "If it doesn’t arrive, check the spam folder.",
@@ -95,7 +95,7 @@ export const kasaAyarMetin = katalog("kasaAyar", {
       raporBaskaSubeninAlicilarina: "The report doesn’t go to another branch’s recipients. Enter addresses below for the email.",
       buAdreslereRaporGitmez: "The report doesn’t go to these addresses",
       listedenCikarinYaDa: (x, x2) => `${x} Remove ${x2} from the list or enter the correct address.`,
-      kasaEPostasindaKaraoke: "The cash email includes karaoke prepayments; it isn’t sent to staff or branch manager accounts.",
+      kasaEPostasindaKaraoke: "The cash email includes karaoke deposits; it isn’t sent to staff or branch manager accounts.",
       pasifHesabaEPosta: "Email isn’t sent to inactive accounts.",
       buAdresleri: "these addresses",
       buAdresi: "this address",
