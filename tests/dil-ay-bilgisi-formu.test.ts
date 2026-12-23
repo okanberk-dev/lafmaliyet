@@ -29,18 +29,18 @@ before(async () => {
 });
 
 const BOS = { posRevenue: null, openDays: null, discounts: null, offRevenue: null, cardShare: null };
-/** Elle yazılan ciro 430.000 (kasada 429.698) ve indirim 1.250 (kasada 15.500); liste ile POS arasında fark */
+/** Elle yazılan ciro 430.000 (kasada 412.350) ve indirim 1.250 (kasada 15.500); liste ile POS arasında fark */
 const DEGERLER = {
   month: "2026-11",
   label: "Kasım 2026",
   branchId: "nairobi",
   info: { ...BOS, posRevenue: 430_000, discounts: 1_250, note: null },
   kasa: {
-    values: { ...BOS, posRevenue: 429_698, openDays: 30, discounts: 15_500 },
-    till: { month: "2026-11", from: "2026-11-01", to: "2026-11-30", reported: 30, openDays: 30, posRevenue: 429_698, discounts: 15_500, discountDays: 30, offRevenue: null, offDays: 0, cardShare: null, missing: [], pending: [], partialFrom: null, lastDate: "2026-11-30" },
+    values: { ...BOS, posRevenue: 412_350, openDays: 30, discounts: 15_500 },
+    till: { month: "2026-11", from: "2026-11-01", to: "2026-11-30", reported: 30, openDays: 30, posRevenue: 412_350, discounts: 15_500, discountDays: 30, offRevenue: null, offDays: 0, cardShare: null, missing: [], pending: [], partialFrom: null, lastDate: "2026-11-30" },
   },
   settingsCardShare: 0.8,
-  listTotal: 401_250,
+  listTotal: 398_200,
   currentMonth: "2026-12",
   kartOrani: false,
 };
@@ -52,7 +52,7 @@ const tutarlar = (html: string) => [...metin(html).matchAll(/([\d.,]*\d)\s(?:KES
 for (const istek of ["tr", "en"] as const) {
   test(`İngilizce mağazada ay bilgisi formunun tutarları kutularının okuduğu yazımdadır (kişinin dili ${istek})`, async () => {
     const yazilan = tutarlar(await form("en", istek));
-    for (const v of [429_698, 15_500, 401_250]) assert.ok(yazilan.some((t) => parseNumberTR(t) === v), `${v}: ${yazilan.join(" | ")}`);
+    for (const v of [412_350, 15_500, 398_200]) assert.ok(yazilan.some((t) => parseNumberTR(t) === v), `${v}: ${yazilan.join(" | ")}`);
     for (const t of yazilan) assert.match(t, /^\d{1,3}(\.\d{3})*$/, t);
   });
 }

@@ -220,7 +220,7 @@ function AllMonthButton({ dim, onPick }: { dim: number; onPick: () => void }) {
 const INFO_IDS: Record<MonthField, string> = { posRevenue: "m-pos", openDays: "m-days", discounts: "m-disc", offRevenue: "m-off", cardShare: "m-card" };
 
 /**
- * Ay bilgisi formu henüz Türkçe ve kutuları Türkçe yazımı okur ("429.698"). İngilizce bölümde (dili İngilizce olan mağazanın
+ * Ay bilgisi formu henüz Türkçe ve kutuları Türkçe yazımı okur ("412.350"). İngilizce bölümde (dili İngilizce olan mağazanın
  * Satışlar'ı) de tutarları, etiketleri ve kutuları birlikte Türkçe çizilir (docs/DIL.md › Sayılar: gösterim ile okuma kuralı
  * aynı anda değişir). Form çevrilince bu sarmalayıcı kalkar
  */
