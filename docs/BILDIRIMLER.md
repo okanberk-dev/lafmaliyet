@@ -64,7 +64,7 @@ dakikada bir yeniden okunmamış olur; [ONAYLAR.md](ONAYLAR.md)). Personelde ayn
 önerilerinin ve isteklerinin sonucu ("22 Ekim kasa düzeltmeniz onaylandı", "Yönetici: <not>"). Kasadan çıkan ve
 fotoğraf kaldırma istekleri yöneticide tek satırdır ("3 kasa isteği onay bekliyor"); kapalı gün bildirimi istek başına
 "Kapalı gün onayı bekliyor", personelde sonucu "23 Eki Per: kapalı gün onaylandı / reddedildi / geri alındı". Müdürün
-zilinde de kasa isteklerinin bu üç satırı vardır (0.141.0): yalnız kendi şubesinin ve Onaylar'da karar verebildiği
+zilinde de kasa isteklerinin bu üç satırı vardır (0.142.0): yalnız kendi şubesinin ve Onaylar'da karar verebildiği
 istekler (yöneticinin kategorisindeki satırın isteği yok); aynı kimlik, aynı okundu kuralı. Cihaz bildirimi ve e-posta
 müdüre gitmez, personelin zili değişmedi. Geç zayi /
 ikram ve zayi silme istekleri yöneticide tek satırdır ("3 zayi / ikram isteği onay bekliyor"); personelde sonucu "Geç

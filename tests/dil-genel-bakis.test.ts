@@ -45,7 +45,8 @@ const adsiz = (t: string) => ADLAR.reduce((s, ad) => (s.includes(ad) ? s.replace
 function turkceKalan(liste: string[]): string[] {
   return [...new Set(liste)].filter((t) => {
     const s = adsiz(t);
-    return /[çğıöşüÇĞİÖŞÜ]/.test(s) || (s.toLowerCase().match(/[a-z]+/g) ?? []).some((w) => TURKCE_ASCII.has(w));
+    // Türkçe yazılmış sayı da ("1.250", "12,5"; tarih değil) kalmaz
+    return /[çğıöşüÇĞİÖŞÜ]/.test(s) || /(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d.])|(?<![\d.,])\d+,\d{1,2}(?!\d)/.test(s) || (s.toLowerCase().match(/[a-z]+/g) ?? []).some((w) => TURKCE_ASCII.has(w));
   });
 }
 

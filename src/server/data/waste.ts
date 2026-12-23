@@ -5,6 +5,7 @@ import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { countFactor } from "@/lib/calc/engine";
 import type { DayWaste } from "@/lib/cash-report";
 import { asilposListByKind, panelWasteCounts, type AsilposZKinds } from "@/lib/asilpos/ikram";
+import type { Dil } from "@/lib/dil";
 import { dilli } from "@/lib/dil/hata";
 import { productLabel, summarize, type WasteChoice, type WasteKind, type WasteLine } from "@/lib/waste";
 import { currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
@@ -122,7 +123,7 @@ export interface DayWasteAsilpos {
  * listesinden, değeri AsilPOS'un menü değerinden; listedeki "Zayi: …" satırları zayi özetine girer; paneldeki ürün
  * ikramı sayılmaz (`asilpos.notCounted`). Geçiş günü boşken `asilpos` null, özet bugünkü gibi yalnız panelden.
  */
-export async function dayWaste(date: string, branchId?: string): Promise<DayWaste & { ikramValue: number; count: number; asilpos: DayWasteAsilpos | null }> {
+export async function dayWaste(date: string, branchId?: string, dil: Dil = "tr"): Promise<DayWaste & { ikramValue: number; count: number; asilpos: DayWasteAsilpos | null }> {
   const db = getDb();
   const [entries, prices, laf, till] = await Promise.all([
     wasteEntriesBetween(date, date, branchId),
@@ -147,8 +148,8 @@ export async function dayWaste(date: string, branchId?: string): Promise<DayWast
   const panelValue = counted.filter((e) => e.kind === "ikram" && e.productId !== null).reduce((a, e) => a + (price.get(e.productId!) ?? 0) * e.qty, 0);
   const ikramValue = Math.round((panelValue + (received ? lafIkram : 0)) * 100) / 100;
   return {
-    zayi: summarize(lines, "zayi"),
-    ikram: summarize(lines, "ikram"),
+    zayi: summarize(lines, "zayi", undefined, dil),
+    ikram: summarize(lines, "ikram", undefined, dil),
     ikramValue,
     count: lines.length,
     asilpos: laf

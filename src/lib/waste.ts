@@ -1,7 +1,6 @@
 import type { Dil } from "./dil";
 import { birimAdi } from "./dil/birim";
 import { ortakBicim } from "./dil/ortak-bicim";
-import { num } from "./format";
 import { zayiMetin } from "./zayi-ekran-metin";
 
 /**
@@ -69,7 +68,7 @@ export interface WasteLine {
  * Günün özeti, kalem kalem: "2× Latte M, 1× Cookie" (adetli ürünler), hammaddede miktar ("Süt 1,5 LT"). Aynı
  * kalem birleştirilir; en çok `max` kalem, kalanı "+3".
  */
-export function summarize(lines: WasteLine[], kind: WasteKind, max = 6): string | null {
+export function summarize(lines: WasteLine[], kind: WasteKind, max = 6, dil: Dil = "tr"): string | null {
   const merged = new Map<string, { name: string; qty: number; unit: string }>();
   for (const l of lines.filter((x) => x.kind === kind)) {
     const key = `${l.name}|${l.unit}`;
@@ -78,7 +77,7 @@ export function summarize(lines: WasteLine[], kind: WasteKind, max = 6): string 
     merged.set(key, cur);
   }
   if (!merged.size) return null;
-  const parts = [...merged.values()].map((m) => (m.unit === "adet" ? `${num(m.qty, 3)}× ${m.name}` : `${m.name} ${qtyText(m.qty, m.unit)}`));
+  const parts = [...merged.values()].map((m) => (m.unit === "adet" ? `${ortakBicim(dil).num(m.qty, 3)}× ${m.name}` : `${m.name} ${qtyText(m.qty, m.unit, dil)}`));
   return parts.length > max ? `${parts.slice(0, max).join(", ")} +${parts.length - max}` : parts.join(", ");
 }
 

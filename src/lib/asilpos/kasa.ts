@@ -20,9 +20,9 @@ export { ESKI_KASA, type KasaName };
 export interface MonthKasa {
   source: ReturnType<typeof monthSource>;
   /** Kısa ad (tutarın yanında): "Eski kasa", "AsilPOS"; geçiş ayında "Kasa" */
-  short: "Eski kasa" | "AsilPOS" | "Kasa";
+  short: string;
   /** Parantez içinde ("kasadan (Eski kasa) geçmez"): "Eski kasa", "AsilPOS"; geçiş ayında "Eski kasa / AsilPOS" */
-  both: "Eski kasa" | "AsilPOS" | "Eski kasa / AsilPOS";
+  both: string;
   /** Uzun ad (açıklamada): "Eski kasa", "AsilPOS"; geçiş ayında "Kasa (Eski kasa 1–9 Kasım · AsilPOS 10–30 Kasım)" */
   long: string;
   /** Ürün satışlarının kaynağı: "Eski kasa raporu", "AsilPOS"; geçiş ayında uzun ad */

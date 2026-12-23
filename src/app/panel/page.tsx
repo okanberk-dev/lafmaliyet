@@ -262,7 +262,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // Seçili kapsamın para biçimi (P10a; docs/PARA-BICIMI.md): "Tümü", online kanal ve Türk lirası şubesinde bugünkü tl
   // ailesinin kendisi (çıktı aynı). Yabancı para birimli şubede (Kenya) Türkiye'nin KDV'siyle, bordrosuyla ve işletme
   // geneli Türk lirası kayıtlarıyla kurulan kartlar çizilmez: o şubenin kısa görünümü (src/lib/yabanci-rapor.ts)
-  const para = await seciliPara();
+  const { birim } = await seciliPara();
+  const para = ortakBicim(dil).paraBicimi(birim);
   if (yabanciParada(para.birim)) return <YabanciGenelBakis searchParams={searchParams} para={para} role={me.role} />;
   const sp = await searchParams;
   const removed = removedNotice(sp.kaldirildi, dil);
@@ -514,7 +515,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                 rows={d.topProducts.map((x) => ({
                   id: x.p.product.id,
                   name: x.p.key,
-                  cells: [`${num(x.qty)} adet`, <span key="v" className="font-semibold">{para.tl(x.profit)}</span>],
+                  cells: [m.adet(num(x.qty)), <span key="v" className="font-semibold">{para.tl(x.profit)}</span>],
                 }))} dil={dil}
               />
             ),

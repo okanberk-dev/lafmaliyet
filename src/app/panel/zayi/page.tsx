@@ -245,7 +245,7 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
   );
   const deleteAsks: Record<number, { requestId: number; by: string; mine: boolean }[]> = {};
   for (const a of marks.deleteAsks) (deleteAsks[a.entryId] ??= []).push({ requestId: a.requestId, by: a.by, mine: a.byId === user.id });
-  const lateBadges = Object.fromEntries(marks.lateApprovals.map((a) => [a.entryId, m.gecKayitOnayladi(a.by, short(todayTR(new Date(a.at))))]));
+  const lateBadges = Object.fromEntries(marks.lateApprovals.map((a) => [a.entryId, m.gecKayitOnayladi(a.by ?? m.yonetici, short(todayTR(new Date(a.at))))]));
   const pendingLate = mine
     .filter((r) => r.kind === "zayi-gec" && r.status === "pending" && r.day === date && r.item)
     .map((r) => ({ id: r.id, item: wasteItemText(r.item!, dil), reason: r.item!.reason }));

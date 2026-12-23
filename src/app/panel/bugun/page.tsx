@@ -12,6 +12,7 @@ import { bugunMetin } from "@/lib/bugun-metin";
 import { businessDate } from "@/lib/cash-report";
 import { checklistBoundaries } from "@/lib/checklists";
 import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { longDateTR, todayTR } from "@/lib/reminders";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { can } from "@/lib/roles";
@@ -122,10 +123,12 @@ async function TodayContent() {
   ]);
   const now = data.facts.now;
   const kart = bugunKartlari(tip, para);
+  // Aynı para biriminin kişinin dilindeki yazımı (İngilizcede "1,250.50 ₺")
+  const dilde = ortakBicim(dil).paraBicimi;
   // Satırların tutarı seçili şubenin para biriminde (P8a: Kenya'da açık kalan kasa satırı KES); Tümü ve Türkiye'de bugünkü gibi
   // Şubelerle sınırlı yönetici: hesabına kapalı ekrana giden iş gösterilmez (öbür hesaplarda her ekran zaten rolün)
   const acik = <T extends { href?: string | null }>(xs: T[]) => (kapsamliMi(user) ? xs.filter((x) => !x.href || acikAdres(user, x.href) !== null) : xs);
-  const tasks = acik(acikIsler(dayTasks(data.facts, bicim, dil), tip, para));
+  const tasks = acik(acikIsler(dayTasks(data.facts, dilde(bicim.birim), dil), tip, para));
   const summary = daySummary(tasks, data.reminders?.length ?? 0, dil);
   // Tükenen ürünler sonda (satış tahmini 4 Kasım 2026'da kaldırıldı)
   const soldOut = soldOutLine(data.facts, dil);
@@ -149,7 +152,7 @@ async function TodayContent() {
           {/* Mağazada (KP-56) günün işi mağaza kartında: sağ sütunun başında */}
           {magaza ? <TodayStore kart={magaza} vardiya={todayShiftText(shifts ?? [], magaza.dil)} /> : null}
           {/* Para biçimleyen kartlar şubenin para biriminde (yabancı para birimli mağazada Bugün parasız; bugunKartlari) */}
-          {kart.para && branchDay && subeBicimi ? <TodayBranches data={branchDay} para={subeBicimi} dil={dil} /> : null}
+          {kart.para && branchDay && subeBicimi ? <TodayBranches data={branchDay} para={dilde(subeBicimi.birim)} dil={dil} /> : null}
           {kart.para && icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} birim={bicim.birim} kapaliAdresler={kapaliAdresler(user, icgoruler.items)} kisa /> : null}
           {kart.para && stockAlert ? <StockAlertCard data={stockAlert} dil={dil} /> : null}
           <TodayReminders items={data.reminders} renderedAt={data.renderedAt} />

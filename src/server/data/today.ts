@@ -24,6 +24,7 @@ import { priceAlert } from "@/lib/calc/price-impact";
 import { branchDayKey, businessDate } from "@/lib/cash-report";
 import { pendingCashOutSummary } from "@/lib/cash-outs";
 import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { switchDayFor } from "@/lib/pos/tills";
 import { groupNewProposals } from "@/lib/recipe-change";
 import type { UpcomingItem } from "@/lib/reminders";
@@ -180,9 +181,9 @@ async function cashView(admin: boolean): Promise<CashView> {
 /**
  * Yalnız personel: iş gününün zayi / ikram özeti (ikramın menü fiyatıyla değeri gösterilmez; maliyet modeli verilmez)
  */
-async function staffFacts(c: DayContext, channel = false): Promise<RoleFacts> {
+async function staffFacts(c: DayContext, channel: boolean, dil: Dil): Promise<RoleFacts> {
   // Online kanalın zayisi yok (kasası ve stoğu yok)
-  const [waste] = await Promise.all([channel ? null : safe(dayWaste(c.day))]);
+  const [waste] = await Promise.all([channel ? null : safe(dayWaste(c.day, undefined, dil))]);
   return {
     // AsilPOS günü (geçiş günü seçili ve iş günü ondan önce değil): ürün ikramı kasada işaretlenir, satırın metni söyler
     facts: { waste: waste ? { count: waste.count, zayi: waste.zayi, ikram: waste.ikram, asilpos: waste.asilpos !== null } : null },
@@ -250,7 +251,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         cashOuts:
           pending.length || duplicates.length
             ? // Faturalar işletme geneli, Türk lirası ("Tümü"de yalnız Türk lirası kasaları); satır yabancı şubede acikIsler ile düşer
-              { count: pending.length, summary: pendingCashOutSummary(pending, subeParasi(null), dil), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
+              { count: pending.length, summary: pendingCashOutSummary(pending, ortakBicim(dil).paraBicimi("TRY"), dil), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
             : null,
       })),
     ),
@@ -294,7 +295,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         const model = await modelP;
         if (!model) return null;
         const pa = await loadPriceAlerts(model);
-        const alert = priceAlert(pa.changes, pa.actionable, pa.loss.totalLoss, subeParasi(null), dil);
+        const alert = priceAlert(pa.changes, pa.actionable, pa.loss.totalLoss, ortakBicim(dil).paraBicimi("TRY"), dil);
         return alert ? { detail: alert.detail, href: alert.href, count: pa.actionable.length } : null;
       })(),
     ),
@@ -390,7 +391,7 @@ export async function loadToday(user: CurrentUser, dil: Dil = "tr"): Promise<Tod
     safe(closedYesterday(user, now)),
     // Operasyonun olguları (kasadaki fiyatlar, Tükendi, taslak): iki rolde, rolün kendi yükleyicileriyle
     opsFacts(user, now),
-    admin ? adminFacts(now, user.id, cashP, viewP, dil) : staffFacts(c, channel !== null),
+    admin ? adminFacts(now, user.id, cashP, viewP, dil) : staffFacts(c, channel !== null, dil),
     // AsilPOS'a geçiş günü: yalnız metinler (günün kasası; okunamazsa ModPOS, bugünkü gibi). Kasanın şubesinin geçiş
     // günü (çok şube): ModPOS'ta kalan şubede metinler ModPOS der
     safe(Promise.all([loadSwitchDays(), currentTillBranch()]).then(([d, b]) => switchDayFor(d, b))),

@@ -4,7 +4,7 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type ComponentType } from "react";
 
-import { useMetin } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Badge } from "@/components/ui/badge";
 import {
   CalendarCheckIcon,
@@ -20,7 +20,7 @@ import { genelBakisKartMetin } from "@/lib/genel-bakis-kart-metin";
 import { cn } from "@/lib/utils";
 
 import { checklistFold, phoneChecklist, type ChecklistView, type MonthTask, type TaskKey } from "./dashboard-tasks";
-import { TASK_STYLE } from "./task-style";
+import { TASK_STYLE, taskLabel } from "./task-style";
 
 /** Telefonda / geniş ekranda gizlenen kopyalar (phoneChecklist: DOM sırası görünen sırayla aynı kalsın diye) */
 const VIEW: Record<ChecklistView, string | undefined> = { phone: "sm:hidden", wide: "max-sm:hidden", all: undefined };
@@ -45,6 +45,7 @@ const TASK_ICON: Record<TaskKey, ComponentType<{ weight?: "duotone"; className?:
  */
 export function ChecklistTasks({ tasks, laterLabel }: { tasks: MonthTask[]; laterLabel: string }) {
   const m = useMetin(genelBakisKartMetin);
+  const dil = useDil();
   const [more, setMore] = useState(false);
   const listId = useId();
   const { rows } = phoneChecklist(tasks);
@@ -77,7 +78,7 @@ export function ChecklistTasks({ tasks, laterLabel }: { tasks: MonthTask[]; late
                     {next ? <span className="sr-only">{m.siradakiIs} </span> : null}
                     <span className="truncate text-sm font-semibold text-ink">{t.title}</span>
                     <Badge tone={st.tone} className="shrink-0">
-                      {t.status === "later" ? laterLabel : st.label}
+                      {t.status === "later" ? laterLabel : taskLabel(t.status, dil)}
                     </Badge>
                   </span>
                   <span className={cn("block truncate text-[13px] leading-5 text-ink-mute", short && "max-sm:sr-only")} title={t.detail}>

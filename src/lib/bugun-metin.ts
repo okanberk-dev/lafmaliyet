@@ -184,7 +184,7 @@ export const bugunMetin = katalog("bugün", {
     sonGun: (n: string | number) => `Son ${n} gün`,
     bugunKafede: "Bugün kafede",
     barEkrani: "Bar ekranı",
-    siradaki2: (title: string | number, nextLabel: string | number) => `${title}: sıradaki ${nextLabel}`,
+    siradaki2: (title: string | number, nextLabel: string | number | null) => `${title}: sıradaki ${nextLabel}`,
     tamamlandi: (title: string | number) => `${title} tamamlandı`,
     geriAl: "Geri al",
     hatirlaticilarim: "Hatırlatıcılarım",

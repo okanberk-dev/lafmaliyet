@@ -142,7 +142,7 @@ export async function deletedForOwner(userId: number, now: Date = new Date()): P
  */
 export async function wasteDayMarks(date: string): Promise<{
   deleteAsks: { entryId: number; requestId: number; by: string; byId: number | null }[];
-  lateApprovals: { entryId: number; by: string; at: string }[];
+  lateApprovals: { entryId: number; by: string | null; at: string }[];
 }> {
   const rows = await getDb()
     .select({
@@ -171,7 +171,7 @@ export async function wasteDayMarks(date: string): Promise<{
       .filter((r) => r.entryId > 0),
     lateApprovals: rows
       .filter((r) => r.kind === "zayi-gec" && r.resultId !== null)
-      .map((r) => ({ entryId: r.resultId!, by: r.reviewedByName ?? "Yönetici", at: (r.reviewedAt ?? new Date()).toISOString() })),
+      .map((r) => ({ entryId: r.resultId!, by: r.reviewedByName, at: (r.reviewedAt ?? new Date()).toISOString() })),
   };
 }
 
@@ -382,7 +382,7 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
       requestedBy: r.requestedBy,
       requestedByName: r.requestedByName,
       createdAt: r.createdAt.toISOString(),
-      waited: waitedText(r.createdAt, now),
+      waited: waitedText(r.createdAt, now, dil),
       message: r.message,
     };
     if (r.kind === "zayi-gec") {
@@ -446,7 +446,7 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
         entry: p.entry,
         entryId: p.entryId,
         gone,
-        enteredText: `${p.entry.createdByName} girdi · ${stampTR(p.entry.createdAt, dil)}`,
+        enteredText: m.girenVeSaati(p.entry.createdByName, stampTR(p.entry.createdAt, dil)),
         inReportMail: !gone && !!report?.emailedAt && report.emailedAt.getTime() > createdAt.getTime(),
       },
     ];

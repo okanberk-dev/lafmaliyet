@@ -4,7 +4,7 @@ import { BellOff, BellRing, ChevronDown, MonitorSmartphone, Send, Volume2 } from
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
-import { useMetin } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { canliMetin } from "@/components/panel/live/canli-metin";
 import { SEND_OFFLINE_TEXT, tryAction } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,7 @@ const noopSubscribe = () => () => {};
  */
 export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: boolean }) {
   const metin = useMetin(canliMetin);
+  const dil = useDil();
   const prefs = usePrefs(role);
   const live = useLive();
   const publicKey = live.data?.push.publicKey ?? null;
@@ -114,7 +115,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
     OUTPUT_TIPS.permission,
   ];
   // Bildirim yokken arka plandaki sekmenin ne yaptığı (karaoke sayfasında; bu cihazın zil tercihlerine göre)
-  const note = karaoke ? hiddenTabNote(prefs) : null;
+  const note = karaoke ? hiddenTabNote(prefs, dil) : null;
   const status =
     support === "unsupported"
       ? { tone: "gray" as const, text: metin.bildirim.desteklenmiyor }

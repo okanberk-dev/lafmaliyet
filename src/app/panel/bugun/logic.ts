@@ -38,7 +38,6 @@ import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { tarihEN } from "@/lib/dil/tarih";
 import { holdAlert, HOLDS_HREF } from "@/lib/price-hold";
-import { subeParasi } from "@/lib/para";
 import { pendingSummary } from "@/lib/recipe-change";
 import { addDays, dayMonthTR, longDateTR, shiftMonth, todayTR, type UpcomingItem } from "@/lib/reminders";
 import { requestCountText, RETIRED_REQUEST_KINDS, waitedText, type StaffRequestKind } from "@/lib/staff-requests";
@@ -836,7 +835,7 @@ function amountOf(items: UpcomingItem[], para: ParaBicimi): string {
 const paymentsRow: Row = (f, { dil }) => {
   const m = bugunMetin(dil);
   const { num } = ortakBicim(dil);
-  const tr = subeParasi(null);
+  const tr = ortakBicim(dil).paraBicimi("TRY");
   const base = { key: "odeme" as const, title: m.odemeler, href: "/panel/hatirlaticilar" };
   const items = f.payments;
   if (!items) return { ...base, status: "later", badge: m.okunamadi, detail: m.odemeListesiSuAn, action: m.odemeler };
@@ -1025,7 +1024,7 @@ const approvalsRow: Row = (f, { dil }) => {
 const holdsRow: Row = (f, { dil }) => {
   const m = bugunMetin(dil);
   const { num } = ortakBicim(dil);
-  const tr = subeParasi(null);
+  const tr = ortakBicim(dil).paraBicimi("TRY");
   const h = f.holds;
   const alert = h && h.count > 0 ? holdAlert(h.items, tr, dil) : null;
   if (!h || !alert) return null;
