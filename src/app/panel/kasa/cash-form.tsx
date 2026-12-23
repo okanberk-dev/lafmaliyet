@@ -779,7 +779,7 @@ export function CashForm({
   useEffect(() => {
     try {
       if (draftBody) {
-        window.localStorage.setItem(draftKey, cashDraftJson({ ...(JSON.parse(draftBody) as Omit<CashDraft, "at">), at: new Date().toISOString() }));
+        window.localStorage.setItem(draftKey, cashDraftJson({ ...(JSON.parse(draftBody) as Omit<CashDraft, "at">), at: new Date().toISOString() }, dil));
         wroteDraft.current = true;
       } else if (wroteDraft.current) {
         window.localStorage.removeItem(draftKey);
@@ -788,7 +788,7 @@ export function CashForm({
     } catch {
       // Gizli pencere ya da dolu depolama: taslaksız devam
     }
-  }, [draftBody, draftKey]);
+  }, [draftBody, draftKey, dil]);
   // Artık açılamayacak günlerin taslakları (14 günden eski) bir kez temizlenir
   useEffect(() => {
     if (!draftOn) return;
@@ -810,7 +810,7 @@ export function CashForm({
     () => null,
   );
   const [draftGone, setDraftGone] = useState(false);
-  const draft = draftOn && !dirty && !draftGone ? parseCashDraft(storedDraft, { branch: branchId ?? "", date, revision: report?.revision ?? 0, keys: Object.keys(opening.values) }) : null;
+  const draft = draftOn && !dirty && !draftGone ? parseCashDraft(storedDraft, { branch: branchId ?? "", date, revision: report?.revision ?? 0, keys: Object.keys(opening.values) }, dil) : null;
   const draftPhotos = draft ? restorableDraftPhotos(draft.photos, { admin: photoUi.admin, me: me?.name ?? photoUi.me }) : null;
   function forgetDraft() {
     try {

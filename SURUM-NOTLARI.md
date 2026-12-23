@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.143.0 (23 Aralık 2026)
+
+- Dilini English seçen kişi Kasa raporu'nu ve Sayım'ı artık İngilizce görüyor: rapor formu, ay görünümü, Teslim defteri, kasadan çıkanlar, kapalı günler, düzeltme ve geç rapor istekleri; Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok ve Geçmiş dönem. Uyarılar ve hata iletileri de İngilizce. Dil seçmeyen kimsede hiçbir şey değişmez.
+- Bu ekranlarda İngilizce kullanan kişi sayıyı da İngilizce yazımıyla girer ("1,250.50"). "1,5" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, düzeltmenizi ister.
+- Malzeme, tedarikçi ve kişi adları ile yazılmış notlar yazıldığı gibi kalır. Kasa raporunun e-postası, WhatsApp metni ve indirilen dosyalar Türkçe.
+
 ## 0.141.0 (23 Aralık 2026)
 
 - Mağazada her ürüne kendi "Az kalan eşiği"ni verebilirsiniz: ürün stokta bu kadar ya da daha az kalınca Stok özetinde az kalan sayılır. Boş bırakırsanız mağazanın eşiği geçer, 0 yazarsanız ürün hiç az kalan sayılmaz.

@@ -12,6 +12,7 @@ import { businessDate } from "@/lib/cash-report";
 import { DEFAULT_SETTINGS, type Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
+import { taslakDili, taslakDilIsareti, taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import type { ParaBicimi } from "@/lib/format";
 import { genitive } from "@/lib/recipe-change";
@@ -477,15 +478,16 @@ export interface CountDraft {
   branch?: string | null;
 }
 
-export function countDraftJson(d: CountDraft): string {
-  return JSON.stringify({ v: d.values, p: d.prefilled ?? [], e: d.extras, eb: d.extrasBase ?? null, b: d.base ?? null, by: d.by, s: d.branch ?? null });
+export function countDraftJson(d: CountDraft, dil: Dil = "tr"): string {
+  return JSON.stringify({ v: d.values, p: d.prefilled ?? [], e: d.extras, eb: d.extrasBase ?? null, b: d.base ?? null, by: d.by, s: d.branch ?? null, ...taslakDilIsareti(dil) });
 }
 
 /**
  * Taslağı okur; eski düz biçimi ({ "12": "3,5" }) de. Okunamazsa boş. `branch` verilirse başka şubeye yazılmış taslak
- * da boş döner: bir şubenin sayımı öbür şubenin formunda önerilmez (21 Kasım denetimi #8)
+ * da boş döner: bir şubenin sayımı öbür şubenin formunda önerilmez (21 Kasım denetimi #8). `dil`: formun dili, `birim`:
+ * satırın sayım birimi (sayılar yazıldığı dilde okunup formun dilinde yazılır: src/lib/dil/taslak-sayi.ts)
  */
-export function parseCountDraft(json: string | null, branch?: string): CountDraft {
+export function parseCountDraft(json: string | null, branch?: string, dil: Dil = "tr", birim: (id: string) => string = () => ""): CountDraft {
   const empty: CountDraft = { values: {}, prefilled: null, extras: null, by: null };
   if (!json) return empty;
   try {
@@ -494,15 +496,20 @@ export function parseCountDraft(json: string | null, branch?: string): CountDraf
     const o = raw as Record<string, unknown>;
     const draftBranch = typeof o.s === "string" && o.s ? o.s : null;
     if (branch !== undefined && draftBranch !== null && draftBranch !== branch) return empty;
+    const yazildigi = taslakDili(o.y);
     const pickValues = (v: unknown) =>
-      Object.fromEntries(Object.entries((v ?? {}) as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string" && /^\d+$/.test(e[0])));
+      Object.fromEntries(
+        Object.entries((v ?? {}) as Record<string, unknown>)
+          .filter((e): e is [string, string] => typeof e[1] === "string" && /^\d+$/.test(e[0]))
+          .map(([id, raw]) => [id, taslakSayisi(raw, yazildigi, dil, birim(id))]),
+      );
     if (!("v" in o)) return { ...empty, values: pickValues(o) };
     const str = (v: unknown) => (typeof v === "string" ? v : "");
     const pickExtras = (v: unknown) =>
       Array.isArray(v)
         ? v
             .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
-            .map((x) => ({ name: str(x.name), unit: str(x.unit), qty: str(x.qty), unitPrice: str(x.unitPrice) }))
+            .map((x) => ({ name: str(x.name), unit: str(x.unit), qty: taslakSayisi(str(x.qty), yazildigi, dil), unitPrice: taslakSayisi(str(x.unitPrice), yazildigi, dil) }))
         : null;
     const base =
       o.b && typeof o.b === "object" && !Array.isArray(o.b)
@@ -583,7 +590,7 @@ export function restoreDraftExtras(
   const strip = (rows: DraftExtra[]) => (withPrices ? rows : rows.map((e) => ({ ...e, unitPrice: "" })));
   const key = (e: DraftExtra) => extraKey(e.name, e.unit);
   const savedByKey = new Map(saved.map((e) => [key(e), e]));
-  const merged = mergeExtras(strip(draft.extras), strip(draft.extrasBase ?? []), strip(saved), sameDraftExtra);
+  const merged = mergeExtras(strip(draft.extras), strip(draft.extrasBase ?? []), strip(saved), (a, b) => sameDraftExtra(a, b, dil));
   const extras = merged.extras.map((e) => (e.unitPrice.trim() || !withPrices ? e : { ...e, unitPrice: savedByKey.get(key(e))?.unitPrice ?? "" }));
   const exact = (a: DraftExtra, b: DraftExtra) => sameDraftExtra(a, b, dil) && (parseNumberTR(a.unitPrice) ?? 0) === (parseNumberTR(b.unitPrice) ?? 0);
   const mine = new Map(extras.map((e) => [key(e), e]));

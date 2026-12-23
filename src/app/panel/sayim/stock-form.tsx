@@ -1466,7 +1466,7 @@ export function StockCountForm({
         base: Object.fromEntries(changedLines.map((l) => [String(l.id), l.qty])),
         extrasBase: extrasDirty ? savedExtras.map((e) => draftRow(e, isAdmin)) : null,
         branch: branchId,
-      })
+      }, dil)
     : "";
   const wroteDraft = useRef(false);
   useEffect(() => {
@@ -1493,7 +1493,10 @@ export function StockCountForm({
     },
     () => null,
   );
-  const draft = parseCountDraft(storedDraft && !dirty && !draftGone ? storedDraft : null, branchId);
+  const draft = parseCountDraft(storedDraft && !dirty && !draftGone ? storedDraft : null, branchId, dil, (id) => {
+    const l = byId.get(Number(id));
+    return l?.unitNow ?? l?.countUnit ?? "";
+  });
   const draftEntries = Object.entries(draft.values).filter(([id, raw]) => {
     const l = byId.get(Number(id));
     return l && !l.archived && (values[l.id] ?? "") !== raw;

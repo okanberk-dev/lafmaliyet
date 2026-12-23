@@ -72,15 +72,22 @@ dil bağlı personelin kasasına gider. Kural `docs/DIL.md`. Dil seçmeyen kimse
 (0.94.0); hangisinin önce yayına girdiği fark etmez. Sırada (hangi ekranın hangi dalgada çevrileceği `docs/DIL.md` › Hangi
 ekran İngilizce tablosundan izlenir):
 
-1. Mağaza ekranlarının kalan Türkçe parçaları; Bugün ve Genel bakış; Kasa raporu ve Sayım; günlük ekranlar; e-posta,
+1. Mağaza ekranlarının kalan Türkçe parçaları; Bugün ve Genel bakış; günlük ekranlar; e-posta,
    bildirim ve zil satırları. Sonra ürünler, satışlar, giderler, faturalar, ayarlar, konsolun sayfaları, asistan, yardım.
 2. Şubesinden gelen dilin kapıları (`EV_DILI_KAPILARI`) ilgili ekranlar bitince açılır; bugün kapalı.
-3. Kendi dalgasına kalan ortak parçalar: `charts.tsx`, `pos-checklist`, `scan-editor`, `line-ai`, `recipe-diff`,
+3. Kendi dalgasına kalan ortak parçalar: `charts.tsx`, `recipe-diff`,
    `same-as-toggle`, `sirket-tipi-formu`, `konsol-notu`, şube görünümü rozeti.
 4. Var olan yöneticinin dili konsolun Yöneticiler penceresinden değiştirilmiyor (kendisi Hesabım'dan seçer); istenirse eklenir.
 5. `docs/TERIMLER.md` üretilen dosyadır, İngilizce sözlük `docs/DIL.md` › Terimler'de.
 6. **AGENTS.md sahibin onayını ister, dokunulmadı.** Eklenecek cümle: "Ekran metni kataloğa iki dilde yazılır (docs/DIL.md);
    çevrilmiş dosyada katalog dışında görünür metin durmaz, dil kişinindir, fiş şubenin."
+
+**Dalda, birleşmeyi bekliyor: `dil-kasa-sayim` (#613, 0.143.0, göç yok).** Kasa raporu (form, ay görünümü, Teslim defteri,
+AsilPOS ve eski kasa günleri, kasadan çıkanlar, istekler, kapalı günler) ve kafenin Sayım ekranları (Stok sayımı, Tahmini stok,
+Mal girişi, Eldeki stok, Geçmiş dönem) kişinin dilinde: metin, hata iletisi, sayı ve sayı kutusu. Dil seçmeyende değişiklik
+yok. Bilerek Türkçe kalan: kasa e-postası, WhatsApp metni, işlem geçmişi, kendiliğinden yazılan notlar, indirilen dosyalar,
+zil satırları. `dil-bugun` (#612) ile ortak dosyalar: hangisi ikinci birleşirse `src/lib/dil/turkce-ascii.ts` yeniden üretilir
+(`npx tsx scripts/turkce-ascii.ts`); "kasadan çıkan" orada "Cash out", burada "Cash-outs" yazıldı, birleşince tek yazıma iner.
 
 Uyarlanan testler: ekran sözünü kaynakta arayan testler çevrilmiş dosyayı `turkceKaynak` ile okuyor (savları aynı); bağlantı
 yanıtının alan listesi `kisiDilleri` ile, sorgu listesi `kdil` ile uzadı; yönetici kapsamı ve üst çubuk testlerinde birer sav

@@ -62,7 +62,7 @@ test("#8 form taslağı şubesiyle yazar ve okur; sayfa şubeyi verir", () => {
   assert.match(form, /const draftKey = countDraftKey\(branchId, month\);/);
   assert.doesNotMatch(form, /laf:sayim-taslak:\$\{month\}/, "şubesiz anahtar kalmadı");
   assert.match(form, /extrasBase: extrasDirty \? savedExtras\.map\(\(e\) => draftRow\(e, isAdmin\)\) : null,\s+branch: branchId,/);
-  assert.match(form, /parseCountDraft\(storedDraft && !dirty && !draftGone \? storedDraft : null, branchId\)/);
+  assert.match(form, /parseCountDraft\(storedDraft && !dirty && !draftGone \? storedDraft : null, branchId, /);
   // Bant birden çok şube açıkken şubeyi söyler
   assert.match(form, /text=\{`\$\{branchLabel \? `\$\{branchLabel\} · ` : ""\}\$\{monthLabel\} sayımı; sayfa kapanmış ya da bağlantı gitmiş olabilir\.`\}/);
   const page = read("src/app/panel/sayim/page.tsx");

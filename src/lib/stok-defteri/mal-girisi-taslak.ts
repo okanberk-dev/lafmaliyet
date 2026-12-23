@@ -14,6 +14,7 @@
  */
 import { entryDayIssue, STOCK_ENTRY_MAX_LINES } from "./mal-girisi";
 import type { Dil } from "@/lib/dil";
+import { taslakDili, taslakDilIsareti, taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { defterMetin } from "./defter-metin";
 
 const PREFIX = "laf:mal-girisi-taslak:";
@@ -80,7 +81,7 @@ export function entryDraftOf(form: {
 }
 
 /** Taslağın saklanan metni: alanlar tek tek seçilir (satıra eklenmiş tutar ya da başka alan geçmez) */
-export function entryDraftJson(d: EntryDraft): string {
+export function entryDraftJson(d: EntryDraft, dil: Dil = "tr"): string {
   return JSON.stringify({
     u: d.userId,
     s: d.branch,
@@ -92,6 +93,7 @@ export function entryDraftJson(d: EntryDraft): string {
     f: d.invoiceId,
     k: d.clientKey,
     t: d.at,
+    ...taslakDilIsareti(dil),
   });
 }
 
@@ -101,7 +103,7 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max
  * Taslağı okur ve doğrular. Başka kişinin, şubenin ya da iş gününün taslağı, okunamayan metin ve boş taslak null: yanlış
  * kişiye, şubeye ya da güne geri yüklenmez. Bozuk satır atılır; en çok bir kaydın satır sınırı kadar satır okunur
  */
-export function parseEntryDraft(json: string | null, expect: { userId: number; branch: string; day: string }): EntryDraft | null {
+export function parseEntryDraft(json: string | null, expect: { userId: number; branch: string; day: string }, dil: Dil = "tr"): EntryDraft | null {
   if (!json) return null;
   try {
     const o = JSON.parse(json) as unknown;
@@ -110,7 +112,7 @@ export function parseEntryDraft(json: string | null, expect: { userId: number; b
     if (r.u !== expect.userId || r.s !== expect.branch || r.g !== expect.day) return null;
     const lines = (Array.isArray(r.l) ? r.l : [])
       .filter((x): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x))
-      .map((x) => ({ ingredientId: typeof x.i === "string" && /^\d+$/.test(x.i) ? x.i : "", qty: str(x.q, 32), unit: str(x.b, 12) }))
+      .map((x) => ({ ingredientId: typeof x.i === "string" && /^\d+$/.test(x.i) ? x.i : "", qty: taslakSayisi(str(x.q, 32), taslakDili(r.y), dil), unit: str(x.b, 12) }))
       .filter(filled)
       .slice(0, STOCK_ENTRY_MAX_LINES);
     const supplier = str(r.ted, SUPPLIER_MAX);

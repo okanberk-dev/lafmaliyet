@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { amountOf } from "../src/app/panel/kasa/okc-form";
-import { closingOverrideText, coverageSplit, counterLine, formQty, invalidCount, planAdminExtras, planHatasi, staffCountIssue } from "../src/app/panel/sayim/logic";
+import { closingOverrideText, countDraftJson, coverageSplit, counterLine, formQty, invalidCount, parseCountDraft, planAdminExtras, planHatasi, restoreDraftExtras, staffCountIssue } from "../src/app/panel/sayim/logic";
+import { cashDraftJson, parseCashDraft } from "../src/lib/cash-draft";
 import { closedSentence, missingSentence, missingText, partialSentence } from "../src/lib/cash-month";
 import { cashOutCheck, cashOutLabel } from "../src/lib/cash-outs";
 import { carryDiffText, diffText, mobileMoneyError, stampTR } from "../src/lib/cash-report";
@@ -29,6 +30,7 @@ import { daysLeftText, parseThresholdInput, receiptListNote, stockQty, threshold
 import { openingAdditionDoneText } from "../src/lib/stok-defteri/acilis-ekle";
 import { incompleteCountText } from "../src/lib/stok-defteri/baslangic";
 import { defterMetin } from "../src/lib/stok-defteri/defter-metin";
+import { entryDraftJson, parseEntryDraft } from "../src/lib/stok-defteri/mal-girisi-taslak";
 import { adjustNoteText, adjustReasonText, entryDayIssue, entryLineIssue, transferIssue } from "../src/lib/stok-defteri/mal-girisi";
 import { lastSealedNote, sealBlockedText, sealedTransferIssue, sealedWriteIssue, sealIssue, staffSealedListIssue } from "../src/lib/stok-defteri/muhur";
 import { stokHata } from "../src/lib/stok-hata-metin";
@@ -41,8 +43,8 @@ const SAYIMLAR = [
   { amount: 6450, reason: "Found 50 more", userName: "Ayşe", at: "2026-11-02T17:31:00Z" },
 ];
 const SPAN = { startsOn: "2026-12-01", endsOn: "2026-12-31" };
-const KG = { archived: false, qty: null, unitNow: "KG", countUnit: "KG" };
-const AD = { archived: false, qty: null, unitNow: "ADET", countUnit: "ADET" };
+const KG = { id: 1, archived: false, qty: null, unitNow: "KG", countUnit: "KG" };
+const AD = { id: 2, archived: false, qty: null, unitNow: "ADET", countUnit: "ADET" };
 
 /** [ad, çağrı, Türkçesi, İngilizcesi] */
 const CUMLELER: [string, (dil?: Dil) => unknown, unknown, unknown][] = [
@@ -371,4 +373,32 @@ test("eylemlerin iletisi: Türkçesi kayıtlı, İngilizcesi istekte bulunur", (
     assert.deepEqual(eksik, []);
     for (const t of tr) assert.equal(cozHata(t, "tr"), t);
   }
+});
+
+test("taslak: başka dilde yazılmış sayı formun dilinde gelir, metin alanları değişmez", () => {
+  const kasa = { values: { zTotal: "1.250", cash: "1.250,50", zNo: "0012", note: "1.250 bozuk" }, counter: null, photos: [], revision: 0, branch: "tuzla", date: "2026-12-23", by: "Ayşe", at: "" };
+  const kasaBek = { branch: "tuzla", date: "2026-12-23", revision: 0, keys: ["zTotal", "cash", "zNo", "note"] };
+  assert.doesNotMatch(cashDraftJson(kasa), /"y"/, "Türkçe taslağın saklanan metni değişmedi");
+  assert.deepEqual(parseCashDraft(cashDraftJson(kasa), kasaBek)?.values, kasa.values);
+  assert.deepEqual(parseCashDraft(cashDraftJson(kasa), kasaBek, "en")?.values, { ...kasa.values, zTotal: "1250", cash: "1250.5" });
+  const enKasa = { ...kasa, values: { zTotal: "1,250.50" } };
+  assert.deepEqual(parseCashDraft(cashDraftJson(enKasa, "en"), kasaBek, "en")?.values, enKasa.values);
+  assert.deepEqual(parseCashDraft(cashDraftJson(enKasa, "en"), kasaBek)?.values, { zTotal: "1250,5" });
+
+  const sayim = { values: { "1": "1.500", "2": "1.500" }, prefilled: [], extras: [{ name: "Milk", unit: "LT", qty: "2,5", unitPrice: "1.250" }], by: null, branch: "tuzla" };
+  const birim = (id: string) => (id === "1" ? "KG" : "ADET");
+  assert.deepEqual(parseCountDraft(countDraftJson(sayim), "tuzla", "tr", birim).values, sayim.values);
+  const en = parseCountDraft(countDraftJson(sayim), "tuzla", "en", birim);
+  assert.deepEqual(en.values, { "1": "1.5", "2": "1500" });
+  assert.deepEqual(en.extras, [{ name: "Milk", unit: "LT", qty: "2.5", unitPrice: "1250" }]);
+
+  const giris = { userId: 1, branch: "tuzla", day: "2026-12-23", date: "2026-12-23", lines: [{ ingredientId: "5", qty: "1.250", unit: "gr" }], supplier: "", note: "", invoiceId: null, clientKey: null, at: "" };
+  assert.equal(parseEntryDraft(entryDraftJson(giris), giris, "en")?.lines[0].qty, "1250");
+  assert.equal(parseEntryDraft(entryDraftJson({ ...giris, lines: [{ ...giris.lines[0], qty: "2.5" }] }, "en"), giris)?.lines[0].qty, "2,5");
+});
+
+test("taslağın ek kalemleri: İngilizce binlik yazımı kayıtlıyla aynı sayılır", () => {
+  const satir = (qty: string) => ({ name: "Cups", unit: "ADET", qty, unitPrice: "" });
+  const draft = { values: {}, prefilled: [], extras: [satir("1,250")], extrasBase: [satir("1,250")], by: null };
+  assert.equal(restoreDraftExtras(draft, [satir("1250")], false, "en"), null);
 });

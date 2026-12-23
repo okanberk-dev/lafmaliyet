@@ -95,8 +95,10 @@ Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda is
 
 Çevrilmiş ekranda İngilizce gören kişi "1,250.50" görür ve öyle yazar. `useBicim()` / `bicim(dil)` yazımı ve okumayı birlikte verir. İki türlü
 okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Tarih iki dilde gün.ay.yıl; para biriminin işareti
-değişmez. Çevrilmiş ekranların hiçbirinde henüz sayı kutusu yok: okuma kuralı (`sayiOku`, `yuzdeOku`, `adetOku`) hazırdır, sayı yazılan
-ekran çevrilirken gösterimle **aynı anda** ona geçer; o zamana kadar kutular Türkçe yazımı okur. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
+değişmez. Sayı yazılan ekran çevrilirken kutusu gösterimle **aynı anda** okuma kuralına (`sayiOku`, `yuzdeOku`, `adetOku`)
+geçer: Kasa raporu'nun tutarları, sayım, mal girişi ve kritik eşik kutuları geçti; çevrilmemiş ekranın kutusu Türkçe yazımı
+okur. Cihazda duran taslak yazıldığı dili taşır; başka dildeki formda o dilde okunur, formun dilinde yazılır
+(`src/lib/dil/taslak-sayi.ts`). Kayıttaki birim adı değişmez, ekranda `birimAdi` ile okunur; kayıttaki hazır neden (`adjustReasonText`) okuyanın dilinde gösterilir. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
 her para birimine açık ekranlar `src/lib/dil/ortak-bicim.ts`'i kullanır ([PARA-BICIMI.md](PARA-BICIMI.md)). Dosyadan ya da
 yapıştırmadan gelen sayı belgenin dilindedir, kişinin değil (`// dil-sabit: belge`).
 
@@ -113,6 +115,13 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Kullanıcılar | Users | Hesabım | My account |
 | İki adımlı doğrulama | 2-step verification | Yönetim konsolu | Management console |
 | Kasa raporu | Cash report | Hatırlatıcılarım | My reminders |
+| Teslim defteri | Handover log | Teslim | Handover |
+| Kasadan çıkanlar | Cash-outs | Devir (kasada kalan) | Carry-over |
+| Kör sayım | Blind count | Kapalı gün | Closed day |
+| Stok sayımı | Stock count | Eldeki stok | Stock on hand |
+| Mal girişi | Goods in | Tahmini stok | Estimated stock |
+| Sürekli stok | Continuous stock | Dönemi mühürle | Lock the period |
+| Hammadde | Ingredient | Kritik eşik | Low-stock threshold |
 
 ## Testler
 
@@ -122,7 +131,12 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 - `tests/dil-cozum*.test.ts`, `tests/dil-cerez.test.ts`, `tests/dil-hesap-db.test.ts`: sıra, kapılar, çerezler, seçim.
 - `tests/dil-sabit-db.test.ts`: kimse dil seçmediyse kasaya giden yanıt bayt bayt aynı; kasayla sözleşme.
 - Kaynağı metin olarak sınayan test, çevrilmiş dosyayı `turkceKaynak(yol)` ile okur (`tests/helpers/turkce-kaynak.ts`):
-  katalogdaki Türkçe metin kullanıldığı yere geri yazılır, testin savı değişmez.
+  katalogdaki Türkçe metin kullanıldığı yere geri yazılır, testin savı değişmez. Dil parametresi de alan dosyada
+  `yalinKaynak(yol)`: dili taşıyan yazım da sadeleşir.
+- `tests/dil-kasa-sayim.test.ts`: Kasa raporu ve Sayım'ın kurduğu cümleler ve okuduğu sayılar; dil verilmeyen çağrı eski
+  Türkçesiyle aynı, İngilizcesinde Türkçe sözcük yok, eylemlerin iletileri kayıtlı.
+- `scripts/dil-kasa-e2e.ts`: İngilizce kişi kasa raporu ve sayım girer; Kasa ve Sayım'ın ekranlarında Türkçe sözcük ve yatay
+  taşma aranır.
 - `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı. İkisi de CI işi değildir; ekran çeviren her PR'da koşulur.
 
@@ -140,5 +154,6 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Kullanıcılar | Yalnız dil alanı eklendi; sayfa Türkçe |
 | Yardım | Mağazanınki iki dilde (kişinin ya da şubenin dilinde); kafeninki Türkçe |
 | Zildeki satırlar, e-posta, bildirim ve asistan | Türkçe |
-| Kasa raporu, Sayım | Türkçe; sıradaki dalga |
+| Kasa raporu (form, ay, Teslim defteri, AsilPOS ve eski kasa günleri, kapalı günler, istekler) | İki dilde; e-posta, WhatsApp metni ve kayıttaki notlar Türkçe |
+| Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok, Geçmiş dönem | İki dilde; işlem geçmişi ve indirilen dosya Türkçe |
 | Öteki ekranlar | Türkçe |

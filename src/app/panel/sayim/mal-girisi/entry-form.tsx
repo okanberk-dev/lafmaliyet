@@ -153,7 +153,7 @@ export function StockEntryForm({
   useEffect(() => {
     try {
       if (draftBody) {
-        window.localStorage.setItem(draftKey, entryDraftJson({ ...(JSON.parse(draftBody) as Omit<EntryDraft, "at">), at: new Date().toISOString() }));
+        window.localStorage.setItem(draftKey, entryDraftJson({ ...(JSON.parse(draftBody) as Omit<EntryDraft, "at">), at: new Date().toISOString() }, dil));
         wroteDraft.current = true;
       } else if (wroteDraft.current) {
         window.localStorage.removeItem(draftKey);
@@ -162,7 +162,7 @@ export function StockEntryForm({
     } catch {
       // Gizli pencere ya da dolu depolama: taslaksız devam
     }
-  }, [draftBody, draftKey]);
+  }, [draftBody, draftKey, dil]);
   // Bugünden eski iş günlerinin taslakları (artık önerilmez) bir kez temizlenir
   useEffect(() => {
     try {
@@ -184,7 +184,7 @@ export function StockEntryForm({
   );
   const [draftGone, setDraftGone] = useState(false);
   if (draftBody && !draftGone) setDraftGone(true);
-  const draft = !dirty && !draftGone ? parseEntryDraft(storedDraft, { userId, branch: branchId, day: today }) : null;
+  const draft = !dirty && !draftGone ? parseEntryDraft(storedDraft, { userId, branch: branchId, day: today }, dil) : null;
   const back = draft ? restoreEntryDraft(draft, { ingredients: byId, invoices: invoices.map((i) => i.id), admin, today }, dil) : null;
   function forgetDraft() {
     try {
