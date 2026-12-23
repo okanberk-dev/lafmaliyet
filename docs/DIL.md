@@ -121,7 +121,7 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Stok sayımı | Stock count | Eldeki stok | Stock on hand |
 | Mal girişi | Goods in | Tahmini stok | Estimated stock |
 | Sürekli stok | Continuous stock | Dönemi mühürle | Lock the period |
-| Hammadde | Ingredient | Kritik eşik | Low-stock threshold |
+| Hammadde | Ingredient | Sayım düzeltmesi | Count correction |
 
 ## Testler
 
