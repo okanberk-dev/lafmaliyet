@@ -15,6 +15,7 @@
 import {
   BARKOD_BICIMI_ADI,
   barkodBicimi,
+  KategoriYazimi,
   niteliklerHatasi,
   nitelikAnahtari,
   semaHatasi,
@@ -334,6 +335,15 @@ export function planKur(g: PlanGirdisi): Plan {
     for (const d of grup) if (!d.hatalar.some((x) => x.kod === "dosyada_cift")) hataEkle(d, "ayni_urun", { param: { satirlar } });
   }
 
+  // Kategori mağazadaki yazımıyla yazılır; dosyanın açtığı yeni kategorinin yazımını ilk satırı belirler
+  const yazim = new KategoriYazimi(katalog.map((u) => ({ yol: u.kategoriYolu })), sube.country);
+  const kategori = (yol: unknown): unknown => {
+    if (typeof yol !== "string") return yol;
+    const kayitli = yazim.uydur(yol);
+    yazim.ekle(kayitli);
+    return kayitli;
+  };
+
   // 5–10. Sonraki hal, yeni ürün, değişiklik, son kapı, uyarılar
   for (const d of durumlar) {
     if (!d.belirli) continue;
@@ -348,7 +358,7 @@ export function planKur(g: PlanGirdisi): Plan {
     const s = sonra as unknown as Record<string, unknown>;
     for (const k of DUZ_ALANLAR) {
       if (k === "alisMaliyeti" && !maliyet) continue;
-      if (k in a) s[k] = a[k];
+      if (k in a) s[k] = k === "kategoriYolu" ? kategori(a[k]) : a[k];
     }
     if (d.s.nitelikler.length) {
       const n = nitelikBirlestir(P.nitelikler, d.s.nitelikler);
@@ -414,10 +424,10 @@ export function planKur(g: PlanGirdisi): Plan {
     };
     for (const k of [...ANAHTARLAR, ...DUZ_ALANLAR]) {
       if (k === "alisMaliyeti" && !maliyet) continue;
-      if (k in a) girdi[k] = a[k];
+      if (k in a) girdi[k] = k === "kategoriYolu" ? kategori(a[k]) : a[k];
     }
     // Tedarikçi dökümünün önerdiği kategori yalnız yeni üründe ve dosyada kategori sütunu yoksa
-    if (!("kategoriYolu" in a) && d.s.yeniKategori !== undefined) girdi.kategoriYolu = d.s.yeniKategori;
+    if (!("kategoriYolu" in a) && d.s.yeniKategori !== undefined) girdi.kategoriYolu = kategori(d.s.yeniKategori);
     const r = urunOlusturmaSemasi.safeParse(girdi);
     if (!r.success) {
       hataEkle(d, "sema", { metin: semaHatasi(r.error) });

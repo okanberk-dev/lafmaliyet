@@ -126,6 +126,10 @@ export interface UrunMetinleri {
   fiyat: string;
   listeFiyati: string;
   listeIpucu: string;
+  /** Fiyatı 0 olan ürün kasa menüsüne girmez (kasa-menu.ts › fiyat_sifir) */
+  fiyatSifir: string;
+  /** Ürün ya da fiyat kaydedilince: kasaya ne zaman gider */
+  kasayaSuresi: string;
   alisMaliyeti: string;
   maliyetIpucu: string;
   satista: string;
@@ -362,6 +366,8 @@ const TR: UrunMetinleri = {
   fiyat: "Fiyat",
   listeFiyati: "Liste fiyatı",
   listeIpucu: "İndirimdeyse indirimsiz fiyat; boşsa indirim yok",
+  fiyatSifir: "Fiyatı 0 olan ürün kasaya gitmez, satılamaz",
+  kasayaSuresi: "Kasaya en çok 10 dakikada gider; kasada İşlemler › Ürünleri yenile hemen getirir",
   alisMaliyeti: "Alış maliyeti",
   maliyetIpucu: "Yalnız yönetici görür",
   satista: "Satışta",
@@ -588,6 +594,8 @@ const EN: UrunMetinleri = {
   fiyat: "Price",
   listeFiyati: "List price",
   listeIpucu: "The price before the discount; empty means no discount",
+  fiyatSifir: "A product priced 0 is not sent to the till and cannot be sold",
+  kasayaSuresi: "Reaches the till within 10 minutes; Actions › Refresh products on the till fetches it at once",
   alisMaliyeti: "Purchase cost",
   maliyetIpucu: "Only administrators see this",
   satista: "Active",

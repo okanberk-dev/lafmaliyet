@@ -163,6 +163,15 @@ export function cihazEtiketi(c: Pick<SayimCihazi, "cihaz" | "cihazAdi">, kasaAdi
   return `${c.cihazAdi || telefonAdi} · ${c.cihaz.slice(-4).toUpperCase()}`;
 }
 
+/** Kasa açıkken belge en geç 10 dakikada çekilir; bu kadar beklemiş belgede kasa kapalı ya da çevrimdışı olabilir */
+export const KASA_GECIKME_MS = 30 * 60_000;
+/** Kasaya giden ya da kasada hesaplanan belge ne zamandır bekliyor: süre notu, gecikmişse nedeni de */
+export function kasaBeklemesi(an: string | null | undefined, simdi: number = Date.now()): "olagan" | "gecikti" | null {
+  const t = an ? Date.parse(an) : Number.NaN;
+  if (Number.isNaN(t)) return null;
+  return simdi - t > KASA_GECIKME_MS ? "gecikti" : "olagan";
+}
+
 /** Pencerelerde adıyla yazılan bilinmeyen kod en çok bu kadar; kalanı sayısıyla */
 export const BILINMEYEN_KOD_EN_COK = 5;
 /** Belgenin katalogda karşılığı olmayan kodları: ilk birkaçı ve hepsinin sayısı */

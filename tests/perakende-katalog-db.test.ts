@@ -417,6 +417,20 @@ describe("perakende kataloğu, veritabanında", { skip: !SERVER_URL && "PERAKEND
     assert.equal((await k.barkodlaBul(kisi.ana, "nairobi", "\u200b8680000000013\u00ad"))?.id, urun.nevresimBej);
   });
 
+  test("kategori tek yazımla: yeni ürün ve düzenleme mağazadaki yazımı alır; başka mağazanınki karışmaz; tek ürünün yazımı düzeltilir", async () => {
+    await db.insert(s.branches).values({ id: "kitale", name: "Kitale", sortOrder: 41, ...MAGAZA });
+    const yeni = async (ad: string, kategoriYolu: string | null) => (await k.urunOlustur(kisi.ana, "kitale", { ad, fiyat: 100_00, kategoriYolu }, db)).urun;
+    const ilk = await yeni("Sheet", "Dining > Table Linen");
+    const iki = await yeni("Runner", "dining > TABLE LINEN > Runners");
+    assert.equal(iki.kategoriYolu, "Dining > Table Linen > Runners");
+    const uc = await yeni("Napkin", null);
+    const d = await k.urunGuncelle(kisi.ana, "kitale", uc.id, { kategoriYolu: "DINING" }, db);
+    assert.equal(d.urun.kategoriYolu, "Dining");
+    const tek = await yeni("Lamp", "lighting");
+    assert.equal((await k.urunGuncelle(kisi.ana, "kitale", tek.id, { kategoriYolu: "Lighting" }, db)).urun.kategoriYolu, "Lighting", "kendi yazımı sayılmaz");
+    assert.equal((await k.urunGuncelle(kisi.ana, "kitale", ilk.id, { kategoriYolu: "Dining > table linen" }, db)).urun.kategoriYolu, "Dining > Table Linen");
+  });
+
   test("bozuk girdi ham veritabanı hatasına düşmez: NUL, sonsuz sayfa, geçersiz kimlik", async () => {
     await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Tow\u0000el", fiyat: 100_00 }), "Ürün adında yazdırılamayan karakter var");
     await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Towel", sku: "MC\u0000X", fiyat: 100_00 }), /^Stok kodunda \(SKU\) görünmeyen/);

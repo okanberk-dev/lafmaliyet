@@ -272,6 +272,58 @@ export function kategoriOnekiTutar(yol: string | null | undefined, onek: string)
   return yol === onek || yol.startsWith(`${onek}${KATEGORI_AYRACI}`);
 }
 
+/**
+ * Mağazanın kategorilerinin yazımı: aynı kategori iki yazımla açılmasın ("Bedroom" ve "bedroom" kasada iki ayrı grup olurdu).
+ * Yazılan yol seviye seviye mevcut yollarla karşılaştırılır; boşluk ve büyük-küçük harf ayırmaz (Türkiye'deki mağazada Türkçe
+ * harf kuralıyla), var olan seviyenin yazımı alınır. Aynı seviye eskiden iki yazımla kayıtlıysa yazılanla birebir aynı olan, o
+ * da yoksa ürünü çok olan alınır; kayıtlı çift kategoriler birleştirilmez
+ */
+export class KategoriYazimi {
+  readonly #kok: KategoriYazimDugumu = { n: 0, alt: new Map() };
+  readonly #yerel: string;
+
+  constructor(yollar: readonly { yol: string | null; n?: number }[], country: string | null | undefined) {
+    this.#yerel = ulkeOf(country).yerel;
+    for (const x of yollar) this.ekle(x.yol, x.n);
+  }
+
+  ekle(yol: string | null, n = 1): void {
+    let d = this.#kok;
+    for (const ad of kategoriYoluCoz(yol)) {
+      const anahtar = this.#anahtar(ad);
+      const yazimlar = d.alt.get(anahtar) ?? new Map<string, KategoriYazimDugumu>();
+      d.alt.set(anahtar, yazimlar);
+      const alt = yazimlar.get(ad) ?? { n: 0, alt: new Map() };
+      alt.n += n;
+      yazimlar.set(ad, alt);
+      d = alt;
+    }
+  }
+
+  /** Yolun saklanacak yazımı; mağazada karşılığı olmayan seviye yazıldığı gibi */
+  uydur(yol: string | null): string | null {
+    let d: KategoriYazimDugumu | undefined = this.#kok;
+    const seviyeler = kategoriYoluCoz(yol).map((ad) => {
+      const yazimlar: Map<string, KategoriYazimDugumu> | undefined = d?.alt.get(this.#anahtar(ad));
+      const kayitli = !yazimlar || yazimlar.has(ad) ? ad : [...yazimlar].sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1))[0][0];
+      d = yazimlar?.get(kayitli);
+      return kayitli;
+    });
+    return kategoriYoluYaz(seviyeler);
+  }
+
+  #anahtar(ad: string): string {
+    return ad.normalize("NFC").toLocaleLowerCase(this.#yerel);
+  }
+}
+
+interface KategoriYazimDugumu {
+  /** Bu yazımdaki ürün sayısı (altıyla) */
+  n: number;
+  /** Harf ayırmayan ad → yazımlar */
+  alt: Map<string, Map<string, KategoriYazimDugumu>>;
+}
+
 /** LIKE kalıbında özel karakterlerin kaçışı (\ % _); kalıp `escape '\'` ile kullanılır */
 export function likeKacis(s: string): string {
   return s.replace(/[\\%_]/g, (c) => `\\${c}`);

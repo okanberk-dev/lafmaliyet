@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { AcilisUyarisi } from "@/components/magaza/acilis-uyarisi";
 import { FarkListesi } from "@/components/magaza/fark-listesi";
+import { KasaSuresi } from "@/components/magaza/kasa-suresi";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
 import { SayimEylemleri } from "@/components/magaza/sayim-eylemleri";
@@ -189,6 +190,7 @@ function SayimDurumKarti({ sonra, dil, yerel, yol }: { sonra: SayimSonrasi; dil:
       {neden ? <p className="text-sm text-ink">{om.nedenSatiri(neden)}</p> : null}
       {d === "kasada" || d === "incelemede" ? <p className="text-sm text-ink-mute">{om.sayimBitti}</p> : null}
       {bekleme ? <Uyari ton="warn">{bekleme}</Uyari> : null}
+      {!bekleme && (y?.kasa ?? "destekliyor") === "destekliyor" && (d === "onaylandi" || (y && d === "kasada")) ? <KasaSuresi an={an} dil={dil} /> : null}
       {y && y.kasa !== "destekliyor" && (d === "kasada" || d === "onaylandi") ? <Uyari ton="warn">{om.kasaStok[y.kasa]}</Uyari> : null}
       {y?.egitim && d !== "uygulandi" ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
       {d === "uygulandi" ? <p className="text-sm text-ink-mute">{om.geriCekilemez}</p> : null}

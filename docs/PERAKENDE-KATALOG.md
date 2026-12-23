@@ -36,7 +36,7 @@ Göç `drizzle/0129_perakende_katalogu.sql` (yalnız ekleme: yeni tablo, dizinle
 | stok kodu (SKU) | `sku` | hayır | Baş ve son boşluk atılır, iç boşluk teke iner, büyük harf (kasanın `urunKoduYaz`'ı); en çok 40; **şubede tekil** |
 | grup kodu | `grup_kodu` | hayır | Aynı ürünün çeşitlerini bağlar (Beige ve Grey nevresim aynı grup); SKU gibi yazılır |
 | nitelikler | `nitelikler` | boş dizi | `[{ name: "Colour", value: "Beige" }, { name: "Size", value: "200x220" }]`; en çok 8 çift, ad 30, değer 60; ad tekil (büyük-küçük harf ve Türkçe İ/ı ayrımı yok) |
-| kategori yolu | `kategori_yolu` | hayır | `"Bedroom > Bed Linen > Duvet Covers"`; en çok 6 seviye, seviye 80 karakter; dizi de verilebilir |
+| kategori yolu | `kategori_yolu` | hayır | `"Bedroom > Bed Linen > Duvet Covers"`; en çok 6 seviye, seviye 80 karakter; dizi de verilebilir; mağazada büyük-küçük harfi başka yazılmış aynı seviye varsa onun yazımıyla saklanır (aşağıda) |
 | satış birimi | `satis_birimi` | `adet` | `adet`, `cift`, `takim`, `paket`, `metre`, `kg` (kasayla aynı kodlar; kod kalıcıdır, yeni birim sona eklenir) |
 | satış fiyatı | `fiyat` | evet | KDV dahil, alt birimde, ≥ 0 |
 | liste fiyatı | `liste_fiyati` | hayır | Üstü çizili fiyat: satış fiyatından küçük olamaz (eşit ya da boşsa indirim yok) |
@@ -58,7 +58,12 @@ karakterler, braille boşluğu, birleştirici işaret, eşi olmayan vekil karakt
 rakam ("８６８…", Kiril "О") reddedilir ("Barkodda görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden
 yazın"). Barkod ayrıca yalnız yazdırılabilir ASCII alır (Code 128 ve EAN başka karakter taşımaz; Türkçe harf stok kodunda
 serbest). Kopyalanan veride olur ve aynı görünen iki barkodu ayrı sayardı. Saklanan hâl kasanınkiyle aynı kalır (kasa bu
-değerleri hiç almaz); kasanın normalleştirmesi değişmedi. Ad, nitelik ve kategoride yalnız denetim karakteri ve eşi olmayan
+değerleri hiç almaz); kasanın normalleştirmesi değişmedi.
+**Kategorinin tek yazımı** (`KategoriYazimi`): yeni ürün, düzenleme ve içe aktarma yazılan yolu seviye seviye mağazanın yollarıyla
+karşılaştırır (boşluk ve büyük-küçük harf ayırmaz; Türkiye'deki mağazada Türkçe harf kuralıyla) ve var olan yazımı saklar:
+"bedroom > towels" kasada ikinci bir "Bedroom" grubu açmaz. Eski çift kategoriler birleştirilmez; iki yazım varsa birebir aynı
+olan, yoksa ürünü çok olan alınır. Tek ürünü olan kategorinin yazımı o ürünün formundan düzeltilebilir.
+ Ad, nitelik ve kategoride yalnız denetim karakteri ve eşi olmayan
 vekil karakter reddedilir (emoji serbest). Arama ve barkodla bulma metni
 görünmeyen karakterlerden ayıklanır; sayfa numarası ve ürün kimliği sınır dışıysa (sonsuz, kesirli, çok büyük) ham veritabanı
 hatası yerine varsayılan sayfa ya da "Ürün bu şubenin kataloğunda yok" döner; denetim karakterli şube kimliği "Şube

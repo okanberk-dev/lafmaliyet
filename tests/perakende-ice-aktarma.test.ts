@@ -2378,3 +2378,19 @@ test("kitap: dosya adları şubenin adından ve dilinden, tarih şubenin saat di
   assert.equal(aktarmaDosyaAdi("Madame Coco", "en", 42, "hatalar"), "Madame-Coco-import-42-errors.xlsx");
   assert.equal(aktarmaDosyaAdi("Madame Coco", "tr", 42, "rapor"), "Madame-Coco-ice-aktarma-42-rapor.xlsx");
 });
+
+test("plan: kategori mağazadaki yazımıyla yazılır; dosyadaki iki yazımdan ilki alınır; yalnız harfi başka kategori değişiklik değildir", () => {
+  const katalog = [urun({ id: 1, ad: "Sheet", barkod: ean("590000000001"), kategoriYolu: "Bedroom > Bed Linen" })];
+  const satirlar = oku(
+    ["Name", "Barcode", "Category", "Price"],
+    [
+      ["Sheet", ean("590000000001"), "bedroom > bed linen", String(katalog[0].fiyat / 100)],
+      ["Pillow", ean("590000000002"), "BEDROOM > Pillows", "500"],
+      ["Mug", ean("590000000003"), "Kitchen", "500"],
+      ["Jug", ean("590000000004"), "KITCHEN", "500"],
+    ],
+  );
+  const p = planKur({ satirlar, katalog, geriArsivlenen: new Set(), sube: KE, maliyet: false });
+  assert.deepEqual(p.islemler.filter((x) => x.tur === "ekle").map((x) => x.sonra.kategoriYolu), ["Bedroom > Pillows", "Kitchen", "Kitchen"]);
+  assert.ok(p.islemler.every((x) => !("kategoriYolu" in ("once" in x ? x.once : {}))));
+});

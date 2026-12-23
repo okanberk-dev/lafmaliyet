@@ -20,6 +20,7 @@ import {
   kategoriYoluCoz,
   kategoriYoluHatasi,
   kategoriYoluYaz,
+  KategoriYazimi,
   kraAlanHatasi,
   likeKacis,
   semaHatasi,
@@ -562,6 +563,18 @@ async function kuralHatasi(db: Exec, u: UrunKuralGirdisi, sube: KatalogSubesi): 
   return urunKuraliHatasi(u, { ...sube, vergiVarsayilani: await kdvVarsayilaniOku(db, sube.id) });
 }
 
+/** Yazılan kategori yolunun mağazada kayıtlı yazımı (`KategoriYazimi`); düzenlenen ürünün kendi yazımı (`haric`) sayılmaz */
+async function kategoriYaziminaUy(db: Exec, sube: KatalogSubesi, yol: string | null, haric: number | null): Promise<string | null> {
+  if (yol === null) return null;
+  const t = s.perakendeUrunler;
+  const rows = await db
+    .select({ yol: t.kategoriYolu, n: count() })
+    .from(t)
+    .where(and(eq(t.branchId, sube.id), isNotNull(t.kategoriYolu), ...(haric === null ? [] : [ne(t.id, haric)])))
+    .groupBy(t.kategoriYolu);
+  return new KategoriYazimi(rows, sube.country).uydur(yol);
+}
+
 /** Yeni ürün: ad ve fiyat zorunlu; tek işlemde satır ve işlem geçmişi */
 export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: UrunOlusturmaGirdisi, db: DB = getDb()): Promise<YazimSonucu> {
   const sube = await kapi(db, kisi, subeId, true);
@@ -604,6 +617,7 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
       // Bekleyen barkod: açık stok belgeleri üründen önce kilitlenir (kilit sırası acikBelgeleriKilitle'de)
       const belgeler = yeni.barkod ? await acikBelgeleriKilitle(tx, sube.id) : [];
       const cakisma = await tekillikHatasi(tx, sube.id, yeni, null);
+      yeni.kategoriYolu = await kategoriYaziminaUy(tx, sube, yeni.kategoriYolu, null);
       if (cakisma) throw new UserError(cakisma);
       const [r] = await tx.insert(s.perakendeUrunler).values(yeni).returning();
       const ek = [`fiyat ${tutarMetni(r.fiyat, sube.currency)}`, ...(r.listeFiyati != null ? [`liste fiyatı ${tutarMetni(r.listeFiyati, sube.currency)}`] : [])];
@@ -707,6 +721,8 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
       if (revDegisti(eski.rev, secenek.beklenenRev)) throw new UserError(URUN_DEGISTI);
       if (d.azEsigi !== undefined && secenek.beklenenAzEsigi !== undefined && eski.azEsigi !== secenek.beklenenAzEsigi) throw new UserError(URUN_DEGISTI);
       if (eski.arsivlendiAt) throw new UserError(magazaHata.tr.katalog.arsivde);
+      // Kategori değişiyorsa mağazadaki yazımıyla yazılır
+      if (d.kategoriYolu != null && d.kategoriYolu !== eski.kategoriYolu) d.kategoriYolu = await kategoriYaziminaUy(tx, sube, d.kategoriYolu, eski.id);
       const degisen: Partial<Satir> = {};
       for (const [k, v] of Object.entries(d) as [keyof typeof d, unknown][]) {
         if (v === undefined) continue;

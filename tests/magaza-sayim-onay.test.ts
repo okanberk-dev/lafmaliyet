@@ -679,3 +679,17 @@ test("sayılanların hepsi kasada yoksa onay kapalı; bir kısmı yoksa açık; 
   assert.ok(tr.includes(`“${onayMetinleri("tr").saymayaDevam}”`), "düğmenin adı ekrandaki gibi");
   assert.equal(magazaIngilizcesi(tr), magazaHata.en.belge.onay.hicbiriKasadaYok);
 });
+
+test("kasa ne kadar sürer: yarım saate kadar olağan, sonra kasa kapalı olabilir; iki dilde", async () => {
+  const { KasaSuresi } = await import("../src/components/magaza/kasa-suresi");
+  const { kasaBeklemesi } = await import("../src/lib/perakende/sayim-onay");
+  const an = "2026-12-01T09:00:00.000Z";
+  const t = Date.parse(an);
+  assert.deepEqual([kasaBeklemesi(an, t + 5 * 60_000), kasaBeklemesi(an, t + 30 * 60_000), kasaBeklemesi(an, t + 31 * 60_000), kasaBeklemesi(null, t), kasaBeklemesi("x", t)], ["olagan", "olagan", "gecikti", null, null]);
+  const ciz = (dil: "tr" | "en", dk: number) => renderToStaticMarkup(createElement(KasaSuresi, { an, dil, simdi: t + dk * 60_000 }));
+  assert.match(ciz("tr", 5), /Kasa açıksa birkaç dakika sürer; en çok 10 dakika/);
+  assert.doesNotMatch(ciz("tr", 5), /çevrimdışı/);
+  assert.match(ciz("tr", 45), /Kasa bilgisayarı kapalı ya da çevrimdışı olabilir/);
+  assert.match(ciz("en", 45), /Takes a few minutes while the till is on, 10 at most.*The till may be off or offline/);
+  for (const dosya of ["src/app/panel/magaza/sayim/[id]/page.tsx", "src/app/panel/magaza/_fis/belge.tsx"]) assert.match(readFileSync(join(import.meta.dirname, "..", dosya), "utf8"), /<KasaSuresi an=\{an\} dil=\{dil\} \/>/);
+});

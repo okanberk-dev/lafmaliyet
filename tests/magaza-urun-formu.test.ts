@@ -73,3 +73,39 @@ test("Kaydedildi notu yenilemeyle baştan kurulan formda da görünür; alan de�
     ortam.kaldir();
   }
 });
+
+test("fiyatı 0 olan ürün: alanın altında uyarı, kayıt açık; kayıttan sonra kasaya ne zaman gideceği", async () => {
+  const { DuzenlenenUrunFormu } = await import("../src/components/magaza/urun-formu");
+  const ortam = sahteOrtam();
+  try {
+    for (const [dil, sifir, sure] of [
+      ["en", "A product priced 0 is not sent to the till and cannot be sold", "Reaches the till within 10 minutes; Actions › Refresh products on the till fetches it at once"],
+      ["tr", "Fiyatı 0 olan ürün kasaya gitmez, satılamaz", "Kasaya en çok 10 dakikada gider; kasada İşlemler › Ürünleri yenile hemen getirir"],
+    ] as const) {
+      const sabit = { subeId: "nairobi", dil, currency: "KES", kesir: 0, maliyet: false, kategoriOnerileri: [], vergi: kdvGorunumu("KE", dil, null), azVarsayilan: 5, okuyucu: false };
+      const ac = (fiyat: number) => {
+        const sayfa = sahne(DuzenlenenUrunFormu, { ...sabit, urun: urun({ fiyat }) });
+        const formOgesi = () => sayfa.tek((e) => turAdi(e) === "UrunFormu", "form");
+        const form = sahne(formOgesi().type as (p: object) => ReactNode, formOgesi().props);
+        const ipucu = () => {
+          const [alan] = form.bul((e) => e.props.htmlFor !== undefined && String(e.props.label ?? "").includes("(KES)"));
+          return JSON.stringify(alan.props.hint ?? null);
+        };
+        return { form, formOgesi, ipucu };
+      };
+      assert.ok(ac(0).ipucu().includes(sifir), dil);
+      assert.equal(ac(1500).ipucu(), "null", "fiyatı olan üründe uyarı yok");
+      for (const [fiyat, beklenen] of [[1500, [sure]], [0, []]] as const) {
+        const { form, formOgesi } = ac(fiyat);
+        const not = () => form.bul((e) => e.props["data-kasaya-suresi"] !== undefined).map((e) => yazi(e));
+        assert.deepEqual(not(), []);
+        (form.tek((e) => e.type === "form").props.onSubmit as (e: unknown) => void)({ preventDefault() {} });
+        await form.bekle();
+        form.ciz(formOgesi().props);
+        assert.deepEqual(not(), beklenen, `${dil}: ${fiyat}`);
+      }
+    }
+  } finally {
+    ortam.kaldir();
+  }
+});
