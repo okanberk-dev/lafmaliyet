@@ -28,9 +28,11 @@
 
 import { ALL_BRANCHES, type BranchScope, kapsamIcerir, tumuMu } from "./branches";
 import type { Role } from "./constants";
+import type { Dil } from "./dil";
 import { zMetin } from "./dil/hata";
 import { accusativeTR } from "./format";
 import { giderHata } from "./giderler-hata-metin";
+import { iscilikMetin } from "./iscilik-metin";
 import { can, canOpen } from "./roles";
 
 export const VIEW_MODES = ["sube", "firma"] as const;
@@ -264,12 +266,13 @@ export function compareBranchesIn<T extends { id: string }>(branches: readonly T
  * Şubeleri yan yana raporunun boş hâli: online kanal seçiliyken (kanalın kasası yok; "Yalnız seçili şube" kipinde rapor
  * boş kalır) kanalın metni, öteki hâlde "Açık şube yok"
  */
-export function compareEmptyText(scope: BranchScope, known: readonly { id: string; name: string; kind: string }[]): { title: string; description: string } {
+export function compareEmptyText(scope: BranchScope, known: readonly { id: string; name: string; kind: string }[], dil: Dil = "tr"): { title: string; description: string } {
+  const m = iscilikMetin(dil);
   const b = tumuMu(scope) ? null : known.find((x) => x.id === scope);
   if (b && b.kind !== "fiziksel") {
-    return { title: `${b.name} seçili: kanalın kasası yok`, description: "Rapor fiziksel şubelerin kasasıyla kurulur. Soldan bir şube seçin ya da şubeleri yan yana gösterin." };
+    return { title: m.kanalSecili(b.name), description: m.kanalAciklama };
   }
-  return { title: "Açık şube yok", description: "Ayarlar › Şubeler'de açık bir fiziksel şube olmalı." };
+  return { title: m.acikSubeYok, description: m.acikSubeAciklama };
 }
 
 /**

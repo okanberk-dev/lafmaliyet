@@ -22,6 +22,9 @@ export const CEVRILEN = [
   "src/app/panel/kontrol",
   "src/app/panel/layout.tsx",
   "src/app/panel/personel",
+  "src/app/panel/raporlar/compare-empty.ts",
+  "src/app/panel/raporlar/header.tsx",
+  "src/app/panel/raporlar/iscilik",
   "src/app/panel/system-banner.tsx",
   "src/app/panel/vardiya",
   "src/app/yonetim/(konsol)/kabuk.tsx",
@@ -81,4 +84,5 @@ export const CEVRILEN = [
   "src/lib/karaoke/occupancy-text.ts",
   "src/lib/karaoke/overlap.ts",
   "src/lib/karaoke/sync-text.ts",
+  "src/lib/iscilik.ts",
 ];

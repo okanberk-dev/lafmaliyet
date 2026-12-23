@@ -21,10 +21,13 @@ import { vardiyaMetin } from "../src/app/panel/vardiya/vardiya-metin";
 import { pendingRulesNotice } from "../src/lib/bordro/rules";
 import { partTimeUnlinkedText } from "../src/lib/calc/engine/model-tanimlari";
 import * as k from "../src/lib/checklists";
+import { compareEmptyText } from "../src/lib/branch-view";
 import { listBlock } from "../src/lib/checklist-month";
 import { listeAyMetin } from "../src/lib/checklist-month-metin";
 import { cozHata } from "../src/lib/dil/hata";
 import { giderHata } from "../src/lib/giderler-hata-metin";
+import * as isc from "../src/lib/iscilik";
+import { iscilikMetin } from "../src/lib/iscilik-metin";
 import { deskWhen, deskWhenProblem } from "../src/lib/karaoke/desk";
 import { karaokeOrtakMetin } from "../src/lib/karaoke/karaoke-ortak-metin";
 import { longDayText, minutesText, monthsRange, percentText, weekdayRange, weekdayShort } from "../src/lib/karaoke/occupancy-text";
@@ -200,10 +203,21 @@ test("karaoke: çakışma sorusu, doluluk yazımları, zil ve saklanan eşitleme
   assert.equal(karaokeErrorText("Site yanıt vermedi (HTTP 500)", "tr"), "Site yanıt vermedi (HTTP 500)");
 });
 
+test("işçilik / ciro: gün ve hafta yazımı, yöntem ve boş hâl kişinin dilinde", () => {
+  assert.deepEqual([isc.dayLabel("2026-11-26", "en"), isc.weekLabel("2026-11-02", "2026-11-08", "en"), isc.weekLabel("2026-10-26", "2026-11-01", "en")], ["26 Nov Thu", "2–8 Nov", "26 Oct – 1 Nov"]);
+  assert.equal(isc.LABOR_METHOD, "Tam zamanlının aylık işveren maliyeti ayın günlerine eşit bölünür, part-time'ın günlük ücreti Vardiya'da çalıştığı güne yazılır (Gelir-gider'in personel kuralı); ciro KDV hariç.");
+  assert.match(cozHata(isc.LABOR_METHOD, "en"), /^A full-timer’s monthly employer cost is split evenly .* revenue excl\. VAT\.$/);
+  const bos = (dil?: "en") => compareEmptyText("online", [{ id: "online", name: "Örnek kanal", kind: "online" }], dil);
+  assert.deepEqual(bos(), { title: "Örnek kanal seçili: kanalın kasası yok", description: "Rapor fiziksel şubelerin kasasıyla kurulur. Soldan bir şube seçin ya da şubeleri yan yana gösterin." });
+  assert.equal(bos("en").title, "Örnek kanal is selected: the channel has no till");
+  assert.equal(iscilikMetin("tr").kisininUcretiHesabaGirmedi(2), "2 kişinin ücreti hesaba girmedi");
+  assert.equal(iscilikMetin("en").kisininUcretiHesabaGirmedi(1), "The pay of 1 person isn’t included");
+});
+
 test("cümle parçası olan metnin başındaki ve sonundaki boşluk iki dilde de durur", async () => {
   const bosluk = (x: string) => `${/^\s/.test(x)}-${/\s$/.test(x)}`;
   const farkli: string[] = [];
-  for (const katalog of [belgeMetin, gecmisMetin, giderHata, dolulukMetin, harcamaMetin, karaokeMetin, karaokeOrtakMetin, kontrolMetin, listeAyMetin, personelMetin, vardiyaMetin] as unknown as Record<"tr" | "en", Record<string, unknown>>[])
+  for (const katalog of [belgeMetin, gecmisMetin, giderHata, dolulukMetin, harcamaMetin, iscilikMetin, karaokeMetin, karaokeOrtakMetin, kontrolMetin, listeAyMetin, personelMetin, vardiyaMetin] as unknown as Record<"tr" | "en", Record<string, unknown>>[])
     for (const [k, tr] of Object.entries(katalog.tr)) {
       const yaz = (v: unknown) => (typeof v === "function" ? (v as (...a: unknown[]) => unknown)("X", "Y", "Z", "T", "U") : v);
       const [a, b] = [yaz(tr), yaz(katalog.en[k])];
