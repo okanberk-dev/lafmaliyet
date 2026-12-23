@@ -11,8 +11,8 @@ import { loadSwitchDays } from "@/server/pos/tills";
 
 /**
  * Ayarlar'ın kapalı olduğu (para birimi Türk lirası olmayan) şubede geçiş günü girilmemişse yolu: gün yalnız Yönetim
- * konsolunda girilir. Asıl yöneticiye şubenin konsol sayfasının düğmesi, öbür yöneticiye kimden isteyeceği. Şubenin
- * Satışlar'ındaki "Geçiş gününü gir" buraya gelir (docs/ASILPOS.md › Geçiş günü)
+ * konsolunda girilir. Asıl yöneticiye şubenin konsol sayfasının düğmesi, öbür yöneticiye kimden isteyeceği
+ * (docs/ASILPOS.md › Geçiş günü)
  */
 export async function GecisGunuYolu() {
   const me = await requireAdmin("sube");

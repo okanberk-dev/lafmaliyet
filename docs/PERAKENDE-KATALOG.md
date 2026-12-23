@@ -202,8 +202,9 @@ deposu `shared/urun-alanlari.ts`, KP-13; vergi kodu KP-6) aynı anlamda ve aynı
 | `az_esigi` | `azEsigi` (ürününki; boşsa mağazanın seçtiği eşik; ikisi de yoksa alan yok) | kasanın sonraki dilimi okur; bilmeyen kasa yok sayar |
 
 Kataloğa yazan her yol (ekle, düzenle, arşivle, arşivden al, toplu işlem, içe aktarmanın uygulanması ve geri alınması) ve
-mağazanın KDV seçimi aynı işlemde şubenin menü işaretini oynatır; yazım yoksa ya da yalnız az kalan eşiği yazıldıysa oynatmaz. Kasa değişikliği bağlantı sorusundan
-ve işaretin taşıyıcılarından öğrenir.
+mağazanın KDV seçimi aynı işlemde şubenin menü işaretini oynatır; yazım yoksa oynatmaz. Yalnız az kalan eşiği yazıldıysa ürünün
+`rev`'i ve `updated_at`'i artmaz ama işaret oynar: eşik kasaya kalemin `azEsigi` alanıyla gider. Kasa değişikliği bağlantı
+sorusundan ve işaretin taşıyıcılarından öğrenir.
 
 ### 7.1 Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026)
 

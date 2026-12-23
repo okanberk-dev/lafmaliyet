@@ -16,6 +16,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Terim } from "@/components/ui/terim";
+import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { turkiyeCihaziOf } from "@/lib/branch-settings/groups";
 import { bolumTipteAcik, kimlikZorunlu } from "@/lib/sube-tipi";
@@ -45,7 +46,7 @@ import { shortDayTR } from "@/lib/cash-requests";
 import type { KasaName, MonthKasa } from "@/lib/asilpos/kasa";
 import { kasaAdi, kasaHal } from "@/lib/asilpos/kasa-adi";
 import { odemeAlanlari, type OdemeAlanlari } from "@/lib/kasa-alanlari";
-import { GECIS_GUNU_METNI } from "@/lib/perakende/satislar-metin";
+import { GECIS_GUNU_METNI, magazaSatisMetinleri } from "@/lib/perakende/satislar-metin";
 import { beklenenGunler, importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "@/lib/kasa-gunden-gune";
 import { genitive } from "@/lib/recipe-change";
 import { cumulativeRejectedText, okcCumulativeToStore, okcHasFigures, okcMonth, type OkcPrev } from "@/lib/okc-z";
@@ -292,8 +293,8 @@ interface KasaView {
   /** Şubede Türkiye'nin cihazları beklenir mi (`turkiyeCihaziOf`): beklenmiyorsa formda yazarkasa ve fiş fotoğrafı yok. Verilmezse evet */
   turkiyeCihazi?: boolean;
   /**
-   * Ana para biriminde olmayan şubenin AsilPOS'a geçiş günü girilmemiş: gelen günler deneme sayılır, rapor beklenmez. Müdüre
-   * sayfanın başında tek satır, günden güne "Rapor girilmedi" günleri yok. Verilmezse hayır (Türk lirası kasaları)
+   * Ana para biriminde olmayan şubenin AsilPOS'a geçiş günü girilmemiş: gelen günler deneme sayılır, rapor beklenmez.
+   * Sayfanın başında tek satır, günden güne "Rapor girilmedi" günleri yok. Verilmezse hayır (Türk lirası kasaları)
    */
   gecisGunuYok?: boolean;
   /** Geç raporda teslim alanın adı elle yazılır mı: mağazanın ve yurt dışı şubesinin kasası (`kimlikZorunlu`). Verilmezse hayır */
@@ -976,8 +977,10 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const prevMonth = kasaPrevMonth(months, month, firstDayUnknown);
   return (
     <div className="space-y-4 lg:space-y-6">
-      {/* Geçiş gününü asıl yönetici girer (yönetim konsolu): müdüre nedeni ve kime soracağı */}
-      {view.gecisGunuYok && !owner ? <p className="text-sm text-ink-mute">{GECIS_GUNU_METNI(dil).istenir}</p> : null}
+      {/* Geçiş gününü yalnız asıl yönetici girer (yönetim konsolu): ona nereden, öbür herkese (sınırlı yönetici de) kimden isteyeceği */}
+      {view.gecisGunuYok ? (
+        <p className="text-sm text-ink-mute">{isAnaAdmin(user) ? `${magazaSatisMetinleri(dil).gecisYok}. ${GECIS_GUNU_METNI(dil).konsolda}` : GECIS_GUNU_METNI(dil).istenir}</p>
+      ) : null}
       {showForm ? (
         <>
           <ScopeNote view={view} />

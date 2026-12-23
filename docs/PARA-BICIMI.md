@@ -590,8 +590,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     kodu katalogdan (`src/server/perakende/satis-urunleri.ts`; fiyat ve maliyet okunmaz). Kimliksiz kalan (birleşik eski
     satır, hizmet, katalogda olmayan kimlik, elle yazılmış eski satır) "Bağsız satırlar"da; iki bölümün toplamı ayın toplamı.
     Okuma sorgusu ve veri kümesi değişmedi.
-  - **Elle satır yok:** geçiş günü boşken "kasa kurulup geçiş günü girilince dolar" boş durumu (Ayarlar › AsilPOS
-    bağlantısıyla); `saveLine` da mağazanın yeni elle satırını reddeder. Önceden yazılmış satır sayılır, silinebilir (silinen
+  - **Elle satır yok:** geçiş günü boşken "kasa kurulup geçiş günü girilince dolar" boş durumu (asıl yöneticiye
+    şubenin konsol sayfasının düğmesi, öbürüne kimden isteyeceği); `saveLine` da mağazanın yeni elle satırını reddeder. Önceden yazılmış satır sayılır, silinebilir (silinen
     yeniden yazılamaz). Geçiş günü boşken kart komisyonu ve ay bilgisi formu, kasa raporlarından (form elle de) değeri varsa
     yine çizilir; sıfır ciro ve adet sayacı çizilmez.
   - **Elle satırın notu** ayın durumuna göre (`elleSatirNotu`): geçiş günü yokken ve ondan önceki ayda "ayın cirosu yalnız bu
@@ -731,7 +731,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   eylemlerinde de azaldı ("Tümü" 45 → 18).
 - **Durağan kabukta değer yok:** derlemede sayfanın sözü bekler durumda kalır (ön üretimde çerez okunmaz). Değer her
   istekte çözülür. Sayfa türleri (kısmi ön üretim) taban dalla aynı.
-- **"Tümü" eksik şubeyi söyler:** Genel bakış, Kasa raporu ve Raporlar "Toplamda yok: Nairobi (KES)" yazar
+- **"Tümü" eksik şubeyi söyler:** Genel bakış, Kasa raporu ve Raporlar "Toplamda yok: Nairobi (Kenya şilini)" yazar
   ([SUBE.md](SUBE.md) › Tümü ve para birimi); tutar yazmaz, çevirmez.
 
 ## PN09: Sabah ve haftalık özet yabancı para birimli şubede (K-10b, 17 Aralık 2026)

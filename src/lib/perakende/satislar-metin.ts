@@ -11,7 +11,8 @@ import { katalog } from "../dil/katalog";
 import type { MagazaSatisDurumu } from "./satis-gruplari";
 
 /**
- * Geçiş günü girilmemiş yurt dışı şubesinde kime ne denir (Satışlar ve müdürün Kasa raporu): Ayarlar bu para biriminde kapalı,
+ * Geçiş günü girilmemiş yurt dışı şubesinde kime ne denir (Satışlar ve Kasa raporu): asıl yöneticiye `konsolda`, öbür
+ * herkese `istenir`: Ayarlar bu para biriminde kapalı,
  * gün yalnız Yönetim konsolunda girilir (docs/ASILPOS.md › Geçiş günü)
  */
 export const GECIS_GUNU_METNI = katalog("geçiş günü", {
@@ -57,7 +58,9 @@ export interface MagazaSatisMetinleri {
   bagsizSayisi: (n: number) => string;
   // Boş durumlar
   gecisYok: string;
+  /** Asıl yöneticiye (günü o girer) ve öbür yöneticiye */
   gecisYokAciklama: string;
+  gecisYokIstenir: string;
   gecisGir: string;
   once: string;
   onceAciklama: (gun: string) => string;
@@ -109,6 +112,7 @@ const TR: MagazaSatisMetinleri = {
   bagsizSayisi: (n) => `${n.toLocaleString("tr-TR")} satır`,
   gecisYok: "Kasa kurulup geçiş günü girilince dolar",
   gecisYokAciklama: `Satışlar AsilPOS'un gün sonlarından gelir, elle satır yazılmaz. Geçiş günü girilene kadar gelen günler deneme sayılır. ${GECIS_GUNU_METNI.tr.konsolda}`,
+  gecisYokIstenir: `Satışlar AsilPOS'un gün sonlarından gelir, elle satır yazılmaz. ${GECIS_GUNU_METNI.tr.istenir}`,
   gecisGir: "Geçiş gününü gir",
   once: "Bu ay geçiş gününden önce",
   onceAciklama: (gun) => `AsilPOS satışları ${gun} gününden itibaren sayılır.`,
@@ -160,6 +164,7 @@ const EN: MagazaSatisMetinleri = {
   bagsizSayisi: (n) => cogul(n, "line", "lines"),
   gecisYok: "Fills in once the till is set up and the switch-over day is entered",
   gecisYokAciklama: `Sales come from the end of day on the AsilPOS till; lines are not typed in. Days that arrive before the switch-over day is entered count as training. ${GECIS_GUNU_METNI.en.konsolda}`,
+  gecisYokIstenir: `Sales come from the end of day on the AsilPOS till; lines are not typed in. ${GECIS_GUNU_METNI.en.istenir}`,
   gecisGir: "Enter the switch-over day",
   once: "This month is before the switch-over day",
   onceAciklama: (gun) => `AsilPOS sales count from ${gun}.`,

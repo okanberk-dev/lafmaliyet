@@ -1042,8 +1042,9 @@ e-postasında yazarkasa satırı yoktur, vergi dökümünün başlığı "KDV"di
 ### Geçiş günü girilmemiş mağaza
 
 Ana para biriminde olmayan şubenin AsilPOS'a geçiş günü boşken gelen günler deneme sayılır ve rapor beklenmez: günden güne
-yalnız kaydı olan günleri listeler, "Rapor girilmedi" yazmaz. Müdür sayfanın başında tek satır okur: geçiş günü girilmedi,
-asıl yöneticiden isteyin (`GECIS_GUNU_METNI`). Türk lirası kasalarında satır da sorgu da yoktur.
+yalnız kaydı olan günleri listeler, "Rapor girilmedi" yazmaz. Sayfanın başında tek satır durur: müdüre ve öbür
+yöneticilere (şubeleriyle sınırlı olan da) geçiş günü girilmedi, asıl yöneticiden isteyin; asıl yöneticiye günün konsolda nereye
+girileceği (`GECIS_GUNU_METNI`). Türk lirası kasalarında satır da sorgu da yoktur.
 
 ### Kapalı günün metinleri
 

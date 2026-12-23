@@ -116,7 +116,7 @@ async function main() {
     await resim(konsol, "1-genel-durum");
     const yonetici = await ac(kafe.asil, MASAUSTU, MAGAZA);
     await git(yonetici.s, "/panel/satislar");
-    denetle(await yonetici.s.evaluate<boolean>("!!document.querySelector(\"main a[href='/panel/ayarlar#asilpos']\")"), "mağazanın Satışlar'ında geçiş gününün düğmesi");
+    denetle(await yonetici.s.evaluate<boolean>(`!!document.querySelector("main a[href*='/yonetim/'][href*='${MAGAZA}']")`), "mağazanın Satışlar'ında asıl yöneticiye geçiş gününün konsol düğmesi");
     await git(yonetici.s, "/panel/ayarlar");
     const dugme = await yonetici.s.evaluate<string[]>(`[...document.querySelectorAll("main a[href]")].map((e) => e.getAttribute("href")).filter((h) => h.includes("/yonetim/") && h.includes("${MAGAZA}"))`);
     denetle(dugme.length > 0, "Ayarlar bu şubede kapalı; üstünde konsola götüren düğme");

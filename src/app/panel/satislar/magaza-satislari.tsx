@@ -41,6 +41,7 @@ export async function MagazaSatislari({
   oranBiliniyor,
   ayBilgisi,
   ayBilgisiVar,
+  gecisUrl,
 }: {
   sube: { id: string; name: string; country?: string | null; currency?: string | null; locale?: string | null };
   aylar: string[];
@@ -54,6 +55,8 @@ export async function MagazaSatislari({
   ayBilgisi: ReactNode;
   /** Ayın elle ya da kasa raporlarından gelen bir değeri var */
   ayBilgisiVar: boolean;
+  /** Geçiş gününün girildiği yer (şubenin konsol sayfası); yalnız asıl yöneticide, öbüründe null: kimden isteyeceği yazar */
+  gecisUrl: string | null;
 }) {
   const dil = await magazaDili(sube);
   const m = magazaSatisMetinleri(dil);
@@ -73,12 +76,13 @@ export async function MagazaSatislari({
       <EmptyState
         icon={<CalendarClock />}
         title={m.gecisYok}
-        description={m.gecisYokAciklama}
+        description={gecisUrl ? m.gecisYokAciklama : m.gecisYokIstenir}
         action={
-          // Ayarlar bu para biriminde kapalı; kapalı ekranın üstünde yol yazar (ayarlar/gecis-gunu-yolu.tsx)
-          <ButtonLink href="/panel/ayarlar#asilpos" variant="secondary">
-            {m.gecisGir}
-          </ButtonLink>
+          gecisUrl ? (
+            <ButtonLink href={gecisUrl} variant="secondary">
+              {m.gecisGir}
+            </ButtonLink>
+          ) : undefined
         }
       />
     ) : durum === "once" ? (

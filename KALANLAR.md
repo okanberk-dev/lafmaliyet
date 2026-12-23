@@ -73,15 +73,14 @@ onaylanmaz, yurt dışı şubesinin kasa raporunda yazarkasa yok ve M-Pesa ayrı
 
 1. Kasa menü kalemindeki `azEsigi`'ni okuyup kendi az kalan listesinde kullanmalı (kasa reposunun dilimi).
 2. Kasanın müşterisi tek adımda değişim: bugün iade ve yeni satış iki ayrı kayıttır.
-3. Var olan testlerin sabitlediği üç yer bilerek bugünkü gibi bırakıldı (23 Aralık 2026):
+3. Var olan testlerin sabitlediği iki yer bilerek bugünkü gibi bırakıldı (23 Aralık 2026):
    - "Tümü"nün "Toplamda yok" satırı Kaçak raporu'nda yok (öbür raporlarda var).
    - Mağazanın Excel dosyasının içi mağazanın markasını taşır, indirilen dosyanın adı indiren hesabınkini.
-   - Geçiş günü girilmemiş mağazanın Satışlar'ı bütün yöneticilerde aynıdır: düğme Ayarlar'a iner; asıl yönetici konsolun
-     düğmesini, öbür yönetici kimden isteyeceğini kapalı Ayarlar'ın üstünde görür (Satışlar'dan doğrudan konsola gitmez).
 4. Bilinsin: az kalan eşiği kasaya gittiği için var olan üç testin beklentisi değişti (`tests/az-kalan-db.test.ts`,
    `tests/az-kalan.test.ts`, `tests/perakende-kasa-menu.test.ts`): eskiden yalnız eşik değişince menü işareti oynamazdı, şimdi
    oynar. Kafe menüsünün sabit dosyaları değişmedi. Toplu indirimin testi (`tests/magaza-urun-db.test.ts`) de
-   artık fiyatı artıracak indirimin atlandığını bekler.
+   artık fiyatı artıracak indirimin atlandığını bekler. Yurt dışı mağazasının Satışlar testi (`tests/yabanci-rapor-db.test.ts`)
+   Ayarlar bağlantısı yerine asıl yöneticide konsolun düğmesini, öbür yöneticide kimden isteyeceğini bekler.
 
 **Birleşti (23 Aralık): `dil-magaza` (#614, 0.143.0, göç yok).** Mağaza ekranları ve bütün retleri iki dilde; mağazaya ya da yurt dışı şubesine
 bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`docs/DIL.md` › Panelin adı). Kafelerde değişiklik
