@@ -73,7 +73,11 @@ async function main() {
   const parola = randomBytes(18).toString("base64url");
   const k = await hazirla(sql, parola);
   const gun = businessDate();
-  if (!(await sql`SELECT 1 FROM shifts LIMIT 1`).length) await seedSubeAyrimi(drizzle(sql, { schema: sema }) as unknown as DB, gun);
+  if (!(await sql`SELECT 1 FROM shifts LIMIT 1`).length) {
+    // Tohum kendi bağlantısıyla: drizzle bağlantının tarih yazımını değiştirir
+    const tohum = postgres(DB_URL, { max: 2, onnotice: () => {} });
+    await seedSubeAyrimi(drizzle(tohum, { schema: sema }) as unknown as DB, gun).finally(() => tohum.end());
+  }
   await sql`UPDATE users SET locale = 'en' WHERE id IN (${k.asil.id}, ${k.mudur.id}, ${k.personel.id})`;
 
   // Kişinin listesi (biri işaret, biri sayı), süren ve silinecek sayaç, bir saat sonraki rezervasyon
@@ -106,7 +110,7 @@ async function main() {
   const PARCA = new Set(adlar.filter((x) => x.ad && (x.ad.trim().length < 3 || /^\p{Lu}[\p{Ll}\d]+ \p{Lu}\p{L}*$/u.test(x.ad))).flatMap((x) => sozcukler(x.ad!)).map((x) => x.toLocaleLowerCase("tr-TR")));
   /** Türkçe sözcükler ve Türkçe yazılmış sayılar ("1.250", "12,5"; tarih değil). Büyük harfli iki harf adın baş harfleridir */
   const kalanlar = (ham: string) => {
-    let m = ham;
+    let m = ham.replace(/\S+@\S+/g, " "); // gönderen adresi veridir
     for (const y of yazilar) m = m.split(y).join(" ");
     return [
       ...turkceKalanlar(m, TURKCE_ASCII).filter((x) => !PARCA.has(x.toLocaleLowerCase("tr-TR")) && !/^\p{Lu}{1,2}$/u.test(x)),
@@ -163,7 +167,7 @@ async function main() {
     await cek(p, "karaoke-istek");
     await p.fill(`dialog[open] #ks-sil-neden-${sayac}`, "Started twice");
     await p.click("dialog[open] button:has-text('Ask to delete')");
-    const istek = await satir(() => sql<{ status: string }[]>`SELECT status FROM staff_requests WHERE requested_by = ${k.personel.id} AND kind LIKE 'karaoke%' AND payload::text LIKE '%Started twice%'`);
+    const istek = await satir(() => sql<{ status: string }[]>`SELECT status FROM staff_requests WHERE requested_by = ${k.personel.id} AND kind LIKE 'karaoke%' AND message = 'Started twice'`);
     denetle(istek?.status === "pending", "silme isteği yöneticiye gitti");
     await ileti(p, "istek iletisi");
 
@@ -209,7 +213,10 @@ async function main() {
 
     await ac(s, "/panel/hatirlaticilar");
     await s.click("main button:has-text('Add payment')");
-    await s.waitForSelector("dialog[open] [id$='-title']", { timeout: 15_000 });
+    await s.waitForSelector("dialog[open] button:has-text('Custom')", { timeout: 15_000 });
+    temiz(await metin(s, "dialog[open]"), "hazır ödemeler penceresi");
+    await s.click("dialog[open] button:has-text('Custom')");
+    await s.waitForSelector("dialog[open] input[id$='-title']", { timeout: 15_000 });
     temiz(await metin(s, "dialog[open]"), "ödeme penceresi");
     await cek(s, "odeme-penceresi");
     await s.fill("dialog[open] input[id$='-title']", "Internet E2E");

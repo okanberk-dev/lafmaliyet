@@ -396,10 +396,10 @@ export function activityChange(
 }
 
 /** Bugün olmayan listenin nedeni (yönetici ekranında): pasif, haftanın günü seçili değil ya da bugünün aralığından sonra eklendi */
-export function absentReason(t: TemplateTiming & { active: boolean }, day: string): string | null {
-  if (!t.active) return "pasif";
-  if (!t.weekdays.includes(weekdayOf(day))) return weekdaysText(t.weekdays);
-  if (!appliesOn(t, day)) return "yarından";
+export function absentReason(t: TemplateTiming & { active: boolean }, day: string, dil: Dil = "tr"): string | null {
+  if (!t.active) return listeMetin(dil).pasif;
+  if (!t.weekdays.includes(weekdayOf(day))) return weekdaysText(t.weekdays, dil);
+  if (!appliesOn(t, day)) return listeMetin(dil).yarindan;
   return null;
 }
 

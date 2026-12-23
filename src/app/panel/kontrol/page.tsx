@@ -71,7 +71,7 @@ async function ChecklistsContent() {
   const nextIndex = states.indexOf("overdue") >= 0 ? states.indexOf("overdue") : states.indexOf("open");
   const shown = new Set(lists.map((l) => l.templateId));
   const absent = templates.flatMap((t) => {
-    const why = shown.has(t.id) ? null : absentReason(t, day);
+    const why = shown.has(t.id) ? null : absentReason(t, day, dil);
     return why ? [`${t.name} (${why})`] : [];
   });
   return (
@@ -90,7 +90,7 @@ async function ChecklistsContent() {
           title={m.bugunAcikListeYok}
           description={
             tomorrow
-              ? m.yarinBaslar(listTitle(tomorrow.name, dil), clockSuffixTR(tomorrow.opensAt))
+              ? m.yarinBaslar(listTitle(tomorrow.name, dil), dil === "en" ? tomorrow.opensAt : clockSuffixTR(tomorrow.opensAt))
               : admin
                 ? m.listeleriDuzenleEkranindanAcilis
                 : m.yoneticiBirListeAcinca

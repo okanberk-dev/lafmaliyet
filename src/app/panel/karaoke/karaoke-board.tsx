@@ -24,6 +24,7 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import type { Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { adminLevel } from "@/lib/roles";
 import { blockReason, deskRemoveRefusal } from "@/lib/karaoke/desk";
 import { karaokeStaleLine } from "@/lib/karaoke/freshness";
@@ -242,7 +243,6 @@ interface RowEnv {
 }
 
 function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSessionDTO; now: number; warnMinutes: number }) {
-  const dil = useDil();
   const soz = useMetin(karaokeMetin);
   const { pending, run } = useSessionActions();
   const [confirmEnd, setConfirmEnd] = useState(false);
@@ -540,7 +540,8 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           </p>
         )}
         <p className="mt-1 flex flex-wrap items-center gap-1.5">
-          <Badge tone={status.tone} dot>
+          {/* Uzun hesap adı dar ekranda satırı taşırmaz, etiketin içinde alta iner */}
+          <Badge tone={status.tone} dot className="whitespace-normal">
             {status.text}
           </Badge>
           {/* Köşkte elle alınan rezervasyon: telefonla ya da kasada (ödemesi köşkte) */}
@@ -548,21 +549,21 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           {phaseBadge ? <Badge tone={phaseBadge.tone}>{phaseBadge.text}</Badge> : null}
           {/* Misafire bir gün kala gidecek / gitmiş hatırlatma e-postası (elle eklenirken e-posta yazıldıysa) */}
           {s.reminder && p !== "cancelled" ? (
-            <Badge tone="gray">
+            <Badge tone="gray" className="whitespace-normal">
               <Mail size={12} aria-hidden="true" /> {reminderBadge(s.reminder, now, dil)}
             </Badge>
           ) : null}
           {p === "upcoming" && isLive(s) && start - now < 6 * 3_600_000 ? <span className="text-xs text-ink-mute tabular">{soz.sonra2(durationLabel(Math.round((start - now) / 60_000), dil))}</span> : null}
           {/* Tutar yalnız yöneticiye (sunucu personele göndermez; savunma: depoda başka oturumun verisi kalsa da çizilmez) */}
-          {admin && s.totalMinor ? <span className="text-xs text-ink-mute tabular">· {(s.totalMinor / 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺</span> : null}
+          {admin && s.totalMinor ? <span className="text-xs text-ink-mute tabular">· {ortakBicim(dil).num(s.totalMinor / 100, 2)} ₺</span> : null}
           {s.endedBy && p === "done" ? <span className="text-xs text-ink-mute">· {s.endedBy}</span> : null}
           {asks.map((a) =>
             admin ? (
               <Link key={a.requestId} href={`/panel/onaylar#istek-${a.requestId}`} className="rounded-full pointer-coarse:py-2" title={soz.onaylarDaKararVerin}>
-                <Badge tone="amber">{soz.silinmesiniIstedi(a.by)}</Badge>
+                <Badge tone="amber" className="whitespace-normal">{soz.silinmesiniIstedi(a.by)}</Badge>
               </Link>
             ) : (
-              <Badge key={a.requestId} tone="amber">
+              <Badge key={a.requestId} tone="amber" className="whitespace-normal">
                 {a === mine ? cozHata(KARAOKE_REQUEST_TEXT.pending, dil) : soz.silinmesiniIstedi(a.by)}
               </Badge>
             ),

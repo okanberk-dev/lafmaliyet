@@ -12,6 +12,7 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { featureBranches, featureInScope } from "@/lib/branch-features";
 import { KARAOKE_ELSEWHERE } from "@/lib/branches";
 import { cozHata } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { monthStats } from "@/lib/karaoke/month";
 import { isBlock, sessionEnd, trClock } from "@/lib/karaoke/session";
 import { adminActor } from "@/lib/roles";
@@ -144,7 +145,7 @@ async function KaraokeContent() {
             // Kapatılan saatler oturum değil: son 30 günün listesine girmez
             history={history.filter((r) => sessionEnd(r) < now && !isBlock(r)).reverse()}
             stats={monthStats(month.filter((r) => r.date >= monthStart && r.date < nextMonth))}
-            monthLabel={new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "Europe/Istanbul" }).format(new Date(now))}
+            monthLabel={ortakBicim(dil).monthLabel(monthStart.slice(0, 7))}
             sync={sync}
             configured={Boolean(karaokeSecret())}
             devices={devices?.[0]?.n ?? 0}

@@ -6,6 +6,7 @@ import { gecmisMetin } from "@/app/panel/giderler/gecmis-metin";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Select } from "@/components/ui/form";
 import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import { CHANGE_MODE_LABELS, fromMonthAblative, fromMonthText, type ChangeMode } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +79,7 @@ export function EffectivePicker({
         <Select id={`${idPrefix}-mode`} value={value.mode} onChange={(e) => onChange({ ...value, mode: e.target.value as ChangeMode })} className="w-auto min-w-40">
           {(Object.keys(CHANGE_MODE_LABELS) as ChangeMode[]).filter((m) => modes.includes(m)).map((m) => (
             <option key={m} value={m}>
-              {CHANGE_MODE_LABELS[m]}
+              {cozHata(CHANGE_MODE_LABELS[m], dil)}
             </option>
           ))}
         </Select>

@@ -176,4 +176,13 @@ test("doğrulama uygulamasındaki ad ve PDF'ler: bağlı hesapta kafenin adı yo
     assert.deepEqual([kafe.getAuthor(), kafe.getCreator()], ["L'Affogato", "ladmin.laffogato.net"], ad);
     assert.deepEqual([asil.getAuthor(), asil.getCreator()], ["Asil yönetim paneli", "Asil yönetim paneli"], ad);
   }
+  // İngilizce şubenin belgesi panelin İngilizce adını taşır; belgenin başlığı da o dilde
+  for (const [ad, dosya] of [
+    ["vardiya", () => renderShiftPdf({ ...plan, marka: "asil", dil: "en" })],
+    ["kontrol listeleri", () => renderChecklistMonthPdf(ay, plan.generatedAt, "asil", "en")],
+  ] as const) {
+    const d = await PDFDocument.load(await dosya(), { updateMetadata: false });
+    assert.deepEqual([d.getAuthor(), d.getCreator()], ["Asil admin panel", "Asil admin panel"], ad);
+    assert.match(d.getTitle() ?? "", /^(Shift plan|Checklists) .*Nairobi/, ad);
+  }
 });

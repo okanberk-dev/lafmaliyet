@@ -20,10 +20,12 @@ import { kontrolMetin } from "../src/app/panel/kontrol/kontrol-metin";
 import { belgeMetin } from "../src/app/panel/personel/belge-metin";
 import { personelMetin } from "../src/app/panel/personel/personel-metin";
 import { vardiyaMetin } from "../src/app/panel/vardiya/vardiya-metin";
+import { expenseBranchName } from "../src/components/panel/expense-branch-field";
 import { pendingRulesNotice } from "../src/lib/bordro/rules";
 import { partTimeUnlinkedText } from "../src/lib/calc/engine/model-tanimlari";
 import * as k from "../src/lib/checklists";
 import { compareEmptyText } from "../src/lib/branch-view";
+import { EXPENSE_SHARED } from "../src/lib/branches";
 import { listBlock } from "../src/lib/checklist-month";
 import { reminderDriftText } from "../src/lib/cash-plan";
 import { listeAyMetin } from "../src/lib/checklist-month-metin";
@@ -37,7 +39,7 @@ import { longDayText, minutesText, monthsRange, percentText, weekdayRange, weekd
 import { overlapConflict } from "../src/lib/karaoke/overlap";
 import { durationLabel, eventMessage } from "../src/lib/karaoke/session";
 import { karaokeErrorText } from "../src/lib/karaoke/sync-text";
-import { fromMonthAblative, sgkOffLegalText, versionValueText } from "../src/lib/month-settings";
+import { CHANGE_MODE_LABELS, fromMonthAblative, sgkOffLegalText, versionValueText } from "../src/lib/month-settings";
 import { advanceProblem, balanceWarning } from "../src/lib/staff-advances";
 import { docInputProblem, docKindCountryProblem, docStatusText, docTitle } from "../src/lib/staff-docs";
 import { calisanYokMetni } from "../src/lib/sube-tipi";
@@ -125,6 +127,12 @@ test("kontrol: aralık, değer, günler ve ret metinleri iki dilde", () => {
   assert.deepEqual([[1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5], [1, 3]].map((d) => k.weekdaysText(d, "en")), ["Every day", "Weekdays", "Mon, Wed"]);
   for (const t of [k.DAY_CLOSED_TEXT, k.LIST_CHANGED_TEXT]) assert.ok(k.refreshNeeded(t) && k.refreshNeeded(cozHata(t, "en")));
   assert.equal(k.refreshNeeded("Notu yazın"), false);
+  // Bugün olmayan listenin nedeni
+  const liste = { active: true, weekdays: [1, 2, 3, 4, 5, 6, 7], opensAt: "08:00", activeFrom: "2026-10-22T14:00:00+03:00", inactiveFrom: null };
+  const neden = (degisen: object, dil?: "en") => k.absentReason({ ...liste, ...degisen }, "2026-10-22", dil);
+  assert.deepEqual([neden({}), neden({}, "en")], ["yarından", "from tomorrow"]);
+  assert.deepEqual([neden({ active: false }), neden({ active: false }, "en")], ["pasif", "off"]);
+  assert.deepEqual([neden({ weekdays: [5] }), neden({ weekdays: [5] }, "en")], ["Cum", "Fri"]);
 });
 
 test("kontrol: ölçüm İngilizcede noktayla okunur, iki türlü okunan sayı sorulur; Türkçede ikisi de ondalıktır", () => {
@@ -175,6 +183,13 @@ test("sabit giderin hatırlatıcı cümlesi: Türkçesi bugünkü, İngilizcede 
   assert.equal(fixedReminderMessage(r)?.replaceAll("\u00a0", " "), "Ödemeler'deki “Kira” hatırlatıcısı da güncellendi: 192.000 ₺ → 240.000 ₺ (KDV dahil). Ödemeler'deki “Kira” hatırlatıcısı Ocak 2027 itibarıyla 1.250 ₺ (KDV dahil) sayılır; nakit planı da öyle öder.");
   assert.equal(fixedReminderMessage(r, "en")?.replaceAll("\u00a0", " "), "The “Kira” reminder in Payments was updated too: 192,000 ₺ → 240,000 ₺ (VAT included). The “Kira” reminder in Payments counts as 1,250 ₺ (VAT included) from January 2027; the cash plan pays it that way too.");
   assert.equal(fixedReminderMessage({ updated: [], later: [], manual: [] }, "en"), null);
+});
+
+test("ay seçicinin kipleri ve işletme geneli giderin adı kişinin dilinde", () => {
+  assert.deepEqual(Object.values(CHANGE_MODE_LABELS), ["Şu aydan itibaren", "Yalnız bu ay"]);
+  assert.deepEqual(Object.values(CHANGE_MODE_LABELS).map((t) => cozHata(t, "en")), ["From this month", "Only this month"]);
+  const secim = { options: [{ id: "tuzla", name: "Tuzla" }], defaultId: "tuzla", ask: true };
+  assert.deepEqual([expenseBranchName(secim, EXPENSE_SHARED), expenseBranchName(secim, EXPENSE_SHARED, "en"), expenseBranchName(secim, "tuzla", "en")], ["İşletme geneli", "Whole business", "Tuzla"]);
 });
 
 test("harcamalar: döküm satırları iki dilde; yazılan ad ve açıklama olduğu gibi", () => {

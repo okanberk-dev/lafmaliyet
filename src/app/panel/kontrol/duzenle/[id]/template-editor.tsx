@@ -52,7 +52,7 @@ const PLACEHOLDER = (m: typeof kontrolMetin.tr): Record<ChecklistItemType, strin
 function itemSub(i: ItemDTO, dil: Dil = "tr"): string {
   const m = kontrolMetin(dil);
   const kind = i.type === "number" ? rangeText(i, dil) || m.sayi : i.type === "photo" ? m.fotograf : i.type === "text" ? m.kisaNot2 : null;
-  return [kind, i.required ? "zorunlu" : m.istegeBagli].filter(Boolean).join(" · ");
+  return [kind, i.required ? m.zorunluKucuk : m.istegeBagli].filter(Boolean).join(" · ");
 }
 
 /**

@@ -238,7 +238,7 @@ export function MonthlyExpenses({
     note: "",
     branchId: branches.defaultId,
   });
-  const branchName = (id: string) => expenseBranchName(branches, id);
+  const branchName = (id: string) => expenseBranchName(branches, id, dil);
   const [draft, setDraft] = useState<EntryDraft>(() => blank(active[0] ? String(active[0].id) : ""));
   const [editing, setEditing] = useState<EntryDraft | null>(null);
   const [catEdit, setCatEdit] = useState<CategoryRow | "new" | null>(null);
