@@ -47,8 +47,9 @@ Göç `drizzle/0129_perakende_katalogu.sql` (yalnız ekleme: yeni tablo, dizinle
 | miktar birimi | `miktar_birimi` | hayır | KRA alanı; ambalaj birimi gibi |
 | sınıflandırma kodu | `siniflandirma_kodu` | hayır | KRA ürün sınıflandırma kodu; bugün yalnız biçim |
 | satışta | `aktif` | `true` | Satış dışı ürün listede kalır; kasaya satış dışı iner (`onMenu: false`, KP-22) |
+| az kalan eşiği | `az_esigi` | hayır | 0–9999 tam sayı: ürün stokta bu kadar ya da daha az kalınca Stok özetinde az kalan sayılır; 0 hiç sayılmaz, boşsa mağazanın eşiği ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Az kalan eşiği). Kasaya gitmez |
 | arşiv | `arsivlendi_at` | — | Silme yok, arşiv var (§3) |
-| sürüm | `rev` | 1 | Her yazımda 1 artar; değişiklik yoksa artmaz. KP-22'de kasaya değişikliği bildirir |
+| sürüm | `rev` | 1 | Her yazımda 1 artar; değişiklik yoksa ya da yalnız az kalan eşiği değiştiyse artmaz. KP-22'de kasaya değişikliği bildirir |
 | kim, ne zaman | `olusturan_id`, `guncelleyen_id`, `created_at`, `updated_at` | — | Kullanıcı silinirse boşalır |
 
 **Görünmeyen ve tam genişlikli karakter:** barkod, stok kodu ve grup kodunda görünmeyen karakter (sıfır genişlikli boşluk,
@@ -193,9 +194,10 @@ deposu `shared/urun-alanlari.ts`, KP-13; vergi kodu KP-6) aynı anlamda ve aynı
 | `rev`, `updated_at` | `rev`, `updatedAt` | değişiklik işareti |
 | `mense_ulke`, `ambalaj_birimi`, `miktar_birimi`, `siniflandirma_kodu` | gitmez | KRA alanları (eTIMS dalgası) |
 | `alis_maliyeti` | gitmez (okunmaz bile) | — |
+| `az_esigi` | gitmez (okunmaz bile) | — |
 
 Kataloğa yazan her yol (ekle, düzenle, arşivle, arşivden al, toplu işlem, içe aktarmanın uygulanması ve geri alınması) ve
-mağazanın KDV seçimi aynı işlemde şubenin menü işaretini oynatır; yazım yoksa oynatmaz. Kasa değişikliği bağlantı sorusundan
+mağazanın KDV seçimi aynı işlemde şubenin menü işaretini oynatır; yazım yoksa ya da yalnız az kalan eşiği yazıldıysa oynatmaz. Kasa değişikliği bağlantı sorusundan
 ve işaretin taşıyıcılarından öğrenir.
 
 ### 7.1 Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026)
@@ -352,6 +354,10 @@ Düzenleme formu ürünün açıldığı sürümü (`rev`) taşır; arada deği�
 yükleyin" ile reddedilir (yalnız ekleme: `urunGuncelle` ve `urunArsivle`'ye isteğe bağlı `beklenenRev`; eski çağıranlar
 aynı çalışır). Arşiv ve arşivden alma onay penceresiyle, aynı sürüm denetimiyle.
 
+**Az kalan eşiği** satış biriminin yanında isteğe bağlı bir sayıdır; boşken kutunun örneği mağazanın eşiğidir. Yalnız değiştiyse
+gönderilir, yanında formun açıldığı eşikle: yalnız eşik değişince `rev` artmadığından arada değişmiş eşiği bu yakalar
+([MAGAZA-STOK.md](MAGAZA-STOK.md) › Az kalan eşiği).
+
 **Alış maliyeti** yalnız yöneticinin formunda çizilir ve gönderilir. Müdürün sayfasına, yanıtına ve HTML'ine girmez (anahtar
 hiç yok: `maliyetsiz`); listede kimseye gösterilmez, Ürün bul'da hiçbir rolde yok.
 
@@ -381,6 +387,7 @@ kapısız ve adetsiz okunur (`korSayimKapsamlari`).
 | İndirimi kaldır | Satış fiyatı liste fiyatına döner, liste fiyatı boşalır |
 | Vergi kodu (Türkiye'de "KDV oranı ata", değer alanı "KDV oranı") | Ülkenin oranlarından biri ya da boş (mağazanın KDV'si; §7.1). Mağaza oran seçmediyse ürün formundaki uyarı burada da çıkar |
 | Sınıflandırma kodu | Kod ya da boş; ağaç düğümünden "Bu kategoriye sınıflandırma kodu ata". Yalnız Kenya mağazasında (KRA alanı, §2): Türkiye'de tür listede ve düğme ekranda yok, sunucu toplu sınıflandırmayı (boşaltma dahil) "Sınıflandırma kodu yalnız Kenya mağazasında kullanılır" ile reddeder |
+| Az kalan eşiği ("Az kalan eşiği ver") | 0–9999 ya da boş (mağazanın eşiği). Satış kurallarına bakılmaz, `rev` artmaz, menü işareti oynamaz; işlem geçmişine yalnız özet satırı ("Toplu az kalan eşiği: 120 ürün, 10"), ürünün kendi geçmişine satır düşer |
 
 **Yuvarlama yönü:** yüzdeli fiyat şubenin en küçük adımına (KES 1 şilin, TRY 1 kuruş) en yakına, tam yarıda **yukarı**
 yuvarlanır (1.234,50 → 1.235; 1.234,49 → 1.234). Hesap tam sayıyla yapılır (yüzde baz puanla), kayan nokta yarıyı kaçırmaz.
@@ -557,6 +564,7 @@ hepsi tanınır. Büyük/küçük harf, Türkçe harf, boşluk ve noktalama fark
 | Grup kodu | Group code / Grup kodu | Çeşitleri bir araya toplar |
 | Nitelik | Attribute: Colour / Nitelik: Renk | Her nitelik ayrı sütun; ürün başına en çok 8 |
 | Satışta | On sale / Satışta | Yes/No, Y/N, True/False, Evet/Hayır, 1/0; yeni üründe Yes |
+| Az kalan eşiği | Low-stock threshold / Az kalan eşiği | 0–9999 tam sayı, 0 hiç az kalan sayılmaz; "-" mağazanın eşiğine bırakır. Yalnız bu sütunun değiştirdiği ürünün sürümü artmaz ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Az kalan eşiği) |
 | KRA alanları | Country of origin, Packaging unit, Quantity unit, Classification code (KRA) | Kasanın KRA alanları (§7); yalnız Kenya mağazasında (§2) |
 | Alış maliyeti | Cost (KES) / Alış maliyeti (KES) | Yalnız yönetici (§10.9) |
 
@@ -584,7 +592,7 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
 
 - Dosyada sütunu olmayan alan değişmez; **boş hücre de değişmez.** Site dışa aktarımındaki boş sütun kataloğu silmez.
 - **"-"** (ya da "–", "—") alanı temizler: liste fiyatı (indirim biter), vergi kodu (mağazanın KDV'si), kategori, grup
-  kodu, KRA alanları (yalnız Kenya'da; Türkiye'de KRA sütunu okunmaz), maliyet; nitelik sütununda o niteliği kaldırır.
+  kodu, az kalan eşiği (mağazanınki geçer), KRA alanları (yalnız Kenya'da; Türkiye'de KRA sütunu okunmaz), maliyet; nitelik sütununda o niteliği kaldırır.
 - **Vergi kodu olduğu gibi yazılır** (ürün formu ve toplu işlem gibi): hücredeki oran mağazanın bugünkü oranıyla aynı olsa
   da ürünün kendi oranı olur ve mağaza oranını sonra değiştirirse o ürün değişmez; "-" ürünün kendi oranını siler, ürün
   mağazanın oranını izler. Mağaza oranını değiştirebildiğinden (§7.1) boş kod ile o orana eşit kod aynı şey değildir.

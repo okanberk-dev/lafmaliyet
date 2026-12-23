@@ -86,6 +86,16 @@ Uyarlanan testler: ekran sözünü kaynakta arayan testler çevrilmiş dosyayı 
 yanıtının alan listesi `kisiDilleri` ile, sorgu listesi `kdil` ile uzadı; yönetici kapsamı ve üst çubuk testlerinde birer sav
 yeni biçime uyarlandı.
 
+**Dalda, birleşmeyi bekliyor: `magaza-az-kalan-esigi` (#611, 0.141.0, göç 0154, yalnız ekleme).** Mağazada ürün başına az kalan
+eşiği (form, toplu işlem, içe aktarma sütunu) ve mağazanın kendi eşiği (Stok özetinde). Kural `docs/MAGAZA-STOK.md` › Az kalan
+eşiği. Kafeler ve kasanın aldığı ürün listesi aynı. Sırada:
+
+1. **Eşiği kasaya göndermek** (ayrı dilim, kasa deposuyla birlikte): bugün kasanın Yönetim › Stok ekranı cihazın kendi eşiğiyle
+   süzer, iki liste ayrışabilir. O dilimde eşik menü kalemine eklenir ve yalnız eşik değişince de menü işareti oynar.
+2. Bugün ekranı, zil, mağazanın sabah e-postası ve asistan mağazanın az kalan ürününü henüz saymıyor; eklenince
+   `src/lib/perakende/az-kalan.ts` çağrılır.
+3. "Tümü" görünümü mağazanın az kalanını göstermez (bugünkü gibi).
+
 **Sahibin 21 Aralık öğle sözleri (bağlayıcı):**
 - "Her şeyi maine gönder ve kalanları güncelle" (21 Aralık öğle). 20 Aralık'ın "haftalık limit biterken birleştir" kuralının
   bu seferlik istisnası: hazır iki zincir (panel #573, #575–#585; kasa #418–#422) bu güncellemeyle ana dala alındı. Yarım

@@ -17,6 +17,7 @@ import { anMetni, miktarMetni } from "@/lib/perakende/urun-ekrani";
 import { birimAdi, fiyatMetni } from "@/lib/perakende/urun-metin";
 import { cn } from "@/lib/utils";
 
+import { AzVarsayilani } from "./az-varsayilani";
 import type { Bicim } from "./urun-parcalari";
 
 /*
@@ -35,7 +36,7 @@ const hapSinifi = (secili: boolean) =>
     secili ? "bg-ink font-medium text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line-strong hover:bg-sunken",
   );
 
-export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b: Bicim; q: string; suzgec: StokSuzgeci; deneme: boolean }) {
+export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri: Veri; b: Bicim; q: string; suzgec: StokSuzgeci; deneme: boolean; azYazar: boolean }) {
   const m = stokOzetiMetinleri(b.dil);
   const sayi = (n: number) => n.toLocaleString(b.yerel);
   const adres = (p: { q?: string; suzgec?: StokSuzgeci; sayfa?: number; deneme?: boolean; yer?: "tumu" | YerSecimi }) =>
@@ -195,16 +196,19 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
         {m.urunSayisi(veri.toplam)}
       </p>
       {suzgec === "az" ? (
-        <p className="text-sm text-ink-mute" data-az-aciklama="">
-          {m.azAciklama}
-        </p>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-ink-mute" data-az-aciklama="">
+            {m.azAciklama(veri.azVarsayilani.esik)}
+          </p>
+          {azYazar ? <AzVarsayilani key={veri.azVarsayilani.esik} subeId={veri.sube.id} dil={b.dil} esik={veri.azVarsayilani.esik} /> : null}
+        </div>
       ) : null}
       {veri.satirlar.length === 0 ? (
         <EmptyState icon={<Info size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-stok-listesi="">
           {veri.satirlar.map((x) => (
-            <Satir key={x.id} x={x} b={b} />
+            <Satir key={x.id} x={x} b={b} esik={suzgec === "az" || x.azEsigi !== veri.azVarsayilani.esik} />
           ))}
         </ul>
       )}
@@ -236,8 +240,11 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
   );
 }
 
-/** Bir ürünün satırı: ad (ya da bilinmeyen ürün), rozetler, nitelikler ve kodlar; miktar ve durum; yöneticide değer */
-function Satir({ x, b }: { x: StokOzetiSatiri; b: Bicim }) {
+/**
+ * Bir ürünün satırı: ad (ya da bilinmeyen ürün), rozetler, nitelikler ve kodlar; miktar ve durum; az kalan süzgecinde ve eşiği
+ * mağazanınkinden farklı üründe geçen eşik (`esik`); yöneticide değer
+ */
+function Satir({ x, b, esik }: { x: StokOzetiSatiri; b: Bicim; esik: boolean }) {
   const m = stokOzetiMetinleri(b.dil);
   const nitelik = niteliklerOzeti(x.nitelikler);
   return (
@@ -265,6 +272,11 @@ function Satir({ x, b }: { x: StokOzetiSatiri; b: Bicim }) {
           {miktarMetni(x.miktar, b.yerel)} <span className="text-xs font-normal text-ink-mute">{birimAdi(x.satisBirimi, b.dil, true)}</span>
         </span>
         {x.durum !== "kalan" ? <Badge tone={DURUM_TONU[x.durum]}>{m.durum[x.durum]}</Badge> : null}
+        {esik ? (
+          <span className="text-xs text-ink-mute tabular" data-satir-esigi={x.azEsigi}>
+            {m.satirEsigi(x.azEsigi)}
+          </span>
+        ) : null}
         {x.deger ? (
           <span className="text-xs text-ink-mute tabular" data-satir-degeri={x.deger.tur === "tutar" ? x.deger.tutar : x.deger.tur}>
             {x.deger.tur === "tutar" ? `${m.degerSutun}: ${fiyatMetni(x.deger.tutar, b.currency, b.yerel)}` : x.deger.tur === "maliyetsiz" ? m.satirMaliyetsiz : m.satirEksi}

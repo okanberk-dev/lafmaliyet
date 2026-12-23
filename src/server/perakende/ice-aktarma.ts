@@ -69,7 +69,7 @@ import { UserError } from "@/server/user-error";
 
 import { geriArsivlenenOku } from "./geri-arsivlenen";
 import { acikBelgeleriKilitle, baglananOkutmalariBeklet, stoktaKullanilanUrunler, tanitilanBarkodlariBagla } from "./stok-belgesi";
-import { alanAdiMetni, kapi, kdvVarsayilaniOku, kimlikGecerli, maliyetGorur, PARTI, subeKilitle, tekilIhlali, tutarMetni, URUN_KILIDI, urunEtiketi, type KatalogKisisi, type KatalogSubesi, type Satir } from "./katalog";
+import { alanAdiMetni, kapi, kdvVarsayilaniOku, kimlikGecerli, maliyetGorur, PARTI, subeKilitle, tekilIhlali, tutarMetni, URUN_KILIDI, urunEtiketi, yalnizAzEsigi, type KatalogKisisi, type KatalogSubesi, type Satir } from "./katalog";
 
 /**
  * Perakende kataloğunun toplu içe aktarması (KP-21; docs/PERAKENDE-KATALOG.md §10): önizleme, yeniden önizleme, uygulama,
@@ -161,6 +161,7 @@ function katalogSatiri(r: Satir): KatalogSatiri {
     miktarBirimi: r.miktarBirimi,
     siniflandirmaKodu: r.siniflandirmaKodu,
     aktif: r.aktif,
+    azEsigi: r.azEsigi,
   };
 }
 
@@ -183,6 +184,7 @@ function alanlariOf(u: KatalogSatiri): UrunAlanlari {
     miktarBirimi: u.miktarBirimi,
     siniflandirmaKodu: u.siniflandirmaKodu,
     aktif: u.aktif,
+    azEsigi: u.azEsigi ?? null,
   };
 }
 
@@ -213,10 +215,12 @@ interface YazimSatiri {
   alanlar: UrunAlanlari;
   /** Arşiv: dokunma, arşivden al, arşive koy */
   arsiv: "koru" | "kaldir" | "koy";
+  /** Yalnız az kalan eşiği değişiyor: rev, an ve güncelleyen yerinde kalır (`yalnizAzEsigi`; kasaya giden bir şey yok) */
+  yalnizEsik: boolean;
 }
 
 /**
- * Ürünleri tam halleriyle yazar (partide tek ifade): rev + 1, güncelleyen ve an; arşiv sütunu istenen yöne. Koşul şube ve
+ * Ürünleri tam halleriyle yazar (partide tek ifade): rev + 1, güncelleyen ve an (yalnız eşiği değişen üründe bunlar kalır); arşiv sütunu istenen yöne. Koşul şube ve
  * beklenen rev: yazılan satır sayısı gönderilenden azsa katalog arada değişmiştir (işlem geri sarılır). Yeni rev'ler döner
  */
 async function urunleriYaz(tx: Tx, subeId: string, kisiId: number, an: Date, satirlar: readonly YazimSatiri[]): Promise<Map<number, number>> {
@@ -242,7 +246,9 @@ async function urunleriYaz(tx: Tx, subeId: string, kisiId: number, an: Date, sat
       miktar_birimi: x.alanlar.miktarBirimi,
       siniflandirma_kodu: x.alanlar.siniflandirmaKodu,
       aktif: x.alanlar.aktif,
+      az_esigi: x.alanlar.azEsigi ?? null,
       arsiv: x.arsiv,
+      yalniz_esik: x.yalnizEsik,
     }));
     const donen = (await tx.execute(sql`
       update perakende_urunler p
@@ -250,13 +256,15 @@ async function urunleriYaz(tx: Tx, subeId: string, kisiId: number, an: Date, sat
              kategori_yolu = v.kategori_yolu, satis_birimi = v.satis_birimi, fiyat = v.fiyat, liste_fiyati = v.liste_fiyati,
              vergi_kodu = v.vergi_kodu, alis_maliyeti = v.alis_maliyeti, mense_ulke = v.mense_ulke,
              ambalaj_birimi = v.ambalaj_birimi, miktar_birimi = v.miktar_birimi, siniflandirma_kodu = v.siniflandirma_kodu,
-             aktif = v.aktif,
+             aktif = v.aktif, az_esigi = v.az_esigi,
              arsivlendi_at = case v.arsiv when 'kaldir' then null when 'koy' then ${anMetni}::timestamptz else p.arsivlendi_at end,
-             rev = p.rev + 1, updated_at = ${anMetni}::timestamptz, guncelleyen_id = ${kisiId}
+             rev = case when v.yalniz_esik then p.rev else p.rev + 1 end,
+             updated_at = case when v.yalniz_esik then p.updated_at else ${anMetni}::timestamptz end,
+             guncelleyen_id = case when v.yalniz_esik then p.guncelleyen_id else ${kisiId}::int end
         from jsonb_to_recordset(${JSON.stringify(parti)}::jsonb) as v(
                id int, rev int, ad text, barkod text, sku text, grup_kodu text, nitelikler jsonb, kategori_yolu text,
                satis_birimi text, fiyat int, liste_fiyati int, vergi_kodu text, alis_maliyeti int, mense_ulke text,
-               ambalaj_birimi text, miktar_birimi text, siniflandirma_kodu text, aktif boolean, arsiv text)
+               ambalaj_birimi text, miktar_birimi text, siniflandirma_kodu text, aktif boolean, az_esigi int, arsiv text, yalniz_esik boolean)
        where p.id = v.id and p.branch_id = ${subeId} and p.rev = v.rev
       returning p.id, p.rev`)) as unknown as { id: number; rev: number }[];
     if (donen.length !== parti.length) throw new UserError(ICE_DEGISTI);
@@ -581,8 +589,8 @@ export async function iceAktarmaUygula(kisi: KatalogKisisi, subeId: string, akta
       if (!p.plan.islemler.length) throw new UserError(ICE_UYGULANACAK_YOK);
       const at = new Date();
       await planiYaz(tx, kisi, guncel, t.id, t.dosyaAdi, p, at);
-      // Kasaya giden kalemler değişti (KP-22): şubenin menü işareti aynı işlemde
-      await touchBranchMenu(tx, [guncel.id], at);
+      // Kasaya giden kalemler değişti (KP-22): şubenin menü işareti aynı işlemde. Yalnız az kalan eşiği yazan aktarmada oynamaz
+      if (!p.plan.islemler.every(yalnizEsikIslemi)) await touchBranchMenu(tx, [guncel.id], at);
       const eslesme = barkodYazar(p.plan.sayilar) ? await tanitilanBarkodlariBagla(tx, kisi, guncel.id, belgeler, tanitilanBarkodlar(p)) : null;
       const sayilar: IceSayilar = eslesme ? { ...p.plan.sayilar, eslesme } : p.plan.sayilar;
       const [r] = await tx
@@ -597,6 +605,9 @@ export async function iceAktarmaUygula(kisi: KatalogKisisi, subeId: string, akta
     return yazimHatasi(e);
   }
 }
+
+/** İşlem yalnız ürünün az kalan eşiğini mi yazıyor (ekleme ve arşivden alma değil) */
+const yalnizEsikIslemi = (i: Islem): boolean => i.tur === "guncelle" && yalnizAzEsigi(Object.keys(i.sonra));
 
 /** Plan ürün ekliyor, arşivden alıyor ya da bir ürünün barkodunu, satış birimini değiştiriyor mu (yalnız fiyat yazan plan değil) */
 const barkodYazar = (v: IceSayilar) => v.yeni > 0 || v.arsivden > 0 || !!v.alanlar.barkod || !!v.alanlar.satisBirimi;
@@ -639,7 +650,7 @@ async function planiYaz(tx: Tx, kisi: KatalogKisisi, sube: KatalogSubesi, aktarm
     sube.id,
     kisi.id,
     at,
-    guncelle.map((i) => ({ id: i.id, rev: i.rev, alanlar: { ...alanlariOf(byId.get(i.id)!), ...i.sonra }, arsiv: i.tur === "arsivden_al" ? "kaldir" : "koru" })),
+    guncelle.map((i) => ({ id: i.id, rev: i.rev, alanlar: { ...alanlariOf(byId.get(i.id)!), ...i.sonra }, arsiv: i.tur === "arsivden_al" ? "kaldir" : "koru", yalnizEsik: yalnizEsikIslemi(i) })),
   );
 
   const gunluk: GunlukSatiri[] = [];
@@ -786,16 +797,17 @@ export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, akta
       if (ozet !== planOzeti) throw new UserError(ICE_DEGISTI);
       const at = new Date();
       const byId = new Map(katalog.map((u) => [u.id, u]));
+      const geriYalnizEsik = (a: (typeof plan.adimlar)[number]) => !a.arsivle && yalnizAzEsigi(Object.keys(a.once ?? {}));
       const yazilan = plan.adimlar.filter((a) => a.karar === "geri_alindi" || a.karar === "arsivlendi");
       const yeniRev = await urunleriYaz(
         tx,
         guncel.id,
         kisi.id,
         at,
-        yazilan.map((a) => ({ id: a.urunId, rev: a.rev!, alanlar: { ...alanlariOf(byId.get(a.urunId)!), ...(a.once ?? {}) }, arsiv: a.arsivle ? "koy" : "koru" })),
+        yazilan.map((a) => ({ id: a.urunId, rev: a.rev!, alanlar: { ...alanlariOf(byId.get(a.urunId)!), ...(a.once ?? {}) }, arsiv: a.arsivle ? "koy" : "koru", yalnizEsik: geriYalnizEsik(a) })),
       );
-      // Ürün yazıldıysa (hepsi atlanmadıysa) şubenin menü işareti aynı işlemde (KP-22)
-      if (yazilan.length) await touchBranchMenu(tx, [guncel.id], at);
+      // Ürün yazıldıysa (hepsi atlanmadıysa) şubenin menü işareti aynı işlemde (KP-22); yalnız eşik geri döndüyse oynamaz
+      if (!yazilan.every(geriYalnizEsik)) await touchBranchMenu(tx, [guncel.id], at);
       // Günlüğün geri alma kararı ve geri almadan sonraki rev (geri almayla arşivlenen ürünün sonraki aktarımda geri
       // gelmesi); aşağıdaki eşleme de geri alınan ürünü bundan tanır
       await partiliEkle(plan.adimlar, (parti) =>

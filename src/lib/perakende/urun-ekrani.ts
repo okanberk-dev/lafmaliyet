@@ -12,7 +12,7 @@ import { z } from "zod";
 import { ulkeOf } from "../sube-tipi";
 
 import type { UrunDagilimi } from "./ic-depo";
-import { ALT_BIRIM, kategoriOnekiTutar, KATEGORI_AYRACI, kodYaz, SINIFLANDIRMA_KODU_BICIMI, TUTAR_EN_COK, urunKuraliHatasi, VERGI_KODU_BICIMI } from "./katalog";
+import { ALT_BIRIM, kategoriOnekiTutar, KATEGORI_AYRACI, kodYaz, SINIFLANDIRMA_KODU_BICIMI, TUTAR_EN_COK, URUN_ALANLARI, urunKuraliHatasi, VERGI_KODU_BICIMI } from "./katalog";
 import { kdvKisaAdi, kraAlanlariVar, magazaVergisi } from "./vergi";
 
 // ---------------------------------------------------------------- Sınırlar
@@ -60,10 +60,11 @@ export function bazPuan(yuzde: number): number {
 // ---------------------------------------------------------------- Toplu işlem
 
 /**
- * Toplu işlemin türleri: fiyat ata, yüzde artır ya da azalt, indirim, indirimi kaldır, vergi kodu, sınıflandırma kodu.
+ * Toplu işlemin türleri: fiyat ata, yüzde artır ya da azalt, indirim, indirimi kaldır, vergi kodu, sınıflandırma kodu, az
+ * kalan eşiği (docs/MAGAZA-STOK.md › Az kalan eşiği; kasaya gitmez).
  * Sınıflandırma kodu KRA alanıdır: yalnız Kenya mağazasında sunulur ve kabul edilir (`topluTurleri`, `topluIslemHatasi`)
  */
-export const TOPLU_TURLERI = ["fiyat", "yuzde", "indirim", "indirim_kaldir", "vergi", "siniflandirma"] as const;
+export const TOPLU_TURLERI = ["fiyat", "yuzde", "indirim", "indirim_kaldir", "vergi", "siniflandirma", "az_esigi"] as const;
 export type TopluTuru = (typeof TOPLU_TURLERI)[number];
 
 /** Şubenin sunulan toplu işlem türleri: KRA alanı olmayan ülkede (Türkiye; vergi.ts kraAlanlariVar) sınıflandırma kodu yok */
@@ -91,6 +92,8 @@ export const topluIslemSemasi = z.discriminatedUnion(
     z.object({ tur: z.literal("indirim_kaldir") }).strict(),
     z.object({ tur: z.literal("vergi"), kod: z.union([z.string(), z.null()]).transform((v) => kodYaz(v)) }).strict(),
     z.object({ tur: z.literal("siniflandirma"), kod: z.union([z.string(), z.null()]).transform((v) => kodYaz(v)) }).strict(),
+    // Az kalan eşiği: 0 ile 9999, null ürünün kendi eşiğini kaldırır (mağazanın varsayılanı geçer)
+    z.object({ tur: z.literal("az_esigi"), esik: URUN_ALANLARI.azEsigi }).strict(),
   ],
   { message: "Toplu işlemin türünü seçin" },
 );
@@ -103,10 +106,13 @@ export interface TopluUrun {
   listeFiyati: number | null;
   vergiKodu: string | null;
   siniflandirmaKodu: string | null;
+  /** Yalnız az kalan eşiği işleminde bakılır */
+  azEsigi?: number | null;
   arsivde: boolean;
 }
 
-export type TopluDeger = Pick<TopluUrun, "fiyat" | "listeFiyati" | "vergiKodu" | "siniflandirmaKodu">;
+/** `azEsigi` yalnız az kalan eşiği işleminin değerinde vardır */
+export type TopluDeger = Pick<TopluUrun, "fiyat" | "listeFiyati" | "vergiKodu" | "siniflandirmaKodu" | "azEsigi">;
 
 /** Atlanan ürünün nedeni: arşivde, liste fiyatı satış fiyatından küçük kalırdı, değişen yok, indirim yuvarlamada kayboluyor
  * (fiyat çok küçük), başka kural; uygulamada ayrıca önizlemeden sonra değişti ya da artık yok */
@@ -147,6 +153,11 @@ export function topluIslemHatasi(islem: TopluIslem, sube: Sube): string | null {
  */
 export function topluSonucu(u: TopluUrun, islem: TopluIslem, sube: Sube): TopluSonucu {
   if (u.arsivde) return { degisir: false, neden: "arsiv" };
+  // Az kalan eşiği satışa ve kasaya dokunmaz: ürünün satış kurallarına bakılmaz
+  if (islem.tur === "az_esigi") {
+    if (islem.esik === (u.azEsigi ?? null)) return { degisir: false, neden: "degismeyen" };
+    return { degisir: true, yeni: { fiyat: u.fiyat, listeFiyati: u.listeFiyati, vergiKodu: u.vergiKodu, siniflandirmaKodu: u.siniflandirmaKodu, azEsigi: islem.esik } };
+  }
   const kesir = ulkeOf(sube.country).kesir;
   const yeni: TopluDeger = { fiyat: u.fiyat, listeFiyati: u.listeFiyati, vergiKodu: u.vergiKodu, siniflandirmaKodu: u.siniflandirmaKodu };
   switch (islem.tur) {
@@ -218,6 +229,8 @@ export function topluOzetMetni(islem: TopluIslem, n: number, tutar: (altBirim: n
       return `Toplu vergi kodu: ${urun}, ${islem.kod ?? "şubenin varsayılanı"}`;
     case "siniflandirma":
       return `Toplu sınıflandırma kodu: ${urun}, ${islem.kod ?? "boş"}`;
+    case "az_esigi":
+      return `Toplu az kalan eşiği: ${urun}, ${islem.esik ?? "mağazanın varsayılanı"}`;
   }
 }
 

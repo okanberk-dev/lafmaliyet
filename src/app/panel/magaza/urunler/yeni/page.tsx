@@ -12,6 +12,7 @@ import { MAGAZA_URUNLER_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { agacDuzlestir } from "@/lib/perakende/urun-ekrani";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { magazaAzVarsayilani } from "@/server/perakende/az-kalan";
 import { katalogAgaci, maliyetGorur } from "@/server/perakende/katalog";
 import { urunSayfaBasligi } from "@/server/magaza-basligi";
 
@@ -49,7 +50,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const m = urunMetinleri(k.b.dil);
   const ham = Array.isArray(sp.barkod) ? sp.barkod[0] : sp.barkod;
   const barkod = typeof ham === "string" ? (barkodYaz(ham.slice(0, 80)) ?? "") : "";
-  const agac = await katalogAgaci(k.kisi, k.sube.id, "hepsi");
+  const [agac, azVarsayilan] = await Promise.all([katalogAgaci(k.kisi, k.sube.id, "hepsi"), magazaAzVarsayilani(k.kisi, k.sube.id)]);
   return (
     <DilKoku dil={k.b.dil}>
       <div lang={k.b.dil}>
@@ -69,6 +70,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
             on={{ barkod }}
             kategoriOnerileri={agacDuzlestir(agac.kokler).map((d) => d.yol)}
             vergi={k.vergi}
+          azVarsayilan={azVarsayilan.esik}
             okuyucu={k.okuyucu}
           />
         </div>

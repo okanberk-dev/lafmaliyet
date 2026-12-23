@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.141.0 (23 Aralık 2026)
+
+- Mağazada her ürüne kendi "Az kalan eşiği"ni verebilirsiniz: ürün stokta bu kadar ya da daha az kalınca Stok özetinde az kalan sayılır. Boş bırakırsanız mağazanın eşiği geçer, 0 yazarsanız ürün hiç az kalan sayılmaz.
+- Çok ürüne birden vermek için Ürünler'de ürünleri seçip "Toplu işlem" › "Az kalan eşiği ver"i kullanın. İçe aktarma dosyasına da isteğe bağlı "Az kalan eşiği" sütunu geldi; boş hücre bir şey değiştirmez.
+- Mağazanın kendi eşiği (şimdiye kadar hep 3'tü) Stok özetinde "Az kalan" seçiliyken "Mağazanın az kalan eşiği" kutusundan değişiyor.
+- Stok özetinden indirilen listede eşik ayrı bir sütunda yazıyor.
+- Eşik kasaya gitmez: kasanın stok listesi kendi eşiğiyle süzmeye devam eder. Kafelerde değişiklik yok.
+
 ## 0.140.0 (23 Aralık 2026)
 
 - Panelin dilini artık herkes kendisi seçiyor: Hesabım'daki "Dil" kartından Türkçe ya da English. Seçim yalnız sizin ekranınızı değiştirir; seçmeyen kimsede hiçbir şey değişmez.

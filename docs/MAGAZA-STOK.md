@@ -974,7 +974,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Depo transferi aç, okut, tamamla | ✓ | ✓ | ✓ kaynak uyarısını görmez | ✗ |  |
 | A Mal kabulde, çıkışta ve sayımda yer seçmek | ✓ | ✓ | ✓ | ✗ |  |
 | A Depo ekle, düzenle, arşivle, arşivden çıkar | ✓ | ✓ | ✗ | ✗ |  |
-| A Ürün ekle, düzenle, arşivle; kategori, vergi kodu ve mağazanın KDV'si | ✓ | ✓ kendi mağazasının | ✗ | ✗ | S13: plan varsayımı "bugün Asil'in yöneticisi"; kod müdüre açık |
+| A Ürün ekle, düzenle, arşivle; kategori, vergi kodu, mağazanın KDV'si ve az kalan eşiği | ✓ | ✓ kendi mağazasının | ✗ | ✗ | S13: plan varsayımı "bugün Asil'in yöneticisi"; kod müdüre açık |
 | A Satış ve liste fiyatı, indirim, toplu fiyat | ✓ | ✓ kendi mağazasının (kafede fiyat yalnız yöneticinin) | ✗ | ✗ | S13: müdür fiyat yazsın mı, yalnız önersin mi |
 | A Etiket bas, barkodsuz ürüne mağaza içi kod ver | ✓ | ✓ | ✗ | ✗ |  |
 | A Ürünleri dosyadan içe aktar, aktarmayı geri al | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ |  |
@@ -1096,7 +1096,7 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
 - **Kasanın özeti** (`magaza_stok_ozetleri`, §9): ne zaman ve neden gönderildiği (gün sonu, belge, deneme bitti);
   perakende kimliği olmayan, özete girmeyen stoklu kasa ürünü sayısı (`disarida`). Özet yoksa "Kasa henüz stok özeti
   göndermedi"; son sayım ve açılış bilgisi yine görünür.
-- **Sayaçlar:** ürün, kalan (> 0), tükenen (= 0), eksi (< 0). Az kalan (> 0 ve ≤ 3) kalanın içindedir, sayısı süzgecinde. Özette olup katalogda olmayan ürün "Bilinmeyen ürün #kimlik"
+- **Sayaçlar:** ürün, kalan (> 0), tükenen (= 0), eksi (< 0). Az kalan (> 0 ve ürüne geçen eşikten küçük ya da eşit; aşağıda) kalanın içindedir, sayısı süzgecinde. Özette olup katalogda olmayan ürün "Bilinmeyen ürün #kimlik"
   olarak listelenir; arşivdeki ürün "Arşivde" işaretiyle. Katalogda olup özette olmayan (arşivde olmayan) ürün sayısı ayrıca
   yazılır.
 - **Son sayım:** onaylanmış ya da kasanın uyguladığı son sayım (bölüm ya da tam), anı bitiş anı (yoksa onay anı); deneme
@@ -1114,8 +1114,8 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
 
 Süzgeç (tümü, az kalan, tükenen, eksi), arama ve sayfa adreste (`?durum=&q=&sayfa=`); sunucuda süzülür, sayfa başına 50
 satır, yanıtta yalnız sayfanın satırları. **Az kalan** (`?durum=az`, `azKalan`) kasanın Yönetim › Stok kuralıdır: miktarı
-sıfırdan büyük, 3 ya da daha az (`STOK_AZ_ESIGI`; kasa deposu `shared/stok-listesi.ts` › `STOK_ESIK_VARSAYILAN`). Eşik sabittir:
-ürüne ya da şubeye özel eşik ve haftalık e-posta yok; kasada cihazın kendi eşiği değiştirildiyse iki liste ayrışabilir. Yer
+sıfırdan büyük, ürüne geçen eşik ya da daha az (aşağıda, Az kalan eşiği; hiç seçilmemişken 3, kasanın varsayılanı). Haftalık
+e-posta yok. Eşik kasaya gitmediğinden kasanın Yönetim › Stok listesi kendi eşiğiyle süzmeye devam eder: iki liste ayrışabilir. Yer
 seçiliyse o yerin miktarına bakar (toplamda 10 olan ürün Mağaza'da 3 kaldıysa orada az kalandır); satırın durumu "Stokta" kalır. Arama Ürünler'in
 kuralıyla (PERAKENDE-KATALOG.md §9.2; `src/lib/perakende/stok-ozeti-suz.ts`): adda ve nitelik değerlerinde (harf katlanmış, dili
 Türkçe olmayan mağazada eşanlamlılarıyla), barkodda tam ya da aynı barkodun başka yazımıyla
@@ -1125,10 +1125,33 @@ kart, sayaçlar iki sütun; 768 px ve üstünde dört sütun. Metinler iki dilde
 
 ### Az kalan eşiği
 
-Her ürünün kendi eşiği olabilir (`perakende_urunler.az_esigi`): boşsa mağazanın varsayılanı (3) geçer, 0 ise ürün hiç az kalan
-sayılmaz, 1 … 9999 ise miktarı sıfırdan büyük ve eşikten küçük ya da eşitken az kalandır. Eşiği ürünü düzenleyebilen verir:
-ürün formunda, listede toplu ya da içe aktarma dosyasının sütunuyla. Kasaya gitmez; yalnız eşik değişince kasanın ürün listesi
-ve menü işareti değişmez.
+Her ürünün kendi eşiği olabilir (`perakende_urunler.az_esigi`, göç 0154): boşsa mağazanın eşiği geçer, 0 ise ürün hiç az kalan
+sayılmaz, 1 … 9999 ise miktarı sıfırdan büyük ve eşikten küçük ya da eşitken az kalandır. Mağazanın eşiği seçilmemişse 3'tür
+(`STOK_AZ_ESIGI`; kasa deposu `shared/stok-listesi.ts` › `STOK_ESIK_VARSAYILAN` ile aynı sayı). Katalogda olmayan ürün mağazanın
+eşiğini kullanır; arşivdeki ürün bugünkü gibi listede kalır.
+
+- **Tek kural:** `src/lib/perakende/az-kalan.ts` (`gecerliAzEsigi`, `azKalan`; saf). Az kalanı sayan ya da adlandıran yerler
+  Stok özetinin sayacı, süzgeci ve indirilen listesidir; hepsi bunu çağırır. Bugün ekranı, zil, mağazanın sabah e-postası ve
+  asistan mağazanın az kalan ürününü bugün ne sayar ne adlandırır (asistanın stok yanıtı kafenin stok defterinden); eklenirse
+  aynı kuralı çağırır, ikinci kural yazılmaz (`tests/az-kalan.test.ts` kaynak taraması).
+- **Ürünün eşiği** ürünleri yazanın (`katalog.yonet`) üç yolundan yazılır: ürün formunda **Az kalan eşiği** (Low-stock
+  threshold; boşken örneği mağazanın eşiği), Ürünler'de **Toplu işlem** › **Az kalan eşiği ver** (Bulk change › Set the low-stock
+  threshold) ve içe aktarma dosyasının sütunu ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §9.3, §9.5, §10.2). Ürünün geçmişine
+  ve işlem geçmişine düşer.
+- **Mağazanın eşiği** (1 … 999; şube ayarı `magaza.az-kalan`) Stok özetinde Az kalan süzgeci seçiliyken **Mağazanın az kalan
+  eşiği** kutusundan değişir (`magazaAzVarsayilaniKaydet`; kapı `katalog.yonet`). İşlem geçmişine "Şube ayarı" satırı düşer, aynı
+  değer yazılmaz.
+- **Görünüm:** Stok özetini gören eşiği de görür: Az kalan süzgecinde her satırda, öbür süzgeçlerde yalnız eşiği mağazanınkinden
+  farklı üründe. Maliyet ya da fiyat söylemez. Ürün bul'un yanıtında eşik yoktur.
+- **Kasaya gitmez:** yalnız eşik değişince (form, toplu işlem, içe aktarma ve geri alması, mağazanın eşiği) ürünün `rev`'i ve
+  `updated_at`'i artmaz, menü işareti oynamaz; kasanın ürün listesi ve ETag'i aynı kalır, kasa bu yüzden ürün çekmez. Başka bir
+  alan da değiştiyse yazım her zamanki gibidir. `rev` artmadığından form, açıldığı eşiği de gönderir (`beklenenAzEsigi`): arada
+  değişen eşik "Ürün siz düzenlerken değişti" alır. Toplu işlemde önizlemeyle uygulama arasında yalnız eşiği değişen ürün
+  atlanmaz, son yazılan geçer.
+- **Kafe** eşiği görmez, kafenin okumaları ne eşiği ne ayarını sorar. "Tümü" görünümü aynı.
+- **Testler:** `tests/az-kalan.test.ts` (kural, sınırlar, sayaç ve süzgeç, toplu işlem, dosya sütunu, metinler),
+  `tests/az-kalan-db.test.ts` (`AZ_KALAN_TEST_DATABASE_URL`: karışık eşiklerle ekran ve dosya, üç yazım yolu ve geri alma, kasanın
+  yanıtı ve ETag'i aynı, şube sınırı ve kapılar, kafe).
 
 ### Listeyi indir
 
@@ -1150,7 +1173,7 @@ süzgeçte en az bir ürün varken görünür. Ekranın o anki süzgecini (tüm�
   süzgeç, arama, ürün sayısı); deneme sekmesinde "DENEME KİPİ: kasanın deneme kipindeki özeti, gerçek stok değildir" diye
   başlar (İngilizce mağazada "TRAINING MODE"). İkinci satır başlıklar (kalın, dondurulmuş, süzgeçli), sonra ürünler ekrandaki sırayla.
 - **Sütunlar:** ürün (bilinmeyen ürün "Bilinmeyen ürün (#kimlik)"), nitelikler, barkod, stok kodu (ikisi Metin biçiminde),
-  miktar (sayı), birim, durum (Stokta, Tükendi, Eksiye düştü), özetin anı (şubenin saat diliminde `YYYY-AA-GG SS:DD`).
+  miktar (sayı), birim, durum (Stokta, Tükendi, Eksiye düştü), az kalan eşiği (ürüne geçen), özetin anı (şubenin saat diliminde `YYYY-AA-GG SS:DD`).
   Yalnız yöneticide ayrıca **Değer (para birimi)** ve **Alış maliyeti (para birimi)**: ekrandaki değerle aynı (tükenen 0,
   eksi "Değere katılmaz", maliyetsiz "Maliyet yok"), sayı hücresi, şubenin para biriminde ve kesriyle (KES tam şilin); para
   dönüşümü yok. Müdürün dosyasında bu iki sütunun başlığı da hücresi de yoktur ve müdürün sorgusu `alis_maliyeti`'ni okumaz
