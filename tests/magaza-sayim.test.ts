@@ -311,6 +311,16 @@ test("metin: iki dil aynı anahtarlarla; her red ve istek kodu iki dilde; İngil
   for (const m of [tr, en]) for (const b of [m.baslik, m.sayimAc, m.sayimaDevam]) assert.doesNotMatch(b, /\.$/, b);
 });
 
+test("kamera penceresinin durum satırı: sayı ve ad birlikte, İngilizcede tekil ve çoğul; Türkçesi aynı", () => {
+  const tr = sayimMetinleri("tr");
+  const en = sayimMetinleri("en");
+  assert.equal(en.durumSatiri(1, 1), "1 product · 1 unit");
+  assert.equal(en.durumSatiri(1, 2), "1 product · 2 units");
+  assert.equal(en.durumSatiri(1_200, 3_400), "1,200 products · 3,400 units");
+  assert.equal(tr.durumSatiri(1, 1), "1 farklı ürün · 1 adet");
+  assert.equal(tr.durumSatiri(1_200, 3_400), "1.200 farklı ürün · 3.400 adet");
+});
+
 // ---------------------------------------------------------------- Menü
 
 const tuzla: BranchRow = { id: "tuzla", name: "Tuzla", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 0, features: ["karaoke", "siparis", "garson", "yemek_karti", "site"], country: "TR", currency: "TRY", businessType: "kafe", locale: "tr" };

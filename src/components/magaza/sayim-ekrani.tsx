@@ -687,8 +687,7 @@ export function SayimEkrani({
     [acik, turlar, son, sozluk, bm, kuyrukDegistir, bosalt],
   );
 
-  const yerel = dil === "en" ? "en-GB" : "tr-TR";
-  const durumSatiri = `${ilerleme.urun.toLocaleString(yerel)} ${m.farkliUrun} · ${ilerleme.adet.toLocaleString(yerel)} ${m.adet}`;
+  const durumSatiri = m.durumSatiri(ilerleme.urun, ilerleme.adet);
   const uyariSatiri = [bekleyenSayi ? m.bekleyen(bekleyenSayi) : null, !cevrimici ? m.cevrimdisi : gonderim.hata === "oturum_yok" ? m.oturumKapandi : null].filter(Boolean).join(" · ");
   const kameraGorunumu = useMemo(
     (): KameraGorunumu => ({

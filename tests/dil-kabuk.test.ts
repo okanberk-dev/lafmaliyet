@@ -86,6 +86,12 @@ test("mağaza ekranının adı tek: menü, sayfanın başlığı ve Yardım iki 
   assert.deepEqual(yardimda.filter((h) => navAdi(tr[h], "en") !== en[h]).map((h) => `${h}: ${navAdi(tr[h], "en")} / ${en[h]}`), []);
 });
 
+test("Yardım'ın Kaçak raporu cevabı raporu menüdeki adıyla anar, ikinci bir İngilizce ad yok", () => {
+  const { soru } = magazaYardimMetinleri("en");
+  assert.match(soru.kacak.c, /^The leakage report \(\{yol:\/panel\/raporlar\/kacak\} in the menu\)/);
+  assert.deepEqual(Object.entries(soru).filter(([, v]) => /shrinkage/i.test(`${v.s} ${v.c}`)).map(([id]) => id), []);
+});
+
 test("palet: öteki dilin sözcükleri de bulunur, kişinin dilindekiler ayrı alanda", () => {
   const sayfalar = paletSayfalari(() => true);
   for (const p of sayfalar) if (p.keywords) assert.ok(Object.entries(navMetin.tr).some(([k, v]) => v === p.label && NAV_ARAMA_EN[k as keyof typeof NAV_ARAMA_EN]), `${p.label}: İngilizce arama sözcüğü yok`);

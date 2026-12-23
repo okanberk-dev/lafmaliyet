@@ -734,7 +734,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       kacak: {
         s: "The report on missing stock",
-        c: "The shrinkage report ({yol:/panel/raporlar/kacak} in the menu) compares approved counts with the stock the till expected, at purchase cost. Short means missing stock; over is often a delivery nobody scanned. The opening count and counts made in training mode aren't in it. Products without a purchase cost are listed but not valued.",
+        c: "The leakage report ({yol:/panel/raporlar/kacak} in the menu) compares approved counts with the stock the till expected, at purchase cost. Short means missing stock; over is often a delivery nobody scanned. The opening count and counts made in training mode aren't in it. Products without a purchase cost are listed but not valued.",
       },
       urunler: {
         s: "Adding and editing products",

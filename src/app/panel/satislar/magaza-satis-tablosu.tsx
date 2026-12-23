@@ -124,7 +124,7 @@ export function MagazaSatisTablosu({
                     <p className="font-medium break-words text-ink">{r.ad}</p>
                     {r.alt ? <p className="text-sm [overflow-wrap:anywhere] text-ink-soft">{r.alt}</p> : null}
                     <p className="mt-0.5 text-[13px] text-ink-mute tabular">
-                      {miktar(r.qty)} {m.adet} · {tutar(r.revenue)} · {m.ortalama} {ortalama(r)}
+                      {miktar(r.qty)} {m.adet(r.qty)} · {tutar(r.revenue)} · {m.ortalama} {ortalama(r)}
                     </p>
                   </div>
                   {r.elle ? silDugmesi(r.elle, true) : null}
@@ -138,7 +138,7 @@ export function MagazaSatisTablosu({
           <span className="text-right tabular">
             {tutar(toplam.revenue)}
             <span className="block text-xs font-normal text-ink-mute">
-              {miktar(toplam.qty)} {m.adet}
+              {miktar(toplam.qty)} {m.adet(toplam.qty)}
             </span>
           </span>
         </div>

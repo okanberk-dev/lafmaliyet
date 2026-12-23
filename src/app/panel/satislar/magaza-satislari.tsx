@@ -105,7 +105,7 @@ export async function MagazaSatislari({
                     value={tutar(toplam.revenue)}
                     sub={m.ciroAlt(tarih(`${month}-01`, { month: "long", year: "numeric" }), cesitler.length + bagsiz.length)}
                   />
-                  <Stat icon={<ShoppingBag />} label={m.satilan} value={miktarMetni(toplam.qty, yerel)} suffix={m.adet} sub={m.satilanAlt(cesitler.length)} />
+                  <Stat icon={<ShoppingBag />} label={m.satilan} value={miktarMetni(toplam.qty, yerel)} suffix={m.adet(toplam.qty)} sub={m.satilanAlt(cesitler.length)} />
                 </>
               ) : null}
               <Stat

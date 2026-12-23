@@ -587,7 +587,7 @@ const EN: UrunMetinleri = {
   listeFiyati: "List price",
   listeIpucu: "The price before the discount; empty means no discount",
   alisMaliyeti: "Purchase cost",
-  maliyetIpucu: "Only the owner sees this",
+  maliyetIpucu: "Only administrators see this",
   satista: "Active",
   satistaIpucu: "When off, the till does not sell the item",
   kra: "Tax authority (KRA) fields",

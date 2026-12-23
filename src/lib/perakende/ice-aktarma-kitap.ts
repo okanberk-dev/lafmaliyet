@@ -260,7 +260,7 @@ const EN_KITAP: KitapMetinleri = {
     "Keep SKU and Barcode columns as Text: a code stored as a number loses its leading zeros and a long code turns into 6.29E+12.",
     "Products that are not in the file stay as they are: removing a row never deletes or archives a product.",
     `Limits: at most ${ICE_AKTARMA_EN_COK.toLocaleString("en-GB")} rows, ${ICE_SUTUN_EN_COK} columns and ${ICE_DOSYA_EN_COK / 1024 / 1024} MB.`,
-    ...(o.maliyet ? ["Only the owner sees and changes the Cost column; a manager's file has no Cost column."] : []),
+    ...(o.maliyet ? ["Only administrators see and change the Cost column; a manager's file has no Cost column."] : []),
   ],
 };
 

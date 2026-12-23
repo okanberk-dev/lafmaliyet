@@ -25,7 +25,7 @@ import { deflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 
 import { gs1SaglamaHanesi, NITELIK_EN_COK } from "../src/lib/perakende/katalog";
-import { hataMetni } from "../src/lib/perakende/urun-metin";
+import { hataMetni, urunMetinleri } from "../src/lib/perakende/urun-metin";
 import {
   baslikAnahtari,
   baslikPuani,
@@ -1678,6 +1678,9 @@ test("metin: her sorun kodunun iki dilde metni var; yerler aynı; İngilizcede T
     assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(en.sorun[k]), `${k} İngilizcesinde Türkçe harf yok`);
   }
   for (const s of SUTUNLAR) assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(s.en), `${s.en} başlığında Türkçe harf yok`);
+  // Alış maliyeti yöneticinin işi: "owner" kasadaki Patron rolüdür (docs/DIL.md › Terimler)
+  assert.equal(en.sorun.maliyet_yok_sayildi, "Cost column ignored: only an administrator can change the purchase cost");
+  assert.equal(urunMetinleri("en").maliyetIpucu, "Only administrators see this");
   assert.equal(iceAktarmaMetinleri("de"), tr, "tanınmayan dil Türkçe");
 });
 
@@ -2202,7 +2205,7 @@ test("kitap: kod sütunları Metin biçiminde ve metin; tutar sayı, birim ve Sa
   ac.eachRow((row) => row.eachCell((c) => void metinler.push(String(c.value))));
   assert.ok(metinler.some((x) => x.includes("B 16%, C 0%, A exempt") && x.includes("empty cell means B")), "vergi kodları ve varsayılanı");
   assert.ok(metinler.some((x) => x.includes("Keep SKU and Barcode columns as Text")), "Metin biçimi uyarısı");
-  assert.ok(metinler.some((x) => x.includes("Only the owner sees and changes the Cost column")), "yöneticide Cost satırı");
+  assert.ok(metinler.some((x) => x.includes("Only administrators see and change the Cost column")), "yöneticide Cost satırı");
   for (const x of metinler) assert.ok(!/[çğıİöşüÇĞÖŞÜ]/.test(x), `İngilizce açıklamada Türkçe harf yok: ${x}`);
   for (const x of baslik) assert.ok(!/[çğıİöşüÇĞÖŞÜ]/.test(String(x)), `İngilizce başlıkta Türkçe harf yok: ${x}`);
   // Kesirli şubede iki hane

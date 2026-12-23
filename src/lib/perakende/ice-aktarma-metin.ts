@@ -242,7 +242,7 @@ const EN: IceAktarmaMetinleri = {
     cok_sutun: "At most 250 columns",
     tirnak_kapanmadi: "A quote opened on row {satir} is never closed",
     yok_sayilan_sutunlar: "Ignored columns: {adlar}",
-    maliyet_yok_sayildi: "Cost column ignored: only the owner changes purchase cost",
+    maliyet_yok_sayildi: "Cost column ignored: only an administrator can change the purchase cost",
     kodlama_1252: "The file was not UTF-8 and was read as Windows-1252: check special characters",
     formul_sonucu: "{sayi|formula cell: its saved result was|formula cells: their saved results were} used",
     gizli_satir: "{sayi|hidden row was|hidden rows were} read too (a filter does not remove rows)",

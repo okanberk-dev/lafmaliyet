@@ -645,3 +645,17 @@ test("Bitir'in kuyruk bilgisi: başka cihazın boş kuyruğu son gönderimin an�
   assert.match(pencere, /kuyrukMetni\(om, \{ kuyruk, bu, saat \}\)/);
   assert.doesNotMatch(pencere, /: om\.hepsiGonderildi\}/);
 });
+
+test("onay paneli ve penceresi: sayılmayan tek üründe İngilizce tekil, Türkçesi aynı", () => {
+  const en = onayMetinleri("en");
+  assert.equal(en.kararAciklama(1), "The till reports 1 product that wasn't counted. What should happen to it? You must choose before approving.");
+  assert.equal(en.kararAciklama(3), "The till reports 3 products that weren't counted. What should happen to them? You must choose before approving.");
+  assert.equal(en.sayilmayanDegismez(1), "1 product not counted will stay as it is");
+  assert.equal(en.sayilmayanDegismez(3), "3 products not counted will stay as they are");
+  // Bu cümlenin sayısı adettir, ürün sayısı değil: ürünü tekil ya da çoğul zamirle anmaz
+  assert.equal(en.sifirlaAciklama(1), "Stock is set to zero (1 unit removed): nothing is on the shelf.");
+  assert.equal(en.sifirlaAciklama(3), "Stock is set to zero (3 units removed): nothing is on the shelf.");
+  const tr = onayMetinleri("tr");
+  assert.equal(tr.kararAciklama(1), "Kasa 1 ürünün sayılmadığını bildirdi. Ne olsun? Seçmeden onaylanmaz.");
+  assert.equal(tr.sayilmayanDegismez(1), "1 sayılmayan ürün değişmeyecek");
+});
