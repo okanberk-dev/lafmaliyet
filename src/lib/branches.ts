@@ -11,6 +11,7 @@ import { z } from "zod";
 import { ANA_PARA_BIRIMI, type IsTuru, type Sahiplik, type SubeDili } from "./sube-tipi";
 
 import type { Dil } from "@/lib/dil";
+import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { subeMetin } from "./sube-metin";
 
 /** Panelin varsayılan şubesi; şubesiz geçmiş veri bununla işaretlendi (migration 0054) */
@@ -539,11 +540,11 @@ export const EXPENSE_SHARED = "isletme";
 
 /** "Tümü" seçiliyken (birden çok kasa açık) şubeye özgü yazımın şubesi gelmediyse: sessizce Tuzla'ya inmez */
 export const branchRequired = (dil: Dil = "tr") => subeMetin(dil).branches.hangiSubeyeYazilsinSubeyi;
-export const BRANCH_REQUIRED = branchRequired();
+export const BRANCH_REQUIRED = hataKaydet(ikiDilde(branchRequired));
 
 /** Formun gösterdiği kapsam ile seçim ayrıştı (çerez sekmeler arasında ortak; `shownScopeError`) */
 export const scopeChanged = (dil: Dil = "tr") => subeMetin(dil).branches.subeSecimiBaskaSekmede;
-export const SCOPE_CHANGED = scopeChanged();
+export const SCOPE_CHANGED = hataKaydet(ikiDilde(scopeChanged));
 
 /** Online kanal seçiliyken satış yazımı (kanalın kasa satışı yok) */
 export function salesChannelError(name: string, dil: Dil = "tr"): string {

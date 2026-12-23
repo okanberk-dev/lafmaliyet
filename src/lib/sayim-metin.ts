@@ -59,8 +59,8 @@ export const sayimOrtakMetin = katalog("sayimOrtak", {
       sayiylaYazin: (accusative) => `Enter ${accusative} as a number`,
       s0BuyukOlmali: (label) => `${label} must be more than 0`,
       cokBuyuk: (label) => `${label} is too large`,
-      paketFiyati: "The package price",
-      paketFiyatini: "the package price",
+      paketFiyati: "The pack price",
+      paketFiyatini: "the pack price",
     },
     tahmin: {
       buSubeIcinTahmini: "No estimated stock for this branch",

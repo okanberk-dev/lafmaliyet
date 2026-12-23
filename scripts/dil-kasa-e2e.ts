@@ -4,9 +4,10 @@
  * 1. İngilizce seçmiş yönetici kasa raporu yazar: "1,5" iki türlü okunur diye sorulur, "1,250.50" 1250,50 olarak kaydedilir.
  * 2. Kasadan çıkan ekler; tutar ve satır veritabanında.
  * 3. Stok sayımı: miktar İngilizce yazımıyla girilir, kaydedilir. Mal girişi: aynı kural, kayıttaki birim adı değişmez.
- * 4. İngilizce seçmiş yönetici, müdür ve personel: Kasa ve Sayım'ın ekranlarında, kayıtlardaki adlar dışında Türkçe sözcük
+ * 4. İngilizce seçmiş yönetici, müdür ve personel (bekleyen ve karara bağlanmış kendi istekleriyle): Kasa ve Sayım'ın ekranlarında, kayıtlardaki adlar dışında Türkçe sözcük
  *    ve Türkçe yazılmış sayı yok; 1280, 768 ve 320 px'te yatay taşma yok.
- * 5. Dil seçmemiş yönetici: aynı ekranlar Türkçe (satır satır aynılık: scripts/dil-aynilik-e2e.ts, bu veritabanıyla da koşar).
+ * 5. Dil form açıkken değişir: kutulardaki sayı yeni dilin yazımına geçer, gönderilen tutar aynı.
+ * 6. Dil seçmemiş yönetici: aynı ekranlar Türkçe (satır satır aynılık: scripts/dil-aynilik-e2e.ts, bu veritabanıyla da koşar).
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
  *   DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/predeploy.ts
@@ -20,11 +21,16 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
 import { ALL_BRANCHES, BRANCH_COOKIE } from "../src/lib/branches";
-import { businessDate } from "../src/lib/cash-report";
+import { cashOutRequestTitle, photoRemovalTitle } from "../src/lib/cash-out-requests";
+import { businessDate, revisionDataOf } from "../src/lib/cash-report";
+import { cashDaySubject, correctionTitle, CorrectionPayload } from "../src/lib/cash-requests";
+import { closedTitle } from "../src/lib/closed-days";
+import { istekNotuMetin } from "../src/lib/istek-notu-metin";
 import { sozcukler, turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { parseKasaFoyu } from "../src/lib/modpos/foy";
@@ -66,6 +72,26 @@ async function tohumla(sql: postgres.Sql, gun: string): Promise<void> {
   await sql`INSERT INTO special_days (date_from, date_to, kind, title, branch_id, created_by_name) VALUES (${addDays(gun, -5)}, ${addDays(gun, -5)}, 'kapali', 'Repairs', 'marina', 'Owner E2E')`;
 }
 
+/** Personelin kendi istekleri: bekleyen düzeltme önerisi, onaylanan, sistemin kapattığı ve kapalı gün bildirimleri */
+async function istekleriYaz(sql: postgres.Sql, gun: string, kisi: { id: number; ad: string }): Promise<void> {
+  const db = drizzle(sql, { schema: sema }) as unknown as DB;
+  const dun = addDays(gun, -1);
+  const [rapor] = await db.select().from(sema.cashReports).where(and(eq(sema.cashReports.date, dun), eq(sema.cashReports.branchId, "marina")));
+  const base = revisionDataOf(rapor);
+  const { date: _gun, cashDiff: _fark, ...alanlar } = base;
+  const payload = CorrectionPayload.parse({ date: dun, reportId: rapor.id, baseRevision: rapor.revision, base, baseCountedBy: null, proposed: { ...alanlar, countedCash: 1_250.5, countedBy: kisi.id, countedByName: kisi.ad }, gate: "kilitli" });
+  const ortak = { requestedBy: kisi.id, requestedByName: kisi.ad };
+  const karar = { reviewedByName: "Owner E2E", reviewedAt: new Date() };
+  await db.delete(sema.staffRequests).where(eq(sema.staffRequests.requestedBy, kisi.id));
+  await db.insert(sema.staffRequests).values([
+    { ...ortak, kind: "kasa-duzeltme", subject: cashDaySubject(dun, "marina"), day: dun, title: correctionTitle(dun), payload, message: "Counted again" },
+    { ...ortak, ...karar, kind: "kasa-cikan", subject: "cikan:1", day: dun, title: cashOutRequestTitle("duzelt", dun), payload: {}, status: "approved", reviewNote: "Checked with the slip" },
+    { ...ortak, ...karar, kind: "foto-kaldir", subject: "foto:1", day: dun, title: photoRemovalTitle("kasa-z", dun), payload: {}, status: "superseded", reviewNote: istekNotuMetin.tr.fotografSilindi },
+    { ...ortak, kind: "kapali-gun", subject: cashDaySubject(addDays(gun, 3), "marina"), day: addDays(gun, 3), title: closedTitle(addDays(gun, 3)), payload: {} },
+    { ...ortak, ...karar, kind: "kapali-gun", subject: cashDaySubject(addDays(gun, -4), "marina"), day: addDays(gun, -4), title: closedTitle(addDays(gun, -4)), payload: {}, status: "revoked", reviewNote: istekNotuMetin.tr.isaretKalkti },
+  ]);
+}
+
 async function main() {
   if (!isLocalDbUrl(DB_URL)) {
     console.error("E2E_DATABASE_URL bu bilgisayardaki, göçleri uygulanmış bir Postgres olmalı: deneme kayıt yazar.");
@@ -78,6 +104,7 @@ async function main() {
   const gun = businessDate();
   await tohumla(sql, gun);
   await sql`UPDATE users SET locale = 'en', branch_id = CASE WHEN id = ${k.asil.id} THEN NULL ELSE 'marina' END WHERE id IN (${k.asil.id}, ${k.mudur.id}, ${k.personel.id})`;
+  await istekleriYaz(sql, gun, k.personel);
   const raporGunu = addDays(gun, -4);
   await sql`DELETE FROM cash_reports WHERE date = ${raporGunu} AND branch_id = 'marina'`;
   await sql`DELETE FROM cash_outs WHERE store = 'Market E2E'`;
@@ -232,7 +259,45 @@ async function main() {
         }
     }
 
-    console.log("5. Yönetici (seçimsiz)");
+    denetle(/Cash report correction/.test(await (async () => (await ac(p, `/panel/kasa?gun=${addDays(gun, -1)}`), metin(p)))()), "personelin bekleyen önerisi İngilizce adıyla");
+
+    console.log("5. Dil form açıkken değişir");
+    const acikGun = addDays(gun, -5);
+    await sql`DELETE FROM special_days WHERE date_from = ${acikGun} AND branch_id = 'marina'`;
+    await sql`DELETE FROM cash_reports WHERE date = ${acikGun} AND branch_id = 'marina'`;
+    await sec("marina");
+    await s.setViewportSize({ width: 1280, height: 900 });
+    await ac(s, `/panel/kasa?gun=${acikGun}`);
+    const deger = (ad: string) => s.evaluate<string>(`document.querySelector("${kutu(ad)}")?.value ?? ""`);
+    /** Kişinin dili başka sekmede değişmiş gibi: kayıt değişir, açık sayfa yalnız sunucudan tazelenir */
+    const dileGec = async (dil: "tr" | "en", baslik: RegExp) => {
+      await sql`UPDATE users SET locale = ${dil} WHERE id = ${k.asil.id}`;
+      await s.evaluate("window.next.router.refresh()");
+      denetle(await bekle(s, baslik), `açık sayfa ${dil} oldu`);
+      await durul(s);
+    };
+    await dileGec("tr", /Kasa raporu/);
+    await s.fill(kutu("zTotal"), "1.250");
+    await s.fill(kutu("cash"), "1,5");
+    await dileGec("en", /Cash report/);
+    denetle((await deger("zTotal")) === "1250" && (await deger("cash")) === "1.5", `"1.250" ve "1,5" İngilizcede aynı sayı (${await deger("zTotal")} / ${await deger("cash")})`);
+    await s.fill(kutu("card"), "1,248.50");
+    await dileGec("tr", /Kasa raporu/);
+    denetle((await deger("cash")) === "1,5" && (await deger("card")) === "1248,5", `geri dönünce Türkçe yazım (${await deger("cash")} / ${await deger("card")})`);
+    await dileGec("en", /Cash report/);
+    await s.fill(kutu("countedCash"), "1.5");
+    await s.fill(kutu("openingCash"), "0").catch(() => {});
+    await s.fill(kutu("note"), "Checked twice");
+    await s.click("main button:has-text('Send the report')");
+    let acik: { z_total: string; cash: string; card: string }[] = [];
+    for (let i = 0; i < 60 && !acik.length; i++) {
+      acik = await sql`SELECT z_total, cash, card FROM cash_reports WHERE date = ${acikGun} AND branch_id = 'marina'`;
+      if (!acik.length) await new Promise((r) => setTimeout(r, 250));
+    }
+    denetle(Number(acik[0]?.z_total) === 1250 && Number(acik[0]?.cash) === 1.5 && Number(acik[0]?.card) === 1248.5, `gönderilen tutarlar yazıldığı gibi (${JSON.stringify(acik[0] ?? null)})`);
+    if (!acik.length) console.log(`      ileti: ${(await ileti(s)).replace(/\n/g, " / ").slice(0, 400)}`);
+
+    console.log("6. Yönetici (seçimsiz)");
     await sql`UPDATE users SET locale = NULL WHERE id IN (${k.asil.id}, ${k.mudur.id}, ${k.personel.id})`;
     await sec("marina");
     await s.setViewportSize({ width: 1280, height: 900 });

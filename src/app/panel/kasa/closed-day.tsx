@@ -10,6 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { CLOSED_REASON_MAX, closedDialogText, closedEndedTitle } from "@/lib/closed-days";
+import { istekNotu } from "@/lib/istek-gorunumu";
 import { longDateTR } from "@/lib/reminders";
 import { isYeriMetni } from "@/lib/sube-tipi";
 import { markClosedDay, requestClosedDay } from "@/server/actions/closed-days";
@@ -86,7 +87,7 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
     title = m.closedDay.yoneticiBildirimiReddettiRaporu(p.rejected.note ? `: ${p.rejected.note}` : "");
   } else if (p.role === "staff" && p.ended) {
     // Geri alınan ya da kapanan bildirimden sonra düğme yok: aynı gün yeniden bildirilemez (denetim 13 Kasım SB-X1)
-    title = closedEndedTitle(p.ended.status, p.ended.note, dil);
+    title = closedEndedTitle(p.ended.status, p.ended.note === null ? null : istekNotu(p.ended.note, dil), dil);
   } else if (p.role === "staff" && !p.canAsk) {
     return null;
   } else {

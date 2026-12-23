@@ -159,7 +159,7 @@ export const okcMetin = katalog("okc", {
     fisSayisiAlisilmadikFise: (x) => `The number of receipts is unusual (${x}); check the slip.`,
     fisleKarsilastirin: "Compare with the slip.",
     s1RakamFistekiOtekileri: "1 figure doesn’t match the others on the slip; compare the orange one with the slip.",
-    rakamBirbiriniTutmuyorTuruncu: (n) => `${n} figures don’t match; compare the orange ones with the slip.`,
+    rakamBirbiriniTutmuyorTuruncu: (n) => `${n} ${Number(n) === 1 ? "figure doesn’t match; compare the orange one" : "figures don’t match; compare the orange ones"} with the slip.`,
     icinToplamVeKdv: (rate) => `Enter both the total and the VAT for ${rate}%`,
     kdvToplamindanBuyukOlamaz: (rate) => `VAT at ${rate}% can’t be more than its total`,
     yazarkasaGunlukToplamiGerekli: "The cash register daily total is required (you can also leave the section empty)",

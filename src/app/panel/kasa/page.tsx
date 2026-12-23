@@ -243,7 +243,7 @@ async function staffAsilposDescription(searchParams: PageProps<"/panel/kasa">["s
   if (state) return staffAsilposDescriptionOf(state, dil);
   // Gün sonundan önce: rapor AsilPOS'tan gelecek (formun yerindeki bilgiyle aynı kural)
   // kasa.asilpos: günün kasanın kendi şubesinin AsilPOS günü olup olmadığı (çok şube; loadKasaAsilpos şubenin geçiş günüyle)
-  const [kasa, report] = await Promise.all([loadKasaAsilpos(date, getDb(), till).catch(() => NO_ASILPOS), getCashReport(date, "staff", till).then(Boolean).catch(() => true)]);
+  const [kasa, report] = await Promise.all([loadKasaAsilpos(date, getDb(), till, dil).catch(() => NO_ASILPOS), getCashReport(date, "staff", till).then(Boolean).catch(() => true)]);
   if (staffBeforeAsilposDayEnd({ admin: false, asilposDay: kasa.asilpos, dayEnd: kasa.day !== null, hasReport: report })) return asilposStaffBeforeDayEndDescription(dil);
   // Raporu elle girilmiş kör gün (yönetici gün sonundan önce girdi): "kasadaki nakdi sayın ve buraya girin" denmez
   return report && staffBlindDay({ admin: false, asilposDay: kasa.asilpos }) ? blindText(dil).description : null;
@@ -431,7 +431,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     showForm ? previousOkc(date) : Promise.resolve<OkcPrev>({ z: null, cum: null }),
     // Günün kasası ve AsilPOS'un bu günün sonu ("AsilPOS'tan doldur", docs/ASILPOS.md): yalnız geçiş gününden sonraki
     // günlerde; okunamazsa (null) form ModPOS'a göre açılır, bant görünmez; kör kasa kapalı kalır (staffBlindView)
-    showForm ? loadKasaAsilpos(date).catch(() => null) : Promise.resolve(NO_ASILPOS),
+    showForm ? loadKasaAsilpos(date, undefined, undefined, dil).catch(() => null) : Promise.resolve(NO_ASILPOS),
     // AsilPOS kasaları (kütükten; okunamazsa null: eski kurulumun şubesi kasa sayılır, kör kasa kapalı kalır)
     loadPosTillIds()
       .then((t) => t.ids)
@@ -441,7 +441,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     report && report.revision > 1 ? cashRevisionsFor([report.id]) : Promise.resolve([]),
     report && report.revision > 1 ? proposedByForReports([report.id]) : Promise.resolve(new Map<number, Map<number, string>>()),
     // Personel: bu raporun bekleyen istekleri (kendisininki tam, başkalarınınki yalnız adı); yönetici: formdaki bant
-    !admin && report ? pendingCashForDay(date, user) : Promise.resolve(null),
+    !admin && report ? pendingCashForDay(date, user, dil) : Promise.resolve(null),
     admin && showForm ? pendingCashForDayAdmin(date) : Promise.resolve([]),
     admin ? Promise.resolve([]) : myCashRequests(user.id),
     // Personel: dünden eski, raporu girilmemiş son 14 gün (geç rapor)
@@ -550,7 +550,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           return { text, link: whatsappLink(text, settings.whatsapp) };
         }
         const extras = extrasFrom(photoInfo, shownOuts, report, asilposState);
-        const shown = staffAsilposAuto ? { ...report, note: staffAutoNote(report.note, report) } : report;
+        // dil-sabit: WhatsApp metni işletmenin dilinde (Türkçe), okuyanın değil
+        const shown = staffAsilposAuto ? { ...report, note: staffAutoNote(report.note, report, "tr") } : report;
         const text = whatsappText(shown, {
           by: report.submittedByName,
           revision: report.revision,
@@ -849,7 +850,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     cashRevisionsFor(revised),
     proposedByForReports(revised),
     // Geç raporlar: onaylananlar (rapora göre) ve onay bekleyenler (güne göre)
-    lateRequestsByReport(monthReports.map((r) => r.id)),
+    lateRequestsByReport(monthReports.map((r) => r.id), dil),
     pendingLateByDay(`${month}-01`, monthEnd),
     // ModPOS kasa föyü (docs/arsiv/MODPOS-API.md › Nerede görünür), yalnız yöneticiye: saklanan föy okunur, ModPOS'a istek
     // gitmez; okunamazsa kart, rozet ve satır görünmez, sayfa bozulmaz. Personel dalı bunları hiç okumaz
@@ -860,7 +861,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     // AsilPOS gününün Pavo – AsilPOS kart karşılaştırması (yalnız yöneticiye; okunamazsa kart görünmez)
     showForm && asilposState.asilpos ? loadAsilposBankPos(date, undefined, view.till).catch(() => null) : Promise.resolve(null),
     // AsilPOS gününün Faz 2 ayrıntısı (yazarkasadan geçmeyen, iptaller, yazarkasa Z no, KDV, düzeltme; yalnız yöneticiye)
-    showForm && asilposState.asilpos ? loadAsilposDayDetail(date, undefined, view.till).catch(() => null) : Promise.resolve(null),
+    showForm && asilposState.asilpos ? loadAsilposDayDetail(date, undefined, view.till, dil).catch(() => null) : Promise.resolve(null),
   ]);
   const checks = carryChecks(monthReports, before);
   const lastReport = monthReports[0];
@@ -1124,7 +1125,7 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
     myCashRequests(user.id),
     previousOkc(date),
     // AsilPOS gününde Z AsilPOS'un gün sonundan dolar, fotoğraf gerekmez; gelmediyse yazarkasa Z'si (G8)
-    loadKasaAsilpos(date).catch(() => NO_ASILPOS),
+    loadKasaAsilpos(date, undefined, undefined, dil).catch(() => NO_ASILPOS),
     loadPosTillIds()
       .then((t) => t.ids)
       .catch(() => null),
@@ -1216,7 +1217,7 @@ async function StaffAsilposDay({ date, view, photo }: { date: string; view: Kasa
         <Card>
           <CardHeader icon={<ReceiptText />} title={soz.sayfa.kasaRaporu2(longDateTR(date, dil))} description={soz.sayfa.asilposGunSonundan} />
           <div className="px-5 pb-5">
-            <CashBreakdown report={{ ...report, note: staffAutoNote(report.note, report) }} audience="staff" kasa="AsilPOS" blind={report.blind === true} />
+            <CashBreakdown report={{ ...report, note: staffAutoNote(report.note, report, dil) }} audience="staff" kasa="AsilPOS" blind={report.blind === true} />
           </div>
         </Card>
       ) : (

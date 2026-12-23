@@ -244,7 +244,7 @@ export const kasaGunMetin = katalog("kasaGun", {
       dusuldu: "deducted",
       bankaPos: "Card terminal",
       yok: "None",
-      fis2: (okcReceipts) => `${okcReceipts} receipts`,
+      fis2: (okcReceipts) => `${okcReceipts} ${Number(okcReceipts) === 1 ? "receipt" : "receipts"}`,
       yazarkasaZRaporu: "Cash register Z report",
       yazarkasaZRaporu2: (x) => `Cash register Z report${x}`,
       gunlukToplam: "Daily total",
@@ -267,7 +267,7 @@ export const kasaGunMetin = katalog("kasaGun", {
       temizle: "Clear",
     },
     reportSheet: {
-      fis: (receipts) => `${receipts} receipts`,
+      fis: (receipts) => `${receipts} ${Number(receipts) === 1 ? "receipt" : "receipts"}`,
       fotograf: (photos) => `${photos} ${Number(photos) === 1 ? "photo" : "photos"}`,
       duzeltme: (edits) => `${edits} ${Number(edits) === 1 ? "correction" : "corrections"}`,
       toplamSatis: "Total sales",
@@ -404,7 +404,7 @@ export const kasaGunMetin = katalog("kasaGun", {
       araKasalar: "Mid-day cash checks",
       notlar: "Notes",
       kasasiAcilmamisSatis: "Sales with no till opened",
-      adisyon: (adisyonSayisi) => `${adisyonSayisi} bills`,
+      adisyon: (adisyonSayisi) => `${adisyonSayisi} ${Number(adisyonSayisi) === 1 ? "bill" : "bills"}`,
     },
   },
 });

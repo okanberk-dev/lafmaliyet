@@ -7,6 +7,7 @@
 
 import { addDays } from "./reminders";
 import type { Dil } from "./dil";
+import { hataKaydet, ikiDilde } from "./dil/hata";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
 
 /**
@@ -51,7 +52,8 @@ export const okcPhotosText = (dil: Dil = "tr") => {
   const m = kasaRaporuMetin(dil);
   return m.photoRules.yazarkasaZBolumuneEn(MAX_OKC_PHOTOS);
 };
-export const OKC_PHOTOS_TEXT = okcPhotosText();
+/** Sunucunun attığı metin: Türkçesi kayıtta anahtardır, ekranda okuyanın diline çevrilir (cozHata) */
+export const OKC_PHOTOS_TEXT = hataKaydet(ikiDilde(okcPhotosText));
 
 /** Fotoğraftan okumanın durumu (src/server/ai/claude.ts aiStatus): açık, kapalı, anahtar yok, bugünkü sınır doldu */
 export type ReadingState = "on" | "off" | "nokey" | "cap";

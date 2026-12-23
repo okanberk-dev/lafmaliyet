@@ -3,7 +3,7 @@ import { Store } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import type { AsilposDayDetail } from "@/lib/asilpos/gun-ayrinti";
-import { IADE_BELGE_BASLIGI, IADE_OZET_BASLIGI } from "@/lib/asilpos/iadeler";
+import { iadeBelgeBasligi, iadeOzetBasligi } from "@/lib/asilpos/iadeler";
 import type { Dil } from "@/lib/dil";
 import { kasaFormMetin } from "./form-metin";
 
@@ -16,7 +16,8 @@ import { kasaFormMetin } from "./form-metin";
 export function AsilposDayCard({ detail, dil = "tr" }: { detail: AsilposDayDetail & { sends: number }; dil?: Dil }) {
   const m = kasaFormMetin(dil);
   // Önceki gün iadeleri (KP-17a) aynı ekranda kendi kartında (iade-card.tsx): burada yinelenmez
-  const sections = detail.sections.filter((x) => x.title !== IADE_OZET_BASLIGI && x.title !== IADE_BELGE_BASLIGI);
+  const iadeler = [iadeOzetBasligi(dil), iadeBelgeBasligi(dil)];
+  const sections = detail.sections.filter((x) => !iadeler.includes(x.title));
   if (!sections.length && !detail.correction) return null;
   const sends = detail.sends > 1 ? m.asilposDayCard.kezGonderildiPaneldeSon(detail.sends) : null;
   return (

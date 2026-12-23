@@ -85,13 +85,14 @@ ekran İngilizce tablosundan izlenir):
 **Dalda, birleşmeyi bekliyor: `dil-kasa-sayim` (#613, 0.143.0, göç yok).** Kasa raporu (form, ay görünümü, Teslim defteri,
 AsilPOS ve eski kasa günleri, kasadan çıkanlar, istekler, kapalı günler) ve kafenin Sayım ekranları (Stok sayımı, Tahmini stok,
 Mal girişi, Eldeki stok, Geçmiş dönem) kişinin dilinde: metin, hata iletisi, sayı ve sayı kutusu. Dil seçmeyende değişiklik
-yok. Bilerek Türkçe kalan: kasa e-postası, WhatsApp metni, işlem geçmişi, kendiliğinden yazılan notlar, indirilen dosyalar,
-zil satırları. `dil-bugun` (#612) ile ortak dosyalar: hangisi ikinci birleşirse `src/lib/dil/turkce-ascii.ts` yeniden üretilir
+yok. Bilerek Türkçe kalan: kasa e-postası, WhatsApp metni, işlem geçmişi, indirilen dosyalar, zil satırları, zayi isteklerinin
+iletileri (Zayi ekranıyla çevrilir). Saklanan sistem notları ekranda okuyanın dilinde (docs/DIL.md › Saklanan metin). `dil-bugun` (#612) ile ortak dosyalar: hangisi ikinci birleşirse `src/lib/dil/turkce-ascii.ts` yeniden üretilir
 (`npx tsx scripts/turkce-ascii.ts`); "kasadan çıkan" orada "Cash out", burada "Cash-outs" yazıldı, birleşince tek yazıma iner.
 
 Uyarlanan testler: ekran sözünü kaynakta arayan testler çevrilmiş dosyayı `turkceKaynak` ile okuyor (savları aynı); bağlantı
 yanıtının alan listesi `kisiDilleri` ile, sorgu listesi `kdil` ile uzadı; yönetici kapsamı ve üst çubuk testlerinde birer sav
-yeni biçime uyarlandı.
+yeni biçime uyarlandı. Çağrının kendisini arayan savlar da (dil parametresi eklenen yerler) yeni yazıma uyarlandı; dosya dosya
+listesi #613'ün açıklamasında.
 
 **Dalda, birleşmeyi bekliyor: `magaza-az-kalan-esigi` (#611, 0.141.0, göç 0154, yalnız ekleme).** Mağazada ürün başına az kalan
 eşiği (form, toplu işlem, içe aktarma sütunu) ve mağazanın kendi eşiği (Stok özetinde). Kural `docs/MAGAZA-STOK.md` › Az kalan

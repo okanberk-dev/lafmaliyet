@@ -353,7 +353,7 @@ export interface ReceiptList {
  * seçilmişler, ikisi de en yeni önce; en çok RECEIPT_LIMIT. Sayılar kesilmeden önce bütün dönemden (bulgu 42: liste
  * 100'de sessizce kesiliyor, sayaç da yalnız ilk 100'ü sayıyordu; dönem uzunsa eski seçilmeyen fatura görünmüyordu).
  */
-export async function loadReceiptInvoices(from: string, to: string, db: DB = getDb(), limit = RECEIPT_LIMIT, scope: BranchScope = ALL_BRANCHES): Promise<ReceiptList> {
+export async function loadReceiptInvoices(from: string, to: string, db: DB = getDb(), limit = RECEIPT_LIMIT, scope: BranchScope = ALL_BRANCHES, dil: Dil = "tr"): Promise<ReceiptList> {
   const bl = s.parasutBillLines;
   const inv = s.invoices;
   const ln = s.parasutProductLinks;
@@ -386,7 +386,7 @@ export async function loadReceiptInvoices(from: string, to: string, db: DB = get
     const ing = ingById.get(r.ingredientId);
     if (!ing || !Number.isFinite(r.qty)) continue;
     const cur = out.get(r.id) ?? { id: r.id, date: r.date, supplier: r.supplier, branchId: r.branchId ?? null, companyWide: r.companyWide, items: [], more: 0, all: [] };
-    cur.all.push(`${ing.name} ${stockQty(r.qty, displayUnit(ing))}`);
+    cur.all.push(`${ing.name} ${stockQty(r.qty, displayUnit(ing), dil)}`);
     out.set(r.id, cur);
   }
   const { shown: list, elsewhere } = receiptsInScope([...out.values()], scope);

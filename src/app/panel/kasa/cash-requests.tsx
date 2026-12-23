@@ -13,7 +13,9 @@ import { Field, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { stampTR } from "@/lib/cash-report";
 import { genitive } from "@/lib/recipe-change";
-import { STATUS_LABEL, type StaffRequestStatus } from "@/lib/staff-requests";
+import { istekBasligi, istekNotuMetni, kararNotu } from "@/lib/istek-gorunumu";
+import { istekDurumuMetin } from "@/lib/personel-istek-metin";
+import type { StaffRequestStatus } from "@/lib/staff-requests";
 import { requestCashDelete } from "@/server/actions/cash-requests";
 import { withdrawStaffRequest } from "@/server/actions/staff-requests";
 import type { MyCashRequest, OtherPending, OwnCorrection, OwnDelete } from "@/server/data/cash-requests";
@@ -207,17 +209,17 @@ export function MyCashRequests({ requests }: { requests: MyCashRequest[] }) {
         {requests.map((r) => (
           <li key={r.id} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 px-5 py-3 text-sm">
             <div className="min-w-0 flex-1 basis-56">
-              <p className="font-medium break-words text-ink">{r.title}</p>
+              <p className="font-medium break-words text-ink">{istekBasligi(r, dil)}</p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-mute">
                 <Badge tone={REQUEST_TONE[r.status]} dot>
-                  {STATUS_LABEL[r.status]}
+                  {istekDurumuMetin(dil)[r.status]}
                 </Badge>
                 <span className="tabular">{stampTR(r.status === "pending" ? r.createdAt : r.updatedAt, dil)}</span>
               </p>
               {r.reviewNote ? (
                 <p className="mt-1 text-[13px] break-words text-ink-soft">
                   {/* Yalnız kararın notu yöneticinin; kapanma, kaldırılma ve sıfırlama notları sistemin */}
-                  {r.status === "approved" || r.status === "rejected" ? m.cashRequests.yonetici(r.reviewNote) : r.reviewNote}
+                  {kararNotu(r.status) ? m.cashRequests.yonetici(r.reviewNote) : istekNotuMetni({ status: r.status, reviewNote: r.reviewNote }, dil)}
                 </p>
               ) : null}
             </div>

@@ -3,7 +3,9 @@ import { DoorClosed } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { stampTR } from "@/lib/cash-report";
-import { STATUS_LABEL, type StaffRequestStatus } from "@/lib/staff-requests";
+import { istekNotuMetni } from "@/lib/istek-gorunumu";
+import { istekDurumuMetin } from "@/lib/personel-istek-metin";
+import type { StaffRequestStatus } from "@/lib/staff-requests";
 import { isYeriMetni } from "@/lib/sube-tipi";
 import { shortDateTR } from "@/lib/takvim";
 import type { Dil } from "@/lib/dil";
@@ -28,10 +30,10 @@ export function ClosedRequestsCard({ closed, isTuru, dil = "tr" }: { closed: { i
             <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm">
               <span className="min-w-0 flex-1 basis-40 font-medium text-ink">{shortDateTR(c.day, dil)}</span>
               <Badge tone={TONE[c.status] ?? "gray"} dot>
-                {STATUS_LABEL[c.status]}
+                {istekDurumuMetin(dil)[c.status]}
               </Badge>
               <span className="text-[13px] text-ink-mute tabular">{stampTR(c.createdAt, dil)}</span>
-              {c.reviewNote ? <p className="w-full text-[13px] break-words text-ink-soft">{c.reviewNote}</p> : null}
+              {c.reviewNote ? <p className="w-full text-[13px] break-words text-ink-soft">{istekNotuMetni({ status: c.status, reviewNote: c.reviewNote }, dil)}</p> : null}
             </li>
           ))}
         </ul>

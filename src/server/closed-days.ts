@@ -9,7 +9,7 @@ import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import {
   branchChecklistRuns,
   branchStaffWrites,
-  CLOSED_TEXT,
+  closedText,
   ClosedDayPayload,
   closedDaysIn,
   closedMarksOf,
@@ -28,6 +28,7 @@ import { posZSchema, type PosDayZ } from "@/lib/asilpos/day";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import { isAsilposDay, kasaName } from "@/lib/asilpos/switch";
 import type { Dil } from "@/lib/dil";
+import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { countedTillIds, switchDayFor } from "@/lib/pos/tills";
 import { addDays, longDateTR } from "@/lib/reminders";
@@ -110,7 +111,8 @@ export async function closedDayRefusal(date: string, role: "admin" | "staff", db
   if (role === "admin") return null;
   if (!(await isClosedDay(date, db, branchId))) return null;
   const [sube] = branchId ? await db.select({ isTuru: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)) : [];
-  return isYeriMetni(CLOSED_TEXT.refusal, sube?.isTuru);
+  // Kayıtlı metin: yazan eylem ve çekirdek düz metni atar, ekranda okuyanın dilinde çıkar (cozHata)
+  return hataKaydet(ikiDilde((dil) => isYeriMetni(closedText(dil).refusal, sube?.isTuru)));
 }
 
 /**

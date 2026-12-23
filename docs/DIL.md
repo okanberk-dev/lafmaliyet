@@ -100,9 +100,25 @@ okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Tarih 
 değişmez. Sayı yazılan ekran çevrilirken kutusu gösterimle **aynı anda** okuma kuralına (`sayiOku`, `yuzdeOku`, `adetOku`)
 geçer: Kasa raporu'nun tutarları, sayım, mal girişi ve kritik eşik kutuları geçti; çevrilmemiş ekranın kutusu Türkçe yazımı
 okur. Cihazda duran taslak yazıldığı dili taşır; başka dildeki formda o dilde okunur, formun dilinde yazılır
-(`src/lib/dil/taslak-sayi.ts`). Kayıttaki birim adı değişmez, ekranda `birimAdi` ile okunur; kayıttaki hazır neden (`adjustReasonText`) okuyanın dilinde gösterilir. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
+(`src/lib/dil/taslak-sayi.ts`). Dil form açıkken değişirse kutudaki yazım yazıldığı dilde okunur, yeni dilde yazılır
+(`useYazimDili`, `src/components/dil/yazim-dili.ts`): sayı ve taslak değişmez.
+
+Nokta ve ardından üç rakam ("1.250") Türkçede bin iki yüz ellidir, İngilizcede bir tam çeyrek. İngilizce kutuda tutar ve adet için iki
+türlü okunur sayılır ve sorulur (`tutarOku`, `miktarOku`; "1,250" ya da "1250" sorulmaz). KG ve LT üç ondalık taşır: kabul edilir, kutunun
+altında okunan miktar yazar ("= 1.25 KG").
+
+Kayıttaki birim adı değişmez, ekranda `birimAdi` ile okunur; kayıttaki hazır neden (`adjustReasonText`) okuyanın dilinde gösterilir. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
 her para birimine açık ekranlar `src/lib/dil/ortak-bicim.ts`'i kullanır ([PARA-BICIMI.md](PARA-BICIMI.md)). Dosyadan ya da
 yapıştırmadan gelen sayı belgenin dilindedir, kişinin değil (`// dil-sabit: belge`).
+
+## Saklanan metin
+
+Veritabanında duran metin Türkçe kalır: zil, işlem geçmişi, e-posta ve WhatsApp aynı satırı okur. Sistemin yazdığı ekranda
+okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada yazılan neden) çevrilmez.
+
+- Personelin isteği (İsteklerim, Kapalı gün bildirimlerim): başlık tür ve günden kurulur, kapatan notun karşılığı katalogdadır
+  (`src/lib/istek-gorunumu.ts`, `src/lib/istek-notu-metin.ts`). Yeni kapanma nedeni katalogla birlikte yazılır; testi arar.
+- AsilPOS'un otomatik raporunun notu: `staffAutoNote(not, rapor, dil)` (`src/lib/asilpos/otomatik-not.ts`).
 
 ## Terimler
 
@@ -137,8 +153,10 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
   `yalinKaynak(yol)`: dili taşıyan yazım da sadeleşir.
 - `tests/dil-kasa-sayim.test.ts`: Kasa raporu ve Sayım'ın kurduğu cümleler ve okuduğu sayılar; dil verilmeyen çağrı eski
   Türkçesiyle aynı, İngilizcesinde Türkçe sözcük yok, eylemlerin iletileri kayıtlı.
-- `scripts/dil-kasa-e2e.ts`: İngilizce kişi kasa raporu ve sayım girer; Kasa ve Sayım'ın ekranlarında Türkçe sözcük ve yatay
-  taşma aranır.
+- `tests/dil-form-acikken.test.ts`: dil form açıkken değişince sayı ve taslak aynı. `tests/dil-istek-gorunumu.test.ts`,
+  `tests/dil-otomatik-not.test.ts`: saklanan metin okuyanın dilinde, Türkçesi birebir.
+- `scripts/dil-kasa-e2e.ts`: İngilizce kişi kasa raporu ve sayım girer, dil form açıkken değişir; Kasa ve Sayım'ın ekranlarında
+  Türkçe sözcük ve yatay taşma aranır.
 - `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı. İkisi de CI işi değildir; ekran çeviren her PR'da koşulur.
 

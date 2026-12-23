@@ -17,11 +17,11 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import type { CashReportFields } from "../src/lib/cash-report";
-import { BLIND_COUNT_TEXT } from "../src/lib/kor-sayim";
+import { BLIND_COUNT_TEXT, blindCountText } from "../src/lib/kor-sayim";
 import { HANDOVER_TEXT } from "../src/lib/teslim";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
-import { UserError } from "../src/server/user-error";
+import { UserError, userErrorMetni } from "../src/server/user-error";
 
 const URL = process.env.KOR_SAYIM_TEST_DATABASE_URL;
 /** Türkiye saatiyle an */
@@ -127,10 +127,13 @@ describe("Kör sayım ve teslim defteri: veritabanında", { skip: !URL && "KOR_S
     assert.equal((await blind.cashCountsOn(db, day, "tuzla")).length, 1);
     // Farklı sayılan reddedilir, kilitli sayımı söyler
     await refused(save(users.ayse, day, { countedCash: 3_400 }), /kilitli sayımdan \(3\.500\s₺\) farklı/);
+    // Ret okuyanın dilinde, tutarı da o dilin yazımıyla
+    await assert.rejects(save(users.ayse, day, { countedCash: 3_400 }), (e: unknown) => e instanceof UserError && /3,500\s₺/.test(userErrorMetni(e, "en")) && !/kilitli/.test(userErrorMetni(e, "en")));
     const ok = await save(users.ayse, day, {});
     assert.equal(ok.kind, "saved");
     // Değişiklik nedensiz olmaz; nedeniyle yeni satır, kilit "değişti"
     await refused(blind.lockCashCountCore(db, users.ayse, { date: day, branchId: "tuzla", amount: 3_550 }, now), BLIND_COUNT_TEXT.reason);
+    await assert.rejects(blind.lockCashCountCore(db, users.ayse, { date: day, branchId: "tuzla", amount: 3_550 }, now), (e: unknown) => e instanceof UserError && userErrorMetni(e, "en") === blindCountText("en").reason);
     const changed = await blind.lockCashCountCore(db, users.ayse, { date: day, branchId: "tuzla", amount: 3_550, reason: "Çekmecenin altında 50 ₺ çıktı" }, tr(`${day}T22:10`));
     assert.equal(changed.changed, true);
     const rows = await blind.cashCountsOn(db, day, "tuzla");

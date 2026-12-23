@@ -211,6 +211,14 @@ describe("Kasa istekleri: veritabanında düzeltme ve silme isteği, karar", { s
     assert.equal(view.own.length, 1);
     assert.deepEqual(Object.keys(view.others[0]).sort(), ["createdAt", "kind", "requestedByName"]);
     assert.equal(view.others[0].requestedByName, "Mehmet");
+    // Aynı öneri İngilizce ekranda: satırlar ve sonuç o dilde, tutar İngilizce ayraçla; Türkçe görünüm bugünkü gibi
+    const en = (await loaders.pendingCashForDay(day, users.ayse, "en")).own[0];
+    const tr2 = view.own[0];
+    assert.ok(en.kind === "kasa-duzeltme" && tr2.kind === "kasa-duzeltme");
+    assert.match(tr2.lines.join(), /Teslim edilen/);
+    assert.doesNotMatch([...en.lines, en.result, en.carry].join(), /[ğışçöüİ]|Teslim|kasa/);
+    assert.match(en.lines.join(), /2,000/);
+    assert.deepEqual(en.proposed, tr2.proposed, "öneri aynı, yalnız yazımı değişir");
     // Mehmet'inki onaylanır: rapor r2, Ayşe'ninki kapanır ("Rapor başka bir istekle düzeltildi")
     const out = await review(users.ali, m.row.id, m.row.version, 1, "approve", now);
     assert.equal(out.status, "approved");

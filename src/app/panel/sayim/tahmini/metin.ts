@@ -120,7 +120,7 @@ export const tahminiMetin = katalog("tahmini", {
       uruneBagliOlmayanYa: "Not linked to a product, or the recipe is empty: no ingredients were deducted and the stock looks too high.",
       ayarlarAsilposKasaBaglanir: (x) => `${x} Link them in Settings › AsilPOS (till).`,
       uruneBagliDegil: "Not linked to a product",
-      urunlerSiteMenusuBaglanir: (x) => `${x} Link them in Products › Site menu.`,
+      urunlerSiteMenusuBaglanir: (x) => `${x} Link them in Products › Website menu.`,
       onlinePanelUrununeBagli: "Online, not linked to a panel product",
       urunlerKarlilikReceteYazilir: (x) => `${x} Write the recipe in Products & profitability.`,
       recetesiBos: "Recipe is empty",

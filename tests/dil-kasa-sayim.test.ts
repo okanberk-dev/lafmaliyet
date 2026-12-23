@@ -185,7 +185,7 @@ const CUMLELER: [string, (dil?: Dil) => unknown, unknown, unknown][] = [
     "paket fiyatı",
     (d) => ["1.250,50", "1,250.50", "abc", ""].map((s) => readPackagePrice(s, d)),
     [{"value": 1250.5, "error": null}, {"value": 1250.5, "error": null}, {"value": null, "error": "Paket fiyatını sayıyla yazın"}, {"value": null, "error": null}],
-    [{"value": null, "error": "This number can be read two ways; use a dot for decimals (e.g. 1.5)"}, {"value": 1250.5, "error": null}, {"value": null, "error": "Enter the package price as a number"}, {"value": null, "error": null}],
+    [{"value": null, "error": "This number can be read two ways; use a dot for decimals (e.g. 1.5)"}, {"value": 1250.5, "error": null}, {"value": null, "error": "Enter the pack price as a number"}, {"value": null, "error": null}],
   ],
   // sayım
   [
@@ -350,7 +350,7 @@ const CUMLELER: [string, (dil?: Dil) => unknown, unknown, unknown][] = [
     "sayım miktarı AD",
     (d) => ["1.500", "1,500", "12"].map((s) => formQty(AD, s, d)),
     [1500, 1.5, 12],
-    [1.5, 1500, 12],
+    [null, 1500, 12],
   ],
   [
     "okunamayan sayım",

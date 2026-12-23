@@ -14,8 +14,10 @@ import { after, before, describe, test } from "node:test";
 
 import { and, eq } from "drizzle-orm";
 
-import { CLOSED_TEXT } from "../src/lib/closed-days";
+import { CLOSED_TEXT, closedText } from "../src/lib/closed-days";
+import { cozHata } from "../src/lib/dil/hata";
 import { addDays } from "../src/lib/reminders";
+import { isYeriMetni } from "../src/lib/sube-tipi";
 import * as s from "../src/server/db/schema";
 
 import { BUGUN, girisYap, KENYA_TUTAR, kur, SIMDI, type Ortam } from "./helpers/para-altin-db";
@@ -153,6 +155,10 @@ describe("Mağazanın kasa raporu", { skip: !URL_ && "KASA_MAGAZA_TEST_DATABASE_
     await o.db.insert(s.specialDays).values(["nairobi", "tuzla"].map((branchId) => ({ kind: "kapali" as const, title: "Tadilat", dateFrom: "2026-11-03", dateTo: "2026-11-03", branchId, effect: -1, createdByName: "Deneme" })));
     assert.equal(await closedDayRefusal("2026-11-03", "staff", o.db, "tuzla"), CLOSED_TEXT.refusal);
     assert.equal(await closedDayRefusal("2026-11-03", "staff", o.db, "nairobi"), "Bu gün mağaza kapalı işaretli; kayıt girilemez. Kapalı değilse yöneticiye söyleyin");
+    // Kasadan çıkan ve zayi bu metni düz atar: ekranda okuyanın dilinde çıkar, mağazanın sözüyle
+    assert.equal(cozHata((await closedDayRefusal("2026-11-03", "staff", o.db, "nairobi"))!, "en"), isYeriMetni(closedText("en").refusal, "perakende"));
+    assert.equal(cozHata((await closedDayRefusal("2026-11-03", "staff", o.db, "tuzla"))!, "en"), closedText("en").refusal);
+    assert.notEqual(isYeriMetni(closedText("en").refusal, "perakende"), closedText("en").refusal, "İngilizcede de mağazanın sözü");
     assert.equal(await closedDayRefusal("2026-11-03", "admin", o.db, "nairobi"), null);
     assert.equal(await closedDayRefusal("2026-11-04", "staff", o.db, "nairobi"), null);
   });

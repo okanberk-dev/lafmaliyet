@@ -334,7 +334,7 @@ export const eldekiMetin = katalog("eldeki", {
       faturalarCekildi: "Invoices imported",
       cekimOzeti: (_ozet, yarim) => (yarim ? "Time ran out; the rest comes with the next import." : ""),
       faturalariGunlukOtomatikCekimi: "Gets the invoices now, without waiting for the daily automatic import. At least 2 minutes apart.",
-      cekiliyor: "Taking the photo…",
+      cekiliyor: "Importing…",
       faturalariSimdiCek: "Import invoices now",
       stokDonemiMuhurlendi: (branchName) => `${branchName}: stock period locked`,
       tarihineKadarKapandiYeni: (endsOn) => `Closed up to ${endsOn}; a new period has started.`,

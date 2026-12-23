@@ -343,7 +343,7 @@ export async function sealLedgerPeriod(
       // Dondurulmuş açılışın DEĞERİ de hesabınkiyle aynı olmalı: yeniden mühür (dilim 6-3b) sonraki dönemin açılışını aynı
       // satırda değiştirir; arada değiştiyse hesap eski açılışla yapıldı, yazılmaz
       if (frozenAtRead && !sameJson(row.openingLayers, openingAtRead)) {
-        return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (dönemin açılışı bu arada düzeltildi); yeniden deneyin.", wait: "gecici" as const };
+        return { status: "bekliyor" as const, reason: zMetin(stokHata, (m) => m.donemAcilisDuzeltildi), wait: "gecici" as const };
       }
       // Modelden sonra bu şubenin sayımı (geçen aya kadar; kapatan ay içinde) değiştiyse hesap eski sayımla yapıldı: yazılmaz.
       // Kilit alındı: bundan sonra gelen sayım kaydı mührü bekler
@@ -353,7 +353,7 @@ export async function sealLedgerPeriod(
       // Hesaptan sonra bu döneme mal girişi, düzeltme, transfer yazıldıysa ya da biri iptal edildiyse hesap eksik: yazılmaz.
       // Kilit alındı: bundan sonra gelen yazım dönemi mühürlü bulur
       if ((await ledgerEntriesStamp(tx, branchId, open.startsOn, endsOn)) !== stampAtRead) {
-        return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (bu arada stok hareketi girildi ya da iptal edildi); yeniden deneyin.", wait: "gecici" as const };
+        return { status: "bekliyor" as const, reason: zMetin(stokHata, (m) => m.donemHareketDegisti), wait: "gecici" as const };
       }
       // Faturalar damgada değil, her okunuşta kalemlerinden türetilir: hesaptan sonra bu dönemin bir faturası eşitlendiyse,
       // şubesi, tarihi, ürün bağlantısı ya da çarpanı değiştiyse hesap eski girişlerle yapıldı: yazılmaz. Paraşüt eşitlemesi defter

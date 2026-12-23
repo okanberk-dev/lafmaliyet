@@ -8,6 +8,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { kararNotu } from "../src/lib/istek-gorunumu";
+import { STAFF_REQUEST_STATUSES } from "../src/lib/staff-requests";
 import {
   historyOf,
   lateCorrections,
@@ -391,6 +393,7 @@ test("düzenleme öneriye dönünce eklenen fotoğraf sessizce düşmez: bildiri
 test("İsteklerim: 'Yönetici:' yalnız onay ve red notunda; kapanma, kaldırılma ve sıfırlama notu olduğu gibi", () => {
   const ui = read("src/app/panel/kasa/cash-requests.tsx");
   const list = ui.slice(ui.indexOf("export function MyCashRequests"));
-  assert.match(list, /\{r\.status === "approved" \|\| r\.status === "rejected" \? `Yönetici: \$\{r\.reviewNote\}` : r\.reviewNote\}/);
+  assert.match(list, /\{kararNotu\(r\.status\) \? `Yönetici: \$\{r\.reviewNote\}` : istekNotuMetni\(/);
+  assert.deepEqual(STAFF_REQUEST_STATUSES.filter(kararNotu), ["approved", "rejected"]);
   assert.doesNotMatch(list, /r\.status === "superseded" \? r\.reviewNote : `Yönetici:/);
 });

@@ -528,7 +528,7 @@ export const kasaFormMetin = katalog("kasaForm", {
       eskiKasaZRakamlari: "The old till’s Z fills in the figures; the cash register’s figures appear under the fields, compare them with the slip and enter them.",
       okunanRakamlarAlanlarinAltinda: "The figures read appear under the fields; compare them with the slip and enter them.",
       cekinRakamlarBosAlanlara: "Take the photo and the figures fill the empty fields; what you’ve entered doesn’t change.",
-      fis: (raw) => `${raw} receipts`,
+      fis: (raw) => `${raw} ${Number(raw) === 1 ? "receipt" : "receipts"}`,
       zorunlu: "required",
       fotografBekleniyor: "Waiting for the photo…",
       duzeltipOnayla: "Correct and approve",

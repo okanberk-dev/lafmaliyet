@@ -173,7 +173,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
   const siteBranch = siteBranchOf(branchId);
   const [receipts, branches, onlineState] = await Promise.all([
     // Şubenin (şube ayrımı parça 5): şubenin ve şubesi seçilmemiş faturalar, öbürü sayı olarak
-    admin && estimate.from ? loadReceiptInvoices(estimate.from, today, undefined, undefined, branchId) : Promise.resolve<ReceiptList>({ invoices: [], total: 0, unassigned: 0 }),
+    admin && estimate.from ? loadReceiptInvoices(estimate.from, today, undefined, undefined, branchId, dil) : Promise.resolve<ReceiptList>({ invoices: [], total: 0, unassigned: 0 }),
     admin ? listBranches() : Promise.resolve<BranchRow[]>([]),
     admin && estimate.online?.missingMonths.length && siteBranch ? readBranchSalesState(siteBranch) : Promise.resolve<BranchSalesSyncState | null>(null),
   ]);
@@ -468,5 +468,5 @@ async function Threshold({ line, branchId }: { line: StockEstimateLine; branchId
   const dil = await istekDili();
   const initial = thresholdInputValue(line.threshold, line.factor, dil);
   const suggestion = line.suggestedThreshold !== null ? thresholdInputValue(line.suggestedThreshold, line.factor, dil) : null;
-  return <ThresholdInput key={initial} branchId={branchId} ingredientId={line.ingredientId} name={line.name} unit={birimAdi(line.unit, dil)} initial={initial} suggestion={suggestion} />;
+  return <ThresholdInput key={line.threshold ?? "yok"} branchId={branchId} ingredientId={line.ingredientId} name={line.name} unit={birimAdi(line.unit, dil)} factor={line.factor} initial={initial} suggestion={suggestion} />;
 }
