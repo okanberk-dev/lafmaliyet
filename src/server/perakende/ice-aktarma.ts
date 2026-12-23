@@ -44,6 +44,7 @@ import {
 } from "@/lib/perakende/ice-aktarma-dosya";
 import {
   degisiklikSatirlari,
+  urunBilgisiEkle,
   geriAlmaOzu,
   geriAlmaPlani,
   planKur,
@@ -341,7 +342,7 @@ function raporKur(girdi: IceGirdi, sayfa: string | null, p: PlanSonucu, maliyet:
     dosyaNotlari: p.dosyaNotlari,
     sorunlar: p.plan.sorunlar,
     hataliSatirlar: girdi.satirlar.filter(([n]) => hatali.has(n)).map(([n, h]) => [n, h.map(hucreMetni)]),
-    degisiklikler: degisiklikSatirlari(p.plan, p.katalog, maliyet),
+    degisiklikler: urunBilgisiEkle(degisiklikSatirlari(p.plan, p.katalog, maliyet), p.plan, p.katalog, ICE_EKRAN_DEGISIKLIK),
   };
 }
 

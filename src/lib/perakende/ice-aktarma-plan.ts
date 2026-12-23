@@ -552,6 +552,20 @@ export function degisiklikSatirlari(plan: Pick<Plan, "islemler">, katalog: reado
   });
 }
 
+/**
+ * Ekranda gösterilen satırların (ilk `enCok`) fiyatı ve varyantı: aynı adlı renk ve bedenler adından ayırt edilmez. Değer
+ * ürünün aktarmadan sonraki hâlidir; alış maliyeti hiç geçmez
+ */
+export function urunBilgisiEkle(satirlar: readonly DegisiklikSatiri[], plan: Pick<Plan, "islemler">, katalog: readonly KatalogSatiri[], enCok: number): DegisiklikSatiri[] {
+  const byId = new Map(katalog.map((u) => [u.id, u]));
+  return satirlar.map((d, n) => {
+    if (n >= enCok) return d;
+    const i = plan.islemler[n];
+    const u = i.tur === "ekle" ? undefined : byId.get(i.id);
+    return { ...d, urun: { fiyat: i.sonra.fiyat ?? u?.fiyat ?? null, nitelikler: i.sonra.nitelikler ?? u?.nitelikler ?? [] } };
+  });
+}
+
 // ---------------------------------------------------------------- Geri alma
 
 /** Aktarmanın ürün başına günlük kaydı (geri almanın tek doğru kaynağı) */

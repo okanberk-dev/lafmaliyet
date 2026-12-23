@@ -24,6 +24,10 @@ import { deflateRawSync } from "node:zlib";
 
 import ExcelJS from "exceljs";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { Degisiklik } from "../src/components/magaza/ice-aktarma-degisiklik";
 import { gs1SaglamaHanesi, NITELIK_EN_COK } from "../src/lib/perakende/katalog";
 import { hataMetni, urunMetinleri } from "../src/lib/perakende/urun-metin";
 import {
@@ -78,6 +82,7 @@ import { alanDegeriMetni, alanEtiketi, alanKirilimiMetni, iceAktarmaMetinleri, i
 import {
   ayniDeger,
   degisiklikSatirlari,
+  urunBilgisiEkle,
   geriAlmaOzu,
   geriAlmaPlani,
   nitelikBirlestir,
@@ -1487,6 +1492,28 @@ test("değişiklik satırları: yeni üründe alan farkı yok, güncellemede [es
     { satir: 2, islem: "guncelle", urunId: 1, ad: "Duvet King", barkod: "111", sku: "A-1", alanlar: { ad: ["Duvet", "Duvet King"], fiyat: [1_000_00, 1_500_00] } },
     { satir: 3, islem: "ekle", urunId: null, ad: "Yeni", barkod: null, sku: "N-1", alanlar: {} },
   ]);
+});
+
+test("önizlemenin satırında fiyat ve varyant adın yanında: aynı adlı bedenler ayrılır; değişen alan yinelenmez, yalnız ekrandaki satırlarda", () => {
+  const katalog = KATALOG();
+  const p = plan(
+    B,
+    [
+      [null, null, "111", "Duvet King", "1500"],
+      [null, "N-1", null, "Yeni", "100"],
+    ],
+    katalog,
+  );
+  const satirlar = urunBilgisiEkle(degisiklikSatirlari(p, katalog, true), p, katalog, 50);
+  assert.deepEqual(satirlar.map((d) => d.urun?.fiyat), [1_500_00, 100_00]);
+  assert.deepEqual(urunBilgisiEkle(degisiklikSatirlari(p, katalog, true), p, katalog, 1).map((d) => "urun" in d), [true, false]);
+  const ciz = (d: (typeof satirlar)[number]) =>
+    renderToStaticMarkup(createElement(Degisiklik, { d, dil: "en", currency: "KES", country: "KE", yerel: "en-KE", sayi: String }))
+      .replace(/<[^>]+>/g, " ")
+      .replace(/[\s\u00a0\u202f]+/g, " ")
+      .trim();
+  assert.match(ciz({ ...satirlar[1], urun: { fiyat: 100_00, nitelikler: [{ name: "Size", value: "Queen" }] } }), /Yeni Queen · 100 KES/);
+  assert.equal(ciz(satirlar[0]).split("1,500").length, 2, "değişen fiyat yalnız fark satırında");
 });
 
 // ---------------------------------------------------------------- Özellik testleri
