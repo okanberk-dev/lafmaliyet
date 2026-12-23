@@ -80,6 +80,8 @@ geçişinde de değişir: büyük harf kuralı (`text-transform: uppercase`) `la
 
 Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda isteğin dilinde yazılır.
 
+- Eylem dili `attempt`in (ya da `tutucuyla`nın) içinde, yetki kapısından sonra okur; oturumu okuyan rota `kapsamliRota` ile
+  sarılır. Dil oturumdaki kişinindir, oturum kurulmuş tutucu ister ([ROLLER.md](ROLLER.md) › Şubelerle sınırlı yönetici).
 - Yeni ileti: `throw new UserError(dilli(katalog, (m) => m.…))`. Hatanın `message`'ı Türkçesidir (günlük ve testler).
 - Doğrulama: `zMetin(katalog, (m) => m.…)`, alan adı için `zText(dilli(katalog, (m) => m.ad), 80)`. Değeri Türkçe metnin
   kendisidir.
@@ -134,7 +136,8 @@ Ekranın adı metinde menüdekiyle aynı yazılır. "unpaid" yalnız borçtur; �
   terim ve ekran adı her katalogda aynı, sayısı 1 olan metin tekil.
 - `tests/dil-kapsam.test.ts`: listedeki dosyada katalog dışında ekran metni yok. Bilerek sabit metin satırında ya da üstündeki
   satırda `// dil-sabit: <neden>` ister. İçe aktarılan Türkçe sabit (`BÜYÜK_HARF`) de metindir; kayıttaki değer
-  katalog metniyle karşılaştırılmaz (durum dile göre değişmez).
+  katalog metniyle karşılaştırılmaz (durum dile göre değişmez), kayıttaki birim ve neden ekrana olduğu gibi yazılmaz
+  (`birimAdi`, `qtyText`, `wasteReasonText`). Resmî ad da ("KDV") katalogdan gelir.
 - `tests/dil-ileti.test.ts`: çevrilmiş ekranların çağırdığı eylemlerden ulaşılan her `UserError` iki dilde ya da kayıtlı;
   değişkenle gelen ileti testte kaynağıyla yazılır. `tests/dil-site-hatasi.test.ts`: sitenin bütün iletileri çevriliyor.
 - `tests/dil-cozum*.test.ts`, `tests/dil-cerez.test.ts`, `tests/dil-hesap-db.test.ts`: sıra, kapılar, çerezler, seçim.

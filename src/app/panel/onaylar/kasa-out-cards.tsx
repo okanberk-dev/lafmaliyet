@@ -48,7 +48,7 @@ function lineDetail(l: CashOutLineT, para: ParaBicimi, dil: Dil = "tr"): string 
   if (l.kind === "harcama") {
     parts.push(m[DOC[l.docType]]);
     if (l.receiptDate) parts.push(m.fisTarihi(dayMonthTR(l.receiptDate, dil)));
-    if (l.vat !== null) parts.push(`KDV ${para.money(l.vat)}`);
+    if (l.vat !== null) parts.push(m.kdv(para.money(l.vat)));
   }
   if (l.kind === "harcama" && l.description && l.store) parts.splice(1, 0, l.description);
   return parts.join(" · ");

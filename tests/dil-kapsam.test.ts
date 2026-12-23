@@ -78,6 +78,16 @@ test("tarama: kayıttaki değer katalog metniyle karşılaştırılmaz", () => {
   assert.deepEqual(kurallar("const l = rows.filter((m) => m.id === id && m.status !== kod);"), [], "katalog olmayan nesne");
 });
 
+test("tarama: kayıttaki birim ve neden ekrana çevrilmeden yazılmaz; resmî adın İngilizcesi katalogdan", () => {
+  assert.deepEqual(kurallar("const x = <p>{r.unit}</p>;"), ["ham"]);
+  assert.deepEqual(kurallar("const x = <p>{`${c.group} · ${c.unit}`}</p>;"), ["ham"]);
+  assert.deepEqual(kurallar('const x = <p>{[m.a, r.reason].filter(Boolean).join(" · ")}</p>;'), ["ham"]);
+  assert.deepEqual(kurallar('const m = useMetin(k); const x = <Field label={m.miktar(p ? ` (${p.unit})` : "")} />;'), ["ham"]);
+  assert.deepEqual(kurallar("const x = <p>{r.reason && neden(r.reason, dil)} {ad(dil)[r.status]} {birimAdi(r.unit, dil)}</p>;"), []);
+  assert.deepEqual(kurallar('const x = <li key={`${r.name}|${r.unit}`} data-durum={r.status}>{r.status === "a" ? m.a : m.b}</li>;'), []);
+  assert.deepEqual(kurallar("parts.push(`KDV ${tutar}`);"), ["sozcuk"]);
+});
+
 test("tarama: başka dosyadan gelen Türkçe sabit ekrana yazılmaz", () => {
   const s = turkceSabitler([
     { dosya: "src/lib/a.ts", kaynak: 'export const GEREKLI = "Şube seçin";\nexport const NOTU = aMetin.tr.not;\nexport const ILETI = hataKaydet(ikiDilde((dil) => aMetin(dil).x));\nexport const EN_COK = 5;\nexport const YOL = "/panel";\nexport const SECENEK = [{ value: "a", label: "Açık" }];\nexport const ADLAR = { a: "Açık" };' },

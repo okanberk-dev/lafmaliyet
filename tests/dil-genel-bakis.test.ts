@@ -8,15 +8,20 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
 import { menuAverageRow } from "../src/app/panel/urunler/logic";
 import { alertTone } from "../src/app/panel/alert-tone";
 import * as dokum from "../src/app/panel/dashboard-breakdowns";
 import { monthTaskFacts, monthTasks, overdueNotice, type PaymentFacts } from "../src/app/panel/dashboard-tasks";
-import { createModel } from "../src/lib/calc/engine";
+import { StatusBadge } from "../src/components/ui/badge";
+import { createModel, type ProductStatus } from "../src/lib/calc/engine";
 import { alerts, dashboard, fixedCostsForMonth } from "../src/lib/calc/insights";
 import type { Dataset } from "../src/lib/calc/types";
 import type { Dil } from "../src/lib/dil";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import { urunDurumuMetin } from "../src/lib/urun-durumu-metin";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const data: SeedData = JSON.parse(readFileSync(join(__dirname, "fixtures/baslangic/veri.json"), "utf8"));
@@ -104,6 +109,17 @@ test("'Para nereye gitti?' grupları İngilizce, tutarlar aynı", () => {
     const [tr, en] = [fixedCostsForMonth(model, m), fixedCostsForMonth(model, m, "en")];
     assert.deepEqual(en.flow.map((f) => f.amount), tr.flow.map((f) => f.amount));
     assert.deepEqual(turkceKalan(en.flow.flatMap((f) => [f.label, f.hint])), []);
+  }
+});
+
+test("ürünün maliyet durumu: rozetin adı kişinin dilinde, tonu aynı; dil verilmeyen rozet bugünkü gibi", () => {
+  const rozet = (status: ProductStatus, dil?: Dil) => renderToStaticMarkup(createElement(StatusBadge, { status, dil }));
+  const adlar: [ProductStatus, string][] = [["İyi", "Good"], ["Dikkat", "Attention"], ["Düşük kâr", "Low profit"], ["Reçete yok", "No recipe"]];
+  assert.deepEqual(Object.keys(urunDurumuMetin.tr), adlar.map(([tr]) => tr));
+  for (const [tr, en] of adlar) {
+    assert.ok(rozet(tr).endsWith(`</span>${tr}</span>`), rozet(tr));
+    assert.equal(rozet(tr, "tr"), rozet(tr));
+    assert.equal(rozet(tr, "en"), rozet(tr).replace(`${tr}</span>`, `${en}</span>`));
   }
 });
 

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 import type { ProductStatus } from "@/lib/calc/engine";
+import type { Dil } from "@/lib/dil";
+import { urunDurumuMetin } from "@/lib/urun-durumu-metin";
 import { cn } from "@/lib/utils";
 
 export type Tone = "green" | "amber" | "red" | "blue" | "gray" | "coffee" | "violet" | "orange" | "solid";
@@ -70,10 +72,11 @@ export const STATUS_TONE: Record<ProductStatus, Tone> = {
   "Reçete yok": "gray",
 };
 
-export function StatusBadge({ status }: { status: ProductStatus }) {
+/** Ürünün maliyet durumu; adı ekranın dilinde (verilmezse Türkçe), tonu durumun kendisinden */
+export function StatusBadge({ status, dil = "tr" }: { status: ProductStatus; dil?: Dil }) {
   return (
     <Badge tone={STATUS_TONE[status]} dot>
-      {status}
+      {urunDurumuMetin(dil)[status]}
     </Badge>
   );
 }

@@ -17,6 +17,7 @@ import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/for
 import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { branchRequired } from "@/lib/branches";
+import { birimAdi } from "@/lib/dil/birim";
 import { ortakBicim, belirsizMi } from "@/lib/dil/ortak-bicim";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
 import { clockTR } from "@/lib/ozel-gun";
@@ -322,7 +323,7 @@ export function WasteBoard({
                     <li key={`${c.type}:${c.id}`}>
                       <button type="button" onClick={() => choose(c)} className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left hover:bg-panel pointer-coarse:py-3">
                         <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{c.name}</span>
-                        <span className="shrink-0 text-xs text-ink-mute">{c.type === "product" ? c.group : `${c.group} · ${c.unit}`}</span>
+                        <span className="shrink-0 text-xs text-ink-mute">{c.type === "product" ? c.group : `${c.group} · ${birimAdi(c.unit, dil)}`}</span>
                       </button>
                     </li>
                   ))}
@@ -346,7 +347,7 @@ export function WasteBoard({
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-            <Field label={m.miktar(picked ? ` (${picked.unit})` : "")} htmlFor="zi-miktar">
+            <Field label={m.miktar(picked ? ` (${birimAdi(picked.unit, dil)})` : "")} htmlFor="zi-miktar">
               <NumberInput
                 id="zi-miktar"
                 inputMode={picked?.type === "product" ? "numeric" : "decimal"}
@@ -411,7 +412,7 @@ export function WasteBoard({
                 <Badge tone="amber">{T.pending}</Badge>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium break-words text-ink">{r.item}</p>
-                  <p className="text-xs break-words text-ink-mute">{[m.gecKayitIstegi, r.reason].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs break-words text-ink-mute">{[m.gecKayitIstegi, r.reason && wasteReasonText(r.reason, dil)].filter(Boolean).join(" · ")}</p>
                 </div>
                 <Button size="sm" variant="ghost" onClick={() => withdraw(r.id)} disabled={pending} className="min-h-11 sm:min-h-8">
                   <Undo2 size={14} /> {T.withdraw}
@@ -502,6 +503,7 @@ export function WasteBoard({
                       </p>
                       {l.reason || l.unmatched || l.service ? (
                         <p className="text-xs break-words text-ink-mute">
+                          {/* dil-sabit: neden sunucuda kişinin dilinde yazıldı (asilposReasonText) */}
                           {[l.reason, l.unmatched ? ikramMetin(dil).unmatched : null, l.service ? ikramMetin(dil).service : null].filter(Boolean).join(" · ")}
                           {l.unmatched && asilpos.settingsHref ? (
                             <>

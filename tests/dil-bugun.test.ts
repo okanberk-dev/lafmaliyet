@@ -19,6 +19,7 @@ import { ortakBicim } from "../src/lib/dil/ortak-bicim";
 import { genelBakisDokumMetin } from "../src/lib/genel-bakis-dokum-metin";
 import { genelBakisKartMetin } from "../src/lib/genel-bakis-kart-metin";
 import { giderGrubuMetin } from "../src/lib/gider-grubu-metin";
+import { onayKasaMetin } from "../src/lib/onaylar-kasa-metin";
 import { onayMetin } from "../src/lib/onaylar-metin";
 import { inactiveIngredientsIssue, negativeQtyIssue, pendingSummary } from "../src/lib/recipe-change";
 import { daysLeftLabel } from "../src/lib/reminders";
@@ -39,6 +40,7 @@ const CUMLELER: [string, (dil?: Dil) => unknown, unknown, unknown][] = [
   ["zayi satırı", (d) => wasteItemText({ name: "Muffin", qty: 2.5, unit: "dilim" }, d), "Muffin 2,5 dilim", "Muffin 2.5 slices"],
   ["kasadan çıkan isteğinin kartı", (d) => cashOutCardTitle("ekle", "2026-10-22", d), "Kasadan çıkan ekleme · 22 Ekim Perşembe", "Cash out to add · Thursday 22 October"],
   ["satır", (d) => lineText(SATIR, para(d), d), "Market · 125,50\u00a0₺", "Market · 125.50\u00a0₺"],
+  ["satırın vergisi", (d) => onayKasaMetin(d).kdv(para(d).money(30.5)), "KDV 30,50\u00a0₺", "VAT 30.50\u00a0₺"],
   ["satırın değişen yanı", (d) => lineChanges(SATIR, { ...SATIR, amount: 90, store: "Bakkal" }, para(d), d), ["Tutar: 125,50\u00a0₺ → 90\u00a0₺", "Yer: Market → Bakkal"], ["Amount: 125.50\u00a0₺ → 90\u00a0₺", "Place: Market → Bakkal"]],
   [
     "istekteki işaret",

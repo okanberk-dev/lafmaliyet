@@ -93,6 +93,8 @@ const SOZLUK: readonly [turkcesi: RegExp, ingilizcesi: RegExp][] = [
   [/aylık harcama/i, new RegExp(navMetin.en.aylikHarcamalar, "i")],
   [/analiz & senaryo/i, new RegExp(navMetin.en.analizSenaryo, "i")],
   [/asıl yönetici/i, /primary admin/i],
+  // Resmî ad ilk geçişinde aslıyla: "VAT (KDV)"; "KDV" tek başına kalmaz
+  [/\bKDV\b/, /\bVAT/],
 ];
 
 test("sözlük: rol, ödenmez ve ekran adları her katalogda aynı", async () => {

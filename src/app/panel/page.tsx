@@ -556,7 +556,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                   id: x.p.product.id,
                   name: x.p.key,
                   cells: [
-                    <StatusBadge key="s" status={x.p.status} />,
+                    <StatusBadge key="s" status={x.p.status} dil={dil} />,
                     para.tl(x.p.price),
                     <span key="o" className={cn(x.p.price < x.p.suggestedPrice && "text-bad")}>
                       {para.tl(x.p.suggestedPrice)}
