@@ -168,6 +168,17 @@ async function main() {
       await b.close();
     }
 
+    // İngilizce seçen yönetici, mağaza seçiliyken: Yardım'ın başlığı ve ekran listesi (işletme geneli cevaplar Türkçe)
+    await sql`UPDATE users SET locale = 'en' WHERE id = ${kafe.asil.id}`;
+    const yonetici = await ac(kafe.asil);
+    await yonetici.b.addCookies([{ name: BRANCH_COOKIE, value: MAGAZA, url: BASE, sameSite: "Lax" }]);
+    await git(yonetici.s, "/panel/yardim");
+    const yardim = await yonetici.s.evaluate<string>("[document.title, document.querySelector('main header')?.innerText, document.querySelector('main div[lang=en] > div[lang=en]')?.innerText].join('\\n')");
+    ingilizce(yardim, "yönetici /panel/yardim");
+    denetle(/^Help · Asil admin panel\nHelp\n/.test(yardim) && /\nScreens\n/.test(yardim), `yönetici /panel/yardim: ${yardim.slice(0, 160)}`);
+    await yonetici.b.close();
+    await sql`UPDATE users SET locale = NULL WHERE id = ${kafe.asil.id}`;
+
     console.log("Bağlantı sayfaları ve kenar çubuğu");
     const misafir = await tarayici.newContext(TELEFON);
     const m = await misafir.newPage();

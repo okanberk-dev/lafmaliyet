@@ -187,7 +187,8 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
       // Ortak parçalar (ay seçici, uyarının düğmesi) isteğin dilindedir: dil seçmemiş kişide bugünkü gibi Türkçe
       if (locale) assert.doesNotMatch(yazi, /[çğışöü]/, "Türkçe harf");
       assert.match(metin(await ciz1(yeni, { ay: "2025-01" })), /No count at Nairobi in January 2025/);
-      assert.deepEqual(await generateMetadata(), { title: "Leakage report" });
+      // Sekmenin sonundaki panel adı kişinin dilinde; dil seçmemişte düzenin kalıbı koyar (bugünkü gibi)
+      assert.deepEqual(await generateMetadata(), { title: locale ? { absolute: "Leakage report · Asil admin panel" } : "Leakage report" });
     }
     await o.db.update(s.users).set({ locale: "tr" }).where(eq(s.users.id, o.users.admin));
     await girisYap(o, o.users.admin, KENYA.id);

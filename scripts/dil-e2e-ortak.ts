@@ -180,6 +180,8 @@ export async function magazaHazirla(sql: postgres.Sql, parola: string): Promise<
 /** Mağazanın açık sayımı, verilen durumda (kasanın hesabı ve yöneticinin onayı elle yazılır) */
 export async function acikSayimDurumu(sql: postgres.Sql, sube: string, durum: "sayiliyor" | "kasada" | "incelemede" | "onaylandi" | "iptal"): Promise<void> {
   const [b] = await sql<{ id: number }[]>`SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${sube} AND tur = 'sayim' ORDER BY id LIMIT 1`;
+  // Denemenin kendi açtığı sayım ("Sayım aç" düğmesi) kapanır: mağazada tek sayım açık olabilir
+  await sql`UPDATE magaza_stok_belgeleri SET durum = 'iptal', iptal_at = now() WHERE branch_id = ${sube} AND tur = 'sayim' AND id <> ${b.id} AND durum IN ('sayiliyor', 'kasada', 'incelemede', 'onaylandi')`;
   const bitti = durum !== "sayiliyor";
   const sonuc = durum === "incelemede" || durum === "onaylandi";
   await sql`UPDATE magaza_stok_belgeleri SET durum = ${durum}, bitiren_id = ${bitti ? sql`acan_id` : null}, bitti_at = ${bitti ? sql`now()` : null}, sonuc_at = ${sonuc ? sql`now()` : null},

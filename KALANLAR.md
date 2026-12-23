@@ -34,7 +34,7 @@ müdür ve personel kendi mağazasında, şubenin dilinde ([docs/MAGAZA-STOK.md]
 `varyant` artık "var"; öbür "sırada" satırlar koda bakılarak denetlendi, karşılıkları henüz yok. Kafelerin Yardım'ı aynı
 (`tests/fixtures/yardim-kafe.golden.json`; menü ya da kafenin Yardım'ı bilerek değişince `tests/helpers/yardim-sabit.ts`'teki
 komutla yenilenir). Kalanlar: Bugün, Kontrol listeleri ve Vardiya İngilizce olunca `yardim-metin.ts`'teki Türkçe düğme
-adları İngilizcesiyle değişir; "menü adları" sorusu menüsü Türkçe olana (dil seçmemiş kişiye) çıkar, `ekran.sube` kapısı açılınca kalkar; Yardım'ın sayfa başlığı o işle birlikte çevrilir; kasada bir düğmenin
+adları İngilizcesiyle değişir; "menü adları" sorusu menüsü Türkçe olana (dil seçmemiş kişiye) çıkar, `ekran.sube` kapısı açılınca kalkar; kasada bir düğmenin
 adı değişince Yardım'daki adı ve testteki liste (`KASA_ADLARI`) elle güncellenir.
 
 **Yönetici şube kapsamı (#599, 0.130.0).** Yönetici seçilen şubelerle

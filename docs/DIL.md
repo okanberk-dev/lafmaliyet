@@ -115,10 +115,12 @@ e-postadaki gibi panelin adını görür.
 | Yer | Bağlı hesapta |
 | --- | --- |
 | Kenar çubuğunun başı | ilk satır şubenin adı, ikinci satır panelin adı ("Asil yönetim paneli" / "Asil admin panel") |
+| Mağazada kapalı ekranın başlığı | kafeyi anan açıklama yok |
 | Ana sayfa bağlantısı, menüde olmayan adresin başlığı, kök hata sayfasının sekme adı | şubenin ya da panelin adı |
 | Davet ve parola yenileme sayfası, iki adımlı kurulum | panelin adı; kafenin sitesine bağlantı yok |
 | Kurtarma kodları dosyası, doğrulama uygulamasındaki ad | panelin adı |
 | Vardiya planının ve kontrol listelerinin PDF'i | kafenin adı ve logosu yok |
+| Yabancı para birimli şubenin dışa aktarma dosyası (sınırlı yönetici indirince) | panelin adı |
 
 Metinleri `src/lib/marka-metin.ts`'te. Hesap bilinmeden çizilen yerler (giriş formu, tanınmayan bağlantı) hesabı izleyemez;
 sekmenin ve telefona kurulan uygulamanın adı zaten panelin adıdır. Kapsama yeni yer girerse testi `tests/hesap-markasi.test.ts`.
@@ -166,6 +168,6 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Mağazanın Kaçak raporu | İki dilde |
 | Mağazanın Satışlar'ı | Satış tablosu iki dilde; ay bilgisi formu Türkçe (kafeninkiyle ortak) |
 | Kullanıcılar | Yalnız dil alanı eklendi; sayfa Türkçe |
-| Yardım | Mağazanınki iki dilde (kişinin ya da şubenin dilinde); kafeninki Türkçe |
+| Yardım | Mağazanınki başlığıyla iki dilde (kişinin ya da şubenin dilinde); kafeninki, yöneticinin işletme geneli cevapları ve Türkiye mağazasının kasa raporu soruları Türkçe |
 | Zildeki satırlar, e-posta, bildirim ve asistan | Türkçe |
 | Öteki ekranlar | Türkçe |
