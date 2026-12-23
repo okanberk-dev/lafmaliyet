@@ -1,6 +1,9 @@
 import type { Role } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 
+import { karaokeOrtakMetin } from "./karaoke-ortak-metin";
 import { trClock } from "./session";
+import { karaokeErrorText } from "./sync-text";
 
 /**
  * Karaoke kopyasının tazeliği (saf; sunucu ve testler paylaşır: tests/karaoke-baglanti.test.ts). Site her rezervasyon
@@ -55,15 +58,16 @@ export function needsCatchUp(m: KaraokeSyncMarks, nowMs: number, rules: CatchUpR
  * 14:05). Rezervasyonları sitenin panelinde de kontrol edin." Hata yoksa null. Personel hatanın ayrıntısını (anahtar
  * adı, imza, sitenin sürümü) görmez; o yöneticinin satırında ve Ayarlar › laffogato.net'te kalır.
  */
-export function karaokeStaleLine(error: string | null | undefined, okAt: string | null | undefined, nowMs: number, role: Role): string | null {
+export function karaokeStaleLine(error: string | null | undefined, okAt: string | null | undefined, nowMs: number, role: Role, dil: Dil = "tr"): string | null {
+  const soz = karaokeOrtakMetin(dil);
   if (!error) return null;
   const ok = okAt ? Date.parse(okAt) : NaN;
   let since = "";
   if (Number.isFinite(ok)) {
     const c = trClock(ok);
-    since = ` (son başarılı kontrol ${c.date === trClock(nowMs).date ? c.time : `${c.date.slice(8, 10)}.${c.date.slice(5, 7)} ${c.time}`})`;
+    since = soz.sonBasariliKontrol(c.date === trClock(nowMs).date ? c.time : `${c.date.slice(8, 10)}.${c.date.slice(5, 7)} ${c.time}`);
   }
   // yönetici-kapsamı: muaf yalnız metin
-  if (role !== "admin") return `Rezervasyonlar şu an siteden alınamıyor${since}. Yeni rezervasyon burada görünmeyebilir; sorun sürerse yöneticiye haber verin.`;
-  return `Son kontrol başarısız: ${error}${since}. Rezervasyonları sitenin panelinde de kontrol edin.`;
+  if (role !== "admin") return soz.rezervasyonlarSuAnSiteden(since);
+  return soz.sonKontrolBasarisizRezervasyonlari(karaokeErrorText(error, dil), since);
 }

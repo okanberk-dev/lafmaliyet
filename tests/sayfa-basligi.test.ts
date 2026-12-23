@@ -244,7 +244,7 @@ test("§8: yeni açıklamalar tek cümle, en çok 100 harf; eski uzun metin ⓘ'
   // Yöneticinin "Nasıl çalışır?"u: başlıkta ⓘ; personelin ekranında yönetici kavramı içeren `more` yok
   const header = read("src/components/panel/page-header.tsx");
   assert.match(header, /<InfoTip text=\{more\} label="Nasıl çalışır\?" \/>/);
-  assert.match(read("src/app/panel/karaoke/page.tsx"), /more=\{role === "admin" \? MORE : undefined\}/);
+  assert.match(read("src/app/panel/karaoke/page.tsx"), /more=\{role === "admin" \? "Yeni rezervasyonda zil çalar; [^"]+" : undefined\}/);
   const kasa = read("src/app/panel/kasa/page.tsx");
   // Personel: AsilPOS'un otomatik gününde yalnız fotoğrafı isteyen cümle (ASILPOS_STAFF_DESCRIPTION), öteki günlerde eskisi
   assert.match(kasa, /if \(!can\(user\.role, "kasa\.rakam"\)\) return \(await staffAsilposDescription\(searchParams\)\) \?\? STAFF_DESCRIPTION;/);

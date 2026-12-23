@@ -24,6 +24,9 @@ import { extensionWindow, overlapConflict, siteOverlaps, type OverlapAction, typ
 import { reminderPlanned } from "@/lib/karaoke/reminder";
 import { DESK_BLOCK_CHANNEL, durationLabel, trClock } from "@/lib/karaoke/session";
 import { KARAOKE_ELSEWHERE } from "@/lib/branches";
+import { cozHata, dilli, zMetin } from "@/lib/dil/hata";
+import { karaokeOrtakMetin } from "@/lib/karaoke/karaoke-ortak-metin";
+import { karaokeErrorDilli } from "@/lib/karaoke/sync-text";
 import { adminActor } from "@/lib/roles";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { staffBranchRefusal } from "@/server/branch-scope";
@@ -34,13 +37,14 @@ import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { bumpKaraokeVersion, getSession, toSessionDTO } from "@/server/karaoke/board";
 import { cancelDeskBooking, createDeskBooking } from "@/server/karaoke/desk";
 import { extendLogDetail, sessionWhen } from "@/lib/karaoke/timer-requests";
+import { onayMetin } from "@/lib/onaylar-metin";
+import { istekDili } from "@/server/dil";
 import { addExtraMinutes, MAX_EXTRA_MINUTES } from "@/server/karaoke/extend";
 import { cancelKaraokeReminder, findDeskExternalId, scheduleKaraokeReminder } from "@/server/karaoke/reminders";
 import { ensureKaraokeFresh, syncKaraoke } from "@/server/karaoke/sync";
 import { endKaraokeCore, proposeKaraokeDelete, removeKaraokeTimerCore, reopenKaraokeCore, reviewKaraokeDeleteCore } from "@/server/karaoke/timer";
 import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 
-import "./canli-hata-metin";
 import { logActivity } from "./log";
 import { attempt, UserError, zOptText, type ActionResult } from "./util";
 
@@ -61,19 +65,13 @@ import { attempt, UserError, zOptText, type ActionResult } from "./util";
 const zId = z.number().int().positive();
 /** Karaoke ekranı (para kapısının kaydı: src/lib/ekran-para.ts) */
 const KARAOKE_HREF = "/panel/karaoke";
-
-const SESSION_GONE = "Oturum bulunamadı; sayfayı yenileyin";
-const CANCELLED = "İptal edilmiş rezervasyon uzatılamaz";
-const TOO_LONG = "En fazla 12 saat uzatılabilir";
-/** Köşkün kapattığı saatler oturum değildir: uzatılmaz, bitirilmez (açmak için "Kaldır") */
-const BLOCK_NOT_SESSION = "Kapatılan saatler uzatılmaz; açmak için satırdaki “Kaldır”ı kullanın";
 /** Bağlantı kurulu değil: kurulum ayrıntısı yalnız yöneticiye */
-const linkOff = (role: "admin" | "staff") =>
+const linkError = (role: "admin" | "staff") =>
   // yönetici-kapsamı: sube metin ve yol düzeyi; karaokenin şubesi assertKaraokeBranch'te
-  role === "admin" ? "laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)" : "laffogato.net bağlantısı kurulmamış; yöneticiye haber verin.";
+  dilli(karaokeOrtakMetin, (m) => (role === "admin" ? m.laffogatoNetBaglantisiKurulmamis : m.laffogatoNetBaglantisiKurulmamisYoneticiye));
 
 const timerSchema = z.object({
-  minutes: z.number().int().min(5, "En az 5 dakika").max(12 * 60, "En fazla 12 saat"),
+  minutes: z.number().int().min(5, zMetin(onayMetin, (m) => m.enAz5Dakika)).max(12 * 60, zMetin(onayMetin, (m) => m.enFazla12Saat)),
   label: zOptText(60),
   guests: z.number().int().min(1).max(100).nullish(),
   /** Çakışma soruldu, personel "yine de" dedi */
@@ -109,7 +107,7 @@ async function siteConflict(window: { start: number; end: number }, action: Over
       ),
     )
     .limit(50);
-  return overlapConflict(siteOverlaps(window, rows.map((r) => toSessionDTO(r, { admin: false })), excludeId), action, Date.now());
+  return overlapConflict(siteOverlaps(window, rows.map((r) => toSessionDTO(r, { admin: false })), excludeId), action, Date.now(), await istekDili());
 }
 
 /**
@@ -167,7 +165,7 @@ export async function startKaraokeTimer(input: z.input<typeof timerSchema>): Pro
     await logActivity(
       me,
       "Karaoke sayacı başlatıldı",
-      `${data.label ?? "Rezervasyonsuz"} · ${durationLabel(data.minutes)}${data.force ? " · sitedeki rezervasyonla çakışmasına rağmen" : ""}`,
+      `${data.label ?? "Rezervasyonsuz"} · ${durationLabel(data.minutes, "tr")}${data.force ? " · sitedeki rezervasyonla çakışmasına rağmen" : ""}`, // dil-sabit: işlem geçmişi Türkçe
     );
     refresh();
     return { id: row.id };
@@ -192,10 +190,10 @@ export async function extendKaraokeSession(
     const force = z.boolean().optional().parse(opts?.force);
     const db = getDb();
     const [row] = await db.select().from(s.karaokeSessions).where(eq(s.karaokeSessions.id, sid)).limit(1);
-    if (!row) throw new UserError(SESSION_GONE);
-    if (row.status === "cancelled") throw new UserError(CANCELLED);
-    if (row.channel === DESK_BLOCK_CHANNEL) throw new UserError(BLOCK_NOT_SESSION);
-    if (row.extraMinutes + add > MAX_EXTRA_MINUTES) throw new UserError(TOO_LONG);
+    if (!row) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.oturumBulunamadiSayfayiYenileyin));
+    if (row.status === "cancelled") throw new UserError(dilli(karaokeOrtakMetin, (m) => m.iptalEdilmisRezervasyonUzatilamaz));
+    if (row.channel === DESK_BLOCK_CHANNEL) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.kapatilanSaatlerUzatilmazAcmak));
+    if (row.extraMinutes + add > MAX_EXTRA_MINUTES) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.enFazla12Saat));
     if (!force) {
       await freshBeforeConflict();
       const conflict = await siteConflict(extensionWindow(toSessionDTO(row, { admin: false }), add), "extend", row.id);
@@ -205,7 +203,7 @@ export async function extendKaraokeSession(
     if (!done) {
       // Arada silindi, iptal edildi ya da başka bir cihazın uzatmasıyla 12 saati geçti
       const [cur] = await db.select({ status: s.karaokeSessions.status }).from(s.karaokeSessions).where(eq(s.karaokeSessions.id, sid)).limit(1);
-      throw new UserError(!cur ? SESSION_GONE : cur.status === "cancelled" ? CANCELLED : TOO_LONG);
+      throw new UserError(dilli(karaokeOrtakMetin, (m) => (!cur ? m.oturumBulunamadiSayfayiYenileyin : cur.status === "cancelled" ? m.iptalEdilmisRezervasyonUzatilamaz : m.enFazla12Saat)));
     }
     await bumpKaraokeVersion();
     // Bitmiş oturumu uzatmak onu yeniden açar (bitti işareti silinir): kimin ne zaman bitirdiği izde kalsın (E-65). Ad
@@ -264,7 +262,7 @@ export async function deleteKaraokeTimer(id: number) {
 
 const deleteRequestSchema = z.object({
   id: zId,
-  message: z.string().trim().min(3, "Açıklama en az 3 karakter olmalı").max(300, "Açıklama en çok 300 karakter"),
+  message: z.string().trim().min(3, zMetin(onayMetin, (m) => m.aciklamaEnAz3)).max(300, zMetin(onayMetin, (m) => m.aciklamaEnCok300)),
   clientKey: z
     .string()
     .min(8)
@@ -282,7 +280,7 @@ export async function requestKaraokeTimerDelete(input: z.input<typeof deleteRequ
     const me = adminActor(await requireCan("kayit.yaz"));
     await assertKaraokeBranch(me);
     // yönetici-kapsamı: sube metin ve yol düzeyi; karaokenin şubesi assertKaraokeBranch'te
-    if (me.role === "admin") throw new UserError("Yönetici doğrudan siler; istek gerekmez");
+    if (me.role === "admin") throw new UserError(dilli(onayMetin, (m) => m.yoneticiDogrudanSilerIstek));
     const data = deleteRequestSchema.parse(input);
     const out = await proposeKaraokeDelete(getDb(), me, data);
     pushNewRequest(out);
@@ -320,6 +318,11 @@ export async function reviewKaraokeDeleteRequest(input: z.input<typeof reviewSch
 export type DeskAddResult =
   | { added: { kind: DeskKind; when: string; email: boolean; reminder: boolean; synced: boolean; externalId: string | null }; problem?: undefined }
   | { added?: undefined; problem: { field: DeskField | null; message: string; uncertain: boolean } };
+
+/** Formun sorunu kişinin dilinde (kayıtlı iletiler Türkçe yazılır); sitenin kendi mesajı olduğu gibi */
+async function sorun(p: { field: DeskField | null; message: string }, uncertain = false): Promise<{ field: DeskField | null; message: string; uncertain: boolean }> {
+  return { ...p, message: cozHata(p.message, await istekDili()), uncertain };
+}
 
 /** Sitenin ve panelin saatleri arasındaki farka pay: az önce yazılan satır bu kadar geriden de aranır */
 const DESK_LOOKUP_SLACK_MS = 2 * 60_000;
@@ -359,28 +362,28 @@ export async function addDeskKaraoke(input: DeskInput): Promise<ActionResult<Des
     const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const parsed = deskInputSchema.safeParse(input);
-    if (!parsed.success) return { problem: { ...deskIssue(parsed.error), uncertain: false } };
+    if (!parsed.success) return { problem: await sorun(deskIssue(parsed.error)) };
     const data = parsed.data;
     const problem = deskWhenProblem(data, deskNow(Date.now()));
-    if (problem) return { problem: { ...problem, uncertain: false } };
+    if (problem) return { problem: await sorun(problem) };
     const startedAt = Date.now();
     const out = await createDeskBooking(data, me.name);
-    if (out.status === "off") throw new UserError(linkOff(me.role));
+    if (out.status === "off") throw new UserError(linkError(me.role));
     if (out.status === "refused") {
       // Zaman aşımında satır yazılmış olabilir: eşitleme getirdiyse ekran görür, kişi listeye bakar (hatırlatması da kurulur)
       if (out.reply.uncertain) {
         await planDeskReminder(data, null, me.name, startedAt);
         refresh();
       }
-      return { problem: { field: out.reply.field, message: deskMessageFor(me.role, out.reply, "create"), uncertain: out.reply.uncertain } };
+      return { problem: await sorun({ field: out.reply.field, message: deskMessageFor(me.role, out.reply, "create") }, out.reply.uncertain) };
     }
-    const when = deskWhen(data.date, data.startHour, data.hours);
+    const when = deskWhen(data.date, data.startHour, data.hours, "tr"); // dil-sabit: işlem geçmişi Türkçe
     const email = data.kind === "booking" && Boolean(data.email);
     const reminder = await planDeskReminder(data, out.reply.reservation?.id ?? null, me.name, startedAt);
-    const line = deskLogLine("create", data.kind, { when, name: data.name, guests: data.guests ?? null, note: data.kind === "block" ? `Kapalı${data.note ? `: ${data.note}` : ""}` : null, email, reminder });
+    const line = deskLogLine("create", data.kind, { when, name: data.name, guests: data.guests ?? null, note: data.kind === "block" ? `Kapalı${data.note ? `: ${data.note}` : ""}` : null, email, reminder }); // dil-sabit: işlem geçmişi Türkçe
     await logActivity(me, line.action, line.detail);
     refresh();
-    return { added: { kind: data.kind, when, email, reminder, synced: out.sync.status === "ok" || out.sync.status === "fresh", externalId: out.reply.reservation?.id ?? null } };
+    return { added: { kind: data.kind, when: deskWhen(data.date, data.startHour, data.hours, await istekDili()), email, reminder, synced: out.sync.status === "ok" || out.sync.status === "fresh", externalId: out.reply.reservation?.id ?? null } };
   });
 }
 
@@ -401,7 +404,7 @@ export async function removeDeskKaraoke(id: number): Promise<ActionResult<{ kind
     if (refusal) throw new UserError(refusal);
     if (!row.externalId || !dto.desk) throw new UserError(DESK_TEXT.notDesk);
     const out = await cancelDeskBooking(row.externalId, me.name);
-    if (out.status === "off") throw new UserError(linkOff(me.role));
+    if (out.status === "off") throw new UserError(linkError(me.role));
     const already = out.status === "refused" && out.reply.code === "already_cancelled";
     if (out.status === "refused" && !already) {
       if (out.reply.uncertain) refresh();
@@ -409,14 +412,14 @@ export async function removeDeskKaraoke(id: number): Promise<ActionResult<{ kind
     }
     // Bekleyen hatırlatma ve misafirin adresi hemen silinir (kaldırılan rezervasyona hatırlatma gitmez)
     await cancelKaraokeReminder(row.externalId).catch((e: unknown) => console.error("[karaoke] hatırlatma silinemedi", e instanceof Error ? e.name : e));
-    const when = sessionWhen({ startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), extraMinutes: 0 });
+    const when = sessionWhen({ startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), extraMinutes: 0 }, "tr"); // dil-sabit: işlem geçmişi Türkçe
     if (!already) {
       // Ad yerine oturumun kimliği (P5 b): "Oturum #42 · 4 kişi · 24 Ara 20:00–22:00"
       const line = deskLogLine("cancel", dto.desk, { when, name: null, sessionId: row.id, guests: row.guests, note: row.note });
       await logActivity(me, line.action, line.detail);
     }
     refresh();
-    return { kind: dto.desk, when, already };
+    return { kind: dto.desk, when: sessionWhen({ startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), extraMinutes: 0 }, await istekDili()), already };
   });
 }
 
@@ -428,9 +431,9 @@ export async function syncKaraokeNow() {
     const r = await syncKaraoke("manual");
     // Kurulum ayrıntısı (anahtar adı, imza, sitenin sürümü) yalnız yöneticiye; personel Eşitle'de kısa söz görür
     // yönetici-kapsamı: sube metin ve yol düzeyi; karaokenin şubesi assertKaraokeBranch'te
-    if (r.status === "off") throw new UserError(me.role === "admin" ? "laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)" : "laffogato.net bağlantısı kurulmamış; yönetici Ayarlar'dan bakabilir");
+    if (r.status === "off") throw new UserError(me.role === "admin" ? dilli(karaokeOrtakMetin, (m) => m.laffogatoNetBaglantisiKurulmamis) : dilli(onayMetin, (m) => m.laffogatoNetBaglantisiKurulmamis));
     // yönetici-kapsamı: sube metin ve yol düzeyi; karaokenin şubesi assertKaraokeBranch'te
-    if (r.status === "error") throw new UserError(me.role === "admin" ? r.error : "laffogato.net'e ulaşılamadı; sorun sürerse yöneticiye haber verin.");
+    if (r.status === "error") throw new UserError(me.role === "admin" ? (karaokeErrorDilli(r.error) ?? r.error) : dilli(onayMetin, (m) => m.laffogatoNetEUlasilamadi));
     refresh();
     return r;
   });

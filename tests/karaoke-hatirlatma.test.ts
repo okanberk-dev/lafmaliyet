@@ -7,8 +7,7 @@
 
 import assert from "node:assert/strict";
 import { htmlText } from "./helpers/html-metin";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 import { test } from "node:test";
 
 import { TABLE_RULES } from "../src/lib/backup/format";
@@ -46,7 +45,7 @@ import { COLLECT_FIRST, renderStaffMorning, renderStaffSoon } from "../src/serve
 const H = 3_600_000;
 /** Türkiye saatiyle an: tr("2026-11-24", 20) = 24 Kasım 20:00 (UTC+3) */
 const tr = (date: string, hour: number, minute = 0) => Date.parse(`${date}T00:00:00Z`) - 3 * H + hour * H + minute * 60_000;
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = turkceKaynak;
 
 // ---------------------------------------------------------------- Misafir: kural
 

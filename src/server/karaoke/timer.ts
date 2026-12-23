@@ -2,6 +2,8 @@ import "server-only";
 
 import { eq, isNull, and, sql } from "drizzle-orm";
 
+import { dilli } from "@/lib/dil/hata";
+import { karaokeOrtakMetin } from "@/lib/karaoke/karaoke-ortak-metin";
 import { DESK_BLOCK_CHANNEL } from "@/lib/karaoke/session";
 
 import {
@@ -83,7 +85,7 @@ export async function endKaraokeCore(db: DB, me: KaraokeActor, id: number, now =
 export async function reopenKaraokeCore(db: DB, me: KaraokeActor, id: number, now = new Date()): Promise<KaraokeSessionRow | null> {
   return db.transaction(async (tx) => {
     const row = await lockSession(tx, id);
-    if (!row) throw new UserError("Oturum bulunamadı");
+    if (!row) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.oturumBulunamadi));
     const refusal = reopenRefusal(row, now.getTime());
     if (refusal) throw new UserError(refusal);
     if (!row.endedAt) return null;

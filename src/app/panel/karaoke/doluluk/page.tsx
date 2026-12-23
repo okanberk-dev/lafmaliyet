@@ -2,6 +2,7 @@ import { ArrowLeft, Lightbulb, MicVocal, Settings2 } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { FeatureOff } from "@/components/panel/feature-off";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
@@ -14,7 +15,8 @@ import { Notice } from "@/components/ui/notice";
 import { SegmentedLinks } from "@/components/ui/segmented";
 import { featureBranches, featureInScope } from "@/lib/branch-features";
 import { KARAOKE_ELSEWHERE } from "@/lib/branches";
-import { dateTimeTR } from "@/lib/format";
+import { bicim } from "@/lib/dil/bicim";
+import { cozHata } from "@/lib/dil/hata";
 import { historyProgress } from "@/lib/karaoke/history";
 import {
   businessDay,
@@ -43,47 +45,59 @@ import {
   monthsRange,
   periodLine,
 } from "@/lib/karaoke/occupancy-text";
+import { karaokeErrorText } from "@/lib/karaoke/sync-text";
 import { todayTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { readHistoryState } from "@/server/karaoke/history";
 import { karaokeCoverage, loadOccupancySessions, readKaraokeHours } from "@/server/karaoke/occupancy";
 import { karaokeSecret } from "@/server/karaoke/sync";
 
+import { dolulukMetin } from "./doluluk-metin";
 import { Heatmap, type HeatmapView } from "./heatmap";
 import { HistoryButton } from "./history-button";
 import { HoursButton } from "./hours-dialog";
 import { MonthCompare, PointsPill } from "./month-compare";
 
-export const metadata: Metadata = { title: "Karaoke doluluğu" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => dolulukMetin(dil).karaokeDolulugu);
 // Geçmişi siteden alma bu sayfanın sunucu eylemiyle çalışır (en çok 45 sn, ay ay okur): eylemler sayfanın süresini kullanır
 export const maxDuration = 60;
 
-const TITLE = "Karaoke doluluğu";
-const DESCRIPTION =
-  "Oda hangi gün ve saatte dolu, hangisinde boş; saat başına gelir.";
-// Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
-const MORE =
-  "Ayrıca uzatma, son dakika iptali ve rezervasyonların kaç gün önceden yapıldığı. Yalnız yönetici görür.";
-
-function Header({ tabs }: { tabs?: ReactNode }) {
+async function Header({ tabs }: { tabs?: ReactNode }) {
+  const dil = await istekDili();
+  const m = dolulukMetin(dil);
   return (
     <PageHeader
       path="/panel/karaoke/doluluk"
-      title={TITLE}
-      description={DESCRIPTION}
-      more={MORE}
+      title={m.karaokeDolulugu}
+      description={m.odaHangiGunVe}
+      more={m.ayricaUzatmaSonDakika}
       actions={
         <ButtonLink href="/panel/karaoke" variant="ghost" size="sm">
-          <ArrowLeft size={16} aria-hidden="true" /> Karaoke
+          <ArrowLeft size={16} aria-hidden="true" /> {m.karaoke}
         </ButtonLink>
       }
       tabs={tabs}
+      dil={dil}
     />
   );
 }
 
-export default function OccupancyPage({ searchParams }: PageProps<"/panel/karaoke/doluluk">) {
+export default function OccupancyPage(props: PageProps<"/panel/karaoke/doluluk">) {
+  return (
+    <Suspense fallback={<PageSkeleton rows={8} />}>
+      <DilKoku>
+        <DilliSayfa {...props} />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa({ searchParams }: PageProps<"/panel/karaoke/doluluk">) {
+  const dil = await istekDili();
+  const m = dolulukMetin(dil);
   return (
     <Suspense
       fallback={
@@ -93,7 +107,7 @@ export default function OccupancyPage({ searchParams }: PageProps<"/panel/karaok
         </>
       }
     >
-      <EkranKapisi path="/panel/karaoke/doluluk" baslik={<PageHeader path="/panel/karaoke/doluluk" title={TITLE} description={DESCRIPTION} />}>
+      <EkranKapisi path="/panel/karaoke/doluluk" baslik={<PageHeader path="/panel/karaoke/doluluk" title={m.karaokeDolulugu} description={m.odaHangiGunVe} dil={dil} />}>
         <OccupancyContent searchParams={searchParams} />
       </EkranKapisi>
     </Suspense>
@@ -102,19 +116,22 @@ export default function OccupancyPage({ searchParams }: PageProps<"/panel/karaok
 
 const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-const INFO = {
+const INFO = (m: typeof dolulukMetin.tr) => ({
   occupancy:
-    "Odanın dolu olduğu süre ÷ oda saatlerindeki toplam süre. Rezervasyonlar (uzatma dahil) ve rezervasyonsuz sayaçlar sayılır; erken bitirilen oturum bittiği anda boşalır; iptal, süresi dolan ödeme ve iade sayılmaz. Bugün sayılmaz.",
+    m.odaninDoluOlduguSure,
   revenue:
-    "Dolu bir oda-saatin getirdiği para (KDV dahil). Sitede ödenen ya da kasada ödenecek rezervasyon ücretleri, o rezervasyonların kullanılan saatlerine bölünür (uzatma hariç). Uzatmaların, rezervasyonsuz oturumların ve odadaki siparişlerin parası kasada alınır, oturuma bağlı değildir: burada sayılmaz. Altındaki açık saat başına rakamı fiyatla doluluğu birlikte gösterir.",
-  extension: "+15 / +30 dk ile süresi uzatılan oturumlar (rezervasyonlu ve rezervasyonsuz).",
+    m.doluBirOdaSaatin,
+  extension: m.n1530DkIle,
   cancel:
-    "Başlangıçtan önceki 24 saat içinde (ya da sonra) iptal edilen rezervasyonlar ÷ bütün rezervasyonlar. Ödeme sayfasında bırakılıp süresi dolanlar rezervasyon sayılmaz. İptal anı, panelin iptali gördüğü andır; geçmişten alınan iptallerin çoğunun zamanı bilinmez ve son dakika sayılmaz.",
-  lead: "Sitede rezervasyonun yapıldığı gün ile oturumun günü arasındaki fark (gece 05:00'e kadarki oturum önceki güne sayılır). Rezervasyonsuz oturumlar girmez.",
-};
+    m.baslangictanOnceki24Saat,
+  lead: m.sitedeRezervasyonunYapildigiGun,
+});
 
 /** Karaoke'nin alt ekranı (docs/KARAOKE.md › Doluluk haritası); yalnız yönetici, proxy personeli buraya sokmaz */
 async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/panel/karaoke/doluluk">["searchParams"] }) {
+  const dil = await istekDili();
+  const m = dolulukMetin(dil);
+  const { tarihSaat } = bicim(dil);
   await requireAdmin("sube");
   const sp = await searchParams;
   // Karaoke seçili şubede kullanılmıyorsa (şube özelliği; docs/SUBE.md › Şube özellikleri) harita yok, karaokenin şubesi
@@ -123,7 +140,7 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
     return (
       <>
         <Header />
-        <FeatureOff title={KARAOKE_ELSEWHERE} path="/panel/karaoke/doluluk" on={featureBranches(view.branches, "karaoke")} locked={false} admin />
+        <FeatureOff title={cozHata(KARAOKE_ELSEWHERE, dil)} path="/panel/karaoke/doluluk" on={featureBranches(view.branches, "karaoke")} locked={false} admin dil={dil} />
       </>
     );
   }
@@ -132,7 +149,7 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
   const [{ hours, saved }, coverage, history] = await Promise.all([readKaraokeHours(), karaokeCoverage(), readHistoryState()]);
   const configured = Boolean(karaokeSecret());
   const progress = historyProgress(history, todayTR(new Date(now)));
-  const historyLabel = progress.complete && progress.done ? "Yeniden al" : progress.done ? "Devam et" : "Geçmişi siteden al";
+  const historyLabel = progress.complete && progress.done ? m.yenidenAl : progress.done ? m.devamEt : m.gecmisiSitedenAl;
 
   if (!coverage.total) {
     return (
@@ -141,25 +158,25 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
         <Card>
           <EmptyState
             icon={<MicVocal />}
-            title="Henüz karaoke verisi yok"
+            title={m.henuzKaraokeVerisiYok}
             description={
               !configured
-                ? "laffogato.net bağlantısı kurulunca rezervasyonlar gelir; rezervasyonsuz gruplar bar ekranındaki hızlı sayaçla sayılır."
+                ? m.laffogatoNetBaglantisiKurulunca
                 : progress.done
-                  ? "Sitede geçmiş karaoke rezervasyonu bulunamadı; yeni rezervasyonlar ve bar ekranındaki hızlı sayaç geldikçe harita dolar."
-                  : "Sitedeki geçmiş rezervasyonları alarak başlayın."
+                  ? m.sitedeGecmisKaraokeRezervasyonu
+                  : m.sitedekiGecmisRezervasyonlariAlarak
             }
             action={
               configured ? (
                 <HistoryButton label={historyLabel} variant="primary" />
               ) : (
                 <ButtonLink href="/panel/karaoke" variant="primary">
-                  Bar ekranı
+                  {m.barEkrani}
                 </ButtonLink>
               )
             }
           />
-          {configured && history.lastError ? <p className="px-5 pb-5 text-center text-[13px] text-bad">Son deneme: {history.lastError}</p> : null}
+          {configured && history.lastError ? <p className="px-5 pb-5 text-center text-[13px] text-bad">{m.sonDeneme(karaokeErrorText(history.lastError, dil))}</p> : null}
         </Card>
       </>
     );
@@ -177,8 +194,8 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
   const { grid, summary } = computeOccupancy(sessions, period, opts);
   const before = computeOccupancy(sessions, prev, opts).summary;
   const rows = monthRows(sessions, months, today, { ...opts, firstTimerDay: coverage.firstTimerDay });
-  const insights = insightLines(grid, summary, period);
-  const kpi = kpiTexts(summary);
+  const insights = insightLines(grid, summary, period, dil);
+  const kpi = kpiTexts(summary, dil);
   // Verinin başladığı yer: site için geçmiş alındıysa alınan ilk ayın başı (yoksa eşitlemenin ilk günü), sayaç için ilk sayaç
   const imported = progress.done && progress.first ? `${progress.first}-01` : null;
   const siteSince = [imported, coverage.firstSiteDay].filter((d): d is string => d !== null).sort()[0] ?? null;
@@ -188,12 +205,12 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
   const heat: HeatmapView = {
     hours: grid.hours.map((h) => ({ hour: h, label: hourLabel(h), short: hourLabel(h).slice(0, 2) })),
     rows: grid.rows.map((row) =>
-      row.map((c) => ({ bucket: bucket(c.ratio), number: cellNumber(c), label: cellLabel(c), detail: cellDetail(c), open: c.open, outside: !c.open && c.outsideMin > 0 })),
+      row.map((c) => ({ bucket: bucket(c.ratio), number: cellNumber(c, dil), label: cellLabel(c, dil), detail: cellDetail(c, dil), open: c.open, outside: !c.open && c.outsideMin > 0 })),
     ),
-    outsideNote: summary.outsideMin > 0 ? `Oda saatleri dışında ${minutesText(summary.outsideMin)} dolu oturum var (${hourRangesText(summary.outsideHours)}).` : null,
+    outsideNote: summary.outsideMin > 0 ? m.odaSaatleriDisindaDolu(minutesText(summary.outsideMin, dil), hourRangesText(summary.outsideHours)) : null,
     overlapNote:
       summary.overlapMin > 0
-        ? `Aynı anda iki oturum: toplam ${minutesText(summary.overlapMin)}. Oda tek olduğu için bir kez sayıldı (çoğunlukla rezervasyonlu grup için ayrıca sayaç açılmıştır).`
+        ? m.ayniAndaIkiOturum(minutesText(summary.overlapMin, dil))
         : null,
   };
 
@@ -201,25 +218,25 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
   const periodControls = (
     <div className="flex flex-wrap items-center gap-2">
       <SegmentedLinks
-        label="Dönem"
+        label={m.donem}
         value={period.kind}
         options={[
-          { value: "4h", label: "Son 4 hafta", href: "/panel/karaoke/doluluk" },
-          { value: "12h", label: "Son 12 hafta", href: "/panel/karaoke/doluluk?donem=12h" },
-          { value: "ay", label: "Ay", href: `/panel/karaoke/doluluk?donem=ay&ay=${period.month ?? current}` },
+          { value: "4h", label: m.son4Hafta, href: "/panel/karaoke/doluluk" },
+          { value: "12h", label: m.son12Hafta, href: "/panel/karaoke/doluluk?donem=12h" },
+          { value: "ay", label: m.ay, href: `/panel/karaoke/doluluk?donem=ay&ay=${period.month ?? current}` },
         ]}
       />
       {period.kind === "ay" && period.month ? <MonthPicker months={pickerMonths} value={period.month} /> : null}
     </div>
   );
 
-  const siteText = progress.done && progress.first ? `${monthsRange([progress.first])} ve sonrası` : coverage.firstSiteDay ? `${longDayText(coverage.firstSiteDay)} ve sonrası` : "Henüz yok";
+  const siteText = progress.done && progress.first ? m.veSonrasi(monthsRange([progress.first], dil)) : coverage.firstSiteDay ? m.veSonrasi2(longDayText(coverage.firstSiteDay, dil)) : m.henuzYok;
   const firstDay = [coverage.firstSiteDay, coverage.firstTimerDay].filter((d): d is string => d !== null).sort()[0];
 
   return (
     <>
       <Header tabs={periodControls} />
-      <p className="-mt-3 mb-4 text-[13px] leading-5 text-ink-mute">{periodLine(period, hours)}</p>
+      <p className="-mt-3 mb-4 text-[13px] leading-5 text-ink-mute">{periodLine(period, hours, dil)}</p>
 
       <div className="space-y-4">
         {configured && !progress.complete ? (
@@ -227,8 +244,8 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
             tone="neutral"
             title={
               progress.done
-                ? `Geçmiş rezervasyonların ${progress.done} / ${progress.total} ayı alındı.`
-                : `Geçmiş rezervasyonlar henüz siteden alınmadı; harita yalnız ${firstDay ? longDayText(firstDay) : "bugün"} ve sonrasını gösteriyor.`
+                ? m.gecmisRezervasyonlarinAyiAlindi(progress.done, progress.total)
+                : m.gecmisRezervasyonlarHenuzSiteden(firstDay ? longDayText(firstDay, dil) : m.bugun)
             }
             action={<HistoryButton label={historyLabel} />}
           />
@@ -236,7 +253,7 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
         {!saved ? (
           <Notice
             tone="neutral"
-            title={`Oda saatleri varsayılan: her gün ${hoursText(hours)}. Doğru değilse değiştirin; doluluk bu saatlere göre hesaplanır.`}
+            title={m.odaSaatleriVarsayilanHer(hoursText(hours))}
             action={<HoursButton hours={hours} variant="ghost" />}
           />
         ) : null}
@@ -244,27 +261,27 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
           <Stat
             compact
-            label="Doluluk"
+            label={m.doluluk}
             value={kpi.occupancy.value}
             sub={kpi.occupancy.sub}
-            info={INFO.occupancy}
+            info={INFO(m).occupancy}
             badge={delta !== null ? <PointsPill delta={delta} /> : undefined}
           />
-          <Stat compact label="Saat başına gelir" value={kpi.revenue.value} sub={kpi.revenue.sub} info={INFO.revenue} />
-          <Stat compact label="Uzatma" value={kpi.extension.value} sub={kpi.extension.sub} info={INFO.extension} />
+          <Stat compact label={m.saatBasinaGelir} value={kpi.revenue.value} sub={kpi.revenue.sub} info={INFO(m).revenue} />
+          <Stat compact label={m.uzatma} value={kpi.extension.value} sub={kpi.extension.sub} info={INFO(m).extension} />
           <Stat
             compact
-            label="Son dakika iptal"
+            label={m.sonDakikaIptal}
             value={kpi.cancel.value}
             sub={kpi.cancel.sub}
-            info={INFO.cancel}
+            info={INFO(m).cancel}
             tone={summary.cancellations.lateRate !== null && summary.cancellations.lateRate >= 0.15 ? "warn" : "default"}
           />
-          <Stat compact className="col-span-2 lg:col-span-1" label="Kaç gün önceden" value={kpi.lead.value} sub={kpi.lead.sub} info={INFO.lead} />
+          <Stat compact className="col-span-2 lg:col-span-1" label={m.kacGunOnceden} value={kpi.lead.value} sub={kpi.lead.sub} info={INFO(m).lead} />
         </div>
 
         <Card>
-          <CardHeader icon={<Lightbulb />} title="Öne çıkanlar" />
+          <CardHeader icon={<Lightbulb />} title={m.oneCikanlar} />
           <div className="px-5 pb-5 text-sm leading-6">
             {insights.lines.length ? (
               <ul className="space-y-1.5">
@@ -287,40 +304,40 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
         <MonthCompare rows={rows} coverage={since} />
 
         <Card>
-          <CardHeader icon={<Settings2 />} title="Veri ve ayarlar" />
+          <CardHeader icon={<Settings2 />} title={m.veriVeAyarlar} />
           <dl className="mx-5 mb-5 divide-y divide-line rounded-card bg-surface px-4 text-sm ring-1 ring-line">
-            <DataRow label="Oda saatleri">
+            <DataRow label={m.odaSaatleri}>
               <span className="inline-flex flex-wrap items-center gap-2">
-                Her gün {hoursText(hours)}
-                {!saved ? <Badge tone="gray">Varsayılan</Badge> : null}
+                {m.herGun(hoursText(hours))}
+                {!saved ? <Badge tone="gray">{m.varsayilan}</Badge> : null}
               </span>
               <HoursButton hours={hours} />
             </DataRow>
-            <DataRow label="Site rezervasyonları">
+            <DataRow label={m.siteRezervasyonlari}>
               <span className="min-w-0">
                 {siteText}
-                {history.lastRunAt && progress.done ? <span className="text-ink-mute"> · son alma {dateTimeTR(history.lastRunAt)}</span> : null}
+                {history.lastRunAt && progress.done ? <span className="text-ink-mute"> {m.sonAlma(tarihSaat(history.lastRunAt))}</span> : null}
               </span>
               {configured ? <HistoryButton label={historyLabel} /> : null}
               <span className="basis-full text-[13px] text-ink-mute">
-                {configured ? "Geçmişten alınan rezervasyonlar ad ve not olmadan saklanır." : "laffogato.net bağlantısı kurulmadı; geçmiş alınamaz."}
+                {configured ? m.gecmistenAlinanRezervasyonlarAd : m.laffogatoNetBaglantisiKurulmadi}
               </span>
               {configured && history.lastError ? (
-                <Notice tone="bad" size="line" className="basis-full" title={`Son deneme: ${history.lastError}`} />
+                <Notice tone="bad" size="line" className="basis-full" title={m.sonDeneme(karaokeErrorText(history.lastError, dil))} />
               ) : null}
             </DataRow>
-            <DataRow label="Rezervasyonsuz oturumlar">
-              {coverage.firstTimerDay ? `${longDayText(coverage.firstTimerDay)} ve sonrası (bar ekranındaki hızlı sayaç)` : "Henüz yok (bar ekranındaki hızlı sayaçla sayılır)"}
+            <DataRow label={m.rezervasyonsuzOturumlar}>
+              {coverage.firstTimerDay ? m.veSonrasiBarEkranindaki(longDayText(coverage.firstTimerDay, dil)) : m.henuzYokBarEkranindaki}
             </DataRow>
-            <DataRow label="Kasadaki karaoke ve odadaki siparişler">
+            <DataRow label={m.kasadakiKaraokeVeOdadaki}>
               <span className="inline-flex items-center gap-1.5">
-                Saat başına gelire girmez
+                {m.saatBasinaGelireGirmez}
                 <InfoTip
-                  text="Uzatmaların, rezervasyonsuz oturumların ve odadaki siparişlerin parası kasada alınır; hangi oturuma ait olduğu ayrılmıyor. Panel uygulama siparişlerinin geçmişini tutmaz."
+                  text={m.uzatmalarinRezervasyonsuzOturumlarinVe}
                 />
               </span>
             </DataRow>
-            <DataRow label="Gelmeyenler">Personel “Erken bitir”e basarsa oda o andan boş sayılır; basılmazsa rezervasyonun süresi dolu sayılır.</DataRow>
+            <DataRow label={m.gelmeyenler}>{m.personelErkenBitirE}</DataRow>
           </dl>
         </Card>
       </div>

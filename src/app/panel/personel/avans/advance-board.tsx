@@ -51,6 +51,7 @@ type Adding = { staffId: number | null; kind: AdvanceKind };
 
 /** `emptyText`: kişi yokken metin (src/lib/sube-tipi.ts calisanYokMetni; Maaşlar kapalı şubede nereden eklendiği) */
 export function AdvanceBoard({ people, rows, today, emptyText }: { people: AdvancePerson[]; rows: AdvanceListRow[]; today: string; emptyText: string }) {
+  const dil = useDil();
   const soz = useMetin(belgeMetin);
   const { tarih, tl } = useBicim();
   const [adding, setAdding] = useState<Adding | null>(null);

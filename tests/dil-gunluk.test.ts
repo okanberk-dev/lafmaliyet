@@ -12,6 +12,8 @@ import { gecmisMetin } from "../src/app/panel/giderler/gecmis-metin";
 import { harcamaMetin } from "../src/app/panel/harcamalar/harcama-metin";
 import type { CategoryRow, EntryRow } from "../src/app/panel/harcamalar/monthly-expenses";
 import { expenseBreakdowns } from "../src/app/panel/harcamalar/summary";
+import { dolulukMetin } from "../src/app/panel/karaoke/doluluk/doluluk-metin";
+import { karaokeMetin } from "../src/app/panel/karaoke/karaoke-metin";
 import { kontrolMetin } from "../src/app/panel/kontrol/kontrol-metin";
 import { belgeMetin } from "../src/app/panel/personel/belge-metin";
 import { personelMetin } from "../src/app/panel/personel/personel-metin";
@@ -23,6 +25,12 @@ import { listBlock } from "../src/lib/checklist-month";
 import { listeAyMetin } from "../src/lib/checklist-month-metin";
 import { cozHata } from "../src/lib/dil/hata";
 import { giderHata } from "../src/lib/giderler-hata-metin";
+import { deskWhen, deskWhenProblem } from "../src/lib/karaoke/desk";
+import { karaokeOrtakMetin } from "../src/lib/karaoke/karaoke-ortak-metin";
+import { longDayText, minutesText, monthsRange, percentText, weekdayRange, weekdayShort } from "../src/lib/karaoke/occupancy-text";
+import { overlapConflict } from "../src/lib/karaoke/overlap";
+import { durationLabel, eventMessage } from "../src/lib/karaoke/session";
+import { karaokeErrorText } from "../src/lib/karaoke/sync-text";
 import { fromMonthAblative, sgkOffLegalText, versionValueText } from "../src/lib/month-settings";
 import { advanceProblem, balanceWarning } from "../src/lib/staff-advances";
 import { docInputProblem, docKindCountryProblem, docStatusText, docTitle } from "../src/lib/staff-docs";
@@ -167,10 +175,35 @@ test("harcamalar: döküm satırları iki dilde; yazılan ad ve açıklama oldu�
   assert.deepEqual(yaz("en"), ["Spending", "05.12.2026 · ilk · with receipt", "“Reklam & Tabela” invoices", "06.12.2026 · from an invoice (Reklam & Tabela, excl. VAT)", "Örnek Tabela"]);
 });
 
+test("karaoke: çakışma sorusu, doluluk yazımları, zil ve saklanan eşitleme hatası kişinin dilinde", () => {
+  const now = Date.parse("2026-10-24T17:00:00Z");
+  const site = { id: 1, source: "site", status: "confirmed", paymentStatus: "paid", customerName: "Deniz", guests: 4, startsAt: "2026-10-24T17:00:00Z", endsAt: "2026-10-24T19:00:00Z", extraMinutes: 0, endedAt: null, desk: null } as unknown as Parameters<typeof overlapConflict>[0][number];
+  const soru = (dil?: "en") => overlapConflict([site], "start", now, dil);
+  assert.equal(soru()?.title, "Sitede rezervasyon var");
+  assert.equal(soru()?.message, "Bu saatte sitede Deniz adına 20:00–22:00 rezervasyon var. Yine de başlatılsın mı?");
+  assert.equal(soru("en")?.title, "There is a booking on the website");
+  assert.equal(soru("en")?.message, "There is a booking on the website at this time: Deniz, 20:00–22:00. Start anyway?");
+
+  const yaz = (dil: "tr" | "en") => [weekdayRange(0, 4, dil), weekdayShort(1, dil), percentText(0.756, dil), monthsRange(["2026-01", "2026-03"], dil), minutesText(95, dil), longDayText("2026-02-05", dil), durationLabel(0, dil), deskWhen("2026-10-24", 20, 2, dil)].map((x) => x.replaceAll("\u00a0", " "));
+  assert.deepEqual(yaz("tr"), ["Pazartesi–Cuma", "Sal", "%76", "Ocak–Mart 2026", "1 sa 35 dk", "5 Şubat 2026", "0 dk", "24 Eki 20:00–22:00"]);
+  assert.deepEqual(yaz("en"), ["Monday–Friday", "Tue", "76%", "January–March 2026", "1 h 35 min", "5 February 2026", "0 min", "24 Oct 20:00–22:00"]);
+
+  const olay = (dil?: "en") => eventMessage("created", { startsAt: now, endsAt: now + 7_200_000, guests: 1, name: "Deniz", status: "requested", paymentStatus: "none" }, now, now + 600_000, dil);
+  assert.deepEqual(olay(), { title: "Yeni karaoke rezervasyonu", body: "Bugün 20:00–22:00 · 1 kişi · Deniz · onay bekliyor · Oda şu an 20:10'a kadar dolu" });
+  assert.deepEqual(olay("en"), { title: "New karaoke booking", body: "Today 20:00–22:00 · 1 guest · Deniz · waiting for confirmation · The room is busy until 20:10" });
+
+  const uzak = deskWhenProblem({ date: "2027-12-24", startHour: 20, hours: 2 }, { today: "2026-10-24", minutes: 0 })!.message;
+  assert.equal(uzak, "En çok 60 gün sonrası seçilebilir");
+  assert.equal(cozHata(uzak, "en"), "You can choose at most 60 days ahead");
+  assert.equal(karaokeErrorText("Site Ocak 2026 için eksik yanıt verdi", "en"), "The website gave an incomplete answer for January 2026");
+  assert.equal(karaokeErrorText("Site yanıt vermedi (HTTP 500)", "en"), "The website didn’t answer (HTTP 500)");
+  assert.equal(karaokeErrorText("Site yanıt vermedi (HTTP 500)", "tr"), "Site yanıt vermedi (HTTP 500)");
+});
+
 test("cümle parçası olan metnin başındaki ve sonundaki boşluk iki dilde de durur", async () => {
   const bosluk = (x: string) => `${/^\s/.test(x)}-${/\s$/.test(x)}`;
   const farkli: string[] = [];
-  for (const katalog of [belgeMetin, gecmisMetin, giderHata, harcamaMetin, kontrolMetin, listeAyMetin, personelMetin, vardiyaMetin] as unknown as Record<"tr" | "en", Record<string, unknown>>[])
+  for (const katalog of [belgeMetin, gecmisMetin, giderHata, dolulukMetin, harcamaMetin, karaokeMetin, karaokeOrtakMetin, kontrolMetin, listeAyMetin, personelMetin, vardiyaMetin] as unknown as Record<"tr" | "en", Record<string, unknown>>[])
     for (const [k, tr] of Object.entries(katalog.tr)) {
       const yaz = (v: unknown) => (typeof v === "function" ? (v as (...a: unknown[]) => unknown)("X", "Y", "Z", "T", "U") : v);
       const [a, b] = [yaz(tr), yaz(katalog.en[k])];

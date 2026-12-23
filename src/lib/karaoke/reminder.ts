@@ -1,5 +1,7 @@
+import type { Dil } from "@/lib/dil";
 import { addDays } from "@/lib/reminders";
 
+import { karaokeOrtakMetin } from "./karaoke-ortak-metin";
 import { dayLabel, isBlock, trClock, type DeskKind, type KaraokeStatus } from "./session";
 
 /**
@@ -109,23 +111,26 @@ export const reminderLogKey = (externalId: string) => `karaoke-hatirlatma:${exte
 // ---------------------------------------------------------------- Ekran metinleri
 
 /** Elle ekle penceresinde e-posta alanının ipucu: hatırlatma gidecek mi (rezervasyona bir günden fazla var mı) */
-export function reminderHint(startMs: number, nowMs: number): string {
+export function reminderHint(startMs: number, nowMs: number, dil: Dil = "tr"): string {
+  const m = karaokeOrtakMetin(dil);
   return reminderPlanned(startMs, nowMs)
-    ? "İsteğe bağlı. Yazılırsa misafire onay e-postası, rezervasyondan bir gün önce de hatırlatma e-postası gider."
-    : "İsteğe bağlı. Yazılırsa misafire onay e-postası gider (rezervasyona bir günden az kaldığı için ayrıca hatırlatma gitmez).";
+    ? m.istegeBagliYazilirsaMisafire
+    : m.istegeBagliYazilirsaMisafireOnay;
 }
 
 /** Listedeki satırın rozeti: "Hatırlatma e-postası · Yarın 20:00" ya da "Hatırlatma e-postası gönderildi" */
-export function reminderBadge(r: SessionReminder, nowMs: number): string {
-  if (r.state === "sent") return "Hatırlatma e-postası gönderildi";
+export function reminderBadge(r: SessionReminder, nowMs: number, dil: Dil = "tr"): string {
+  const m = karaokeOrtakMetin(dil);
+  if (r.state === "sent") return m.hatirlatmaEPostasiGonderildi;
   const at = Date.parse(r.at);
   // Zamanı geldi ama henüz gönderilmedi (tetikleyici birkaç dakika içinde çalışır)
-  if (!Number.isFinite(at) || at <= nowMs) return "Hatırlatma e-postası sırada";
+  if (!Number.isFinite(at) || at <= nowMs) return m.hatirlatmaEPostasiSirada;
   const c = trClock(at);
-  return `Hatırlatma e-postası · ${dayLabel(c.date, nowMs)} ${c.time}`;
+  return m.hatirlatmaEPostasi(dayLabel(c.date, nowMs, dil), c.time);
 }
 
 /** Eklemenin bildirimine eklenen cümle (e-posta yazıldıysa) */
-export function reminderToast(planned: boolean): string {
-  return planned ? " Misafire onay e-postası gider; rezervasyondan bir gün önce hatırlatma e-postası da gönderilir." : " Misafire onay e-postası gider.";
+export function reminderToast(planned: boolean, dil: Dil = "tr"): string {
+  const m = karaokeOrtakMetin(dil);
+  return planned ? m.misafireOnayEPostasi : m.misafireOnayEPostasiGider;
 }

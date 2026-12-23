@@ -79,6 +79,6 @@ export function expenseBreakdowns(month: string, categories: CategoryRow[], entr
     offInvoice: categories.map((c) => ({ key: `c${c.id}`, label: c.name, rows: entriesOf(c).map(entryRow) })),
     fromInvoices: categories
       .filter((c) => c.invoiceCategory)
-      .map((c) => ({ key: `c${c.id}`, label: c.name, note: m.faturalari(c.invoiceCategoryName ?? c.invoiceCategory), rows: invoicesOf(c).map(invoiceRow) })),
+      .map((c) => ({ key: `c${c.id}`, label: c.name, note: m.faturalari(c.invoiceCategoryName ?? c.invoiceCategory ?? ""), rows: invoicesOf(c).map(invoiceRow) })),
   };
 }

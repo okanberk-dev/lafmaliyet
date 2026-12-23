@@ -7,8 +7,6 @@
 // Çalıştırma: npx tsx --test tests/karaoke-istek.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -28,7 +26,9 @@ import {
 } from "../src/lib/karaoke/timer-requests";
 import { WITHDRAW_LOG } from "../src/lib/staff-requests";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 /** Türkiye saatiyle an */
 const tr = (local: string) => new Date(`${local}:00+03:00`);
 const START = tr("2026-10-24T21:00");
@@ -209,9 +209,9 @@ test("bağlantılar: bar ekranı, canlı uç, geri çekme, zil, Bugün, Onaylar 
   // Satırda "Geri aç"ın yanında durur: tek kelimeyle ayrışmaz, telefonda karışmaz (inceleme K1)
   assert.equal(KARAOKE_REQUEST_TEXT.withdraw, "İsteği geri çek");
   assert.match(board, /<RotateCcw size=\{14\} \/> Geri aç/);
-  assert.match(board, /<Undo2 size=\{14\} \/> \{KARAOKE_REQUEST_TEXT\.withdraw\}/);
+  assert.match(board, /<Undo2 size=\{14\} \/> \{cozHata\(KARAOKE_REQUEST_TEXT\.withdraw\)\}/);
   assert.match(board, /href=\{`\/panel\/onaylar#istek-\$\{a\.requestId\}`\}/);
-  assert.match(board, /if \(!res\.data\.deleted\) return void \(toast\.info\(KARAOKE_REQUEST_TEXT\.askOnly\), openAsk\(\)\);/);
+  assert.match(board, /if \(!res\.data\.deleted\) return void \(toast\.info\(cozHata\(KARAOKE_REQUEST_TEXT\.askOnly\)\), openAsk\(\)\);/);
   assert.match(board, /p === "done" && s\.endedAt && !reopenRefusal\(s, now\)/);
   // Zil: yönetici tek satır ilk karta, personel sonuç; Bugün türü sayar; Onaylar'da bölüm
   const bell = read("src/server/bell/ops.ts");

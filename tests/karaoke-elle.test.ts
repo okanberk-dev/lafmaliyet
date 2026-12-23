@@ -382,7 +382,7 @@ test("çakışma: kapatılan saat odayı tutar, kendi sözüyle; rezervasyonla b
   assert.match(board, /title=\{clash\?\.title \?\? "Sitede rezervasyon var"\}/);
   assert.match(read("src/components/panel/live/alert-center.tsx"), /title=\{clash\?\.title \?\? "Sitede rezervasyon var"\}/);
   // Kapatılan saat uzatılmaz, bitirilmez (bitti işareti odayı boş gösterirdi)
-  assert.match(read("src/server/actions/karaoke.ts"), /if \(row\.channel === DESK_BLOCK_CHANNEL\) throw new UserError\(BLOCK_NOT_SESSION\);/);
+  assert.match(read("src/server/actions/karaoke.ts"), /if \(row\.channel === DESK_BLOCK_CHANNEL\) throw new UserError\("Kapatılan saatler uzatılmaz; açmak için satırdaki “Kaldır”ı kullanın"\);/);
   assert.match(read("src/server/karaoke/timer.ts"), /is distinct from \$\{DESK_BLOCK_CHANNEL\}/);
 });
 

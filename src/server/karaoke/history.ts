@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 
+import { zMetin } from "@/lib/dil/hata";
 import { monthLabel } from "@/lib/format";
 import {
   historyCancelledAt,
@@ -18,6 +19,7 @@ import {
   type HistoryState,
   type HistoryWindow,
 } from "@/lib/karaoke/history";
+import { karaokeOrtakMetin } from "@/lib/karaoke/karaoke-ortak-metin";
 import { parseSiteResponse, type SiteSnapshot } from "@/lib/karaoke/site";
 import { fetchFailure, karaokePullError } from "@/lib/karaoke/sync-text";
 import { todayTR } from "@/lib/reminders";
@@ -64,8 +66,8 @@ class SiteError extends Error {}
 
 /** Sitenin hata yanıtının açıklaması: geçmişte 400 tarih penceresinin reddidir; 503'te gövdedeki kod (anahtar mı, veritabanı mı) */
 function siteErrorText(status: number, code: string | null): string {
-  if (status === 400 || status === 422) return "Site geçmiş tarihleri vermiyor (laffogato.net'in panel ucu güncellenmeli)";
-  if (status === 429) return "Site çok sık istek geldiğini söyledi; birkaç dakika sonra yeniden deneyin";
+  if (status === 400 || status === 422) return zMetin(karaokeOrtakMetin, (m) => m.siteGecmisTarihleriVermiyor);
+  if (status === 429) return zMetin(karaokeOrtakMetin, (m) => m.siteCokSikIstek);
   return explain(status, code);
 }
 
@@ -89,7 +91,7 @@ async function fetchWindow(secret: string, w: HistoryWindow, deadline: number): 
     } catch (e) {
       // Gövde okunurken dolan süre zaman aşımıdır (8 sn), bozuk yanıt değil
       if (e instanceof Error && e.name === "TimeoutError") throw e;
-      throw new SiteError("Sitenin yanıtı okunamadı");
+      throw new SiteError(zMetin(karaokeOrtakMetin, (m) => m.siteninYanitiOkunamadi));
     }
   }
 }
@@ -175,7 +177,8 @@ export async function importKaraokeHistory(opts: { deadline: number }): Promise<
       break;
     }
     if (!snapshot.complete) {
-      error = `Site ${monthLabel(w.month)} için eksik yanıt verdi`;
+      // Saklanır (son hata): Türkçesi yazılır, ekran karaokeErrorText ile okuyanın diline çevirir
+      error = karaokeOrtakMetin.tr.siteIcinEksikYanit(monthLabel(w.month));
       break;
     }
     const now = new Date();

@@ -8,6 +8,8 @@
 
 import { z } from "zod";
 
+import { zMetin } from "./dil/hata";
+import { karaokeOrtakMetin } from "./karaoke/karaoke-ortak-metin";
 import { ANA_PARA_BIRIMI, type IsTuru, type Sahiplik, type SubeDili } from "./sube-tipi";
 
 /** Panelin varsayılan şubesi; şubesiz geçmiş veri bununla işaretlendi (migration 0054) */
@@ -20,7 +22,7 @@ export const FIXED_BRANCH_IDS: readonly string[] = [DEFAULT_BRANCH_ID, ONLINE_BR
  * Karaokenin şubesi dışındaki şubeye kilitli personelin karaoke ekranı ve eylemleri. Karaokenin şubesi sabit değil, şube
  * özelliğinden okunur (`branches.features`, src/lib/branch-features.ts › karaokeBranchOf; sahibin varsayılanı Tuzla)
  */
-export const KARAOKE_ELSEWHERE = "Karaoke bu şubede kullanılmıyor";
+export const KARAOKE_ELSEWHERE = zMetin(karaokeOrtakMetin, (m) => m.baskaSube);
 
 /** E-posta adresinin en uzun hâli (şubenin ve franchise sahibinin e-postası) */
 export const EPOSTA_MAX = 200;

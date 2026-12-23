@@ -1,7 +1,10 @@
 import { z } from "zod";
 
+import type { Dil } from "@/lib/dil";
+import { zMetin } from "@/lib/dil/hata";
 import { addDays, isCalendarDate } from "@/lib/reminders";
 
+import { karaokeOrtakMetin } from "./karaoke-ortak-metin";
 import { reminderToast } from "./reminder";
 import { KARAOKE_DELETE_FREE_MINUTES, sessionLogRef } from "./timer-requests";
 import { dayShortTR, timeRange, trClock, type DeskKind, type KaraokeStatus, type SiteReservation } from "./session";
@@ -40,25 +43,25 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const deskInputSchema = z
   .object({
     kind: z.enum(["booking", "block"]),
-    date: z.string().refine(isCalendarDate, "Geçerli bir gün seçin"),
-    startHour: z.number().int("Başlangıç tam saat olmalı").min(0).max(23, "Başlangıç en geç 23:00"),
-    hours: z.number().int("Süre tam saat olmalı").min(1, "Süre en az 1 saat").max(24),
-    guests: z.number().int().min(1, "Kişi sayısı en az 1").max(100, "Kişi sayısı en çok 100").nullish(),
-    name: z.string().trim().max(NAME_MAX, "Ad en çok 60 karakter").default(""),
+    date: z.string().refine(isCalendarDate, zMetin(karaokeOrtakMetin, (m) => m.gecerliBirGunSecin)),
+    startHour: z.number().int(zMetin(karaokeOrtakMetin, (m) => m.baslangicTamSaatOlmali)).min(0).max(23, zMetin(karaokeOrtakMetin, (m) => m.baslangicEnGec23)),
+    hours: z.number().int(zMetin(karaokeOrtakMetin, (m) => m.sureTamSaatOlmali)).min(1, zMetin(karaokeOrtakMetin, (m) => m.sureEnAz1)).max(24),
+    guests: z.number().int().min(1, zMetin(karaokeOrtakMetin, (m) => m.kisiSayisiEnAz)).max(100, zMetin(karaokeOrtakMetin, (m) => m.kisiSayisiEnCok)).nullish(),
+    name: z.string().trim().max(NAME_MAX, zMetin(karaokeOrtakMetin, (m) => m.adEnCok60)).default(""),
     phone: z
       .string()
       .trim()
       .max(30)
       .default("")
       .transform((v) => v.replace(/[^\d+ ]/g, "").slice(0, 20)),
-    email: z.string().trim().toLowerCase().max(120, "E-posta çok uzun").default(""),
-    note: z.string().trim().max(NOTE_MAX, "Not en çok 300 karakter").default(""),
+    email: z.string().trim().toLowerCase().max(120, zMetin(karaokeOrtakMetin, (m) => m.ePostaCokUzun)).default(""),
+    note: z.string().trim().max(NOTE_MAX, zMetin(karaokeOrtakMetin, (m) => m.notEnCok300)).default(""),
   })
   .superRefine((v, ctx) => {
-    if (v.startHour + v.hours > 24) ctx.addIssue({ code: "custom", path: ["hours"], message: "Bitiş en geç 24:00" });
-    if (v.kind === "booking" && !v.name) ctx.addIssue({ code: "custom", path: ["name"], message: "Misafirin adını yazın" });
-    if (v.kind === "booking" && !v.guests) ctx.addIssue({ code: "custom", path: ["guests"], message: "Kişi sayısını yazın" });
-    if (v.kind === "booking" && v.email && !EMAIL_RE.test(v.email)) ctx.addIssue({ code: "custom", path: ["email"], message: "E-posta adresi geçersiz" });
+    if (v.startHour + v.hours > 24) ctx.addIssue({ code: "custom", path: ["hours"], message: zMetin(karaokeOrtakMetin, (m) => m.bitisEnGec24) });
+    if (v.kind === "booking" && !v.name) ctx.addIssue({ code: "custom", path: ["name"], message: zMetin(karaokeOrtakMetin, (m) => m.misafirinAdiniYazin) });
+    if (v.kind === "booking" && !v.guests) ctx.addIssue({ code: "custom", path: ["guests"], message: zMetin(karaokeOrtakMetin, (m) => m.kisiSayisiniYazin) });
+    if (v.kind === "booking" && v.email && !EMAIL_RE.test(v.email)) ctx.addIssue({ code: "custom", path: ["email"], message: zMetin(karaokeOrtakMetin, (m) => m.ePostaAdresiGecersiz) });
   });
 
 export type DeskInput = z.input<typeof deskInputSchema>;
@@ -69,7 +72,7 @@ export function deskIssue(e: z.ZodError): { field: DeskField | null; message: st
   const issue = e.issues[0];
   const key = issue?.path[0];
   const field = typeof key === "string" && (FIELDS as readonly string[]).includes(key) ? (key as DeskField) : null;
-  return { field, message: issue?.message ?? "Geçersiz bilgi" };
+  return { field, message: issue?.message ?? zMetin(karaokeOrtakMetin, (m) => m.gecersizBilgi) };
 }
 
 const FIELDS: readonly DeskField[] = ["kind", "date", "startHour", "hours", "guests", "name", "phone", "email", "note"];
@@ -87,9 +90,9 @@ export function deskNow(ms: number): { today: string; minutes: number } {
  * eklenen rezervasyonun sayacı hemen başlar). Yoksa null.
  */
 export function deskWhenProblem(d: Pick<DeskData, "date" | "startHour" | "hours">, now: { today: string; minutes: number }): { field: DeskField; message: string } | null {
-  if (d.date < now.today) return { field: "date", message: "Geçmiş bir gün seçilemez" };
-  if (d.date > addDays(now.today, DESK_DAYS_AHEAD)) return { field: "date", message: `En çok ${DESK_DAYS_AHEAD} gün sonrası seçilebilir` };
-  if (d.date === now.today && (d.startHour + d.hours) * 60 <= now.minutes) return { field: "startHour", message: "Bu saatler bugün geçti" };
+  if (d.date < now.today) return { field: "date", message: zMetin(karaokeOrtakMetin, (m) => m.gecmisBirGunSecilemez) };
+  if (d.date > addDays(now.today, DESK_DAYS_AHEAD)) return { field: "date", message: zMetin(karaokeOrtakMetin, (m) => m.enCokGunSonrasi(DESK_DAYS_AHEAD)) };
+  if (d.date === now.today && (d.startHour + d.hours) * 60 <= now.minutes) return { field: "startHour", message: zMetin(karaokeOrtakMetin, (m) => m.buSaatlerBugunGecti) };
   return null;
 }
 
@@ -127,9 +130,9 @@ export function deskInstants(date: string, startHour: number, hours: number): { 
 }
 
 /** "28 Kas 20:00–22:00" (işlem geçmişi ve bildirim; göreli değil) */
-export function deskWhen(date: string, startHour: number, hours: number): string {
+export function deskWhen(date: string, startHour: number, hours: number, dil: Dil = "tr"): string {
   const { start, end } = deskInstants(date, startHour, hours);
-  return `${dayShortTR(date)} ${timeRange(start, end)}`;
+  return `${dayShortTR(date, dil)} ${timeRange(start, end)}`;
 }
 
 /** Kapatılan saatin nedeni: sitenin notu "Kapalı: özel etkinlik" → "özel etkinlik"; neden yazılmadıysa null */
@@ -190,39 +193,39 @@ export function deskReply(op: DeskOp, status: number, json: unknown): DeskReply 
   if (status === 400) {
     const field = formField(body?.field);
     if (siteMessage) return fail(siteMessage, { field });
-    if (body?.field === "actor") return fail("Hesabınızın adı boş; Hesabım'dan bir ad yazın.");
-    if (body?.field === "id") return fail("Satırın kimliği okunamadı; sayfayı yenileyin.");
-    if (field) return fail(`Site bu alanı kabul etmedi: ${FIELD_LABEL[field]}.`, { field });
-    return fail("Site isteği okuyamadı (site ile panel uyumsuz olabilir).", { setup: true });
+    if (body?.field === "actor") return fail(zMetin(karaokeOrtakMetin, (m) => m.hesabinizinAdiBosHesabim));
+    if (body?.field === "id") return fail(zMetin(karaokeOrtakMetin, (m) => m.satirinKimligiOkunamadiSayfayi));
+    if (field) return fail(zMetin(karaokeOrtakMetin, (m) => m.siteBuAlaniKabul(FIELD_LABEL(m)[field])), { field });
+    return fail(zMetin(karaokeOrtakMetin, (m) => m.siteIstegiOkuyamadiSite), { setup: true });
   }
   if (status === 409) {
     switch (code) {
       case "slot_taken":
-        return fail(siteMessage ?? "Bu saatlerin bir kısmı dolu. Başka bir saat seçin.", { field: formField(body?.field) ?? "startHour" });
+        return fail(siteMessage ?? zMetin(karaokeOrtakMetin, (m) => m.buSaatlerinBirKismi), { field: formField(body?.field) ?? "startHour" });
       case "too_many":
-        return fail(siteMessage ?? "Bu e-postanın zaten iki açık rezervasyonu var. E-postayı boş bırakıp yeniden deneyin.", { field: formField(body?.field) ?? "email" });
+        return fail(siteMessage ?? zMetin(karaokeOrtakMetin, (m) => m.buEPostaninZaten), { field: formField(body?.field) ?? "email" });
       case "not_desk":
-        return fail("Bu rezervasyon sitede alındı; iptali ve iadesi sitenin panelinden yapılır.");
+        return fail(zMetin(karaokeOrtakMetin, (m) => m.buRezervasyonSitedeAlindi));
       case "already_cancelled":
-        return fail("Bu satır zaten kaldırılmıştı.");
+        return fail(zMetin(karaokeOrtakMetin, (m) => m.buSatirZatenKaldirilmisti));
       case "raced":
-        return fail("Satır aynı anda değişti; listeyi yenileyip yeniden deneyin.");
+        return fail(zMetin(karaokeOrtakMetin, (m) => m.satirAyniAndaDegisti));
       case "wrong_branch":
-        return fail("Karaoke odası Tuzla'nın; site başka şube adına yazmadı.", { setup: true });
+        return fail(zMetin(karaokeOrtakMetin, (m) => m.karaokeOdasiTuzlaNin), { setup: true });
       default:
-        return fail(siteMessage ?? "Site işlemi kabul etmedi; listeyi yenileyip yeniden deneyin.");
+        return fail(siteMessage ?? zMetin(karaokeOrtakMetin, (m) => m.siteIslemiKabulEtmedi));
     }
   }
   if (status === 404) {
     // Sitenin JSON `not_found`'u satır yok demek; gövdesi JSON olmayan 404 ucun kendisi yok (site güncel değil)
-    if (code === "not_found") return fail("Bu satır sitede bulunamadı; listeyi yenileyin.");
-    return fail("Sitede elle rezervasyon ucu yok (laffogato.net güncel değil).", { setup: true });
+    if (code === "not_found") return fail(zMetin(karaokeOrtakMetin, (m) => m.buSatirSitedeBulunamadi));
+    return fail(zMetin(karaokeOrtakMetin, (m) => m.sitedeElleRezervasyonUcu), { setup: true });
   }
   if (status === 401) return fail(karaokePullError({ kind: "http", status }), { setup: true });
-  if (status === 403) return fail("Site bu işlemi panelin anahtarına açmadı.", { setup: true });
-  if (status === 413) return fail("İstek çok uzun; notu kısaltın.", { field: "note" });
+  if (status === 403) return fail(zMetin(karaokeOrtakMetin, (m) => m.siteBuIslemiPanelin), { setup: true });
+  if (status === 413) return fail(zMetin(karaokeOrtakMetin, (m) => m.istekCokUzunNotu), { field: "note" });
   if (status === 503) {
-    if (code === "unavailable") return fail("Sitenin veritabanı şu an okunamıyor; birkaç dakika sonra yeniden deneyin.");
+    if (code === "unavailable") return fail(zMetin(karaokeOrtakMetin, (m) => m.siteninVeritabaniSuAn));
     return fail(karaokePullError({ kind: "http", status, code }), { setup: true });
   }
   return fail(karaokePullError({ kind: "http", status, code }), { setup: true });
@@ -235,12 +238,12 @@ export function deskFetchFailure(kind: "timeout" | "network" | "format", op: Des
       ok: false,
       code: "timeout",
       field: null,
-      message: `Site 8 saniyede yanıt vermedi; ${op === "create" ? "satır yazılmış" : "satır kaldırılmış"} olabilir. Listeye bakıp gerekirse yeniden deneyin.`,
+      message: zMetin(karaokeOrtakMetin, (m) => m.site8SaniyedeYanit(op === "create" ? m.satirYazilmis : m.satirKaldirilmis)),
       setup: false,
       uncertain: true,
     };
   }
-  if (kind === "network") return { ok: false, code: "network", field: null, message: "Siteye ulaşılamadı; bağlantıyı kontrol edip yeniden deneyin.", setup: false, uncertain: false };
+  if (kind === "network") return { ok: false, code: "network", field: null, message: zMetin(karaokeOrtakMetin, (m) => m.siteyeUlasilamadiBaglantiyiKontrol), setup: false, uncertain: false };
   return { ok: false, code: "format", field: null, message: karaokePullError({ kind: "format" }), setup: true, uncertain: false };
 }
 
@@ -248,28 +251,28 @@ export function deskFetchFailure(kind: "timeout" | "network" | "format", op: Des
 export function deskMessageFor(role: "admin" | "staff", reply: Extract<DeskReply, { ok: false }>, op: DeskOp): string {
   // yönetici-kapsamı: sube düzey; karaokenin şubesi eylemde
   if (role === "admin" || !reply.setup) return reply.message;
-  return `Site bağlantısında sorun var; ${op === "create" ? "satır eklenmedi" : "satır kaldırılmadı"}. Yöneticiye haber verin.`;
+  return zMetin(karaokeOrtakMetin, (m) => m.siteBaglantisindaSorunVar(op === "create" ? m.satirEklenmedi : m.satirKaldirilmadi));
 }
 
-const FIELD_LABEL: Record<DeskField, string> = {
-  kind: "tür",
-  date: "gün",
-  startHour: "başlangıç",
-  hours: "süre",
-  guests: "kişi",
-  name: "ad",
-  phone: "telefon",
-  email: "e-posta",
-  note: "not",
-};
+const FIELD_LABEL = (soz: typeof karaokeOrtakMetin.tr): Record<DeskField, string> => ({
+  kind: soz.tur,
+  date: soz.gun,
+  startHour: soz.baslangic,
+  hours: soz.sure,
+  guests: soz.kisi,
+  name: soz.adAlani,
+  phone: soz.telefonAlani,
+  email: soz.ePostaAlani,
+  note: soz.notAlani,
+});
 
 // ---------------------------------------------------------------- Kaldırma
 
 export const DESK_TEXT = {
-  notDesk: "Yalnız elle eklenen satır buradan kaldırılır; sitede alınan rezervasyonun iptali ve iadesi sitenin panelinde.",
-  gone: "Satır bulunamadı; sayfayı yenileyin.",
-  already: "Bu satır zaten kaldırılmıştı.",
-  staffLate: `Elle eklenen satırı ilk ${DESK_REMOVE_FREE_MINUTES} dakikada kaldırabilirsiniz; şimdi kaldırmak için yöneticiye haber verin.`,
+  notDesk: zMetin(karaokeOrtakMetin, (m) => m.yalnizElleEklenenSatir),
+  gone: zMetin(karaokeOrtakMetin, (m) => m.satirBulunamadiSayfayiYenileyin),
+  already: zMetin(karaokeOrtakMetin, (m) => m.buSatirZatenKaldirilmisti),
+  staffLate: zMetin(karaokeOrtakMetin, (m) => m.elleEklenenSatiriIlk(DESK_REMOVE_FREE_MINUTES)),
 } as const;
 
 /**
@@ -297,11 +300,12 @@ export function deskRemoveRefusal(
  * E-posta yazıldıysa misafire giden e-postalar: sitenin onayı ve (`reminder`: rezervasyona bir günden fazla varsa) bir gün
  * kala hatırlatma (src/lib/karaoke/reminder.ts)
  */
-export function deskAddedToast(kind: DeskKind, when: string, email: boolean, reminder = false): { title: string; description: string } {
-  if (kind === "block") return { title: `Saatler kapatıldı · ${when}`, description: "Sitede, uygulamada ve kasada dolu görünür." };
+export function deskAddedToast(kind: DeskKind, when: string, email: boolean, reminder = false, dil: Dil = "tr"): { title: string; description: string } {
+  const soz = karaokeOrtakMetin(dil);
+  if (kind === "block") return { title: soz.saatlerKapatildi(when), description: soz.sitedeUygulamadaVeKasada };
   return {
-    title: `Rezervasyon eklendi · ${when}`,
-    description: `Saati gelince sayaç kendiliğinden başlar, süre dolunca alarm çalar. Ödeme köşkte alınır.${email ? reminderToast(reminder) : ""}`,
+    title: soz.rezervasyonEklendi(when),
+    description: soz.saatiGelinceSayacKendiliginden(email ? reminderToast(reminder, dil) : ""),
   };
 }
 
@@ -318,13 +322,13 @@ export function deskLogLine(
   if (kind === "block") {
     const reason = blockReason(o.note);
     return {
-      action: op === "create" ? "Karaoke saatleri kapatıldı" : "Kapatılan karaoke saatleri açıldı",
+      action: op === "create" ? "Karaoke saatleri kapatıldı" : "Kapatılan karaoke saatleri açıldı", // dil-sabit: işlem geçmişi Türkçe
       detail: [o.when, reason].filter(Boolean).join(" · "),
     };
   }
   return {
-    action: op === "create" ? "Karaoke elle rezervasyon eklendi" : "Karaoke elle rezervasyonu kaldırıldı",
-    detail: [o.sessionId !== undefined ? sessionLogRef(o.sessionId) : o.name?.trim().split(/\s+/)[0] || "İsimsiz", o.guests ? `${o.guests} kişi` : null, o.when, op === "create" && o.email ? (o.reminder ? "misafire onay e-postası ve bir gün kala hatırlatma" : "misafire onay e-postası") : null].filter(Boolean).join(" · "),
+    action: op === "create" ? "Karaoke elle rezervasyon eklendi" : "Karaoke elle rezervasyonu kaldırıldı", // dil-sabit: işlem geçmişi Türkçe
+    detail: [o.sessionId !== undefined ? sessionLogRef(o.sessionId) : o.name?.trim().split(/\s+/)[0] || "İsimsiz", o.guests ? `${o.guests} kişi` : null, o.when, op === "create" && o.email ? (o.reminder ? "misafire onay e-postası ve bir gün kala hatırlatma" : "misafire onay e-postası") : null].filter(Boolean).join(" · "), // dil-sabit: işlem geçmişi Türkçe
   };
 }
 

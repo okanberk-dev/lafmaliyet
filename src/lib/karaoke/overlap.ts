@@ -1,4 +1,6 @@
+import type { Dil } from "@/lib/dil";
 import { blockReason } from "./desk";
+import { karaokeOrtakMetin } from "./karaoke-ortak-metin";
 import { dayLabel, isBlock, isHold, timeRange, trClock, type KaraokeSessionDTO } from "./session";
 
 /**
@@ -41,21 +43,22 @@ export function siteOverlaps<T extends OverlapSession>(window: { start: number; 
 }
 
 /** "Deniz adına 20:00–22:00" (bugün değilse "Yarın 00:30–02:00"); adsız rezervasyonda yalnız saat */
-function describe(s: OverlapSession, nowMs: number): string {
+function describe(s: OverlapSession, nowMs: number, dil: Dil = "tr"): string {
+  const m = karaokeOrtakMetin(dil);
   const start = startOf(s);
   const date = trClock(start).date;
-  const range = `${date === trClock(nowMs).date ? "" : `${dayLabel(date, nowMs)} `}${timeRange(start, endOf(s))}`;
+  const range = `${date === trClock(nowMs).date ? "" : `${dayLabel(date, nowMs, dil)} `}${timeRange(start, endOf(s))}`;
   const name = s.customerName?.trim();
-  return name ? `${name} adına ${range}` : range;
+  return name ? m.adina(name, range) : range;
 }
 
 export type OverlapAction = "start" | "extend";
 
 /** Kapatılan saat: "14:00–17:00 (özel etkinlik)"; bugün değilse günüyle */
-function describeBlock(s: OverlapSession, nowMs: number): string {
+function describeBlock(s: OverlapSession, nowMs: number, dil: Dil = "tr"): string {
   const start = startOf(s);
   const date = trClock(start).date;
-  const range = `${date === trClock(nowMs).date ? "" : `${dayLabel(date, nowMs)} `}${timeRange(start, endOf(s))}`;
+  const range = `${date === trClock(nowMs).date ? "" : `${dayLabel(date, nowMs, dil)} `}${timeRange(start, endOf(s))}`;
   const reason = blockReason(s.note);
   return reason ? `${range} (${reason})` : range;
 }
@@ -64,26 +67,29 @@ function describeBlock(s: OverlapSession, nowMs: number): string {
  * "Bu saatte sitede Deniz adına 20:00–22:00 rezervasyon var."; birden çok rezervasyonda hepsi sayılır. Kapatılan saatler
  * ayrı cümle: "Bu saatler kapatıldı: 14:00–17:00 (özel etkinlik)." Yoksa null
  */
-export function overlapText(list: readonly OverlapSession[], nowMs: number): string | null {
+export function overlapText(list: readonly OverlapSession[], nowMs: number, dil: Dil = "tr"): string | null {
+  const m = karaokeOrtakMetin(dil);
   if (!list.length) return null;
   const bookings = list.filter((s) => !isBlock(s));
   const blocks = list.filter(isBlock);
   const parts: string[] = [];
-  if (bookings.length === 1) parts.push(`Bu saatte sitede ${describe(bookings[0], nowMs)} rezervasyon var.`);
-  else if (bookings.length) parts.push(`Bu saatte sitede ${bookings.length} rezervasyon var: ${bookings.map((s) => describe(s, nowMs)).join("; ")}.`);
-  if (blocks.length) parts.push(`Bu saatler kapatıldı: ${blocks.map((s) => describeBlock(s, nowMs)).join("; ")}.`);
+  if (bookings.length === 1) parts.push(m.buSaatteSitedeRezervasyon(describe(bookings[0], nowMs, dil)));
+  else if (bookings.length) parts.push(m.buSaatteSitedeRezervasyonVar(bookings.length, bookings.map((s) => describe(s, nowMs, dil)).join("; ")));
+  if (blocks.length) parts.push(m.buSaatlerKapatildi(blocks.map((s) => describeBlock(s, nowMs, dil)).join("; ")));
   return parts.join(" ");
 }
 
 /** Sorunun başlığı: yalnız kapatılan saatse "Bu saatler kapalı", değilse "Sitede rezervasyon var" */
-export function overlapTitle(list: readonly OverlapSession[]): string {
-  return list.length && list.every(isBlock) ? "Bu saatler kapalı" : "Sitede rezervasyon var";
+export function overlapTitle(list: readonly OverlapSession[], dil: Dil = "tr"): string {
+  const m = karaokeOrtakMetin(dil);
+  return list.length && list.every(isBlock) ? m.buSaatlerKapali : m.sitedeRezervasyonVar;
 }
 
 /** Personele sorulan metin: "Bu saatte sitede Deniz adına 20:00–22:00 rezervasyon var. Yine de başlatılsın mı?" */
-export function overlapMessage(list: readonly OverlapSession[], action: OverlapAction, nowMs: number): string | null {
-  const text = overlapText(list, nowMs);
-  return text ? `${text} ${action === "start" ? "Yine de başlatılsın mı?" : "Yine de uzatılsın mı?"}` : null;
+export function overlapMessage(list: readonly OverlapSession[], action: OverlapAction, nowMs: number, dil: Dil = "tr"): string | null {
+  const m = karaokeOrtakMetin(dil);
+  const text = overlapText(list, nowMs, dil);
+  return text ? `${text} ${action === "start" ? m.yineDeBaslatilsinMi : m.yineDeUzatilsinMi}` : null;
 }
 
 /** Sunucunun sorduğu çakışma: eylem kaydetmeden döner, ekran onay alıp `force` ile yeniden gönderir */
@@ -94,11 +100,11 @@ export interface OverlapConflict {
   bookings: { id: number; name: string | null; startsAt: string; endsAt: string }[];
 }
 
-export function overlapConflict(list: readonly OverlapSession[], action: OverlapAction, nowMs: number): OverlapConflict | null {
-  const message = overlapMessage(list, action, nowMs);
+export function overlapConflict(list: readonly OverlapSession[], action: OverlapAction, nowMs: number, dil: Dil = "tr"): OverlapConflict | null {
+  const message = overlapMessage(list, action, nowMs, dil);
   if (!message) return null;
   return {
-    title: overlapTitle(list),
+    title: overlapTitle(list, dil),
     message,
     bookings: list.map((s) => ({ id: s.id, name: s.customerName, startsAt: s.startsAt, endsAt: new Date(endOf(s)).toISOString() })),
   };

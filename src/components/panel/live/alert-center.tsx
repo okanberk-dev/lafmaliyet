@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
-import { useMetin } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { canliMetin } from "@/components/panel/live/canli-metin";
 import { toastUnreachable } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
@@ -172,6 +172,7 @@ const soundSlotOf = () => document.getElementById("ses-yuvasi");
  * kalmaz (denetim KA-01).
  */
 export function AlertCenter({ role, userId, branchScope = null }: { role: Role; userId: number; branchScope?: string | null }) {
+  const dil = useDil();
   const m = useMetin(canliMetin);
   const live = useLive();
   const prefs = usePrefs(role);
@@ -410,7 +411,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
       if (isBlock(s) || ownDeskEvent(s)) continue;
       // Yeni ya da saati değişen rezervasyon şu an süren rezervasyonsuz sayaçla kesişiyor: "… · Oda şu an 22:15'e kadar dolu"
       const busyUntil = s.lastEvent === "created" || s.lastEvent === "changed" ? roomBusyUntil(s, data.karaoke.sessions, liveNow()) : null;
-      const msg = eventMessage(s.lastEvent, { startsAt: sessionStart(s), endsAt: sessionEnd(s), guests: s.guests, name: s.customerName, status: s.status, paymentStatus: s.paymentStatus }, liveNow(), busyUntil);
+      const msg = eventMessage(s.lastEvent, { startsAt: sessionStart(s), endsAt: sessionEnd(s), guests: s.guests, name: s.customerName, status: s.status, paymentStatus: s.paymentStatus }, liveNow(), busyUntil, dil);
       // yönetici-kapsamı: kendi cihazın ses tercihi
       if (prefs.sound && (prefs.karaokeAlarms || role === "admin")) play(s.lastEvent === "created" ? "ring" : "warn");
       const show = s.lastEvent === "created" ? toast.success : toast;

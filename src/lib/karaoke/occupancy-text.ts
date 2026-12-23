@@ -1,8 +1,10 @@
-import { MONTH_NAMES } from "@/lib/constants";
-import { monthLabel, num, tl } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { addDays, dayMonthTR } from "@/lib/reminders";
 
 import type { HistoryRun } from "./history";
+import { karaokeOrtakMetin } from "./karaoke-ortak-metin";
 import {
   busiestBlock,
   emptiestBlock,
@@ -15,14 +17,22 @@ import {
   type Period,
   type RoomHours,
 } from "./occupancy";
+import { karaokeErrorText } from "./sync-text";
 
 /**
  * Doluluk ekranının Türkçe metinleri (saf; tests/karaoke-doluluk.test.ts). Rakamdan ve tarihten sonra ek gelmez
  * ("12 oturumun 3'ü" yerine "3 / 12 oturum"): ek rakamın okunuşuna göre değişir, yanlış yazılmasın.
  */
 
-export const WEEKDAY_NAMES = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
-export const WEEKDAY_SHORT = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+export const WEEKDAY_NAMES = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]; // dil-sabit: Türkçe gün adları; İngilizcesi weekdayName
+export const WEEKDAY_SHORT = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]; // dil-sabit: Türkçe gün adları; İngilizcesi weekdayName
+
+// 5 Ocak 2026 Pazartesi: haftanın gününün adı takvimden okunur
+const PAZARTESI = "2026-01-05";
+/** Haftanın günü (0 Pazartesi): "Salı" / "Tuesday" */
+export const weekdayName = (d: number, dil: Dil = "tr"): string => (dil === "en" ? ortakBicim(dil).gunAdi(addDays(PAZARTESI, d)) : WEEKDAY_NAMES[d]);
+/** Kısası: "Sal" / "Tue" */
+export const weekdayShort = (d: number, dil: Dil = "tr"): string => (dil === "en" ? weekdayName(d, dil).slice(0, 3) : WEEKDAY_SHORT[d]);
 
 const two = (n: number) => String(n).padStart(2, "0");
 
@@ -42,14 +52,15 @@ export function hoursText(h: RoomHours): string {
 }
 
 /** Kapanış seçeneği: 22 "22:00", 24 "00:00 (gece yarısı)", 26 "02:00 (ertesi gün)" */
-export function closeOptionLabel(h: number): string {
+export function closeOptionLabel(h: number, dil: Dil = "tr"): string {
+  const soz = karaokeOrtakMetin(dil);
   if (h < 24) return hourLabel(h);
-  return `${hourLabel(h)} (${h === 24 ? "gece yarısı" : "ertesi gün"})`;
+  return `${hourLabel(h)} (${h === 24 ? soz.geceYarisi : soz.ertesiGun})`;
 }
 
 /** "Salı", "Salı–Perşembe" */
-export function weekdayRange(d0: number, d1: number): string {
-  return d0 === d1 ? WEEKDAY_NAMES[d0] : `${WEEKDAY_NAMES[d0]}–${WEEKDAY_NAMES[d1]}`;
+export function weekdayRange(d0: number, d1: number, dil: Dil = "tr"): string {
+  return d0 === d1 ? weekdayName(d0, dil) : `${weekdayName(d0, dil)}–${weekdayName(d1, dil)}`;
 }
 
 /** Ardışık saatler aralık olarak: [24, 25] → "00:00–02:00"; [8, 24, 25] → "08:00–09:00, 00:00–02:00" */
@@ -66,36 +77,39 @@ export function hourRangesText(hours: number[]): string {
 }
 
 /** "2 sa 10 dk", "35 dk", "2 sa" */
-export function minutesText(min: number): string {
+export function minutesText(min: number, dil: Dil = "tr"): string {
+  const soz = karaokeOrtakMetin(dil);
   const t = Math.round(min);
   const h = Math.floor(t / 60);
   const m = t % 60;
-  return [h ? `${h} sa` : "", m || !h ? `${m} dk` : ""].filter(Boolean).join(" ");
+  return [h ? soz.sa(h) : "", m || !h ? soz.dk(m) : ""].filter(Boolean).join(" ");
 }
 
 /** "21 Ekim 2026" */
-export function longDayText(date: string): string {
-  return `${dayMonthTR(date)} ${date.slice(0, 4)}`;
+export function longDayText(date: string, dil: Dil = "tr"): string {
+  return `${dayMonthTR(date, dil)} ${date.slice(0, 4)}`;
 }
 
 /** "Ocak–Eylül 2026", "Aralık 2025–Ocak 2026", "Eylül 2026" */
-export function monthsRange(months: string[]): string {
+export function monthsRange(months: string[], dil: Dil = "tr"): string {
+  const { monthLabel } = bicim(dil);
   if (!months.length) return "";
   const sorted = [...months].sort();
   const [a, b] = [sorted[0], sorted[sorted.length - 1]];
   if (a === b) return monthLabel(a);
-  const name = (m: string) => MONTH_NAMES[Number(m.slice(5, 7)) - 1];
+  const name = (m: string) => monthLabel(m).replace(/ \d{4}$/, "");
   return a.slice(0, 4) === b.slice(0, 4) ? `${name(a)}–${name(b)} ${b.slice(0, 4)}` : `${monthLabel(a)}–${monthLabel(b)}`;
 }
 
 /** Oranın yüzdesi (işaretsiz): 0,75 → "75"; sıfır değil ama yuvarlanınca sıfır olacaksa bir ondalık ("0,4") */
-function percentNumber(r: number): string {
+function percentNumber(r: number, dil: Dil = "tr"): string {
+  const { num } = bicim(dil);
   const p = r * 100;
   return p > 0 && p < 0.5 ? num(p, 1) : num(p, 0);
 }
 
 /** "%75", "%0,4" */
-export const percentText = (r: number) => `%${percentNumber(r)}`;
+export const percentText = (r: number, dil: Dil = "tr") => karaokeOrtakMetin(dil).yuzde(percentNumber(r, dil));
 
 /**
  * Puan farkı tam puan olarak: +0,06 → 6, yarım puandan az fark 0. Rozetin rengi buna göre verilir (metinle aynı
@@ -106,23 +120,26 @@ export function pointsValue(delta: number): number {
 }
 
 /** Puan farkı: +0,06 → "+6 puan", −0,04 → "−4 puan", yarım puandan az fark "aynı" */
-export function pointsText(delta: number): string {
+export function pointsText(delta: number, dil: Dil = "tr"): string {
+  const soz = karaokeOrtakMetin(dil);
   const p = pointsValue(delta);
-  if (p === 0) return "aynı";
-  return p > 0 ? `+${p} puan` : `−${-p} puan`;
+  if (p === 0) return soz.ayni;
+  return p > 0 ? soz.puan(p) : soz.puan2(-p);
 }
 
 /** Ekranın üstündeki dönem satırı (bugün hiç sayılmaz; ay bitmediyse dünkü güne kadar) */
-export function periodLine(p: Period, hours: RoomHours): string {
-  const room = `oda saatleri ${hoursText(hours)}`;
+export function periodLine(p: Period, hours: RoomHours, dil: Dil = "tr"): string {
+  const soz = karaokeOrtakMetin(dil);
+  const { monthLabel } = bicim(dil);
+  const room = soz.odaSaatleri(hoursText(hours));
   const last = addDays(p.to, -1);
   if (p.kind === "ay" && p.month) {
     const title = monthLabel(p.month);
-    if (!p.partial) return `${title} · ${p.days} gün · ${room}`;
-    const span = p.days === 0 ? "henüz tamamlanmış gün yok" : p.days === 1 ? dayMonthTR(p.from) : `${Number(p.from.slice(8))}–${dayMonthTR(last)}`;
-    return `${title} · ${span} · ${room} · bugün sayılmaz`;
+    if (!p.partial) return soz.gun2(title, p.days, room);
+    const span = p.days === 0 ? soz.henuzTamamlanmisGunYok : p.days === 1 ? dayMonthTR(p.from, dil) : `${Number(p.from.slice(8))}–${dayMonthTR(last, dil)}`;
+    return soz.bugunSayilmaz(title, span, room);
   }
-  return `${dayMonthTR(p.from)} – ${dayMonthTR(last)} · ${p.days} gün · ${room} · bugün sayılmaz`;
+  return soz.gunBugunSayilmaz(dayMonthTR(p.from, dil), dayMonthTR(last, dil), p.days, room);
 }
 
 /** Isı haritasının beş basamağı: 0 | %1–24 | %25–49 | %50–74 | %75+; kapalı saatte (ya da o gün dönemde yoksa) null */
@@ -136,110 +153,120 @@ export function bucket(ratio: number | null): 0 | 1 | 2 | 3 | 4 | null {
  * Hücredeki rakam (yüzde işaretsiz). Boş hücre ve kapalı saat yazısız (sıfırlar haritayı kalabalıklaştırır; rengi ve
  * ayrıntı satırı söyler), o gün dönemde yoksa "–", sıfır değil ama yuvarlanınca 0 ise "<1"
  */
-export function cellNumber(c: GridCell): string {
+export function cellNumber(c: GridCell, dil: Dil = "tr"): string {
+  const { num } = bicim(dil);
   if (c.ratio === null) return c.open ? "–" : "";
   if (c.ratio === 0) return "";
   if (c.ratio < 0.005) return "<1";
   return num(c.ratio * 100, 0);
 }
 
-function sessionsPart(c: GridCell): string | null {
-  const parts = [c.site ? `${c.site} rezervasyon` : null, c.panel ? `${c.panel} rezervasyonsuz oturum` : null].filter(Boolean);
+function sessionsPart(c: GridCell, dil: Dil = "tr"): string | null {
+  const soz = karaokeOrtakMetin(dil);
+  const parts = [c.site ? soz.rezervasyon(c.site) : null, c.panel ? soz.rezervasyonsuzOturum(c.panel) : null].filter(Boolean);
   return parts.length ? parts.join(", ") : null;
 }
 
 /** Hücrenin ekran okuyucu adı: "Cuma 21:00, yüzde 75 dolu", "Salı 08:00, kapalı" */
-export function cellLabel(c: GridCell): string {
-  const at = `${WEEKDAY_NAMES[c.weekday]} ${hourLabel(c.hour)}`;
-  if (!c.open) return c.outsideMin > 0 ? `${at}, oda saatleri dışında, ${num(Math.round(c.outsideMin))} dakika dolu` : `${at}, kapalı`;
-  if (c.ratio === null) return `${at}, bu dönemde bu gün yok`;
-  return `${at}, yüzde ${percentNumber(c.ratio)} dolu`;
+export function cellLabel(c: GridCell, dil: Dil = "tr"): string {
+  const soz = karaokeOrtakMetin(dil);
+  const { num } = bicim(dil);
+  const at = `${weekdayName(c.weekday, dil)} ${hourLabel(c.hour)}`;
+  if (!c.open) return c.outsideMin > 0 ? soz.odaSaatleriDisindaDakika(at, num(Math.round(c.outsideMin))) : soz.kapali(at);
+  if (c.ratio === null) return soz.buDonemdeBuGun(at);
+  return soz.yuzdeDolu(at, percentNumber(c.ratio, dil));
 }
 
 /** Seçilen hücrenin ayrıntı satırı */
-export function cellDetail(c: GridCell): string {
-  const at = `${WEEKDAY_NAMES[c.weekday]} ${hourLabel(c.hour)}–${hourLabel(c.hour + 1)}`;
-  const used = `kullanılan gün ${c.busyDays} / ${c.days}`;
+export function cellDetail(c: GridCell, dil: Dil = "tr"): string {
+  const soz = karaokeOrtakMetin(dil);
+  const { num } = bicim(dil);
+  const at = `${weekdayName(c.weekday, dil)} ${hourLabel(c.hour)}–${hourLabel(c.hour + 1)}`;
+  const used = soz.kullanilanGun(c.busyDays, c.days);
   if (!c.open) {
-    if (c.outsideMin <= 0) return `${at} · kapalı (oda saatleri dışında)`;
-    return [at, "oda saatleri dışında", `${minutesText(c.outsideMin)} dolu`, used, sessionsPart(c)].filter(Boolean).join(" · ");
+    if (c.outsideMin <= 0) return soz.kapaliOdaSaatleriDisinda(at);
+    return [at, soz.odaSaatleriDisinda, soz.dolu(minutesText(c.outsideMin, dil)), used, sessionsPart(c, dil)].filter(Boolean).join(" · ");
   }
-  if (c.ratio === null) return `${at} · bu dönemde bu gün yok`;
-  const guests = c.guestsAvg !== null ? `ortalama ${num(c.guestsAvg, 1)} kişi` : null;
-  return [at, `${percentText(c.ratio)} dolu`, used, sessionsPart(c), guests].filter(Boolean).join(" · ");
+  if (c.ratio === null) return soz.buDonemdeBuGunYok(at);
+  const guests = c.guestsAvg !== null ? soz.ortalamaKisi(num(c.guestsAvg, 1)) : null;
+  return [at, soz.dolu2(percentText(c.ratio, dil)), used, sessionsPart(c, dil), guests].filter(Boolean).join(" · ");
 }
 
 /** Öne çıkanlar: en çok iki satır; hesaplanmıyorsa nedeni (ekranda soluk tek satır) */
-export function insightLines(grid: OccupancyGrid, s: OccupancySummary, p: Period): { lines: string[]; reason: string | null } {
+export function insightLines(grid: OccupancyGrid, s: OccupancySummary, p: Period, dil: Dil = "tr"): { lines: string[]; reason: string | null } {
+  const soz = karaokeOrtakMetin(dil);
   const n = s.sessions.site + s.sessions.panel;
-  if (p.days === 0) return { lines: [], reason: "Bu ayın tamamlanmış günü yok; geçen ayı seçin." };
-  if (n === 0) return { lines: [], reason: "Bu dönemde oturum yok." };
+  if (p.days === 0) return { lines: [], reason: soz.buAyinTamamlanmisGunu };
+  if (n === 0) return { lines: [], reason: soz.buDonemdeOturumYok };
   if (p.days < INSIGHT_MIN_DAYS || n < INSIGHT_MIN_SESSIONS) {
-    const now = p.days < INSIGHT_MIN_DAYS ? `${p.days} gün, ${n} oturum` : `${n} oturum`;
-    return { lines: [], reason: `Öne çıkanlar için en az 2 haftalık ve ${INSIGHT_MIN_SESSIONS} oturumluk veri gerekiyor (bu dönemde ${now}).` };
+    const now = p.days < INSIGHT_MIN_DAYS ? soz.gunOturum(p.days, n) : soz.oturum(n);
+    return { lines: [], reason: soz.oneCikanlarIcinEn(INSIGHT_MIN_SESSIONS, now) };
   }
   const lines: string[] = [];
   const empty = emptiestBlock(grid);
-  if (empty) lines.push(`En boş saatler: ${weekdayRange(empty.d0, empty.d1)} ${hourRangeLabel(empty.h0, empty.h1)} · ${percentText(empty.ratio)} dolu`);
+  if (empty) lines.push(soz.enBosSaatlerDolu(weekdayRange(empty.d0, empty.d1, dil), hourRangeLabel(empty.h0, empty.h1), percentText(empty.ratio, dil)));
   const c = s.cancellations;
   if (c.lateRate !== null && c.lateRate >= 0.15 && c.late >= 3) {
-    lines.push(`Son ${LATE_CANCEL_HOURS} saatte iptal: ${c.late} rezervasyon (${percentText(c.lateRate)})`);
+    lines.push(soz.sonSaatteIptalRezervasyon(LATE_CANCEL_HOURS, c.late, percentText(c.lateRate, dil)));
   } else {
     const busy = busiestBlock(grid);
-    if (busy) lines.push(`En dolu saatler: ${weekdayRange(busy.d0, busy.d1)} ${hourRangeLabel(busy.h0, busy.h1)} · ${percentText(busy.ratio)} dolu`);
+    if (busy) lines.push(soz.enDoluSaatlerDolu(weekdayRange(busy.d0, busy.d1, dil), hourRangeLabel(busy.h0, busy.h1), percentText(busy.ratio, dil)));
   }
-  return { lines, reason: lines.length ? null : "Belirgin bir boş ya da dolu saat yok." };
+  return { lines, reason: lines.length ? null : soz.belirginBirBosYa };
 }
 
 export type KpiKey = "occupancy" | "revenue" | "extension" | "cancel" | "lead";
 
 /** Saat sayısı: 10'dan azsa bir ondalık ("4,5"), değilse tam */
-function hoursNumber(min: number): string {
+function hoursNumber(min: number, dil: Dil = "tr"): string {
+  const { num } = bicim(dil);
   const h = min / 60;
   return num(h, h > 0 && h < 10 ? 1 : 0);
 }
 
 /** Beş göstergenin rakamı ve alt satırı (eğik çizgili biçim: "3 / 12 oturum", rakamdan sonra ek yok) */
-export function kpiTexts(s: OccupancySummary): Record<KpiKey, { value: string; sub: string }> {
+export function kpiTexts(s: OccupancySummary, dil: Dil = "tr"): Record<KpiKey, { value: string; sub: string }> {
+  const soz = karaokeOrtakMetin(dil);
+  const { num, tl } = bicim(dil);
   const occupancy =
     s.ratio === null
-      ? { value: "–", sub: s.days ? "Bu dönemde açık saat yok" : "Tamamlanmış gün yok" }
-      : { value: percentText(s.ratio), sub: `${hoursNumber(s.occupiedMin)} / ${hoursNumber(s.capacityMin)} saat dolu` };
+      ? { value: "–", sub: s.days ? soz.buDonemdeAcikSaat : soz.tamamlanmisGunYok }
+      : { value: percentText(s.ratio, dil), sub: soz.saatDolu(hoursNumber(s.occupiedMin, dil), hoursNumber(s.capacityMin, dil)) };
 
   const r = s.revenue;
   const revenue =
     r.perHour === null
-      ? { value: "–", sub: "Bu dönemde ücreti bilinen oturum yok" }
-      : { value: tl(r.perHour / 100), sub: r.perOpenHour !== null ? `Rezervasyon ücretleri · açık saat başına ${tl(r.perOpenHour / 100)}` : "Rezervasyon ücretleri" };
+      ? { value: "–", sub: soz.buDonemdeUcretiBilinen }
+      : { value: tl(r.perHour / 100), sub: r.perOpenHour !== null ? soz.rezervasyonUcretleriAcikSaat(tl(r.perOpenHour / 100)) : soz.rezervasyonUcretleri };
 
   const e = s.extension;
   const extension =
     !e.total || e.rate === null
-      ? { value: "–", sub: "Bu dönemde oturum yok" }
-      : { value: percentText(e.rate), sub: e.extended ? `${e.extended} / ${e.total} oturum uzatıldı · ortalama +${num(e.avgMinutes, 0)} dk` : "Uzatılan oturum yok" };
+      ? { value: "–", sub: soz.buDonemdeOturumYok2 }
+      : { value: percentText(e.rate, dil), sub: e.extended ? soz.oturumUzatildiOrtalamaDk(e.extended, e.total, num(e.avgMinutes, 0)) : soz.uzatilanOturumYok };
 
   const c = s.cancellations;
   const cancel =
     !c.bookings || c.lateRate === null
-      ? { value: "–", sub: "Bu dönemde site rezervasyonu yok" }
+      ? { value: "–", sub: soz.buDonemdeSiteRezervasyonu }
       : {
-          value: percentText(c.lateRate),
+          value: percentText(c.lateRate, dil),
           sub: c.cancelled
-            ? [`${c.late} / ${c.bookings} rezervasyon son ${LATE_CANCEL_HOURS} saatte`, `toplam ${c.cancelled} iptal`, c.unknownTime ? `${c.unknownTime} iptalin zamanı bilinmiyor` : null]
+            ? [soz.rezervasyonSonSaatte(c.late, c.bookings, LATE_CANCEL_HOURS), soz.toplamIptal(c.cancelled), c.unknownTime ? soz.iptalinZamaniBilinmiyor(c.unknownTime) : null]
                 .filter(Boolean)
                 .join(" · ")
-            : `${c.bookings} rezervasyon · iptal yok`,
+            : soz.rezervasyonIptalYok(c.bookings),
         };
 
   const l = s.lead;
   let lead: { value: string; sub: string };
   if (!l.n || l.avgDays === null) {
-    lead = { value: "–", sub: l.missing ? `${l.missing} rezervasyonun tarihi yok` : "Bu dönemde site rezervasyonu yok" };
+    lead = { value: "–", sub: l.missing ? soz.rezervasyonunTarihiYok(l.missing) : soz.buDonemdeSiteRezervasyonu };
   } else {
-    const parts = ["ortalama", l.medianDays === 0 ? "yarısı aynı gün" : `yarısı en çok ${num(l.medianDays, 1)} gün önceden`];
-    if (l.medianDays !== 0 && l.sameDayShare) parts.push(`${percentText(l.sameDayShare)} aynı gün`);
-    if (l.missing) parts.push(`${l.missing} rezervasyonun tarihi yok`);
-    lead = { value: `${num(l.avgDays, 1)} gün`, sub: parts.join(" · ") };
+    const parts = [soz.ortalama, l.medianDays === 0 ? soz.yarisiAyniGun : soz.yarisiEnCokGun(num(l.medianDays, 1))];
+    if (l.medianDays !== 0 && l.sameDayShare) parts.push(soz.ayniGun(percentText(l.sameDayShare, dil)));
+    if (l.missing) parts.push(soz.rezervasyonunTarihiYok(l.missing));
+    lead = { value: soz.gun3(num(l.avgDays, 1)), sub: parts.join(" · ") };
   }
 
   return { occupancy, revenue, extension, cancel, lead };
@@ -249,9 +276,10 @@ export function kpiTexts(s: OccupancySummary): Record<KpiKey, { value: string; s
  * Geçmişi siteden alma bitince çıkan bildirim (sunucu eyleminin sonucu). İlk almada ilerleme bütün aylara göre
  * ("4 / 10 ay alındı"), yeniden almada bu çalışmada okunan aylara göre (eski aylar zaten alınmıştı)
  */
-export function historyToast(r: HistoryRun): { tone: "success" | "info" | "error"; text: string } {
-  if (r.status === "ok") return { tone: "success", text: `Geçmiş ${r.reread ? "yeniden " : ""}alındı: ${r.read.length} ay, ${r.reservations} rezervasyon` };
-  const head = r.reread ? `${r.read.length} / ${r.read.length + r.remaining.length} ay yeniden okundu` : `${r.done} / ${r.total} ay alındı`;
-  if (r.status === "partial") return { tone: "info", text: r.reread ? `${head}; süre yetmedi, birazdan yeniden deneyin` : `${head}; kalanı için Devam et'e basın` };
-  return { tone: "error", text: `${head}. ${r.error ?? "Bilinmeyen hata"}` };
+export function historyToast(r: HistoryRun, dil: Dil = "tr"): { tone: "success" | "info" | "error"; text: string } {
+  const soz = karaokeOrtakMetin(dil);
+  if (r.status === "ok") return { tone: "success", text: soz.gecmisAlindiAyRezervasyon(Boolean(r.reread), r.read.length, r.reservations) };
+  const head = r.reread ? soz.ayYenidenOkundu(r.read.length, r.read.length + r.remaining.length) : soz.ayAlindi(r.done, r.total);
+  if (r.status === "partial") return { tone: "info", text: r.reread ? soz.sureYetmediBirazdanYeniden(head) : soz.kalaniIcinDevamEt(head) };
+  return { tone: "error", text: `${head}. ${r.error ? karaokeErrorText(r.error, dil) : soz.bilinmeyenHata}` };
 }

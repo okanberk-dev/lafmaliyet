@@ -52,7 +52,7 @@ test("her iletinin Türkçesi kaynaktakiyle aynı ve İngilizcesi okunuyor", () 
 
 test("kataloğu ayrı duran iletiyi atan eylem kaydı yükler", () => {
   // Türkçesi kendi yerinde sabit; kaydı yüklemeyen süreçte ileti İngilizcesiz kalırdı
-  for (const f of ["karaoke", "branches"]) assert.match(readFileSync(join(KOK, `server/actions/${f}.ts`), "utf8"), /^import "\.\/canli-hata-metin";$/m, f);
+  for (const f of ["branches"]) assert.match(readFileSync(join(KOK, `server/actions/${f}.ts`), "utf8"), /^import "\.\/canli-hata-metin";$/m, f);
 });
 
 test("sayı taşıyan iletiler de çevrilir", () => {

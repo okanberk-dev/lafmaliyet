@@ -1,8 +1,10 @@
 import { z } from "zod";
 
+import { karaokeOrtakMetin } from "./karaoke-ortak-metin";
 import { dayShortTR, durationLabel, timeRange, trClock } from "./session";
 
 import type { Dil } from "@/lib/dil";
+import { zMetin } from "@/lib/dil/hata";
 
 /**
  * Karaoke sayacının silinmesi ve oturumun bitirilmesinin saf kuralları (sunucu, ekran ve testler paylaşır; denetim
@@ -32,22 +34,22 @@ export function karaokeDeleteMode(s: { source: "site" | "panel"; startsAt: strin
 
 /** Ortak metinler (personele de görünür; tutar yok) */
 export const KARAOKE_REQUEST_TEXT = {
-  siteOnly: "Yalnızca panelden açılan sayaç silinebilir",
-  gone: "Oturum bulunamadı; sayfayı yenileyin",
-  askOnly: `Sayacın açılışından ${KARAOKE_DELETE_FREE_MINUTES} dakika geçti; silinmesi yöneticinin onayıyla. Nedenini yazıp silinmesini isteyin`,
-  useDirect: `Bu sayacı kendiniz silebilirsiniz (açılıştan sonraki ilk ${KARAOKE_DELETE_FREE_MINUTES} dakika); istek gerekmez`,
-  messageShort: "Açıklama en az 3 karakter olmalı",
-  deleteAsk: "Silinmesini iste",
-  reasonLabel: "Neden?",
-  pending: "Silinmesi onay bekliyor",
+  siteOnly: zMetin(karaokeOrtakMetin, (m) => m.yalnizcaPaneldenAcilanSayac),
+  gone: zMetin(karaokeOrtakMetin, (m) => m.oturumBulunamadiSayfayiYenileyin),
+  askOnly: zMetin(karaokeOrtakMetin, (m) => m.sayacinAcilisindanDakikaGecti(KARAOKE_DELETE_FREE_MINUTES)),
+  useDirect: zMetin(karaokeOrtakMetin, (m) => m.buSayaciKendinizSilebilirsiniz(KARAOKE_DELETE_FREE_MINUTES)),
+  messageShort: zMetin(karaokeOrtakMetin, (m) => m.aciklamaEnAz3),
+  deleteAsk: zMetin(karaokeOrtakMetin, (m) => m.silinmesiniIste),
+  reasonLabel: zMetin(karaokeOrtakMetin, (m) => m.neden),
+  pending: zMetin(karaokeOrtakMetin, (m) => m.silinmesiOnayBekliyor),
   /** Satırda "Geri aç"ın yanında durur: tek kelimeyle ayrışmasın */
-  withdraw: "İsteği geri çek",
+  withdraw: zMetin(karaokeOrtakMetin, (m) => m.istegiGeriCek),
   /** Doğrudan silme ya da onay aynı sayacın öteki bekleyen isteklerini bu notla kapatır */
-  deleted: "Sayaç silindi",
+  deleted: zMetin(karaokeOrtakMetin, (m) => m.sayacSilindi),
   /** Onayda sayaç yoksa istek bu notla kapanır, hiçbir şey silinmez */
-  alreadyGone: "Sayaç zaten silinmişti",
-  cancelledReopen: "İptal edilmiş oturum yeniden açılamaz",
-  pastReopen: "Süresi dolmuş oturum yeniden açılamaz",
+  alreadyGone: zMetin(karaokeOrtakMetin, (m) => m.sayacZatenSilinmisti),
+  cancelledReopen: zMetin(karaokeOrtakMetin, (m) => m.iptalEdilmisOturumYeniden),
+  pastReopen: zMetin(karaokeOrtakMetin, (m) => m.suresiDolmusOturumYeniden),
 } as const;
 
 /**
