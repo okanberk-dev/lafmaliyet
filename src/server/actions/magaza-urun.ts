@@ -174,7 +174,7 @@ export type AzVarsayilanSonucu = { ok: true; degisti: boolean; esik: number } | 
 
 /**
  * Mağazanın varsayılan az kalan eşiği (Stok özeti › Az kalan; docs/MAGAZA-STOK.md › Az kalan eşiği): ürünleri yazanın kapısı.
- * Kasaya gitmez: menü işareti oynamaz, yalnız ürün ekranları ve Stok özeti yenilenir
+ * Kasaya menü kalemiyle gider (işareti veri katmanı oynatır); ürün ekranları ve Stok özeti yenilenir
  */
 export async function magazaAzVarsayilaniKaydet(subeId: string, esik: number): Promise<AzVarsayilanSonucu> {
   return tutucuyla(async () => {

@@ -2681,7 +2681,7 @@ menüyü buradan alır.
   "priceMinorL": 0, "onMenu": true, "sort": 0, "image": null, "siteMenuId": null, "updatedAt": "2026-12-14T09:00:00.000Z",
   "barcode": "8680000000013", "sku": "MC-DCS-BEJ-200", "grup": "MC-DCS",
   "nitelikler": [{ "name": "Colour", "value": "Beige" }, { "name": "Size", "value": "200x220" }],
-  "birim": "takim", "taxCode": "B", "listPriceMinor": 284000 }
+  "birim": "takim", "taxCode": "B", "listPriceMinor": 284000, "azEsigi": 10 }
 ```
 
 | Alan | Katalogdan |
@@ -2696,6 +2696,7 @@ menüyü buradan alır.
 | `onMenu` | Satışta ve arşivde değil. Arşivlenen ya da satış dışına alınan ürün `false` ile iner (kasa ürünü silmez, satıştan kaldırır); arşivden dönen yeniden `true` |
 | `sort`, `image`, `siteMenuId` | 0, `null`, `null` |
 | `barcode`, `sku`, `grup`, `nitelikler`, `birim`, `listPriceMinor` | Barkod, stok kodu, grup kodu, ad ve değer çiftleri, satış birimi kodu, liste fiyatı. **Yalnız doluyken yazılır** (boşsa anahtar yok) |
+| `azEsigi` | İsteğe bağlı, 0–9999 tam sayı (yalnız ekleme): ürünün kendi az kalan eşiği, yoksa mağazanın seçtiği eşik. Miktar sıfırdan büyük ve eşikten küçük ya da eşitse ürün az kalandır; **0** ise hiç az kalan sayılmaz. **Alan yoksa** ne üründe ne mağazada eşik seçilmiştir: panel o ürünü 3 ile sayar (kasanın `STOK_ESIK_VARSAYILAN`'ıyla aynı sayı). Kafe kaleminde hiç gitmez. Alanı bilmeyen kasa yok sayar |
 
 - **Gitmeyenler:** alış maliyeti (okuma onu seçmez bile), KRA alanları (menşe ülke, ambalaj ve miktar birimi,
   sınıflandırma kodu; eTIMS dalgası), kişi adları.
@@ -2707,6 +2708,8 @@ menüyü buradan alır.
   arşivleme ve arşivden alma, toplu işlem (fiyat, indirim, vergi ve sınıflandırma kodu), içe aktarmanın uygulanması ve geri
   alınması, mağazanın KDV seçimi. Yazım olmayan yol (değişiklik yok, ürün zaten arşivde, toplu işlemde hepsi atlandı, aynı
   KDV seçimi) işareti oynatmaz. Kafe şubelerinin sayacı bunların hiçbirinde oynamaz.
+  **Az kalan eşiği** (ürününki, toplu, içe aktarma ve geri alması, mağazanınki) da işareti oynatır ama kalemin `rev`'ini ve
+  `updatedAt`'ini değiştirmez: kasa `azEsigi`'ni `rev` aynıyken de karşılaştırır.
 - **Türkiye mağazasının yazarkasası:** ÖKC'de kullanılan her KDV oranı için bir departman tanımlı olmalı (özellikle %1);
   bu kasa tarafında kurulur, panel yalnız `kdv`'yi gönderir.
 - **Eski kasa:** yeni alanları okumaz (kimlik, ad, fiyat, KDV, kategori ve `onMenu` ile ürünü yine yazar). Alanların kasada

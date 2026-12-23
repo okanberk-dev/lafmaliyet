@@ -199,7 +199,7 @@ deposu `shared/urun-alanlari.ts`, KP-13; vergi kodu KP-6) aynı anlamda ve aynı
 | `rev`, `updated_at` | `rev`, `updatedAt` | değişiklik işareti |
 | `mense_ulke`, `ambalaj_birimi`, `miktar_birimi`, `siniflandirma_kodu` | gitmez | KRA alanları (eTIMS dalgası) |
 | `alis_maliyeti` | gitmez (okunmaz bile) | — |
-| `az_esigi` | gitmez (okunmaz bile) | — |
+| `az_esigi` | `azEsigi` (ürününki; boşsa mağazanın seçtiği eşik; ikisi de yoksa alan yok) | kasanın sonraki dilimi okur; bilmeyen kasa yok sayar |
 
 Kataloğa yazan her yol (ekle, düzenle, arşivle, arşivden al, toplu işlem, içe aktarmanın uygulanması ve geri alınması) ve
 mağazanın KDV seçimi aynı işlemde şubenin menü işaretini oynatır; yazım yoksa ya da yalnız az kalan eşiği yazıldıysa oynatmaz. Kasa değişikliği bağlantı sorusundan
@@ -392,7 +392,7 @@ kapısız ve adetsiz okunur (`korSayimKapsamlari`).
 | İndirimi kaldır | Satış fiyatı liste fiyatına döner, liste fiyatı boşalır |
 | Vergi kodu (Türkiye'de "KDV oranı ata", değer alanı "KDV oranı") | Ülkenin oranlarından biri ya da boş (mağazanın KDV'si; §7.1). Mağaza oran seçmediyse ürün formundaki uyarı burada da çıkar |
 | Sınıflandırma kodu | Kod ya da boş; ağaç düğümünden "Bu kategoriye sınıflandırma kodu ata". Yalnız Kenya mağazasında (KRA alanı, §2): Türkiye'de tür listede ve düğme ekranda yok, sunucu toplu sınıflandırmayı (boşaltma dahil) "Sınıflandırma kodu yalnız Kenya mağazasında kullanılır" ile reddeder |
-| Az kalan eşiği ("Az kalan eşiği ver") | 0–9999 ya da boş (mağazanın eşiği). Satış kurallarına bakılmaz, `rev` artmaz, menü işareti oynamaz; işlem geçmişine yalnız özet satırı ("Toplu az kalan eşiği: 120 ürün, 10"), ürünün kendi geçmişine satır düşer |
+| Az kalan eşiği ("Az kalan eşiği ver") | 0–9999 ya da boş (mağazanın eşiği). Satış kurallarına bakılmaz, `rev` artmaz, menü işareti oynar (eşik kasaya kalemle gider); işlem geçmişine yalnız özet satırı ("Toplu az kalan eşiği: 120 ürün, 10"), ürünün kendi geçmişine satır düşer |
 
 **Yuvarlama yönü:** yüzdeli fiyat şubenin en küçük adımına (KES 1 şilin, TRY 1 kuruş) en yakına, tam yarıda **yukarı**
 yuvarlanır (1.234,50 → 1.235; 1.234,49 → 1.234). Hesap tam sayıyla yapılır (yüzde baz puanla), kayan nokta yarıyı kaçırmaz.

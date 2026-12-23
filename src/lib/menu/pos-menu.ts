@@ -262,6 +262,12 @@ export interface PosMenuItem {
   taxCode?: string;
   /** Liste fiyatı (üstü çizili eski fiyat), alt birimde, KDV dahil */
   listPriceMinor?: number;
+  /**
+   * Az kalan eşiği: ürününki, yoksa mağazanınki (src/lib/perakende/az-kalan.ts). Miktar sıfırdan büyük ve eşikten küçük ya da
+   * eşitse az kalandır; 0 ise ürün hiç az kalan sayılmaz. İkisi de seçilmemişse yok:
+   * panel bu üründe 3 sayar (STOK_AZ_ESIGI, kasanın varsayılanıyla aynı)
+   */
+  azEsigi?: number;
 }
 
 export interface PosMenuContent {

@@ -217,7 +217,7 @@ interface YazimSatiri {
   alanlar: UrunAlanlari;
   /** Arşiv: dokunma, arşivden al, arşive koy */
   arsiv: "koru" | "kaldir" | "koy";
-  /** Yalnız az kalan eşiği değişiyor: rev, an ve güncelleyen yerinde kalır (`yalnizAzEsigi`; kasaya giden bir şey yok) */
+  /** Yalnız az kalan eşiği değişiyor: rev, an ve güncelleyen yerinde kalır (`yalnizAzEsigi`) */
   yalnizEsik: boolean;
 }
 
@@ -591,8 +591,8 @@ export async function iceAktarmaUygula(kisi: KatalogKisisi, subeId: string, akta
       if (!p.plan.islemler.length) throw new UserError(ICE_UYGULANACAK_YOK);
       const at = new Date();
       await planiYaz(tx, kisi, guncel, t.id, t.dosyaAdi, p, at);
-      // Kasaya giden kalemler değişti (KP-22): şubenin menü işareti aynı işlemde. Yalnız az kalan eşiği yazan aktarmada oynamaz
-      if (!p.plan.islemler.every(yalnizEsikIslemi)) await touchBranchMenu(tx, [guncel.id], at);
+      // Kasaya giden kalemler değişti (KP-22): şubenin menü işareti aynı işlemde. Az kalan eşiği de kalemdedir
+      await touchBranchMenu(tx, [guncel.id], at);
       const eslesme = barkodYazar(p.plan.sayilar) ? await tanitilanBarkodlariBagla(tx, kisi, guncel.id, belgeler, tanitilanBarkodlar(p)) : null;
       const sayilar: IceSayilar = eslesme ? { ...p.plan.sayilar, eslesme } : p.plan.sayilar;
       const [r] = await tx
@@ -808,8 +808,8 @@ export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, akta
         at,
         yazilan.map((a) => ({ id: a.urunId, rev: a.rev!, alanlar: { ...alanlariOf(byId.get(a.urunId)!), ...(a.once ?? {}) }, arsiv: a.arsivle ? "koy" : "koru", yalnizEsik: geriYalnizEsik(a) })),
       );
-      // Ürün yazıldıysa (hepsi atlanmadıysa) şubenin menü işareti aynı işlemde (KP-22); yalnız eşik geri döndüyse oynamaz
-      if (!yazilan.every(geriYalnizEsik)) await touchBranchMenu(tx, [guncel.id], at);
+      // Ürün yazıldıysa (hepsi atlanmadıysa) şubenin menü işareti aynı işlemde (KP-22); az kalan eşiği de kalemdedir
+      if (yazilan.length) await touchBranchMenu(tx, [guncel.id], at);
       // Günlüğün geri alma kararı ve geri almadan sonraki rev (geri almayla arşivlenen ürünün sonraki aktarımda geri
       // gelmesi); aşağıdaki eşleme de geri alınan ürünü bundan tanır
       await partiliEkle(plan.adimlar, (parti) =>

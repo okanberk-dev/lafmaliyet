@@ -1128,7 +1128,8 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
 Süzgeç (tümü, az kalan, tükenen, eksi), arama ve sayfa adreste (`?durum=&q=&sayfa=`); sunucuda süzülür, sayfa başına 50
 satır, yanıtta yalnız sayfanın satırları. **Az kalan** (`?durum=az`, `azKalan`) kasanın Yönetim › Stok kuralıdır: miktarı
 sıfırdan büyük, ürüne geçen eşik ya da daha az (aşağıda, Az kalan eşiği; hiç seçilmemişken 3, kasanın varsayılanı). Haftalık
-e-posta yok. Eşik kasaya gitmediğinden kasanın Yönetim › Stok listesi kendi eşiğiyle süzmeye devam eder: iki liste ayrışabilir. Yer
+e-posta yok. Eşik kasaya menü kalemiyle gider (aşağıda); kasa onu okuyan sürümü alana dek Yönetim › Stok listesini kendi eşiğiyle
+süzer, iki liste o güne kadar ayrışabilir. Yer
 seçiliyse o yerin miktarına bakar (toplamda 10 olan ürün Mağaza'da 3 kaldıysa orada az kalandır); satırın durumu "Stokta" kalır. Arama Ürünler'in
 kuralıyla (PERAKENDE-KATALOG.md §9.2; `src/lib/perakende/stok-ozeti-suz.ts`): adda ve nitelik değerlerinde (harf katlanmış, dili
 Türkçe olmayan mağazada eşanlamlılarıyla), barkodda tam ya da aynı barkodun başka yazımıyla
@@ -1157,15 +1158,16 @@ eşiğini kullanır; arşivdeki ürün bugünkü gibi listede kalır.
   stok sorularına mağazanın eşiği karışmasın.
 - **Görünüm:** Stok özetini gören eşiği de görür: Az kalan süzgecinde her satırda, öbür süzgeçlerde yalnız eşiği mağazanınkinden
   farklı üründe. Maliyet ya da fiyat söylemez. Ürün bul'un yanıtında eşik yoktur.
-- **Kasaya gitmez:** yalnız eşik değişince (form, toplu işlem, içe aktarma ve geri alması, mağazanın eşiği) ürünün `rev`'i ve
-  `updated_at`'i artmaz, menü işareti oynamaz; kasanın ürün listesi ve ETag'i aynı kalır, kasa bu yüzden ürün çekmez. Başka bir
-  alan da değiştiyse yazım her zamanki gibidir. `rev` artmadığından form, açıldığı eşiği de gönderir (`beklenenAzEsigi`): arada
+- **Kasaya gider:** menü kaleminin isteğe bağlı `azEsigi` alanı ([ASILPOS.md](ASILPOS.md) › Mağaza kalemi): ürünün eşiği, yoksa
+  mağazanın seçtiği; ikisi de yoksa alan yoktur. Yalnız eşik değişince (form, toplu işlem, içe aktarma ve geri alması, mağazanın
+  eşiği) menü işareti aynı işlemde oynar ve kasa listeyi yeniden çeker; ürünün `rev`'i ve `updated_at`'i artmaz. Başka bir alan da
+  değiştiyse yazım her zamanki gibidir. `rev` artmadığından form, açıldığı eşiği de gönderir (`beklenenAzEsigi`): arada
   değişen eşik "Ürün siz düzenlerken değişti" alır. Toplu işlemin önizlemesi de her ürünün o anki
   eşiğini hedefe yazar: uygulamaya kadar eşiği değişen ürün atlanır ve öbür toplu işlemlerdeki gibi adıyla bildirilir.
 - **Kafe** eşiği görmez, kafenin okumaları ne eşiği ne ayarını sorar. "Tümü" görünümü aynı.
 - **Testler:** `tests/az-kalan.test.ts` (kural, sınırlar, sayaç ve süzgeç, toplu işlem, dosya sütunu, metinler),
   `tests/az-kalan-db.test.ts` (`AZ_KALAN_TEST_DATABASE_URL`: karışık eşiklerle ekran ve dosya, üç yazım yolu ve geri alma, kasanın
-  yanıtı ve ETag'i aynı, şube sınırı ve kapılar, kafe).
+  yanıtında yalnız `azEsigi` değişir, şube sınırı ve kapılar, kafe).
 
 ### Listeyi indir
 
