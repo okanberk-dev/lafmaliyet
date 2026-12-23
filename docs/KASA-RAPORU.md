@@ -1064,6 +1064,10 @@ e-posta bayt bayt bugünkü gibidir.
 - **Düzeltmeler:** değişiklik ve işlem geçmişinde "Mobil para" satırı (ör. "Mobil para 25.000 KES → 20.000 KES"). Kasa
   alanı değildir, Z alanları gibi düzeltilir ([Sonradan düzeltme](#sonradan-düzeltme-ve-silme-isteği)). Önceki sürümün
   kopyası alanı yalnız varken taşır.
+- **Personelin istekleri (0.136.0):** düzeltme önerisi ve geç rapor mobil parayı taşır. Alan personelin geç rapor formunda
+  ve Onaylar'ın "Düzeltip onayla" formunda da vardır; kart değişen mobil parayı gösterir, onay önerilen değeri yazar.
+  Diğer'i aşan mobil para istek açılırken reddedilir (`istekMobili`). Alanı göndermeyen istek onu önermemiş sayılır:
+  raporun kayıtlı değeri kalır. Türkiye'nin isteklerinde anahtar yoktur.
 - **AsilPOS gün sonu (P12, 16 Aralık 2026):** şubede özellik açıkken kendiliğinden yazılan rapor alanı
   `payments[].kind = "mobil"` ödemelerinin toplamından doldurur (`autoMobileOf`; hiç yoksa boş). Toplam Diğer'i aşarsa
   alan yazılmaz (kayıtlı değer kalır) ve raporun notu "Mobil para yazılmadı: …" der. Düzeltmede öteki otomatik alanlar
@@ -1074,11 +1078,11 @@ e-posta bayt bayt bugünkü gibidir.
   ödemelerinin toplamı (hiç yoksa 0), yazılmış ve farklı değerin altında "AsilPOS'ta …" önerisi; toplam Diğer'i aşarsa alan
   dolmaz, bandın bilgi satırı "Mobil para yazılmadı: …" der. Yalnız toplam gider: ödeme satırları tarayıcıya gitmez
   (`loadAsilposDay` ödemeleri yalnız mobil paralı şubede ayrıca okur). Özelliği kapalı şubede ve Türkiye şubelerinde ön
-  doldurmada alan yoktur (bugünkü gibi). Alanı çizmeyen form (geç rapor, Onaylar'ın "Düzeltip onayla"sı) mobil parayı
-  doldurmaz, farklı saymaz, bantta saymaz (`cizilenAlanlar`). Ay görünümü ve zilin "AsilPOS'tan farklı yazılan"ı mobil
+  doldurmada alan yoktur (bugünkü gibi). Alanı çizmeyen form mobil parayı doldurmaz, farklı saymaz, bantta saymaz
+  (`cizilenAlanlar`). Ay görünümü ve zilin "AsilPOS'tan farklı yazılan"ı mobil
   parayı karşılaştırmaz.
-- Haftalık özet, gelir-gider, Satışlar, muhasebe paketi, asistan ve Onaylar mobil parayı ayrıca göstermez: Diğer'in
-  içinde kalır.
+- Haftalık özet, gelir-gider, Satışlar, muhasebe paketi ve asistan mobil parayı ayrıca göstermez: Diğer'in içinde
+  kalır.
 
 ## Kör sayım
 
@@ -1143,6 +1147,9 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   (Sayımdan sonra, Gün içinde, AsilPOS). Üstte ayın toplamı ve alana göre toplamlar ("Okan: 14.000 ₺ (6)"; büyük / küçük
   harf farkı aynı kişi sayılır, Kime'si yazılmamışlar turuncu "Kime yazılmamış"). **Ay** başlıktaki ay seçicisinden
   (`?ay=`), **şube** panelin şube seçicisinden ("Tümü"de iki şube birlikte; [SUBE.md](SUBE.md)).
+- **Para birimi (0.136.0):** her satır kaydın şubesinin para biriminde. Farklı para birimleri toplanmaz: "Tümü"de her para
+  biriminin kendi toplam kartı vardır (başlığında şubeleri), alana göre toplam da o kartın içindedir (`ledgerByCurrency`).
+  Tek para biriminde sayfa tek karttır. "Tümü" kişinin gördüğü şubelerdir; Silinenler'deki şube girmez.
 - **İki kaynak:** (1) kasa raporlarının Sayımdan sonra teslim'i (Kime'siyle; panelde girilen kasa, Tuzla); (2) Kasadan
   çıkanlar'ın **Teslim · ödeme** satırları (`cash_outs`, tür teslim; Kime'si satırın "Kime" alanı). Marina'nın
   AsilPOS'tan gelen teslimleri ikinci kaynaktadır: AsilPOS'un `cashMoves[].recipient`'i satırın Kime'si olur

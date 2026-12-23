@@ -19,4 +19,4 @@ export const urunSayfaBasligi = async (sube: Sube, sayfa: Parameters<typeof urun
 export const sayimSayfaBasligi = async (sube: Sube, sayfa: Parameters<typeof sayim>[1]) => sayim(await dilde(sube), sayfa);
 export const fisSayfaBasligi = async (sube: Sube, tur: Parameters<typeof fis>[1], sayfa: Parameters<typeof fis>[2]) => fis(await dilde(sube), tur, sayfa);
 export const stokOzetiSayfaBasligi = async (sube: Sube) => stok(await dilde(sube));
-export const sayimDosyaSayfaBasligi = async (sube: Sube) => dosya(await dilde(sube));
+export const sayimDosyaSayfaBasligi = async (sube: Sube, belge?: Parameters<typeof dosya>[1]) => dosya(await dilde(sube), belge);

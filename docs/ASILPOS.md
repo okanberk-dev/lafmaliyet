@@ -2441,7 +2441,7 @@ da "teslim edildi" görünür. Yedeğe girmez (`EXCLUDED_STATE_PREFIXES`).
 - Kasa çözdükten sonra kuralları yeniden denetler, PIN'i hemen özetler (`hashPin`); düz PIN diske, günlüğe, denetim
   kaydına düşmez. Sonra `teslim` ile onaylar.
 - `acikAnahtar` göndermeyen (eski) kasaya `personel` gönderilmez; kayıt yerinde kalır.
-- **`dil`** (0.135.0, isteğe bağlı): kişiye dil seçildiyse satırda `"dil": "tr" | "en"` de vardır, kasa onu kişinin dili
+- **`dil`** (0.139.0, isteğe bağlı): kişiye dil seçildiyse satırda `"dil": "tr" | "en"` de vardır, kasa onu kişinin dili
   yapar. Seçilmediyse ("Şubenin dili") alan **yoktur**; satır eskisiyle aynıdır. Eski kasa alanı yok sayar.
 - **Silinme** (ayrı zamanlayıcı yok; kayıt her okunuşta temizlenir): kasa onaylayınca mühür silinir, PIN'siz iz kalır
   (`teslim`). Onay gelmezse ilk gönderimden (`gonderildi`) **24 saat** sonra mühür silinir; hiç gönderilmeyen kayıt
@@ -2576,7 +2576,7 @@ Personel'de iki tarafı gösteren onayla, elle bağlanır; hiçbir şey kendili�
 - **KVKK:** ad gitmez; yalnız personel kimliği ve o gün var olup olmadığı (saat yok). Kimlik takma addır (Asil yönetim paneli
   kişiyi bulur): amaç bordro ve yemek kartı; günler yalnız yöneticinin ekranlarında (Maaşlar, Gelir-gider). Adlar yalnız
   Asil yönetim paneli → AsilPOS yönünde, seçicinin listesinde gider.
-- **Kişi dilleri** (0.135.0; [DIL.md](DIL.md)): kasadaki kişi panelin personel satırına, satır da bir panel hesabına
+- **Kişi dilleri** (0.139.0; [DIL.md](DIL.md)): kasadaki kişi panelin personel satırına, satır da bir panel hesabına
   (`staff.user_id`) bağlıysa ve o hesapta dil seçiliyse (`users.locale`), dil **bağlantı sorusunun**
   (`GET /api/panel/pos/baglanti`) yanıtıyla gider; yeni istek ve zamanlayıcı yok:
   `kisiDilleri: { "s:<staff.id>": "tr" | "en" }`, yanıtın son alanı. Yalnız anahtarın şubesinin satırları, en çok 500; ad ve

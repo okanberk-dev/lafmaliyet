@@ -1069,8 +1069,15 @@
     {
       "idx": 152,
       "version": "7",
-      "when": 1797960175526,
-      "tag": "0152_kisi_dili",
+      "when": 1797964470177,
+      "tag": "0152_okutma_geri_alinan_dizini",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1797984104726,
+      "tag": "0153_kisi_dili",
       "breakpoints": true
     }
   ]

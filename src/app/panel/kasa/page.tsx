@@ -376,13 +376,10 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     const asilposPhoto = await asilposPhotoState(getDb(), gun, view.till, "staff").catch(() => null);
     if (asilposPhoto) return StaffAsilposDay({ date: gun, view, photo: asilposPhoto });
   }
-  // Kasanın şubesinin para biçimi (Kenya'da KES, Türkiye'de bugünkü Türk lirası işlevleri). Onaylar o para biriminde
-  // kapalıysa personelin istekleri (geç rapor, düzeltme, silme, kasadan çıkan, fotoğraf kaldırma) gösterilmez: sunucu
-  // da reddeder (CASH_REQUEST_TEXT.foreignCurrency); yönetici Kasa raporundan düzeltir
+  // Kasanın şubesinin para biçimi (Kenya'da KES, Türkiye'de bugünkü Türk lirası işlevleri)
   const para = await seciliPara(view.till);
   const { money } = para;
-  const istekAcik = ekranParadaAcik("/panel/onaylar", para.birim);
-  if (!admin && istekAcik && isDay(gun) && staffLateDay(gun) && (await staffLateDayOpen(gun))) return StaffLateDay({ date: gun, user, view });
+  if (!admin && isDay(gun) && staffLateDay(gun) && (await staffLateDayOpen(gun))) return StaffLateDay({ date: gun, user, view });
   let date = isDay(gun) && gun <= today ? gun : today;
   if (!admin && !staffCanReport(date)) date = today;
   const showForm = !admin || isDay(gun);
@@ -425,10 +422,10 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     admin && showForm ? pendingCashForDayAdmin(date) : Promise.resolve([]),
     admin ? Promise.resolve([]) : myCashRequests(user.id),
     // Personel: dünden eski, raporu girilmemiş son 14 gün (geç rapor)
-    admin || !istekAcik ? Promise.resolve([]) : staffLateDays(user),
+    admin ? Promise.resolve([]) : staffLateDays(user),
     // Personel: bu günün kasadan çıkan istekleri (kendisininki satırın kendisi, başkalarınınki yalnız ad) ve eski günler
     admin ? Promise.resolve(null) : staffCashOutRequests(date, user),
-    admin || !istekAcik ? Promise.resolve([]) : staffOldCashOutDays(),
+    admin ? Promise.resolve([]) : staffOldCashOutDays(),
     // Personel: "Kapalı gün bildirimlerim" (son 30 gün; Özel günler bölümü 4 Aralık 2026'da kaldırıldı, liste buraya geldi)
     admin ? Promise.resolve([]) : ownClosedRequests(user),
   ]);
@@ -493,7 +490,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const photoInfo = report && (admin || staffCanReport(date)) ? (await cashReportPhotoInfo([report], audience)).get(report.id) : undefined;
   const showPhotos = canEdit;
   // Personel: rapora bağlı Z / POS fotoğrafının kaldırılmasını isteyebilir mi (fotoğraf başına; tek Z ya da okuma farkı varsa hayır)
-  const removal = !admin && istekAcik && report && showPhotos && photoInfo?.photos.length ? await photoRemovalStates(report, photoInfo.photos) : undefined;
+  const removal = !admin && report && showPhotos && photoInfo?.photos.length ? await photoRemovalStates(report, photoInfo.photos) : undefined;
   // AsilPOS'un otomatik gününde personel fotoğraf ↔ rapor farkını ve notun yönetici yönergesini görmez (metinde de).
   // Kapalı kalır: fotoğraf durumu okunamadıysa (ya da AsilPOS'un günü okunamadıysa) raporun kendi kaydı karar verir, o da
   // okunamazsa gizli (staffAsilposAutoOf)
@@ -621,8 +618,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       me={{ id: user.id, name: user.name }}
       revisions={blind ? [] : revisions}
       locked={!admin && Boolean(report) && !staffOpen && next !== null}
-      requests={blind || !istekAcik ? null : dayRequests}
-      requestsOff={!admin && !istekAcik}
+      requests={blind ? null : dayRequests}
       proposedBy={blind ? undefined : proposedBy}
       photoRemoval={removal}
       // yönetici-kapsamı: sube fotoğraf kasanın raporunun; eylem yine denetler
@@ -682,7 +678,6 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       reading={ai.state}
       reported={report ? { amount: report.cashOut, note: report.cashOutNote } : null}
       locked={!admin && !staffOpen}
-      requestsOff={!admin && !istekAcik}
       requests={outRequests}
       oldDays={oldDays}
       supplierNames={supplierNames}
@@ -707,7 +702,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     ) : null;
   const yesterday = addDays(today, -1);
   // Raporsuz geçmiş gün: "Kafe kapalıydı" (personel yalnız dün için, yöneticinin onayıyla; yönetici doğrudan)
-  const closedBar = showForm && !report && date < today ? await closedBarFor(date, admin, user, yesterday, view, istekAcik) : null;
+  const closedBar = showForm && !report && date < today ? await closedBarFor(date, admin, user, yesterday, view) : null;
   const dayChips = (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Rapor günü">
       {admin && isDay(gun) ? (
@@ -1135,6 +1130,7 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
         carry={chain.prev && !prevBlind ? { date: chain.prev.date, amount: chain.prev.carry } : null}
         counters={counters}
         elleTeslim={view.elleTeslim === true}
+        mobilPara={view.mobilPara === true}
         photoUi={{ storage: storage.available, reading: ai.state, admin: false, me: user.name }}
         prevOkcZ={prevOkc.z}
         asilpos={formAsilposDay(asilposState.day)}
@@ -1244,7 +1240,7 @@ async function SiteDayRow({ date, till, karaoke, kasa }: { date: string; till: s
  * Raporsuz geçmiş günün "Kafe kapalıydı" çubuğu: gün kapalı işaretliyse yalnız bilgi; personelde yalnız dün için
  * (bekleyen ya da reddedilen bildirim, düğme), yöneticide pencerede o günün izleri uyarı olarak
  */
-async function closedBarFor(date: string, admin: boolean, user: { id: number }, yesterday: string, view: KasaView, istekAcik: boolean) {
+async function closedBarFor(date: string, admin: boolean, user: { id: number }, yesterday: string, view: KasaView) {
   if (!admin && date !== yesterday) return null;
   // Kapalı gün kasanın şubesinin (docs/SUBE.md › Kapalı gün): işaret, kanıt ve bildirim o şubenin; düğme kasayı gönderir
   const till = { id: view.till, name: view.branch?.name ?? null };
@@ -1254,9 +1250,6 @@ async function closedBarFor(date: string, admin: boolean, user: { id: number }, 
     const lines = evidence ? closedEvidenceText(evidence) : { red: [], warn: [], info: [] };
     return <ClosedDayBar role="admin" isTuru={view.isTuru} date={date} till={till} marked={marked} warnings={[...lines.red, ...lines.warn]} />;
   }
-  // Bildirim Onaylar'a gider: Onaylar şubenin para biriminde kapalıysa (P8a) personel bildiremez, yalnız işareti görür
-  // (sunucu da reddeder: requestClosedDay)
-  if (!istekAcik) return marked ? <ClosedDayBar role="staff" isTuru={view.isTuru} date={date} till={till} marked pending={null} rejected={null} ended={null} canAsk={false} /> : null;
   const state = await staffClosedState(date, user);
   return <ClosedDayBar role="staff" isTuru={view.isTuru} date={date} till={till} marked={marked} pending={state.pending} rejected={state.rejected} ended={state.ended} canAsk={state.canAsk} />;
 }

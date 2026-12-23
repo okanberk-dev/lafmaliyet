@@ -1,6 +1,6 @@
 # Ekranın dili: kişiye bağlı, Türkçe ve İngilizce
 
-Panelin ve Yönetim konsolunun dili kişinindir (0.135.0). Kişinin dili hesabında durur (`users.locale`: `tr`, `en` ya da
+Panelin ve Yönetim konsolunun dili kişinindir (0.139.0). Kişinin dili hesabında durur (`users.locale`: `tr`, `en` ya da
 boş). Boş, "seçmedi" demektir: o kişide bugüne kadarki kural geçer ve hiçbir ekran, yanıt, e-posta ya da dosya değişmez.
 Dil tarayıcıdan, ülkeden ya da para biriminden çıkarılmaz. Kasanın karşılığı AsilPOS `docs/10-DIL.md`; ikisinin arasındaki
 köprü [ASILPOS.md](ASILPOS.md) › Kişi dilleri.
@@ -138,5 +138,6 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Yönetim konsolu: giriş, kabuk, menü | İki dilde; sayfaları Türkçe |
 | Mağaza ekranları | Çoğu iki dilde (şubenin ya da kişinin dilinde); kalan Türkçe parçalar sırada |
 | Kullanıcılar | Yalnız dil alanı eklendi; sayfa Türkçe |
-| Zildeki satırlar, e-posta, bildirim, asistan ve yardım | Türkçe |
+| Yardım | Mağazanınki iki dilde (kişinin ya da şubenin dilinde); kafeninki Türkçe |
+| Zildeki satırlar, e-posta, bildirim ve asistan | Türkçe |
 | Öteki ekranlar | Türkçe |

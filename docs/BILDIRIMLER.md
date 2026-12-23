@@ -263,7 +263,7 @@ e-postası**, bildirim adreslerine gider. İçinde:
   maliyet artışına fire payı dahildir, Zayi & ikram kayıtları sayılmaz (`src/lib/calc/price-loss.ts`). Satış ayı
   yoksa ya da tutar 1 ₺'den azsa yazılmaz. Genel bakış'taki ve zildeki "Hammadde zammı" uyarısının sonuna da aynı
   toplam eklenir ("Bu zamlar ayda ≈ 1.240 ₺ kâr götürüyor."; orada son 30 günün bütün zamları);
-- **onay bekleyenler** (kontrol listelerinden sonra): personelin onay bekleyen istekleri, "2 istek onay bekliyor" ve en
+- **onay bekleyenler** (kontrol listelerinden sonra; mağazanın ve yurt dışı şubesinin kendi e-postasında yalnız o şubenin istekleri, 0.136.0): personelin onay bekleyen istekleri, "2 istek onay bekliyor" ve en
   eskisinin ne zamandan beri beklediği, istek başına yalnız başlık ve isteyenin adı ("22 Ekim kasa düzeltmesi
   (Mehmet)", "Latte M ×2 · 15 Eki (Ayşe)"; en çok 8), Onaylar bağlantısıyla; tutar yok. Karar verilene kadar her sabah
   listelenir. Kutunun sonunda operasyonun bilgi satırı: "Personelin tükendi yaptığı ürünler: Tiramisu (Selin, 2 gündür)"
@@ -774,6 +774,9 @@ satırları ("Uyarı sesleri susturuldu", "Sesli uyarılar kapalı", karaoke uya
 - Bilgisayarın varsayılan çıkışı kendi hoparlörü değilse kart adını yazar ("Bu kafenin genel hoparlörüyse…").
 - **Deneme sesi** seçilen hoparlörden çalar; ses susturulmuşsa nedenini söyler.
 - Safari, iPhone ve iPad hoparlör seçtirmez: orada ses cihazın kendi çıkışından gelir ve anahtar görünmez.
+
+Müdürün Hatırlatıcılarım, Siparişler ve Karaoke ekranındaki kartı, uyarıyı çalan kabukla aynı tercihi yazar
+(`setShellRole`): kapattığı ses ve seçtiği hoparlör uyarıya işler. Sipariş zili müdürde kapalı başlar, karttan açılır.
 
 Seçim bu bilgisayarda saklanır (`localStorage`, `laf:cihaz-uyarilari:<rol>`); hoparlör kimlikleri bilgisayara
 özeldir. Paneldeki bütün sesler tek yerden çalar (`src/components/panel/live/sounds.ts`); başka bir dosyada ses

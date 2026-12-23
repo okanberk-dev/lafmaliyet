@@ -13,12 +13,13 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { KAPSAMLI_YUZEYLER } from "../src/lib/yonetici-kapsami";
 import * as s from "../src/server/db/schema";
 import { izler, KAFE_MALZEMESI, katalogIzi, KISILER, MAGAZALAR, SAYFALAR, sizinti, SUBELER, supurmeKur, type Cizim, type Kisi, type Sube, type Supurme } from "./helpers/panel-supurmesi";
+import { YARDIM_GORUNUMLERI, YARDIM_SABIT_YAZ, yardimOzeti, yardimSabiti, yardimSabitiniYaz } from "./helpers/yardim-sabit";
 
 const SERVER_URL = process.env.YONETICI_KAPSAMI_TEST_DATABASE_URL;
 
@@ -83,7 +84,7 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
     assert.deepEqual(sorunlar, []);
   });
 
-  test("Personelin Yardım'ı: mağazayla sınırlı yöneticide kafe adımları yok, müdürün kartı var; kafeyle sınırlı yöneticide ve genel yöneticide kafe adımları", async () => {
+  test("Personelin Yardım'ı: mağazayla sınırlı yöneticide kafe adımları yok, mağazanın Yardım'ı var; kafeyle sınırlı yöneticide ve genel yöneticide kafe adımları", async () => {
     const yardim = async (k: Kisi, cerez: string | null = null) => {
       const r = await ciz(k, "/panel/yardim/personel", { cerez });
       assert.ok("agac" in r, k);
@@ -92,7 +93,10 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
     for (const k of ["l", "ikiMagaza"] as const) {
       const agac = await yardim(k);
       assert.doesNotMatch(agac, /Bar ekranı açık kalsın|Akşam kasa raporu|Zayi ve ikram/, k);
-      assert.match(agac, /Müdür ne yapar\?/, k);
+      // Mağazanın kendi Yardım'ı, şubenin dilinde (İngilizce); yönetici olarak onay soruları da var
+      assert.match(agac, /Store help/, k);
+      assert.match(agac, /Approving a count/, k);
+      assert.doesNotMatch(agac, /Müdür ne yapar\?/, k);
     }
     const t = await yardim("t");
     assert.match(t, /Bar ekranı açık kalsın/);
@@ -102,6 +106,23 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
     assert.doesNotMatch(genel, /Müdür ne yapar\?|Müdür olarak/, "bütün şubeleri gören yöneticide bugünkü gibi");
     const mudur = await yardim("mudur");
     assert.match(mudur, /Müdür olarak/);
+  });
+
+  test("Kafenin Yardım'ı sabit: yöneticinin ve personelin sayfası kafede ve Tümü'de kayıtlı içerikle aynı (yazı, bağlantı, adlar); kütük okunamayınca da", async () => {
+    const olcum: Record<string, string> = {};
+    const olc = async (ek = "") => {
+      for (const [ad, k, yol, cerez] of YARDIM_GORUNUMLERI) if (!ek || k === "genel") olcum[`${ad}${ek}`] = yardimOzeti(await panel.cizHtml(k, yol, { cerez }));
+    };
+    await olc();
+    // Kütüğün sorgusu düşer, oturum okunur: iki sayfa da hata ekranı değil kafenin içeriğini açar
+    await db.execute(sql`ALTER TABLE branches RENAME COLUMN sort_order TO sort_order_kapali`);
+    try {
+      await olc(" (kütük okunamıyor)");
+    } finally {
+      await db.execute(sql`ALTER TABLE branches RENAME COLUMN sort_order_kapali TO sort_order`);
+    }
+    if (YARDIM_SABIT_YAZ) yardimSabitiniYaz(olcum);
+    assert.deepEqual(olcum, yardimSabiti(), "Kafenin Yardım'ı değişti: istenen değişiklikse YARDIM_SABIT_YAZ=1 ile kaydı yenileyin (tests/helpers/yardim-sabit.ts)");
   });
 
   test("tek kafeyle sınırlı yönetici: öbür kafenin kasa kartı, transferdeki adı ve kimliği yok; kendi kasası gelir", async () => {

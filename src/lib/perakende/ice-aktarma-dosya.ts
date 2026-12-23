@@ -201,6 +201,8 @@ export interface OkunanTablo {
   basliklar: string[];
   satirlar: [number, HamHucre[]][];
   notlar: IceSorun[];
+  /** Yalnız istenirse ve varsa (XLSX): birleştirilmiş hücrenin yinelenen yerleri, satır no → sütun (0'dan) → asıl hücrenin satırı */
+  birlesik?: ReadonlyMap<number, ReadonlyMap<number, number>>;
 }
 
 /** Okuma sonucu: tablo ya da dosya hatası */

@@ -48,9 +48,12 @@ export function ornekler(n: number): unknown[][] {
   return [s(3), s(1), s(0), s("X1"), s(true), s(false), s(null), s(["X1", "X2"]), s(3).map((v, i) => (i === 0 ? "X1" : v)), s("X1").map((v, i) => (i === 0 ? 3 : v))];
 }
 
+/** Çoğulu seçilen yer (`{sayi|row is|rows are}`): iki sözü de okunur, anahtarı metin değil */
+const cogulYeri = (metin: string): string => metin.replace(/\{\w+\|([^|}]*)\|([^|}]*)\}/g, "$1 $2");
+
 /** Ağaçtaki bütün metinler: düz metinler ve işlevlerin örnek değerlerle çıktıları */
 export function metinleri(v: unknown, yol = ""): { yol: string; metin: string }[] {
-  if (typeof v === "string") return [{ yol, metin: v }];
+  if (typeof v === "string") return [{ yol, metin: cogulYeri(v) }];
   if (typeof v === "function") {
     const out: { yol: string; metin: string }[] = [];
     for (const o of ornekler(v.length)) {

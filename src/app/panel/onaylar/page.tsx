@@ -1,4 +1,4 @@
-import { BookOpen } from "lucide-react";
+import { BookOpen, CheckCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
-import { PageSkeleton } from "@/components/ui/misc";
+import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { ALL_BRANCHES, anaParaSubesi, BRANCH_PARAM, branchScopeLabel, tillBranches, tumuMu } from "@/lib/branches";
 import { priceProduct } from "@/lib/calc/engine";
@@ -15,6 +15,7 @@ import { PACKAGING_CATEGORY } from "@/lib/constants";
 import { num } from "@/lib/format";
 import { isUnpriced } from "@/lib/count-item";
 import { defaultNewProductBranches } from "@/lib/menu/branches";
+import { onaylarBosMetni } from "@/lib/perakende/onaylar-metin";
 import { estimateNames, negativeQtyIssue, proposalGroupKey, qtyLabel, sameRecipe, type RecipeSnapshot } from "@/lib/recipe-change";
 import { acikAdres, isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
@@ -24,7 +25,8 @@ import { ekranKapaliHatasi } from "@/server/ekran-tipi";
 import { loadModelOnce } from "@/server/data/model-once";
 import { approvedNewPairs, countPendingRequests, loadReviewQueue } from "@/server/data/recipe-requests";
 import { getDb } from "@/server/db";
-import { pendingOutOfScope } from "@/server/staff-requests/branch";
+import { magazaDili } from "@/server/dil";
+import { pendingByKindInScope, pendingOutOfScope } from "@/server/staff-requests/branch";
 
 import { categoryFireDefault } from "../urunler/logic";
 
@@ -91,13 +93,16 @@ async function ReceteDefteriDugmesi() {
  * Rolün bölümleri (docs/ROLLER.md): müdür yalnız şubesinin kasa ve zayi / ikram isteklerini karara bağlar (bölümler
  * kendi `requireCan("onay")`'ıyla, kartlar şubesine süzülür); öbür şubelerin sayısı, karaoke istekleri, asistanın fiyat
  * önerileri (docs/ASISTAN-SES.md › Fiyat önerisi), reçete önerileri ve son kararlar yöneticinin. Şubelerle sınırlı yönetici
- * (docs/ROLLER.md) kendi şubelerinin isteklerini ve kararlarını görür; karaoke, fiyat ve reçete bölümleri işletme genelinindir
+ * (docs/ROLLER.md) kendi şubelerinin isteklerini ve kararlarını görür; karaoke, fiyat ve reçete bölümleri işletme genelinindir.
+ * Bu üç bölüm menünün Türk lirası fiyatıyladır: Reçete defteri'nin kapalı olduğu şube (mağaza, yabancı para birimi) seçiliyken
+ * çizilmez; orada bekleyen istek yoksa sayfa bunu söyler
  */
 async function ApprovalSections() {
   const me = await requireCan("onay", "sube");
   // yönetici-kapsamı: sube işletme geneli bölümler aşağıda `isletme` ile
   const admin = me.role === "admin";
-  const isletme = isletmeDuzeyi(me) === "admin";
+  const menu = (await ekranKapaliHatasi("/panel/receteler")) === null;
+  const isletme = menu && isletmeDuzeyi(me) === "admin";
   return (
     <div className="space-y-6">
       {admin ? (
@@ -105,6 +110,7 @@ async function ApprovalSections() {
           <OtherBranchRequests />
         </Suspense>
       ) : null}
+      {menu ? null : <BekleyenYok />}
       <Suspense fallback={null}>
         <KasaRequests />
       </Suspense>
@@ -130,7 +136,7 @@ async function ApprovalSections() {
             <RecentDecisions />
           </Suspense>
         </>
-      ) : (
+      ) : !menu ? null : (
         <Notice tone="neutral" size="sm" title="Şubenizin kasa ve zayi / ikram istekleri" text="Reçete önerileri ve karaoke istekleri yöneticinin Onaylar'ında." />
       )}
     </div>
@@ -161,6 +167,16 @@ async function OtherBranchRequests() {
       action={<NoticeLink href={`/panel/onaylar?${BRANCH_PARAM}=${ALL_BRANCHES}`}>Tümünü göster</NoticeLink>}
     />
   );
+}
+
+/** Reçete bölümü çizilmeyen şubede bekleyen istek yoksa boş durum, kişinin dilinde, seçmemişse şubenin */
+async function BekleyenYok() {
+  const me = await requireCan("onay", "sube");
+  const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
+  // yönetici-kapsamı: sube müdürde şubesi bilinmeyen istek sayılmaz (kartı da yok); sınırlı yöneticide kapsam süzer
+  if ((await pendingByKindInScope(getDb(), scope, undefined, me.role !== "admin")).length) return null;
+  const m = onaylarBosMetni(await magazaDili(branches.find((b) => b.id === scope)));
+  return <EmptyState icon={<CheckCheck />} title={m.baslik} description={m.aciklama} />;
 }
 
 type Model = Awaited<ReturnType<typeof loadModelOnce>>;
@@ -216,6 +232,7 @@ function economics(model: Model, productId: number, snap: RecipeSnapshot) {
 }
 
 /** Reçete önerileri: değişiklikler ve yeni ürünler (bugünkü fiyatlarla maliyet etkisi), reçetenin son kararları */
+// para-ağacı: reçete ve ürün fiyatları Türk lirası; bölüm yabancı para birimli şubede çizilmez (ApprovalSections, `menu`)
 async function ApprovalsContent() {
   await requireAdmin("isletme");
   // Reçete önerileri önerenin şubesine göre (şube ayrımı; "Tümü"de hepsi)

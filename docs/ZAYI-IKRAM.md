@@ -16,9 +16,8 @@ Eski kasada bunlar ödenmez ya da hiç girilmez, bu yüzden satış raporunda g�
 girilir, düzeltilir ve silinir. Yöneticinin ay özetinde kayıt sayısı ve miktar, en çok giden kalemler (kayıt sayısıyla
 sıralı), AsilPOS satırlarının menü değeri (kasanın gün sonundan, şubenin para biriminde) ve kasanın ödenmez tutarı
 görünür. Malzeme maliyeti ve panelde girilen ikramın menü değeri Türk lirası reçete ve ürün fiyatıyla hesaplandığı için
-o şubede çizilmez; başta not bunu söyler. Personelin geç kayıt ve silme isteği o şubede gönderilmez (Onaylar o para
-biriminde kapalı; sunucu "Bu şubede zayi isteği henüz gönderilemiyor; kaydı yöneticiniz girer ya da siler." ile
-reddeder): kaydı yönetici girer ya da siler. Ayrıntı [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
+o şubede çizilmez; başta not bunu söyler. Personelin geç kayıt ve silme isteği orada da
+Onaylar'a gider (0.136.0); kartta malzeme maliyeti ve menü değeri yoktur. Ayrıntı [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
 
 ## AsilPOS'a geçildikten sonra: ürün ikramı AsilPOS'tan (denetim E-38)
 

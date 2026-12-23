@@ -433,6 +433,8 @@ export const magazaStokOkutmalari = pgTable(
     index("magaza_stok_okutmalari_belge_urun_idx").on(t.belgeId, t.urunId),
     index("magaza_stok_okutmalari_bilinmeyen_idx").on(t.belgeId).where(sql`urun_id is null`),
     index("magaza_stok_okutmalari_cihaz_idx").on(t.belgeId, t.cihaz),
+    // "Bu okutma geri alındı mı" her satır için bakılır; dosyadan eklenen belgede binlerce satır olur
+    index("magaza_stok_okutmalari_geri_alinan_idx").on(t.geriAlinan).where(sql`geri_alinan is not null`),
     check("magaza_stok_okutmalari_adet_ck", sql`${t.adet} <> 0 and (${t.adet} > 0 or ${t.geriAlinan} is not null)`),
     check("magaza_stok_okutmalari_kod_ck", sql`${t.urunId} is not null or ${t.barkod} is not null`),
     check("magaza_stok_okutmalari_metin_ck", sql`coalesce(length(${t.barkod}), 0) <= 80 and coalesce(length(${t.bolum}), 0) <= 40 and coalesce(length(${t.cihaz}), 0) <= 80`),

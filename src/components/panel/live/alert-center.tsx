@@ -24,7 +24,7 @@ import { endKaraokeSession, extendKaraokeSession } from "@/server/actions/karaok
 
 import { useClock } from "./clock";
 import { applyOutput, syncQuietFlag } from "./output-client";
-import { onlyComputerOn, setBranchScope, updatePrefs, usePrefs } from "./prefs";
+import { onlyComputerOn, setBranchScope, setShellRole, updatePrefs, usePrefs } from "./prefs";
 import { pushSupport, registerServiceWorker, subscribeDevice, useDeviceTopics } from "./push-client";
 import { ReminderAlerts, showReminder } from "./reminder-alerts";
 import {
@@ -307,6 +307,8 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
   // bildirimi hep sessiz (servis çalışanı da işareti okur)
   const { outputId, outputLabel } = prefs;
   useEffect(() => setBranchScope(branchScope), [branchScope]);
+  // Sayfadaki kart (Bu cihazda uyarılar) müdürde de uyarıyı çalan kabuğun tercihini yazsın
+  useEffect(() => setShellRole(role), [role]);
   // Şube seçimi değişince canlı veri hemen yeniden istenir: karaoke, sipariş ve masa çağrısı seçili şubenin özelliğine
   // göre gelir (docs/SUBE.md › Şube özellikleri); eski şubenin listesi bir sonraki yoklamaya dek kalmasın
   const shownScope = useRef(branchScope);

@@ -84,6 +84,7 @@ import { kaliciSilmeEngelleri, kaliciSilmeOnizleme, kaliciSilmeUygula, type Kali
 import { canliTaslakKosulu } from "@/server/perakende/ice-aktarma";
 import { katalogSatiriVar } from "@/server/perakende/katalog";
 import { stokBelgesiVar } from "@/server/perakende/stok-belgesi";
+import { bekleyenTutarliIstek } from "@/server/staff-requests/branch";
 
 import "./canli-hata-metin";
 import { logActivity } from "./log";
@@ -704,7 +705,9 @@ const KASA_KURULU_TIP_KILIDI = "Şubede kurulu kasa var: iş türü değişmez (
  * - P10c: tutarlı ödeme hatırlatıcısı (Ödemeler; tutarsız hatırlatıcı sayılmaz) ve perakende içe aktarmanın ömrü dolmamış
  *   taslağı (dosyanın fiyatları; `canliTaslakKosulu`: ömrü dolmuş taslak uygulanamaz ve atılacak yolu yok, sayılsaydı
  *   önizlenip uygulanmamış dosyası olan kayıtsız şubenin ülkesi hiç düzeltilemezdi; uygulanmış aktarmanın yazdığı
- *   ürünleri katalog kilidi tutar).
+ *   ürünleri katalog kilidi tutar);
+ * - bekleyen istek: süresi dolmamış geç kasa raporu ve kasadan çıkan ekleme isteği (tutarı istendiği para biriminde, onayda
+ *   yazılır). Öteki kasa istekleri kayıtlı bir raporun ya da satırın isteğidir, onu yukarıdakiler tutar.
  * Tutarlar şubenin para biriminin ana biriminde saklanır, ayrı para birimi sütunu yoktur (branches.currency'den
  * türetilir): kayıt varken para birimi değişirse eski tutarlar yeni birimde okunurdu. Ayarların sürümlü değerleri
  * (setting_versions) kayıt değil ayardır, sayılmaz: şubeye bağlı tek sürümlü ayar POS oranıdır (oran, tutar değil); şube
@@ -739,6 +742,7 @@ async function paraKaydiVar(branchId: string, db: Pick<ReturnType<typeof getDb>,
     varMi(s.saleItemBranchPrices, sql`${s.saleItemBranchPrices.priceMinor} is not null or ${s.saleItemBranchPrices.priceMinorL} > 0`),
     varMi(s.reminders, sql`${s.reminders.amount} is not null`),
     varMi(s.perakendeIceAktarmalar, canliTaslakKosulu()),
+    sql`exists (select 1 from ${s.staffRequests} where ${bekleyenTutarliIstek(branchId)})`,
   ];
   const [row] = await db.execute<{ var: boolean }>(sql`select (${sql.join(kosullar, sql` or `)}) as "var"`);
   return row?.var === true;

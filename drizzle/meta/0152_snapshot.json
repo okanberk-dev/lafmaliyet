@@ -1,5 +1,5 @@
 {
-  "id": "fdae28d9-5ba6-49c0-9824-49a3af2aeabf",
+  "id": "0c74165d-9455-42e9-a414-d364fc3cbeb7",
   "prevId": "03114b90-af5f-4123-a23f-44492a9f5554",
   "version": "7",
   "dialect": "postgresql",
@@ -7362,6 +7362,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "magaza_stok_okutmalari_geri_alinan_idx": {
+          "name": "magaza_stok_okutmalari_geri_alinan_idx",
+          "columns": [
+            {
+              "expression": "geri_alinan",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "geri_alinan is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -18246,12 +18262,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "locale": {
-          "name": "locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -18297,10 +18307,6 @@
         "users_branch_scoped_ck": {
           "name": "users_branch_scoped_ck",
           "value": "not \"users\".\"branch_scoped\" or \"users\".\"role\" = 'admin'"
-        },
-        "users_locale_ck": {
-          "name": "users_locale_ck",
-          "value": "\"users\".\"locale\" is null or \"users\".\"locale\" in ('tr','en')"
         }
       },
       "isRLSEnabled": false

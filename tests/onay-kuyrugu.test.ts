@@ -10,6 +10,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { onaylarBosMetni } from "../src/lib/perakende/onaylar-metin";
 import { staffRequests } from "../src/server/db/schema";
 import {
   approvalsDigestBox,
@@ -398,4 +399,11 @@ test("personele giden Adım 0 yüzeyleri: kendi istekleri, geri çekme yanıtı,
   const lines = approvalsDigestLines([{ title: "Kaldi · 5 kalem", requestedByName: "Ayşe", createdAt: NOW }], NOW);
   assertNoCostKeys(JSON.stringify(lines), "e-posta satırları");
   assertNoLira(JSON.stringify(lines), "e-posta satırları");
+});
+
+test("Onaylar'ın boş durumu şubenin dilinde: İngilizcede Türkçe harf yok, tanınmayan dil Türkçe", () => {
+  const en = onaylarBosMetni("en");
+  assert.doesNotMatch(`${en.baslik} ${en.aciklama}`, /[çğıöşüÇĞİÖŞÜ]/);
+  assert.notEqual(en.baslik, onaylarBosMetni("tr").baslik);
+  for (const dil of ["sw", null, undefined]) assert.deepEqual(onaylarBosMetni(dil), onaylarBosMetni("tr"));
 });

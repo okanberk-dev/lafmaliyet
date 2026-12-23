@@ -18,7 +18,7 @@ const METIN_ADSIZ = ["src/lib/perakende/magaza-bildirim.ts", "src/lib/perakende/
 /** Metnin tipi ve biçimi: anahtarlar, işlev olup olmadığı (parametreleri tip denetimi eşler), `{ad}` yerleri */
 function iskelet(v: unknown): unknown {
   if (typeof v === "function") return "işlev";
-  if (typeof v === "string") return `metin ${[...v.matchAll(/\{(\p{L}\w*)\}/gu)].length}`;
+  if (typeof v === "string") return `metin ${[...v.matchAll(/\{(\p{L}\w*)(?:\|[^}]*)?\}/gu)].length}`;
   if (Array.isArray(v)) return v.map(iskelet);
   if (v && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map((k) => [k, iskelet((v as Record<string, unknown>)[k])]));
   return typeof v;

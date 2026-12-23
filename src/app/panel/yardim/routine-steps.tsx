@@ -13,7 +13,7 @@ export type RoutineStep = { title: string; href: string; icon: ReactNode; body: 
  * adı tek satır (sayfa kısa kalır, Nasıl yapılır? araması ilk ekrana yaklaşır); "Adımların açıklamasını göster"
  * hepsini açar. Açıklama gizliyken de ekran okuyucu okur. Her adım ilgili ekrana gider.
  */
-export function RoutineSteps({ steps }: { steps: RoutineStep[] }) {
+export function RoutineSteps({ steps, metin }: { steps: RoutineStep[]; /** Şubenin dilindeki düğme adları */ metin?: { goster: string; gizle: string } }) {
   const [details, setDetails] = useState(false);
   const listId = useId();
   return (
@@ -46,7 +46,7 @@ export function RoutineSteps({ steps }: { steps: RoutineStep[] }) {
         className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line transition-colors ring-inset hover:bg-ink/[0.04] hover:text-ink sm:hidden"
       >
         <ChevronDown size={15} aria-hidden="true" className={cn("transition-transform", details && "rotate-180")} />
-        {details ? "Açıklamaları gizle" : "Adımların açıklamasını göster"}
+        {details ? (metin?.gizle ?? "Açıklamaları gizle") : (metin?.goster ?? "Adımların açıklamasını göster")}
       </button>
     </>
   );

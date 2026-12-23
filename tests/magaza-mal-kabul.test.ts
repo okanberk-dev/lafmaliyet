@@ -318,6 +318,7 @@ test("depo transferi: yol, alt satırda yerler (Mağaza şubenin dilinde), kayna
   assert.match(form, /const yerAlani = \(\) => \(depolar\.length && yerOf\(yer\) != null \? \{ depo: yerOf\(yer\) \} : \{\}\);/);
   // Personelin önizleme yanıtında kaynak uyarısı yok (veri katmanı); pencere yalnız gelirse çizer
   assert.match(read("src/components/magaza/fis-tamamla.tsx"), /veri\.kaynakUyarisi \? \(/);
+  assert.match(read("src/components/magaza/fis-tamamla.tsx"), /stokBelgesiniTamamla\(belgeId, surum, veri\?\.dosyaOlayi\)/, "pencerenin gördüğü dosyalarla gider");
   assert.match(read("src/server/perakende/stok-belgesi.ts"), /if \(tur === "transfer" && beklenenGorur\(kisi\.role\)\) onizleme\.kaynakUyarisi = /);
 });
 
@@ -415,15 +416,12 @@ test("Zayi: perakendede kapalı, kafede ve Tümü'de açık; eylemleri aynı kap
   assert.equal(ekranTipteAcik("/panel/zayi", kapsamSubeTipi("tuzla", SUBELER)), true);
   assert.equal(ekranTipteAcik("/panel/zayi", kapsamSubeTipi(ALL_BRANCHES, SUBELER)), true);
   assert.equal(ekranTipteAcik("/panel/zayi", null), true);
-  // Para birimi boyutu P10b'den beri açık (Zayi & ikram "hazir"; kayıt adetle): ekranın para kapısı yok. İstekler Onaylar'a
-  // gider, Onaylar'ın para kapısıyla (yabancı para birimli şubede istek açılmaz)
+  // Para birimi boyutu P10b'den beri açık (Zayi & ikram "hazir"; kayıt adetle): ekranın para kapısı yok, istekler Onaylar'a gider
   for (const f of ["src/server/actions/waste.ts", "src/server/actions/waste-requests.ts"]) {
     const src = read(f);
     assert.match(src, /ekranAcikOlmali\("\/panel\/zayi"/, f);
-    assert.doesNotMatch(src, /paraAcikOlmali\("\/panel\/zayi"/, f);
+    assert.doesNotMatch(src, /paraAcikOlmali\(/, f);
   }
-  assert.doesNotMatch(read("src/server/actions/waste.ts"), /paraAcikOlmali\(/);
-  assert.equal(read("src/server/actions/waste-requests.ts").split('paraAcikOlmali("/panel/onaylar"').length - 1, 2);
 });
 
 test("katalog: Mal kabul özelliğinin açıklaması bugünkü ekranı söyler; kafenin kartları değişmez", () => {
