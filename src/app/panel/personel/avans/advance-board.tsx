@@ -4,6 +4,8 @@ import { HandCoins, MinusCircle, PlusCircle, Trash2 } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { belgeMetin } from "@/app/panel/personel/belge-metin";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { tryAction } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -13,8 +15,10 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, NumberInput, Select } from "@/components/ui/form";
 import { EmptyState, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { parseNumberTR } from "@/lib/calc/expr";
-import { dateTR, tl } from "@/lib/format";
+import { dilYereli } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
+import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
 import {
   ADVANCE_KIND_LABEL,
   advanceProblem,
@@ -47,6 +51,8 @@ type Adding = { staffId: number | null; kind: AdvanceKind };
 
 /** `emptyText`: kişi yokken metin (src/lib/sube-tipi.ts calisanYokMetni; Maaşlar kapalı şubede nereden eklendiği) */
 export function AdvanceBoard({ people, rows, today, emptyText }: { people: AdvancePerson[]; rows: AdvanceListRow[]; today: string; emptyText: string }) {
+  const soz = useMetin(belgeMetin);
+  const { tarih, tl } = useBicim();
   const [adding, setAdding] = useState<Adding | null>(null);
   const [removing, setRemoving] = useState<AdvanceListRow | null>(null);
   const [pending, setPending] = useState(false);
@@ -74,27 +80,27 @@ export function AdvanceBoard({ people, rows, today, emptyText }: { people: Advan
       toast.error(r.error);
       return;
     }
-    toast.success("Hareket silindi");
+    toast.success(soz.hareketSilindi);
     setRemoving(null);
   };
 
   if (!people.length) {
-    return <EmptyState icon={<HandCoins />} title="Henüz çalışan yok" description={emptyText} />;
+    return <EmptyState icon={<HandCoins />} title={soz.henuzCalisanYok} description={emptyText} />;
   }
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Stat label="Kalan avans" value={tl(totals.balance, 2)} sub={withBalance ? `${withBalance} kişide` : "Kimsede kalan yok"} />
-        <Stat label="Bu ay maaştan düşülen" value={tl(deductedNow, 2)} />
-        <Stat label="Toplam verilen" value={tl(totals.given, 2)} sub={`Düşülen ${tl(totals.deducted, 2)}`} />
+        <Stat label={soz.kalanAvans} value={tl(totals.balance, 2)} sub={withBalance ? soz.kiside(withBalance) : soz.kimsedeKalanYok} />
+        <Stat label={soz.buAyMaastanDusulen} value={tl(deductedNow, 2)} />
+        <Stat label={soz.toplamVerilen} value={tl(totals.given, 2)} sub={soz.dusulen(tl(totals.deducted, 2))} />
       </div>
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => setAdding({ staffId: null, kind: "avans" })}>
-          <PlusCircle size={16} aria-hidden="true" /> Avans ver
+          <PlusCircle size={16} aria-hidden="true" /> {soz.avansVer}
         </Button>
         <Button variant="secondary" onClick={() => setAdding({ staffId: null, kind: "kesinti" })}>
-          <MinusCircle size={16} aria-hidden="true" /> Maaştan düş
+          <MinusCircle size={16} aria-hidden="true" /> {soz.maastanDus}
         </Button>
       </div>
 
@@ -110,8 +116,8 @@ export function AdvanceBoard({ people, rows, today, emptyText }: { people: Advan
         onClose={() => setRemoving(null)}
         onConfirm={() => void remove()}
         pending={pending}
-        title="Hareket silinsin mi?"
-        description={removing ? `${removing.staffName} · ${ADVANCE_KIND_LABEL[removing.kind]} · ${dateTR(removing.date)} · ${tl(removing.amount, 2)} silinir; kalan yeniden hesaplanır.` : null}
+        title={soz.hareketSilinsinMi}
+        description={removing ? soz.silinirKalanYenidenHesaplanir(removing.staffName, cozHata(ADVANCE_KIND_LABEL[removing.kind]), tarih(removing.date), tl(removing.amount, 2)) : null}
       />
     </div>
   );
@@ -130,9 +136,12 @@ function PersonCard({
   onAdd: (kind: AdvanceKind) => void;
   onRemove: (r: AdvanceListRow) => void;
 }) {
+  const dil = useDil();
+  const soz = useMetin(belgeMetin);
+  const { tarih, tl } = useBicim();
   const t = advanceTotals(rows);
   const deducted = deductedInMonth(rows, month);
-  const warning = balanceWarning(t.balance, person.net);
+  const warning = balanceWarning(t.balance, person.net, dil);
   const history = withRunningBalance(rows).reverse();
   return (
     <Card>
@@ -141,17 +150,17 @@ function PersonCard({
         meta={
           <>
             {person.branchName ? <span>{person.branchName} ·</span> : null}
-            <span>Kalan {tl(t.balance, 2)}</span>
-            {person.left ? <Badge tone="gray">Ayrıldı</Badge> : null}
+            <span>{soz.kalan(tl(t.balance, 2))}</span>
+            {person.left ? <Badge tone="gray">{soz.ayrildi2}</Badge> : null}
           </>
         }
         actions={
           <>
             <Button size="sm" variant="secondary" onClick={() => onAdd("avans")}>
-              <PlusCircle size={15} aria-hidden="true" /> Avans
+              <PlusCircle size={15} aria-hidden="true" /> {soz.avans}
             </Button>
             <Button size="sm" variant="secondary" onClick={() => onAdd("kesinti")} disabled={t.balance <= 0.005}>
-              <MinusCircle size={15} aria-hidden="true" /> Maaştan düş
+              <MinusCircle size={15} aria-hidden="true" /> {soz.maastanDus}
             </Button>
           </>
         }
@@ -159,20 +168,20 @@ function PersonCard({
       <CardContent className="space-y-3 pt-0">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-card bg-surface px-4 py-3 text-[13px] sm:grid-cols-4">
           <div>
-            <dt className="text-ink-mute">Verilen</dt>
+            <dt className="text-ink-mute">{soz.verilen}</dt>
             <dd className="font-medium text-ink tabular-nums">{tl(t.given, 2)}</dd>
           </div>
           <div>
-            <dt className="text-ink-mute">Düşülen</dt>
+            <dt className="text-ink-mute">{soz.dusulen2}</dt>
             <dd className="font-medium text-ink tabular-nums">{tl(t.deducted, 2)}</dd>
           </div>
           <div>
-            <dt className="text-ink-mute">Bu ay düşülen</dt>
+            <dt className="text-ink-mute">{soz.buAyDusulen}</dt>
             <dd className="font-medium text-ink tabular-nums">{tl(deducted, 2)}</dd>
           </div>
           <div>
-            <dt className="text-ink-mute">Bu ay ele geçecek</dt>
-            <dd className="font-medium text-ink tabular-nums">{person.net === null ? "Günlük ücretli" : tl(payableThisMonth(person.net, person.extras, deducted), 2)}</dd>
+            <dt className="text-ink-mute">{soz.buAyEleGececek}</dt>
+            <dd className="font-medium text-ink tabular-nums">{person.net === null ? soz.gunlukUcretli : tl(payableThisMonth(person.net, person.extras, deducted), 2)}</dd>
           </div>
         </dl>
         {warning ? <Notice tone="warn" size="sm" title={warning.title} text={warning.text} /> : null}
@@ -182,18 +191,18 @@ function PersonCard({
               <li key={r.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
                 <div className="min-w-0 flex-1">
                   <p className="text-ink">
-                    {ADVANCE_KIND_LABEL[r.kind]} · <span className="tabular-nums">{r.kind === "avans" ? "+" : "−"}{tl(r.amount, 2)}</span>
+                    {cozHata(ADVANCE_KIND_LABEL[r.kind])} · <span className="tabular-nums">{r.kind === "avans" ? "+" : "−"}{tl(r.amount, 2)}</span>
                   </p>
-                  <p className="text-ink-mute">{[dateTR(r.date), r.note, `kalan ${tl(r.balanceAfter, 2)}`].filter(Boolean).join(" · ")}</p>
+                  <p className="text-ink-mute">{[tarih(r.date), r.note, soz.kalan2(tl(r.balanceAfter, 2))].filter(Boolean).join(" · ")}</p>
                 </div>
-                <IconButton label={`${dateTR(r.date)} ${ADVANCE_KIND_LABEL[r.kind].toLocaleLowerCase("tr-TR")}: sil`} tone="danger" onClick={() => onRemove(r)}>
+                <IconButton label={soz.sil2(tarih(r.date), cozHata(ADVANCE_KIND_LABEL[r.kind]).toLocaleLowerCase(dilYereli(dil)))} tone="danger" onClick={() => onRemove(r)}>
                   <Trash2 size={15} aria-hidden="true" />
                 </IconButton>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="px-1 text-[13px] text-ink-mute">Hareket yok.</p>
+          <p className="px-1 text-[13px] text-ink-mute">{soz.hareketYok}</p>
         )}
       </CardContent>
     </Card>
@@ -213,6 +222,8 @@ function AdvanceDialog({
   today: string;
   onClose: () => void;
 }) {
+  const soz = useMetin(belgeMetin);
+  const { sayiOku, tl } = useBicim();
   const [staffId, setStaffId] = useState(adding.staffId ? String(adding.staffId) : "");
   const [kind, setKind] = useState<AdvanceKind>(adding.kind);
   const [amount, setAmount] = useState("");
@@ -224,16 +235,18 @@ function AdvanceDialog({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const value = parseNumberTR(amount);
-    const problem = !staffId ? "Kişi seçin" : advanceProblem({ kind, amount: value ?? NaN, date }, { balance, today });
-    if (problem) return setError(problem);
+    const yazilan = sayiOku(amount);
+    if (belirsizMi(yazilan)) return setError(sayiMetin(dil).belirsiz);
+    const value = sayiYa(yazilan);
+    const problem = !staffId ? soz.kisiSecin : advanceProblem({ kind, amount: value ?? NaN, date }, { balance, today });
+    if (problem) return setError(cozHata(problem, dil));
     setError(null);
     setBusy(true);
     try {
       const r = await tryAction(() => addStaffAdvance({ staffId: Number(staffId), kind, amount: value!, date, note }), { maybeSaved: true });
       if (!r) return;
       if (!r.ok) return setError(r.error);
-      toast.success(`${kind === "avans" ? "Avans yazıldı" : "Maaştan düşüldü"}; kalan ${tl(r.data.balance, 2)}`);
+      toast.success(soz.kalan3(kind === "avans" ? soz.avansYazildi : soz.maastanDusuldu, tl(r.data.balance, 2)));
       onClose();
     } finally {
       setBusy(false);
@@ -245,47 +258,47 @@ function AdvanceDialog({
     <Dialog
       open
       onClose={onClose}
-      title={kind === "avans" ? "Avans ver" : "Maaştan düş"}
-      description={kind === "avans" ? "Kişiye verilen avans; maaştan düşülene kadar kalan olarak görünür." : "Maaş öderken avanstan düştüğünüz tutar; kalanı aşamaz."}
+      title={kind === "avans" ? soz.avansVer : soz.maastanDus}
+      description={kind === "avans" ? soz.kisiyeVerilenAvansMaastan : soz.maasOderkenAvanstanDustugunuz}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button type="submit" form={formId} disabled={busy}>
-            {busy ? "Kaydediliyor…" : "Kaydet"}
+            {busy ? soz.kaydediliyor : soz.kaydet}
           </Button>
         </>
       }
     >
       <form id={formId} onSubmit={(e) => void submit(e)} className="space-y-4">
-        <Field label="Kişi" htmlFor="avans-kisi" hint={staffId ? `Kalan avans: ${tl(balance, 2)}` : undefined}>
+        <Field label={soz.kisi} htmlFor="avans-kisi" hint={staffId ? soz.kalanAvans2(tl(balance, 2)) : undefined}>
           <Select id="avans-kisi" value={staffId} onChange={(e) => setStaffId(e.target.value)} required>
-            <option value="">Seçin</option>
+            <option value="">{soz.secin}</option>
             {people.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
-                {p.left ? " (ayrıldı)" : ""}
+                {p.left ? soz.ayrildi : ""}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Hareket" htmlFor="avans-tur">
+        <Field label={soz.hareket} htmlFor="avans-tur">
           <Select id="avans-tur" value={kind} onChange={(e) => setKind(e.target.value as AdvanceKind)}>
-            <option value="avans">{ADVANCE_KIND_LABEL.avans}</option>
-            <option value="kesinti">{ADVANCE_KIND_LABEL.kesinti}</option>
+            <option value="avans">{cozHata(ADVANCE_KIND_LABEL.avans)}</option>
+            <option value="kesinti">{cozHata(ADVANCE_KIND_LABEL.kesinti)}</option>
           </Select>
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Tutar (₺)" htmlFor="avans-tutar">
+          <Field label={soz.tutar("₺")} htmlFor="avans-tutar">
             <NumberInput id="avans-tutar" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" required />
           </Field>
-          <Field label="Tarih" htmlFor="avans-tarih">
+          <Field label={soz.tarih} htmlFor="avans-tarih">
             <Input id="avans-tarih" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} required />
           </Field>
         </div>
-        <Field label="Açıklama (isteğe bağlı)" htmlFor="avans-not">
-          <Input id="avans-not" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={kind === "avans" ? "ör. kira için" : "ör. Kasım maaşından"} />
+        <Field label={soz.aciklamaIstegeBagli} htmlFor="avans-not">
+          <Input id="avans-not" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={kind === "avans" ? soz.orKiraIcin : soz.orKasimMaasindan} />
         </Field>
         {error ? (
           <p role="alert" className="text-[13px] leading-5 text-bad">

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { belgeMetin } from "@/app/panel/personel/belge-metin";
+import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { PageSkeleton } from "@/components/ui/misc";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
 import { todayTR } from "@/lib/reminders";
 import { staffLeft } from "@/lib/staff-docs";
 import { requireAdmin } from "@/server/auth/dal";
@@ -14,37 +17,46 @@ import { getDb } from "@/server/db";
 import { listScopeStaff, listStaffDocs } from "@/server/staff-docs";
 import { photoStorage } from "@/server/storage/photos";
 import { calisanYokMetni, type SubeTipi, ulkeOf } from "@/lib/sube-tipi";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { DocsBoard, type DocsPerson } from "./docs-board";
 
-export const metadata: Metadata = { title: "Personel belgeleri" };
-
-const DESCRIPTION = "Hijyen eğitimi, sağlık raporu ve SGK belgeleri; bitişe 30 gün kala hatırlatılır.";
-/** Ülkesi TR olmayan şube seçiliyken (Kenya mağazası): SGK Türkiye'nin kurumudur, orada beklenmez */
-const DESCRIPTION_YURT_DISI = "Hijyen eğitimi, sağlık raporu ve diğer belgeler; bitişe 30 gün kala hatırlatılır.";
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => belgeMetin(dil).personelBelgeleri);
 
 /** Açıklama seçili şubenin ülkesinden ("Tümü" ve Türkiye şubesi bugünkü gibi) */
-const descriptionFor = (tip?: SubeTipi | null) => (ulkeOf(tip?.country).kod === "TR" ? DESCRIPTION : DESCRIPTION_YURT_DISI);
-const MORE =
-  "Belgeyi türü, düzenlenme ve bitiş tarihiyle girin; PDF ya da fotoğraf eklenebilir (en çok 4 MB, yalnız yöneticiler açar). Bitişe 30 gün kala ve süresi dolunca zilde ve sabah e-postasında hatırlatılır; yenilenen belge ve ayrılan kişininki hatırlatılmaz.";
+const descriptionFor = (tip?: SubeTipi | null, dil: Dil = "tr") => (ulkeOf(tip?.country).kod === "TR" ? belgeMetin(dil).hijyenEgitimiSaglikRaporu : belgeMetin(dil).hijyenEgitimiSaglikRaporuVe);
 
 /** Başlık; `tip` seçili şubenin tipi (KP-10: yabancı şubede Maaşlar sekmesi yok), içerik yüklenince */
-function Header({ tip, para }: { tip?: SubeTipi | null; para?: string | null } = {}) {
+async function Header({ tip, para }: { tip?: SubeTipi | null; para?: string | null } = {}) {
+  const dil = await istekDili();
+  const m = belgeMetin(dil);
   return (
     <PageHeader
       path="/panel/personel/belgeler"
-      title="Personel belgeleri"
-      description={descriptionFor(tip)}
-      more={MORE}
+      title={m.personelBelgeleri}
+      description={descriptionFor(tip, dil)}
+      more={m.belgeyiTuruDuzenlenmeVe}
       // Ekran parasızdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şubede de açık, sekmelerden para
       // biriminde kapalı olanlar (Maaşlar, Avanslar) düşer. Sabit giderler ve Aylık harcamalar P10b'den beri o şubede açık
-      tabs={<SectionTabs section="giderler" current="/panel/personel/belgeler" role="admin" tip={tip} para={para} />}
+      tabs={<SectionTabs section="giderler" current="/panel/personel/belgeler" role="admin" tip={tip} para={para} dil={dil} />}
+      dil={dil}
     />
   );
 }
 
 export default function StaffDocsPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+function DilliSayfa() {
   return (
     <Suspense
       fallback={
@@ -60,6 +72,7 @@ export default function StaffDocsPage() {
 }
 
 async function DocsContent() {
+  const dil = await istekDili();
   await requireAdmin("sube");
   const [tip, para] = await Promise.all([seciliSubeTipi(), seciliParaBirimi()]);
   const scope = await currentBranchScope();
@@ -80,7 +93,7 @@ async function DocsContent() {
   return (
     <>
       <Header tip={tip} para={para} />
-      <DocsBoard people={persons} docs={docs} today={today} storage={photoStorage().available} emptyText={calisanYokMetni("belge", tip)} />
+      <DocsBoard people={persons} docs={docs} today={today} storage={photoStorage().available} emptyText={calisanYokMetni("belge", tip, dil)} />
     </>
   );
 }

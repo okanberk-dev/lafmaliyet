@@ -2,8 +2,6 @@
 // hatırlatmalar (30 gün kala ve bitince, her aşama bir kez; yenilenen ve ayrılan kişinin belgesi yok), zil satırları,
 // sabah e-postasının kutusu, form ve dosya denetimi; ekranlar, menü ve yetki (yalnız yönetici).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { navTreeFor, sectionTabsFor, mobileTitleFor, NAV_GROUPS } from "../src/components/panel/nav";
@@ -32,8 +30,10 @@ import {
   type DocFact,
 } from "../src/lib/staff-docs";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const TODAY = "2026-11-26";
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = turkceKaynak;
 
 const fact = (o: Partial<DocFact> & { id: number }): DocFact => ({ staffId: 1, staffName: "Ayşe", kind: "saglik", validUntil: null, ...o });
 
@@ -215,7 +215,7 @@ test("eksik belge, ülke: SGK işe giriş yalnız Türkiye'deki kişide beklenir
   const page = read("src/app/panel/personel/belgeler/page.tsx");
   assert.ok(page.includes("country: countryOf.get(p.branchId ?? DEFAULT_BRANCH_ID) ?? null,"));
   assert.ok(page.includes("description={descriptionFor(tip)}"));
-  assert.ok(page.includes('const DESCRIPTION = "Hijyen eğitimi, sağlık raporu ve SGK belgeleri; bitişe 30 gün kala hatırlatılır.";'), "Türkiye'de metin aynı");
+  assert.ok(page.includes('.kod === "TR" ? "Hijyen eğitimi, sağlık raporu ve SGK belgeleri; bitişe 30 gün kala hatırlatılır."'), "Türkiye'de metin aynı");
   const board = read("src/app/panel/personel/belgeler/docs-board.tsx");
   assert.ok(board.includes("missingKinds(byPerson.get(p.id) ?? [], p.country)"));
   assert.ok(board.includes("missingKinds(docs, person.country)"));

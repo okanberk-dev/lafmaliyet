@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { belgeMetin } from "@/app/panel/personel/belge-metin";
+import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
@@ -14,30 +16,43 @@ import { loadModel } from "@/server/data/dataset";
 import { getDb } from "@/server/db";
 import { listAdvances } from "@/server/staff-advances";
 import { calisanYokMetni, type SubeTipi } from "@/lib/sube-tipi";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { AdvanceBoard, type AdvancePerson } from "./advance-board";
 
-export const metadata: Metadata = { title: "Personel avansları" };
-
-const DESCRIPTION = "Verilen avanslar, maaştan düşülenler ve kişi başı kalan.";
-const MORE =
-  "Avans verince 'Avans ver', maaştan düşünce 'Maaştan düş' ile yazın. Avans gider değildir (maaşın erken ödenen parçası), ayrıca gider yazılmaz. 'Bu ay ele geçecek' = net maaş + ek ödeme − bu ay maaştan düşülen. Avansı kasadan verdiyseniz Kasa raporu'na 'Teslim' olarak da girin.";
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => belgeMetin(dil).personelAvanslari);
 
 /** Başlık; `tip` seçili şubenin tipi (KP-10: yabancı şubede Maaşlar sekmesi yok), içerik yüklenince */
-function Header({ tip }: { tip?: SubeTipi | null } = {}) {
+async function Header({ tip }: { tip?: SubeTipi | null } = {}) {
+  const dil = await istekDili();
+  const m = belgeMetin(dil);
   return (
     <PageHeader
       path="/panel/personel/avans"
-      title="Personel avansları"
-      description={DESCRIPTION}
-      more={MORE}
-      tabs={<SectionTabs section="giderler" current="/panel/personel/avans" role="admin" tip={tip} />}
+      title={m.personelAvanslari}
+      description={m.verilenAvanslarMaastanDusulenler}
+      more={m.avansVerinceAvansVer}
+      tabs={<SectionTabs section="giderler" current="/panel/personel/avans" role="admin" tip={tip} dil={dil} />}
+      dil={dil}
     />
   );
 }
 
 export default function StaffAdvancePage() {
+  return (
+    <Suspense fallback={<PageSkeleton rows={5} />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa() {
+  const dil = await istekDili();
+  const m = belgeMetin(dil);
   return (
     <Suspense
       fallback={
@@ -47,7 +62,7 @@ export default function StaffAdvancePage() {
         </>
       }
     >
-      <EkranKapisi path="/panel/personel/avans" baslik={<PageHeader path="/panel/personel/avans" title="Personel avansları" description={DESCRIPTION} />}>
+      <EkranKapisi path="/panel/personel/avans" baslik={<PageHeader path="/panel/personel/avans" title={m.personelAvanslari} description={m.verilenAvanslarMaastanDusulenler} dil={dil} />}>
         <AdvanceContent />
       </EkranKapisi>
     </Suspense>
@@ -55,6 +70,7 @@ export default function StaffAdvancePage() {
 }
 
 async function AdvanceContent() {
+  const dil = await istekDili();
   await requireAdmin("sube");
   const tip = await seciliSubeTipi();
   const scope = await currentBranchScope();
@@ -76,7 +92,7 @@ async function AdvanceContent() {
   return (
     <>
       <Header tip={tip} />
-      <AdvanceBoard people={people} rows={rows} today={today} emptyText={calisanYokMetni("avans", tip)} />
+      <AdvanceBoard people={people} rows={rows} today={today} emptyText={calisanYokMetni("avans", tip, dil)} />
     </>
   );
 }

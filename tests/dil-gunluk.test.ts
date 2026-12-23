@@ -10,6 +10,9 @@ import { test } from "node:test";
 import * as k from "../src/lib/checklists";
 import { listBlock } from "../src/lib/checklist-month";
 import { cozHata } from "../src/lib/dil/hata";
+import { advanceProblem, balanceWarning } from "../src/lib/staff-advances";
+import { docInputProblem, docKindCountryProblem, docStatusText, docTitle } from "../src/lib/staff-docs";
+import { calisanYokMetni } from "../src/lib/sube-tipi";
 import * as v from "../src/lib/vardiya";
 import { applyDraft, draftSummary, draftToCells, shiftDraftSystem, SHIFT_DRAFT_SYSTEM } from "../src/lib/vardiya-taslak";
 
@@ -92,4 +95,22 @@ test("kontrol: aylık belgenin satırları şubenin dilinde", () => {
   const girdi = { lite: { name: "Açılış", opensAt: "08:00", dueAt: "10:30", run: null }, run: null, items: [{ id: 1, label: "Vitrin", type: "check" as const, section: null, hint: null, required: true, unit: null, min: null, max: null }], answers: [] };
   assert.deepEqual([listBlock(girdi).stateText, listBlock(girdi).items[0].answer], ["Doldurulmadı", "Yanıtsız"]);
   assert.deepEqual([listBlock(girdi, "en").stateText, listBlock(girdi, "en").items[0].answer], ["Not filled in", "Not answered"]);
+});
+
+test("personel belgeleri: durum, ad ve ret metinleri iki dilde", () => {
+  const bugun = "2026-12-14";
+  assert.deepEqual([null, "2027-03-12", "2026-12-20", "2026-12-15", "2026-12-14", "2026-12-13", "2026-12-09"].map((d) => docStatusText(d, bugun)), ["Süresiz", "12.03.2027 tarihine kadar", "6 gün kaldı", "Yarın bitiyor", "Bugün bitiyor", "Dün bitti", "5 gün önce bitti"]);
+  assert.deepEqual([null, "2027-03-12", "2026-12-20", "2026-12-15", "2026-12-09"].map((d) => docStatusText(d, bugun, "en")), ["No end date", "Until 12.03.2027", "6 days left", "Ends tomorrow", "Ended 5 days ago"]);
+  assert.equal(docTitle({ kind: "saglik", label: "portör" }, "en"), "Health report · portör", "yazılan ad olduğu gibi");
+  assert.equal(cozHata(docInputProblem({ kind: "diger", label: "", issuedOn: null, validUntil: null })!, "en"), "Write the document’s name");
+  assert.equal(docKindCountryProblem("sgk", "KE"), "SGK işe giriş belgesi bu kişinin şubesinin ülkesinde kullanılmaz; başka bir tür seçin.");
+  assert.equal(docKindCountryProblem("sgk", "KE", null, "en"), "Social security registration isn’t used in the country of this person’s branch; choose another type.");
+  assert.equal(calisanYokMetni("avans", null), "Önce Maaşlar'dan çalışanları ekleyin; avanslar burada kişi kişi tutulur.");
+  assert.equal(calisanYokMetni("belge", null, "en"), "Add the staff in Payroll first; their documents are entered here, person by person.");
+});
+
+test("personel avansı: ret ve uyarı iki dilde", () => {
+  const ret = advanceProblem({ kind: "kesinti", amount: 100, date: "2026-12-14" }, { balance: 50, today: "2026-12-14" })!;
+  assert.deepEqual([ret, cozHata(ret, "en")], ["Kesinti kalan avansı aşamaz", "The deduction can’t be more than the advance balance"]);
+  assert.equal(balanceWarning(200, 100, "en")?.title, "The advance balance is more than one month’s net pay");
 });

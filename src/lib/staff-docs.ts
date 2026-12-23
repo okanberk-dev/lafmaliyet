@@ -8,25 +8,28 @@
  * belge yenilenip tarihi değişince aşamalar yeniden işler. İşten ayrılmış kişinin belgesi hatırlatılmaz.
  */
 
+import type { Dil } from "@/lib/dil";
+import { cozHata, zMetin } from "@/lib/dil/hata";
 import { extensionFor, fileSlug, MAX_UPLOAD_BYTES, UPLOAD_MIMES, type DocumentMime } from "./documents";
 import { dateTR, num } from "./format";
 import { daysBetween, isCalendarDate } from "./reminders";
+import { belgeOrtakMetin } from "./staff-docs-metin";
 import { ulkeOf } from "./sube-tipi";
 
 export type DocKind = "hijyen" | "saglik" | "sgk" | "diger";
 export const DOC_KINDS: readonly DocKind[] = ["hijyen", "saglik", "sgk", "diger"];
 export const DOC_KIND_LABEL: Record<DocKind, string> = {
-  hijyen: "Hijyen eğitimi",
-  saglik: "Sağlık raporu",
-  sgk: "SGK işe giriş",
-  diger: "Diğer belge",
+  hijyen: zMetin(belgeOrtakMetin, (m) => m.hijyenEgitimi),
+  saglik: zMetin(belgeOrtakMetin, (m) => m.saglikRaporu),
+  sgk: zMetin(belgeOrtakMetin, (m) => m.sgkIseGiris),
+  diger: zMetin(belgeOrtakMetin, (m) => m.digerBelge),
 };
 /** Türün kısa açıklaması (formda seçimin altında) */
 export const DOC_KIND_HINT: Record<DocKind, string> = {
-  hijyen: "Hijyen eğitimi belgesi; süresizse bitişi boş bırakın.",
-  saglik: "Portör muayenesi / sağlık raporu; çoğunlukla yılda bir yenilenir.",
-  sgk: "SGK işe giriş bildirgesi; bitişi yoktur, boş bırakın.",
-  diger: "Sözleşme, kimlik fotokopisi, ikametgâh gibi; adını yazın.",
+  hijyen: zMetin(belgeOrtakMetin, (m) => m.hijyenEgitimiBelgesiSuresizse),
+  saglik: zMetin(belgeOrtakMetin, (m) => m.portorMuayenesiSaglikRaporu),
+  sgk: zMetin(belgeOrtakMetin, (m) => m.sgkIseGirisBildirgesi),
+  diger: zMetin(belgeOrtakMetin, (m) => m.sozlesmeKimlikFotokopisiIkametgah),
 };
 
 export function isDocKind(v: unknown): v is DocKind {
@@ -51,23 +54,25 @@ export function docStage(validUntil: string | null | undefined, today: string): 
 }
 
 /** "Süresiz", "12.03.2027'ye kadar", "12 gün kaldı", "Yarın bitiyor", "Bugün bitiyor", "Dün bitti", "5 gün önce bitti" */
-export function docStatusText(validUntil: string | null | undefined, today: string): string {
-  if (!validUntil) return "Süresiz";
+export function docStatusText(validUntil: string | null | undefined, today: string, dil: Dil = "tr"): string {
+  const m = belgeOrtakMetin(dil);
+  if (!validUntil) return m.suresiz;
   const left = daysBetween(today, validUntil);
-  if (left > DOC_SOON_DAYS) return `${dateTR(validUntil)} tarihine kadar`;
-  if (left > 1) return `${num(left)} gün kaldı`;
-  if (left === 1) return "Yarın bitiyor";
-  if (left === 0) return "Bugün bitiyor";
-  if (left === -1) return "Dün bitti";
-  return `${num(-left)} gün önce bitti`;
+  if (left > DOC_SOON_DAYS) return m.tarihineKadar(dateTR(validUntil));
+  if (left > 1) return m.gunKaldi(num(left));
+  if (left === 1) return m.yarinBitiyor;
+  if (left === 0) return m.bugunBitiyor;
+  if (left === -1) return m.dunBitti;
+  return m.gunOnceBitti(num(-left));
 }
 
 /** Belgenin adı: türün adı, "diger"de yazılan ad; ek ad varsa "Sağlık raporu · portör" */
-export function docTitle(d: { kind: string; label?: string | null }): string {
+export function docTitle(d: { kind: string; label?: string | null }, dil: Dil = "tr"): string {
+  const m = belgeOrtakMetin(dil);
   const label = d.label?.trim() || "";
-  if (!isDocKind(d.kind)) return label || "Belge";
-  if (d.kind === "diger") return label || DOC_KIND_LABEL.diger;
-  return label ? `${DOC_KIND_LABEL[d.kind]} · ${label}` : DOC_KIND_LABEL[d.kind];
+  if (!isDocKind(d.kind)) return label || m.belge;
+  if (d.kind === "diger") return label || cozHata(DOC_KIND_LABEL.diger, dil);
+  return label ? `${cozHata(DOC_KIND_LABEL[d.kind], dil)} · ${label}` : cozHata(DOC_KIND_LABEL[d.kind], dil);
 }
 
 export interface DocFact {
@@ -308,9 +313,10 @@ export function docKindsFor(country?: string | null, current?: string | null): r
  * ekleme ve düzeltmede bakar ki ekranda gizli tür (TR olmayan şubede SGK işe giriş) elle gönderilen istekle de yazılmasın.
  * `current` düzeltilen belgenin kayıtlı türü (kayıtlı SGK belgesi türüyle düzeltilir). Tanınmayan tür `docInputProblem`'in işi
  */
-export function docKindCountryProblem(kind: string, country?: string | null, current?: string | null): string | null {
+export function docKindCountryProblem(kind: string, country?: string | null, current?: string | null, dil: Dil = "tr"): string | null {
+  const m = belgeOrtakMetin(dil);
   if (!isDocKind(kind) || docKindsFor(country, current).includes(kind)) return null;
-  return `${DOC_KIND_LABEL[kind]} belgesi bu kişinin şubesinin ülkesinde kullanılmaz; başka bir tür seçin.`;
+  return m.belgesiBuKisininSubesinin(cozHata(DOC_KIND_LABEL[kind], dil));
 }
 
 /**
@@ -336,20 +342,20 @@ export interface DocInput {
 
 /** Belge formunun hatası (yoksa null): tür, "diger"de ad, tarihler takvimde var ve bitiş düzenlenmeden önce değil */
 export function docInputProblem(d: DocInput): string | null {
-  if (!isDocKind(d.kind)) return "Belge türü seçin";
-  if (d.kind === "diger" && !d.label?.trim()) return "Belgenin adını yazın";
-  if ((d.label?.trim().length ?? 0) > 80) return "Belgenin adı çok uzun";
-  if (d.issuedOn && !isCalendarDate(d.issuedOn)) return "Düzenlenme tarihi geçersiz";
-  if (d.validUntil && !isCalendarDate(d.validUntil)) return "Geçerlilik bitişi geçersiz";
-  if (d.issuedOn && d.validUntil && d.validUntil < d.issuedOn) return "Geçerlilik bitişi düzenlenme tarihinden önce olamaz";
+  if (!isDocKind(d.kind)) return zMetin(belgeOrtakMetin, (m) => m.belgeTuruSecin);
+  if (d.kind === "diger" && !d.label?.trim()) return zMetin(belgeOrtakMetin, (m) => m.belgeninAdiniYazin);
+  if ((d.label?.trim().length ?? 0) > 80) return zMetin(belgeOrtakMetin, (m) => m.belgeninAdiCokUzun);
+  if (d.issuedOn && !isCalendarDate(d.issuedOn)) return zMetin(belgeOrtakMetin, (m) => m.duzenlenmeTarihiGecersiz);
+  if (d.validUntil && !isCalendarDate(d.validUntil)) return zMetin(belgeOrtakMetin, (m) => m.gecerlilikBitisiGecersiz);
+  if (d.issuedOn && d.validUntil && d.validUntil < d.issuedOn) return zMetin(belgeOrtakMetin, (m) => m.gecerlilikBitisiDuzenlenmeTarihinden);
   return null;
 }
 
 /** Yüklenen dosyanın hatası (yoksa null); tür içerikten okunmuş olmalı (sniffMime) */
 export function docFileProblem(size: number, mime: DocumentMime | null): string | null {
-  if (!size) return "Dosya boş; yeniden seçin";
-  if (size > MAX_DOC_BYTES) return "Dosya 4 MB'tan büyük; fotoğrafı küçültüp yeniden deneyin.";
-  if (!mime || !DOC_MIMES.includes(mime)) return "Yalnız PDF, JPG, PNG ya da WebP yüklenebilir.";
+  if (!size) return zMetin(belgeOrtakMetin, (m) => m.dosyaBosYenidenSecin);
+  if (size > MAX_DOC_BYTES) return zMetin(belgeOrtakMetin, (m) => m.dosya4MbTan);
+  if (!mime || !DOC_MIMES.includes(mime)) return zMetin(belgeOrtakMetin, (m) => m.yalnizPdfJpgPng);
   return null;
 }
 
