@@ -28,12 +28,14 @@ import {
   type ModposSheetView,
 } from "@/lib/cash-modpos";
 import type { LadminReport } from "@/lib/cash-ladmin";
-import { money, num } from "@/lib/format";
 import type { FoyKasa, FoysuzGun } from "@/lib/modpos/foy";
 import { finalAfter, type ModposZ } from "@/lib/modpos/z";
 
 import { FactGrid, H3, LineList, MutedLines } from "./day-parts";
 import { LadminReportCard } from "./ladmin-report";
+import { dilYereli } from "@/lib/dil";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { kasaGunMetin } from "./gun-metin";
 
 /**
  * Yöneticinin gün görünümündeki iki bölüm (docs/KASA-RAPORU.md; yalnız yönetici dalında, kasa raporu formunun altında):
@@ -62,8 +64,9 @@ export function ModposSections({
   ladmin: Omit<Parameters<typeof LadminReportCard>[0], "report">;
   now: Date;
 }) {
+  const m = useMetin(kasaGunMetin);
   return (
-    <div className="space-y-4" aria-label="Eski kasa kaydı ve panelde yazılan rapor" role="group">
+    <div className="space-y-4" aria-label={m.modposSheet.eskiKasaKaydiVe} role="group">
       {sheet ? <ModposSheetCard date={date} sheet={sheet} z={z} now={now} /> : null}
       <LadminReportCard report={report} {...ladmin} />
     </div>
@@ -85,33 +88,35 @@ function awaitingFinal(sheet: ModposSheetView | null, date: string, now: Date): 
  * tahsilatlar, ara kasalar, notlar), föysüz satış ve föy değiştiyse önceki sürüm
  */
 export function ModposSheetCard({ date, sheet, z, now }: { date: string; sheet: ModposSheetView; z: ModposZ | null; now: Date }) {
-  const gap = z ? modposGapTitle(z) : null;
+  const dil = useDil();
+  const m = useMetin(kasaGunMetin);
+  const gap = z ? modposGapTitle(z, dil) : null;
   const multi = sheet.foy.kasalar.length > 1;
   // Gün açıkken alınan föyde sayımın yokluğunu üstteki not söyler
-  const notes = z ? [z.durum === "ACIK" ? null : modposNoCountText(z), modposFoysuzText(z), modposUnknownCodesText(z)].filter((t): t is string => t !== null) : [];
-  const previous = modposPreviousLine(sheet, z, now);
+  const notes = z ? [z.durum === "ACIK" ? null : modposNoCountText(z, dil), modposFoysuzText(z, dil), modposUnknownCodesText(z, dil)].filter((t): t is string => t !== null) : [];
+  const previous = modposPreviousLine(sheet, z, now, dil);
   return (
-    <Card aria-label="Eski kasa kaydı">
-      <CardHeader icon={<ClipboardList />} title="Eski kasa kaydı" description={`Kasa verisi · ${modposHeadline(sheet, z, now)}`} actions={<StateBadge sheet={sheet} z={z} />} />
+    <Card aria-label={m.modposSheet.eskiKasaKaydi}>
+      <CardHeader icon={<ClipboardList />} title={m.modposSheet.eskiKasaKaydi} description={m.modposSheet.kasaVerisi(modposHeadline(sheet, z, now, dil))} actions={<StateBadge sheet={sheet} z={z} />} />
       <CardContent className="space-y-4">
         {z ? null : (
           <p className="text-sm text-ink-mute">
             {sheet.final
-              ? "Bu gün eski kasada kasa açılmamış, satış yok."
+              ? m.modposSheet.buGunEskiKasada
               : awaitingFinal(sheet, date, now)
-                ? "Veri alındığında eski kasada kasa henüz açılmamıştı, satış yoktu; kesin veri ertesi sabah gelir."
-                : "Veri alındığında eski kasada kasa henüz açılmamıştı; kesin veri alınamadı."}
+                ? m.modposSheet.veriAlindigindaEskiKasada
+                : m.modposSheet.veriAlindigindaEskiKasada2}
           </p>
         )}
-        {gap ? <Notice tone="warn" risk="para" size="sm" title={gap} text="Eski kasada ödemeleri kontrol edin." /> : null}
+        {gap ? <Notice tone="warn" risk="para" size="sm" title={gap} text={m.modposSheet.eskiKasadaOdemeleriKontrol} /> : null}
         {z ? (
           <>
-            <FactGrid facts={modposFacts(z)} label="Eski kasa kaydı özeti" />
+            <FactGrid facts={modposFacts(z, dil)} label={m.modposSheet.eskiKasaKaydiOzeti} />
             <div className="grid gap-5 sm:grid-cols-2">
-              <LineList title="Ödeme dağılımı" lines={modposPayments(z)} />
-              <LineList title="Nakit kasa" lines={modposCash(z, sheet.foy)} />
-              <LineList title="Ödenmez / ikram dökümü" lines={modposOffLines(sheet.foy, z)} />
-              <LineList title="Kişiler" lines={modposPeople(sheet.foy)} />
+              <LineList title={m.modposSheet.odemeDagilimi} lines={modposPayments(z, dil)} />
+              <LineList title={m.modposSheet.nakitKasa} lines={modposCash(z, sheet.foy, dil)} />
+              <LineList title={m.modposSheet.odenmezIkramDokumu} lines={modposOffLines(sheet.foy, z, dil)} />
+              <LineList title={m.modposSheet.kisiler} lines={modposPeople(sheet.foy, dil)} />
             </div>
           </>
         ) : null}
@@ -120,7 +125,7 @@ export function ModposSheetCard({ date, sheet, z, now }: { date: string; sheet: 
           <KasaDetail key={`${k.sube}:${k.kasaAdi}:${i}`} kasa={k} heading={multi ? [k.sube, k.kasaAdi, k.zNo ? `Z ${k.zNo}` : null].filter(Boolean).join(" · ") : null} />
         ))}
         {sheet.foy.foysuzGunler.length ? <FoysuzList list={sheet.foy.foysuzGunler} /> : null}
-        <MutedLines lines={[...modposSheetMeta(sheet, now), ...(previous ? [previous] : [])]} />
+        <MutedLines lines={[...modposSheetMeta(sheet, now, dil), ...(previous ? [previous] : [])]} />
       </CardContent>
     </Card>
   );
@@ -128,15 +133,16 @@ export function ModposSheetCard({ date, sheet, z, now }: { date: string; sheet: 
 
 /** Eski kasa kaydı başlığının rozeti: kesin / kesin değil (gün açıkken alındı) / kasa açılmamış */
 function StateBadge({ sheet, z }: { sheet: ModposSheetView; z: ModposZ | null }) {
+  const m = useMetin(kasaGunMetin);
   // Kesinleşmeden alınan boş föy (gün içinde "Bu günü çek", kasa açılmadan): gün sürüyor, "kasa açılmamış" kesin değil
-  if (!z) return <Badge tone="gray">{sheet.final ? "Kasa açılmamış" : "Kesin değil"}</Badge>;
-  if (z.durum === "ACIK") return <Badge tone="gray">Gün açıkken alındı</Badge>;
+  if (!z) return <Badge tone="gray">{sheet.final ? m.modposSheet.kasaAcilmamis : m.modposSheet.kesinDegil}</Badge>;
+  if (z.durum === "ACIK") return <Badge tone="gray">{m.modposSheet.gunAcikkenAlindi}</Badge>;
   return sheet.final ? (
     <Badge tone="blue" dot>
-      Kesin
+      {m.modposSheet.kesin}
     </Badge>
   ) : (
-    <Badge tone="gray">Kesin değil</Badge>
+    <Badge tone="gray">{m.modposSheet.kesinDegil}</Badge>
   );
 }
 
@@ -161,29 +167,32 @@ function Row({ label, value, sub, extra }: { label: ReactNode; value: string; su
 
 /** Bir kasanın föyü: açılış / kapanış, ödeme yöntemleri (kırılımıyla), giderler, cari tahsilatlar, ara kasalar, notlar */
 function KasaDetail({ kasa: k, heading }: { kasa: FoyKasa; heading: string | null }) {
+  const dil = useDil();
+  const m = useMetin(kasaGunMetin);
+  const { money } = useBicim();
   const who = (n: string | null | undefined) => (n ? ` (${n})` : "");
   const opened = [modposClock(k.acilis.zaman), k.acilis.nakit !== null ? money(k.acilis.nakit) : null].filter(Boolean).join(", ") + (k.acilis.zaman || k.acilis.nakit !== null ? who(k.acilis.personel) : "");
   const closed = [modposClock(k.kapanis.zaman), k.kapanis.nakit !== null ? money(k.kapanis.nakit) : null].filter(Boolean).join(", ") + (k.kapanis.zaman || k.kapanis.nakit !== null ? who(k.kapanis.personel) : "");
   const times = [
-    k.gunNo !== null ? `Gün no ${k.gunNo}` : null,
-    opened ? `açılış ${opened}` : null,
-    k.durum === "KAPALI" ? (closed ? `kapanış ${closed}` : "kapandı") : "kapanmadı",
-    modposOpenFor(k) ? `açık kaldı ${modposOpenFor(k)}` : null,
-    k.defterGirildi ? "kasa defteri girildi" : "kasa defteri girilmedi",
+    k.gunNo !== null ? m.modposSheet.gunNo(k.gunNo) : null,
+    opened ? m.modposSheet.acilis(opened) : null,
+    k.durum === "KAPALI" ? (closed ? m.modposSheet.kapanis(closed) : m.modposSheet.kapandi) : m.modposSheet.kapanmadi,
+    modposOpenFor(k, dil) ? m.modposSheet.acikKaldi(modposOpenFor(k, dil)) : null,
+    k.defterGirildi ? m.modposSheet.kasaDefteriGirildi : m.modposSheet.kasaDefteriGirilmedi,
   ].filter(Boolean);
-  const notes = [k.notlar.kapanis ? `Kapanış notu: ${k.notlar.kapanis}` : null, k.notlar.fark ? `Fark notu: ${k.notlar.fark}` : null].filter((t): t is string => t !== null);
+  const notes = [k.notlar.kapanis ? m.modposSheet.kapanisNotu(k.notlar.kapanis) : null, k.notlar.fark ? m.modposSheet.farkNotu(k.notlar.fark) : null].filter((t): t is string => t !== null);
   return (
     <div className="space-y-3">
       {heading ? <p className="text-sm font-semibold text-ink">{heading}</p> : null}
-      <p className="text-[13px] leading-5 text-ink-mute">{times.join(" · ").replace(/^./, (c) => c.toLocaleUpperCase("tr"))}</p>
+      <p className="text-[13px] leading-5 text-ink-mute">{times.join(" · ").replace(/^./, (c) => c.toLocaleUpperCase(dilYereli(dil)))}</p>
       <div className="grid gap-5 sm:grid-cols-2">
         {k.odemeler.length ? (
-          <section aria-label="Ödeme yöntemleri">
-            <h3 className={H3}>Ödeme yöntemleri (eski kasadaki adıyla)</h3>
+          <section aria-label={m.modposSheet.odemeYontemleri}>
+            <h3 className={H3}>{m.modposSheet.odemeYontemleriEskiKasadaki}</h3>
             <ul className="divide-y divide-line">
               {k.odemeler.map((o, i) => {
-                const gap = modposPaymentGap(o);
-                const parts = modposBreakdownText(o);
+                const gap = modposPaymentGap(o, dil);
+                const parts = modposBreakdownText(o, dil);
                 return (
                   <Row
                     key={`${o.kod}:${i}`}
@@ -193,7 +202,7 @@ function KasaDetail({ kasa: k, heading }: { kasa: FoyKasa; heading: string | nul
                       </>
                     }
                     value={money(o.satis)}
-                    sub={[modposPaymentDetail(o), parts].filter(Boolean).join(" · ")}
+                    sub={[modposPaymentDetail(o, dil), parts].filter(Boolean).join(" · ")}
                     extra={gap ? <span className={gap.off ? "text-warn" : undefined}>{gap.text}</span> : null}
                   />
                 );
@@ -202,43 +211,42 @@ function KasaDetail({ kasa: k, heading }: { kasa: FoyKasa; heading: string | nul
           </section>
         ) : null}
         {k.giderler.kalemler.length || k.giderler.toplam ? (
-          <section aria-label="Giderler">
-            <h3 className={H3}>Giderler · {money(k.giderler.toplam)}</h3>
+          <section aria-label={m.modposSheet.giderler}>
+            <h3 className={H3}>{m.modposSheet.giderler2(money(k.giderler.toplam))}</h3>
             <ul className="divide-y divide-line">
               {k.giderler.kalemler.map((g, i) => (
-                <Row key={i} label={modposExpenseLabel(g)} value={money(g.tutar)} />
+                <Row key={i} label={modposExpenseLabel(g, dil)} value={money(g.tutar)} />
               ))}
             </ul>
           </section>
         ) : null}
         {k.cariTahsilatlar.kalemler.length || k.cariTahsilatlar.toplam ? (
-          <section aria-label="Cari tahsilatlar">
+          <section aria-label={m.modposSheet.cariTahsilatlar}>
             <h3 className={H3}>
-              Cari tahsilatlar · {money(k.cariTahsilatlar.toplam)}
-              {k.cariTahsilatlar.nakit ? ` (nakit ${money(k.cariTahsilatlar.nakit)})` : ""}
+              {m.modposSheet.cariTahsilatlar2(money(k.cariTahsilatlar.toplam), k.cariTahsilatlar.nakit ? m.modposSheet.nakit(money(k.cariTahsilatlar.nakit)) : "")}
             </h3>
             <ul className="divide-y divide-line">
               {k.cariTahsilatlar.kalemler.map((t, i) => (
-                <Row key={i} label={modposCollectionLabel(t)} value={money(t.tutar)} />
+                <Row key={i} label={modposCollectionLabel(t, dil)} value={money(t.tutar)} />
               ))}
             </ul>
           </section>
         ) : null}
         {k.araKasalar.length ? (
-          <section aria-label="Ara kasalar">
-            <h3 className={H3}>Ara kasalar</h3>
+          <section aria-label={m.modposSheet.araKasalar}>
+            <h3 className={H3}>{m.modposSheet.araKasalar}</h3>
             <ul className="divide-y divide-line">
               {k.araKasalar.map((a, i) => (
                 <li key={i} className="py-1.5 text-[13px] leading-5 break-words text-ink-soft tabular">
-                  {modposAraKasaText(a)}
+                  {modposAraKasaText(a, dil)}
                 </li>
               ))}
             </ul>
           </section>
         ) : null}
         {notes.length ? (
-          <section aria-label="Notlar">
-            <h3 className={H3}>Notlar</h3>
+          <section aria-label={m.modposSheet.notlar}>
+            <h3 className={H3}>{m.modposSheet.notlar}</h3>
             {notes.map((t) => (
               <p key={t} className="pt-1.5 text-sm break-words whitespace-pre-line text-ink">
                 {t}
@@ -253,16 +261,18 @@ function KasaDetail({ kasa: k, heading }: { kasa: FoyKasa; heading: string | nul
 
 /** Kasası açılmamış satış (föysüz gün; belge §5.1): şube, ciro, adisyon ve ödemeler */
 function FoysuzList({ list }: { list: FoysuzGun[] }) {
+  const m = useMetin(kasaGunMetin);
+  const { money, num } = useBicim();
   return (
-    <section aria-label="Kasası açılmamış satış">
-      <h3 className={H3}>Kasası açılmamış satış</h3>
+    <section aria-label={m.modposSheet.kasasiAcilmamisSatis}>
+      <h3 className={H3}>{m.modposSheet.kasasiAcilmamisSatis}</h3>
       <ul className="divide-y divide-line">
         {list.map((f, i) => (
           <Row
             key={`${f.sube}:${i}`}
             label={f.sube}
             value={money(f.ciro)}
-            sub={[f.adisyonSayisi !== null ? `${num(f.adisyonSayisi)} adisyon` : null, ...f.odemeler.map((o) => `${o.yontem} ${money(o.tutar)}`)].filter(Boolean).join(" · ") || null}
+            sub={[f.adisyonSayisi !== null ? m.modposSheet.adisyon(num(f.adisyonSayisi)) : null, ...f.odemeler.map((o) => `${o.yontem} ${money(o.tutar)}`)].filter(Boolean).join(" · ") || null}
           />
         ))}
       </ul>

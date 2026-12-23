@@ -4,6 +4,8 @@ import { genitive } from "@/lib/recipe-change";
 import { cn } from "@/lib/utils";
 
 import { useKasaParasi } from "./kasa-parasi";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { kasaGunMetin } from "./gun-metin";
 
 /**
  * Raporun düzeltme geçmişi ("Değişiklikler"), en yeni önce: her gönderimde kim, ne zaman, hangi alan neyden neye.
@@ -27,39 +29,40 @@ export function CashRevisions({
   /** Tutarların para birimi (Onaylar'ın kartı isteğin şubesininkini verir; Kasa raporu sayfasında sayfanınki) */
   birim?: string | null;
 }) {
+  const dil = useDil();
+  const m = useMetin(kasaGunMetin);
   const para = useKasaParasi(birim);
   if (report.revision <= 1 || !revisions.length) return null;
-  const h = historyOf(report, revisions, para, proposedBy ? new Map(Object.entries(proposedBy).map(([k, v]) => [Number(k), v])) : undefined);
+  const h = historyOf(report, revisions, para, proposedBy ? new Map(Object.entries(proposedBy).map(([k, v]) => [Number(k), v])) : undefined, dil);
   if (!h.entries.length) return null;
   return (
-    <section aria-label="Değişiklikler" className={className}>
-      <h3 className="border-b border-line pb-1 text-[13px] font-semibold text-ink-soft">Değişiklikler</h3>
+    <section aria-label={m.cashRevisions.degisiklikler} className={className}>
+      <h3 className="border-b border-line pb-1 text-[13px] font-semibold text-ink-soft">{m.cashRevisions.degisiklikler}</h3>
       <ol className="divide-y divide-line">
         {h.entries.map((e) => (
           <li key={e.revision} className="py-2">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span className="font-medium text-ink tabular">
-                {stampTR(e.at)} · {e.by}
-                {e.proposedBy ? ` · ${genitive(e.proposedBy)} önerisi` : ""}
+                {stampTR(e.at, dil)} · {e.by}
+                {e.proposedBy ? m.cashRevisions.onerisi(genitive(e.proposedBy, dil)) : ""}
               </span>
-              {e.late ? <Badge tone="amber">Ertesi gün</Badge> : null}
+              {e.late ? <Badge tone="amber">{m.cashRevisions.ertesiGun}</Badge> : null}
             </p>
             <ul className="mt-0.5 space-y-0.5 text-[13px] leading-5 text-ink-soft">
               {e.changes.length ? (
                 e.changes.map((c) => (
                   <li key={c.key} className={cn("break-words", e.late && c.sensitive && "font-medium text-warn")}>
-                    {changeLine(c)}
+                    {changeLine(c, undefined, dil)}
                   </li>
                 ))
               ) : (
-                <li className="text-ink-mute">Değişiklik yok (yeniden gönderildi)</li>
+                <li className="text-ink-mute">{m.cashRevisions.degisiklikYokYenidenGonderildi}</li>
               )}
             </ul>
           </li>
         ))}
         <li className="py-2 text-[13px] text-ink-mute tabular">
-          İlk gönderim: {stampTR(h.first.at)}
-          {h.first.by ? ` · ${h.first.by}` : ""}
+          {m.cashRevisions.ilkGonderim(stampTR(h.first.at, dil), h.first.by ? ` · ${h.first.by}` : "")}
         </li>
       </ol>
     </section>
