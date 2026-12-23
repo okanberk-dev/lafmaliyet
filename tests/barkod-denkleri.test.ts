@@ -246,7 +246,7 @@ test("telefonun sayım sözlüğü sunucunun kuralıyla eşler: 12 hane 13 hanel
 });
 
 test("Stok özeti'nin araması: barkod tam ya da denk biçimi (12 hane 13 haneli satırı bulur); ad ve stok kodu değişmedi", () => {
-  const satir = (id: number, ad: string, barkod: string | null, sku: string | null): StokOzetiSatiri => ({ id, ad, sku, barkod, nitelikler: [], satisBirimi: "adet", arsiv: false, miktar: 1, durum: "kalan" });
+  const satir = (id: number, ad: string, barkod: string | null, sku: string | null): StokOzetiSatiri => ({ id, ad, sku, barkod, nitelikler: [], satisBirimi: "adet", arsiv: false, miktar: 1, durum: "kalan", azEsigi: 3 });
   const satirlar = [satir(1, "Imported UPC item", "0036000291452", null), satir(2, "Towel", "8680000000013", "MC-BTS-01"), satir(3, "Pan", null, "036000291452")];
   const ids = (q: string) => stokOzetiSuz(satirlar, { arama: q }).map((x) => x.id);
   assert.deepEqual(ids("036000291452"), [1, 3]);

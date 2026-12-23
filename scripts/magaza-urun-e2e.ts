@@ -11,6 +11,8 @@
  * 3. Klavye gibi okuyucu: arama kutusuna okutulan barkod ürünü doğrudan açar (çeşitleri görünür); kutu odakta değilken de.
  *    Elle yazılan stok kodu ürünü doğrudan açmaz, listeyi süzer (stok kodu başıyla aranır).
  * 4. Toplu %10 indirim (süzgecin tamamı): önizleme (eski → yeni), uygula; ürün geçmişinde eski → yeni.
+ * 4b. Az kalan eşiği: ürün formundan ve toplu işlemden (ürünün sürümü artmaz); kasanın özeti gelince (6. adımdan sonra) Stok
+ *    özetinin Az kalan süzgeci ürünün eşiğiyle, mağazanın eşiği kutudan değişince yeni sayıyla.
  * 5. Arşiv: onay penceresiyle; ürün açık listeden düşer, arşiv süzgecinde görünür.
  * 6. Personel (320 px) Ürün bul: kutu açılışta odakta; fiyat, çeşitler, stok (kasanın imzalı ucuyla gönderilen özet), son
  *    okutulanlar; adıyla arama (ad ve renk, stoklu liste, karttan geri dönüş); bilinmeyen barkod "kataloğda yok" (personelde Ürün ekle yok, müdürde barkodla); arşivdeki ürün "Arşivde".
@@ -285,6 +287,7 @@ async function duzen(sayfa: Sayfa, ad: string, dokunmatik = true): Promise<void>
         "[data-ice-hata-satiri]",
         "[data-ice-degisiklik]",
         "[data-ice-gecmis]",
+        "[data-az-varsayilan]",
       ];
   // Onay kutusunun ve seçeneğin dokunulan yeri etiketidir
   const hedef = [
@@ -423,8 +426,8 @@ async function main() {
     return { durum: r.status, govde: (await r.json().catch(() => null)) as Record<string, unknown> | null };
   };
   const urunOku = async (id: number) =>
-    (await sql<{ fiyat: number; liste_fiyati: number | null; alis_maliyeti: number | null; arsivlendi_at: Date | null; nitelikler: { name: string; value: string }[]; kategori_yolu: string | null; rev: number }[]>`
-      SELECT fiyat, liste_fiyati, alis_maliyeti, arsivlendi_at, nitelikler, kategori_yolu, rev FROM perakende_urunler WHERE id = ${id}`)[0];
+    (await sql<{ fiyat: number; liste_fiyati: number | null; alis_maliyeti: number | null; arsivlendi_at: Date | null; nitelikler: { name: string; value: string }[]; kategori_yolu: string | null; rev: number; az_esigi: number | null }[]>`
+      SELECT fiyat, liste_fiyati, alis_maliyeti, arsivlendi_at, nitelikler, kategori_yolu, rev, az_esigi FROM perakende_urunler WHERE id = ${id}`)[0];
 
   try {
     console.log("Veri: şube, dört kişi, 33 ürün, kasanın anahtarı");
@@ -607,6 +610,27 @@ async function main() {
     const ustFiyat = await m.sayfa.evaluate(() => document.querySelector("[data-urun-ozeti] [data-liste-fiyati]")?.getAttribute("data-liste-fiyati"));
     denetle(ustFiyat === "499000", "ürün özetinde liste fiyatı (üstü çizili) görünür");
 
+    // 4b. Az kalan eşiği: formdan ve toplu; yalnız eşik değişince ürünün sürümü aynı kalır
+    console.log("4b. Az kalan eşiği");
+    const esikOnce = await urunOku(bej);
+    denetle((await ozellik(m.sayfa, "[data-alan='azEsigi']", "placeholder")) === "3", "formda eşik boş, örneği mağazanın eşiği (3)");
+    await m.sayfa.fill("[data-alan='azEsigi']", "8");
+    await m.sayfa.click("[data-urun-kaydet]");
+    await bekle(async () => (await urunOku(bej)).az_esigi === 8, 15_000, "eşik kaydedildi");
+    denetle((await urunOku(bej)).rev === esikOnce.rev, "yalnız eşik değişti: ürünün sürümü aynı");
+    await m.sayfa.goto(`${BASE}${LISTE}?q=DC-200`, { waitUntil: "networkidle" });
+    await m.sayfa.click("[data-toplu-ac='suzgec']");
+    await m.sayfa.waitForSelector("dialog[open] [data-toplu-islem]");
+    await m.sayfa.selectOption("[data-toplu-tur]", "az_esigi");
+    await m.sayfa.fill("[data-toplu-deger]", "10");
+    await m.sayfa.click("[data-toplu-onizle]");
+    await m.sayfa.waitForSelector("[data-toplu-onizleme='3']", { timeout: 15_000 });
+    await ingilizce(m.sayfa, "Toplu az kalan eşiği");
+    await ekran(m.sayfa, "toplu-az-kalan-1280");
+    await m.sayfa.click("[data-toplu-uygula]");
+    await m.sayfa.waitForSelector("[data-toplu-sonuc='3']", { timeout: 20_000 });
+    denetle((await urunOku(bej)).az_esigi === 10 && (await urunOku(bej)).rev === esikOnce.rev, "toplu eşik üç üründe, sürüm aynı");
+
     // 5. Arşiv: onay penceresi; açık listeden düşer, arşiv süzgecinde görünür
     console.log("5. Arşiv");
     const beyaz = urun.get(barkodOf(3))!;
@@ -651,6 +675,19 @@ async function main() {
       await okuyucu(s, barkodOf(2));
       await s.waitForSelector("[data-urun-karti]", { timeout: 15_000 });
     });
+    // Stok özeti: kasanın özeti (7 ve 3 adet) ürünlerin eşiğiyle (10) az kalan; mağazanın eşiği kutudan
+    const azSayisi = () => m.sayfa.evaluate(() => document.querySelectorAll("[data-satir-esigi]").length);
+    await m.sayfa.goto(`${BASE}/panel/magaza/stok?durum=az`, { waitUntil: "networkidle" });
+    denetle((await azSayisi()) === 2, "Az kalan: iki ürün de kendi eşiğiyle");
+    await sql`update perakende_urunler set az_esigi = null where id in (${bej}, ${gri})`;
+    await m.sayfa.goto(`${BASE}/panel/magaza/stok?durum=az`, { waitUntil: "networkidle" });
+    denetle((await azSayisi()) === 1, "eşikler boşalınca yalnız 3 adet olan (mağazanın eşiği 3)");
+    await m.sayfa.fill("[data-az-varsayilan-deger]", "7");
+    await m.sayfa.click("[data-az-varsayilan-kaydet]");
+    await m.sayfa.waitForSelector("[data-az-varsayilan='7']", { timeout: 15_000 });
+    await bekle(async () => (await azSayisi()) === 2, 15_000, "liste yeni eşikle");
+    denetle(true, "mağazanın eşiği 7: ikisi de az kalan");
+    await ucGenislik(mudur, "/panel/magaza/stok?durum=az", "Stok özeti az kalan (müdür)");
     // Adıyla arama: harf katlanmış, renkle; listeden kart, karttan listeye; okutma listeyi kapatır
     await p.sayfa.fill("#urun-bul-ad", "DUVET grey");
     await p.sayfa.click("[data-adla-dugme]");

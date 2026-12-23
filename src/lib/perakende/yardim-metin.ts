@@ -29,7 +29,7 @@ import {
   MAGAZA_URUNLER_YOLU,
 } from "./magaza-ekranlari";
 import { SAYIM_DOSYA_SATIR_EN_COK } from "./sayim-dosya";
-import { STOK_AZ_ESIGI } from "./stok-ozeti";
+import { STOK_AZ_ESIGI } from "./az-kalan";
 import { SON_OKUTULANLAR_EN_COK } from "./urun-ekrani";
 
 // ---------------------------------------------------------------- Kime, ne zaman
@@ -434,7 +434,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "stok-ozeti": {
         s: "Ne kaldı, ne tükendi?",
-        c: `{yol:/panel/magaza/stok} kasanın son bildirdiği stoktur: kasa gün sonunda ve bir belge uyguladığında gönderir, bugünün satışları henüz içinde olmayabilir. **Az kalan** ${tr(STOK_AZ_ESIGI)} ya da daha az kalanı, **Tükenen** biteni, **Eksiye düşen** stoğu sıfırın altına ineni gösterir (çoğu kez okutulmamış mal kabul). **Listeyi indir** aynı listeyi dosyaya verir. **Deneme kipi** sekmesi gerçek stok değildir. Stoğun değerini yalnız yönetici görür.`,
+        c: `{yol:/panel/magaza/stok} kasanın son bildirdiği stoktur: kasa gün sonunda ve bir belge uyguladığında gönderir, bugünün satışları henüz içinde olmayabilir. **Az kalan** eşiğine inen ürünü (mağaza değiştirmediyse ${tr(STOK_AZ_ESIGI)} ve altı), **Tükenen** biteni, **Eksiye düşen** stoğu sıfırın altına ineni gösterir (çoğu kez okutulmamış mal kabul). Eşiği ürünün sayfasında **Az kalan eşiği** alanından, çok üründe Ürünler ekranındaki **Toplu işlem** › **Az kalan eşiği ver** ile, bütün mağaza için **Az kalan** süzgecindeyken **Mağazanın az kalan eşiği** kutusundan değiştirin; ürüne 0 yazarsanız hiç az kalan sayılmaz. **Listeyi indir** aynı listeyi dosyaya verir. **Deneme kipi** sekmesi gerçek stok değildir. Stoğun değerini yalnız yönetici görür.`,
       },
       depolar: {
         s: "Arka depoyu ayrı izlemek",
@@ -696,7 +696,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "stok-ozeti": {
         s: "What is left and what has sold out?",
-        c: `**Stock summary** is the stock the till last reported: it sends it at end of day and when it applies a document, so today's sales may not be in it yet. **Low stock** lists products with ${en(STOK_AZ_ESIGI)} or fewer left, **Sold out** those with none, **Below zero** those that went under zero (often a delivery nobody scanned). **Download list** gives you the same list as a file. The **Training mode** tab isn't real stock. Only administrators see the value of the stock.`,
+        c: `**Stock summary** is the stock the till last reported: it sends it at end of day and when it applies a document, so today's sales may not be in it yet. **Low stock** lists products down to their threshold (${en(STOK_AZ_ESIGI)} or fewer left unless your store changed it), **Sold out** those with none, **Below zero** those that went under zero (often a delivery nobody scanned). Change the threshold on the product page in **Low-stock threshold**, for many products in **Products** with **Bulk change** › **Set the low-stock threshold**, or for the whole store in the **Store's low-stock threshold** box under **Low stock**; a product with 0 is never counted as low. **Download list** gives you the same list as a file. The **Training mode** tab isn't real stock. Only administrators see the value of the stock.`,
       },
       depolar: {
         s: "Tracking the stockroom separately",

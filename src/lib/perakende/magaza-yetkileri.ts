@@ -233,9 +233,9 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
   {
     id: "urun-yaz",
     tur: "eylem",
-    ad: "Ürün ekle, düzenle, arşivle; kategori, vergi kodu ve mağazanın KDV'si",
+    ad: "Ürün ekle, düzenle, arşivle; kategori, vergi kodu, mağazanın KDV'si ve az kalan eşiği",
     yetenek: ["katalog.yonet"],
-    eylemler: ["magazaUrunuKaydet", "magazaUrunuArsivle", "magazaUrununuAc", "magazaKdvKaydet"],
+    eylemler: ["magazaUrunuKaydet", "magazaUrunuArsivle", "magazaUrununuAc", "magazaKdvKaydet", "magazaAzVarsayilaniKaydet"],
     not: { mudur: "kendi mağazasının" },
     soru: "S13: plan varsayımı \"bugün Asil'in yöneticisi\"; kod müdüre açık",
   },

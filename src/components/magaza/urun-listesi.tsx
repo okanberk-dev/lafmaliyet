@@ -37,11 +37,13 @@ export interface UrunListesiProps {
   kategori: { yol: string; sayi: number } | null;
   /** Ülkenin KDV tablosu ve mağazanın oranı (toplu işlem ve satırdaki kod; Türkiye'de "KDV %20") */
   vergi: KdvGorunumu;
+  /** Mağazanın varsayılan az kalan eşiği (toplu işlem) */
+  azVarsayilan: number;
   /** Şubede "Raf ve ürün etiketi" açık: "Etiket bas" (seçilenler, seçim yoksa süzgecin tamamı) */
   etiket: boolean;
 }
 
-export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategori, vergi, etiket }: UrunListesiProps) {
+export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategori, vergi, azVarsayilan, etiket }: UrunListesiProps) {
   const m = urunMetinleri(b.dil);
   const [secili, setSecili] = useState<Set<number>>(new Set());
   const [pencere, setPencere] = useState<{ hedef: TopluHedef; tur: "indirim" | "siniflandirma" } | null>(null);
@@ -163,6 +165,7 @@ export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategor
           kesir={kesir}
           hedef={pencere.hedef}
           vergi={vergi}
+          azVarsayilan={azVarsayilan}
           ilkTur={pencere.tur}
           onUygulandi={() => setSecili(new Set())}
         />

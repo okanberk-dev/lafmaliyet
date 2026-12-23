@@ -47,6 +47,8 @@ export interface UrunAlanlari {
   miktarBirimi: string | null;
   siniflandirmaKodu: string | null;
   aktif: boolean;
+  /** Ürünün kendi az kalan eşiği; boş (ya da anahtarsız eski günlük) mağazanın varsayılanıdır */
+  azEsigi?: number | null;
 }
 
 /** Alanların sabit sırası (plan, rapor ve fark bu sırayla) */
@@ -67,6 +69,7 @@ export const URUN_ALAN_ADLARI = [
   "miktarBirimi",
   "siniflandirmaKodu",
   "aktif",
+  "azEsigi",
 ] as const satisfies readonly (keyof UrunAlanlari)[];
 
 /** Şubenin katalog satırı: arşiv dahil, bütün düzenlenebilir alanlarıyla */
@@ -120,6 +123,7 @@ export function ayniDeger(alan: string, a: unknown, b: unknown): boolean {
     const kb = nitelikKumesi(b);
     return ka.size === kb.size && [...ka].every((x) => kb.has(x));
   }
+  if (alan === "azEsigi") return (a ?? null) === (b ?? null);
   return a === b;
 }
 
@@ -203,6 +207,7 @@ const DUZ_ALANLAR = [
   "miktarBirimi",
   "siniflandirmaKodu",
   "aktif",
+  "azEsigi",
 ] as const;
 
 /**
@@ -372,7 +377,7 @@ export function planKur(g: PlanGirdisi): Plan {
     for (const k of URUN_ALAN_ADLARI) {
       if (k === "alisMaliyeti" && !maliyet) continue;
       if (ayniDeger(k, s[k], P[k])) continue;
-      once[k] = P[k];
+      once[k] = P[k] ?? null;
       yeni[k] = s[k];
       if (k === "nitelikler") d.temizlenen += P.nitelikler.filter((n) => !sonra.nitelikler.some((m) => nitelikAnahtari(m.name) === nitelikAnahtari(n.name))).length;
       else if (s[k] === null && P[k] !== null) d.temizlenen++;
@@ -435,6 +440,7 @@ export function planKur(g: PlanGirdisi): Plan {
       miktarBirimi: r.data.miktarBirimi ?? null,
       siniflandirmaKodu: r.data.siniflandirmaKodu ?? null,
       aktif: r.data.aktif ?? true,
+      ...(r.data.azEsigi != null ? { azEsigi: r.data.azEsigi } : {}),
     };
     const kural = urunKuraliHatasi(sonra, sube);
     if (kural) hataEkle(d, "kural", { metin: kural });
@@ -500,10 +506,11 @@ export function planKur(g: PlanGirdisi): Plan {
 
 /**
  * Planın kararlı özü (sunucu sha256'sını alır): işlem türü, satır, ürün, rev ve sonraki alanlar; satır sırasından ve nesne
- * anahtarlarının sırasından bağımsız. Önizleme ile uygulama arasında bu öz değişirse uygulama hiçbir şey yazmaz
+ * anahtarlarının sırasından bağımsız. Önizleme ile uygulama arasında bu öz değişirse uygulama hiçbir şey yazmaz. Az kalan
+ * eşiği yazan satırda eski eşik de özdedir: yalnız eşik değişince `rev` artmaz, aradaki değişikliği bu yakalar
  */
 export function planOzu(plan: Pick<Plan, "islemler">): string {
-  const satirlar = plan.islemler.map((i) => [i.tur, i.satir, i.tur === "ekle" ? null : i.id, i.tur === "ekle" ? null : i.rev, anahtarSirali(i.sonra)] as const);
+  const satirlar = plan.islemler.map((i) => [i.tur, i.satir, i.tur === "ekle" ? null : i.id, i.tur === "ekle" ? null : i.rev, anahtarSirali(i.sonra), ...(i.tur !== "ekle" && Object.hasOwn(i.sonra, "azEsigi") ? [i.once.azEsigi ?? null] : [])] as const);
   satirlar.sort((x, y) => x[1] - y[1] || String(x[0]).localeCompare(String(y[0])) || (x[2] ?? 0) - (y[2] ?? 0));
   return JSON.stringify(satirlar);
 }
@@ -571,7 +578,7 @@ export interface GeriAlmaPlani {
 }
 
 /**
- * Geri almanın ürün başına kararı. Sonradan değişmiş ürün (rev farklı) atlanır; eski barkodu ya da SKU'su şimdi başka bir
+ * Geri almanın ürün başına kararı. Sonradan değişmiş ürün (rev farklı, ya da aktarmanın yazdığı az kalan eşiği artık başka) atlanır; eski barkodu ya da SKU'su şimdi başka bir
  * üründe olan ürün atlanır (çakışma); stok belgesine ya da okutmaya girmiş eklenen ya da arşivden alınan ürün atlanır. Güncellenen ürünün yalnız
  * aktarımın değiştirdiği alanları eski değerine döner; eklenen ürün arşivlenir (silinmez); arşivden alınan ürün eski
  * alanlarıyla yeniden arşivlenir. `kraVar` şubenin bugünkü ülkesinde KRA alanları var mı (vergi.ts `kraAlanlariVar`): yoksa
@@ -615,7 +622,8 @@ export function geriAlmaPlani(
       ad: u?.ad ?? k.sonra.ad ?? "",
     });
     let a: GeriAlmaAdimi;
-    if (!u || u.rev !== k.revSonra) a = adim("atlandi_degisti", null, false);
+    const esikDegisti = (k.islem === "eklendi" || Object.hasOwn(k.sonra, "azEsigi")) && (u?.azEsigi ?? null) !== (k.sonra.azEsigi ?? null);
+    if (!u || u.rev !== k.revSonra || esikDegisti) a = adim("atlandi_degisti", null, false);
     else if (k.islem !== "guncellendi" && stoktaKullanilan.has(k.urunId)) a = adim("atlandi_stok", null, false);
     else if (k.islem === "eklendi") a = adim("arsivlendi", null, true);
     else if (cakisir(k)) a = adim("atlandi_cakisma", null, false);

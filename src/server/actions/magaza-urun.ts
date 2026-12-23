@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 
-import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
+import { MAGAZA_STOK_YOLU, MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import type { UrunDuzenlemeGirdisi, UrunOlusturmaGirdisi } from "@/lib/perakende/katalog";
 import { etiketHedefiOku } from "@/lib/perakende/etiket";
 import type { EslesmeSonucu } from "@/lib/perakende/stok-belgesi";
 import { requireCan } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
+import { magazaAzVarsayilaniYaz } from "@/server/perakende/az-kalan";
 import {
   koduylaBul,
   magazaKdvYaz,
@@ -59,9 +60,10 @@ export type UrunKayitSonucu = { ok: true; id: number; rev: number; uyarilar: str
 
 /**
  * Ürünü kaydet: `id` yoksa yeni ürün, varsa yama (formun açıldığı `rev` ile; arada değiştiyse "Ürün siz düzenlerken değişti").
+ * `azEsigiOnce`: eşiği değiştiren formun gördüğü eski eşik (yalnız eşik değişince `rev` artmaz; arada değiştiyse yine aynı cümle).
  * Alış maliyeti yalnız yöneticinin formunda; başka rol gönderirse veri katmanı reddeder
  */
-export async function magazaUrunuKaydet(subeId: string, girdi: { id?: number | null; rev?: number | null; alanlar: unknown }): Promise<UrunKayitSonucu> {
+export async function magazaUrunuKaydet(subeId: string, girdi: { id?: number | null; rev?: number | null; azEsigiOnce?: number | null; alanlar: unknown }): Promise<UrunKayitSonucu> {
   return tutucuyla(async () => {
     const me = await requireCan("katalog.yonet", "sube");
     if (typeof subeId !== "string" || !girdi || typeof girdi !== "object" || !girdi.alanlar || typeof girdi.alanlar !== "object") return { ok: false, kod: "genel", metin: "Ürün bilgisi geçersiz" };
@@ -69,7 +71,10 @@ export async function magazaUrunuKaydet(subeId: string, girdi: { id?: number | n
     const db = getDb();
     const r = await sarmala(() =>
       girdi.id != null
-        ? urunGuncelle(kisi, subeId, Number(girdi.id), girdi.alanlar as UrunDuzenlemeGirdisi, db, { beklenenRev: typeof girdi.rev === "number" ? girdi.rev : null })
+        ? urunGuncelle(kisi, subeId, Number(girdi.id), girdi.alanlar as UrunDuzenlemeGirdisi, db, {
+            beklenenRev: typeof girdi.rev === "number" ? girdi.rev : null,
+            ...(typeof girdi.azEsigiOnce === "number" || girdi.azEsigiOnce === null ? { beklenenAzEsigi: girdi.azEsigiOnce } : {}),
+          })
         : urunOlustur(kisi, subeId, girdi.alanlar as UrunOlusturmaGirdisi, db),
     );
     if (!r.ok) return r;
@@ -133,7 +138,7 @@ export async function magazaTopluOnizle(subeId: string, secim: unknown, islem: u
   });
 }
 
-/** Toplu işlemi uygular: önizlemenin hedefi ([kimlik, rev]); arada değişen ürün atlanır ve bildirilir */
+/** Toplu işlemi uygular: önizlemenin hedefi (TopluHedefUrunu); arada değişen ürün atlanır ve bildirilir */
 export async function magazaTopluUygula(subeId: string, islem: unknown, hedef: unknown): Promise<{ ok: true; sonuc: TopluUygulama } | EylemHatasi> {
   return tutucuyla(async () => {
     const me = await requireCan("katalog.yonet", "sube");
@@ -161,6 +166,25 @@ export async function magazaKdvKaydet(subeId: string, kod: string | null): Promi
       revalidatePath(`/panel/subeler/${encodeURIComponent(String(subeId))}`);
     }
     return { ok: true, degisti: r.deger.degisti, varsayilan: r.deger.varsayilan };
+  });
+}
+
+export type AzVarsayilanSonucu = { ok: true; degisti: boolean; esik: number } | EylemHatasi;
+
+/**
+ * Mağazanın varsayılan az kalan eşiği (Stok özeti › Az kalan; docs/MAGAZA-STOK.md › Az kalan eşiği): ürünleri yazanın kapısı.
+ * Kasaya gitmez: menü işareti oynamaz, yalnız ürün ekranları ve Stok özeti yenilenir
+ */
+export async function magazaAzVarsayilaniKaydet(subeId: string, esik: number): Promise<AzVarsayilanSonucu> {
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    const r = await sarmala(() => magazaAzVarsayilaniYaz(kisiOf(me), String(subeId), esik, getDb()));
+    if (!r.ok) return r;
+    if (r.deger.degisti) {
+      yenile();
+      revalidatePath(MAGAZA_STOK_YOLU);
+    }
+    return { ok: true, degisti: r.deger.degisti, esik: r.deger.esik };
   });
 }
 

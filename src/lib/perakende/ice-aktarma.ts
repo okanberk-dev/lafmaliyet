@@ -25,6 +25,7 @@ import {
   vergiKoduHatasi,
   type SatisBirimi,
 } from "./katalog";
+import { azEsigiOku } from "./az-kalan";
 import type { EslesmeSonucu } from "./stok-belgesi";
 import { kraAlanlariVar, magazaVergisi } from "./vergi";
 import {
@@ -151,6 +152,7 @@ export const ICE_ALANLARI = [
   "kategoriYolu",
   "grupKodu",
   "aktif",
+  "azEsigi",
   "menseUlke",
   "ambalajBirimi",
   "miktarBirimi",
@@ -160,7 +162,7 @@ export const ICE_ALANLARI = [
 export type IceAlan = (typeof ICE_ALANLARI)[number];
 
 /** Hücrenin yorumlanış türü */
-export type SutunTuru = "metin" | "kod" | "tutar" | "birim" | "evethayir";
+export type SutunTuru = "metin" | "kod" | "tutar" | "birim" | "evethayir" | "tamsayi";
 
 /** Sütunun tanımı: şablon başlığı (EN/TR, ayraçsız), ayracı, okurken tanınan eş adlar (normalleştirilmiş), tür ve kurallar */
 export interface SutunBilgisi {
@@ -209,6 +211,7 @@ export const SUTUNLAR: readonly SutunBilgisi[] = [
   { anahtar: "kategoriYolu", en: "Category", tr: "Kategori", ek: null, esAdlar: ["kategoriyolu"], tur: "metin", temizlenebilir: true, yalnizYonetici: false },
   { anahtar: "grupKodu", en: "Group code", tr: "Grup kodu", ek: null, esAdlar: [], tur: "kod", temizlenebilir: true, yalnizYonetici: false },
   { anahtar: "aktif", en: "On sale", tr: "Satışta", ek: null, esAdlar: ["active", "aktif"], tur: "evethayir", temizlenebilir: false, yalnizYonetici: false },
+  { anahtar: "azEsigi", en: "Low-stock threshold", tr: "Az kalan eşiği", ek: null, esAdlar: ["lowstocklevel"], tur: "tamsayi", temizlenebilir: true, yalnizYonetici: false },
   {
     anahtar: "menseUlke",
     en: "Country of origin",
@@ -496,6 +499,7 @@ export interface AlanDegerleri {
   kategoriYolu: string | null;
   grupKodu: string | null;
   aktif: boolean;
+  azEsigi: number | null;
   menseUlke: string | null;
   ambalajBirimi: string | null;
   miktarBirimi: string | null;
@@ -722,6 +726,9 @@ export function hucreOku(alan: IceAlan | "nitelik", h: HamHucre, ctx: HucreBagla
     const b = birimOku(metin ?? String(sayi!.n));
     if (!b) return hata("birim_gecersiz");
     deger = b;
+  } else if (tur === "tamsayi") {
+    // Yalnız rakam: "1.500" ya da "3,5" sessizce başka sayıya dönmez, alanın cümlesiyle reddedilir
+    deger = sayi ? sayi.n : azEsigiOku(metin!);
   } else {
     const e = evetHayirOku(metin ?? String(sayi!.n));
     if (e === null) return hata("evet_hayir");

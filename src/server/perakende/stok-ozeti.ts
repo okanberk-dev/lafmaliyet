@@ -26,6 +26,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { magazaDili } from "@/server/dil";
 import { UserError } from "@/server/user-error";
 
+import { azVarsayilaniOku } from "./az-kalan";
 import { ozetYeri } from "./ic-depo";
 import { kapi, maliyetGorur, type KatalogKisisi } from "./katalog";
 import { stokOzeti } from "./stok-kasa";
@@ -38,6 +39,7 @@ import { stokOzeti } from "./stok-kasa";
  * Kapı: `stok.onay` (yönetici, müdür; personel açmaz: kör sayım), sonra kataloğun kapısı (şubesiz kişi şube okunmadan, "Tümü",
  * kişinin şubesi, iş türü perakende) ve şubenin stok özelliği. Stoğun para değeri YALNIZ yöneticide hesaplanır ve döner
  * (KP-56 S5; `maliyetGorur`): müdürün sorgusu alış maliyetini okumaz, yanıtında değer ve maliyet anahtarı hiç yoktur.
+ * Az kalan ürüne geçen eşikle: ürünün kendi eşiği ya da mağazanın varsayılanı (./az-kalan.ts); ikisi de maliyet ya da fiyat söylemez.
  * Deneme özeti (kasanın eğitim kipi) gerçeğe karışmaz: ayrı istenir, yanıt hangisi olduğunu söyler.
  *
  * Listeyi indirme (stokOzetiDosyasi): aynı kapı, aynı okuma, aynı hesap ve süzgeç (`stokOzetiOku`); yalnız sayfaya bölünmez.
@@ -85,13 +87,15 @@ async function stokOzetiOku(kisi: KatalogKisisi, subeId: string, secenek: Omit<S
     barkod: t.barkod,
     nitelikler: t.nitelikler,
     satisBirimi: t.satisBirimi,
+    azEsigi: t.azEsigi,
     arsivlendiAt: t.arsivlendiAt,
     ...(deger ? { alisMaliyeti: t.alisMaliyeti } : {}),
   };
   const sayimSonu = and(eq(b.branchId, sube.id), eq(b.tur, "sayim"), inArray(b.durum, [...SAYIM_SONU]), sql`${b.egitim} is distinct from true`);
-  const [ozetler, urunler, [son], [acilis]] = await Promise.all([
+  const [ozetler, urunler, azVarsayilani, [son], [acilis]] = await Promise.all([
     stokOzeti(sube.id, db),
     db.select(urunSecimi).from(t).where(eq(t.branchId, sube.id)),
+    azVarsayilaniOku(db, sube.id),
     sayimlar
       ? db
           .select({ id: b.id, bitti: b.bittiAt, onay: b.onaylandiAt, kapsam: b.kapsam })
@@ -111,17 +115,18 @@ async function stokOzetiOku(kisi: KatalogKisisi, subeId: string, secenek: Omit<S
     nitelikler: Array.isArray(u.nitelikler) ? u.nitelikler : [],
     satisBirimi: u.satisBirimi,
     arsiv: u.arsivlendiAt !== null,
+    azEsigi: u.azEsigi,
     ...(deger ? { alisMaliyeti: (u as { alisMaliyeti?: number | null }).alisMaliyeti ?? null } : {}),
   }));
   // İç depolar: seçilen yerin bakiyeleri (Tümü toplam, Mağaza toplam − Σ depolar, depo kendi kaydı; ic-depo.ts › ozetYeri)
   const yer = await ozetYeri(db, f, gosterilen ? bakiyeleriOku(gosterilen.bakiyeler) : [], gosterilen ? gosterilen.depoBakiyeleri : undefined, secenek.yer);
-  const hesap = stokOzetiHesapla(yer.bakiyeler, katalog, { deger, yerel: ulkeOf(sube.country).yerel });
+  const hesap = stokOzetiHesapla(yer.bakiyeler, katalog, { deger, yerel: ulkeOf(sube.country).yerel, azEsigi: azVarsayilani.esik });
   const suzulmus = stokOzetiSuz(hesap.satirlar, { suzgec: secenek.suzgec, arama: (secenek.arama ?? "").slice(0, STOK_ARAMA_EN_COK), esanlamli: magazaEsanlamlari(f) });
-  return { sube, dil: await magazaDili(f), deger, ozetler, gosterilen, katalog, yer, hesap, suzulmus, son, acilis };
+  return { sube, dil: await magazaDili(f), deger, ozetler, gosterilen, katalog, azVarsayilani, yer, hesap, suzulmus, son, acilis };
 }
 
 export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secenek: StokOzetiSecenekleri = {}, db: DB = getDb()): Promise<StokOzetiEkranVerisi> {
-  const { sube, deger, ozetler, gosterilen, yer, hesap, suzulmus, son, acilis } = await stokOzetiOku(kisi, subeId, secenek, db, true);
+  const { sube, deger, ozetler, gosterilen, azVarsayilani, yer, hesap, suzulmus, son, acilis } = await stokOzetiOku(kisi, subeId, secenek, db, true);
   const sayfa = stokSayfasi(suzulmus, secenek.sayfa ?? 1);
   const sonAn = son ? (son.bitti ?? son.onay) : null;
   const out: StokOzetiEkranVerisi = {
@@ -130,6 +135,7 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
     gercekVar: ozetler.gercek !== null,
     denemeVar: ozetler.deneme !== null,
     sayaclar: hesap.sayaclar,
+    azVarsayilani,
     // Özet yokken "özette olmayan" sayılmaz (ekran boş durum çizer); depoda olmayan ürün de sayılmaz
     ozetteOlmayan: gosterilen && typeof yer.yer !== "number" ? hesap.ozetteOlmayan : 0,
     toplam: sayfa.toplam,

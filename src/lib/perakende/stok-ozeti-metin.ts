@@ -9,7 +9,8 @@
 
 import { katalog } from "../dil/katalog";
 
-import { STOK_AZ_ESIGI, STOK_DOSYA_EN_COK, type StokDurumu, type StokSuzgeci } from "./stok-ozeti";
+import { MAGAZA_AZ_ESIGI_EN_AZ, MAGAZA_AZ_ESIGI_EN_COK } from "./az-kalan";
+import { STOK_DOSYA_EN_COK, type StokDurumu, type StokSuzgeci } from "./stok-ozeti";
 
 export interface StokOzetiMetinleri {
   baslik: string;
@@ -54,8 +55,20 @@ export interface StokOzetiMetinleri {
   // Liste
   suzgecEtiket: string;
   suzgec: Record<StokSuzgeci, string>;
-  /** Az kalan süzgeci seçiliyken: eşik */
-  azAciklama: string;
+  /** Az kalan süzgeci seçiliyken: mağazanın varsayılan eşiği ve ürünün kendi eşiği */
+  azAciklama: (esik: number) => string;
+  /** Satırda ürüne geçen eşik (az kalan süzgecinde ve eşiği varsayılandan farklı üründe); 0: hiç az kalan sayılmaz */
+  satirEsigi: (esik: number) => string;
+  /** Mağazanın varsayılan az kalan eşiği (yazan: Ürünler'i yöneten) */
+  azVarsayilan: {
+    etiket: string;
+    aciklama: string;
+    kaydet: string;
+    kaydediliyor: string;
+    gecersiz: string;
+    /** Kutunun altında: ürünün kendi eşiği nereden yazılır */
+    urunIpucu: string;
+  };
   durum: Record<StokDurumu, string>;
   araEtiket: string;
   araYerTutucu: string;
@@ -84,7 +97,7 @@ export interface StokOzetiMetinleri {
     /** İlk satır: neyin listesi (ürün sayısı, şube, süzgeç, arama, seçiliyse yer); deneme özetinde başta `deneme` */
     baslik: (urun: number, sube: string, suzgec: string, arama: string, yer?: string | null) => string;
     deneme: string;
-    sutun: { urun: string; nitelik: string; barkod: string; sku: string; miktar: string; birim: string; durum: string; an: string; deger: (para: string) => string; maliyet: (para: string) => string };
+    sutun: { urun: string; nitelik: string; barkod: string; sku: string; miktar: string; birim: string; durum: string; esik: string; an: string; deger: (para: string) => string; maliyet: (para: string) => string };
   };
 }
 
@@ -133,7 +146,16 @@ const TR: StokOzetiMetinleri = {
   satirEksi: "Değere katılmaz",
   suzgecEtiket: "Stok durumu",
   suzgec: { tumu: "Tümü", az: "Az kalan", tukenen: "Tükenen", eksi: "Eksiye düşen" },
-  azAciklama: `Stokta ${STOK_AZ_ESIGI} ya da daha az kalan ürünler. Tükenenler kendi süzgecinde.`,
+  azAciklama: (esik) => `Stokta ${sayi(esik, "tr-TR")} ya da daha az kalan ürünler; kendi eşiği yazılmış ürün kendi eşiğiyle. Tükenenler kendi süzgecinde.`,
+  satirEsigi: (esik) => (esik > 0 ? `Az kalan eşiği: ${sayi(esik, "tr-TR")}` : "Az kalan sayılmaz"),
+  azVarsayilan: {
+    etiket: "Mağazanın az kalan eşiği",
+    aciklama: "Kendi eşiği yazılmamış ürün stokta bu kadar ya da daha az kalınca az kalan sayılır.",
+    kaydet: "Kaydet",
+    kaydediliyor: "Kaydediliyor…",
+    gecersiz: `${MAGAZA_AZ_ESIGI_EN_AZ} ile ${MAGAZA_AZ_ESIGI_EN_COK} arasında tam sayı yazın.`,
+    urunIpucu: "Tek ürünün eşiği ürünün sayfasındaki Az kalan eşiği alanından, çok ürününki Ürünler listesindeki toplu işlemden yazılır.",
+  },
   durum: { kalan: "Stokta", tukenen: "Tükendi", eksi: "Eksiye düştü" },
   araEtiket: "Ürün ara",
   araYerTutucu: "Ad, barkod ya da stok kodu",
@@ -170,6 +192,7 @@ const TR: StokOzetiMetinleri = {
       miktar: "Miktar",
       birim: "Birim",
       durum: "Durum",
+      esik: "Az kalan eşiği",
       an: "Özetin anı",
       deger: (para) => `Değer (${para})`,
       maliyet: (para) => `Alış maliyeti (${para})`,
@@ -215,7 +238,16 @@ const EN: StokOzetiMetinleri = {
   satirEksi: "Not in value",
   suzgecEtiket: "Stock status",
   suzgec: { tumu: "All", az: "Low stock", tukenen: "Sold out", eksi: "Below zero" },
-  azAciklama: `Products with ${STOK_AZ_ESIGI} or fewer left. Sold-out products have their own filter.`,
+  azAciklama: (esik) => `Products with ${sayi(esik, "en-GB")} or fewer left; a product with its own threshold uses that. Sold-out products have their own filter.`,
+  satirEsigi: (esik) => (esik > 0 ? `Low-stock threshold: ${sayi(esik, "en-GB")}` : "Never counted as low"),
+  azVarsayilan: {
+    etiket: "Store's low-stock threshold",
+    aciklama: "A product without its own threshold counts as low stock at this many left or fewer.",
+    kaydet: "Save",
+    kaydediliyor: "Saving…",
+    gecersiz: `Enter a whole number from ${MAGAZA_AZ_ESIGI_EN_AZ} to ${MAGAZA_AZ_ESIGI_EN_COK}.`,
+    urunIpucu: "Set one product's threshold in the Low-stock threshold field on its page, or many at once with a bulk change in the Products list.",
+  },
   durum: { kalan: "In stock", tukenen: "Sold out", eksi: "Below zero" },
   araEtiket: "Search products",
   araYerTutucu: "Name, barcode or SKU",
@@ -252,6 +284,7 @@ const EN: StokOzetiMetinleri = {
       miktar: "Quantity",
       birim: "Unit",
       durum: "Status",
+      esik: "Low-stock threshold",
       an: "Summary time",
       deger: (para) => `Value (${para})`,
       maliyet: (para) => `Purchase cost (${para})`,

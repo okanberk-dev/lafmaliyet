@@ -215,7 +215,7 @@ describe("iç depolar, Stok özeti ve Ürün bul, veritabanında", { skip: !SERV
     const magaza = await oku(kisi.mudur, { yer: null, suzgec: "eksi" });
     assert.equal(magaza.ilk, "Stock summary: Nairobi · Shop floor · Below zero · 2 products");
     assert.deepEqual(magaza.satirlar.map((x) => x[2]), [-1, -2]);
-    assert.equal(magaza.sutun, 8, "müdürün dosyasında değer ve maliyet sütunu yok");
+    assert.equal(magaza.sutun, 9, "müdürün dosyasında değer ve maliyet sütunu yok");
     // Az kalan süzgeci de seçilen yerin miktarıyla iner
     const az = await oku(kisi.mudur, { yer: depo.ust, suzgec: "az" });
     assert.equal(az.ilk, "Stock summary: Nairobi · Upstairs · Low stock · 2 products");
