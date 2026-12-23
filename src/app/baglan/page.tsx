@@ -17,7 +17,7 @@ import { awaitingTwoFactorSetup, getCurrentUser } from "@/server/auth/dal";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { expiredLoginQuery, LEGACY_COOKIES, readCookie, SESSION_COOKIE } from "@/server/auth/session";
 import { getDb, schema as s } from "@/server/db";
-import { istekDili } from "@/server/dil";
+import { ekliBaslik, istekDili } from "@/server/dil";
 import { openRequest } from "@/server/mcp/base";
 import { activeGrantCount } from "@/server/mcp/store";
 
@@ -30,7 +30,8 @@ import { ConsentForm, DenyButton } from "./consent-form";
  * istek başka siteye gitmesin diye sayfa yönlendiren (referrer) bilgisi göndermez.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: baglanMetin(await istekDili()).baslik, robots: { index: false, follow: false }, referrer: "no-referrer" };
+  const dil = await istekDili();
+  return { title: ekliBaslik(baglanMetin(dil).baslik, dil), robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
 export default function ConnectPage({ searchParams }: PageProps<"/baglan">) {

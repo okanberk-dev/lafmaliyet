@@ -8,6 +8,7 @@ import { tumuMu } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { paraBicimi } from "@/lib/format";
 import { barkodDenkleri, denkBul } from "@/lib/gs1";
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import {
   ALT_BIRIM,
   aramaMetni,
@@ -202,19 +203,19 @@ export interface KatalogSubesi {
 }
 
 /** Kapının metinleri (kullanıcıya gider) */
-export const KATALOG_YETKI_YOK = "Perakende kataloğunu yalnız yönetici ve müdür açabilir";
-export const KATALOG_TUMU = "Perakende kataloğu tek mağazada açılır: önce şubeyi seçin";
+export const KATALOG_YETKI_YOK = magazaHata.tr.katalog.yetkiYok;
+export const KATALOG_TUMU = magazaHata.tr.katalog.tumu;
 /** Şubesiz kişi (yönetici değil, hesabında şube yok; KP-56): şube okunmadan */
-export const KATALOG_SUBESIZ = "Hesabınızda şube yok: mağazanın ürünleri yalnız şubesi seçilmiş hesapla açılır";
-export const KATALOG_PERAKENDE_DEGIL = "Bu şube perakende şubesi değil: perakende kataloğu yalnız mağazada tutulur";
-export const KATALOG_SUBE_KAPALI = "Kapalı şubenin kataloğu değiştirilemez";
-const URUN_YOK = "Ürün bu şubenin kataloğunda yok";
+export const KATALOG_SUBESIZ = magazaHata.tr.katalog.subesiz;
+export const KATALOG_PERAKENDE_DEGIL = magazaHata.tr.katalog.perakendeDegil;
+export const KATALOG_SUBE_KAPALI = magazaHata.tr.katalog.subeKapali;
+const URUN_YOK = magazaHata.tr.katalog.urunYok;
 /** Ürün bulma (KP-23): katalog.yonet ya da stok.say; ikisi de yoksa */
-export const URUN_BULMA_YETKI_YOK = "Ürün bulmayı yalnız mağazanın çalışanları açabilir";
+export const URUN_BULMA_YETKI_YOK = magazaHata.tr.katalog.bulmaYetkiYok;
 /** Düzenleme formu ürünün sürümünü (rev) taşır: arada başka sekme ya da kişi yazdıysa (KP-23) */
-export const URUN_DEGISTI = "Ürün siz düzenlerken değişti: yeniden yükleyin";
+export const URUN_DEGISTI = magazaHata.tr.katalog.degisti;
 /** Toplu işlemin üst sınırı (KP-23) */
-export const TOPLU_COK = `Toplu işlem en çok ${TOPLU_EN_COK.toLocaleString("tr-TR")} ürüne uygulanır: süzgeci daraltın`;
+export const TOPLU_COK = magazaHata.tr.katalog.toplu.cok(TOPLU_EN_COK);
 
 async function subeOku(db: Exec, id: string): Promise<KatalogSubesi | null> {
   const [b] = await db
@@ -238,7 +239,7 @@ export async function subeKilitle(tx: Tx, subeId: string, kilit: "share" | "no k
     .from(s.branches)
     .where(eq(s.branches.id, subeId))
     .for(kilit);
-  if (!b) throw new UserError("Şube bulunamadı");
+  if (!b) throw new UserError(magazaHata.tr.ortak.subeYok);
   if (isTuruOf(b.businessType) !== "perakende") throw new UserError(KATALOG_PERAKENDE_DEGIL);
   if (!b.active) throw new UserError(KATALOG_SUBE_KAPALI);
   return b;
@@ -256,17 +257,17 @@ export async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim:
   if (magazadaSubesiz(kisi)) throw new UserError(KATALOG_SUBESIZ);
   if (!subeId || tumuMu(subeId)) throw new UserError(KATALOG_TUMU);
   // İstemciden gelen kimlik: metin değilse ya da denetim karakteri (NUL) taşıyorsa şube yoktur (veritabanına gitmez)
-  if (typeof subeId !== "string" || denetimKarakteriVar(subeId)) throw new UserError("Şube bulunamadı");
+  if (typeof subeId !== "string" || denetimKarakteriVar(subeId)) throw new UserError(magazaHata.tr.ortak.subeYok);
   // yönetici-kapsamı: sube sınırlı yönetici yalnız kendi şubeleri; kapsamsız yöneticide hep doğru
   if (isAdmin(kisi.role) && !magazayiGorur(kisi, subeId)) throw new UserError(yazim ? KAPSAM_METINLERI.tr.YAZIM : KAPSAM_METINLERI.tr.KAYIT);
   const sube = await subeOku(db, subeId);
-  if (!sube) throw new UserError("Şube bulunamadı");
+  if (!sube) throw new UserError(magazaHata.tr.ortak.subeYok);
   // yönetici-kapsamı: muaf müdürün ve personelin kuralı; yönetici yukarıda denetlendi
   if (!isAdmin(kisi.role) && !magazayiGorur(kisi, sube.id)) {
     // Kafenin adı mağazanın hesabına söylenmez (docs/ROLLER.md › Mağaza ile kafelerin ayrılığı)
     if (isTuruOf(sube.businessType) !== "perakende") throw new UserError(KATALOG_PERAKENDE_DEGIL);
     const kendi = kisi.branchId ? await subeOku(db, kisi.branchId) : null;
-    throw new UserError(kendi ? `Bu katalog ${sube.name} şubesinin; hesabınız ${kendi.name} şubesinde` : KATALOG_SUBESIZ);
+    throw new UserError(kendi ? magazaHata.tr.katalog.baskaSube(sube.name, kendi.name) : KATALOG_SUBESIZ);
   }
   if (isTuruOf(sube.businessType) !== "perakende") throw new UserError(KATALOG_PERAKENDE_DEGIL);
   if (yazim && !sube.active) throw new UserError(KATALOG_SUBE_KAPALI);
@@ -345,7 +346,7 @@ function aramaKosulu(sube: AramaSubesi, arama: string | undefined): { kosul: SQL
 function listeSorgusu(sube: AramaSubesi, secenek: ListeSuzgeci): { where: SQL | undefined; yakinlik: SQL | null } {
   const t = s.perakendeUrunler;
   const durum = secenek.durum ?? "acik";
-  if (!Object.hasOwn(DURUM_KOSULU, durum)) throw new UserError("Bilinmeyen durum süzgeci");
+  if (!Object.hasOwn(DURUM_KOSULU, durum)) throw new UserError(magazaHata.tr.katalog.suzgecYok);
   const kosullar: (SQL | undefined)[] = [eq(t.branchId, sube.id), DURUM_KOSULU[durum]];
   const arama = aramaKosulu(sube, secenek.arama);
   if (arama) kosullar.push(arama.kosul);
@@ -468,9 +469,9 @@ function revDegisti(rev: number, beklenen: number | null | undefined): boolean {
 
 /** Barkodun ve stok kodunun tekillik cümleleri (denk biçimle çakışmada öbür ürünün saklanan barkodu da yazılır) */
 /** Barkod çakışmasının cümlesinin başı (mağaza içi kod veren iş çakışmayı bununla tanır) */
-export const BARKOD_CAKISTI = "Bu barkod bu şubede başka bir üründe";
-const barkodCakisti = (ad: string, denk?: string) => `${BARKOD_CAKISTI}: ${denk ? `${ad} (${denk})` : ad}`;
-const skuCakisti = (ad: string) => `Bu stok kodu (SKU) bu şubede başka bir üründe: ${ad}`;
+export const BARKOD_CAKISTI = magazaHata.tr.katalog.barkodVar;
+const barkodCakisti = (ad: string, denk?: string) => magazaHata.tr.katalog.barkodVarUrun(denk ? `${ad} (${denk})` : ad);
+const skuCakisti = (ad: string) => magazaHata.tr.katalog.skuVarUrun(ad);
 
 /**
  * Şubede aynı barkodu ya da stok kodunu taşıyan başka ürün varsa cümlesi (arşivlenmiş dahil). Barkodun denk biçimi de
@@ -519,7 +520,7 @@ async function yarisHatasi(db: DB, e: unknown, subeId: string, u: { barkod: stri
   if (dizin === null) throw e;
   const cumle = await tekillikHatasi(db, subeId, u, haric);
   if (cumle) throw new UserError(cumle);
-  throw new UserError(dizin.includes("sku") ? "Bu stok kodu (SKU) bu şubede başka bir üründe" : "Bu barkod bu şubede başka bir üründe");
+  throw new UserError(dizin.includes("sku") ? magazaHata.tr.katalog.skuVar : magazaHata.tr.katalog.barkodVar);
 }
 
 /** Para tutarının işlem geçmişindeki hali (şubenin para biriminde; alt birim → ana birim) */
@@ -565,7 +566,7 @@ async function kuralHatasi(db: Exec, u: UrunKuralGirdisi, sube: KatalogSubesi): 
 export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: UrunOlusturmaGirdisi, db: DB = getDb()): Promise<YazimSonucu> {
   const sube = await kapi(db, kisi, subeId, true);
   const d = girdiOku(urunOlusturmaSemasi.safeParse(girdi));
-  if (d.alisMaliyeti != null && !maliyetGorur(kisi.role)) throw new UserError("Alış maliyetini yalnız yönetici yazar");
+  if (d.alisMaliyeti != null && !maliyetGorur(kisi.role)) throw new UserError(magazaHata.tr.katalog.maliyetYetki);
   // KRA alanları yalnız Kenya'da (sahibin kararı, 15 Aralık 2026): Türkiye'de yeni ürüne null olmayan KRA değeri yazılmaz
   const kra = kraAlanHatasi(d, sube.country);
   if (kra) throw new UserError(kra);
@@ -690,7 +691,7 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
   const sube = await kapi(db, kisi, subeId, true);
   const d = girdiOku(urunDuzenlemeSemasi.safeParse(yama));
   const maliyet = maliyetGorur(kisi.role);
-  if (d.alisMaliyeti !== undefined && !maliyet) throw new UserError("Alış maliyetini yalnız yönetici yazar");
+  if (d.alisMaliyeti !== undefined && !maliyet) throw new UserError(magazaHata.tr.katalog.maliyetYetki);
   if (!kimlikGecerli(id)) throw new UserError(URUN_YOK);
   let tekil = { barkod: null as string | null, sku: null as string | null };
   try {
@@ -705,7 +706,7 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
       if (!eski) throw new UserError(URUN_YOK);
       if (revDegisti(eski.rev, secenek.beklenenRev)) throw new UserError(URUN_DEGISTI);
       if (d.azEsigi !== undefined && secenek.beklenenAzEsigi !== undefined && eski.azEsigi !== secenek.beklenenAzEsigi) throw new UserError(URUN_DEGISTI);
-      if (eski.arsivlendiAt) throw new UserError("Ürün arşivde: önce arşivden geri alın");
+      if (eski.arsivlendiAt) throw new UserError(magazaHata.tr.katalog.arsivde);
       const degisen: Partial<Satir> = {};
       for (const [k, v] of Object.entries(d) as [keyof typeof d, unknown][]) {
         if (v === undefined) continue;
@@ -806,7 +807,7 @@ export async function katalogSatiriVar(branchId: string, db: Exec = getDb()): Pr
 // ---------------------------------------------------------------- Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026)
 
 /** Ülkenin tablosunda olmayan oran seçilirse (eski sekme, elle gönderilen değer) */
-export const KDV_GECERSIZ = "Bu oran mağazanın ülkesinin KDV oranlarından biri değil: listeden seçin";
+export const KDV_GECERSIZ = magazaHata.tr.katalog.kdvGecersiz;
 
 /**
  * Mağazanın kayıtlı varsayılan KDV kodu (şube ayarı `magaza.kdv`; biçimi denetlenmiş ham değer: ülkenin tablosunda olup
@@ -878,7 +879,7 @@ export async function magazaKdvYaz(kisi: KatalogKisisi, subeId: string, kod: unk
       .from(s.branches)
       .where(eq(s.branches.id, sube.id))
       .for("no key update");
-    if (!b) throw new UserError("Şube bulunamadı");
+    if (!b) throw new UserError(magazaHata.tr.ortak.subeYok);
     if (isTuruOf(b.businessType) !== "perakende") throw new UserError(KATALOG_PERAKENDE_DEGIL);
     if (!b.active) throw new UserError(KATALOG_SUBE_KAPALI);
     if (yeni !== null && !kdvKoduGecerli(yeni, b.country)) throw new UserError(KDV_GECERSIZ);
@@ -1004,7 +1005,7 @@ export async function katalogAgaci(kisi: KatalogKisisi, subeId: string, durum: K
 export async function katalogAgaclari(kisi: KatalogKisisi, subeId: string, secenek: ListeSuzgeci = {}, db: DB = getDb()): Promise<{ tam: KategoriAgaci; agac: KategoriAgaci }> {
   const sube = await kapi(db, kisi, subeId, false);
   const durum = secenek.durum ?? "acik";
-  if (!Object.hasOwn(DURUM_KOSULU, durum)) throw new UserError("Bilinmeyen durum süzgeci");
+  if (!Object.hasOwn(DURUM_KOSULU, durum)) throw new UserError(magazaHata.tr.katalog.suzgecYok);
   const t = s.perakendeUrunler;
   const arama = aramaKosulu(sube, secenek.arama);
   const rows = await db
@@ -1091,7 +1092,7 @@ const bosAtlanan = (): Record<AtlamaNedeni, number> => Object.fromEntries(ATLAMA
 /** Toplu işlemin şeması ve şubeye bağlı ön denetimi; vergi kodunun cümlesi mağazanın varsayılanını söyler (kuralHatasi gibi) */
 async function topluIslemOku(db: Exec, islem: unknown, sube: KatalogSubesi): Promise<TopluIslem> {
   const p = topluIslemSemasi.safeParse(islem);
-  if (!p.success) throw new UserError(p.error.issues[0]?.message ?? "Toplu işlem geçersiz");
+  if (!p.success) throw new UserError(semaHatasi(p.error));
   if (topluIslemHatasi(p.data, sube)) throw new UserError(topluIslemHatasi(p.data, { ...sube, vergiVarsayilani: await kdvVarsayilaniOku(db, sube.id) })!);
   return p.data;
 }
@@ -1105,12 +1106,12 @@ export async function secimSatirlari(db: Exec, sube: AramaSubesi, secim: TopluSe
   const t = s.perakendeUrunler;
   if (secim && typeof secim === "object" && "ids" in secim) {
     const ids = Array.isArray(secim.ids) ? [...new Set(secim.ids.filter(kimlikGecerli))] : [];
-    if (!ids.length) throw new UserError("Toplu işlem için ürün seçin");
+    if (!ids.length) throw new UserError(magazaHata.tr.katalog.toplu.sec);
     if (ids.length > TOPLU_EN_COK) throw new UserError(TOPLU_COK);
     const rows = await db.select().from(t).where(and(eq(t.branchId, sube.id), inArray(t.id, ids))).orderBy(...adSirasi());
     return rows.map((satir) => ({ satir, sozcukIci: false }));
   }
-  if (!secim || typeof secim !== "object" || !("suzgec" in secim) || !secim.suzgec || typeof secim.suzgec !== "object") throw new UserError("Toplu işlem için ürün seçin");
+  if (!secim || typeof secim !== "object" || !("suzgec" in secim) || !secim.suzgec || typeof secim.suzgec !== "object") throw new UserError(magazaHata.tr.katalog.toplu.sec);
   const { where, yakinlik } = listeSorgusu(sube, { arama: typeof secim.suzgec.arama === "string" ? secim.suzgec.arama : undefined, kategori: secim.suzgec.kategori, durum: secim.suzgec.durum });
   const sozcukIci = yakinlik ? sql<boolean>`(${yakinlik} = ${SOZCUK_ICI})` : sql<boolean>`false`;
   const rows = await db
@@ -1179,7 +1180,7 @@ export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: un
       if (Array.isArray(x) && x.length === (esikMi ? 3 : 2) && kimlikGecerli(x[0]) && Number.isInteger(x[1])) beklenen.set(x[0], { rev: x[1], azEsigi: x[2] });
     }
   }
-  if (!beklenen.size) throw new UserError("Uygulanacak ürün yok: önce önizleyin");
+  if (!beklenen.size) throw new UserError(magazaHata.tr.katalog.toplu.yok);
   if (beklenen.size > TOPLU_EN_COK) throw new UserError(TOPLU_COK);
   const t = s.perakendeUrunler;
   return db.transaction(async (tx) => {

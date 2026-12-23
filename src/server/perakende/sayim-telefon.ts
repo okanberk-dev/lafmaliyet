@@ -6,6 +6,8 @@ import { eq } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
 import { tumuMu } from "@/lib/branches";
+import { cozHata } from "@/lib/dil/hata";
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import {
   olayDenetle,
   SAYIM_GOVDE_EN_COK,
@@ -25,6 +27,7 @@ import { isTuruOf } from "@/lib/sube-tipi";
 import { KAPSAM_METINLERI } from "@/lib/yonetici-kapsami";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
 import { sameOrigin } from "@/server/same-origin";
 import { UserError } from "@/server/user-error";
@@ -63,20 +66,21 @@ import {
 export const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 const HATA_METNI: Record<SayimIstekHatasi, string> = {
-  oturum_yok: "Oturum kapandı: yeniden giriş yapın, okutmalar telefonda bekliyor",
-  yetki_yok: "Sayımı yalnız yönetici, müdür ve personel yapar",
-  gecersiz: "İstek okunamadı",
-  cok_buyuk: "Gönderim çok büyük",
-  sube_yok: "Önce mağazayı seçin",
+  oturum_yok: magazaHata.tr.telefon.oturumYok,
+  yetki_yok: magazaHata.tr.telefon.yetkiYok,
+  gecersiz: magazaHata.tr.telefon.gecersiz,
+  cok_buyuk: magazaHata.tr.telefon.buyuk,
+  sube_yok: magazaHata.tr.telefon.subeYok,
   perakende_degil: STOK_PERAKENDE_DEGIL,
   stok_kapali: STOK_KAPALI,
   sube_kapali: STOK_SUBE_KAPALI,
   belge_yok: BELGE_YOK,
-  baska_kullanici: "Bu okutmalar başka bir hesabın: o hesapla girip gönderin",
+  baska_kullanici: magazaHata.tr.telefon.baskaKullanici,
 };
 
-export function hataYaniti(hata: SayimIstekHatasi, metin?: string): Response {
-  const govde: SayimHataYaniti = { hata, metin: metin ?? HATA_METNI[hata] };
+/** Telefonun ekranı kodu kendi dilinde yazar (sayim-metin.ts › redMetni); `metin` kodu tanımayan eski sekme içindir, isteğin dilinde */
+async function hataYaniti(hata: SayimIstekHatasi, metin: string): Promise<Response> {
+  const govde: SayimHataYaniti = { hata, metin: cozHata(metin, await istekDili()) };
   return Response.json(govde, { status: SAYIM_ISTEK_HATALARI[hata], headers: NO_STORE });
 }
 
@@ -135,13 +139,13 @@ async function kapiyla(fn: () => Promise<Response>): Promise<Response> {
   try {
     return await fn();
   } catch (e) {
-    if (e instanceof KapiHatasi) return hataYaniti(e.kod, e.message);
+    if (e instanceof KapiHatasi) return await hataYaniti(e.kod, e.message);
     if (e instanceof UserError) {
       const k = koduOf(e);
-      return hataYaniti(k.kod, k.message);
+      return await hataYaniti(k.kod, k.message);
     }
     console.error("[mağaza sayım] yazılamadı:", e instanceof Error ? e.name : "hata");
-    return Response.json({ hata: "sunucu", metin: "Sunucu hatası: okutmalar telefonda bekliyor, yeniden denenecek" }, { status: 500, headers: NO_STORE });
+    return Response.json({ hata: "sunucu", metin: cozHata(magazaHata.tr.telefon.sunucu, await istekDili()) }, { status: 500, headers: NO_STORE });
   }
 }
 
@@ -152,7 +156,7 @@ const RED_KODLARI = new Map(Object.entries(OKUTMA_RED_NEDENLERI).map(([k, v]) =>
 /** Okutma ve düzeltme gönderimi (POST /api/magaza/sayim/olaylar) */
 export async function olaylariAl(request: Request): Promise<Response> {
   return kapiyla(async () => {
-    if (!sameOrigin(request)) throw new KapiHatasi("yetki_yok", "İstek panelin sayfasından gelmedi");
+    if (!sameOrigin(request)) throw new KapiHatasi("yetki_yok", magazaHata.tr.telefon.koken);
     if (Number(request.headers.get("content-length") ?? 0) > SAYIM_GOVDE_EN_COK) throw new KapiHatasi("cok_buyuk");
     const metin = await request.text();
     if (metin.length > SAYIM_GOVDE_EN_COK) throw new KapiHatasi("cok_buyuk");
@@ -163,7 +167,7 @@ export async function olaylariAl(request: Request): Promise<Response> {
       throw new KapiHatasi("gecersiz");
     }
     const olaySayisi = Array.isArray((ham as { olaylar?: unknown })?.olaylar) ? (ham as { olaylar: unknown[] }).olaylar.length : 0;
-    if (olaySayisi > 200) throw new KapiHatasi("cok_buyuk", "Bir gönderimde en çok 200 okutma");
+    if (olaySayisi > 200) throw new KapiHatasi("cok_buyuk", magazaHata.tr.belge.okutma.cok(200));
     const p = sayimZarfiSemasi.safeParse(ham);
     if (!p.success || (!p.data.olaylar && !p.data.duzeltme) || Number.isNaN(new Date(p.data.gonderim).getTime())) throw new KapiHatasi("gecersiz");
     const z = p.data;
@@ -235,10 +239,11 @@ export async function olaylariAl(request: Request): Promise<Response> {
       }
     }
 
+    const dil = await istekDili();
     const [toplam, belge] = await Promise.all([gonderiminToplamlari(z.belge, { urunIds: [...urunIds], barkodlar: [...barkodlar] }), sayimBasligi(kisi, z.belge, subeId, undefined, BELGE_TURLERI)]);
     const govde: SayimOlayYaniti = {
       v: SAYIM_SOZLESME_SURUMU,
-      sonuclar,
+      sonuclar: sonuclar.map((x) => (x.metin ? { ...x, metin: cozHata(x.metin, dil) } : x)),
       ozet: toplam.ozet,
       urunler: toplam.urunler,
       bilinmeyenler: toplam.bilinmeyenler,

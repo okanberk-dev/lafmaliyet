@@ -15,6 +15,7 @@ import { saatDilimiOf, sayfaOf } from "@/lib/perakende/urun-ekrani";
 import { can } from "@/lib/roles";
 import { ulkeOf } from "@/lib/sube-tipi";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { stokOzetiSayfaBasligi } from "@/server/magaza-basligi";
 import { stokOzetiEkrani } from "@/server/perakende/stok-ozeti";
 import { UserError } from "@/server/user-error";
@@ -23,7 +24,7 @@ import { magazaKapisi, stokKisisiOf } from "../sayim/kapi";
 
 /** Sekme başlığı şubenin dilinde ("Stock summary" / "Stok özeti") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await stokOzetiSayfaBasligi(await selectedBranchRow().catch(() => null)) };
+  return hazirBaslik(await stokOzetiSayfaBasligi(await selectedBranchRow().catch(() => null)));
 }
 
 /**
@@ -52,7 +53,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
     const metin = k.neden === "tumu" ? m.tumuSecili : k.neden === "kafe" ? m.kafeSubesi : k.neden === "subesiz" ? m.subesiz : m.stokKapali;
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} dil={k.dil} />
         <EmptyState icon={<Boxes size={22} aria-hidden="true" />} title={m.baslik} description={metin} />
       </>
     );
@@ -72,7 +73,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   if (!veri)
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} dil={k.dil} />
         <EmptyState icon={<Boxes size={22} aria-hidden="true" />} title={m.baslik} description={hata ?? m.acilamadi} />
       </>
     );
@@ -84,6 +85,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
           title={m.baslik}
           path={MAGAZA_STOK_YOLU}
           role={k.me.role}
+          dil={k.dil}
           description={m.aciklama(k.sube.name)}
           actions={veri.ozet && veri.toplam > 0 ? <StokOzetiIndir key={`${suzgec}|${q}|${deneme}|${veri.yer}`} subeId={k.sube.id} dil={k.dil} suzgec={suzgec} q={q} deneme={deneme} yer={yerSorgusu(veri.yer)} /> : undefined}
         />

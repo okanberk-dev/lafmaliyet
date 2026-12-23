@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import type { YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
@@ -48,11 +49,11 @@ import { stokOzeti } from "./stok-kasa";
  */
 
 /** Kapının metinleri (kullanıcıya gider) */
-export const STOK_OZETI_YETKI_YOK = "Stok özetini yalnız yönetici ve müdür açabilir";
-export const STOK_OZETI_STOK_KAPALI = "Bu mağazada stok kapalı: şube ayarlarında Stok özelliğini açın";
+export const STOK_OZETI_YETKI_YOK = magazaHata.tr.ozet.yetkiYok;
+export const STOK_OZETI_STOK_KAPALI = magazaHata.tr.ortak.stokKapali;
 /** İndirmenin retleri (eylem bunları ekranın diline çevirir: src/server/actions/magaza-stok-ozeti.ts) */
-export const STOK_DOSYA_COK_BUYUK = `Liste ${STOK_DOSYA_EN_COK.toLocaleString("tr-TR")} satırdan uzun: indirmek için süzgeçle ya da aramayla daraltın`;
-export const STOK_DOSYA_OZET_YOK = "Kasa henüz stok özeti göndermedi: indirilecek liste yok";
+export const STOK_DOSYA_COK_BUYUK = magazaHata.tr.ozet.dosyaCok(STOK_DOSYA_EN_COK);
+export const STOK_DOSYA_OZET_YOK = magazaHata.tr.ozet.dosyaYok;
 
 export interface StokOzetiSecenekleri {
   suzgec?: StokSuzgeci;

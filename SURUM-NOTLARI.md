@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.143.0 (23 Aralık 2026)
+
+- İngilizce seçen kişide mağaza ekranlarının tamamı İngilizce: ürünler, sayım, mal kabul, stok çıkışı, depolar, stok özeti, satışlar, kaçak raporu, barkod okutma, baskılar, indirilen listelerin başlıkları ve bütün uyarılar. Türkçe seçen kişi aynı ekranları tamamen Türkçe görür; seçmeyende mağazanın dili geçer.
+- Mağazaya ya da yurt dışı şubesine bağlı hesaplar panelde artık kafenin adını görmüyor: menünün başında kendi şubelerinin adı ve "Asil yönetim paneli" yazıyor. Davet ve parola sayfaları, kurtarma kodlarının dosyası ve vardiya planının PDF'i de öyle. Yöneticide ve kafelerde değişiklik yok.
+- Mağazada toplu fiyat değişikliğinde sınırın dışında bir yüzde yazınca uyarı artık sınırı söylüyor: fiyat en çok %90 düşürülür, en çok %500 artırılır; indirim %0 ile %100 arasındadır.
+- Mağazada ürünü kaydedince "Kaydedildi" yazısı artık ekranda kalıyor; bir alanı değiştirince kalkıyor.
+- Mağazanın Satışlar'ındaki ay bilgisi formu da ekranın dilinde: İngilizcesinde tutarlar "412,350" diye görünür ve kutuya öyle yazılır.
+
 ## 0.142.0 (23 Aralık 2026)
 
 - Dilini English seçen kişi Bugün, Genel bakış, Onaylar, Zayi & ikram ve Siparişler'i artık İngilizce görüyor: başlıklar, uyarılar, düğmeler, onay ve hata iletileri. Dil seçmeyen kimsede hiçbir şey değişmez.

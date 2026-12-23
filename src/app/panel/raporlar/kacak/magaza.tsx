@@ -1,19 +1,23 @@
 import { PackageSearch, TrendingDown, TrendingUp } from "lucide-react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
-import { locativeTR, monthLabel, num, pct, type ParaBicimi } from "@/lib/format";
+import { ortakBicim, type OrtakBicim } from "@/lib/dil/ortak-bicim";
+import type { ParaBicimi } from "@/lib/format";
 import type { MagazaKacakRaporu, MagazaKacakSatiri } from "@/lib/perakende/kacak";
+import { kacakMetin } from "@/lib/perakende/kacak-metin";
 import { ALT_BIRIM, skuGosterimi } from "@/lib/perakende/katalog";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import type { SubeTipi } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
 import { monthParam } from "@/server/data/dataset";
+import { magazaDili } from "@/server/dil";
 import { seciliPara } from "@/server/para";
 import { magazaKacakOku, type MagazaKacakVerisi } from "@/server/perakende/kacak";
 
@@ -29,48 +33,58 @@ import { ReportHeader } from "../header";
  */
 
 const PATH = "/panel/raporlar/kacak";
-const TITLE = "Kaçak raporu";
-const DESCRIPTION = "Mağazanın sayımıyla kasanın beklenen stoğu arasındaki fark, şubenin para biriminde.";
-const MORE =
-  "Beklenen stok kasanın kaydıdır: önceki sayım + mal kabul − satış − stok çıkışı. Sayılan bundan azsa fark kaçaktır, fazlaysa çoğu kez okutulmamış bir mal kabuldür. Değer ürünün bugünkü alış maliyetiyle; açılış sayımı ve deneme kipindeki sayım rapora girmez.";
+type Metin = typeof kacakMetin.tr;
+
+/** Raporun yazımı: metinler, sayılar ve tutarlar mağaza ekranlarının dilinde, para birimi şubenin */
+interface Yazim {
+  m: Metin;
+  b: OrtakBicim;
+  para: ParaBicimi;
+}
 
 export async function MagazaKacak({ ay, tip }: { ay: string | string[] | undefined; tip: SubeTipi }) {
-  const [scope, para] = await Promise.all([currentBranchScope(), seciliPara()]);
-  const veri = await magazaKacakOku(scope, monthParam(ay));
+  const [scope, secili, sube] = await Promise.all([currentBranchScope(), seciliPara(), selectedBranchRow()]);
+  const [veri, dil] = await Promise.all([magazaKacakOku(scope, monthParam(ay)), magazaDili(sube)]);
+  const m = kacakMetin(dil);
+  const b = ortakBicim(dil);
+  const para = dil === "en" ? b.paraBicimi(secili.birim) : secili;
+  const y: Yazim = { m, b, para };
+  const r = veri.durum === "ok" ? veri.rapor : null;
   const picker = veri.aylar.length ? <MonthPicker months={veri.aylar} value={veri.ay} /> : null;
-  const header = <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={picker} role="admin" tip={tip} para={para.birim} />;
-  if (veri.durum !== "ok" || !veri.rapor) {
-    return (
-      <>
-        {header}
-        <MagazaKacakBos veri={veri} />
-      </>
-    );
-  }
-  const r = veri.rapor;
+  return (
+    <DilKoku dil={dil}>
+      <div lang={dil}>
+        <ReportHeader path={PATH} title={m.baslik} description={m.aciklama} more={m.nasil} actions={picker} role="admin" tip={tip} para={para.birim} dil={dil} />
+        {r ? <MagazaRaporu rapor={r} subeAdi={veri.subeAdi} y={y} /> : <MagazaKacakBos veri={veri} y={y} />}
+      </div>
+    </DilKoku>
+  );
+}
+
+function MagazaRaporu({ rapor: r, subeAdi, y }: { rapor: MagazaKacakRaporu; subeAdi: string; y: Yazim }) {
+  const { m, b, para } = y;
   return (
     <>
-      {header}
       <p className="-mt-2 mb-4 text-xs text-pretty text-ink-mute" role="note">
-        {veri.subeAdi} · {monthLabel(r.ay)} · {num(r.sayimSayisi)} onaylı sayım ↔ kasanın beklenen stoğu.
+        {m.dayanak(subeAdi, b.monthLabel(r.ay), b.num(r.sayimSayisi))}
       </p>
-      <MagazaUyarilari rapor={r} />
+      <MagazaUyarilari rapor={r} y={y} />
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Stat icon={<TrendingDown />} label="Kaçak (eksik çıkan)" value={tutar(para, -r.kacakToplam)} tone={r.kacakToplam < 0 ? "bad" : "default"} sub={`${num(r.satirlar.filter((l) => (l.deger ?? 0) < 0).length)} ürün`} />
-        <Stat icon={<TrendingUp />} label="Fazla çıkan" value={tutar(para, r.fazlaToplam)} sub="Çoğu kez okutulmamış mal kabul" />
-        <Stat icon={<PackageSearch />} label="Net fark" value={tutar(para, r.net)} tone={r.net < 0 ? "bad" : "default"} sub={`${num(r.satirlar.length)} ürün karşılaştırıldı`} />
+        <Stat icon={<TrendingDown />} label={m.kacak} value={tutar(para, -r.kacakToplam)} tone={r.kacakToplam < 0 ? "bad" : "default"} sub={m.kacakAlt(b.num(r.satirlar.filter((l) => (l.deger ?? 0) < 0).length))} />
+        <Stat icon={<TrendingUp />} label={m.fazla} value={tutar(para, r.fazlaToplam)} sub={m.fazlaAlt} />
+        <Stat icon={<PackageSearch />} label={m.net} value={tutar(para, r.net)} tone={r.net < 0 ? "bad" : "default"} sub={m.netAlt(b.num(r.satirlar.length))} />
       </div>
       {r.satirlar.length ? (
         <div className="space-y-6">
-          <MagazaTablo title="En çok kaçan ürünler" description="Sayımı beklenenden en çok değerle eksik çıkanlar." satirlar={r.kacaklar} bos="Eksik çıkan ürün yok." para={para} />
-          <MagazaTablo title="Fazla çıkanlar" description="Sayımı beklenenden fazla: çoğu kez mal kabulü okutulmamış koli ya da başka yerden getirilen mal." satirlar={r.fazlalar} bos="Fazla çıkan ürün yok." para={para} />
+          <MagazaTablo metin={m.enCok} satirlar={r.kacaklar} y={y} />
+          <MagazaTablo metin={m.fazlalar} satirlar={r.fazlalar} y={y} />
           <details className="rounded-card bg-panel">
-            <summary className="cursor-pointer rounded-card px-5 py-4 text-sm font-semibold text-ink">Bütün ürünler ({num(r.satirlar.length)})</summary>
-            <MagazaSatirlari satirlar={r.satirlar} para={para} />
+            <summary className="cursor-pointer rounded-card px-5 py-4 text-sm font-semibold text-ink">{m.hepsi(b.num(r.satirlar.length))}</summary>
+            <MagazaSatirlari satirlar={r.satirlar} y={y} />
           </details>
         </div>
       ) : (
-        <EmptyState icon={<PackageSearch />} title="Karşılaştırılacak ürün yok" description="Bu ayın sayımlarında kasanın farkını bildirdiği ürün yok." />
+        <EmptyState icon={<PackageSearch />} title={m.satirYok.baslik} description={m.satirYok.aciklama} />
       )}
     </>
   );
@@ -81,68 +95,65 @@ function tutar(para: ParaBicimi, altBirim: number | null): string {
   return para.tl(altBirim === null ? null : altBirim / ALT_BIRIM);
 }
 
-function MagazaKacakBos({ veri }: { veri: MagazaKacakVerisi }) {
+function MagazaKacakBos({ veri, y: { m, b } }: { veri: MagazaKacakVerisi; y: Yazim }) {
   if (veri.durum === "stok-kapali") {
-    return <EmptyState icon={<PackageSearch />} title="Bu mağazada stok kapalı" description="Kaçak, mağazanın sayımlarından çıkar: şube ayarlarında Stok özelliği açılınca sayım yapılır ve rapor gelir." />;
+    return <EmptyState icon={<PackageSearch />} title={m.stokKapali.baslik} description={m.stokKapali.aciklama} />;
   }
   return (
     <EmptyState
       icon={<PackageSearch />}
-      title={`${locativeTR(veri.subeAdi)} ${monthLabel(veri.ay)} sayımı yok`}
-      description="Kaçak, onaylanan sayımın kasanın beklenen stoğuyla farkından çıkar. Açılış sayımı ve deneme kipindeki sayım rapora girmez."
+      title={m.sayimYok.baslik(veri.subeAdi, b.monthLabel(veri.ay))}
+      description={m.sayimYok.aciklama}
       action={
         <ButtonLink href={MAGAZA_SAYIM_YOLU} variant="secondary">
-          Sayım
+          {m.sayimYok.sayim}
         </ButtonLink>
       }
     />
   );
 }
 
-function MagazaUyarilari({ rapor: r }: { rapor: MagazaKacakRaporu }) {
+function MagazaUyarilari({ rapor: r, y: { m, b } }: { rapor: MagazaKacakRaporu; y: Yazim }) {
+  const g = m.girmeyen;
   const notlar: string[] = [];
-  if (r.sayilmayan) notlar.push(`Sayımın kapsamında olup sayılmayan ${num(r.sayilmayan)} ürün rapora girmedi.`);
-  if (r.kasadaYok) notlar.push(`Kasada karşılığı olmayan ${num(r.kasadaYok)} ürün rapora girmedi.`);
-  if (r.reddedilen) notlar.push(`Onayda reddedilen ${num(r.reddedilen)} satır rapora girmedi.`);
-  if (r.farkBilinmiyor) notlar.push(`Kasanın farkını bildirmediği ${num(r.farkBilinmiyor)} satır rapora girmedi.`);
-  if (r.maliyetsiz.length) {
-    notlar.push(`Alış maliyeti girilmemiş ${num(r.maliyetsiz.length)} ürünün farkı değere çevrilmedi: ${r.maliyetsiz.slice(0, 5).join(", ")}${r.maliyetsiz.length > 5 ? " …" : ""}.`);
-  }
+  if (r.sayilmayan) notlar.push(g.sayilmayan(b.num(r.sayilmayan)));
+  if (r.kasadaYok) notlar.push(g.kasadaYok(b.num(r.kasadaYok)));
+  if (r.reddedilen) notlar.push(g.reddedilen(b.num(r.reddedilen)));
+  if (r.farkBilinmiyor) notlar.push(g.farkBilinmiyor(b.num(r.farkBilinmiyor)));
+  if (r.maliyetsiz.length) notlar.push(g.maliyetsiz(b.num(r.maliyetsiz.length), `${r.maliyetsiz.slice(0, 5).join(", ")}${r.maliyetsiz.length > 5 ? " …" : ""}`));
   if (r.bagsizSatis.satir) {
-    notlar.push(
-      `Ayın ${num(r.bagsizSatis.satir)} satış satırı kataloğa bağlı değil (${r.bagsizSatis.adlar.join(", ")}${r.bagsizAdSayisi > r.bagsizSatis.adlar.length ? " …" : ""}): ürünlerin satış sütununa girmedi. Beklenen stok kasanın kaydından, fark bundan etkilenmez.`,
-    );
+    notlar.push(g.bagsiz(b.num(r.bagsizSatis.satir), `${r.bagsizSatis.adlar.join(", ")}${r.bagsizAdSayisi > r.bagsizSatis.adlar.length ? " …" : ""}`));
   }
   if (!notlar.length) return null;
   return (
-    <Notice tone="neutral" size="sm" className="mb-4" title="Rapora girmeyenler">
+    <Notice tone="neutral" size="sm" className="mb-4" title={g.baslik}>
       {notlar.join(" ")}
     </Notice>
   );
 }
 
-function MagazaTablo({ title, description, satirlar, bos, para }: { title: string; description: string; satirlar: MagazaKacakSatiri[]; bos: string; para: ParaBicimi }) {
+function MagazaTablo({ metin, satirlar, y }: { metin: Metin["enCok"]; satirlar: MagazaKacakSatiri[]; y: Yazim }) {
   return (
     <Card>
-      <CardHeader title={title} description={description} />
-      {satirlar.length ? <MagazaSatirlari satirlar={satirlar} para={para} /> : <p className="px-5 pb-5 text-sm text-ink-mute">{bos}</p>}
+      <CardHeader title={metin.baslik} description={metin.aciklama} />
+      {satirlar.length ? <MagazaSatirlari satirlar={satirlar} y={y} /> : <p className="px-5 pb-5 text-sm text-ink-mute">{metin.bos}</p>}
     </Card>
   );
 }
 
-function MagazaSatirlari({ satirlar, para }: { satirlar: MagazaKacakSatiri[]; para: ParaBicimi }) {
+function MagazaSatirlari({ satirlar, y: { m, b, para } }: { satirlar: MagazaKacakSatiri[]; y: Yazim }) {
   return (
     <TableWrap>
       <Table>
         <THead>
           <tr>
-            <TH sticky>Ürün</TH>
-            <TH numeric>Beklenen</TH>
-            <TH numeric>Sayılan</TH>
-            <TH numeric>Fark</TH>
-            <TH numeric>Alış maliyeti</TH>
-            <TH numeric>Değer</TH>
-            <TH numeric>Beklenene oranı</TH>
+            <TH sticky>{m.sutun.urun}</TH>
+            <TH numeric>{m.sutun.beklenen}</TH>
+            <TH numeric>{m.sutun.sayilan}</TH>
+            <TH numeric>{m.sutun.fark}</TH>
+            <TH numeric>{m.sutun.maliyet}</TH>
+            <TH numeric>{m.sutun.deger}</TH>
+            <TH numeric>{m.sutun.oran}</TH>
           </tr>
         </THead>
         <tbody>
@@ -152,24 +163,25 @@ function MagazaSatirlari({ satirlar, para }: { satirlar: MagazaKacakSatiri[]; pa
                 {l.ad}
                 <span className="block text-xs text-ink-mute">
                   {l.sku ? `${skuGosterimi(l.sku)} · ` : ""}
-                  {l.sayim > 1 ? `${num(l.sayim)} sayımda · ` : ""}
-                  {l.sifirlandi ? "sayılmadı, onayda sıfırlandı · " : ""}ay içinde mal kabul {num(l.hareket.malKabul)} · satış {num(l.hareket.satis)} · stok çıkışı {num(l.hareket.cikis)}
+                  {l.sayim > 1 ? `${m.sayimda(b.num(l.sayim))} · ` : ""}
+                  {l.sifirlandi ? `${m.sifirlandi} · ` : ""}
+                  {m.hareket(b.num(l.hareket.malKabul), b.num(l.hareket.satis), b.num(l.hareket.cikis))}
                 </span>
               </TD>
-              <TD numeric>{num(l.beklenen)}</TD>
-              <TD numeric>{num(l.sayilan)}</TD>
+              <TD numeric>{b.num(l.beklenen)}</TD>
+              <TD numeric>{b.num(l.sayilan)}</TD>
               <TD numeric className={cn(l.fark < 0 && "text-bad")}>
                 {l.fark > 0 ? "+" : ""}
-                {num(l.fark)}
+                {b.num(l.fark)}
               </TD>
               <TD numeric className="text-ink-mute">
-                {l.maliyet === null ? "maliyet yok" : para.tl2(l.maliyet / ALT_BIRIM)}
+                {l.maliyet === null ? m.maliyetYok : para.tl2(l.maliyet / ALT_BIRIM)}
               </TD>
               <TD numeric className={cn("font-semibold", (l.deger ?? 0) < 0 && "text-bad")}>
                 {l.deger === null ? "—" : tutar(para, l.deger)}
               </TD>
               <TD numeric className="text-ink-mute">
-                {l.oran === null ? "—" : pct(l.oran, 0)}
+                {l.oran === null ? "—" : b.pct(l.oran, 0)}
               </TD>
             </TR>
           ))}

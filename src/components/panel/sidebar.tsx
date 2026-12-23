@@ -14,6 +14,7 @@ import { actionFailure } from "@/components/ui/action-error";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ALERTS_REFRESH_EVENT } from "@/lib/live-poll";
+import { markaMetin } from "@/lib/marka-metin";
 import { menuOzellikleri } from "@/lib/perakende/magaza-yetkileri";
 import { homeFor } from "@/lib/roles";
 import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
@@ -75,6 +76,7 @@ export function Sidebar({
   index = [],
   branch,
   assistant = false,
+  marka = null,
 }: {
   user: User;
   /** Şubelerle sınırlı yöneticinin şubeleri: menü, palet ve alt menü yalnız ona açık ekranlar (`canOpenFor`); kapsamsızda null */
@@ -82,9 +84,16 @@ export function Sidebar({
   index?: SearchEntry[];
   branch?: BranchPick;
   assistant?: boolean;
+  /**
+   * Mağazaya ya da yurt dışı şubesine bağlı hesap (src/lib/eposta-marka.ts › hesapMarkasiOf): başlıkta kafenin adı yerine
+   * şubenin adı ve panelin kendi adı. `ad` null: hesabın birden çok şubesi var, yalnız panelin adı. Öbür hesaplarda null
+   */
+  marka?: { ad: string | null } | null;
 }) {
   const dil = useDil();
   const metin = kabukMetin(dil);
+  const markali = marka ? markaMetin(dil) : null;
+  const anaSayfa = markali ? markali.anaSayfa(marka?.ad ?? markali.panelAdi) : metin.anaSayfa;
   const pathname = usePathname();
   const reduce = useReducedMotion();
   // Çekmece hangi sayfada açıldıysa yalnızca orada açık kalır; sayfa değişince kendiliğinden kapanır ve kapalı kalır:
@@ -100,6 +109,16 @@ export function Sidebar({
   const drawerRef = useRef<HTMLDivElement>(null);
   // Çekmeceyi açan düğme (alt menüdeki "Tümü" ya da personelin üst çubuktaki düğmesi): kapanınca odak ona döner
   const openerRef = useRef<HTMLElement | null>(null);
+
+  // Kök hata sayfası (global-error.tsx) kabuğun yerine çizilir ve hesabı bilmez: markayı <html>'den okur
+  const markaVar = marka !== null;
+  useEffect(() => {
+    if (!markaVar) return;
+    document.documentElement.dataset.marka = "asil";
+    return () => {
+      delete document.documentElement.dataset.marka;
+    };
+  }, [markaVar]);
 
   // yönetici-kapsamı: sube menü kapsamAgaci ve canOpenFor ile süzülür
   const isAdmin = user.role === "admin";
@@ -191,7 +210,7 @@ export function Sidebar({
   const kisi: KapsamKisisi | null = kapsam ? { role: user.role, ...kapsam } : null;
   const tree = kapsamAgaci(navTreeFor(user.role, features, tip), kisi);
   const agac = paraAgaci(tree, para, tip);
-  const title = navAdi(mobileTitleFor(pathname), dil);
+  const title = navAdi(mobileTitleFor(pathname, markali?.panelAdi), dil);
   // Telefonun üst çubuğunda görülen şube (tek şube açıkken yok)
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
   const barAdi = barBranch === null || barBranch === kabukMetin.tr.sube.tumu ? metin.sube.tumu : barBranch;
@@ -230,11 +249,11 @@ export function Sidebar({
       )}
     >
       <header className="flex shrink-0 items-center gap-2.5 px-1">
-        <Link href={home} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50" aria-label={metin.anaSayfa}>
+        <Link href={home} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50" aria-label={anaSayfa}>
           <AsilPosTile />
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-base font-semibold tracking-tight text-foreground">L&apos;Affogato</span>
-            <span className="block truncate text-[11px] text-chart-muted">{metin.yonetimPaneli}</span>
+            <span className="block truncate text-base font-semibold tracking-tight text-foreground">{markali ? (marka?.ad ?? markali.panelAdi) : <>L&apos;Affogato</>}</span>
+            {markali && !marka?.ad ? null : <span className="block truncate text-[11px] text-chart-muted">{markali ? markali.panelAdi : metin.yonetimPaneli}</span>}
           </span>
         </Link>
         {drawer ? (
@@ -267,7 +286,7 @@ export function Sidebar({
       {/* Profil menüsü: yöneticide masaüstünde sağ üstte (top-actions.tsx), çekmecede burada */}
       {!isAdmin || drawer ? (
         <footer className="relative z-20 shrink-0 border-t border-border pt-4">
-          <PanelProfileMenu user={user} placement="top" align="start" className="w-full max-w-none" />
+          <PanelProfileMenu user={user} placement="top" align="start" className="w-full max-w-none" kafesiz={marka !== null} />
         </footer>
       ) : null}
     </aside>
@@ -318,7 +337,7 @@ export function Sidebar({
         <Link
           href={home}
           className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-          aria-label={metin.anaSayfa}
+          aria-label={anaSayfa}
         >
           <AsilPosTile className="size-8 rounded-[7px]" />
         </Link>

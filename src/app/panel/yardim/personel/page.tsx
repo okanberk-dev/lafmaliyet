@@ -17,6 +17,7 @@ import { listBranches } from "@/server/branches";
 import { istekDili, magazaDili } from "@/server/dil";
 import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 
+import { IngilizceBaslik, ORTAK_BASLIK, yardimSekmeBasligi } from "../baslik";
 import { buildFaq } from "../faq-build";
 import { HelpFaq, HelpFaqFallback } from "../faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, type KasaHelp } from "../kasa-metni";
@@ -26,7 +27,7 @@ import { staffHelpFor, staffPathText } from "./content";
 import { magazaKasaSorulari, magazaMudurIsleri } from "./magaza-kasa";
 import { ManagerHelpList } from "./mudur";
 
-export const metadata: Metadata = { title: "Yardım" };
+export const generateMetadata = (): Promise<Metadata> => yardimSekmeBasligi();
 
 /**
  * Okuyanın kasası (src/app/panel/yardim/kasa-metni.tsx): şubesine kilitli kişide kendi şubesinin kasası (Marina'nın
@@ -63,7 +64,7 @@ function ekranAcik(tip: SubeTipi | null | undefined, para: string | null | undef
 export default function StaffHelpPage() {
   return (
     <>
-      <PageHeader path="/panel/yardim/personel" role="staff" title="Yardım" description="Ekranlarınızda ne yapılır, adım adım" />
+      <PageHeader className={ORTAK_BASLIK} path="/panel/yardim/personel" role="staff" title="Yardım" description="Ekranlarınızda ne yapılır, adım adım" />
       <Suspense fallback={<PageSkeleton rows={6} />}>
         <StaffHelpContent />
       </Suspense>
@@ -81,7 +82,13 @@ async function StaffHelpContent() {
   // yönetici-kapsamı: muaf kapsamı currentBranchScope verir; yalnız mağazanın Yardım'ı mı seçilir, veri okunmaz
   const kapsam = secili ?? (me.role === "admin" ? await currentBranchScope() : null);
   const magaza = yardimMagazasi(kapsam, kapsam && branches ? kisininKapsamTipi(kapsam, branches) : null, branches);
-  if (magaza) return <StaffShopHelp me={me} sube={magaza} sinirli={sinirli} />;
+  if (magaza)
+    return (
+      <>
+        <IngilizceBaslik kime="personel" magaza={magaza} />
+        <StaffShopHelp me={me} sube={magaza} sinirli={sinirli} />
+      </>
+    );
   const kasa = kasaOf(branches, own);
   const acik = sinirli && secili && branches ? ekranAcik(kisininKapsamTipi(secili, branches), kisininKapsamParasi(secili, branches)) : ekranAcik(own, own?.currency);
   const { routine, groups } = staffHelpFor(acik);

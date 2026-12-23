@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ekranParadaAcik, paraKapaliNedeni } from "@/lib/ekran-para";
 import { ekranParaMetin } from "@/lib/ekran-para-metin";
+import { hesapMarkasiOf } from "@/lib/eposta-marka";
 import { ekranTipteAcik, tipKapaliMetni, tipliEkran, type SubeDili } from "@/lib/sube-tipi";
 import { requireUser } from "@/server/auth/dal";
 import { branchScope, gorunurKutuk, type BranchScopeState } from "@/server/branch-scope";
@@ -12,6 +13,7 @@ import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import { FeatureOff } from "./feature-off";
+import { kafesizBaslik } from "./page-header";
 
 /** Seçili şubenin kendi dili; kişi dil seçmemişse kartın dili */
 function seciliSubeninDili(view: BranchScopeState): SubeDili {
@@ -61,7 +63,8 @@ export async function tipKapisi(path: string, opts: { admin: boolean }): Promise
  * Sayfanın kapısı, sarmalayıcı biçimi (P3): tipKapisi kapalı derse `baslik` (sayfa başlığı; zaten sayfanın üstünde
  * çiziliyorsa verilmez) ve kart, açık derse `children`. Kapalıyken `children` hiç çizilmez (sunucu bileşenleri ve veri
  * okumaları çalışmaz). Birden çok Suspense bölümü olan sayfada bölümlerin hepsini sarar. Sayfanın Suspense'i içinde
- * durur (seçili şubeyi çerezden okur). Tuzla, Marina ve "Tümü"de `children`ı olduğu gibi verir
+ * durur (seçili şubeyi çerezden okur). Tuzla, Marina ve "Tümü"de `children`ı olduğu gibi verir. Mağazaya ya da
+ * yurt dışı şubesine bağlı hesapta başlığın kafeyi anan açıklaması çizilmez (docs/DIL.md › Panelin adı)
  */
 export async function EkranKapisi({ path, baslik, children }: { path: string; baslik?: ReactNode; children: ReactNode }) {
   // Ekranın kendi kapısı sayfadadır (sınıfıyla); burada yalnız şubenin tipi ve para birimi sorulur
@@ -69,9 +72,10 @@ export async function EkranKapisi({ path, baslik, children }: { path: string; ba
   // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi(path, { admin: user.role === "admin" });
   if (!kapali) return children;
+  const asil = hesapMarkasiOf((await branchScope()).branches, user) === "asil";
   return (
     <>
-      {baslik}
+      {asil ? kafesizBaslik(baslik) : baslik}
       {kapali}
     </>
   );

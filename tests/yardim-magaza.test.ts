@@ -72,6 +72,9 @@ test("iki dil aynı içerik: boş metin yok, işaretler aynı sayıda, yollar ay
   for (const t of [tr, en])
     for (const s of [...Object.values(t.soru).map((x) => x.c), ...Object.values(t.adim).map((x) => x.metin)])
       for (const y of yollar(s)) assert.ok((YARDIM_EKRANLARI as readonly string[]).includes(y), y);
+  // Sayfanın başlığı ve menü kartı kafeyle ortak: Türkçesi bugünkü
+  assert.deepEqual(tr.sayfa, { baslik: "Yardım", aciklama: "Ekranlarınızda ne yapılır, adım adım", yoneticiAciklama: "Ne zaman ne yapılır, sık sorular, formüller ve menüdeki ekranlar.", personelinki: "Personelin Yardım'ı" });
+  assert.deepEqual([tr.ekranlar.sayfalari("Menü"), tr.ekranlar.sekmeleri("Menü"), en.ekranlar.baslik, en.sayfa.baslik], ["Menü sayfaları", "Menü sekmeleri", "Screens", "Help"]);
   assert.equal(magazaYardimMetinleri("sw"), tr, "tanınmayan dil Türkçe");
   assert.equal(magazaYardimMetinleri(null), tr);
 });
@@ -304,8 +307,8 @@ test("her bağlantı ve metindeki her yol okuyana açık ve menüsünde; persone
 
 test("sayfalar: mağazada mağazanın Yardım'ı, kafede bugünkü içerik; mağaza dalı oturum denetiminden sonra", () => {
   const oku = (p: string) => readFileSync(join(KOK, "app/panel/yardim", p), "utf8");
-  assert.match(oku("page.tsx"), /await requireAdmin\("isletme"\);[\s\S]{0,600}if \(magaza\) return <ShopHelpContent sube=\{magaza\} \/>;/);
-  assert.match(oku("personel/page.tsx"), /await requireUser\("sube"\);[\s\S]{0,1200}if \(magaza\) return <StaffShopHelp/);
+  assert.match(oku("page.tsx"), /await requireAdmin\("isletme"\);[\s\S]{0,600}if \(magaza\)\s+return \(\s+<>\s+<IngilizceBaslik kime="yonetici" magaza=\{magaza\} \/>\s+<ShopHelpContent sube=\{magaza\} \/>/);
+  assert.match(oku("personel/page.tsx"), /await requireUser\("sube"\);[\s\S]{0,1200}if \(magaza\)\s+return \(\s+<>\s+<IngilizceBaslik kime="personel" magaza=\{magaza\} \/>\s+<StaffShopHelp/);
   // Şube kütüğü okunamazsa yöneticinin Yardım'ı bugünkü içerikle açılır; ön getirme çiziminin bitişi yutulmaz
   assert.match(oku("page.tsx"), /selectedBranchRow\(\)\.catch\([\s\S]{0,120}onGetirmeBitti\(e\)\) throw e;\s*return null;/);
   // Mağaza dalı yalnız mağazada: kafe metni, yöneticinin sayfası personelinkine girmez

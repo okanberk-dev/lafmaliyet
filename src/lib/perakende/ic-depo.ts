@@ -13,6 +13,7 @@
 
 import { z } from "zod";
 
+import { magazaHata } from "./hata-metin";
 import { denetimKarakteriVar, metinYaz } from "./katalog";
 
 // ---------------------------------------------------------------- Sınırlar
@@ -29,24 +30,24 @@ export const DEPO_KODU = /^[A-Z0-9][A-Z0-9_-]{0,19}$/;
 
 // ---------------------------------------------------------------- Hata cümleleri (nokta ile bitmez, ham kimlik içermez)
 
-export const DEPO_KAPALI = "Bu mağazada iç depolar kapalı: şube ayarlarında İç depolar özelliğini açın";
-export const DEPO_YOK = "Depo bulunamadı";
-export const DEPO_ARSIVDE = "Bu depo arşivde: önce arşivden çıkarın ya da başka bir yer seçin";
-export const DEPO_AD_VAR = "Bu adla bir depo var (arşivdekiler dahil)";
-export const DEPO_KOD_VAR = "Bu kodla bir depo var";
-export const DEPO_AD_AYRILMIS = "\"Mağaza\" satış alanının adıdır: depoya başka bir ad verin";
-export const DEPO_COK = `Bir mağazada en çok ${DEPO_EN_COK} depo açılabilir`;
-export const DEPO_DOLU = "Bu depoda stok var: önce transferle boşaltın ya da sayımla sıfırlayın";
-export const DEPO_ACIK_BELGE = "Bu depoyu kullanan açık belge var: önce belgeyi tamamlayın, iptal edin ya da geri çekin";
-export const TRANSFER_AYNI_YER = "Nereden ve Nereye aynı olamaz";
-export const ACILIS_DEPODA = "Açılış sayımı yalnız Mağaza'da yapılır";
-export const DEPO_YETKI_YOK = "Depoları yalnız yönetici ve müdür düzenler";
+export const DEPO_KAPALI = magazaHata.tr.depo.kapali;
+export const DEPO_YOK = magazaHata.tr.depo.yok;
+export const DEPO_ARSIVDE = magazaHata.tr.depo.arsivde;
+export const DEPO_AD_VAR = magazaHata.tr.depo.adVar;
+export const DEPO_KOD_VAR = magazaHata.tr.depo.kodVar;
+export const DEPO_AD_AYRILMIS = magazaHata.tr.depo.adAyrilmis;
+export const DEPO_COK = magazaHata.tr.depo.cok(DEPO_EN_COK);
+export const DEPO_DOLU = magazaHata.tr.depo.dolu;
+export const DEPO_ACIK_BELGE = magazaHata.tr.depo.acikBelge;
+export const TRANSFER_AYNI_YER = magazaHata.tr.depo.ayniYer;
+export const ACILIS_DEPODA = magazaHata.tr.depo.acilisDepoda;
+export const DEPO_YETKI_YOK = magazaHata.tr.depo.yetkiYok;
 /** Kayıt şemasının cümleleri */
-export const DEPO_AD_BOS = "Depo adını yazın";
-export const DEPO_AD_UZUN = `Depo adı en çok ${DEPO_AD_EN_COK} karakter`;
-export const DEPO_KOD_GECERSIZ = `Kod yalnız harf, rakam, tire ve alt çizgiyle yazılır (en çok ${DEPO_KOD_EN_COK} karakter)`;
-export const DEPO_NOT_UZUN = `Not en çok ${DEPO_NOT_EN_COK} karakter`;
-export const DEPO_YAZDIRILAMAZ = "Depo bilgisinde yazdırılamayan karakter var";
+export const DEPO_AD_BOS = magazaHata.tr.depo.adBos;
+export const DEPO_AD_UZUN = magazaHata.tr.depo.adUzun(DEPO_AD_EN_COK);
+export const DEPO_KOD_GECERSIZ = magazaHata.tr.depo.kodGecersiz(DEPO_KOD_EN_COK);
+export const DEPO_NOT_UZUN = magazaHata.tr.belge.alan.not.uzun(DEPO_NOT_EN_COK);
+export const DEPO_YAZDIRILAMAZ = magazaHata.tr.depo.yazdirilamaz;
 
 // ---------------------------------------------------------------- Ad ve kod
 
@@ -105,7 +106,7 @@ export const depoKaydetSemasi = z
       .transform((v) => metinYaz(v) || null)
       .refine((v) => v === null || v.length <= DEPO_NOT_EN_COK, { message: DEPO_NOT_UZUN })
       .refine((v) => !denetimKarakteriVar(v), { message: DEPO_YAZDIRILAMAZ }),
-  })
+  }, { message: magazaHata.tr.belge.bilgiGecersiz })
   .strict();
 export type DepoKaydiGirdisi = z.input<typeof depoKaydetSemasi>;
 export type DepoKaydi = z.output<typeof depoKaydetSemasi>;

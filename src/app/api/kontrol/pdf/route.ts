@@ -6,6 +6,7 @@ import { buildMonthReport, monthPdfName } from "@/lib/checklist-month";
 import { checklistDay } from "@/lib/checklists";
 import { isMonthKey, monthLastDay } from "@/lib/closed-period";
 import { closedDaysIn, closedRowApplies } from "@/lib/closed-days";
+import { hesapMarkasiOf } from "@/lib/eposta-marka";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { currentBranchScope, withBranchScope, adresKapsami } from "@/server/branch-scope";
@@ -55,7 +56,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
       to,
     );
     const report = buildMonthReport({ month, branch: branchName, days, closedDays });
-    const bytes = await renderChecklistMonthPdf(report, now);
+    const bytes = await renderChecklistMonthPdf(report, now, hesapMarkasiOf(branches, user));
     return new Response(bytes as Uint8Array<ArrayBuffer>, {
       headers: {
         "Content-Type": "application/pdf",

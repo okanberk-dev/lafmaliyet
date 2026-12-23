@@ -12,13 +12,14 @@ import { kategoriAgaci } from "@/lib/perakende/sayim-sozluk";
 import { depoSecenekleri } from "@/server/perakende/ic-depo";
 import { acikSayim, acilisBekleniyor, acilisSecilebilir, sayimKategorileri } from "@/server/perakende/stok-belgesi";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { sayimSayfaBasligi } from "@/server/magaza-basligi";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
 
 /** Sekme başlığı şubenin dilinde (İngilizce mağazada "Start a count") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni") };
+  return hazirBaslik(await sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni"));
 }
 
 /**
@@ -41,7 +42,7 @@ async function Icerik() {
   if (!k.acik)
     return (
       <>
-        <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} />
+        <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} />
       </>
     );
@@ -52,7 +53,7 @@ async function Icerik() {
   return (
     <DilKoku dil={k.dil}>
       <div lang={k.dil}>
-        <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={k.sube.name} />
+        <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={k.sube.name} />
         <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} />
       </div>
     </DilKoku>

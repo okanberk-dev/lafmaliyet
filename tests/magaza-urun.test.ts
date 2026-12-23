@@ -47,7 +47,8 @@ import {
   type TopluIslemGirdisi,
   type TopluUrun,
 } from "../src/lib/perakende/urun-ekrani";
-import { fiyatAlani, fiyatMetni, fiyatOku, hataMetni, urunMetinleri, urunSayfaBasligi } from "../src/lib/perakende/urun-metin";
+import { birimAdi, fiyatAlani, fiyatMetni, fiyatOku, hataMetni, urunMetinleri, urunSayfaBasligi } from "../src/lib/perakende/urun-metin";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
@@ -58,6 +59,17 @@ const islem = (g: TopluIslemGirdisi) => topluIslemSemasi.parse(g);
 const urun = (o: Partial<TopluUrun> = {}): TopluUrun => ({ fiyat: 1_999_00, listeFiyati: null, vergiKodu: null, siniflandirmaKodu: null, arsivde: false, ...o });
 
 // ---------------------------------------------------------------- Yuvarlama
+
+test("satış biriminin kısa adı: İngilizcede miktara uyar (tek adet), Türkçede ve miktarsız yerde aynı", () => {
+  const en = (n: number, b = "adet") => `${n} ${birimAdi(b, "en", true, n)}`;
+  assert.deepEqual([en(1), en(-1), en(0), en(2), en(1.5)], ["1 pc", "-1 pc", "0 pcs", "2 pcs", "1.5 pcs"]);
+  assert.deepEqual([en(1, "cift"), en(3, "cift"), en(1, "takim"), en(3, "takim"), en(3, "paket"), en(2.5, "metre"), en(1, "kg"), en(3, "kg")], ["1 pair", "3 pairs", "1 set", "3 sets", "3 packs", "2.5 metres", "1 kilogram", "3 kilograms"]);
+  assert.deepEqual([birimAdi("adet", "en", true), birimAdi("cift", "en", true), birimAdi("cift", "en")], ["pcs", "pair", "Pair"]);
+  for (const n of [undefined, 1, 3]) assert.deepEqual([birimAdi("adet", "tr", true, n), birimAdi("cift", "tr", true, n)], ["adet", "çift"]);
+  // Ekranlar miktarı verir
+  assert.match(read("src/components/magaza/urun-parcalari.tsx"), /birimAdi\(birim, b\.dil, true, stok\.miktar\)/);
+  assert.equal(read("src/components/magaza/stok-ozeti-ekrani.tsx").match(/birimAdi\(x\.satisBirimi, b\.dil, true, x\.miktar\)/g)?.length, 2);
+});
 
 test("yuvarlama: şubenin kesrine en yakın adım, tam yarıda yukarı; tam sayıyla", () => {
   assert.equal(fiyatAdimi(0), 100, "KES: 1 şilin");
@@ -306,7 +318,8 @@ test("metin: veri katmanının ve şemanın her ret cümlesi İngilizceye çevri
   ];
   let sayi = 0;
   for (const f of dosyalar) {
-    const src = read(f);
+    // Cümleler hata kataloğunda (hata-metin.ts): okuyucu Türkçesini kullanıldığı yere yazar
+    const src = turkceKaynak(f);
     for (const m of src.matchAll(/(?:UserError\(|message: |return |= )"([^"]*[ğüşıöçĞÜŞİÖÇ][^"]*)"/g)) {
       sayi++;
       const en = hataMetni(m[1], "en");

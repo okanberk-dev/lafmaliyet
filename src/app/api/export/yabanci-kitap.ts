@@ -10,6 +10,7 @@
 
 import ExcelJS from "exceljs";
 
+import { MARKA_ADI, type EpostaMarkasi } from "../../../lib/eposta-marka";
 import { dateTimeTR, monthLabel, num, type ParaBicimi } from "../../../lib/format";
 import type { YabanciAyOzeti, YabanciYilOzeti } from "../../../lib/mcp/answers/yabanci-ay";
 import { kurus, sumKurus } from "../../../lib/money";
@@ -47,6 +48,8 @@ export interface YabanciKitapGirdisi {
   };
   /** Dosyanın hazırlandığı an */
   now: Date;
+  /** İndiren hesabın markası (src/lib/eposta-marka.ts › hesapMarkasiOf); verilmezse kafelerin adı */
+  marka?: EpostaMarkasi;
 }
 
 /** Sekmelerin adları (sırasıyla) */
@@ -72,7 +75,8 @@ const MUTED_FONT: Partial<ExcelJS.Font> = { color: { argb: "FF71717A" } };
 /** Yabancı şubenin dosyası */
 export function buildYabanciWorkbook(g: YabanciKitapGirdisi): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "L'Affogato";
+  const isletme = MARKA_ADI[g.marka ?? "laffogato"];
+  wb.creator = isletme;
   wb.created = g.now;
   const money = yabanciParaBicimi(g.para);
   const kod = g.para.kod;
@@ -122,7 +126,7 @@ export function buildYabanciWorkbook(g: YabanciKitapGirdisi): ExcelJS.Workbook {
 
   // ---------------------------------------------------------------- Nasıl Okunur
   const kapak = sayfa(kapakAdi, [22, 100]);
-  baslik(kapak, `L'Affogato – ${g.sube} şubesi raporu`);
+  baslik(kapak, `${isletme} – ${g.sube} şubesi raporu`);
   for (const [k, v] of [
     ["Dönem", ayAdi],
     ["Kapsam", `${g.sube} şubesi: yalnız bu şubenin satışı, kasası ve giderleri. Öbür şubeler ve işletme geneli kayıtlar bu dosyada yok.`],

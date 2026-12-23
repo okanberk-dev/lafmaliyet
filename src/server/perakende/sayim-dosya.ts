@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 
 import { barkodDenkleri, denkBul } from "@/lib/gs1";
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { csvCoz, dosyaTuru, ICE_DOSYA_EN_COK, iceDosyaAdi, metinCoz, type OkunanTablo } from "@/lib/perakende/ice-aktarma-dosya";
 import { skuGosterimi } from "@/lib/perakende/katalog";
 import {
@@ -84,16 +85,16 @@ import {
  */
 
 /** Veri katmanının cümleleri (kullanıcıya gider; eylem koda çevirir, ekran şubenin dilinde yazar) */
-export const SAYIM_DOSYA_DEGISTI = "Sayım ya da dosya önizlemeden sonra değişti: yeniden önizleyin";
-export const SAYIM_DOSYA_ACILIS_DEGIL = "Dosyadan sayım yalnız açılış sayımına yüklenir";
-export const SAYIM_DOSYA_KAPALI = "Sayım dosya yüklemeye kapalı: dosya yalnız sayım sürerken yüklenir ve geri alınır";
-export const SAYIM_DOSYA_ATLA = "Sorunlu satırlar var: atlanmasını seçin ya da dosyayı düzeltin";
-export const SAYIM_DOSYA_YAZILACAK_YOK = "Yüklenecek satır yok";
-export const SAYIM_DOSYA_YOK = "Bu dosya bu sayıma yüklenmemiş";
-export const SAYIM_DOSYA_SECIN = "Yüklenecek dosyayı seçin";
-export const MAL_KABUL_DOSYA_DEGISTI = "Mal kabul, katalog ya da dosya önizlemeden sonra değişti: yeniden önizleyin";
-export const MAL_KABUL_DOSYA_KAPALI = "Mal kabul kapandı: dosya yalnız mal kabul açıkken eklenir ve geri alınır";
-export const MAL_KABUL_DOSYA_YOK = "Bu dosya bu mal kabule eklenmemiş";
+export const SAYIM_DOSYA_DEGISTI = magazaHata.tr.belge.dosya.sayimDegisti;
+export const SAYIM_DOSYA_ACILIS_DEGIL = magazaHata.tr.belge.dosya.acilisDegil;
+export const SAYIM_DOSYA_KAPALI = magazaHata.tr.belge.dosya.sayimKapali;
+export const SAYIM_DOSYA_ATLA = magazaHata.tr.belge.dosya.atla;
+export const SAYIM_DOSYA_YAZILACAK_YOK = magazaHata.tr.belge.dosya.yazilacakYok;
+export const SAYIM_DOSYA_YOK = magazaHata.tr.belge.dosya.sayimDosyasiYok;
+export const SAYIM_DOSYA_SECIN = magazaHata.tr.belge.dosya.secin;
+export const MAL_KABUL_DOSYA_DEGISTI = magazaHata.tr.belge.dosya.malKabulDegisti;
+export const MAL_KABUL_DOSYA_KAPALI = magazaHata.tr.belge.dosya.malKabulKapali;
+export const MAL_KABUL_DOSYA_YOK = magazaHata.tr.belge.dosya.malKabulDosyasiYok;
 
 /** Dosyanın eklendiği belgenin kuralları: gövde aynı, kapı, açık durum, cümleler ve işlem geçmişinin adları burada ayrılır */
 interface DosyaIsi {

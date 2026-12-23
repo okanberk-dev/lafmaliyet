@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { ulkeOf } from "../sube-tipi";
 
+import { magazaHata } from "./hata-metin";
 import type { UrunDagilimi } from "./ic-depo";
 import { ALT_BIRIM, kategoriOnekiTutar, KATEGORI_AYRACI, kodYaz, SINIFLANDIRMA_KODU_BICIMI, TUTAR_EN_COK, URUN_ALANLARI, urunKuraliHatasi, VERGI_KODU_BICIMI } from "./katalog";
 import { kdvKisaAdi, kraAlanlariVar, magazaVergisi } from "./vergi";
@@ -73,29 +74,38 @@ export function topluTurleri(kra: boolean): readonly TopluTuru[] {
 }
 
 /** Türkiye mağazasında toplu sınıflandırma kodu (eski sekme ya da elle gönderilen istek) */
-export const TOPLU_SINIFLANDIRMA_YALNIZ_KENYA = "Sınıflandırma kodu yalnız Kenya mağazasında kullanılır";
+export const TOPLU_SINIFLANDIRMA_YALNIZ_KENYA = magazaHata.tr.katalog.sinifYalnizKenya;
+
+/** Toplu yüzdenin sınırları: en çok bu kadar azaltır, en çok bu kadar artırır */
+export const TOPLU_AZALIS_EN_COK = 90;
+export const TOPLU_ARTIS_EN_COK = 500;
+const YUZDE_SINIR = magazaHata.tr.katalog.toplu.yuzdeSinir(TOPLU_AZALIS_EN_COK, TOPLU_ARTIS_EN_COK);
+const yuzdeSayisi = z.number({ message: magazaHata.tr.katalog.toplu.yuzdeSayi });
+/** Toplu verilen kod: boş ve null kodu kaldırır (biçimi `topluIslemHatasi`nda) */
+const topluKod = z.string({ message: magazaHata.tr.katalog.toplu.gecersiz }).nullable().transform((v) => kodYaz(v));
 
 const ikiOndalik = (v: number) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
 
+/** Her sınırın kendi cümlesi var: cümlesiz sınırda kullanıcıya zod'un teknik İngilizcesi giderdi (tests/magaza-hata.test.ts) */
 export const topluIslemSemasi = z.discriminatedUnion(
   "tur",
   [
-    z.object({ tur: z.literal("fiyat"), fiyat: z.number().int().min(0).max(TUTAR_EN_COK) }).strict(),
+    z.object({ tur: z.literal("fiyat"), fiyat: URUN_ALANLARI.fiyat }).strict(),
     z
-      .object({ tur: z.literal("yuzde"), yuzde: z.number().finite().min(-90).max(500) })
+      .object({ tur: z.literal("yuzde"), yuzde: yuzdeSayisi.min(-TOPLU_AZALIS_EN_COK, { message: YUZDE_SINIR }).max(TOPLU_ARTIS_EN_COK, { message: YUZDE_SINIR }) })
       .strict()
-      .refine((v) => v.yuzde !== 0 && ikiOndalik(v.yuzde), { message: "Yüzde sıfırdan farklı ve en çok iki ondalıklı olmalı" }),
+      .refine((v) => v.yuzde !== 0 && ikiOndalik(v.yuzde), { message: magazaHata.tr.katalog.toplu.yuzdeSifir }),
     z
-      .object({ tur: z.literal("indirim"), yuzde: z.number().finite().gt(0).lt(100) })
+      .object({ tur: z.literal("indirim"), yuzde: yuzdeSayisi.gt(0, { message: magazaHata.tr.katalog.toplu.indirimSinir }).lt(100, { message: magazaHata.tr.katalog.toplu.indirimSinir }) })
       .strict()
-      .refine((v) => ikiOndalik(v.yuzde), { message: "Yüzde en çok iki ondalıklı olmalı" }),
+      .refine((v) => ikiOndalik(v.yuzde), { message: magazaHata.tr.katalog.toplu.yuzdeOndalik }),
     z.object({ tur: z.literal("indirim_kaldir") }).strict(),
-    z.object({ tur: z.literal("vergi"), kod: z.union([z.string(), z.null()]).transform((v) => kodYaz(v)) }).strict(),
-    z.object({ tur: z.literal("siniflandirma"), kod: z.union([z.string(), z.null()]).transform((v) => kodYaz(v)) }).strict(),
+    z.object({ tur: z.literal("vergi"), kod: topluKod }).strict(),
+    z.object({ tur: z.literal("siniflandirma"), kod: topluKod }).strict(),
     // Az kalan eşiği: 0 ile 9999, null ürünün kendi eşiğini kaldırır (mağazanın varsayılanı geçer)
     z.object({ tur: z.literal("az_esigi"), esik: URUN_ALANLARI.azEsigi }).strict(),
   ],
-  { message: "Toplu işlemin türünü seçin" },
+  { message: magazaHata.tr.katalog.toplu.tur },
 );
 export type TopluIslem = z.output<typeof topluIslemSemasi>;
 export type TopluIslemGirdisi = z.input<typeof topluIslemSemasi>;
@@ -137,10 +147,10 @@ export function topluIslemHatasi(islem: TopluIslem, sube: Sube): string | null {
   if (islem.tur === "siniflandirma" && !kraAlanlariVar(sube.country)) return TOPLU_SINIFLANDIRMA_YALNIZ_KENYA;
   if (islem.tur === "fiyat") return urunKuraliHatasi({ fiyat: islem.fiyat, listeFiyati: null, vergiKodu: null }, sube);
   if (islem.tur === "vergi") {
-    if (islem.kod != null && !VERGI_KODU_BICIMI.test(islem.kod)) return "Vergi kodu en çok 4 harf ya da rakam olur (ör. B)";
+    if (islem.kod != null && !VERGI_KODU_BICIMI.test(islem.kod)) return magazaHata.tr.katalog.vergiKoduBicimi;
     return urunKuraliHatasi({ fiyat: 0, listeFiyati: null, vergiKodu: islem.kod }, sube);
   }
-  if (islem.tur === "siniflandirma" && islem.kod != null && !SINIFLANDIRMA_KODU_BICIMI.test(islem.kod)) return "Sınıflandırma kodu en çok 20 harf ya da rakam olur";
+  if (islem.tur === "siniflandirma" && islem.kod != null && !SINIFLANDIRMA_KODU_BICIMI.test(islem.kod)) return magazaHata.tr.katalog.siniflandirma;
   return null;
 }
 
@@ -189,7 +199,7 @@ export function topluSonucu(u: TopluUrun, islem: TopluIslem, sube: Sube): TopluS
       yeni.siniflandirmaKodu = islem.kod;
       break;
   }
-  if (yeni.fiyat > TUTAR_EN_COK) return { degisir: false, neden: "kural", hata: "Fiyat çok büyük" };
+  if (yeni.fiyat > TUTAR_EN_COK) return { degisir: false, neden: "kural", hata: magazaHata.tr.katalog.tutar.fiyat.buyuk };
   if (yeni.listeFiyati != null && yeni.listeFiyati < yeni.fiyat) return { degisir: false, neden: "liste_kucuk" };
   const ayni = yeni.fiyat === u.fiyat && yeni.listeFiyati === u.listeFiyati && yeni.vergiKodu === u.vergiKodu && yeni.siniflandirmaKodu === u.siniflandirmaKodu;
   if (ayni) return { degisir: false, neden: "degismeyen" };

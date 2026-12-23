@@ -12,6 +12,7 @@ import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { sayimDosyaSayfaBasligi } from "@/server/magaza-basligi";
 import { malKabulDosyalari } from "@/server/perakende/sayim-dosya";
 import { fisBasligi } from "@/server/perakende/stok-belgesi";
@@ -25,7 +26,7 @@ export const maxDuration = 60;
 
 /** Sekme başlığı şubenin dilinde ("Add from file" / "Dosyadan ekle") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null), "mal_kabul") };
+  return hazirBaslik(await sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null), "mal_kabul"));
 }
 
 /**
@@ -48,7 +49,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   if (!k.acik)
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_MAL_KABUL_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_MAL_KABUL_YOLU} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} tur="mal_kabul" />
       </>
     );
@@ -78,6 +79,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
           title={m.baslik}
           path={MAGAZA_MAL_KABUL_YOLU}
           role={k.me.role}
+          dil={k.dil}
           description={
             <span className="[overflow-wrap:anywhere]">{[tm.belgeAdi(belge.id), fisAltSatiri(belge, "mal_kabul", k.dil), belge.depo?.ad].filter(Boolean).join(" · ")}</span>
           }

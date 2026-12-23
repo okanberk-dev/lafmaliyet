@@ -433,7 +433,7 @@ function kodOku(h: HamHucre, sutun: "barkod" | "sku", sayac: { sayi: number }): 
  */
 export function okutulabilirKod(barkod: string, barkodNorm: string): boolean {
   if (/\s/.test(barkod) && !gtinMi(barkodNorm)) return false;
-  if (!/\d/.test(barkodNorm) || kodKarakterHatasi(barkodNorm, "", true)) return false;
+  if (!/\d/.test(barkodNorm) || kodKarakterHatasi(barkodNorm, "barkod", true)) return false;
   return !/^[#='"]/.test(barkodNorm) && !/^\d+(?:[.,]\d+)+$/.test(barkodNorm);
 }
 

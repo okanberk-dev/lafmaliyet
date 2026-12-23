@@ -29,6 +29,15 @@ export function kapsaminMarkasi(branches: Parameters<typeof epostaMarkasiOf>[0],
   return branchIds.length > 0 && branchIds.every((id) => epostaMarkasiOf(branches, id) === "asil") ? "asil" : "laffogato";
 }
 
+/**
+ * Hesabın markası, kütükten: panelin kabuğu, davet ve parola sayfaları, kurtarma kodları dosyası. E-postanınkiyle aynı kural
+ * (src/server/notify/hesap-markasi.ts › hesapMarkasi, hesabın kimliğiyle okur): kişi kilitli olduğu şubenin, şubelerle sınırlı
+ * yönetici şubelerinin hepsinin markasıyla. Yönetici ve şubesiz personel hangi şubeyi seçerse seçsin kafelerin markasını görür
+ */
+export function hesapMarkasiOf(branches: Parameters<typeof epostaMarkasiOf>[0], kisi: { branchId?: string | null; subeKapsami?: readonly string[] | null }): EpostaMarkasi {
+  return kisi.subeKapsami ? kapsaminMarkasi(branches, kisi.subeKapsami) : epostaMarkasiOf(branches, kisi.branchId);
+}
+
 /** Metnin başındaki işletme satırı ("L'Affogato · 21.12.2026") */
 export const MARKA_ADI: Record<EpostaMarkasi, string> = { laffogato: "L'Affogato", asil: "Asil yönetim paneli" };
 /** Panelin adının gövdesi: "… yönetim paneline davet edildiniz" (ek çağıranda) */

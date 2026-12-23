@@ -81,6 +81,7 @@ export function stokDosyasiSutunlari(maliyet: boolean): Sutun[] {
 /** Listenin çalışma kitabı: tek sayfa, ilk satır neyin listesi, ikinci satır başlıklar (dondurulmuş, süzgeçli) */
 export function stokOzetiKitabi(satirlar: readonly StokOzetiSatiri[], o: StokOzetiKitabiSecenekleri): ExcelJS.Workbook {
   // Veri katmanı önce reddeder; sınırı aşan liste burada da sessizce kesilmez
+  // dil-sabit: iç denetim; ekrana çıkmaz
   if (!stokDosyasinaSigar(satirlar.length)) throw new RangeError(`Stok özeti listesi en çok ${STOK_DOSYA_EN_COK} satır: ${satirlar.length}`);
   const m = stokOzetiMetinleri(o.dil);
   const dil: SubeDili = o.dil === "en" ? "en" : "tr";

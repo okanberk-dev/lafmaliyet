@@ -83,7 +83,7 @@ test("Hesabım: iki adımlıyı açmak, kapatmak, parola ve oturumları kapatmak
   const page = read("src/app/panel/hesap/page.tsx");
   assert.match(page, /const claude = Boolean\(connections\?\.rows\.length\);/);
   assert.match(page, /sessionsNote\(claude, "Değişince"\)/);
-  assert.match(page, /<TwoFactorCard [^>]*claude=\{claude\} required=\{twoFactorRequiredFor\(user\.role\)\} \/>/);
+  assert.match(page, /<TwoFactorCard [^>]*claude=\{claude\} required=\{twoFactorRequiredFor\(user\.role\)\} marka=\{marka\} \/>/);
   assert.match(page, /<SessionsCard claude=\{claude\} \/>/);
   assert.match(read("src/app/panel/hesap/sessions.tsx"), /\$\{claude \? ` \$\{CLAUDE_NOTE\}` : ""\}/);
   assert.match(read("src/app/panel/hesap/connections.tsx"), /iki adımlı doğrulamayı açıp kapatınca/);

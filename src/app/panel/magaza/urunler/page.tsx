@@ -14,10 +14,11 @@ import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_ICE_AKTAR_YOLU, MAGAZA_URUNLER_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { hasFeature } from "@/lib/branch-features";
 import { agacDuzlestir, LISTE_DURUMLARI, maliyetsiz, listeAdresi, listeDurumuOf, sayfaOf, yolZinciri, type KategoriDugumu, type ListeDurumu } from "@/lib/perakende/urun-ekrani";
-import { urunMetinleri } from "@/lib/perakende/urun-metin";
+import { hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { urunSayfaBasligi } from "@/server/magaza-basligi";
 import { magazaAzVarsayilani } from "@/server/perakende/az-kalan";
 import { katalogAgaclari, katalogListele, SAYFA_BOYU } from "@/server/perakende/katalog";
@@ -28,7 +29,7 @@ import { UrunKapali, urunKapisi } from "./ortak";
 
 /** Sekme başlığı şubenin dilinde ("Products" / "Ürünler") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "liste") };
+  return hazirBaslik(await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "liste"));
 }
 
 /**
@@ -55,7 +56,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
     const m = urunMetinleri(k.dil);
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.dil} />
         <UrunKapali dil={k.dil} neden={k.neden} />
       </>
     );
@@ -107,7 +108,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   return (
     <DilKoku dil={b.dil}>
       <div lang={b.dil}>
-        <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} description={m.listeAciklama(k.sube.name, tam.toplam)} actions={eylem} />
+        <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.b.dil} description={m.listeAciklama(k.sube.name, tam.toplam)} actions={eylem} />
         <div className="mb-4">
           <MagazaKdv subeId={k.sube.id} dil={b.dil} vergi={k.vergi} />
         </div>
@@ -149,7 +150,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
             </div>
             {hata ? (
               <Uyari ton="bad" alert>
-                {b.dil === "en" ? "The filter could not be applied: check the search and the category" : hata}
+                {hataMetni(hata, b.dil)}
               </Uyari>
             ) : null}
             <p className="text-sm text-ink-mute" data-liste-toplam={liste.toplam}>

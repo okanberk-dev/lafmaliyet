@@ -76,7 +76,7 @@ export function StokBilgisi({ stok, birim, b, kisa, className }: { stok: StokGor
   if (stok.durum === "adet")
     return (
       <span className={cn("flex flex-col", className)} data-stok="adet" data-miktar={stok.miktar}>
-        <span className={cn("font-semibold text-ink tabular", kisa ? "text-sm" : "text-xl")}>{m.stokAdet(miktarMetni(stok.miktar, b.yerel), birimAdi(birim, b.dil, true))}</span>
+        <span className={cn("font-semibold text-ink tabular", kisa ? "text-sm" : "text-xl")}>{m.stokAdet(miktarMetni(stok.miktar, b.yerel), birimAdi(birim, b.dil, true, stok.miktar))}</span>
         {stok.dagilim ? (
           <span className={cn("text-ink-soft tabular [overflow-wrap:anywhere]", kisa ? "text-xs" : "text-sm")} data-dagilim="">
             <span className="sr-only">{icDepoMetinleri(b.dil).yer.dagilim}: </span>

@@ -49,7 +49,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
-import { NAV_FOOTER, type NavNode, navTreeFor } from "@/components/panel/nav";
+import { NAV_FOOTER, navAdi, type NavNode, navTreeFor } from "@/components/panel/nav";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -60,6 +60,7 @@ import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/
 import type { BranchRow } from "@/lib/branches";
 import { modposNames, namesText } from "@/lib/modpos/kapsam";
 import { OKC_PREFILL_ENABLED } from "@/lib/okc-z";
+import type { Dil } from "@/lib/dil";
 import { magazaYardimMetinleri } from "@/lib/perakende/yardim-metin";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
@@ -71,11 +72,12 @@ import { onGetirmeBitti } from "@/server/istek-ani";
 import { buildFaq, type FaqItem, type PathText } from "./faq-build";
 import { HelpFaq, HelpFaqFallback, type FaqGroup } from "./faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, ModposNames, ModposOnly, type KasaHelp } from "./kasa-metni";
+import { IngilizceBaslik, ORTAK_BASLIK, yardimSekmeBasligi } from "./baslik";
 import { MagazaYardim, magazadaAcik, magazaMenusu, yardimMagazasi } from "./magaza-yardim";
 import { pathOf, tabsOf } from "./nav-paths";
 import { RoutineSteps } from "./routine-steps";
 
-export const metadata: Metadata = { title: "Yardım" };
+export const generateMetadata = (): Promise<Metadata> => yardimSekmeBasligi();
 
 // ---------------------------------------------------------------- Menü yolları (kabuktaki adlarla, nav-paths.ts)
 
@@ -1135,6 +1137,7 @@ export default function HelpPage() {
   return (
     <>
       <PageHeader
+        className={ORTAK_BASLIK}
         title="Yardım"
         path="/panel/yardim"
         description="Ne zaman ne yapılır, sık sorular, formüller ve menüdeki ekranlar."
@@ -1162,7 +1165,13 @@ async function HelpContent() {
     return null;
   });
   const magaza = yardimMagazasi(secili?.id ?? null, secili, secili ? [secili] : null);
-  if (magaza) return <ShopHelpContent sube={magaza} />;
+  if (magaza)
+    return (
+      <>
+        <IngilizceBaslik kime="yonetici" magaza={magaza} />
+        <ShopHelpContent sube={magaza} />
+      </>
+    );
   // ModPOS'a ait adımlar ve cevaplar yalnız ModPOS'lu şube varken, adlarıyla (docs/arsiv/MODPOS-API.md › Hangi şubede görünür)
   const kasa = await companyKasa();
   const faq = faqFor(kasa);
@@ -1268,13 +1277,14 @@ async function HelpContent() {
   );
 }
 
-/** Menüdeki ekranların listesi: "Tümü"de ve kafede yöneticinin bütün ağacı, mağazada mağazanın ağacı ve açık sekmeleri */
-function ekranlarKarti(agac: readonly NavNode[], acik: (href: string) => boolean = () => true) {
+/** Menüdeki ekranların listesi: "Tümü"de ve kafede yöneticinin bütün ağacı, mağazada mağazanın ağacı ve açık sekmeleri; `dil` menününki */
+function ekranlarKarti(agac: readonly NavNode[], acik: (href: string) => boolean = () => true, dil: Dil = "tr") {
+  const m = magazaYardimMetinleri(dil).ekranlar;
   // Profil menüsündeki Hesabım da bir ekran; kenar çubuğu ağacından sonra listelenir
   const account = NAV_FOOTER.find((i) => i.href === "/panel/hesap");
   return (
     <Card>
-      <CardHeader icon={<Table2 />} title="Ekranlar" description="Menüdeki her ekran ve sekmeleri; adına dokununca açılır." />
+      <CardHeader icon={<Table2 />} title={m.baslik} description={m.aciklama} />
       <CardContent>
         <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {agac.map((n) => (
@@ -1286,30 +1296,30 @@ function ekranlarKarti(agac: readonly NavNode[], acik: (href: string) => boolean
                   </IconTile>
                   {n.href ? (
                     <Link href={n.href} className="flex min-h-9 min-w-0 pointer-coarse:min-h-11 flex-1 items-center gap-1 text-sm font-medium text-ink hover:underline">
-                      {n.label}
+                      {navAdi(n.label, dil)}
                       <ArrowUpRight size={13} className="shrink-0 text-ink-quiet" aria-hidden="true" />
                     </Link>
                   ) : (
-                    <span className="min-w-0 flex-1 text-sm font-semibold text-ink">{n.label}</span>
+                    <span className="min-w-0 flex-1 text-sm font-semibold text-ink">{navAdi(n.label, dil)}</span>
                   )}
                 </div>
                 {n.children ? (
-                  <ul className="mb-1 ml-[13px] border-l border-line-strong pl-[25px]" aria-label={`${n.label} sayfaları`}>
+                  <ul className="mb-1 ml-[13px] border-l border-line-strong pl-[25px]" aria-label={m.sayfalari(navAdi(n.label, dil))}>
                     {n.children.map((c) => {
                       const tabs = c.match ? tabsOf(c.href)?.filter((t) => acik(t.href)) : undefined;
                       return (
                         <li key={c.id}>
                           <div className="flex items-center justify-between gap-3">
                             <Link href={c.href} className="inline-flex min-h-9 items-center pointer-coarse:min-h-11 gap-1 text-[13px] text-ink-soft hover:text-ink hover:underline">
-                              {c.label}
+                              {navAdi(c.label, dil)}
                             </Link>
                           </div>
                           {tabs?.length ? (
-                            <ul className="ml-1 border-l border-line pl-3" aria-label={`${c.label} sekmeleri`}>
+                            <ul className="ml-1 border-l border-line pl-3" aria-label={m.sekmeleri(navAdi(c.label, dil))}>
                               {tabs.map((t) => (
                                 <li key={t.href} className="flex items-center justify-between gap-3">
                                   <Link href={t.href} className="inline-flex min-h-9 items-center pointer-coarse:min-h-11 text-[13px] text-ink-mute hover:text-ink hover:underline">
-                                    {t.label}
+                                    {navAdi(t.label, dil)}
                                   </Link>
                                 </li>
                               ))}
@@ -1331,10 +1341,10 @@ function ekranlarKarti(agac: readonly NavNode[], acik: (href: string) => boolean
                     <account.icon />
                   </IconTile>
                   <Link href={account.href} className="flex min-h-9 min-w-0 pointer-coarse:min-h-11 flex-1 items-center gap-1 text-sm font-medium text-ink hover:underline">
-                    {account.label}
+                    {navAdi(account.label, dil)}
                     <ArrowUpRight size={13} className="shrink-0 text-ink-quiet" aria-hidden="true" />
                   </Link>
-                  <span className="text-xs text-ink-mute">Profil menüsü</span>
+                  <span className="text-xs text-ink-mute">{m.profil}</span>
                 </div>
               </Well>
             </li>
@@ -1370,8 +1380,8 @@ async function ShopHelpContent({ sube }: { sube: BranchRow }) {
       kafeNotu
       ekGruplar={genel.length ? buildFaq([{ title: magazaYardimMetinleri(dil).isletmeGeneli, items: genel }], adminPathText) : []}
     >
-      <div lang="tr">
-        {ekranlarKarti(magazaMenusu("admin", sube, kisi), acik)}
+      <div lang={menuDili}>
+        {ekranlarKarti(magazaMenusu("admin", sube, kisi), acik, menuDili)}
       </div>
     </MagazaYardim>
   );

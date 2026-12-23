@@ -4,6 +4,7 @@ import { join } from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 
+import { MARKA_ADI, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { DAY_NAMES, dayHeadcount, hoursLabel, plannedRows, presetOf, presetShort, presetText, rowMinutes, shiftTimes, weekDays, weekLabel, type ShiftPreset, type ShiftRow } from "@/lib/vardiya";
 
 import { LAF_BEAN_PATH, LAF_LETTERS_PATH, LAF_MARK_BOX } from "./logo";
@@ -43,6 +44,8 @@ export interface ShiftPdfInput {
   /** Plana en son kim, ne zaman dokundu */
   updated: { by: string | null; at: string } | null;
   generatedAt: Date;
+  /** İndiren hesabın markası (src/lib/eposta-marka.ts): "asil"de kafenin adı ve logosu yok; verilmezse kafelerin */
+  marka?: EpostaMarkasi;
 }
 
 // A4 yatay (punto)
@@ -120,9 +123,10 @@ export async function renderShiftPdf(input: ShiftPdfInput): Promise<Uint8Array> 
   const bold = await doc.embedFont(bytes.bold, { subset: false });
   const title = `Vardiya planı · ${input.branchName} · ${weekLabel(input.monday)}`;
   doc.setTitle(title);
-  doc.setAuthor("L'Affogato");
-  doc.setCreator("ladmin.laffogato.net");
-  doc.setProducer("ladmin.laffogato.net");
+  const kafesiz = input.marka === "asil";
+  doc.setAuthor(MARKA_ADI[input.marka ?? "laffogato"]);
+  doc.setCreator(kafesiz ? MARKA_ADI.asil : "ladmin.laffogato.net");
+  doc.setProducer(kafesiz ? MARKA_ADI.asil : "ladmin.laffogato.net");
   doc.setCreationDate(input.generatedAt);
   doc.setModificationDate(input.generatedAt);
   doc.setLanguage("tr-TR");
@@ -157,9 +161,12 @@ export async function renderShiftPdf(input: ShiftPdfInput): Promise<Uint8Array> 
     const logoH = 34;
     const scale = logoH / LAF_MARK_BOX.height;
     const logoW = LAF_MARK_BOX.width * scale;
-    page.drawSvgPath(LAF_LETTERS_PATH, { x: MARGIN, y: top, scale, color: GREEN });
-    page.drawSvgPath(LAF_BEAN_PATH, { x: MARGIN, y: top, scale, color: GOLD });
-    const textX = MARGIN + logoW + 18;
+    // Mağazaya ya da yurt dışı şubesine bağlı hesabın dosyasında kafenin logosu yok
+    if (!kafesiz) {
+      page.drawSvgPath(LAF_LETTERS_PATH, { x: MARGIN, y: top, scale, color: GREEN });
+      page.drawSvgPath(LAF_BEAN_PATH, { x: MARGIN, y: top, scale, color: GOLD });
+    }
+    const textX = kafesiz ? MARGIN : MARGIN + logoW + 18;
     spaced(page, "VARDİYA PLANI", textX, top - 9, 7.5, bold, MUTE, 1.6);
     page.drawText(weekLabel(input.monday), { x: textX, y: top - 31, size: 21, font: bold, color: INK });
     const tag = pages > 1 ? `ŞUBE · SAYFA ${p + 1} / ${pages}` : "ŞUBE";

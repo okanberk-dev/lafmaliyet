@@ -5,13 +5,30 @@
 // Çalıştırma: npx tsx --test tests/satislar-magaza-cesit.test.ts
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { createRequire } from "node:module";
+import { before, test } from "node:test";
+
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { magazaSatisDurumu, magazaSatisGruplari, type SatisUrunu } from "../src/lib/perakende/satis-gruplari";
 import { elleSatirNotu, magazaSatisMetinleri } from "../src/lib/perakende/satislar-metin";
 import { asilposSalesCountFrom } from "../src/lib/asilpos/sales";
 import { magazaKapsami } from "../src/lib/sales-coverage";
 import type { SalesLine } from "../src/lib/calc/types";
+
+// Tablo istemci bileşenidir; satırı silen sunucu eylemi (veritabanı) burada çağrılmaz
+const require = createRequire(import.meta.url);
+const stub = (id: string, exports: unknown) => {
+  const p = require.resolve(id);
+  require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+};
+stub("server-only", {});
+stub("../src/server/actions/sales.ts", { deleteLine: async () => undefined });
+let MagazaSatisTablosu: typeof import("../src/app/panel/satislar/magaza-satis-tablosu").MagazaSatisTablosu;
+before(async () => {
+  ({ MagazaSatisTablosu } = await import("../src/app/panel/satislar/magaza-satis-tablosu"));
+});
 
 const M = "2026-12";
 let sira = 0;
@@ -167,4 +184,26 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; satırl
   }
   assert.equal(en.bagsizSayisi(1), "1 line");
   assert.equal(en.bagsizSayisi(2), "2 lines");
+  assert.deepEqual([1, -1, 0, 2, 1.5].map(en.adet), ["item", "item", "items", "items", "items"]);
+  assert.deepEqual([1, 2].map(tr.adet), ["adet", "adet"]);
+});
+
+test("telefon listesi: bir kez satılan üründe ve toplamda sayının adı tekil; Türkçesi aynı", () => {
+  const liste = (qty: number, dil: "tr" | "en", yerel: string) =>
+    renderToStaticMarkup(
+      createElement(MagazaSatisTablosu, {
+        cesitler: [{ id: 11, ad: "Deneme Tabak", nitelik: "", sku: null, qty, revenue: qty * 1_000 }],
+        bagsiz: [],
+        toplam: { qty, revenue: qty * 1_000 },
+        dil,
+        yerel,
+        currency: "KES",
+      }),
+    ).replace(/<[^>]+>/g, "|");
+  const say = (metin: string, aranan: RegExp) => (metin.match(aranan) ?? []).length;
+  const bir = liste(1, "en", "en-KE");
+  assert.equal(say(bir, /\b1 item\b/g), 2, "satır ve ay toplamı");
+  assert.doesNotMatch(bir, /\b1 items\b/);
+  assert.equal(say(liste(2, "en", "en-KE"), /\b2 items\b/g), 2);
+  assert.equal(say(liste(1, "tr", "tr-TR"), /\b1 adet\b/g), 2);
 });

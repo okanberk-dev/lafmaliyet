@@ -252,7 +252,7 @@ ${n}
     },
     parola: {
       baslik: "Change password",
-      aciklama: (ince) => `At least 8 characters; passwords that are easy to guess (12345678, the café’s name, your email) aren’t accepted. ${ince}`,
+      aciklama: (ince) => `At least 8 characters; passwords that are easy to guess (12345678, the business’s name, your email) aren’t accepted. ${ince}`,
       degisti: "Your password has been changed",
       mevcut: "Current password",
       yeni: "New password",

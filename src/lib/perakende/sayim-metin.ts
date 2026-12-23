@@ -62,8 +62,12 @@ export interface SayimMetinleri {
   okutmayaKapali: string;
   bolumEtiket: string;
   bolumYerTutucu: string;
-  farkliUrun: string;
+  /** Büyük sayacın altındaki ad, sayıya uyar; sayının yanına `durumSatiri` yazılır */
+  farkliUrun: (n: number) => string;
+  sayacAdedi: (n: number) => string;
   adet: string;
+  /** Kamera penceresinin durum satırı: okutulan farklı ürün ve adet */
+  durumSatiri: (urun: number, adet: number) => string;
   kapsamUrun: (n: number) => string;
   sonOkutmalar: string;
   bosOkutma: string;
@@ -175,8 +179,10 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     okutmayaKapali: "Bu sayım okutmaya kapalı: yeni okutma yazılmaz.",
     bolumEtiket: "Bölüm (raf, reyon)",
     bolumYerTutucu: "Örn. Raf 3",
-    farkliUrun: "farklı ürün",
+    farkliUrun: () => "farklı ürün",
+    sayacAdedi: () => "adet",
     adet: "adet",
+    durumSatiri: (urun, adet) => `${urun.toLocaleString("tr-TR")} farklı ürün · ${adet.toLocaleString("tr-TR")} adet`,
     kapsamUrun: (n) => `Bölümde ${n.toLocaleString("tr-TR")} ürün`,
     sonOkutmalar: "Son okutmalar",
     bosOkutma: "Okutmaya başlayın: her okutma bir adet sayar.",
@@ -313,8 +319,10 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     okutmayaKapali: "This count is closed: new scans aren't recorded.",
     bolumEtiket: "Section (shelf, aisle)",
     bolumYerTutucu: "e.g. Shelf 3",
-    farkliUrun: "products",
+    farkliUrun: (n) => (n === 1 ? "product" : "products"),
+    sayacAdedi: (n) => (n === 1 ? "unit" : "units"),
     adet: "units",
+    durumSatiri: (urun, adet) => `${urun.toLocaleString("en-GB")} ${urun === 1 ? "product" : "products"} · ${adet.toLocaleString("en-GB")} ${adet === 1 ? "unit" : "units"}`,
     kapsamUrun: (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"} in this section`,
     sonOkutmalar: "Recent scans",
     bosOkutma: "Start scanning: each scan counts one unit.",

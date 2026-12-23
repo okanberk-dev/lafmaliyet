@@ -227,7 +227,7 @@ test("kodlarda görünmeyen karakter ve tam genişlikli harf ya da rakam reddedi
   // Arama ve okutma metni görünmeyen karakterlerden ayıklanır (kopyalanan barkod da bulunur)
   assert.equal(aramaMetni(" 8680000000013\u200b\u0000 "), "8680000000013");
   assert.equal(aramaMetni("du\u00advet  cover"), "duvet cover");
-  assert.equal(kodKarakterHatasi("8680000000013", "Barkodda"), null);
+  assert.equal(kodKarakterHatasi("8680000000013", "barkod"), null);
   assert.equal(denetimKarakteriVar("a\u0001"), true);
   assert.equal(denetimKarakteriVar("a b"), false);
 });
@@ -472,6 +472,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Kamerayla okutmanın tarayıcı denemesi (KP-47b; npm test'te değil): kendi deneme şubesinin üç ürününü ve sayımını
     // yazar ve siler, sayımı stok belgesinin veri katmanıyla açar (yalnız localhost)
     "scripts/barkod-kamera-e2e.ts",
+    // Kişinin dili denemeleri: kendi deneme mağazalarının ürünlerini yazar (yerel veritabanı)
+    "scripts/dil-e2e-ortak.ts",
+    "scripts/dil-magaza-e2e.ts",
     // Menü ucunda mağaza kalemi (KP-22): kataloğun kasaya giden okuması (alış maliyeti ve KRA alanları seçilmez) ve menü
     // ucunun çekirdeği. Çekirdek okumayı yalnız iş türü perakende olan şubede çağırır; kafe dalında perakende_ tablolarına
     // sorgu yok (tests/perakende-kasa-menu-db.test.ts sorgu günlüğüyle) ve Tuzla ile Marina'nın menü yanıtı aynı dosyalarla

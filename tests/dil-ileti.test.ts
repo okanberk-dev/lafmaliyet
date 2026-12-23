@@ -41,6 +41,8 @@ const DEGISKENLE: Record<string, string> = {
   "src/server/waste/core.ts closed": "closedDayRefusal: CLOSED_TEXT, mağazanın sözcüğüyle de kayıtlı",
   "src/server/waste/core.ts refusal": "asilposIkramRefusal (iki dilli) ve staffBranchRefusal",
   "src/server/actions/recipe-requests.ts chosen.error": "resolveNewProductBranches: istekHataMetin",
+  "src/server/branch-settings.ts `Bu şube ${group.label.toLocaleLowerCase(\"tr-TR\")} için başka bir şubenin ayarını kullanıyor; ayrı ayar için önce “Diğer şubeyle aynı”yı kapatın`": "mağazanın KDV'si ve az kalan eşiği başka şubeye bağlanamaz (linkable: false); Ayarlar çevrilince kataloga",
+  "src/server/branch-settings.ts `Bu şube ${group.label.toLocaleLowerCase(\"tr-TR\")} için ${to} şubesinin ayarını kullanıyor; ayrı ayar için önce “${to} ile aynı”yı kapatın`": "aynı",
   "src/server/auth/step-up.ts c.error": "confirmPassword: authMetin",
   "src/server/auth/iki-adim.ts wrongLoginCodeMessage(kod, false)": "authMetin",
   "src/server/actions/auth.ts address": "asilAdresRet: authMetin",
@@ -51,6 +53,12 @@ const DEGISKENLE: Record<string, string> = {
 
 /** Siteye yazan yolun hataları: sold-out-core.ts sitePush yakalar, `siteHatasi` ile çevirir (tests/dil-site-hatasi.test.ts) */
 const SITE_YAZIMI = "src/server/site-menu/push.ts";
+
+/**
+ * Mağazanın veri katmanı: değişkenle gelen reddi de `magazaHata`dandır; dosyada elle yazılmadığını ve her cümlenin
+ * İngilizcesini tests/magaza-hata.test.ts ister. Kaynaktan okunabilen ileti burada da aranır
+ */
+const MAGAZA_VERISI = /^src\/server\/perakende\//;
 
 /** Çevrilmiş ekranların ve doğrudan çizdikleri parçaların (ör. Ödemeler'in düğmeleri) eylemleri: `src/server/actions/x.ts#ad` */
 function cagrilanEylemler(): string[] {
@@ -93,7 +101,7 @@ test("çevrilmiş ekranın çağırdığı eylem, kayıtlı olmayan Türkçe ile
     if (metin !== null) {
       if (cozHata(metin, "en") === metin) kacak.add(`${x.dosya}:${x.satir} ${metin}`);
     } else if (DEGISKENLE[`${x.dosya} ${x.ifade}`]) kullanilan.add(`${x.dosya} ${x.ifade}`);
-    else kacak.add(`${x.dosya}:${x.satir} okunamadı: ${x.ifade}`);
+    else if (!MAGAZA_VERISI.test(x.dosya)) kacak.add(`${x.dosya}:${x.satir} okunamadı: ${x.ifade}`);
   }
   assert.deepEqual([...kacak], [], "iletiyi kataloga alın: new UserError(dilli(katalog, (m) => m.x)) ya da ikiDilde(…)");
   assert.deepEqual(Object.keys(DEGISKENLE).filter((k) => !kullanilan.has(k)), [], "artık kullanılmayan istisna");

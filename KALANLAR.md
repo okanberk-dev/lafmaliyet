@@ -34,7 +34,7 @@ müdür ve personel kendi mağazasında, şubenin dilinde ([docs/MAGAZA-STOK.md]
 `varyant` artık "var"; öbür "sırada" satırlar koda bakılarak denetlendi, karşılıkları henüz yok. Kafelerin Yardım'ı aynı
 (`tests/fixtures/yardim-kafe.golden.json`; menü ya da kafenin Yardım'ı bilerek değişince `tests/helpers/yardim-sabit.ts`'teki
 komutla yenilenir). Kalanlar: Bugün, Kontrol listeleri ve Vardiya İngilizce olunca `yardim-metin.ts`'teki Türkçe düğme
-adları İngilizcesiyle değişir; "menü adları" sorusu menüsü Türkçe olana (dil seçmemiş kişiye) çıkar, `ekran.sube` kapısı açılınca kalkar; Yardım'ın sayfa başlığı o işle birlikte çevrilir; kasada bir düğmenin
+adları İngilizcesiyle değişir; "menü adları" sorusu menüsü Türkçe olana (dil seçmemiş kişiye) çıkar, `ekran.sube` kapısı açılınca kalkar; kasada bir düğmenin
 adı değişince Yardım'daki adı ve testteki liste (`KASA_ADLARI`) elle güncellenir.
 
 **Yönetici şube kapsamı (#599, 0.130.0).** Yönetici seçilen şubelerle
@@ -66,13 +66,21 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**PR'da: `dil-magaza` (#614, 0.143.0, göç yok).** Mağaza ekranları ve bütün retleri iki dilde; mağazaya ya da yurt dışı şubesine
+bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`docs/DIL.md` › Panelin adı). Kafelerde değişiklik
+yok; dil seçmeyende Türkiye mağazası da Türkçe kalır. Dil seçmemiş yönetici İngilizce mağazayı seçince Kaçak raporu ile
+Satışlar'daki ay bilgisi formu artık mağazanın dilinde; formun sayı kutuları da o dilin yazımını okur (binlik virgül, ondalık
+nokta). Sonraya kalan: kasa raporu iki dilde birleşince Satışlar'daki ay bilgisi formunun durum satırı (`ayDurumuEN`)
+`missingSentence(t, dil)`'e geçer; panelin dışındaki bir adresin "Sayfa bulunamadı" ekranı hesabı bilmeden çizilir ve herkeste
+aynı işareti taşır, istenirse mağaza hesabında panelin işaretine döner.
+
 **Yayında (23 Aralık): `dil-altyapi` (#610, 0.140.0, göç 0153, yalnız ekleme).** Panelin dili kişiye bağlı: Hesabım,
 Kullanıcılar, konsol ve giriş sayfalarından seçilir; kabuk, giriş, Hesabım, Hatırlatıcılarım ve ortak parçalar iki dilde,
 dil bağlı personelin kasasına gider. Kural `docs/DIL.md`. Dil seçmeyen kimsede hiçbir şey değişmez. Kasanın eşi `kisi-dili`
 (0.94.0); hangisinin önce yayına girdiği fark etmez. Sırada (hangi ekranın hangi dalgada çevrileceği `docs/DIL.md` › Hangi
 ekran İngilizce tablosundan izlenir):
 
-1. Mağaza ekranlarının kalan Türkçe parçaları; Kasa raporu ve Sayım; ay sonu tahmini ile İçgörüler kartı; günlük ekranlar; e-posta,
+1. Kasa raporu ve Sayım; ay sonu tahmini ile İçgörüler kartı; günlük ekranlar; e-posta,
    bildirim ve zil satırları. Sonra ürünler, satışlar, giderler, faturalar, ayarlar, konsolun sayfaları, asistan, yardım.
 2. Şubesinden gelen dilin kapıları (`EV_DILI_KAPILARI`) ilgili ekranlar bitince açılır; bugün kapalı.
 3. Kendi dalgasına kalan ortak parçalar: `charts.tsx`, `pos-checklist`, `scan-editor`, `line-ai`,
@@ -82,7 +90,7 @@ ekran İngilizce tablosundan izlenir):
 6. **AGENTS.md sahibin onayını ister, dokunulmadı.** Eklenecek cümle: "Ekran metni kataloğa iki dilde yazılır (docs/DIL.md);
    çevrilmiş dosyada katalog dışında görünür metin durmaz, dil kişinindir, fiş şubenin."
 
-**Dalda, birleşmeyi bekliyor: `dil-bugun` (#612, 0.142.0, göç yok).** Bugün, Genel bakış, Onaylar, Zayi & ikram ve Siparişler
+**Birleşti (23 Aralık): `dil-bugun` (#612, 0.142.0, göç yok).** Bugün, Genel bakış, Onaylar, Zayi & ikram ve Siparişler
 kişinin dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişiklik yok. Ayrı işleme: bekleyen kasa isteğinin
 zil satırı şubenin müdüründe de görünür (`docs/BILDIRIMLER.md`). Bilerek Türkçe kalan: ay sonu tahmini ve İçgörüler kartı,
 isteğin kayıttaki başlığı (Onaylar › son kararlar), zil satırları, "Düzeltip onayla" formu. `dil-kasa-sayim` (#613) ile ortak

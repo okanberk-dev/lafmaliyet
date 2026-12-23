@@ -27,6 +27,7 @@ function idbAc(): Promise<IDBDatabase> {
     };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => red(r.error);
+    // dil-sabit: teknik; ekrana çıkmaz
     r.onblocked = () => red(new Error("IndexedDB kilitli"));
   });
 }
@@ -129,6 +130,7 @@ let depo: Promise<Depo> | null = null;
 
 /** Telefonun deposu (bir kez açılır) */
 export function depoAc(): Promise<Depo> {
+  // dil-sabit: teknik; ekrana çıkmaz
   depo ??= (typeof indexedDB === "undefined" ? Promise.reject(new Error("IndexedDB yok")) : idbAc().then((db) => new IdbDepo(db) as Depo)).catch(() => new YerelDepo());
   return depo;
 }

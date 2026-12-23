@@ -328,9 +328,9 @@ Mağaza şubesinde (perakende, stok açık) kenar çubuğunda **Stok › Sayım*
 (`/panel/magaza/sayim`). Tuzla, Marina, "Tümü", yabancı kafe ve stoğu kapalı mağazada menüde yok, adres açılırsa tek cümlelik
 boş durum çizilir ve mağaza tablolarına gidilmez (bilinçli: yönetici mağaza sayımındayken şubeyi Tuzla'ya çevirince 404 yerine
 neden açılmadığını okur; kafe menülerinin hiçbiri bu adrese götürmez). Ekranlar ve sekme başlığı (`generateMetadata`,
-`sayimSayfaBasligi`: "Stock count", "Start a count", "Count #7") şubenin dilinde (`locale`; Kenya'da İngilizce); panelin
+`sayimSayfaBasligi`: "Stock count", "Start a count", "Count #7") kişinin dilinde, seçmemişse şubenin dilinde (`locale`; Kenya'da İngilizce); panelin
 çerçevesi (kenar çubuğu, telefonun üst çubuğu ve alt menüsü, başlığın üstündeki grup adı) panelin ortak menü adlarını kullanır ve
-Türkçe kalır ("Sayım", "Kontrol", "Vardiya" gibi). Komut paletine, Yardım'ın ekran listesine ve asistana girmez (palet
+kişinin seçtiği dildedir, seçmemişse Türkçe ("Sayım", "Kontrol", "Vardiya" gibi). Komut paletine, Yardım'ın ekran listesine ve asistana girmez (palet
 `NAV_GROUPS`'tan kurulur; KP-48b ve KP-49'dan sonra, kafe paleti aynı kalacak biçimde `screenFeatureOn` kapısıyla).
 
 - **Sayımlar:** durum, tür (tam, bölüm, açılış), açan, açılış anı, sayılan ürün; "Start a count" ya da açık sayım varsa
@@ -502,7 +502,7 @@ Yeniden koşmak için: `DATABASE_URL=postgres://…/<boş yerel veritabanı> npm
 ## 11. Bitiş ve onay ekranı (KP-48b)
 
 Sayımın bitişi ve onayı, KP-48a'nın sayfalarında (`/panel/magaza/sayim`, `/panel/magaza/sayim/[id]`); yeni adres yok. Ekranlar
-şubenin dilinde (`src/lib/perakende/sayim-onay-metin.ts`, Türkçe ve İngilizce), yeni ekran metni yalnız orada. Kafe sayfaları
+ekranın dilinde (kişinin, seçmemişse şubenin; [DIL.md](DIL.md); `src/lib/perakende/sayim-onay-metin.ts`, Türkçe ve İngilizce), yeni ekran metni yalnız orada. Kafe sayfaları
 mağaza tablolarını okumaz (tarama: `tests/stok-belgesi.test.ts`); Tuzla, Marina ve "Tümü" değişmez.
 
 **Sürüm.** Her eylem belgenin sürümünü taşır (Bitir, saymaya devam, onay, iptal, geri çekme). Sayfa açıldıktan sonra belge
@@ -571,7 +571,7 @@ içermez), Sıfırla seçiliyse sıfırlanacakların değeri (Σ max(0, beklenen
 değer" (fazla − eksik − sıfırlanacaklar; işlem geçmişinin Sıfırla'da sayılmayanları eksiye katan "net"iyle aynı anlam) ve
 maliyeti girilmemiş ürün sayısı (fark tarafındakiler, Sıfırla seçiliyse
 sıfırlanacaklardakiler de); ikisi de önceden hesaplı, seçim istemcide. Hatalar
-koduyla eşlenir ve şubenin dilinde yazılır (`sayimEylemHatasi`).
+koduyla eşlenir ve ekranın dilinde yazılır (`sayimEylemHatasi`).
 
 **Açılış sayımı olmayan ilk sayım.** Mağazada uygulanmış sayım yokken açılış sayımı olmayan her sayım (tam, bölüm ya da depo)
 uygulanınca açılış sayımını ve dosyadan yüklemeyi (§13) kapatır; bu yüzden uyarılır: "Bu açılış sayımı değil. Onaylanınca
@@ -655,7 +655,7 @@ ucu, aynı çevrimdışı kuyruk, aynı sözleşme (`v: 1`). Ekranlar perakende 
 
 Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dosya; ortak gövde `src/app/panel/magaza/_fis/`
 (liste, yeni, belge). Bileşenler `src/components/magaza/fis-ac-formu.tsx`, `fis-tamamla.tsx`, `fis-eylemleri.tsx`; metinler
-`src/lib/perakende/mal-kabul-metin.ts` (şubenin dilinde, tr ve en); kurallar `src/lib/perakende/mal-kabul.ts` (saf).
+`src/lib/perakende/mal-kabul-metin.ts` (kişinin, seçmemişse şubenin dilinde, tr ve en); kurallar `src/lib/perakende/mal-kabul.ts` (saf).
 
 ### Kurallar (veri katmanında)
 
@@ -1179,7 +1179,7 @@ süzgeçte en az bir ürün varken görünür. Ekranın o anki süzgecini (tüm�
   eksi "Değere katılmaz", maliyetsiz "Maliyet yok"), sayı hücresi, şubenin para biriminde ve kesriyle (KES tam şilin); para
   dönüşümü yok. Müdürün dosyasında bu iki sütunun başlığı da hücresi de yoktur ve müdürün sorgusu `alis_maliyeti`'ni okumaz
   (`maliyetGorur`; ekranla aynı yol).
-- **Dil ve ad:** başlıklar şubenin dilinde (`src/lib/perakende/stok-ozeti-metin.ts`). Dosya adı şube ve bugünün tarihi
+- **Dil ve ad:** başlıklar indirenin dilinde, seçmemişse şubenin dilinde (`src/lib/perakende/stok-ozeti-metin.ts`). Dosya adı şube ve bugünün tarihi
   (şubenin saat diliminde): `<şube>-stok-ozeti-YYYY-AA-GG.xlsx` (İngilizce `-stock-summary-`); deneme sekmesinde
   `-stok-ozeti-deneme-` (`-stock-summary-training-`).
 - **Ölçüm** (yerel Postgres, paylaşılan makine, 21 Ara): 20.001 ürünlü mağazada eksi süzgecinin 4.617 satırlık dosyası

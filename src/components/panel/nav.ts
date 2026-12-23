@@ -1002,8 +1002,11 @@ const SHORT_TITLES: Record<string, string> = {
   "/panel/sube-ekleme": E.subeEkleme,
 };
 
-/** Üst çubuk başlığı: en uzun eşleşen yol kazanır (/panel/urunler/12 → "Ürünler") */
-export function mobileTitleFor(pathname: string): string {
+/**
+ * Üst çubuk başlığı: en uzun eşleşen yol kazanır (/panel/urunler/12 → "Ürünler"). `taninmayan`: menüde olmayan adresin
+ * başlığı; mağazaya ya da yurt dışı şubesine bağlı hesapta panelin kendi adı (sidebar.tsx)
+ */
+export function mobileTitleFor(pathname: string, taninmayan = "L'Affogato"): string {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const known = new Map<string, string>();
   for (const item of [...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER]) known.set(item.href, item.label);
@@ -1013,7 +1016,7 @@ export function mobileTitleFor(pathname: string): string {
     const hit = href === "/panel" ? path === "/panel" : path === href || path.startsWith(`${href}/`);
     if (hit && (!best || href.length > best.href.length)) best = { href, label };
   }
-  return best?.label ?? "L'Affogato";
+  return best?.label ?? taninmayan;
 }
 
 // ---------------------------------------------------------------- Dil (docs/DIL.md)

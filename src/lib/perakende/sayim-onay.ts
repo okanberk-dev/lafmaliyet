@@ -7,6 +7,7 @@
  * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır.
  */
 
+import { magazaHata, turkceHata } from "./hata-metin";
 import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
 import type { KasaStokDurumu } from "./stok-kasa";
 import { gecis, type BelgeDurumu, type SayilmayanlarKarari } from "./stok-belgesi";
@@ -17,9 +18,9 @@ import { gecis, type BelgeDurumu, type SayilmayanlarKarari } from "./stok-belges
  * Ekranın gördüğü sürüm belgeninkinden farklı (başka sekme, başka yetkili ya da kasa belgeyi değiştirdi): eylem yapılmaz. Çift
  * tıklama ve iki yetkilinin aynı anda onayı tek sonuç verir (ikincisi bunu alır)
  */
-export const BELGE_DEGISTI = "Belge değişti, yeniden yükleyin";
+export const BELGE_DEGISTI = magazaHata.tr.belge.degisti;
 /** Açılış sayımının onayında mağazada uygulanmış sayım bulundu: belge düz sayıma döndü, onaylanmadı (sayimiOnayla) */
-export const ACILIS_DUZE_DONDU = "Mağazada uygulanmış bir sayım var: bu sayım düz sayıma döndü, sayfayı yeniden yükleyip yeniden onaylayın";
+export const ACILIS_DUZE_DONDU = magazaHata.tr.belge.duzeDondu;
 
 /** Eylemin taşıdığı sürüm belgeninkiyle aynı mı (sürüm verilmediyse denetlenmez: eski çağıranlar) */
 export function surumTutar(beklenen: number | null | undefined, gercek: number): boolean {
@@ -400,7 +401,7 @@ export type SayimEylemHatasi =
   | { kod: "genel"; metin: string };
 
 export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
-  const m = metin ?? "";
+  const m = turkceHata(metin);
   if (m === BELGE_DEGISTI) return { kod: "belge_degisti" };
   if (m === ACILIS_DUZE_DONDU) return { kod: "acilis_duze_dondu" };
   // Açılış sayımına çevirmenin retleri (acilisaCevirmeHatasi, ACILIS_UYGULANMIS)
@@ -408,7 +409,9 @@ export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
   if (/okutulmuş ürün yok/.test(m)) return { kod: "okutma_yok" };
   const kesirli = /adetle sayılmayan ürün var \((.*)\)/.exec(m);
   if (kesirli) return { kod: "kesirli", ad: kesirli[1] };
+  // dil-sabit: Türkçe cümle koda çevrilir (turkceHata)
   if (/kasaya tek parça gidemeyecek/.test(m)) return m.startsWith("Sıfırla") ? { kod: "sifirla_olmaz" } : { kod: "kasaya_sigmaz" };
+  // dil-sabit: Türkçe cümle koda çevrilir (turkceHata)
   if (m.startsWith("Sıfırla seçilemez")) return { kod: "sifirla_olmaz" };
   if (/(ürünü|satırı) aşıyor/.test(m)) return { kod: "cok_satir" };
   if (/Sayılmayan ürünler için seçim yapın/.test(m)) return { kod: "karar_yok" };
@@ -421,7 +424,7 @@ export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
   if (/Nedenini yazın/.test(m)) return { kod: "neden_kisa" };
   if (/^Neden en çok/.test(m)) return { kod: "neden_uzun" };
   if (/yalnız yönetici ve müdür|yalnız yönetici, müdür ve personel|Hesabınızda şube yok/.test(m)) return { kod: "yetki_yok" };
-  if (m === "Belge bulunamadı" || m === "Belge seçin") return { kod: "belge_yok" };
+  if (m === magazaHata.tr.belge.yok || m === magazaHata.tr.belge.sec) return { kod: "belge_yok" };
   if (/Kapalı şubede/.test(m)) return { kod: "sube_kapali" };
   return { kod: "genel", metin: m };
 }

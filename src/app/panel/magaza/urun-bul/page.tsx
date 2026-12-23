@@ -9,13 +9,14 @@ import { MAGAZA_URUN_BUL_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { can } from "@/lib/roles";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { urunSayfaBasligi } from "@/server/magaza-basligi";
 
 import { UrunKapali, urunKapisi } from "../urunler/ortak";
 
 /** Sekme başlığı şubenin dilinde ("Find product" / "Ürün bul") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "bul") };
+  return hazirBaslik(await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "bul"));
 }
 
 /**
@@ -36,7 +37,7 @@ async function Icerik() {
     const m = urunMetinleri(k.dil);
     return (
       <>
-        <PageHeader title={m.urunBul} path={MAGAZA_URUN_BUL_YOLU} role={k.me.role} />
+        <PageHeader title={m.urunBul} path={MAGAZA_URUN_BUL_YOLU} role={k.me.role} dil={k.dil} />
         <UrunKapali dil={k.dil} neden={k.neden} bul />
       </>
     );
@@ -45,7 +46,7 @@ async function Icerik() {
   return (
     <DilKoku dil={k.b.dil}>
       <div lang={k.b.dil} className="max-w-2xl">
-        <PageHeader title={m.urunBul} path={MAGAZA_URUN_BUL_YOLU} role={k.me.role} description={m.bulAciklama} />
+        <PageHeader title={m.urunBul} path={MAGAZA_URUN_BUL_YOLU} role={k.me.role} dil={k.b.dil} description={m.bulAciklama} />
         <UrunBulEkrani subeId={k.sube.id} kisiId={k.me.id} b={k.b} katalogYonet={can(k.me.role, "katalog.yonet")} okuyucu={k.okuyucu} kdvKodlu={k.vergi.kodlu} />
       </div>
     </DilKoku>

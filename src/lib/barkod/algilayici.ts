@@ -137,6 +137,7 @@ export interface AlgilayiciKarari {
   geriYazSira?: number;
 }
 
+// dil-sabit: klavye tuşlarının adı
 const DEGISTIRICI = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "OS", "CapsLock", "NumLock", "ScrollLock", "Fn", "FnLock", "Hyper", "Super", "Symbol", "SymbolLock"]);
 
 /**

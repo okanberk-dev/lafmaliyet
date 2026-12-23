@@ -25,6 +25,7 @@ import { acilisUyarisi, beklenenGorur, farkListesi, sayimBasligi, sayimSonrasi, 
 import { sayimYeri } from "@/server/perakende/ic-depo";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { sayimSayfaBasligi } from "@/server/magaza-basligi";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
@@ -32,7 +33,7 @@ import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
 /** Sekme başlığı şubenin dilinde ("Count #7" / "Sayım #7") */
 export async function generateMetadata({ params }: PageProps<"/panel/magaza/sayim/[id]">): Promise<Metadata> {
   const [{ id }, sube] = await Promise.all([params, selectedBranchRow().catch(() => null)]);
-  return { title: await sayimSayfaBasligi(sube, id) };
+  return hazirBaslik(await sayimSayfaBasligi(sube, id));
 }
 
 /**
@@ -61,7 +62,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   if (!k.acik)
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} />
       </>
     );
@@ -91,6 +92,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         title={m.belgeAdi(belge.id)}
         path={MAGAZA_SAYIM_YOLU}
         role={k.me.role}
+        dil={k.dil}
         description={alt}
         meta={
           <>
