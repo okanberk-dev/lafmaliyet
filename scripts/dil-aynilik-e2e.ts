@@ -57,9 +57,9 @@ const OKU = `(() => {
 /** İki yanda kendiliğinden ayrı olan: saat, süre, sunucunun portu, sürüm */
 const sade = (satir: string) => satir.replace(/^(Asil yönetim paneli) \d+\.\d+\.\d+.*$/, "$1 <sürüm>").replace(/localhost:\d+/g, "localhost").replace(/\b\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\b/g, "<saat>").replace(/\b\d+ (sn|dk|saniye|dakika) önce\b/g, "<süre>").replace(/az önce/g, "<süre>");
 
-/** Mağazaya bağlı hesabın önceki sürümdeki kenar çubuğu, bugünkü adlarla (docs/DIL.md › Panelin adı) */
+/** Mağazaya bağlı hesabın önceki sürümdeki kenar çubuğu, bugünkü adlarla; kapalı ekranın kafeyi anan açıklaması yok (docs/DIL.md › Panelin adı) */
 const markasiz = (satirlar: string[]) =>
-  satirlar.map((x) => (x === "L'Affogato" ? TR_MAGAZA_ADI : x === "Yönetim paneli" ? "Asil yönetim paneli" : x === "aria-label=L'Affogato, ana sayfa" ? `aria-label=${TR_MAGAZA_ADI}, ana sayfa` : x));
+  satirlar.filter((x) => !x.startsWith("laffogato.net'ten (uygulama ve web)")).map((x) => (x === "L'Affogato" ? TR_MAGAZA_ADI : x === "Yönetim paneli" ? "Asil yönetim paneli" : x === "aria-label=L'Affogato, ana sayfa" ? `aria-label=${TR_MAGAZA_ADI}, ana sayfa` : x));
 
 async function oku(s: Sayfa, port: number, yol: string): Promise<string[]> {
   await s.goto(`http://localhost:${port}${yol}`, { waitUntil: "networkidle" }).catch(() => {});

@@ -97,7 +97,7 @@ async function main() {
     "/panel/hatirlaticilarim",
     "/panel/yardim/personel",
   ];
-  const mudurYollari = ["/panel/magaza/urunler", "/panel/magaza/urunler?gorunum=agac", "/panel/magaza/urunler/yeni", `/panel/magaza/urunler/${urun}`, "/panel/magaza/urunler/ice-aktar", "/panel/magaza/stok", "/panel/magaza/depolar", ...ortakYollar, ...belgeler.filter((b) => b.tur === "sayim").map((b) => `/panel/magaza/sayim/${b.id}/dosya`)];
+  const mudurYollari = ["/panel/magaza/urunler", "/panel/magaza/urunler?gorunum=agac", "/panel/magaza/urunler/yeni", `/panel/magaza/urunler/${urun}`, "/panel/magaza/urunler/ice-aktar", "/panel/magaza/stok", "/panel/magaza/depolar", ...ortakYollar, ...belgeler.filter((b) => b.tur === "sayim" || b.tur === "mal_kabul").map((b) => `/panel/magaza/${TUR_YOLU[b.tur]}/${b.id}/dosya`)];
   const menu = (rol: "manager" | "staff") => [...new Set([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER, ...MAGAZA_PALETI].filter((x) => x.roles.includes(rol)).map((x) => x.href.split("#")[0]))];
 
   // Geçen ayın Satışlar'ı: kasa raporlarından dolan ay bilgisi formu ve elle yazılmış eski satır
