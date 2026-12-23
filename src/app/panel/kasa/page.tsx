@@ -45,6 +45,7 @@ import { shortDayTR } from "@/lib/cash-requests";
 import type { KasaName, MonthKasa } from "@/lib/asilpos/kasa";
 import { kasaAdi, kasaHal } from "@/lib/asilpos/kasa-adi";
 import { odemeAlanlari, type OdemeAlanlari } from "@/lib/kasa-alanlari";
+import { GECIS_GUNU_METNI } from "@/lib/perakende/satislar-metin";
 import { beklenenGunler, importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "@/lib/kasa-gunden-gune";
 import { genitive } from "@/lib/recipe-change";
 import { cumulativeRejectedText, okcCumulativeToStore, okcHasFigures, okcMonth, type OkcPrev } from "@/lib/okc-z";
@@ -68,7 +69,7 @@ import { formAsilposDay } from "@/lib/asilpos/prefill";
 import { LEGACY_POS_BRANCH_ID, posTillIds } from "@/lib/pos/tills";
 import { addDays, dayLocativeTR, isCalendarDate, longDateTR, monthTitleTR, shiftMonth, todayTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
-import { branchScopeLabel, kapsamKasalari, toplamaSubeleri, tumuMu } from "@/lib/branches";
+import { anaParaSubesi, branchScopeLabel, kapsamKasalari, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import { closedEvidenceText } from "@/lib/closed-days";
 import { modposDayView, type ModposDayView } from "@/lib/cash-modpos";
 import { aiStatus } from "@/server/ai/claude";
@@ -112,7 +113,7 @@ import {
   type CashReportDTO,
 } from "@/server/data/cash-reports";
 import { loadKasaAsilpos, loadKasaAsilposDays, loadAsilposBankPos, loadAsilposDayDetail } from "@/server/data/asilpos-day";
-import { staffBlindOn } from "@/server/asilpos/branch";
+import { loadBranchSwitchDay, staffBlindOn } from "@/server/asilpos/branch";
 import { loadKasaFirstDay, loadKasaImportedDays } from "@/server/asilpos/modpos-gunler";
 import { loadPosTillIds } from "@/server/pos/tills";
 import { asilposAutoReport, asilposIsBeko, asilposPhotoBadges, asilposPhotoState, type AsilposPhotoState } from "@/server/asilpos/foto";
@@ -290,6 +291,11 @@ interface KasaView {
   mobilPara?: boolean;
   /** Şubede Türkiye'nin cihazları beklenir mi (`turkiyeCihaziOf`): beklenmiyorsa formda yazarkasa ve fiş fotoğrafı yok. Verilmezse evet */
   turkiyeCihazi?: boolean;
+  /**
+   * Ana para biriminde olmayan şubenin AsilPOS'a geçiş günü girilmemiş: gelen günler deneme sayılır, rapor beklenmez. Müdüre
+   * sayfanın başında tek satır, günden güne "Rapor girilmedi" günleri yok. Verilmezse hayır (Türk lirası kasaları)
+   */
+  gecisGunuYok?: boolean;
   /** Geç raporda teslim alanın adı elle yazılır mı: mağazanın ve yurt dışı şubesinin kasası (`kimlikZorunlu`). Verilmezse hayır */
   elleTeslim?: boolean;
   /** Seçili kapsamın adı kasanın şubesi değilse ("Tümü", "laffogato.net"): form hangi şubeye yazdığını söyler */
@@ -372,6 +378,8 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
     odemeler: own ? odemeAlanlari(own) : undefined,
     whatsappHere: own ? bolumTipteAcik("kasaWhatsapp", own) : true,
     mobilPara: own ? mobilParaAcik(own) : false,
+    // Yalnız yabancı para birimli şubede okunur: Türk lirası kasalarında ek sorgu yok
+    gecisGunuYok: own !== undefined && !anaParaSubesi(own) && (await loadBranchSwitchDay(own.id).catch(() => "")) === null,
     turkiyeCihazi: own ? turkiyeCihaziOf(own.country) : true,
     elleTeslim: own ? kimlikZorunlu(own) : false,
     scopeLabel: many && scope !== till ? branchScopeLabel(scope, branches, dil) : null,
@@ -903,7 +911,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   ]);
   // Raporun beklendiği ilk günden önceki günler "Rapor girilmedi" olmaz ve sayılmaz (docs/KASA-RAPORU.md › Raporun
   // beklendiği ilk gün); kaydı olan gün kalır. Gün açıkken liste çizilmez: okunmaz
-  const baslangic = showForm ? null : await kasaRaporBaslangici(view.till, firstDay).catch(() => null);
+  // Geçiş günü yokken hiçbir gün beklenmez (yarın: yalnız kaydı olan günler listelenir)
+  const baslangic = showForm ? null : view.gecisGunuYok ? addDays(today, 1) : await kasaRaporBaslangici(view.till, firstDay).catch(() => null);
   const days = beklenenGunler(monthDays(month, today, monthReports), baslangic, new Set([...Object.keys(latePending), ...monthAsilpos.map((x) => x.date), ...monthModpos.map((x) => x.date), ...monthImported.map((x) => x.date)]));
   const firstRow = firstModpos !== null && (firstEver === null || firstModpos < firstEver) ? firstModpos : firstEver;
   const opened = tillOpenedOn(branchList.find((b) => b.id === tillScope));
@@ -967,6 +976,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const prevMonth = kasaPrevMonth(months, month, firstDayUnknown);
   return (
     <div className="space-y-4 lg:space-y-6">
+      {/* Geçiş gününü asıl yönetici girer (yönetim konsolu): müdüre nedeni ve kime soracağı */}
+      {view.gecisGunuYok && !owner ? <Notice tone="neutral" title={GECIS_GUNU_METNI(dil).istenir} /> : null}
       {showForm ? (
         <>
           <ScopeNote view={view} />
