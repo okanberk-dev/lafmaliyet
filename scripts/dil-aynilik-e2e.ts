@@ -12,7 +12,7 @@
  *   NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=postgres://localhost/lm_dil_e2e \
  *     E2E_ONCEKI=<önceki sürümün klasörü> npx tsx scripts/dil-aynilik-e2e.ts
  *
- * Seçenekler: E2E_PORT (3953; öncekininki bir fazlası), E2E_KANAL (chrome), E2E_YOLLAR (virgülle; verilmezse menünün yolları).
+ * Seçenekler: E2E_PORT (3953; öncekininki bir fazlası), E2E_KANAL (chrome), E2E_KLASOR (bu dalın derlemesi başka klasördeyse), E2E_YOLLAR (virgülle; verilmezse menünün yolları).
  */
 
 import type { ChildProcess } from "node:child_process";
@@ -106,7 +106,7 @@ async function main() {
   let sayfa = 0;
   const farkli: string[] = [];
   try {
-    sunucular.push(await sunucuAc(process.cwd(), PORT, DB_URL, secret), await sunucuAc(ONCEKI, PORT + 1, DB_URL, secret));
+    sunucular.push(await sunucuAc(process.env.E2E_KLASOR?.trim() || process.cwd(), PORT, DB_URL, secret), await sunucuAc(ONCEKI, PORT + 1, DB_URL, secret));
     const karsilastir = async (ad: string, yeni: Sayfa, eski: Sayfa, yol: string, bagli = false) => {
       // Sayfa açılınca yazan (okundu, son görülme) işler iki yanı farklılaştırmasın: fark varsa ikisi bir kez daha okunur
       let f: string[] = [];
