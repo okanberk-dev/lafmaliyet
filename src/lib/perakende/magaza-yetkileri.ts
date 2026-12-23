@@ -19,7 +19,9 @@
  */
 
 import type { Role } from "../constants";
+import type { Dil } from "../dil";
 import { can, canOpen, isAdmin, type Capability } from "../roles";
+import { subeMetin } from "../sube-metin";
 import { kimlikZorunlu, type SubeTipi } from "../sube-tipi";
 
 import {
@@ -443,13 +445,13 @@ export function gorunmeyenSubeler<T extends SubeTipi & { id: string }>(subeler: 
 }
 
 /** Kural b, yazım: kilitsiz personel formla göremediği şubeye yazmak istedi (kasa, sayım, zayi, kontrol listesi…) */
-export function gorunmeyenSubeyeYazilmazMetni(ad: string): string {
-  return magazaHesapMetni.tr.yazilmaz(ad);
+export function gorunmeyenSubeyeYazilmazMetni(ad: string, dil: Dil = "tr"): string {
+  return subeMetin(dil).gorunmeyen.yazilmaz(ad);
 }
 
 /** Kural b, kayıt: kilitsiz personel kimliğiyle göremediği şubenin kaydını açmak istedi (kasa raporu, fotoğraf…) */
-export function gorunmeyenSubeninKaydiMetni(ad: string): string {
-  return magazaHesapMetni.tr.kayit(ad);
+export function gorunmeyenSubeninKaydiMetni(ad: string, dil: Dil = "tr"): string {
+  return subeMetin(dil).gorunmeyen.kaydi(ad);
 }
 
 /**

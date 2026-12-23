@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { dayShortTR, durationLabel, timeRange, trClock } from "./session";
 
+import type { Dil } from "@/lib/dil";
+
 /**
  * Karaoke sayacının silinmesi ve oturumun bitirilmesinin saf kuralları (sunucu, ekran ve testler paylaşır; denetim
  * E-15 ve E-65; docs/KARAOKE.md › Sayacı silmek, bitirmek, geri açmak). Personel panelden açılan sayacı açılışından
@@ -68,9 +70,9 @@ export type KaraokeDeletePayloadT = z.output<typeof KaraokeDeletePayload>;
 const endMs = (p: { endsAt: string; extraMinutes: number }) => Date.parse(p.endsAt) + p.extraMinutes * 60_000;
 
 /** "24 Eki 21:00–23:00" (uzatmalar dahil bitiş) */
-export function sessionWhen(p: { startsAt: string; endsAt: string; extraMinutes: number }): string {
+export function sessionWhen(p: { startsAt: string; endsAt: string; extraMinutes: number }, dil: Dil = "tr"): string {
   const start = Date.parse(p.startsAt);
-  return `${dayShortTR(trClock(start).date)} ${timeRange(start, endMs(p))}`;
+  return `${dayShortTR(trClock(start).date, dil)} ${timeRange(start, endMs(p))}`;
 }
 
 /** Silme isteğinin sayacının zamanı, yükten ("24 Eki 21:00–23:00"; personelin zili ve telefon bildirimi); yük okunamazsa null */
@@ -88,8 +90,8 @@ export function karaokeDeleteTitle(p: { startsAt: string; endsAt: string; extraM
  * Ekrandaki ad: etiket, yoksa "Rezervasyonsuz oturum" (sayaç) ya da "İsimsiz rezervasyon" (site). Cümlenin öznesi olur
  * ("Rezervasyonsuz oturum bitirildi"; denetim UI-07), zildeki adla aynı
  */
-export const sessionName = (s: { customerName: string | null; source: "site" | "panel" }) =>
-  s.customerName || (s.source === "panel" ? "Rezervasyonsuz oturum" : "İsimsiz rezervasyon");
+export const sessionName = (s: { customerName: string | null; source: "site" | "panel" }, dil: Dil = "tr") =>
+  s.customerName || (s.source === "panel" ? (dil === "en" ? "Walk-in session" : "Rezervasyonsuz oturum") : dil === "en" ? "Unnamed reservation" : "İsimsiz rezervasyon");
 
 /**
  * İşlem geçmişinde oturumun adı yerine kimliği (senkron planı P5 b, KVKK): işlem geçmişinin saklama süresi yok, misafirin

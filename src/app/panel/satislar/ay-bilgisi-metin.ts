@@ -82,7 +82,7 @@ export const ayBilgisiMetin = katalog("ay bilgisi formu", {
     tumAy: (gun) => `Whole month (${gun})`,
     buguneKadar: "up to today",
     ornek: (gun) => `e.g. ${gun}`,
-    indirim: (simge) => `Manager discounts (${simge})`,
+    indirim: (simge) => `Admin discounts (${simge})`,
     kdvDahil: "Incl. VAT",
     odenmez: (simge) => `No charge / comp (${simge})`,
     odenmezIpucu: "Not in revenue: items given out that brought in no money",

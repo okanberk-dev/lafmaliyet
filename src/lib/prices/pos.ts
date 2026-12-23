@@ -14,7 +14,10 @@
 
 import { kasaIc } from "../asilpos/kasa-adi";
 import type { KasaName } from "../asilpos/kasa";
+import { bugunOrtakMetin } from "../bugun-ortak-metin";
 import { MONTH_NAMES } from "../constants";
+import type { Dil } from "../dil";
+import { ortakBicim } from "../dil/ortak-bicim";
 import { money, num } from "../format";
 import { daysBetween, todayTR } from "../reminders";
 import { PRICE_PUSH_REMINDER } from "../site-menu/push";
@@ -49,9 +52,10 @@ export function agoLabel(at: Date | string, now: Date = new Date()): string {
 }
 
 /** Kasanın ne zamandan beri geride olduğu: "bugünden beri", "dünden beri", "3 gündür" */
-export function staleForText(since: Date | string, now: Date = new Date()): string {
+export function staleForText(since: Date | string, now: Date = new Date(), dil: Dil = "tr"): string {
+  const m = bugunOrtakMetin(dil).kasadaki;
   const d = daysAgo(since, now);
-  return d === 0 ? "bugünden beri" : d === 1 ? "dünden beri" : `${num(d)} gündür`;
+  return d === 0 ? m.bugundenBeri : d === 1 ? m.dundenBeri : m.gundur(ortakBicim(dil).num(d));
 }
 
 /** Bağlı olmayan ürünün fiyatı değişince bildirimin açıklaması */
@@ -363,9 +367,11 @@ export function posBell(role: "admin" | "staff", p: PosSummaryLite, now: Date, k
  * Yöneticinin Bugün satırına personelin son 48 saatteki işaretleri: "Ayşe dün 3 fiyatı kasada işaretledi.", birden çok
  * kişide "Mehmet bugün 1 fiyatı, Ayşe dün 34 fiyatı kasada işaretledi." (verilen sırayla). Yoksa null.
  */
-export function posMarksText(marks: readonly { by: string; count: number; at: string }[], now: Date): string | null {
+export function posMarksText(marks: readonly { by: string; count: number; at: string }[], now: Date, dil: Dil = "tr"): string | null {
   if (!marks.length) return null;
-  return `${marks.map((m) => `${m.by} ${agoLabel(m.at, now).toLocaleLowerCase("tr-TR")} ${num(m.count)} fiyatı`).join(", ")} kasada işaretledi.`;
+  const m = bugunOrtakMetin(dil).kasadaki;
+  const ne = (at: string) => (dil === "en" ? m.once(daysAgo(at, now)) : agoLabel(at, now).toLocaleLowerCase("tr-TR"));
+  return m.isaretledi(marks.map((x) => m.isaret(x.by, ne(x.at), ortakBicim(dil).num(x.count))).join(", "));
 }
 
 /** Personelin son işaretleri penceresi (Bugün'deki "son 48 saat") */

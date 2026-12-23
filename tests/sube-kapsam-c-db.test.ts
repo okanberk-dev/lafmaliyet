@@ -27,7 +27,7 @@ const DB_NAME = `lm_sube_c_${process.pid}`;
 const TUZLA = "tuzla";
 const MARINA = "marina";
 
-type Who = { id: number; name: string; role: "admin" | "staff"; branchId: string | null };
+type Who = { id: number; name: string; role: "admin" | "staff" | "manager"; branchId: string | null };
 
 describe("şube kapsamı C: veritabanında", { skip: !SERVER_URL && "SUBE_C_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
@@ -138,6 +138,59 @@ describe("şube kapsamı C: veritabanında", { skip: !SERVER_URL && "SUBE_C_TEST
     assert.equal(await pendingOutOfScope(db, MARINA), 6);
     assert.equal(await pendingOutOfScope(db, ALL_BRANCHES), 0);
     await db.delete(s.staffRequests);
+  });
+
+  test("müdürün zili: kendi şubesinin karar verebildiği kasa istekleri, yöneticininkiyle aynı satır; öteki şube ve personel görmez", async () => {
+    const { kasaBell } = await import("../src/server/bell/kasa");
+    const { OTHER_BRANCH_REVIEW, reviewBranchRefusal } = await import("../src/server/staff-requests/branch");
+    const D = "2026-11-20";
+    const [m] = await db.insert(s.users).values({ email: "mehmet@test.local", name: "Mehmet", passwordHash: "x", role: "manager", branchId: MARINA }).returning({ id: s.users.id });
+    const mehmet: Who = { id: m.id, name: "Mehmet", role: "manager", branchId: MARINA };
+    // Yöneticinin kategorisindeki (maaş) satırın silme isteği: müdür karar veremez (assertOwnerRowOpen), zilinde de yok
+    const [kat] = await db.insert(s.expenseCategories).values({ name: "Örnek yönetici kategorisi", section: "personel" }).returning({ id: s.expenseCategories.id });
+    const [satir] = await db.insert(s.cashOuts).values({ date: D, branchId: MARINA, amount: 100, store: "Örnek", createdByName: "Ali" }).returning({ id: s.cashOuts.id });
+    const [gider] = await db.insert(s.expenseEntries).values({ date: D, categoryId: kat.id, amount: 100, branchId: MARINA, cashOutId: satir.id }).returning({ id: s.expenseEntries.id });
+    const before = { kind: "harcama", amount: 100, store: "Örnek", description: null, receiptDate: null, receiptNo: null, vat: null, docType: "yok", categoryId: kat.id, photoId: null, updatedAt: "", createdByName: "Ali", expense: { id: gider.id, categoryId: kat.id, updatedAt: "" } };
+    const req = (kind: (typeof s.staffRequests.$inferInsert)["kind"], subject: string, payload: Record<string, unknown>) => ({ kind, subject, day: D, title: `istek ${subject}`, payload, requestedBy: users.ayse.id, requestedByName: "Ayşe" });
+    const rows = await db
+      .insert(s.staffRequests)
+      .values([
+        req("kasa-silme", `gun:${D}`, {}),
+        req("kasa-silme", `gun:${D}:marina`, {}),
+        req("kasa-cikan", "cikan-yeni:a", { branchId: TUZLA }),
+        req("kasa-cikan", "cikan-yeni:b", { branchId: MARINA }),
+        req("kasa-cikan", `cikan:${satir.id}`, { op: "sil", day: D, branchId: MARINA, cashOutId: satir.id, before, line: null }),
+        req("kapali-gun", "gun:2026-11-18:marina", { branchId: MARINA }),
+        req("kapali-gun", "gun:2026-11-17", {}),
+      ])
+      .returning({ id: s.staffRequests.id });
+    const zil = async (kim: Who) => {
+      me = kim;
+      const items = await kasaBell({ ...kim, email: `${kim.name}@test.local`, subeKapsami: null, anaIsletme: false } as unknown as Parameters<typeof kasaBell>[0]);
+      return items.filter((n) => n.group === "onay");
+    };
+    try {
+      const mudur = await zil(mehmet);
+      assert.deepEqual(mudur.map((n) => n.href), [`/panel/onaylar#istek-${rows[1].id}`, `/panel/onaylar#istek-${rows[3].id}`, `/panel/onaylar#istek-${rows[5].id}`]);
+      assert.equal(mudur[1].title, "1 kasa isteği onay bekliyor");
+      assert.equal(mudur[2].title, "Kapalı gün onayı bekliyor");
+      // Zildeki her isteğe müdür karar verebilir; öteki şubeninkine veremez
+      for (const i of [1, 3, 5]) assert.equal(await reviewBranchRefusal(db, mehmet, rows[i].id), null);
+      assert.equal(await reviewBranchRefusal(db, mehmet, rows[0].id), OTHER_BRANCH_REVIEW);
+      // Yönetici bütün şubeleri görür; aynı isteğin satırı iki kişide aynı kimlikle (okundu ve silindi kuralı aynı)
+      const yonetici = await zil(users.ali);
+      assert.equal(yonetici.length, 5);
+      for (const n of [mudur[0], mudur[2]]) assert.deepEqual(yonetici.find((x) => x.id === n.id), n);
+      assert.deepEqual(await zil(users.ayse), [], "personelin zilinde onay satırı yok");
+      assert.deepEqual(await zil({ ...mehmet, branchId: null }), [], "şubesiz müdürde yok");
+    } finally {
+      me = users.ali;
+      await db.delete(s.staffRequests);
+      await db.delete(s.cashOuts);
+      await db.delete(s.expenseEntries);
+      await db.delete(s.expenseCategories);
+      await db.delete(s.users).where(eq(s.users.id, mehmet.id));
+    }
   });
 
   test("sayım uyarıları: fiyatsız ek kalem ve personelin geç kaydı şubenin sayımıyla", async () => {

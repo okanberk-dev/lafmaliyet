@@ -27,9 +27,12 @@
  */
 
 import { ALL_BRANCHES, type BranchScope, kapsamIcerir, tumuMu } from "./branches";
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import type { Role } from "./constants";
 import { accusativeTR } from "./format";
 import { can, canOpen } from "./roles";
+
+import type { Dil } from "@/lib/dil";
 
 export const VIEW_MODES = ["sube", "firma"] as const;
 export type ViewMode = (typeof VIEW_MODES)[number];
@@ -289,8 +292,8 @@ export function sharedCostsHidden(branchSelected: boolean, mode: ViewMode): bool
  * Faturalar, Tedarikçiler ve öbür ekranlarda işletme geneli kayıt listeye, toplama ve sayıya girmez; yerinde yalnız sayı
  * ("3 işletme geneli kayıt · Tümü'de"). Tutar ve ad yazılmaz
  */
-export function sharedRecordsNote(n: number): string {
-  return `${n} işletme geneli kayıt · Tümü'de`;
+export function sharedRecordsNote(n: number, dil: Dil = "tr"): string {
+  return bugunOrtakMetin(dil).isletmeGeneli(n);
 }
 
 /**
@@ -329,8 +332,8 @@ export function companyWideMarkText(n: number): string | null {
  * Sitenin şubesiz gönderdiği kayıtların rozeti (Tükendi, uygulama siparişleri, masa çağrıları; şube ayrımı parça 6): tek
  * şube seçili ve birden çok şube açıkken "Bütün şubeler" (site şubeyi göndermiyor, liste süzülemez); öteki hâlde yok
  */
-export function siteWideBadge(scope: BranchScope, activeBranches: number): string | null {
-  return !tumuMu(scope) && activeBranches >= 2 ? "Bütün şubeler" : null;
+export function siteWideBadge(scope: BranchScope, activeBranches: number, dil: Dil = "tr"): string | null {
+  return !tumuMu(scope) && activeBranches >= 2 ? (dil === "en" ? "All branches" : "Bütün şubeler") : null;
 }
 
 

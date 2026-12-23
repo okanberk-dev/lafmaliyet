@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useMetin, useDil } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,9 +14,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { stampTR } from "@/lib/cash-report";
-import { paraBicimi } from "@/lib/format";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { onayMetin } from "@/lib/onaylar-metin";
 import { genitive } from "@/lib/recipe-change";
-import { WASTE_KIND_LABEL } from "@/lib/waste";
+import { wasteKindLabel, wasteReasonText } from "@/lib/waste";
 import { reviewWasteRequest } from "@/server/actions/waste-requests";
 import type { LateWasteCard, WasteDeleteCard, WasteRequestCard } from "@/server/data/waste-requests";
 
@@ -32,12 +34,13 @@ import { BranchBadge, branchDayHref } from "./branch-badge";
  */
 
 export function WasteRequestCards({ cards }: { cards: WasteRequestCard[] }) {
+  const m = useMetin(onayMetin);
   return (
     <Card>
       <CardHeader
         icon={<Gift />}
-        title="Zayi ve ikram"
-        description="Personelin geç kayıt ve silme istekleri, en eski gün önce. Onaylanan kayıt isteyenin adıyla girer ya da silinir; ret notu personele görünür."
+        title={m.zayiVeIkram}
+        description={m.personelinGecKayitVe}
       />
       <div className="divide-y divide-line border-t border-line">
         {cards.map((c) => (c.kind === "zayi-gec" ? <LateWasteItem key={c.id} card={c} /> : <WasteDeleteItem key={c.id} card={c} />))}
@@ -47,6 +50,8 @@ export function WasteRequestCards({ cards }: { cards: WasteRequestCard[] }) {
 }
 
 function Head({ title, badges, by, waited, createdAt }: { title: string; badges: ReactNode; by: string; waited: string; createdAt: string }) {
+  const dil = useDil();
+  const m = useMetin(onayMetin);
   return (
     <div className="space-y-1">
       <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ink">
@@ -54,24 +59,26 @@ function Head({ title, badges, by, waited, createdAt }: { title: string; badges:
         {badges}
       </h3>
       <p className="text-[13px] text-ink-mute tabular">
-        {by} istedi · {stampTR(createdAt)} · {waited} bekliyor
+        {m.istediBekliyor(by, stampTR(createdAt, dil), waited)}
       </p>
     </div>
   );
 }
 
 function NoteField({ id, note, setNote }: { id: number; note: string; setNote: (v: string) => void }) {
+  const m = useMetin(onayMetin);
   return (
-    <Field label="Not (isteğe bağlı; personele görünür, tutar yazmayın)" htmlFor={`zayi-not-${id}`}>
+    <Field label={m.notIstegeBagliPersonele} htmlFor={`zayi-not-${id}`}>
       <Textarea id={`zayi-not-${id}`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} />
     </Field>
   );
 }
 
 function useDecide(card: { id: number; version: number; requestedByName: string }) {
+  const dil = useDil();
   const [note, setNote] = useState("");
   const [pending, start] = useActionTransition();
-  const who = genitive(card.requestedByName);
+  const who = genitive(card.requestedByName, dil);
   function decide(decision: "approve" | "reject", done: (status: "approved" | "rejected" | "gone") => string) {
     start(async () => {
       const res = await reviewWasteRequest({ id: card.id, seenVersion: card.version, decision, note: note.trim() || null });
@@ -84,9 +91,11 @@ function useDecide(card: { id: number; version: number; requestedByName: string 
 
 /** Geç kayıt isteği */
 function LateWasteItem({ card }: { card: LateWasteCard }) {
+  const dil = useDil();
+  const m = useMetin(onayMetin);
   const { note, setNote, pending, decide, who } = useDecide(card);
   // Tutarlar isteğin şubesinin para biriminde
-  const { money } = paraBicimi(card.birim);
+  const { money } = ortakBicim(dil).paraBicimi(card.birim);
   const p = card.p;
   const ikram = p.kind === "ikram";
   const z = card.report.offRevenue;
@@ -100,60 +109,60 @@ function LateWasteItem({ card }: { card: LateWasteCard }) {
         badges={
           <>
             <BranchBadge branch={card.branch} />
-            <Badge tone={ikram ? "blue" : "red"}>{WASTE_KIND_LABEL[p.kind]}</Badge>
-            <Badge tone="amber">Geç kayıt</Badge>
+            <Badge tone={ikram ? "blue" : "red"}>{wasteKindLabel(p.kind, dil)}</Badge>
+            <Badge tone="amber">{m.gecKayit}</Badge>
           </>
         }
       />
       <div className="space-y-0.5 text-sm text-ink-soft">
-        {p.reason ? <p>Neden: {p.reason}</p> : null}
-        {p.note ? <p className="break-words">Not: {p.note}</p> : null}
-        {card.message ? <p className="break-words">Açıklama: {card.message}</p> : null}
+        {p.reason ? <p>{m.neden(wasteReasonText(p.reason, dil))}</p> : null}
+        {p.note ? <p className="break-words">{m.not(p.note)}</p> : null}
+        {card.message ? <p className="break-words">{m.aciklama(card.message)}</p> : null}
       </div>
       {/* Malzeme maliyeti yalnız yöneticinin kartında (müdürün kartında anahtar yok); menü değeri ikisinde */}
       {card.cost !== undefined ? (
         <p className="text-sm text-ink tabular">
-          Malzeme maliyeti {money(card.cost)} (KDV hariç, bugünkü fiyatlarla){card.menuValue !== null ? ` · menü değeri ${money(card.menuValue)}` : ""}
+          {m.malzemeMaliyetiKdvHaric(money(card.cost))}{card.menuValue !== null ? m.menuDegeri(money(card.menuValue)) : ""}
         </p>
       ) : card.menuValue !== null ? (
-        <p className="text-sm text-ink tabular">Menü değeri {money(card.menuValue)}</p>
+        <p className="text-sm text-ink tabular">{m.menuDegeri2(money(card.menuValue))}</p>
       ) : null}
-      <section aria-label="O gün" className="space-y-1 rounded-card bg-panel px-3 py-2.5 text-[13px] leading-5">
+      <section aria-label={m.oGun} className="space-y-1 rounded-card bg-panel px-3 py-2.5 text-[13px] leading-5">
         {card.sameDay.length ? (
           <p className="font-medium text-warn">
-            O gün aynı kalemden {card.sameDay.length} kayıt var: {card.sameDay.join(", ")}
+            {m.oGunAyniKalemden(card.sameDay.length, card.sameDay.join(", "))}
           </p>
         ) : (
-          <p className="text-ink-soft">O gün aynı kalemden kayıt yok.</p>
+          <p className="text-ink-soft">{m.oGunAyniKalemdenKayit}</p>
         )}
-        {card.otherPending.length ? <p className="font-medium text-warn">Aynı gün ve kalem için başka bekleyen istek var ({card.otherPending.join(", ")})</p> : null}
-        {card.asilposRefusal ? <p className="font-medium text-warn">{card.asilposRefusal} Bu isteği reddedin.</p> : null}
+        {card.otherPending.length ? <p className="font-medium text-warn">{m.ayniGunVeKalem(card.otherPending.join(", "))}</p> : null}
+        {card.asilposRefusal ? <p className="font-medium text-warn">{m.buIstegiReddedin(card.asilposRefusal)}</p> : null}
         {ikram && !card.asilposRefusal && z !== null && card.ikramRecorded !== null ? (
           card.ikramFromAsilpos ? (
             // AsilPOS'un gün sonu gelen gün: ödenmez tutarı ve liste AsilPOS'un; bu kayıt (hammadde ikramı) ikisini değiştirmez
             <p className="text-ink tabular">
-              Z ödenmez {money(z)} · AsilPOS&apos;un ikram ve zayi listesi {money(card.ikramRecorded)}
+              {m.zOdenmezAsilposUn(money(z), money(card.ikramRecorded))}
             </p>
           ) : (
             <p className="text-ink tabular">
-              Z ödenmez {money(z)} · kayıtlı ikram menü değeri {money(card.ikramRecorded)} → bu kayıtla {money(card.ikramRecorded + (card.menuValue ?? 0))}
+              {m.zOdenmezKayitliIkram(money(z), money(card.ikramRecorded), money(card.ikramRecorded + (card.menuValue ?? 0)))}
             </p>
           )
         ) : null}
-        <p className="text-ink-soft">{card.report.exists ? "O günün kasa raporu gönderilmiş; özetinde bu kayıt yok." : "O günün kasa raporu yok."}</p>
+        <p className="text-ink-soft">{card.report.exists ? m.oGununKasaRaporu : m.oGununKasaRaporuYok}</p>
         {card.countDone ? <p className="font-medium text-warn">{card.countDone}</p> : null}
         <Link href={branchDayHref("/panel/zayi", card)} className="inline-flex items-center gap-1 font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink pointer-coarse:py-2.5">
-          <ExternalLink size={14} aria-hidden="true" /> Günü aç
+          <ExternalLink size={14} aria-hidden="true" /> {m.gunuAc}
         </Link>
       </section>
       <NoteField id={card.id} note={note} setNote={setNote} />
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={() => decide("reject", () => `${who} isteği reddedildi`)} disabled={pending}>
-          <X size={15} /> Reddet
+        <Button variant="ghost" onClick={() => decide("reject", () => m.istegiReddedildi(who))} disabled={pending}>
+          <X size={15} /> {m.reddet}
         </Button>
         {card.asilposRefusal ? null : (
-          <Button onClick={() => decide("approve", () => `${card.item} ${card.dayLong} gününe eklendi`)} disabled={pending}>
-            <Check size={15} /> Onayla ve ekle
+          <Button onClick={() => decide("approve", () => m.gununeEklendi(card.item, card.dayLong))} disabled={pending}>
+            <Check size={15} /> {m.onaylaVeEkle}
           </Button>
         )}
       </div>
@@ -163,10 +172,12 @@ function LateWasteItem({ card }: { card: LateWasteCard }) {
 
 /** Silme isteği */
 function WasteDeleteItem({ card }: { card: WasteDeleteCard }) {
+  const dil = useDil();
+  const m = useMetin(onayMetin);
   const { note, setNote, pending, decide, who } = useDecide(card);
   const [confirm, setConfirm] = useState(false);
   const e = card.entry;
-  const done = (status: "approved" | "rejected" | "gone") => (status === "gone" ? "İstek kapandı; kayıt zaten silinmişti" : status === "approved" ? "Kayıt silindi" : `${who} isteği reddedildi`);
+  const done = (status: "approved" | "rejected" | "gone") => (status === "gone" ? m.istekKapandiKayitZaten : status === "approved" ? m.kayitSilindi : m.istegiReddedildi(who));
   return (
     <article id={`istek-${card.id}`} className="scroll-mt-24 space-y-3 px-5 py-4">
       <div className="space-y-1">
@@ -175,31 +186,31 @@ function WasteDeleteItem({ card }: { card: WasteDeleteCard }) {
             {card.item} · {card.dayLong}
           </span>
           <BranchBadge branch={card.branch} />
-          <Badge tone={e.kind === "ikram" ? "blue" : "red"}>{WASTE_KIND_LABEL[e.kind]}</Badge>
-          <Badge tone="red">Silme</Badge>
+          <Badge tone={e.kind === "ikram" ? "blue" : "red"}>{wasteKindLabel(e.kind, dil)}</Badge>
+          <Badge tone="red">{m.silme}</Badge>
         </h3>
         <p className="text-sm font-medium text-ink tabular">{card.enteredText}</p>
         <p className="text-[13px] text-ink-mute tabular">
-          {card.requestedByName} istedi · {stampTR(card.createdAt)} · {card.waited} bekliyor
+          {m.istediBekliyor(card.requestedByName, stampTR(card.createdAt, dil), card.waited)}
         </p>
-        {card.message ? <p className="text-sm break-words text-ink-soft">Neden: {card.message}</p> : null}
-        {e.reason || e.note ? <p className="text-[13px] break-words text-ink-mute">Kayıtta: {[e.reason, e.note].filter(Boolean).join(" · ")}</p> : null}
+        {card.message ? <p className="text-sm break-words text-ink-soft">{m.neden(card.message)}</p> : null}
+        {e.reason || e.note ? <p className="text-[13px] break-words text-ink-mute">{m.kayitta([e.reason && wasteReasonText(e.reason, dil), e.note].filter(Boolean).join(" · "))}</p> : null}
       </div>
-      {card.gone ? <Notice tone="neutral" size="sm" title="Kayıt zaten silinmiş" /> : null}
-      {card.inReportMail ? <Notice tone="warn" size="sm" title="Bu kayıt o günün kasa e-postasında" text="Silinirse e-postadaki özetle tutmaz." /> : null}
+      {card.gone ? <Notice tone="neutral" size="sm" title={m.kayitZatenSilinmis} /> : null}
+      {card.inReportMail ? <Notice tone="warn" size="sm" title={m.buKayitOGunun} text={m.silinirseEPostadakiOzetle} /> : null}
       {!card.gone ? <NoteField id={card.id} note={note} setNote={setNote} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         {card.gone ? (
           <Button variant="secondary" onClick={() => decide("approve", done)} disabled={pending}>
-            Kapat
+            {m.kapat}
           </Button>
         ) : (
           <>
             <Button variant="ghost" onClick={() => decide("reject", done)} disabled={pending}>
-              <X size={15} /> Reddet
+              <X size={15} /> {m.reddet}
             </Button>
             <Button variant="danger" onClick={() => setConfirm(true)} disabled={pending}>
-              <Trash2 size={15} /> Onayla ve sil
+              <Trash2 size={15} /> {m.onaylaVeSil}
             </Button>
           </>
         )}
@@ -212,9 +223,9 @@ function WasteDeleteItem({ card }: { card: WasteDeleteCard }) {
           decide("approve", done);
         }}
         pending={pending}
-        confirmLabel="Sil"
-        title={`${card.item} kaydı silinsin mi?`}
-        description="Kayıt silinir, stok tutarlılığından da çıkar."
+        confirmLabel={m.sil}
+        title={m.kaydiSilinsinMi(card.item)}
+        description={m.kayitSilinirStokTutarliligindan}
       />
     </article>
   );

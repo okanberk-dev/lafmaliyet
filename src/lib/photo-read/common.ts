@@ -7,6 +7,8 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import { addDays, isCalendarDate } from "@/lib/reminders";
 
 import type { AmountRaw, IssueRaw } from "./schemas";
+import type { Dil } from "@/lib/dil";
+import { fotoMetin } from "./foto-metin";
 
 export type Confidence = "high" | "medium" | "low";
 const RANK: Record<Confidence, number> = { high: 2, medium: 1, low: 0 };
@@ -59,35 +61,44 @@ export function businessDayOf(date: string | null, time: string | null): string 
 }
 
 /** Belge türünün adı ("Bu bir … gibi görünüyor") */
-export const DOC_NAMES: Record<string, string> = {
-  bank_pos_end_of_day: "banka POS gün sonu fişi",
-  z_report: "Z raporu",
-  fiscal_z_report: "yazarkasa (banka POS) Z raporu",
-  x_report: "X raporu (gün içi)",
-  period_report: "mali hafıza / dönem raporu",
-  batch_slip: "banka gün sonu fişi",
-  software_z: "Eski kasa Z raporu",
-  purchase_receipt: "alışveriş fişi",
-  invoice: "fatura",
-  e_archive_invoice: "e-Arşiv fatura",
-  other: "başka bir belge",
+export const docNames = (dil: Dil = "tr"): Record<string, string> => {
+  const soz = fotoMetin(dil);
+  return {
+    bank_pos_end_of_day: soz.common.bankaPosGunSonu,
+    z_report: soz.common.zRaporu,
+    fiscal_z_report: soz.common.yazarkasaBankaPosZ,
+    x_report: soz.common.xRaporuGunIci,
+    period_report: soz.common.maliHafizaDonemRaporu,
+    batch_slip: soz.common.bankaGunSonuFisi,
+    software_z: soz.common.eskiKasaZRaporu,
+    purchase_receipt: soz.common.alisverisFisi,
+    invoice: soz.common.fatura,
+    e_archive_invoice: soz.common.eArsivFatura,
+    other: soz.common.baskaBirBelge,
+  };
 };
+export const DOC_NAMES = docNames();
 
 /** Fotoğrafın sorunları (not_a_document okunamadı sayılır, ayrı metni var) */
-export const ISSUE_TEXT: Record<Exclude<IssueRaw, "not_a_document">, string> = {
-  cut_off: "Fişin bir kısmı fotoğrafa girmemiş; eksik alan olabilir.",
-  blurry: "Fotoğraf bulanık; turuncu alanları fişle karşılaştırın.",
-  glare: "Fişte parlama var; turuncu alanları fişle karşılaştırın.",
-  faded: "Baskı silik; turuncu alanları fişle karşılaştırın.",
-  multiple_documents: "Fotoğrafta birden fazla fiş var; yalnız bir fişi çekin.",
-  handwritten_changes: "Fişte elle yapılmış düzeltme var; rakamları kontrol edin.",
-  contains_instructions: "Fişte alışılmadık yazılar var; rakamları fişle tek tek karşılaştırın.",
+export const issueText = (dil: Dil = "tr"): Record<Exclude<IssueRaw, "not_a_document">, string> => {
+  const soz = fotoMetin(dil);
+  return {
+    cut_off: soz.common.fisinBirKismiFotografa,
+    blurry: soz.common.fotografBulanikTuruncuAlanlari,
+    glare: soz.common.fisteParlamaVarTuruncu,
+    faded: soz.common.baskiSilikTuruncuAlanlari,
+    multiple_documents: soz.common.fotograftaBirdenFazlaFis,
+    handwritten_changes: soz.common.fisteElleYapilmisDuzeltme,
+    contains_instructions: soz.common.fisteAlisilmadikYazilarVar,
+  };
 };
+export const ISSUE_TEXT = issueText();
 
 /** Görüntü sorunları: güveni "high" olmayan alanlara bağlanır (o alanlar turuncu olur) */
 export const IMAGE_ISSUES: readonly IssueRaw[] = ["faded", "blurry", "glare"];
 
-export const UNREADABLE_TEXT = "Fotoğraf okunamadı: rakamlar seçilmiyor. Fişi düz tutup ışıkta yeniden çekin ya da elle yazın.";
+export const unreadableText = (dil: Dil = "tr") => fotoMetin(dil).common.fotografOkunamadiRakamlar;
+export const UNREADABLE_TEXT = unreadableText();
 
 /** Şirket adındaki ekler: aynı mağazanın farklı yazılışı ("MİGROS TİCARET A.Ş." / "Migros") aynı sayılsın */
 const COMPANY_WORDS = new Set(["a", "s", "as", "ltd", "sti", "tic", "ticaret", "san", "sanayi", "ve", "anonim", "limited", "sirketi"]);

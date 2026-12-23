@@ -7,8 +7,6 @@
 // Çalıştırma: npx tsx --test tests/bildirim-alicilari.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { karaokePullError } from "../src/lib/karaoke/sync-text";
@@ -33,7 +31,9 @@ import { siteFailureText, SOLD_OUT_TEXT } from "../src/lib/site-menu/sold-out";
 import { isStageSetupFailure, STAGE_OFF_ERROR, STAGE_STAFF_ERROR, stageFailureMessage, type StageFailure } from "../src/lib/site-orders/stage";
 import { emailErrorFor, emailFailedLine, siteErrorFor, STAFF_EMAIL_ERROR, STAFF_SITE_ERROR, staffSiteText } from "../src/lib/staff-errors";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 function fnBody(src: string, name: string): string {
   const start = src.indexOf(`export async function ${name}`);
@@ -306,8 +306,8 @@ test("Tükendi: personel okuma ve yazımın kurulum hatasında sabit metin (sonu
   assert.equal(staffSiteText(), STAFF_SITE_ERROR);
   // Çekirdek iki yolda da rolü ve sonucu verir (okuma da: önceden yöneticinin metniyle dönüyordu)
   const core = read("src/server/site-menu/sold-out-core.ts");
-  assert.match(core, /siteFailureText\(e\.message, e\.cause as PushFailure \| undefined, me\.role, \{ consequence \}\)/);
-  assert.match(core, /siteFailureText\(`\$\{e\.message\}; \$\{consequence\}\.`, e\.failure, me\.role, \{ consequence, read: true \}\)/);
+  assert.match(core, /siteFailureText\(siteHatasi\(e\.message\), e\.cause as PushFailure \| undefined, me\.role, \{ consequence: cozHata\(consequence\) \}\)/);
+  assert.match(core, /siteFailureText\(`\$\{siteHatasi\(e\.message\)\}; \$\{cozHata\(consequence\)\}\.`, e\.failure, me\.role, \{ consequence: cozHata\(consequence\), read: true \}\)/);
   assert.equal([...core.matchAll(/await liveItem\(me, secret, c\.id, /g)].length, 2);
 });
 

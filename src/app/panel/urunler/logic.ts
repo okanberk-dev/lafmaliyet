@@ -208,6 +208,15 @@ export function menuAverages(rows: AverageRow[]): { count: number; costRatio: nu
   };
 }
 
+/**
+ * Genel bakış'ın "Bütün menü" alt satırı: menuAverages ile birim kârın basit ortalaması, aynı kuralla (reçetesi olmayan ürün
+ * katılmaz). Durum kayıttaki değerdir, dile göre değişmez: çevrilmiş adıyla karşılaştırılmaz
+ */
+export function menuAverageRow(rows: (AverageRow & { unitProfit: number })[]) {
+  const reciped = rows.filter((r) => r.status !== "Reçete yok");
+  return { ...menuAverages(rows), unitProfit: reciped.length ? reciped.reduce((a, r) => a + r.unitProfit, 0) / reciped.length : null };
+}
+
 /** Ayın kâr dökümüne giren ürün satırı (Ürünler sayfasındaki `ProductRow`'un alanları) */
 export interface SoldProfitRow {
   status: ProductStatus;

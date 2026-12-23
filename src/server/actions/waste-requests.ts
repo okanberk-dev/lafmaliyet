@@ -7,12 +7,15 @@ import { genitive } from "@/lib/recipe-change";
 import { longDateTR } from "@/lib/reminders";
 import { wasteRequestLog } from "@/lib/waste-requests";
 import { zFormBranch } from "@/lib/branches";
+import { dilli, zMetin } from "@/lib/dil/hata";
 import { asActor, opsLevel } from "@/lib/roles";
+import { zayiMetin } from "@/lib/zayi-ekran-metin";
 import { requireCan } from "@/server/auth/dal";
 import { ekranAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
 import { formBranch, withBranchScope } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 import { proposeLateWaste, proposeWasteDelete, reviewWasteRequestCore } from "@/server/waste/core";
 
@@ -32,7 +35,7 @@ const clientKey = z
   .transform((v) => v ?? null);
 
 /** Yöneticiye açıklama / neden: zorunlu, 3–300 */
-const zMessage = z.string().trim().min(3, "Açıklama en az 3 karakter olmalı").max(300, "Açıklama en çok 300 karakter");
+const zMessage = z.string().trim().min(3, zMetin(zayiMetin, (m) => m.aciklamaEnAz3)).max(300, zMetin(zayiMetin, (m) => m.aciklamaEnCok300));
 
 const lateSchema = z
   .object({
@@ -40,7 +43,7 @@ const lateSchema = z
     kind: z.enum(["zayi", "ikram"]),
     productId: z.number().int().positive().nullable(),
     ingredientId: z.number().int().positive().nullable(),
-    qty: z.number({ message: "Miktar girin" }).finite().positive("Miktar sıfırdan büyük olmalı").max(10_000, "Miktar çok büyük"),
+    qty: z.number({ message: zMetin(zayiMetin, (m) => m.miktarGirin) }).finite().positive(zMetin(zayiMetin, (m) => m.miktarSifirdanBuyukOlmali)).max(10_000, zMetin(zayiMetin, (m) => m.miktarCokBuyuk)),
     reason: zOptText(60),
     note: zOptText(300),
     message: zMessage,
@@ -48,7 +51,7 @@ const lateSchema = z
     /** Formun şubesi (addWasteEntry gibi); göndermeyen eski sekmede seçili fiziksel şube */
     branchId: zFormBranch,
   })
-  .refine((d) => (d.productId === null) !== (d.ingredientId === null), "Bir ürün ya da bir hammadde seçin");
+  .refine((d) => (d.productId === null) !== (d.ingredientId === null), zMetin(zayiMetin, (m) => m.birUrunYaDa));
 
 /**
  * Personel: geç zayi / ikram kaydı isteği (kilitli dün ve dünden önceki 14 gün). Kayıt onaya kadar yazılmaz; yönetici
@@ -58,7 +61,7 @@ export async function requestLateWaste(input: z.input<typeof lateSchema>) {
   return attempt(async () => {
     const me = await requireCan("kayit.yaz");
     // Yönetici ve müdür doğrudan girer
-    if (opsLevel(me.role) === "admin") throw new UserError("Yönetici doğrudan girer; istek gerekmez");
+    if (opsLevel(me.role) === "admin") throw new UserError(dilli(zayiMetin, (m) => m.yoneticiDogrudanGirerIstek));
     const { branchId, ...data } = lateSchema.parse(input);
     // Kaydın ineceği şube formun gösterdiği (addWasteEntry ile aynı kapı); kilit de o şubenin kasasından
     const sube = await formBranch(branchId, "waste", { requireExplicit: true });
@@ -69,7 +72,7 @@ export async function requestLateWaste(input: z.input<typeof lateSchema>) {
     pushNewRequest(out);
     if (out.created) {
       const p = out.payload;
-      await logActivity(me, "Geç zayi / ikram kaydı istendi", wasteRequestLog({ name: p.name, qty: p.qty, unit: p.unit, dayText: longDateTR(p.date), reason: p.reason, message: data.message }));
+      await logActivity(me, "Geç zayi / ikram kaydı istendi", wasteRequestLog({ name: p.name, qty: p.qty, unit: p.unit, dayText: longDateTR(p.date, "tr"), reason: p.reason, message: data.message }));
     }
     refresh();
     return { id: out.row.id, version: out.row.version };
@@ -82,13 +85,13 @@ const deleteSchema = z.object({ id: z.number().int().positive(), message: zMessa
 export async function requestWasteDelete(input: z.input<typeof deleteSchema>) {
   return attempt(async () => {
     const me = await requireCan("kayit.yaz");
-    if (opsLevel(me.role) === "admin") throw new UserError("Yönetici doğrudan siler; istek gerekmez");
+    if (opsLevel(me.role) === "admin") throw new UserError(dilli(zayiMetin, (m) => m.yoneticiDogrudanSilerIstek));
     const data = deleteSchema.parse(input);
     const out = await proposeWasteDelete(getDb(), asActor(me, "staff"), data);
     pushNewRequest(out);
     if (out.created || out.row.version > 1) {
       const e = out.payload.entry;
-      await logActivity(me, "Zayi kaydının silinmesi istendi", wasteRequestLog({ name: e.name, qty: e.qty, unit: e.unit, dayText: `${longDateTR(e.date)} · ${e.createdByName} girmişti`, reason: null, message: data.message }));
+      await logActivity(me, "Zayi kaydının silinmesi istendi", wasteRequestLog({ name: e.name, qty: e.qty, unit: e.unit, dayText: `${longDateTR(e.date, "tr")} · ${e.createdByName} girmişti`, reason: null, message: data.message }));
     }
     refresh();
     return { id: out.row.id, version: out.row.version };
@@ -122,6 +125,6 @@ export async function reviewWasteRequest(input: z.input<typeof reviewSchema>) {
     else if (out.status === "gone") await logActivity(me, "Silme isteği kapandı", `${r.title} ${tail} · kayıt zaten silinmişti`);
     else await logActivity(me, late ? "Geç kayıt onaylandı" : "Silme onaylandı", `${r.title} ${tail}`);
     refresh();
-    return { status: out.status, who: genitive(r.requestedByName) };
+    return { status: out.status, who: genitive(r.requestedByName, await istekDili()) };
   });
 }

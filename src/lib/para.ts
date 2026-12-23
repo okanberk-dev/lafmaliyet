@@ -10,7 +10,9 @@
  */
 
 import { type BranchRow, type BranchScope, tumuMu } from "./branches";
+import { zMetin } from "./dil/hata";
 import { paraBicimi, type ParaBicimi } from "./format";
+import { paraMetin } from "./para-metin";
 import { ANA_PARA_BIRIMI } from "./sube-tipi";
 
 /** Ana para biriminin biçimi ("Tümü", firma kipi, işletme geneli kayıt) */
@@ -83,4 +85,4 @@ export function kesirAsar(v: number, para: Pick<ParaBicimi, "kesir">): boolean {
 }
 
 /** Kesirsiz para biriminde küsuratlı tutarın ret metni */
-export const KESIRSIZ_TUTAR = "Bu şubenin para biriminde küsurat yok: tutarı tam yazın";
+export const KESIRSIZ_TUTAR = zMetin(paraMetin, (m) => m.kesirsizTutar);

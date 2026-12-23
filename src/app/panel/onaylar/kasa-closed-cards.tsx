@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useMetin, useDil } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { Notice } from "@/components/ui/notice";
 import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { stampTR } from "@/lib/cash-report";
 import { closedEvidenceText } from "@/lib/closed-days";
+import { onayKasaMetin } from "@/lib/onaylar-kasa-metin";
 import { genitive } from "@/lib/recipe-change";
 import { longDateTR } from "@/lib/reminders";
 import { reviewClosedDay } from "@/server/actions/closed-days";
@@ -27,18 +29,20 @@ import { BranchBadge, kasaDayHref } from "./branch-badge";
  */
 
 export function ClosedDayItem({ card, site }: { card: ClosedDayCard; site?: ReactNode }) {
+  const dil = useDil();
+  const m = useMetin(onayKasaMetin);
   const [note, setNote] = useState("");
   const [pending, start] = useActionTransition();
-  const lines = closedEvidenceText(card.evidence);
+  const lines = closedEvidenceText(card.evidence, dil);
   const red = lines.red.length > 0;
-  const who = genitive(card.requestedByName);
+  const who = genitive(card.requestedByName, dil);
 
   function decide(decision: "approve" | "reject") {
     start(async () => {
       const res = await reviewClosedDay({ id: card.id, seenVersion: card.version, decision, note: note.trim() || null });
       if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
-      toast.success(decision === "approve" ? "Kapalı gün onaylandı" : `${who} bildirimi reddedildi`, {
-        description: decision === "approve" ? `${longDateTR(card.date)} için eksik rapor ve liste uyarıları kalktı.` : "Personel raporu girecek.",
+      toast.success(decision === "approve" ? m.kapaliGunOnaylandi : m.bildirimiReddedildi(who), {
+        description: decision === "approve" ? m.icinEksikRaporVe(longDateTR(card.date, dil)) : m.personelRaporuGirecek,
       });
     });
   }
@@ -47,18 +51,19 @@ export function ClosedDayItem({ card, site }: { card: ClosedDayCard; site?: Reac
     <article id={`istek-${card.id}`} className="scroll-mt-24 space-y-3 px-5 py-4">
       <div className="space-y-1">
         <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ink">
-          <span className="min-w-0 break-words">Kapalı gün · {longDateTR(card.date)}</span>
-          <Badge tone="gray">Kapalı gün</Badge>
+          <span className="min-w-0 break-words">{m.kapaliGun(longDateTR(card.date, dil))}</span>
+          <Badge tone="gray">{m.kapaliGun2}</Badge>
           <BranchBadge branch={card.branch} />
-          {card.run ? <Badge tone="amber">{card.run.days} gün üst üste kapalı bildirimi</Badge> : null}
+          {card.run ? <Badge tone="amber">{m.gunUstUsteKapali(card.run.days)}</Badge> : null}
         </h3>
         <p className="text-[13px] text-ink-mute tabular">
-          {card.requestedByName} · {stampTR(card.createdAt)}
+          {card.requestedByName} · {stampTR(card.createdAt, dil)}
         </p>
-        {card.reason ? <p className="text-sm break-words text-ink-soft">Neden: {card.reason}</p> : null}
+        {/* dil-sabit: kişinin yazdığı açıklama */}
+        {card.reason ? <p className="text-sm break-words text-ink-soft">{m.neden(card.reason)}</p> : null}
       </div>
-      <section aria-label="Kanıt" className="space-y-1.5 rounded-card bg-panel px-3 py-2.5 text-[13px] leading-5">
-        <p className="font-medium text-ink">O gün panelde</p>
+      <section aria-label={m.kanit} className="space-y-1.5 rounded-card bg-panel px-3 py-2.5 text-[13px] leading-5">
+        <p className="font-medium text-ink">{m.oGunPanelde}</p>
         {lines.red.length || lines.warn.length || lines.info.length ? (
           <ul className="space-y-1">
             {lines.red.map((x) => (
@@ -79,26 +84,26 @@ export function ClosedDayItem({ card, site }: { card: ClosedDayCard; site?: Reac
             ))}
           </ul>
         ) : (
-          <p className="text-ink-soft">Kasa raporu, kasadan çıkan, zayi, kontrol listesi, karaoke ve personel kaydı yok.</p>
+          <p className="text-ink-soft">{m.kasaRaporuKasadanCikan}</p>
         )}
         {site}
         <Link href={kasaDayHref(card)} className="inline-flex items-center gap-1 font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink pointer-coarse:py-2.5">
-          <ExternalLink size={14} aria-hidden="true" /> Günü aç
+          <ExternalLink size={14} aria-hidden="true" /> {m.gunuAc}
         </Link>
       </section>
-      <p className="text-[13px] leading-5 text-ink-mute">Onaylamadan önce o günün {kasaIc(card.kasa)} / banka POS&apos;una bakın; satış varsa reddedin.</p>
-      <Field label="Not (bütün personele görünür; tutar yazmayın)" htmlFor={`not-${card.id}`}>
+      <p className="text-[13px] leading-5 text-ink-mute">{m.onaylamadanOnceOGunun(kasaIc(card.kasa, dil))}</p>
+      <Field label={m.notButunPersoneleGorunur} htmlFor={`not-${card.id}`}>
         <Textarea id={`not-${card.id}`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} />
       </Field>
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={() => decide("reject")} disabled={pending}>
-          <X size={15} /> Reddet
+          <X size={15} /> {m.reddet}
         </Button>
         <Button onClick={() => decide("approve")} disabled={pending || red}>
-          <Check size={15} /> Onayla
+          <Check size={15} /> {m.onayla}
         </Button>
       </div>
-      {red ? <p className="text-right text-[13px] text-bad">O gün kayıt var; kapalı onaylanamaz.</p> : null}
+      {red ? <p className="text-right text-[13px] text-bad">{m.oGunKayitVar}</p> : null}
     </article>
   );
 }

@@ -6,6 +6,8 @@ import { z } from "zod";
 
 import { PROFIT_TARGET_ERROR, PROFIT_TARGET_KEY, PROFIT_TARGET_MAX, profitTargetLog, profitTargetOf, profitTargetScopeName, withProfitTarget } from "@/lib/ay-sonu-hedef";
 import { ALL_BRANCHES, yabanciParaKapsami } from "@/lib/branches";
+import { dilli } from "@/lib/dil/hata";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { YABANCI_KAR_HEDEFI } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
@@ -33,7 +35,7 @@ export async function saveProfitTarget(input: z.input<typeof targetSchema>): Pro
     kapsamYazimKapisi(scope === ALL_BRANCHES ? null : scope, me);
     const branches = await listBranches();
     // yönetici-kapsamı: muaf hedefin anahtarı; kapsam yukarıda denetlendi
-    if (scope !== ALL_BRANCHES && !branches.some((b) => b.id === scope && b.kind === "fiziksel")) throw new UserError("Şube bulunamadı");
+    if (scope !== ALL_BRANCHES && !branches.some((b) => b.id === scope && b.kind === "fiziksel")) throw new UserError(dilli(kararHata, (m) => m.subeBulunamadi));
     // Hedef ay sonu tahminiyle karşılaştırılır; tahmin Türkiye'nin bordrosuyla ve mal maliyetiyle kurulur (ülkeye göre
     // bordro yok; P11 yalnız KDV hariç ciroyu ve kayıtlı giderlerle kârı getirdi): yabancı para birimli şubeye hedef yazılmaz. Genel bakış P10a'dan beri o şubede açık ("hazir"; src/lib/ekran-para.ts): P3'ün para kapısı
     // (paraAcikOlmali) reddetmeyeceği için kapı burada

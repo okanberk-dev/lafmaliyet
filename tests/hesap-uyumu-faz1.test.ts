@@ -9,12 +9,9 @@
 // Çalıştırma: npx tsx --test tests/hesap-uyumu-faz1.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
-const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = turkceKaynak;
 
 // --- 4. Kasa formunun "Diğer" ipucu ---------------------------------------------------------------------------
 
@@ -311,7 +308,7 @@ test("sürüm 1: POS komisyonu: kasa kartı olmayan ay kartsız ay formülüyle 
   assert.ok(Math.abs((pm.cells.get("commission:pos")?.value ?? 0) - pm.revenue! * st.komisyon * st.kartOrani) < 1e-6);
 });
 
-import { salesPosSub } from "../src/app/panel/dashboard-breakdowns";
+import { posKomisyonuNotu, salesPosSub } from "../src/app/panel/dashboard-breakdowns";
 import { salesBreakdowns } from "../src/app/panel/satislar/breakdowns";
 import { POS_COMMISSION_SAME_NOTE, posCommissionNote } from "../src/lib/calc/engine";
 
@@ -371,7 +368,8 @@ test("POS komisyonu: süren ayda liste kasa raporlarından kısaysa Satışlar l
   assert.equal(salesPosSub(null), null);
   // Satışlar ve Genel bakış Satışlar'ın tutarını ve onun metnini kullanır
   assert.match(read("src/app/panel/satislar/page.tsx"), /model\.salesPosCommission\(month\)[,)]/);
-  assert.match(read("src/app/panel/page.tsx"), /posCommissionNote\(salesPos\)/);
+  assert.match(read("src/app/panel/page.tsx"), /posKomisyonuNotu\(salesPos\)/);
+  assert.equal(posKomisyonuNotu(spc), posCommissionNote(spc), "Genel bakış'ın notu motorunki");
   assert.match(read("src/app/panel/dashboard-breakdowns.ts"), /model\.salesPosCommission\(d\.month\)/);
 });
 
@@ -623,6 +621,8 @@ test("Komisyon ekranı: markası belirsiz satırı ve şube görünümünün not
 
 import { duplicateAlertDetail, duplicateCellWarn, duplicateExpenses, sameExpenseName } from "../src/lib/calc/duplicate-expense";
 import { fixedCellRefusal } from "../src/lib/fixed-expense-rules";
+
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 test("bitmiş sabit gider: bitişten sonraki aya yeni tutar yazılmaz; var olanı düzeltmek ve silmek serbest", () => {
   const item = { name: "Part-time çalışan", endMonth: "2026-11" };

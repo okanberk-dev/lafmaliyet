@@ -8,7 +8,14 @@
 
 import { z } from "zod";
 
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
+import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 import { ANA_PARA_BIRIMI, type IsTuru, type Sahiplik, type SubeDili } from "./sube-tipi";
+
+import type { Dil } from "@/lib/dil";
+import { kararHata } from "./karar-hata-metin";
+import { hataKaydet, ikiDilde } from "./dil/hata";
+import { subeMetin } from "./sube-metin";
 
 /** Panelin varsayılan şubesi; şubesiz geçmiş veri bununla işaretlendi (migration 0054) */
 export const DEFAULT_BRANCH_ID = "tuzla";
@@ -411,7 +418,7 @@ export function selectedChannel<T extends Pick<BranchRow, "id" | "kind">>(scope:
 }
 
 /** Online kanal seçiliyken kasa ve stok satırlarının yerindeki tek metin (Bugün, Kasadaki fiyatlar) */
-export const CHANNEL_NO_TILL = "Bu kanalın kasası ve stoğu yok";
+export const CHANNEL_NO_TILL = bugunOrtakMetin.tr.kanalKasasiYok;
 
 /**
  * İşletme geneli ekranda gösterilen kasa satırları (Tedarikçiler'in işlenmemiş kasa ödemeleri; docs/SUBE.md › Ödemeler):
@@ -448,7 +455,7 @@ function varsayilanSube(branches: readonly Pick<BranchRow, "id">[]): string | nu
 }
 
 /** Kasadan ödemenin kasası belirsizken (Tümü ya da online kanal, birden çok kasa) eylemin ve formun metni */
-export const TILL_REQUIRED = "Kasadan ödeme hangi şubenin kasasından çıktı? Şubeyi seçin";
+export const TILL_REQUIRED = kararHata.tr.hangiKasadan;
 
 /**
  * Tedarikçiye kasadan ödemenin yeni Teslim satırının varsayılan kasası (docs/SUBE.md › Yazarken hangi şube): seçili
@@ -468,7 +475,7 @@ export function defaultTill(scope: BranchScope, branches: readonly BranchRow[]):
  * belirsizse kayıt reddedilir (seçimsiz kayıt "Tümü"de Tuzla'ya inmez).
  */
 export function chooseTill(raw: string | null | undefined, scope: BranchScope, branches: readonly BranchRow[]): { id: string } | { error: string } {
-  if (raw) return tillBranches(branches).some((b) => b.id === raw) ? { id: raw } : { error: "Şube bulunamadı ya da pasif (sayfayı yenileyin)" };
+  if (raw) return tillBranches(branches).some((b) => b.id === raw) ? { id: raw } : { error: kararHata.tr.subeYokYaDaPasif };
   const id = defaultTill(scope, branches);
   return id ? { id } : { error: TILL_REQUIRED };
 }
@@ -488,8 +495,9 @@ export function namedTill(rows: readonly BranchRow[], id: string): { id: string;
  * olabilir; çerez sekmeler arasında ortak). Kasa etkin bir fiziksel şube olmalı; şubesine kilitli personel yalnız kendi
  * şubesine yazar (`lock`). Sorun yoksa null, varsa kullanıcının göreceği metin.
  */
-export function formTillError(raw: string, known: readonly BranchRow[], lock: string | null): string | null {
-  return formPhysicalError(raw, known, lock, { has: "kasası", to: "kasasına" });
+export function formTillError(raw: string, known: readonly BranchRow[], lock: string | null, dil: Dil = "tr"): string | null {
+  const m = subeMetin(dil);
+  return formPhysicalError(raw, known, lock, { has: m.branches.kasasi, to: m.branches.kasasina }, dil);
 }
 
 /**
@@ -497,24 +505,26 @@ export function formTillError(raw: string, known: readonly BranchRow[], lock: st
  * şube): `formTillError`'ın sayım karşılığı. Sayım formun gösterdiği şubeye iner, gönderim anındaki seçime değil; şube
  * etkin bir fiziksel şube olmalı (kanalın stoğu olmaz), şubesine kilitli personel yalnız kendi şubesini sayar.
  */
-export function formCountError(raw: string, known: readonly BranchRow[], lock: string | null): string | null {
-  return formPhysicalError(raw, known, lock, { has: "stoğu", to: "sayımına" });
+export function formCountError(raw: string, known: readonly BranchRow[], lock: string | null, dil: Dil = "tr"): string | null {
+  const m = subeMetin(dil);
+  return formPhysicalError(raw, known, lock, { has: m.branches.stogu, to: m.branches.sayimina }, dil);
 }
 
 /** Kasa ve sayım formlarının ortak kuralı; metinler yalnız neye yazıldığını söyler */
-function formPhysicalError(raw: string, known: readonly BranchRow[], lock: string | null, words: { has: string; to: string }): string | null {
+function formPhysicalError(raw: string, known: readonly BranchRow[], lock: string | null, words: { has: string; to: string }, dil: Dil = "tr"): string | null {
+  const m = subeMetin(dil);
   const b = known.find((x) => x.id === raw);
-  if (!b || !b.active) return FORM_BRANCH_GONE;
-  if (b.kind !== "fiziksel") return `${b.name} kanalının ${words.has} olmaz; sayfayı yenileyin`;
-  return lockError(raw, b.name, known, lock, words.to);
+  if (!b || !b.active) return m.branches.formunSubesiBulunamadiYa;
+  if (b.kind !== "fiziksel") return m.branches.kanalininOlmazSayfayiYenileyin(b.name, words.has);
+  return lockError(raw, b.name, known, lock, words.to, dil);
 }
 
-const FORM_BRANCH_GONE = "Formun şubesi bulunamadı ya da kapalı; sayfayı yenileyin";
 
 /** Şubesine kilitli personel yalnız kendi şubesine yazar; değilse null */
-function lockError(raw: string, name: string, known: readonly BranchRow[], lock: string | null, to: string): string | null {
+function lockError(raw: string, name: string, known: readonly BranchRow[], lock: string | null, to: string, dil: Dil = "tr"): string | null {
+  const m = subeMetin(dil);
   if (lock === null || raw === lock) return null;
-  return `Hesabınız ${known.find((x) => x.id === lock)?.name ?? lock} şubesinde; ${name} ${to} yazamazsınız`;
+  return m.branches.hesabinizSubesindeYazamazsiniz(known.find((x) => x.id === lock)?.name ?? lock, name, to);
 }
 
 /**
@@ -532,14 +542,17 @@ export type FormBranchKind = "till" | "count" | "waste" | "sales" | "expense" | 
 export const EXPENSE_SHARED = "isletme";
 
 /** "Tümü" seçiliyken (birden çok kasa açık) şubeye özgü yazımın şubesi gelmediyse: sessizce Tuzla'ya inmez */
-export const BRANCH_REQUIRED = "Hangi şubeye yazılsın? Şubeyi seçin";
+export const branchRequired = (dil: Dil = "tr") => subeMetin(dil).branches.hangiSubeyeYazilsinSubeyi;
+export const BRANCH_REQUIRED = hataKaydet(ikiDilde(branchRequired));
 
 /** Formun gösterdiği kapsam ile seçim ayrıştı (çerez sekmeler arasında ortak; `shownScopeError`) */
-export const SCOPE_CHANGED = "Şube seçimi başka sekmede değişti; sayfayı yenileyin";
+export const scopeChanged = (dil: Dil = "tr") => subeMetin(dil).branches.subeSecimiBaskaSekmede;
+export const SCOPE_CHANGED = hataKaydet(ikiDilde(scopeChanged));
 
 /** Online kanal seçiliyken satış yazımı (kanalın kasa satışı yok) */
-export function salesChannelError(name: string): string {
-  return `${name} kanalının kasa satışı yok; şube seçiciden şubeyi seçin`;
+export function salesChannelError(name: string, dil: Dil = "tr"): string {
+  const m = subeMetin(dil);
+  return m.branches.kanalininKasaSatisiYok(name);
 }
 
 /**
@@ -547,18 +560,19 @@ export function salesChannelError(name: string): string {
  * kendi şubesine yazar. Sorun yoksa null, varsa kullanıcının göreceği metin. Kasa ve sayım metinleri `formTillError`,
  * `formCountError` ile aynı.
  */
-export function formBranchError(raw: string, kind: FormBranchKind, known: readonly BranchRow[], lock: string | null): string | null {
-  if (kind === "till") return formTillError(raw, known, lock);
-  if (kind === "count") return formCountError(raw, known, lock);
-  if (kind === "waste") return formPhysicalError(raw, known, lock, { has: "zayisi", to: "zayisine" });
-  if (kind === "checklist") return formPhysicalError(raw, known, lock, { has: "kontrol listesi", to: "kontrol listesine" });
+export function formBranchError(raw: string, kind: FormBranchKind, known: readonly BranchRow[], lock: string | null, dil: Dil = "tr"): string | null {
+  const m = subeMetin(dil);
+  if (kind === "till") return formTillError(raw, known, lock, dil);
+  if (kind === "count") return formCountError(raw, known, lock, dil);
+  if (kind === "waste") return formPhysicalError(raw, known, lock, { has: m.branches.zayisi, to: m.branches.zayisine }, dil);
+  if (kind === "checklist") return formPhysicalError(raw, known, lock, { has: m.branches.kontrolListesi, to: m.branches.kontrolListesine }, dil);
   if (kind === "expense" && raw === EXPENSE_SHARED) {
-    return lock === null ? null : `Hesabınız ${known.find((x) => x.id === lock)?.name ?? lock} şubesinde; işletme geneline yazamazsınız`;
+    return lock === null ? null : m.branches.hesabinizSubesindeIsletmeGeneline(known.find((x) => x.id === lock)?.name ?? lock);
   }
   const b = known.find((x) => x.id === raw);
-  if (!b || !b.active) return FORM_BRANCH_GONE;
-  if (kind === "sales" && b.kind !== "fiziksel") return salesChannelError(b.name);
-  return lockError(raw, b.name, known, lock, kind === "sales" ? "satışına" : "giderine");
+  if (!b || !b.active) return m.branches.formunSubesiBulunamadiYa;
+  if (kind === "sales" && b.kind !== "fiziksel") return salesChannelError(b.name, dil);
+  return lockError(raw, b.name, known, lock, kind === "sales" ? m.branches.satisina : m.branches.giderine, dil);
 }
 
 /**
@@ -610,26 +624,26 @@ export function pickFormBranch(o: {
   requireExplicit?: boolean;
   /** Şube gelmeyince inilen şube; verilmezse Tuzla. Kapsamlı yöneticide kümenin ilk açık şubesi (`kapsamVarsayilani`) */
   varsayilan?: string;
-}): { id: string | null } | { error: string } {
+}, dil: Dil = "tr"): { id: string | null } | { error: string } {
   const varsayilan = o.varsayilan ?? DEFAULT_BRANCH_ID;
   if (o.raw) {
-    const error = formBranchError(o.raw, o.kind, o.known, o.lock);
+    const error = formBranchError(o.raw, o.kind, o.known, o.lock, dil);
     if (error) return { error };
     return { id: o.kind === "expense" && o.raw === EXPENSE_SHARED ? null : o.raw };
   }
   if (o.kind === "expense") {
     const d = costBranchDefault(o.scope, o.known);
-    return "ask" in d ? { error: BRANCH_REQUIRED } : { id: d.id };
+    return "ask" in d ? { error: branchRequired(dil) } : { id: d.id };
   }
   const chosen = o.known.find((b) => b.id === o.scope);
   const many = tillBranches(o.known).length > 1;
   if (o.kind === "sales") {
-    if (chosen && chosen.kind !== "fiziksel") return { error: salesChannelError(chosen.name) };
+    if (chosen && chosen.kind !== "fiziksel") return { error: salesChannelError(chosen.name, dil) };
     if (!tumuMu(o.scope)) return { id: o.scope };
-    return o.requireExplicit && many ? { error: BRANCH_REQUIRED } : { id: varsayilan };
+    return o.requireExplicit && many ? { error: branchRequired(dil) } : { id: varsayilan };
   }
   if (chosen?.kind === "fiziksel") return { id: chosen.id };
-  return o.requireExplicit && many ? { error: BRANCH_REQUIRED } : { id: varsayilan };
+  return o.requireExplicit && many ? { error: branchRequired(dil) } : { id: varsayilan };
 }
 
 /**
@@ -637,8 +651,8 @@ export function pickFormBranch(o: {
  * mu. Kapsamla silen yazımlar (Satışlar › Ayı temizle, MK4-c'de kalktı; `assertShownScope`) bunu sorardı: çerez sekmeler arasında ortaktır, Marina'nın
  * penceresi "Tümü"de onaylanınca iki şubenin listesi giderdi. Tutarsa null
  */
-export function shownScopeError(shown: unknown, current: BranchScope): string | null {
-  return typeof shown === "string" && shown === current ? null : SCOPE_CHANGED;
+export function shownScopeError(shown: unknown, current: BranchScope, dil: Dil = "tr"): string | null {
+  return typeof shown === "string" && shown === current ? null : scopeChanged(dil);
 }
 
 /** Form şube kimliğinin girdi kuralı (sunucu eylemleri; boş: eski sekme göndermedi) */
@@ -651,11 +665,12 @@ export const zFormBranch = z.string().max(BRANCH_ID_MAX).nullish();
  * süzüyordu (21 Kasım denetimi #14). Kilit yoksa (yönetici, şubesiz personel, şubesi pasif) ya da kaydın şubesi yoksa
  * null; başka şubeninse kullanıcının göreceği metin.
  */
-export function otherBranchError(branchId: string | null | undefined, known: readonly BranchRow[], lock: string | null): string | null {
+export function otherBranchError(branchId: string | null | undefined, known: readonly BranchRow[], lock: string | null, dil: Dil = "tr"): string | null {
+  const m = subeMetin(dil);
   // yönetici-kapsamı: muaf müdür ve kilitli personel; kapsamlı yönetici staffBranchRefusal'da bundan önce sorulur
   if (lock === null || branchId == null || branchId === lock) return null;
   const name = (id: string) => known.find((x) => x.id === id)?.name ?? id;
-  return `Bu kayıt ${name(branchId)} şubesinin; hesabınız ${name(lock)} şubesinde`;
+  return m.branches.buKayitSubesininHesabiniz(name(branchId), name(lock));
 }
 
 /**
@@ -728,9 +743,10 @@ export function mcpBranchScope(raw: string, known: readonly BranchRow[]): { scop
 }
 
 /** Seçimin ekrandaki adı ("Tümü", "Marina") */
-export function branchScopeLabel(scope: BranchScope, known: readonly BranchRow[]): string {
-  if (tumuMu(scope)) return "Tümü";
-  return known.find((b) => b.id === scope)?.name ?? "Tümü";
+export function branchScopeLabel(scope: BranchScope, known: readonly BranchRow[], dil: Dil = "tr"): string {
+  const tumu = dil === "en" ? "All" : "Tümü";
+  if (tumuMu(scope)) return tumu;
+  return known.find((b) => b.id === scope)?.name ?? tumu;
 }
 
 /** Dosyanın ve başlığın kapsam adı: "Bütün şubeler"; kapsamlı yöneticinin kümesinde şubelerinin adları; tek şubede şubenin adı */
@@ -829,19 +845,8 @@ export function monthWriteNote(scope: BranchScope, known: readonly BranchRow[]):
  * Şube görünümünün bilgi notu (Gelir-gider, Genel bakış): neyin şubenin, neyin işletme genelinin olduğu
  * (docs/SUBE.md › Şube görünümünde maliyet)
  */
-export function branchViewNote(b: { name: string; kind: BranchKind }, opts: { sharedHidden?: boolean } = {}): { title: string; text: string } {
-  const [what, to, of] = b.kind === "online" ? ["kanal", "kanala", "kanalın"] : ["şube", "şubeye", "şubenin"];
+export function branchViewNote(b: { name: string; kind: BranchKind }, opts: { sharedHidden?: boolean } = {}, dil: Dil = "tr"): { title: string; text: string } {
   // İşletme geneli giderler alanı (şube ayrımı parça 6): "Yalnız not" kipinde tutar yazılmaz, "Tutarla göster" kipinde
   // bilgi satırı (Faz 5)
-  const shared = opts.sharedHidden
-    ? `${of} kârına girmez, tutarı burada yazılmaz; Tümü'de bir kez sayılır (bölüştürme yok; tutarıyla görmek için Hesabım › Şube görünümü › İşletme geneli giderler: Tutarla göster).`
-    : `${of} kârına girmez: "İşletme geneli payı (bilgi)" satırında toplamı görünür, Tümü'de bir kez sayılır (bölüştürme yok).`;
-  return {
-    title: `${b.name} seçili: yalnız bu ${what}; işletme geneli giderler ${opts.sharedHidden ? "yalnız not" : "bilgi olarak"}`,
-    text:
-      `Ciro, kasa, personel ve bu ${to} bağlı giderler yalnız bu ${of}. İşletme geneli giderler (şubesi seçilmemiş harcama ve sabit ` +
-      `gider, işletme geneli faturalar, Gelir-gider'e elle yazılan tutarlar, komisyon faturaları) ${shared} Bu ${to} seçilmiş faturalar ${of} giderinde; ` +
-      `şubesi seçilmemiş faturalar hiçbir şubede yok (Faturalar › Tümü'de "Şubesi seçilmemiş" kutusu). Mal maliyeti ${of} satışından ` +
-      `reçeteye göre (stok devri işletme genelinde). İşletmenin toplamı, sayımlı mal maliyeti ve elle yazılan tutarlar için soldan Tümü'nü seçin.`,
-  };
+  return genelBakisHesapMetin(dil).subeSecili(b.name, b.kind === "online", Boolean(opts.sharedHidden));
 }

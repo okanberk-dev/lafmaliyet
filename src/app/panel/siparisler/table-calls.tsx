@@ -4,14 +4,16 @@ import { BellRing, Check, LoaderCircle } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { refreshLive } from "@/components/panel/live/store";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { num } from "@/lib/format";
 import { callAgeLabel, callReasonText } from "@/lib/site-orders/calls";
+import { yerAdi } from "@/lib/site-orders/feed";
 import type { SiteCall } from "@/lib/site-orders/schema";
+import { siparisMetin } from "@/lib/site-orders/siparis-metin";
 import { ackTableCall } from "@/server/actions/table-calls";
 
 /**
@@ -30,23 +32,25 @@ async function refreshAfterAck(): Promise<void> {
  * çekilir). Çağrının zili kabuktaki uyarı motorunda çalar (alert-center.tsx).
  */
 export function TableCalls({ calls, now, siteWide = null }: { calls: SiteCall[]; now: number; /** "Bütün şubeler" (şube ayrımı parça 6) */ siteWide?: string | null }) {
+  const m = useMetin(siparisMetin);
+  const { num } = useBicim();
   return (
     <Card>
       <CardHeader
         icon={<BellRing />}
-        title="Masa çağrıları"
-        description="Masaya gidince Gördüm'e dokunun; çağrı sitede de kapanır."
+        title={m.masaCagrilari}
+        description={m.masayaGidinceGordumE}
         meta={
           <>
             <Badge tone="amber" dot>
-              {num(calls.length)} masa bekliyor
+              {m.masaBekliyor(num(calls.length))}
             </Badge>
             {siteWide ? <Badge tone="gray">{siteWide}</Badge> : null}
           </>
         }
       />
       <div className="px-5 pb-5">
-        <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" aria-label="Açık masa çağrıları">
+        <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" aria-label={m.acikMasaCagrilari}>
           {calls.map((c) => (
             <CallCard key={c.id} call={c} now={now} />
           ))}
@@ -57,6 +61,8 @@ export function TableCalls({ calls, now, siteWide = null }: { calls: SiteCall[];
 }
 
 function CallCard({ call: c, now }: { call: SiteCall; now: number }) {
+  const dil = useDil();
+  const m = useMetin(siparisMetin);
   const [pending, start] = useActionTransition();
   const [tapped, setTapped] = useState(false);
   const busy = useRef(false);
@@ -71,7 +77,7 @@ function CallCard({ call: c, now }: { call: SiteCall; now: number }) {
         if (res.ok) toast.success(res.data.message, res.data.note ? { description: res.data.note } : undefined);
         else toast.error(res.error);
       } catch {
-        toast.error("Panele ulaşılamadı; bağlantıyı kontrol edip tekrar deneyin.");
+        toast.error(m.paneleUlasilamadiBaglantiyiKontrol);
       } finally {
         await refreshAfterAck();
         busy.current = false;
@@ -84,10 +90,10 @@ function CallCard({ call: c, now }: { call: SiteCall; now: number }) {
     <li className="flex min-w-0 flex-col gap-3 rounded-card bg-surface p-3.5 ring-2 ring-brass-500" aria-busy={inFlight || undefined}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-xl leading-7 font-semibold tracking-tight break-words text-ink">{c.label}</p>
-          <p className="mt-0.5 text-[15px] leading-6 font-medium text-warn">{callReasonText(c.reason)}</p>
+          <p className="text-xl leading-7 font-semibold tracking-tight break-words text-ink">{yerAdi(c.label, dil)}</p>
+          <p className="mt-0.5 text-[15px] leading-6 font-medium text-warn">{callReasonText(c.reason, dil)}</p>
         </div>
-        <span className="text-[13px] text-ink-mute tabular">{callAgeLabel(c.createdAt, now)}</span>
+        <span className="text-[13px] text-ink-mute tabular">{callAgeLabel(c.createdAt, now, dil)}</span>
       </div>
       <Button
         variant="primary"
@@ -95,10 +101,10 @@ function CallCard({ call: c, now }: { call: SiteCall; now: number }) {
         className="h-auto min-h-12 w-full py-2 text-base"
         disabled={inFlight}
         onClick={ack}
-        aria-label={`${c.label}: Gördüm`}
+        aria-label={m.gordum(yerAdi(c.label, dil))}
       >
         {inFlight ? <LoaderCircle size={18} className="shrink-0 animate-spin" aria-hidden="true" /> : <Check size={18} className="shrink-0" aria-hidden="true" />}
-        Gördüm
+        {m.gordum2}
       </Button>
     </li>
   );

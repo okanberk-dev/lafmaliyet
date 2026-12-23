@@ -1,7 +1,10 @@
 import { carryCheck, carryDiffText, CASH_TOLERANCE, changesText, computeCash, diffKind, diffText, lastRevision, stampTR, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
-import { money, num, pct } from "@/lib/format";
 import { ANA_PARA_BICIMI } from "@/lib/para";
 import { kurus } from "./money";
+import { dilYereli, type Dil } from "./dil";
+import { bicim } from "@/lib/dil/bicim";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
 
 /**
  * Yöneticinin Kasa gün görünümündeki "ladmin" bölümü (saf; docs/arsiv/MODPOS-API.md › Nerede görünür; tests/modpos-kasa.test.ts):
@@ -51,114 +54,129 @@ export interface LadminCashOut {
   createdByName: string | null;
 }
 
-const share = (v: number, total: number) => (total > 0.004 && Math.abs(v) >= 0.01 ? pct(v / total, 0) : null);
+const share = (v: number, total: number, dil: Dil = "tr") => {
+  const { pct } = ortakBicim(dil);
+  return (total > 0.004 && Math.abs(v) >= 0.01 ? pct(v / total, 0) : null);
+};
 
 /** Ödeme satırları (tutar ve ciroya göre payı); boş kanal yazılmaz, nakit ve kart her zaman */
-export function paymentLines(p: { cash: number; card: number; mealCard: number; online: number; other: number }, total: number): DayLine[] {
+export function paymentLines(p: { cash: number; card: number; mealCard: number; online: number; other: number }, total: number, dil: Dil = "tr"): DayLine[] {
+  const soz = kasaRaporuMetin(dil);
+  const { money } = bicim(dil);
   const rows: [string, number, boolean][] = [
-    ["Nakit", p.cash, true],
-    ["Kredi / banka kartı", p.card, true],
-    ["Yemek kartı", p.mealCard, false],
+    [soz.cashLadmin.nakit, p.cash, true],
+    [soz.cashLadmin.krediBankaKarti, p.card, true],
+    [soz.cashLadmin.yemekKarti, p.mealCard, false],
     ["Online", p.online, false],
-    ["Diğer", p.other, false],
+    [soz.cashLadmin.diger, p.other, false],
   ];
-  return rows.filter(([, v, always]) => always || Math.abs(v) >= 0.01).map(([label, v]) => ({ label, value: money(v), sub: share(v, total) }));
+  return rows.filter(([, v, always]) => always || Math.abs(v) >= 0.01).map(([label, v]) => ({ label, value: money(v), sub: share(v, total, dil) }));
 }
 
 /**
  * "Ödemelerin toplamı" satırı: toplamla tutuyorsa `words.same` ("Z toplamıyla aynı"), tutmuyorsa farkı turuncu
  * (`words.from`: "Z toplamından 120 ₺ eksik")
  */
-export function paymentsTotalLine(paymentsTotal: number, total: number, words: { same: string; from: string }, tolerance = 0.01): DayLine {
+export function paymentsTotalLine(paymentsTotal: number, total: number, words: { same: string; from: string }, tolerance = 0.01, dil: Dil = "tr"): DayLine {
+  const soz = kasaRaporuMetin(dil);
+  const { money } = bicim(dil);
   const gap = kurus(paymentsTotal - total);
   const even = Math.abs(gap) < tolerance;
   return {
-    label: "Ödemelerin toplamı",
+    label: soz.cashLadmin.odemelerinToplami,
     value: money(paymentsTotal),
-    sub: even ? words.same : `${words.from} ${money(Math.abs(gap))} ${gap > 0 ? "fazla" : "eksik"}`,
+    sub: even ? words.same : `${words.from} ${money(Math.abs(gap))} ${gap > 0 ? soz.cashLadmin.fazla : soz.cashLadmin.eksik}`,
     tone: even ? null : "warn",
     strong: true,
   };
 }
 
 /** Ortalama: toplam / adet (adet yoksa ya da 0'sa null) */
-export function perUnit(total: number, count: number | null): string | null {
+export function perUnit(total: number, count: number | null, dil: Dil = "tr"): string | null {
+  const { money } = bicim(dil);
   return count && count > 0 ? money(kurus(total / count)) : null;
 }
 
 /** Üstteki karolar: Z toplamı, fiş sayısı (ortalamasıyla), ödenmez / ikram, indirim, kasa farkı, ertesi güne devreden */
-export function ladminFacts(r: LadminReport): DayFact[] {
+export function ladminFacts(r: LadminReport, dil: Dil = "tr"): DayFact[] {
+  const soz = kasaRaporuMetin(dil);
+  const { money, num } = bicim(dil);
   const c = computeCash(r);
-  const avg = perUnit(r.zTotal, r.receipts);
+  const avg = perUnit(r.zTotal, r.receipts, dil);
   const kind = diffKind(r.cashDiff);
   return [
-    { label: "Toplam satış (Z)", value: money(r.zTotal), sub: r.zNo ? `Z no ${r.zNo}` : "Z no yazılmadı" },
-    { label: "Fiş sayısı", value: r.receipts !== null ? num(r.receipts) : "–", sub: avg ? `ortalama fiş ${avg}` : null },
+    { label: soz.cashLadmin.toplamSatisZ, value: money(r.zTotal), sub: r.zNo ? soz.cashLadmin.zNo(r.zNo) : soz.cashLadmin.zNoYazilmadi },
+    { label: soz.cashLadmin.fisSayisi, value: r.receipts !== null ? num(r.receipts) : "–", sub: avg ? soz.cashLadmin.ortalamaFis(avg) : null },
     // Ödenmez Z toplamının içindeyse ayın cirosuna girmeyen tutar burada söylenir (docs/KASA-RAPORU.md › Ciro ve ödenmez)
     {
-      label: "Ödenmez / ikram",
+      label: soz.cashLadmin.odenmezIkram,
       value: r.offRevenue !== null ? money(r.offRevenue) : "–",
-      sub: r.offRevenue === null ? "girilmedi" : c.offInZTotal ? `ciroya girmez: ciro ${money(c.revenue)}` : "ciroya girmez",
+      sub: r.offRevenue === null ? soz.cashLadmin.girilmedi : c.offInZTotal ? soz.cashLadmin.ciroyaGirmezCiro(money(c.revenue)) : soz.cashLadmin.ciroyaGirmez,
     },
-    { label: "İndirim", value: r.discounts !== null && r.discounts !== undefined ? money(r.discounts) : "–", sub: r.discounts !== null && r.discounts !== undefined ? null : "girilmedi" },
-    { label: "Kasa farkı", value: diffText(r.cashDiff, ANA_PARA_BICIMI), sub: "sayılan − olması gereken", tone: kind === "even" ? "good" : "warn" },
-    { label: "Ertesi güne devreden", value: money(c.carryOver), sub: r.handedOver ? `sayımdan sonra ${money(r.handedOver)} teslim` : null },
+    { label: soz.cashLadmin.indirim, value: r.discounts !== null && r.discounts !== undefined ? money(r.discounts) : "–", sub: r.discounts !== null && r.discounts !== undefined ? null : soz.cashLadmin.girilmedi },
+    { label: soz.cashLadmin.kasaFarki, value: diffText(r.cashDiff, ANA_PARA_BICIMI, dil), sub: soz.cashLadmin.sayilanOlmasiGereken, tone: kind === "even" ? "good" : "warn" },
+    { label: soz.cashLadmin.ertesiGuneDevreden, value: money(c.carryOver), sub: r.handedOver ? soz.cashLadmin.sayimdanSonraTeslim(money(r.handedOver)) : null },
   ];
 }
 
 /** Ödeme satırları ve toplamı (Z'ye göre pay) */
-export function ladminPayments(r: LadminReport): DayLine[] {
+export function ladminPayments(r: LadminReport, dil: Dil = "tr"): DayLine[] {
+  const soz = kasaRaporuMetin(dil);
   const c = computeCash(r);
   // Paylar ve toplam ciroya göre: ödenmez / ikram ödeme türü değil, Z toplamının içindeyse cirodan çıkar
-  const words = c.offInZTotal ? { same: "ciroyla aynı", from: "cirodan" } : { same: "Z toplamıyla aynı", from: "Z toplamından" };
+  const words = c.offInZTotal ? { same: soz.cashLadmin.ciroylaAyni, from: soz.cashLadmin.cirodan } : { same: soz.cashLadmin.zToplamiylaAyni, from: soz.cashLadmin.zToplamindan };
   // Formun, dökümün ve e-postanın kuralı: 1 ₺'tan küçük fark (bozuk para) tutuyor sayılır
-  return [...paymentLines(r, c.revenue), paymentsTotalLine(c.paymentsTotal, c.revenue, words, CASH_TOLERANCE)];
+  return [...paymentLines(r, c.revenue, dil), paymentsTotalLine(c.paymentsTotal, c.revenue, words, CASH_TOLERANCE, dil)];
 }
 
 /**
  * Nakit kasanın hesabı: açılış (dünkü devirle tutuyor mu) + nakit satış + gün içinde giren − kasadan çıkan = olması
  * gereken; sayılan, fark, teslim ve devreden; ertesi günün açılışı bu devirle tutuyor mu
  */
-export function ladminCash(r: LadminReport, prev: { date: string; amount: number } | null, next: { date: string; openingCash: number } | null): DayLine[] {
+export function ladminCash(r: LadminReport, prev: { date: string; amount: number } | null, next: { date: string; openingCash: number } | null, dil: Dil = "tr"): DayLine[] {
+  const soz = kasaRaporuMetin(dil);
+  const { money } = bicim(dil);
   const c = computeCash(r);
   const carry = carryCheck(r.date, r.openingCash, prev);
   const after = next ? carryCheck(next.date, next.openingCash, { date: r.date, amount: c.carryOver }) : null;
   const lines: DayLine[] = [
     {
-      label: "Açılış (devir)",
+      label: soz.cashLadmin.acilisDevir,
       value: money(r.openingCash),
-      sub: carry ? `önceki raporun devri ${money(carry.carry)}: açılış ${carryDiffText(carry, ANA_PARA_BICIMI)}` : prev ? "önceki raporun devriyle aynı" : null,
+      sub: carry ? soz.cashLadmin.oncekiRaporunDevriAcilis(money(carry.carry), carryDiffText(carry, ANA_PARA_BICIMI, dil)) : prev ? soz.cashLadmin.oncekiRaporunDevriyleAyni : null,
       tone: carry ? "warn" : null,
     },
-    { label: "+ Nakit satış", value: money(r.cash) },
-    { label: "+ Gün içinde giren", value: money(r.cashIn ?? 0), sub: "bozuk para, nakit tahsilat, nakit bahşiş" },
-    { label: "− Kasadan çıkan", value: money(r.cashOut), sub: r.cashOutNote },
-    { label: "= Olması gereken", value: money(c.expectedCash), strong: true },
-    { label: "Sayılan", value: money(r.countedCash), sub: `sayan ${r.countedByName ?? r.submittedByName}` },
-    { label: "Fark", value: diffText(c.cashDiff, ANA_PARA_BICIMI), tone: c.kind === "even" ? "good" : "warn", strong: true },
+    { label: soz.cashLadmin.nakitSatis, value: money(r.cash) },
+    { label: soz.cashLadmin.gunIcindeGiren, value: money(r.cashIn ?? 0), sub: soz.cashLadmin.bozukParaNakitTahsilat },
+    { label: soz.cashLadmin.kasadanCikan, value: money(r.cashOut), sub: r.cashOutNote },
+    { label: soz.cashLadmin.olmasiGereken, value: money(c.expectedCash), strong: true },
+    { label: soz.cashLadmin.sayilan, value: money(r.countedCash), sub: soz.cashLadmin.sayan(r.countedByName ?? r.submittedByName) },
+    { label: soz.cashLadmin.fark, value: diffText(c.cashDiff, ANA_PARA_BICIMI, dil), tone: c.kind === "even" ? "good" : "warn", strong: true },
   ];
-  if (r.handedOver) lines.push({ label: "Sayımdan sonra teslim", value: money(r.handedOver) });
+  if (r.handedOver) lines.push({ label: soz.cashLadmin.sayimdanSonraTeslim2, value: money(r.handedOver) });
   lines.push({
-    label: "Ertesi güne devreden",
+    label: soz.cashLadmin.ertesiGuneDevreden,
     value: money(c.carryOver),
-    sub: after ? `ertesi raporun açılışı ${money(after.opening)}: ${carryDiffText(after, ANA_PARA_BICIMI)}` : next ? "ertesi raporun açılışıyla aynı" : null,
+    sub: after ? soz.cashLadmin.ertesiRaporunAcilisi(money(after.opening), carryDiffText(after, ANA_PARA_BICIMI, dil)) : next ? soz.cashLadmin.ertesiRaporunAcilisiylaAyni : null,
     tone: after ? "warn" : null,
   });
   return lines;
 }
 
 /** Kartın kanıtı: Z'nin kartı, banka POS gün sonu, yazarkasanın kartı ve kart farkı */
-export function ladminCard(r: LadminReport): DayLine[] {
+export function ladminCard(r: LadminReport, dil: Dil = "tr"): DayLine[] {
+  const soz = kasaRaporuMetin(dil);
+  const { money } = bicim(dil);
   const c = computeCash(r);
-  const lines: DayLine[] = [{ label: "Kart (Z raporu)", value: money(r.card) }];
-  lines.push({ label: "Banka POS gün sonu", value: r.bankPos !== null ? money(r.bankPos) : "–", sub: r.bankPos !== null ? null : "girilmedi" });
-  if (r.okcCard !== null && r.okcCard !== undefined) lines.push({ label: "Yazarkasa kartı", value: money(r.okcCard) });
+  const lines: DayLine[] = [{ label: soz.cashLadmin.kartZRaporu, value: money(r.card) }];
+  lines.push({ label: soz.cashLadmin.bankaPosGunSonu, value: r.bankPos !== null ? money(r.bankPos) : "–", sub: r.bankPos !== null ? null : soz.cashLadmin.girilmedi });
+  if (r.okcCard !== null && r.okcCard !== undefined) lines.push({ label: soz.cashLadmin.yazarkasaKarti, value: money(r.okcCard) });
   if (c.cardDiff !== null) {
     const off = Math.abs(c.cardDiff) >= 1;
     lines.push({
-      label: "Kart farkı",
-      value: off ? `${money(Math.abs(c.cardDiff))} ${c.cardDiff > 0 ? "fazla" : "eksik"}` : "Tutuyor",
-      sub: c.cardSource === "okc" ? "yazarkasa kartı − Z kartı" : "banka POS − Z kartı",
+      label: soz.cashLadmin.kartFarki,
+      value: off ? `${money(Math.abs(c.cardDiff))} ${c.cardDiff > 0 ? soz.cashLadmin.fazla : soz.cashLadmin.eksik}` : soz.cashLadmin.tutuyor,
+      sub: c.cardSource === "okc" ? soz.cashLadmin.yazarkasaKartiZKarti : soz.cashLadmin.bankaPosZKarti,
       tone: off ? "warn" : "good",
       strong: true,
     });
@@ -167,51 +185,57 @@ export function ladminCard(r: LadminReport): DayLine[] {
 }
 
 /** Yazarkasanın (banka POS) mali Z'si; bölüm girilmediyse boş */
-export function ladminOkc(r: LadminReport): DayLine[] {
+export function ladminOkc(r: LadminReport, dil: Dil = "tr"): DayLine[] {
+  const soz = kasaRaporuMetin(dil);
+  const { money, num } = bicim(dil);
   if (!r.okcZNo && r.okcTotal == null && r.okcReceipts == null) return [];
   const m = (label: string, v: number | null | undefined): DayLine | null => (v === null || v === undefined ? null : { label, value: money(v) });
   return [
-    { label: "Yazarkasa Z no", value: r.okcZNo ?? "–", sub: r.okcReceipts != null ? `${num(r.okcReceipts)} fiş` : null },
-    m("Toplam", r.okcTotal),
-    m("KDV", r.okcVatTotal),
-    m("Nakit", r.okcCash),
-    m("Kart", r.okcCard),
-    m("Yemek kartı", r.okcMealCard),
-    m("Diğer", r.okcOther),
+    { label: soz.cashLadmin.yazarkasaZNo, value: r.okcZNo ?? "–", sub: r.okcReceipts != null ? soz.cashLadmin.fis(num(r.okcReceipts)) : null },
+    m(soz.cashLadmin.toplam, r.okcTotal),
+    m(soz.cashLadmin.kdv, r.okcVatTotal),
+    m(soz.cashLadmin.nakit, r.okcCash),
+    m(soz.cashLadmin.kart, r.okcCard),
+    m(soz.cashLadmin.yemekKarti, r.okcMealCard),
+    m(soz.cashLadmin.diger, r.okcOther),
   ].filter((l): l is DayLine => l !== null);
 }
 
 /** Günün kasadan çıkan satırları (tutar, kategori, yeri, giren) ve toplamı; satır yoksa boş */
-export function ladminOuts(outs: readonly LadminCashOut[]): DayLine[] {
+export function ladminOuts(outs: readonly LadminCashOut[], dil: Dil = "tr"): DayLine[] {
+  const soz = kasaRaporuMetin(dil);
+  const { money } = bicim(dil);
   if (!outs.length) return [];
   const lines: DayLine[] = outs.map((o) => ({
-    label: o.description || o.store || o.categoryName || (o.kind === "teslim" ? "Teslim" : "Harcama"),
+    label: o.description || o.store || o.categoryName || (o.kind === "teslim" ? soz.cashLadmin.teslim2 : soz.cashLadmin.harcama),
     value: money(o.amount),
-    sub: [o.kind === "teslim" ? "teslim" : (o.categoryName ?? "kategorisiz"), o.description ? o.store : null, o.createdByName].filter(Boolean).join(" · ") || null,
+    sub: [o.kind === "teslim" ? soz.cashLadmin.teslim3 : (o.categoryName ?? soz.cashLadmin.kategorisiz), o.description ? o.store : null, o.createdByName].filter(Boolean).join(" · ") || null,
   }));
-  lines.push({ label: `Toplam (${outs.length} satır)`, value: money(kurus(outs.reduce((a, o) => a + o.amount, 0))), strong: true });
+  lines.push({ label: soz.cashLadmin.toplamSatir(outs.length), value: money(kurus(outs.reduce((a, o) => a + o.amount, 0))), strong: true });
   return lines;
 }
 
-const EMAIL_TEXT = { sent: "E-posta gönderildi", failed: "E-posta gönderilemedi", off: "E-posta kapalı" } as const;
+const EMAIL_TEXT = (soz: typeof kasaRaporuMetin.tr) => ({ sent: soz.cashLadmin.ePostaGonderildi, failed: soz.cashLadmin.ePostaGonderilemedi, off: soz.cashLadmin.ePostaKapali } as const);
 
 /**
  * Raporun künyesi (bölümün altında): kasayı sayan (gönderenden farklıysa), sürüm (son değişiklik ve değişen alanlar),
  * fotoğraf sayısı ve e-postanın durumu. Gönderen ve anı başlık satırındadır (ladminHeadline)
  */
-export function ladminMeta(r: LadminReport, o: { photos: number; revisions: CashRevisionRow[] }): string[] {
+export function ladminMeta(r: LadminReport, o: { photos: number; revisions: CashRevisionRow[] }, dil: Dil = "tr"): string[] {
+  const soz = kasaRaporuMetin(dil);
   const lines: string[] = [];
-  if (r.countedByName && r.countedByName !== r.submittedByName) lines.push(`Kasayı sayan ${r.countedByName}`);
+  if (r.countedByName && r.countedByName !== r.submittedByName) lines.push(soz.cashLadmin.kasayiSayan(r.countedByName));
   if (r.revision > 1) {
-    const last = lastRevision(r, o.revisions, ANA_PARA_BICIMI);
-    lines.push(`${r.revision}. sürüm · son değişiklik ${stampTR(r.updatedAt)}${last?.changes.length ? `: ${changesText(last.changes)}` : ""}`);
+    const last = lastRevision(r, o.revisions, ANA_PARA_BICIMI, dil);
+    lines.push(soz.cashLadmin.surumSonDegisiklik(r.revision, stampTR(r.updatedAt, dil), last?.changes.length ? `: ${changesText(last.changes, dil)}` : ""));
   }
-  const extras = [o.photos ? `${o.photos} fotoğraf` : "fotoğraf yok", r.emailStatus ? `${EMAIL_TEXT[r.emailStatus]}${r.emailStatus === "sent" && r.emailedAt ? ` (${stampTR(r.emailedAt)})` : ""}` : null].filter(Boolean);
-  lines.push(extras.join(" · ").replace(/^./, (ch) => ch.toLocaleUpperCase("tr")));
+  const extras = [o.photos ? soz.cashLadmin.fotograf(o.photos) : soz.cashLadmin.fotografYok, r.emailStatus ? `${EMAIL_TEXT(soz)[r.emailStatus]}${r.emailStatus === "sent" && r.emailedAt ? ` (${stampTR(r.emailedAt, dil)})` : ""}` : null].filter(Boolean);
+  lines.push(extras.join(" · ").replace(/^./, (ch) => ch.toLocaleUpperCase(dilYereli(dil))));
   return lines;
 }
 
 /** Kartın başlık satırı: "Z 0312 · Gönderen Ayşe · 2 Kasım 00:41" (sürüm 1'den büyükse eklenir) */
-export function ladminHeadline(r: Pick<LadminReport, "zNo" | "submittedByName" | "createdAt" | "revision">): string {
-  return [r.zNo ? `Z ${r.zNo}` : null, `Gönderen ${r.submittedByName}`, stampTR(r.createdAt), r.revision > 1 ? `${r.revision}. sürüm` : null].filter(Boolean).join(" · ");
+export function ladminHeadline(r: Pick<LadminReport, "zNo" | "submittedByName" | "createdAt" | "revision">, dil: Dil = "tr"): string {
+  const soz = kasaRaporuMetin(dil);
+  return [r.zNo ? `Z ${r.zNo}` : null, soz.cashLadmin.gonderen(r.submittedByName), stampTR(r.createdAt, dil), r.revision > 1 ? soz.cashLadmin.surum(r.revision) : null].filter(Boolean).join(" · ");
 }

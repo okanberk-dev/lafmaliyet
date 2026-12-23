@@ -3,17 +3,19 @@
 import { ChevronDown, ChevronRight, CircleCheck, ListChecks } from "lucide-react";
 import { useState } from "react";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { ActivityItem, ActivityList } from "@/components/ui/activity";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { FilterBar, FilterChip, useQueryState } from "@/components/ui/filters";
 import { TONE_ICON, TONE_TILE, type NoticeTone } from "@/components/ui/notice";
 import type { Alert } from "@/lib/calc/insights";
+import { genelBakisKartMetin } from "@/lib/genel-bakis-kart-metin";
 import { cn } from "@/lib/utils";
 
 import { alertTone } from "./alert-tone";
 
 // Uyarının görünen önemi alertTone'dan (zille aynı); ikon ve kuyu uyarılarınkiyle aynı tablodan (TONE_ICON / TONE_TILE)
-const LABEL: Record<Exclude<NoticeTone, "good">, string> = { bad: "Önemli", warn: "Dikkat", neutral: "Bilgi" };
+const labelOf = (m: typeof genelBakisKartMetin.tr): Record<Exclude<NoticeTone, "good">, string> => ({ bad: m.onemli, warn: m.dikkat, neutral: m.bilgi });
 const DOT: Record<Exclude<NoticeTone, "good">, string> = { bad: "bg-bad", warn: "bg-warn", neutral: "bg-ink-quiet" };
 
 // Adresteki süzgeç değeri (?uyari=danger|warning|info) eski adlarıyla kalır; görünen öneme eşlenir
@@ -33,6 +35,8 @@ const keepUnit = (text: string) => text.replace(/ ₺/g, "\u00a0₺");
  * (?uyari=danger, adreste kalır) ve uzun listede ilk birkaçı gösterilir.
  */
 export function DashboardAlerts({ items, className }: { items: Alert[]; className?: string }) {
+  const m = useMetin(genelBakisKartMetin);
+  const LABEL = labelOf(m);
   const [level, setLevel] = useQueryState<"" | Level>("uyari", "");
   const [open, setOpen] = useState(false);
 
@@ -51,17 +55,17 @@ export function DashboardAlerts({ items, className }: { items: Alert[]; classNam
     <Card className={className}>
       <CardHeader
         icon={<ListChecks />}
-        title="Dikkat edilmesi gerekenler"
+        title={m.dikkatEdilmesiGerekenler}
         // Telefonda kart kısa kalsın: satırlardaki ok zaten bağlantı olduğunu söylüyor
-        description={<span className="max-sm:hidden">Otomatik kontroller; tıklayınca ilgili sayfa açılır.</span>}
+        description={<span className="max-sm:hidden">{m.otomatikKontrollerTiklayincaIlgili}</span>}
         meta={
           items.length ? (
             <>
-              <span className="tabular">{items.length} uyarı</span>
+              <span className="tabular">{m.uyari(items.length)}</span>
               {important ? (
                 <>
                   <span className="text-ink-quiet">·</span>
-                  <span className="font-medium text-bad tabular">{important} önemli</span>
+                  <span className="font-medium text-bad tabular">{m.onemli2(important)}</span>
                 </>
               ) : null}
             </>
@@ -98,7 +102,7 @@ export function DashboardAlerts({ items, className }: { items: Alert[]; classNam
               );
             })
           ) : (
-            <ActivityItem icon={<CircleCheck />} well={TONE_TILE.good} title="Şu an dikkat gerektiren bir şey yok" description="Otomatik kontroller bu ay için bir sorun bulmadı." />
+            <ActivityItem icon={<CircleCheck />} well={TONE_TILE.good} title={m.suAnDikkatGerektiren} description={m.otomatikKontrollerBuAy} />
           )}
         </ActivityList>
         {hidden > 0 || (open && shown.length > FIRST) ? (
@@ -109,7 +113,7 @@ export function DashboardAlerts({ items, className }: { items: Alert[]; classNam
             className="mt-1 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-mute transition-colors hover:bg-ink/[0.05] hover:text-ink pointer-coarse:h-11"
           >
             <ChevronDown size={15} aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
-            {open ? "Daha az göster" : `${hidden} uyarı daha göster`}
+            {open ? m.dahaAzGoster : m.uyariDahaGoster(hidden)}
           </button>
         ) : null}
       </CardContent>

@@ -5,6 +5,7 @@
 //   adresi yalnız ona açık ekran; bildirim alabilenler (`reachableUsers`) onu dışarıda bırakır, öbürlerinin kapsamını taşır;
 // - D12: Claude bağlantısının izni bayraklı hesapta ölü;
 // - D15: tutucusu kurulmamış bağlamda kapsamlı yöneticinin oturumu `KapsamTutucusuYok` ile düşer, genel yöneticininki açılır;
+// - kişinin dili de tutucuyla okunur: sipariş aşaması ve masa çağrısı kapsamlı yöneticide genel yöneticideki yanıtı verir;
 // - Z3 ve kapalı varsayılan: sınıfsız kapı kapsamlı yöneticiyi kapsam dışı sayfasına gönderir (yedek, dönem kapanışı),
 //   sınıflı kapı geçirir; rota kapısı 403 JSON; müdür ve genel yönetici aynı.
 //
@@ -77,6 +78,7 @@ describe("Yöneticinin şube kapsamı: oturum ve kapalı varsayılan", { skip: !
     url.pathname = `/${DB_NAME}`;
     Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: SECRET, ADMIN_2FA_OPTIONAL: "1", LADMIN_ANA_ADMIN: ASIL });
     delete process.env.RESEND_API_KEY;
+    delete process.env.KARAOKE_SYNC_SECRET;
     const require = createRequire(import.meta.url);
     const stub = (id: string, exports: unknown) => {
       const p = require.resolve(id);
@@ -177,6 +179,28 @@ describe("Yöneticinin şube kapsamı: oturum ve kapalı varsayılan", { skip: !
     assert.equal((await dal.getCurrentUser())?.id, ids.genel);
     await signIn("mudur");
     assert.equal((await dal.getCurrentUser())?.branchId, "tuzla", "müdür bugünkü gibi");
+  });
+
+  test("sipariş aşaması ve masa çağrısı: kapsamlı yönetici, genel yönetici ve müdür aynı kapılardan geçer, ileti kişinin dilinde", async () => {
+    const { advanceSiteOrder } = await import("../src/server/actions/site-orders");
+    const { ackTableCall } = await import("../src/server/actions/table-calls");
+    const yanitlar = async (k: Key) => {
+      await signIn(k);
+      return [await advanceSiteOrder({ id: "s1", action: "ready", from: "preparing" }), await ackTableCall({ id: "c1" })];
+    };
+    // Site bağlantısı kurulmamış: iş kapıları geçer, "bağlantı yok" iletisiyle biter
+    const genel = await yanitlar("genel");
+    for (const r of genel) assert.equal(r.ok, false);
+    assert.deepEqual(await yanitlar("n"), genel);
+    assert.equal((await yanitlar("mudur")).every((r) => !r.ok), true);
+    const dilSec = (locale: "en" | null) => db.update(s.users).set({ locale }).where(eq(s.users.id, ids.n));
+    await dilSec("en");
+    try {
+      const en = await yanitlar("n");
+      en.forEach((r, i) => assert.ok(!r.ok && !genel[i]!.ok && r.error !== (genel[i] as { error: string }).error && !/[çğışöü]/i.test(r.error), JSON.stringify(r)));
+    } finally {
+      await dilSec(null);
+    }
   });
 
   test("Z3 ve kapalı varsayılan: sınıfsız kapı kapsam dışına, sınıflı kapı geçer; rota kapısı 403", async () => {

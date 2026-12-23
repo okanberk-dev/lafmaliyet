@@ -22,10 +22,10 @@ import Link from "next/link";
 import { useMemo, useOptimistic, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useDil } from "@/components/dil/dil-saglayici";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { ParaCounter } from "@/components/ui/animated-counter";
-import { useDil } from "@/components/dil/dil-saglayici";
 import { useHataMetni } from "@/components/magaza/hata-metni";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { EASE_OUT, SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";

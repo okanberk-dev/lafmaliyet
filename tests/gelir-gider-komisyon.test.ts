@@ -17,6 +17,8 @@ import { channelOf } from "../src/lib/commission/channels";
 import { addDays } from "../src/lib/reminders";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
 const base: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-12" };
@@ -164,13 +166,13 @@ test("E-43: satır ipucu yemek kartının hariç olduğunu ve banka faturasında
 });
 
 test("B16: Genel bakış'ın 'Kart / POS komisyonu' satış raporunun tahmini olduğunu ve Gelir-gider'den farkını söyler", () => {
-  const dash = readFileSync(join(root, "src/app/panel/dashboard-breakdowns.ts"), "utf8");
-  const page = readFileSync(join(root, "src/app/panel/page.tsx"), "utf8");
+  const dash = turkceKaynak("src/app/panel/dashboard-breakdowns.ts");
+  const page = turkceKaynak("src/app/panel/page.tsx");
   assert.match(dash, /kartlı oran \$\{rate\(model\.cardShareOf\(d\.month\)\.rate\)\} \(yemek kartı dahil\)/);
   assert.match(dash, /POS_COMMISSION_SALES_NOTE =\s*"Satış raporunun tahmini: kartlı oran yemek kartı satışını da içerir\. Gelir-gider'deki banka POS komisyonu yalnız banka kartı payıyla/);
   // Kasa kartı olan ayda (23 Kasım 2026, hesap sözleşmesi §10) iki rakam aynıdır: not bunu söyler; süren ayda liste kasa
   // raporlarından kısaysa Satışlar listenin günleriyle sayar, not farkı ve Gelir-gider'in tutarını söyler (posCommissionNote)
-  assert.match(page, /label: "Kart \/ POS komisyonu",[\s\S]{0,1100}info: salesPos \? posCommissionNote\(salesPos\) : model\.salesCommissionIsPnl\(month\) \? POS_COMMISSION_SALES_NOTE_PNL : POS_COMMISSION_SALES_NOTE/);
+  assert.match(page, /label: "Kart \/ POS komisyonu",[\s\S]{0,1100}info: salesPos \? posKomisyonuNotu\(salesPos\) : model\.salesCommissionIsPnl\(month\) \? "Gelir-gider'deki banka POS komisyonu [^"]+" : "Satış raporunun tahmini: [^"]+"/);
 });
 
 // ---------------------------------------------------------------- E-44 personel satırı

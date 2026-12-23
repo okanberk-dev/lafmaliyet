@@ -6,9 +6,12 @@
 
 import { z } from "zod";
 
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import type { ParaBicimi } from "./format";
 import { daysBetween } from "./reminders";
 import { kurus } from "./money";
+import type { Dil } from "./dil";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
 
 export type CashOutKind = "harcama" | "teslim";
 export type CashOutDocType = "fis" | "e_arsiv" | "fatura" | "yok";
@@ -25,15 +28,17 @@ export interface CashOutLine {
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 /** Listede satırın adı: "Migros · süt, beyaz peynir" / "Teslim · patrona" */
-export function cashOutLabel(l: CashOutLine): string {
-  if (l.kind === "teslim") return l.store ? `Teslim · ${l.store}` : "Teslim";
-  return [l.store, l.description].filter(Boolean).join(" · ") || "Harcama";
+export function cashOutLabel(l: CashOutLine, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
+  if (l.kind === "teslim") return l.store ? m.cashOuts.teslim(l.store) : m.cashOuts.teslim2;
+  return [l.store, l.description].filter(Boolean).join(" · ") || m.cashOuts.harcama;
 }
 
 /** Bildirimdeki kısa ad: "Migros" / "Teslim · patrona" */
-export function cashOutShortLabel(l: CashOutLine): string {
-  if (l.kind === "teslim") return l.store ? `Teslim · ${l.store}` : "Teslim";
-  return l.store ?? l.description ?? "Harcama";
+export function cashOutShortLabel(l: CashOutLine, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
+  if (l.kind === "teslim") return l.store ? m.cashOuts.teslim(l.store) : m.cashOuts.teslim2;
+  return l.store ?? l.description ?? m.cashOuts.harcama;
 }
 
 /** Akşam raporunun "Neye çıktı" notundaki kısa adı: "Migros", "buz", "teslim (patrona)" */
@@ -73,15 +78,17 @@ export function teslimTotalOf(lines: { kind: CashOutKind; amount: number }[]): n
  * kasadan çıkmamış olabilir). Fazlası burada uyarılmaz (fişsiz çıkan para da olur): personel neye çıktığını yazar
  * (cashOutNoteMissing), yöneticiye "Fişsiz çıkış" işaretlenir (src/lib/asilpos/prefill.ts unreceiptedCashOut).
  */
-export function cashOutCheck(cashOut: number, lines: number[], para: ParaBicimi): string | null {
+export function cashOutCheck(cashOut: number, lines: number[], para: ParaBicimi, dil: Dil = "tr"): string | null {
+  const m = kasaRaporuMetin(dil);
   if (!lines.length) return null;
   const sum = cashOutsTotal(lines.map((amount) => ({ amount })));
   if (cashOut >= sum - 1) return null;
-  return `Kasadan çıkanların toplamı ${para.money(sum)}; burada ${para.money(cashOut)} yazılı. Fişler kasadan ödendiyse tutarı düzeltin.`;
+  return m.cashOuts.kasadanCikanlarinToplamiBurada(para.money(sum), para.money(cashOut));
 }
 
 /** Fişsiz çıkışın açıklaması yokken formun ve sunucunun iletisi */
-export const CASH_OUT_NOTE_REQUIRED = "Fişlerden fazla çıkan tutarın neye çıktığını yazın";
+export const cashOutNoteRequired = (dil: Dil = "tr") => kasaRaporuMetin(dil).cashOuts.fislerdenFazlaCikanTutarin;
+export const CASH_OUT_NOTE_REQUIRED = cashOutNoteRequired();
 
 /**
  * Personelin fişsiz çıkışının "Neye çıktı"sı eksik mi (denetim 25 Kasım 2026, bulgu 2): rapordaki "Gün içinde kasadan
@@ -439,9 +446,10 @@ export function matchCashOutInvoices<O extends InvoiceCashOut, I extends CashOut
 export const CASH_OUT_INVOICES_HREF = "/panel/faturalar?durum=kontrol#kasa-faturali";
 
 /** Bildirimdeki ve Bugün'deki özet: "Migros 2.400,00 ₺ (24.10)" ya da "Migros 2.400,00 ₺ ve 2 alım daha" */
-export function pendingCashOutSummary(rows: readonly Pick<InvoiceCashOut, "store" | "amount" | "date" | "receiptDate">[], para: ParaBicimi): string {
+export function pendingCashOutSummary(rows: readonly Pick<InvoiceCashOut, "store" | "amount" | "date" | "receiptDate">[], para: ParaBicimi, dil: Dil = "tr"): string {
   if (!rows.length) return "";
+  const m = bugunOrtakMetin(dil).kasaAlimi;
   const first = rows[0];
-  const head = `${first.store?.trim() || "Yeri yazılmamış alım"} ${para.money(first.amount)}`;
-  return rows.length > 1 ? `${head} ve ${rows.length - 1} alım daha` : head;
+  const head = `${first.store?.trim() || m.yersiz} ${para.money(first.amount)}`;
+  return rows.length > 1 ? m.daha(head, rows.length - 1) : head;
 }

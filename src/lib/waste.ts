@@ -1,4 +1,7 @@
-import { num } from "./format";
+import type { Dil } from "./dil";
+import { miktarBirimi } from "./dil/birim";
+import { ortakBicim } from "./dil/ortak-bicim";
+import { zayiMetin } from "./zayi-ekran-metin";
 
 /**
  * Zayi ve ikram (saf; testli: tests/zayi-ikram.test.ts). Personel gün içinde atılan / bozulan (zayi) ve ödenmeden
@@ -8,13 +11,28 @@ import { num } from "./format";
 
 export type WasteKind = "zayi" | "ikram";
 
-export const WASTE_KIND_LABEL: Record<WasteKind, string> = { zayi: "Zayi", ikram: "İkram" };
+export const WASTE_KIND_LABEL: Record<WasteKind, string> = { zayi: zayiMetin.tr.zayi, ikram: zayiMetin.tr.ikram };
 
 /** Hızlı seçilen nedenler (serbest not ayrıca yazılır) */
 export const WASTE_REASONS: Record<WasteKind, string[]> = {
-  zayi: ["Bozuldu / tarihi geçti", "Döküldü / kırıldı", "Yanlış hazırlandı", "Müşteri geri gönderdi", "Diğer"],
-  ikram: ["Müşteri", "Personel", "Tadım / deneme", "Diğer"],
+  zayi: [zayiMetin.tr.bozulduTarihiGecti, zayiMetin.tr.dokulduKirildi, zayiMetin.tr.yanlisHazirlandi, zayiMetin.tr.musteriGeriGonderdi, zayiMetin.tr.diger],
+  ikram: [zayiMetin.tr.musteri, zayiMetin.tr.personel, zayiMetin.tr.tadimDeneme, zayiMetin.tr.diger],
 };
+
+/** Türün adı kişinin dilinde */
+export const wasteKindLabel = (kind: WasteKind, dil: Dil = "tr"): string => zayiMetin(dil)[kind];
+
+/**
+ * Hızlı seçilen nedenin adı kişinin dilinde. Kayda hep Türkçesi yazılır (herkesin göreceği tek değer); elle yazılmış ya da
+ * AsilPOS'tan gelen neden olduğu gibi kalır
+ */
+export function wasteReasonText(reason: string, dil: Dil = "tr"): string {
+  if (dil === "tr") return reason;
+  const tr = zayiMetin.tr;
+  const a = NEDENLER.find((k) => tr[k] === reason);
+  return a ? zayiMetin(dil)[a] : reason;
+}
+const NEDENLER = ["bozulduTarihiGecti", "dokulduKirildi", "yanlisHazirlandi", "musteriGeriGonderdi", "diger", "musteri", "personel", "tadimDeneme"] as const;
 
 /** Seçilebilen kalem: menü ürünü (adet) ya da hammadde (sayım biriminde; yoksa kendi biriminde) */
 export interface WasteChoice {
@@ -35,8 +53,8 @@ export function productLabel(p: { name: string; size: string }): string {
 }
 
 /** "2 adet", "1,5 KG" */
-export function qtyText(qty: number, unit: string): string {
-  return `${num(qty, 3)} ${unit}`;
+export function qtyText(qty: number, unit: string, dil: Dil = "tr"): string {
+  return miktarBirimi(ortakBicim(dil).num(qty, 3), unit, dil);
 }
 
 export interface WasteLine {
@@ -50,7 +68,7 @@ export interface WasteLine {
  * Günün özeti, kalem kalem: "2× Latte M, 1× Cookie" (adetli ürünler), hammaddede miktar ("Süt 1,5 LT"). Aynı
  * kalem birleştirilir; en çok `max` kalem, kalanı "+3".
  */
-export function summarize(lines: WasteLine[], kind: WasteKind, max = 6): string | null {
+export function summarize(lines: WasteLine[], kind: WasteKind, max = 6, dil: Dil = "tr"): string | null {
   const merged = new Map<string, { name: string; qty: number; unit: string }>();
   for (const l of lines.filter((x) => x.kind === kind)) {
     const key = `${l.name}|${l.unit}`;
@@ -59,7 +77,7 @@ export function summarize(lines: WasteLine[], kind: WasteKind, max = 6): string 
     merged.set(key, cur);
   }
   if (!merged.size) return null;
-  const parts = [...merged.values()].map((m) => (m.unit === "adet" ? `${num(m.qty, 3)}× ${m.name}` : `${m.name} ${qtyText(m.qty, m.unit)}`));
+  const parts = [...merged.values()].map((m) => (m.unit === "adet" ? `${ortakBicim(dil).num(m.qty, 3)}× ${m.name}` : `${m.name} ${qtyText(m.qty, m.unit, dil)}`));
   return parts.length > max ? `${parts.slice(0, max).join(", ")} +${parts.length - max}` : parts.join(", ");
 }
 

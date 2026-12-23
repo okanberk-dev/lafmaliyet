@@ -4,7 +4,7 @@
 // Çalıştırma: npx tsx --test tests/kenar-cubugu.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -35,7 +35,9 @@ import { magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import { canOpen } from "../src/lib/roles";
 import { wordHit } from "../src/lib/word-hit";
 
-const src = (path: string) => readFileSync(join(process.cwd(), "src/components/panel", path), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const src = (path: string) => turkceKaynak(join("src/components/panel", path));
 
 test("vurgu: fare ya da klavye bir öğedeyse orada, değilse etkin sayfada", () => {
   // Kimse bir öğenin üstünde değil: yalnız etkin sayfa yanar
@@ -382,7 +384,7 @@ test("Stok sekmeleri: role göre süzülmüş kenar çubuğu Stok grubunun sayfa
 });
 
 test("Stok sekmeleri Sayım, Zayi & ikram ve Tutarlılık sayfalarında; rol sayfanın kullanıcısından", () => {
-  const page = (p: string) => readFileSync(join(process.cwd(), "src/app/panel", p, "page.tsx"), "utf8");
+  const page = (p: string) => turkceKaynak(join("src/app/panel", p, "page.tsx"));
   // Sayım ve Zayi iki rolde açılır: sekmeler kullanıcının rolüyle, yüklenirken iki rolün ortak sekmeleri
   assert.match(page("sayim"), /<SectionTabs section="stok" current="\/panel\/sayim" role=\{role\} \/>/);
   assert.match(page("sayim"), /<StockHeader\s+month=\{month\}\s+role=\{user\.role\}/);
@@ -407,7 +409,7 @@ test("Stok sekmeleri Sayım, Zayi & ikram ve Tutarlılık sayfalarında; rol say
 // yerde. Başlık açıklamasız ve ay seçicisiz çizilince sekme satırı içerik gelince telefonda ~138 px aşağı kayıyor,
 // sekmeye dokunan açıklamaya basıyordu (Sayım; Tutarlılık'ta da aynısı)
 test("Stok: yükleme başlığı yüklenen başlıkla aynı boyda (açıklama, ay seçicinin yeri), sekmeler kaymaz", () => {
-  const page = (p: string) => readFileSync(join(process.cwd(), "src/app/panel", p, "page.tsx"), "utf8");
+  const page = (p: string) => turkceKaynak(join("src/app/panel", p, "page.tsx"));
   const picker = src("month-picker.tsx");
   // Ay seçicinin yeri aynı yükseklikte (fare: h-10, dokunmatik: h-11)
   const box = /export function MonthPickerSkeleton\(\)[\s\S]*?className="([^"]+)"/.exec(picker)?.[1].split(" ") ?? [];
@@ -563,7 +565,7 @@ test("Şube ekleme menüde ve komut paletinde yok (Yönetim konsolunda); asıl y
   const sidebar = src("sidebar.tsx");
   assert.match(sidebar, /navTreeFor\(user\.role, features, tip\)/);
   assert.doesNotMatch(sidebar, /anaAdmin/);
-  assert.doesNotMatch(readFileSync(join(process.cwd(), "src/app/panel/layout.tsx"), "utf8"), /anaAdmin|isAnaAdmin/);
+  assert.doesNotMatch(turkceKaynak("src/app/panel/layout.tsx"), /anaAdmin|isAnaAdmin/);
   assert.doesNotMatch(src("nav.ts"), /anaAdmin/);
   // Eski adresin telefon başlığı (asıl yönetici konsola yönlenir, öteki yönetici tek cümle görür)
   assert.equal(mobileTitleFor("/panel/sube-ekleme"), "Şube ekleme");

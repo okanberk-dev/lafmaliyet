@@ -5,6 +5,8 @@ import type { CashPrefill, PrefillField, PrefillPlan, ReadCheck, ReadValue } fro
 
 import type { PosDayZ, PosIadeler, PosOffDevice, PosOkc, PosPayment } from "./day";
 import { kurus, toKurus } from "../money";
+import type { Dil } from "@/lib/dil";
+import { asilposKasaMetin } from "./kasa-metin";
 
 /**
  * Kasa raporunun "AsilPOS'tan doldur"u (saf; docs/ASILPOS.md › Kasa raporu): AsilPOS'un gün sonu Z özeti formun ModPOS Z
@@ -48,7 +50,8 @@ export interface AsilposDay {
 }
 
 /** "Gün içinde çıkan"ın önceki gün nakit iadesi satırının adı (kasanın Kasa raporu metniyle aynı) */
-export const IADE_NAKIT_ETIKETI = "Önceki gün nakit iadesi";
+export const iadeNakitEtiketi = (dil: Dil = "tr") => asilposKasaMetin(dil).prefill.oncekiGunNakitIadesi;
+export const IADE_NAKIT_ETIKETI = iadeNakitEtiketi();
 
 /** Önceki gün nakit iadesi (gövdenin `iadeler.cash`'i); blok yoksa 0 */
 export function iadeNakdi(iadeler: Pick<PosIadeler, "cash"> | null | undefined): number {
@@ -59,7 +62,8 @@ export function iadeNakdi(iadeler: Pick<PosIadeler, "cash"> | null | undefined):
  * Gün AsilPOS'ta sayılmadan kapandıysa sayılan nakit boş kalır, altında bu yazar. Sayım panelde yapılmaz: form o anda
  * Z'nin rakamlarını gösterir, sayım kör olmaz. AsilPOS'un kasa föyüne girilen sayımla AsilPOS günü yeniden gönderir.
  */
-export const ASILPOS_NO_COUNT_TEXT = "AsilPOS'ta gün sonu sayımı yok: çekmeceyi AsilPOS'ta Kasa › Geçmiş günler › Kasa föyü'nden sayın; AsilPOS günü yeniden gönderir.";
+export const asilposNoCountText = (dil: Dil = "tr") => asilposKasaMetin(dil).prefill.asilposGunSonuSayimi;
+export const ASILPOS_NO_COUNT_TEXT = asilposNoCountText();
 
 
 /**
@@ -78,7 +82,8 @@ export const ASILPOS_NO_COUNT_TEXT = "AsilPOS'ta gün sonu sayımı yok: çekmec
  * olması gerekenini (`expectedCash`) gönderdiyse ve panelin aynı rakamlarla hesabından 0,01 TL'den fazla ayrılıyorsa
  * bilgi satırı AsilPOS'un rakamını gösterir.
  */
-function asilposTill(z: PosDayZ, para: ParaBicimi, iade = 0): { cashOut: number; cashIn: number; checks: ReadCheck[] } {
+function asilposTill(z: PosDayZ, para: ParaBicimi, iade = 0, dil: Dil = "tr"): { cashOut: number; cashIn: number; checks: ReadCheck[] } {
+  const m = asilposKasaMetin(dil);
   const cashOut = kurus(z.cashOut + z.handedOver + iade);
   const cashIn = z.cashIn ?? 0;
   const checks: ReadCheck[] = [];
@@ -86,7 +91,7 @@ function asilposTill(z: PosDayZ, para: ParaBicimi, iade = 0): { cashOut: number;
     checks.push({
       fields: [],
       level: "info",
-      text: `Gün içinde çıkan, AsilPOS'un önceki gün nakit iadesini (${para.money(iade)}) içerir: iade belgesiyle çekmeceden çıktı, Kasadan çıkanlar'a girmez.`,
+      text: m.prefill.gunIcindeCikanAsilpos(para.money(iade)),
     });
   }
   if (z.expectedCash !== null && z.expectedCash !== undefined) {
@@ -96,7 +101,7 @@ function asilposTill(z: PosDayZ, para: ParaBicimi, iade = 0): { cashOut: number;
       checks.push({
         fields: [],
         level: "info",
-        text: `AsilPOS'ta olması gereken nakit ${para.money(z.expectedCash)}; panel aynı rakamlarla ${para.money(panel)} hesaplıyor (${para.money(Math.abs(gap) / 100)} ${gap < 0 ? "az" : "fazla"}).`,
+        text: m.prefill.asilposOlmasiGerekenNakit(para.money(z.expectedCash), para.money(panel), para.money(Math.abs(gap) / 100), gap < 0 ? m.prefill.az : m.prefill.fazla),
       });
     }
   }
@@ -110,9 +115,10 @@ function asilposTill(z: PosDayZ, para: ParaBicimi, iade = 0): { cashOut: number;
  * doldur" alanı doldurmaz) ve not nedenini söyler. Otomatik rapor (src/lib/asilpos/gun-sonu.ts autoValuesOf) ve "AsilPOS'tan
  * doldur" (asilposPrefill) aynı kuralı buradan alır; yalnız şubede mobil para açıkken çağrılır (mobilParaAcik)
  */
-export function autoMobileOf(payments: readonly Pick<PosPayment, "amount" | "kind">[], other: number, para: ParaBicimi): { value: number | null; note: string | null } {
+export function autoMobileOf(payments: readonly Pick<PosPayment, "amount" | "kind">[], other: number, para: ParaBicimi, dil: Dil = "tr"): { value: number | null; note: string | null } {
+  const m = asilposKasaMetin(dil);
   const sum = kurus(payments.reduce((a, p) => a + (p.kind === "mobil" ? p.amount : 0), 0));
-  if (sum - other >= 0.005) return { value: null, note: `Mobil para yazılmadı: AsilPOS'taki mobil para ödemeleri (${para.money(sum)}) Diğer'den (${para.money(other)}) büyük.` };
+  if (sum - other >= 0.005) return { value: null, note: m.prefill.mobilParaYazilmadiAsilpos(para.money(sum), para.money(other)) };
   return { value: sum, note: null };
 }
 
@@ -122,12 +128,12 @@ export function autoMobileOf(payments: readonly Pick<PosPayment, "amount" | "kin
  * autoMobileOf: Diğer'i aşarsa alan dolmaz, bandın bilgi satırı nedenini söyler); kapalıysa null, `mobileMoney` anahtarı
  * hiç olmaz (Türkiye bugünkü gibi)
  */
-export function asilposPrefill(z: PosDayZ, para: ParaBicimi, iade = 0, mobil: readonly Pick<PosPayment, "amount" | "kind">[] | null = null): CashPrefill {
+export function asilposPrefill(z: PosDayZ, para: ParaBicimi, iade = 0, mobil: readonly Pick<PosPayment, "amount" | "kind">[] | null = null, dil: Dil = "tr"): CashPrefill {
   const values: Partial<Record<PrefillField, ReadValue>> = {};
   const put = (field: PrefillField, value: number | string | null) => {
     if (value !== null) values[field] = { value, confidence: "high" };
   };
-  const till = asilposTill(z, para, iade);
+  const till = asilposTill(z, para, iade, dil);
   put("zNo", String(z.zNo));
   put("receipts", z.receipts);
   put("zTotal", z.zTotal);
@@ -144,7 +150,7 @@ export function asilposPrefill(z: PosDayZ, para: ParaBicimi, iade = 0, mobil: re
   put("countedCash", z.countedCash);
   // AsilPOS'un teslimi sayımdan önce çıktı (gün içinde çıkanda); sayımdan sonra teslim AsilPOS'ta yok
   put("handedOver", 0);
-  const mobile = mobil === null ? null : autoMobileOf(mobil, z.other, para);
+  const mobile = mobil === null ? null : autoMobileOf(mobil, z.other, para, dil);
   if (mobile) put("mobileMoney", mobile.value);
   const checks = mobile?.note ? [...till.checks, { fields: [], level: "info" as const, text: mobile.note }] : till.checks;
   return { source: "asilpos", values, checks, missing: z.countedCash === null ? ["countedCash"] : [] };
@@ -172,6 +178,7 @@ export function asilposDayOf(
   okc?: Pick<PosOkc, "voided"> & Partial<Pick<PosOkc, "card">> | null,
   iadeler?: PosIadeler | null,
   mobil: readonly Pick<PosPayment, "amount" | "kind">[] | null = null,
+  dil: Dil = "tr",
 ): AsilposDay {
   // Gün sonu tam: cihazda iptal edilen belgenin ödemesi Z'de kalır, yazarkasanın ve Pavo'nun toplamında yoktur
   // (okc.cash = z.cash − offDevice.cash − voided.cash): karşılaştırmalar onu da düşer
@@ -181,7 +188,7 @@ export function asilposDayOf(
   const iade = iadeNakdi(iadeler);
   return {
     receivedAt: typeof receivedAt === "string" ? receivedAt : receivedAt.toISOString(),
-    prefill: asilposPrefill(z, para, iade, mobil),
+    prefill: asilposPrefill(z, para, iade, mobil, dil),
     till: { spent: z.cashOut, handed: z.handedOver, ...(iade > 0 ? { iade } : {}) },
     cardExtra: asilposCardExtra(z, offDevice),
     // Cihaz belgelerinin kartı da: raporun yazarkasa kartı ondan geldiyse kart karşılaştırması bahşişi düşmez (okcFromDevice)
@@ -199,19 +206,20 @@ export function asilposDayOf(
  * AsilPOS'taki teslim kadarsa ne yapılacağı söylenir: teslim Kasadan çıkanlar'a "Teslim" olarak eklenince Gün içinde
  * çıkan kendiliğinden toplamı alır (fişsiz çıkış ya da sahte eksik olmaz). Tutuyorsa null.
  */
-export function asilposOutsCheck(till: AsilposDay["till"], outsTotal: number, para: ParaBicimi): ReadCheck | null {
+export function asilposOutsCheck(till: AsilposDay["till"], outsTotal: number, para: ParaBicimi, dil: Dil = "tr"): ReadCheck | null {
+  const m = asilposKasaMetin(dil);
   const asilpos = kurus(till.spent + till.handed);
   const panel = kurus(outsTotal);
   if (Math.abs(toKurus(asilpos) - toKurus(panel)) <= 1) return null;
-  const parts = [`harcama ${para.money(till.spent)}`, ...(till.handed > 0 ? [`teslim ${para.money(till.handed)}`] : [])].join(" + ");
-  const head = `AsilPOS'ta ${parts}; ${panel > 0 ? `Kasadan çıkanlar'da ${para.money(panel)}` : "Kasadan çıkanlar'a bir şey girilmedi"}.`;
+  const parts = [m.prefill.harcama(para.money(till.spent)), ...(till.handed > 0 ? [m.prefill.teslim(para.money(till.handed))] : [])].join(" + ");
+  const head = m.prefill.asilpos(parts, panel > 0 ? m.prefill.kasadanCikanlar(para.money(panel)) : m.prefill.kasadanCikanlarBirSey);
   const gap = kurus(asilpos - panel);
   const tail =
     till.handed > 0 && Math.abs(toKurus(gap) - toKurus(till.handed)) <= 1
-      ? ` Teslimi Kasadan çıkanlar'a "Teslim" olarak ekleyin; Gün içinde çıkan kendiliğinden ${para.money(asilpos)} olur.`
+      ? m.prefill.teslimiKasadanCikanlarTeslim(para.money(asilpos))
       : gap > 0
-        ? ` ${para.money(gap)} AsilPOS'ta var, panelde yok: fişi ya da teslimi Kasadan çıkanlar'a ekleyin.`
-        : ` Panelde ${para.money(-gap)} fazla: AsilPOS'a girilmemiş bir çıkış olabilir.`;
+        ? m.prefill.asilposVarPaneldeYok(para.money(gap))
+        : m.prefill.paneldeFazlaAsilposGirilmemis(para.money(-gap));
   return { fields: [], level: "info", text: head + tail };
 }
 
@@ -316,13 +324,14 @@ export function asilposMovesPending(state: { asilpos: boolean; day: AsilposDay |
  * `writer`: alanları kim yazdı; "staff" yöneticinin "Düzeltip onayla"sında (personelin yazdıkları; yönetici bir şey
  * yazmadı)
  */
-export function asilposSummary(plan: { fill: readonly unknown[]; differs: readonly unknown[]; missing: readonly unknown[] } | PrefillPlan, writer: "self" | "staff" = "self"): string {
+export function asilposSummary(plan: { fill: readonly unknown[]; differs: readonly unknown[]; missing: readonly unknown[] } | PrefillPlan, writer: "self" | "staff" = "self", dil: Dil = "tr"): string {
+  const m = asilposKasaMetin(dil);
   const filled = plan.fill.length;
   const differs = plan.differs.length;
-  const written = writer === "staff" ? "personelin yazdığından" : "yazdığınızdan";
-  if (filled && differs) return `AsilPOS'tan ${filled} alan dolduruldu; ${differs} alan ${written} farklı, turuncu olanlara bakın.`;
-  if (filled) return `AsilPOS'tan ${filled} alan dolduruldu. Kontrol edip gönderin.`;
-  if (differs) return `AsilPOS'ta ${differs} alan ${written} farklı; turuncu olanlara bakın.`;
-  if (plan.missing.length) return ASILPOS_NO_COUNT_TEXT;
-  return writer === "staff" ? "Personelin yazdıkları AsilPOS'takiyle aynı." : "Yazdıklarınız AsilPOS'takiyle aynı.";
+  const written = writer === "staff" ? m.prefill.personelinYazdigindan : m.prefill.yazdiginizdan;
+  if (filled && differs) return m.prefill.asilposAlanDoldurulduAlan(filled, differs, written);
+  if (filled) return m.prefill.asilposAlanDoldurulduKontrol(filled);
+  if (differs) return m.prefill.asilposAlanFarkliTuruncu(differs, written);
+  if (plan.missing.length) return asilposNoCountText(dil);
+  return writer === "staff" ? m.prefill.personelinYazdiklariAsilposAyni : m.prefill.yazdiklarinizAsilposAyni;
 }

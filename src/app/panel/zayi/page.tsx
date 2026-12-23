@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { SectionTabs, SectionTabsSkeleton } from "@/components/panel/section-tabs";
@@ -13,17 +14,18 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { businessDate } from "@/lib/cash-report";
-import { num } from "@/lib/format";
-import { ASILPOS_IKRAM_TEXT, asilposReasonText, ikramTillDays, panelWasteCounts, productIkramClosed, productIkramNote } from "@/lib/asilpos/ikram";
+import { asilposReasonText, ikramTillDays, panelWasteCounts, productIkramClosed, productIkramNote } from "@/lib/asilpos/ikram";
 import { tillDayKey } from "@/lib/pos/tills";
 import { monthSource } from "@/lib/asilpos/switch";
 import { addDays, isCalendarDate, longDateTR, monthShortTR, monthTitleTR, shiftMonth, todayTR } from "@/lib/reminders";
-import { productLabel, qtyText, WASTE_KIND_LABEL, type WasteKind } from "@/lib/waste";
-import { lateWasteDays, staffDeleteMode, staffWasteMode, WASTE_REQUEST_TEXT, wasteDayLabel, wasteItemText, type WasteDeleteMode, type WasteLock } from "@/lib/waste-requests";
+import { productLabel, qtyText, wasteKindLabel, type WasteKind } from "@/lib/waste";
+import { lateWasteDays, staffDeleteMode, staffWasteMode, wasteDayLabel, wasteItemText, type WasteDeleteMode, type WasteLock } from "@/lib/waste-requests";
 import type { Role } from "@/lib/constants";
 import { openableHref, opsLevel } from "@/lib/roles";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { anaParaSubesi, DEFAULT_BRANCH_ID, tillBranches } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { currentBranchScope, gorunurSubeler } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
@@ -35,12 +37,15 @@ import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 import { wasteLock } from "@/server/waste/core";
 import type { SubeTipi } from "@/lib/sube-tipi";
 import { subeYeri, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
+import { zayiMetin } from "@/lib/zayi-ekran-metin";
+import { ikramMetin, zayiIstekMetin } from "@/lib/zayi-metin";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { seciliPara } from "@/server/para";
 
 import { WasteDayStrip } from "./day-picker";
 import { WasteBoard, type AsilposDayView } from "./waste-board";
 
-export const metadata: Metadata = { title: "Zayi & ikram" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => zayiMetin(dil).zayiIkram);
 
 /**
  * Başlık ve Stok sekmeleri (Sayım, Zayi & ikram, yöneticide Tutarlılık; nav.ts SECTION_TABS). Yüklenirken (`yukleniyor`)
@@ -54,40 +59,57 @@ function WasteHeader({
   tip,
   para,
   yukleniyor = false,
+  dil = "tr",
 }: {
   role: Role;
   branch?: string | null;
   tip?: SubeTipi | null;
   para?: string | null;
   yukleniyor?: boolean;
+  dil?: Dil;
 }) {
+  const m = zayiMetin(dil);
   return (
     <PageHeader
       // Birden çok kasa açıkken formun şubesi başlıkta ("Tuzla · Zayi & ikram"); "Tümü"de form şubeyi sorar
-      title={branch ? `${branch} · Zayi & ikram` : "Zayi & ikram"}
+      title={branch ? m.zayiIkram2(branch) : m.zayiIkram}
       path="/panel/zayi"
       role={role}
       // İki rolde tek cümle (docs/planlar/ux-sade.md §8): yöneticinin karşılaştırma ekranı anılmaz, personel açamaz. AsilPOS gününde
       // ürün ikramının AsilPOS'ta işaretlendiğini İkram seçilince formun notu söyler (productIkramNote, asilpos.note)
-      description="Atılan, bozulan (zayi) ve ödenmeden verilen (ikram) ürünleri girin."
+      description={m.atilanBozulanZayiVe}
       // Perakende şube seçiliyken (KP-10) Sayım ve Tutarlılık sekmesi yok: Zayi tek kalınca sekme çizilmez. Yabancı para
       // birimli kafede (P10b) de öyle: Sayım ve Tutarlılık Türk lirasıyla (para birimine bağlı ekran)
-      tabs={yukleniyor ? <SectionTabsSkeleton /> : <SectionTabs section="stok" current="/panel/zayi" role={role} tip={tip} para={para} />}
+      tabs={yukleniyor ? <SectionTabsSkeleton /> : <SectionTabs section="stok" current="/panel/zayi" role={role} tip={tip} para={para} dil={dil} />}
+      dil={dil}
     />
   );
 }
 
 export default function WastePage({ searchParams }: PageProps<"/panel/zayi">) {
   return (
+    <Suspense fallback={<PageSkeleton rows={8} />}>
+      <DilKoku>
+        <DilliSayfa searchParams={searchParams} />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa({ searchParams }: { searchParams: PageProps<"/panel/zayi">["searchParams"] }) {
+  const dil = await istekDili();
+  const m = zayiMetin(dil);
+  return (
     <Suspense
       fallback={
         <>
-          <WasteHeader role="staff" yukleniyor />
+          <WasteHeader role="staff" yukleniyor dil={dil} />
           <PageSkeleton rows={8} />
         </>
       }
     >
-      <EkranKapisi path="/panel/zayi" baslik={<PageHeader title="Zayi & ikram" path="/panel/zayi" description="Atılan, bozulan (zayi) ve ödenmeden verilen (ikram) ürünleri girin." />}>
+      <EkranKapisi path="/panel/zayi" baslik={<PageHeader title={m.zayiIkram} path="/panel/zayi" dil={dil} description={m.atilanBozulanZayiVe} />}>
         {/* AsilPOS satırının menü değeri sayfanın para biriminde (P10b; kasanın gün sonundan, şubenin para birimiyle) */}
         <SayfaParasi>
           <WasteContent searchParams={searchParams} />
@@ -101,6 +123,9 @@ const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
 async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/zayi">["searchParams"] }) {
   const user = await requireCan("kayit.yaz", "sube");
+  const dil = await istekDili();
+  const m = zayiMetin(dil);
+  const { num } = ortakBicim(dil);
   // Müdür şubesinin zayi / ikramını yönetici gibi yönetir (src/lib/roles.ts › opsLevel); şubesi oturumdan kilitli
   const level = opsLevel(user.role);
   const admin = level === "admin";
@@ -119,23 +144,23 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
   // değeri kasanın gün sonundan, şubenin para biriminde. Türk lirası reçeteyle hesaplanan maliyet orada yok
   const paraBirimi = kisininKapsamParasi(scope, branchRows);
   const yabanci = yabanciParada(paraBirimi);
-  const header = <WasteHeader role={user.role} branch={chosen && tills.length > 1 ? chosen.name : null} tip={kisininKapsamTipi(scope, branchRows)} para={paraBirimi} />;
+  const header = <WasteHeader role={user.role} branch={chosen && tills.length > 1 ? chosen.name : null} tip={kisininKapsamTipi(scope, branchRows)} para={paraBirimi} dil={dil} />;
   const gun = pick(sp.gun);
   // Takvimde olmayan gün (2026-02-30, ay 00) bugüne düşer (KP-09'daki kasa sayfası gibi)
   const date = gun && isCalendarDate(gun) && gun <= today ? gun : today;
   const yesterday = addDays(today, -1);
-  const short = (d: string) => `${Number(d.slice(8, 10))} ${monthShortTR(d)}`;
+  const short = (d: string) => `${Number(d.slice(8, 10))} ${monthShortTR(d, dil)}`;
   const strip = (
     <div className="flex flex-wrap items-center gap-2">
       <WasteDayStrip
         date={date}
         today={{ day: today, label: short(today) }}
         yesterday={{ day: yesterday, label: short(yesterday) }}
-        days={lateWasteDays(now).map((d) => ({ day: d, label: wasteDayLabel(d) }))}
+        days={lateWasteDays(now).map((d) => ({ day: d, label: wasteDayLabel(d, dil) }))}
       />
-      {admin && date < addDays(today, -14) ? <Badge tone="blue">{longDateTR(date)}</Badge> : null}
+      {admin && date < addDays(today, -14) ? <Badge tone="blue">{longDateTR(date, dil)}</Badge> : null}
       <ButtonLink href="/panel/kasa" variant="ghost" size="sm" className="ml-auto">
-        Kasa raporu
+        {m.kasaRaporu}
       </ButtonLink>
     </div>
   );
@@ -152,11 +177,11 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
         {strip}
         <EmptyState
           icon={<CalendarX />}
-          title={WASTE_REQUEST_TEXT.windowOld}
-          description={`${longDateTR(date)} için kaydı yönetici girer.`}
+          title={zayiIstekMetin(dil).windowOld}
+          description={m.icinKaydiYoneticiGirer(longDateTR(date, dil))}
           action={
             <ButtonLink href="/panel/zayi" variant="secondary">
-              {WASTE_REQUEST_TEXT.backToday}
+              {zayiIstekMetin(dil).backToday}
             </ButtonLink>
           }
         />
@@ -185,7 +210,7 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
   const asilposZayi = new Set(laf?.lines.filter((l) => l.kind === "zayi" && l.productId !== null).map((l) => l.productId) ?? []);
   const asilpos: AsilposDayView | null = laf
     ? {
-        note: productIkramNote(laf.switchDay),
+        note: productIkramNote(laf.switchDay, dil),
         received: laf.received,
         closed: productIkramClosed(date, laf.switchDay, { received: laf.received, today }),
         past: date < today,
@@ -194,7 +219,7 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
           name: l.name,
           qty: l.qty,
           // Yöneticiye nedeni: iptalde iptal nedeni, ödenmezde kişinin türü (asilposReasonText)
-          reason: admin ? asilposReasonText(l) : null,
+          reason: admin ? asilposReasonText(l, dil) : null,
           menuValue: admin ? l.menuValue : null,
           unmatched: admin && l.productId === null && !l.isService,
           service: admin && l.isService,
@@ -220,10 +245,10 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
   );
   const deleteAsks: Record<number, { requestId: number; by: string; mine: boolean }[]> = {};
   for (const a of marks.deleteAsks) (deleteAsks[a.entryId] ??= []).push({ requestId: a.requestId, by: a.by, mine: a.byId === user.id });
-  const lateBadges = Object.fromEntries(marks.lateApprovals.map((a) => [a.entryId, `Geç kayıt · ${a.by} onayladı ${short(todayTR(new Date(a.at)))}`]));
+  const lateBadges = Object.fromEntries(marks.lateApprovals.map((a) => [a.entryId, m.gecKayitOnayladi(a.by ?? m.yonetici, short(todayTR(new Date(a.at))))]));
   const pendingLate = mine
     .filter((r) => r.kind === "zayi-gec" && r.status === "pending" && r.day === date && r.item)
-    .map((r) => ({ id: r.id, item: wasteItemText(r.item!), reason: r.item!.reason }));
+    .map((r) => ({ id: r.id, item: wasteItemText(r.item!, dil), reason: r.item!.reason }));
   const board = (
     <WasteBoard
       key={date}
@@ -261,7 +286,7 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
       {strip}
       {/* Bağlantı her şubede: Onaylar isteği kendi şubesinin para biriminde gösterir */}
       {waiting?.count ? (
-        <Notice tone="warn" title={`Bu gün ${num(waiting.count)} istek onay bekliyor`} action={<NoticeLink href={`/panel/onaylar#istek-${waiting.firstId}`}>Onaylar</NoticeLink>} />
+        <Notice tone="warn" title={m.buGunIstekOnay(num(waiting.count))} action={<NoticeLink href={`/panel/onaylar#istek-${waiting.firstId}`}>{m.onaylar}</NoticeLink>} />
       ) : null}
       {board}
       {costs ? <WasteMonth month={month} today={today} /> : null}
@@ -270,7 +295,7 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
 }
 
 /** Ayın kasası, ödenmez tutarının etiketi için: geçiş ayında iki kasa birden */
-const OFF_LABEL = { modpos: "Eski kasa ödenmez / ikram", gecis: "Kasa ödenmez / ikram", asilpos: "AsilPOS ödenmez / ikram" } as const;
+const OFF_LABEL = { modpos: "eskiKasaOdenmezIkram", gecis: "kasaOdenmezIkram", asilpos: "asilposOdenmezIkram" } as const;
 
 /** Yöneticinin ay özeti (yalnız yönetici; müdürde yok): zayi ve ikramın malzeme maliyeti, ikramın menü değeri ve kasanın
  * ödenmez tutarı, en çok giden kalemler. Geçiş gününden itibaren AsilPOS'un ikram ve zayi satırları da sayılır (adın
@@ -279,11 +304,14 @@ const OFF_LABEL = { modpos: "Eski kasa ödenmez / ikram", gecis: "Kasa ödenmez 
  */
 async function WasteMonth({ month, today }: { month: string; today: string }) {
   await requireAdmin("sube");
+  const dil = await istekDili();
+  const m = zayiMetin(dil);
+  const { num } = ortakBicim(dil);
   const end = addDays(`${shiftMonth(month, 1)}-01`, -1);
   // Seçili şubenin para birimi (P10b): yabancı para birimli kafede malzeme maliyeti ve ikramın menü değeri (Türk lirası
   // reçete ve ürün fiyatı) çizilmez, kalemler kayıt sayısıyla sıralanır; kasanın ödenmez tutarı şubenin para biriminde
   const para = await seciliPara();
-  const { tl } = para;
+  const { tl } = ortakBicim(dil).paraBicimi(para.birim);
   const yabanci = yabanciParada(para.birim);
   const [model, entries] = await Promise.all([
     // para-ağacı: modelden zayi özeti, sayılan zayi ve ayın ödenmez tutarı gelir; motorun yemek kartı, komisyon ve bordro metinleri çizilmez
@@ -309,27 +337,27 @@ async function WasteMonth({ month, today }: { month: string; today: string }) {
   for (const w of model.countedWaste) {
     if (w.source !== "asilpos" || w.date < `${month}-01` || w.date > end) continue;
     const p = w.productId !== null ? model.productById.get(w.productId) : undefined;
-    const name = p ? productLabel(p) : (w.name ?? (w.kind === "zayi" ? "AsilPOS zayisi" : "AsilPOS ikramı"));
+    const name = p ? productLabel(p) : (w.name ?? (w.kind === "zayi" ? m.asilposZayisi : m.asilposIkrami));
     add(`asilpos|${w.kind}|${name}`, { kind: w.kind, asilpos: true, name, unit: "adet" }, w.qty, yabanci ? 0 : model.wasteCost(w));
   }
   const top = [...rows.values()].sort((a, b) => (yabanci ? b.count - a.count : b.cost - a.cost)).slice(0, 15);
   const off = model.monthInfo.get(month)?.offRevenue ?? 0;
   const source = monthSource(month, model.ds.settings.asilposGecisGunu ?? null);
-  const note = yabanci ? yabanciKayitNotu("zayi", subeYeri(await currentBranchScope(), await listBranches()), para.birim) : null;
+  const note = yabanci ? yabanciKayitNotu("zayi", subeYeri(await currentBranchScope(), await listBranches(), dil), para.birim, dil) : null;
   return (
     <Card>
       <CardHeader
         icon={<BarChart3 />}
-        title={`${monthTitleTR(month)} özeti`}
-        description={yabanci ? "Kayıt sayısı ve miktar; en çok giden kalemler" : "Malzeme maliyeti KDV hariç; stok farkının içinde olduğu için gelir-gidere ayrıca gider yazılmaz"}
+        title={m.ozeti(monthTitleTR(month, dil))}
+        description={yabanci ? m.kayitSayisiVeMiktar : m.malzemeMaliyetiKdvHaric}
         actions={
           <div className="flex items-center gap-1">
             <ButtonLink href={`/panel/zayi?ay=${shiftMonth(month, -1)}`} variant="ghost" size="sm" scroll={false}>
-              <ArrowLeft size={14} /> Önceki ay
+              <ArrowLeft size={14} /> {m.oncekiAy}
             </ButtonLink>
             {month < today.slice(0, 7) ? (
               <ButtonLink href={`/panel/zayi?ay=${shiftMonth(month, 1)}`} variant="ghost" size="sm" scroll={false}>
-                Sonraki ay
+                {m.sonrakiAy}
               </ButtonLink>
             ) : null}
           </div>
@@ -342,14 +370,14 @@ async function WasteMonth({ month, today }: { month: string; today: string }) {
       ) : null}
       {yabanci ? (
         <div className="grid grid-cols-2 gap-3 px-5 pb-4 lg:grid-cols-3">
-          <Stat label="Zayi" value={num(sum.zayi.count)} sub={`kayıt${sum.zayi.asilpos ? ` (${num(sum.zayi.asilpos)} AsilPOS'tan)` : ""}`} compact />
-          <Stat label="İkram" value={num(sum.ikram.count)} sub={`kayıt${sum.ikram.asilpos ? ` (${num(sum.ikram.asilpos)} AsilPOS'tan)` : ""}`} compact />
+          <Stat label={m.zayi} value={num(sum.zayi.count)} sub={m.kayit(sum.zayi.asilpos ? m.asilpostan(num(sum.zayi.asilpos)) : "", sum.zayi.count)} compact />
+          <Stat label={m.ikram} value={num(sum.ikram.count)} sub={m.kayit(sum.ikram.asilpos ? m.asilpostan(num(sum.ikram.asilpos)) : "", sum.ikram.count)} compact />
           <Stat
-            label={OFF_LABEL[source]}
+            label={m[OFF_LABEL[source]]}
             value={off ? tl(off) : "–"}
             sub={
               <Link href={`/panel/satislar?ay=${month}`} className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
-                {off ? "Satışlar'da girildi" : "Satışlar'da girilmemiş"}
+                {off ? m.satislarDaGirildi : m.satislarDaGirilmemis}
               </Link>
             }
             compact
@@ -358,25 +386,25 @@ async function WasteMonth({ month, today }: { month: string; today: string }) {
       ) : (
         <div className="grid grid-cols-2 gap-3 px-5 pb-4 lg:grid-cols-4">
           <Stat
-            label="Zayi"
+            label={m.zayi}
             value={tl(sum.zayi.cost)}
-            sub={`${num(sum.zayi.count)} kayıt${sum.zayi.asilpos ? ` (${num(sum.zayi.asilpos)} AsilPOS'tan)` : ""} · malzeme maliyeti`}
+            sub={m.kayitMalzemeMaliyeti(num(sum.zayi.count), sum.zayi.asilpos ? m.asilpostan(num(sum.zayi.asilpos)) : "")}
             tone={sum.zayi.cost > 0 ? "bad" : "default"}
             compact
           />
           <Stat
-            label="İkram"
+            label={m.ikram}
             value={tl(sum.ikram.cost)}
-            sub={`${num(sum.ikram.count)} kayıt${sum.ikram.asilpos ? ` (${num(sum.ikram.asilpos)} AsilPOS'tan)` : ""} · malzeme maliyeti`}
+            sub={m.kayitMalzemeMaliyeti(num(sum.ikram.count), sum.ikram.asilpos ? m.asilpostan(num(sum.ikram.asilpos)) : "")}
             compact
           />
-          <Stat label="İkramın menü değeri" value={tl(sum.ikram.menuValue)} sub="Menü fiyatıyla, KDV dahil" compact />
+          <Stat label={m.ikraminMenuDegeri} value={tl(sum.ikram.menuValue)} sub={m.menuFiyatiylaKdvDahil} compact />
           <Stat
-            label={OFF_LABEL[source]}
+            label={m[OFF_LABEL[source]]}
             value={off ? tl(off) : "–"}
             sub={
               <Link href={`/panel/satislar?ay=${month}`} className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
-                {off ? "Satışlar'da girildi" : "Satışlar'da girilmemiş"}
+                {off ? m.satislarDaGirildi : m.satislarDaGirilmemis}
               </Link>
             }
             compact
@@ -388,14 +416,14 @@ async function WasteMonth({ month, today }: { month: string; today: string }) {
           {top.map((r) => (
             // Telefonda miktar adın altına iner: ad sütunu daralıp harf harf kırılmasın
             <li key={`${r.asilpos ? "asilpos|" : ""}${r.kind}|${r.name}|${r.unit}`} className="flex items-center gap-x-3 px-5 py-2.5 text-sm">
-              <Badge tone={r.kind === "zayi" ? "red" : "blue"}>{WASTE_KIND_LABEL[r.kind]}</Badge>
+              <Badge tone={r.kind === "zayi" ? "red" : "blue"}>{wasteKindLabel(r.kind, dil)}</Badge>
               <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
                 <span className="block font-medium break-words text-ink sm:flex-1">
                   {r.name}
                   {r.asilpos ? <span className="ml-1.5 text-xs font-normal text-ink-mute">AsilPOS</span> : null}
                 </span>
                 <span className="block text-xs text-ink-mute tabular sm:text-sm">
-                  {qtyText(r.qty, r.unit)} · {num(r.count)} kayıt
+                  {m.kayit2(qtyText(r.qty, r.unit, dil), num(r.count))}
                 </span>
               </span>
               {yabanci ? null : <span className="w-20 shrink-0 text-right font-semibold text-ink tabular sm:w-24">{tl(r.cost)}</span>}
@@ -403,21 +431,21 @@ async function WasteMonth({ month, today }: { month: string; today: string }) {
           ))}
         </ul>
       ) : (
-        <p className="border-t border-line px-5 py-6 text-sm text-ink-mute">Bu ay zayi ya da ikram girilmemiş.</p>
+        <p className="border-t border-line px-5 py-6 text-sm text-ink-mute">{m.buAyZayiYa}</p>
       )}
       {sum.notCounted ? (
         <p className="border-t border-line px-5 py-3 text-[13px] text-ink-mute">
-          Panele girilen {num(sum.notCounted)} ürün ikramı sayılmıyor: o günlerin ikramı AsilPOS&apos;tan geldi (gün listesinde “{ASILPOS_IKRAM_TEXT.notCounted}”).
+          {m.paneleGirilenUrunIkrami(num(sum.notCounted), ikramMetin(dil).notCounted)}
         </p>
       ) : null}
       {/* Tutarlılık Türk lirasıyla (para birimine bağlı ekran): yabancı para birimli şubede bağlantı çizilmez */}
       {yabanci ? null : (
         <p className="border-t border-line px-5 py-3 text-[13px] text-ink-mute">
-          Stok farkındaki payı için{" "}
+          {m.stokFarkindakiPayiIcin}
           <Link href={`/panel/tutarlilik?ay=${month}`} className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
-            Tutarlılık
+            {m.tutarlilik}
           </Link>
-          : her malzemenin sapmasından kayıtlı zayi ve ikram düşülür, kalanı açıklanamayan fark olarak görünür.
+          {m.herMalzemeninSapmasindanKayitli}
         </p>
       )}
     </Card>

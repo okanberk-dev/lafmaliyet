@@ -139,7 +139,8 @@ export function AySonuCard({
     ) : null;
 
   return (
-    <Card id={AY_SONU_ANCHOR} className={cn("scroll-mt-20", className)}>
+    // Metni henüz yalnız Türkçe (docs/DIL.md): İngilizce sayfada da ekran okuyucu Türkçe okur
+    <Card lang="tr" id={AY_SONU_ANCHOR} className={cn("scroll-mt-20", className)}>
       <CardHeader
         icon={<CalendarDotsIcon weight="duotone" />}
         title={

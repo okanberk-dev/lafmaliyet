@@ -4,10 +4,12 @@ import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 
 import { branchDayKey, businessDate, carryCheck, LATE_REPORT_DAYS, lateMissingDays, type CarryCheck, type CashReportFields } from "@/lib/cash-report";
 import { partialStart, tillOpenedOn, type TillOpening } from "@/lib/cash-month";
-import { cashDaySubject, cashSubjectBranch, handedToText, lateBell, lateBranchOf, lateByText, LatePayload, lateFields, type LatePayloadT } from "@/lib/cash-requests";
+import { cashDaySubject, cashSubjectBranch, lateBell, lateBranchOf, lateByText, LatePayload, lateFields, type LatePayloadT } from "@/lib/cash-requests";
 import { asilposDiffs, type AsilposDiff } from "@/lib/asilpos/diffs";
 import { formAsilposDay, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { switchDayFor } from "@/lib/pos/tills";
 import type { OdemeAlanlari } from "@/lib/kasa-alanlari";
 import { okcLateChain, zNoNumber, type OkcLateChain } from "@/lib/okc-z";
@@ -29,6 +31,7 @@ import { loadSwitchDays } from "@/server/pos/tills";
 import { getDb, schema as s } from "@/server/db";
 import { kayitParasi } from "@/server/para";
 import { kurus } from "@/lib/money";
+import { onayKasaEkMetin } from "@/lib/onaylar-kasa-ek-metin";
 import { kutukParasi } from "@/lib/para";
 
 /*
@@ -252,8 +255,8 @@ export interface LateCard {
   lateBy: string;
   fields: CashReportFields;
   cashDiff: number;
-  /** "Teslim edilen 3.000 ₺ · Ayşe'ye göre: Mehmet'e" için teslim alan ("Mehmet", "bankaya") */
-  handedTo: string | null;
+  /** "Teslim edilen 3.000 ₺ · Ayşe'ye göre: Mehmet'e" için teslim alan; sözünü ("Mehmet'e", "bankaya") kart kişinin dilinde türüne göre yazar */
+  handedTo: { kind: "banka" } | { kind: "ad"; name: string } | null;
   photos: CashPhotoDTO[];
   /** Fotoğraftan farklı yazılanlar (okumaya göre) */
   diffs: PhotoDiff[];
@@ -297,18 +300,21 @@ function monthLineOf(
   first: string | null,
   entry: { openDays: number | null; posRevenue: number | null } | null,
   opened: TillOpening = null,
+  dil: Dil,
 ): string {
+  const m = onayKasaEkMetin(dil);
   const month = date.slice(0, 7);
-  const gen = monthGenitiveTR(month);
-  if (entry && entry.openDays !== null && entry.posRevenue !== null) return `${gen} açık gün ve POS cirosu elle yazılmış; bu rapor değiştirmez`;
-  if (partialStart(month, first, opened)) return "Kasa raporları ay ortasında başladı; bu ayın ciro ve açık günü elle girilir, bu rapor değiştirmez";
-  if (month < today.slice(0, 7)) return `Kapanmış ay: ${gen} açık gün ve POS cirosu bu raporla değişir (Satışlar ve kâr)`;
-  return `${gen} açık gün ve POS cirosuna girer`;
+  const gen = monthGenitiveTR(month, dil);
+  if (entry && entry.openDays !== null && entry.posRevenue !== null) return m.elleYazilmis(gen);
+  if (partialStart(month, first, opened)) return m.ayOrtasi;
+  if (month < today.slice(0, 7)) return m.kapanmisAy(gen);
+  return m.ayaGirer(gen);
 }
 
 /** Bekleyen geç raporların kartları, en eski gün önce (yalnız yönetici; src/server/data/cash-requests.ts toplar) */
-export async function lateCards(now = new Date()): Promise<(LateCard & { branchId: string })[]> {
+export async function lateCards(now = new Date(), dil: Dil = "tr"): Promise<(LateCard & { branchId: string })[]> {
   const db = getDb();
+  const m = onayKasaEkMetin(dil);
   const rows = await db
     .select({ id: r.id, version: r.version, day: r.day, subject: r.subject, payload: r.payload, message: r.message, requestedByName: r.requestedByName, createdAt: r.createdAt })
     .from(r)
@@ -342,7 +348,7 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
     const branchId = lateBranchOf(p);
     const fields = lateFields(p);
     // Tutarlar isteğin şubesinin para biriminde
-    const para = kutukParasi(branches, branchId);
+    const para = ortakBicim(dil).paraBicimi(kutukParasi(branches, branchId).birim);
     const [photos, chain, outs, entry, okcPrev, okcNext, asilpos] = await Promise.all([
       kayitParasi(branchId).then((para) =>
         heldPhotoInfo(
@@ -363,7 +369,7 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
     // sütunlarının kuralı, plan §6.1); değilse zincir önceki ve sonraki saklanan kümülatifle denetlenir
     const read = okcReadFigures(photos.readings);
     const sameRead = read !== null && zNoNumber(read.zNo) !== null && zNoNumber(read.zNo) === zNoNumber(fields.okcZNo) && read.total !== null && fields.okcTotal != null && Math.abs(read.total - fields.okcTotal) <= 0.01;
-    const okcChain = okcLateChain({ zNo: fields.okcZNo, total: fields.okcTotal, cumTotal: sameRead ? read.cumTotal : null }, okcPrev, okcNext, para);
+    const okcChain = okcLateChain({ zNo: fields.okcZNo, total: fields.okcTotal, cumTotal: sameRead ? read.cumTotal : null }, okcPrev, okcNext, para, dil);
     const carry = kurus(fields.countedCash - fields.handedOver);
     const prevCheck = chain.prev ? carryCheck(date, fields.openingCash, { date: chain.prev.date, amount: chain.prev.carry }) : null;
     const nextCheck = chain.next ? carryCheck(chain.next.date, chain.next.openingCash, { date, amount: carry }) : null;
@@ -393,21 +399,21 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
       date,
       requestedByName: x.requestedByName,
       createdAt: x.createdAt.toISOString(),
-      waited: waitedText(x.createdAt, now),
+      waited: waitedText(x.createdAt, now, dil),
       message: x.message,
-      lateBy: lateByText(date, x.createdAt),
+      lateBy: lateByText(date, x.createdAt, dil),
       fields,
       cashDiff: p.cashDiff,
-      handedTo: handedToText(p.handedTo),
+      handedTo: !p.handedTo || p.handedTo.kind === "banka" ? p.handedTo : { kind: "ad", name: p.handedTo.name },
       photos: photos.photos,
-      diffs: photoDiffs(photos.readings, savedFields(fields)),
+      diffs: photoDiffs(photos.readings, savedFields(fields), dil),
       // AsilPOS'un gün sonu varken kanıt odur: okunmamış fotoğraf uyarısı yok
       unread: !photos.readings.length && !asilpos.day,
       readings: photos.readings,
       chain: { prev: chain.prev, next: chain.next, prevCheck, nextCheck },
       okcChain,
       okcPrevZ: okcPrev.z,
-      monthLine: monthLineOf(date, today, firstOf.get(branchId) ?? null, entry, openedOf(branchId)),
+      monthLine: monthLineOf(date, today, firstOf.get(branchId) ?? null, entry, openedOf(branchId), dil),
       outs: {
         count: outs.length,
         total: outsTotal,
@@ -415,12 +421,12 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
           Math.abs(outsGap) < 1
             ? null
             : split !== null
-              ? `Gün içinde çıkan ${para.money(fields.cashOut)}; o güne kayıtlı kasadan çıkan ${para.money(outsTotal)}. ${
-                  split.rest
-                    ? `${para.money(split.handed)} AsilPOS'ta olup girilmemiş teslim, ${para.money(split.rest)} fişsiz`
-                    : `Fark AsilPOS'ta olup girilmemiş teslim (${para.money(split.handed)}), fişsiz değil`
-                }: teslimi Kasadan çıkanlar'a "Teslim" olarak ekleyin.`
-              : `Gün içinde çıkan ${para.money(fields.cashOut)}; o güne kayıtlı kasadan çıkan ${para.money(outsTotal)}${outsGap > 0 ? ` (${para.money(outsGap)} fişsiz)` : ""}`,
+              ? m.gunIcindeTeslim(
+                  para.money(fields.cashOut),
+                  para.money(outsTotal),
+                  split.rest ? m.girilmemisVeFissiz(para.money(split.handed), para.money(split.rest)) : m.girilmemisTeslim(para.money(split.handed)),
+                )
+              : m.gunIcinde(para.money(fields.cashOut), para.money(outsTotal), outsGap > 0 ? para.money(outsGap) : null),
         asilposHanded: u.asilposHanded,
         unreceipted: u.unreceipted,
       },
@@ -431,7 +437,7 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
         // Onaylar kartı istemci bileşeni: önceki gün iadelerinin bloğu gitmez (formAsilposDay; form yalnız till.iade'yi kullanır)
         ...asilpos,
         day: formAsilposDay(asilpos.day),
-        diffs: asilpos.day ? asilposDiffs(fields, asilpos.day) : [],
+        diffs: asilpos.day ? asilposDiffs(fields, asilpos.day, dil) : [],
         sameTill: {
           prev: !chain.prev || isAsilposDay(chain.prev.date, switchDayFor(switchDays, branchId)) === asilpos.asilpos,
           next: !chain.next || isAsilposDay(chain.next.date, switchDayFor(switchDays, branchId)) === asilpos.asilpos,

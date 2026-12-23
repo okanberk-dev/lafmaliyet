@@ -7,6 +7,7 @@
  * ekranda notun yanında durur (eski kayıtlar da okunabilsin diye alan korundu).
  */
 
+import type { Dil } from "@/lib/dil";
 import { dayMonthTR, todayTR } from "@/lib/reminders";
 import { rangeTR, shortRangeTR, type SpecialKind } from "@/lib/takvim";
 
@@ -89,9 +90,9 @@ export function clockTR(iso: string): string {
 }
 
 /** "22 Ekim 08:02" (Türkiye) */
-export function stampTR(iso: string): string {
+export function stampTR(iso: string, dil: Dil = "tr"): string {
   const d = new Date(iso);
-  return `${dayMonthTR(todayTR(d))} ${CLOCK.format(d)}`;
+  return `${dayMonthTR(todayTR(d), dil)} ${CLOCK.format(d)}`;
 }
 
 /** Türkçe katlama (aynı adı yakalamak için): "Fenerbahçe" ≡ "fenerbahce" */

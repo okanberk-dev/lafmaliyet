@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useDil, useBicim, useMetin } from "@/components/dil/dil-saglayici";
 import { RecipeDiff, RecipeList } from "@/components/panel/recipe-diff";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -15,18 +16,19 @@ import { Dialog } from "@/components/ui/dialog";
 import { Checkbox, Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { priceProduct } from "@/lib/calc/engine";
-import { parseNumberTR } from "@/lib/calc/expr";
 import type { Settings } from "@/lib/calc/types";
-import { SIZE_LABELS } from "@/lib/constants";
 import { nameKey } from "@/lib/count-item";
-import { dateTimeTR, money, pct, tl } from "@/lib/format";
-import { NEW_PRODUCT_BRANCHES_REQUIRED } from "@/lib/menu/branches";
+import type { Dil } from "@/lib/dil";
+import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { onayMetin } from "@/lib/onaylar-metin";
+import { istekDurumuMetin } from "@/lib/personel-istek-metin";
 import {
   genitive,
   inactiveIngredientsIssue,
   NEW_PRODUCT_NAME_MAX,
   productSizeLabel,
-  REQUEST_STATUS_LABEL,
+  boyAdi,
   sizePhrase,
   type ProductSize,
   type RecipeSnapshot,
@@ -156,6 +158,9 @@ type RejectTarget = { id: number; version: number; kind: RequestKind; productNam
  * satış fiyatı yazılır, "Onayla ve ürünü ekle" ürünü açar. "Reddet" isteğe bağlı bir notla.
  */
 export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | NewProductItem)[]; recent: RecentItem[]; env: NewProductEnv }) {
+  const dil = useDil();
+  const m = useMetin(onayMetin);
+  const { tarihSaat: dateTimeTR } = useBicim();
   const [busy, startTransition] = useActionTransition();
   const [rejecting, setRejecting] = useState<RejectTarget | null>(null);
   const [reason, setReason] = useState("");
@@ -181,7 +186,7 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
       if (!res.ok) return void toast.error(res.error);
       if (res.data.conflict) return setConflict({ item, current: res.data.current });
       setConflict(null);
-      toast.success(`${item.productName} · ${SIZE_LABELS[item.size]} reçetesi güncellendi`, { description: `${item.requestedByName} önerisi onaylandı.` });
+      toast.success(m.recetesiGuncellendi(item.productName, boyAdi(item.size, dil)), { description: m.onerisiOnaylandi(item.requestedByName) });
     });
   }
 
@@ -193,7 +198,7 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
       if (!res.ok) return void toast.error(res.error);
       setRejecting(null);
       setReason("");
-      toast.success(`${item.productName} önerisi reddedildi`, { description: "Personel sonucu Önerilerim'de görür." });
+      toast.success(m.onerisiReddedildi(item.productName), { description: m.personelSonucuOnerilerimDe });
     });
   }
 
@@ -205,7 +210,7 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
   return (
     <div className="space-y-6">
       {pending.length ? (
-        <section aria-label="Onay bekleyenler" className="space-y-4">
+        <section aria-label={m.onayBekleyenler} className="space-y-4">
           {pending.map((item) =>
             item.kind === "new" ? (
               <NewProductCard
@@ -225,20 +230,20 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
                   icon={<ClipboardCheck />}
                   title={
                     <>
-                      {item.productName} <span className="font-normal text-ink-mute">· {SIZE_LABELS[item.size]}</span>
+                      {item.productName} <span className="font-normal text-ink-mute">· {boyAdi(item.size, dil)}</span>
                     </>
                   }
-                  description={`${item.requestedByName} önerdi · ${dateTimeTR(item.updatedAt)}${item.categoryName ? ` · ${item.categoryName}` : ""}`}
+                  description={m.onerdi(item.requestedByName, dateTimeTR(item.updatedAt), item.categoryName ? ` · ${item.categoryName}` : "")}
                   actions={
                     <ButtonLink href={`/panel/urunler/${item.productId}`} variant="ghost" size="sm">
-                      <ExternalLink size={14} aria-hidden="true" /> Reçete kartı
+                      <ExternalLink size={14} aria-hidden="true" /> {m.receteKarti}
                     </ButtonLink>
                   }
                 />
                 <div className="space-y-3 px-5 pb-5">
                   {item.message ? (
                     <p className="rounded-2xl bg-surface px-3.5 py-2.5 text-sm break-words text-ink-soft ring-1 ring-line">
-                      <span className="font-medium text-ink">Personelin notu:</span> {item.message}
+                      <span className="font-medium text-ink">{m.personelinNotu}</span> {item.message}
                     </p>
                   ) : null}
                   {item.changedSince ? (
@@ -246,8 +251,8 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
                       tone="warn"
                       size="sm"
                       live="polite"
-                      title="Reçete bu öneriden sonra değişti"
-                      text="“Önce” sütunu öneri anındaki reçete; onaylarken bugünkü hâliyle karşılaştırın."
+                      title={m.receteBuOneridenSonra}
+                      text={m.onceSutunuOneriAnindaki}
                     />
                   ) : null}
                   <RecipeDiff before={item.before} after={item.after} />
@@ -257,7 +262,7 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
                   <QtyIssues texts={item.qtyIssues} />
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <Button onClick={() => approve(item)} disabled={busy || item.qtyIssues.length > 0} className="max-sm:flex-1">
-                      <Check size={16} /> Onayla ve uygula
+                      <Check size={16} /> {m.onaylaVeUygula}
                     </Button>
                     <Button
                       variant="secondary"
@@ -265,7 +270,7 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
                       onClick={() => askReject({ id: item.id, version: item.version, kind: "change", productName: item.productName, size: item.size })}
                       className="max-sm:flex-1"
                     >
-                      <X size={16} /> Reddet
+                      <X size={16} /> {m.reddet}
                     </Button>
                   </div>
                 </div>
@@ -275,12 +280,12 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
         </section>
       ) : (
         // Boş durum tek satır (docs/planlar/ux-sade.md §9 #26): 260 px'lik kutu yerine
-        <p className="text-[13px] text-ink-mute">Onay bekleyen reçete önerisi yok</p>
+        <p className="text-[13px] text-ink-mute">{m.onayBekleyenReceteOnerisi}</p>
       )}
 
       {recent.length ? (
         <Card>
-          <CardHeader icon={<History />} title="Reçete: son kararlar" description="Son 30 günde onaylanan, reddedilen ve geri çekilen reçete önerileri." />
+          <CardHeader icon={<History />} title={m.receteSonKararlar} description={m.son30GundeOnaylanan} />
           <ul className="divide-y divide-line border-t border-line">
             {recent.map((r) => {
               const expanded = openRecent === r.id;
@@ -290,28 +295,28 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
                   <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5">
                     <div className="min-w-48 flex-1">
                       <p className="font-medium break-words text-ink">
-                        {isNew ? <span className="font-normal text-ink-mute">Yeni ürün: </span> : null}
-                        {r.productName} <span className="font-normal text-ink-mute">· {SIZE_LABELS[r.size]}</span>
+                        {isNew ? <span className="font-normal text-ink-mute">{m.yeniUrun} </span> : null}
+                        {r.productName} <span className="font-normal text-ink-mute">· {boyAdi(r.size, dil)}</span>
                       </p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-mute">
                         <Badge tone={STATUS_TONE[r.status]} dot>
-                          {isNew && r.status === "approved" ? "Eklendi" : REQUEST_STATUS_LABEL[r.status]}
+                          {isNew && r.status === "approved" ? m.eklendi : istekDurumuMetin(dil)[r.status]}
                         </Badge>
-                        <span>{r.requestedByName} önerdi</span>
+                        <span>{m.onerdi2(r.requestedByName)}</span>
                         {r.reviewedByName ? <span>· {r.reviewedByName}</span> : null}
                         <span className="tabular">· {dateTimeTR(r.at)}</span>
                       </p>
-                      {r.reviewNote ? <p className="mt-1 text-[13px] break-words text-ink-soft">Not: {r.reviewNote}</p> : null}
+                      {r.reviewNote ? <p className="mt-1 text-[13px] break-words text-ink-soft">{m.not(r.reviewNote)}</p> : null}
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-1">
                       {isNew && r.status === "approved" && r.productId !== null ? (
                         <ButtonLink href={`/panel/urunler/${r.productId}`} variant="ghost" size="sm">
-                          <ExternalLink size={14} aria-hidden="true" /> Ürün kartı
+                          <ExternalLink size={14} aria-hidden="true" /> {m.urunKarti}
                         </ButtonLink>
                       ) : null}
                       <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setOpenRecent(expanded ? null : r.id)}>
                         <ChevronDown size={14} className={cn("transition-transform", expanded && "rotate-180")} aria-hidden="true" />
-                        {isNew ? (expanded ? "Reçeteyi gizle" : "Reçeteyi gör") : expanded ? "Farkı gizle" : "Farkı gör"}
+                        {isNew ? (expanded ? m.receteyiGizle : m.receteyiGor) : expanded ? m.farkiGizle : m.farkiGor}
                       </Button>
                     </div>
                   </div>
@@ -327,29 +332,29 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
         open={rejecting !== null}
         onClose={() => !busy && setRejecting(null)}
         size="sm"
-        title={rejecting ? `${rejecting.productName} · ${SIZE_LABELS[rejecting.size]} önerisi reddedilsin mi?` : ""}
+        title={rejecting ? m.onerisiReddedilsinMi(rejecting.productName, boyAdi(rejecting.size, dil)) : ""}
         description={
-          rejecting?.kind === "new" ? "Ürün eklenmez. Notunuz personelin Önerilerim listesinde görünür." : "Reçete değişmez. Notunuz personelin Önerilerim listesinde görünür."
+          rejecting?.kind === "new" ? m.urunEklenmezNotunuzPersonelin : m.receteDegismezNotunuzPersonelin
         }
         footer={
           <>
             <Button variant="ghost" onClick={() => setRejecting(null)} disabled={busy}>
-              Vazgeç
+              {m.vazgec}
             </Button>
             <Button variant="danger" onClick={reject} disabled={busy}>
-              {busy ? "Bekleyin…" : "Reddet"}
+              {busy ? m.bekleyin : m.reddet}
             </Button>
           </>
         }
       >
-        <Field label="Gerekçe (isteğe bağlı)" htmlFor="red-not">
+        <Field label={m.gerekceIstegeBagli} htmlFor="red-not">
           <Textarea
             id="red-not"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             maxLength={500}
             rows={3}
-            placeholder={rejecting?.kind === "new" ? "Ör. “menüde benzeri var”" : "Ör. “L boyda 2 pompa yeterli”"}
+            placeholder={rejecting?.kind === "new" ? m.orMenudeBenzeriVar : m.orLBoyda2}
           />
         </Field>
       </Dialog>
@@ -358,15 +363,15 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
         open={conflict !== null}
         onClose={() => !busy && setConflict(null)}
         size="lg"
-        title="Reçete bu öneriden sonra değişti"
-        description="Bugünkü ve önerilen reçete aşağıda. Uygularsanız bugünkünün yerine önerilen geçer."
+        title={m.receteBuOneridenSonra}
+        description={m.bugunkuVeOnerilenRecete}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConflict(null)} disabled={busy}>
-              Vazgeç
+              {m.vazgec}
             </Button>
             <Button onClick={() => conflict && approve(conflict.item, true)} disabled={busy}>
-              {busy ? "Bekleyin…" : "Yine de uygula"}
+              {busy ? m.bekleyin : m.yineDeUygula}
             </Button>
           </>
         }
@@ -408,13 +413,18 @@ function NewProductCard({
   const { name, categoryId } = draft;
   // Personelin önerdiği satış fiyatı (yoksa alan boş gelir)
   const proposed = item.proposedPrice;
-  const [price, setPrice] = useState(proposed !== null ? priceText(proposed) : "");
+  const dil = useDil();
+  const m = useMetin(onayMetin);
+  const { tarihSaat: dateTimeTR } = useBicim();
+  const { tl, money, pct, sayiOku } = useBicim();
+  const [price, setPrice] = useState(proposed !== null ? priceText(proposed, dil) : "");
   const [priceError, setPriceError] = useState<string | null>(null);
   // Hangi şubede satılacak: önerinin öteki boyu önce eklendiyse yeni boy onun kalemine girer, şubeleri devralır (seçim yok)
   const pickBranches = env.branches.length > 0 && !item.pair;
   const [branches, setBranches] = useState<string[]>(env.defaultBranches);
   const [branchError, setBranchError] = useState<string | null>(null);
-  const typed = parseNumberTR(price);
+  const okunan = sayiOku(price);
+  const typed = sayiYa(okunan);
   const priceValue = typed !== null && typed > 0 ? typed : null;
   const fire = env.fireByCategory[categoryId] ?? null;
   const econ = priceProduct(
@@ -426,10 +436,10 @@ function NewProductCard({
   // reddetmek kalır; reçete o ürünün kartına girilir
   const clash = nameKey(name) ? env.taken.find((p) => p.size === item.size && nameKey(p.name) === nameKey(name)) : undefined;
   const taken = clash
-    ? `“${productSizeLabel(clash.name, item.size)}” zaten var; ${item.pair ? "öneriyi reddedin, reçeteyi o ürünün kartına girin" : "adı değiştirin ya da öneriyi reddedip reçeteyi o ürünün kartına girin"}`
+    ? m.zatenVar(productSizeLabel(clash.name, item.size, dil), item.pair ? m.oneriyiReddedinReceteyiO : m.adiDegistirinYaDa)
     : null;
   const missing = item.lines.filter((l) => l.missing);
-  const inactive = inactiveIngredientsIssue(item.lines.filter((l) => l.inactive).map((l) => l.name));
+  const inactive = inactiveIngredientsIssue(item.lines.filter((l) => l.inactive).map((l) => l.name), dil);
   const qtyIssues = item.lines.flatMap((l) => (l.qtyIssue ? [l.qtyIssue] : []));
   const blocked = missing.length > 0 || inactive !== null || qtyIssues.length > 0 || !!clash;
   const unpriced = item.lines.filter((l) => l.unpriced);
@@ -439,13 +449,13 @@ function NewProductCard({
 
   function approve() {
     if (priceValue === null) {
-      setPriceError(`Satış fiyatını yazın (KDV dahil${econ.cost > 0 ? `; hedef maliyet oranıyla ${tl(econ.suggestedPrice)}` : ""})`);
+      setPriceError(belirsizMi(okunan) ? sayiMetin(dil).belirsiz : m.satisFiyatiniYazinKdv(econ.cost > 0 ? m.hedefMaliyetOraniyla(tl(econ.suggestedPrice)) : ""));
       document.getElementById(priceId)?.focus();
       return;
     }
     if (taken) return void toast.error(taken);
     if (pickBranches && !branches.length) {
-      setBranchError(NEW_PRODUCT_BRANCHES_REQUIRED);
+      setBranchError(m.hangiSubedeSatilacaginiSecin);
       document.getElementById(`yeni-sube-${item.id}-${env.branches[0].id}`)?.focus();
       return;
     }
@@ -453,11 +463,9 @@ function NewProductCard({
       const res = await approveNewProduct({ id: item.id, name, categoryId, price: priceValue, ...(pickBranches ? { branches } : {}) });
       if (!res.ok) return void toast.error(res.error);
       const productId = res.data.productId;
-      toast.success(`${res.data.name} · ${SIZE_LABELS[item.size]} eklendi`, {
-        description: `${genitive(item.requestedByName)} önerisi onaylandı; ürün reçetesiyle Ürünler'de${res.data.branches.length ? ` (${res.data.branches.join(", ")} menüsünde)` : ""}.${
-          siblings.length ? ` ${capFirst(sizePhrase(siblings))} da aynı adla bekliyor.` : ""
-        }`,
-        action: { label: "Ürün kartı", onClick: () => router.push(`/panel/urunler/${productId}`) },
+      toast.success(m.eklendi2(res.data.name, boyAdi(item.size, dil)), {
+        description: m.onerisiOnaylandiUrunRecetesiyle(genitive(item.requestedByName, dil), res.data.branches.length ? m.menusunde(res.data.branches.join(", ")) : "", siblings.length ? m.daAyniAdlaBekliyor(capFirst(sizePhrase(siblings, undefined, dil), dil)) : ""),
+        action: { label: m.urunKarti, onClick: () => router.push(`/panel/urunler/${productId}`) },
       });
     });
   }
@@ -470,36 +478,36 @@ function NewProductCard({
         title={
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>
-              {item.name} <span className="font-normal text-ink-mute">· {SIZE_LABELS[item.size]}</span>
+              {item.name} <span className="font-normal text-ink-mute">· {boyAdi(item.size, dil)}</span>
             </span>
-            <Badge tone="blue">Yeni ürün</Badge>
+            <Badge tone="blue">{m.yeniUrun2}</Badge>
           </span>
         }
-        description={`${item.requestedByName} önerdi · ${dateTimeTR(item.updatedAt)}${proposedCategory ? ` · ${proposedCategory}` : ""}`}
+        description={m.onerdi(item.requestedByName, dateTimeTR(item.updatedAt), proposedCategory ? ` · ${proposedCategory}` : "")}
       />
       <div className="space-y-3 px-5 pb-5">
         {item.message ? (
           <p className="rounded-2xl bg-surface px-3.5 py-2.5 text-sm break-words text-ink-soft ring-1 ring-line">
-            <span className="font-medium text-ink">Personelin notu:</span> {item.message}
+            <span className="font-medium text-ink">{m.personelinNotu}</span> {item.message}
           </p>
         ) : null}
         {missing.length ? (
-          <Notice tone="bad" size="sm" live="polite" title={`${missing.map((l) => l.name).join(", ")} hammaddelerde yok: onaylanamaz, reddedin`} />
+          <Notice tone="bad" size="sm" live="polite" title={m.hammaddelerdeYokOnaylanamazReddedin(missing.map((l) => l.name).join(", "))} />
         ) : null}
         {inactive ? (
-          <Notice tone="bad" size="sm" live="polite" title={inactive} action={<NoticeLink href="/panel/hammaddeler?durum=pasif">Pasif malzemeler</NoticeLink>} />
+          <Notice tone="bad" size="sm" live="polite" title={inactive} action={<NoticeLink href="/panel/hammaddeler?durum=pasif">{m.pasifMalzemeler}</NoticeLink>} />
         ) : null}
         <QtyIssues texts={qtyIssues} />
         {item.pair ? (
           <Notice
             tone="neutral"
             size="sm"
-            title={`Bu önerinin ${sizePhrase(item.pair.size)} “${item.pair.name}” adıyla eklendi; ${sizePhrase(item.size)} da aynı adla eklenir (iki boy tek ürün olarak eşleşsin).`}
+            title={m.buOnerininAdiylaEklendi(sizePhrase(item.pair.size, undefined, dil), item.pair.name, sizePhrase(item.size, undefined, dil))}
           />
         ) : siblings.length ? (
           <p className="flex items-start gap-2 rounded-card bg-surface px-3.5 py-2.5 text-[13px] leading-5 text-ink-soft ring-1 ring-line">
             <Info size={16} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
-            Aynı önerinin {sizePhrase(siblings)} da bekliyor: ad ve kategori boylarda birlikte değişir.
+            {m.ayniOnerininDaBekliyor(sizePhrase(siblings, undefined, dil))}
           </p>
         ) : null}
         <UnpricedNote names={[...new Set(unpriced.map((l) => l.name))]} />
@@ -509,13 +517,13 @@ function NewProductCard({
             <thead>
               <tr className="border-b border-line-strong text-left text-[13px] text-ink-soft">
                 <th scope="col" className="px-3 py-2 font-semibold">
-                  Malzeme
+                  {m.malzeme}
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-semibold">
-                  Miktar
+                  {m.miktar}
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-semibold">
-                  Maliyet
+                  {m.maliyet}
                 </th>
               </tr>
             </thead>
@@ -526,18 +534,18 @@ function NewProductCard({
                     <span className={cn("font-medium break-words", l.missing ? "text-bad line-through" : "text-ink")}>{l.name}</span>
                     {l.inactive ? (
                       <Badge tone="red" className="ml-1.5">
-                        Pasif
+                        {m.pasif}
                       </Badge>
                     ) : l.unpriced ? (
                       <Badge tone="amber" className="ml-1.5">
-                        Fiyat yok
+                        {m.fiyatYok}
                       </Badge>
                     ) : l.estimate ? (
-                      <Badge tone="amber" dot className="ml-1.5" title="Paket fiyatı tahmini (faturadan gelmedi); maliyet kesin değil">
-                        Tahmini
+                      <Badge tone="amber" dot className="ml-1.5" title={m.paketFiyatiTahminiFaturadan}>
+                        {m.tahmini}
                       </Badge>
                     ) : null}
-                    {l.note ? <span className="mt-1 block text-xs text-ink-mute">Not: {l.note}</span> : null}
+                    {l.note ? <span className="mt-1 block text-xs text-ink-mute">{m.not(l.note)}</span> : null}
                   </td>
                   <td className={cn("px-3 py-2 text-right whitespace-nowrap tabular", l.qtyIssue ? "font-semibold text-bad" : "text-ink")}>{l.qtyLabel}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap text-ink tabular">{tl(l.qty * l.unitCost, 2)}</td>
@@ -547,14 +555,14 @@ function NewProductCard({
             <tfoot className="text-[13px]">
               <tr className="border-b border-line text-ink-mute">
                 <td colSpan={2} className="px-3 py-1.5">
-                  Zayi ({pct(econ.fireRate, 0)}
-                  {fire === null ? ", genel oran" : ", kategoriden"})
+                  {m.zayi(pct(econ.fireRate, 0))}
+                  {fire === null ? m.genelOran : m.kategoriden})
                 </td>
                 <td className="px-3 py-1.5 text-right whitespace-nowrap tabular">{tl(econ.fire, 2)}</td>
               </tr>
               <tr className="font-semibold text-ink">
                 <td colSpan={2} className="px-3 py-2">
-                  Maliyet (KDV hariç)
+                  {m.maliyetKdvHaric}
                 </td>
                 <td className="px-3 py-2 text-right whitespace-nowrap tabular">{tl(econ.cost, 2)}</td>
               </tr>
@@ -564,19 +572,19 @@ function NewProductCard({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field
-            label="Ürün adı"
+            label={m.urunAdi}
             htmlFor={nameId}
             error={
               clash ? (
                 <>
                   {taken}.{" "}
                   <Link href={`/panel/urunler/${clash.id}`} className="font-medium underline underline-offset-2">
-                    Ürün kartı
+                    {m.urunKarti}
                   </Link>
                 </>
               ) : null
             }
-            hint={item.pair ? `${capFirst(sizePhrase(item.pair.size, "nun"))} adı` : undefined}
+            hint={item.pair ? m.adi(capFirst(sizePhrase(item.pair.size, "nun", dil), dil)) : undefined}
           >
             <Input
               id={nameId}
@@ -587,7 +595,7 @@ function NewProductCard({
               aria-invalid={taken ? true : undefined}
             />
           </Field>
-          <Field label="Kategori" htmlFor={`yeni-kategori-${item.id}`}>
+          <Field label={m.kategori} htmlFor={`yeni-kategori-${item.id}`}>
             <Select id={`yeni-kategori-${item.id}`} value={categoryId} onChange={(e) => onDraft({ categoryId: Number(e.target.value) })}>
               {env.categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -597,25 +605,24 @@ function NewProductCard({
             </Select>
           </Field>
           <Field
-            label="Satış fiyatı (KDV dahil)"
+            label={m.satisFiyatiKdvDahil}
             htmlFor={priceId}
             error={priceError}
             hint={
               <>
                 {priceValue !== null ? (
                   <span className="block tabular">
-                    Kâr marjı <span className={cn("font-semibold", econ.unitProfit < 0 ? "text-bad" : "text-ink")}>{pct(econ.margin, 0)}</span> · maliyet oranı{" "}
-                    <span className={cn("font-semibold", econ.costRatio > env.settings.hedefMaliyet ? "text-bad" : "text-ink")}>{pct(econ.costRatio, 0)}</span> (hedef{" "}
-                    {pct(env.settings.hedefMaliyet, 0)})
+                    {m.karMarji} <span className={cn("font-semibold", econ.unitProfit < 0 ? "text-bad" : "text-ink")}>{pct(econ.margin, 0)}</span> {m.maliyetOrani}
+                    <span className={cn("font-semibold", econ.costRatio > env.settings.hedefMaliyet ? "text-bad" : "text-ink")}>{pct(econ.costRatio, 0)}</span> {m.hedef(pct(env.settings.hedefMaliyet, 0))}
                   </span>
                 ) : econ.cost > 0 ? (
                   <span className="block">
-                    Hedef maliyet oranıyla önerilen{" "}
+                    {m.hedefMaliyetOraniylaOnerilen}
                     <button
                       type="button"
                       className="cursor-pointer font-semibold text-ink underline underline-offset-2 pointer-coarse:py-2"
                       onClick={() => {
-                        setPrice(priceText(econ.suggestedPrice));
+                        setPrice(priceText(econ.suggestedPrice, dil));
                         setPriceError(null);
                       }}
                     >
@@ -623,12 +630,12 @@ function NewProductCard({
                     </button>
                   </span>
                 ) : proposed === null ? (
-                  "Menüdeki fiyat; virgüllü yazabilirsiniz"
+                  m.menudekiFiyatVirgulluYazabilirsiniz
                 ) : null}
                 {/* Personel fiyat yazdıysa alan onunla dolu gelir; değiştirilince öneriye tek dokunuşla dönülür */}
                 {proposed !== null ? (
                   <span className="mt-0.5 block tabular">
-                    Personelin önerisi:{" "}
+                    {m.personelinOnerisi}
                     {priceValue !== null && Math.abs(priceValue - proposed) < 0.005 ? (
                       money(proposed)
                     ) : (
@@ -636,7 +643,7 @@ function NewProductCard({
                         type="button"
                         className="cursor-pointer font-semibold text-ink underline underline-offset-2 pointer-coarse:py-2"
                         onClick={() => {
-                          setPrice(priceText(proposed));
+                          setPrice(priceText(proposed, dil));
                           setPriceError(null);
                         }}
                       >
@@ -656,7 +663,7 @@ function NewProductCard({
                   setPrice(e.target.value);
                   setPriceError(null);
                 }}
-                placeholder={econ.cost > 0 ? `ör. ${priceText(econ.suggestedPrice)}` : "ör. 165"}
+                placeholder={econ.cost > 0 ? m.or(priceText(econ.suggestedPrice, dil)) : m.or165}
                 aria-invalid={priceError ? true : undefined}
                 className="cell-input pr-7"
               />
@@ -667,11 +674,11 @@ function NewProductCard({
 
         {pickBranches ? (
           <Field
-            label="Hangi şubede satılacak"
+            label={m.hangiSubedeSatilacak}
             error={branchError}
-            hint={branches.length ? "Ürün seçilen şubelerin menüsüne girer; şubeleri sonra ürün kartından değiştirirsiniz." : "En az bir şube seçin."}
+            hint={branches.length ? m.urunSecilenSubelerinMenusune : m.enAzBirSube}
           >
-            <div className="flex flex-wrap gap-x-5 gap-y-1" role="group" aria-label="Hangi şubede satılacak">
+            <div className="flex flex-wrap gap-x-5 gap-y-1" role="group" aria-label={m.hangiSubedeSatilacak}>
               {env.branches.map((b) => (
                 <Checkbox
                   key={b.id}
@@ -692,10 +699,10 @@ function NewProductCard({
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button onClick={approve} disabled={busy || blocked} className="max-sm:flex-1">
-            <Check size={16} /> Onayla ve ürünü ekle
+            <Check size={16} /> {m.onaylaVeUrunuEkle}
           </Button>
           <Button variant="secondary" disabled={busy} onClick={onReject} className="max-sm:flex-1">
-            <X size={16} /> Reddet
+            <X size={16} /> {m.reddet}
           </Button>
         </div>
       </div>
@@ -703,7 +710,7 @@ function NewProductCard({
   );
 }
 
-const capFirst = (t: string) => t.charAt(0).toLocaleUpperCase("tr-TR") + t.slice(1);
+const capFirst = (t: string, dil: Dil) => t.charAt(0).toLocaleUpperCase(dil === "tr" ? "tr-TR" : "en") + t.slice(1);
 
 /** Formülü bugünkü ayarlarla eksiye düşen ya da hesaplanamayan satırlar: onay düğmesi kapalı, sunucu da reddeder */
 function QtyIssues({ texts }: { texts: string[] }) {
@@ -714,6 +721,7 @@ function QtyIssues({ texts }: { texts: string[] }) {
 
 /** Paket fiyatı girilmemiş malzeme (sayımda "Listeye ekle" ile eklenen kalem) maliyete 0 ₺ girer: karar vermeden önce söylenir */
 function UnpricedNote({ names }: { names: string[] }) {
+  const m = useMetin(onayMetin);
   if (!names.length) return null;
   return (
     <Notice
@@ -721,22 +729,23 @@ function UnpricedNote({ names }: { names: string[] }) {
       size="sm"
       risk="para"
       live="polite"
-      title={`${names.join(", ")} için paket fiyatı yok: maliyet eksik`}
-      action={<NoticeLink href="/panel/hammaddeler?durum=fiyatsiz">Fiyat gir</NoticeLink>}
+      title={m.icinPaketFiyatiYok(names.join(", "))}
+      action={<NoticeLink href="/panel/hammaddeler?durum=fiyatsiz">{m.fiyatGir}</NoticeLink>}
     />
   );
 }
 
 /** Personelin "Yeni malzeme"de yazdığı ya da faturadan gelmemiş paket fiyatı: maliyet farkı onunla hesaplandı */
 function EstimateNote({ names }: { names: string[] }) {
+  const m = useMetin(onayMetin);
   if (!names.length) return null;
   return (
     <p className="flex items-start gap-2 rounded-card bg-surface px-3.5 py-2.5 text-[13px] leading-5 text-ink-soft ring-1 ring-line">
       <Info size={16} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
       <span>
-        Tahmini fiyatlı: {names.join(", ")}. Paket fiyatı faturadan gelmedi; maliyet kesin değil.{" "}
+        {m.tahminiFiyatliPaketFiyati(names.join(", "))}
         <Link href="/panel/hammaddeler?durum=tahmini" className="font-medium underline underline-offset-2">
-          Hammaddeler&apos;de bakın
+          {m.hammaddelerDeBakin}
         </Link>
         .
       </span>
@@ -745,12 +754,14 @@ function EstimateNote({ names }: { names: string[] }) {
 }
 
 function CostImpact({ cost }: { cost: NonNullable<ReviewItem["cost"]> }) {
+  const m = useMetin(onayMetin);
+  const { tl, pct } = useBicim();
   const diff = cost.after - cost.before;
   const over = cost.ratioAfter > cost.target;
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-surface px-3.5 py-2.5 text-[13px] text-ink-soft ring-1 ring-line">
       <span>
-        Maliyet <span className="tabular">{tl(cost.before, 2)}</span> → <span className="font-semibold text-ink tabular">{tl(cost.after, 2)}</span>{" "}
+        {m.maliyet} <span className="tabular">{tl(cost.before, 2)}</span> → <span className="font-semibold text-ink tabular">{tl(cost.after, 2)}</span>{" "}
         <span className={cn("tabular", diff > 0.005 ? "text-bad" : diff < -0.005 ? "text-good-ink" : "text-ink-mute")}>
           ({diff >= 0 ? "+" : "−"}
           {tl(Math.abs(diff), 2)})
@@ -758,8 +769,8 @@ function CostImpact({ cost }: { cost: NonNullable<ReviewItem["cost"]> }) {
       </span>
       {cost.price > 0 ? (
         <span>
-          Maliyet oranı <span className="tabular">{pct(cost.ratioBefore, 0)}</span> → <span className={cn("font-semibold tabular", over ? "text-bad" : "text-ink")}>{pct(cost.ratioAfter, 0)}</span>{" "}
-          <span className="text-ink-mute">(hedef {pct(cost.target, 0)}, fiyat {tl(cost.price)})</span>
+          {m.maliyetOrani2} <span className="tabular">{pct(cost.ratioBefore, 0)}</span> → <span className={cn("font-semibold tabular", over ? "text-bad" : "text-ink")}>{pct(cost.ratioAfter, 0)}</span>{" "}
+          <span className="text-ink-mute">{m.hedefFiyat(pct(cost.target, 0), tl(cost.price))}</span>
         </span>
       ) : null}
     </p>

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
-import { useMetin } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { canliMetin } from "@/components/panel/live/canli-metin";
 import { toastUnreachable } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
@@ -172,6 +172,7 @@ const soundSlotOf = () => document.getElementById("ses-yuvasi");
  * kalmaz (denetim KA-01).
  */
 export function AlertCenter({ role, userId, branchScope = null }: { role: Role; userId: number; branchScope?: string | null }) {
+  const dil = useDil();
   const m = useMetin(canliMetin);
   const live = useLive();
   const prefs = usePrefs(role);
@@ -433,14 +434,14 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
     if (!ring.length || !prefs.orderAlerts) return;
     const table = ring.some((o) => o.fulfillment === "table");
     if (prefs.sound) play(table ? "table" : "ring");
-    const msg = ringMessage(ring);
+    const msg = ringMessage(ring, dil);
     (table ? toast.warning : toast.success)(msg.title, {
       description: msg.body,
       duration: table ? 30_000 : 15_000,
       action: { label: m.gor, onClick: () => router.push(ORDERS_PATH) },
     });
     void notify(msg.title, msg.body, `siparis-${ring[0].id}`, ORDERS_PATH, { silent: quietOs(prefs.sound) });
-  }, [m, data, prefs.orderAlerts, prefs.sound, router]);
+  }, [dil, m, data, prefs.orderAlerts, prefs.sound, router]);
 
   // Masa çağrısı ("Garson çağır"): bu cihazın görmediği her açık çağrı bir kez, siparişten ayrı desenle (kapı zili);
   // ilk yüklemede iki dakikadan eskiler sessizce görülmüş sayılır. Sipariş zili kapalı cihazda da görülmüş sayılır
@@ -455,10 +456,10 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
     saveKeys(SEEN_CALLS_KEY, seenCalls.current);
     if (!ring.length || !prefs.orderAlerts) return;
     if (prefs.sound) play("call");
-    const msg = callRingMessage(ring);
+    const msg = callRingMessage(ring, dil);
     toast.warning(msg.title, { description: msg.body, duration: 30_000, action: { label: m.gor, onClick: () => router.push(ORDERS_PATH) } });
     void notify(msg.title, msg.body, `cagri-${ring[0].id}`, ORDERS_PATH, { silent: quietOs(prefs.sound) });
-  }, [m, data, prefs.orderAlerts, prefs.sound, router]);
+  }, [dil, m, data, prefs.orderAlerts, prefs.sound, router]);
 
   // Planlı sipariş (gel-al, "Yarın 09:00"): vaktine 15 dakika kala bir kez hazırlanma zili; ekran sonradan açılsa da
   // (src/lib/site-orders/feed.ts › dueSoonToRing). Sıradaki zilin anına zamanlayıcı kurulur.
@@ -472,14 +473,14 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
     }
     if (ring.length && prefs.orderAlerts) {
       if (prefs.sound) play("ring");
-      const msg = dueRingMessage(ring, liveNow());
+      const msg = dueRingMessage(ring, liveNow(), dil);
       toast.warning(msg.title, { description: msg.body, duration: 30_000, action: { label: m.gor, onClick: () => router.push(ORDERS_PATH) } });
       void notify(msg.title, msg.body, `planli-${ring[0].id}`, ORDERS_PATH, { silent: quietOs(prefs.sound) });
     }
     if (nextAt === null) return;
     const id = window.setTimeout(() => setDueTick((n) => n + 1), Math.min(Math.max(1000, nextAt - liveNow()), 2_147_000_000));
     return () => window.clearTimeout(id);
-  }, [m, data, dueTick, prefs.orderAlerts, prefs.sound, router]);
+  }, [dil, m, data, dueTick, prefs.orderAlerts, prefs.sound, router]);
 
   const fire = useCallback(
     (a: PlannedAlarm) => {

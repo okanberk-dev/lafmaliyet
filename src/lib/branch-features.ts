@@ -17,6 +17,8 @@
  */
 
 import { anaParaSubesi, type BranchRow, type BranchScope, DEFAULT_BRANCH_ID, isKume, kapsamIcerir, tumuMu } from "./branches";
+import type { Dil } from "./dil";
+import { kararHata } from "./karar-hata-metin";
 import { isTuruOf, ozellikBilgisi, PERAKENDE_OZELLIK_IDS, type SubeTipi, subeninKatalogu } from "./sube-tipi";
 import { kitleYoneticisi, type KitleKisisi } from "./yonetici-kapsami";
 
@@ -93,11 +95,15 @@ export function isBranchFeature(raw: unknown): raw is BranchFeature {
   return typeof raw === "string" && (BRANCH_FEATURE_IDS as readonly string[]).includes(raw);
 }
 
-export function featureLabel(id: BranchFeature): string {
+/** Kafe özelliklerinin İngilizce adı (Siparişler'in ve menünün sözcükleri); kapalı özelliğin reddinde */
+const KAFE_OZELLIGI_EN = { karaoke: "Karaoke", siparis: "App orders", garson: "Table calls", yemek_karti: "Meal cards and delivery platforms" } as const;
+
+export function featureLabel(id: BranchFeature, dil: Dil = "tr"): string {
+  if (dil === "en" && id in KAFE_OZELLIGI_EN) return KAFE_OZELLIGI_EN[id as keyof typeof KAFE_OZELLIGI_EN];
   // Kafe kimlikleri bugünkü adıyla (site listede yok: kimliği); perakende kimlikleri kataloğun Türkçe adıyla
   const kafe = BRANCH_FEATURES.find((f) => f.id === id);
   if (kafe) return kafe.label;
-  return (PERAKENDE_OZELLIK_IDS as readonly string[]).includes(id) ? (ozellikBilgisi(id)?.ad.tr ?? id) : id;
+  return (PERAKENDE_OZELLIK_IDS as readonly string[]).includes(id) ? (ozellikBilgisi(id)?.ad[dil] ?? id) : id;
 }
 
 /** Kayıttaki dizi: tanınmayan değer atılır, sıra ekranın sırası, tekrar yok */
@@ -280,8 +286,8 @@ export function offFeatureLabels(b: FeatureBranch): string[] {
 }
 
 /** Kapalı özelliğin eylem metni ("Garson çağır bu şubede kullanılmıyor") */
-export function featureOffText(feature: BranchFeature): string {
-  return `${featureLabel(feature)} ${FEATURE_ELSEWHERE.toLocaleLowerCase("tr-TR")}`;
+export function featureOffText(feature: BranchFeature, dil: Dil = "tr"): string {
+  return kararHata(dil).ozellikKapali(featureLabel(feature, dil));
 }
 
 /**

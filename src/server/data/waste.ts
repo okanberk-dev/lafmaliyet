@@ -5,11 +5,14 @@ import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { countFactor } from "@/lib/calc/engine";
 import type { DayWaste } from "@/lib/cash-report";
 import { asilposListByKind, panelWasteCounts, type AsilposZKinds } from "@/lib/asilpos/ikram";
+import type { Dil } from "@/lib/dil";
+import { dilli } from "@/lib/dil/hata";
 import { productLabel, summarize, type WasteChoice, type WasteKind, type WasteLine } from "@/lib/waste";
 import { currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { ingredientCategoryName } from "@/server/ingredient-lists";
 import { tillDayKey } from "@/lib/pos/tills";
+import { zayiMetin } from "@/lib/zayi-ekran-metin";
 import { UserError } from "@/server/user-error";
 
 import { loadDayAsilposIkram } from "./asilpos-ikram";
@@ -120,7 +123,7 @@ export interface DayWasteAsilpos {
  * listesinden, değeri AsilPOS'un menü değerinden; listedeki "Zayi: …" satırları zayi özetine girer; paneldeki ürün
  * ikramı sayılmaz (`asilpos.notCounted`). Geçiş günü boşken `asilpos` null, özet bugünkü gibi yalnız panelden.
  */
-export async function dayWaste(date: string, branchId?: string): Promise<DayWaste & { ikramValue: number; count: number; asilpos: DayWasteAsilpos | null }> {
+export async function dayWaste(date: string, branchId?: string, dil: Dil = "tr"): Promise<DayWaste & { ikramValue: number; count: number; asilpos: DayWasteAsilpos | null }> {
   const db = getDb();
   const [entries, prices, laf, till] = await Promise.all([
     wasteEntriesBetween(date, date, branchId),
@@ -145,8 +148,8 @@ export async function dayWaste(date: string, branchId?: string): Promise<DayWast
   const panelValue = counted.filter((e) => e.kind === "ikram" && e.productId !== null).reduce((a, e) => a + (price.get(e.productId!) ?? 0) * e.qty, 0);
   const ikramValue = Math.round((panelValue + (received ? lafIkram : 0)) * 100) / 100;
   return {
-    zayi: summarize(lines, "zayi"),
-    ikram: summarize(lines, "ikram"),
+    zayi: summarize(lines, "zayi", undefined, dil),
+    ikram: summarize(lines, "ikram", undefined, dil),
     ikramValue,
     count: lines.length,
     asilpos: laf
@@ -179,16 +182,16 @@ export async function resolveWasteTarget(
 ): Promise<{ name: string; unit: string; factor: number }> {
   if (data.productId !== null) {
     const [p] = await db.select({ name: s.products.name, size: s.products.size, active: s.products.active }).from(s.products).where(eq(s.products.id, data.productId)).limit(1);
-    if (!p || (o.requireActive && !p.active)) throw new UserError("Ürün bulunamadı (sayfayı yenileyin)");
-    if (!Number.isInteger(data.qty)) throw new UserError("Ürün adetle girilir (ör. 2)");
+    if (!p || (o.requireActive && !p.active)) throw new UserError(dilli(zayiMetin, (m) => m.urunBulunamadiSayfayiYenileyin));
+    if (!Number.isInteger(data.qty)) throw new UserError(dilli(zayiMetin, (m) => m.urunAdetleGirilirOr));
     return { name: productLabel(p), unit: "adet", factor: 1 };
   }
-  if (data.ingredientId === null) throw new UserError("Bir ürün ya da bir hammadde seçin");
+  if (data.ingredientId === null) throw new UserError(dilli(zayiMetin, (m) => m.birUrunYaDa));
   const [i] = await db
     .select({ name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit, active: s.ingredients.active })
     .from(s.ingredients)
     .where(eq(s.ingredients.id, data.ingredientId))
     .limit(1);
-  if (!i || (o.requireActive && !i.active)) throw new UserError("Hammadde bulunamadı (sayfayı yenileyin)");
+  if (!i || (o.requireActive && !i.active)) throw new UserError(dilli(zayiMetin, (m) => m.hammaddeBulunamadiSayfayiYenileyin));
   return i.countUnit ? { name: i.name, unit: i.countUnit, factor: countFactor(i.countUnit) } : { name: i.name, unit: i.unit, factor: 1 };
 }

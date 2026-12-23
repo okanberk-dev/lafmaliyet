@@ -3,7 +3,7 @@
 // faturalar ortak. Mal maliyeti şubenin satışından reçeteye göre (faturalar ve stok devri şubeye bölünmez).
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -14,8 +14,10 @@ import { actualProfitBreakdown, netProfitBreakdown } from "../src/app/panel/dash
 import type { Dataset } from "../src/lib/calc/types";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const root = join(__dirname, "..");
-const oku = (p: string) => readFileSync(join(root, p), "utf8");
+const oku = turkceKaynak;
 const data: SeedData = JSON.parse(oku("tests/fixtures/baslangic/veri.json"));
 const baslangic: Dataset = datasetFromSeed(data);
 const esp = baslangic.ingredients.find((i) => i.name === "Espresso çekirdeği")!;

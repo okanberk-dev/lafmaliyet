@@ -516,9 +516,9 @@ test("kural b, \"Tümü\" ve yazım: kilitsiz personelin göremediği şubeler; 
   assert.match(kapsam, /return \{ kutuk, subeler: seciciSubeleri\(kutuk, kisi, kilit\), gizli: gorunmeyenSubeler\(kutuk, kisi, kilit\), kilit \};/);
   // Formun şubesi: göremediği şube önce reddedilir, formun kuralı görebildiği şubelerle çalışır
   const form = kapsam.slice(kapsam.indexOf("export async function formBranch(raw: string | null | undefined, kind: FormBranchKind"));
-  assert.match(form, /const gizli = gorunmeyenSubeRet\(g, raw, "yazim"\);\n\s+if \(gizli\) throw new UserError\(gizli\);\n\s+const \{ subeler: known, kilit: lock \} = g;/);
+  assert.match(form, /if \(gorunmeyenSubeRet\(g, raw, "yazim"\)\) throw new UserError\([^\n]+\);\n\s+const \{ subeler: known, kilit: lock \} = g;/);
   // Kimlikle açılan kayıt: göremediği şube (mağazanın hesabına şubenin adı söylenmez), sonra kilitli personelin kuralı
-  assert.match(kapsam, /return gorunmeyenSubeRet\(g, branchId, "kayit"\) \?\? otherBranchError\(branchId, g\.kutuk, g\.kilit\);/);
+  assert.match(kapsam, /const ret = \(dil: Dil\) => gorunmeyenSubeRet\(g, branchId, "kayit", dil\) \?\? otherBranchError\(branchId, g\.kutuk, g\.kilit, dil\);/);
 });
 
 test("kural b, şube sorusu: kasa, vardiya ve stok sayfalarının \"Hangi şubenin …?\" sorusu kişinin görebildiği şubelerle (KP-56 artığı)", () => {

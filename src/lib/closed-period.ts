@@ -9,7 +9,10 @@
  * kayıtlar kendiliğinden o aya girer.
  */
 
+import type { Dil } from "./dil";
+import { ortakBicim } from "./dil/ortak-bicim";
 import { kurus, surum1Kurus } from "./money";
+import { subeMetin } from "./sube-metin";
 
 /** integration_state anahtarı */
 export const CLOSED_PERIODS_KEY = "donem.kapali";
@@ -92,7 +95,8 @@ export function closedMonths(p: ClosedPeriods): string[] {
 
 export const MONTH_NAMES = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 /** "2026-10" → "Ekim 2026" */
-export function monthTitle(month: string): string {
+export function monthTitle(month: string, dil: Dil = "tr"): string {
+  if (dil === "en") return ortakBicim(dil).monthLabel(month);
   const [y, m] = month.split("-").map(Number);
   return `${MONTH_NAMES[(m ?? 1) - 1] ?? month} ${y}`;
 }
@@ -172,11 +176,11 @@ export function accountDate(r: PeriodRecord, p: ClosedPeriods): string | null {
  * Elle düzeltme ve silme kilidi: kaydın sayıldığı gün (ya da taşınacağı yeni gün) kapalı aydaysa nedeni. Bekleyen kayıt
  * kilitli değildir (hesapta yok; düzeltilebilir, silinebilir). `dates`: kaydın bugünkü hesap günü ve varsa yeni günü.
  */
-export function lockRefusal(dates: readonly (string | null | undefined)[], p: ClosedPeriods): string | null {
+export function lockRefusal(dates: readonly (string | null | undefined)[], p: ClosedPeriods, dil: Dil = "tr"): string | null {
   for (const d of dates) {
     if (!d) continue;
     const month = d.slice(0, 7);
-    if (p.months[month]) return `${monthTitle(month)} dönemi kapalı; bu ayın kayıtları değiştirilemez. Değiştirmek için Ayarlar › Dönem kapanışı'ndan dönemi açın.`;
+    if (p.months[month]) return subeMetin(dil).donem.kapali(monthTitle(month, dil));
   }
   return null;
 }

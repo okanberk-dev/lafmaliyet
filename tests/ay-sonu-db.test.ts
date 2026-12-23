@@ -211,7 +211,12 @@ describe("Ay sonu tahmini kartı: veritabanında, iki ekran ve roller", { skip: 
   const render = (Page: (p: never) => unknown, searchParams: Record<string, string>, scope: string): Promise<unknown> =>
     withBranchScope(scope, async () => {
       const outer = Page({ searchParams: Promise.resolve(searchParams) } as never) as ReactElement<{ children: ReactElement }>;
-      const inner = outer.props.children;
+      let inner = outer.props.children;
+      // Dili kişiden gelen sayfa: DilKoku › DilliSayfa › Suspense › içerik (docs/DIL.md)
+      if ((inner.type as { name?: string }).name === "DilKoku") {
+        const govde = (inner.props as { children: ReactElement }).children;
+        inner = ((await (govde.type as (p: unknown) => Promise<unknown>)(govde.props)) as typeof outer).props.children;
+      }
       return await (inner.type as (p: unknown) => Promise<unknown>)(inner.props);
     });
   const gelirGider = (scope: string) => render(PnlPage as never, { yil: MONTH.slice(0, 4) }, scope);
@@ -302,9 +307,9 @@ describe("Ay sonu tahmini kartı: veritabanında, iki ekran ve roller", { skip: 
       assert.ok(!(r && typeof r === "object" && "ok" in r && r.ok === true), `reddedilmeli: ${JSON.stringify(input)}`);
     };
     await signIn("ali");
-    // Genel bakış'ta yöneticiye düğme var, hedef yokken satır yok
-    const before = findProps<{ data: AySonu; actions?: { props: { id: string; name: string; amount: number | null } } }>(await genelBakis("tuzla"), isCard)!;
-    assert.deepEqual(before.actions?.props, { id: "tuzla", name: "Tuzla", amount: null });
+    // Genel bakış'ta yöneticiye düğme var, hedef yokken satır yok; dil seçmeyende kutu Türkçe yazımı okur
+    const before = findProps<{ data: AySonu; actions?: { props: { id: string; name: string; amount: number | null; dil?: string } } }>(await genelBakis("tuzla"), isCard)!;
+    assert.deepEqual(before.actions?.props, { id: "tuzla", name: "Tuzla", amount: null, dil: "tr" });
     assert.equal(before.data.target, null);
 
     assert.deepEqual(await saveProfitTarget({ scope: "tuzla", amount: 40_000 }), { ok: true, data: null });

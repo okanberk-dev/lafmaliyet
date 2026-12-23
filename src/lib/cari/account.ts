@@ -9,6 +9,9 @@
  * - bakiye = açık − hesaptaki para
  * Hiç kayıt yokken bütün rakamlar bugünkü kuralla aynıdır (tests/cari-sabit.test.ts).
  */
+import type { Dil } from "../dil";
+import { bicim } from "../dil/bicim";
+import { kararHata } from "../karar-hata-metin";
 import { dateTR, tl } from "../format";
 import { addDays, daysBetween } from "../reminders";
 import { coveredByAllocations, EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod, type InvoicePaidVia } from "./balance";
@@ -173,10 +176,10 @@ export function compareOpenItems(a: Pick<OpenItem, "kind" | "id" | "date" | "due
 }
 
 /** Fatura kaleminin kısa adı */
-export const invoiceLabel = (i: { invoiceNo?: string | null; date: string }) => i.invoiceNo?.trim() || `${dateTR(i.date)} faturası`;
+export const invoiceLabel = (i: { invoiceNo?: string | null; date: string }, dil: Dil = "tr") => i.invoiceNo?.trim() || kararHata(dil).faturaninAdi(dateTR(i.date));
 
 /** Borç kaleminin kısa adı */
-export const debtLabel = (d: { description: string | null; date: string }) => d.description?.trim() || `${dateTR(d.date)} alımı`;
+export const debtLabel = (d: { description: string | null; date: string }, dil: Dil = "tr") => d.description?.trim() || kararHata(dil).aliminAdi(dateTR(d.date));
 
 /** Hesabın açık kalemleri, dağıtım sırasıyla */
 export function openItems(
@@ -224,21 +227,24 @@ export function allocateFifo<T extends Pick<OpenItem, "kind" | "id" | "date" | "
  * "Seçerek" dağıtımın denetimi (kilit altında yeniden de çalışır): her satır açık bir kalem, kalanını aşmaz, toplam
  * ödemeyi aşmaz. Hata yoksa null.
  */
-export function validateManual(lines: readonly AllocationLine[], items: readonly OpenItem[], amount: number): string | null {
+export function validateManual(lines: readonly AllocationLine[], items: readonly OpenItem[], amount: number, dil: Dil = "tr"): string | null {
+  const m = kararHata(dil);
+  // Numarası, açıklaması olmayan kalemin adı gününden kurulur (invoiceLabel, debtLabel): o da dilde
+  const ad = (it: OpenItem) => (it.label === invoiceLabel(it) ? invoiceLabel(it, dil) : it.label === debtLabel({ description: null, date: it.date }) ? debtLabel({ description: null, date: it.date }, dil) : it.label);
   const byKey = new Map(items.map((i) => [`${i.kind}:${i.id}`, i]));
   const seen = new Set<string>();
   let total = 0;
   for (const l of lines) {
     const k = `${l.kind}:${l.id}`;
     const it = byKey.get(k);
-    if (!it) return "Seçilen kalem bu tedarikçinin açık kalemi değil; sayfayı yenileyin.";
-    if (seen.has(k)) return `${it.label} iki kez seçilmiş`;
+    if (!it) return m.kalemKapali;
+    if (seen.has(k)) return m.kalemIkiKez(ad(it));
     seen.add(k);
-    if (!(l.amount > 0)) return `${it.label} için tutar girin`;
-    if (l.amount > it.balance + EPS) return `${it.label} kalanı ${tl(it.balance, 2)}`;
+    if (!(l.amount > 0)) return m.kalemeTutar(ad(it));
+    if (l.amount > it.balance + EPS) return m.kalemKalani(ad(it), bicim(dil).tl(it.balance, 2));
     total += l.amount;
   }
-  if (round2(total) > round2(amount) + EPS) return "Sayılan tutar ödemeden fazla";
+  if (round2(total) > round2(amount) + EPS) return m.sayilanFazla;
   return null;
 }
 

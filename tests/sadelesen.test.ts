@@ -56,6 +56,6 @@ test("§9 #26 ve sadeleşenler: tek satır boş durumlar, Sayım (personel), KPI
   assert.match(kontrol, /`\$\{listTitle\(tomorrow\.name\)\} yarın \$\{clockSuffixTR\(tomorrow\.opensAt\)\} başlar\.`/);
   assert.match(read("src/app/panel/sayim/stock-form.tsx"), /"Listede olmayan bir şey varsa buraya ekleyin; fiyatını yönetici girer\."/);
   // Başabaş KPI'ının adı tek yerden (docs/planlar/ay-sonu-tahmini.md §12.1): "Olağan bir ayda günlük başabaş"
-  assert.match(read("src/app/panel/page.tsx"), /label=\{BREAK_EVEN_STANDARD_LABEL\}/);
+  assert.match(read("src/app/panel/page.tsx"), /label="Olağan bir ayda günlük başabaş"/);
   assert.match(read("src/lib/calc/break-even-label.ts"), /BREAK_EVEN_STANDARD_LABEL = "Olağan bir ayda günlük başabaş"/);
 });

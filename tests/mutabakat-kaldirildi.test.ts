@@ -7,7 +7,7 @@
 // Çalıştırma: npx tsx --test tests/mutabakat-kaldirildi.test.ts
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -22,8 +22,10 @@ import { proxy } from "../src/proxy";
 import { SESSION_COOKIE, signSession } from "../src/server/auth/session";
 import * as schema from "../src/server/db/schema";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const root = process.cwd();
-const read = (f: string) => readFileSync(join(root, f), "utf8");
+const read = turkceKaynak;
 const walk = (dir: string): string[] =>
   readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.(tsx?|mjs|js)$/.test(e.name) ? [`${dir}/${e.name}`] : []));
 /** Yorumları atar: kaldırılış notları kalabilir, kod ve metin kalamaz */

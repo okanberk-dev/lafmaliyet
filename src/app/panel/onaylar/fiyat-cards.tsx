@@ -4,13 +4,14 @@ import { Check, ExternalLink, Tag } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 
+import { useMetin, useBicim, useDil } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { stampTR } from "@/lib/cash-report";
-import { money } from "@/lib/format";
+import { onayMetin } from "@/lib/onaylar-metin";
 import { markFiyatOnerisiOkundu } from "@/server/actions/fiyat-onerileri";
 
 /*
@@ -36,12 +37,13 @@ export interface FiyatOnerisiKarti {
 }
 
 export function FiyatOnerisiCards({ cards }: { cards: FiyatOnerisiKarti[] }) {
+  const m = useMetin(onayMetin);
   return (
     <Card id="fiyat-onerileri" className="scroll-mt-24">
       <CardHeader
         icon={<Tag />}
-        title="Fiyat önerileri"
-        description="Asistanın önerdiği fiyatlar. Fiyat buradan değişmez: ürünün sayfasında değiştirip öneriyi okundu yapın."
+        title={m.fiyatOnerileri}
+        description={m.asistaninOnerdigiFiyatlarFiyat}
       />
       <div className="divide-y divide-line border-t border-line">
         {cards.map((c) => (
@@ -53,13 +55,16 @@ export function FiyatOnerisiCards({ cards }: { cards: FiyatOnerisiKarti[] }) {
 }
 
 function FiyatOnerisiItem({ card }: { card: FiyatOnerisiKarti }) {
+  const dil = useDil();
+  const m = useMetin(onayMetin);
+  const { money } = useBicim();
   const [pending, start] = useActionTransition();
   const fark = card.oneri - card.mevcutFiyat;
   function okundu() {
     start(async () => {
       const res = await markFiyatOnerisiOkundu({ id: card.id, surum: card.surum });
       if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
-      toast.success("Öneri okundu olarak kapandı; fiyat değişmedi");
+      toast.success(m.oneriOkunduOlarakKapandi);
     });
   }
   return (
@@ -68,27 +73,27 @@ function FiyatOnerisiItem({ card }: { card: FiyatOnerisiKarti }) {
         <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ink">
           <span className="min-w-0 break-words">{card.urun}</span>
           <Badge tone="gray">{card.kapsam}</Badge>
-          <Badge tone="blue">Asistan önerisi</Badge>
+          <Badge tone="blue">{m.asistanOnerisi}</Badge>
         </h3>
         <p className="text-sm font-medium text-ink tabular">
           {money(card.mevcutFiyat)} → {money(card.oneri)} ({fark > 0 ? "+" : "−"}
           {money(Math.abs(fark))})
         </p>
-        <p className="text-sm break-words text-ink-soft">Gerekçe: {card.gerekce}</p>
+        <p className="text-sm break-words text-ink-soft">{m.gerekce(card.gerekce)}</p>
         <p className="text-[13px] text-ink-mute tabular">
-          {card.requestedByName} adına, {card.kanal === "sesli" ? "sesli" : "yazılı"} asistan · {stampTR(card.updatedAt)}
+          {m.adina(card.requestedByName)} {card.kanal === "sesli" ? m.sesli : m.yazili} {m.asistan(stampTR(card.updatedAt, dil))}
         </p>
       </div>
-      {card.tabanDegisti ? <Notice tone="warn" size="sm" title={`Fiyat öneriden sonra değişti: bugün ${money(card.bugunkuFiyat)}`} /> : null}
+      {card.tabanDegisti ? <Notice tone="warn" size="sm" title={m.fiyatOneridenSonraDegisti(money(card.bugunkuFiyat))} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Link
           href={`/panel/urunler/${card.productId}`}
           className="inline-flex items-center gap-1 self-center text-[13px] font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink pointer-coarse:py-2.5"
         >
-          <ExternalLink size={14} aria-hidden="true" /> Ürünü aç (fiyatı orada değiştirin)
+          <ExternalLink size={14} aria-hidden="true" /> {m.urunuAcFiyatiOrada}
         </Link>
         <Button variant="secondary" onClick={okundu} disabled={pending}>
-          <Check size={15} /> Okundu
+          <Check size={15} /> {m.okundu}
         </Button>
       </div>
     </article>

@@ -22,14 +22,16 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import { EASE_OUT } from "@/components/akmanos/lib/motion-ease";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { toastUnreachable, tryAction } from "@/components/ui/action-error";
 import { DotList } from "@/components/ui/misc";
 import { useCalmMotion } from "@/components/ui/motion";
 import { TONE_ICON } from "@/components/ui/notice";
-import { METHOD_LABEL, round2 } from "@/lib/cari/balance";
+import { round2 } from "@/lib/cari/balance";
+import type { Dil } from "@/lib/dil";
 import { dateTR, money, tl } from "@/lib/format";
+import { odemeKartiMetin } from "@/lib/odeme-karti-metin";
 import {
-  AMOUNT_CLEARED_TEXT,
   CATEGORY_LABEL,
   daysLeftLabel,
   longDateTR,
@@ -109,18 +111,19 @@ export const URGENCY: Record<Urgency, { band: string; day: string; text: string;
 
 /** Takvim yaprağı: üstte kısa ay (aciliyet renginde şerit), altta gün */
 export function DateTile({ date, daysLeft, size = "md", muted }: { date: string; daysLeft: number; size?: "sm" | "md"; muted?: boolean }) {
+  const dil = useDil();
   const u = URGENCY[urgencyOf(daysLeft)];
   return (
     <span
       role="img"
-      aria-label={longDateTR(date)}
+      aria-label={longDateTR(date, dil)}
       className={cn(
         "flex shrink-0 flex-col overflow-hidden bg-surface text-center ring-1 ring-inset",
         size === "md" ? "w-12 rounded-xl" : "w-10 rounded-[10px]",
         muted ? "ring-line-strong opacity-70" : u.ring,
       )}
     >
-      <span className={cn("font-semibold", size === "md" ? "text-[10px] leading-4" : "text-[9px] leading-[14px]", muted ? "bg-panel text-ink-mute" : u.band)}>{monthShortTR(date)}</span>
+      <span className={cn("font-semibold", size === "md" ? "text-[10px] leading-4" : "text-[9px] leading-[14px]", muted ? "bg-panel text-ink-mute" : u.band)}>{monthShortTR(date, dil)}</span>
       <span className={cn("font-semibold tracking-tight tabular", size === "md" ? "text-xl leading-8" : "text-base leading-6", muted ? "text-ink-mute" : u.day)}>
         {Number(date.slice(8, 10))}
       </span>
@@ -179,9 +182,9 @@ export { itemKey };
 
 type Result = { ok: true } | { ok: false; error: string };
 
-function undo(run: () => Promise<Result>, done = "Geri alındı") {
+function undo(run: () => Promise<Result>, dil: Dil = "tr", done = odemeKartiMetin(dil).geriAlindi) {
   return {
-    label: "Geri al",
+    label: odemeKartiMetin(dil).geriAl,
     onClick: () =>
       startTransition(async () => {
         // Atarsa (ağ kesildi, panel güncellendi; E-51) bildirimi tryAction gösterir
@@ -199,6 +202,9 @@ function undo(run: () => Promise<Result>, done = "Geri alındı") {
  * Her öğe kendi isteğini bekler (`busy(key)`): biri sürerken öteki kartlar ödenebilir, kaydırılabilir.
  */
 export function usePaymentActions(hide: (key: string) => void) {
+  const dil = useDil();
+  const m = useMetin(odemeKartiMetin);
+  const { tarih, tl } = useBicim();
   const [inFlight, setInFlight] = useState<ReadonlySet<string>>(() => new Set());
   const busy = useCallback((key: string) => inFlight.has(key), [inFlight]);
 
@@ -230,14 +236,14 @@ export function usePaymentActions(hide: (key: string) => void) {
           const r = await setInvoicePaid(item.sourceId, true);
           if (!r.ok) return void toast.error(r.error);
           // Başka bir yerde zaten ödenmiş (liste eskiydi): geri alınacak bir şey yok
-          if (!r.data.previous.length) return void toast.info(`${item.title} zaten ödenmiş görünüyor`);
+          if (!r.data.previous.length) return void toast.info(m.zatenOdenmis(item.title));
           const used = r.data.credit?.used ?? 0;
-          const credited = used > 0.005 ? (r.data.credit.closed ? `Hesaptaki ${tl(used, 2)} sayıldı, fatura kapandı. ` : `Hesaptaki ${tl(used, 2)} sayıldı, kalanı ödendi işaretlendi. `) : "";
-          toast.success(`${item.title} ödendi`, {
-            description: `${credited || "Fatura ödendi olarak işaretlendi. "}Sonra da Ödemeler › Son ödenenler'den geri alınabilir.`,
+          const credited = used > 0.005 ? (r.data.credit.closed ? m.hesaptanKapandi(tl(used, 2)) : m.hesaptanKalan(tl(used, 2))) : "";
+          toast.success(m.odendi(item.title), {
+            description: m.sonraGeriAlinir(credited || m.faturaIsaretlendi),
             duration: 8000,
             // Önceki hâli olduğu gibi döner (ödeme talebi ve hesaptan sayılan dahil)
-            action: undo(() => restoreInvoicePayment(r.data.previous), "Fatura ödenmemişe döndü"),
+            action: undo(() => restoreInvoicePayment(r.data.previous), dil, m.faturaOdenmemis),
           });
           return;
         }
@@ -247,15 +253,15 @@ export function usePaymentActions(hide: (key: string) => void) {
           if (!r.ok) return void toast.error(r.error);
           const { paymentId, creditAllocationIds, method } = r.data;
           // Hesaptaki paradan sayılan ve ödeme kaydıyla ödenen ayrı söylenir (ödeme kaydı yalnız kalan kadar)
-          const credited = r.data.credited > 0.005 ? `hesaptaki ${tl(r.data.credited, 2)} sayıldı` : null;
+          const credited = r.data.credited > 0.005 ? m.hesaptakiSayildi(tl(r.data.credited, 2)) : null;
           const paidPart = round2(r.data.amount - r.data.credited);
-          const how = [credited, method && paidPart > 0.005 ? `${tl(paidPart, 2)} ${METHOD_LABEL[method]}` : null].filter(Boolean).join(" · ") || tl(r.data.amount, 2);
+          const how = [credited, method && paidPart > 0.005 ? `${tl(paidPart, 2)} ${m.yontem[method]}` : null].filter(Boolean).join(" · ") || tl(r.data.amount, 2);
           const fix = item.href ? `${item.href}?sekme=hareketler` : null;
-          toast.success(`${item.title} faturasız alım ödendi · ${how}`, {
-            description: "Ödeme Tedarikçiler'de hesap hareketlerine yazıldı; tarihi ya da şekli farklıysa oradan düzeltin.",
+          toast.success(m.faturasizOdendi(item.title, how), {
+            description: m.hesabaYazildi,
             duration: 8000,
             // "Düzelt": tedarikçinin Hesap hareketleri (ödemenin günü ve şekli orada değişir)
-            ...(fix ? { cancel: { label: "Düzelt", onClick: () => window.location.assign(fix) } } : {}),
+            ...(fix ? { cancel: { label: m.duzelt, onClick: () => window.location.assign(fix) } } : {}),
             action: undo(async () => {
               if (paymentId) {
                 const d = await deleteSupplierEntry({ id: paymentId });
@@ -266,7 +272,7 @@ export function usePaymentActions(hide: (key: string) => void) {
                 if (!a.ok) return a;
               }
               return { ok: true as const };
-            }, "Ödeme geri alındı"),
+            }, dil, m.odemeGeriAlindi),
           });
           return;
         }
@@ -276,12 +282,12 @@ export function usePaymentActions(hide: (key: string) => void) {
           const { next, prev, amountCleared, clearedKind } = r.data;
           // Tekrarlı KDV, muhtasar ya da geçici vergi hatırlatıcısının tutarı o döneme aitti: sıradaki dönem için silindi
           // (geri al geri yazar; src/lib/reminders.ts taxAmountTravels)
-          const cleared = amountCleared ? AMOUNT_CLEARED_TEXT[clearedKind ?? "kdv"] : null;
-          const nextText = next ? `Sıradaki tarih ${dateTR(next)}.${cleared ? ` ${cleared}` : ""}` : "Tek seferlikti; hatırlatıcı kapandı.";
-          toast.success(`${item.title} ödendi`, {
-            description: `${nextText} Sonra da Ödemeler › Son ödenenler'den geri alınabilir.`,
+          const cleared = amountCleared ? m.silinenTutar[clearedKind ?? "kdv"] : null;
+          const nextText = next ? m.siradaki(tarih(next), cleared) : m.tekSeferlik;
+          toast.success(m.odendi(item.title), {
+            description: m.sonraGeriAlinir(nextText),
             duration: 8000,
-            action: undo(() => restoreReminder(item.sourceId, prev)),
+            action: undo(() => restoreReminder(item.sourceId, prev), dil),
           });
           return;
         }
@@ -495,6 +501,7 @@ export function ActionMenu({
  * ve Genel bakış'ın "Yaklaşan ödemeler"i bu bileşeni kullanır
  */
 export function PaidButton({ onClick, disabled, label, className, compact }: { onClick: () => void; disabled?: boolean; label: string; className?: string; compact?: boolean }) {
+  const m = useMetin(odemeKartiMetin);
   return (
     <button
       type="button"
@@ -509,7 +516,7 @@ export function PaidButton({ onClick, disabled, label, className, compact }: { o
       )}
     >
       <Circle size={18} strokeWidth={1.75} className="shrink-0 text-ink-mute" aria-hidden="true" />
-      Ödedim
+      {m.odedim}
     </button>
   );
 }

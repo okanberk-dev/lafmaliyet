@@ -33,6 +33,8 @@ import { addDays } from "../src/lib/reminders";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 /** Boşlukları (₺ ve gün-ay arasındaki bölünmez boşluk dahil) düz boşluğa çevirir */
 const plain = (s: string) => s.replace(/ /g, " ");
 
@@ -353,7 +355,7 @@ test("kapanmış veri ayları: açık günü kasa raporlarından gelen ay da say
 // şube; onaylanmış istek ve kapalı olmayan özel gün sayılmaz; AsilPOS'un indirimi; yabancı şubenin kasası gün gün; Tümü
 // şube şube çözülür) veritabanında: tests/kasa-ay-bilgisi-db.test.ts › yükleyici, yabancı şube
 test("yükleyici: saat veritabanı okumalarından sonra okunur", () => {
-  const src = readFileSync(join(root, "src/server/data/dataset.ts"), "utf8");
+  const src = turkceKaynak("src/server/data/dataset.ts");
   // cacheComponents: saat (businessDate) veritabanı okumalarından sonra okunur (Next'in kuralı; davranışla sınanamaz)
   assert.ok(src.indexOf("const today = businessDate()") > src.indexOf("tillRows(),"));
 });
@@ -444,7 +446,7 @@ test("şube görünümü: Marina'nın açılış ayı yarım sayılmaz; ciro, a�
 });
 
 test("şube görünümü: yükleyici, Kasa'nın ay satırı ve geç rapor kartı şubenin açılışıyla aynı kuralı kullanır", () => {
-  const dataset = readFileSync(join(root, "src/server/data/dataset.ts"), "utf8");
+  const dataset = turkceKaynak("src/server/data/dataset.ts");
   assert.match(dataset, /const opened = tillOpenedOn\(branch\);/);
   assert.match(dataset, /firstEver, undefined, undefined, firstReport, undefined, opened, posFroms, baslangic\)\[0\]/, "satış listesinin dönemi");
   // Kapalı gün şubenin (denetim 13 Kasım KP-05): görünümün şubesinin ve işletme genelinin satırları
@@ -454,15 +456,15 @@ test("şube görünümü: yükleyici, Kasa'nın ay satırı ve geç rapor kartı
   // "Tümü"de her şube kendi açılış günüyle (Tümü'nün toplamında da açılış ayı yarım sayılmaz)
   // ve kendi bekleyen geç raporlarıyla (şube ayrımı: Tuzla'nın isteği Marina'nın eksik gününü "onay bekliyor" yapmaz)
   assert.match(dataset, /tills: monthsOf\(\s*rowsOf\(\[id\]\),\s*tillOpenedOn\(branches\.find\(\(b\) => b\.id === id\)\),\s*closedFor\(closedRows\.filter\(\(r\) => closedRowApplies\(r, id\)\), rowsOf\(\[id\]\)\),[\s\S]{0,160}?lateDaysOf\(id\),\s*baslangicOf\(id, rowsOf\(\[id\]\)\),\s*\)/);
-  const kasa = readFileSync(join(root, "src/app/panel/kasa/page.tsx"), "utf8");
+  const kasa = turkceKaynak("src/app/panel/kasa/page.tsx");
   assert.match(kasa, /const opened = tillOpenedOn\(branchList\.find\(\(b\) => b\.id === tillScope\)\);/);
   assert.match(kasa, /firstEver \?\? undefined, firstModpos, opened, \{ froms: null, tills: posTillIds\(branchList\) \}\)\[0\]/);
-  const late = readFileSync(join(root, "src/server/data/cash-late.ts"), "utf8");
+  const late = turkceKaynak("src/server/data/cash-late.ts");
   assert.match(late, /if \(partialStart\(month, first, opened\)\) return "Kasa raporları ay ortasında başladı/);
   assert.match(late, /monthLineOf\(date, today, firstOf\.get\(branchId\) \?\? null, entry, openedOf\(branchId\)\)/);
   // Kuralın tek kopyası: elle yazılmış "first > ayın 1'i" karşılaştırması kalmadı
   assert.doesNotMatch(late, /first\.slice\(0, 7\) === month && first > /);
-  assert.match(readFileSync(join(root, "src/lib/cash-month.ts"), "utf8"), /partialFrom: partialStart\(month, first, openedOn\),/);
+  assert.match(turkceKaynak("src/lib/cash-month.ts"), /partialFrom: partialStart\(month, first, openedOn\),/);
 });
 
 test("raporun beklendiği ilk gün: açılıştan önceki deneme raporu arayı eksik saydırmaz; yedek satırı ya da bekleyen geç raporu olan gün eksik kalır", () => {

@@ -9,6 +9,8 @@ import { test } from "node:test";
 
 import { branchDaySummary, dailyTrend, diffMatters, paymentShares, pickDay, pickSource, type BranchDaySource } from "../src/lib/branch-day";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const TODAY = "2026-11-05";
 const YESTERDAY = "2026-11-04";
 const WEEK_AGO = "2026-10-28";
@@ -59,10 +61,10 @@ test("Eski kasa kaydından sayılan gün çizgide ve satırda: Genel bakış'ın
   assert.equal(s.missing, 0);
   // Yükleyici föyü ay rakamının kuralıyla okur (anahtar kapalıyken okunmaz); Şubeleri yan yana alanının kapsamıyla (şube
   // ayrımı parça 6: "Yan yana" kipinde ve "Tümü"de bütün şubeler, "Yalnız seçili şube" kipinde seçim)
-  const loader = readFileSync(join(process.cwd(), "src/server/data/branch-day.ts"), "utf8");
+  const loader = turkceKaynak("src/server/data/branch-day.ts");
   assert.match(loader, /withBranchScope\(compareScope, \(\) => modposFallbackSheets\(db, from, today\)\)/);
   assert.match(loader, /const row = modposTillRow\(sh\);/);
-  assert.match(readFileSync(join(process.cwd(), "src/app/panel/bugun/today-branches.tsx"), "utf8"), /row\.source === "modpos" \? "Eski kasa kaydından"/);
+  assert.match(turkceKaynak("src/app/panel/bugun/today-branches.tsx"), /row\.source === "modpos" \? "Eski kasa kaydından"/);
 });
 
 test("özet: ödenmez Z toplamının içindeyse ciroya girmez; eksik şube toplamı bozmaz", () => {

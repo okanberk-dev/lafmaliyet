@@ -76,7 +76,7 @@ export function geriAlmaHatasi(branch: Pick<BranchRow, "id" | "name" | "deletedA
  * için geri alınmaz ve kayıtları kalıcı silinmez (aylar: src/server/sube-kapali-ay.ts). Yol: ayı açmak ya da beklemek
  */
 export function KAPALI_AY_ENGELI(aylar: readonly string[], is: "tasima" | "geri-alma" | "kalici-silme" = "tasima"): string {
-  const adlar = aylar.map(monthTitle).join(", ");
+  const adlar = aylar.map((a) => monthTitle(a)).join(", ");
   const yol = { tasima: " ya da şubeyi kapalı bırakın", "geri-alma": ", sonra geri alın", "kalici-silme": " ya da şubeyi Silinenler'de bırakın" }[is];
   return `Bu şubenin kapanmış ayda kaydı var (${adlar}) ve kapanmış ay değişmez: önce ${aylar.length > 1 ? "o ayları" : "o ayı"} Ayarlar › Dönem kapanışı'ndan açın${yol}`;
 }

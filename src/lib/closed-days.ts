@@ -4,6 +4,8 @@ import { DEFAULT_BRANCH_ID } from "./branches";
 import type { ParaBicimi } from "./format";
 import { addDays, dayMonthTR, daysBetween, isCalendarDate, longDateTR } from "./reminders";
 import { kurus } from "./money";
+import type { Dil } from "./dil";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
 
 /**
  * Kapalı gün ve personelin özel günleri (saf; plan docs/planlar/personel-yetki.md §2.9; docs/OZEL-GUNLER.md ›
@@ -169,26 +171,27 @@ export interface EvidenceLines {
  * girilen ya da kasada ödenen sipariş. Uyarı: açılış devri, arada başka raporsuz gün varken Z boşluğu, AsilPOS'ta satışsız
  * gün sonu, şubesi belli olmayan izler (`sharedTraces`). Bilgi: mağaza kolisi. Tutar yazılmaz (AsilPOS'ta yalnız Z no ve fiş sayısı).
  */
-export function closedEvidenceText(e: ClosedEvidence): EvidenceLines {
+export function closedEvidenceText(e: ClosedEvidence, dil: Dil = "tr"): EvidenceLines {
+  const soz = kasaRaporuMetin(dil);
   const red: string[] = [];
   const warn: string[] = [];
   const info: string[] = [];
-  if (e.report) red.push("Kasa raporu girilmiş");
-  if (e.asilpos) (asilposSold(e.asilpos) ? red : warn).push(asilposEvidenceText(e.asilpos));
-  if (e.cashOuts) red.push(`${e.cashOuts} kasadan çıkan satırı`);
-  if (e.waste) red.push(`${e.waste} zayi / ikram kaydı`);
-  if (e.checklists) red.push(`${e.checklists} kontrol listesi açılmış`);
-  if (e.karaoke) red.push(`${e.karaoke} karaoke oturumu`);
-  if (e.staffWrites) red.push(`İşlem geçmişinde personelin ${e.staffWrites} kaydı`);
-  if (e.sharedTraces) warn.push(`Şubesi belli olmayan ${e.sharedTraces} iz (bütün şubelerin kontrol listesi ya da şubesiz personel)`);
+  if (e.report) red.push(soz.closedDays.kasaRaporuGirilmis);
+  if (e.asilpos) (asilposSold(e.asilpos) ? red : warn).push(asilposEvidenceText(e.asilpos, dil));
+  if (e.cashOuts) red.push(soz.closedDays.kasadanCikanSatiri(e.cashOuts));
+  if (e.waste) red.push(soz.closedDays.zayiIkramKaydi(e.waste));
+  if (e.checklists) red.push(soz.closedDays.kontrolListesiAcilmis(e.checklists));
+  if (e.karaoke) red.push(soz.closedDays.karaokeOturumu(e.karaoke));
+  if (e.staffWrites) red.push(soz.closedDays.islemGecmisindePersonelinKaydi(e.staffWrites));
+  if (e.sharedTraces) warn.push(soz.closedDays.subesiBelliOlmayanIz(e.sharedTraces));
   if (e.zGap) (e.zGap.level === "red" ? red : warn).push(e.zGap.text);
   if (e.opening && !e.opening.ok) warn.push(e.opening.text);
   else if (e.opening) info.push(e.opening.text);
   if (e.site) {
-    if (e.site.cafe) red.push(`Sitede ${e.site.cafe} kafe siparişi`);
-    if (e.site.manual) red.push(`Panelden elle girilen ${e.site.manual} sipariş`);
-    if (e.site.counter) red.push(`Kasada ödenen ${e.site.counter} uygulama siparişi`);
-    if (e.site.shop) info.push(`Sitede ${e.site.shop} mağaza siparişi (kargo; kafe açıklığını göstermez)`);
+    if (e.site.cafe) red.push(soz.closedDays.sitedeKafeSiparisi(e.site.cafe));
+    if (e.site.manual) red.push(soz.closedDays.paneldenElleGirilenSiparis(e.site.manual));
+    if (e.site.counter) red.push(soz.closedDays.kasadaOdenenUygulamaSiparisi(e.site.counter));
+    if (e.site.shop) info.push(soz.closedDays.sitedeMagazaSiparisiKargo(e.site.shop));
   }
   return { red, warn, info };
 }
@@ -199,8 +202,9 @@ export function asilposSold(z: NonNullable<ClosedEvidence["asilpos"]>): boolean 
 }
 
 /** "AsilPOS'ta Z 14 · 63 fiş" (tutar yok); satışsız gün sonu "AsilPOS'ta Z 14 alınmış, satış yok" */
-export function asilposEvidenceText(z: NonNullable<ClosedEvidence["asilpos"]>): string {
-  return asilposSold(z) ? `AsilPOS'ta Z ${z.zNo}${z.receipts > 0 ? ` · ${z.receipts} fiş` : ""}` : `AsilPOS'ta Z ${z.zNo} alınmış, satış yok`;
+export function asilposEvidenceText(z: NonNullable<ClosedEvidence["asilpos"]>, dil: Dil = "tr"): string {
+  const soz = kasaRaporuMetin(dil);
+  return asilposSold(z) ? soz.closedDays.asilposZ(z.zNo, z.receipts > 0 ? soz.closedDays.fis(z.receipts) : "") : soz.closedDays.asilposZAlinmisSatis(z.zNo);
 }
 
 /**
@@ -227,23 +231,26 @@ export function zGapOf(
   prev: { date: string; zNo: string | null } | null,
   next: { date: string; zNo: string | null } | null,
   otherOpenDays: number,
+  dil: Dil = "tr",
 ): ClosedEvidence["zGap"] {
+  const soz = kasaRaporuMetin(dil);
   const p = zNumber(prev?.zNo);
   const q = zNumber(next?.zNo);
   if (p === null || q === null || !prev || !next) return null;
   const gap = q - p - 1;
   if (gap <= 0) return null;
-  const text = `Z no ${prev.zNo} (${dayMonthTR(prev.date)}) ile ${next.zNo} (${dayMonthTR(next.date)}) arasında ${gap} Z eksik`;
-  return gap > otherOpenDays ? { level: "red", text } : { level: "warn", text: `${text}; arada raporsuz başka gün de var` };
+  const text = soz.closedDays.zNoIleArasinda(prev.zNo ?? "", dayMonthTR(prev.date, dil), next.zNo ?? "", dayMonthTR(next.date, dil), gap);
+  return gap > otherOpenDays ? { level: "red", text } : { level: "warn", text: soz.closedDays.aradaRaporsuzBaskaGun(text) };
 }
 
 /** Açılış sürekliliği: "25 Eki açılışı 23 Eki devriyle tutuyor" ya da "… 600 ₺ az" */
-export function openingText(prev: { date: string; carry: number } | null, next: { date: string; opening: number } | null, para: ParaBicimi): ClosedEvidence["opening"] {
+export function openingText(prev: { date: string; carry: number } | null, next: { date: string; opening: number } | null, para: ParaBicimi, dil: Dil = "tr"): ClosedEvidence["opening"] {
+  const soz = kasaRaporuMetin(dil);
   if (!prev || !next) return null;
   const diff = kurus(next.opening - prev.carry);
-  const head = `${dayMonthTR(next.date)} açılışı ${dayMonthTR(prev.date)} devriyle`;
-  if (Math.abs(diff) < 1) return { ok: true, text: `${head} tutuyor` };
-  return { ok: false, text: `${head} tutmuyor: ${para.money(Math.abs(diff))} ${diff < 0 ? "az" : "fazla"}` };
+  const head = soz.closedDays.acilisiDevriyle(dayMonthTR(next.date, dil), dayMonthTR(prev.date, dil));
+  if (Math.abs(diff) < 1) return { ok: true, text: soz.closedDays.tutuyor(head) };
+  return { ok: false, text: soz.closedDays.tutmuyor(head, para.money(Math.abs(diff)), diff < 0 ? soz.closedDays.az : soz.closedDays.fazla) };
 }
 
 /**
@@ -365,43 +372,55 @@ export const closedTitle = (date: string) => `${dayMonthTR(date)} kapalı gün`;
 /** Kapalı satırının adı (Kasa raporu; ileri tarihli kapalı günler listesinde de görünür) */
 export const closedSpecialTitle = (reason: string | null) => (reason?.trim() ? reason.trim().slice(0, 60) : "Kafe kapalı");
 
-export const CLOSED_TEXT = {
-  onlyYesterday: "Yalnız dün için kafe kapalıydı diyebilirsiniz",
-  evidence: "O gün panelde kayıt var; kafe açık görünüyor. Raporu girin ya da yöneticiye söyleyin.",
-  already: "Bu gün için bildiriminiz var",
-  rejected: "Yönetici bu gün için bildirimi reddetti; raporu girin",
-  approved: "Bu gün zaten kapalı işaretli",
-  tooMany: "Son 30 günde en çok 3 kapalı gün bildirebilirsiniz; yöneticiye yazın",
-  withdrawOnce: "Kapalı gün bildirimi günde bir kez geri çekilebilir",
-  adminOnly: "Yönetici doğrudan işaretler",
-  red: "O gün kayıt var; kapalı onaylanamaz. Raporu girdirin ya da reddedin",
-  reportExists: "Bu günün kasa raporu var; kafe açık",
-  refusal: "Bu gün kafe kapalı işaretli; kayıt girilemez. Kapalı değilse yöneticiye söyleyin",
-  future: "Bugün ya da ileri bir gün kapalı işaretlenemez",
-} as const;
+export const closedText = (dil: Dil = "tr") => {
+  const soz = kasaRaporuMetin(dil);
+  return {
+    onlyYesterday: soz.closedDays.yalnizDunIcinKafe,
+    evidence: soz.closedDays.oGunPaneldeKayit,
+    already: soz.closedDays.buGunIcinBildiriminiz,
+    rejected: soz.closedDays.yoneticiBuGunIcin,
+    approved: soz.closedDays.buGunZatenKapali,
+    tooMany: soz.closedDays.son30GundeEn,
+    withdrawOnce: soz.closedDays.kapaliGunBildirimiGunde,
+    adminOnly: soz.closedDays.yoneticiDogrudanIsaretler,
+    red: soz.closedDays.oGunKayitVar,
+    reportExists: soz.closedDays.buGununKasaRaporu,
+    refusal: soz.closedDays.buGunKafeKapali,
+    future: soz.closedDays.bugunYaDaIleri,
+  } as const;
+};
+export const CLOSED_TEXT = closedText();
 
 /**
  * Kasa raporu › İleri tarihli kapalı günler (Özel günler bölümü 4 Aralık 2026'da kaldırıldı, L5): yönetici ve müdür
  * yarından itibaren kapalı gün ekler, başlamamış olanı siler (src/server/actions/special-days.ts › saveClosedDayAhead)
  */
-export const CLOSED_AHEAD_TEXT = {
-  notFuture: "İleri tarihli kapalı gün yarından başlar. Geçmiş gün için Kasa raporu'nda o günü açıp Kafe kapalıydı'ya basın",
-  overlap: (range: string) => `Bu günlerde zaten kapalı işaret var (${range})`,
-  ended: "Bu kapalı gün buradan silinmez: geçmiş tek gün Kasa raporu'nda o günden düzeltilir, 60 günden eski aralık silinmez",
-  sharedAdminOnly: "Bütün şubelerin kapalı gününü yalnız yönetici siler",
-} as const;
+export const closedAheadText = (dil: Dil = "tr") => {
+  const soz = kasaRaporuMetin(dil);
+  return {
+    notFuture: soz.closedDays.ileriTarihliKapaliGun,
+    overlap: (range: string) => soz.closedDays.buGunlerdeZatenKapali(range),
+    ended: soz.closedDays.buKapaliGunBuradan,
+    sharedAdminOnly: soz.closedDays.butunSubelerinKapaliGununu,
+  } as const;
+};
+export const CLOSED_AHEAD_TEXT = closedAheadText();
 
 /** Personelin kasa sayfasındaki pencere metni */
-export const closedDialogText = (date: string) =>
-  `Yönetici onaylayınca ${longDateTR(date)} için eksik kasa raporu ve kontrol listesi uyarıları kalkar. Kafe açıktıysa bunun yerine raporu girin.`;
+export const closedDialogText = (date: string, dil: Dil = "tr") =>
+  {
+  const soz = kasaRaporuMetin(dil);
+  return soz.closedDays.yoneticiOnaylayincaIcinEksik(longDateTR(date, dil));
+};
 
 /**
  * Personelin kasa satırı (denetim SB-X1): dünün bildirimi kapandı ama gün kapalı işaretli değil. Yeniden bildirilemez;
  * satır nedenini söyler: "Kapalı gün bildirimi geri alındı: Yönetici kapalı işaretini kaldırdı. Raporu girin."
  */
-export function closedEndedTitle(status: string, note: string | null): string {
-  const head = status === "expired" ? "Kapalı gün bildiriminin süresi doldu" : status === "superseded" ? "Kapalı gün bildirimi kapandı" : "Kapalı gün bildirimi geri alındı";
-  return `${head}${note ? `: ${note}` : ""}. Raporu girin.`;
+export function closedEndedTitle(status: string, note: string | null, dil: Dil = "tr"): string {
+  const soz = kasaRaporuMetin(dil);
+  const head = status === "expired" ? soz.closedDays.kapaliGunBildirimininSuresi : status === "superseded" ? soz.closedDays.kapaliGunBildirimiKapandi : soz.closedDays.kapaliGunBildirimiGeri;
+  return soz.closedDays.raporuGirin(head, note ? `: ${note}` : "");
 }
 
 /** Personelin zil satırı: "23 Eki Per: kapalı gün onaylandı" */

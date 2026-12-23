@@ -5,7 +5,9 @@
  */
 import { supplierMatchKey } from "../../app/panel/faturalar/rules";
 import { COMMISSION_CATEGORY } from "../constants";
-import { tl } from "../format";
+import type { Dil } from "../dil";
+import { bicim } from "../dil/bicim";
+import { genelBakisHesapMetin } from "../genel-bakis-hesap-metin";
 import { categoryName, isSeparateCategory, type InvoiceCategories } from "../invoice-categories";
 import { addDays, daysBetween } from "../reminders";
 import { EPS, openBalance, round2, type BalanceInvoice } from "./balance";
@@ -313,17 +315,19 @@ export interface CariAlert {
 export function cariAlerts(input: {
   late: readonly { name: string; date: string; description: string | null; amount: number; href: string | null }[];
   strong: readonly { name: string; href: string | null; debtIds?: readonly number[] }[];
-}): CariAlert[] {
+}, dil: Dil = "tr"): CariAlert[] {
+  const m = genelBakisHesapMetin(dil);
+  const { tl } = bicim(dil);
   const out: CariAlert[] = [];
   const day = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
   if (input.late.length) {
     const first = input.late[0];
     out.push({
       level: "warning",
-      title: input.late.length === 1 ? "Faturası 45 gündür gelmeyen alım" : `Faturası 45 gündür gelmeyen ${input.late.length} alım`,
+      title: m.cariGeciken(input.late.length),
       detail: input.late
         .slice(0, 3)
-        .map((d) => `${d.name}: ${day(d.date)} · ${d.description?.trim() || "alım"} · ${tl(d.amount, 2)}`)
+        .map((d) => `${d.name}: ${day(d.date)} · ${d.description?.trim() || m.cariAlim} · ${tl(d.amount, 2)}`)
         .join(", "),
       ...(first.href ? { href: `${first.href}?sekme=hareketler` } : {}),
     });
@@ -336,8 +340,8 @@ export function cariAlerts(input: {
     const count = ids.length ? new Set(ids).size : input.strong.length;
     out.push({
       level: "info",
-      title: count === 1 ? "Faturasız alımın faturası gelmiş olabilir" : `${count} faturasız alımın faturası gelmiş olabilir`,
-      detail: `${names.slice(0, 3).join(", ")}: bağlanana kadar fatura Ödemeler'de sessiz, nakit planında yok. Tedarikçi sayfasında Bağla ya da Ayrı alım.`,
+      title: m.cariGelmis(count),
+      detail: m.cariGelmisAyrinti(names.slice(0, 3).join(", ")),
       ...(first.href ? { href: first.href } : {}),
     });
   }

@@ -20,6 +20,8 @@ import { yearSummary } from "../src/lib/mcp/answers/month";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
 const base: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };
@@ -54,7 +56,7 @@ test("E-04: aktif ürünün reçetesindeki pasif malzeme sayım listesinde kalı
 });
 
 test("Sayım formu (inceleme B02-U4): personel 'Pasif' görmez, 'sayın' der; yöneticiye rozet ve açıklaması görünür", () => {
-  const form = readFileSync(join(root, "src/app/panel/sayim/stock-form.tsx"), "utf8");
+  const form = turkceKaynak("src/app/panel/sayim/stock-form.tsx");
   assert.match(form, /\{l\.passiveInUse && !isAdmin \? <p className="mt-0\.5 text-xs font-medium text-ink-soft">Satışta kullanılıyor, sayın<\/p> : null\}/);
   // Rozet ve açıklaması yalnız yöneticiye, etiketin dışında; açıklama yalnız title'da değil (dokunmatikte görünmez):
   // InfoTip. Satır sarar: 390 px'te ad kelimenin ortasından bölünmesin, rozet alta insin
@@ -94,7 +96,7 @@ test("E-58: usedInActive yalnız aktif ürünlerin reçeteleri; usedIn (silme en
   assert.equal(usageText({ usedIn: [{ active: true }] }), "1 aktif üründe kullanılıyor");
   assert.equal(usageText({ usedIn: [{ active: false }, { active: false }, { active: false }] }), "Aktif reçetede yok · 3 pasif ürün");
   assert.equal(usageText({ usedIn: [] }), "Reçetede yok");
-  const client = readFileSync(join(root, "src/app/panel/hammaddeler/ingredients-client.tsx"), "utf8");
+  const client = turkceKaynak("src/app/panel/hammaddeler/ingredients-client.tsx");
   assert.ok(client.includes("`${listName(lists.categories, row.category)} · ${usageText(row)}`"), "alt başlık usageText");
   assert.ok(!client.includes("üründe kullanılıyor` :"), "eski alt başlık (pasif ürünleri de sayan) yok");
   // Pasif ama aktif reçetede: silme penceresi "pasif yapmak için" demez, tüketildiğini ve listede durduğunu söyler (U5)
@@ -102,13 +104,13 @@ test("E-58: usedInActive yalnız aktif ürünlerin reçeteleri; usedIn (silme en
 });
 
 test("E-04 ekran: Hammaddeler'in sil penceresi ve 'Aktif' kutusu aktif ürünü olan malzemeyi pasif yaptırmaz", () => {
-  const src = readFileSync(join(root, "src/app/panel/hammaddeler/ingredients-client.tsx"), "utf8");
+  const src = turkceKaynak("src/app/panel/hammaddeler/ingredients-client.tsx");
   assert.ok(src.includes("const canPassivate = row.active && !inActive;"), "Pasif yap yalnız aktif ürünü yoksa");
   assert.ok(src.includes('confirmLabel={canPassivate ? "Pasif yap" : "Tamam"}'));
   assert.ok(!src.includes("Reçeteler ve ürün maliyetleri aynı kalır"), "eski yanıltıcı metin kalktı");
   assert.ok(src.includes('id="i-active"'), "Aktif kutusunun hatası");
   // Sunucu iki yoldan da reddeder (eylem kaynağı)
-  const actions = readFileSync(join(root, "src/server/actions/ingredients.ts"), "utf8");
+  const actions = turkceKaynak("src/server/actions/ingredients.ts");
   assert.equal(actions.match(/passiveRefusal\(/g)?.length, 2, "setIngredientActive ve saveIngredient");
 });
 
@@ -161,11 +163,11 @@ test("NEW-02: Gelir-gider kartı, Genel bakış ve Claude'un yıl toplamı aynı
   const trend = yearTrend(m, 2026).filter((x) => x.active);
   close(trend.reduce((a, x) => a + x.profit, 0), yt.profit, "Genel bakış grafiği");
   // Sayfalar aynı yardımcıyı kullanır (kaynak)
-  const gg = readFileSync(join(root, "src/app/panel/gelir-gider/page.tsx"), "utf8");
+  const gg = turkceKaynak("src/app/panel/gelir-gider/page.tsx");
   assert.ok(gg.includes("const yt = yearTotals(model, year);") && gg.includes("const { revenueNet, online, expenses, profit } = yt;"));
   assert.ok(/m <= current && \(calcs\[i\]\.revenue/.test(gg), "aktif aylar bu aya kadar");
   // Kart sayfanın biçimiyle (P10a; Türkiye görünümünde Türk lirası işlevlerinin kendisi)
-  assert.ok(readFileSync(join(root, "src/app/panel/page.tsx"), "utf8").includes("<YearTotals totals={yearSum} para={para} />"));
+  assert.ok(turkceKaynak("src/app/panel/page.tsx").includes("<YearTotals totals={yearSum} para={para} />"));
 });
 
 /** Dışa aktarımın Gelir-Gider sayfasında bir satırın yıl sütunu hücresi (15. sütun) */
@@ -213,7 +215,7 @@ test("İnceleme B02-D4: dışa aktarımın yıl sütunu, Gelir-gider tablosunun 
   assert.match(note, /Haziran 2026: ciro girilmedi; [\d.]+\s₺ gider kâra girmedi\./);
   assert.match(note, /Kasım 2026: ciro girilmedi;/);
   // Gelir-gider tablosu: yıl sütunu (totalOf) varsayılan olarak yıl kartlarının aylarından
-  const gg = readFileSync(join(root, "src/app/panel/gelir-gider/page.tsx"), "utf8");
+  const gg = turkceKaynak("src/app/panel/gelir-gider/page.tsx");
   assert.ok(gg.includes("const totalOf = (key: string, idx: number[] = countedIdx): number | null =>"), "tablo yıl sütunu = yıl kartları");
   assert.ok(/yearNote=\{\s+yt\.counted\.length < activeMonths\.length/.test(gg), "toplanmayan ay varsa başlıkta söylenir");
 });

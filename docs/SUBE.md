@@ -908,8 +908,9 @@ beri açılabilir (P9, [Kenya ve para birimi kapısı](#yeni-şube-kenya-ve-para
   düğmelerinde yok. Hiçbir düğme kapalı ekrana götürmez. Kart şubenin dilindedir (20 Aralık 2026, KP-49'un bıraktığı;
   mağaza ekranlarının kapısı gibi, şubenin `locale`'i): İngilizce şubede (Nairobi) "Waste & comps is not used in this
   branch", "Open in Tuzla, Marina. …" (`tipKapaliMetni`, `TIPLI_EKRANLAR`'ın `en` adı; kafenin Stok sayımı mağazanın
-  "Stock count"ıyla karışmasın diye "Ingredient stock count"). Türkçe şubede metin aynı. Eylemlerin reddi ve para
-  biriminin kartı ("Bu ekran bu şubenin para biriminde henüz gösterilmiyor") Türkçe kaldı
+  "Stock count"ıyla karışmasın diye "Ingredient stock count"). Türkçe şubede metin aynı. Para
+  biriminin kartı ("Bu ekran bu şubenin para biriminde henüz gösterilmiyor") kişinin dilindedir (`src/lib/ekran-para-metin.ts`):
+  dilini English seçen İngilizce görür, seçmeyen Türkçe. Eylemlerin reddi Türkçe kaldı
   (`tests/gerekceli-artiklar.test.ts`, `tests/gerekceli-artiklar-db.test.ts`).
 - **Eylemler sunucuda reddedilir**: kapalı ekranın veri yazan eylemleri (hammadde, fiyat onayı, reçete önerisi, sayım,
   mal girişi, stok defteri, tutarlılık, Paraşüt ve fatura okuma, maaş, nakit planı, komisyon) o şube seçiliyken

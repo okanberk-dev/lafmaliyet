@@ -1,5 +1,7 @@
 import { useParaBicimi } from "@/components/panel/para-kapsami";
-import { paraBicimi, type ParaBicimi } from "@/lib/format";
+import { useDil } from "@/components/dil/dil-saglayici";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import type { ParaBicimi } from "@/lib/format";
 
 /**
  * Kasa bileşenlerinin para biçimi (docs/PARA-BICIMI.md › İstemci bileşeni): Kasa raporu sayfasında sayfanın para birimi
@@ -8,5 +10,6 @@ import { paraBicimi, type ParaBicimi } from "@/lib/format";
  */
 export function useKasaParasi(birim?: string | null): ParaBicimi {
   const sayfa = useParaBicimi();
-  return birim ? paraBicimi(birim) : sayfa;
+  const para = ortakBicim(useDil()).paraBicimi;
+  return birim ? para(birim) : sayfa;
 }

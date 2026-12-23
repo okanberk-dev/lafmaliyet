@@ -13,6 +13,7 @@ import type { Model } from "@/lib/calc/engine";
 import { createPosMappingIndex, posMatchKey } from "@/lib/calc/pos-paste";
 import type { Unit } from "@/lib/calc/types";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 import { datasetCountGroups } from "@/lib/ingredient-lists";
 import type { NamedList } from "@/lib/named-list";
 import { settingsAt } from "@/lib/month-settings";
@@ -284,6 +285,8 @@ export interface LedgerView {
 
 /** loadLedgerView'in seçenekleri */
 export interface LedgerViewOptions {
+  /** Uyarı satırlarındaki miktarın dili (Kritik stok kartı); verilmezse Türkçe */
+  dil?: Dil;
   /** false: çıkışları ve girişleri okumaz (başlatma eylemi yalnız başlatma şartlarına bakar) */
   moves?: boolean;
   /**
@@ -488,7 +491,7 @@ export async function loadLedger(
     kip,
     kipSet: setting.value.kip,
     thresholds: Object.fromEntries(thresholds),
-    alerts: open && run ? ledgerAlerts(lines, thresholds, kip) : [],
+    alerts: open && run ? ledgerAlerts(lines, thresholds, kip, opts.dil) : [],
     invoiceFlow: {
       linked: source.linked,
       changes: setting.value.invoiceToStock,

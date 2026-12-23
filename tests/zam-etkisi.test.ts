@@ -4,8 +4,6 @@
 // Çalıştırma: npx tsx --test tests/zam-etkisi.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { createModel } from "../src/lib/calc/engine";
@@ -18,8 +16,9 @@ import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { renderDigest, type DigestPrices } from "../src/server/notify/digest-template";
 
-const root = join(__dirname, "..");
-const read = (path: string) => readFileSync(join(root, path), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
 const ds: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };
 const ing = (name: string) => {

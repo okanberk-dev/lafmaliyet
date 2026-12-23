@@ -6,6 +6,7 @@ import type { ParaBicimi } from "@/lib/format";
 import { normalizeVat, sameVat, type OkcVatLine } from "@/lib/okc-z";
 import { addDays, longDateTR } from "@/lib/reminders";
 
+import { bugunOrtakMetin } from "../bugun-ortak-metin";
 import { pavoSectionHtml, pavoSectionText, pavoState } from "./bank-pos";
 import { BILDIRIM_ONEKI, ESKI_KASA_KAYNAGI, OTOMATIK_YAZAR } from "./eski-adlar";
 import { KASA_BANKA_GUN_SONU } from "./kasa-yollari";
@@ -1102,9 +1103,9 @@ ${button(m.link, "Panelde aç")}`,
 }
 
 /** Çalışanların sayımsız gün uyarısı (e-posta, Bugün ve zil aynı cümle): ne oldu, ne yapılacak */
-export const STAFF_NO_COUNT_TEXT = "AsilPOS'ta gün sonu sayımı yok, kasa raporu yazılmadı. Çekmeceyi AsilPOS'ta Kasa › Geçmiş günler › Kasa föyü'nden sayın; AsilPOS günü yeniden gönderir.";
+export const STAFF_NO_COUNT_TEXT = bugunOrtakMetin.tr.sayimsizGun.personel;
 /** Yöneticinin aynı durumu (Bugün ve zil): rapor neden yok, ne zaman gelir */
-export const ASILPOS_NO_COUNT_ADMIN_TEXT = "AsilPOS gün sonu geldi, çekmece sayılmadı. Rapor sayım gelince kendiliğinden yazılır; AsilPOS'ta Kasa › Geçmiş günler › Kasa föyü'nden sayılır.";
+export const ASILPOS_NO_COUNT_ADMIN_TEXT = bugunOrtakMetin.tr.sayimsizGun.yonetici;
 
 /**
  * Çalışanların kısa e-postası (saf): sayım varsa "Marina · gün sonu alındı" (Z no, fiş sayısı; `amounts` açıksa ciro ve

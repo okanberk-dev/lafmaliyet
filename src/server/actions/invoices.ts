@@ -23,6 +23,8 @@ import { debtLabel, invoiceLabel, payableFloorProblem } from "@/lib/cari/account
 import { round2 } from "@/lib/cari/balance";
 import { linkedInvoiceProblem, linkedInvoiceRefusal } from "@/lib/cari/match";
 import { sniffMime } from "@/lib/documents";
+import { dilli, zMetin } from "@/lib/dil/hata";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { dateTR, tl } from "@/lib/format";
 import { invoiceBranchCols, invoiceBranchError, invoiceBranchLabel, invoiceBranchValue, supplierDefaultValue, tlFaturaSubesi } from "@/lib/invoice-branch";
 import { categoryName, isKnownCategory, type InvoiceCategories } from "@/lib/invoice-categories";
@@ -184,7 +186,7 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const { id, paidAt, cashOutId, clientKey, sameNoOk, branch, ...data } = invoiceSchema.parse(input);
-    if (paidAt && paidAt > addDays(todayTR(), 1)) throw new UserError("Ödeme günü ileri bir tarih olamaz");
+    if (paidAt && paidAt > addDays(todayTR(), 1)) throw new UserError(dilli(kararHata, (m) => m.odemeGunuIleride));
     const db = getDb();
     // Şubelerle sınırlı yönetici (docs/ROLLER.md): fatura ve açılacağı kasa satırı onun şubelerinden; yazılacağı şube de
     // (işletme geneli ve seçilmemiş yalnız bütün Türk lirası şubeleri onunsa)
@@ -506,7 +508,7 @@ export async function setInvoiceCategory(changes: z.input<typeof categoryChanges
         .where(inArray(s.invoices.id, [...wanted.keys()]))
         .orderBy(s.invoices.id)
         .for("update");
-      if (!rows.length) throw new UserError("Faturalar bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      if (!rows.length) throw new UserError(dilli(kararHata, (m) => m.faturalarGitmis));
       const changed = rows.filter((r) => wanted.get(r.id) !== r.category);
       // Kapalı ayda sayılan faturanın kategorisi değişmez (docs/DONEM-KAPANISI.md); toplu değişiklikte biri bile
       // kapalı aydaysa hiçbiri yazılmaz
@@ -617,7 +619,7 @@ export async function setInvoiceBranch(input: z.input<typeof branchChangesSchema
         .where(inArray(s.invoices.id, [...wanted.keys()]))
         .orderBy(s.invoices.id)
         .for("update");
-      if (!rows.length) throw new UserError("Faturalar bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      if (!rows.length) throw new UserError(dilli(kararHata, (m) => m.faturalarGitmis));
       const changed = rows.filter((r) => invoiceBranchValue(r) !== (wanted.get(r.id) ?? null));
       const byValue = new Map<string, number[]>();
       for (const r of changed) {
@@ -901,19 +903,19 @@ export async function setInvoicePayment(ids: number[], change: z.input<typeof pa
     const list = zIds.parse(ids);
     await kapsamKayitlariKapisi(getDb(), s.invoices, list, me);
     const c = paymentChangeSchema.parse(change);
-    if (c.status === "paid" && c.date && c.date > addDays(todayTR(), 1)) throw new UserError("Ödeme günü ileri bir tarih olamaz");
+    if (c.status === "paid" && c.date && c.date > addDays(todayTR(), 1)) throw new UserError(dilli(kararHata, (m) => m.odemeGunuIleride));
     // separately: "Ayrıca ödendi" (hesaptaki cari ödemesi kullanılmaz)
     const { rows, previous, missing, credit, unchanged } = await applyPayment(list, c, list.length > 1 || z.boolean().optional().parse(opts.onlyOpen) ? "open" : "all", {
       by: me.name,
       separately: z.boolean().optional().parse(opts.separately),
     });
-    if (missing === list.length) throw new UserError("Faturalar bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+    if (missing === list.length) throw new UserError(dilli(kararHata, (m) => m.faturalarGitmis));
     // Ödenmiş faturada aynı gün ve şekille Kaydet: yazılacak bir şey yok
     if (!rows.length && unchanged && list.length === 1 && c.status === "paid") return { changed: 0, previous: [] as InvoicePaymentState[], missing, credit: creditSummary(credit) };
     if (!rows.length) {
       // Başka bir oturumda ödenmiş: ekran yenilenir, satır güncel hâliyle görünür
       refresh();
-      throw new UserError("Seçilen faturalar zaten ödenmiş; değişiklik yapılmadı.");
+      throw new UserError(dilli(kararHata, (m) => m.faturalarOdenmis));
     }
     await logPayment(me, c, rows, credit);
     refresh();
@@ -928,7 +930,7 @@ export async function setInvoicePayment(ids: number[], change: z.input<typeof pa
 export async function restoreInvoicePayment(states: z.input<typeof paymentStateSchema>[]) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
-    const list = z.array(paymentStateSchema).min(1, "Geri alınacak değişiklik yok").max(1000).parse(states);
+    const list = z.array(paymentStateSchema).min(1, zMetin(kararHata, (m) => m.geriAlinacakYok)).max(1000).parse(states);
     const db = getDb();
     await kapsamKayitlariKapisi(db, s.invoices, list.map((x) => x.id), me);
     // ✓'nin dağıtımları ve "Ödenmedi" engeli tek işlemde: reddedilirse dağıtımlar silinmez

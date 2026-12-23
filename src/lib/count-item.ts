@@ -8,9 +8,12 @@
  * veritabanı ya da tarayıcı yok.
  */
 
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import { parseNumberTR } from "./calc/expr";
 import type { CountUnit, Unit } from "./calc/types";
-import { money, monthLabel, num } from "./format";
+import type { Dil } from "./dil";
+import { ortakBicim } from "./dil/ortak-bicim";
+import { money, monthLabel } from "./format";
 import { OTHER_INGREDIENT_CATEGORY } from "./ingredient-lists";
 import { listIndex, listName, type NamedList } from "./named-list";
 
@@ -368,9 +371,10 @@ export function isUnpriced(i: { active: boolean; priceSource: string; packagePri
 }
 
 /** Zil: "Fiyatı girilmemiş 2 hammadde" / "Çilek şurubu, Böğürtlen püre · Hammaddeler'den paket fiyatını girin." */
-export function unpricedNotice(count: number, names: string[], max = 3): { title: string; body: string } {
+export function unpricedNotice(count: number, names: string[], max = 3, dil: Dil = "tr"): { title: string; body: string } {
   const shown = names.slice(0, max);
   const rest = count - shown.length;
-  const list = rest > 0 ? `${shown.join(", ")} ve ${num(rest)} hammadde daha` : shown.join(", ");
-  return { title: `Fiyatı girilmemiş ${num(count)} hammadde`, body: `${list} · Hammaddeler'den paket fiyatını girin.` };
+  const m = bugunOrtakMetin(dil);
+  const list = rest > 0 ? m.zam.veDaha(shown.join(", "), rest) : shown.join(", ");
+  return { title: m.fiyatsiz.baslik(ortakBicim(dil).num(count)), body: m.fiyatsiz.govde(list) };
 }

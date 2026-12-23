@@ -6,10 +6,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { aySonu, cutoffOf, halves, revenueOutlook, TILL_RECENT_DAYS, type AySonuNumbers, type BranchOutlook, type DayEstimate } from "../src/lib/calc/ay-sonu";
-import { aySonuBell, aySonuBellId, aySonuBlocks, aySonuBreakdown, aySonuDayList, aySonuHeader, aySonuNotes, aySonuWeekly } from "../src/lib/calc/ay-sonu-text";
+import { aySonuBell, aySonuBellId, aySonuBilgisi, aySonuBlocks, aySonuBreakdown, aySonuDayList, aySonuErken, aySonuHeader, aySonuNotes, aySonuWeekly } from "../src/lib/calc/ay-sonu-text";
 import type { Month } from "../src/lib/calc/types";
 import type { TillRow } from "../src/lib/cash-month";
 import { addDays } from "../src/lib/reminders";
+
+import { turkceKalanlar } from "../src/lib/dil/terimler";
+import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 
 const close = (a: number | null | undefined, b: number, msg: string, eps = 0.01) => {
   assert.ok(typeof a === "number" && Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
@@ -291,6 +294,21 @@ test("5. fatura eksik (Tümü): komisyon gecikmesi, her ay girilen harcama ve el
   const total = bd.groups.flatMap((g) => g.rows).reduce((s, r) => s + r.amount, 0);
   close(total, 86_316.36, "döküm toplamı");
   close(bd.total, 86_316.36, "dökümün toplamı");
+  // Genel bakış'ın rakamı İngilizce de: aynı tutarlar, kaydın adı dışında Türkçe kalmaz (docs/DIL.md)
+  const en = aySonuBreakdown(a, "en");
+  assert.deepEqual(bd, aySonuBreakdown(a, "tr"));
+  assert.deepEqual(en.groups.map((g) => g.rows.map((r) => [r.key, r.amount])), bd.groups.map((g) => g.rows.map((r) => [r.key, r.amount])));
+  assert.equal(en.title, "November month-end estimate");
+  const metin = [en.title, en.description, en.totalLabel ?? "", aySonuBilgisi("en"), ...en.groups.flatMap((g) => [g.label ?? "", ...g.rows.flatMap((r) => [r.key === "expense:7" ? "" : r.label, r.sub ?? ""])])].filter(Boolean);
+  assert.deepEqual(metin.filter((t) => turkceKalanlar(t, TURKCE_ASCII).length), []);
+  assert.equal(metin.find((t) => t.startsWith("Variable costs")), "Variable costs 32.8%");
+});
+
+test("Genel bakış'ın ay sonu rakamı tahmin yokken nedenini kişinin dilinde söyler", () => {
+  const a = { notes: [{ code: "erken", data: { n: 7 } }], scope: { kind: "sube", id: "merkez", name: "Merkez" } } as unknown as Parameters<typeof aySonuErken>[0];
+  assert.equal(aySonuErken(a), "Henüz erken: 7 günlük kasa verisi var");
+  assert.equal(aySonuErken(a, "en"), "Too early: till data for 7 days");
+  assert.equal(aySonuErken({ ...a, notes: [] }), null);
 });
 
 test("6. yeni şube: 7 gözlem, henüz erken; başabaş aşıldı", () => {

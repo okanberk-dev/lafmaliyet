@@ -12,6 +12,7 @@
  */
 
 import { KURUS_ESIGI, kurus } from "../money";
+import { odemeKartiMetin } from "../odeme-karti-metin";
 
 /** Kapanış toleransı: kalan bundan küçükse kapanmış sayılır (para kuruşa yuvarlanır); değeri `money.ts`'ten gelir */
 export const EPS = KURUS_ESIGI;
@@ -104,14 +105,7 @@ export type CariMethod = "kasa" | "elden" | "havale" | "kart" | "cek" | "diger";
 
 export const CARI_METHODS = ["kasa", "elden", "havale", "kart", "cek", "diger"] as const satisfies readonly CariMethod[];
 
-export const METHOD_LABEL: Record<CariMethod, string> = {
-  kasa: "Kasadan",
-  elden: "Elden (kasa dışı)",
-  havale: "Havale / EFT",
-  kart: "Kart",
-  cek: "Çek / senet",
-  diger: "Diğer",
-};
+export const METHOD_LABEL: Record<CariMethod, string> = odemeKartiMetin.tr.yontem;
 
 /** Faturanın ödeme şekli (invoices.paidVia) */
 export type InvoicePaidVia = "havale" | "nakit" | "kart" | "cek" | "diger";

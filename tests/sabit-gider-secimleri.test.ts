@@ -34,6 +34,8 @@ import {
 } from "../src/lib/fixed-expense-choices";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 /** Pencerenin Kaydet'te eyleme gönderdiği yükler (sırayla) */
 const KAYITLAR: unknown[] = [];
 
@@ -558,5 +560,5 @@ test("Genel bakış balonu: grup açıklaması \"grubu seçilmedikçe\" der ve s
   assert.equal(flow.find((l) => l.key === "kira")?.hint, "Sabit Giderler'deki kira satırı. Ortak gider / aidat Diğer'de sayılır.");
   for (const l of flow) assert.doesNotMatch(l.hint, /seçilmedikçe|sabit gider penceresi/, `${l.key}: modelde panelin metni yok`);
   // Genel bakış'ın balonu panelin metnini kullanır
-  assert.match(readFileSync(join(root, "src/app/panel/page.tsx"), "utf8"), /info: `\$\{panelFlowInfo\(l\)\}\$\{listNote\}`/);
+  assert.match(turkceKaynak("src/app/panel/page.tsx"), /info: `\$\{panelFlowInfo\(l\)\}\$\{listNote\}`/);
 });

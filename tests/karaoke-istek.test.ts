@@ -7,8 +7,6 @@
 // Çalıştırma: npx tsx --test tests/karaoke-istek.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -28,7 +26,9 @@ import {
 } from "../src/lib/karaoke/timer-requests";
 import { WITHDRAW_LOG } from "../src/lib/staff-requests";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 /** Türkiye saatiyle an */
 const tr = (local: string) => new Date(`${local}:00+03:00`);
 const START = tr("2026-10-24T21:00");

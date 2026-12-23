@@ -1,8 +1,10 @@
 import type { Role } from "@/lib/constants";
-import { staffSiteText } from "@/lib/staff-errors";
+import type { Dil } from "@/lib/dil";
+import { zMetin } from "@/lib/dil/hata";
 
-import { STAGE_LABEL } from "./feed";
+import { stageLabel } from "./feed";
 import type { OrderFulfillment, OrderStage, SiteOrder } from "./schema";
+import { siparisMetin } from "./siparis-metin";
 
 /**
  * Bar ekranından tek dokunuşla sipariş aşaması: kurallar ve metinler (saf; sunucu eylemi, ekran ve testler paylaşır).
@@ -39,7 +41,11 @@ export function canAdvance(action: StageAction, from: OrderStage, fulfillment?: 
 }
 
 /** Hazır düğmesinin adı teslim biçimine göre: gel-al tezgâhta hazır, masa siparişi masaya, kurye siparişi kuryeye */
-export const READY_LABEL: Record<OrderFulfillment, string> = { pickup: "Hazır", table: "Masaya götürüldü", delivery: "Kuryeye verildi" };
+export const readyLabel = (f: OrderFulfillment, dil: Dil = "tr"): string => {
+  const m = siparisMetin(dil);
+  return f === "table" ? m.masayaGoturuldu : f === "delivery" ? m.kuryeyeVerildi : m.hazir;
+};
+export const READY_LABEL: Record<OrderFulfillment, string> = { pickup: readyLabel("pickup", "tr"), table: readyLabel("table", "tr"), delivery: readyLabel("delivery", "tr") };
 
 export interface StageButton {
   action: StageAction;
@@ -52,31 +58,34 @@ export interface StageButton {
  * Kartın düğmeleri: yeni siparişte "Hazırlanıyor" (ikincil) ve hazır düğmesi (birincil); hazırlanırken yalnız hazır;
  * tezgâhta bekleyen gel-al'da "Teslim edildi". Masa ve kurye siparişi hazır olunca ekrandan kalkar, düğmesi yoktur.
  */
-export function stageButtons(order: Pick<SiteOrder, "stage" | "fulfillment">): StageButton[] {
-  const ready: StageButton = { action: "ready", label: READY_LABEL[order.fulfillment], primary: true };
+export function stageButtons(order: Pick<SiteOrder, "stage" | "fulfillment">, dil: Dil = "tr"): StageButton[] {
+  const m = siparisMetin(dil);
+  const ready: StageButton = { action: "ready", label: readyLabel(order.fulfillment, dil), primary: true };
   switch (order.stage) {
     case "new":
-      return [{ action: "preparing", label: "Hazırlanıyor", primary: false }, ready];
+      return [{ action: "preparing", label: m.hazirlaniyor, primary: false }, ready];
     case "preparing":
       return [ready];
     case "ready":
-      return order.fulfillment === "pickup" ? [{ action: "delivered", label: "Teslim edildi", primary: true }] : [];
+      return order.fulfillment === "pickup" ? [{ action: "delivered", label: m.teslimEdildi, primary: true }] : [];
     default:
       return [];
   }
 }
 
 /** "#10234"; numara bilinmiyorsa "Sipariş" */
-export function orderRef(orderNo: number | null | undefined): string {
-  return orderNo ? `#${orderNo}` : "Sipariş";
+export function orderRef(orderNo: number | null | undefined, dil: Dil = "tr"): string {
+  const m = siparisMetin(dil);
+  return orderNo ? `#${orderNo}` : m.siparis;
 }
 
 /** Başarı bildirimi: "#10234 hazırlanıyor", "#10234 hazır", "#10234 masaya götürüldü", "#10234 kuryeye verildi", "#10234 teslim edildi" */
-export function stageDoneMessage(orderNo: number | null | undefined, action: StageAction, fulfillment?: OrderFulfillment | null): string {
-  const ref = orderRef(orderNo);
-  if (action === "preparing") return `${ref} hazırlanıyor`;
-  if (action === "delivered") return `${ref} teslim edildi`;
-  return `${ref} ${READY_LABEL[fulfillment ?? "pickup"].toLocaleLowerCase("tr-TR")}`;
+export function stageDoneMessage(orderNo: number | null | undefined, action: StageAction, fulfillment?: OrderFulfillment | null, dil: Dil = "tr"): string {
+  const m = siparisMetin(dil);
+  const ref = orderRef(orderNo, dil);
+  if (action === "preparing") return m.hazirlaniyor2(ref);
+  if (action === "delivered") return m.teslimEdildi2(ref);
+  return `${ref} ${readyLabel(fulfillment ?? "pickup", dil).toLocaleLowerCase(dil === "en" ? "en-GB" : "tr-TR")}`;
 }
 
 /** İşlemin neden olmadığı: bağlantı kapalı, ağ, zaman aşımı ya da sitenin HTTP yanıtı (`error`, 400'de `field`) */
@@ -86,31 +95,32 @@ export type StageFailure =
   | { kind: "timeout" }
   | { kind: "http"; status: number; error?: string | null; field?: string | null };
 
-export const STAGE_OFF_ERROR = "laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)";
+export const STAGE_OFF_ERROR = zMetin(siparisMetin, (m) => m.laffogatoNetBaglantisiKurulmamisKaraoke);
 
 /** 409: sipariş arada değişti (`now`: şimdiki aşaması, "gone": ekrandan çıkmış, null: bilinmiyor); liste yeniden çekildikten sonra */
-export function staleMessage(now: OrderStage | "gone" | null): string {
-  if (now === "gone") return "Sipariş bu arada değişti (artık bar ekranında değil); ekran yenilendi.";
-  if (now) return `Sipariş bu arada değişti (şimdi: ${STAGE_LABEL[now]}); ekran yenilendi.`;
-  return "Sipariş bu arada değişti; ekran yenilendi.";
+export function staleMessage(now: OrderStage | "gone" | null, dil: Dil = "tr"): string {
+  const m = siparisMetin(dil);
+  if (now === "gone") return m.siparisBuAradaDegisti;
+  if (now) return m.siparisBuAradaDegistiSimdi(stageLabel(now, dil));
+  return m.siparisBuAradaDegistiEkran;
 }
 
 /** 2xx ama yanıt okunamadı: işlem büyük olasılıkla yapıldı, liste yeniden çekildi */
-export const UNREADABLE_MESSAGE = "Sitenin yanıtı okunamadı; ekran yenilendi, kartın aşamasını kontrol edin.";
+export const UNREADABLE_MESSAGE = zMetin(siparisMetin, (m) => m.siteninYanitiOkunamadiEkran);
 
-const FIELD_LABEL: Record<string, string> = {
-  id: "sipariş kimliği",
-  action: "işlem",
-  from: "aşama",
-  actor: "kullanıcı adı",
-  body: "istek gövdesi",
-};
+const alanAdlari = (m: typeof siparisMetin.tr): Record<string, string> => ({
+  id: m.siparisKimligi,
+  action: m.islem,
+  from: m.asama,
+  actor: m.kullaniciAdi,
+  body: m.istekGovdesi,
+});
 
 /** Ağ hatasından sonra yeniden denemek güvenli: `from` aynı dokunuşun iki kez uygulanmasını önler */
-const RETRY = "tekrar deneyin (sipariş iki kez ilerlemez)";
+const tekrar = (dil: Dil) => siparisMetin(dil).tekrarDeneyinSiparisIki;
 
 /** Personelin sipariş aşamasında gördüğü kurulum hatası: anahtar adı, imza ve sitenin sürümü yalnız yöneticiye (E-64) */
-export const STAGE_STAFF_ERROR = staffSiteText("sipariş ilerletilmedi");
+export const STAGE_STAFF_ERROR = siparisMetin.tr.siteSorunu(siparisMetin.tr.siparisIlerletilmedi);
 
 /**
  * Hata bağlantının kurulumundan mı (anahtar yok ya da tutmuyor, site güncel değil, panel ile site uyumsuz): personel
@@ -130,29 +140,30 @@ export function isStageSetupFailure(failure: StageFailure): boolean {
  * İşlem olmayınca bar ekranında gösterilen metin. Personel (`role` "staff") kurulum hatasında sabit metni görür
  * (STAGE_STAFF_ERROR); yönetici ayrıntıyı.
  */
-export function stageFailureMessage(failure: StageFailure, role: Role = "admin"): string {
+export function stageFailureMessage(failure: StageFailure, role: Role = "admin", dil: Dil = "tr"): string {
+  const m = siparisMetin(dil);
   // yönetici-kapsamı: muaf yalnız metin
-  if (role !== "admin" && isStageSetupFailure(failure)) return STAGE_STAFF_ERROR;
-  if (failure.kind === "off") return STAGE_OFF_ERROR;
-  if (failure.kind === "timeout") return `Site 8 saniyede yanıt vermedi; ${RETRY}.`;
-  if (failure.kind === "network") return `Siteye ulaşılamadı; ${RETRY}.`;
+  if (role !== "admin" && isStageSetupFailure(failure)) return m.siteSorunu(m.siparisIlerletilmedi);
+  if (failure.kind === "off") return m.laffogatoNetBaglantisiKurulmamisKaraoke;
+  if (failure.kind === "timeout") return m.site8SaniyedeYanit(tekrar(dil));
+  if (failure.kind === "network") return m.siteyeUlasilamadi(tekrar(dil));
   switch (failure.status) {
     case 400:
-      return `Site isteği kabul etmedi (${FIELD_LABEL[failure.field ?? ""] ?? failure.field ?? "geçersiz alan"}); panel güncel olmayabilir.`;
+      return m.siteIstegiKabulEtmedi(alanAdlari(m)[failure.field ?? ""] ?? failure.field ?? m.gecersizAlan);
     case 401:
-      return "İmza reddedildi: iki projedeki KARAOKE_SYNC_SECRET aynı mı, sunucu saatleri doğru mu?";
+      return m.imzaReddedildiIkiProjedeki;
     case 404:
       // Uç varsa site JSON ve `error` döner; yoksa (site güncel değil) Next'in 404 sayfası gelir
-      return failure.error ? "Sipariş sitede bulunamadı ya da artık bar ekranında değil" : "Sitede sipariş ilerletme ucu yok (laffogato.net güncel değil)";
+      return failure.error ? m.siparisSitedeBulunamadiYa : m.sitedeSiparisIlerletmeUcu;
     case 409:
-      return staleMessage(null);
+      return staleMessage(null, dil);
     case 413:
-      return "Site isteği çok büyük buldu; sipariş ilerletilmedi.";
+      return m.siteIstegiCokBuyuk;
     case 503:
       return failure.error === "not_configured"
-        ? "Sitede KARAOKE_SYNC_SECRET tanımlı değil; sipariş ilerletilmedi."
-        : `Sitenin veritabanı şu an okunamıyor; ${RETRY}.`;
+        ? m.sitedeKaraokeSyncSecret
+        : m.siteninVeritabaniSuAn(tekrar(dil));
     default:
-      return `Site yanıt vermedi (HTTP ${failure.status}); ${RETRY}.`;
+      return m.siteYanitVermediHttp(failure.status, tekrar(dil));
   }
 }
