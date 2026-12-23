@@ -763,7 +763,7 @@ export async function addToLedgerOpening(
   }
   if (!add.lines.length) return { status: "yok", reason: OPENING_ADD_NOTHING_TEXT };
   // Veritabanının satır denetimiyle aynı kural (migration 0137): tutmayan satır sade iletiyle döner, yazım denenmez
-  const bad = add.lines.map(additionLineIssue).filter((x): x is string => x !== null);
+  const bad = add.lines.map((l) => additionLineIssue(l)).filter((x): x is string => x !== null);
   if (bad.length) return { status: "yok", reason: `Açılışa eklenemedi: ${bad.join("; ")}.` };
   const next = withAddition(frozen, add);
   const added = add.lines.map((l) => ({ ingredientId: l.ingredientId, name: l.name }));

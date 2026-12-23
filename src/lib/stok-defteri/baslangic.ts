@@ -6,10 +6,12 @@
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import { invoiceLayer } from "@/lib/calc/fifo";
 
-import { monthLabel } from "@/lib/format";
 
 import { countUnitAtCount, unitAtCount } from "./birim";
 import type { LedgerLayer, LedgerOpening, OpeningExtra, OpeningLine } from "./turler";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { defterMetin } from "./defter-metin";
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -50,8 +52,10 @@ export interface IncompleteCount {
 }
 
 /** "Kasım sayımı 65 / 109 kalem; kalanlar boş" (başlatma iletisinin ilk yarısı, ekranlar aynı cümleyi kullanır) */
-export function incompleteCountText(c: IncompleteCount): string {
-  return `${monthLabel(c.month)} sayımı ${c.counted} / ${c.total} kalem; kalanlar boş`;
+export function incompleteCountText(c: IncompleteCount, dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
+  return soz.baslangic.sayimiKalemKalanlarBos(monthLabel(c.month), c.counted, c.total);
 }
 
 /**
@@ -108,31 +112,33 @@ export interface StartCheck {
  * Başlatılamamanın sebebi (başlatılabiliyorsa null). Sıra: şube, açık dönem, tam sayım, yalnız son tam sayım, geri
  * alınamaz (yeni başlangıç yalnız daha yeni bir sayımla), satışlar gün gün AsilPOS'tan
  */
-export function startIssue(c: StartCheck): string | null {
-  if (!c.isTill) return "Sürekli stok yalnız kasası olan bir şubede açılır.";
-  if (c.open) return "Bu şubede sürekli stok zaten açık.";
-  const rest = restIssue(c);
+export function startIssue(c: StartCheck, dil: Dil = "tr"): string | null {
+  const soz = defterMetin(dil);
+  if (!c.isTill) return soz.baslangic.surekliStokYalnizKasasi;
+  if (c.open) return soz.baslangic.buSubedeSurekliStok;
+  const rest = restIssue(c, dil);
   if (!rest) return null;
   // Kilidin asıl sebebi çoğu zaman yeni ayın sayımının yarım kalması: kalem sayısını söyle (kullanıcı "tam sayım" ne demek
   // bilmez, ekranın "N / M" sayacını görmüş olur). Yalnız o sayım tamamlansa kilit gerçekten kalkacaksa (başlangıç günü
   // AsilPOS geçiş gününe yetişiyorsa); yanlış ay seçildiyse ya da geçiş günü zaten geçemiyorsa eski ileti
   if (c.incomplete && rest.fixedByNewer(c.incomplete.month)) {
-    return `${incompleteCountText(c.incomplete)}. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak "Kalan kalemleri 0 say" deyin.`;
+    return soz.baslangic.surekliStokTamSayimdan(incompleteCountText(c.incomplete, dil));
   }
   return rest.text;
 }
 
 /** Başlatılamamanın öbür sebepleri (şube ve açık dönem denetlendi); `fixedByNewer`: daha yeni bir tam sayım bunu çözer mi */
-function restIssue(c: StartCheck): { text: string; fixedByNewer: (newerMonth: string) => boolean } | null {
+function restIssue(c: StartCheck, dil: Dil = "tr"): { text: string; fixedByNewer: (newerMonth: string) => boolean } | null {
+  const soz = defterMetin(dil);
   const yes = () => true;
   const no = () => false;
-  if (!c.latestComplete) return { text: "Şubenin tam bir sayımı yok: sayım listesindeki bütün kalemler sayılınca başlatılabilir.", fixedByNewer: yes };
-  if (!MONTH.test(c.month) || c.month !== c.latestComplete) return { text: "Yalnız şubenin en son tam sayımından başlatılır.", fixedByNewer: no };
-  if (c.lastOpening && c.month <= c.lastOpening) return { text: "Başlangıç geri alınamaz: yeniden başlatmak için son başlangıçtan daha yeni bir tam sayım gerekir.", fixedByNewer: yes };
+  if (!c.latestComplete) return { text: soz.baslangic.subeninTamBirSayimi, fixedByNewer: yes };
+  if (!MONTH.test(c.month) || c.month !== c.latestComplete) return { text: soz.baslangic.yalnizSubeninEnSon, fixedByNewer: no };
+  if (c.lastOpening && c.month <= c.lastOpening) return { text: soz.baslangic.baslangicGeriAlinamazYeniden, fixedByNewer: yes };
   const startsOn = startsOnFor(c.month);
   if (!c.switchDay || c.switchDay > startsOn) {
     const day = c.switchDay;
-    return { text: "Bu şubenin satışları başlangıç gününden itibaren AsilPOS'tan gün gün gelmiyor.", fixedByNewer: (m) => day !== null && day <= startsOnFor(m) };
+    return { text: soz.baslangic.buSubeninSatislariBaslangic, fixedByNewer: (m) => day !== null && day <= startsOnFor(m) };
   }
   return null;
 }
@@ -193,7 +199,8 @@ export function openingFromSheet(sheet: StockSheet, startsOn: string = startsOnF
  * Stok sayımı ekranı "Firma geneli" görünümdeyse (iki ya da daha çok şube açıkken) orada başka bir tutar görür: ekran
  * bunu söyler. Tek şube açıkken kip anlamsızdır (iki görünüm aynı), not yok
  */
-export function openingViewNote(mode: "sube" | "firma", activeBranches: number): string | null {
+export function openingViewNote(mode: "sube" | "firma", activeBranches: number, dil: Dil = "tr"): string | null {
+  const soz = defterMetin(dil);
   if (mode !== "firma" || activeBranches < 2) return null;
-  return "Stok sayımı ekranınız Firma geneli görünümde; defter Yalnız şube görünümüyle açılır, bu yüzden oradaki tutardan farklı olabilir.";
+  return soz.baslangic.stokSayimiEkraninizFirma;
 }

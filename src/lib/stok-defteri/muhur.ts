@@ -33,7 +33,7 @@
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import { closingLayers, layersValue, type StockLayer } from "@/lib/calc/fifo";
 import type { Unit } from "@/lib/calc/types";
-import { dateTimeTR, dateTR, locativeTR, monthLabel, num, tl } from "@/lib/format";
+import { dateTR, locativeTR, monthLabel } from "@/lib/format";
 import { monthEnd } from "@/lib/reminders";
 
 import { openingFromSheet, startsOnFor } from "./baslangic";
@@ -42,6 +42,11 @@ import { onHand, type OnHandLine } from "./eldeki";
 import { openingMoves } from "./fifo";
 import { withEntryCosts } from "./mal-girisi";
 import type { LedgerMove, LedgerMoveInput, LedgerMoveKind, LedgerOpening, OpeningExtra, OpeningLine } from "./turler";
+import type { Dil } from "@/lib/dil";
+import { birimAdi } from "@/lib/dil/birim";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { bicim } from "@/lib/dil/bicim";
+import { defterMetin } from "./defter-metin";
 
 const EPS = 1e-9;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -82,10 +87,11 @@ export function closingCountOf(a: { openingMonth: string; months: Iterable<strin
 }
 
 /** Mühürlenemezse sebebi (sunucu ve ekran aynı cümleyi kullanır) */
-export function sealIssue(c: { open: boolean; closing: string | null; finality: CountFinalReason | null; finalDay?: string | null }): string | null {
-  if (!c.open) return "Bu şubede açık sürekli stok yok.";
-  if (!c.closing) return "Dönemi kapatacak tam bir ay sonu sayımı yok: açılıştan sonraki ayın sayımı, ay bitince ve bütün kalemler sayılınca mühürlenir.";
-  if (!c.finality) return `Sayım henüz kesinleşmedi${c.finalDay ? ` (${c.finalDay} 05:00'te kesinleşir)` : ""}; yönetici isterse Dönemi mühürle diyebilir.`;
+export function sealIssue(c: { open: boolean; closing: string | null; finality: CountFinalReason | null; finalDay?: string | null }, dil: Dil = "tr"): string | null {
+  const soz = defterMetin(dil);
+  if (!c.open) return soz.muhur.buSubedeAcikSurekli;
+  if (!c.closing) return soz.muhur.donemiKapatacakTamBir;
+  if (!c.finality) return soz.muhur.sayimHenuzKesinlesmediYonetici(c.finalDay ? soz.muhur.s0500Kesinlesir(c.finalDay) : "");
   return null;
 }
 
@@ -116,8 +122,10 @@ export interface SealBlocker {
   more: number;
 }
 
-export function sealBlockedText(a: SealBlocker): string {
-  return `Bu dönemde ${a.from} şubesinden gelen transfer var (${dateTR(a.date)}${a.more > 0 ? ` ve ${a.more} transfer daha` : ""}) ve gönderen şubenin o günü artık güncel döneminde değil (sürekli stok durdurulup yeniden başlatıldı ya da çıkış o günün mühürlü kaydında yok): transferin maliyeti okunamıyor. Bu kendiliğinden düzelmez: dönem, o transfer iptal edilince mühürlenir (Stok sayımı › Mal girişi › Son kayıtlar, yönetici).`;
+export function sealBlockedText(a: SealBlocker, dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
+  const { tarih: dateTR } = ortakBicim(dil);
+  return soz.muhur.buDonemdeSubesindenGelen(a.from, dateTR(a.date), a.more > 0 ? soz.muhur.veTransferDaha(a.more) : "");
 }
 
 /**
@@ -230,9 +238,9 @@ export interface LedgerSealState {
 }
 
 /** Düğme basılamıyorsa nedeni (sade Türkçe; sunucunun iletisiyle aynı cümle, `sealIssue` ve engel); basılabiliyorsa null */
-export function sealButtonIssue(s: LedgerSealState | null): string | null {
-  if (!s) return sealIssue({ open: false, closing: null, finality: null });
-  if (!s.closingMonth) return sealIssue({ open: true, closing: null, finality: null });
+export function sealButtonIssue(s: LedgerSealState | null, dil: Dil = "tr"): string | null {
+  if (!s) return sealIssue({ open: false, closing: null, finality: null }, dil);
+  if (!s.closingMonth) return sealIssue({ open: true, closing: null, finality: null }, dil);
   return s.blocked;
 }
 
@@ -240,28 +248,31 @@ export function sealButtonIssue(s: LedgerSealState | null): string | null {
  * Kartın açıklaması: düğme neden basılamıyor (engel varsa engel ve ne yapılacağı; kendiliğinden mühür vaadi YOK), ya da sayım
  * ne zaman kesinleşir ve günlük iş ne zaman kendiliğinden mühürler. Rakam yok
  */
-export function sealStateText(s: LedgerSealState | null): string {
-  if (!s?.closingMonth) return sealButtonIssue(s) ?? "";
+export function sealStateText(s: LedgerSealState | null, dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
+  const { monthLabel, tarih: dateTR } = ortakBicim(dil);
+  if (!s?.closingMonth) return sealButtonIssue(s, dil) ?? "";
   const month = monthLabel(s.closingMonth);
-  if (s.blocked) return `Dönem ${month} sayımıyla mühürlenemiyor, günlük iş de mühürlemez. ${s.blocked}`;
+  if (s.blocked) return soz.muhur.donemSayimiylaMuhurlenemiyorGunluk(month, s.blocked);
   return s.finality
-    ? `${month} sayımı kesinleşti; dönem sabahki günlük işte (08:00–09:00) kendiliğinden mühürlenir. Hemen kapatmak için Dönemi mühürle'ye basın.`
-    : `${month} sayımı ${dateTR(countFinalDay(s.closingMonth))} 05:00'te kesinleşir; o sabah günlük iş dönemi kendiliğinden mühürler. Beklemeden kapatmak için Dönemi mühürle'ye basın.`;
+    ? soz.muhur.sayimiKesinlestiDonemSabahki(month)
+    : soz.muhur.sayimi0500Kesinlesir(month, dateTR(countFinalDay(s.closingMonth)));
 }
 
 /**
  * Bekleyen kayıtların satırı (onay penceresi): dönemde bekleyen giriş, bekleyen satış ya da gün sonu gelmeyen gün varsa
  * sayılarıyla; yoksa null (satır görünmez)
  */
-export function sealPendingLine(p: LedgerSealPending): string | null {
+export function sealPendingLine(p: LedgerSealPending, dil: Dil = "tr"): string | null {
+  const soz = defterMetin(dil);
   const parts = [
-    ...(p.entries > 0 ? [`${p.entries} bekleyen giriş`] : []),
-    ...(p.sales > 0 ? [`${p.sales} bekleyen satış`] : []),
-    ...(p.missingDays > 0 ? [`gün sonu gelmeyen ${p.missingDays} gün`] : []),
+    ...(p.entries > 0 ? [soz.muhur.bekleyenGiris(p.entries)] : []),
+    ...(p.sales > 0 ? [soz.muhur.bekleyenSatis(p.sales)] : []),
+    ...(p.missingDays > 0 ? [soz.muhur.gunSonuGelmeyenGun(p.missingDays)] : []),
   ];
   if (!parts.length) return null;
-  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} ve ${parts.at(-1)}`;
-  return `Dönemde ${list} var: mühürlenince bunlar dönemin sayım farkına girer; sonradan gelse ya da düzeltilse de bu döneme yazılmaz.`;
+  const list = parts.length === 1 ? parts[0] : soz.muhur.ve(parts.slice(0, -1).join(", "), parts.at(-1));
+  return soz.muhur.donemdeVarMuhurleninceBunlar(list);
 }
 
 /**
@@ -270,26 +281,28 @@ export function sealPendingLine(p: LedgerSealPending): string | null {
  * değiştiremez (ön koşul 3); ekrandan geri alınamaz. Kendiliğinden mühür yalnız engel yoksa anılır. Rakam yalnız tarih ve
  * bekleyen kayıtların sayısı. Kapatan sayım yoksa çağrılmaz (düğme basılamaz)
  */
-export function sealConfirmText(a: { branch: string; state: LedgerSealState & { closingMonth: string } }): { title: string; lines: string[] } {
+export function sealConfirmText(a: { branch: string; state: LedgerSealState & { closingMonth: string } }, dil: Dil = "tr"): { title: string; lines: string[] } {
+  const soz = defterMetin(dil);
+  const { monthLabel, tarih: dateTR } = ortakBicim(dil);
   const { branch, state } = a;
   const endsOn = sealEndsOn(state.closingMonth);
   const month = monthLabel(state.closingMonth);
   const span = `${dateTR(state.startsOn)} – ${dateTR(endsOn)}`;
-  const pending = sealPendingLine(state.pending);
+  const pending = sealPendingLine(state.pending, dil);
   const auto = state.blocked
     ? null
     : state.finality
-      ? "Sayım kesinleşti: basmazsanız dönem sabahki günlük işte kendiliğinden mühürlenir."
-      : `Sayım normalde ${dateTR(countFinalDay(state.closingMonth))} 05:00'te kesinleşir ve dönem o sabah kendiliğinden mühürlenir; şimdi mühürlerseniz beklemeden kesinleşir.`;
+      ? soz.muhur.sayimKesinlestiBasmazsanizDonem
+      : soz.muhur.sayimNormalde0500(dateTR(countFinalDay(state.closingMonth)));
   return {
-    title: `${branch}: stok dönemi ${dateTR(endsOn)} tarihine kadar mühürlensin mi?`,
+    title: soz.muhur.stokDonemiTarihineKadar(branch, dateTR(endsOn)),
     lines: [
-      `${branch} şubesinin stok dönemi (${span}) ${month} sayımıyla kapanır: dönemin hareketleri ve sayım farkı saklanır, yeni dönem ${dateTR(startsOnFor(state.closingMonth))} tarihinden ${month} sayımıyla açılır.`,
+      soz.muhur.subesininStokDonemiSayimiyla(branch, span, month, dateTR(startsOnFor(state.closingMonth)), month),
       ...(pending ? [pending] : []),
-      `Mühürden sonra ${span} günlerine panelden ve kasadan stok hareketi (mal girişi, düzeltme, transfer) yazılamaz; o günlerin kayıtları iptal edilemez.`,
-      `Personel ${month} sayımını artık değiştiremez.`,
+      soz.muhur.muhurdenSonraGunlerinePanelden(span),
+      soz.muhur.personelSayiminiArtikDegistiremez(month),
       ...(auto ? [auto] : []),
-      "Mühür ekrandan geri alınamaz. Stok sayımı, Gelir-gider ve kapalı aylar değişmez.",
+      soz.muhur.muhurEkrandanGeriAlinamaz,
     ],
   };
 }
@@ -320,11 +333,14 @@ export function ledgerWorkByDate(a: { openingMonth: string; openingFrozen: boole
  */
 export function lastSealedNote(
   periods: readonly { status: string; openingCountMonth: string; closingCountMonth: string | null; startsOn: string; sealedAt: Date | string | null; sealedBy: string | null }[],
+  dil: Dil = "tr",
 ): string | null {
+  const soz = defterMetin(dil);
+  const { monthLabel, tarih: dateTR, tarihSaat: dateTimeTR } = ortakBicim(dil);
   const p = periods.filter((x) => x.status === "muhurlu" && x.closingCountMonth).sort((a, b) => (a.startsOn < b.startsOn ? 1 : a.startsOn > b.startsOn ? -1 : 0))[0];
   if (!p?.closingCountMonth) return null;
-  const how = p.sealedBy === LEDGER_AUTO_SEALER ? "kendiliğinden (günlük iş)" : `elle${p.sealedBy ? ` (${p.sealedBy})` : ""}`;
-  return `${monthLabel(p.openingCountMonth)} sayımından ${monthLabel(p.closingCountMonth)} sayımına (${dateTR(p.startsOn)} – ${dateTR(sealEndsOn(p.closingCountMonth))}) · ${p.sealedAt ? `${dateTimeTR(p.sealedAt)} · ` : ""}${how}`;
+  const how = p.sealedBy === LEDGER_AUTO_SEALER ? soz.muhur.kendiligindenGunlukIs : soz.muhur.elle(p.sealedBy ? ` (${p.sealedBy})` : "");
+  return soz.muhur.sayimindanSayimina(monthLabel(p.openingCountMonth), monthLabel(p.closingCountMonth), dateTR(p.startsOn), dateTR(sealEndsOn(p.closingCountMonth)), p.sealedAt ? `${dateTimeTR(p.sealedAt)} · ` : "", how);
 }
 
 // ---------------------------------------------------------------- Mühürlü dönemin kapısı (ST1-6 dilim 2a, plan §18)
@@ -350,7 +366,11 @@ export function sealedPeriodOn(periods: readonly { status: string; startsOn: str
 }
 
 /** Şubenin mühürlü döneminin yeri: "Tuzla şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026)" */
-const sealedWhere = (branch: string, span: SealedSpan) => `${branch} şubesinin mühürlenmiş stok döneminde (${dateTR(span.startsOn)} – ${dateTR(span.endsOn)})`;
+const sealedWhere = (branch: string, span: SealedSpan, dil: Dil = "tr") => {
+  const soz = defterMetin(dil);
+  const { tarih: dateTR } = ortakBicim(dil);
+  return soz.muhur.subesininMuhurlenmisStokDoneminde(branch, dateTR(span.startsOn), dateTR(span.endsOn));
+};
 
 /**
  * Mühürlü döneme mal girişi ya da düzeltme yazımının ya da bir kaydın iptalinin reddi: tarih, şube, dönemin aralığı ve ne
@@ -360,11 +380,13 @@ const sealedWhere = (branch: string, span: SealedSpan) => `${branch} şubesinin 
  * kayıt da o dönemin sayım farkına zaten yansıdı, yeni döneme düzeltme girilmez (bağımsız incelemeler, 5 Aralık 2026). Giriş
  * ve düzeltme (iki yön) tek metin; transfer `sealedTransferIssue`. Miktar, tutar ve sayı yok (personel görebilir, K9)
  */
-export function sealedWriteIssue(a: { date: string; branch: string; span: SealedSpan; action: "yazim" | "iptal" }): string {
-  const where = sealedWhere(a.branch, a.span);
+export function sealedWriteIssue(a: { date: string; branch: string; span: SealedSpan; action: "yazim" | "iptal" }, dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
+  const { tarih: dateTR } = ortakBicim(dil);
+  const where = sealedWhere(a.branch, a.span, dil);
   return a.action === "yazim"
-    ? `${dateTR(a.date)} günü ${where}: o döneme kayıt yazılmaz. O dönemin sayımı o günkü hareketi zaten içerir (gelen mal sayıldı, çıkan mal sayımda yoktu); yeniden girmeyin. Hareket sayımdan sonra olduysa bugünün tarihiyle girin.`
-    : `Bu kayıt (${dateTR(a.date)}) ${where}: iptal edilmez. O dönemin sayım farkı bunu zaten içeriyor; yeni döneme düzeltme girmeyin.`;
+    ? soz.muhur.gunuODonemeKayit(dateTR(a.date), where)
+    : soz.muhur.buKayitIptalEdilmez(dateTR(a.date), where);
 }
 
 /** Transferin bir tarafı: şubenin adı ve tarih o şubenin mühürlü dönemindeyse dönemin günleri (değilse null) */
@@ -380,15 +402,17 @@ export interface TransferSide {
  * dönemi o güne açık değilse o yazım kendi iletisiyle reddedilir). Yalnız metin seçer; ret kararı `sealedWriteCheck`'te.
  * Miktar, tutar ve sayı yok (K9)
  */
-export function sealedTransferIssue(a: { date: string; from: TransferSide; to: TransferSide }): string {
+export function sealedTransferIssue(a: { date: string; from: TransferSide; to: TransferSide }, dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
+  const { tarih: dateTR } = ortakBicim(dil);
   const day = dateTR(a.date);
   const { from, to } = a;
   if (from.span && to.span)
-    return `${day} günü iki şubenin de stok dönemi mühürlenmiş: ${from.branch} (${dateTR(from.span.startsOn)} – ${dateTR(from.span.endsOn)}) ve ${to.branch} (${dateTR(to.span.startsOn)} – ${dateTR(to.span.endsOn)}). Bu transfer yazılmaz; iki şubenin sayımı da bu hareketi zaten içerir, hiçbir şubeye kayıt girmeyin.`;
+    return soz.muhur.gunuIkiSubeninDe(day, from.branch, dateTR(from.span.startsOn), dateTR(from.span.endsOn), to.branch, dateTR(to.span.startsOn), dateTR(to.span.endsOn));
   if (from.span)
-    return `${day} günü ${sealedWhere(from.branch, from.span)}: bu transfer yazılmaz. ${from.branch} şubesinin sayımı bu hareketi zaten içerir; o şubeye kayıt girmeyin. Malı ${to.branch} şubesine aynı günün tarihiyle mal girişi olarak girin.`;
+    return soz.muhur.gunuBuTransferYazilmaz(day, sealedWhere(from.branch, from.span, dil), from.branch, to.branch);
   if (to.span)
-    return `${day} günü ${sealedWhere(to.branch, to.span)}: bu transfer yazılmaz. ${to.branch} şubesinin sayımı bu hareketi zaten içerir; o şubeye kayıt girmeyin. Çıkan malı ${from.branch} şubesinde aynı günün tarihiyle eksi düzeltme olarak girin.`;
+    return soz.muhur.gunuBuTransferYazilmaz2(day, sealedWhere(to.branch, to.span, dil), to.branch, from.branch);
   throw new Error("sealedTransferIssue: iki taraf da mühürlü değil");
 }
 
@@ -396,7 +420,8 @@ export function sealedTransferIssue(a: { date: string; from: TransferSide; to: T
  * Yönetici ayı mühürlediyse personelin o aya sayım düzeltme penceresi kapanır (§10.1, kesinleşme "elle"). Miktar, tutar ve
  * sayı yok (K9)
  */
-export const STAFF_SEALED_COUNT_MESSAGE = "Bu ayın sayımı yönetici tarafından mühürlendi; personel artık değiştiremez. Düzeltme gerekiyorsa yöneticiye haber verin.";
+export const staffSealedCountMessage = (dil: Dil = "tr") => defterMetin(dil).muhur.buAyinSayimiYonetici;
+export const STAFF_SEALED_COUNT_MESSAGE = staffSealedCountMessage();
 
 // ---------------------------------------------------------------- Mühürden sonra sayım (ST1-6 dilim 6-3a, docs/STOK-DEFTERI.md §10d)
 
@@ -405,18 +430,24 @@ export const STAFF_SEALED_COUNT_MESSAGE = "Bu ayın sayımı yönetici tarafınd
  * iptal, başlatma ve durdurma, "Kalanları 0 say" ve karşı şubenin mührü de tutar. Süre dolarsa hiçbir şey yazılmaz, kişi
  * yeniden kaydeder
  */
-export const COUNT_LEDGER_BUSY_TEXT = "Stok defteri şu an başka bir kayıt yazıyor; birkaç saniye sonra yeniden kaydedin.";
+export const countLedgerBusyText = (dil: Dil = "tr") => defterMetin(dil).muhur.stokDefteriSuAn;
+export const COUNT_LEDGER_BUSY_TEXT = countLedgerBusyText();
 
 /**
  * Veritabanı mührü geri çevirdi (tetik, kısıt) ya da yazım düştü: işlem geri alındı. Sabah işinin zil ve e-posta satırı ve
  * düğmenin iletisi; tam hata yalnız sunucu günlüğünde (sorgu iletisi SQL'i ve özet JSON'unu taşır)
  */
-export const SEAL_WRITE_FAILED_TEXT = "Stok mührü yazılamadı; ayrıntı sunucu kaydında.";
+export const sealWriteFailedText = (dil: Dil = "tr") => defterMetin(dil).muhur.stokMuhruYazilamadiAyrinti;
+export const SEAL_WRITE_FAILED_TEXT = sealWriteFailedText();
 /** Açılış dondurma veritabanında düştü (sabah işinin satırı; tam hata sunucu günlüğünde) */
-export const OPENING_WRITE_FAILED_TEXT = "Stok açılışı yazılamadı; ayrıntı sunucu kaydında.";
+export const openingWriteFailedText = (dil: Dil = "tr") => defterMetin(dil).muhur.stokAcilisiYazilamadiAyrinti;
+export const OPENING_WRITE_FAILED_TEXT = openingWriteFailedText();
 
 /** Şube adları: "Marina", "Tuzla ve Marina" */
-const branchList = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} ve ${names[names.length - 1]}`);
+const branchList = (names: readonly string[], dil: Dil = "tr") => {
+  const soz = defterMetin(dil);
+  return (names.length < 2 ? (names[0] ?? "") : soz.muhur.ve(names.slice(0, -1).join(", "), names[names.length - 1]));
+};
 
 /**
  * Personel, herhangi bir şubede mühürlü dönemi kapatan aya "Listeye ekle" yapamaz (açık soru 1, karar b): sayım listesi
@@ -424,28 +455,34 @@ const branchList = (names: readonly string[]) => (names.length < 2 ? (names[0] ?
  * STAFF_SEALED_COUNT_MESSAGE söylenir; bu metin yalnız başka şube mühürlüyken (Listede olmayanlar kendi şubesinde açık).
  * Miktar, tutar ve sayı yok (K9)
  */
-export function staffSealedListIssue(month: string, branches: readonly string[]): string {
-  return `${monthLabel(month)} sayımı ${locativeTR(branchList(branches))} mühürlendi; liste şubelerde ortak olduğu için bu aya kalem eklenmez. Malı Listede olmayanlar'a yazın; kalem içinde bulunduğumuz aydan eklenebilir.`;
+export function staffSealedListIssue(month: string, branches: readonly string[], dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
+  return soz.muhur.sayimiMuhurlendiListeSubelerde(monthLabel(month), dil === "tr" ? locativeTR(branchList(branches)) : branchList(branches, dil));
 }
 
 /**
  * Yönetici mühürlü aya kalem ekledi (izinli): eklemenin yanıtında görünen uyarı. Liste ortak: kalem mühürlü şubenin o ayki
  * listesine de girer, sayılana dek o şubenin sayımı eksik görünür
  */
-export function adminSealedListNote(month: string, branches: readonly string[]): string {
+export function adminSealedListNote(month: string, branches: readonly string[], dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
   const many = branches.length > 1;
-  const where = many ? "bu şubelerin" : "o şubenin";
-  return `${monthLabel(month)} sayımı ${branchList(branches)} ${many ? "şubelerinde" : "şubesinde"} mühürlü. Eklenen kalem ${where} mühürlü stok dönemine kendiliğinden geçmez; kalem sayılana dek ${where} ${monthLabel(month)} sayımı eksik görünür.`;
+  const where = many ? soz.muhur.buSubelerin : soz.muhur.oSubenin;
+  return soz.muhur.sayimiMuhurluEklenenKalem(monthLabel(month), branchList(branches, dil), many ? soz.muhur.subelerinde : soz.muhur.subesinde, where, where, monthLabel(month));
 }
 
 /**
  * Stok sayımı'nda yöneticiye: gösterilen ay şubenin mühürlü bir stok dönemini kapatıyor. Sayım yönetici için açık kalır;
  * düzeltme mühürlü döneme (sayım farkı, sonraki dönemin açılışı) kendiliğinden geçmez, "Yeniden mühürle" geçirir (dilim 6-3b)
  */
-export function sealedCountNotice(branch: string, span: SealedSpan): { title: string; text: string } {
+export function sealedCountNotice(branch: string, span: SealedSpan, dil: Dil = "tr"): { title: string; text: string } {
+  const soz = defterMetin(dil);
+  const { tarih: dateTR } = ortakBicim(dil);
   return {
-    title: "Bu ayın sayımı mühürlü bir stok dönemini kapatıyor",
-    text: `Bu ayın sayımı ${branch} şubesinin mühürlenmiş stok dönemini (${dateTR(span.startsOn)} – ${dateTR(span.endsOn)}) kapatıyor. Burada yaptığınız düzeltme stok defterine kendiliğinden geçmez: deftere geçirmek için Eldeki stok › Dönem mührü kartında Yeniden mühürle'ye basın (yalnız şubenin son mühürlü dönemi).`,
+    title: soz.muhur.buAyinSayimiMuhurlu,
+    text: soz.muhur.buAyinSayimiSubesinin(branch, dateTR(span.startsOn), dateTR(span.endsOn)),
   };
 }
 
@@ -1183,29 +1220,33 @@ export function resealLedger(a: {
 }
 
 /** Fotoğrafı olmayan (bu özellikten önce yazılmış) mühür yeniden mühürlenmez */
-export const RESEAL_NO_INPUTS_TEXT =
-  "Bu dönem girdi fotoğrafı saklanmadan (eski sürümle) mühürlendi; yeniden mühürlenemez. Sayımdaki düzeltme bu döneme geçmez.";
+export const resealNoInputsText = (dil: Dil = "tr") => defterMetin(dil).muhur.buDonemGirdiFotografi;
+export const RESEAL_NO_INPUTS_TEXT = resealNoInputsText();
 
 /** Yeniden mühürden sonra mühürlenmiş dönem var (zincirleme yok) ya da sonraki dönem açık değil */
-export const RESEAL_NOT_LAST_TEXT =
-  "Yalnız şubenin son mühürlü dönemi, sonraki dönem açıkken yeniden mühürlenir (sonraki dönem mühürlendi ya da sürekli stok durduruldu).";
+export const resealNotLastText = (dil: Dil = "tr") => defterMetin(dil).muhur.yalnizSubeninSonMuhurlu;
+export const RESEAL_NOT_LAST_TEXT = resealNotLastText();
 
 /** Yeniden mühür veritabanında düştü (tetik, kısıt): işlem geri alındı, tam hata sunucu günlüğünde */
-export const RESEAL_WRITE_FAILED_TEXT = "Yeniden mühür yazılamadı; ayrıntı sunucu kaydında.";
+export const resealWriteFailedText = (dil: Dil = "tr") => defterMetin(dil).muhur.yenidenMuhurYazilamadiAyrinti;
+export const RESEAL_WRITE_FAILED_TEXT = resealWriteFailedText();
 
 /** Mührün hesabı için veri okunamadı (yazıma geçilmedi; sabah işinin satırı, tam hata sunucu günlüğünde) */
-export const SEAL_READ_FAILED_TEXT = "Stok mührü için veri okunamadı; hiçbir şey yazılmadı, ayrıntı sunucu kaydında.";
+export const sealReadFailedText = (dil: Dil = "tr") => defterMetin(dil).muhur.stokMuhruIcinVeri;
+export const SEAL_READ_FAILED_TEXT = sealReadFailedText();
 
 /**
  * Yeniden mühürlenemezse nedeni (sunucu ve ekran aynı cümleyi kullanır; sıra: fotoğraf, son dönem, ay kapanışı, sayımın tamlığı);
  * yeniden mühürlenebiliyorsa null
  */
-export function resealIssue(c: { hasInputs: boolean; nextOpen: boolean; closingMonth: string; monthClosed: boolean; count: { counted: number; total: number } }): string | null {
-  if (!c.hasInputs) return RESEAL_NO_INPUTS_TEXT;
-  if (!c.nextOpen) return RESEAL_NOT_LAST_TEXT;
-  if (c.monthClosed) return `${monthLabel(c.closingMonth)} Dönem kapanışı'nda kapalı: kapalı ayın sayımı kesindir, dönem yeniden mühürlenmez (ay yeniden açılırsa yeniden mühürlenebilir).`;
+export function resealIssue(c: { hasInputs: boolean; nextOpen: boolean; closingMonth: string; monthClosed: boolean; count: { counted: number; total: number } }, dil: Dil = "tr"): string | null {
+  const soz = defterMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
+  if (!c.hasInputs) return resealNoInputsText(dil);
+  if (!c.nextOpen) return resealNotLastText(dil);
+  if (c.monthClosed) return soz.muhur.donemKapanisiKapaliKapali(monthLabel(c.closingMonth));
   if (c.count.total === 0 || c.count.counted < c.count.total) {
-    return `${monthLabel(c.closingMonth)} sayımı eksik (${c.count.counted} / ${c.count.total} kalem): yeniden mühür için listedeki her kalem sayılmalı.`;
+    return soz.muhur.sayimiEksikKalemYeniden(monthLabel(c.closingMonth), c.count.counted, c.count.total);
   }
   return null;
 }
@@ -1234,79 +1275,96 @@ export interface LedgerResealState {
 }
 
 /** Sayım biriminde miktar ("14,5 KG"; sayılmadıysa "sayılmadı") */
-const countText = (base: number | null, c: Pick<ResealChange, "countUnit" | "factor">) =>
-  base === null ? "sayılmadı" : `${num(base / (c.factor || 1), 3)}${c.countUnit ? ` ${c.countUnit}` : ""}`;
+const countText = (base: number | null, c: Pick<ResealChange, "countUnit" | "factor">, dil: Dil = "tr") =>
+  {
+  const soz = defterMetin(dil);
+  const { num } = ortakBicim(dil);
+  return base === null ? soz.muhur.sayilmadi : `${num(base / (c.factor || 1), 3)}${c.countUnit ? ` ${birimAdi(c.countUnit, dil)}` : ""}`;
+};
 
 /** Değişen kalemlerin listesi (en çok `max` kalem, kalanı sayıyla): "Espresso çekirdeği 12 → 14,5 KG; Karton bardak 0 → 24 ADET" */
-export function resealChangeList(changes: readonly ResealChange[], max = 6): string {
-  const shown = changes.slice(0, max).map((c) => `${c.name} ${countText(c.before, c)} → ${countText(c.after, c)}`);
+export function resealChangeList(changes: readonly ResealChange[], max = 6, dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
+  const shown = changes.slice(0, max).map((c) => `${c.name} ${countText(c.before, c, dil)} → ${countText(c.after, c, dil)}`);
   const rest = changes.length - shown.length;
-  return `${shown.join("; ")}${rest > 0 ? ` ve ${rest} kalem daha` : ""}`;
+  return `${shown.join("; ")}${rest > 0 ? soz.muhur.veKalemDaha(rest) : ""}`;
 }
 
-const changeCount = (s: Pick<LedgerResealState, "changes" | "extrasChanged">) =>
-  [s.changes.length ? `${s.changes.length} kalemde` : null, s.extrasChanged ? "Listede olmayanlar'da" : null].filter(Boolean).join(" ve ");
+const changeCount = (s: Pick<LedgerResealState, "changes" | "extrasChanged">, dil: Dil = "tr") =>
+  {
+  const soz = defterMetin(dil);
+  return [s.changes.length ? soz.muhur.kalemde(s.changes.length) : null, s.extrasChanged ? soz.muhur.listedeOlmayanlar : null].filter(Boolean).join(soz.muhur.veBaglac);
+};
 
 /**
  * Yeniden mührün sonucu (bildirim ve işlem geçmişi): kaç kalemin sayım düzeltmesi ve kaç sayım farkı satırı geçti. Yalnız
  * Listede olmayanlar (ya da izlenmeyen kalem) değiştiyse satır yazılmadığını söyler
  */
-export function resealDoneText(a: { items: number; extras: boolean; moves: number }): string {
-  const what = [a.items ? `${a.items} kalemin` : null, a.extras ? "Listede olmayanlar'ın" : null].filter(Boolean).join(" ve ");
-  const rows = a.moves ? `${a.moves} sayım farkı satırı eklendi` : "sayım farkı satırı yazılmadı, yalnız dönemin özeti ve sonraki açılış düzeldi";
-  return `${what} sayım düzeltmesi deftere geçti (${rows}).`;
+export function resealDoneText(a: { items: number; extras: boolean; moves: number }, dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
+  const what = [a.items ? soz.muhur.kalemin(a.items) : null, a.extras ? soz.muhur.listedeOlmayanlar2 : null].filter(Boolean).join(soz.muhur.veBaglac);
+  const rows = a.moves ? soz.muhur.sayimFarkiSatiriEklendi(a.moves) : soz.muhur.sayimFarkiSatiriYazilmadi;
+  return soz.muhur.sayimDuzeltmesiDeftereGecti(what, rows);
 }
 
 /** Kartın uyarısı: sayım mühürden sonra değişti, ne değişmedi ve ne yapılacağı (ya da neden yapılamadığı) */
-export function resealStateText(s: LedgerResealState): string {
+export function resealStateText(s: LedgerResealState, dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
+  const { monthLabel, tarih: dateTR } = ortakBicim(dil);
   const month = monthLabel(s.closingMonth);
-  const list = s.changes.length ? ` (${resealChangeList(s.changes, 4)})` : "";
-  const head = `${month} sayımı mühürden sonra ${changeCount(s)} değişti${list}. Mühürlü dönemin sayım farkı ve ${dateTR(s.nextStartsOn)} açılışı eski sayımla duruyor.`;
-  return s.issue ? `${head} ${s.issue}` : `${head} Düzeltmeyi deftere geçirmek için Yeniden mühürle'ye basın.`;
+  const list = s.changes.length ? ` (${resealChangeList(s.changes, 4, dil)})` : "";
+  const head = soz.muhur.sayimiMuhurdenSonraDegisti(month, changeCount(s, dil), list, dateTR(s.nextStartsOn));
+  return s.issue ? `${head} ${s.issue}` : soz.muhur.duzeltmeyiDeftereGecirmekIcin(head);
 }
 
 /**
  * Onay penceresinin satır cümlesi: sayım farkı satırı yalnız dönem başında izlenen ve sayımı değişen kaleme yazılır; izlenmeyen
  * kalem ve Listede olmayanlar (su dahil) yalnız özeti ve sonraki açılışı düzeltir
  */
-function rowsLine(branch: string, span: string, s: LedgerResealState): string {
+function rowsLine(branch: string, span: string, s: LedgerResealState, dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
   const tracked = s.changes.filter((c) => c.tracked).length;
   const untracked = s.changes.length - tracked;
-  const fixed = `${branch} şubesinin mühürlü döneminin (${span}) hareketleri ve eski sayım farkı satırları değişmez`;
+  const fixed = soz.muhur.subesininMuhurluDoneminin(branch, span);
   const rows = tracked
-    ? `${fixed}; ${untracked || s.extrasChanged ? "dönem başında izlenen ve sayımı değişen her kalem" : "değişen her kalem"} için ek bir sayım farkı satırı yazılır.`
-    : `${fixed}, yeni sayım farkı satırı yazılmaz.`;
-  const rest = [untracked ? "dönem başında izlenmeyen kalemlerde" : null, s.extrasChanged ? "Listede olmayanlar'da (su dahil)" : null].filter(Boolean).join(" ve ");
-  const restLine = rest ? ` ${rest[0].toUpperCase()}${rest.slice(1)} satır yazılmaz; yalnız dönemin özeti ve sonraki açılış düzelir.` : "";
-  return `Yalnız bu kalemlerin sayımı yeni sayıma göre düzeltilir: ${rows}${restLine}`;
+    ? soz.muhur.icinEkBirSayim(fixed, untracked || s.extrasChanged ? soz.muhur.donemBasindaIzlenenVe : soz.muhur.degisenHerKalem)
+    : soz.muhur.yeniSayimFarkiSatiri(fixed);
+  const rest = [untracked ? soz.muhur.donemBasindaIzlenmeyenKalemlerde : null, s.extrasChanged ? soz.muhur.listedeOlmayanlarSuDahil : null].filter(Boolean).join(soz.muhur.veBaglac);
+  const restLine = rest ? soz.muhur.satirYazilmazYalnizDonemin(rest[0].toUpperCase(), rest.slice(1)) : "";
+  return soz.muhur.yalnizBuKalemlerinSayimi(rows, restLine);
 }
 
-const signedTl = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${tl(Math.abs(v), 2)}`;
+const signedTl = (v: number, dil: Dil = "tr") => {
+  const { tl } = bicim(dil);
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${tl(Math.abs(v), 2)}`;
+};
 
 /**
  * "Yeniden mühürle"nin onay penceresi: neyin değişeceği (yalnız sayımı değişen kalemlerin sayım farkı ve sonraki dönemin
  * açılışı) ve neyin değişmeyeceği, eski rakamların saklandığı, geri alınamayışı. Rakam: miktarlar ve (fotoğraf varsa) TL değişimi
  */
-export function resealConfirmText(a: { branch: string; state: LedgerResealState }): { title: string; lines: string[] } {
+export function resealConfirmText(a: { branch: string; state: LedgerResealState }, dil: Dil = "tr"): { title: string; lines: string[] } {
+  const soz = defterMetin(dil);
+  const { monthLabel, tarih: dateTR } = ortakBicim(dil);
   const { branch, state } = a;
   const month = monthLabel(state.closingMonth);
   const span = `${dateTR(state.startsOn)} – ${dateTR(state.endsOn)}`;
   const money =
     state.diffDelta !== null && state.nextDelta !== null
-      ? `Dönemin sayım farkı ${signedTl(state.diffDelta)}, ${dateTR(state.nextStartsOn)} açılışı ${signedTl(state.nextDelta)} değişir.`
+      ? soz.muhur.doneminSayimFarkiAcilisi(signedTl(state.diffDelta, dil), dateTR(state.nextStartsOn), signedTl(state.nextDelta, dil))
       : null;
   return {
-    title: `${branch}: stok dönemi ${month} sayımıyla yeniden mühürlensin mi?`,
+    title: soz.muhur.stokDonemiSayimiylaYeniden(branch, month),
     lines: [
-      `${month} sayımı mühürden sonra ${changeCount(state)} değişti${state.changes.length ? `: ${resealChangeList(state.changes, 12)}` : ""}.`,
-      rowsLine(branch, span, state),
-      `${dateTR(state.nextStartsOn)} tarihinde açılan dönemin açılışı bu kalemlerde yeni sayımla değişir; Eldeki stok bundan sonra yeni açılışla hesaplanır.`,
+      soz.muhur.sayimiMuhurdenSonraDegisti2(month, changeCount(state, dil), state.changes.length ? `: ${resealChangeList(state.changes, 12, dil)}` : ""),
+      rowsLine(branch, span, state, dil),
+      soz.muhur.tarihindeAcilanDoneminAcilisi(dateTR(state.nextStartsOn)),
       ...(money ? [money] : []),
       ...(state.todayPriced.length
-        ? [`Mühürden sonra listeye eklenen ${state.todayPriced.join(", ")} mühür anının fiyatıyla değil, bugünkü fiyatla değerlenir.`]
+        ? [soz.muhur.muhurdenSonraListeyeEklenen(state.todayPriced.join(", "))]
         : []),
-      "Öbür kalemler, satış, fatura, mal girişi ve transfer kayıtları değişmez; transfer yapılan şubenin mühürlü rakamları da değişmez.",
-      "Önceki özet ve önceki açılış saklanır. Yeniden mühür ekrandan geri alınamaz; sayım yine düzeltilirse dönem yeniden mühürlenebilir (sonraki dönem mühürlenmedikçe ve ay kapanmadıkça). Stok sayımı, Gelir-gider ve kapalı aylar değişmez.",
+      soz.muhur.oburKalemlerSatisFatura,
+      soz.muhur.oncekiOzetVeOnceki,
     ],
   };
 }

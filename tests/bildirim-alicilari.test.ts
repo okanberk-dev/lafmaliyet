@@ -323,8 +323,8 @@ test("kasa e-postası: personel nedenini (Resend anahtarı, alıcılar) görmez;
   assert.equal(emailFailedLine(raw), `E-posta gitmedi: ${raw}`);
   assert.equal(emailFailedLine(null), "E-posta gitmedi: bilinmeyen hata");
   const actions = read("src/server/actions/cash-report.ts");
-  assert.match(fnBody(actions, "submitCashReport"), /email: outcomeFor\(me\.role, email\),/);
-  assert.match(fnBody(actions, "resendCashReportEmail"), /return outcomeFor\(me\.role, email\);/);
+  assert.match(fnBody(actions, "submitCashReport"), /email: outcomeFor\(me\.role, email, await istekDili\(\)\),/);
+  assert.match(fnBody(actions, "resendCashReportEmail"), /return outcomeFor\(me\.role, email, await istekDili\(\)\);/);
   assert.match(actions, /^const outcomeFor = /m, "dışa açılmaz");
   // Kayıtlı raporun DTO'su: DTO'nun düzeyine değil okuyanın gerçek rolüne bakar, rol verilmezse sabit metin (bulgu 9;
   // davranışı tests/roller-db.test.ts ve tests/bildirim-alicilari-db.test.ts)

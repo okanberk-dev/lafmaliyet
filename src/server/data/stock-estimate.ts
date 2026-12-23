@@ -9,6 +9,8 @@ import { settingsFromRows } from "@/lib/constants";
 import { settingsAt } from "@/lib/month-settings";
 import { isCountable } from "@/lib/ingredient-usage";
 import { asilposSalesCountFrom } from "@/lib/asilpos/sales";
+import type { Dil } from "@/lib/dil";
+import { odemeKartiMetin } from "@/lib/odeme-karti-metin";
 import { singleTill } from "@/lib/pos/tills";
 import { addDays } from "@/lib/reminders";
 import { readCoverage, SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/lib/sales-coverage";
@@ -276,8 +278,9 @@ export interface StockAlertData {
  * adıyla). Online kanal seçiliyken (kanalın stoğu yoktur) hiçbir şey okunmaz. Tahmini olmayan şube (geçiş günü yok)
  * karta girmez.
  */
-export async function loadStockAlert(opts: { amounts?: boolean } = {}): Promise<StockAlertData | null> {
+export async function loadStockAlert(opts: { amounts?: boolean; dil?: Dil } = {}): Promise<StockAlertData | null> {
   const amounts = opts.amounts ?? true;
+  const dil = opts.dil ?? "tr";
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   // "Tümü"de ana para birimindeki kasalar (P4: kart yabancı para birimli şubenin kalemlerini Tümü'de toplamaz)
   const chosen = kapsamKasalari(scope, branches);
@@ -294,12 +297,12 @@ export async function loadStockAlert(opts: { amounts?: boolean } = {}): Promise<
   const reads = await Promise.all(
     chosen.map(async (b) => {
       if (open.has(b.id)) {
-        const alerts = (await loadLedgerView(b.id)).alerts;
-        return { name: b.name, ledger: true, total: alerts.length, items: alerts.map((a) => ({ ingredientId: a.ingredientId, name: a.name, text: ledgerAlertText(a, amounts) })) };
+        const alerts = (await loadLedgerView(b.id, undefined, { dil })).alerts;
+        return { name: b.name, ledger: true, total: alerts.length, items: alerts.map((a) => ({ ingredientId: a.ingredientId, name: a.name, text: ledgerAlertText(a, amounts, dil) })) };
       }
       const data = await loadStockEstimate(b.id);
       const critical = data?.estimate.critical ?? [];
-      return { name: b.name, ledger: false, total: critical.length, items: stockAlertItems(critical, critical.length).items };
+      return { name: b.name, ledger: false, total: critical.length, items: stockAlertItems(critical, critical.length, dil).items };
     }),
   );
   const withData = reads.filter((r) => r.total > 0);
@@ -308,7 +311,7 @@ export async function loadStockAlert(opts: { amounts?: boolean } = {}): Promise<
   const total = withData.reduce((n, r) => n + r.total, 0);
   const items = withData.flatMap((r) => r.items.map((i) => ({ ...i, branch: many ? r.name : null }))).slice(0, 4);
   const names = withData.map((r) => r.name);
-  const label = names.length > 1 ? `${names.slice(0, -1).join(", ")} ve ${names[names.length - 1]}` : names[0];
+  const label = names.length > 1 ? odemeKartiMetin(dil).ve(names.slice(0, -1).join(", "), names[names.length - 1]) : names[0];
   return { items, more: Math.max(0, total - items.length), total, label, ledger: withData.some((r) => r.ledger) };
 }
 
