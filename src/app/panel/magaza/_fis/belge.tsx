@@ -58,7 +58,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
   if (!k.acik)
     return (
       <>
-        <PageHeader title={tm.baslik} path={yol} role={k.me.role} />
+        <PageHeader title={tm.baslik} path={yol} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} tur={tur} />
       </>
     );
@@ -88,6 +88,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
         title={tm.belgeAdi(belge.id)}
         path={yol}
         role={k.me.role}
+        dil={k.dil}
         description={<span className="[overflow-wrap:anywhere]">{fisAltSatiri(belge, tur, k.dil)}</span>}
         meta={
           <span data-fis-durumu={d}>

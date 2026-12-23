@@ -25,6 +25,7 @@ import {
 } from "@/lib/branch-view";
 import { authMetin } from "@/lib/auth-metin";
 import { istekDiliCoz, type Dil } from "@/lib/dil";
+import { hesapMarkasiOf } from "@/lib/eposta-marka";
 import { gorunumMetin } from "@/lib/gorunum-metin";
 import { rolMetin } from "@/lib/rol-metin";
 import { installForAccount, uzaktanAnahtariBekliyor } from "@/server/asilpos/kurulum";
@@ -145,6 +146,8 @@ async function Account() {
   });
   // Parola, iki adımlı ve oturumları kapatma Claude bağlantısını da kapatır: pencereler bunu söyler (YO-08)
   const claude = Boolean(connections?.rows.length);
+  // Kurtarma kodları dosyasının markası (src/lib/eposta-marka.ts; kabukla ve e-postayla aynı kural)
+  const marka = hesapMarkasiOf(await listBranches(), user);
   return (
     <div className="space-y-4 lg:space-y-6">
       <Card>
@@ -240,7 +243,7 @@ async function Account() {
         </CardContent>
       </Card>
       <Card>
-        <TwoFactorCard enabled={Boolean(security?.totpEnabled)} recoveryLeft={security?.recoveryCodes?.length ?? 0} claude={claude} required={twoFactorRequiredFor(user.role)} />
+        <TwoFactorCard enabled={Boolean(security?.totpEnabled)} recoveryLeft={security?.recoveryCodes?.length ?? 0} claude={claude} required={twoFactorRequiredFor(user.role)} marka={marka} />
       </Card>
       {/* Yeni cihaz uyarısı (zil, e-posta) buraya getirir */}
       <Card id="oturumlar" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">

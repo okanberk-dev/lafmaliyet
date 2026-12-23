@@ -1,5 +1,5 @@
 /*
- * L'Affogato panelinin service worker'ı (kapsamı /panel/). Yalnız bildirim işi yapar: sayfa önbelleklemez, istekleri
+ * Panelin service worker'ı (kapsamı /panel/). Yalnız bildirim işi yapar: sayfa önbelleklemez, istekleri
  * yakalamaz (panel verisi her zaman sunucudan gelir).
  *
  * - push: şifreli gelen bildirimi (src/server/push/send.ts) gösterir ve açık panel sekmelerine haber verir (sekme
@@ -16,7 +16,7 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 self.addEventListener("push", (event) => {
   event.waitUntil(
     (async () => {
-      let msg = { kind: "test", title: "L'Affogato", body: "Panelde yeni bir şey var.", url: "/panel", tag: "laf", requireInteraction: false, ring: false };
+      let msg = { kind: "test", title: "Asil yönetim paneli", body: "Panelde yeni bir şey var.", url: "/panel", tag: "laf", requireInteraction: false, ring: false };
       try {
         if (event.data) msg = { ...msg, ...event.data.json() };
       } catch {

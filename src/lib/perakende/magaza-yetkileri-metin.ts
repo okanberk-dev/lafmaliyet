@@ -1,0 +1,24 @@
+/**
+ * Mağaza ve yurt dışı şubelerinin hesap kurallarında söylenen cümleler (magaza-yetkileri.ts). Kabuk da içe aktarır: mağazanın
+ * büyük ret kataloğundan (hata-metin.ts) ayrı durur. Türkçesi fırlatılır, İngilizcesini `cozHata` bulur
+ */
+
+import { hataTablosu } from "../dil/hata-kalip";
+import { katalog } from "../dil/katalog";
+import { subeMetin } from "../sube-metin";
+
+export const magazaHesapMetni = katalog("mağaza hesabı kuralları", {
+  tr: {
+    subesizKalamaz: (ad: string) => `${ad} mağaza ya da yurt dışı şubesi: hesabı şubesiz kalamaz. Başka bir şube seçin ya da hesabı pasif yapın`,
+    subesizYeni: "Personelin şubesini seçin: açık şubelerin hepsi mağaza ya da yurt dışı şubesi, şubesiz hesap hiçbirini göremez",
+    // Şube retlerinin cümlesi (sube-metin.ts): tabloda durur ki Türkçe fırlatılanın da İngilizcesi bulunsun
+    ...subeMetin.tr.gorunmeyen,
+  },
+  en: {
+    subesizKalamaz: (ad) => `${ad} is a store or a branch abroad: its account can't be left without a branch. Choose another branch or deactivate the account`,
+    subesizYeni: "Choose the staff member's branch: every open branch is a store or a branch abroad, and an account with no branch can't see any of them",
+    ...subeMetin.en.gorunmeyen,
+  },
+});
+
+hataTablosu(magazaHesapMetni);

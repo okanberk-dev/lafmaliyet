@@ -20,13 +20,14 @@ import { ACIK_SAYIM_DURUMLARI, type BelgeDurumu } from "@/lib/perakende/stok-bel
 import type { SubeDili } from "@/lib/sube-tipi";
 import { beklenenGorur, belgeleriListele, type BelgeOzeti } from "@/server/perakende/stok-belgesi";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { sayimSayfaBasligi } from "@/server/magaza-basligi";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "./kapi";
 
 /** Sekme başlığı şubenin dilinde (İngilizce mağazada "Stock count") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "liste") };
+  return hazirBaslik(await sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "liste"));
 }
 
 const DURUM_TONU: Record<BelgeDurumu, Tone> = {
@@ -59,7 +60,7 @@ async function Icerik() {
   if (!k.acik)
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} />
       </>
     );
@@ -81,7 +82,7 @@ async function Icerik() {
   return (
     <DilKoku dil={k.dil}>
       <div lang={k.dil}>
-        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={`${k.sube.name} · ${m.listeAciklama}`} actions={eylem} />
+        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={`${k.sube.name} · ${m.listeAciklama}`} actions={eylem} />
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} className="mb-4" />
         {belgeler.length === 0 ? (
           <EmptyState icon={<ScanBarcode size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />

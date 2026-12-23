@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { UrunArsivDugmesi } from "@/components/magaza/urun-arsiv";
 import { UrunEslesmesi } from "@/components/magaza/urun-eslesmesi";
-import { UrunFormu } from "@/components/magaza/urun-formu";
+import { DuzenlenenUrunFormu } from "@/components/magaza/urun-formu";
 import { DurumRozeti, Fiyat, StokBilgisi, type Bicim } from "@/components/magaza/urun-parcalari";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { PageHeader } from "@/components/panel/page-header";
@@ -18,6 +18,7 @@ import { fiyatMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { magazaAzVarsayilani } from "@/server/perakende/az-kalan";
 import { grupCesitleri, katalogAgaci, maliyetGorur, urunGecmisi, urunGetir, type UrunGecmisSatiri } from "@/server/perakende/katalog";
+import { hazirBaslik } from "@/server/dil";
 import { urunSayfaBasligi } from "@/server/magaza-basligi";
 import { stokGorunumleri } from "@/server/perakende/urun-bul";
 
@@ -25,7 +26,7 @@ import { UrunKapali, urunKapisi } from "../ortak";
 
 /** Sekme başlığı şubenin dilinde ("Product" / "Ürün") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "urun") };
+  return hazirBaslik(await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "urun"));
 }
 
 /**
@@ -48,7 +49,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
     const m = urunMetinleri(k.dil);
     return (
       <>
-        <PageHeader title={m.urunAdi} path={MAGAZA_URUNLER_YOLU} role={k.me.role} />
+        <PageHeader title={m.urunAdi} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.dil} />
         <UrunKapali dil={k.dil} neden={k.neden} />
       </>
     );
@@ -68,7 +69,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
       <DilKoku dil={b.dil}>
         <div lang={b.dil}>
           {geri}
-          <PageHeader title={m.urunAdi} path={MAGAZA_URUNLER_YOLU} role={k.me.role} />
+          <PageHeader title={m.urunAdi} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={b.dil} />
           <EmptyState icon={<PackageSearch size={22} aria-hidden="true" />} title={m.urunYok} />
         </div>
       </DilKoku>
@@ -92,6 +93,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
           title={urun.ad}
           path={MAGAZA_URUNLER_YOLU}
           role={k.me.role}
+          dil={b.dil}
           description={niteliklerOzeti(urun.nitelikler) || undefined}
           actions={<UrunArsivDugmesi subeId={k.sube.id} id={urun.id} rev={urun.rev} arsivde={!!urun.arsivlendi} dil={b.dil} />}
         />
@@ -115,9 +117,8 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
             </section>
             {urun.arsivlendi ? null : (
               <section className="rounded-card bg-surface p-4 ring-1 ring-line sm:p-6">
-                <UrunFormu
-                  // Yalnız az kalan eşiği değişince sürüm artmaz: eşik de anahtarda, sayfa yenilenince form yeni değerle açılır
-                  key={`${urun.rev}-${urun.azEsigi ?? ""}`}
+                <DuzenlenenUrunFormu
+                  key={urun.id}
                   subeId={k.sube.id}
                   dil={b.dil}
                   currency={b.currency}
@@ -126,7 +127,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
                   urun={formUrunu}
                   kategoriOnerileri={agacDuzlestir(agac.kokler).map((d) => d.yol)}
                   vergi={k.vergi}
-                azVarsayilan={azVarsayilan.esik}
+                  azVarsayilan={azVarsayilan.esik}
                   okuyucu={k.okuyucu}
                 />
               </section>

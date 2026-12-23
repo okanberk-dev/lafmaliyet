@@ -7,6 +7,7 @@ import { hasFeature } from "@/lib/branch-features";
 import { tumuMu } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { barkodDenkleri, denkBul } from "@/lib/gs1";
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { denetimKarakteriVar, kategoriOnekiTutar, KATEGORI_AYRACI, likeKacis, niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import {
@@ -124,19 +125,19 @@ export type StokKisisi = MagazaKisisi;
 
 // ---------------------------------------------------------------- Metinler (kullanıcıya gider)
 
-export const STOK_YETKI_YOK = "Mağaza stok belgesini yalnız yönetici, müdür ve personel açabilir";
-export const STOK_ONAY_YOK = "Bu işlemi yalnız yönetici ve müdür yapar";
-export const STOK_SUBESIZ = "Hesabınızda şube yok: mağaza stok belgesi yalnız şubesi seçilmiş hesapla açılır";
-export const STOK_TUMU = "Stok belgesi tek mağazada açılır: önce şubeyi seçin";
-export const STOK_PERAKENDE_DEGIL = "Bu şube perakende şubesi değil: stok belgesi yalnız mağazada tutulur";
-export const STOK_KAPALI = "Bu mağazada stok kapalı: şube ayarlarında Stok özelliğini açın";
-export const STOK_SUBE_KAPALI = "Kapalı şubede stok belgesi yazılmaz";
-export const STOK_BASKA_SUBE = "Stok belgeleri yalnız kendi şubenizde açılır ve görünür";
-export const BELGE_YOK = "Belge bulunamadı";
-export const ACIK_SAYIM_VAR = "Bu mağazada açık bir sayım var: önce onu bitirip onaylayın, iptal edin ya da geri çekin";
-export const ACILIS_YETKI_YOK = "Açılış sayımını yalnız yönetici ve müdür açar";
-export const ACILIS_UYGULANMIS = "Bu mağazada uygulanmış bir sayım var: açılış sayımı yalnız mağazanın ilk sayımıdır";
-const SUBE_YOK = "Şube bulunamadı";
+export const STOK_YETKI_YOK = magazaHata.tr.belge.yetkiYok;
+export const STOK_ONAY_YOK = magazaHata.tr.belge.onayYok;
+export const STOK_SUBESIZ = magazaHata.tr.belge.subesiz;
+export const STOK_TUMU = magazaHata.tr.belge.tumu;
+export const STOK_PERAKENDE_DEGIL = magazaHata.tr.belge.perakendeDegil;
+export const STOK_KAPALI = magazaHata.tr.ortak.stokKapali;
+export const STOK_SUBE_KAPALI = magazaHata.tr.belge.subeKapali;
+export const STOK_BASKA_SUBE = magazaHata.tr.belge.baskaSube;
+export const BELGE_YOK = magazaHata.tr.belge.yok;
+export const ACIK_SAYIM_VAR = magazaHata.tr.belge.acikSayimVar;
+export const ACILIS_YETKI_YOK = magazaHata.tr.belge.acilis.yetki;
+export const ACILIS_UYGULANMIS = magazaHata.tr.belge.acilis.uygulanmis;
+const SUBE_YOK = magazaHata.tr.ortak.subeYok;
 /** Satış alanının işlem geçmişindeki adı (boş yer) */
 const MAGAZA_YERI = "Mağaza";
 const KAPALI_BELGEYE_OKUTMA = "Kapalı stok belgesine okutma geldi";
@@ -1119,15 +1120,15 @@ export async function adetDuzelt(
 ): Promise<OkutmaSonucu> {
   kisiKapisi(kisi, "stok.say");
   const { belge } = await belgeKapisi(db, kisi, belgeId, true);
-  if (typeof girdi?.olayId !== "string") throw new UserError("Düzeltilecek okutma yok");
+  if (typeof girdi?.olayId !== "string") throw new UserError(magazaHata.tr.belge.okutma.duzeltilecekYok);
   const t = s.magazaStokOkutmalari;
   const [asil] = /^[0-9a-f-]{36}$/i.test(girdi.olayId)
     ? await db.select().from(t).where(and(eq(t.id, girdi.olayId.toLowerCase()), eq(t.belgeId, belge.id)))
     : [];
   if (!asil) throw new UserError(OKUTMA_RED_NEDENLERI.geri_alinan_yok);
   if (asil.geriAlinan) throw new UserError(OKUTMA_RED_NEDENLERI.geri_alma_geri_alinmaz);
-  if (!Number.isInteger(girdi.yeniAdet) || girdi.yeniAdet < 0) throw new UserError("Yeni adet sıfır ya da artı tam sayı olmalı");
-  if (girdi.yeniAdet > 0 && !girdi.yeniOlayId) throw new UserError("Yeni okutmanın kimliği yok");
+  if (!Number.isInteger(girdi.yeniAdet) || girdi.yeniAdet < 0) throw new UserError(magazaHata.tr.belge.okutma.yeniAdet);
+  if (girdi.yeniAdet > 0 && !girdi.yeniOlayId) throw new UserError(magazaHata.tr.belge.okutma.yeniKimlik);
   // Yeni olayın ürünü bu okumadan değil, belge kilidi altındaki okutmadan gelir (olaylariYazIslemde › duzeltilen)
   const olaylar = [
     { id: girdi.geriAlmaId, adet: -asil.adet, geriAlinan: asil.id, barkod: asil.barkod, urunId: asil.urunId, bolum: asil.bolum, zaman: girdi.zaman },
@@ -1193,11 +1194,11 @@ export async function sayimiBitir(kisi: StokKisisi, belgeId: number, db: DB = ge
     await bekleyenOkutmalariBagla(tx, kisi, b.branchId, [b]);
     await depoluBelgeKapisi(tx, sube, b);
     const n = await satirlariKur(tx, b);
-    if (n === 0) throw new UserError("Sayımda okutulmuş ürün yok: önce okutun ya da sayımı iptal edin");
-    if (n > BELGE_SATIR_EN_COK) throw new UserError(`Sayım ${BELGE_SATIR_EN_COK.toLocaleString("tr-TR")} ürünü aşıyor: bölüm bölüm sayın`);
+    if (n === 0) throw new UserError(magazaHata.tr.belge.bitir.bos);
+    if (n > BELGE_SATIR_EN_COK) throw new UserError(magazaHata.tr.belge.bitir.cok(BELGE_SATIR_EN_COK));
     // Okutmadan sonra katalogda birimi metreye ya da kiloya çevrilen ürün (sözleşme › Birim: kesirli birim belgeye girmez)
     const kesirli = await kesirliUrun(tx, b.id);
-    if (kesirli) throw new UserError(`Sayımda adetle sayılmayan ürün var (${kesirli}): okutmasını geri alın`);
+    if (kesirli) throw new UserError(magazaHata.tr.belge.bitir.kesirli(kesirli));
     const kapsam = await kapsamUrunleri(tx, b);
     const ys = await yeniSurumle(tx, b.branchId);
     const surum = ys.surum;
@@ -1206,7 +1207,7 @@ export async function sayimiBitir(kisi: StokKisisi, belgeId: number, db: DB = ge
       .update(s.magazaStokBelgeleri)
       .set({ durum: g.hedef, ...ys, bitirenId: kisi.id, bittiAt: an, kapsamUrunler: kapsam, ...KASA_SONUCU_YOK, updatedAt: an })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
-    if (await kasayaSigmazMi(tx, b.id)) throw new UserError(`Sayım ${KASAYA_SIGMAZ}: bölüm bölüm sayın`);
+    if (await kasayaSigmazMi(tx, b.id)) throw new UserError(magazaHata.tr.belge.bitir.sigmaz);
     const [olay] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.magazaStokOkutmalari).where(eq(s.magazaStokOkutmalari.belgeId, b.id));
     const bilinmeyen = await bilinmeyenSayisi(tx, b.id);
     await gecmiseYaz(tx, kisi, b.branchId, "Stok sayımı bitirildi", `${belgeEtiketi(b)}: ${n} ürün, ${olay?.n ?? 0} okutma, ${bilinmeyen} bilinmeyen barkod; fark kasada hesaplanacak`);
@@ -1250,7 +1251,7 @@ export async function belgeyiTamamla(kisi: StokKisisi, belgeId: number, db: DB =
       .update(s.magazaStokBelgeleri)
       .set({ durum: g.hedef, ...ys, onaylayanId: kisi.id, onaylayanAdi: kisi.name.slice(0, KISI_ADI_EN_COK), onaylandiAt: an, updatedAt: an })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
-    if (await kasayaSigmazMi(tx, b.id)) throw new UserError(`Belge ${KASAYA_SIGMAZ}: iki belgeye bölün`);
+    if (await kasayaSigmazMi(tx, b.id)) throw new UserError(magazaHata.tr.belge.tamamla.sigmaz);
     const adet = satirlar.reduce((t, x) => t + x.sayilan, 0);
     await gecmiseYaz(tx, kisi, b.branchId, `${TUR_ADI[b.tur as BelgeTuru]} tamamlandı`, `${belgeEtiketi(b)}: ${tamamlamaEki(b, depoAd)}; ${satirlar.length} kalem, ${adet} adet`);
     return { id: b.id, durum: g.hedef, surum };
@@ -1325,7 +1326,7 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
   kisiKapisi(kisi, "stok.onay");
   const karar = girdi?.sayilmayanlar;
   if (typeof karar !== "string" || !(SAYILMAYANLAR_KARARLARI as readonly string[]).includes(karar)) {
-    throw new UserError("Sayılmayan ürünler için seçim yapın: Değiştirme ya da Sıfırla");
+    throw new UserError(magazaHata.tr.belge.onay.karar);
   }
   const { belge } = await belgeKapisi(db, kisi, belgeId, true);
   const sonuc = await db.transaction(async (tx) => {
@@ -1347,12 +1348,12 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
     // Sıfırlanacaklar kasanın listesiyle aynı (reddedilen sayılmayan satır gitmez)
     const sifirlanan = karar === "sifirla" ? satirlar.filter(sifirlamayaGirer) : [];
     if (onaylanan.length > BELGE_SATIR_EN_COK) {
-      throw new UserError(`Sayım ${BELGE_SATIR_EN_COK.toLocaleString("tr-TR")} satırı aşıyor: saymaya devam edip bölüm bölüm sayın`);
+      throw new UserError(magazaHata.tr.belge.onay.cok(BELGE_SATIR_EN_COK));
     }
     const kesirli = await kesirliUrun(tx, b.id);
-    if (kesirli) throw new UserError(`Sayımda adetle sayılmayan ürün var (${kesirli}): saymaya devam edip okutmasını geri alın`);
+    if (kesirli) throw new UserError(magazaHata.tr.belge.onay.kesirli(kesirli));
     if (onaylanan.length + sifirlanan.length > BELGE_SATIR_EN_COK) {
-      throw new UserError(`Sıfırla seçilemez: belge ${BELGE_SATIR_EN_COK.toLocaleString("tr-TR")} satırı aşıyor; bölüm bölüm sayın ya da Değiştirme'yi seçin`);
+      throw new UserError(magazaHata.tr.belge.onay.sifirlaCok(BELGE_SATIR_EN_COK));
     }
     const ys = await yeniSurumle(tx, b.branchId);
     const surum = ys.surum;
@@ -1362,7 +1363,7 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
       .set({ durum: g.hedef, ...ys, sayilmayanlar: karar as SayilmayanlarKarari, onaylayanId: kisi.id, onaylayanAdi: kisi.name.slice(0, KISI_ADI_EN_COK), onaylandiAt: an, updatedAt: an })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
     if (await kasayaSigmazMi(tx, b.id)) {
-      throw new UserError(karar === "sifirla" ? `Sıfırla seçilemez: belge ${KASAYA_SIGMAZ}; bölüm bölüm sayın ya da Değiştirme'yi seçin` : `Sayım ${KASAYA_SIGMAZ}: saymaya devam edip bölüm bölüm sayın`);
+      throw new UserError(karar === "sifirla" ? magazaHata.tr.belge.onay.sifirlaSigmaz : magazaHata.tr.belge.onay.sigmaz);
     }
     // Onay penceresinin özetiyle aynı kural (farkOzeti): ekranın söylediği ile kaydın yazdığı aynı
     const oz = farkOzeti(satirlar, karar as SayilmayanlarKarari);
@@ -1566,7 +1567,7 @@ export async function belgeleriListele(kisi: StokKisisi, subeId: string, secenek
   const t = s.magazaStokBelgeleri;
   const kosul: (SQL | undefined)[] = [eq(t.branchId, sube.id)];
   if (secenek.tur !== undefined) {
-    if (!(BELGE_TURLERI as readonly string[]).includes(secenek.tur)) throw new UserError("Bilinmeyen belge türü");
+    if (!(BELGE_TURLERI as readonly string[]).includes(secenek.tur)) throw new UserError(magazaHata.tr.belge.turYok);
     kosul.push(eq(t.tur, secenek.tur));
   }
   if (secenek.acik) kosul.push(inArray(t.durum, ["sayiliyor", "taslak", "kasada", "incelemede", "onaylandi"]));

@@ -170,6 +170,11 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   // Ayın ya da dönemin adı
   "genelBakisDokumMetin.gunSonlarininCirosuKdv()",
   "genelBakisKartMetin.isleri()",
+  "ayBilgisiMetin.baslik()",
+  // Ayın gün sayısı (28 ile 31 arası)
+  "ayBilgisiMetin.enFazla()",
+  "ayBilgisiMetin.devamEden()",
+  "ayBilgisiMetin.ceker()",
   // En az iki günde çizilir
   "bugunMetin.sonGun()",
   "onayKasaMetin.gunUstUsteKapali()",

@@ -9,6 +9,7 @@
 import type { SayimEylemHatasi, FarkSuzgeci, GeridekiNeden } from "./sayim-onay";
 import type { KasaStokDurumu } from "./stok-kasa";
 import { fiyatMetni } from "./urun-metin";
+import { magazaIngilizcesi } from "./hata-metin";
 import { katalog } from "../dil/katalog";
 
 type Sayi = (n: number) => string;
@@ -45,6 +46,8 @@ export interface OnayMetinleri {
   vazgec: string;
   kapat: string;
   yenidenYukle: string;
+  /** Bağlantı kopunca ya da nedeni bilinmeyen hatada */
+  baglantiHatasi: string;
   saymayaDevam: string;
   saymayaDevamBaslik: string;
   saymayaDevamAciklama: string;
@@ -169,6 +172,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     vazgec: "Vazgeç",
     kapat: "Kapat",
     yenidenYukle: "Yeniden yükle",
+    baglantiHatasi: "Tamamlanamadı. Bağlantıyı denetleyip yeniden deneyin.",
     saymayaDevam: "Saymaya devam",
     saymayaDevamBaslik: "Sayım yeniden açılsın mı?",
     saymayaDevamAciklama: "Kasanın farkı silinir, telefonlar yeniden okutabilir. Sayım bitince fark yeniden hesaplanır.",
@@ -358,6 +362,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     vazgec: "Not now",
     kapat: "Close",
     yenidenYukle: "Reload",
+    baglantiHatasi: "Couldn't finish. Check the connection and try again.",
     saymayaDevam: "Reopen count",
     saymayaDevamBaslik: "Reopen this count?",
     saymayaDevamAciklama: "The till's difference is cleared and phones can scan again. The difference is worked out again when the count is finished.",
@@ -443,11 +448,11 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     ozet: { farkOlan: "with a difference", eksik: "units short", fazla: "units over", sayilmayan: "not counted", kasadaYok: "not at the till", ikiKez: "may be counted twice", bilinmeyen: "unknown barcodes" },
     onayBaslik: "Approval",
     karar: "Products not counted",
-    kararAciklama: (n) => `The till reports ${cogul(n, "product", "products")} that weren't counted. What should happen to them? You must choose before approving.`,
+    kararAciklama: (n) => `The till reports ${cogul(n, "product", "products")} that ${n === 1 ? "wasn't" : "weren't"} counted. What should happen to ${n === 1 ? "it" : "them"}? You must choose before approving.`,
     degistirme: "Keep",
-    degistirmeAciklama: "Their stock stays as it is (a section count, or a shelf left half done).",
+    degistirmeAciklama: "Stock stays as it is (a section count, or a shelf left half done).",
     sifirla: "Set to zero",
-    sifirlaAciklama: (n) => `Their stock is set to zero (${cogul(n, "unit", "units")} removed): they aren't on the shelf.`,
+    sifirlaAciklama: (n) => `Stock is set to zero (${cogul(n, "unit", "units")} removed): nothing is on the shelf.`,
     kararSecin: "Choose what happens to the products that weren't counted",
     onayla: "Approve",
     onaylaniyor: "Approving…",
@@ -455,7 +460,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     onayGeriAlinmaz: "Approval can't be undone; you can withdraw it until the till applies it.",
     degisecek: (n) => `Stock will change for ${cogul(n, "product", "products")}`,
     sifirlanacak: (n) => `${cogul(n, "product", "products")} not counted will be set to zero`,
-    sayilmayanDegismez: (n) => `${cogul(n, "product", "products")} not counted will stay as they are`,
+    sayilmayanDegismez: (n) => `${cogul(n, "product", "products")} not counted will stay as ${n === 1 ? "it is" : "they are"}`,
     eksikFazla: (e, f) => `${cogul(e, "unit", "units")} short, ${cogul(f, "unit", "units")} over`,
     deger: {
       baslik: "Value of the difference",
@@ -514,7 +519,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
         case "acilis_duze_dondu":
           return "Another count has already been applied in this store. This one is now a normal count, not the opening count: its differences are treated as losses. It wasn't approved; reload the page and approve it again.";
         case "genel":
-          return "Couldn't complete this. Reload and try again.";
+          return magazaIngilizcesi(h.metin) ?? "Couldn't complete this. Reload and try again.";
       }
     },
     tamam: { bitir: "Count finished and sent to the till", devam: "Count reopened for scanning", onayla: "Count approved, on its way to the till", iptal: "Count cancelled", geri_cek: "Count withdrawn" },

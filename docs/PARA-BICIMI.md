@@ -599,8 +599,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     sayılabilir. Geçiş ayında elle satırların son günü kayda bakılmadan geçiş gününden önceki gündür (`magazaKapsami`,
     `src/lib/sales-coverage.ts`): geçiş günü sonradan girilse de kasanın o günden sonraki günleri sayılır. Kafelerin ve
     Türkiye'deki mağazaların kapsamı değişmedi.
-  - **Metin:** `src/lib/perakende/satislar-metin.ts`, şubenin dilinde; sayı ve tutar şubenin yerel biçimiyle. Ay bilgisi formu ve
-    ay seçici ortak bileşendir, Türkçe kalır (kişiye bağlı dil işi).
+  - **Metin:** `src/lib/perakende/satislar-metin.ts`, şubenin dilinde; sayı ve tutar şubenin yerel biçimiyle. Ay bilgisi formu
+    kafeyle ortaktır, dilini sayfanın dil kökünden alır (`ay-bilgisi-metin.ts`; sayı kutuları da o dilde okunur, [DIL.md](DIL.md)).
   - **Testler:** `tests/satislar-magaza-cesit.test.ts`, `tests/satislar-magaza-urunu-db.test.ts`, `tests/yabanci-rapor-db.test.ts`.
 - **Asistan ve Claude bağlantısının okuma araçları (PN08).** Hazır ekranlara karşılık gelen araçlar yabancı para birimli
   şubede (seçili ya da `sube` ile adıyla sorulan) açık, tutarlar şubenin para biriminde; kayıtları `cikti-para`'da `hazir`:

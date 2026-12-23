@@ -5,6 +5,8 @@
  * Ekranın (src/components/magaza/ice-aktarma.tsx) metinleri ve değişikliklerin yazımı (ekran ve rapor dosyası aynı biçimde)
  * da burada. Sayılar dilin biçimiyle, fiyat şubenin para biriminde.
  *
+ * İngilizce tekil ve çoğul: ekranın metinleri biçimli sayıyı alır (`cogul`), sorunda `{sayi|tekil|çoğul}` (sayim-dosya-metin.ts).
+ *
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
@@ -218,6 +220,9 @@ const TR: IceAktarmaMetinleri = {
   cikisUyarisi: "İşlem sürüyor: sayfadan çıkılsın mı?",
 };
 
+/** İngilizce tekil ve çoğul: sayı hazır biçimli gelir */
+const cogul = (n: string, tek: string, cok: string) => `${n} ${n === "1" ? tek : cok}`;
+
 const EN: IceAktarmaMetinleri = {
   sorun: {
     tur_desteklenmiyor: "Choose an .xlsx or .csv file. For an old .xls file, open it in a spreadsheet app and save it as .xlsx",
@@ -237,15 +242,15 @@ const EN: IceAktarmaMetinleri = {
     cok_sutun: "At most 250 columns",
     tirnak_kapanmadi: "A quote opened on row {satir} is never closed",
     yok_sayilan_sutunlar: "Ignored columns: {adlar}",
-    maliyet_yok_sayildi: "Cost column ignored: only the owner changes purchase cost",
+    maliyet_yok_sayildi: "Cost column ignored: only an administrator can change the purchase cost",
     kodlama_1252: "The file was not UTF-8 and was read as Windows-1252: check special characters",
-    formul_sonucu: "{sayi} formula cells: their saved results were used",
-    gizli_satir: "{sayi} hidden rows were read too (a filter does not remove rows)",
+    formul_sonucu: "{sayi|formula cell: its saved result was|formula cells: their saved results were} used",
+    gizli_satir: "{sayi|hidden row was|hidden rows were} read too (a filter does not remove rows)",
     okunan_sayfa: "Sheet read: {ad}",
-    sayi_hucresi_kod: "{sayi} barcodes or SKUs were numbers in the file: check leading zeros",
+    sayi_hucresi_kod: "{sayi|barcode or SKU was a number|barcodes or SKUs were numbers} in the file: check leading zeros",
     dokum_tanindi: "The file was recognised as a {ad} product list: {okunan}",
-    dokum_yinelenen: "{sayi} identical rows were merged (the same product on more than one invoice)",
-    dokum_kategori: "The category comes from the item code prefix and is written to new products only; an existing product keeps its category: found for {bulunan} rows, {bulunmayan} rows have none",
+    dokum_yinelenen: "{sayi|identical row was|identical rows were} merged (the same product on more than one invoice)",
+    dokum_kategori: "The category comes from the item code prefix and is written to new products only; an existing product keeps its category: found for {bulunan|row|rows}, {bulunmayan|row has|rows have} none",
     sema: "The value is not valid",
     kural: "The product rules are not met",
     tarih_hucresi: "The spreadsheet app turned this cell into a date ({deger}): format the column as Text and type it again",
@@ -293,8 +298,8 @@ const EN: IceAktarmaMetinleri = {
   onizlemeBaslik: (dosya) => `Preview: ${dosya}`,
   sayac: { yeni: "New", guncel: "Updated", arsivden: "Restored", degismeyen: "Unchanged", hatali: "Not applied", uyarili: "Warnings" },
   alanKirilimi: "Changed fields",
-  temizlenen: (n) => `${n} values removed`,
-  dosyadaOlmayan: (n) => `${n} products that are not in the file stay as they are`,
+  temizlenen: (n) => `${cogul(n, "value", "values")} removed`,
+  dosyadaOlmayan: (n) => `${cogul(n, "product that is not in the file stays as it is", "products that are not in the file stay as they are")}`,
   dosyaNotlari: "About the file",
   oncekiUygulama: (at, kisi) => `This file was applied on ${at} by ${kisi}`,
   hatalarBaslik: "Rows that will not be applied",
@@ -304,7 +309,7 @@ const EN: IceAktarmaMetinleri = {
   satir: (n) => `Row ${n}`,
   yeniUrun: "New product",
   arsivdenDonecek: "Restored from the archive",
-  uygula: (n, h) => (h === "0" ? `Apply ${n} rows` : `Apply ${n} rows (${h} rows with errors are skipped)`),
+  uygula: (n, h) => (h === "0" ? `Apply ${cogul(n, "row", "rows")}` : `Apply ${cogul(n, "row", "rows")} (${cogul(h, "row with errors is", "rows with errors are")} skipped)`),
   uygulanacakYok: "Nothing to change",
   hatalariIndir: "Download rows with errors (.xlsx)",
   raporIndir: "Download full report (.xlsx)",
@@ -312,15 +317,15 @@ const EN: IceAktarmaMetinleri = {
   yenidenOnizle: "Preview again",
   onayBaslik: "Apply this import",
   onay: (s) =>
-    `This adds ${s.yeni} products, changes ${s.guncel}${s.arsivden === "0" ? "" : `, restores ${s.arsivden}`} and skips ${s.h} rows. ${s.sifir} products cost 0, ${s.sicrama} prices change by more than half, ${s.barkod} barcodes change. Continue?`,
+    `This adds ${cogul(s.yeni, "product", "products")}, changes ${s.guncel}${s.arsivden === "0" ? "" : `, restores ${s.arsivden}`} and skips ${cogul(s.h, "row", "rows")}. ${cogul(s.sifir, "product costs", "products cost")} 0, ${cogul(s.sicrama, "price changes", "prices change")} by more than half, ${cogul(s.barkod, "barcode changes", "barcodes change")}. Continue?`,
   onayDugme: "Apply",
   vazgec: "Cancel",
   kapat: "Close",
-  sonuc: (yeni, guncel, arsivden) => `${yeni} products added, ${guncel} updated, ${arsivden} restored`,
+  sonuc: (yeni, guncel, arsivden) => `${cogul(yeni, "product", "products")} added, ${guncel} updated, ${arsivden} restored`,
   sonucBaslik: "The import was applied",
   geriAl: "Undo this import",
   geriAlBaslik: "Undo this import",
-  geriAlOnay: (n, m, k) => `${n} products go back to their previous values, ${m} products are archived, ${k} products changed since or are in use and stay as they are.`,
+  geriAlOnay: (n, m, k) => `${cogul(n, "product goes back to its previous values", "products go back to their previous values")}, ${cogul(m, "product is", "products are")} archived, ${cogul(k, "product changed since or is in use and stays as it is", "products changed since or are in use and stay as they are")}.`,
   geriAlDugme: "Undo",
   atlananlar: "Staying as they are",
   atlamaNedeni: { degisti: "changed since", cakisma: "old code is on another product", stok: "in a stock document" },
@@ -366,7 +371,7 @@ export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undef
   const yerel = dil === "en" ? "en-GB" : "tr-TR";
   const p = s.param ?? {};
   const para = typeof p.para === "string" ? p.para : null;
-  return iceAktarmaMetinleri(dil).sorun[s.kod].replace(/\{(\w+)\}/g, (_, k: string) => {
+  return iceAktarmaMetinleri(dil).sorun[s.kod].replace(/\{(\w+)(?:\|([^|}]*)\|([^|}]*))?\}/g, (_, k: string, tek?: string, cok?: string) => {
     const v = p[k];
     if (k === "deger" && v === undefined) return s.deger ?? "";
     if (s.kod === "dokum_tanindi" && k === "okunan") return dokumAciklamasi(p, dil);
@@ -375,6 +380,7 @@ export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undef
       if ((k === "eskiTarih" || k === "yeniTarih") && typeof v === "string") return gunMetni(v, dil);
     }
     if (v === undefined) return "";
+    if (tek !== undefined && cok !== undefined) return cogul(v.toLocaleString(yerel), tek, cok);
     if (k === "alan") return sutunAdi(String(v), dil, country);
     if (s.kod === "fiyat_sicrama" && (k === "eski" || k === "yeni") && typeof v === "number") return fiyatMetni(v, typeof p.para === "string" ? p.para : null, yerel);
     if (k === "sayi" && typeof v === "number") return v.toLocaleString(yerel);

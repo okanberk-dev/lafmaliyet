@@ -344,7 +344,7 @@ const EN: SayimDosyaMetinleri = {
     yazilmaz: "Not written",
     kodTuru: { barkod: "Barcode", sku: "SKU" },
     bolum: "Section",
-    gosterilen: (n, toplam) => `Showing ${n} of ${toplam} rows`,
+    gosterilen: (n, toplam) => `Showing ${n} of ${cogul(toplam, "row", "rows")}`,
     dahaFazla: (n) => `Show more (${cogul(n, "row", "rows")} left)`,
     atla: (n) => `Skip the ${cogul(n, "row", "rows")} with problems and load the rest`,
     atlaIpucu: "Rows with problems are not written and stay in this list; you can fix the file and load it again.",

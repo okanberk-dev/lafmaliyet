@@ -3,6 +3,7 @@ import "server-only";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { magazaKacakRaporu, type MagazaHareketi, type MagazaKacakRaporu } from "@/lib/perakende/kacak";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { isTuruOf } from "@/lib/sube-tipi";
@@ -54,7 +55,7 @@ export async function magazaKacakOku(subeId: string, ay: string | null, now: Dat
     .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, features: s.branches.features, country: s.branches.country, businessType: s.branches.businessType })
     .from(s.branches)
     .where(eq(s.branches.id, subeId));
-  if (!sube || isTuruOf(sube.businessType) !== "perakende") throw new UserError("Mağazanın kaçak raporu yalnız mağaza şubesinde açılır");
+  if (!sube || isTuruOf(sube.businessType) !== "perakende") throw new UserError(magazaHata.tr.ozet.kacakYalnizMagaza);
   const saatDilimi = saatDilimiOf(sube.country);
   const bosVeri = { subeAdi: sube.name, aylar: [] as string[], rapor: null };
   if (!hasFeature(sube, "stok")) return { ...bosVeri, ay: ay ?? ayOf(now, saatDilimi), durum: "stok-kapali" };

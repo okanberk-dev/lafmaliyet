@@ -62,7 +62,7 @@ export function UrunArsivDugmesi({ subeId, id, rev, arsivde, dil }: { subeId: st
             </Button>
             {hata?.degisti ? (
               <Button variant="primary" size="lg" onClick={() => window.location.reload()}>
-                {dil === "en" ? "Reload" : "Yeniden yükle"}
+                {m.yenidenYukle}
               </Button>
             ) : (
               <Button variant={arsivde ? "primary" : "danger"} size="lg" onClick={yap} disabled={bekliyor} data-arsiv-onay="">

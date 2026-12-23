@@ -168,7 +168,7 @@ bağlantı yokken açılamaz ya da yenilenemez. Kameranın okuyucusu ilk açıl�
 
 ### Kamera açılamazsa ve algılayıcı
 
-- **Açılamazsa** pencerede şubenin dilinde sade cümle: kameraya izin verilmedi (tarayıcının site ayarlarından izin
+- **Açılamazsa** pencerede ekranın dilinde sade cümle: kameraya izin verilmedi (tarayıcının site ayarlarından izin
   verilir ya da okuyucuyla okutulur; iPhone'da adres çubuğunda kilit yoktur, Android Chrome'da kilidin yerinde ayar
   simgesi vardır, cümle ikisine de uyar), cihazda kamera yok, adres güvenli değil (kamera yalnız `https`'te açılır;
   panel https), kamera başka uygulamada açık, tarayıcı desteklemiyor, okuyucu yüklenemedi, kamera durdu; çoğunda

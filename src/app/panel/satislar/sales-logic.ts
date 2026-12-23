@@ -7,21 +7,27 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import { posMatchKey } from "@/lib/calc/pos-paste";
 import type { MonthField, TillMonth } from "@/lib/calc/types";
 import { listDiscount, type AsilposListPart } from "@/lib/cash-month";
-import { monthLabel, num, pct, type ParaBicimi } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
+import type { ParaBicimi } from "@/lib/format";
 import { kurus } from "@/lib/money";
+
+import { ayBilgisiMetin } from "./ay-bilgisi-metin";
 
 // ---------------------------------------------------------------- Açık gün
 
 /**
  * Açık gün alanının hatası: boşsa ya da ayın gün sayısını aşmıyorsa null.
  * Sunucu (saveMonthInfo, setMonthField) aynı sınırı uygular; burada kaydetmeden önce görünsün diye.
+ * `dil` (ay bilgisi formunun işlevlerinin hepsinde): formun dili; verilmezse Türkçe (kafe)
  */
-export function openDaysProblem(text: string, month: string): string | null {
+export function openDaysProblem(text: string, month: string, dil: Dil = "tr"): string | null {
+  const m = ayBilgisiMetin(dil);
   const t = text.trim();
   if (!t) return null;
-  if (!/^\d+$/.test(t)) return "Tam sayı girin";
+  if (!/^\d+$/.test(t)) return m.tamSayi;
   const dim = daysInMonth(month);
-  return Number(t) > dim ? `En fazla ${dim} gün (${monthLabel(month)} ${dim} gün çeker)` : null;
+  return Number(t) > dim ? m.enFazla(dim, ortakBicim(dil).monthLabel(month)) : null;
 }
 
 export type MonthPhase = "running" | "closed" | "future";
@@ -34,17 +40,19 @@ export function monthPhase(month: string, currentMonth: string): MonthPhase {
  * Açık gün alanının altındaki açıklama. Devam eden ayda bu sayı "bugüne kadar geçen gün" olarak
  * ay sonu tahmininde de kullanılır; kapanmış ayda yalnızca sabit giderleri böler.
  */
-export function openDaysHint(text: string, month: string, currentMonth: string): string {
+export function openDaysHint(text: string, month: string, currentMonth: string, dil: Dil = "tr"): string {
+  const m = ayBilgisiMetin(dil);
+  const { monthLabel, pct } = ortakBicim(dil);
   const dim = daysInMonth(month);
   const t = text.trim();
   const n = /^\d+$/.test(t) ? Number(t) : null;
   const phase = monthPhase(month, currentMonth);
   if (n === null || n > dim) {
-    return phase === "running" ? `Devam eden ay: bugüne kadar açık olunan gün (ay ${dim} gün)` : `${monthLabel(month)} ${dim} gün çeker`;
+    return phase === "running" ? m.devamEden(dim) : m.ceker(monthLabel(month), dim);
   }
-  if (n === dim) return `Tüm ay açık (${dim}/${dim} gün)`;
-  if (phase === "running") return `Ay sürüyor: ${n}/${dim} gün (tahmin bu sayıyla)`;
-  return `${n}/${dim} gün · sabit gider oranı ${pct(n / dim)}`;
+  if (n === dim) return m.tumAyAcik(dim);
+  if (phase === "running") return m.suruyor(n, dim);
+  return m.gider(n, dim, pct(n / dim));
 }
 
 // ---------------------------------------------------------------- Ay bilgisi: kasa raporlarından
@@ -62,19 +70,20 @@ export function initialModes(manual: Record<MonthField, number | null>, kasa: Re
 }
 
 /** Alanın formdaki metni: açık gün tam sayı, tutar en çok 2 ondalık, oran yüzde ("83,2") */
-export function fieldText(f: MonthField, v: number | null): string {
+export function fieldText(f: MonthField, v: number | null, dil: Dil = "tr"): string {
   if (v === null) return "";
+  const { num } = ortakBicim(dil);
   if (f === "openDays") return String(v);
   if (f === "cardShare") return num(v * 100, 2);
   return num(v, 2);
 }
 
-/** Formdaki metnin değeri (boş ya da okunamayan null); oran yüzdeden 0–1'e */
-export function fieldValue(f: MonthField, text: string): number | null {
+/** Formdaki metnin değeri (boş ya da okunamayan null; İngilizcede iki türlü okunan "1,5" de okunamaz); oran yüzdeden 0–1'e */
+export function fieldValue(f: MonthField, text: string, dil: Dil = "tr"): number | null {
   const t = text.trim().replace(/^%/, "").replace(/%$/, "");
   if (!t) return null;
   if (f === "openDays") return /^\d+$/.test(t) ? Number(t) : null;
-  const n = parseNumberTR(t);
+  const n = sayiYa(ortakBicim(dil).sayiOku(t));
   if (n === null) return null;
   return f === "cardShare" ? Math.round(n * 100) / 10_000 : n;
 }
@@ -93,12 +102,12 @@ export function cardShareProblem(text: string): string | null {
  * Kaydedilecek değer: kasa kipinde ve boş elle alanda null (kasa raporlarından ya da boş). Kasadan gelen değere dokunup
  * değiştirmeden bırakmak elle yazmak sayılmaz: değer kasaya bağlı kalır (sonraki rapor onu yine değiştirir).
  */
-export function fieldPayload(f: MonthField, o: { mode: FieldMode; text: string; kasa: number | null; manualBefore: boolean }): number | null {
+export function fieldPayload(f: MonthField, o: { mode: FieldMode; text: string; kasa: number | null; manualBefore: boolean }, dil: Dil = "tr"): number | null {
   if (o.mode === "kasa") return null;
   const t = o.text.trim();
   if (!t) return null;
-  if (!o.manualBefore && o.kasa !== null && t === fieldText(f, o.kasa)) return null;
-  return fieldValue(f, t);
+  if (!o.manualBefore && o.kasa !== null && t === fieldText(f, o.kasa, dil)) return null;
+  return fieldValue(f, t, dil);
 }
 
 /**
@@ -106,10 +115,10 @@ export function fieldPayload(f: MonthField, o: { mode: FieldMode; text: string; 
  * gelen değere dokunulup değiştirilmeden bırakıldığında kasadaki (gidecek değer o zaman da boştur, kasaya bağlı kalır).
  * Okunamayan metin null.
  */
-export function effectiveValue(f: MonthField, o: { mode: FieldMode; text: string; kasa: number | null; payload: number | null }): number | null {
+export function effectiveValue(f: MonthField, o: { mode: FieldMode; text: string; kasa: number | null; payload: number | null }, dil: Dil = "tr"): number | null {
   if (o.payload !== null) return o.payload;
   const t = o.text.trim();
-  if (o.mode === "kasa" || !t || (o.kasa !== null && t === fieldText(f, o.kasa))) return o.kasa;
+  if (o.mode === "kasa" || !t || (o.kasa !== null && t === fieldText(f, o.kasa, dil))) return o.kasa;
   return null;
 }
 
@@ -129,18 +138,20 @@ export function listVsPos(o: { list: number; discount: number; pos: number | nul
  * Ay bilgisi kaydedilince çıkan bildirim. Bütün alanlar boşalınca ay satırı silinir (saveMonthInfo `removed`); ayın
  * kasa raporu varsa bilgiler oradan gelmeye devam eder: "boşaltıldı, kayıtlı bilgi kalmadı" denmez.
  */
-export function monthSavedToast(r: { removed: boolean; kasa: boolean }, label: string): { title: string; description?: string } {
-  if (!r.removed) return { title: "Ay bilgileri kaydedildi" };
-  if (r.kasa) return { title: "Ay bilgileri kaydedildi", description: "Elle yazılan kalmadı; boş alanlar kasa raporlarından gelir." };
-  return { title: "Ay bilgileri boşaltıldı", description: `${label} için kayıtlı bilgi kalmadı.` };
+export function monthSavedToast(r: { removed: boolean; kasa: boolean }, label: string, dil: Dil = "tr"): { title: string; description?: string } {
+  const m = ayBilgisiMetin(dil);
+  if (!r.removed) return { title: m.kaydedildi };
+  if (r.kasa) return { title: m.kaydedildi, description: m.elleKalmadi };
+  return { title: m.bosaltildi, description: m.kayitKalmadi(label) };
 }
 
 /**
  * Değerin kısa gösterimi (ipucunda): "245.300 ₺", "18 gün", "%83,2". Tutar formun şubesinin para birimiyle (P10a;
  * Kenya şubesinde "5.260 KES")
  */
-export function fieldShown(f: MonthField, v: number, para: Pick<ParaBicimi, "money">): string {
-  if (f === "openDays") return `${num(v)} gün`;
+export function fieldShown(f: MonthField, v: number, para: Pick<ParaBicimi, "money">, dil: Dil = "tr"): string {
+  const { num, pct } = ortakBicim(dil);
+  if (f === "openDays") return ayBilgisiMetin(dil).gun(num(v));
   if (f === "cardShare") return pct(v);
   return para.money(v);
 }
@@ -156,7 +167,9 @@ export function kasaHint(
   mode: FieldMode,
   typed: string,
   para: Pick<ParaBicimi, "money">,
+  dil: Dil = "tr",
 ): string | null {
+  const m = ayBilgisiMetin(dil);
   const v = kasa?.values[f] ?? null;
   if (!kasa || v === null) return null;
   const t = kasa.till;
@@ -168,14 +181,13 @@ export function kasaHint(
     const modpos = t.modpos?.length ?? 0;
     const onlyFoy = modpos > 0 && !t.reported && !asilpos;
     const all = t.reported + asilpos + modpos;
-    const fallback = `${asilpos ? ` + AsilPOS'tan ${asilpos} gün` : ""}${modpos ? ` + eski kasa kaydından ${modpos} gün` : ""}`;
-    const days =
-      f === "discounts" ? `${t.discountDays} / ${all} günde girildi` : f === "offRevenue" ? `${t.offDays} / ${all} günde girildi` : onlyFoy ? `${modpos} gün` : `${t.reported} gün${fallback}`;
+    const days = f === "discounts" ? m.girildi(t.discountDays, all) : f === "offRevenue" ? m.girildi(t.offDays, all) : onlyFoy ? m.foyGun(modpos) : m.kaynakGun(t.reported, asilpos, modpos);
     // Ciroda, Z toplamlarının içinden düşülen ödenmez söylenir (docs/KASA-RAPORU.md › Ciro ve ödenmez)
-    const off = f === "posRevenue" && t.offInPos ? ` Ödenmez / ikram ${fieldShown("offRevenue", t.offInPos, para)} Z toplamından düşüldü.` : "";
-    return `${onlyFoy ? "Eski kasa kaydından" : "Kasa raporlarından"} (${days}).${off} Değiştirmek için dokunun.`;
+    const off = f === "posRevenue" && t.offInPos ? m.dusuldu(fieldShown("offRevenue", t.offInPos, para, dil)) : "";
+    return m.kaynak(onlyFoy, days, off);
   }
-  return typed.trim() ? `Elle girildi · kasada ${fieldShown(f, v, para)}` : `Boş bırakırsanız kasadaki kullanılır (${fieldShown(f, v, para)})`;
+  const deger = fieldShown(f, v, para, dil);
+  return typed.trim() ? m.elleGirildi(deger) : m.bosBirak(deger);
 }
 
 // ---------------------------------------------------------------- Kâr marjı renk ölçeği

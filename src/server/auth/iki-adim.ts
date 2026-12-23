@@ -11,9 +11,10 @@ import { open, seal } from "@/server/secret-box";
 
 import type { CurrentUser } from "./dal";
 import { LOCK_MS, secondFactorOk } from "./giris-korumalari";
+import { hesapMarkasi } from "../notify/hesap-markasi";
 import { createLimiter } from "./rate-limit";
 import { requirePassword, type StepUpWhere } from "./step-up";
-import { formatSecret, generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, otpauthUri, verifyTotp, wrongLoginCodeMessage } from "./totp";
+import { formatSecret, generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, otpauthUri, TOTP_ISSUER, TOTP_ISSUER_ASIL, verifyTotp, wrongLoginCodeMessage } from "./totp";
 
 /*
  * İki adımlı doğrulamanın kurulumu, kapatılması ve kurtarma kodları: tek gövde, iki kapı (docs/planlar/yonetim-konsolu.md
@@ -61,7 +62,7 @@ export async function ikiAdimKurulumuBaslat(me: CurrentUser, password: string, w
   if (u.totpEnabled) throw new UserError("İki adımlı doğrulama zaten açık");
   const secret = generateTotpSecret();
   await getDb().update(s.users).set({ totpSecret: seal(pendingSecret(secret), "totp"), totpLastStep: null }).where(eq(s.users.id, me.id));
-  const uri = otpauthUri(u.email, secret);
+  const uri = otpauthUri(u.email, secret, (await hesapMarkasi(me.id)) === "asil" ? TOTP_ISSUER_ASIL : TOTP_ISSUER);
   const qr = await QRCode.toDataURL(uri, { margin: 1, width: 232, errorCorrectionLevel: "M", color: { dark: "#18181b", light: "#ffffff" } });
   return { qr, secret: formatSecret(secret), uri };
 }

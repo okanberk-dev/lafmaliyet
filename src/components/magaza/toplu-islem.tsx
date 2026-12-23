@@ -79,7 +79,7 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
       case "yuzde":
       case "indirim": {
         const y = Number(t.replace(",", "."));
-        if (!t || !Number.isFinite(y)) return { hata: dil === "en" ? "Enter a percentage" : "Yüzdeyi yazın" };
+        if (!t || !Number.isFinite(y)) return { hata: m.yuzdeYok };
         return { islem: { tur, yuzde: y } };
       }
       case "indirim_kaldir":

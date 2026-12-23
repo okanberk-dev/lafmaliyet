@@ -7,6 +7,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
+import { magazaIngilizcesi } from "./hata-metin";
 import { fisTuruMu, type FisAcmaHatasi, type FisDurumu, type FisEylemHatasi, type FisTuru, type TamamlamaEngeli } from "./mal-kabul";
 import { redMetni, type SayimMetinleri } from "./sayim-metin";
 import type { CikisNedeni, KaynakTuru } from "./stok-belgesi";
@@ -724,8 +725,9 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "sifirla_olmaz":
         case "acilis_olmaz":
         case "acilis_duze_dondu":
-        case "genel":
           return "Couldn't complete this. Reload and try again.";
+        case "genel":
+          return magazaIngilizcesi(h.metin) ?? "Couldn't complete this. Reload and try again.";
       }
     },
   },

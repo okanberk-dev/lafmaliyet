@@ -6,8 +6,10 @@
  * Eşik üründe yazılıysa o (`az_esigi`; 0: ürün hiç az kalan sayılmaz), boşsa mağazanın varsayılanı (şube ayarı
  * "magaza.az-kalan"), o da seçilmemişse `STOK_AZ_ESIGI`. Katalogda olmayan ürün varsayılanı kullanır.
  *
- * Saf: veritabanına, Next'e ve kataloğa bağlı değil.
+ * Saf: veritabanına, Next'e ve ürün kataloğuna bağlı değil.
  */
+
+import { magazaHata } from "./hata-metin";
 
 /** Panelin varsayılanı: kasanın Yönetim › Stok ekranının varsayılanı (kasa deposu, shared/stok-listesi.ts STOK_ESIK_VARSAYILAN) ile aynı sayı */
 export const STOK_AZ_ESIGI = 3;
@@ -17,14 +19,14 @@ export const URUN_AZ_ESIGI_EN_AZ = 0;
 export const URUN_AZ_ESIGI_EN_COK = 9_999;
 
 /** Ürünün eşiği sınırın dışındaysa (form, toplu işlem) */
-export const AZ_ESIGI_HATASI = `Az kalan eşiği ${URUN_AZ_ESIGI_EN_AZ} ile ${URUN_AZ_ESIGI_EN_COK} arasında tam sayı olmalı`;
+export const AZ_ESIGI_HATASI = magazaHata.tr.katalog.azEsigi(URUN_AZ_ESIGI_EN_AZ, URUN_AZ_ESIGI_EN_COK);
 
 /** Mağazanın varsayılan eşiğinin sınırları (0 yok: az kalanı kapatmak ürünün işidir) */
 export const MAGAZA_AZ_ESIGI_EN_AZ = 1;
 export const MAGAZA_AZ_ESIGI_EN_COK = 999;
 
 /** Mağazanın varsayılanı sınırın dışındaysa (Stok özeti ekranı) */
-export const AZ_VARSAYILAN_HATASI = `Mağazanın az kalan eşiği ${MAGAZA_AZ_ESIGI_EN_AZ} ile ${MAGAZA_AZ_ESIGI_EN_COK} arasında tam sayı olmalı`;
+export const AZ_VARSAYILAN_HATASI = magazaHata.tr.katalog.azVarsayilan(MAGAZA_AZ_ESIGI_EN_AZ, MAGAZA_AZ_ESIGI_EN_COK);
 
 export function magazaAzEsigiGecerli(v: unknown): v is number {
   return typeof v === "number" && Number.isInteger(v) && v >= MAGAZA_AZ_ESIGI_EN_AZ && v <= MAGAZA_AZ_ESIGI_EN_COK;

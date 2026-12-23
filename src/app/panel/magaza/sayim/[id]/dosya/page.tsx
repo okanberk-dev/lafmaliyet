@@ -13,6 +13,7 @@ import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
 import { sayimDosyaSayfaBasligi } from "@/server/magaza-basligi";
 import { sayimDosyalari } from "@/server/perakende/sayim-dosya";
 import { sayimBasligi, type SayimBasligi } from "@/server/perakende/stok-belgesi";
@@ -25,7 +26,7 @@ export const maxDuration = 60;
 
 /** Sekme başlığı şubenin dilinde ("Load counts from a file" / "Dosyadan sayım yükle") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null)) };
+  return hazirBaslik(await sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null)));
 }
 
 /**
@@ -50,7 +51,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   if (!k.acik)
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} />
       </>
     );
@@ -74,7 +75,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   const baslik = (
     <>
       <Geri href={sayimYolu} metin={m.sayimaDon} />
-      <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={[sm.belgeAdi(belge.id), belge.acilis ? sm.acilis : null, sm.durum[belge.durum]].filter(Boolean).join(" · ")} />
+      <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={[sm.belgeAdi(belge.id), belge.acilis ? sm.acilis : null, sm.durum[belge.durum]].filter(Boolean).join(" · ")} />
     </>
   );
   if (!belge.acilis)

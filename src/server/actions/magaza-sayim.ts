@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { depoHataKodu, type DepoHataKodu } from "@/lib/perakende/ic-depo-metin";
 import { KAPSAMLAR } from "@/lib/perakende/stok-belgesi";
 import { requireCan } from "@/server/auth/dal";
@@ -31,7 +32,7 @@ export async function magazaSayimiAc(subeId: string, girdi: unknown): Promise<Sa
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
     const p = zGirdi.safeParse(girdi);
-    if (!p.success || typeof subeId !== "string") return { ok: false, kod: "genel", metin: "Sayımın kapsamını seçin" };
+    if (!p.success || typeof subeId !== "string") return { ok: false, kod: "genel", metin: magazaHata.tr.belge.kapsamKisa };
     const db = getDb();
     try {
       const { kapsam, kategoriler, acilis, depo } = p.data;

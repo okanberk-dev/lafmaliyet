@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs, SectionTabsSkeleton } from "@/components/panel/section-tabs";
 import type { Role } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 import type { SubeTipi } from "@/lib/sube-tipi";
 
 /**
@@ -22,6 +23,7 @@ export function ReportHeader({
   tip,
   para,
   yukleniyor = false,
+  dil,
 }: {
   path: string;
   title: string;
@@ -46,16 +48,19 @@ export function ReportHeader({
    * artığı: Kaçak raporu mağazada da açık, tipsiz sekmeler orada bir an kafenin dört sekmesini gösteriyordu)
    */
   yukleniyor?: boolean;
+  /** Bağlam satırının ve sekmelerin dili (mağazanın raporu: mağaza ekranlarının dili); verilmezse Türkçe */
+  dil?: Dil;
 }) {
   return (
     <PageHeader
       path={path}
       role={role}
+      dil={dil}
       title={title}
       description={description}
       more={more}
       actions={actions}
-      tabs={yukleniyor ? <SectionTabsSkeleton /> : <SectionTabs section="raporlar" current={path} role={role} tip={tip} para={para} />}
+      tabs={yukleniyor ? <SectionTabsSkeleton /> : <SectionTabs section="raporlar" current={path} role={role} tip={tip} para={para} dil={dil} />}
     />
   );
 }

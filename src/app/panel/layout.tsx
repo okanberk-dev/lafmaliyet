@@ -15,6 +15,7 @@ import { assistantEnabled } from "@/lib/assistant/protocol";
 import { kapsamParaBirimi } from "@/lib/branch-features";
 import { istemciSecimi, yabanciParaKapsami } from "@/lib/branches";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
+import { hesapMarkasiOf } from "@/lib/eposta-marka";
 import { magazadaSubesiz, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
 import { canOpenFor, KAPSAM_METINLERI, kapsamliMi, yuzeyAcik } from "@/lib/yonetici-kapsami";
 import type { PanelUser } from "@/components/panel/profile-menu";
@@ -71,8 +72,12 @@ async function SidebarWithUser() {
   // Şubelerle sınırlı yönetici (docs/ROLLER.md): seçici yalnız kendi şubeleri; "Tümü" şubelerinin toplamıdır (ipucu), tek
   // şubeli kapsamda seçici yerine şubenin adı. İstemciye küme belirteci değil "hepsi" gider
   const branches = seciciSubeleri(branch.branches, user, branch.locked ? branch.scope : null);
+  // Hesabın markası (src/lib/eposta-marka.ts; e-postayla aynı kural): seçime değil hesabın bağlı olduğu şubeye bakar
+  const kendi = user.branchId ?? (user.subeKapsami?.length === 1 ? user.subeKapsami[0] : null);
+  const marka = hesapMarkasiOf(branch.branches, user) === "asil" ? { ad: branch.branches.find((b) => b.id === kendi)?.name ?? null } : null;
   return (
     <Sidebar
+      marka={marka}
       user={{ id: user.id, name: user.name, email: user.email, role: user.role, ...kabukIsareti(user) }}
       kapsam={kapsamli ? { subeKapsami: user.subeKapsami, anaIsletme: user.anaIsletme } : null}
       index={index}

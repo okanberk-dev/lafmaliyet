@@ -50,6 +50,7 @@ import { fiyatMetni, hataMetni } from "../src/lib/perakende/urun-metin";
 import { OZELLIK_KATALOGU, ozellikBilgisi } from "../src/lib/sube-tipi";
 import { etiketPdf } from "../src/server/perakende/etiket-pdf";
 import { loadFonts } from "../src/server/vardiya/pdf";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -409,7 +410,7 @@ test("metin: iki dilin anahtarları aynı, İngilizcede Türkçe harf yok; ret c
   assert.equal(etiketBirimi("metre", "en"), "/ metre");
   assert.equal(etiketBirimi("kg", "en"), "/ kg");
   assert.equal(etiketDosyaAdi("en", "2026-12-22"), "labels-2026-12-22.pdf");
-  const kaynak = read("src/server/perakende/etiket.ts") + read("src/app/api/magaza/etiket/route.ts");
+  const kaynak = turkceKaynak("src/server/perakende/etiket.ts") + turkceKaynak("src/app/api/magaza/etiket/route.ts");
   const cumleler = [
     ...[...kaynak.matchAll(/(?:ret\(|export const \w+ = )"([^"]+)"/g)].map((m) => m[1]),
     "Bir dosyada en çok 5.000 etiket olur: ürünü ya da kopyayı azaltın",

@@ -234,7 +234,7 @@ export function OkutanCihazlar({ veri, kisiId, dil, geriKalanNotu }: { veri: Cih
 
 /** Bağlantı kopunca ya da bilinmeyen hatada (şubenin dilinde; genel bildirim Türkçe olurdu) */
 export function genelMetin(dil: SubeDili): string {
-  return dil === "en" ? "Couldn't finish. Check the connection and try again." : "Tamamlanamadı. Bağlantıyı denetleyip yeniden deneyin.";
+  return onayMetinleri(dil).baglantiHatasi;
 }
 
 /** Pencerelerin ve durum kartının uyarı satırı */

@@ -27,8 +27,8 @@ import { MagazaSatisTablosu } from "./magaza-satis-tablosu";
  * ürün kimliğine göre toplanır (src/lib/perakende/satis-gruplari.ts); kimliksiz kalan "Bağsız satırlar" bölümünde. Elle satır
  * eklenmez: geçiş günü boşken satır yerine kurulumu söyleyen boş durum. O zaman kasa raporlarından gelenler yine çizilir: kart
  * komisyonu ve, elle ya da raporlardan değeri varsa, ay bilgisi formu (`ayBilgisi`). Önceden elle yazılmış satır bağsız
- * bölümde durur ve silinebilir; notu ayın durumuna göre (elleSatirNotu). Metinler ve sayı biçimi şubenin dilinde; form
- * Satışlar'ın ortak bileşenidir (Türkçe)
+ * bölümde durur ve silinebilir; notu ayın durumuna göre (elleSatirNotu). Metinler ve sayı biçimi mağaza ekranlarının dilinde;
+ * form kafeyle ortaktır, dilini buradaki dil kökünden alır (ay-bilgisi-metin.ts)
  */
 export async function MagazaSatislari({
   sube,
@@ -89,7 +89,7 @@ export async function MagazaSatislari({
   return (
     <DilKoku dil={dil}>
       <div lang={dil}>
-        <PageHeader title={m.baslik} path="/panel/satislar" description={m.aciklama} more={m.nasil} actions={<MonthPicker months={aylar} value={month} />} />
+        <PageHeader title={m.baslik} path="/panel/satislar" dil={dil} description={m.aciklama} more={m.nasil} actions={<MonthPicker months={aylar} value={month} />} />
 
         {elleNotu ? <Notice tone={elleNotu.tone} size="sm" className="mb-4" title={m.elleBaslik} text={elleNotu.text} /> : null}
 
@@ -105,7 +105,7 @@ export async function MagazaSatislari({
                     value={tutar(toplam.revenue)}
                     sub={m.ciroAlt(tarih(`${month}-01`, { month: "long", year: "numeric" }), cesitler.length + bagsiz.length)}
                   />
-                  <Stat icon={<ShoppingBag />} label={m.satilan} value={miktarMetni(toplam.qty, yerel)} suffix={m.adet} sub={m.satilanAlt(cesitler.length)} />
+                  <Stat icon={<ShoppingBag />} label={m.satilan} value={miktarMetni(toplam.qty, yerel)} suffix={m.adet(toplam.qty)} sub={m.satilanAlt(cesitler.length)} />
                 </>
               ) : null}
               <Stat
@@ -123,7 +123,7 @@ export async function MagazaSatislari({
         ) : null}
 
         {durum !== "gecis-yok" || ayBilgisiVar ? (
-          <div className="mt-4 grid gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-12" lang="tr">
+          <div className="mt-4 grid gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-12">
             {ayBilgisi}
           </div>
         ) : null}
