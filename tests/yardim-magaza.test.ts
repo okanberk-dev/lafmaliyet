@@ -8,6 +8,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { kontrolMetin } from "../src/app/panel/kontrol/kontrol-metin";
+import { vardiyaMetin } from "../src/app/panel/vardiya/vardiya-metin";
 import { magazadaAcik, magazaMenusu, magazaYardimi, menuAdlari, metniCiz, yardimMagazasi } from "../src/app/panel/yardim/magaza-yardim";
 import { textOf } from "../src/app/panel/yardim/faq-build";
 import type { BranchRow } from "../src/lib/branches";
@@ -22,6 +24,8 @@ import { STAFF_FAQ_GROUPS, staffPathText } from "../src/app/panel/yardim/persone
 import { ICE_GERI_ALMA_GUN } from "../src/lib/perakende/ice-aktarma-dosya";
 import { urunMetinleri } from "../src/lib/perakende/urun-metin";
 import type { SubeDili } from "../src/lib/sube-tipi";
+
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const KOK = join(process.cwd(), "src");
 const TUM = ["barkod", "varyant", "stok", "malkabul", "sayim", "iade", "mobilpara", "haricikart", "musteri", "icdepo", "etiket"];
@@ -82,7 +86,7 @@ const KASA_ADLARI: Readonly<Record<SubeDili, readonly string[]>> = {
   en: ["Till", "Opening cash", "Open the day", "Reason for the difference", "End of day (Z)", "Close day", "Count the till", "Carry-over cash", "Close the day", "Reopen the day", "Expense", "Cash drop", "Cash in", "Hand over till", "Take payment", "Other colours and sizes", "M-Pesa code", "Actions", "Hold sale", "Held sales", "Recall", "Return"],
 };
 /** Panelin mağazada da Türkçe olan ekranlarının düğmeleri: kaynakta aynen geçer */
-const TURKCE_EKRANLAR = ["app/panel/kontrol/tabs.tsx", "app/panel/kontrol/duzenle/templates-client.tsx", "app/panel/kullanicilar/users-client.tsx", "app/panel/onaylar/kasa-cards.tsx", "app/panel/onaylar/kasa-out-cards.tsx", "app/panel/vardiya/page.tsx", "app/panel/vardiya/shift-grid.tsx"];
+const TURKCE_EKRANLAR = ["app/panel/kullanicilar/users-client.tsx", "app/panel/onaylar/kasa-cards.tsx", "app/panel/onaylar/kasa-out-cards.tsx"];
 
 test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya da panelin Türkçe ekranında", async () => {
   const dosyalar = [
@@ -90,7 +94,7 @@ test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya 
     "lib/perakende/magaza-gunu.ts",
     "lib/barkod/metin.ts",
   ];
-  const adlar: Record<SubeDili, Set<string>> = { tr: new Set(KASA_ADLARI.tr), en: new Set(KASA_ADLARI.en) };
+  const adlar: Record<SubeDili, Set<string>> = { tr: new Set([...KASA_ADLARI.tr, "PDF"]), en: new Set([...KASA_ADLARI.en, "PDF"]) };
   const gez = (v: unknown, dil: SubeDili) => {
     if (typeof v === "string") adlar[dil].add(v);
     else if (v && typeof v === "object") for (const x of Object.values(v)) gez(x, dil);
@@ -101,6 +105,8 @@ test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya 
         if (typeof m === "function" && /Metinleri$/.test(k) && k !== "eslesmeMetinleri") gez((m as (dil: string) => unknown)(dil), dil);
         else if (m && typeof m === "object" && "tr" in m && "en" in m) gez((m as Record<SubeDili, unknown>)[dil], dil);
       }
+  // Panelin çevrilmiş ortak ekranları: düğmenin adı kataloğun aynı dildeki yarısında
+  for (const dil of DILLER) for (const k of [kontrolMetin, vardiyaMetin]) gez(k[dil], dil);
   // Mal kabulün dosya ekranı sayımınkinin farkları: ikinci değişkenle gelir
   for (const dil of DILLER) gez(sayimDosyaMetinleri(dil, "mal_kabul"), dil);
   // Düğme olmayan metinler: arama sürerken görünen yazı düğme adı diye yazılmaz
@@ -169,7 +175,7 @@ test("vardiya: personele kendi haftası, yetkiliye planı yazmak; tabloda olmaya
   for (const dil of DILLER) {
     const c = MAGAZA_YARDIM_METINLERI[dil].soru["vardiya-yaz"].c;
     // Boş haftada tabloda kimse yok, hazır vardiyası olan şubede kutular seçerek açılır: iki adım da saatten önce
-    for (const ad of ["Bu hafta yazılmayanlar", "Elle yaz"]) assert.ok(c.includes(`**${ad}**`) && c.indexOf(`**${ad}**`) < c.indexOf("10-18"), `${dil}: ${ad}`);
+    for (const ad of [vardiyaMetin[dil].buHaftaYazilmayanlar, vardiyaMetin[dil].elleYaz]) assert.ok(c.includes(`**${ad}**`) && c.indexOf(`**${ad}**`) < c.indexOf("10-18"), `${dil}: ${ad}`);
   }
   assert.match(MAGAZA_YARDIM_METINLERI.tr.soru.vardiya.c, /haftanız yazılınca/);
   assert.match(MAGAZA_YARDIM_METINLERI.en.soru.vardiya.c, /once your shifts for the week are written/);
@@ -303,7 +309,7 @@ test("her bağlantı ve metindeki her yol okuyana açık ve menüsünde; persone
 });
 
 test("sayfalar: mağazada mağazanın Yardım'ı, kafede bugünkü içerik; mağaza dalı oturum denetiminden sonra", () => {
-  const oku = (p: string) => readFileSync(join(KOK, "app/panel/yardim", p), "utf8");
+  const oku = (p: string) => turkceKaynak(`src/app/panel/yardim/${p}`);
   assert.match(oku("page.tsx"), /await requireAdmin\("isletme"\);[\s\S]{0,600}if \(magaza\) return <ShopHelpContent sube=\{magaza\} \/>;/);
   assert.match(oku("personel/page.tsx"), /await requireUser\("sube"\);[\s\S]{0,1200}if \(magaza\) return <StaffShopHelp/);
   // Şube kütüğü okunamazsa yöneticinin Yardım'ı bugünkü içerikle açılır; ön getirme çiziminin bitişi yutulmaz

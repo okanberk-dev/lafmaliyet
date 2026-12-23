@@ -1,5 +1,7 @@
 import { money, monthLabel, num, pct, tl } from "../../format";
 import { dayRangeTR } from "../../asilpos/sales";
+import type { Dil } from "../../dil";
+import { ayDegeriMetin } from "../../month-settings-metin";
 import type { OptionKind, SiteRevenue } from "../../site-sales/calc";
 import type { SiteSalesLine } from "../../site-sales/schema";
 import type { StockLayer } from "../fifo";
@@ -189,8 +191,8 @@ export function partTimeCountText(rows: readonly Pick<StaffCost, "calledDays">[]
 }
 
 /** Bağlantısız part-time uyarısı (hücre ve Maaşlar) */
-export function partTimeUnlinkedText(people: readonly Pick<Staff, "name">[]): string {
-  return `${people.map((p) => p.name).join(", ")}: Vardiya kişisi bağlı değil, çağrıldığı gün bilinmiyor; günlük ücret sayılmadı (tahmin yok). Maaşlar'da Vardiya bağlantısını seçin.`;
+export function partTimeUnlinkedText(people: readonly Pick<Staff, "name">[], dil: Dil = "tr"): string {
+  return ayDegeriMetin(dil).partTimeBaglantisiz(people.map((p) => p.name).join(", "));
 }
 
 /** Bağlantısız part-time uyarısının kişisiz hâli (maaşı görmeyen rol): kişi sayısı, ad yok; Maaşlar yöneticinin */

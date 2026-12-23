@@ -18,6 +18,7 @@ import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { formatBytes } from "@/lib/documents";
+import { daysBetween } from "@/lib/reminders";
 import { compressImage } from "@/lib/photo-compress";
 import { DOC_KIND_HINT, DOC_KIND_LABEL, docInputProblem, docKindsFor, docStage, docStatusText, docTitle, expectedKinds, MAX_DOC_BYTES, missingKinds, staffDocUrl, type DocKind } from "@/lib/staff-docs";
 import { addStaffDocument, deleteStaffDocument, updateStaffDocument } from "@/server/actions/staff-docs";
@@ -261,6 +262,7 @@ async function prepareFile(file: File, dil: Dil = "tr"): Promise<{ blob: Blob; n
 }
 
 function DocDialog({ editing, people, storage, onClose }: { editing: Editing; people: DocsPerson[]; storage: boolean; onClose: () => void }) {
+  const dil = useDil();
   const soz = useMetin(belgeMetin);
   const doc = editing.mode === "edit" ? editing.doc : null;
   const [staffId, setStaffId] = useState<string>(editing.mode === "add" && editing.staffId ? String(editing.staffId) : "");

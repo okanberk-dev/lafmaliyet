@@ -10,7 +10,11 @@
  * yazdı: hiçbir ayın rakamı değişmedi. Saf modül: motor, sunucu ve istemci kullanır; tests/ay-ayarlari.test.ts.
  */
 
+import type { Dil } from "@/lib/dil";
+import { cozHata, zMetin } from "@/lib/dil/hata";
 import type { Settings } from "./calc/types";
+import { ortakBicim } from "./dil/ortak-bicim";
+import { ayDegeriMetin } from "./month-settings-metin";
 
 /** Ay bazlı saklanan genel ayarlar (hepsi sayı) */
 export const MONTH_SETTING_KEYS = [
@@ -59,21 +63,21 @@ type Kind = "pct" | "tl" | "int";
 
 /** Ekrandaki ad, biçim ve geçerli aralık (Ayarlar formunun ve eylemin sınırlarıyla aynı) */
 export const VERSION_KEY_INFO: Record<VersionKey, { label: string; kind: Kind; max: number; min?: number }> = {
-  kdv: { label: "Satış KDV", kind: "pct", max: 1 },
-  kdvHizmet: { label: "Hizmet satışı KDV", kind: "pct", max: 1 },
-  komisyon: { label: "POS komisyonu (kasa kartı olmayan ay)", kind: "pct", max: 1 },
-  kartOrani: { label: "Kartlı satış oranı", kind: "pct", max: 1 },
-  fire: { label: "Fire payı", kind: "pct", max: 1 },
-  isciSgk: { label: "İşçi SGK", kind: "pct", max: 1 },
-  isciIssizlik: { label: "İşçi işsizlik", kind: "pct", max: 1 },
-  isverenSgk: { label: "İşveren SGK", kind: "pct", max: 1 },
-  isverenIssizlik: { label: "İşveren işsizlik", kind: "pct", max: 1 },
-  mealCardDaily: { label: "Yemek kartı günlük", kind: "tl", max: 100_000 },
-  mealCardDays: { label: "Yemek kartı ayda gün", kind: "int", max: 31, min: 1 },
-  alisKdvAmbalaj: { label: "Ambalajın alış KDV'si", kind: "pct", max: 1 },
-  alisKdvGida: { label: "Gıdanın alış KDV'si", kind: "pct", max: 1 },
-  hesapSurumu: { label: "Hesap kuralı sürümü", kind: "int", max: CALC_VERSION_MAX, min: 1 },
-  posRate: { label: "POS oranı", kind: "pct", max: 0.1 },
+  kdv: { label: zMetin(ayDegeriMetin, (m) => m.satisKdv), kind: "pct", max: 1 },
+  kdvHizmet: { label: zMetin(ayDegeriMetin, (m) => m.hizmetSatisiKdv), kind: "pct", max: 1 },
+  komisyon: { label: zMetin(ayDegeriMetin, (m) => m.posKomisyonuKasaKarti), kind: "pct", max: 1 },
+  kartOrani: { label: zMetin(ayDegeriMetin, (m) => m.kartliSatisOrani), kind: "pct", max: 1 },
+  fire: { label: zMetin(ayDegeriMetin, (m) => m.firePayi), kind: "pct", max: 1 },
+  isciSgk: { label: zMetin(ayDegeriMetin, (m) => m.isciSgk), kind: "pct", max: 1 },
+  isciIssizlik: { label: zMetin(ayDegeriMetin, (m) => m.isciIssizlik), kind: "pct", max: 1 },
+  isverenSgk: { label: zMetin(ayDegeriMetin, (m) => m.isverenSgk), kind: "pct", max: 1 },
+  isverenIssizlik: { label: zMetin(ayDegeriMetin, (m) => m.isverenIssizlik), kind: "pct", max: 1 },
+  mealCardDaily: { label: zMetin(ayDegeriMetin, (m) => m.yemekKartiGunluk), kind: "tl", max: 100_000 },
+  mealCardDays: { label: zMetin(ayDegeriMetin, (m) => m.yemekKartiAydaGun), kind: "int", max: 31, min: 1 },
+  alisKdvAmbalaj: { label: zMetin(ayDegeriMetin, (m) => m.ambalajinAlisKdvSi), kind: "pct", max: 1 },
+  alisKdvGida: { label: zMetin(ayDegeriMetin, (m) => m.gidaninAlisKdvSi), kind: "pct", max: 1 },
+  hesapSurumu: { label: zMetin(ayDegeriMetin, (m) => m.hesapKuraliSurumu), kind: "int", max: CALC_VERSION_MAX, min: 1 },
+  posRate: { label: zMetin(ayDegeriMetin, (m) => m.posOrani), kind: "pct", max: 0.1 },
 };
 
 /** Saklanan sürüm: genel ayarda `branchId` boş metin */
@@ -92,7 +96,7 @@ export interface SettingVersion {
 
 /** Değişikliğin biçimi: "şu aydan itibaren" (sonraki kayıtlı değişikliğe kadar) ya da "yalnız bu ay" */
 export type ChangeMode = "from" | "only";
-export const CHANGE_MODE_LABELS: Record<ChangeMode, string> = { from: "Şu aydan itibaren", only: "Yalnız bu ay" };
+export const CHANGE_MODE_LABELS: Record<ChangeMode, string> = { from: zMetin(ayDegeriMetin, (m) => m.suAydanItibaren), only: zMetin(ayDegeriMetin, (m) => m.yalnizBuAy) };
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const isMonth = (v: unknown): v is string => typeof v === "string" && MONTH.test(v);
@@ -238,16 +242,17 @@ export function nonDecreasing(sorted: readonly { fromMonth: string; value: numbe
  * dönmez), (3) sonraki kayıtlı sürümden büyük olamaz (araya girince sonraki ay geriye dönerdi; önce o değişiklik
  * kaldırılır). Kapalı aya dokunma ayrıca `closedMonthIn` ile denetlenir
  */
-export function versionChangeProblem(key: VersionKey, sorted: readonly SettingVersion[], base: number, value: number, month: string, mode: ChangeMode): string | null {
+export function versionChangeProblem(key: VersionKey, sorted: readonly SettingVersion[], base: number, value: number, month: string, mode: ChangeMode, dil: Dil = "tr"): string | null {
+  const soz = ayDegeriMetin(dil);
   if (!fromOnlyKey(key)) return null;
-  const label = VERSION_KEY_INFO[key].label;
-  if (mode !== "from") return `${label} yalnız "şu aydan itibaren" girilir: tek aya yazılamaz`;
+  const label = cozHata(VERSION_KEY_INFO[key].label, dil);
+  if (mode !== "from") return soz.yalnizSuAydanItibaren(label);
   const prevMonth = addMonths(month, -1);
   const prev = valueAt(sorted, base, prevMonth);
-  if (value < prev) return `${label} geriye dönmez: ${fromMonthText(prevMonth)} ayında sürüm ${prev} geçerli, daha küçük değer girilemez`;
+  if (value < prev) return soz.geriyeDonmezAyindaSurum(label, fromMonthText(prevMonth, dil), prev);
   const next = sorted.find((v) => v.fromMonth > month);
   if (next && value > next.value) {
-    return `${label}: ${fromMonthText(next.fromMonth)} ayından itibaren sürüm ${next.value} kayıtlı, ondan büyük değer girilemez (önce o değişikliği kaldırın)`;
+    return soz.ayindanItibarenSurumKayitli(label, fromMonthText(next.fromMonth, dil), next.value);
   }
   return null;
 }
@@ -272,23 +277,26 @@ export function closedMonthIn(affected: { from: string; through: string | null }
 
 // ---------------------------------------------------------------- Metinler
 
-const pctText = (v: number) => `%${(Math.round(v * 1_000_000) / 10_000).toLocaleString("tr-TR", { maximumFractionDigits: 4 })}`;
+const pctText = (v: number, dil: Dil) => {
+  const n = ortakBicim(dil).num(Math.round(v * 1_000_000) / 10_000, 4);
+  return dil === "en" ? `${n}%` : `%${n}`;
+};
 
 /** Değerin ekrandaki yazılışı: "%19,75", "330 ₺", "26 gün" */
-export function versionValueText(key: VersionKey, v: number): string {
+export function versionValueText(key: VersionKey, v: number, dil: Dil = "tr"): string {
+  const soz = ayDegeriMetin(dil);
   const kind = VERSION_KEY_INFO[key].kind;
-  if (key === CALC_VERSION_KEY) return `sürüm ${v.toLocaleString("tr-TR")}`;
-  if (kind === "pct") return pctText(v);
-  if (kind === "int") return `${v.toLocaleString("tr-TR")} gün`;
-  return `${v.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺`;
+  if (key === CALC_VERSION_KEY) return soz.surum(ortakBicim(dil).num(v, 3));
+  if (kind === "pct") return pctText(v, dil);
+  if (kind === "int") return soz.gun(ortakBicim(dil).num(v, 3));
+  return `${ortakBicim(dil).num(v, 2)} ₺`;
 }
 
-const MONTH_NAMES = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 /** "2026-10" → "Ekim 2026"; başlangıç sürümü "ilk ay" */
-export function fromMonthText(month: string): string {
-  if (month <= BASE_MONTH) return "ilk ay";
-  const [y, m] = month.split("-").map(Number);
-  return `${MONTH_NAMES[m - 1]} ${y}`;
+export function fromMonthText(month: string, dil: Dil = "tr"): string {
+  const soz = ayDegeriMetin(dil);
+  if (month <= BASE_MONTH) return soz.ilkAy;
+  return ortakBicim(dil).monthLabel(month);
 }
 
 /** Sayının ayrılma hâli eki, okunuşunun son sesine göre: 2026'dan, 2027'den, 2025'ten, 2040'tan */
@@ -302,23 +310,25 @@ export function numberAblative(n: number): string {
 }
 
 /** "Ekim 2026'dan itibaren", "Ocak 2027'den itibaren", "ilk aydan itibaren" */
-export function fromMonthAblative(month: string): string {
-  if (month <= BASE_MONTH) return "ilk aydan";
+export function fromMonthAblative(month: string, dil: Dil = "tr"): string {
+  const soz = ayDegeriMetin(dil);
+  if (month <= BASE_MONTH) return soz.ilkAydan;
   const y = Number(month.slice(0, 4));
-  return `${fromMonthText(month)}'${numberAblative(y)}`;
+  return dil === "en" ? fromMonthText(month, dil) : `${fromMonthText(month, dil)}'${numberAblative(y)}`;
 }
 
 /** Etkilenen ayların yazılışı: "Ekim 2026", "Ekim 2026 – Kasım 2026", "Ekim 2026'dan itibaren" */
-export function affectedText(a: { from: string; through: string | null }): string {
-  if (a.through === null) return `${fromMonthAblative(a.from)} itibaren`;
-  if (a.through === a.from) return fromMonthText(a.from);
-  return `${fromMonthText(a.from)} – ${fromMonthText(a.through)}`;
+export function affectedText(a: { from: string; through: string | null }, dil: Dil = "tr"): string {
+  const soz = ayDegeriMetin(dil);
+  if (a.through === null) return soz.itibaren(fromMonthAblative(a.from, dil));
+  if (a.through === a.from) return fromMonthText(a.from, dil);
+  return `${fromMonthText(a.from, dil)} – ${fromMonthText(a.through, dil)}`;
 }
 
 /** İşlem geçmişinin satırı: "İşveren SGK %15,75 → %19,75 (Ocak 2027'den itibaren)" */
-export function changeLogText(key: VersionKey, before: number, after: number, affected: { from: string; through: string | null }, branchName?: string | null): string {
+export function changeLogText(key: VersionKey, before: number, after: number, affected: { from: string; through: string | null }, branchName?: string | null, dil: Dil = "tr"): string {
   const who = branchName ? `${branchName} ` : "";
-  return `${who}${VERSION_KEY_INFO[key].label} ${versionValueText(key, before)} → ${versionValueText(key, after)} (${affectedText(affected)})`;
+  return `${who}${cozHata(VERSION_KEY_INFO[key].label, dil)} ${versionValueText(key, before, dil)} → ${versionValueText(key, after, dil)} (${affectedText(affected, dil)})`;
 }
 
 /**
@@ -384,9 +394,10 @@ export function sgkRateMonths(months: readonly string[], legalMonths: Readonly<R
 }
 
 /** sgkOffLegal'ın yönlendirmesi: "Açık Kasım 2026'da işveren SGK %15,75, yasal orandan 4 puan farklı: …" */
-export function sgkOffLegalText(off: { month: string; value: number }, legal: number): string {
-  const points = (Math.abs(off.value - legal) * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
-  return `Açık ${fromMonthText(off.month)} ayında işveren SGK ${pctText(off.value)}, yasal orandan ${points} puan farklı: Maaşlar › SGK oranları'nda ${fromMonthText(off.month)} seçip "şu aydan itibaren" ${pctText(legal)} girin (kapalı aylar eski oranla kalır).`;
+export function sgkOffLegalText(off: { month: string; value: number }, legal: number, dil: Dil = "tr"): string {
+  const soz = ayDegeriMetin(dil);
+  const points = ortakBicim(dil).num(Math.abs(off.value - legal) * 100, 2);
+  return soz.acikAyindaIsverenSgk(fromMonthText(off.month, dil), pctText(off.value, dil), points, fromMonthText(off.month, dil), pctText(legal, dil));
 }
 
 /**

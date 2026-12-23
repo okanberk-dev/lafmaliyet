@@ -5,16 +5,28 @@
  */
 
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { test } from "node:test";
 
+import { pendingRulesNotice } from "../src/lib/bordro/rules";
+import { partTimeUnlinkedText } from "../src/lib/calc/engine/model-tanimlari";
 import * as k from "../src/lib/checklists";
 import { listBlock } from "../src/lib/checklist-month";
 import { cozHata } from "../src/lib/dil/hata";
+import { fromMonthAblative, sgkOffLegalText, versionValueText } from "../src/lib/month-settings";
 import { advanceProblem, balanceWarning } from "../src/lib/staff-advances";
 import { docInputProblem, docKindCountryProblem, docStatusText, docTitle } from "../src/lib/staff-docs";
 import { calisanYokMetni } from "../src/lib/sube-tipi";
 import * as v from "../src/lib/vardiya";
 import { applyDraft, draftSummary, draftToCells, shiftDraftSystem, SHIFT_DRAFT_SYSTEM } from "../src/lib/vardiya-taslak";
+
+/** `server-only` taşıyan modül testte boş işaretle yüklenir */
+async function sunucu<T>(yol: string): Promise<T> {
+  const require = createRequire(import.meta.url);
+  const p = require.resolve("server-only");
+  require.cache[p] = { id: p, filename: p, loaded: true, exports: {} } as unknown as NodeJS.Module;
+  return (await import(yol)) as T;
+}
 
 const hazir: v.ShiftPreset[] = [
   { key: "morning", label: "Sabahçı", startMin: 540, endMin: 1080 },
@@ -113,4 +125,22 @@ test("personel avansı: ret ve uyarı iki dilde", () => {
   const ret = advanceProblem({ kind: "kesinti", amount: 100, date: "2026-12-14" }, { balance: 50, today: "2026-12-14" })!;
   assert.deepEqual([ret, cozHata(ret, "en")], ["Kesinti kalan avansı aşamaz", "The deduction can’t be more than the advance balance"]);
   assert.equal(balanceWarning(200, 100, "en")?.title, "The advance balance is more than one month’s net pay");
+});
+
+test("maaşlar: ay değeri, SGK uyarısı, bordro kuralı ve bağlantı metinleri iki dilde", () => {
+  assert.deepEqual([versionValueText("isverenSgk", 0.1975), versionValueText("isverenSgk", 0.1975, "en")], ["%19,75", "19.75%"]);
+  assert.deepEqual([fromMonthAblative("2027-01"), fromMonthAblative("2027-01", "en")], ["Ocak 2027'den", "January 2027"]);
+  assert.match(sgkOffLegalText({ month: "2026-12", value: 0.1575 }, 0.1975, "en"), /December 2026/);
+  assert.match(sgkOffLegalText({ month: "2026-12", value: 0.1575 }, 0.1975, "en"), /15\.75%/);
+  assert.equal(pendingRulesNotice(2030, "en"), "The payroll and withholding tax rules for 2030 haven’t been entered yet (worked out with 2027).");
+  assert.match(partTimeUnlinkedText([{ name: "Ayşe" }]), /^Ayşe: Vardiya kişisi bağlı değil/);
+  assert.match(partTimeUnlinkedText([{ name: "Ayşe" }], "en"), /^Ayşe: not linked to a person in Shifts/);
+});
+
+test("sabit giderin hatırlatıcı cümlesi: Türkçesi bugünkü, İngilizcede tutar ve ay İngilizce yazılır", async () => {
+  const { fixedReminderMessage } = await sunucu<typeof import("../src/server/data/fixed-follow")>("../src/server/data/fixed-follow");
+  const r = { updated: [{ title: "Kira", from: 192000, to: 240000 }], later: [{ title: "Kira", month: "2027-01", amount: 1250 }], manual: [] };
+  assert.equal(fixedReminderMessage(r), "Ödemeler'deki “Kira” hatırlatıcısı da güncellendi: 192.000 ₺ → 240.000 ₺ (KDV dahil). Ödemeler'deki “Kira” hatırlatıcısı Ocak 2027 itibarıyla 1.250 ₺ (KDV dahil) sayılır; nakit planı da öyle öder.");
+  assert.equal(fixedReminderMessage(r, "en"), "The “Kira” reminder in Payments was updated too: ₺192,000 → ₺240,000 (VAT included). The “Kira” reminder in Payments counts as ₺1,250 (VAT included) from January 2027; the cash plan pays it that way too.");
+  assert.equal(fixedReminderMessage({ updated: [], later: [], manual: [] }, "en"), null);
 });

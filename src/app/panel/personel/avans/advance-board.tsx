@@ -222,6 +222,7 @@ function AdvanceDialog({
   today: string;
   onClose: () => void;
 }) {
+  const dil = useDil();
   const soz = useMetin(belgeMetin);
   const { sayiOku, tl } = useBicim();
   const [staffId, setStaffId] = useState(adding.staffId ? String(adding.staffId) : "");

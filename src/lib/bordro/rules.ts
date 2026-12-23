@@ -7,6 +7,9 @@
  * oran uydurulmaz; tablodaki açıklanmamış değer (`pending`) önceki yılın değeriyle sürer ve panel uyarır (pendingRulesNotice). Yalnız `overridable` kural (SGK işveren payı) saklı ayardan elle değişir. Saf modül; tests/bordro.test.ts.
  */
 
+import type { Dil } from "../dil";
+import { ayDegeriMetin } from "../month-settings-metin";
+
 import { RULES_2026 } from "./rules-2026";
 import { RULES_2027 } from "./rules-2027";
 
@@ -135,25 +138,26 @@ export function rulesFor(year: number, overrides?: RuleOverrides): RulesFor {
 }
 
 /** Uyarıdaki kısa adlar (kuralın yolu → ad) */
-const PENDING_NAMES: Record<string, string> = {
-  "ucret.asgariBrut": "asgari ücret",
-  "ucret.tarife": "gelir vergisi tarifesi",
-  "ucret.asgariIstisna": "asgari ücret istisnası",
-  "sgk.pek": "SGK prime esas kazanç sınırları",
-  "sgk.asgariUcretDestegi": "asgari ücret desteği",
+const PENDING_NAMES: Record<string, keyof typeof ayDegeriMetin.tr.kuralAdi> = {
+  "ucret.asgariBrut": "asgariBrut",
+  "ucret.tarife": "tarife",
+  "ucret.asgariIstisna": "asgariIstisna",
+  "sgk.pek": "pek",
+  "sgk.asgariUcretDestegi": "asgariUcretDestegi",
 };
 
 /**
  * Panelin uyarısı (Ayarlar, Maaşlar, Nakit planı): yılın tablosu yoksa ya da tablodaki bir değer açıklanmamışsa
  * "2027 değeri henüz girilmedi (2026 ile hesaplanıyor): asgari ücret, gelir vergisi tarifesi …"; yoksa null
  */
-export function pendingRulesNotice(year: number): string | null {
+export function pendingRulesNotice(year: number, dil: Dil = "tr"): string | null {
+  const m = ayDegeriMetin(dil);
   const r = rulesFor(year);
-  if (r.fromYear !== year) return `${year} bordro ve stopaj kuralları henüz girilmedi (${r.fromYear} ile hesaplanıyor).`;
+  if (r.fromYear !== year) return m.kuralYiliYok(year, r.fromYear);
   if (!r.pending.length) return null;
   const fallback = r.pending[0].pending!.fallbackYear;
-  const names = r.pending.map((p) => PENDING_NAMES[p.key] ?? p.title.toLocaleLowerCase("tr"));
-  return `${year} değeri henüz girilmedi (${fallback} ile hesaplanıyor): ${names.join(", ")}.`;
+  const names = r.pending.map((p) => (PENDING_NAMES[p.key] ? m.kuralAdi[PENDING_NAMES[p.key]] : p.title.toLocaleLowerCase("tr")));
+  return m.kuralDegeriYok(year, fallback, names.join(", "));
 }
 
 /** Tablodaki bütün kurallar sırasıyla (testler) */
@@ -175,7 +179,7 @@ export function allRules(r: PayrollYearRules): Rule[] {
 export { kurus as r2 } from "../money";
 
 /** Aylar (YYYY-MM) arasındaki yılların uyarıları, sırayla ve tekrarsız (Maaşlar, Ayarlar, Nakit planı ufku) */
-export function pendingRulesNotices(months: readonly string[]): string[] {
+export function pendingRulesNotices(months: readonly string[], dil: Dil = "tr"): string[] {
   const years = [...new Set(months.map((m) => Number(m.slice(0, 4))))].sort((a, b) => a - b);
-  return years.map(pendingRulesNotice).filter((n): n is string => n !== null);
+  return years.map((y) => pendingRulesNotice(y, dil)).filter((n): n is string => n !== null);
 }

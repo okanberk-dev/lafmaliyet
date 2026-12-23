@@ -270,6 +270,7 @@ function itemFieldOf(text: string, lo: number | null): ItemError["field"] {
 
 /** Madde ekle / düzenle: tür, ad, bölüm, açıklama; sayıda birim ve aralık; zorunlu */
 function ItemDialog({ templateId, item, sections, onClose }: { templateId: number; item: ItemDTO | null; sections: string[]; onClose: () => void }) {
+  const dil = useDil();
   const m = useMetin(kontrolMetin);
   const [type, setType] = useState<ChecklistItemType>(item?.type ?? "check");
   const [label, setLabel] = useState(item?.label ?? "");

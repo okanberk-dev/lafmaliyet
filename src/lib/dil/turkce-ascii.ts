@@ -8,161 +8,164 @@ adisyona adisyonda adisyondaki adisyonlar adisyonlarda adisyonlardan adisyonu ad
 adlarla adres adrese adresi adresin adresinden adresini adresinizi adresle adresler adresleri adresli adreste
 afiyet aidat ait aktar aktarma aktarmalar aktif al alabilirsiniz alacak alan alana alanlar alma almak almayacak
 almaz alt alta alternatif altta ama ambalaj ana anahtar anahtarla anahtarlar analiz ancak anda andaki andan
-anki anla ara arada arama aramada aramak aramayla aranacaklar aranan arayabilirsiniz arda arka artan artar
-asgari asistan asistana asistanla ata atla atlanacak atlanacaklar atlananlar avans avanslar avanstan ay aya
-ayar ayarlama ayarlanabilir ayarlanamayabilir ayarlar ayda aydaki aydan aylar az azalan azalt bak
-bakabilirsiniz bakar bakarken bakiye bakiyeleri bakiyesi bakiyeye banka bankada bankaya banknot bara barda
-bardan barkod barkodla barkodlar barkodu barkodun barkodunda barkodunu barkodunun bas basan basana basar
-basmada basmaz bayram beden bedeni bej bekleme beklemeden beklemek beklemiyor beklenecek beklenen beklenenden
-beklenene beklenir bekleniyor beklenmeyen bekler beklerken beklet bekletildi bekletilecek bekletilir
-bekletilmez bekletiyor bekletme bekletmek bekletmez bekleyen bekleyenler bekleyin bekleyip bekliyor belge
-belgede belgedeki belgeler belgeleri belgelerin belgenin belgesi belgesidir belgesinde belgesine belgesini
-belgesiz belgeye belgeyi belgeyle belirle belirleme belirlendi belirler belirleyin belirsiz belli ben benim
-benzemiyor benzer beri beyan beyanname beyannamesi bicim bildirdi bildirebilirsiniz bildirgesi bildirilecek
-bildirilemeyen bildirilen bildirilir bildirim bildirimi bildiriminde bildirimine bildiriminin bildiriminiz
-bildirimler bildirimlere bildirimleri bildirin bildirir bildirmedi bilgi bilgiler bilgileri bilgileriniz
-bilgilerle bilgisayar bilgisayara bilgisayarda bilgisayardaki bilgisayardan bilgisi bilgisinde bilinen
-biliniyor bilinmeyen bilinmez bilinmiyor bilinmiyorsa biliyor biliyorum bilmiyor binlik bir biraz birazdan
-birbirinin birden birebir biri birikimli birim birimi biriminde birini biriyle birlikte biten bitenler biter
-bitime bitince bitir bitirdikten bitirebilirsiniz bitirildi bitirilebilir bitiriliyor bitirin bitirince
-bitirmeden bitirmesini bitiyor bitki bitsin bitti bittikten bittiyse borca borcu bordro boy boylar boyluda boyu
-boyunca bozuk bozulan bozulsa bu bul bulgu bulgular bulmak bulun bulunamayan bulunan bulundu bulunmayan bulunur
-bulut buluta bulutta buluttan buna bundan bunu bunun bununla burada buradan buraya buz cadde cift cihaz cihaza
-cihazda cihazdaki cihazdan cihazlar cihazlara cihazlardaki cins ciro ciroda cirodan cirosu cirosuna cirosunun
-ciroya ciroyla ciroyu cmt cum cuma cumartesi da daha dahil dahildir dahilse daire dairesi daki dakika dakikada
-damga dan davet dayanak de defter defterdeki defterdekinden defteri deger dek deki demeniz demoda demosunun
-demoyu den dene deneme denemeniz denemesi denemeydi denemeyi denendi denene denenecek denenir deneniyor
-denenmeyecek dener denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor denetlenir
-denetleniyor denetlenmedi denetler denetleyin denetleyip deneyecek deneyin denince departman depo depoda
-depolar deposu depoya depoyu der derece derin derleme derlenemedi destek destekle desteklemiyor desteklenmiyor
-devam devir devirle devirleri devirlerin devirlerinde devralan devralma devredecek devreden devrederken
-devredildiyse devredilmez devret devri devrindeki devrinden devriyle deyin deyince dezenfekte dikkat dil dilde
-dili dilimi dilimleri dilinde dilini dinliyor diske diye diyebilirsiniz diyene dk dokunarak dokundu dokunmatik
-dokunmaz dokunulan dokunulmaz dokunun dokununca dokunup dokunur dolaba dolan dolar dolarsa doldu doldur
-doldurabilir doldurabilirsiniz doldurdu doldurma doldurulamaz doldurulan dolduruldu doldurulmaya doldurulur
-doldurun doldurur dolu doluluk dolunca dosya dosyada dosyadaki dosyadan dosyalar dosyaya dosyayla duraklat
-duran durdu durdurana durduruldu durdurun durdurur durum duruma durumdaysa durumu durumunu durumuyla durur
-dururken duvar duyurular ebat ebatlar edebilir edelim eden eder edersiniz edildi edilebilecek edilecek edilemez
-edilen edileni edilip edilir edilmedi edilmeli edilmez edilsin edin edip ek eki ekibinize ekin ekip ekle ekleme
-eklemek eklemesini eklendi eklenebilir eklenecek eklenemedi eklenemez eklenen eklenene eklenenler eklenince
-eklenir eklenmeden eklenmedi eklenmez ekler ekleyin ekleyince ekleyip ekran ekrana ekranda ekrandaki ekrandan
-ekranlar eksi eksik eksikle eksikler eksikleri eksiye ekstra ekstre el eldeki elden ele elektrik eline elle
-emin eminim engel engeli engelleri entegrasyonu envanter erdi erer erken ertele erteleme ertelemek ertelendi
-ertelenemez erteleyin ertesi eski eskileri eskilerini eskisi eskisinden et etiketiyle etiketle etkilenmez
-etkiliyor etkiliyorsa etkin etkinlik etkisi etkisizdir etme etmek etmez etti ev evdeki evet eyl eylemler
-eylemleri ezmez fark farklar farkta fatura faturada faturadaki faturadan faturalar faturalara faturalardaki
-faturalardan faturaya fazla feneri fi firma firmaya fiyat fiyata fiyatla fiyatlar fiziksel forma formun
-formunda formuyla fotokopisi galeriden garson garsona gece geceler gecenin gecikenler gecikti gel geldi
-geldiniz geldiyse gelebilir gelecek gelecekte gelen gelene gelince gelir geliyor gelmeden gelmedi gelmesi
-gelmez gelmiyor gelsin genel genelde geneli geneline genellikle gereken gerekir gerekirse gerekiyordu
-gerekiyorsa gerekli gerekmez gerektirir gerektirmeyen geri getirilecek getirir gezin gibi gidecek gidemedi
-gidemez giden gider gideri giderine giderler giderleri giderlerle gidiyor gir girdikten girdirin girecek
-giremez giren girenler girer girerse girersiniz girildi girilecek girilecekler girilemez girilen girilene
-girilince girilir giriliyor girilmeden girilmedi girilmez girilmezse girin girintili girip girmedi girmesi
-girmez girsin git gitmeden gitmedi gitmesin gitmeyecek gitmez gitmezse gitmiyor gitti giyim gizle gizlemeyi
-gizlendi gizlenecek gizlenir gizli gri gruba grubu grubuna grup grupta gruptaki haber hafta haftada haftadan
-haftam haftaya hammadde hammaddeler hammaddeye hane haneli hanesi hangi hangilerinin hangisi harcama harcamada
-harcamalar harcamaya hareket hareketi hareketler hareketleri hareketlerine hareketlerini harf harfe harfiyle
-harfle harfleri hasar hata havale haz hedef hedefi hedefin hediye hediyesi hemen hep hepsi hepsini herkes
-herkese herkesin hesaba hesap hesapla hesaplanmaz hesaplar hesaplarda hesapta hesaptaki hesaptan hf hijyen
-hizmet hizmetler iade iadede iadeleri iadesi iadesinde iadesini iadesinin iki ikinci ikisi ikisini ikiz ikram
-ile ileri ilerledi iletin iletir ilk ilkesiyle imi imza inceleyip inde indir indirildi indirilecek indirilemedi
-indiriliyor indirilmedi indirilmesi indirim indirime indirimi indirimini indirimleri indirimli indirimsiz
-indirin indirip indirmek indirmesi inen iner ini iniz inizi inizle inmeyen internete internetine internetinizi
-internetteki iptal iptalde iptali iptaline iptaller iptalleri ipucu isim istasyon istasyonlar istedi istek
-istekleri isteklerinizin istekten istemez istemezseniz istemine istendi istenir istenirse istenmeyen istensin
-ister isterse isteyen isteyenler isteyin istiyor ithalat itibaren itmedi iyle iz izi izin izinli izlemek
-izlenen izler izni kablolu kabloluda kablosunu kabul kabulde kabuldeki kabule kadar kadarki kafe kafede
-kafedeki kafeden kafelerdir kafenin kafeniz kafeye kahve kal kala kalabilir kalacak kalacaklar kalamaz kalan
-kalandan kalem kalemde kalemden kaleme kalemi kalemin kalemine kalemini kalemler kalemlerde kalemleri
-kalemlerin kalkar kalmak kamera kameraya kamerayla kanal kanalda kapak kapanacak kapanan kapananlar
-kapananlardan kapanmaz kapat kapatan kapatana kapatma kapatmak kapatmaya kapsamda kar karakter karakterden
-karamel karaokede karaokesi karar karara kararmaz karekod karekodda karekodu kargo kart kartla kartta karttan
-kas kasa kasada kasadaki kasadan kasalar kasaya kasiyer kat katalog katalogda kategori kategoride kategoriden
-kategoriler kategorilerde kategorileri kategorinin kategorisi kategorisindeki kategorisini kategorisiz
-kategoriye kategoriyi kayar kaybederseniz kaybolan kayboldu kaybolmaz kaybolur kayboluyor kayda
-kaydedebilirsiniz kaydederseniz kaydedildi kaydedilemedi kaydedilen kaydedilene kaydedilir kaydediliyor
-kaydedilmedi kaydedilmez kaydedin kaydedince kaydet kaydetme kaydetmeden kaydetmek kaydetti kaydettim kaynak
-kaynaklar kaynakta kelime kenara kenardan kenarlar kenarlardan kendi kendime kendini kendinize kendisi
-kesemiyorsa keser kesildi kesilen kesilir kesiliyorsa kesilmez kesilse kesimindedir kesin kesinti kesintisi
-kesintiyi kesirli kez kilidi kilit kilitle kilitlendikten kilitlenince kilitlenmez kilitleyin kilitli kiloyla
-kim kime kimin kimle kimlik kimse kimsede kimsenin kipi kipinde kipindeki kipindeydi kipinin kipte kira klasik
-klavye klavyesi klavyeyle kod kodda kodla kodlar kodlardan kodlu kodsuz kodu kodum kodunda kodundaki kodundan
-kodunu kodunun kodunuz kodunuzla kodunuzu koduyla kolay koli kolileri komisyon komisyonlar komisyonu komut
-komutla kondu konsol konsolu konsolun konsoluna konsolunda konsolundaki konsolundan konsolunun kontrol konur
-koparmaz koptu kopuk kopyala kopyalanacak korundu korunur korunuyor koruyucu kota koy koyu kozmetik kredi
-kritik kullan kullanabilirsiniz kullanan kullanma kullanmak kur kurabilir kurabilirsiniz kural kurala kurana
-kurdu kurduktan kurmaz kurtarma kurucu kurucusu kurulacak kurulan kuruldu kurulduysa kurulmaz kurulsun kurulu
-kurulum kurulumda kurulumluktur kurulumu kurulumun kurulumunda kurulumunuz kurulunca kurulup kurulur kuruluyor
-kurumlar kurun kurunca kurye kusurlu kusurluysa kutu kutular kutulara kutularda kutunuza kutusuna kutusunun
-kutuya kuyrukta le lekeli ler leri lerini li lisans liste listede listedeki listeden listelenemedi listelenen
-listelenir listeler listelerde listeleri listelerin listelerini listenin listesi listesinde listesindeki
-listesinden listesine listesini listeye listeyi listeyle madde maddeler maddeleri maddelerini maddeleriyle
-maddeyi mahalle mahsubu makinesi makinesini mal mali maliyet maliyeti maliyetini maliyetiyle maliyetler
-maliyetlerde malzeme marj masa masada masadaki masalar masaya masraf matrah mavi mehmet merkez merkezde mesai
-mesajdaki metin metni mevcut meyveli mi mikrofon miktar miktarlar misiniz mn mobil mod moddan modemde modemden
-modu modunda modunu montaj montlu mu muaf muayene muayenesi muhasebe muhasebeci mutfak na nakde nakdi nakdine
-nakdini nakit nakiti nakitse nakitten nda ndaki ndan nde nden ne neden nedene nedeni nedeninde nedenini
-nedeniyle nedenler negatif neler nerede nereden neredeyse nereye nevresim neye neyi neyin ni nin nis nitelik
-nitelikler nitelikte nokta nota notlar notsuz notu numune numuneyi nun oca oda ok okuma okumayla okunan okundu
-okunmuyorsa okunur okunuyor okur okut okutabilir okutan okutanlara okutarak okutma okutmada okutmadaki okutmak
-okutmalar okutmaya okuttu okutulacak okutulan okutulanlar okutulanlarla okutulduysa okutulmayan okutulmaz
-okutulunca okutuluyor okutun okutuyor okuyabilir okuyamaz okuyucu okuyucusu okuyucusuyla okuyucuyla okuyun
-olabilir olacak olamaz olan olanlar olarak olaylar oldu olmadan olmayan olmayanlar olmaz olsa olsun olun olunca
-olup olur olursa ona onay onaya onayda onaydan onayla onaylama onaylamadan onaylamak onaylanamaz onaylanan
-onaylanana onaylanmaz onaylar onaylayabilir onaylayacak onaylayamaz onaylayan oncesi ondan onlara onu onun
-orada oradan oralarda oran orandaki oranla oranlara oraya orijinal ort orta ortada ortak ortalama ortamda
-ortanca otomatik oturum oturumda oturumlar oturumu oturumunuz ozeti paket paketinin paleti panelde paneldeki
-panelden panele paneli panelin panelinde panelindeki panelinden paneline panelinin panelinize panelinizi
-panelinki paneliyle panelle panoya para parametre parasut parlama parola parolada parolalar parolayla
-partilerle pasif pasife patron patrona patronun paya paz pazar pazartesi pencere pencerede penceresi
-penceresinde penceresinden penceresine penceresinin pencereyi pencereyle perakende personel personele personeli
-personelin pik plana planda plandan planla platformda platformdaki platformlara platformu platformun porsiyon
-posta postada postadaki postalar postayla prim prizdeyken profil profilde profili profilinde profilini
-programdan programlara pzt raf rafta raftaki rakam rakama rakamdan rakamlar rapor rapora raporda raporlar
-raporlarda raporsuz raporu raporudur raporun raporuna raporunda raporundakinden raporundan raporunu raporunun
-raporuyla reddeder reddedildi reddedilen reddedin reddet reddetti reddi reklam rengi renginizi renk renkleri
-renkli restoran ret reyon rezerv rezervasyon rezervasyonda rezervasyonlar rezervasyonsuz rezervasyonu rol rolde
-roldeki rolden rolle roller rollere rulo sa saat saate saati saatin saatinde saatinden saatine saatini saatiyle
-saatler saatlere saatleri saatlerin saatli saatlik saatsiz saatte saattekidir saatten saattir sabah sabahki
-sabit sabitle sabitleme sabitlemesi sabitlemeyi sabitlendi sabitlenir sabitlensin sabitler sahibe sahibi
-sahibin sahibine sahibiyle sahip sahipken sahiplikten sahiptir sakin saklama saklamaz saklanan sal saniye
-saniyede sapma satan satanlar satir satirlar satmaz sayan sayar sayfa sayfada sayfadakileri sayfadan sayfalama
-sayfalar sayfaya sayi sayilan saymak saymaya saymaz seferde seferlik seferlikti sekme sekmede sekmeleri
-sekmesinde sekmesiyle sekmeyi senaryo senet senkron sepet sepeti sepetler serbest seri seriden serileri servis
-servisi servisine ses sesi sesini sesinin sesler sesleri seslerinin sesli sessiz seti setleri seviyeler
-seviyeye si sil silemez siler silin silindi silinecek silinemez silinen silinir silinmeden silinmedi
-silinmesini silinmez silinsin silme silmek silmeyi simgesi simgesinden sini sistem sisteme sistemin sitede
-sitedeki sitedekiyle siteden sitenin siteye siteyle siyah siz sizin sizinki sizinkiler slibi slibindeki
-slipinde slipindeki sn sol soldan solu soluk son sona sonda sonra sonradan sonraki sonrakilere sonraya sonu
-sonucu sonucun sonuna sonunda sonundan sonunu sor sormak soru sorulan sorular sorulmaz sorulur soruluyor sorun
-sorunca sorunlar sorunlu sorunlular sorunu sorusunu soyad sss stok stokla stoklu stokta stoktan su sube sunucu
-sunucuda sunucudakini sunucunun sunucusuna sunucusunda sunucuya susar susturuldu sut sutun sutunlar ta
-tabletler tablette tablo tabloda tablodan tablolar tadilat tahmin tahmindir tahmini tahminidir tahsil tahsilat
-tahsilata tahsilattan taki takim takvimde takvimi talebi tam tamam tamamen tamamla tamamlanabilir tamamlanamaz
-tamamlanan tamamlananlar tamamlanmaz tamamlar tamamlayan tane tanesi tara taramadan tarif tarih tarihe tarihi
-tarihinde tarihinden tarihine tarihini tarihiyle tarihler tarihleriyle tarihli tarihten taslak taslakta tatil
-tazelenir te tek teknik tekrar tekstili telefon telefona telefonda telefondaki telefondan telefonla telefonlar
-telefonu telefonum telefonun telefonuna telefonunda telefonunuz telefonunuza telefonunuzdaki telefonunuzu tem
-tema temaya temizle temizlenmesini temizleyin temizlik tercih terminaliyle termometreyi termostat ters teslim
+anki anla ara arada arama aramada aramak aramaya aramayla aranacaklar aranan arayabilirsiniz arda arka artan
+artar asgari asistan asistana asistanla ata atla atlanacak atlanacaklar atlananlar avans avanslar avanstan ay
+aya ayar ayarlama ayarlanabilir ayarlanamayabilir ayarlar ayda aydaki aydan aylar aylara aylarda aylardan az
+azalan azalt bak bakabilirsiniz bakar bakarken bakiye bakiyeleri bakiyesi bakiyeye banka bankada bankaya
+banknot bara barda bardan barkod barkodla barkodlar barkodu barkodun barkodunda barkodunu barkodunun bas basan
+basana basar basmada basmaz bayram beden bedeni bej bekleme beklemeden beklemek beklemiyor beklenecek beklenen
+beklenenden beklenene beklenir bekleniyor beklenmeyen bekler beklerken beklet bekletildi bekletilecek
+bekletilir bekletilmez bekletiyor bekletme bekletmek bekletmez bekleyen bekleyenler bekleyin bekleyip bekliyor
+belge belgede belgedeki belgeler belgeleri belgelerin belgenin belgesi belgesidir belgesinde belgesine
+belgesini belgesiz belgeye belgeyi belgeyle belirle belirleme belirlendi belirler belirleyin belirsiz belli ben
+benim benzemiyor benzer beri beyan beyanname beyannamesi bicim bildirdi bildirebilirsiniz bildirgesi
+bildirilecek bildirilemeyen bildirilen bildirilir bildirim bildirimi bildiriminde bildirimine bildiriminin
+bildiriminiz bildirimler bildirimlere bildirimleri bildirin bildirir bildirmedi bilgi bilgiler bilgileri
+bilgileriniz bilgilerle bilgisayar bilgisayara bilgisayarda bilgisayardaki bilgisayardan bilgisi bilgisinde
+bilinen biliniyor bilinmeyen bilinmez bilinmiyor bilinmiyorsa biliyor biliyorum bilmiyor binlik bir biraz
+birazdan birbirinin birden birebir biri birikimli birim birimi biriminde birini biriyle birlikte biten bitenler
+biter bitime bitince bitir bitirdikten bitirebilirsiniz bitirildi bitirilebilir bitiriliyor bitirin bitirince
+bitirmeden bitirmesini bitiyor bitki bitsin bitti bittikten bittiyse borca borcu bordro bordrodan bordroyu boy
+boylar boyluda boyu boyunca bozuk bozulan bozulsa bu bul bulgu bulgular bulmak bulun bulunamayan bulunan
+bulundu bulunmayan bulunur bulut buluta bulutta buluttan buna bundan bunlardan bunu bunun bununla burada
+buradan buraya buz cadde cift cihaz cihaza cihazda cihazdaki cihazdan cihazlar cihazlara cihazlardaki cins ciro
+ciroda cirodan cirosu cirosuna cirosunun ciroya ciroyla ciroyu cmt cum cuma cumartesi da daha dahil dahildir
+dahilse daire dairesi daki dakika dakikada damga dan davet dayanak de defter defterdeki defterdekinden defteri
+deger dek deki demeniz demoda demosunun demoyu den dene deneme denemeniz denemesi denemeydi denemeyi denendi
+denene denenecek denenir deneniyor denenmeyecek dener denetim denetimidir denetimini denetlenecek denetlenemedi
+denetlenemiyor denetlenir denetleniyor denetlenmedi denetler denetleyin denetleyip deneyecek deneyin denince
+departman depo depoda depolar deposu depoya depoyu der derece derin derleme derlenemedi destek destekle
+desteklemiyor desteklenmiyor devam devir devirle devirleri devirlerin devirlerinde devralan devralma devredecek
+devreden devrederken devredildiyse devredilmez devret devri devrindeki devrinden devriyle deyin deyince
+dezenfekte dikkat dil dilde dili dilimi dilimleri dilinde dilini dinliyor diske diye diyebilirsiniz diyene dk
+dokunarak dokundu dokunmatik dokunmaz dokunulan dokunulmaz dokunun dokununca dokunup dokunur dolaba dolan dolar
+dolarsa doldu doldur doldurabilir doldurabilirsiniz doldurdu doldurma doldurulamaz doldurulan dolduruldu
+doldurulmaya doldurulur doldurun doldurur dolu doluluk dolunca dosya dosyada dosyadaki dosyadan dosyalar
+dosyaya dosyayla duraklat duran durdu durdur durdurana durduruldu durdurun durdurup durdurur durum duruma
+durumdaysa durumu durumunu durumuyla durur dururken duruyor duruyorsa duvar duyurular ebat ebatlar edebilir
+edelim eden eder edersiniz edildi edilebilecek edilecek edilemez edilen edileni edilip edilir edilmedi edilmeli
+edilmez edilsin edin edip ediyor ek eki ekibinize ekin ekip ekle ekleme eklemek eklemesini eklendi eklenebilir
+eklenecek eklenemedi eklenemez eklenen eklenene eklenenler eklenince eklenir eklenmeden eklenmedi eklenmez
+ekler ekleyin ekleyince ekleyip ekran ekrana ekranda ekrandaki ekrandan ekranlar eksi eksik eksikle eksikler
+eksikleri eksiye ekstra ekstre ekte ekten el eldeki elden ele elektrik eline elle emin eminim engel engeli
+engelleri entegrasyonu envanter erdi erer erken ertele erteleme ertelemek ertelendi ertelenemez erteleyin
+ertesi esas eski eskileri eskilerini eskisi eskisinden et etiketiyle etiketle etkilenmez etkiliyor etkiliyorsa
+etkin etkinlik etkisi etkisizdir etme etmek etmez etti ettir ev evdeki evet eyl eylemler eylemleri ezmez fark
+farklar farkta fatura faturada faturadaki faturadan faturalar faturalara faturalardaki faturalardan faturaya
+fazla feneri fi firma firmaya fiyat fiyata fiyatla fiyatlar fiziksel forma formun formunda formuyla fotokopisi
+galeriden garson garsona gece geceler gecenin gecikenler gecikti gel geldi geldiniz geldiyse gelebilir gelecek
+gelecekte gelen gelene gelince gelir geliyor gelmeden gelmedi gelmesi gelmez gelmiyor gelsin genel genelde
+geneli geneline genellikle gereken gerekir gerekirse gerekiyordu gerekiyorsa gerekli gerekmez gerektirir
+gerektirmeyen geri geriye getirilecek getirir gezin gibi gidecek gidemedi gidemez giden gider giderde gidere
+gideri giderin giderine giderler giderleri giderlerle gidiyor gir girdi girdikten girdirin girecek giremez
+giren girenler girer girerse girersiniz girildi girilecek girilecekler girilemez girilen girilene girilince
+girilir giriliyor giriliyorsa girilmeden girilmedi girilmez girilmezse girin girintili girip giriyor girmedi
+girmesi girmeyecekse girmez girmiyor girsin git gitmeden gitmedi gitmesin gitmeyecek gitmez gitmezse gitmiyor
+gitti giyim gizle gizlemeyi gizlendi gizlenecek gizlenir gizli gri gruba grubu grubuna grup grupta gruptaki
+haber hafta haftada haftadan haftam haftaya hammadde hammaddeler hammaddeye hane haneli hanesi hangi
+hangilerinin hangisi harcama harcamada harcamalar harcamaya hareket hareketi hareketler hareketleri
+hareketlerine hareketlerini harf harfe harfiyle harfle harfleri hasar hata havale haz hazine hedef hedefi
+hedefin hediye hediyesi hem hemen hep hepsi hepsini herkes herkese herkesin hesaba hesap hesapla hesaplanamaz
+hesaplanmaz hesaplar hesaplarda hesapta hesaptaki hesaptan hf hijyen hizmet hizmetler iade iadede iadeleri
+iadesi iadesinde iadesini iadesinin iki ikinci ikisi ikisini ikiz ikram ile ileri ilerledi iletin iletir ilk
+ilkesiyle imalat imi imza inceleyip inde indir indirildi indirilecek indirilemedi indiriliyor indirilmedi
+indirilmesi indirim indirime indirimi indirimini indirimleri indirimli indirimsiz indirin indirip indirmek
+indirmesi inen iner ini iniz inizi inizle inmeyen internete internetine internetinizi internetteki iptal
+iptalde iptali iptaline iptaller iptalleri ipucu isim istasyon istasyonlar istedi istek istekleri
+isteklerinizin istekten istemez istemezseniz istemine istendi istenir istenirse istenmeyen istensin ister
+isterse isteyen isteyenler isteyin istiyor ithalat itibaren itmedi iyle iz izi izin izinli izlemek izlenen
+izler izni kaba kablolu kabloluda kablosunu kabul kabulde kabuldeki kabule kadar kadarki kafe kafede kafedeki
+kafeden kafelerdir kafenin kafeniz kafeye kahve kal kala kalabilir kalacak kalacaklar kalamaz kalan kalandan
+kalem kalemde kalemden kaleme kalemi kalemin kalemine kalemini kalemler kalemlerde kalemleri kalemlerin kalkar
+kalmak kamera kameraya kamerayla kanal kanalda kapak kapanacak kapanan kapananlar kapananlardan kapanmaz kapat
+kapatan kapatana kapatma kapatmak kapatmaya kapsamda kar karakter karakterden karamel karaokede karaokesi karar
+karara kararmaz karekod karekodda karekodu kargo kart kartla kartta karttan kas kasa kasada kasadaki kasadan
+kasalar kasaya kasiyer kat katalog katalogda kategori kategoride kategoriden kategoriler kategorilerde
+kategorileri kategorinin kategorisi kategorisinde kategorisindeki kategorisini kategorisiz kategoriye
+kategoriyi kayar kaybederseniz kaybolan kayboldu kaybolmaz kaybolur kayboluyor kayda kaydedebilirsiniz
+kaydederseniz kaydedildi kaydedilemedi kaydedilen kaydedilene kaydedilince kaydedilir kaydediliyor kaydedilmedi
+kaydedilmez kaydedin kaydedince kaydet kaydetme kaydetmeden kaydetmek kaydetti kaydettim kaynak kaynaklar
+kaynakta kelime kenara kenardan kenarlar kenarlardan kendi kendime kendini kendinize kendisi kesemiyorsa keser
+kesildi kesilen kesilir kesiliyorsa kesilmez kesilse kesimindedir kesin kesinti kesintileri kesintisi kesintiyi
+kesirli kez kilidi kilit kilitle kilitlendikten kilitlenince kilitlenmez kilitleyin kilitli kiloyla kim kime
+kimin kimle kimlik kimse kimsede kimsenin kipi kipinde kipindeki kipindeydi kipinin kipte kira klasik klavye
+klavyesi klavyeyle kod kodda kodla kodlar kodlardan kodlu kodsuz kodu kodum kodunda kodundaki kodundan kodunu
+kodunun kodunuz kodunuzla kodunuzu koduyla kolay koli kolileri komisyon komisyonlar komisyonu komut komutla
+kondu konsol konsolu konsolun konsoluna konsolunda konsolundaki konsolundan konsolunun kontrol konur koparmaz
+koptu kopuk kopyala kopyalanacak korundu korunur korunuyor koruyucu kota koy koyu kozmetik kredi kritik kullan
+kullanabilirsiniz kullanan kullanma kullanmak kur kurabilir kurabilirsiniz kural kurala kurana kurdu kurduktan
+kurmaz kurtarma kurucu kurucusu kurulacak kurulan kuruldu kurulduysa kurulmaz kurulsun kurulu kurulum kurulumda
+kurulumluktur kurulumu kurulumun kurulumunda kurulumunuz kurulunca kurulup kurulur kuruluyor kurumlar kurun
+kurunca kurye kusurlu kusurluysa kutu kutular kutulara kutularda kutunuza kutusuna kutusunun kutuya kuyrukta le
+lekeli ler leri lerini li lisans liste listede listedeki listeden listelenemedi listelenen listelenir listeler
+listelerde listeleri listelerin listelerini listenin listesi listesinde listesindeki listesinden listesine
+listesini listeye listeyi listeyle madde maddeler maddeleri maddelerini maddeleriyle maddeyi mahalle mahsubu
+makinesi makinesini mal mali maliyet maliyeti maliyetini maliyetiyle maliyetler maliyetlerde malzeme marj masa
+masada masadaki masalar masaya masraf matrah matrahla mavi mehmet merkez merkezde mesai mesajdaki metin metni
+mevcut meyveli mi mikrofon miktar miktarlar misiniz mn mobil mod moddan modele modemde modemden modu modunda
+modunu montaj montlu mu muaf muayene muayenesi muhasebe muhasebeci muhasebecinizle mutfak na nakde nakdi
+nakdine nakdini nakit nakiti nakitse nakitten nda ndaki ndakiler ndan nde nden ne neden nedene nedeni nedeninde
+nedenini nedeniyle nedenler negatif neler nerede nereden neredeyse nereye nevresim neye neyi neyin ni nin nis
+nitelik nitelikler nitelikte nokta nota notlar notsuz notu numune numuneyi nun oca oda ok okuma okumayla okunan
+okundu okunmuyorsa okunur okunuyor okur okut okutabilir okutan okutanlara okutarak okutma okutmada okutmadaki
+okutmak okutmalar okutmaya okuttu okutulacak okutulan okutulanlar okutulanlarla okutulduysa okutulmayan
+okutulmaz okutulunca okutuluyor okutun okutuyor okuyabilir okuyamaz okuyucu okuyucusu okuyucusuyla okuyucuyla
+okuyun olabilir olacak olamaz olan olanlar olarak olaylar oldu olmadan olmayan olmayanlar olmaz olsa olsun olun
+olunca olup olur olursa ona onay onaya onayda onaydan onayla onaylama onaylamadan onaylamak onaylanamaz
+onaylanan onaylanana onaylanmaz onaylar onaylayabilir onaylayacak onaylayamaz onaylayan oncesi ondan onlara onu
+onun orada oradan oralarda oran orandaki orandan oranla oranlar oranlara oranlarla oraya orijinal ort orta
+ortada ortak ortalama ortamda ortanca otomatik oturum oturumda oturumlar oturumu oturumunuz ozeti paket
+paketinin paleti panelde paneldeki panelden panele paneli panelin panelinde panelindeki panelinden paneline
+panelinin panelinize panelinizi panelinki paneliyle panelle panoya para parametre parasut parlama parola
+parolada parolalar parolayla partilerle pasif pasife patron patrona patronun paya paz pazar pazartesi pencere
+pencerede penceresi penceresinde penceresinden penceresine penceresinin pencereyi pencereyle perakende personel
+personele personeli personelin pik plana planda plandan planla platformda platformdaki platformlara platformu
+platformun porsiyon posta postada postadaki postalar postayla prim prime primi prizdeyken profil profilde
+profili profilinde profilini programdan programlara puan pzt raf rafta raftaki rakam rakama rakamdan rakamlar
+rapor rapora raporda raporlar raporlarda raporsuz raporu raporudur raporun raporuna raporunda raporundakinden
+raporundan raporunu raporunun raporuyla reddeder reddedildi reddedilen reddedin reddet reddetti reddi reklam
+rengi renginizi renk renkleri renkli restoran ret reyon rezerv rezervasyon rezervasyonda rezervasyonlar
+rezervasyonsuz rezervasyonu rol rolde roldeki rolden rolle roller rollere rulo sa saat saate saati saatin
+saatinde saatinden saatine saatini saatiyle saatler saatlere saatleri saatlerin saatli saatlik saatsiz saatte
+saattekidir saatten saattir sabah sabahki sabit sabitle sabitleme sabitlemesi sabitlemeyi sabitlendi sabitlenir
+sabitlensin sabitler sahibe sahibi sahibin sahibine sahibiyle sahip sahipken sahiplikten sahiptir sakin saklama
+saklamaz saklanan sal saniye saniyede sapma satan satanlar satir satirlar satmaz sayan sayar sayfa sayfada
+sayfadakileri sayfadan sayfalama sayfalar sayfaya sayi sayilan saymak saymaya saymaz seferde seferlik
+seferlikti sekme sekmede sekmeleri sekmesinde sekmesiyle sekmeyi senaryo senet senkron sepet sepeti sepetler
+serbest seri seriden serileri servis servisi servisine ses sesi sesini sesinin sesler sesleri seslerinin sesli
+sessiz seti setleri seviyeler seviyeye si sil silebilirsiniz silemez siler silin silindi silinebilir silinecek
+silinemez silinen silinir silinirse silinmeden silinmedi silinmesini silinmez silinsin silme silmek silmeyi
+simgesi simgesinden sini sistem sisteme sistemin sitede sitedeki sitedekiyle siteden sitenin siteye siteyle
+siyah siz sizin sizinki sizinkiler slibi slibindeki slipinde slipindeki sn sol soldan solu soluk son sona sonda
+sonra sonradan sonraki sonrakilere sonraya sonu sonucu sonucun sonuna sonunda sonundan sonunu sor sormak soru
+sorulan sorular sorulmaz sorulur soruluyor sorun sorunca sorunlar sorunlu sorunlular sorunu sorusunu soyad sss
+stok stokla stoklu stokta stoktan su sube sunucu sunucuda sunucudakini sunucunun sunucusuna sunucusunda
+sunucuya susar susturuldu sut sutun sutunlar ta tabletler tablette tablo tabloda tablodan tablolar tablosuna
+tablosunda tablosuyla tadilat tahmin tahmindir tahmini tahminidir tahsil tahsilat tahsilata tahsilattan taki
+takim takvimde takvimi talebi tam tamam tamamen tamamla tamamlanabilir tamamlanamaz tamamlanan tamamlananlar
+tamamlanmaz tamamlar tamamlayan tane tanesi tara taramadan tarif tarifesi tarih tarihe tarihi tarihinde
+tarihinden tarihine tarihini tarihiyle tarihler tarihleriyle tarihli tarihten taslak taslakta tatil tazelenir
+te tek teknik tekrar tekstili telefon telefona telefonda telefondaki telefondan telefonla telefonlar telefonu
+telefonum telefonun telefonuna telefonunda telefonunuz telefonunuza telefonunuzdaki telefonunuzu tem tema
+temaya temizle temizlenmesini temizleyin temizlik tercih terminaliyle termometreyi termostat ters teslim
 teslimat teslimde teslimden teslime teslimi tipi tire tireden toplam toplama toplamdan toplamlara toplu
 transferi transferine transferiyle transferle tutar tutardaki tutardan tutarla tutarlar tutarlarla tutmuyor
 tutmuyorsa tuttu tutulmadan tutulmaz tutulur tutun tutup tutuyor un unda undan unuttum unutulan unvan urun uyan
 uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar uygulamaya uygulamayla uygulamaz
 uygulananlar uygulanmayacak uygulanmayan uygulanmaz uygular uygun uyku uykuya uymuyor uyumaz uyumlu uyumu
-uyumunu uyuyor uzakta uzaktaki uzaktan uzat uzatma uzun vade var vardiya varken varsa ve ver verdi verdim
-verdiyseniz veresiye vergi vergisi veri verildi verildiyse verilecek verilemez verilen veriler verilerinizi
-verilir verilmedi verilmeyi verilmez verilmiyor verin verince verip verir verisi verisini veriyle vermeden
-vermedi vermezseniz vermiyor vitrinde webde webin wi ya yan yana yandan yap yapabilir yapamaz yapan yapana
-yapar yaparken yapma yapmak yapsa yatak yaz yazabilir yazabilirsiniz yazamaz yazan yazar yazarak yazarkasa
-yazarkasada yazarkasadan yazma yazmadan ye yedek yedekle yedekler yedekleri yedekte yedekten yemek yeni yeniden
-yenile yenileme yenilemeniz yenilendi yenilenecek yenilenemedi yenilenen yenilenir yenileniyor yenilenmeli
-yeniler yenilerini yenileyebilirsiniz yenileyin yenileyince yenileyip yenisi yenisini yenisiyle yer yerde
-yerden yere yerel yeri yerin yerinde yerine yerler yerlerde yerlere yeter yetki yetkiler yetkileri yetkilerini
-yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkisi yetkisinden yetkiye yetkiyi yetmiyor yi
-yine yinelenen yinelenir yok yokken yoklar yoksa yoktu yoktur yol yola yolda yoldan yolla yolu yolunda yu yulaf
-yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam zaman zamana zamlar zarar zarara zaten zayi zayisi zayisine
-zayiyi zeynep zil zilde zili ziyaret ziyarette zorunlu zorunludur zorunluyken
+uyumunu uyuyor uzakta uzaktaki uzaktan uzat uzatma uzun vade var vardiya vardiyalardan varken varsa ve ver
+verdi verdim verdiyseniz veresiye vergi vergisi veri verildi verildiyse verilecek verilemez verilen veriler
+verilerinizi verilir veriliyor verilmedi verilmeyi verilmez verilmiyor verin verince verip verir verisi
+verisini veriyle vermeden vermedi vermezseniz vermiyor vitrinde webde webin wi ya yan yana yandan yap yapabilir
+yapamaz yapan yapana yapar yaparken yapma yapmak yapsa yasal yatak yaz yazabilir yazabilirsiniz yazamaz yazan
+yazar yazarak yazarkasa yazarkasada yazarkasadan yazma yazmadan ye yedek yedekle yedekler yedekleri yedekte
+yedekten yemek yeni yeniden yenile yenileme yenilemeniz yenilendi yenilenecek yenilenemedi yenilenen yenilenir
+yenileniyor yenilenmeli yeniler yenilerini yenileyebilirsiniz yenileyin yenileyince yenileyip yenisi yenisini
+yenisiyle yer yerde yerden yere yerel yeri yerin yerinde yerine yerler yerlerde yerlere yeter yetki yetkiler
+yetkileri yetkilerini yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkisi yetkisinden
+yetkiye yetkiyi yetmiyor yi yine yinelenen yinelenir yok yokken yoklar yoksa yoktu yoktur yol yola yolda yoldan
+yolla yolu yolunda yu yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam zaman zamana zamlar zarar
+zarara zaten zayi zayisi zayisine zayiyi zeynep zil zilde zili ziyaret ziyarette zorunlu zorunludur zorunluyken
 `
     .split(/\s+/)
     .filter(Boolean),

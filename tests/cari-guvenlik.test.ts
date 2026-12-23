@@ -8,8 +8,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = turkceKaynak;
 const SETTLE = "src/server/cari/settle.ts";
 
 function files(dir: string): string[] {

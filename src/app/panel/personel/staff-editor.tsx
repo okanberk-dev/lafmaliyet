@@ -9,6 +9,7 @@ import { tryAction } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { EASE_OUT, SPRING_PRESS } from "@/components/akmanos/lib/motion-ease";
 import { SERIES } from "@/components/charts";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Button, buttonClass, IconButton } from "@/components/ui/button";
 import { Card, CardFooter, CardHeader, Well } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -23,10 +24,13 @@ import type { LegalSlipInput } from "@/lib/bordro/payroll";
 import { BRANCH_REQUIRED } from "@/lib/branches";
 import { shiftMonth, staffCost, type RangeStatus, type StaffCost, type StaffHistoryEntry } from "@/lib/calc/engine";
 import { extrasLookLikeMealCard, type StaffWarning } from "@/lib/calc/personnel";
-import { parseNumberTR } from "@/lib/calc/expr";
 import type { Settings, Staff, StaffKind } from "@/lib/calc/types";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
+import { cozHata } from "@/lib/dil/hata";
+import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
 import { linkValue, parseLinkValue, type StaffLinkOptions } from "@/lib/staff-link";
-import { monthLabel, num, pct, tl } from "@/lib/format";
 import { ANA_PARA_BICIMI } from "@/lib/para";
 import { fromMonthText, sgkOffLegal, sgkOffLegalText, sgkRateMonths, unionClosedMonths } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
@@ -37,6 +41,7 @@ import { pinSection } from "../ayarlar/pin-scroll";
 import { CountUp, HeadIcon, ShareBreakdown } from "../giderler/expenses-client";
 import { amountChangeText, choiceValue, entryAt, rangeText, spanText, startText, type EffectText, type MonthChoice } from "../giderler/history-text";
 import { Disclosure, EffectNote, HistoryList, MonthChoiceField, RangeBadge, ResumeDialog, StopDialog } from "../giderler/history-ui";
+import { personelMetin } from "./personel-metin";
 import { checkRates, RATE_KEYS, ratesChanged, toRateTexts, type RateKey, type Rates, type RateTexts } from "./rates";
 
 /** Liste satırı: maaş bu aya (ayrılmışsa son ayına, başlamadıysa ilk ayına) göre; geçmiş ve silme izni ile */
@@ -89,29 +94,31 @@ export type StaffBranches = { options: { id: string; name: string }[]; fallback:
 
 type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
-const RATE_FIELDS: { key: RateKey; label: string; hint?: string }[] = [
-  { key: "isciSgk", label: "İşçi SGK primi (%)", hint: "Brütten kesilir" },
-  { key: "isciIssizlik", label: "İşçi işsizlik (%)" },
-  { key: "isverenSgk", label: "İşveren SGK (%)", hint: "Gelir-gider ve Maaşlar bununla; yasal oran aşağıda" },
-  { key: "isverenIssizlik", label: "İşveren işsizlik (%)" },
+const RATE_FIELDS = (soz: typeof personelMetin.tr): { key: RateKey; label: string; hint?: string }[] => [
+  { key: "isciSgk", label: soz.isciSgkPrimi, hint: soz.bruttenKesilir },
+  { key: "isciIssizlik", label: soz.isciIssizlik },
+  { key: "isverenSgk", label: soz.isverenSgk, hint: soz.gelirGiderVeMaaslar },
+  { key: "isverenIssizlik", label: soz.isverenIssizlik },
 ];
 
 /** Boş alan 0 sayılır; yazılmış ama sayı olmayan metin geçersizdir */
 /** SGK oranları bölümünün çapası: ⌘K'daki "SGK oranı" kaydı buraya iner */
 const RATES_ANCHOR = "sgk-oranlari";
 
-const parseOrZero = (text: string) => (text.trim() === "" ? 0 : parseNumberTR(text));
-const invalidAmount = (text: string) => {
-  const v = parseOrZero(text);
+const parseOrZero = (text: string, dil: Dil = "tr") => (text.trim() === "" ? 0 : sayiYa(bicim(dil).sayiOku(text)));
+const invalidAmount = (text: string, dil: Dil = "tr") => {
+  const v = parseOrZero(text, dil);
   return v === null || v < 0;
 };
+/** Okunamayan tutarın iletisi: İngilizcede iki türlü okunan sayı ("1,5") sorulur */
+const amountError = (text: string, invalid: string, dil: Dil = "tr") => (belirsizMi(bicim(dil).sayiOku(text)) ? sayiMetin(dil).belirsiz : invalidAmount(text, dil) ? invalid : null);
 
 /** "30.000 ₺ net" ya da "30.000 ₺ net + 2.000 ₺ ek" */
-const salaryLabel = (net: number, extras: number) => `${tl(net)} net${extras ? ` + ${tl(extras)} ek` : ""}`;
+const salaryLabel = (net: number, extras: number, dil: Dil = "tr") => `${bicim(dil).tl(net)} net${extras ? personelMetin(dil).ek(bicim(dil).tl(extras)) : ""}`;
 
 /** Maaşın etiketi türüyle: "30.000 ₺ net + yemek kartı", part-time "günlük 1.500 ₺ + 2.000 ₺ ek" (Faz 5) */
-const payLabel = (kind: StaffKind, x: { netSalary: number; extras: number; mealCard: boolean; dailyWage: number }) =>
-  `${kind === "part_time" ? `günlük ${tl(x.dailyWage)}${x.extras ? ` + ${tl(x.extras)} ek` : ""}` : salaryLabel(x.netSalary, x.extras)}${x.mealCard ? " + yemek kartı" : ""}`;
+const payLabel = (kind: StaffKind, x: { netSalary: number; extras: number; mealCard: boolean; dailyWage: number }, dil: Dil = "tr") =>
+  `${kind === "part_time" ? personelMetin(dil).gunluk(bicim(dil).tl(x.dailyWage), x.extras ? personelMetin(dil).ek(bicim(dil).tl(x.extras)) : "") : salaryLabel(x.netSalary, x.extras, dil)}${x.mealCard ? personelMetin(dil).yemekKarti : ""}`;
 
 /** Satırın hesap girdisi (Staff): Maaşlar'daki hesap motorla aynı (staffCost) */
 const staffOf = (x: Pick<StaffRow, "id" | "name" | "netSalary" | "extras" | "mealCard" | "kind" | "dailyWage" | "userId" | "personRef">): Staff => ({
@@ -128,17 +135,18 @@ const staffOf = (x: Pick<StaffRow, "id" | "name" | "netSalary" | "extras" | "mea
 });
 
 /** Bağlantının iki yanı: "Ayşe Yılmaz · ayse@… (Marina)" ya da "Mert (Vardiya'da adıyla)" */
-function linkLabel(value: string, links: StaffLinkOptions, branchName: (id: string | null) => string | null): string | null {
+function linkLabel(value: string, links: StaffLinkOptions, branchName: (id: string | null) => string | null, dil: Dil = "tr"): string | null {
+  const soz = personelMetin(dil);
   const { userId, personRef } = parseLinkValue(value);
   if (userId !== null) {
     const u = links.users.find((x) => x.id === userId);
-    if (!u) return `Panel hesabı #${userId}`;
+    if (!u) return soz.panelHesabi(userId);
     const b = branchName(u.branchId);
     return `${u.name} · ${u.email}${b ? ` (${b})` : ""}${u.active ? "" : " · pasif"}`;
   }
   if (personRef !== null) {
     const n = links.names.find((x) => x.ref === personRef);
-    return `${n?.name ?? personRef.slice(2)} (Vardiya'da adıyla, hesabı yok)`;
+    return soz.vardiyaDaAdiylaHesabi(n?.name ?? personRef.slice(2));
   }
   return null;
 }
@@ -160,10 +168,13 @@ function useFlash(): [number | null, (id: number) => void] {
 
 /** Satırın altındaki açıklamalar: "Kasım 2026 itibarıyla 32.000 ₺ net", "Ekim 2026 itibarıyla · önce 30.000 ₺ net" */
 function ChangeLines({ row, className }: { row: StaffRow; className?: string }) {
+  const dil = useDil();
+  const soz = useMetin(personelMetin);
+  const { monthLabel } = useBicim();
   const { entry, prev } = entryAt(row.history, row.valueMonth);
-  const since = entry?.versionId && prev ? `${monthLabel(entry.fromMonth!)} itibarıyla · önce ${payLabel(row.kind, prev)}` : null;
+  const since = entry?.versionId && prev ? soz.itibariylaOnce(monthLabel(entry.fromMonth!), payLabel(row.kind, prev, dil)) : null;
   const up = row.history.find((h) => h.versionId !== null && h.fromMonth! > row.valueMonth && (!row.endMonth || h.fromMonth! <= row.endMonth));
-  const next = up ? `${monthLabel(up.fromMonth!)} itibarıyla ${payLabel(row.kind, up)}` : null;
+  const next = up ? soz.itibariyla(monthLabel(up.fromMonth!), payLabel(row.kind, up, dil)) : null;
   if (!since && !next) return null;
   return (
     <span className={cn("block space-y-0.5 text-xs leading-5 font-normal text-ink-mute", className)}>
@@ -239,6 +250,9 @@ export function StaffEditor({
    */
   oranlarKilitli?: boolean;
 }) {
+  const dil = useDil();
+  const soz = useMetin(personelMetin);
+  const { monthLabel, pct, tl } = useBicim();
   const [eff, setEff] = useState<Effective>(() => defaultEffective(effectiveMonths));
   const reduce = useCalmMotion();
   const ratesId = useId();
@@ -255,7 +269,7 @@ export function StaffEditor({
     closedAll,
     sgkLegal.rate,
   );
-  const [r, setR] = useState<RateTexts>(() => toRateTexts(savedRates));
+  const [r, setR] = useState<RateTexts>(() => toRateTexts(savedRates, dil));
   const [ratesBusy, setRatesBusy] = useState(false);
   const [editing, setEditing] = useState<StaffRow | "new" | null>(null);
   const [stopping, setStopping] = useState<StaffRow | null>(null);
@@ -268,14 +282,14 @@ export function StaffEditor({
 
   // Kayıtlı oranlar değişince (kayıttan sonra ya da başka ay seçilince) el değmemiş alanlar yeni ayın oranını alır
   const ratesKey = RATE_KEYS.map((k) => savedRates[k]).join("|");
-  const [syncedRates, setSyncedRates] = useState({ key: ratesKey, texts: toRateTexts(savedRates) });
+  const [syncedRates, setSyncedRates] = useState({ key: ratesKey, texts: toRateTexts(savedRates, dil) });
   if (syncedRates.key !== ratesKey) {
-    const next = toRateTexts(savedRates);
+    const next = toRateTexts(savedRates, dil);
     setSyncedRates({ key: ratesKey, texts: next });
     setR((cur) => Object.fromEntries(RATE_KEYS.map((k) => [k, cur[k] === syncedRates.texts[k] ? next[k] : cur[k]])) as RateTexts);
   }
-  const check = checkRates(r);
-  const ratesDirty = ratesChanged(r, savedRates);
+  const check = checkRates(r, dil);
+  const ratesDirty = ratesChanged(r, savedRates, dil);
 
   // ⌘K "SGK oranı" (/panel/personel#sgk-oranlari) bölümü açık getirir; aynı sayfada çapaya gelince de açılır (palet
   // aynı sayfada tarayıcının çapa gezinmesini kullanır, nav.ts samePageHash). Ayarlar'ın bölüm deseni
@@ -365,14 +379,14 @@ export function StaffEditor({
       .map((x) => ({ id: x.id, name: x.name, netSalary: x.netSalary, extras: x.extras, mealCard: x.mealCard, dailyWage: x.dailyWage, effectiveFrom: x.valueMonth }));
 
   async function stop(x: StaffRow, lastMonth: string) {
-    const done = await run(endStaff(x.id, lastMonth), `${x.name} durduruldu`);
+    const done = await run(endStaff(x.id, lastMonth), soz.durduruldu(x.name));
     if (done) setFlash(x.id);
     return !!done;
   }
 
   async function resume(x: StaffRow, fromMonth: string, mode: "clear" | "copy") {
     if (mode === "clear") {
-      const done = await run(endStaff(x.id, null), `${x.name} devam ediyor`);
+      const done = await run(endStaff(x.id, null), soz.devamEdiyor(x.name));
       if (done) setFlash(x.id);
       return !!done;
     }
@@ -383,7 +397,7 @@ export function StaffEditor({
         ...unchanged(),
         { id: null, name: x.name, netSalary: x.netSalary, extras: x.extras, mealCard: x.mealCard, kind: x.kind, dailyWage: x.dailyWage, effectiveFrom: fromMonth, branchId: x.branchId },
       ]),
-      `${x.name} ${monthLabel(fromMonth)} itibarıyla devam ediyor`,
+      soz.itibariylaDevamEdiyor(x.name, monthLabel(fromMonth)),
       true,
     );
     const created = done?.changes.find((c) => !staff.some((s) => s.id === c.id));
@@ -392,7 +406,7 @@ export function StaffEditor({
   }
 
   async function unstop(x: StaffRow) {
-    const done = await run(endStaff(x.id, null), `${x.name}: bitiş ayı kaldırıldı`);
+    const done = await run(endStaff(x.id, null), soz.bitisAyiKaldirildi(x.name));
     if (done) setFlash(x.id);
   }
 
@@ -404,7 +418,7 @@ export function StaffEditor({
     if (!res) return;
     // Sunucu son sözü söyler: kapanmış bir ayın maaş hesabına girmişse silmez, nedenini yazar
     if (!res.ok) return toast.error(res.error);
-    toast.success(`${deleting.name} silindi`);
+    toast.success(soz.silindi(deleting.name));
     setDeleting(null);
     setEditing(null);
   }
@@ -414,26 +428,26 @@ export function StaffEditor({
     const h = x.history[i];
     const prev = x.history[i - 1];
     if (!h || !prev) return;
-    setUndoing({ row: x, versionId, fromMonth: h.fromMonth!, label: payLabel(x.kind, h), back: payLabel(x.kind, prev) });
+    setUndoing({ row: x, versionId, fromMonth: h.fromMonth!, label: payLabel(x.kind, h, dil), back: payLabel(x.kind, prev, dil) });
   }
 
   async function confirmUndo() {
     if (!undoing) return;
-    const done = await run(deleteStaffVersion(undoing.versionId), "Değişiklik geri alındı");
+    const done = await run(deleteStaffVersion(undoing.versionId), soz.degisiklikGeriAlindi);
     if (!done) return;
     setFlash(undoing.row.id);
     setUndoing(null);
   }
 
   function discardRates() {
-    setR(toRateTexts(savedRates));
-    toast("Oran değişiklikleri geri alındı");
+    setR(toRateTexts(savedRates, dil));
+    toast(soz.oranDegisiklikleriGeriAlindi);
   }
 
   async function saveRates() {
     if (!check.ok) {
       setRatesOpen(true);
-      return toast.error(check.formError ?? Object.values(check.errors)[0] ?? "Oranları kontrol edin");
+      return toast.error(check.formError ?? Object.values(check.errors)[0] ?? soz.oranlariKontrolEdin);
     }
     setRatesBusy(true);
     const res = await tryAction(() =>
@@ -450,36 +464,36 @@ export function StaffEditor({
     setRatesBusy(false);
     if (!res) return;
     if (!res.ok) return toast.error(res.error);
-    if (!res.data.changes.length) return void toast("Değişiklik yok", { description: `Oranlar ${fromMonthText(eff.month)} için zaten bu değerlerde.` });
-    toast.success("SGK oranları kaydedildi", { description: res.data.changes.join(" · ") });
+    if (!res.data.changes.length) return void toast(soz.degisiklikYok, { description: soz.oranlarIcinZatenBu(fromMonthText(eff.month, dil)) });
+    toast.success(soz.sgkOranlariKaydedildi, { description: res.data.changes.join(" · ") });
   }
 
-  const rateSummary = `İşçi ${pct(rates.isciSgk, 2)} + ${pct(rates.isciIssizlik, 2)} · İşveren ${pct(rates.isverenSgk, 2)} + ${pct(rates.isverenIssizlik, 2)}`;
+  const rateSummary = soz.isciIsveren(pct(rates.isciSgk, 2), pct(rates.isciIssizlik, 2), pct(rates.isverenSgk, 2), pct(rates.isverenIssizlik, 2));
   const addButton = (
     <Button size="sm" onClick={() => setEditing("new")}>
-      <Plus size={16} /> Personel ekle
+      <Plus size={16} /> {soz.personelEkle}
     </Button>
   );
 
   /** Satır eylemleri: düzenle, durdur / durdurmayı kaldır, (izin varsa) sil */
   const rowActions = (x: StaffRow) => (
     <div className="flex justify-end gap-1.5">
-      <IconButton label={`${x.name}: düzenle`} onClick={() => setEditing(x)}>
+      <IconButton label={soz.duzenle(x.name)} onClick={() => setEditing(x)}>
         <Pencil size={15} />
       </IconButton>
       {x.status === "active" ? (
         x.endMonth ? (
-          <IconButton label={`${x.name}: durdurmayı kaldır (devam ettir)`} onClick={() => void unstop(x)} disabled={pending}>
+          <IconButton label={soz.durdurmayiKaldirDevamEttir(x.name)} onClick={() => void unstop(x)} disabled={pending}>
             <CirclePlay size={15} />
           </IconButton>
         ) : (
-          <IconButton label={`${x.name}: durdur (ayrıldı)`} onClick={() => setStopping(x)}>
+          <IconButton label={soz.durdurAyrildi(x.name)} onClick={() => setStopping(x)}>
             <CirclePause size={15} />
           </IconButton>
         )
       ) : null}
       {!x.deleteBlocker ? (
-        <IconButton label={`${x.name}: sil`} tone="danger" onClick={() => setDeleting(x)}>
+        <IconButton label={soz.sil(x.name)} tone="danger" onClick={() => setDeleting(x)}>
           <Trash2 size={15} />
         </IconButton>
       ) : null}
@@ -491,8 +505,8 @@ export function StaffEditor({
       {/* Bu ayın personel uyarıları (Faz 5): yemek kartı + Personel yemeği, ekte yemek kartı, part-time çift sayım ve Vardiya
           bağlantısı. Tutarlar kendiliğinden değişmez */}
       {payrollNotices.map((n) => (
-        <Notice key={n} tone="warn" size="sm" title="Bordro kuralı eksik">
-          {n} Nakit planının maaş ve SGK satırı bu yıl için tahminidir; değer açıklanınca girilir.
+        <Notice key={n} tone="warn" size="sm" title={soz.bordroKuraliEksik}>
+          {soz.nakitPlanininMaasVe(n)}
         </Notice>
       ))}
       {warnings.length ? (
@@ -512,28 +526,28 @@ export function StaffEditor({
               <HeadIcon>
                 <Wallet />
               </HeadIcon>
-              <h2 className="text-base font-semibold tracking-tight text-ink">Toplam işveren maliyeti · {monthLabel(currentMonth)}</h2>
-              <InfoTip text="Sabit giderler ve Gelir-gider tablosuna otomatik gider olarak geçer." />
+              <h2 className="text-base font-semibold tracking-tight text-ink">{soz.toplamIsverenMaliyeti(monthLabel(currentMonth))}</h2>
+              <InfoTip text={soz.sabitGiderlerVeGelir} />
             </div>
             <p className="mt-4 text-3xl font-semibold tracking-tight text-ink tabular sm:text-4xl">
               {/* Maaşlar Türk lirasıyla (para birimine bağlı ekran; Sabit giderler'in sayacı sayfanın para birimini alır) */}
               <CountUp value={sums.total} birim={ANA_PARA_BICIMI.birim} />
             </p>
             <p className="mt-1 text-[13px] text-ink-mute">
-              {now.length} kişi · aylık{ratesDirty && check.ok ? " · kaydedilmemiş oranlarla" : ""}
+              {soz.kisiAylik(now.length, ratesDirty && check.ok ? soz.kaydedilmemisOranlarla : "")}
             </p>
           </div>
 
           <Well className="grid w-full grid-cols-2 gap-x-6 gap-y-1 p-3.5 sm:w-auto">
             <div className="min-w-0">
-              <p className="text-[13px] text-ink-mute">Tahmini brüt</p>
+              <p className="text-[13px] text-ink-mute">{soz.tahminiBrut}</p>
               <p className="text-lg font-semibold text-ink tabular">{tl(sums.gross)}</p>
-              <p className="text-xs leading-5 text-ink-mute">Net + işçi kesintileri</p>
+              <p className="text-xs leading-5 text-ink-mute">{soz.netIsciKesintileri}</p>
             </div>
             <div className="min-w-0">
-              <p className="text-[13px] text-ink-mute">İşveren SGK + işsizlik</p>
+              <p className="text-[13px] text-ink-mute">{soz.isverenSgkIssizlik}</p>
               <p className="text-lg font-semibold text-ink tabular">{tl(sums.employerSgk + sums.employerUnemployment)}</p>
-              <p className="text-xs leading-5 text-ink-mute">Brüt üzerinden</p>
+              <p className="text-xs leading-5 text-ink-mute">{soz.brutUzerinden}</p>
             </div>
           </Well>
         </div>
@@ -544,14 +558,14 @@ export function StaffEditor({
           birim={ANA_PARA_BICIMI.birim}
           legendClassName="sm:grid-cols-3 lg:grid-cols-5"
           segments={[
-            { key: "net", label: "Net maaşlar", value: sums.net, color: "var(--foreground)", note: "Personelin eline geçen" },
-            { key: "deductions", label: "İşçi kesintileri", value: sums.deductions, color: "var(--chart-muted)", note: nowLegal ? "SGK, işsizlik, gelir ve damga vergisi" : anyLegal ? "SGK, işsizlik; sürüm 3'te gelir ve damga vergisi de" : "SGK + işsizlik, brütten" },
-            { key: "employerSgk", label: "İşveren SGK", value: sums.employerSgk, color: SERIES[1] },
-            { key: "employerUnemployment", label: "İşveren işsizlik", value: sums.employerUnemployment, color: SERIES[0] },
-            { key: "extras", label: "Yol / prim", value: sums.extras, color: SERIES[2] },
+            { key: "net", label: soz.netMaaslar, value: sums.net, color: "var(--foreground)", note: soz.personelinElineGecen },
+            { key: "deductions", label: soz.isciKesintileri, value: sums.deductions, color: "var(--chart-muted)", note: nowLegal ? soz.sgkIssizlikGelirVe : anyLegal ? soz.sgkIssizlikSurum3 : soz.sgkIssizlikBrutten },
+            { key: "employerSgk", label: soz.isverenSgk2, value: sums.employerSgk, color: SERIES[1] },
+            { key: "employerUnemployment", label: soz.isverenIssizlik2, value: sums.employerUnemployment, color: SERIES[0] },
+            { key: "extras", label: soz.yolPrim, value: sums.extras, color: SERIES[2] },
             // Yemek kartı ve part-time (Faz 5) yalnız varsa
-            ...(sums.mealCard > 0 ? [{ key: "mealCard", label: "Yemek kartı", value: sums.mealCard, color: "var(--viz-4)", note: "Brütleştirilmez" }] : []),
-            ...(sums.dailyWages > 0 ? [{ key: "dailyWages", label: "Part-time günlük ücret", value: sums.dailyWages, color: "var(--viz-3)", note: "Vardiya'daki günler" }] : []),
+            ...(sums.mealCard > 0 ? [{ key: "mealCard", label: soz.yemekKarti2, value: sums.mealCard, color: "var(--viz-4)", note: soz.brutlestirilmez }] : []),
+            ...(sums.dailyWages > 0 ? [{ key: "dailyWages", label: soz.partTimeGunlukUcret, value: sums.dailyWages, color: "var(--viz-3)", note: soz.vardiyaDakiGunler }] : []),
           ]}
         />
       </Card>
@@ -559,27 +573,26 @@ export function StaffEditor({
       <Card>
         <CardHeader
           icon={<Users />}
-          title="Personel maliyeti"
+          title={soz.personelMaliyeti}
           description={
             <>
-              Satıra tıklayınca düzenlenir.{" "}
-              {anyLegal
-                ? "Hesap kuralı sürümü 3: tam zamanlı kişinin brütü yasal bordrodan (gelir vergisi yıl içi kümülatif matrahla, asgari ücret istisnası, damga vergisi, yılın SGK oranları)."
-                : "Brüt = net ÷ (1 − işçi SGK − işçi işsizlik)."}{" "}
+              {soz.satiraTiklayincaDuzenlenir(" ", anyLegal
+                ? soz.hesapKuraliSurumu3
+                : soz.brutNet1Isci, " ")}
               <InfoTip
                 text={
                   anyLegal
-                    ? "Yasal bordro yılın kural tablosuyla hesaplanır (yılın değerleri henüz açıklanmadıysa son bilinen yılın değerleriyle; yukarıdaki uyarı söyler). Maaş değişikliği seçtiğiniz aydan itibaren geçerli olur; önceki aylar eski maaşla kalır."
-                    : "Asgari ücret istisnası nedeniyle kaba bir tahmindir. Maaş değişikliği seçtiğiniz aydan itibaren geçerli olur; önceki aylar eski maaşla kalır."
+                    ? soz.yasalBordroYilinKural
+                    : soz.asgariUcretIstisnasiNedeniyle
                 }
               />
             </>
           }
           meta={
             <>
-              <span>Bu ay · {now.length} kişi</span>
-              {live.length > now.length ? <span className="text-ink-quiet">· Başlayacak · {live.length - now.length}</span> : null}
-              {ended.length ? <span className="text-ink-quiet">· Ayrılan · {ended.length}</span> : null}
+              <span>{soz.buAyKisi(now.length)}</span>
+              {live.length > now.length ? <span className="text-ink-quiet">{soz.baslayacak(live.length - now.length)}</span> : null}
+              {ended.length ? <span className="text-ink-quiet">{soz.ayrilan(ended.length)}</span> : null}
             </>
           }
           actions={addButton}
@@ -587,8 +600,8 @@ export function StaffEditor({
 
         {showSearch ? (
           <div className="px-5 pb-3">
-            <FilterBar active={q.trim() !== ""} onClear={() => setQ("")} shown={visible.length} total={live.length} unit="kişi">
-              <SearchField value={q} onChange={setQ} placeholder="Personel ara" className="w-full sm:w-56" />
+            <FilterBar active={q.trim() !== ""} onClear={() => setQ("")} shown={visible.length} total={live.length} unit={soz.kisi}>
+              <SearchField value={q} onChange={setQ} placeholder={soz.personelAra} className="w-full sm:w-56" />
             </FilterBar>
           </div>
         ) : null}
@@ -596,17 +609,17 @@ export function StaffEditor({
         {!live.length ? (
           <EmptyState
             icon={<Users />}
-            title="Personel yok"
-            description="Personel ekleyip net maaşı yazın; brüt ve işveren maliyeti otomatik hesaplanır, Sabit giderler ve Gelir-gider tablosuna geçer."
+            title={soz.personelYok}
+            description={soz.personelEkleyipNetMaasi}
             action={addButton}
           />
         ) : !visible.length ? (
           <EmptyState
-            title="Bu aramaya uyan personel yok"
-            description="Aramayı kısaltın. Ayrılan personel aşağıdaki Geçmiş bölümünde."
+            title={soz.buAramayaUyanPersonel}
+            description={soz.aramayiKisaltinAyrilanPersonel}
             action={
               <Button size="sm" variant="secondary" onClick={() => setQ("")}>
-                Aramayı temizle
+                {soz.aramayiTemizle}
               </Button>
             }
           />
@@ -621,41 +634,41 @@ export function StaffEditor({
                 <THead>
                   <tr>
                     <TH sticky className="align-bottom">
-                      Personel
+                      {soz.personel}
                     </TH>
                     <TH numeric className={WRAP_HEAD}>
-                      Net maaş
+                      {soz.netMaas}
                     </TH>
                     <TH numeric className={WRAP_HEAD}>
-                      Tahmini brüt
+                      {soz.tahminiBrut}
                     </TH>
                     <TH numeric className={WRAP_HEAD}>
-                      İşçi kesintileri
+                      {soz.isciKesintileri}
                     </TH>
                     <TH numeric className={WRAP_HEAD}>
                       <span className="inline-flex items-end gap-1">
-                        <span>İşveren SGK + işsizlik</span>
-                        <InfoTip text="Brüt üzerinden işveren SGK primi ve işveren işsizlik payı. Altında ikisi ayrı ayrı yazar." className="mb-0.5" />
+                        <span>{soz.isverenSgkIssizlik}</span>
+                        <InfoTip text={soz.brutUzerindenIsverenSgk} className="mb-0.5" />
                       </span>
                     </TH>
                     <TH numeric className={WRAP_HEAD}>
                       <span className="inline-flex items-end gap-1">
-                        <span>Yemek / yol / prim</span>
-                        <InfoTip text="Yol parası, prim gibi aylık ek ödemeler (brütleştirilmez). Yemek kartı ayrı sütunda." className="mb-0.5" />
+                        <span>{soz.yemekYolPrim}</span>
+                        <InfoTip text={soz.yolParasiPrimGibi} className="mb-0.5" />
                       </span>
                     </TH>
                     <TH numeric className={WRAP_HEAD}>
                       <span className="inline-flex items-end gap-1">
-                        <span>Yemek kartı</span>
-                        <InfoTip text={`İşaretli kişide günlük ${tl(settings.mealCardDaily)} × ${settings.mealCardDays} gün (Ayarlar › Personel yemek kartı); biten ayın her AsilPOS günü çalışanlarıyla geldiyse AsilPOS'ta çalıştığı gün; part-time'da çağrıldığı gün. Brütleştirilmez.`} className="mb-0.5" />
+                        <span>{soz.yemekKarti2}</span>
+                        <InfoTip text={soz.isaretliKisideGunlukGun(tl(settings.mealCardDaily), settings.mealCardDays)} className="mb-0.5" />
                       </span>
                     </TH>
                     <TH numeric className={WRAP_HEAD}>
-                      İşveren maliyeti
+                      {soz.isverenMaliyeti}
                     </TH>
-                    <TH className="align-bottom">Durum</TH>
+                    <TH className="align-bottom">{soz.durum}</TH>
                     <TH>
-                      <span className="sr-only">Eylemler</span>
+                      <span className="sr-only">{soz.eylemler}</span>
                     </TH>
                   </tr>
                 </THead>
@@ -667,16 +680,16 @@ export function StaffEditor({
                       <TR key={x.id} className={cn("cursor-pointer", x.id === flash && FLASH)} onClick={() => setEditing(x)}>
                         <TD sticky>
                           <div className="flex items-center gap-2.5">
-                            <Avatar name={x.name || "Personel"} className={cn(dim)} />
+                            <Avatar name={x.name || soz.personel} className={cn(dim)} />
                             <span className={cn("min-w-0 font-medium", dim)}>
                               {x.name}
                               {x.branchName ? <span className="block text-xs font-normal text-ink-mute">{x.branchName}</span> : null}
                               {x.asilposDays !== null ? (
                                 <span className="block text-xs font-normal text-ink-mute">
-                                  {`AsilPOS'ta çalıştığı gün: ${x.asilposDays}${x.asilposMealDays === null && x.kind !== "part_time" ? " (bugüne kadar)" : ""}`}
+                                  {soz.asilposTaCalistigiGun(x.asilposDays, x.asilposMealDays === null && x.kind !== "part_time" ? soz.buguneKadar : "")}
                                 </span>
                               ) : x.asilposUnseen ? (
-                                <span className="block text-xs font-normal text-warn-ink">{"AsilPOS'ta bu ay görünmüyor: bağlı değil ya da eski satıra bağlı"}</span>
+                                <span className="block text-xs font-normal text-warn-ink">{soz.asilposTaBuAy}</span>
                               ) : null}
                               <ChangeLines row={x} className="mt-0.5" />
                             </span>
@@ -685,10 +698,10 @@ export function StaffEditor({
                         <TD numeric className={cn("font-medium", dim)}>
                           {x.kind === "part_time" ? (
                             <>
-                              <span className="font-normal text-ink-mute">günlük </span>
+                              <span className="font-normal text-ink-mute">{soz.gunluk2} </span>
                               {tl(x.dailyWage)}
                               <span className="block text-xs font-normal text-ink-mute">
-                                {c.calledDays === null ? "Vardiya bağlı değil" : `${c.calledDays} gün · ${tl(c.dailyWages)}`}
+                                {c.calledDays === null ? soz.vardiyaBagliDegil : soz.gun(c.calledDays, tl(c.dailyWages))}
                               </span>
                             </>
                           ) : (
@@ -704,8 +717,8 @@ export function StaffEditor({
                         <TD numeric className={cn("text-ink-soft", dim)}>
                           {tl(c.employerSgk + c.employerUnemployment)}
                           <span className="block text-xs text-ink-mute">
-                            <span className="sr-only">SGK </span>
-                            {tl(c.employerSgk)} + <span className="sr-only">işsizlik </span>
+                            <span className="sr-only">{soz.sgk} </span>
+                            {tl(c.employerSgk)} + <span className="sr-only">{soz.issizlik} </span>
                             {tl(c.employerUnemployment)}
                           </span>
                         </TD>
@@ -716,7 +729,7 @@ export function StaffEditor({
                           {x.mealCard ? tl(c.mealCard) : <span className="text-ink-quiet">—</span>}
                           {x.mealCard ? (
                             <span className="block text-xs text-ink-mute">
-                              {c.mealDays} gün{x.kind !== "part_time" && c.asilposDays !== null ? " · AsilPOS" : ""}
+                              {soz.gun2(c.mealDays, x.kind !== "part_time" && c.asilposDays !== null ? " · AsilPOS" : "")}
                             </span>
                           ) : null}
                         </TD>
@@ -734,7 +747,7 @@ export function StaffEditor({
                 <tfoot>
                   <TFootRow>
                     <TD sticky className="whitespace-nowrap">
-                      Toplam <span className="font-normal text-ink-mute">(bu ay)</span>
+                      {soz.toplam} <span className="font-normal text-ink-mute">{soz.buAy}</span>
                     </TD>
                     <TD numeric>{tl(sums.net)}</TD>
                     <TD numeric>{tl(sums.gross)}</TD>
@@ -749,7 +762,7 @@ export function StaffEditor({
                     <TD numeric>{tl(sums.mealCard)}</TD>
                     <TD numeric>{tl(sums.total)}</TD>
                     <TD colSpan={2} className="text-[13px] font-normal text-ink-mute">
-                      {live.length > now.length ? "Başlamayanlar dahil değil" : null}
+                      {live.length > now.length ? soz.baslamayanlarDahilDegil : null}
                     </TD>
                   </TFootRow>
                 </tfoot>
@@ -763,32 +776,32 @@ export function StaffEditor({
                 return (
                   <li key={x.id} className={cn("space-y-2 px-5 py-4 transition-colors", x.id === flash && FLASH)}>
                     <button type="button" onClick={() => setEditing(x)} className={cn("flex min-h-11 w-full cursor-pointer items-start gap-2.5 text-left", !x.inRangeNow && "opacity-60")}>
-                      <Avatar name={x.name || "Personel"} />
+                      <Avatar name={x.name || soz.personel} />
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium break-words text-ink">{x.name}</span>
                         <span className="block text-xs text-ink-mute tabular">
                           {x.branchName ? `${x.branchName} · ` : ""}
-                          {payLabel(x.kind, x)}
+                          {payLabel(x.kind, x, dil)}
                         </span>
                         <ChangeLines row={x} className="mt-0.5" />
                       </span>
                       <span className="shrink-0 text-right">
                         <span className="block font-semibold text-ink tabular">{tl(c.total)}</span>
-                        <span className="block text-xs text-ink-mute">işveren maliyeti</span>
+                        <span className="block text-xs text-ink-mute">{soz.isverenMaliyeti2}</span>
                       </span>
                     </button>
                     <dl className={cn("grid grid-cols-2 gap-x-3 gap-y-1 pl-[42px] text-[13px] sm:max-w-md", !x.inRangeNow && "opacity-60")}>
-                      <dt className="text-ink-mute">Tahmini brüt</dt>
+                      <dt className="text-ink-mute">{soz.tahminiBrut}</dt>
                       <dd className="text-right text-ink tabular">{tl(c.gross)}</dd>
-                      <dt className="text-ink-mute">İşçi kesintileri</dt>
+                      <dt className="text-ink-mute">{soz.isciKesintileri}</dt>
                       <dd className="text-right text-ink tabular">{tl(c.deductions)}</dd>
-                      <dt className="text-ink-mute">İşveren SGK + işsizlik</dt>
+                      <dt className="text-ink-mute">{soz.isverenSgkIssizlik}</dt>
                       <dd className="text-right text-ink tabular">
                         {tl(c.employerSgk + c.employerUnemployment)}
                         {/* Tablodaki gibi altında ikisi ayrı: SGK + işsizlik */}
                         <span className="block text-xs text-ink-mute">
-                          <span className="sr-only">SGK </span>
-                          {tl(c.employerSgk)} + <span className="sr-only">işsizlik </span>
+                          <span className="sr-only">{soz.sgk} </span>
+                          {tl(c.employerSgk)} + <span className="sr-only">{soz.issizlik} </span>
                           {tl(c.employerUnemployment)}
                         </span>
                       </dd>
@@ -801,7 +814,7 @@ export function StaffEditor({
                 );
               })}
               <li className="flex items-baseline justify-between gap-3 px-5 py-3.5 font-semibold text-ink">
-                <span>Toplam · {monthLabel(currentMonth)}</span>
+                <span>{soz.toplam2(monthLabel(currentMonth))}</span>
                 <span className="tabular">{tl(sums.total)}</span>
               </li>
             </ul>
@@ -811,33 +824,33 @@ export function StaffEditor({
         {/* Geçmiş: ayrılan personel ve maaş değişiklikleri (kapalı gelir) */}
         <div className="border-t border-line px-5 py-3.5">
           <Disclosure
-            title="Geçmiş"
+            title={soz.gecmis}
             summary={
               ended.length || changes.length
-                ? [ended.length ? `${ended.length} ayrılan` : "", changes.length ? `${changes.length} maaş değişikliği` : ""].filter(Boolean).join(" · ")
-                : "Henüz yok: ayrılan personel ve maaş değişiklikleri burada görünür"
+                ? [ended.length ? soz.ayrilan2(ended.length) : "", changes.length ? soz.maasDegisikligi(changes.length) : ""].filter(Boolean).join(" · ")
+                : soz.henuzYokAyrilanPersonel
             }
             headClassName="pointer-coarse:min-h-11"
           >
             <div className="space-y-5 pt-3 pb-1">
               {ended.length ? (
                 <div>
-                  <p className="mb-2 text-[13px] font-medium text-ink-soft">Ayrılan personel</p>
+                  <p className="mb-2 text-[13px] font-medium text-ink-soft">{soz.ayrilanPersonel}</p>
                   <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                     {ended.map((x) => (
                       <li key={x.id} className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3.5 py-2.5", x.id === flash && FLASH)}>
                         <button type="button" onClick={() => setEditing(x)} className="min-w-0 cursor-pointer text-left">
                           <span className="block text-sm font-medium text-ink">{x.name}</span>
                           <span className="block text-xs text-ink-mute">
-                            {rangeText(x)} · son maaş {payLabel(x.kind, x)}
+                            {soz.sonMaas(rangeText(x, dil), payLabel(x.kind, x, dil))}
                           </span>
                         </button>
                         <span className="flex items-center gap-1.5">
                           <Button size="xs" variant="secondary" onClick={() => setResuming(x)}>
-                            <CirclePlay size={14} /> Devam ettir
+                            <CirclePlay size={14} /> {soz.devamEttir}
                           </Button>
                           {!x.deleteBlocker ? (
-                            <IconButton label={`${x.name}: sil`} tone="danger" onClick={() => setDeleting(x)}>
+                            <IconButton label={soz.sil(x.name)} tone="danger" onClick={() => setDeleting(x)}>
                               <Trash2 size={15} />
                             </IconButton>
                           ) : null}
@@ -849,20 +862,18 @@ export function StaffEditor({
               ) : null}
               {changes.length ? (
                 <div>
-                  <p className="mb-2 text-[13px] font-medium text-ink-soft">Maaş değişiklikleri</p>
+                  <p className="mb-2 text-[13px] font-medium text-ink-soft">{soz.maasDegisiklikleri}</p>
                   <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                     {changes.map(({ x, h, prev }) => (
                       <li key={h.versionId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3.5 py-2.5 text-[13px]">
                         <span className="min-w-0">
                           <span className="font-medium text-ink">{x.name}</span>
                           <span className="text-ink-mute">
-                            {" "}
-                            · {monthLabel(h.fromMonth!)} itibarıyla <span className="font-semibold text-ink tabular">{payLabel(x.kind, h)}</span> (önce{" "}
-                            {payLabel(x.kind, prev)})
+                            {soz.itibariyla2(" ", monthLabel(h.fromMonth!))} <span className="font-semibold text-ink tabular">{payLabel(x.kind, h, dil)}</span> {soz.once(" ", payLabel(x.kind, prev, dil))}
                           </span>
                         </span>
                         <Button size="xs" variant="ghost" onClick={() => askUndo(x, h.versionId!)}>
-                          <Undo2 size={14} /> Geri al
+                          <Undo2 size={14} /> {soz.geriAl}
                         </Button>
                       </li>
                     ))}
@@ -871,7 +882,7 @@ export function StaffEditor({
               ) : null}
               {!ended.length && !changes.length ? (
                 <p className="text-[13px] text-ink-mute">
-                  Bir maaşı &quot;bu aydan itibaren&quot; değiştirdiğinizde ya da birini durdurduğunuzda önceki aylar eski hâliyle kalır; kayıtları burada görürsünüz.
+                  {soz.birMaasiBuAydan}
                 </p>
               ) : null}
             </div>
@@ -889,15 +900,15 @@ export function StaffEditor({
             className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left"
           >
             <span className="min-w-0">
-              <span className="block text-sm font-semibold text-ink">SGK oranları</span>
+              <span className="block text-sm font-semibold text-ink">{soz.sgkOranlari}</span>
               <span className="block text-[13px] text-ink-mute tabular">
                 {rateSummary}
-                {ratesDirty ? <span className="ml-1.5 font-medium text-warn">· kaydedilmedi</span> : null}
+                {ratesDirty ? <span className="ml-1.5 font-medium text-warn">{soz.kaydedilmedi}</span> : null}
               </span>
-              {oranlarKilitli ? <span className="block text-[13px] text-ink-mute">Bütün şubelerde aynı; yalnız bütün şubeleri gören yönetici değiştirir.</span> : null}
+              {oranlarKilitli ? <span className="block text-[13px] text-ink-mute">{soz.butunSubelerdeAyniYalniz}</span> : null}
             </span>
             <span hidden={oranlarKilitli} className={buttonClass("secondary", "sm", oranlarKilitli ? "hidden" : "pointer-events-none")}>
-              {ratesOpen ? "Gizle" : "Düzenle"}
+              {ratesOpen ? soz.gizle : soz.duzenle2}
               <motion.span
                 className="inline-flex"
                 initial={false}
@@ -927,16 +938,14 @@ export function StaffEditor({
                 }}
               >
                 {ratesLegal ? (
-                  <Notice tone="neutral" size="sm" className="mb-3" title="Bordro kuralından (hesap kuralı sürümü 3)">
-                    {fromMonthText(eff.month)} ayında tam zamanlı personelin maliyeti yasal bordrodan hesaplanır
-                    {legalRates
-                      ? `: işçi ${pct(legalRates.isciSgk, 2)} + ${pct(legalRates.isciIssizlik, 2)}, işveren ${pct(legalRates.isverenSgk, 2)} + ${pct(legalRates.isverenIssizlik, 2)}`
-                      : ""}
-                    . Bu alanlar o ay için kullanılmaz, değiştirilemez; sürüm 1 ve 2 ayları için düzenlenebilir.
+                  <Notice tone="neutral" size="sm" className="mb-3" title={soz.bordroKuralindanHesapKurali}>
+                    {soz.ayindaTamZamanliPersonelin(fromMonthText(eff.month, dil), legalRates
+                      ? soz.isciIsveren2(pct(legalRates.isciSgk, 2), pct(legalRates.isciIssizlik, 2), pct(legalRates.isverenSgk, 2), pct(legalRates.isverenIssizlik, 2))
+                      : "")}
                   </Notice>
                 ) : null}
                 <Well className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {RATE_FIELDS.map((fd) => {
+                  {RATE_FIELDS(soz).map((fd) => {
                     const v = check.values[fd.key];
                     const err = check.errors[fd.key];
                     const warn = check.warnings[fd.key];
@@ -953,7 +962,7 @@ export function StaffEditor({
                             {warn ? (
                               <span className="block font-medium text-warn">{warn}</span>
                             ) : ratesLegal && fd.key === "isverenSgk" ? (
-                              <span className="block">Bu ay kullanılmaz: bordro kuralından</span>
+                              <span className="block">{soz.buAyKullanilmazBordro}</span>
                             ) : fd.hint ? (
                               <span className="block">{fd.hint}</span>
                             ) : null}
@@ -979,39 +988,33 @@ export function StaffEditor({
                 ) : null}
                 <EffectivePicker className="mt-3" value={eff} onChange={setEff} months={effectiveMonths} idPrefix="sgk-oran" />
                 <p className="mt-2.5 text-xs leading-5 text-ink-mute">
-                  Yüzde olarak yazın: 14 ya da %14. Oranlar seçilen aydan geçer; önceki aylar kendi oranıyla kalır
-                  {closedAll.length ? ` (kapalı aylar: ${spanText(closedAll)})` : ""}.
+                  {soz.yuzdeOlarakYazin14(closedAll.length ? soz.kapaliAylar(spanText(closedAll, dil)) : "")}
                   {/* Sunucunun ve seçicinin kuralı: Dönem kapanışı'ndaki ay seçilemez, "şu aydan itibaren" kipinde son dönem kapanışı ayına kadar hiçbir ay seçilemez; hesabı oturmuş ayı seçmek o ayı (şu aydan itibaren kipinde sonrakileri de) yeni oranla yeniden hesaplar */}
                   {closedAll.some((m) => !effectiveMonths.closed.includes(m))
-                    ? " Bunlardan Ayarlar › Dönem kapanışı'ndakiler seçilemez, \"şu aydan itibaren\" kipinde de son dönem kapanışı ayına kadar olan aylar seçilemez; öbür kapalı aylardan birini seçerseniz o ay (\"şu aydan itibaren\" kipinde sonraki aylar da) yeni oranla yeniden hesaplanır."
+                    ? soz.bunlardanAyarlarDonemKapanisi
                     : ""}
                 </p>
                 {/* Sahibin kararı (30 Kasım 2026): teşvik yok, işveren SGK yasal oran; açık en eski aydan itibaren girilir */}
                 <p className="mt-1.5 text-xs leading-5 text-ink-mute">
-                  Alanlar {fromMonthText(eff.month)} ayının kayıtlı oranını gösterir.{" "}
+                  {soz.alanlarAyininKayitliOranini(fromMonthText(eff.month, dil), " ")}
                   {nowLegal ? (
                     <>
-                      İşveren SGK bu ay bordro kuralından{legalRates ? ` (${pct(legalRates.isverenSgk, 2)})` : ""}: Gelir-gider ve Maaşlar hesap kuralı
-                      sürümü 3 aylarını bu oranlarla değil, yılın bordro kuralıyla, sürüm 1 ve 2 aylarını kendi oranıyla hesaplar.
+                      {soz.isverenSgkBuAy(legalRates ? ` (${pct(legalRates.isverenSgk, 2)})` : "")}
                     </>
                   ) : (
                     <>
-                      İşveren SGK bu ay {pct(rates.isverenSgk, 2)}; Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar
-                      {anyLegal || ratesLegal ? " (hesap kuralı sürümü 3 aylarında bu oranlar değil, bordro kuralından)" : ""}.
+                      {soz.isverenSgkBuAyGelir(pct(rates.isverenSgk, 2), anyLegal || ratesLegal ? soz.hesapKuraliSurumu3Aylarinda : "")}
                     </>
-                  )}{" "}
-                  {sgkLegal.year} yasal oranı {pct(sgkLegal.rate, 2)} ({pct(sgkLegal.full, 2)} − imalat dışı
-                  işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı).
-                  {sgkOff ? ` ${sgkOffLegalText(sgkOff, sgkLegal.rate)}` : ""}
+                  )}{soz.yasalOraniImalatDisi(" ", sgkLegal.year, pct(sgkLegal.rate, 2), pct(sgkLegal.full, 2), sgkOff ? ` ${sgkOffLegalText(sgkOff, sgkLegal.rate, dil)}` : "")}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                   {ratesDirty ? (
                     <Button variant="ghost" onClick={discardRates} disabled={ratesBusy}>
-                      <RotateCcw size={16} /> Vazgeç
+                      <RotateCcw size={16} /> {soz.vazgec}
                     </Button>
                   ) : null}
                   <Button type="submit" disabled={ratesBusy || !ratesDirty || ratesLegal} className="max-sm:flex-1">
-                    <Save size={16} /> {ratesBusy ? "Kaydediliyor…" : "Oranları kaydet"}
+                    <Save size={16} /> {ratesBusy ? soz.kaydediliyor : soz.oranlariKaydet}
                   </Button>
                 </div>
               </form>
@@ -1021,7 +1024,7 @@ export function StaffEditor({
 
         <CardFooter>
           <span className="text-[13px] text-ink-mute">
-            Personel toplamı Sabit giderler&apos;de &quot;Personel&quot; satırı olarak ve Gelir-gider&apos;de personel maaş + SGK satırlarında görünür.
+            {soz.personelToplamiSabitGiderler}
           </span>
         </CardFooter>
       </Card>
@@ -1091,17 +1094,15 @@ export function StaffEditor({
         onConfirm={() => void confirmUndo()}
         pending={pending}
         tone="primary"
-        title="Maaş değişikliğini geri al"
-        confirmLabel="Geri al"
+        title={soz.maasDegisikliginiGeriAl}
+        confirmLabel={soz.geriAl}
         description={
           undoing ? (
             <>
-              <strong className="font-semibold text-ink">{undoing.row.name}</strong>: {monthLabel(undoing.fromMonth)} itibarıyla {undoing.label} değişikliği silinir;
-              o aydan itibaren {undoing.back} geçerli olur.
-              {(() => {
+              <strong className="font-semibold text-ink">{undoing.row.name}</strong>{soz.itibariylaDegisikligiSilinirO(monthLabel(undoing.fromMonth), undoing.label, undoing.back, (() => {
                 const hit = undoing.fromMonth < currentMonth ? closed.filter((m) => m >= undoing.fromMonth) : [];
-                return hit.length ? <span className="mt-2 block font-medium text-warn">Kapanmış {spanText(hit)} kâr/zararı da değişir.</span> : null;
-              })()}
+                return hit.length ? <span className="mt-2 block font-medium text-warn">{soz.kapanmisKarZarariDa(spanText(hit, dil))}</span> : null;
+              })())}
             </>
           ) : null
         }
@@ -1111,13 +1112,12 @@ export function StaffEditor({
         onClose={() => setDeleting(null)}
         onConfirm={() => void confirmDelete()}
         pending={pending}
-        title="Personeli sil"
-        confirmLabel="Personeli sil"
+        title={soz.personeliSil}
+        confirmLabel={soz.personeliSil}
         description={
           deleting ? (
             <>
-              <strong className="font-semibold text-ink">{deleting.name}</strong> kalıcı olarak silinecek ve maaş geçmişi de gider. Hiçbir kapanmış ayın maaş
-              hesabına girmediği için geçmiş aylar değişmez. Bu işlem geri alınamaz.
+              <strong className="font-semibold text-ink">{deleting.name}</strong> {soz.kaliciOlarakSilinecekVe}
             </>
           ) : null
         }
@@ -1168,6 +1168,9 @@ function StaffDialog({
   onUnstop: (row: StaffRow) => void;
   onUndo: (row: StaffRow, versionId: number) => void;
 }) {
+  const dil = useDil();
+  const soz = useMetin(personelMetin);
+  const { monthLabel, num, tl } = useBicim();
   const formId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const netRef = useRef<HTMLInputElement>(null);
@@ -1186,13 +1189,13 @@ function StaffDialog({
     row?.status === "ended" ? { mode: "month", month: row.valueMonth } : { mode: "current", month: row?.status === "upcoming" ? row.valueMonth : currentMonth },
   );
   const partTime = kind === "part_time";
-  const netValue = partTime ? 0 : parseOrZero(net);
-  const extValue = parseOrZero(ext);
-  const dailyValue = partTime ? parseOrZero(daily) : (row?.dailyWage ?? 0);
-  const nameError = tried && !name.trim() ? "Adını yazın" : null;
-  const netError = !partTime && invalidAmount(net) ? "Tutarı sayı olarak yazın, ör. 28.500" : null;
-  const extError = invalidAmount(ext) ? "Tutarı sayı olarak yazın, ör. 2.000" : null;
-  const dailyError = partTime && invalidAmount(daily) ? "Tutarı sayı olarak yazın, ör. 1.500" : null;
+  const netValue = partTime ? 0 : parseOrZero(net, dil);
+  const extValue = parseOrZero(ext, dil);
+  const dailyValue = partTime ? parseOrZero(daily, dil) : (row?.dailyWage ?? 0);
+  const nameError = tried && !name.trim() ? soz.adiniYazin : null;
+  const netError = partTime ? null : amountError(net, soz.tutariSayiOlarakYazin, dil);
+  const extError = amountError(ext, soz.tutariSayiOlarakYazinOr, dil);
+  const dailyError = partTime ? amountError(daily, soz.tutariSayiOlarakYazinOr1, dil) : null;
   const valid = netValue !== null && extValue !== null && dailyValue !== null;
   const changed =
     !!row &&
@@ -1213,7 +1216,7 @@ function StaffDialog({
   const pay = { netSalary: netValue ?? 0, extras: extValue ?? 0, mealCard: meal, dailyWage: dailyValue ?? 0 };
 
   const effect: EffectText | null = !row
-    ? startText({ choice: eff, currentMonth, closed, what: "personel" })
+    ? startText({ choice: eff, currentMonth, closed, what: "personel" }, dil)
     : changed && valid
       ? (() => {
           const from = eff === "all" ? currentMonth : eff;
@@ -1223,10 +1226,10 @@ function StaffDialog({
             currentMonth,
             closed,
             range: row,
-            before: prev ? payLabel(kind, prev) : payLabel(kind, row),
-            after: payLabel(kind, pay),
-            versions: row.history.filter((h) => h.versionId !== null).map((h) => ({ fromMonth: h.fromMonth!, label: payLabel(kind, h) })),
-          });
+            before: prev ? payLabel(kind, prev, dil) : payLabel(kind, row, dil),
+            after: payLabel(kind, pay, dil),
+            versions: row.history.filter((h) => h.versionId !== null).map((h) => ({ fromMonth: h.fromMonth!, label: payLabel(kind, h, dil) })),
+          }, dil);
         })()
       : null;
 
@@ -1236,7 +1239,7 @@ function StaffDialog({
   const userOptions = links.users.filter((u) => u.branchId === null || u.branchId === branch || `u:${u.id}` === link);
   const nameOptions = links.names.filter((n) => n.branchId === branch || n.ref === link);
   const linkKnown = link === "" || userOptions.some((u) => `u:${u.id}` === link) || nameOptions.some((n) => n.ref === link);
-  const linkText = linkLabel(link, links, branchName);
+  const linkText = linkLabel(link, links, branchName, dil);
   const rowWarnings = row ? warnings.filter((w) => w.staffIds.includes(row.id)) : [];
 
   async function save() {
@@ -1244,7 +1247,7 @@ function StaffDialog({
     if (!name.trim()) return nameRef.current?.focus();
     if (netValue === null || extValue === null || dailyValue === null || netError || extError || dailyError) return netRef.current?.focus();
     // Şube "Tümü"de boş başlar (şube kapsamı C P2-12): seçilmeden kaydedilmez
-    if (!branch) return void (toast.error(BRANCH_REQUIRED), document.getElementById("st-sube")?.focus());
+    if (!branch) return void (toast.error(cozHata(BRANCH_REQUIRED, dil)), document.getElementById("st-sube")?.focus());
     setBusy(true);
     const self = {
       id: row?.id ?? null,
@@ -1269,8 +1272,8 @@ function StaffDialog({
     if (!res.ok) return toast.error(res.error);
     const id = row?.id ?? res.data.changes.find((c) => !staff.some((s) => s.id === c.id))?.id;
     if (id) onSaved(id);
-    toast.success(row ? `${name.trim()} güncellendi` : `${name.trim()} eklendi`, {
-      description: res.data.message ?? `Aylık işveren maliyeti ${tl(cost.total)}`,
+    toast.success(row ? soz.guncellendi(name.trim()) : soz.eklendi(name.trim()), {
+      description: res.data.message ?? soz.aylikIsverenMaliyeti(tl(cost.total)),
     });
     onClose();
   }
@@ -1283,20 +1286,20 @@ function StaffDialog({
       <>
         {row.status === "ended" ? (
           <Button variant="ghost" onClick={() => onResume(row)} disabled={busy}>
-            <CirclePlay size={16} /> Devam ettir
+            <CirclePlay size={16} /> {soz.devamEttir}
           </Button>
         ) : row.status === "active" && row.endMonth ? (
           <Button variant="ghost" onClick={() => onUnstop(row)} disabled={busy}>
-            <CirclePlay size={16} /> Durdurmayı kaldır
+            <CirclePlay size={16} /> {soz.durdurmayiKaldir}
           </Button>
         ) : row.status === "active" ? (
           <Button variant="ghost" onClick={() => onStop(row)} disabled={busy}>
-            <CirclePause size={16} /> Durdur
+            <CirclePause size={16} /> {soz.durdur}
           </Button>
         ) : null}
         {!row.deleteBlocker ? (
           <Button variant="ghost" className="text-bad hover:bg-bad-soft hover:text-bad" onClick={() => onDelete(row)} disabled={busy}>
-            <Trash2 size={16} /> Sil
+            <Trash2 size={16} /> {soz.sil2}
           </Button>
         ) : null}
       </>
@@ -1306,17 +1309,17 @@ function StaffDialog({
     <Dialog
       open
       onClose={onClose}
-      title={row ? "Personeli düzenle" : "Personel ekle"}
-      description={row ? undefined : "Net maaşı yazın; brüt ve işveren maliyeti hemen hesaplanır."}
+      title={row ? soz.personeliDuzenle : soz.personelEkle}
+      description={row ? undefined : soz.netMaasiYazinBrut}
       footerStart={secondary}
       footerStartOnPhone="body"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button type="submit" form={formId} disabled={busy}>
-            {busy ? "Kaydediliyor…" : "Kaydet"}
+            {busy ? soz.kaydediliyor : soz.kaydet}
           </Button>
         </>
       }
@@ -1330,13 +1333,13 @@ function StaffDialog({
           void save();
         }}
       >
-        <Field label="Ad soyad" htmlFor="st-n" error={nameError}>
+        <Field label={soz.adSoyad} htmlFor="st-n" error={nameError}>
           <Input
             ref={nameRef}
             id="st-n"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="ör. Ayşe Yılmaz"
+            placeholder={soz.orAyseYilmaz}
             aria-invalid={nameError ? true : undefined}
             maxLength={80}
             autoComplete="off"
@@ -1345,9 +1348,9 @@ function StaffDialog({
           />
         </Field>
         {branches.options.length > 1 ? (
-          <Field label="Şube" htmlFor="st-sube" tip="Maaşı bu şubenin gideri olarak sayılır (Gelir-gider'de şube seçiliyken).">
+          <Field label={soz.sube} htmlFor="st-sube" tip={soz.maasiBuSubeninGideri}>
             <Select id="st-sube" value={branch} onChange={(e) => setBranch(e.target.value)} aria-invalid={(tried && !branch) || undefined}>
-              {branch ? null : <option value="">Şube seçin</option>}
+              {branch ? null : <option value="">{soz.subeSecin}</option>}
               {branches.options.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -1358,23 +1361,23 @@ function StaffDialog({
         ) : null}
         {row ? (
           <p className="text-xs text-ink-mute">
-            {row.kind === "part_time" ? "Part-time (günlük ücret)" : "Tam zamanlı"}. Tür değişmez: değişiyorsa bu satırı durdurup yeni kişi ekleyin; geçmiş aylar korunur.
+            {soz.turDegismezDegisiyorsaBu(row.kind === "part_time" ? soz.partTimeGunlukUcret2 : soz.tamZamanli)}
           </p>
         ) : (
-          <Field label="Çalışma" htmlFor="st-kind" tip="Part-time: günlük ücret × Vardiya'da bu şubede çağrıldığı gün (Aralık 2026'dan itibaren günlük model).">
+          <Field label={soz.calisma} htmlFor="st-kind" tip={soz.partTimeGunlukUcretVardiya}>
             <Select id="st-kind" value={kind} onChange={(e) => setKind(e.target.value as StaffKind)}>
-              <option value="full_time">Tam zamanlı (net maaş)</option>
-              <option value="part_time">Part-time (günlük ücret)</option>
+              <option value="full_time">{soz.tamZamanliNetMaas}</option>
+              <option value="part_time">{soz.partTimeGunlukUcret2}</option>
             </Select>
           </Field>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           {partTime ? (
             <Field
-              label="Günlük ücret (₺)"
+              label={soz.gunlukUcret}
               htmlFor="st-daily"
               error={dailyError}
-              tip="İşletmenin çağrıldığı gün başına maliyeti, SGK brütleştirmesi yok: gün sayısı Vardiya'daki çalışma günlerinden gelir."
+              tip={soz.isletmeninCagrildigiGunBasina}
             >
               <NumberInput
                 ref={netRef}
@@ -1389,7 +1392,7 @@ function StaffDialog({
               />
             </Field>
           ) : (
-            <Field label="Net maaş (₺)" htmlFor="st-net" error={netError}>
+            <Field label={soz.netMaas2} htmlFor="st-net" error={netError}>
               <NumberInput
                 ref={netRef}
                 id="st-net"
@@ -1404,10 +1407,10 @@ function StaffDialog({
             </Field>
           )}
           <Field
-            label="Yemek / yol / prim (₺)"
+            label={soz.yemekYolPrim2}
             htmlFor="st-ext"
             error={extError}
-            tip="Yol parası, prim gibi aylık ek ödemeler; brütleştirilmez. Yemek kartını buraya değil, aşağıdaki Yemek kartı kutusuna yazın."
+            tip={soz.yolParasiPrimGibiAylik}
           >
             <NumberInput
               id="st-ext"
@@ -1421,52 +1424,52 @@ function StaffDialog({
           </Field>
         </div>
         <Field
-          label="Yemek kartı"
+          label={soz.yemekKarti2}
           htmlFor="st-meal"
           hint={
             partTime
-              ? `Günlük ${tl(settings.mealCardDaily)} × Vardiya'da çağrıldığı gün; brütleştirilmez.`
+              ? soz.gunlukVardiyaDaCagrildigi(tl(settings.mealCardDaily))
               : asilposDays !== null
-                ? `Günlük ${tl(settings.mealCardDaily)} × AsilPOS'ta çalıştığı gün (${monthLabel(row?.valueMonth ?? currentMonth)}: ${asilposDays} gün) = ${tl(settings.mealCardDaily * asilposDays)}; brütleştirilmez, SGK'ya girmez.`
-                : `Günlük ${tl(settings.mealCardDaily)} × ${settings.mealCardDays} gün = ${tl(settings.mealCardDaily * settings.mealCardDays)} (Ayarlar › Personel yemek kartı); brütleştirilmez, SGK'ya girmez. Ay bitince, ayın her AsilPOS günü çalışanlarıyla geldiyse AsilPOS'ta çalıştığı günle sayılır.`
+                ? soz.gunlukAsilposTaCalistigi(tl(settings.mealCardDaily), monthLabel(row?.valueMonth ?? currentMonth), asilposDays, tl(settings.mealCardDaily * asilposDays))
+                : soz.gunlukGunAyarlarPersonel(tl(settings.mealCardDaily), settings.mealCardDays, tl(settings.mealCardDaily * settings.mealCardDays))
           }
         >
-          <Checkbox id="st-meal" label="Yemek kartı veriliyor" checked={meal} onChange={(e) => setMeal(e.target.checked)} />
+          <Checkbox id="st-meal" label={soz.yemekKartiVeriliyor} checked={meal} onChange={(e) => setMeal(e.target.checked)} />
         </Field>
         {meal && extValue !== null && extrasLookLikeMealCard(extValue, settings) ? (
-          <Notice tone="neutral" size="sm" title="Ek ödeme yemek kartı gibi duruyor">
-            Yemek kartı artık kendi alanında; ekte de yazılıysa iki kez sayılır. Ekten düşün (kayıt kendiliğinden değişmez).
+          <Notice tone="neutral" size="sm" title={soz.ekOdemeYemekKarti}>
+            {soz.yemekKartiArtikKendi}
           </Notice>
         ) : null}
         <Field
-          label="Vardiya / hesap bağlantısı"
+          label={soz.vardiyaHesapBaglantisi}
           htmlFor="st-link"
-          tip="Bu maaş satırı Vardiya'da hangi kişi? Kendiliğinden bağlanmaz: doğru kişiyi siz seçin. Part-time'ın çağrıldığı gün bu bağlantıyla Vardiya'dan sayılır."
+          tip={soz.buMaasSatiriVardiya}
           hint={
             linkText ? (
               <span>
-                Maaş satırı: <strong className="font-medium text-ink-soft">{name.trim() || "Yeni kişi"}</strong>
-                {branches.options.length > 1 && branchName(branch) ? ` (${branchName(branch)})` : ""} ↔ Vardiya: <strong className="font-medium text-ink-soft">{linkText}</strong>
+                {soz.maasSatiri} <strong className="font-medium text-ink-soft">{name.trim() || soz.yeniKisi}</strong>
+                {soz.vardiya(branches.options.length > 1 && branchName(branch) ? ` (${branchName(branch)})` : "")} <strong className="font-medium text-ink-soft">{linkText}</strong>
               </span>
             ) : (
-              "Bağlı değil. Panel hesabı varsa onu, yoksa Vardiya'da adıyla yazılan kişiyi seçin."
+              soz.bagliDegilPanelHesabi
             )
           }
         >
           <Select id="st-link" value={link} onChange={(e) => setLink(e.target.value)}>
-            <option value="">Bağlı değil</option>
+            <option value="">{soz.bagliDegil}</option>
             {userOptions.length ? (
-              <optgroup label="Panel hesapları">
+              <optgroup label={soz.panelHesaplari}>
                 {userOptions.map((u) => (
                   <option key={u.id} value={`u:${u.id}`}>
                     {u.name} · {u.email}
-                    {u.active ? "" : " (pasif)"}
+                    {u.active ? "" : soz.pasif}
                   </option>
                 ))}
               </optgroup>
             ) : null}
             {nameOptions.length ? (
-              <optgroup label="Vardiya'da adıyla (hesabı yok)">
+              <optgroup label={soz.vardiyaDaAdiylaHesabiYok}>
                 {nameOptions.map((n) => (
                   <option key={n.ref} value={n.ref}>
                     {n.name}
@@ -1478,8 +1481,8 @@ function StaffDialog({
           </Select>
         </Field>
         {partTime && link === "" ? (
-          <Notice tone="warn" size="sm" title="Vardiya bağlantısı yok">
-            Çağrıldığı gün bilinmiyor: günlük ücret ve yemek kartı sayılmaz (tahmin yapılmaz). Vardiya kişisini seçin.
+          <Notice tone="warn" size="sm" title={soz.vardiyaBaglantisiYok}>
+            {soz.cagrildigiGunBilinmiyorGunluk}
           </Notice>
         ) : null}
         {rowWarnings.map((w) => (
@@ -1487,7 +1490,7 @@ function StaffDialog({
             {w.detail}
           </Notice>
         ))}
-        {row && !changed ? <p className="-mt-1 text-xs text-ink-mute">{monthLabel(row.valueMonth)} maaşı. Değiştirirseniz hangi aydan itibaren geçerli olacağı sorulur.</p> : null}
+        {row && !changed ? <p className="-mt-1 text-xs text-ink-mute">{soz.maasiDegistirirsenizHangiAydan(monthLabel(row.valueMonth))}</p> : null}
 
         {/* Canlı hesap: yazdıkça brüt, kesintiler ve işveren maliyeti (tablodaki bütün tutarlar); part-time'da gün × ücret */}
         {/* Telefonda alt alta satırlar (etiket solda, tutar sağda), genişte iki sütun */}
@@ -1495,36 +1498,36 @@ function StaffDialog({
           <Well className="grid grid-cols-1 gap-1 p-3 text-[13px]">
             <p className="text-ink-mute">
               {calledDays === null
-                ? "Gün Vardiya'dan sayılır (bağlantı kaydedilince). SGK brütleştirmesi yok."
-                : `${monthLabel(row?.valueMonth ?? currentMonth)}: ${calledDays} gün × ${tl(dailyValue ?? 0)} = ${tl(cost.dailyWages)}${cost.mealCard ? ` · yemek kartı ${tl(cost.mealCard)}` : ""}${extValue ? ` · ek ${tl(extValue)}` : ""}. SGK brütleştirmesi yok.`}
+                ? soz.gunVardiyaDanSayilir
+                : soz.gunSgkBrutlestirmesiYok(monthLabel(row?.valueMonth ?? currentMonth), calledDays, tl(dailyValue ?? 0), tl(cost.dailyWages), cost.mealCard ? soz.yemekKarti3(tl(cost.mealCard)) : "", extValue ? soz.ek2(tl(extValue)) : "")}
             </p>
-            <p className="font-semibold text-ink tabular">İşletmeye maliyeti {tl(cost.total)}</p>
+            <p className="font-semibold text-ink tabular">{soz.isletmeyeMaliyeti(tl(cost.total))}</p>
           </Well>
         ) : (
           <Well className="grid grid-cols-1 gap-3 p-3 text-[13px] max-sm:gap-0 max-sm:divide-y max-sm:divide-line max-sm:py-1 sm:grid-cols-2">
             <div className="min-w-0 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:py-2">
-              <p className="text-ink-mute">Tahmini brüt</p>
+              <p className="text-ink-mute">{soz.tahminiBrut}</p>
               <p className="font-semibold text-ink tabular">{tl(cost.gross)}</p>
             </div>
             <div className="min-w-0 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:py-2">
-              <p className="text-ink-mute">İşçi kesintileri</p>
+              <p className="text-ink-mute">{soz.isciKesintileri}</p>
               <p className="font-semibold text-ink tabular max-sm:text-right">
                 {tl(cost.deductions)}
                 {/* Sürüm 3 ayında brüt − net: SGK ve işsizliğin yanında gelir ve damga vergisi de */}
-                {legal ? <span className="block text-xs font-normal text-ink-mute">SGK, işsizlik, gelir ve damga vergisi</span> : null}
+                {legal ? <span className="block text-xs font-normal text-ink-mute">{soz.sgkIssizlikGelirVe}</span> : null}
               </p>
             </div>
             <div className="min-w-0 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:py-2">
-              <p className="text-ink-mute">İşveren SGK + işsizlik</p>
+              <p className="text-ink-mute">{soz.isverenSgkIssizlik}</p>
               <p className="font-semibold text-ink tabular max-sm:text-right">
                 {tl(cost.employerSgk + cost.employerUnemployment)}
                 <span className="block text-xs font-normal text-ink-mute">
-                  SGK {tl(cost.employerSgk)} + işsizlik {tl(cost.employerUnemployment)}
+                  {soz.sgkIssizlik(tl(cost.employerSgk), tl(cost.employerUnemployment))}
                 </span>
               </p>
             </div>
             <div className="min-w-0 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:py-2">
-              <p className="text-ink-mute">İşveren maliyeti</p>
+              <p className="text-ink-mute">{soz.isverenMaliyeti}</p>
               <p className="font-semibold text-ink tabular max-sm:text-right">
                 {tl(cost.total)}
                 {changed && Math.abs(diff) >= 1 ? (
@@ -1540,27 +1543,27 @@ function StaffDialog({
 
         {!row || changed ? (
           <MonthChoiceField
-            legend={row ? "Yeni maaş hangi aydan itibaren?" : "Hangi aydan itibaren maaş hesabına girsin?"}
-            tip="Her ay kendi tutarını taşır: seçtiğiniz aydan önceki aylar değişmez."
+            legend={row ? soz.yeniMaasHangiAydan : soz.hangiAydanItibarenMaas}
+            tip={soz.herAyKendiTutarini}
             value={choice}
             onChange={setChoice}
             currentMonth={currentMonth}
             months={months}
-            allLabel={row ? "Bütün aylar (geçmiş de değişir)" : "Baştan beri (geçmiş aylara da eklenir)"}
-            allHint={row ? "Yanlış girilmiş bir maaşı düzeltmek için." : "Kişi hep çalışıyordu ama panele yeni giriliyorsa."}
+            allLabel={row ? soz.butunAylarGecmisDe : soz.bastanBeriGecmisAylara}
+            allHint={row ? soz.yanlisGirilmisBirMaasi : soz.kisiHepCalisiyorduAma}
             effect={effect}
           />
         ) : null}
 
         {row ? (
           <Disclosure
-            title="Geçmiş"
-            summary={`${rangeText(row)} · ${row.history.length > 1 ? `${row.history.length - 1} maaş değişikliği` : "maaş değişikliği yok"}`}
+            title={soz.gecmis}
+            summary={`${rangeText(row, dil)} · ${row.history.length > 1 ? soz.maasDegisikligi(row.history.length - 1) : soz.maasDegisikligiYok}`}
             tile
           >
             <div className="space-y-2.5 pt-0.5">
               <HistoryList
-                rows={row.history.map((h) => ({ fromMonth: h.fromMonth, versionId: h.versionId, label: payLabel(row.kind, h) }))}
+                rows={row.history.map((h) => ({ fromMonth: h.fromMonth, versionId: h.versionId, label: payLabel(row.kind, h, dil) }))}
                 startMonth={row.startMonth}
                 activeIndex={activeIdx}
                 onUndo={(h) => h.versionId && onUndo(row, h.versionId)}
@@ -1568,10 +1571,10 @@ function StaffDialog({
               />
               <EffectNote
                 effect={{
-                  text: `${row.endMonth ? `Son ay: ${monthLabel(row.endMonth)}. ` : ""}${
+                  text: `${row.endMonth ? soz.sonAy(monthLabel(row.endMonth)) : ""}${
                     row.deleteBlocker
-                      ? `Silinemez: ${row.deleteBlocker}. Ayrıldıysa durdurun; geçmiş aylarda kalır.`
-                      : "Hiçbir kapanmış ayın maaş hesabına girmediği için silinebilir."
+                      ? soz.silinemezAyrildiysaDurdurunGecmis(row.deleteBlocker)
+                      : soz.hicbirKapanmisAyinMaas
                   }`,
                   warn: null,
                 }}

@@ -744,19 +744,19 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "liste-gecmis": {
         s: "What was missing on yesterday's checklist?",
-        c: `The **Geçmiş** (history) tab of {yol:/panel/kontrol} shows staff the last ${en(STAFF_HISTORY_DAYS)} days: who filled in the list, when, and which items are missing. It is read-only.`,
+        c: `The **History** tab of {yol:/panel/kontrol} shows staff the last ${en(STAFF_HISTORY_DAYS)} days: who filled in the list, when, and which items are missing. It is read-only.`,
       },
       "liste-duzenle": {
         s: "Writing the store's own checklist",
-        c: "Open {yol:/panel/kontrol} › **Listeler** (lists) › **Yeni liste** (new list): choose the store as the branch and add the items, times and days. The store doesn't get the cafés' shared lists, so its screen stays empty until it has its own list.",
+        c: "Open {yol:/panel/kontrol} › **Checklists** › **New checklist**: choose the store as the branch and add the items, times and days. The store doesn't get the cafés' shared lists, so its screen stays empty until it has its own list.",
       },
       vardiya: {
         s: "When am I working this week?",
-        c: "Open {yol:/panel/vardiya} in the menu to see the whole team's week; once your shifts for the week are written, **Benim haftam** (my week) is at the top. **Önceki** and **Sonraki** go to the previous and next week, and **PDF** saves the rota to your phone. If a day needs to change, tell an administrator or your manager.",
+        c: "Open {yol:/panel/vardiya} in the menu to see the whole team's week; once your shifts for the week are written, **My week** is at the top. **Previous** and **Next** go to the previous and next week, and **PDF** saves the plan to your phone. If a day needs to change, tell an administrator or your manager.",
       },
       "vardiya-yaz": {
-        s: "Writing the rota",
-        c: "Open {yol:/panel/vardiya}. If someone isn't in the table, tap their name under **Bu hafta yazılmayanlar** (not written this week; on a phone, under that day's “yazılmayanlar”). If the boxes show S, A and İ buttons, pick one (morning, evening, day off) or choose **Elle yaz** (type by hand). By hand, type the hours in the person's day (“10-18”), or “izin” for a day off. **Geçen haftayı kopyala** (copy last week) fills the empty boxes and **Kişi ekle** (add person) adds someone without an account. **Kaydet** (save) writes the whole week; staff see it only then.",
+        s: "Writing the shift plan",
+        c: "Open {yol:/panel/vardiya}. If someone isn't in the table, tap their name under **Not planned this week** (on a phone, under “Not planned on” that day). If the boxes show M, E and O buttons, pick one (morning, evening, off) or choose **Type it**. By hand, type the hours in the person's day (“10-18”), or “off” for a day off. **Copy last week** fills the empty boxes and **Add person** adds someone without an account. **Save** writes the whole week; staff see it only then.",
       },
       hatirlaticilarim: {
         s: "Setting a reminder for myself",
@@ -776,7 +776,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "/panel/bugun": "Today",
       "/panel/kasa": "Cash report",
       "/panel/onaylar": "Approvals",
-      "/panel/vardiya": "Rota",
+      "/panel/vardiya": "Shifts",
       "/panel/kontrol": "Checklists",
       "/panel/kontrol/gecmis": "Checklist history",
       "/panel/kontrol/duzenle": "Edit checklists",

@@ -1,7 +1,7 @@
 "use client";
 
 import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
-import { useMetin } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { weekdayShort } from "@/lib/checklists";
@@ -30,6 +30,7 @@ export const EMPTY_TEMPLATE: TemplateDraft = { name: "", description: "", branch
 
 /** Haftanın günleri: yedi aç / kapa çipi (Pzt … Paz) */
 export function WeekdayChips({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
+  const dil = useDil();
   const m = useMetin(kontrolMetin);
   return (
     <div role="group" aria-label={m.gunler} className="grid max-w-md grid-cols-7 gap-1.5">

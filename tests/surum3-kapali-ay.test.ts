@@ -8,7 +8,6 @@
 // Çalıştırma: npx tsx --test tests/surum3-kapali-ay.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -18,9 +17,10 @@ import { createModel, legalStartAssumedText, type Model } from "../src/lib/calc/
 import type { Dataset, Month, Staff, StaffVersion } from "../src/lib/calc/types";
 import { BASE_MONTH, CALC_VERSION_KEY, settingsAt, type SettingVersion } from "../src/lib/month-settings";
 import { baseDs } from "./helpers/tek-kurus-fikstur";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = turkceKaynak;
 
 /** Kapanmış sürüm 3 ayı. Net 80.000: matrahın başı bir ay kayınca Kasım'ın vergi dilimi, dolayısıyla brütü değişir */
 const KASIM = "2026-11";

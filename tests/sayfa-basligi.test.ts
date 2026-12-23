@@ -81,7 +81,7 @@ test("bir ekran bir ad: kenar çubuğu, H1, sekme başlığı, palet ve telefon 
     assert.equal(palette.find((i) => i.href === href)?.label, cmd, `${href} palet`);
     assert.equal(mobileTitleFor(href), phone, `${href} telefon`);
     const page = read(`src/app${href}/page.tsx`);
-    assert.match(page, new RegExp(`export const metadata: Metadata = \\{ title: "${h1}" \\};`), `${href} metadata.title`);
+    assert.match(page, new RegExp(`export const metadata: Metadata = \\{ title: "${h1}" \\};|sayfaBasligi\\(\\(dil\\) => "${h1}"\\)`), `${href} metadata.title`);
   }
   // H1'ler: sabit ya da doğrudan başlıkta
   assert.match(read("src/app/panel/tutarlilik/page.tsx"), /const TITLE = "Tutarlılık";/);

@@ -374,7 +374,7 @@ describe("muhasebeci: rol kaldırıldı (4 Aralık 2026)", () => {
     assert.match(read("src/app/api/export/route.ts"), /user\.role !== "admin"/);
     // Köşe ipucu da (ücretli istek, ortak günlük sınır); davranışı tests/foto-tarama-db.test.ts
     for (const f of ["src/app/api/foto/route.ts", "src/app/api/foto/kenar/route.ts", "src/app/api/kontrol/foto/route.ts", "src/app/api/siparisler/route.ts"]) {
-      assert.match(read(f), /if \(!can\(me\.role, "kayit\.yaz"\)\) return Response\.json\(\{ (ok: false, )?error: READ_ONLY_TEXT \}/, f);
+      assert.match(read(f), /if \(!can\(me\.role, "kayit\.yaz"\)\) return Response\.json\(\{ (ok: false, )?error: (READ_ONLY_TEXT|cozHata\(READ_ONLY_TEXT, dil\)) \}/, f);
     }
   });
 });

@@ -25,9 +25,10 @@ import { checkPosStaffRequest } from "../src/lib/asilpos/personel-istek";
 import { payrollFromModel } from "../src/lib/bordro/payroll";
 import { DEFAULT_PAYROLL_SETTINGS } from "../src/lib/bordro/settings";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = turkceKaynak;
 const close = (a: number, b: number, msg: string, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
 const SECRET = "test-secret-0123456789-abcdefghijklmnop";
 const NOW = new Date("2026-11-24T12:00:00+03:00");

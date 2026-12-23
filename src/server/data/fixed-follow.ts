@@ -3,7 +3,9 @@ import "server-only";
 import { and, eq, like } from "drizzle-orm";
 
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
-import { monthLabel, tl } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
+import { ayDegeriMetin } from "@/lib/month-settings-metin";
 import { FIXED_REMINDER_NOTE, fixedReminderFollow } from "@/lib/reminders";
 import { schema as s, type DB } from "@/server/db";
 import { satirGorunur } from "@/server/kapsam-kosulu";
@@ -59,15 +61,17 @@ export interface FollowResult {
 }
 
 /** Sonuç mesajının hatırlatıcı cümlesi: "Ödemeler'deki “Kira” hatırlatıcısı 192.000 ₺ → 240.000 ₺." */
-export function fixedReminderMessage(r: FollowResult): string | null {
+export function fixedReminderMessage(r: FollowResult, dil: Dil = "tr"): string | null {
+  const soz = ayDegeriMetin(dil);
+  const { monthLabel, tl } = bicim(dil);
   const parts = [
     ...r.updated.map((u) =>
       u.to === null
-        ? `Ödemeler'deki “${u.title}” hatırlatıcısının tutarı kaldırıldı (önce ${tl(u.from)}): dönemi değiştiği için nakit planı Giderler'deki tutarı her ay izler.`
-        : `Ödemeler'deki “${u.title}” hatırlatıcısı da güncellendi: ${tl(u.from)} → ${tl(u.to)} (KDV dahil).`,
+        ? soz.hatirlaticiTutariKalkti(u.title, tl(u.from))
+        : soz.hatirlaticiGuncellendi(u.title, tl(u.from), tl(u.to)),
     ),
-    ...r.later.map((l) => `Ödemeler'deki “${l.title}” hatırlatıcısı ${monthLabel(l.month)} itibarıyla ${tl(l.amount)} (KDV dahil) sayılır; nakit planı da öyle öder.`),
-    ...r.manual.map((m) => `Ödemeler'deki “${m.title}” hatırlatıcısında ${tl(m.amount)} yazılı, sabit giderde ${tl(m.expected)} (KDV dahil): kontrol edin.`),
+    ...r.later.map((l) => soz.hatirlaticiSonra(l.title, monthLabel(l.month), tl(l.amount))),
+    ...r.manual.map((m) => soz.hatirlaticiElle(m.title, tl(m.amount), tl(m.expected))),
   ];
   return parts.length ? parts.join(" ") : null;
 }

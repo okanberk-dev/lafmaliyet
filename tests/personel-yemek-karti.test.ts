@@ -5,7 +5,6 @@
 // Çalıştırma: npx tsx --test tests/personel-yemek-karti.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -18,9 +17,10 @@ import { DEFAULT_SETTINGS, settingsFromRows } from "../src/lib/constants";
 import { payrollFromModel } from "../src/lib/bordro/payroll";
 import { DEFAULT_PAYROLL_SETTINGS } from "../src/lib/bordro/settings";
 import { baslangicVeriKumesi } from "./fixtures/baslangic";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = turkceKaynak;
 const baslangic: Dataset = baslangicVeriKumesi();
 const close = (a: number, b: number, msg: string, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
 

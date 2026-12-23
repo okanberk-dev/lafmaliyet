@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -20,32 +21,43 @@ import { loadEffectiveMonths } from "@/server/month-settings-view";
 import { isletmeDuzeyi } from "@/lib/yonetici-kapsami";
 import type { StaffLinkOptions } from "@/lib/staff-link";
 import type { SubeTipi } from "@/lib/sube-tipi";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { choiceMonths, closedDataMonths, sgkSettledMonths, staffDeleteBlocker } from "../giderler/history-text";
+import { personelMetin } from "./personel-metin";
 import { StaffEditor, type StaffBranches, type StaffRow } from "./staff-editor";
 
-export const metadata: Metadata = { title: "Maaşlar" };
-
-const DESCRIPTION = "Çalışanların net maaşı, brüt maaşı ve size maliyeti; SGK oranları en altta.";
-// Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
-const MORE =
-  "Net maaştan tahmini brüt ve işveren maliyeti; Sabit giderler ve Gelir-gider'e kendiliğinden gider olarak geçer. SGK oranları tahminidir, bordroyu muhasebecinizle kontrol edin. Maaş değişince önceki aylar eski maaşla kalır.";
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => personelMetin(dil).maaslar);
 
 /** Başlık; `tip` seçili şubenin tipi (KP-10: yabancı şubede Maaşlar sekmesi yok), içerik yüklenince */
-function Header({ tip }: { tip?: SubeTipi | null } = {}) {
+async function Header({ tip }: { tip?: SubeTipi | null } = {}) {
+  const dil = await istekDili();
+  const soz = personelMetin(dil);
   return (
     <PageHeader
       path="/panel/personel"
-      title="Maaşlar"
-      description={DESCRIPTION}
-      more={MORE}
-      tabs={<SectionTabs section="giderler" current="/panel/personel" role="admin" tip={tip} />}
+      title={soz.maaslar}
+      description={soz.calisanlarinNetMaasiBrut}
+      more={soz.netMaastanTahminiBrut}
+      tabs={<SectionTabs section="giderler" current="/panel/personel" role="admin" tip={tip} dil={dil} />}
+      dil={dil}
     />
   );
 }
 
 export default function StaffPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+function DilliSayfa() {
   return (
     <Suspense
       fallback={
@@ -61,6 +73,7 @@ export default function StaffPage() {
 }
 
 async function StaffContent() {
+  const dil = await istekDili();
   const me = await requireAdmin("sube");
   const tip = await seciliSubeTipi();
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
@@ -132,7 +145,7 @@ async function StaffContent() {
     inRangeNow: x.inRangeNow,
     valueMonth: x.valueMonth,
     history: x.history,
-    deleteBlocker: blockersRes.ok ? (blockersRes.data[x.id] ?? null) : staffDeleteBlocker(x, closed),
+    deleteBlocker: blockersRes.ok ? (blockersRes.data[x.id] ?? null) : staffDeleteBlocker(x, closed, dil),
     branchId: x.branchId ?? DEFAULT_BRANCH_ID,
     branchName: physical.length > 1 ? (nameOf.get(x.branchId ?? DEFAULT_BRANCH_ID) ?? null) : null,
   }));
@@ -149,11 +162,11 @@ async function StaffContent() {
         months={choiceMonths(cur, model.firstDataMonth)}
         branches={branches}
         links={links}
-        warnings={staffWarnings(model, cur)}
+        warnings={staffWarnings(model, cur, dil)}
         effectiveMonths={effectiveMonths}
         ratesByMonth={ratesByMonth}
         sgkLegal={{ year: Number(cur.slice(0, 4)), rate: legal.value, full: legal.overrideMax ?? legal.value }}
-        payrollNotices={pendingRulesNotices([cur, shiftMonth(cur, 2)])}
+        payrollNotices={pendingRulesNotices([cur, shiftMonth(cur, 2)], dil)}
         legalMonths={legalMonths}
         legalRates={{ isciSgk: legalRates.isciSgk, isciIssizlik: legalRates.isciIssizlik, isverenSgk: legalRates.isverenSgk, isverenIssizlik: legalRates.isverenIssizlik }}
         // SGK oranları bütün Türk lirası şubelerinin: hepsini görmeyen yöneticide salt okunur

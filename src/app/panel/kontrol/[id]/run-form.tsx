@@ -222,6 +222,7 @@ export function RunForm({
 
 /** Yapışkan ilerleme: "3 / 11 madde · 1 fotoğraf kaldı"; tamamken "Liste tamam" */
 function ProgressBar({ summary: s }: { summary: RunLite }) {
+  const dil = useDil();
   const soz = useMetin(kontrolMetin);
   const { num } = ortakBicim(dil);
   return (
