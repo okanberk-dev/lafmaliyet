@@ -269,7 +269,7 @@ function LockedSlots({ groups, day }: { groups: Group[]; day: string }) {
   return (
     <section aria-label={soz.saatiGelmemisBolumler} className="rounded-card border border-dashed border-line-strong p-4 text-sm text-ink-mute">
       <p className="flex items-center gap-2 font-medium text-ink">
-        <Clock size={16} aria-hidden="true" /> {soz.siradaki(next.section)}
+        <Clock size={16} aria-hidden="true" /> {soz.siradaki(next.section ?? "")}
         {at ? <span className="font-normal text-ink-mute tabular">{soz.acilis(timeTR(at.toISOString()))}</span> : null}
       </p>
       {rest.length ? <p className="mt-1.5 leading-6 tabular">{soz.sonra2(rest.map((g) => sectionSlot(g.section)).join(", "))}</p> : null}
@@ -454,7 +454,7 @@ function CheckItem({ item, answer, submit, draft, sign = false }: ItemProps & { 
   if (answer.status === "issue") {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <Notice tone="warn" size="sm" className="min-w-0 flex-1" title={soz.sorun2(answer.note)} action={<TextButton onClick={openEditor}>{soz.duzelt}</TextButton>} />
+        <Notice tone="warn" size="sm" className="min-w-0 flex-1" title={soz.sorun2(answer.note ?? "")} action={<TextButton onClick={openEditor}>{soz.duzelt}</TextButton>} />
       </div>
     );
   }

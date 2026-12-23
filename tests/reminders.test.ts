@@ -362,7 +362,7 @@ test("silinen tutarın türü (bildirim): KDV, muhtasar, geçici vergi; sabit tu
 
 test("ay adının ekleri: bulunma ve tamlayan hâli", () => {
   assert.deepEqual(
-    ["2026-01", "2026-04", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map(monthLocativeTR),
+    ["2026-01", "2026-04", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((a) => monthLocativeTR(a)),
     ["Ocak'ta", "Nisan'da", "Ağustos'ta", "Eylül'de", "Ekim'de", "Kasım'da", "Aralık'ta"],
   );
   assert.equal(monthGenitiveTR("2026-09"), "Eylül'ün");

@@ -371,7 +371,7 @@ export async function saveExpenseCategory(input: z.input<typeof categorySchema>)
       const cats = await lockedInvoiceCategories(tx);
       // Mal, komisyon ve kafe dışı faturalar zaten ayrı sayılır
       if (data.invoiceCategory && !(isKnownCategory(cats, data.invoiceCategory) && isMappableCategory(cats, data.invoiceCategory))) {
-        throw new UserError(dilli(giderHata, (m) => m.faturalariZatenGelirGidere(categoryName(cats, data.invoiceCategory))));
+        throw new UserError(dilli(giderHata, (m) => m.faturalariZatenGelirGidere(categoryName(cats, data.invoiceCategory ?? ""))));
       }
       const all = await tx.select().from(s.expenseCategories);
       const dup = all.find((c) => c.id !== id && fold(c.name) === fold(data.name));
@@ -430,7 +430,7 @@ export async function convertFixedToMonthly(fixedId: number, fromMonth: string) 
     const model = await loadModel();
     const fe = model.ds.fixedExpenses.find((f) => f.id === fid);
     if (!fe) throw new UserError(dilli(giderHata, (m) => m.sabitGiderBulunamadi));
-    if (fe.endMonth && fe.endMonth < month) throw new UserError(ikiDilde((dil) => giderHata(dil).ayindaZatenBitmis(fe.name, ortakBicim(dil).monthLabel(fe.endMonth))));
+    if (fe.endMonth && fe.endMonth < month) throw new UserError(ikiDilde((dil) => giderHata(dil).ayindaZatenBitmis(fe.name, ortakBicim(dil).monthLabel(fe.endMonth ?? ""))));
     // Kalemin şubesi seçimin para biriminde (modelin kapsamı bunu zaten sağlar; açık kapı). Kuruşsuz para biriminde (KES)
     // tahmini tutar tama yuvarlanır (günlük ya da yıllık kalemin aylığı küsuratlı çıkar)
     const para = await ayniParaKaydi(fe.branchId ?? null);

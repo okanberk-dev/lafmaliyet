@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
-import { hatalariKaydet, zMetin } from "@/lib/dil/hata";
+import { hataKaydet, zMetin } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { can, openableHref } from "@/lib/roles";
 import { addDays, isCalendarDate } from "@/lib/reminders";
@@ -35,7 +35,7 @@ export type ParsedCell = { ok: true; cell: ShiftCell | null } | { ok: false; err
 
 /** Kutunun iletileri (Türkçesi); İngilizcesi kayıt defterinden, `cozHata` (src/lib/dil/hata.ts) */
 export const SHIFT_TEXT = vardiyaOrtakMetin.tr.hucre;
-hatalariKaydet({ tr: vardiyaOrtakMetin.tr.hucre, en: vardiyaOrtakMetin.en.hucre });
+for (const k of Object.keys(SHIFT_TEXT) as (keyof typeof SHIFT_TEXT)[]) hataKaydet({ tr: SHIFT_TEXT[k], en: vardiyaOrtakMetin.en.hucre[k] });
 
 const two = (n: number) => String(n).padStart(2, "0");
 const fold = (v: string) => v.toLocaleLowerCase("tr-TR");

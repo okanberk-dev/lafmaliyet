@@ -117,7 +117,7 @@ export function AdvanceBoard({ people, rows, today, emptyText }: { people: Advan
         onConfirm={() => void remove()}
         pending={pending}
         title={soz.hareketSilinsinMi}
-        description={removing ? soz.silinirKalanYenidenHesaplanir(removing.staffName, cozHata(ADVANCE_KIND_LABEL[removing.kind]), tarih(removing.date), tl(removing.amount, 2)) : null}
+        description={removing ? soz.silinirKalanYenidenHesaplanir(removing.staffName, cozHata(ADVANCE_KIND_LABEL[removing.kind], dil), tarih(removing.date), tl(removing.amount, 2)) : null}
       />
     </div>
   );
@@ -191,11 +191,11 @@ function PersonCard({
               <li key={r.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
                 <div className="min-w-0 flex-1">
                   <p className="text-ink">
-                    {cozHata(ADVANCE_KIND_LABEL[r.kind])} · <span className="tabular-nums">{r.kind === "avans" ? "+" : "−"}{tl(r.amount, 2)}</span>
+                    {cozHata(ADVANCE_KIND_LABEL[r.kind], dil)} · <span className="tabular-nums">{r.kind === "avans" ? "+" : "−"}{tl(r.amount, 2)}</span>
                   </p>
                   <p className="text-ink-mute">{[tarih(r.date), r.note, soz.kalan2(tl(r.balanceAfter, 2))].filter(Boolean).join(" · ")}</p>
                 </div>
-                <IconButton label={soz.sil2(tarih(r.date), cozHata(ADVANCE_KIND_LABEL[r.kind]).toLocaleLowerCase(dilYereli(dil)))} tone="danger" onClick={() => onRemove(r)}>
+                <IconButton label={soz.sil2(tarih(r.date), cozHata(ADVANCE_KIND_LABEL[r.kind], dil).toLocaleLowerCase(dilYereli(dil)))} tone="danger" onClick={() => onRemove(r)}>
                   <Trash2 size={15} aria-hidden="true" />
                 </IconButton>
               </li>
@@ -286,8 +286,8 @@ function AdvanceDialog({
         </Field>
         <Field label={soz.hareket} htmlFor="avans-tur">
           <Select id="avans-tur" value={kind} onChange={(e) => setKind(e.target.value as AdvanceKind)}>
-            <option value="avans">{cozHata(ADVANCE_KIND_LABEL.avans)}</option>
-            <option value="kesinti">{cozHata(ADVANCE_KIND_LABEL.kesinti)}</option>
+            <option value="avans">{cozHata(ADVANCE_KIND_LABEL.avans, dil)}</option>
+            <option value="kesinti">{cozHata(ADVANCE_KIND_LABEL.kesinti, dil)}</option>
           </Select>
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -77,7 +77,7 @@ describe("vardiya kaydı: veritabanında", { skip: !SERVER_URL && "VARDIYA_TEST_
     const week = await store.loadShiftWeek(db, { id: "tuzla", name: "Tuzla" }, MONDAY, { roster: true });
     const row = week.rows.find((r) => r.ref === ref());
     assert.ok(row, "Ayşe ızgarada");
-    return row.cells.map(formatShiftCell);
+    return row.cells.map((c) => formatShiftCell(c));
   };
   const save = (cells: string[], seen: string[] | undefined) =>
     action.saveShiftWeekAction({ branchId: "tuzla", week: MONDAY, rows: [{ ref: ref(), name: ayse.name, cells, ...(seen ? { seen } : {}) } as never] });

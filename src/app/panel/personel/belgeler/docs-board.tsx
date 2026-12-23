@@ -176,7 +176,7 @@ function PersonCard({
             {missing.length ? (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-warn-ink dark:text-brass-300">{soz.eksik(missing.map((k) => cozHata(DOC_KIND_LABEL[k])).join(", "))}</span>
+                <span className="text-warn-ink dark:text-brass-300">{soz.eksik(missing.map((k) => cozHata(DOC_KIND_LABEL[k], dil)).join(", "))}</span>
               </>
             ) : null}
           </>
@@ -354,11 +354,11 @@ function DocDialog({ editing, people, storage, onClose }: { editing: Editing; pe
             </Select>
           </Field>
         ) : null}
-        <Field label={soz.belgeTuru} htmlFor="belge-tur" hint={cozHata(DOC_KIND_HINT[kind])}>
+        <Field label={soz.belgeTuru} htmlFor="belge-tur" hint={cozHata(DOC_KIND_HINT[kind], dil)}>
           <Select id="belge-tur" value={kind} onChange={(e) => setKind(e.target.value as DocKind)}>
             {kinds.map((k) => (
               <option key={k} value={k}>
-                {cozHata(DOC_KIND_LABEL[k])}
+                {cozHata(DOC_KIND_LABEL[k], dil)}
               </option>
             ))}
           </Select>

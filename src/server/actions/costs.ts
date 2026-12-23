@@ -273,9 +273,9 @@ export async function saveStaff(
   removedIds: number[] = [],
   opts: { effectiveFrom?: Effective } = {},
 ) {
-  const dil = await istekDili();
-  const soz = giderHata(dil);
   return attempt(async () => {
+    const dil = await istekDili();
+    const soz = giderHata(dil);
     const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/personel");
     const data = staffSchema.parse(rows);
@@ -531,9 +531,9 @@ function staffUsedMonths(row: { startMonth: string | null; endMonth: string | nu
 
 /** Verilen personelden silinemeyecek olanlar ve nedeni (silme düğmesi pencere açılmadan "Durdur" önerebilsin) */
 export async function staffDeleteBlockers(ids: number[]) {
-  const dil = await istekDili();
-  const soz = giderHata(dil);
   return attempt(async () => {
+    const dil = await istekDili();
+    const soz = giderHata(dil);
     await requireAdmin("sube");
     const list = z.array(z.number().int().positive()).max(500).parse(ids);
     if (!list.length) return {} as Record<number, string>;
@@ -559,9 +559,9 @@ export async function staffDeleteBlockers(ids: number[]) {
  * Personelin son çalıştığı ayı girer (o aydan sonra maaş hesabına girmez). null = bitiş ayını kaldır (yeniden başladı).
  */
 export async function endStaff(id: number, lastMonth: string | null) {
-  const dil = await istekDili();
-  const soz = giderHata(dil);
   return attempt(async () => {
+    const dil = await istekDili();
+    const soz = giderHata(dil);
     const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/personel");
     const sid = z.number().int().positive().parse(id);
@@ -577,7 +577,7 @@ export async function endStaff(id: number, lastMonth: string | null) {
       if (!row) throw new UserError(dilli(giderHata, (m) => m.personelBulunamadi));
       await paraYazilir("/panel/personel", row.branchId);
       if (last && row.startMonth && last < row.startMonth) {
-        throw new UserError(ikiDilde((dil) => giderHata(dil).bitisAyiBaslangicAyindan(ortakBicim(dil).monthLabel(row.startMonth))));
+        throw new UserError(ikiDilde((dil) => giderHata(dil).bitisAyiBaslangicAyindan(ortakBicim(dil).monthLabel(row.startMonth ?? ""))));
       }
       // Bağlı satırın aralığı uzayınca aynı kişiye bağlı başka bir satırla çakışmasın (Faz 5; src/lib/staff-link.ts)
       if (row.userId !== null || row.personRef !== null) {
@@ -815,8 +815,8 @@ export async function restoreStaffPay(input: z.input<typeof payRestoreSchema>) {
  * tersi aynı kuralla (mealCardCarry), sahibin işareti ayrıca değiştirdiği ilk sürümde durur
  */
 export async function deleteStaffVersion(versionId: number) {
-  const dil = await istekDili();
   return attempt(async () => {
+    const dil = await istekDili();
     const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/personel");
     const vid = z.number().int().positive().parse(versionId);
@@ -954,9 +954,9 @@ function withholdingLog(w: z.infer<typeof fixedSchema>["taxWithholding"]): strin
  * (tabanı yeniden yazar, değişiklik geçmişini siler). Ad, bölüm ve not her zaman bütün aylar için değişir.
  */
 export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
-  const dil = await istekDili();
-  const soz = giderHata(dil);
   return attempt(async () => {
+    const dil = await istekDili();
+    const soz = giderHata(dil);
     const me = await requireAdmin("sube");
     const { id, active, effectiveFrom, startMonth: startInput, officialAmount, officialBasis, landlordType, prorate, branchId: branchInput, ...data } = fixedSchema.parse(input);
     // Şubelerle sınırlı yönetici: kalem onun şubelerinden birinin; yazılacağı şube de (işletme geneli yalnız bütün Türk lirası
@@ -1146,9 +1146,9 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
  * null = bitiş ayını kaldır (yeniden başlat).
  */
 export async function endFixedExpense(id: number, lastMonth: string | null) {
-  const dil = await istekDili();
-  const soz = giderHata(dil);
   return attempt(async () => {
+    const dil = await istekDili();
+    const soz = giderHata(dil);
     const me = await requireAdmin("sube");
     const fid = z.number().int().positive().parse(id);
     const last = lastMonth === null ? null : zMonth.parse(lastMonth);
@@ -1161,7 +1161,7 @@ export async function endFixedExpense(id: number, lastMonth: string | null) {
     // (saveFixedExpense ve deleteFixedExpenseVersion gibi; P10c). Türkiye kalemleri Türkiye seçimlerinde bugünkü gibi
     await ayniParaKaydi(row.branchId);
     if (last && row.startMonth && last < row.startMonth) {
-      throw new UserError(ikiDilde((dil) => giderHata(dil).bitisAyiBaslangicAyindan(ortakBicim(dil).monthLabel(row.startMonth))));
+      throw new UserError(ikiDilde((dil) => giderHata(dil).bitisAyiBaslangicAyindan(ortakBicim(dil).monthLabel(row.startMonth ?? ""))));
     }
     await db.update(s.fixedExpenses).set({ endMonth: last, active: activeFromRange(last, cur) }).where(eq(s.fixedExpenses.id, fid));
     const overridesAfter = last
@@ -1184,8 +1184,8 @@ export async function endFixedExpense(id: number, lastMonth: string | null) {
 
 /** Bir tutar değişikliğini geri alır (o aydan itibaren bir önceki tutar geçerli olur) */
 export async function deleteFixedExpenseVersion(versionId: number) {
-  const dil = await istekDili();
   return attempt(async () => {
+    const dil = await istekDili();
     const me = await requireAdmin("sube");
     const vid = z.number().int().positive().parse(versionId);
     const db = getDb();
@@ -1318,9 +1318,9 @@ export async function deleteInvestment(id: number) {
 
 /** Verilen sabit giderlerden silinemeyecek olanlar ve nedeni (silme penceresi açılmadan gösterilebilir) */
 export async function fixedExpenseDeleteBlockers(ids: number[]) {
-  const dil = await istekDili();
-  const soz = giderHata(dil);
   return attempt(async () => {
+    const dil = await istekDili();
+    const soz = giderHata(dil);
     const me = await requireAdmin("sube");
     const list = z.array(z.number().int().positive()).max(500).parse(ids);
     if (!list.length) return {} as Record<number, string>;

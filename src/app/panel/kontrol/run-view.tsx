@@ -207,7 +207,7 @@ function Answer({
   const note = a.note ? <p className="text-[13px] text-pretty break-words text-ink-soft">{m.not2(a.note)}</p> : null;
   if (item.type === "check") {
     return a.status === "issue" ? (
-      <Notice tone="warn" size="sm" className="inline-flex" title={m.sorun2(a.note)} />
+      <Notice tone="warn" size="sm" className="inline-flex" title={m.sorun2(a.note ?? "")} />
     ) : (
       <p className="text-[13px] text-good-ink">{m.tamam}</p>
     );

@@ -1362,12 +1362,12 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
         money,
       },
       args: { branchId: b.id, monday, ref: person.ref, name: person.name.slice(0, 80), changes: changes.filter((c) => changed.includes(days.indexOf(c.date))) },
-      before: { cells: old.map(formatShiftCell) },
+      before: { cells: old.map((c) => formatShiftCell(c)) },
       branch: b.id,
     };
   },
   async stale(args, before) {
-    const now = (await personCells(args.branchId, args.monday, args.ref)).map(formatShiftCell);
+    const now = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c));
     if (!now.every((c, i) => c === before.cells[i])) return "Bu kişinin o haftaki vardiyası bu arada değişti; Vardiya ekranında bakın.";
     return closedMonthRefusal(args.changes.map((c) => c.date));
   },

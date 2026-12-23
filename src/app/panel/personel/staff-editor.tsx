@@ -1099,10 +1099,11 @@ export function StaffEditor({
         description={
           undoing ? (
             <>
-              <strong className="font-semibold text-ink">{undoing.row.name}</strong>{soz.itibariylaDegisikligiSilinirO(monthLabel(undoing.fromMonth), undoing.label, undoing.back, (() => {
+              <strong className="font-semibold text-ink">{undoing.row.name}</strong>{soz.itibariylaDegisikligiSilinirO(monthLabel(undoing.fromMonth), undoing.label, undoing.back)}
+              {(() => {
                 const hit = undoing.fromMonth < currentMonth ? closed.filter((m) => m >= undoing.fromMonth) : [];
                 return hit.length ? <span className="mt-2 block font-medium text-warn">{soz.kapanmisKarZarariDa(spanText(hit, dil))}</span> : null;
-              })())}
+              })()}
             </>
           ) : null
         }
