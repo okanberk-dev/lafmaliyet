@@ -80,7 +80,8 @@ onaylanmaz, yurt dışı şubesinin kasa raporunda yazarkasa yok ve M-Pesa ayrı
    `tests/az-kalan.test.ts`, `tests/perakende-kasa-menu.test.ts`): eskiden yalnız eşik değişince menü işareti oynamazdı, şimdi
    oynar. Kafe menüsünün sabit dosyaları değişmedi. Toplu indirimin testi (`tests/magaza-urun-db.test.ts`) de
    artık fiyatı artıracak indirimin atlandığını bekler. Yurt dışı mağazasının Satışlar testi (`tests/yabanci-rapor-db.test.ts`)
-   Ayarlar bağlantısı yerine asıl yöneticide konsolun düğmesini, öbür yöneticide kimden isteyeceğini bekler.
+   Ayarlar bağlantısı yerine asıl yöneticide konsolun düğmesini, öbür yöneticide kimden isteyeceğini bekler;
+   `tests/yonetici-kapsami-sizinti-db.test.ts` iki yöneticinin Satışlar ve Kasa raporu'nun yalnız bu mağazalarda ayrıldığını sınar.
 
 **Birleşti (23 Aralık): `dil-magaza` (#614, 0.143.0, göç yok).** Mağaza ekranları ve bütün retleri iki dilde; mağazaya ya da yurt dışı şubesine
 bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`docs/DIL.md` › Panelin adı). Kafelerde değişiklik
