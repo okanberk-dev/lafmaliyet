@@ -396,9 +396,9 @@ yuvarlanır (1.234,50 → 1.235; 1.234,49 → 1.234). Hesap tam sayıyla yapıl�
 fiyatından küçük kalırdı, değişmeyen, indirim yuvarlamada kayboluyor, başka kural). Aramayla süzülen "süzgecin tamamı"nda
 yalnız bir sözcüğün içinde geçen eşleşmeler ("bag" → "Tabağı") aranan ürün olmayabilir: önizlemede başta durur, sayıları
 sarı notta yazar (`sozcukIci`). Ürün başına sonuç önizleme ve uygulamada aynı saf işlevle
-(`topluSonucu`): önizleme = uygulama. **Uygulama** tek veritabanı işlemi: önizlemenin hedefi (`[kimlik, rev]`) satır
-kilidiyle okunur; önizlemeden sonra sürümü değişen ürün atlanır ve adıyla bildirilir; değişen üründe rev + 1, değişmeyende
-aynı. İşlem geçmişine ürün başına satır ("Perakende fiyatı değişti" eski → yeni, ya da "Perakende ürünü güncellendi") ve bir
+(`topluSonucu`): önizleme = uygulama. **Uygulama** tek veritabanı işlemi: önizlemenin hedefi (`[kimlik, rev]`; az kalan
+eşiğinde bir de önizlemedeki eşik) satır kilidiyle okunur; önizlemeden sonra sürümü ya da o eşiği değişen ürün atlanır ve
+adıyla bildirilir; değişen üründe rev + 1, değişmeyende aynı. İşlem geçmişine ürün başına satır ("Perakende fiyatı değişti" eski → yeni, ya da "Perakende ürünü güncellendi") ve bir
 özet satırı ("Toplu fiyat: 120 ürün, %10 artış"); ürünün kendi geçmişine de, "toplu" işaretiyle. Vergide özet Kenya'da
 "Toplu vergi kodu: 12 ürün, B", Türkiye'de "Toplu KDV oranı: 12 ürün, %20" (boşsa "mağazanın oranı"); ürün başına satır da
 Türkiye'de "KDV oranı (toplu)" der.

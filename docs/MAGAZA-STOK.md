@@ -1140,14 +1140,15 @@ eşiğini kullanır; arşivdeki ürün bugünkü gibi listede kalır.
   ve işlem geçmişine düşer.
 - **Mağazanın eşiği** (1 … 999; şube ayarı `magaza.az-kalan`) Stok özetinde Az kalan süzgeci seçiliyken **Mağazanın az kalan
   eşiği** kutusundan değişir (`magazaAzVarsayilaniKaydet`; kapı `katalog.yonet`). İşlem geçmişine "Şube ayarı" satırı düşer, aynı
-  değer yazılmaz.
+  değer yazılmaz. Ayar [SUBE.md](SUBE.md)'nin tablosunda değil burada anlatılır: o belge asistanın bilgi tabanındadır, kafenin
+  stok sorularına mağazanın eşiği karışmasın.
 - **Görünüm:** Stok özetini gören eşiği de görür: Az kalan süzgecinde her satırda, öbür süzgeçlerde yalnız eşiği mağazanınkinden
   farklı üründe. Maliyet ya da fiyat söylemez. Ürün bul'un yanıtında eşik yoktur.
 - **Kasaya gitmez:** yalnız eşik değişince (form, toplu işlem, içe aktarma ve geri alması, mağazanın eşiği) ürünün `rev`'i ve
   `updated_at`'i artmaz, menü işareti oynamaz; kasanın ürün listesi ve ETag'i aynı kalır, kasa bu yüzden ürün çekmez. Başka bir
   alan da değiştiyse yazım her zamanki gibidir. `rev` artmadığından form, açıldığı eşiği de gönderir (`beklenenAzEsigi`): arada
-  değişen eşik "Ürün siz düzenlerken değişti" alır. Toplu işlemde önizlemeyle uygulama arasında yalnız eşiği değişen ürün
-  atlanmaz, son yazılan geçer.
+  değişen eşik "Ürün siz düzenlerken değişti" alır. Toplu işlemin önizlemesi de her ürünün o anki
+  eşiğini hedefe yazar: uygulamaya kadar eşiği değişen ürün atlanır ve öbür toplu işlemlerdeki gibi adıyla bildirilir.
 - **Kafe** eşiği görmez, kafenin okumaları ne eşiği ne ayarını sorar. "Tümü" görünümü aynı.
 - **Testler:** `tests/az-kalan.test.ts` (kural, sınırlar, sayaç ve süzgeç, toplu işlem, dosya sütunu, metinler),
   `tests/az-kalan-db.test.ts` (`AZ_KALAN_TEST_DATABASE_URL`: karışık eşiklerle ekran ve dosya, üç yazım yolu ve geri alma, kasanın

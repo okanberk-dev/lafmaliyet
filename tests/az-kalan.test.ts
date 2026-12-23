@@ -10,6 +10,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { KNOWLEDGE } from "../src/lib/assistant/knowledge-data";
 import { STORE_LOW_STOCK_GROUP } from "../src/lib/branch-settings/groups";
 import { AZ_ESIGI_HATASI, AZ_VARSAYILAN_HATASI, azEsigiOku, azKalan, gecerliAzEsigi, magazaAzEsigiGecerli, STOK_AZ_ESIGI } from "../src/lib/perakende/az-kalan";
 import { basliklariTani, satirOku } from "../src/lib/perakende/ice-aktarma";
@@ -173,6 +174,10 @@ test("metin: iki dilde alan, toplu işlem, kutu ve ret cümleleri; İngilizcede 
   assert.match(hataMetni(AZ_VARSAYILAN_HATASI, "en"), /1 to 999/);
   assert.deepEqual([stokOzetiMetinleri("tr").satirEsigi(10), stokOzetiMetinleri("en").satirEsigi(10)], ["Az kalan eşiği: 10", "Low-stock threshold: 10"]);
   assert.deepEqual([stokOzetiMetinleri("tr").satirEsigi(0), stokOzetiMetinleri("en").satirEsigi(0)], ["Az kalan sayılmaz", "Never counted as low"]);
+});
+
+test("asistanın bilgi tabanı mağazanın eşiğini anlatmaz: kafenin stok sorularının yanıtı değişmez", () => {
+  assert.deepEqual(KNOWLEDGE.filter((b) => /az kalan eşiği|low-stock threshold/i.test(`${b.title} ${b.text}`)).map((b) => `${b.doc} › ${b.title}`), []);
 });
 
 function kaynaklar(dir: string): string[] {

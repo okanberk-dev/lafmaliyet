@@ -228,12 +228,13 @@ describe("az kalan eşiği, veritabanında", { skip: !SERVER_URL && "AZ_KALAN_TE
     const on = await k.topluOnizle(kisi.mudur, "nairobi", { ids: [urun.havlu, urun.perde, urun.mombasa] }, islem, db);
     assert.deepEqual([on.degisecek, on.satirlar.map((x) => x.id).sort((a, b) => a - b)], [2, [urun.havlu, urun.perde]]);
     const log0 = await logSon();
-    let uyg = { uygulanan: 0 };
-    // Hedefe elle eklenen başka şube ürünü de yazılmaz
+    let uyg: Awaited<ReturnType<typeof k.topluUygula>> | null = null;
+    // Hedefe elle eklenen başka şube ürünü (kimliği, sürümü ve eşiği doğru) bu şubede yok sayılır, yazılmaz
+    const baskaSube = await satir(urun.mombasa);
     await kasaAyni("toplu", [urun.havlu, urun.perde], async () => {
-      uyg = await k.topluUygula(kisi.mudur, "nairobi", islem, [...on.hedef, { ...on.hedef[0], id: urun.mombasa }], db);
+      uyg = await k.topluUygula(kisi.mudur, "nairobi", islem, [...on.hedef, [baskaSube.id, baskaSube.rev, baskaSube.azEsigi]], db);
     });
-    assert.equal(uyg.uygulanan, 2);
+    assert.deepEqual(uyg, { uygulanan: 2, atlanan: { ...on.atlanan, yok: 1 }, degisenler: [] });
     assert.deepEqual([(await satir(urun.havlu)).azEsigi, (await satir(urun.perde)).azEsigi, (await satir(urun.mombasa)).azEsigi], [12, 12, null]);
     assert.deepEqual((await loglar(log0)).map((l) => [l.action, l.detail, l.userName, l.branchId]), [["Perakende toplu işlem", "Toplu az kalan eşiği: 2 ürün, 12", "Wanjiru", "nairobi"]]);
     for (const id of [urun.havlu, urun.perde]) {
@@ -245,6 +246,27 @@ describe("az kalan eşiği, veritabanında", { skip: !SERVER_URL && "AZ_KALAN_TE
     assert.deepEqual([bos.toplam, bos.degisecek, bos.atlanan.degismeyen], [4, 3, 1]);
     await k.topluUygula(kisi.mudur, "nairobi", { tur: "az_esigi", esik: null }, bos.hedef, db);
     assert.deepEqual(await Promise.all([urun.havlu, urun.perde, urun.yastik, urun.minder].map(async (id) => (await satir(id)).azEsigi)), [null, null, null, null]);
+  });
+
+  test("toplu işlem: önizlemeden sonra eşiği değişen ürün atlanır ve adıyla bildirilir", async () => {
+    const islem = { tur: "az_esigi", esik: 12 };
+    const on = await k.topluOnizle(kisi.mudur, "nairobi", { ids: [urun.havlu, urun.perde, urun.yastik] }, islem, db);
+    assert.equal(on.degisecek, 3);
+    // Arada başkası iki ürünün eşiğini yazar (sürümleri artmaz): biri başka sayı, biri 0; boş ile 0 ayrı değerdir
+    await k.urunGuncelle(kisi.ana, "nairobi", urun.havlu, { azEsigi: 50 }, db);
+    await k.urunGuncelle(kisi.ana, "nairobi", urun.yastik, { azEsigi: 0 }, db);
+    const log0 = await logSon();
+    const uyg = await k.topluUygula(kisi.mudur, "nairobi", islem, on.hedef, db);
+    assert.deepEqual([uyg.uygulanan, uyg.atlanan.degisti, [...uyg.degisenler].sort()], [1, 2, [(await satir(urun.havlu)).ad, (await satir(urun.yastik)).ad].sort()]);
+    const esikler = () => Promise.all([urun.havlu, urun.perde, urun.yastik].map(async (id) => (await satir(id)).azEsigi));
+    assert.deepEqual(await esikler(), [50, 12, 0]);
+    assert.deepEqual((await loglar(log0)).map((l) => l.detail), ["Toplu az kalan eşiği: 1 ürün, 12"]);
+    // Önizlemenin gördüğü eşiği taşımayan hedef uygulanmaz
+    await red(k.topluUygula(kisi.mudur, "nairobi", { tur: "az_esigi", esik: 5 }, on.hedef.map(([id, rev]) => [id, rev]), db), "Uygulanacak ürün yok: önce önizleyin");
+    // Yeniden önizleyen güncel eşiğin üstüne yazar
+    const yeniden = await k.topluOnizle(kisi.mudur, "nairobi", { ids: [urun.havlu, urun.perde, urun.yastik] }, { tur: "az_esigi", esik: null }, db);
+    assert.equal((await k.topluUygula(kisi.mudur, "nairobi", { tur: "az_esigi", esik: null }, yeniden.hedef, db)).uygulanan, 3);
+    assert.deepEqual(await esikler(), [null, null, null]);
   });
 
   test("içe aktarma sütunu: dolu yazar, boş dokunmaz, hatalı satır yazılmaz; uygulama ve geri alma kasaya dokunmaz", async () => {
@@ -291,7 +313,7 @@ describe("az kalan eşiği, veritabanında", { skip: !SERVER_URL && "AZ_KALAN_TE
       await red(az.magazaAzVarsayilani(x, sube, db), cumle);
       await red(k.urunGuncelle(x, sube, urun.havlu, { azEsigi: 5 }, db), cumle);
       await red(k.topluOnizle(x, sube, { ids: [urun.havlu] }, islem, db), cumle);
-      await red(k.topluUygula(x, sube, islem, [{ id: urun.havlu, rev: 1 }] as Parameters<typeof k.topluUygula>[3], db), cumle);
+      await red(k.topluUygula(x, sube, islem, [[urun.havlu, 1, null]], db), cumle);
     }
     assert.deepEqual(await db.select({ id: U.id, azEsigi: U.azEsigi }).from(U).orderBy(U.id), once);
     // Personelin açtığı Ürün bul'da eşik yok

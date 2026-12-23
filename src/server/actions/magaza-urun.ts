@@ -138,7 +138,7 @@ export async function magazaTopluOnizle(subeId: string, secim: unknown, islem: u
   });
 }
 
-/** Toplu işlemi uygular: önizlemenin hedefi ([kimlik, rev]); arada değişen ürün atlanır ve bildirilir */
+/** Toplu işlemi uygular: önizlemenin hedefi (TopluHedefUrunu); arada değişen ürün atlanır ve bildirilir */
 export async function magazaTopluUygula(subeId: string, islem: unknown, hedef: unknown): Promise<{ ok: true; sonuc: TopluUygulama } | EylemHatasi> {
   return tutucuyla(async () => {
     const me = await requireCan("katalog.yonet", "sube");

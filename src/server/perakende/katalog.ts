@@ -1056,6 +1056,12 @@ export interface OnizlemeSatiri {
   yeni: TopluDeger;
 }
 
+/**
+ * Önizlemenin gördüğü ürün: [kimlik, rev]; az kalan eşiğinde bir de o anki eşik. Yalnız eşiği yazılan ürünün rev'i artmadığı
+ * için arada değişen eşik ancak kendisinden anlaşılır
+ */
+export type TopluHedefUrunu = [id: number, rev: number] | [id: number, rev: number, azEsigi: number | null];
+
 export interface TopluOnizleme {
   /** Hedefteki ürün sayısı */
   toplam: number;
@@ -1069,8 +1075,8 @@ export interface TopluOnizleme {
   atlanan: Record<AtlamaNedeni, number>;
   /** Kural hatasıyla atlananların ilk metni (varsa) */
   kuralHatasi: string | null;
-  /** Uygulamanın beklediği sürümler: [kimlik, rev] (değişecek ürünler); arada değişen ürün uygulamada atlanır */
-  hedef: [number, number][];
+  /** Değişecek ürünlerin önizlemedeki hâli; arada değişen ürün uygulamada atlanır */
+  hedef: TopluHedefUrunu[];
 }
 
 export interface TopluUygulama {
@@ -1122,7 +1128,8 @@ const topluGirdisi = (r: Satir) => ({ fiyat: r.fiyat, listeFiyati: r.listeFiyati
 /**
  * Toplu işlemin önizlemesi (yazım yok): kaç ürün, değişecek ilk 50 ürünün eski → yeni hâli, atlanacaklar ve nedenleri
  * (arşivde, liste fiyatı satıştan küçük kalırdı, değişmeyen, kural). Ürün başına sonuç uygulamanın da kullandığı saf işlevle
- * (topluSonucu): önizleme = uygulama. `hedef` değişecek ürünlerin sürümüdür; uygulama yalnız onlara ve aynı sürümdeyse yazar
+ * (topluSonucu): önizleme = uygulama. `hedef` değişecek ürünlerin sürümüdür (az kalan eşiğinde eşiğiyle);
+ * uygulama yalnız onlara ve değişmemişlerse yazar
  */
 export async function topluOnizle(kisi: KatalogKisisi, subeId: string, secim: TopluSecim, islem: unknown, db: DB = getDb()): Promise<TopluOnizleme> {
   const sube = await kapi(db, kisi, subeId, true);
@@ -1130,7 +1137,7 @@ export async function topluOnizle(kisi: KatalogKisisi, subeId: string, secim: To
   const rows = await secimSatirlari(db, sube, secim);
   const atlanan = bosAtlanan();
   const satirlar: OnizlemeSatiri[] = [];
-  const hedef: [number, number][] = [];
+  const hedef: TopluHedefUrunu[] = [];
   let kuralHatasi: string | null = null;
   let sozcukIci = 0;
   for (const { satir: r, sozcukIci: icinde } of rows) {
@@ -1140,7 +1147,7 @@ export async function topluOnizle(kisi: KatalogKisisi, subeId: string, secim: To
       if (x.neden === "kural" && !kuralHatasi) kuralHatasi = x.hata ?? null;
       continue;
     }
-    hedef.push([r.id, r.rev]);
+    hedef.push(d.tur === "az_esigi" ? [r.id, r.rev, r.azEsigi] : [r.id, r.rev]);
     if (icinde) sozcukIci++;
     if (satirlar.length < ONIZLEME_SATIRI) {
       satirlar.push({ id: r.id, ad: r.ad, nitelikler: Array.isArray(r.nitelikler) ? r.nitelikler : [], eski: { fiyat: r.fiyat, listeFiyati: r.listeFiyati, vergiKodu: r.vergiKodu, siniflandirmaKodu: r.siniflandirmaKodu, ...(d.tur === "az_esigi" ? { azEsigi: r.azEsigi } : {}) }, yeni: x.yeni });
@@ -1154,8 +1161,9 @@ export async function topluOnizle(kisi: KatalogKisisi, subeId: string, secim: To
 export const PARTI = 1000;
 
 /**
- * Toplu işlemi uygular (tek veritabanı işlemi): önizlemenin hedefi ([kimlik, rev]) satır kilidiyle okunur; sürümü değişmiş
- * ürün atlanır ("degisti"), sonuç önizlemenin işleviyle yeniden hesaplanır (arada arşivlenen ya da kuralı bozulan da atlanır).
+ * Toplu işlemi uygular (tek veritabanı işlemi): önizlemenin hedefi (TopluHedefUrunu) satır kilidiyle okunur; sürümü (az kalan
+ * eşiğinde eşiği de) değişmiş ürün atlanır ("degisti"), sonuç önizlemenin işleviyle yeniden hesaplanır (arada arşivlenen ya
+ * da kuralı bozulan da atlanır).
  * Değişen her üründe rev + 1, işlem geçmişine ürün başına satır (fiyat: "Perakende fiyatı değişti" eski → yeni; kodlar:
  * "Perakende ürünü güncellendi") ve bir özet satırı ("Toplu fiyat: 120 ürün, %10 artış"); ürünün kendi geçmişine de. Değişmeyen
  * ürünün rev'i artmaz. Az kalan eşiğinde yalnız özet satırı ("Toplu az kalan eşiği: 120 ürün, 10") ve ürünlerin kendi geçmişi:
@@ -1164,10 +1172,11 @@ export const PARTI = 1000;
 export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: unknown, hedef: unknown, db: DB = getDb()): Promise<TopluUygulama> {
   const sube = await kapi(db, kisi, subeId, true);
   const d = await topluIslemOku(db, islem, sube);
-  const beklenen = new Map<number, number>();
+  const esikMi = d.tur === "az_esigi";
+  const beklenen = new Map<number, { rev: number; azEsigi: unknown }>();
   if (Array.isArray(hedef)) {
     for (const x of hedef) {
-      if (Array.isArray(x) && x.length === 2 && kimlikGecerli(x[0]) && Number.isInteger(x[1])) beklenen.set(x[0], x[1]);
+      if (Array.isArray(x) && x.length === (esikMi ? 3 : 2) && kimlikGecerli(x[0]) && Number.isInteger(x[1])) beklenen.set(x[0], { rev: x[1], azEsigi: x[2] });
     }
   }
   if (!beklenen.size) throw new UserError("Uygulanacak ürün yok: önce önizleyin");
@@ -1185,7 +1194,8 @@ export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: un
     const degisenler: string[] = [];
     const yazilacak: { r: Satir; yeni: TopluDeger }[] = [];
     for (const r of rows) {
-      if (r.rev !== beklenen.get(r.id)) {
+      const b = beklenen.get(r.id)!;
+      if (r.rev !== b.rev || (esikMi && r.azEsigi !== b.azEsigi)) {
         atlanan.degisti++;
         if (degisenler.length < 20) degisenler.push(r.ad);
         continue;
