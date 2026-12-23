@@ -78,6 +78,9 @@ export const kasaRaporuMetin = katalog("kasaRaporu", {
       urunDegisimiMahsubuDenklesmemis: "Ürün değişimi mahsubu denkleşmemiş",
     },
     staffErrors: {
+      ePostaKurulmamis: "E-posta kurulmamış (RESEND_API_KEY); rapor kaydedildi, WhatsApp ile gönderebilirsiniz.",
+      anahtarYok: "RESEND_API_KEY tanımlı değil; e-posta gönderilemiyor.",
+      yoneticininAdresi: (neden: string) => `${neden} Kasa › Rapor alıcıları'na yöneticinin adresini yazın.`,
       ePostaGitmediYoneticiye: "E-posta gitmedi; yöneticiye haber verin. Raporu WhatsApp ile gönderebilirsiniz.",
       ePostaGitmedi: (x: string | number) => `E-posta gitmedi: ${x}`,
       bilinmeyenHata: "bilinmeyen hata",
@@ -566,6 +569,9 @@ export const kasaRaporuMetin = katalog("kasaRaporu", {
       urunDegisimiMahsubuDenklesmemis: "Product exchange doesn’t balance",
     },
     staffErrors: {
+      ePostaKurulmamis: "E-mail isn’t set up (RESEND_API_KEY); the report was saved, you can send it with WhatsApp.",
+      anahtarYok: "RESEND_API_KEY isn’t defined; e-mail can’t be sent.",
+      yoneticininAdresi: (neden) => `${neden} Enter an admin’s address in Cash report › Report recipients.`,
       ePostaGitmediYoneticiye: "The e-mail wasn’t sent; tell your manager. You can send the report by WhatsApp.",
       ePostaGitmedi: (x) => `The e-mail wasn’t sent: ${x}`,
       bilinmeyenHata: "unknown error",

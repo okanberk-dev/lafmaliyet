@@ -6,8 +6,9 @@ import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "r
 import { useDil } from "@/components/dil/dil-saglayici";
 import { useKitMetni } from "@/components/ui/kit-dili";
 import { Button } from "@/components/ui/button";
+import type { Dil } from "@/lib/dil";
 import { formatBytes } from "@/lib/documents";
-import { compressImage, COMPRESS_ERROR_TEXT, PhotoCompressError } from "@/lib/photo-compress";
+import { compressErrorText, compressImage, PhotoCompressError } from "@/lib/photo-compress";
 import type { PhotoUploadResponse } from "@/lib/photo-read/reading";
 import { photoUrl, uploadErrorText, type PhotoKind } from "@/lib/photo-rules";
 import { isScanKind, MAX_SCAN_PARTS, ORIGINAL_COMPRESS, scanPartsKind, type ScanInfo } from "@/lib/photo-scan";
@@ -31,7 +32,7 @@ import type { ScanChoice, ScannedPart } from "./scan-editor";
  * Tarama ekranını açar (ilk açılışta yüklenir: tarayıcı çekirdeği ve Worker yalnız gerekince iner). Ekran yüklenemezse
  * (bağlantı koptu) tarama atlanır, fotoğraf olduğu gibi yüklenir
  */
-async function openScan(file: Blob, kind: PhotoKind, hint: boolean, room: number, keep: (close: () => void) => void): Promise<ScanChoice | null> {
+async function openScan(file: Blob, kind: PhotoKind, hint: boolean, room: number, keep: (close: () => void) => void, dil: Dil): Promise<ScanChoice | null> {
   let mod: typeof import("./scan-editor");
   try {
     mod = await import("./scan-editor");
@@ -40,7 +41,7 @@ async function openScan(file: Blob, kind: PhotoKind, hint: boolean, room: number
   }
   // Çekim uyarılarındaki ad: "Raporun altı kesilmiş", "Fişte parlama var". Uzun fişte "Devamını çek" (en çok 3 parça)
   const parts = scanPartsKind(kind) ? { max: MAX_SCAN_PARTS, room } : undefined;
-  const { result, close } = mod.openScanEditor(file, { hint, noun: kind === "fis" ? "fis" : "rapor", parts });
+  const { result, close } = mod.openScanEditor(file, { hint, noun: kind === "fis" ? "fis" : "rapor", parts, dil });
   keep(close);
   return result;
 }
@@ -106,7 +107,7 @@ export function usePhotoUpload() {
       setPhase({ kind: "scanning" });
       // Kod emin değilse yapay zekâya köşe yalnız okuma açıkken sorulur
       const room = o.onMore ? Math.max(1, o.room ?? 1) : 1;
-      const choice = await openScan(file, o.kind, o.read, room, (close) => (closeScan.current = close));
+      const choice = await openScan(file, o.kind, o.read, room, (close) => (closeScan.current = close), dil);
       closeScan.current = null;
       if (!choice) {
         setPhase({ kind: "idle" });
@@ -136,10 +137,10 @@ export function usePhotoUpload() {
     try {
       if (scan) {
         blob = scan.scanned;
-        original = await compressImage(scan.original, ORIGINAL_COMPRESS);
-      } else blob = await compressImage(source);
+        original = await compressImage(scan.original, ORIGINAL_COMPRESS, dil);
+      } else blob = await compressImage(source, undefined, dil);
     } catch (e) {
-      setPhase({ kind: "error", message: e instanceof PhotoCompressError ? e.message : COMPRESS_ERROR_TEXT });
+      setPhase({ kind: "error", message: e instanceof PhotoCompressError ? e.message : compressErrorText(dil) });
       return null;
     }
     const form = new FormData();

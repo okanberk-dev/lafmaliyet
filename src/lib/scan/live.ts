@@ -7,6 +7,8 @@
 
 import { insideConvex, polygonArea, quadDistance } from "./geom";
 import type { Point, Quad, RgbaImage } from "./image";
+import type { Dil } from "@/lib/dil";
+import { taramaMetin } from "./tarama-metin";
 
 /** İki dörtgenin en uzak köşe çiftinin uzaklığı, karenin köşegenine oranla */
 export function quadShift(a: Quad, b: Quad, width: number, height: number): number {
@@ -158,17 +160,21 @@ export function frameMetrics(img: RgbaImage, q: Quad | null): FrameMetrics {
 /** Vizörün kullanıcıya söylediği (tek satır) */
 export type LiveHint = "ara" | "yaklas" | "uzaklas" | "kare-dolu" | "karanlik" | "bulanik" | "sabit-tut" | "cekiliyor" | "hazir";
 
-export const LIVE_HINT_TEXT: Record<LiveHint, string> = {
-  ara: "Kâğıdı çerçeveye alın",
-  yaklas: "Biraz yaklaşın",
-  uzaklas: "Kâğıdın tamamı görünsün; biraz uzaklaşın",
-  "kare-dolu": "Kenarlar görünmüyor; biraz uzaklaşın ya da elle çekin",
-  karanlik: "Işık az; ışıklı bir yere geçin",
-  bulanik: "Netleşiyor; telefonu sabit tutun",
-  "sabit-tut": "Sabit tutun…",
-  cekiliyor: "Çekiliyor…",
-  hazir: "Hazır; deklanşöre basın",
+export const liveHintText = (dil: Dil = "tr"): Record<LiveHint, string> => {
+  const m = taramaMetin(dil);
+  return {
+    ara: m.live.kagidiCerceveyeAlin,
+    yaklas: m.live.birazYaklasin,
+    uzaklas: m.live.kagidinTamamiGorunsunBiraz,
+    "kare-dolu": m.live.kenarlarGorunmuyorBirazUzaklasin,
+    karanlik: m.live.isikAzIsikliBir,
+    bulanik: m.live.netlesiyorTelefonuSabitTutun,
+    "sabit-tut": m.live.sabitTutun,
+    cekiliyor: m.live.cekiliyor,
+    hazir: m.live.hazirDeklansoreBasin,
+  };
 };
+export const LIVE_HINT_TEXT = liveHintText();
 
 /** Bir karenin algılaması (küçük karenin pikselinde) */
 export interface LiveFrame {

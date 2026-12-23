@@ -5,10 +5,12 @@
  * Reçete önerileri kendi tablosunda (recipe_change_requests) kalır. Testler: tests/onay-kuyrugu.test.ts.
  */
 
+import type { Dil } from "@/lib/dil";
 import type { DigestBox } from "@/server/notify/digest-template";
 
 import { businessDate, DAY_TURN_HOUR } from "./cash-report";
 import { num } from "./format";
+import { istekTuruMetin, istekSayiMetin, istekDurumuMetin, istekHataMetin, istekSiniriMetin } from "./personel-istek-metin";
 import { daysAgo } from "./prices/pos";
 
 /** İstek türleri (şemadaki sırayla; tests/onay-kuyrugu.test.ts şemayla karşılaştırır) */
@@ -31,32 +33,10 @@ export const STAFF_REQUEST_STATUSES = ["pending", "approved", "rejected", "withd
 export type StaffRequestStatus = (typeof STAFF_REQUEST_STATUSES)[number];
 
 /** Yöneticinin kartlarındaki tür adı */
-export const KIND_LABEL: Record<StaffRequestKind, string> = {
-  "kasa-duzeltme": "Kasa düzeltmesi",
-  "kasa-silme": "Kasa raporu silme",
-  "kasa-gec": "Geç kasa raporu",
-  "kasa-cikan": "Kasadan çıkan",
-  "foto-kaldir": "Fotoğraf kaldırma",
-  "kapali-gun": "Kapalı gün",
-  "zayi-gec": "Geç zayi / ikram",
-  "zayi-sil": "Zayi silme",
-  "mal-taslak": "Mal siparişi taslağı",
-  "karaoke-sil": "Karaoke sayacı silme",
-};
+export const KIND_LABEL: Record<StaffRequestKind, string> = istekTuruMetin.tr;
 
 /** Sayıyla birlikte yazılan küçük harfli ad: "2 kasa düzeltmesi", "1 geç zayi / ikram" (Bugün, sabah e-postası) */
-export const KIND_COUNT_LABEL: Record<StaffRequestKind, string> = {
-  "kasa-duzeltme": "kasa düzeltmesi",
-  "kasa-silme": "kasa raporu silme isteği",
-  "kasa-gec": "geç kasa raporu",
-  "kasa-cikan": "kasadan çıkan isteği",
-  "foto-kaldir": "fotoğraf kaldırma isteği",
-  "kapali-gun": "kapalı gün bildirimi",
-  "zayi-gec": "geç zayi / ikram",
-  "zayi-sil": "zayi silme isteği",
-  "mal-taslak": "mal siparişi taslağı",
-  "karaoke-sil": "karaoke sayacı silme isteği",
-};
+export const KIND_COUNT_LABEL: Record<StaffRequestKind, string> = istekSayiMetin.tr;
 
 /** İşlem geçmişinde geri çekmenin adı (genel geri çekme eylemi; withdrawStaffRequest) */
 export const WITHDRAW_LOG: Record<StaffRequestKind, string> = {
@@ -72,17 +52,7 @@ export const WITHDRAW_LOG: Record<StaffRequestKind, string> = {
   "karaoke-sil": "Karaoke sayacı silme isteği geri çekildi",
 };
 
-export const STATUS_LABEL: Record<StaffRequestStatus, string> = {
-  pending: "Onay bekliyor",
-  approved: "Onaylandı",
-  rejected: "Reddedildi",
-  withdrawn: "Geri çekildi",
-  superseded: "Kapandı",
-  expired: "Süresi doldu",
-  done: "Tamamlandı",
-  cancelled: "Geri alındı",
-  revoked: "Kaldırıldı",
-};
+export const STATUS_LABEL: Record<StaffRequestStatus, string> = istekDurumuMetin.tr;
 
 /**
  * Personel Yardım'ının "Yöneticinin onayına gidenler" satırları: her tür bir cümle, ayrıca reçete değişikliği ve yeni
@@ -129,20 +99,7 @@ export const LIMITS = {
 } as const;
 
 /** Çekirdeğin ve eylemlerin ortak metinleri */
-export const REQUEST_TEXT = {
-  decided: "Bu istek zaten karara bağlanmış; sayfayı yenileyin",
-  changed: "İstek siz bakarken değişti; yeniden bakın",
-  self: "Kendi isteğinizi onaylayamazsınız",
-  expired: "Süresi doldu",
-  notFound: "İstek bulunamadı; sayfayı yenileyin",
-  notPending: "İstek bulunamadı ya da artık beklemede değil",
-  adminDirect: "Yönetici doğrudan yapar; istek gerekmez",
-  adminOnly: "Yalnız yönetici karar verir",
-  held: "Bu fotoğraf onay bekleyen bir istekte",
-  keyTaken: "Bu istek başka bir hesaptan gönderilmiş; sayfayı yenileyin",
-  /** Aynı istemci anahtarıyla yeniden gönderilen istek artık beklemede değil (karara bağlandı, geri çekildi, kapandı) */
-  keyClosed: "Bu istek zaten karara bağlandı ya da kapandı; sayfayı yenileyin",
-} as const;
+export const REQUEST_TEXT = istekHataMetin.tr;
 
 /**
  * Yönetici bu isteği şimdi karara bağlayabilir mi (null: evet). Sıra: karara bağlanmış, kendi isteği, süresi dolmuş,
@@ -180,27 +137,29 @@ export function requestDayStart(now: Date): Date {
  * Yeni istek açılabilir mi (null: evet). `open`: kişinin aynı gruptaki bekleyen istekleri; `today`: iş gününde açtığı
  * istekler; `subjectToday`: iş gününde aynı konuda açtığı istekler (geri çekilen ve reddedilen dahil)
  */
-export function limitRefusal(kind: StaffRequestKind, c: { open: number; today: number; subjectToday: number }): string | null {
+export function limitRefusal(kind: StaffRequestKind, c: { open: number; today: number; subjectToday: number }, dil: Dil = "tr"): string | null {
+  const m = istekSiniriMetin(dil);
   const open = LIMITS.open[KIND_GROUP[kind]];
-  if (c.open >= open) return `Onay bekleyen ${num(open)} isteğiniz var; yöneticinin karar vermesini bekleyin ya da birini geri çekin`;
-  if (c.today >= LIMITS.perDay) return `Bugün en çok ${num(LIMITS.perDay)} istek açılabilir; yarın yeniden deneyin`;
-  if (c.subjectToday >= LIMITS.perSubjectDay) return `Bu konuda bugün en çok ${num(LIMITS.perSubjectDay)} istek açılabilir; yöneticiye yazın`;
+  if (c.open >= open) return m.acik(num(open));
+  if (c.today >= LIMITS.perDay) return m.bugun(num(LIMITS.perDay));
+  if (c.subjectToday >= LIMITS.perSubjectDay) return m.konu(num(LIMITS.perSubjectDay));
   return null;
 }
 
 /** "1 kasa düzeltmesi · 3 geç zayi / ikram · 1 zayi silme isteği" (türlerin sırasıyla; sıfırlar ve kaldırılan türler yazılmaz) */
-export function requestCountsText(counts: readonly { kind: StaffRequestKind; count: number }[]): string {
+export function requestCountsText(counts: readonly { kind: StaffRequestKind; count: number }[], dil: Dil = "tr"): string {
   const retired: readonly StaffRequestKind[] = RETIRED_REQUEST_KINDS;
   return STAFF_REQUEST_KINDS.flatMap((k) => {
     if (retired.includes(k)) return [];
     const n = counts.filter((c) => c.kind === k).reduce((a, c) => a + c.count, 0);
-    return n > 0 ? [`${num(n)} ${KIND_COUNT_LABEL[k]}`] : [];
+    return n > 0 ? [`${num(n)} ${dil === "en" ? istekSayiMetin.en[k] + (n === 1 || k === "zayi-gec" ? "" : "s") : KIND_COUNT_LABEL[k]}`] : [];
   }).join(" · ");
 }
 
 /** Ne zamandan beri bekliyor: "bugünden beri", "dünden beri", "3 gündür" (Türkiye günüyle) */
-export function waitedText(at: Date, now: Date): string {
+export function waitedText(at: Date, now: Date, dil: Dil = "tr"): string {
   const d = daysAgo(at, now);
+  if (dil === "en") return d === 0 ? "since today" : d === 1 ? "since yesterday" : `for ${d} days`;
   return d === 0 ? "bugünden beri" : d === 1 ? "dünden beri" : `${num(d)} gündür`;
 }
 

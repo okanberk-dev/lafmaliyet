@@ -114,6 +114,8 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
     if (ts.isCallExpression(n)) {
       const ad = n.expression.getText(sf);
       if (/^console\.|\.localeCompare$/.test(ad)) return;
+      // İşlem geçmişi satırı veridir: herkes aynı Türkçe kaydı görür
+      if (ad === "logActivity") return;
     }
     // Arama sözcükleri görünmez ve bilerek iki dillidir (nav.ts, paletDilde)
     if (ts.isPropertyAssignment(n) && n.name.getText(sf) === "keywords") return;

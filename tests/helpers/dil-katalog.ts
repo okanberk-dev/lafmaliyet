@@ -71,5 +71,5 @@ export function metinleri(v: unknown, yol = ""): { yol: string; metin: string }[
 
 /** Türkçe harf içermeyen, en az iki harfli sözcükler (küçük harf); adres, kod ve karışık harfli adlar dışarıda */
 export function asciiSozcukler(metin: string): string[] {
-  return (metin.replace(/\{\w+\}/g, " ").replace(/\S*[@/_]\S*|\S+\.\w+/g, " ").match(/\p{L}+/gu) ?? []).filter((s) => /^[A-Za-z]?[a-z]+$/.test(s) && s.length > 1).map((s) => s.toLowerCase());
+  return (metin.replace(/\{\w+\}/g, " ").replace(/\S*[@/_]\S*|\S+\.\w+/g, " ").match(/\p{L}+/gu) ?? []).filter((s) => /^[A-Za-z]?[a-z]+$/.test(s) && s.length > 1 && !/true|false|null/.test(s)).map((s) => s.toLowerCase());
 }

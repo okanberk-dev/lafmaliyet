@@ -12,17 +12,17 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/misc";
 import type { Size } from "@/lib/calc/types";
 import { SIZE_LABELS } from "@/lib/constants";
-import { money, num } from "@/lib/format";
 import type { KasaName } from "@/lib/asilpos/kasa";
-import { PRICE_SOURCE_LABEL } from "@/lib/prices/history";
+import { priceSourceLabel } from "@/lib/prices/history";
 import { agoLabel, groupByCategory, posChangedText, posChecklistText, staleForText, type MyPosMark, type StaffPosItem } from "@/lib/prices/pos";
+import { dilYereli } from "@/lib/dil";
 import { todayTR } from "@/lib/reminders";
 import { markPosDone, undoPosMarks } from "@/server/actions/pos-marks";
 import type { PosChecklistItem } from "@/server/data/prices";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { kasaFiyatMetin } from "@/app/panel/kasa/fiyatlar/metin";
 
-const sizeLabel = (s: string) => SIZE_LABELS[s as Size] ?? s;
-/** "Latte Medium" (bildirim) */
-const longName = (i: { name: string; size: string }) => `${i.name} ${sizeLabel(i.size)}`;
+const boyAdi = (s: string, m: typeof kasaFiyatMetin.tr) => (s === "Tek" ? m.tekBoy : (SIZE_LABELS[s as Size] ?? s)); // dil-sabit: boyun kodu
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
 
 /**
@@ -46,6 +46,15 @@ export function PosChecklist(
     siteAcik?: boolean;
   },
 ) {
+  const dil = useDil();
+  const soz = useMetin(kasaFiyatMetin);
+  const kaynakAdi = priceSourceLabel(dil);
+  const sizeLabel = (s: string) => boyAdi(s, soz);
+  /** "Latte Medium" (bildirim) */
+  const longName = (i: { name: string; size: string }) => `${i.name} ${sizeLabel(i.size)}`;
+  /** Cümlenin içinde: "dün", "3 gün önce" */
+  const once = (at: string) => agoLabel(at, undefined, dil).toLocaleLowerCase(dilYereli(dil));
+  const { num, money } = useBicim();
   const { items } = props;
   const staff = props.staff === true;
   const asilpos = props.kasa === "AsilPOS";
@@ -91,8 +100,8 @@ export function PosChecklist(
         restore();
         return void toast.error(u.error);
       }
-      if (u.data.refused.length) toast.warning(`${num(u.data.refused.length)} işaret geri alınamadı`, { description: u.data.refused[0].reason });
-      else toast.success(u.data.undone === 1 ? "İşaret geri alındı; fiyat listeye döndü" : `${num(u.data.undone)} işaret geri alındı`);
+      if (u.data.refused.length) toast.warning(soz.isaretGeriAlinamadi(num(u.data.refused.length)), { description: u.data.refused[0].reason });
+      else toast.success(u.data.undone === 1 ? soz.isaretGeriAlindiFiyat : soz.isaretGeriAlindi(num(u.data.undone)));
     });
   }
 
@@ -116,14 +125,14 @@ export function PosChecklist(
         forget(ids);
         return void toast.error(r.error);
       }
-      const changed = posChangedText(r.data.changed);
+      const changed = posChangedText(r.data.changed, dil);
       if (changed) {
         forget(r.data.changed.map((x) => x.productId));
         toast.warning(changed.title, { description: changed.description, duration: 12_000 });
       }
       if (r.data.already.length) {
         const first = list.find((i) => i.productId === r.data.already[0]);
-        toast.info(r.data.already.length === 1 && first ? `${longName(first)} zaten işaretlenmiş` : `${num(r.data.already.length)} fiyat zaten işaretlenmiş`);
+        toast.info(r.data.already.length === 1 && first ? soz.zatenIsaretlenmis(longName(first)) : soz.fiyatZatenIsaretlenmis(num(r.data.already.length)));
       }
       const d = r.data.done;
       if (!d.length) return;
@@ -132,19 +141,19 @@ export function PosChecklist(
         return { ...x, long: item ? longName(item) : x.label, name: item?.name ?? x.label, size: item?.size ?? "" };
       });
       if (staff) setAdded((a) => [...a, ...named.map((x) => ({ markId: x.markId, productId: x.productId, name: x.name, size: x.size, price: x.price, markedAt: new Date().toISOString() }))]);
-      toast.success(named.length === 1 ? `${named[0].long} kasada ${money(named[0].price)} olarak işaretlendi` : `${num(named.length)} fiyat kasada işaretlendi`, {
+      toast.success(named.length === 1 ? soz.kasadaOlarakIsaretlendi(named[0].long, money(named[0].price)) : soz.fiyatKasadaIsaretlendi(num(named.length)), {
         duration: 10_000,
-        action: { label: "Geri al", onClick: () => undo(named) },
+        action: { label: soz.geriAl, onClick: () => undo(named) },
       });
     });
   }
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(posChecklistText(visible, todayTR(), props.kasa));
-      toast.success("Liste kopyalandı; WhatsApp'a yapıştırabilirsiniz");
+      await navigator.clipboard.writeText(posChecklistText(visible, todayTR(), props.kasa, dil));
+      toast.success(soz.listeKopyalandiWhatsapp);
     } catch {
-      toast.error("Kopyalanamadı: tarayıcı panoya yazmaya izin vermedi");
+      toast.error(soz.kopyalanamadiTarayiciPanoyaYazmaya);
     }
   }
 
@@ -154,34 +163,32 @@ export function PosChecklist(
     <Card>
       <CardHeader
         icon={<Store />}
-        title={`${props.branchName ? `${props.branchName} · ` : ""}${staff ? (asilpos ? "AsilPOS'taki fiyatlar" : "Eski kasada değişecek fiyatlar") : "Kasaya işle"}`}
+        title={`${props.branchName ? `${props.branchName} · ` : ""}${staff ? (asilpos ? soz.asilposFiyatlar : soz.eskiKasadaDegisecekFiyatlar) : soz.kasayaIsle}`}
         description={
           staff
             ? asilpos
               ? undefined
-              : "Kasada değiştirdiğiniz fiyatı işaretleyin; işaretlenen listeden düşer."
+              : soz.kasadaDegistirdiginizFiyati
             : asilpos
               ? (
                   <>
-                    AsilPOS siteye bağlı ürünlerin fiyatını siteden kendisi alır; burada yalnız siteye bağlı olmayan ve fiyatı AsilPOS başladıktan sonra değişen
-                    ürünler çıkar. AsilPOS ürünü siteden alıyorsa (orada fiyatı değiştirilemez){" "}
+                    {soz.asilposSiteyeBagliUrunlerin}{" "}
                     {props.siteAcik === false ? (
-                      "Ürünler › Site menüsü"
+                      soz.urunlerSiteMenusu
                     ) : (
                       <Link href="/panel/urunler/site" className="font-medium text-ink underline underline-offset-2">
-                        Ürünler › Site menüsü
+                        {soz.urunlerSiteMenusu}
                       </Link>
                     )}
-                    &apos;nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS&apos;ta yerel ürünse orada elle değiştirip işaretleyin. AsilPOS&apos;ta fiyatı
-                    yönetici değiştirir, personele bu iş düşmez.
+                    {soz.baglayinYaDaFiyati}
                   </>
                 )
-              : "Panelde ya da sitede değişen fiyatlar eski kasaya kendiliğinden geçmez. Kasada değiştirdikçe işaretleyin; işaretlenen listeden düşer. Personel de Bugün'den işaretler; yanlış işareti aşağıdan geri alın."
+              : soz.paneldeYaDaSitede
         }
         meta={
           visible.length ? (
             <span className="tabular">
-              {num(visible.length)} fiyat{oldest ? ` · en eskisi ${agoLabel(oldest).toLocaleLowerCase("tr-TR")}` : ""}
+              {soz.fiyat(num(visible.length), oldest ? soz.enEskisi(once(oldest)) : "")}
             </span>
           ) : null
         }
@@ -189,11 +196,11 @@ export function PosChecklist(
           visible.length ? (
             <>
               <Button variant="secondary" onClick={copy}>
-                <Copy size={16} aria-hidden="true" /> Metni kopyala
+                <Copy size={16} aria-hidden="true" />{" "}{soz.metniKopyala}
               </Button>
               {staff ? null : (
                 <Button variant="secondary" onClick={() => setConfirmAll(true)} disabled={pending}>
-                  <CheckCheck size={16} aria-hidden="true" /> Hepsini işaretle
+                  <CheckCheck size={16} aria-hidden="true" />{" "}{soz.hepsiniIsaretle}
                 </Button>
               )}
             </>
@@ -216,7 +223,7 @@ export function PosChecklist(
                         checked={false}
                         onChange={() => mark([i])}
                         className="mt-0.5 size-5 shrink-0 cursor-pointer rounded accent-accent"
-                        aria-label={`${i.name} ${i.size}: kasada ${money(i.price)} yapıldı`}
+                        aria-label={soz.kasadaYapildi(i.name, i.size, money(i.price))}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -230,12 +237,12 @@ export function PosChecklist(
                         <span className="mt-0.5 block font-mono text-xs leading-5 break-words text-ink-mute">
                           {"source" in i ? (
                             <>
-                              {i.posNames.length ? `Kasada: ${i.posNames.join(" · ")}` : "Kasada adı bilinmiyor (satış raporunda eşleşmemiş)"}
-                              {i.changedAt ? ` · ${agoLabel(i.changedAt).toLocaleLowerCase("tr-TR")}` : ""}
-                              {i.source ? ` · ${PRICE_SOURCE_LABEL[i.source]}` : ""}
+                              {i.posNames.length ? soz.kasada(i.posNames.join(" · ")) : soz.kasadaAdiBilinmiyorSatis}
+                              {i.changedAt ? ` · ${once(i.changedAt)}` : ""}
+                              {i.source ? ` · ${kaynakAdi[i.source]}` : ""}
                             </>
                           ) : (
-                            `${i.posNames.length ? `Kasada: ${i.posNames.join(" · ")}` : "Kasada adı bilinmiyor"} · ${staleForText(i.since)}`
+                            `${i.posNames.length ? soz.kasada(i.posNames.join(" · ")) : soz.kasadaAdiBilinmiyor} · ${staleForText(i.since, undefined, dil)}`
                           )}
                         </span>
                       </span>
@@ -249,15 +256,15 @@ export function PosChecklist(
       ) : (
         <EmptyState
           icon={<CheckCheck />}
-          title={asilpos && staff ? "Burada işaretlenecek bir şey yok" : "Kasa güncel"}
+          title={asilpos && staff ? soz.buradaIsaretlenecekBirSey : soz.kasaGuncel}
           description={
             asilpos
               ? staff
-                ? "Kasada yanlış bir satış fiyatı görürseniz yöneticinize haber verin."
-                : "AsilPOS siteye bağlı ürünlerin fiyatını siteden alır. Siteye bağlı olmayan bir ürünün fiyatı panelde değişince burada listelenir."
+                ? soz.kasadaYanlisBirSatis
+                : soz.asilposSiteyeBagliUrunlerin2
               : staff
-                ? "Panelde değişen bütün fiyatlar kasada da değişti."
-                : "Panelde ya da sitede değişen bütün fiyatlar kasada da değiştirildi. Yeni bir fiyat değişince burada listelenir."
+                ? soz.paneldeDegisenButunFiyatlar
+                : soz.paneldeYaDaSitede2
           }
         />
       )}
@@ -270,9 +277,9 @@ export function PosChecklist(
             mark(visible);
           }}
           tone="primary"
-          confirmLabel="İşaretle"
-          title={`${num(visible.length)} fiyatın hepsi ${props.branchName ? `${props.branchName} kasasında` : "kasada"} değişti mi?`}
-          description="İşaretlenen fiyatlar listeden düşer; bildirimdeki Geri al ile ya da Son işaretlenenler'den geri alabilirsiniz."
+          confirmLabel={soz.isaretle}
+          title={soz.fiyatinHepsiDegistiMi(num(visible.length), props.branchName ? soz.kasasinda(props.branchName) : soz.kasada2)}
+          description={soz.isaretlenenFiyatlarListedenDuser}
         />
       )}
     </Card>
@@ -282,7 +289,7 @@ export function PosChecklist(
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader icon={<RotateCcw />} title="Son işaretledikleriniz" description="30 dakika içinde geri alabilirsiniz; sonrası için yöneticiye yazın." />
+        <CardHeader icon={<RotateCcw />} title={soz.sonIsaretledikleriniz} description={soz.s30DakikaIcindeGeri} />
         <CardContent>
           <ul className="divide-y divide-line-strong/70 rounded-card bg-surface">
             {mine.map((m) => (
@@ -294,7 +301,7 @@ export function PosChecklist(
                   → <span className="font-semibold tabular">{money(m.price)}</span> <span className="text-ink-mute tabular">· {clock(m.markedAt)}</span>
                 </span>
                 <Button size="sm" variant="secondary" onClick={() => undo([m])} disabled={pending}>
-                  Geri al
+                  {soz.geriAl}
                 </Button>
               </li>
             ))}

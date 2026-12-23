@@ -4,8 +4,9 @@
  * kodlanması (dar fişte 200 px alt sınırı için beyaz pay) ve yapay zekâya gidecek küçük kopya.
  */
 
-import { COMPRESS_ERROR_TEXT, decodeImage, fitWithin, PhotoCompressError } from "@/lib/photo-compress";
+import { compressErrorText, decodeImage, fitWithin, PhotoCompressError } from "@/lib/photo-compress";
 import { HINT_IMAGE, SCAN_INPUT, SCAN_OUTPUT, uploadCanvas } from "@/lib/photo-scan";
+import type { Dil } from "@/lib/dil";
 import type { RgbaImage } from "@/lib/scan";
 
 import type { EngineRequest, EngineResponse } from "./engine";
@@ -93,9 +94,9 @@ function canvasOf(width: number, height: number): HTMLCanvasElement {
   return c;
 }
 
-function context(c: HTMLCanvasElement): CanvasRenderingContext2D {
+function context(c: HTMLCanvasElement, dil: Dil = "tr"): CanvasRenderingContext2D {
   const ctx = c.getContext("2d", { willReadFrequently: false });
-  if (!ctx) throw new PhotoCompressError(COMPRESS_ERROR_TEXT);
+  if (!ctx) throw new PhotoCompressError(compressErrorText(dil));
   return ctx;
 }
 
@@ -110,8 +111,8 @@ function release(...cs: HTMLCanvasElement[]) {
   }
 }
 
-function toBlob(c: HTMLCanvasElement, quality: number): Promise<Blob> {
-  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new PhotoCompressError(COMPRESS_ERROR_TEXT))), "image/jpeg", quality));
+function toBlob(c: HTMLCanvasElement, quality: number, dil: Dil = "tr"): Promise<Blob> {
+  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new PhotoCompressError(compressErrorText(dil)))), "image/jpeg", quality));
 }
 
 /** RGBA görüntüyü tuvale çizer (verilen ölçüde) */
@@ -135,14 +136,14 @@ export interface DecodedPhoto {
 }
 
 /** Fotoğrafı çözer (HEIC'i açamayan tarayıcıda PhotoCompressError; yükleme bu durumda taramasız sürer) */
-export async function decodePhoto(file: Blob): Promise<DecodedPhoto> {
+export async function decodePhoto(file: Blob, dil: Dil = "tr"): Promise<DecodedPhoto> {
   const url = URL.createObjectURL(file);
   try {
     let el: HTMLImageElement;
     try {
       el = await decodeImage(url);
     } catch {
-      throw new PhotoCompressError(COMPRESS_ERROR_TEXT);
+      throw new PhotoCompressError(compressErrorText(dil));
     }
     const { width, height } = fitWithin(el.naturalWidth, el.naturalHeight, SCAN_INPUT.maxEdge, SCAN_INPUT.maxPixels);
     const c = canvasOf(width, height);

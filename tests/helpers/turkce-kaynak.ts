@@ -87,6 +87,7 @@ function islevGovdesi(f: (...a: never[]) => unknown, verilen: string[], jsx: boo
   };
   let out = ok.body.head.text;
   for (const p of ok.body.templateSpans) out += `${jsx ? "" : "$"}{${yaz(p.expression)}}${p.literal.text}`;
+  if (!jsx) out = out.replace(/\$\{`([^`]*)`\}/g, "$1");
   return jsx ? out : `\`${out}\``;
 }
 
@@ -107,7 +108,39 @@ export function turkceKaynak(dosya: string): string {
     return ust && typeof ust === "object" ? (ust as Record<string, unknown>)[n.name.text] : undefined;
   };
 
+  /** `dil` değeri, özelliği ve dil bağlayan satır: ekranın ne yazdığını değiştirmez, savın karşılaştığı kaynaktan düşer */
+  const dilParcasi = (n: ts.Node): boolean => {
+    const dilAdi = (x: ts.Node | undefined) => !!x && ts.isIdentifier(x) && x.text === "dil";
+    if (ts.isIdentifier(n) && dilAdi(n)) return (ts.isCallExpression(n.parent) || ts.isNewExpression(n.parent)) && n.parent.arguments?.at(-1) === n;
+    if (ts.isIdentifier(n) && n.text === "undefined") return ts.isCallExpression(n.parent) && dilAdi(n.parent.arguments.at(-1)) && n.parent.arguments.slice(n.parent.arguments.indexOf(n)).every((a) => dilAdi(a) || a.getText(sf) === "undefined");
+    if (ts.isJsxAttribute(n)) return n.name.getText(sf) === "dil" && n.getText(sf) === "dil={dil}";
+    if (ts.isParameter(n) || ts.isBindingElement(n)) return dilAdi(n.name) && !!n.initializer;
+    if (ts.isPropertySignature(n)) return dilAdi(n.name) && !!n.questionToken && n.parent.members.length > 1;
+    if (ts.isVariableStatement(n)) return n.declarationList.declarations.every((d) => !!d.initializer && ((dilAdi(d.name) && /^(useDil\(\)|await istekDili\(\))$/.test(d.initializer.getText(sf))) || (ts.isIdentifier(d.name) && cagriMi(d.initializer)) || (ts.isObjectBindingPattern(d.name) && /^(useBicim\(\)|(bicim|ortakBicim)\((dil|await istekDili\(\))\))$/.test(d.initializer.getText(sf)))));
+    return false;
+  };
+  const cagriMi = (e: ts.Expression) => ts.isCallExpression(e) && ts.isIdentifier(e.expression) && (e.expression.text === "useMetin" || kokler.has(`${e.expression.text}()`)) && e.arguments.length === 1;
+  /** Hata sarmalayıcıları: `dilli(k, (m) => m.x)` ve `zMetin(k, …)` → metnin kendisi, `ikiDilde((dil) => f(x, dil))` → `f(x)` */
+  const hataMetni = (n: ts.CallExpression): string | null => {
+    if (!ts.isIdentifier(n.expression)) return null;
+    const son = n.arguments.at(-1);
+    if (!son || !ts.isArrowFunction(son) || ts.isBlock(son.body)) return null;
+    if (n.expression.text === "ikiDilde") return yaz(son.body);
+    if (n.expression.text !== "dilli" && n.expression.text !== "zMetin") return null;
+    const k = ts.isIdentifier(n.arguments[0]) ? kokler.get(`${n.arguments[0].text}()`) : undefined;
+    if (!k) return null;
+    const ad = son.parameters[0].name.getText(sf);
+    const onceki = kokler.get(ad);
+    kokler.set(ad, k);
+    const out = yaz(son.body);
+    if (onceki === undefined) kokler.delete(ad);
+    else kokler.set(ad, onceki);
+    return out;
+  };
+
   const yaz = (n: ts.Node): string => {
+    const hata = ts.isCallExpression(n) ? hataMetni(n) : null;
+    if (hata !== null) return hata;
     // Uyarının ekran okuyucu öneki (notice.tsx): TONE_LABEL'ın sözü, kitin küçük istemci bileşeniyle
     if (ts.isJsxSelfClosingElement(n) && n.getText(sf) === "<KitSozu k={TONE_SOZU[tone]} />") return "{TONE_LABEL[tone]}";
     if (ts.isPropertyAccessExpression(n)) {
@@ -131,7 +164,9 @@ export function turkceKaynak(dosya: string): string {
     let out = "";
     let son = n.getStart(sf);
     n.forEachChild((c) => {
-      out += src.slice(son, c.getStart(sf)) + yaz(c);
+      const ara = src.slice(son, c.getStart(sf));
+      if (dilParcasi(c)) out += /[({]|\/[/*]/.test(ara) ? ara : "";
+      else out += ara + yaz(c);
       son = c.getEnd();
     });
     return out + src.slice(son, n.getEnd());

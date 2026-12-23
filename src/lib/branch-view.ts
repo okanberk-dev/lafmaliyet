@@ -31,6 +31,8 @@ import type { Role } from "./constants";
 import { accusativeTR } from "./format";
 import { can, canOpen } from "./roles";
 
+import type { Dil } from "@/lib/dil";
+
 export const VIEW_MODES = ["sube", "firma"] as const;
 export type ViewMode = (typeof VIEW_MODES)[number];
 
@@ -329,8 +331,8 @@ export function companyWideMarkText(n: number): string | null {
  * Sitenin şubesiz gönderdiği kayıtların rozeti (Tükendi, uygulama siparişleri, masa çağrıları; şube ayrımı parça 6): tek
  * şube seçili ve birden çok şube açıkken "Bütün şubeler" (site şubeyi göndermiyor, liste süzülemez); öteki hâlde yok
  */
-export function siteWideBadge(scope: BranchScope, activeBranches: number): string | null {
-  return !tumuMu(scope) && activeBranches >= 2 ? "Bütün şubeler" : null;
+export function siteWideBadge(scope: BranchScope, activeBranches: number, dil: Dil = "tr"): string | null {
+  return !tumuMu(scope) && activeBranches >= 2 ? (dil === "en" ? "All branches" : "Bütün şubeler") : null;
 }
 
 

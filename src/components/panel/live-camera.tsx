@@ -4,9 +4,10 @@ import { Flashlight, FlashlightOff, ImagePlus, LoaderCircle, ScanLine, X } from 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import { createRoot } from "react-dom/client";
 
+import { useDil } from "@/components/dil/dil-saglayici";
 import { useKitMetni } from "@/components/ui/kit-dili";
 import { fitSize, type Quad } from "@/lib/scan/image";
-import { AutoCapture, LIVE_EDGE, LIVE_HINT_TEXT, LIVE_MIN_INTERVAL, nextLiveEdge, QuadSmoother, type LiveHint } from "@/lib/scan/live";
+import { AutoCapture, LIVE_EDGE, liveHintText, LIVE_MIN_INTERVAL, nextLiveEdge, QuadSmoother, type LiveHint } from "@/lib/scan/live";
 import { cn } from "@/lib/utils";
 
 import type { LiveResult } from "./scan/live.worker";
@@ -139,6 +140,7 @@ type Phase = "aciliyor" | "canli" | "cekiliyor" | "duraklatildi";
 
 export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: (r: LiveCameraResult) => void }) {
   const m = useKitMetni();
+  const ipucu = liveHintText(useDil());
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -463,14 +465,14 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
       : phase === "duraklatildi"
         ? m.kamera.durdu
         : phase === "cekiliyor"
-          ? LIVE_HINT_TEXT.cekiliyor
+          ? ipucu.cekiliyor
           : !detecting
             ? m.kamera.cerceve
             : hint === "karanlik" && torch.supported && !torch.on
               ? m.kamera.isikAz
               : hint === "hazir" || (ready && !auto)
-                ? LIVE_HINT_TEXT.hazir
-                : LIVE_HINT_TEXT[hint];
+                ? ipucu.hazir
+                : ipucu[hint];
 
   return (
     <dialog

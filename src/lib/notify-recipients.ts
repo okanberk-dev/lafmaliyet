@@ -111,8 +111,8 @@ export const blockRowText = (dil: Dil = "tr"): Record<BlockReason, string> => {
 export const BLOCK_ROW_TEXT = blockRowText();
 
 /** "ayse@ornek.com (personel hesabı), eski@ornek.com (pasif hesap)" */
-export function droppedListText(dropped: readonly DroppedRecipient[]): string {
-  return dropped.map((d) => `${d.email} (${REASON_SHORT(aliciMetin.tr)[d.reason]})`).join(", ");
+export function droppedListText(dropped: readonly DroppedRecipient[], dil: Dil = "tr"): string {
+  return dropped.map((d) => `${d.email} (${REASON_SHORT(aliciMetin(dil))[d.reason]})`).join(", ");
 }
 
 /** Düşenlerin arasında şubelerle sınırlı yönetici var mı (metinler yalnız o zaman değişir) */
@@ -204,8 +204,8 @@ export function kapananAdresNotu(user: { name: string; email: string }, why: "re
 /** Listenin bütün adresleri düştü: "Alıcıların hepsi personel, müdür ya da pasif hesaba ait: ayse@… (personel hesabı)." */
 export function allDroppedSentence(subject: "Alıcıların" | "Etkin bildirim adreslerinin", dropped: readonly DroppedRecipient[], dil: Dil = "tr"): string {
   const m = aliciMetin(dil);
-  if (sinirliVar(dropped)) return m.hicbiriBuEPostayi(subject, droppedListText(dropped));
-  return m.hepsiPersonelMudurYa(subject, droppedListText(dropped));
+  if (sinirliVar(dropped)) return m.hicbiriBuEPostayi(subject, droppedListText(dropped, dil));
+  return m.hepsiPersonelMudurYa(subject, droppedListText(dropped, dil));
 }
 
 /** Zilin satırı: listenin adı, ayarın yeri ve bağlantısı */

@@ -7,6 +7,8 @@
 
 import { MAX_OKC_PHOTOS, MAX_PHOTO_EDGE, MIN_PHOTO_EDGE, type PhotoKind } from "./photo-rules";
 import type { QuarterTurn, ScanMode } from "./scan";
+import type { Dil } from "./dil";
+import { taramaMetin } from "@/lib/scan/tarama-metin";
 
 /**
  * Taranan türler: ModPOS Z'si, yazarkasa (banka POS) Z'si ve banka gün sonu fişi, kasadan çıkan alışveriş fişi ve
@@ -30,7 +32,11 @@ export function scanPartsKind(kind: PhotoKind): boolean {
 }
 
 export const SCAN_MODE_LIST = ["belge", "gri", "renkli", "orijinal"] as const satisfies readonly ScanMode[];
-export const SCAN_MODE_LABEL: Record<ScanMode, string> = { belge: "Belge", gri: "Gri", renkli: "Renkli", orijinal: "Orijinal" };
+export const scanModeLabel = (dil: Dil = "tr"): Record<ScanMode, string> => {
+  const m = taramaMetin(dil);
+  return { belge: m.photoScan.belge, gri: m.photoScan.gri, renkli: m.photoScan.renkli, orijinal: m.photoScan.orijinal };
+};
+export const SCAN_MODE_LABEL = scanModeLabel();
 
 /**
  * Köşelerin nereden geldiği: kodun yöntemi ("kagit", "kenar", "yazi"; "tam-kare" ve "yok": kırpılmadı), yapay zekânın
@@ -191,12 +197,13 @@ export const HINT_MAX_BYTES = 600 * 1024;
 export const SCAN_HINT_DAILY_CAP = 150;
 
 /** Ekranda gösterilen durum satırı (köşeler bulunamadıysa sürükleme çağrısı) */
-export function scanStatusText(s: { method: ScanInfoMethod | null; confidence: number; aiPending?: boolean }): string {
-  if (s.aiPending) return "Kenarlar aranıyor…";
-  if (s.method === "yapay-zeka") return "Kenarlar bulundu; gerekirse köşeleri sürükleyin.";
-  if (s.method === "elle") return "Köşeleri siz ayarladınız.";
-  if (s.method === "tum-fotograf") return "Fotoğrafın tamamı kullanılacak.";
-  if (s.method === null || s.method === "yok" || s.method === "tam-kare") return "Kenarlar bulunamadı; köşeleri sürükleyin.";
-  if (s.confidence < HINT_BELOW_CONFIDENCE) return "Kenarlardan emin değilim; köşeleri kontrol edin.";
-  return "Kenarlar bulundu; gerekirse köşeleri sürükleyin.";
+export function scanStatusText(s: { method: ScanInfoMethod | null; confidence: number; aiPending?: boolean }, dil: Dil = "tr"): string {
+  const m = taramaMetin(dil);
+  if (s.aiPending) return m.photoScan.kenarlarAraniyor;
+  if (s.method === "yapay-zeka") return m.photoScan.kenarlarBulunduGerekirseKoseleri;
+  if (s.method === "elle") return m.photoScan.koseleriSizAyarladiniz;
+  if (s.method === "tum-fotograf") return m.photoScan.fotografinTamamiKullanilacak;
+  if (s.method === null || s.method === "yok" || s.method === "tam-kare") return m.photoScan.kenarlarBulunamadiKoseleri;
+  if (s.confidence < HINT_BELOW_CONFIDENCE) return m.photoScan.kenarlardanEminDegilimKoseleri;
+  return m.photoScan.kenarlarBulunduGerekirseKoseleri;
 }

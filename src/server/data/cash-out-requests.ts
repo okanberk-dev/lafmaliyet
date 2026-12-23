@@ -35,12 +35,15 @@ import { requestBranches, silinenSubeIstekleriniDusur } from "@/server/staff-req
 import { cashOutsOn, staffCategoryIds } from "@/server/data/cash-outs";
 import { photoReadingOf, type CashPhotoDTO } from "@/server/data/cash-photos";
 import { isPosFotoKey } from "@/lib/asilpos/gun-fotografi";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { kasaEvidence, asilposAutoReportOf } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
 import { istekKapsamda, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { switchDayOf } from "@/server/pos/tills";
 import { staffDayOpen } from "@/server/photo-read/rules";
 import { kurus } from "@/lib/money";
+import { onayKasaEkMetin } from "@/lib/onaylar-kasa-ek-metin";
 import { kutukParasi } from "@/lib/para";
 
 /*
@@ -244,7 +247,7 @@ export interface PhotoRemovalCard extends CardBase {
  * (maaş, kira, avans) satır kartta yalnız türü ve tutarıyla: isteğin konusuysa satırın ve önerinin yeri, açıklaması, fişi,
  * fotoğrafı ve personelin notu gitmez; günün satırları arasındaysa adı "Harcama", fişi yok; olası tekrarda hiç yok
  */
-export async function cashOutCards(now = new Date(), allCategories = true): Promise<(CashOutCard | PhotoRemovalCard)[]> {
+export async function cashOutCards(now = new Date(), allCategories = true, dil: Dil = "tr"): Promise<(CashOutCard | PhotoRemovalCard)[]> {
   const db = getDb();
   const rows = await db
     .select({
@@ -267,21 +270,22 @@ export async function cashOutCards(now = new Date(), allCategories = true): Prom
   const out: (CashOutCard | PhotoRemovalCard)[] = [];
   for (const x of rows) {
     if (!x.day) continue;
-    const base: Omit<CardBase, "branchId"> = { id: x.id, version: x.version, date: x.day, requestedByName: x.requestedByName, createdAt: x.createdAt.toISOString(), waited: waitedText(x.createdAt, now), message: x.message };
+    const base: Omit<CardBase, "branchId"> = { id: x.id, version: x.version, date: x.day, requestedByName: x.requestedByName, createdAt: x.createdAt.toISOString(), waited: waitedText(x.createdAt, now, dil), message: x.message };
     if (x.kind === "foto-kaldir") {
       const p = PhotoRemovalPayload.safeParse(x.payload);
       if (!p.success) continue;
-      out.push(await photoCard(base, p.data));
+      out.push(await photoCard(base, p.data, dil));
       continue;
     }
     const p = CashOutRequestPayload.safeParse(x.payload);
     if (!p.success) continue;
-    out.push(await cashOutCard(base, p.data, thisMonth, now, staffIds));
+    out.push(await cashOutCard(base, p.data, thisMonth, now, staffIds, dil));
   }
   return out;
 }
 
-async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number; photoKind: RemovablePhotoKind; reportId: number; day: string }): Promise<PhotoRemovalCard> {
+async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number; photoKind: RemovablePhotoKind; reportId: number; day: string }, dil: Dil): Promise<PhotoRemovalCard> {
+  const m = onayKasaEkMetin(dil);
   const db = getDb();
   const [[photo], [report], [{ n: sameKind }]] = await Promise.all([
     db
@@ -296,14 +300,14 @@ async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number;
       .from(s.cashReportPhotos)
       .where(and(eq(s.cashReportPhotos.reportId, p.reportId), eq(s.cashReportPhotos.kind, p.photoKind))),
   ]);
-  const para = report ? await kayitParasi(report.branchId) : null;
+  const para = report ? ortakBicim(dil).paraBicimi((await kayitParasi(report.branchId)).birim) : null;
   const reading = report && para ? await photoReadingOf(db, p.photoId, p.photoKind, report.date, para) : null;
   const saved = report ? savedFields(report) : null;
-  const diffs = reading && saved ? photoDiffs([reading], saved) : [];
+  const diffs = reading && saved ? photoDiffs([reading], saved, dil) : [];
   const suspicious = reading && saved ? suspiciousDiffs([reading], saved) : [];
   // Tek ModPOS Z ve (yazarkasa bölümü yazılmışken) tek Banka POS Z fotoğrafı kanıttır (removalCheck ile aynı kural)
-  const kindRefusal = report ? photoKindRefusal(p.photoKind, { zCount: sameKind, okcCount: sameKind, okcFigures: okcHasFigures(report), evidence: await kasaEvidence(db, report.date, report.branchId) }) : null;
-  const refusal = !photo || !report ? "Fotoğraf artık rapora bağlı değil; isteği reddedin" : kindRefusal ? kindRefusal : suspicious.length ? "Fotoğraftan farklı yazılan alan var; fotoğraf kanıttır" : null;
+  const kindRefusal = report ? photoKindRefusal(p.photoKind, { zCount: sameKind, okcCount: sameKind, okcFigures: okcHasFigures(report), evidence: await kasaEvidence(db, report.date, report.branchId) }, dil) : null;
+  const refusal = !photo || !report ? m.fotografBagliDegil : kindRefusal ? kindRefusal : suspicious.length ? m.fotografKanit : null;
   return {
     ...base,
     // Raporun kasası: "Raporu aç" o şubenin gününü açar
@@ -311,7 +315,7 @@ async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number;
     kind: "foto-kaldir",
     photoKind: p.photoKind,
     photo: photo && (photo.kind === "kasa-z" || photo.kind === "kasa-pos" || photo.kind === "kasa-okc") ? { id: photo.id, kind: photo.kind, createdAt: photo.createdAt.toISOString(), byName: photo.byName, ...(isPosFotoKey(photo.storageKey) ? { from: "asilpos" as const } : {}) } : null,
-    diffs: para ? diffs.map((d) => photoDiffText(d, para)) : [],
+    diffs: para ? diffs.map((d) => photoDiffText(d, para, true, dil)) : [],
     refusal,
   };
 }
@@ -323,14 +327,16 @@ async function cashOutCard(
   thisMonth: string,
   now: Date,
   staffIds: ReadonlySet<number> | null,
+  dil: Dil,
 ): Promise<CashOutCard> {
+  const m = onayKasaEkMetin(dil);
   const db = getDb();
   const allCategories = staffIds === null;
   const day = p.day;
   // İsteğin kasası (yöneticinin seçimi değil): isteği açanın şubesi; eski isteklerde satırın şubesi, o da yoksa Tuzla
   const sube = p.branchId ?? (p.cashOutId !== null ? (await db.select({ b: s.cashOuts.branchId }).from(s.cashOuts).where(eq(s.cashOuts.id, p.cashOutId)).limit(1))[0]?.b : undefined) ?? DEFAULT_BRANCH_ID;
   // Tutarlar isteğin şubesinin para biriminde; kütükte olmayan şubede "—"
-  const para = kutukParasi(await currentBranches(), sube);
+  const para = ortakBicim(dil).paraBicimi(kutukParasi(await currentBranches(), sube).birim);
   const [lines, [report], dayOpen] = await Promise.all([
     cashOutsOn(day, sube),
     db
@@ -414,10 +420,10 @@ async function cashOutCard(
       // Müdüre yöneticinin kategorisindeki kasadan çıkan satırı gitmez (adı kişinin adı ve ücreti olabilir)
       ...outs
         .filter((o) => near(o.amount) && Math.abs(dayDiff(o.receiptDate ?? o.date, ref)) <= 1 && (staffIds === null || !ownerCategoryRow(o, staffIds)))
-        .map((o) => `${cashOutLabel(o)} · ${para.money(o.amount)} · ${dayMonthTR(o.date)} · kasadan çıkan`),
+        .map((o) => `${cashOutLabel(o, dil)} · ${para.money(o.amount)} · ${dayMonthTR(o.date, dil)} · ${m.kasadanCikanSatiri}`),
       ...entries
         .filter((e) => e.cashOutId === null && near(e.amount) && (allCategories || staffCategory(e)))
-        .map((e) => `${e.description ?? "Harcama"} · ${para.money(e.amount)} · ${dayMonthTR(e.date)} · harcama kaydı`),
+        .map((e) => `${e.description ?? m.harcama} · ${para.money(e.amount)} · ${dayMonthTR(e.date, dil)} · ${m.harcamaKaydi}`),
     ].slice(0, 4);
   }
   const expenseDay = p.line && p.line.kind === "harcama" ? expenseDateFor(day, p.line.receiptDate) : null;
@@ -431,7 +437,7 @@ async function cashOutCard(
     op: p.op,
     line: shownLine,
     before: shownBefore,
-    changes: p.op === "duzelt" && shownBefore && shownLine ? lineChanges(shownBefore, shownLine, para) : [],
+    changes: p.op === "duzelt" && shownBefore && shownLine ? lineChanges(shownBefore, shownLine, para, dil) : [],
     changedSince: p.op !== "ekle" && !rowGone && changedSince,
     rowGone,
     expense,
@@ -446,7 +452,7 @@ async function cashOutCard(
       // Müdüre yöneticinin kategorisindeki satır adsız ve fişsiz (ownerRowsAmountOnly): "Harcama · Ali · 5.000 ₺"
       lines: (staffIds ? ownerRowsAmountOnly(lines, staffIds) : lines).map((l) => ({
         id: l.id,
-        label: cashOutLabel(l),
+        label: cashOutLabel(l, dil),
         amount: l.amount,
         by: l.createdByName,
         photo: l.photoId !== null,
@@ -454,8 +460,8 @@ async function cashOutCard(
       })),
       totals: { now: nowTotal, after: kurus(after) },
       duplicates,
-      flags: cashOutFlags({ op: p.op, line: subjectLine, dayClosed: !dayOpen, reportDiff: report?.cashDiff ?? null }, para),
-      monthWarning: expenseDay && expenseDay.slice(0, 7) < thisMonth ? `Gider ${monthGenitiveTR(expenseDay.slice(0, 7))} kaydına yazılır; o ayın kârı değişir` : null,
+      flags: cashOutFlags({ op: p.op, line: subjectLine, dayClosed: !dayOpen, reportDiff: report?.cashDiff ?? null }, para, dil),
+      monthWarning: expenseDay && expenseDay.slice(0, 7) < thisMonth ? m.giderAyi(monthGenitiveTR(expenseDay.slice(0, 7), dil)) : null,
       dayClosed: !dayOpen,
     },
   };

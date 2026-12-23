@@ -1,5 +1,7 @@
 import { LATE_REPORT_DAYS } from "./cash-report";
 import { addDays } from "./reminders";
+import type { Dil } from "./dil";
+import { kasaAyMetin } from "./kasa-ay-metin";
 
 /**
  * Kasa raporu formunun bu cihazdaki taslağı (denetim 25 Kasım 2026, bulgu 87; docs/KASA-RAPORU.md › Ekranın düzeni ›
@@ -126,16 +128,18 @@ export function restorableDraftPhotos(photos: readonly CashDraftPhoto[], o: { ad
 }
 
 /** Taslağın geri yüklenmeyen fotoğraflarının cümlesi (sonda nokta) */
-export function droppedPhotosText(n: number): string {
-  return `Başkasının yüklediği ${n} fotoğraf geri yüklenmez; yeniden çekin.`;
+export function droppedPhotosText(n: number, dil: Dil = "tr"): string {
+  const m = kasaAyMetin(dil);
+  return m.cashDraft.baskasininYukledigiFotografGeri(n);
 }
 
 /**
  * Gönderilmemiş rapordan çıkış penceresinin metni, hedefe göre (inceleme, 25 Kasım 2026): başka güne ya da şubeye
  * geçilince taslak silinir (yıkıcı, kırmızı), başka sayfaya gidilince bu cihazda kalır (nötr)
  */
-export function leaveDialogText(drops: boolean): { description: string; confirmLabel: string; tone: "danger" | "primary" } {
+export function leaveDialogText(drops: boolean, dil: Dil = "tr"): { description: string; confirmLabel: string; tone: "danger" | "primary" } {
+  const m = kasaAyMetin(dil);
   return drops
-    ? { description: "Yazdığınız rakamlar henüz gönderilmedi. Başka güne ya da şubeye geçerseniz bu taslak silinir.", confirmLabel: "Taslağı silip geç", tone: "danger" }
-    : { description: "Yazdığınız rakamlar henüz gönderilmedi. Bu cihazda kalır; sayfaya dönünce geri yükleyebilirsiniz.", confirmLabel: "Sayfadan çık", tone: "primary" };
+    ? { description: m.cashDraft.yazdiginizRakamlarHenuz, confirmLabel: m.cashDraft.taslagiSilipGec, tone: "danger" }
+    : { description: m.cashDraft.yazdiginizRakamlarHenuz2, confirmLabel: m.cashDraft.sayfadanCik, tone: "primary" };
 }

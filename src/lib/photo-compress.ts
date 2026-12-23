@@ -1,3 +1,6 @@
+import type { Dil } from "@/lib/dil";
+import { taramaMetin } from "@/lib/scan/tarama-metin";
+
 /**
  * Fotoğrafı telefonda küçültme (tarayıcıda çalışır; `fitWithin` saf ve testli: tests/foto-altyapi.test.ts). Her fotoğraf
  * JPEG'e yeniden kodlanır: EXIF (konum dahil) düşer, tarayıcı çözerken telefonun döndürmesini zaten uygular, saydam
@@ -24,7 +27,8 @@ const SHRINK_STEPS = [
 /** Görsel çözülemedi (HEIC'i açamayan tarayıcı, bozuk dosya) */
 export class PhotoCompressError extends Error {}
 
-export const COMPRESS_ERROR_TEXT = "Fotoğraf açılamadı. JPG ya da PNG seçin (iPhone'da Ayarlar › Kamera › Biçimler › En Uyumlu).";
+export const compressErrorText = (dil: Dil = "tr") => taramaMetin(dil).photoCompress.fotografAcilamadiJpgYa;
+export const COMPRESS_ERROR_TEXT = compressErrorText();
 
 /** En uzun kenarı `max`'ı, alanı `maxPixels`'ı (yuvarlamayla ≈) aşmayacak boyut; oran korunur, küçük görsel büyütülmez */
 export function fitWithin(width: number, height: number, max: number, maxPixels = Infinity): { width: number; height: number } {
@@ -43,12 +47,12 @@ export async function decodeImage(url: string): Promise<HTMLImageElement> {
 }
 
 /** Çözülmüş görseli verilen ölçüde ve kalitede JPEG'e kodlar */
-async function encodeJpeg(img: HTMLImageElement, width: number, height: number, quality: number): Promise<Blob> {
+async function encodeJpeg(img: HTMLImageElement, width: number, height: number, quality: number, dil: Dil = "tr"): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new PhotoCompressError(COMPRESS_ERROR_TEXT);
+  if (!ctx) throw new PhotoCompressError(compressErrorText(dil));
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, height);
   ctx.imageSmoothingQuality = "high";
@@ -57,7 +61,7 @@ async function encodeJpeg(img: HTMLImageElement, width: number, height: number, 
   // Tuvalin belleği hemen bırakılır: iOS Safari tuvallerin toplam belleğini sınırlar, çöp toplayıcıyı beklemeden dolabilir
   canvas.width = 0;
   canvas.height = 0;
-  if (!blob) throw new PhotoCompressError(COMPRESS_ERROR_TEXT);
+  if (!blob) throw new PhotoCompressError(compressErrorText(dil));
   return blob;
 }
 
@@ -68,6 +72,7 @@ async function encodeJpeg(img: HTMLImageElement, width: number, height: number, 
 export async function compressImage(
   file: Blob,
   opts: { maxEdge?: number; maxPixels?: number; quality?: number; maxBytes?: number } = PHOTO_COMPRESS,
+  dil: Dil = "tr",
 ): Promise<Blob> {
   const maxEdge = opts.maxEdge ?? PHOTO_COMPRESS.maxEdge;
   const quality = opts.quality ?? PHOTO_COMPRESS.quality;
@@ -77,14 +82,14 @@ export async function compressImage(
     try {
       img = await decodeImage(url);
     } catch {
-      throw new PhotoCompressError(COMPRESS_ERROR_TEXT);
+      throw new PhotoCompressError(compressErrorText(dil));
     }
     const { width, height } = fitWithin(img.naturalWidth, img.naturalHeight, maxEdge, opts.maxPixels);
-    let blob = await encodeJpeg(img, width, height, quality);
+    let blob = await encodeJpeg(img, width, height, quality, dil);
     if (opts.maxBytes) {
       for (const step of SHRINK_STEPS) {
         if (blob.size <= opts.maxBytes) break;
-        blob = await encodeJpeg(img, Math.max(1, Math.round(width * step.scale)), Math.max(1, Math.round(height * step.scale)), step.quality);
+        blob = await encodeJpeg(img, Math.max(1, Math.round(width * step.scale)), Math.max(1, Math.round(height * step.scale)), step.quality, dil);
       }
     }
     return blob;

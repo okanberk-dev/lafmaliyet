@@ -8,13 +8,16 @@ import { createRoot } from "react-dom/client";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
-import { needsAiHint, SCAN_MODE_LABEL, SCAN_MODE_LIST, scanMaxEdge, scanStatusText, type ScanInfo, type ScanInfoMethod } from "@/lib/photo-scan";
+import { needsAiHint, SCAN_MODE_LIST, scanMaxEdge, scanStatusText, type ScanInfo, type ScanInfoMethod, scanModeLabel } from "@/lib/photo-scan";
 import { cornersFromHint, cornersToHint, estimateSize, fullFrame, orderCorners, quadIsValid, rotationForTop, type DocumentTop, type QuarterTurn, type Quad, type RgbaImage, type ScanMode } from "@/lib/scan";
 import type { DocNoun, QualityIssue } from "@/lib/scan/quality";
 import { cn } from "@/lib/utils";
 
 import { shootPhoto } from "./camera-shot";
 import { decodePhoto, encodeScan, hintJpeg, previewUrl, ScanClient } from "./scan/client";
+import { DilSaglayici, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
+import { taramaMetin } from "@/lib/scan/tarama-metin";
 
 /*
  * Belge tarama ekranı (docs/FOTOGRAF.md › Belge tarama): Z raporu, banka gün sonu fişi, alışveriş fişi ve fatura
@@ -50,7 +53,7 @@ export interface PartsOption {
   room: number;
 }
 
-const CORNER_LABEL = ["Sol üst köşe", "Sağ üst köşe", "Sağ alt köşe", "Sol alt köşe"] as const;
+const CORNER_LABEL = (soz: typeof taramaMetin.tr) => ([soz.scanEditor.solUstKose, soz.scanEditor.sagUstKose, soz.scanEditor.sagAltKose, soz.scanEditor.solAltKose] as const);
 /** Fotoğrafın sahnedeki payı (köşe tutamakları kenarda da tutulabilsin) */
 const STAGE_PAD = 22;
 /** Köşe görüntünün en çok bu oranında dışına sürüklenir (kâğıdın köşesi kareden çıkmış olabilir) */
@@ -108,8 +111,6 @@ function ScanBeam({ on }: { on: boolean }) {
   );
 }
 
-/** Parçalar birleştirilemedi, ayrı da yüklenemiyor */
-const STITCH_FAILED_TEXT = "Parçalar birleştirilemedi; alt parçayı üsttekiyle birkaç satır örtüşerek yeniden çekin.";
 
 export function ScanEditor({
   file,
@@ -124,6 +125,8 @@ export function ScanEditor({
   parts?: PartsOption;
   onDone: (choice: ScanChoice | null) => void;
 }) {
+  const dil = useDil();
+  const soz = useMetin(taramaMetin);
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -220,13 +223,13 @@ export function ScanEditor({
     (async () => {
       let decoded: Awaited<ReturnType<typeof decodePhoto>>;
       try {
-        decoded = await decodePhoto(src);
+        decoded = await decodePhoto(src, dil);
       } catch {
         // Tarayıcı fotoğrafı açamadı (HEIC): yükleme taramasız sürer, hata metnini küçültme verir. Uzun fişin sonraki
         // parçası açılamadıysa önceki parçalar kalır, uyarı görünür
         if (cancelled) return;
         if (partsRef.current.length) {
-          setError("Fotoğraf açılamadı; yeniden çekin.");
+          setError(soz.scanEditor.fotografAcilamadiYenidenCekin);
           setDetecting(false);
           return;
         }
@@ -257,7 +260,7 @@ export function ScanEditor({
         const analyze = async (quad: Quad) => {
           const n = ++analyzeSeq.current;
           try {
-            const a = await client.call({ type: "analyze", corners: quad, noun });
+            const a = await client.call({ type: "analyze", corners: quad, noun, dil });
             if (cancelled || n !== analyzeSeq.current || a.type !== "analyzed") return;
             setIssues(a.issues);
             if (a.rotate !== null && !rotatedRef.current && !aiTopRef.current) setRotate(a.rotate);
@@ -456,8 +459,8 @@ export function ScanEditor({
     cameraFor.current = why;
     const opts =
       why === "next"
-        ? { title: `${partCount + 2}. parça`, note: "Önceki parçanın son birkaç satırı da görünsün" }
-        : { title: "Yeniden çek" };
+        ? { title: soz.scanEditor.parca(partCount + 2), note: soz.scanEditor.oncekiParcaninSonBirkac }
+        : { title: soz.scanEditor.yenidenCek };
     const file = await shootPhoto(cameraRef.current, opts);
     if (file) await onShot(file);
   }
@@ -490,7 +493,7 @@ export function ScanEditor({
       setFinishing(false);
       startPhoto(next);
     } catch {
-      setError("Parça saklanamadı; yeniden deneyin.");
+      setError(soz.scanEditor.parcaSaklanamadiYenidenDeneyin);
       setFinishing(false);
     }
   }
@@ -510,7 +513,7 @@ export function ScanEditor({
       const scanned = await encodeScan(r.image);
       finish({ kind: "scan", scanned, info: infoOf(q), original: src });
     } catch {
-      setError("Taranamadı; yeniden deneyin ya da taramadan kullanın.");
+      setError(soz.scanEditor.taranamadiYenidenDeneyinYa);
       setFinishing(false);
     }
   }
@@ -530,7 +533,7 @@ export function ScanEditor({
       await client.call({ type: "parts-reset" });
       partsRef.current = [];
       setPartCount(0);
-      setError("Parçalar kayboldu; fişi baştan çekin.");
+      setError(soz.scanEditor.parcalarKaybolduFisiBastan);
       setFinishing(false);
       return;
     }
@@ -547,21 +550,21 @@ export function ScanEditor({
     await client.call({ type: "parts-reset" });
     partsRef.current = [];
     setPartCount(0);
-    setError(STITCH_FAILED_TEXT);
+    setError(soz.scanEditor.parcalarBirlestirilemediAltParcayi);
     setFinishing(false);
   }
 
   const status = error
     ? error
     : !photo
-      ? "Fotoğraf hazırlanıyor…"
+      ? soz.scanEditor.fotografHazirlaniyor
       : detecting
-        ? "Kâğıt aranıyor…"
+        ? soz.scanEditor.kagitAraniyor
         : finishing
-          ? "Taranıyor…"
+          ? soz.scanEditor.taraniyor
           : !valid
-            ? "Köşeler bir dörtgen oluşturmuyor; düzeltin."
-            : scanStatusText({ method, confidence, aiPending });
+            ? soz.scanEditor.koselerBirDortgenOlusturmuyor
+            : scanStatusText({ method, confidence, aiPending }, dil);
 
   const loupe =
     dragging !== null && box && corners && photo ? (
@@ -590,7 +593,7 @@ export function ScanEditor({
       {photo && box ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element -- tarayıcıda çözülmüş yerel kopya (nesne adresi) */}
-          <img src={photo.url} alt="Çekilen fotoğraf" draggable={false} className="absolute max-w-none" style={{ left: box.left, top: box.top, width: box.width, height: box.height }} />
+          <img src={photo.url} alt={soz.scanEditor.cekilenFotograf} draggable={false} className="absolute max-w-none" style={{ left: box.left, top: box.top, width: box.width, height: box.height }} />
           {corners ? (
             <svg
               aria-hidden="true"
@@ -621,7 +624,7 @@ export function ScanEditor({
                 <button
                   key={i}
                   type="button"
-                  aria-label={`${CORNER_LABEL[i]}: ok tuşlarıyla taşıyın`}
+                  aria-label={soz.scanEditor.okTuslariylaTasiyin(CORNER_LABEL(soz)[i])}
                   disabled={finishing}
                   onPointerDown={(e) => onHandleDown(i, e)}
                   onPointerMove={onHandleMove}
@@ -646,7 +649,7 @@ export function ScanEditor({
       ) : (
         <div className="absolute inset-0 grid place-items-center text-sm text-white/70">
           <span className="flex items-center gap-2">
-            <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> Fotoğraf hazırlanıyor…
+            <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />{" "}{soz.scanEditor.fotografHazirlaniyor}
           </span>
         </div>
       )}
@@ -660,12 +663,12 @@ export function ScanEditor({
       {preview && shown ? (
         <div className="absolute overflow-hidden rounded-md bg-white shadow-[0_2px_12px_rgb(0_0_0/0.12)]" style={{ left: shown.left, top: shown.top, width: shown.width, height: shown.height }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- yerel önizleme */}
-          <img src={preview.url} alt="Taranmış sonucun önizlemesi" className={cn("block size-full transition-opacity", previewBusy && "opacity-70")} />
+          <img src={preview.url} alt={soz.scanEditor.taranmisSonucunOnizlemesi} className={cn("block size-full transition-opacity", previewBusy && "opacity-70")} />
           <ScanBeam on={finishing} />
         </div>
       ) : (
         <p className="absolute inset-0 flex items-center justify-center gap-2 text-[13px] text-ink-mute">
-          <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> Önizleme hazırlanıyor…
+          <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />{" "}{soz.scanEditor.onizlemeHazirlaniyor}
         </p>
       )}
     </div>
@@ -674,27 +677,27 @@ export function ScanEditor({
   const tools = (
     <div className="flex gap-2">
       <Button size="sm" variant="secondary" onClick={applyAuto} disabled={!hasAuto || busy} className="flex-1 text-ink">
-        <Wand2 size={15} aria-hidden="true" /> Otomatik
+        <Wand2 size={15} aria-hidden="true" />{" "}{soz.scanEditor.otomatik}
       </Button>
       <Button size="sm" variant="secondary" onClick={applyWhole} disabled={!photo || busy} className="flex-1 text-ink">
-        <Expand size={15} aria-hidden="true" /> Tüm fotoğraf
+        <Expand size={15} aria-hidden="true" />{" "}{soz.scanEditor.tumFotograf}
       </Button>
-      <Button size="sm" variant="secondary" onClick={turn} disabled={!photo || busy} className="flex-1 text-ink" aria-label="90° döndür">
-        <RotateCw size={15} aria-hidden="true" /> Döndür
+      <Button size="sm" variant="secondary" onClick={turn} disabled={!photo || busy} className="flex-1 text-ink" aria-label={soz.scanEditor.s90Dondur}>
+        <RotateCw size={15} aria-hidden="true" />{" "}{soz.scanEditor.dondur}
       </Button>
     </div>
   );
 
   const modes = (
     <Segmented
-      label="Görünüm"
+      label={soz.scanEditor.gorunum}
       stretch
       value={mode}
       onChange={(m) => {
         setMode(m);
         setView("sonuc");
       }}
-      options={SCAN_MODE_LIST.map((m) => ({ value: m, label: SCAN_MODE_LABEL[m] }))}
+      options={SCAN_MODE_LIST.map((m) => ({ value: m, label: scanModeLabel(dil)[m] }))}
     />
   );
 
@@ -715,7 +718,7 @@ export function ScanEditor({
       <header className="flex items-start gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 sm:px-5 sm:pt-4">
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="text-base font-semibold tracking-tight">
-            Belgeyi tara
+            {soz.scanEditor.belgeyiTara}
           </h2>
           <p aria-live="polite" className={cn("mt-0.5 text-[13px] leading-5", error || (!valid && photo && !detecting) ? "text-bad" : "text-ink-mute")}>
             {status}
@@ -725,19 +728,19 @@ export function ScanEditor({
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
               <Notice tone={issues[0].severity === "ciddi" ? "bad" : "warn"} size="line" live="polite" title={issues[0].text} className="min-w-0 flex-1 text-[13px]" />
               <Button size="xs" variant="secondary" onClick={() => void openCamera("again")} disabled={busy} className="shrink-0 text-ink">
-                <Camera size={13} aria-hidden="true" /> Yeniden çek
+                <Camera size={13} aria-hidden="true" />{" "}{soz.scanEditor.yenidenCek}
               </Button>
             </div>
           ) : null}
           {partCount ? (
             <p className="mt-1 text-[13px] leading-5 text-ink-mute">
-              {partCount + 1}. parça · önceki {partCount === 1 ? "parça saklandı" : `${partCount} parça saklandı`}; &quot;Kullan&quot; parçaları birleştirir.
+              {soz.scanEditor.parcaOncekiKullanParcalari(partCount + 1, partCount === 1 ? soz.scanEditor.parcaSaklandi : soz.scanEditor.parcaSaklandi2(partCount))}
             </p>
           ) : null}
         </div>
         {/* Yeniden çek ve Devamını çek: canlı vizör ya da arka kamera (dokunmatikte), masaüstünde dosya seçimi */}
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onCamera(e)} />
-        <Button size="icon" variant="ghost" onClick={() => finish(null)} disabled={finishing} aria-label="Kapat (fotoğraf eklenmez)" className="-mr-1">
+        <Button size="icon" variant="ghost" onClick={() => finish(null)} disabled={finishing} aria-label={soz.scanEditor.kapatFotografEklenmez} className="-mr-1">
           <X size={18} aria-hidden="true" />
         </Button>
       </header>
@@ -745,12 +748,12 @@ export function ScanEditor({
       {/* Telefonda kenarlar ve sonuç ayrı görünüm; masaüstünde yan yana */}
       <div className="px-4 pb-2 sm:hidden">
         <Segmented
-          label="Görünüm"
+          label={soz.scanEditor.gorunum}
           stretch
           value={view}
           onChange={setView}
           options={[
-            { value: "kenar", label: "Kenarlar" },
+            { value: "kenar", label: soz.scanEditor.kenarlar },
             {
               value: "sonuc",
               // Taranmış sonucun küçük önizlemesi sekmenin içinde (fotoğrafın üstünde köşe tutamağını örtmesin)
@@ -760,7 +763,7 @@ export function ScanEditor({
                     // eslint-disable-next-line @next/next/no-img-element -- yerel önizleme
                     <img src={preview.url} alt="" className="h-7 w-auto max-w-6 rounded-[3px] bg-white object-contain ring-1 ring-line-strong" />
                   ) : null}
-                  Sonuç
+                  {soz.scanEditor.sonuc}
                 </>
               ),
             },
@@ -788,16 +791,16 @@ export function ScanEditor({
         {canContinue ? (
           // Uzun fiş kareye sığmadı: alt kısmı ayrıca çekilir, "Kullan" birleştirir
           <Button variant="secondary" onClick={() => void openCamera("next")} disabled={!valid || busy} className="text-ink max-sm:min-h-12 max-sm:basis-full sm:mr-auto">
-            <ScrollText size={16} aria-hidden="true" /> Devamını çek
+            <ScrollText size={16} aria-hidden="true" />{" "}{soz.scanEditor.devaminiCek}
           </Button>
         ) : null}
         {partCount ? null : (
           <Button variant="secondary" onClick={() => finish({ kind: "skip", file: src })} disabled={finishing} className="flex-1 text-ink max-sm:min-h-12 sm:flex-none">
-            Taramadan kullan
+            {soz.scanEditor.taramadanKullan}
           </Button>
         )}
         <Button onClick={() => void accept()} disabled={!valid || busy} className="flex-1 max-sm:min-h-12 sm:flex-none sm:px-6">
-          {finishing ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : null} Kullan
+          {finishing ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : null}{" "}{soz.scanEditor.kullan}
         </Button>
       </footer>
     </dialog>
@@ -809,7 +812,7 @@ export function ScanEditor({
  * Ekran kendi köküne çizilir (çağıran bileşen yalnız sonucu bekler; usePhotoUpload, faturanın belgesi). `close` ekranı
  * kapatır (sayfa değişti), sonuç null olur.
  */
-export function openScanEditor(file: Blob, opts: { hint: boolean; noun?: DocNoun; parts?: PartsOption }): { result: Promise<ScanChoice | null>; close: () => void } {
+export function openScanEditor(file: Blob, opts: { hint: boolean; noun?: DocNoun; parts?: PartsOption; dil?: Dil }): { result: Promise<ScanChoice | null>; close: () => void } {
   const host = document.createElement("div");
   host.dataset.scanEditor = "";
   document.body.append(host);
@@ -827,6 +830,10 @@ export function openScanEditor(file: Blob, opts: { hint: boolean; noun?: DocNoun
       host.remove();
     }, 0);
   };
-  root.render(<ScanEditor file={file} hint={opts.hint} noun={opts.noun} parts={opts.parts} onDone={end} />);
+  root.render(
+    <DilSaglayici dil={opts.dil ?? "tr"}>
+      <ScanEditor file={file} hint={opts.hint} noun={opts.noun} parts={opts.parts} onDone={end} />
+    </DilSaglayici>,
+  );
   return { result, close: () => end(null) };
 }

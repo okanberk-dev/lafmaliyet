@@ -5,11 +5,15 @@
  * ve tests/yeni-urun-onerisi.test.ts sınar.
  */
 
+import type { Dil } from "@/lib/dil";
+import { birimAdi } from "@/lib/dil/birim";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import type { ProposedProduct, RecipeSnapshot } from "@/server/db/schema";
 
 import { SIZE_LABELS } from "./constants";
 import { cleanName, formulaStartMessage, isUnpriced, nameKey, readMoneyText, startsLikeFormula, type MoneyRead } from "./count-item";
 import { num, type ParaBicimi } from "./format";
+import { receteOneriMetin } from "./recete-oneri-metin";
 
 export type { ProposedProduct, RecipeSnapshot };
 export type SnapshotLine = RecipeSnapshot["items"][number];
@@ -112,8 +116,8 @@ export function sameRecipe(a: RecipeSnapshot, b: RecipeSnapshot): boolean {
 }
 
 /** "18 gr", formülde "2*ShotCift (36 gr)" */
-export function qtyLabel(line: Pick<SnapshotLine, "qty" | "qtyExpr" | "unit">): string {
-  const value = `${num(line.qty, 3)} ${line.unit}`.trim();
+export function qtyLabel(line: Pick<SnapshotLine, "qty" | "qtyExpr" | "unit">, dil: Dil = "tr"): string {
+  const value = `${ortakBicim(dil).num(line.qty, 3)} ${birimAdi(line.unit, dil)}`.trim();
   return line.qtyExpr ? `${line.qtyExpr.replace(/^=/, "")} (${value})` : value;
 }
 
@@ -152,15 +156,22 @@ export const NEW_PRODUCT_NAME_MIN = 2;
 export const NEW_PRODUCT_NAME_MAX = 120;
 
 /** "Çilekli Latte · Medium" (ekranda boyun uzun adı, Reçete defteri ve onaylarla aynı) */
-export const productSizeLabel = (name: string, size: ProductSize) => `${name} · ${SIZE_LABELS[size]}`;
+export const productSizeLabel = (name: string, size: ProductSize, dil: Dil = "tr") => `${name} · ${boyAdi(size, dil)}`;
+
+/** Boyun uzun adı kişinin dilinde: "Tek boy" / "One size" (Medium ve Large iki dilde aynı) */
+export const boyAdi = (size: ProductSize, dil: Dil = "tr"): string => (dil === "en" && size === "Tek" ? "One size" : SIZE_LABELS[size]);
 
 /**
  * Cümle içinde boy: "Medium boyu", "Large boyunu", "tek boyunun" (`suffix` u, nu, nun: boyu, boyunu, boyunun).
  * SIZE_LABELS.Tek zaten "Tek boy" olduğu için "Tek boy boyu" yazılmasın (öneri penceresinin "Tek boydan kopyala"sı
  * gibi). Birden çok boy çoğul: "Medium ve tek boyları", "boylarını", "boylarının".
  */
-export function sizePhrase(sizes: ProductSize | readonly ProductSize[], suffix: "u" | "nu" | "nun" = "u"): string {
+export function sizePhrase(sizes: ProductSize | readonly ProductSize[], suffix: "u" | "nu" | "nun" = "u", dil: Dil = "tr"): string {
   const list = typeof sizes === "string" ? [sizes] : [...sizes];
+  if (dil === "en") {
+    const adlar = list.map((x) => boyAdi(x, dil).toLowerCase());
+    return `${adlar.length > 1 ? `${adlar.slice(0, -1).join(", ")} and ${adlar.at(-1)}` : (adlar[0] ?? "")} ${adlar.length > 1 ? "sizes" : "size"}`.replace("one size size", "single size");
+  }
   const names = list.map((x) => (x === "Tek" ? "tek" : SIZE_LABELS[x]));
   const joined = names.length > 1 ? `${names.slice(0, -1).join(", ")} ve ${names.at(-1)}` : (names[0] ?? "");
   const word = names.length > 1 ? { u: "boyları", nu: "boylarını", nun: "boylarının" }[suffix] : { u: "boyu", nu: "boyunu", nun: "boyunun" }[suffix];
@@ -282,8 +293,9 @@ export function pendingSummary(changes: number, newProducts: number): string {
  * Türkçe tamlayan eki, kesme işaretiyle: "Ayşe'nin", "Mehmet'in", "Can'ın", "Oğuz'un", "Gül'ün" (son ünlüye göre;
  * ünlüyle biten ada n kaynaştırması). İşlem geçmişindeki "… · Ayşe'nin önerisi" için.
  */
-export function genitive(name: string): string {
+export function genitive(name: string, dil: Dil = "tr"): string {
   const n = name.trim();
+  if (dil === "en") return `${n}’s`;
   const lower = n.toLocaleLowerCase("tr-TR");
   const vowels = "aeıioöuü";
   const last = [...lower].reverse().find((c) => vowels.includes(c)) ?? "e";
@@ -307,31 +319,29 @@ export function proposalGroupKey(r: { requestedBy: number | null; requestedByNam
  * Onaylanan boyun adı. Önerinin öteki boyu daha önce eklendiyse (`pair`: o ürünün bugünkü adı ve boyu) ad onunkidir:
  * yalnız büyük/küçük harf ve boşluk farkıyla yazılan ad o ada döner, başka bir ad reddedilir. Öteki boy yoksa yazılan ad.
  */
-export function pairedName(typed: string, size: ProductSize, pair: { name: string; size: string } | null): { name: string; error: null } | { name: null; error: string } {
+export function pairedName(typed: string, size: ProductSize, pair: { name: string; size: string } | null, dil: Dil = "tr"): { name: string; error: null } | { name: null; error: string } {
   const name = cleanName(typed);
   if (!pair || nameKey(pair.name) === nameKey(name)) return { name: pair ? pair.name : name, error: null };
-  const pairSize = pair.size in SIZE_LABELS ? sizePhrase(pair.size as ProductSize) : `${pair.size} boyu`;
-  return {
-    name: null,
-    error: `Bu önerinin ${pairSize} “${pair.name}” adıyla eklendi; ${sizePhrase(size, "nu")} da aynı adla onaylayın (iki boy tek ürün olarak eşleşsin)`,
-  };
+  const m = receteOneriMetin(dil);
+  const pairSize = pair.size in SIZE_LABELS ? sizePhrase(pair.size as ProductSize, "u", dil) : m.boyu(pair.size);
+  return { name: null, error: m.ayniAdlaOnaylayin(pairSize, pair.name, sizePhrase(size, "nu", dil)) };
 }
 
 /**
  * Formülü bugünkü ayarlarla negatif (ya da sayı olmayan) çıkan satır onaylanmaz: reçeteye eksi miktar yazılırsa
  * maliyet ve stok tüketimi ters işler. Personel önerirken denetlenir; ayar sonradan değişmiş olabilir.
  */
-export function negativeQtyIssue(line: Pick<SnapshotLine, "name" | "qtyExpr" | "unit">, qty: number): string | null {
+export function negativeQtyIssue(line: Pick<SnapshotLine, "name" | "qtyExpr" | "unit">, qty: number, dil: Dil = "tr"): string | null {
+  const m = receteOneriMetin(dil);
   if (Number.isFinite(qty) && qty >= 0) return null;
   const expr = line.qtyExpr ? line.qtyExpr.replace(/^=/, "").trim() : "";
-  const fix = "öneri onaylanamaz. Ayarlar'daki ölçüyü düzeltin ya da öneriyi reddedin";
-  if (!Number.isFinite(qty)) return `${line.name}: miktar bugünkü ayarlarla hesaplanamıyor${expr ? ` (${expr})` : ""}; ${fix}`;
-  const value = `${num(qty, 3)} ${line.unit}`.trim();
-  return `${line.name}: miktar bugünkü ayarlarla negatif çıkıyor (${expr ? `${expr} = ${value}` : value}); ${fix}`;
+  if (!Number.isFinite(qty)) return m.miktarHesaplanamiyor(line.name, expr ? ` (${expr})` : "");
+  const value = `${ortakBicim(dil).num(qty, 3)} ${birimAdi(line.unit, dil)}`.trim();
+  return m.miktarNegatif(line.name, expr ? `${expr} = ${value}` : value);
 }
 
 /** Arada pasife alınan malzeme: yeni ürünün reçetesine yazılmaz (öneri penceresi de pasif malzemeyi seçtirmez) */
-export function inactiveIngredientsIssue(names: readonly string[]): string | null {
+export function inactiveIngredientsIssue(names: readonly string[], dil: Dil = "tr"): string | null {
   if (!names.length) return null;
-  return `${[...new Set(names)].join(", ")} pasif; öneri onaylanamaz. Malzemeyi Hammaddeler › Pasif'ten yeniden açın ya da öneriyi reddedin`;
+  return receteOneriMetin(dil).pasif([...new Set(names)].join(", "));
 }

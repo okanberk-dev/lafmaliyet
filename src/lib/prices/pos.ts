@@ -14,11 +14,14 @@
 
 import { kasaIc } from "../asilpos/kasa-adi";
 import type { KasaName } from "../asilpos/kasa";
-import { MONTH_NAMES } from "../constants";
-import { money, num } from "../format";
 import { daysBetween, todayTR } from "../reminders";
 import { PRICE_PUSH_REMINDER } from "../site-menu/push";
 import { toMinor } from "../site-menu/slot";
+import { num } from "../format";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { bicim } from "@/lib/dil/bicim";
+import { kasaIsleMetin } from "./kasa-isle-metin";
 
 export interface PosState {
   /** Kasada duran eski fiyat; null = kasa panelle aynı */
@@ -43,15 +46,19 @@ export function daysAgo(at: Date | string, now: Date = new Date()): number {
 }
 
 /** "Bugün", "Dün", "3 gün önce" */
-export function agoLabel(at: Date | string, now: Date = new Date()): string {
+export function agoLabel(at: Date | string, now: Date = new Date(), dil: Dil = "tr"): string {
+  const soz = kasaIsleMetin(dil);
+  const { num } = ortakBicim(dil);
   const d = daysAgo(at, now);
-  return d === 0 ? "Bugün" : d === 1 ? "Dün" : `${num(d)} gün önce`;
+  return d === 0 ? soz.pos.bugun : d === 1 ? soz.pos.dun : soz.pos.gunOnce(num(d));
 }
 
 /** Kasanın ne zamandan beri geride olduğu: "bugünden beri", "dünden beri", "3 gündür" */
-export function staleForText(since: Date | string, now: Date = new Date()): string {
+export function staleForText(since: Date | string, now: Date = new Date(), dil: Dil = "tr"): string {
+  const soz = kasaIsleMetin(dil);
+  const { num } = ortakBicim(dil);
   const d = daysAgo(since, now);
-  return d === 0 ? "bugünden beri" : d === 1 ? "dünden beri" : `${num(d)} gündür`;
+  return d === 0 ? soz.pos.bugundenBeri : d === 1 ? soz.pos.dundenBeri : soz.pos.gundur(num(d));
 }
 
 /** Bağlı olmayan ürünün fiyatı değişince bildirimin açıklaması */
@@ -144,14 +151,16 @@ export function splitPosDone<T extends { id: number; price: number }>(rows: read
  * Kasada işaretlenmek istenen ama fiyatı bu arada yeniden değiştiği için işaretlenmeyen ürünler (markPosDone'un
  * `changed`'i) için bildirim: ürün listede (ürün kartında uyarıda) bugünkü fiyatıyla kalır, kasaya o yazılmalı.
  */
-export function posChangedText(changed: readonly { label: string; price: number }[]): { title: string; description: string } | null {
+export function posChangedText(changed: readonly { label: string; price: number }[], dil: Dil = "tr"): { title: string; description: string } | null {
+  const soz = kasaIsleMetin(dil);
+  const { money, num } = bicim(dil);
   if (!changed.length) return null;
   if (changed.length === 1) {
-    return { title: `${changed[0].label} işaretlenmedi: fiyatı bu sırada ${money(changed[0].price)} oldu`, description: "Kasaya bu fiyatı yazıp yeniden işaretleyin." };
+    return { title: soz.pos.isaretlenmediFiyatiBuSirada(changed[0].label, money(changed[0].price)), description: soz.pos.kasayaBuFiyatiYazip };
   }
   return {
-    title: `${num(changed.length)} fiyat işaretlenmedi: bu sırada yeniden değişti`,
-    description: "Listede yeni fiyatlarıyla duruyor; kasaya onları yazıp yeniden işaretleyin.",
+    title: soz.pos.fiyatIsaretlenmediBuSirada(num(changed.length)),
+    description: soz.pos.listedeYeniFiyatlariylaDuruyor,
   };
 }
 
@@ -201,9 +210,10 @@ export const posLabel = (it: Pick<PosItem, "name" | "size" | "posNames">) => (it
  *
  * `date` Türkiye günü (YYYY-MM-DD); `kasa` bugünün kasası (AsilPOS gününde başlık "Kasada (AsilPOS)").
  */
-export function posChecklistText(items: readonly PosItem[], date: string, kasa: KasaName = "Eski kasa"): string {
-  const [y, m, d] = date.split("-").map(Number);
-  const lines = [`Kasada (${kasaIc(kasa)}) değişecek fiyatlar · ${d} ${MONTH_NAMES[m - 1]} ${y}`];
+export function posChecklistText(items: readonly PosItem[], date: string, kasa: KasaName = "Eski kasa", dil: Dil = "tr"): string {
+  const soz = kasaIsleMetin(dil);
+  const [y, , d] = date.split("-").map(Number);
+  const lines = [soz.pos.kasadaDegisecekFiyatlar(kasaIc(kasa, dil), d, ortakBicim(dil).monthLabel(date.slice(0, 7)).split(" ")[0], y)];
   for (const g of groupByCategory(items)) {
     lines.push(g.category);
     for (const it of g.items) lines.push(`- ${posLabel(it)}: ${price(it.stalePrice)} → ${price(it.price)} ₺`);
@@ -223,15 +233,19 @@ export function posMarkMax(role: "admin" | "staff"): number {
 }
 
 /** Geri almanın ret metinleri (tutar yok) */
-export const POS_UNDO_TEXT = {
-  undone: "Bu işaret zaten geri alındı",
-  notMine: "Bu işareti başkası yaptı; geri almak için yöneticiye yazın",
-  late: "30 dakika geçti; geri almak için yöneticiye yazın",
-  gone: "Ürün silinmiş",
-  relisted: "Ürün kasaya işle listesine yeniden girdi; yeni fiyatı işaretleyin",
-  reverted: "Fiyat kasadaki eski fiyata döndü; geri almaya gerek yok",
-  notLatest: "Bu ürün sonra yeniden işaretlendi; son işareti geri alın",
-} as const;
+export const posUndoText = (dil: Dil = "tr") => {
+  const soz = kasaIsleMetin(dil);
+  return {
+    undone: soz.pos.buIsaretZatenGeri,
+    notMine: soz.pos.buIsaretiBaskasiYapti,
+    late: soz.pos.s30DakikaGectiGeri,
+    gone: soz.pos.urunSilinmis,
+    relisted: soz.pos.urunKasayaIsleListesine,
+    reverted: soz.pos.fiyatKasadakiEskiFiyata,
+    notLatest: soz.pos.buUrunSonraYeniden,
+  } as const;
+};
+export const POS_UNDO_TEXT = posUndoText();
 
 /** Kasaya işle işareti (pos_marks satırı; anlar Date ya da ISO) */
 export interface PosMarkLite {

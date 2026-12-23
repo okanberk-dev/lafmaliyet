@@ -39,9 +39,16 @@ export function emailErrorFor(role: Role, error: string | null | undefined, dil:
   return role === "admin" ? error : staffEmailError(dil);
 }
 
+/** Raporun satırında saklanan nedenin (Türkçe) dildeki sözü; tanınmayan neden (servisin yanıtı) olduğu gibi */
+function kayitliNeden(error: string | null | undefined, dil: Dil): string | null | undefined {
+  const tr = kasaRaporuMetin.tr.staffErrors;
+  const m = kasaRaporuMetin(dil).staffErrors;
+  return error === tr.ePostaKurulmamis ? m.ePostaKurulmamis : error === tr.anahtarYok ? m.anahtarYok : error;
+}
+
 /** Kayıtlı raporun e-posta satırı: "E-posta gitmedi: …"; personelin metni zaten tam cümle */
 export function emailFailedLine(error: string | null | undefined, dil: Dil = "tr"): string {
   const m = kasaRaporuMetin(dil);
   if (error === STAFF_EMAIL_ERROR || error === staffEmailError(dil)) return staffEmailError(dil);
-  return m.staffErrors.ePostaGitmedi(error ?? m.staffErrors.bilinmeyenHata);
+  return m.staffErrors.ePostaGitmedi(kayitliNeden(error, dil) ?? m.staffErrors.bilinmeyenHata);
 }

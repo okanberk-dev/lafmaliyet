@@ -6,13 +6,30 @@
  * Belge: docs/FOTOGRAF.md › Belge tarama (kalite, yön, birleştirme).
  */
 
-import type { GrayImage, Point, Quad, RgbaImage } from "./image";
-import { boxMean, dilateMask, erodeMask, fitSize, labelComponents, maxFilter, minFilter, resizeRgba, scaleQuad, sobel, toGray } from "./image";
+import {
+  type GrayImage,
+  type Point,
+  type Quad,
+  type RgbaImage,
+  boxMean,
+  dilateMask,
+  erodeMask,
+  fitSize,
+  labelComponents,
+  maxFilter,
+  minFilter,
+  resizeRgba,
+  scaleQuad,
+  sobel,
+  toGray,
+} from "./image";
 import { estimateSize, warpQuad } from "./warp";
 import { sideLeavesFrame } from "./refine";
 import { noiseSigma } from "./enhance";
 import { analyzeText, inkMap, percentile, type TextLayout, type TextMask } from "./metin";
 import { PHOTO_COMPRESS } from "../photo-compress";
+import type { Dil } from "@/lib/dil";
+import { taramaMetin } from "./tarama-metin";
 
 export type QualityKind = "bulanik" | "parlama" | "karanlik" | "dusuk-karsitlik" | "kesik" | "kucuk-yazi" | "coklu-belge";
 
@@ -121,39 +138,41 @@ export const CUT_GAP = 0.35;
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
-const NOUN: Record<DocNoun, { gen: string; loc: string; acc: string }> = {
-  fis: { gen: "Fişin", loc: "Fişte", acc: "fişi" },
-  fatura: { gen: "Faturanın", loc: "Faturada", acc: "faturayı" },
-  rapor: { gen: "Raporun", loc: "Raporda", acc: "raporu" },
-  belge: { gen: "Belgenin", loc: "Belgede", acc: "belgeyi" },
-};
+const NOUN = (soz: typeof taramaMetin.tr): Record<DocNoun, { gen: string; loc: string; acc: string }> => ({
+  fis: { gen: soz.quality.fisin, loc: soz.quality.fiste, acc: soz.quality.fisi },
+  fatura: { gen: soz.quality.faturanin, loc: soz.quality.faturada, acc: soz.quality.faturayi },
+  rapor: { gen: soz.quality.raporun, loc: soz.quality.raporda, acc: soz.quality.raporu },
+  belge: { gen: soz.quality.belgenin, loc: soz.quality.belgede, acc: soz.quality.belgeyi },
+});
 
-const SIDE_TEXT: Record<DocSide, string> = { ust: "üstü", sag: "sağı", alt: "altı", sol: "solu" };
+const SIDE_TEXT = (soz: typeof taramaMetin.tr): Record<DocSide, string> => ({ ust: soz.quality.ustu, sag: soz.quality.sagi, alt: soz.quality.alti, sol: soz.quality.solu });
 
 /** Uyarı metni (sade Türkçe; arayüz olduğu gibi gösterir) */
-export function issueText(kind: QualityKind, noun: DocNoun = "fis", side?: DocSide, severity: QualitySeverity = "ciddi"): string {
-  const n = NOUN[noun];
+export function issueText(kind: QualityKind, noun: DocNoun = "fis", side?: DocSide, severity: QualitySeverity = "ciddi", dil: Dil = "tr"): string {
+  const soz = taramaMetin(dil);
+  const n = NOUN(soz)[noun];
   switch (kind) {
     case "bulanik":
-      return "Fotoğraf bulanık; telefonu sabit tutup yeniden çekin.";
+      return soz.quality.fotografBulanikTelefonuSabit;
     case "parlama":
-      return severity === "ciddi" ? `${n.loc} parlama var; ışığı yandan alın.` : `${n.loc} parlama var; yazı okunmuyorsa ışığı yandan alıp yeniden çekin.`;
+      return severity === "ciddi" ? soz.quality.parlamaVarIsigiYandan(n.loc) : soz.quality.parlamaVarYaziOkunmuyorsa(n.loc);
     case "karanlik":
-      return "Fotoğraf karanlık; ışıklı bir yerde çekin.";
+      return soz.quality.fotografKaranlikIsikliBir;
     case "dusuk-karsitlik":
-      return "Yazı soluk seçiliyor; ışıklı bir yerde, gölgesiz çekin.";
+      return soz.quality.yaziSolukSeciliyorIsikli;
     case "kesik":
-      return `${n.gen} ${SIDE_TEXT[side ?? "alt"]} kesilmiş; tamamını çekin.`;
+      return soz.quality.kesilmisTamaminiCekin(n.gen, SIDE_TEXT(soz)[side ?? "alt"]);
     case "kucuk-yazi":
-      return "Yazı çok küçük; yaklaşıp çekin.";
+      return soz.quality.yaziCokKucukYaklasip;
     case "coklu-belge":
-      return `Fotoğrafta birden çok belge var; her ${n.acc} ayrı çekin.`;
+      return soz.quality.fotograftaBirdenCokBelge(n.acc);
   }
 }
 
 /** Uzun fişte yazı küçük kalıyorsa (yaklaşmak sığmaz): parça parça çekme önerisi */
-export function longPaperText(noun: DocNoun = "fis"): string {
-  return `Yazı çok küçük kalıyor; ${NOUN[noun].acc} üst ve alt yarı olarak iki parçada çekin.`;
+export function longPaperText(noun: DocNoun = "fis", dil: Dil = "tr"): string {
+  const soz = taramaMetin(dil);
+  return soz.quality.yaziCokKucukKaliyor(NOUN(soz)[noun].acc);
 }
 
 // ---------------------------------------------------------------- yardımcılar
@@ -429,7 +448,7 @@ function docSide(imageSide: number, rotation: number): DocSide {
  * Döner: `ok` (ciddi sorun yok), sorunlar (tür, ağırlık, sade Türkçe öneri) ve ölçümler. Saf ve eşzamanlı; büyük
  * fotoğrafta bile yalnız ~1400 px'lik kopyada çalışır.
  */
-export function assessQuality(img: RgbaImage, opts: QualityOptions = {}): QualityReport {
+export function assessQuality(img: RgbaImage, opts: QualityOptions = {}, dil: Dil = "tr"): QualityReport {
   const t0 = now();
   const noun = opts.noun ?? "fis";
   const workEdge = opts.workEdge ?? 1400;
@@ -484,7 +503,7 @@ export function assessQuality(img: RgbaImage, opts: QualityOptions = {}): Qualit
   const noise = noiseSigma(g);
   const issues: QualityIssue[] = [];
   const add = (kind: QualityKind, severity: QualitySeverity, side?: DocSide, textOverride?: string) =>
-    issues.push({ kind, severity, text: textOverride ?? issueText(kind, noun, side, severity), ...(side ? { side } : {}) });
+    issues.push({ kind, severity, text: textOverride ?? issueText(kind, noun, side, severity, dil), ...(side ? { side } : {}) });
 
   // karanlık / düşük karşıtlık
   if (paper < DARK_BAD) add("karanlik", "ciddi");
@@ -514,7 +533,7 @@ export function assessQuality(img: RgbaImage, opts: QualityOptions = {}): Qualit
     if (sev) {
       // fotoğrafta yazı yeterince büyük ama okuyucunun ölçeğine sığmıyorsa (uzun fiş): yaklaşmak değil parça parça çekim
       const photoLimited = glyphPhoto < (sev === "ciddi" ? GLYPH_BAD : GLYPH_WARN);
-      add("kucuk-yazi", sev, undefined, photoLimited ? undefined : longPaperText(noun));
+      add("kucuk-yazi", sev, undefined, photoLimited ? undefined : longPaperText(noun, dil));
     }
   }
 
