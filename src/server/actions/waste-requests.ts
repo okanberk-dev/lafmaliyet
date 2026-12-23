@@ -15,6 +15,7 @@ import { ekranAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
 import { formBranch, withBranchScope } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 import { proposeLateWaste, proposeWasteDelete, reviewWasteRequestCore } from "@/server/waste/core";
 
@@ -124,6 +125,6 @@ export async function reviewWasteRequest(input: z.input<typeof reviewSchema>) {
     else if (out.status === "gone") await logActivity(me, "Silme isteği kapandı", `${r.title} ${tail} · kayıt zaten silinmişti`);
     else await logActivity(me, late ? "Geç kayıt onaylandı" : "Silme onaylandı", `${r.title} ${tail}`);
     refresh();
-    return { status: out.status, who: genitive(r.requestedByName) };
+    return { status: out.status, who: genitive(r.requestedByName, await istekDili()) };
   });
 }

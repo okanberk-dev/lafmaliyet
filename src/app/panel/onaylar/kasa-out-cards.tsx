@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useMetin, useDil } from "@/components/dil/dil-saglayici";
 import { PhotoThumb } from "@/components/panel/photo-picker";
 import { PhotoViewer } from "@/components/panel/photo-viewer";
 import { useActionTransition } from "@/components/ui/action-error";
@@ -15,8 +16,10 @@ import { Field, Select, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { diffText, stampTR } from "@/lib/cash-report";
-import { CASH_OUT_REQUEST_TEXT, cashOutCardTitle, lineText, photoCardTitle, type CashOutLineT } from "@/lib/cash-out-requests";
+import { cashOutRequestText, cashOutCardTitle, lineText, photoCardTitle, type CashOutLineT } from "@/lib/cash-out-requests";
+import type { Dil } from "@/lib/dil";
 import type { ParaBicimi } from "@/lib/format";
+import { onayKasaMetin } from "@/lib/onaylar-kasa-metin";
 import { photoCaption } from "@/lib/photo-rules";
 import { genitive } from "@/lib/recipe-change";
 import { dayMonthTR } from "@/lib/reminders";
@@ -35,15 +38,16 @@ import { BranchBadge, kasaDayHref } from "./branch-badge";
  * "Günü aç" / "Raporu aç" o şubenin gününü açar (`?sube=`; denetim 21 Kasım #29).
  */
 
-const OP_BADGE = { ekle: { tone: "blue", text: "Ekleme" }, duzelt: { tone: "amber", text: "Düzeltme" }, sil: { tone: "red", text: "Silme" } } as const;
-const DOC: Record<CashOutLineT["docType"], string> = { fis: "fiş", e_arsiv: "e-Arşiv", fatura: "fatura", yok: "belgesiz" };
+const OP_BADGE = { ekle: { tone: "blue", ad: "opEkle" }, duzelt: { tone: "amber", ad: "opDuzelt" }, sil: { tone: "red", ad: "silme" } } as const;
+const DOC: Record<CashOutLineT["docType"], "fis2" | "eArsiv" | "fatura" | "belgesiz"> = { fis: "fis2", e_arsiv: "eArsiv", fatura: "fatura", yok: "belgesiz" };
 
 /** Satırın ayrıntısı: "Migros · süt · 412,50 ₺ · fiş · fiş tarihi 21 Eki · KDV 30,50 ₺" */
-function lineDetail(l: CashOutLineT, para: ParaBicimi): string {
-  const parts = [lineText(l, para)];
+function lineDetail(l: CashOutLineT, para: ParaBicimi, dil: Dil = "tr"): string {
+  const m = onayKasaMetin(dil);
+  const parts = [lineText(l, para, dil)];
   if (l.kind === "harcama") {
-    parts.push(DOC[l.docType]);
-    if (l.receiptDate) parts.push(`fiş tarihi ${dayMonthTR(l.receiptDate)}`);
+    parts.push(m[DOC[l.docType]]);
+    if (l.receiptDate) parts.push(m.fisTarihi(dayMonthTR(l.receiptDate, dil)));
     if (l.vat !== null) parts.push(`KDV ${para.money(l.vat)}`);
   }
   if (l.kind === "harcama" && l.description && l.store) parts.splice(1, 0, l.description);
@@ -51,6 +55,8 @@ function lineDetail(l: CashOutLineT, para: ParaBicimi): string {
 }
 
 function Head({ title, by, createdAt, waited, message, badges }: { title: string; by: string; createdAt: string; waited: string; message: string | null; badges: ReactNode }) {
+  const dil = useDil();
+  const m = useMetin(onayKasaMetin);
   return (
     <div className="space-y-1">
       <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ink">
@@ -58,16 +64,17 @@ function Head({ title, by, createdAt, waited, message, badges }: { title: string
         {badges}
       </h3>
       <p className="text-[13px] text-ink-mute tabular">
-        {by} · {stampTR(createdAt)} · {waited} bekliyor
+        {m.bekliyor(by, stampTR(createdAt, dil), waited)}
       </p>
-      {message ? <p className="text-sm break-words text-ink-soft">Not: {message}</p> : null}
+      {message ? <p className="text-sm break-words text-ink-soft">{m.not(message)}</p> : null}
     </div>
   );
 }
 
 function NoteField({ id, note, setNote }: { id: number; note: string; setNote: (v: string) => void }) {
+  const m = useMetin(onayKasaMetin);
   return (
-    <Field label="Not (isteğe bağlı; personele görünür, tutar yazmayın)" htmlFor={`not-${id}`}>
+    <Field label={m.notIstegeBagliPersonele} htmlFor={`not-${id}`}>
       <Textarea id={`not-${id}`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} />
     </Field>
   );
@@ -80,6 +87,8 @@ function NoteField({ id, note, setNote }: { id: number; note: string; setNote: (
  * satırın isteğinde müdürün kartı karar çizmez, "isteğe yönetici karar verir" der (`ownerDecides`).
  */
 export function CashOutItem({ card, categories }: { card: CashOutCard; categories: { id: number; name: string }[] }) {
+  const dil = useDil();
+  const m = useMetin(onayKasaMetin);
   // Tutarlar isteğin şubesinin para biriminde
   const para = useKasaParasi(card.birim);
   const { money } = para;
@@ -91,13 +100,13 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
   const [pending, start] = useActionTransition();
   const l = card.line;
   const harcama = l?.kind === "harcama";
-  const who = genitive(card.requestedByName);
+  const who = genitive(card.requestedByName, dil);
   const c = card.context;
   // Düzeltmede satırın şimdiki kategorisi seçicide yoksa (yöneticide kapatılmış kategori; müdürde kart karar çizmez)
   const currentHidden = card.op === "duzelt" && card.defaults.categoryId !== null && !categories.some((k) => k.id === card.defaults.categoryId);
 
   function decide(decision: "approve" | "reject") {
-    if (decision === "approve" && harcama && toExpenses && !categoryId) return void toast.error("Kategori seçin");
+    if (decision === "approve" && harcama && toExpenses && !categoryId) return void toast.error(m.kategoriSecin);
     start(async () => {
       const res = await reviewCashOutRequest({
         id: card.id,
@@ -110,15 +119,15 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
       });
       if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
       setConfirm(false);
-      if (decision === "reject") toast.success(`${who} isteği reddedildi`, { description: "Kasa değişmedi." });
-      else toast.success(card.op === "sil" ? "Satır silindi" : card.op === "ekle" ? "Satır kasaya eklendi" : "Satır düzeltildi", { description: `${who} isteği onaylandı. Kasa raporu değişmedi.` });
+      if (decision === "reject") toast.success(m.istegiReddedildi(who), { description: m.kasaDegismedi });
+      else toast.success(card.op === "sil" ? m.satirSilindi : card.op === "ekle" ? m.satirKasayaEklendi : m.satirDuzeltildi, { description: m.istegiOnaylandiKasaRaporu(who) });
     });
   }
 
   return (
     <article id={`istek-${card.id}`} className="scroll-mt-24 space-y-3 px-5 py-4">
       <Head
-        title={cashOutCardTitle(card.op, card.date)}
+        title={cashOutCardTitle(card.op, card.date, dil)}
         by={card.requestedByName}
         createdAt={card.createdAt}
         waited={card.waited}
@@ -126,25 +135,25 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
         badges={
           <>
             <BranchBadge branch={card.branch} />
-            <Badge tone={OP_BADGE[card.op].tone}>{OP_BADGE[card.op].text}</Badge>
-            {c.dayClosed ? <Badge tone="gray">Kapanmış gün</Badge> : null}
-            {card.expense?.admin ? <Badge tone="violet">Yöneticinin satırı</Badge> : null}
+            <Badge tone={OP_BADGE[card.op].tone}>{m[OP_BADGE[card.op].ad]}</Badge>
+            {c.dayClosed ? <Badge tone="gray">{m.kapanmisGun}</Badge> : null}
+            {card.expense?.admin ? <Badge tone="violet">{m.yoneticininSatiri}</Badge> : null}
           </>
         }
       />
       {card.photoId ? (
-        <PhotoThumb id={card.photoId} caption={photoCaption("fis", card.createdAt, card.requestedByName)} onOpen={() => setViewer({ id: card.photoId!, caption: "Fiş" })} />
+        <PhotoThumb id={card.photoId} caption={photoCaption("fis", card.createdAt, card.requestedByName, undefined, undefined, dil)} onOpen={() => setViewer({ id: card.photoId!, caption: m.fis3 })} />
       ) : null}
-      {card.op === "ekle" && l ? <p className="text-sm break-words text-ink tabular">{lineDetail(l, para)}</p> : null}
+      {card.op === "ekle" && l ? <p className="text-sm break-words text-ink tabular">{lineDetail(l, para, dil)}</p> : null}
       {card.op !== "ekle" && card.before ? (
         <p className="text-sm break-words text-ink-soft tabular">
-          {card.op === "sil" ? "Silinecek: " : "Şimdiki: "}
-          {lineDetail(card.before, para)} · {card.before.createdByName} ekledi
+          {card.op === "sil" ? m.silinecek : m.simdiki}
+          {m.ekledi(lineDetail(card.before, para, dil), card.before.createdByName)}
         </p>
       ) : null}
       {card.changes.length ? (
-        <section aria-label="Değişecek" className="space-y-1">
-          <h4 className="text-[13px] font-semibold text-ink-soft">Değişecek</h4>
+        <section aria-label={m.degisecek} className="space-y-1">
+          <h4 className="text-[13px] font-semibold text-ink-soft">{m.degisecek}</h4>
           <ul className="space-y-0.5 text-sm">
             {card.changes.map((x) => (
               <li key={x} className="font-medium break-words text-warn">
@@ -157,19 +166,19 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
       {card.expense ? (
         <p className="text-[13px] text-ink-mute">
           {/* Müdüre yöneticinin kategorisinin adı gelmez (categoryName null): yalnız "yöneticinin kategorisi" */}
-          Bağlı gider: {card.expense.categoryName ?? (card.expense.admin ? "yöneticinin kategorisi" : "kategori yok")}
-          {card.expense.admin && card.expense.categoryName ? " (yöneticinin kategorisi)" : ""}
+          {m.bagliGider} {card.expense.categoryName ?? (card.expense.admin ? m.yoneticininKategorisi : m.kategoriYok)}
+          {card.expense.admin && card.expense.categoryName ? m.yoneticininKategorisi2 : ""}
         </p>
       ) : null}
-      {card.rowGone ? <Notice tone="bad" size="sm" title="Satır silinmiş; isteği reddedin" /> : null}
+      {card.rowGone ? <Notice tone="bad" size="sm" title={m.satirSilinmisIstegiReddedin} /> : null}
       {/* Müdür yöneticinin kategorisindeki satırın isteğine karar vermez: onay da ret de yöneticinin (sunucu da reddeder) */}
-      {card.ownerDecides ? <Notice tone="neutral" size="sm" title={CASH_OUT_REQUEST_TEXT.ownerReview} /> : null}
+      {card.ownerDecides ? <Notice tone="neutral" size="sm" title={cashOutRequestText(dil).ownerReview} /> : null}
       {card.changedSince ? (
         <Notice
           tone="warn"
           size="sm"
-          title="İstekten sonra değişti"
-          text="Satır, fişi ya da bağlı gider kaydı. Günü açıp bakın; onaylarsanız istenen hâl yazılır."
+          title={m.istektenSonraDegisti}
+          text={m.satirFisiYaDa}
         />
       ) : null}
       {c.flags.length ? (
@@ -181,15 +190,14 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
           ))}
         </ul>
       ) : null}
-      <section aria-label="O gün" className="space-y-1.5 rounded-card bg-panel px-3 py-2.5 text-[13px] leading-5">
+      <section aria-label={m.oGun} className="space-y-1.5 rounded-card bg-panel px-3 py-2.5 text-[13px] leading-5">
         <p className="text-ink">
           {c.report ? (
             <>
-              Kasa farkı: <span className="font-semibold">{diffText(c.report.cashDiff, para)}</span> · Rapor: gün içinde kasadan çıkan {money(c.report.cashOut)} · satırlar onaydan sonra{" "}
-              {money(c.totals.after)}
+              {m.kasaFarki} <span className="font-semibold">{diffText(c.report.cashDiff, para, dil)}</span> {m.raporGunIcindeKasadan(money(c.report.cashOut), money(c.totals.after))}
             </>
           ) : (
-            <>O günün kasa raporu yok · satırlar onaydan sonra {money(c.totals.after)}</>
+            <>{m.oGununKasaRaporu(money(c.totals.after))}</>
           )}
         </p>
         {c.lines.length ? (
@@ -198,18 +206,18 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
               <li key={x.id} className={cn("flex min-w-0 gap-2", x.subject && "font-medium text-ink")}>
                 <span className="min-w-0 flex-1 truncate">
                   {x.label} · {x.by}
-                  {x.photo ? " · fişli" : ""}
+                  {x.photo ? m.fisli : ""}
                 </span>
                 <span className="shrink-0 tabular">{money(x.amount)}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-ink-mute">O güne kayıtlı kasadan çıkan yok.</p>
+          <p className="text-ink-mute">{m.oGuneKayitliKasadan}</p>
         )}
         {c.duplicates.length ? (
           <div className="text-warn">
-            <p className="font-medium">Olası tekrar:</p>
+            <p className="font-medium">{m.olasiTekrar}</p>
             <ul>
               {c.duplicates.map((d) => (
                 <li key={d} className="break-words">
@@ -221,20 +229,20 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
         ) : null}
         {c.monthWarning ? <p className="text-warn">{c.monthWarning}</p> : null}
         <Link href={kasaDayHref(card)} className="inline-flex items-center gap-1 font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink pointer-coarse:py-2.5">
-          <ExternalLink size={14} aria-hidden="true" /> Günü aç
+          <ExternalLink size={14} aria-hidden="true" /> {m.gunuAc}
         </Link>
       </section>
       {harcama && card.op !== "sil" && !card.rowGone && !card.ownerDecides ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <Switch checked={toExpenses} onChange={setToExpenses} label="Aylık harcamalar'a da yaz" showText onText="Aylık harcamalar'a da yaz" offText="Aylık harcamalar'a yazılmaz" />
+            <Switch checked={toExpenses} onChange={setToExpenses} label={m.aylikHarcamalarADa} showText onText={m.aylikHarcamalarADa} offText={m.aylikHarcamalarAYazilmaz} />
           </div>
           {toExpenses ? (
-            <Field label="Kategori" htmlFor={`kat-${card.id}`} className="sm:col-span-2">
+            <Field label={m.kategori} htmlFor={`kat-${card.id}`} className="sm:col-span-2">
               <Select id={`kat-${card.id}`} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">Kategori seçin</option>
+                <option value="">{m.kategoriSecin}</option>
                 {/* Satırın şimdiki kategorisi listede yoksa (kapatılmış kategori): kalabilir. Müdürde böyle satırın kararı yöneticinin (ownerDecides) */}
-                {currentHidden ? <option value={card.defaults.categoryId!}>{card.expense?.categoryName ?? "Yöneticinin kategorisi"} (şimdiki)</option> : null}
+                {currentHidden ? <option value={card.defaults.categoryId!}>{card.expense?.categoryName ?? m.yoneticininKategorisi3} {m.simdiki2}</option> : null}
                 {categories.map((k) => (
                   <option key={k.id} value={k.id}>
                     {k.name}
@@ -250,16 +258,16 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
           <NoteField id={card.id} note={note} setNote={setNote} />
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" onClick={() => decide("reject")} disabled={pending}>
-              <X size={15} /> Reddet
+              <X size={15} /> {m.reddet}
             </Button>
             {!card.rowGone ? (
               card.op === "sil" ? (
                 <Button variant="danger" onClick={() => setConfirm(true)} disabled={pending}>
-                  <Trash2 size={15} /> {card.changedSince ? "Yine de sil" : "Onayla ve sil"}
+                  <Trash2 size={15} /> {card.changedSince ? m.yineDeSil : m.onaylaVeSil}
                 </Button>
               ) : (
                 <Button onClick={() => decide("approve")} disabled={pending}>
-                  <Check size={15} /> {card.changedSince ? "Yine de uygula" : "Onayla"}
+                  <Check size={15} /> {card.changedSince ? m.yineDeUygula : m.onayla}
                 </Button>
               )
             ) : null}
@@ -271,9 +279,9 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
         onClose={() => setConfirm(false)}
         onConfirm={() => decide("approve")}
         pending={pending}
-        confirmLabel="Sil"
-        title="Satır silinsin mi?"
-        description={card.before ? `${lineText(card.before, para)} silinir; bağlı gider kaydı da gider. Kasa raporu değişmez.` : undefined}
+        confirmLabel={m.sil}
+        title={m.satirSilinsinMi}
+        description={card.before ? m.silinirBagliGiderKaydi(lineText(card.before, para, dil)) : undefined}
       />
       <PhotoViewer photo={viewer} onClose={() => setViewer(null)} />
     </article>
@@ -282,26 +290,28 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
 
 /** Fotoğraf kaldırma: küçük resim, okuma farkları ve neden; tek Z, okuma farkı ya da kopuk bağda onay yok */
 export function PhotoRemovalItem({ card }: { card: PhotoRemovalCard }) {
+  const dil = useDil();
+  const m = useMetin(onayKasaMetin);
   const [note, setNote] = useState("");
   const [viewer, setViewer] = useState<{ id: number; caption: string } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [pending, start] = useActionTransition();
-  const who = genitive(card.requestedByName);
+  const who = genitive(card.requestedByName, dil);
 
   function decide(decision: "approve" | "reject") {
     start(async () => {
       const res = await reviewPhotoRemoval({ id: card.id, seenVersion: card.version, decision, note: note.trim() || null });
       if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
       setConfirm(false);
-      toast.success(decision === "approve" ? "Fotoğraf rapordan çıkarıldı" : `${who} isteği reddedildi`, { description: decision === "approve" ? "Fotoğraf 30 gün saklanır." : "Fotoğraf yerinde kaldı." });
+      toast.success(decision === "approve" ? m.fotografRapordanCikarildi : m.istegiReddedildi(who), { description: decision === "approve" ? m.fotograf30GunSaklanir : m.fotografYerindeKaldi });
     });
   }
 
-  const caption = card.photo ? photoCaption(card.photo.kind, card.photo.createdAt, card.photo.byName, undefined, card.photo.from) : "";
+  const caption = card.photo ? photoCaption(card.photo.kind, card.photo.createdAt, card.photo.byName, undefined, card.photo.from, dil) : "";
   return (
     <article id={`istek-${card.id}`} className="scroll-mt-24 space-y-3 px-5 py-4">
       <Head
-        title={photoCardTitle(card.photoKind, card.date)}
+        title={photoCardTitle(card.photoKind, card.date, dil)}
         by={card.requestedByName}
         createdAt={card.createdAt}
         waited={card.waited}
@@ -309,24 +319,24 @@ export function PhotoRemovalItem({ card }: { card: PhotoRemovalCard }) {
         badges={
           <>
             <BranchBadge branch={card.branch} />
-            <Badge tone="red">Fotoğraf</Badge>
+            <Badge tone="red">{m.fotograf}</Badge>
           </>
         }
       />
       {card.photo ? <PhotoThumb id={card.photo.id} caption={caption} onOpen={() => setViewer({ id: card.photo!.id, caption })} /> : null}
-      <p className="text-sm text-ink-soft">{card.diffs.length ? `Okuma: ${card.diffs.join("; ")}` : "Okuma farkı yok."}</p>
-      {card.refusal ? <Notice tone="bad" size="sm" title={`${card.refusal}; isteği reddedin.`} /> : null}
+      <p className="text-sm text-ink-soft">{card.diffs.length ? m.okuma(card.diffs.join("; ")) : m.okumaFarkiYok}</p>
+      {card.refusal ? <Notice tone="bad" size="sm" title={m.istegiReddedin(card.refusal)} /> : null}
       <Link href={kasaDayHref(card)} className="inline-flex items-center gap-1 text-sm font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink pointer-coarse:py-2.5">
-        <ExternalLink size={14} aria-hidden="true" /> Raporu aç
+        <ExternalLink size={14} aria-hidden="true" /> {m.raporuAc}
       </Link>
       <NoteField id={card.id} note={note} setNote={setNote} />
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={() => decide("reject")} disabled={pending}>
-          <X size={15} /> Reddet
+          <X size={15} /> {m.reddet}
         </Button>
         {!card.refusal ? (
           <Button variant="danger" onClick={() => setConfirm(true)} disabled={pending}>
-            <ImageMinus size={15} /> Onayla ve kaldır
+            <ImageMinus size={15} /> {m.onaylaVeKaldir}
           </Button>
         ) : null}
       </div>
@@ -335,9 +345,9 @@ export function PhotoRemovalItem({ card }: { card: PhotoRemovalCard }) {
         onClose={() => setConfirm(false)}
         onConfirm={() => decide("approve")}
         pending={pending}
-        confirmLabel="Kaldır"
-        title="Fotoğraf rapordan çıkarılsın mı?"
-        description="Rapor kalır; fotoğraf 30 gün saklanır, okuması işlem geçmişine yazılır."
+        confirmLabel={m.kaldir}
+        title={m.fotografRapordanCikarilsinMi}
+        description={m.raporKalirFotograf30}
       />
       <PhotoViewer photo={viewer} onClose={() => setViewer(null)} />
     </article>

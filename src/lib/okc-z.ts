@@ -20,6 +20,7 @@ import { dayMonthTR } from "./reminders";
 import { dilYereli, type Dil } from "./dil";
 import { ortakBicim } from "./dil/ortak-bicim";
 import { okcMetin } from "./okc-metin";
+import { onayKasaEkMetin } from "./onaylar-kasa-ek-metin";
 
 /**
  * Yazarkasa Z okuması forma kendiliğinden yazılsın mı (sahibin kararı bekleniyor): gerçek fotoğraflarla canlı
@@ -669,7 +670,9 @@ export function okcLateChain(
   prev: { z: { date: string; zNo: string } | null; cum?: { date: string; zNo: string; cumTotal: number } | null },
   next: OkcNeighbour | null,
   para: ParaBicimi,
+  dil: Dil = "tr",
 ): OkcLateChain | null {
+  const m = onayKasaEkMetin(dil);
   const c = zNoNumber(cur.zNo);
   if (c === null) return null;
   const shown = (cur.zNo ?? "").trim();
@@ -678,25 +681,25 @@ export function okcLateChain(
   let bad = 0;
   const p = prev.z ? zNoNumber(prev.z.zNo) : null;
   if (prev.z && p !== null) {
-    const label = `önceki ${prev.z.zNo.trim()} (${dayMonthTR(prev.z.date)})`;
+    const label = m.zOnceki(prev.z.zNo.trim(), dayMonthTR(prev.z.date, dil));
     if (p + 1 === c) {
       good++;
       parts.push(`${label} ✓`);
     } else if (p >= c) {
       bad++;
-      parts.push(`${label} bu Z no'dan büyük ya da eşit`);
-    } else parts.push(`${label}; arada ${c - p - 1} Z girilmemiş`);
+      parts.push(`${label} ${m.zBuyuk}`);
+    } else parts.push(`${label}; ${m.zArada(c - p - 1)}`);
   }
   const n = next ? zNoNumber(next.zNo) : null;
   if (next && n !== null) {
-    const label = `sonraki ${next.zNo.trim()} (${dayMonthTR(next.date)})`;
+    const label = m.zSonraki(next.zNo.trim(), dayMonthTR(next.date, dil));
     if (n === c + 1) {
       good++;
       parts.push(`${label} ✓`);
     } else if (n <= c) {
       bad++;
-      parts.push(`${label} bu Z no'dan küçük ya da eşit`);
-    } else parts.push(`${label}; arada ${n - c - 1} Z girilmemiş`);
+      parts.push(`${label} ${m.zKucuk}`);
+    } else parts.push(`${label}; ${m.zArada(n - c - 1)}`);
   }
   // Kümülatif: +1'de fark günlük toplamı tutmalı, aralıkta (girilmemiş Z'ler) en az o kadar büyümeli
   const held: string[] = [];
@@ -708,8 +711,8 @@ export function okcLateChain(
     const d = r2(curCum - prev.cum.cumTotal);
     if (pc + 1 === c) {
       if (Math.abs(r2(d - total)) <= SUM_TOL) held.push("önceki");
-      else broken.push(`önceki Z'den bu yana kümülatif artışı ${para.money(d)}, bu günün toplamı ${para.money(total)}`);
-    } else if (d < total - SUM_TOL) broken.push(`önceki Z'den bu yana kümülatif artışı ${para.money(d)}, bu günün toplamından (${para.money(total)}) az`);
+      else broken.push(m.kumOnceki(para.money(d), para.money(total)));
+    } else if (d < total - SUM_TOL) broken.push(m.kumOncekiAz(para.money(d), para.money(total)));
   }
   const nextCum = next && isNum(next.cumTotal) ? next.cumTotal : null;
   const nextTotal = next && isNum(next.total) ? next.total : null;
@@ -718,22 +721,22 @@ export function okcLateChain(
       const d = r2(nextCum - curCum);
       if (n === c + 1) {
         if (Math.abs(r2(d - nextTotal)) <= SUM_TOL) held.push("sonraki");
-        else broken.push(`sonraki günün kümülatif artışı ${para.money(d)}, o günün toplamı ${para.money(nextTotal)}`);
-      } else if (d < nextTotal - SUM_TOL) broken.push(`sonraki günün kümülatif artışı ${para.money(d)}, o günün toplamından (${para.money(nextTotal)}) az`);
+        else broken.push(m.kumSonraki(para.money(d), para.money(nextTotal)));
+      } else if (d < nextTotal - SUM_TOL) broken.push(m.kumSonrakiAz(para.money(d), para.money(nextTotal)));
     } else if (prev.cum && pc !== null && total !== null && pc + 1 === c && n === c + 1) {
       // Geç raporun kendi kümülatifi yok: önceki ve sonraki saklanan kümülatifin farkı iki günün toplamı olmalı
       const d = r2(nextCum - prev.cum.cumTotal);
       const both = r2(total + nextTotal);
       if (Math.abs(r2(d - both)) <= SUM_TOL) held.push("iki yanda");
-      else broken.push(`önceki ve sonraki Z arasındaki kümülatif artış ${para.money(d)}, iki günün toplamı ${para.money(both)}`);
+      else broken.push(m.kumArasi(para.money(d), para.money(both)));
     }
   }
   good += held.length;
   bad += broken.length;
   if (broken.length) parts.push(...broken);
-  else if (held.length === 2 || held.includes("iki yanda")) parts.push("kümülatif iki yanda da tutuyor");
-  else if (held.length === 1) parts.push(`kümülatif ${held[0]} Z'yle tutuyor`);
-  return { ok: bad ? false : good ? true : null, text: `Banka POS Z no ${shown}${parts.length ? `: ${parts.join(" · ")}` : ""}` };
+  else if (held.length === 2 || held.includes("iki yanda")) parts.push(m.kumIkiYanda);
+  else if (held.length === 1) parts.push(held[0] === "önceki" ? m.kumOncekiyle : m.kumSonrakiyle);
+  return { ok: bad ? false : good ? true : null, text: m.zZinciri(shown, parts.join(" · ")) };
 }
 
 /** Yöneticinin kayıtlı raporundaki satır: saklanmayan kümülatif */

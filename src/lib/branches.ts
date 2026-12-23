@@ -10,6 +10,8 @@ import { z } from "zod";
 
 import { ANA_PARA_BIRIMI, type IsTuru, type Sahiplik, type SubeDili } from "./sube-tipi";
 
+import type { Dil } from "@/lib/dil";
+
 /** Panelin varsayılan şubesi; şubesiz geçmiş veri bununla işaretlendi (migration 0054) */
 export const DEFAULT_BRANCH_ID = "tuzla";
 /** laffogato.net: fiziksel şube değil, kendi cirosu olan ayrı satış kanalı */
@@ -728,9 +730,10 @@ export function mcpBranchScope(raw: string, known: readonly BranchRow[]): { scop
 }
 
 /** Seçimin ekrandaki adı ("Tümü", "Marina") */
-export function branchScopeLabel(scope: BranchScope, known: readonly BranchRow[]): string {
-  if (tumuMu(scope)) return "Tümü";
-  return known.find((b) => b.id === scope)?.name ?? "Tümü";
+export function branchScopeLabel(scope: BranchScope, known: readonly BranchRow[], dil: Dil = "tr"): string {
+  const tumu = dil === "en" ? "All" : "Tümü";
+  if (tumuMu(scope)) return tumu;
+  return known.find((b) => b.id === scope)?.name ?? tumu;
 }
 
 /** Dosyanın ve başlığın kapsam adı: "Bütün şubeler"; kapsamlı yöneticinin kümesinde şubelerinin adları; tek şubede şubenin adı */

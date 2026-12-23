@@ -79,7 +79,7 @@ test("#28 kaynak: zayi kartının bağlamı isteğin şubesinden, model şube ba
   // Onaylar: yöneticinin seçimiyle kurulan model değil, şubenin modeli (istek başına şube başına bir kez)
   assert.match(read("src/server/data/model-once.ts"), /export const loadBranchModelOnce = cache\(\(branchId: string\) => loadModel\(\{ scope: branchId \}\)\);/);
   const section = read("src/app/panel/onaylar/ops-section.tsx");
-  assert.match(section, /loadWasteRequestQueue\(loadBranchModelOnce, now, await currentBranchScope\(\)\)/);
+  assert.match(section, /loadWasteRequestQueue\(loadBranchModelOnce, now, await currentBranchScope\(\), await istekDili\(\)\)/);
   assert.doesNotMatch(section, /loadModelOnce/);
   // Bakana giden kartlar sunucuda süzülür: müdüre yalnız şubesininkiler, malzeme maliyeti olmadan (bulgu 4)
   assert.match(section, /const waste = wasteCardsFor\(me, all\);/);

@@ -19,6 +19,7 @@ import {
   type ProposedFields,
 } from "@/lib/cash-requests";
 import { ASILPOS_STAFF_WRITE_TEXT } from "@/lib/asilpos/foto";
+import type { Dil } from "@/lib/dil";
 import { REQUEST_TEXT } from "@/lib/staff-requests";
 import type { ParaBicimi } from "@/lib/format";
 import { currentTillBranch } from "@/server/branch-scope";
@@ -201,11 +202,11 @@ export type ReviewOutcome =
 /** Birleştirmenin okuduğu rapor sütunları (personelin "Öneriyi düzenle" okuyucusu da yalnız bunları seçer) */
 export type MergeBase = Pick<CashReportRow, keyof CashReportFields | "cashDiff" | "countedBy" | "countedByName" | "submittedBy" | "submittedByName" | "revision">;
 
-export function mergedOf(report: MergeBase, p: CorrectionPayloadT, para: ParaBicimi) {
+export function mergedOf(report: MergeBase, p: CorrectionPayloadT, para: ParaBicimi, dil: Dil = "tr") {
   const current = { data: revisionDataOf(report), countedBy: report.countedBy ?? report.submittedBy };
   const merged = mergeProposal(current, { data: p.base, countedBy: p.baseCountedBy }, p.proposed);
   const mergedData = { ...merged.fields, cashDiff: computeCash(merged.fields).cashDiff, countedByName: merged.countedByName };
-  return { current, merged, changes: revisionChanges(current.data, mergedData, para) };
+  return { current, merged, changes: revisionChanges(current.data, mergedData, para, dil) };
 }
 
 async function reviewCorrection(tx: CashTx, me: CashActor, row: StaffRequestRow, input: ReviewInput, now: Date): Promise<ReviewOutcome> {

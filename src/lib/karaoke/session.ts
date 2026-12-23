@@ -196,8 +196,9 @@ export function dayLabel(date: string, nowMs: number, dil: Dil = "tr"): string {
 }
 
 /** Göreli olmayan kısa gün: "24 Eki" (kalıcı metinlerde: istek başlığı, işlem geçmişi) */
-export function dayShortTR(date: string): string {
+export function dayShortTR(date: string, dil: Dil = "tr"): string {
   const [, m, d] = date.split("-").map(Number);
+  if (dil === "en") return `${d} ${ortakBicim(dil).monthShort(date.slice(0, 7))}`;
   return `${d} ${MONTHS[m - 1]}`;
 }
 

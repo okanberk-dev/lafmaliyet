@@ -82,7 +82,7 @@ const KASA_ADLARI: Readonly<Record<SubeDili, readonly string[]>> = {
   en: ["Till", "Opening cash", "Open the day", "Reason for the difference", "End of day (Z)", "Close day", "Count the till", "Carry-over cash", "Close the day", "Reopen the day", "Expense", "Cash drop", "Cash in", "Hand over till", "Take payment", "Other colours and sizes", "M-Pesa code", "Actions", "Hold sale", "Held sales", "Recall", "Return"],
 };
 /** Panelin mağazada da Türkçe olan ekranlarının düğmeleri: kaynakta aynen geçer */
-const TURKCE_EKRANLAR = ["app/panel/kontrol/tabs.tsx", "app/panel/kontrol/duzenle/templates-client.tsx", "app/panel/kullanicilar/users-client.tsx", "app/panel/onaylar/kasa-cards.tsx", "app/panel/onaylar/kasa-out-cards.tsx", "app/panel/vardiya/page.tsx", "app/panel/vardiya/shift-grid.tsx"];
+const TURKCE_EKRANLAR = ["app/panel/kontrol/tabs.tsx", "app/panel/kontrol/duzenle/templates-client.tsx", "app/panel/kullanicilar/users-client.tsx", "lib/onaylar-kasa-metin.ts", "app/panel/vardiya/page.tsx", "app/panel/vardiya/shift-grid.tsx"];
 
 test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya da panelin Türkçe ekranında", async () => {
   const dosyalar = [

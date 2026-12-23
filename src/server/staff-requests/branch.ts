@@ -5,6 +5,7 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql, 
 import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { cashSubjectBranch } from "@/lib/cash-requests";
 import { closedRequestBranch } from "@/lib/closed-days";
+import { istekHataMetin } from "@/lib/personel-istek-metin";
 import { RETIRED_REQUEST_KINDS, type StaffRequestKind } from "@/lib/staff-requests";
 import { KAPSAM_METINLERI, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { karaokeBranchId } from "@/server/branches";
@@ -191,7 +192,7 @@ export async function isteklerinSubeleri(db: Reader, rows: readonly { id: number
 }
 
 /** Müdürün öteki şubenin isteğine karar vermeye çalışması */
-export const OTHER_BRANCH_REVIEW = "Bu istek başka bir şubenin; yalnız kendi şubenizin isteklerini karara bağlayabilirsiniz";
+export const OTHER_BRANCH_REVIEW = istekHataMetin.tr.otherBranch;
 
 /**
  * Karar eyleminin başında (docs/ROLLER.md): yönetici her isteği, müdür yalnız KENDİ şubesinin isteğini karara bağlar.
@@ -232,7 +233,7 @@ export async function subeninIstekleri(db: Reader, id: string): Promise<{ id: nu
 }
 
 /** Silinenler'deki şubenin isteğine karar verilmeye çalışılması (onay da ret de) */
-export const SILINEN_SUBE_ISTEGI = "Bu isteğin şubesi Silinenler'de: karar vermek için önce şubeyi geri alın";
+export const SILINEN_SUBE_ISTEGI = istekHataMetin.tr.deletedBranch;
 
 /**
  * Silinenler'deki şubelerin bekleyen istekleri (kimlikler; şube `requestBranches`'tan). Onaylar'ın kuyrukları, yöneticinin

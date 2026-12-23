@@ -385,7 +385,8 @@ export function deleteBell(o: { date: string; by: string; reason: string | null 
 const MONTHS_ACC_TR = ["Ocak'ı", "Şubat'ı", "Mart'ı", "Nisan'ı", "Mayıs'ı", "Haziran'ı", "Temmuz'u", "Ağustos'u", "Eylül'ü", "Ekim'i", "Kasım'ı", "Aralık'ı"];
 
 /** "Önce 13 Ekim'i karara bağlayın" (daha eski bir bekleyen geç rapor varken onay kapalı) */
-export function olderFirstText(date: string): string {
+export function olderFirstText(date: string, dil: Dil = "tr"): string {
+  if (dil === "en") return `Decide on ${dayMonthTR(date, dil)} first`;
   return `Önce ${Number(date.slice(8, 10))}\u00a0${MONTHS_ACC_TR[Number(date.slice(5, 7)) - 1]} karara bağlayın`;
 }
 

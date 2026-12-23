@@ -2,13 +2,16 @@ import { History } from "lucide-react";
 
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
-import { dateTimeTR } from "@/lib/format";
-import { KIND_LABEL, STATUS_LABEL, type StaffRequestStatus } from "@/lib/staff-requests";
+import type { StaffRequestStatus } from "@/lib/staff-requests";
 import { isKume, tumuMu } from "@/lib/branches";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { onayMetin } from "@/lib/onaylar-metin";
+import { istekTuruMetin, istekDurumuMetin } from "@/lib/personel-istek-metin";
 import { kimlikZorunlu } from "@/lib/sube-tipi";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranches, currentBranchScope } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { isteklerinSubeleri, requestsInScope } from "@/server/staff-requests/branch";
 import { recentDecisions } from "@/server/staff-requests/core";
 
@@ -35,6 +38,9 @@ const TONE: Record<StaffRequestStatus, Tone> = {
  */
 export async function RecentDecisions() {
   await requireAdmin("sube");
+  const dil = await istekDili();
+  const m = onayMetin(dil);
+  const { tarihSaat: dateTimeTR } = ortakBicim(dil);
   const db = getDb();
   const scope = await currentBranchScope();
   const read = await recentDecisions(db, 30, new Date(), tumuMu(scope) && !isKume(scope) ? 40 : 200);
@@ -44,23 +50,23 @@ export async function RecentDecisions() {
   if (!rows.length) return null;
   return (
     <Card>
-      <CardHeader icon={<History />} title="Son kararlar" description="Son 30 günde personel isteklerinin sonucu: kasa, zayi ve ikram, karaoke." />
+      <CardHeader icon={<History />} title={m.sonKararlar} description={m.son30GundePersonel} />
       <ul className="divide-y divide-line border-t border-line">
         {rows.map((r) => (
           <li key={r.id} className="px-5 py-3">
             <p className="font-medium break-words text-ink">
-              <span className="font-normal text-ink-mute">{KIND_LABEL[r.kind]}: </span>
+              <span className="font-normal text-ink-mute">{istekTuruMetin(dil)[r.kind]}: </span>
               {r.title}
             </p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-mute">
               <Badge tone={TONE[r.status]} dot>
-                {STATUS_LABEL[r.status]}
+                {istekDurumuMetin(dil)[r.status]}
               </Badge>
-              <span>{r.requestedByName} istedi</span>
+              <span>{m.istedi(r.requestedByName)}</span>
               {r.reviewedByName ? <span>· {r.reviewedByName}</span> : null}
               <span className="tabular">· {dateTimeTR(r.reviewedAt ?? r.updatedAt)}</span>
             </p>
-            {r.reviewNote ? <p className="mt-1 text-[13px] break-words text-ink-soft">Not: {r.reviewNote}</p> : null}
+            {r.reviewNote ? <p className="mt-1 text-[13px] break-words text-ink-soft">{m.not(r.reviewNote)}</p> : null}
           </li>
         ))}
       </ul>

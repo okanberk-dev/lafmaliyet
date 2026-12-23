@@ -3,11 +3,12 @@ import { z } from "zod";
 import { businessDate, diffText } from "./cash-report";
 import { cashOutShortLabel, type CashOutDocType, type CashOutKind } from "./cash-outs";
 import type { ParaBicimi } from "./format";
-import { PHOTO_KIND_LABEL, RECEIPT_REQUEST_DAYS } from "./photo-rules";
+import { PHOTO_KIND_LABEL, RECEIPT_REQUEST_DAYS, photoKindLabel } from "./photo-rules";
 import { addDays, dayMonthTR, longDateTR } from "./reminders";
 import type { Dil } from "./dil";
 import { zMetin } from "@/lib/dil/hata";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
+import { onayKasaEkMetin } from "./onaylar-kasa-ek-metin";
 
 /**
  * Kasadan çıkan istekleri ve fotoğraf kaldırma (saf; docs/KASA-RAPORU.md › Kasadan çıkan: kapanmış gün, yöneticinin
@@ -231,9 +232,9 @@ export const cashOutRequestTitle = (op: CashOutOp, date: string) => `${dayMonthT
 /** "21 Ekim Z raporu fotoğrafı kaldırma" */
 export const photoRemovalTitle = (kind: RemovablePhotoKind, date: string) => `${dayMonthTR(date)} ${PHOTO_KIND_LABEL[kind]} fotoğrafı kaldırma`;
 /** Yöneticinin kartı: "Kasadan çıkan ekleme · 21 Ekim Salı" */
-export const cashOutCardTitle = (op: CashOutOp, date: string) => `Kasadan çıkan ${CASH_OUT_OP_LABEL[op]} · ${longDateTR(date)}`;
+export const cashOutCardTitle = (op: CashOutOp, date: string, dil: Dil = "tr") => onayKasaEkMetin(dil).kasadanCikan(cashOutOpLabel(dil)[op], longDateTR(date, dil), op);
 /** "Fotoğraf kaldırma · Z raporu · 21 Ekim Salı" */
-export const photoCardTitle = (kind: RemovablePhotoKind, date: string) => `Fotoğraf kaldırma · ${PHOTO_KIND_LABEL[kind]} · ${longDateTR(date)}`;
+export const photoCardTitle = (kind: RemovablePhotoKind, date: string, dil: Dil = "tr") => onayKasaEkMetin(dil).fotografKaldirma(photoKindLabel(dil)[kind], longDateTR(date, dil));
 
 /** Satırın kısa adı ve tutarı: "Migros · 412,50 ₺" (bildirim, işlem geçmişi) */
 export function lineText(l: Pick<CashOutLineT, "kind" | "amount" | "store" | "description">, para: ParaBicimi, dil: Dil = "tr"): string {
@@ -284,14 +285,15 @@ export function cashOutChanged(
  * Yöneticinin kartındaki kırmızı işaretler: tutar günün kasa açığına eşit (±1 ₺; açığı örtebilir), kapanmış güne teslim
  * ya da fişsiz çıkış ekleniyor. Silmede işaret yok.
  */
-export function cashOutFlags(o: { op: CashOutOp; line: Pick<CashOutLineT, "kind" | "amount" | "photoId"> | null; dayClosed: boolean; reportDiff: number | null }, para: ParaBicimi): string[] {
+export function cashOutFlags(o: { op: CashOutOp; line: Pick<CashOutLineT, "kind" | "amount" | "photoId"> | null; dayClosed: boolean; reportDiff: number | null }, para: ParaBicimi, dil: Dil = "tr"): string[] {
+  const m = onayKasaEkMetin(dil);
   const l = o.line;
   if (o.op === "sil" || !l) return [];
   const out: string[] = [];
-  if (o.reportDiff !== null && o.reportDiff < 0 && Math.abs(l.amount - Math.abs(o.reportDiff)) <= 1) out.push(`Tutar günün kasa açığıyla aynı (${diffText(o.reportDiff, para)})`);
+  if (o.reportDiff !== null && o.reportDiff < 0 && Math.abs(l.amount - Math.abs(o.reportDiff)) <= 1) out.push(m.acikKadar(diffText(o.reportDiff, para, dil)));
   if (o.dayClosed && o.op === "ekle") {
-    if (l.kind === "teslim") out.push("Kapanmış güne teslim ekleniyor");
-    else if (l.photoId === null) out.push("Kapanmış güne fişsiz çıkış ekleniyor");
+    if (l.kind === "teslim") out.push(m.kapaliyaTeslim);
+    else if (l.photoId === null) out.push(m.kapaliyaFissiz);
   }
   return out;
 }

@@ -17,7 +17,8 @@ import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/for
 import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { BRANCH_REQUIRED } from "@/lib/branches";
-import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { ortakBicim, belirsizMi } from "@/lib/dil/ortak-bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
 import { clockTR } from "@/lib/ozel-gun";
 import { longDateTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
@@ -162,6 +163,7 @@ export function WasteBoard({
     if (sending.current || pending) return;
     if (!picked) return void toast.error(m.onceSecin(itemLabel.toLocaleLowerCase(dil)));
     const n = sayiOku(qty);
+    if (belirsizMi(n)) return void (toast.error(sayiMetin(dil).belirsiz), document.getElementById("zi-miktar")?.focus());
     if (n === null || n <= 0) return void (toast.error(m.miktariYazinOr1), document.getElementById("zi-miktar")?.focus());
     if (late && message.trim().length < 3) return void (toast.error(T.messageShort), document.getElementById("zi-aciklama")?.focus());
     if (!branchId) return void (setBranchTried(true), toast.error(BRANCH_REQUIRED), document.getElementById("zi-sube")?.focus());

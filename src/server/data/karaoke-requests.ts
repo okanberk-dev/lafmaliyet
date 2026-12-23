@@ -2,8 +2,10 @@ import "server-only";
 
 import { and, asc, count, desc, eq, gt, inArray, max, min, or } from "drizzle-orm";
 
+import type { Dil } from "@/lib/dil";
 import { phase, sessionEnd, trClock, type KaraokeSessionDTO } from "@/lib/karaoke/session";
 import { KaraokeDeletePayload, karaokeRequestWhen, sessionName, sessionWhen, type KaraokeDeleteAsk } from "@/lib/karaoke/timer-requests";
+import { onayMetin } from "@/lib/onaylar-metin";
 import { waitedText } from "@/lib/staff-requests";
 import { getDb, schema as s } from "@/server/db";
 import { toSessionDTO } from "@/server/karaoke/board";
@@ -107,17 +109,19 @@ export interface KaraokeDeleteCard {
 }
 
 /** Sayacın bugünkü durumu, tutarsız tek satır */
-function stateText(dto: KaraokeSessionDTO, now: number): string {
+function stateText(dto: KaraokeSessionDTO, now: number, dil: Dil = "tr"): string {
+  const m = onayMetin(dil);
   const p = phase(dto, now);
-  if (p === "done") return dto.endedAt ? `Bitti ${trClock(Date.parse(dto.endedAt)).time}${dto.endedBy ? ` (${dto.endedBy})` : ""}` : "Süresi bitti";
-  if (p === "overtime") return "Süre doldu, susturulmadı";
-  if (p === "upcoming") return "Başlamadı";
+  if (p === "done") return dto.endedAt ? m.bitti(trClock(Date.parse(dto.endedAt)).time, dto.endedBy ? ` (${dto.endedBy})` : "") : m.suresiBitti;
+  if (p === "overtime") return m.sureDolduSusturulmadi;
+  if (p === "upcoming") return m.baslamadi;
   const left = Math.max(0, Math.round((sessionEnd(dto) - now) / 60_000));
-  return `Sürüyor · ${left >= 60 ? `${Math.floor(left / 60)} saat ${left % 60 ? `${left % 60} dk ` : ""}` : `${left} dk `}kaldı`;
+  return m.suruyorKaldi(left >= 60 ? m.saatDk(Math.floor(left / 60), left % 60) : m.dk(left));
 }
 
 /** Onaylar › Karaoke: bekleyen sayaç silme istekleri, en eski önce; sayacın bugünkü hâliyle */
-export async function loadKaraokeRequestQueue(now: Date = new Date()): Promise<KaraokeDeleteCard[]> {
+export async function loadKaraokeRequestQueue(now: Date = new Date(), dil: Dil = "tr"): Promise<KaraokeDeleteCard[]> {
+  const m = onayMetin(dil);
   const db = getDb();
   const rows = await db
     .select()
@@ -139,9 +143,9 @@ export async function loadKaraokeRequestQueue(now: Date = new Date()): Promise<K
     const changed: string[] = [];
     if (dto) {
       const added = dto.extraMinutes - p.extraMinutes;
-      if (added > 0) changed.push(`İstekten sonra ${added} dk uzatıldı`);
-      if (dto.endedAt && !p.endedAt) changed.push(`İstekten sonra bitirildi${dto.endedBy ? ` (${dto.endedBy})` : ""}`);
-      if (!dto.endedAt && p.endedAt) changed.push("İstekten sonra yeniden açıldı");
+      if (added > 0) changed.push(m.istektenSonraDkUzatildi(added));
+      if (dto.endedAt && !p.endedAt) changed.push(m.istektenSonraBitirildi(dto.endedBy ? ` (${dto.endedBy})` : ""));
+      if (!dto.endedAt && p.endedAt) changed.push(m.istektenSonraYenidenAcildi);
     }
     const others = rows.filter((o) => o.id !== r.id && o.subject === r.subject).map((o) => o.requestedByName);
     const createdBy = dto?.createdBy ?? p.createdBy;
@@ -153,15 +157,15 @@ export async function loadKaraokeRequestQueue(now: Date = new Date()): Promise<K
         requestedBy: r.requestedBy,
         requestedByName: r.requestedByName,
         createdAt: r.createdAt.toISOString(),
-        waited: waitedText(r.createdAt, now),
+        waited: waitedText(r.createdAt, now, dil),
         message: r.message,
         sessionId: p.sessionId,
         gone,
-        name: dto ? sessionName(dto) : "Rezervasyonsuz oturum",
-        when: dto ? sessionWhen(dto) : sessionWhen(p),
+        name: dto ? sessionName(dto, dil) : m.rezervasyonsuzOturum,
+        when: dto ? sessionWhen(dto, dil) : sessionWhen(p, dil),
         guests: dto?.guests ?? p.guests,
-        openedText: `${createdBy ? `${createdBy} açtı` : "Panelden açıldı"} · ${trClock(Date.parse(p.startsAt)).time}`,
-        stateText: dto ? stateText(dto, t) : "Sayaç zaten silinmiş",
+        openedText: `${createdBy ? m.acti(createdBy) : m.paneldenAcildi} · ${trClock(Date.parse(p.startsAt)).time}`,
+        stateText: dto ? stateText(dto, t, dil) : m.sayacZatenSilinmis,
         changed,
         otherPending: [...new Set(others)],
       },

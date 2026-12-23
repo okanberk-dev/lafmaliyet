@@ -55,9 +55,10 @@ import {
 } from "../src/lib/ekran-para";
 import { TIPLI_EKRANLAR } from "../src/lib/sube-tipi";
 import { bulguMetni, paraAgaci as paraAgaciTara, tlIceAktaranlar } from "./helpers/para-agaci";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = turkceKaynak;
 
 const require = createRequire(import.meta.url);
 const stub = (id: string, exports: unknown) => {
@@ -800,7 +801,7 @@ test("başlıklar: açık ekranın sekmeleri ve kapalı ekranın başlığı kap
   assert.deepEqual(sectionTabsFor("stok", "admin", { businessType: "kafe", country: "TR" }, "TRY").map((t) => t.href), sectionTabsFor("stok", "admin").map((t) => t.href), "Türkiye'de bugünkü gibi");
   // Onaylar: başlık kapının dışında; "Reçete defteri" düğmesi Onaylar ve Reçete defteri açıksa (yüklenirken çizili)
   const onaylar = read("src/app/panel/onaylar/page.tsx");
-  assert.match(onaylar, /<Suspense fallback=\{RECETE_DEFTERI\}>\s*<ReceteDefteriDugmesi \/>/);
+  assert.match(onaylar, /<Suspense fallback=\{<ReceteDefteri\s*\/>\}>\s*<ReceteDefteriDugmesi \/>/);
   assert.match(onaylar, /ekranKapaliHatasi\("\/panel\/onaylar"\), ekranKapaliHatasi\("\/panel\/receteler"\)/);
-  assert.match(onaylar, /return onaylar \|\| receteler \? null : RECETE_DEFTERI;/);
+  assert.match(onaylar, /return onaylar \|\| receteler \? null : <ReceteDefteri dil=\{await istekDili\(\)\} \/>;/);
 });

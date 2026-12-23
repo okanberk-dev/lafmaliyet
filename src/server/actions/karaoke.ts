@@ -24,6 +24,7 @@ import { extensionWindow, overlapConflict, siteOverlaps, type OverlapAction, typ
 import { reminderPlanned } from "@/lib/karaoke/reminder";
 import { DESK_BLOCK_CHANNEL, durationLabel, trClock } from "@/lib/karaoke/session";
 import { KARAOKE_ELSEWHERE } from "@/lib/branches";
+import { dilli, zMetin } from "@/lib/dil/hata";
 import { adminActor } from "@/lib/roles";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { staffBranchRefusal } from "@/server/branch-scope";
@@ -34,6 +35,7 @@ import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { bumpKaraokeVersion, getSession, toSessionDTO } from "@/server/karaoke/board";
 import { cancelDeskBooking, createDeskBooking } from "@/server/karaoke/desk";
 import { extendLogDetail, sessionWhen } from "@/lib/karaoke/timer-requests";
+import { onayMetin } from "@/lib/onaylar-metin";
 import { addExtraMinutes, MAX_EXTRA_MINUTES } from "@/server/karaoke/extend";
 import { cancelKaraokeReminder, findDeskExternalId, scheduleKaraokeReminder } from "@/server/karaoke/reminders";
 import { ensureKaraokeFresh, syncKaraoke } from "@/server/karaoke/sync";
@@ -73,7 +75,7 @@ const linkOff = (role: "admin" | "staff") =>
   role === "admin" ? "laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)" : "laffogato.net bağlantısı kurulmamış; yöneticiye haber verin.";
 
 const timerSchema = z.object({
-  minutes: z.number().int().min(5, "En az 5 dakika").max(12 * 60, "En fazla 12 saat"),
+  minutes: z.number().int().min(5, zMetin(onayMetin, (m) => m.enAz5Dakika)).max(12 * 60, zMetin(onayMetin, (m) => m.enFazla12Saat)),
   label: zOptText(60),
   guests: z.number().int().min(1).max(100).nullish(),
   /** Çakışma soruldu, personel "yine de" dedi */
@@ -264,7 +266,7 @@ export async function deleteKaraokeTimer(id: number) {
 
 const deleteRequestSchema = z.object({
   id: zId,
-  message: z.string().trim().min(3, "Açıklama en az 3 karakter olmalı").max(300, "Açıklama en çok 300 karakter"),
+  message: z.string().trim().min(3, zMetin(onayMetin, (m) => m.aciklamaEnAz3)).max(300, zMetin(onayMetin, (m) => m.aciklamaEnCok300)),
   clientKey: z
     .string()
     .min(8)
@@ -282,7 +284,7 @@ export async function requestKaraokeTimerDelete(input: z.input<typeof deleteRequ
     const me = adminActor(await requireCan("kayit.yaz"));
     await assertKaraokeBranch(me);
     // yönetici-kapsamı: sube metin ve yol düzeyi; karaokenin şubesi assertKaraokeBranch'te
-    if (me.role === "admin") throw new UserError("Yönetici doğrudan siler; istek gerekmez");
+    if (me.role === "admin") throw new UserError(dilli(onayMetin, (m) => m.yoneticiDogrudanSilerIstek));
     const data = deleteRequestSchema.parse(input);
     const out = await proposeKaraokeDelete(getDb(), me, data);
     pushNewRequest(out);
@@ -428,9 +430,9 @@ export async function syncKaraokeNow() {
     const r = await syncKaraoke("manual");
     // Kurulum ayrıntısı (anahtar adı, imza, sitenin sürümü) yalnız yöneticiye; personel Eşitle'de kısa söz görür
     // yönetici-kapsamı: sube metin ve yol düzeyi; karaokenin şubesi assertKaraokeBranch'te
-    if (r.status === "off") throw new UserError(me.role === "admin" ? "laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)" : "laffogato.net bağlantısı kurulmamış; yönetici Ayarlar'dan bakabilir");
+    if (r.status === "off") throw new UserError(me.role === "admin" ? "laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)" : dilli(onayMetin, (m) => m.laffogatoNetBaglantisiKurulmamis));
     // yönetici-kapsamı: sube metin ve yol düzeyi; karaokenin şubesi assertKaraokeBranch'te
-    if (r.status === "error") throw new UserError(me.role === "admin" ? r.error : "laffogato.net'e ulaşılamadı; sorun sürerse yöneticiye haber verin.");
+    if (r.status === "error") throw new UserError(me.role === "admin" ? r.error : dilli(onayMetin, (m) => m.laffogatoNetEUlasilamadi));
     refresh();
     return r;
   });
