@@ -8,8 +8,9 @@ import { setupContinueHref } from "@/lib/admin-security";
 import { homeFor } from "@/lib/roles";
 import { requireSignedIn } from "@/server/auth/dal";
 import { istekDili } from "@/server/dil";
+import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 
-import { AuthShell } from "../auth-shell";
+import { AuthShell, HesapMarkasi } from "../auth-shell";
 import { TwoFactorSetup } from "./setup";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -39,9 +40,11 @@ async function SetupContent({ searchParams }: { searchParams: PageProps<"/giris/
   const next = setupContinueHref((await searchParams).next, homeFor(me.role));
   // Buraya işi olmayan (personel; zorunluluk kapalıyken iki adımlısız herkes) kendi sayfasına
   if (!me.needsTwoFactor && !me.totpEnabled) redirect(next);
+  const marka = await hesapMarkasi(me.id);
   return (
     <DilKoku kok="oturum">
-      <TwoFactorSetup userId={me.id} email={me.email} enabled={me.totpEnabled} next={next} />
+      <HesapMarkasi marka={marka} />
+      <TwoFactorSetup userId={me.id} email={me.email} enabled={me.totpEnabled} next={next} marka={marka} />
     </DilKoku>
   );
 }

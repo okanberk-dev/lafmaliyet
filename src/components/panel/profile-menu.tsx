@@ -42,11 +42,14 @@ export function PanelProfileMenu({
   placement,
   align,
   className,
+  kafesiz = false,
 }: {
   user: PanelUser;
   placement: "top" | "bottom";
   align: "start" | "end";
   className?: string;
+  /** Mağazaya ya da yurt dışı şubesine bağlı hesap (src/lib/eposta-marka.ts): kafelerin sitesine bağlantı yok */
+  kafesiz?: boolean;
 }) {
   const m = useMetin(kabukMetin);
   const dil = useDil();
@@ -72,7 +75,7 @@ export function PanelProfileMenu({
       menuPlacement={placement}
       menuAlign={align}
       accountItems={accountItems}
-      workspaceItems={isletme ? cafeItems : []}
+      workspaceItems={isletme && !kafesiz ? cafeItems : []}
       appearance={<ThemeChoice inMenu className="dark:bg-panel" />}
       onSignOut={async () => {
         // Mağaza sayımının telefonda bekleyen okutmaları varsa önce sorulur (docs/MAGAZA-STOK.md › Kuyruk; yoksa soru yok)

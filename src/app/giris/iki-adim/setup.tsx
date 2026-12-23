@@ -8,6 +8,8 @@ import { useMetin } from "@/components/dil/dil-saglayici";
 import { forgetDeviceOnSignOut } from "@/components/panel/live/push-client";
 import { actionErrorText, useActionTransition } from "@/components/ui/action-error";
 import { authMetin } from "@/lib/auth-metin";
+import type { EpostaMarkasi } from "@/lib/eposta-marka";
+import { markaMetin } from "@/lib/marka-metin";
 import { forgetAssistantData } from "@/lib/assistant/history";
 import { isSetupEnded } from "@/lib/two-factor-setup";
 import { beginTotpSetup, cancelTotpSetup, confirmTotpSetup, logoutAction } from "@/server/actions/auth";
@@ -32,9 +34,11 @@ function safeStore(kind: "localStorage" | "sessionStorage"): Storage | null {
  * parola → QR'ı okut, kodu gir → kurtarma kodlarını sakla → panele geç. `enabled`: iki adımlı zaten açık (kurulum az
  * önce bitti ya da sayfa sonradan açıldı); kodlar ekrandaysa onlar, değilse yalnız "panele geç" gösterilir. Eylem
  * atarsa (bağlantı koptu, panel güncellendi) kart hata ekranına düşmez, neden kartın kendi hata satırında görünür.
+ * `marka`: hesabın markası (src/lib/eposta-marka.ts), kurtarma kodları dosyasında yazar.
  */
-export function TwoFactorSetup({ userId, email, enabled, next }: { userId: number; email: string; enabled: boolean; next: string }) {
+export function TwoFactorSetup({ userId, email, enabled, next, marka = "laffogato" }: { userId: number; email: string; enabled: boolean; next: string; marka?: EpostaMarkasi }) {
   const m = useMetin(girisMetin);
+  const kendiAdi = useMetin(markaMetin);
   const ADMIN_2FA_REQUIRED_TEXT = useMetin(authMetin).ikiAdim.zorunlu;
   const [step, setStep] = useState<Step>({ at: "start" });
   const [error, setError] = useState<string | null>(null);
@@ -113,10 +117,10 @@ export function TwoFactorSetup({ userId, email, enabled, next }: { userId: numbe
   );
 
   if (step.at === "codes") {
-    const text = m.kurulum.kodDosyasi(step.codes.join("\n"));
+    const text = marka === "asil" ? kendiAdi.kodDosyasi(step.codes.join("\n")) : m.kurulum.kodDosyasi(step.codes.join("\n"));
     const download = () => {
       const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-      const a = Object.assign(document.createElement("a"), { href: url, download: "laffogato-kurtarma-kodlari.txt" });
+      const a = Object.assign(document.createElement("a"), { href: url, download: marka === "asil" ? kendiAdi.kodDosyasiAdi : "laffogato-kurtarma-kodlari.txt" });
       a.click();
       URL.revokeObjectURL(url);
       setSaved(true);

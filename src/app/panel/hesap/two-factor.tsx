@@ -17,6 +17,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { authMetin } from "@/lib/auth-metin";
+import type { EpostaMarkasi } from "@/lib/eposta-marka";
+import { markaMetin } from "@/lib/marka-metin";
 import { isSetupEnded } from "@/lib/two-factor-setup";
 import { beginTotpSetup, cancelTotpSetup, confirmTotpSetup, disableTotp, regenerateRecoveryCodes } from "@/server/actions/auth";
 import { konsolIkiAdimBaslat, konsolIkiAdimKapat, konsolIkiAdimOnayla, konsolIkiAdimVazgec, konsolKurtarmaKodlari } from "@/server/actions/yonetim-hesap";
@@ -50,6 +52,7 @@ export function TwoFactorCard({
   required = false,
   konsol = false,
   oturumNotu,
+  marka = "laffogato",
 }: {
   enabled: boolean;
   recoveryLeft: number;
@@ -57,8 +60,11 @@ export function TwoFactorCard({
   required?: boolean;
   konsol?: boolean;
   oturumNotu?: string;
+  /** Hesabın markası (src/lib/eposta-marka.ts): kurtarma kodları dosyasında kafenin ya da panelin adı */
+  marka?: EpostaMarkasi;
 }) {
   const m = useMetin(hesapMetin);
+  const kendiAdi = useMetin(markaMetin);
   const a = useMetin(authMetin).ikiAdim;
   const sessionsNote = oturumNotuOf(useDil());
   const twoFactorCardNote = (zorunlu: boolean) => (zorunlu ? a.buHesaptaZorunlu : a.istegeBagli);
@@ -215,7 +221,7 @@ export function TwoFactorCard({
           }}
         />
       ) : null}
-      {codes ? <RecoveryCodesDialog codes={codes} onClose={() => setCodes(null)} /> : null}
+      {codes ? <RecoveryCodesDialog codes={codes} onClose={() => setCodes(null)} {...(marka === "asil" ? { text: kendiAdi.kodDosyasi(codes.join("\n")), filename: kendiAdi.kodDosyasiAdi } : {})} /> : null}
     </>
   );
 }

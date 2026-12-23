@@ -2,6 +2,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 
 import type { MonthListBlock, MonthReport } from "@/lib/checklist-month";
+import { MARKA_ADI, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { longDateTR } from "@/lib/reminders";
 
 import { LAF_BEAN_PATH, LAF_LETTERS_PATH, LAF_MARK_BOX } from "../vardiya/logo";
@@ -77,7 +78,7 @@ export function wrapText(text: string, font: PDFFont, size: number, width: numbe
   return kept;
 }
 
-export async function renderChecklistMonthPdf(report: MonthReport, generatedAt: Date): Promise<Uint8Array> {
+export async function renderChecklistMonthPdf(report: MonthReport, generatedAt: Date, marka: EpostaMarkasi = "laffogato"): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const bytes = loadFonts();
@@ -86,9 +87,11 @@ export async function renderChecklistMonthPdf(report: MonthReport, generatedAt: 
   const safe = safeWith(new Set(regular.getCharacterSet()));
   const title = `Kontrol listeleri · ${report.title} · ${report.branch}`;
   doc.setTitle(title);
-  doc.setAuthor("L'Affogato");
-  doc.setCreator("ladmin.laffogato.net");
-  doc.setProducer("ladmin.laffogato.net");
+  // Yalnız mağazalarla ya da yurt dışı şubeleriyle sınırlı yöneticinin dosyasında kafenin adı ve logosu yok (eposta-marka.ts)
+  const kafesiz = marka === "asil";
+  doc.setAuthor(MARKA_ADI[marka]);
+  doc.setCreator(kafesiz ? MARKA_ADI.asil : "ladmin.laffogato.net");
+  doc.setProducer(kafesiz ? MARKA_ADI.asil : "ladmin.laffogato.net");
   doc.setCreationDate(generatedAt);
   doc.setModificationDate(generatedAt);
   doc.setLanguage("tr-TR");
@@ -116,9 +119,11 @@ export async function renderChecklistMonthPdf(report: MonthReport, generatedAt: 
   const logoH = 34;
   const scale = logoH / LAF_MARK_BOX.height;
   const logoW = LAF_MARK_BOX.width * scale;
-  page.drawSvgPath(LAF_LETTERS_PATH, { x: MARGIN, y, scale, color: GREEN });
-  page.drawSvgPath(LAF_BEAN_PATH, { x: MARGIN, y, scale, color: GOLD });
-  const tx = MARGIN + logoW + 16;
+  if (!kafesiz) {
+    page.drawSvgPath(LAF_LETTERS_PATH, { x: MARGIN, y, scale, color: GREEN });
+    page.drawSvgPath(LAF_BEAN_PATH, { x: MARGIN, y, scale, color: GOLD });
+  }
+  const tx = kafesiz ? MARGIN : MARGIN + logoW + 16;
   text("KONTROL LİSTELERİ · AYLIK KAYIT", tx, y - 9, 7.5, bold, MUTE);
   text(report.title, tx, y - 31, 20, bold, INK);
   const branch = safe(report.branch);
@@ -238,7 +243,7 @@ export async function renderChecklistMonthPdf(report: MonthReport, generatedAt: 
   const pages = doc.getPages();
   pages.forEach((p, i) => {
     p.drawLine({ start: { x: MARGIN, y: MARGIN + 12 }, end: { x: RIGHT, y: MARGIN + 12 }, thickness: 0.5, color: HAIR });
-    p.drawText(safe(`L'Affogato · ${title} · Oluşturulma: ${stampTR(generatedAt)}`), { x: MARGIN, y: MARGIN, size: 7, font: regular, color: QUIET });
+    p.drawText(safe(`${MARKA_ADI[marka]} · ${title} · Oluşturulma: ${stampTR(generatedAt)}`), { x: MARGIN, y: MARGIN, size: 7, font: regular, color: QUIET });
     const n = `Sayfa ${i + 1} / ${pages.length}`;
     p.drawText(n, { x: RIGHT - regular.widthOfTextAtSize(n, 7), y: MARGIN, size: 7, font: regular, color: QUIET });
   });
