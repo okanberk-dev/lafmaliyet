@@ -10,6 +10,7 @@ import { useCalmMotion } from "@/components/ui/motion";
 import { EASE_OUT, SPRING_PRESS } from "@/components/akmanos/lib/motion-ease";
 import { SERIES } from "@/components/charts";
 import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { Button, buttonClass, IconButton } from "@/components/ui/button";
 import { Card, CardFooter, CardHeader, Well } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -30,6 +31,7 @@ import { bicim } from "@/lib/dil/bicim";
 import { cozHata } from "@/lib/dil/hata";
 import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { linkValue, parseLinkValue, type StaffLinkOptions } from "@/lib/staff-link";
 import { ANA_PARA_BICIMI } from "@/lib/para";
 import { fromMonthText, sgkOffLegal, sgkOffLegalText, sgkRateMonths, unionClosedMonths } from "@/lib/month-settings";
@@ -42,7 +44,7 @@ import { CountUp, HeadIcon, ShareBreakdown } from "../giderler/expenses-client";
 import { amountChangeText, choiceValue, entryAt, rangeText, spanText, startText, type EffectText, type MonthChoice } from "../giderler/history-text";
 import { Disclosure, EffectNote, HistoryList, MonthChoiceField, RangeBadge, ResumeDialog, StopDialog } from "../giderler/history-ui";
 import { personelMetin } from "./personel-metin";
-import { checkRates, RATE_KEYS, ratesChanged, toRateTexts, type RateKey, type Rates, type RateTexts } from "./rates";
+import { checkRates, oranlariCevir, RATE_KEYS, ratesChanged, toRateTexts, type RateKey, type Rates, type RateTexts } from "./rates";
 
 /** Liste satırı: maaş bu aya (ayrılmışsa son ayına, başlamadıysa ilk ayına) göre; geçmiş ve silme izni ile */
 export type StaffRow = {
@@ -105,13 +107,13 @@ const RATE_FIELDS = (soz: typeof personelMetin.tr): { key: RateKey; label: strin
 /** SGK oranları bölümünün çapası: ⌘K'daki "SGK oranı" kaydı buraya iner */
 const RATES_ANCHOR = "sgk-oranlari";
 
-const parseOrZero = (text: string, dil: Dil = "tr") => (text.trim() === "" ? 0 : sayiYa(bicim(dil).sayiOku(text)));
+const parseOrZero = (text: string, dil: Dil = "tr") => (text.trim() === "" ? 0 : sayiYa(bicim(dil).tutarOku(text)));
 const invalidAmount = (text: string, dil: Dil = "tr") => {
   const v = parseOrZero(text, dil);
   return v === null || v < 0;
 };
-/** Okunamayan tutarın iletisi: İngilizcede iki türlü okunan sayı ("1,5") sorulur */
-const amountError = (text: string, invalid: string, dil: Dil = "tr") => (belirsizMi(bicim(dil).sayiOku(text)) ? sayiMetin(dil).belirsiz : invalidAmount(text, dil) ? invalid : null);
+/** Okunamayan tutarın iletisi: İngilizcede iki türlü okunan sayı ("1,5", "28.500") sorulur */
+const amountError = (text: string, invalid: string, dil: Dil = "tr") => (belirsizMi(bicim(dil).tutarOku(text)) ? sayiMetin(dil).belirsiz : invalidAmount(text, dil) ? invalid : null);
 
 /** "30.000 ₺ net" ya da "30.000 ₺ net + 2.000 ₺ ek" */
 const salaryLabel = (net: number, extras: number, dil: Dil = "tr") => `${bicim(dil).tl(net)} net${extras ? personelMetin(dil).ek(bicim(dil).tl(extras)) : ""}`;
@@ -283,7 +285,11 @@ export function StaffEditor({
   // Kayıtlı oranlar değişince (kayıttan sonra ya da başka ay seçilince) el değmemiş alanlar yeni ayın oranını alır
   const ratesKey = RATE_KEYS.map((k) => savedRates[k]).join("|");
   const [syncedRates, setSyncedRates] = useState({ key: ratesKey, texts: toRateTexts(savedRates, dil) });
-  if (syncedRates.key !== ratesKey) {
+  const cevriliyor = useYazimDili(dil, (yazildigi) => {
+    setR((cur) => oranlariCevir(cur, yazildigi, dil));
+    setSyncedRates((x) => ({ ...x, texts: oranlariCevir(x.texts, yazildigi, dil) }));
+  });
+  if (!cevriliyor && syncedRates.key !== ratesKey) {
     const next = toRateTexts(savedRates, dil);
     setSyncedRates({ key: ratesKey, texts: next });
     setR((cur) => Object.fromEntries(RATE_KEYS.map((k) => [k, cur[k] === syncedRates.texts[k] ? next[k] : cur[k]])) as RateTexts);
@@ -1185,6 +1191,9 @@ function StaffDialog({
   const [meal, setMeal] = useState(row?.mealCard ?? false);
   const [kind, setKind] = useState<StaffKind>(row?.kind ?? "full_time");
   const [daily, setDaily] = useState(row ? num(row.dailyWage, 2) : "");
+  useYazimDili(dil, (yazildigi) => {
+    for (const yaz of [setNet, setExt, setDaily]) yaz((t) => taslakSayisi(t, yazildigi, dil));
+  });
   const [link, setLink] = useState<string>(row ? linkValue(row) : "");
   const [choice, setChoice] = useState<MonthChoice>(() =>
     row?.status === "ended" ? { mode: "month", month: row.valueMonth } : { mode: "current", month: row?.status === "upcoming" ? row.valueMonth : currentMonth },

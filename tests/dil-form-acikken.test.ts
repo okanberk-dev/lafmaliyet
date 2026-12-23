@@ -7,11 +7,14 @@ import { test } from "node:test";
 
 import { okcFieldsOf, okcValuesOf } from "../src/app/panel/kasa/okc-form";
 import { countDraftJson, ekKalemleriCevir, extraPrice, extraQty, formQty, parseCountDraft, sayimKutulariniCevir } from "../src/app/panel/sayim/logic";
+import { oranlariCevir, checkRates } from "../src/app/panel/personel/rates";
+import { alanCevir, fieldPayload, fieldText, fieldValue } from "../src/app/panel/satislar/sales-logic";
 import { cashDraftJson, kasaKutulariniCevir, parseCashDraft } from "../src/lib/cash-draft";
+import { olcumCevir, parseReading } from "../src/lib/checklists";
 import { readPackagePrice } from "../src/lib/count-item";
 import type { Dil } from "../src/lib/dil";
 import { okunanMiktar } from "../src/lib/dil/okunan-miktar";
-import { ortakBicim } from "../src/lib/dil/ortak-bicim";
+import { belirsizMi, ortakBicim } from "../src/lib/dil/ortak-bicim";
 import { taslakMiktari, taslakSayisi } from "../src/lib/dil/taslak-sayi";
 import { paraBicimi } from "../src/lib/format";
 import { parseThresholdInput, thresholdInputValue } from "../src/lib/stock-estimate";
@@ -112,11 +115,56 @@ test("belirsiz yazım çevrilmez: olduğu gibi kalır, kutu söyler", () => {
   assert.equal(taslakSayisi("abc", "tr", "en"), "abc");
 });
 
+test("maaş, avans, harcama, ödeme ve bakiye: \"1.250\" ve \"28.500\" İngilizcede sorulur, Türkçede 1250 ve 28500; açık formdaki yazım aynı tutar kalır", () => {
+  for (const [yazi, tutar] of [["1.250", 1250], ["28.500", 28_500]] as const) {
+    assert.ok(belirsizMi(ortakBicim("en").tutarOku(yazi)), yazi);
+    assert.equal(ortakBicim("tr").tutarOku(yazi), tutar);
+    assert.equal(ortakBicim("en").tutarOku(taslakSayisi(yazi, "tr", "en")), tutar, "dil form açıkken değişti");
+    // Ay bilgisi formunun tutarları da
+    assert.equal(fieldValue("posRevenue", yazi, "en"), null, yazi);
+    assert.equal(fieldValue("posRevenue", yazi, "tr"), tutar);
+  }
+});
+
+test("ay bilgisi formu: yazılan tutar dil değişince aynı sayı, dokunulmamış alan kayıtlı yazımıyla (elle yazılmış sayılmaz)", () => {
+  assert.equal(fieldValue("posRevenue", alanCevir("posRevenue", "1.250", [], "tr", "en"), "en"), 1250);
+  assert.equal(fieldValue("cardShare", alanCevir("cardShare", "83,2", [], "tr", "en"), "en"), 0.832);
+  assert.equal(alanCevir("openDays", "23", [23], "tr", "en"), "23");
+  const kasa = 245_300.5;
+  const text = alanCevir("posRevenue", fieldText("posRevenue", kasa, "tr"), [null, kasa], "tr", "en");
+  assert.equal(text, fieldText("posRevenue", kasa, "en"));
+  assert.equal(fieldPayload("posRevenue", { mode: "elle", text, kasa, manualBefore: false }, "en"), null);
+});
+
+test("SGK oranları ve ölçüm: yazılan değer dil değişince aynı okunur", () => {
+  const r = { isciSgk: "14", isciIssizlik: "%1", isverenSgk: "19,75", isverenIssizlik: "2" };
+  const en = oranlariCevir(r, "tr", "en");
+  assert.deepEqual(checkRates(en, "en").values, checkRates(r, "tr").values);
+  assert.equal(checkRates(en, "en").ok, true);
+  assert.deepEqual(oranlariCevir({ ...r, isverenSgk: "abc" }, "tr", "en").isverenSgk, "abc");
+  for (const [yazi, v] of [["3,5", 3.5], ["1.250", 1.25], ["−18", -18]] as const) assert.equal(parseReading(olcumCevir(yazi, "tr", "en"), false, "en"), v, yazi);
+  assert.equal(parseReading(olcumCevir("1,250", "en", "tr"), false, "tr"), 1250);
+  assert.equal(olcumCevir("", "tr", "en"), "");
+  // Kayıtlı sınır kutuya kişinin yazımıyla gelir: değiştirilmeden kaydedilince sorulmaz
+  assert.match(kaynak("src/app/panel/kontrol/duzenle/[id]/template-editor.tsx"), /boundText\(item\?\.min \?\? null, dil\)[\s\S]*boundText\(item\?\.max \?\? null, dil\)/);
+});
+
+/** Çevrilmiş ekranların tutar, miktar ve ölçüm kutuları */
+const FORMLAR = [
+  "kasa/cash-form.tsx", "kasa/cash-out-dialog.tsx", "sayim/stock-form.tsx", "sayim/add-item.tsx", "sayim/mal-girisi/entry-form.tsx", "sayim/tahmini/threshold-input.tsx",
+  "personel/staff-editor.tsx", "personel/avans/advance-board.tsx", "harcamalar/monthly-expenses.tsx", "hatirlaticilar/reminder-sheet.tsx", "hatirlaticilar/nakit/balance-dialog.tsx",
+  "onaylar/review-list.tsx", "zayi/waste-board.tsx", "satislar/sales-client.tsx", "kontrol/[id]/run-form.tsx", "kontrol/duzenle/[id]/template-editor.tsx",
+];
+
 test("sayı kutusu olan her form dil değişince çevirir ve tutarı tutar kuralıyla okur", () => {
-  for (const p of ["kasa/cash-form.tsx", "kasa/cash-out-dialog.tsx", "sayim/stock-form.tsx", "sayim/add-item.tsx", "sayim/mal-girisi/entry-form.tsx", "sayim/tahmini/threshold-input.tsx"]) {
+  for (const p of FORMLAR) {
     const s = kaynak(`src/app/panel/${p}`);
     assert.match(s, /useYazimDili\(dil, /, p);
     assert.doesNotMatch(s, /\bsayiOku\b/, p);
   }
   assert.doesNotMatch(kaynak("src/app/panel/kasa/okc-form.ts"), /\bsayiOku\b/);
+  // Listede olmayan yeni form da burada yakalanır; kalan kullanım tam gün sayısı (0–30, 0–120) ve kart oranı (yüzde)
+  const okuyan = (readdirSync(join(KOK, "src/app/panel"), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && /\bsayiOku\b/.test(kaynak(`src/app/panel/${f}`)));
+  assert.deepEqual(okuyan.sort(), ["hatirlaticilar/notifications-section.tsx", "satislar/sales-logic.ts"]);
+  assert.equal(kaynak("src/app/panel/satislar/sales-logic.ts").match(/\bsayiOku\b/g)?.length, 1);
 });

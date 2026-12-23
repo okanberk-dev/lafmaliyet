@@ -25,7 +25,6 @@ import { ICE_GERI_ALMA_GUN } from "../src/lib/perakende/ice-aktarma-dosya";
 import { urunMetinleri } from "../src/lib/perakende/urun-metin";
 import type { SubeDili } from "../src/lib/sube-tipi";
 
-
 const KOK = join(process.cwd(), "src");
 const TUM = ["barkod", "varyant", "stok", "malkabul", "sayim", "iade", "mobilpara", "haricikart", "musteri", "icdepo", "etiket"];
 const sube = (o: Partial<BranchRow> = {}): BranchRow =>
@@ -87,8 +86,8 @@ const KASA_ADLARI: Readonly<Record<SubeDili, readonly string[]>> = {
   tr: ["Kasa", "Açılış nakdi", "Günü aç", "Farkın nedeni", "Gün sonu (Z)", "Günü kapat", "Kasayı say", "Devredecek nakit", "Günü yeniden aç", "Harcama", "Teslim", "Kasaya giriş", "Kasayı devret", "Ödeme al", "Öbür renk ve ebatlar", "M-Pesa kodu", "İşlemler", "Beklet", "Bekleyen satışlar", "Geri çağır", "İade"],
   en: ["Till", "Opening cash", "Open the day", "Reason for the difference", "End of day (Z)", "Close day", "Count the till", "Carry-over cash", "Close the day", "Reopen the day", "Expense", "Cash drop", "Cash in", "Hand over till", "Take payment", "Other colours and sizes", "M-Pesa code", "Actions", "Hold sale", "Held sales", "Recall", "Return"],
 };
-/** Panelin mağazada da Türkçe olan ekranlarının düğmeleri: kaynakta aynen geçer */
-const TURKCE_EKRANLAR = ["app/panel/kullanicilar/users-client.tsx", "lib/onaylar-kasa-metin.ts"];
+/** Panelin, dil seçmeyen kişide mağazada da Türkçe olan ekranlarının düğmeleri: kaynakta aynen geçer */
+const TURKCE_EKRANLAR = ["app/panel/kontrol/kontrol-metin.ts", "app/panel/kullanicilar/users-client.tsx", "lib/onaylar-kasa-metin.ts", "app/panel/vardiya/vardiya-metin.ts"];
 
 test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya da panelin Türkçe ekranında", async () => {
   const dosyalar = [
@@ -96,7 +95,7 @@ test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya 
     "lib/perakende/magaza-gunu.ts",
     "lib/barkod/metin.ts",
   ];
-  const adlar: Record<SubeDili, Set<string>> = { tr: new Set([...KASA_ADLARI.tr, "PDF"]), en: new Set([...KASA_ADLARI.en, "PDF"]) };
+  const adlar: Record<SubeDili, Set<string>> = { tr: new Set(KASA_ADLARI.tr), en: new Set(KASA_ADLARI.en) };
   const gez = (v: unknown, dil: SubeDili) => {
     if (typeof v === "string") adlar[dil].add(v);
     else if (v && typeof v === "object") for (const x of Object.values(v)) gez(x, dil);
@@ -107,8 +106,6 @@ test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya 
         if (typeof m === "function" && /Metinleri$/.test(k) && k !== "eslesmeMetinleri") gez((m as (dil: string) => unknown)(dil), dil);
         else if (m && typeof m === "object" && "tr" in m && "en" in m) gez((m as Record<SubeDili, unknown>)[dil], dil);
       }
-  // Panelin çevrilmiş ortak ekranları: düğmenin adı kataloğun aynı dildeki yarısında
-  for (const dil of DILLER) for (const k of [kontrolMetin, vardiyaMetin]) gez(k[dil], dil);
   // Mal kabulün dosya ekranı sayımınkinin farkları: ikinci değişkenle gelir
   for (const dil of DILLER) gez(sayimDosyaMetinleri(dil, "mal_kabul"), dil);
   // Düğme olmayan metinler: arama sürerken görünen yazı düğme adı diye yazılmaz
@@ -177,7 +174,7 @@ test("vardiya: personele kendi haftası, yetkiliye planı yazmak; tabloda olmaya
   for (const dil of DILLER) {
     const c = MAGAZA_YARDIM_METINLERI[dil].soru["vardiya-yaz"].c;
     // Boş haftada tabloda kimse yok, hazır vardiyası olan şubede kutular seçerek açılır: iki adım da saatten önce
-    for (const ad of [vardiyaMetin[dil].buHaftaYazilmayanlar, vardiyaMetin[dil].elleYaz]) assert.ok(c.includes(`**${ad}**`) && c.indexOf(`**${ad}**`) < c.indexOf("10-18"), `${dil}: ${ad}`);
+    for (const ad of ["Bu hafta yazılmayanlar", "Elle yaz"]) assert.ok(c.includes(`**${ad}**`) && c.indexOf(`**${ad}**`) < c.indexOf("10-18"), `${dil}: ${ad}`);
   }
   assert.match(MAGAZA_YARDIM_METINLERI.tr.soru.vardiya.c, /haftanız yazılınca/);
   assert.match(MAGAZA_YARDIM_METINLERI.en.soru.vardiya.c, /once your shifts for the week are written/);
@@ -260,6 +257,42 @@ test("kişinin dili: seçen mağazanın Yardım'ını kendi dilinde okur, menüd
   assert.ok(tr.gruplar.flatMap((g) => g.items).some((f) => f.id === "kdv-kenya"), "sorular mağazanın ülkesine göre");
   // Seçmeyen: şubenin dili, menü Türkçe
   assert.deepEqual(kimlikler("manager", KE), magazaYardimi({ rol: "manager", sube: KE, kisi: null, dil: "en", menuDili: "tr" }).gruplar.flatMap((g) => g.items.map((f) => f.id)));
+});
+
+test("İngilizce Yardım düğmeyi okuyanın ekranındaki adıyla söyler: dil seçmeyene Türkçesi ve karşılığı, English seçene İngilizcesi", () => {
+  const cevap = (menuDili: SubeDili | undefined, id: string) =>
+    (["manager", "staff"] as const)
+      .flatMap((rol) => magazaYardimi({ rol, sube: KE, kisi: null, dil: "en", menuDili }).gruplar.flatMap((g) => g.items))
+      .filter((f) => f.id === id)
+      .map((f) => `${f.q} ${duz(f.a)}`)[0];
+  const [k, v] = [kontrolMetin, vardiyaMetin];
+  // Ekranın adı → sorunun düğmeleri; `en` yarısı English seçenin, `tr` yarısı dil seçmeyenin ekranında yazar
+  const adlar: Record<string, (d: SubeDili) => string[]> = {
+    "liste-gecmis": (d) => [k[d].gecmis],
+    vardiya: (d) => [v[d].benimHaftam],
+    "vardiya-yaz": (d) => [v[d].buHaftaYazilmayanlar, v[d].elleYaz, v[d].kisiEkle],
+  };
+  for (const [id, ad] of Object.entries(adlar)) {
+    for (const x of ad("tr")) {
+      assert.ok(cevap("tr", id).includes(x) && cevap(undefined, id).includes(x), `${id}: ${x}`);
+      assert.ok(!cevap("en", id).includes(x), `${id}: ${x}`);
+    }
+    for (const x of ad("en")) assert.ok(cevap("en", id).includes(x), `${id}: ${x}`);
+  }
+  assert.match(cevap("tr", "vardiya-yaz"), /^Writing the rota .*S, A and İ buttons.*\(copy last week\)/);
+  assert.match(cevap("en", "vardiya-yaz"), /^Writing the shift plan .*M, E and O buttons/);
+  // Düzenleme sorusu yalnız yöneticinin
+  const duzenle = (d: SubeDili) => duz(magazaYardimi({ rol: "admin", sube: KE, kisi: null, dil: "en", menuDili: d }).gruplar.flatMap((g) => g.items).find((f) => f.id === "liste-duzenle")!.a);
+  assert.match(duzenle("tr"), /Listeler \(lists\) › Yeni liste \(new list\)/);
+  assert.match(duzenle("en"), /› Checklists › New checklist/);
+  // İngilizce metindeki her koyu ad ekranın İngilizce kataloğunda
+  const ekranda = new Set([...Object.values(k.en), ...Object.values(v.en)].filter((x): x is string => typeof x === "string"));
+  const en = magazaYardimMetinleri("en", "en").soru;
+  for (const id of ["liste-gecmis", "liste-duzenle", "vardiya", "vardiya-yaz"] as const)
+    for (const [, ad] of en[id].c.matchAll(/\*\*([^*]+)\*\*/g)) if (ad !== "PDF") assert.ok(ekranda.has(ad), `${id}: ${ad}`);
+  // Öteki sorular iki okuyanda aynı
+  const oz = magazaYardimMetinleri("en").soru;
+  assert.deepEqual(Object.keys(oz).filter((id) => oz[id as keyof typeof oz] !== en[id as keyof typeof en]).sort(), ["liste-duzenle", "liste-gecmis", "vardiya", "vardiya-yaz"]);
 });
 
 test("kafeye özgü iş ve ekran adı mağazanın Yardım'ında yok", () => {

@@ -29,6 +29,17 @@ export function toRateTexts(r: Rates, dil: Dil = "tr"): RateTexts {
   };
 }
 
+/** Yazılan oranlar dil değişince aynı sayı kalır ("19,75" → "19.75"); okunamayan yazım olduğu gibi (docs/DIL.md › Sayılar) */
+export function oranlariCevir(t: RateTexts, yazildigi: Dil, dil: Dil): RateTexts {
+  if (yazildigi === dil) return t;
+  return Object.fromEntries(
+    RATE_KEYS.map((k) => {
+      const v = t[k].trim() ? sayiYa(bicim(yazildigi).yuzdeOku(t[k].trim())) : null;
+      return [k, v === null ? t[k] : bicim(dil).yuzdeGirdisi(v, 6)];
+    }),
+  ) as RateTexts;
+}
+
 export interface RateCheck {
   /** Okunan oranlar (kesir); okunamayan alan null */
   values: Record<RateKey, number | null>;

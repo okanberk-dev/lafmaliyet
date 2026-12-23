@@ -180,7 +180,7 @@ export const vardiyaMetin = katalog("vardiya", {
     pdfKaydedilenPlaniGosterir: "The PDF shows the saved plan; what you wrote isn’t saved yet.",
     benimHaftam: "My week",
     bugun2: "today",
-    kisiToplam: (n, totalMinutes) => `${n} people · ${totalMinutes} in total`,
+    kisiToplam: (n, totalMinutes) => `${cogul(n, "person", "people")} · ${totalMinutes} in total`,
     buHaftaIcinVardiya: "No shifts written for this week",
     yoneticiPlaniKaydedinceBurada: "It appears here once an admin saves the plan.",
     bugun3: " · today",

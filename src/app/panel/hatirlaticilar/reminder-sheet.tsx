@@ -6,6 +6,7 @@ import { createContext, useContext, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import type { Dil } from "@/lib/dil";
 import { belirsizMi, bicim, sayiYa } from "@/lib/dil/bicim";
 import { cozHata } from "@/lib/dil/hata";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import {
   addDays,
   fixedReminderText,
@@ -329,13 +331,14 @@ function FormSheet({
   const dil = useDil();
   const soz = useMetin(odemelerMetin);
   const ortak = useMetin(odemelerOrtakMetin);
-  const { money, sayiOku, tarih } = useBicim();
+  const { money, tutarOku, tarih } = useBicim();
   const formId = useId();
   const [pending, start] = useActionTransition();
   const [title, setTitle] = useState(initial.title);
   const [kind, setKind] = useState<ReminderKind>(initial.kind);
   const [kindTouched, setKindTouched] = useState(Boolean(reminder || !initial.ozel));
   const [amount, setAmount] = useState(initial.amount);
+  useYazimDili(dil, (yazildigi) => setAmount((t) => taslakSayisi(t, yazildigi, dil)));
   const [dueDate, setDueDate] = useState(initial.dueDate);
   const [repeat, setRepeat] = useState<ReminderRepeat>(initial.repeat);
   const [before, setBefore] = useState(initial.before);
@@ -350,10 +353,10 @@ function FormSheet({
   const roluGuess = muhtasarRoluGuess({ kind, title });
   const roluShown = muhtasarRoluShown({ kind, rolu, guess: roluGuess, saved: reminder?.muhtasarRolu ?? null }, dil);
 
-  const okunan = amount.trim() ? sayiOku(amount) : null;
+  const okunan = amount.trim() ? tutarOku(amount) : null;
   const amt = sayiYa(okunan);
   const amountError = belirsizMi(okunan) ? sayiMetin(dil).belirsiz : amount.trim() && (amt === null || amt < 0) ? soz.sayiGirinOr12 : null;
-  const beforeN = sayiYa(sayiOku(before));
+  const beforeN = sayiYa(tutarOku(before));
   const beforeError = beforeN === null || !Number.isInteger(beforeN) || beforeN < 0 || beforeN > 60 ? soz.n0Ile60Arasinda : null;
   const invalid = !title.trim() || !dueDate || Boolean(amountError || beforeError);
   const monthly = repeat === "monthly" || repeat === "quarterly";

@@ -76,7 +76,6 @@ const DEGISKENLE: Record<string, string> = {
   "src/server/actions/karaoke-doluluk.ts karaokeErrorDilli(r.error) ?? dilli(karaokeOrtakMetin, (m) => m.gecmisAlinamadi)": "karaokeErrorDilli: karaokeOrtakMetin",
   "src/server/actions/karaoke.ts linkError(me.role)": "karaokeOrtakMetin, iki dilli döner",
   "src/server/actions/karaoke.ts refusal": "deskRemoveRefusal: DESK_TEXT",
-  'src/server/actions/karaoke.ts deskMessageFor(me.role, out.reply, "cancel")': "sitenin yanıtı: karaokeOrtakMetin",
   'src/server/actions/karaoke.ts me.role === "admin" ? (karaokeErrorDilli(r.error) ?? r.error) : dilli(onayMetin, (m) => m.laffogatoNetEUlasilamadi)': "karaokeErrorDilli; tanınmayan yanıt sitenin kendi sözüdür",
   "src/server/karaoke/timer.ts refusal": "reopenRefusal, deleteRequestRefusal: KARAOKE_REQUEST_TEXT",
   "src/server/actions/reminders.ts kapali": "yabanciKapsamKapali: sabah özetinin kaydı her para biriminde açık, ret üretmez",

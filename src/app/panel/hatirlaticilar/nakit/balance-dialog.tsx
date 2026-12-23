@@ -4,12 +4,14 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { tryAction } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, NumberInput } from "@/components/ui/form";
 import { belirsizMi, sayiYa } from "@/lib/dil/bicim";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { dayMonthTR } from "@/lib/reminders";
 import { saveCashBalance } from "@/server/actions/cash-plan";
 
@@ -22,12 +24,13 @@ import { nakitMetin } from "./nakit-metin";
 export function BalanceDialog({ balance, carry, onClose }: { balance: number | null; carry: { date: string; amount: number; tills?: number } | null; onClose: () => void }) {
   const dil = useDil();
   const m = useMetin(nakitMetin);
-  const { money, num, sayiOku } = useBicim();
+  const { money, num, tutarOku } = useBicim();
   const formId = useId();
   const [text, setText] = useState(balance === null ? "" : num(balance, 2));
+  useYazimDili(dil, (yazildigi) => setText((t) => taslakSayisi(t, yazildigi, dil)));
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
-  const okunan = text.trim() ? sayiOku(text) : null;
+  const okunan = text.trim() ? tutarOku(text) : null;
   const value = sayiYa(okunan);
   const error = belirsizMi(okunan) ? sayiMetin(dil).belirsiz : tried && !text.trim() ? m.tutarGirin : text.trim() && value === null ? m.tutariSayiOlarakYazin : null;
 

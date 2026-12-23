@@ -1,6 +1,7 @@
 import type { BreakdownGroup, BreakdownRow } from "@/lib/breakdown";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { kayitliAciklama } from "@/lib/harcama-kayit-metin";
 
 import { harcamaMetin } from "./harcama-metin";
 import type { CategoryRow, EntryRow, InvoiceItem } from "./monthly-expenses";
@@ -55,7 +56,7 @@ export function expenseBreakdowns(month: string, categories: CategoryRow[], entr
   const countedInvoicesOf = (c: CategoryRow) => (branchView ? [] : invoicesOf(c));
   const entryRow = (e: EntryRow): BreakdownRow => ({
     key: `e${e.id}`,
-    label: e.description || m.harcama,
+    label: e.description ? kayitliAciklama(e.description, dil) : m.harcama,
     sub: `${tarih(e.date)}${e.note ? ` · ${e.note}` : ""}${e.photoId ? m.fisli : ""}`,
     amount: e.amount,
   });

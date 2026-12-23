@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { useMetin, useDil } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +20,9 @@ import { Segmented } from "@/components/ui/segmented";
 import { branchRequired } from "@/lib/branches";
 import { birimAdi } from "@/lib/dil/birim";
 import { ortakBicim, belirsizMi } from "@/lib/dil/ortak-bicim";
+import { okunanMiktar } from "@/lib/dil/okunan-miktar";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakMiktari } from "@/lib/dil/taslak-sayi";
 import { clockTR } from "@/lib/ozel-gun";
 import { longDateTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
@@ -114,12 +117,15 @@ export function WasteBoard({
   // değerini göndermez (Türk lirası fiyatlı katalog)
   const T = useMetin(zayiIstekMetin);
   const zayiNotu = ikramMetin(dil).zayiNote;
-  const { sayiOku, paraBicimi } = ortakBicim(dil);
+  const { miktarOku, paraBicimi } = ortakBicim(dil);
   const { tl } = paraBicimi(useParaBicimi().birim);
   const [kind, setKind] = useState<WasteKind>("zayi");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<WasteChoice | null>(null);
   const [qty, setQty] = useState("1");
+  // Hammadde birimiyle okunur: KG ve LT'de noktalı yazım ondalık, tanede sorulur (docs/DIL.md › Sayılar)
+  const birim = picked?.unit ?? "";
+  useYazimDili(dil, (yazildigi) => setQty((t) => taslakMiktari(t, yazildigi, dil, birim)));
   const [reason, setReason] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
@@ -163,7 +169,7 @@ export function WasteBoard({
     // Miktar alanındaki Enter düğmenin kilidini atlar (denetim UI-01): kayıt sürerken ikinci gönderim yok
     if (sending.current || pending) return;
     if (!picked) return void toast.error(m.onceSecin(itemLabel.toLocaleLowerCase(dil)));
-    const n = sayiOku(qty);
+    const n = miktarOku(qty, birim);
     if (belirsizMi(n)) return void (toast.error(sayiMetin(dil).belirsiz), document.getElementById("zi-miktar")?.focus());
     if (n === null || n <= 0) return void (toast.error(m.miktariYazinOr1), document.getElementById("zi-miktar")?.focus());
     if (late && message.trim().length < 3) return void (toast.error(T.messageShort), document.getElementById("zi-aciklama")?.focus());
@@ -347,7 +353,7 @@ export function WasteBoard({
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-            <Field label={m.miktar(picked ? ` (${birimAdi(picked.unit, dil)})` : "")} htmlFor="zi-miktar">
+            <Field label={m.miktar(picked ? ` (${birimAdi(picked.unit, dil)})` : "")} htmlFor="zi-miktar" hint={okunanMiktar(qty, birim, dil) ?? undefined}>
               <NumberInput
                 id="zi-miktar"
                 inputMode={picked?.type === "product" ? "numeric" : "decimal"}

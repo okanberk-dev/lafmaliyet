@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -16,9 +17,8 @@ import { Field, Input } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import { groupBySection, ITEM_TYPES, itemTypeLabel, listTitle, parseReading, PHOTO_PRIVACY_HINT, rangeText, readingError, type ChecklistItemType } from "@/lib/checklists";
+import { groupBySection, ITEM_TYPES, itemTypeLabel, listTitle, maddeIpucu, olcumCevir, parseReading, PHOTO_PRIVACY_HINT, rangeText, readingError, type ChecklistItemType } from "@/lib/checklists";
 import type { Dil } from "@/lib/dil";
-import { cozHata } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { cn } from "@/lib/utils";
 import {
@@ -250,7 +250,7 @@ export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: {
 }
 
 /** Sınır alanının metni: "-18", "4" (boş: sınırsız) */
-const boundText = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
+const boundText = (v: number | null, dil: Dil) => (v === null ? "" : olcumCevir(String(v).replace(".", ","), "tr", dil));
 
 /** Madde penceresinin hatası: alanınınsa alanın altında (alan odaklanır), değilse formun başında */
 type ItemError = { text: string; field: "label" | "min" | "max" | "range" | null };
@@ -277,8 +277,11 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
   const [section, setSection] = useState(item?.section ?? "");
   const [hint, setHint] = useState(item?.hint ?? "");
   const [unit, setUnit] = useState(item?.unit ?? "°C");
-  const [min, setMin] = useState(boundText(item?.min ?? null));
-  const [max, setMax] = useState(boundText(item?.max ?? null));
+  const [min, setMin] = useState(boundText(item?.min ?? null, dil));
+  const [max, setMax] = useState(boundText(item?.max ?? null, dil));
+  useYazimDili(dil, (yazildigi) => {
+    for (const yaz of [setMin, setMax]) yaz((t) => olcumCevir(t, yazildigi, dil));
+  });
   const [required, setRequired] = useState(item?.required ?? true);
   const [error, setError] = useState<ItemError | null>(null);
   const [saving, setSaving] = useState(false);
@@ -292,11 +295,10 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
     else alertRef.current?.scrollIntoView({ block: "nearest" });
   }, [error]);
 
-  const privacyHint = cozHata(PHOTO_PRIVACY_HINT, dil);
   const pickType = (next: ChecklistItemType) => {
-    // Fotoğraflı maddenin ipucu: fotoğrafta insan olmasın
-    if (next === "photo" && !hint.trim()) setHint(privacyHint);
-    if (next !== "photo" && hint === privacyHint) setHint("");
+    // Fotoğraflı maddenin ipucu: fotoğrafta insan olmasın. Panelin cümlesi Türkçe saklanır, kutuda kişinin dilinde
+    if (next === "photo" && !hint.trim()) setHint(PHOTO_PRIVACY_HINT);
+    if (next !== "photo" && hint === PHOTO_PRIVACY_HINT) setHint("");
     setType(next);
     setError(null);
   };
@@ -390,7 +392,7 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
           </datalist>
         </Field>
         <Field label={m.aciklama} hint={m.personeleKucukBirIpucu} htmlFor="madde-ipucu">
-          <Input id="madde-ipucu" value={hint} maxLength={200} onChange={(e) => setHint(e.target.value)} />
+          <Input id="madde-ipucu" value={maddeIpucu(hint, dil)} maxLength={200} onChange={(e) => setHint(maddeIpucu(e.target.value, "tr"))} />
         </Field>
         {type === "number" ? (
           <div className="space-y-1.5">

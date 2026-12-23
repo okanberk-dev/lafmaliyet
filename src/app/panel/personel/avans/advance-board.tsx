@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { belgeMetin } from "@/app/panel/personel/belge-metin";
 import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { tryAction } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import { dilYereli } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import {
   ADVANCE_KIND_LABEL,
   advanceProblem,
@@ -225,10 +227,11 @@ function AdvanceDialog({
 }) {
   const dil = useDil();
   const soz = useMetin(belgeMetin);
-  const { sayiOku, tl } = useBicim();
+  const { tutarOku, tl } = useBicim();
   const [staffId, setStaffId] = useState(adding.staffId ? String(adding.staffId) : "");
   const [kind, setKind] = useState<AdvanceKind>(adding.kind);
   const [amount, setAmount] = useState("");
+  useYazimDili(dil, (yazildigi) => setAmount((t) => taslakSayisi(t, yazildigi, dil)));
   const [date, setDate] = useState(today);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -237,7 +240,7 @@ function AdvanceDialog({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const yazilan = sayiOku(amount);
+    const yazilan = tutarOku(amount);
     if (belirsizMi(yazilan)) return setError(sayiMetin(dil).belirsiz);
     const value = sayiYa(yazilan);
     const problem = !staffId ? soz.kisiSecin : advanceProblem({ kind, amount: value ?? NaN, date }, { balance, today });

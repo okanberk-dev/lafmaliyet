@@ -339,7 +339,7 @@ export const personelMetin = katalog("personel", {
     buAyKullanilmazBordro: "Not used this month: from the payroll rule",
     yuzdeOlarakYazin14: (ek) => `Enter as a percentage: 14 or 14%. Rates apply from the chosen month; earlier months keep their own rate${ek}.`,
     kapaliAylar: (closedAll) => ` (closed months: ${closedAll})`,
-    bunlardanAyarlarDonemKapanisi: " Those in Settings › Closed periods can’t be chosen, and with “from this month” neither can months up to the last closed period; if you choose one of the other closed months, that month (and with “from this month” the later months too) is recalculated with the new rate.",
+    bunlardanAyarlarDonemKapanisi: " Those in Settings › Period closing can’t be chosen, and with “from this month” neither can months up to the last closed period; if you choose one of the other closed months, that month (and with “from this month” the later months too) is recalculated with the new rate.",
     alanlarAyininKayitliOranini: (month, x) => `The fields show the saved rate for ${month}.${x}`,
     isverenSgkBuAy: (ek) => `Employer social security this month comes from the payroll rule${ek}: Income & expenses and Payroll work out months on calculation rule version 3 with that year’s payroll rule, not with these rates, and months on versions 1 and 2 with their own rate.`,
     isverenSgkBuAyGelir: (isverenSgk, ek) => `Employer social security this month is ${isverenSgk}; Income & expenses and Payroll work out each month with its own rate${ek}.`,

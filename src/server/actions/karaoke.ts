@@ -24,7 +24,7 @@ import { extensionWindow, overlapConflict, siteOverlaps, type OverlapAction, typ
 import { reminderPlanned } from "@/lib/karaoke/reminder";
 import { DESK_BLOCK_CHANNEL, durationLabel, trClock } from "@/lib/karaoke/session";
 import { KARAOKE_ELSEWHERE } from "@/lib/branches";
-import { cozHata, dilli, zMetin } from "@/lib/dil/hata";
+import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
 import { karaokeOrtakMetin } from "@/lib/karaoke/karaoke-ortak-metin";
 import { karaokeErrorDilli } from "@/lib/karaoke/sync-text";
 import { adminActor } from "@/lib/roles";
@@ -375,7 +375,7 @@ export async function addDeskKaraoke(input: DeskInput): Promise<ActionResult<Des
         await planDeskReminder(data, null, me.name, startedAt);
         refresh();
       }
-      return { problem: await sorun({ field: out.reply.field, message: deskMessageFor(me.role, out.reply, "create") }, out.reply.uncertain) };
+      return { problem: await sorun({ field: out.reply.field, message: deskMessageFor(me.role, out.reply, "create", await istekDili()) }, out.reply.uncertain) };
     }
     const when = deskWhen(data.date, data.startHour, data.hours, "tr"); // dil-sabit: işlem geçmişi Türkçe
     const email = data.kind === "booking" && Boolean(data.email);
@@ -408,7 +408,7 @@ export async function removeDeskKaraoke(id: number): Promise<ActionResult<{ kind
     const already = out.status === "refused" && out.reply.code === "already_cancelled";
     if (out.status === "refused" && !already) {
       if (out.reply.uncertain) refresh();
-      throw new UserError(deskMessageFor(me.role, out.reply, "cancel"));
+      throw new UserError(ikiDilde((dil) => deskMessageFor(me.role, out.reply, "cancel", dil)));
     }
     // Bekleyen hatırlatma ve misafirin adresi hemen silinir (kaldırılan rezervasyona hatırlatma gitmez)
     await cancelKaraokeReminder(row.externalId).catch((e: unknown) => console.error("[karaoke] hatırlatma silinemedi", e instanceof Error ? e.name : e));

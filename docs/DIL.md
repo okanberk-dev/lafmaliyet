@@ -121,19 +121,20 @@ Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda is
 okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Katalog işlevine biçimlenmiş sayı
 (`num(n)`) giderse İngilizcenin tekili `String(n) === "1"` ile seçilir. Tarih iki dilde gün.ay.yıl; para biriminin işareti
 değişmez. Sayı yazılan ekran çevrilirken kutusu gösterimle **aynı anda** okuma kuralına (`sayiOku`, `yuzdeOku`, `adetOku`)
-geçer: Zayi'nin miktarı, Onaylar'da yeni ürünün satış fiyatı, Satışlar'daki ay bilgisi formu, Kasa raporu'nun tutarları, sayım,
+geçer; para tutarı hep `tutarOku` ile okunur: Zayi'nin miktarı, Onaylar'da yeni ürünün satış fiyatı, Satışlar'daki ay bilgisi formu, Kasa raporu'nun tutarları, sayım,
 mal girişi, kritik eşik, harcama, avans, maaş, ödeme, nakit planı ve kontrol
 listesinin sayı maddesi geçti; mağaza ekranlarının kutuları kendi kuralını okur (`fiyatOku`, adet). Çevrilmemiş ekranın
 kutusu Türkçe yazımı okur. `sayiOku` iki türlü okunan yazıda sayı değil `{ hata: "belirsiz" }` döndürür: hesaba girecek yerde
 `sayiYa(…)` ile sarılır. Çevrilmemiş form İngilizce bir bölümün içinde çizilecekse `<DilSaglayici dil="tr" istek={istek}>`
 ile sarılır, tutarları da Türkçe yazılır. Cihazda duran taslak yazıldığı dili taşır; başka dildeki formda o dilde okunur, formun dilinde yazılır
 (`src/lib/dil/taslak-sayi.ts`). Dil form açıkken değişirse kutudaki yazım yazıldığı dilde okunur, yeni dilde yazılır
-(`useYazimDili`, `src/components/dil/yazim-dili.ts`): sayı ve taslak değişmez.
+(`useYazimDili`, `src/components/dil/yazim-dili.ts`): sayı ve taslak değişmez. Tutar, miktar ya da ölçüm kutusu olan her form bunu
+çağırır; `tests/dil-form-acikken.test.ts` listede olmayan yeni kullanımı yakalar.
 
 Nokta ve ardından üç rakam ("1.250") Türkçede bin iki yüz ellidir, İngilizcede bir tam çeyrek. İngilizce kutuda tutar ve adet için iki
 türlü okunur sayılır ve sorulur (`tutarOku`, `miktarOku`; "1,250" ya da "1250" sorulmaz). KG ve LT üç ondalık taşır: kabul edilir, kutunun
-altında okunan miktar yazar ("= 1.25 KG"; `okunanMiktar`, `src/lib/dil/okunan-miktar.ts`): sayım satırı, listede olmayanlar, mal girişi ve
-kritik eşik. Miktar okuyan yeni kutu da bunu yazar; testi arar.
+altında okunan miktar yazar ("= 1.25 KG"; `okunanMiktar`, `src/lib/dil/okunan-miktar.ts`): sayım satırı, listede olmayanlar, mal girişi,
+kritik eşik ve zayi. Miktar okuyan yeni kutu da bunu yazar; testi arar.
 
 Kayıttaki birim adı değişmez: miktarın birimi `miktarBirimi(num(n), birim, dil)` ile yazılır ("1 SLICE", "2 SLICES"), miktarsız yerde
 `birimAdi(birim, dil)` çoğuldur; kayıttaki hazır neden (`adjustReasonText`) okuyanın dilinde gösterilir. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
@@ -151,6 +152,10 @@ okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada ya
   okunur (`geriOku`, `src/lib/dil/geri-oku.ts`); kalıp elle yazılmaz.
 - E-postanın neden gitmediği: `epostaNedeni` (`src/lib/staff-errors.ts`), metinleri `src/lib/eposta-gonderim-metin.ts`.
 - Notsuz kapalı günün hazır adı: `kapaliGunAdi` (`src/lib/closed-days.ts`).
+- Panelin harcamaya yazdığı açıklama: `kayitliAciklama` (`src/lib/harcama-kayit-metin.ts`); düzeltme penceresinde de kişinin dilinde,
+  kayda yine Türkçe döner (`saklananAciklama`). Kontrol listesinin fotoğraf cümlesi de öyle: `maddeIpucu` (`src/lib/checklists.ts`).
+- laffogato.net'in Türkçe reddi (Karaoke › Elle ekle): İngilizce okuyana ret kodundan ve alanından panelin sözüyle söylenir
+  (`deskMessageFor`, `src/lib/karaoke/desk.ts`).
 - AsilPOS'un otomatik raporunun notu: `staffAutoNote(not, rapor, dil)` (`src/lib/asilpos/otomatik-not.ts`).
 
 ## Panelin adı

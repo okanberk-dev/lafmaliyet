@@ -618,7 +618,7 @@ export const odemelerMetin = katalog("ödemeler", {
     resendBagliDegil: "Resend isn’t connected",
     hatirlatmaEPostalari: "Reminder emails",
     zamaniGelenOdemelerHer: (from) => `Payments that are due go out in one email every morning · ${from}`,
-    kapatincaPersonelinKontrolListesi: "Turning this off also stops the staff’s checklist and karaoke emails and the system alert email. Cash report emails are separate: Till › Report recipients.",
+    kapatincaPersonelinKontrolListesi: "Turning this off also stops the staff’s checklist and karaoke emails and the system alert email. Cash report emails are separate: Cash report › Report recipients.",
     buradaYalnizSubelerinizinAdresleri: "Only your branches’ addresses are shown here",
     acmaKapamaGonderimAyarlari: "Turning emails on or off, the sending settings, the test and sending now are for all branches; an admin who sees every branch does them.",
     ePostaGonderimiKurulmadi: "Email sending isn’t set up",

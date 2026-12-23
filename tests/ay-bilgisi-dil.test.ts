@@ -7,9 +7,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { ayBilgisiMetin, listeGunleriEN } from "../src/app/panel/satislar/ay-bilgisi-metin";
+import { ayBilgisiMetin, ayDurumuEN, listeGunleriEN } from "../src/app/panel/satislar/ay-bilgisi-metin";
 import { effectiveValue, fieldPayload, fieldText, fieldValue, kasaHint, monthSavedToast, openDaysHint, openDaysProblem } from "../src/app/panel/satislar/sales-logic";
-import { missingSentence, partialSentence } from "../src/lib/cash-month";
 import { lockRefusal } from "../src/lib/closed-period";
 import { cozHata } from "../src/lib/dil/hata";
 import { ORTAK_EN } from "../src/lib/dil/ortak-bicim";
@@ -48,10 +47,10 @@ test("açık gün, kasa açıklaması, bildirim ve durum satırı İngilizce", (
   assert.deepEqual(monthSavedToast({ removed: true, kasa: false }, "November 2026", "en"), { title: "Month details cleared", description: "No details are saved for November 2026." });
   const eksik = { missing: ["2026-11-05", "2026-11-12"], pending: ["2026-11-12"], closed: ["2026-11-03"], asilpos: ["2026-11-05"], partialFrom: null };
   assert.equal(
-    missingSentence(eksik, "en"),
-    "No report for 2 days: 5, 12 (waiting for approval) November. Sales for 1 day come from AsilPOS’s end of day; if you were open on the others, sales and open days will be too low. 1 day marked closed: 3 November.",
+    ayDurumuEN(eksik),
+    "No report for 2 days: 5 November, 12 November (waiting for approval). Revenue for 1 day was counted from the till’s end of day. If the store was open on the others, revenue and open days are too low. 1 day marked closed: 3 November.",
   );
-  assert.match(partialSentence({ partialFrom: "2026-11-20" }, "en"), /^Cash reports started on 20\sNovember;/);
+  assert.match(ayDurumuEN({ ...eksik, partialFrom: "2026-11-20" }), /^Cash reports started on 20 November 2026;/);
   assert.equal(listeGunleriEN("2026-11-01", "2026-11-15"), "1–15 November");
 });
 

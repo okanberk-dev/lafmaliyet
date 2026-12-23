@@ -4,6 +4,7 @@
  * mağazanın satış metinleriyle aynı sözleri kullanır (src/lib/perakende/satislar-metin.ts: revenue, typed in)
  */
 
+import type { TillMonth } from "@/lib/calc/types";
 import { MONTH_NAMES } from "@/lib/constants";
 import { hataKalibiKaydet, hatalariKaydet } from "@/lib/dil/hata";
 import { katalog } from "@/lib/dil/katalog";
@@ -123,6 +124,28 @@ export const ayBilgisiMetin = katalog("ay bilgisi formu", {
 
 /** Süren ayda listenin günleri: "1–15 November" (Türkçesi listDaysText) */
 export const listeGunleriEN = (from: string, through: string) => `${Number(from.slice(8, 10))}–${ORTAK_EN.uzunTarih(through).replace(/ \d{4}$/, "")}`;
+
+const gunlerEN = (gunler: readonly string[], bekleyen: readonly string[] = []) =>
+  gunler
+    .slice(0, 5)
+    .map((g) => `${ORTAK_EN.uzunTarih(g).replace(/ \d{4}$/, "")}${bekleyen.includes(g) ? " (waiting for approval)" : ""}`)
+    .join(", ") + (gunler.length > 5 ? ` and ${gunler.length - 5} more` : "");
+
+/** Ayın kasa raporlarının durum satırı, İngilizcesi; Türkçesi kasa raporunun cümleleridir (cash-month.ts › missingSentence, partialSentence) */
+export function ayDurumuEN(t: Pick<TillMonth, "missing" | "pending" | "closed" | "asilpos" | "modpos" | "partialFrom">): string {
+  if (t.partialFrom) return `Cash reports started on ${ORTAK_EN.uzunTarih(t.partialFrom)}; for this month type in the revenue, open days, discounts and no charge / comp.`;
+  const cumleler: string[] = [];
+  if (t.missing.length) {
+    const sayilan = t.missing.filter((g) => t.asilpos?.includes(g) || t.modpos?.includes(g)).length;
+    cumleler.push(
+      `No report for ${gunEN(t.missing.length)}: ${gunlerEN(t.missing, t.pending)}.`,
+      ...(sayilan ? [`Revenue for ${gunEN(sayilan)} was counted from the till’s end of day.`] : []),
+      ...(sayilan < t.missing.length ? [`If the store was open on ${sayilan ? "the others" : "those days"}, revenue and open days are too low.`] : []),
+    );
+  }
+  if (t.closed?.length) cumleler.push(`${gunEN(t.closed.length)} marked closed: ${gunlerEN(t.closed)}.`);
+  return cumleler.join(" ");
+}
 
 /** Kaydın retleri (src/server/actions/sales.ts › saveMonthInfo) */
 export const ayBilgisiHata = katalog("ay bilgisi hataları", {

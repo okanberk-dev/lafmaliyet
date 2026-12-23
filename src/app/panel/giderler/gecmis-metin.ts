@@ -146,7 +146,7 @@ export const gecmisMetin = katalog("tutar geçmişi ve ay seçimi", {
     gecerlilik: "Applies",
     ay3: "Month",
     kapali: " (closed)",
-    kapaliKapaliAyiDegistiren: (lastClosed) => ` ${lastClosed} is closed: a choice that changes a closed month isn’t possible (Settings › Closed periods).`,
+    kapaliKapaliAyiDegistiren: (lastClosed) => ` ${lastClosed} is closed: a choice that changes a closed month isn’t possible (Settings › Period closing).`,
     hafta: "week",
     ayBirimi: "month",
   },

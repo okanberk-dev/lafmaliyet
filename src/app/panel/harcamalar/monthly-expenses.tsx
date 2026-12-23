@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { ExpenseBranchField, expenseBranchName, type ExpenseBranchChoice } from "@/components/panel/expense-branch-field";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { PhotoThumb } from "@/components/panel/photo-picker";
@@ -31,7 +32,9 @@ import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { belirsizMi, ortakBicim } from "@/lib/dil/ortak-bicim";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { giderGrubuMetin } from "@/lib/gider-grubu-metin";
+import { kayitliAciklama, saklananAciklama } from "@/lib/harcama-kayit-metin";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { genitive } from "@/lib/recipe-change";
 import { yabanciParada } from "@/lib/yabanci-rapor";
@@ -219,7 +222,7 @@ export function MonthlyExpenses({
 }) {
   const dil = useDil();
   const soz = useMetin(harcamaMetin);
-  const { monthLabel, num, sayiOku, tarih } = ortakBicim(dil);
+  const { monthLabel, num, tutarOku, tarih } = ortakBicim(dil);
   const [pending, start] = useActionTransition();
   // Tutarlar sayfanın para biriminde (P10b; SayfaParasi). Yabancı para birimli şubede fatura (Türk lirası, işletme geneli)
   // yok: "Fatura dışı" ve "Faturadan" kartları, fatura cümleleri ve Faturalar bağlantıları çizilmez
@@ -241,6 +244,10 @@ export function MonthlyExpenses({
   const branchName = (id: string) => expenseBranchName(branches, id, dil);
   const [draft, setDraft] = useState<EntryDraft>(() => blank(active[0] ? String(active[0].id) : ""));
   const [editing, setEditing] = useState<EntryDraft | null>(null);
+  useYazimDili(dil, (yazildigi) => {
+    setDraft((d) => ({ ...d, amount: taslakSayisi(d.amount, yazildigi, dil) }));
+    setEditing((d) => d && { ...d, amount: taslakSayisi(d.amount, yazildigi, dil) });
+  });
   const [catEdit, setCatEdit] = useState<CategoryRow | "new" | null>(null);
   const [converting, setConverting] = useState<FixedCandidate | null>(null);
   const [showAllFixed, setShowAllFixed] = useState(false);
@@ -257,7 +264,7 @@ export function MonthlyExpenses({
   const breakdown = expenseBreakdowns(month, categories, entries, invoices, viewBranch !== null, dil);
 
   const save = (d: EntryDraft, done: () => void) => {
-    const amount = sayiOku(d.amount);
+    const amount = tutarOku(d.amount);
     if (!d.categoryId) return void toast.error(soz.kategoriSecin);
     if (belirsizMi(amount)) return void toast.error(sayiMetin(dil).belirsiz);
     if (amount === null || !amount) return void toast.error(soz.tutariYazinOr12);
@@ -577,7 +584,7 @@ export function MonthlyExpenses({
                             >
                               <span className="min-w-0">
                                 <span className="flex flex-wrap items-center gap-1.5 text-sm break-words text-ink">
-                                  {e.description || soz.harcama}
+                                  {e.description ? kayitliAciklama(e.description, dil) : soz.harcama}
                                   {e.photoId ? <Camera size={13} className="shrink-0 text-ink-mute" aria-label={soz.fisli2} role="img" /> : null}
                                   {e.cashOutId ? <Badge tone="gray">{soz.kasadan}</Badge> : null}
                                   {e.cari ? <Badge tone="amber">{soz.cari(e.cari.name)}</Badge> : null}
@@ -886,7 +893,7 @@ function EntryDialog({
             <Input id="e-date" type="date" value={draft.date} onChange={(e) => set({ date: e.target.value })} readOnly={linked} disabled={linked} />
           </Field>
           <Field label={soz.aciklama} htmlFor="e-desc" className="sm:col-span-2">
-            <Input id="e-desc" value={draft.description} onChange={(e) => set({ description: e.target.value })} autoComplete="off" />
+            <Input id="e-desc" value={kayitliAciklama(draft.description, dil)} onChange={(e) => set({ description: saklananAciklama(e.target.value, dil) })} autoComplete="off" />
           </Field>
           <Field label={soz.odeme} className="sm:col-span-2">
             <Segmented<Method | "">

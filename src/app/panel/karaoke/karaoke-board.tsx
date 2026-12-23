@@ -441,6 +441,8 @@ function QuickTimer({ sessions, now }: { sessions: KaraokeSessionDTO[]; now: num
 function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: KaraokeSessionDTO; now: number; siteAdminBase: string | null; showDay?: boolean; env: RowEnv }) {
   const dil = useDil();
   const soz = useMetin(karaokeMetin);
+  // İngilizce rozet uzun (hesap adıyla birlikte): dar ekranda satırı taşırmaz, etiketin içinde alta iner. Türkçesi tek satır
+  const sarar = dil === "en" ? "whitespace-normal" : undefined;
   const { pending: rowPending, run } = useSessionActions();
   const [deletePending, startAction] = useActionTransition();
   const pending = rowPending || deletePending;
@@ -540,8 +542,7 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           </p>
         )}
         <p className="mt-1 flex flex-wrap items-center gap-1.5">
-          {/* Uzun hesap adı dar ekranda satırı taşırmaz, etiketin içinde alta iner */}
-          <Badge tone={status.tone} dot className="whitespace-normal">
+          <Badge tone={status.tone} dot className={sarar}>
             {status.text}
           </Badge>
           {/* Köşkte elle alınan rezervasyon: telefonla ya da kasada (ödemesi köşkte) */}
@@ -549,7 +550,7 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           {phaseBadge ? <Badge tone={phaseBadge.tone}>{phaseBadge.text}</Badge> : null}
           {/* Misafire bir gün kala gidecek / gitmiş hatırlatma e-postası (elle eklenirken e-posta yazıldıysa) */}
           {s.reminder && p !== "cancelled" ? (
-            <Badge tone="gray" className="whitespace-normal">
+            <Badge tone="gray" className={sarar}>
               <Mail size={12} aria-hidden="true" /> {reminderBadge(s.reminder, now, dil)}
             </Badge>
           ) : null}
@@ -560,10 +561,10 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           {asks.map((a) =>
             admin ? (
               <Link key={a.requestId} href={`/panel/onaylar#istek-${a.requestId}`} className="rounded-full pointer-coarse:py-2" title={soz.onaylarDaKararVerin}>
-                <Badge tone="amber" className="whitespace-normal">{soz.silinmesiniIstedi(a.by)}</Badge>
+                <Badge tone="amber" className={sarar}>{soz.silinmesiniIstedi(a.by)}</Badge>
               </Link>
             ) : (
-              <Badge key={a.requestId} tone="amber" className="whitespace-normal">
+              <Badge key={a.requestId} tone="amber" className={sarar}>
                 {a === mine ? cozHata(KARAOKE_REQUEST_TEXT.pending, dil) : soz.silinmesiniIstedi(a.by)}
               </Badge>
             ),

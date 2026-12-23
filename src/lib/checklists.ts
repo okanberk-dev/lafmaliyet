@@ -218,6 +218,16 @@ export const MIN_WINDOW_MIN = 15;
 export const NOTE_MAX = 300;
 /** Fotoğraflı maddenin hatırlatması (fotoğraflar mekânın, insanların değil; docs/planlar/CRITIQUE2.md § 5) */
 export const PHOTO_PRIVACY_HINT = zMetin(listeMetin, (m) => m.fotograftaMusteriYaDa);
+
+/**
+ * Maddenin ipucu okuyanın dilinde (docs/DIL.md › Saklanan metin): panelin fotoğraf cümlesi kayıtta Türkçe durur, tek başına ya da
+ * kişinin sözünün sonunda. Kişinin yazdığı olduğu gibi kalır. `"tr"` kutudaki yazımı kayıttaki hâline çevirir
+ */
+export function maddeIpucu(hint: string, dil: Dil): string {
+  const yazim = { tr: PHOTO_PRIVACY_HINT, en: cozHata(PHOTO_PRIVACY_HINT, "en") };
+  const son = [yazim.tr, yazim.en].find((c) => hint.endsWith(c));
+  return son ? hint.slice(0, -son.length) + yazim[dil] : hint;
+}
 /** Gün kapandıktan sonra gelen yanıtın reddi (doldurma ekranı bunu görünce sayfayı yeniler: yeni günün listesi açılır) */
 export const DAY_CLOSED_TEXT = zMetin(listeMetin, (m) => m.buGununListesiKapandi);
 /** Yanıtın maddesi kaydın anlık görüntüsünde yok ya da kayıt bekleneni tutmuyor (sayfa eski) */
@@ -456,6 +466,13 @@ export function parseReading(raw: string, negative = false, dil: Dil = "tr"): nu
   const v = Number(s.replace(",", "."));
   if (!Number.isFinite(v)) return null;
   return negative && v > 0 ? -v : v;
+}
+
+/** Yazılan ölçüm dil değişince aynı değer kalır ("3,5" → "3.5"); okunamayan yazım olduğu gibi (docs/DIL.md › Sayılar) */
+export function olcumCevir(raw: string, yazildigi: Dil, dil: Dil): string {
+  if (yazildigi === dil) return raw;
+  const v = parseReading(raw, false, yazildigi);
+  return v === null ? raw : ortakBicim(dil).sayiGirdisi(v, 6);
 }
 
 /** Bir maddenin ölçüm alanı eksi değeri nasıl alır: sabit "−" öneki, "±" düğmesi ya da yok */

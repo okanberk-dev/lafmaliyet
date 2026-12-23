@@ -5,6 +5,7 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
@@ -30,10 +31,12 @@ import { listBlock } from "../src/lib/checklist-month";
 import { reminderDriftText } from "../src/lib/cash-plan";
 import { listeAyMetin } from "../src/lib/checklist-month-metin";
 import { cozHata } from "../src/lib/dil/hata";
+import { FIXED_ESTIMATE_DESCRIPTION } from "../src/lib/constants";
 import { giderHata } from "../src/lib/giderler-hata-metin";
+import { harcamaKayitMetin, kayitliAciklama, saklananAciklama } from "../src/lib/harcama-kayit-metin";
 import * as isc from "../src/lib/iscilik";
 import { iscilikMetin } from "../src/lib/iscilik-metin";
-import { deskWhen, deskWhenProblem } from "../src/lib/karaoke/desk";
+import { deskMessageFor, deskReply, deskWhen, deskWhenProblem } from "../src/lib/karaoke/desk";
 import { karaokeOrtakMetin } from "../src/lib/karaoke/karaoke-ortak-metin";
 import { longDayText, minutesText, monthsRange, percentText, weekdayRange, weekdayShort } from "../src/lib/karaoke/occupancy-text";
 import { overlapConflict } from "../src/lib/karaoke/overlap";
@@ -272,4 +275,80 @@ test("cümle parçası olan metnin başındaki ve sonundaki boşluk iki dilde de
       if (typeof a === "string" && typeof b === "string" && bosluk(a) !== bosluk(b)) farkli.push(k);
     }
   assert.deepEqual(farkli, []);
+});
+
+test("harcamalar: panelin yazdığı açıklama okuyanın dilinde, kayda yine Türkçe döner; kişinin yazdığı olduğu gibi", () => {
+  const kayitli = [FIXED_ESTIMATE_DESCRIPTION, "Gelir-gider tablosundan aktarıldı", "Gelir-gider tablosundan · Kasım kampanyası"];
+  assert.deepEqual([harcamaKayitMetin.tr.tahmini, harcamaKayitMetin.tr.tablodan, harcamaKayitMetin.tr.tablodanNotlu("Kasım kampanyası")], kayitli);
+  assert.deepEqual(kayitli.map((x) => kayitliAciklama(x, "en")), [
+    "The fixed expense’s amount excl. VAT (an estimate): write the amount you paid",
+    "Moved from the Income & expenses table",
+    "From the Income & expenses table · Kasım kampanyası",
+  ]);
+  for (const x of [...kayitli, "Reklam", ""]) {
+    assert.equal(saklananAciklama(kayitliAciklama(x, "en"), "en"), x);
+    assert.equal(kayitliAciklama(x), x);
+    assert.equal(saklananAciklama(x), x);
+  }
+  assert.equal(kayitliAciklama("Reklam", "en"), "Reklam");
+  const kategori = { id: 1, name: "Reklam", section: "genel", panelGroup: "reklam", monthTotal: 10 } as unknown as CategoryRow;
+  const kayit = { id: 1, date: "2026-11-01", categoryId: 1, description: kayitli[1], amount: 10, note: null, photoId: null, shared: false } as unknown as EntryRow;
+  const satir = (dil: "tr" | "en") => expenseBreakdowns("2026-11", [kategori], [kayit], [], false, dil).ads[0].rows[0].label;
+  assert.equal(satir("tr"), kayitli[1]);
+  assert.equal(satir("en"), "Moved from the Income & expenses table");
+});
+
+test("kontrol: fotoğraf cümlesi okuyanın dilinde gösterilir, kayda Türkçe döner", () => {
+  const tr = "Fotoğrafta müşteri ya da çalışan görünmesin.";
+  const en = "No customers or staff should be visible in the photo.";
+  assert.equal(k.PHOTO_PRIVACY_HINT, tr);
+  for (const bas of ["", "Tezgâhın tamamı görünsün. "]) {
+    assert.equal(k.maddeIpucu(bas + tr, "en"), bas + en);
+    assert.equal(k.maddeIpucu(bas + en, "tr"), bas + tr);
+    assert.equal(k.maddeIpucu(bas + tr, "tr"), bas + tr);
+  }
+  assert.equal(k.maddeIpucu("Kapıyı kontrol edin", "en"), "Kapıyı kontrol edin");
+  const duzenle = readFileSync("src/app/panel/kontrol/duzenle/[id]/template-editor.tsx", "utf8");
+  assert.match(duzenle, /setHint\(PHOTO_PRIVACY_HINT\)/);
+  assert.match(duzenle, /setHint\(maddeIpucu\(e\.target\.value, "tr"\)\)/);
+  assert.match(readFileSync("src/app/panel/kontrol/[id]/run-form.tsx", "utf8"), /maddeIpucu\(item\.hint, dil\)/);
+});
+
+test("karaoke: sitenin Türkçe reddi İngilizce okuyana panelin sözüyle, Türkçe okuyana olduğu gibi", () => {
+  const ret = (status: number, body: unknown) => {
+    const r = deskReply("create", status, body);
+    assert.ok(!r.ok);
+    return [deskMessageFor("staff", r, "create"), deskMessageFor("staff", r, "create", "en")];
+  };
+  const dolu = "Bu saatlerin bir kısmı dolu. Takvime bakıp başka bir saat seç.";
+  assert.deepEqual(ret(409, { error: "slot_taken", field: "startHour", message: dolu }), [dolu, "Part of these hours is taken. Choose another time."]);
+  const cok = "Bu e-postanın zaten iki açık rezervasyonu var.";
+  assert.deepEqual(ret(409, { error: "too_many", field: "email", message: cok }), [cok, "This email address already has two open bookings. Leave the email empty and try again."]);
+  const kisi = "Kişi sayısı 1 ile 10 arasında olmalı.";
+  const [kisiTR, kisiEN] = ret(400, { error: "invalid", field: "guests", message: kisi });
+  assert.equal(kisiTR, kisi);
+  assert.match(kisiEN, /^The website didn’t accept this field: /);
+  assert.deepEqual(ret(409, { error: "baska", message: "Şu an olmaz." }), ["Şu an olmaz.", "The website didn’t accept it; refresh the list and try again."]);
+  // Panelin kurduğu ret ve kurulum hatası da
+  assert.match(ret(404, { error: "not_found" })[1], /^This line wasn’t found/);
+  assert.match(ret(401, null)[1], /^There’s a problem with the site connection/);
+  const yanitsiz = deskReply("create", 500, null);
+  assert.ok(!yanitsiz.ok);
+  assert.doesNotMatch(deskMessageFor("admin", yanitsiz, "create", "en"), /[çğışöüİ]|vermedi/);
+  // Rozetler yalnız İngilizcede alta iner
+  const pano = readFileSync("src/app/panel/karaoke/karaoke-board.tsx", "utf8");
+  assert.match(pano, /sarar = dil === "en" \? "whitespace-normal" : undefined/);
+  assert.equal(pano.split("whitespace-normal").length, 2);
+});
+
+test("İngilizce sayı ve ekran adları: tek kişi tekil, ayarın ve bölümün tek adı var, aylık belge mağazaya kafe demez", () => {
+  assert.equal(vardiyaMetin.en.kisiToplam(1, "8 h"), "1 person · 8 h in total");
+  assert.equal(vardiyaMetin.en.kisiToplam(3, "24 h"), "3 people · 24 h in total");
+  const metinler = (o: object) => Object.values(o).map((x) => (typeof x === "function" ? String(x("1", "2", "3", "4", "5")) : String(x))).join("\n");
+  assert.doesNotMatch(metinler(listeAyMetin.en), /caf[ée]/i);
+  for (const m of [personelMetin.en, gecmisMetin.en]) {
+    assert.match(metinler(m), /Settings › Period closing/);
+    assert.doesNotMatch(metinler(m), /Closed periods/);
+  }
+  assert.match(odemelerMetin.en.kapatincaPersonelinKontrolListesi, /Cash report › Report recipients/);
 });

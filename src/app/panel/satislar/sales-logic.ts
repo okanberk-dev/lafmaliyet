@@ -8,7 +8,8 @@ import { posMatchKey } from "@/lib/calc/pos-paste";
 import type { MonthField, TillMonth } from "@/lib/calc/types";
 import { listDiscount, type AsilposListPart } from "@/lib/cash-month";
 import type { Dil } from "@/lib/dil";
-import { ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
+import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
 import type { ParaBicimi } from "@/lib/format";
 import { kurus } from "@/lib/money";
 
@@ -78,14 +79,30 @@ export function fieldText(f: MonthField, v: number | null, dil: Dil = "tr"): str
   return num(v, 2);
 }
 
-/** Formdaki metnin değeri (boş ya da okunamayan null; İngilizcede iki türlü okunan "1,5" de okunamaz); oran yüzdeden 0–1'e */
+/** Formdaki metnin değeri (boş ya da okunamayan null; İngilizcede iki türlü okunan "1,5" ve tutarda "28.500" de okunamaz); oran yüzdeden 0–1'e */
 export function fieldValue(f: MonthField, text: string, dil: Dil = "tr"): number | null {
   const t = text.trim().replace(/^%/, "").replace(/%$/, "");
   if (!t) return null;
   if (f === "openDays") return /^\d+$/.test(t) ? Number(t) : null;
-  const n = sayiYa(ortakBicim(dil).sayiOku(t));
+  const b = ortakBicim(dil);
+  const n = sayiYa(f === "cardShare" ? b.sayiOku(t) : b.tutarOku(t));
   if (n === null) return null;
   return f === "cardShare" ? Math.round(n * 100) / 10_000 : n;
+}
+
+/** Okunamayan tutarın iletisi: İngilizcede iki türlü okunan yazım sorulur */
+export const amountProblem = (text: string, dil: Dil = "tr"): string => (belirsizMi(ortakBicim(dil).tutarOku(text)) ? sayiMetin(dil).belirsiz : ayBilgisiMetin(dil).sayiGirin);
+
+/**
+ * Yazım başka dile çevrilir (dil form açıkken değişti; docs/DIL.md › Sayılar). `kayitli`: alanın kayıtlı ve kasadaki değeri;
+ * dokunulmamış yazım o değerin yeni yazımıdır, kasaya bağlı alan elle yazılmış sayılmaz. Okunamayan yazım olduğu gibi kalır
+ */
+export function alanCevir(f: MonthField, text: string, kayitli: readonly (number | null)[], yazildigi: Dil, dil: Dil): string {
+  if (yazildigi === dil || !text.trim()) return text;
+  const ayni = kayitli.find((v) => v !== null && fieldText(f, v, yazildigi) === text.trim());
+  if (ayni != null) return fieldText(f, ayni, dil);
+  const v = fieldValue(f, text, yazildigi);
+  return v === null ? text : fieldText(f, v, dil);
 }
 
 /** Kartlı satış oranı alanının hatası (yüzde, 0–100); boşsa null */

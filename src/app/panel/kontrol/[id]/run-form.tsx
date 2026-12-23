@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { useActionTransition } from "@/components/ui/action-error";
 import { useClock } from "@/components/panel/live/clock";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,8 @@ import {
   type AnswerLite,
   type ChecklistItemSnap,
   type RunLite,
+  maddeIpucu,
+  olcumCevir,
   refreshNeeded,
   readingError,
 } from "@/lib/checklists";
@@ -335,6 +338,7 @@ function HourlySection({
 
 /** Bir maddenin satırı: ad, "isteğe bağlı", ipucu, yanıt veren ve saati */
 function ItemRow({ item, answer, children }: { item: ChecklistItemSnap; answer: AnswerLite | null; children: ReactNode }) {
+  const dil = useDil();
   const soz = useMetin(kontrolMetin);
   return (
     <div className="rounded-card bg-surface p-4 ring-1 ring-line">
@@ -345,7 +349,7 @@ function ItemRow({ item, answer, children }: { item: ChecklistItemSnap; answer: 
         </p>
         {answer ? <Meta answer={answer} /> : null}
       </div>
-      {item.hint ? <p className="-mt-2 mb-3 text-[13px] leading-5 text-ink-mute">{item.hint}</p> : null}
+      {item.hint ? <p className="-mt-2 mb-3 text-[13px] leading-5 text-ink-mute">{maddeIpucu(item.hint, dil)}</p> : null}
       {children}
     </div>
   );
@@ -485,6 +489,7 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
   const signed = mode !== "none";
   const [editing, setEditing] = useState(false);
   const [raw, setRaw] = useState("");
+  useYazimDili(dil, (yazildigi) => setRaw((t) => olcumCevir(t, yazildigi, dil)));
   const [negative, setNegative] = useState(mode === "negative");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);

@@ -13,6 +13,7 @@ import { dilli, ikiDilde, zMetin, type DilliMetin } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { dateTR, monthLabel, type ParaBicimi } from "@/lib/format"; // dil-sabit: işlem geçmişi Türkçe
 import { giderHata } from "@/lib/giderler-hata-metin";
+import { harcamaKayitMetin } from "@/lib/harcama-kayit-metin";
 import { KESIRSIZ_TUTAR, kesirAsar, kutukParasi } from "@/lib/para";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentExpenseBranch, formBranch } from "@/server/branch-scope";
@@ -460,7 +461,7 @@ export async function convertFixedToMonthly(fixedId: number, fromMonth: string) 
           moved.map((o) => ({
             date: `${o.month}-01`,
             categoryId: cat!.id,
-            description: o.note ? `Gelir-gider tablosundan · ${o.note}` : "Gelir-gider tablosundan aktarıldı", // dil-sabit: saklanan açıklama
+            description: o.note ? harcamaKayitMetin.tr.tablodanNotlu(o.note) : harcamaKayitMetin.tr.tablodan, // dil-sabit: saklanan açıklama
             amount: o.amount,
             createdBy: me.name,
             // Sabit gider kaleminin şubesi (boşsa işletme geneli) harcamaya geçer

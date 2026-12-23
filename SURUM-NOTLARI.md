@@ -7,8 +7,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.146.0 (23 Aralık 2026)
 
 - Dilini English seçen kişi Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri, Personel avansları, Karaoke, Ödemeler, Nakit planı, Aylık harcamalar ve İşçilik / ciro'yu artık İngilizce görüyor; uyarılar, onay soruları ve hata iletileri de İngilizce. Dil seçmeyen kimsede hiçbir şey değişmez.
-- Personelin Yardım'ı da iki dilde. Mağazanın Yardım'ında Bugün, Kontrol listeleri ve Vardiya'nın düğmeleri İngilizce metinde ekrandaki İngilizce adlarıyla yazıyor.
-- Bu ekranlarda İngilizce kullanan kişi sayıyı da İngilizce yazımıyla girer ("1,250.50"). "1,5" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, düzeltmenizi ister.
+- Personelin Yardım'ı da iki dilde. Mağazanın Yardım'ı Kontrol listeleri ve Vardiya'nın düğmelerini okuyanın ekranında yazdığı adla anıyor: English seçene İngilizce, dil seçmeyene Türkçe adı ve karşılığı.
+- Bu ekranlarda İngilizce kullanan kişi sayıyı da İngilizce yazımıyla girer ("1,250.50"). "1,5" ya da tutarda "28.500" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, düzeltmenizi ister. Form açıkken dil değişirse yazdığınız tutar aynı kalır.
 - Liste, madde, kategori ve kişi adları ile yazılmış notlar yazıldığı gibi kalır. E-postalar, bildirimler, zildeki satırlar ve işe giriş belgeleri Türkçe.
 
 ## 0.144.0 (23 Aralık 2026)

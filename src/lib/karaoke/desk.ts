@@ -9,7 +9,7 @@ import { reminderToast } from "./reminder";
 import { KARAOKE_DELETE_FREE_MINUTES, sessionLogRef } from "./timer-requests";
 import { dayShortTR, timeRange, trClock, type DeskKind, type KaraokeStatus, type SiteReservation } from "./session";
 import { DESK_BLOCK_NOTE_PREFIX, parseSiteReservation } from "./site";
-import { karaokePullError } from "./sync-text";
+import { karaokeErrorText, karaokePullError } from "./sync-text";
 
 /**
  * Elle karaoke rezervasyonu ve saati kapatma (saf; sunucu, ekran ve testler paylaşır: tests/karaoke-elle.test.ts).
@@ -247,11 +247,25 @@ export function deskFetchFailure(kind: "timeout" | "network" | "format", op: Des
   return { ok: false, code: "format", field: null, message: karaokePullError({ kind: "format" }), setup: true, uncertain: false };
 }
 
+/**
+ * Sitenin kendi cümlesi Türkçedir ve çevrilmez: İngilizce okuyana aynı ret kodundan ve alanından panelin sözüyle söylenir.
+ * Panelin kurduğu ret ("Site yanıt vermedi (HTTP 500)" de) kataloğundan
+ */
+function deskMessageEN(reply: Extract<DeskReply, { ok: false }>): string {
+  const metin = karaokeErrorText(reply.message, "en");
+  if (metin !== reply.message) return metin;
+  const m = karaokeOrtakMetin("en");
+  if (reply.code === "slot_taken") return m.buSaatlerinBirKismi;
+  if (reply.code === "too_many") return m.buEPostaninZaten;
+  return reply.field ? m.siteBuAlaniKabul(FIELD_LABEL(m)[reply.field]) : m.siteIslemiKabulEtmedi;
+}
+
 /** Kurulum ayrıntısı yöneticiye; personel ne olmadığını ve kime haber vereceğini görür (src/lib/staff-errors.ts) */
-export function deskMessageFor(role: "admin" | "staff", reply: Extract<DeskReply, { ok: false }>, op: DeskOp): string {
+export function deskMessageFor(role: "admin" | "staff", reply: Extract<DeskReply, { ok: false }>, op: DeskOp, dil: Dil = "tr"): string {
   // yönetici-kapsamı: sube düzey; karaokenin şubesi eylemde
-  if (role === "admin" || !reply.setup) return reply.message;
-  return zMetin(karaokeOrtakMetin, (m) => m.siteBaglantisindaSorunVar(op === "create" ? m.satirEklenmedi : m.satirKaldirilmadi));
+  if (role === "admin" || !reply.setup) return dil === "en" ? deskMessageEN(reply) : reply.message;
+  const m = karaokeOrtakMetin(dil);
+  return m.siteBaglantisindaSorunVar(op === "create" ? m.satirEklenmedi : m.satirKaldirilmadi);
 }
 
 const FIELD_LABEL = (soz: typeof karaokeOrtakMetin.tr): Record<DeskField, string> => ({
