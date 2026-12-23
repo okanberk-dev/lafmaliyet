@@ -213,6 +213,8 @@ export function CashHistory({
   }, [waKey]);
   const waLink = wa && wa.key === waKey ? wa.link : null;
   const openPhotos = open ? photos[open.id] : undefined;
+  // Diğer'in içindeki mobil para (Kenya); yoksa satır bugünkü gibi
+  const mPesa = (v: number | null | undefined) => (v ? soz.cashHistory.mPesaEki(money(v)) : "");
   const dayHref = (date: string) => `/panel/kasa?gun=${date}${branch ? `&sube=${encodeURIComponent(branch.id)}` : ""}`;
 
   return (
@@ -245,7 +247,7 @@ export function CashHistory({
       />
       {/* Kart geniş ekranda sayfanın üçte ikisi: dört kutu orada sığmaz, rakamlar satır kırar (2xl'de dört sütun) */}
       <div className="grid grid-cols-2 gap-3 px-5 pb-4 sm:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4">
-        <Stat label={soz.cashHistory.zToplami} value={money(totals.zTotal)} sub={soz.cashHistory.nakitKart(money(totals.cash), money(totals.card))} compact />
+        <Stat label={soz.cashHistory.zToplami} value={money(totals.zTotal)} sub={`${soz.cashHistory.nakitKart(money(totals.cash), money(totals.card))}${mPesa(totals.mobileMoney)}`} compact />
         {/* Rapor girilmeyen ayda yeşil "Tutuyor" yanlış güven verir */}
         <Stat
           label={soz.cashHistory.kasaFarkiNet}
@@ -342,6 +344,7 @@ export function CashHistory({
                     <span className="font-medium text-ink tabular">{money(report.zTotal)}</span>
                     <span className="text-ink-mute">
                       {" "}{soz.cashHistory.nakitKart2(money(report.cash), money(report.card))}
+                      {mPesa(report.mobileMoney)}
                     </span>
                     <span className="block text-xs text-ink-mute">
                       <span className="tabular">{reportNo(report.date)}</span> · {whoOf(report, dil)}

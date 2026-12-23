@@ -51,6 +51,7 @@ export function LateReport({
   branchId = null,
   elleTeslim = false,
   mobilPara = false,
+  turkiyeCihazi = true,
 }: {
   date: string;
   /** Formun kasası: geç rapor bu şubenin gününe gider, gönderim anındaki seçime değil (docs/SUBE.md) */
@@ -65,6 +66,8 @@ export function LateReport({
   elleTeslim?: boolean;
   /** Şubede mobil para (M-Pesa) açık: formda alanı var (CashForm) */
   mobilPara?: boolean;
+  /** Şubede Türkiye'nin cihazları beklenir mi (CashForm): beklenmiyorsa geç rapor fotoğrafsız gider */
+  turkiyeCihazi?: boolean;
   photoUi: { storage: boolean; reading: ReadingState; admin: boolean; me: string };
   /** Şubenin ülkesine bağlı ödeme alanları (src/lib/kasa-alanlari.ts); verilmezse Türkiye'ninki */
   odemeler?: OdemeAlanlari;
@@ -103,7 +106,7 @@ export function LateReport({
   ) : null;
 
   // Fotoğraf deposu yoksa geç rapor kanıtsız kalır; AsilPOS'un gün sonu geldiyse kanıt odur (G8)
-  if (!photoUi.storage && !asilpos) {
+  if (turkiyeCihazi && !photoUi.storage && !asilpos) {
     return (
       <Card>
         <CardHeader icon={<CalendarClock />} title={m.lateReport.kasaRaporu(day)} description={m.lateReport.gecRapor} />
@@ -208,6 +211,7 @@ export function LateReport({
         counters={counters}
         elleTeslim={elleTeslim}
         mobilPara={mobilPara}
+        turkiyeCihazi={turkiyeCihazi}
         mode="late"
         initial={own?.fields ?? null}
         late={late}
@@ -227,7 +231,7 @@ export function LateReport({
  * Telefonda 4'ten fazla gün tek çipte toplanır, dokununca açılır. Kanıt günün kasasına göre (G8): AsilPOS'un gün sonu
  * gelen günde (`asilpos`) fotoğraf gerekmez, çip fotoğraf deposu yokken de görünür; öteki günlerin çipi depo yoksa yok.
  */
-export function LateDaysCard({ days, storage, isTuru }: { days: { date: string; state: "missing" | "pending" | "rejected"; asilpos?: boolean }[]; storage: boolean; isTuru?: string | null }) {
+export function LateDaysCard({ days, storage, isTuru, turkiyeCihazi = true }: { days: { date: string; state: "missing" | "pending" | "rejected"; asilpos?: boolean }[]; storage: boolean; isTuru?: string | null; turkiyeCihazi?: boolean }) {
   const dil = useDil();
   const m = useMetin(kasaGunIsleriMetin);
   const [open, setOpen] = useState(false);
@@ -238,7 +242,9 @@ export function LateDaysCard({ days, storage, isTuru }: { days: { date: string; 
   const collapse = shown.length > 4 && !open;
   const label = (d: (typeof days)[number]) => `${shortDayTR(d.date, dil)}${d.state === "pending" ? m.lateReport.onayBekliyor2 : d.state === "rejected" ? m.lateReport.reddedildi2 : ""}`;
   const asilposCount = days.filter((d) => d.asilpos).length;
-  const description = !asilposCount
+  const description = !turkiyeCihazi
+    ? m.lateReport.kafeAciktiysaGirin
+    : !asilposCount
     ? m.lateReport.kafeAciktiysaZRaporunun
     : asilposCount === days.length
       ? m.lateReport.kafeAciktiysaGirinAsilpos

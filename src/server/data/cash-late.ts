@@ -249,6 +249,8 @@ export interface LateCard {
   /** "Düzeltip onayla" formunun şubeye bağlı alanları (loadCashRequestQueue doldurur; Türkiye'de yok) */
   mobilPara?: boolean;
   odemeler?: OdemeAlanlari;
+  /** Yalnız Türkiye'nin cihazları beklenmeyen şubede false (CashForm) */
+  turkiyeCihazi?: boolean;
   requestedByName: string;
   createdAt: string;
   waited: string;

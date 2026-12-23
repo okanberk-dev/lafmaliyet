@@ -549,6 +549,11 @@ export interface DayEndMail {
    * yoksa bölüm yok. Verilmezse true (bugünkü bölüm)
    */
   turkiyeCihazi?: boolean;
+  /**
+   * Şubede mobil para açık mı (mobilParaAcik; yalnız Kenya): günün mobil para ödemeleri Diğer'den ayrı satır, "Diğer"
+   * yalnız kalanı (autoMobileOf; Diğer'i aşarsa ayrılmaz). Verilmezse hayır
+   */
+  mobilPara?: boolean;
   /** Gün sonu tam: istenen gün sonu fotoğrafı, eklenen sayı ve fotoğraf ↔ AsilPOS karşılaştırması (verilmezse bölüm yok) */
   /** `reads`: fotoğraf başına okunan satırlar (okcReadRows); yoksa bölüm yok */
   photo?: { need: AsilposPhotoNeed; attached: number; check: AsilposPhotoCheck | null; reads?: readonly (readonly [string, string])[][] } | null;
@@ -643,6 +648,9 @@ const OWN_TITLE = "AsilPOS'un kendi rakamları (raporda farklı yazıldı)";
 /** Ek bölüm: raporun kasa farkı kuruşuyla (WhatsApp satırı 1 ₺'nin altını "Kasa tutuyor" yazar, konu kuruşuyla) */
 const REPORT_CASH_TITLE = "Kasa (raporun rakamı, kuruşuyla)";
 
+/** Mobil paranın rapor metnindeki satır adı (paymentLines) */
+const MOBIL_SATIRI = "Mobil para";
+
 /** AsilPOS'un ödeme türü satırının WhatsApp metnindeki adı (paymentLines) */
 const PAY_WA_LABEL: Record<string, string> = { "Online ödeme (paket platformu)": "Online" };
 
@@ -676,6 +684,7 @@ export function dayEndTextSections(m: DayEndMail, para: ParaBicimi): CashTextSec
     offRevenue: z.offRevenue,
     discounts: z.discounts || null,
     note: null,
+    ...(gunMobili(m, para) > 0 ? { mobileMoney: gunMobili(m, para) } : {}),
   };
   // Kayıtlı rapor yok: başlık rapor varmış gibi okunmasın (rapor numarası ve kişi yok); neden yok, ek notta
   // (REPORT_TEXT: "Kasa raporu henüz yok." ya da "… Kasa raporu yazılmadı …", eski e-postanın kutusundaki cümle)
@@ -719,7 +728,20 @@ function fieldsOfValues(date: string, v: AutoValues): CashReportFields {
     okcCard: num("okcCard"),
     okcMealCard: num("okcMealCard"),
     okcOther: num("okcOther"),
+    // Yalnız mobil parası olan raporda (Kenya): Türkiye'nin alanlarında anahtar yok
+    ...((num("mobileMoney") ?? 0) > 0 ? { mobileMoney: num("mobileMoney") } : {}),
   };
+}
+
+/** Günün mobil parası (Diğer'in içindeki pay); mobil para kapalıysa ya da Diğer'i aşıyorsa 0 */
+function gunMobili(m: Pick<DayEndMail, "mobilPara" | "payments" | "z">, para: ParaBicimi): number {
+  return m.mobilPara ? (autoMobileOf(m.payments, m.z.other, para).value ?? 0) : 0;
+}
+
+/** Mobil para satırının adı: günde tek mobil ödeme türü varsa onun adı ("M-Pesa"), yoksa "Mobil para" */
+function mobilAdi(payments: DayEndMail["payments"]): string {
+  const adlar = new Set(payments.filter((p) => p.kind === "mobil" && p.amount > 0).map((p) => p.name));
+  return adlar.size === 1 ? [...adlar][0] : MOBIL_SATIRI;
 }
 
 /** Olması gereken nakit: raporun alanlarından (computeCash), rapor yoksa AsilPOS'un hesabı */
@@ -777,14 +799,18 @@ export function dayEndSections(m: DayEndMail, para: ParaBicimi): { title: string
   const kasaLines = waIn("kasa");
   // Satırın WhatsApp bölümünde aynısı var mı (tutar ve ad birlikte)
   const inZ = (line: string) => zLines.includes(line);
+  // Mobil para (Kenya) Diğer'in içinde gelir: kendi satırı, Diğer yalnız kalanı
+  const mobil = gunMobili(m, para);
+  const digerKalan = kurus(z.other - mobil);
   const pay: [string, string][] = [
     ["Nakit", para.money(z.cash)],
     ["Kredi / banka kartı", para.money(z.card)],
     ...(z.mealCard ? ([["Yemek kartı", para.money(z.mealCard)]] as [string, string][]) : []),
     ...(z.online ? ([["Online ödeme (paket platformu)", para.money(z.online)]] as [string, string][]) : []),
-    ...(z.other ? ([["Diğer", para.money(z.other)]] as [string, string][]) : []),
+    ...(mobil > 0 ? ([[mobilAdi(m.payments), para.money(mobil)]] as [string, string][]) : []),
+    ...(digerKalan ? ([["Diğer", para.money(digerKalan)]] as [string, string][]) : []),
   ];
-  const payRest = pay.filter(([l, v]) => !inZ(`• ${PAY_WA_LABEL[l] ?? l}: ${v}`));
+  const payRest = pay.filter(([l, v]) => !inZ(`• ${PAY_WA_LABEL[l] ?? l}: ${v}`) && !(mobil > 0 && l === mobilAdi(m.payments) && inZ(`• ${MOBIL_SATIRI}: ${v}`)));
   const detail: [string, string][] = m.payments
     .filter((p) => p.amount > 0)
     .map((p) => [`· ${p.name}${p.count ? ` (${p.count})` : ""}`, para.money(p.amount)]);

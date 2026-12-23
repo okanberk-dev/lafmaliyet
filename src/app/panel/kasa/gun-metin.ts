@@ -121,6 +121,8 @@ export const kasaGunMetin = katalog("kasaGun", {
       raporGirilmedi: "Rapor girilmedi",
       gir: "Gir",
       nakitKart2: (cash: string | number, card: string | number) => `· nakit ${cash} · kart ${card}`,
+      /** Mobil parası olan gün ve ay (Kenya): iki satırın da sonunda */
+      mPesaEki: (tutar: string | number) => ` · M-Pesa ${tutar}`,
       kezDuzeltildi: (x: string | number) => ` · ${x} kez düzeltildi`,
       ePostaGitmedi2: " · e-posta gitmedi",
       fotografli: "Fotoğraflı",
@@ -323,6 +325,7 @@ export const kasaGunMetin = katalog("kasaGun", {
       raporGirilmedi: "No report entered",
       gir: "Enter",
       nakitKart2: (cash, card) => `· cash ${cash} · card ${card}`,
+      mPesaEki: (tutar) => ` · M-Pesa ${tutar}`,
       kezDuzeltildi: (x) => ` · corrected ${x} ${Number(x) === 1 ? "time" : "times"}`,
       ePostaGitmedi2: " · email not sent",
       fotografli: "With photo",

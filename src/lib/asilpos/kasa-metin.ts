@@ -228,6 +228,8 @@ export const asilposKasaMetin = katalog("asilposKasa", {
       cihazdaIptal: "Cihazda iptal",
       matrahKdv: (base: string | number, vat: string | number) => `matrah ${base} · KDV ${vat}`,
       yazarkasaVeKdv: "Yazarkasa ve KDV",
+      /** Türkiye'nin cihazı olmayan şubede aynı bölümün başlığı */
+      kdvDokumu: "KDV",
       beklenenAcilis: "Beklenen açılış",
       bilinmiyor: "bilinmiyor",
       acilisFarki: "Açılış farkı",
@@ -478,6 +480,7 @@ export const asilposKasaMetin = katalog("asilposKasa", {
       cihazdaIptal: "Cancelled on the device",
       matrahKdv: (base, vat) => `net ${base} · VAT ${vat}`,
       yazarkasaVeKdv: "Cash register and VAT",
+      kdvDokumu: "VAT",
       beklenenAcilis: "Expected opening",
       bilinmiyor: "unknown",
       acilisFarki: "Opening difference",

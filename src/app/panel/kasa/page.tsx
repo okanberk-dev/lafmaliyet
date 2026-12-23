@@ -288,6 +288,8 @@ interface KasaView {
    * Mobil para). Verilmezse yok ("Tümü"nün şube bölümleri Türk lirası kasalarıdır)
    */
   mobilPara?: boolean;
+  /** Şubede Türkiye'nin cihazları beklenir mi (`turkiyeCihaziOf`): beklenmiyorsa formda yazarkasa ve fiş fotoğrafı yok. Verilmezse evet */
+  turkiyeCihazi?: boolean;
   /** Geç raporda teslim alanın adı elle yazılır mı: mağazanın ve yurt dışı şubesinin kasası (`kimlikZorunlu`). Verilmezse hayır */
   elleTeslim?: boolean;
   /** Seçili kapsamın adı kasanın şubesi değilse ("Tümü", "laffogato.net"): form hangi şubeye yazdığını söyler */
@@ -370,6 +372,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
     odemeler: own ? odemeAlanlari(own) : undefined,
     whatsappHere: own ? bolumTipteAcik("kasaWhatsapp", own) : true,
     mobilPara: own ? mobilParaAcik(own) : false,
+    turkiyeCihazi: own ? turkiyeCihaziOf(own.country) : true,
     elleTeslim: own ? kimlikZorunlu(own) : false,
     scopeLabel: many && scope !== till ? branchScopeLabel(scope, branches, dil) : null,
     settings: "rapor-alicilari",
@@ -668,6 +671,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       blindCount={!admin && countState?.on ? { lock: lockOf(countState.rows) } : null}
       handoverAdmins={kimeAdmins}
       mobilPara={view.mobilPara === true}
+      turkiyeCihazi={view.turkiyeCihazi !== false}
       elleTeslim={view.elleTeslim === true}
       // Kümülatif ve yazarkasa dışı tahsilat yalnız yöneticiye: personelin yükünde anahtarı da yok
       // yönetici-kapsamı: sube kasa kişinin şubesi (view.till)
@@ -790,7 +794,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           </>
         )}
         {siteRow}
-        <LateDaysCard days={lateDays} storage={storage.available} isTuru={view.isTuru} />
+        <LateDaysCard days={lateDays} storage={storage.available || view.turkiyeCihazi === false} isTuru={view.isTuru} turkiyeCihazi={view.turkiyeCihazi !== false} />
         <Card>
           <CardHeader icon={<ReceiptText />} title={soz.sayfa.son7Gun} description={soz.sayfa.gonderilenRaporlar} />
           <ul className="divide-y divide-line border-t border-line">
@@ -1166,6 +1170,7 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
         counters={counters}
         elleTeslim={view.elleTeslim === true}
         mobilPara={view.mobilPara === true}
+        turkiyeCihazi={view.turkiyeCihazi !== false}
         photoUi={{ storage: storage.available, reading: ai.state, admin: false, me: user.name }}
         prevOkcZ={prevOkc.z}
         asilpos={formAsilposDay(asilposState.day)}

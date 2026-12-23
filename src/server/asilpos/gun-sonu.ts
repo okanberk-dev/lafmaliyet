@@ -211,6 +211,7 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
     shiftCounts: row.shiftCounts ? sh.shiftCounts.parse(row.shiftCounts) : undefined,
     discountLines: row.discountLines ? sh.discountLines.parse(row.discountLines) : undefined,
     iadeler: iadeler ?? undefined,
+    ...(turkiyeCihaziOf(row.country) ? {} : { turkiyeCihazi: false }),
   }, para);
   return {
     z: z.data,
@@ -753,6 +754,8 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       okc: day.okc,
       // Türkiye'nin cihazı olmayan şubede (P12) gelmeyen Pavo ve yazarkasa e-postada boşluk diye yazılmaz
       ...(day.turkiyeCihazi ? {} : { turkiyeCihazi: false }),
+      // Mobil para açık şubede (Kenya) payı Diğer'den ayrı satır
+      ...(day.mobilPara ? { mobilPara: true } : {}),
       photo,
       detail: day.detail,
       ...(day.iadeler ? { iadeler: day.iadeler } : {}),

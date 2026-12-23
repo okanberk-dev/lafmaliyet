@@ -180,7 +180,7 @@ describe("Kasa isteklerinde mobil para", { skip: !URL_ && "KASA_MOBIL_TEST_DATAB
     beforeEach(async () => {
       await o.db.delete(s.cashReports).where(and(eq(s.cashReports.branchId, KENYA.id), eq(s.cashReports.date, GEC)));
     });
-    const gonder = async (mobileMoney: number) => {
+    const gonder = async (mobileMoney: number, fotografli = true) => {
       const [{ id: foto }] = await o.db
         .insert(s.photos)
         .values({ kind: "kasa-z", storageKey: `kasa/2026/11/${randomUUID()}.jpg`, contentType: "image/jpeg", sizeBytes: 100, createdBy: personel, createdByName: "Nairobi Personel", expiresAt: new Date("2100-01-01T00:00:00Z") })
@@ -192,12 +192,20 @@ describe("Kasa isteklerinde mobil para", { skip: !URL_ && "KASA_MOBIL_TEST_DATAB
         ...{ openingCash: 0, cashIn: 0, cashOut: 0, cashOutNote: null, countedCash: 3_000, handedOver: 0, bankPos: null, offRevenue: null, discounts: null, note: null },
         reason: "Akşam sistem kapalıydı",
         requestVersion: 0,
-        photoIds: [foto],
+        photoIds: fotografli ? [foto] : [],
         handedTo: null,
         branchId: KENYA.id,
         clientKey: randomUUID(),
       });
     };
+    test("Türkiye'nin cihazı olmayan şubede geç rapor fotoğrafsız gider; kartın formunda yazarkasa ve fiş fotoğrafı yok", async () => {
+      const r = await gonder(25_000, false);
+      assert.ok(r.ok, hata(r) ?? "");
+      const c = await kart(r.data.id);
+      assert.ok(c.kind === "kasa-gec");
+      assert.equal(c.turkiyeCihazi, false);
+    });
+
     const gec = async () => (await o.db.select().from(s.cashReports).where(and(eq(s.cashReports.branchId, KENYA.id), eq(s.cashReports.date, GEC))))[0];
 
     test("mobil parayla açılır, kartta ve kişinin formunda görünür, onaylanınca aynı değerle yazılır", async () => {

@@ -11,6 +11,7 @@ import { asilposDayDetail, type AsilposDayDetail } from "@/lib/asilpos/gun-ayrin
 import { asilposDayOf, type AsilposDay } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { mobilParaAcik } from "@/lib/branch-features";
+import { turkiyeCihaziOf } from "@/lib/branch-settings/groups";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { subeninParasi } from "@/lib/para";
@@ -258,6 +259,7 @@ export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branc
     // Şirket kartı (kasa hareketlerinden ayrı): saklı liste ve Aylık harcamalar'daki kayıtlar
     companyCard: await loadCardExpenseLines(db, date, sube, row.companyCardExpenses ? sh.companyCardExpenses.parse(row.companyCardExpenses) : undefined),
     okc: okcOf(row.okc) ?? undefined,
+    ...(turkiyeCihaziOf((await currentBranches()).find((b) => b.id === sube)?.country) ? {} : { turkiyeCihazi: false }),
     collections: row.collections ? sh.collections.parse(row.collections) : undefined,
     shiftCounts: row.shiftCounts ? sh.shiftCounts.parse(row.shiftCounts) : undefined,
     discountLines: row.discountLines ? sh.discountLines.parse(row.discountLines) : undefined,
