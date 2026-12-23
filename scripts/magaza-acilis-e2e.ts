@@ -3,7 +3,7 @@
  * docs/MAGAZA-STOK.md › Telefonun okutma ucu, docs/KASA-RAPORU.md › Ülkeye bağlı alanlar). Kenya mağazası, telefon ve masaüstü genişliği:
  *
  * 1. Geçiş günü: kasası kurulu mağazanın günü girilmemişken konsolun Genel durum'unda satır var, şubenin konsol sayfasına
- *    götürür; mağazanın Satışlar'ındaki düğme de (kapalı Ayarlar'ın üstünden) oraya çıkar; gün girilince satır kalkar.
+ *    götürür; mağazanın Satışlar'ındaki düğme de asıl yöneticiyi oraya götürür, kapalı Ayarlar'ın üstündeki de; gün girilince satır kalkar.
  * 2. Reddedilen gün sonu: zilde görünür, mağaza seçiliyken de açılan şube sayfasına götürür (ret ve günler orada, tutar
  *    yok); mağaza müdürünün zilinde tek satır, nedensiz.
  * 3. Stok koduyla sayım: barkodu olmayan ürün stok kodu yazılarak sayılır, adıyla görünür; bilinmeyen kod adı olmadan kalır.
@@ -112,10 +112,11 @@ async function main() {
     await resim(konsol, "1-genel-durum");
     const yonetici = await ac(kafe.asil, MASAUSTU, MAGAZA);
     await git(yonetici.s, "/panel/satislar");
-    denetle(await yonetici.s.evaluate<boolean>("!!document.querySelector(\"main a[href='/panel/ayarlar#asilpos']\")"), "mağazanın Satışlar'ında geçiş gününün düğmesi");
+    const konsolDugmesi = () => yonetici.s.evaluate<number>(`[...document.querySelectorAll("main a[href]")].map((e) => e.getAttribute("href")).filter((h) => h.includes("/yonetim/") && h.includes("${MAGAZA}")).length`);
+    denetle((await konsolDugmesi()) === 1, "mağazanın Satışlar'ı asıl yöneticiyi şubenin konsol sayfasına gönderir");
+    await resim(yonetici.s, "1-satislar");
     await git(yonetici.s, "/panel/ayarlar");
-    const dugme = await yonetici.s.evaluate<string[]>(`[...document.querySelectorAll("main a[href]")].map((e) => e.getAttribute("href")).filter((h) => h.includes("/yonetim/") && h.includes("${MAGAZA}"))`);
-    denetle(dugme.length > 0, "Ayarlar bu şubede kapalı; üstünde konsola götüren düğme");
+    denetle((await konsolDugmesi()) === 1, "Ayarlar bu şubede kapalı; üstünde konsola götüren düğme");
     await resim(yonetici.s, "1-ayarlar");
     await sql`INSERT INTO branch_settings (branch_id, grp, value) VALUES (${MAGAZA}, ${SUBE_AYAR_GRUBU}, ${sql.json({ switchDay: gun(2) })})`;
     await git(konsol, "/yonetim");
