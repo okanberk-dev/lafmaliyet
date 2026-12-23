@@ -63,7 +63,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
           <ChevronLeft size={16} aria-hidden="true" />
           {urunMetinleri(k.b.dil).geri}
         </Link>
-        <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.dil} description={m.aciklama(k.sube.name)} />
+        <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.b.dil} description={m.aciklama(k.sube.name)} />
         <IceAktarma
           key={secili ? `${secili.id}-${secili.durum}` : "yeni"}
           subeId={k.sube.id}

@@ -45,7 +45,7 @@ async function Icerik() {
   return (
     <DilKoku dil={k.b.dil}>
       <div lang={k.b.dil} className="max-w-2xl">
-        <PageHeader title={m.urunBul} path={MAGAZA_URUN_BUL_YOLU} role={k.me.role} dil={k.dil} description={m.bulAciklama} />
+        <PageHeader title={m.urunBul} path={MAGAZA_URUN_BUL_YOLU} role={k.me.role} dil={k.b.dil} description={m.bulAciklama} />
         <UrunBulEkrani subeId={k.sube.id} kisiId={k.me.id} b={k.b} katalogYonet={can(k.me.role, "katalog.yonet")} okuyucu={k.okuyucu} kdvKodlu={k.vergi.kodlu} />
       </div>
     </DilKoku>

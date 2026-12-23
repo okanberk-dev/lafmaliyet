@@ -58,7 +58,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
           <ChevronLeft size={16} aria-hidden="true" />
           {m.geri}
         </Link>
-        <PageHeader title={m.yeniUrun} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.dil} description={k.sube.name} />
+        <PageHeader title={m.yeniUrun} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.b.dil} description={k.sube.name} />
         <div className="max-w-3xl rounded-card bg-surface p-4 ring-1 ring-line sm:p-6">
           <YeniUrunFormu
             key={barkod}
