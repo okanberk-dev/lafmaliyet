@@ -281,13 +281,13 @@ okuyucu, KP-47a) ya da telefonun kamerasıyla (Ürün bul'un okutma kutusunun ya
 
 İkisi de mağaza ekranlarının kapısının arkasında (tek perakende şubesi, stok özelliği açık; `magazaKapisi`): kafede ve
 "Tümü"de tek cümlelik boş durum, katalog tablosuna gidilmez. Personel Ürünler'e giremez (`canOpen`: `MAGAZA_YONETIM_PATHS`;
-sayfa `requireCan("katalog.yonet")` ile ana ekranına yönler). Ekran şubenin dilinde (`src/lib/perakende/urun-metin.ts`;
+sayfa `requireCan("katalog.yonet")` ile ana ekranına yönler). Ekran kişinin dilinde, seçmemişse şubenin dilinde ([DIL.md](DIL.md); `src/lib/perakende/urun-metin.ts`;
 İngilizcede Türkçe harf yok), fiyat şubenin para biriminde ve kesrinde (KES tam şilin), an şubenin saat diliminde
 (Nairobi).
 
 Kural veri katmanında (`src/server/perakende/katalog.ts`, `urun-bul.ts`) ve saf kuralda (`src/lib/perakende/urun-ekrani.ts`);
 eylemler (`src/server/actions/magaza-urun.ts`) incedir: `requireCan`, kişi oturumdan, şube kişinin şubesiyle veri katmanında
-denetlenir. Ret cümlesi Türkçe döner, ekran şubenin dilinde yazar (`hataMetni`).
+denetlenir. Ret cümlesi Türkçe döner, ekran kendi dilinde yazar (`useHataMetni`; tablo kataloglardan kurulur, [DIL.md](DIL.md) › Hata iletileri).
 
 ### 9.2 Liste, arama ve ağaç
 

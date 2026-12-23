@@ -66,8 +66,9 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Yapılıyor: `dil-magaza`.** Mağaza ekranlarında kalan Türkçe parçalar İngilizce de yazılır; mağazaya bağlı hesapta menüde ve sayfa başlığında
-kafenin adı değil mağazanın adı ve panelin kendi adı durur. Kafelerde ve dil seçmeyende değişiklik yok.
+**PR'da: `dil-magaza` (#614, 0.142.0, göç yok).** Mağaza ekranları ve bütün retleri iki dilde; mağazaya ya da yurt dışı şubesine
+bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`docs/DIL.md` › Panelin adı). Kafelerde ve dil
+seçmeyende değişiklik yok. Bilerek sonraya kalan: Satışlar'daki ay bilgisi formu (kafeyle ortak, satış dalgasında).
 
 **Birleşti: `dil-altyapi` (#610, 0.140.0, göç 0153, yalnız ekleme).** Panelin dili kişiye bağlı: Hesabım,
 Kullanıcılar, konsol ve giriş sayfalarından seçilir; kabuk, giriş, Hesabım, Hatırlatıcılarım ve ortak parçalar iki dilde,
@@ -75,7 +76,7 @@ dil bağlı personelin kasasına gider. Kural `docs/DIL.md`. Dil seçmeyen kimse
 (0.94.0); hangisinin önce yayına girdiği fark etmez. Sırada (hangi ekranın hangi dalgada çevrileceği `docs/DIL.md` › Hangi
 ekran İngilizce tablosundan izlenir):
 
-1. Mağaza ekranlarının kalan Türkçe parçaları; Bugün ve Genel bakış; Kasa raporu ve Sayım; günlük ekranlar; e-posta,
+1. Bugün ve Genel bakış; Kasa raporu ve Sayım; günlük ekranlar; e-posta,
    bildirim ve zil satırları. Sonra ürünler, satışlar, giderler, faturalar, ayarlar, konsolun sayfaları, asistan, yardım.
 2. Şubesinden gelen dilin kapıları (`EV_DILI_KAPILARI`) ilgili ekranlar bitince açılır; bugün kapalı.
 3. Kendi dalgasına kalan ortak parçalar: `charts.tsx`, `pos-checklist`, `scan-editor`, `line-ai`, `recipe-diff`,

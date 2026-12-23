@@ -2,6 +2,8 @@
  * Dil seçmemiş kişide ekranların aynılığı (docs/DIL.md › Testler): panelin iki derlemesi (önceki sürüm ve bu dal) aynı
  * veritabanıyla yan yana açılır; yönetici, müdür ve personel menüdeki her yolu ikisinde arka arkaya ziyaret eder. Sayfanın
  * adı, `html[lang]`, görünen metni ve erişilebilir adları (aria-label, placeholder, title, alt) satır satır aynı olmalı.
+ * Türkiye mağazasında da yöneticinin seçimiyle ve mağazanın müdürü ile personelinde bakılır; bağlı hesapta kenar çubuğunun
+ * başındaki ad bilerek değişti (docs/DIL.md › Panelin adı), `markasiz` öncekini yeniye çevirir.
  * Bilerek eklenenler (dil kartı, giriş düğmeleri) `EKLENEN`'de yazılı: yalnız o sayfada ve yalnız eklenen satır olarak sayılır.
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
@@ -21,7 +23,7 @@ import postgres from "postgres";
 import { MAGAZA_PALETI, NAV_FOOTER, NAV_GROUPS } from "../src/components/panel/nav";
 import { BRANCH_COOKIE } from "../src/lib/branches";
 
-import { durul, girisYap, hazirla, MAGAZA, sunucuAc, sunucuKapat, tarayiciAc, type KisiAdi, type Sayfa } from "./dil-e2e-ortak";
+import { durul, girisYap, hazirla, magazaHazirla, sunucuAc, sunucuKapat, tarayiciAc, TR_MAGAZA, TR_MAGAZA_ADI, type KisiAdi, type MagazaKisiAdi, type Sayfa } from "./dil-e2e-ortak";
 import { isLocalDbUrl } from "./test-db";
 
 const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
@@ -54,6 +56,10 @@ const OKU = `(() => {
 })()`;
 /** İki yanda kendiliğinden ayrı olan: saat, süre, sunucunun portu, sürüm */
 const sade = (satir: string) => satir.replace(/^(Asil yönetim paneli) \d+\.\d+\.\d+.*$/, "$1 <sürüm>").replace(/localhost:\d+/g, "localhost").replace(/\b\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\b/g, "<saat>").replace(/\b\d+ (sn|dk|saniye|dakika) önce\b/g, "<süre>").replace(/az önce/g, "<süre>");
+
+/** Mağazaya bağlı hesabın önceki sürümdeki kenar çubuğu, bugünkü adlarla (docs/DIL.md › Panelin adı) */
+const markasiz = (satirlar: string[]) =>
+  satirlar.map((x) => (x === "L'Affogato" ? TR_MAGAZA_ADI : x === "Yönetim paneli" ? "Asil yönetim paneli" : x === "aria-label=L'Affogato, ana sayfa" ? `aria-label=${TR_MAGAZA_ADI}, ana sayfa` : x));
 
 async function oku(s: Sayfa, port: number, yol: string): Promise<string[]> {
   await s.goto(`http://localhost:${port}${yol}`, { waitUntil: "networkidle" }).catch(() => {});
@@ -93,7 +99,7 @@ async function main() {
   }
   const sql = postgres(DB_URL, { max: 1, onnotice: () => {} });
   const parola = randomBytes(18).toString("base64url");
-  const k = await hazirla(sql, parola);
+  const k = { ...(await hazirla(sql, parola)), ...(await magazaHazirla(sql, parola)) };
   const secret = randomBytes(32).toString("hex");
   const sunucular: ChildProcess[] = [];
   const tarayici = await tarayiciAc();
@@ -101,11 +107,11 @@ async function main() {
   const farkli: string[] = [];
   try {
     sunucular.push(await sunucuAc(process.cwd(), PORT, DB_URL, secret), await sunucuAc(ONCEKI, PORT + 1, DB_URL, secret));
-    const karsilastir = async (ad: string, yeni: Sayfa, eski: Sayfa, yol: string) => {
+    const karsilastir = async (ad: string, yeni: Sayfa, eski: Sayfa, yol: string, bagli = false) => {
       // Sayfa açılınca yazan (okundu, son görülme) işler iki yanı farklılaştırmasın: fark varsa ikisi bir kez daha okunur
       let f: string[] = [];
       for (let deneme = 0; deneme < 2; deneme++) {
-        const once = await oku(eski, PORT + 1, yol);
+        const once = bagli ? markasiz(await oku(eski, PORT + 1, yol)) : await oku(eski, PORT + 1, yol);
         const sonra = await oku(yeni, PORT, yol);
         f = fark(once, sonra, EKLENEN[yol] ?? []);
         if (!f.length) break;
@@ -118,6 +124,9 @@ async function main() {
         for (const x of [...f.filter((y) => y.startsWith("-")).slice(0, 8), ...f.filter((y) => y.startsWith("+")).slice(0, 8)]) console.log(`      ${x.slice(0, 220)}`);
       }
     };
+    // Mağazada menünün yanında belgelerin sayfaları da: her türün her durumundan bir belge
+    const TUR_YOLU: Record<string, string> = { sayim: "sayim", mal_kabul: "mal-kabul", cikis: "stok-cikisi", transfer: "depo-transferi" };
+    const belgeler = (await sql<{ id: number; tur: string }[]>`SELECT id, tur FROM magaza_stok_belgeleri WHERE branch_id = ${TR_MAGAZA} ORDER BY id`).map((b) => `/panel/magaza/${TUR_YOLU[b.tur]}/${b.id}`);
     const yollar = process.env.E2E_YOLLAR?.split(",").map((y) => y.trim()).filter(Boolean);
     const menu = (rol: "admin" | "manager" | "staff", sube: string | null) => [
       ...new Set([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER, ...(sube ? MAGAZA_PALETI : [])].filter((x) => x.roles.includes(rol)).map((x) => x.href.split("#")[0])),
@@ -126,8 +135,11 @@ async function main() {
       ["asil", "admin", null],
       ["mudur", "manager", null],
       ["personel", "staff", null],
-      ["asil", "admin", MAGAZA],
-    ] as [KisiAdi, "admin" | "manager" | "staff", string | null][]) {
+      ["asil", "admin", TR_MAGAZA],
+      ["trMudur", "manager", TR_MAGAZA],
+      ["trPersonel", "staff", TR_MAGAZA],
+    ] as [KisiAdi | MagazaKisiAdi, "admin" | "manager" | "staff", string | null][]) {
+      const bagli = Boolean(sube) && rol !== "admin";
       const ad = sube ? `${rol} (${sube})` : rol;
       console.log(ad);
       const [yeniB, eskiB] = [await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" }), await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" })];
@@ -135,8 +147,8 @@ async function main() {
       await karsilastir(ad, yeni, eski, "/giris");
       await girisYap(yeni, k[kisi].eposta, parola);
       await girisYap(eski, k[kisi].eposta, parola);
-      if (sube) for (const [b, p] of [[yeniB, PORT], [eskiB, PORT + 1]] as const) await b.addCookies([{ name: BRANCH_COOKIE, value: sube, url: `http://localhost:${p}`, sameSite: "Lax" }]);
-      for (const yol of yollar ?? menu(rol, sube)) await karsilastir(ad, yeni, eski, yol);
+      if (sube && !bagli) for (const [b, p] of [[yeniB, PORT], [eskiB, PORT + 1]] as const) await b.addCookies([{ name: BRANCH_COOKIE, value: sube, url: `http://localhost:${p}`, sameSite: "Lax" }]);
+      for (const yol of yollar ?? [...menu(rol, sube), ...(sube ? belgeler : [])]) await karsilastir(ad, yeni, eski, yol, bagli);
       if (kisi === "asil" && !sube && !yollar) {
         await karsilastir("konsol", yeni, eski, "/yonetim/giris");
         await girisYap(yeni, k.asil.eposta, parola);

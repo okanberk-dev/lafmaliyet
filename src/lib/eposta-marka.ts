@@ -34,7 +34,7 @@ export function kapsaminMarkasi(branches: Parameters<typeof epostaMarkasiOf>[0],
  * (src/server/notify/hesap-markasi.ts › hesapMarkasi, hesabın kimliğiyle okur): kişi kilitli olduğu şubenin, şubelerle sınırlı
  * yönetici şubelerinin hepsinin markasıyla. Yönetici ve şubesiz personel hangi şubeyi seçerse seçsin kafelerin markasını görür
  */
-export function hesapMarkasiOf(branches: Parameters<typeof epostaMarkasiOf>[0], kisi: { branchId: string | null; subeKapsami?: readonly string[] | null }): EpostaMarkasi {
+export function hesapMarkasiOf(branches: Parameters<typeof epostaMarkasiOf>[0], kisi: { branchId?: string | null; subeKapsami?: readonly string[] | null }): EpostaMarkasi {
   return kisi.subeKapsami ? kapsaminMarkasi(branches, kisi.subeKapsami) : epostaMarkasiOf(branches, kisi.branchId);
 }
 

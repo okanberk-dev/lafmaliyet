@@ -1,0 +1,198 @@
+/**
+ * Mağazanın ekranları İngilizce (docs/DIL.md › Hangi ekran İngilizce), gerçek tarayıcıda ve telefon genişliğinde: Kenya
+ * mağazasının müdürü ve personeli (dili İngilizce seçilmiş) mağazanın her yolunu, belgelerin her türünü ve durumunu açar.
+ *
+ * 1. Her sayfada görünen metin, erişilebilir adlar (aria-label, placeholder, title, alt), sekmenin adı ve baskı görünümü
+ *    İngilizce: Türkçe harfli ya da harfsiz Türkçe sözcük yok; yatay taşma yok.
+ * 2. Sayfanın içindeki her düğmeye bir kez basılır (pencere, uyarı, doğrulama iletisi, bildirim): çıkan metin de İngilizce.
+ * 3. Kafenin adı yok: menüdeki her yolda (başka dilimlerin ekranları dahil), tanınmayan adreste, davet ve parola yenileme
+ *    sayfasında; kenar çubuğunda şubenin ve panelin adı.
+ * 4. Aynı müdür Türkçe seçince mağaza ekranlarında `lang="en"` bölge kalmaz.
+ * 5. Mağaza seçiliyken yönetici ve kafenin müdürü bugünkü adı görür (kenar çubuğunda L'Affogato).
+ *
+ *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
+ *   DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/predeploy.ts
+ *   npx next build
+ *   NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/dil-magaza-e2e.ts
+ *
+ * Seçenekler (ortam): E2E_PORT (3955), E2E_KANAL (chrome: kurulu Chrome), E2E_KLASOR (derlenmiş panel başka klasördeyse),
+ * E2E_KISI (mudur | personel: yalnız o kişi), E2E_DUGMESIZ=1 (2. adım atlanır).
+ */
+
+import { randomBytes } from "node:crypto";
+
+import postgres from "postgres";
+
+import { MAGAZA_PALETI, NAV_FOOTER, NAV_GROUPS } from "../src/components/panel/nav";
+import { BRANCH_COOKIE } from "../src/lib/branches";
+import { turkceKalanlar } from "../src/lib/dil/terimler";
+import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import { generateToken, hashToken } from "../src/server/auth/tokens";
+
+import { durul, girisYap, hazirla, MAGAZA, MAGAZA_ADI, magazaHazirla, sunucuAc, sunucuKapat, tarayiciAc, type Kisi, type Sayfa } from "./dil-e2e-ortak";
+import { isLocalDbUrl } from "./test-db";
+
+const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
+const PORT = Number(process.env.E2E_PORT ?? 3955);
+const BASE = `http://localhost:${PORT}`;
+const TELEFON = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "tr-TR" };
+
+let adim = 0;
+const hatalar: string[] = [];
+function denetle(kosul: unknown, metin: string): void {
+  adim++;
+  if (!kosul) {
+    hatalar.push(metin);
+    console.log(`  ✗ ${metin}`);
+  }
+}
+
+const OKU = `(() => {
+  const n = [];
+  for (const e of document.querySelectorAll("[aria-label],[placeholder],[title],[alt]"))
+    for (const a of ["aria-label", "placeholder", "title", "alt"]) { const v = e.getAttribute(a); if (v) n.push(v); }
+  return document.title + "\\n" + document.body.innerText + "\\n" + n.join("\\n");
+})()`;
+const oku = (s: Sayfa) => s.evaluate<string>(OKU);
+const git = async (s: Sayfa, yol: string) => {
+  await s.goto(`${BASE}${yol}`, { waitUntil: "networkidle" }).catch(() => {});
+  await durul(s);
+};
+
+/** Türkçe sözcüğün geçtiği satır: neyin kaçtığı günlükten bulunsun */
+const satirlari = (metin: string, kalan: string[]) => [...new Set(metin.split("\n").filter((x) => kalan.some((k) => x.includes(k))))].slice(0, 6).map((x) => x.trim().slice(0, 140));
+function ingilizce(metin: string, ad: string): void {
+  const kalan = turkceKalanlar(metin, TURKCE_ASCII);
+  denetle(metin.length > 40 && kalan.length === 0, `${ad}: ${kalan.length ? `Türkçe sözcük: ${kalan.slice(0, 10).join(", ")}\n      ${satirlari(metin, kalan).join("\n      ")}` : "sayfa boş"}`);
+}
+
+const DUGMELER = "[...document.querySelectorAll('main button, main summary, main [role=tab]')].filter((e) => !e.disabled && e.getClientRects().length > 0)";
+
+async function main() {
+  if (!isLocalDbUrl(DB_URL)) {
+    console.error("E2E_DATABASE_URL bu bilgisayardaki, göçleri uygulanmış bir Postgres olmalı: deneme şube ve kişi yazar.");
+    process.exit(2);
+  }
+  const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
+  const parola = randomBytes(18).toString("base64url");
+  const kafe = await hazirla(sql, parola);
+  const k = await magazaHazirla(sql, parola);
+  await sql`UPDATE users SET locale = 'en' WHERE id IN (${k.keMudur.id}, ${k.kePersonel.id})`;
+  const belgeler = await sql<{ id: number; tur: string; durum: string }[]>`SELECT id, tur, durum FROM magaza_stok_belgeleri WHERE branch_id = ${MAGAZA} ORDER BY id`;
+  const [{ id: urun }] = await sql<{ id: number }[]>`SELECT id FROM perakende_urunler WHERE branch_id = ${MAGAZA} ORDER BY id LIMIT 1`;
+  const TUR_YOLU: Record<string, string> = { sayim: "sayim", mal_kabul: "mal-kabul", cikis: "stok-cikisi", transfer: "depo-transferi" };
+  const ortakYollar = [
+    ...Object.values(TUR_YOLU).flatMap((t) => [`/panel/magaza/${t}`, `/panel/magaza/${t}/yeni`]),
+    ...belgeler.map((b) => `/panel/magaza/${TUR_YOLU[b.tur]}/${b.id}`),
+    "/panel/magaza/urun-bul",
+    "/panel/hesap",
+    "/panel/hatirlaticilarim",
+    "/panel/yardim/personel",
+  ];
+  const mudurYollari = ["/panel/magaza/urunler", "/panel/magaza/urunler?gorunum=agac", "/panel/magaza/urunler/yeni", `/panel/magaza/urunler/${urun}`, "/panel/magaza/urunler/ice-aktar", "/panel/magaza/stok", "/panel/magaza/depolar", ...ortakYollar, ...belgeler.filter((b) => b.tur === "sayim").map((b) => `/panel/magaza/sayim/${b.id}/dosya`)];
+  const menu = (rol: "manager" | "staff") => [...new Set([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER, ...MAGAZA_PALETI].filter((x) => x.roles.includes(rol)).map((x) => x.href.split("#")[0]))];
+
+  const sunucu = await sunucuAc(process.env.E2E_KLASOR?.trim() || process.cwd(), PORT, DB_URL, randomBytes(32).toString("hex"));
+  const tarayici = await tarayiciAc();
+  const ac = async (kisi: Kisi, o: Record<string, unknown> = TELEFON) => {
+    const b = await tarayici.newContext(o);
+    const s = await b.newPage();
+    s.on("pageerror", (e) => denetle(false, `sayfa hatası (${kisi.ad}, ${s.url()}): ${e.message.slice(0, 200)}`));
+    await s.goto(`${BASE}/giris`, { waitUntil: "networkidle" });
+    await girisYap(s, kisi.eposta, parola);
+    return { b, s };
+  };
+  try {
+    for (const [ad, kisi, rol, yollar] of [
+      ["mudur", k.keMudur, "manager", mudurYollari],
+      ["personel", k.kePersonel, "staff", ortakYollar],
+    ] as const) {
+      if (process.env.E2E_KISI && process.env.E2E_KISI !== ad) continue;
+      const { b, s } = await ac(kisi);
+      console.log(`${ad}: ${yollar.length} sayfa`);
+      const basilan = new Set<string>();
+      for (const yol of yollar) {
+        await git(s, yol);
+        denetle((await s.evaluate<string>("location.pathname")) === yol.split("?")[0], `${ad} ${yol}: açılmadı (${await s.evaluate<string>("location.pathname")})`);
+        const metin = await oku(s);
+        ingilizce(metin, `${ad} ${yol}`);
+        denetle(!/affogato/i.test(metin), `${ad} ${yol}: kafenin adı`);
+        const [sw, cw] = await s.evaluate<[number, number]>("[document.documentElement.scrollWidth, document.documentElement.clientWidth]");
+        denetle(sw <= cw, `${ad} ${yol}: yatay taşma (${sw} / ${cw})`);
+        await s.emulateMedia({ media: "print" });
+        ingilizce(await oku(s), `${ad} ${yol} (baskı)`);
+        await s.emulateMedia({ media: "screen" });
+        if (process.env.E2E_DUGMESIZ) continue;
+        const kalip = yol.replace(/\d+/g, "#");
+        const adlar = await s.evaluate<string[]>(`${DUGMELER}.map((e) => (e.getAttribute("aria-label") || e.innerText || e.textContent || "").replace(/\\s+/g, " ").trim())`);
+        let basildi = false;
+        for (const [i, dugme] of adlar.entries()) {
+          const imza = `${kalip} ${dugme.replace(/\d+/g, "#")}`;
+          if (basilan.has(imza)) continue;
+          basilan.add(imza);
+          if (basildi) await git(s, yol);
+          await s.evaluate(`void ${DUGMELER}[${i}]?.click()`).catch(() => {});
+          await new Promise((r) => setTimeout(r, 700));
+          basildi = true;
+          if (!new URL(s.url()).pathname.startsWith("/panel/magaza") && new URL(s.url()).pathname !== yol) continue;
+          ingilizce(await oku(s).catch(() => ""), `${ad} ${yol} › "${dugme.slice(0, 40)}"`);
+        }
+      }
+      console.log(`  ${basilan.size} düğme`);
+      for (const yol of [...menu(rol), "/panel/olmayan-sayfa"]) {
+        await git(s, yol);
+        denetle(!/affogato/i.test(await oku(s)), `${ad} ${yol}: kafenin adı: ${(await oku(s)).split("\n").find((x) => /affogato/i.test(x))?.slice(0, 160)}`);
+      }
+      if (ad === "mudur") {
+        await sql`UPDATE users SET locale = 'tr' WHERE id = ${kisi.id}`;
+        for (const yol of mudurYollari.filter((y) => y.startsWith("/panel/magaza"))) {
+          await git(s, yol);
+          denetle((await s.evaluate<number>("document.querySelectorAll('main [lang=en]').length")) === 0, `Türkçe seçen müdür ${yol}: İngilizce bölge`);
+        }
+        await sql`UPDATE users SET locale = 'en' WHERE id = ${kisi.id}`;
+      }
+      await b.close();
+    }
+
+    console.log("Bağlantı sayfaları ve kenar çubuğu");
+    const misafir = await tarayici.newContext(TELEFON);
+    const m = await misafir.newPage();
+    for (const [kisi, tur, kafeninki] of [[k.keMudur, "invite", false], [k.keMudur, "reset", false], [kafe.mudur, "invite", true]] as const) {
+      const ham = generateToken();
+      await sql`INSERT INTO user_tokens (user_id, kind, token_hash, expires_at) VALUES (${kisi.id}, ${tur}, ${hashToken(ham)}, now() + interval '1 hour')`;
+      await m.goto(`${BASE}/davet?t=${ham}&dil=en`, { waitUntil: "networkidle" });
+      await m.waitForSelector("input[type='password']", { timeout: 15_000 }).catch(() => denetle(false, `davet (${tur}) açılmadı`));
+      const metin = await oku(m);
+      denetle(/affogato/i.test(metin) === kafeninki, `davet (${tur}, ${kisi.ad}): kafenin adı ${kafeninki ? "yok" : "var"}`);
+      denetle(/Asil admin panel/.test(metin) === !kafeninki, `davet (${tur}, ${kisi.ad}): panelin adı`);
+      ingilizce(metin, `davet (${tur})`);
+    }
+    await misafir.close();
+    const MASAUSTU = { viewport: { width: 1280, height: 900 }, locale: "tr-TR" };
+    for (const [kisi, sube, beklenen] of [
+      [k.kePersonel, null, [MAGAZA_ADI, "Asil admin panel"]],
+      [k.trMudur, null, ["Moda E2E", "Asil yönetim paneli"]],
+      [kafe.asil, MAGAZA, ["L'Affogato", "Yönetim paneli"]],
+      [kafe.mudur, null, ["L'Affogato", "Yönetim paneli"]],
+      [kafe.personel, null, ["L'Affogato", "Yönetim paneli"]],
+    ] as const) {
+      const { b, s } = await ac(kisi, MASAUSTU);
+      if (sube) await b.addCookies([{ name: BRANCH_COOKIE, value: sube, url: BASE, sameSite: "Lax" }]);
+      await git(s, "/panel/hesap");
+      const ust = (await s.evaluate<string>("[...document.querySelectorAll('aside a[aria-label]')].find((e) => e.getClientRects().length)?.innerText ?? ''")).split("\n").filter(Boolean);
+      denetle(JSON.stringify(ust) === JSON.stringify(beklenen), `kenar çubuğu (${kisi.ad}${sube ? `, ${sube} seçili` : ""}): ${ust.join(" / ")}`);
+      await b.close();
+    }
+  } finally {
+    await tarayici.close();
+    await sunucuKapat(sunucu);
+    await sql.end();
+  }
+  console.log(`\n${adim} denetim, ${hatalar.length} hata`);
+  if (hatalar.length) process.exit(1);
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(1);
+});

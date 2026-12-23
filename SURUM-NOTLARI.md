@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.142.0 (23 Aralık 2026)
+
+- İngilizce seçen kişide mağaza ekranlarının tamamı İngilizce: ürünler, sayım, mal kabul, stok çıkışı, depolar, stok özeti, kaçak raporu, barkod okutma, baskılar, indirilen listelerin başlıkları ve bütün uyarılar. Türkçe seçen kişi aynı ekranları tamamen Türkçe görür; seçmeyende mağazanın dili geçer.
+- Mağazaya ya da yurt dışı şubesine bağlı hesaplar panelde artık kafenin adını görmüyor: menünün başında kendi şubelerinin adı ve "Asil yönetim paneli" yazıyor. Davet ve parola sayfaları, kurtarma kodlarının dosyası ve vardiya planının PDF'i de öyle. Yöneticide ve kafelerde değişiklik yok.
+- Mağazada ürünü kaydedince "Kaydedildi" yazısı artık ekranda kalıyor; bir alanı değiştirince kalkıyor.
+
 ## 0.141.0 (23 Aralık 2026)
 
 - Mağazada her ürüne kendi "Az kalan eşiği"ni verebilirsiniz: ürün stokta bu kadar ya da daha az kalınca Stok özetinde az kalan sayılır. Boş bırakırsanız mağazanın eşiği geçer, 0 yazarsanız ürün hiç az kalan sayılmaz.
