@@ -29,6 +29,8 @@
  * Saf: veritabanına ve Next'e bağlı değil.
  */
 
+import type { Dil } from "./dil";
+import { ekranParaMetin } from "./ekran-para-metin";
 import { ANA_PARA_BIRIMI, isTuruOf, type SubeTipi } from "./sube-tipi";
 
 export type EkranParaSinifi = "parasiz" | "para" | "hazir";
@@ -256,16 +258,16 @@ export function ekranParadaAcik(href: string, para: string | null | undefined, t
 }
 
 /** Para birimince kapalı ekranın başlığı (sayfa; FeatureOff) */
-export const PARA_KAPALI_BASLIK = "Bu ekran bu şubenin para biriminde henüz gösterilmiyor";
+export const paraKapaliBasligi = (dil: Dil): string => ekranParaMetin(dil).paraKapali;
+export const PARA_KAPALI_BASLIK = paraKapaliBasligi("tr");
 
 /** Kapalı ekranın, açık olduğu şube kalmadığında (yalnız yabancı şubeler varken) açıklaması */
-export function paraKapaliNedeni(href: string): string {
-  return ekranParaKaydi(href)?.isletmeGeneli
-    ? "İşletme geneli kayıtlar Türk lirasıyla tutulur; Türk lirasıyla çalışan şubelerde açık."
-    : "Türk lirasıyla çalışan şubelerde açık.";
+export function paraKapaliNedeni(href: string, dil: Dil = "tr"): string {
+  const m = ekranParaMetin(dil);
+  return ekranParaKaydi(href)?.isletmeGeneli ? m.isletmeGeneli : m.lirali;
 }
 
 /** Para birimince kapalı ekranın eylem reddi ("Aylık harcamalar bu şubenin para biriminde henüz kullanılamıyor") */
 export function paraKapaliHatasiMetni(href: string): string {
-  return `${ekranParaKaydi(href)?.ad ?? "Bu ekran"} bu şubenin para biriminde henüz kullanılamıyor`;
+  return ekranParaMetin.tr.eylem(ekranParaKaydi(href)?.ad ?? "Bu ekran");
 }

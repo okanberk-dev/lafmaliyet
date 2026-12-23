@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -26,6 +27,8 @@ import { cozHata } from "../src/lib/dil/hata";
 import { ortakBicim } from "../src/lib/dil/ortak-bicim";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import { EKRAN_PARA_SINIFI, PARA_KAPALI_BASLIK, paraKapaliHatasiMetni, paraKapaliNedeni } from "../src/lib/ekran-para";
+import { ekranParaMetin } from "../src/lib/ekran-para-metin";
 import { countGroupName } from "../src/lib/ingredient-lists";
 import { kalemOneriHata } from "../src/lib/kalem-oneri-hata-metin";
 import { kasaHata } from "../src/lib/kasa-hata-metin";
@@ -39,6 +42,7 @@ import { entryDraftJson, parseEntryDraft } from "../src/lib/stok-defteri/mal-gir
 import { adjustNoteText, adjustReasonText, entryDayIssue, entryLineIssue, transferIssue } from "../src/lib/stok-defteri/mal-girisi";
 import { lastSealedNote, sealBlockedText, sealedTransferIssue, sealedWriteIssue, sealIssue, staffSealedListIssue } from "../src/lib/stok-defteri/muhur";
 import { stokHata } from "../src/lib/stok-hata-metin";
+import { TIPLI_EKRANLAR, tipKapaliMetni } from "../src/lib/sube-tipi";
 import { HANDED_TO_BANK, handedOverLine } from "../src/lib/teslim";
 import { CEVRILEN } from "./helpers/dil-cevrilen.mjs";
 import { KOK } from "./helpers/dil-katalog";
@@ -429,4 +433,20 @@ test("bildirim kartının ekran okuyucu öneki: Türkçesi aynı, İngilizcesi �
   const turler = ["success", "error", "warning", "info", "loading"] as const;
   assert.deepEqual(turler.map((t) => toastPrefix(t, "tr")), turler.map((t) => TOAST_PREFIX[t]));
   assert.deepEqual(turler.map((t) => toastPrefix(t, "en")), ["Done", "Important", "Warning", "Info", null]);
+});
+
+test("şubede kapalı ekran: kartın ve eylem reddinin Türkçesi aynı, İngilizcesi kayıtlı", async () => {
+  assert.equal(PARA_KAPALI_BASLIK, "Bu ekran bu şubenin para biriminde henüz gösterilmiyor");
+  assert.deepEqual([paraKapaliNedeni("/panel/sayim"), paraKapaliNedeni("/panel/faturalar")], [
+    "Türk lirasıyla çalışan şubelerde açık.",
+    "İşletme geneli kayıtlar Türk lirasıyla tutulur; Türk lirasıyla çalışan şubelerde açık.",
+  ]);
+  assert.equal(paraKapaliHatasiMetni("/panel/sayim"), "Stok sayımı bu şubenin para biriminde henüz kullanılamıyor");
+  assert.deepEqual(turkceKalanlar([ekranParaMetin.en.paraKapali, paraKapaliNedeni("/panel/sayim", "en"), paraKapaliNedeni("/panel/faturalar", "en")].join(" "), TURKCE_ASCII), []);
+  // Retler sunucudaki kapı yüklenince kaydedilir (src/server/ekran-tipi.ts); aynı Türkçenin iki İngilizcesi burada hata verir
+  const sunucu = createRequire(import.meta.url).resolve("server-only");
+  require.cache[sunucu] = { id: sunucu, filename: sunucu, loaded: true, exports: {} } as unknown as NodeJS.Module;
+  await import("../src/server/ekran-tipi");
+  for (const href of Object.keys(EKRAN_PARA_SINIFI)) assert.equal(cozHata(paraKapaliHatasiMetni(href), "en"), "This cannot be used in this branch’s currency yet", href);
+  for (const e of TIPLI_EKRANLAR) assert.equal(cozHata(tipKapaliMetni(e, "tr").baslik, "en"), tipKapaliMetni(e, "en").baslik, e.href);
 });

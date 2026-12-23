@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
-import { BRANCH_COOKIE } from "../src/lib/branches";
+import { ALL_BRANCHES, BRANCH_COOKIE } from "../src/lib/branches";
 import { businessDate } from "../src/lib/cash-report";
 import { sozcukler, turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
@@ -34,7 +34,7 @@ import * as sema from "../src/server/db/schema";
 import { storeFoy } from "../tests/helpers/modpos-foy";
 import { seedSubeAyrimi } from "../tests/helpers/sube-ayrimi-tohum";
 
-import { durul, girisYap, hazirla, sunucuAc, sunucuKapat, tarayiciAc, type Sayfa } from "./dil-e2e-ortak";
+import { durul, girisYap, hazirla, MAGAZA, sunucuAc, sunucuKapat, tarayiciAc, type Sayfa } from "./dil-e2e-ortak";
 import { isLocalDbUrl } from "./test-db";
 
 const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
@@ -134,22 +134,22 @@ async function main() {
     temiz(await metin(s), "rapor formu");
     await s.fill(kutu("zTotal"), "1,5");
     await s.fill(kutu("cash"), "750.50");
-    await s.fill(kutu("card"), "500");
+    await s.fill(kutu("card"), "1,500");
     await s.fill(kutu("countedCash"), "1,250.50");
     await s.fill(kutu("openingCash"), "500").catch(() => {});
     await s.click("main button:has-text('Send the report')");
     denetle(await bekle(s, /can be read two ways/), "\"1,5\": iki türlü okunur, İngilizce soruldu");
     if (EKRAN) await s.screenshot({ path: join(EKRAN, "rapor-hata.png"), fullPage: true });
     temiz(await metin(s), "hatalı form");
-    await s.fill(kutu("zTotal"), "1,250.50");
+    await s.fill(kutu("zTotal"), "2,250.50");
     await s.fill(kutu("note"), "Checked twice");
     await s.click("main button:has-text('Send the report')");
-    let rapor: { z_total: string; counted_cash: string; note: string | null }[] = [];
+    let rapor: { z_total: string; card: string; counted_cash: string; note: string | null }[] = [];
     for (let i = 0; i < 60 && !rapor.length; i++) {
-      rapor = await sql`SELECT z_total, counted_cash, note FROM cash_reports WHERE date = ${raporGunu} AND branch_id = 'marina'`;
+      rapor = await sql`SELECT z_total, card, counted_cash, note FROM cash_reports WHERE date = ${raporGunu} AND branch_id = 'marina'`;
       if (!rapor.length) await new Promise((r) => setTimeout(r, 250));
     }
-    denetle(Number(rapor[0]?.z_total) === 1250.5 && Number(rapor[0]?.counted_cash) === 1250.5, `"1,250.50" 1250,50 olarak kaydedildi (${JSON.stringify(rapor[0] ?? null)})`);
+    denetle(Number(rapor[0]?.z_total) === 2250.5 && Number(rapor[0]?.card) === 1500 && Number(rapor[0]?.counted_cash) === 1250.5, `"1,250.50" 1250,50 ve "1,500" 1500 olarak kaydedildi (${JSON.stringify(rapor[0] ?? null)})`);
     await durul(s);
     if (!rapor.length) console.log(`      ileti: ${(await ileti(s)).replace(/\n/g, " / ").slice(0, 400)}`);
     await ac(s, `/panel/kasa?gun=${raporGunu}`);
@@ -207,9 +207,12 @@ async function main() {
     const SAYIM = ["/panel/sayim", `/panel/sayim?ay=${addDays(`${ay}-01`, -1).slice(0, 7)}`, "/panel/sayim/tahmini", "/panel/sayim/mal-girisi", "/panel/sayim/eldeki"];
     const gezi: { ad: string; s: Sayfa; sube: string | null; yollar: string[] }[] = [
       { ad: "yönetici", s, sube: "marina", yollar: [...KASA, "/panel/kasa/teslim", ...SAYIM] },
-      { ad: "yönetici (Tuzla)", s, sube: "tuzla", yollar: ["/panel/kasa", `/panel/kasa?gun=${addDays(gun, -6)}`, `/panel/kasa?ay=${ay}`, "/panel/kasa/teslim", "/panel/sayim", "/panel/sayim/eldeki"] },
+      { ad: "yönetici (Tuzla)", s, sube: "tuzla", yollar: ["/panel/kasa", `/panel/kasa?gun=${addDays(gun, -6)}`, `/panel/kasa?ay=${ay}`, "/panel/kasa/teslim", "/panel/sayim", "/panel/sayim/eldeki", "/panel/sayim/gecmis-donem"] },
+      // "Tümü": şube sorulur ya da şubeler yan yana; mağaza: kafe ekranlarının kapalı kartı
+      { ad: "yönetici (Tümü)", s, sube: ALL_BRANCHES, yollar: ["/panel/kasa", `/panel/kasa?ay=${ay}`, "/panel/kasa/teslim", ...SAYIM] },
+      { ad: "yönetici (mağaza)", s, sube: MAGAZA, yollar: ["/panel/kasa", `/panel/kasa?ay=${ay}`, "/panel/kasa/teslim", "/panel/sayim"] },
       { ad: "müdür", s: m, sube: null, yollar: [...KASA, ...SAYIM.slice(0, 4)] },
-      { ad: "personel", s: p, sube: null, yollar: [...KASA.slice(0, 4), "/panel/sayim", "/panel/sayim/mal-girisi", "/panel/sayim/eldeki"] },
+      { ad: "personel", s: p, sube: null, yollar: [...KASA.slice(0, 4), "/panel/sayim", "/panel/sayim/mal-girisi", "/panel/sayim/eldeki", "/panel/kasa/fiyatlar"] },
     ];
     for (const { ad, s: x, sube, yollar } of gezi) {
       if (sube) await sec(sube);

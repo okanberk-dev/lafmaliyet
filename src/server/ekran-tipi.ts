@@ -3,8 +3,10 @@ import "server-only";
 import { screenFeatureOn } from "@/components/panel/nav";
 import { branchFeatures, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { type BranchRow, type BranchScope, tillBranches } from "@/lib/branches";
-import { ekranParadaAcik, paraKapaliHatasiMetni } from "@/lib/ekran-para";
-import { ekranTipteAcik, type SubeTipi, tipliEkran } from "@/lib/sube-tipi";
+import { hataKaydet } from "@/lib/dil/hata";
+import { EKRAN_PARA_SINIFI, ekranParadaAcik, paraKapaliHatasiMetni } from "@/lib/ekran-para";
+import { ekranParaMetin } from "@/lib/ekran-para-metin";
+import { ekranTipteAcik, type SubeTipi, TIPLI_EKRANLAR, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 
 import { currentBranchScope } from "./branch-scope";
 import { listBranches } from "./branches";
@@ -21,6 +23,10 @@ import { UserError } from "./user-error";
  * biçimleyiciye geçmemiş ekranın sayfası "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der, tutar yazan
  * eylemleri reddedilir. İki boyut birlikte kapalıysa tipin metni gelir.
  */
+
+// Eylem retlerinin İngilizcesi (docs/DIL.md › Hata iletileri): ret Türkçe metniyle dolaşır, kişinin dilindeki sözü defterden
+for (const e of TIPLI_EKRANLAR) hataKaydet({ tr: tipKapaliMetni(e, "tr").baslik, en: tipKapaliMetni(e, "en").baslik });
+for (const href of Object.keys(EKRAN_PARA_SINIFI)) hataKaydet({ tr: paraKapaliHatasiMetni(href), en: ekranParaMetin.en.eylem("") });
 
 /**
  * Kapsamın ekran koşulu (tip ve para birimi), isteğin kişisiyle: şubelerle sınırlı yöneticinin "Tümü"sünde ve online kanalında
