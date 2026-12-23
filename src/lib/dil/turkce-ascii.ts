@@ -179,7 +179,7 @@ temizlensin temizler temizleyin temizlik temkinli temposu tempoyla tercih termin
 teslimde teslimden teslime teslimi teslimleri tipi tire tireden toplam toplama toplamda toplamdaki toplamdan
 toplamlara toplu transferde transfere transferi transferin transferine transferiyle transferle turuncu tut
 tutacak tutar tutarda tutardaki tutardan tutarla tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa
-tuttu tutulmadan tutulmaz tutulur tutuluyor tutun tutup tutuyor ucu un una unda undan unki unun unuttum
+tuttu tutulmadan tutulmaz tutulur tutuluyor tutun tutup tutuyor ucu ucuza un una unda undan unki unun unuttum
 unutulan unvan urun uyan uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar uygulamaya
 uygulamayla uygulamaz uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz uygular uygun uyku uykuya
 uymuyor uyumaz uyumlu uyumu uyumunu uyuyor uzakta uzaktaki uzaktan uzat uzatma uzun uzunsa vade vakti var
