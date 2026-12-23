@@ -3,6 +3,7 @@
 import { Camera, ImagePlus, LoaderCircle, RotateCw, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
+import { useDil } from "@/components/dil/dil-saglayici";
 import { useKitMetni } from "@/components/ui/kit-dili";
 import { Button } from "@/components/ui/button";
 import { formatBytes } from "@/lib/documents";
@@ -77,6 +78,7 @@ function post(url: string, body: FormData | string, onSent?: () => void): Promis
  * Vermeyende ekran parçaları birleştiremezse uyarır, ayrı yüklemez.
  */
 export function usePhotoUpload() {
+  const dil = useDil();
   const [phase, setPhase] = useState<PhotoPhase>({ kind: "idle" });
   const busy = phase.kind === "scanning" || phase.kind === "compressing" || phase.kind === "uploading" || phase.kind === "reading";
   // Açık tarama ekranı: sayfa değişirse kapanır
@@ -86,7 +88,7 @@ export function usePhotoUpload() {
   function finish(res: { status: number; body: unknown }): PhotoUploadResponse | null {
     const ok = res.status === 200 && Boolean(res.body) && (res.body as { ok?: unknown }).ok === true;
     if (!ok) {
-      setPhase({ kind: "error", message: uploadErrorText(res.status, res.body) });
+      setPhase({ kind: "error", message: uploadErrorText(res.status, res.body, dil) });
       return null;
     }
     setPhase({ kind: "idle" });

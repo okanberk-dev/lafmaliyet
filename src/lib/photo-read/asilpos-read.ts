@@ -21,6 +21,8 @@ import { printedAmount, round2 } from "./common";
 import { OCR_MODEL } from "./models";
 import { okcPaperView, slipWithZTraces } from "./okc";
 import type { KasaOkc } from "./schemas";
+import type { Dil } from "@/lib/dil";
+import { fotoMetin } from "./foto-metin";
 
 /** Bir okuma adımının sonucu (yapay zekâ ya da kod) */
 export type ReadStep = { ok: true; data: KasaOkc; model: string } | { ok: false; code: AiErrorCode | "ocr"; message: string };
@@ -98,9 +100,10 @@ async function code(d: AsilposReadDeps, steps: string[], failure: ReadFailure): 
  * yapay zekânın hatasını eskisi gibi gösterir ("rakamları elle yazın", gerekirse "Yeniden dene"); kod okunuşu yine
  * yöneticinin karşılaştırmasına gider. Gün sonu fotoğrafı kartı bu metni göstermez (personelden rakam istenmez)
  */
-export function formFailureOf(r: AsilposReadResult): ReadFailure | null {
+export function formFailureOf(r: AsilposReadResult, dil: Dil = "tr"): ReadFailure | null {
+  const m = fotoMetin(dil);
   if (r.source === "ai" && r.raw) return null;
-  return r.aiError ?? r.error ?? { code: "ocr", message: "Fotoğraf okunamadı; rakamları elle yazın." };
+  return r.aiError ?? r.error ?? { code: "ocr", message: m.asilposRead.fotografOkunamadiRakamlariElle };
 }
 
 const TOL = 0.01;

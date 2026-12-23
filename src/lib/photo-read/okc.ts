@@ -9,12 +9,37 @@
 
 import type { OkcProvider } from "@/lib/asilpos/day";
 import type { ParaBicimi } from "@/lib/format";
-import { normalizeVat, OKC_PREFILL_ENABLED, OKC_SUGGEST_TEXT, okcChecks, SUM_TOL, zNoNumber, type OkcContext, type OkcField, type OkcFigures, type OkcVatGroup } from "@/lib/okc-z";
+import {
+  normalizeVat,
+  OKC_PREFILL_ENABLED,
+  okcChecks,
+  SUM_TOL,
+  zNoNumber,
+  type OkcContext,
+  type OkcField,
+  type OkcFigures,
+  type OkcVatGroup,
+  okcSuggestText,
+} from "@/lib/okc-z";
 import { addDays, dayMonthTR } from "@/lib/reminders";
 
-import { businessDayOf, clean, IMAGE_ISSUES, ISSUE_TEXT, lowest, printedAmount, round2, UNREADABLE_TEXT, type Confidence } from "./common";
-import { dayCheck, failed, FISCAL_Z_CARD_TEXT, issueChecks, looksLike, mismatchCheck, ordered, type CashReading, type ReadCheck, type ReadField, type ReadValue } from "./kasa";
+import { businessDayOf, clean, IMAGE_ISSUES, lowest, printedAmount, round2, type Confidence, issueText, unreadableText } from "./common";
+import {
+  dayCheck,
+  failed,
+  issueChecks,
+  looksLike,
+  mismatchCheck,
+  ordered,
+  type CashReading,
+  type ReadCheck,
+  type ReadField,
+  type ReadValue,
+  fiscalZCardText,
+} from "./kasa";
 import type { AmountRaw, KasaOkc } from "./schemas";
+import type { Dil } from "@/lib/dil";
+import { fotoMetin } from "./foto-metin";
 
 export interface OkcReadContext extends OkcContext {
   /**
@@ -25,22 +50,25 @@ export interface OkcReadContext extends OkcContext {
 }
 
 /** Uzun fişin kesik kalan kısmı (bu türde ayrı metin, plan §3.4) */
-export const OKC_CUT_OFF_TEXT = "Fişin bir kısmı fotoğrafta yok; kalan kısmını ayrıca çekin.";
+export const okcCutOffText = (dil: Dil = "tr") => fotoMetin(dil).okc.fisinBirKismiFotografta;
+export const OKC_CUT_OFF_TEXT = okcCutOffText();
 
 /** Tek fotoğrafta temel alanlardan biri tutmadı ya da düşük güvende: üst / alt yarı önerisi (plan §3.4, D11) */
-export const OKC_HALVES_TEXT = "Fişin üst ve alt yarısını ayrı çekerseniz rakamlar daha net okunur.";
+export const okcHalvesText = (dil: Dil = "tr") => fotoMetin(dil).okc.fisinUstVeAlt;
+export const OKC_HALVES_TEXT = okcHalvesText();
 
 /** Yanlış belgenin metni (plan §3.3); ModPOS Z'si ModPOS bölümüne okutulabilir */
-function wrongOkcDocument(documentType: KasaOkc["documentType"]): CashReading {
+function wrongOkcDocument(documentType: KasaOkc["documentType"], dil: Dil = "tr"): CashReading {
+  const m = fotoMetin(dil);
   switch (documentType) {
     case "software_z":
-      return failed("kasa-okc", "Bu eski kasanın Z raporu gibi görünüyor.", "kasa-z");
+      return failed("kasa-okc", m.okc.buEskiKasaninZ, "kasa-z");
     case "x_report":
-      return failed("kasa-okc", "Bu bir X raporu (gün içi) gibi görünüyor; yazarkasadan Z raporunu alıp çekin.");
+      return failed("kasa-okc", m.okc.buBirXRaporu);
     case "period_report":
-      return failed("kasa-okc", "Bu bir mali hafıza / dönem raporu gibi görünüyor; günün Z raporunu çekin.");
+      return failed("kasa-okc", m.okc.buBirMaliHafiza);
     default:
-      return failed("kasa-okc", `${looksLike(documentType)} Yazarkasanın Z raporunun fotoğrafını çekin.`);
+      return failed("kasa-okc", m.okc.yazarkasaninZRaporununFotografini(looksLike(documentType, dil)));
   }
 }
 
@@ -50,20 +78,25 @@ function wrongOkcDocument(documentType: KasaOkc["documentType"]): CashReading {
  * Ayrı mali Z basan cihazda (TokenX) ya da cihaz bilinmiyorsa yazarkasanın Z'si istenir; Pavo ayrı mali Z basmaz
  * (AsilPOS'ta `zReport: false`), orada Pavo'nun gün sonu fişi (detaylı Z) istenir
  */
-export const OKC_SOFTWARE_Z_ASILPOS_TEXT = "Bu kasanın (AsilPOS) gün sonu gibi görünüyor; onun rakamları panele kendiliğinden gelir. Banka POS'un (yazarkasa) Z raporunu çekin.";
+export const okcSoftwareZAsilposText = (dil: Dil = "tr") => fotoMetin(dil).okc.buKasaninAsilposGun;
+export const OKC_SOFTWARE_Z_ASILPOS_TEXT = okcSoftwareZAsilposText();
 /** Aynısı Tuzla'nın Beko'sunda (tokenkablo): Z'yi personel cihazdan elle alır */
-export const OKC_SOFTWARE_Z_BEKO_TEXT = "Bu kasanın (AsilPOS) gün sonu gibi görünüyor; onun rakamları panele kendiliğinden gelir. Beko yazarkasadan alınan Z raporunun fotoğrafını çekin.";
+export const okcSoftwareZBekoText = (dil: Dil = "tr") => fotoMetin(dil).okc.buKasaninAsilposGun2;
+export const OKC_SOFTWARE_Z_BEKO_TEXT = okcSoftwareZBekoText();
 /** Aynısı Pavo gününde (24 Kasım 2026, Marina): Pavo ayrı mali Z basmaz, gün sonu fişi istenir */
-export const OKC_SOFTWARE_Z_PAVO_TEXT = "Bu AsilPOS'un kendi raporu (mali Z değil); rakamları panele kendiliğinden gelir. Pavo'nun gün sonu fişinin (detaylı Z) fotoğrafını çekin.";
+export const okcSoftwareZPavoText = (dil: Dil = "tr") => fotoMetin(dil).okc.buAsilposKendiRaporu;
+export const OKC_SOFTWARE_Z_PAVO_TEXT = okcSoftwareZPavoText();
 
 /** Yalnız banka gün sonu fişi okundu (ModPOS günü, ayrı mali Z basan cihaz): yazarkasanın Z'si de istenir */
-export const OKC_BATCH_SLIP_TEXT = "Bu banka gün sonu fişi; yalnız Banka gün sonu okundu. Yazarkasanın Z raporunu da çekin.";
+export const okcBatchSlipText = (dil: Dil = "tr") => fotoMetin(dil).okc.buBankaGunSonu;
+export const OKC_BATCH_SLIP_TEXT = okcBatchSlipText();
 /**
  * Aynısı AsilPOS gününde (ayrı mali Z basmayan cihaz, ör. Pavo): yazarkasa rakamları AsilPOS'tan gelir, ikinci bir Z
  * istenmez (24 Kasım 2026, Marina: kör kasada AsilPOS'un bastığı kâğıtta yalnız banka gün sonu var; "Z değil, Z'yi de
  * çekin" yanlış yönergeydi)
  */
-export const OKC_BATCH_SLIP_ASILPOS_TEXT = "Banka gün sonu okundu; yazarkasa rakamları AsilPOS'tan gelir.";
+export const okcBatchSlipAsilposText = (dil: Dil = "tr") => fotoMetin(dil).okc.bankaGunSonuOkundu;
+export const OKC_BATCH_SLIP_ASILPOS_TEXT = okcBatchSlipAsilposText();
 
 /** Günün yazarkasa cihazı (AsilPOS'un `okc`'si): sağlayıcı ve ayrı mali Z basıyor mu */
 export interface AsilposOkcDevice {
@@ -78,11 +111,11 @@ const separateZ = (device: AsilposOkcDevice | null | undefined) => !device || (d
  * Yazarkasa okumasını AsilPOS gününe uyarlar: ModPOS bölümüne okutma önerisi kalkar; ayrı mali Z basmayan cihazda (Pavo)
  * yazılım Z'sinin metni Pavo'nun fişini, yalnız banka gün sonunun bilgisi "rakamlar AsilPOS'tan gelir" der
  */
-export function okcReadingOnAsilposDay(r: CashReading, device?: AsilposOkcDevice | null): CashReading {
+export function okcReadingOnAsilposDay(r: CashReading, device?: AsilposOkcDevice | null, dil: Dil = "tr"): CashReading {
   if (r.kind !== "kasa-okc") return r;
-  if (!r.ok) return r.switchTo === "kasa-z" ? { ...r, error: device?.provider === "tokenkablo" ? OKC_SOFTWARE_Z_BEKO_TEXT : separateZ(device) ? OKC_SOFTWARE_Z_ASILPOS_TEXT : OKC_SOFTWARE_Z_PAVO_TEXT, switchTo: null } : r;
-  if (separateZ(device) || !r.checks.some((c) => c.text === OKC_BATCH_SLIP_TEXT)) return r;
-  return { ...r, checks: r.checks.map((c) => (c.text === OKC_BATCH_SLIP_TEXT ? { ...c, text: OKC_BATCH_SLIP_ASILPOS_TEXT } : c)) };
+  if (!r.ok) return r.switchTo === "kasa-z" ? { ...r, error: device?.provider === "tokenkablo" ? okcSoftwareZBekoText(dil) : separateZ(device) ? okcSoftwareZAsilposText(dil) : okcSoftwareZPavoText(dil), switchTo: null } : r;
+  if (separateZ(device) || !r.checks.some((c) => c.text === okcBatchSlipText(dil))) return r;
+  return { ...r, checks: r.checks.map((c) => (c.text === okcBatchSlipText(dil) ? { ...c, text: okcBatchSlipAsilposText(dil) } : c)) };
 }
 
 /**
@@ -146,7 +179,8 @@ export function okcPaperView(raw: KasaOkc): KasaOkc {
 }
 
 /** AsilPOS'un banka gün sonu kâğıdı okundu ama banka satırları yok (kadraj dışı ya da "İşlem yok") */
-export const OKC_ASILPOS_BANK_UNREAD_TEXT = "Bu AsilPOS'un banka gün sonu kâğıdı ama banka satırları okunamadı; Bankalar ve TOPLAM görünecek şekilde yeniden çekin.";
+export const okcAsilposBankUnreadText = (dil: Dil = "tr") => fotoMetin(dil).okc.buAsilposBankaGun;
+export const OKC_ASILPOS_BANK_UNREAD_TEXT = okcAsilposBankUnreadText();
 
 /**
  * Yalnız banka gün sonu fişi okundu ama Z'nin izleri var (Z no, günün toplamı, nakit / kart / yemek kartı / diğer satırı,
@@ -177,7 +211,8 @@ const PAY_FIELD = { cash: "okcCash", card: "okcCard", meal_card: "okcMealCard", 
 const slipDayFits = (slipDay: string, day: string) => slipDay === day || slipDay === addDays(day, 1);
 
 /** Banka gün sonu fişlerinin neti (net yoksa satış − iade) ve uyarıları (bugünkü normalizePos kuralları) */
-function batchesOf(raw: KasaOkc, day: string, para: ParaBicimi): { value: number; confidence: Confidence; count: number; checks: ReadCheck[]; dayWarned: boolean } | null {
+function batchesOf(raw: KasaOkc, day: string, para: ParaBicimi, dil: Dil = "tr"): { value: number; confidence: Confidence; count: number; checks: ReadCheck[]; dayWarned: boolean } | null {
+  const m = fotoMetin(dil);
   let value = 0;
   let confidence: Confidence = "high";
   let count = 0;
@@ -193,14 +228,14 @@ function batchesOf(raw: KasaOkc, day: string, para: ParaBicimi): { value: number
       [b.salesTotal, sales],
       [b.refundTotal, refunds],
     ] as [AmountRaw, ReturnType<typeof printedAmount> | null][]) {
-      if (r?.mismatch) checks.push(mismatchCheck("bankPos", a));
+      if (r?.mismatch) checks.push(mismatchCheck("bankPos", a, dil));
     }
     const computed = sales.value === null ? null : round2(sales.value - (refunds?.value ?? 0));
     if (net.value !== null) {
       value += net.value;
       confidence = lowest(confidence, net.confidence);
       if (computed !== null && Math.abs(net.value - computed) >= 1) {
-        checks.push({ fields: ["bankPos"], level: "warn", text: `Banka gün sonunda net ${para.money(net.value)}, satış − iade ${para.money(computed)}; fişle karşılaştırın.` });
+        checks.push({ fields: ["bankPos"], level: "warn", text: m.okc.bankaGunSonundaNet(para.money(net.value), para.money(computed)) });
       }
     } else if (computed !== null) {
       value += computed;
@@ -210,7 +245,7 @@ function batchesOf(raw: KasaOkc, day: string, para: ParaBicimi): { value: number
     const slipDay = businessDayOf(b.date, null);
     if (slipDay && !slipDayFits(slipDay, day) && !warnedDays.has(slipDay)) {
       warnedDays.add(slipDay);
-      checks.push({ fields: ["bankPos"], level: "warn", text: `Banka gün sonu fişinin tarihi ${dayMonthTR(slipDay)}; bu rapor ${dayMonthTR(day)} için. Doğru günün fişi mi?` });
+      checks.push({ fields: ["bankPos"], level: "warn", text: m.okc.bankaGunSonuFisinin(dayMonthTR(slipDay, dil), dayMonthTR(day, dil)) });
     }
   }
   return count ? { value: round2(value), confidence, count, checks, dayWarned: warnedDays.size > 0 } : null;
@@ -220,26 +255,27 @@ function batchesOf(raw: KasaOkc, day: string, para: ParaBicimi): { value: number
  * Yazarkasa Z okuması → forma gidecek değerler, alan durumları ve denetimler. `ctx.prev.cum` yalnız sunucuda verilir
  * (zincir, K6); formdaki canlı denetim kümülatifsiz çalışır.
  */
-export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext, para: ParaBicimi): CashReading {
+export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext, para: ParaBicimi, dil: Dil = "tr"): CashReading {
+  const m = fotoMetin(dil);
   const raw = okcPaperView(read);
-  if (raw.documentType !== "z_report" && raw.documentType !== "batch_slip") return wrongOkcDocument(raw.documentType);
-  if (!raw.readable || raw.issues.includes("not_a_document")) return failed("kasa-okc", raw !== read && raw.documentType === "batch_slip" && !raw.batches.length ? OKC_ASILPOS_BANK_UNREAD_TEXT : UNREADABLE_TEXT);
+  if (raw.documentType !== "z_report" && raw.documentType !== "batch_slip") return wrongOkcDocument(raw.documentType, dil);
+  if (!raw.readable || raw.issues.includes("not_a_document")) return failed("kasa-okc", raw !== read && raw.documentType === "batch_slip" && !raw.batches.length ? okcAsilposBankUnreadText(dil) : unreadableText(dil));
   const values: Partial<Record<ReadField, ReadValue>> = {};
   const checks: (ReadCheck | null)[] = [];
   const issues = (fieldValues: Partial<Record<ReadField, ReadValue>>) =>
-    issueChecks(raw.issues, fieldValues).map((c) => (c.text === ISSUE_TEXT.cut_off ? { ...c, text: OKC_CUT_OFF_TEXT } : c));
+    issueChecks(raw.issues, fieldValues, undefined, dil).map((c) => (c.text === issueText(dil).cut_off ? { ...c, text: okcCutOffText(dil) } : c));
 
   // Yalnız banka gün sonu fişi: yalnız Banka gün sonu okunur (doldurma kapısı açıksa dolar), yazarkasa alanları boş kalır (plan §5.5)
   if (raw.documentType === "batch_slip") {
-    const b = batchesOf(raw, ctx.day, para);
+    const b = batchesOf(raw, ctx.day, para, dil);
     if (b) values.bankPos = { value: b.value, confidence: b.confidence };
     checks.push(...(b?.checks ?? []));
-    if (b && b.count > 1) checks.push({ fields: [], level: "info", text: `${b.count} banka gün sonu toplandı: ${para.money(b.value)}.` });
-    checks.push({ fields: [], level: "info", text: OKC_BATCH_SLIP_TEXT });
+    if (b && b.count > 1) checks.push({ fields: [], level: "info", text: m.okc.bankaGunSonuToplandi(b.count, para.money(b.value)) });
+    checks.push({ fields: [], level: "info", text: okcBatchSlipText(dil) });
     const printedDay = businessDayOf(raw.date, raw.time);
     // Fişin başlık tarihi partilerinkiyle aynı kuralla (ertesi gün de olur) ve partiler zaten uyarmadıysa: tek tarih
     // uyarısı (E-69; önceden ertesi sabah basılmış fişi bir kural kabul edip öbürü uyarıyordu)
-    if (raw.dateConfidence !== "low" && printedDay && !slipDayFits(printedDay, ctx.day) && !b?.dayWarned) checks.push(dayCheck(printedDay, ctx.day, "banka gün sonu fişi mi"));
+    if (raw.dateConfidence !== "low" && printedDay && !slipDayFits(printedDay, ctx.day) && !b?.dayWarned) checks.push(dayCheck(printedDay, ctx.day, m.okc.bankaGunSonuFisi, dil));
     checks.push(...issues(values));
     return { kind: "kasa-okc", ok: true, error: null, switchTo: null, printedDay, values, missing: values.bankPos ? [] : ["bankPos"], checks: ordered(checks) };
   }
@@ -247,7 +283,7 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext, para: ParaBicim
   const imageTrouble = raw.issues.some((i) => IMAGE_ISSUES.includes(i));
   const put = (field: OkcField, a: AmountRaw): number | null => {
     const p = printedAmount(a);
-    if (p.mismatch) checks.push(mismatchCheck(field, a));
+    if (p.mismatch) checks.push(mismatchCheck(field, a, dil));
     if (p.value !== null) values[field] = { value: p.value, confidence: p.confidence };
     return p.value;
   };
@@ -266,8 +302,8 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext, para: ParaBicim
     if (g.rate === 1 || g.rate === 10 || g.rate === 20) {
       const tf = `okcT${g.rate}` as const;
       const vf = `okcV${g.rate}` as const;
-      if (t.mismatch) checks.push(mismatchCheck(tf, g.total));
-      if (v.mismatch) checks.push(mismatchCheck(vf, g.vat));
+      if (t.mismatch) checks.push(mismatchCheck(tf, g.total, dil));
+      if (v.mismatch) checks.push(mismatchCheck(vf, g.vat, dil));
       if (t.value !== null) values[tf] = { value: t.value, confidence: t.confidence };
       if (v.value !== null) values[vf] = { value: v.value, confidence: v.confidence };
     }
@@ -296,19 +332,19 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext, para: ParaBicim
       subTotal = round2(subTotal + (a.value ?? 0));
       subConfidence = lowest(subConfidence, a.value === null ? "low" : a.confidence);
       subRead ||= a.value !== null;
-      if (a.mismatch) checks.push(mismatchCheck("okcCard", line.amount));
+      if (a.mismatch) checks.push(mismatchCheck("okcCard", line.amount, dil));
       continue;
     }
     const field = PAY_FIELD[line.kind];
     add(field, a.value, a.confidence);
-    if (a.mismatch) checks.push(mismatchCheck(field, line.amount));
+    if (a.mismatch) checks.push(mismatchCheck(field, line.amount, dil));
     if (line.kind === "unknown") {
-      checks.push({ fields: ["okcOther"], level: "warn", text: `Tanınmayan ödeme satırı “${label}” (${a.value === null ? "okunamadı" : para.money(a.value)}) Diğer'e eklendi; doğru mu?` });
+      checks.push({ fields: ["okcOther"], level: "warn", text: m.okc.taninmayanOdemeSatiriDiger(label, a.value === null ? m.okc.okunamadi : para.money(a.value)) });
     }
   }
   if (!hasCardLine && subRead) {
     sums.set("okcCard", { value: subTotal, confidence: subConfidence, read: true });
-    checks.push({ fields: [], level: "info", admin: true, text: "Z'de kart satırı yok; banka satırları toplanıp kart yazıldı." });
+    checks.push({ fields: [], level: "info", admin: true, text: m.okc.zKartSatiriYok });
   }
   // Ödeme bölümü okunduysa satırı olmayan nakit ve kart 0'dır (eksikse turuncu)
   const paymentsRead = raw.payments.some((p) => p.kind !== "drawer");
@@ -334,8 +370,8 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext, para: ParaBicim
   const outsideLines = raw.outside.map((o) => printedAmount(o.amount).value).filter((v): v is number => v !== null);
   const outside = outsideLines.length ? round2(outsideLines.reduce((a, v) => a + v, 0)) : null;
   const voids = raw.voids.text === null ? null : printedAmount(raw.voids).value;
-  if (outside !== null && outside > 1) checks.push({ fields: [], level: "info", admin: true, text: `Z'de toplam dışında ${para.money(outside)} tahsilat var (faturalı satış, bilgi fişi…); toplama eklenmedi.` });
-  if (voids !== null && voids > 0) checks.push({ fields: [], level: "info", admin: true, text: `Z'de ${para.money(voids)} fiş iptali var (toplamdan zaten düşülmüş).` });
+  if (outside !== null && outside > 1) checks.push({ fields: [], level: "info", admin: true, text: m.okc.zToplamDisindaTahsilat(para.money(outside)) });
+  if (voids !== null && voids > 0) checks.push({ fields: [], level: "info", admin: true, text: m.okc.zFisIptaliVar(para.money(voids)) });
 
   // Kimlikler (okc-z.ts): alan durumları ve nedenleri
   const num = (f: OkcField) => (values[f] === undefined ? null : Number(values[f]!.value));
@@ -355,7 +391,7 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext, para: ParaBicim
     cumVat,
     totalLabel: raw.dailyTotalLabel,
   };
-  const res = okcChecks(figures, ctx, para);
+  const res = okcChecks(figures, ctx, para, dil);
   for (const [f, s] of Object.entries(res.status) as [OkcField, "confirmed" | "failed"][]) {
     const v = values[f];
     if (!v) continue;
@@ -369,16 +405,16 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext, para: ParaBicim
   }
   // Aynı Z no: okumanın bütünü durur, hiçbir alan yazılmaz, hepsi öneri olur
   if (res.stopped) {
-    const why = res.checks.find((c) => c.whole)?.text ?? "Fişle karşılaştırın.";
+    const why = res.checks.find((c) => c.whole)?.text ?? m.okc.fisleKarsilastirin;
     for (const f of Object.keys(values) as ReadField[]) values[f] = { ...values[f]!, status: "failed", reason: why };
   }
 
   // Aynı şeritte banka gün sonu: Banka gün sonu da okunur (iki fiş toplanır); metin kapıdan bağımsız (dolmayabilir)
-  const b = batchesOf(raw, ctx.day, para);
+  const b = batchesOf(raw, ctx.day, para, dil);
   if (b) {
     values.bankPos = { value: b.value, confidence: b.confidence };
     checks.push(...b.checks);
-    checks.push({ fields: [], level: "info", text: b.count > 1 ? `${b.count} banka gün sonu toplandı: ${para.money(b.value)}.` : `Aynı fişte banka gün sonu da var: Banka gün sonu ${para.money(b.value)}.` });
+    checks.push({ fields: [], level: "info", text: b.count > 1 ? m.okc.bankaGunSonuToplandi(b.count, para.money(b.value)) : m.okc.ayniFisteBankaGun(para.money(b.value)) });
   }
 
   // Tarih (plan §5.4): düşük güvenli tarih denetlenmez; ertesi sabah alınan Z yalnız istisna açıkken bu güne sayılır
@@ -388,8 +424,8 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext, para: ParaBicim
     const cur = zNoNumber(zNo);
     const morning = /^(\d{1,2})[:.](\d{2})/.exec(raw.time?.trim() ?? "");
     const nextMorning = ctx.nextMorningZ && printedDay === addDays(ctx.day, 1) && morning !== null && Number(morning[1]) >= 5 && cur !== null && prevNo !== null && cur === prevNo + 1;
-    if (nextMorning) checks.push({ fields: [], level: "info", admin: true, text: `Z ertesi sabah alınmış (${dayMonthTR(printedDay)} ${morning[1].padStart(2, "0")}:${morning[2]}); bu güne yazıldı.` });
-    else checks.push(dayCheck(printedDay, ctx.day, "Z raporu mu"));
+    if (nextMorning) checks.push({ fields: [], level: "info", admin: true, text: m.okc.zErtesiSabahAlinmis(dayMonthTR(printedDay, dil), morning[1].padStart(2, "0"), morning[2]) });
+    else checks.push(dayCheck(printedDay, ctx.day, m.okc.zRaporuMu, dil));
   }
   checks.push(...issues(values));
 
@@ -473,12 +509,12 @@ export function okcNeedsHalves(r: CashReading): boolean {
  * yazın). Yazarkasa okuması forma kendiliğinden yazılmadıkça (`OKC_PREFILL_ENABLED`) `bankPos` öneri olarak döner:
  * güveni "low" (eski sayfanın `prefillPlan`'ı yalnız düşük güvenli değeri yazmaz) ve nedeni.
  */
-export function okcToLegacyPos(r: CashReading, o: { okcPrefill?: boolean } = {}): CashReading {
-  if (!r.ok) return { ...failed("kasa-pos", r.error ?? UNREADABLE_TEXT, r.switchTo === "kasa-z" ? "kasa-z" : null), ...(r.advice ? { advice: true } : {}) };
+export function okcToLegacyPos(r: CashReading, o: { okcPrefill?: boolean } = {}, dil: Dil = "tr"): CashReading {
+  if (!r.ok) return { ...failed("kasa-pos", r.error ?? unreadableText(dil), r.switchTo === "kasa-z" ? "kasa-z" : null), ...(r.advice ? { advice: true } : {}) };
   const bank = r.values.bankPos;
-  if (!bank) return { ...failed("kasa-pos", FISCAL_Z_CARD_TEXT), advice: true, printedDay: r.printedDay };
+  if (!bank) return { ...failed("kasa-pos", fiscalZCardText(dil)), advice: true, printedDay: r.printedDay };
   const prefill = o.okcPrefill ?? OKC_PREFILL_ENABLED;
-  const value: ReadValue = prefill ? { value: bank.value, confidence: bank.confidence } : { value: bank.value, confidence: "low", status: "failed", reason: OKC_SUGGEST_TEXT };
+  const value: ReadValue = prefill ? { value: bank.value, confidence: bank.confidence } : { value: bank.value, confidence: "low", status: "failed", reason: okcSuggestText(dil) };
   return {
     kind: "kasa-pos",
     ok: true,

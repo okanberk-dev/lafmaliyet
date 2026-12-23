@@ -3,6 +3,8 @@ import type { CashOutKind } from "@/lib/cash-outs";
 import { KASA_YAZARI } from "./eski-adlar";
 
 import type { PosCashMove } from "./day";
+import type { Dil } from "@/lib/dil";
+import { asilposKasaMetin } from "./kasa-metin";
 
 /**
  * AsilPOS'un kasa hareketleri → panelin "Kasadan çıkanlar"ı (Faz 3, 23 Kasım 2026; sahibin kararı: docs/ASILPOS.md "Soru
@@ -168,21 +170,26 @@ export function asilposAwaitingCategory(
 }
 
 /** AsilPOS satırının metinleri (eylemlerin reddi, pencere ve kart) */
-export const ASILPOS_CASH_OUT_TEXT = {
-  /** Tutar, tür ya da gün değiştirilmek istendi */
-  locked: "Bu satır AsilPOS'un kasa hareketinden geldi: tutarı, türü ve günü AsilPOS'tan gelir, burada değişmez. Fiş fotoğrafı, yer, belge ve kategori eklenebilir.",
-  /** Silinmek istendi */
-  delete:
-    "AsilPOS'tan gelen satır silinmez: gün yeniden gönderilince geri gelir. Hareket yanlışsa AsilPOS'ta düzeltilip gün yeniden gönderilir; deneme günüyse Ayarlar › AsilPOS'ta günün kaydı silinince satır da kalkar.",
-  /** Penceredeki kısa not ("AsilPOS'tan geldi" başlığının altında) */
-  hint: "Tutar, tür ve gün AsilPOS'tan gelir, burada değişmez; fiş, yer, belge ve kategori buradan eklenir.",
-  /** Personel AsilPOS gününe satır eklemek istedi (staffAsilposEntryClosed; kapı: src/server/cash-outs/guard.ts) */
-  staffAdd:
-    "AsilPOS günü: kasadan çıkan para AsilPOS'ta kasa hareketi olarak girilir, gün sonuyla buraya kendiliğinden gelir. Gelen satıra fiş fotoğrafını ve kategoriyi buradan eklersiniz.",
-} as const;
+export const asilposCashOutText = (dil: Dil = "tr") => {
+  const soz = asilposKasaMetin(dil);
+  return {
+    /** Tutar, tür ya da gün değiştirilmek istendi */
+    locked: soz.cashMoves.buSatirAsilposKasa,
+    /** Silinmek istendi */
+    delete:
+      soz.cashMoves.asilposGelenSatirSilinmez,
+    /** Penceredeki kısa not ("AsilPOS'tan geldi" başlığının altında) */
+    hint: soz.cashMoves.tutarTurVeGun,
+    /** Personel AsilPOS gününe satır eklemek istedi (staffAsilposEntryClosed; kapı: src/server/cash-outs/guard.ts) */
+    staffAdd:
+      soz.cashMoves.asilposGunuKasadanCikan,
+  } as const;
+};
+export const ASILPOS_CASH_OUT_TEXT = asilposCashOutText();
 
 /** AsilPOS gününde personelin Kasa sayfasında ekleme düğmelerinin yerindeki kısa satır (kasadan çıkanlar ve zayi / ikram kartı) */
-export const ASILPOS_STAFF_ENTRY_LINE = "AsilPOS günü: harcama ve ikram/zayi AsilPOS'tan girilir";
+export const asilposStaffEntryLine = (dil: Dil = "tr") => asilposKasaMetin(dil).cashMoves.asilposGunuHarcamaVe;
+export const ASILPOS_STAFF_ENTRY_LINE = asilposStaffEntryLine();
 
 /**
  * Personel Kasa sayfasından kasadan çıkan ve ikram / zayi ekleyemez mi (sahibin kararı, 24 Kasım 2026: "sadece gün sonu
@@ -203,7 +210,7 @@ export function staffAsilposEntryClosed(o: { admin: boolean; asilposDay: boolean
  * satırda (asilposId yok) hep null. Bütün yazım yolları (personelin ve yöneticinin eylemleri, onaylanan istek, tedarikçi
  * ödemesi) bundan geçer; AsilPOS'un kendi eşitlemesi geçmez
  */
-export function asilposCashOutChange(prev: { asilposId: string | null; kind: CashOutKind; amount: number; date: string }, next: { kind: CashOutKind; amount: number; date: string }): string | null {
+export function asilposCashOutChange(prev: { asilposId: string | null; kind: CashOutKind; amount: number; date: string }, next: { kind: CashOutKind; amount: number; date: string }, dil: Dil = "tr"): string | null {
   if (!prev.asilposId) return null;
-  return prev.kind !== next.kind || !sameAmount(prev.amount, next.amount) || prev.date !== next.date ? ASILPOS_CASH_OUT_TEXT.locked : null;
+  return prev.kind !== next.kind || !sameAmount(prev.amount, next.amount) || prev.date !== next.date ? asilposCashOutText(dil).locked : null;
 }

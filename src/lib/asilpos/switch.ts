@@ -1,5 +1,6 @@
 import { isCalendarDay, ASILPOS_SWITCH_MIN, readAsilposSwitchDay } from "@/lib/constants";
 import { genitive } from "@/lib/recipe-change";
+import type { Dil } from "@/lib/dil";
 import { ESKI_KASA, type KasaName } from "./kasa-adi";
 import { addDays, dayMonthTR, daysBetween, shiftMonth } from "@/lib/reminders";
 
@@ -114,8 +115,8 @@ export function switchAffectedMonths(prev: string | null, next: string | null, t
 }
 
 /** "2026-11-10" → "10 Kasım 2026" */
-export function dayMonthYearTR(day: string): string {
-  return `${dayMonthTR(day)} ${day.slice(0, 4)}`;
+export function dayMonthYearTR(day: string, dil: Dil = "tr"): string {
+  return `${dayMonthTR(day, dil)} ${day.slice(0, 4)}`;
 }
 
 /** Geçiş gününe kalan gün: "yarın", "4 gün sonra"; bugün ya da geçmişse null */

@@ -6,6 +6,8 @@
  */
 
 import { addDays } from "./reminders";
+import type { Dil } from "./dil";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
 
 /**
  * `kasa-okc`: yazarkasanın (banka POS) mali Z'si (dalga 13 PR-b). `kasa-pos` (banka gün sonu fişi) eski fotoğraflar ve
@@ -22,7 +24,8 @@ export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 /** Kısa kenarı bundan küçük fotoğrafta rakam okunmaz; uzun kenarı bundan büyüğü küçültülmemiştir */
 export const MIN_PHOTO_EDGE = 200;
 export const MAX_PHOTO_EDGE = 4096;
-export const PHOTO_SIZE_ERROR = "Fotoğraf çok küçük ya da çok büyük; yeniden çekin.";
+export const photoSizeError = (dil: Dil = "tr") => kasaRaporuMetin(dil).photoRules.fotografCokKucukYa;
+export const PHOTO_SIZE_ERROR = photoSizeError();
 
 /** Bir kayda bağlanmamış (form bırakılmış) fotoğraf bu kadar gün sonra silinir */
 export const UNLINKED_DAYS = 2;
@@ -44,16 +47,21 @@ export const MAX_READS_PER_PHOTO = 3;
 export const MAX_REPORT_PHOTOS = 6;
 /** Yazarkasa (banka POS) Z bölümüne en çok bu kadar fotoğraf: uzun fiş üst ve alt parça olarak çekilir (docs/planlar/okc-z.md §3.4) */
 export const MAX_OKC_PHOTOS = 3;
-export const OKC_PHOTOS_TEXT = `Yazarkasa Z bölümüne en çok ${MAX_OKC_PHOTOS} fotoğraf eklenir`;
+export const okcPhotosText = (dil: Dil = "tr") => {
+  const m = kasaRaporuMetin(dil);
+  return m.photoRules.yazarkasaZBolumuneEn(MAX_OKC_PHOTOS);
+};
+export const OKC_PHOTOS_TEXT = okcPhotosText();
 
 /** Fotoğraftan okumanın durumu (src/server/ai/claude.ts aiStatus): açık, kapalı, anahtar yok, bugünkü sınır doldu */
 export type ReadingState = "on" | "off" | "nokey" | "cap";
 
 /** Okuma açık değilken fotoğraf düğmelerinin altındaki tek satır (fotoğraf yine kanıt olarak eklenir) */
-export function readingOffText(state: ReadingState, admin: boolean): string | null {
-  if (state === "nokey") return "Fotoğraftan okuma bu ortamda kapalı; rakamları elle yazın.";
-  if (state === "off") return `Fotoğraftan okuma kapalı; rakamları elle yazın.${admin ? " Ayarlar › Fotoğraftan okuma'dan açılır." : ""}`;
-  if (state === "cap") return "Bugünkü okuma sınırı doldu; fotoğraf yine eklenir.";
+export function readingOffText(state: ReadingState, admin: boolean, dil: Dil = "tr"): string | null {
+  const m = kasaRaporuMetin(dil);
+  if (state === "nokey") return m.photoRules.fotograftanOkumaBuOrtamda;
+  if (state === "off") return m.photoRules.fotograftanOkumaKapaliRakamlari(admin ? m.photoRules.ayarlarFotograftanOkumaAcilir : "");
+  if (state === "cap") return m.photoRules.bugunkuOkumaSiniriDoldu;
   return null;
 }
 
@@ -78,13 +86,17 @@ export function uploadRule(role: "admin" | "staff", kind: PhotoKind, day: string
   return "open-or-late";
 }
 
-export const PHOTO_KIND_LABEL: Record<PhotoKind, string> = {
-  "kasa-z": "Z raporu",
-  "kasa-pos": "Banka POS",
-  "kasa-okc": "Yazarkasa Z",
-  fis: "Fiş",
-  kontrol: "Kontrol listesi",
+export const photoKindLabel = (dil: Dil = "tr"): Record<PhotoKind, string> => {
+  const m = kasaRaporuMetin(dil);
+  return {
+    "kasa-z": m.photoRules.zRaporu,
+    "kasa-pos": m.photoRules.bankaPos,
+    "kasa-okc": m.photoRules.yazarkasaZ,
+    fis: m.photoRules.fis,
+    kontrol: m.photoRules.kontrolListesi,
+  };
 };
+export const PHOTO_KIND_LABEL = photoKindLabel();
 
 export function isPhotoKind(v: unknown): v is PhotoKind {
   return typeof v === "string" && (PHOTO_KINDS as readonly string[]).includes(v);
@@ -156,11 +168,11 @@ function positive(width: number, height: number) {
 }
 
 /** Ölçü sınırların dışındaysa hata metni (ölçü okunamadıysa denetlenmez: tür zaten içerikten denetlendi) */
-export function sizeProblem(size: { width: number; height: number } | null): string | null {
+export function sizeProblem(size: { width: number; height: number } | null, dil: Dil = "tr"): string | null {
   if (!size) return null;
   const long = Math.max(size.width, size.height);
   const short = Math.min(size.width, size.height);
-  return long > MAX_PHOTO_EDGE || short < MIN_PHOTO_EDGE ? PHOTO_SIZE_ERROR : null;
+  return long > MAX_PHOTO_EDGE || short < MIN_PHOTO_EDGE ? photoSizeError(dil) : null;
 }
 
 /** Şimdiden `days` gün sonrası */
@@ -202,10 +214,11 @@ export function photoViewDecision(
  * "Z raporu · 23:52 · Ayşe"; `label` türün adının yerine (AsilPOS gününde "Pavo gün sonu fişi"). Kasanın imzalı ucundan
  * gelen fotoğraf (`from: "asilpos"`, GF1): "Pavo gün sonu fişi · AsilPOS'tan · Ayşe · 23:52" (ad kasiyerin bildirdiği)
  */
-export function photoCaption(kind: PhotoKind, createdAt: Date | string, byName: string | null, label?: string, from?: "asilpos"): string {
+export function photoCaption(kind: PhotoKind, createdAt: Date | string, byName: string | null, label?: string, from?: "asilpos", dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
   const time = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date(createdAt));
-  if (from === "asilpos") return [label ?? PHOTO_KIND_LABEL[kind], "AsilPOS'tan", byName, time].filter(Boolean).join(" · ");
-  return [label ?? PHOTO_KIND_LABEL[kind], time, byName].filter(Boolean).join(" · ");
+  if (from === "asilpos") return [label ?? photoKindLabel(dil)[kind], m.photoRules.asilpos, byName, time].filter(Boolean).join(" · ");
+  return [label ?? photoKindLabel(dil)[kind], time, byName].filter(Boolean).join(" · ");
 }
 
 function errorOf(body: unknown): string | null {
@@ -215,12 +228,13 @@ function errorOf(body: unknown): string | null {
 }
 
 /** Yükleme hatası: sunucunun JSON hatası, yoksa (ör. barındırmanın 413'ü) durum koduna göre */
-export function uploadErrorText(status: number, body: unknown): string {
+export function uploadErrorText(status: number, body: unknown, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
   const msg = errorOf(body);
   if (msg) return msg;
-  if (status === 0) return "Bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.";
-  if (status === 413) return "Fotoğraf 2 MB'tan büyük; uygulama küçültemedi, yeniden deneyin.";
-  if (status === 401 || status === 403) return "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın.";
-  if (status >= 500) return "Fotoğraf kaydedilemedi; biraz sonra yeniden deneyin.";
-  return `Fotoğraf yüklenemedi (hata ${status}).`;
+  if (status === 0) return m.photoRules.baglantiKurulamadiInternetinizi;
+  if (status === 413) return m.photoRules.fotograf2MbBuyuk;
+  if (status === 401 || status === 403) return m.photoRules.oturumKapanmisSayfayiYenileyip;
+  if (status >= 500) return m.photoRules.fotografKaydedilemediBirazSonra;
+  return m.photoRules.fotografYuklenemediHata(status);
 }

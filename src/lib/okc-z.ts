@@ -14,9 +14,12 @@
  * ve bu Z'yi içerdiğini doğrulamazsa çağıran onu vermez (plan §1 adım 0 madde 1).
  */
 
-import { kasaHal, kasaIc } from "./asilpos/kasa-adi";
+import { kasaAdi, kasaHal, kasaIc } from "./asilpos/kasa-adi";
 import { numPossessive, type ParaBicimi } from "./format";
 import { dayMonthTR } from "./reminders";
+import { dilYereli, type Dil } from "./dil";
+import { ortakBicim } from "./dil/ortak-bicim";
+import { okcMetin } from "./okc-metin";
 
 /**
  * Yazarkasa Z okuması forma kendiliğinden yazılsın mı (sahibin kararı bekleniyor): gerçek fotoğraflarla canlı
@@ -27,7 +30,8 @@ import { dayMonthTR } from "./reminders";
 export const OKC_PREFILL_ENABLED: boolean = false;
 
 /** Doldurma kapalıyken önerinin nedeni (personele) */
-export const OKC_SUGGEST_TEXT = "Fotoğraftan okundu; fişle karşılaştırıp yazın.";
+export const okcSuggestText = (dil: Dil = "tr") => okcMetin(dil).fotograftanOkunduFisle;
+export const OKC_SUGGEST_TEXT = okcSuggestText();
 
 /** Toplamlar kuruşa kadar toplanır: 0,05 ₺ pay */
 export const SUM_TOL = 0.05;
@@ -65,28 +69,32 @@ export type OkcField =
 export const OKC_FIELDS: readonly OkcField[] = ["okcZNo", "okcReceipts", "okcTotal", "okcVatTotal", "okcCash", "okcCard", "okcMealCard", "okcOther", "okcT1", "okcV1", "okcT10", "okcV10", "okcT20", "okcV20"];
 
 /** Alanların adı (formdaki etiketlerle aynı sözcükler) */
-export const OKC_FIELD_LABELS: Record<OkcField, string> = {
-  okcZNo: "Yazarkasa Z no",
-  okcReceipts: "Yazarkasa fiş sayısı",
-  okcTotal: "Günlük toplam",
-  okcVatTotal: "Toplam KDV",
-  okcCash: "Yazarkasa nakit",
-  okcCard: "Yazarkasa kredi kartı",
-  okcMealCard: "Yazarkasa yemek kartı",
-  okcOther: "Yazarkasa diğer",
-  okcT1: "%1 toplam",
-  okcV1: "%1 KDV",
-  okcT10: "%10 toplam",
-  okcV10: "%10 KDV",
-  okcT20: "%20 toplam",
-  okcV20: "%20 KDV",
+export const okcFieldLabels = (dil: Dil = "tr"): Record<OkcField, string> => {
+  const soz = okcMetin(dil);
+  return {
+    okcZNo: soz.yazarkasaZNo,
+    okcReceipts: soz.yazarkasaFisSayisi,
+    okcTotal: soz.gunlukToplam,
+    okcVatTotal: soz.toplamKdv,
+    okcCash: soz.yazarkasaNakit,
+    okcCard: soz.yazarkasaKrediKarti,
+    okcMealCard: soz.yazarkasaYemekKarti,
+    okcOther: soz.yazarkasaDiger,
+    okcT1: soz.s1Toplam,
+    okcV1: soz.s1Kdv,
+    okcT10: soz.s10Toplam,
+    okcV10: soz.s10Kdv,
+    okcT20: soz.s20Toplam,
+    okcV20: soz.s20Kdv,
+  };
 };
+export const OKC_FIELD_LABELS = okcFieldLabels();
 
 const totalField = (rate: number): OkcField | null => (OKC_RATES.includes(rate as OkcRate) ? (`okcT${rate}` as OkcField) : null);
 const vatField = (rate: number): OkcField | null => (OKC_RATES.includes(rate as OkcRate) ? (`okcV${rate}` as OkcField) : null);
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
-const pct = (v: number) => `%${Math.round(v * 100)}`;
+const pct = (v: number, dil: Dil) => (dil === "en" ? `${Math.round(v * 100)}%` : `%${Math.round(v * 100)}`);
 
 /** Bir oranın KDV dökümü (KDV dahil toplam ve KDV; MATRAH yalnız basılıysa) */
 export interface OkcVatGroup {
@@ -195,7 +203,8 @@ const GENERAL_TOTAL = /GENEL\s*TOPLAM/i;
  * Kimlikler K1–K9, büyüklük, kümülatif eşitliği, Z no sürekliliği (plan §5.1–§5.3). Önce doğrulayan kimlikler
  * (iki ayrı basılı rakam), sonra çürütenler; "tutmadı" her zaman "doğrulandı"nın önüne geçer.
  */
-export function okcChecks(fig: OkcFigures, ctx: Omit<OkcContext, "day"> & { day?: string }, para: ParaBicimi): OkcCheckResult {
+export function okcChecks(fig: OkcFigures, ctx: Omit<OkcContext, "day"> & { day?: string }, para: ParaBicimi, dil: Dil = "tr"): OkcCheckResult {
+  const soz = okcMetin(dil);
   const confirmed = new Set<OkcField>();
   const failed = new Set<OkcField>();
   /** Başka bir kimlik doğrulamadıysa tutmadı sayılacaklar (ikinci geçişte) */
@@ -227,10 +236,10 @@ export function okcChecks(fig: OkcFigures, ctx: Omit<OkcContext, "day"> & { day?
     if (Math.abs(diff) <= SUM_TOL) {
       if (groups.filter((g) => nz(g.total)).length >= 2) for (const f of ["okcTotal" as const, ...groupTotalFields]) confirmed.add(f);
     } else {
-      const staff = `Oranların toplamı günlük toplamı tutmuyor (${para.money(Math.abs(diff))} fark).`;
+      const staff = soz.oranlarinToplamiGunlukToplami(para.money(Math.abs(diff)));
       fail(groupTotalFields, staff);
       failSoft(["okcTotal"], staff);
-      checks.push({ key: "k1", level: "warn", fields: [...groupTotalFields, "okcTotal"], text: `Oranların toplamı (${para.money(sum)}) günlük toplamı (${para.money(fig.total)}) tutmuyor; fişe bakın.` });
+      checks.push({ key: "k1", level: "warn", fields: [...groupTotalFields, "okcTotal"], text: soz.oranlarinToplamiGunlukToplami2(para.money(sum), para.money(fig.total)) });
     }
   }
 
@@ -243,9 +252,9 @@ export function okcChecks(fig: OkcFigures, ctx: Omit<OkcContext, "day"> & { day?
       if (groups.filter((g) => nz(g.vat)).length >= 2) for (const f of ["okcVatTotal" as const, ...groupVatFields]) confirmed.add(f);
     } else {
       k2Failed = true;
-      const staff = `Oranların KDV'si toplam KDV'yi tutmuyor (${para.money(Math.abs(diff))} fark).`;
+      const staff = soz.oranlarinKdvToplamKdv(para.money(Math.abs(diff)));
       fail(groupVatFields, staff);
-      checks.push({ key: "k2", level: "warn", fields: [...groupVatFields, "okcVatTotal"], text: `Oranların KDV'si (${para.money(sum)}) toplam KDV'yi (${para.money(fig.vatTotal)}) tutmuyor; fişe bakın.` });
+      checks.push({ key: "k2", level: "warn", fields: [...groupVatFields, "okcVatTotal"], text: soz.oranlarinKdvToplamKdv2(para.money(sum), para.money(fig.vatTotal)) });
     }
   }
 
@@ -270,11 +279,11 @@ export function okcChecks(fig: OkcFigures, ctx: Omit<OkcContext, "day"> & { day?
       // Personelin metninde fazlanın tutarı yok: toplam dışı tahsilatın tutarı olabilir (yalnız yöneticiye, D16, D17)
       const staff =
         diff < 0
-          ? `Nakit, kart ve öteki ödemeler toplanınca günlük toplam çıkmıyor (${para.money(Math.abs(diff))} az).`
-          : "Nakit, kart ve öteki ödemeler toplanınca günlük toplamdan fazla çıkıyor; fişle karşılaştırın.";
+          ? soz.nakitKartVeOteki(para.money(Math.abs(diff)))
+          : soz.nakitKartVeOteki2;
       fail(payFields, staff);
       failSoft(["okcTotal"], staff);
-      checks.push({ key: "k4", level: "warn", fields: [...payFields, "okcTotal"], text: `Ödemelerin toplamı (${para.money(sum)}) günlük toplamı (${para.money(fig.total)}) tutmuyor; fişe bakın.` });
+      checks.push({ key: "k4", level: "warn", fields: [...payFields, "okcTotal"], text: soz.odemelerinToplamiGunlukToplami(para.money(sum), para.money(fig.total)) });
     }
   }
 
@@ -294,25 +303,25 @@ export function okcChecks(fig: OkcFigures, ctx: Omit<OkcContext, "day"> & { day?
     else if (cur > prevNo + 1) {
       const gap = cur - prevNo - 1;
       const yesterday = ctx.day ? dayBefore(ctx.day) === prevZ.date : false;
-      const base = `Önceki yazarkasa Z'si ${shownPrev} (${dayMonthTR(prevZ.date)}); bu ${shownCur}.`;
+      const base = soz.oncekiYazarkasaZBu(shownPrev, dayMonthTR(prevZ.date, dil), shownCur);
       checks.push({
         key: "zno-gap",
         level: yesterday ? "warn" : "info",
         fields: yesterday ? ["okcZNo"] : [],
-        text: yesterday ? `${base} Bir günde iki Z alınmış ya da Z no yanlış okunmuş olabilir.` : `${base} Arada ${gap} Z raporu girilmemiş.`,
-        staff: `Önceki Z ${shownPrev}; bu ${shownCur}. Arada bir Z raporu girilmemiş olabilir.`,
+        text: yesterday ? soz.birGundeIkiZ(base) : soz.aradaZRaporuGirilmemis(base, gap),
+        staff: soz.oncekiZBuArada(shownPrev, shownCur),
       });
-      if (yesterday) reason(["okcZNo"], `Önceki Z ${shownPrev}; bu ${shownCur}. Z no'yu fişle karşılaştırın.`);
+      if (yesterday) reason(["okcZNo"], soz.oncekiZBuZ(shownPrev, shownCur));
     } else if (cur === prevNo) {
       stopped = true;
-      const text = `Bu Z no (${shownCur}) ${dayMonthTR(prevZ.date)} raporunda da var; dünkü Z raporu olabilir.`;
+      const text = soz.buZNoRaporunda(shownCur, dayMonthTR(prevZ.date, dil));
       checks.push({ key: "zno-same", level: "warn", fields: [], whole: true, text, staff: text });
     } else if (cumBelow) {
       // Kümülatif de küçük: yeni cihaz / sıfırlanan sayaç (yalnız bilgi; Z no tutmadı sayılmaz)
-      checks.push({ key: "zno-reset", level: "info", fields: [], text: `Z no (${shownCur}) önceki yazarkasa Z'sinden (${shownPrev}) küçük ve kümülatif de önceki saklanandan küçük; yeni cihaz ya da sıfırlanmış sayaç olabilir.` });
+      checks.push({ key: "zno-reset", level: "info", fields: [], text: soz.zNoOncekiYazarkasa(shownCur, shownPrev) });
     } else {
-      fail(["okcZNo"], `Z no (${shownCur}) önceki Z'den (${shownPrev}) büyük olmalı.`);
-      checks.push({ key: "zno-low", level: "warn", fields: ["okcZNo"], text: `Z no (${shownCur}) önceki yazarkasa Z'sinden (${shownPrev}) küçük; eski bir Z raporu ya da FİŞ NO / EKÜ NO okunmuş olabilir.` });
+      fail(["okcZNo"], soz.zNoOncekiZ(shownCur, shownPrev));
+      checks.push({ key: "zno-low", level: "warn", fields: ["okcZNo"], text: soz.zNoOncekiYazarkasa2(shownCur, shownPrev) });
     }
   }
 
@@ -320,44 +329,44 @@ export function okcChecks(fig: OkcFigures, ctx: Omit<OkcContext, "day"> & { day?
   if (cum && cumNo !== null && cur !== null && cur > cumNo && isNum(fig.cumTotal) && isNum(fig.total)) {
     const delta = r2(fig.cumTotal - cum.cumTotal);
     const next = cur === cumNo + 1;
-    const staff = "Günlük toplam fişteki öteki rakamlarla tutmuyor; fişe bakın.";
+    const staff = soz.gunlukToplamFistekiOteki;
     if (next && Math.abs(r2(delta - fig.total)) <= SUM_TOL) {
       confirmed.add("okcTotal");
       confirmed.add("okcZNo");
-      checks.push({ key: "k6-held", level: "info", fields: [], text: `Önceki Z'yle (${cum.zNo.trim()}, ${dayMonthTR(cum.date)}) kümülatif zinciri tutuyor.` });
+      checks.push({ key: "k6-held", level: "info", fields: [], text: soz.oncekiZKumulatifZinciri(cum.zNo.trim(), dayMonthTR(cum.date, dil)) });
       if (isNum(fig.cumVat) && isNum(cum.cumVat) && isNum(fig.vatTotal)) {
         const dv = r2(fig.cumVat - cum.cumVat);
         if (Math.abs(r2(dv - fig.vatTotal)) <= SUM_TOL) confirmed.add("okcVatTotal");
         else {
-          failSoft(["okcVatTotal"], "Toplam KDV fişteki öteki rakamlarla tutmuyor; fişe bakın.");
-          checks.push({ key: "k6-vat", level: "warn", fields: ["okcVatTotal"], text: `Önceki Z'den (${cum.zNo.trim()}) bu yana kümülatif KDV artışı ${para.money(dv)}; toplam KDV ${para.money(fig.vatTotal)}. Biri yanlış okunmuş olabilir.` });
+          failSoft(["okcVatTotal"], soz.toplamKdvFistekiOteki);
+          checks.push({ key: "k6-vat", level: "warn", fields: ["okcVatTotal"], text: soz.oncekiZBuYana(cum.zNo.trim(), para.money(dv), para.money(fig.vatTotal)) });
         }
       }
     } else if (next || delta < fig.total - SUM_TOL) {
       // +1'de fark tutmalı; aralıkta (girilmemiş Z'ler) kümülatif en az günlük toplam kadar büyümeli
       failSoft(["okcTotal"], staff);
-      checks.push({ key: "k6", level: "warn", fields: ["okcTotal"], text: `Önceki Z'den (${cum.zNo.trim()}) bu yana kümülatif artış ${para.money(delta)}; günlük toplam ${para.money(fig.total)}. Biri yanlış okunmuş olabilir.` });
+      checks.push({ key: "k6", level: "warn", fields: ["okcTotal"], text: soz.oncekiZBuYana2(cum.zNo.trim(), para.money(delta), para.money(fig.total)) });
     }
   }
   // Günlük toplam kümülatife eşit ve önceki kümülatif biliniyor: KÜM. satırı okunmuş olabilir (§5.1). Yeni zincirin
   // ilk Z'sinde (Z no ve kümülatif öncekinden küçük) kümülatif günlük toplama eşit olabilir
   const newChain = cumBelow && cur !== null && cumNo !== null && cur < cumNo;
   if (cum && !newChain && isNum(fig.cumTotal) && isNum(fig.total) && Math.abs(fig.cumTotal - fig.total) <= 0.01) {
-    fail(["okcTotal"], "Günlük toplam bir gün için çok büyük; fişin altındaki cihaz toplamı okunmuş olabilir.", true);
-    checks.push({ key: "cum-same", level: "warn", fields: ["okcTotal"], text: "Günlük toplam kümülatif satırla aynı; KÜM. satırı okunmuş olabilir." });
+    fail(["okcTotal"], soz.gunlukToplamBirGun, true);
+    checks.push({ key: "cum-same", level: "warn", fields: ["okcTotal"], text: soz.gunlukToplamKumulatifSatirla });
   }
 
   // Büyüklük (§5.1): ortancanın 5 katından ve 50.000 ₺'den büyük
   const med = median(ctx.recentTotals ?? []);
   if (isNum(fig.total) && med !== null && fig.total > 5 * med && fig.total > 50_000) {
-    fail(["okcTotal"], "Günlük toplam bir gün için çok büyük; fişin altındaki cihaz toplamı okunmuş olabilir.", true);
-    checks.push({ key: "size", level: "warn", fields: ["okcTotal"], text: `Günlük toplam için çok büyük (${para.money(fig.total)}); KÜM. (kümülatif) satırı okunmuş olabilir.` });
+    fail(["okcTotal"], soz.gunlukToplamBirGun, true);
+    checks.push({ key: "size", level: "warn", fields: ["okcTotal"], text: soz.gunlukToplamIcinCok(para.money(fig.total)) });
   }
 
   // GENEL TOPLAM etiketi: bazı cihazlarda kümülatif toplamdır; iki ayrı rakamla doğrulanmadıysa tutmadı sayılır
   if (isNum(fig.total) && fig.totalLabel && GENERAL_TOTAL.test(fig.totalLabel)) {
-    failSoft(["okcTotal"], "Bu rakam fişin altındaki cihaz toplamı olabilir; NET SATIŞ ya da TOPLAM satırına bakın.");
-    checks.push({ key: "general-total", level: "warn", fields: ["okcTotal"], text: "Günlük toplam GENEL TOPLAM satırından okundu; bazı cihazlarda bu kümülatif toplamdır. NET SATIŞ / MALİ VERİ TOPLAM satırıyla karşılaştırın." });
+    failSoft(["okcTotal"], soz.buRakamFisinAltindaki);
+    checks.push({ key: "general-total", level: "warn", fields: ["okcTotal"], text: soz.gunlukToplamGenelToplam });
   }
 
   // K3: her oran KDV ≈ toplam × r / (100 + r); MATRAH + KDV = toplam. Yalnız çürütür: doğrulanmamış olanı (ikisi de
@@ -374,14 +383,14 @@ export function okcChecks(fig: OkcFigures, ctx: Omit<OkcContext, "day"> & { day?
       const expected = r2((g.total * g.rate) / (100 + g.rate));
       if (Math.abs(g.vat - expected) > vTol) {
         const fields = blame();
-        fail(fields, `Bu oranın KDV'si toplamına göre ${para.money(g.vat)} değil, ${para.money(expected)} civarında olmalı.`);
-        checks.push({ key: `k3-${g.rate}`, level: "warn", fields, text: `%${g.rate} KDV'si ${para.money(g.vat)}; bu toplamdan beklenen ${para.money(expected)}. Rakamlardan biri yanlış okunmuş olabilir.` });
+        fail(fields, soz.buOraninKdvToplamina(para.money(g.vat), para.money(expected)));
+        checks.push({ key: `k3-${g.rate}`, level: "warn", fields, text: soz.kdvBuToplamdanBeklenen(g.rate, para.money(g.vat), para.money(expected)) });
       }
     }
     if (isNum(g.base) && isNum(g.vat) && isNum(g.total) && Math.abs(r2(g.base + g.vat - g.total)) > SUM_TOL) {
       const fields = blame();
-      fail(fields, "Bu oranın toplamı ve KDV'si fişteki öteki rakamla tutmuyor; fişe bakın.");
-      checks.push({ key: `k3b-${g.rate}`, level: "warn", fields, text: `%${g.rate} MATRAH (${para.money(g.base)}) + KDV (${para.money(g.vat)}) toplamı (${para.money(g.total)}) tutmuyor; MATRAH grup toplamı diye okunmuş olabilir.` });
+      fail(fields, soz.buOraninToplamiVe);
+      checks.push({ key: `k3b-${g.rate}`, level: "warn", fields, text: soz.matrahKdvToplamiTutmuyor(g.rate, para.money(g.base), para.money(g.vat), para.money(g.total)) });
     }
   }
 
@@ -393,18 +402,18 @@ export function okcChecks(fig: OkcFigures, ctx: Omit<OkcContext, "day"> & { day?
     const hi = Math.max(...ratios) + 0.002;
     const ratio = fig.vatTotal / fig.total;
     if (ratio < lo || ratio > hi) {
-      const range = Math.round(Math.min(...ratios) * 100) === Math.round(Math.max(...ratios) * 100) ? pct(Math.min(...ratios)) : `${pct(Math.min(...ratios))}–${pct(Math.max(...ratios))}`;
-      fail(["okcVatTotal"], `Toplam KDV günlük toplama göre çok ${ratio > hi ? "büyük" : "küçük"}; başka bir satır yazılmış olabilir.`);
-      failSoft(["okcTotal"], "Günlük toplam ile toplam KDV birbirini tutmuyor; fişe bakın.");
-      checks.push({ key: "k5", level: "warn", fields: ["okcVatTotal", "okcTotal"], text: `Toplam KDV günlük toplamın %${numPossessive(ratio * 100)}; ${range} olmalı. KÜM. ya da MATRAH satırı okunmuş olabilir.` });
+      const range = Math.round(Math.min(...ratios) * 100) === Math.round(Math.max(...ratios) * 100) ? pct(Math.min(...ratios), dil) : `${pct(Math.min(...ratios), dil)}–${pct(Math.max(...ratios), dil)}`;
+      fail(["okcVatTotal"], soz.toplamKdvGunlukToplama(ratio > hi ? soz.buyuk : soz.kucuk));
+      failSoft(["okcTotal"], soz.gunlukToplamIleToplam);
+      checks.push({ key: "k5", level: "warn", fields: ["okcVatTotal", "okcTotal"], text: soz.toplamKdvGunlukToplamin(dil === "en" ? ortakBicim(dil).num(ratio * 100) : numPossessive(ratio * 100), range) });
     }
   }
   // K2 tutmadıysa ve K6-KDV doğrulamadıysa toplam KDV de
-  if (k2Failed) failSoft(["okcVatTotal"], reasons[groupVatFields[0] ?? "okcVatTotal"] ?? "Toplam KDV oranların KDV'siyle tutmuyor; fişe bakın.");
+  if (k2Failed) failSoft(["okcVatTotal"], reasons[groupVatFields[0] ?? "okcVatTotal"] ?? soz.toplamKdvOranlarinKdv);
 
   // K7: banka alt satırları kart satırını tutmalı (yalnız bilgi)
   if (isNum(fig.bankSublines) && isNum(fig.card) && Math.abs(r2(fig.bankSublines - fig.card)) > SUM_TOL) {
-    checks.push({ key: "k7", level: "info", fields: [], text: "Banka satırlarının toplamı kart satırını tutmuyor; kartı fişle karşılaştırın." });
+    checks.push({ key: "k7", level: "info", fields: [], text: soz.bankaSatirlarininToplamiKart });
   }
 
   // K8: eski oran (%8, %18) satırında tutar olmaz; oran tanınan oranlardan biri olmalı
@@ -412,17 +421,17 @@ export function okcChecks(fig: OkcFigures, ctx: Omit<OkcContext, "day"> & { day?
     if (!nz(g.total) && !nz(g.vat)) continue;
     const fields = [totalField(g.rate), vatField(g.rate)].filter((f): f is OkcField => f !== null);
     if (OLD_RATES.includes(g.rate)) {
-      checks.push({ key: `k8-${g.rate}`, level: "warn", fields: [], text: `Eski KDV oranı (%${g.rate}) satırında tutar var; fişe bakın.` });
+      checks.push({ key: `k8-${g.rate}`, level: "warn", fields: [], text: soz.eskiKdvOraniSatirinda(g.rate) });
     } else if (!KNOWN_RATES.has(g.rate)) {
-      fail(fields, `KDV oranı (%${g.rate}) alışılmadık; fişe bakın.`);
-      checks.push({ key: `k8-${g.rate}`, level: "warn", fields, text: `Alışılmadık KDV oranı (%${g.rate}); fişe bakın.` });
+      fail(fields, soz.kdvOraniAlisilmadikFise(g.rate));
+      checks.push({ key: `k8-${g.rate}`, level: "warn", fields, text: soz.alisilmadikKdvOraniFise(g.rate) });
     }
   }
 
   // K9: fiş sayısı tam sayı, 0–5.000
   if (fig.receipts !== null && (!Number.isInteger(fig.receipts) || fig.receipts < 0 || fig.receipts > 5000)) {
-    fail(["okcReceipts"], `Fiş sayısı alışılmadık (${fig.receipts.toLocaleString("tr-TR")}); fişe bakın.`);
-    checks.push({ key: "k9", level: "warn", fields: ["okcReceipts"], text: `Fiş sayısı alışılmadık (${fig.receipts.toLocaleString("tr-TR")}); fişe bakın.` });
+    fail(["okcReceipts"], soz.fisSayisiAlisilmadikFise(ortakBicim(dil).num(fig.receipts)));
+    checks.push({ key: "k9", level: "warn", fields: ["okcReceipts"], text: soz.fisSayisiAlisilmadikFise(ortakBicim(dil).num(fig.receipts)) });
   }
 
   for (const f of failedUnlessConfirmed) if (!confirmed.has(f)) failed.add(f);
@@ -488,21 +497,23 @@ export function okcFormChecks(
   v: OkcFormValues,
   ctx: { prevZ: { date: string; zNo: string } | null; day?: string; recentTotals?: number[]; outside?: number | null; extraTakings?: boolean },
   para: ParaBicimi,
+  dil: Dil = "tr",
 ): OkcFormCheck {
+  const soz = okcMetin(dil);
   // `outside`: sunucunun sakladığı yazarkasa dışı tahsilat (yalnız yöneticinin kayıtlı raporu; personelin formunda yok).
   // `extraTakings`: personelde yalnız var olduğu (tutarsız; okumadan ya da kayıtlı rapordan)
-  const res = okcChecks({ ...okcFiguresOfForm(v), outside: ctx.outside ?? null, extraTakings: ctx.extraTakings }, { prev: { z: ctx.prevZ }, day: ctx.day, recentTotals: ctx.recentTotals }, para);
+  const res = okcChecks({ ...okcFiguresOfForm(v), outside: ctx.outside ?? null, extraTakings: ctx.extraTakings }, { prev: { z: ctx.prevZ }, day: ctx.day, recentTotals: ctx.recentTotals }, para, dil);
   // Nedeni olan alanlar: tutmayanlar ve uyarı alanlar (doğrulananın nedeni yok)
   const fields: Partial<Record<OkcField, string>> = { ...res.reasons };
-  for (const [f, s] of Object.entries(res.status) as [OkcField, OkcStatus][]) if (s === "failed") fields[f] ??= "Fişle karşılaştırın.";
+  for (const [f, s] of Object.entries(res.status) as [OkcField, OkcStatus][]) if (s === "failed") fields[f] ??= soz.fisleKarsilastirin;
   const n = Object.keys(fields).length;
   const summary = res.stopped
     ? (res.checks.find((c) => c.whole)?.staff ?? null)
     : n === 0
       ? null
       : n === 1
-        ? "1 rakam fişteki ötekileri tutmuyor; turuncu olanı fişle karşılaştırın."
-        : `${n} rakam birbirini tutmuyor; turuncu olanları fişle karşılaştırın.`;
+        ? soz.s1RakamFistekiOtekileri
+        : soz.rakamBirbiriniTutmuyorTuruncu(n);
   return { fields, summary, admin: res.checks.filter((c) => c.level === "warn").map((c) => c.text) };
 }
 
@@ -528,17 +539,18 @@ export function okcFormError(v: {
   okcMealCard?: number | null;
   okcOther?: number | null;
   okcVat?: readonly OkcVatInput[] | null;
-}): string | null {
+}, dil: Dil = "tr"): string | null {
+  const soz = okcMetin(dil);
   const lines = v.okcVat ?? [];
   for (const l of lines) {
-    if ((l.total === null) !== (l.vat === null)) return `%${l.rate} için toplam ve KDV birlikte yazılır`;
-    if (l.total !== null && l.vat !== null && l.vat > l.total + 0.005) return `%${l.rate} KDV'si toplamından büyük olamaz`;
+    if ((l.total === null) !== (l.vat === null)) return soz.icinToplamVeKdv(l.rate);
+    if (l.total !== null && l.vat !== null && l.vat > l.total + 0.005) return soz.kdvToplamindanBuyukOlamaz(l.rate);
   }
   const any = [v.okcTotal, v.okcVatTotal, v.okcCash, v.okcCard, v.okcMealCard, v.okcOther].some(isNum) || lines.some((l) => isNum(l.total) || isNum(l.vat));
   if (!any) return null;
-  if (!isNum(v.okcTotal)) return "Yazarkasa günlük toplamı gerekli (bölümü boş da bırakabilirsiniz)";
-  if (!isNum(v.okcCash)) return "Nakit gerekli (yoksa 0 yazın)";
-  if (!isNum(v.okcCard)) return "Kredi kartı gerekli (yoksa 0 yazın)";
+  if (!isNum(v.okcTotal)) return soz.yazarkasaGunlukToplamiGerekli;
+  if (!isNum(v.okcCash)) return soz.nakitGerekliYoksa0;
+  if (!isNum(v.okcCard)) return soz.krediKartiGerekliYoksa;
   return null;
 }
 
@@ -725,7 +737,10 @@ export function okcLateChain(
 }
 
 /** Yöneticinin kayıtlı raporundaki satır: saklanmayan kümülatif */
-export const cumulativeRejectedText = (v: number, para: ParaBicimi) => `Kümülatif okundu ama önceki Z'yle tutmadığı için saklanmadı (${para.money(v)}).`;
+export const cumulativeRejectedText = (v: number, para: ParaBicimi, dil: Dil = "tr") => {
+  const soz = okcMetin(dil);
+  return soz.kumulatifOkunduAmaOnceki(para.money(v));
+};
 
 // ---------------------------------------------------------------- Mutabakat (ModPOS ↔ yazarkasa ↔ banka, §8)
 
@@ -790,13 +805,17 @@ const same = (d: number) => Math.abs(d) < TOL;
  * Farkın tutarı ve yönü, şubenin para biriminde: "120 ₺ fazla", "30 ₺ az" (sıfır ve eksi "az"). Yazarkasa denetimleri ve
  * kasa raporunun kart satırı (src/lib/cash-report.ts) bunu kullanır: tek yardımcı, iki yerin metni aynı
  */
-export const moreLess = (d: number, para: ParaBicimi) => `${para.money(Math.abs(d))} ${d > 0 ? "fazla" : "az"}`;
+export const moreLess = (d: number, para: ParaBicimi, dil: Dil = "tr") => {
+  const soz = okcMetin(dil);
+  return `${para.money(Math.abs(d))} ${d > 0 ? soz.fazla : soz.az}`;
+};
 
 /** Kayıtlı raporun personel satırı: yazarkasa rakamları kendi içinde tutmuyor */
-export const OKC_SELF_STAFF_TEXT = "Yazarkasa rakamları birbirini tutmuyor; fişle karşılaştırın, yanlışsa raporu düzeltin.";
+export const okcSelfStaffText = (dil: Dil = "tr") => okcMetin(dil).yazarkasaRakamlariBirbirini;
+export const OKC_SELF_STAFF_TEXT = okcSelfStaffText();
 
 /** Kayıtlı değerlerden yazarkasanın kendi içindeki denetimleri (önceki Z'siz; yöneticide yazarkasa dışı tahsilatla) */
-function selfCheck(f: OkcReportFields, para: ParaBicimi): OkcFormCheck | null {
+function selfCheck(f: OkcReportFields, para: ParaBicimi, dil: Dil = "tr"): OkcFormCheck | null {
   if (!isNum(f.okcTotal)) return null;
   return okcFormChecks(
     {
@@ -812,7 +831,7 @@ function selfCheck(f: OkcReportFields, para: ParaBicimi): OkcFormCheck | null {
     },
     { prevZ: null, outside: f.okcOutside ?? null, extraTakings: f.okcExtraTakings },
     para,
-  );
+   dil);
 }
 
 /**
@@ -826,7 +845,8 @@ function selfCheck(f: OkcReportFields, para: ParaBicimi): OkcFormCheck | null {
  * tahsilatı içermez. Yazarkasa ↔ AsilPOS satırı onları düşmez; banka gün sonu yazarkasa kartı + bahşiş + tahsilatla
  * karşılaştırılır (Pavo onları da çeker)
  */
-export function okcReconcile(f: OkcReportFields, audience: "staff" | "admin", para: ParaBicimi, kasa: "Eski kasa" | "AsilPOS" = "Eski kasa"): OkcReconcileLine[] {
+export function okcReconcile(f: OkcReportFields, audience: "staff" | "admin", para: ParaBicimi, kasa: "Eski kasa" | "AsilPOS" = "Eski kasa", dil: Dil = "tr"): OkcReconcileLine[] {
+  const soz = okcMetin(dil);
   const out: OkcReconcileLine[] = [];
   const okcCard = isNum(f.okcCard) ? f.okcCard : null;
   const hasOkc = isNum(f.okcTotal) || okcCard !== null;
@@ -837,10 +857,12 @@ export function okcReconcile(f: OkcReportFields, audience: "staff" | "admin", pa
   // tutarı yalnız yöneticinin metninde
   const offCard = f.offDevice && f.offDevice.card > 0 ? f.offDevice.card : 0;
   const offCash = f.offDevice && f.offDevice.cash > 0 ? f.offDevice.cash : 0;
-  const offNote = (what: "kart" | "nakit", amount: number) =>
-    amount ? (audience === "admin" ? ` AsilPOS'ta yazarkasadan geçmeyen ${what} (${para.money(amount)}) düşüldü.` : ` AsilPOS'ta yazarkasadan geçmeyen ${what} düşüldü.`) : "";
+  const offNote = (tur: "kart" | "nakit", amount: number) => {
+    const what = tur === "kart" ? soz.kartSozu : soz.nakitSozu;
+    return amount ? (audience === "admin" ? soz.asilposYazarkasadanGecmeyenDusuldu(what, para.money(amount)) : soz.asilposYazarkasadanGecmeyenDusuldu2(what)) : "";
+  };
   const extraNote =
-    (extra ? (audience === "admin" ? ` AsilPOS'taki kartla bahşiş ve cari tahsilatı (${para.money(extra)}) düşüldü.` : " AsilPOS'taki kartla bahşiş ve cari tahsilatı düşüldü.") : "") +
+    (extra ? (audience === "admin" ? soz.asilposKartlaBahsisVe(para.money(extra)) : soz.asilposKartlaBahsisVe2) : "") +
     offNote("kart", offCard);
   const card = r2(f.card - offCard);
   // Yazarkasa kartı AsilPOS'un cihaz belgelerinden (otomatik rapor): bahşiş / tahsilat onda yok, banka satırında var
@@ -851,22 +873,22 @@ export function okcReconcile(f: OkcReportFields, audience: "staff" | "admin", pa
     const note = asilpos ? offNote("kart", offCard) : extraNote;
     out.push(
       same(d)
-        ? { key: "okc-card", tone: "good", text: `Kart: yazarkasa ile ${kasaIc(kasa)} aynı.${note}`, diff: d }
-        : { key: "okc-card", tone: "warn", text: `Yazarkasa kartı, ${kasaHal(kasa, "taki")} karttan ${moreLess(d, para)}. Kartla alınan bir ödeme ${kasaHal(kasa, "ta")} başka ödeme türüyle girilmiş olabilir.${note}`, diff: d },
+        ? { key: "okc-card", tone: "good", text: soz.kartYazarkasaIleAyni(kasaIc(kasa, dil), note), diff: d }
+        : { key: "okc-card", tone: "warn", text: soz.yazarkasaKartiKarttanKartla(kasaHal(kasa, "taki", undefined, dil), moreLess(d, para, dil), kasaHal(kasa, "ta", undefined, dil), note), diff: d },
     );
   } else if (isNum(f.bankPos)) {
     const d = r2(f.bankPos - card - extra);
-    const label = hasOkc ? "Banka gün sonu" : "Banka POS";
+    const label = hasOkc ? soz.bankaGunSonu : soz.bankaPos;
     out.push(
       same(d)
-        ? { key: "okc-card", tone: "good", text: `Kart: ${label.toLocaleLowerCase("tr-TR")} ile ${kasaIc(kasa)} aynı.${extraNote}`, diff: d }
-        : { key: "okc-card", tone: "warn", text: `${label}, ${kasaHal(kasa, "taki")} karttan ${moreLess(d, para)}.${extraNote}`, diff: d },
+        ? { key: "okc-card", tone: "good", text: soz.kartIleAyni(label.toLocaleLowerCase(dilYereli(dil)), kasaIc(kasa, dil), extraNote), diff: d }
+        : { key: "okc-card", tone: "warn", text: soz.karttan(label, kasaHal(kasa, "taki", undefined, dil), moreLess(d, para, dil), extraNote), diff: d },
     );
   }
   // Kendi içinde: personele tek satır, yöneticiye ayrıntılı
-  const self = selfCheck(f, para);
+  const self = selfCheck(f, para, dil);
   // Kayıtlı raporda turuncu alan yok: personele formun "turuncu olanları" cümlesi değil, kendi metni
-  if (self?.summary) out.push({ key: "okc-self", tone: "warn", text: audience === "staff" ? OKC_SELF_STAFF_TEXT : `Yazarkasa Z'si kendi içinde tutmuyor: ${self.admin[0] ?? self.summary}`, diff: null });
+  if (self?.summary) out.push({ key: "okc-self", tone: "warn", text: audience === "staff" ? okcSelfStaffText(dil) : soz.yazarkasaZKendiIcinde(self.admin[0] ?? self.summary), diff: null });
   if (audience === "staff") return out;
 
   if (isNum(f.okcCash)) {
@@ -874,8 +896,8 @@ export function okcReconcile(f: OkcReportFields, audience: "staff" | "admin", pa
     const note = offNote("nakit", offCash);
     out.push(
       same(d)
-        ? { key: "okc-cash", tone: "good", text: `Nakit: yazarkasa ile ${kasaIc(kasa)} aynı.${note}`, diff: d }
-        : { key: "okc-cash", tone: "info", text: `Yazarkasa nakdi, ${kasaHal(kasa, "taki")} nakitten ${moreLess(d, para)}.${note}`, diff: d },
+        ? { key: "okc-cash", tone: "good", text: soz.nakitYazarkasaIleAyni(kasaIc(kasa, dil), note), diff: d }
+        : { key: "okc-cash", tone: "info", text: soz.yazarkasaNakdiNakitten(kasaHal(kasa, "taki", undefined, dil), moreLess(d, para, dil), note), diff: d },
     );
   }
   if (isNum(f.okcTotal)) {
@@ -883,25 +905,25 @@ export function okcReconcile(f: OkcReportFields, audience: "staff" | "admin", pa
     const offFiscal = r2(f.online + f.other);
     // AsilPOS gününde yazarkasadan geçmeyen satış da (Faz 2)
     const offDev = r2(offCard + offCash);
-    const why = offDev > 0 ? (offFiscal > 0 ? "online, diğer ve yazarkasadan geçmeyen satışlar kadar" : "yazarkasadan geçmeyen satışlar kadar") : "online ve diğer satışlar kadar (yazarkasadan geçmez)";
+    const why = offDev > 0 ? (offFiscal > 0 ? soz.onlineDigerVeYazarkasadan : soz.yazarkasadanGecmeyenSatislarKadar) : soz.onlineVeDigerSatislar;
     out.push(
       same(d)
-        ? { key: "okc-total", tone: "good", text: "Toplam: iki Z aynı.", diff: d }
+        ? { key: "okc-total", tone: "good", text: soz.toplamIkiZAyni, diff: d }
         : d > 0 && offFiscal + offDev > 0 && same(r2(d - offFiscal - offDev))
-          ? { key: "okc-total", tone: "info", text: `${kasa} toplamı ${para.money(d)} fazla; ${why}.`, diff: d }
-          : { key: "okc-total", tone: "info", text: `${kasa} toplamı yazarkasadan ${moreLess(d, para)}.`, diff: d },
+          ? { key: "okc-total", tone: "info", text: soz.toplamiFazla(kasaAdi(kasa, dil), para.money(d), why), diff: d }
+          : { key: "okc-total", tone: "info", text: soz.toplamiYazarkasadan(kasaAdi(kasa, dil), moreLess(d, para, dil)), diff: d },
     );
   }
   if (isNum(f.okcMealCard) && f.okcMealCard > 0 && f.mealCard > 0) {
     const d = r2(f.okcMealCard - f.mealCard);
-    if (!same(d)) out.push({ key: "okc-meal", tone: "info", text: `Yazarkasa yemek kartı, ${kasaHal(kasa, "takinden")} ${moreLess(d, para)}.`, diff: d });
+    if (!same(d)) out.push({ key: "okc-meal", tone: "info", text: soz.yazarkasaYemekKarti2(kasaHal(kasa, "takinden", undefined, dil), moreLess(d, para, dil)), diff: d });
   }
   if (okcCard !== null && isNum(f.bankPos)) {
     const d = r2(f.bankPos - okcCard - (asilpos ? extra : 0));
     out.push(
       same(d)
-        ? { key: "okc-bank", tone: "good", text: "Banka gün sonu yazarkasa kartıyla aynı.", diff: d }
-        : { key: "okc-bank", tone: "info", text: `Banka gün sonu, yazarkasa kartından ${moreLess(d, para)} (bir gün gün sonu alınmadıysa iki günü kapsar).`, diff: d },
+        ? { key: "okc-bank", tone: "good", text: soz.bankaGunSonuYazarkasa, diff: d }
+        : { key: "okc-bank", tone: "info", text: soz.bankaGunSonuYazarkasa2(moreLess(d, para, dil)), diff: d },
     );
   }
   return out;

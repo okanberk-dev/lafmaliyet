@@ -1,6 +1,8 @@
-import { money } from "@/lib/format";
 
 import type { SalesLineSize, SiteSales, SiteSalesLine } from "./schema";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
+import { kasaRaporuMetin } from "@/lib/kasa-raporu-metin";
 
 /**
  * Online satışların panel hesapları (saf; hesap motoru, sunucu ve testler paylaşır). Ayrıntı: docs/SITE-SATIS.md.
@@ -218,8 +220,10 @@ export const TILL_ROW_NOTE = "kasadan geçmez";
  * kapalıyken tutar tarayıcıya hiç gitmez. Bilgi satırıdır: kasa hesabına girmez.
  */
 // para-ağacı: site satışı yalnız Tuzla ve Marina, Türk lirası
-export function siteDayTitle(row: Pick<TillOnlineRow, "online" | "karaoke">, dateLabel: string, karaoke: boolean): string {
-  return `laffogato.net · ${dateLabel}: online ${money(row.online)}${karaoke ? ` · karaoke ön ödeme ${money(row.karaoke)}` : ""}, ${TILL_ROW_NOTE}`;
+export function siteDayTitle(row: Pick<TillOnlineRow, "online" | "karaoke">, dateLabel: string, karaoke: boolean, dil: Dil = "tr"): string {
+  const soz = kasaRaporuMetin(dil);
+  const { money } = bicim(dil);
+  return `laffogato.net · ${dateLabel}: online ${money(row.online)}${karaoke ? soz.calc.karaokeOnOdeme(money(row.karaoke)) : ""}, ${soz.calc.kasadanGecmez}`;
 }
 
 /**
@@ -248,7 +252,7 @@ export function siteBranchMatches(requested: SiteBranch, got: unknown): boolean 
 export function tillOnlineRow(day: string, s: Pick<SiteSales, "cafe" | "shop" | "karaoke">): TillOnlineRow {
   const online = (s.cafe.netMinor + s.shop.netMinor) / 100;
   const karaoke = s.karaoke.netMinor / 100;
-  return { day, online, karaoke, text: `Online (site + uygulama): ${money(online)} · Karaoke ön ödeme: ${money(karaoke)} — ${TILL_ROW_NOTE}` };
+  return { day, online, karaoke, text: `Online (site + uygulama): ${bicim("tr").money(online)} · Karaoke ön ödeme: ${bicim("tr").money(karaoke)} — ${TILL_ROW_NOTE}` };
 }
 
 /** Kasa raporu satırı en çok bu kadar beklenir (siteye istek zaten 8 saniyede kesilir; gövde okuması dahil sınır) */

@@ -4,6 +4,8 @@ import type { ParaBicimi } from "@/lib/format";
 import { addDays, shiftMonth } from "@/lib/reminders";
 import { kimlikZorunlu } from "@/lib/sube-tipi";
 import { kurus } from "./money";
+import type { Dil } from "./dil";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
 
 /**
  * Yöneticinin Kasa raporu › Günden güne kartının ay kuralları (saf; docs/KASA-RAPORU.md › Yönetici;
@@ -17,7 +19,8 @@ import { kurus } from "./money";
  */
 
 /** Günden güne satırının etiketi */
-export const IMPORTED_LABEL = "Eski kasadan içe aktarıldı";
+export const importedLabel = (dil: Dil = "tr") => kasaRaporuMetin(dil).kasaGundenGune.eskiKasadanIceAktarildi;
+export const IMPORTED_LABEL = importedLabel();
 
 /** Ay özetinin rakamları (yalnız kasa raporlarından) */
 export interface CashMonthTotals {
@@ -126,10 +129,11 @@ export function shownImportedDays<D extends { date: string }>(
 }
 
 /** Ay başlığının ayrı satırı; içe aktarılan gün yoksa null */
-export function importedMonthLine(days: readonly Pick<ModposDay, "ciro">[], para: ParaBicimi): string | null {
+export function importedMonthLine(days: readonly Pick<ModposDay, "ciro">[], para: ParaBicimi, dil: Dil = "tr"): string | null {
+  const soz = kasaRaporuMetin(dil);
   if (!days.length) return null;
   const ciro = Math.round(days.reduce((a, d) => a + Math.round(d.ciro * 100), 0)) / 100;
-  return `Eski kasadan içe aktarılan: ${days.length} gün, ${para.money(ciro)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`;
+  return soz.kasaGundenGune.eskiKasadanIceAktarilan(days.length, para.money(ciro));
 }
 
 /** İçe aktarılan günün satırı: ciro, ödeme türleri, indirim, ödenmez / ikram, fiş, Z no ve KDV dökümü */
@@ -150,24 +154,25 @@ export interface ImportedDayView {
 }
 
 /** Varsayılan KDV satırının başı */
-const KDV_VARSAYIM: Record<Exclude<ModposKdvVarsayim, null>, string> = {
-  yok: "KDV dökümü yok",
-  tutmuyor: "KDV dökümü ciroyu tutmuyor",
-};
+const KDV_VARSAYIM = (soz: typeof kasaRaporuMetin.tr): Record<Exclude<ModposKdvVarsayim, null>, string> => ({
+  yok: soz.kasaGundenGune.kdvDokumuYok,
+  tutmuyor: soz.kasaGundenGune.kdvDokumuCiroyuTutmuyor,
+});
 
-export function importedDayView(d: ModposDay & { kdvVarsayim?: ModposKdvVarsayim }, para: ParaBicimi): ImportedDayView {
+export function importedDayView(d: ModposDay & { kdvVarsayim?: ModposKdvVarsayim }, para: ParaBicimi, dil: Dil = "tr"): ImportedDayView {
+  const soz = kasaRaporuMetin(dil);
   // Panel ödenmezle ikramı tek tutar tutar (ucun kuralı: hepsi `odenmez`'e, `ikram` 0)
-  const off = d.ikram > 0 ? `ödenmez ${para.money(d.odenmez)} · ikram ${para.money(d.ikram)}` : `ödenmez / ikram ${para.money(d.odenmez)}`;
+  const off = d.ikram > 0 ? soz.kasaGundenGune.odenmezIkram(para.money(d.odenmez), para.money(d.ikram)) : soz.kasaGundenGune.odenmezIkram2(para.money(d.odenmez));
   return {
     date: d.date,
     ciro: para.money(d.ciro),
-    payments: `nakit ${para.money(d.nakit)} · kart ${para.money(d.kart)}`,
-    others: `yemek kartı ${para.money(d.yemek)} · online ${para.money(d.online)} · diğer ${para.money(d.diger)}`,
-    figures: [`indirim ${d.indirim === null ? "bilinmiyor" : para.money(d.indirim)}`, off, `${d.fis} fiş`, `Z no ${d.zNo ?? "yok"}`].join(" · "),
+    payments: soz.kasaGundenGune.nakitKart(para.money(d.nakit), para.money(d.kart)),
+    others: soz.kasaGundenGune.yemekKartiOnlineDiger(para.money(d.yemek), para.money(d.online), para.money(d.diger)),
+    figures: [soz.kasaGundenGune.indirim(d.indirim === null ? soz.kasaGundenGune.bilinmiyor : para.money(d.indirim)), off, soz.kasaGundenGune.fis(d.fis), soz.kasaGundenGune.zNo(d.zNo ?? soz.kasaGundenGune.yok)].join(" · "),
     kdv: !d.kdv.length
       ? null
       : d.kdvVarsayim
-        ? `${KDV_VARSAYIM[d.kdvVarsayim]} (${d.kdv.map((k) => `%${k.rate}`).join(", ")} sayıldı): ${d.kdv.map((k) => `matrah ${para.money(k.base)} · KDV ${para.money(k.vat)}`).join(" · ")}`
-        : `KDV: ${d.kdv.map((k) => `%${k.rate} matrah ${para.money(k.base)} · KDV ${para.money(k.vat)}`).join(" · ")}`,
+        ? soz.kasaGundenGune.sayildi(KDV_VARSAYIM(soz)[d.kdvVarsayim], d.kdv.map((k) => `%${k.rate}`).join(", "), d.kdv.map((k) => soz.kasaGundenGune.matrahKdv(para.money(k.base), para.money(k.vat))).join(" · "))
+        : soz.kasaGundenGune.kdv(d.kdv.map((k) => soz.kasaGundenGune.matrahKdv2(k.rate, para.money(k.base), para.money(k.vat))).join(" · ")),
   };
 }

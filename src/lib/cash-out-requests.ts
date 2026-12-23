@@ -5,6 +5,9 @@ import { cashOutShortLabel, type CashOutDocType, type CashOutKind } from "./cash
 import type { ParaBicimi } from "./format";
 import { PHOTO_KIND_LABEL, RECEIPT_REQUEST_DAYS } from "./photo-rules";
 import { addDays, dayMonthTR, longDateTR } from "./reminders";
+import type { Dil } from "./dil";
+import { zMetin } from "@/lib/dil/hata";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
 
 /**
  * Kasadan çıkan istekleri ve fotoğraf kaldırma (saf; docs/KASA-RAPORU.md › Kasadan çıkan: kapanmış gün, yöneticinin
@@ -120,7 +123,7 @@ export const CashOutRequestPayload = z
      */
     branchId: z.string().max(24).nullish(),
   })
-  .refine((p) => (p.op === "ekle" ? p.line !== null && p.cashOutId === null : p.cashOutId !== null && p.before !== null && (p.op === "sil" || p.line !== null)), "İsteğin yükü eksik");
+  .refine((p) => (p.op === "ekle" ? p.line !== null && p.cashOutId === null : p.cashOutId !== null && p.before !== null && (p.op === "sil" || p.line !== null)), zMetin(kasaRaporuMetin, (m) => m.cashOutRequests.isteginYukuEksik));
 export type CashOutRequestPayloadT = z.output<typeof CashOutRequestPayload>;
 
 /** `foto-kaldir` isteğinin yükü: rapora bağlı ModPOS Z, yazarkasa (banka POS) Z'si ya da eski banka POS fotoğrafı */
@@ -156,10 +159,10 @@ export function readingBlocksRemoval(o: { suspicious: number; staff: boolean; as
  * AsilPOS gününde (`evidence`, G8) ModPOS Z fotoğrafı kanıt değildir; AsilPOS'un gün sonu gelmediyse tek yazarkasa Z
  * fotoğrafı, bölüm yazılmamış olsa da, günün kanıtıdır.
  */
-export function photoKindRefusal(kind: RemovablePhotoKind, o: { zCount: number; okcCount: number; okcFigures: boolean; evidence?: KasaEvidence }): string | null {
+export function photoKindRefusal(kind: RemovablePhotoKind, o: { zCount: number; okcCount: number; okcFigures: boolean; evidence?: KasaEvidence }, dil: Dil = "tr"): string | null {
   const evidence = o.evidence ?? "modpos-z";
-  if (kind === "kasa-z" && evidence === "modpos-z" && o.zCount <= 1) return CASH_OUT_REQUEST_TEXT.photoOnlyZ;
-  if (kind === "kasa-okc" && (o.okcFigures || evidence === "okc-z") && o.okcCount <= 1) return CASH_OUT_REQUEST_TEXT.photoOnlyOkc;
+  if (kind === "kasa-z" && evidence === "modpos-z" && o.zCount <= 1) return cashOutRequestText(dil).photoOnlyZ;
+  if (kind === "kasa-okc" && (o.okcFigures || evidence === "okc-z") && o.okcCount <= 1) return cashOutRequestText(dil).photoOnlyOkc;
   return null;
 }
 
@@ -180,40 +183,48 @@ export function staffCashOutView(p: CashOutRequestPayloadT): StaffCashOutView {
 }
 
 /** Eylemlerin ve çekirdeğin metinleri (sunucuda kurulur, personele olduğu gibi gösterilir) */
-export const CASH_OUT_REQUEST_TEXT = {
-  adminDirect: "Yönetici doğrudan yapar; istek gerekmez",
-  direct: "Bu değişikliği doğrudan kaydedebilirsiniz",
-  closed: "Bu günün kasadan çıkanlarına artık yalnız yönetici dokunur",
-  window: "Kasadan çıkan isteği bugün ile 7 gün öncesi arasına açılır; daha eskisi için yöneticiye yazın",
-  rowGone: "Satır bulunamadı; silinmiş olabilir",
-  noChange: "İstek satırı değiştirmiyor",
-  category: "Bu kategoriye yalnız yönetici yazabilir",
-  categoryChange: "Kategoriyi yönetici değiştirir; kategoriyi değiştirmeden gönderin",
-  photo: "Fotoğraf bulunamadı ya da başka bir kayıtta; yeniden çekin",
-  lockedDay: "Bu gün kapandı; ekleme ve düzeltme yönetici onayıyla.",
-  adminLine: "Bu satır yöneticinin harcama kaydına bağlı; değişiklik ve silme yönetici onayıyla.",
-  adminLineDirect: "Bu satır yöneticinin harcama kaydına bağlı; değişikliği ve silmeyi onaya gönderin",
-  lockedDirect: "Bu gün kapandı; değişikliği onaya gönderin",
-  receiptOnly: "Fiş yalnız fotoğrafsız alışveriş satırına eklenir",
-  receiptDay: "Bu günün satırına fiş eklenemez",
-  photoNotLinked: "Fotoğraf artık rapora bağlı değil; sayfayı yenileyin",
-  photoOnlyZ: "Raporun tek Z fotoğrafı kaldırılamaz",
-  photoOnlyOkc: "Raporun tek Banka POS Z fotoğrafı kaldırılamaz: yazarkasa rakamlarının kanıtı",
-  photoDiffs: "Fotoğraftan farklı yazılan alan var; fotoğraf kanıttır, kaldırılamaz. Yöneticiye yazın",
-  photoDay: "Bu günün fotoğrafına artık yalnız yönetici dokunur",
-  changed: "Satır istekten sonra değişti; yeniden bakın ya da yine de uygulayın",
-  receiptMissing: "Fiş fotoğrafı olmayan satır fişli onaylanamaz",
-  needsApproval: "Bu değişiklik yöneticinin onayıyla olur; onaya gönderin",
-  rowLocked: "Bu satır yöneticinin bir kaydına bağlı; yalnız yönetici değiştirir",
-  /**
-   * Müdür ("admin" düzeyinde, `kategori.tum` yok; docs/ROLLER.md › Kararlar): yöneticinin kategorisindeki (maaş, kira
-   * gibi) satırı düzeltemez, taşıyamaz, silemez; o satırın isteğine de karar vermez
-   */
-  ownerRow: "Bu satır yöneticinin kategorisindeki bir harcama kaydına bağlı; düzeltmesini ve silinmesini yönetici yapar",
-  ownerReview: "Bu satır yöneticinin kategorisindeki bir harcama kaydına bağlı; isteğe yönetici karar verir",
-} as const;
+export const cashOutRequestText = (dil: Dil = "tr") => {
+  const m = kasaRaporuMetin(dil);
+  return {
+    adminDirect: m.cashOutRequests.yoneticiDogrudanYaparIstek,
+    direct: m.cashOutRequests.buDegisikligiDogrudan,
+    closed: m.cashOutRequests.buGununKasadanCikanlarina,
+    window: m.cashOutRequests.kasadanCikanIstegiBugun,
+    rowGone: m.cashOutRequests.satirBulunamadiSilinmisOlabilir,
+    noChange: m.cashOutRequests.istekSatiriDegistirmiyor,
+    category: m.cashOutRequests.buKategoriyeYalnizYonetici,
+    categoryChange: m.cashOutRequests.kategoriyiYoneticiDegistirir,
+    photo: m.cashOutRequests.fotografBulunamadiYaDa,
+    lockedDay: m.cashOutRequests.buGunKapandiEkleme,
+    adminLine: m.cashOutRequests.buSatirYoneticininHarcama,
+    adminLineDirect: m.cashOutRequests.buSatirYoneticininHarcama2,
+    lockedDirect: m.cashOutRequests.buGunKapandiDegisikligi,
+    receiptOnly: m.cashOutRequests.fisYalnizFotografsizAlisveris,
+    receiptDay: m.cashOutRequests.buGununSatirinaFis,
+    photoNotLinked: m.cashOutRequests.fotografArtikRaporaBagli,
+    photoOnlyZ: m.cashOutRequests.raporunTekZFotografi,
+    photoOnlyOkc: m.cashOutRequests.raporunTekBankaPos,
+    photoDiffs: m.cashOutRequests.fotograftanFarkliYazilanAlan,
+    photoDay: m.cashOutRequests.buGununFotografinaArtik,
+    changed: m.cashOutRequests.satirIstektenSonraDegisti,
+    receiptMissing: m.cashOutRequests.fisFotografiOlmayanSatir,
+    needsApproval: m.cashOutRequests.buDegisiklikYoneticininOnayiyla,
+    rowLocked: m.cashOutRequests.buSatirYoneticininBir,
+    /**
+     * Müdür ("admin" düzeyinde, `kategori.tum` yok; docs/ROLLER.md › Kararlar): yöneticinin kategorisindeki (maaş, kira
+     * gibi) satırı düzeltemez, taşıyamaz, silemez; o satırın isteğine de karar vermez
+     */
+    ownerRow: m.cashOutRequests.buSatirYoneticininKategorisindeki,
+    ownerReview: m.cashOutRequests.buSatirYoneticininKategorisindeki2,
+  } as const;
+};
+export const CASH_OUT_REQUEST_TEXT = cashOutRequestText();
 
-export const CASH_OUT_OP_LABEL: Record<CashOutOp, string> = { ekle: "ekleme", duzelt: "düzeltme", sil: "silme" };
+export const cashOutOpLabel = (dil: Dil = "tr"): Record<CashOutOp, string> => {
+  const m = kasaRaporuMetin(dil);
+  return { ekle: m.cashOutRequests.ekleme, duzelt: m.cashOutRequests.duzeltme, sil: m.cashOutRequests.silme };
+};
+export const CASH_OUT_OP_LABEL = cashOutOpLabel();
 
 /** İsteğin başlığı (tutarsız, kişisel veri yok): "21 Ekim kasadan çıkan ekleme" */
 export const cashOutRequestTitle = (op: CashOutOp, date: string) => `${dayMonthTR(date)} kasadan çıkan ${CASH_OUT_OP_LABEL[op]}`;
@@ -225,27 +236,28 @@ export const cashOutCardTitle = (op: CashOutOp, date: string) => `Kasadan çıka
 export const photoCardTitle = (kind: RemovablePhotoKind, date: string) => `Fotoğraf kaldırma · ${PHOTO_KIND_LABEL[kind]} · ${longDateTR(date)}`;
 
 /** Satırın kısa adı ve tutarı: "Migros · 412,50 ₺" (bildirim, işlem geçmişi) */
-export function lineText(l: Pick<CashOutLineT, "kind" | "amount" | "store" | "description">, para: ParaBicimi): string {
-  return `${cashOutShortLabel(l)} · ${para.money(l.amount)}`;
+export function lineText(l: Pick<CashOutLineT, "kind" | "amount" | "store" | "description">, para: ParaBicimi, dil: Dil = "tr"): string {
+  return `${cashOutShortLabel(l, dil)} · ${para.money(l.amount)}`;
 }
 
-const KIND_WORD: Record<CashOutKind, string> = { harcama: "alışveriş", teslim: "teslim" };
-const DOC_WORD: Record<CashOutDocType, string> = { fis: "fiş", e_arsiv: "e-Arşiv", fatura: "fatura", yok: "belgesiz" };
+const KIND_WORD = (m: typeof kasaRaporuMetin.tr): Record<CashOutKind, string> => ({ harcama: m.cashOutRequests.alisveris, teslim: m.cashOutRequests.teslim2 });
+const DOC_WORD = (m: typeof kasaRaporuMetin.tr): Record<CashOutDocType, string> => ({ fis: m.cashOutRequests.fis, e_arsiv: m.cashOutRequests.eArsiv, fatura: m.cashOutRequests.fatura, yok: m.cashOutRequests.belgesiz });
 const shown = (v: string | null) => (v?.trim() ? v.trim() : "—");
 
 /** Önerinin satırın önceki hâline göre değişiklikleri: "Tutar: 400 ₺ → 412,50 ₺" (yoksa boş) */
-export function lineChanges(before: CashOutLineT, after: CashOutLineT, para: ParaBicimi): string[] {
+export function lineChanges(before: CashOutLineT, after: CashOutLineT, para: ParaBicimi, dil: Dil = "tr"): string[] {
+  const m = kasaRaporuMetin(dil);
   const out: string[] = [];
-  if (before.kind !== after.kind) out.push(`Ne için: ${KIND_WORD[before.kind]} → ${KIND_WORD[after.kind]}`);
-  if (Math.abs(before.amount - after.amount) >= 0.005) out.push(`Tutar: ${para.money(before.amount)} → ${para.money(after.amount)}`);
-  if (shown(before.store) !== shown(after.store)) out.push(`${after.kind === "teslim" ? "Kime" : "Yer"}: ${shown(before.store)} → ${shown(after.store)}`);
-  if (shown(before.description) !== shown(after.description)) out.push(`${after.kind === "teslim" ? "Açıklama" : "Ne alındı"}: ${shown(before.description)} → ${shown(after.description)}`);
-  if ((before.receiptDate ?? null) !== (after.receiptDate ?? null)) out.push(`Fiş tarihi: ${before.receiptDate ? dayMonthTR(before.receiptDate) : "—"} → ${after.receiptDate ? dayMonthTR(after.receiptDate) : "—"}`);
+  if (before.kind !== after.kind) out.push(m.cashOutRequests.neIcin(KIND_WORD(m)[before.kind], KIND_WORD(m)[after.kind]));
+  if (Math.abs(before.amount - after.amount) >= 0.005) out.push(m.cashOutRequests.tutar(para.money(before.amount), para.money(after.amount)));
+  if (shown(before.store) !== shown(after.store)) out.push(`${after.kind === "teslim" ? m.cashOutRequests.kime : m.cashOutRequests.yer}: ${shown(before.store)} → ${shown(after.store)}`);
+  if (shown(before.description) !== shown(after.description)) out.push(`${after.kind === "teslim" ? m.cashOutRequests.aciklama : m.cashOutRequests.neAlindi}: ${shown(before.description)} → ${shown(after.description)}`);
+  if ((before.receiptDate ?? null) !== (after.receiptDate ?? null)) out.push(m.cashOutRequests.fisTarihi(before.receiptDate ? dayMonthTR(before.receiptDate, dil) : "—", after.receiptDate ? dayMonthTR(after.receiptDate, dil) : "—"));
   if (Math.abs((before.vat ?? 0) - (after.vat ?? 0)) >= 0.005 || (before.vat === null) !== (after.vat === null)) {
-    out.push(`KDV: ${before.vat === null ? "—" : para.money(before.vat)} → ${after.vat === null ? "—" : para.money(after.vat)}`);
+    out.push(m.cashOutRequests.kdv(before.vat === null ? "—" : para.money(before.vat), after.vat === null ? "—" : para.money(after.vat)));
   }
-  if (before.docType !== after.docType) out.push(`Belge: ${DOC_WORD[before.docType]} → ${DOC_WORD[after.docType]}`);
-  if ((before.photoId ?? null) !== (after.photoId ?? null)) out.push(after.photoId ? "Fiş fotoğrafı eklendi" : "Fiş fotoğrafı kaldırıldı");
+  if (before.docType !== after.docType) out.push(m.cashOutRequests.belge(DOC_WORD(m)[before.docType], DOC_WORD(m)[after.docType]));
+  if ((before.photoId ?? null) !== (after.photoId ?? null)) out.push(after.photoId ? m.cashOutRequests.fisFotografiEklendi : m.cashOutRequests.fisFotografiKaldirildi);
   return out;
 }
 

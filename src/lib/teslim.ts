@@ -10,12 +10,17 @@
 
 import type { ParaBicimi } from "./format";
 import { ANA_PARA_BIRIMI } from "./sube-tipi";
+import type { Dil } from "./dil";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
 
 /** "Kime" en çok bu kadar karakter (Kasadan çıkanlar'ın Kime alanı ve AsilPOS'un alıcısıyla aynı sınır) */
 export const HANDED_TO_MAX = 60;
 
 /** Bankaya yatırılan teslimin "Kime"si */
 export const HANDED_TO_BANK = "Banka";
+
+/** "Kime"nin ekrandaki adı: kayıtta "Banka" yazar, İngilizcede "Bank" görünür; kişi adları yazıldığı gibi */
+export const handedToText = (to: string, dil: Dil = "tr"): string => (to === HANDED_TO_BANK ? kasaRaporuMetin(dil).teslim.bankaAdi : to);
 
 /** Formdan gelen "Kime": yönetici kullanıcı, banka ya da elle yazılan ad */
 export type HandedToInput = { kind: "user"; id: number } | { kind: "banka" } | { kind: "ad"; name: string };
@@ -136,14 +141,19 @@ export function ledgerByCurrency(rows: readonly HandoverRow[], birimOf: (branchI
 }
 
 /** Kayıtlı raporun döküm satırı: "Sayımdan sonra teslim 2.000 ₺ · Kime: Okan" */
-export function handedOverLine(amount: number, to: string | null, para: ParaBicimi): string {
-  return `${para.money(amount)}${to ? ` · Kime: ${to}` : ""}`;
+export function handedOverLine(amount: number, to: string | null, para: ParaBicimi, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil);
+  return `${para.money(amount)}${to ? m.teslim.kime(handedToText(to, dil)) : ""}`;
 }
 
 /** Ekran ve sunucu metinleri */
-export const HANDOVER_TEXT = {
-  required: "Sayımdan sonra teslim edileni kimin aldığını seçin (yönetici, banka ya da adını yazın).",
-  userMissing: "Teslim alan yönetici bulunamadı; listeden seçin ya da adını yazın.",
-  nameMissing: "Teslim alanın adını yazın.",
-  noRecipient: "Kime yazılmamış",
-} as const;
+export const handoverText = (dil: Dil = "tr") => {
+  const m = kasaRaporuMetin(dil);
+  return {
+    required: m.teslim.sayimdanSonraTeslimEdileni,
+    userMissing: m.teslim.teslimAlanYoneticiBulunamadi,
+    nameMissing: m.teslim.teslimAlaninAdiniYazin,
+    noRecipient: m.teslim.kimeYazilmamis,
+  } as const;
+};
+export const HANDOVER_TEXT = handoverText();
