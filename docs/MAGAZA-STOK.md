@@ -648,6 +648,14 @@ Yeniden koşmak için: boş yerel veritabanı, `DATABASE_URL=… npx tsx scripts
 Tailwind yalnız onunla işler), sonra `NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… E2E_PORT=… npx tsx
 scripts/magaza-sayim-onay-e2e.ts`.
 
+`scripts/magaza-acilis-e2e.ts` mağazanın açılışından önceki dört adımı dener: girilmemiş geçiş günü (konsol, Satışlar, kapalı
+Ayarlar), reddedilen gün sonu (yöneticinin ve müdürün zili), stok koduyla sayım, mobil paralı kasa raporu. Koşma yolu dosyanın
+başındadır.
+
+**Kasayı bekleyen belge:** sayım ve mal kabulün "Kasa farkı hesaplıyor" ve "Kasaya gidiyor" durumlarının altında süre yazar
+("Kasa açıksa birkaç dakika sürer; en çok 10 dakika"); 30 dakikayı geçince kasa bilgisayarının kapalı ya da çevrimdışı
+olabileceğini söyler.
+
 ## 12. Mal kabul ve stok çıkışı ekranları (KP-49)
 
 Mağazada gelen ürün (mal kabul) ve stoktan düşen ürün (stok çıkışı) sayımın okutma ekranıyla okutulur (§10, §11): aynı telefon

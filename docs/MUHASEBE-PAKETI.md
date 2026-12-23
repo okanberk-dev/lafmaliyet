@@ -97,6 +97,13 @@ ayrı). Şube ayarları › Fatura ve muhasebe bağlantısı kartında ay seçim
 - Varsayımlar (müşavirin istediği sütunlar bilinmiyor): brüt satış Z toplamıdır (KDV dahil, indirimler düşülmüş); vergi
   dökümü gelmeyen günün matrahı tahmin edilmez (boş, Not); stok çıkışının günü tamamlanma anının panel günü.
 
+**Süren ay** da seçilebilir, listenin başında "(devam ediyor)" sözüyle; varsayılan yine son biten aydır. Süren ayın dosyası o
+güne kadar gelen günleri taşır, başlık satırı "Ay bitmedi" ("Month not finished") der.
+
+**Dosyanın adı ve markası.** Yabancı para birimli şubenin dışa aktarım dosyası başlığında ve oluşturanında kafenin adını değil
+"Asil yönetim paneli – şube"yi taşır (`epostaMarkasi`). İndirilen dosyanın adı mağazanın kendi hesabında da böyledir;
+yöneticinin indirdiği dosyanın adı hesabının markasıyla kalır. Kafelerin dosyaları aynıdır.
+
 ## 3. Muhasebeciye e-posta kaldırıldı (4 Aralık 2026)
 
 Sahibin kararı: "Sistemi muhasebeciye vermek istemiyorum, o tarz şeyleri kaldır." Ay kapanış e-postası (ayın 1'inde, 2'si

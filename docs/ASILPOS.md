@@ -1614,6 +1614,18 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   (`counted`, `switchDay`).
 - **Kasa başına** (aşağıda, "Şubeler"): bir kasanın geçiş günü öteki şubeleri etkilemez (Tuzla 29 Kasım 2026'ya dek eski kasada kaldı; o günden beri iki şube de AsilPOS'ta).
 
+**Geçiş günü unutulmasın (mağaza ve yurt dışı şubesi).** Kasası kurulu, geçiş günü boş, açık bir mağazada ya da yurt dışı
+şubesinde:
+
+- Konsolun Genel durum'unda "… şubesinin geçiş günü girilmedi" satırı durur ve şubenin konsol sayfasına götürür. Gelen son gün
+  deneme değilse satır kırmızıdır (`sube-gecis-yok`, `src/lib/konsol-durum.ts`). Kafede bu satır yoktur.
+- Ana para biriminde olmayan şubede Ayarlar kapalıdır: günü asıl yönetici konsolda girer. Şube sayfasındaki düğme onu oraya
+  götürür. Mağazanın Satışlar'ındaki düğme Ayarlar'a iner; kapalı ekranın üstünde asıl yönetici konsolun düğmesini, öbür
+  yönetici kime soracağını görür (`src/app/panel/ayarlar/gecis-gunu-yolu.tsx`). Satışlar her yöneticide aynıdır.
+- Mağaza müdürü nedeni Kasa raporu'nda okur ([KASA-RAPORU.md](KASA-RAPORU.md) › Geçiş günü girilmemiş mağaza).
+- "Tümü"nün geçiş günü yalnız ana para birimindeki kasalardan okunur: yabancı para birimli şubenin günü kafelerin ay ekranını
+  oynatmaz (`src/server/data/dataset.ts`).
+
 ### Şubeler (çok şube, 27 Kasım 2026)
 
 Her fiziksel şubenin kendi AsilPOS kasası olabilir (sahibin kararı, 27 Kasım 2026). Kasa kütükten: Ayarlar › Şubeler'de
@@ -1802,6 +1814,11 @@ Z raporu › **Gönder**'e basılır; o güne kadar kart "AsilPOS'tan Gönder be
 geçmişi: "AsilPOS günü silindi · 26 Ekim 2026 · Z 127 · 42 satır". Deneme günlerini temizlemek için de kullanılır (aynı
 kural: yeniden gelmesi için Gönder). Günün Kasadan çıkanlar'daki AsilPOS satırları da aynı işlemde AsilPOS'tan ayrılır
 (yukarıda "Kasadan çıkanlar AsilPOS'tan"): deneme gününde AsilPOS'un açtıkları kalkar, sayılan günde hepsi kalır.
+
+**Ana para biriminde olmayan şubede kart şube sayfasındadır** (`/panel/subeler/<şube>#asilpos`; `asilposSettingsHref`): son
+günler, retler ve günü silme, aynı okuyucuyla ve aynı yetkilerle. Zildeki ret ve sürüm satırları da oraya götürür, mağaza
+seçiliyken de görünür. Mağazanın müdürü ayrıntısız tek satır alır: kasanın gün sonu panele yazılamadı, yöneticiye haber
+verin, satış sürer; neden, durum kodu ve Z no yazmaz, Kasa raporu'na götürür. Kafenin müdüründe satır yoktur.
 
 ## Kasanın sürümü (TUT-1, 3 Aralık 2026)
 

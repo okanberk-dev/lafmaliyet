@@ -58,16 +58,16 @@ karakterler, braille boşluğu, birleştirici işaret, eşi olmayan vekil karakt
 rakam ("８６８…", Kiril "О") reddedilir ("Barkodda görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden
 yazın"). Barkod ayrıca yalnız yazdırılabilir ASCII alır (Code 128 ve EAN başka karakter taşımaz; Türkçe harf stok kodunda
 serbest). Kopyalanan veride olur ve aynı görünen iki barkodu ayrı sayardı. Saklanan hâl kasanınkiyle aynı kalır (kasa bu
-değerleri hiç almaz); kasanın normalleştirmesi değişmedi.
-**Kategorinin tek yazımı** (`KategoriYazimi`): yeni ürün, düzenleme ve içe aktarma yazılan yolu seviye seviye mağazanın yollarıyla
-karşılaştırır (boşluk ve büyük-küçük harf ayırmaz; Türkiye'deki mağazada Türkçe harf kuralıyla) ve var olan yazımı saklar:
-"bedroom > towels" kasada ikinci bir "Bedroom" grubu açmaz. Eski çift kategoriler birleştirilmez; iki yazım varsa birebir aynı
-olan, yoksa ürünü çok olan alınır. Tek ürünü olan kategorinin yazımı o ürünün formundan düzeltilebilir.
- Ad, nitelik ve kategoride yalnız denetim karakteri ve eşi olmayan
+değerleri hiç almaz); kasanın normalleştirmesi değişmedi. Ad, nitelik ve kategoride yalnız denetim karakteri ve eşi olmayan
 vekil karakter reddedilir (emoji serbest). Arama ve barkodla bulma metni
 görünmeyen karakterlerden ayıklanır; sayfa numarası ve ürün kimliği sınır dışıysa (sonsuz, kesirli, çok büyük) ham veritabanı
 hatası yerine varsayılan sayfa ya da "Ürün bu şubenin kataloğunda yok" döner; denetim karakterli şube kimliği "Şube
 bulunamadı" alır.
+
+**Kategorinin tek yazımı** (`KategoriYazimi`): yeni ürün, düzenleme ve içe aktarma yazılan yolu seviye seviye mağazanın yollarıyla
+karşılaştırır (boşluk ve büyük-küçük harf ayırmaz; Türkiye'deki mağazada Türkçe harf kuralıyla) ve var olan yazımı saklar:
+"bedroom > towels" kasada ikinci bir "Bedroom" grubu açmaz. Eski çift kategoriler birleştirilmez; iki yazım varsa birebir aynı
+olan, yoksa ürünü çok olan alınır. Tek ürünü olan kategorinin yazımı o ürünün formundan düzeltilebilir.
 
 Dizinler: `(branch_id, barkod)` ve `(branch_id, sku)` tekil (boş olanlar hariç, arşivdekiler dahil); `(branch_id, grup_kodu)`
 ve kategori öneki araması için `(branch_id, kategori_yolu text_pattern_ops)`. Veritabanı kısıtları uygulamanın kurallarını
@@ -366,6 +366,9 @@ gönderilir, yanında formun açıldığı eşikle: yalnız eşik değişince `r
 **Alış maliyeti** yalnız yöneticinin formunda çizilir ve gönderilir. Müdürün sayfasına, yanıtına ve HTML'ine girmez (anahtar
 hiç yok: `maliyetsiz`); listede kimseye gösterilmez, Ürün bul'da hiçbir rolde yok.
 
+**Fiyatı 0 olan ürün** kaydedilir ama kasaya gitmez: formda fiyat kutusunun altında ve ürünün ayrıntısında uyarı durur. Ürün ya
+da fiyat kaydedilince bir satır kasaya en çok 10 dakikada gideceğini, kasadaki "Ürünleri yenile"nin hemen getireceğini söyler.
+
 ### 9.4 Son bilinen stok ve kör sayım
 
 Stok kasanın **gerçek** özetinden okunur (`stokOzeti(subeId).gercek`; deneme özeti hiçbir zaman): adet ve "Kasanın bildirdiği:
@@ -658,6 +661,8 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
 - Kilit sırası: şubenin içe aktarma kilidi → şube satırı (`for share`) → taslak → ürünler (artan id). Ürün formu aynı sırayla
   kilitler, döngü yoktur. Kilit 10 saniyede alınamazsa "Katalogda başka bir yazım sürüyor"; aynı anda başka ürüne aynı barkod
   yazılırsa bütün işlem geri sarılır.
+
+Önizlemenin ilk 50 satırında adın yanında varyant ve satış fiyatı da yazar.
 
 ### 10.7 Geri alma
 

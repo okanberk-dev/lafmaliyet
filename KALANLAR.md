@@ -66,7 +66,15 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-- Mağazanın açılış düzeltmeleri (panel): kasaya geçiş günü eksikse uyarı, reddedilen gün sonunun yolu, stok koduyla sayım, kasada olmayan ürünün açılış sayımı, toplu indirim, kasa raporunda mobil ödeme, az kalan eşiğinin kasaya gitmesi.
+**Yapıldı: mağazanın açılış düzeltmeleri, panel (`magaza-acilis-panel`, 0.145.0, göç yok).** Girilmemiş geçiş günü konsolda ve
+mağazada söylenir, reddedilen gün sonu şubenin sayfasına götürür, stok koduyla sayım, kasada karşılığı olmayan ilk sayım
+onaylanmaz, yurt dışı şubesinin kasa raporunda yazarkasa yok ve M-Pesa ayrı satırda, az kalan eşiği kasaya menü kalemiyle gider
+(`docs/ASILPOS.md` › Geçiş günü, `docs/MAGAZA-STOK.md`, `docs/KASA-RAPORU.md` › Ülkeye bağlı alanlar). Sıradakiler:
+
+1. Toplu indirim, liste fiyatından hesaplanan fiyat bugünkü satış fiyatından yüksekse yine uygular (bugünkü kural, testle sabit).
+   Atlanıp atlanmayacağı sahibin kararı.
+2. Kasa menü kalemindeki `azEsigi`'ni okuyup kendi az kalan listesinde kullanmalı (kasa reposunun dilimi).
+3. Kasanın müşterisi tek adımda değişim: bugün iade ve yeni satış iki ayrı kayıttır.
 
 **Birleşti (23 Aralık): `dil-magaza` (#614, 0.143.0, göç yok).** Mağaza ekranları ve bütün retleri iki dilde; mağazaya ya da yurt dışı şubesine
 bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`docs/DIL.md` › Panelin adı). Kafelerde değişiklik
@@ -113,8 +121,8 @@ listesi #613'ün açıklamasında.
 eşiği (form, toplu işlem, içe aktarma sütunu) ve mağazanın kendi eşiği (Stok özetinde). Kural `docs/MAGAZA-STOK.md` › Az kalan
 eşiği. Kafeler ve kasanın aldığı ürün listesi aynı. Sırada:
 
-1. **Eşiği kasaya göndermek** (ayrı dilim, kasa deposuyla birlikte): bugün kasanın Yönetim › Stok ekranı cihazın kendi eşiğiyle
-   süzer, iki liste ayrışabilir. O dilimde eşik menü kalemine eklenir ve yalnız eşik değişince de menü işareti oynar.
+1. **Eşiğin kasada okunması** (kasa deposu): panel eşiği 0.145.0'dan beri menü kaleminde gönderir (`azEsigi`), yalnız eşik
+   değişince de menü işareti oynar. Kasanın Yönetim › Stok ekranı onu okuyana dek kendi eşiğiyle süzer.
 2. Bugün ekranı, zil, mağazanın sabah e-postası ve asistan mağazanın az kalan ürününü henüz saymıyor; eklenince
    `src/lib/perakende/az-kalan.ts` çağrılır.
 3. "Tümü" görünümü mağazanın az kalanını göstermez (bugünkü gibi).

@@ -426,6 +426,9 @@ Dize biçiminde okutma kutusu dışında bir kutu odaktaysa (ör. sayımda adet 
   ("Send characters as events") her kod her kutuda okutma olarak tanınır; bu yüzden o ayar açık tutulur (kurulumda 5. adım).
   Sayım ve mal kabul ekranları (KP-48, KP-49) miktar alanını sayı kutusu yapar ve üst sınırla doğrular.
 
+**Okunamayan okutma sessiz kalmaz** (mağaza sayımı, mal kabul, stok çıkışı; Ürün bul'la aynı kural): ham kod katalogdaki bir
+barkodun aynısıysa sayılır; değilse uyarı sesi çalar ve nedeni yazılır (`okunamadiMetni`), belgeye bir şey yazılmaz.
+
 ## ZEBRA TC21 DataWedge kurulumu
 
 TC21'de DataWedge uygulamasında Chrome için bir profil açılır:

@@ -4,6 +4,20 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.145.0 (23 Aralık 2026)
+
+- Mağazanın AsilPOS'a geçiş günü girilmemişse artık söyleniyor: yönetim konsolunun Genel durum'unda uyarı satırı var, basınca şubenin sayfası açılıyor. O gün girilene kadar gelen günler deneme sayılır. Mağaza müdürü de Kasa raporu'nda nedenini ve kime soracağını okuyor.
+- Mağaza kasasının gün sonu panele yazılamazsa zildeki satır artık şubenin sayfasındaki AsilPOS kartına götürüyor; reddedilen günler orada görünüyor. Mağaza müdürüne de kısa bir satır düşüyor.
+- Barkodu olmayan ürün sayımda ve mal kabulde stok kodu yazılarak sayılıyor. Bilinmeyen kodlar belgeyi bitirirken adıyla yazılıyor; okunamayan barkodda uyarı sesi çalıyor.
+- Mağazanın ilk sayımında ürünlerin hiçbiri kasada yoksa onay kapalı: önce kasada günü açmanız istenir, sayımınız boşa gitmez.
+- Yurt dışındaki mağazanın kasa raporunda yazarkasa bölümü ve fiş fotoğrafı yok, geç rapor da fotoğraf istemiyor. M-Pesa ay kutusunda, günün satırında ve gün sonu e-postasında ayrı yazıyor; "Diğer" yalnız kalanı gösteriyor.
+- Az kalan eşiği artık kasaya da gidiyor. Kasa bu eşiği kendi sonraki sürümüyle kullanmaya başlayacak.
+- Fiyatı 0 olan ürün için uyarı var: kasaya gitmez, satılamaz. Ürünü kaydedince kasaya ne kadar sürede gideceği yazıyor. Aynı kategori büyük ya da küçük harfle yazılınca ikinci kez açılmıyor. İçe aktarma önizlemesinde varyant ve fiyat adın yanında.
+- "Tümü" seçiliyken Genel bakış, Kasa raporu ve Raporlar toplama girmeyen şubeyi adıyla söylüyor ("Toplamda yok: …"); ada basınca o şube açılıyor.
+- Muhasebenin aylık dosyası süren ay için de indiriliyor, başlığında ayın bitmediği yazıyor. Mağazanın dosyalarında kafenin adı yok; haftalık özetin önizlemesi de mağazanın adını taşıyor.
+- Yeni şube eklerken davet e-postası gitmediyse ekran bunu söylüyor. Zilin altındaki kısayollar seçili şubede kapalı olan ekranı göstermiyor.
+- Kafelerin ekranları, rakamları, dosyaları ve kendi e-postaları aynı.
+
 ## 0.144.0 (23 Aralık 2026)
 
 - Dilini English seçen kişi Kasa raporu'nu ve Sayım'ı artık İngilizce görüyor: rapor formu, ay görünümü, Teslim defteri, kasadan çıkanlar, kapalı günler, düzeltme ve geç rapor istekleri; Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok ve Geçmiş dönem. Onaylar'da açılan kasa raporu formu ("Düzeltip onayla"), uyarılar ve hata iletileri de İngilizce. Dil seçmeyen kimsede hiçbir şey değişmez.

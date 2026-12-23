@@ -731,6 +731,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   eylemlerinde de azaldı ("Tümü" 45 → 18).
 - **Durağan kabukta değer yok:** derlemede sayfanın sözü bekler durumda kalır (ön üretimde çerez okunmaz). Değer her
   istekte çözülür. Sayfa türleri (kısmi ön üretim) taban dalla aynı.
+- **"Tümü" eksik şubeyi söyler:** Genel bakış, Kasa raporu ve Raporlar "Toplamda yok: Nairobi (KES)" yazar
+  ([SUBE.md](SUBE.md) › Tümü ve para birimi); tutar yazmaz, çevirmez.
 
 ## PN09: Sabah ve haftalık özet yabancı para birimli şubede (K-10b, 17 Aralık 2026)
 
