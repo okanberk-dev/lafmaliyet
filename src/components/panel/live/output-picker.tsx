@@ -4,6 +4,8 @@ import { Speaker } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
+import { canliMetin } from "@/components/panel/live/canli-metin";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
@@ -30,12 +32,10 @@ const noopSubscribe = () => () => {};
  * Hoparlör ipuçları: cihaz kartının tek "Ses ve bildirim ipuçları" açılırında, metinler aynen (docs/planlar/ux-sade.md
  * H5, §9 #25); seçicinin yanında tekrar yazılmaz
  */
-export const OUTPUT_TIPS = {
-  bluetooth: "Müzik Bluetooth hoparlörden çalıyorsa bilgisayarın kendi hoparlörünü seçin: zil ve alarm müziğe karışmaz. Bilgisayarın ses düzeyini yüksek tutun.",
-  permission: "Chrome hoparlörlerin adını göstermek için bir kez mikrofon izni ister; mikrofon kullanılmaz, hemen kapatılır. İzin penceresinde “Her ziyarette izin ver”i seçin.",
-} as const;
+export const outputTips = (m: typeof canliMetin.tr) => ({ bluetooth: m.cikis.muzik, permission: m.cikis.izinNeden });
 
 export function OutputPicker({ role }: { role: Role }) {
+  const m = useMetin(canliMetin);
   const prefs = usePrefs(role);
   const selectable = useSyncExternalStore(noopSubscribe, outputSelectable, () => false);
   const computer = useSyncExternalStore(noopSubscribe, computerOutputs, () => false);
@@ -67,7 +67,7 @@ export function OutputPicker({ role }: { role: Role }) {
     updatePrefs(role, { outputId: device?.id ?? "", outputLabel: device?.label ?? "" });
     const result = await setOutput(device?.id ?? "");
     if (result === "missing" || result === "permission") {
-      return void toast.error(strict ? "Bu hoparlöre çalınamadı; uyarı sesleri susturuldu" : "Bu hoparlöre çalınamadı; ses varsayılan çıkıştan gelecek");
+      return void toast.error(strict ? m.cikis.calinamadiSustu : m.cikis.calinamadi);
     }
     // Seçim bir dokunuş: ses açılır ve hangi hoparlörden çaldığı hemen duyulur
     if ((await unlockAudio()) && alertsAudible()) play("test");
@@ -87,8 +87,7 @@ export function OutputPicker({ role }: { role: Role }) {
   if (!selectable) {
     return (
       <p className="rounded-card bg-surface px-4 py-3 text-[13px] leading-5 text-ink-mute ring-1 ring-line">
-        Bu tarayıcıda (Safari, iPhone, iPad) uyarı seslerinin hoparlörü seçilemiyor; sesler cihazın kendi ses çıkışından gelir. Bilgisayarda Chrome ya da
-        Edge&apos;de sesler yalnız bilgisayarın hoparlöründen çalacak şekilde ayarlanabilir.
+        {m.cikis.safari}
       </p>
     );
   }
@@ -96,14 +95,14 @@ export function OutputPicker({ role }: { role: Role }) {
   const list = Array.isArray(devices) ? devices : [];
   const suggested = suggestedOutput(list);
   const savedMissing = Boolean(prefs.outputId) && Array.isArray(devices) && list.length > 0 && !list.some((d) => d.id === prefs.outputId);
-  const lost = strict ? "uyarı sesleri genel hoparlöre gitmesin diye susturuldu" : "ses varsayılan çıkıştan geliyor";
+  const lost = strict ? m.cikis.sustu : m.cikis.varsayilandan;
   const warning =
     status === "permission"
-      ? `Hoparlör izni yenilenmeli: “Hoparlörleri göster”e basıp “Her ziyarette izin ver”i seçin. Şimdilik ${lost}.`
+      ? m.cikis.yenileIzin(lost)
       : status === "missing" || savedMissing
-        ? `Seçilen hoparlör (${prefs.outputLabel || "bilinmeyen"}) şu an bağlı değil; ${lost}.${suggested && suggested.id !== prefs.outputId ? ` Öneri: ${suggested.label}.` : ""}`
+        ? m.cikis.bagliDegil(prefs.outputLabel, lost, suggested && suggested.id !== prefs.outputId ? m.cikis.oneri(suggested.label) : "")
         : strict && !prefs.outputId
-          ? "Bu bilgisayarın hoparlörü henüz seçilmedi; uyarı sesleri genel hoparlöre gitmesin diye susturuldu. Aşağıdan seçin."
+          ? m.cikis.secilmedi
           : null;
   // Varsayılan çıkış bilgisayarın kendi hoparlörü değilse (genel hoparlör, müzik sistemi olabilir) uyar
   const defaultRisk = systemDefault && !looksBuiltIn(systemDefault) && (!prefs.outputId || !audible) ? systemDefault : null;
@@ -114,31 +113,30 @@ export function OutputPicker({ role }: { role: Role }) {
         <Speaker size={18} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <label htmlFor="cikis-hoparlor" className="text-sm font-medium text-ink">
-            Uyarı sesleri
+            {m.cikis.baslik}
           </label>
-          <p className="text-[13px] leading-5 text-ink-mute">Zil, alarm ve hatırlatma sesinin çalacağı hoparlör</p>
+          <p className="text-[13px] leading-5 text-ink-mute">{m.cikis.aciklama}</p>
         </div>
       </div>
       {computer ? (
         // Hoparlör kutusunun içinde: ikinci kutu değil, çizgiyle ayrılan satır (kutu içinde kutu dar kalırdı)
         <ToggleRow
           className="min-h-0 rounded-none border-t border-line bg-transparent px-0 pt-3 pb-0 ring-0"
-          title="Yalnız bu bilgisayardan çalsın"
-          description="Açıkken sesler yalnız seçilen hoparlörden çıkar; o hoparlör yoksa kafenin genel hoparlörüne geçmez, susar ve burada uyarı çıkar."
-          label="Uyarı sesleri yalnız bu bilgisayardan çalsın"
+          title={m.cikis.yalniz}
+          description={m.cikis.yalnizNot}
+          label={m.cikis.yalnizAd}
           checked={strict}
           onChange={(v) => updatePrefs(role, { onlyComputer: v })}
         />
       ) : null}
       {devices === "permission" ? (
         <div className="space-y-2">
-          {prefs.outputLabel ? <p className="text-[13px] leading-5 text-ink-soft">Seçili: {prefs.outputLabel}.</p> : null}
+          {prefs.outputLabel ? <p className="text-[13px] leading-5 text-ink-soft">{m.cikis.secili} {prefs.outputLabel}.</p> : null}
           <p className="text-[13px] leading-5 text-ink-mute">
-            Hoparlörlerin adını görmek için Chrome bir kez mikrofon izni ister. Mikrofon kullanılmaz, hemen kapatılır; izin penceresinde “Her ziyarette izin
-            ver”i seçin.
+            {m.cikis.izinAciklama}
           </p>
           <Button variant="secondary" size="sm" onClick={() => void reveal()} disabled={busy}>
-            <Speaker size={14} /> {busy ? "Bekleniyor…" : "Hoparlörleri göster"}
+            <Speaker size={14} /> {busy ? m.bekleniyor : m.cikis.goster}
           </Button>
         </div>
       ) : (
@@ -149,10 +147,10 @@ export function OutputPicker({ role }: { role: Role }) {
           disabled={devices === null}
           className="w-full"
         >
-          <option value="">{strict ? "Hoparlör seçin" : "Sistemin varsayılanı"}</option>
+          <option value="">{strict ? m.cikis.secin : m.cikis.sistem}</option>
           {list.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.id === suggested?.id ? `Bu bilgisayarın hoparlörü · ${d.label}` : looksWireless(d.label) ? `${d.label} · Bluetooth` : d.label}
+              {d.id === suggested?.id ? m.cikis.buBilgisayar(d.label) : looksWireless(d.label) ? `${d.label} · Bluetooth` : d.label}
             </option>
           ))}
         </Select>
@@ -160,7 +158,7 @@ export function OutputPicker({ role }: { role: Role }) {
       {warning ? <Notice tone="warn" size="sm" title={warning} /> : null}
       {defaultRisk ? (
         <p className="text-[13px] leading-5 text-ink-mute">
-          Bilgisayarın varsayılan ses çıkışı: {defaultRisk}. Bu kafenin genel hoparlörüyse uyarılar için listeden bilgisayarın kendi hoparlörünü seçin.
+          {m.cikis.varsayilan} {defaultRisk}{m.cikis.varsayilanNot}
         </p>
       ) : null}
     </div>

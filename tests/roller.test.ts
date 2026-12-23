@@ -615,6 +615,9 @@ describe("sunucu eylemleri: her biri bir yetki kapısından geçer; muhasebeciye
     "setPushTopics",
     "sendTestPush",
     "chooseBranchScope",
+    // Dil: yalnız kendi hesabının tercihi (users.locale; docs/DIL.md)
+    "kisiDiliniKaydet",
+    "dilOnerisiniYanitla",
     // Şube görünümü: yalnız kendi hesabının tercihi (users.branch_view; docs/SUBE.md › Şube ayrımı)
     "saveBranchView",
     "cashReportWhatsapp",

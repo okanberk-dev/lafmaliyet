@@ -3,14 +3,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { SayimDosyaEkrani } from "@/components/magaza/sayim-dosyasi";
 import { PageHeader } from "@/components/panel/page-header";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { belgeYolu, MAGAZA_MAL_KABUL_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
-import { sayimDosyaMetinleri, sayimDosyaSayfaBasligi } from "@/lib/perakende/sayim-dosya-metin";
+import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { sayimDosyaSayfaBasligi } from "@/server/magaza-basligi";
 import { malKabulDosyalari } from "@/server/perakende/sayim-dosya";
 import { fisBasligi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
@@ -23,7 +25,7 @@ export const maxDuration = 60;
 
 /** Sekme başlığı şubenin dilinde ("Add from file" / "Dosyadan ekle") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null), "mal_kabul") };
+  return { title: await sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null), "mal_kabul") };
 }
 
 /**
@@ -59,35 +61,39 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   } catch (e) {
     if (!(e instanceof UserError)) throw e;
     return (
-      <div lang={k.dil}>
-        <Geri href={MAGAZA_MAL_KABUL_YOLU} metin={tm.baslik} />
-        <EmptyState title={tm.belgeYok} />
-      </div>
+      <DilKoku dil={k.dil}>
+        <div lang={k.dil}>
+          <Geri href={MAGAZA_MAL_KABUL_YOLU} metin={tm.baslik} />
+          <EmptyState title={tm.belgeYok} />
+        </div>
+      </DilKoku>
     );
   }
   const dosyalar = await malKabulDosyalari(kisi, k.sube.id, belge.id);
   return (
-    <div lang={k.dil}>
-      <Geri href={belgeYolu("mal_kabul", belge.id)} metin={m.sayimaDon} />
-      <PageHeader
-        title={m.baslik}
-        path={MAGAZA_MAL_KABUL_YOLU}
-        role={k.me.role}
-        description={
-          <span className="[overflow-wrap:anywhere]">{[tm.belgeAdi(belge.id), fisAltSatiri(belge, "mal_kabul", k.dil), belge.depo?.ad].filter(Boolean).join(" · ")}</span>
-        }
-      />
-      <SayimDosyaEkrani
-        tur="mal_kabul"
-        subeId={k.sube.id}
-        belgeId={belge.id}
-        dil={k.dil}
-        yerel={k.yerel}
-        saatDilimi={saatDilimiOf(k.sube.country)}
-        acik={belge.okutmayaAcik}
-        dosyalar={dosyalar}
-      />
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil}>
+        <Geri href={belgeYolu("mal_kabul", belge.id)} metin={m.sayimaDon} />
+        <PageHeader
+          title={m.baslik}
+          path={MAGAZA_MAL_KABUL_YOLU}
+          role={k.me.role}
+          description={
+            <span className="[overflow-wrap:anywhere]">{[tm.belgeAdi(belge.id), fisAltSatiri(belge, "mal_kabul", k.dil), belge.depo?.ad].filter(Boolean).join(" · ")}</span>
+          }
+        />
+        <SayimDosyaEkrani
+          tur="mal_kabul"
+          subeId={k.sube.id}
+          belgeId={belge.id}
+          dil={k.dil}
+          yerel={k.yerel}
+          saatDilimi={saatDilimiOf(k.sube.country)}
+          acik={belge.okutmayaAcik}
+          dosyalar={dosyalar}
+        />
+      </div>
+    </DilKoku>
   );
 }
 

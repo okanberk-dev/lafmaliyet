@@ -4,8 +4,6 @@
 // Çalıştırma: npx tsx --test tests/sube-gorunumu.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -31,8 +29,9 @@ import { ALL_BRANCHES } from "../src/lib/branches";
 import { accusativeTR } from "../src/lib/format";
 import { canOpen } from "../src/lib/roles";
 import { readJournal } from "../scripts/migration-check";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = turkceKaynak;
 
 test("Türkçe belirtme hâli: şube adlarının eki (çipin “Yalnız Marina'yı göster” düğmesi)", () => {
   assert.deepEqual(

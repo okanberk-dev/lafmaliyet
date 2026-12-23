@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { OnemNoktasi } from "./kit-sozu";
+
 import type { PastelTone } from "./icon-tile";
 
 /**
@@ -72,7 +74,7 @@ export function ActivityItem({
         {description ? <span className={cn("mt-0.5 block text-[13px] leading-[1.35] text-ink-mute", !wrap && "line-clamp-2")}>{description}</span> : null}
       </span>
       {dot ? (
-        <span role="img" aria-label={dotLabel ?? (dot === "danger" ? "Acil" : "Önemli")} className={cn("mt-2 size-2 shrink-0 rounded-full", dot === "danger" ? "bg-bad" : "bg-[#007aff] dark:bg-info")} />
+        <OnemNoktasi acil={dot === "danger"} label={dotLabel} className={cn("mt-2 size-2 shrink-0 rounded-full", dot === "danger" ? "bg-bad" : "bg-[#007aff] dark:bg-info")} />
       ) : null}
     </>
   );

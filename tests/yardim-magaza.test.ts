@@ -236,6 +236,24 @@ test("Türkiye mağazası: Türkçe, kendi KDV sorusu; M-Pesa ve menü adları y
   assert.doesNotMatch(metin("staff", TR), /alış maliyet|para değeri|stoğun değeri/i);
 });
 
+test("kişinin dili: seçen mağazanın Yardım'ını kendi dilinde okur, menüdeki adlar menünün dilinde", () => {
+  // Menüsü İngilizce olan kişiye menü adlarının karşılığı listelenmez, yol ekrandaki menü gibi yazılır
+  const en = magazaYardimi({ rol: "manager", sube: TR, kisi: null, dil: "en", menuDili: "en" });
+  assert.equal(en.gruplar[0].title, "At the till");
+  assert.ok(!en.gruplar.flatMap((g) => g.items).some((f) => f.id === "menu-adlari"));
+  assert.ok(en.gruplar.every((g) => g.items.length));
+  const agac = magazaMenusu("manager", KE, null);
+  const yol = (menuDili?: SubeDili) => duz(metniCiz("{yol:/panel/kontrol}", agac, en.t, menuDili));
+  assert.equal(yol("en"), "Checklists");
+  assert.equal(yol(), "Kontrol listeleri");
+  // Türkçe seçen kişi İngilizce mağazada Türkçe okur
+  const tr = magazaYardimi({ rol: "manager", sube: KE, kisi: null, dil: "tr", menuDili: "tr" });
+  assert.equal(tr.t, MAGAZA_YARDIM_METINLERI.tr);
+  assert.ok(tr.gruplar.flatMap((g) => g.items).some((f) => f.id === "kdv-kenya"), "sorular mağazanın ülkesine göre");
+  // Seçmeyen: şubenin dili, menü Türkçe
+  assert.deepEqual(kimlikler("manager", KE), magazaYardimi({ rol: "manager", sube: KE, kisi: null, dil: "en", menuDili: "tr" }).gruplar.flatMap((g) => g.items.map((f) => f.id)));
+});
+
 test("kafeye özgü iş ve ekran adı mağazanın Yardım'ında yok", () => {
   for (const rol of ROLLER) {
     assert.doesNotMatch(metin(rol, TR), /Bar ekranı|karaoke|reçete|zayi|ikram|hammadde|barista|garson|ModPOS|Tuzla|Marina/i, rol);

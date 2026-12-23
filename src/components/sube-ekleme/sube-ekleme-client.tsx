@@ -4,6 +4,7 @@ import { Building2, ChevronDown, CircleCheck, CircleDashed, Clock3, Copy, KeyRou
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { PersonelDili } from "@/components/dil/personel-dili";
 import { UzaktanAnahtariNotu } from "@/components/sube-islemleri/uzaktan-anahtari";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -79,7 +80,7 @@ const YON_METNI = {
 } as const;
 
 /** İlk personelin üç satırı (Patron, Müdür, Barista); boş satır gönderilmez */
-type PersonelSatiri = { rol: IlkPersonelRolu; ad: string; pin: string };
+type PersonelSatiri = IlkPersonel;
 const BOS_PERSONEL: PersonelSatiri[] = ILK_PERSONEL_ROLLERI.map((r) => ({ rol: r.rol, ad: "", pin: "" }));
 const PERSONEL_TONU: Record<IlkPersonelDurumu, "green" | "blue" | "gray"> = { yok: "gray", ayarli: "blue", gonderildi: "blue", teslim: "green" };
 
@@ -302,9 +303,9 @@ function PersonelAlanlari({ rows, onChange, idPrefix, error }: { rows: PersonelS
   return (
     <div className="space-y-3">
       {ILK_PERSONEL_ROLLERI.map(({ rol, etiket }) => {
-        const r = rows.find((x) => x.rol === rol) ?? { rol, ad: "", pin: "" };
+        const r: PersonelSatiri = rows.find((x) => x.rol === rol) ?? { rol, ad: "", pin: "" };
         return (
-          <div key={rol} className="grid gap-3 sm:grid-cols-[7rem_1fr_9rem] sm:items-end">
+          <div key={rol} className="grid gap-3 sm:grid-cols-[6rem_1fr_9rem_9rem] sm:items-end">
             <p className="text-sm font-medium text-ink sm:pb-2">{etiket}</p>
             <Field label={`${etiket}: ad`} htmlFor={`${idPrefix}-${rol}-ad`}>
               <Input id={`${idPrefix}-${rol}-ad`} value={r.ad} maxLength={40} autoComplete="off" onChange={(e) => set(rol, { ad: e.target.value })} />
@@ -319,6 +320,7 @@ function PersonelAlanlari({ rows, onChange, idPrefix, error }: { rows: PersonelS
                 onChange={(e) => set(rol, { pin: e.target.value.replace(/\D/g, "") })}
               />
             </Field>
+            <PersonelDili id={`${idPrefix}-${rol}-dil`} kisi={etiket} deger={r.dil} onDegis={(dil) => set(rol, { dil })} />
           </div>
         );
       })}

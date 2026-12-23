@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { EtiketDugmesi } from "@/components/magaza/etiket-penceresi";
 import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
 import { Uyari } from "@/components/magaza/sayim-bitir";
@@ -68,10 +69,12 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
   } catch (e) {
     if (!(e instanceof UserError)) throw e;
     return (
-      <div lang={k.dil}>
-        <Geri href={yol} metin={tm.baslik} />
-        <EmptyState title={tm.belgeYok} />
-      </div>
+      <DilKoku dil={k.dil}>
+        <div lang={k.dil}>
+          <Geri href={yol} metin={tm.baslik} />
+          <EmptyState title={tm.belgeYok} />
+        </div>
+      </DilKoku>
     );
   }
   const yetkili = beklenenGorur(k.me.role);
@@ -122,48 +125,52 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
 
   if (belge.durum === "taslak")
     return (
-      <div lang={k.dil} className="flex flex-col gap-3">
-        <div>{baslik}</div>
-        {ust}
-        {d === "onay_bekliyor" ? <p className="text-sm text-ink-mute">{fm.onayBekliyorNotu}</p> : null}
-        <SayimEkrani
-          sube={k.sube.id}
-          kisiId={k.me.id}
-          dil={k.dil}
-          okuyucu={k.okuyucu}
-          yetkili={yetkili}
-          urunEkle={can(k.me.role, "katalog.yonet")}
-          tur={tur}
-          tamamlayabilir={!tamamlayamaz(tur, k.me.role)}
-          belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: "tam", kategoriler: [], acilis: false, okutmayaAcik: belge.okutmayaAcik }}
-        />
-      </div>
+      <DilKoku dil={k.dil}>
+        <div lang={k.dil} className="flex flex-col gap-3">
+          <div>{baslik}</div>
+          {ust}
+          {d === "onay_bekliyor" ? <p className="text-sm text-ink-mute">{fm.onayBekliyorNotu}</p> : null}
+          <SayimEkrani
+            sube={k.sube.id}
+            kisiId={k.me.id}
+            dil={k.dil}
+            okuyucu={k.okuyucu}
+            yetkili={yetkili}
+            urunEkle={can(k.me.role, "katalog.yonet")}
+            tur={tur}
+            tamamlayabilir={!tamamlayamaz(tur, k.me.role)}
+            belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: "tam", kategoriler: [], acilis: false, okutmayaAcik: belge.okutmayaAcik }}
+          />
+        </div>
+      </DilKoku>
     );
 
   // Tamamlanmış, iptal ya da geri çekilmiş fiş: durum, okutulan ürünler, yetkiliye eylemler
   const [detay, kasa] = await Promise.all([belgeGetir(kisi, belge.id), belge.durum === "onaylandi" ? kasaStokDestegi(k.sube.id) : null]);
   const eylemler = fisEylemleriOf(tur, belge.durum, k.me.role).filter((e) => e !== "tamamla");
   return (
-    <div lang={k.dil} className="flex flex-col gap-4" data-fis-belgesi={tur} data-durum={belge.durum}>
-      <div>{baslik}</div>
-      <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
-      <DurumKarti
-        b={belge}
-        d={d}
-        dil={k.dil}
-        yerel={k.yerel}
-        kasa={kasa?.durum ?? "destekliyor"}
-        numuneKasaEski={!!kasa && kasa.durum === "destekliyor" && belge.neden === "numune" && !numuneSeviyede(kasa.seviye)}
-      />
-      {ust}
-      {tur === "mal_kabul" && belge.durum !== "iptal" && belge.durum !== "geri_cekildi" && detay.satirlar.length > 0 && can(k.me.role, "katalog.yonet") && hasFeature(k.sube, "etiket") ? (
-        <div>
-          <EtiketDugmesi subeId={k.sube.id} dil={k.dil} yerel={k.yerel} hedef={{ belge: belge.id }} />
-        </div>
-      ) : null}
-      {eylemler.length ? <FisEylemleri tur={tur} belgeId={belge.id} surum={belge.surum} durum={belge.durum} dil={k.dil} /> : null}
-      <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} urunEkle={can(k.me.role, "katalog.yonet")} />
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil} className="flex flex-col gap-4" data-fis-belgesi={tur} data-durum={belge.durum}>
+        <div>{baslik}</div>
+        <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
+        <DurumKarti
+          b={belge}
+          d={d}
+          dil={k.dil}
+          yerel={k.yerel}
+          kasa={kasa?.durum ?? "destekliyor"}
+          numuneKasaEski={!!kasa && kasa.durum === "destekliyor" && belge.neden === "numune" && !numuneSeviyede(kasa.seviye)}
+        />
+        {ust}
+        {tur === "mal_kabul" && belge.durum !== "iptal" && belge.durum !== "geri_cekildi" && detay.satirlar.length > 0 && can(k.me.role, "katalog.yonet") && hasFeature(k.sube, "etiket") ? (
+          <div>
+            <EtiketDugmesi subeId={k.sube.id} dil={k.dil} yerel={k.yerel} hedef={{ belge: belge.id }} />
+          </div>
+        ) : null}
+        {eylemler.length ? <FisEylemleri tur={tur} belgeId={belge.id} surum={belge.surum} durum={belge.durum} dil={k.dil} /> : null}
+        <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} urunEkle={can(k.me.role, "katalog.yonet")} />
+      </div>
+    </DilKoku>
   );
 }
 

@@ -4,8 +4,6 @@
 // Çalıştırma: npx tsx --test tests/saglamlik.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
@@ -23,8 +21,9 @@ import {
   UNREACHABLE_TEXT,
 } from "../src/components/ui/action-error";
 import { dateTR, dayTR } from "../src/lib/format";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = turkceKaynak;
 
 test("dayTR: zaman damgasının günü İstanbul saatiyle; gece 00:40'taki değişiklik o güne yazılır (E-70)", () => {
   assert.equal(dayTR("2026-10-31T21:40:00.000Z"), "2026-11-01");

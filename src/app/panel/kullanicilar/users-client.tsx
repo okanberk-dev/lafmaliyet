@@ -5,6 +5,8 @@ import { createContext, useContext, useEffect, useOptimistic, useRef, useState, 
 import { toast } from "sonner";
 
 import { AnimatedNumber } from "@/components/akmanos/charts/animated-number";
+import { DilAlani } from "@/components/dil/dil-alani";
+import { dilMetin } from "@/components/dil/dil-metin";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { toastUnreachable, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +32,8 @@ import { ROLE_ORDER, ROLES, type Role } from "@/lib/constants";
 import { num } from "@/lib/format";
 import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
 import { ADMIN_ROLE_HINT, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, MANAGER_ROLE_HINT, RETIRED_ROLE_REFUSAL, ROLE_PERMISSIONS, STAFF_ROLE_HINT, type AssignableRole } from "@/lib/roles";
-import { isStepUpError, needsStepUp, STEP_UP_REQUIRED, stepUpChanges, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
+import { isStepUpError, isStepUpRequired, needsStepUp, stepUpChanges, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
+import type { Dil } from "@/lib/dil";
 import { cn } from "@/lib/utils";
 import type { HesapKapsami } from "@/lib/yonetici-kapsami";
 import { createAccessLink } from "@/server/actions/invites";
@@ -168,7 +171,7 @@ function useStepUp() {
       // Ağ kesildi ya da panel güncellendi (E-51): bildirim çıkar, form yerinde kalır
       return toastUnreachable(e);
     }
-    if (!res.ok && res.error === STEP_UP_REQUIRED) return ask(stepUpText({ kind: "fallback" }));
+    if (!res.ok && isStepUpRequired(res.error)) return ask(stepUpText({ kind: "fallback" }));
     const after = done(res);
     if (after) document.getElementById(after.focus)?.focus();
   }
@@ -208,6 +211,10 @@ export type UserRow = {
   liveLink: { kind: "invite" | "reset"; until: string } | null;
   /** Asıl yöneticinin hesabı (adresi LADMIN_ANA_ADMIN; sunucuda hesaplanır): satırda "Asıl yönetici" etiketi */
   anaAdmin?: boolean;
+  /** Kişinin seçtiği dil; boş: seçim yok (docs/DIL.md) */
+  dil?: Dil | null;
+  /** Çalıştığı şubenin kasası hesabın dilini uygulamayan sürümde */
+  eskiKasa?: true;
   /** Yöneticinin gördüğü şubeler (salt okunur rozet; konsolda değişir); asıl yöneticide ve öbür rollerde yok */
   kapsam?: HesapKapsami | null;
 };
@@ -908,6 +915,7 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
   // Pencere açılınca hazır, okunur güçlü parola: yönetici olduğu gibi kullanabilir ya da değiştirebilir
   const [password, setPassword] = useState(() => generatePassword());
   const [active, setActive] = useState(true);
+  const [dil, setDil] = useState<Dil | null>(null);
   const [errors, setErrors] = useState<FormErrors>({});
   const [busy, setBusy] = useState(false);
   // Yazılmış formu arka plana dokunma, aşağı çekme ya da Vazgeç sessizce silmesin
@@ -962,8 +970,11 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
     if (first) return wizard.reveal(NEW_IDS[first]);
     if (!stepReady("rol")) return;
     const branch = hasBranch(role) ? branchId || null : null;
+    const secilenDil = dil ? { locale: dil } : {};
     const payload =
-      mode === "password" ? ({ mode, name, email, role, active, password, branchId: branch } as const) : ({ mode, name, email, role, active: true, branchId: branch } as const);
+      mode === "password"
+        ? ({ mode, name, email, role, active, password, branchId: branch, ...secilenDil } as const)
+        : ({ mode, name, email, role, active: true, branchId: branch, ...secilenDil } as const);
     // Yönetici eklemek kendi parolanızı ister: önce parola penceresi açılır
     await stepUp.guard(
       needsStepUp({ kind: "create", role }) ? stepUpText({ kind: "create", name, mode }) : null,
@@ -978,7 +989,7 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
       (res) => {
         if (!res.ok) {
           // Aynı e-posta: alanın altında (parola penceresi açıktıysa kapanınca alana odaklanılır)
-          if (/e-posta/i.test(res.error)) {
+          if (/e-posta|email/i.test(res.error)) {
             setErrors({ email: res.error });
             wizard.reveal(NEW_IDS.email);
             return { focus: NEW_IDS.email };
@@ -1075,6 +1086,9 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
                   <UserBranchField id="nu-branch" value={branchId} onChange={setBranchId} role={role} />
                 </div>
               ) : null}
+              <div className="mt-3">
+                <DilAlani deger={dil} onDegis={setDil} />
+              </div>
             </WizardPanel>
             <WizardPanel id="parola" title="Parola" active={wizard.step.id === "parola"} className="space-y-3">
               <ChoiceCards<Mode>
@@ -1173,6 +1187,7 @@ function UserDialog({
   const [role, setRole] = useState<Role>(user.role);
   const [branchId, setBranchId] = useState(user.branchId ?? "");
   const [active, setActive] = useState(user.active);
+  const [dil, setDil] = useState<Dil | null>(user.dil ?? null);
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [busy, setBusy] = useState(false);
@@ -1182,7 +1197,7 @@ function UserDialog({
   const [pending, startTransition] = useActionTransition();
   const self = user.id === meId;
   const invited = user.invite !== "none";
-  const dirty = name !== user.name || email !== user.email || role !== user.role || branchId !== (user.branchId ?? "") || active !== user.active || password !== "";
+  const dirty = name !== user.name || email !== user.email || role !== user.role || branchId !== (user.branchId ?? "") || active !== user.active || password !== "" || dil !== (user.dil ?? null);
   // Kaydedilmemiş değişikliği arka plana dokunma, aşağı çekme, Esc ya da Vazgeç sessizce silmesin
   const [askDiscard, setAskDiscard] = useState(false);
   const requestClose = () => {
@@ -1212,7 +1227,7 @@ function UserDialog({
       async (confirm) => {
         setBusy(true);
         try {
-          return await saveUser({ id: user.id, name, email, role: nextRole, active, branchId: hasBranch(nextRole) ? branchId || null : null, password: password || undefined, seen }, confirm);
+          return await saveUser({ id: user.id, name, email, role: nextRole, active, branchId: hasBranch(nextRole) ? branchId || null : null, ...(dil === (user.dil ?? null) ? {} : { locale: dil }), password: password || undefined, seen }, confirm);
         } finally {
           setBusy(false);
         }
@@ -1392,6 +1407,7 @@ function UserDialog({
               </div>
             ) : null}
           </fieldset>
+          <DilAlani deger={dil} onDegis={setDil} not={user.eskiKasa ? `${dilMetin.tr.alanNot} ${dilMetin.tr.kasaGuncel}` : undefined} />
           {self ? null : (
             <PasswordField
               id={EDIT_IDS.password}

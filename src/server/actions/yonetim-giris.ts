@@ -17,6 +17,8 @@ import { clientIp } from "@/server/auth/rate-limit";
 import { deviceSeenBefore, verifyYonetimPending } from "@/server/auth/session";
 import { wrongLoginCodeMessage } from "@/server/auth/totp";
 import { getDb, schema as s } from "@/server/db";
+import { formIletisi } from "@/server/dil";
+import { dilOnerisiniKur } from "@/server/dil-cerez";
 
 /*
  * Yönetim konsolunun girişi (docs/planlar/yonetim-konsolu.md › Kim girer; sayfa src/app/yonetim/giris). Yalnız asıl
@@ -57,14 +59,15 @@ async function tamamla(user: typeof s.users.$inferSelect): Promise<never> {
 
 export async function yonetimGirisAction(_prev: YonetimGirisState, formData: FormData): Promise<YonetimGirisState> {
   const started = Date.now();
+  const ileti = await formIletisi(formData);
   const parsed = girisSchema.safeParse({ email: formData.get("email"), password: formData.get("password") });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message, email: String(formData.get("email") ?? "") };
+  if (!parsed.success) return { error: ileti(parsed.error.issues[0].message), email: String(formData.get("email") ?? "") };
   const { email, password } = parsed.data;
 
   // Her başarısız yanıt aynı sürede ve aynı sözlerle döner: asıl yönetici, başka hesap ve kayıtsız adres ayırt edilemesin
   const fail = async (error: string): Promise<YonetimGirisState> => {
     await padTo(started);
-    return { error, email };
+    return { error: ileti(error), email };
   };
   const ip = clientIp(await headers());
   // Her deneme IP'nin payından düşer (panelle aynı pay); doğru parola geri verir
@@ -91,6 +94,7 @@ export async function yonetimGirisAction(_prev: YonetimGirisState, formData: For
   }
   loginIp.undo(ip);
 
+  await dilOnerisiniKur(formData, user);
   if (user.totpEnabled && user.totpSecret) {
     await refund(user.id, deviceId);
     await startYonetimPending(user);
@@ -99,30 +103,31 @@ export async function yonetimGirisAction(_prev: YonetimGirisState, formData: For
   if (needsTwoFactorSetup(user)) {
     // Parola doğru ama zorunlu iki adımlı kurulmamış: konsol oturumu açılmaz, deneme geri verilir
     await refund(user.id, deviceId);
-    return { error: YONETIM_KURULUM_GEREKLI, email, kurulum: true };
+    return { error: ileti(YONETIM_KURULUM_GEREKLI), email, kurulum: true };
   }
   return tamamla(user);
 }
 
 /** Konsolun ikinci adımı: doğrulama uygulamasındaki 6 haneli kod ya da tek seferlik kurtarma kodu (panelinkiyle aynı kural) */
 export async function yonetimKodAction(_prev: YonetimKodState, formData: FormData): Promise<YonetimKodState> {
+  const ileti = await formIletisi(formData);
   const pending = await verifyYonetimPending(await readYonetimPending());
-  if (!pending) return { error: "Süre doldu, yeniden giriş yapın.", expired: true };
+  if (!pending) return { error: ileti("Süre doldu, yeniden giriş yapın."), expired: true };
   const code = String(formData.get("code") ?? "").trim();
-  if (!code) return { error: "Kodu girin" };
+  if (!code) return { error: ileti("Kodu girin") };
 
   const [user] = await getDb().select().from(s.users).where(eq(s.users.id, Number(pending.sub))).limit(1);
   // Arada LADMIN_ANA_ADMIN değiştiyse, hesap pasifleştiyse ya da parola değiştiyse kod adımı geçmez
   if (!user || !user.active || !isAnaAdmin(user) || !user.totpEnabled || !user.totpSecret || user.sessionVersion !== pending.sv) {
     await clearYonetimPending();
-    return { error: "Oturum açılamadı, yeniden giriş yapın.", expired: true };
+    return { error: ileti("Oturum açılamadı, yeniden giriş yapın."), expired: true };
   }
   const deviceId = knownDeviceId(user, await readDevice());
   // Kod da doğrulanmadan önce sayılır (panelle ortak pay)
   const r = await charge(user.id, deviceId, isAnaAdmin(user));
   if (!r.ok) {
     await clearYonetimPending();
-    return { error: lockedMessage(r.until), expired: true };
+    return { error: ileti(lockedMessage(r.until)), expired: true };
   }
   if (await secondFactorOk(user, code, "Yönetim konsolu")) return tamamla(user);
 
@@ -130,9 +135,9 @@ export async function yonetimKodAction(_prev: YonetimKodState, formData: FormDat
   await slow();
   if (r.locked) {
     await clearYonetimPending();
-    return { error: lockedMessage(r.locked), expired: true };
+    return { error: ileti(lockedMessage(r.locked)), expired: true };
   }
-  return { error: wrongLoginCodeMessage(code, formData.get("mode") === "recovery") };
+  return { error: ileti(wrongLoginCodeMessage(code, formData.get("mode") === "recovery")) };
 }
 
 /** Kod adımından "Geri": bekleyen kod adımının çerezi silinir */

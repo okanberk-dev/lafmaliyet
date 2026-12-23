@@ -2,21 +2,23 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { SayimAcFormu } from "@/components/magaza/sayim-ac-formu";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
+import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { kategoriAgaci } from "@/lib/perakende/sayim-sozluk";
 import { depoSecenekleri } from "@/server/perakende/ic-depo";
 import { acikSayim, acilisBekleniyor, acilisSecilebilir, sayimKategorileri } from "@/server/perakende/stok-belgesi";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { sayimSayfaBasligi } from "@/server/magaza-basligi";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
 
 /** Sekme başlığı şubenin dilinde (İngilizce mağazada "Start a count") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni") };
+  return { title: await sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni") };
 }
 
 /**
@@ -48,9 +50,11 @@ async function Icerik() {
   if (acik) redirect(`${MAGAZA_SAYIM_YOLU}/${acik}`);
   const [yollar, acilis, bekleniyor, depolar] = await Promise.all([sayimKategorileri(kisi, k.sube.id), acilisSecilebilir(kisi, k.sube.id), acilisBekleniyor(kisi, k.sube.id), depoSecenekleri(kisi, k.sube.id)]);
   return (
-    <div lang={k.dil}>
-      <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={k.sube.name} />
-      <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} />
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil}>
+        <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={k.sube.name} />
+        <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} />
+      </div>
+    </DilKoku>
   );
 }

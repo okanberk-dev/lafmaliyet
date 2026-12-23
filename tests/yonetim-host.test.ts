@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -35,9 +35,10 @@ import {
   yonetimUrl,
   yonetimUrlAcik,
 } from "../src/lib/yonetim-host";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = join(__dirname, "..");
-const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
+const read = turkceKaynak;
 const require = createRequire(import.meta.url);
 
 type Matcher = { regexp: string; has?: unknown[]; missing?: unknown[] };

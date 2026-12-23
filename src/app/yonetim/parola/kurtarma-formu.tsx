@@ -4,7 +4,12 @@ import { ArrowLeft, KeyRound, Loader2, Mail } from "lucide-react";
 import { useActionState, useState } from "react";
 
 import { AuthError, AuthHeading, authButton, authCard, authLink, FloatingField, FloatingPasswordField } from "@/app/giris/auth-ui";
+import { girisMetin } from "@/app/giris/giris-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { DilAlanlari } from "@/components/dil/dil-secimi";
 import { catchingFormAction } from "@/components/ui/action-error";
+import "@/lib/auth-metin";
+import { cozHata } from "@/lib/dil/hata";
 import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
 import { yonetimParolaKurtarAction, type ParolaKurtarState } from "@/server/actions/yonetim-parola";
 
@@ -18,6 +23,8 @@ import { yonetimParolaKurtarAction, type ParolaKurtarState } from "@/server/acti
 const kurtar = catchingFormAction(yonetimParolaKurtarAction, (fd: FormData) => ({ email: String(fd.get("email") ?? "") }));
 
 export function ParolaKurtarmaFormu({ epostaAcik, panelSifirlama, giris }: { epostaAcik: boolean; panelSifirlama: string; giris: string }) {
+  const m = useMetin(girisMetin);
+  const dil = useDil();
   const [state, action, pending] = useActionState<ParolaKurtarState, FormData>(kurtar, {});
   const [email, setEmail] = useState(state.email ?? "");
   const [password, setPassword] = useState("");
@@ -29,34 +36,34 @@ export function ParolaKurtarmaFormu({ epostaAcik, panelSifirlama, giris }: { epo
 
   return (
     <div data-component="yonetim-parola" className={authCard}>
-      <AuthHeading title="Parolamı unuttum" subtitle="Asıl yöneticinin parolası" />
+      <AuthHeading title={m.unuttum.baslik} subtitle={m.kurtarma.baslik} />
       <div className="mb-5 flex flex-col gap-2 rounded-lg bg-black/[0.04] px-4 py-3 text-[15px] leading-6 text-black/75">
         <p className="flex items-start gap-2.5">
           <KeyRound className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
           <span>
-            Parola kurtarma kodlarınızdan biriyle yeni parola belirleyin. Kodları daha önce Yönetim konsolu › Yöneticiler › Parola kurtarma kodları&apos;ndan
-            oluşturmuş olmalısınız; her kod bir kez çalışır.
+            {m.kurtarma.giris}
           </span>
         </p>
         {epostaAcik ? (
           <p className="flex items-start gap-2.5">
             <Mail className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
             <span>
-              Kodunuz yoksa:{" "}
+              {m.kurtarma.kodYoksa}{" "}
               <a href={panelSifirlama} className={authLink}>
-                e-postayla sıfırlama bağlantısı isteyin
+                {m.kurtarma.epostaIste}
               </a>
               .
             </span>
           </p>
         ) : (
-          <p className="pl-6.5 text-black/65">Kodunuz yoksa ve e-posta gönderimi kapalıysa yazılımcınız komut satırından tek kullanımlık bir sıfırlama bağlantısı üretebilir.</p>
+          <p className="pl-6.5 text-black/65">{m.kurtarma.kodYoksaEpostaKapali}</p>
         )}
       </div>
       <form action={action} className="flex flex-col gap-5">
+        <DilAlanlari />
         <FloatingField
           id="pk-email"
-          label="* E-posta"
+          label={m.eposta}
           type="email"
           name="email"
           autoComplete="username"
@@ -71,7 +78,7 @@ export function ParolaKurtarmaFormu({ epostaAcik, panelSifirlama, giris }: { epo
         />
         <FloatingField
           id="pk-kod"
-          label="* Parola kurtarma kodu"
+          label={m.kurtarma.kod}
           name="kod"
           autoComplete="off"
           autoCapitalize="none"
@@ -83,7 +90,7 @@ export function ParolaKurtarmaFormu({ epostaAcik, panelSifirlama, giris }: { epo
         <div className="flex flex-col gap-1.5">
           <FloatingField
             id="pk-ikinci"
-            label="İki adımlı doğrulama kodu"
+            label={m.kurtarma.ikiAdimKodu}
             name="ikinci"
             autoComplete="one-time-code"
             autoCapitalize="none"
@@ -93,13 +100,13 @@ export function ParolaKurtarmaFormu({ epostaAcik, panelSifirlama, giris }: { epo
             className="font-mono tracking-wider"
           />
           <span id="pk-ikinci-not" className="text-sm text-black/60">
-            Yalnız iki adımlı doğrulamanız açıksa: uygulamadaki 6 haneli kod ya da iki adımlı kurtarma kodlarınızdan biri.
+            {m.kurtarma.ikiAdimNot}
           </span>
         </div>
         <div className="flex flex-col gap-1.5">
           <FloatingPasswordField
             id="pk-yeni"
-            label="* Yeni parola"
+            label={m.kurtarma.yeniParola}
             name="password"
             autoComplete="new-password"
             required
@@ -112,13 +119,13 @@ export function ParolaKurtarmaFormu({ epostaAcik, panelSifirlama, giris }: { epo
             strength={{ email }}
           />
           <span id="pk-yeni-not" className={`text-sm ${short || weak ? "font-semibold text-[#c82014] dark:text-bad" : "text-black/60"}`}>
-            {short ? `En az ${PASSWORD_MIN} karakter (şu an ${password.length})` : (weak ?? `En az ${PASSWORD_MIN} karakter. Başka yerde kullanmadığınız bir parola seçin.`)}
+            {short ? m.davet.enAzSimdi(PASSWORD_MIN, password.length) : (weak ? cozHata(weak, dil) : m.davet.enAz(PASSWORD_MIN))}
           </span>
         </div>
         <div className="flex flex-col gap-1.5">
           <FloatingPasswordField
             id="pk-tekrar"
-            label="* Yeni parola (tekrar)"
+            label={m.kurtarma.yeniParolaTekrar}
             name="repeat"
             autoComplete="new-password"
             required
@@ -127,16 +134,16 @@ export function ParolaKurtarmaFormu({ epostaAcik, panelSifirlama, giris }: { epo
             onChange={(e) => setRepeat(e.target.value)}
             aria-invalid={mismatch ? true : undefined}
           />
-          {mismatch ? <span className="text-sm font-semibold text-[#c82014] dark:text-bad">İki parola aynı değil</span> : null}
+          {mismatch ? <span className="text-sm font-semibold text-[#c82014] dark:text-bad">{m.davet.ayniDegil}</span> : null}
         </div>
         {state.error ? <AuthError>{state.error}</AuthError> : null}
         <div className="mt-1 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
           <a href={giris} className={`inline-flex min-h-11 items-center gap-1.5 self-start text-[15px] ${authLink}`}>
-            <ArrowLeft className="size-4" aria-hidden /> Girişe dön
+            <ArrowLeft className="size-4" aria-hidden /> {m.unuttum.giriseDon}
           </a>
           <button type="submit" disabled={pending || short || Boolean(weak) || mismatch} className={`${authButton} max-sm:w-full`}>
             {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-            {pending ? "Yenileniyor…" : "Parolayı yenile"}
+            {pending ? m.kurtarma.yenileniyor : m.kurtarma.yenile}
           </button>
         </div>
       </form>

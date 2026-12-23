@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
+import { canliMetin } from "@/components/panel/live/canli-metin";
 import { toastUnreachable } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -108,7 +110,7 @@ function saveKeys(key: string, set: Set<string>) {
   }
 }
 
-const sessionName = (s: KaraokeSessionDTO) => s.customerName || (s.source === "panel" ? "Rezervasyonsuz oturum" : "Karaoke");
+const sessionName = (s: KaraokeSessionDTO, m: typeof canliMetin.tr) => s.customerName || (s.source === "panel" ? m.karaoke.rezervasyonsuz : "Karaoke");
 
 /**
  * Sekme arka plandayken (ya da küçültülmüşken) sistem bildirimi; izin yoksa bir şey yapmaz. Sesi sayfa kendisi
@@ -170,6 +172,7 @@ const soundSlotOf = () => document.getElementById("ses-yuvasi");
  * kalmaz (denetim KA-01).
  */
 export function AlertCenter({ role, userId, branchScope = null }: { role: Role; userId: number; branchScope?: string | null }) {
+  const m = useMetin(canliMetin);
   const live = useLive();
   const prefs = usePrefs(role);
   const onlyComputer = onlyComputerOn(prefs);
@@ -283,7 +286,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
             id: `${msg.kind === "shifts" ? "vardiya" : "onay"}-${url ?? msg.title}`,
             description: msg.body,
             duration: 10_000,
-            action: url && pathRef.current !== url.split(/[?#]/)[0] ? { label: "Gör", onClick: () => router.push(url) } : undefined,
+            action: url && pathRef.current !== url.split(/[?#]/)[0] ? { label: m.gor, onClick: () => router.push(url) } : undefined,
           });
         }
         return;
@@ -291,12 +294,12 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
       void refreshLive().then(() => refreshScreen(msg.kind));
       if (msg.kind === "test") {
         if (prefs.sound) play("test");
-        toast.success(msg.title ?? "Deneme bildirimi", { description: msg.body });
+        toast.success(msg.title ?? m.denemeBildirimi, { description: msg.body });
       }
     };
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
-  }, [prefs.sound, prefs.karaokeAlarms, prefs.orderAlerts, role, refreshScreen, router]);
+  }, [m, prefs.sound, prefs.karaokeAlarms, prefs.orderAlerts, role, refreshScreen, router]);
 
   // Ses çıkışı: bu cihazda seçilen hoparlör (Bluetooth hoparlörde müzik çalarken uyarılar bilgisayardan gelsin);
   // hoparlör takılıp çıkınca yeniden uygulanır
@@ -411,10 +414,10 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
       // yönetici-kapsamı: kendi cihazın ses tercihi
       if (prefs.sound && (prefs.karaokeAlarms || role === "admin")) play(s.lastEvent === "created" ? "ring" : "warn");
       const show = s.lastEvent === "created" ? toast.success : toast;
-      show(msg.title, { description: msg.body, duration: 12_000, action: { label: "Gör", onClick: () => router.push("/panel/karaoke") } });
+      show(msg.title, { description: msg.body, duration: 12_000, action: { label: m.gor, onClick: () => router.push("/panel/karaoke") } });
     }
     if (changed) saveKeys(SEEN_KEY, seen.current);
-  }, [data, prefs.sound, prefs.karaokeAlarms, role, router]);
+  }, [m, data, prefs.sound, prefs.karaokeAlarms, role, router]);
 
   // laffogato.net'ten yeni uygulama siparişi: bu cihazın görmediği her yeni (`new`) sipariş bir kez çalar; masa siparişi
   // önce ve daha uzun. Zil kapalı cihazda da görülmüş sayılır (sonradan açılınca eskiler için çalmasın).
@@ -434,10 +437,10 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
     (table ? toast.warning : toast.success)(msg.title, {
       description: msg.body,
       duration: table ? 30_000 : 15_000,
-      action: { label: "Gör", onClick: () => router.push(ORDERS_PATH) },
+      action: { label: m.gor, onClick: () => router.push(ORDERS_PATH) },
     });
     void notify(msg.title, msg.body, `siparis-${ring[0].id}`, ORDERS_PATH, { silent: quietOs(prefs.sound) });
-  }, [data, prefs.orderAlerts, prefs.sound, router]);
+  }, [m, data, prefs.orderAlerts, prefs.sound, router]);
 
   // Masa çağrısı ("Garson çağır"): bu cihazın görmediği her açık çağrı bir kez, siparişten ayrı desenle (kapı zili);
   // ilk yüklemede iki dakikadan eskiler sessizce görülmüş sayılır. Sipariş zili kapalı cihazda da görülmüş sayılır
@@ -453,9 +456,9 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
     if (!ring.length || !prefs.orderAlerts) return;
     if (prefs.sound) play("call");
     const msg = callRingMessage(ring);
-    toast.warning(msg.title, { description: msg.body, duration: 30_000, action: { label: "Gör", onClick: () => router.push(ORDERS_PATH) } });
+    toast.warning(msg.title, { description: msg.body, duration: 30_000, action: { label: m.gor, onClick: () => router.push(ORDERS_PATH) } });
     void notify(msg.title, msg.body, `cagri-${ring[0].id}`, ORDERS_PATH, { silent: quietOs(prefs.sound) });
-  }, [data, prefs.orderAlerts, prefs.sound, router]);
+  }, [m, data, prefs.orderAlerts, prefs.sound, router]);
 
   // Planlı sipariş (gel-al, "Yarın 09:00"): vaktine 15 dakika kala bir kez hazırlanma zili; ekran sonradan açılsa da
   // (src/lib/site-orders/feed.ts › dueSoonToRing). Sıradaki zilin anına zamanlayıcı kurulur.
@@ -470,13 +473,13 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
     if (ring.length && prefs.orderAlerts) {
       if (prefs.sound) play("ring");
       const msg = dueRingMessage(ring, liveNow());
-      toast.warning(msg.title, { description: msg.body, duration: 30_000, action: { label: "Gör", onClick: () => router.push(ORDERS_PATH) } });
+      toast.warning(msg.title, { description: msg.body, duration: 30_000, action: { label: m.gor, onClick: () => router.push(ORDERS_PATH) } });
       void notify(msg.title, msg.body, `planli-${ring[0].id}`, ORDERS_PATH, { silent: quietOs(prefs.sound) });
     }
     if (nextAt === null) return;
     const id = window.setTimeout(() => setDueTick((n) => n + 1), Math.min(Math.max(1000, nextAt - liveNow()), 2_147_000_000));
     return () => window.clearTimeout(id);
-  }, [data, dueTick, prefs.orderAlerts, prefs.sound, router]);
+  }, [m, data, dueTick, prefs.orderAlerts, prefs.sound, router]);
 
   const fire = useCallback(
     (a: PlannedAlarm) => {
@@ -488,7 +491,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
       if (!s || !isLive(s) || s.endedAt) return;
       // Ad yalnız ekrandaki toast'ta; sistem bildirimi kilit ekranında ve bildirim merkezinde görünür, adı taşımaz
       // (KVKK, senkron P0; Web Push metni de adsız: src/lib/karaoke/session.ts › pushMessages)
-      const name = sessionName(s);
+      const name = sessionName(s, m);
       const range = timeRange(sessionStart(s), sessionEnd(s));
       const silent = quietOs(prefs.sound);
       if (a.kind === "start") {
@@ -497,22 +500,22 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
         // Geç kurulan (ya da geç tetiklenen) başlangıç: oturum bu arada bittiyse duyurulmaz (süre doldu evresi kendi alarmını çalar)
         if (liveNow() >= sessionEnd(s)) return;
         if (prefs.sound) play("start");
-        const detail = `${s.guests ? `${s.guests} kişi · ` : ""}${range}`;
-        toast(`Karaoke başladı: ${name}`, { description: detail, duration: 15_000 });
-        void notify("Karaoke başladı", detail, `karaoke-start-${s.id}`, "/panel/karaoke", { silent });
+        const detail = `${s.guests ? m.karaoke.kisi(s.guests) : ""}${range}`;
+        toast(m.karaoke.basladiAd(name), { description: detail, duration: 15_000 });
+        void notify(m.karaoke.basladi, detail, `karaoke-start-${s.id}`, "/panel/karaoke", { silent });
       } else if (a.kind === "warn") {
         if (prefs.sound) play("warn");
-        const end = `Bitiş ${trClock(sessionEnd(s)).time}`;
-        toast.warning(`${prefs.warnMinutes} dakika kaldı: ${name}`, { description: end, duration: 20_000 });
-        void notify(`Karaokede ${prefs.warnMinutes} dakika kaldı`, end, `karaoke-warn-${s.id}`, "/panel/karaoke", { silent });
+        const end = m.karaoke.bitis(trClock(sessionEnd(s)).time);
+        toast.warning(m.karaoke.kaldiAd(prefs.warnMinutes, name), { description: end, duration: 20_000 });
+        void notify(m.karaoke.kaldi(prefs.warnMinutes), end, `karaoke-warn-${s.id}`, "/panel/karaoke", { silent });
       } else {
         // Süre doldu: şerit ve alarm döngüsü aşağıdaki evre hesabından; burada saat ilerletilir ve bildirim gider
         bursts.current.get(a.key)?.();
         bursts.current.delete(a.key);
-        void notify("Karaokede süre doldu", "Gruba haber verin; panelden “Haber verdim”e basın.", `karaoke-end-${s.id}`, "/panel/karaoke", { requireInteraction: true, silent });
+        void notify(m.karaoke.doldu, m.karaoke.haberVerin, `karaoke-end-${s.id}`, "/panel/karaoke", { requireInteraction: true, silent });
       }
     },
-    [sessions, prefs.sound, prefs.warnMinutes],
+    [sessions, prefs.sound, prefs.warnMinutes, m],
   );
 
   // Dakikada bir yeniden plan (REPLAN_MS): veri değişmese de ilerideki uyarı zamanında kurulur, kaçan zamanlayıcı yenilenir
@@ -562,7 +565,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
               }
               // Ekranın ortasında açılır pencere; kapatılınca yapılana kadar köşede kart (reminder-alerts.tsx)
               showReminder(r);
-              void notify(`Hatırlatma: ${r.title}`, r.note ?? `Saat ${r.dueTime}`, `hatirlatici-${r.id}`, "/panel/hatirlaticilarim", {
+              void notify(m.hatirlatma.baslik(r.title), r.note ?? m.hatirlatma.saat(r.dueTime), `hatirlatici-${r.id}`, "/panel/hatirlaticilarim", {
                 requireInteraction: true,
                 silent: quietOs(prefs.sound),
               });
@@ -578,7 +581,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
       for (const cancel of map.values()) cancel();
       map.clear();
     };
-  }, [data, reminders, prefs.karaokeAlarms, prefs.reminderAlerts, prefs.warnMinutes, prefs.sound, fire, planTick]);
+  }, [m, data, reminders, prefs.karaokeAlarms, prefs.reminderAlerts, prefs.warnMinutes, prefs.sound, fire, planTick]);
 
   // Süresi dolan oturum varken alarm döngüsü (ses açıksa); sekme arkadaysa başlık yanıp söner. Alarmın sahibi "karaoke":
   // burada susturmak sürekli sesli hatırlatmanın alarmını kesmez (sounds.ts)
@@ -604,13 +607,13 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
         return;
       }
       on = !on;
-      document.title = on ? "⏰ Süre doldu!" : original;
+      document.title = on ? m.karaoke.sureDoldu : original;
     }, 1000);
     return () => {
       window.clearInterval(id);
       document.title = original;
     };
-  }, [overtimeKey]);
+  }, [m, overtimeKey]);
 
   async function acknowledge(s: KaraokeSessionDTO) {
     setBusy(s.id);
@@ -650,7 +653,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
         ...d,
         karaoke: { ...d.karaoke, sessions: d.karaoke.sessions.map((x) => (x.id === s.id ? { ...x, extraMinutes: x.extraMinutes + minutes, endedAt: null } : x)) },
       }));
-      toast.success(`${sessionName(s)}: +${minutes} dk`, { description: `Yeni bitiş ${trClock(sessionEnd(s) + minutes * 60_000).time}` });
+      toast.success(m.karaoke.uzatildi(sessionName(s, m), minutes), { description: m.karaoke.yeniBitis(trClock(sessionEnd(s) + minutes * 60_000).time) });
     } else toast.error(res.error);
     void refreshLive().then(() => refreshScreen());
   }
@@ -692,10 +695,10 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
                 <BellRing size={20} className="shrink-0 motion-safe:animate-bounce" aria-hidden="true" />
                 {/* Metnin tabanı var (basis-56): dar ekranda düğmeler metnin altına iner, metin sütunu daralıp satır satır kırılmaz */}
                 <div className="min-w-0 flex-1 basis-56">
-                  <p className="font-semibold">Karaoke süresi doldu: {sessionName(s)}</p>
+                  <p className="font-semibold">{m.karaoke.dolduAd} {sessionName(s, m)}</p>
                   <p className="text-[13px] text-on-solid/85 tabular">
-                    {s.guests ? `${s.guests} kişi · ` : ""}
-                    Bitiş {trClock(sessionEnd(s)).time} · {Math.max(0, Math.round((now - sessionEnd(s)) / 60_000))} dk geçti. Gruba haber verin.
+                    {s.guests ? m.karaoke.kisi(s.guests) : ""}
+                    {m.karaoke.bitti(trClock(sessionEnd(s)).time, Math.max(0, Math.round((now - sessionEnd(s)) / 60_000)))}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
@@ -705,7 +708,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
                     onClick={() => void extend(s, 15)}
                     className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-full bg-on-solid/15 px-3 text-sm font-medium hover:bg-on-solid/25 disabled:opacity-60"
                   >
-                    <Plus size={15} aria-hidden="true" /> 15 dk
+                    <Plus size={15} aria-hidden="true" /> {m.karaoke.onBes}
                   </button>
                   <button
                     type="button"
@@ -713,7 +716,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
                     onClick={() => void acknowledge(s)}
                     className="inline-flex h-11 cursor-pointer items-center rounded-full bg-on-solid px-4 text-sm font-semibold text-bad hover:bg-on-solid/90 disabled:opacity-60"
                   >
-                    Haber verdim
+                    {m.karaoke.haberVerdim}
                   </button>
                 </div>
               </div>
@@ -729,9 +732,9 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
           setClash(null);
           if (c) void extend(c.s, c.minutes, true);
         }}
-        title={clash?.title ?? "Sitede rezervasyon var"}
+        title={clash?.title ?? m.karaoke.sitedeVar}
         description={clash?.message}
-        confirmLabel="Yine de uzat"
+        confirmLabel={m.karaoke.yineUzat}
         tone="primary"
       />
       {/* Saati gelen hatırlatma: ortada açılır pencere, yapılana kadar köşede kart (her ekranda; kabukta bir kez) */}
@@ -745,12 +748,12 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
             <Notice
               tone="warn"
               size="sm"
-              title="Uyarı sesleri susturuldu"
-              text="Bu bilgisayarın hoparlörü seçili değil ya da bağlı değil; sesler genel hoparlöre gitmesin diye çalmıyor."
+              title={m.ses.susturuldu}
+              text={m.ses.susturulduNeden}
               className="no-print mb-4"
               action={
                 <Button size="xs" variant="secondary" onClick={() => router.push(`${ORDERS_PATH}#uyari-sesleri`)}>
-                  Hoparlörü seç
+                  {m.ses.hoparlorSec}
                 </Button>
               }
             />,
@@ -764,12 +767,12 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
                 tone="warn"
                 risk="bar"
                 size="sm"
-                title="Bu cihazda karaoke uyarıları kapalı"
-                text="Saat gelince ses ve alarm çalmaz."
+                title={m.karaoke.kapali}
+                text={m.karaoke.kapaliNot}
                 className="no-print mb-4"
                 action={
-                  <Button size="xs" variant="secondary" onClick={() => updatePrefs(role, { karaokeAlarms: true })} aria-label="Bu cihazda karaoke uyarılarını aç">
-                    Aç
+                  <Button size="xs" variant="secondary" onClick={() => updatePrefs(role, { karaokeAlarms: true })} aria-label={m.karaoke.buCihazdaAc}>
+                    {m.karaoke.ac}
                   </Button>
                 }
               />
@@ -777,12 +780,12 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
               <Notice
                 tone="good"
                 size="sm"
-                title="Bu cihazda karaoke uyarıları açık"
+                title={m.karaoke.acik}
                 className="no-print mb-4"
                 action={
                   <span aria-hidden="true" className="invisible">
                     <Button size="xs" variant="secondary" tabIndex={-1}>
-                      Aç
+                      {m.karaoke.ac}
                     </Button>
                   </span>
                 }
@@ -797,11 +800,11 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
               <Notice
                 tone="neutral"
                 size="sm"
-                title="Sesli uyarılar kapalı"
+                title={m.ses.kapali}
                 className="no-print mb-4"
                 action={
                   <Button size="xs" variant="secondary" onClick={() => void unlockAudio()}>
-                    Sesi aç
+                    {m.ses.sesiAc}
                   </Button>
                 }
               />
@@ -809,12 +812,12 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
               <Notice
                 tone="good"
                 size="sm"
-                title="Sesli uyarılar açık"
+                title={m.ses.acik}
                 className="no-print mb-4"
                 action={
                   <span aria-hidden="true" className="invisible">
                     <Button size="xs" variant="secondary" tabIndex={-1}>
-                      Sesi aç
+                      {m.ses.sesiAc}
                     </Button>
                   </span>
                 }

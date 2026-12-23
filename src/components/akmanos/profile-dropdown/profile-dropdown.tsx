@@ -33,6 +33,7 @@ import {
   useProfileMenuInlineAlign,
   type ProfileMenuInlineAlign,
 } from "./profile-menu-align";
+import { useKitMetni } from "@/components/ui/kit-dili";
 
 /**
  * Vurgu yalnız fare ile ve klavye odağıyla (:focus-visible) değişir: dokunuşta ve tıklamanın verdiği odakta DOM
@@ -123,6 +124,7 @@ export function ProfileDropdown({
   menuAlign = "auto",
   className,
 }: ProfileDropdownProps) {
+  const m = useKitMetni().profil;
   const reduceMotion = useReducedMotion();
   const resolvedMenuAlign = useProfileMenuInlineAlign(menuAlign);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -218,7 +220,7 @@ export function ProfileDropdown({
           <motion.div
             id={menuId}
             role="menu"
-            aria-label="Profil menüsü"
+            aria-label={m.menu}
             initial={
               reduceMotion
                 ? false
@@ -272,7 +274,7 @@ export function ProfileDropdown({
 
               <div className="mx-3 h-px bg-border" />
 
-              <Section label="Hesap">
+              <Section label={m.hesap}>
                 {accountItems.map((item, index) => (
                   <MenuRow
                     key={item.id}
@@ -291,7 +293,7 @@ export function ProfileDropdown({
                 <>
                   <div className="mx-3 h-px bg-border" />
 
-                  <Section label="Kafe">
+                  <Section label={m.kafe}>
                     {workspaceItems.map((item, index) => (
                       <MenuRow
                         key={item.id}
@@ -312,7 +314,7 @@ export function ProfileDropdown({
 
               {appearance ? (
                 <>
-                  <Section label="Görünüm">
+                  <Section label={m.gorunum}>
                     <div className="px-1 pb-0.5">{appearance}</div>
                   </Section>
                   <div className="mx-3 h-px bg-border" />
@@ -358,7 +360,7 @@ export function ProfileDropdown({
                     className="relative z-10 size-4 shrink-0 text-red-600 dark:text-red-400"
                     strokeWidth={1.75}
                   />
-                  <span className="relative z-10">Çıkış yap</span>
+                  <span className="relative z-10">{m.cikis}</span>
                 </motion.button>
               </div>
             </LayoutGroup>

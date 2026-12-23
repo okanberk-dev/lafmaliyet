@@ -137,8 +137,8 @@ export function tipKarti(id: TipSecimi | null): TipKarti | null {
 
 // ---------------------------------------------------------------- Taslak
 
-/** İlk personelin bir satırı (rol, ad, PIN) */
-export type PersonelSatiri = { rol: IlkPersonelRolu; ad: string; pin: string };
+/** İlk personelin bir satırı (rol, ad, PIN, istenirse kasadaki dili) */
+export type PersonelSatiri = IlkPersonel;
 export const BOS_PERSONEL: readonly PersonelSatiri[] = ILK_PERSONEL_ROLLERI.map((r) => ({ rol: r.rol, ad: "", pin: "" }));
 
 /** Sihirbazın taslağı (yalnız istemcide). `posRate` yüzde metni ("2", "1,5") */

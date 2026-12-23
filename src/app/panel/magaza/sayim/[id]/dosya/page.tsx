@@ -3,15 +3,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimDosyaEkrani } from "@/components/magaza/sayim-dosyasi";
 import { PageHeader } from "@/components/panel/page-header";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { sayimDosyaMetinleri, sayimDosyaSayfaBasligi } from "@/lib/perakende/sayim-dosya-metin";
+import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { sayimDosyaSayfaBasligi } from "@/server/magaza-basligi";
 import { sayimDosyalari } from "@/server/perakende/sayim-dosya";
 import { sayimBasligi, type SayimBasligi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
@@ -23,7 +25,7 @@ export const maxDuration = 60;
 
 /** Sekme başlığı şubenin dilinde ("Load counts from a file" / "Dosyadan sayım yükle") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null)) };
+  return { title: await sayimDosyaSayfaBasligi(await selectedBranchRow().catch(() => null)) };
 }
 
 /**
@@ -60,10 +62,12 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   } catch (e) {
     if (!(e instanceof UserError)) throw e;
     return (
-      <div lang={k.dil}>
-        <Geri href={MAGAZA_SAYIM_YOLU} metin={sm.sayimlar} />
-        <EmptyState title={sm.belgeYok} />
-      </div>
+      <DilKoku dil={k.dil}>
+        <div lang={k.dil}>
+          <Geri href={MAGAZA_SAYIM_YOLU} metin={sm.sayimlar} />
+          <EmptyState title={sm.belgeYok} />
+        </div>
+      </DilKoku>
     );
   }
   const sayimYolu = `${MAGAZA_SAYIM_YOLU}/${belge.id}`;
@@ -75,25 +79,29 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   );
   if (!belge.acilis)
     return (
-      <div lang={k.dil}>
-        {baslik}
-        <Uyari ton="warn">{m.acilisDegil}</Uyari>
-      </div>
+      <DilKoku dil={k.dil}>
+        <div lang={k.dil}>
+          {baslik}
+          <Uyari ton="warn">{m.acilisDegil}</Uyari>
+        </div>
+      </DilKoku>
     );
   const dosyalar = await sayimDosyalari(kisi, k.sube.id, belge.id);
   return (
-    <div lang={k.dil}>
-      {baslik}
-      <SayimDosyaEkrani
-        subeId={k.sube.id}
-        belgeId={belge.id}
-        dil={k.dil}
-        yerel={k.yerel}
-        saatDilimi={saatDilimiOf(k.sube.country)}
-        acik={belge.durum === "sayiliyor"}
-        dosyalar={dosyalar}
-      />
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil}>
+        {baslik}
+        <SayimDosyaEkrani
+          subeId={k.sube.id}
+          belgeId={belge.id}
+          dil={k.dil}
+          yerel={k.yerel}
+          saatDilimi={saatDilimiOf(k.sube.country)}
+          acik={belge.durum === "sayiliyor"}
+          dosyalar={dosyalar}
+        />
+      </div>
+    </DilKoku>
   );
 }
 

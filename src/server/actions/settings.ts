@@ -6,6 +6,8 @@ import { z } from "zod";
 
 import { linkAccessInfo, markaAlani, type AccessInfo } from "@/app/panel/kullanicilar/access";
 import { asilAdresRet, asilHesapRet, isAnaAdminEmail, yoneticiDuzenlemeIsi, yoneticiHesabi } from "@/lib/asil-yonetici";
+import { authMetin } from "@/lib/auth-metin";
+import { dilli } from "@/lib/dil/hata";
 import { DEFAULT_SETTINGS, FIFO_OFF, ROLES, settingsFromRows, type Role } from "@/lib/constants";
 import { currentMonthTR } from "@/lib/calc/engine";
 import { monthLabel } from "@/lib/format";
@@ -26,6 +28,7 @@ import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 import { listBranches, listBranchesTam } from "@/server/branches";
 import { lockStaffLinks, staffLinkedTo } from "@/server/data/staff-links";
 import { getDb, schema as s } from "@/server/db";
+import { iletiDiliOf } from "@/server/dil";
 import { hesapKapisi, kapsamKaydiKapisi, kapsamliKisiOf, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 import { kapsamDisiListeler, listsWithEmail, sinirliAdresiKapat } from "@/server/notify/recipients";
 import { applySettingChange, removeSettingVersion, restoreSettingVersions, type VersionSnapshot } from "@/server/setting-versions";
@@ -363,9 +366,12 @@ async function acikSubesiOlmali(u: { id: number; role: Role; branchScoped: boole
   if (kapsamliHesapMi(hesap) && kapsamliYoneticiSubesiz(hesap, await kapsamSatirlari(u.id))) throw new UserError(KONSOL_METINLERI.AKTIF_SUBESIZ);
 }
 
+/** Kişinin dili (docs/DIL.md): yalnız değiştirildiyse gönderilir. Parola onayı ve pencerenin eski hâl denetimi dışında */
+const zKisiDili = z.enum(["tr", "en"]).nullable().optional();
+
 const userSchema = z.object({
   id: z.number().int().positive(),
-  name: zText("Ad", 80),
+  name: zText(dilli(authMetin, (m) => m.ad), 80),
   email: z.string().trim().toLowerCase().email("Geçerli bir e-posta girin"),
   role: zRole,
   active: z.boolean(),
@@ -378,6 +384,7 @@ const userSchema = z.object({
   kapsam: zKapsamSecimi.optional(),
   /** Düzenleme penceresi açılırken kişinin hâli: veritabanındakiyle tutmazsa kayıt reddedilir (YO-01) */
   seen: z.object({ name: z.string(), email: z.string(), role: zSeenRole, active: z.boolean(), branchId: z.string().nullable() }),
+  locale: zKisiDili,
 });
 
 /** Pencere açıkken başka sekmede ya da başka bir yöneticinin yaptığı değişiklik eski formla geri yazılmasın */
@@ -477,6 +484,7 @@ export async function saveUser(input: z.input<typeof userSchema>, confirm?: Step
           // Bayrak rolle aynı güncellemede (veritabanı kısıtı users_branch_scoped_ck: yalnız yönetici sınırlanır)
           ...(kapsam ? { branchScoped: kapsam.tur === "secili" } : {}),
           ...(yoneticilikAlinir ? { branchScoped: false } : {}),
+          ...(data.locale === undefined ? {} : { locale: data.locale }),
           ...(passwordHash ? { passwordHash, failedLogins: 0, lockedUntil: null } : {}),
           ...(revoke ? { sessionVersion: sql`${s.users.sessionVersion} + 1` } : {}),
         })
@@ -569,22 +577,24 @@ export async function setUserActive(id: number, active: boolean, confirm?: StepU
 const createSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("password"),
-    name: zText("Ad", 80),
+    name: zText(dilli(authMetin, (m) => m.ad), 80),
     email: z.string().trim().toLowerCase().email("Geçerli bir e-posta girin"),
     role: zRole,
     active: z.boolean(),
     branchId: zUserBranch,
     kapsam: zKapsamSecimi.optional(),
     password: z.string().max(200, "Parola en fazla 200 karakter olabilir"),
+    locale: zKisiDili,
   }),
   z.object({
     mode: z.literal("invite"),
-    name: zText("Ad", 80),
+    name: zText(dilli(authMetin, (m) => m.ad), 80),
     email: z.string().trim().toLowerCase().email("Geçerli bir e-posta girin"),
     role: zRole,
     active: z.literal(true, { message: "Davet edilen kullanıcı aktif olmalı" }),
     branchId: zUserBranch,
     kapsam: zKapsamSecimi.optional(),
+    locale: zKisiDili,
   }),
 ]);
 
@@ -622,7 +632,7 @@ export async function createUser(input: z.input<typeof createSchema>, confirm?: 
     const u = await db.transaction(async (tx) => {
       const [yeni] = await tx
         .insert(s.users)
-        .values({ name: data.name, email: data.email, role: data.role, active: data.active, branchId: branch?.id ?? null, passwordHash, branchScoped: kapsam?.tur === "secili" })
+        .values({ name: data.name, email: data.email, role: data.role, active: data.active, branchId: branch?.id ?? null, passwordHash, branchScoped: kapsam?.tur === "secili", ...(data.locale ? { locale: data.locale } : {}) })
         .returning({ id: s.users.id, name: s.users.name, email: s.users.email });
       if (kapsam) await kapsamSatirlariniYaz(tx, yeni.id, kapsam, me.id);
       return yeni;
@@ -638,7 +648,7 @@ export async function createUser(input: z.input<typeof createSchema>, confirm?: 
     const marka = await hesapMarkasi(u.id);
     if (data.mode === "password") return { kind: "password", userId: u.id, name: u.name, email: u.email, loginUrl: `${appUrl()}/giris`, handle: accessMailHandle(u.id, data.password), notice, ...markaAlani(marka) };
     const { raw, expiresAt } = await issueUserToken(u.id, "invite", TOKEN_HOURS.invite);
-    return { ...linkAccessInfo(appUrl(), u, "invite", raw, expiresAt, marka), notice };
+    return { ...linkAccessInfo(appUrl(), u, "invite", raw, expiresAt, marka, await iletiDiliOf(u.id)), notice };
   });
 }
 

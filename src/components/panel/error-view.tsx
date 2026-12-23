@@ -3,7 +3,9 @@
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import { Button } from "@/components/ui/button";
+import { kitMetin } from "@/components/ui/kit-metin";
 import { reportClientError } from "@/lib/client-error-report";
 import { AUTO_RETRY, takeAutoRetry } from "@/lib/error-retry";
 
@@ -17,6 +19,7 @@ const autoRetries: number[] = [];
  * çizim hatası hata kaydına gider (docs/HATA-KAYDI.md); sunucuda oluşan (kodlu) hatayı sunucu kancası zaten yazdı.
  */
 export function ErrorView({ error, retry, auto = false }: { error: unknown; retry: () => void; auto?: boolean }) {
+  const m = kitMetin(useSayfaDili());
   const digest = error && typeof error === "object" && "digest" in error && typeof error.digest === "string" ? error.digest : null;
   const [waiting, setWaiting] = useState(false);
 
@@ -39,14 +42,14 @@ export function ErrorView({ error, retry, auto = false }: { error: unknown; retr
       <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-bad-soft text-bad">
         <AlertTriangle size={22} aria-hidden="true" />
       </span>
-      <h1 className="mt-4 text-xl font-semibold tracking-tight text-ink">Bir şeyler ters gitti</h1>
+      <h1 className="mt-4 text-xl font-semibold tracking-tight text-ink">{m.hata.baslik}</h1>
       <p className="mt-2 text-sm text-pretty text-ink-mute">
-        Sayfa yüklenirken hata oluştu. Bağlantı çoğu zaman birkaç saniyede düzelir; tekrar deneyin.
-        {waiting ? <span className="mt-1 block">Ekran 10 saniye sonra kendiliğinden yeniden deneyecek.</span> : null}
-        {digest ? <span className="mt-1 block font-mono text-xs text-ink-quiet">Hata kodu: {digest}</span> : null}
+        {m.hata.metin}
+        {waiting ? <span className="mt-1 block">{m.hata.otomatik}</span> : null}
+        {digest ? <span className="mt-1 block font-mono text-xs text-ink-quiet">{m.hata.kod} {digest}</span> : null}
       </p>
       <Button className="mt-5" onClick={() => retry()}>
-        <RotateCcw size={16} aria-hidden="true" /> Tekrar dene
+        <RotateCcw size={16} aria-hidden="true" /> {m.hata.tekrar}
       </Button>
     </div>
   );

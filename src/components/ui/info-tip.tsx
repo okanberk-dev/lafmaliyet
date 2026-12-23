@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,6 +33,7 @@ export function InfoTip({
    */
   wide?: boolean;
 }) {
+  const m = useKitMetni();
   const ref = useRef<HTMLSpanElement>(null);
   const pointer = useRef<string>("");
   const id = useId();
@@ -88,7 +90,7 @@ export function InfoTip({
         ref={ref}
         tabIndex={0}
         role="button"
-        aria-label={label ?? (tone === "warn" ? "Dikkat" : "Açıklama")}
+        aria-label={label ?? (tone === "warn" ? m.dikkat : m.aciklama)}
         aria-expanded={open}
         aria-describedby={pos ? id : undefined}
         onPointerEnter={(e) => e.pointerType === "mouse" && show()}

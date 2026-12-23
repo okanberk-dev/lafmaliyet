@@ -3,6 +3,7 @@
 import { Check, ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { cn } from "@/lib/utils";
 
 /**
@@ -122,13 +123,14 @@ export function isNextSubmit(e: { nativeEvent: Event }): boolean {
  * adımda yalnız etkin adımın başlığı yazar ve sütunu geniştir (ötekiler numara; başlıkları ekran okuyucuda kalır).
  */
 export function WizardSteps({ steps, index, onSelect }: { steps: readonly WizardStep[]; index: number; onSelect: (n: number) => void }) {
+  const m = useKitMetni();
   const compact = steps.length > 3;
   const vars = {
     "--wizard-cols": `repeat(${steps.length}, minmax(0, 1fr))`,
     "--wizard-cols-sm": steps.map((_, i) => (compact && i === index ? "minmax(0, 2.6fr)" : "minmax(0, 1fr)")).join(" "),
   } as CSSProperties;
   return (
-    <nav aria-label="Adımlar">
+    <nav aria-label={m.sihirbaz.adimlar}>
       <ol className="grid grid-cols-(--wizard-cols-sm) gap-2 sm:grid-cols-(--wizard-cols) sm:gap-3" style={vars}>
         {steps.map((s, i) => {
           const done = i < index;
@@ -154,11 +156,11 @@ export function WizardSteps({ steps, index, onSelect }: { steps: readonly Wizard
                   </span>
                   <span className={cn("min-w-0 pt-0.5", compact && !on && "max-sm:sr-only")}>
                     <span className={cn("block text-[13px] leading-[18px] text-pretty", on ? "font-semibold text-ink" : "font-medium text-ink-soft")}>
-                      <span className="sr-only">{`Adım ${i + 1}: `}</span>
+                      <span className="sr-only">{m.sihirbaz.adimNo(i + 1)}</span>
                       {s.title}
-                      {done ? <span className="sr-only"> (geçildi)</span> : null}
+                      {done ? <span className="sr-only"> {m.sihirbaz.gecildi}</span> : null}
                     </span>
-                    {s.optional ? <span className="block text-[11px] leading-4 text-ink-mute">İsteğe bağlı</span> : null}
+                    {s.optional ? <span className="block text-[11px] leading-4 text-ink-mute">{m.sihirbaz.istege}</span> : null}
                   </span>
                 </span>
               </button>
@@ -208,23 +210,24 @@ function SummaryList({ rows }: { rows: readonly SummaryRow[] }) {
  * altında katlı satır (dokununca açılır).
  */
 export function WizardSummary({ rows, filled, total }: { rows: readonly SummaryRow[]; filled: number; total: number }) {
+  const m = useKitMetni();
   return (
     <>
-      <aside aria-label="Özet" className="rounded-card bg-panel p-4 max-sm:hidden">
-        <h3 className="text-sm font-semibold text-ink">Özet</h3>
+      <aside aria-label={m.sihirbaz.ozet} className="rounded-card bg-panel p-4 max-sm:hidden">
+        <h3 className="text-sm font-semibold text-ink">{m.sihirbaz.ozet}</h3>
         <div className="mt-2">
           <SummaryList rows={rows} />
         </div>
         <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-3 text-[13px] text-ink-mute">
-          Zorunlu alanlar
+          {m.sihirbaz.zorunlular}
           <RequiredCount filled={filled} total={total} />
         </div>
       </aside>
       <details className="group/s rounded-card bg-panel sm:hidden">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-card px-4 py-2 text-sm font-semibold text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
-          Özet
+          {m.sihirbaz.ozet}
           <span className="ml-auto flex items-center gap-2 text-[13px] font-normal text-ink-mute">
-            Zorunlu
+            {m.sihirbaz.zorunlu}
             <RequiredCount filled={filled} total={total} />
             <ChevronDown size={16} aria-hidden="true" className="motion-safe:transition-transform group-open/s:rotate-180" />
           </span>
@@ -247,12 +250,13 @@ function holdEnter(e: KeyboardEvent<HTMLDivElement>) {
  * numaraları 390 px'te 44 px'ten dar kalır. Adımlar arasında Geri ve İleri ile gidilir; şerit geniş ekranda kalır
  */
 function WizardCounter({ steps, index }: { steps: readonly WizardStep[]; index: number }) {
+  const m = useKitMetni();
   return (
     <div className="space-y-2" aria-hidden="true">
       <p className="flex items-baseline justify-between gap-3 text-[13px]">
         <span className="font-semibold text-ink">{steps[index]?.title}</span>
         <span className="text-ink-mute tabular">
-          Adım {index + 1} / {steps.length}
+          {m.sihirbaz.adim} {index + 1} / {steps.length}
         </span>
       </p>
       <span className="flex gap-1">
@@ -281,6 +285,7 @@ export function WizardLayout({
   phoneCounter?: boolean;
   children: ReactNode;
 }) {
+  const m = useKitMetni();
   return (
     <div data-wizard-root={wizard.rootId} onKeyDown={holdEnter} className="space-y-5">
       {phoneCounter ? (
@@ -300,7 +305,7 @@ export function WizardLayout({
         {summary}
       </div>
       <p className="sr-only" aria-live="polite">
-        {`Adım ${wizard.index + 1} / ${steps.length}: ${wizard.step.title}`}
+        {m.sihirbaz.adimToplam(wizard.index + 1, steps.length, wizard.step.title)}
       </p>
     </div>
   );

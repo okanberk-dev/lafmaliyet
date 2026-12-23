@@ -23,6 +23,8 @@ export interface UserListRow {
   /** Şubelerle sınırlı yönetici mi (docs/ROLLER.md › Şubelerle sınırlı yönetici) ve şubeleri; sınırsızda null */
   branchScoped: boolean;
   subeKimlikleri: string[] | null;
+  /** Kişinin seçtiği dil (docs/DIL.md); boş: seçim yok */
+  locale: (typeof s.users.$inferSelect)["locale"];
 }
 
 /**
@@ -54,6 +56,7 @@ export async function loadUserRows(scope: BranchScope): Promise<{ rows: UserList
         passwordHash: u.passwordHash,
         branchScoped: u.branchScoped,
         subeKimlikleri: kapsamKimlikleri(),
+        locale: u.locale,
       })
       .from(u)
       // yönetici-kapsamı: sube şubelerle sınırlı yönetici ayrı koşulla (kıskaçlı kapsam, yönetici satırı yok)

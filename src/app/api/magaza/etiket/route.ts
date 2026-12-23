@@ -21,7 +21,7 @@ const ret = (metin: string, status: number) => Response.json({ metin }, { status
  * Raf ve ürün etiketi PDF'i (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): `{ sube, hedef, boy, kopya, baslangic }`. Ürün
  * düzenlemenin yeteneğini (`katalog.yonet`) ister; şube, özellik ve ürünler veri katmanında denetlenir
  * (src/server/perakende/etiket.ts). POST: seçilen binlerce ürün adrese sığmaz. Dosya ve seçim saklanmaz. Ret `{ metin }`
- * (Türkçe; pencere şubenin dilinde yazar)
+ * (Türkçe; pencere ekranın dilinde yazar)
  */
 export const POST = kapsamliRota(async function POST(request: Request) {
   await connection();

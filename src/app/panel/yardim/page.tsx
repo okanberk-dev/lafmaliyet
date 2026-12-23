@@ -65,6 +65,7 @@ import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { istekDili, magazaDili } from "@/server/dil";
 import { onGetirmeBitti } from "@/server/istek-ani";
 
 import { buildFaq, type FaqItem, type PathText } from "./faq-build";
@@ -1358,13 +1359,16 @@ async function ShopHelpContent({ sube }: { sube: BranchRow }) {
   const kisi = kapsamliMi(me) ? me : null;
   const acik = magazadaAcik("admin", sube, kisi);
   const genel = magazadaGenel(await companyKasa(), acik);
+  const [dil, menuDili] = await Promise.all([magazaDili(sube), istekDili()]);
   return (
     <MagazaYardim
       rol="admin"
       sube={sube}
       kisi={kisi}
+      dil={dil}
+      menuDili={menuDili}
       kafeNotu
-      ekGruplar={genel.length ? buildFaq([{ title: magazaYardimMetinleri(sube.locale).isletmeGeneli, items: genel }], adminPathText) : []}
+      ekGruplar={genel.length ? buildFaq([{ title: magazaYardimMetinleri(dil).isletmeGeneli, items: genel }], adminPathText) : []}
     >
       <div lang="tr">
         {ekranlarKarti(magazaMenusu("admin", sube, kisi), acik)}

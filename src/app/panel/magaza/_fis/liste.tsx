@@ -4,6 +4,7 @@ import { ArrowLeftRight, ChevronRight, PackageMinus, PackagePlus, type LucideIco
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
 import { FisTamamla } from "@/components/magaza/fis-tamamla";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
@@ -62,19 +63,21 @@ async function Icerik({ tur }: { tur: FisTuru }) {
     </ButtonLink>
   );
   return (
-    <div lang={k.dil}>
-      <PageHeader title={tm.baslik} path={yol} role={k.me.role} description={`${k.sube.name} · ${tm.listeAciklama}`} actions={eylem} />
-      <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} className="mb-4" />
-      {belgeler.length === 0 ? (
-        <EmptyState icon={<Ikon size={22} aria-hidden="true" />} title={tm.bos} description={tm.bosAciklama} />
-      ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-fis-listesi={tur}>
-          {belgeler.map((b) => (
-            <Satir key={b.id} b={b} tur={tur} me={k.me} sube={k.sube.id} dil={k.dil} yerel={k.yerel} />
-          ))}
-        </ul>
-      )}
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil}>
+        <PageHeader title={tm.baslik} path={yol} role={k.me.role} description={`${k.sube.name} · ${tm.listeAciklama}`} actions={eylem} />
+        <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} className="mb-4" />
+        {belgeler.length === 0 ? (
+          <EmptyState icon={<Ikon size={22} aria-hidden="true" />} title={tm.bos} description={tm.bosAciklama} />
+        ) : (
+          <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-fis-listesi={tur}>
+            {belgeler.map((b) => (
+              <Satir key={b.id} b={b} tur={tur} me={k.me} sube={k.sube.id} dil={k.dil} yerel={k.yerel} />
+            ))}
+          </ul>
+        )}
+      </div>
+    </DilKoku>
   );
 }
 

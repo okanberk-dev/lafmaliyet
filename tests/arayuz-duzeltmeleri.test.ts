@@ -5,7 +5,7 @@
 // Çalıştırma: npx tsx --test tests/arayuz-duzeltmeleri.test.ts
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -29,8 +29,9 @@ import type { PosChecklistItem } from "../src/server/data/prices";
 import { scanActionErrors, scanBusyAfterAwait } from "./helpers/action-guard";
 import { cagrilar, canli, canliKur, canliSifirla, canliVeri, karaokeOturumu, motorOrtami, zamanla } from "./helpers/canli-sahnesi";
 import { sahne, sahteOrtam, turAdi, yazi } from "./helpers/kanca-sahnesi";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = turkceKaynak;
 const require = createRequire(import.meta.url);
 
 // Uyarı motoru, kasaya işle listesi ve ödemeler kartı kanca sahnesinde (tests/helpers/canli-sahnesi.ts); sunucu eylemleri

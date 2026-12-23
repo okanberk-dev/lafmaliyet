@@ -25,6 +25,7 @@ import { ekranKapaliHatasi } from "@/server/ekran-tipi";
 import { loadModelOnce } from "@/server/data/model-once";
 import { approvedNewPairs, countPendingRequests, loadReviewQueue } from "@/server/data/recipe-requests";
 import { getDb } from "@/server/db";
+import { magazaDili } from "@/server/dil";
 import { pendingByKindInScope, pendingOutOfScope } from "@/server/staff-requests/branch";
 
 import { categoryFireDefault } from "../urunler/logic";
@@ -168,13 +169,13 @@ async function OtherBranchRequests() {
   );
 }
 
-/** Reçete bölümü çizilmeyen şubede bekleyen istek yoksa boş durum, şubenin dilinde */
+/** Reçete bölümü çizilmeyen şubede bekleyen istek yoksa boş durum, kişinin dilinde, seçmemişse şubenin */
 async function BekleyenYok() {
   const me = await requireCan("onay", "sube");
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   // yönetici-kapsamı: sube müdürde şubesi bilinmeyen istek sayılmaz (kartı da yok); sınırlı yöneticide kapsam süzer
   if ((await pendingByKindInScope(getDb(), scope, undefined, me.role !== "admin")).length) return null;
-  const m = onaylarBosMetni(branches.find((b) => b.id === scope)?.locale);
+  const m = onaylarBosMetni(await magazaDili(branches.find((b) => b.id === scope)));
   return <EmptyState icon={<CheckCheck />} title={m.baslik} description={m.aciklama} />;
 }
 

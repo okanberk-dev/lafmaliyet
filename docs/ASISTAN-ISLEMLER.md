@@ -827,6 +827,7 @@ olduğunu ve bu iki tablodaki her eylemin bir girdide (§ 4'tekilerin `haric` gi
 | Kasa anahtarı, AsilPOS'a geçiş günü (saveAsilposSecret, saveAsilposSwitchDay) | Anahtar gün sonu gönderiminin güven kökü (parola ister); geçiş günü geçmiş ayların kaynağını değiştirir. Yalnız asıl yönetici, Yönetim konsolunda. | /panel/subeler (bağlantı; iş Yönetim konsolunda) | Yönetim konsolu › Şubeler ve kasalar › şube › Şube işlemleri › AsilPOS'a geçiş günü / AsilPOS bağlantısı. |
 | Kullanıcı yönetimi (saveUser, setUserActive, createUser, deleteUser, unlockUser, signOutUserEverywhere) | Yetki ve erişim. Kimi şifre onayı ister, kimi sır döndürür. | /panel/kullanicilar | Kişi › Düzenle / Aktif anahtarı / Kilidi aç (önce İşlem geçmişine bakın). |
 | Kendi hesabı (changePasswordAction, updateProfile, signOutOtherSessions, beginTotpSetup, disableTotp, regenerateRecoveryCodes) | Şifre onayı ister ve sır döndürür. Asistan parola istemez. | /panel/hesap | Hesabım › Parola / Hesap bilgileri / Oturumlar / İki adımlı doğrulama. |
+| Kendi dili (kisiDiliniKaydet, dilOnerisiniYanitla; konsolda konsolDiliniKaydet, konsolDilOnerisiniYanitla) | Kişinin kendi ekran tercihi: yalnız kendisi seçer, panel hemen yeni dilde çizilir. | /panel/hesap#dil | Hesabım › Dil › Türkçe / English. |
 | Claude bağlantısını kaldır (revokeConnection, revokeAllConnections) | Entegrasyon erişimi; toplusu toplu işlem. | /panel/hesap#bagli-uygulamalar | Bağlı uygulamalar › Kaldır. |
 
 ---

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { AnimatePresence, animate, motion, useInView, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type Variants } from "motion/react";
 import { motionTokens } from "../lib/motion-tokens";
 import styles from "./sparkline.module.css";
+import { useKitMetni } from "@/components/ui/kit-dili";
 
 export interface SparklineProps {
   data: number[];
@@ -136,6 +137,7 @@ function tipAt(points: Point[], progress: number) {
 }
 
 export function Sparkline({ data, label, value, change, tone = "accent", width = 160, height = 52, labels, formatValue, area = true, interactive = true }: SparklineProps) {
+  const m = useKitMetni().grafik;
   const safeData = data.length > 1 ? data : [data[0] ?? 0, data[0] ?? 0];
   const last = safeData.length - 1;
   const key = safeData.join(",");
@@ -225,7 +227,7 @@ export function Sparkline({ data, label, value, change, tone = "accent", width =
     setActive(Math.max(0, Math.min(last, next)));
   };
   const scrub = interactive ? {
-    role: "slider", tabIndex: 0, "aria-label": `${label}, değerleri gezin`, "aria-valuemin": 1, "aria-valuemax": last + 1, "aria-valuenow": (index ?? last) + 1, "aria-valuetext": `${when ?? (index === null ? "Son değer" : `${index + 1}. nokta / ${last + 1}`)}: ${point}`,
+    role: "slider", tabIndex: 0, "aria-label": m.degerGezin(label), "aria-valuemin": 1, "aria-valuemax": last + 1, "aria-valuenow": (index ?? last) + 1, "aria-valuetext": `${when ?? (index === null ? m.sonDeger : m.nokta(index + 1, last + 1))}: ${point}`,
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => setActive(pointAt(event.clientX)),
     onPointerMove: (event: PointerEvent<HTMLDivElement>) => { if (event.pointerType === "mouse" || event.buttons) setActive(pointAt(event.clientX)); },
     onPointerUp: (event: PointerEvent<HTMLDivElement>) => { if (event.pointerType !== "mouse") setActive(null); },

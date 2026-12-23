@@ -1317,7 +1317,9 @@ yerine mağazanınkini çizer. Kafede, "Tümü"de ve online kanalında iki sayfa
 | Şubelerle sınırlı yönetici | Müdürünki ve yöneticininki: kaçak raporu, mağazanın kontrol listesi, hesap açma. "Tümü"de şubelerinin hepsi mağazaysa ilk mağazasınınki |
 | Yönetici | `/panel/yardim`'da hepsi, altında işletme genelinin mağazada da geçerli soruları (Türkçe) ve mağazanın ekran listesi. `/personel`'de personelin gördüğü |
 
-- **Metin** `src/lib/perakende/yardim-metin.ts`: Türkçe ve İngilizce, aynı anahtarlarla; dil şubenin `locale`'i. Hangi sorunun
+- **Metin** `src/lib/perakende/yardim-metin.ts`: Türkçe ve İngilizce, aynı anahtarlarla; dil kişinin seçimi, seçmemişse şubenin
+  `locale`'i ([DIL.md](DIL.md)). Menüdeki adlar menünün dilinde yazılır; menüsü İngilizce olan kişiye "menü adları" sorusu
+  çıkmaz. Hangi sorunun
   kime, hangi ekran, özellik ve ülke için çıktığı aynı dosyada (`YARDIM_GRUPLARI`). Yeni bir mağaza ekranı gelince sorusu ve
   `ekranAdi` satırı buraya eklenir (İngilizce adı olmayan menü ekranı testi düşürür).
 - **Yazım:** `**ad**` ekrandaki düğme ya da alan, `{yol:/panel/…}` okuyanın kendi menüsündeki yol. Koyu her ad mağaza

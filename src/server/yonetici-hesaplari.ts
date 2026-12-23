@@ -33,6 +33,8 @@ export interface YoneticiVerisi {
   subeler: { id: string; name: string }[];
   /** "Gördüğü şubeler" seçiminin şubeleri: silinmemiş bütün şubeler (kapalı ve online olan da), şube sırasıyla */
   kapsamSubeleri: KutukSatiri[];
+  /** Dili İngilizce olan şubeler: yeni yöneticinin dil alanı "Varsayılan"ın ne olacağını yazar */
+  ingilizceSubeler: string[];
   /**
    * Yönetici olmayan hesapların bekleyen davet ve parola bağlantıları, hesabın şubesine göre sayı (şubesiz: ""): daraltma
    * onayı kaç bağlantının kapanacağını söyler
@@ -68,6 +70,7 @@ export async function yoneticiHesaplariVerisi(meId: number): Promise<YoneticiVer
         recoveryCodes: u.recoveryCodes,
         passwordRecoveryCodes: u.passwordRecoveryCodes,
         branchScoped: u.branchScoped,
+        locale: u.locale,
         subeKimlikleri: kapsamKimlikleri(),
       })
       .from(u)
@@ -106,7 +109,7 @@ export async function yoneticiHesaplariVerisi(meId: number): Promise<YoneticiVer
   yoneticiler.sort((a, b) => Number(Boolean(b.anaAdmin)) - Number(Boolean(a.anaAdmin)));
   const adaylar: AdayHesap[] = rows.flatMap((r) =>
     // yönetici-kapsamı: muaf konsol (asıl yönetici)
-    r.role === "admin" ? [] : [{ id: r.id, name: r.name, email: r.email, role: r.role, active: r.active, branchId: r.branchId ?? null }],
+    r.role === "admin" ? [] : [{ id: r.id, name: r.name, email: r.email, role: r.role, active: r.active, branchId: r.branchId ?? null, locale: r.locale }],
   );
   const self = rows.find((r) => r.id === meId);
   const bekleyenBaglantilar: Record<string, number> = {};
@@ -120,6 +123,7 @@ export async function yoneticiHesaplariVerisi(meId: number): Promise<YoneticiVer
     adaylar,
     subeler: branches.filter((b) => b.kind === "fiziksel" && b.active).map((b) => ({ id: b.id, name: b.name })),
     kapsamSubeleri: sortBranches(branches.filter((b) => !silinmis(b))).map(({ id, name, active, sortOrder, currency }) => ({ id, name, active, sortOrder, currency, deletedAt: null })),
+    ingilizceSubeler: branches.filter((b) => !silinmis(b) && b.locale === "en").map((b) => b.id),
     bekleyenBaglantilar,
     asilAdres: asilAdresKaynagi(),
     benim: {

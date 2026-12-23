@@ -2,47 +2,36 @@ import { CircleAlert } from "lucide-react";
 import Link from "next/link";
 
 import { authButton } from "@/app/giris/auth-ui";
+import { girisMetin } from "@/app/giris/giris-metin";
+import { useMetin } from "@/components/dil/dil-saglayici";
 import type { TokenStatus } from "@/server/auth/tokens";
 
 export type ProblemStatus = Exclude<TokenStatus, "ok"> | "invalid";
 
-const TEXT: Record<ProblemStatus, { title: string; body: string }> = {
-  invalid: {
-    title: "Bağlantı geçersiz",
-    body: "Bağlantı eksik ya da hatalı kopyalanmış olabilir. Mesajdaki bağlantının tamamını açın ya da yöneticinizden yenisini isteyin.",
-  },
-  used: {
-    title: "Bu bağlantı zaten kullanıldı",
-    body: "Parolanız belirlenmiş. Giriş sayfasından e-postanız ve parolanızla girin; hatırlamıyorsanız orada “Parolamı unuttum”a basın.",
-  },
-  expired: {
-    title: "Bağlantının süresi doldu",
-    body: "Bağlantılar güvenlik için kısa süre geçerlidir; yerine yenisi oluşturulmuş da olabilir. Yöneticinizden yeni bağlantı isteyin ya da giriş sayfasında “Parolamı unuttum”u kullanın.",
-  },
-  blocked: {
-    title: "Çok fazla deneme yapıldı",
-    body: "Güvenlik için bu bağlantı kapatıldı. Yöneticinizden yeni bir bağlantı isteyin.",
-  },
-  inactive: {
-    title: "Hesap şu an pasif",
-    body: "Bu hesapla giriş yapılamıyor. Yöneticinize başvurun.",
-  },
+type Sorun = keyof typeof girisMetin.tr.sorun;
+const TEXT: Record<ProblemStatus, readonly [baslik: Sorun, metin: Sorun]> = {
+  invalid: ["gecersiz", "gecersizNot"],
+  used: ["kullanildi", "kullanildiNot"],
+  expired: ["sureDoldu", "sureDolduNot"],
+  blocked: ["cokDeneme", "cokDenemeNot"],
+  inactive: ["pasif", "pasifNot"],
 };
 
 /** Kullanılamayan bağlantı: neden ve ne yapılacağı, giriş sayfasına düğme */
 export function TokenProblem({ status }: { status: ProblemStatus }) {
-  const t = TEXT[status];
+  const m = useMetin(girisMetin);
+  const [baslik, metin] = TEXT[status];
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-start gap-3 rounded-lg bg-[#fdf3f2] dark:bg-bad-soft px-4 py-3.5">
         <CircleAlert className="mt-0.5 size-5 shrink-0 text-[#c82014] dark:text-bad" aria-hidden />
         <div className="min-w-0">
-          <h2 className="text-base font-bold text-black/90">{t.title}</h2>
-          <p className="mt-1 text-[15px] leading-6 text-black/70">{t.body}</p>
+          <h2 className="text-base font-bold text-black/90">{m.sorun[baslik]}</h2>
+          <p className="mt-1 text-[15px] leading-6 text-black/70">{m.sorun[metin]}</p>
         </div>
       </div>
       <Link href="/giris" className={`${authButton} w-full sm:ml-auto sm:w-auto`}>
-        Giriş sayfasına git
+        {m.sorun.giriseGit}
       </Link>
     </div>
   );

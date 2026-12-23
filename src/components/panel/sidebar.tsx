@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
 import { AsilPosTile } from "@/components/brand";
+import { useDil } from "@/components/dil/dil-saglayici";
+import { kabukMetin } from "@/components/panel/kabuk-metin";
 import { actionFailure } from "@/components/ui/action-error";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ekranParadaAcik } from "@/lib/ekran-para";
@@ -25,7 +27,7 @@ import { BottomNav, BottomNavSkeleton } from "./bottom-nav";
 import { BranchPicker } from "./branch-picker";
 import { AlertCenter } from "./live/alert-center";
 import { PanelSearch, SearchTrigger } from "./command-palette";
-import { isSamePage, kapsamAgaci, mobileTitleFor, navTreeFor, overdueCount, paletSayfalari, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
+import { isSamePage, kapsamAgaci, mobileTitleFor, navAdi, navTreeFor, overdueCount, paletDilde, paletSayfalari, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
 import { NotificationMenu } from "./notifications";
 import { PanelProfileMenu, type PanelUser } from "./profile-menu";
 import { SidebarNav } from "./sidebar-nav";
@@ -81,6 +83,8 @@ export function Sidebar({
   branch?: BranchPick;
   assistant?: boolean;
 }) {
+  const dil = useDil();
+  const metin = kabukMetin(dil);
   const pathname = usePathname();
   const reduce = useReducedMotion();
   // Çekmece hangi sayfada açıldıysa yalnızca orada açık kalır; sayfa değişince kendiliğinden kapanır ve kapalı kalır:
@@ -187,13 +191,14 @@ export function Sidebar({
   const kisi: KapsamKisisi | null = kapsam ? { role: user.role, ...kapsam } : null;
   const tree = kapsamAgaci(navTreeFor(user.role, features, tip), kisi);
   const agac = paraAgaci(tree, para, tip);
-  const title = mobileTitleFor(pathname);
+  const title = navAdi(mobileTitleFor(pathname), dil);
   // Telefonun üst çubuğunda görülen şube (tek şube açıkken yok)
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
+  const barAdi = barBranch === null || barBranch === kabukMetin.tr.sube.tumu ? metin.sube.tumu : barBranch;
   const allowed = (i: NavItem) =>
     i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para, tip) && (!kisi || canOpenFor(kisi, i.href));
   // Mağaza ekranları (KP-49) ayrı listeden aynı kapıyla: kafede ve "Tümü"de palet bugünkü gibi
-  const pages = paletSayfalari(allowed);
+  const pages = paletDilde(paletSayfalari(allowed), dil);
   // Paletin kayıt araması da (KP-10): tipte kapalı ekrana götüren kayıt (perakende şubede hammadde) yok. "Tümü"de ve kafe
   // Türkiye şubesinde süzmeyen tip: liste bugünkü gibi
   const records = tip ? index.filter((e) => screenFeatureOn(e.href, features, tip)) : index;
@@ -225,11 +230,11 @@ export function Sidebar({
       )}
     >
       <header className="flex shrink-0 items-center gap-2.5 px-1">
-        <Link href={home} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50" aria-label="L'Affogato, ana sayfa">
+        <Link href={home} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50" aria-label={metin.anaSayfa}>
           <AsilPosTile />
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-base font-semibold tracking-tight text-foreground">L&apos;Affogato</span>
-            <span className="block truncate text-[11px] text-chart-muted">Yönetim paneli</span>
+            <span className="block truncate text-[11px] text-chart-muted">{metin.yonetimPaneli}</span>
           </span>
         </Link>
         {drawer ? (
@@ -239,7 +244,7 @@ export function Sidebar({
             type="button"
             onClick={closeDrawer}
             className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-sunken text-foreground outline-none transition-colors hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50"
-            aria-label="Menüyü kapat"
+            aria-label={metin.menuyuKapat}
           >
             <X className="size-[18px]" strokeWidth={1.75} aria-hidden />
           </button>
@@ -313,7 +318,7 @@ export function Sidebar({
         <Link
           href={home}
           className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-          aria-label="L'Affogato, ana sayfa"
+          aria-label={metin.anaSayfa}
         >
           <AsilPosTile className="size-8 rounded-[7px]" />
         </Link>
@@ -325,8 +330,8 @@ export function Sidebar({
             branch?.locked ? (
               <p className="flex min-w-0 items-center gap-1 text-xs leading-4 text-ink-mute" data-top-branch>
                 <Store className="size-3 shrink-0" strokeWidth={1.75} aria-hidden />
-                <span className="sr-only">Şube: </span>
-                <span className="truncate">{barBranch}</span>
+                <span className="sr-only">{metin.sube.etiket} </span>
+                <span className="truncate">{barAdi}</span>
               </p>
             ) : (
               <button
@@ -334,11 +339,11 @@ export function Sidebar({
                 onClick={openDrawer}
                 data-top-branch
                 className="-my-1 flex min-w-0 cursor-pointer items-center gap-1 self-start rounded-md py-1 text-xs leading-4 text-ink-mute outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50"
-                aria-label={`Şube: ${barBranch}. Değiştirmek için menüyü açın`}
+                aria-label={metin.sube.degistir(barAdi)}
                 aria-haspopup="dialog"
               >
                 <Store className="size-3 shrink-0" strokeWidth={1.75} aria-hidden />
-                <span className="truncate">{barBranch}</span>
+                <span className="truncate">{barAdi}</span>
                 <ChevronDown className="size-3 shrink-0" strokeWidth={1.75} aria-hidden />
               </button>
             )
@@ -363,7 +368,7 @@ export function Sidebar({
               type="button"
               onClick={openDrawer}
               className={iconButton}
-              aria-label="Menüyü aç"
+              aria-label={metin.menuyuAc}
               aria-expanded={mobileOpen}
               aria-haspopup="dialog"
             >
@@ -386,7 +391,7 @@ export function Sidebar({
           <>
             <motion.button
               type="button"
-              aria-label="Menüyü kapat"
+              aria-label={metin.menuyuKapat}
               tabIndex={-1}
               data-scroll-lock
               initial={reduce ? false : { opacity: 0 }}
@@ -412,7 +417,7 @@ export function Sidebar({
               className="fixed top-(--alarm-h) bottom-0 left-0 z-50 flex w-[min(calc(100%-3rem),20rem)] shadow-[0_12px_40px_rgba(0,0,0,0.18)] lg:hidden"
               role="dialog"
               aria-modal="true"
-              aria-label="Menü"
+              aria-label={metin.menu}
             >
               {panel(true)}
             </motion.div>

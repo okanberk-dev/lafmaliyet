@@ -456,6 +456,8 @@ denemesi Turbopack derlemesiyle koşar: Tailwind yalnız Turbopack'in yükleyici
 ürünleri; istenirse kabul edilen adet kadar). Düğme `katalog.yonet` ile (yönetici, müdür) ve şubede "Raf ve ürün etiketi"
 (`etiket`) açıkken görünür; veri katmanı aynı kapıyı yeniden denetler. Arşivdeki ürünün etiketi basılmaz, sayısı yazar. Fiyatı 0 olan ürünün etiketi de basılmaz (kasa da o ürünü
 almaz); pencere bu ürünleri adıyla yazar. Satış dışı ürünün etiketi basılır, kaç ürün olduğu yazar.
+Pencere ekranın dilindedir (kişinin seçimi, yoksa şubenin; [DIL.md](DIL.md)); basılan etiket ve dosyanın adı fiş gibi şubenin
+dilinde kalır, kimin bastığına göre değişmez.
 
 **Etikette:** ürünün adı (dosyadaki gibi: çevrilmez, harfi büyütülmez; satırlara bölünür), renk
 ve ebat, satış fiyatı (`fiyatMetni`: KES tam şilin, TRY kuruşlu; sığmazsa yazısı küçülür, kısalmaz), barkod ve haneleri.
@@ -536,7 +538,8 @@ Sayfanın altında son 10 içe aktarma (dosya, kişi, an, sayılar, durum) liste
 
 ### 10.2 Sütunlar
 
-Başlık 1. satırdadır. Şablonun başlıkları şubenin dilindedir (Madame Coco'da İngilizce); okurken Türkçe ve İngilizce adların
+Başlık 1. satırdadır. Şablonun başlıkları indiren kişinin seçtiği dilde, seçmediyse şubenin dilindedir (Madame Coco'da
+İngilizce); boş katalogda önerilen nitelik adları hep şubenin dilindedir, çünkü kataloğa yazılır; okurken Türkçe ve İngilizce adların
 ve yaygın eş adların (Shopify ve WooCommerce'in "Variant SKU", "EAN", "GTIN, UPC, EAN, or ISBN", "Compare-at price" gibi)
 hepsi tanınır. Büyük/küçük harf, Türkçe harf, boşluk ve noktalama fark etmez.
 

@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { UrunBulEkrani } from "@/components/magaza/urun-bul-ekrani";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_URUN_BUL_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { urunMetinleri, urunSayfaBasligi } from "@/lib/perakende/urun-metin";
+import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { can } from "@/lib/roles";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { urunSayfaBasligi } from "@/server/magaza-basligi";
 
 import { UrunKapali, urunKapisi } from "../urunler/ortak";
 
 /** Sekme başlığı şubenin dilinde ("Find product" / "Ürün bul") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: urunSayfaBasligi(await selectedBranchRow().catch(() => null), "bul") };
+  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "bul") };
 }
 
 /**
@@ -41,9 +43,11 @@ async function Icerik() {
   }
   const m = urunMetinleri(k.b.dil);
   return (
-    <div lang={k.b.dil} className="max-w-2xl">
-      <PageHeader title={m.urunBul} path={MAGAZA_URUN_BUL_YOLU} role={k.me.role} description={m.bulAciklama} />
-      <UrunBulEkrani subeId={k.sube.id} kisiId={k.me.id} b={k.b} katalogYonet={can(k.me.role, "katalog.yonet")} okuyucu={k.okuyucu} kdvKodlu={k.vergi.kodlu} />
-    </div>
+    <DilKoku dil={k.b.dil}>
+      <div lang={k.b.dil} className="max-w-2xl">
+        <PageHeader title={m.urunBul} path={MAGAZA_URUN_BUL_YOLU} role={k.me.role} description={m.bulAciklama} />
+        <UrunBulEkrani subeId={k.sube.id} kisiId={k.me.id} b={k.b} katalogYonet={can(k.me.role, "katalog.yonet")} okuyucu={k.okuyucu} kdvKodlu={k.vergi.kodlu} />
+      </div>
+    </DilKoku>
   );
 }

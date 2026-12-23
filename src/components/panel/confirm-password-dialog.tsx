@@ -2,6 +2,7 @@
 
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { actionErrorText } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -38,6 +39,7 @@ export function ConfirmPasswordDialog({
   onClose: () => void;
   onConfirm: (password: string) => Promise<string | null>;
 }) {
+  const m = useKitMetni();
   const [password, setPassword] = useState("");
   /** Eylemin döndürdüğü hata (yanlış parola gibi): alanın kendi hatası, alan geçersiz işaretlenir */
   const [error, setError] = useState<string | null>(null);
@@ -69,17 +71,17 @@ export function ConfirmPasswordDialog({
       footer={
         <>
           <Button variant="ghost" onClick={onClose} className="max-sm:h-11 max-sm:bg-panel">
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button type="submit" form="confirm-password" variant={danger ? "danger" : "primary"} disabled={pending || !password} className="max-sm:h-11">
-            {pending ? "Bekleyin…" : confirmLabel}
+            {pending ? m.bekleyin : confirmLabel}
           </Button>
         </>
       }
     >
       <form id="confirm-password" onSubmit={submit} className="space-y-3 pb-2">
         {children}
-        <Field label="Parolanız" htmlFor="confirm-pw" error={error}>
+        <Field label={m.parola.parolaniz} htmlFor="confirm-pw" error={error}>
           <PasswordInput id="confirm-pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={error ? true : undefined} data-autofocus className="h-11 pointer-coarse:h-11" />
         </Field>
         {after}

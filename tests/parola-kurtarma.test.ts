@@ -8,7 +8,6 @@
 // - kurtarma eyleminin tek ret sözü, oturumsuz sayfa, değer yazdırmama.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { before, test } from "node:test";
 
@@ -16,8 +15,9 @@ import { ASIL_EPOSTA_SABIT } from "../src/lib/asil-yonetici";
 import { EPOSTA_ACMA_ADIMLARI, EPOSTA_KAPALIYKEN, epostaDurumu } from "../src/lib/eposta-durumu";
 import { parolaKodlariMetni } from "../src/lib/parola-kodlari-metni";
 import { hashRecoveryCode } from "../src/server/auth/totp";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (p: string) => readFileSync(p, "utf8");
+const read = turkceKaynak;
 
 // Kod modülü yalnız sunucuda (import "server-only"): test o paketi boş bir modülle taklit edip sonra yükler
 let kodlar: typeof import("../src/server/auth/parola-kurtarma-kodu");

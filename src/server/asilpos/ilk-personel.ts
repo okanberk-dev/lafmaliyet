@@ -14,6 +14,7 @@ import {
   type IlkPersonelKaydi,
   type IlkPersonelRolu,
 } from "@/lib/asilpos/kasa-acilis";
+import { gecerliDil, type Dil } from "@/lib/dil";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { open, seal } from "@/server/secret-box";
 
@@ -78,7 +79,7 @@ export async function ilkPersonelDurumlari(ids: readonly string[], db: Db = getD
 /** Kaydeder (eskisinin yerine geçer); liste boşsa kaydı siler. Liste önceden denetlenmiş olmalı (ilkPersonelHatasi) */
 export async function saveIlkPersonel(db: Db, id: string, list: readonly IlkPersonel[], by: string, now: Date = new Date()): Promise<void> {
   if (!list.length) return drop(db, id);
-  const sirali = ILK_PERSONEL_ROLLERI.flatMap((r) => list.filter((p) => p.rol === r.rol)).map((p) => ({ rol: p.rol, ad: p.ad, pin: p.pin }));
+  const sirali = ILK_PERSONEL_ROLLERI.flatMap((r) => list.filter((p) => p.rol === r.rol)).map((p) => ({ rol: p.rol, ad: p.ad, pin: p.pin, ...(p.dil ? { dil: p.dil } : {}) }));
   await put(db, id, { v: 1, muhur: seal(JSON.stringify(sirali), ILK_PERSONEL_AMACI), at: now.toISOString(), by, roller: sirali.map((p) => p.rol) });
 }
 
@@ -101,7 +102,8 @@ export function pinSifrele(pin: string, key: KeyObject): string {
   return publicEncrypt({ key, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, Buffer.from(pin, "utf8")).toString("base64");
 }
 
-export type KasaPersoneli = { rol: IlkPersonelRolu; ad: string; pin: string }[];
+/** `dil` yalnız formda seçildiyse vardır: seçilmeyen yanıt bugünküyle aynıdır, eski kasa alanı okumaz */
+export type KasaPersoneli = { rol: IlkPersonelRolu; ad: string; pin: string; dil?: Dil }[];
 
 /**
  * Kasaya gidecek ilk personel: kayıt mühürlüyse ve kasa geçerli bir açık anahtar gönderdiyse her PIN şifrelenir;
@@ -121,7 +123,7 @@ export async function personelForKasa(db: Db, id: string, acikAnahtar: string | 
   } catch {
     return null;
   }
-  const out = list.filter((p) => ILK_PERSONEL_ROLLERI.some((r) => r.rol === p.rol)).map((p) => ({ rol: p.rol, ad: p.ad, pin: pinSifrele(p.pin, key) }));
+  const out = list.filter((p) => ILK_PERSONEL_ROLLERI.some((r) => r.rol === p.rol)).map((p) => ({ rol: p.rol, ad: p.ad, pin: pinSifrele(p.pin, key), ...(gecerliDil(p.dil) ? { dil: p.dil } : {}) }));
   if (!kayit.gonderildi) await put(db, id, { ...kayit, gonderildi: now.toISOString() });
   return out.length ? out : null;
 }

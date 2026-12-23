@@ -114,9 +114,9 @@ export async function kapsamliKisi(): Promise<CurrentUser | null> {
   return user && kapsamliMi(user) ? user : null;
 }
 
-/** Ret metninin dili: tek şubeli kapsamda o şubenin dili, çok şubelide (hepsi Türk lirası şubesi) Türkçe */
-function kapsamDili(kisi: KapsamKisisi, kutuk: readonly BranchRow[]): SubeDili {
-  return subeDili(kisi.subeKapsami?.length === 1 ? kisi.subeKapsami[0] : null, kutuk);
+/** Ret metninin dili: kişinin seçimi; seçmemişse tek şubeli kapsamda o şubenin dili, çok şubelide (hepsi Türk lirası şubesi) Türkçe */
+function kapsamDili(kisi: KapsamKisisi & { locale?: SubeDili }, kutuk: readonly BranchRow[]): SubeDili {
+  return kisi.locale ?? subeDili(kisi.subeKapsami?.length === 1 ? kisi.subeKapsami[0] : null, kutuk);
 }
 
 /** Şubenin dili; şube yoksa ya da dili okunmadıysa Türkçe */

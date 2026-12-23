@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncEx
 import { AnimatePresence, animate, cancelFrame, frame, motion, useInView, useMotionValue, usePresence, useReducedMotion, useTransform, type MotionValue, type Variants } from "motion/react";
 import { motionTokens } from "../lib/motion-tokens";
 import styles from "./bar-chart.module.css";
+import { useKitMetni } from "@/components/ui/kit-dili";
 
 export interface BarChartDatum {
   /** Stable identity, such as an ISO date. A bar whose key survives a data change keeps its place, so switching ranges morphs instead of redrawing. */
@@ -226,7 +227,9 @@ function useReducedMotionSafe() {
   return !!useReducedMotion() && hydrated;
 }
 
-export function BarChart({ data, label, period, unit = "", averageLabel = "Günlük ortalama", valueLabel = "Toplam", categoryLabel = "Gün", showAverage = true, height = 176, formatValue = value => grouped.format(value) }: BarChartProps) {
+export function BarChart({ data, label, period, unit = "", averageLabel: ortalamaAdi, valueLabel: toplamAdi, categoryLabel: eksenAdi, showAverage = true, height = 176, formatValue = value => grouped.format(value) }: BarChartProps) {
+  const m = useKitMetni().grafik;
+  const averageLabel = ortalamaAdi ?? m.gunlukOrtalama, valueLabel = toplamAdi ?? m.toplam, categoryLabel = eksenAdi ?? m.gun;
   const reduced = useReducedMotionSafe();
   const figure = useRef<HTMLElement>(null);
   const plot = useRef<HTMLDivElement>(null);
@@ -317,7 +320,7 @@ export function BarChart({ data, label, period, unit = "", averageLabel = "Günl
 
   const cursorX = useTransform(() => Math.round(centerOf(frame, cursor.get())) + .5);
   const meanY = useTransform(() => Math.round(height - (mean.get() / scale.get()) * (height - TOP)) + .5);
-  const meanText = useTransform(() => `Ort. ${formatValue(Math.round(mean.get()))}`);
+  const meanText = useTransform(() => m.ort(formatValue(Math.round(mean.get()))));
 
   const pointAt = (clientX: number) => {
     const rect = plot.current?.getBoundingClientRect();
@@ -342,10 +345,10 @@ export function BarChart({ data, label, period, unit = "", averageLabel = "Günl
 
   const scrubbed = scrubbing ? data[index] : null;
   const reading = scrubbed ?? data[last];
-  const valueText = reading ? `${reading.label}: ${formatValue(reading.value)}${suffix}` : "Veri yok";
+  const valueText = reading ? `${reading.label}: ${formatValue(reading.value)}${suffix}` : m.veriYok;
   const highest = data.reduce<BarChartDatum | null>((best, item) => !best || item.value > best.value ? item : best, null);
   const lowest = data.reduce<BarChartDatum | null>((best, item) => !best || item.value < best.value ? item : best, null);
-  const summary = `${label}, ${period}. ${averageLabel} ${formatValue(Math.round(average))}${suffix}.${highest ? ` En yüksek ${highest.label}, ${formatValue(highest.value)}${suffix}.` : ""}${lowest && lowest !== highest ? ` En düşük ${lowest.label}, ${formatValue(lowest.value)}${suffix}.` : ""}`;
+  const summary = `${label}, ${period}. ${averageLabel} ${formatValue(Math.round(average))}${suffix}.${highest ? m.enYuksek(highest.label, `${formatValue(highest.value)}${suffix}`) : ""}${lowest && lowest !== highest ? m.enDusuk(lowest.label, `${formatValue(lowest.value)}${suffix}`) : ""}`;
   const shown = inView || reduced;
   const avoid = showAverage ? meanY : null;
 
@@ -381,7 +384,7 @@ export function BarChart({ data, label, period, unit = "", averageLabel = "Günl
         <span ref={measure} className={styles.measure}>{labelTexts.split("\n").filter(Boolean).map(text => <span key={text} data-text={text}>{text}</span>)}</span>
       </div>
       {/* The scrubber lies over the plot: hover or drag across it, or focus it and use the arrow keys. Vertical swipes still scroll the page. */}
-      <div className={styles.scrubber} role="slider" tabIndex={0} aria-label={`${label}, ${categoryLabel.toLocaleLowerCase("tr-TR")} boyunca gezin`} aria-orientation="horizontal" aria-valuemin={1} aria-valuemax={Math.max(1, data.length)} aria-valuenow={(index ?? last) + 1} aria-valuetext={valueText}
+      <div className={styles.scrubber} role="slider" tabIndex={0} aria-label={m.gezin(label, categoryLabel)} aria-orientation="horizontal" aria-valuemin={1} aria-valuemax={Math.max(1, data.length)} aria-valuenow={(index ?? last) + 1} aria-valuetext={valueText}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={release} onPointerCancel={() => setActive(null)} onPointerLeave={event => { if (event.pointerType === "mouse") setActive(null); }} onKeyDown={onKeyDown} onBlur={() => setActive(null)}
         onFocus={event => { if (event.currentTarget.matches(":focus-visible") && last >= 0) setActive(current => current ?? last); }} />
     </div>

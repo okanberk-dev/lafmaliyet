@@ -4,9 +4,12 @@ import { ExternalLink, HelpCircle, QrCode, Settings, UserRound } from "lucide-re
 import { useRouter } from "next/navigation";
 
 import { ProfileDropdown, type ProfileDropdownItem } from "@/components/akmanos/profile-dropdown";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { kabukMetin } from "@/components/panel/kabuk-metin";
 import { toastUnreachable } from "@/components/ui/action-error";
 import { forgetAssistantData } from "@/lib/assistant/history";
-import { ROLES, type Role } from "@/lib/constants";
+import type { Role } from "@/lib/constants";
+import { rolMetin } from "@/lib/rol-metin";
 import { logoutAction } from "@/server/actions/auth";
 
 import { forgetDeviceOnSignOut } from "./live/push-client";
@@ -45,24 +48,26 @@ export function PanelProfileMenu({
   align: "start" | "end";
   className?: string;
 }) {
+  const m = useMetin(kabukMetin);
+  const dil = useDil();
   const router = useRouter();
   // yönetici-kapsamı: sube Ayarlar kişiye göre; işletme geneli öğeler aşağıda
   const isAdmin = user.role === "admin";
   const isletme = user.isletme !== false;
   // Yardım iki rolde: her rol kendi sayfasına (personelinkinde yönetici bölümleri yok)
   const accountItems: ProfileDropdownItem[] = [
-    { id: "hesap", label: "Hesabım", icon: <UserRound className="size-4" strokeWidth={1.75} />, onSelect: () => router.push("/panel/hesap") },
-    ...(isAdmin ? [{ id: "ayarlar", label: "Ayarlar", icon: <Settings className="size-4" strokeWidth={1.75} />, onSelect: () => router.push("/panel/ayarlar") }] : []),
-    { id: "yardim", label: "Yardım", icon: <HelpCircle className="size-4" strokeWidth={1.75} />, onSelect: () => router.push(isAdmin && isletme ? "/panel/yardim" : "/panel/yardim/personel") },
+    { id: "hesap", label: m.profil.hesabim, icon: <UserRound className="size-4" strokeWidth={1.75} />, onSelect: () => router.push("/panel/hesap") },
+    ...(isAdmin ? [{ id: "ayarlar", label: m.profil.ayarlar, icon: <Settings className="size-4" strokeWidth={1.75} />, onSelect: () => router.push("/panel/ayarlar") }] : []),
+    { id: "yardim", label: m.profil.yardim, icon: <HelpCircle className="size-4" strokeWidth={1.75} />, onSelect: () => router.push(isAdmin && isletme ? "/panel/yardim" : "/panel/yardim/personel") },
   ];
   const cafeItems: ProfileDropdownItem[] = [
     { id: "site", label: "laffogato.net", icon: <ExternalLink className="size-4" strokeWidth={1.75} />, onSelect: () => window.open("https://laffogato.net", "_blank", "noopener") },
-    ...(isAdmin ? [{ id: "qr", label: "QR menü önizleme", icon: <QrCode className="size-4" strokeWidth={1.75} />, onSelect: () => window.open("/menu?onizleme=1", "_blank", "noopener") }] : []),
+    ...(isAdmin ? [{ id: "qr", label: m.profil.qrMenu, icon: <QrCode className="size-4" strokeWidth={1.75} />, onSelect: () => window.open("/menu?onizleme=1", "_blank", "noopener") }] : []),
   ];
   return (
     <ProfileDropdown
       name={user.name}
-      handle={ROLES[user.role]}
+      handle={rolMetin(dil)[user.role]}
       email={user.email}
       menuPlacement={placement}
       menuAlign={align}

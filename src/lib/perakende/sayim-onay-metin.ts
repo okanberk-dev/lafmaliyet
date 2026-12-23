@@ -9,7 +9,7 @@
 import type { SayimEylemHatasi, FarkSuzgeci, GeridekiNeden } from "./sayim-onay";
 import type { KasaStokDurumu } from "./stok-kasa";
 import { fiyatMetni } from "./urun-metin";
-import type { SubeDili } from "../sube-tipi";
+import { katalog } from "../dil/katalog";
 
 type Sayi = (n: number) => string;
 
@@ -140,7 +140,7 @@ const tr = (n: number) => n.toLocaleString("tr-TR");
 const en = (n: number) => n.toLocaleString("en-GB");
 const cogul = (n: number, tek: string, cok: string) => `${en(n)} ${n === 1 ? tek : cok}`;
 
-export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
+export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
   tr: {
     bitir: "Bitir",
     bitirBaslik: "Sayım bitsin mi?",
@@ -519,7 +519,7 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
     },
     tamam: { bitir: "Count finished and sent to the till", devam: "Count reopened for scanning", onayla: "Count approved, on its way to the till", iptal: "Count cancelled", geri_cek: "Count withdrawn" },
   },
-};
+});
 
 /** Dilin metinleri; tanınmayan dil Türkçe */
 export function onayMetinleri(dil: string | null | undefined): OnayMetinleri {

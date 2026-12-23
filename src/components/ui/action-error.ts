@@ -4,24 +4,27 @@ import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navig
 import { useCallback, useTransition } from "react";
 import { toast } from "sonner";
 
+import { sayfaDili } from "@/components/dil/dil-saglayici";
+
+import { kitMetin } from "./kit-metin";
+
 /**
  * Sunucu eylemi yanıt yerine hata atarsa (ağ kesildi, sunucuya ulaşılamadı ya da panel yeniden yayınlandı ve sayfa
  * eski): sayfa hata ekranına düşmez, formda yazılanlar yerinde kalır, bildirim çıkar. Eylemlerin kendi hataları
  * (attempt → { ok: false }) bundan geçmez; onlar zaten yanıt olarak gelir. Yönlendirme gibi Next'in kendi hataları
  * geri atılır. Kontrol listesi formu (src/app/panel/kontrol/[id]/run-form.tsx) aynı metinleri kullanır.
  */
-export const OFFLINE_TEXT = "Kaydedilemedi: bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.";
-export const STALE_TEXT = "Panel güncellendi; sayfayı yenileyip yeniden deneyin.";
-const FAILED_TEXT = "İşlem tamamlanamadı; sayfayı yenileyip yeniden deneyin.";
+export const OFFLINE_TEXT = kitMetin.tr.eylem.kaydedilemedi;
+export const STALE_TEXT = kitMetin.tr.eylem.guncellendi;
 /** Formun kendi satırında (kayıt değil: giriş, parola onayı) ve kayıt olmayan okumalarda (yenile) */
-export const UNREACHABLE_TEXT = "Bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.";
+export const UNREACHABLE_TEXT = kitMetin.tr.eylem.baglantiYok;
 /** Gönderen eylemlerde (deneme bildirimi, kasa e-postası, erişim e-postası): ortada kaydedilemeyen bir şey yok */
-export const SEND_OFFLINE_TEXT = "Gönderilemedi: bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.";
+export const SEND_OFFLINE_TEXT = kitMetin.tr.eylem.gonderilemedi;
 /**
  * Yeni kayıt açan ya da ekleyen eylemlerde (tekrarı ikinci bir kayıt yazar): istek sunucuya ulaşıp kaydedildikten
  * sonra yanıt yolda kaybolmuş olabilir. "Kaydedilemedi" denip form açık kalırsa ikinci dokunuş aynı kaydı iki kez yazar.
  */
-export const MAYBE_SAVED_TEXT = "Bağlantı koptu; kayıt yapılmış olabilir. Sayfayı yenileyip kontrol edin, sonra yeniden deneyin.";
+export const MAYBE_SAVED_TEXT = kitMetin.tr.eylem.belkiKaydedildi;
 
 /**
  * Bildirimin seçenekleri. `id`: art arda dokunuşlar üst üste yığılmaz. `maybeSaved`: eylem yeni kayıt açar ya da
@@ -52,10 +55,12 @@ export function actionFailure(e: unknown): "stale" | "failed" {
  */
 export function actionErrorText(e: unknown): string {
   unstable_rethrow(e);
+  const m = kitMetin(sayfaDili()).eylem;
+  const { guncellendi: STALE_TEXT } = m;
   if (unstable_isUnrecognizedActionError(e)) return STALE_TEXT;
-  if (isNetworkError(e)) return UNREACHABLE_TEXT;
+  if (isNetworkError(e)) return m.baglantiYok;
   console.error(e);
-  return FAILED_TEXT;
+  return m.tamamlanamadi;
 }
 
 /**
@@ -94,21 +99,29 @@ export function catchingFormAction<S extends { error?: string }, P>(
   };
 }
 
+/** Yukarıdaki sabitlerden biri (çağıran `offline` olarak verir) sayfanın dilinde; çağıranın kendi cümlesi olduğu gibi */
+function eylemMetni(metin: string): string {
+  const k = Object.entries(kitMetin.tr.eylem).find(([, v]) => v === metin)?.[0] as keyof typeof kitMetin.tr.eylem | undefined;
+  return k ? kitMetin(sayfaDili()).eylem[k] : metin;
+}
+
 /** Atılan eylem hatasının bildirimi; seçenekler ActionToastOptions'ta (yalnız `id` de verilebilir) */
 export function toastUnreachable(e: unknown, options?: string | number | ActionToastOptions): void {
   unstable_rethrow(e);
   const { id, maybeSaved, offline } = optionsOf(options);
-  const reload = { label: "Yenile", onClick: () => window.location.reload() };
+  const kit = kitMetin(sayfaDili());
+  const m = kit.eylem;
+  const reload = { label: kit.yenile, onClick: () => window.location.reload() };
   if (unstable_isUnrecognizedActionError(e)) {
     // Eski eylem kimliği: istek eyleme ulaşmadı, hiçbir şey yazılmadı
-    toast.error(STALE_TEXT, { id, duration: 30_000, action: reload });
+    toast.error(m.guncellendi, { id, duration: 30_000, action: reload });
   } else if (isNetworkError(e) && maybeSaved) {
-    toast.warning(MAYBE_SAVED_TEXT, { id, duration: 30_000, action: reload });
+    toast.warning(m.belkiKaydedildi, { id, duration: 30_000, action: reload });
   } else if (isNetworkError(e)) {
-    toast.error(offline ?? OFFLINE_TEXT, { id });
+    toast.error(offline ? eylemMetni(offline) : m.kaydedilemedi, { id });
   } else {
     console.error(e);
-    toast.error(FAILED_TEXT, { id });
+    toast.error(m.tamamlanamadi, { id });
   }
 }
 

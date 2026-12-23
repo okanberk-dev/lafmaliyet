@@ -44,6 +44,7 @@ async function Icerik() {
     <YoneticiEkleSihirbazi
       adaylar={v.adaylar.filter((a) => a.role === "manager" || a.role === "staff").map((a) => ({ ...a, role: a.role as "manager" | "staff" }))}
       kapsamSubeleri={v.kapsamSubeleri}
+      ingilizceSubeler={v.ingilizceSubeler}
       subeAdi={Object.fromEntries(v.subeler.map((b) => [b.id, b.name]))}
       emailConfigured={v.emailConfigured}
       ikiAdimZorunlu={v.twoFactorRequired}

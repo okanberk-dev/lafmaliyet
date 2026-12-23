@@ -2417,7 +2417,7 @@ tekil); kasanın deneme dönemindeki örnek PIN'leri (AsilPOS `server/db/seed.ts
 3333) ve tek rakamın tekrarı (4444, 55555) reddedilir; her rol en çok bir kez; ad en çok 40 karakter.
 
 **Saklama** (göç yok): `integration_state` › `asilpos.ilk-personel:<şube>` = `{ v: 1, muhur, at, by, roller,
-gonderildi?, teslim? }`. `muhur`: `[{rol, ad, pin}]` JSON'u, `src/server/secret-box.ts` ile mühürlü (AES-256-GCM, amaç
+gonderildi?, teslim? }`. `muhur`: `[{rol, ad, pin, dil?}]` JSON'u, `src/server/secret-box.ts` ile mühürlü (AES-256-GCM, amaç
 `asilpos-ilk-personel`). Düz PIN hiçbir sütunda, işlem geçmişinde (yalnız roller: "İlk personel ayarlandı: Tuzla ·
 Patron, Müdür, Barista") ya da forma dönen yanıtta olmaz; ekranda yalnız "İlk personel ayarlı", "kasaya gönderildi" ya
 da "teslim edildi" görünür. Yedeğe girmez (`EXCLUDED_STATE_PREFIXES`).
@@ -2441,6 +2441,8 @@ da "teslim edildi" görünür. Yedeğe girmez (`EXCLUDED_STATE_PREFIXES`).
 - Kasa çözdükten sonra kuralları yeniden denetler, PIN'i hemen özetler (`hashPin`); düz PIN diske, günlüğe, denetim
   kaydına düşmez. Sonra `teslim` ile onaylar.
 - `acikAnahtar` göndermeyen (eski) kasaya `personel` gönderilmez; kayıt yerinde kalır.
+- **`dil`** (0.140.0, isteğe bağlı): kişiye dil seçildiyse satırda `"dil": "tr" | "en"` de vardır, kasa onu kişinin dili
+  yapar. Seçilmediyse ("Şubenin dili") alan **yoktur**; satır eskisiyle aynıdır. Eski kasa alanı yok sayar.
 - **Silinme** (ayrı zamanlayıcı yok; kayıt her okunuşta temizlenir): kasa onaylayınca mühür silinir, PIN'siz iz kalır
   (`teslim`). Onay gelmezse ilk gönderimden (`gonderildi`) **24 saat** sonra mühür silinir; hiç gönderilmeyen kayıt
   **30 gün** sonra silinir. 24 saat içinde aynı kasa yinelerse personel yeniden gelir (yanıt yolda kaybolursa PIN'ler
@@ -2574,6 +2576,16 @@ Personel'de iki tarafı gösteren onayla, elle bağlanır; hiçbir şey kendili�
 - **KVKK:** ad gitmez; yalnız personel kimliği ve o gün var olup olmadığı (saat yok). Kimlik takma addır (Asil yönetim paneli
   kişiyi bulur): amaç bordro ve yemek kartı; günler yalnız yöneticinin ekranlarında (Maaşlar, Gelir-gider). Adlar yalnız
   Asil yönetim paneli → AsilPOS yönünde, seçicinin listesinde gider.
+- **Kişi dilleri** (0.140.0; [DIL.md](DIL.md)): kasadaki kişi panelin personel satırına, satır da bir panel hesabına
+  (`staff.user_id`) bağlıysa ve o hesapta dil seçiliyse (`users.locale`), dil **bağlantı sorusunun**
+  (`GET /api/panel/pos/baglanti`) yanıtıyla gider; yeni istek ve zamanlayıcı yok:
+  `kisiDilleri: { "s:<staff.id>": "tr" | "en" }`, yanıtın son alanı. Yalnız anahtarın şubesinin satırları, en çok 500; ad ve
+  e-posta gitmez. Harita boşsa alan **yoktur**, yanıt eskisiyle bayt bayt aynıdır. Kasa elinde dil tutuyorsa soruya
+  `kdil=<n>` ekler; o zaman boş `{}` de gider ki seçimini kaldıran kişinin dili kasada da kalksın. `surum`'a ve günlük
+  satırına girmez. Kişinin kasadaki kendi seçimi hep önce gelir ve panele gelmez. Kasanın en az sürümü
+  `KISI_DILI_KASA_SURUMU`; şubenin kasası daha eskiyse Kullanıcılar'daki dil alanı "AsilPOS bu şubede güncellenince kasada da
+  uygulanır." der. Kod `src/server/asilpos/kisi-dilleri.ts`, sözleşme `tests/dil-sabit-db.test.ts` (AsilPOS
+  docs/03-ENTEGRASYON.md §4.8 › Kişi dilleri).
 - İmza vektörü (`GET /api/panel/pos/personel?sube=marina`, zaman 1760000000, testlerin anahtarı) `tests/asilpos.test.ts`'te;
   AsilPOS `tests/signature.test.ts` aynısını sabitler. İkinci altın gövde `tests/fixtures/asilpos-gun-personel.golden.json`
   AsilPOS'un `tests/fixtures/lafmaliyet-gun-personel.golden.json`'ının bayt bayt kopyasıdır (ilki + yalnız `workedStaffRefs`).

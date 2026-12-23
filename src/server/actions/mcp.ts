@@ -7,6 +7,7 @@ import { z } from "zod";
 import { codeRedirect, connectionLabel, errorRedirect, GRANT_MAX_DAYS, isAllowedRedirect, loopbackAllowed, MAX_ACTIVE_GRANTS, mcpEnabled, redirectMatches } from "@/lib/mcp/oauth";
 import { getCurrentUser, requireAdmin } from "@/server/auth/dal";
 import { KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
+import "@/lib/mcp/onay-metin";
 import { requirePassword } from "@/server/auth/step-up";
 import { getDb } from "@/server/db";
 import { openRequest } from "@/server/mcp/base";

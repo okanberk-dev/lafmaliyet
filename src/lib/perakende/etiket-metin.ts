@@ -4,7 +4,7 @@ import type { SubeDili } from "../sube-tipi";
 import { birimAdi } from "./urun-metin";
 
 /*
- * Etiket penceresinin metinleri (KP-52), şubenin dilinde (docs/PERAKENDE-KATALOG.md › Etiket). Etiketin kendisinde panelin
+ * Etiket penceresinin metinleri (KP-52), ekranın dilinde (docs/PERAKENDE-KATALOG.md › Etiket). Etiketin kendisinde panelin
  * yazdığı tek sözcük adetten başka satış biriminin adıdır; ad, renk ve ebat dosyadaki gibi basılır
  */
 

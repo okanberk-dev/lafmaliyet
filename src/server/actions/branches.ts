@@ -25,6 +25,7 @@ import {
   type BranchPosSource,
 } from "@/lib/branches";
 import { anaAdminEmail } from "@/lib/asil-yonetici";
+import type { Dil } from "@/lib/dil";
 import { AD_TUTMUYOR, adOnayiTutar, FATURA_ENGELI, geriAlmaHatasi, KAPALI_AY_ENGELI, kaliciSilmeHatasi, SILINENLERDE_CAKISMA, silmeYolu, tasimaHatasi } from "@/lib/sube-silme";
 import { kurulumHesabiBaglanir, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
 import { KAPSAM_METINLERI, kapsamliMi, OBUR_SUBE } from "@/lib/yonetici-kapsami";
@@ -74,6 +75,7 @@ import { branchUsageCount, getBranch, listBranches, listBranchesTam } from "@/se
 import { gorunenSubeAdi, kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 import { closedMonthsLocked } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
+import { iletiDiliOf } from "@/server/dil";
 import { applySettingChange, settingValueAt } from "@/server/setting-versions";
 import { dropStaffDocFiles } from "@/server/staff-docs";
 import { subeninKapaliAylari } from "@/server/sube-kapali-ay";
@@ -84,6 +86,7 @@ import { katalogSatiriVar } from "@/server/perakende/katalog";
 import { stokBelgesiVar } from "@/server/perakende/stok-belgesi";
 import { bekleyenTutarliIstek } from "@/server/staff-requests/branch";
 
+import "./canli-hata-metin";
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zSettingEffective, zText } from "./util";
 
@@ -135,10 +138,12 @@ const personelInput = z
       rol: z.enum(ILK_PERSONEL_ROLLERI.map((r) => r.rol) as [IlkPersonelRolu, ...IlkPersonelRolu[]], { message: "Rol tanınmadı" }),
       ad: z.string().max(200),
       pin: z.string().max(20),
+      // Kasadaki dili (isteğe bağlı; docs/ASILPOS.md › İlk personel)
+      dil: z.enum(["tr", "en"]).optional(),
     }),
   )
   .max(ILK_PERSONEL_ROLLERI.length)
-  .transform((list) => list.map((p) => ({ rol: p.rol, ad: p.ad.trim(), pin: p.pin.trim() })));
+  .transform((list) => list.map((p) => ({ rol: p.rol, ad: p.ad.trim(), pin: p.pin.trim(), ...(p.dil ? { dil: p.dil } : {}) })));
 
 /** İlk personeli denetler (boş liste: bölüm boş bırakıldı) */
 function checkPersonel(list: IlkPersonel[]): IlkPersonel[] {
@@ -417,18 +422,18 @@ async function onboard(me: { id: number; name: string }, b: { id: string; name: 
       if (bagli) await logActivity(me, "Kullanıcı güncellendi", `${existing.name} (personel) · şube ${b.name} (şube kurulumu: mağaza ve yurt dışı şubesinin hesabı şubesiz kalmaz)`, { branchId: b.id });
     }
   }
-  let inviteRaw: string | null = null;
+  let davet: { raw: string; dil: Dil } | null = null;
   if (!existing) {
     const [u] = await db
       .insert(s.users)
       .values({ name: subeHesapAdi(b.name, tip.locale), email: b.email, role: "staff", active: true, branchId: b.id, passwordHash: INVITE_PASSWORD_HASH })
       .returning({ id: s.users.id });
-    inviteRaw = (await issueUserToken(u.id, "invite", TOKEN_HOURS.invite)).raw;
+    davet = { raw: (await issueUserToken(u.id, "invite", TOKEN_HOURS.invite)).raw, dil: await iletiDiliOf(u.id) };
   }
   const code = await issueInstallCode(db, { branchId: b.id, email: b.email, by: me.id });
   // Şube kasa kurulumu için hazırlandı: kasa açılışında seçilebilir (kasa programı ModPOS kalsa da; çekim durmaz)
   await writeHazirlik(db, b.id, me.name);
-  const mail = await sendInstallMail({ to: b.email, branchName: b.name, sube, link: code.link, expiresAt: code.expiresAt, inviteRaw });
+  const mail = await sendInstallMail({ to: b.email, branchName: b.name, sube, link: code.link, expiresAt: code.expiresAt, davet });
   return {
     link: code.link,
     expiresAt: code.expiresAt.toISOString(),

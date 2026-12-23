@@ -12,15 +12,16 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { SETTINGS_SECTIONS } from "../src/app/panel/ayarlar/sections";
 import { SEMA_DOSYALARI, semaKaynagi } from "./helpers/bolunmus-kaynak";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const root = join(__dirname, "..");
-const read = (f: string) => readFileSync(join(root, f), "utf8");
+const read = turkceKaynak;
 const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "src"], { cwd: root, encoding: "utf8" })
   .split("\0")
   .filter((f) => /\.(ts|tsx)$/.test(f) && existsSync(join(root, f)));

@@ -9,19 +9,19 @@ import { Dialog } from "@/components/ui/dialog";
 import { Checkbox, Field, Input } from "@/components/ui/form";
 import { cizilmemeNedeni, ETIKET_BOYLARI, ETIKET_EN_COK, ETIKET_KAGITLARI, KOD_PARTISI, KOPYA_EN_COK, sayfadaEtiket, sayfaSayisi, type EtiketBoyu, type EtiketHedefi } from "@/lib/perakende/etiket";
 import { etiketDosyaAdi, etiketMetinleri } from "@/lib/perakende/etiket-metin";
-import { hataMetni } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { magazaEtiketOzeti, magazaIciKodlariVer } from "@/server/actions/magaza-urun";
 import type { EtiketOzeti, EtiketSorunu, KodSonucu } from "@/server/perakende/etiket";
 
+import { useHataMetni } from "./hata-metni";
 import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
  * "Etiket bas" düğmesi ve penceresi (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): Ürünler'de seçilenler ya da süzgecin tamamı,
  * mal kabulde fişin ürünleri. Fiyatı 0 olan ürünler basılmaz, adıyla yazar. Boy, ürün başına kopya, yarım sayfada ilk boş etiket; altında etiket ve sayfa sayısı. Barkodu
  * çizilemeyen ürünler nedeniyle, adı bu boya sığmayanlar sığdığı boyla yazar, barkodsuzlara buradan mağaza içi kod verilir (25'erli partilerle). Sayfa hesabı PDF'in
- * kullandığı saf kuralla (src/lib/perakende/etiket.ts). Seçimler saklanmaz. Metinler şubenin dilinde
+ * kullandığı saf kuralla (src/lib/perakende/etiket.ts). Seçimler saklanmaz. Metinler ekranın dilinde (kişinin seçimi, yoksa şubenin); basılan etiket şubenin dilinde
  */
 
 export interface EtiketDugmesiProps {
@@ -52,6 +52,7 @@ const tamSayi = (metin: string, enCok: number): number | null => {
 
 function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiProps & { onClose: () => void }) {
   const m = etiketMetinleri(dil);
+  const hataMetni = useHataMetni();
   const router = useRouter();
   const sayi = (n: number) => n.toLocaleString(yerel);
   const [ozet, setOzet] = useState<EtiketOzeti | null>(null);
@@ -81,7 +82,7 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
     return () => {
       birakildi = true;
     };
-  }, [subeId, hedef, dil, okuma]);
+  }, [subeId, hedef, dil, okuma, hataMetni]);
 
   const sayfada = sayfadaEtiket(boy);
   const kopyaSayisi = tamSayi(kopya, KOPYA_EN_COK);

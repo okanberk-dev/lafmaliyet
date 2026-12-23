@@ -15,6 +15,7 @@ import { posRequestCaller } from "@/server/asilpos/ingest";
 import { baglantiMenu } from "@/server/asilpos/menu";
 import { baglantiModpos } from "@/server/asilpos/modpos-isaret";
 import { noteKasaSurum } from "@/server/asilpos/kasa-surum";
+import { baglantiKisiDilleri } from "@/server/asilpos/kisi-dilleri";
 import { kasaKimligi } from "@/server/asilpos/kimlik";
 import { notePaketServisRaporu, paketServisDagitimi, paketServisRaporuVar } from "@/server/asilpos/paket-servis";
 import { getBranch } from "@/server/branches";
@@ -79,6 +80,11 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * sorgu). Kafe şubesinde (Tuzla, Marina) mağaza stok tablosu OKUNMAZ, yanıt bayt bayt aynı (tests/stok-kasa-sabit-db.test.ts);
  * okunamazsa alan gitmez. Sorgudaki `stok` (kasanın seviyesi; eski kasa göndermez) yanıttan sonra (`after`) yalnız o şubede
  * yazılır: panel "Kasanın sürümü stok belgesini desteklemiyor" der. Özete ve günlük satırına girmez
+ *
+ * Kişi dilleri (docs/ASILPOS.md › Personel bağlantısı › Kişi dilleri): `kisiDilleri: { "s:<staff.id>": "tr" | "en" }` yalnız
+ * imzadaki anahtarın şubesinde panel hesabında dil seçmiş personel varken ya da kasa sorguda `kdil` ile elinde dil tuttuğunu
+ * bildirirken (o zaman boş `{}` da olabilir) eklenir. Kimse dil seçmediyse alan yok: yanıt bayt bayt aynı. Ad gitmez; özete ve
+ * günlük satırına girmez, okunamazsa alan gitmez (kasa elindekini korur)
  */
 export async function GET(request: NextRequest) {
   await connection();
@@ -135,5 +141,7 @@ export async function GET(request: NextRequest) {
   // Mağaza stoğu (KP-46b): yalnız perakende ve stoğu açık şubede (şubenin satırından karar; kafe şubesinde sorgu yok), okunamazsa null
   const stok = await baglantiStok(db, branch);
   if (stokSubesi(branch)) after(() => noteKasaStok(db, branchId, stokSeviyesiCoz(url.searchParams.get("stok"))));
-  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}), ...(modpos ? { modpos } : {}), ...(ozellikler ? { ozellikler } : {}), ...(kimlik ? { kimlik } : {}), ...(profil ? { profil } : {}), ...(stok ? { stok } : {}) }, { headers: NO_STORE });
+  // Personelin panel hesabındaki dili: yalnız anahtarın şubesi; kimse seçmediyse null (alan gitmez)
+  const kisiler = branch === null ? null : await baglantiKisiDilleri(branchId, url.searchParams.get("kdil"), db);
+  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}), ...(modpos ? { modpos } : {}), ...(ozellikler ? { ozellikler } : {}), ...(kimlik ? { kimlik } : {}), ...(profil ? { profil } : {}), ...(stok ? { stok } : {}), ...(kisiler ? { kisiDilleri: kisiler } : {}) }, { headers: NO_STORE });
 }

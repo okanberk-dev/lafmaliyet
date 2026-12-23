@@ -6,7 +6,7 @@
 // Çalıştırma: npx tsx --test tests/kontrol-listeleri.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -78,8 +78,9 @@ import {
   type RunLite,
 } from "../src/lib/checklists";
 import { renderDigest } from "../src/server/notify/digest-template";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = turkceKaynak;
 
 /** Türkiye saatiyle an: "2026-10-22T14:00" */
 const tr = (local: string) => new Date(`${local}:00+03:00`);

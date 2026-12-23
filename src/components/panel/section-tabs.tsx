@@ -1,9 +1,11 @@
 import { Skeleton } from "@/components/ui/misc";
 import { SegmentedLinks } from "@/components/ui/segmented";
 import type { Role } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 import type { SubeTipi } from "@/lib/sube-tipi";
 
-import { sectionTabsFor, type SECTION_TABS } from "./nav";
+import { kabukMetin } from "./kabuk-metin";
+import { navAdi, sectionTabsFor, type SECTION_TABS } from "./nav";
 
 /**
  * Aynı menü öğesinin altındaki ekranlar arasında sekme (Giderler ↔ Personel, Sayım ↔ Zayi & ikram ↔ Tutarlılık).
@@ -13,10 +15,10 @@ import { sectionTabsFor, type SECTION_TABS } from "./nav";
  * seçili şubenin para birimi (P3; src/lib/ekran-para.ts): para biriminde kapalı ekranın sekmesi yok; şubenin para
  * biriminde açık sayfa (parasız ya da hazır) bunu verir. Tek sekme kalırsa hiçbir şey çizilmez.
  */
-export function SectionTabs({ section, current, role, tip, para }: { section: keyof typeof SECTION_TABS; current: string; role: Role; tip?: SubeTipi | null; para?: string | null }) {
+export function SectionTabs({ section, current, role, tip, para, dil = "tr" }: { section: keyof typeof SECTION_TABS; current: string; role: Role; tip?: SubeTipi | null; para?: string | null; dil?: Dil }) {
   const tabs = sectionTabsFor(section, role, tip, para);
   if (!tabs.length) return null;
-  return <SegmentedLinks label="Bölüm sekmeleri" value={current} options={tabs.map((t) => ({ value: t.href, label: t.label, href: t.href }))} />;
+  return <SegmentedLinks label={kabukMetin(dil).bolumSekmeleri} value={current} options={tabs.map((t) => ({ value: t.href, label: navAdi(t.label, dil), href: t.href }))} />;
 }
 
 /**

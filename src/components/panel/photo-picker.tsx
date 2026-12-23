@@ -3,6 +3,7 @@
 import { Camera, ImagePlus, LoaderCircle, RotateCw, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { Button } from "@/components/ui/button";
 import { formatBytes } from "@/lib/documents";
 import { compressImage, COMPRESS_ERROR_TEXT, PhotoCompressError } from "@/lib/photo-compress";
@@ -167,6 +168,7 @@ export function usePhotoUpload() {
  * fotoğraf yalnız kanıt olarak saklanır. Aynı dosya yeniden seçilebilsin diye alan boşaltılır.
  */
 export function PhotoPicker({ onPick, read, disabled, className }: { onPick: (file: File) => void; read: boolean; disabled?: boolean; className?: string }) {
+  const m = useKitMetni();
   const galleryRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const pick = (e: ChangeEvent<HTMLInputElement>) => {
@@ -184,10 +186,10 @@ export function PhotoPicker({ onPick, read, disabled, className }: { onPick: (fi
   return (
     <div className={cn("flex flex-wrap gap-2", className)}>
       <Button variant="secondary" disabled={disabled} onClick={() => void shoot()} className="flex-1 text-ink pointer-fine:hidden max-sm:min-h-12">
-        <Camera size={16} aria-hidden="true" /> {read ? "Fotoğraf çek" : "Fotoğraf ekle"}
+        <Camera size={16} aria-hidden="true" /> {read ? m.foto.cek : m.foto.ekle}
       </Button>
       <Button variant="secondary" disabled={disabled} onClick={() => galleryRef.current?.click()} className="flex-1 text-ink max-sm:min-h-12">
-        <ImagePlus size={16} aria-hidden="true" /> {read ? "Galeriden seç" : "Galeriden ekle"}
+        <ImagePlus size={16} aria-hidden="true" /> {read ? m.foto.galeridenSec : m.foto.galeridenEkle}
       </Button>
       <input ref={galleryRef} type="file" accept="image/*" hidden onChange={pick} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
@@ -197,6 +199,7 @@ export function PhotoPicker({ onPick, read, disabled, className }: { onPick: (fi
 
 /** Aşama satırı (ekran okuyucuya duyurulur) ve hata */
 export function PhotoStatus({ phase, className }: { phase: PhotoPhase; className?: string }) {
+  const m = useKitMetni();
   if (phase.kind === "error") {
     return (
       <p role="alert" className={cn("text-[13px] leading-5 text-bad", className)}>
@@ -204,7 +207,7 @@ export function PhotoStatus({ phase, className }: { phase: PhotoPhase; className
       </p>
     );
   }
-  const text = phase.kind === "scanning" ? "Belge taranıyor…" : phase.kind === "compressing" ? "Fotoğraf küçültülüyor…" : phase.kind === "uploading" ? `Yükleniyor… ${formatBytes(phase.size)}` : phase.kind === "reading" ? "Okunuyor… genelde 5–10 saniye" : null;
+  const text = phase.kind === "scanning" ? m.foto.taraniyor : phase.kind === "compressing" ? m.foto.kucultuluyor : phase.kind === "uploading" ? m.foto.yukleniyor(formatBytes(phase.size)) : phase.kind === "reading" ? m.foto.okunuyor : null;
   return (
     <p aria-live="polite" className={cn("flex items-center gap-2 text-[13px] text-ink-mute empty:hidden", className)}>
       {text ? (
@@ -218,12 +221,13 @@ export function PhotoStatus({ phase, className }: { phase: PhotoPhase; className
 
 /** Okuma hatası: fotoğraf saklandı; yeniden denenebilir */
 export function ReadError({ message, onRetry, busy }: { message: string; onRetry?: () => void; busy?: boolean }) {
+  const m = useKitMetni();
   return (
     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-bad">
       <span className="min-w-0 flex-1">{message}</span>
       {onRetry ? (
         <Button size="xs" variant="secondary" onClick={onRetry} disabled={busy}>
-          <RotateCw size={13} aria-hidden="true" /> Yeniden dene
+          <RotateCw size={13} aria-hidden="true" /> {m.foto.yenidenDene}
         </Button>
       ) : null}
     </div>
@@ -251,12 +255,13 @@ export function PhotoThumb({
   size?: "sm" | "md";
   className?: string;
 }) {
+  const m = useKitMetni();
   return (
     <div className={cn("flex min-w-0 items-center gap-3", className)}>
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`${caption}: fotoğrafı büyüt`}
+        aria-label={m.foto.buyut(caption)}
         className={cn("shrink-0 cursor-pointer overflow-hidden rounded-lg bg-panel ring-1 ring-line hover:ring-line-strong", size === "md" ? "size-14" : "size-10")}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- yetkili yol; görsel iyileştirici giriş çerezini taşımaz */}
@@ -268,7 +273,7 @@ export function PhotoThumb({
       </div>
       {onRemove ? (
         <Button size="xs" variant="ghost" onClick={onRemove} className="shrink-0">
-          <X size={13} aria-hidden="true" /> Kaldır
+          <X size={13} aria-hidden="true" /> {m.foto.kaldir}
         </Button>
       ) : null}
     </div>

@@ -3,6 +3,10 @@
  * ne kadar sallanacağı. React ve tarayıcı içermez; testler doğrudan bunu okur (tests/zil-bildirim-sifre.test.ts).
  */
 
+import type { Dil } from "@/lib/dil";
+
+import { kitMetin } from "./kit-metin";
+
 /** Rozette en çok bu kadar rakam; fazlası "9+" (alt menünün rozetiyle aynı, nav.ts › badgeText) */
 export const BADGE_MAX = 9;
 
@@ -18,9 +22,10 @@ export function badgeOf(count: number | null | undefined, max = BADGE_MAX): { va
 }
 
 /** Düğmenin ekran okuyucu etiketi */
-export function bellLabel(count: number | null | undefined): string {
+export function bellLabel(count: number | null | undefined, dil?: Dil): string {
   const n = unreadOf(count);
-  return n > 0 ? `Bildirimler, ${n} okunmamış` : "Bildirimler";
+  const m = kitMetin(dil);
+  return n > 0 ? m.okunmamis(n) : m.bildirimler;
 }
 
 // derece / saniye: sayı ne kadar çok artarsa o kadar güçlü, ama bir sınırı var

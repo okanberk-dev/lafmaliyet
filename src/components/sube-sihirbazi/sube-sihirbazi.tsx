@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { PersonelDili } from "@/components/dil/personel-dili";
 import { KurulumSonucDialog } from "@/components/sube-ekleme/sube-ekleme-client";
 import { OzellikAdi, OzellikGrubuBolumu } from "@/components/sube-sihirbazi/ozellik-gruplari";
 import { useActionTransition } from "@/components/ui/action-error";
@@ -17,6 +18,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { isNextSubmit, useWizard, WizardLayout, WizardPanel, WizardSummary, type WizardStep } from "@/components/ui/wizard";
 import { ILK_PERSONEL_ROLLERI, type IlkPersonelRolu } from "@/lib/asilpos/kasa-acilis";
+import type { Dil } from "@/lib/dil";
 import { featureListFor, type BranchFeatureInfo } from "@/lib/branch-features";
 import { BRANCH_ID_MAX, BRANCH_NAME_MAX, BRANCH_POS_SOURCE_LABEL, suggestBranchId, type BranchRow } from "@/lib/branches";
 import {
@@ -723,13 +725,13 @@ function PersonelSatiri({
 }: {
   rol: IlkPersonelRolu;
   etiket: string;
-  satir: { ad: string; pin: string };
+  satir: { ad: string; pin: string; dil?: Dil };
   ilkId?: string;
-  onChange: (patch: { ad?: string; pin?: string }) => void;
+  onChange: (patch: { ad?: string; pin?: string; dil?: Dil }) => void;
 }) {
   const adId = ilkId ?? `ss-${rol}-ad`;
   return (
-    <div className="grid gap-3 sm:grid-cols-[7rem_1fr_9rem] sm:items-end">
+    <div className="grid gap-3 sm:grid-cols-[6rem_1fr_9rem_9rem] sm:items-end">
       <p className="text-sm font-medium text-ink sm:pb-2">{etiket}</p>
       <Field label={`${etiket}: ad`} htmlFor={adId}>
         <Input id={adId} value={satir.ad} maxLength={40} autoComplete="off" onChange={(e) => onChange({ ad: e.target.value })} />
@@ -744,6 +746,7 @@ function PersonelSatiri({
           onChange={(e) => onChange({ pin: e.target.value.replace(/\D/g, "") })}
         />
       </Field>
+      <PersonelDili id={`ss-${rol}-dil`} kisi={etiket} deger={satir.dil} onDegis={(dil) => onChange({ dil })} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 
-import { monthLabel } from "@/lib/format";
+import { useKitBicimi, useKitMetni } from "@/components/ui/kit-dili";
 import { cn } from "@/lib/utils";
 
 const CHEVRON =
@@ -31,6 +31,8 @@ export function MonthPickerSkeleton() {
  * korunur; `omit` ay değişince düşecek olanlar (ör. Stok sayımı'nın yalnız açılan aya ait ?izinsiz= notu).
  */
 export function MonthPicker({ months, value, param = "ay", omit }: { months: string[]; value: string; param?: string; omit?: string[] }) {
+  const metin = useKitMetni();
+  const { monthLabel } = useKitBicimi();
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -48,7 +50,7 @@ export function MonthPicker({ months, value, param = "ay", omit }: { months: str
   return (
     <div
       role="group"
-      aria-label="Ay"
+      aria-label={metin.ay.ad}
       aria-busy={pending || undefined}
       className={cn(
         "inline-flex h-10 items-center rounded-full bg-surface p-1 ring-1 ring-inset ring-line-strong transition-opacity pointer-coarse:h-11 pointer-coarse:p-0",
@@ -60,8 +62,8 @@ export function MonthPicker({ months, value, param = "ay", omit }: { months: str
         className={arrow}
         disabled={idx <= 0}
         onClick={() => go(list[idx - 1])}
-        aria-label="Önceki ay"
-        title={idx > 0 ? `Önceki ay: ${monthLabel(list[idx - 1])}` : undefined}
+        aria-label={metin.ay.onceki}
+        title={idx > 0 ? metin.ay.oncekiAd(monthLabel(list[idx - 1])) : undefined}
       >
         <ChevronLeft size={18} />
       </button>
@@ -71,7 +73,7 @@ export function MonthPicker({ months, value, param = "ay", omit }: { months: str
         // Yerel ok yerine küçük bir ok: telefonda seçici + yanındaki düğme tek satıra sığsın. 16px yazı iOS'ta yakınlaştırmayı önler.
         className="h-full cursor-pointer appearance-none rounded-full bg-transparent bg-[length:14px] bg-[right_6px_center] bg-no-repeat pr-6 pl-2.5 text-base font-medium text-ink tabular hover:bg-sunken focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset sm:text-sm"
         style={{ backgroundImage: CHEVRON }}
-        aria-label="Ay seçin"
+        aria-label={metin.ay.secin}
       >
         {list.map((m) => (
           <option key={m} value={m}>
@@ -84,8 +86,8 @@ export function MonthPicker({ months, value, param = "ay", omit }: { months: str
         className={arrow}
         disabled={idx >= list.length - 1}
         onClick={() => go(list[idx + 1])}
-        aria-label="Sonraki ay"
-        title={idx < list.length - 1 ? `Sonraki ay: ${monthLabel(list[idx + 1])}` : undefined}
+        aria-label={metin.ay.sonraki}
+        title={idx < list.length - 1 ? metin.ay.sonrakiAd(monthLabel(list[idx + 1])) : undefined}
       >
         <ChevronRight size={18} />
       </button>

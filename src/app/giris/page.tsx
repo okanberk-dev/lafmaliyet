@@ -1,24 +1,28 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { girisMetin } from "@/app/giris/giris-metin";
+import { GirisKoku } from "@/components/dil/giris-koku";
 import { panelden, YONETIM_PAROLA } from "@/lib/yonetim-host";
+import { girisDili } from "@/server/dil";
 import { isEmailConfigured } from "@/server/notify/resend";
 
 import { AuthShell } from "./auth-shell";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = {
-  title: "Giriş",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: girisMetin(await girisDili()).baslik.giris, robots: { index: false, follow: false } };
+}
 
 export default function LoginPage() {
   return (
-    <AuthShell>
-      {/* Adres (?next, ?oturum) okunana kadar kartın yeri tutulur; sayfa boş görünmesin */}
+    <AuthShell dilDugmesi>
+      {/* Adres (?next, ?oturum) okunana kadar kartın yeri tutulur; sayfa boş görünmesin; dil-sabit: iskelet önceden çizilir */}
       <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[388px] w-full animate-pulse rounded-3xl bg-white/15" />}>
         {/* E-posta kapalıyken "Parolamı unuttum" asıl yöneticiyi konsolun parola kurtarma sayfasına yönlendirir */}
-        <LoginForm emailConfigured={isEmailConfigured()} asilKurtarma={panelden(YONETIM_PAROLA)} />
+        <GirisKoku>
+          <LoginForm emailConfigured={isEmailConfigured()} asilKurtarma={panelden(YONETIM_PAROLA)} />
+        </GirisKoku>
       </Suspense>
     </AuthShell>
   );

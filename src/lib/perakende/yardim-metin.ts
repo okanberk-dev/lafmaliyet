@@ -44,7 +44,7 @@ interface Kosul {
   ozellik?: "iade" | "mobilpara" | "etiket";
   /** Yalnız bu ülkenin mağazasında */
   ulke?: Ulke;
-  /** Yalnız menüsü ekranın dilinden başka dilde olan mağazada (bugün İngilizce mağaza: menü Türkçe) */
+  /** Yalnız menüsü ekranın dilinden başka dilde olan mağazada (dil seçmemiş kişi İngilizce mağazada: menü Türkçe) */
   dil?: SubeDili;
 }
 

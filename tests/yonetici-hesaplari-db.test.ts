@@ -374,6 +374,7 @@ describe("Yönetici hesapları: veritabanında", { skip: !SERVER_URL && "YONETIC
   test("Yöneticiler sayfasının verisi: yalnız yönetici satırları (asıl yönetici başta), adaylar, kalan kurtarma kodu; sır yok", async () => {
     await db.update(s.users).set({ totpEnabled: true, totpSecret: "gizli-anahtar", recoveryCodes: ["ozet-1", "ozet-2", "ozet-3"] }).where(eq(s.users.id, ids.ana));
     await veliHazir();
+    await db.update(s.users).set({ locale: "en" }).where(eq(s.users.email, "mehmet@ornek.com"));
     const v = await veri.yoneticiHesaplariVerisi(ids.ana);
     assert.deepEqual(
       v.yoneticiler.map((u) => [u.email, u.anaAdmin]),
@@ -391,6 +392,8 @@ describe("Yönetici hesapları: veritabanında", { skip: !SERVER_URL && "YONETIC
       ["mehmet@ornek.com", "manager"],
       ["zeynep@ornek.com", "accountant"],
     ]);
+    // Yönetici ekle sihirbazı dil alanını hesabın kendi diliyle başlatır
+    assert.deepEqual(v.adaylar.filter((a) => a.locale !== null).map((a) => [a.email, a.locale]), [["mehmet@ornek.com", "en"]]);
     assert.deepEqual(v.benim, { ikiAdim: true, kalanKod: 3, parolaKodu: 0 });
     assert.equal(typeof v.emailFromSet, "boolean", "EMAIL_FROM yalnız var / yok");
     assert.ok(v.subeler.some((b) => b.id === "marina"), "etkin fiziksel şubeler");

@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.140.0 (23 Aralık 2026)
+
+- Panelin dilini artık herkes kendisi seçiyor: Hesabım'daki "Dil" kartından Türkçe ya da English. Seçim yalnız sizin ekranınızı değiştirir; seçmeyen kimsede hiçbir şey değişmez.
+- İngilizce seçince menü, arama, giriş sayfaları, Hesabım, Hatırlatıcılarım ve hata iletileri İngilizce; mağaza ekranları da kişinin diline bakıyor. Öteki ekranlar sırayla çevriliyor, çevrilmeyen yer Türkçe görünür.
+- İngilizceye çevrilen ekranlarda sayılar İngilizce yazımıyla ("1,250.50") görünür. Sayı yazılan kutular şimdilik eskisi gibi; kendi ekranları çevrilince değişecek.
+- Giriş sayfasına TR | EN düğmesi geldi. Düğme yalnız o cihazın giriş sayfasını değiştirir, sonraki kişinin ekranına geçmez; hesabınızda da kullanılsın mı diye bir kez sorulur.
+- Yönetici başkasının dilini Kullanıcılar'dan, yeni yöneticininkini Yönetim konsolu'ndan seçebilir. Şube kurarken ilk personele de dil verilebilir.
+- Panel hesabı kasadaki kişiye bağlıysa dili kasaya da gider (AsilPOS 0.94.0 ve sonrası). Kasada kendisi seçtiyse o geçer. Fişler ve müşteri ekranı şubenin dilinde kalır.
+
 ## 0.139.0 (23 Aralık 2026)
 
 - Mağazada raf ve ürün etiketi basılıyor: Ürünler'de ürünleri seçip (seçmezseniz listedeki bütün ürünler) "Etiket bas"a dokunun, A4 etiket kâğıdına basılacak PDF iniyor. Etikette ürünün adı, rengi ve ebadı, satış fiyatı ve barkodu var; fiyat mağazanın para biriminde, metreyle ya da kiloyla satılanda birimi de yanında yazıyor.

@@ -5,6 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import { takeLoginEmail } from "@/app/davet/keys";
+import { girisMetin } from "@/app/giris/giris-metin";
+import { useMetin } from "@/components/dil/dil-saglayici";
+import { DilAlanlari } from "@/components/dil/dil-secimi";
 import { catchingFormAction } from "@/components/ui/action-error";
 import { YONETIM_PAROLA } from "@/lib/yonetim-host";
 import { cancelLoginCodeAction, loginAction, verifyLoginCodeAction, type LoginState, type TotpState } from "@/server/actions/auth";
@@ -50,12 +53,13 @@ export function CodeStep({
   onExpired: (message: string) => void;
   verifyAction?: (prev: TotpState, formData: FormData) => Promise<TotpState>;
 }) {
+  const metin = useMetin(girisMetin);
   const [state, action, pending] = useActionState<TotpState, FormData>(verifyAction, {});
   const [mode, setMode] = useState<"app" | "recovery">("app");
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (state.expired) onExpired(state.error ?? "Süre doldu, yeniden giriş yapın.");
-  }, [state, onExpired]);
+    if (state.expired) onExpired(state.error ?? metin.kod.sureDoldu);
+  }, [state, onExpired, metin.kod.sureDoldu]);
   useEffect(() => {
     inputRef.current?.focus();
   }, [mode]);
@@ -64,15 +68,16 @@ export function CodeStep({
     <form action={action} className="flex flex-col gap-5">
       {/* Kod tutmazsa sunucunun metni kipe göre: kurtarma kodunda "uygulamadaki kodu girin" denmez */}
       <input type="hidden" name="mode" value={mode} />
+      <DilAlanlari />
       <p className="flex items-start gap-2.5 text-[15px] leading-6 text-black/70">
         <ShieldCheck className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
         <span>
-          {mode === "app" ? "Doğrulama uygulamanızdaki 6 haneli kodu girin." : "Kaydettiğiniz kurtarma kodlarından birini girin (her kod bir kez çalışır)."}
+          {mode === "app" ? metin.kod.uygulamaIste : metin.kod.kurtarmaIste}
           {email ? <span className="block font-semibold text-black/90">{email}</span> : null}
         </span>
       </p>
       <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold text-black/70">{mode === "app" ? "Doğrulama kodu" : "Kurtarma kodu"}</span>
+        <span className="text-sm font-semibold text-black/70">{mode === "app" ? metin.kod.dogrulamaKodu : metin.kod.kurtarmaKodu}</span>
         {mode === "app" ? (
           <input
             ref={inputRef}
@@ -95,7 +100,7 @@ export function CodeStep({
             autoCapitalize="none"
             spellCheck={false}
             required
-            placeholder="abcde-fghjk"
+            placeholder="abcde-fghjk" // dil-sabit: kodun biçimi
             className={`${authInput} text-center font-mono tracking-wider placeholder:text-black/30`}
           />
         )}
@@ -103,13 +108,13 @@ export function CodeStep({
       {state.error && !state.expired ? <AuthError>{state.error}</AuthError> : null}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         <button type="button" onClick={onBack} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 self-start text-[15px] font-semibold text-black/70 hover:text-black">
-          <ArrowLeft className="size-4" aria-hidden /> Geri
+          <ArrowLeft className="size-4" aria-hidden /> {metin.geri}
         </button>
-        <SubmitButton pending={pending} idle="Doğrula ve gir" busy="Doğrulanıyor…" className="max-sm:w-full" />
+        <SubmitButton pending={pending} idle={metin.kod.dogrulaGir} busy={metin.kod.dogrulaniyor} className="max-sm:w-full" />
       </div>
       <button type="button" onClick={() => setMode((m) => (m === "app" ? "recovery" : "app"))} className={`inline-flex min-h-11 items-center gap-1.5 self-start text-[15px] ${authLink}`}>
         <KeyRound className="size-4" aria-hidden />
-        {mode === "app" ? "Telefonum yanımda değil" : "Uygulama kodunu kullan"}
+        {mode === "app" ? metin.kod.telefonYok : metin.kod.uygulamaKodu}
       </button>
     </form>
   );
@@ -132,32 +137,32 @@ function ForgotStep({
   emailConfigured: boolean;
   asilKurtarma: string;
 }) {
+  const m = useMetin(girisMetin);
   const [state, action, pending] = useActionState<ForgotState, FormData>(forgotPassword, {});
   const backButton = (
     <button type="button" onClick={onBack} className={`inline-flex min-h-11 items-center gap-1.5 self-start text-[15px] ${authLink}`}>
-      <ArrowLeft className="size-4" aria-hidden /> Girişe dön
+      <ArrowLeft className="size-4" aria-hidden /> {m.unuttum.giriseDon}
     </button>
   );
   if (!emailConfigured) {
     return (
       <div className="flex flex-col gap-4">
         <div role="status" className="flex flex-col gap-3 text-[15px] leading-6 text-black/70">
-          <p>Bu panelde e-posta gönderimi kapalı; sıfırlama bağlantısı e-postayla gönderilemiyor.</p>
+          <p>{m.unuttum.kapali}</p>
           <p className="flex items-start gap-2.5">
             <KeyRound className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
             <span>
-              <strong className="font-semibold text-black/85">Asıl yöneticiyseniz:</strong>{" "}
+              <strong className="font-semibold text-black/85">{m.unuttum.asilYonetici}</strong>{" "}
               <a href={asilKurtarma} className={authLink}>
-                parola kurtarma kodunuzla yenileyin
+                {m.unuttum.kodlaYenile}
               </a>{" "}
-              (Yönetim konsolu).
+              {m.unuttum.konsol}
             </span>
           </p>
           <p className="flex items-start gap-2.5">
             <Mail className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
             <span>
-              <strong className="font-semibold text-black/85">Öteki hesaplar:</strong> yöneticiniz Kullanıcılar › Giriş bağlantısı ile size WhatsApp ya da başka
-              bir yoldan tek kullanımlık bir sıfırlama bağlantısı iletir.
+              <strong className="font-semibold text-black/85">{m.unuttum.oteki}</strong> {m.unuttum.otekiYol}
             </span>
           </p>
         </div>
@@ -181,10 +186,11 @@ function ForgotStep({
   }
   return (
     <form action={action} className="flex flex-col gap-5">
-      <p className="text-[15px] leading-6 text-black/70">Giriş e-postanızı yazın. Kayıtlıysa parolanızı yenilemeniz için bir bağlantı gönderilir.</p>
+      <DilAlanlari />
+      <p className="text-[15px] leading-6 text-black/70">{m.unuttum.iste}</p>
       <FloatingField
         id="forgot-email"
-        label="* E-posta"
+        label={m.eposta}
         type="email"
         name="email"
         autoComplete="username"
@@ -198,7 +204,7 @@ function ForgotStep({
       {state.error ? <AuthError>{state.error}</AuthError> : null}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         {backButton}
-        <SubmitButton pending={pending} idle="Bağlantı gönder" busy="Gönderiliyor…" className="max-sm:w-full" />
+        <SubmitButton pending={pending} idle={m.unuttum.gonder} busy={m.unuttum.gonderiliyor} className="max-sm:w-full" />
       </div>
     </form>
   );
@@ -206,6 +212,7 @@ function ForgotStep({
 
 /** `asilKurtarma`: konsolun "Parolamı unuttum" sayfası (asıl yöneticinin parola kurtarma kodu; src/lib/yonetim-host.ts › panelden) */
 export function LoginForm({ emailConfigured = true, asilKurtarma = YONETIM_PAROLA }: { emailConfigured?: boolean; asilKurtarma?: string }) {
+  const m = useMetin(girisMetin);
   const params = useSearchParams();
   const next = params.get("next") ?? "";
   const expired = params.get("oturum") === "bitti";
@@ -231,7 +238,7 @@ export function LoginForm({ emailConfigured = true, asilKurtarma = YONETIM_PAROL
   const [left, setLeft] = useState<LoginState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const codeStep = state.step === "totp" && left !== state;
-  const error = codeStep ? null : left === state ? notice : (state.error ?? (expired && !state.email ? "Oturumunuz sona erdi, yeniden giriş yapın." : null));
+  const error = codeStep ? null : left === state ? notice : (state.error ?? (expired && !state.email ? m.oturumBitti : null));
 
   function back(message?: string) {
     setLeft(state);
@@ -244,30 +251,31 @@ export function LoginForm({ emailConfigured = true, asilKurtarma = YONETIM_PAROL
     <div data-component="login-card" className={authCard}>
       {codeStep ? (
         <>
-          <AuthHeading title="İki adımlı doğrulama" subtitle="Son bir adım kaldı." />
+          <AuthHeading title={m.kod.baslik} subtitle={m.kod.altBaslik} />
           <CodeStep email={state.email} onBack={() => back()} onExpired={back} />
         </>
       ) : view === "forgot" ? (
         <>
-          <AuthHeading title="Parolamı unuttum" subtitle="Parola sıfırlama bağlantısı" />
+          <AuthHeading title={m.unuttum.baslik} subtitle={m.unuttum.altBaslik} />
           <ForgotStep defaultEmail={forgotEmail} onBack={() => setView("login")} emailConfigured={emailConfigured} asilKurtarma={asilKurtarma} />
         </>
       ) : (
         <>
-          <AuthHeading title="Giriş yap" subtitle="L'Affogato yönetim paneli" />
+          <AuthHeading title={m.girisYap} subtitle={m.affogatoPaneli} />
           <form action={action} className="flex flex-col gap-5">
             <input type="hidden" name="next" value={next} />
+            <DilAlanlari />
             {passwordSet && !state.error ? (
               <p role="status" className="flex items-start gap-2.5 rounded-lg bg-good-soft px-4 py-3 text-[15px] leading-6 text-good-ink">
                 <CircleCheck className="mt-1 size-4 shrink-0" aria-hidden />
-                <span>Parolanız kaydedildi. E-postanız ve yeni parolanızla giriş yapın.</span>
+                <span>{m.parolaKaydedildi}</span>
               </p>
             ) : null}
-            <p className="-mt-2 text-sm text-black/60">* zorunlu alan</p>
+            <p className="-mt-2 text-sm text-black/60">{m.zorunlu}</p>
             <FloatingField
               ref={emailRef}
               id="login-email"
-              label="* E-posta"
+              label={m.eposta}
               type="email"
               name="email"
               autoComplete="username"
@@ -284,7 +292,7 @@ export function LoginForm({ emailConfigured = true, asilKurtarma = YONETIM_PAROL
               <FloatingPasswordField
                 ref={passwordRef}
                 id="login-password"
-                label="* Parola"
+                label={m.parola}
                 name="password"
                 autoComplete="current-password"
                 autoFocus={Boolean(state.email)}
@@ -295,7 +303,7 @@ export function LoginForm({ emailConfigured = true, asilKurtarma = YONETIM_PAROL
               />
               {caps ? (
                 <span id="caps-warning" role="status" className="text-sm font-semibold text-[#c82014] dark:text-bad">
-                  Caps Lock açık
+                  {m.capsLock}
                 </span>
               ) : null}
             </div>
@@ -311,9 +319,9 @@ export function LoginForm({ emailConfigured = true, asilKurtarma = YONETIM_PAROL
                 }}
                 className={`inline-flex min-h-11 items-center self-start text-[15px] ${authLink}`}
               >
-                Parolamı unuttum
+                {m.unuttum.baslik}
               </button>
-              <SubmitButton pending={pending} idle="Giriş yap" busy="Giriş yapılıyor…" className="max-sm:w-full" />
+              <SubmitButton pending={pending} idle={m.girisYap} busy={m.girisYapiliyor} className="max-sm:w-full" />
             </div>
           </form>
         </>

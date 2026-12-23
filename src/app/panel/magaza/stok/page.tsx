@@ -2,17 +2,19 @@ import { Boxes } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { StokOzetiEkrani } from "@/components/magaza/stok-ozeti-ekrani";
 import { StokOzetiIndir } from "@/components/magaza/stok-ozeti-indir";
 import { PageHeader } from "@/components/panel/page-header";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { yerSorgusu, yerSorgusuOku } from "@/lib/perakende/ic-depo";
 import { MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { stokOzetiMetinleri, stokOzetiSayfaBasligi } from "@/lib/perakende/stok-ozeti-metin";
+import { stokOzetiMetinleri } from "@/lib/perakende/stok-ozeti-metin";
 import { STOK_ARAMA_EN_COK, stokSuzgeciOf } from "@/lib/perakende/stok-ozeti";
 import { saatDilimiOf, sayfaOf } from "@/lib/perakende/urun-ekrani";
 import { ulkeOf } from "@/lib/sube-tipi";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { stokOzetiSayfaBasligi } from "@/server/magaza-basligi";
 import { stokOzetiEkrani } from "@/server/perakende/stok-ozeti";
 import { UserError } from "@/server/user-error";
 
@@ -20,7 +22,7 @@ import { magazaKapisi, stokKisisiOf } from "../sayim/kapi";
 
 /** Sekme başlığı şubenin dilinde ("Stock summary" / "Stok özeti") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: stokOzetiSayfaBasligi(await selectedBranchRow().catch(() => null)) };
+  return { title: await stokOzetiSayfaBasligi(await selectedBranchRow().catch(() => null)) };
 }
 
 /**
@@ -75,15 +77,17 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
     );
   const b = { dil: k.dil, yerel: k.yerel, currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, saatDilimi: saatDilimiOf(k.sube.country) };
   return (
-    <div lang={k.dil}>
-      <PageHeader
-        title={m.baslik}
-        path={MAGAZA_STOK_YOLU}
-        role={k.me.role}
-        description={m.aciklama(k.sube.name)}
-        actions={veri.ozet && veri.toplam > 0 ? <StokOzetiIndir key={`${suzgec}|${q}|${deneme}|${veri.yer}`} subeId={k.sube.id} dil={k.dil} suzgec={suzgec} q={q} deneme={deneme} yer={yerSorgusu(veri.yer)} /> : undefined}
-      />
-      <StokOzetiEkrani veri={veri} b={b} q={q} suzgec={suzgec} deneme={deneme} />
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil}>
+        <PageHeader
+          title={m.baslik}
+          path={MAGAZA_STOK_YOLU}
+          role={k.me.role}
+          description={m.aciklama(k.sube.name)}
+          actions={veri.ozet && veri.toplam > 0 ? <StokOzetiIndir key={`${suzgec}|${q}|${deneme}|${veri.yer}`} subeId={k.sube.id} dil={k.dil} suzgec={suzgec} q={q} deneme={deneme} yer={yerSorgusu(veri.yer)} /> : undefined}
+        />
+        <StokOzetiEkrani veri={veri} b={b} q={q} suzgec={suzgec} deneme={deneme} />
+      </div>
+    </DilKoku>
   );
 }

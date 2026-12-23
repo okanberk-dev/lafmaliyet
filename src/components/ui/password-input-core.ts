@@ -5,12 +5,16 @@
 
 import { passwordProblem } from "@/lib/password-rules";
 
+import { kitMetin } from "./kit-metin";
+
+const D = kitMetin.tr.parola.duzey;
+
 /** Parola gücünün dört basamağı: ad ve çubuğun rengi (panelin belirteçleri; koyu temada kendiliğinden döner) */
 export const STRENGTH_LEVELS = [
-  { label: "Zayıf", bar: "bg-bad" },
-  { label: "Orta", bar: "bg-warn" },
-  { label: "İyi", bar: "bg-brand-400" },
-  { label: "Güçlü", bar: "bg-brand-500" },
+  { label: D[0]!, bar: "bg-bad" },
+  { label: D[1]!, bar: "bg-warn" },
+  { label: D[2]!, bar: "bg-brand-400" },
+  { label: D[3]!, bar: "bg-brand-500" },
 ] as const;
 
 export type StrengthLevel = 0 | 1 | 2 | 3 | 4;
@@ -30,7 +34,7 @@ export function passwordLevel(value: string, email?: string | null): StrengthLev
 }
 
 /** Göz düğmesinin varsayılan etiketleri (panelin sözcüğü "parola") */
-export const TOGGLE_LABELS = { show: "Parolayı göster", hide: "Parolayı gizle" } as const;
+export const TOGGLE_LABELS = { show: kitMetin.tr.parola.goster, hide: kitMetin.tr.parola.gizle } as const;
 
 export const toggleLabel = (visible: boolean, labels: { show: string; hide: string } = TOGGLE_LABELS) => (visible ? labels.hide : labels.show);
 

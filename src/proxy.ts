@@ -1,8 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { OTURUM_DILI_CEREZI } from "@/lib/dil/cerez";
 import { canOpen, homeFor, REMOVED_PARAM, retiredRedirect } from "@/lib/roles";
 import { isYonetimHost, konsolOturumYolu, konsolYolu, YANLIS_ADRES, YONETIM_GIRIS, YONETIM_OTURUM_BITTI, YONETIM_YOLU } from "@/lib/yonetim-host";
 import { COOKIE_BASE, expiredLoginQuery, LEGACY_COOKIES, readCookie, SESSION_COOKIE, sessionMark, verifySession, verifyYonetim, YONETIM_COOKIE } from "@/server/auth/session";
+
+/** Biten oturumun dili sonraki kişiye kalmaz (docs/DIL.md › Ortak cihaz); çerezi olmayan istekte yanıt aynı */
+function dilAynasiniSil(request: NextRequest, res: NextResponse) {
+  if (request.cookies.has(OTURUM_DILI_CEREZI)) res.cookies.set(OTURUM_DILI_CEREZI, "", { path: "/", maxAge: 0 });
+}
 
 // İyimser kontrol: imzası geçerli oturum çerezi yoksa panel sayfalarına girilmez.
 // Asıl yetki kontrolü her sayfada ve her sunucu eyleminde ayrıca yapılır (src/server/auth/dal.ts).
@@ -31,6 +37,7 @@ export async function proxy(request: NextRequest) {
       // __Host- çerezi yalnız aynı özniteliklerle (Secure, Path=/) silinir
       res.cookies.set(SESSION_COOKIE, "", { ...COOKIE_BASE, maxAge: 0 });
       if (LEGACY_COOKIES.session.name !== SESSION_COOKIE) res.cookies.set(LEGACY_COOKIES.session.name, "", { path: "/", maxAge: 0 });
+      dilAynasiniSil(request, res);
       return res;
     }
     if (session) return NextResponse.redirect(new URL(homeFor(session.role), request.url));
@@ -43,7 +50,9 @@ export async function proxy(request: NextRequest) {
     }
     const url = new URL("/giris", request.url);
     url.searchParams.set("next", pathname + search);
-    return NextResponse.redirect(url);
+    const res = NextResponse.redirect(url);
+    dilAynasiniSil(request, res);
+    return res;
   }
 
   if (!canOpen(session.role, pathname)) {
