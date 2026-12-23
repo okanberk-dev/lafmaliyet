@@ -240,7 +240,7 @@ test("okuma hattı: yeni yapay zekâ yolu yok; yükleme /api/foto (tür fis, oku
   assert.match(sekme, /const onizleme = r\.readError && !on\.veri\.onizleme\.okundu \? \{ \.\.\.on\.veri\.onizleme, hata: r\.readError \} : on\.veri\.onizleme;/, "okuma hatası (sınır, servis) aynen");
   // /api/foto ve readPhotoFor aynı yol: tür ve boyut denetimi orada. Sesli sekme ekranın şubesini (`sube`) göndermez
   // (yukarıdaki yükleme satırı): okuması bugünkü gibi; alanı yalnız Panel asistanının sohbeti gönderir
-  assert.match(read("src/app/api/foto/route.ts"), /out = await readPhotoFor\(kind, \{ photoId: id, bytes, contentType: mime, day: day!, me, \.\.\.\(typeof sube === "string" && sube \? \{ ekranSubesi: sube \} : \{\}\) \}\);/);
+  assert.match(read("src/app/api/foto/route.ts"), /out = await readPhotoFor\(kind, \{ photoId: id, bytes, contentType: mime, day: day!, me, dil: await istekDili\(\), \.\.\.\(typeof sube === "string" && sube \? \{ ekranSubesi: sube \} : \{\}\) \}\);/);
 });
 
 test("okuma hattı hataları: fiş eklenemiyorsa 409 ve metni aynen; okunamadıysa önizleme nedenle, tutar yazılınca kart; ağ ve 404 metni", async () => {

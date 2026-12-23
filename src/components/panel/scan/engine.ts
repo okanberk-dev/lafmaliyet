@@ -4,6 +4,7 @@
  * asıl çözünürlükte. Köşeler her zaman yüklenen fotoğrafın pikselinde. Çekirdek: src/lib/scan.
  */
 
+import type { Dil } from "@/lib/dil";
 import { scanMaxEdge } from "@/lib/photo-scan";
 import { detectDocument, enhance, estimateSize, refineCorners, scanDocument, scaleQuad, thumbnail, unscaleQuad, type QuarterTurn, type Quad, type RgbaImage, type ScanMode } from "@/lib/scan";
 import { clampQuad, MAX_OUTSIDE } from "@/lib/scan/detect";
@@ -19,7 +20,7 @@ export type EngineRequest =
   | { type: "detect" }
   | { type: "refine"; corners: Quad }
   /** Kâğıdın içine bakarak sayfa yönü ve çekim kalitesi (src/lib/scan orientation.ts, quality.ts; docs/FOTOGRAF.md § 12) */
-  | { type: "analyze"; corners: Quad; noun: DocNoun }
+  | { type: "analyze"; corners: Quad; noun: DocNoun; dil?: Dil }
   | { type: "scan"; corners: Quad; mode: ScanMode; rotate: QuarterTurn; maxEdge: number; preview: boolean }
   /**
    * Uzun fiş: yüklü fotoğraf açılıp (görünümsüz, dik) parça olarak saklanır; sonraki parça yeni "load" ile gelir.
@@ -119,7 +120,7 @@ export function createEngine(): (req: EngineRequest) => EngineResponse {
       const t0 = now();
       const o = detectOrientation(s, { corners: req.corners });
       const rotate = o.rotation === "bilinmiyor" ? null : o.rotation;
-      const q = assessQuality(s, { corners: req.corners, noun: req.noun, rotation: rotate ?? 0 });
+      const q = assessQuality(s, { corners: req.corners, noun: req.noun, rotation: rotate ?? 0 }, req.dil);
       return { type: "analyzed", rotate, issues: q.issues, ms: now() - t0 };
     }
     // Önizleme çalışma kopyasında (hızlı), son tarama asıl çözünürlükte

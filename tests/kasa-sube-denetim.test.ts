@@ -7,7 +7,6 @@
 //     kapsamında çalıştırır. Gönderim anındaki çerez (başka sekmede değişmiş olabilir) yazımın şubesini seçmez.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -16,9 +15,10 @@ import { branchPart, cashLogKey, reportSubject, whatsappText, type CashReportFie
 import { longDateTR } from "../src/lib/reminders";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 const plain = (s: string) => s.replace(/ /g, " ");
 
 const BRANCHES: BranchRow[] = DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }));

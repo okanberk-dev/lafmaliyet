@@ -4,6 +4,8 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { staffCountIssue, todayTR } from "@/app/panel/sayim/logic";
+import { dilli, hataKaydet, ikiDilde, zMetin, type DilliMetin } from "@/lib/dil/hata";
+import { stokHata } from "@/lib/stok-hata-metin";
 import { countUnitsFor, currentMonthTR } from "@/lib/calc/engine";
 import {
   BASE_UNIT,
@@ -31,6 +33,7 @@ import { UserError, zMonth, zOptText, zText } from "@/server/actions/util";
 import { adminLevel } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentPhysicalBranch } from "@/server/branch-scope";
+import { istekDili } from "@/server/dil";
 import { getDb, schema as s } from "@/server/db";
 import { lockedIngredientLists } from "@/server/ingredient-lists";
 import { ledgerBranchIds, lockLedgerForCount, sealedListCheck } from "@/server/stok-defteri-muhurlu";
@@ -44,29 +47,29 @@ import { ledgerBranchIds, lockLedgerForCount, sealedListCheck } from "@/server/s
 
 /** "Paket fiyatı (₺, biliyorsanız)": kuruşa yuvarlanır, sonra 0'dan büyük ve sınırın altında olmalı */
 const zPackagePrice = z
-  .number({ message: "Paket fiyatını sayıyla yazın" })
+  .number({ message: zMetin(stokHata, (m) => m.paketFiyatiniSayiylaYazin) })
   .finite("Paket fiyatını sayıyla yazın")
   .transform((v) => Math.round(v * 100) / 100)
-  .pipe(z.number().positive("Paket fiyatı 0'dan büyük olmalı").max(COUNT_ITEM_PRICE_MAX, "Paket fiyatı çok büyük"));
+  .pipe(z.number().positive(zMetin(stokHata, (m) => m.paketFiyati0danBuyukOlmali)).max(COUNT_ITEM_PRICE_MAX, zMetin(stokHata, (m) => m.paketFiyatiCokBuyuk)));
 
 /** İki eylemin ortak girdisi */
 export const countItemSchema = z.object({
   month: zMonth,
   name: z
-    .string({ message: "Kalemin adını yazın" })
+    .string({ message: zMetin(stokHata, (m) => m.kaleminAdiniYazin) })
     .transform(cleanName)
     .pipe(
       z
         .string()
-        .min(COUNT_ITEM_NAME_MIN, `Ad en az ${COUNT_ITEM_NAME_MIN} harf olmalı`)
-        .max(COUNT_ITEM_NAME_MAX, "Ad çok uzun")
+        .min(COUNT_ITEM_NAME_MIN, zMetin(stokHata, (m) => m.adEnAzHarfOlmali(COUNT_ITEM_NAME_MIN)))
+        .max(COUNT_ITEM_NAME_MAX, zMetin(stokHata, (m) => m.adCokUzun))
         // Ad ve paket Hammaddeler'in CSV'sine olduğu gibi gider: tablo programında formül diye çalışmasın
-        .refine((v) => !startsLikeFormula(v), formulaStartMessage("Ad")),
+        .refine((v) => !startsLikeFormula(v), hataKaydet(ikiDilde((dil) => formulaStartMessage(stokHata(dil).ad, dil)))),
     ),
   group: zText("Grup", 80),
-  countUnit: z.enum(["KG", "LT", "ADET", "DİLİM"], { message: "Sayım birimini seçin" }),
-  packageDesc: zOptText(160).refine((v) => !v || !startsLikeFormula(v), formulaStartMessage("Paket")),
-  packageSize: z.number({ message: "Paket içeriğini yazın" }).finite("Paket içeriğini yazın").positive("Paket içeriği 0'dan büyük olmalı").max(1_000_000, "Paket içeriği çok büyük"),
+  countUnit: z.enum(["KG", "LT", "ADET", "DİLİM"], { message: zMetin(stokHata, (m) => m.sayimBiriminiSecin) }),
+  packageDesc: zOptText(160).refine((v) => !v || !startsLikeFormula(v), hataKaydet(ikiDilde((dil) => formulaStartMessage(stokHata(dil).paket, dil)))),
+  packageSize: z.number({ message: zMetin(stokHata, (m) => m.paketIceriginiYazin) }).finite(zMetin(stokHata, (m) => m.paketIceriginiYazin)).positive(zMetin(stokHata, (m) => m.paketIcerigi0danBuyukOlmali)).max(1_000_000, zMetin(stokHata, (m) => m.paketIcerigiCokBuyuk)),
   // Eski istemci alanı göndermez: yazılmamış sayılır
   packagePrice: zPackagePrice.nullish().transform((v) => v ?? null),
 });
@@ -88,7 +91,7 @@ export interface CountItemRef {
  */
 export class CountItemExists extends UserError {
   constructor(
-    message: string,
+    message: string | DilliMetin,
     readonly existing: CountItemRef & { active: boolean; kind: CountItemDuplicate["kind"] },
   ) {
     super(message);
@@ -132,13 +135,13 @@ export interface CreatedCountItem extends CountItemRef {
  */
 export async function createCountItem(me: CurrentUser, data: CountItemInput, source: CountItemSource = "sayim"): Promise<CreatedCountItem> {
   const m = data.month;
+  const dil = await istekDili();
   // yönetici-kapsamı: sube yalnız metin ve ay kuralının düzeyi; şube formCountBranch'ten
-  const monthIssue = staffCountIssue(adminLevel(me.role), m);
-  if (monthIssue) throw new UserError(monthIssue);
+  if (staffCountIssue(adminLevel(me.role), m, undefined, "tr")) throw new UserError(ikiDilde((dil) => staffCountIssue(adminLevel(me.role), m, undefined, dil)!));
   // Sayım sayfasının şubesi (mühür denetimi ve aynı adlı ek kalem uyarısı)
   const sube = (await currentPhysicalBranch()).id;
   const unit = BASE_UNIT[data.countUnit];
-  if (!countUnitsFor(unit).includes(data.countUnit)) throw new UserError("Sayım birimini seçin");
+  if (!countUnitsFor(unit).includes(data.countUnit)) throw new UserError(dilli(stokHata, (m) => m.sayimBiriminiSecin));
   const from = countFromMonth(m, currentMonthTR());
   const created = await getDb().transaction(async (tx): Promise<CreatedCountItem> => {
     // Kategori ve grup listesinin kilidi işlemin ilk işi (src/server/ingredient-lists.ts): seçilen grup yazılana dek silinemez
@@ -154,7 +157,7 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     // Denetim kilidin içinde: arada yazılan mühür burada görülür. Çekirdekte: Listeye ekle (şube kapsamıyla) ve reçete
     // önerisinin Yeni malzemesi aynı denetimden geçer
     const checkSealed = async () => {
-      const sealed = await sealedListCheck(tx, me.role, m, sube);
+      const sealed = await sealedListCheck(tx, me.role, m, sube, dil);
       if (sealed.issue) throw new UserError(sealed.issue);
       return sealed.note;
     };
@@ -178,14 +181,14 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     if (later) {
       const sealed = await checkSealed();
       await tx.update(s.ingredients).set({ countFrom: from }).where(eq(s.ingredients.id, later.id));
-      return { id: later.id, name: later.name, unit: later.unit, category: later.category, group: countGroupName(lists.groups, later.countGroup), groupKey: later.countGroup ?? NO_COUNT_GROUP, existed: true, from, packagePrice: null, sealedNote: sealed };
+      return { id: later.id, name: later.name, unit: later.unit, category: later.category, group: countGroupName(lists.groups, later.countGroup, dil), groupKey: later.countGroup ?? NO_COUNT_GROUP, existed: true, from, packagePrice: null, sealedNote: sealed };
     }
     const dup = findDuplicate(data.name, rows);
     if (dup) {
       // Adlar benzersiz (ad sütununun dizini): eşleşen kayıt tektir
       const row = rows.find((r) => r.name === dup.name);
       // yönetici-kapsamı: sube yalnız metin ve ay kuralının düzeyi; şube formCountBranch'ten
-      throw new CountItemExists(duplicateMessage(dup, adminLevel(me.role)), {
+      throw new CountItemExists(ikiDilde((dil) => duplicateMessage(dup, adminLevel(me.role), dil)), {
         id: row?.id ?? 0,
         name: dup.name,
         unit: row?.unit ?? "",
@@ -197,7 +200,7 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     // Yeni kalem yazımdır: mühür denetimi grup denetiminden önce (mühürlü ay bayat sayfadan önce söylenir)
     const sealed = await checkSealed();
     // Grup Ayarlar'daki listede ve aktif olmalı; listede olmayan eski değer, hammaddesi varken bugünkü gibi geçer
-    if (!(listIndex(lists.groups).get(data.group)?.active ?? rows.some((r) => r.countGroup === data.group))) throw new UserError("Bu sayım grubu bulunamadı; sayfayı yenileyin");
+    if (!(listIndex(lists.groups).get(data.group)?.active ?? rows.some((r) => r.countGroup === data.group))) throw new UserError(dilli(stokHata, (m) => m.buSayimGrubuBulunamadiSayfayi));
     // yönetici-kapsamı: sube yalnız metin ve ay kuralının düzeyi; şube formCountBranch'ten
     const note = countItemNote(me.name, dateTR(todayTR()), { pricedBy: data.packagePrice !== null ? adminLevel(me.role) : null, source });
     // Personelin yazdığı fiş fiyatı KDV dahil: hammaddeye KDV hariç yazılır (netPackagePrice)
@@ -210,7 +213,7 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     // Başlangıç satırı hammaddeye yazılan (KDV hariç) fiyatla
     const start = countItemPriceRow(row.id, values, me.name);
     if (start) await tx.insert(s.ingredientPrices).values(start);
-    return { ...row, group: countGroupName(lists.groups, data.group), groupKey: data.group, existed: false, from, packagePrice: data.packagePrice !== null ? values.packagePrice : null, sealedNote: sealed };
+    return { ...row, group: countGroupName(lists.groups, data.group, dil), groupKey: data.group, existed: false, from, packagePrice: data.packagePrice !== null ? values.packagePrice : null, sealedNote: sealed };
   });
   // Aynı ayda aynı adlı ek kalem var mı (yalnız ad: birim farklı yazılmış olabilir). Ek kalemler şube başına: sayım
   // sayfasının şubesinin listesine bakılır, öbür şubenin kalemi bu sayımda iki kez sayılmaz (21 Kasım denetimi #19/#24)

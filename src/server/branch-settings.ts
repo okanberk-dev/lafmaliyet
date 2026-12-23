@@ -2,8 +2,12 @@ import "server-only";
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
+import type { Dil } from "@/lib/dil";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { sortBranches, type BranchRow } from "@/lib/branches";
 import { branchSettingGroup, groupReadIds, legacyOwnerId, plainFields, type BranchSettingGroup } from "@/lib/branch-settings/groups";
+import { ayarGrubuCumlede } from "@/lib/branch-settings/metin";
 import { settingCloseError, settingLinkError, settingMode, settingSource, type SettingLink, type SettingMode } from "@/lib/branch-settings/rules";
 import { OBUR_SUBE, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { UserError } from "@/server/actions/util";
@@ -191,8 +195,8 @@ async function settingBranch(tx: Tx, branchId: string): Promise<{ branch: Branch
   const branches = await branchesOf(tx);
   const branch = branches.find((b) => b.id === branchId);
   // Silinenler'deki şubenin ayarı yazılmaz (sayfası yalnız Silinenler durumunu gösterir)
-  if (!branch || branch.deletedAt) throw new UserError("Şube bulunamadı");
-  if (branch.kind !== "fiziksel") throw new UserError("Şube ayarları yalnız fiziksel şubede tutulur");
+  if (!branch || branch.deletedAt) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
+  if (branch.kind !== "fiziksel") throw new UserError(dilli(kasaHata, (m) => m.subeAyarlariYalnizFizikselSubede));
   return { branch, branches };
 }
 
@@ -243,8 +247,8 @@ export async function putBranchSetting<T extends Record<string, unknown>>(
   const mode = settingMode(group, branch, rows);
   if (mode.kind === "linked") {
     const to = gorunenSubeAdi(mode.to, branches);
-    if (to === OBUR_SUBE) throw new UserError(`Bu şube ${group.label.toLocaleLowerCase("tr-TR")} için başka bir şubenin ayarını kullanıyor; ayrı ayar için önce “Diğer şubeyle aynı”yı kapatın`);
-    throw new UserError(`Bu şube ${group.label.toLocaleLowerCase("tr-TR")} için ${to} şubesinin ayarını kullanıyor; ayrı ayar için önce “${to} ile aynı”yı kapatın`);
+    if (to === OBUR_SUBE) throw new UserError(ikiDilde((dil) => kasaHata(dil).buSubeIcinBaskaBir(ayarGrubuCumlede(group, dil))));
+    throw new UserError(ikiDilde((dil) => kasaHata(dil).buSubeIcinSubesininAyarini(ayarGrubuCumlede(group, dil), to, to)));
   }
   const kisi = kapsamliKisiOf();
   if (kisi && ayariOkuyanlar(group, branchId, rows, branches).some((b) => !yoneticiSubeyiGorur(kisi, b.id))) genelYazimKapisi();
@@ -283,8 +287,8 @@ export async function linkBranchSetting(tx: Tx, group: BranchSettingGroup, branc
   // Ret metninde adı geçen şube şubelerle sınırlı yöneticinin değilse "başka bir şube"
   const branches = kutuk.map((b) => ({ ...b, name: gorunenSubeAdi(b.id, kutuk) }));
   const rows = await rowsOf(tx, group.id);
-  const err = settingLinkError(group, branchId, target, rows, branches);
-  if (err) throw new UserError(err);
+  const err = (dil: Dil) => settingLinkError(group, branchId, target, rows, branches, undefined, dil);
+  if (err("tr")) throw new UserError(ikiDilde((dil) => err(dil)!));
   await writeRow(tx, group, branchId, { value: {}, secrets: null, sameAs: target }, by);
 }
 
@@ -296,7 +300,7 @@ export async function unlinkBranchSetting(tx: Tx, group: BranchSettingGroup, bra
   await lockGroup(tx, group.id);
   const { branch, branches } = await settingBranch(tx, branchId);
   const rows = await rowsOf(tx, group.id);
-  if (settingMode(group, branch, rows).kind === "own") throw new UserError("Bu şubenin zaten kendi ayarı var");
+  if (settingMode(group, branch, rows).kind === "own") throw new UserError(dilli(kasaHata, (m) => m.buSubeninZatenKendiAyari));
   const current = await resolveWith(tx, group, branchId, rows, branches);
   await writeRow(tx, group, branchId, { value: plainFields(group, current.value), secrets: null, sameAs: null }, by);
   return { secretsLeft: group.secretFields.filter((f) => current.secrets[f] === "saved") };

@@ -52,6 +52,7 @@ export const okcPhotosText = (dil: Dil = "tr") => {
   const m = kasaRaporuMetin(dil);
   return m.photoRules.yazarkasaZBolumuneEn(MAX_OKC_PHOTOS);
 };
+/** Sunucunun attığı metin: Türkçesi kayıtta anahtardır, ekranda okuyanın diline çevrilir (cozHata) */
 export const OKC_PHOTOS_TEXT = hataKaydet(ikiDilde(okcPhotosText));
 
 /** Fotoğraftan okumanın durumu (src/server/ai/claude.ts aiStatus): açık, kapalı, anahtar yok, bugünkü sınır doldu */

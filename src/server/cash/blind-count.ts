@@ -5,6 +5,9 @@ import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { BLIND_COUNT_GROUP } from "@/lib/branch-settings/groups";
 import { staffCanReport } from "@/lib/cash-report";
 import { blindCountOn, BLIND_COUNT_TEXT, blindCountRefusal, countNeedsReason, countReasonError, lockOf, type BlindCountLock, type CashCountRow } from "@/lib/kor-sayim";
+import type { Dil } from "@/lib/dil";
+import { ikiDilde } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { longDateTR } from "@/lib/reminders";
 import { currentVia } from "@/server/activity-via";
@@ -72,8 +75,9 @@ export async function blindCountState(date: string, branchId: string, db: Reader
 export async function assertBlindCount(tx: Tx, date: string, branchId: string, counted: number, prevCounted: number | null): Promise<void> {
   if (!(await blindCountApplies(tx, date, branchId))) return;
   const lock = lockOf(await cashCountsOn(tx, date, branchId));
-  const refusal = blindCountRefusal({ lock: lock?.amount ?? null, counted, prevCounted }, await kayitParasi(branchId));
-  if (refusal) throw new UserError(refusal);
+  const { birim } = await kayitParasi(branchId);
+  const refusal = (dil: Dil) => blindCountRefusal({ lock: lock?.amount ?? null, counted, prevCounted }, ortakBicim(dil).paraBicimi(birim), dil);
+  if (refusal("tr")) throw new UserError(ikiDilde((dil) => refusal(dil) ?? ""));
 }
 
 export interface LockInput {
@@ -126,8 +130,7 @@ export async function lockCashCountCore(db: DB, me: CountActor, input: LockInput
     const needsReason = countNeedsReason({ counts: rows.length, hasReport: Boolean(report) });
     const reason = needsReason ? (input.reason ?? "").trim().slice(0, 300) : null;
     if (needsReason) {
-      const err = countReasonError(reason);
-      if (err) throw new UserError(err);
+      if (countReasonError(reason)) throw new UserError(ikiDilde((dil) => countReasonError(reason, dil) ?? ""));
     }
     await tx.insert(s.cashCounts).values({ branchId, date, amount, reason, userId: me.id, userName: me.name, createdAt: now });
     const detail = [longDateTR(date), money(amount), last ? `önceki ${money(last.amount)}` : null, reason ? `neden: ${reason}` : null].filter(Boolean).join(" · ");

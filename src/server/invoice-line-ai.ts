@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 
+import { dilli } from "@/lib/dil/hata";
+import { kalemOneriHata } from "@/lib/kalem-oneri-hata-metin";
 import { cheapFirst, type CheapStep } from "@/lib/photo-read/cheap-first";
 import {
   LINE_AI_CHEAP_MODEL,
@@ -184,7 +186,7 @@ export async function suggestInvoiceLine(a: { productKey: string; userId: number
     const [item, all] = await Promise.all([lineItemOf(a.productKey, db), lineAiIngredients(db)]);
     if (!item) {
       await release();
-      throw new UserError("Bu kalem faturalarda bulunamadı; sayfayı yenileyin.");
+      throw new UserError(dilli(kalemOneriHata, (m) => m.bulunamadi));
     }
     const ingredients = all.filter((i) => i.active);
     const system = lineSystemPrompt(ingredients);
@@ -261,10 +263,10 @@ export async function applicableLink(productKey: string, db: DB = getDb()): Prom
   const t = s.invoiceLineSuggestions;
   const [row] = await db.select().from(t).where(and(eq(t.productKey, productKey), eq(t.status, "ok"))).limit(1);
   const sug = row ? parseLineSuggestion(row.result) : null;
-  if (!sug) throw new UserError("Bu kalem için uygulanacak öneri yok.");
+  if (!sug) throw new UserError(dilli(kalemOneriHata, (m) => m.oneriYok));
   const ingredients = await lineAiIngredients(db);
   const view = lineSuggestionView(storedOf(row!), ingredients);
-  if (!view.applicable || view.ingredientId === null || view.factor === null) throw new UserError("Öneri uygulanamıyor (hammadde ya da çarpan eksik); elle bağlayın.");
+  if (!view.applicable || view.ingredientId === null || view.factor === null) throw new UserError(dilli(kalemOneriHata, (m) => m.uygulanamiyor));
   const [link] = await db.select({ updatePrice: s.parasutProductLinks.updatePrice }).from(s.parasutProductLinks).where(eq(s.parasutProductLinks.productKey, productKey)).limit(1);
   const item = await lineItemOf(productKey, db);
   return { productKey, productName: (item?.name ?? sug.productName).slice(0, 300) || productKey, ingredientId: view.ingredientId, factor: view.factor, updatePrice: link?.updatePrice ?? true };

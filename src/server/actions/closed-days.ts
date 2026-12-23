@@ -47,7 +47,7 @@ export async function requestClosedDay(input: z.input<typeof requestInput>) {
     // Kapalı aya kapalı gün bildirilmez ve işaretlenmez (L7); kilit yazımla aynı işlemde
     const out = await withBranchScope(till, () => proposeClosedDay(getDb(), asActor(me, "staff"), d, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, d.date) }));
     pushNewRequest(out);
-    if (out.created) await logActivity(me, "Kapalı gün bildirildi", [longDateTR(d.date), d.reason].filter(Boolean).join(" · "));
+    if (out.created) await logActivity(me, "Kapalı gün bildirildi", [longDateTR(d.date, "tr"), d.reason].filter(Boolean).join(" · "));
     refresh();
     return { id: out.row.id };
   });
@@ -85,7 +85,7 @@ export async function reviewClosedDay(input: z.input<typeof reviewInput>) {
     await logActivity(
       me,
       out.status === "approved" ? "Kapalı gün onaylandı" : "Kapalı gün reddedildi",
-      `${longDateTR(out.payload.date)} · ${out.request.requestedByName} bildirdi${out.payload.reason ? ` · ${out.payload.reason}` : ""}${note}`,
+      `${longDateTR(out.payload.date, "tr")} · ${out.request.requestedByName} bildirdi${out.payload.reason ? ` · ${out.payload.reason}` : ""}${note}`,
     );
     refresh();
     return { status: out.status };
@@ -116,7 +116,7 @@ export async function markClosedDay(input: z.input<typeof markInput>) {
     const out = await withBranchScope(till, () => markClosedDayCore(getDb(), asActor(me, opsLevel(me.role)), d, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, d.date) }));
     // Günün bekleyen bildirimleri onaylandı: bildirenlere sonucu
     for (const id of out.approved) pushDecision({ id, status: "approved" });
-    if (out.created) await logActivity(me, "Kapalı gün işaretlendi", [longDateTR(d.date), d.note].filter(Boolean).join(" · "));
+    if (out.created) await logActivity(me, "Kapalı gün işaretlendi", [longDateTR(d.date, "tr"), d.note].filter(Boolean).join(" · "));
     refresh();
     return { created: out.created };
   });

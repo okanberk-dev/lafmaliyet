@@ -4,8 +4,12 @@ import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { cozHata, dilli, ikiDilde } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { istekDili } from "@/server/dil";
+import { stokHata } from "@/lib/stok-hata-metin";
 import { currentMonthTR } from "@/lib/calc/engine";
-import { monthLabel } from "@/lib/format";
+import { monthLabel } from "@/lib/format"; // dil-sabit: işlem geçmişinin ay adı
 import { siteBranchOf } from "@/lib/site-sales/calc";
 import { displayUnit, parseThresholdInput, stockQty } from "@/lib/stock-estimate";
 import { logActivity } from "@/server/actions/log";
@@ -30,6 +34,8 @@ const thresholdSchema = z.object({
   ingredientId: z.number().int().positive(),
   /** Sayım biriminde yazılan eşik ("2,5"); boş: eşik silinir */
   value: z.string().max(40),
+  /** Kutunun yazıldığı dil; göndermeyen eski sayfanın kutusu hep Türkçe yazımdaydı (kişinin dili ne olursa olsun) */
+  yazim: z.enum(["tr", "en"]).default("tr"),
   /** Formun gösterdiği şube */
   branchId: z.string().max(40).nullish(),
 });
@@ -46,7 +52,7 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
   return attempt(async () => {
     const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/sayim/tahmini");
-    const { ingredientId, value, branchId } = thresholdSchema.parse(input);
+    const { ingredientId, value, yazim, branchId } = thresholdSchema.parse(input);
     const branch = await stockBranch(branchId);
     const db = getDb();
     const [ing] = await db
@@ -54,10 +60,16 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
       .from(s.ingredients)
       .where(eq(s.ingredients.id, ingredientId))
       .limit(1);
-    if (!ing) throw new UserError("Malzeme bulunamadı; sayfayı yenileyin");
+    if (!ing) throw new UserError(dilli(stokHata, (m) => m.malzemeBulunamadiSayfayiYenileyin2));
     const unit = displayUnit(ing);
-    const parsed = parseThresholdInput(value, unit.factor);
-    if ("error" in parsed) throw new UserError(parsed.error);
+    const parsed = parseThresholdInput(value, unit.factor, yazim);
+    if ("error" in parsed)
+      throw new UserError(
+        ikiDilde((dil) => {
+          const p = parseThresholdInput(value, unit.factor, yazim, dil);
+          return "error" in p ? p.error : "";
+        }),
+      );
     const where = and(eq(s.stockThresholds.branchId, branch.id), eq(s.stockThresholds.ingredientId, ingredientId));
     const [prev] = await db.select({ qty: s.stockThresholds.qty }).from(s.stockThresholds).where(where).limit(1);
     const before = prev?.qty ?? null;
@@ -73,7 +85,7 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
         });
     }
     if (before !== parsed.value) {
-      const text = (v: number | null) => (v === null ? "yok" : stockQty(v, unit));
+      const text = (v: number | null) => (v === null ? "yok" : stockQty(v, unit, "tr"));
       await logActivity(me, "Kritik stok eşiği", `${branch.name} · ${ing.name}: ${text(before)} → ${text(parsed.value)}`);
     }
     refresh();
@@ -95,18 +107,19 @@ export async function refreshStockOnline(input: z.input<typeof onlineSchema>) {
     const parsed = onlineSchema.parse(input);
     const months = [...new Set(parsed.months)].sort();
     const target = await stockBranch(parsed.branchId);
-    if (months.some((m) => m > currentMonthTR())) throw new UserError("İleri bir ayın siparişi çekilemez");
-    if (months.some((m) => m < SITE_SALES_FIRST_MONTH)) throw new UserError(`${monthLabel(SITE_SALES_FIRST_MONTH)} öncesinde sitede online sipariş yok`);
+    if (months.some((m) => m > currentMonthTR())) throw new UserError(dilli(stokHata, (m) => m.ileriBirAyinSiparisiCekilemez));
+    if (months.some((m) => m < SITE_SALES_FIRST_MONTH)) throw new UserError(ikiDilde((dil) => stokHata(dil).oncesindeSitedeOnlineSiparisYok(ortakBicim(dil).monthLabel(SITE_SALES_FIRST_MONTH))));
     const branch = siteBranchOf(target.id);
-    if (!branch) throw new UserError("Tahminin şubesinin sitede karşılığı yok");
+    if (!branch) throw new UserError(dilli(stokHata, (m) => m.tahmininSubesininSitedeKarsiligiYok));
     const r = await syncBranchSiteSales(branch, months);
-    if (r.status === "off") throw new UserError("laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)");
-    const ok = r.results.filter((x) => x.status === "ok").map((x) => monthLabel(x.month));
-    if (ok.length) await logActivity(me, `${target.name} şubesinin online siparişleri çekildi (tahmini stok)`, ok.join(", "));
+    if (r.status === "off") throw new UserError(dilli(stokHata, (m) => m.laffogatoNetBaglantisiKurulmamisKaraoke));
+    const ok = r.results.filter((x) => x.status === "ok").map((x) => x.month);
+    if (ok.length) await logActivity(me, `${target.name} şubesinin online siparişleri çekildi (tahmini stok)`, ok.map((m) => monthLabel(m)).join(", "));
     refresh();
     const failed = r.results.filter((x): x is Extract<typeof x, { status: "error" }> => x.status === "error");
-    if (failed.length && !ok.length) throw new UserError(failed.map((x) => `${monthLabel(x.month)}: ${x.error}`).join(" · "));
-    return { ok, failed: failed.map((x) => ({ month: x.month, error: x.error })) };
+    if (failed.length && !ok.length) throw new UserError(ikiDilde((dil) => failed.map((x) => `${ortakBicim(dil).monthLabel(x.month)}: ${cozHata(x.error, dil)}`).join(" · ")));
+    const dil = await istekDili();
+    return { ok: ok.map((m) => ortakBicim(dil).monthLabel(m)), failed: failed.map((x) => ({ month: x.month, error: cozHata(x.error, dil) })) };
   });
 }
 

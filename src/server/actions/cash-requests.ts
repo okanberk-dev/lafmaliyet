@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { zMetin } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { BRANCH_ID_MAX } from "@/lib/branches";
 import { carryCheck, changesText, diffText } from "@/lib/cash-report";
 import { approvalLine, CASH_REQUEST_TEXT, correctionLog, lateApprovalLine, lateLog, reasonLog } from "@/lib/cash-requests";
@@ -25,6 +27,7 @@ import { getDb, schema as s } from "@/server/db";
 import { kayitParasi } from "@/server/para";
 import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 
+import { istekDili } from "@/server/dil";
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zOptText } from "./util";
 
@@ -66,7 +69,7 @@ const correctionSchema = z.object({
     .positive()
     .nullish()
     .transform((v) => v ?? null),
-  message: z.string().trim().min(5, "Nedeni en az 5 karakterle yazın").max(500, "Neden en çok 500 karakter"),
+  message: z.string().trim().min(5, zMetin(kasaHata, (m) => m.nedeniEnAz5Karakterle)).max(500, zMetin(kasaHata, (m) => m.nedenEnCok500Karakter)),
   clientKey,
 });
 
@@ -95,7 +98,7 @@ const deleteSchema = z.object({
   date: zDate,
   baseRevision: z.number().int().min(1),
   branchId: tillId,
-  message: z.string().trim().min(3, "Nedenini yazın").max(500, "Neden en çok 500 karakter"),
+  message: z.string().trim().min(3, zMetin(kasaHata, (m) => m.nedeniniYazin)).max(500, zMetin(kasaHata, (m) => m.nedenEnCok500Karakter)),
   clientKey,
 });
 
@@ -107,15 +110,15 @@ export async function requestCashDelete(input: z.input<typeof deleteSchema>) {
     const data = deleteSchema.parse(input);
     const { row, created } = await inFormTill(data.branchId, () => proposeCashDelete(getDb(), asActor(me, "staff"), data, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, data.date) }));
     pushNewRequest({ row, created });
-    await logActivity(me, "Kasa raporunun silinmesi istendi", [longDateTR(data.date), reasonLog(data.message)].filter(Boolean).join(" · "));
+    await logActivity(me, "Kasa raporunun silinmesi istendi", [longDateTR(data.date, "tr"), reasonLog(data.message)].filter(Boolean).join(" · "));
     refresh();
     return { id: row.id, version: row.version };
   });
 }
 
 const lateSchema = reportSchema.omit({ countedBy: true, revision: true, photos: true }).extend({
-  zNo: z.string().trim().min(1, "Z no gerekli").max(30),
-  reason: z.string().trim().min(3, "Geç girme nedenini yazın").max(300, "Neden en çok 300 karakter"),
+  zNo: z.string().trim().min(1, zMetin(kasaHata, (m) => m.zNoGerekli)).max(30),
+  reason: z.string().trim().min(3, zMetin(kasaHata, (m) => m.gecGirmeNedeniniYazin)).max(300, zMetin(kasaHata, (m) => m.nedenEnCok300Karakter)),
   requestVersion: z.number().int().min(0),
   // En az kaç fotoğraf: günün kasasına göre çekirdekte (ModPOS Z; AsilPOS gününde gün sonu geldiyse hiç, gelmediyse yazarkasa Z)
   photoIds: z.array(z.number().int().positive()).max(MAX_REPORT_PHOTOS),
@@ -193,7 +196,7 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
       const date = out.report.date;
       revision = out.report.revision;
       email = await emailReport(out.report.id, { approval: approvalLine(who, me.name) });
-      await logActivity(me, "Kasa düzeltmesi onaylandı", `${longDateTR(date)} (${who} önerdi): ${changesText(out.changes)}${note}`);
+      await logActivity(me, "Kasa düzeltmesi onaylandı", `${longDateTR(date, "tr")} (${who} önerdi): ${changesText(out.changes, "tr")}${note}`);
       const [integrity, nextReport] = await Promise.all([cashReportIntegrity(toCashDTO(out.report)), nextReportAfter(date, out.report.branchId)]);
       next = integrity.next ? { date: integrity.next.date, opening: integrity.next.opening } : null;
       nextBroken = Boolean(
@@ -207,7 +210,7 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
       await logActivity(
         me,
         "Kasa raporu silindi",
-        [longDateTR(r.date), `Z ${money(r.zTotal)}`, `sayılan ${money(r.countedCash)}`, diffText(r.cashDiff, para), r.countedByName ?? r.by, out.removed.photos ? `${out.removed.photos} fotoğraf` : null, `${who} istedi`]
+        [longDateTR(r.date, "tr"), `Z ${money(r.zTotal)}`, `sayılan ${money(r.countedCash)}`, diffText(r.cashDiff, para, "tr"), r.countedByName ?? r.by, out.removed.photos ? `${out.removed.photos} fotoğraf` : null, `${who} istedi`]
           .filter(Boolean)
           .join(" · "),
       );
@@ -227,14 +230,14 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
       const integrity = await cashReportIntegrity(toCashDTO(out.report));
       next = integrity.next ? { date: integrity.next.date, opening: integrity.next.opening } : null;
     } else if (out.status === "rejected") {
-      const action = out.kind === "kasa-duzeltme" ? "Kasa düzeltmesi reddedildi" : out.kind === "kasa-gec" ? "Geç kasa raporu reddedildi" : "Kasa raporunun silinmesi reddedildi";
+      const action = out.kind === "kasa-duzeltme" ? "Kasa düzeltmesi reddedildi" : out.kind === "kasa-gec" ? "Geç kasa raporu reddedildi" : "Kasa raporunun silinmesi reddedildi"; // dil-sabit: işlem geçmişi
       await logActivity(me, action, `${out.request.title} (${who} istedi)${note}`);
     } else {
       await logActivity(me, "Kasa düzeltmesi kapatıldı", `${out.request.title} (${who} önerdi) · rapor zaten bu hâlde`);
     }
     refresh();
     // E-postanın neden gitmediği (Resend anahtarı, alıcı listesi) yalnız yöneticiye; onaylayan müdür sabit metni alır (bulgu 9)
-    const emailOut = email && { ...email, error: emailErrorFor(me.role, email.error) };
+    const emailOut = email && { ...email, error: emailErrorFor(me.role, email.error, await istekDili()) };
     return { status: out.status, revision, next, nextBroken, email: emailOut, skippedPhotos: out.status === "approved" && out.kind === "kasa-gec" ? out.skippedPhotos : 0 };
   });
 }

@@ -3,6 +3,8 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { dilli, zMetin } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { BRANCH_ID_MAX } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { CASH_OUT_REQUEST_TEXT } from "@/lib/cash-out-requests";
@@ -39,18 +41,18 @@ export type { CashOutInput };
 
 /** "21 Ekim Salı · Migros · 412,50 ₺ · fişli · harcamalara yazıldı" (tutar satırın şubesinin para biriminde) */
 function logDetail(d: CashOutData, expense: boolean, { money }: ParaBicimi) {
-  return [longDateTR(d.date), cashOutLabel(d), money(d.amount), d.photoId ? "fişli" : null, expense ? "harcamalara yazıldı" : null].filter(Boolean).join(" · ");
+  return [longDateTR(d.date, "tr"), cashOutLabel(d, "tr"), money(d.amount), d.photoId ? "fişli" : null, expense ? "harcamalara yazıldı" : null].filter(Boolean).join(" · "); // dil-sabit: işlem geçmişi
 }
 
 /** Yabancı para birimli şubenin satırı tedarikçi ödemesine bağlı olamaz (cari Türk lirasıyla, işletme geneli) */
-const CARI_YABANCI = "Bu şubenin kasadan çıkanı tedarikçi ödemesine bağlı olamaz; Tedarikçiler'de bağı kaldırın";
+const CARI_YABANCI = zMetin(kasaHata, (m) => m.buSubeninKasadanCikaniTedarikci);
 
 /**
  * Satırı yazar (yeni, düzeltme ya da geri alma), tek işlemde. Personelde kapı: kapanmış güne ya da yöneticinin
  * kategorisindeki satıra doğrudan yazılmaz (istek yolu); satır başka bir güne taşınıyorsa o gün de açık olmalı.
  */
 async function persist(me: CashOutActor, d: CashOutData, opts: { restore?: boolean; restoreId?: number; branchId?: string } = {}) {
-  if (d.date > businessDate()) throw new UserError("İleri bir günün kasasına eklenemez");
+  if (d.date > businessDate()) throw new UserError(dilli(kasaHata, (m) => m.ileriBirGununKasasinaEklenemez));
   // yönetici-kapsamı: sube yazım düzeyi; satırın şubesi aşağıda denetlenir
   const admin = me.role === "admin";
   // Tedarikçiler (cari) yalnız yöneticinin: "admin" düzeyinde yazan müdür bağlı satırda personel gibi kilitli
@@ -60,7 +62,7 @@ async function persist(me: CashOutActor, d: CashOutData, opts: { restore?: boole
     // Tedarikçi ödemesine bağlı satır (src/server/cari/kasa.ts): personel ve müdür düzeltemez, yöneticide önce kart kilitlenir
     const link = d.id ? await lockCashOutLink(tx, d.id, owner) : null;
     const prev = d.id ? await lockCashOut(tx, d.id) : null;
-    if (d.id && !prev) throw new UserError("Satır bulunamadı; silinmiş olabilir");
+    if (d.id && !prev) throw new UserError(dilli(kasaHata, (m) => m.satirBulunamadiSilinmisOlabilir));
     if (prev) kapsamKaydiKapisi(prev.branchId, me);
     // Satırın şubesinin para birimi (writeCashOut'un şubesi): kesirsiz para biriminde (KES) küsurat yazılmaz
     const para = await kayitParasi(prev?.branchId ?? opts.branchId ?? (await currentTillBranch()));
@@ -118,7 +120,7 @@ export async function deleteCashOut(id: number) {
     const cid = z.number().int().positive().parse(id);
     const { snap, rowBranch } = await getDb().transaction(async (tx) => {
       const row = await lockCashOut(tx, cid);
-      if (!row) throw new UserError("Satır bulunamadı; silinmiş olabilir");
+      if (!row) throw new UserError(dilli(kasaHata, (m) => m.satirBulunamadiSilinmisOlabilir));
       const otherBranch = await staffBranchRefusal(me, row.branchId);
       if (otherBranch) throw new UserError(otherBranch);
       // Bağlı satır: müdüre de personel gibi kilitli (tedarikçinin adı ve ödeme günü yalnız yöneticiye)
@@ -131,7 +133,7 @@ export async function deleteCashOut(id: number) {
       return { snap: await removeCashOut(tx, row), rowBranch: row.branchId };
     });
     const { money } = await kayitParasi(rowBranch);
-    await logActivity(me, "Kasadan çıkan silindi", [longDateTR(snap.date), cashOutLabel(snap), money(snap.amount)].join(" · "));
+    await logActivity(me, "Kasadan çıkan silindi", [longDateTR(snap.date, "tr"), cashOutLabel(snap, "tr"), money(snap.amount)].join(" · "));
     refresh();
     return { undo: seal(cashOutUndoJson(me.id, cid, snap, Date.now()), "cashout-undo") };
   });
@@ -153,7 +155,7 @@ export async function restoreCashOut(undo: string) {
     const me = asActor(actor, opsLevel(actor.role));
     const sealed = z.string().max(8000).safeParse(undo);
     const opened = sealed.success ? readCashOutUndo(open(sealed.data, "cashout-undo"), me.id, Date.now()) : null;
-    if (!opened) throw new UserError("Geri alma süresi doldu; satırı yeniden ekleyin");
+    if (!opened) throw new UserError(dilli(kasaHata, (m) => m.geriAlmaSuresiDolduSatiri));
     const snap: CashOutSnapshot = opened.snap;
     // Şubeleri silmeden sonra değişen yönetici öbür şubeye geri yazamaz
     if (snap.branchId) kapsamKaydiKapisi(snap.branchId, me);
@@ -179,7 +181,7 @@ export async function restoreCashOut(undo: string) {
       // Satır mühürlü görüntüdeki şubesine döner; alanı olmayan eski görüntüde eski davranış (seçili şube)
       return await persist(me, d, { restore: true, restoreId: opened.id, branchId: snap.branchId ?? undefined });
     } catch (e) {
-      if (constraintOf(e) === "cash_outs_pkey") throw new UserError("Bu satır zaten geri alındı");
+      if (constraintOf(e) === "cash_outs_pkey") throw new UserError(dilli(kasaHata, (m) => m.buSatirZatenGeriAlindi));
       throw e;
     }
   });

@@ -8,7 +8,6 @@
 // Çalıştırma: npx tsx --test tests/hammadde-kategorileri-ekran.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { before, test } from "node:test";
@@ -21,9 +20,10 @@ import { countGroupOptions } from "../src/lib/count-item";
 import { countGroupName, SEED_COUNT_GROUPS, SEED_INGREDIENT_CATEGORIES } from "../src/lib/ingredient-lists";
 import type { NamedItem, NamedList } from "../src/lib/named-list";
 import { baslangicVeriKumesi } from "./fixtures/baslangic";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 
 /** Adres çubuğu */
 let query = "";

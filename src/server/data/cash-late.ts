@@ -12,6 +12,7 @@ import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { switchDayFor } from "@/lib/pos/tills";
 import type { OdemeAlanlari } from "@/lib/kasa-alanlari";
+import { kasaRaporuMetin } from "@/lib/kasa-raporu-metin";
 import { okcLateChain, zNoNumber, type OkcLateChain } from "@/lib/okc-z";
 import { photoDiffs, savedFields, type CashReading, type PhotoDiff } from "@/lib/photo-read/kasa";
 import { okcReadFigures } from "@/lib/photo-read/okc";
@@ -196,7 +197,7 @@ export async function lateRequestFor(date: string, me: { id: number }): Promise<
 }
 
 /** Onaylanan geç raporlar, rapora göre: "Ayşe 21 Ekim'de girdi · Mehmet 22 Ekim'de onayladı" (Günden güne; result_id ile) */
-export async function lateRequestsByReport(reportIds: readonly number[]): Promise<Map<number, string>> {
+export async function lateRequestsByReport(reportIds: readonly number[], dil: Dil = "tr"): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   if (!reportIds.length) return out;
   const rows = await getDb()
@@ -205,8 +206,9 @@ export async function lateRequestsByReport(reportIds: readonly number[]): Promis
     .where(and(eq(r.kind, "kasa-gec"), eq(r.status, "approved"), inArray(r.resultId, [...reportIds])));
   for (const x of rows) {
     if (x.resultId === null) continue;
-    const at = (d: Date) => dayLocativeTR(todayTR(d));
-    out.set(x.resultId, `${x.requestedByName} ${at(x.createdAt)} girdi${x.reviewedByName && x.reviewedAt ? ` · ${x.reviewedByName} ${at(x.reviewedAt)} onayladı` : ""}`);
+    const m = kasaRaporuMetin(dil).cashRequests;
+    const at = (d: Date) => dayLocativeTR(todayTR(d), dil);
+    out.set(x.resultId, [m.girdi(x.requestedByName, at(x.createdAt)), x.reviewedByName && x.reviewedAt ? m.onayladi(x.reviewedByName, at(x.reviewedAt)) : null].filter(Boolean).join(" · "));
   }
   return out;
 }

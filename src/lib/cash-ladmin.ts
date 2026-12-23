@@ -1,5 +1,5 @@
 import { carryCheck, carryDiffText, CASH_TOLERANCE, changesText, computeCash, diffKind, diffText, lastRevision, stampTR, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { anaParaBicimi } from "@/lib/para";
 import { kurus } from "./money";
 import { dilYereli, type Dil } from "./dil";
 import { bicim } from "@/lib/dil/bicim";
@@ -114,7 +114,7 @@ export function ladminFacts(r: LadminReport, dil: Dil = "tr"): DayFact[] {
       sub: r.offRevenue === null ? soz.cashLadmin.girilmedi : c.offInZTotal ? soz.cashLadmin.ciroyaGirmezCiro(money(c.revenue)) : soz.cashLadmin.ciroyaGirmez,
     },
     { label: soz.cashLadmin.indirim, value: r.discounts !== null && r.discounts !== undefined ? money(r.discounts) : "–", sub: r.discounts !== null && r.discounts !== undefined ? null : soz.cashLadmin.girilmedi },
-    { label: soz.cashLadmin.kasaFarki, value: diffText(r.cashDiff, ANA_PARA_BICIMI, dil), sub: soz.cashLadmin.sayilanOlmasiGereken, tone: kind === "even" ? "good" : "warn" },
+    { label: soz.cashLadmin.kasaFarki, value: diffText(r.cashDiff, anaParaBicimi(dil), dil), sub: soz.cashLadmin.sayilanOlmasiGereken, tone: kind === "even" ? "good" : "warn" },
     { label: soz.cashLadmin.ertesiGuneDevreden, value: money(c.carryOver), sub: r.handedOver ? soz.cashLadmin.sayimdanSonraTeslim(money(r.handedOver)) : null },
   ];
 }
@@ -143,7 +143,7 @@ export function ladminCash(r: LadminReport, prev: { date: string; amount: number
     {
       label: soz.cashLadmin.acilisDevir,
       value: money(r.openingCash),
-      sub: carry ? soz.cashLadmin.oncekiRaporunDevriAcilis(money(carry.carry), carryDiffText(carry, ANA_PARA_BICIMI, dil)) : prev ? soz.cashLadmin.oncekiRaporunDevriyleAyni : null,
+      sub: carry ? soz.cashLadmin.oncekiRaporunDevriAcilis(money(carry.carry), carryDiffText(carry, anaParaBicimi(dil), dil)) : prev ? soz.cashLadmin.oncekiRaporunDevriyleAyni : null,
       tone: carry ? "warn" : null,
     },
     { label: soz.cashLadmin.nakitSatis, value: money(r.cash) },
@@ -151,13 +151,13 @@ export function ladminCash(r: LadminReport, prev: { date: string; amount: number
     { label: soz.cashLadmin.kasadanCikan, value: money(r.cashOut), sub: r.cashOutNote },
     { label: soz.cashLadmin.olmasiGereken, value: money(c.expectedCash), strong: true },
     { label: soz.cashLadmin.sayilan, value: money(r.countedCash), sub: soz.cashLadmin.sayan(r.countedByName ?? r.submittedByName) },
-    { label: soz.cashLadmin.fark, value: diffText(c.cashDiff, ANA_PARA_BICIMI, dil), tone: c.kind === "even" ? "good" : "warn", strong: true },
+    { label: soz.cashLadmin.fark, value: diffText(c.cashDiff, anaParaBicimi(dil), dil), tone: c.kind === "even" ? "good" : "warn", strong: true },
   ];
   if (r.handedOver) lines.push({ label: soz.cashLadmin.sayimdanSonraTeslim2, value: money(r.handedOver) });
   lines.push({
     label: soz.cashLadmin.ertesiGuneDevreden,
     value: money(c.carryOver),
-    sub: after ? soz.cashLadmin.ertesiRaporunAcilisi(money(after.opening), carryDiffText(after, ANA_PARA_BICIMI, dil)) : next ? soz.cashLadmin.ertesiRaporunAcilisiylaAyni : null,
+    sub: after ? soz.cashLadmin.ertesiRaporunAcilisi(money(after.opening), carryDiffText(after, anaParaBicimi(dil), dil)) : next ? soz.cashLadmin.ertesiRaporunAcilisiylaAyni : null,
     tone: after ? "warn" : null,
   });
   return lines;
@@ -226,7 +226,7 @@ export function ladminMeta(r: LadminReport, o: { photos: number; revisions: Cash
   const lines: string[] = [];
   if (r.countedByName && r.countedByName !== r.submittedByName) lines.push(soz.cashLadmin.kasayiSayan(r.countedByName));
   if (r.revision > 1) {
-    const last = lastRevision(r, o.revisions, ANA_PARA_BICIMI, dil);
+    const last = lastRevision(r, o.revisions, anaParaBicimi(dil), dil);
     lines.push(soz.cashLadmin.surumSonDegisiklik(r.revision, stampTR(r.updatedAt, dil), last?.changes.length ? `: ${changesText(last.changes, dil)}` : ""));
   }
   const extras = [o.photos ? soz.cashLadmin.fotograf(o.photos) : soz.cashLadmin.fotografYok, r.emailStatus ? `${EMAIL_TEXT(soz)[r.emailStatus]}${r.emailStatus === "sent" && r.emailedAt ? ` (${stampTR(r.emailedAt, dil)})` : ""}` : null].filter(Boolean);

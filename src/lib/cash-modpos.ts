@@ -4,7 +4,7 @@ import { modposCompare, modposDiffs, type ModposCompareRow, type ModposDiff, typ
 import { MODPOS_UYARI, type FoyAraKasa, type FoyGider, type FoyKasa, type FoyOdeme, type FoyTahsilat, type KasaFoyu, modposUyari } from "@/lib/modpos/foy";
 import { timeText } from "@/lib/modpos/gecmis";
 import { foysuzBucket, foyWarnings, modposBucket, type ModposSheetPrevious, type ModposZ } from "@/lib/modpos/z";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { anaParaBicimi } from "@/lib/para";
 import { kurus } from "./money";
 import { dilYereli, type Dil } from "./dil";
 import { bicim } from "@/lib/dil/bicim";
@@ -316,7 +316,7 @@ export function modposFacts(z: ModposZ, dil: Dil = "tr"): DayFact[] {
     { label: soz.cashModpos.bahsis2, value: money(z.tips), sub: null },
     {
       label: soz.cashModpos.kasaFarki,
-      value: counted ? diffText(z.cashDiff!, ANA_PARA_BICIMI, dil) : z.countedCash !== null ? "–" : soz.cashModpos.sayimYok,
+      value: counted ? diffText(z.cashDiff!, anaParaBicimi(dil), dil) : z.countedCash !== null ? "–" : soz.cashModpos.sayimYok,
       sub: counted ? (noOpening(z) ? soz.cashModpos.acilissizEskiKasadaYok : soz.cashModpos.sayilanBeklenen) : noCount,
       tone: counted && !noOpening(z) ? (diffKind(z.cashDiff!) === "even" ? "good" : "warn") : null,
     },
@@ -363,7 +363,7 @@ export function modposCash(z: ModposZ, foy: KasaFoyu, dil: Dil = "tr"): DayLine[
     },
     {
       label: soz.cashModpos.fark2,
-      value: z.cashDiff !== null ? diffText(z.cashDiff, ANA_PARA_BICIMI, dil) : "–",
+      value: z.cashDiff !== null ? diffText(z.cashDiff, anaParaBicimi(dil), dil) : "–",
       sub: z.cashDiff !== null && noOpening(z) ? soz.cashModpos.eskiKasaninHesabiAcilissiz : null,
       tone: z.cashDiff === null || noOpening(z) ? null : diffKind(z.cashDiff) === "even" ? "good" : "warn",
       strong: true,

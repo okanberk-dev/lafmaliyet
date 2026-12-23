@@ -193,7 +193,7 @@ export const onayKasaMetin = katalog("onay kasa kartları", {
     tutmayacak: "won’t match this carry-over",
     fislerdenKalem: (count, total) => `From receipts: ${count} ${String(count) === "1" ? "item" : "items"} · ${total}`,
     fissizCikis: (unreceipted) => `Cash out without a receipt: ${unreceipted}`,
-    fislerdenFazlasiAsilposTa: (asilposHanded) => `The amount above the receipts is a handover in AsilPOS not entered under Cash out (${asilposHanded}): it isn’t without a receipt.`,
+    fislerdenFazlasiAsilposTa: (asilposHanded) => `The amount above the receipts is a handover in AsilPOS not entered under Cash-outs (${asilposHanded}): it isn’t without a receipt.`,
     raporuAc: "Open report",
     onerisiReddedildi: (requestedByName) => `${requestedByName} proposal was rejected`,
     raporDegismedi: "The report didn’t change.",

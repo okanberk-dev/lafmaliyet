@@ -9,6 +9,8 @@ import { addDays } from "@/lib/reminders";
 import { isBekoOkc, okcPrintsOwnZ, type BankPos, type PosOkc } from "./day";
 import type { Dil } from "@/lib/dil";
 import { asilposKasaMetin } from "./kasa-metin";
+import { otomatikNotDilinde } from "./otomatik-not";
+import { otomatikNotMetin } from "./otomatik-not-metin";
 
 /**
  * AsilPOS gününün gün sonu fotoğrafı (sahibin isteği, 24 Kasım 2026: "sadece gün sonu ladmine personel foto atsın";
@@ -155,20 +157,22 @@ export function staffPhotoDiffs<T>(diffs: readonly T[] | null, o: { admin: boole
 /**
  * Otomatik raporun notu personele: "Eksik: …" bölümü (yöneticinin yönergesi: "AsilPOS'ta Yönetim › Yazarkasa POS › …")
  * yerine kısa nötr satır. Banka POS hâlâ boşsa "Banka POS henüz gelmedi; yönetici ilgileniyor" (yönetici yazdıysa yok),
- * yazarkasa alanları boşsa aynısı yazarkasa için; başka eksik personele söylenmez
+ * yazarkasa alanları boşsa aynısı yazarkasa için; başka eksik personele söylenmez. `dil`: ekranda okuyanın dili (sistemin
+ * cümleleri; src/lib/asilpos/otomatik-not.ts); WhatsApp metni ve e-posta Türkçe kalır
  */
-export function staffAutoNote(note: string | null, r: { bankPos: number | null; okcTotal?: number | null }): string | null {
+export function staffAutoNote(note: string | null, r: { bankPos: number | null; okcTotal?: number | null }, dil: Dil = "tr"): string | null {
   if (note === null) return null;
+  const m = otomatikNotMetin(dil);
   // Otomatik eksik bölümü notun sonundadır (autoNote); kapanış notunda geçen "Eksik:" personelin kendi yazısıdır, kesilmez
   const at = note.lastIndexOf(" Eksik: ");
-  if (at < 0 && !note.startsWith("Eksik: ")) return note;
-  const head = at < 0 ? "" : note.slice(0, at);
+  if (at < 0 && !note.startsWith("Eksik: ")) return otomatikNotDilinde(note, dil);
+  const head = at < 0 ? "" : otomatikNotDilinde(note.slice(0, at), dil);
   const gaps = note.slice(at < 0 ? 0 : at + 1);
   const lines: string[] = [];
   // Beko'da (tokenkablo) banka gün sonu hiç gelmez (GAP_TEXT.bankMissingBeko): "henüz gelmedi" bekleme izlenimi verilmez
   const bekoBank = /Banka POS: Beko yazarkasada/.test(gaps);
-  if (/Banka POS/.test(gaps) && !bekoBank && r.bankPos === null) lines.push("Banka POS henüz gelmedi; yönetici ilgileniyor.");
-  if (/Yazarkasa/.test(gaps) && (r.okcTotal ?? null) === null) lines.push("Yazarkasa belgeleri henüz gelmedi; yönetici ilgileniyor.");
+  if (/Banka POS/.test(gaps) && !bekoBank && r.bankPos === null) lines.push(m.bankaPosGelmedi);
+  if (/Yazarkasa/.test(gaps) && (r.okcTotal ?? null) === null) lines.push(m.yazarkasaGelmedi);
   return [head, ...lines].filter(Boolean).join(" ") || null;
 }
 

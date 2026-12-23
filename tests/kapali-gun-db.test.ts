@@ -350,10 +350,17 @@ describe("Kapalı gün ve personelin özel günleri: veritabanında", { skip: !U
     const red = await closed.closedDayEvidence(db, C);
     assert.equal(red.zGap?.level, "red");
     assert.match(red.zGap?.text ?? "", /Z no 1260 .* ile 1262 .* arasında 1 Z eksik/);
+    // Kanıt okuyanın dilinde: Z boşluğu ve açılış, kırmızısı da uyarısı da (docs/DIL.md)
+    const en = async (gun: string) => (await closed.closedDayEvidence(db, gun, "tuzla", "en")).zGap;
+    assert.match((await en(C))?.text ?? "", /^1 Z report is missing between Z no\. 1260 \(22.September\) and 1262 \(24.September\)$/);
+    await tuzla("2027-10-04", "1265", { openingCash: 1_100 });
+    const uyari = await en("2027-10-02");
+    assert.equal(uyari?.level, "warn");
+    assert.match(uyari?.text ?? "", /are missing between Z no\. 1262 .* and 1265 .*; there are other days without a report in between$/);
     // Onaylar'ın kartı kişinin dilinde: Z boşluğu da
-    const en = await closed.closedDayEvidence(db, C, undefined, "en");
-    assert.equal(en.zGap?.level, "red");
-    assert.match(en.zGap?.text ?? "", /^1 Z report is missing between .*1260 .* and .*1262 /);
+    const kart = await closed.closedDayEvidence(db, C, undefined, "en");
+    assert.equal(kart.zGap?.level, "red");
+    assert.match(kart.zGap?.text ?? "", /^1 Z report is missing between .*1260 .* and .*1262 /);
   });
 
   test("yöneticinin doğrudan işareti bekleyen bildirimi onaylar; raporlu gün işaretlenemez; bildirim günde bir kez geri çekilir", async () => {

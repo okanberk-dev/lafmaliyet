@@ -4,12 +4,14 @@
  * girişler faturanın eşlenmiş kalemleri (giris.ts; ST1-3, iade faturası çıkıştır); hepsi aynı yürüyüşten geçer.
  */
 import type { Unit } from "@/lib/calc/types";
-import { monthLabel } from "@/lib/format";
 
 import { fromBaseQty, needsRecount } from "./birim";
 import { openingMoves, walkFifo } from "./fifo";
 import { withEntryCosts } from "./mal-girisi";
 import type { LedgerLayer, LedgerMove, LedgerMoveInput, LedgerMoveKind, LedgerOpening } from "./turler";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { defterMetin } from "./defter-metin";
 
 const EPS = 1e-9;
 
@@ -211,23 +213,25 @@ export interface InvoiceInfo {
  * Hareketin kaynağının ekrandaki adı. `invoices` (fatura kimliği → tedarikçi, numara) verilirse fatura kaynağı
  * "Fatura · Kavurucu · No 123" yazar; yoksa yalnız "Fatura"
  */
-export function moveSourceText(ref: string | null, invoices?: ReadonlyMap<number, InvoiceInfo>): string {
-  if (!ref) return "Başlangıç sayımı";
+export function moveSourceText(ref: string | null, invoices?: ReadonlyMap<number, InvoiceInfo>, dil: Dil = "tr"): string {
+  const soz = defterMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
+  if (!ref) return soz.eldeki.baslangicSayimi;
   const [kind, key] = [ref.slice(0, ref.indexOf(":")), ref.slice(ref.indexOf(":") + 1)];
-  if (kind === "gun-sonu") return "AsilPOS gün sonu";
-  if (kind === "zayi") return "Zayi & ikram kaydı";
-  if (kind === "online") return `Online siparişler (${/^\d{4}-\d{2}$/.test(key) ? monthLabel(key) : key})`;
+  if (kind === "gun-sonu") return soz.eldeki.asilposGunSonu;
+  if (kind === "zayi") return soz.eldeki.zayiIkramKaydi;
+  if (kind === "online") return soz.eldeki.onlineSiparisler(/^\d{4}-\d{2}$/.test(key) ? monthLabel(key) : key);
   if (kind === "fatura") {
     const info = invoices?.get(Number(key));
-    return info ? `Fatura · ${info.supplier}${info.invoiceNo ? ` · No ${info.invoiceNo}` : ""}` : "Fatura";
+    return info ? soz.eldeki.fatura(info.supplier, info.invoiceNo ? ` · No ${info.invoiceNo}` : "") : soz.eldeki.fatura2;
   }
   if (kind === "sayim") {
     // Yeniden mührün sayım farkı satırı (muhur.ts resealDiffRef: "sayim:2026-12#2")
     const [month, no] = key.split("#");
-    return no ? `Sayım (${month}, ${no}. mühür)` : `Sayım (${key})`;
+    return no ? soz.eldeki.sayimMuhur(month, no) : soz.eldeki.sayim(key);
   }
-  if (kind === "giris") return `Mal girişi / düzeltme #${key}`;
+  if (kind === "giris") return soz.eldeki.malGirisiDuzeltme(key);
   // Mühürde gönderenin transfer değerleme farkı satırı (muhur.ts transferDiffRef: "transfer-farki:giris:12")
-  if (kind === "transfer-farki") return "Transfer değerleme farkı";
+  if (kind === "transfer-farki") return soz.eldeki.transferDegerlemeFarki;
   return ref;
 }

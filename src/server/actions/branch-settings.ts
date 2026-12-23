@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { dilli } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { BRANCH_FEATURE_IDS } from "@/lib/branch-features";
 import {
   BLIND_COUNT_GROUP,
@@ -79,7 +81,7 @@ export async function setBranchSettingLink(input: z.input<typeof linkInput>) {
     const d = linkInput.parse(input);
     kapsamKaydiKapisi(d.branchId, me);
     const group = branchSettingGroup(d.group);
-    if (!group) throw new UserError("Ayar grubu bulunamadı");
+    if (!group) throw new UserError(dilli(kasaHata, (m) => m.ayarGrubuBulunamadi));
     // Bağ yalnız kişinin kendi şubeleri arasında; Paraşüt hesabı işletme genelinin (bütün Türk lirası şubeleri onunsa)
     if (d.sameAs) kapsamYazimKapisi(d.sameAs, me);
     if (group.id === PARASUT_GROUP.id) kapsamKaydiKapisi(null, me);

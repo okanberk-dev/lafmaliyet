@@ -186,7 +186,7 @@ export function tamTutarOlmali(data: Partial<CashReportFields>, para: ParaBicimi
  * orana göre sıralı (boşsa null). Gönderilmeyen anahtar eksik kalır (yazımda kayıtlı değer korunur, withOkcOf)
  */
 export function okcFieldsIn<T extends OkcInput>(data: T): Omit<T, "okcVat"> & { okcVat?: OkcVatLine[] | null } {
-  if (okcFormError(data)) throw new UserError(ikiDilde((dil) => okcFormError(data, dil)!));
+  if (okcFormError(data)) throw new UserError(ikiDilde((dil) => okcFormError(data, dil) ?? ""));
   if (data.okcVat === undefined) return data as Omit<T, "okcVat">;
   const lines = data.okcVat ?? [];
   for (const l of lines) if (!OKC_KNOWN_RATES.includes(l.rate)) throw new UserError(dilli(kasaHata, (m) => m.kdvOraniOlamaz110(l.rate)));
@@ -461,7 +461,7 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
   // Yazarkasa alanları: gönderilmeyen anahtar kayıtlı değeri korur; kural formla aynı (okcFormError), döküm normal biçimde.
   // Mobil para (Diğer'in içindeki pay) yalnız özelliği açık şubede, Diğer'i aşmadan (withMobileOf)
   const okc = withMobileOf(withOkcOf(data, prev), prev, await mobilParaSubede(o.branchId));
-  if (okcFormError(okc)) throw new UserError(ikiDilde((dil) => okcFormError(okc, dil)!));
+  if (okcFormError(okc)) throw new UserError(ikiDilde((dil) => okcFormError(okc, dil) ?? ""));
   const okcVat = normalizeVat(okc.okcVat);
   const handed = await resolveHandedTo(tx, actor, o.branchId, data.handedOver, o.handedTo, prev);
   const submitter = o.submittedBy ?? { id: actor.id, name: actor.name };

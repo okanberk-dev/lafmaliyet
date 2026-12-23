@@ -5,6 +5,8 @@ import type { AiErrorCode } from "@/server/ai/run";
 import { num } from "./format";
 import { factorText } from "./price-hold";
 import { packConflict, unitPriceText } from "./product-match-ai";
+import type { Dil } from "./dil";
+import { sayimOrtakMetin } from "./sayim-metin";
 
 /**
  * Fatura kalemine yapay zekâ önerisi (ST1-AI; sahibin isteği, 2 Aralık 2026: "sistem faturaları tarayıp fiyatları falan
@@ -58,7 +60,11 @@ export const LINE_DECISIONS = ["bagla", "yeni_hammadde", "emin_degil"] as const;
 export type LineDecision = (typeof LINE_DECISIONS)[number];
 export const LINE_CONFIDENCES = ["yuksek", "orta", "dusuk"] as const;
 export type LineConfidence = (typeof LINE_CONFIDENCES)[number];
-export const LINE_CONFIDENCE_LABEL: Record<LineConfidence, string> = { yuksek: "güven yüksek", orta: "güven orta", dusuk: "güven düşük" };
+export const lineConfidenceLabel = (dil: Dil = "tr"): Record<LineConfidence, string> => {
+  const m = sayimOrtakMetin(dil);
+  return { yuksek: m.oneri.guvenYuksek, orta: m.oneri.guvenOrta, dusuk: m.oneri.guvenDusuk };
+};
+export const LINE_CONFIDENCE_LABEL = lineConfidenceLabel();
 /** Yeni hammaddenin birimi (panelin hammadde birimleri; dilim yalnız elle) */
 export const NEW_INGREDIENT_UNITS = ["gr", "ml", "adet"] as const;
 
@@ -347,12 +353,13 @@ const UNIT_LABEL: Record<string, string> = { gr: "gr", ml: "ml", adet: "adet", d
  * Kartın cümlesi ve Uygula'nın açık olup olmadığı. `ingredients`: bugünkü hammaddeler (silinmiş ya da birimi değişmiş
  * hammaddeye Uygula yok)
  */
-export function lineSuggestionView(stored: StoredLineSuggestion, ingredients: readonly { id: number; name: string; unit: string; active?: boolean }[]): LineSuggestionView {
+export function lineSuggestionView(stored: StoredLineSuggestion, ingredients: readonly { id: number; name: string; unit: string; active?: boolean }[], dil: Dil = "tr"): LineSuggestionView {
+  const m = sayimOrtakMetin(dil);
   const common = { productKey: stored.productKey, status: stored.status, models: stored.models, strong: servedByStrong(stored.suggestion) };
   if (stored.status !== "ok" || !stored.suggestion) {
     return {
       ...common,
-      text: stored.status === "ret" ? "Öneri alınamadı (model bu kalemi yanıtlamadı); elle bağlayın." : "Öneri anlaşılamadı; elle bağlayın.",
+      text: stored.status === "ret" ? m.oneri.oneriAlinamadiModelBu : m.oneri.oneriAnlasilamadiElleBaglayin,
       reason: "",
       warnings: [],
       confidence: null,
@@ -365,18 +372,18 @@ export function lineSuggestionView(stored: StoredLineSuggestion, ingredients: re
   const s = stored.suggestion;
   const ing = s.ingredientId !== null ? ingredients.find((i) => i.id === s.ingredientId) : undefined;
   const warnings = [...s.warnings];
-  if (s.ingredientId !== null && (!ing || ing.active === false)) warnings.push("Önerilen hammadde artık listede değil");
-  else if (ing && s.unit && ing.unit !== s.unit) warnings.push(`Hammaddenin birimi değişti (${s.unit} → ${ing.unit}); çarpanı yeniden yazın`);
+  if (s.ingredientId !== null && (!ing || ing.active === false)) warnings.push(m.oneri.onerilenHammaddeArtikListede);
+  else if (ing && s.unit && ing.unit !== s.unit) warnings.push(m.oneri.hammaddeninBirimiDegistiCarpani(s.unit, ing.unit));
   const unitOf = (u: string) => UNIT_LABEL[u] ?? u;
-  const target = s.newIngredient ? `yeni hammadde “${s.newIngredient.name}”` : (ing?.name ?? null);
+  const target = s.newIngredient ? m.oneri.yeniHammadde(s.newIngredient.name) : (ing?.name ?? null);
   const unit = s.newIngredient?.unit ?? ing?.unit ?? s.unit;
   const parts: string[] = [];
   if (target) parts.push(target);
   if (s.factor !== null && unit) parts.push(factorText(s.lineUnit, s.factor, unitOf(unit)));
-  if (s.unitPrice !== null && unit) parts.push(`birim ${unitPriceText(s.unitPrice, unit)}`);
+  if (s.unitPrice !== null && unit) parts.push(m.oneri.birim(unitPriceText(s.unitPrice, unit)));
   const text = target
-    ? `Öneri: ${parts.join(", ")} · ${LINE_CONFIDENCE_LABEL[s.confidence]}`
-    : `Öneri yok: uyan hammadde bulunamadı · ${LINE_CONFIDENCE_LABEL[s.confidence]}`;
+    ? m.oneri.oneri2(parts.join(", "), lineConfidenceLabel(dil)[s.confidence])
+    : m.oneri.oneriYokUyanHammadde(lineConfidenceLabel(dil)[s.confidence]);
   const applicable = s.decision === "bagla" && Boolean(ing) && ing!.active !== false && (!s.unit || ing!.unit === s.unit) && s.factor !== null && s.factor > 0;
   return {
     ...common,

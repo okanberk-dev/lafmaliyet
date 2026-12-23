@@ -6,14 +6,14 @@
 // burada kuralın kendisi ve her yolun kapıya sorduğu. Veritabanında: tests/sube-kilit-db.test.ts.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { DEFAULT_BRANCHES, otherBranchError, type BranchRow } from "../src/lib/branches";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 /** Dosyada `head` ile başlayan işlevin gövdesi (bir sonraki üst düzey tanıma kadar) */
 const body = (src: string, head: string) => {
   const start = src.indexOf(head);

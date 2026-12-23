@@ -15,6 +15,9 @@
  * (`cacheSystem`), aynı oturumdaki ikinci parti onu okur.
  */
 
+import { zMetin } from "@/lib/dil/hata";
+import { fotoHata } from "@/lib/foto-hata-metin";
+import { kalemOneriHata } from "@/lib/kalem-oneri-hata-metin";
 import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 
@@ -183,24 +186,6 @@ const MATCH_TEXT: Partial<Record<AiErrorCode, string>> = {
   busy: "AI önerisi başka bir sekmede sürüyor; bitince sayfayı yenileyin.",
 };
 
-/** Fatura kalemine öneride yöneticinin göreceği metinler (Bekleyen girişler, Paraşüt): her biri elle bağlamaya yollar */
-const LINE_TEXT: Partial<Record<AiErrorCode, string>> = {
-  nokey: "Yapay zekâ önerisi bu ortamda kurulu değil; elle bağlayın.",
-  off: "Fatura kalemi önerisi kapalı (Ayarlar › Fotoğraftan okuma); elle bağlayın.",
-  timeout: "Yanıt çok uzun sürdü. Yeniden deneyin ya da elle bağlayın.",
-  connection: "Servise ulaşılamadı. İnterneti kontrol edip yeniden deneyin.",
-  rate: "Servis şu an yoğun. Biraz sonra yeniden deneyin.",
-  overloaded: "Servis şu an yanıt vermiyor. Biraz sonra yeniden deneyin.",
-  auth: "Servisin anahtarı geçersiz (ANTHROPIC_API_KEY); elle bağlayın.",
-  billing: "Servisin kredisi bitmiş; elle bağlayın.",
-  toolarge: "İstek çok büyük; yöneticiye haber verin.",
-  badrequest: "Servis isteği kabul etmedi; elle bağlayın.",
-  refusal: "Bu kalem için öneri alınamadı; elle bağlayın.",
-  incomplete: "Yanıt yarım kaldı. Yeniden deneyin.",
-  invalid: "Yanıt anlaşılamadı; elle bağlayın.",
-  busy: "Bu kalem için öneri zaten soruluyor; biraz sonra sayfayı yenileyin.",
-};
-
 /** "tarama": köşe ipucu; metni ekrana çıkmaz (yapay zekâ yoksa tarama sessizce kodun sonucuyla sürer) */
 export type AiSubject = "foto" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem" | "ozet";
 
@@ -225,49 +210,18 @@ export function aiErrorText(code: AiErrorCode, cap?: number, subject: AiSubject 
     if (t) return t;
   }
   if (subject === "kalem") {
-    if (code === "cap") return `Fatura kalemi önerisinin bugünkü sınırı doldu (${cap ?? "?"} çağrı); elle bağlayın.`;
-    const t = LINE_TEXT[code];
-    if (t) return t;
+    if (code === "cap") return zMetin(kalemOneriHata, (m) => m.cap(cap ?? "?"));
+    if (code !== "photo-limit") return kalemOneriHata.tr[code];
   }
   if (subject === "eslestirme") {
     if (code === "cap") return `AI önerisinin bugünkü sınırı doldu (${cap ?? "?"} parti); hammaddeyi elle seçin.`;
     const t = MATCH_TEXT[code];
     if (t) return t;
   }
-  switch (code) {
-    case "nokey":
-      return "Fotoğraftan okuma bu ortamda kurulu değil; rakamları elle yazın.";
-    case "off":
-      return "Fotoğraftan okuma kapalı; rakamları elle yazın.";
-    case "cap":
-      return `Bugünkü okuma sınırı doldu (${cap ?? "?"}). Fotoğraf eklendi; rakamları elle yazın.`;
-    case "photo-limit":
-      return "Bu fotoğraf 3 kez okundu; yeni bir fotoğraf çekin ya da elle yazın.";
-    case "busy":
-      return "Başka bir okuma sürüyor; biraz sonra yeniden deneyin.";
-    case "timeout":
-      return "Okuma çok uzun sürdü. Yeniden deneyin ya da elle yazın.";
-    case "connection":
-      return "Okuma servisine ulaşılamadı. İnterneti kontrol edip yeniden deneyin.";
-    case "rate":
-      return "Okuma servisi şu an yoğun. Biraz sonra yeniden deneyin.";
-    case "overloaded":
-      return "Okuma servisi şu an yanıt vermiyor. Biraz sonra yeniden deneyin.";
-    case "auth":
-      return "Okuma servisinin anahtarı geçersiz; yöneticiye haber verin.";
-    case "billing":
-      return "Okuma servisinin kredisi bitmiş; yöneticiye haber verin.";
-    case "toolarge":
-      return "Fotoğraf çok büyük; yeniden çekin.";
-    case "badrequest":
-      return "Fotoğraf okunamadı (servis isteği kabul etmedi). Rakamları elle yazın.";
-    case "refusal":
-      return "Bu fotoğraf okunamadı. Rakamları elle yazın.";
-    case "incomplete":
-      return "Okuma yarım kaldı. Yeniden deneyin.";
-    case "invalid":
-      return "Fotoğraftaki rakamlar güvenilir okunamadı. Elle yazın.";
-  }
+  // Kişinin diline yol çevirir (cozHata): iki dilin iletisi defterde durur (src/lib/foto-hata-metin.ts)
+  if (code === "cap") return zMetin(fotoHata, (m) => m.okuma.cap(cap ?? "?"));
+  const m = fotoHata.tr.okuma;
+  return code === "photo-limit" ? m.ucKez : m[code];
 }
 
 /** Yeniden denemenin anlamlı olduğu hatalar ("Yeniden dene" düğmesi) */

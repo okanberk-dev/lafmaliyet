@@ -2,6 +2,9 @@ import "server-only";
 
 import { and, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 
+import type { Dil } from "@/lib/dil";
+import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
+import "@/lib/stok-hata-metin";
 import {
   adminSealedListNote,
   COUNT_LEDGER_BUSY_TEXT,
@@ -121,10 +124,11 @@ export async function sealedWriteCheck(
   const nameOf = async (branchId: string) => (await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)))[0]?.name ?? branchId;
   if (opts.transfer && action === "yazim" && items.length === 2) {
     const [from, to] = await Promise.all(items.map(async (item, i) => ({ branch: await nameOf(item.branchId), span: spans[i] })));
-    return sealedTransferIssue({ date: items[0].date, from, to });
+    return hataKaydet(ikiDilde((dil) => sealedTransferIssue({ date: items[0].date, from, to }, dil)));
   }
   const item = items[first];
-  return sealedWriteIssue({ date: item.date, branch: await nameOf(item.branchId), span: spans[first]!, action });
+  const branch = await nameOf(item.branchId);
+  return hataKaydet(ikiDilde((dil) => sealedWriteIssue({ date: item.date, branch, span: spans[first]!, action }, dil)));
 }
 
 /** Şubenin mühürlü dönemlerini kapatan sayım ayları (personel bu ayların sayımını değiştiremez) */
@@ -180,20 +184,20 @@ export async function frozenOpeningsOf(db: Reader, month: string): Promise<{ bra
  * ayrıca "Açılışa ekle" uyarısını görür (frozenOpeningsOf). Hiçbiri yoksa null'lar. Sayım kilidinin içinde çağrılır
  * (createCountItem)
  */
-export async function sealedListCheck(db: Reader, role: string, month: string, branchId: string): Promise<{ issue: string | null; note: string | null }> {
+export async function sealedListCheck(db: Reader, role: string, month: string, branchId: string, dil: Dil = "tr"): Promise<{ issue: string | null; note: string | null }> {
   const sealed = await sealedClosingsOf(db, month);
   const names = sealed.map((x) => x.name);
   // yönetici-kapsamı: sube düzey; şube çağıranın denetlediği şube
   if (role === "admin") {
     const frozen = await frozenOpeningsOf(db, month);
-    const notes = [sealed.length ? adminSealedListNote(month, names) : null, frozen.length ? frozenOpeningListNote(frozen.map((x) => x.name)) : null].filter(
+    const notes = [sealed.length ? adminSealedListNote(month, names, dil) : null, frozen.length ? frozenOpeningListNote(frozen.map((x) => x.name), dil) : null].filter(
       (x): x is string => x !== null,
     );
     return { issue: null, note: notes.length ? notes.join(" ") : null };
   }
   if (!sealed.length) return { issue: null, note: null };
   if (sealed.some((x) => x.branchId === branchId)) return { issue: STAFF_SEALED_COUNT_MESSAGE, note: null };
-  return { issue: staffSealedListIssue(month, names), note: null };
+  return { issue: hataKaydet(ikiDilde((dil) => staffSealedListIssue(month, names, dil))), note: null };
 }
 
 /**

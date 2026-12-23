@@ -28,7 +28,7 @@ import type { ModposDayView } from "@/lib/cash-modpos";
 import { cardDiffLabel, reportFlags } from "@/lib/cash-attention";
 import type { SheetCashOutRow } from "@/lib/cash-outs";
 import { okcHasFigures } from "@/lib/okc-z";
-import { IMPORTED_LABEL, type CashMonthTotals, type ImportedDayView } from "@/lib/kasa-gunden-gune";
+import { type CashMonthTotals, type ImportedDayView, importedLabel } from "@/lib/kasa-gunden-gune";
 import { longDateTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 import { cashReportWhatsapp, deleteCashReport, resendCashReportEmail } from "@/server/actions/cash-report";
@@ -40,6 +40,9 @@ import { DIFF_TONE, type OkcAdminView } from "./cash-summary";
 import { useKasaParasi } from "./kasa-parasi";
 import { ReportSheet } from "./report-sheet";
 import { kurus } from "@/lib/money";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
+import { kasaGunMetin } from "./gun-metin";
 
 /** Raporların fotoğrafları (rapor kimliğine göre): fotoğraftan farklı yazılanlar, alarm sayılanlar, WhatsApp ekleri */
 export type CashHistoryPhotos = Record<
@@ -60,10 +63,13 @@ export type CashHistoryPhotos = Record<
 /** Ay özetinin rakamları: hesap src/lib/kasa-gunden-gune.ts monthTotals (yalnız kasa raporları) */
 export type { CashMonthTotals };
 
-const shortDay = (date: string) => longDateTR(date).replace(/ (\S+) (\S+)$/, (_, m: string, d: string) => ` ${m.slice(0, 3)} ${d}`);
+const shortDay = (date: string, dil: Dil) => longDateTR(date, dil).replace(/ (\S+) (\S+)$/, (_, m: string, d: string) => ` ${m.slice(0, 3)} ${d}`);
 
 /** "Sayan Ayşe · gönderen Mehmet"; aynı kişiyse ya da eski raporsa yalnız gönderen */
-const whoOf = (r: CashReportDTO) => (r.countedByName && r.countedByName !== r.submittedByName ? `Sayan ${r.countedByName} · gönderen ${r.submittedByName}` : r.submittedByName);
+const whoOf = (r: CashReportDTO, dil: Dil) => {
+  const soz = kasaGunMetin(dil);
+  return (r.countedByName && r.countedByName !== r.submittedByName ? soz.cashHistory.sayanGonderen(r.countedByName, r.submittedByName) : r.submittedByName);
+};
 
 /**
  * Yöneticinin günden güne kasa görünümü: ayın her günü bir satır (rapor girilmeyen gün de görünür), kasa farkı renkli
@@ -149,6 +155,8 @@ export function CashHistory({
   /** Ülkesi TR olmayan şubede (KP-10) kasa raporunun WhatsApp metni yok: düğme çizilmez, metin istenmez */
   whatsappHere?: boolean;
 }) {
+  const dil = useDil();
+  const soz = useMetin(kasaGunMetin);
   const para = useKasaParasi();
   const { money } = para;
   const [open, setOpen] = useState<CashReportDTO | null>(null);
@@ -157,17 +165,17 @@ export function CashHistory({
   const net = kurus(totals.over - totals.short);
   const checks = Object.values(carry);
   /** İş günü kapandıktan sonra kasa alanı değiştirilerek düzeltilen rapor */
-  const lateEdited = (r: CashReportDTO) => r.revision > 1 && historyOf(r, revisions[r.id] ?? [], para).entries.some((e) => e.late);
+  const lateEdited = (r: CashReportDTO) => r.revision > 1 && historyOf(r, revisions[r.id] ?? [], para, undefined, dil).entries.some((e) => e.late);
   const reported = days.flatMap((d) => (d.report ? [d.report] : []));
   const flags = { carry: reported.filter((r) => carry[r.date]).length, late: reported.filter(lateEdited).length };
-  const flagText = [flags.carry ? `${flags.carry} gün açılış devirden farklı` : null, flags.late ? `${flags.late} sonradan düzeltme` : null].filter(Boolean).join(" · ");
+  const flagText = [flags.carry ? soz.cashHistory.gunAcilisDevirdenFarkli(flags.carry) : null, flags.late ? soz.cashHistory.sonradanDuzeltme(flags.late) : null].filter(Boolean).join(" · ");
 
   function remove() {
     if (!open) return;
     start(async () => {
       const res = await deleteCashReport(open.id);
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`${longDateTR(open.date)} raporu silindi`);
+      toast.success(soz.cashHistory.raporuSilindi(longDateTR(open.date, dil)));
       setConfirmDelete(false);
       setOpen(null);
     });
@@ -178,8 +186,8 @@ export function CashHistory({
     start(async () => {
       const res = await resendCashReportEmail(open.id);
       if (!res.ok) return void toast.error(res.error);
-      if (res.data.status === "sent") toast.success(`E-posta ${res.data.to} adrese gitti`);
-      else toast.error(res.data.error ?? "E-posta gitmedi");
+      if (res.data.status === "sent") toast.success(soz.cashHistory.ePostaAdreseGitti(res.data.to));
+      else toast.error(res.data.error ?? soz.cashHistory.ePostaGitmedi);
     });
   }
 
@@ -211,8 +219,8 @@ export function CashHistory({
     <Card>
       <CardHeader
         icon={<CalendarDays />}
-        title={branch ? `Günden güne · ${branch.name}` : "Günden güne"}
-        description="Her akşam personelin girdiği kasa raporu; dokununca ayrıntısı"
+        title={branch ? soz.cashHistory.gundenGune(branch.name) : soz.cashHistory.gundenGune2}
+        description={soz.cashHistory.herAksamPersonelinGirdigi}
         actions={
           month && months.length > 1 ? (
             // Panelin ortak ay seçicisi (docs/TASARIM.md: telefonda 16px yazı, dokunmatikte 44px; öbür parametreler
@@ -221,13 +229,13 @@ export function CashHistory({
           ) : (
           <div className="flex items-center gap-1">
             {prevHref ? (
-              <ButtonLink href={prevHref} variant="ghost" size="icon-sm" aria-label="Önceki ay" scroll={false}>
+              <ButtonLink href={prevHref} variant="ghost" size="icon-sm" aria-label={soz.cashHistory.oncekiAy} scroll={false}>
                 <ChevronLeft size={16} />
               </ButtonLink>
             ) : null}
             <span className={cn("text-sm font-medium text-ink", (prevHref || nextHref) && "min-w-[7.5rem] text-center")}>{monthLabel}</span>
             {nextHref ? (
-              <ButtonLink href={nextHref} variant="ghost" size="icon-sm" aria-label="Sonraki ay" scroll={false}>
+              <ButtonLink href={nextHref} variant="ghost" size="icon-sm" aria-label={soz.cashHistory.sonrakiAy} scroll={false}>
                 <ChevronRight size={16} />
               </ButtonLink>
             ) : null}
@@ -237,18 +245,18 @@ export function CashHistory({
       />
       {/* Kart geniş ekranda sayfanın üçte ikisi: dört kutu orada sığmaz, rakamlar satır kırar (2xl'de dört sütun) */}
       <div className="grid grid-cols-2 gap-3 px-5 pb-4 sm:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4">
-        <Stat label="Z toplamı" value={money(totals.zTotal)} sub={`Nakit ${money(totals.cash)} · kart ${money(totals.card)}`} compact />
+        <Stat label={soz.cashHistory.zToplami} value={money(totals.zTotal)} sub={soz.cashHistory.nakitKart(money(totals.cash), money(totals.card))} compact />
         {/* Rapor girilmeyen ayda yeşil "Tutuyor" yanlış güven verir */}
         <Stat
-          label="Kasa farkı (net)"
-          value={!totals.reported ? "Rapor yok" : Math.abs(net) < CASH_TOLERANCE ? "Tutuyor" : money(Math.abs(net))}
-          sub={totals.reported && Math.abs(net) >= CASH_TOLERANCE ? (net < 0 ? "eksik" : "fazla") : undefined}
+          label={soz.cashHistory.kasaFarkiNet}
+          value={!totals.reported ? soz.cashHistory.raporYok : Math.abs(net) < CASH_TOLERANCE ? soz.cashHistory.tutuyor : money(Math.abs(net))}
+          sub={totals.reported && Math.abs(net) >= CASH_TOLERANCE ? (net < 0 ? soz.cashHistory.eksik : soz.cashHistory.fazla) : undefined}
           tone={!totals.reported ? "default" : net <= -CASH_TOLERANCE ? "bad" : net >= CASH_TOLERANCE ? "warn" : "good"}
           compact
         />
-        <Stat label="Eksik / fazla" value={`${money(totals.short)} / ${money(totals.over)}`} sub="günlerin toplamı" compact />
+        <Stat label={soz.cashHistory.eksikFazla} value={`${money(totals.short)} / ${money(totals.over)}`} sub={soz.cashHistory.gunlerinToplami} compact />
         <Stat
-          label="Rapor girilen gün"
+          label={soz.cashHistory.raporGirilenGun}
           value={`${totals.reported} / ${totals.days}`}
           tone={totals.reported < totals.days ? "warn" : "default"}
           sub={flagText ? <span className="text-warn">{flagText}</span> : null}
@@ -272,7 +280,7 @@ export function CashHistory({
               const d = imported[date];
               return (
                 <li key={date} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-5 py-3 text-sm">
-                  <span className="w-[7.5rem] shrink-0 font-semibold text-ink tabular">{shortDay(date)}</span>
+                  <span className="w-[7.5rem] shrink-0 font-semibold text-ink tabular">{shortDay(date, dil)}</span>
                   <span className="min-w-[10rem] flex-1">
                     <span className="font-medium text-ink tabular">{d.ciro}</span>
                     <span className="text-ink-mute"> · {d.payments}</span>
@@ -281,7 +289,7 @@ export function CashHistory({
                     {d.kdv ? <span className="block text-xs text-ink-mute tabular">{d.kdv}</span> : null}
                   </span>
                   <Badge tone="gray" className="shrink-0">
-                    {IMPORTED_LABEL}
+                    {importedLabel(dil)}
                   </Badge>
                 </li>
               );
@@ -291,31 +299,30 @@ export function CashHistory({
               const sheet = modposDays[date];
               const sheetLine = sheet ? (
                 <span className="block text-xs text-ink-mute tabular">
-                  Eski kasa kaydı: ciro {money(sheet.zTotal)}
-                  {sheet.open ? " (gün açıkken alındı)" : ""}
+                  {soz.cashHistory.eskiKasaKaydiCiro(money(sheet.zTotal), sheet.open ? soz.cashHistory.gunAcikkenAlindi : "")}
                 </span>
               ) : null;
               return (
                 <li key={date} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm">
-                  <span className="w-[7.5rem] shrink-0 font-medium text-ink-mute tabular">{shortDay(date)}</span>
+                  <span className="w-[7.5rem] shrink-0 font-medium text-ink-mute tabular">{shortDay(date, dil)}</span>
                   {waiting ? (
                     <>
                       <span className="min-w-0 flex-1 text-warn">
-                        Onay bekliyor · {waiting.requestedByName} girdi
+                        {soz.cashHistory.onayBekliyorGirdi(waiting.requestedByName)}
                         {sheetLine}
                       </span>
                       <ButtonLink href={`/panel/onaylar#istek-${waiting.id}`} variant="ghost" size="xs">
-                        İncele
+                        {soz.cashHistory.incele}
                       </ButtonLink>
                     </>
                   ) : (
                     <>
                       <span className="min-w-0 flex-1 text-ink-mute">
-                        Rapor girilmedi
+                        {soz.cashHistory.raporGirilmedi}
                         {sheetLine}
                       </span>
                       <ButtonLink href={dayHref(date)} variant="ghost" size="xs">
-                        <Pencil size={13} /> Gir
+                        <Pencil size={13} />{" "}{soz.cashHistory.gir}
                       </ButtonLink>
                     </>
                   )}
@@ -323,47 +330,46 @@ export function CashHistory({
               );
             }
             // Z tutmuyor, kart farkı, yazarkasa tutmuyor: tek gün görünümünün döküm özetiyle aynı kural (cash-attention.ts)
-            const { paymentsOff, cardDiff, okcOff } = reportFlags(report, para, photos[report.id]?.extras ?? {});
+            const { paymentsOff, cardDiff, okcOff } = reportFlags(report, para, photos[report.id]?.extras ?? {}, dil);
             // Yazarkasa Z'si (ilk girildiği günden sonra) hiç girilmemiş
             const okcMissing = !okcHasFigures(report) && report.zTotal > 0 && okcFirst !== null && date > okcFirst;
             return (
               <li key={date}>
                 <button type="button" onClick={() => setOpen(report)} className="flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-left hover:bg-panel/60">
-                  <span className="w-[7.5rem] shrink-0 text-sm font-semibold text-ink tabular">{shortDay(date)}</span>
+                  <span className="w-[7.5rem] shrink-0 text-sm font-semibold text-ink tabular">{shortDay(date, dil)}</span>
                   {/* En az 10rem: telefonda rozetler çoğalınca (açılış, düzeltme, fotoğraf) metin ezilmez, rozetler alt satıra iner */}
                   <span className="min-w-[10rem] flex-1 text-sm">
                     <span className="font-medium text-ink tabular">{money(report.zTotal)}</span>
                     <span className="text-ink-mute">
-                      {" "}
-                      · nakit {money(report.cash)} · kart {money(report.card)}
+                      {" "}{soz.cashHistory.nakitKart2(money(report.cash), money(report.card))}
                     </span>
                     <span className="block text-xs text-ink-mute">
-                      <span className="tabular">{reportNo(report.date)}</span> · {whoOf(report)}
-                      {report.revision > 1 ? ` · ${report.revision - 1} kez düzeltildi` : ""}
+                      <span className="tabular">{reportNo(report.date)}</span> · {whoOf(report, dil)}
+                      {report.revision > 1 ? soz.cashHistory.kezDuzeltildi(report.revision - 1) : ""}
                       {lateApproved[report.id] ? ` · ${lateApproved[report.id]}` : ""}
-                      {report.emailStatus === "failed" ? " · e-posta gitmedi" : ""}
+                      {report.emailStatus === "failed" ? soz.cashHistory.ePostaGitmedi2 : ""}
                       {report.note ? ` · ${report.note.slice(0, 60)}${report.note.length > 60 ? "…" : ""}` : ""}
                     </span>
                   </span>
                   <span className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5">
-                    {photos[report.id]?.photos.length ? <Camera size={14} className="text-ink-mute" aria-label="Fotoğraflı" role="img" /> : null}
-                    {lateApproved[report.id] ? <Badge tone="gray">Geç girildi</Badge> : null}
-                    {photos[report.id]?.suspicious.length ? <Badge tone="amber">Fotoğraftan farklı</Badge> : null}
-                    {photos[report.id]?.extras.asilposDiffs?.length ? <Badge tone="amber">AsilPOS&apos;tan farklı</Badge> : null}
-                    {photos[report.id]?.asilposPhoto === "fark" ? <Badge tone="amber">Fiş AsilPOS&apos;tan farklı</Badge> : null}
-                    {photos[report.id]?.asilposPhoto === "okunamadi" ? <Badge tone="amber">Gün sonu fotoğrafı okunamadı</Badge> : null}
-                    {photos[report.id]?.asilposPhoto === "bakin" ? <Badge tone="amber">Gün sonu fotoğrafına bakın</Badge> : null}
-                    {photos[report.id]?.asilposPhoto === "bekliyor" ? <Badge tone="gray">Gün sonu fotoğrafı yok</Badge> : null}
-                    {carry[report.date] ? <Badge tone="amber">Açılış devirden farklı</Badge> : null}
-                    {lateEdited(report) ? <Badge tone="amber">Ertesi gün düzeltildi</Badge> : null}
+                    {photos[report.id]?.photos.length ? <Camera size={14} className="text-ink-mute" aria-label={soz.cashHistory.fotografli} role="img" /> : null}
+                    {lateApproved[report.id] ? <Badge tone="gray">{soz.cashHistory.gecGirildi}</Badge> : null}
+                    {photos[report.id]?.suspicious.length ? <Badge tone="amber">{soz.cashHistory.fotograftanFarkli}</Badge> : null}
+                    {photos[report.id]?.extras.asilposDiffs?.length ? <Badge tone="amber">{soz.cashHistory.asilposFarkli}</Badge> : null}
+                    {photos[report.id]?.asilposPhoto === "fark" ? <Badge tone="amber">{soz.cashHistory.fisAsilposFarkli}</Badge> : null}
+                    {photos[report.id]?.asilposPhoto === "okunamadi" ? <Badge tone="amber">{soz.cashHistory.gunSonuFotografiOkunamadi}</Badge> : null}
+                    {photos[report.id]?.asilposPhoto === "bakin" ? <Badge tone="amber">{soz.cashHistory.gunSonuFotografinaBakin}</Badge> : null}
+                    {photos[report.id]?.asilposPhoto === "bekliyor" ? <Badge tone="gray">{soz.cashHistory.gunSonuFotografiYok}</Badge> : null}
+                    {carry[report.date] ? <Badge tone="amber">{soz.cashHistory.acilisDevirdenFarkli}</Badge> : null}
+                    {lateEdited(report) ? <Badge tone="amber">{soz.cashHistory.ertesiGunDuzeltildi}</Badge> : null}
                     {/* Fişsiz çıkış: "Gün içinde çıkan" kasadan çıkan satırlarından fazla (bulgu 2; onay kartıyla aynı hesap) */}
-                    {photos[report.id]?.extras.unreceipted ? <Badge tone="amber">{unreceiptedLabel(photos[report.id]?.extras.unreceipted ?? 0, para)}</Badge> : null}
-                    {paymentsOff ? <Badge tone="amber">Z tutmuyor</Badge> : null}
-                    {cardDiff !== null ? <Badge tone="amber">{cardDiffLabel(cardDiff, para)}</Badge> : null}
-                    {okcOff ? <Badge tone="amber">Yazarkasa tutmuyor</Badge> : null}
-                    {okcMissing ? <Badge tone="gray">Yazarkasa Z yok</Badge> : null}
+                    {photos[report.id]?.extras.unreceipted ? <Badge tone="amber">{unreceiptedLabel(photos[report.id]?.extras.unreceipted ?? 0, para, dil)}</Badge> : null}
+                    {paymentsOff ? <Badge tone="amber">{soz.cashHistory.zTutmuyor}</Badge> : null}
+                    {cardDiff !== null ? <Badge tone="amber">{cardDiffLabel(cardDiff, para, dil)}</Badge> : null}
+                    {okcOff ? <Badge tone="amber">{soz.cashHistory.yazarkasaTutmuyor}</Badge> : null}
+                    {okcMissing ? <Badge tone="gray">{soz.cashHistory.yazarkasaZYok}</Badge> : null}
                     <Badge tone={DIFF_TONE[diffKind(report.cashDiff)]} dot>
-                      {diffText(report.cashDiff, para)}
+                      {diffText(report.cashDiff, para, dil)}
                     </Badge>
                   </span>
                 </button>
@@ -372,30 +378,30 @@ export function CashHistory({
           })}
         </ul>
       ) : (
-        <p className="border-t border-line px-5 py-6 text-sm text-ink-mute">Bu ayda gün yok.</p>
+        <p className="border-t border-line px-5 py-6 text-sm text-ink-mute">{soz.cashHistory.buAydaGunYok}</p>
       )}
 
       <Dialog
         open={open !== null}
         onClose={() => setOpen(null)}
-        title={open ? `Kasa raporu · ${reportNo(open.date)}` : ""}
-        description={open ? `${longDateTR(open.date)} · ${whoOf(open)}${open.revision > 1 ? ` · ${open.revision - 1} kez düzeltildi` : ""}` : undefined}
+        title={open ? soz.cashHistory.kasaRaporu(reportNo(open.date)) : ""}
+        description={open ? `${longDateTR(open.date, dil)} · ${whoOf(open, dil)}${open.revision > 1 ? soz.cashHistory.kezDuzeltildi(open.revision - 1) : ""}` : undefined}
         size="lg"
         footerStart={
           <Button variant="ghost" onClick={() => setConfirmDelete(true)} disabled={pending} className="text-bad">
-            <Trash2 size={15} /> Sil
+            <Trash2 size={15} />{" "}{soz.cashHistory.sil}
           </Button>
         }
         footer={
           <>
             {open?.emailStatus === "failed" ? (
               <Button variant="secondary" onClick={resend} disabled={pending}>
-                <RotateCw size={15} /> E-postayı yeniden gönder
+                <RotateCw size={15} />{" "}{soz.cashHistory.ePostayiYenidenGonder}
               </Button>
             ) : null}
             {open ? (
               <ButtonLink href={dayHref(open.date)} variant="secondary">
-                <Pencil size={15} /> Düzenle
+                <Pencil size={15} />{" "}{soz.cashHistory.duzenle}
               </ButtonLink>
             ) : null}
             {open && whatsappHere ? (
@@ -426,7 +432,7 @@ export function CashHistory({
             unreceipted={openPhotos?.extras.unreceipted ?? null}
             photos={openPhotos?.photos ?? []}
             photoDiffs={openPhotos?.diffs ?? []}
-            emailError={open.emailStatus === "failed" ? (open.emailError ?? "bilinmeyen hata") : null}
+            emailError={open.emailStatus === "failed" ? (open.emailError ?? soz.cashHistory.bilinmeyenHata) : null}
             okcAdmin={okcAdmin[open.id] ?? null}
             canDeletePhoto={canDeletePhoto}
             revisions={revisions[open.id] ?? []}
@@ -439,9 +445,9 @@ export function CashHistory({
         onClose={() => setConfirmDelete(false)}
         onConfirm={remove}
         pending={pending}
-        title={open ? `${longDateTR(open.date)} raporu silinsin mi?` : "Rapor silinsin mi?"}
-        description="Rapor ve günün kasa farkı listeden kalkar; personel o günü yeniden girebilir. Gönderilmiş e-posta geri alınmaz."
-        confirmLabel="Sil"
+        title={open ? soz.cashHistory.raporuSilinsinMi(longDateTR(open.date, dil)) : soz.cashHistory.raporSilinsinMi}
+        description={soz.cashHistory.raporVeGununKasa}
+        confirmLabel={soz.cashHistory.sil}
       />
     </Card>
   );

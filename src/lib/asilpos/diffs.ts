@@ -102,7 +102,8 @@ const diffShown = (d: AsilposDiff, x: number | string, para: ParaBicimi) => (d.f
 /** "Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)" */
 export function asilposDiffText(d: AsilposDiff, para: ParaBicimi, dil: Dil = "tr"): string {
   const m = asilposKasaMetin(dil);
-  return m.diffs.asilpos(d.label, diffShown(d, d.saved, para), diffShown(d, d.asilpos, para));
+  // Fark sunucuda Türkçe kurulmuş olabilir: alanın adı okuyanın dilinde yeniden yazılır
+  return m.diffs.asilpos(DIFF_LABELS(m)[d.field], diffShown(d, d.saved, para), diffShown(d, d.asilpos, para));
 }
 
 /** Rapor metninin satırı: "AsilPOS'tan farklı yazılan: Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)" */

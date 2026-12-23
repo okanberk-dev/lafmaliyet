@@ -4,7 +4,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { terimTanimi, type TerimAdi } from "@/lib/terimler";
+import { useIstekDili } from "@/components/dil/dil-saglayici";
+import { terimMetni, type TerimAdi } from "@/lib/terimler";
 import { cn } from "@/lib/utils";
 
 import { balonKonumu, terimAcikMi, type TerimOlay } from "./terim-core";
@@ -25,7 +26,7 @@ import { balonKonumu, terimAcikMi, type TerimOlay } from "./terim-core";
  * Etiket, düğme ya da bağlantının içine konmaz (iç içe etkileşimli öğe olur).
  */
 export function Terim({ ad, children, className }: { ad: TerimAdi; children?: ReactNode; className?: string }) {
-  const tanim = terimTanimi(ad);
+  const tanim = terimMetni(ad, useIstekDili());
   const ref = useRef<HTMLSpanElement>(null);
   const pointer = useRef<string>("");
   const id = useId();

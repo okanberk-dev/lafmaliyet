@@ -3,7 +3,6 @@
 // alış fiyatı ve FIFO yürüyüşündeki etkisi; formun bu cihazdaki taslağı (yarım kalan mal girişi). Veritabanlı:
 // tests/stok-defteri-mal-girisi-db.test.ts.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { moveSourceText, onHand, type LedgerOpening } from "../src/lib/stok-defteri";
@@ -23,6 +22,7 @@ import {
   staleEntryDraftKeys,
   type EntryDraft,
 } from "../src/lib/stok-defteri/mal-girisi-taslak";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const row = (o: Partial<StockEntryRow> & Pick<StockEntryRow, "id" | "qty">): StockEntryRow => ({ date: "2026-12-03", kind: "giris", ingredientId: 1, amount: null, voidedAt: null, ...o });
 
@@ -279,7 +279,7 @@ test("taslak: çıkış penceresi taslak duruyorsa kalır der, durmuyorsa (düze
 });
 
 test("taslak: form kişi, şube ve iş günüyle kurulu; kayıtta ve Sil'de silinir, gönderim gövdesine dokunulmaz", () => {
-  const src = readFileSync(new URL("../src/app/panel/sayim/mal-girisi/entry-form.tsx", import.meta.url), "utf8");
+  const src = yalinKaynak("src/app/panel/sayim/mal-girisi/entry-form.tsx");
   assert.match(src, /const draftKey = entryDraftKey\(\{ userId, branch: branchId, day: today \}\);/);
   assert.match(src, /const \[leaveHref, setLeaveHref\] = useLeaveGuard\(dirty, BRANCH_LEAVE\);/);
   // Başarılı kayıt taslağı siler (formu sıfırlamadan önce); "Sil" de
@@ -291,7 +291,7 @@ test("taslak: form kişi, şube ve iş günüyle kurulu; kayıtta ve Sil'de sili
   const submit = src.slice(src.indexOf("const submit = () => {"), src.indexOf("run(async () => {", src.indexOf("const submit = () => {")));
   assert.doesNotMatch(submit, /draft|Draft/, "doğrulama taslağa bakmaz");
   assert.match(src, /addStockEntries\(\{ kind, date, lines: parsed, supplier: supplier\.trim\(\) \|\| null, note: why \|\| null, clientKey, branchId, invoiceId: kind === "giris" && invoiceId \? Number\(invoiceId\) : null \}\)/);
-  const page = readFileSync(new URL("../src/app/panel/sayim/mal-girisi/page.tsx", import.meta.url), "utf8");
+  const page = yalinKaynak("src/app/panel/sayim/mal-girisi/page.tsx");
   assert.match(page, /key=\{`\$\{branch\.id\}:\$\{today\}`\}/, "şube ya da gün değişince form baştan kurulur");
   assert.match(page, /userId=\{user\.id\}/);
 });
@@ -300,6 +300,6 @@ test("taslak: aynı gönderimin ikinci kez gelişi kullanıcıya sonradan eklene
   assert.match(REPEATED_ENTRY_TEXT, /ikinci kez yazmamak/);
   assert.match(REPEATED_ENTRY_TEXT, /eklediyseniz ya da değiştirdiyseniz onlar kaydedilmedi/);
   assert.match(REPEATED_ENTRY_TEXT, /Son kayıtlar/);
-  const form = readFileSync("src/app/panel/sayim/mal-girisi/entry-form.tsx", "utf8");
+  const form = yalinKaynak("src/app/panel/sayim/mal-girisi/entry-form.tsx");
   assert.match(form, /toast\.warning\("Bu kayıt zaten yazılmıştı", \{ description: REPEATED_ENTRY_TEXT/);
 });

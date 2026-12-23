@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 
 import { eq, inArray, sql } from "drizzle-orm";
 
+import { zMetin } from "@/lib/dil/hata";
+import { stokHata } from "@/lib/stok-hata-metin";
 import { num } from "@/lib/format";
 import { isGoodsCategory } from "@/lib/invoice-categories";
 import { baseQtyOf, entryUnits, type EntryFormKind } from "@/lib/stok-defteri/mal-girisi";
@@ -66,13 +68,13 @@ async function linesIssue(db: DB, lines: readonly EntryLineIn[]): Promise<{ ok: 
     .from(s.ingredients)
     .where(inArray(s.ingredients.id, ids));
   const byId = new Map(known.map((k) => [k.id, k]));
-  if (ids.some((id) => !byId.has(id))) return { ok: false, field: "malzeme", message: "Malzeme bulunamadı; sayfayı yenileyin" };
+  if (ids.some((id) => !byId.has(id))) return { ok: false, field: "malzeme", message: zMetin(stokHata, (m) => m.malzemeBulunamadiSayfayiYenileyin2) };
   const passive = known.find((k) => !k.active);
-  if (passive) return { ok: false, field: "malzeme", message: `${passive.name} kullanımdan kaldırılmış; sayfayı yenileyin` };
+  if (passive) return { ok: false, field: "malzeme", message: zMetin(stokHata, (m) => m.malzemePasif(passive.name)) };
   // Birim ve çarpan sunucuda malzemeden: sayım birimi ya da malzemenin kendi birimi (çarpan 1)
   for (const l of lines) {
     const ing = byId.get(l.ingredientId)!;
-    if (!entryUnits(ing).some((u) => u.unit === l.unit && Math.abs(u.factor - l.factor) < 1e-9)) return { ok: false, field: "birim", message: `${ing.name}: birim değişmiş; sayfayı yenileyin` };
+    if (!entryUnits(ing).some((u) => u.unit === l.unit && Math.abs(u.factor - l.factor) < 1e-9)) return { ok: false, field: "birim", message: zMetin(stokHata, (m) => m.birimDegismis(ing.name)) };
   }
   return { ok: true, byId };
 }
@@ -94,10 +96,10 @@ export async function linkableInvoiceIssue(db: DB, branchId: string, invoiceId: 
     .from(inv)
     .where(eq(inv.id, invoiceId))
     .limit(1);
-  if (!row) return "Fatura bulunamadı; sayfayı yenileyin";
-  if (row.branchId !== branchId) return "Fatura bu şubenin değil";
-  if (row.source !== "manual" || !isGoodsCategory(await readInvoiceCategories(db), row.category)) return "Yalnız elle girilmiş mal alışı faturasına bağlanır";
-  if (row.lines > 0) return "Bu faturanın kalemleri zaten geldi: stoğa kalemleriyle girer, mal girişi gerekmez";
+  if (!row) return zMetin(stokHata, (m) => m.faturaBulunamadi);
+  if (row.branchId !== branchId) return zMetin(stokHata, (m) => m.faturaBaskaSube);
+  if (row.source !== "manual" || !isGoodsCategory(await readInvoiceCategories(db), row.category)) return zMetin(stokHata, (m) => m.faturaElleDegil);
+  if (row.lines > 0) return zMetin(stokHata, (m) => m.faturaKalemli);
   return null;
 }
 
@@ -208,7 +210,7 @@ export async function writeStockTransfer(a: {
   db?: DB;
 }): Promise<WriteEntriesResult> {
   const db = a.db ?? getDb();
-  if (a.fromBranchId === a.toBranchId) return { ok: false, field: "sube", message: "Çıkan ve giren şube aynı olamaz" };
+  if (a.fromBranchId === a.toBranchId) return { ok: false, field: "sube", message: zMetin(stokHata, (m) => m.ayniSube) };
   if (await stockEntryRepeated(db, a.clientKey)) return { ok: true, count: a.lines.length, repeated: true, names: [] };
   const branchNames = new Map((await db.select({ id: s.branches.id, name: s.branches.name }).from(s.branches).where(inArray(s.branches.id, [a.fromBranchId, a.toBranchId]))).map((b) => [b.id, b.name]));
   const sides = [a.fromBranchId, a.toBranchId].map((id) => ({ id, label: branchNames.get(id) ?? id }));

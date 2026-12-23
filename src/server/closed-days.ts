@@ -9,7 +9,6 @@ import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import {
   branchChecklistRuns,
   branchStaffWrites,
-  CLOSED_TEXT,
   closedText,
   ClosedDayPayload,
   closedDaysIn,
@@ -32,6 +31,7 @@ import type { Dil } from "@/lib/dil";
 import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { countedTillIds, switchDayFor } from "@/lib/pos/tills";
+import { zBosluguMetin } from "@/lib/istek-notu-metin";
 import { addDays, longDateTR } from "@/lib/reminders";
 import type { StaffRequestStatus } from "@/lib/staff-requests";
 import type { CurrentUser } from "@/server/auth/dal";
@@ -115,7 +115,8 @@ export async function closedDayRefusal(date: string, role: "admin" | "staff", db
   if (role === "admin") return null;
   if (!(await isClosedDay(date, db, branchId))) return null;
   const [sube] = branchId ? await db.select({ isTuru: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)) : [];
-  return isYeriMetni(CLOSED_TEXT.refusal, sube?.isTuru);
+  // Kayıtlı metin: yazan eylem ve çekirdek düz metni atar, ekranda okuyanın dilinde çıkar (cozHata)
+  return hataKaydet(ikiDilde((dil) => isYeriMetni(closedText(dil).refusal, sube?.isTuru)));
 }
 
 /**
@@ -495,7 +496,7 @@ export async function onNextReport(tx: Tx, report: { date: string; branchId: str
   const gap = zGapOf(day, prev, { date: report.date, zNo: report.zNo }, others);
   if (gap?.level === "red") {
     for (const row of rows) {
-      if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, report.branchId, `Z no boşluğu: ${gap.text}`, now);
+      if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, report.branchId, zBosluguMetin.tr.kalkti(gap.text), now);
       else await logIn(tx, null, "Kapalı aralığa rapor girildi", `${longDateTR(day)} kapalı işaretli ama ${gap.text}; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin`, report.branchId);
     }
     return;

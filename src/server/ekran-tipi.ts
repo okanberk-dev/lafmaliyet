@@ -3,10 +3,10 @@ import "server-only";
 import { navAdi, screenFeatureOn } from "@/components/panel/nav";
 import { branchFeatures, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { type BranchRow, type BranchScope, tillBranches } from "@/lib/branches";
-import { type DilliMetin, ikiDilde } from "@/lib/dil/hata";
-import { ekranParadaAcik, ekranParaKaydi, paraKapaliHatasiMetni } from "@/lib/ekran-para";
+import { type DilliMetin, hataKaydet, ikiDilde } from "@/lib/dil/hata";
+import { EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaKaydi, paraKapaliHatasiMetni } from "@/lib/ekran-para";
 import { kararHata } from "@/lib/karar-hata-metin";
-import { ekranTipteAcik, type SubeTipi, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
+import { ekranTipteAcik, type SubeTipi, TIPLI_EKRANLAR, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 
 import { currentBranchScope } from "./branch-scope";
 import { listBranches } from "./branches";
@@ -23,6 +23,12 @@ import { UserError } from "./user-error";
  * biçimleyiciye geçmemiş ekranın sayfası "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der, tutar yazan
  * eylemleri reddedilir. İki boyut birlikte kapalıysa tipin metni gelir.
  */
+
+// Ret metin olarak da dolaşır (ekranKapaliHatasi): Kasa, Sayım ve Faturalar'ınki (Tahmini stok faturanın şubesini seçer)
+// defterden kişinin diline çevrilir (docs/DIL.md › Hata iletileri)
+const CEVRILMIS_EKRAN = /^\/panel\/(kasa|sayim|faturalar)(\/|$)/;
+for (const e of TIPLI_EKRANLAR) if (CEVRILMIS_EKRAN.test(e.href)) hataKaydet(ikiDilde((dil) => tipKapaliMetni(e, dil).baslik));
+for (const href of Object.keys(EKRAN_PARA_SINIFI)) if (CEVRILMIS_EKRAN.test(href)) hataKaydet(paraReddi(href));
 
 /**
  * Kapsamın ekran koşulu (tip ve para birimi), isteğin kişisiyle: şubelerle sınırlı yöneticinin "Tümü"sünde ve online kanalında

@@ -182,6 +182,10 @@ describe("Tahmini stok: AsilPOS'un sayıldığı ilk gün", { skip: !SERVER_URL 
     const one = await estimate.loadReceiptInvoices("2026-09-01", "2026-11-25", db, 1);
     assert.equal(one.invoices.length, 1);
     assert.equal(one.unassigned, 2);
+    // Miktar ekranın dilinde yazılır: Türkçede virgül, İngilizcede nokta
+    await db.update(s.parasutProductLinks).set({ factor: 1125 }).where(eq(s.parasutProductLinks.productKey, "p:sut"));
+    const kalem = async (dil: "tr" | "en") => (await estimate.loadReceiptInvoices("2026-09-01", "2026-11-25", db, 1, undefined, dil)).invoices[0].items;
+    assert.deepEqual([await kalem("tr"), await kalem("en")], [["Süt 13,5 LT"], ["Süt 13.5 LT"]]);
   });
 
   test("Marina'nın online ay kaydı ayrı anahtarda: loadSiteSales görmez; şubesiz (eski site) yanıt yazılmaz", async () => {

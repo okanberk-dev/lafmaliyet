@@ -4,9 +4,11 @@ import { and, eq, gte, isNull, lte, or } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { businessDate } from "@/lib/cash-report";
 import { tillBranches } from "@/lib/branches";
-import { CLOSED_AHEAD_TEXT, CLOSED_REASON_MAX, closedSpecialTitle } from "@/lib/closed-days";
+import { CLOSED_AHEAD_TEXT, closedAheadText, CLOSED_REASON_MAX, closedSpecialTitle } from "@/lib/closed-days";
 import { foldTR, specialSummary } from "@/lib/ozel-gun";
 import { rangeTR } from "@/lib/takvim";
 import { addDays, daysBetween, isCalendarDate } from "@/lib/reminders";
@@ -40,15 +42,15 @@ const zDay = (empty: string) =>
 
 const specialInput = z.object({
   id: z.number().int().positive().optional(),
-  kind: z.enum(["derbi", "avm", "kampanya", "kapali", "diger"], { message: "Ne olduğunu seçin" }),
-  title: z.string({ message: "Ad gerekli" }).trim().min(1, "Ad gerekli").max(60, "Ad en çok 60 karakter"),
-  dateFrom: zDay("Başlangıç gününü seçin"),
-  dateTo: z.union([zDay("Bitiş gününü seçin"), z.literal(""), z.null()]).optional(),
-  effect: z.union([z.literal(0.3), z.literal(0.15), z.literal(0), z.literal(-0.15), z.literal(-0.3)], { message: "Satışa etkisini seçin" }),
+  kind: z.enum(["derbi", "avm", "kampanya", "kapali", "diger"], { message: zMetin(kasaHata, (m) => m.neOldugunuSecin) }),
+  title: z.string({ message: zMetin(kasaHata, (m) => m.adGerekli) }).trim().min(1, zMetin(kasaHata, (m) => m.adGerekli)).max(60, zMetin(kasaHata, (m) => m.adEnCok60Karakter)),
+  dateFrom: zDay(zMetin(kasaHata, (m) => m.baslangicGununuSecin)),
+  dateTo: z.union([zDay(zMetin(kasaHata, (m) => m.bitisGununuSecin)), z.literal(""), z.null()]).optional(),
+  effect: z.union([z.literal(0.3), z.literal(0.15), z.literal(0), z.literal(-0.15), z.literal(-0.3)], { message: zMetin(kasaHata, (m) => m.satisaEtkisiniSecin) }),
   note: z
     .string()
     .trim()
-    .max(200, "Not en çok 200 karakter")
+    .max(200, zMetin(kasaHata, (m) => m.notEnCok200Karakter))
     .nullish()
     .transform((v) => v || null),
   /**
@@ -80,16 +82,16 @@ export async function saveSpecialDay(input: SpecialDayInput): Promise<ActionResu
     const me = await requireAdmin("sube");
     const d = specialInput.parse(input);
     const dateTo = d.dateTo || d.dateFrom;
-    if (dateTo < d.dateFrom) throw new UserError("Bitiş başlangıçtan önce olamaz");
-    if (daysBetween(d.dateFrom, dateTo) + 1 > MAX_SPAN_DAYS) throw new UserError(`En çok ${MAX_SPAN_DAYS} gün seçilebilir`);
+    if (dateTo < d.dateFrom) throw new UserError(dilli(kasaHata, (m) => m.bitisBaslangictanOnceOlamaz));
+    if (daysBetween(d.dateFrom, dateTo) + 1 > MAX_SPAN_DAYS) throw new UserError(dilli(kasaHata, (m) => m.enCokGunSecilebilir(MAX_SPAN_DAYS)));
     const today = businessDate();
-    if (dateTo < addDays(today, -SPECIAL_PAST_DAYS)) throw new UserError(`En çok ${SPECIAL_PAST_DAYS} gün geriye işaretlenebilir`);
-    if (dateTo > addDays(today, SPECIAL_MAX_AHEAD_DAYS)) throw new UserError("En çok 1 yıl ileriye girilebilir");
+    if (dateTo < addDays(today, -SPECIAL_PAST_DAYS)) throw new UserError(dilli(kasaHata, (m) => m.enCokGunGeriyeIsaretlenebilir(SPECIAL_PAST_DAYS)));
+    if (dateTo > addDays(today, SPECIAL_MAX_AHEAD_DAYS)) throw new UserError(dilli(kasaHata, (m) => m.enCok1YilIleriye));
     const effect = d.kind === "kapali" ? -1 : d.effect;
     const values = { kind: d.kind, title: d.title, dateFrom: d.dateFrom, dateTo, effect, note: d.note };
     // Günün şubesi kasası olan (etkin, fiziksel) bir şube olmalı; boş = işletme geneli (bütün şubeler)
     const sentBranch = d.branchId;
-    if (sentBranch && !tillBranches(await listBranches()).some((b) => b.id === sentBranch)) throw new UserError("Şube bulunamadı (sayfayı yenileyin)");
+    if (sentBranch && !tillBranches(await listBranches()).some((b) => b.id === sentBranch)) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadiSayfayiYenileyin2));
     // Personelin yazımlarıyla aynı danışma kilidi (src/server/closed-days.ts lockSpecialDays): çakışma ve sınırlar yarışmaz
     const { id, branchId: dayBranch } = await getDb().transaction(async (tx) => {
       await lockSpecialDays(tx);
@@ -112,7 +114,7 @@ export async function saveSpecialDay(input: SpecialDayInput): Promise<ActionResu
       // Aynı adlı gün başka şubedeyse ikiz değil (Tuzla ve Marina aynı gün "Tadilat" ya da ayrı kampanya olabilir)
       const sameBranch = (r: { branchId: string | null }) => r.branchId === branchId;
       const twin = overlapping.find((r) => r.id !== d.id && foldTR(r.title) === foldTR(d.title) && sameBranch(r));
-      if (twin) throw new UserError(`Bu günlerde aynı adla bir özel gün var (${rangeTR(twin.dateFrom, twin.dateTo)}); onu düzenleyin`);
+      if (twin) throw new UserError(ikiDilde((dil) => kasaHata(dil).buGunlerdeAyniAdlaBir(rangeTR(twin.dateFrom, twin.dateTo, dil))));
       if (d.id) {
         // Son düzenleyen yazılır: yöneticinin dokunduğu personel satırını personel artık değiştiremez
         const [row] = await tx
@@ -120,10 +122,10 @@ export async function saveSpecialDay(input: SpecialDayInput): Promise<ActionResu
           .set({ ...values, branchId, updatedBy: me.id, updatedByName: me.name, updatedAt: new Date() })
           .where(eq(s.specialDays.id, d.id))
           .returning({ id: s.specialDays.id });
-        if (!row) throw new UserError("Özel gün bulunamadı (sayfayı yenileyin)");
+        if (!row) throw new UserError(dilli(kasaHata, (m) => m.ozelGunBulunamadiSayfayiYenileyin));
         // Onaylanmış kapalı gün bildiriminin satırı o günü artık kapatmıyor (tür, gün ya da şube değişti): istek silmedeki
         // gibi "geri alındı" olur, eksik rapor uyarıları geri gelir (denetim 13 Kasım SB-04). Bağlı istek yoksa bir şey yapmaz
-        await recheckClosedRequests(tx, row.id, "Yönetici kapalı işaretini değiştirdi");
+        await recheckClosedRequests(tx, row.id, "Yönetici kapalı işaretini değiştirdi"); // dil-sabit: isteğin kaydı
         return { id: row.id, branchId };
       }
       const [row] = await tx
@@ -148,12 +150,12 @@ export async function deleteSpecialDay(id: number): Promise<ActionResult<Special
     const row = await getDb().transaction(async (tx) => {
       await lockSpecialDays(tx);
       const [gone] = await tx.delete(s.specialDays).where(eq(s.specialDays.id, key)).returning();
-      if (!gone) throw new UserError("Özel gün bulunamadı (sayfayı yenileyin)");
+      if (!gone) throw new UserError(dilli(kasaHata, (m) => m.ozelGunBulunamadiSayfayiYenileyin));
       // Reddedilirse işlem geri alınır, satır kalır
       genelKayitKapisi(gone.branchId, me);
       if (gone.kind === "kapali") await assertMonthOpen(tx, gone.dateFrom);
       // Onaylanmış kapalı gün bildiriminin satırı: istek "geri alındı" olur, eksik rapor uyarıları geri gelir
-      if (gone.kind === "kapali") await revokeClosedRequests(tx, gone.id, "Yönetici kapalı işaretini kaldırdı");
+      if (gone.kind === "kapali") await revokeClosedRequests(tx, gone.id, "Yönetici kapalı işaretini kaldırdı"); // dil-sabit: isteğin kaydı
       return gone;
     });
     const values: SpecialDayValues = {
@@ -185,12 +187,12 @@ export async function deleteSpecialDay(id: number): Promise<ActionResult<Special
  */
 
 const aheadInput = z.object({
-  dateFrom: zDay("Kapalı olacağı günü seçin"),
-  dateTo: z.union([zDay("Son günü seçin"), z.literal(""), z.null()]).optional(),
+  dateFrom: zDay(zMetin(kasaHata, (m) => m.kapaliOlacagiGunuSecin)),
+  dateTo: z.union([zDay(zMetin(kasaHata, (m) => m.sonGunuSecin)), z.literal(""), z.null()]).optional(),
   note: z
     .string()
     .trim()
-    .max(CLOSED_REASON_MAX, `Not en çok ${CLOSED_REASON_MAX} karakter`)
+    .max(CLOSED_REASON_MAX, zMetin(kasaHata, (m) => m.notEnCokKarakter(CLOSED_REASON_MAX)))
     .nullish()
     .transform((v) => v || null),
   branchId: z.string().max(24).nullish(),
@@ -208,9 +210,9 @@ export async function saveClosedDayAhead(input: z.input<typeof aheadInput>): Pro
     const dateTo = d.dateTo || d.dateFrom;
     const today = businessDate();
     if (d.dateFrom <= today) throw new UserError(CLOSED_AHEAD_TEXT.notFuture);
-    if (dateTo < d.dateFrom) throw new UserError("Son gün ilk günden önce olamaz");
-    if (daysBetween(d.dateFrom, dateTo) + 1 > MAX_SPAN_DAYS) throw new UserError(`En çok ${MAX_SPAN_DAYS} gün seçilebilir`);
-    if (dateTo > addDays(today, SPECIAL_MAX_AHEAD_DAYS)) throw new UserError("En çok 1 yıl ileriye girilebilir");
+    if (dateTo < d.dateFrom) throw new UserError(dilli(kasaHata, (m) => m.sonGunIlkGundenOnce));
+    if (daysBetween(d.dateFrom, dateTo) + 1 > MAX_SPAN_DAYS) throw new UserError(dilli(kasaHata, (m) => m.enCokGunSecilebilir(MAX_SPAN_DAYS)));
+    if (dateTo > addDays(today, SPECIAL_MAX_AHEAD_DAYS)) throw new UserError(dilli(kasaHata, (m) => m.enCok1YilIleriye));
     // Formun kasası (başka sekmede seçici değişse de); müdür ve şubesine kilitli hesap yalnız kendi şubesine yazar
     const branchId = await formBranch(d.branchId, "till", { requireExplicit: true });
     const values = { kind: "kapali" as const, title: closedSpecialTitle(d.note), dateFrom: d.dateFrom, dateTo, effect: -1 };
@@ -228,7 +230,7 @@ export async function saveClosedDayAhead(input: z.input<typeof aheadInput>): Pro
           ),
         )
         .limit(1);
-      if (have) throw new UserError(CLOSED_AHEAD_TEXT.overlap(rangeTR(have.dateFrom, have.dateTo)));
+      if (have) throw new UserError(ikiDilde((dil) => closedAheadText(dil).overlap(rangeTR(have.dateFrom, have.dateTo, dil))));
       const [row] = await tx
         .insert(s.specialDays)
         .values({ ...values, note: null, branchId, createdBy: me.id, createdByName: me.name })
@@ -253,7 +255,7 @@ export async function deleteClosedDayAhead(id: number): Promise<ActionResult<nul
     const key = z.number().int().positive().parse(id);
     const today = businessDate();
     const [row] = await getDb().select().from(s.specialDays).where(eq(s.specialDays.id, key)).limit(1);
-    if (!row || row.kind !== "kapali") throw new UserError("Kapalı gün bulunamadı (sayfayı yenileyin)");
+    if (!row || row.kind !== "kapali") throw new UserError(dilli(kasaHata, (m) => m.kapaliGunBulunamadiSayfayiYenileyin));
     genelKayitKapisi(row.branchId, me);
     if (!closedRangeEditable(row, today)) throw new UserError(CLOSED_AHEAD_TEXT.ended);
     // yönetici-kapsamı: genel bütün şubelerin günü sınırlı yöneticiye yukarıda kapandı
@@ -270,12 +272,12 @@ export async function deleteClosedDayAhead(id: number): Promise<ActionResult<nul
         .delete(s.specialDays)
         .where(and(eq(s.specialDays.id, key), eq(s.specialDays.kind, "kapali")))
         .returning();
-      if (!g) throw new UserError("Kapalı gün bulunamadı (sayfayı yenileyin)");
+      if (!g) throw new UserError(dilli(kasaHata, (m) => m.kapaliGunBulunamadiSayfayiYenileyin));
       // Başlamış ya da bitmiş aralığın silinmesi geçmiş günleri yeniden açar: kapalı ayda yapılmaz (docs/DONEM-KAPANISI.md
       // §2a); kilit silmeyle aynı işlemde
       await assertMonthOpen(tx, g.dateFrom);
       // Başlamış aralığın onaylanmış bildirimi "geri alındı" olur, eksik rapor uyarıları geri gelir
-      await revokeClosedRequests(tx, g.id, "Yönetici kapalı işaretini kaldırdı");
+      await revokeClosedRequests(tx, g.id, "Yönetici kapalı işaretini kaldırdı"); // dil-sabit: isteğin kaydı
       return g;
     });
     await logActivity(me, "Kapalı gün silindi", specialSummary(gone), { branchId: gone.branchId });

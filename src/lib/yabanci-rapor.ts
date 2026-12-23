@@ -27,7 +27,9 @@
  */
 
 import { type BranchRow, type BranchScope, tumuMu } from "./branches";
+import { zMetin } from "./dil/hata";
 import { anaParaBiriminde } from "./ekran-para";
+import { paraMetin } from "./para-metin";
 import type { PosCommission } from "./calc/engine";
 import { kararHata } from "./karar-hata-metin";
 import { ortakBicim } from "./dil/ortak-bicim";
@@ -341,15 +343,13 @@ export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: 
  * para biriminde gösterir ve yazdırır. Tuzla ya da "Tümü" seçiliyken (Türk lirası) yabancı para birimli şubenin kaydına,
  * yabancı şube seçiliyken Türkiye şubesinin kaydına yazılmaz
  */
-export const BASKA_PARA_KAYDI =
-  "Bu kayıt başka bir para biriminde tutuluyor; tutar burada yazılmaz. Yazmak için şube seçiciden kaydın şubesini seçin.";
+export const BASKA_PARA_KAYDI = zMetin(paraMetin, (m) => m.baskaParaKaydi);
 
 /**
  * İşletme geneli (şubesiz) kayıt yabancı para birimli şube seçiliyken: işletme geneli kayıtlar Türk lirasıyla tutulur,
  * yabancı şubenin ekranı şilinle yazar
  */
-export const YABANCI_ISLETME_GENELI =
-  "İşletme geneli kayıtlar Türk lirasıyla tutulur; bu şubede yazılmaz. Yazmak için şube seçiciden Tümü'yü seçin.";
+export const YABANCI_ISLETME_GENELI = zMetin(paraMetin, (m) => m.yabanciIsletmeGeneli);
 
 /**
  * Sabit giderin Türkiye'ye özgü alanı (ev sahibi türü, resmi kira ve stopajı, faturadaki KDV, ödemeden kesilen stopaj)

@@ -11,12 +11,11 @@ import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { Dil } from "../src/lib/dil";
-import { parseNumberTR } from "../src/lib/calc/expr";
+import { ortakBicim } from "../src/lib/dil/ortak-bicim";
 import type { CashReportFields } from "../src/lib/cash-report";
 
 import { metin } from "./helpers/sunucu-cizimi";
 
-let Form: ComponentType<Record<string, unknown>>;
 let CashForm: ComponentType<Record<string, unknown>>;
 let Kartlar: ComponentType<Record<string, unknown>>;
 let Saglayici: ComponentType<Record<string, unknown>>;
@@ -29,7 +28,6 @@ before(async () => {
   };
   stub("server-only", {});
   stub("next/navigation", { useRouter: () => ({ push() {}, replace() {}, refresh() {} }), usePathname: () => "/panel/onaylar", useSearchParams: () => new URLSearchParams() });
-  Form = (await import("../src/app/panel/onaylar/kasa-cards")).DuzeltmeFormu as unknown as typeof Form;
   Kartlar = (await import("../src/app/panel/onaylar/kasa-cards")).KasaRequestCards as unknown as typeof Kartlar;
   CashForm = (await import("../src/app/panel/kasa/cash-form")).CashForm as unknown as typeof CashForm;
   Saglayici = (await import("../src/components/dil/dil-saglayici")).DilSaglayici as unknown as typeof Saglayici;
@@ -75,18 +73,16 @@ const ciz = (bilesen: ComponentType<Record<string, unknown>>, dil: Dil) => rende
 const tutarlar = (html: string) => [...metin(html).matchAll(/([\d.,]*\d)\s₺/g)].map((x) => x[1]);
 const kutular = (html: string) => [...html.matchAll(/<input[^>]*\binputMode="decimal"[^>]*>/gi)].flatMap((x) => /value="([^"]+)"/.exec(x[0])?.[1] ?? []);
 
-test("İngilizce Onaylar'da düzeltme formunun tutarları kutularının okuduğu yazımdadır", () => {
-  const html = ciz(Form, "en");
-  const yazilan = tutarlar(html);
-  assert.ok(yazilan.some((t) => parseNumberTR(t) === 16_750.5) && yazilan.some((t) => parseNumberTR(t) === 1_000), yazilan.join(" | "));
-  // Üç haneli kesir yok: "15,500" yazımı bu formda hiç gösterilmez (15,5 okunurdu)
-  for (const t of yazilan) assert.match(t, /^\d{1,3}(\.\d{3})*(,\d{1,2})?$/, t);
-  assert.ok(kutular(html).includes("1250,5"), kutular(html).join(" | "));
-  assert.match(html, /<div lang="tr"/, "bölümün dili kendi kabında yazılı");
-});
-
-test("Türkçe görende formun kendisi: sarmalayıcı hiçbir şey eklemez", () => {
-  assert.equal(ciz(Form, "tr"), ciz(CashForm, "tr"));
+test("düzeltme formunun tutarları kutularının okuduğu yazımdadır, iki dilde de", () => {
+  for (const dil of ["tr", "en"] as const) {
+    const html = ciz(CashForm, dil);
+    const { tutarOku } = ortakBicim(dil);
+    const yazilan = tutarlar(html);
+    assert.ok(yazilan.some((t) => tutarOku(t) === 16_750.5) && yazilan.some((t) => tutarOku(t) === 1_000), `${dil}: ${yazilan.join(" | ")}`);
+    for (const t of yazilan) assert.equal(typeof tutarOku(t), "number", `${dil}: ${t}`);
+    assert.ok(kutular(html).some((k) => tutarOku(k) === 1_250.5), `${dil}: ${kutular(html).join(" | ")}`);
+  }
+  assert.match(metin(ciz(CashForm, "en")), /1,000\s₺/);
 });
 
 /** Geç kasa raporu kartı: 1.000 ₺ teslim, önceki raporun Z no'su 11 */

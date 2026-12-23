@@ -91,7 +91,7 @@ export interface OtherPending {
  * Bu günün raporu için bekleyen düzeltme ve silme istekleri (personelin kasa sayfası): kişinin kendi istekleri tam
  * (kendi yazdığı alanlar), başkalarınınki yalnız tür, ad ve an.
  */
-export async function pendingCashForDay(day: string, me: { id: number }): Promise<{ own: (OwnCorrection | OwnDelete)[]; others: OtherPending[] }> {
+export async function pendingCashForDay(day: string, me: { id: number }, dil: Dil = "tr"): Promise<{ own: (OwnCorrection | OwnDelete)[]; others: OtherPending[] }> {
   // Kasanın şubesinin günü (seçili fiziksel şube, "Tümü"de Tuzla): başka şubenin aynı gündeki istekleri bu formda yok
   const branchId = await currentTillBranch();
   const rows = await getDb()
@@ -114,13 +114,15 @@ export async function pendingCashForDay(day: string, me: { id: number }): Promis
   // arada yöneticinin yaptığı düzeltme formda geri alınmış görünmez (onaydaki birleştirmenin aynısı)
   const report = rows.some((r) => mine(r) && r.kind === "kasa-duzeltme") ? (await getDb().select(MERGE_COLUMNS).from(s.cashReports).where(and(eq(s.cashReports.date, day), eq(s.cashReports.branchId, branchId))).limit(1))[0] : undefined;
   // Önerinin satırları kasanın şubesinin para biriminde
-  const para = rows.some(mine) ? await kayitParasi(branchId) : null;
+  const kayit = rows.some(mine) ? await kayitParasi(branchId) : null;
+  // Satırlar ekranın dilinde; öneriyi rapora uygulayan hesap paranın yazımına bakmaz
+  const para = kayit && ortakBicim(dil).paraBicimi(kayit.birim);
   const own = rows.filter(mine).flatMap((r): (OwnCorrection | OwnDelete)[] => {
     const common = { id: r.id, version: r.version, createdAt: r.createdAt.toISOString(), message: r.message };
     if (r.kind === "kasa-silme") return [{ ...common, kind: "kasa-silme" }];
     const p = CorrectionPayload.safeParse(r.payload);
     if (!p.success || !para) return [];
-    const summary = proposalSummary(p.data.base, p.data.proposed, para);
+    const summary = proposalSummary(p.data.base, p.data.proposed, para, dil);
     return [{ ...common, kind: "kasa-duzeltme", gate: p.data.gate, baseRevision: p.data.baseRevision, proposed: proposedNow(report, p.data, para), lines: summary.lines, result: summary.result, carry: summary.carry }];
   });
   return {

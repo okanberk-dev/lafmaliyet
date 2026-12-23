@@ -33,6 +33,8 @@ import { getDb, schema as s } from "@/server/db";
 import { PAGE_SIZE, ParasutAuthError, ParasutClient, ParasutDeadlineError, ParasutError } from "./client";
 import { MANAGED_QTY_NOTE, NO_PURCHASE_NOTE } from "./constants";
 import { DEFAULT_PARASUT_ACCOUNT, accountNs, parasutKey, parseBillKey, qualifyBillKey } from "@/lib/parasut/accounts";
+import { zMetin } from "@/lib/dil/hata";
+import { parasutHata } from "@/lib/parasut/hata-metin";
 
 import { accountInvoiceBranch, invoiceAccountWhere } from "./accounts";
 import { readParasutConfig } from "./config";
@@ -102,7 +104,7 @@ const SYNC_LOCK = 7_340_212;
  */
 const STALE_RUN_MS = 120_000;
 /** Başka bir eşitleme sürerken verilen yanıt (cron işleri ve "Şimdi eşitle" bunu gösterir) */
-export const SYNC_BUSY = "Paraşüt eşitlemesi zaten sürüyor; bir iki dakika sonra yeniden deneyin.";
+export const SYNC_BUSY = zMetin(parasutHata, (m) => m.suruyor);
 /** Okumanın payı; kalan süre yazmaya ve doğrulamaya kalır */
 const FETCH_SHARE = 0.6;
 /** Tedarikçi adlarını /contacts ile okumanın bırakıldığı an (sürenin payı) */

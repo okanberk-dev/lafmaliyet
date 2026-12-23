@@ -225,8 +225,10 @@ export async function reviewLate(tx: CashTx, me: CashActor, row: StaffRequestRow
       )
       .orderBy(asc(s.staffRequests.day))
   ).filter((x) => cashSubjectBranch(x.subject) === branchId);
-  const onceki = older?.day;
-  if (onceki) throw new UserError(ikiDilde((dil) => olderFirstText(onceki, dil)));
+  if (older?.day) {
+    const gun = older.day;
+    throw new UserError(ikiDilde((dil) => olderFirstText(gun, dil)));
+  }
   const requested = lateFields(payload);
   const finalFields: CashReportFields = input.fields ? { ...input.fields, discounts: input.fields.discounts ?? null, date } : requested;
   // İsteyenin ve ("Düzeltip onayla"da) yöneticinin değerleri isteğin şubesinin bugünkü para biriminde

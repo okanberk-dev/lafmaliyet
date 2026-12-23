@@ -5,23 +5,29 @@
  */
 
 import { MONTH_NAMES } from "../constants";
-import { tl } from "../format";
 import { addDays, todayTR } from "../reminders";
 import { toMinor } from "../site-menu/slot";
+import { tl } from "../format";
+import type { Dil } from "@/lib/dil";
+import { kasaIsleMetin } from "./kasa-isle-metin";
 
 export type PriceSource = "manual" | "suggestion" | "bulk" | "undo" | "site" | "create" | "uzaktan";
 
 /** Geçmişte ve ürün kartında kaynağın adı */
-export const PRICE_SOURCE_LABEL: Record<PriceSource, string> = {
-  manual: "Elle",
-  suggestion: "Zam önerisi",
-  bulk: "Toplu",
-  undo: "Geri alındı",
-  site: "laffogato.net",
-  create: "Yeni ürün",
-  /** AsilPOS Uzaktan'dan (telefondan) sahip ya da yönetici; kim `changedBy`'da "Selin (Uzaktan)" */
-  uzaktan: "Uzaktan'dan",
+export const priceSourceLabel = (dil: Dil = "tr"): Record<PriceSource, string> => {
+  const soz = kasaIsleMetin(dil);
+  return {
+    manual: soz.history.elle,
+    suggestion: soz.history.zamOnerisi,
+    bulk: soz.history.toplu,
+    undo: soz.history.geriAlindi,
+    site: "laffogato.net",
+    create: soz.history.yeniUrun,
+    /** AsilPOS Uzaktan'dan (telefondan) sahip ya da yönetici; kim `changedBy`'da "Selin (Uzaktan)" */
+    uzaktan: soz.history.uzaktan,
+  };
 };
+export const PRICE_SOURCE_LABEL = priceSourceLabel();
 
 /** Geçmişe yazılacak bir fiyat değişikliği (sunucu fiyatla aynı işlemde yazar: src/server/prices/record.ts) */
 export interface PriceChange {

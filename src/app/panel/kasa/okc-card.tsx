@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 
 import { amountOf, OKC_RATES_SHOWN, okcFigures, okcTKey, okcVKey, type OkcKey, type OkcMoneyKey, type OkcValues } from "./okc-form";
 import { useKasaParasi } from "./kasa-parasi";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { kasaFormMetin } from "./form-metin";
 
 /*
  * Yazarkasa Z raporu kartı (dalga 13 PR-b; docs/planlar/okc-z.md §3.2–§3.6, §8, D16, D18; eski adı "Banka POS Z raporu
@@ -70,7 +72,7 @@ export function OkcCard({
   day,
   audience,
   modpos,
-  kasa = "Eski kasa",
+  kasa = "Eski kasa", /* dil-sabit: kasanın kodu, sözü kasaHal yazar */
   birim,
 }: {
   values: OkcValues & { bankPos: string };
@@ -99,11 +101,13 @@ export function OkcCard({
   /** Tutarların para birimi (Onaylar'ın kartı isteğin şubesininkini verir; Kasa raporu sayfasında sayfanınki) */
   birim?: string | null;
 }) {
+  const dil = useDil();
+  const m = useMetin(kasaFormMetin);
   const para = useKasaParasi(birim);
   const uid = useId();
-  const f = okcFigures(values);
+  const f = okcFigures(values, dil);
   const any = [f.okcTotal, f.okcCash, f.okcCard, f.okcMealCard, f.okcOther, f.okcVatTotal].some((x) => x !== null) || f.lines.length > 0;
-  const live = any ? okcFormChecks(f, { prevZ, day, extraTakings }, para) : null;
+  const live = any ? okcFormChecks(f, { prevZ, day, extraTakings }, para, dil) : null;
   const reasonOf = (k: CardKey): string | null => (k === "bankPos" ? null : (live?.fields[k as OkcField] ?? null));
   // Alan başına tek turuncu neden: fotoğrafın işareti varsa o (cash-form çizer), yoksa canlı denetimin nedeni
   const opts = (k: CardKey, hint?: ReactNode, placeholder?: string): OkcFieldOptions => {
@@ -132,21 +136,21 @@ export function OkcCard({
   // Kart satırı ve (yöneticide) öteki karşılaştırmalar; kendi içindeki denetim özet satırında
   const lines =
     modpos && (any || values.bankPos.trim())
-      ? okcReconcile({ ...modpos, bankPos: amountOf(values.bankPos), ...f, okcVat: f.okcVat }, audience, para, kasa).filter((l) => l.key !== "okc-self")
+      ? okcReconcile({ ...modpos, bankPos: amountOf(values.bankPos, dil), ...f, okcVat: f.okcVat }, audience, para, kasa, dil).filter((l) => l.key !== "okc-self")
       : [];
 
   return (
     <Card>
-      <CardHeader icon={<ScrollText />} title={<Terim ad="yazarkasa">Yazarkasa Z raporu</Terim>} description={description} />
+      <CardHeader icon={<ScrollText />} title={<Terim ad="yazarkasa">{m.okcCard.yazarkasaZRaporu}</Terim>} description={description} />
       <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
         {/*
           Fişteki satırın adı yer tutucuda; doğruluk ipucu (en büyük rakam / banka satırları değil) ve "isteğe bağlı" alanın
           altında kısa satır: yer tutucu alan dolunca kaybolur, etiketin yerine geçemez. Turuncu neden ipucunun yerine geçer
         */}
-        {field("okcTotal", "Günlük toplam", opts("okcTotal", "İsteğe bağlı; en büyük rakam (KÜMÜLATİF) değil", "NET SATIŞ / TOPLAM satırı"))}
-        {textField("okcZNo", "Z no", opts("okcZNo", undefined, "Z NO (fiş no değil)"))}
-        {field("okcCash", "Nakit", opts("okcCash", undefined, "isteğe bağlı"))}
-        {field("okcCard", "Kredi kartı", opts("okcCard", "İsteğe bağlı; altındaki banka satırları değil", "K.KARTI satırı"))}
+        {field("okcTotal", m.okcCard.gunlukToplam, opts("okcTotal", m.okcCard.istegeBagliEnBuyuk, m.okcCard.netSatisToplamSatiri))}
+        {textField("okcZNo", "Z no", opts("okcZNo", undefined, m.okcCard.zNoFisNo))}
+        {field("okcCash", m.okcCard.nakit, opts("okcCash", undefined, m.okcCard.istegeBagli))}
+        {field("okcCard", m.okcCard.krediKarti, opts("okcCard", m.okcCard.istegeBagliAltindakiBanka, m.okcCard.kKartiSatiri))}
         <div className="sm:col-span-2">
           <button
             type="button"
@@ -160,31 +164,31 @@ export function OkcCard({
           >
             <ChevronDown size={15} className={cn("shrink-0 transition-transform", open ? "rotate-180" : undefined)} aria-hidden="true" />
             <span className="min-w-0 flex-1">
-              <span className="font-medium">Ayrıntılar</span>
+              <span className="font-medium">{m.okcCard.ayrintilar}</span>
               {" · "}
-              {orange ? `${orange} rakamı fişle karşılaştırın` : `KDV, fiş sayısı, ${yemekKarti ? "yemek kartı, " : ""}banka gün sonu (isteğe bağlı)`}
+              {orange ? m.okcCard.rakamiFisleKarsilastirin(orange) : m.okcCard.kdvFisSayisiBanka(yemekKarti ? m.okcCard.yemekKarti : "")}
             </span>
           </button>
           <div id={`${uid}okc-details`} hidden={!open} className="mt-3 grid gap-3 sm:grid-cols-2">
-            {yemekKarti ? field("okcMealCard", "Yemek kartı", opts("okcMealCard", "varsa")) : null}
-            {field("okcOther", "Diğer", opts("okcOther", "varsa (havale, kupon…)"))}
-            {field("okcVatTotal", "Toplam KDV", opts("okcVatTotal", "TOPKDV satırı", "isteğe bağlı"))}
-            {textField("okcReceipts", "Fiş sayısı", opts("okcReceipts", "MÜŞTERİ FİŞ ADEDİ"))}
+            {yemekKarti ? field("okcMealCard", m.okcCard.yemekKarti2, opts("okcMealCard", m.okcCard.varsa)) : null}
+            {field("okcOther", m.okcCard.diger, opts("okcOther", m.okcCard.varsaHavaleKupon))}
+            {field("okcVatTotal", m.okcCard.toplamKdv, opts("okcVatTotal", m.okcCard.topkdvSatiri, m.okcCard.istegeBagli))}
+            {textField("okcReceipts", m.okcCard.fisSayisi, opts("okcReceipts", m.okcCard.musteriFisAdedi))}
             <div className="space-y-2 sm:col-span-2">
-              <p className="text-[13px] font-medium text-ink-soft">KDV dökümü</p>
-              <p className="text-[13px] leading-5 text-ink-mute">Z&apos;deki VERGİ DÖKÜMÜ: oranın KDV dahil toplamı ve KDV&apos;si.</p>
+              <p className="text-[13px] font-medium text-ink-soft">{m.okcCard.kdvDokumu}</p>
+              <p className="text-[13px] leading-5 text-ink-mute">{m.okcCard.zVergiDokumuOranin}</p>
               {OKC_RATES_SHOWN.filter((r) => r !== 1 || showRate1).map((rate) => (
                 <div key={rate} className="grid grid-cols-2 gap-3">
-                  {field(okcTKey(rate), `%${rate} toplam`, opts(okcTKey(rate), undefined, "isteğe bağlı"))}
-                  {field(okcVKey(rate), `%${rate} KDV`, opts(okcVKey(rate), undefined, "isteğe bağlı"))}
+                  {field(okcTKey(rate), m.okcCard.toplam(rate), opts(okcTKey(rate), undefined, m.okcCard.istegeBagli))}
+                  {field(okcVKey(rate), m.okcCard.kdv(rate), opts(okcVKey(rate), undefined, m.okcCard.istegeBagli))}
                 </div>
               ))}
             </div>
             <div className="space-y-2 sm:col-span-2">
-              <p className="text-[13px] font-medium text-ink-soft">Banka gün sonu fişi (varsa)</p>
-              <p className="text-[13px] leading-5 text-ink-mute">Bankanın ayrı gün sonu fişi varsa net toplamı.</p>
+              <p className="text-[13px] font-medium text-ink-soft">{m.okcCard.bankaGunSonuFisi}</p>
+              <p className="text-[13px] leading-5 text-ink-mute">{m.okcCard.bankaninAyriGunSonu}</p>
               {posPrompt}
-              <div className="sm:max-w-[calc(50%-0.375rem)]">{field("bankPos", "Banka gün sonu", { placeholder: "isteğe bağlı" })}</div>
+              <div className="sm:max-w-[calc(50%-0.375rem)]">{field("bankPos", m.okcCard.bankaGunSonu, { placeholder: m.okcCard.istegeBagli })}</div>
             </div>
           </div>
         </div>

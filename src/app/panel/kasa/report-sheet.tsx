@@ -18,6 +18,8 @@ import { SavedPhotos } from "./cash-photos";
 import { CashRevisions } from "./cash-revisions";
 import { CardDetail, type OkcAdminView } from "./cash-summary";
 import { useKasaParasi } from "./kasa-parasi";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { kasaGunMetin } from "./gun-metin";
 
 /**
  * Yöneticinin kasa raporu penceresi, sade (sahibin kararı, 4 Kasım 2026: "profesyonel ama basitleştirilmiş, gereksiz
@@ -27,7 +29,7 @@ import { useKasaParasi } from "./kasa-parasi";
  */
 export function ReportSheet({
   report,
-  kasa = "Eski kasa",
+  kasa = "Eski kasa", /* dil-sabit: kasanın kodu, sözü kasaHal yazar */
   cardExtra = null,
   offDevice = null,
   cashOuts = [],
@@ -63,30 +65,32 @@ export function ReportSheet({
   /** "Fotoğrafı sil": yalnız yönetici (sayfa `isAdmin` ile verir; sunucu eylemi `requireAdmin`). Müdür fotoğrafları görür */
   canDeletePhoto?: boolean;
 }) {
+  const dil = useDil();
+  const m = useMetin(kasaGunMetin);
   const para = useKasaParasi();
   const { money } = para;
   const f = withCardExtra(report, cardExtra, offDevice, kasa);
   const c = computeCash(f);
   const kind = diffKind(report.cashDiff);
-  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, asilposDiffs, photoDiffs, emailError, unreceipted }, para);
-  const zMeta = [report.zNo ? `Z no ${report.zNo}` : null, report.receipts ? `${report.receipts} fiş` : null].filter(Boolean).join(" · ");
+  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, asilposDiffs, photoDiffs, emailError, unreceipted }, para, dil);
+  const zMeta = [report.zNo ? `Z no ${report.zNo}` : null, report.receipts ? m.reportSheet.fis(report.receipts) : null].filter(Boolean).join(" · ");
   const card = <CardDetail report={f} audience="admin" okcAdmin={okcAdmin} kasa={kasa} cardExtra={cardExtra} offDevice={offDevice} para={para} />;
   const edits = Math.max(0, report.revision - 1);
-  const more = [photos.length ? `${photos.length} fotoğraf` : null, edits && revisions.length ? `${edits} düzeltme` : null].filter(Boolean).join(" · ");
+  const more = [photos.length ? m.reportSheet.fotograf(photos.length) : null, edits && revisions.length ? m.reportSheet.duzeltme(edits) : null].filter(Boolean).join(" · ");
 
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-card bg-line ring-1 ring-line">
-        <Figure label="Toplam satış" value={money(report.zTotal)} />
-        <Figure label="Sayılan nakit" value={money(report.countedCash)} />
-        <Figure label="Kasa" value={diffText(report.cashDiff, para)} tone={kind === "short" ? "bad" : kind === "over" ? "warn" : "good"} />
+        <Figure label={m.reportSheet.toplamSatis} value={money(report.zTotal)} />
+        <Figure label={m.reportSheet.sayilanNakit} value={money(report.countedCash)} />
+        <Figure label={m.reportSheet.kasa} value={diffText(report.cashDiff, para, dil)} tone={kind === "short" ? "bad" : kind === "over" ? "warn" : "good"} />
       </dl>
 
       {checks.length ? (
         <Notice
           tone={checks.some((x) => x.tone === "bad") ? "bad" : "warn"}
           size="sm"
-          title={`Kontrol edilecek ${checks.length} konu`}
+          title={m.reportSheet.kontrolEdilecekKonu(checks.length)}
           text={
             <ul className="list-disc space-y-0.5 pl-4">
               {checks.map((x) => (
@@ -98,53 +102,53 @@ export function ReportSheet({
           }
         />
       ) : (
-        <Notice tone="good" size="sm" title="Kontroller tamam: Z, kart, devir ve dış kaynaklar tutuyor" />
+        <Notice tone="good" size="sm" title={m.reportSheet.kontrollerTamamZKart} />
       )}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <section aria-label="Satış">
+        <section aria-label={m.reportSheet.satis}>
           <h3 className={H3}>
-            {zSectionTitle(kasa)}
+            {zSectionTitle(kasa, dil)}
             {zMeta ? <span className="font-normal text-ink-mute"> · {zMeta}</span> : null}
           </h3>
-          <Row label="Toplam satış" value={money(report.zTotal)} strong />
-          {paymentLines(report).map((p) => (
+          <Row label={m.reportSheet.toplamSatis} value={money(report.zTotal)} strong />
+          {paymentLines(report, dil).map((p) => (
             <Row key={p.label} label={p.label} value={money(p.amount)} />
           ))}
-          {report.discounts ? <Row label="İndirim" value={money(report.discounts)} /> : null}
-          {report.offRevenue ? <Row label="Ödenmez / ikram (ciro dışı)" value={money(report.offRevenue)} /> : null}
+          {report.discounts ? <Row label={m.reportSheet.indirim} value={money(report.discounts)} /> : null}
+          {report.offRevenue ? <Row label={m.reportSheet.odenmezIkramCiroDisi} value={money(report.offRevenue)} /> : null}
           {/* Ödenmez Z toplamının içindeyse ayın cirosuna giren tutar (docs/KASA-RAPORU.md › Ciro ve ödenmez) */}
-          {c.offInZTotal ? <Row label="Ciro (ödenmez / ikram hariç)" value={money(c.revenue)} strong /> : null}
+          {c.offInZTotal ? <Row label={m.reportSheet.ciroOdenmezIkramHaric} value={money(c.revenue)} strong /> : null}
         </section>
-        <section aria-label="Nakit kasa">
-          <h3 className={H3}>Nakit kasa</h3>
-          <Row label={<>Açılış (<Terim ad="devir">devir</Terim>)</>} value={money(report.openingCash)} />
-          <Row label="+ Nakit satış" value={money(report.cash)} />
-          {report.cashIn ? <Row label="+ Gün içinde giren" value={money(report.cashIn)} /> : null}
-          {report.cashOut || cashOuts.length ? <Row label="− Gün içinde çıkan" value={money(report.cashOut)} /> : null}
+        <section aria-label={m.reportSheet.nakitKasa}>
+          <h3 className={H3}>{m.reportSheet.nakitKasa}</h3>
+          <Row label={<>{m.reportSheet.acilis}<Terim ad="devir">{m.reportSheet.devir}</Terim>)</>} value={money(report.openingCash)} />
+          <Row label={m.reportSheet.nakitSatis} value={money(report.cash)} />
+          {report.cashIn ? <Row label={m.reportSheet.gunIcindeGiren} value={money(report.cashIn)} /> : null}
+          {report.cashOut || cashOuts.length ? <Row label={m.reportSheet.gunIcindeCikan} value={money(report.cashOut)} /> : null}
           {cashOuts.length ? (
             <ul className="mb-1 space-y-0.5 border-l-2 border-line pl-2.5 text-xs text-ink-mute">
               {cashOuts.map((o) => (
                 <li key={o.id} className="flex items-baseline justify-between gap-3">
                   <span className="flex min-w-0 items-center gap-1">
-                    <span className="truncate">{cashOutLabel(o)}</span>
-                    {o.photoId ? <Camera size={12} className="shrink-0" aria-label="Fişli" /> : null}
+                    <span className="truncate">{cashOutLabel(o, dil)}</span>
+                    {o.photoId ? <Camera size={12} className="shrink-0" aria-label={m.reportSheet.fisli} /> : null}
                   </span>
                   <span className="shrink-0 tabular">{money(o.amount)}</span>
                 </li>
               ))}
             </ul>
           ) : null}
-          <Row label="= Olması gereken" value={money(c.expectedCash)} strong />
-          <Row label="Sayılan" value={money(report.countedCash)} strong />
-          {report.handedOver ? <Row label="Teslim edilen" value={handedOverLine(report.handedOver, report.handedToName ?? null, para)} /> : null}
-          <Row label="Ertesi güne devir" value={money(c.carryOver)} />
+          <Row label={m.reportSheet.olmasiGereken} value={money(c.expectedCash)} strong />
+          <Row label={m.reportSheet.sayilan} value={money(report.countedCash)} strong />
+          {report.handedOver ? <Row label={m.reportSheet.teslimEdilen} value={handedOverLine(report.handedOver, report.handedToName ?? null, para, dil)} /> : null}
+          <Row label={m.reportSheet.ertesiGuneDevir} value={money(c.carryOver)} />
         </section>
       </div>
 
       {report.note ? (
-        <section aria-label="Not">
-          <h3 className={H3}>Not</h3>
+        <section aria-label={m.reportSheet.not}>
+          <h3 className={H3}>{m.reportSheet.not}</h3>
           <p className="pt-1.5 text-sm break-words whitespace-pre-line text-ink">{report.note}</p>
         </section>
       ) : null}
@@ -184,6 +188,7 @@ function Row({ label, value, strong }: { label: ReactNode; value: string; strong
 
 /** Kapalı "Ayrıntılar": kart / yazarkasa, fotoğraflar, değişiklikler (pencerenin ilk görünümünde yer kaplamaz) */
 function Details({ summary, children }: { summary: string; children: ReactNode }) {
+  const m = useMetin(kasaGunMetin);
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
@@ -196,8 +201,8 @@ function Details({ summary, children }: { summary: string; children: ReactNode }
         className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-card px-3.5 py-2.5 text-left text-[13px] outline-none hover:bg-ink/[0.03] focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         <span className="font-semibold text-ink-soft">
-          Ayrıntılar
-          <span className="font-normal text-ink-mute"> · kart ve yazarkasa{summary ? ` · ${summary}` : ""}</span>
+          {m.reportSheet.ayrintilar}
+          <span className="font-normal text-ink-mute">{" "}{m.reportSheet.kartVeYazarkasa(summary ? ` · ${summary}` : "")}</span>
         </span>
         <ChevronDown size={15} aria-hidden="true" className={cn("shrink-0 text-ink-mute transition-transform", open && "rotate-180")} />
       </button>

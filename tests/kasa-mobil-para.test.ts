@@ -28,6 +28,7 @@ import { mergeProposal, proposalChanges, proposalSummary } from "../src/lib/cash
 import { paraBicimi } from "../src/lib/format";
 import { ANA_PARA_BICIMI, kesirAsar } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const KES = paraBicimi("KES");
 const NBSP = "\u00a0";
@@ -174,7 +175,7 @@ test("özellik: mobil para yalnız Kenya'nın ev ve yaşam şubesinde `mobilpara
 });
 
 test("form: alan yalnız mobilPara ile; anahtar kapalıyken gitmez, kural sunucuyla aynı metin; KES küsuratı tutar alanı kuralıyla", () => {
-  const form = readFileSync("src/app/panel/kasa/cash-form.tsx", "utf8");
+  const form = yalinKaynak("src/app/panel/kasa/cash-form.tsx");
   assert.match(form, /\{mobilPara \? field\("mobileMoney", "Mobil para \(M-Pesa\)", \{ placeholder: "Diğer'in içindeki pay \(isteğe bağlı\)" \}\) : null\}/);
   assert.match(form, /\.filter\(\(k\) => mobile \|\| k !== "mobileMoney"\)/);
   assert.match(form, /\.\.\.\(mobile \? \{ mobileMoney: a\.mobileMoney \?\? null \} : \{\}\)/);

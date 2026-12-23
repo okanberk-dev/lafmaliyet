@@ -11,7 +11,6 @@
 // Çalıştırma: npx tsx --test tests/form-sube.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -31,9 +30,10 @@ import {
 } from "../src/lib/branches";
 import { karaokeBranchOf } from "../src/lib/branch-features";
 import { karaokeAudience, staffMailRecipients } from "../src/lib/karaoke/staff-mail";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 
 const BRANCHES: BranchRow[] = DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }));
 const ONLY_TUZLA: BranchRow[] = BRANCHES.map((b) => (b.id === "marina" ? { ...b, active: false } : b));

@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { dilli, zMetin } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { PHOTO_KIND_LABEL } from "@/lib/photo-rules";
 import { longDateTR } from "@/lib/reminders";
 import { KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
@@ -37,7 +39,7 @@ export async function deleteStoredPhoto(id: number) {
     const me = await requireAdmin("sube");
     const pid = z.number().int().positive().parse(id);
     const photo = await getPhoto(pid);
-    if (!photo) throw new UserError("Fotoğraf bulunamadı; silinmiş olabilir");
+    if (!photo) throw new UserError(dilli(kasaHata, (m) => m.fotografBulunamadiSilinmisOlabilir));
     // Şubelerle sınırlı yönetici yalnız görebildiği fotoğrafı (kaydın şubesi onun) siler
     if (kapsamliMi(me) && !(await canViewPhoto(me, photo))) throw new UserError(KAPSAM_METINLERI.tr.KAYIT);
     const day = await photoDay(pid);
@@ -48,8 +50,8 @@ export async function deleteStoredPhoto(id: number) {
       throw e;
     }
     // Fotoğrafın bekleyen kaldırma isteği kapanır (reddedilmez)
-    await supersede(getDb(), { kinds: ["foto-kaldir"], subject: `foto:${pid}` }, "Fotoğraf silindi");
-    await logActivity(me, "Fotoğraf silindi", [PHOTO_KIND_LABEL[photo.kind], day ? longDateTR(day) : null].filter(Boolean).join(" · "));
+    await supersede(getDb(), { kinds: ["foto-kaldir"], subject: `foto:${pid}` }, "Fotoğraf silindi"); // dil-sabit: kapanan isteğin kaydı
+    await logActivity(me, "Fotoğraf silindi", [PHOTO_KIND_LABEL[photo.kind], day ? longDateTR(day, "tr") : null].filter(Boolean).join(" · "));
     refresh();
     return null;
   });
@@ -57,7 +59,7 @@ export async function deleteStoredPhoto(id: number) {
 
 const readingSchema = z.object({
   enabled: z.boolean(),
-  dailyCap: z.number({ message: "Sayı girin" }).int("Tam sayı girin").min(0, "0 ile 500 arası").max(500, "0 ile 500 arası"),
+  dailyCap: z.number({ message: zMetin(kasaHata, (m) => m.sayiGirin) }).int(zMetin(kasaHata, (m) => m.tamSayiGirin)).min(0, zMetin(kasaHata, (m) => m.s0Ile500Arasi)).max(500, zMetin(kasaHata, (m) => m.s0Ile500Arasi)),
 });
 
 /**

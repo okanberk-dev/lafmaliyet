@@ -20,10 +20,9 @@ import { backfillHedefleri, backfillReference } from "../src/lib/branch-backfill
 import { DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { KESIR_NEDENI, parseAsilposState, rejectionBells, rejectionText, type AsilposRejection } from "../src/lib/asilpos/status";
 import { TIPLI_EKRANLAR, tipKapaliMetni } from "../src/lib/sube-tipi";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-import { turkceKaynak } from "./helpers/turkce-kaynak";
-
-const read = turkceKaynak;
+const read = (p: string) => yalinKaynak(p);
 
 let FeatureOff: typeof import("../src/components/panel/feature-off").FeatureOff;
 let SectionTabsSkeleton: typeof import("../src/components/panel/section-tabs").SectionTabsSkeleton;
@@ -59,7 +58,7 @@ test("PN13: Kaçak raporunun iskeleti şubeyi bilmez: ortak açıklama, kafenin 
 test("P3: Zayi ve Tahmini stok yüklenirken sekme çizilmez, yerinde aynı boyda iskelet; içerikte sekmeler bugünkü gibi", () => {
   for (const [f, cagri, sekme] of [
     ["src/app/panel/zayi/page.tsx", '<WasteHeader role="staff" yukleniyor />', '<SectionTabs section="stok" current="/panel/zayi" role={role} tip={tip} para={para} />'],
-    ["src/app/panel/sayim/tahmini/page.tsx", '<Header role="staff" yukleniyor />', '<SectionTabs section="stok" current="/panel/sayim" role={role} tip={tip} para={para} />'],
+    ["src/app/panel/sayim/tahmini/page.tsx", '<Header role="staff" yukleniyor />', '<SectionTabs  section="stok" current="/panel/sayim" role={role} tip={tip} para={para} />'],
   ] as const) {
     const src = read(f);
     const fallback = src.slice(src.lastIndexOf("fallback={"), src.indexOf("</Suspense>", src.lastIndexOf("fallback={")));

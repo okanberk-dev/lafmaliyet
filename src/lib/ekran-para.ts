@@ -32,7 +32,7 @@
 import type { Dil } from "./dil";
 import { ekranParaMetin } from "./ekran-para-metin";
 import { kararHata } from "./karar-hata-metin";
-import { ANA_PARA_BIRIMI, isTuruOf, type SubeTipi } from "./sube-tipi";
+import { ANA_PARA_BIRIMI, isTuruOf, tipliEkran, type SubeTipi } from "./sube-tipi";
 
 export type EkranParaSinifi = "parasiz" | "para" | "hazir";
 
@@ -268,6 +268,8 @@ export function paraKapaliNedeni(href: string, dil: Dil = "tr"): string {
 }
 
 /** Para birimince kapalı ekranın eylem reddi ("Aylık harcamalar bu şubenin para biriminde henüz kullanılamıyor") */
-export function paraKapaliHatasiMetni(href: string): string {
+/** `dil` "en": ekranın kendi İngilizce adı, yoksa "This screen" (eylemlerin reddi menüdeki adı da bilir: src/server/ekran-tipi.ts) */
+export function paraKapaliHatasiMetni(href: string, dil: Dil = "tr"): string {
+  if (dil === "en") return kararHata.en.ekranParadaKapali(tipliEkran(href)?.en ?? kararHata.en.buEkran);
   return kararHata.tr.ekranParadaKapali(ekranParaKaydi(href)?.ad ?? kararHata.tr.buEkran);
 }
