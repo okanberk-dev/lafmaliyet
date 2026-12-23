@@ -896,11 +896,11 @@ beri açılabilir (P9, [Kenya ve para birimi kapısı](#yeni-şube-kenya-ve-para
   ekrana giden satırları (ay sonu sayımı, Paraşüt ürün bağlantıları, fiyatsız hammadde) da yok; "Bugün kafede" kartının
   yerinde "Bugün mağazada" kartı ([BUGUN.md › Mağaza şubesinde](BUGUN.md#mağaza-şubesinde)).
 - **Personelin Yardım'ı** (`/panel/yardim/personel`, 15 Aralık 2026) menüyle aynı kurala (iş türü ve para birimi) okuyanın
-  şubesinde bakar: kapalı ekranın günün sırası adımı ve soruları çıkmaz. Kenya mağazasında kasa raporu (yazarkasa ve kasa
-  istekleri dahil; Kasa raporu P8a'dan beri açık ama anlatımı Türkiye'nin cihazlarını anlatır, ülkeye göre anlatım ayrı
-  iş), bar ekranı ve karaoke, zayi, sayım ve reçete anlatımı yok; Türkiye mağazasında kafeye özgü ekranlarınki
-  (bar ekranı ve karaoke, zayi, sayım, reçete) yok. Türkiye kafelerinde (Tuzla, Marina) ve şubesiz hesapta bugünkü gibi
-  (`tests/yardim-personel.test.ts`).
+  şubesinde bakar: kapalı ekranın günün sırası adımı ve soruları çıkmaz. **Mağaza şubesinde** (0.137.0) kafenin soruları
+  yerine mağazanın kendi Yardım'ı çizilir, şubenin dilinde; yöneticinin Yardım'ı da mağaza seçiliyken öyledir
+  ([MAGAZA-STOK.md §17](MAGAZA-STOK.md#17-mağazanın-yardımı-22-aralık-2026)). Yabancı kafede kasa anlatımı (yazarkasa ve
+  kasa istekleri dahil) yok: Türkiye'nin cihazlarını anlatır. Türkiye kafelerinde (Tuzla, Marina) ve şubesiz hesapta
+  değişmez (`tests/yardim-personel.test.ts`).
 - **Adresle açılırsa** ekran "Hammaddeler bu şubede kullanılmıyor" der ve açık olduğu şubelerin düğmelerini verir
   (`src/components/panel/tip-kapisi.tsx`, `FeatureOff`). Düğmeler yalnız ekranın o şubenin tipinde ve (özelliğe bağlı
   ekranda) özelliğinde açık olduğu şubeler (`ekranAcikSubeler`); özelliğin "bu şubede kullanılmıyor" kartı da (komisyon,

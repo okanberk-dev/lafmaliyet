@@ -1246,3 +1246,34 @@ gizli, özellik kapalıyken ve dağılım bilinmezken seçim yok); `tests/magaza
 Şubeler arası aktarım (KP-38; özellik kimliği `transfer` ayrılmış kalır), yolda mal, depodan satış ve depoya iade, depoda
 açılış sayımı, iki yerin aynı anda sayımı, kasadan transfere okutma. Kaynakta yetersiz stok engellenmez (depo eksiye
 düşebilir). İki kasalı mağazada depolar da tek kasanın defterindedir.
+
+## 17. Mağazanın Yardım'ı (22 Aralık 2026)
+
+`/panel/yardim` (yönetici) mağaza seçiliyken, `/panel/yardim/personel` okuyanın şubesi mağazayken kafenin adımları ve soruları
+yerine mağazanınkini çizer. Kafede, "Tümü"de ve online kanalında iki sayfa da eskisiyle aynı.
+
+| Kim | Ne görür |
+| --- | --- |
+| Personel | Mağazanın günü (açılış, okutma, gelen ve çıkan ürün, kasada gün sonu, çıkmadan önce) ve soruları: kasada, barkod okutmak, sayım, mal kabul ve stok çıkışı, günlük işler |
+| Müdür | Aynısı ve yetkilinin işleri: sayım onayı, açılış sayımı, dosyadan yükleme, stok çıkışını tamamlama, stok özeti, depolar, ürünler, toplu fiyat, KDV, içe aktarma. Vardiyada personelin sorusu yerine planı yazmak |
+| Şubelerle sınırlı yönetici | Müdürünki ve yöneticininki: kaçak raporu, mağazanın kontrol listesi, hesap açma. "Tümü"de şubelerinin hepsi mağazaysa ilk mağazasınınki |
+| Yönetici | `/panel/yardim`'da hepsi, altında işletme genelinin mağazada da geçerli soruları (Türkçe) ve mağazanın ekran listesi. `/personel`'de personelin gördüğü |
+
+- **Metin** `src/lib/perakende/yardim-metin.ts`: Türkçe ve İngilizce, aynı anahtarlarla; dil şubenin `locale`'i. Hangi sorunun
+  kime, hangi ekran, özellik ve ülke için çıktığı aynı dosyada (`YARDIM_GRUPLARI`). Yeni bir mağaza ekranı gelince sorusu ve
+  `ekranAdi` satırı buraya eklenir (İngilizce adı olmayan menü ekranı testi düşürür).
+- **Yazım:** `**ad**` ekrandaki düğme ya da alan, `{yol:/panel/…}` okuyanın kendi menüsündeki yol. Koyu her ad mağaza
+  ekranlarının metninde, kasanın sözlüğünde ya da panelin Türkçe ekranında aynen geçmelidir: ekranın adı değişip Yardım'daki
+  kalırsa `tests/yardim-magaza.test.ts` düşer. Kasanın adları başka depodadır, testteki liste elle güncellenir. Yazısı
+  görünmeyen düğme simgesiyle söylenir ("klavye simgesine (**Klavyeyle yaz**) dokunun"); aynı test bunu da arar.
+- **Kapalı olan anlatılmaz:** soru ve bağlantı menünün süzgecinden geçer (`magazadaAcik`: rol, özellik, iş türü, para birimi,
+  yöneticinin kapsamı). İç depolar kapalıysa depo ve transfer, stok kapalıysa bütün stok soruları çıkmaz.
+- **Ekranı role göre başka çizilen iş** (vardiya) iki soruya ayrılır: personelinki `kime: "personel"`, müdüre ve yöneticiye çıkmaz.
+- **Kafenin Yardım'ı sabittir:** iki sayfanın kafedeki ve "Tümü"deki içeriği (şube kütüğü okunamadığında da)
+  `tests/fixtures/yardim-kafe.golden.json`'daki kayıtla karşılaştırılır. Kafenin Yardım'ı ya da menüsü bilerek değişince kayıt
+  yenilenir (`tests/helpers/yardim-sabit.ts`).
+- **Personele** alış maliyeti, stoğun değeri, beklenen miktar ve sayım farkı anlatılmaz.
+- Türkiye mağazasında kasa raporunun soruları (yazarkasa, geç rapor, istekler) ve müdürün kartı mağazanın metninin altında durur,
+  mağazanın sözcüğüyle: "kafe" yerine "mağaza", zayi, reçete ve karaoke isteği yok (`personel/magaza-kasa.tsx`). Kafenin
+  metnine yeni bir kafe işi yazılırsa test mağazanın karşılığını ister.
+- Sayılar koddan gelir (dosya sınırları, az kalan eşiği, günün döndüğü saat). Çizim `src/app/panel/yardim/magaza-yardim.tsx`.

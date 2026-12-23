@@ -120,6 +120,7 @@ export function SearchField({
   className,
   inputClassName,
   shortcut = true,
+  clearLabel = "Aramayı temizle",
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -131,6 +132,8 @@ export function SearchField({
   inputClassName?: string;
   /** "/" kısayolu (sayfada tek arama kutusu varken) */
   shortcut?: boolean;
+  /** × düğmesinin ekran okuyucu adı */
+  clearLabel?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -181,7 +184,7 @@ export function SearchField({
             }}
             // Dokunmatikte alanın yüksekliği kadar (44px) dokunma alanı
             className="flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-quiet hover:bg-sunken hover:text-ink pointer-coarse:size-11"
-            aria-label="Aramayı temizle"
+            aria-label={clearLabel}
           >
             <X size={14} />
           </button>
@@ -238,6 +241,7 @@ export function FilterBar({
   shown,
   total,
   unit = "kayıt",
+  clearLabel = "Temizle",
   className,
 }: {
   children: ReactNode;
@@ -247,6 +251,8 @@ export function FilterBar({
   shown?: number;
   total?: number;
   unit?: string;
+  /** Şubenin dilindeki ekranda düğmenin adı (mağazanın Yardım'ı) */
+  clearLabel?: string;
   className?: string;
 }) {
   return (
@@ -258,7 +264,8 @@ export function FilterBar({
           onClick={onClear}
           className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full px-3 text-[13px] font-medium text-ink-mute hover:bg-sunken hover:text-ink pointer-coarse:h-11"
         >
-          <X size={14} aria-hidden /> Temizle
+          <X size={14} aria-hidden />
+          {` ${clearLabel}`}
         </button>
       ) : null}
       {total !== undefined ? (
