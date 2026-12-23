@@ -121,7 +121,7 @@ export function StockEntryForm({
 }) {
   const dil = useDil();
   const m = useMetin(malGirisiMetin);
-  const { tutarOku, miktarOku, num } = ortakBicim(dil);
+  const { tutarOku, miktarOku } = ortakBicim(dil);
   const [kind, setKind] = useState<StockEntryKind>("giris");
   const [invoiceId, setInvoiceId] = useState<string>(presetInvoice ? String(presetInvoice) : "");
   const [toBranch, setToBranch] = useState<string>(transferTargets[0]?.id ?? "");

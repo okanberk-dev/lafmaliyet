@@ -7,8 +7,7 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
 import { PhotoPicker, PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
-import { tryAction, useActionTransition } from "@/components/ui/action-error";
-import { kitMetin } from "@/components/ui/kit-metin";
+import { SEND_OFFLINE_TEXT, tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -628,7 +627,6 @@ export function CashForm({
 }) {
   const dil = useDil();
   const soz = useMetin(kasaFormMetin);
-  const kit = useMetin(kitMetin);
   const { tutarOku, sayiGirdisi: input } = ortakBicim(dil);
   // Tutarlar formun kasasının para biriminde (docs/PARA-BICIMI.md); KES'te küsuratsız
   const para = useKasaParasi(birim);
@@ -1281,7 +1279,8 @@ export function CashForm({
     if (!report) return;
     setResending(true);
     // Bağlantı yoksa "Gönderilemedi": rapor kayıtlı, yalnız e-posta gitmedi ("Kaydedilemedi" rapor kayboldu sandırır)
-    const res = await tryAction(() => resendCashReportEmail(report.id), { offline: kit.eylem.gonderilemedi });
+    // dil-sabit: bildirim bu sabiti kişinin diline çevirir (action-error.ts eylemMetni)
+    const res = await tryAction(() => resendCashReportEmail(report.id), { offline: SEND_OFFLINE_TEXT });
     setResending(false);
     // Atılan eylem (E-51): bildirim çıktı, düğme bırakıldı
     if (!res) return;

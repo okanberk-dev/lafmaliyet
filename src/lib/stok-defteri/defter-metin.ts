@@ -312,7 +312,7 @@ export const defterMetin = katalog("defter", {
       kayitHatasi: "Entry error",
       sayimDuzeltmesi: "Count correction",
       baska: "Other",
-      miktarGirin: "Enter a quantity",
+      miktarGirin: "Enter the quantity",
       miktarSifirOlamaz: "The quantity can’t be zero",
       miktarCokBuyuk: "The quantity is too large",
       tutarEksiOlamaz: "The amount can’t be negative",

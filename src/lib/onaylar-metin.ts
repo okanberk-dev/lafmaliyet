@@ -432,7 +432,7 @@ export const onayMetin = katalog("onay kartları", {
     aciklamaEnAz3: "The note must be at least 3 characters",
     aciklamaEnCok300: "The note can be up to 300 characters",
     yoneticiDogrudanSilerIstek: "Admins delete directly; no request needed",
-    laffogatoNetBaglantisiKurulmamis: "laffogato.net isn’t connected; the admin can check it in Settings",
+    laffogatoNetBaglantisiKurulmamis: "The laffogato.net connection isn’t set up; an admin can check it in Settings",
     laffogatoNetEUlasilamadi: "Couldn’t reach laffogato.net; if this continues, let an admin know.",
     buOneriDegistiYa: "This proposal changed or was closed; refresh the page.",
     bitti: (time, x) => `Ended ${time}${x}`,

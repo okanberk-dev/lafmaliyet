@@ -11,7 +11,7 @@ import { test } from "node:test";
 
 import { cozHata } from "../src/lib/dil/hata";
 import { KULLANICI_HATASI, iletiler } from "./helpers/dil-ileti";
-import { KOK, kataloglar, tsDosyalari } from "./helpers/dil-katalog";
+import { KOK, ciftleri, kataloglar, tsDosyalari } from "./helpers/dil-katalog";
 import { CEVRILEN } from "./helpers/dil-cevrilen.mjs";
 
 /** Eylemin kendisi Türkçe kalan bir özelliğin (asistanın öneri kartı; docs/DIL.md) */
@@ -117,6 +117,22 @@ test("çevrilmiş ekranın çağırdığı eylem, kayıtlı olmayan Türkçe ile
   }
   assert.deepEqual([...kacak], [], "iletiyi kataloga alın: new UserError(dilli(katalog, (m) => m.x)) ya da ikiDilde(…)");
   assert.deepEqual(Object.keys(DEGISKENLE).filter((k) => !kullanilan.has(k)), [], "artık kullanılmayan istisna");
+});
+
+test("iletisi kaydedilen kataloglarda aynı Türkçe cümlenin tek İngilizcesi var", async () => {
+  const kaydedilen = new Set(tsDosyalari("src").flatMap((f) => [...readFileSync(join(KOK, f), "utf8").matchAll(/\b(?:dilli|zMetin|hatalariKaydet)\((\w+)/g)].map((m) => m[1])));
+  const ilk = new Map<string, { en: string; yer: string }>();
+  const cakisan = new Set<string>();
+  for (const { ad, katalog: k } of await kataloglar()) {
+    if (!kaydedilen.has(ad)) continue;
+    for (const { yol, tr, en } of ciftleri(k.tr, k.en)) {
+      if (!tr.includes(" ")) continue; // tek sözcük ekrandaki addır, ileti değil
+      const x = ilk.get(tr);
+      if (!x) ilk.set(tr, { en, yer: `${ad}.${yol}` });
+      else if (x.en !== en) cakisan.add(`"${tr}": ${x.yer} "${x.en}" / ${ad}.${yol} "${en}"`);
+    }
+  }
+  assert.deepEqual([...cakisan], [], "kayıt defteri ikisinden birini gösterirdi (src/lib/dil/hata.ts hataKaydet)");
 });
 
 test("eylemlerde kullanılan UserError türleri taramada", () => {
