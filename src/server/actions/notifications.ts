@@ -641,19 +641,17 @@ async function bellRows(): Promise<PanelNotification[]> {
   // alertsNewDevice sorgusuz boş döner); Sistem başlığında
   // Mağaza belgelerinin onayı (src/server/bell/magaza.ts): yönetici ve mağazanın müdürü; personelde ve kapsamda mağaza
   // yokken (Tuzla, Marina) sorgusuz boş, Onaylar başlığında reçete önerilerinin ardından
-  // Reddedilen gün sonu mağaza müdüründe tek satır, ayrıntısız (mudurRetBell); öbür kişilerde sorgusuz boş
-  const [mine, recipes, cash, kontrol, ops, devices, belgeOnayi, gunSonu] = await Promise.all([
+  // Reddedilen gün sonu mağaza müdüründe tek satır, ayrıntısız (mudurRetBell, Kasa başlığında); öbür kişilerde sorgusuz boş
+  const [mine, recipes, cash, kontrol, ops, devices, magaza] = await Promise.all([
     safe("hatirlatici", reminderNotifications(user)),
     // yönetici-kapsamı: isletme reçete önerileri
     safe("recete", user.role !== "admin" || isletme ? recipeNotifications(user) : yok),
-    safe("kasa", kasaBell(user, onFailed)),
+    Promise.all([safe("kasa", mudurRetBell(user)), safe("kasa", kasaBell(user, onFailed))]).then((x) => x.flat()),
     safe("kontrol", checklistNotifications(user)),
     safe("operasyon", opsBell(user, onFailed)),
     safe("guvenlik", newDeviceBellRows(user)),
     safe("magaza", magazaBell(user)),
-    safe("kasa", mudurRetBell(user)),
   ]);
-  const magaza = [...gunSonu, ...belgeOnayi];
   if (user.role !== "admin") return [...failedBellRows(failed, user.role, todayTR()), ...devices, ...cash, ...kontrol, ...mine, ...recipes, ...magaza, ...ops]; // yönetici-kapsamı: sube sınırlı yönetici aşağıda devam eder
   // Maliyet modeli zilin en ağır okuması: düşerse (E-49) öbür maddeler yine gelir, modelNotifications kendi satırını
   // koyar. Ödemeler de öyle: okunamazsa "Ödemeler yüklenemedi" satırı (upcomingFailed). AsilPOS'un gün sonu reddedildiyse

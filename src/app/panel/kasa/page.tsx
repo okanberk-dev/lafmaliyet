@@ -112,7 +112,7 @@ import {
   previousOkc,
   type CashReportDTO,
 } from "@/server/data/cash-reports";
-import { loadKasaAsilpos, loadKasaAsilposDays, loadAsilposBankPos, loadAsilposDayDetail } from "@/server/data/asilpos-day";
+import { loadKasaAsilpos, loadKasaAsilposDays, loadAsilposBankPos, loadAsilposDayDetail, loadCihazsizGunAyrintisi } from "@/server/data/asilpos-day";
 import { loadBranchSwitchDay, staffBlindOn } from "@/server/asilpos/branch";
 import { loadKasaFirstDay, loadKasaImportedDays } from "@/server/asilpos/modpos-gunler";
 import { loadPosTillIds } from "@/server/pos/tills";
@@ -879,7 +879,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     // AsilPOS gününün Pavo – AsilPOS kart karşılaştırması (yalnız yöneticiye; okunamazsa kart görünmez)
     showForm && asilposState.asilpos ? loadAsilposBankPos(date, undefined, view.till).catch(() => null) : Promise.resolve(null),
     // AsilPOS gününün Faz 2 ayrıntısı (yazarkasadan geçmeyen, iptaller, yazarkasa Z no, KDV, düzeltme; yalnız yöneticiye)
-    showForm && asilposState.asilpos ? loadAsilposDayDetail(date, undefined, view.till, dil).catch(() => null) : Promise.resolve(null),
+    showForm && asilposState.asilpos ? (view.turkiyeCihazi === false ? loadCihazsizGunAyrintisi(date, view.till, dil) : loadAsilposDayDetail(date, undefined, view.till, dil)).catch(() => null) : Promise.resolve(null),
   ]);
   const checks = carryChecks(monthReports, before);
   const lastReport = monthReports[0];
@@ -977,7 +977,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   return (
     <div className="space-y-4 lg:space-y-6">
       {/* Geçiş gününü asıl yönetici girer (yönetim konsolu): müdüre nedeni ve kime soracağı */}
-      {view.gecisGunuYok && !owner ? <Notice tone="neutral" title={GECIS_GUNU_METNI(dil).istenir} /> : null}
+      {view.gecisGunuYok && !owner ? <p className="text-sm text-ink-mute">{GECIS_GUNU_METNI(dil).istenir}</p> : null}
       {showForm ? (
         <>
           <ScopeNote view={view} />
