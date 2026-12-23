@@ -729,7 +729,7 @@ function fieldsOfValues(date: string, v: AutoValues): CashReportFields {
     okcMealCard: num("okcMealCard"),
     okcOther: num("okcOther"),
     // Yalnız mobil parası olan raporda (Kenya): Türkiye'nin alanlarında anahtar yok
-    ...((num("mobileMoney") ?? 0) > 0 ? { mobileMoney: num("mobileMoney") } : {}),
+    ...(typeof v.mobileMoney === "number" && v.mobileMoney > 0 ? { mobileMoney: v.mobileMoney } : {}),
   };
 }
 

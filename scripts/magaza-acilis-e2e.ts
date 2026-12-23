@@ -1,12 +1,14 @@
 /**
  * Mağazanın açılışından önceki panel adımları, gerçek tarayıcıda (docs/ASILPOS.md › Geçiş günü, Durum ve onarım;
- * docs/MAGAZA-STOK.md › Telefonun okutma ucu). Kenya mağazası, telefon ve masaüstü genişliği:
+ * docs/MAGAZA-STOK.md › Telefonun okutma ucu, docs/KASA-RAPORU.md › Ülkeye bağlı alanlar). Kenya mağazası, telefon ve masaüstü genişliği:
  *
  * 1. Geçiş günü: kasası kurulu mağazanın günü girilmemişken konsolun Genel durum'unda satır var, şubenin konsol sayfasına
  *    götürür; mağazanın Satışlar'ındaki düğme de (kapalı Ayarlar'ın üstünden) oraya çıkar; gün girilince satır kalkar.
  * 2. Reddedilen gün sonu: zilde görünür, mağaza seçiliyken de açılan şube sayfasına götürür (ret ve günler orada, tutar
  *    yok); mağaza müdürünün zilinde tek satır, nedensiz.
  * 3. Stok koduyla sayım: barkodu olmayan ürün stok kodu yazılarak sayılır, adıyla görünür; bilinmeyen kod adı olmadan kalır.
+ * 4. Kasa raporu: formda yazarkasa ve fiş fotoğrafı yok, M-Pesa payı kendi alanında; kaydedilince günün satırı ve ay
+ *    kutusu M-Pesa'yı ayrı yazar.
  *
  *   dropdb --if-exists lm_acilis_e2e && createdb lm_acilis_e2e
  *   DATABASE_URL=postgres://localhost/lm_acilis_e2e npx tsx scripts/predeploy.ts
@@ -76,6 +78,8 @@ async function main() {
   const kasaAnahtari = `asilpos.kasa:${MAGAZA}`;
   await sql`DELETE FROM branch_settings WHERE branch_id = ${MAGAZA}`;
   await sql`DELETE FROM pos_day_reports WHERE branch_id = ${MAGAZA}`;
+  await sql`DELETE FROM cash_reports WHERE branch_id = ${MAGAZA}`;
+  await sql`UPDATE branches SET features = array_append(array_remove(features, 'mobilpara'), 'mobilpara') WHERE id = ${MAGAZA}`;
   await sql`DELETE FROM integration_state WHERE key IN (${durumAnahtari}, ${kasaAnahtari})`;
   const kurulum = { durum: "kurulu", kimlik: "KASA-e2e-acilis", surum: "1.0.0", at: new Date(Date.now() - 86_400_000).toISOString(), by: "Owner E2E", yol: "acilis" };
   await sql`INSERT INTO integration_state (key, value) VALUES (${kasaAnahtari}, ${sql.json(kurulum)})`;
@@ -166,6 +170,33 @@ async function main() {
     await tasma(personel.s, "sayım ekranı");
     await resim(personel.s, "3-sayim");
     await personel.b.close();
+
+    console.log("4. Kasa raporu ve mobil para");
+    const kasaci = await ac(k.keMudur, TELEFON);
+    await git(kasaci.s, `/panel/kasa?gun=${dun}`);
+    const form = await metni(kasaci.s);
+    denetle(!/yazarkasa/i.test(form), "formda yazarkasa yok");
+    denetle(!(await kasaci.s.evaluate<boolean>("!!document.querySelector(\"main [id$='-photos']\")")), "fiş fotoğrafı kartı yok");
+    await tasma(kasaci.s, "kasa formu");
+    await resim(kasaci.s, "4-kasa-formu");
+    await kasaci.s.evaluate("void [...document.querySelectorAll('main button')].find((e) => e.innerText.includes('Diğer ödemeler ve Z ayrıntısı'))?.click()");
+    await new Promise((r) => setTimeout(r, 500));
+    const degerler = { zTotal: "10000", cash: "3000", card: "2000", other: "5000", mobileMoney: "4000", openingCash: "500", countedCash: "3500" };
+    for (const [ad, deger] of Object.entries(degerler)) await kasaci.s.fill(`main [id$='k-${ad}']`, deger);
+    await kasaci.s.click("main button:has-text('Raporu gönder')");
+    let rapor: { other: number; mobile_money: number | null }[] = [];
+    for (let i = 0; i < 60 && !rapor.length; i++) {
+      rapor = await sql<{ other: number; mobile_money: number | null }[]>`SELECT other, mobile_money FROM cash_reports WHERE branch_id = ${MAGAZA} AND date = ${dun}`;
+      if (!rapor.length) await new Promise((r) => setTimeout(r, 250));
+    }
+    denetle(rapor[0]?.other === 5_000 && rapor[0]?.mobile_money === 4_000, `rapor M-Pesa payıyla kaydedildi (${JSON.stringify(rapor[0] ?? null)})`);
+    if (!rapor.length) await resim(kasaci.s, "4-kasa-hata");
+    await git(kasaci.s, `/panel/kasa?ay=${dun.slice(0, 7)}`);
+    const gunler = (await metni(kasaci.s)).replace(/\u00a0/g, " ");
+    denetle((gunler.match(/M-Pesa 4\.000 KES/g) ?? []).length >= 2, "ay kutusunda ve günün satırında M-Pesa ayrı");
+    await tasma(kasaci.s, "günden güne");
+    await resim(kasaci.s, "4-gunden-gune");
+    await kasaci.b.close();
   } finally {
     await tarayici.close();
     await sunucuKapat(sunucu);
