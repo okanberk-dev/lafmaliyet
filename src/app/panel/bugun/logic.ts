@@ -26,6 +26,7 @@ import { checklistHref, checklistKey, isStarted, itemsText, lateFinish, listStat
 import { MONTH_NAMES } from "@/lib/constants";
 import { unpricedNotice } from "@/lib/count-item";
 import type { ParaBicimi } from "@/lib/format";
+import { subeParasi } from "@/lib/para";
 import { JOBS_HREF, systemAlerts, type JobHealth, type JobKey } from "@/lib/job-health";
 import { isPlayable, phase, sessionEnd, sessionStart, trClock, type KaraokeSessionDTO } from "@/lib/karaoke/session";
 import { asilposPhotoText, staffBeforeDayEndTextOf } from "@/lib/asilpos/foto";
@@ -835,7 +836,7 @@ function amountOf(items: UpcomingItem[], para: ParaBicimi): string {
 const paymentsRow: Row = (f, { dil }) => {
   const m = bugunMetin(dil);
   const { num } = ortakBicim(dil);
-  const tr = ortakBicim(dil).paraBicimi("TRY");
+  const tr = ortakBicim(dil).paraBicimi(subeParasi(null).birim);
   const base = { key: "odeme" as const, title: m.odemeler, href: "/panel/hatirlaticilar" };
   const items = f.payments;
   if (!items) return { ...base, status: "later", badge: m.okunamadi, detail: m.odemeListesiSuAn, action: m.odemeler };
@@ -1024,7 +1025,7 @@ const approvalsRow: Row = (f, { dil }) => {
 const holdsRow: Row = (f, { dil }) => {
   const m = bugunMetin(dil);
   const { num } = ortakBicim(dil);
-  const tr = ortakBicim(dil).paraBicimi("TRY");
+  const tr = ortakBicim(dil).paraBicimi(subeParasi(null).birim);
   const h = f.holds;
   const alert = h && h.count > 0 ? holdAlert(h.items, tr, dil) : null;
   if (!h || !alert) return null;

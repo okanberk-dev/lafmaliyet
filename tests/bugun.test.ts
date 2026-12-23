@@ -1065,7 +1065,7 @@ test("kaynak: sayfa iki role açık (requireUser); yönetici olguları yalnız a
   // Rol seçimi: personel yalnız staffFacts'i çağırır
   assert.match(src, /admin \? adminFacts\(now, user\.id, cashP, viewP, dil\) : staffFacts\(c, channel !== null, dil\)/);
   // Zam metni Genel bakış ve zil ile aynı (ayda Türk lirası etkisiyle: hammadde fiyatı işletme geneli kayıt, P8)
-  assert.match(admin, /priceAlert\(pa\.changes, pa\.actionable, pa\.loss\.totalLoss, subeParasi\(null\), dil\)/);
+  assert.match(admin, /priceAlert\(pa\.changes, pa\.actionable, pa\.loss\.totalLoss, ortakBicim\(dil\)\.paraBicimi\(subeParasi\(null\)\.birim\), dil\)/);
   // Bugün parasut_sync_runs'ı kendisi sormaz (R4: günlük işlerin sağlığı ops'un modülünden)
   assert.doesNotMatch(src, /parasutSyncRuns/);
   // Paraşüt işinin hatası, sonraki başarılı eşitlemeyle düşer (systemIssues); kasanın bütünlüğü saf cashFlags'ten, zincir

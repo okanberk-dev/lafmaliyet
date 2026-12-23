@@ -251,7 +251,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         cashOuts:
           pending.length || duplicates.length
             ? // Faturalar işletme geneli, Türk lirası ("Tümü"de yalnız Türk lirası kasaları); satır yabancı şubede acikIsler ile düşer
-              { count: pending.length, summary: pendingCashOutSummary(pending, ortakBicim(dil).paraBicimi("TRY"), dil), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
+              { count: pending.length, summary: pendingCashOutSummary(pending, ortakBicim(dil).paraBicimi(subeParasi(null).birim), dil), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
             : null,
       })),
     ),
@@ -295,7 +295,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         const model = await modelP;
         if (!model) return null;
         const pa = await loadPriceAlerts(model);
-        const alert = priceAlert(pa.changes, pa.actionable, pa.loss.totalLoss, ortakBicim(dil).paraBicimi("TRY"), dil);
+        const alert = priceAlert(pa.changes, pa.actionable, pa.loss.totalLoss, ortakBicim(dil).paraBicimi(subeParasi(null).birim), dil);
         return alert ? { detail: alert.detail, href: alert.href, count: pa.actionable.length } : null;
       })(),
     ),
