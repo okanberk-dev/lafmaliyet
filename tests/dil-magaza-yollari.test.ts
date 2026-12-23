@@ -3,7 +3,7 @@
  * yol listede, listedeki her yol gerçekten açık; kimin açtığı doğru yazılı. Bu işin çevirdiği yollar listelerde de var.
  */
 import assert from "node:assert/strict";
-import { globSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 import { ekranParadaAcik } from "../src/lib/ekran-para";
@@ -17,10 +17,13 @@ const TIPLER = [
 ] as const;
 
 /** Sayfa dosyasının adresi ("src/app/panel/kontrol/[id]/page.tsx" → "/panel/kontrol/[id]") */
-const adres = (dosya: string) => `/${dosya.replaceAll("\\", "/").replace(/^src\/app\//, "").replace(/\/page\.tsx$/, "")}`.replace(/\/\([^)]*\)/g, "");
+const adres = (dosya: string) => `/${dosya.replace(/^src\/app\//, "").replace(/\/page\.tsx$/, "")}`.replace(/\/\([^)]*\)/g, "");
 const altinda = (yol: string, ust: string) => yol === ust || yol.startsWith(`${ust}/`);
 
-const sayfalar = globSync("src/app/panel/**/page.tsx").map((d) => ({ dosya: d.replaceAll("\\", "/"), yol: adres(d) }));
+const sayfalar = readdirSync("src/app/panel", { recursive: true, encoding: "utf8" })
+  .map((d) => `src/app/panel/${d.replaceAll("\\", "/")}`)
+  .filter((d) => d.endsWith("/page.tsx"))
+  .map((dosya) => ({ dosya, yol: adres(dosya) }));
 const acik = (rol: "manager" | "staff", para?: string) =>
   sayfalar.filter(({ yol }) => canOpen(rol, yol) && TIPLER.some((t) => (!para || t.para === para) && ekranTipteAcik(yol, t.tip as never) && ekranParadaAcik(yol, t.para, t.tip as never)));
 

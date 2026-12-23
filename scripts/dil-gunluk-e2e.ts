@@ -78,7 +78,7 @@ async function main() {
 
   // Kişinin listesi (biri işaret, biri sayı), süren ve silinecek sayaç, bir saat sonraki rezervasyon
   await sql`DELETE FROM checklist_templates WHERE name = ${LISTE}`;
-  const [liste] = await sql<{ id: number }[]>`INSERT INTO checklist_templates (name, branch_id, active_from) VALUES (${LISTE}, 'tuzla', now() - interval '3 days') RETURNING id`;
+  const [liste] = await sql<{ id: number }[]>`INSERT INTO checklist_templates (name, branch_id, opens_at, due_at, active_from) VALUES (${LISTE}, 'tuzla', '00:00', '23:59', now() - interval '3 days') RETURNING id`;
   await sql`INSERT INTO checklist_items (template_id, label, type, unit, min, max, sort_order) VALUES (${liste.id}, 'Doors open', 'check', NULL, NULL, NULL, 1), (${liste.id}, 'Fridge', 'number', '°C', 0, 8, 2)`;
   await sql`DELETE FROM karaoke_sessions WHERE external_id LIKE 'e2e-%' OR customer_name LIKE '%E2E'`;
   const oturum = async (ad: string, kaynak: string, bas: number, son: number) => {
