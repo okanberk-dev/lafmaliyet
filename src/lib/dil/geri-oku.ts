@@ -1,0 +1,30 @@
+/**
+ * Saklanan metnin değişkenleri (docs/DIL.md › Saklanan metin): kataloğun Türkçe işlevinin kurduğu cümle veritabanında durur,
+ * okuyanın dilinde gösterilirken değişkenleri aynı işlevin kalıbından geri okunur. Kalıp elle yazılmaz: cümle değişirse
+ * kalıbı da değişir
+ */
+
+const AC = "\ue000";
+const KAPA = "\ue001";
+const kacis = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Metni kuran değişkenler, işlevin sırasıyla; metin o kalıpta değilse null */
+export function geriOku<A extends (string | number)[]>(kur: (...a: A) => string, metin: string): { [K in keyof A]: string } | null {
+  const isaretler = Array.from({ length: kur.length }, (_, i) => `${AC}${i}${KAPA}`);
+  const sira: number[] = [];
+  const kalip = kur(...(isaretler as unknown as A))
+    .split(new RegExp(`${AC}(\\d+)${KAPA}`))
+    .map((parca, i) => (i % 2 ? (sira.push(Number(parca)), "([\\s\\S]*?)") : kacis(parca)))
+    .join("");
+  const m = new RegExp(`^${kalip}$`).exec(metin);
+  if (!m) return null;
+  const out = isaretler.map(() => "");
+  sira.forEach((n, i) => (out[n] = m[i + 1]));
+  return out as { [K in keyof A]: string };
+}
+
+/** Türkçe cümle öbür dilin aynı cümlesiyle; `tr` kalıbında değilse null */
+export function kalipCevir<A extends (string | number)[]>(tr: (...a: A) => string, en: (...a: A) => string, metin: string): string | null {
+  const a = geriOku(tr, metin);
+  return a && en(...(a as unknown as A));
+}

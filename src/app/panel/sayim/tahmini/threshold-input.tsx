@@ -9,6 +9,7 @@ import { NumberInput } from "@/components/ui/form";
 import { saveStockThreshold } from "@/server/actions/stock-estimate";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useYazimDili } from "@/components/dil/yazim-dili";
+import { okunanMiktar } from "@/lib/dil/okunan-miktar";
 import { taslakMiktari } from "@/lib/dil/taslak-sayi";
 import { esikBirimi } from "@/lib/stock-estimate";
 import { tahminiMetin } from "./metin";
@@ -48,6 +49,7 @@ export function ThresholdInput({
   // Dil değişince yazılmış eşik yeni dile çevrilir
   useYazimDili(dil, (yazildigi) => setValue(taslakMiktari(value, yazildigi, dil, esikBirimi(factor))));
   const dirty = value.trim() !== initial;
+  const okunan = dirty ? okunanMiktar(value, esikBirimi(factor), dil, unit) : null;
 
   function save() {
     if (!dirty || pending) return;
@@ -79,6 +81,7 @@ export function ThresholdInput({
         }}
         aria-label={m.esik.kritikEsigi(name, unit)}
         aria-invalid={invalid ? true : undefined}
+        aria-describedby={okunan ? `esik-okunan-${ingredientId}` : undefined}
         placeholder={m.esik.yok}
         disabled={pending}
         className="w-20"
@@ -104,6 +107,11 @@ export function ThresholdInput({
         >
           {m.esik.oneri(suggestion)}
         </Button>
+      ) : null}
+      {okunan ? (
+        <p id={`esik-okunan-${ingredientId}`} className="w-full text-xs font-medium text-ink-soft tabular">
+          {okunan}
+        </p>
       ) : null}
     </form>
   );

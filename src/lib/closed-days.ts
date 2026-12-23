@@ -6,6 +6,7 @@ import { addDays, dayMonthTR, daysBetween, isCalendarDate, longDateTR } from "./
 import { kurus } from "./money";
 import type { Dil } from "./dil";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
+import { isYeriMetni } from "./sube-tipi";
 
 /**
  * Kapalı gün ve personelin özel günleri (saf; plan docs/planlar/personel-yetki.md §2.9; docs/OZEL-GUNLER.md ›
@@ -370,7 +371,10 @@ export function closedDayDigestLists<T extends { branchId?: string | null; run: 
 /** İsteğin başlığı (tutarsız): "23 Ekim kapalı gün" */
 export const closedTitle = (date: string) => `${dayMonthTR(date)} kapalı gün`;
 /** Kapalı satırının adı (Kasa raporu; ileri tarihli kapalı günler listesinde de görünür) */
-export const closedSpecialTitle = (reason: string | null) => (reason?.trim() ? reason.trim().slice(0, 60) : "Kafe kapalı");
+export const closedSpecialTitle = (reason: string | null) => (reason?.trim() ? reason.trim().slice(0, 60) : kasaRaporuMetin.tr.closedDays.kafeKapali);
+/** Satırın adı ekranda: notsuz günün hazır adı okuyanın dilinde ve şubenin iş türüyle, kişinin yazdığı not olduğu gibi */
+export const kapaliGunAdi = (title: string, isTuru: string | null | undefined, dil: Dil = "tr") =>
+  title === closedSpecialTitle(null) ? isYeriMetni(kasaRaporuMetin(dil).closedDays.kafeKapali, isTuru) : title;
 
 export const closedText = (dil: Dil = "tr") => {
   const soz = kasaRaporuMetin(dil);

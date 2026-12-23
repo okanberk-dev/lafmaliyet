@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
-import { CLOSED_REASON_MAX, closedSpecialTitle } from "@/lib/closed-days";
+import { CLOSED_REASON_MAX, kapaliGunAdi } from "@/lib/closed-days";
 import { isYeriMetni } from "@/lib/sube-tipi";
 import { rangeTR, shortRangeTR } from "@/lib/takvim";
 import { deleteClosedDayAhead, saveClosedDayAhead } from "@/server/actions/special-days";
@@ -99,7 +99,7 @@ export function ClosedAheadCard({
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium break-words text-ink">{shortRangeTR(r.dateFrom, r.dateTo, dil)}</span>
                     <span className="block text-[13px] break-words text-ink-mute">
-                      {[r.title === closedSpecialTitle(null) ? soz(r.title) : r.title, r.ahead ? null : r.ended ? m.closedAhead.bitti : m.closedAhead.basladi].filter(Boolean).join(" · ")}
+                      {[kapaliGunAdi(r.title, isTuru, dil), r.ahead ? null : r.ended ? m.closedAhead.bitti : m.closedAhead.basladi].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   {shared ? (

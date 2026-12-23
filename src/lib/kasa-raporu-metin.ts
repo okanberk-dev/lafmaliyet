@@ -165,6 +165,7 @@ export const kasaRaporuMetin = katalog("kasaRaporu", {
       fisFotografiKaldirildi: "Fiş fotoğrafı kaldırıldı",
     },
     closedDays: {
+      kafeKapali: "Kafe kapalı",
       kasaRaporuGirilmis: "Kasa raporu girilmiş",
       kasadanCikanSatiri: (cashOuts: string | number) => `${cashOuts} kasadan çıkan satırı`,
       zayiIkramKaydi: (waste: string | number) => `${waste} zayi / ikram kaydı`,
@@ -658,6 +659,7 @@ export const kasaRaporuMetin = katalog("kasaRaporu", {
       fisFotografiKaldirildi: "Receipt photo removed",
     },
     closedDays: {
+      kafeKapali: "Café closed",
       kasaRaporuGirilmis: "A cash report was entered",
       kasadanCikanSatiri: (cashOuts) => `${cashOuts} cash-out ${Number(cashOuts) === 1 ? "line" : "lines"}`,
       zayiIkramKaydi: (waste) => `${waste} waste / comp ${Number(waste) === 1 ? "record" : "records"}`,

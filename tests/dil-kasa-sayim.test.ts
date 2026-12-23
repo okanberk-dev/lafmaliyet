@@ -12,7 +12,10 @@ import { test } from "node:test";
 
 import { anaParaBicimi, ANA_PARA_BICIMI } from "../src/lib/para";
 import { TOAST_PREFIX, toastPrefix } from "../src/components/ui/toast-icon";
+import { asilposDiffText } from "../src/lib/asilpos/diffs";
 import { viewChipText } from "../src/lib/branch-view";
+import { donemMetin } from "../src/app/panel/sayim/gecmis-donem/metin";
+import { sayimFormMetin } from "../src/app/panel/sayim/form-metin";
 import { amountOf } from "../src/app/panel/kasa/okc-form";
 import { closingOverrideText, countDraftJson, coverageSplit, counterLine, formQty, invalidCount, parseCountDraft, planAdminExtras, planHatasi, restoreDraftExtras, staffCountIssue } from "../src/app/panel/sayim/logic";
 import { cashDraftJson, parseCashDraft } from "../src/lib/cash-draft";
@@ -20,7 +23,7 @@ import { closedSentence, missingSentence, missingText, partialSentence } from ".
 import { cashOutCheck, cashOutLabel } from "../src/lib/cash-outs";
 import { carryDiffText, diffText, mobileMoneyError, stampTR } from "../src/lib/cash-report";
 import { lateByText, olderFirstText } from "../src/lib/cash-requests";
-import { closedEndedTitle, openingText } from "../src/lib/closed-days";
+import { closedEndedTitle, closedSpecialTitle, kapaliGunAdi, openingText, zGapOf } from "../src/lib/closed-days";
 import { duplicateMessage, formulaStartMessage, readPackagePrice, unpricedNotice } from "../src/lib/count-item";
 import type { Dil } from "../src/lib/dil";
 import { cozHata } from "../src/lib/dil/hata";
@@ -29,6 +32,7 @@ import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { EKRAN_PARA_SINIFI, PARA_KAPALI_BASLIK, paraKapaliHatasiMetni, paraKapaliNedeni } from "../src/lib/ekran-para";
 import { ekranParaMetin } from "../src/lib/ekran-para-metin";
+import { invoiceBranchError } from "../src/lib/invoice-branch";
 import { countGroupName } from "../src/lib/ingredient-lists";
 import { kalemOneriHata } from "../src/lib/kalem-oneri-hata-metin";
 import { kasaHata } from "../src/lib/kasa-hata-metin";
@@ -114,6 +118,43 @@ const CUMLELER: [string, (dil?: Dil) => unknown, unknown, unknown][] = [
     (d) => [openingText({ date: "2026-10-23", carry: 1000 }, { date: "2026-10-25", opening: 1000 }, para(d), d)?.text, openingText({ date: "2026-10-23", carry: 1000 }, { date: "2026-10-25", opening: 400 }, para(d), d)?.text],
     ["25\u00a0Ekim açılışı 23\u00a0Ekim devriyle tutuyor", "25\u00a0Ekim açılışı 23\u00a0Ekim devriyle tutmuyor: 600\u00a0₺ az"],
     ["25\u00a0October opening against the 23\u00a0October carry-over: matches", "25\u00a0October opening against the 23\u00a0October carry-over: doesn’t match, 600\u00a0₺ under"],
+  ],
+  [
+    "Z no sürekliliği",
+    (d) => [0, 1].map((baska) => zGapOf("2026-12-20", { date: "2026-12-19", zNo: "100" }, { date: "2026-12-21", zNo: "102" }, baska, d)?.text),
+    ["Z no 100 (19\u00a0Aralık) ile 102 (21\u00a0Aralık) arasında 1 Z eksik", "Z no 100 (19\u00a0Aralık) ile 102 (21\u00a0Aralık) arasında 1 Z eksik; arada raporsuz başka gün de var"],
+    ["1 Z report is missing between Z no. 100 (19\u00a0December) and 102 (21\u00a0December)", "1 Z report is missing between Z no. 100 (19\u00a0December) and 102 (21\u00a0December); there are other days without a report in between"],
+  ],
+  [
+    "kapalı günün adı",
+    (d) => [kapaliGunAdi(closedSpecialTitle(null), "kafe", d), kapaliGunAdi(closedSpecialTitle(" "), "perakende", d), kapaliGunAdi(closedSpecialTitle("Raf 2"), "perakende", d)],
+    ["Kafe kapalı", "Mağaza kapalı", "Raf 2"],
+    ["Café closed", "Store closed", "Raf 2"],
+  ],
+  [
+    "AsilPOS'tan farklı yazılan alan",
+    // Fark sunucuda Türkçe adıyla kurulmuş olabilir: adı okuyanın dilinde alanından gelir
+    (d) => asilposDiffText({ field: "countedCash", label: "Sayılan nakit", saved: 9350, asilpos: 9000 }, para(d), d),
+    "Sayılan nakit 9.350\u00a0₺ (AsilPOS'ta 9.000\u00a0₺)",
+    "Counted cash 9,350\u00a0₺ (9,000\u00a0₺ in AsilPOS)",
+  ],
+  [
+    "sayımın ilerlemesi",
+    (d) => sayimFormMetin(d).form.yuzde(ortakBicim(d).num(25)),
+    "%25",
+    "25%",
+  ],
+  [
+    "Geçmiş dönem'in düzeltme sütunu",
+    (d) => donemMetin(d).sayfa.duzeltme,
+    "Düzeltme",
+    "Adjustment",
+  ],
+  [
+    "faturanın şubesi olamaz",
+    (d) => ["yok", "nairobi"].map((id) => invoiceBranchError(id, [{ id: "nairobi", active: true, currency: "KES" }], d)),
+    ["Şube bulunamadı; sayfayı yenileyin", "Faturalar bu şubenin para biriminde henüz kullanılamıyor"],
+    ["Branch not found; refresh the page", "This cannot be used in this branch’s currency yet"],
   ],
   [
     "kaç gün sonra girildi",
@@ -407,6 +448,13 @@ test("taslak: başka dilde yazılmış sayı formun dilinde gelir, metin alanlar
   const giris = { userId: 1, branch: "tuzla", day: "2026-12-23", date: "2026-12-23", lines: [{ ingredientId: "5", qty: "1.250", unit: "gr" }], supplier: "", note: "", invoiceId: null, clientKey: null, at: "" };
   assert.equal(parseEntryDraft(entryDraftJson(giris), giris, "en")?.lines[0].qty, "1250");
   assert.equal(parseEntryDraft(entryDraftJson({ ...giris, lines: [{ ...giris.lines[0], qty: "2.5" }] }, "en"), giris)?.lines[0].qty, "2,5");
+});
+
+test("yüzde işareti ekranda elle yazılmaz; Tahmini stok'un fatura seçimi reddini okuyanın dilinde söyler", () => {
+  for (const f of dosyalari(CEVRILEN.filter((x) => /panel\/(kasa|sayim)/.test(x)))) assert.doesNotMatch(readFileSync(join(KOK, f), "utf8"), /[>\s]%\{(?!\})/, f);
+  const eylem = readFileSync(join(KOK, "src/server/actions/invoices.ts"), "utf8");
+  const govde = eylem.slice(eylem.indexOf("export async function setInvoiceBranch"), eylem.indexOf("return {", eylem.indexOf("export async function setInvoiceBranch")));
+  assert.deepEqual([...govde.matchAll(/new UserError\(([^\n]*)/g)].map((m) => m[1]).filter((x) => !/^(dilli|ikiDilde)\(/.test(x)), []);
 });
 
 test("taslağın ek kalemleri: İngilizce binlik yazımı kayıtlıyla aynı sayılır", () => {

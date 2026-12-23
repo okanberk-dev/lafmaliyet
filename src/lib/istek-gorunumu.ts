@@ -1,6 +1,8 @@
 import { cashOutOpLabel, cashOutRequestTitle, photoRemovalTitle, type CashOutOp, type RemovablePhotoKind } from "./cash-out-requests";
 import type { Dil } from "./dil";
-import { asilposKanitiMetin, istekBaslikMetin, istekNotuMetin } from "./istek-notu-metin";
+import { geriOku } from "./dil/geri-oku";
+import { asilposKanitiMetin, istekBaslikMetin, istekNotuMetin, zBosluguMetin } from "./istek-notu-metin";
+import { kasaRaporuMetin } from "./kasa-raporu-metin";
 import { istekTuruMetin } from "./personel-istek-metin";
 import { photoKindLabel } from "./photo-rules";
 import { dayMonthTR } from "./reminders";
@@ -34,13 +36,32 @@ export function istekBasligi(r: { kind: StaffRequestKind; title: string; day: st
 const ANAHTAR = new Map(Object.entries(istekNotuMetin.tr).map(([k, v]) => [v, k as keyof typeof istekNotuMetin.tr]));
 const KANIT = /^AsilPOS gün sonu geldi \(Z (.*?)(?: · (\d+) fiş)?\)$/;
 
+/** Saklanan gün ("19 Aralık") okuyanın dilinde; tanınmayan yazım null */
+function gunAyi(metin: string, dil: Dil): string | null {
+  const gun = String(Number.parseInt(metin, 10)).padStart(2, "0");
+  for (let ay = 1; ay <= 12; ay++) {
+    const d = `2000-${String(ay).padStart(2, "0")}-${gun}`;
+    if (dayMonthTR(d) === metin) return dayMonthTR(d, dil);
+  }
+  return null;
+}
+
+/** Z boşluğunun notu: iki Z no, iki gün ve boşluk saklanan cümleden okunur (zGapOf) */
+function zBoslugu(not: string, dil: Dil): string | null {
+  const [cumle] = geriOku(zBosluguMetin.tr.kalkti, not) ?? [];
+  const p = cumle === undefined ? null : geriOku(kasaRaporuMetin.tr.closedDays.zNoIleArasinda, cumle);
+  if (!p) return null;
+  const [once, sonra] = [gunAyi(p[1], dil), gunAyi(p[3], dil)];
+  return once && sonra ? zBosluguMetin(dil).kalkti(kasaRaporuMetin(dil).closedDays.zNoIleArasinda(p[0], once, p[2], sonra, p[4])) : null;
+}
+
 /** Sistemin notu okuyanın dilinde; tanınmayan not (yöneticinin elle yazdığı) olduğu gibi */
 export function istekNotu(not: string, dil: Dil): string {
   if (dil === "tr") return not;
   const k = ANAHTAR.get(not);
   if (k) return istekNotuMetin(dil)[k];
   const z = KANIT.exec(not);
-  return z ? asilposKanitiMetin(dil).geldi(z[1], Number(z[2] ?? 0)) : not;
+  return z ? asilposKanitiMetin(dil).geldi(z[1], Number(z[2] ?? 0)) : (zBoslugu(not, dil) ?? not);
 }
 
 /** Karar yöneticinin mi: onayın ve reddin notunu yönetici yazar, çevrilmez; ötekilerin notu sistemin */

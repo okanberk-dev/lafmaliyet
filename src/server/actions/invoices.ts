@@ -22,7 +22,9 @@ import { BRANCH_ID_MAX } from "@/lib/branches";
 import { debtLabel, invoiceLabel, payableFloorProblem } from "@/lib/cari/account";
 import { round2 } from "@/lib/cari/balance";
 import { linkedInvoiceProblem, linkedInvoiceRefusal } from "@/lib/cari/match";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { sniffMime } from "@/lib/documents";
+import { faturaSubeMetin } from "@/lib/fatura-sube-metin";
 import { dateTR, tl } from "@/lib/format";
 import { invoiceBranchCols, invoiceBranchError, invoiceBranchLabel, invoiceBranchValue, supplierDefaultValue, tlFaturaSubesi } from "@/lib/invoice-branch";
 import { categoryName, isKnownCategory, type InvoiceCategories } from "@/lib/invoice-categories";
@@ -600,8 +602,7 @@ export async function setInvoiceBranch(input: z.input<typeof branchChangesSchema
     if (supplierDefault) kapsamYazimKapisi(null, me);
     const branches = await listBranches();
     for (const v of new Set(wanted.values())) {
-      const error = invoiceBranchError(v, branches);
-      if (error) throw new UserError(error);
+      if (invoiceBranchError(v, branches)) throw new UserError(ikiDilde((dil) => invoiceBranchError(v, branches, dil) ?? ""));
       if (v) await paraAcikOlmali("/panel/faturalar", v);
     }
     // İşletme geneli kayıt Türk lirasıdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şube seçiliyken ya
@@ -617,7 +618,7 @@ export async function setInvoiceBranch(input: z.input<typeof branchChangesSchema
         .where(inArray(s.invoices.id, [...wanted.keys()]))
         .orderBy(s.invoices.id)
         .for("update");
-      if (!rows.length) throw new UserError("Faturalar bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      if (!rows.length) throw new UserError(dilli(faturaSubeMetin, (m) => m.faturaYok));
       const changed = rows.filter((r) => invoiceBranchValue(r) !== (wanted.get(r.id) ?? null));
       const byValue = new Map<string, number[]>();
       for (const r of changed) {

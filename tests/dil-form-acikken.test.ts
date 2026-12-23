@@ -1,7 +1,7 @@
 // Dil form açıkken değişir (docs/DIL.md › Sayılar): kutulardaki yazım yazıldığı dilde okunur, yeni dilde yazılır.
 // Kaydedilen sayı ve bu cihazdaki taslak değişmez; dokunulmamış kutu "değişti" görünmez.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -10,6 +10,7 @@ import { countDraftJson, ekKalemleriCevir, extraPrice, extraQty, formQty, parseC
 import { cashDraftJson, kasaKutulariniCevir, parseCashDraft } from "../src/lib/cash-draft";
 import { readPackagePrice } from "../src/lib/count-item";
 import type { Dil } from "../src/lib/dil";
+import { okunanMiktar } from "../src/lib/dil/okunan-miktar";
 import { ortakBicim } from "../src/lib/dil/ortak-bicim";
 import { taslakMiktari, taslakSayisi } from "../src/lib/dil/taslak-sayi";
 import { paraBicimi } from "../src/lib/format";
@@ -90,6 +91,19 @@ test("mal girişi, paket ve eşik: miktar birimiyle, tutar tutar kuralıyla", ()
   assert.match((parseThresholdInput("1.250", 1, "en") as { error: string }).error, /two ways/);
   assert.match((parseThresholdInput("-1", 1000, "tr", "en") as { error: string }).error, /negative/i);
   for (const [own, f] of [[1333, 1000], [1.333, 1], [1500, 1]] as const) assert.deepEqual(parseThresholdInput(thresholdInputValue(own, f, "en"), f, "en"), { value: own });
+});
+
+test("miktar kutusu ayraçlı yazımı nasıl okuduğunu söyler; Türkçede ve ayraçsız yazımda susar", () => {
+  assert.deepEqual(["1.250", "1,250", "1250", "", "1,5", "abc"].map((s) => okunanMiktar(s, "KG", "en")), ["= 1.25 KG", "= 1,250 KG", null, null, null, null]);
+  assert.deepEqual([okunanMiktar("1,250", "ADET", "en"), okunanMiktar("1.250", "ADET", "en")], ["= 1,250 PCS", null]);
+  assert.equal(okunanMiktar("2.5", "KG", "en", "LT"), "= 2.5 LT");
+  assert.equal(okunanMiktar("1.250", "KG", "tr"), null);
+  // Miktar okuyan her form sözü kutunun yanında yazar (sayım satırı kayıtlı yazımı da ayırır, kendi koşulu var)
+  const formlar = (readdirSync(join(KOK, "src/app/panel/sayim"), { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx") && /<NumberInput/.test(kaynak(`src/app/panel/sayim/${f}`)));
+  assert.deepEqual(formlar.sort(), ["add-item.tsx", "mal-girisi/entry-form.tsx", "stock-form.tsx", "tahmini/threshold-input.tsx"]);
+  // Paketin içeriği gr, ml ve adettir: "1.250" orada sorulur
+  for (const f of formlar) if (f !== "add-item.tsx") assert.match(kaynak(`src/app/panel/sayim/${f}`), /okunanMiktar\(/, f);
+  assert.match(kaynak("src/app/panel/sayim/stock-form.tsx"), /okunanMiktar\(e\.qty, e\.unit, dil\)/, "listede olmayanlar");
 });
 
 test("belirsiz yazım çevrilmez: olduğu gibi kalır, kutu söyler", () => {

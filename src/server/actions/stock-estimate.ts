@@ -34,8 +34,8 @@ const thresholdSchema = z.object({
   ingredientId: z.number().int().positive(),
   /** Sayım biriminde yazılan eşik ("2,5"); boş: eşik silinir */
   value: z.string().max(40),
-  /** Kutunun yazıldığı dil; göndermeyen eski sayfada isteğin dili */
-  yazim: z.enum(["tr", "en"]).optional(),
+  /** Kutunun yazıldığı dil; göndermeyen eski sayfanın kutusu hep Türkçe yazımdaydı (kişinin dili ne olursa olsun) */
+  yazim: z.enum(["tr", "en"]).default("tr"),
   /** Formun gösterdiği şube */
   branchId: z.string().max(40).nullish(),
 });
@@ -62,12 +62,11 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
       .limit(1);
     if (!ing) throw new UserError(dilli(stokHata, (m) => m.malzemeBulunamadiSayfayiYenileyin2));
     const unit = displayUnit(ing);
-    const yazildigi = yazim ?? (await istekDili());
-    const parsed = parseThresholdInput(value, unit.factor, yazildigi);
+    const parsed = parseThresholdInput(value, unit.factor, yazim);
     if ("error" in parsed)
       throw new UserError(
         ikiDilde((dil) => {
-          const p = parseThresholdInput(value, unit.factor, yazildigi, dil);
+          const p = parseThresholdInput(value, unit.factor, yazim, dil);
           return "error" in p ? p.error : "";
         }),
       );

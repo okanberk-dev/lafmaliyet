@@ -11,7 +11,9 @@
  */
 
 import { type BranchRow, type BranchScope, kapsamIcerir, tumuMu } from "./branches";
+import type { Dil } from "./dil";
 import { anaParaBiriminde, paraKapaliHatasiMetni } from "./ekran-para";
+import { faturaSubeMetin } from "./fatura-sube-metin";
 
 /** Formun ve eylemin "İşletme geneli" değeri (giderlerdeki `EXPENSE_SHARED` ile aynı söz) */
 export const INVOICE_SHARED = "isletme";
@@ -85,11 +87,11 @@ function tlSubesi(b: { currency?: string | null }): boolean {
  * Yazılacak değerin kuralı (eylemler): null (seçimi kaldır), "isletme" ya da etkin bir şube (fiziksel ya da online
  * kanal: laffogato.net'in kargo faturası kanalındır). Para birimi Türk lirası olmayan şube olmaz (tlSubesi). Sorun yoksa null
  */
-export function invoiceBranchError(value: InvoiceBranchValue, branches: readonly (Pick<BranchRow, "id" | "active"> & { currency?: string | null })[]): string | null {
+export function invoiceBranchError(value: InvoiceBranchValue, branches: readonly (Pick<BranchRow, "id" | "active"> & { currency?: string | null })[], dil: Dil = "tr"): string | null {
   if (value === null || value === INVOICE_SHARED) return null;
   const b = branches.find((x) => x.id === value && x.active);
-  if (!b) return "Şube bulunamadı; sayfayı yenileyin";
-  return tlSubesi(b) ? null : paraKapaliHatasiMetni("/panel/faturalar");
+  if (!b) return faturaSubeMetin(dil).subeYok;
+  return tlSubesi(b) ? null : paraKapaliHatasiMetni("/panel/faturalar", dil);
 }
 
 /**

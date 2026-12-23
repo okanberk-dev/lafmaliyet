@@ -31,6 +31,7 @@ import type { Dil } from "@/lib/dil";
 import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { countedTillIds, switchDayFor } from "@/lib/pos/tills";
+import { zBosluguMetin } from "@/lib/istek-notu-metin";
 import { addDays, longDateTR } from "@/lib/reminders";
 import type { StaffRequestStatus } from "@/lib/staff-requests";
 import type { CurrentUser } from "@/server/auth/dal";
@@ -184,7 +185,7 @@ async function branchContinuity(
   let others = 0;
   for (let d = addDays(prev.date, 1); d < next.date; d = addDays(d, 1)) if (d !== date && !shut.has(d)) others++;
   return {
-    zGap: zGapOf(date, prev, next, others),
+    zGap: zGapOf(date, prev, next, others, dil),
     opening: openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: next.date, opening: next.opening }, ortakBicim(dil).paraBicimi((await kayitParasi(prev.branchId)).birim), dil),
   };
 }
@@ -492,7 +493,7 @@ export async function onNextReport(tx: Tx, report: { date: string; branchId: str
   const gap = zGapOf(day, prev, { date: report.date, zNo: report.zNo }, others);
   if (gap?.level === "red") {
     for (const row of rows) {
-      if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, report.branchId, `Z no boşluğu: ${gap.text}`, now);
+      if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, report.branchId, zBosluguMetin.tr.kalkti(gap.text), now);
       else await logIn(tx, null, "Kapalı aralığa rapor girildi", `${longDateTR(day)} kapalı işaretli ama ${gap.text}; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin`, report.branchId);
     }
     return;

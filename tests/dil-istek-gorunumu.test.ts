@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { cashOutRequestTitle, photoRemovalTitle } from "../src/lib/cash-out-requests";
 import { correctionTitle, deleteTitle, lateTitle } from "../src/lib/cash-requests";
-import { closedEndedTitle, closedTitle } from "../src/lib/closed-days";
+import { closedEndedTitle, closedTitle, zGapOf } from "../src/lib/closed-days";
 import { istekBasligi, istekNotu, istekNotuMetni } from "../src/lib/istek-gorunumu";
 import { istekNotuMetin } from "../src/lib/istek-notu-metin";
 import type { StaffRequestKind } from "../src/lib/staff-requests";
@@ -55,6 +55,19 @@ test("sistemin notu okuyanın dilinde; yöneticinin yazdığı not olduğu gibi"
   assert.equal(closedEndedTitle("revoked", istekNotu(istekNotuMetin.tr.isaretKalkti, "en"), "en").includes(istekNotuMetin.en.isaretKalkti), true);
 });
 
+test("Z boşluğuyla kalkan işaretin notu okuyanın dilinde: iki Z no, iki gün ve boşluk saklanan metinden", () => {
+  const [once, sonra] = [{ date: "2026-12-19", zNo: "100" }, { date: "2026-12-21", zNo: "102" }];
+  const not = `Z no boşluğu: ${zGapOf("2026-12-20", once, sonra, 0)!.text}`;
+  assert.equal(duz(not), "Z no boşluğu: Z no 100 (19 Aralık) ile 102 (21 Aralık) arasında 1 Z eksik");
+  assert.equal(istekNotuMetni({ status: "revoked", reviewNote: not }, "tr"), not);
+  const en = `Z number gap: ${zGapOf("2026-12-20", once, sonra, 0, "en")!.text}`;
+  assert.equal(istekNotuMetni({ status: "revoked", reviewNote: not }, "en"), en);
+  assert.doesNotMatch(en, /[ğışçöüİĞŞÇÖÜ]|Aralık|eksik/);
+  assert.equal(duz(istekNotu(`Z no boşluğu: ${zGapOf("2026-02-29", { date: "2026-02-28", zNo: "0007" }, { date: "2026-03-02", zNo: "10" }, 0)!.text}`, "en")), "Z number gap: 2 Z reports are missing between Z no. 0007 (28 February) and 10 (2 March)");
+  assert.equal(istekNotuMetni({ status: "rejected", reviewNote: not }, "en"), not, "kararın notu yöneticinin sözü");
+  assert.equal(istekNotu("Z no boşluğu: elle yazılmış", "en"), "Z no boşluğu: elle yazılmış");
+});
+
 test("katalogdaki her not onu yazan dosyada birebir geçer; kapanma notu yazan yerler katalogda", () => {
   const yazanlar = [
     "src/server/cash/requests.ts",
@@ -76,6 +89,14 @@ test("katalogdaki her not onu yazan dosyada birebir geçer; kapanma notu yazan y
   const cagrilar = [...tumu.matchAll(/(?:supersede|supersedeClosedRequests|revokeClosedRequests|recheckClosedRequests)\((?:tx|getDb\(\)),[^\n]*/g)].flatMap((m) => [...m[0].matchAll(/"([^"]*)"/g)].map((x) => x[1]).filter((x) => x.includes(" ")));
   assert.ok(cagrilar.length >= 10, String(cagrilar.length));
   assert.deepEqual(cagrilar.filter((x) => !bilinen.has(x)), []);
+  // Kapalı işareti kaldıran her yer: notu sabit metinse katalogda, değişkenliyse kataloğun işlevinden ya da yukarıdaki kanıttan
+  const kaldiran = [...tumu.matchAll(/(?<!function )(?:clearClosedMark|dropClosedMark|revokeFor)\(tx, ([^\n]*)/g)].map((m) => m[1]);
+  assert.ok(kaldiran.length >= 6, String(kaldiran.length));
+  for (const c of kaldiran) {
+    for (const [, sabit] of c.matchAll(/"([^"]*)"/g)) assert.ok(bilinen.has(sabit), sabit);
+    assert.doesNotMatch(c, /`/, `kataloğun dışında kurulan not: ${c}`);
+  }
+  assert.ok(tumu.includes("zBosluguMetin.tr.kalkti(gap.text)"));
 });
 
 test("ekranlar başlığı, durumu ve notu okuyanın dilinde çizer", () => {

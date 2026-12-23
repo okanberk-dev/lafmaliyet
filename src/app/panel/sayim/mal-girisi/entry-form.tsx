@@ -43,6 +43,7 @@ import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useYazimDili } from "@/components/dil/yazim-dili";
 import { birimAdi } from "@/lib/dil/birim";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
+import { okunanMiktar } from "@/lib/dil/okunan-miktar";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
 import { taslakMiktari, taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { malGirisiMetin } from "./metin";
@@ -146,11 +147,6 @@ export function StockEntryForm({
     setLines(lines.map((l) => ({ ...l, qty: taslakMiktari(l.qty, yazildigi, dil, lineUnitOf(l)), amount: taslakSayisi(l.amount, yazildigi, dil) })));
     setError(null);
   });
-  /** İngilizcede ayraçlı miktarın nasıl okunduğu: "1.250" KG → "= 1.25 KG" */
-  const miktarIpucu = (l: Line): string | undefined => {
-    const v = dil === "en" && /[.,]/.test(l.qty) ? sayiYa(miktarOku(l.qty, lineUnitOf(l))) : null;
-    return v === null ? undefined : `= ${num(v, 3)} ${unitLabel(lineUnitOf(l))}`;
-  };
 
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
@@ -373,7 +369,7 @@ export function StockEntryForm({
             <li key={l.key} className="rounded-card border border-line p-3">
               <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                 <IngredientCombobox value={l.ingredientId} onChange={(id) => update(l.key, { ingredientId: id, unit: "" })} groups={groups} unitLabel={unitLabel} label={m.form.satirinMalzemesi(i + 1)} />
-                <Field label={m.form.miktar} htmlFor={`giris-miktar-${i}`} hint={miktarIpucu(l)}>
+                <Field label={m.form.miktar} htmlFor={`giris-miktar-${i}`} hint={okunanMiktar(l.qty, lineUnitOf(l), dil) ?? undefined}>
                   <NumberInput id={`giris-miktar-${i}`} value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} className="text-base sm:text-sm" placeholder={m.form.or2} />
                 </Field>
                 <Field label={m.form.birim} htmlFor={`giris-birim-${i}`}>

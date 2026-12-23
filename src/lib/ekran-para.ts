@@ -268,6 +268,6 @@ export function paraKapaliNedeni(href: string, dil: Dil = "tr"): string {
 }
 
 /** Para birimince kapalı ekranın eylem reddi ("Aylık harcamalar bu şubenin para biriminde henüz kullanılamıyor") */
-export function paraKapaliHatasiMetni(href: string): string {
-  return ekranParaMetin.tr.eylem(ekranParaKaydi(href)?.ad ?? "Bu ekran");
+export function paraKapaliHatasiMetni(href: string, dil: Dil = "tr"): string {
+  return ekranParaMetin(dil).eylem(ekranParaKaydi(href)?.ad ?? "Bu ekran");
 }

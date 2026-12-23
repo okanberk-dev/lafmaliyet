@@ -110,6 +110,7 @@ import { useYazimDili } from "@/components/dil/yazim-dili";
 import type { Dil } from "@/lib/dil";
 import { birimAdi, birimKaydi } from "@/lib/dil/birim";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
+import { okunanMiktar } from "@/lib/dil/okunan-miktar";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
 import { sayimFormMetin } from "./form-metin";
 
@@ -950,7 +951,7 @@ const ProgressCard = memo(function ProgressCard({
         </div>
         <div className="mt-2 flex items-center justify-between gap-3 text-xs text-ink-mute">
           <span className={cn(complete && "font-medium text-good")}>{remaining ? soz.form.kalemKaldi(num(remaining)) : total ? soz.form.tumKalemlerSayildi : soz.form.sayilacakKalemYok}</span>
-          {total ? <span className="font-medium text-ink tabular">%{num(share * 100)}</span> : null}
+          {total ? <span className="font-medium text-ink tabular">{soz.form.yuzde(num(share * 100))}</span> : null}
         </div>
         {/* Sayım başlığı: sayımı yapanın adı soyadı + tarih (ay sonu). Ekranda son kayıt, çıktıda doldurulacak satır. */}
         {counter ? (
@@ -2256,6 +2257,9 @@ export function StockCountForm({
                   const last = i === extras.length - 1;
                   const onEnter = (ev: KeyboardEvent<HTMLInputElement>) => focusNext(ev, "data-extra-input", last ? addExtra : undefined);
                   const unpriced = isAdmin && (extraQty(e, dil) ?? 0) > 0 && !((extraPrice(e, dil) ?? 0) > 0);
+                  // Ayraçlı miktarın nasıl okunduğu; kayıtlı satırın kendi yazımı söylenmez (sayım satırındaki gibi)
+                  const kayitliYazim = savedExtras.some((x) => extraKey(x.name, x.unit) === extraKey(e.name, e.unit) && x.qty === e.qty);
+                  const okunan = kayitliYazim ? null : okunanMiktar(e.qty, e.unit, dil);
                   return (
                     <li key={i} className={cn("grid grid-cols-12 items-center gap-2 rounded-card max-sm:bg-surface/60 max-sm:p-2", extraGrid)}>
                       {locked ? (
@@ -2321,6 +2325,7 @@ export function StockCountForm({
                         placeholder={soz.form.miktar}
                         aria-label={soz.form.miktari(e.name.trim() || soz.form.ekKalem2, birimAdi(e.unit || "ADET", dil))} /* dil-sabit: birimin kaydı */
                         aria-invalid={badQty(e, dil) || undefined}
+                        aria-describedby={okunan ? `ek-okunan-${i}` : undefined}
                         className={cn("cell-input order-2 sm:order-none sm:col-span-1", extraCell)}
                       />
                       {isAdmin ? (
@@ -2347,6 +2352,11 @@ export function StockCountForm({
                             )}
                           </p>
                         </>
+                      ) : null}
+                      {okunan ? (
+                        <p id={`ek-okunan-${i}`} className="order-last col-span-12 text-right text-xs font-medium text-ink-soft tabular sm:col-span-1 sm:col-start-3">
+                          {okunan}
+                        </p>
                       ) : null}
                     </li>
                   );

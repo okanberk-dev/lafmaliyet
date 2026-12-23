@@ -5,7 +5,6 @@ import { branchFeatures, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-f
 import { type BranchRow, type BranchScope, tillBranches } from "@/lib/branches";
 import { hataKaydet } from "@/lib/dil/hata";
 import { EKRAN_PARA_SINIFI, ekranParadaAcik, paraKapaliHatasiMetni } from "@/lib/ekran-para";
-import { ekranParaMetin } from "@/lib/ekran-para-metin";
 import { ekranTipteAcik, type SubeTipi, TIPLI_EKRANLAR, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 
 import { currentBranchScope } from "./branch-scope";
@@ -25,10 +24,10 @@ import { UserError } from "./user-error";
  */
 
 // Kasa ve Sayım eylemlerinin reddi (docs/DIL.md › Hata iletileri): ret Türkçe metniyle dolaşır, kişinin dilindeki sözü
-// defterden. Yalnız çevrilmiş ekranlar: öteki ekranın reddini kendi dalgası kaydeder (bir Türkçenin tek İngilizcesi olur)
+// defterden. Yalnız çevrilmiş ekranlar ve Faturalar (Sayım › Tahmini stok faturanın şubesini seçer): öteki ekranın reddini kendi dalgası kaydeder (bir Türkçenin tek İngilizcesi olur)
 const CEVRILMIS_EKRAN = /^\/panel\/(kasa|sayim)(\/|$)/;
 for (const e of TIPLI_EKRANLAR) if (CEVRILMIS_EKRAN.test(e.href)) hataKaydet({ tr: tipKapaliMetni(e, "tr").baslik, en: tipKapaliMetni(e, "en").baslik });
-for (const href of Object.keys(EKRAN_PARA_SINIFI)) if (CEVRILMIS_EKRAN.test(href)) hataKaydet({ tr: paraKapaliHatasiMetni(href), en: ekranParaMetin.en.eylem("") });
+for (const href of Object.keys(EKRAN_PARA_SINIFI)) if (CEVRILMIS_EKRAN.test(href) || href === "/panel/faturalar") hataKaydet({ tr: paraKapaliHatasiMetni(href), en: paraKapaliHatasiMetni(href, "en") });
 
 /**
  * Kapsamın ekran koşulu (tip ve para birimi), isteğin kişisiyle: şubelerle sınırlı yöneticinin "Tümü"sünde ve online kanalında

@@ -14,7 +14,7 @@ import type { Role } from "@/lib/constants";
 import { epostaMarkasiOf, markaliGonderen } from "@/lib/eposta-marka";
 import { adresReddi, allDroppedSentence, droppedListText, recipientRefusal } from "@/lib/notify-recipients";
 import { longDateTR } from "@/lib/reminders";
-import { emailErrorFor } from "@/lib/staff-errors";
+import { emailErrorFor, epostaNedeni } from "@/lib/staff-errors";
 import { adminActor, asActor, cashAudience, opsLevel } from "@/lib/roles";
 import { bolumTipteAcik } from "@/lib/sube-tipi";
 import { requireAdmin, requireCan, requireUser } from "@/server/auth/dal";
@@ -388,7 +388,7 @@ export async function sendCashTestEmail(branchId?: string | null) {
     const msg = renderCashReport(sample, { by: last?.submittedByName ?? "Örnek", revision: 1, submittedAt: new Date(), para: subeninParasi(branches, till), branch, marka }); // dil-sabit: örnek raporun verisi (e-posta Türkçe)
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: recipients, ...msg, subject: `[Deneme] ${msg.subject}` });
-    if (!res.ok) throw new UserError(res.error);
+    if (!res.ok) throw new UserError(ikiDilde((dil) => epostaNedeni(res.error, dil)));
     return { to: recipients.length, skipped: dropped.length ? droppedListText(dropped, await istekDili()) : null };
   });
 }

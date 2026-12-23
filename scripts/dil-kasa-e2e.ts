@@ -29,8 +29,8 @@ import { ALL_BRANCHES, BRANCH_COOKIE } from "../src/lib/branches";
 import { cashOutRequestTitle, photoRemovalTitle } from "../src/lib/cash-out-requests";
 import { businessDate, revisionDataOf } from "../src/lib/cash-report";
 import { cashDaySubject, correctionTitle, CorrectionPayload } from "../src/lib/cash-requests";
-import { closedTitle } from "../src/lib/closed-days";
-import { istekNotuMetin } from "../src/lib/istek-notu-metin";
+import { closedSpecialTitle, closedTitle, zGapOf } from "../src/lib/closed-days";
+import { istekNotuMetin, zBosluguMetin } from "../src/lib/istek-notu-metin";
 import { sozcukler, turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { parseKasaFoyu } from "../src/lib/modpos/foy";
@@ -70,6 +70,8 @@ async function tohumla(sql: postgres.Sql, gun: string): Promise<void> {
   await sql`INSERT INTO stock_counts (month, branch_id, ingredient_id, qty, counted_by) SELECT ${t.prevMonth}, 'marina', id, 1000, 'Staff E2E' FROM ingredients ON CONFLICT DO NOTHING`;
   await sql`INSERT INTO stock_ledger_periods (branch_id, opening_count_month, starts_on, status) VALUES ('marina', ${t.prevMonth}, ${`${gun.slice(0, 7)}-01`}, 'acik') ON CONFLICT DO NOTHING`;
   await sql`INSERT INTO special_days (date_from, date_to, kind, title, branch_id, created_by_name) VALUES (${addDays(gun, -5)}, ${addDays(gun, -5)}, 'kapali', 'Repairs', 'marina', 'Owner E2E')`;
+  // İleri tarihli, notsuz kapalı gün: hazır adı okuyanın dilinde
+  await sql`INSERT INTO special_days (date_from, date_to, kind, title, branch_id, created_by_name) VALUES (${addDays(gun, 10)}, ${addDays(gun, 12)}, 'kapali', ${closedSpecialTitle(null)}, 'marina', 'Owner E2E')`;
 }
 
 /** Personelin kendi istekleri: bekleyen düzeltme önerisi, onaylanan, sistemin kapattığı ve kapalı gün bildirimleri */
@@ -82,6 +84,8 @@ async function istekleriYaz(sql: postgres.Sql, gun: string, kisi: { id: number; 
   const payload = CorrectionPayload.parse({ date: dun, reportId: rapor.id, baseRevision: rapor.revision, base, baseCountedBy: null, proposed: { ...alanlar, countedCash: 1_250.5, countedBy: kisi.id, countedByName: kisi.ad }, gate: "kilitli" });
   const ortak = { requestedBy: kisi.id, requestedByName: kisi.ad };
   const karar = { reviewedByName: "Owner E2E", reviewedAt: new Date() };
+  // Sonraki raporun Z no'su kapalı günün işaretini kaldırdı
+  const bosluk = addDays(gun, -7);
   await db.delete(sema.staffRequests).where(eq(sema.staffRequests.requestedBy, kisi.id));
   await db.insert(sema.staffRequests).values([
     { ...ortak, kind: "kasa-duzeltme", subject: cashDaySubject(dun, "marina"), day: dun, title: correctionTitle(dun), payload, message: "Counted again" },
@@ -89,6 +93,7 @@ async function istekleriYaz(sql: postgres.Sql, gun: string, kisi: { id: number; 
     { ...ortak, ...karar, kind: "foto-kaldir", subject: "foto:1", day: dun, title: photoRemovalTitle("kasa-z", dun), payload: {}, status: "superseded", reviewNote: istekNotuMetin.tr.fotografSilindi },
     { ...ortak, kind: "kapali-gun", subject: cashDaySubject(addDays(gun, 3), "marina"), day: addDays(gun, 3), title: closedTitle(addDays(gun, 3)), payload: {} },
     { ...ortak, ...karar, kind: "kapali-gun", subject: cashDaySubject(addDays(gun, -4), "marina"), day: addDays(gun, -4), title: closedTitle(addDays(gun, -4)), payload: {}, status: "revoked", reviewNote: istekNotuMetin.tr.isaretKalkti },
+    { ...ortak, ...karar, kind: "kapali-gun", subject: cashDaySubject(bosluk, "marina"), day: bosluk, title: closedTitle(bosluk), payload: {}, status: "revoked", reviewNote: zBosluguMetin.tr.kalkti(zGapOf(bosluk, { date: addDays(bosluk, -1), zNo: "100" }, { date: addDays(bosluk, 1), zNo: "102" }, 0)!.text) },
   ]);
 }
 
@@ -259,6 +264,9 @@ async function main() {
         }
     }
 
+    await sec("marina");
+    await ac(s, "/panel/kasa");
+    denetle(/Café closed/.test(await metin(s)), "notsuz kapalı günün adı İngilizce");
     denetle(/Cash report correction/.test(await (async () => (await ac(p, `/panel/kasa?gun=${addDays(gun, -1)}`), metin(p)))()), "personelin bekleyen önerisi İngilizce adıyla");
 
     console.log("5. Dil form açıkken değişir");

@@ -48,6 +48,12 @@ export const asilposKanitiMetin = katalog("AsilPOS gün sonu geldi", {
   en: { geldi: (zNo, fis) => `The AsilPOS end of day arrived (Z ${zNo}${fis > 0 ? ` · ${fis} ${fis === 1 ? "receipt" : "receipts"}` : ""})` },
 });
 
+/** Kapalı günü kaldıran Z boşluğu (src/server/closed-days.ts); `bosluk`: zGapOf'un cümlesi */
+export const zBosluguMetin = katalog("Z no boşluğu", {
+  tr: { kalkti: (bosluk: string) => `Z no boşluğu: ${bosluk}` },
+  en: { kalkti: (bosluk) => `Z number gap: ${bosluk}` },
+});
+
 /** İsteğin İngilizce başlığı: tür ve gün ("Cash report correction · 22 October"); Türkçesi saklanan başlıktır */
 export const istekBaslikMetin = katalog("istek başlığı", {
   tr: {

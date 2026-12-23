@@ -82,7 +82,7 @@ export const donemMetin = katalog("donem", {
       giren: "Received",
       satislaDusen: "Used by sales",
       zayiIkram: "Waste, comps",
-      duzeltme: "correction",
+      duzeltme: "Adjustment",
       beklenen: "Expected",
       sayilan: "Counted",
       fark2: "Difference",
