@@ -616,7 +616,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   ) : null;
   // Önceki gün iadeleri (KP-17a, mağaza kasası): AsilPOS gününde ve iade varken ayrı kart; kafede yok
   const iadeCard =
-    asilposState.asilpos && asilposState.day?.iadeler ? <IadeCard iadeler={asilposState.day.iadeler} zTotal={Number(asilposState.day.prefill.values.zTotal?.value ?? 0)} para={para} /> : null;
+    asilposState.asilpos && asilposState.day?.iadeler ? <IadeCard iadeler={asilposState.day.iadeler} zTotal={Number(asilposState.day.prefill.values.zTotal?.value ?? 0)} para={para} dil={dil} /> : null;
   // laffogato.net'in o günkü online satışı: bilgi satırı, sayfayı bekletmez (site gelene kadar boş, gelmezse yok)
   const siteRow = showForm ? (
     <Suspense fallback={null}>
@@ -815,7 +815,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
         <MyCashRequests requests={myRequests} />
         {/* Kapalı gün bildirimlerim: yalnız bildirim varken (boş kart günlük ekranı kalabalıklaştırmasın). Bildirim yokken de
             çapa yerinde: eski Özel günler adresi, yardım ve asistan /panel/kasa#kapali-gunler'e gönderir */}
-        {closedMine.length ? <ClosedRequestsCard closed={closedMine} isTuru={view.isTuru} /> : <span id="kapali-gunler" aria-hidden className="block scroll-mt-24" />}
+        {closedMine.length ? <ClosedRequestsCard closed={closedMine} isTuru={view.isTuru} dil={dil} /> : <span id="kapali-gunler" aria-hidden className="block scroll-mt-24" />}
       </div>
     );
   }
@@ -967,14 +967,14 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           {photoCard}
           {countCard}
           {form}
-          {modposDay?.modpos ? <ModposSections date={date} sheet={modposDay.sheet} z={modposDay.z} report={report} ladmin={ladmin} now={new Date()} /> : null}
+          {modposDay?.modpos ? <ModposSections date={date} sheet={modposDay.sheet} z={modposDay.z} report={report} ladmin={ladmin} now={new Date()} dil={dil} /> : null}
           {wasteCard}
           {siteRow}
           {iadeCard}
           {bankPos || asilposDetail ? (
             <DayDetails pavo={bankPos ? pavoView(bankPos, para, dil).state : null} asilpos={asilposDetail !== null} notes={dayDetailNotes(asilposDetail, dil)}>
-              {bankPos ? <PavoCard bankPos={bankPos} para={para} /> : null}
-              {asilposDetail ? <AsilposDayCard detail={asilposDetail} /> : null}
+              {bankPos ? <PavoCard bankPos={bankPos} para={para} dil={dil} /> : null}
+              {asilposDetail ? <AsilposDayCard detail={asilposDetail} dil={dil} /> : null}
             </DayDetails>
           ) : null}
         </>

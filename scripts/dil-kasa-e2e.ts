@@ -63,7 +63,7 @@ async function tohumla(sql: postgres.Sql, gun: string): Promise<void> {
   // Geçen ayın sayımı tam ve stok dönemi açık: Eldeki stok ve Mal girişi dolu gelir
   await sql`INSERT INTO stock_counts (month, branch_id, ingredient_id, qty, counted_by) SELECT ${t.prevMonth}, 'marina', id, 1000, 'Staff E2E' FROM ingredients ON CONFLICT DO NOTHING`;
   await sql`INSERT INTO stock_ledger_periods (branch_id, opening_count_month, starts_on, status) VALUES ('marina', ${t.prevMonth}, ${`${gun.slice(0, 7)}-01`}, 'acik') ON CONFLICT DO NOTHING`;
-  await sql`INSERT INTO special_days (date_from, date_to, kind, title, branch_id) VALUES (${addDays(gun, -5)}, ${addDays(gun, -5)}, 'kapali', 'Repairs', 'marina')`;
+  await sql`INSERT INTO special_days (date_from, date_to, kind, title, branch_id, created_by_name) VALUES (${addDays(gun, -5)}, ${addDays(gun, -5)}, 'kapali', 'Repairs', 'marina', 'Owner E2E')`;
 }
 
 async function main() {
@@ -147,7 +147,7 @@ async function main() {
     temiz(await metin(s), "gönderilen rapor");
 
     console.log("2. Kasadan çıkan");
-    await ac(s, "/panel/kasa");
+    await ac(s, `/panel/kasa?gun=${gun}`);
     await s.click("main button:has-text('Add without a receipt'), main button:has-text('Add a cash-out')");
     await s.waitForSelector("dialog[open] #co-amount", { timeout: 15_000 });
     await s.fill("dialog[open] #co-amount", "1,125.50");

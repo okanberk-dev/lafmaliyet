@@ -33,6 +33,8 @@ export const CEVRILEN = [
   "src/components/panel/arc-charts.tsx",
   "src/components/panel/bottom-nav.tsx",
   "src/components/panel/branch-picker.tsx",
+  "src/components/panel/branch-view-chip-client.tsx",
+  "src/components/panel/branch-view-chip.tsx",
   "src/components/panel/command-palette.tsx",
   "src/components/panel/confirm-password-dialog.tsx",
   "src/components/panel/error-view.tsx",

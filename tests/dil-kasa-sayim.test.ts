@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { viewChipText } from "../src/lib/branch-view";
 import { amountOf } from "../src/app/panel/kasa/okc-form";
 import { closingOverrideText, countDraftJson, coverageSplit, counterLine, formQty, invalidCount, parseCountDraft, planAdminExtras, planHatasi, restoreDraftExtras, staffCountIssue } from "../src/app/panel/sayim/logic";
 import { cashDraftJson, parseCashDraft } from "../src/lib/cash-draft";
@@ -401,4 +402,10 @@ test("taslağın ek kalemleri: İngilizce binlik yazımı kayıtlıyla aynı say
   const satir = (qty: string) => ({ name: "Cups", unit: "ADET", qty, unitPrice: "" });
   const draft = { values: {}, prefilled: [], extras: [satir("1,250")], extrasBase: [satir("1,250")], by: null };
   assert.equal(restoreDraftExtras(draft, [satir("1250")], false, "en"), null);
+});
+
+test("Stok sayımının şube görünümü çipi: Türkçesi aynı, İngilizcesi şubenin adıyla", () => {
+  const cip = (mode: "sube" | "firma", dil?: "tr" | "en") => { const t = viewChipText("stok_degeri", mode, "Marina", dil); return [t.title, t.switchLabel]; };
+  assert.deepEqual([cip("sube"), cip("firma")], [["Marina görünümü", "Firma geneline geç"], ["Firma geneli · Marina seçili", "Yalnız Marina'yı göster"]]);
+  assert.deepEqual([cip("sube", "en"), cip("firma", "en")], [["Marina view", "Show the whole company"], ["Whole company · Marina chosen", "Show only Marina"]]);
 });

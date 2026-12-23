@@ -278,7 +278,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
         }
       />
       {/* Şube seçiliyken: Stok değeri alanının kipi (şube ayrımı D); yalnız yöneticide (çip bütün şubeleri görene) */}
-      <BranchViewChip area="stok_degeri" className="mb-4" />
+      <BranchViewChip area="stok_degeri" className="mb-4" dil={dil} />
       {/* Bu ayın sayımı ay sonunda yapılır; anlık stok Eldeki stok'ta (yalnız yönetici: Eldeki stok yöneticinin ekranı) */}
       {isAdmin && month === model.currentMonth ? (
         <Notice

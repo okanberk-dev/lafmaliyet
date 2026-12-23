@@ -6,7 +6,7 @@ import { stampTR } from "@/lib/cash-report";
 import { STATUS_LABEL, type StaffRequestStatus } from "@/lib/staff-requests";
 import { isYeriMetni } from "@/lib/sube-tipi";
 import { shortDateTR } from "@/lib/takvim";
-import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
 import { kasaGunIsleriMetin } from "./kapali-metin";
 
 /*
@@ -17,9 +17,8 @@ import { kasaGunIsleriMetin } from "./kapali-metin";
 
 const TONE: Partial<Record<StaffRequestStatus, "amber" | "green" | "red" | "gray">> = { pending: "amber", approved: "green", rejected: "red", revoked: "gray", superseded: "gray", withdrawn: "gray" };
 
-export function ClosedRequestsCard({ closed, isTuru }: { closed: { id: number; day: string; status: StaffRequestStatus; reviewNote: string | null; createdAt: string }[]; isTuru?: string | null }) {
-  const dil = useDil();
-  const m = useMetin(kasaGunIsleriMetin);
+export function ClosedRequestsCard({ closed, isTuru, dil = "tr" }: { closed: { id: number; day: string; status: StaffRequestStatus; reviewNote: string | null; createdAt: string }[]; isTuru?: string | null; dil?: Dil }) {
+  const m = kasaGunIsleriMetin(dil);
   return (
     <Card id="kapali-gunler" className="scroll-mt-24">
       <CardHeader icon={<DoorClosed />} title={m.closedRequests.kapaliGunBildirimlerim} description={isYeriMetni(m.closedRequests.son30GunDun, isTuru)} />

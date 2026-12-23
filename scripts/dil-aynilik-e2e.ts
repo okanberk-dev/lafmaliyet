@@ -10,7 +10,9 @@
  *   NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=postgres://localhost/lm_dil_e2e \
  *     E2E_ONCEKI=<önceki sürümün klasörü> npx tsx scripts/dil-aynilik-e2e.ts
  *
- * Seçenekler: E2E_PORT (3953; öncekininki bir fazlası), E2E_KANAL (chrome), E2E_YOLLAR (virgülle; verilmezse menünün yolları).
+ * Seçenekler: E2E_PORT (3953; öncekininki bir fazlası), E2E_KANAL (chrome), E2E_YOLLAR (virgülle; verilmezse menünün yolları),
+ * E2E_SUBELER (virgülle; yönetici aynı yolları bu şubeler seçiliyken de gezer: örnek kasa ve sayım kayıtlarıyla
+ * `E2E_SUBELER=tuzla,marina E2E_YOLLAR=/panel/kasa?gun=…`).
  */
 
 import type { ChildProcess } from "node:child_process";
@@ -120,13 +122,14 @@ async function main() {
     };
     const yollar = process.env.E2E_YOLLAR?.split(",").map((y) => y.trim()).filter(Boolean);
     const menu = (rol: "admin" | "manager" | "staff", sube: string | null) => [
-      ...new Set([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER, ...(sube ? MAGAZA_PALETI : [])].filter((x) => x.roles.includes(rol)).map((x) => x.href.split("#")[0])),
+      ...new Set([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER, ...(sube === MAGAZA ? MAGAZA_PALETI : [])].filter((x) => x.roles.includes(rol)).map((x) => x.href.split("#")[0])),
     ];
     for (const [kisi, rol, sube] of [
       ["asil", "admin", null],
       ["mudur", "manager", null],
       ["personel", "staff", null],
       ["asil", "admin", MAGAZA],
+      ...(process.env.E2E_SUBELER?.split(",").map((x) => x.trim()).filter(Boolean) ?? []).map((x) => ["asil", "admin", x]),
     ] as [KisiAdi, "admin" | "manager" | "staff", string | null][]) {
       const ad = sube ? `${rol} (${sube})` : rol;
       console.log(ad);

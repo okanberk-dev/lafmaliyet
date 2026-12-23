@@ -18,7 +18,7 @@ import { diffKind, diffText, reportNo, type CashRevisionRow } from "@/lib/cash-r
 import { ANA_PARA_BICIMI } from "@/lib/para";
 
 import { FactGrid, H3, LineList, MutedLines } from "./day-parts";
-import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
 import { kasaGunMetin } from "./gun-metin";
 
 /**
@@ -36,6 +36,7 @@ export function LadminReportCard({
   prev,
   next,
   waste = null,
+  dil = "tr",
 }: {
   report: LadminReport | null;
   outs: readonly LadminCashOut[];
@@ -47,10 +48,10 @@ export function LadminReportCard({
   next: { date: string; openingCash: number } | null;
   /** Günün panelde girilen zayi ve ikramı (ModPOS'un ödenmez / ikram dökümünün karşılığı) */
   waste?: { ikram: string | null; zayi: string | null } | null;
+  dil?: Dil;
 }) {
-  const dil = useDil();
-  const m = useMetin(kasaGunMetin);
-  const wasteBlock = <WasteBlock waste={waste} />;
+  const m = kasaGunMetin(dil);
+  const wasteBlock = <WasteBlock waste={waste} dil={dil} />;
   if (!report) {
     return (
       <Card aria-label={m.ladminReport.paneldeYazilanRapor}>
@@ -100,8 +101,8 @@ export function LadminReportCard({
 }
 
 /** Panelde girilen zayi ve ikram (Zayi / ikram sayfası); ikisi de boşsa "girilmedi" */
-function WasteBlock({ waste }: { waste: { ikram: string | null; zayi: string | null } | null }) {
-  const m = useMetin(kasaGunMetin);
+function WasteBlock({ waste, dil }: { waste: { ikram: string | null; zayi: string | null } | null; dil: Dil }) {
+  const m = kasaGunMetin(dil);
   if (!waste) return null;
   return (
     <section aria-label={m.ladminReport.zayiVeIkram}>

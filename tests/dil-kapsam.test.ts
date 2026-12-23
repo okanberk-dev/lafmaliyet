@@ -3,8 +3,8 @@
 //   npx tsx tests/helpers/dil-tarama.ts <yol öneki> …
 
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 import { CEVRILEN } from "./helpers/dil-cevrilen.mjs";
@@ -73,4 +73,34 @@ test("çevrilmiş dosyalarda dilsiz çağrı yok", () => {
 test("çevrilmiş dosyalarda gömülü metin yok", () => {
   assert.deepEqual(CEVRILEN.filter((o) => !existsSync(join(KOK, o)) || !dosyalari([o]).length), [], "olmayan yol");
   assert.deepEqual(tara(CEVRILEN).map((b) => `${b.dosya}:${b.satir} [${b.kural}] ${b.metin}`), []);
+});
+
+// İstemci kancası sunucuda çağrılamaz: derleme ve tip denetimi geçer, sayfa açılınca düşer. "use client" yazmayan dosya dil
+// kancası kullanıyorsa onu yalnız istemci dosyaları içe aktarır
+test("dil kancası kullanan dosyaya sunucuda çizilen dosyadan ulaşılmaz", () => {
+  const dosyalar = (readdirSync(join(KOK, "src"), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => join("src", f));
+  const kaynak = new Map(dosyalar.map((f) => [f, readFileSync(join(KOK, f), "utf8")]));
+  const istemci = (f: string) => /^"use client"/m.test(kaynak.get(f)!);
+  const aktaranlar = new Map<string, string[]>();
+  for (const [f, k] of kaynak)
+    for (const [, tip, yol] of k.matchAll(/^(?:import|export)( type)?\s(?:[^;]*?\sfrom\s)?"([^"]+)";?/gm)) {
+      if (tip || !/^[.@]/.test(yol)) continue;
+      const taban = yol.startsWith("@/") ? join("src", yol.slice(2)) : join(dirname(f), yol);
+      const hedef = [`${taban}.tsx`, `${taban}.ts`, join(taban, "index.ts"), join(taban, "index.tsx")].find((x) => kaynak.has(x));
+      if (hedef) aktaranlar.set(hedef, [...(aktaranlar.get(hedef) ?? []), f]);
+    }
+  /** Dosyaya sunucudan ulaşan yol; yalnız istemciden ulaşılıyorsa null */
+  const sunucuYolu = (f: string, gorulen = new Set<string>()): string[] | null => {
+    if (istemci(f) || gorulen.has(f)) return null;
+    gorulen.add(f);
+    if (/\/(page|layout|route|loading|not-found)\.tsx?$/.test(f)) return [f];
+    for (const a of aktaranlar.get(f) ?? []) {
+      const y = sunucuYolu(a, gorulen);
+      if (y) return [...y, f];
+    }
+    return null;
+  };
+  const kancali = dosyalar.filter((f) => /\b(useMetin|useDil|useBicim|useIstekDili|useParaBicimi|useKasaParasi)\(/.test(kaynak.get(f)!.replace(/^\s*(\/\/|\/?\*).*$/gm, "")));
+  assert.ok(kancali.length > 50, `kancalı dosya: ${kancali.length}`);
+  assert.deepEqual(kancali.map((f) => sunucuYolu(f)?.join(" → ")).filter(Boolean), []);
 });

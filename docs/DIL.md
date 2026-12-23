@@ -64,6 +64,8 @@ oturumun kabuğu çizilince silinir (`src/components/dil/giris-secimi.ts`), ayn�
 1. Metin kataloğa yazılır: `katalog("ad", { tr: {…}, en: {…} })`, adı `metin.ts` ile biten dosyada. İki dilin anahtarları
    aynıdır (tip denetler). Sayılı ya da adlı metin işlevdir: `n: (n: number) => …`.
 2. İstemcide `useMetin(k)`, sunucuda `k(await istekDili())`; mağaza ekranında `k(await magazaDili(sube))`.
+   Sunucuda çizilen parça (dosyasında `"use client"` yoksa ve bir sayfadan ulaşılıyorsa) kanca kullanamaz: dili `dil` olarak sayfadan
+   alır (`tests/dil-kapsam.test.ts` yakalar).
 3. Sayfanın içeriği `<DilKoku>` ile sarılır (Suspense'in içinde; mağaza ekranı `dil={…}` verir). Kökü olmayan yerde
    `useMetin` Türkçedir: çevrilmemiş sayfa olduğu gibi kalır.
 4. Sayfanın adı `generateMetadata = () => sayfaBasligi((dil) => …)`, konsolda ikinci alan `"konsol"`.

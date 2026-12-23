@@ -4,7 +4,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import type { PosIadeler } from "@/lib/asilpos/day";
 import { IADE_DOCS_SHOWN, iadeDocsMore, iadeDocView, iadeSummaryRows, iadeVar, iadeKartiAciklamasi } from "@/lib/asilpos/iadeler";
 import type { ParaBicimi } from "@/lib/format";
-import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
 import { kasaFormMetin } from "./form-metin";
 
 /**
@@ -13,9 +13,8 @@ import { kasaFormMetin } from "./form-metin";
  * neden, süre dışı, satırlar). Günün Z'sine girmez; Gelir-gider'de yalnız cirosu kasadan gelen ayda düşülür (açıklama
  * `IADE_KARTI_ACIKLAMASI`); nakdi "Gün içinde çıkan"dadır. İade yoksa (kafe) kart yok. Sunucu bileşeni.
  */
-export function IadeCard({ iadeler, zTotal, para }: { iadeler: PosIadeler | null | undefined; zTotal: number; para: ParaBicimi }) {
-  const dil = useDil();
-  const m = useMetin(kasaFormMetin);
+export function IadeCard({ iadeler, zTotal, para, dil = "tr" }: { iadeler: PosIadeler | null | undefined; zTotal: number; para: ParaBicimi; dil?: Dil }) {
+  const m = kasaFormMetin(dil);
   if (!iadeVar(iadeler)) return null;
   const docs = iadeler.docs.slice(0, IADE_DOCS_SHOWN).map((d, i) => iadeDocView(d, para, i, dil));
   const more = iadeDocsMore(iadeler);

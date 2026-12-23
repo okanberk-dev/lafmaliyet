@@ -5,7 +5,7 @@ import { Notice } from "@/components/ui/notice";
 import { pavoView, pavoTitle } from "@/lib/asilpos/bank-pos";
 import type { BankPos } from "@/lib/asilpos/day";
 import type { ParaBicimi } from "@/lib/format";
-import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
 import { kasaFormMetin } from "./form-metin";
 
 /**
@@ -14,9 +14,8 @@ import { kasaFormMetin } from "./form-metin";
  * fark 0 ise "Uyumlu", değilse belirgin "FARK VAR". Pavo sonucu gelmediyse kart görünmez. Gün sonu fotoğrafının
  * karşılaştırması altındaki kartta (asilpos-photo.tsx). Sunucu bileşeni.
  */
-export function PavoCard({ bankPos, para }: { bankPos: BankPos; para: ParaBicimi }) {
-  const dil = useDil();
-  const m = useMetin(kasaFormMetin);
+export function PavoCard({ bankPos, para, dil = "tr" }: { bankPos: BankPos; para: ParaBicimi; dil?: Dil }) {
+  const m = kasaFormMetin(dil);
   const v = pavoView(bankPos, para, dil);
   return (
     <Card>

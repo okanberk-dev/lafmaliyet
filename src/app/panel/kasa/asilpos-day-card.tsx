@@ -4,7 +4,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import type { AsilposDayDetail } from "@/lib/asilpos/gun-ayrinti";
 import { IADE_BELGE_BASLIGI, IADE_OZET_BASLIGI } from "@/lib/asilpos/iadeler";
-import { useMetin } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
 import { kasaFormMetin } from "./form-metin";
 
 /**
@@ -13,8 +13,8 @@ import { kasaFormMetin } from "./form-metin";
  * Z no, KDV dökümü, gönderim sırası ve düzeltmenin nedeni. Eski AsilPOS'un gününde (bölüm yok) kart görünmez. Pavo'nun hata
  * kodu Pavo kartında. Sunucu bileşeni.
  */
-export function AsilposDayCard({ detail }: { detail: AsilposDayDetail & { sends: number } }) {
-  const m = useMetin(kasaFormMetin);
+export function AsilposDayCard({ detail, dil = "tr" }: { detail: AsilposDayDetail & { sends: number }; dil?: Dil }) {
+  const m = kasaFormMetin(dil);
   // Önceki gün iadeleri (KP-17a) aynı ekranda kendi kartında (iade-card.tsx): burada yinelenmez
   const sections = detail.sections.filter((x) => x.title !== IADE_OZET_BASLIGI && x.title !== IADE_BELGE_BASLIGI);
   if (!sections.length && !detail.correction) return null;

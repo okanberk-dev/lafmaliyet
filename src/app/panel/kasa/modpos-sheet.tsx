@@ -33,8 +33,8 @@ import { finalAfter, type ModposZ } from "@/lib/modpos/z";
 
 import { FactGrid, H3, LineList, MutedLines } from "./day-parts";
 import { LadminReportCard } from "./ladmin-report";
-import { dilYereli } from "@/lib/dil";
-import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { dilYereli, type Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
 import { kasaGunMetin } from "./gun-metin";
 
 /**
@@ -54,6 +54,7 @@ export function ModposSections({
   report,
   ladmin,
   now,
+  dil = "tr",
 }: {
   date: string;
   sheet: ModposSheetView | null;
@@ -61,14 +62,16 @@ export function ModposSections({
   /** Günün kayıtlı raporu (yoksa null: "Rapor yok") */
   report: LadminReport | null;
   /** Panelde yazılan rapor bölümünün öteki girdileri: günün kasadan çıkanları, fotoğraf sayısı, sürümler, devir zinciri */
-  ladmin: Omit<Parameters<typeof LadminReportCard>[0], "report">;
+  ladmin: Omit<Parameters<typeof LadminReportCard>[0], "report" | "dil">;
   now: Date;
+  /** Kişinin dili: bölümler sunucuda çizilir, dili sayfa verir */
+  dil?: Dil;
 }) {
-  const m = useMetin(kasaGunMetin);
+  const m = kasaGunMetin(dil);
   return (
     <div className="space-y-4" aria-label={m.modposSheet.eskiKasaKaydiVe} role="group">
-      {sheet ? <ModposSheetCard date={date} sheet={sheet} z={z} now={now} /> : null}
-      <LadminReportCard report={report} {...ladmin} />
+      {sheet ? <ModposSheetCard date={date} sheet={sheet} z={z} now={now} dil={dil} /> : null}
+      <LadminReportCard report={report} {...ladmin} dil={dil} />
     </div>
   );
 }
@@ -87,9 +90,8 @@ function awaitingFinal(sheet: ModposSheetView | null, date: string, now: Date): 
  * notlar, her kasanın ayrıntısı (açılış / kapanış ve açık kalma süresi, ödeme yöntemleri ve banka kırılımı, giderler, cari
  * tahsilatlar, ara kasalar, notlar), föysüz satış ve föy değiştiyse önceki sürüm
  */
-export function ModposSheetCard({ date, sheet, z, now }: { date: string; sheet: ModposSheetView; z: ModposZ | null; now: Date }) {
-  const dil = useDil();
-  const m = useMetin(kasaGunMetin);
+export function ModposSheetCard({ date, sheet, z, now, dil = "tr" }: { date: string; sheet: ModposSheetView; z: ModposZ | null; now: Date; dil?: Dil }) {
+  const m = kasaGunMetin(dil);
   const gap = z ? modposGapTitle(z, dil) : null;
   const multi = sheet.foy.kasalar.length > 1;
   // Gün açıkken alınan föyde sayımın yokluğunu üstteki not söyler
@@ -97,7 +99,7 @@ export function ModposSheetCard({ date, sheet, z, now }: { date: string; sheet: 
   const previous = modposPreviousLine(sheet, z, now, dil);
   return (
     <Card aria-label={m.modposSheet.eskiKasaKaydi}>
-      <CardHeader icon={<ClipboardList />} title={m.modposSheet.eskiKasaKaydi} description={m.modposSheet.kasaVerisi(modposHeadline(sheet, z, now, dil))} actions={<StateBadge sheet={sheet} z={z} />} />
+      <CardHeader icon={<ClipboardList />} title={m.modposSheet.eskiKasaKaydi} description={m.modposSheet.kasaVerisi(modposHeadline(sheet, z, now, dil))} actions={<StateBadge sheet={sheet} z={z} dil={dil} />} />
       <CardContent className="space-y-4">
         {z ? null : (
           <p className="text-sm text-ink-mute">
@@ -122,9 +124,9 @@ export function ModposSheetCard({ date, sheet, z, now }: { date: string; sheet: 
         ) : null}
         {notes.length ? <MutedLines lines={notes} /> : null}
         {sheet.foy.kasalar.map((k, i) => (
-          <KasaDetail key={`${k.sube}:${k.kasaAdi}:${i}`} kasa={k} heading={multi ? [k.sube, k.kasaAdi, k.zNo ? `Z ${k.zNo}` : null].filter(Boolean).join(" · ") : null} />
+          <KasaDetail key={`${k.sube}:${k.kasaAdi}:${i}`} kasa={k} heading={multi ? [k.sube, k.kasaAdi, k.zNo ? `Z ${k.zNo}` : null].filter(Boolean).join(" · ") : null} dil={dil} />
         ))}
-        {sheet.foy.foysuzGunler.length ? <FoysuzList list={sheet.foy.foysuzGunler} /> : null}
+        {sheet.foy.foysuzGunler.length ? <FoysuzList list={sheet.foy.foysuzGunler} dil={dil} /> : null}
         <MutedLines lines={[...modposSheetMeta(sheet, now, dil), ...(previous ? [previous] : [])]} />
       </CardContent>
     </Card>
@@ -132,8 +134,8 @@ export function ModposSheetCard({ date, sheet, z, now }: { date: string; sheet: 
 }
 
 /** Eski kasa kaydı başlığının rozeti: kesin / kesin değil (gün açıkken alındı) / kasa açılmamış */
-function StateBadge({ sheet, z }: { sheet: ModposSheetView; z: ModposZ | null }) {
-  const m = useMetin(kasaGunMetin);
+function StateBadge({ sheet, z, dil }: { sheet: ModposSheetView; z: ModposZ | null; dil: Dil }) {
+  const m = kasaGunMetin(dil);
   // Kesinleşmeden alınan boş föy (gün içinde "Bu günü çek", kasa açılmadan): gün sürüyor, "kasa açılmamış" kesin değil
   if (!z) return <Badge tone="gray">{sheet.final ? m.modposSheet.kasaAcilmamis : m.modposSheet.kesinDegil}</Badge>;
   if (z.durum === "ACIK") return <Badge tone="gray">{m.modposSheet.gunAcikkenAlindi}</Badge>;
@@ -166,10 +168,9 @@ function Row({ label, value, sub, extra }: { label: ReactNode; value: string; su
 }
 
 /** Bir kasanın föyü: açılış / kapanış, ödeme yöntemleri (kırılımıyla), giderler, cari tahsilatlar, ara kasalar, notlar */
-function KasaDetail({ kasa: k, heading }: { kasa: FoyKasa; heading: string | null }) {
-  const dil = useDil();
-  const m = useMetin(kasaGunMetin);
-  const { money } = useBicim();
+function KasaDetail({ kasa: k, heading, dil }: { kasa: FoyKasa; heading: string | null; dil: Dil }) {
+  const m = kasaGunMetin(dil);
+  const { money } = bicim(dil);
   const who = (n: string | null | undefined) => (n ? ` (${n})` : "");
   const opened = [modposClock(k.acilis.zaman), k.acilis.nakit !== null ? money(k.acilis.nakit) : null].filter(Boolean).join(", ") + (k.acilis.zaman || k.acilis.nakit !== null ? who(k.acilis.personel) : "");
   const closed = [modposClock(k.kapanis.zaman), k.kapanis.nakit !== null ? money(k.kapanis.nakit) : null].filter(Boolean).join(", ") + (k.kapanis.zaman || k.kapanis.nakit !== null ? who(k.kapanis.personel) : "");
@@ -260,9 +261,9 @@ function KasaDetail({ kasa: k, heading }: { kasa: FoyKasa; heading: string | nul
 }
 
 /** Kasası açılmamış satış (föysüz gün; belge §5.1): şube, ciro, adisyon ve ödemeler */
-function FoysuzList({ list }: { list: FoysuzGun[] }) {
-  const m = useMetin(kasaGunMetin);
-  const { money, num } = useBicim();
+function FoysuzList({ list, dil }: { list: FoysuzGun[]; dil: Dil }) {
+  const m = kasaGunMetin(dil);
+  const { money, num } = bicim(dil);
   return (
     <section aria-label={m.modposSheet.kasasiAcilmamisSatis}>
       <h3 className={H3}>{m.modposSheet.kasasiAcilmamisSatis}</h3>
