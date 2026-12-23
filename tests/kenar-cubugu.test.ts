@@ -35,6 +35,8 @@ import { magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import { canOpen } from "../src/lib/roles";
 import { wordHit } from "../src/lib/word-hit";
 
+import { yalinKaynak } from "./helpers/yalin-kaynak";
+
 const src = (path: string) => readFileSync(join(process.cwd(), "src/components/panel", path), "utf8");
 
 test("vurgu: fare ya da klavye bir öğedeyse orada, değilse etkin sayfada", () => {
@@ -382,9 +384,9 @@ test("Stok sekmeleri: role göre süzülmüş kenar çubuğu Stok grubunun sayfa
 });
 
 test("Stok sekmeleri Sayım, Zayi & ikram ve Tutarlılık sayfalarında; rol sayfanın kullanıcısından", () => {
-  const page = (p: string) => readFileSync(join(process.cwd(), "src/app/panel", p, "page.tsx"), "utf8");
+  const page = (p: string) => yalinKaynak(join("src/app/panel", p, "page.tsx"));
   // Sayım ve Zayi iki rolde açılır: sekmeler kullanıcının rolüyle, yüklenirken iki rolün ortak sekmeleri
-  assert.match(page("sayim"), /<SectionTabs section="stok" current="\/panel\/sayim" role=\{role\} \/>/);
+  assert.match(page("sayim"), /<SectionTabs\s+section="stok" current="\/panel\/sayim" role=\{role\} \/>/);
   assert.match(page("sayim"), /<StockHeader\s+month=\{month\}\s+role=\{user\.role\}/);
   assert.match(page("sayim"), /<StockHeader month=\{null\} role="staff" \/>/);
   // Perakende şube seçiliyken (KP-10) Sayım ve Tutarlılık sekmesi yok: içerik şubenin tipini verir
@@ -407,7 +409,7 @@ test("Stok sekmeleri Sayım, Zayi & ikram ve Tutarlılık sayfalarında; rol say
 // yerde. Başlık açıklamasız ve ay seçicisiz çizilince sekme satırı içerik gelince telefonda ~138 px aşağı kayıyor,
 // sekmeye dokunan açıklamaya basıyordu (Sayım; Tutarlılık'ta da aynısı)
 test("Stok: yükleme başlığı yüklenen başlıkla aynı boyda (açıklama, ay seçicinin yeri), sekmeler kaymaz", () => {
-  const page = (p: string) => readFileSync(join(process.cwd(), "src/app/panel", p, "page.tsx"), "utf8");
+  const page = (p: string) => yalinKaynak(join("src/app/panel", p, "page.tsx"));
   const picker = src("month-picker.tsx");
   // Ay seçicinin yeri aynı yükseklikte (fare: h-10, dokunmatik: h-11)
   const box = /export function MonthPickerSkeleton\(\)[\s\S]*?className="([^"]+)"/.exec(picker)?.[1].split(" ") ?? [];
@@ -423,10 +425,10 @@ test("Stok: yükleme başlığı yüklenen başlıkla aynı boyda (açıklama, a
   const header = sayim.slice(sayim.indexOf("function StockHeader("), sayim.indexOf("export default function StockPage("));
   assert.ok(header.startsWith("function StockHeader("), "StockHeader");
   // Birden çok açık şube varken ay adının önünde sayılan şube (docs/SUBE.md)
-  assert.match(header, /month \? \(\s*`\$\{branch \? `\$\{branch\} · ` : ""\}\$\{monthLabel\(month\)\} \$\{COUNT_RULE\}`/);
-  assert.match(header, /aria-hidden[^>]*animate-pulse[^>]*\/> \{COUNT_RULE\}/);
+  assert.match(header, /month \? \(\s*`\$\{branch \? `\$\{branch\} · ` : ""\}\$\{monthLabel\(month\)\} \$\{"ay sonu sayımı: ayın son günü/);
+  assert.match(header, /aria-hidden[^>]*animate-pulse[^>]*\/> ay sonu sayımı: ayın son günü/);
   assert.match(header, /actions=\{picker \?\? <MonthPickerSkeleton \/>\}/);
-  assert.match(header, /tabs=\{<SectionTabs section="stok" current="\/panel\/sayim" role=\{role\} \/>\}/);
+  assert.match(header, /tabs=\{<SectionTabs\s+section="stok" current="\/panel\/sayim" role=\{role\} \/>\}/);
   assert.match(sayim, /fallback=\{\s*<>[\s\S]*?<StockHeader month=\{null\} role="staff" \/>[\s\S]*?<\/>\s*\}/);
 
   // Tutarlılık: yükleme başlığı aynı açıklama ve ay seçicinin yeriyle
