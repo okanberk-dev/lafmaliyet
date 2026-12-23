@@ -31,7 +31,8 @@ yazılır), belge, ürün (perakende ürününe `restrict` bağ; bilinmeyen bark
 olamaz, eksi yalnız geri almada), geri alınan olay, bölüm, not, kişi ve adı, cihaz ve adı, olayın anı (cihazın saat farkı
 düzeltilmiş), cihazın gönderdiği an, varış anı, geç gelen işareti, ürüne sonradan bağlandığı an (`baglandi_at`, göç 0151,
 yalnız ekleme; §4 › Bekleyen barkod). Olay silinmez: elle düzeltme ve geri alma, geri alınan olayın
-eksi eşini yazar.
+eksi eşini yazar. "Bu okutma geri alındı mı" `geri_alinan`'ın kısmi dizininden aranır (göç 0152, yalnız ekleme): sorguya yalnız
+`g.geri_alinan = o.id` yazılır, belge koşulu eklenmez (planlayıcı belgenin dizinini seçip satır başına belgeyi tarayabilir).
 
 **`magaza_stok_belge_satirlari`** (belgenin satırı, belge ve ürün başına): sayılan (olayların toplamı), ilk okutma (t*: geri
 alınmamış en eski olay; geri alınan ve geri alan olay girmez), son okutma, kapsam dışı (bölüm sayımında bölümün dışındaki
@@ -647,6 +648,7 @@ ucu, aynı çevrimdışı kuyruk, aynı sözleşme (`v: 1`). Ekranlar perakende 
 | `/panel/magaza/mal-kabul` | Mal kabul listesi (durum rozeti, kaynak, belge no, tedarikçi, açan, ürün ve adet; telefonda bekleyen okutmalar) |
 | `/panel/magaza/mal-kabul/yeni` | Açma formu: kaynak (ithalat, tedarikçi, düzeltme), belge no, tedarikçi adı (serbest), not |
 | `/panel/magaza/mal-kabul/[id]` | Taslakta okutma ekranı (Tamamla); sonra durum kartı, eylemler ve ürünler |
+| `/panel/magaza/mal-kabul/[id]/dosya` | Mal kabule dosyadan ekleme (okutma ekranının "Dosyadan ekle" bağlantısı; aşağıda) |
 | `/panel/magaza/stok-cikisi` | Stok çıkışı listesi (neden, açan, ürün ve adet; "Onay bekliyor") |
 | `/panel/magaza/stok-cikisi/yeni` | Açma formu: neden (hasar, kayıp, tedarikçiye iade, mağaza kullanımı, numune, diğer), not |
 | `/panel/magaza/stok-cikisi/[id]` | Taslakta okutma ekranı; yetkiliye Tamamla, personele "Yetkili tamamlar" |
@@ -687,6 +689,59 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
   girmez.
 - **Kapı:** belge bu şubenin ve bu türün olmalı; başka şube, başka tür, kafe ve "Tümü" reddedilir. Telefon ucu üç türü de
   kabul eder; GET belge yanıtının başlığına yalnız `tur` eklendi (ek alan, sözleşme aynı).
+
+- **Yanıtı kaybolan istek iki kez sayılmaz:** okutmanın, geri almanın ve adet düzeltmesinin kimliğini istemci üretir (uuid,
+  telefonun kuyruğunda saklanır), yazım kimliğe göre etkisiz yinelenir (`olaylariYazIslemde`). Sayım, mal kabul, stok çıkışı ve
+  depo transferi aynı yoldadır: ağ sunucu yazdıktan sonra koparsa aynı istek yeniden gider ve "yinelenen" yanıtını alır,
+  belge o arada kapanmış olsa da. Geri alınmış okutmayı yeni kimlikle ikinci kez geri alma `zaten_geri_alindi` ile
+  reddedilir. Dört tür için `tests/magaza-mal-kabul-db.test.ts`.
+
+### Mal kabule dosyadan ekleme (22 Aralık 2026)
+
+Tedarikçinin çeki listesi (barkod ya da stok kodu, adet) açık mal kabule dosyayla eklenir. Dosyadan açılış sayımının (§13)
+okuyucusu, planı, ekranı ve yazma yolu ortaktır (`DosyaBelgesi` "mal_kabul"; `src/server/perakende/sayim-dosya.ts` › `DosyaIsi`);
+burada yalnız ayrılanlar yazılıdır. Binlerce satırlık belge için göç 0152 geri alma dizinini ekler.
+
+- **Kim, ne zaman:** `stok.say` (okutan ekler ve geri alır), yalnız mal kabul açıkken (taslak). Kapanmış belgede eklenmiş
+  dosyalar okunur. Eylemler `src/server/actions/magaza-mal-kabul-dosya.ts`.
+- **Sütunlar:** Barcode, SKU, Quantity (Barkod, Stok kodu, Adet; barkod ve stok kodundan biri yeter). Sayım zamanı ve bölüm
+  okunmaz; olayın anı yükleme anıdır. Adet tam sayıdır: küsuratlı, eksi ve metin adet yazılmaz ve nedeniyle listelenir.
+- **Bilinmeyen barkod okutmanın kuralındadır** (§4 › Bekleyen barkod): uyarıyla yazılır, ürününü bekler, ürün tanıtılınca
+  kendiliğinden bağlanır; o güne kadar Tamamla'yı durdurur. Önizleme ve sonuç kaç barkodun beklediğini söyler, satırları
+  sorunlulardan hemen sonra gösterir. **Bilinmeyen stok kodu** yazılmaz (telefon stok koduyla okutmaz, bekleyecek barkod yok):
+  sorunlu satır olarak listelenir; ürün eklenince aynı dosya yeniden yüklenir ve yalnız eksik satırlar yazılır.
+- **Yalnız okutulabilir kod bekler** (`okutulabilirKod`): toplam satırı, `#N/A`, `-`, `8680001000017.0` ya da `="…"` gibi hücre
+  sorunlu satırdır, yazılmaz ve toplam adede girmez. Sayı hücresinden okunan bilinmeyen kod da ancak boyu ve sağlaması tutan bir
+  barkodsa bekler (baştaki sıfır gitmiş olabilir). Katalogdaki kod biçimine bakılmadan tanınır.
+- **Barkod ve stok kodu birlikteyse:** barkod tanınmazsa satır stok koduyla eşlenir ve uyarır (olay ürünün kimliğiyle, barkodsuz
+  yazılır); barkod bir ürünün, stok kodu başka ürününse barkodunki yazılır ve uyarır. Açılış sayımında dolu barkodun yanındaki stok
+  koduna bakılmaz.
+- **Dosyadaki adet alınmış sayılır:** satırlar okutma olayıdır, sonradan okutulan üstüne eklenir. Bunu dosya sayfası, sonuç
+  kartı ve dosyadan satırı olan mal kabulün okutma ekranı yazar (belge yanıtında `dosyadan`, yalnız mal kabulde). Eksik gelen
+  mal ya da yanlış satır dosyadan düzeltilir: geri al, düzelt, yeniden ekle.
+- **Üstüne ekleme görülmeden olmaz:** dosyadaki ürünün ya da bekleyen barkodun bu mal kabulde başka kaynaktan (telefon, başka
+  dosya) duran adedi önizlemede uyarıdır ve planın özetine girer (`ustune`): önizlemeden sonra değiştiyse dosya yazılmaz, yeniden
+  önizletilir. Dosyada olmayan ürünün okutması önizlemeyi bayatlatmaz. Açılış sayımında öze girmez (§13).
+- **Tamamla penceresi ve dosya:** pencere belgedeki dosya olaylarının sayısını da taşır (`dosyaOlayi`; ekleme ve geri alma
+  artırır, telefonun okutması girmez). Pencere açıkken dosya eklenir ya da geri alınırsa Tamamla "Belge değişti, yeniden yükleyin"
+  der: kapanan belge pencerede görülen dosyalarla kapanır.
+- **Arşivdeki ürün** uyarıyla yazılır; Tamamla okutmadaki gibi durur.
+- **Aynı dosya:** bu mal kabule ikinci kez eklenirse uyarır ve yazılmış satırları yazmaz. Aynı içerik şubenin başka mal kabulüne
+  (iptal ve geri çekilmiş hariç, geri alınmamış) eklenmişse belge numaralarıyla uyarır, engellemez. Öbür belgeler planın özetine girer ve aynı dosyanın yüklemeleri şube içinde
+  sıraya girer: önizlemeden sonra (ya da aynı anda) başka belgeye eklenen dosya yazılmaz, yeniden önizletilir ve uyarı görülür.
+- **Eklenmiş satır belgedeki hâliyle anlatılır** (`oncedenYazilmis`; açılış sayımında da): aynı dosyanın önizlemesi yazılmış satırı
+  bugünkü katalogla yeniden eşlemez, okutma olayının ürününü ve barkodunu gösterir. Hâlâ ürününü bekleyen satır (ürün yalnız stok
+  koduyla eklenmiş olsa da) ve ürünü artık adetle sayılmayan satır nedeniyle uyarır; bekleyen barkod sayısı Tamamla'nınkiyle aynıdır.
+- **Elle değişen satır:** dosyanın bir satırı tek başına geri alınmış ya da adedi düzeltilmişse aynı dosya onu yeniden yazmaz ve
+  bunu satırında söyler; yeni kuşak kimlik yalnız dosyayla birlikte geri alınan satıra verilir (açılış sayımında da).
+- **Geri alma** §13'teki gibi: dosyanın her satırının geri alma olayı; telefonların okuttuğu değişmez.
+- **Yer:** satırlar belgenin yerine (Mağaza ya da depo) girer; ekranın alt satırı depoyu yazar.
+- İşlem geçmişi: "Mal kabule dosyadan eklendi", "Mal kabule dosyadan eklenen satırlar geri alındı".
+- Testler: `tests/magaza-sayim-dosya.test.ts` (okuma, plan, metinler, sayfa), `tests/magaza-mal-kabul-db.test.ts` (yazım, bekleyen
+  barkodun bağlanması, ikinci yükleme, başka mal kabul, geri alma, kapanmış belge, yetki, kafe).
+- Tarayıcı denemesi: `scripts/magaza-mal-kabul-dosya-e2e.ts` (Chrome; müdür, 390 ve 1280 px): .xlsx ve .csv çeki listesi, bilinmeyen
+  barkod ve stok kodu, küsuratlı adet, yinelenen satır, aynı dosyanın uyarısı, tek okutmanın ve dosyanın geri alınması, düzeltilmiş dosya,
+  Tamamla; yatay taşma yok, dokunmatik hedefler en az 44 px.
 
 ### Durumlar
 
@@ -808,7 +863,9 @@ sorunlu; nedeni kodla, metni şubenin dilinde, satır başına en çok 5 neden.
   karakterden uzun barkod sorun.
 - Adetle sayılmayan ürün (metre, kilo) sorun.
 - Adet tam sayı: kesirli ("2.5", "2,5"), eksi, binlik ayırıcılı ("1,200": belirsiz) ve metin sorun; `0` uyarı ve yazılmaz
-  (sayılmayan ürün onayda karara bağlanır).
+  (sayılmayan ürün onayda karara bağlanır). .xlsx'te birleştirilmiş adet hücresi bir kez yazılmış adettir: birleşimin öbür
+  satırları sorunlu ("Quantity is in a merged cell…"), ayrı kodları örtüyorsa ilk satır da; birleştirilmiş barkod satır satır
+  yinelenir. Mal kabul dosyasında da böyle; ürün içe aktarmanın okuması değişmez (`xlsxOku` › `birlesik` seçeneği).
 - Aynı ürün birden çok satırda olabilir (bölüm bölüm sayılmış): toplanır. Ürünün belgedeki toplamı 1.000.000'u aşarsa aşan satır
   sorun. Başka kaynaktan (telefon, kasa, başka dosya) zaten sayılmış ürün uyarı: "Already counted in this count: N. The file
   adds to it".
@@ -911,7 +968,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Beklenen miktar, fark listesi, kasanın bekleme nedeni | ✓ | ✓ | ✗ | ✗ |  |
 | A Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek | ✓ | ✓ | ✗ | ✗ |  |
 | A Açılış sayımını dosyadan yükle, geri al | ✓ | ✓ | ✗ | ✗ |  |
-| A Mal kabul aç, okut, tamamla | ✓ | ✓ | ✓ | ✗ |  |
+| A Mal kabul aç, okut, dosyadan ekle ve geri al, tamamla | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışı aç, okut | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışını tamamla | ✓ | ✓ | ✗ | ✗ |  |
 | A Depo transferi aç, okut, tamamla | ✓ | ✓ | ✓ kaynak uyarısını görmez | ✗ |  |

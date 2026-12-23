@@ -413,6 +413,11 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // yalnız sayım sürerken; kafe şubesinde kapı belgeye inmez: tests/magaza-sayim-dosya-db.test.ts) ve eylemleri
     "src/server/perakende/sayim-dosya.ts",
     "src/server/actions/magaza-sayim-dosya.ts",
+    // Mal kabule dosyadan ekleme: aynı veri katmanı ve gövde (yalnız açık mal kabul; kafe şubesinde kapı belgeye inmez:
+    // tests/magaza-mal-kabul-db.test.ts), eylemlerin ortak yanıtı, eylemleri ve sayfası
+    "src/server/perakende/dosya-eylemi.ts",
+    "src/server/actions/magaza-mal-kabul-dosya.ts",
+    "src/app/panel/magaza/mal-kabul/[id]/dosya/page.tsx",
     // Dosyadan sayım sayfası: belgenin başlığı (sayım sayfalarının kapısı; kafe şubesinde belgeye inmez) ve yüklenmiş dosyalar
     "src/app/panel/magaza/sayim/[id]/dosya/page.tsx",
     // Dosyadan sayımın tarayıcı denemesi (npm test'te değil): kendi şubesinin belgesini, okutmalarını ve dosyanın olaylarını
@@ -434,6 +439,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/components/magaza/fis-tamamla.tsx",
     "src/components/magaza/fis-eylemleri.tsx",
     "scripts/magaza-mal-kabul-e2e.ts",
+    // Mal kabule dosyadan eklemenin tarayıcı denemesi
+    "scripts/magaza-mal-kabul-dosya-e2e.ts",
     // Depolar (İç depolar): yalnız kasanın son bildirdiği seviyeyi okur (3'ün altında kasanın cümlesi); kapı stok.onay ve İç
     // depolar, kafede ve "Tümü"de veriye inmez. Depo transferi sayfaları yukarıdaki _fis dosyalarını kullanır
     "src/app/panel/magaza/depolar/page.tsx",

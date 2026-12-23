@@ -157,6 +157,12 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
   vardiyasına ve kasa raporunun kişilerine yalnız mağazanın hesapları yazılır (`docs/ROLLER.md` › Mağaza ile kafelerin ayrılığı). Bilinçli fark: yöneticinin
   "Tümü"sünde ve sabah e-postasında mağazanın kafe listesi satırı kalkar. Mağazanın kendi açılış ve kapanış listesini
   yönetici Kontrol listeleri › Listeler'de şube olarak mağazayı seçerek yazar.
+- `magaza-mal-kabul-dosyadan` (0.138.0, göç 0152: geri alma dizini): bitti, birleşmeyi bekliyor. Açık mal kabule çeki listesi dosyadan eklenir
+  (barkod ya da stok kodu, adet; okutma olayı olarak, geri alınır); bilinmeyen barkod okutmadaki gibi ürününü bekler, barkod
+  olmayan metin yazılmaz; aynı dosya iki belgeye, belgede duran adedin üstüne de uyarısız eklenmez. Yanıtı
+  kaybolan okutmanın dört belge türünde de bir kez sayıldığı testle bağlandı, kod değişmedi (`docs/MAGAZA-STOK.md` §12).
+  Tarayıcı denemesi `scripts/magaza-mal-kabul-dosya-e2e.ts` (390 ve 1280 px) geçti. Bilinçli sınır: dosyanın tek satırı ekranda geri
+  alınmaz, dosyanın tamamı geri alınıp düzeltilir.
 - Sonra: kalan mağaza dilimleri ve kişiye bağlı dil.
 
 **Sıradaki:** yukarıdakiler bitince dalga 4'ün kalanları. Panel: `kontrol-hatirlatma-bildirimi`, `raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri` (para),

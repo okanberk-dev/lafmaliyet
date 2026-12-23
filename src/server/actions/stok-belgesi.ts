@@ -37,6 +37,8 @@ import { attempt } from "./util";
 const zBelgeId = z.number({ message: "Belge seçin" }).int({ message: "Belge bulunamadı" }).min(1, { message: "Belge bulunamadı" }).max(2_147_483_647, { message: "Belge bulunamadı" });
 /** Ekranın bildiği belge sürümü (KP-48b): tutmazsa "Belge değişti, yeniden yükleyin". Verilmezse denetlenmez (eski çağıran) */
 const zSurum = z.number({ message: "Belge değişti, yeniden yükleyin" }).int({ message: "Belge değişti, yeniden yükleyin" }).min(0, { message: "Belge değişti, yeniden yükleyin" }).max(2_147_483_647, { message: "Belge değişti, yeniden yükleyin" }).nullish();
+/** Tamamla penceresinin gördüğü dosya olayı sayısı (yalnız mal kabulde gelir); tutmazsa "Belge değişti, yeniden yükleyin" */
+const zDosyaOlayi = z.number({ message: "Belge değişti, yeniden yükleyin" }).int({ message: "Belge değişti, yeniden yükleyin" }).min(0, { message: "Belge değişti, yeniden yükleyin" }).nullish();
 const zSubeId = z.string({ message: "Şube seçin" }).min(1, { message: "Şube seçin" }).max(64, { message: "Şube bulunamadı" });
 
 /** Yeni sayım, mal kabul ya da stok çıkışı (şube istemciden; kişinin şubesiyle denetlenir) */
@@ -94,12 +96,12 @@ export async function stokSayiminiBitir(belgeId: number, surum?: number | null) 
 
 /**
  * Mal kabulü ya da stok çıkışını tamamla (çıkışı yalnız yetkili tamamlar; veri katmanı denetler). Ekran gördüğü sürümü verir
- * (KP-49): belge o arada değiştiyse "Belge değişti, yeniden yükleyin"
+ * (KP-49) ve mal kabulde pencerenin gördüğü dosya olayı sayısını: belge o arada değiştiyse "Belge değişti, yeniden yükleyin"
  */
-export async function stokBelgesiniTamamla(belgeId: number, surum?: number | null) {
+export async function stokBelgesiniTamamla(belgeId: number, surum?: number | null, dosyaOlayi?: number | null) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(() => belgeyiTamamla(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
+    return attempt(() => belgeyiTamamla(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum), zDosyaOlayi.parse(dosyaOlayi)));
   });
 }
 

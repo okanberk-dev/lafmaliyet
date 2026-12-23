@@ -17,7 +17,7 @@ import { adetPlani, okutmaTurlari, satiraYerlestir } from "@/lib/barkod/okutma-l
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import type { FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri, kuyrukRedMetni } from "@/lib/perakende/mal-kabul-metin";
-import { sayimDosyaYolu } from "@/lib/perakende/magaza-ekranlari";
+import { malKabulDosyaYolu, sayimDosyaYolu } from "@/lib/perakende/magaza-ekranlari";
 import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
 import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
 import { redMetni, sayimMetinleri, type SayimMetinleri } from "@/lib/perakende/sayim-metin";
@@ -117,6 +117,8 @@ interface BelgeYaniti {
   bilinmeyenler: { barkod: string; sayilan: number }[];
   kapsamUrun: number | null;
   son: SunucuOkutmasi[];
+  /** Mal kabulde: dosyadan eklenmiş satırı var */
+  dosyadan?: boolean;
 }
 
 const SON_EN_COK = 40;
@@ -179,6 +181,8 @@ export function SayimEkrani({
   const [ozet, setOzet] = useState<SayimOzeti | null>(null);
   const [kapsamUrun, setKapsamUrun] = useState<number | null>(ilkKapsam ?? null);
   const [son, setSon] = useState<Satir[]>([]);
+  /** Mal kabulde dosyadan eklenmiş satır var: aynı ürünler yeniden okutulmasın */
+  const [dosyaVar, setDosyaVar] = useState(false);
   const [kuyruk, setKuyruk] = useState<KuyrukKaydi>(() => kuyrukOku(null, kisiId, ilkBelge.id));
   const [gonderim, setGonderim] = useState<{ calisiyor: boolean; hata: string | null; deneme: number; sonraki: number }>({ calisiyor: false, hata: null, deneme: 0, sonraki: 0 });
   const [cevrimici, setCevrimici] = useState(true);
@@ -257,6 +261,7 @@ export function SayimEkrani({
       startTransition(() => {
         setBelge(d.belge);
         setKapsamUrun(d.kapsamUrun);
+        setDosyaVar(d.dosyadan === true);
         const t = new Map<string, number>();
         for (const x of d.urunler) t.set(`u${x.urunId}`, x.sayilan);
         for (const x of d.bilinmeyenler) t.set(`b${x.barkod}`, x.sayilan);
@@ -749,6 +754,12 @@ export function SayimEkrani({
         </p>
       </section>
 
+      {fis === "mal_kabul" && acik && dosyaVar ? (
+        <section data-mal-kabul-dosya-uyarisi="">
+          <Uyari ton="warn">{sayimDosyaMetinleri(dil, "mal_kabul").ekran.okutmaUyarisi}</Uyari>
+        </section>
+      ) : null}
+
       {fis && acik && engel.bilinmeyen + engel.arsiv.length > 0 ? (
         <section className="flex flex-col gap-1" data-fis-engelleri="">
           <Uyari ton="warn">
@@ -777,6 +788,16 @@ export function SayimEkrani({
             </p>
           )}
           {yetkili ? <FisEylemleri tur={fis} belgeId={ilkBelge.id} surum={ilkBelge.surum} durum={belge.durum} dil={dil} /> : null}
+          {fis === "mal_kabul" && belge.durum === "taslak" ? (
+            <Link
+              href={malKabulDosyaYolu(ilkBelge.id)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-ink ring-1 ring-inset ring-line-strong hover:bg-sunken max-sm:justify-center"
+              data-mal-kabul-dosya-baglantisi=""
+            >
+              <FileSpreadsheet size={18} aria-hidden="true" />
+              {sayimDosyaMetinleri(dil, "mal_kabul").ekran.baglanti}
+            </Link>
+          ) : null}
         </section>
       ) : null}
 

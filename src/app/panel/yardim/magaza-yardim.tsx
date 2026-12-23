@@ -88,6 +88,7 @@ const SORU_IKONU: Readonly<Record<SoruKimligi, LucideIcon>> = {
   sayim: ClipboardList,
   "sayim-bitir": ClipboardCheck,
   "mal-kabul": PackageCheck,
+  "mal-kabul-dosya": FileUp,
   "stok-cikisi": PackageMinus,
   "depo-transferi": ArrowLeftRight,
   "acilis-sayimi": DoorOpen,

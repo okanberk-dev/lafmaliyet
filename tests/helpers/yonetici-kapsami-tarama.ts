@@ -59,9 +59,12 @@ function magazaKapisininSinifi(root: string): string | undefined {
   return /export async function magazaKapisi\([^]*?\brequireCan\(yetenek, "(\w+)"\)/.exec(readFileSync(join(root, "src/app/panel/magaza/sayim/kapi.tsx"), "utf8"))?.[1];
 }
 
-/** Sayfa mağaza kapısından mı geçiyor: kendisi ya da çizdiği ortak fiş ekranı (src/app/panel/magaza/_fis) */
+/**
+ * Sayfa mağaza kapısından mı geçiyor: kendisi ya da çizdiği ortak fiş ekranı (src/app/panel/magaza/_fis). `_fis/ortak.ts` sayfa
+ * gövdesi değil: ondan yalnız yardımcı alan sayfanın kapısı kendinde aranır
+ */
 function magazaKapisindan(root: string, metin: string): boolean {
-  const fis = /from "(?:\.\.\/)+_fis\/(\w+)"/.exec(metin);
+  const fis = /from "(?:\.\.\/)+_fis\/(belge|liste|yeni)"/.exec(metin);
   return /\b(?:magazaKapisi|urunKapisi)\(/.test(fis ? readFileSync(join(root, `src/app/panel/magaza/_fis/${fis[1]}.tsx`), "utf8") : metin);
 }
 

@@ -104,6 +104,7 @@ export type SoruKimligi =
   | "sayim"
   | "sayim-bitir"
   | "mal-kabul"
+  | "mal-kabul-dosya"
   | "stok-cikisi"
   | "depo-transferi"
   | "acilis-sayimi"
@@ -162,6 +163,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "sayim", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
       { id: "sayim-bitir", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
       { id: "mal-kabul", kime: "herkes", ekran: MAGAZA_MAL_KABUL_YOLU, bag: [MAGAZA_MAL_KABUL_YOLU] },
+      { id: "mal-kabul-dosya", kime: "herkes", ekran: MAGAZA_MAL_KABUL_YOLU },
       { id: "stok-cikisi", kime: "herkes", ekran: MAGAZA_STOK_CIKISI_YOLU, bag: [MAGAZA_STOK_CIKISI_YOLU] },
       { id: "depo-transferi", kime: "herkes", ekran: MAGAZA_DEPO_TRANSFERI_YOLU, bag: [MAGAZA_DEPO_TRANSFERI_YOLU] },
     ],
@@ -391,6 +393,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "mal-kabul": {
         s: "Gelen malı stoğa almak",
         c: "{yol:/panel/magaza/mal-kabul} ekranında **Mal kabul aç**. Nereden geldiğini seçin: **İthalat** beyan numarasını, **Tedarikçi** fatura numarasını ve adı, **Düzeltme** nedenini ister. **Mal kabulü aç**'a basıp her parçayı okutun, bitince **Tamamla**. Kasa uygulayınca durum **Uygulandı** olur ve stok artar. Aynı numara daha önce girildiyse uyarı çıkar; kolileri ayrı gelen faturada **Yine de aç**.",
+      },
+      "mal-kabul-dosya": {
+        s: "Çeki listesini dosyadan eklemek",
+        c: "Açık mal kabulün okutma ekranında **Dosyadan ekle**: **Şablonu indir**, barkodu (ya da stok kodunu) ve adedi yazın, **Dosya seç**. Önce önizleme çıkar, sorunlu satır nedeniyle listelenir. Dosyadaki adetler alınmış sayılır: aynı ürünleri yeniden okutmayın, okutulan üstüne eklenir. Eksik geldiyse **Bu dosyayı geri al**, adedi düzeltip yeniden ekleyin. Dosya yalnız mal kabul açıkken eklenir ve geri alınır.",
       },
       "stok-cikisi": {
         s: "Kırılan, kaybolan ya da geri giden ürün",
@@ -645,6 +651,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "mal-kabul": {
         s: "Receiving a delivery into stock",
         c: "Open **Goods receipt** and press **New goods receipt**. Choose where the stock came from: **Import** asks for the declaration number, **Supplier** for the invoice number and the supplier's name, **Correction** for the reason. Press **Start receipt**, scan every item, then **Complete**. When the till has taken it in, the status says **Applied** and stock goes up. If the number was used before you get a warning; for one invoice arriving in several deliveries choose **Start anyway**.",
+      },
+      "mal-kabul-dosya": {
+        s: "Adding a packing list from a file",
+        c: "On an open receipt press **Add from file**: **Download template**, fill in the barcode (or SKU) and the quantity, then **Choose file**. You see a preview first, and rows with problems are listed with the reason. Quantities from the file already count as received: don't scan the same items again, because scans are added on top. If less arrived press **Undo this file**, correct the quantity and add the file again. Files can be added and undone only while the receipt is open.",
       },
       "stok-cikisi": {
         s: "Items that are damaged, lost or sent back",
