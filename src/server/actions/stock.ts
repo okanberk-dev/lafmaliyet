@@ -4,7 +4,9 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { countLogDetail, planAdminExtras, staffCountIssue } from "@/app/panel/sayim/logic";
+import { countLogDetail, planAdminExtras, planHatasi, staffCountIssue } from "@/app/panel/sayim/logic";
+import { dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
+import { stokHata } from "@/lib/stok-hata-metin";
 import { countFactor } from "@/lib/calc/engine";
 import { zFormBranch } from "@/lib/branches";
 import { monthRowEmpty } from "@/lib/cash-month";
@@ -45,13 +47,12 @@ export async function saveStockCounts(month: string, entries: { ingredientId: nu
     await ekranAcikOlmali("/panel/sayim", branchId ?? null);
     const m = zMonth.parse(month);
     // Personel bu ayı, geçen ayı yalnız ayın ilk 10 gününde değiştirir (sayim/logic.ts staffCountIssue)
-    const monthIssue = staffCountIssue(me.role, m);
-    if (monthIssue) throw new UserError(monthIssue);
+    if (staffCountIssue(me.role, m, undefined, "tr")) throw new UserError(ikiDilde((dil) => staffCountIssue(me.role, m, undefined, dil)!));
     const data = z
       .array(
         z.object({
           ingredientId: z.number().int().positive(),
-          qty: z.number().finite().min(0, "Miktar negatif olamaz").nullable(),
+          qty: z.number().finite().min(0, zMetin(stokHata, (m) => m.miktarNegatifOlamaz)).nullable(),
           base: z.number().finite().nullable().optional(),
         }),
       )
@@ -104,7 +105,7 @@ export async function saveStockCounts(month: string, entries: { ingredientId: nu
             // Form yeni değerleri alsın: dokunulmayan satırlar güncellenir, çakışanlar işaretlenir
             refresh();
             throw new UserError(
-              `${names.slice(0, 3).join(", ")}${names.length > 3 ? ` ve ${names.length - 3} kalem daha` : ""} bu arada başkası tarafından kaydedildi; hiçbir şey kaydedilmedi. İşaretli satırları kontrol edip yeniden kaydedin.`,
+              dilli(stokHata, (m) => m.buAradaBaskasiTarafindanKaydedildi(names.slice(0, 3).join(", "), names.length > 3 ? m.veKalemDaha(names.length - 3) : "")),
             );
           }
         }
@@ -145,10 +146,10 @@ export async function saveStockCounts(month: string, entries: { ingredientId: nu
         );
         for (const e of filled) {
           const ing = ings.get(e.ingredientId);
-          if (!ing) throw new UserError("Malzeme bulunamadı (sayfayı yenileyin)");
+          if (!ing) throw new UserError(dilli(stokHata, (m) => m.malzemeBulunamadiSayfayiYenileyin));
           const prev = existing.get(e.ingredientId);
           const countable = isCountable(ing, inUse.has(ing.id));
-          if (!countable && !prev) throw new UserError(`${ing.name} sayım listesinde değil (pasif ya da “Sayılmaz”)`);
+          if (!countable && !prev) throw new UserError(dilli(stokHata, (m) => m.sayimListesindeDegilPasifYa(ing.name)));
           // Pasif / sayılmaz malzemenin eski sayımı ve değişmeyen miktar eski birimiyle kalır; yeni girilen miktar bugünkü birimle
           const factor =
             !countable || (prev && prev.qty === e.qty) ? (prev?.factor ?? countFactor(ing.countUnit)) : countFactor(ing.countUnit);
@@ -237,7 +238,7 @@ export async function saveStockExtras(
         await assertMonthOpen(tx, m);
         const existing = await lockExtras(tx, m, sube, b);
         const res = planAdminExtras(existing, data);
-        if (!res.ok) throw new UserError(res.error);
+        if (!res.ok) throw new UserError(ikiDilde((dil) => planHatasi(planAdminExtras(existing, data, dil))));
         const { updates, deletes, inserts } = res.plan;
         if (inserts.length) await tx.insert(s.months).values({ month: m, branchId: sube }).onConflictDoNothing();
         for (const u of updates)

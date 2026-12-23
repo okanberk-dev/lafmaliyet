@@ -3,9 +3,12 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { cozHata, zMetin } from "@/lib/dil/hata";
+import { stokHata } from "@/lib/stok-hata-metin";
 import { lineSuggestionView, type LineSuggestionView } from "@/lib/invoice-line-ai";
 import { requireAdmin } from "@/server/auth/dal";
 import { applicableLink, dismissInvoiceLine, lineAiIngredients, suggestInvoiceLine } from "@/server/invoice-line-ai";
+import { istekDili } from "@/server/dil";
 import type { AiErrorCode } from "@/server/ai/run";
 
 import { logActivity } from "./log";
@@ -19,7 +22,7 @@ import { attempt, UserError } from "./util";
  * çağırır; "Yok say" yalnız kartı kaldırır.
  */
 
-const keySchema = z.string().min(1, "Kalem gerekli").max(600);
+const keySchema = z.string().min(1, zMetin(stokHata, (m) => m.kalemGerekli)).max(600);
 
 export type SuggestLineOutcome = { ok: true; cached: boolean; dismissed: boolean; view: LineSuggestionView } | { ok: false; code: AiErrorCode; message: string };
 
@@ -33,7 +36,7 @@ export async function suggestInvoiceLineAi(productKey: string) {
     const me = await requireAdmin("isletme");
     const key = keySchema.parse(productKey);
     const r = await suggestInvoiceLine({ productKey: key, userId: me.id });
-    if (!r.ok) return r;
+    if (!r.ok) return { ...r, message: cozHata(r.message, await istekDili()) };
     const view = lineSuggestionView(r.stored, await lineAiIngredients());
     if (!r.cached) {
       await logActivity(me, "Fatura kalemi için yapay zekâ önerisi", `${r.stored.suggestion?.productName ?? key}: ${view.text}${view.strong ? " · güçlü modelle" : ""}`);

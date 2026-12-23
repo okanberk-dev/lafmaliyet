@@ -51,6 +51,11 @@ export const adjustReasons = (dil: Dil = "tr"): readonly string[] => {
 export const ADJUST_REASONS = adjustReasons();
 /** Kayıttaki nedenin sözü: hazır neden kişinin dilinde, serbest metin yazıldığı gibi (kayıtta her zaman Türkçesi durur) */
 export const adjustReasonText = (reason: string, dil: Dil = "tr"): string => adjustReasons(dil)[ADJUST_REASONS.indexOf(reason)] ?? reason;
+/** Düzeltmenin kayıttaki notu ("Bozuldu · dolap arızası"): baştaki hazır neden okuyanın dilinde, gerisi yazıldığı gibi */
+export const adjustNoteText = (note: string, dil: Dil = "tr"): string => {
+  const [reason, ...rest] = note.split(" · ");
+  return [adjustReasonText(reason, dil), ...rest].join(" · ");
+};
 
 /** Hareketin kaynağı: "giris:12" (mal girişi ya da düzeltme kaydının kimliği) */
 export const entryRef = (id: number) => `giris:${id}`;

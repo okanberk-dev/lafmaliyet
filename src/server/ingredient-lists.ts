@@ -3,6 +3,8 @@ import "server-only";
 import { asc, eq, sql } from "drizzle-orm";
 import { cache } from "react";
 
+import { dilli, zMetin } from "@/lib/dil/hata";
+import { stokHata } from "@/lib/stok-hata-metin";
 import { adoptedValue, cleanListName, foldListName, isListed, listIndex, unlistedByName, type NamedItem, type NamedList, type UnlistedValues } from "@/lib/named-list";
 import { findListed, ingredientListNameIssue, NO_COUNT_GROUP, type IngredientListKind } from "@/lib/ingredient-lists";
 
@@ -78,8 +80,8 @@ export async function ledgerGroups(db: Pick<DB, "execute">): Promise<string[]> {
   return rows.map((r) => r.g!);
 }
 
-const GROUPS_BUSY_TEXT = "Hammadde listeleri şu an düzenleniyor; biraz sonra yeniden deneyin.";
-const GROUP_DELETED_TEXT = "Dönem okunurken değişti (bu arada bir sayım grubu silindi); yeniden deneyin.";
+const GROUPS_BUSY_TEXT = zMetin(stokHata, (m) => m.listelerDuzenleniyor);
+const GROUP_DELETED_TEXT = zMetin(stokHata, (m) => m.donemGrupSilindi);
 
 /**
  * Stok defterine satır yazan işlemde (açılış dondurma, mühür, yeniden mühür, açılışa ekleme) yazılacak satırların grupları
@@ -98,8 +100,6 @@ export async function ledgerGroupsIssue(tx: Tx, lines: Iterable<{ group: string 
   return unlisted.every((g) => known.has(g)) ? null : GROUP_DELETED_TEXT;
 }
 
-const passiveText = (what: string, name: string) => `“${name}” ${what} pasif; başka birini seçin ya da Ayarlar'dan yeniden açın`;
-
 /**
  * Formdan gelen kategorinin kayda yazılacak değeri. Kaydın bugünkü değeri listede olmasa ya da pasif olsa da kalır. `isNew`:
  * form "yeni kategori" dedi; bu arada aynı adla eklenmişse o seçilir, değilse listenin sonuna eklenir (bu adla kayıtlı eski
@@ -113,11 +113,11 @@ export async function resolveIngredientCategory(
   if (typed === current) return { key: typed, added: null };
   const found = findListed(list, typed);
   if (found) {
-    if (!found.active && found.key !== current) throw new UserError(passiveText("kategorisi", found.name));
+    if (!found.active && found.key !== current) throw new UserError(dilli(stokHata, (m) => m.pasifKategori(found.name)));
     return { key: found.key, added: null };
   }
   if (current !== null && foldListName(typed) === foldListName(current)) return { key: current, added: null };
-  if (!isNew) throw new UserError("Seçilen kategori az önce silindi; sayfayı yenileyip yeniden seçin");
+  if (!isNew) throw new UserError(dilli(stokHata, (m) => m.secilenKategoriAzOnceSilindi));
   const issue = ingredientListNameIssue("kategori", typed);
   if (issue) throw new UserError(issue);
   const name = cleanListName(typed);
@@ -135,9 +135,9 @@ export async function resolveCountGroup(tx: Tx, list: NamedList, chosen: string 
   const found = listIndex(list).get(chosen);
   if (!found) {
     const [used] = await tx.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.countGroup, chosen)).limit(1);
-    if (!used) throw new UserError("Seçilen sayım grubu az önce silindi; sayfayı yenileyip yeniden seçin");
+    if (!used) throw new UserError(dilli(stokHata, (m) => m.secilenSayimGrubuAzOnce));
     return chosen;
   }
-  if (!found.active) throw new UserError(passiveText("sayım grubu", found.name));
+  if (!found.active) throw new UserError(dilli(stokHata, (m) => m.pasifSayimGrubu(found.name)));
   return chosen;
 }

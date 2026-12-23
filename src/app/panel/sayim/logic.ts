@@ -3,8 +3,6 @@
  * Burada veritabanı ya da tarayıcı yok.
  */
 import { shiftMonth } from "@/lib/calc/engine";
-import { countText, parseCount } from "@/lib/calc/adet";
-import { parseNumberTR } from "@/lib/calc/expr";
 import { closingLayers, layersValue, type StockLayer } from "@/lib/calc/fifo";
 
 export { invoiceLayer, layerText } from "@/lib/calc/fifo";
@@ -13,10 +11,12 @@ import { bugunOrtakMetin } from "@/lib/bugun-ortak-metin";
 import { businessDate } from "@/lib/cash-report";
 import { DEFAULT_SETTINGS, type Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
-import { ortakBicim } from "@/lib/dil/ortak-bicim";
-import { dateTimeTR, monthLabel, num, tl, type ParaBicimi } from "@/lib/format";
+import { bicim } from "@/lib/dil/bicim";
+import { ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
+import type { ParaBicimi } from "@/lib/format";
 import { genitive } from "@/lib/recipe-change";
 import { isLastDayOfMonth } from "@/lib/reminders";
+import { sayimMetin } from "./metin";
 
 // ---------------------------------------------------------------- Hangi ay açılsın?
 
@@ -132,7 +132,7 @@ export function lineAmount(line: CountLineValue, value: number | null): number {
 
 /** Yüzdenin iyelik eki, okunuşuna göre: "%86'sı", "%14'ü", "%100'ü", "%0'ı" (kapsam satırı) */
 export function coverageText(share: number): string {
-  return percentText(Math.round(Math.max(0, Math.min(1, share)) * 100));
+  return percentText(Math.round(Math.max(0, Math.min(1, share)) * 100), "tr");
 }
 
 /** Payın ve kalanın metni: yüzde bir kez yuvarlanır, kalan 100'e tamamlar (%13 + %87; ayrı yuvarlamada %13 + %88) */
@@ -144,27 +144,27 @@ export const LOW_LOT_COVERAGE = 0.5;
  * havuz şubenin ve işletme genelinin faturaları, kapsam düşükse uyarı; firma kipinde birden çok şube açıkken (`shared`)
  * şubeler aynı faturaları paylaşır. Tek şubede null
  */
-export function lotScopeNote(o: { lots?: string | null; shared?: boolean; coveredShare: number; total: number }): { text: string; low: boolean } | null {
+export function lotScopeNote(o: { lots?: string | null; shared?: boolean; coveredShare: number; total: number }, dil: Dil = "tr"): { text: string; low: boolean } | null {
+  const soz = sayimMetin(dil);
   if (o.lots) {
     const low = o.total > 0 && o.coveredShare < LOW_LOT_COVERAGE;
     return {
-      text: `Şube görünümü: havuz yalnız ${genitive(o.lots)} ve işletme genelinin faturaları; öbür şubenin ve şubesi seçilmemiş fatura bu havuzda değil.${
-        low ? " Faturalardan karşılanan pay düşük: Faturalar'da şubesini seçin ya da firma geneli görünüme geçin." : ""
-      }`,
+      text: soz.kural.subeGorunumuHavuzYalniz(genitive(o.lots, dil), low ? soz.kural.faturalardanKarsilananPayDusuk : ""),
       low,
     };
   }
-  if (o.shared) return { text: "Faturalar şubelere bölünmez: şube tutarları aynı faturaları paylaşır, toplamları Tümü'yle tutmaz.", low: false };
+  if (o.shared) return { text: soz.kural.faturalarSubelereBolunmezSube, low: false };
   return null;
 }
 
-export function coverageSplit(share: number): { covered: string; rest: string } {
+export function coverageSplit(share: number, dil: Dil = "tr"): { covered: string; rest: string } {
   const n = Math.round(Math.max(0, Math.min(1, share)) * 100);
-  return { covered: percentText(n), rest: percentText(100 - n) };
+  return { covered: percentText(n, dil), rest: percentText(100 - n, dil) };
 }
 
-function percentText(n: number): string {
-  const ones = ["ı", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+function percentText(n: number, dil: Dil = "tr"): string {
+  if (dil === "en") return `${n}%`;
+  const ones = ["ı", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"]; // dil-sabit: Türkçe ek
   const tens = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
   const suffix = n === 100 ? "ü" : n % 10 ? ones[n % 10] : n === 0 ? "ı" : tens[n / 10];
   return `%${n}'${suffix}`;
@@ -232,7 +232,7 @@ export function liveTotals(
 /** Ek kalemin kimliği: ad (boşluklar sadeleşir, büyük-küçük harf fark etmez) + birim */
 export function extraKey(name: string, unit: string): string {
   const n = name.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
-  const u = (unit.trim() || "ADET").toLocaleUpperCase("tr-TR");
+  const u = (unit.trim() || "ADET").toLocaleUpperCase("tr-TR"); // dil-sabit: birimin kaydı
   return `${n}|${u}`;
 }
 
@@ -273,11 +273,13 @@ export function planStaffExtras(
   incoming: StaffExtraInput[],
   history: SavedExtra[],
   prefer: string | null = null,
+  dil: Dil = "tr",
 ): { ok: true; plan: StaffExtraPlan } | { ok: false; error: string } {
+  const soz = sayimMetin(dil);
   const seen = new Set<string>();
   for (const e of incoming) {
     const k = extraKey(e.name, e.unit);
-    if (seen.has(k)) return { ok: false, error: `"${e.name.trim()}" iki kez yazılmış; miktarları tek satırda toplayın.` };
+    if (seen.has(k)) return { ok: false, error: soz.kural.ikiKezYazilmisMiktarlari(e.name.trim()) };
     seen.add(k);
   }
   // Aynı kalemin en son (en yeni ay, en son kayıt) fiyatı; şube kipinde sayılan şubenin kaydı her zaman önce
@@ -302,7 +304,7 @@ export function planStaffExtras(
     } else {
       plan.inserts.push({
         name: e.name.trim().replace(/\s+/g, " "),
-        unit: (e.unit.trim() || "ADET").toLocaleUpperCase("tr-TR"),
+        unit: (e.unit.trim() || "ADET").toLocaleUpperCase("tr-TR"), // dil-sabit: birimin kaydı
         qty: e.qty,
         unitPrice: lastPrice.get(k)?.price ?? 0,
       });
@@ -311,7 +313,7 @@ export function planStaffExtras(
   for (const x of pool) {
     if (used.has(x.id)) continue;
     if (x.unitPrice > 0)
-      return { ok: false, error: `"${x.name}" fiyatı girilmiş bir kalem; yalnızca yönetici silebilir. Rafta kalmadıysa miktarını 0 yazın.` };
+      return { ok: false, error: soz.kural.fiyatiGirilmisBirKalem(x.name) };
     plan.deletes.push(x.id);
   }
   return { ok: true, plan };
@@ -336,6 +338,9 @@ export interface AdminExtraInput {
   unitPrice: number;
 }
 
+/** Reddedilen planın iletisi (`ikiDilde` ile iki dilde kurulur); plan geçerliyse boş */
+export const planHatasi = (p: { ok: true } | { ok: false; error: string }): string => (p.ok ? "" : p.error);
+
 /**
  * Yöneticinin "Listede olmayanlar" kaydı: ayı silip yeniden yazmaz, kalemleri ad + birimle eşler. Kayıtlı satır
  * değiştiyse güncellenir (kimliği kalır), yeni satır eklenir, yalnız yöneticinin formdan kaldırdığı satır silinir.
@@ -343,18 +348,20 @@ export interface AdminExtraInput {
 export function planAdminExtras(
   existing: SavedExtra[],
   incoming: AdminExtraInput[],
+  dil: Dil = "tr",
 ): { ok: true; plan: { updates: (AdminExtraInput & { id: number })[]; deletes: number[]; inserts: AdminExtraInput[] } } | { ok: false; error: string } {
+  const soz = sayimMetin(dil);
   const seen = new Set<string>();
   for (const e of incoming) {
     const k = extraKey(e.name, e.unit);
-    if (seen.has(k)) return { ok: false, error: `"${e.name.trim()}" iki kez yazılmış; miktarları tek satırda toplayın.` };
+    if (seen.has(k)) return { ok: false, error: soz.kural.ikiKezYazilmisMiktarlari(e.name.trim()) };
     seen.add(k);
   }
   const pool = [...existing].sort((a, b) => a.id - b.id);
   const used = new Set<number>();
   const plan = { updates: [] as (AdminExtraInput & { id: number })[], deletes: [] as number[], inserts: [] as AdminExtraInput[] };
   for (const e of incoming) {
-    const row = { name: e.name.trim().replace(/\s+/g, " "), unit: (e.unit.trim() || "ADET").toLocaleUpperCase("tr-TR"), qty: e.qty, unitPrice: e.unitPrice };
+    const row = { name: e.name.trim().replace(/\s+/g, " "), unit: (e.unit.trim() || "ADET").toLocaleUpperCase("tr-TR"), qty: e.qty, unitPrice: e.unitPrice }; // dil-sabit: birimin kaydı
     const match = pool.find((x) => !used.has(x.id) && extraKey(x.name, x.unit) === extraKey(e.name, e.unit));
     if (!match) {
       plan.inserts.push(row);
@@ -551,7 +558,8 @@ export function draftConflicts(draft: CountDraft, ids: number[], saved: (id: num
  * Taslağın ek kalemi ile kayıtlı kalem aynı mı: ad + birim, miktar sayı olarak; fiyat yalnız iki tarafta da yazılıysa
  * (personelin taslağında ve formunda fiyat yok, yöneticinin taslağını personel açarsa fiyat düşer).
  */
-export function sameDraftExtra(a: DraftExtra, b: DraftExtra): boolean {
+export function sameDraftExtra(a: DraftExtra, b: DraftExtra, dil: Dil = "tr"): boolean {
+  const parseNumberTR = (v: string) => sayiYa(ortakBicim(dil).sayiOku(v));
   if (extraKey(a.name, a.unit) !== extraKey(b.name, b.unit) || parseNumberTR(a.qty) !== parseNumberTR(b.qty)) return false;
   return !a.unitPrice.trim() || !b.unitPrice.trim() || (parseNumberTR(a.unitPrice) ?? 0) === (parseNumberTR(b.unitPrice) ?? 0);
 }
@@ -568,14 +576,16 @@ export function restoreDraftExtras(
   draft: CountDraft,
   saved: DraftExtra[],
   withPrices: boolean,
+  dil: Dil = "tr",
 ): { extras: DraftExtra[]; conflicts: string[]; changed: number } | null {
+  const parseNumberTR = (v: string) => sayiYa(ortakBicim(dil).sayiOku(v));
   if (!draft.extras) return null;
   const strip = (rows: DraftExtra[]) => (withPrices ? rows : rows.map((e) => ({ ...e, unitPrice: "" })));
   const key = (e: DraftExtra) => extraKey(e.name, e.unit);
   const savedByKey = new Map(saved.map((e) => [key(e), e]));
   const merged = mergeExtras(strip(draft.extras), strip(draft.extrasBase ?? []), strip(saved), sameDraftExtra);
   const extras = merged.extras.map((e) => (e.unitPrice.trim() || !withPrices ? e : { ...e, unitPrice: savedByKey.get(key(e))?.unitPrice ?? "" }));
-  const exact = (a: DraftExtra, b: DraftExtra) => sameDraftExtra(a, b) && (parseNumberTR(a.unitPrice) ?? 0) === (parseNumberTR(b.unitPrice) ?? 0);
+  const exact = (a: DraftExtra, b: DraftExtra) => sameDraftExtra(a, b, dil) && (parseNumberTR(a.unitPrice) ?? 0) === (parseNumberTR(b.unitPrice) ?? 0);
   const mine = new Map(extras.map((e) => [key(e), e]));
   const keys = new Set([...mine.keys(), ...savedByKey.keys()]);
   const changed = [...keys].filter((k) => {
@@ -624,15 +634,15 @@ export interface FormQtyLine {
  * Formdaki satırın miktarı (sayım biriminde): arşiv satırı kayıtlı miktarıyla; boş kutu null (sayılmadı); yazılan
  * değer bugünkü sayım birimiyle okunur (KG / LT'de "1.500" = 1,5). Okunamayan yazı null.
  */
-export function formQty(line: FormQtyLine, raw: string | undefined): number | null {
+export function formQty(line: FormQtyLine, raw: string | undefined, dil: Dil = "tr"): number | null {
   if (line.archived) return line.qty;
-  return raw === undefined || raw.trim() === "" ? null : parseCount(raw, line.unitNow ?? line.countUnit, parseNumberTR);
+  return raw === undefined || raw.trim() === "" ? null : sayiYa(ortakBicim(dil).adetOku(raw, line.unitNow ?? line.countUnit));
 }
 
 /** Kutuda yazı var ama sayı değil ya da eksi (arşiv satırı hiçbir zaman geçersiz değil) */
-export function invalidCount(line: FormQtyLine, raw: string | undefined): boolean {
+export function invalidCount(line: FormQtyLine, raw: string | undefined, dil: Dil = "tr"): boolean {
   if (line.archived || !raw?.trim()) return false;
-  const v = formQty(line, raw);
+  const v = formQty(line, raw, dil);
   return v === null || v < 0;
 }
 
@@ -665,8 +675,8 @@ export interface FormProgress {
  * arşiv satırları hariç. Form ilerlemeyi yalnız bu liste değişince yeniden kurar: sayılmış bir satırın miktarını
  * düzeltmek (12 → 12,5) sayaçları, çipleri ve araç çubuğunu yeniden çizdirmez.
  */
-export function countedLineIds(lines: FormQtyLine[], values: Record<number, string>, prefilled: ReadonlySet<number>): number[] {
-  return lines.filter((l) => !l.archived && formQty(l, values[l.id]) !== null && !prefilled.has(l.id)).map((l) => l.id);
+export function countedLineIds(lines: FormQtyLine[], values: Record<number, string>, prefilled: ReadonlySet<number>, dil: Dil = "tr"): number[] {
+  return lines.filter((l) => !l.archived && formQty(l, values[l.id], dil) !== null && !prefilled.has(l.id)).map((l) => l.id);
 }
 
 /**
@@ -722,20 +732,21 @@ export function listTopScroll(naturalTop: number, stickyTop: number, scrollY: nu
 // ---------------------------------------------------------------- Kim saydı, ne zaman
 
 /** "Sayan: Ayşe, Mehmet · son kayıt 01.10.2026 09:12" (kimse yoksa null) */
-export function counterLine(rows: { by: string | null; last: Date | string | null }[]): string | null {
+export function counterLine(rows: { by: string | null; last: Date | string | null }[], dil: Dil = "tr"): string | null {
+  const soz = sayimMetin(dil);
+  const { tarihSaat: dateTimeTR } = ortakBicim(dil);
   const valid = rows.filter((r) => r.last !== null);
   if (!valid.length) return null;
   const sorted = [...valid].sort((a, b) => new Date(b.last!).getTime() - new Date(a.last!).getTime());
   const names = [...new Set(sorted.map((r) => r.by?.trim()).filter((n): n is string => !!n))];
   const last = sorted[0].last!;
-  const who = names.length ? `${names.length > 1 ? "Sayanlar" : "Sayan"}: ${names.join(", ")} · ` : "";
-  return `${who}son kayıt ${dateTimeTR(last)}`;
+  const who = names.length ? `${names.length > 1 ? soz.kural.sayanlar : soz.kural.sayan}: ${names.join(", ")} · ` : "";
+  return soz.kural.sonKayit(who, dateTimeTR(last));
 }
 
 // ---------------------------------------------------------------- Sayım kutusu: yazım, olağan dışı değer, birleştirme
 
-// Yazım ve okunuş src/lib/calc/adet.ts'te (dilin biçimi de oradan alır)
-export { countText, parseCount };
+// Yazım ve okunuş kişinin dilinde: ortakBicim(dil).adetOku ve adetGirdisi (Türkçesi src/lib/calc/adet.ts)
 
 /**
  * Geçen aya göre olağan dışı miktar (yazım hatası olabilir, ör. 1,5 yerine 15): en az beş katı ve 2 birimden fazla
@@ -758,7 +769,9 @@ export function mergeCounts(
   before: Map<number, number | null>,
   after: Map<number, number | null>,
   read: (id: number, raw: string) => number | null,
+  dil: Dil = "tr",
 ): { values: Record<number, string>; conflicts: number[] } {
+  const { adetGirdisi: countText } = ortakBicim(dil);
   const next = { ...values };
   const conflicts: number[] = [];
   for (const [id, now] of after) {
@@ -788,18 +801,20 @@ export function staffCountMonths(now: Date = new Date()): string[] {
 }
 
 /** Personel geçen ayın sayımını pencere dışında değiştirmek isteyince */
-export const STAFF_LATE_FIX_MESSAGE = "Geçen ayın sayımı ayın 10'undan sonra yalnız yönetici tarafından düzeltilebilir; yöneticiye haber verin.";
+export const staffLateFixMessage = (dil: Dil = "tr") => sayimMetin(dil).kural.gecenAyinSayimiAyin;
+export const STAFF_LATE_FIX_MESSAGE = staffLateFixMessage("tr");
 /** Personel daha eski (ya da ileri) bir ayın sayımını değiştirmek isteyince */
-export const STAFF_OLD_MONTH_MESSAGE = "Personel yalnız bu ayın sayımını (ayın ilk 10 gününde geçen ayınkini de) değiştirebilir; başka bir ay için yöneticiye yazın.";
+export const staffOldMonthMessage = (dil: Dil = "tr") => sayimMetin(dil).kural.personelYalnizBuAyin;
+export const STAFF_OLD_MONTH_MESSAGE = staffOldMonthMessage("tr");
 
 /**
  * Personelin bu ayın sayımına yazamamasının sebebi (yazabiliyorsa ya da yöneticiyse null). Sayım kaydı, ek kalemler
  * ve "Listeye ekle" aynı kapıdan geçer.
  */
-export function staffCountIssue(role: "admin" | "staff", month: string, now: Date = new Date()): string | null {
+export function staffCountIssue(role: "admin" | "staff", month: string, now: Date = new Date(), dil: Dil = "tr"): string | null {
   // yönetici-kapsamı: muaf ay kuralının düzeyi
   if (role === "admin" || staffCountMonths(now).includes(month)) return null;
-  return month === shiftMonth(todayTR(now).slice(0, 7), -1) ? STAFF_LATE_FIX_MESSAGE : STAFF_OLD_MONTH_MESSAGE;
+  return month === shiftMonth(todayTR(now).slice(0, 7), -1) ? staffLateFixMessage(dil) : staffOldMonthMessage(dil);
 }
 
 /**
@@ -809,13 +824,14 @@ export function staffCountIssue(role: "admin" | "staff", month: string, now: Dat
  */
 export function monthEndCountPush(day: string, progress: { counted: number; total: number }): { title: string; body: string; url: string; tag: string } | null {
   if (!isLastDayOfMonth(day) || progress.total <= 0 || progress.counted >= progress.total) return null;
+  const { num } = ortakBicim("tr");
   const month = day.slice(0, 7);
   const left = progress.total - progress.counted;
   return {
-    title: "Bugün ay sonu stok sayımı",
+    title: "Bugün ay sonu stok sayımı", // dil-sabit: zilin ve telefon bildiriminin metni
     body: progress.counted
-      ? `Kapanıştan sonra kalan ${num(left)} kalemi sayın (${num(progress.counted)} / ${num(progress.total)} sayıldı); sayılmayanın stoğu 0 sayılır`
-      : `Kapanıştan sonra ${num(progress.total)} kalem; sayılmayanın stoğu 0 sayılır`,
+      ? `Kapanıştan sonra kalan ${num(left)} kalemi sayın (${num(progress.counted)} / ${num(progress.total)} sayıldı); sayılmayanın stoğu 0 sayılır` // dil-sabit: zilin ve telefon bildiriminin metni
+      : `Kapanıştan sonra ${num(progress.total)} kalem; sayılmayanın stoğu 0 sayılır`, // dil-sabit: zilin ve telefon bildiriminin metni
     url: `/panel/sayim?ay=${month}`,
     tag: `sayim-son-${month}`,
   };
@@ -829,10 +845,11 @@ export function monthEndCountPush(day: string, progress: { counted: number; tota
 export function pastCountReminder(day: string, prev: { counted: number; total: number }): { id: string; title: string; body: string; href: string } | null {
   if (Number(day.slice(8, 10)) > COUNT_GRACE_DAYS || prev.total <= 0 || prev.counted >= prev.total) return null;
   const month = shiftMonth(day.slice(0, 7), -1);
+  const { monthLabel, num } = ortakBicim("tr");
   const label = monthLabel(month);
   return {
     id: `sayim-gecen-${month}`,
-    title: prev.counted ? `${label} sayımı yarım: ${num(prev.counted)} / ${num(prev.total)}` : `${label} sayımı girilmedi`,
+    title: prev.counted ? `${label} sayımı yarım: ${num(prev.counted)} / ${num(prev.total)}` : `${label} sayımı girilmedi`, // dil-sabit: zilin ve telefon bildiriminin metni
     body: `Kalanların stoğu 0 sayılır; ${label} mal maliyeti yüksek çıkar. Ayın 10'una kadar personel de girebilir.`,
     href: `/panel/sayim?ay=${month}`,
   };
@@ -957,7 +974,7 @@ export interface StaffLateEdit {
  * seçiliyken yalnız o şubenin sayımını sayar (`countLogBranch`). Ay başta kalır (uyarı ayı önekle arar)
  */
 export function countLogDetail(month: string, body: string, branchName: string): string {
-  return `${monthLabel(month)}: ${body} · ${branchName}`;
+  return `${ortakBicim("tr").monthLabel(month)}: ${body} · ${branchName}`;
 }
 
 /**
@@ -1033,17 +1050,19 @@ export function countOpening(
  * `branch`: birden çok şube açıkken sayılan şubenin adı. Elle yazılan devir işletme genelidir, sayım şubenin: metin
  * ikisini ayırır ("işletme geneli", "Ekim 2026 sayımı (Tuzla)")
  */
-export function countOpeningNote(o: CountOpening, month: string, branch: string | null = null): string | null {
+export function countOpeningNote(o: CountOpening, month: string, branch: string | null = null, dil: Dil = "tr"): string | null {
+  const soz = sayimMetin(dil);
+  const { monthLabel, tl } = bicim(dil);
   const prev = monthLabel(shiftMonth(month, -1));
   const own = branch ? ` (${branch})` : "";
-  const counted = o.counted === null ? `${prev} sayımı${own} yok.` : `${prev} sayımı${own}: ${tl(o.counted)}.`;
-  const company = branch ? " (işletme geneli)" : "";
-  const pnl = branch ? "işletmenin kâr-zararı" : "kâr-zarar";
+  const counted = o.counted === null ? soz.kural.sayimiYok(prev, own) : soz.kural.sayimi(prev, own, tl(o.counted));
+  const company = branch ? soz.kural.isletmeGeneli : "";
+  const pnl = branch ? soz.kural.isletmeninKarZarari : soz.kural.karZarar;
   if (o.source === "acilis") {
-    return `Gelir-giderde ${monthLabel(month)} için "Önceki aydan devir"${company} elle ${tl(o.value)} girildi; ${pnl} bu tutarı kullanır. ${counted}`;
+    return soz.kural.gelirGiderdeIcinOnceki(monthLabel(month), company, tl(o.value), pnl, counted);
   }
   if (o.source === "devreden") {
-    return `${prev} stoğu${company} Gelir-giderde elle ${tl(o.value)} girildi; ${branch ? "işletmenin açılışı" : "açılış"} o tutardır. ${counted}`;
+    return soz.kural.stoguGelirGiderdeElle(prev, company, tl(o.value), branch ? soz.kural.isletmeninAcilisi : soz.kural.acilis, counted);
   }
   return null;
 }
@@ -1086,13 +1105,15 @@ export function countOpeningOf(ov: StockOverrides, prevCount: number, prevCounte
  * Gelir-giderde bu ayın stoğu elle yazıldıysa sayım kartının uyarısı: kâr-zarar sayımı değil o tutarı kullanır.
  * `branch` birden çok şube açıkken sayılan şubenin adı (elle yazılan tutar işletme genelinin, sayım şubenin)
  */
-export function closingOverrideText(month: string, amount: number, total: number, branch: string | null = null): { title: string; text: string; sentence: string } {
-  const company = branch ? " (işletme geneli)" : "";
+export function closingOverrideText(month: string, amount: number, total: number, branch: string | null = null, dil: Dil = "tr"): { title: string; text: string; sentence: string } {
+  const soz = sayimMetin(dil);
+  const { monthLabel, tl } = bicim(dil);
+  const company = branch ? soz.kural.isletmeGeneli : "";
   return {
-    title: `Gelir-giderde ${monthLabel(month)} stoğu${company} elle ${tl(amount)}: kâr-zarar bu sayımı kullanmaz`,
+    title: soz.kural.gelirGiderdeStoguElle(monthLabel(month), company, tl(amount)),
     text: branch
-      ? `Bu sayım (${branch}) ${tl(total)}; işletmenin kâr-zararı elle girilen tutarı kullanır.`
-      : `Bu sayım ${tl(total)}; kâr-zarar elle girilen tutarı kullanır.`,
-    sentence: `Gelir-giderde bu ayın stoğu${company} elle ${tl(amount)} girildi; kâr-zarar o tutarı kullanır.`,
+      ? soz.kural.buSayimIsletmeninKar(branch, tl(total))
+      : soz.kural.buSayimKarZarar(tl(total)),
+    sentence: soz.kural.gelirGiderdeBuAyin(company, tl(amount)),
   };
 }

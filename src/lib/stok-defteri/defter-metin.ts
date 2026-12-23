@@ -292,7 +292,7 @@ export const defterMetin = katalog("defter", {
       baglantininCarpaniFiyatOnayi: "The link’s multiplier is waiting for price approval: the line didn’t go into stock. It goes in once approved (or once the multiplier is corrected).",
       eFaturaninKalemleriHenuz: "The e-invoice’s lines haven’t been read yet. Once read, the matched lines go into stock.",
       elleGirilmisMalAlisi: "The goods invoice entered by hand has no lines: it didn’t go into stock. It goes in when the invoice’s Paraşüt lines arrive; entering goods in is the next step.",
-      malzemeninBirimiSayimdanSonra: "The ingredient’s unit was changed to another kind after the count (gr ↔ pcs): the invoice entry wasn’t added to the balance. It starts once it’s counted again.",
+      malzemeninBirimiSayimdanSonra: "The ingredient’s unit was changed to another kind after the count (g ↔ pcs): the invoice entry wasn’t added to the balance. It starts once it’s counted again.",
       baglantininCarpaniGecersizSifir: "The link’s multiplier isn’t valid (zero or negative): the quantity couldn’t be converted to the ingredient’s unit and the line didn’t go in. Correct the multiplier.",
       baslangicSayimindanOncekiTarihli: "An invoice dated before the opening count arrived later: the goods were already counted then, so it doesn’t go into the ledger (for information).",
     },
@@ -400,7 +400,7 @@ export const defterMetin = katalog("defter", {
     },
     muhur: {
       veBaglac: " and ",
-      buSubedeAcikSurekli: "There’s no open continuous stock at this branch.",
+      buSubedeAcikSurekli: "Continuous stock is not on in this branch.",
       donemiKapatacakTamBir: "There’s no full month-end count to close the period: the count of the month after the opening is locked once the month ends and every item is counted.",
       sayimHenuzKesinlesmediYonetici: (x) => `The count isn’t final yet${x}; an admin can still choose Lock the period.`,
       s0500Kesinlesir: (finalDay) => ` (it becomes final on ${finalDay} at 05:00)`,

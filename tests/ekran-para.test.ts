@@ -55,9 +55,10 @@ import {
 } from "../src/lib/ekran-para";
 import { TIPLI_EKRANLAR } from "../src/lib/sube-tipi";
 import { bulguMetni, paraAgaci as paraAgaciTara, tlIceAktaranlar } from "./helpers/para-agaci";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 
 const require = createRequire(import.meta.url);
 const stub = (id: string, exports: unknown) => {
@@ -794,7 +795,7 @@ test("başlıklar: açık ekranın sekmeleri ve kapalı ekranın başlığı kap
   // Tahmini stok parasız ve Kenya kafede (Mombasa) tipte de açık: Stok sekmeleri seçili şubenin tipini ve para birimini alır;
   // Sayım, Zayi & ikram ve Tutarlılık para biriminde kapalı, sekme kalmaz, çubuk çizilmez
   const tahmini = read("src/app/panel/sayim/tahmini/page.tsx");
-  assert.match(tahmini, /<SectionTabs section="stok" current="\/panel\/sayim" role=\{role\} tip=\{tip\} para=\{para\} \/>/);
+  assert.match(tahmini, /<SectionTabs\s+section="stok" current="\/panel\/sayim" role=\{role\} tip=\{tip\} para=\{para\} \/>/);
   assert.equal(tahmini.match(/<Header role=\{user\.role\}[^>]*tip=\{tip\} para=\{para\} \/>/g)?.length, 3, "içeriğin her başlığı tip ve para birimini verir");
   for (const role of ["admin", "staff"] as const) assert.deepEqual(sectionTabsFor("stok", role, { businessType: "kafe", country: "KE" }, "KES"), [], `${role}: Kenya kafede Stok sekmesi yok`);
   assert.deepEqual(sectionTabsFor("stok", "admin", { businessType: "kafe", country: "TR" }, "TRY").map((t) => t.href), sectionTabsFor("stok", "admin").map((t) => t.href), "Türkiye'de bugünkü gibi");

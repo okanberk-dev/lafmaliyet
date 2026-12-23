@@ -1,6 +1,9 @@
 import "server-only";
 
 import { and, asc, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
+import type { Dil } from "@/lib/dil";
+import { hataKaydet, ikiDilde, zMetin } from "@/lib/dil/hata";
+import { stokHata } from "@/lib/stok-hata-metin";
 import { alias } from "drizzle-orm/pg-core";
 
 import { businessDate } from "@/lib/cash-report";
@@ -132,7 +135,7 @@ export const LEDGER_LOCK_WAIT_MS = 5_000;
 export const LEDGER_IDLE_LIMIT = "15s";
 
 /** Kilit beklemesi süre sınırına takıldı: işlem geri alındı, hiçbir şey yazılmadı (geçici) */
-export const LEDGER_BUSY_TEXT = "Stok defteri şu an başka bir işlemde (stok hareketi ya da başka bir mühür yazılıyor); biraz sonra yeniden deneyin.";
+export const LEDGER_BUSY_TEXT = zMetin(stokHata, (m) => m.defterMesgul);
 
 /** İşlemin başında süre sınırları (SET LOCAL: yalnız bu işlem) */
 async function txLimits(tx: Pick<DB, "execute">, lockWaitMs: number) {
@@ -169,11 +172,11 @@ export type SealResult =
   | { status: "bekliyor"; reason: string; wait: "engel"; blocker: SealBlocker };
 
 /** Okunurken değişen dönem (yarış; geçici) */
-const CHANGED_TEXT = "Dönem okunurken değişti; yeniden deneyin.";
+const CHANGED_TEXT = zMetin(stokHata, (m) => m.donemDegisti);
 /** Hesaptan sonra sayım kaydedildi ya da bir malzemenin birimi / fiyat kaynağı değişti (sayımın damgası; yarış; geçici) */
-export const COUNT_CHANGED_TEXT = "Dönem okunurken değişti (bu arada sayım kaydedildi ya da bir malzemenin birimi veya fiyat kaynağı değişti); yeniden deneyin.";
+export const COUNT_CHANGED_TEXT = zMetin(stokHata, (m) => m.donemSayimDegisti);
 /** Hesaptan sonra bir faturanın stok girişi değişti (Paraşüt eşitlemesi, şube, ürün bağlantısı ya da çarpan; yarış; geçici) */
-export const INVOICES_CHANGED_TEXT = "Dönem okunurken değişti (bu arada bir faturanın stok girişi değişti); yeniden deneyin.";
+export const INVOICES_CHANGED_TEXT = zMetin(stokHata, (m) => m.donemFaturaDegisti);
 
 /** Fatura girişlerinin damgası: malzeme başına hareketler (tarih, tür, miktar, maliyet, fatura), malzeme sırasıyla */
 const inflowStamp = (inflows: LedgerInflows | null): string => JSON.stringify([...(inflows?.moves ?? new Map<number, unknown[]>())].sort(([a], [b]) => a - b));
@@ -197,9 +200,9 @@ function canonicalJson(v: unknown): string {
     .join(",")}}`;
 }
 /** Ekrandaki dönem artık açık değil (çift tıklama, bayat sayfa) */
-const PERIOD_GONE_TEXT = "Bu dönem zaten mühürlendi ya da kapandı; sayfayı yenileyin.";
+const PERIOD_GONE_TEXT = zMetin(stokHata, (m) => m.donemKapandi);
 /** Ekrandaki kapatan sayımın ayı sunucunun mühürleyeceği aydan farklı */
-export const SCREEN_CHANGED_TEXT = "Ekrandaki dönem değişti; sayfayı yenileyin.";
+export const SCREEN_CHANGED_TEXT = zMetin(stokHata, (m) => m.ekrandakiDonemDegisti);
 
 /** Ay sonu sayımının kesinleştiği iş gününün ekrandaki adı ("11.01.2027") */
 const finalDayText = (month: string) => dateTR(countFinalDay(month));
@@ -232,7 +235,7 @@ export async function sealLedgerPeriod(
   const today = businessDate(now);
   const periods = await loadLedgerPeriods(branchId, db);
   const open = periods.find((p) => p.status === "acik") ?? null;
-  if (!open) return { status: "yok", reason: sealIssue({ open: false, closing: null, finality: null })! };
+  if (!open) return { status: "yok", reason: hataKaydet(ikiDilde((dil) => sealIssue({ open: false, closing: null, finality: null }, dil)!)) };
   // Ekrandaki dönem ve ay: ağır hesaptan önce (kilidin içindeki yeniden denetim dönemin açık kaldığına bakar: aynı satır)
   if (opts.expect && open.id !== opts.expect.periodId) return { status: "yok", reason: PERIOD_GONE_TEXT };
 
@@ -251,10 +254,10 @@ export async function sealLedgerPeriod(
     const overdue = overdueCountMonth({ openingMonth: open.openingCountMonth, today, closedMonths: closed });
     const c = overdue ? sheetCounts(model.stockSheet(overdue)) : null;
     const incomplete: LedgerIncomplete | null = overdue && c ? { periodId: open.id, openingMonth: open.openingCountMonth, month: overdue, counted: c.counted, total: c.total } : null;
-    return { status: "bekliyor", reason: sealIssue({ open: true, closing: null, finality: null })!, wait: "kesinlesmedi", ...(incomplete ? { incomplete } : {}) };
+    return { status: "bekliyor", reason: hataKaydet(ikiDilde((dil) => sealIssue({ open: true, closing: null, finality: null }, dil)!)), wait: "kesinlesmedi", ...(incomplete ? { incomplete } : {}) };
   }
   const finality = countFinality({ month: closingMonth, today, closedMonths: closed, manual: opts.manual });
-  if (!finality) return { status: "bekliyor", reason: sealIssue({ open: true, closing: closingMonth, finality: null, finalDay: finalDayText(closingMonth) })!, wait: "kesinlesmedi" };
+  if (!finality) return { status: "bekliyor", reason: hataKaydet(ikiDilde((dil) => sealIssue({ open: true, closing: closingMonth, finality: null, finalDay: finalDayText(closingMonth) }, dil)!)), wait: "kesinlesmedi" };
 
   const endsOn = sealEndsOn(closingMonth);
   // Elle stok hareketlerinin damgası hesaptan ÖNCE: kilidin içinde yeniden bakılır (yarış, yukarıda)
@@ -279,7 +282,7 @@ export async function sealLedgerPeriod(
   // başlatıldıysa burada görülür
   // Engel: kendiliğinden çözülmez (o transfer iptal edilince kalkar); ekran aynı ön denetimi kullanır (sealBlocker)
   const blocker = await sealBlocker(branchId, open.startsOn, endsOn, now, db);
-  if (blocker) return { status: "bekliyor", reason: sealBlockedText(blocker), wait: "engel", blocker };
+  if (blocker) return { status: "bekliyor", reason: hataKaydet(ikiDilde((dil) => sealBlockedText(blocker, dil))), wait: "engel", blocker };
   // Gün sonu gelmeyen günler: okuyucu son günü "bugün" sayıp dışarıda bırakır; dönemin son günü de gelmediyse eklenir
   const missingDays = (view.outflows?.missingDays ?? []).filter((d) => d <= endsOn);
   const lastDay = view.outflows?.lastDay ?? null;
@@ -364,7 +367,7 @@ export async function sealLedgerPeriod(
       // önce mühürlendiyse gelen transfer onun saklı çıkışından, alıcı önce mühürlendiyse çıkış onun saklı girişine sabitlenerek
       // yeniden hesaplanır (iki şubede çıkış + giriş = 0)
       if ((await transferCounterparts(tx, branchId, open.startsOn, endsOn)).stamp !== counterAtRead.stamp) {
-        return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (transfer yapılan şube bu arada mühürlendi); yeniden deneyin.", wait: "gecici" as const };
+        return { status: "bekliyor" as const, reason: zMetin(stokHata, (m) => m.donemTransferMuhurlendi), wait: "gecici" as const };
       }
       const sealedAt = new Date();
       writtenAt = sealedAt;
@@ -455,9 +458,9 @@ export type ResealResult =
   | { status: "bekliyor"; reason: string };
 
 /** Ekrandaki değişiklik listesi sunucunun bugünkü hesabından farklı (bu arada sayım değişti) */
-export const RESEAL_SCREEN_CHANGED_TEXT = "Sayım ekrandakinden farklı (bu arada değişti); sayfayı yenileyip yeniden bakın.";
+export const RESEAL_SCREEN_CHANGED_TEXT = zMetin(stokHata, (m) => m.sayimEkrandakindenFarkli);
 /** Sayım mühürden sonra değişmedi */
-export const RESEAL_NOTHING_TEXT = "Sayım mühürden sonra değişmedi; yeniden mühürlenecek bir şey yok.";
+export const RESEAL_NOTHING_TEXT = zMetin(stokHata, (m) => m.yenidenMuhurlenecekYok);
 
 /**
  * Şubenin SON mühürlü dönemini, kapatan ayın bugünkü sayımıyla yeniden mühürler (ST1-6 dilim 6-3b; plan §18, saf hesap
@@ -482,7 +485,7 @@ export async function resealLedgerPeriod(
   const periods = await loadLedgerPeriods(branchId, db);
   const target = periods.find((p) => p.id === opts.periodId);
   if (!target || target.status !== "muhurlu" || !target.closingCountMonth || !target.summary || !target.openingLayers) {
-    return { status: "yok", reason: "Bu dönem bu şubenin mühürlü bir dönemi değil; sayfayı yenileyin." };
+    return { status: "yok", reason: zMetin(stokHata, (m) => m.donemMuhurluDegil) };
   }
   const last = periods.filter((p) => p.status === "muhurlu").sort((a, b) => (a.startsOn < b.startsOn ? 1 : a.startsOn > b.startsOn ? -1 : 0))[0];
   const closingMonth = target.closingCountMonth;
@@ -500,8 +503,8 @@ export async function resealLedgerPeriod(
   const counterAtRead = await transferCounterparts(db, branchId, target.startsOn, endsOn);
   const model = await branchStockModel(branchId);
   const sheet = model.stockSheet(closingMonth);
-  const issue = resealIssue({ hasInputs: true, nextOpen: true, closingMonth, monthClosed, count: sheetCounts(sheet) });
-  if (issue) return { status: "yok", reason: issue };
+  const reseal = (dil: Dil) => resealIssue({ hasInputs: true, nextOpen: true, closingMonth, monthClosed, count: sheetCounts(sheet) }, dil);
+  if (reseal("tr")) return { status: "yok", reason: hataKaydet(ikiDilde((dil) => reseal(dil)!)) };
   const resealsAtRead = await resealCount(db, target.id);
   const summaryAtRead = target.summary as LedgerSealSummary;
   const plan = resealLedger({
@@ -526,14 +529,14 @@ export async function resealLedgerPeriod(
       if (!row || row.status !== "muhurlu" || !nextRow || nextRow.status !== "acik") return { status: "yok" as const, reason: RESEAL_NOT_LAST_TEXT };
       // Kilidin içinde yeniden: başka bir yeniden mühür, sonraki dönemin mührü ya da açılışın değişmesi
       if (!sameJson(row.summary, summaryAtRead) || !sameJson(nextRow.openingLayers, next.openingLayers) || (await resealCount(tx, target.id)) !== resealsAtRead) {
-        return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (bu arada yeniden mühürlendi ya da açılışı değişti); sayfayı yenileyin." };
+        return { status: "bekliyor" as const, reason: zMetin(stokHata, (m) => m.donemYenidenMuhurlendi) };
       }
-      if (closingMonth in (await loadClosedPeriods(tx)).months) return { status: "yok" as const, reason: resealIssue({ hasInputs: true, nextOpen: true, closingMonth, monthClosed: true, count: { counted: 1, total: 1 } })! };
+      if (closingMonth in (await loadClosedPeriods(tx)).months) return { status: "yok" as const, reason: hataKaydet(ikiDilde((dil) => resealIssue({ hasInputs: true, nextOpen: true, closingMonth, monthClosed: true, count: { counted: 1, total: 1 } }, dil)!)) };
       if ((await countStamp(tx, branchId, closingMonth)) !== countsAtRead) return { status: "bekliyor" as const, reason: COUNT_CHANGED_TEXT };
       const inflowsNow = await loadLedgerInflows({ branchId, startsOn: target.startsOn, to: endsOn, open: false, db: tx });
       if (inflowStamp(inflowsNow) !== inflowsAtRead) return { status: "bekliyor" as const, reason: INVOICES_CHANGED_TEXT };
       if ((await transferCounterparts(tx, branchId, target.startsOn, endsOn)).stamp !== counterAtRead.stamp) {
-        return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (transfer yapılan şube bu arada mühürlendi); yeniden deneyin." };
+        return { status: "bekliyor" as const, reason: zMetin(stokHata, (m) => m.donemTransferMuhurlendi) };
       }
       const sealNo = resealsAtRead + 2;
       const changed = plan.changes.length + (plan.extrasChanged ? 1 : 0);
@@ -763,8 +766,8 @@ export async function addToLedgerOpening(
   }
   if (!add.lines.length) return { status: "yok", reason: OPENING_ADD_NOTHING_TEXT };
   // Veritabanının satır denetimiyle aynı kural (migration 0137): tutmayan satır sade iletiyle döner, yazım denenmez
-  const bad = add.lines.map((l) => additionLineIssue(l)).filter((x): x is string => x !== null);
-  if (bad.length) return { status: "yok", reason: `Açılışa eklenemedi: ${bad.join("; ")}.` };
+  const bad = (dil: Dil) => add.lines.map((l) => additionLineIssue(l, dil)).filter((x): x is string => x !== null);
+  if (bad("tr").length) return { status: "yok", reason: hataKaydet(ikiDilde((dil) => stokHata(dil).acilisaEklenemedi(bad(dil).join("; ")))) };
   const next = withAddition(frozen, add);
   const added = add.lines.map((l) => ({ ingredientId: l.ingredientId, name: l.name }));
   /** İşlem açılışı yazdı mı (hata verirse yazımın tamamlanıp tamamlanmadığı yeniden okunur) */

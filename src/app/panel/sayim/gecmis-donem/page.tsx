@@ -13,7 +13,6 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
-import { monthLabel, num, tl } from "@/lib/format";
 import { countGroupName } from "@/lib/ingredient-lists";
 import type { NamedList } from "@/lib/named-list";
 import { dayMonthTR } from "@/lib/reminders";
@@ -23,21 +22,30 @@ import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
 import { loadPeriodReport } from "@/server/data/stok-defteri-donem";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { bicim } from "@/lib/dil/bicim";
+import { birimAdi } from "@/lib/dil/birim";
+import { DilKoku } from "@/components/dil/dil-koku";
+import { istekDili, sayfaBasligi } from "@/server/dil";
+import { donemMetin } from "./metin";
 
-export const metadata: Metadata = { title: "Geçmiş dönem" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => donemMetin(dil).sayfa.gecmisDonem);
 
-const DESCRIPTION = "İki tam sayım arasında beklenen ve sayılan stok: açılış, faturayla giren, satışla düşen ve fark.";
 
-function Header({ role, meta, actions }: { role: "admin" | "staff"; meta?: ReactNode; actions?: ReactNode }) {
+async function Header({ role, meta, actions }: { role: "admin" | "staff"; meta?: ReactNode; actions?: ReactNode }) {
+  const dil = await istekDili();
+  const m = donemMetin(dil);
   return (
     <PageHeader
+      dil={dil}
       path={STOCK_PERIOD_PATH}
       role={role}
-      title="Geçmiş dönem"
-      description={DESCRIPTION}
+      title={m.sayfa.gecmisDonem}
+      description={m.sayfa.ikiTamSayimArasinda}
       meta={meta}
       actions={actions}
-      tabs={<SectionTabs section="stok" current="/panel/sayim" role={role} />}
+      tabs={<SectionTabs dil={dil} section="stok" current="/panel/sayim" role={role} />}
     />
   );
 }
@@ -49,20 +57,27 @@ function Header({ role, meta, actions }: { role: "admin" | "staff"; meta?: React
  */
 export default function PeriodReportPage({ searchParams }: PageProps<"/panel/sayim/gecmis-donem">) {
   return (
-    <Suspense
-      fallback={
-        <>
-          <Header role="staff" />
-          <PageSkeleton rows={10} />
-        </>
-      }
-    >
-      <PeriodReportContent searchParams={searchParams} />
+    <Suspense fallback={<PageSkeleton rows={10} />}>
+      <DilKoku>
+        <Suspense
+          fallback={
+            <>
+              <Header role="staff" />
+              <PageSkeleton rows={10} />
+            </>
+          }
+        >
+          <PeriodReportContent searchParams={searchParams} />
+        </Suspense>
+      </DilKoku>
     </Suspense>
   );
 }
 
 async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"/panel/sayim/gecmis-donem">["searchParams"] }) {
+  const dil = await istekDili();
+  const m = donemMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
   const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   // yönetici-kapsamı: sube görünüm düzeyi
@@ -70,7 +85,7 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
   if (kapali) {
     return (
       <>
-        <PageHeader path="/panel/sayim/gecmis-donem" role={user.role} title="Geçmiş dönem" />
+        <PageHeader dil={dil} path="/panel/sayim/gecmis-donem" role={user.role} title={m.sayfa.gecmisDonem} />
         {kapali}
       </>
     );
@@ -82,7 +97,7 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
     return (
       <>
         <Header role={user.role} />
-        <Notice tone="neutral" title="Geçmiş dönem raporu yalnız yöneticide" text="Ay sonu sayımını Stok sayımı ekranından girin." />
+        <Notice tone="neutral" title={m.sayfa.gecmisDonemRaporuYalniz} text={m.sayfa.aySonuSayiminiStok} />
       </>
     );
   }
@@ -96,14 +111,14 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
     return (
       <>
         <Header role="admin" />
-        <BranchChooser title="Hangi şubenin dönemi?" description="Stok şube başına tutulur. Şubeyi seçin." path={STOCK_PERIOD_PATH} params={{ kapanis: requested ?? undefined }} branches={tills} />
+        <BranchChooser title={m.sayfa.hangiSubeninDonemi} description={m.sayfa.stokSubeBasinaTutulur} path={STOCK_PERIOD_PATH} params={{ kapanis: requested ?? undefined }} branches={tills} />
       </>
     );
   }
   const view = await loadPeriodReport(branch.id, requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) ? requested : null);
   const back = (
     <ButtonLink href={STOCK_LEDGER_PATH} variant="secondary">
-      Eldeki stok
+      {m.sayfa.eldekiStok}
     </ButtonLink>
   );
   if (!view.pick || !view.report) {
@@ -112,8 +127,8 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
         <Header role="admin" actions={back} />
         <Notice
           tone="neutral"
-          title="Karşılaştırılacak iki tam sayım yok"
-          text={`${branch.name} için en az iki ayın sayımı tam olmalı (listedeki her kalem sayılmış). Rapor ikisi arasındaki ayı açıklar.`}
+          title={m.sayfa.karsilastirilacakIkiTamSayim}
+          text={m.sayfa.icinEnAzIki(branch.name)}
         />
       </>
     );
@@ -121,7 +136,7 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
   const { report, pick } = view;
   const meta = (
     <span className="tabular">
-      {branch.name} · {monthLabel(pick.from)} sayımı → {monthLabel(pick.to)} sayımı · {dayMonthTR(view.startsOn!)} – {dayMonthTR(view.endsOn!)}
+      {m.sayfa.sayimiSayimi(branch.name, monthLabel(pick.from), monthLabel(pick.to), dayMonthTR(view.startsOn!, dil), dayMonthTR(view.endsOn!, dil))}
     </span>
   );
   return (
@@ -129,8 +144,8 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
       <Header role="admin" meta={meta} actions={back} />
       <div className="space-y-4">
         {view.pairs.length > 1 ? (
-          <nav className="flex flex-wrap items-center gap-2" aria-label="Dönem seçimi">
-            <span className="text-sm text-ink-mute">Dönem:</span>
+          <nav className="flex flex-wrap items-center gap-2" aria-label={m.sayfa.donemSecimi}>
+            <span className="text-sm text-ink-mute">{m.sayfa.donem}</span>
             {[...view.pairs].reverse().map((p) => (
               <ButtonLink key={p.to} href={`${STOCK_PERIOD_PATH}?kapanis=${p.to}`} variant={p.to === pick.to ? "primary" : "secondary"} size="sm">
                 {monthLabel(p.from)} → {monthLabel(p.to)}
@@ -138,17 +153,15 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
             ))}
           </nav>
         ) : null}
-        <Notice tone="neutral" size="sm" title="Nasıl hesaplandı" text="Beklenen = açılış + giren − düşen ± düzeltme; fark = sayılan − beklenen.">
-          Açılış {monthLabel(pick.from)} sayımı; giren şubenin faturalarından (iade düşülmüş) ve Mal girişi&apos;nden; düzeltme yöneticinin Mal girişi › Düzeltme kaydı; satış fire payıyla. Satış
-          gün gün değil ay ay gelir: eski kasa ayında ay satış listesinden, AsilPOS günlerinde o günlerin ay toplamından; her ayın tüketimi ayın son günü düşer, bu
-          yüzden TL farkı ay ortalaması kadar kabadır. Sayılan {monthLabel(pick.to)} sayımıdır. Bu ekran hiçbir şeyi değiştirmez: Gelir-gider ve kapalı aylar aynı kalır.
+        <Notice tone="neutral" size="sm" title={m.sayfa.nasilHesaplandi} text={m.sayfa.beklenenAcilisGirenDusen}>
+          {m.sayfa.acilisSayimiGirenSubenin(monthLabel(pick.from), monthLabel(pick.to))}
         </Notice>
         {view.onlineNotDeducted ? (
           <Notice
             tone="warn"
             size="sm"
-            title="Online siparişler düşülmedi"
-            text="Kasadan geçmeyen online siparişler bu raporda düşülmedi; beklenen miktar o kadar fazla, fark o kadar eksi çıkabilir."
+            title={m.sayfa.onlineSiparislerDusulmedi}
+            text={m.sayfa.kasadanGecmeyenOnlineSiparisler}
           />
         ) : null}
         <LinesCard report={report} countGroups={view.countGroups} />
@@ -157,17 +170,26 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
   );
 }
 
-const sign = (v: number, digits = 3) => `${v > 1e-9 ? "+" : ""}${num(v, digits)}`;
-const qty = (v: number, l: Pick<PeriodLine, "countUnit">) => `${num(v, 3)} ${l.countUnit}`;
+const sign = (v: number, digits = 3, dil: Dil = "tr") => {
+  const { num } = ortakBicim(dil);
+  return `${v > 1e-9 ? "+" : ""}${num(v, digits)}`;
+};
+const qty = (v: number, l: Pick<PeriodLine, "countUnit">, dil: Dil) => {
+  const { num } = ortakBicim(dil);
+  return `${num(v, 3)} ${birimAdi(l.countUnit, dil)}`;
+};
 const diffClass = (v: number | null) => (v === null || Math.abs(v) < 1e-9 ? "text-ink-mute" : v < 0 ? "text-bad-ink" : "text-warn-ink");
 
-function LinesCard({ report, countGroups }: { report: NonNullable<Awaited<ReturnType<typeof loadPeriodReport>>["report"]>; countGroups: NamedList }) {
+async function LinesCard({ report, countGroups }: { report: NonNullable<Awaited<ReturnType<typeof loadPeriodReport>>["report"]>; countGroups: NamedList }) {
+  const dil = await istekDili();
+  const m = donemMetin(dil);
+  const { num, tl } = bicim(dil);
   // Düzeltme sütunu yalnız dönemde düzeltme varsa (ST1-4)
   const adjustedAny = report.lines.some((l) => Math.abs(l.adjusted) > 1e-9);
   const groups: { name: string; lines: PeriodLine[] }[] = [];
   for (const l of report.lines) {
     const g = groups.at(-1);
-    const name = countGroupName(countGroups, l.group);
+    const name = countGroupName(countGroups, l.group, dil);
     if (g && g.name === name) g.lines.push(l);
     else groups.push({ name, lines: [l] });
   }
@@ -176,13 +198,13 @@ function LinesCard({ report, countGroups }: { report: NonNullable<Awaited<Return
     <Card>
       <CardHeader
         icon={<Scale />}
-        title="Beklenen ve sayılan"
-        description="Miktar sayım biriminde, değer KDV hariç FIFO. Fark = sayılan − beklenen: eksi, beklenenden az çıktı (kayıp ya da kayıtsız çıkış), artı fazla çıktı."
+        title={m.sayfa.beklenenVeSayilan}
+        description={m.sayfa.miktarSayimBirimindeDeger}
         meta={
           <>
-            <span className="tabular">{num(report.lines.length)} malzeme</span>
-            {t.uncounted ? <span className="tabular">· {num(t.uncounted)} sayılmadı</span> : null}
-            <span className={`tabular ${diffClass(t.diffValue)}`}>· fark {tl(t.diffValue, 2)}</span>
+            <span className="tabular">{m.sayfa.malzeme(num(report.lines.length))}</span>
+            {t.uncounted ? <span className="tabular">{m.sayfa.sayilmadi(num(t.uncounted))}</span> : null}
+            <span className={`tabular ${diffClass(t.diffValue)}`}>{m.sayfa.fark(tl(t.diffValue, 2))}</span>
           </>
         }
       />
@@ -191,16 +213,16 @@ function LinesCard({ report, countGroups }: { report: NonNullable<Awaited<Return
           <Table>
             <THead>
               <tr>
-                <TH>Malzeme</TH>
-                <TH numeric>Açılış</TH>
-                <TH numeric>Giren</TH>
-                <TH numeric>Satışla düşen</TH>
-                <TH numeric>Zayi, ikram</TH>
-                {adjustedAny ? <TH numeric>Düzeltme</TH> : null}
-                <TH numeric>Beklenen</TH>
-                <TH numeric>Sayılan</TH>
-                <TH numeric>Fark</TH>
-                <TH numeric>Fark ₺</TH>
+                <TH>{m.sayfa.malzeme2}</TH>
+                <TH numeric>{m.sayfa.acilis}</TH>
+                <TH numeric>{m.sayfa.giren}</TH>
+                <TH numeric>{m.sayfa.satislaDusen}</TH>
+                <TH numeric>{m.sayfa.zayiIkram}</TH>
+                {adjustedAny ? <TH numeric>{m.sayfa.duzeltme}</TH> : null}
+                <TH numeric>{m.sayfa.beklenen}</TH>
+                <TH numeric>{m.sayfa.sayilan}</TH>
+                <TH numeric>{m.sayfa.fark2}</TH>
+                <TH numeric>{m.sayfa.fark3}</TH>
               </tr>
             </THead>
             {groups.map((g) => (
@@ -216,20 +238,20 @@ function LinesCard({ report, countGroups }: { report: NonNullable<Awaited<Return
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="font-medium">{l.name}</span>
                         {l.recount ? (
-                          <Badge tone="amber" dot title="Birimi sayımdan sonra değişti: tüketim ve fark hesaplanmadı">
-                            Yeniden sayılmalı
+                          <Badge tone="amber" dot title={m.sayfa.birimiSayimdanSonraDegisti}>
+                            {m.sayfa.yenidenSayilmali}
                           </Badge>
                         ) : null}
                       </span>
                     </TD>
-                    <TD numeric className="text-ink-mute">{qty(l.opening, l)}</TD>
-                    <TD numeric className="text-ink-mute">{Math.abs(l.inflow) > 1e-9 ? qty(l.inflow, l) : "–"}</TD>
-                    <TD numeric className="text-ink-mute">{l.sold > 1e-9 ? qty(-l.sold, l) : "–"}</TD>
-                    <TD numeric className="text-ink-mute">{l.wasted > 1e-9 ? qty(-l.wasted, l) : "–"}</TD>
-                    {adjustedAny ? <TD numeric className="text-ink-mute">{Math.abs(l.adjusted) > 1e-9 ? `${sign(l.adjusted)} ${l.countUnit}` : "–"}</TD> : null}
-                    <TD numeric>{qty(l.expected, l)}</TD>
-                    <TD numeric>{l.counted === null ? <span className="text-ink-mute">sayılmadı</span> : qty(l.counted, l)}</TD>
-                    <TD numeric className={diffClass(l.diff)}>{l.diff === null ? "–" : `${sign(l.diff)} ${l.countUnit}`}</TD>
+                    <TD numeric className="text-ink-mute">{qty(l.opening, l, dil)}</TD>
+                    <TD numeric className="text-ink-mute">{Math.abs(l.inflow) > 1e-9 ? qty(l.inflow, l, dil) : "–"}</TD>
+                    <TD numeric className="text-ink-mute">{l.sold > 1e-9 ? qty(-l.sold, l, dil) : "–"}</TD>
+                    <TD numeric className="text-ink-mute">{l.wasted > 1e-9 ? qty(-l.wasted, l, dil) : "–"}</TD>
+                    {adjustedAny ? <TD numeric className="text-ink-mute">{Math.abs(l.adjusted) > 1e-9 ? `${sign(l.adjusted, undefined, dil)} ${birimAdi(l.countUnit, dil)}` : "–"}</TD> : null}
+                    <TD numeric>{qty(l.expected, l, dil)}</TD>
+                    <TD numeric>{l.counted === null ? <span className="text-ink-mute">{m.sayfa.sayilmadi2}</span> : qty(l.counted, l, dil)}</TD>
+                    <TD numeric className={diffClass(l.diff)}>{l.diff === null ? "–" : `${sign(l.diff, undefined, dil)} ${birimAdi(l.countUnit, dil)}`}</TD>
                     <TD numeric className={diffClass(l.diffValue)}>{l.diffValue === null ? "–" : tl(l.diffValue, 2)}</TD>
                   </TR>
                 ))}
@@ -237,12 +259,12 @@ function LinesCard({ report, countGroups }: { report: NonNullable<Awaited<Return
             ))}
             <tfoot>
               <TFootRow>
-                <TD>Toplam</TD>
+                <TD>{m.sayfa.toplam}</TD>
                 <TD />
                 <TD />
                 <TD />
                 {adjustedAny ? <TD /> : null}
-                <TD className="text-ink-mute">Açılış {tl(t.openingValue, 2)}</TD>
+                <TD className="text-ink-mute">{m.sayfa.acilis2(tl(t.openingValue, 2))}</TD>
                 <TD numeric>{tl(t.expectedValue, 2)}</TD>
                 <TD numeric>{tl(t.countedValue, 2)}</TD>
                 <TD />
@@ -261,18 +283,14 @@ function LinesCard({ report, countGroups }: { report: NonNullable<Awaited<Return
                     <span className="min-w-0">
                       <span className="block font-medium text-ink">{l.name}</span>
                       <span className="block text-[12px] text-ink-mute tabular">
-                        Açılış {qty(l.opening, l)}
-                        {Math.abs(l.inflow) > 1e-9 ? ` · giren ${qty(l.inflow, l)}` : ""}
-                        {l.sold > 1e-9 ? ` · satış ${qty(-l.sold, l)}` : ""}
-                        {l.wasted > 1e-9 ? ` · zayi ${qty(-l.wasted, l)}` : ""}
-                        {Math.abs(l.adjusted) > 1e-9 ? ` · düzeltme ${sign(l.adjusted)} ${l.countUnit}` : ""}
+                        {m.sayfa.acilis3(qty(l.opening, l, dil), Math.abs(l.inflow) > 1e-9 ? m.sayfa.giren2(qty(l.inflow, l, dil)) : "", l.sold > 1e-9 ? m.sayfa.satis(qty(-l.sold, l, dil)) : "", l.wasted > 1e-9 ? m.sayfa.zayi(qty(-l.wasted, l, dil)) : "", Math.abs(l.adjusted) > 1e-9 ? m.sayfa.duzeltme2(sign(l.adjusted, undefined, dil), birimAdi(l.countUnit, dil)) : "")}
                       </span>
                       <span className="block text-[12px] text-ink-mute tabular">
-                        Beklenen {qty(l.expected, l)} · sayılan {l.counted === null ? "sayılmadı" : qty(l.counted, l)}
+                        {m.sayfa.beklenenSayilan(qty(l.expected, l, dil), l.counted === null ? m.sayfa.sayilmadi2 : qty(l.counted, l, dil))}
                       </span>
                     </span>
                     <span className={`shrink-0 text-right tabular ${diffClass(l.diff)}`}>
-                      <span className="block">{l.diff === null ? "–" : `${sign(l.diff)} ${l.countUnit}`}</span>
+                      <span className="block">{l.diff === null ? "–" : `${sign(l.diff, undefined, dil)} ${birimAdi(l.countUnit, dil)}`}</span>
                       <span className="block text-[12px]">{l.diffValue === null ? "" : tl(l.diffValue, 2)}</span>
                     </span>
                   </li>
@@ -281,13 +299,12 @@ function LinesCard({ report, countGroups }: { report: NonNullable<Awaited<Return
             </section>
           ))}
           <p className="flex justify-between border-t border-line-strong py-3 text-[13px] font-medium text-ink tabular">
-            <span>Toplam fark</span>
+            <span>{m.sayfa.toplamFark}</span>
             <span className={diffClass(t.diffValue)}>{tl(t.diffValue, 2)}</span>
           </p>
         </div>
         <p className="pb-3 text-[12px] text-ink-mute">
-          Kapanış sayımının listesinde olup açılışta olmayan kalem açılışı 0 sayılır. <Link href={STOCK_LEDGER_PATH} className="underline decoration-ink/20 underline-offset-2 hover:decoration-ink">Eldeki stok</Link>{" "}
-          bugünkü sürekli stoğu gösterir.
+          {m.sayfa.kapanisSayimininListesindeOlup}{" "}<Link href={STOCK_LEDGER_PATH} className="underline decoration-ink/20 underline-offset-2 hover:decoration-ink">{m.sayfa.eldekiStok}</Link>{" "}{m.sayfa.bugunkuSurekliStoguGosterir}
         </p>
       </CardContent>
     </Card>

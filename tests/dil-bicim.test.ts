@@ -8,7 +8,6 @@ import { countText, parseCount } from "../src/lib/calc/adet";
 import { formatPercentInput, parseNumberTR, parsePercentInput } from "../src/lib/calc/expr";
 import { belirsizMi, bicim, sayiYa } from "../src/lib/dil/bicim";
 import * as f from "../src/lib/format";
-import { countText as sayimYazimi, parseCount as sayimOkunusu } from "../src/app/panel/sayim/logic";
 
 const tr = bicim("tr");
 const en = bicim("en");
@@ -23,8 +22,6 @@ test("Türkçe biçim bugünkü işlevlerin kendisi; tanınmayan dil Türkçe", 
   assert.equal(tr.yuzdeGirdisi, formatPercentInput);
   assert.equal(tr.adetOku, parseCount);
   assert.equal(tr.adetGirdisi, countText);
-  assert.equal(sayimOkunusu, parseCount);
-  assert.equal(sayimYazimi, countText);
   assert.equal(bicim(null), tr);
   assert.equal(bicim("de"), tr);
 });

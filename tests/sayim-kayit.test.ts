@@ -4,8 +4,6 @@
 // Çalıştırma: npx tsx --test tests/sayim-kayit.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -26,8 +24,9 @@ import {
   restoredPrefilled,
   type SavedExtra,
 } from "../src/app/panel/sayim/logic";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 const ex = (id: number, name: string, unit: string, qty: number, unitPrice = 0, month = "2026-10"): SavedExtra => ({ id, month, name, unit, qty, unitPrice });
 
 test("ek kalem imzası: ad + birim + miktar, sırasız; fiyat girmez (personel görmez)", () => {
@@ -96,7 +95,7 @@ test("formdaki ek kalemler tazelenir: başkasının eklediği gelir, dokunulmaya
   // Form tarafı: yeni props gelince birleştirir, kart çakışmayı söyler; kayıt gördüğü listenin imzasını gönderir
   const form = read("src/app/panel/sayim/stock-form.tsx");
   assert.match(form, /if \(syncedExtras !== initialExtras\) \{/);
-  assert.match(form, /const merged = mergeExtras\(extras, before, savedExtras, sameExtra\);/);
+  assert.match(form, /const merged = mergeExtras\(extras, before, savedExtras, \(a, b\) => sameExtra\(a, b\)\);/);
   assert.match(form, /const base = extrasBase\(initialExtras\);/);
   assert.match(form, /saveStaffStockExtras\(month, clean, base, branchId\)/);
 });
@@ -139,7 +138,7 @@ test("taslak: temizlenen form bu açılışta yazılan taslağı siler; bant yal
 
 test("panel güncellemesi 'bağlantı yok' değil 'Yenile' diye bildirilir; yarım kayıtta sayımın kaydedildiği söylenir", () => {
   const form = read("src/app/panel/sayim/stock-form.tsx");
-  assert.match(form, /\} catch \(e\) \{\s+unstable_rethrow\(e\);[\s\S]{0,200}if \(unstable_isUnrecognizedActionError\(e\)\) \{\s+\/\/[^\n]*\n\s+toast\.error\(STALE_TEXT,/);
+  assert.match(form, /\} catch \(e\) \{\s+unstable_rethrow\(e\);[\s\S]{0,200}if \(unstable_isUnrecognizedActionError\(e\)\) \{\s+\/\/[^\n]*\n\s+toast\.error\("Panel güncellendi; sayfayı yenileyip yeniden deneyin\.",/);
   assert.match(form, /step\.counts \? "Sayım kaydedildi; ek kalemler kaydedilemedi" : "Kaydedilemedi: bağlantı yok gibi"/);
   assert.match(form, /if \(!res\.ok\) return void toast\.error\(res\.error, \{ duration: 12_000 \}\);\s+step\.counts = true;/);
   for (const f of ["src/app/panel/sayim/add-item.tsx", "src/app/panel/receteler/ingredient-picker.tsx"]) {

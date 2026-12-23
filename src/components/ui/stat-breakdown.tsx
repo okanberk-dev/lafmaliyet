@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
+import { useIstekDili } from "@/components/dil/dil-saglayici";
 import { useKitBicimi, useKitMetni } from "@/components/ui/kit-dili";
 import { prepareBreakdown, shareLabel, type BreakdownGroup, type PreparedGroup, type PreparedRow } from "@/lib/breakdown";
 import { ANA_PARA_BICIMI } from "@/lib/para";
@@ -82,6 +83,7 @@ function StatBreakdownView({
   empty: emptyVer,
   className,
 }: StatBreakdownProps & { birim: string }) {
+  const dil = useIstekDili();
   const m = useKitMetni();
   const empty = emptyVer ?? m.dokum.bos;
   const totalLabel = totalLabelVer ?? m.dokum.toplam;
@@ -109,7 +111,7 @@ function StatBreakdownView({
         </span>
         <span className="shrink-0 text-right">
           <span className={cn("block text-sm text-ink tabular", toneClass(r.tone, r.amount))}>{r.display ?? amount(r.amount)}</span>
-          {shares && r.share !== null ? <span className="block text-xs text-ink-mute tabular">{shareLabel(r.share)}</span> : null}
+          {shares && r.share !== null ? <span className="block text-xs text-ink-mute tabular">{shareLabel(r.share, dil)}</span> : null}
         </span>
       </>
     );
@@ -143,7 +145,7 @@ function StatBreakdownView({
             {g.noSubtotal ? null : (
               <p className="shrink-0 text-right text-sm font-semibold text-ink tabular">
                 <span className={cn(toneClass(undefined, g.subtotal))}>{g.display ?? amount(g.subtotal)}</span>
-                {shares && g.share !== null ? <span className="ml-1.5 text-xs font-normal text-ink-mute">{shareLabel(g.share)}</span> : null}
+                {shares && g.share !== null ? <span className="ml-1.5 text-xs font-normal text-ink-mute">{shareLabel(g.share, dil)}</span> : null}
               </p>
             )}
           </div>

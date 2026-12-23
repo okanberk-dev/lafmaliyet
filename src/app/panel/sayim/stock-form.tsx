@@ -56,12 +56,10 @@ import { EmptyState, InfoTip, KeyValue, Stat } from "@/components/ui/misc";
 import { Segmented } from "@/components/ui/segmented";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import type { BreakdownGroup } from "@/lib/breakdown";
-import { parseNumberTR } from "@/lib/calc/expr";
 import { COUNT_UNITS, DEFAULT_SETTINGS } from "@/lib/constants";
 import { nameKey, type CountGroupOption } from "@/lib/count-item";
-import { num, pct, tl } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { STALE_TEXT } from "@/components/ui/action-error";
+import { kitMetin } from "@/components/ui/kit-metin";
 import { saveStockCounts, saveStockExtras } from "@/server/actions/stock";
 
 import { saveStaffStockExtras } from "./actions";
@@ -73,7 +71,6 @@ import {
   countDraftJson,
   countDraftKey,
   countStatus,
-  countText,
   coverageSplit,
   lotScopeNote,
   draftConflicts,
@@ -94,7 +91,6 @@ import {
   mergeCounts,
   mergeExtras,
   nextEmptyIndex,
-  parseCount,
   parseCountDraft,
   restoreDraftExtras,
   restoredPrefilled,
@@ -105,6 +101,12 @@ import {
   type GroupProgress,
   type LiveTotals,
 } from "./logic";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
+import { birimAdi, birimKaydi } from "@/lib/dil/birim";
+import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { sayimFormMetin } from "./form-metin";
 
 export interface FormLine extends CountLineValue {
   name: string;
@@ -150,24 +152,29 @@ type Extra = { name: string; unit: string; qty: string; unitPrice: string; price
 const NO_TOTALS: LiveTotals = { groups: [], extrasTotal: 0, total: 0, totalVat: 0 };
 /** Adresteki süzgeç anahtarları (?ara=sut&durum=empty&grup=…); "Temizle" hepsini birden sıfırlar */
 const QUERY_KEYS = ["ara", "durum", "grup"];
-const BLANK_EXTRA: Extra = { name: "", unit: "ADET", qty: "", unitPrice: "", priced: false };
+const BLANK_EXTRA: Extra = { name: "", unit: "ADET", qty: "", unitPrice: "", priced: false }; // dil-sabit: birimin kaydı
 /** Hiçbir alanı doldurulmamış ek satır: kayıtta zaten düşer, "kaydedilmedi" çubuğunu da açmaz */
 const isBlankExtra = (e: Extra) => !e.name.trim() && !e.qty.trim() && !e.unitPrice.trim();
-const badNumber = (v: string) => v.trim() !== "" && (parseNumberTR(v) === null || (parseNumberTR(v) ?? 0) < 0);
+const badNumber = (v: string, dil: Dil) => {
+  const n = sayiYa(ortakBicim(dil).sayiOku(v));
+  return v.trim() !== "" && (n === null || n < 0);
+};
 /** Kayıtlı hâliyle karşılaştırma imzası (fiyat bilgisi `priced` hariç) */
 const extraSig = (list: Extra[]) => JSON.stringify(list.map((e) => [e.name, e.unit, e.qty, e.unitPrice]));
 /** Taslağa yazılan biçim (fiyat yalnız yöneticide) */
 const draftRow = (e: Extra, isAdmin: boolean) => ({ name: e.name, unit: e.unit, qty: e.qty, unitPrice: isAdmin ? e.unitPrice : "" });
 /** İki ek satır aynı mı (ad + birim, miktar ve fiyat sayı olarak) */
-const sameExtra = (a: Extra, b: Extra) =>
-  extraKey(a.name, a.unit) === extraKey(b.name, b.unit) &&
-  parseNumberTR(a.qty) === parseNumberTR(b.qty) &&
-  (parseNumberTR(a.unitPrice) ?? 0) === (parseNumberTR(b.unitPrice) ?? 0);
-const toExtra = (e: ExtraProp, isAdmin: boolean): Extra => ({
+const sameExtra = (a: Extra, b: Extra, dil: Dil) => {
+  const oku = (v: string) => sayiYa(ortakBicim(dil).sayiOku(v));
+  return extraKey(a.name, a.unit) === extraKey(b.name, b.unit) && oku(a.qty) === oku(b.qty) && (oku(a.unitPrice) ?? 0) === (oku(b.unitPrice) ?? 0);
+};
+/** Kutunun dolu gelen yazımı; İngilizcede binlik ayırıcısız (virgüllü yazım iki türlü okunur) */
+const kutu = (v: number, hane: number, dil: Dil) => (dil === "tr" ? ortakBicim(dil).num(v, hane) : ortakBicim(dil).sayiGirdisi(v, hane));
+const toExtra = (e: ExtraProp, isAdmin: boolean, dil: Dil): Extra => ({
   name: e.name,
   unit: e.unit,
-  qty: num(e.qty, 3),
-  unitPrice: isAdmin ? num(e.unitPrice, 2) : "",
+  qty: kutu(e.qty, 3, dil),
+  unitPrice: isAdmin ? kutu(e.unitPrice, 2, dil) : "",
   priced: e.priced,
 });
 /** Ayın son günü (sayım tarihi: ay sonu) */
@@ -215,6 +222,7 @@ function useOnScreen<T extends Element>(): [RefObject<T | null>, boolean] {
 
 /** AkmanOS todo-list sayacı: rakam değişince eskisi yukarı, yenisi aşağıdan kayar (`still`: kaymadan) */
 const CountRoll = memo(function CountRoll({ value, still = false }: { value: number; still?: boolean }) {
+  const { num } = ortakBicim(useDil());
   const reduce = (useCalmMotion() ?? false) || still;
   const text = num(value);
   return (
@@ -357,6 +365,8 @@ const monthCell: Variants = {
  * geçiş kapalı (girilen miktarlar kaybolmasın).
  */
 const CountHistory = memo(function CountHistory({ history, current, currentStatus, locked }: { history: HistoryMonth[]; current: string; currentStatus: Pick<HistoryMonth, "counted" | "total" | "hasData">; locked: boolean }) {
+  const soz = useMetin(sayimFormMetin);
+  const { num } = ortakBicim(useDil());
   const reduce = useCalmMotion() ?? false;
   const rows = history.map((h) => (h.month === current ? { ...h, ...currentStatus } : h));
   const done = rows.filter((h) => h.total > 0 && h.counted >= h.total).length;
@@ -364,11 +374,11 @@ const CountHistory = memo(function CountHistory({ history, current, currentStatu
     <div className="no-print border-t border-line px-5 pt-4 pb-5">
       <div className="flex items-center justify-between gap-3 text-xs text-ink-mute">
         <span className="flex items-center gap-1.5">
-          Sayım düzeni
-          <InfoTip text="Son altı ayın sayımı: onay = listedeki her kalem sayıldı; yarım dolu halka = sayım yarım kaldı (sayılmayan kalemler ay sonu stoğunda 0 sayılır). Bir aya dokunarak o ayın sayımını açın." />
+          {soz.form.sayimDuzeni}
+          <InfoTip text={soz.form.sonAltiAyinSayimi} />
         </span>
         <span className="font-medium text-ink tabular">
-          {num(done)} / {num(rows.length)} ay
+          {soz.form.ay(num(done), num(rows.length))}
         </span>
       </div>
       <ol className="mt-3 grid grid-cols-6 gap-1">
@@ -377,8 +387,8 @@ const CountHistory = memo(function CountHistory({ history, current, currentStatu
           const complete = h.total > 0 && h.counted >= h.total;
           const partial = !complete && h.hasData;
           const share = h.total ? Math.min(1, h.counted / h.total) : 0;
-          const state = complete ? "sayım tamam" : partial ? `sayım yarım (${num(h.counted)} / ${num(h.total)})` : "sayım yok";
-          const text = `${h.label}: ${state}${isCurrent ? " (açık)" : !h.open ? " · yalnız yönetici açabilir" : locked ? " · önce sayımı kaydedin" : ""}`;
+          const state = complete ? soz.form.sayimTamam : partial ? soz.form.sayimYarim(num(h.counted), num(h.total)) : soz.form.sayimYok;
+          const text = `${h.label}: ${state}${isCurrent ? soz.form.acik : !h.open ? soz.form.yalnizYoneticiAcabilir : locked ? soz.form.onceSayimiKaydedin : ""}`;
           const still = reduce || isCurrent || locked || !h.open;
           const cell = (
             <motion.span
@@ -514,6 +524,8 @@ function GroupChips({
   lead?: ReactNode;
   className?: string;
 }) {
+  const soz = useMetin(sayimFormMetin);
+  const { num } = ortakBicim(useDil());
   useEffect(() => {
     const row = rowRef.current;
     if (!row || !active) return;
@@ -524,7 +536,7 @@ function GroupChips({
     if (left < row.scrollLeft + 16 || right > row.scrollLeft + row.clientWidth - 16) row.scrollTo({ left: Math.max(0, left - 16), behavior: scrollBehavior() });
   }, [active, rowRef]);
   return (
-    <nav aria-label="Gruplara git" className={cn("-mx-4 mt-2 sm:-mx-6 lg:-mr-8 lg:-ml-5", className)}>
+    <nav aria-label={soz.form.gruplaraGit} className={cn("-mx-4 mt-2 sm:-mx-6 lg:-mr-8 lg:-ml-5", className)}>
       <div
         ref={rowRef}
         className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] sm:px-6 lg:pr-8 lg:pl-5 [&::-webkit-scrollbar]:hidden"
@@ -550,7 +562,7 @@ function GroupChips({
               <span className={cn("tabular", on ? "text-on-solid/70" : "text-ink-quiet")}>
                 {num(g.counted)}/{num(g.total)}
               </span>
-              <span className="sr-only">{g.done ? " tamam" : " sayıldı"}</span>
+              <span className="sr-only">{g.done ? soz.form.tamam : soz.form.sayildi}</span>
             </button>
           );
         })}
@@ -560,6 +572,7 @@ function GroupChips({
 }
 
 function Money({ value }: { value: number }) {
+  const { tl } = useBicim();
   // Ekranda değilken (telefonda satırlara inilmişken) tutar kaymaz: her tuşta kare kare boyanmasın
   const [ref, onScreen] = useOnScreen<HTMLSpanElement>();
   return (
@@ -664,22 +677,25 @@ const CountRow = memo(function CountRow({
   onChange: (id: number, value: string) => void;
   onConfirm: (id: number) => void;
 }) {
-  const v = formQty(l, raw);
+  const dil = useDil();
+  const soz = useMetin(sayimFormMetin);
+  const { tl, num, adetGirdisi: countText } = useBicim();
+  const v = formQty(l, raw, dil);
   const unit = lineUnit(l, v);
   // Tutar sunucunun kuralıyla (FIFO satırında katmanlardan); birim fiyat tutar ÷ miktar
   const lineTotal = lineAmount(l, v);
   const price = v ? lineTotal / v : l.archived || (l.qty !== null && v === l.qty) ? l.unitPrice : l.unitPriceNow;
-  const fifoTip = isAdmin && isFifoLine(l) && v ? layerText(lineLayers(l, v), (l.archived || (l.qty !== null && v === l.qty) ? l.factor : l.factorNow) ?? 1, unit) : null;
+  const fifoTip = isAdmin && isFifoLine(l) && v ? layerText(lineLayers(l, v), (l.archived || (l.qty !== null && v === l.qty) ? l.factor : l.factorNow) ?? 1, unit, dil) : null;
   // Yalnız yönetici: fiyatı girilmemiş kalem (sayımda "Listeye ekle" ile eklenen) 0 ₺ değil "fiyat yok" yazar
   const unitText =
     price > 0 ? (
       <>
-        {`${tl(price, 2)}/${unit}`}
+        {`${tl(price, 2)}/${birimAdi(unit, dil)}`}
         {fifoTip ? <InfoTip className="ml-1" text={fifoTip} /> : null}
       </>
     ) : (
-      <span className="font-medium text-warn" title="Paket fiyatı girilmedi: Hammaddeler'den girin; o zamana kadar stok toplamına 0 ₺ girer">
-        fiyat yok
+      <span className="font-medium text-warn" title={soz.form.paketFiyatiGirilmediHammaddeler}>
+        {soz.form.fiyatYok}
       </span>
     );
   const money = isAdmin ? (
@@ -694,16 +710,16 @@ const CountRow = memo(function CountRow({
     </p>
   ) : null;
   if (l.archived) {
-    const why = l.archivedReason === "pasif" ? "pasif" : "“Sayılmaz”";
+    const why = l.archivedReason === "pasif" ? soz.form.pasif2 : soz.form.sayilmaz;
     return (
       <li className="flex items-center gap-2.5 px-2 py-2.5 sm:gap-3 sm:px-3">
         <Lock size={16} className="mt-0.5 shrink-0 text-ink-quiet" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-1.5 text-sm leading-5 font-medium text-ink-soft">
             <span className="min-w-0 break-words">{l.name}</span>
-            <Badge tone="gray">{l.archivedReason === "pasif" ? "Pasif" : "Sayılmaz"}</Badge>
+            <Badge tone="gray">{l.archivedReason === "pasif" ? soz.form.pasif : soz.form.sayilmaz2}</Badge>
             <InfoTip
-              text={`Hammaddeler'de ${why} yapıldı. ${monthLabel} için kayıtlı ${num(l.qty, 3)} ${l.countUnit} sayımı korunur ve stok toplamına girer; burada değiştirilemez. Düzeltmek için malzemeyi Hammaddeler'de yeniden sayılır yapın.`}
+              text={soz.form.hammaddelerYapildiIcinKayitli(why, monthLabel, num(l.qty, 3), birimAdi(l.countUnit, dil))}
             />
           </p>
           {l.packageDesc ? (
@@ -716,24 +732,24 @@ const CountRow = memo(function CountRow({
         <div className="flex shrink-0 items-center gap-2">
           <span className="w-[5.5rem] pr-3 text-right text-sm font-medium text-ink-soft tabular sm:w-24">
             {num(l.qty, 3)}
-            <span className="sr-only"> {l.countUnit} (salt okunur)</span>
+            <span className="sr-only">{" "}{soz.form.saltOkunur(birimAdi(l.countUnit, dil))}</span>
           </span>
           <span className="w-11 text-xs font-medium text-ink-mute" aria-hidden="true">
-            {l.countUnit}
+            {birimAdi(l.countUnit, dil)}
           </span>
         </div>
         {money}
       </li>
     );
   }
-  const invalid = invalidCount(l, raw);
+  const invalid = invalidCount(l, raw, dil);
   const changed = v !== l.qty;
   const inputId = `count-${l.id}`;
-  const nowUnit = l.unitNow ?? l.countUnit;
+  const nowUnit = birimAdi(l.unitNow ?? l.countUnit, dil);
   const unusual = invalid || v === l.qty ? null : unusualCount(v, prevComparable(l));
   const prev = prevComparable(l);
-  // "1.500" gibi noktalı yazımın nasıl okunduğu
-  const echo = !invalid && v !== null && raw.includes(".") ? `= ${countText(v)} ${nowUnit}` : null;
+  // "1.500" gibi noktalı (İngilizcede "1,500" gibi virgüllü) yazımın nasıl okunduğu
+  const echo = !invalid && v !== null && raw.includes(dil === "en" ? "," : ".") ? `= ${countText(v)} ${nowUnit}` : null;
   return (
     <li
       // Telefonda satırın herhangi bir yerine dokunmak kutuya odaklanır (ad etiketinin yanı sıra)
@@ -749,8 +765,8 @@ const CountRow = memo(function CountRow({
           <label htmlFor={inputId} className="flex min-w-0 items-center gap-1.5 text-sm leading-5 font-medium text-ink">
             <span className="min-w-0 break-words">{l.name}</span>
             {changed && !invalid ? (
-              <span className="size-1.5 shrink-0 rounded-full bg-info" title="Kaydedilmedi">
-                <span className="sr-only">(kaydedilmedi)</span>
+              <span className="size-1.5 shrink-0 rounded-full bg-info" title={soz.form.kaydedilmedi}>
+                <span className="sr-only">{soz.form.kaydedilmedi2}</span>
               </span>
             ) : null}
           </label>
@@ -758,12 +774,12 @@ const CountRow = memo(function CountRow({
               "kullanılmıyor" okuyup atlamasın diye ona yalnız "sayın" der (aşağıda) */}
           {l.passiveInUse && isAdmin ? (
             <span className="inline-flex shrink-0 items-center gap-1">
-              <Badge tone="gray">Pasif · reçetede</Badge>
-              <InfoTip text="Hammaddeler'de pasif ama aktif bir ürünün reçetesinde: satıldıkça tüketildiği için sayım listesinde kalır ve sayılır. Listeden çıkması için önce o reçetelerden çıkarın." />
+              <Badge tone="gray">{soz.form.pasifRecetede}</Badge>
+              <InfoTip text={soz.form.hammaddelerPasifAmaAktif} />
             </span>
           ) : null}
         </div>
-        {l.passiveInUse && !isAdmin ? <p className="mt-0.5 text-xs font-medium text-ink-soft">Satışta kullanılıyor, sayın</p> : null}
+        {l.passiveInUse && !isAdmin ? <p className="mt-0.5 text-xs font-medium text-ink-soft">{soz.form.satistaKullaniliyorSayin}</p> : null}
         {l.packageDesc ? (
           <p className="mt-0.5 truncate text-xs text-ink-mute" title={l.packageDesc}>
             {l.packageDesc}
@@ -771,37 +787,37 @@ const CountRow = memo(function CountRow({
         ) : null}
         {l.prevQty !== null ? (
           <p className="mt-0.5 text-xs text-ink-mute tabular">
-            Geçen ay {num(l.prevQty, 3)} {l.prevUnit ?? l.countUnit}
+            {soz.form.gecenAy(num(l.prevQty, 3), birimAdi(l.prevUnit ?? l.countUnit, dil))}
           </p>
         ) : null}
         {l.unitChanged ? (
           <p className="mt-0.5 text-xs font-medium text-warn">
             {changed
-              ? `Yeni miktar ${nowUnit} ile kaydedilir.`
-              : `Bu ay ${l.countUnit} ile sayıldı; sayım birimi artık ${nowUnit}. Değiştirirseniz ${nowUnit} ile kaydedilir.`}
+              ? soz.form.yeniMiktarIleKaydedilir(nowUnit)
+              : soz.form.buAyIleSayildi(birimAdi(l.countUnit, dil), nowUnit, nowUnit)}
           </p>
         ) : null}
-        {invalid ? <p className="mt-0.5 text-xs font-medium text-bad">Geçersiz miktar: yalnızca sayı (ör. 2,5)</p> : null}
+        {invalid ? <p className="mt-0.5 text-xs font-medium text-bad">{belirsizMi(ortakBicim(dil).sayiOku(raw)) ? sayiMetin(dil).belirsiz : soz.form.gecersizMiktarYalnizcaSayi}</p> : null}
         {echo ? <p className="mt-0.5 text-xs font-medium text-ink-soft tabular">{echo}</p> : null}
         {unusual && prev !== null ? (
           <p className="mt-0.5 text-xs font-medium text-warn">
-            Geçen ay {num(prev, 3)} {nowUnit}: {unusual === "high" ? "beş katından fazla" : "beşte birinden az"}, doğru mu?
+            {soz.form.gecenAyDogruMu(num(prev, 3), nowUnit, unusual === "high" ? soz.form.besKatindanFazla : soz.form.besteBirindenAz)}
           </p>
         ) : null}
         {conflict ? (
           <p className="mt-0.5 text-xs font-medium text-warn">
-            Başkası bu arada {l.qty === null ? "sayımı sildi" : `${countText(l.qty)} ${l.countUnit} kaydetti`}; sizinki kaydedilirse onun yerine geçer.
+            {soz.form.baskasiBuAradaSizinki(l.qty === null ? soz.form.sayimiSildi : soz.form.kaydetti(countText(l.qty), birimAdi(l.countUnit, dil)))}
           </p>
         ) : null}
         {isPrefilled ? (
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs font-medium text-warn">
-            Geçen aydan dolduruldu: rafa bakıp düzeltin
+            {soz.form.gecenAydanDoldurulduRafa}
             <button
               type="button"
               className="cursor-pointer rounded-md px-1.5 py-0.5 text-ink-soft underline underline-offset-2 hover:text-ink pointer-coarse:py-2"
               onClick={() => onConfirm(l.id)}
             >
-              Doğru
+              {soz.form.dogru}
             </button>
           </p>
         ) : null}
@@ -820,15 +836,15 @@ const CountRow = memo(function CountRow({
             onKeyDown={focusNextCount}
             onFocus={(e) => e.currentTarget.select()}
             placeholder="—"
-            aria-label={`${l.name} miktarı (${unit})`}
+            aria-label={soz.form.miktari(l.name, birimAdi(unit, dil))}
             aria-invalid={invalid || undefined}
             className="cell-input h-12 w-[7.75rem] pr-14 text-lg font-semibold pointer-coarse:h-12 sm:h-10 sm:w-24 sm:pr-3 sm:text-sm sm:font-normal sm:pointer-coarse:h-11"
           />
           <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-ink-mute sm:hidden" aria-hidden="true">
-            {unit}
+            {birimAdi(unit, dil)}
           </span>
         </div>
-        <span className="w-11 text-xs font-medium text-ink-mute max-sm:hidden">{unit}</span>
+        <span className="w-11 text-xs font-medium text-ink-mute max-sm:hidden">{birimAdi(unit, dil)}</span>
       </div>
       {money}
     </li>
@@ -870,6 +886,8 @@ const ProgressCard = memo(function ProgressCard({
   currentStatus: Pick<HistoryMonth, "counted" | "total" | "hasData">;
   locked: boolean;
 }) {
+  const soz = useMetin(sayimFormMetin);
+  const { num } = ortakBicim(useDil());
   // Kart ekranda değilken (satırlara inilmiş) sayaç, ikon ve çubuk kaymadan güncellenir
   const [cardRef, onScreen] = useOnScreen<HTMLElement>();
   const reduce = (useCalmMotion() ?? false) || !onScreen;
@@ -880,20 +898,20 @@ const ProgressCard = memo(function ProgressCard({
         <div className="flex min-w-0 items-start gap-3">
           <ProgressIcon complete={complete} still={reduce} />
           <div className="min-w-0">
-            <p className="text-sm leading-5 text-ink-mute">Sayılan kalem</p>
+            <p className="text-sm leading-5 text-ink-mute">{soz.form.sayilanKalem}</p>
             <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-2xl leading-8 font-semibold tracking-tight text-ink" aria-hidden="true">
               <span className={cn("inline-flex", complete && "text-good")}>
                 <CountRoll value={counted} still={reduce} />
               </span>
               <span className="text-lg font-medium text-ink-mute tabular">/ {num(total)}</span>
-              <span className="text-sm font-medium text-ink-mute">sayıldı</span>
+              <span className="text-sm font-medium text-ink-mute">{soz.form.sayildi2}</span>
             </p>
             <p className="sr-only" aria-live="polite">
-              {num(counted)} / {num(total)} kalem sayıldı
+              {soz.form.kalemSayildi(num(counted), num(total))}
             </p>
             {archivedCount ? (
               // "Tümü" süzgeci arşiv satırlarını da sayar; fark burada açıklanır
-              <p className="mt-0.5 text-xs text-ink-mute">+ {num(archivedCount)} arşiv kalemi (pasif ya da Sayılmaz; bu ay sayılmış, salt okunur)</p>
+              <p className="mt-0.5 text-xs text-ink-mute">{soz.form.arsivKalemiPasifYa(num(archivedCount))}</p>
             ) : null}
           </div>
         </div>
@@ -902,23 +920,23 @@ const ProgressCard = memo(function ProgressCard({
             <Button
               variant="secondary"
               onClick={onFill}
-              title={`Boş satırlara geçen ayın miktarını yazar${prevExtrasCount ? "; ek kalemler boşsa onları da getirir" : ""}; kaydetmeden hiçbir şey değişmez. (Geçen ay: ${prevMonthLabel})`}
+              title={soz.form.bosSatirlaraGecenAyin(prevExtrasCount ? soz.form.ekKalemlerBossaOnlari : "", prevMonthLabel)}
             >
-              <ClipboardCopy size={16} /> Geçen aydan doldur
+              <ClipboardCopy size={16} />{" "}{soz.form.gecenAydanDoldur}
             </Button>
           ) : null}
           {canAddItem ? (
-            <Button variant="secondary" onClick={onAdd} title="Listede olmayan, her ay sayılacak bir kalem ekleyin">
-              <Plus size={16} /> Listeye ekle
+            <Button variant="secondary" onClick={onAdd} title={soz.form.listedeOlmayanHerAy}>
+              <Plus size={16} />{" "}{soz.form.listeyeEkle}
             </Button>
           ) : null}
           <Button variant="secondary" onClick={() => window.print()}>
-            <Printer size={16} /> Yazdır
+            <Printer size={16} />{" "}{soz.form.yazdir}
           </Button>
         </div>
       </div>
       <div className="px-5 pt-4 pb-5">
-        <div className="h-1.5 overflow-hidden rounded-full bg-panel-deep" role="progressbar" aria-label="Sayım ilerlemesi" aria-valuemin={0} aria-valuemax={total} aria-valuenow={counted}>
+        <div className="h-1.5 overflow-hidden rounded-full bg-panel-deep" role="progressbar" aria-label={soz.form.sayimIlerlemesi} aria-valuemin={0} aria-valuemax={total} aria-valuenow={counted}>
           <motion.div
             className={cn("h-full rounded-full", complete ? "bg-good" : "bg-ink")}
             initial={reduce ? false : { width: 0, opacity: 0.6 }}
@@ -927,7 +945,7 @@ const ProgressCard = memo(function ProgressCard({
           />
         </div>
         <div className="mt-2 flex items-center justify-between gap-3 text-xs text-ink-mute">
-          <span className={cn(complete && "font-medium text-good")}>{remaining ? `${num(remaining)} kalem kaldı` : total ? "Tüm kalemler sayıldı" : "Sayılacak kalem yok"}</span>
+          <span className={cn(complete && "font-medium text-good")}>{remaining ? soz.form.kalemKaldi(num(remaining)) : total ? soz.form.tumKalemlerSayildi : soz.form.sayilacakKalemYok}</span>
           {total ? <span className="font-medium text-ink tabular">%{num(share * 100)}</span> : null}
         </div>
         {/* Sayım başlığı: sayımı yapanın adı soyadı + tarih (ay sonu). Ekranda son kayıt, çıktıda doldurulacak satır. */}
@@ -940,11 +958,11 @@ const ProgressCard = memo(function ProgressCard({
         {/* "Geçen aydan doldur" ne yapar: düğmenin ipucunu görmeyen (telefon) için sayfada da yazılı */}
         {hasPrev ? (
           <p className="no-print mt-2 text-xs text-ink-mute">
-            <span className="font-medium text-ink-soft">Geçen aydan doldur</span>: boş satırlara geçen ayın miktarını ({prevMonthLabel}) yazar; kaydetmeden hiçbir şey değişmez.
+            <span className="font-medium text-ink-soft">{soz.form.gecenAydanDoldur}</span>{soz.form.bosSatirlaraGecenAyin2(prevMonthLabel)}
           </p>
         ) : null}
         <p className="mt-2 hidden text-xs text-ink print:block">
-          Sayım tarihi: {monthEnd(month)} (ay sonu){counter ? "" : " · Sayım yapan: ________________________"}
+          {soz.form.sayimTarihiAySonu(monthEnd(month), counter ? "" : soz.form.sayimYapan)}
         </p>
       </div>
       {/* Kayıtlı duruma göre: yazılıp henüz kaydedilmemiş sayım bu ayı "sayıldı" göstermez */}
@@ -986,60 +1004,56 @@ const StockTotalCard = memo(function StockTotalCard({
   branchLabel: string | null;
   breakdown: () => BreakdownGroup[];
 }) {
-  const override = closingOverride !== null ? closingOverrideText(month, closingOverride, live.total, branchLabel) : null;
-  const lotNote = valuation?.fifo ? lotScopeNote({ lots: valuation.lots, shared: valuation.shared, coveredShare, total: live.total }) : null;
+  const dil = useDil();
+  const soz = useMetin(sayimFormMetin);
+  const { pct, tl } = useBicim();
+  const override = closingOverride !== null ? closingOverrideText(month, closingOverride, live.total, branchLabel, dil) : null;
+  const lotNote = valuation?.fifo ? lotScopeNote({ lots: valuation.lots, shared: valuation.shared, coveredShare, total: live.total }, dil) : null;
   return (
     <StatBreakdown
-      title={`${monthLabel} stoğu`}
-      description={`${
-        valuation?.fifo
-          ? "Ay sonu stoğu (KDV hariç), ilk giren ilk çıkar (FIFO): sayılan miktar en son faturalardan geriye doğru, her parça kendi faturasının birim fiyatıyla değerlenir. Faturayla karşılanmayan miktar ayın sonunda geçerli fiyatla."
-          : "Ay sonu stoğu (KDV hariç): sayılan miktar × ay sonu fiyatı."
-      } Grup grup; formda yazılıp henüz kaydedilmemiş miktarlar da dahil.${
-        override ? ` ${override.sentence}` : ""
-      }`}
+      title={soz.form.stogu(monthLabel)}
+      description={soz.form.grupGrupFormdaYazilip(valuation?.fifo
+          ? soz.form.aySonuStoguKdv
+          : soz.form.aySonuStoguKdv2, override ? ` ${override.sentence}` : "")}
       groups={breakdown}
       total={live.total}
-      totalLabel="Toplam stok (KDV hariç)"
-      empty="Bu ay sayılan kalem yok."
+      totalLabel={soz.form.toplamStokKdvHaric}
+      empty={soz.form.buAySayilanKalem}
       // Yazdırılan sayım kağıdında "Döküm ›" ipucu çıkmasın
       className="print:[&>span]:hidden"
     >
       <Stat
         icon={<Coins />}
-        label="Toplam stok (KDV hariç)"
+        label={soz.form.toplamStokKdvHaric}
         value={<Money value={live.total} />}
-        info={`${
-          valuation?.fifo
-            ? "İlk giren ilk çıkar (FIFO): sayılan miktar en son faturalardan geriye doğru, her parça kendi faturasının birim fiyatıyla (KDV hariç); faturası bulunamayan kısım ay sonu fiyatıyla."
-            : "Sayılan miktar × ay sonu fiyatı (KDV hariç)."
-        } Gelir-giderde bu ayın "sonraki aya devreden mal"ı olur; orada elle tutar girildiyse o geçer.`}
+        info={soz.form.gelirGiderdeBuAyin(valuation?.fifo
+            ? soz.form.ilkGirenIlkCikar
+            : soz.form.sayilanMiktarAySonu)}
       >
         <div className="divide-y divide-line rounded-card bg-surface px-3">
           {valuation ? (
             <KeyValue
               label={
                 <span>
-                  Değerleme
+                  {soz.form.degerleme}
                   <InfoTip
                     className="ml-1.5"
                     text={
                       valuation.fifo
-                        ? "Ayarlar › Stok değerleme: ilk giren ilk çıkar (FIFO). Rafta kalan mal en son alınandır; her parça kendi faturasının fiyatıyla."
+                        ? soz.form.ayarlarStokDegerlemeIlk
                         : valuation.start
-                          ? `Bu ay FIFO başlangıcından (${valuation.start}) önce: ay sonu fiyatıyla. Ayarlar › Stok değerleme.`
-                          : "Ayarlar › Stok değerleme kapalı: her ay ay sonu fiyatıyla."
+                          ? soz.form.buAyFifoBaslangicindan(valuation.start)
+                          : soz.form.ayarlarStokDegerlemeKapali
                     }
                   />
                 </span>
               }
-              value={valuation.fifo ? <Badge tone="green">FIFO</Badge> : <Badge tone="gray">Ay sonu fiyatı</Badge>}
+              value={valuation.fifo ? <Badge tone="green">{soz.form.fifo}</Badge> : <Badge tone="gray">{soz.form.aySonuFiyati}</Badge>}
             />
           ) : null}
           {valuation?.fifo && live.total > 0 ? (
             <p className="py-2 text-xs leading-5 text-ink-mute">
-              Stok değerinin {coverageSplit(coveredShare).covered} faturalardan (FIFO), {coverageSplit(coveredShare).rest}{" "}
-              {live.extrasTotal > 0 ? "ay sonu fiyatıyla ya da ek kalemde elle girilen fiyatla" : "ay sonu fiyatıyla"}.
+              {soz.form.stokDegerininFaturalardanFifo(coverageSplit(coveredShare, dil).covered, coverageSplit(coveredShare, dil).rest, live.extrasTotal > 0 ? soz.form.aySonuFiyatiylaYa : soz.form.aySonuFiyatiyla)}
             </p>
           ) : null}
           {lotNote ? (
@@ -1050,25 +1064,25 @@ const StockTotalCard = memo(function StockTotalCard({
           <KeyValue
             label={
               <span>
-                KDV dahil
+                {soz.form.kdvDahil}
                 <InfoTip
                   className="ml-1.5"
-                  text={`Her malzemenin Hammaddeler'deki Alış KDV'siyle; listede olmayan kalemler gıdanın alış KDV'siyle (${pct(extrasVatRate, 0)}, Ayarlar). Kâr-zarar KDV hariç tutarı kullanır.`}
+                  text={soz.form.herMalzemeninHammaddelerAlis(pct(extrasVatRate, 0))}
                 />
               </span>
             }
             value={tl(live.totalVat)}
           />
-          {hasExtras ? <KeyValue label="Listede olmayanlar" value={tl(live.extrasTotal)} /> : null}
+          {hasExtras ? <KeyValue label={soz.form.listedeOlmayanlar} value={tl(live.extrasTotal)} /> : null}
           {prevTotal !== null ? (
             <KeyValue
               label={
                 <span>
-                  Açılış ({prevMonthLabel} devri)
+                  {soz.form.acilisDevri(prevMonthLabel)}
                   {prevTotal.note ? (
                     // Gelir-giderde elle girilen açılış: kâr-zarar onu kullanır, sayım değeri ipucunda
                     <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-info">
-                      elle girildi
+                      {soz.form.elleGirildi}
                       <InfoTip text={prevTotal.note} />
                     </span>
                   ) : null}
@@ -1086,7 +1100,7 @@ const StockTotalCard = memo(function StockTotalCard({
             className="mt-2"
             title={override.title}
             text={override.text}
-            action={<NoticeLink href={`/panel/gelir-gider?yil=${month.slice(0, 4)}&ay=${month}`}>Gelir-giderde aç</NoticeLink>}
+            action={<NoticeLink href={`/panel/gelir-gider?yil=${month.slice(0, 4)}&ay=${month}`}>{soz.form.gelirGiderdeAc}</NoticeLink>}
           />
         ) : null}
       </Stat>
@@ -1137,6 +1151,7 @@ const CountToolbar = memo(function CountToolbar({
   onPickGroup: (key: string) => void;
   onClear: () => void;
 }) {
+  const soz = useMetin(sayimFormMetin);
   // Telefonda "Tümü / Sayılmayanlar" yerine şeritteki "Kalan" çipi: gizli seçici hiç kurulmaz (her sayımda kayan
   // vurgusunun yerleşimi ölçülmesin)
   const phone = useIsPhone();
@@ -1154,22 +1169,22 @@ const CountToolbar = memo(function CountToolbar({
         unit="kalem"
         className="max-sm:[&>p]:w-full"
       >
-        <SearchField className="flex-1 basis-28 sm:basis-56" value={q} onChange={onQuery} placeholder="Kalem ara" label="Sayım kalemlerinde ara" />
+        <SearchField className="flex-1 basis-28 sm:basis-56" value={q} onChange={onQuery} placeholder={soz.form.kalemAra} label={soz.form.sayimKalemlerindeAra} />
         {/* Telefonda bu seçim aşağıdaki şeridin başında "Kalan" çipi olur: arama kutusuna yer kalsın */}
         {phone ? null : (
           <Segmented<Filter>
-            label="Gösterilen kalemler"
+            label={soz.form.gosterilenKalemler}
             className="shrink-0 max-sm:hidden"
             value={filter}
             onChange={onFilter}
             options={[
-              { value: "all", label: "Tümü", count: total },
+              { value: "all", label: soz.form.tumu, count: total },
               {
                 value: "empty",
                 label: (
                   <>
-                    <span className="sm:hidden">Kalan</span>
-                    <span className="hidden sm:inline">Sayılmayanlar</span>
+                    <span className="sm:hidden">{soz.form.kalan}</span>
+                    <span className="hidden sm:inline">{soz.form.sayilmayanlar}</span>
                   </>
                 ),
                 count: remaining,
@@ -1190,10 +1205,10 @@ const CountToolbar = memo(function CountToolbar({
               <select
                 value={group}
                 onChange={(e) => onGroup(e.target.value)}
-                aria-label={group ? `Grup süzgeci: ${groupOptions.find((g) => g.key === group)?.name ?? group}` : "Grup süzgeci"}
+                aria-label={group ? soz.form.grupSuzgeci(groupOptions.find((g) => g.key === group)?.name ?? group) : soz.form.grupSuzgeci2}
                 className="absolute inset-0 cursor-pointer appearance-none rounded-full text-base opacity-0"
               >
-                <option value="">Tüm gruplar</option>
+                <option value="">{soz.form.tumGruplar}</option>
                 {groupOptions.map((g) => (
                   <option key={g.key} value={g.key}>
                     {g.name}
@@ -1203,8 +1218,8 @@ const CountToolbar = memo(function CountToolbar({
             </div>
             <div className="relative shrink-0 max-sm:hidden">
               <ListFilter size={15} className="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-ink-quiet" aria-hidden="true" />
-              <Select value={group} onChange={(e) => onGroup(e.target.value)} aria-label="Grup" className={cn("pl-8 sm:w-48", group && "font-medium ring-ink/40")}>
-                <option value="">Tüm gruplar</option>
+              <Select value={group} onChange={(e) => onGroup(e.target.value)} aria-label={soz.form.grup} className={cn("pl-8 sm:w-48", group && "font-medium ring-ink/40")}>
+                <option value="">{soz.form.tumGruplar}</option>
                 {groupOptions.map((g) => (
                   <option key={g.key} value={g.key}>
                     {g.name}
@@ -1223,7 +1238,7 @@ const CountToolbar = memo(function CountToolbar({
         className={chipItems.length > 1 ? undefined : "sm:hidden"}
         lead={
           <FilterChip active={filter === "empty"} onToggle={() => onFilter(filter === "empty" ? "all" : "empty")} count={remaining} className="sm:hidden">
-            Kalan
+            {soz.form.kalan}
           </FilterChip>
         }
       />
@@ -1296,11 +1311,16 @@ export function StockCountForm({
    */
   valuation?: { fifo: boolean; covered: number; total: number; start: string | null; shared?: boolean; lots?: string | null } | null;
 }) {
+  const dil = useDil();
+  const soz = useMetin(sayimFormMetin);
+  const { sayiOku, num, tl, pct, adetGirdisi: countText, adetOku } = useBicim();
+  // İki türlü okunan yazım ("1,5" İngilizcede) sayı sayılmaz; kutu uyarısını satır gösterir
+  const parseNumberTR = useCallback((v: string) => sayiYa(sayiOku(v)), [sayiOku]);
   const all = useMemo(() => groups.flatMap((g) => g.lines), [groups]);
   /** Bugünkü sayım listesindeki kalemler (ilerleme bunlarla); arşiv satırları salt okunur */
   const countable = useMemo(() => all.filter((l) => !l.archived), [all]);
   const archivedCount = all.length - countable.length;
-  const savedExtras: Extra[] = useMemo(() => initialExtras.map((e) => toExtra(e, isAdmin)), [initialExtras, isAdmin]);
+  const savedExtras: Extra[] = useMemo(() => initialExtras.map((e) => toExtra(e, isAdmin, dil)), [initialExtras, isAdmin, dil]);
   const savedKeys = new Set(savedExtras.map((e) => extraKey(e.name, e.unit)));
   // Binlik ayırıcısız ("1500", "1,5"): KG/LT kutusunda nokta ondalık okunur, kayıtlı değer yanlış okunmasın
   const savedValues = () => Object.fromEntries(all.map((l) => [l.id, countText(l.qty)])) as Record<number, string>;
@@ -1316,7 +1336,7 @@ export function StockCountForm({
   if (syncedGroups !== groups) {
     const lineMap = (gs: FormGroup[]) => new Map(gs.flatMap((g) => g.lines.map((l) => [l.id, l.qty] as const)));
     const units = new Map(all.map((l) => [l.id, l.unitNow ?? l.countUnit]));
-    const merged = mergeCounts(values, lineMap(syncedGroups), lineMap(groups), (id, raw) => parseCount(raw, units.get(id) ?? "", parseNumberTR));
+    const merged = mergeCounts(values, lineMap(syncedGroups), lineMap(groups), (id, raw) => sayiYa(adetOku(raw, units.get(id) ?? "")), dil);
     setSyncedGroups(groups);
     setValues(merged.values);
     setConflicts(new Set(merged.conflicts));
@@ -1328,8 +1348,8 @@ export function StockCountForm({
   /** Ek kalemlerde iki tarafın da değiştirdiği kalemlerin adı (kartta söylenir) */
   const [extraConflicts, setExtraConflicts] = useState<string[]>([]);
   if (syncedExtras !== initialExtras) {
-    const before = syncedExtras.map((e) => toExtra(e, isAdmin));
-    const merged = mergeExtras(extras, before, savedExtras, sameExtra);
+    const before = syncedExtras.map((e) => toExtra(e, isAdmin, dil));
+    const merged = mergeExtras(extras, before, savedExtras, (a, b) => sameExtra(a, b, dil));
     setSyncedExtras(initialExtras);
     if (extraSig(before) !== extraSig(savedExtras)) {
       setExtras(merged.extras.map((e) => ({ ...e, priced: savedExtras.find((x) => extraKey(x.name, x.unit) === extraKey(e.name, e.unit))?.priced ?? e.priced })));
@@ -1352,7 +1372,7 @@ export function StockCountForm({
 
   // Kaydetmenin, taslağın ve "kaydedilmedi" çubuğunun kullandığı değerler her tuşta güncel (ucuz); satırlar memo'lu
   // (CountRow), sayaçlar ve toplamlar aşağıda ertelenmiş değerlerle
-  const qtyOf = (l: FormLine) => formQty(l, values[l.id]);
+  const qtyOf = (l: FormLine) => formQty(l, values[l.id], dil);
   const unusualOf = (l: FormLine) => (l.archived || qtyOf(l) === l.qty ? null : unusualCount(qtyOf(l), prevComparable(l)));
   /** Satırın kutusu değişti: sabit işlev (memo'lu satırlar her tuşta yeniden çizilmesin), işaret yoksa durum aynı kalır */
   const setLine = useCallback((id: number, value: string) => {
@@ -1362,14 +1382,14 @@ export function StockCountForm({
   }, []);
   /** "Geçen aydan dolduruldu" satırında "Doğru" */
   const confirmPrefill = useCallback((id: number) => setPrefilled((x) => withoutId(x, id)), []);
-  const isInvalid = (l: FormLine) => invalidCount(l, values[l.id]);
+  const isInvalid = (l: FormLine) => invalidCount(l, values[l.id], dil);
 
   const changedLines = countable.filter((l) => qtyOf(l) !== l.qty);
   const invalidLines = countable.filter((l) => isInvalid(l));
   const filledExtras = extras.filter((e) => !isBlankExtra(e));
   const extrasDirty = extraSig(filledExtras) !== extraSig(savedExtras);
   /** Miktarı ya da fiyatı yazılmış ama adı boş ek satır: kayıtta sessizce düşmesin */
-  const extraProblem = filledExtras.find((e) => !e.name.trim() || badNumber(e.qty) || badNumber(e.unitPrice));
+  const extraProblem = filledExtras.find((e) => !e.name.trim() || badNumber(e.qty, dil) || badNumber(e.unitPrice, dil));
   /** Kayıt başarılı, sunucudan yenilenmiş veri bekleniyor: bu arada kaydetme çubuğu tekrar görünmesin */
   const [syncingFor, setSyncingFor] = useState<FormGroup[] | null>(null);
   const syncing = syncingFor === groups;
@@ -1386,7 +1406,7 @@ export function StockCountForm({
   const deferred = useDeferredValue(typed);
   // İlerleme yalnız sayılmış satırlar değişince yeniden kurulur (kimlik listesi metin olarak karşılaştırılır): sayılmış
   // satırı düzeltmek sayaçları, çipleri ve araç çubuğunu yeniden çizdirmez
-  const countedKey = useMemo(() => countedLineIds(countable, deferred.values, deferred.prefilled).join(","), [countable, deferred]);
+  const countedKey = useMemo(() => countedLineIds(countable, deferred.values, deferred.prefilled, dil).join(","), [countable, deferred, dil]);
   const progress = useMemo(() => formProgress(groups, new Set(countedKey ? countedKey.split(",").map(Number) : [])), [groups, countedKey]);
   const { counted, remaining, share, complete } = progress;
   /** Grupların ilerlemesi, grupların sırasıyla (formProgress) */
@@ -1394,12 +1414,12 @@ export function StockCountForm({
   const progressByKey = useMemo(() => new Map(groupChips.map((p) => [p.key, p])), [groupChips]);
   const deferredExtras = useMemo(
     () => deferred.extras.map((e) => ({ name: e.name, unit: e.unit, qty: parseNumberTR(e.qty), unitPrice: parseNumberTR(e.unitPrice) })),
-    [deferred],
+    [deferred, parseNumberTR],
   );
   // Personele fiyat gelmez (hepsi 0): toplam hiç hesaplanmaz
   const live = useMemo(
-    () => (isAdmin ? liveTotals(groups, (l) => formQty(byId.get(l.id)!, deferred.values[l.id]), deferredExtras, extrasVatRate) : NO_TOTALS),
-    [isAdmin, groups, byId, deferred, deferredExtras, extrasVatRate],
+    () => (isAdmin ? liveTotals(groups, (l) => formQty(byId.get(l.id)!, deferred.values[l.id], dil), deferredExtras, extrasVatRate) : NO_TOTALS),
+    [isAdmin, groups, byId, deferred, deferredExtras, extrasVatRate, dil],
   );
   const groupLive = useMemo(() => new Map(live.groups.map((g, i) => [groups[i].key, g])), [live, groups]);
   // Stok değerinin faturalardan (FIFO katmanları) gelen kısmı, formdaki miktarlarla; kalan ay sonu fiyatıyla (başlangıçtan
@@ -1408,14 +1428,14 @@ export function StockCountForm({
   const fifoCovered = useMemo(
     () =>
       fifo
-        ? all.reduce((a, l) => a + lineLayers(l, formQty(l, deferred.values[l.id])).reduce((b, x) => b + (invoiceLayer(x) ? x.qty * x.unitCost : 0), 0), 0)
+        ? all.reduce((a, l) => a + lineLayers(l, formQty(l, deferred.values[l.id], dil)).reduce((b, x) => b + (invoiceLayer(x) ? x.qty * x.unitCost : 0), 0), 0)
         : 0,
-    [fifo, all, deferred],
+    [fifo, all, deferred, dil],
   );
   const coveredShare = live.total > 0 ? Math.min(1, fifoCovered / live.total) : 0;
   // Toplam stok kartının dökümü: formdaki miktarlarla, kartla aynı kural (yalnızca yönetici fiyat görür); yalnız döküm
   // penceresi açılınca kurulur
-  const breakdown = useCallback(() => stockBreakdown(groups, (l) => formQty(l, deferred.values[l.id]), deferredExtras), [groups, deferred, deferredExtras]);
+  const breakdown = useCallback(() => stockBreakdown(groups, (l) => formQty(l, deferred.values[l.id], dil), deferredExtras, dil), [groups, deferred, deferredExtras, dil]);
   // Sayım düzenindeki bu ay: kayıtlı duruma göre (yazılıp kaydedilmemiş sayım ayı "sayıldı" göstermez)
   const currentStatus = useMemo(
     () => ({ ...countStatus({ groups }), hasData: all.some((l) => l.qty !== null) || initialExtras.length > 0 }),
@@ -1483,6 +1503,7 @@ export function StockCountForm({
     draft,
     savedExtras.map((e) => draftRow(e, isAdmin)),
     isAdmin,
+    dil,
   );
   const draftSize = draftEntries.length + (draftExtras?.changed ?? 0);
   const forgetDraft = () => {
@@ -1501,7 +1522,7 @@ export function StockCountForm({
       const l = byId.get(Number(id));
       if (!l) return [];
       const unit = l.unitNow ?? l.countUnit;
-      return [{ id: l.id, qty: parseCount(raw, unit, parseNumberTR), prevQty: l.prevQty, sameUnit: (l.prevUnit ?? l.countUnit) === unit }];
+      return [{ id: l.id, qty: sayiYa(adetOku(raw, unit)), prevQty: l.prevQty, sameUnit: (l.prevUnit ?? l.countUnit) === unit }];
     });
     const filled = restoredPrefilled(draft, restored);
     if (filled.length) setPrefilled((x) => new Set([...x, ...filled]));
@@ -1517,11 +1538,11 @@ export function StockCountForm({
       setExtraConflicts(draftExtras.conflicts);
     }
     const busyOthers = stale.length + (draftExtras?.conflicts.length ?? 0);
-    toast.success("Taslak geri yüklendi", {
+    toast.success(soz.form.taslakGeriYuklendi, {
       description: [
-        filled.length ? `${num(filled.length)} satır geçen aydan doldurulmuştu.` : null,
-        busyOthers ? `${num(busyOthers)} kalemi taslaktan sonra başkası da kaydetti; işaretli yerlere bakın.` : null,
-        "Kontrol edip kaydedin.",
+        filled.length ? soz.form.satirGecenAydanDoldurulmustu(num(filled.length)) : null,
+        busyOthers ? soz.form.kalemiTaslaktanSonraBaskasi(num(busyOthers)) : null,
+        soz.form.kontrolEdipKaydedin,
       ]
         .filter(Boolean)
         .join(" "),
@@ -1575,9 +1596,9 @@ export function StockCountForm({
     if (item.sealedNote) toast.warning(item.sealedNote, { duration: 20_000 });
     // Aynı adlı ek kalem bu ay "Listede olmayanlar"da: ikisi de sayılırsa stok iki kez sayılır
     if (item.extraTwin)
-      toast.warning(`${item.extraTwin.name} Listede olmayanlar'da da var (${countText(item.extraTwin.qty)} ${item.extraTwin.unit})`, {
+      toast.warning(soz.form.listedeOlmayanlarDaVar(item.extraTwin.name, countText(item.extraTwin.qty), birimAdi(item.extraTwin.unit, dil)), {
         duration: 20_000,
-        description: "Aynı kalemse miktarı listedeki yeni satıra yazın ve ek kalemi kaldırıp kaydedin; yoksa stok iki kez sayılır.",
+        description: soz.form.ayniKalemseMiktariListedeki,
       });
     pendingFocus.current = item.id;
     // Yeni kalem süzgeçte gizli kalmasın: grup süzgeci başka gruptaysa onun grubuna geçilir, arama uymuyorsa silinir
@@ -1585,23 +1606,23 @@ export function StockCountForm({
     if (q.trim() && !matches(`${item.name} ${item.group}`, q)) setQ("");
     if (filter === "empty") setEmptyIds((x) => new Set([...x, item.id]));
     // Kalem zaten vardı (daha sonraki bir aydan itibaren listedeydi): fiyatı varsa da yoksa da Hammaddeler'deki gibi kalır
-    if (item.existed) return void toast.success(`Listeye eklendi: ${item.name}`, { description: "Kalem zaten vardı; artık bu aydan itibaren de listede." });
+    if (item.existed) return void toast.success(soz.form.listeyeEklendi(item.name), { description: soz.form.kalemZatenVardiArtik });
     const href = `/panel/hammaddeler?ara=${encodeURIComponent(item.name)}`;
-    toast.success(`Listeye eklendi: ${item.name}`, {
+    toast.success(soz.form.listeyeEklendi(item.name), {
       // Paket fiyatı yazıldıysa Tahmini kaydedildi (yönetici doğrular); yazılmadıysa 0 ₺
       description: isAdmin
         ? item.priced
           ? hammaddelerAcik
-            ? "Paket fiyatı Tahmini olarak kaydedildi; Hammaddeler'den doğrulayın."
-            : "Paket fiyatı Tahmini olarak kaydedildi; bütün şubeleri gören yönetici doğrular."
+            ? soz.form.paketFiyatiTahminiOlarak
+            : soz.form.paketFiyatiTahminiOlarak2
           : hammaddelerAcik
-            ? "Paket fiyatı 0 ₺; fiyatını girince stok toplamına yansır."
-            : "Paket fiyatı 0 ₺; fiyatını bütün şubeleri gören yönetici girer."
+            ? soz.form.paketFiyati0Fiyatini
+            : soz.form.paketFiyati0Fiyatini2
         : item.priced
-          ? "Miktarını yazıp sayımı kaydedin. Yazdığınız fiyatı yönetici kontrol edecek."
-          : "Miktarını yazıp sayımı kaydedin. Fiyatını yönetici girecek.",
+          ? soz.form.miktariniYazipSayimiKaydedin
+          : soz.form.miktariniYazipSayimiKaydedin2,
       // Kaydedilmemiş sayım varken sayfadan çıkmadan önce sorulur (bağlantı tıklamasıyla aynı kural)
-      action: isAdmin && hammaddelerAcik ? { label: "Fiyatını gir", onClick: () => (dirtyRef.current ? setLeaveHref(href) : router.push(href)) } : undefined,
+      action: isAdmin && hammaddelerAcik ? { label: soz.form.fiyatiniGir, onClick: () => (dirtyRef.current ? setLeaveHref(href) : router.push(href)) } : undefined,
     });
   }
 
@@ -1716,7 +1737,7 @@ export function StockCountForm({
       inputs.map((el) => el.value.trim() === "" || el.dataset.prefilled === "1"),
       start,
     );
-    if (i < 0) return toast.message("Boş kalem kalmadı", { description: "Gösterilen bütün kalemlere miktar yazıldı." });
+    if (i < 0) return toast.message(soz.form.bosKalemKalmadi, { description: soz.form.gosterilenButunKalemlereMiktar });
     const el = inputs[i];
     el.focus({ preventScroll: true });
     el.select();
@@ -1725,13 +1746,13 @@ export function StockCountForm({
 
   /** Geçen ayın ek kalemleri (ad, birim, fiyat; miktar kontrol için geçen ayınki) */
   // Geçen ayın ek kalemi o arada sayım listesine eklendiyse (Listeye ekle) taşınmaz: stok iki kez sayılmasın
-  const carriedExtras = () => prevExtras.filter((e) => !listNames.has(nameKey(e.name))).map((e) => toExtra(e, isAdmin));
+  const carriedExtras = () => prevExtras.filter((e) => !listNames.has(nameKey(e.name))).map((e) => toExtra(e, isAdmin, dil));
 
   function carryExtras() {
     if (!canCarryExtras) return;
     setExtras(carriedExtras());
-    toast.success(`${num(carriedExtras().length)} ek kalem ${prevMonthLabel} sayımından getirildi`, {
-      description: "Miktarlar geçen ayınki; rafta kalanı yazıp kaydedin.",
+    toast.success(soz.form.ekKalemSayimindanGetirildi(num(carriedExtras().length), prevMonthLabel), {
+      description: soz.form.miktarlarGecenAyinkiRafta,
     });
   }
 
@@ -1742,10 +1763,10 @@ export function StockCountForm({
     const skipped = empty.length - fill.length;
     const extrasToo = canCarryExtras;
     if (!fill.length && !extrasToo)
-      return toast.message("Doldurulacak boş satır yok", {
+      return toast.message(soz.form.doldurulacakBosSatirYok, {
         description: skipped
-          ? `${num(skipped)} kalemin sayım birimi değiştiği için geçen ayın miktarı kullanılamadı; elle yazın.`
-          : "Geçen ay sayılan kalemlerin hepsine bu ay miktar yazılmış.",
+          ? soz.form.kaleminSayimBirimiDegistigi(num(skipped))
+          : soz.form.gecenAySayilanKalemlerin,
       });
     if (fill.length) {
       setValues((v) => {
@@ -1756,9 +1777,9 @@ export function StockCountForm({
       setPrefilled((x) => new Set([...x, ...fill.map((l) => l.id)]));
     }
     if (extrasToo) setExtras(carriedExtras());
-    const parts = [fill.length ? `${num(fill.length)} boş satır` : null, extrasToo ? `${num(carriedExtras().length)} ek kalem` : null].filter(Boolean).join(" ve ");
-    toast.success(`${parts} geçen ayın sayımıyla dolduruldu`, {
-      description: `Doldurulan satırlar sayılmış sayılmaz: rafa bakıp düzeltin ya da “Doğru”ya basın. “Sıradaki” onlarda da durur.${skipped ? ` Sayım birimi değişen ${num(skipped)} kalem atlandı.` : ""}`,
+    const parts = [fill.length ? soz.form.bosSatir(num(fill.length)) : null, extrasToo ? soz.form.ekKalem(num(carriedExtras().length)) : null].filter(Boolean).join(soz.form.ve);
+    toast.success(soz.form.gecenAyinSayimiylaDolduruldu(parts), {
+      description: soz.form.doldurulanSatirlarSayilmisSayilmaz(skipped ? soz.form.sayimBirimiDegisenKalem(num(skipped)) : ""),
     });
   }
 
@@ -1774,9 +1795,9 @@ export function StockCountForm({
     const removed = extras[i];
     setExtras((x) => x.filter((_, j) => j !== i));
     if (!isBlankExtra(removed))
-      toast.message(`"${removed.name.trim() || "Adsız kalem"}" kaldırıldı`, {
-        description: "Sayımı kaydedince silinir.",
-        action: { label: "Geri al", onClick: () => setExtras((x) => [...x.slice(0, i), removed, ...x.slice(i)]) },
+      toast.message(soz.form.kaldirildi(removed.name.trim() || soz.form.adsizKalem), {
+        description: soz.form.sayimiKaydedinceSilinir,
+        action: { label: soz.form.geriAl, onClick: () => setExtras((x) => [...x.slice(0, i), removed, ...x.slice(i)]) },
       });
   };
 
@@ -1788,7 +1809,7 @@ export function StockCountForm({
     setExtras(savedExtras);
     setExtraConflicts([]);
     setDiscardOpen(false);
-    toast.message("Değişiklikler geri alındı");
+    toast.message(soz.form.degisikliklerGeriAlindi);
   }
 
   async function save(confirmed = false) {
@@ -1796,12 +1817,12 @@ export function StockCountForm({
     const bad = invalidLines[0];
     if (bad) {
       document.getElementById(`count-${bad.id}`)?.focus();
-      return toast.error(`${bad.name}: geçersiz miktar`, { description: "Yalnızca sayı yazın; ondalık için virgül kullanın (0,5)." });
+      return toast.error(soz.form.gecersizMiktar(bad.name), { description: soz.form.yalnizcaSayiYazinOndalik });
     }
-    if (extraProblem) return toast.error(!extraProblem.name.trim() ? "Ek kalemin adını yazın" : `${extraProblem.name}: geçersiz miktar ya da fiyat`);
+    if (extraProblem) return toast.error(!extraProblem.name.trim() ? soz.form.ekKaleminAdiniYazin : soz.form.gecersizMiktarYaDa(extraProblem.name));
     // Kontrol edilmemiş doldurma ya da geçen aya göre çok farklı miktar (yazım hatası olabilir): önce sor
     const unchecked = changedLines.filter((l) => prefilled.has(l.id)).length;
-    const unusual = changedLines.filter((l) => unusualOf(l)).map((l) => `${l.name} ${countText(qtyOf(l))} ${l.unitNow ?? l.countUnit}`);
+    const unusual = changedLines.filter((l) => unusualOf(l)).map((l) => `${l.name} ${countText(qtyOf(l))} ${birimAdi(l.unitNow ?? l.countUnit, dil)}`);
     if (!confirmed && (unchecked || unusual.length)) return setSaveCheck({ prefilled: unchecked, unusual });
     setSaveCheck(null);
     setBusy(true);
@@ -1811,20 +1832,20 @@ export function StockCountForm({
       await persist(step);
     } catch (e) {
       unstable_rethrow(e);
-      const partial = step.counts ? "Kalemlerin sayımı kaydedildi; ek kalemler kaydedilemedi. " : "";
+      const partial = step.counts ? soz.form.kalemlerinSayimiKaydedildiEk : "";
       if (unstable_isUnrecognizedActionError(e)) {
         // Panel yeniden yayınlandı, sayfa eski: yeniden denemek hep düşer, yenilemek gerekir (taslak bu cihazda durur)
-        toast.error(STALE_TEXT, {
-          description: `${partial}Yazdıklarınız bu cihazda duruyor; yenileyince “Geri yükle”ye basın.`,
+        toast.error(kitMetin(dil).eylem.guncellendi, {
+          description: soz.form.yazdiklarinizBuCihazdaDuruyor(partial),
           duration: 30_000,
-          action: { label: "Yenile", onClick: () => window.location.reload() },
+          action: { label: soz.form.yenile, onClick: () => window.location.reload() },
         });
       } else {
         // Ağ kesildi ya da sunucu o an yanıt vermedi: yazılanlar ekranda (ve taslakta) duruyor
-        toast.error(step.counts ? "Sayım kaydedildi; ek kalemler kaydedilemedi" : "Kaydedilemedi: bağlantı yok gibi", {
-          description: "Yazdıklarınız bu cihazda duruyor. Bağlantı gelince yeniden deneyin.",
+        toast.error(step.counts ? soz.form.sayimKaydedildiEkKalemler : soz.form.kaydedilemediBaglantiYokGibi, {
+          description: soz.form.yazdiklarinizBuCihazdaDuruyor2,
           duration: 15_000,
-          action: { label: "Tekrar dene", onClick: () => void saveRef.current(true) },
+          action: { label: soz.form.tekrarDene, onClick: () => void saveRef.current(true) },
         });
       }
     } finally {
@@ -1848,8 +1869,8 @@ export function StockCountForm({
     // Formun gördüğü ek kalem listesi: arada başkası kaydettiyse sunucu yazmaz (sayımlardaki base gibi)
     const base = extrasBase(initialExtras);
     if (extrasDirty) {
-      const clean = filledExtras.map((e) => ({ name: e.name.trim(), unit: e.unit.trim().toLocaleUpperCase("tr-TR") || "ADET", qty: parseNumberTR(e.qty) ?? 0 }));
-      const partial = lineCount ? "Kalemlerin sayımı kaydedildi; ek kalemler kaydedilemedi." : undefined;
+      const clean = filledExtras.map((e) => ({ name: e.name.trim(), unit: e.unit.trim().toLocaleUpperCase("tr-TR") || "ADET", qty: parseNumberTR(e.qty) ?? 0 })); // dil-sabit: birimin kaydı
+      const partial = lineCount ? soz.form.kalemlerinSayimiKaydedildiEk2 : undefined;
       if (isAdmin) {
         const prices = filledExtras.map((e) => parseNumberTR(e.unitPrice) ?? 0);
         const ex = await saveStockExtras(
@@ -1860,11 +1881,11 @@ export function StockCountForm({
         );
         if (!ex.ok) return void toast.error(ex.error, { description: partial });
         // Sunucunun yazdığı biçime getir (boş satır düşer, "2,0" → "2"): kayıttan sonra çubuk açık kalmasın
-        setExtras(clean.map((e, i) => ({ name: e.name, unit: e.unit, qty: num(e.qty, 3), unitPrice: num(prices[i], 2), priced: prices[i] > 0 })));
+        setExtras(clean.map((e, i) => ({ name: e.name, unit: e.unit, qty: kutu(e.qty, 3, dil), unitPrice: kutu(prices[i], 2, dil), priced: prices[i] > 0 })));
       } else {
         const ex = await saveStaffStockExtras(month, clean, base, branchId);
         if (!ex.ok) return void toast.error(ex.error, { description: partial });
-        setExtras(ex.data.map((e) => toExtra({ ...e, unitPrice: 0 }, false)));
+        setExtras(ex.data.map((e) => toExtra({ ...e, unitPrice: 0 }, false, dil)));
       }
     }
     setPrefilled(new Set());
@@ -1874,11 +1895,11 @@ export function StockCountForm({
     setSyncingFor(groups);
     // Kaydedilen değerlerle (ertelenmiş sayaç bir tuş geride olabilir)
     const savedCount = countable.filter((l) => qtyOf(l) !== null && !prefilled.has(l.id)).length;
-    toast.success(`${monthLabel} sayımı kaydedildi`, {
+    toast.success(soz.form.sayimiKaydedildi(monthLabel), {
       description: [
-        `${num(savedCount)} / ${num(countable.length)} kalem sayıldı`,
-        clearedLines.length ? `${num(clearedLines.length)} sayım silindi` : null,
-        extrasDirty ? `${num(filledExtras.length)} ek kalem` : null,
+        soz.form.kalemSayildi(num(savedCount), num(countable.length)),
+        clearedLines.length ? soz.form.sayimSilindi(num(clearedLines.length)) : null,
+        extrasDirty ? soz.form.ekKalem(num(filledExtras.length)) : null,
       ]
         .filter(Boolean)
         .join(" · "),
@@ -1904,10 +1925,10 @@ export function StockCountForm({
 
   // Kaydetme çubuğunun başlığı: neyin değiştiği ve varsa kaç geçersiz miktar kaldığı
   const changeLabel = [
-    changedLines.length > clearedLines.length ? `${num(changedLines.length - clearedLines.length)} kalem değişti` : null,
-    clearedLines.length ? `${num(clearedLines.length)} sayım silinecek` : null,
-    extrasDirty ? (changedLines.length ? "ek kalemler" : "Ek kalemler değişti") : null,
-    invalidLines.length ? `${num(invalidLines.length)} geçersiz miktar` : null,
+    changedLines.length > clearedLines.length ? soz.form.kalemDegisti(num(changedLines.length - clearedLines.length)) : null,
+    clearedLines.length ? soz.form.sayimSilinecek(num(clearedLines.length)) : null,
+    extrasDirty ? (changedLines.length ? soz.form.ekKalemler : soz.form.ekKalemlerDegisti) : null,
+    invalidLines.length ? soz.form.gecersizMiktar2(num(invalidLines.length)) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -1924,8 +1945,8 @@ export function StockCountForm({
           tone="neutral"
           live="polite"
           className="no-print"
-          title={`${denied} sayımını yalnız yönetici açar; ${monthLabel} açıldı`}
-          text="Eski bir ayda düzeltme gerekiyorsa yöneticiye haber verin."
+          title={soz.form.sayiminiYalnizYoneticiAcar(denied, monthLabel)}
+          text={soz.form.eskiBirAydaDuzeltme}
         />
       ) : null}
       {draftSize ? (
@@ -1933,15 +1954,15 @@ export function StockCountForm({
           tone="neutral"
           live="polite"
           className="no-print"
-          title={`${draft.by && draft.by !== me ? `${draft.by} bu cihazda` : "Bu cihazda"} kaydedilmemiş ${num(draftSize)} kalemlik sayım var`}
-          text={`${branchLabel ? `${branchLabel} · ` : ""}${monthLabel} sayımı; sayfa kapanmış ya da bağlantı gitmiş olabilir.`}
+          title={soz.form.kaydedilmemisKalemlikSayimVar(draft.by && draft.by !== me ? soz.form.buCihazda(draft.by) : soz.form.buCihazda2, num(draftSize))}
+          text={soz.form.sayimiSayfaKapanmisYa(branchLabel ? `${branchLabel} · ` : "", monthLabel)}
           action={
             <span className="flex flex-wrap gap-1.5">
               <Button size="xs" onClick={restoreDraft}>
-                Geri yükle
+                {soz.form.geriYukle}
               </Button>
               <Button size="xs" variant="ghost" onClick={forgetDraft}>
-                Sil
+                {soz.form.sil}
               </Button>
             </span>
           }
@@ -2021,11 +2042,11 @@ export function StockCountForm({
               meta={
                 <>
                   <span className="tabular">
-                    {num(groupCounted)} / {num(groupTotal)} sayıldı
+                    {soz.form.sayildi3(num(groupCounted), num(groupTotal))}
                   </span>
                   {groupDone ? (
                     <Badge tone="green" dot className="ml-1">
-                      Tamam
+                      {soz.form.tamam2}
                     </Badge>
                   ) : null}
                 </>
@@ -2035,12 +2056,12 @@ export function StockCountForm({
                   <div className="text-right">
                     <span className="block text-sm font-semibold whitespace-nowrap text-ink tabular">{tl(gt.total)}</span>
                     <span className="flex items-center justify-end gap-1 text-xs whitespace-nowrap text-ink-mute tabular">
-                      KDV dahil {tl(gt.totalVat)}
+                      {soz.form.kdvDahil2(tl(gt.totalVat))}
                       {g.mismatches.length ? (
                         <InfoTip
-                          text={`Bu grubun olağan alış KDV'si ${pct(g.rate, 0)} (Ayarlar › Oranlar); KDV dahil tutar her malzemenin Hammaddeler'deki Alış KDV'siyle. Farklı olan: ${g.mismatches
+                          text={soz.form.buGrubunOlaganAlis(pct(g.rate, 0), g.mismatches
                             .map((m) => `${m.name} ${pct(m.vatRate, 0)}`)
-                            .join(", ")}. Faturasını kontrol edin, gerekirse Hammaddeler'de düzeltin.`}
+                            .join(", "))}
                         />
                       ) : null}
                     </span>
@@ -2074,54 +2095,54 @@ export function StockCountForm({
           {!all.length ? (
             <EmptyState
               icon={<ClipboardCheck />}
-              title="Sayılacak kalem yok"
+              title={soz.form.sayilacakKalemYok}
               description={
                 isAdmin ? (
                   <>
-                    Hammaddelerde sayım birimi girilmiş aktif kalem yok.{" "}
+                    {soz.form.hammaddelerdeSayimBirimiGirilmis}{" "}
                     {hammaddelerAcik ? (
                       <Link href="/panel/hammaddeler" className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
-                        Hammaddelere git
+                        {soz.form.hammaddelereGit}
                       </Link>
                     ) : (
-                      "Bütün şubeleri gören yöneticiye haber verin."
+                      soz.form.butunSubeleriGorenYoneticiye
                     )}
                   </>
                 ) : (
-                  "Hammaddelerde sayım birimi girilmiş aktif kalem yok. Yöneticiye haber verin."
+                  soz.form.hammaddelerdeSayimBirimiGirilmis2
                 )
               }
             />
           ) : filter === "empty" && !q.trim() && !group ? (
             <EmptyState
               icon={<ClipboardCheck />}
-              title="Sayılmayan kalem kalmadı"
-              description="Bütün kalemlere miktar yazıldı. Kontrol edip sayımı kaydedin."
+              title={soz.form.sayilmayanKalemKalmadi}
+              description={soz.form.butunKalemlereMiktarYazildi}
               action={
                 <Button variant="secondary" onClick={() => changeFilter("all")}>
-                  Tümünü göster
+                  {soz.form.tumunuGoster}
                 </Button>
               }
             />
           ) : (
             <EmptyState
               icon={<SearchX />}
-              title="Bu süzgece uyan kalem yok"
+              title={soz.form.buSuzgeceUyanKalem}
               description={
                 q.trim()
-                  ? `"${q.trim()}" için sonuç bulunamadı. Yazımı kontrol edin${canAddItem ? "; listede yoksa ekleyin" : " ya da süzgeci temizleyin"}.`
-                  : "Seçili grupta ya da süzgeçte gösterilecek kalem yok."
+                  ? soz.form.icinSonucBulunamadiYazimi(q.trim(), canAddItem ? soz.form.listedeYoksaEkleyin : soz.form.yaDaSuzgeciTemizleyin)
+                  : soz.form.seciliGruptaYaDa
               }
               action={
                 <>
                   {/* Aranıp bulunamayan kalem tek dokunuşla eklenir (ad hazır gelir) */}
                   {canAddItem && q.trim() ? (
                     <Button onClick={() => setAdding({ name: q.trim() })}>
-                      <Plus size={16} /> Listeye ekle
+                      <Plus size={16} />{" "}{soz.form.listeyeEkle}
                     </Button>
                   ) : null}
                   <Button variant="secondary" onClick={clearFilters}>
-                    Süzgeci temizle
+                    {soz.form.suzgeciTemizle}
                   </Button>
                 </>
               }
@@ -2133,21 +2154,21 @@ export function StockCountForm({
       <Card id={EXTRAS_ANCHOR} className="break-inside-avoid scroll-mt-24">
         <CardHeader
           icon={<PackagePlus />}
-          title="Listede olmayanlar"
+          title={soz.form.listedeOlmayanlar}
           description={
             isAdmin
-              ? "Hammaddelerde olmayan ama stokta duran kalemler (elle fiyatlı). Tutar = miktar × birim fiyat."
-              : "Listede olmayan bir şey varsa buraya ekleyin; fiyatını yönetici girer."
+              ? soz.form.hammaddelerdeOlmayanAmaStokta
+              : soz.form.listedeOlmayanBirSey
           }
           meta={
             filledExtras.length ? (
               <>
                 <span className="tabular">
-                  {num(filledExtras.length)} kalem{isAdmin ? ` · ${tl(live.extrasTotal)}` : ""}
+                  {soz.form.kalem(num(filledExtras.length), isAdmin ? ` · ${tl(live.extrasTotal)}` : "")}
                 </span>
                 {unpricedExtras.length ? (
                   <Badge tone="amber" dot className="ml-1">
-                    {num(unpricedExtras.length)} kalemin fiyatı yok
+                    {soz.form.kaleminFiyatiYok(num(unpricedExtras.length))}
                   </Badge>
                 ) : null}
               </>
@@ -2158,11 +2179,11 @@ export function StockCountForm({
               <>
                 {canCarryExtras ? (
                   <Button variant="ghost" className="no-print" onClick={carryExtras}>
-                    <History size={16} /> Geçen ayınkileri getir
+                    <History size={16} />{" "}{soz.form.gecenAyinkileriGetir}
                   </Button>
                 ) : null}
                 <Button variant="secondary" className="no-print" onClick={addExtra}>
-                  <Plus size={16} /> Kalem ekle
+                  <Plus size={16} />{" "}{soz.form.kalemEkle}
                 </Button>
               </>
             ) : undefined
@@ -2176,8 +2197,8 @@ export function StockCountForm({
               risk="veri"
               live="polite"
               className="no-print mb-3"
-              title="Bu liste siz yazarken başkası tarafından da kaydedildi"
-              text={`${extraConflicts.join(", ")} için sizin yazdığınız duruyor; kaydederseniz onunkinin yerine geçer.`}
+              title={soz.form.buListeSizYazarken}
+              text={soz.form.icinSizinYazdiginizDuruyor(extraConflicts.join(", "))}
             />
           ) : null}
           {listDuplicates.length ? (
@@ -2187,28 +2208,28 @@ export function StockCountForm({
               risk="para"
               live="polite"
               className="no-print mb-3"
-              title={`${listDuplicates.join(", ")} sayım listesinde de var: stok iki kez sayılabilir`}
-              text="Aynı kalemse miktarı listedeki satıra yazın ve buradan kaldırın."
+              title={soz.form.sayimListesindeDeVar(listDuplicates.join(", "))}
+              text={soz.form.ayniKalemseMiktariListedeki2}
             />
           ) : null}
           {extras.length ? (
             <>
               {/* Sütun başlıkları (geniş ekranda); telefonda her kutunun kendi yer tutucusu var */}
               <div aria-hidden="true" className={cn("mb-1.5 hidden gap-2 px-1 text-xs font-medium text-ink-mute sm:grid", extraGrid)}>
-                <span>Kalem adı</span>
-                <span>Birim</span>
-                <span className="text-right">Miktar</span>
+                <span>{soz.form.kalemAdi}</span>
+                <span>{soz.form.birim}</span>
+                <span className="text-right">{soz.form.miktar}</span>
                 {isAdmin ? (
                   <>
-                    <span className="text-right">Birim fiyat (₺)</span>
-                    <span className="text-right">Tutar</span>
+                    <span className="text-right">{soz.form.birimFiyat}</span>
+                    <span className="text-right">{soz.form.tutar}</span>
                   </>
                 ) : null}
                 <span />
               </div>
               <datalist id="extra-units">
-                {[...COUNT_UNITS, "PAKET", "KUTU", "ŞİŞE"].map((u) => (
-                  <option key={u} value={u} />
+                {/* dil-sabit: birimin kaydı, ekrana birimAdi yazar */ [...COUNT_UNITS, "PAKET", "KUTU", "ŞİŞE"].map((u) => (
+                  <option key={u} value={birimAdi(u, dil)} />
                 ))}
               </datalist>
               <ul className="space-y-3 sm:space-y-2">
@@ -2223,7 +2244,7 @@ export function StockCountForm({
                       {locked ? (
                         <p className="col-span-10 flex min-h-10 items-center gap-1.5 px-1 text-sm font-medium text-ink sm:col-span-1">
                           <span className="min-w-0 break-words">{e.name}</span>
-                          <InfoTip text="Fiyatı yönetici tarafından girilmiş kalem: adını ve birimini yalnızca yönetici değiştirir. Rafta kalmadıysa miktarını 0 yazın." />
+                          <InfoTip text={soz.form.fiyatiYoneticiTarafindanGirilmis} />
                         </p>
                       ) : (
                         <Input
@@ -2233,8 +2254,8 @@ export function StockCountForm({
                           enterKeyHint="next"
                           onKeyDown={onEnter}
                           onChange={(ev) => updateExtra(i, { name: ev.target.value })}
-                          placeholder="Kalem adı (ör. Peçete)"
-                          aria-label="Kalem adı"
+                          placeholder={soz.form.kalemAdiOrPecete}
+                          aria-label={soz.form.kalemAdi}
                           aria-invalid={nameMissing || undefined}
                           maxLength={120}
                           className="col-span-10 sm:col-span-1"
@@ -2244,7 +2265,7 @@ export function StockCountForm({
                         <span className="order-1 col-span-2 sm:order-last sm:col-span-1" aria-hidden="true" />
                       ) : (
                         <IconButton
-                          label={`${e.name.trim() || "Bu satırı"} kaldır`}
+                          label={soz.form.kaldir(e.name.trim() || soz.form.buSatiri)}
                           tone="danger"
                           className="no-print order-1 col-span-2 justify-self-end sm:order-last sm:col-span-1"
                           onClick={() => removeExtra(i)}
@@ -2253,17 +2274,17 @@ export function StockCountForm({
                         </IconButton>
                       )}
                       {locked ? (
-                        <span className={cn("order-2 flex min-h-10 items-center px-1 text-sm text-ink-mute sm:order-none sm:col-span-1", extraCell)}>{e.unit}</span>
+                        <span className={cn("order-2 flex min-h-10 items-center px-1 text-sm text-ink-mute sm:order-none sm:col-span-1", extraCell)}>{birimAdi(e.unit, dil)}</span>
                       ) : (
                         <Input
-                          value={e.unit}
+                          value={birimAdi(e.unit, dil)}
                           list="extra-units"
                           data-extra-input=""
                           enterKeyHint="next"
                           onKeyDown={onEnter}
-                          onChange={(ev) => updateExtra(i, { unit: ev.target.value.toLocaleUpperCase("tr-TR") })}
-                          placeholder="Birim"
-                          aria-label="Birim"
+                          onChange={(ev) => updateExtra(i, { unit: birimKaydi(ev.target.value.toLocaleUpperCase(dil === "en" ? "en" : "tr-TR"), dil) })}
+                          placeholder={soz.form.birim}
+                          aria-label={soz.form.birim}
                           maxLength={20}
                           // Telefonda listenin oku "ADET"i kesmesin; öneriler odaklanınca yine açılır
                           className={cn(
@@ -2280,9 +2301,9 @@ export function StockCountForm({
                         onKeyDown={onEnter}
                         onFocus={(ev) => ev.currentTarget.select()}
                         onChange={(ev) => updateExtra(i, { qty: ev.target.value })}
-                        placeholder="Miktar"
-                        aria-label={`${e.name.trim() || "Ek kalem"} miktarı (${e.unit || "ADET"})`}
-                        aria-invalid={badNumber(e.qty) || undefined}
+                        placeholder={soz.form.miktar}
+                        aria-label={soz.form.miktari(e.name.trim() || soz.form.ekKalem2, birimAdi(e.unit || "ADET", dil))} /* dil-sabit: birimin kaydı */
+                        aria-invalid={badNumber(e.qty, dil) || undefined}
                         className={cn("cell-input order-2 sm:order-none sm:col-span-1", extraCell)}
                       />
                       {isAdmin ? (
@@ -2293,16 +2314,16 @@ export function StockCountForm({
                             enterKeyHint={last ? "done" : "next"}
                             onKeyDown={onEnter}
                             onChange={(ev) => updateExtra(i, { unitPrice: ev.target.value })}
-                            placeholder="Fiyat ₺"
-                            aria-label={`${e.name.trim() || "Ek kalem"} birim fiyatı (₺, KDV hariç)`}
-                            aria-invalid={badNumber(e.unitPrice) || undefined}
+                            placeholder={soz.form.fiyat}
+                            aria-label={soz.form.birimFiyatiKdvHaric(e.name.trim() || soz.form.ekKalem2)}
+                            aria-invalid={badNumber(e.unitPrice, dil) || undefined}
                             className="cell-input order-2 col-span-4 sm:order-none sm:col-span-1"
                           />
                           <p className="order-3 col-span-12 text-right text-xs text-ink-mute tabular sm:order-none sm:col-span-1 sm:text-sm sm:font-semibold sm:text-ink">
-                            <span className="sm:hidden">Tutar </span>
+                            <span className="sm:hidden">{soz.form.tutar}{" "}</span>
                             {unpriced ? (
-                              <span className="font-medium text-warn" title="Birim fiyatı girilmedi: stok toplamına 0 ₺ girer">
-                                fiyat yok
+                              <span className="font-medium text-warn" title={soz.form.birimFiyatiGirilmediStok}>
+                                {soz.form.fiyatYok}
                               </span>
                             ) : (
                               <span className="font-semibold text-ink">{tl(extraTotal(e))}</span>
@@ -2316,35 +2337,34 @@ export function StockCountForm({
               </ul>
               <div className="no-print mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <p className="min-w-0 flex-1 text-xs text-ink-mute">
-                  Son kutuda Enter yeni satır açar. Boş bırakılan satırlar kaydedilmez.
-                  {isAdmin ? "" : " Rafta kalmayan kalemin miktarını 0 yazın."}
+                  {soz.form.sonKutudaEnterYeni(isAdmin ? "" : soz.form.raftaKalmayanKaleminMiktarini)}
                 </p>
                 <Button variant="ghost" size="sm" onClick={addExtra} className="-mr-2">
-                  <Plus size={15} aria-hidden="true" /> Satır ekle
+                  <Plus size={15} aria-hidden="true" />{" "}{soz.form.satirEkle}
                 </Button>
               </div>
             </>
           ) : (
             <EmptyState
               icon={<PackagePlus />}
-              title="Ek kalem yok"
+              title={soz.form.ekKalemYok}
               description={
                 prevExtras.length
-                  ? `${prevMonthLabel} sayımında ${num(prevExtras.length)} ek kalem vardı (${prevExtras
+                  ? soz.form.sayimindaEkKalemVardi(prevMonthLabel, num(prevExtras.length), prevExtras
                       .slice(0, 3)
                       .map((e) => e.name)
-                      .join(", ")}${prevExtras.length > 3 ? "…" : ""}). Getirip bu ayın miktarını yazın.`
-                  : "Hammaddelerde kaydı olmayan ama rafta duran bir şey varsa (ör. peçete, deterjan) buraya ekleyin; stok toplamına girer."
+                      .join(", "), prevExtras.length > 3 ? "…" : "")
+                  : soz.form.hammaddelerdeKaydiOlmayanAma
               }
               action={
                 <>
                   {prevExtras.length ? (
                     <Button onClick={carryExtras}>
-                      <History size={16} /> Geçen ayınkileri getir
+                      <History size={16} />{" "}{soz.form.gecenAyinkileriGetir}
                     </Button>
                   ) : null}
                   <Button variant="secondary" onClick={addExtra}>
-                    <Plus size={16} /> Kalem ekle
+                    <Plus size={16} />{" "}{soz.form.kalemEkle}
                   </Button>
                 </>
               }
@@ -2360,24 +2380,24 @@ export function StockCountForm({
           <p className="truncate text-sm font-semibold text-ink">{changeLabel}</p>
           {/* Telefonda kısa: ay adı zaten sayfa başlığında */}
           <p className="truncate text-xs text-ink-mute">
-            <span className="max-sm:hidden">{monthLabel} sayımı kaydedilmedi</span>
-            <span className="sm:hidden">Kaydedilmedi</span>
-            {isAdmin ? <span className="tabular"> · toplam {tl(live.total)}</span> : null}
+            <span className="max-sm:hidden">{soz.form.sayimiKaydedilmedi(monthLabel)}</span>
+            <span className="sm:hidden">{soz.form.kaydedilmedi}</span>
+            {isAdmin ? <span className="tabular">{" "}{soz.form.toplam(tl(live.total))}</span> : null}
           </p>
         </div>
         <div className="flex items-center gap-1.5">
-          <Button variant="ghost" onClick={() => setDiscardOpen(true)} disabled={busy} aria-label="Değişikliklerden vazgeç" className="max-sm:size-10 max-sm:px-0">
+          <Button variant="ghost" onClick={() => setDiscardOpen(true)} disabled={busy} aria-label={soz.form.degisikliklerdenVazgec} className="max-sm:size-10 max-sm:px-0">
             <Undo2 size={16} aria-hidden="true" />
-            <span className="max-sm:sr-only">Vazgeç</span>
+            <span className="max-sm:sr-only">{soz.form.vazgec}</span>
           </Button>
-          <Button onClick={() => void save()} disabled={busy} size="lg" title="Kaydet (⌘S / Ctrl+S)" className="max-sm:px-4">
+          <Button onClick={() => void save()} disabled={busy} size="lg" title={soz.form.kaydetSCtrlS} className="max-sm:px-4">
             <Save size={18} aria-hidden="true" />
             {busy ? (
-              "Kaydediliyor…"
+              soz.form.kaydediliyor
             ) : (
               <>
-                <span className="sm:hidden">Kaydet</span>
-                <span className="hidden sm:inline">Sayımı kaydet</span>
+                <span className="sm:hidden">{soz.form.kaydet}</span>
+                <span className="hidden sm:inline">{soz.form.sayimiKaydet}</span>
               </>
             )}
           </Button>
@@ -2392,14 +2412,14 @@ export function StockCountForm({
         <div className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(var(--mobile-nav-h,0px)+0.5rem)] z-30 flex justify-center pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] in-data-[keyboard=open]:hidden lg:hidden">
           <div
             role="region"
-            aria-label="Sayım ilerlemesi ve kaydetme"
+            aria-label={soz.form.sayimIlerlemesiVeKaydetme}
             className="pointer-events-auto flex w-full max-w-2xl items-center gap-2 rounded-card bg-surface py-2 pr-2 pl-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong"
           >
             <div className="min-w-0 flex-1">
               <p className="flex items-baseline gap-1 text-sm font-semibold text-ink tabular">
                 <span className={cn(complete && "text-good")}>{num(counted)}</span>
                 <span className="font-medium text-ink-mute">/ {num(countable.length)}</span>
-                <span className="truncate text-xs font-medium text-ink-mute">{complete ? "tamam" : "sayıldı"}</span>
+                <span className="truncate text-xs font-medium text-ink-mute">{complete ? soz.form.tamam3 : soz.form.sayildi2}</span>
               </p>
               {/* Dolum genişlikle değil ölçekle kayar: her karede sayfa yeniden yerleştirilmez (yazarken hep görünür) */}
               <div className="mt-1 h-1 overflow-hidden rounded-full bg-panel-deep" aria-hidden="true">
@@ -2409,7 +2429,7 @@ export function StockCountForm({
                 />
               </div>
               <p className={cn("mt-1 truncate text-xs", invalidLines.length ? "font-medium text-bad" : dirty ? "font-medium text-info" : "text-ink-mute")}>
-                {dirty ? changeLabel || "Kaydedilmedi" : counted ? "Kayıtlı" : "Miktarları yazıp kaydedin"}
+                {dirty ? changeLabel || soz.form.kaydedilmedi : counted ? soz.form.kayitli : soz.form.miktarlariYazipKaydedin}
               </p>
             </div>
             {remaining > 0 ? (
@@ -2417,22 +2437,22 @@ export function StockCountForm({
               <button
                 type="button"
                 onClick={goNextEmpty}
-                aria-label="Sıradaki sayılmamış kaleme git"
-                title="Sıradaki sayılmamış kaleme git"
+                aria-label={soz.form.siradakiSayilmamisKalemeGit}
+                title={soz.form.siradakiSayilmamisKalemeGit}
                 className="flex h-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full bg-surface px-2 text-ink-soft ring-1 ring-line ring-inset transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
               >
                 <ArrowDown size={16} aria-hidden="true" />
-                <span className="text-[11px] leading-none font-medium">Sıradaki</span>
+                <span className="text-[11px] leading-none font-medium">{soz.form.siradaki}</span>
               </button>
             ) : null}
             {dirty ? (
-              <IconButton label="Değişikliklerden vazgeç" onClick={() => setDiscardOpen(true)} disabled={busy} className="size-11">
+              <IconButton label={soz.form.degisikliklerdenVazgec} onClick={() => setDiscardOpen(true)} disabled={busy} className="size-11">
                 <Undo2 size={18} />
               </IconButton>
             ) : null}
             <Button onClick={() => void save()} disabled={busy || !dirty} className="h-11 px-4">
               <Save size={17} aria-hidden="true" />
-              {busy ? "Kaydediliyor…" : "Kaydet"}
+              {busy ? soz.form.kaydediliyor : soz.form.kaydet}
             </Button>
           </div>
         </div>
@@ -2443,25 +2463,25 @@ export function StockCountForm({
         onClose={() => setSaveCheck(null)}
         onConfirm={() => void save(true)}
         tone="primary"
-        title="Kaydetmeden önce kontrol edin"
+        title={soz.form.kaydetmedenOnceKontrolEdin}
         description={[
-          saveCheck?.prefilled ? `${num(saveCheck.prefilled)} kalem geçen ayın miktarıyla dolu ve kontrol edilmedi.` : null,
+          saveCheck?.prefilled ? soz.form.kalemGecenAyinMiktariyla(num(saveCheck.prefilled)) : null,
           saveCheck?.unusual.length
-            ? `Geçen aya göre çok farklı: ${saveCheck.unusual.slice(0, 3).join(", ")}${saveCheck.unusual.length > 3 ? ` ve ${num(saveCheck.unusual.length - 3)} kalem daha` : ""} (yazım hatası olabilir).`
+            ? soz.form.gecenAyaGoreCok(saveCheck.unusual.slice(0, 3).join(", "), saveCheck.unusual.length > 3 ? soz.form.veKalemDaha(num(saveCheck.unusual.length - 3)) : "")
             : null,
-          "Yine de kaydedilsin mi?",
+          soz.form.yineDeKaydedilsinMi,
         ]
           .filter(Boolean)
           .join(" ")}
-        confirmLabel="Yine de kaydet"
+        confirmLabel={soz.form.yineDeKaydet}
       />
       <ConfirmDialog
         open={discardOpen}
         onClose={() => setDiscardOpen(false)}
         onConfirm={discard}
-        title="Kaydedilmemiş değişiklikler silinsin mi?"
-        description={`${monthLabel} sayımında yazdığınız ama kaydetmediğiniz miktarlar son kayda döner. Kaydedilmiş sayım değişmez.`}
-        confirmLabel="Değişiklikleri sil"
+        title={soz.form.kaydedilmemisDegisikliklerSilinsin}
+        description={soz.form.sayimindaYazdiginizAma(monthLabel)}
+        confirmLabel={soz.form.degisiklikleriSil}
       />
       {adding && addItem ? (
         <AddCountItemDialog
@@ -2484,9 +2504,9 @@ export function StockCountForm({
           setLeaveHref(null);
           if (href) router.push(href);
         }}
-        title="Kaydedilmemiş sayım var"
-        confirmLabel="Kaydetmeden geç"
-        description={`${monthLabel} sayımında yazdığınız miktarlar henüz kaydedilmedi; başka aya, şubeye ya da sayfaya geçerseniz kaybolur. Kalmak için Vazgeç'e basıp Kaydet'i kullanın.`}
+        title={soz.form.kaydedilmemisSayimVar}
+        confirmLabel={soz.form.kaydetmedenGec}
+        description={soz.form.sayimindaYazdiginizMiktarlarHenuz(monthLabel)}
       />
     </div>
   );

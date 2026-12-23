@@ -4,23 +4,23 @@
 // Çalıştırma: npx tsx --test tests/sayim-hiz.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { parseCount } from "../src/lib/calc/adet";
 import {
   countedLineIds,
   formProgress,
   formQty,
   groupProgress,
   invalidCount,
-  parseCount,
   withoutId,
   type FormQtyLine,
 } from "../src/app/panel/sayim/logic";
 import { parseNumberTR } from "../src/lib/calc/expr";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 const line = (id: number, over: Partial<FormQtyLine> = {}): FormQtyLine => ({ id, archived: false, qty: null, unitNow: "KG", countUnit: "KG", ...over });
 
 test("formQty: arşiv satırı kayıtlı miktar, boş kutu sayılmadı, KG'de nokta ondalık, ADET'te binlik", () => {

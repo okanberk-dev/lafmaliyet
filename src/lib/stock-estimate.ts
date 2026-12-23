@@ -401,9 +401,8 @@ export function stockQty(own: number, d: { unit: string; factor: number }, dil: 
 }
 
 /** Eşik alanının değeri (sayım biriminde, binlik ayraçsız): 2500 gr → "2,5" */
-export function thresholdInputValue(own: number | null, factor: number): string {
-  if (own === null) return "";
-  return String(Math.round((own / factor) * 1000) / 1000).replace(".", ",");
+export function thresholdInputValue(own: number | null, factor: number, dil: Dil = "tr"): string {
+  return own === null ? "" : ortakBicim(dil).sayiGirdisi(own / factor, 3);
 }
 
 /**

@@ -4,6 +4,8 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
+import { stokHata } from "@/lib/stok-hata-metin";
 import { isPanelAssistantVia } from "@/lib/activity-via";
 import { BRANCH_ID_MAX, tillBranches, zFormBranch } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
@@ -30,7 +32,7 @@ import { ekranAcikOlmali, paraAcikOlmali } from "@/server/ekran-tipi";
 const entrySchema = z.object({
   kind: z.enum(ENTRY_FORM_KINDS),
   date: zDate,
-  lines: z.array(stockEntryLineSchema).min(1, "En az bir satır girin").max(STOCK_ENTRY_MAX_LINES, `Bir kayıtta en çok ${STOCK_ENTRY_MAX_LINES} satır`),
+  lines: z.array(stockEntryLineSchema).min(1, zMetin(stokHata, (m) => m.enAzBirSatirGirin)).max(STOCK_ENTRY_MAX_LINES, zMetin(stokHata, (m) => m.birKayittaEnCokSatir(STOCK_ENTRY_MAX_LINES))),
   supplier: zOptText(120),
   /** Düzeltmede neden zorunlu */
   note: zOptText(300),
@@ -48,22 +50,20 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
     const { branchId: raw, ...d } = entrySchema.parse(input);
     // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi formBranch'ten
     const admin = me.role === "admin";
-    if (d.kind === "duzeltme" && !admin) throw new UserError("Düzeltmeyi yalnız yönetici yapar");
-    if (d.kind === "duzeltme" && !d.note) throw new UserError("Düzeltmenin nedenini yazın");
-    if (!admin && d.lines.some((l) => l.amount !== null && l.amount !== undefined)) throw new UserError("Tutarı yalnız yönetici girer");
-    if (d.invoiceId && !admin) throw new UserError("Faturaya bağlamayı yalnız yönetici yapar");
-    if (d.invoiceId && d.kind !== "giris") throw new UserError("Yalnız mal girişi faturaya bağlanır");
+    if (d.kind === "duzeltme" && !admin) throw new UserError(dilli(stokHata, (m) => m.duzeltmeyiYalnizYoneticiYapar));
+    if (d.kind === "duzeltme" && !d.note) throw new UserError(dilli(stokHata, (m) => m.duzeltmeninNedeniniYazin));
+    if (!admin && d.lines.some((l) => l.amount !== null && l.amount !== undefined)) throw new UserError(dilli(stokHata, (m) => m.tutariYalnizYoneticiGirer));
+    if (d.invoiceId && !admin) throw new UserError(dilli(stokHata, (m) => m.faturayaBaglamayiYalnizYoneticiYapar));
+    if (d.invoiceId && d.kind !== "giris") throw new UserError(dilli(stokHata, (m) => m.yalnizMalGirisiFaturayaBaglanir));
     for (const l of d.lines) {
-      const issue = entryLineIssue(d.kind, l);
-      if (issue) throw new UserError(issue);
+      if (entryLineIssue(d.kind, l)) throw new UserError(ikiDilde((dil) => entryLineIssue(d.kind, l, dil)!));
     }
     const today = businessDate();
     // Personel ve müdür her zaman bugünün iş gününe yazar: gece açık kalan sekmenin dünkü günü yok sayılır
     const date = admin ? d.date : today;
-    const dayIssue = entryDayIssue(date, today);
-    if (dayIssue) throw new UserError(dayIssue);
+    if (entryDayIssue(date, today)) throw new UserError(ikiDilde((dil) => entryDayIssue(date, today, "giris", dil)!));
     // "kasa:" öneki kasanın anahtarlarına ayrılmıştır (kasa:<şube>:<anahtar>): panel onu taklit edemez
-    if (d.clientKey?.startsWith("kasa:")) throw new UserError("Geçersiz form anahtarı; sayfayı yenileyin");
+    if (d.clientKey?.startsWith("kasa:")) throw new UserError(dilli(stokHata, (m) => m.gecersizFormAnahtariSayfayiYenileyin));
     const branchId = await formBranch(raw, "count");
     // Şubelerle sınırlı yönetici yalnız kendi şubesinin faturasına bağlar
     if (d.invoiceId && kapsamliKisiOf(me)) {
@@ -96,7 +96,7 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
 
 const voidSchema = z.object({
   id: z.number().int().positive(),
-  reason: z.string().trim().min(3, "İptalin nedenini yazın").max(300),
+  reason: z.string().trim().min(3, zMetin(stokHata, (m) => m.iptalinNedeniniYazin)).max(300),
 });
 
 /**
@@ -141,7 +141,7 @@ export async function voidStockEntry(input: z.input<typeof voidSchema>) {
         .returning({ id: s.stockEntries.id, kind: s.stockEntries.kind, date: s.stockEntries.date, branchId: s.stockEntries.branchId, ingredientId: s.stockEntries.ingredientId, enteredQty: s.stockEntries.enteredQty, enteredUnit: s.stockEntries.enteredUnit });
       return done.find((r) => r.id === id) ?? null;
     });
-    if (!row) throw new UserError("Kayıt bulunamadı ya da zaten iptal edilmiş");
+    if (!row) throw new UserError(dilli(stokHata, (m) => m.kayitBulunamadiYaDaZaten));
     const [ing] = await db.select({ name: s.ingredients.name }).from(s.ingredients).where(eq(s.ingredients.id, row.ingredientId));
     await logActivity(me, `${STOCK_ENTRY_LABEL[row.kind]} iptal edildi`, `${row.date}: ${ing?.name ?? `#${row.ingredientId}`} ${num(row.enteredQty)} ${row.enteredUnit} · ${reason}`, { branchId: row.branchId });
     refresh();
@@ -149,14 +149,14 @@ export async function voidStockEntry(input: z.input<typeof voidSchema>) {
   });
 }
 
-const zBranch = z.string().trim().min(1, "Şube seçin").max(BRANCH_ID_MAX);
+const zBranch = z.string().trim().min(1, zMetin(stokHata, (m) => m.subeSecin)).max(BRANCH_ID_MAX);
 
 const transferSchema = z.object({
   /** Çıkan ve giren şube (etkin fiziksel şubeler; kasası olan) */
   fromBranchId: zBranch,
   toBranchId: zBranch,
   date: zDate,
-  lines: z.array(stockEntryLineSchema).min(1, "En az bir satır girin").max(STOCK_ENTRY_MAX_LINES, `Bir kayıtta en çok ${STOCK_ENTRY_MAX_LINES} satır`),
+  lines: z.array(stockEntryLineSchema).min(1, zMetin(stokHata, (m) => m.enAzBirSatirGirin)).max(STOCK_ENTRY_MAX_LINES, zMetin(stokHata, (m) => m.birKayittaEnCokSatir(STOCK_ENTRY_MAX_LINES))),
   note: zOptText(300),
   clientKey: zClientKey,
 });
@@ -171,20 +171,17 @@ export async function addStockTransfer(input: z.input<typeof transferSchema>) {
     const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/sayim/mal-girisi");
     const d = transferSchema.parse(input);
-    const same = transferIssue(d.fromBranchId, d.toBranchId);
-    if (same) throw new UserError(same);
+    if (transferIssue(d.fromBranchId, d.toBranchId)) throw new UserError(ikiDilde((dil) => transferIssue(d.fromBranchId, d.toBranchId, dil)!));
     for (const l of d.lines) {
-      const issue = entryLineIssue("transfer", l);
-      if (issue) throw new UserError(issue);
+      if (entryLineIssue("transfer", l)) throw new UserError(ikiDilde((dil) => entryLineIssue("transfer", l, dil)!));
     }
     const today = businessDate();
-    const dayIssue = entryDayIssue(d.date, today, "transfer");
-    if (dayIssue) throw new UserError(dayIssue);
-    if (d.clientKey?.startsWith("kasa:")) throw new UserError("Geçersiz form anahtarı; sayfayı yenileyin");
+    if (entryDayIssue(d.date, today, "transfer")) throw new UserError(ikiDilde((dil) => entryDayIssue(d.date, today, "transfer", dil)!));
+    if (d.clientKey?.startsWith("kasa:")) throw new UserError(dilli(stokHata, (m) => m.gecersizFormAnahtariSayfayiYenileyin));
     for (const b of [d.fromBranchId, d.toBranchId]) kapsamKaydiKapisi(b, me);
     const tills = tillBranches(await listBranches());
     const name = (id: string) => tills.find((b) => b.id === id)?.name;
-    if (!name(d.fromBranchId) || !name(d.toBranchId)) throw new UserError("Şube bulunamadı (kasası olan etkin şube olmalı); sayfayı yenileyin");
+    if (!name(d.fromBranchId) || !name(d.toBranchId)) throw new UserError(dilli(stokHata, (m) => m.subeBulunamadiKasasiOlanEtkin));
     // Transfer maliyeti taşır: iki ucun da para birimi ekranda gösterilebilmeli (P3; kapı seçili kapsama yukarıda bakar)
     await paraAcikOlmali("/panel/sayim/mal-girisi", d.fromBranchId);
     await paraAcikOlmali("/panel/sayim/mal-girisi", d.toBranchId);

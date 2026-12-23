@@ -2,7 +2,6 @@
 // §9.1, §9.3) saf kuralları: transfer satırlarının defter hareketleri ve gelen transferin çıkan şubenin FIFO maliyeti, kalemleri
 // gelmiş faturaya bağlı mal girişinin düşmesi, stok kipi. Veritabanlı: tests/stok-defteri-transfer-db.test.ts.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { walkFifo } from "../src/lib/stok-defteri";
@@ -20,9 +19,10 @@ import {
 } from "../src/lib/stok-defteri/mal-girisi";
 import { STOCK_LEDGER_GROUP } from "../src/lib/branch-settings/groups";
 import { MOTOR_DOSYALARI } from "./helpers/bolunmus-kaynak";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const row = (o: Partial<StockEntryRow> & Pick<StockEntryRow, "id" | "qty">): StockEntryRow => ({ date: "2026-12-03", kind: "giris", ingredientId: 1, amount: null, voidedAt: null, ...o });
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const read = (p: string) => yalinKaynak(p);
 
 test("transfer satırı: artı miktar, tutar yok, iki ayrı şube", () => {
   assert.equal(STOCK_ENTRY_LABEL.transfer, "Transfer");

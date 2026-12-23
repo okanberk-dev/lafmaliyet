@@ -4,6 +4,9 @@ import { and, desc, eq, inArray, isNull, lte } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import type { Dil } from "@/lib/dil";
+import { dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
+import { stokHata } from "@/lib/stok-hata-metin";
 import { countFactor } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
 import { monthLabel } from "@/lib/format";
@@ -14,6 +17,7 @@ import { branchStockModel, loadLedgerView } from "@/server/data/stok-defteri";
 import { assertMonthOpen } from "@/server/closed-period";
 import { addToLedgerOpening, resealLedgerPeriod, sealLedgerPeriod } from "@/server/stok-defteri-muhur";
 import { ledgerBranchLock } from "@/server/stok-defteri-muhurlu";
+import { istekDili } from "@/server/dil";
 import { getDb, schema as s } from "@/server/db";
 import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 import { invoiceSourceOf } from "@/server/parasut/accounts";
@@ -31,7 +35,7 @@ import { paraKaydiKilidi } from "@/server/para";
  * Gelir-gider tablolarına hiçbir şey yazılmaz, hiçbir ayın rakamı değişmez (§6.2).
  */
 
-const zBranch = z.string().trim().min(1, "Şube seçin").max(40);
+const zBranch = z.string().trim().min(1, zMetin(stokHata, (m) => m.subeSecin)).max(40);
 
 /** Aynı şubenin iki başlatma / durdurma isteği aynı anda işlenmesin (işlem bitince bırakılır; tek tanım, mühür ve elle stok hareketiyle aynı anahtar) */
 const branchLock = ledgerBranchLock;
@@ -53,8 +57,7 @@ export async function startStockLedger(input: { branchId: string; month: string 
     await paraAcikOlmali("/panel/sayim/eldeki", branchId);
     const month = zMonth.parse(input.month);
     const view = await loadLedgerView(branchId, new Date(), { moves: false });
-    const issue = startIssue({ ...view.start.check, month });
-    if (issue) throw new UserError(issue);
+    if (startIssue({ ...view.start.check, month })) throw new UserError(ikiDilde((dil) => startIssue({ ...view.start.check, month }, dil)!));
     const startsOn = startsOnFor(month);
     const db = getDb();
     const row = await db.transaction(async (tx) => {
@@ -67,8 +70,8 @@ export async function startStockLedger(input: { branchId: string; month: string 
         .from(s.stockLedgerPeriods)
         .where(eq(s.stockLedgerPeriods.branchId, branchId))
         .orderBy(desc(s.stockLedgerPeriods.openingCountMonth));
-      const again = startIssue({ ...view.start.check, open: rows.some((r) => r.status === "acik"), lastOpening: rows[0]?.month ?? null, month });
-      if (again) throw new UserError(again);
+      const again = (dil: Dil) => startIssue({ ...view.start.check, open: rows.some((r) => r.status === "acik"), lastOpening: rows[0]?.month ?? null, month }, dil);
+      if (again("tr")) throw new UserError(ikiDilde((dil) => again(dil)!));
       const [created] = await tx
         .insert(s.stockLedgerPeriods)
         .values({ branchId, openingCountMonth: month, startsOn, status: "acik", createdBy: me.name })
@@ -102,7 +105,7 @@ export async function stopStockLedger(input: { branchId: string }) {
         .where(and(eq(s.stockLedgerPeriods.branchId, branchId), eq(s.stockLedgerPeriods.status, "acik")))
         .returning({ id: s.stockLedgerPeriods.id, month: s.stockLedgerPeriods.openingCountMonth });
     });
-    if (!stopped.length) throw new UserError("Bu şubede açık sürekli stok yok.");
+    if (!stopped.length) throw new UserError(dilli(stokHata, (m) => m.buSubedeAcikSurekliStok));
     const [branch] = await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId));
     await logActivity(me, "Sürekli stok durduruldu", `${branch?.name ?? branchId} · ${monthLabel(stopped[0].month)} sayımından açılan dönem`, { branchId });
     refresh();
@@ -187,7 +190,7 @@ export async function resealStockLedger(input: { branchId: string; periodId: num
       console.error("Sürekli stok yeniden mühürlendi; işlem geçmişine yazılamadı", e);
     }
     refresh();
-    return { periodId: res.periodId, closingMonth: res.closingMonth, sealNo: res.sealNo, changed: res.changed, moves: res.moves, text: resealDoneText(res) };
+    return { periodId: res.periodId, closingMonth: res.closingMonth, sealNo: res.sealNo, changed: res.changed, moves: res.moves, text: resealDoneText(res, await istekDili()) };
   });
 }
 
@@ -207,7 +210,7 @@ export async function addToStockLedgerOpening(input: { branchId: string; periodI
     const key = z.string().max(200_000).parse(input.key);
     const res = await addToLedgerOpening(branchId, { by: me.name, periodId, expectKey: key });
     if (res.status !== "eklendi") throw new UserError(res.reason);
-    const text = openingAdditionDoneText({ count: res.added.length, previousValue: res.previousValue, value: res.value });
+    const text = openingAdditionDoneText({ count: res.added.length, previousValue: res.previousValue, value: res.value }, await istekDili());
     let name = branchId;
     try {
       const [branch] = await getDb().select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId));
@@ -231,8 +234,8 @@ export async function addToStockLedgerOpening(input: { branchId: string; periodI
 /** Yalnız GEÇMİŞ ayın sayımı sıfırlanır: bu ayın sayımı ay sonunda yapılır, ileri tarihli deneme sayımı da sıfırlanmaz */
 function assertCountMonth(month: string, now: Date) {
   const thisMonth = businessDate(now).slice(0, 7);
-  if (month > thisMonth) throw new UserError("İleri tarihli bir ayın sayımı sıfırlanmaz.");
-  if (month === thisMonth) throw new UserError("Bu ayın sayımı ay sonunda yapılır; kalanları 0 sayma yalnız geçmiş ayın sayımında yapılır.");
+  if (month > thisMonth) throw new UserError(dilli(stokHata, (m) => m.ileriTarihliBirAyinSayimi));
+  if (month === thisMonth) throw new UserError(dilli(stokHata, (m) => m.buAyinSayimiAySonunda));
 }
 
 /**
@@ -255,9 +258,9 @@ export async function zeroRemainingCounts(input: { branchId: string; month: stri
     assertCountMonth(month, now);
     const model = await branchStockModel(branchId);
     const counts = sheetCounts(model.stockSheet(month));
-    if (!counts.total) throw new UserError("Bu ayın sayım listesi boş.");
-    if (counts.counted === 0) throw new UserError("Bu ayın sayımı hiç başlamadı: önce sayımı yapın, kalanlar 0 sayılır.");
-    if (!counts.missing.length) throw new UserError("Bu ayın sayımı zaten tam: boş kalem yok.");
+    if (!counts.total) throw new UserError(dilli(stokHata, (m) => m.buAyinSayimListesiBos));
+    if (counts.counted === 0) throw new UserError(dilli(stokHata, (m) => m.buAyinSayimiHicBaslamadi));
+    if (!counts.missing.length) throw new UserError(dilli(stokHata, (m) => m.buAyinSayimiZatenTam));
     const db = getDb();
     const filledAt = new Date();
     const done = await db.transaction(async (tx) => {
@@ -269,7 +272,7 @@ export async function zeroRemainingCounts(input: { branchId: string; month: stri
         .from(s.stockLedgerPeriods)
         .where(and(eq(s.stockLedgerPeriods.branchId, branchId), eq(s.stockLedgerPeriods.openingCountMonth, month)))
         .limit(1);
-      if (opened) throw new UserError("Sürekli stok bu sayımdan açıldı; sayım artık değiştirilemez.");
+      if (opened) throw new UserError(dilli(stokHata, (m) => m.surekliStokBuSayimdanAcildi));
       const ids = counts.missing.map((m) => m.ingredientId);
       const ings = await tx.select({ id: s.ingredients.id, countUnit: s.ingredients.countUnit }).from(s.ingredients).where(inArray(s.ingredients.id, ids));
       await tx.insert(s.months).values({ month, branchId }).onConflictDoNothing();
@@ -279,7 +282,7 @@ export async function zeroRemainingCounts(input: { branchId: string; month: stri
         .values(ings.map((i) => ({ month, branchId, ingredientId: i.id, qty: 0, factor: countFactor(i.countUnit), countedBy: me.name, updatedAt: filledAt })))
         .onConflictDoNothing({ target: [s.stockCounts.month, s.stockCounts.branchId, s.stockCounts.ingredientId] })
         .returning({ id: s.stockCounts.ingredientId });
-      if (!inserted.length) throw new UserError("Boş kalem kalmadı (arada başkası kaydetti); sayfayı yenileyin.");
+      if (!inserted.length) throw new UserError(dilli(stokHata, (m) => m.bosKalemKalmadiAradaBaskasi));
       const [fill] = await tx
         .insert(s.stockCountZeroFills)
         .values({ branchId, month, ingredientIds: inserted.map((r) => r.id), filledAt, filledBy: me.name })
@@ -314,14 +317,14 @@ export async function undoZeroFill(input: { branchId: string; fillId: number }) 
         .from(s.stockCountZeroFills)
         .where(and(eq(s.stockCountZeroFills.id, fillId), eq(s.stockCountZeroFills.branchId, branchId), isNull(s.stockCountZeroFills.undoneAt)))
         .for("update");
-      if (!fill) throw new UserError("Geri alınacak kayıt bulunamadı (zaten geri alınmış olabilir).");
+      if (!fill) throw new UserError(dilli(stokHata, (m) => m.geriAlinacakKayitBulunamadiZaten));
       await assertMonthOpen(tx, fill.month);
       const [opened] = await tx
         .select({ id: s.stockLedgerPeriods.id })
         .from(s.stockLedgerPeriods)
         .where(and(eq(s.stockLedgerPeriods.branchId, branchId), eq(s.stockLedgerPeriods.openingCountMonth, fill.month)))
         .limit(1);
-      if (opened) throw new UserError("Sürekli stok bu sayımdan açıldı; sıfırlananlar artık boşa döndürülemez.");
+      if (opened) throw new UserError(dilli(stokHata, (m) => m.surekliStokBuSayimdanAcildi2));
       const removed = await tx
         .delete(s.stockCounts)
         .where(
@@ -359,10 +362,10 @@ export async function acceptInvoicesToStock(input: { branchId: string; invoiceId
     await paraAcikOlmali("/panel/sayim/eldeki", branchId);
     const wanted = input.invoiceIds === null ? null : z.array(z.number().int().positive()).min(1).max(500).parse(input.invoiceIds);
     const view = await loadLedgerView(branchId);
-    if (view.current?.status !== "acik") throw new UserError("Bu şubede açık sürekli stok yok.");
+    if (view.current?.status !== "acik") throw new UserError(dilli(stokHata, (m) => m.buSubedeAcikSurekliStok));
     const waiting = view.pending.filter((e) => e.kind === "kabul");
     const targets = waiting.filter((e) => wanted === null || wanted.includes(Number(e.key)));
-    if (!targets.length) throw new UserError("Stoğa eklenecek bekleyen fatura yok (sayfayı yenileyin).");
+    if (!targets.length) throw new UserError(dilli(stokHata, (m) => m.stogaEklenecekBekleyenFaturaYok));
     const today = businessDate(new Date());
     const db = getDb();
     const added = await db.transaction(async (tx) => {
@@ -403,7 +406,7 @@ export async function pullInvoicesNow(input: { branchId: string }) {
     kapsamKaydiKapisi(branchId, me);
     await paraAcikOlmali("/panel/sayim/eldeki", branchId);
     const source = await invoiceSourceOf(branchId);
-    if (!source.linked) throw new UserError("Bu şubede fatura bağlantısı yok.");
+    if (!source.linked) throw new UserError(dilli(stokHata, (m) => m.buSubedeFaturaBaglantisiYok));
     const [last] = await getDb()
       .select({ at: s.parasutSyncRuns.startedAt })
       .from(s.parasutSyncRuns)
@@ -411,7 +414,7 @@ export async function pullInvoicesNow(input: { branchId: string }) {
       .orderBy(desc(s.parasutSyncRuns.startedAt))
       .limit(1);
     const wait = last ? Math.ceil(PULL_MIN_GAP_SECONDS - (Date.now() - last.at.getTime()) / 1000) : 0;
-    if (wait > 0) throw new UserError(`Faturalar az önce çekildi; ${wait} saniye sonra yeniden deneyin.`);
+    if (wait > 0) throw new UserError(dilli(stokHata, (m) => m.faturalarAzOnceCekildiSaniye(wait)));
     const res = await runParasutSync(null, source.account);
     if (!res.ok) throw new UserError(res.error);
     const name = (await getDb().select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)))[0]?.name ?? branchId;

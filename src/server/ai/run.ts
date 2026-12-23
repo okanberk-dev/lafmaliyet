@@ -17,6 +17,7 @@
 
 import { zMetin } from "@/lib/dil/hata";
 import { fotoHata } from "@/lib/foto-hata-metin";
+import { kalemOneriHata } from "@/lib/kalem-oneri-hata-metin";
 import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 
@@ -185,24 +186,6 @@ const MATCH_TEXT: Partial<Record<AiErrorCode, string>> = {
   busy: "AI önerisi başka bir sekmede sürüyor; bitince sayfayı yenileyin.",
 };
 
-/** Fatura kalemine öneride yöneticinin göreceği metinler (Bekleyen girişler, Paraşüt): her biri elle bağlamaya yollar */
-const LINE_TEXT: Partial<Record<AiErrorCode, string>> = {
-  nokey: "Yapay zekâ önerisi bu ortamda kurulu değil; elle bağlayın.",
-  off: "Fatura kalemi önerisi kapalı (Ayarlar › Fotoğraftan okuma); elle bağlayın.",
-  timeout: "Yanıt çok uzun sürdü. Yeniden deneyin ya da elle bağlayın.",
-  connection: "Servise ulaşılamadı. İnterneti kontrol edip yeniden deneyin.",
-  rate: "Servis şu an yoğun. Biraz sonra yeniden deneyin.",
-  overloaded: "Servis şu an yanıt vermiyor. Biraz sonra yeniden deneyin.",
-  auth: "Servisin anahtarı geçersiz (ANTHROPIC_API_KEY); elle bağlayın.",
-  billing: "Servisin kredisi bitmiş; elle bağlayın.",
-  toolarge: "İstek çok büyük; yöneticiye haber verin.",
-  badrequest: "Servis isteği kabul etmedi; elle bağlayın.",
-  refusal: "Bu kalem için öneri alınamadı; elle bağlayın.",
-  incomplete: "Yanıt yarım kaldı. Yeniden deneyin.",
-  invalid: "Yanıt anlaşılamadı; elle bağlayın.",
-  busy: "Bu kalem için öneri zaten soruluyor; biraz sonra sayfayı yenileyin.",
-};
-
 /** "tarama": köşe ipucu; metni ekrana çıkmaz (yapay zekâ yoksa tarama sessizce kodun sonucuyla sürer) */
 export type AiSubject = "foto" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem" | "ozet";
 
@@ -227,9 +210,8 @@ export function aiErrorText(code: AiErrorCode, cap?: number, subject: AiSubject 
     if (t) return t;
   }
   if (subject === "kalem") {
-    if (code === "cap") return `Fatura kalemi önerisinin bugünkü sınırı doldu (${cap ?? "?"} çağrı); elle bağlayın.`;
-    const t = LINE_TEXT[code];
-    if (t) return t;
+    if (code === "cap") return zMetin(kalemOneriHata, (m) => m.cap(cap ?? "?"));
+    if (code !== "photo-limit") return kalemOneriHata.tr[code];
   }
   if (subject === "eslestirme") {
     if (code === "cap") return `AI önerisinin bugünkü sınırı doldu (${cap ?? "?"} parti); hammaddeyi elle seçin.`;
