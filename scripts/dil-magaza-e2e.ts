@@ -1,6 +1,7 @@
 /**
  * Mağazanın ekranları İngilizce (docs/DIL.md › Hangi ekran İngilizce), gerçek tarayıcıda ve telefon genişliğinde: Kenya
- * mağazasının müdürü ve personeli (dili İngilizce seçilmiş) mağazanın her yolunu, belgelerin her türünü ve durumunu açar.
+ * mağazasının müdürü ve personeli (dili İngilizce seçilmiş) mağazanın her yolunu, belgelerin her türünü ve durumunu açar;
+ * İngilizce seçmiş yönetici de mağaza seçiliyken aynı sayfaları, mağazanın Satışlar'ını ve Kaçak raporunu.
  *
  * 1. Her sayfada görünen metin, erişilebilir adlar (aria-label, placeholder, title, alt), sekmenin adı ve baskı görünümü
  *    İngilizce: Türkçe harfli ya da harfsiz Türkçe sözcük yok; yatay taşma yok.
@@ -16,7 +17,7 @@
  *   NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/dil-magaza-e2e.ts
  *
  * Seçenekler (ortam): E2E_PORT (3955), E2E_KANAL (chrome: kurulu Chrome), E2E_KLASOR (derlenmiş panel başka klasördeyse),
- * E2E_KISI (mudur | personel: yalnız o kişi), E2E_DUGMESIZ=1 (2. adım atlanır).
+ * E2E_KISI (mudur | personel | yonetici: yalnız o kişi), E2E_DUGMESIZ=1 (2. adım atlanır).
  */
 
 import { randomBytes } from "node:crypto";
@@ -99,6 +100,15 @@ async function main() {
   const mudurYollari = ["/panel/magaza/urunler", "/panel/magaza/urunler?gorunum=agac", "/panel/magaza/urunler/yeni", `/panel/magaza/urunler/${urun}`, "/panel/magaza/urunler/ice-aktar", "/panel/magaza/stok", "/panel/magaza/depolar", ...ortakYollar, ...belgeler.filter((b) => b.tur === "sayim").map((b) => `/panel/magaza/sayim/${b.id}/dosya`)];
   const menu = (rol: "manager" | "staff") => [...new Set([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER, ...MAGAZA_PALETI].filter((x) => x.roles.includes(rol)).map((x) => x.href.split("#")[0]))];
 
+  // Geçen ayın Satışlar'ı: kasa raporlarından dolan ay bilgisi formu ve elle yazılmış eski satır
+  const ay = new Date(Date.now() - 32 * 86_400_000).toISOString().slice(0, 7);
+  await sql`DELETE FROM cash_reports WHERE branch_id = ${MAGAZA} AND date LIKE ${`${ay}-%`}`;
+  for (const gun of ["01", "02", "04"]) await sql`INSERT INTO cash_reports (date, branch_id, z_total, cash, card, discounts, off_revenue, submitted_by_name) VALUES (${`${ay}-${gun}`}, ${MAGAZA}, 50000, 20000, 30000, 500, 250, ${k.keMudur.ad})`;
+  await sql`INSERT INTO months (month, branch_id, discounts) VALUES (${ay}, ${MAGAZA}, 1200) ON CONFLICT (month, branch_id) DO UPDATE SET open_days = NULL, pos_revenue = NULL, discounts = 1200, off_revenue = NULL, note = NULL`;
+  await sql`DELETE FROM sales_lines WHERE branch_id = ${MAGAZA} AND month = ${ay}`;
+  await sql`INSERT INTO sales_lines (month, branch_id, pos_name, qty, revenue) VALUES (${ay}, ${MAGAZA}, 'Bath Towel 3', 4, 7960)`;
+  const yoneticiYollari = [`/panel/satislar?ay=${ay}`, "/panel/satislar", "/panel/raporlar/kacak", ...mudurYollari.filter((y) => y.startsWith("/panel/magaza"))];
+
   const sunucu = await sunucuAc(process.env.E2E_KLASOR?.trim() || process.cwd(), PORT, DB_URL, randomBytes(32).toString("hex"));
   const tarayici = await tarayiciAc();
   const ac = async (kisi: Kisi, o: Record<string, unknown> = TELEFON) => {
@@ -113,9 +123,12 @@ async function main() {
     for (const [ad, kisi, rol, yollar] of [
       ["mudur", k.keMudur, "manager", mudurYollari],
       ["personel", k.kePersonel, "staff", ortakYollar],
+      ["yonetici", kafe.asil, "admin", yoneticiYollari],
     ] as const) {
       if (process.env.E2E_KISI && process.env.E2E_KISI !== ad) continue;
+      if (rol === "admin") await sql`UPDATE users SET locale = 'en' WHERE id = ${kisi.id}`;
       const { b, s } = await ac(kisi);
+      if (rol === "admin") await b.addCookies([{ name: BRANCH_COOKIE, value: MAGAZA, url: BASE, sameSite: "Lax" }]);
       console.log(`${ad}: ${yollar.length} sayfa`);
       const basilan = new Set<string>();
       for (const yol of yollar) {
@@ -126,14 +139,14 @@ async function main() {
         denetle((await s.evaluate<string>("location.pathname")) === yol.split(/[?#]/)[0], `${ad} ${yol}: açılmadı (${await s.evaluate<string>("location.pathname")})`);
         const metin = await oku(s);
         ingilizce(metin, `${ad} ${yol}`);
-        denetle(!/affogato/i.test(metin), `${ad} ${yol}: kafenin adı`);
+        if (rol !== "admin") denetle(!/affogato/i.test(metin), `${ad} ${yol}: kafenin adı`);
         const [sw, cw] = await s.evaluate<[number, number]>("[document.documentElement.scrollWidth, document.documentElement.clientWidth]");
         denetle(sw <= cw, `${ad} ${yol}: yatay taşma (${sw} / ${cw})`);
         await s.emulateMedia({ media: "print" });
         ingilizce(await oku(s), `${ad} ${yol} (baskı)`);
         await s.emulateMedia({ media: "screen" });
         // Hesabım ve Hatırlatıcılarım'ın düğmeleri scripts/dil-e2e.ts'te (dil düğmesi kişinin dilini değiştirir)
-        if (process.env.E2E_DUGMESIZ || !yol.startsWith("/panel/magaza")) continue;
+        if (process.env.E2E_DUGMESIZ || !/^\/panel\/(magaza|satislar|raporlar)/.test(yol)) continue;
         const kalip = yol.replace(/\d+/g, "N");
         const adlar = await s.evaluate<string[]>(`${DUGMELER}.map((e) => (e.getAttribute("aria-label") || e.innerText || e.textContent || "").replace(/\\s+/g, " ").trim())`);
         let basildi = false;
@@ -153,7 +166,7 @@ async function main() {
         }
       }
       console.log(`  ${basilan.size} düğme`);
-      for (const yol of [...menu(rol), "/panel/olmayan-sayfa"]) {
+      for (const yol of rol === "admin" ? [] : [...menu(rol), "/panel/olmayan-sayfa"]) {
         await git(s, yol);
         denetle(!/affogato/i.test(await oku(s)), `${ad} ${yol}: kafenin adı: ${(await oku(s)).split("\n").find((x) => /affogato/i.test(x))?.slice(0, 160)}`);
       }
@@ -189,7 +202,8 @@ async function main() {
       await m.waitForSelector("input[type='password']", { timeout: 15_000 }).catch(() => denetle(false, `davet (${tur}) açılmadı`));
       const metin = await oku(m);
       denetle(/affogato/i.test(metin) === kafeninki, `davet (${tur}, ${kisi.ad}): kafenin adı ${kafeninki ? "yok" : "var"}`);
-      denetle(/Asil admin panel/.test(metin) === !kafeninki, `davet (${tur}, ${kisi.ad}): panelin adı`);
+      // İlk satır sekmenin adı: her hesapta panelin adı
+      denetle(/Asil admin panel/.test(metin.split("\n").slice(1).join("\n")) === !kafeninki, `davet (${tur}, ${kisi.ad}): panelin adı`);
       ingilizce(metin, `davet (${tur})`);
     }
     await misafir.close();
