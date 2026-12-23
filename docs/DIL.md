@@ -140,4 +140,5 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Kullanıcılar | Yalnız dil alanı eklendi; sayfa Türkçe |
 | Yardım | Mağazanınki iki dilde (kişinin ya da şubenin dilinde); kafeninki Türkçe |
 | Zildeki satırlar, e-posta, bildirim ve asistan | Türkçe |
+| Kasa raporu, Sayım | Türkçe; sıradaki dalga |
 | Öteki ekranlar | Türkçe |
