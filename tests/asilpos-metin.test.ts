@@ -6,8 +6,6 @@
 // Çalıştırma: npx tsx --test tests/asilpos-metin.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { htmlText } from "./helpers/html-metin";
@@ -25,8 +23,9 @@ import { PRICE_PUSH_REMINDER } from "../src/lib/site-menu/push";
 import { posPriceItem } from "../src/lib/weekly/items";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 /** Bölünmez boşluk düz boşluğa, sözcük birleştirici (aralık tiresinde) silinir */
 const plain = (s: string) => s.replace(/ /g, " ").replace(/⁠/g, "");
 /** E-postanın HTML'i düz metin karşılaştırması için (kesme işareti kaçırılmış) */

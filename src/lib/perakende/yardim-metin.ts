@@ -251,6 +251,10 @@ export function yardimSuz(o: YardimOkuyani): { adimlar: AdimKimligi[]; gruplar: 
 // ---------------------------------------------------------------- Metin
 
 export interface MagazaYardimMetinleri {
+  /** Sayfanın başlığı (sekmede de) ve açıklaması; `personelinki`: yöneticinin sayfasından personelinkine düğme */
+  sayfa: { baslik: string; aciklama: string; yoneticiAciklama: string; personelinki: string };
+  /** Yöneticinin sayfasındaki menü kartı; adlar menününkiler */
+  ekranlar: { baslik: string; aciklama: string; sayfalari: (ad: string) => string; sekmeleri: (ad: string) => string; profil: string };
   baslik: string;
   aciklama: string;
   gunBaslik: string;
@@ -278,6 +282,19 @@ const en = (n: number) => n.toLocaleString("en-GB");
 
 export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMetinleri>> = {
   tr: {
+    sayfa: {
+      baslik: "Yardım",
+      aciklama: "Ekranlarınızda ne yapılır, adım adım",
+      yoneticiAciklama: "Ne zaman ne yapılır, sık sorular, formüller ve menüdeki ekranlar.",
+      personelinki: "Personelin Yardım'ı",
+    },
+    ekranlar: {
+      baslik: "Ekranlar",
+      aciklama: "Menüdeki her ekran ve sekmeleri; adına dokununca açılır.",
+      sayfalari: (ad) => `${ad} sayfaları`,
+      sekmeleri: (ad) => `${ad} sekmeleri`,
+      profil: "Profil menüsü",
+    },
     baslik: "Mağazanın yardımı",
     aciklama: "Mağazanın günü, sayım, mal kabul, ürünler ve kasa, adım adım.",
     gunBaslik: "Mağazanın günü",
@@ -540,6 +557,19 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
     },
   },
   en: {
+    sayfa: {
+      baslik: "Help",
+      aciklama: "What to do on your screens, step by step",
+      yoneticiAciklama: "What to do when, common questions and the screens in the menu.",
+      personelinki: "Staff help",
+    },
+    ekranlar: {
+      baslik: "Screens",
+      aciklama: "Every screen in the menu and its tabs; tap a name to open it.",
+      sayfalari: (ad) => `${ad} pages`,
+      sekmeleri: (ad) => `${ad} tabs`,
+      profil: "Profile menu",
+    },
     baslik: "Store help",
     aciklama: "The store's day, counting, deliveries, products and the till, step by step.",
     gunBaslik: "The store's day",
@@ -704,7 +734,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       kacak: {
         s: "The report on missing stock",
-        c: "The shrinkage report ({yol:/panel/raporlar/kacak} in the menu) compares approved counts with the stock the till expected, at purchase cost. Short means missing stock; over is often a delivery nobody scanned. The opening count and counts made in training mode aren't in it. Products without a purchase cost are listed but not valued.",
+        c: "The leakage report ({yol:/panel/raporlar/kacak} in the menu) compares approved counts with the stock the till expected, at purchase cost. Short means missing stock; over is often a delivery nobody scanned. The opening count and counts made in training mode aren't in it. Products without a purchase cost are listed but not valued.",
       },
       urunler: {
         s: "Adding and editing products",
@@ -782,14 +812,14 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "/panel/kontrol/duzenle": "Edit checklists",
       "/panel/hatirlaticilarim": "My reminders",
       "/panel/hesap": "My account",
-      "/panel/kullanicilar": "Users and roles",
+      "/panel/kullanicilar": "Users & roles",
       "/panel/subeler": "Branches",
-      "/panel/raporlar/kacak": "Shrinkage report",
+      "/panel/raporlar/kacak": "Leakage report",
       "/panel/raporlar/kayip": "Loss prevention",
       "/panel": "Overview",
-      "/panel/satislar": "Sales",
+      "/panel/satislar": "Sales list",
       "/panel/giderler": "Expenses",
-      "/panel/gelir-gider": "Income and expenses",
+      "/panel/gelir-gider": "Income & expenses",
       [MAGAZA_SAYIM_YOLU]: "Stock count",
       [MAGAZA_MAL_KABUL_YOLU]: "Goods receipt",
       [MAGAZA_STOK_CIKISI_YOLU]: "Stock removal",

@@ -18,7 +18,6 @@ const MUAF: Record<string, readonly [number, string]> = {
   "lib/perakende/sayim-ucu.ts": [1, "telefonun ucuna alan adı döner"],
   "lib/perakende/katalog.ts": [1, "mağaza kataloğu: ekran hata tablosundan çevirir (urun-metin.ts › hataMetni)"],
   "lib/perakende/stok-belgesi.ts": [1, "mağaza belgesi: ekran hata tablosundan çevirir (urun-metin.ts › hataMetni)"],
-  "server/perakende/katalog.ts": [1, "mağaza kataloğu: ekran hata tablosundan çevirir (urun-metin.ts › hataMetni)"],
   "lib/karaoke/desk.ts": [1, "karaoke ekranı henüz çevrilmedi"],
   "lib/site-menu/schema.ts": [1, "site menüsü ekranı henüz çevrilmedi"],
   "lib/site-orders/schema.ts": [1, "site siparişleri ekranı henüz çevrilmedi"],

@@ -21,11 +21,12 @@ import { prefillPlan } from "../src/lib/photo-read/kasa";
 import { SYSTEM, systemFor } from "../src/lib/photo-read/prompts";
 import { ANA_PARA_BIRIMI, PARA_BIRIMI_GRUP_ADI, PARA_BIRIMLERI } from "../src/lib/sube-tipi";
 import { paraOkunur } from "../src/server/asistan-ses/bicim";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const TL_IZI = /₺|\bTL\b/;
 /** Ana para birimi dışındaki her tanınan para birimi (bugün KES); tablodan, sabit yazılmadan */
 const YABANCI = PARA_BIRIMLERI.filter((p) => p !== ANA_PARA_BIRIMI);
-const kaynak = (f: string) => readFileSync(f, "utf8");
+const kaynak = (f: string) => (/\.tsx?$/.test(f) ? yalinKaynak(f) : readFileSync(f, "utf8"));
 
 // ---------------------------------------------------------------- Fotoğraf okuma istemi
 
@@ -174,7 +175,7 @@ test("AsilPOS'tan doldur: mobil para alanı çizilmeyen formda (özelliği kapal
   const form = kaynak("src/app/panel/kasa/cash-form.tsx");
   assert.equal([...form.matchAll(/MARK_FIELDS\.(?:map|filter)\(/g)].length, 0, "alan listesi doğrudan MARK_FIELDS'tan kurulmaz");
   assert.match(form, /const markFields = cizilenAlanlar\(MARK_FIELDS, mobilPara\);/);
-  assert.match(form, /function withAsilpos\(v: Values, asilpos: AsilposDay \| null, mode: "fill" \| "compare", para: ParaBicimi, markFields: readonly MarkField\[\]\)/);
+  assert.match(form, /function withAsilpos\(v: Values, asilpos: AsilposDay \| null, mode: "fill" \| "compare", para: ParaBicimi, markFields: readonly MarkField\[\](?:, dil: Dil)?\)/);
   assert.equal([...form.matchAll(/withAsilpos\([^;]*, para, markFields\)/g)].length, 3);
   assert.equal([...form.matchAll(/markFields\.(?:map|filter)\(/g)].length, 4, "withAsilpos, fillFromAsilpos, bandın iki sayımı");
 });

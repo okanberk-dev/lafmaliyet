@@ -20,10 +20,14 @@ import { DEFAULT_BRANCH_ID } from "./branches";
 import type { FieldSource, Month, MonthField, TillMonth } from "./calc/types";
 import { dayRevenue } from "./cash-revenue";
 import { MONTH_NAMES } from "./constants";
+import { tarihEN } from "./dil/tarih";
+import { eksikGunMetin } from "./eksik-gun-metin";
 import type { ParaBicimi } from "./format";
 import { posFromOf, type PosFroms } from "./pos/tills";
 import { addDays, dayAblativeTR, dayLocativeTR, monthEnd } from "./reminders";
 import { kurus, sumKurus, toKurus } from "./money";
+import type { Dil } from "./dil";
+import { kasaAyMetin } from "./kasa-ay-metin";
 
 /** Ay bilgisine giden alanlar (kasa raporundan bunlar okunur) */
 export interface TillRow {
@@ -640,16 +644,17 @@ export function pendingLateDays(rows: readonly { day: string | null; branchId: s
  * Eksik günler: "5, 12, 20 Kasım"; fazlası "… ve 2 gün daha" (ay değişirse her gün kendi ayıyla). `pending`: geç raporu
  * onay bekleyen günler, "12 (onay bekliyor)"
  */
-export function missingText(days: string[], max = 5, pending: readonly string[] = []): string {
+export function missingText(days: string[], max = 5, pending: readonly string[] = [], dil: Dil = "tr"): string {
   if (!days.length) return "";
+  const m = eksikGunMetin(dil);
   const shown = days.slice(0, max);
   const sameMonth = shown.every((d) => d.slice(0, 7) === shown[0].slice(0, 7));
-  const name = (d: string) => MONTH_NAMES[Number(d.slice(5, 7)) - 1];
-  const mark = (d: string) => (pending.includes(d) ? " (onay bekliyor)" : "");
+  const name = (d: string) => (dil === "tr" ? MONTH_NAMES[Number(d.slice(5, 7)) - 1] : tarihEN.ay(d));
+  const mark = (d: string) => (pending.includes(d) ? m.onayBekliyor : "");
   const list = sameMonth
     ? `${shown.map((d) => `${Number(d.slice(8, 10))}${mark(d)}`).join(", ")} ${name(shown[0])}`
     : shown.map((d) => `${Number(d.slice(8, 10))} ${name(d)}${mark(d)}`).join(", ");
-  return days.length > max ? `${list} ve ${days.length - max} gün daha` : list;
+  return days.length > max ? m.gunDaha(list, days.length - max) : list;
 }
 
 /**
@@ -657,7 +662,8 @@ export function missingText(days: string[], max = 5, pending: readonly string[] 
  * cümle: "2 gün kapalı işaretli: 3, 4 Kasım." (eksik gün yoksa yalnız o). Eksik günlerin yedekten sayılanları
  * söylenir: "… AsilPOS'un gün sonundan sayıldı", "… ModPOS föyünden sayıldı" (docs/arsiv/MODPOS-API.md › Ay rakamına yedek)
  */
-export function missingSentence(t: Pick<TillMonth, "missing" | "pending" | "closed" | "asilpos" | "modpos">): string {
+export function missingSentence(t: Pick<TillMonth, "missing" | "pending" | "closed" | "asilpos" | "modpos">, dil: Dil = "tr"): string {
+  const soz = kasaAyMetin(dil);
   const parts: string[] = [];
   const asilpos = t.asilpos ?? [];
   const modpos = t.modpos ?? [];
@@ -666,24 +672,25 @@ export function missingSentence(t: Pick<TillMonth, "missing" | "pending" | "clos
   const fromModpos = t.missing.filter((d) => modpos.includes(d)).length;
   const covered = fromAsilpos + fromModpos;
   if (t.missing.length) {
-    const src = fromAsilpos && fromModpos ? "AsilPOS'un gün sonundan ve eski kasa kaydından" : fromModpos ? "eski kasa kaydından" : "AsilPOS'un gün sonundan";
+    const src = fromAsilpos && fromModpos ? soz.cashMonth.asilposGunSonundanVe : fromModpos ? soz.cashMonth.eskiKasaKaydindan : soz.cashMonth.asilposGunSonundan;
     const counted =
-      fromAsilpos && fromModpos ? `${fromAsilpos} günün cirosu AsilPOS'un gün sonundan, ${fromModpos} günün cirosu eski kasa kaydından` : `${covered} günün cirosu ${src}`;
+      fromAsilpos && fromModpos ? soz.cashMonth.gununCirosuAsilposGun(fromAsilpos, fromModpos) : soz.cashMonth.gununCirosu(covered, src);
     const tail =
       covered === t.missing.length
-        ? `Ciro ve açık gün bu günlerde ${src} sayıldı.`
+        ? soz.cashMonth.ciroVeAcikGun(src)
         : covered
-          ? `${counted} sayıldı; ötekiler açıksanız ciro ve açık gün eksik kalır.`
-          : "O günler açıksanız ciro ve açık gün eksik kalır.";
-    parts.push(`${t.missing.length} gün rapor yok: ${missingText(t.missing, 5, t.pending)}. ${tail}`);
+          ? soz.cashMonth.sayildiOtekilerAciksanizCiro(counted)
+          : soz.cashMonth.oGunlerAciksanizCiro;
+    parts.push(soz.cashMonth.gunRaporYok(t.missing.length, missingText(t.missing, 5, t.pending, dil), tail));
   }
-  if (t.closed?.length) parts.push(closedSentence(t.closed));
+  if (t.closed?.length) parts.push(closedSentence(t.closed, dil));
   return parts.join(" ");
 }
 
 /** "2 gün kapalı işaretli: 3, 4 Kasım." */
-export function closedSentence(days: readonly string[]): string {
-  return `${days.length} gün kapalı işaretli: ${missingText([...days])}.`;
+export function closedSentence(days: readonly string[], dil: Dil = "tr"): string {
+  const soz = kasaAyMetin(dil);
+  return soz.cashMonth.gunKapaliIsaretli(days.length, missingText([...days], undefined, undefined, dil));
 }
 
 /**
@@ -691,14 +698,16 @@ export function closedSentence(days: readonly string[]): string {
  * İlk satır ModPOS föyüyse (ay rakamına yedek; föyler dünden geriye doğru tamamlanırken, docs/arsiv/MODPOS-API.md › Kota ve
  * çekme sırası): "ModPOS föyleri 12 Eylül'den itibaren var; …"
  */
-export function partialSentence(t: Pick<TillMonth, "partialFrom" | "modpos">): string {
-  return `${partialHead(t)}; bu ayın ciro, açık gün, indirim ve ödenmezi elle girilir. Kartlı oran kasadan.`;
+export function partialSentence(t: Pick<TillMonth, "partialFrom" | "modpos">, dil: Dil = "tr"): string {
+  const soz = kasaAyMetin(dil);
+  return soz.cashMonth.buAyinCiroAcik(partialHead(t, dil));
 }
 
 /** Ay ortasında başlayan ilk ayın başı: kasa raporları ya da (ilk satır föyse) ModPOS föyleri */
-function partialHead(t: Pick<TillMonth, "partialFrom" | "modpos">): string {
+function partialHead(t: Pick<TillMonth, "partialFrom" | "modpos">, dil: Dil = "tr"): string {
+  const soz = kasaAyMetin(dil);
   const p = t.partialFrom!;
-  return t.modpos?.includes(p) ? `Eski kasa kayıtları ${dayAblativeTR(p)} itibaren var` : `Kasa raporları ${dayLocativeTR(p)} başladı`;
+  return t.modpos?.includes(p) ? soz.cashMonth.eskiKasaKayitlariItibaren(dayAblativeTR(p, dil)) : soz.cashMonth.kasaRaporlariBasladi(dayLocativeTR(p, dil));
 }
 
 /**
@@ -706,26 +715,27 @@ function partialHead(t: Pick<TillMonth, "partialFrom" | "modpos">): string {
  * raporu yoksa null. Ayda ModPOS föyünden sayılan gün varsa söylenir: "… kasa raporlarından (15 gün ModPOS föyünden
  * sayıldı)"; ayın bütün satırları föyse "… ModPOS föyünden" (docs/arsiv/MODPOS-API.md › Ay rakamına yedek).
  */
-export function kasaMonthLine(info: Month | undefined, para: ParaBicimi): string | null {
+export function kasaMonthLine(info: Month | undefined, para: ParaBicimi, dil: Dil = "tr"): string | null {
+  const soz = kasaAyMetin(dil);
   const t = info?.kasa?.till;
   if (!info || !t) return null;
-  if (t.partialFrom) return `${partialHead(t)}; bu ayın açık gün ve cirosu elle girilir`;
+  if (t.partialFrom) return soz.cashMonth.buAyinAcikGun(partialHead(t, dil));
   const foy = t.modpos?.length ?? 0;
   const onlyFoy = foy > 0 && !t.reported && !t.asilpos?.length;
-  const fromTill = onlyFoy ? "eski kasa kaydından" : foy ? `kasa raporlarından (${foy} gün eski kasa kaydından sayıldı)` : "kasa raporlarından";
-  const inTill = onlyFoy ? "eski kasa kaydında" : "kasa raporlarında";
+  const fromTill = onlyFoy ? soz.cashMonth.eskiKasaKaydindan : foy ? soz.cashMonth.kasaRaporlarindanGunEski(foy) : soz.cashMonth.kasaRaporlarindan;
+  const inTill = onlyFoy ? soz.cashMonth.eskiKasaKaydinda : soz.cashMonth.kasaRaporlarinda;
   const days = info.sources?.openDays;
   const pos = info.sources?.posRevenue;
   // Ciro kasadan geliyorsa ve Z toplamlarının içinden ödenmez düştüyse söylenir (docs/KASA-RAPORU.md › Ciro ve ödenmez)
-  const off = pos === "kasa" && t.offInPos ? ` (ödenmez / ikram ${para.money(t.offInPos)} düşüldü)` : "";
-  if (days === "kasa" && pos === "kasa") return `Bu ayın açık gün ve cirosu ${fromTill}${off}`;
+  const off = pos === "kasa" && t.offInPos ? soz.cashMonth.odenmezIkramDusuldu(para.money(t.offInPos)) : "";
+  if (days === "kasa" && pos === "kasa") return soz.cashMonth.buAyinAcikGun2(fromTill, off);
   const k = info.kasa!.values;
   if (days === "manual" && pos === "manual") {
     return k.openDays !== null && k.posRevenue !== null
-      ? `Bu ayın açık gün ve cirosu elle girildi (${inTill} ${k.openDays} gün, ${para.money(k.posRevenue)}${foy && !onlyFoy ? `; ${foy} günü eski kasa kaydından` : ""})`
-      : "Bu ayın açık gün ve cirosu elle girildi";
+      ? soz.cashMonth.buAyinAcikGun3(inTill, k.openDays, para.money(k.posRevenue), foy && !onlyFoy ? soz.cashMonth.gunuEskiKasaKaydindan(foy) : "")
+      : soz.cashMonth.buAyinAcikGun4;
   }
-  if (days === "kasa") return `Bu ayın açık günü ${fromTill}, cirosu elle girildi`;
-  if (pos === "kasa") return `Bu ayın cirosu ${fromTill}${off}, açık günü elle girildi`;
-  return `Bu ay ${inTill} satış yok; açık gün ve ciro elle girilir`;
+  if (days === "kasa") return soz.cashMonth.buAyinAcikGunu(fromTill);
+  if (pos === "kasa") return soz.cashMonth.buAyinCirosuAcik(fromTill, off);
+  return soz.cashMonth.buAySatisYok(inTill);
 }

@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { requireCan } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
@@ -17,7 +18,7 @@ import { attempt } from "./util";
  * eylemlerini kullanır (src/server/actions/stok-belgesi.ts)
  */
 
-const zSubeId = z.string({ message: "Şube seçin" }).min(1, { message: "Şube seçin" }).max(64, { message: "Şube bulunamadı" });
+const zSubeId = z.string({ message: magazaHata.tr.ortak.subeSecin }).min(1, { message: magazaHata.tr.ortak.subeSecin }).max(64, { message: magazaHata.tr.ortak.subeYok });
 
 /** Şubenin bütün depoları (arşivdekiler dahil) ve kasanın son özetinden ürün ve adet sayısı */
 export async function magazaDepolariListele(subeId: string) {

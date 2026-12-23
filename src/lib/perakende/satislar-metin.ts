@@ -1,7 +1,7 @@
 /**
  * Yurt dışı mağazasının Satışlar ekranının metinleri, şubenin diline göre (desen src/lib/perakende/stok-ozeti-metin.ts). Her
  * metin iki dilde; tanınmayan dil Türkçe; İngilizcede Türkçe harf yok (tests/satislar-magaza-cesit.test.ts tarar). Başlıklarda
- * sonda nokta yok. Ürün adı ve nitelikler çevrilmez. Ay bilgisi formu Satışlar'ın ortak bileşenidir, metni burada değil.
+ * sonda nokta yok. Ürün adı ve nitelikler çevrilmez. Ay bilgisi formununki src/app/panel/satislar/ay-bilgisi-metin.ts'te (kafeyle ortak).
  *
  * Saf: DOM'a ve Next'e bağlı değil.
  */
@@ -23,7 +23,8 @@ export interface MagazaSatisMetinleri {
   ciro: string;
   ciroAlt: (ay: string, n: number) => string;
   satilan: string;
-  adet: string;
+  /** Sayının yanındaki ad (sayı ayrı biçimlenir) */
+  adet: (n: number) => string;
   satilanAlt: (n: number) => string;
   komisyon: string;
   /** `oran` yazılmış yüzde ("1,5"); şubelerin oranı tek değilse null */
@@ -77,7 +78,7 @@ const TR: MagazaSatisMetinleri = {
   ciro: "Ciro (KDV dahil)",
   ciroAlt: (ay, n) => `${ay} · ${n.toLocaleString("tr-TR")} satır`,
   satilan: "Satılan ürün",
-  adet: "adet",
+  adet: () => "adet",
   satilanAlt: (n) => `${n.toLocaleString("tr-TR")} çeşit`,
   komisyon: "Kart komisyonu",
   komisyonAlt: (kart, oran) => `Kart ${kart} × ${oran === null ? "mağazanın POS oranı" : `POS oranı %${oran}`} (Şubeler)`,
@@ -117,7 +118,7 @@ const sayi = (n: number) => n.toLocaleString("en-GB");
 const cogul = (n: number, tek: string, cok: string) => `${sayi(n)} ${n === 1 ? tek : cok}`;
 
 const EN: MagazaSatisMetinleri = {
-  baslik: "Sales",
+  baslik: "Sales list",
   aciklama: "Lines come from AsilPOS: the products sold this month, in this store's currency.",
   nasil:
     "The till's end-of-day figures are added up by product over the month; a product in another colour or size has its own line. A line the till sent without a product ID is under Unlinked lines. In the current month a day counts once its cash report is in.",
@@ -128,7 +129,7 @@ const EN: MagazaSatisMetinleri = {
   ciro: "Revenue (incl. VAT)",
   ciroAlt: (ay, n) => `${ay} · ${cogul(n, "line", "lines")}`,
   satilan: "Items sold",
-  adet: "items",
+  adet: (n) => (Math.abs(n) === 1 ? "item" : "items"),
   satilanAlt: (n) => cogul(n, "product", "products"),
   komisyon: "Card commission",
   komisyonAlt: (kart, oran) => `Card ${kart} × ${oran === null ? "the store's POS rate" : `POS rate ${oran}%`} (Branches)`,

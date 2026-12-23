@@ -2,9 +2,11 @@ import "server-only";
 
 import { and, eq, gte } from "drizzle-orm";
 
+import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { stokHata } from "@/lib/stok-hata-metin";
 import { STOCK_LEDGER_GROUP } from "@/lib/branch-settings/groups";
 import { businessDate } from "@/lib/cash-report";
-import { dateTR } from "@/lib/format";
 import { addDays } from "@/lib/reminders";
 import { invoiceLineKey } from "@/lib/stok-defteri/mal-girisi";
 import { resolveBranchSetting } from "@/server/branch-settings";
@@ -50,7 +52,7 @@ async function periodIssue(db: Pick<DB, "select">, branchId: string, date: strin
     .from(s.stockLedgerPeriods)
     .where(and(eq(s.stockLedgerPeriods.branchId, branchId), eq(s.stockLedgerPeriods.status, "acik")))
     .limit(1);
-  return open && date < open.startsOn ? `${label ? `${label}: s` : "S"}ürekli stok ${dateTR(open.startsOn)} gününden açık; daha önceye yazılmaz` : null;
+  return open && date < open.startsOn ? hataKaydet(ikiDilde((dil) => stokHata(dil).donemOncesi(label, ortakBicim(dil).tarih(open.startsOn)))) : null;
 }
 
 /**

@@ -13,6 +13,7 @@ import type { Model } from "@/lib/calc/engine";
 import { createPosMappingIndex, posMatchKey } from "@/lib/calc/pos-paste";
 import type { Unit } from "@/lib/calc/types";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 import { datasetCountGroups } from "@/lib/ingredient-lists";
 import type { NamedList } from "@/lib/named-list";
 import { settingsAt } from "@/lib/month-settings";
@@ -284,6 +285,8 @@ export interface LedgerView {
 
 /** loadLedgerView'in seçenekleri */
 export interface LedgerViewOptions {
+  /** Uyarı satırlarındaki miktarın, bekleyen girişlerin ve mührün nedenlerinin dili; verilmezse Türkçe */
+  dil?: Dil;
   /** false: çıkışları ve girişleri okumaz (başlatma eylemi yalnız başlatma şartlarına bakar) */
   moves?: boolean;
   /**
@@ -441,7 +444,7 @@ export async function loadLedger(
   const thresholds = new Map(thresholdRows.map((r) => [r.ingredientId, r.qty]));
   const kip = effectiveKip(setting.value.kip, source.linked);
   const lastPull = source.linked ? await loadLastPull(source.account) : null;
-  const pendingList = rawPending ? buildPendingEntries(rawPending) : [];
+  const pendingList = rawPending ? buildPendingEntries(rawPending, opts.dil) : [];
   // Mühür durumu: sealLedgerPeriod'un kullandığı kapatan sayım, kesinleşme kuralı (yöneticinin mührü sayılmaz) ve engelin ön
   // denetimiyle aynı (`sealBlocker`: kural tek yerde; engel varken kart kendiliğinden mühür vaat etmez, düğme basılamaz). Mührün
   // durumu yalnız isteyene (`opts.seal`: Eldeki stok); mührün kendi okuması ve karşı şubenin iç okuması istemez
@@ -451,7 +454,7 @@ export async function loadLedger(
     const finality = closingMonth ? countFinality({ month: closingMonth, today: thisDay(now), closedMonths: Object.keys((await loadClosedPeriods()).months) }) : null;
     const endsOn = closingMonth ? sealEndsOn(closingMonth) : null;
     const blocker = endsOn ? await sealBlocker(branchId, open.startsOn, endsOn, now) : null;
-    const blocked = blocker ? sealBlockedText(blocker) : null;
+    const blocked = blocker ? sealBlockedText(blocker, opts.dil) : null;
     // Bekleyen kayıtlar kapatan dönemin günlerinde (ilk günleri kapanış ayının son gününe kadar): onay penceresi sayılarıyla söyler
     const pending = endsOn
       ? {
@@ -464,7 +467,7 @@ export async function loadLedger(
   }
   // "Sayım mühürden sonra değişti" (ST1-6 dilim 6-3b): son mühürlü dönemin saklı özeti bugünkü sayımla karşılaştırılır (yalnız
   // miktarlar; bildirim yok, kendiliğinden yeniden mühür yok). Yalnız mühür durumunu isteyene (Eldeki stok'un yönetici sayfası)
-  const reseal = opts.seal ? await resealStateOf(periods, model) : null;
+  const reseal = opts.seal ? await resealStateOf(periods, model, opts.dil) : null;
   // Açılışa ekle (§10d): açık, açılışı donmuş ve önceli mühürlü olmayan dönemde açılış ayının sayımı açılışla karşılaştırılır
   // (sorgu yok: model ve dönemler elde; mühür durumunu istemeyen okuyucuda da aynı). Önceli mühürlü dönemde sonradan sayılan
   // kalemi Yeniden mühürle geçirir
@@ -488,7 +491,7 @@ export async function loadLedger(
     kip,
     kipSet: setting.value.kip,
     thresholds: Object.fromEntries(thresholds),
-    alerts: open && run ? ledgerAlerts(lines, thresholds, kip) : [],
+    alerts: open && run ? ledgerAlerts(lines, thresholds, kip, opts.dil) : [],
     invoiceFlow: {
       linked: source.linked,
       changes: setting.value.invoiceToStock,
@@ -506,7 +509,7 @@ export async function loadLedger(
       month: latest,
       startsOn: latest ? startsOnFor(latest) : null,
       value: latest ? model.stockSheet(latest).total : null,
-      issue: latest ? startIssue({ ...check, month: latest }) : startIssue({ ...check, month: "" }),
+      issue: latest ? startIssue({ ...check, month: latest }, opts.dil) : startIssue({ ...check, month: "" }, opts.dil),
       check,
       incomplete: incompleteView,
       zeroFill: zero,
@@ -652,7 +655,7 @@ export async function loadLedgerOutflows(a: {
  * bugünkü sayımı (`resealChanges`, sunucunun yeniden mührüyle aynı işlev). Değişiklik yoksa null. Önizleme (TL) yalnız girdi
  * fotoğrafı varken ve basılabiliyorken (`resealLedger`, yazmadan)
  */
-async function resealStateOf(periods: readonly LedgerPeriodRow[], model: Pick<Model, "stockSheet">): Promise<LedgerResealState | null> {
+async function resealStateOf(periods: readonly LedgerPeriodRow[], model: Pick<Model, "stockSheet">, dil?: Dil): Promise<LedgerResealState | null> {
   const last = periods.filter((p) => p.status === "muhurlu").sort((a, b) => (a.startsOn < b.startsOn ? 1 : a.startsOn > b.startsOn ? -1 : 0))[0];
   if (!last?.closingCountMonth || !last.summary || !last.openingLayers) return null;
   const month = last.closingCountMonth;
@@ -663,7 +666,7 @@ async function resealStateOf(periods: readonly LedgerPeriodRow[], model: Pick<Mo
   const diff = resealChanges({ summary, opening: last.openingLayers, nextOpening: next.openingLayers, closing: sheet, inputs: last.sealInputs });
   if (!diff.changes.length && !diff.extrasChanged) return null;
   const monthClosed = month in (await loadClosedPeriods()).months;
-  const issue = resealIssue({ hasInputs: !!last.sealInputs, nextOpen: next.status === "acik", closingMonth: month, monthClosed, count: sheetCounts(sheet) });
+  const issue = resealIssue({ hasInputs: !!last.sealInputs, nextOpen: next.status === "acik", closingMonth: month, monthClosed, count: sheetCounts(sheet) }, dil);
   const plan = !issue && last.sealInputs ? resealLedger({ summary, opening: last.openingLayers, inputs: last.sealInputs, closing: sheet, nextOpening: next.openingLayers, sealNo: 2 }) : null;
   return {
     periodId: last.id,

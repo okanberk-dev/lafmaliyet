@@ -479,6 +479,10 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Kamerayla okutmanın tarayıcı denemesi (KP-47b; npm test'te değil, elle koşulur): kendi deneme şubesinin sayımını
     // kendi yerel veritabanında veri katmanıyla açar, okutmalarını okur ve siler (yalnız localhost)
     "scripts/barkod-kamera-e2e.ts",
+    // Kişinin dili denemeleri: kendi deneme mağazalarının belgelerini yazar ve sayfalarını açar (yerel veritabanı)
+    "scripts/dil-e2e-ortak.ts",
+    "scripts/dil-magaza-e2e.ts",
+    "scripts/dil-aynilik-e2e.ts",
     // Stok özeti (KP-24a): kasanın gerçek ya da deneme özeti (stokOzeti), son onaylı ya da uygulanmış sayımın anı ve açılış
     // sayımı yapıldı mı (yalnız okur; belgeye yazmaz; yalnız stok.onay, kafede ve "Tümü"de mağaza kapısı inmez)
     "src/server/perakende/stok-ozeti.ts",

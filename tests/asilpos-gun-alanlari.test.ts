@@ -6,8 +6,6 @@
 // Çalıştırma: npx tsx --test tests/asilpos-gun-alanlari.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { htmlText } from "./helpers/html-metin";
@@ -32,8 +30,9 @@ import { okcReconcile } from "../src/lib/okc-z";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const sum = (xs: readonly number[]) => r2(xs.reduce((a, v) => a + v, 0));
 
@@ -392,7 +391,7 @@ test("kasa raporunun kart karşılaştırması yazarkasadan geçmeyen kartı yaz
   assert.match(read("src/server/data/cash-photos.ts"), /offDevice: asilpos\.day\?\.offDevice \?\? null/);
   // Gün sonu tam: cihazda iptal edilen belge de (okc.voided) yazarkasadan geçmeyene eklenir
   // Önceki gün iadeleri (KP-17a, mağaza kasası) da aynı okuyuculardan: nakit iade gün içinde çıkana katılır
-  assert.equal(read("src/server/data/asilpos-day.ts").match(/asilposDayOf\(z\.data, r(ow)?\.receivedAt, (?:paraOf\.get\(r\.branchId\)!|para), offDeviceOf\(r(ow)?\.offDevice\), okcOf\(r(ow)?\.okc\), iadelerOf\(r(ow)?\.iadeler\)(?:, mobil)?\)/g)?.length, 2);
+  assert.equal(read("src/server/data/asilpos-day.ts").match(/asilposDayOf\(z\.data, r(ow)?\.receivedAt, (?:paraOf\.get\(r\.branchId\)!|para), offDeviceOf\(r(ow)?\.offDevice\), okcOf\(r(ow)?\.okc\), iadelerOf\(r(ow)?\.iadeler\)(?:, mobil(?:, dil)?)?\)/g)?.length, 2);
   const form = read("src/app/panel/kasa/cash-form.tsx");
   assert.match(form, /offDevice=\{asilpos\?\.offDevice \?\? null\}/);
   assert.match(form, /cardExtra: asilpos\?\.cardExtra \?\? null, offDevice: asilpos\?\.offDevice \?\? null/);

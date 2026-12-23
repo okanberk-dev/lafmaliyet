@@ -2,9 +2,12 @@
 
 import { useLayoutEffect, useRef } from "react";
 
+import { useSayfaDili } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
 import { cn } from "@/lib/utils";
 
-import { TONE_LABEL, TONE_TILE } from "./notice";
+import { kitMetin } from "./kit-metin";
+import { TONE_TILE } from "./notice";
 
 /**
  * Bildirim kartının (sonner) hareketli ikon karosu (rare-ui toast'tan uyarlandı). `TopLayerToaster` bunu sonner'ın
@@ -30,14 +33,20 @@ export const TOAST_TILE: Record<ToastIconType, string> = {
   loading: TONE_TILE.neutral,
 };
 
-/** Ekran okuyucu öneki; yükleniyor bildiriminin başlığı zaten durumu söyler */
+/** Ekran okuyucu öneki (Türkçesi; ekrandaki toastPrefix); yükleniyor bildiriminin başlığı zaten durumu söyler */
 export const TOAST_PREFIX: Record<ToastIconType, string | null> = {
-  success: TONE_LABEL.good,
-  error: TONE_LABEL.bad,
-  warning: TONE_LABEL.warn,
-  info: TONE_LABEL.neutral,
+  success: toastPrefix("success", "tr"),
+  error: toastPrefix("error", "tr"),
+  warning: toastPrefix("warning", "tr"),
+  info: toastPrefix("info", "tr"),
   loading: null,
 };
+
+/** Önek kişinin dilinde (`TOAST_PREFIX` Türkçesi) */
+export function toastPrefix(type: ToastIconType, dil: Dil): string | null {
+  const m = kitMetin(dil);
+  return { success: m.tamam, error: m.onemli, warning: m.dikkat, info: m.bilgi, loading: null }[type];
+}
 
 /** Çizilen çizgi: pathLength 1, CSS stroke-dashoffset ile 1 → 0 */
 const Draw = ({ d }: { d: string }) => <path d={d} pathLength={1} data-draw="" />;
@@ -86,7 +95,8 @@ export function ToastIcon({ type }: { type: ToastIconType }) {
     ref.current?.closest("[data-sonner-toast]")?.setAttribute("data-laf-spun", "");
   }, [type]);
 
-  const prefix = TOAST_PREFIX[type];
+  // Bildirim kökte çizilir: önek sayfanın dilinde
+  const prefix = toastPrefix(type, useSayfaDili());
   return (
     <>
       {prefix ? <span className="sr-only">{prefix}: </span> : null}

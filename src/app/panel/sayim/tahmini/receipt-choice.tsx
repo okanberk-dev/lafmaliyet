@@ -8,6 +8,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { INVOICE_SHARED } from "@/lib/invoice-branch";
 import { setInvoiceBranch } from "@/server/actions/invoices";
+import { useMetin } from "@/components/dil/dil-saglayici";
+import { tahminiMetin } from "./metin";
 
 /** Seçilmemiş faturanın değeri (Segmented boş metinle çalışır) */
 const NONE = "";
@@ -18,6 +20,7 @@ const NONE = "";
  * olmazsa eski seçime döner. Tutar, ödeme ve mal maliyeti değişmez; fatura seçilen şubenin görünümüne geçer.
  */
 export function ReceiptChoice({ invoiceId, label, value, branches }: { invoiceId: number; label: string; value: string | null; branches: { id: string; name: string }[] }) {
+  const m = useMetin(tahminiMetin);
   const [choice, setChoice] = useState(value ?? NONE);
   const [pending, start] = useActionTransition();
 
@@ -42,10 +45,10 @@ export function ReceiptChoice({ invoiceId, label, value, branches }: { invoiceId
   return (
     <div aria-busy={pending || undefined} className={cn("min-w-0", pending && "pointer-events-none opacity-60")}>
       <Segmented
-        label={`${label}: faturanın şubesi`}
+        label={m.fatura.faturaninSubesi(label)}
         value={choice}
         onChange={choose}
-        options={[{ value: NONE, label: "Seçilmedi" }, ...branches.map((b) => ({ value: b.id, label: b.name })), { value: INVOICE_SHARED, label: "İşletme geneli" }]}
+        options={[{ value: NONE, label: m.fatura.secilmedi }, ...branches.map((b) => ({ value: b.id, label: b.name })), { value: INVOICE_SHARED, label: m.fatura.isletmeGeneli }]}
       />
     </div>
   );

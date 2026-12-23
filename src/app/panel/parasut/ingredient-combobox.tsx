@@ -7,6 +7,9 @@ import { Dialog } from "@/components/ui/dialog";
 import { fieldControl, SearchInput } from "@/components/ui/form";
 import { searchIngredients } from "@/lib/ingredient-search";
 import { cn } from "@/lib/utils";
+import { useMetin } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
+import { kalemOneriMetin } from "@/components/panel/line-ai-metin";
 
 export interface ComboIngredient {
   id: number;
@@ -18,10 +21,11 @@ export interface ComboIngredient {
 /** Kategoriye göre gruplanmış hammaddeler: sayfada bir kez kurulur, bütün satırların seçicisi paylaşır */
 export type IngredientGroups = readonly (readonly [string, readonly (ComboIngredient & { active: boolean })[]])[];
 
-export function groupIngredients(ingredients: readonly ComboIngredient[]): IngredientGroups {
+export function groupIngredients(ingredients: readonly ComboIngredient[], dil: Dil = "tr"): IngredientGroups {
+  const soz = kalemOneriMetin(dil);
   const m = new Map<string, (ComboIngredient & { active: boolean })[]>();
   for (const i of ingredients) {
-    const cat = i.category || "Diğer";
+    const cat = i.category || soz.hammadde.diger;
     m.set(cat, [...(m.get(cat) ?? []), { ...i, active: true }]);
   }
   return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "tr"));
@@ -40,7 +44,7 @@ export function IngredientCombobox({
   groups,
   unitLabel,
   label,
-  placeholder = "Hammadde seçin…",
+  placeholder: yerTutucu,
   className,
   autoOpen = false,
   id: buttonId,
@@ -58,6 +62,8 @@ export function IngredientCombobox({
   className?: string;
   autoOpen?: boolean;
 }) {
+  const soz = useMetin(kalemOneriMetin);
+  const placeholder = yerTutucu ?? soz.hammadde.hammaddeSecin;
   const [open, setOpen] = useState(autoOpen);
   const id = value ? Number(value) : null;
   const chosen = useMemo(() => (id ? groups.flatMap(([, list]) => list).find((i) => i.id === id) : undefined), [groups, id]);
@@ -118,6 +124,7 @@ function ComboDialog({
   onPick: (id: number) => void;
   onClose: () => void;
 }) {
+  const soz = useMetin(kalemOneriMetin);
   const searchId = useId();
   const [q, setQ] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
@@ -144,7 +151,7 @@ function ComboDialog({
   }
 
   return (
-    <Dialog open onClose={onClose} title="Hammadde seç" description={title}>
+    <Dialog open onClose={onClose} title={soz.hammadde.hammaddeSec} description={title}>
       <div className="min-h-[min(26rem,60dvh)] pb-2" onKeyDown={onListKey} ref={listRef}>
         <div className="sticky -top-3 z-10 -mx-1 -mt-3 bg-surface px-1 pt-3 pb-2">
           <SearchInput
@@ -152,8 +159,8 @@ function ComboDialog({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onSearchKey}
-            placeholder="Hammadde ara"
-            aria-label="Hammadde ara"
+            placeholder={soz.hammadde.hammaddeAra}
+            aria-label={soz.hammadde.hammaddeAra}
             autoComplete="off"
             enterKeyHint="search"
             data-autofocus="always"
@@ -193,7 +200,7 @@ function ComboDialog({
         ) : (
           <div className="flex flex-col items-center gap-3 px-2 py-6 text-center">
             <SearchX size={22} className="text-ink-quiet" aria-hidden="true" />
-            <p className="text-sm text-ink-soft">{q.trim() ? `“${q.trim()}” listede bulunamadı. Hammaddeler'den ekleyin.` : "Listede hammadde yok."}</p>
+            <p className="text-sm text-ink-soft">{q.trim() ? soz.hammadde.listedeBulunamadiHammaddeler(q.trim()) : soz.hammadde.listedeHammaddeYok}</p>
           </div>
         )}
       </div>

@@ -31,12 +31,14 @@ import { isTuruOf } from "@/lib/sube-tipi";
 import { kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciParada } from "@/lib/yabanci-rapor";
 import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
-import { currentBranchScope, currentWriteBranch, paraBranchWhere } from "@/server/branch-scope";
+import { currentBranchScope, currentWriteBranch, paraBranchWhere, selectedBranchRow } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset";
 import { loadProductAliases } from "@/server/data/product-aliases";
 import { pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
+import { hazirBaslik } from "@/server/dil";
+import { satislarSayfaBasligi } from "@/server/magaza-basligi";
 import { seciliPara } from "@/server/para";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
@@ -47,7 +49,11 @@ import { MatchInfoBody } from "./match-info-tip";
 import { CountUp, LegacyListNote, MatchCoverage, MonthInfoForm, SalesTable, type ProductOption, type SalesRow } from "./sales-client";
 import { YabanciSatisTablosu, type YabanciSatisSatiri } from "./yabanci-satislar";
 
-export const metadata: Metadata = { title: "Satışlar" };
+/** Sekme başlığı yurt dışı mağazasında mağaza ekranlarının dilinde (MagazaSatislari); öbür şubelerde ve "Tümü"de Türkçe */
+export async function generateMetadata(): Promise<Metadata> {
+  const sube = await selectedBranchRow().catch(() => null);
+  return sube && yabanciParada(sube.currency) && isTuruOf(sube.businessType) === "perakende" ? hazirBaslik(await satislarSayfaBasligi(sube)) : { title: "Satışlar" };
+}
 
 /**
  * Açıklama ayın satış kaynağına göre (docs/planlar/ux-sade.md §8, §10; src/lib/sales-source.ts). ModPOS bağlantısı
@@ -433,7 +439,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
               settingsCardShare={model.settingsAt(month).kartOrani}
               listTotal={formBranch ? null : sales.revenue}
               listPeriod={
-                !formBranch && listPeriod ? { label: listDaysText(listPeriod), posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null
+                !formBranch && listPeriod ? { label: listDaysText(listPeriod), from: listPeriod.from, through: listPeriod.through, posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null
               }
               // AsilPOS günlerinin indirimi satırlarda zaten düşülmüş (engine listDiscounts); "Tümü"de yalnız formun şubesi AsilPOS'unsa
               asilposList={
@@ -550,7 +556,7 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
       kasa={formInfo?.kasa ?? null}
       settingsCardShare={model.settingsAt(month).kartOrani}
       listTotal={sales.revenue}
-      listPeriod={listPeriod ? { label: listDaysText(listPeriod), posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null}
+      listPeriod={listPeriod ? { label: listDaysText(listPeriod), from: listPeriod.from, through: listPeriod.through, posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null}
       currentMonth={model.currentMonth}
       kartOrani={false}
     />

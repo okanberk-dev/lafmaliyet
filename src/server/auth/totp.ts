@@ -10,6 +10,8 @@ const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 export const TOTP_PERIOD = 30;
 const DIGITS = 6;
 export const TOTP_ISSUER = "L'Affogato Panel";
+/** Mağazaya ya da yurt dışı şubesine bağlı hesapta doğrulama uygulamasında görünen ad (src/lib/eposta-marka.ts) */
+export const TOTP_ISSUER_ASIL = "Asil Panel";
 
 export function base32Encode(buf: Buffer): string {
   let bits = 0;
@@ -89,9 +91,9 @@ export function wrongLoginCodeMessage(code: string, recovery: boolean): string {
   return recovery || !/^\d{6}$/.test(code.replace(/\s/g, "")) ? WRONG_RECOVERY_CODE : WRONG_APP_CODE;
 }
 
-export function otpauthUri(account: string, secret: string): string {
-  const label = encodeURIComponent(`${TOTP_ISSUER}:${account}`);
-  const params = new URLSearchParams({ secret, issuer: TOTP_ISSUER, algorithm: "SHA1", digits: String(DIGITS), period: String(TOTP_PERIOD) });
+export function otpauthUri(account: string, secret: string, issuer: string = TOTP_ISSUER): string {
+  const label = encodeURIComponent(`${issuer}:${account}`);
+  const params = new URLSearchParams({ secret, issuer, algorithm: "SHA1", digits: String(DIGITS), period: String(TOTP_PERIOD) });
   return `otpauth://totp/${label}?${params.toString().replace(/\+/g, "%20")}`;
 }
 

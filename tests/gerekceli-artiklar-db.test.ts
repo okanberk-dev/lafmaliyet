@@ -34,6 +34,13 @@ describe("gerekçeli artıklar, veritabanında", { skip: !SERVER_URL && "GEREKCE
   let o: Ortam;
   const sayfa: Record<"kacak" | "zayi" | "tahmini", Sayfa> = {} as never;
   const kok = (p: Sayfa, sp: Record<string, string> = {}) => p({ searchParams: Promise.resolve(sp) }) as Suspense;
+  /** Yükleme yeri: çevrilmiş sayfada (docs/DIL.md) dış kabuk dili okur, iskelet onun içindeki Suspense'te */
+  const iskelet = async (p: Sayfa): Promise<ReactNode> => {
+    const dis = kok(p);
+    const icerik = (dis.props.children as { props: { children?: { type?: unknown; props?: { fallback?: ReactNode } } } } | undefined)?.props?.children;
+    if (typeof icerik?.type !== "function" || icerik.type.name !== "DilliSayfa") return icerik?.props?.fallback ?? dis.props.fallback;
+    return ((await (icerik.type as (x: object) => Promise<unknown>)(icerik.props ?? {})) as Suspense).props.fallback;
+  };
 
   before(async () => {
     o = await kur(SERVER_URL!, DB_NAME, "verili");
@@ -54,7 +61,7 @@ describe("gerekçeli artıklar, veritabanında", { skip: !SERVER_URL && "GEREKCE
     assert.match(k, /Kaçak raporu\s+Şubenin ay sonu sayımıyla beklenen stok arasındaki fark\./);
     assert.doesNotMatch(k, /TL olarak|\bTL\b|Nasıl çalışır|tahmini stok/, "kafenin açıklaması ve uzun metni yok");
     for (const [ad, p] of [["kacak", sayfa.kacak], ["zayi", sayfa.zayi], ["tahmini", sayfa.tahmini]] as const) {
-      const html = await ciz(kok(p).props.fallback);
+      const html = await ciz(await iskelet(p));
       assert.doesNotMatch(html, /aria-label="Bölüm sekmeleri"|href="\/panel\/(sayim|zayi|tutarlilik|raporlar)/, `${ad}: tipsiz sekme yok`);
       assert.match(html, /class="[^"]*animate-pulse[^"]*h-10 w-48[^"]*rounded-full/, `${ad}: sekmenin yerinde iskelet`);
     }

@@ -2,6 +2,7 @@ import { connection } from "next/server";
 
 import { etiketIstegiOku } from "@/lib/perakende/etiket";
 import { etiketDosyaAdi, etiketMetinleri } from "@/lib/perakende/etiket-metin";
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { can } from "@/lib/roles";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
@@ -29,12 +30,12 @@ export const POST = kapsamliRota(async function POST(request: Request) {
   // yönetici-kapsamı: sube şube veri katmanının kapısında kişinin şubeleriyle denetlenir
   const kapali = kapsamKapisi(me, "sube");
   if (kapali) return kapali;
-  if (!me) return ret("Oturum kapandı: yeniden giriş yapın", 401);
-  if (!can(me.role, "katalog.yonet")) return ret("Perakende kataloğunu yalnız yönetici ve müdür açabilir", 403);
-  if (!sameOrigin(request)) return ret("Etiket isteği geçersiz", 403);
+  if (!me) return ret(magazaHata.tr.ortak.oturumKapandi, 401);
+  if (!can(me.role, "katalog.yonet")) return ret(magazaHata.tr.katalog.yetkiYok, 403);
+  if (!sameOrigin(request)) return ret(magazaHata.tr.etiket.gecersiz, 403);
   const govde = (await request.json().catch(() => null)) as { sube?: unknown } | null;
   const istek = etiketIstegiOku(govde);
-  if (!istek || typeof govde?.sube !== "string") return ret("Etiket isteği geçersiz", 400);
+  if (!istek || typeof govde?.sube !== "string") return ret(magazaHata.tr.etiket.gecersiz, 400);
   try {
     const { sube, etiketler } = await etiketVerisi(magazaKisisiOf(me), govde.sube, istek);
     const an = new Date();
@@ -45,6 +46,6 @@ export const POST = kapsamliRota(async function POST(request: Request) {
   } catch (e) {
     if (e instanceof UserError) return ret(e.message, 400);
     console.error("[etiket] PDF", e);
-    return ret("PDF hazırlanamadı; biraz sonra yeniden deneyin", 500);
+    return ret(magazaHata.tr.etiket.pdf, 500);
   }
 });

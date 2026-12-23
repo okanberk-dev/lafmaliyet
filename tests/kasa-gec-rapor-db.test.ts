@@ -22,10 +22,12 @@ import { and, eq, gte, inArray, lte } from "drizzle-orm";
 
 import type { CashReportFields } from "../src/lib/cash-report";
 import { CASH_REQUEST_TEXT, olderFirstText } from "../src/lib/cash-requests";
+import type { Dil } from "../src/lib/dil";
+import { dayLocativeTR, todayTR } from "../src/lib/reminders";
 import { REQUEST_TEXT } from "../src/lib/staff-requests";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
-import { UserError } from "../src/server/user-error";
+import { UserError, userErrorMetni } from "../src/server/user-error";
 
 import { raceOnRequest } from "./helpers/lock-race";
 
@@ -250,6 +252,7 @@ describe("Geç kasa raporu: veritabanında istek, zincir ve karar", { skip: !URL
     const d4 = (await db.select().from(s.staffRequests).where(eq(s.staffRequests.subject, `gun:${D4}`)))[0];
     const d5 = (await db.select().from(s.staffRequests).where(eq(s.staffRequests.subject, `gun:${D5}`)))[0];
     await refused(review(users.ali, d4.id, d4.version, "approve"), olderFirstText(D5));
+    await assert.rejects(review(users.ali, d4.id, d4.version, "approve"), (e: unknown) => e instanceof UserError && userErrorMetni(e, "en") === olderFirstText(D5, "en"));
     // Personel karar veremez; kimse kendi isteğini onaylayamaz (yönetici yapılan hesap)
     await refused(review(users.mehmet, d5.id, d5.version, "approve"), REQUEST_TEXT.adminOnly);
     // Teslim var: yönetici işaretlemeden onay olmaz
@@ -273,6 +276,10 @@ describe("Geç kasa raporu: veritabanında istek, zincir ve karar", { skip: !URL
       d5.photoIds,
     );
     assert.notEqual((await photoOf(d5.photoIds[0])).linkedAt, null);
+    // Günden güne satırı: kim girdi, kim onayladı; İngilizce ekranda cümle ve gün o dilde
+    const gun = (d: Date | null, dil: Dil) => dayLocativeTR(todayTR(d!), dil);
+    assert.equal((await cards.lateRequestsByReport([r.id])).get(r.id), `Ayşe ${gun(req.createdAt, "tr")} girdi · Ali ${gun(req.reviewedAt, "tr")} onayladı`);
+    assert.equal((await cards.lateRequestsByReport([r.id], "en")).get(r.id), `Entered by Ayşe on ${gun(req.createdAt, "en")} · Approved by Ali on ${gun(req.reviewedAt, "en")}`);
     await refused(review(users.veli, d5.id, d5.version, "approve"), REQUEST_TEXT.decided);
   });
 
@@ -450,7 +457,7 @@ describe("Geç kasa raporu: veritabanında istek, zincir ve karar", { skip: !URL
     const out = await magazada(() => propose(derya, DAY, { photoIds: [z], handedTo: { kind: "ad", name: "  Veli   Bey " }, now: AT }));
     assert.deepEqual((out.row.payload as { handedTo: unknown }).handedTo, { kind: "ad", name: "Veli Bey" });
     const [kart] = (await cards.lateCards(AT)).filter((c) => c.id === out.row.id);
-    assert.equal(kart?.handedTo, "Veli Bey");
+    assert.deepEqual(kart?.handedTo, { kind: "ad", name: "Veli Bey" });
     const onay = await magazada(() => review(users.ali, out.row.id, out.row.version, "approve", { now: AT }));
     assert.equal(onay.status, "approved");
     const [rapor] = await db.select().from(s.cashReports).where(and(eq(s.cashReports.date, DAY), eq(s.cashReports.branchId, MAGAZA)));

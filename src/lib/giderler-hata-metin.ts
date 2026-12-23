@@ -86,6 +86,13 @@ export const giderHata = katalog("gider ve maaş kayıt iletileri", {
     sabitGiderBulunamadi: "Sabit gider bulunamadı",
     ayindaZatenBitmis: (name: string | number, endMonth: string | number) => `${name} ${endMonth} ayında zaten bitmiş`,
     isletmeGeneliGiderNotu: "İşletme geneli giderler bu şubenin kârına girmez (Tümü'de sayılır)",
+    // lib/asilpos/card-expenses.ts, lib/yabanci-rapor.ts
+    sirketKartiDuzeltme: "Bu harcama AsilPOS'ta şirket kartıyla girildi; tutarı, günü ve şubesi kasadan gelir (kategori, açıklama ve not düzeltilebilir)",
+    sirketKartiSilme: "Bu harcama AsilPOS'ta şirket kartıyla girildi; silinemez (gün yeniden gönderilince geri gelirdi)",
+    turkiyeVergiAlanlari: "Ev sahibi türü, resmi kira, faturadaki KDV ve ödemeden kesilen stopaj Türkiye'nin vergi kuralıdır; bu şubenin giderine yazılmaz.",
+    // lib/calc/legal-lock.ts
+    yasalBordroKilidi: (name: string, month: string, next: string) =>
+      `${name}: ${month} kapalı ve o ayın personel gideri yasal bordrodan (hesap kuralı sürümü 3, yıl içi birikimli matrahla) hesaplandı; bu değişiklik kapalı ayın personel rakamını değiştirirdi. Maaş değişikliğini ${next} ya da sonrasından itibaren girin; işe başlama ayı, bitiş ayı, şube, çalışma türü ya da geçmiş maaş düzeltilecekse önce dönemi açın (Ayarlar › Dönem kapanışı).`,
   },
   en: {
     gecerlilikAyiSecin: "Choose the month it applies from",
@@ -116,7 +123,7 @@ export const giderHata = katalog("gider ve maaş kayıt iletileri", {
     maasiBuAradaDegisti: (name) => `${name}: their pay has changed in the meantime; check the Payroll screen.`,
     ayindaCalismiyorBaslangicYa: (name, month) => `${name} isn’t working in ${month} (start or end month)`,
     partTimeCalisiyorNet: "works part-time, has no net pay",
-    tamZamanliCalisiyorGunluk: "works full-time, has no daily pay",
+    tamZamanliCalisiyorGunluk: "works full-time, has no daily wage",
     ucretZatenBuDegisiklik: (name) => `${name}: the pay is already this; no change`,
     maasiBuAradaYeniden: (name) => `${name}: their pay has changed again in the meantime; check the Payroll screen.`,
     degisiklikBulunamadiSayfayiYenileyin: "Change not found (refresh the page)",
@@ -167,6 +174,11 @@ export const giderHata = katalog("gider ve maaş kayıt iletileri", {
     buKategorideHarcamaVar: (n) => `This category has ${cogul(n, "record", "records")} of spending; make it inactive instead of deleting it (past months are kept)`,
     sabitGiderBulunamadi: "Fixed expense not found",
     ayindaZatenBitmis: (name, endMonth) => `${name} already ended in ${endMonth}`,
-    isletmeGeneliGiderNotu: "Whole-business costs don’t go into this branch’s profit (they count in All)",
+    isletmeGeneliGiderNotu: "Business-wide expenses aren’t part of this branch’s profit (they count under All)",
+    sirketKartiDuzeltme: "This spending was entered in AsilPOS with the company card; its amount, day and branch come from the till (you can correct the category, description and note)",
+    sirketKartiSilme: "This spending was entered in AsilPOS with the company card; it can’t be deleted (it would come back when the day is sent again)",
+    turkiyeVergiAlanlari: "Landlord type, official rent, VAT on the invoice and withholding tax taken off the payment are Turkish tax rules; they aren’t written on this branch’s expense.",
+    yasalBordroKilidi: (name, month, next) =>
+      `${name}: ${month} is closed and that month’s staff cost was worked out from the legal payroll (calculation rule version 3, with the tax base added up over the year); this change would alter the staff figure of a closed month. Enter the pay change from ${next} or later; to correct the start month, end month, branch, type of work or past pay, first reopen the period (Settings › Period closing).`,
   },
 });

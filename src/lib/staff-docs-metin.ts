@@ -111,7 +111,7 @@ export const belgeOrtakMetin = katalog("personel belgesi ve avans ortak", {
     belgeDeposuBuOrtamda: "Document storage isn’t set up here; save the document without a file (dates only).",
     belgeBulunamadiSilinmisOlabilir: "Document not found; it may have been deleted.",
     kisiBulunamadiSayfayiYenileyin: "Person not found; refresh the page.",
-    icinEnCokBelge: (name, n) => `At most ${n} documents are kept for ${name}; delete the old ones.`,
+    icinEnCokBelge: (name, n) => `At most ${cogul(n, "document is", "documents are")} kept for ${name}; delete the old ones.`,
     belgeDeposuBuOrtamdaKurulu: "Document storage isn’t set up here; a document with a file can’t be deleted from here.",
     hareketBulunamadiSilinmisOlabilir: "Entry not found; it may have been deleted.",
     onceMaaslardanEkleyin: (sonu: string) => `Add the staff in Payroll first; ${sonu}`,

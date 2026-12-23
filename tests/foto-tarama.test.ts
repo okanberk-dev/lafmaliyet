@@ -4,7 +4,6 @@
 // kuralları. Veritabanıyla yükleme, erişim ve temizlik: tests/foto-tarama-db.test.ts.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -29,9 +28,10 @@ import { cornersFromHint, cornersToHint, type Quad } from "../src/lib/scan";
 import { buildRequest } from "../src/server/ai/run";
 
 import { cornerError, projectRect, renderScene } from "./helpers/tarama-sentetik";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const ROOT = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 
 const INFO: ScanInfo = {
   corners: [
@@ -260,7 +260,7 @@ test("yollar ve ekran: asıl fotoğraf aynı denetimden geçer, aynı erişim ku
   const store = read("src/server/storage/photos.ts");
   assert.match(store, /await driver\.del\(keysOf\(row\)\);/);
   assert.match(store, /await driver\.del\(rows\.flatMap\(keysOf\)\);/);
-  assert.match(store, /checkImage\(input\.original\.bytes, input\.original\.contentType, "Asıl fotoğraf"\)/);
+  assert.match(store, /checkImage\(input\.original\.bytes, input\.original\.contentType, "asil"\)/);
   const hint = read("src/app/api/foto/kenar/route.ts");
   assert.match(hint, /if \(!sameOrigin\(request\)\)/);
   assert.match(hint, /const me = await getCurrentUser\(\);/);
@@ -268,7 +268,7 @@ test("yollar ve ekran: asıl fotoğraf aynı denetimden geçer, aynı erişim ku
   assert.match(claude, /\[SCAN_FEATURE\]: SCAN_HINT_DAILY_CAP/, "köşe ipucunun kendi günlük sınırı (okuma sınırını yemez)");
   // Yükleme: belge türünde önce tarama ekranı, kontrol listesinin yolu tarama bilmez
   const picker = read("src/components/panel/photo-picker.tsx");
-  const sikistir = picker.indexOf("compressImage(scan.original, ORIGINAL_COMPRESS, dil)");
+  const sikistir = picker.indexOf("compressImage(scan.original, ORIGINAL_COMPRESS)");
   assert.ok(sikistir > 0 && picker.indexOf("if (isScanKind(o.kind))") < sikistir);
   assert.match(picker, /openScan\(file, o\.kind, o\.read,/, "yapay zekâya köşe yalnız okuma açıkken");
   assert.doesNotMatch(read("src/app/api/kontrol/foto/route.ts"), /asil|tarama/);

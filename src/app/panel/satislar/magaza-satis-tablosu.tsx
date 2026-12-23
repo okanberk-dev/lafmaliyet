@@ -4,6 +4,7 @@ import { ListChecks, Trash2 } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useHataMetni } from "@/components/magaza/hata-metni";
 import { tryAction } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -85,6 +86,7 @@ export function MagazaSatisTablosu({
       satirlar: bagsiz.map((b) => ({ key: `b${b.id}`, ad: b.ad, alt: b.not ?? "", qty: b.qty, revenue: b.revenue, elle: b.elle ? b : null })),
     });
 
+  const hataMetni = useHataMetni();
   async function sil() {
     if (!silinecek) return;
     setBekliyor(true);
@@ -92,7 +94,7 @@ export function MagazaSatisTablosu({
     const r = await tryAction(() => deleteLine(silinecek.id));
     setBekliyor(false);
     if (!r) return;
-    if (!r.ok) return void toast.error(r.error);
+    if (!r.ok) return void toast.error(hataMetni(r.error, dil));
     setSilinecek(null);
     toast.success(m.silindi);
   }
@@ -122,7 +124,7 @@ export function MagazaSatisTablosu({
                     <p className="font-medium break-words text-ink">{r.ad}</p>
                     {r.alt ? <p className="text-sm [overflow-wrap:anywhere] text-ink-soft">{r.alt}</p> : null}
                     <p className="mt-0.5 text-[13px] text-ink-mute tabular">
-                      {miktar(r.qty)} {m.adet} · {tutar(r.revenue)} · {m.ortalama} {ortalama(r)}
+                      {miktar(r.qty)} {m.adet(r.qty)} · {tutar(r.revenue)} · {m.ortalama} {ortalama(r)}
                     </p>
                   </div>
                   {r.elle ? silDugmesi(r.elle, true) : null}
@@ -136,7 +138,7 @@ export function MagazaSatisTablosu({
           <span className="text-right tabular">
             {tutar(toplam.revenue)}
             <span className="block text-xs font-normal text-ink-mute">
-              {miktar(toplam.qty)} {m.adet}
+              {miktar(toplam.qty)} {m.adet(toplam.qty)}
             </span>
           </span>
         </div>

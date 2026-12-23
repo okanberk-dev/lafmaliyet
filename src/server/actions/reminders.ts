@@ -13,6 +13,7 @@ import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { kararHata } from "@/lib/karar-hata-metin";
 import { odemelerHata } from "@/lib/odemeler-hata-metin";
+import { epostaNedeni } from "@/lib/staff-errors";
 import { dateTR, tl, type ParaBicimi } from "@/lib/format";
 import {
   addDays,
@@ -794,7 +795,7 @@ export async function sendTestNotification() {
   return attempt(async () => {
     await requireAdmin();
     const r = await sendTestEmail();
-    if (!r.ok) throw new UserError(r.error);
+    if (!r.ok) throw new UserError(ikiDilde((d) => epostaNedeni(r.error, d)));
     return { recipients: r.recipients, skipped: r.skipped && cozHata(r.skipped, await istekDili()) };
   });
 }
@@ -1010,11 +1011,11 @@ export async function runDigestNow() {
   return attempt(async () => {
     await requireAdmin();
     const r = await runReminderDigest("manual");
-    if (r.status === "error") throw new UserError(r.error);
+    if (r.status === "error") throw new UserError(ikiDilde((d) => epostaNedeni(r.error, d)));
     // Bir alıcı grubu düştü: gidenler gitti; yeniden gönderim yalnız düşen gruba yeni iletidir (gidenlere aynı içerik gitmez)
     if (r.status === "sent" && r.partialError) {
       refresh();
-      throw new UserError(ikiDilde((d) => odemelerHata(d).baziAdresler(cozHata(r.partialError!, d))));
+      throw new UserError(ikiDilde((d) => odemelerHata(d).baziAdresler(epostaNedeni(r.partialError!, d))));
     }
     refresh();
     return r.status === "skipped" ? { ...r, reason: cozHata(r.reason, await istekDili()) } : r;

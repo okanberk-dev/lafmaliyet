@@ -11,6 +11,7 @@
 import { z } from "zod";
 
 import type { Capability } from "../roles";
+import { BELGE_ADLARI, magazaHata } from "./hata-metin";
 import { ACILIS_DEPODA, DEPO_YOK, TRANSFER_AYNI_YER } from "./ic-depo";
 import { aramaMetni, barkodYaz, denetimKarakteriVar, kategoriYoluCoz, kategoriYoluHatasi, kategoriYoluYaz, metinYaz } from "./katalog";
 
@@ -137,7 +138,7 @@ export const GECISLER: Readonly<Record<BelgeEylemi, Gecis>> = {
   kasa_uyguladi: { turler: BELGE_TURLERI, kaynaklar: ["onaylandi", "geri_cekildi"], hedef: "uygulandi", surum: false },
 };
 
-const ACILIS_TAM = "Açılış sayımı tam sayımdır";
+const ACILIS_TAM = magazaHata.tr.belge.acilis.tam;
 /** Açılış sayımına çevrilebilen durumlar: henüz onaylanmamış sayım */
 const ACILISA_CEVRILEN_DURUMLAR = ["sayiliyor", "kasada", "incelemede"] as const satisfies readonly BelgeDurumu[];
 
@@ -148,12 +149,12 @@ const ACILISA_CEVRILEN_DURUMLAR = ["sayiliyor", "kasada", "incelemede"] as const
  * belge şubenin açık sayımıdır, ikincisi veritabanında olamaz
  */
 export function acilisaCevirmeHatasi(b: { tur: BelgeTuru; durum: BelgeDurumu; kapsam: string | null; acilis: boolean; depoId: number | null; egitim: boolean | null }): string | null {
-  if (b.tur !== "sayim") return "Yalnız sayım açılış sayımına çevrilir";
-  if (b.acilis) return "Bu zaten açılış sayımı";
-  if (!(ACILISA_CEVRILEN_DURUMLAR as readonly BelgeDurumu[]).includes(b.durum)) return `Sayım ${DURUM_ADI[b.durum]}: açılış sayımına çevrilemez`;
+  if (b.tur !== "sayim") return magazaHata.tr.belge.acilis.yalnizSayim;
+  if (b.acilis) return magazaHata.tr.belge.acilis.zaten;
+  if (!(ACILISA_CEVRILEN_DURUMLAR as readonly BelgeDurumu[]).includes(b.durum)) return magazaHata.tr.belge.acilis.cevrilemez[b.durum];
   if (b.kapsam !== "tam") return ACILIS_TAM;
   if (b.depoId !== null) return ACILIS_DEPODA;
-  return b.egitim === true ? "Kasa deneme kipinde: açılış sayımı deneme bitince yapılır" : null;
+  return b.egitim === true ? magazaHata.tr.belge.acilis.deneme : null;
 }
 
 /**
@@ -187,17 +188,8 @@ export function eylemYetkisi(eylem: BelgeEylemi, tur: BelgeTuru): Capability | n
 }
 
 /** Belgenin türünün ve durumunun adı (cümle içinde) */
-export const TUR_ADI: Readonly<Record<BelgeTuru, string>> = { sayim: "Sayım", mal_kabul: "Mal kabul", cikis: "Stok çıkışı", transfer: "Depo transferi" };
-export const DURUM_ADI: Readonly<Record<BelgeDurumu, string>> = {
-  sayiliyor: "sayılıyor",
-  taslak: "taslak",
-  kasada: "kasada (fark hesaplanıyor)",
-  incelemede: "incelemede",
-  onaylandi: "onaylandı",
-  uygulandi: "kasada uygulandı",
-  iptal: "iptal edildi",
-  geri_cekildi: "geri çekildi",
-};
+export const TUR_ADI: Readonly<Record<BelgeTuru, string>> = BELGE_ADLARI.tur.tr;
+export const DURUM_ADI: Readonly<Record<BelgeDurumu, string>> = BELGE_ADLARI.durum.tr;
 
 /** Geçişin sonucu: yeni durum ve sürüm, ya da kullanıcıya gidecek doğal cümle */
 export type GecisSonucu = { ok: true; hedef: BelgeDurumu; surum: boolean } | { ok: false; hata: string };
@@ -211,43 +203,43 @@ export function gecis(eylem: BelgeEylemi, tur: BelgeTuru, durum: BelgeDurumu): G
 }
 
 function turHatasi(eylem: BelgeEylemi, tur: BelgeTuru): string {
-  if (eylem === "bitir" || eylem === "devam" || eylem === "onayla") return `${TUR_ADI[tur]} belgesi sayım gibi bitirilmez: Tamamla ile kapanır`;
-  if (eylem === "tamamla") return "Sayım Tamamla ile değil, Bitir ile kasaya gider";
-  return `${TUR_ADI[tur]} belgesinde bu işlem yok`;
+  if (eylem === "bitir" || eylem === "devam" || eylem === "onayla") return magazaHata.tr.belge.gecis.tamamlaIle[tur];
+  if (eylem === "tamamla") return magazaHata.tr.belge.gecis.bitirIle;
+  return magazaHata.tr.belge.gecis.islemYok[tur];
 }
 
 function durumHatasi(eylem: BelgeEylemi, tur: BelgeTuru, durum: BelgeDurumu): string {
-  const ad = TUR_ADI[tur];
-  if (durum === "iptal") return `${ad} iptal edilmiş`;
-  if (durum === "geri_cekildi") return `${ad} geri çekilmiş`;
+  const g = magazaHata.tr.belge.gecis;
+  if (durum === "iptal") return g.iptal[tur];
+  if (durum === "geri_cekildi") return g.geriCekildi[tur];
   if (durum === "uygulandi") {
-    if (eylem === "geri_cek") return `${ad} kasada uygulandı: geri çekilmez, düzeltmeyi yeni sayımla ya da stok çıkışıyla yapın`;
-    return `${ad} kasada uygulandı: değiştirilemez`;
+    if (eylem === "geri_cek") return g.uygulandiGeriCekilmez[tur];
+    return g.uygulandi[tur];
   }
   switch (eylem) {
     case "bitir":
-      return durum === "kasada" ? "Sayım zaten bitirildi: fark kasada hesaplanıyor" : `Sayım ${DURUM_ADI[durum]}: bitirilemez`;
+      return durum === "kasada" ? g.zatenBitti : g.bitirilemez[durum];
     case "tamamla":
-      return `${ad} zaten tamamlandı`;
+      return g.zatenTamam[tur];
     case "devam":
-      return durum === "onaylandi" ? "Sayım onaylandı: saymaya devam edilemez" : "Sayım zaten sürüyor";
+      return durum === "onaylandi" ? g.onayliDevam : g.zatenSuruyor;
     case "onayla":
-      if (durum === "onaylandi") return "Sayım zaten onaylandı";
-      if (durum === "kasada") return "Fark henüz kasada hesaplanıyor: kasanın sonucu gelince onaylayın";
-      return "Sayım henüz bitirilmedi: önce Bitir'e basın";
+      if (durum === "onaylandi") return g.zatenOnayli;
+      if (durum === "kasada") return g.farkBekliyor;
+      return g.bitirilmedi;
     case "iptal":
-      return `${ad} onaylandı: iptal edilmez, kasada uygulanmadıysa geri çekin`;
+      return g.onayliIptal[tur];
     case "geri_cek":
-      return `${ad} henüz onaylanmadı: geri çekmek yerine iptal edin`;
+      return g.onaysizGeriCekme[tur];
     default:
-      return `${ad} ${DURUM_ADI[durum]}: bu işlem yapılamaz`;
+      return g.yapilamaz[tur][durum];
   }
 }
 
 /** Okutmanın belgeye kabulü: açık belgede normal, bitirilmiş onaysız sayımda geç gelen (belge yeniden kasaya), sonrasında red */
 export type OkutmaKabulu = { kabul: "normal" } | { kabul: "gec"; hedef: "kasada" } | { kabul: "red"; hata: string };
 
-export const BELGE_KAPALI = "Belge okutmaya kapalı (onaylandı, uygulandı ya da iptal edildi): bu okutmalar yazılmadı";
+export const BELGE_KAPALI = magazaHata.tr.belge.kapali;
 
 export function okutmaKabulu(durum: BelgeDurumu): OkutmaKabulu {
   if ((OKUTMAYA_ACIK_DURUMLAR as readonly string[]).includes(durum)) return { kabul: "normal" };
@@ -316,40 +308,42 @@ export function satirOzeti(olaylar: readonly OzetOlayi[]): SatirOzeti[] {
 /** Şemanın ilk hatasının metni (kullanıcıya giden) */
 export function belgeSemaHatasi(e: z.ZodError): string {
   const i = e.issues[0];
-  if (!i) return "Belge bilgisi geçersiz";
-  if (i.code === "unrecognized_keys") return `Tanınmayan alan: ${i.keys.join(", ")}`;
+  if (!i) return magazaHata.tr.belge.bilgiGecersiz;
+  if (i.code === "unrecognized_keys") return magazaHata.tr.ortak.taninmayanAlan(i.keys.join(", "));
   return i.message;
 }
 
-const serbestMetin = (ad: string, enCok: number) =>
+type MetinAlani = keyof typeof magazaHata.tr.belge.alan;
+
+const serbestMetin = (alan: MetinAlani, enCok: number) =>
   z
-    .string({ message: `${ad} metin olmalı` })
+    .string({ message: magazaHata.tr.belge.alan[alan].metin })
     .transform(metinYaz)
     .pipe(
       z
         .string()
-        .max(enCok, { message: `${ad} en çok ${enCok} karakter` })
-        .refine((v) => !denetimKarakteriVar(v), { message: `${ad} yazdırılamayan karakter var` }),
+        .max(enCok, { message: magazaHata.tr.belge.alan[alan].uzun(enCok) })
+        .refine((v) => !denetimKarakteriVar(v), { message: magazaHata.tr.belge.alan[alan].karakter }),
     );
-const istegeBagliMetin = (ad: string, enCok: number) =>
-  z
-    .union([serbestMetin(ad, enCok), z.null()])
+const istegeBagliMetin = (alan: MetinAlani, enCok: number) =>
+  serbestMetin(alan, enCok)
+    .nullable()
     .optional()
     .transform((v) => v || null);
 
 /** İptalin ve geri çekmenin nedeni: zorunlu, 3–300 karakter */
-export const nedenSemasi = serbestMetin("Neden", 300).pipe(z.string().min(3, { message: "Nedenini yazın (en az 3 karakter)" }));
+export const nedenSemasi = serbestMetin("neden", 300).pipe(z.string().min(3, { message: magazaHata.tr.belge.nedenKisa }));
 
 /** Bölüm sayımının kategori yolları: en az bir, en çok 50; her biri katalogdaki gibi ("Bedroom > Bed Linen") */
 const kategorilerSemasi = z
-  .array(z.string({ message: "Kategori yolu metin olmalı" }), { message: "Bölüm sayımı için kategori seçin" })
-  .min(1, { message: "Bölüm sayımı için en az bir kategori seçin" })
-  .max(KAPSAM_KATEGORI_EN_COK, { message: `Bölüm sayımında en çok ${KAPSAM_KATEGORI_EN_COK} kategori` })
+  .array(z.string({ message: magazaHata.tr.katalog.kategori.metin }), { message: magazaHata.tr.belge.kategoriSec })
+  .min(1, { message: magazaHata.tr.belge.kategoriEnAz })
+  .max(KAPSAM_KATEGORI_EN_COK, { message: magazaHata.tr.belge.kategoriEnCok(KAPSAM_KATEGORI_EN_COK) })
   .transform((liste, ctx) => {
     const out: string[] = [];
     for (const yol of liste) {
       const seviyeler = kategoriYoluCoz(yol);
-      const hata = seviyeler.length ? kategoriYoluHatasi(seviyeler) : "Kategori yolu boş";
+      const hata = seviyeler.length ? kategoriYoluHatasi(seviyeler) : magazaHata.tr.belge.kategoriBos;
       if (hata) {
         ctx.addIssue({ code: "custom", message: hata });
         return z.NEVER;
@@ -377,53 +371,53 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
     z
       .object({
         tur: z.literal("sayim"),
-        kapsam: z.enum(KAPSAMLAR, { message: "Sayımın kapsamını seçin: tam ya da bölüm" }),
+        kapsam: z.enum(KAPSAMLAR, { message: magazaHata.tr.belge.kapsam }),
         kategoriler: kategorilerSemasi.optional(),
-        acilis: z.boolean({ message: "Açılış sayımı evet ya da hayır olmalı" }).optional(),
+        acilis: z.boolean({ message: magazaHata.tr.belge.acilis.evetHayir }).optional(),
         depo: depoAlani,
-        not: istegeBagliMetin("Not", 500),
+        not: istegeBagliMetin("not", 500),
       })
       .strict()
       .superRefine((v, ctx) => {
-        if (v.kapsam === "bolum" && !v.kategoriler?.length) ctx.addIssue({ code: "custom", message: "Bölüm sayımı için en az bir kategori seçin" });
-        if (v.kapsam === "tam" && v.kategoriler?.length) ctx.addIssue({ code: "custom", message: "Tam sayımda kategori seçilmez" });
+        if (v.kapsam === "bolum" && !v.kategoriler?.length) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.kategoriEnAz });
+        if (v.kapsam === "tam" && v.kategoriler?.length) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.tamdaKategori });
         if (v.acilis && v.kapsam !== "tam") ctx.addIssue({ code: "custom", message: ACILIS_TAM });
         if (v.acilis && v.depo != null) ctx.addIssue({ code: "custom", message: ACILIS_DEPODA });
       }),
     z
       .object({
         tur: z.literal("mal_kabul"),
-        kaynakTur: z.enum(KAYNAK_TURLERI, { message: "Mal kabulün kaynağını seçin: ithalat beyanı, tedarikçi faturası ya da düzeltme" }),
-        kaynakNo: istegeBagliMetin("Belge numarası", 60),
-        tedarikciAdi: istegeBagliMetin("Tedarikçinin adı", 120),
+        kaynakTur: z.enum(KAYNAK_TURLERI, { message: magazaHata.tr.belge.kaynakSec }),
+        kaynakNo: istegeBagliMetin("belgeNo", 60),
+        tedarikciAdi: istegeBagliMetin("tedarikci", 120),
         depo: depoAlani,
-        not: istegeBagliMetin("Not", 500),
+        not: istegeBagliMetin("not", 500),
       })
       .strict()
       .superRefine((v, ctx) => {
-        if (v.kaynakTur !== "duzeltme" && !v.kaynakNo) ctx.addIssue({ code: "custom", message: v.kaynakTur === "ithalat" ? "İthalat beyanının numarasını yazın" : "Tedarikçi faturasının numarasını yazın" });
-        if (v.kaynakTur === "duzeltme" && !v.not) ctx.addIssue({ code: "custom", message: "Düzeltmenin nedenini nota yazın" });
+        if (v.kaynakTur !== "duzeltme" && !v.kaynakNo) ctx.addIssue({ code: "custom", message: v.kaynakTur === "ithalat" ? magazaHata.tr.belge.ithalatNo : magazaHata.tr.belge.faturaNo });
+        if (v.kaynakTur === "duzeltme" && !v.not) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.duzeltmeNotu });
         // Tedarikçi faturasında tedarikçinin adı serbest metin (KP-49; kafenin tedarikçi tablosuna bağlanmaz), ithalatta isteğe bağlı
-        if (v.kaynakTur === "tedarikci" && v.kaynakNo && !v.tedarikciAdi) ctx.addIssue({ code: "custom", message: "Tedarikçinin adını yazın" });
+        if (v.kaynakTur === "tedarikci" && v.kaynakNo && !v.tedarikciAdi) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.tedarikci });
       }),
     z
       .object({
         tur: z.literal("cikis"),
-        neden: z.enum(CIKIS_NEDENLERI, { message: "Stok çıkışının nedenini seçin" }),
+        neden: z.enum(CIKIS_NEDENLERI, { message: magazaHata.tr.belge.nedenSec }),
         depo: depoAlani,
-        not: istegeBagliMetin("Not", 500),
+        not: istegeBagliMetin("not", 500),
       })
       .strict()
       .superRefine((v, ctx) => {
         // Diğer ve kayıpta ne olduğu notta yazılı olmalı (KP-49): "kayıp" tek başına neyin, nerede kaybolduğunu söylemez
-        if ((v.neden === "diger" || v.neden === "kayip") && !v.not) ctx.addIssue({ code: "custom", message: v.neden === "kayip" ? "Kaybın ne olduğunu nota yazın" : "Çıkışın nedenini nota yazın" });
+        if ((v.neden === "diger" || v.neden === "kayip") && !v.not) ctx.addIssue({ code: "custom", message: v.neden === "kayip" ? magazaHata.tr.belge.kayipNotu : magazaHata.tr.belge.digerNotu });
       }),
     z
       .object({
         tur: z.literal("transfer"),
         depo: depoAlani,
         hedefDepo: depoAlani,
-        not: istegeBagliMetin("Not", 500),
+        not: istegeBagliMetin("not", 500),
       })
       .strict()
       .superRefine((v, ctx) => {
@@ -431,7 +425,7 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
         if (v.depo === v.hedefDepo) ctx.addIssue({ code: "custom", message: TRANSFER_AYNI_YER });
       }),
   ],
-  { message: "Belge türünü seçin: sayım, mal kabul, stok çıkışı ya da depo transferi" },
+  { message: magazaHata.tr.belge.turSec },
 );
 export type BelgeAcmaGirdisi = z.input<typeof belgeAcmaSemasi>;
 export type BelgeAcma = z.output<typeof belgeAcmaSemasi>;
@@ -452,8 +446,8 @@ export function belgeNoAnahtari(no: string | null | undefined): string | null {
 /** Olayın ve cihazın kimliği: istemcinin ürettiği uuid */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const olayKimligi = z
-  .string({ message: "Okutmanın kimliği yok" })
-  .regex(UUID, { message: "Okutmanın kimliği geçersiz" })
+  .string({ message: magazaHata.tr.belge.okutma.kimlikYok })
+  .regex(UUID, { message: magazaHata.tr.belge.okutma.kimlikGecersiz })
   .transform((v) => v.toLowerCase());
 /** Cihazın kimliği: sır olmayan rastgele kimlik (telefon) ya da `kasa:<kasa kimliği>` */
 const CIHAZ = /^(kasa:)?[A-Za-z0-9_-]{8,64}$/;
@@ -470,38 +464,43 @@ export const anMakul = (d: Date): boolean => !Number.isNaN(d.getTime()) && d.get
  * anlarda (özet, uygulandı): imzası ±300 sn tutan kasanın saati doğrudur
  */
 export const anSaklanabilir = (d: Date): boolean => !Number.isNaN(d.getTime()) && d.getUTCFullYear() >= 1 && d.getUTCFullYear() <= 9999;
-const isoAn = (ad: string) =>
+const isoAn = (an: keyof typeof magazaHata.tr.belge.an) =>
   z
-    .string({ message: `${ad} yok` })
-    .datetime({ offset: true, message: `${ad} geçersiz` })
+    .string({ message: magazaHata.tr.belge.an[an].yok })
+    .datetime({ offset: true, message: magazaHata.tr.belge.an[an].gecersiz })
     .transform((v) => new Date(v))
-    .refine(anSaklanabilir, { message: `${ad} geçersiz` });
+    .refine(anSaklanabilir, { message: magazaHata.tr.belge.an[an].gecersiz });
+
+const URUN_GECERSIZ = { message: magazaHata.tr.belge.okutma.urunGecersiz };
+const urunKimligi = z.number(URUN_GECERSIZ).int(URUN_GECERSIZ).min(1, URUN_GECERSIZ).max(2_147_483_647, URUN_GECERSIZ);
 
 /** Tek okutma olayı: barkod ya da ürün kimliği (elle seçim) zorunlu; adet sıfır olamaz, eksi yalnız geri almada */
 export const okutmaSemasi = z
   .object({
     id: olayKimligi,
     barkod: z
-      .union([z.string({ message: "Barkod metin olmalı" }).max(BARKOD_EN_COK, { message: `Barkod en çok ${BARKOD_EN_COK} karakter` }), z.null()])
+      .string({ message: magazaHata.tr.belge.okutma.barkodMetin })
+      .max(BARKOD_EN_COK, { message: magazaHata.tr.katalog.kodUzun.barkod(BARKOD_EN_COK) })
+      .nullable()
       .optional()
       .transform((v) => (v == null ? null : aramaMetni(v) || null)),
-    urunId: z.union([z.number().int().min(1).max(2_147_483_647), z.null()], { message: "Ürün kimliği geçersiz" }).optional().transform((v) => v ?? null),
+    urunId: urunKimligi.nullable().optional().transform((v) => v ?? null),
     adet: z
-      .number({ message: "Adet sayı olmalı" })
-      .int({ message: "Adet tam sayı olmalı" })
-      .min(-OLAY_ADET_EN_COK, { message: "Adet çok büyük" })
-      .max(OLAY_ADET_EN_COK, { message: "Adet çok büyük" })
-      .refine((v) => v !== 0, { message: "Adet sıfır olamaz" }),
-    geriAlinan: z.union([olayKimligi, z.null()]).optional().transform((v) => v ?? null),
-    bolum: istegeBagliMetin("Bölüm", BOLUM_EN_COK),
-    not: istegeBagliMetin("Not", 200),
-    zaman: isoAn("Okutmanın anı"),
-  })
+      .number({ message: magazaHata.tr.belge.okutma.adetSayi })
+      .int({ message: magazaHata.tr.belge.okutma.adetTam })
+      .min(-OLAY_ADET_EN_COK, { message: magazaHata.tr.belge.okutma.adetBuyuk })
+      .max(OLAY_ADET_EN_COK, { message: magazaHata.tr.belge.okutma.adetBuyuk })
+      .refine((v) => v !== 0, { message: magazaHata.tr.belge.okutma.adetSifir }),
+    geriAlinan: olayKimligi.nullable().optional().transform((v) => v ?? null),
+    bolum: istegeBagliMetin("bolum", BOLUM_EN_COK),
+    not: istegeBagliMetin("not", 200),
+    zaman: isoAn("okutma"),
+  }, { message: magazaHata.tr.belge.okutma.liste })
   .strict()
   .superRefine((v, ctx) => {
-    if (!v.barkod && v.urunId == null) ctx.addIssue({ code: "custom", message: "Okutmada barkod ya da ürün yok" });
-    if (v.adet < 0 && !v.geriAlinan) ctx.addIssue({ code: "custom", message: "Eksi adet yalnız geri almada olur" });
-    if (v.geriAlinan && v.geriAlinan === v.id) ctx.addIssue({ code: "custom", message: "Okutma kendisini geri alamaz" });
+    if (!v.barkod && v.urunId == null) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.okutma.bos });
+    if (v.adet < 0 && !v.geriAlinan) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.okutma.eksiYalnizGeri });
+    if (v.geriAlinan && v.geriAlinan === v.id) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.okutma.kendisi });
   });
 export type OkutmaGirdisi = z.input<typeof okutmaSemasi>;
 export type Okutma = z.output<typeof okutmaSemasi>;
@@ -509,20 +508,20 @@ export type Okutma = z.output<typeof okutmaSemasi>;
 /** Bir cihazın toplu gönderimi: cihaz, adı, gönderim anı (cihazın saatiyle) ve en çok 200 olay */
 export const okutmaGonderimiSemasi = z
   .object({
-    cihaz: z.string({ message: "Cihazın kimliği yok" }).regex(CIHAZ, { message: "Cihazın kimliği geçersiz" }),
-    cihazAdi: istegeBagliMetin("Cihazın adı", KISI_ADI_EN_COK),
-    gonderim: isoAn("Gönderim anı"),
+    cihaz: z.string({ message: magazaHata.tr.belge.okutma.cihazYok }).regex(CIHAZ, { message: magazaHata.tr.belge.okutma.cihazGecersiz }),
+    cihazAdi: istegeBagliMetin("cihazAdi", KISI_ADI_EN_COK),
+    gonderim: isoAn("gonderim"),
     olaylar: z
-      .array(okutmaSemasi, { message: "Okutmalar liste olmalı" })
-      .min(1, { message: "Gönderilecek okutma yok" })
-      .max(OLAY_TOPLU_EN_COK, { message: `Bir gönderimde en çok ${OLAY_TOPLU_EN_COK} okutma` }),
-  })
+      .array(okutmaSemasi, { message: magazaHata.tr.belge.okutma.liste })
+      .min(1, { message: magazaHata.tr.belge.okutma.yok })
+      .max(OLAY_TOPLU_EN_COK, { message: magazaHata.tr.belge.okutma.cok(OLAY_TOPLU_EN_COK) }),
+  }, { message: magazaHata.tr.belge.bilgiGecersiz })
   .strict()
   .superRefine((v, ctx) => {
     const ids = new Set<string>();
     for (const o of v.olaylar) {
       if (ids.has(o.id)) {
-        ctx.addIssue({ code: "custom", message: "Aynı okutma gönderimde iki kez var" });
+        ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.okutma.ikiKez });
         return;
       }
       ids.add(o.id);
@@ -554,13 +553,13 @@ export function okutmaBarkodu(ham: string | null | undefined): string | null {
 
 /** Okutmanın yazılmama nedeni (olay başına; gönderimin kalanı yazılır) */
 export const OKUTMA_RED_NEDENLERI = {
-  adetle_sayilmiyor: "Bu ürün adetle sayılmıyor (metre ya da kilo): belgeye okutulmaz",
-  urun_yok: "Seçilen ürün bu mağazanın kataloğunda yok",
-  geri_alinan_yok: "Geri alınan okutma bu belgede yok",
-  geri_alinan_tutmuyor: "Geri alma, geri alınan okutmanın adedinin eksisi olmalı",
-  zaten_geri_alindi: "Bu okutma zaten geri alındı",
-  geri_alma_geri_alinmaz: "Geri alma geri alınmaz: ürünü yeniden okutun",
-  barkod_uzun: `Barkod çok uzun (en çok ${BARKOD_EN_COK} karakter): bu okutma yazılmadı`,
-  toplam_cok: `Bu ürünün belgedeki toplamı ${SATIR_TOPLAM_EN_COK.toLocaleString("tr-TR")} adedi aşıyor: bu okutma yazılmadı`,
+  adetle_sayilmiyor: magazaHata.tr.belge.red.adetleSayilmiyor,
+  urun_yok: magazaHata.tr.belge.red.urunYok,
+  geri_alinan_yok: magazaHata.tr.belge.red.geriYok,
+  geri_alinan_tutmuyor: magazaHata.tr.belge.red.geriTutmuyor,
+  zaten_geri_alindi: magazaHata.tr.belge.red.zatenGeri,
+  geri_alma_geri_alinmaz: magazaHata.tr.belge.red.geriAlmaGeri,
+  barkod_uzun: magazaHata.tr.belge.red.barkodUzun(BARKOD_EN_COK),
+  toplam_cok: magazaHata.tr.belge.red.toplamCok(SATIR_TOPLAM_EN_COK),
 } as const;
 export type OkutmaRedNedeni = keyof typeof OKUTMA_RED_NEDENLERI;

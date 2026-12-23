@@ -2,8 +2,8 @@
 // tests/personel-part-time.test.ts). Hiçbiri veriyi değiştirmez: yalnız söyler (Genel bakış uyarısı ve Maaşlar).
 
 import type { Dil } from "@/lib/dil";
-import { ayDegeriMetin } from "@/lib/month-settings-metin";
 import { isPartTime, MEAL_CARD_ROW_LABEL, partTimeUnlinkedText, type Model } from "./engine";
+import { personelUyariMetin } from "./personel-uyari-metin";
 import type { FixedExpense, Staff } from "./types";
 
 /** Gelir-gider'in yemek kartı satırının adı (engine.ts MEAL_CARD_ROW_LABEL) */
@@ -65,12 +65,14 @@ const names = (xs: readonly { name: string }[]) => [...new Set(xs.map((x) => x.n
  * - parttime-other-branch: hesabıyla bağlı part-time kişinin, ona bağlı maaş satırı olmayan şubedeki çalışma günleri
  *   (model.strayPartTimeShifts): o günler hiçbir satıra girmiyor ("Tümü"de görülür; şube seçiliyken yalnız o şubenin
  *   vardiyaları okunur).
+ * `dil`: uyarıyı okuyanın dili (Genel bakış); verilmezse Türkçe.
  */
 export function staffWarnings(
   model: Pick<Model, "personnelFor" | "fixedInMonth" | "settings"> & Partial<Pick<Model, "strayPartTimeShifts" | "asilposUnseenOf" | "settingsAt">>,
-  month: string, dil: Dil = "tr",
+  month: string,
+  dil: Dil = "tr",
 ): StaffWarning[] {
-  const m = ayDegeriMetin(dil);
+  const m = personelUyariMetin(dil);
   const out: StaffWarning[] = [];
   const rows = model.personnelFor(month).rows;
   const flagged: Staff[] = rows.filter((r) => r.mealCard > 0 || (r.staff.mealCard && isPartTime(r.staff))).map((r) => r.staff);
@@ -82,8 +84,8 @@ export function staffWarnings(
       out.push({
         kind: "meal-double",
         level: "warning",
-        title: m.personelYemegiIkiKez,
-        detail: m.yemekKartiIsaretliMaaslar(names(hits), names(items)),
+        title: m.yemekIkiKez,
+        detail: m.yemekIkiKezNeden(names(hits), names(items)),
         staffIds: hits.map((s) => s.id),
         href: "/panel/personel",
       });
@@ -93,8 +95,8 @@ export function staffWarnings(
       out.push({
         kind: "meal-extras",
         level: "info",
-        title: m.ekOdemedeYemekKarti,
-        detail: m.yemekKartiIsaretliVe(names(extras)),
+        title: m.ekteYemekKarti,
+        detail: m.ekteYemekKartiNeden(names(extras)),
         staffIds: extras.map((s) => s.id),
         href: "/panel/personel",
       });
@@ -105,8 +107,8 @@ export function staffWarnings(
     out.push({
       kind: "meal-asilpos-unseen",
       level: "warning",
-      title: m.yemekKartiIsaretliKisi,
-      detail: m.buAyinAsilposGun(names(unseen)),
+      title: m.asilpostaYok,
+      detail: m.asilpostaYokNeden(names(unseen)),
       staffIds: unseen.map((s) => s.id),
       href: "/panel/personel",
     });
@@ -122,7 +124,7 @@ export function staffWarnings(
         kind: "parttime-double",
         level: "warning",
         title: m.partTimeIkiKez,
-        detail: m.buAySabitGideri(names(items), names(hits)),
+        detail: m.partTimeIkiKezNeden(names(items), names(hits)),
         staffIds: hits.map((s) => s.id),
         href: "/panel/giderler",
       });
@@ -133,7 +135,7 @@ export function staffWarnings(
     out.push({
       kind: "parttime-unlinked",
       level: "warning",
-      title: m.partTimePersonelinVardiya,
+      title: m.baglantisiz,
       detail: partTimeUnlinkedText(unlinked, dil),
       staffIds: unlinked.map((s) => s.id),
       href: "/panel/personel",
@@ -144,8 +146,8 @@ export function staffWarnings(
     out.push({
       kind: "parttime-other-branch",
       level: "warning",
-      title: m.partTimeInBaska,
-      detail: m.partTimeUcretiMaas(stray.map((x) => m.subesindeGun(x.staff.name, x.branchName, x.days)).join(", ")),
+      title: m.baskaSube,
+      detail: m.baskaSubeNeden(stray.map((x) => m.subedekiGun(x.staff.name, x.branchName, x.days)).join(", ")),
       staffIds: [...new Set(stray.map((x) => x.staff.id))],
       href: "/panel/personel",
     });

@@ -8,6 +8,8 @@ import { daysInMonth } from "@/lib/calc/engine";
 import { createPosMappingIndex, isSummaryRow, posMatchKey, samePosName } from "@/lib/calc/pos-paste";
 import { monthRowEmpty } from "@/lib/cash-month";
 import { cleanName, nameKey } from "@/lib/count-item";
+import { zMetin } from "@/lib/dil/hata";
+import { ayBilgisiHata } from "@/app/panel/satislar/ay-bilgisi-metin";
 import { pendingProposalIssue } from "@/lib/recipe-change";
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
 import { monthLabel, num, tl } from "@/lib/format";
@@ -78,14 +80,17 @@ async function dropEmptyBranchMonth(db: Db | Tx, month: string, sube: string): P
   return true;
 }
 
+/** Ay bilgisinin ret cümleleri: değeri Türkçesi, İngilizcesi kayıt defterinde (docs/DIL.md › Hata iletileri) */
+const H = (f: (m: (typeof ayBilgisiHata)["tr"]) => string) => zMetin(ayBilgisiHata, f);
+
 const monthInfoSchema = z
   .object({
     month: zMonth,
-    openDays: z.number().int("Açık gün tam sayı olmalı").min(0, "Açık gün negatif olamaz").nullable(),
-    posRevenue: z.number().finite().min(0, "Ciro negatif olamaz").nullable(),
+    openDays: z.number().int(H((m) => m.gunTamSayi)).min(0, H((m) => m.gunNegatif)).nullable(),
+    posRevenue: z.number().finite().min(0, H((m) => m.ciroNegatif)).nullable(),
     // Boş (null): kasa raporlarından; 0 elle yazılmış sıfırdır
-    discounts: z.number().finite().min(0, "İndirim negatif olamaz").nullable(),
-    offRevenue: z.number().finite().min(0, "Ödenmez tutarı negatif olamaz").nullable(),
+    discounts: z.number().finite().min(0, H((m) => m.indirimNegatif)).nullable(),
+    offRevenue: z.number().finite().min(0, H((m) => m.odenmezNegatif)).nullable(),
     cardShare: z.number().finite().min(0, "Oran negatif olamaz").max(1, "Oran en fazla %100").nullable().default(null),
     note: zOptText(1000),
     /** Formun gösterdiği şube (salesBranch); göndermeyen eski sekmede seçili şube */

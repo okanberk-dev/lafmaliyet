@@ -29,6 +29,7 @@ import {
   DEPO_YOK,
   TRANSFER_AYNI_YER,
 } from "./ic-depo";
+import { turkceHata } from "./hata-metin";
 import { DEPO_KASA_ESKI } from "./stok-kasa";
 import { katalog } from "../dil/katalog";
 
@@ -79,7 +80,7 @@ const KOD_BY_METIN: ReadonlyMap<string, DepoHataKodu> = new Map<string, DepoHata
 
 /** Veri katmanının cümlesi depo cümlesiyse kodu, değilse null (çağıran kendi eşlemesine düşer) */
 export function depoHataKodu(metin: string | null | undefined): DepoHataKodu | null {
-  return KOD_BY_METIN.get(metin ?? "") ?? null;
+  return KOD_BY_METIN.get(turkceHata(metin)) ?? null;
 }
 
 export interface IcDepoMetinleri {

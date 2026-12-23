@@ -384,7 +384,7 @@ export function MonthlyExpenses({
           tone="neutral"
           size="sm"
           className="mb-4"
-          title={soz.seciliYalnizHarcamalari(viewBranch, genitive(viewBranch))}
+          title={soz.seciliYalnizHarcamalari(viewBranch, genitive(viewBranch, dil))}
           text={soz.subesiSecilmemisHarcamalarVe(cozHata(SHARED_COSTS_NOTE, dil))}
         />
       ) : null}
@@ -393,7 +393,7 @@ export function MonthlyExpenses({
           tone="neutral"
           size="sm"
           className="mb-4"
-          title={soz.seciliToplamYalnizHarcamalari(viewBranch, genitive(viewBranch))}
+          title={soz.seciliToplamYalnizHarcamalari(viewBranch, genitive(viewBranch, dil))}
           text={soz.subesiSecilmemisHarcamalarVeKategoriye(tl(shared))}
         />
       ) : null}

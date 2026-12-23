@@ -13,7 +13,9 @@
  * fiyat zam görünmesin. Yöneticinin düzelttiği başlangıç (COUNT_ITEM_PRICE_FIXED_NOTE) doğrulanmış fiyattır, taban olur.
  */
 
+import { bugunOrtakMetin } from "../bugun-ortak-metin";
 import { COUNT_ITEM_PRICE_NOTE } from "../count-item";
+import type { Dil } from "../dil";
 import type { ParaBicimi } from "../format";
 import { ceilTo, priceProduct, type Model, type ProductStatus } from "./engine";
 
@@ -194,11 +196,12 @@ export function isAcknowledged(impact: Pick<ProductImpact, "productId" | "costAf
 }
 
 /** Uyarı metni için kısa özet: "Süt +%8, Espresso +%6" (en çok 3, kalanı "+N") */
-export function changesSummary(changes: Pick<IngredientChange, "name" | "pct">[], max = 3): string {
+export function changesSummary(changes: Pick<IngredientChange, "name" | "pct">[], max = 3, dil: Dil = "tr"): string {
+  const m = bugunOrtakMetin(dil).zam;
   const ups = changes.filter((c) => c.pct > 0);
-  const pct = (n: number) => `%${Math.round(n * 100)}`;
+  const pct = (n: number) => m.yuzde(String(Math.round(n * 100)));
   const head = ups.slice(0, max).map((c) => `${c.name} +${pct(c.pct)}`);
-  return ups.length > max ? `${head.join(", ")} ve ${ups.length - max} hammadde daha` : head.join(", ");
+  return ups.length > max ? m.veDaha(head.join(", "), ups.length - max) : head.join(", ");
 }
 
 /**
@@ -212,14 +215,16 @@ export function priceAlert(
   actionable: Pick<ProductImpact, "key">[],
   monthlyLoss: number | null | undefined,
   para: ParaBicimi,
+  dil: Dil = "tr",
 ): { level: "warning"; title: string; detail: string; href: string } | null {
   if (!actionable.length) return null;
+  const m = bugunOrtakMetin(dil).zam;
   const names = actionable.slice(0, 3).map((p) => p.key.replace("|", " "));
-  const loss = monthlyLoss != null && monthlyLoss >= 1 ? ` Bu zamlar ayda ≈ ${para.tl(monthlyLoss)} kâr götürüyor.` : "";
+  const loss = monthlyLoss != null && monthlyLoss >= 1 ? m.kayip(para.tl(monthlyLoss)) : "";
   return {
     level: "warning",
-    title: `Hammadde zammı: ${actionable.length} ürünün fiyatına bakın`,
-    detail: `${changesSummary(changes)}. ${names.join(", ")}${actionable.length > 3 ? "…" : ""}: maliyet oranı hedefin üstünde, önerilen fiyat hazır.${loss}`,
+    title: m.baslik(actionable.length),
+    detail: m.ayrinti(changesSummary(changes, 3, dil), `${names.join(", ")}${actionable.length > 3 ? "…" : ""}`, loss),
     href: "/panel/urunler#zamlar",
   };
 }

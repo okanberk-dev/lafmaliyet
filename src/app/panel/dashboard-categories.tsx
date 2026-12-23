@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { HBarChart } from "@/components/charts";
+import { useMetin, useBicim } from "@/components/dil/dil-saglayici";
 import { CardHeader, Well } from "@/components/ui/card";
 import { Select } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/icon-tile";
@@ -12,34 +13,35 @@ import { EmptyState, InfoTip } from "@/components/ui/misc";
 import { Segmented } from "@/components/ui/segmented";
 import { SortButton, Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
 import type { CategoryStat } from "@/lib/calc/insights";
-import { num, pct, tl } from "@/lib/format";
+import { genelBakisKartMetin } from "@/lib/genel-bakis-kart-metin";
 import { cn } from "@/lib/utils";
 
 type SortKey = "name" | "count" | "avgMargin" | "avgUnitProfit" | "avgCostRatio" | "soldQty" | "weightedMargin";
+type Metin = typeof genelBakisKartMetin.tr;
 type Sort = { key: SortKey; dir: "asc" | "desc" } | null;
 
 /** Satış adedine bağlı sütunlar (ayın satış listesinden) */
 const SALES_COLUMNS = new Set<SortKey>(["soldQty", "weightedMargin"]);
 
-const COLUMNS: { key: Exclude<SortKey, "name">; label: string }[] = [
-  { key: "count", label: "Ürün" },
-  { key: "avgMargin", label: "Ort. kâr marjı" },
-  { key: "avgUnitProfit", label: "Ort. birim kâr" },
-  { key: "avgCostRatio", label: "Ort. maliyet oranı" },
-  { key: "soldQty", label: "Satış (adet)" },
-  { key: "weightedMargin", label: "Satış ağırlıklı marj" },
+const columnsOf = (m: Metin): { key: Exclude<SortKey, "name">; label: string }[] => [
+  { key: "count", label: m.urun },
+  { key: "avgMargin", label: m.ortKarMarji },
+  { key: "avgUnitProfit", label: m.ortBirimKar },
+  { key: "avgCostRatio", label: m.ortMaliyetOrani },
+  { key: "soldQty", label: m.satisAdet },
+  { key: "weightedMargin", label: m.satisAgirlikliMarj },
 ];
 
 /** Telefondaki "Sırala" seçimi: tablodaki başlık tıklamalarının karşılığı (ilk değer menü sırası) */
-const PHONE_SORTS: { value: string; label: string }[] = [
-  { value: "", label: "Menü sırası" },
-  { value: "name:asc", label: "Ada göre (A→Z)" },
-  { value: "count:desc", label: "Ürün sayısı" },
-  { value: "avgMargin:desc", label: "Ort. kâr marjı" },
-  { value: "avgUnitProfit:desc", label: "Ort. birim kâr" },
-  { value: "avgCostRatio:desc", label: "Ort. maliyet oranı" },
-  { value: "soldQty:desc", label: "Satış (adet)" },
-  { value: "weightedMargin:desc", label: "Satış ağırlıklı marj" },
+const phoneSortsOf = (m: Metin): { value: string; label: string }[] => [
+  { value: "", label: m.menuSirasi },
+  { value: "name:asc", label: m.adaGoreAZ },
+  { value: "count:desc", label: m.urunSayisi },
+  { value: "avgMargin:desc", label: m.ortKarMarji },
+  { value: "avgUnitProfit:desc", label: m.ortBirimKar },
+  { value: "avgCostRatio:desc", label: m.ortMaliyetOrani },
+  { value: "soldQty:desc", label: m.satisAdet },
+  { value: "weightedMargin:desc", label: m.satisAgirlikliMarj },
 ];
 
 /** Maliyet oranının hedefe göre tonu: 10 puandan fazla üstünde kırmızı, üstünde turuncu */
@@ -73,6 +75,9 @@ export function CategoriesPanel({
   /** Ürünler ekranı kişiye açık mı (şubelerle sınırlı yöneticide kapalı olabilir): değilse kategori adı bağlantısız */
   urunlerAcik?: boolean;
 }) {
+  const m = useMetin(genelBakisKartMetin);
+  const phoneSorts = phoneSortsOf(m);
+  const { pct, tl, num } = useBicim();
   const [sort, setSort] = useState<Sort>(null);
   const [view, setView] = useState<"tablo" | "grafik">("tablo");
 
@@ -102,13 +107,13 @@ export function CategoriesPanel({
     <>
       <CardHeader
         icon={<LayoutGrid />}
-        title="Kategori bazında"
+        title={m.kategoriBazinda}
         description={description}
-        meta={<span className="tabular">{cats.length} kategori</span>}
+        meta={<span className="tabular">{m.kategori(cats.length)}</span>}
         actions={
           cats.length ? (
             <Segmented
-              label="Kategori görünümü"
+              label={m.kategoriGorunumu}
               value={view}
               onChange={setView}
               options={[
@@ -116,7 +121,7 @@ export function CategoriesPanel({
                   value: "tablo",
                   label: (
                     <>
-                      <Table2 size={14} aria-hidden="true" /> Tablo
+                      <Table2 size={14} aria-hidden="true" /> {m.tablo}
                     </>
                   ),
                 },
@@ -124,7 +129,7 @@ export function CategoriesPanel({
                   value: "grafik",
                   label: (
                     <>
-                      <ChartBar size={14} aria-hidden="true" /> Grafik
+                      <ChartBar size={14} aria-hidden="true" /> {m.grafik}
                     </>
                   ),
                 },
@@ -134,12 +139,12 @@ export function CategoriesPanel({
         }
       />
       {!cats.length ? (
-        <EmptyState title="Kategori yok" description="Ürünlere kategori atanınca ortalamalar burada görünür." />
+        <EmptyState title={m.kategoriYok} description={m.urunlereKategoriAtanincaOrtalamalar} />
       ) : view === "grafik" ? (
         <div className="px-5 pb-5">
           <Well className="p-2 sm:p-4">
-            <h3 className="mb-2 px-2 text-[13px] font-semibold text-ink sm:px-0">Kategoriye göre ortalama kâr marjı</h3>
-            <HBarChart data={rows.map((c) => ({ label: c.name, value: c.avgMargin }))} format="percent" valueLabel="Ort. kâr marjı" />
+            <h3 className="mb-2 px-2 text-[13px] font-semibold text-ink sm:px-0">{m.kategoriyeGoreOrtalamaKar}</h3>
+            <HBarChart data={rows.map((c) => ({ label: c.name, value: c.avgMargin }))} format="percent" valueLabel={m.ortKarMarji} />
           </Well>
         </div>
       ) : (
@@ -148,7 +153,7 @@ export function CategoriesPanel({
               dik tutulan tablette (720px) sığmaz, son sütunlar yana kaydırmadan görünmezdi; tablette kartlar iki sütun. */}
           <div className="space-y-2 px-4 sm:px-5 lg:hidden">
             <Select
-              aria-label="Kategorileri sırala"
+              aria-label={m.kategorileriSirala}
               value={sort ? `${sort.key}:${sort.dir}` : ""}
               onChange={(e) => {
                 const [key, dir] = e.target.value.split(":") as [SortKey, "asc" | "desc"];
@@ -156,16 +161,16 @@ export function CategoriesPanel({
               }}
               className={cn("w-full sm:w-72", sort && "ring-ink/40")}
             >
-              {PHONE_SORTS.some((o) => o.value === (sort ? `${sort.key}:${sort.dir}` : "")) ? null : (
-                <option value={sort ? `${sort.key}:${sort.dir}` : ""}>Tablodaki sıra</option>
+              {phoneSorts.some((o) => o.value === (sort ? `${sort.key}:${sort.dir}` : "")) ? null : (
+                <option value={sort ? `${sort.key}:${sort.dir}` : ""}>{m.tablodakiSira}</option>
               )}
-              {PHONE_SORTS.map((o) => (
+              {phoneSorts.map((o) => (
                 <option key={o.value} value={o.value}>
-                  Sırala: {o.label}
+                  {m.sirala(o.label)}
                 </option>
               ))}
             </Select>
-            <ul className="grid gap-2 sm:grid-cols-2" aria-label="Kategoriler">
+            <ul className="grid gap-2 sm:grid-cols-2" aria-label={m.kategoriler}>
               {rows.map((c) => (
                 <li key={c.categoryId}>
                   <CategoryCard
@@ -185,10 +190,10 @@ export function CategoriesPanel({
             </ul>
             <CategoryCard
               total
-              name="Bütün menü"
+              name={m.butunMenu}
               info={
                 menu && menu.count !== totalCount
-                  ? `Ortalamalar reçetesi olan ${num(menu.count)} ürünün basit ortalaması; reçetesi olmayan ${num(totalCount - menu.count)} ürün hiçbir ortalamaya katılmaz.`
+                  ? m.ortalamalarRecetesiOlanUrunun(num(menu.count), num(totalCount - menu.count))
                   : undefined
               }
               count={totalCount}
@@ -207,10 +212,10 @@ export function CategoriesPanel({
                 <tr>
                   <TH sticky aria-sort={ariaSort("name")}>
                     <SortButton dir={dirOf("name")} onClick={() => toggle("name")}>
-                      Kategori
+                      {m.kategori2}
                     </SortButton>
                   </TH>
-                  {COLUMNS.map((c) => (
+                  {columnsOf(m).map((c) => (
                     <TH key={c.key} numeric aria-sort={ariaSort(c.key)}>
                       <SortButton numeric dir={dirOf(c.key)} onClick={() => toggle(c.key)}>
                         {c.label}
@@ -249,10 +254,10 @@ export function CategoriesPanel({
                       <TD
                         numeric
                         className={cn(over && "font-medium text-bad", warn && "font-medium text-warn")}
-                        title={over ? "Hedefin 10 puandan fazla üstünde" : warn ? "Hedefin üstünde" : undefined}
+                        title={over ? m.hedefin10PuandanFazla : warn ? m.hedefinUstunde : undefined}
                       >
                         {pct(c.avgCostRatio)}
-                        {over ? <span className="sr-only"> (hedefin 10 puandan fazla üstünde)</span> : warn ? <span className="sr-only"> (hedefin üstünde)</span> : null}
+                        {over ? <span className="sr-only"> {m.hedefin10PuandanFazlaUstunde}</span> : warn ? <span className="sr-only"> {m.hedefinUstunde2}</span> : null}
                       </TD>
                       <TD numeric>{num(c.soldQty)}</TD>
                       <TD numeric>{c.soldQty ? pct(c.weightedMargin) : "–"}</TD>
@@ -264,9 +269,9 @@ export function CategoriesPanel({
                 <TFootRow>
                   <TD sticky>
                     <span className="inline-flex items-center gap-1.5">
-                      Bütün menü
+                      {m.butunMenu}
                       {menu && menu.count !== totalCount ? (
-                        <InfoTip text={`Ortalamalar reçetesi olan ${num(menu.count)} ürünün basit ortalaması; reçetesi olmayan ${num(totalCount - menu.count)} ürün hiçbir ortalamaya katılmaz.`} />
+                        <InfoTip text={m.ortalamalarRecetesiOlanUrunun(num(menu.count), num(totalCount - menu.count))} />
                       ) : null}
                     </span>
                   </TD>
@@ -281,10 +286,9 @@ export function CategoriesPanel({
             </Table>
           </TableWrap>
           <p className="mt-2 px-5 text-xs text-ink-mute max-lg:mt-3 max-sm:px-4">
-            Maliyet oranı hedefin ({pct(target, 0)}) üstündeyse <span className="font-medium text-warn">turuncu</span>, 10 puandan fazla
-            üstündeyse <span className="font-medium text-bad">kırmızı</span>.{" "}
-            <span className="max-lg:hidden">Başlığa tıklayınca sıralanır{urunlerAcik ? "; kategori adı ürün listesini açar" : ""}.</span>
-            {urunlerAcik ? <span className="lg:hidden">Kategoriye dokununca ürün listesi açılır.</span> : null}
+            {m.maliyetOraniHedefinUstundeyse(pct(target, 0))} <span className="font-medium text-warn">{m.turuncu}</span>{m.s10PuandanFazlaUstundeyse} <span className="font-medium text-bad">{m.kirmizi}</span>.{" "}
+            <span className="max-lg:hidden">{m.basligaTiklayincaSiralanir}{urunlerAcik ? m.kategoriAdiUrunListesini : ""}.</span>
+            {urunlerAcik ? <span className="lg:hidden">{m.kategoriyeDokununcaUrunListesi}</span> : null}
           </p>
         </div>
       )}
@@ -321,12 +325,14 @@ function CategoryCard({
   weighted: string;
   salesMonth?: string | null;
 }) {
+  const m = useMetin(genelBakisKartMetin);
+  const { num } = useBicim();
   const head = (
     <span className="flex min-h-11 items-center gap-2.5">
       {total ? null : <Avatar name={name} size="sm" />}
       <span className="min-w-0 flex-1 text-[15px] font-semibold text-pretty text-ink">{name}</span>
       {info ? <InfoTip text={info} /> : null}
-      <span className="shrink-0 text-[13px] text-ink-mute tabular">{num(count)} ürün</span>
+      <span className="shrink-0 text-[13px] text-ink-mute tabular">{m.urun2(num(count))}</span>
       {href ? <ChevronRight size={16} className="shrink-0 text-ink-quiet" aria-hidden="true" /> : null}
     </span>
   );
@@ -347,23 +353,23 @@ function CategoryCard({
         head
       )}
       <dl className="grid grid-cols-3 gap-x-3 gap-y-1.5">
-        {cell("Ort. marj", margin)}
-        {cell("Birim kâr", unitProfit)}
+        {cell(m.ortMarj, margin)}
+        {cell(m.birimKar, unitProfit)}
         {cell(
-          "Maliyet",
+          m.maliyet,
           <>
             {costRatio}
             {tone ? (
               <>
                 <span aria-hidden="true"> ↑</span>
-                <span className="sr-only">{tone === "over" ? " (hedefin 10 puandan fazla üstünde)" : " (hedefin üstünde)"}</span>
+                <span className="sr-only">{tone === "over" ? m.hedefin10PuandanFazlaUstunde2 : m.hedefinUstunde3}</span>
               </>
             ) : null}
           </>,
           tone === "over" ? "text-bad" : tone === "warn" ? "text-warn" : undefined,
         )}
-        {cell(salesMonth ? `Satış · ${salesMonth}` : "Satış (adet)", soldQty)}
-        {cell("Satış ağırlıklı marj", weighted, undefined, "col-span-2")}
+        {cell(salesMonth ? m.satis(salesMonth) : m.satisAdet, soldQty)}
+        {cell(m.satisAgirlikliMarj, weighted, undefined, "col-span-2")}
       </dl>
     </div>
   );

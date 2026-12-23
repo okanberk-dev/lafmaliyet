@@ -6,10 +6,10 @@
 // Çalıştırma: npx tsx --test tests/kasa-duzeltme-istegi.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
+import { kararNotu } from "../src/lib/istek-gorunumu";
+import { STAFF_REQUEST_STATUSES } from "../src/lib/staff-requests";
 import {
   historyOf,
   lateCorrections,
@@ -41,8 +41,9 @@ import {
 } from "../src/lib/cash-requests";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { assertNoCostKeys } from "./helpers/leak-scan";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 /** Türkiye saatiyle an */
 const tr = (local: string) => new Date(`${local}:00+03:00`);
 /** Bölünmez boşluklar düz boşluğa (tarih ve tutar biçimi NBSP yazar) */
@@ -352,7 +353,7 @@ test("kasa e-postasına personel adresi yazılamaz ve gönderimde düşer; perso
   const settings = fnBody(read("src/server/actions/cash-report.ts"), "updateCashSettings");
   // Personel ve pasif hesabın adresi (E-53): ortak süzgeç, adresi adıyla söyleyen ret metni
   assert.match(settings, /const blocked = await blockedAccounts\(getDb\(\), valid, \{ subeler: \[branchId \?\? DEFAULT_BRANCH_ID\] \}\);/);
-  assert.match(settings, /throw new UserError\(kapsamliKisiOf\(me\) \? adresReddi\(first\) : recipientRefusal\("cash", \{ email: first, reason: blocked\.get\(first\)! \}\)\)/);
+  assert.match(settings, /throw new UserError\(\(?kapsamliKisiOf\(me\) \? adresReddi\(first\) : recipientRefusal\("cash", \{ email: first, reason: blocked\.get\(first\)! \}\)\)?\)/);
   // Gönderim anında da süzülür: ayar kaydedildikten sonra personele indirilen ya da pasif yapılan hesabın adresi kasa
   // e-postasını (ve denemesini) almaz; hepsi düşerse e-posta gitmedi sayılır (kapalı değil), yönetici nedenini görür
   const email = fnBody(read("src/server/cash/report-email.ts"), "emailReport");
@@ -373,7 +374,7 @@ test("kasa e-postasına personel adresi yazılamaz ve gönderimde düşer; perso
 
 test("gün çipi: kısa gün adları karışmaz (Paz / Pzt, Cum / Cmt)", () => {
   assert.deepEqual(
-    ["2026-10-18", "2026-10-19", "2026-10-14", "2026-10-16", "2026-10-17"].map(shortDayTR),
+    ["2026-10-18", "2026-10-19", "2026-10-14", "2026-10-16", "2026-10-17"].map((d) => shortDayTR(d)),
     ["18 Eki Paz", "19 Eki Pzt", "14 Eki Çar", "16 Eki Cum", "17 Eki Cmt"],
   );
 });
@@ -392,6 +393,7 @@ test("düzenleme öneriye dönünce eklenen fotoğraf sessizce düşmez: bildiri
 test("İsteklerim: 'Yönetici:' yalnız onay ve red notunda; kapanma, kaldırılma ve sıfırlama notu olduğu gibi", () => {
   const ui = read("src/app/panel/kasa/cash-requests.tsx");
   const list = ui.slice(ui.indexOf("export function MyCashRequests"));
-  assert.match(list, /\{r\.status === "approved" \|\| r\.status === "rejected" \? `Yönetici: \$\{r\.reviewNote\}` : r\.reviewNote\}/);
+  assert.match(list, /\{kararNotu\(r\.status\) \? `Yönetici: \$\{r\.reviewNote\}` : istekNotuMetni\(/);
+  assert.deepEqual(STAFF_REQUEST_STATUSES.filter(kararNotu), ["approved", "rejected"]);
   assert.doesNotMatch(list, /r\.status === "superseded" \? r\.reviewNote : `Yönetici:/);
 });

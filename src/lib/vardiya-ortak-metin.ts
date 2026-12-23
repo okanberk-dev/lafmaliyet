@@ -86,7 +86,7 @@ export const vardiyaOrtakMetin = katalog("vardiya ortak", {
     subeYok: "The branch wasn’t found or is closed; refresh the page.",
     satirHatasi: (ad, gun, neden) => `${ad || "Row without a name"}, ${gun}: ${neden}`,
     adsizSatir: "A row without a name has shifts; write the person’s name.",
-    adUzun: (n) => `A name can be at most ${n} characters.`,
+    adUzun: (n) => `A name can be at most ${cogul(n, "character", "characters")}.`,
     ikiKez: (ad) => `${ad} is in the plan twice; remove one of the rows.`,
     girisGerekli: "You need to sign in",
     goremezsiniz: "You can’t see this plan",

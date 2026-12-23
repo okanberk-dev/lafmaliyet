@@ -3,7 +3,9 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { tl } from "@/lib/format";
+import { dilli, zMetin } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
+import { tl } from "@/lib/format"; // dil-sabit: işlem geçmişi
 import { genitive } from "@/lib/recipe-change";
 import { toMinor } from "@/lib/site-menu/slot";
 import { namedTill, zFormBranch } from "@/lib/branches";
@@ -32,10 +34,10 @@ const zId = z.number().int().positive();
 /** Kasada işaretlenen ürünler; `price` listede (ya da ürün kartında) görülen, kasaya yazılan satış fiyatı */
 const zPosDone = z
   .array(z.object({ productId: zId, price: zMoney.min(0) }))
-  .min(1, "Ürün seçin")
-  .max(500, "Bir seferde en çok 500 ürün");
+  .min(1, zMetin(kasaHata, (m) => m.urunSecin))
+  .max(500, zMetin(kasaHata, (m) => m.birSeferdeEnCok500));
 /** Geri alınacak işaretlerin kimlikleri; istemciden fiyat alınmaz (saklanan bayat fiyat ürüne geri yazılır) */
-const zUndo = z.array(zId).min(1, "İşaret seçin").max(500, "Bir seferde en çok 500 işaret");
+const zUndo = z.array(zId).min(1, zMetin(kasaHata, (m) => m.isaretSecin)).max(500, zMetin(kasaHata, (m) => m.birSeferdeEnCok5002));
 
 /** İşlem geçmişinde kasanın adı, birden çok kasa açıkken: "Marina: " (tek kasada boş) */
 async function tillPrefix(branchId: string): Promise<string> {
@@ -65,7 +67,7 @@ export async function markPosDone(items: z.input<typeof zPosDone>, branchId?: st
     // Kasadaki fiyatlar şubenin para biriminde gösterilemiyorsa işaretlenmez (P3; src/lib/ekran-para.ts)
     await paraAcikOlmali("/panel/kasa/fiyatlar", till);
     // yönetici-kapsamı: sube işaretin kasası formBranch'ten (kişinin şubeleri)
-    if (me.role !== "admin" && (await loadTillScope(undefined, undefined, till)).asilpos) throw new UserError("Kasada AsilPOS kullanılıyor: fiyatı AsilPOS'ta yönetici değiştirir, işaretlemeniz gerekmez");
+    if (me.role !== "admin" && (await loadTillScope(undefined, undefined, till)).asilpos) throw new UserError(dilli(kasaHata, (m) => m.kasadaAsilposKullaniliyorFiyatiAsilposta));
     const r = await markPos(getDb(), { id: me.id, name: me.name, role: me.role }, data, new Date(), till);
     if (r.done.length) await logActivity(me, "Kasaya işlendi", `${await tillPrefix(till)}${r.done.map(posText).join(", ")}`);
     refresh();
@@ -98,7 +100,7 @@ export async function undoPosMarks(ids: z.input<typeof zUndo>) {
       // Başkasının işaretiyse kimin olduğu yazılır: "Latte M 205 ₺ (Ayşe'nin işareti)"; birden çok kasada şube önde
       const branches = await listBranches();
       const till = (id: string) => (namedTill(branches, id) ? `${namedTill(branches, id)!.name}: ` : "");
-      await logActivity(me, "Kasaya işlendi geri alındı", r.undone.map((u) => `${till(u.branchId)}${posText(u)}${u.by === me.name ? "" : ` (${genitive(u.by)} işareti)`}`).join(", "));
+      await logActivity(me, "Kasaya işlendi geri alındı", r.undone.map((u) => `${till(u.branchId)}${posText(u)}${u.by === me.name ? "" : ` (${genitive(u.by, "tr")} işareti)`}`).join(", "));
     }
     refresh();
     return { undone: r.undone.length, refused: r.refused.map((x) => ({ label: x.label, reason: x.reason })) };

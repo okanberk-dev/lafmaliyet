@@ -6,6 +6,7 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib"
 
 import { dilYereli, type Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { markaAdi, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { dayHeadcount, gunAdlari, hoursLabel, plannedRows, presetName, presetOf, presetShort, presetText, rowMinutes, shiftTimes, weekDays, weekLabel, type ShiftPreset, type ShiftRow } from "@/lib/vardiya";
 import { vardiyaOrtakMetin } from "@/lib/vardiya-ortak-metin";
 
@@ -48,6 +49,8 @@ export interface ShiftPdfInput {
   generatedAt: Date;
   /** Belgenin dili: şubenin dili (`subeDili`), indirenin değil (docs/DIL.md); verilmezse Türkçe */
   dil?: Dil;
+  /** İndiren hesabın markası (src/lib/eposta-marka.ts): "asil"de kafenin adı ve logosu yok; verilmezse kafelerin */
+  marka?: EpostaMarkasi;
 }
 
 // A4 yatay (punto)
@@ -125,9 +128,10 @@ export async function renderShiftPdf(input: ShiftPdfInput): Promise<Uint8Array> 
   const m = ortak.pdf;
   const title = m.baslik(input.branchName, weekLabel(input.monday, dil));
   doc.setTitle(title);
-  doc.setAuthor("L'Affogato");
-  doc.setCreator("ladmin.laffogato.net");
-  doc.setProducer("ladmin.laffogato.net");
+  const kafesiz = input.marka === "asil";
+  doc.setAuthor(markaAdi(input.marka ?? "laffogato", dil));
+  doc.setCreator(kafesiz ? markaAdi("asil", dil) : "ladmin.laffogato.net");
+  doc.setProducer(kafesiz ? markaAdi("asil", dil) : "ladmin.laffogato.net");
   doc.setCreationDate(input.generatedAt);
   doc.setModificationDate(input.generatedAt);
   doc.setLanguage(dilYereli(dil));
@@ -162,9 +166,12 @@ export async function renderShiftPdf(input: ShiftPdfInput): Promise<Uint8Array> 
     const logoH = 34;
     const scale = logoH / LAF_MARK_BOX.height;
     const logoW = LAF_MARK_BOX.width * scale;
-    page.drawSvgPath(LAF_LETTERS_PATH, { x: MARGIN, y: top, scale, color: GREEN });
-    page.drawSvgPath(LAF_BEAN_PATH, { x: MARGIN, y: top, scale, color: GOLD });
-    const textX = MARGIN + logoW + 18;
+    // Mağazaya ya da yurt dışı şubesine bağlı hesabın dosyasında kafenin logosu yok
+    if (!kafesiz) {
+      page.drawSvgPath(LAF_LETTERS_PATH, { x: MARGIN, y: top, scale, color: GREEN });
+      page.drawSvgPath(LAF_BEAN_PATH, { x: MARGIN, y: top, scale, color: GOLD });
+    }
+    const textX = kafesiz ? MARGIN : MARGIN + logoW + 18;
     spaced(page, m.ust, textX, top - 9, 7.5, bold, MUTE, 1.6);
     page.drawText(weekLabel(input.monday, dil), { x: textX, y: top - 31, size: 21, font: bold, color: INK });
     const tag = pages > 1 ? m.sayfa(p + 1, pages) : m.sube;

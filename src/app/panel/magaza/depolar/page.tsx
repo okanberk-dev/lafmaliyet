@@ -10,6 +10,8 @@ import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { MAGAZA_DEPOLAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { depoSeviyede } from "@/lib/perakende/stok-kasa";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { hazirBaslik } from "@/server/dil";
+import { depolarSayfaBasligi } from "@/server/magaza-basligi";
 import { depolariListele } from "@/server/perakende/ic-depo";
 import { kasaStokDestegi } from "@/server/perakende/stok-belgesi";
 
@@ -17,7 +19,7 @@ import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/k
 
 /** Sekme başlığı şubenin dilinde ("Stockrooms" / "Depolar") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: icDepoMetinleri((await selectedBranchRow().catch(() => null))?.locale).baslik };
+  return hazirBaslik(await depolarSayfaBasligi(await selectedBranchRow().catch(() => null)));
 }
 
 /**
@@ -40,7 +42,7 @@ async function Icerik() {
   if (!k.acik)
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_DEPOLAR_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_DEPOLAR_YOLU} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} baslik={m.baslik} />
       </>
     );
@@ -48,7 +50,7 @@ async function Icerik() {
   return (
     <DilKoku dil={k.dil}>
       <div lang={k.dil} className="flex flex-col gap-4">
-        <PageHeader title={m.baslik} path={MAGAZA_DEPOLAR_YOLU} role={k.me.role} description={`${k.sube.name} · ${m.aciklama}`} />
+        <PageHeader title={m.baslik} path={MAGAZA_DEPOLAR_YOLU} role={k.me.role} dil={k.dil} description={`${k.sube.name} · ${m.aciklama}`} />
         {depoSeviyede(kasa.seviye) ? null : (
           <Uyari ton="warn">
             <span data-depo-kasa-eski="">{m.hata.kasa_eski}</span>

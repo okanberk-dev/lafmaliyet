@@ -5,7 +5,7 @@
 // Çalıştırma: npx tsx --test tests/roller.test.ts
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 
@@ -53,8 +53,9 @@ import { proxy } from "../src/proxy";
 import { SESSION_COOKIE, signSession, verifySession } from "../src/server/auth/session";
 
 import { allActionGates } from "./helpers/action-gates";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+const read = (path: string) => yalinKaynak(path);
 const NON_ADMIN: Role[] = ["manager", "staff", "accountant"];
 
 test("personel yalnız kendi ekranlarını açar; yol parçası sınırında eşleşir", () => {
@@ -374,7 +375,7 @@ describe("muhasebeci: rol kaldırıldı (4 Aralık 2026)", () => {
     assert.match(read("src/app/api/export/route.ts"), /user\.role !== "admin"/);
     // Köşe ipucu da (ücretli istek, ortak günlük sınır); davranışı tests/foto-tarama-db.test.ts
     for (const f of ["src/app/api/foto/route.ts", "src/app/api/foto/kenar/route.ts", "src/app/api/kontrol/foto/route.ts", "src/app/api/siparisler/route.ts"]) {
-      assert.match(read(f), /if \(!can\(me\.role, "kayit\.yaz"\)\) return Response\.json\(\{ (ok: false, )?error: (READ_ONLY_TEXT|cozHata\(READ_ONLY_TEXT, dil\)) \}/, f);
+      assert.match(read(f), /if \(!can\(me\.role, "kayit\.yaz"\)\) return (?:Response\.json\(\{ (ok: false, )?error: (READ_ONLY_TEXT|cozHata\(READ_ONLY_TEXT\)) \}|await hataYaniti\(READ_ONLY_TEXT, 403\))/, f);
     }
   });
 });

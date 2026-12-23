@@ -25,7 +25,6 @@ import { ICE_GERI_ALMA_GUN } from "../src/lib/perakende/ice-aktarma-dosya";
 import { urunMetinleri } from "../src/lib/perakende/urun-metin";
 import type { SubeDili } from "../src/lib/sube-tipi";
 
-import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const KOK = join(process.cwd(), "src");
 const TUM = ["barkod", "varyant", "stok", "malkabul", "sayim", "iade", "mobilpara", "haricikart", "musteri", "icdepo", "etiket"];
@@ -76,6 +75,9 @@ test("iki dil aynı içerik: boş metin yok, işaretler aynı sayıda, yollar ay
   for (const t of [tr, en])
     for (const s of [...Object.values(t.soru).map((x) => x.c), ...Object.values(t.adim).map((x) => x.metin)])
       for (const y of yollar(s)) assert.ok((YARDIM_EKRANLARI as readonly string[]).includes(y), y);
+  // Sayfanın başlığı ve menü kartı kafeyle ortak: Türkçesi bugünkü
+  assert.deepEqual(tr.sayfa, { baslik: "Yardım", aciklama: "Ekranlarınızda ne yapılır, adım adım", yoneticiAciklama: "Ne zaman ne yapılır, sık sorular, formüller ve menüdeki ekranlar.", personelinki: "Personelin Yardım'ı" });
+  assert.deepEqual([tr.ekranlar.sayfalari("Menü"), tr.ekranlar.sekmeleri("Menü"), en.ekranlar.baslik, en.sayfa.baslik], ["Menü sayfaları", "Menü sekmeleri", "Screens", "Help"]);
   assert.equal(magazaYardimMetinleri("sw"), tr, "tanınmayan dil Türkçe");
   assert.equal(magazaYardimMetinleri(null), tr);
 });
@@ -86,7 +88,7 @@ const KASA_ADLARI: Readonly<Record<SubeDili, readonly string[]>> = {
   en: ["Till", "Opening cash", "Open the day", "Reason for the difference", "End of day (Z)", "Close day", "Count the till", "Carry-over cash", "Close the day", "Reopen the day", "Expense", "Cash drop", "Cash in", "Hand over till", "Take payment", "Other colours and sizes", "M-Pesa code", "Actions", "Hold sale", "Held sales", "Recall", "Return"],
 };
 /** Panelin mağazada da Türkçe olan ekranlarının düğmeleri: kaynakta aynen geçer */
-const TURKCE_EKRANLAR = ["app/panel/kullanicilar/users-client.tsx", "app/panel/onaylar/kasa-cards.tsx", "app/panel/onaylar/kasa-out-cards.tsx"];
+const TURKCE_EKRANLAR = ["app/panel/kullanicilar/users-client.tsx", "lib/onaylar-kasa-metin.ts"];
 
 test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya da panelin Türkçe ekranında", async () => {
   const dosyalar = [
@@ -309,8 +311,8 @@ test("her bağlantı ve metindeki her yol okuyana açık ve menüsünde; persone
 });
 
 test("sayfalar: mağazada mağazanın Yardım'ı, kafede bugünkü içerik; mağaza dalı oturum denetiminden sonra", () => {
-  const oku = (p: string) => turkceKaynak(`src/app/panel/yardim/${p}`);
-  assert.match(oku("page.tsx"), /await requireAdmin\("isletme"\);[\s\S]{0,600}if \(magaza\) return <ShopHelpContent sube=\{magaza\} \/>;/);
+  const oku = (p: string) => readFileSync(join(KOK, "app/panel/yardim", p), "utf8");
+  assert.match(oku("page.tsx"), /await requireAdmin\("isletme"\);[\s\S]{0,600}if \(magaza\)\s+return \(\s+<>\s+<IngilizceBaslik magaza=\{magaza\} \/>\s+<ShopHelpContent sube=\{magaza\} \/>/);
   assert.match(oku("personel/page.tsx"), /await requireUser\("sube"\);[\s\S]{0,1200}if \(magaza\) return <StaffShopHelp/);
   // Şube kütüğü okunamazsa yöneticinin Yardım'ı bugünkü içerikle açılır; ön getirme çiziminin bitişi yutulmaz
   assert.match(oku("page.tsx"), /selectedBranchRow\(\)\.catch\([\s\S]{0,120}onGetirmeBitti\(e\)\) throw e;\s*return null;/);

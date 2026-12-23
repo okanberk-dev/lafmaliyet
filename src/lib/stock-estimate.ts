@@ -16,23 +16,29 @@
 
 import { type BranchScope, kapsamIcerir, tumuMu } from "./branches";
 import { countFactor } from "./calc/engine";
-import { evaluateExpression, parseNumberTR } from "./calc/expr";
+import { evaluateExpression } from "./calc/expr";
 import type { CountUnit, RecipeItem, Settings, Unit } from "./calc/types";
 import { PACKAGING_CATEGORY } from "./constants";
-import { num } from "./format";
 import { panelWasteCounts } from "./asilpos/ikram";
 import { missingAsilposDays } from "./asilpos/status";
+import type { Dil } from "./dil";
+import { miktarBirimi } from "./dil/birim";
+import { belirsizMi, ortakBicim } from "./dil/ortak-bicim";
+import { sayiMetin } from "./dil/sayi-metin";
+import { odemeKartiMetin } from "./odeme-karti-metin";
 import { tillDayKey } from "./pos/tills";
 import { addDays, shiftMonth, todayTR } from "./reminders";
 import { OPTION_KINDS, OPTION_PRODUCTS, optionProductId, optionTotals, productForLine, sizeLabel } from "./site-sales/calc";
 import type { SiteSalesMonth } from "./site-sales/schema";
+import { sayimOrtakMetin } from "./sayim-metin";
 
 /**
  * Bir şubenin tahmini stoğu ve Kaçak raporu yokken yerindeki metin: şubenin kasası AsilPOS değil ya da AsilPOS'a geçiş günü
  * seçilmemiş (tahmin yalnız AsilPOS'un gün sonlarıyla hesaplanır; panel asistanının stok_tahmini aracı ve Kaçak raporu da
  * aynı metni söyler)
  */
-export const STOCK_ESTIMATE_OTHER_BRANCH = "Bu şube için tahmini stok yok";
+export const stockEstimateOtherBranch = (dil: Dil = "tr") => sayimOrtakMetin(dil).tahmin.buSubeIcinTahmini;
+export const STOCK_ESTIMATE_OTHER_BRANCH = stockEstimateOtherBranch();
 
 /** Ekranın adresi (Stok sayımı'nın alt ekranı: personel de açar, src/lib/roles.ts) */
 export const STOCK_ESTIMATE_PATH = "/panel/sayim/tahmini";
@@ -356,11 +362,12 @@ export function suggestThreshold(dailyUse: number | null, leadDays: number, fact
 }
 
 /** "≈ 4 gün", "1 günden az", "60+ gün"; bilinmiyorsa "–" */
-export function daysLeftText(days: number | null): string {
+export function daysLeftText(days: number | null, dil: Dil = "tr"): string {
+  const m = odemeKartiMetin(dil);
   if (days === null) return "–";
-  if (days < 1) return "1 günden az";
-  if (days > 60) return "60+ gün";
-  return `≈ ${num(Math.floor(days))} gün`;
+  if (days < 1) return m.birGundenAz;
+  if (days > 60) return m.altmisUstu;
+  return m.yaklasikGun(ortakBicim(dil).num(Math.floor(days)));
 }
 
 /** Ekrandaki birim ve çarpanı: sayım birimi (KG, LT, ADET, DİLİM), yoksa kendi birimi */
@@ -389,27 +396,31 @@ export function recipePerUnit(items: readonly Pick<RecipeItem, "productId" | "in
 }
 
 /** Miktar ekrandaki birimde: "1,81 KG", "12 ADET" (KG ve LT iki, öteki birimler bir ondalık) */
-export function stockQty(own: number, d: { unit: string; factor: number }): string {
-  return `${num(own / d.factor, d.factor >= 1000 ? 2 : 1)} ${d.unit}`;
+export function stockQty(own: number, d: { unit: string; factor: number }, dil: Dil = "tr"): string {
+  return miktarBirimi(ortakBicim(dil).num(own / d.factor, d.factor >= 1000 ? 2 : 1), d.unit, dil);
 }
 
+/** Eşik kutusunun birimi: çarpanı 1000 olan KG ve LT'dir (gr, ml), üç ondalık orada olağandır */
+export const esikBirimi = (factor: number): string => (factor >= 1000 ? "KG" : "ADET"); // dil-sabit: birimin kaydı
+
 /** Eşik alanının değeri (sayım biriminde, binlik ayraçsız): 2500 gr → "2,5" */
-export function thresholdInputValue(own: number | null, factor: number): string {
-  if (own === null) return "";
-  return String(Math.round((own / factor) * 1000) / 1000).replace(".", ",");
+export function thresholdInputValue(own: number | null, factor: number, dil: Dil = "tr"): string {
+  return own === null ? "" : ortakBicim(dil).miktarGirdisi(own / factor, esikBirimi(factor));
 }
 
 /**
  * Yazılan eşik (sayım biriminde) → kendi biriminde: "2,5" KG → 2500. Boş: eşik yok (silinir). Okunamayan, eksi ya da
- * dev değer hata metni döner (eylem de aynı kuralla reddeder).
+ * dev değer hata metni döner (eylem de aynı kuralla reddeder). `dil`: kutunun yazıldığı dil, `ileti`: hatanın dili
  */
-export function parseThresholdInput(raw: string, factor: number): { value: number | null } | { error: string } {
+export function parseThresholdInput(raw: string, factor: number, dil: Dil = "tr", ileti: Dil = dil): { value: number | null } | { error: string } {
+  const soz = sayimOrtakMetin(ileti);
   const text = raw.trim();
   if (!text) return { value: null };
-  const v = parseNumberTR(text);
-  if (v === null) return { error: "Eşiği sayıyla yazın (ör. 2,5)" };
-  if (v < 0) return { error: "Eşik eksi olamaz" };
-  if (v > 100_000) return { error: "Eşik çok büyük" };
+  const v = ortakBicim(dil).miktarOku(text, esikBirimi(factor));
+  if (belirsizMi(v)) return { error: sayiMetin(ileti).belirsiz };
+  if (v === null) return { error: soz.tahmin.esigiSayiylaYazinOr };
+  if (v < 0) return { error: soz.tahmin.esikEksiOlamaz };
+  if (v > 100_000) return { error: soz.tahmin.esikCokBuyuk };
   return { value: v * factor };
 }
 
@@ -690,11 +701,11 @@ export interface StockAlertItem {
 }
 
 /** Genel bakış ve Bugün'ün kartı: en çok `max` kritik kalem ve kalanların sayısı */
-export function stockAlertItems(critical: readonly StockEstimateLine[], max = 4): { items: StockAlertItem[]; more: number } {
+export function stockAlertItems(critical: readonly StockEstimateLine[], max = 4, dil: Dil = "tr"): { items: StockAlertItem[]; more: number } {
   const items = critical.slice(0, max).map((l) => ({
     ingredientId: l.ingredientId,
     name: l.name,
-    text: `≈ ${stockQty(l.estimate ?? 0, l)} · eşik ${stockQty(l.threshold ?? 0, l)}${l.daysLeft !== null ? ` · ${daysLeftText(l.daysLeft)} yeter` : ""}`,
+    text: odemeKartiMetin(dil).esik(stockQty(l.estimate ?? 0, l, dil), stockQty(l.threshold ?? 0, l, dil), l.daysLeft !== null ? daysLeftText(l.daysLeft, dil) : null),
   }));
   return { items, more: Math.max(0, critical.length - items.length) };
 }
@@ -703,13 +714,13 @@ export function stockAlertItems(critical: readonly StockEstimateLine[], max = 4)
  * Tahmini stok › Marina'ya gelen faturalar kesilince altındaki not (bulgu 42); kesilmediyse null. Liste şubesi
  * seçilmeyenlerle başlar: gizlenenlerin arasında seçilmeyen varsa sayısı söylenir.
  */
-export function receiptListNote(shown: number, total: number, unassigned: number): string | null {
+export function receiptListNote(shown: number, total: number, unassigned: number, dil: Dil = "tr"): string | null {
+  const soz = sayimOrtakMetin(dil);
+  const { num } = ortakBicim(dil);
   const hidden = total - shown;
   if (hidden <= 0) return null;
   const open = Math.max(0, unassigned - shown);
-  return `${num(shown)} fatura gösteriliyor (şubesi seçilmeyenler önce), ${num(hidden)} fatura daha var${
-    open ? `: ${num(open)} tanesinin şubesi seçilmedi, seçtikçe listede yerini alır.` : "; hepsinin şubesi seçildi."
-  }`;
+  return soz.tahmin.faturaGosteriliyorSubesi(num(shown), num(hidden), open ? soz.tahmin.tanesininSubesiSecilmediSectikce(num(open)) : soz.tahmin.hepsininSubesiSecildi);
 }
 
 /**
@@ -732,8 +743,10 @@ export function receiptsInScope<T extends { branchId: string | null; companyWide
 }
 
 /** "3 fatura başka şubede, 1 fatura işletme geneli: Tümü'de görünür." (yoksa null) */
-export function receiptsElsewhereText(e: { branches: number; shared: number } | undefined): string | null {
+export function receiptsElsewhereText(e: { branches: number; shared: number } | undefined, dil: Dil = "tr"): string | null {
+  const soz = sayimOrtakMetin(dil);
+  const { num } = ortakBicim(dil);
   if (!e || (!e.branches && !e.shared)) return null;
-  const parts = [e.branches ? `${num(e.branches)} fatura başka şubede` : null, e.shared ? `${num(e.shared)} fatura işletme geneli` : null].filter(Boolean);
-  return `${parts.join(", ")}: Tümü'de görünür.`;
+  const parts = [e.branches ? soz.tahmin.faturaBaskaSubede(num(e.branches)) : null, e.shared ? soz.tahmin.faturaIsletmeGeneli(num(e.shared)) : null].filter(Boolean);
+  return soz.tahmin.tumuGorunur(parts.join(", "));
 }

@@ -14,12 +14,12 @@ import { Avatar } from "@/components/ui/icon-tile";
 import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { sayiYa } from "@/lib/dil/bicim";
-import { cozHata } from "@/lib/dil/hata";
 import { aliciEkranMetin } from "@/lib/alici-ekran-metin";
 import { blockRowText, type BlockReason, PARA_ATLANDI_ONEKI, previewGroupText } from "@/lib/notify-recipients";
 import { digestSummary } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
-import "@/lib/odemeler-hata-metin"; // günlükteki gönderim nedenlerinin İngilizcesi (cozHata)
+import "@/lib/odemeler-hata-metin"; // günlükteki gönderim nedenlerinin İngilizcesi (epostaNedeni)
+import { epostaNedeni } from "@/lib/staff-errors";
 import { weeklyLogText } from "@/lib/weekly/text";
 import {
   addRecipient,
@@ -512,7 +512,7 @@ export function NotificationsSection({
                         <span className="block text-xs break-words text-ink-mute">
                           {tarihSaat(l.sentAt)}
                           {l.ok && l.recipients ? ` · ${l.recipients}` : ""}
-                          {!l.ok && error ? ` · ${cozHata(error, dil)}` : ""}
+                          {!l.ok && error ? ` · ${epostaNedeni(error, dil)}` : ""}
                         </span>
                       </span>
                     </li>

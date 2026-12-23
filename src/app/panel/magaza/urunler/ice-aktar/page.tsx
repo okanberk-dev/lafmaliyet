@@ -13,6 +13,7 @@ import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { iceAktarmaGecmisi, iceAktarmaGetir } from "@/server/perakende/ice-aktarma";
 import { maliyetGorur } from "@/server/perakende/katalog";
+import { hazirBaslik } from "@/server/dil";
 import { urunSayfaBasligi } from "@/server/magaza-basligi";
 
 import { UrunKapali, urunKapisi } from "../ortak";
@@ -22,7 +23,7 @@ export const maxDuration = 60;
 
 /** Sekme başlığı şubenin dilinde ("Import products" / "Ürünleri içe aktar") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "ice_aktar") };
+  return hazirBaslik(await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "ice_aktar"));
 }
 
 /**
@@ -44,7 +45,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
     const m = iceAktarmaMetinleri(k.dil);
     return (
       <>
-        <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} />
+        <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.dil} />
         <UrunKapali dil={k.dil} neden={k.neden} />
       </>
     );
@@ -63,7 +64,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
           <ChevronLeft size={16} aria-hidden="true" />
           {urunMetinleri(k.b.dil).geri}
         </Link>
-        <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} description={m.aciklama(k.sube.name)} />
+        <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.b.dil} description={m.aciklama(k.sube.name)} />
         <IceAktarma
           key={secili ? `${secili.id}-${secili.durum}` : "yeni"}
           subeId={k.sube.id}

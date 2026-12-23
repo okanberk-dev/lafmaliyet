@@ -9,8 +9,11 @@
 
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import type { Month } from "@/lib/calc/types";
-import { monthLabel } from "@/lib/format";
+import type { Dil } from "./dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { dayLocativeTR, monthLocativeTR, shiftMonth } from "@/lib/reminders";
+
+import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 
 export interface BranchOpening {
   id: string;
@@ -49,7 +52,9 @@ const growthOf = (cur: number, prev: number): number | null => (prev > 0 ? (cur 
  * null: rozetler bugünkü gibi. Yeni şube: ayda verisi olan ve açılış günü önceki ayın 1'inden sonra olan şube; açılış
  * günü yazılmamışsa Tuzla hiç, öteki şube ilk verisi önceki ayda ya da bu ayda başladıysa.
  */
-export function sameBranchBasis(monthInfo: ReadonlyMap<string, Month>, month: string, branches: readonly BranchOpening[]): SameBranchBasis | null {
+export function sameBranchBasis(monthInfo: ReadonlyMap<string, Month>, month: string, branches: readonly BranchOpening[], dil: Dil = "tr"): SameBranchBasis | null {
+  const m = genelBakisHesapMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
   const cur = monthInfo.get(month)?.byBranch;
   if (!cur) return null;
   const prevMonth = shiftMonth(month, -1);
@@ -65,12 +70,12 @@ export function sameBranchBasis(monthInfo: ReadonlyMap<string, Month>, month: st
     const b = branches.find((x) => x.id === id);
     const name = b?.name ?? id;
     if (b?.openedOn) {
-      if (b.openedOn > `${prevMonth}-01`) fresh.push({ id, name, since: dayLocativeTR(b.openedOn) });
+      if (b.openedOn > `${prevMonth}-01`) fresh.push({ id, name, since: dayLocativeTR(b.openedOn, dil) });
       else if (hasData(prev[id])) kept.push({ id, name });
       continue;
     }
     const first = id === DEFAULT_BRANCH_ID ? null : firstMonth(id);
-    if (first !== null && first >= prevMonth) fresh.push({ id, name, since: monthLocativeTR(first) });
+    if (first !== null && first >= prevMonth) fresh.push({ id, name, since: monthLocativeTR(first, dil) });
     else if (hasData(prev[id])) kept.push({ id, name });
   }
   if (!fresh.length) return null;
@@ -88,8 +93,8 @@ export function sameBranchBasis(monthInfo: ReadonlyMap<string, Month>, month: st
     pos: pick((m) => m.posRevenue),
     daily: pick((m) => (m.openDays ? (m.posRevenue ?? 0) / m.openDays : null)),
     note: keptNames.length
-      ? ` Rozet: ${monthLabel(prevMonth)} ayına göre yalnız iki ayda da açık şubelerle (${keptNames.join(", ")}); ${names} açıldı, kıyas dışı.`
-      : ` Rozet yok: ${names} açıldı, ${monthLabel(prevMonth)} ayıyla aynı şubeler kıyaslanamıyor.`,
-    noBadge: ` Rozet yok: ${names} açıldı; bu rakam şubeye bölünmediği için ${monthLabel(prevMonth)} ayıyla aynı şubelerle kıyaslanamıyor.`,
+      ? m.rozetAyinaGoreYalniz(monthLabel(prevMonth), keptNames.join(", "), names)
+      : m.rozetYokAcildiAyiyla(names, monthLabel(prevMonth)),
+    noBadge: m.rozetYokAcildiBu(names, monthLabel(prevMonth)),
   };
 }

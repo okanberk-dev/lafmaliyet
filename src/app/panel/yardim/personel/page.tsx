@@ -16,9 +16,10 @@ import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { type CurrentUser, requireUser } from "@/server/auth/dal";
 import { currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { istekDili, magazaDili, sayfaBasligi } from "@/server/dil";
+import { istekDili, magazaDili } from "@/server/dil";
 import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 
+import { yardimSekmeBasligi } from "../baslik";
 import { buildFaq } from "../faq-build";
 import { HelpFaq, HelpFaqFallback } from "../faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, type KasaHelp } from "../kasa-metni";
@@ -30,7 +31,7 @@ import { magazaKasaSorulari, magazaMudurIsleri } from "./magaza-kasa";
 import { ManagerHelpList } from "./mudur";
 import { personelYardimMetin } from "./personel-yardim-metin";
 
-export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => personelYardimMetin(dil).baslik);
+export const generateMetadata = (): Promise<Metadata> => yardimSekmeBasligi("personel");
 
 /**
  * Okuyanın kasası (src/app/panel/yardim/kasa-metni.tsx): şubesine kilitli kişide kendi şubesinin kasası (Marina'nın

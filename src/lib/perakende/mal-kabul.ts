@@ -10,6 +10,7 @@
 
 import type { Role } from "../constants";
 import { can } from "../roles";
+import { magazaHata, turkceHata } from "./hata-metin";
 import { sayimEylemHatasi, type SayimEylemHatasi } from "./sayim-onay";
 import { BELGE_SATIR_EN_COK, belgeNoAnahtari, eylemYetkisi, gecis, type BelgeDurumu, type BelgeTuru, type CikisNedeni, type KaynakTuru } from "./stok-belgesi";
 
@@ -64,15 +65,15 @@ export function tamamlamaEngelleri(g: { bilinmeyen: number; satirlar: readonly T
 export function tamamlamaEngeliMetni(e: TamamlamaEngeli): string {
   switch (e.kod) {
     case "bilinmeyen":
-      return `Belgede bilinmeyen barkodlu okutma var (${e.sayi}): ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`;
+      return magazaHata.tr.belge.tamamla.bilinmeyen(e.sayi);
     case "bos":
-      return "Belgede okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin";
+      return magazaHata.tr.belge.tamamla.bos;
     case "cok_satir":
-      return `Belge ${BELGE_SATIR_EN_COK.toLocaleString("tr-TR")} ürünü aşıyor: iki belgeye bölün`;
+      return magazaHata.tr.belge.tamamla.cok(BELGE_SATIR_EN_COK);
     case "arsiv":
-      return `Belgede arşivdeki ürün var (${e.ad}): önce ürünü arşivden geri alın ya da okutmayı geri alın`;
+      return magazaHata.tr.belge.tamamla.arsiv(e.ad);
     case "kesirli":
-      return `Belgede adetle sayılmayan ürün var (${e.ad}): okutmasını geri alın`;
+      return magazaHata.tr.belge.tamamla.kesirli(e.ad);
   }
 }
 
@@ -181,7 +182,7 @@ export type FisEylemHatasi =
  * cümleler sayımın eşlemesinden (sürüm, iptal, geri çekme, yetki, kasaya sığmaz)
  */
 export function fisEylemHatasi(metin: string): FisEylemHatasi {
-  const m = metin ?? "";
+  const m = turkceHata(metin);
   const b = /bilinmeyen barkodlu okutma var \((\d+)\)/.exec(m);
   if (b) return { kod: "bilinmeyen", sayi: Number(b[1]) };
   const a = /arşivdeki ürün var \((.*)\)/.exec(m);
@@ -210,13 +211,13 @@ export function nedenNotuZorunlu(n: CikisNedeni): boolean {
 export type FisAcmaHatasi = "ithalat_no" | "fatura_no" | "tedarikci" | "duzeltme_notu" | "kayip_notu" | "diger_notu" | "numune_kasa" | "sube_kapali" | "yetki_yok" | "genel";
 
 export function fisAcmaHatasi(metin: string): FisAcmaHatasi {
-  const m = metin ?? "";
-  if (m === "İthalat beyanının numarasını yazın") return "ithalat_no";
-  if (m === "Tedarikçi faturasının numarasını yazın") return "fatura_no";
-  if (m === "Tedarikçinin adını yazın") return "tedarikci";
-  if (m === "Düzeltmenin nedenini nota yazın") return "duzeltme_notu";
-  if (m === "Kaybın ne olduğunu nota yazın") return "kayip_notu";
-  if (m === "Çıkışın nedenini nota yazın") return "diger_notu";
+  const m = turkceHata(metin);
+  if (m === magazaHata.tr.belge.ithalatNo) return "ithalat_no";
+  if (m === magazaHata.tr.belge.faturaNo) return "fatura_no";
+  if (m === magazaHata.tr.belge.tedarikci) return "tedarikci";
+  if (m === magazaHata.tr.belge.duzeltmeNotu) return "duzeltme_notu";
+  if (m === magazaHata.tr.belge.kayipNotu) return "kayip_notu";
+  if (m === magazaHata.tr.belge.digerNotu) return "diger_notu";
   if (/^Kasanın sürümü numune nedenini bilmiyor/.test(m)) return "numune_kasa";
   if (/Kapalı şubede/.test(m)) return "sube_kapali";
   if (/yalnız yönetici, müdür ve personel|Hesabınızda şube yok/.test(m)) return "yetki_yok";

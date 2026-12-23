@@ -1,6 +1,8 @@
 import { posMatchKey } from "@/lib/calc/pos-paste";
+import type { Dil } from "@/lib/dil";
 import type { ParaBicimi } from "@/lib/format";
 import { dayAblativeTR } from "@/lib/reminders";
+import { ikramMetin, zayiEkMetin } from "@/lib/zayi-metin";
 
 import type { PosDayZ, PosIkram, PosIptal } from "./day";
 import { LEGACY_POS_BRANCH_ID, tillDayKey } from "@/lib/pos/tills";
@@ -97,15 +99,13 @@ export function iptalWasteLines(
     });
 }
 
-const PERSON_KIND_TEXT = { personel: "personel", musteri: "müşteri", patron: "patron" } as const;
-
 /**
  * Satırın yöneticiye gösterilen nedeni (Zayi & ikram): iptalde "İptal (hazırlanmıştı): Yanlış ürün", ödenmezde kişinin türü
  * parantezde ("Ödenmez: Deneme (patron)"; kişinin kendisi gelmez), öteki satırda AsilPOS'taki neden
  */
-export function asilposReasonText(l: Pick<AsilposIkramLine, "reason" | "iptal" | "detail" | "personKind">): string | null {
+export function asilposReasonText(l: Pick<AsilposIkramLine, "reason" | "iptal" | "detail" | "personKind">, dil: Dil = "tr"): string | null {
   if (l.iptal) return l.detail ? `${l.reason}: ${l.detail}` : l.reason;
-  const person = l.personKind ? PERSON_KIND_TEXT[l.personKind] : null;
+  const person = l.personKind ? zayiEkMetin(dil).kisi[l.personKind] : null;
   if (!person) return l.reason;
   return l.reason ? `${l.reason} (${person})` : `(${person})`;
 }
@@ -171,30 +171,11 @@ export function ikramTillDays(data: Pick<AsilposIkramData, "days" | "tillDays"> 
 }
 
 /** Zayi & ikram'ın metinleri (ekran, eylemlerin reddi, kasa e-postası) */
-export const ASILPOS_IKRAM_TEXT = {
-  /** Paneldeki ürün ikramının rozeti, AsilPOS'un gün sonu geldiyse */
-  notCounted: "Sayılmıyor: AsilPOS'taki ikram sayılıyor",
-  /** AsilPOS'un ikram listesinin başlığı (listede zayi satırları da var) */
-  listTitle: "AsilPOS'ta işaretlenen ikram ve zayi",
-  /** Bu gün AsilPOS'ta ikram ya da zayi yok */
-  none: "AsilPOS'ta bu gün ikram ya da zayi işaretlenmedi.",
-  /** AsilPOS günü (bugün), gün sonu henüz gelmedi */
-  waiting: "AsilPOS'un bu günün sonu gelmedi; ikram ve zayi gün sonuyla gelir.",
-  /** Ürünü bulunamayan satır (yönetici; Ayarlar › AsilPOS'ta bağlanır) */
-  unmatched: "ürüne bağlı değil: tüketime girmez",
-  /** HİZMET'e bağlı satır (karaoke odası gibi): tüketime girmez, bağlanacak bir şey yok */
-  service: "hizmet: tüketime girmez",
-  /** Paneldeki ürün zayisinin rozeti: aynı gün aynı ürün AsilPOS'ta da zayi yazıldı (ikisi de sayılır) */
-  maybeTwice: "AsilPOS'ta da zayi yazıldı: aynı zayiyse bu kayıt silinmeli",
-  /** AsilPOS gününde Zayi formunun notu (ürün zayisi iki yerden girilmesin) */
-  zayiNote: "Kasada AsilPOS'ta “Zayi yaz” ile işaretlenen ürün gün sonuyla buraya gelir; panele ayrıca girmeyin.",
-  /** Gün sonu gelmeyen geçmiş AsilPOS günü: ürün ikramı panelden girilebilir */
-  waitingPast: "AsilPOS'un bu günün sonu gelmedi. Ürün ikramı bu güne panelden girilebilir; gün sonu sonradan gelirse AsilPOS'taki sayılır.",
-} as const;
+export const ASILPOS_IKRAM_TEXT = ikramMetin.tr;
 
 /** "Ürün ikramı 10 Kasım'dan beri AsilPOS'ta işaretlenir. Burada hammadde ikramı ve zayi girilir." */
-export function productIkramNote(switchDay: string): string {
-  return `Ürün ikramı ${dayAblativeTR(switchDay)} beri AsilPOS'ta işaretlenir. Burada hammadde ikramı ve zayi girilir.`;
+export function productIkramNote(switchDay: string, dil: Dil = "tr"): string {
+  return zayiEkMetin(dil).urunIkrami(dayAblativeTR(switchDay, dil));
 }
 
 /**
@@ -216,10 +197,11 @@ export function productIkramRefusal(
   switchDay: string | null,
   day: { received: boolean; today: string },
   where: "zayi" | "onay" = "zayi",
+  dil: Dil = "tr",
 ): string | null {
   if (w.kind !== "ikram" || w.productId === null || !productIkramClosed(w.date, switchDay, day)) return null;
-  const rest = where === "zayi" ? "Burada hammadde ikramı ve zayi girilir." : "Hammadde ikramı ve zayi Zayi & ikram'da girilir.";
-  return `Ürün ikramı ${dayAblativeTR(switchDay!)} beri AsilPOS'ta işaretlenir, panele girilmez. ${rest}`;
+  const m = zayiEkMetin(dil);
+  return m.urunIkramiKapali(dayAblativeTR(switchDay!, dil), where === "zayi" ? m.buradaGirilir : m.zayideGirilir);
 }
 
 /**

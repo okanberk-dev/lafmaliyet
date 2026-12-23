@@ -6,6 +6,7 @@ import { hasFeature } from "@/lib/branch-features";
 import { cizilmemeNedeni, ETIKET_BOYLARI, ETIKET_EN_COK, etiketKisalir, KOD_PARTISI, sonrakiMagazaIci, yazilabilir, type Etiket, type EtiketBoyu, type EtiketHedefi, type EtiketIstegi, type KullanilanSiralar } from "@/lib/perakende/etiket";
 import { etiketBirimi } from "@/lib/perakende/etiket-metin";
 import { yaziEni } from "@/lib/perakende/etiket-yazi";
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { fiyatMetni } from "@/lib/perakende/urun-metin";
 import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
@@ -21,11 +22,11 @@ import { belgeGetir, fisBasligi } from "./stok-belgesi";
  * kopyayı ve başlangıcı sunucu saklamaz. Çizim src/server/perakende/etiket-pdf.ts, kural src/lib/perakende/etiket.ts
  */
 
-export const ETIKET_KAPALI = "Bu mağazada etiket basma kapalı: şubenin özelliklerinden açılır";
-export const ETIKET_URUN_YOK = "Etiketi basılacak ürün yok";
-export const ETIKET_COK = `Bir dosyada en çok ${ETIKET_EN_COK.toLocaleString("tr-TR")} etiket olur: ürünü ya da kopyayı azaltın`;
-export const MAGAZA_ICI_KALMADI = "Mağaza içi kod kalmadı";
-const KOD_ISTEGI_GECERSIZ = `Bir seferde en çok ${KOD_PARTISI} ürüne kod verilir`;
+export const ETIKET_KAPALI = magazaHata.tr.etiket.kapali;
+export const ETIKET_URUN_YOK = magazaHata.tr.etiket.urunYok;
+export const ETIKET_COK = magazaHata.tr.etiket.cok(ETIKET_EN_COK);
+export const MAGAZA_ICI_KALMADI = magazaHata.tr.etiket.kodKalmadi;
+const KOD_ISTEGI_GECERSIZ = magazaHata.tr.etiket.kodCok(KOD_PARTISI);
 
 async function etiketKapisi(db: DB, kisi: KatalogKisisi, subeId: string, yazim: boolean): Promise<KatalogSubesi> {
   const sube = await kapi(db, kisi, subeId, yazim);

@@ -5,8 +5,6 @@
 // Çalıştırma: npx tsx --test tests/personel-sizinti-kasa.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { cashReportText, revisionChanges, whatsappText } from "../src/lib/cash-report";
@@ -16,8 +14,9 @@ import { KasaOkcRaw } from "../src/lib/photo-read/schemas";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 import { assertNoCostKeys, MODPOS_ADMIN_KEYS, OKC_ADMIN_KEYS, stripComments } from "./helpers/leak-scan";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 
 /** Personele giden kasa kaynakları: yükleyiciler, eylemler, zil ve kasa sayfasının istemci bileşenleri */
 const STAFF_SOURCES = [

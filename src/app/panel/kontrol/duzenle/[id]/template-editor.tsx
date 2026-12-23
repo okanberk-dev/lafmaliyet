@@ -16,7 +16,7 @@ import { Field, Input } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import { groupBySection, ITEM_TYPE_LABEL, ITEM_TYPES, listTitle, parseReading, PHOTO_PRIVACY_HINT, rangeText, readingError, type ChecklistItemType } from "@/lib/checklists";
+import { groupBySection, ITEM_TYPES, itemTypeLabel, listTitle, parseReading, PHOTO_PRIVACY_HINT, rangeText, readingError, type ChecklistItemType } from "@/lib/checklists";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
@@ -363,7 +363,7 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
                   type === k ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line-strong hover:text-ink",
                 )}
               >
-                {TYPE_ICON[k]} {cozHata(ITEM_TYPE_LABEL[k], dil)}
+                {TYPE_ICON[k]} {itemTypeLabel(k, dil)}
               </button>
             ))}
           </div>

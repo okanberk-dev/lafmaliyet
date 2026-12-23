@@ -11,6 +11,7 @@ import { money, paraBicimi } from "../src/lib/format";
 import { ANA_PARA_BICIMI, kesirAsar, KESIRSIZ_TUTAR } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 import { okcFieldsOf, okcValuesOf } from "../src/app/panel/kasa/okc-form";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const KES = paraBicimi("KES");
 const NBSP = " ";
@@ -97,7 +98,7 @@ test("kapalı gün: bildirim her para biriminde Onaylar'a gider; personelin çub
   const fn = eylem.slice(eylem.indexOf("export async function requestClosedDay("), eylem.indexOf("const reviewInput"));
   assert.doesNotMatch(fn, /paraAcikOlmali/);
   assert.match(fn, /const till = await formTillBranch\(branchId\);[\s\S]*withBranchScope\(till, \(\) => proposeClosedDay\(/);
-  const sayfa = readFileSync("src/app/panel/kasa/page.tsx", "utf8");
+  const sayfa = yalinKaynak("src/app/panel/kasa/page.tsx");
   assert.match(sayfa, /closedBarFor\(date, admin, user, yesterday, view\)/);
   assert.doesNotMatch(sayfa, /istekAcik|requestsOff/);
 });

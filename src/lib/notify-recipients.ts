@@ -15,6 +15,7 @@ import type { Role } from "./constants";
 import { isRetiredRole } from "./roles";
 import { kapsamliMi, type KapsamKisisi } from "./yonetici-kapsami";
 import type { Dil } from "./dil";
+import { geriOku } from "./dil/geri-oku";
 import { aliciEkranMetin } from "./alici-ekran-metin";
 import { aliciMetin } from "./alici-metin";
 
@@ -205,10 +206,22 @@ export function kapananAdresNotu(user: { name: string; email: string }, why: "re
 /** Listenin bütün adresleri düştü: "Alıcıların hepsi personel, müdür ya da pasif hesaba ait: ayse@… (personel hesabı)." */
 export function allDroppedSentence(subject: "Alıcıların" | "Etkin bildirim adreslerinin", dropped: readonly DroppedRecipient[], dil: Dil = "tr"): string {
   const m = aliciMetin(dil);
-  // Özne Türkçede tamlayan hâlinde gelir; İngilizce cümle kendi öznesiyle başlar
-  const ozne = dil === "en" ? (subject === "Alıcıların" ? "The recipients" : "The active notification addresses") : subject;
+  const ozne = subject === "Alıcıların" ? m.alicilarin : m.etkinAdreslerin;
   if (sinirliVar(dropped)) return m.hicbiriBuEPostayi(ozne, droppedListText(dropped, dil));
   return m.hepsiPersonelMudurYa(ozne, droppedListText(dropped, dil));
+}
+
+/** Saklanan `allDroppedSentence` (Türkçe) okuyanın dilinde: adresler aynı, hesapların türü çevrilir; o cümle değilse null */
+export function allDroppedOku(metin: string, dil: Dil): string | null {
+  const [tr, m] = [aliciMetin.tr, aliciMetin(dil)];
+  for (const k of ["hepsiPersonelMudurYa", "hicbiriBuEPostayi"] as const) {
+    const p = geriOku(tr[k], metin);
+    const ozne = p?.[0] === tr.alicilarin ? m.alicilarin : p?.[0] === tr.etkinAdreslerin ? m.etkinAdreslerin : null;
+    if (!p || !ozne) continue;
+    const [eski, yeni] = [REASON_SHORT(tr), REASON_SHORT(m)];
+    return m[k](ozne, (Object.keys(eski) as BlockReason[]).reduce((s, r) => s.replaceAll(`(${eski[r]})`, `(${yeni[r]})`), p[1]));
+  }
+  return null;
 }
 
 /** Zilin satırı: listenin adı, ayarın yeri ve bağlantısı */

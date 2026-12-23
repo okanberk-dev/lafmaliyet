@@ -4,9 +4,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { NAV_GROUPS, NAV_TREE, SECTION_TABS, mobileTitleFor, navAdi, navDilde, paletDilde, paletSayfalari } from "../src/components/panel/nav";
+import { MAGAZA_PALETI, NAV_GROUPS, NAV_TREE, SECTION_TABS, mobileTitleFor, navAdi, navDilde, paletDilde, paletSayfalari } from "../src/components/panel/nav";
 import { NAV_ARAMA_EN, navMetin } from "../src/components/panel/nav-metin";
 import { ROLES } from "../src/lib/constants";
+import { icDepoMetinleri } from "../src/lib/perakende/ic-depo-metin";
+import { kacakMetin } from "../src/lib/perakende/kacak-metin";
+import {
+  MAGAZA_DEPO_TRANSFERI_YOLU,
+  MAGAZA_DEPOLAR_YOLU,
+  MAGAZA_MAL_KABUL_YOLU,
+  MAGAZA_SAYIM_YOLU,
+  MAGAZA_STOK_CIKISI_YOLU,
+  MAGAZA_STOK_YOLU,
+  MAGAZA_URUN_BUL_YOLU,
+  MAGAZA_URUNLER_YOLU,
+} from "../src/lib/perakende/magaza-ekranlari";
+import { fisSayfaBasligi } from "../src/lib/perakende/mal-kabul-metin";
+import { magazaSatisMetinleri } from "../src/lib/perakende/satislar-metin";
+import { sayimSayfaBasligi } from "../src/lib/perakende/sayim-metin";
+import { stokOzetiSayfaBasligi } from "../src/lib/perakende/stok-ozeti-metin";
+import { urunSayfaBasligi } from "../src/lib/perakende/urun-metin";
+import { magazaYardimMetinleri } from "../src/lib/perakende/yardim-metin";
 import { rolMetin } from "../src/lib/rol-metin";
 import { TIPLI_EKRANLAR } from "../src/lib/sube-tipi";
 import { temaAdi, temaMetin } from "../src/lib/tema-metin";
@@ -37,6 +55,41 @@ test("menü adları kapalı ekran kartlarındaki İngilizce adlarla aynı", () =
   // Türkçe adı da ağaçtakiyle aynı olanlar (Paraşüt'ün kartı kısa adı yazar)
   const ayrilan = TIPLI_EKRANLAR.filter((e) => agac.get(e.href) === e.ad && navAdi(e.ad, "en") !== e.en).map((e) => `${e.href}: ${navAdi(e.ad, "en")} / ${e.en}`);
   assert.deepEqual(ayrilan, []);
+});
+
+test("mağaza ekranının adı tek: menü, sayfanın başlığı ve Yardım iki dilde aynı adı yazar", () => {
+  const basliklar = (dil: "tr" | "en"): Record<string, string> => {
+    const sube = { locale: dil };
+    return {
+      [MAGAZA_SAYIM_YOLU]: sayimSayfaBasligi(sube, "liste"),
+      [MAGAZA_MAL_KABUL_YOLU]: fisSayfaBasligi(sube, "mal_kabul", "liste"),
+      [MAGAZA_STOK_CIKISI_YOLU]: fisSayfaBasligi(sube, "cikis", "liste"),
+      [MAGAZA_DEPO_TRANSFERI_YOLU]: fisSayfaBasligi(sube, "transfer", "liste"),
+      [MAGAZA_DEPOLAR_YOLU]: icDepoMetinleri(dil).baslik,
+      [MAGAZA_URUNLER_YOLU]: urunSayfaBasligi(sube, "liste"),
+      [MAGAZA_URUN_BUL_YOLU]: urunSayfaBasligi(sube, "bul"),
+      [MAGAZA_STOK_YOLU]: stokOzetiSayfaBasligi(sube),
+      "/panel/satislar": magazaSatisMetinleri(dil).baslik,
+      "/panel/raporlar/kacak": kacakMetin(dil).baslik,
+    };
+  };
+  const agac = new Map(paletSayfalari(() => true).map((p) => [p.href, p.label]));
+  assert.deepEqual(MAGAZA_PALETI.map((p) => p.href).filter((h) => !(h in basliklar("en"))), [], "menüdeki her mağaza ekranı denetlenir");
+  for (const dil of ["tr", "en"] as const) {
+    const ayrilan = Object.entries(basliklar(dil)).filter(([href, ad]) => navAdi(agac.get(href)!, dil) !== ad).map(([href, ad]) => `${href}: ${navAdi(agac.get(href)!, dil)} / ${ad}`);
+    assert.deepEqual(ayrilan, [], dil);
+  }
+  // Yardım'ın ekran adları: Türkçesi menüdekiyle aynı olanın İngilizcesi de aynı
+  const [tr, en] = [magazaYardimMetinleri("tr").ekranAdi, magazaYardimMetinleri("en").ekranAdi] as Record<string, string>[];
+  const yardimda = Object.keys(tr).filter((h) => agac.get(h) === tr[h]);
+  assert.ok(yardimda.length > 12, String(yardimda.length));
+  assert.deepEqual(yardimda.filter((h) => navAdi(tr[h], "en") !== en[h]).map((h) => `${h}: ${navAdi(tr[h], "en")} / ${en[h]}`), []);
+});
+
+test("Yardım'ın Kaçak raporu cevabı raporu menüdeki adıyla anar, ikinci bir İngilizce ad yok", () => {
+  const { soru } = magazaYardimMetinleri("en");
+  assert.match(soru.kacak.c, /^The leakage report \(\{yol:\/panel\/raporlar\/kacak\} in the menu\)/);
+  assert.deepEqual(Object.entries(soru).filter(([, v]) => /shrinkage/i.test(`${v.s} ${v.c}`)).map(([id]) => id), []);
 });
 
 test("palet: öteki dilin sözcükleri de bulunur, kişinin dilindekiler ayrı alanda", () => {

@@ -4,7 +4,7 @@
 // Veritabanında: tests/kasa-modpos-gunleri-db.test.ts.
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -12,9 +12,10 @@ import { importedOnly, kasaImportedDays, kasaImportWindow, modposDay, modposDays
 import { money } from "../src/lib/format";
 import { IMPORTED_LABEL, importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "../src/lib/kasa-gunden-gune";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const ROOT = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 function walk(dir: string): string[] {
   return readdirSync(join(ROOT, dir)).flatMap((n) => {
     const p = `${dir}/${n}`;

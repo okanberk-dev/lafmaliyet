@@ -232,7 +232,7 @@ export function clockDative(time: string): string {
  */
 export function roomBusyText(untilMs: number, dil: Dil = "tr"): string {
   const { time } = trClock(untilMs);
-  return karaokeOrtakMetin(dil).odaDolu(time, clockDative(time));
+  return karaokeOrtakMetin(dil).odaDolu(time, clockDative(time).slice(time.length));
 }
 
 /**

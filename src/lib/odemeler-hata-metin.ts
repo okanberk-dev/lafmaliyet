@@ -1,6 +1,6 @@
 /**
- * Ödemeler'in (hatırlatıcılar, bildirim adresleri, haftalık özet) eylemlerinin iletileri ve e-posta gönderiminin yanıtları
- * (docs/DIL.md › Hata iletileri). Düz metinler kayıt defterindedir: `UserError`ın ve kaydın Türkçe metni değişmez, ekran
+ * Ödemeler'in (hatırlatıcılar, bildirim adresleri, haftalık özet) eylemlerinin iletileri (docs/DIL.md › Hata iletileri; gönderimin
+ * yanıtları eposta-gonderim-metin.ts). Düz metinler kayıt defterindedir: `UserError`ın ve kaydın Türkçe metni değişmez, ekran
  * İngilizcesini `cozHata` ile bulur. E-postaların kendisi burada değildir
  */
 
@@ -40,24 +40,13 @@ export const odemelerHata = katalog("ödemeler iletileri", {
     yalnizYabanci: "Bildirim adreslerinin hepsi başka para birimli şubeye bağlı: Türk lirası şubelerinin özeti gidecek adres yok.",
     etkinAdresYok: "Etkin bildirim adresi yok.",
     adresEkleyin: "Önce bir bildirim adresi ekleyin.",
-    bildirimAdresiYok: "Bildirim adresi yok.",
     epostasiz: (n: number, subeler: string) => `${n} ödeme kalemi hiçbir e-postaya girmiyor: şubesi başka para birimiyle çalışıyor (${subeler}), Ödemeler orada kapalı, Türk lirası özetine de katılmaz`,
     bilinmeyenPara: "bilinmeyen para birimi",
-    // Resend'in yanıtları (src/server/notify/resend-http.ts)
-    belirsizGonderim: "Resend yanıt vermedi; e-posta yine de gitmiş olabilir.",
-    alanAdi: (alan: string) => `${alan} alan adı Resend'de doğrulanmamış; bu adresten e-posta çıkmaz. Doğrulanmış bir gönderen adresi yazın.`,
-    denemeModu: "Resend hesabı deneme modunda: yalnız hesabın kendi adresine gönderebiliyor.",
-    anahtarGecersiz: "Resend API anahtarı geçersiz ya da yetkisiz (RESEND_API_KEY).",
-    gonderenGecersiz: "Gönderen adresi geçerli biçimde değil (Ad <ad@alanadi.com>).",
-    aliciGecersiz: "Alıcı adresi geçerli biçimde değil.",
-    kotaDoldu: "Resend gönderim kotası doldu; kota yenilenince yeniden deneyin.",
-    cokIstek: "Resend şu an çok fazla istek alıyor; biraz sonra yeniden deneyin.",
-    yanitYok: "Resend şu an yanıt vermiyor; biraz sonra yeniden deneyin.",
-    kabulEtmedi: (kod: number, ileti: string) => `Resend iletiyi kabul etmedi (HTTP ${kod})${ileti ? `: ${ileti}` : "."}`,
-    ulasilamadi: (neden: string) => `Resend'e ulaşılamadı: ${neden}`,
-    sureYetmedi: "Süre yetmedi; e-posta gönderilmedi.",
     tutarKucuk: "Tutar çok küçük",
     gecersizKalem: "Geçersiz kalem",
+    // actions/cari.ts, cari/entries.ts
+    hesaptaSayilacakYok: "Hesapta sayılacak para ya da açık kalem yok",
+    odemeSonradanDuzenlendi: "Ödeme sonradan düzenlendi; Tedarikçiler'den silin",
   },
   en: {
     tutarSayi: "The amount must be a number",
@@ -83,30 +72,19 @@ export const odemelerHata = katalog("ödemeler iletileri", {
     ozetHazirlanamadi: "The summary couldn’t be prepared: nothing could be read. Try again in a little while.",
     ePostaKurulmamis: "Email isn’t set up (RESEND_API_KEY); the preview still works.",
     ePostalarKapali: "Reminder emails are off.",
-    anahtarYok: "RESEND_API_KEY isn’t set.",
-    anahtarYokGonderilemiyor: "RESEND_API_KEY isn’t set; email can’t be sent.",
+    anahtarYok: "RESEND_API_KEY isn’t defined.",
+    anahtarYokGonderilemiyor: "RESEND_API_KEY isn’t defined; email can’t be sent.",
     zatenGonderildi: "Today’s reminders were already sent; there is no new invoice or price rise.",
     haberYok: "There is no payment, new invoice or price rise to report today.",
     yalnizYabanci: "All the notification addresses are set to branches with another currency: there is no address for the summary of the Turkish lira branches.",
     etkinAdresYok: "There is no active notification address.",
     adresEkleyin: "Add a notification address first.",
-    bildirimAdresiYok: "There is no notification address.",
     epostasiz: (n, subeler) => `${n} ${n === 1 ? "payment isn’t" : "payments aren’t"} in any email: the branch works in another currency (${subeler}), Payments is closed there, and it isn’t added to the Turkish lira summary either`,
     bilinmeyenPara: "unknown currency",
-    belirsizGonderim: "Resend didn’t answer; the email may have been sent anyway.",
-    alanAdi: (alan) => `The domain ${alan} isn’t verified in Resend; no email goes out from this address. Enter a verified sender address.`,
-    denemeModu: "The Resend account is in test mode: it can send only to the account’s own address.",
-    anahtarGecersiz: "The Resend API key is invalid or has no permission (RESEND_API_KEY).",
-    gonderenGecersiz: "The sender address isn’t in a valid format (Name <name@domain.com>).",
-    aliciGecersiz: "The recipient address isn’t in a valid format.",
-    kotaDoldu: "The Resend sending quota is used up; try again when it renews.",
-    cokIstek: "Resend is getting too many requests now; try again in a little while.",
-    yanitYok: "Resend isn’t answering now; try again in a little while.",
-    kabulEtmedi: (kod, ileti) => `Resend didn’t accept the message (HTTP ${kod})${ileti ? `: ${ileti}` : "."}`,
-    ulasilamadi: (neden) => `Couldn’t reach Resend: ${neden}`,
-    sureYetmedi: "There wasn’t enough time; the email wasn’t sent.",
     tutarKucuk: "The amount is too small",
     gecersizKalem: "Invalid item",
+    hesaptaSayilacakYok: "There is no money in the account to count and no open item",
+    odemeSonradanDuzenlendi: "The payment was edited afterwards; delete it from Suppliers",
   },
 });
 hatalariKaydet(odemelerHata);

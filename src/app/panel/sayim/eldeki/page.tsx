@@ -15,28 +15,27 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
 import { Terim } from "@/components/ui/terim";
-import { dateTimeTR, monthLabel, num, tl } from "@/lib/format";
 import { countGroupName } from "@/lib/ingredient-lists";
 import type { NamedList } from "@/lib/named-list";
 import { dayAblativeTR, dayMonthTR } from "@/lib/reminders";
 import { isLineAiKind } from "@/lib/invoice-line-ai";
 import { invoiceToStockText } from "@/lib/stok-defteri/kabul";
 import { negativeBalanceBadge, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
-import { LEDGER_ALERT_LABEL, ledgerAlertStatus, ledgerAlertText, type LedgerAlert } from "@/lib/stok-defteri/uyari";
+import { ledgerAlertStatus, ledgerAlertText, type LedgerAlert } from "@/lib/stok-defteri/uyari";
 import { staffAlertRows, stockLedgerAudience, type StaffAlertRow } from "@/lib/stok-defteri/gorunum";
 import { adminActor } from "@/lib/roles";
 import {
   invoiceIdOfRef,
   lastSealedNote,
-  LEDGER_MOVE_LABEL,
+  ledgerMoveLabel,
   moveHistory,
   moveSourceText,
   onHandValue,
   openingAdditionConfirmText,
   openingIncomplete,
   openingViewNote,
-  PENDING_ENTRY_ACTION,
-  PENDING_ENTRY_LABEL,
+  pendingEntryAction,
+  pendingEntryLabel,
   pendingEntryCount,
   pendingTotals,
   resealConfirmText,
@@ -75,16 +74,26 @@ import {
   UndoZeroFillButton,
   ZeroRemainingButton,
 } from "./ledger-actions";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { bicim } from "@/lib/dil/bicim";
+import { birimAdi, miktarBirimi } from "@/lib/dil/birim";
+import { DilKoku } from "@/components/dil/dil-koku";
+import { istekDili, sayfaBasligi } from "@/server/dil";
+import { odemeKartiMetin } from "@/lib/odeme-karti-metin";
+import { eldekiMetin } from "./metin";
 
-export const metadata: Metadata = { title: "Eldeki stok" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => eldekiMetin(dil).sayfa.eldekiStok);
 // Bekleyen girişler'deki "Öner" ve "Hepsini tara" bu sayfanın sunucu eylemiyle yapay zekâ çağırır (Haiku 20 sn + Opus 30 sn)
 export const maxDuration = 60;
 
 /** Tek cümle, 100 harfi geçmez (docs/planlar/ux-sade.md §8) */
 // TERİM-1: "sürekli stok" açıklama balonlu (src/lib/terimler.ts)
-const DESCRIPTION = (
+const DESCRIPTION = (m: typeof eldekiMetin.tr) => (
   <>
-    Şubenin <Terim ad="sürekli stok">sürekli stoğu</Terim>: başlangıç sayımı, faturayla giren ve satışla düşen malzeme.
+    {m.sayfa.subenin}{" "}
+    {/* dil-sabit: sözlük anahtarı */}
+    <Terim ad="sürekli stok">{m.sayfa.surekliStogu}</Terim>{m.sayfa.baslangicSayimiFaturaylaGiren}
   </>
 );
 
@@ -92,16 +101,19 @@ const DESCRIPTION = (
  * Başlık ve Stok sekmeleri (Stok sayımı'nın alt ekranı: sekmede Sayım seçili). Rol bilinmeden (yükleniyor) personelin
  * sekmeleri çizilir; yöneticinin sekmeleri içerik gelince eklenir.
  */
-function Header({ role, meta, actions }: { role: "admin" | "staff"; meta?: ReactNode; actions?: ReactNode }) {
+async function Header({ role, meta, actions }: { role: "admin" | "staff"; meta?: ReactNode; actions?: ReactNode }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
   return (
     <PageHeader
+      dil={dil}
       path={STOCK_LEDGER_PATH}
       role={role}
-      title="Eldeki stok"
-      description={DESCRIPTION}
+      title={m.sayfa.eldekiStok}
+      description={DESCRIPTION(m)}
       meta={meta}
       actions={actions}
-      tabs={<SectionTabs section="stok" current="/panel/sayim" role={role} />}
+      tabs={<SectionTabs dil={dil} section="stok" current="/panel/sayim" role={role} />}
     />
   );
 }
@@ -116,20 +128,27 @@ function Header({ role, meta, actions }: { role: "admin" | "staff"; meta?: React
  */
 export default function StockLedgerPage({ searchParams }: PageProps<"/panel/sayim/eldeki">) {
   return (
-    <Suspense
-      fallback={
-        <>
-          <Header role="staff" />
-          <PageSkeleton rows={10} />
-        </>
-      }
-    >
-      <StockLedgerContent searchParams={searchParams} />
+    <Suspense fallback={<PageSkeleton rows={10} />}>
+      <DilKoku>
+        <Suspense
+          fallback={
+            <>
+              <Header role="staff" />
+              <PageSkeleton rows={10} />
+            </>
+          }
+        >
+          <StockLedgerContent searchParams={searchParams} />
+        </Suspense>
+      </DilKoku>
     </Suspense>
   );
 }
 
 async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/panel/sayim/eldeki">["searchParams"] }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  const { monthLabel, tl, num, tarihSaat: dateTimeTR } = bicim(dil);
   const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   // yönetici-kapsamı: sube görünüm düzeyi
@@ -137,7 +156,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   if (kapali) {
     return (
       <>
-        <PageHeader path="/panel/sayim/eldeki" role={user.role} title="Eldeki stok" />
+        <PageHeader dil={dil} path="/panel/sayim/eldeki" role={user.role} title={m.sayfa.eldekiStok} />
         {kapali}
       </>
     );
@@ -149,7 +168,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
     // Personelin görünümü (ST1-5b, K9): yalnız biten ve azalan malzemelerin adı ve durumu; miktar, asgari seviye, değer ve
     // "kaç gün" sunucuda süzülür, personelin yanıtına hiç gitmez
     const branch = await currentPhysicalBranch();
-    const view = await loadLedgerView(branch.id);
+    const view = await loadLedgerView(branch.id, new Date(), { dil });
     const rows = staffAlertRows(view);
     return (
       <>
@@ -170,12 +189,12 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
     return (
       <>
         <Header role="admin" />
-        <BranchChooser title="Hangi şubenin stoğu?" description="Sürekli stok şube başına tutulur. Şubeyi seçin." path={STOCK_LEDGER_PATH} branches={tills} />
+        <BranchChooser title={m.sayfa.hangiSubeninStogu} description={m.sayfa.surekliStokSubeBasina} path={STOCK_LEDGER_PATH} branches={tills} />
       </>
     );
   }
   // Mühür durumu (Dönem mührü kartı) yalnız bu sayfada istenir: kapatan sayım, engelin ön denetimi, bekleyen kayıtlar
-  const view = await loadLedgerView(branch.id, new Date(), { seal: true });
+  const view = await loadLedgerView(branch.id, new Date(), { seal: true, dil });
   const { current, opening, lines, start, outflows } = view;
   // Fatura kalemine yapay zekâ önerisi (ST1-AI): bağlanmamış, çarpanı ya da birimi bekleyen kalemlerin saklı önerileri (istek gitmez)
   const lineAi = await lineAiPage([...new Set(view.pending.filter((e) => isLineAiKind(e.kind)).map((e) => e.key))]);
@@ -185,11 +204,11 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   const open = current?.status === "acik";
   const canStart = !open && start.month !== null && start.issue === null;
   // Açılış Stok değeri alanının şube kipiyle okunur (§6.3); kişinin Stok sayımı ekranı firma genelindeyse orada başka tutar
-  const viewNote = openingViewNote(stockView, branches.filter((b) => b.active).length);
+  const viewNote = openingViewNote(stockView, branches.filter((b) => b.active).length, dil);
   // Dönem mührü (ST1-6 dilim 2b): yalnız yönetici. Bu dal zaten yalnız yöneticinin (adminActor: müdür ve personel "staff"
   // düzeyindedir, yukarıdaki personel dalında kalır; öteki yalnız-yönetici ekranları gibi tek kapı `user.role`); eylem ayrıca
   // requireAdmin. Kapatan sayım varken kart Malzemeler'in üstünde (yapılacak iş), yoksa en altta
-  const lastSealed = lastSealedNote(view.periods);
+  const lastSealed = lastSealedNote(view.periods, dil);
   const sealCard = view.seal || lastSealed ? <SealCard branchId={branch.id} name={name} seal={view.seal} lastSealed={lastSealed} reseal={view.reseal} /> : null;
   // Sayım mühürden sonra değiştiyse (6-3b) kart da yapılacak iştir: Malzemeler'in üstünde
   const sealDue = view.seal?.closingMonth != null || view.reseal !== null;
@@ -198,19 +217,17 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
     <Card>
       <CardHeader
         icon={<PackageOpen />}
-        title={current ? `${name}: yeniden başlat` : `${name}: sürekli stok açık değil`}
-        description="Defter şubenin en son tam sayımından açılır; o günden sonra satış ve faturalarla yürür. Başlangıçtan önceki hiçbir kayıt değişmez."
+        title={current ? m.sayfa.yenidenBaslat(name) : m.sayfa.surekliStokAcikDegil(name)}
+        description={m.sayfa.defterSubeninEnSon}
         actions={
           canStart && start.month && start.startsOn ? (
             <StartLedgerButton
               branchId={branch.id}
               month={start.month}
-              title={`${name}: ${monthLabel(start.month)} sayımından başlatılsın mı?`}
+              title={m.sayfa.sayimindanBaslatilsinMi(name, monthLabel(start.month))}
               description={
                 <>
-                  Defter {dayAblativeTR(start.startsOn)} itibaren yazar; açılış değeri şubenin Stok sayımı tutarıdır (Yalnız şube görünümü, {tl(start.value, 2)}).{viewNote ? ` ${viewNote}` : ""} Başlangıç geri
-                  alınamaz: daha eski bir ay seçilemez, yeniden başlatmak için daha yeni bir tam sayım gerekir. Stok sayımı, Gelir-gider ve kapalı aylar
-                  değişmez.
+                  {m.sayfa.defterItibarenYazarAcilis(dayAblativeTR(start.startsOn, dil), tl(start.value, 2), viewNote ? ` ${viewNote}` : "")}
                 </>
               }
             />
@@ -220,18 +237,18 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
       <CardContent className="space-y-3 text-[13px] text-ink-mute">
         {canStart && start.month && start.startsOn ? (
           <p>
-            Başlangıç: <span className="font-medium text-ink">{monthLabel(start.month)} sayımı</span> (şubenin en son tam sayımı) · açılış değeri{" "}
-            <span className="tabular text-ink">{tl(start.value, 2)}</span> (Yalnız şube görünümü) · defter {dayAblativeTR(start.startsOn)} itibaren.
+            {m.sayfa.baslangic}{" "}<span className="font-medium text-ink">{m.sayfa.sayimi(monthLabel(start.month))}</span>{" "}{m.sayfa.subeninEnSonTam}{" "}
+            <span className="tabular text-ink">{tl(start.value, 2)}</span>{" "}{m.sayfa.yalnizSubeGorunumuDefter(dayAblativeTR(start.startsOn, dil))}
             {viewNote ? <span className="mt-1 block">{viewNote}</span> : null}
           </p>
         ) : (
           <>
-            <Notice tone="neutral" size="sm" title="Şimdi başlatılamaz" text={start.issue ?? "Şubenin tam bir sayımı yok."} />
+            <Notice tone="neutral" size="sm" title={m.sayfa.simdiBaslatilamaz} text={start.issue ?? m.sayfa.subeninTamBirSayimi} />
             {/* Eksik sayım (ST1-5a): kalan kalemleri sayın ya da yönetici onayıyla 0 sayın (geri alınabilir) */}
             {start.incomplete && start.incomplete.counted > 0 && start.incomplete.missing > 0 ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-[12px]">
-                  Kalan {num(start.incomplete.missing)} kalem gerçekten stokta yoksa 0 sayabilirsiniz; sonradan boşa döndürülebilir.
+                  {m.sayfa.kalanKalemGercektenStokta(num(start.incomplete.missing))}
                 </p>
                 <ZeroRemainingButton
                   branchId={branch.id}
@@ -247,8 +264,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
         {start.zeroFill ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-note px-4 py-3">
             <p className="text-[12px]">
-              <span className="font-medium text-ink">{monthLabel(start.zeroFill.month)} sayımında {num(start.zeroFill.count)} kalem 0 sayıldı</span> · {start.zeroFill.by ?? "yönetici"} ·{" "}
-              {dateTimeTR(start.zeroFill.at)}. Yanlışsa sürekli stok başlamadan boşa döndürebilirsiniz.
+              <span className="font-medium text-ink">{m.sayfa.sayimindaKalem0Sayildi(monthLabel(start.zeroFill.month), num(start.zeroFill.count))}</span>{" "}{m.sayfa.yanlissaSurekliStokBaslamadan(start.zeroFill.by ?? m.sayfa.yonetici, dateTimeTR(start.zeroFill.at))}
             </p>
             <UndoZeroFillButton branchId={branch.id} fillId={start.zeroFill.id} />
           </div>
@@ -261,13 +277,12 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
     current && opening ? (
       <span className="tabular">
         {/* Durdurulan dönemin rakamları durdurulduğu günde biter (periodEnd): başlık da o günü yazar */}
-        {monthLabel(opening.month)} sayımından beri · {dayMonthTR(opening.startsOn)} – {current.status === "durduruldu" && view.through && view.through >= opening.startsOn ? dayMonthTR(view.through) : "bugün"}
-        {current.status === "durduruldu" ? " · durduruldu" : ""}
+        {m.sayfa.sayimindanBeri(monthLabel(opening.month), dayMonthTR(opening.startsOn, dil), current.status === "durduruldu" && view.through && view.through >= opening.startsOn ? dayMonthTR(view.through, dil) : m.sayfa.bugun, current.status === "durduruldu" ? m.sayfa.durduruldu : "")}
         {waiting > 0 ? (
           <>
             {" · "}
             <a href="#bekleyenler" className="underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
-              {num(waiting)} bekleyen
+              {m.sayfa.bekleyen(num(waiting))}
             </a>
           </>
         ) : null}
@@ -283,7 +298,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
           <>
             {open && view.invoiceFlow.linked ? <PullInvoicesButton branchId={branch.id} /> : null}
             <ButtonLink href={STOCK_PERIOD_PATH} variant="secondary">
-              Geçmiş dönem
+              {m.sayfa.gecmisDonem}
             </ButtonLink>
             {open ? <StopLedgerButton branchId={branch.id} branchName={name} /> : null}
           </>
@@ -293,8 +308,8 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
         {current?.status === "durduruldu" ? (
           <Notice
             tone="neutral"
-            title="Sürekli stok durduruldu"
-            text={`${current.stoppedAt ? dateTimeTR(current.stoppedAt) : ""}${current.stoppedBy ? ` · ${current.stoppedBy}` : ""}. Dönem okunur kaldı; yeniden başlatmak için daha yeni bir tam sayım gerekir.`}
+            title={m.sayfa.surekliStokDurduruldu}
+            text={m.sayfa.donemOkunurKaldiYeniden(current.stoppedAt ? dateTimeTR(current.stoppedAt) : "", current.stoppedBy ? ` · ${current.stoppedBy}` : "")}
           />
         ) : null}
         {startCard}
@@ -306,8 +321,8 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
               <Notice
                 tone="warn"
                 size="sm"
-                title={`${monthLabel(opening.month)} sayımı artık tam değil`}
-                text="Başlatıldıktan sonra sayımdan kalem silinmiş ya da listeye kalem eklenmiş: sayılmayan kalem defterde yok."
+                title={m.sayfa.sayimiArtikTamDegil(monthLabel(opening.month))}
+                text={m.sayfa.baslatildiktanSonraSayimdanKalem}
               />
             ) : null}
             {focused ? <HistoryCard line={focused} invoices={new Map(Object.entries(view.invoiceInfo).map(([id, info]) => [Number(id), info]))} /> : null}
@@ -335,7 +350,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
  * ne zaman kesinleşip günlük işin ne zaman kendiliğinden mühürleyeceği ve şubenin son mühürlü dönemi (hangi aylar, ne zaman,
  * elle mi kendiliğinden mi). Rakam yok (pencerede yalnız bekleyen kayıtların sayısı). Personel ve müdür bu kartı görmez
  */
-function SealCard({
+async function SealCard({
   branchId,
   name,
   seal,
@@ -348,14 +363,16 @@ function SealCard({
   lastSealed: string | null;
   reseal: LedgerResealState | null;
 }) {
-  const confirm = seal?.closingMonth ? sealConfirmText({ branch: name, state: { ...seal, closingMonth: seal.closingMonth } }) : null;
-  const resealConfirm = reseal ? resealConfirmText({ branch: name, state: reseal }) : null;
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  const confirm = seal?.closingMonth ? sealConfirmText({ branch: name, state: { ...seal, closingMonth: seal.closingMonth } }, dil) : null;
+  const resealConfirm = reseal ? resealConfirmText({ branch: name, state: reseal }, dil) : null;
   return (
     <Card>
       <CardHeader
         icon={<Lock />}
-        title="Dönem mührü"
-        description={seal ? sealStateText(seal) : "Açık sürekli stok yok: mühürlenecek dönem yok."}
+        title={m.sayfa.donemMuhru}
+        description={seal ? sealStateText(seal, dil) : m.sayfa.acikSurekliStokYok}
         actions={
           seal ? (
             <SealLedgerButton
@@ -363,7 +380,7 @@ function SealCard({
               branchName={name}
               periodId={seal.periodId}
               closingMonth={seal.closingMonth}
-              issue={sealButtonIssue(seal)}
+              issue={sealButtonIssue(seal, dil)}
               title={confirm?.title ?? ""}
               lines={confirm?.lines ?? []}
             />
@@ -374,13 +391,13 @@ function SealCard({
         <CardContent className="space-y-3 text-[13px] text-ink-mute">
           {lastSealed ? (
             <p>
-              Son mühürlü dönem: <span className="text-ink">{lastSealed}</span>
+              {m.sayfa.sonMuhurluDonem}{" "}<span className="text-ink">{lastSealed}</span>
             </p>
           ) : null}
           {/* "Sayım mühürden sonra değişti" (ST1-6 dilim 6-3b): saklı özet bugünkü sayımla karşılaştırılır; kendiliğinden yeniden mühür yok */}
           {reseal && resealConfirm ? (
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <Notice tone="warn" size="sm" title="Sayım mühürden sonra değişti" text={resealStateText(reseal)} />
+              <Notice tone="warn" size="sm" title={m.sayfa.sayimMuhurdenSonraDegisti} text={resealStateText(reseal, dil)} />
               <ResealLedgerButton
                 branchId={branchId}
                 branchName={name}
@@ -399,11 +416,14 @@ function SealCard({
 }
 
 /** Kalem satırının durum rozetleri (eksi bakiye, yeniden sayılmalı). Eksinin rengi ve açıklaması şubenin stok kipine göre (§9.1) */
-function LineBadges({ line, kip, threshold }: { line: OnHandLine; kip: StockLedgerKip; threshold: number | null }) {
-  const minus = negativeBalanceBadge(kip);
+async function LineBadges({ line, kip, threshold }: { line: OnHandLine; kip: StockLedgerKip; threshold: number | null }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  const { num } = ortakBicim(dil);
+  const minus = negativeBalanceBadge(kip, dil);
   // Asgari seviye (ST1-5b, §11.3): eldeki ≤ asgari "Azaldı", sıfır "Bitti" (eksi bakiyenin kendi rozeti var)
   const status = line.recount ? "yeterli" : ledgerAlertStatus(line.qty, threshold);
-  const asgari = threshold !== null ? `${num(threshold / line.factor, line.factor >= 1000 ? 2 : 1)} ${line.countUnit}` : null;
+  const asgari = threshold !== null ? `${miktarBirimi(num(threshold / line.factor, line.factor >= 1000 ? 2 : 1), line.countUnit, dil)}` : null;
   return (
     <>
       {line.qty < -1e-9 ? (
@@ -411,25 +431,28 @@ function LineBadges({ line, kip, threshold }: { line: OnHandLine; kip: StockLedg
           {minus.label}
         </Badge>
       ) : status === "bitti" ? (
-        <Badge tone="red" dot title={asgari ? `Asgari seviye ${asgari}` : "Eldeki sıfır"}>
-          {LEDGER_ALERT_LABEL.bitti}
+        <Badge tone="red" dot title={asgari ? m.sayfa.asgariSeviye(asgari) : m.sayfa.eldekiSifir}>
+          {odemeKartiMetin(dil).bitti}
         </Badge>
       ) : status === "azaldi" ? (
-        <Badge tone="amber" dot title={`Asgari seviye ${asgari}`}>
-          {LEDGER_ALERT_LABEL.azaldi}
+        <Badge tone="amber" dot title={m.sayfa.asgariSeviye(asgari ?? "")}>
+          {odemeKartiMetin(dil).azaldi}
         </Badge>
       ) : null}
       {line.recount ? (
-        <Badge tone="amber" dot title={line.held ? "Birimi sayımdan sonra değişti: satış düşüşü yeniden sayılınca başlar" : "Birimi sayımdan sonra değişti"}>
-          Yeniden sayılmalı
+        <Badge tone="amber" dot title={line.held ? m.sayfa.birimiSayimdanSonraDegisti : m.sayfa.birimiSayimdanSonraDegisti2}>
+          {m.sayfa.yenidenSayilmali}
         </Badge>
       ) : null}
     </>
   );
 }
 
-const countText = (qty: number, l: Pick<OnHandLine, "countUnit">) => `${num(qty, 3)} ${l.countUnit}`;
-const qtyText = (l: OnHandLine) => countText(l.countQty, l);
+const countText = (qty: number, l: Pick<OnHandLine, "countUnit">, dil: Dil) => {
+  const { num } = ortakBicim(dil);
+  return `${miktarBirimi(num(qty, 3), l.countUnit, dil)}`;
+};
+const qtyText = (l: OnHandLine, dil: Dil) => countText(l.countQty, l, dil);
 const historyHref = (id: number) => `${STOCK_LEDGER_PATH}?malzeme=${id}#gecmis`;
 
 /** Malzemenin adı: hareket geçmişine bağlantı */
@@ -440,18 +463,24 @@ function LineName({ line, className }: { line: OnHandLine; className?: string })
     </Link>
   );
 }
-const lastText = (l: OnHandLine) => (l.last ? `${dayMonthTR(l.last.date)} · ${LEDGER_MOVE_LABEL[l.last.kind]}` : "–");
+const lastText = (l: OnHandLine, dil: Dil) => (l.last ? `${dayMonthTR(l.last.date, dil)} · ${ledgerMoveLabel(dil)[l.last.kind]}` : "–");
 /** Ağırlıklı ortalama birim maliyet, sayım biriminde (eldeki katmanların miktar ağırlıklı ortalaması; çıkış yine FIFO) */
-const avgText = (l: OnHandLine) => (l.avgUnitCost !== null ? `${tl(l.avgUnitCost * l.factor, 2)} / ${l.countUnit}` : "–");
+const avgText = (l: OnHandLine, dil: Dil) => {
+  const { tl } = bicim(dil);
+  return (l.avgUnitCost !== null ? `${tl(l.avgUnitCost * l.factor, 2)} / ${birimAdi(l.countUnit, dil)}` : "–");
+};
 /** Son girişin birim fiyatı, sayım biriminde ("~": faturası bulunamadı, tahmini); tarihi ve türü ipucunda */
-const lastEntryText = (l: OnHandLine) => (l.lastEntry ? `${l.lastEntry.estimated ? "~" : ""}${tl(l.lastEntry.unitCost * l.factor, 2)} / ${l.countUnit}` : "–");
-const lastEntryTitle = (l: OnHandLine) => (l.lastEntry ? `${dayMonthTR(l.lastEntry.date)} · ${LEDGER_MOVE_LABEL[l.lastEntry.kind]}` : undefined);
+const lastEntryText = (l: OnHandLine, dil: Dil) => {
+  const { tl } = bicim(dil);
+  return (l.lastEntry ? `${l.lastEntry.estimated ? "~" : ""}${tl(l.lastEntry.unitCost * l.factor, 2)} / ${birimAdi(l.countUnit, dil)}` : "–");
+};
+const lastEntryTitle = (l: OnHandLine, dil: Dil) => (l.lastEntry ? `${dayMonthTR(l.lastEntry.date, dil)} · ${ledgerMoveLabel(dil)[l.lastEntry.kind]}` : undefined);
 
 /**
  * Malzemeler ve izlenmeyen kalemler; toplam açılış değeriyle (Stok sayımı tutarı, Yalnız şube görünümü) yan yana.
  * `viewNote`: kişinin Stok sayımı ekranı firma genelindeyse oradaki tutarın neden farklı olabileceği
  */
-function LinesCard({
+async function LinesCard({
   lines,
   countGroups,
   extras,
@@ -468,6 +497,9 @@ function LinesCard({
   kip: StockLedgerKip;
   thresholds: Record<number, number>;
 }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  const { num, tl } = bicim(dil);
   const total = onHandValue(lines, { extras });
   // Gruplar ilk görüldükleri sırayla, aynı adlı grup tek: açılışa sonradan eklenen (Açılışa ekle, yeniden mühür) satırlar sondadır
   const groups: { name: string; lines: OnHandLine[] }[] = [];
@@ -478,23 +510,23 @@ function LinesCard({
     else {
       const fresh = [l];
       byName.set(l.group, fresh);
-      groups.push({ name: countGroupName(countGroups, l.group), lines: fresh });
+      groups.push({ name: countGroupName(countGroups, l.group, dil), lines: fresh });
     }
   }
   return (
     <Card>
       <CardHeader
         icon={<Boxes />}
-        title="Malzemeler"
+        title={m.sayfa.malzemeler}
         description={
           <>
-            Eldeki = başlangıç + giren − düşen; miktar sayım biriminde, değer KDV hariç ve <Terim ad="FIFO">ilk giren ilk çıkar (FIFO)</Terim> ile (en eski alım önce çıkar). <Terim ad="ortalama maliyet">Ort. maliyet</Terim> yalnız bilgi içindir. Malzemeye dokunun: hareket geçmişi.
+            {m.sayfa.eldekiBaslangicGirenDusen}{" "}<Terim ad="FIFO">{m.sayfa.ilkGirenIlkCikar}</Terim>{" "}{m.sayfa.ileEnEskiAlim}{" "}{/* dil-sabit: sözlük anahtarı */}<Terim ad="ortalama maliyet">{m.sayfa.ortMaliyet}</Terim>{" "}{m.sayfa.yalnizBilgiIcindirMalzemeye}
           </>
         }
         meta={
           <>
-            <span className="tabular">{num(lines.length)} malzeme</span>
-            <span className="tabular">· toplam {tl(total, 2)}</span>
+            <span className="tabular">{m.sayfa.malzeme(num(lines.length))}</span>
+            <span className="tabular">{m.sayfa.toplam(tl(total, 2))}</span>
           </>
         }
       />
@@ -504,15 +536,15 @@ function LinesCard({
           <Table>
             <THead>
               <tr>
-                <TH>Malzeme</TH>
-                <TH numeric>Başlangıç</TH>
-                <TH numeric>Giren</TH>
-                <TH numeric>Düşen</TH>
-                <TH numeric>Eldeki</TH>
-                <TH numeric>Ort. maliyet</TH>
-                <TH numeric>Son giriş</TH>
-                <TH>Son hareket</TH>
-                <TH numeric>Değer</TH>
+                <TH>{m.sayfa.malzeme2}</TH>
+                <TH numeric>{m.sayfa.baslangic2}</TH>
+                <TH numeric>{m.sayfa.giren}</TH>
+                <TH numeric>{m.sayfa.dusen}</TH>
+                <TH numeric>{m.sayfa.eldeki}</TH>
+                <TH numeric>{m.sayfa.ortMaliyet}</TH>
+                <TH numeric>{m.sayfa.sonGiris}</TH>
+                <TH>{m.sayfa.sonHareket}</TH>
+                <TH numeric>{m.sayfa.deger}</TH>
               </tr>
             </THead>
             {groups.map((g) => (
@@ -530,15 +562,15 @@ function LinesCard({
                         <LineBadges line={l} kip={kip} threshold={thresholds[l.ingredientId] ?? null} />
                       </span>
                     </TD>
-                    <TD numeric className="text-ink-mute">{countText(l.openingCountQty, l)}</TD>
-                    <TD numeric className="text-ink-mute">{l.inCountQty > 1e-9 ? countText(l.inCountQty, l) : "–"}</TD>
-                    <TD numeric className="text-ink-mute">{l.outCountQty > 1e-9 ? countText(-l.outCountQty, l) : "–"}</TD>
-                    <TD numeric>{qtyText(l)}</TD>
-                    <TD numeric className="text-ink-mute">{avgText(l)}</TD>
-                    <TD numeric className="text-ink-mute" title={lastEntryTitle(l)}>
-                      {lastEntryText(l)}
+                    <TD numeric className="text-ink-mute">{countText(l.openingCountQty, l, dil)}</TD>
+                    <TD numeric className="text-ink-mute">{l.inCountQty > 1e-9 ? countText(l.inCountQty, l, dil) : "–"}</TD>
+                    <TD numeric className="text-ink-mute">{l.outCountQty > 1e-9 ? countText(-l.outCountQty, l, dil) : "–"}</TD>
+                    <TD numeric>{qtyText(l, dil)}</TD>
+                    <TD numeric className="text-ink-mute">{avgText(l, dil)}</TD>
+                    <TD numeric className="text-ink-mute" title={lastEntryTitle(l, dil)}>
+                      {lastEntryText(l, dil)}
                     </TD>
-                    <TD className="text-ink-mute">{lastText(l)}</TD>
+                    <TD className="text-ink-mute">{lastText(l, dil)}</TD>
                     <TD numeric>{tl(l.value, 2)}</TD>
                   </TR>
                 ))}
@@ -548,18 +580,18 @@ function LinesCard({
               <tbody>
                 <tr>
                   <th colSpan={9} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
-                    İzlenmeyen kalemler (değeri açılışa girer, hareket görmez)
+                    {m.sayfa.izlenmeyenKalemlerDegeriAcilisa}
                   </th>
                 </tr>
                 {extras.map((e, i) => (
                   <TR key={`${e.name}:${i}`}>
                     <TD>
-                      <span className="font-medium">{e.name}</span> <span className="text-ink-mute">· {e.reason === "su" ? "su ve buz" : "listede olmayan"}</span>
+                      <span className="font-medium">{e.name}</span> <span className="text-ink-mute">· {e.reason === "su" ? m.sayfa.suVeBuz : m.sayfa.listedeOlmayan}</span>
                     </TD>
-                    <TD numeric className="text-ink-mute">{`${num(e.qty, 3)} ${e.unit}`}</TD>
+                    <TD numeric className="text-ink-mute">{`${miktarBirimi(num(e.qty, 3), e.unit, dil)}`}</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD numeric className="text-ink-mute">–</TD>
-                    <TD numeric>{`${num(e.qty, 3)} ${e.unit}`}</TD>
+                    <TD numeric>{`${miktarBirimi(num(e.qty, 3), e.unit, dil)}`}</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD className="text-ink-mute">–</TD>
@@ -570,14 +602,14 @@ function LinesCard({
             ) : null}
             <tfoot>
               <TFootRow>
-                <TD>Toplam</TD>
+                <TD>{m.sayfa.toplam2}</TD>
                 <TD />
                 <TD />
                 <TD />
                 <TD />
                 <TD />
                 <TD />
-                <TD className="text-ink-mute">Açılış (Stok sayımı tutarı, Yalnız şube) {tl(openingValue, 2)}</TD>
+                <TD className="text-ink-mute">{m.sayfa.acilisStokSayimiTutari(tl(openingValue, 2))}</TD>
                 <TD numeric>{tl(total, 2)}</TD>
               </TFootRow>
             </tfoot>
@@ -596,17 +628,15 @@ function LinesCard({
                         <LineBadges line={l} kip={kip} threshold={thresholds[l.ingredientId] ?? null} />
                       </span>
                       <span className="block text-[12px] text-ink-mute tabular">
-                        Başlangıç {countText(l.openingCountQty, l)}
-                        {l.inCountQty > 1e-9 ? ` · giren ${countText(l.inCountQty, l)}` : ""}
-                        {l.outCountQty > 1e-9 ? ` · düşen ${countText(l.outCountQty, l)}` : ""}
+                        {m.sayfa.baslangic3(countText(l.openingCountQty, l, dil), l.inCountQty > 1e-9 ? m.sayfa.giren2(countText(l.inCountQty, l, dil)) : "", l.outCountQty > 1e-9 ? m.sayfa.dusen2(countText(l.outCountQty, l, dil)) : "")}
                       </span>
                       <span className="block text-[12px] text-ink-mute tabular">
-                        Ort. maliyet {avgText(l)} · son giriş {lastEntryText(l)}
+                        {m.sayfa.ortMaliyetSonGiris(avgText(l, dil), lastEntryText(l, dil))}
                       </span>
-                      <span className="block text-[12px] text-ink-mute">{lastText(l)}</span>
+                      <span className="block text-[12px] text-ink-mute">{lastText(l, dil)}</span>
                     </span>
                     <span className="shrink-0 text-right tabular">
-                      <span className="block text-ink">{qtyText(l)}</span>
+                      <span className="block text-ink">{qtyText(l, dil)}</span>
                       <span className="block text-[12px] text-ink-mute">{tl(l.value, 2)}</span>
                     </span>
                   </li>
@@ -616,13 +646,13 @@ function LinesCard({
           ))}
           {extras.length ? (
             <section className="pt-3">
-              <h3 className="text-[12px] font-medium text-ink-mute">İzlenmeyen kalemler</h3>
+              <h3 className="text-[12px] font-medium text-ink-mute">{m.sayfa.izlenmeyenKalemler}</h3>
               <ul className="divide-y divide-line-strong/70">
                 {extras.map((e, i) => (
                   <li key={`${e.name}:${i}`} className="flex items-start justify-between gap-3 py-3">
                     <span className="min-w-0 font-medium text-ink">{e.name}</span>
                     <span className="shrink-0 text-right tabular">
-                      <span className="block text-ink">{`${num(e.qty, 3)} ${e.unit}`}</span>
+                      <span className="block text-ink">{`${miktarBirimi(num(e.qty, 3), e.unit, dil)}`}</span>
                       <span className="block text-[12px] text-ink-mute">{tl(e.value, 2)}</span>
                     </span>
                   </li>
@@ -631,10 +661,10 @@ function LinesCard({
             </section>
           ) : null}
           <p className="flex justify-between border-t border-line-strong py-3 text-[13px] font-medium text-ink tabular">
-            <span>Toplam</span>
+            <span>{m.sayfa.toplam2}</span>
             <span>{tl(total, 2)}</span>
           </p>
-          <p className="pb-3 text-[12px] text-ink-mute">Açılış (Stok sayımı tutarı, Yalnız şube) {tl(openingValue, 2)}</p>
+          <p className="pb-3 text-[12px] text-ink-mute">{m.sayfa.acilisStokSayimiTutari(tl(openingValue, 2))}</p>
         </div>
         {viewNote ? <p className="pb-3 text-[12px] text-ink-mute">{viewNote}</p> : null}
       </CardContent>
@@ -646,26 +676,28 @@ function LinesCard({
  * Reçetesi olmayan sayılan malzemeler (ST1-5a): satış bunlardan düşmez, eldeki stok sayımdaki miktarda sabit kalır. Liste kapalı
  * gelir (`<details>`); reçete yazılınca (ürün kartı) satıştan düşmeye başlar
  */
-function RecipelessCard({ lines, countGroups }: { lines: RecipelessLine[]; countGroups: NamedList }) {
+async function RecipelessCard({ lines, countGroups }: { lines: RecipelessLine[]; countGroups: NamedList }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  const { num } = ortakBicim(dil);
   return (
     <Card>
       <CardContent className="px-5 py-4 text-[13px]">
         <details>
           <summary className="cursor-pointer font-medium text-ink">
-            Reçetesi olmayan sayılan malzemeler ({num(lines.length)}) <span className="font-normal text-ink-mute">· satışla düşmez</span>
+            {m.sayfa.recetesiOlmayanSayilanMalzemeler(num(lines.length))}{" "}<span className="font-normal text-ink-mute">{m.sayfa.satislaDusmez}</span>
           </summary>
           <p className="mt-2 text-[12px] text-ink-mute">
-            Bu malzemeler hiçbir ürünün reçetesinde yok: satış stoktan bir şey düşmez, eldeki miktar sayımda kaldığı gibi durur (ambalaj, taşıyıcı, yan ürün
-            olabilir). Satışla tükenmesini istiyorsanız ilgili ürünün reçetesine ekleyin; eklenince geçmiş günler de düşer.
+            {m.sayfa.buMalzemelerHicbirUrunun}
           </p>
           <ul className="mt-2 divide-y divide-line-strong/70">
             {lines.map((l) => (
               <li key={l.ingredientId} className="flex items-start justify-between gap-3 py-2">
                 <span className="min-w-0">
                   <span className="block font-medium text-ink">{l.name}</span>
-                  <span className="block text-[12px] text-ink-mute">{countGroupName(countGroups, l.group)}</span>
+                  <span className="block text-[12px] text-ink-mute">{countGroupName(countGroups, l.group, dil)}</span>
                 </span>
-                <span className="shrink-0 tabular text-ink">{countText(l.countQty, l)}</span>
+                <span className="shrink-0 tabular text-ink">{countText(l.countQty, l, dil)}</span>
               </li>
             ))}
           </ul>
@@ -681,31 +713,34 @@ function RecipelessCard({ lines, countGroups }: { lines: RecipelessLine[]; count
  * sonradan eklenip sayılan kalem varsa (yalnız yöneticinin sayfası, açık ve donmuş açılışlı dönem) bildirim bunu söyler ve
  * "Açılışa ekle" düğmesini taşır (docs/STOK-DEFTERI.md §10d)
  */
-function OutflowNotices({ view, branchId, branchName }: { view: LedgerView; branchId: string; branchName: string }) {
+async function OutflowNotices({ view, branchId, branchName }: { view: LedgerView; branchId: string; branchName: string }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  const { num } = ortakBicim(dil);
   const o = view.outflows;
   if (!o) return null;
   const held = view.lines.filter((l) => l.held > 0);
   const addition = view.addition;
-  const confirm = addition?.lines.length ? openingAdditionConfirmText({ branch: branchName, state: addition }) : null;
+  const confirm = addition?.lines.length ? openingAdditionConfirmText({ branch: branchName, state: addition }, dil) : null;
   return (
     <>
       {o.missingDays.length ? (
         <Notice
           tone="warn"
           size="sm"
-          title={`${num(o.missingDays.length)} günün gün sonu gelmedi`}
-          text={`${o.missingDays
+          title={m.sayfa.gununGunSonuGelmedi(num(o.missingDays.length))}
+          text={m.sayfa.oGunlerinSatisiDusmedi(o.missingDays
             .slice(0, 6)
-            .map((d) => dayMonthTR(d))
-            .join(", ")}${o.missingDays.length > 6 ? "…" : ""}: o günlerin satışı düşmedi, stok olduğundan fazla görünür. Gün sonu gelince kendiliğinden düşer.`}
+            .map((d) => dayMonthTR(d, dil))
+            .join(", "), o.missingDays.length > 6 ? "…" : "")}
         />
       ) : null}
       {view.untracked.length || addition?.lines.length ? (
         <Notice
           tone="neutral"
           size="sm"
-          title={untrackedNoticeTitle(view)}
-          text={untrackedNoticeText({ untracked: view.untracked, addition })}
+          title={untrackedNoticeTitle(view, dil)}
+          text={untrackedNoticeText({ untracked: view.untracked, addition }, dil)}
           action={
             addition && confirm ? (
               <AddOpeningButton branchId={branchId} branchName={branchName} periodId={addition.periodId} addKey={addition.key} title={confirm.title} lines={confirm.lines} />
@@ -717,35 +752,38 @@ function OutflowNotices({ view, branchId, branchName }: { view: LedgerView; bran
         <Notice
           tone="warn"
           size="sm"
-          title="Birimi değişen malzemelerde düşüş bekliyor"
-          text={`${held.map((l) => l.name).join(", ")}: birimi sayımdan sonra başka aileye çevrildi; eski birimdeki sayımla yeni birimdeki reçete karıştırılmaz. Yeniden sayılınca düşüş başlar.`}
+          title={m.sayfa.birimiDegisenMalzemelerdeDusus}
+          text={m.sayfa.birimiSayimdanSonraBaska(held.map((l) => l.name).join(", "))}
         />
       ) : null}
       <p className="text-[12px] text-ink-mute">
-        {o.lastDay ? `Son gün sonu ${dayMonthTR(o.lastDay)}.` : "Dönemde henüz gün sonu gelmedi."}
-        {o.skipped.service > 0 ? ` Hizmet satırları (${num(o.skipped.service)} adet) stok düşmez.` : ""}
-        {o.skipped.legacy > 0 ? ` Eski ürün satırları (${num(o.skipped.legacy)} adet) stok düşmez.` : ""}
-        {o.online ? ` Online siparişler (kasadan geçmeyen ${num(o.online.orders)} sipariş) günlere bölünerek düşer.` : ""}
+        {o.lastDay ? m.sayfa.sonGunSonu(dayMonthTR(o.lastDay, dil)) : m.sayfa.donemdeHenuzGunSonu}
+        {o.skipped.service > 0 ? m.sayfa.hizmetSatirlariAdetStok(num(o.skipped.service)) : ""}
+        {o.skipped.legacy > 0 ? m.sayfa.eskiUrunSatirlariAdet(num(o.skipped.legacy)) : ""}
+        {o.online ? m.sayfa.onlineSiparislerKasadanGecmeyen(num(o.online.orders)) : ""}
       </p>
     </>
   );
 }
 
-const PENDING_LABEL: Record<PendingSale["kind"], string> = { eslesmedi: "Ürüne bağlı değil", recetesiz: "Reçetesi boş" };
+const PENDING_LABEL = (m: typeof eldekiMetin.tr): Record<PendingSale["kind"], string> => ({ eslesmedi: m.sayfa.uruneBagliDegil, recetesiz: m.sayfa.recetesiBos });
 
 /** Bekleyen satışlar (§7.1): ürüne bağlanınca ya da reçete yazılınca açık dönemde geçmiş günler de düşer */
-function PendingCard({ pending }: { pending: PendingSale[] }) {
+async function PendingCard({ pending }: { pending: PendingSale[] }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  const { num } = ortakBicim(dil);
   const total = pendingTotals(pending);
   const shown = pending.slice(0, 20);
   return (
     <Card>
       <CardHeader
         icon={<Unlink />}
-        title="Bekleyen satışlar"
-        description="Stoktan düşemeyen satır: ürüne bağlanınca ya da reçetesi yazılınca geçmiş günleriyle birlikte düşer."
+        title={m.sayfa.bekleyenSatislar}
+        description={m.sayfa.stoktanDusemeyenSatirUrune}
         meta={
           <span className="tabular">
-            {num(total.names)} ad · {num(total.qty, 2)} adet
+            {m.sayfa.adAdet(num(total.names), num(total.qty, 2))}
           </span>
         }
       />
@@ -756,16 +794,16 @@ function PendingCard({ pending }: { pending: PendingSale[] }) {
               <span className="min-w-0">
                 <span className="block font-medium text-ink">{p.name}</span>
                 <span className="block text-[12px] text-ink-mute">
-                  {PENDING_LABEL[p.kind]} · {p.first === p.last ? dayMonthTR(p.first) : `${dayMonthTR(p.first)} – ${dayMonthTR(p.last)}`}
+                  {PENDING_LABEL(m)[p.kind]} · {p.first === p.last ? dayMonthTR(p.first, dil) : `${dayMonthTR(p.first, dil)} – ${dayMonthTR(p.last, dil)}`}
                 </span>
               </span>
-              <span className="shrink-0 tabular text-ink">{num(p.qty, 2)} adet</span>
+              <span className="shrink-0 tabular text-ink">{m.sayfa.adet(num(p.qty, 2))}</span>
             </li>
           ))}
         </ul>
-        {pending.length > shown.length ? <p className="text-[12px] text-ink-mute">{num(pending.length - shown.length)} ad daha.</p> : null}
+        {pending.length > shown.length ? <p className="text-[12px] text-ink-mute">{m.sayfa.adDaha(num(pending.length - shown.length))}</p> : null}
         <p className="text-[12px] text-ink-mute">
-          Ürüne bağlamak için <NoticeLink href="/panel/satislar">Satışlar</NoticeLink>; reçete için ürün kartı.
+          {m.sayfa.uruneBaglamakIcin}{" "}<NoticeLink href="/panel/satislar">{m.sayfa.satislar}</NoticeLink>{m.sayfa.receteIcinUrunKarti}
         </p>
       </CardContent>
     </Card>
@@ -773,45 +811,48 @@ function PendingCard({ pending }: { pending: PendingSale[] }) {
 }
 
 /** Malzemenin hareket geçmişi (§11.2): gün gün hareketler, yürüyen bakiye, kalan FIFO katmanları */
-function HistoryCard({ line, invoices }: { line: OnHandLine; invoices: ReadonlyMap<number, InvoiceInfo> }) {
+async function HistoryCard({ line, invoices }: { line: OnHandLine; invoices: ReadonlyMap<number, InvoiceInfo> }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  const { num, tl } = bicim(dil);
   const rows = moveHistory(line);
   return (
     <Card id="gecmis">
       <CardHeader
         icon={<History />}
-        title={`${line.name}: hareket geçmişi`}
-        description="Gün gün hareketler ve yürüyen bakiye (sayım biriminde); değer KDV hariç, FIFO."
-        actions={<NoticeLink href={STOCK_LEDGER_PATH}>Kapat</NoticeLink>}
+        title={m.sayfa.hareketGecmisi(line.name)}
+        description={m.sayfa.gunGunHareketlerVe}
+        actions={<NoticeLink href={STOCK_LEDGER_PATH}>{m.sayfa.kapat}</NoticeLink>}
       />
       <CardContent className="space-y-3 px-3 sm:px-5">
         {line.recount ? (
-          <Notice tone="warn" size="sm" title="Yeniden sayılmalı" text={`Birimi sayımdan sonra değişti; ${num(line.held)} hareket bakiyeye katılmadı.`} />
+          <Notice tone="warn" size="sm" title={m.sayfa.yenidenSayilmali} text={m.sayfa.birimiSayimdanSonraDegisti3(num(line.held))} />
         ) : null}
         <TableWrap className="-mx-2">
           <Table>
             <THead>
               <tr>
-                <TH>Gün</TH>
-                <TH>Hareket</TH>
-                <TH numeric>Miktar</TH>
-                <TH numeric>Bakiye</TH>
-                <TH numeric>Değer</TH>
+                <TH>{m.sayfa.gun}</TH>
+                <TH>{m.sayfa.hareket}</TH>
+                <TH numeric>{m.sayfa.miktar}</TH>
+                <TH numeric>{m.sayfa.bakiye}</TH>
+                <TH numeric>{m.sayfa.deger}</TH>
               </tr>
             </THead>
             <tbody>
               {rows.map((r, i) => (
                 <TR key={`${r.date}:${r.kind}:${r.ref ?? ""}:${i}`}>
-                  <TD className="whitespace-nowrap">{dayMonthTR(r.date)}</TD>
+                  <TD className="whitespace-nowrap">{dayMonthTR(r.date, dil)}</TD>
                   <TD>
-                    <span className="block">{LEDGER_MOVE_LABEL[r.kind]}</span>
+                    <span className="block">{ledgerMoveLabel(dil)[r.kind]}</span>
                     <span className="block text-[12px] text-ink-mute">
-                      {moveSourceText(r.ref, invoices)}
+                      {moveSourceText(r.ref, invoices, dil)}
                       <InvoiceLink refKey={r.ref} invoices={invoices} />
-                      {r.short > 1e-9 ? ` · ${num(r.short, 3)} ${line.countUnit} eksik partiden` : ""}
+                      {r.short > 1e-9 ? m.sayfa.eksikPartiden(num(r.short, 3), birimAdi(line.countUnit, dil, num(r.short, 3))) : ""}
                     </span>
                   </TD>
-                  <TD numeric>{countText(r.qty, line)}</TD>
-                  <TD numeric>{countText(r.balance, line)}</TD>
+                  <TD numeric>{countText(r.qty, line, dil)}</TD>
+                  <TD numeric>{countText(r.balance, line, dil)}</TD>
                   <TD numeric>{tl(r.value, 2)}</TD>
                 </TR>
               ))}
@@ -820,12 +861,12 @@ function HistoryCard({ line, invoices }: { line: OnHandLine; invoices: ReadonlyM
         </TableWrap>
         {line.layers.length ? (
           <div className="text-[12px] text-ink-mute">
-            <p className="font-medium text-ink-soft">Kalan partiler (en eski önce)</p>
+            <p className="font-medium text-ink-soft">{m.sayfa.kalanPartilerEnEski}</p>
             <ul className="tabular">
               {line.layers.map((l, i) => (
                 <li key={i}>
-                  {countText(l.qty / (line.factor || 1), line)} · {tl(l.unitCost * (line.factor || 1), 2)} / {line.countUnit}
-                  {l.estimated ? " · tahmini fiyat" : ""} · {moveSourceText(l.kind === "baslangic" ? null : l.ref, invoices)}
+                  {countText(l.qty / (line.factor || 1), line, dil)} · {tl(l.unitCost * (line.factor || 1), 2)} / {birimAdi(line.countUnit, dil)}
+                  {l.estimated ? m.sayfa.tahminiFiyat : ""} · {moveSourceText(l.kind === "baslangic" ? null : l.ref, invoices, dil)}
                 </li>
               ))}
             </ul>
@@ -837,7 +878,9 @@ function HistoryCard({ line, invoices }: { line: OnHandLine; invoices: ReadonlyM
 }
 
 /** Fatura kaynağının Faturalar'daki listesine bağlantı (ay ve tedarikçi süzgeciyle; var olan adres kalıbı) */
-function InvoiceLink({ refKey, invoices }: { refKey: string | null; invoices: ReadonlyMap<number, InvoiceInfo> }) {
+async function InvoiceLink({ refKey, invoices }: { refKey: string | null; invoices: ReadonlyMap<number, InvoiceInfo> }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
   const id = invoiceIdOfRef(refKey);
   const info = id !== null ? invoices.get(id) : undefined;
   if (!info) return null;
@@ -848,7 +891,7 @@ function InvoiceLink({ refKey, invoices }: { refKey: string | null; invoices: Re
         href={`/panel/faturalar?ay=${info.date.slice(0, 7)}&ara=${encodeURIComponent(info.supplier)}#fatura-listesi`}
         className="underline decoration-ink/20 underline-offset-2 hover:decoration-ink"
       >
-        {dayMonthTR(info.date)} tarihli fatura
+        {m.sayfa.tarihliFatura(dayMonthTR(info.date, dil))}
       </Link>
     </>
   );
@@ -858,7 +901,10 @@ function InvoiceLink({ refKey, invoices }: { refKey: string | null; invoices: Re
  * Fatura girişinin özeti (§8.1): kaç faturadan kaç giriş, kaç iade; girmeyen kalem ve şubesi seçilmemiş fatura Bekleyenler'de.
  * Faturası olmayan alım (elle girilen kalemsiz fatura, market alımı) stoğa girmez: mal girişi sonraki adımda
  */
-function InflowNotice({ view, branchId }: { view: LedgerView; branchId: string }) {
+async function InflowNotice({ view, branchId }: { view: LedgerView; branchId: string }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  const { num, tarihSaat: dateTimeTR } = ortakBicim(dil);
   const f = view.inflows;
   if (!f) return null;
   const waiting = pendingEntryCount(view.pending);
@@ -867,19 +913,16 @@ function InflowNotice({ view, branchId }: { view: LedgerView; branchId: string }
     <Notice
       tone="neutral"
       size="sm"
-      title={f.entries || f.refunds ? `${num(f.invoices)} fatura stoğa girdi` : "Dönemde faturayla giren mal yok"}
-      text={`Şubenin faturalarında hammaddeye bağlı kalemler kendi tarihinde ve kendi birim maliyetiyle yeni parti olarak girer${f.entries ? ` (${num(f.entries)} giriş${f.refunds ? `, ${num(f.refunds)} iade` : ""})` : ""}. Bağlı olmayan kalem, şubesi seçilmemiş fatura ve kalemi olmayan fatura Bekleyenler'de${waiting ? ` (${num(waiting)} bekleyen)` : ""}; çözülünce kendi gününe girer.`}
+      title={f.entries || f.refunds ? m.sayfa.faturaStogaGirdi(num(f.invoices)) : m.sayfa.donemdeFaturaylaGirenMal}
+      text={m.sayfa.subeninFaturalarindaHammaddeye(f.entries ? m.sayfa.giris(num(f.entries), f.refunds ? m.sayfa.iade(num(f.refunds)) : "") : "", waiting ? m.sayfa.bekleyen2(num(waiting)) : "")}
     >
-      Kalemi olmayan alım (nakit, market) stoğa girmez; gelen mal girilmeyen kalemde eldeki miktar olduğundan düşük, eksi de görünebilir. Gelir-gider ve Stok
-      sayımı bu ekrandan etkilenmez.
-      {f.dropped > 0 ? ` ${num(f.dropped)} kalemin tutarı geçersiz olduğu için girmedi.` : ""}
+      {m.sayfa.kalemiOlmayanAlimNakit(f.dropped > 0 ? m.sayfa.kaleminTutariGecersizOldugu(num(f.dropped)) : "")}
       {flow.linked ? (
         <>
-          {" "}
-          Faturayla stok girişi şimdi <span className="font-medium">{invoiceToStockText(flow.state.on, flow.state.since, dayAblativeTR)}</span>
-          {flow.state.next ? `; ${dayAblativeTR(flow.state.next.from)} itibaren ${flow.state.next.on ? "açılacak" : "kapanacak"}` : ""}: şube ayarlarından değiştirilir.{" "}
-          <NoticeLink href={`/panel/subeler/${encodeURIComponent(branchId)}#stok-fatura`}>Şube ayarları</NoticeLink>
-          {flow.lastPull ? ` · Son fatura çekimi ${dateTimeTR(flow.lastPull)} (günde bir kez kendiliğinden; “Faturaları şimdi çek” ile hemen).` : ""}
+          {" "}{m.sayfa.faturaylaStokGirisiSimdi}{" "}<span className="font-medium">{invoiceToStockText(flow.state.on, flow.state.since, (d) => dayAblativeTR(d, dil), dil)}</span>
+          {m.sayfa.subeAyarlarindanDegistirilir(flow.state.next ? m.sayfa.itibaren(dayAblativeTR(flow.state.next.from, dil), flow.state.next.on ? m.sayfa.acilacak : m.sayfa.kapanacak) : "")}{" "}
+          <NoticeLink href={`/panel/subeler/${encodeURIComponent(branchId)}#stok-fatura`}>{m.sayfa.subeAyarlari}</NoticeLink>
+          {flow.lastPull ? m.sayfa.sonFaturaCekimiGunde(dateTimeTR(flow.lastPull)) : ""}
         </>
       ) : null}
     </Notice>
@@ -887,7 +930,10 @@ function InflowNotice({ view, branchId }: { view: LedgerView; branchId: string }
 }
 
 /** Bekleyen girişler (§8.2, §8.3): türü, nedeni ve çözümü için var olan ekrana bağlantı; geç gelen fatura yalnız bilgidir */
-function PendingEntriesCard({ entries, branchId, lineAi, acik }: { entries: PendingEntry[]; branchId: string; lineAi: LineAiPage; acik: (href: string) => boolean }) {
+async function PendingEntriesCard({ entries, branchId, lineAi, acik }: { entries: PendingEntry[]; branchId: string; lineAi: LineAiPage; acik: (href: string) => boolean }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  const { num } = ortakBicim(dil);
   const work = pendingEntryCount(entries);
   const shown = entries.slice(0, 40);
   const acceptable = entries.filter((e) => e.kind === "kabul").length;
@@ -898,9 +944,9 @@ function PendingEntriesCard({ entries, branchId, lineAi, acik }: { entries: Pend
     <Card>
       <CardHeader
         icon={<FileClock />}
-        title={<Terim ad="bekleyen girişler">Bekleyen girişler</Terim>}
-        description="Faturada olup stoğa girmeyen kalem ve faturalar, nedeniyle birlikte. Çözülünce kendi gününe girer; “Stoğa ekle bekliyor” olanları siz eklersiniz."
-        meta={<span className="tabular">{num(work)} bekleyen{entries.length > work ? ` · ${num(entries.length - work)} bilgi` : ""}</span>}
+        title={/* dil-sabit: sözlük anahtarı */ <Terim ad="bekleyen girişler">{m.sayfa.bekleyenGirisler2}</Terim>}
+        description={m.sayfa.faturadaOlupStogaGirmeyen}
+        meta={<span className="tabular">{m.sayfa.bekleyen3(num(work), entries.length > work ? m.sayfa.bilgi(num(entries.length - work)) : "")}</span>}
         actions={
           acceptable > 1 || scan.length ? (
             <>
@@ -914,19 +960,19 @@ function PendingEntriesCard({ entries, branchId, lineAi, acik }: { entries: Pend
         <ul className="divide-y divide-line-strong/70">
           {shown.map((e, i) => {
             // Çözümün ekranı kişiye kapalıysa (Paraşüt işletme genelinin) satır kalır, bağlantısı çizilmez
-            const cozum = PENDING_ENTRY_ACTION[e.kind];
+            const cozum = pendingEntryAction(dil)[e.kind];
             const action = cozum && acik(cozum.href) ? cozum : null;
             return (
               <li key={`${e.kind}:${e.title}:${i}`} className="flex flex-col gap-1 py-2.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <Badge tone={e.info ? "gray" : "amber"} dot>
-                    {PENDING_ENTRY_LABEL[e.kind]}
+                    {pendingEntryLabel(dil)[e.kind]}
                   </Badge>
                   <span className="font-medium text-ink">{e.title}</span>
                 </span>
                 <span className="text-[12px] text-ink-mute">
-                  {e.reason}
-                  {e.lines > 0 ? ` (${num(e.lines)} kalem${e.invoices > 1 ? `, ${num(e.invoices)} fatura` : ""})` : ""}
+                  {/* dil-sabit: buildPendingEntries kişinin dilinde yazar */ e.reason}
+                  {e.lines > 0 ? m.sayfa.kalem(num(e.lines), e.invoices > 1 ? m.sayfa.fatura(num(e.invoices)) : "") : ""}
                 </span>
                 {action ? (
                   <span className="text-[12px]">
@@ -945,7 +991,7 @@ function PendingEntriesCard({ entries, branchId, lineAi, acik }: { entries: Pend
             );
           })}
         </ul>
-        {entries.length > shown.length ? <p className="text-[12px] text-ink-mute">{num(entries.length - shown.length)} satır daha.</p> : null}
+        {entries.length > shown.length ? <p className="text-[12px] text-ink-mute">{m.sayfa.satirDaha(num(entries.length - shown.length))}</p> : null}
       </CardContent>
     </Card>
   );
@@ -956,7 +1002,10 @@ function PendingEntriesCard({ entries, branchId, lineAi, acik }: { entries: Pend
  * stok'taki kritik eşikle aynı kayıttır (şube ve malzeme başına; Stok sayımı › Tahmini stok'tan girilir). Faturasız şubede
  * giriş kaydı olmayan kalem uyarı vermez (§9.1)
  */
-function AlertsNotice({ alerts }: { alerts: LedgerAlert[] }) {
+async function AlertsNotice({ alerts }: { alerts: LedgerAlert[] }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  const { num } = ortakBicim(dil);
   const done = alerts.filter((a) => a.status === "bitti").length;
   const low = alerts.length - done;
   const shown = alerts.slice(0, 8);
@@ -964,26 +1013,28 @@ function AlertsNotice({ alerts }: { alerts: LedgerAlert[] }) {
     <Notice
       tone="warn"
       size="sm"
-      title={[done ? `${num(done)} malzeme bitti` : null, low ? `${num(low)} malzeme azaldı` : null].filter(Boolean).join(" · ")}
-      text={`${shown.map((a) => `${a.name} (${ledgerAlertText(a, true).toLocaleLowerCase("tr")})`).join(", ")}${alerts.length > shown.length ? ` ve ${num(alerts.length - shown.length)} malzeme daha` : ""}. Asgari seviye Tahmini stok'taki kritik eşiktir.`}
+      title={[done ? m.sayfa.malzemeBitti(num(done)) : null, low ? m.sayfa.malzemeAzaldi(num(low)) : null].filter(Boolean).join(" · ")}
+      text={m.sayfa.asgariSeviyeTahminiStok(shown.map((a) => `${a.name} (${ledgerAlertText(a, true, dil).toLocaleLowerCase(dil === "en" ? "en" : "tr")})`).join(", "), alerts.length > shown.length ? m.sayfa.veMalzemeDaha(num(alerts.length - shown.length)) : "")}
     />
   );
 }
 
 /** Personelin Eldeki stok'u (ST1-5b): biten ve azalan malzemeler; rakam yok */
-function StaffAlerts({ branchName, rows, open }: { branchName: string; rows: StaffAlertRow[]; open: boolean }) {
-  if (!open) return <Notice tone="neutral" title={`${branchName}: sürekli stok açık değil`} text="Ay sonu sayımını Stok sayımı ekranından girin." />;
-  if (!rows.length) return <Notice tone="good" title={`${branchName}: azalan malzeme yok`} text="Biten ya da asgari seviyeye inen malzeme olunca burada görünür." />;
+async function StaffAlerts({ branchName, rows, open }: { branchName: string; rows: StaffAlertRow[]; open: boolean }) {
+  const dil = await istekDili();
+  const m = eldekiMetin(dil);
+  if (!open) return <Notice tone="neutral" title={m.sayfa.surekliStokAcikDegil(branchName)} text={m.sayfa.aySonuSayiminiStok} />;
+  if (!rows.length) return <Notice tone="good" title={m.sayfa.azalanMalzemeYok(branchName)} text={m.sayfa.bitenYaDaAsgari} />;
   return (
     <Card>
-      <CardHeader icon={<PackageOpen />} title={`${branchName}: azalan malzemeler`} description="Biten ve asgari seviyeye inen malzemeler. Yöneticinize haber verin." />
+      <CardHeader icon={<PackageOpen />} title={m.sayfa.azalanMalzemeler(branchName)} description={m.sayfa.bitenVeAsgariSeviyeye} />
       <CardContent>
         <ul className="divide-y divide-line">
           {rows.map((r) => (
             <li key={r.name} className="flex items-center justify-between gap-2 py-2 text-sm">
               <span className="text-ink">{r.name}</span>
               <Badge tone={r.status === "bitti" ? "red" : "amber"} dot>
-                {LEDGER_ALERT_LABEL[r.status]}
+                {odemeKartiMetin(dil)[r.status]}
               </Badge>
             </li>
           ))}

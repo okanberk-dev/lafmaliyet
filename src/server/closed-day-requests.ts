@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, count, eq, gte, ne } from "drizzle-orm";
 
+import { dilli } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { businessDate } from "@/lib/cash-report";
 import { cashDaySubject } from "@/lib/cash-requests";
 import {
@@ -107,7 +109,7 @@ export async function reviewClosedDayCore(
     await hooks.beforeWrite?.(tx);
     // Kilit sırası bildirimle ve yöneticinin doğrudan işaretiyle aynı (günün kilidi, sonra istek): onayda önce gün
     const peeked = await peekForReview(tx, me, input.id);
-    if (peeked.kind !== "kapali-gun") throw new UserError("Bu istek kapalı gün bildirimi değil");
+    if (peeked.kind !== "kapali-gun") throw new UserError(dilli(kasaHata, (m) => m.buIstekKapaliGunBildirimi));
     if (input.decision === "approve") await lockDay(tx, ClosedDayPayload.parse(peeked.payload).date);
     const row = await lockForReview(tx, me, { id: input.id, seenVersion: input.seenVersion, peeked }, now);
     const payload = ClosedDayPayload.parse(row.payload);

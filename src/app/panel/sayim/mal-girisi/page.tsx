@@ -11,9 +11,8 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { tillBranches } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
-import { dateTR, num, tl } from "@/lib/format";
 import { adminActor } from "@/lib/roles";
-import { entryUnits, STOCK_ENTRY_BACK_DAYS, STOCK_ENTRY_LABEL, STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
+import { adjustNoteText, entryUnits, STOCK_ENTRY_BACK_DAYS, STOCK_ENTRY_PATH, stockEntryLabel } from "@/lib/stok-defteri/mal-girisi";
 import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
@@ -26,13 +25,19 @@ import { gorunenSubeAdi, satirGorunur } from "@/server/kapsam-kosulu";
 import { entryInvoiceWarning, invoiceLineDays } from "@/server/stok-girisi";
 
 import { StockEntryForm, VoidEntryButton, type EntryIngredient } from "./entry-form";
+import { bicim } from "@/lib/dil/bicim";
+import { birimAdi, miktarBirimi } from "@/lib/dil/birim";
+import { DilKoku } from "@/components/dil/dil-koku";
+import { istekDili, sayfaBasligi } from "@/server/dil";
+import { malGirisiMetin } from "./metin";
 
-export const metadata: Metadata = { title: "Mal girişi" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => malGirisiMetin(dil).sayfa.malGirisi);
 
-const DESCRIPTION = "Faturasız gelen malı stoğa yazın; sürekli stok bu girişle yürür. Gelir-gider değişmez.";
 
-function Header({ role }: { role: "admin" | "staff" }) {
-  return <PageHeader path={STOCK_ENTRY_PATH} role={role} title="Mal girişi" description={DESCRIPTION} tabs={<SectionTabs section="stok" current="/panel/sayim" role={role} />} />;
+async function Header({ role }: { role: "admin" | "staff" }) {
+  const dil = await istekDili();
+  const m = malGirisiMetin(dil);
+  return <PageHeader dil={dil} path={STOCK_ENTRY_PATH} role={role} title={m.sayfa.malGirisi} description={m.sayfa.faturasizGelenMaliStoga} tabs={<SectionTabs dil={dil} section="stok" current="/panel/sayim" role={role} />} />;
 }
 
 /**
@@ -44,20 +49,27 @@ function Header({ role }: { role: "admin" | "staff" }) {
  */
 export default function StockEntryPage({ searchParams }: PageProps<"/panel/sayim/mal-girisi">) {
   return (
-    <Suspense
-      fallback={
-        <>
-          <Header role="staff" />
-          <PageSkeleton rows={6} />
-        </>
-      }
-    >
-      <StockEntryContent searchParams={searchParams} />
+    <Suspense fallback={<PageSkeleton rows={6} />}>
+      <DilKoku>
+        <Suspense
+          fallback={
+            <>
+              <Header role="staff" />
+              <PageSkeleton rows={6} />
+            </>
+          }
+        >
+          <StockEntryContent searchParams={searchParams} />
+        </Suspense>
+      </DilKoku>
     </Suspense>
   );
 }
 
 async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/panel/sayim/mal-girisi">["searchParams"] }) {
+  const dil = await istekDili();
+  const m = malGirisiMetin(dil);
+  const { tarih: dateTR, num, tl } = bicim(dil);
   const sp = await searchParams;
   const rawInvoice = Array.isArray(sp.fatura) ? sp.fatura[0] : sp.fatura;
   const user = adminActor(await requireCan("kayit.yaz", "sube"));
@@ -67,7 +79,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
   if (kapali) {
     return (
       <>
-        <PageHeader path={STOCK_ENTRY_PATH} role={user.role} title="Mal girişi" />
+        <PageHeader dil={dil} path={STOCK_ENTRY_PATH} role={user.role} title={m.sayfa.malGirisi} />
         {kapali}
       </>
     );
@@ -85,7 +97,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
     return (
       <>
         <Header role={user.role} />
-        <BranchChooser title="Hangi şubeye mal geldi?" description="Stok şube başına tutulur. Şubeyi seçin." path={STOCK_ENTRY_PATH} branches={tills} />
+        <BranchChooser title={m.sayfa.hangiSubeyeMalGeldi} description={m.sayfa.stokSubeBasinaTutulur} path={STOCK_ENTRY_PATH} branches={tills} />
       </>
     );
   }
@@ -119,15 +131,15 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
       <Header role={user.role} />
       <div className="space-y-4">
         <Card>
-          <CardHeader title={`${branch.name}: yeni kayıt`} description={admin ? "Tutar isteğe bağlı (KDV hariç); boşsa son alış fiyatıyla tahmini." : "Bugün teslim alınan malı yazın."} />
+          <CardHeader title={m.sayfa.yeniKayit(branch.name)} description={admin ? m.sayfa.tutarIstegeBagliKdv : m.sayfa.bugunTeslimAlinanMali} />
           <CardContent>
             {invoiced ? (
               <Notice
                 tone="warn"
                 size="sm"
                 className="mb-4"
-                title={`${branch.name}'nın faturaları panele geliyor`}
-                text={`Faturası gelen malı burada yazmayın: fatura stoğa zaten girer, iki kez sayılır. Burası faturasız mal için.${admin ? " Elle girilmiş, kalemi olmayan faturanın malını yazıyorsanız formda o faturaya bağlayın: kalemleri sonradan gelirse bu giriş kendiliğinden düşer." : ""}`}
+                title={m.sayfa.faturalariPaneleGeliyor(branch.name)}
+                text={m.sayfa.faturasiGelenMaliBurada(admin ? m.sayfa.elleGirilmisKalemiOlmayan : "")}
               />
             ) : null}
             {/* Şube ya da iş günü değişince form baştan kurulur: bir şubenin yazılanları öbürüne geçmez, taslağı kendi anahtarıyla
@@ -140,7 +152,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
               userId={user.id}
               admin={admin}
               ingredients={ingredients}
-              invoices={linkable.map((i) => ({ id: i.id, label: `${dateTR(i.date)} · ${i.supplier}${i.invoiceNo ? ` · ${i.invoiceNo}` : ""}${i.linked ? ` · ${i.linked} kalem girildi` : ""}` }))}
+              invoices={linkable.map((i) => ({ id: i.id, label: `${dateTR(i.date)} · ${i.supplier}${i.invoiceNo ? ` · ${i.invoiceNo}` : ""}${i.linked ? m.sayfa.kalemGirildi(i.linked) : ""}` }))}
               presetInvoice={presetInvoice}
               transferTargets={transferTargets}
               invoiceLines={invoiceLines}
@@ -148,7 +160,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
           </CardContent>
         </Card>
         <Card>
-          <CardHeader title="Son kayıtlar" description="İptal edilen satır listede kalır, stoğa girmez." />
+          <CardHeader title={m.sayfa.sonKayitlar} description={m.sayfa.iptalEdilenSatirListede} />
           <CardContent>
             {recent.length ? (
               <ul className="divide-y divide-line">
@@ -156,29 +168,29 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
                   <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
                     <div className="min-w-0">
                       <p className="text-sm text-ink">
-                        {r.ingredientName} · <span className="tabular">{num(r.enteredQty)}</span> {r.enteredUnit}
+                        {r.ingredientName} · <span className="tabular">{num(r.enteredQty)}</span> {birimAdi(r.enteredUnit, dil, num(r.enteredQty))}
                         {r.amount !== null ? <span className="text-ink-mute"> · {tl(r.amount, 2)}</span> : null}{" "}
-                        {r.kind === "duzeltme" ? <Badge tone="gray">{STOCK_ENTRY_LABEL.duzeltme}</Badge> : null}
-                        {r.transfer ? <Badge tone="gray">{r.transfer.dir === "cikis" ? `Transfer → ${branchName(r.transfer.otherBranchId)}` : `Transfer ← ${branchName(r.transfer.otherBranchId)}`}</Badge> : null}{" "}
-                        {r.voided ? <Badge tone="gray">iptal</Badge> : null}
+                        {r.kind === "duzeltme" ? <Badge tone="gray">{stockEntryLabel(dil).duzeltme}</Badge> : null}
+                        {r.transfer ? <Badge tone="gray">{r.transfer.dir === "cikis" ? m.sayfa.transfer(branchName(r.transfer.otherBranchId)) : m.sayfa.transfer2(branchName(r.transfer.otherBranchId))}</Badge> : null}{" "}
+                        {r.voided ? <Badge tone="gray">{m.sayfa.iptal}</Badge> : null}
                       </p>
                       <p className="text-xs text-ink-mute">
                         {dateTR(r.date)}
                         {r.supplier ? ` · ${r.supplier}` : ""}
-                        {r.invoice ? ` · fatura: ${r.invoice.supplier} (${dateTR(r.invoice.date)})` : ""}
-                        {r.note ? ` · ${r.note}` : ""}
+                        {r.invoice ? m.sayfa.fatura(r.invoice.supplier, dateTR(r.invoice.date)) : ""}
+                        {r.note ? ` · ${r.kind === "duzeltme" ? adjustNoteText(r.note, dil) : r.note}` : ""}
                         {r.createdByName ? ` · ${r.createdByName}` : ""}
-                        {r.voided ? ` · iptal: ${r.voided.reason ?? ""}` : ""}
+                        {r.voided ? m.sayfa.iptal2(r.voided.reason ?? "") : ""}
                       </p>
                     </div>
                     {admin && !r.voided && (!r.transfer || satirGorunur(r.transfer.otherBranchId)) ? (
-                      <VoidEntryButton id={r.id} label={`${r.ingredientName} ${num(r.enteredQty)} ${r.enteredUnit} (${dateTR(r.date)})${r.transfer ? " · transferin iki şubedeki satırı birlikte iptal edilir" : ""}`} />
+                      <VoidEntryButton id={r.id} label={`${r.ingredientName} ${miktarBirimi(num(r.enteredQty), r.enteredUnit, dil)} (${dateTR(r.date)})${r.transfer ? m.sayfa.transferinIkiSubedekiSatiri : ""}`} />
                     ) : null}
                   </li>
                 ))}
               </ul>
             ) : (
-              <Notice tone="neutral" size="sm" title="Henüz kayıt yok" />
+              <Notice tone="neutral" size="sm" title={m.sayfa.henuzKayitYok} />
             )}
           </CardContent>
         </Card>

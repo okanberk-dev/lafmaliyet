@@ -6,9 +6,11 @@ import { z } from "zod";
 
 import { BRANCH_ID_MAX, tillBranches } from "@/lib/branches";
 import { evaluateExpression } from "@/lib/calc/expr";
+import { formulNedeni } from "@/lib/calc/formul-nedeni";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
 import { cleanName, countItemLogDetail, nameKey } from "@/lib/count-item";
-import { money } from "@/lib/format";
+import { bicim } from "@/lib/dil/bicim";
+import { ikiDilde, dilli, zMetin } from "@/lib/dil/hata";
 import { listName } from "@/lib/named-list";
 import {
   diffRecipe,
@@ -27,6 +29,7 @@ import {
   type RecipeSnapshot,
 } from "@/lib/recipe-change";
 import { resolveNewProductBranches } from "@/lib/menu/branches";
+import { onayMetin } from "@/lib/onaylar-metin";
 import { adminActor } from "@/lib/roles";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { kafeIsiKapisi } from "@/server/branch-features";
@@ -47,15 +50,18 @@ import { logActivity } from "./log";
 import { attempt, UserError, zMoney, zOptText } from "./util";
 import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
+/** İşlem geçmişinin tutarı: kayıt herkesindir, işlemi yapanın dilinde yazılmaz (docs/DIL.md) */
+const { money: gecmisTutari } = bicim("tr");
+
 const zId = z.number().int().positive();
 
 const lineSchema = z.object({
-  ingredientId: z.number().int().positive("Malzeme seçin"),
-  qty: z.number().finite().min(0, "Miktar negatif olamaz"),
+  ingredientId: z.number().int().positive(zMetin(onayMetin, (m) => m.malzemeSecin)),
+  qty: z.number().finite().min(0, zMetin(onayMetin, (m) => m.miktarNegatifOlamaz)),
   qtyExpr: z
     .string()
     .trim()
-    .max(80, "Formül çok uzun")
+    .max(80, zMetin(onayMetin, (m) => m.formulCokUzun))
     .nullish()
     .transform((v) => (v ? v.replace(/^=/, "").trim() || null : null)),
   note: zOptText(300),
@@ -64,9 +70,9 @@ const lineSchema = z.object({
 const proposalSchema = z.object({
   message: zOptText(500),
   changes: z
-    .array(z.object({ productId: zId, note: zOptText(1000), items: z.array(lineSchema).max(40, "En fazla 40 malzeme") }))
-    .min(1, "Değişiklik yok")
-    .max(10, "Bir seferde en çok 10 boy gönderilir"),
+    .array(z.object({ productId: zId, note: zOptText(1000), items: z.array(lineSchema).max(40, zMetin(onayMetin, (m) => m.enFazla40Malzeme)) }))
+    .min(1, zMetin(onayMetin, (m) => m.degisiklikYok))
+    .max(10, zMetin(onayMetin, (m) => m.birSeferdeEnCok)),
 });
 
 /** "Latte · M" */
@@ -84,7 +90,7 @@ export async function proposeRecipeChanges(input: z.input<typeof proposalSchema>
     await ekranAcikOlmali("/panel/receteler");
     const data = proposalSchema.parse(input);
     const ids = [...new Set(data.changes.map((c) => c.productId))];
-    if (ids.length !== data.changes.length) throw new UserError("Aynı boy iki kez gönderildi");
+    if (ids.length !== data.changes.length) throw new UserError(dilli(onayMetin, (m) => m.ayniBoyIkiKez));
     const settings = await loadSettings();
     const db = getDb();
     const result = await db.transaction(async (tx) => {
@@ -109,24 +115,24 @@ export async function proposeRecipeChanges(input: z.input<typeof proposalSchema>
       const summaries: string[] = [];
       for (const change of data.changes) {
         const product = products.get(change.productId);
-        if (!product || !product.active) throw new UserError("Ürün bulunamadı; sayfayı yenileyin");
+        if (!product || !product.active) throw new UserError(dilli(onayMetin, (m) => m.urunBulunamadiSayfayiYenileyin));
         const before = await currentSnapshot(product.id, tx);
-        if (!before) throw new UserError("Ürün bulunamadı; sayfayı yenileyin");
+        if (!before) throw new UserError(dilli(onayMetin, (m) => m.urunBulunamadiSayfayiYenileyin));
         const inRecipe = new Set(before.items.map((i) => i.ingredientId));
         const after: RecipeSnapshot = {
           note: change.note,
           items: change.items.map((line, idx) => {
             const ing = ingredients.get(line.ingredientId);
             // Pasif malzeme yeni satıra seçilemez; reçetede zaten duruyorsa kalabilir
-            if (!ing || (!ing.active && !inRecipe.has(ing.id))) throw new UserError(`${productLabel(product)}: ${idx + 1}. satırdaki malzeme listede yok; sayfayı yenileyin`);
+            if (!ing || (!ing.active && !inRecipe.has(ing.id))) throw new UserError(dilli(onayMetin, (m) => m.satirdakiMalzemeListedeYok(productLabel(product), idx + 1)));
             let qty = line.qty;
             if (line.qtyExpr) {
               try {
                 qty = evaluateExpression(line.qtyExpr, settings);
               } catch (e) {
-                throw new UserError(`${productLabel(product)} · ${ing.name}: formül hatası (${line.qtyExpr}): ${(e as Error).message}`);
+                throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi(productLabel(product), ing.name, line.qtyExpr ?? "", formulNedeni(e, dil))));
               }
-              if (qty < 0) throw new UserError(`${productLabel(product)} · ${ing.name}: miktar negatif olamaz`);
+              if (qty < 0) throw new UserError(dilli(onayMetin, (m) => m.miktarNegatifOlamaz2(productLabel(product), ing.name)));
             }
             return { ingredientId: ing.id, name: ing.name, unit: ing.unit, qty, qtyExpr: line.qtyExpr, note: line.note };
           }),
@@ -177,7 +183,7 @@ export async function withdrawRecipeChange(id: number) {
       .set({ status: "withdrawn", updatedAt: new Date() })
       .where(and(eq(s.recipeChangeRequests.id, rid), eq(s.recipeChangeRequests.requestedBy, me.id), eq(s.recipeChangeRequests.status, "pending")))
       .returning({ productId: s.recipeChangeRequests.productId });
-    if (!row) throw new UserError("Öneri bulunamadı ya da artık beklemede değil");
+    if (!row) throw new UserError(dilli(onayMetin, (m) => m.oneriBulunamadiYaDa));
     await logActivity(me, "Reçete önerisi geri çekildi", `#${rid}`);
     refresh();
     return null;
@@ -211,42 +217,42 @@ export async function reviewRecipeChange(input: z.input<typeof reviewSchema>) {
     const outcome = await db.transaction(async (tx) => {
       // Aynı öneriyi iki yönetici aynı anda karara bağlamasın; personel aynı anda güncelleyemesin
       const [req] = await tx.select().from(s.recipeChangeRequests).where(eq(s.recipeChangeRequests.id, data.id)).for("update");
-      if (!req) throw new UserError("Öneri bulunamadı (ürün silinmiş olabilir)");
-      if (req.status !== "pending") throw new UserError("Bu öneri zaten karara bağlanmış; sayfayı yenileyin");
-      if (req.version !== data.seenVersion) throw new UserError("Öneri siz bakarken değişti; yeniden bakın");
+      if (!req) throw new UserError(dilli(onayMetin, (m) => m.oneriBulunamadiUrunSilinmis));
+      if (req.status !== "pending") throw new UserError(dilli(onayMetin, (m) => m.buOneriZatenKarara));
+      if (req.version !== data.seenVersion) throw new UserError(dilli(onayMetin, (m) => m.oneriSizBakarkenDegisti));
       const decided = { reviewNote: data.note, reviewedBy: me.id, reviewedByName: me.name, reviewedAt: new Date(), updatedAt: new Date() };
       if (req.kind === "new") {
         // Yeni ürün önerisi satış fiyatıyla onaylanır (approveNewProduct); burada yalnızca reddedilir, ürün açılmaz
-        if (data.decision !== "reject" || !req.proposed) throw new UserError("Yeni ürün önerisini satış fiyatını yazarak onaylayın; sayfayı yenileyin");
+        if (data.decision !== "reject" || !req.proposed) throw new UserError(dilli(onayMetin, (m) => m.yeniUrunOnerisiniSatis));
         await tx.update(s.recipeChangeRequests).set({ ...decided, status: "rejected" }).where(eq(s.recipeChangeRequests.id, req.id));
         return { kind: "rejected-new" as const, proposed: req.proposed, req };
       }
-      if (req.productId === null) throw new UserError("Ürün bulunamadı");
+      if (req.productId === null) throw new UserError(dilli(onayMetin, (m) => m.urunBulunamadi));
       const [product] = await tx.select({ id: s.products.id, name: s.products.name, size: s.products.size }).from(s.products).where(eq(s.products.id, req.productId)).limit(1);
-      if (!product) throw new UserError("Ürün bulunamadı");
+      if (!product) throw new UserError(dilli(onayMetin, (m) => m.urunBulunamadi));
       if (data.decision === "reject") {
         await tx.update(s.recipeChangeRequests).set({ ...decided, status: "rejected" }).where(eq(s.recipeChangeRequests.id, req.id));
         return { kind: "rejected" as const, product, req, summary: summarizeDiff(diffRecipe(req.before, req.after)) };
       }
       const current = await currentSnapshot(product.id, tx);
-      if (!current) throw new UserError("Ürün bulunamadı");
+      if (!current) throw new UserError(dilli(onayMetin, (m) => m.urunBulunamadi));
       if (!data.force && !sameRecipe(current, req.before)) return { kind: "conflict" as const, current };
       const ids = [...new Set(req.after.items.map((i) => i.ingredientId))];
       const found = ids.length ? await tx.select({ id: s.ingredients.id }).from(s.ingredients).where(inArray(s.ingredients.id, ids)) : [];
       const missing = req.after.items.filter((i) => !found.some((f) => f.id === i.ingredientId));
-      if (missing.length) throw new UserError(`${missing.map((m) => m.name).join(", ")} artık hammaddelerde yok; öneriyi reddedin ya da reçeteyi elle düzenleyin`);
+      if (missing.length) throw new UserError(dilli(onayMetin, (m) => m.artikHammaddelerdeYokOneriyi(missing.map((m) => m.name).join(", "))));
       const items = req.after.items.map((line) => {
         let qty = line.qty;
         if (line.qtyExpr && settings) {
           try {
             qty = evaluateExpression(line.qtyExpr, settings);
           } catch (e) {
-            throw new UserError(`${line.name}: formül hatası (${line.qtyExpr}): ${(e as Error).message}`);
+            throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi2(line.name, line.qtyExpr ?? "", formulNedeni(e, dil))));
           }
         }
         // Formül bugünkü ayarlarla eksiye düşebilir (ayar öneriden sonra değişti; denetim E-55)
-        const negative = negativeQtyIssue(line, qty);
-        if (negative) throw new UserError(negative);
+        const negative = negativeQtyIssue(line, qty, "tr");
+        if (negative) throw new UserError(ikiDilde((dil) => negativeQtyIssue(line, qty, dil) ?? negative));
         return { ...line, qty };
       });
       // Onaylanan reçeteye pasif malzeme yazıldıysa (ürün aktifse) o malzeme sayım listesine bu aydan girer
@@ -281,7 +287,7 @@ export async function reviewRecipeChange(input: z.input<typeof reviewSchema>) {
 
 // ---------------------------------------------------------------- Yeni ürün önerisi
 
-const zSize = z.enum(["M", "L", "Tek"], { message: "Boy seçin" });
+const zSize = z.enum(["M", "L", "Tek"], { message: zMetin(onayMetin, (m) => m.boySecin) }); // dil-sabit: boyun kodu
 
 /**
  * Personelin önerdiği satış fiyatı (KDV dahil, boy başına, isteğe bağlı): kuruşa yuvarlanır, 0'dan büyük ve en çok
@@ -289,18 +295,18 @@ const zSize = z.enum(["M", "L", "Tek"], { message: "Boy seçin" });
  */
 const zProposedPrice = zMoney
   .transform((v) => Math.round(v * 100) / 100)
-  .pipe(z.number().positive("Satış fiyatı 0'dan büyük olmalı").max(PROPOSED_PRICE_MAX, "Satış fiyatı çok büyük"))
+  .pipe(z.number().positive(zMetin(onayMetin, (m) => m.satisFiyati0Dan)).max(PROPOSED_PRICE_MAX, zMetin(onayMetin, (m) => m.satisFiyatiCokBuyuk)))
   .nullish()
   .transform((v) => v ?? null);
 
 const newProductSchema = z.object({
-  name: z.string({ message: "Ürün adını yazın" }).transform(cleanName),
-  categoryId: z.number().int().positive("Kategori seçin"),
+  name: z.string({ message: zMetin(onayMetin, (m) => m.urunAdiniYazin) }).transform(cleanName),
+  categoryId: z.number().int().positive(zMetin(onayMetin, (m) => m.kategoriSecin)),
   message: zOptText(500),
   sizes: z
-    .array(z.object({ size: zSize, items: z.array(lineSchema).max(40, "En fazla 40 malzeme"), price: zProposedPrice }))
-    .min(1, "En az bir boy seçin")
-    .max(3, "En çok üç boy"),
+    .array(z.object({ size: zSize, items: z.array(lineSchema).max(40, zMetin(onayMetin, (m) => m.enFazla40Malzeme)), price: zProposedPrice }))
+    .min(1, zMetin(onayMetin, (m) => m.enAzBirBoy))
+    .max(3, zMetin(onayMetin, (m) => m.enCokUcBoy)),
 });
 
 /**
@@ -317,13 +323,13 @@ export async function proposeNewProduct(input: z.input<typeof newProductSchema>)
     await kafeIsiKapisi();
     await ekranAcikOlmali("/panel/receteler");
     const data = newProductSchema.parse(input);
-    if (new Set(data.sizes.map((x) => x.size)).size !== data.sizes.length) throw new UserError("Aynı boy iki kez gönderildi");
+    if (new Set(data.sizes.map((x) => x.size)).size !== data.sizes.length) throw new UserError(dilli(onayMetin, (m) => m.ayniBoyIkiKez));
     const settings = await loadSettings();
     const db = getDb();
     await db.transaction(async (tx) => {
       await lockNewProducts(tx);
       const [category] = await tx.select({ id: s.categories.id }).from(s.categories).where(eq(s.categories.id, data.categoryId)).limit(1);
-      if (!category) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
+      if (!category) throw new UserError(dilli(onayMetin, (m) => m.kategoriBulunamadiSayfayiYenileyin));
       const [existing, pending] = await Promise.all([
         tx.select({ name: s.products.name, size: s.products.size }).from(s.products),
         tx
@@ -353,15 +359,15 @@ export async function proposeNewProduct(input: z.input<typeof newProductSchema>)
           items: sz.items.map((line, idx) => {
             const ing = ingredients.get(line.ingredientId);
             // Yeni reçeteye pasif malzeme seçilemez
-            if (!ing || !ing.active) throw new UserError(`${label}: ${idx + 1}. satırdaki malzeme listede yok; sayfayı yenileyin`);
+            if (!ing || !ing.active) throw new UserError(dilli(onayMetin, (m) => m.satirdakiMalzemeListedeYok(label, idx + 1)));
             let qty = line.qty;
             if (line.qtyExpr) {
               try {
                 qty = evaluateExpression(line.qtyExpr, settings);
               } catch (e) {
-                throw new UserError(`${label} · ${ing.name}: formül hatası (${line.qtyExpr}): ${(e as Error).message}`);
+                throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi(label, ing.name, line.qtyExpr ?? "", formulNedeni(e, dil))));
               }
-              if (qty < 0) throw new UserError(`${label} · ${ing.name}: miktar negatif olamaz`);
+              if (qty < 0) throw new UserError(dilli(onayMetin, (m) => m.miktarNegatifOlamaz2(label, ing.name)));
             }
             return { ingredientId: ing.id, name: ing.name, unit: ing.unit, qty, qtyExpr: line.qtyExpr, note: line.note };
           }),
@@ -379,7 +385,7 @@ export async function proposeNewProduct(input: z.input<typeof newProductSchema>)
       }
     });
     // "Çilekli Matcha · M (önerilen 185 ₺), L"
-    const sizes = data.sizes.map((x) => (x.price !== null ? `${x.size} (önerilen ${money(x.price)})` : x.size)).join(", ");
+    const sizes = data.sizes.map((x) => (x.price !== null ? `${x.size} (önerilen ${gecmisTutari(x.price)})` : x.size)).join(", "); // dil-sabit: işlem geçmişi
     await logActivity(me, "Yeni ürün önerisi", `${data.name} · ${sizes}`);
     refresh();
     return { sizes: data.sizes.length };
@@ -424,9 +430,9 @@ export async function addProposalIngredient(input: z.input<typeof countItemSchem
 const approveNewSchema = z.object({
   id: zId,
   /** Yönetici onaylarken adı ve kategoriyi düzeltebilir; boy önerideki gibi kalır */
-  name: z.string({ message: "Ürün adını yazın" }).transform(cleanName),
-  categoryId: z.number().int().positive("Kategori seçin"),
-  price: zMoney.positive("Satış fiyatını yazın"),
+  name: z.string({ message: zMetin(onayMetin, (m) => m.urunAdiniYazin) }).transform(cleanName),
+  categoryId: z.number().int().positive(zMetin(onayMetin, (m) => m.kategoriSecin)),
+  price: zMoney.positive(zMetin(onayMetin, (m) => m.satisFiyatiniYazin)),
   note: zOptText(500),
   /**
    * Hangi şubede satılacak (P3-kalan-b; Yeni ürün ile aynı kural, src/lib/menu/branches.ts › resolveNewProductBranches):
@@ -450,8 +456,8 @@ export async function approveNewProduct(input: z.input<typeof approveNewSchema>)
   return attempt(async () => {
     const me = await requireAdmin("isletme");
     const data = approveNewSchema.parse(input);
-    if (data.name.length < NEW_PRODUCT_NAME_MIN) throw new UserError(`Ürün adı en az ${NEW_PRODUCT_NAME_MIN} harf olmalı`);
-    if (data.name.length > NEW_PRODUCT_NAME_MAX) throw new UserError("Ürün adı çok uzun");
+    if (data.name.length < NEW_PRODUCT_NAME_MIN) throw new UserError(dilli(onayMetin, (m) => m.urunAdiEnAz(NEW_PRODUCT_NAME_MIN)));
+    if (data.name.length > NEW_PRODUCT_NAME_MAX) throw new UserError(dilli(onayMetin, (m) => m.urunAdiCokUzun));
     const settings = await loadSettings();
     // Şube seçimi verildiyse satılabilen şubelerde ve en az biri olmalı; verilmediyse (eski istemci) şubesiz
     const selling = tillBranches(await listBranches());
@@ -468,39 +474,39 @@ export async function approveNewProduct(input: z.input<typeof approveNewSchema>)
       await lockMenu(tx);
       await lockNewProducts(tx);
       const [req] = await tx.select().from(s.recipeChangeRequests).where(eq(s.recipeChangeRequests.id, data.id)).for("update");
-      if (!req) throw new UserError("Öneri bulunamadı");
-      if (req.kind !== "new" || !req.proposed) throw new UserError("Bu bir yeni ürün önerisi değil; sayfayı yenileyin");
-      if (req.status !== "pending") throw new UserError("Bu öneri zaten karara bağlanmış; sayfayı yenileyin");
+      if (!req) throw new UserError(dilli(onayMetin, (m) => m.oneriBulunamadi));
+      if (req.kind !== "new" || !req.proposed) throw new UserError(dilli(onayMetin, (m) => m.buBirYeniUrun));
+      if (req.status !== "pending") throw new UserError(dilli(onayMetin, (m) => m.buOneriZatenKarara));
       const size = req.proposed.size;
       const [category] = await tx.select({ id: s.categories.id }).from(s.categories).where(eq(s.categories.id, data.categoryId)).limit(1);
-      if (!category) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
+      if (!category) throw new UserError(dilli(onayMetin, (m) => m.kategoriBulunamadiSayfayiYenileyin));
       // Önerinin öteki boyu (aynı kişi, aynı önerilen ad) daha önce eklendiyse bu boy da onun adını alır: M/L çifti
       // tek ürün olarak eşleşsin (denetim E-55). Kilit altında okunur: iki boyun onayı aynı anda koşamaz
       const pair = (await approvedNewPairs(tx, [{ id: req.id, requestedBy: req.requestedBy, requestedByName: req.requestedByName, name: req.proposed.name, size }])).get(req.id) ?? null;
-      const paired = pairedName(data.name, size, pair);
-      if (paired.error !== null) throw new UserError(paired.error);
+      const paired = pairedName(data.name, size, pair, "tr");
+      if (paired.error !== null) throw new UserError(ikiDilde((dil) => pairedName(data.name, size, pair, dil).error ?? paired.error));
       const name = paired.name;
       const sameSize = await tx.select({ name: s.products.name }).from(s.products).where(eq(s.products.size, size));
-      if (sameSize.some((p) => nameKey(p.name) === nameKey(name))) throw new UserError(`“${productSizeLabel(name, size)}” zaten var; adı değiştirin ya da öneriyi reddedin`);
+      if (sameSize.some((p) => nameKey(p.name) === nameKey(name))) throw new UserError(ikiDilde((dil) => onayMetin(dil).zatenVarAdiDegistirin(productSizeLabel(name, size, dil))));
       const ids = [...new Set(req.after.items.map((i) => i.ingredientId))];
       const found = ids.length ? await tx.select({ id: s.ingredients.id, active: s.ingredients.active }).from(s.ingredients).where(inArray(s.ingredients.id, ids)) : [];
       const missing = req.after.items.filter((i) => !found.some((f) => f.id === i.ingredientId));
-      if (missing.length) throw new UserError(`${missing.map((m) => m.name).join(", ")} artık hammaddelerde yok; öneriyi reddedin`);
+      if (missing.length) throw new UserError(dilli(onayMetin, (m) => m.artikHammaddelerdeYokOneriyiReddedin(missing.map((m) => m.name).join(", "))));
       // Öneriden sonra pasife alınan malzeme yeni reçeteye yazılmaz (öneri penceresi de seçtirmez)
-      const inactive = inactiveIngredientsIssue(req.after.items.filter((i) => found.some((f) => f.id === i.ingredientId && !f.active)).map((i) => i.name));
-      if (inactive) throw new UserError(inactive);
+      const pasifler = req.after.items.filter((i) => found.some((f) => f.id === i.ingredientId && !f.active)).map((i) => i.name);
+      if (pasifler.length) throw new UserError(ikiDilde((dil) => inactiveIngredientsIssue(pasifler, dil) ?? ""));
       const items = req.after.items.map((line) => {
         let qty = line.qty;
         if (line.qtyExpr) {
           try {
             qty = evaluateExpression(line.qtyExpr, settings);
           } catch (e) {
-            throw new UserError(`${line.name}: formül hatası (${line.qtyExpr}): ${(e as Error).message}`);
+            throw new UserError(ikiDilde((dil) => onayMetin(dil).formulHatasi2(line.name, line.qtyExpr ?? "", formulNedeni(e, dil))));
           }
         }
         // Formül bugünkü ayarlarla eksiye düşebilir (ayar öneriden sonra değişti)
-        const negative = negativeQtyIssue(line, qty);
-        if (negative) throw new UserError(negative);
+        const negative = negativeQtyIssue(line, qty, "tr");
+        if (negative) throw new UserError(ikiDilde((dil) => negativeQtyIssue(line, qty, dil) ?? negative));
         return { ingredientId: line.ingredientId, qty, qtyExpr: line.qtyExpr, note: line.note };
       });
       // Önerinin öteki boyu (ya da aynı adın var olan boyu) önce açıldıysa yeni boy onun kalemine girer ve kalemin
@@ -515,12 +521,12 @@ export async function approveNewProduct(input: z.input<typeof approveNewSchema>)
       return { productId: created.id, name, size, who: req.requestedByName, proposedPrice: req.proposed.price ?? null, branches: created.branches };
     });
     // Personelin önerdiği fiyat değiştirildiyse o da yazılır: "Çilekli Matcha M · 190 ₺ (önerilen 185 ₺) · Ayşe'nin önerisi"
-    const proposed = outcome.proposedPrice !== null && Math.abs(outcome.proposedPrice - data.price) >= 0.005 ? ` (önerilen ${money(outcome.proposedPrice)})` : "";
+    const proposed = outcome.proposedPrice !== null && Math.abs(outcome.proposedPrice - data.price) >= 0.005 ? ` (önerilen ${gecmisTutari(outcome.proposedPrice)})` : ""; // dil-sabit: işlem geçmişi
     const names = outcome.branches.map((id) => selling.find((b) => b.id === id)?.name ?? id);
     await logActivity(
       me,
       "Yeni ürün (öneriden)",
-      `${outcome.name} ${outcome.size} · ${money(data.price)}${proposed} · ${genitive(outcome.who)} önerisi${names.length ? ` · satıldığı şube: ${names.join(", ")}` : ""}`,
+      `${outcome.name} ${outcome.size} · ${gecmisTutari(data.price)}${proposed} · ${genitive(outcome.who, "tr")} önerisi${names.length ? ` · satıldığı şube: ${names.join(", ")}` : ""}`,
       // Tek şubeyse kaydın şubesi o; birden çoksa işletme geneli (Yeni ürün ile aynı)
       outcome.branches.length === 1 ? { branchId: outcome.branches[0] } : outcome.branches.length > 1 ? { branchId: null } : {},
     );

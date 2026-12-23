@@ -4,8 +4,6 @@
 // Çalıştırma: npx tsx --test tests/kor-sayim.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { BLIND_COUNT_GROUP } from "../src/lib/branch-settings/groups";
@@ -24,9 +22,10 @@ import {
 } from "../src/lib/kor-sayim";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const plain = (t: string) => t.replace(/ /g, " ");
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 
 test("ayar: seçilmemişken eski kasadaki şubede açık, kasası AsilPOS olan şubede kapalı; şubenin AsilPOS gününde hiçbir zaman", () => {
   assert.equal(blindCountOn({ setting: null, till: false, asilposDay: false }), true, "Tuzla varsayılan açık");

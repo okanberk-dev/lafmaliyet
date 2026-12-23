@@ -717,7 +717,7 @@ export async function sendTestEmail(): Promise<{ ok: true; recipients: number; s
   const db = getDb();
   const settings = await loadNotifySettings();
   const { to, dropped } = await sendableRecipients(db, await activeDigestEmails(db));
-  if (!to.length) return { ok: false, error: dropped.length ? hataKaydet(ikiDilde((d) => allDroppedSentence("Etkin bildirim adreslerinin", dropped, d))) : odemelerHata.tr.adresEkleyin };
+  if (!to.length) return { ok: false, error: dropped.length ? allDroppedSentence("Etkin bildirim adreslerinin", dropped) : odemelerHata.tr.adresEkleyin };
   const today = todayTR();
   const sample: UpcomingItem = {
     ref: "test:0",

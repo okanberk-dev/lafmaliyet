@@ -20,9 +20,9 @@ import { backfillHedefleri, backfillReference } from "../src/lib/branch-backfill
 import { DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { KESIR_NEDENI, parseAsilposState, rejectionBells, rejectionText, type AsilposRejection } from "../src/lib/asilpos/status";
 import { TIPLI_EKRANLAR, tipKapaliMetni } from "../src/lib/sube-tipi";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 
 let FeatureOff: typeof import("../src/components/panel/feature-off").FeatureOff;
 let SectionTabsSkeleton: typeof import("../src/components/panel/section-tabs").SectionTabsSkeleton;
@@ -58,10 +58,10 @@ test("PN13: Kaçak raporunun iskeleti şubeyi bilmez: ortak açıklama, kafenin 
 test("P3: Zayi ve Tahmini stok yüklenirken sekme çizilmez, yerinde aynı boyda iskelet; içerikte sekmeler bugünkü gibi", () => {
   for (const [f, cagri, sekme] of [
     ["src/app/panel/zayi/page.tsx", '<WasteHeader role="staff" yukleniyor />', '<SectionTabs section="stok" current="/panel/zayi" role={role} tip={tip} para={para} />'],
-    ["src/app/panel/sayim/tahmini/page.tsx", '<Header role="staff" yukleniyor />', '<SectionTabs section="stok" current="/panel/sayim" role={role} tip={tip} para={para} />'],
+    ["src/app/panel/sayim/tahmini/page.tsx", '<Header role="staff" yukleniyor />', '<SectionTabs  section="stok" current="/panel/sayim" role={role} tip={tip} para={para} />'],
   ] as const) {
     const src = read(f);
-    const fallback = src.slice(src.indexOf("fallback={"), src.indexOf("</Suspense>", src.indexOf("fallback={")));
+    const fallback = src.slice(src.lastIndexOf("fallback={"), src.indexOf("</Suspense>", src.lastIndexOf("fallback={")));
     assert.ok(fallback.includes(cagri), `${f}: iskelet yükleniyor kipinde`);
     assert.ok(src.includes(`tabs={yukleniyor ? <SectionTabsSkeleton /> : ${sekme}}`), `${f}: yüklenirken iskelet, sonra tipli sekmeler`);
     // İçerikteki başlıkların hiçbiri yükleniyor kipinde değil
@@ -95,10 +95,10 @@ test("KP-49: tipte kapalı kart şubenin dilinde; Türkçe metin bugünküyle ay
   // Mağazanın kendi "Stock count"ıyla karışmaz
   assert.equal(TIPLI_EKRANLAR.find((e) => e.href === "/panel/sayim")?.en, "Ingredient stock count");
   // Kapı şubenin dilini okur; Türkçe şubede (ve dil verilmezse) FeatureOff bugünkü gibi
-  const kapi = read("src/components/panel/tip-kapisi.tsx");
+  const kapi = readFileSync(join(__dirname, "../src/components/panel/tip-kapisi.tsx"), "utf8");
   assert.match(kapi, /const dil: SubeDili = view\.branches\.find\(\(b\) => b\.id === view\.scope\)\?\.locale === "en" \? "en" : "tr";/);
   assert.match(kapi, /<FeatureOff title=\{m\.baslik\} [^>]*emptyText=\{m\.neden\} dil=\{dil\} \/>/);
-  assert.match(kapi, /<FeatureOff title=\{PARA_KAPALI_BASLIK\} [^>]*emptyText=\{paraKapaliNedeni\(path\)\} \/>/, "para biriminin kartı değişmedi");
+  assert.match(kapi, /<FeatureOff title=\{ekranParaMetin\(dil\)\.baslik\} [^>]*emptyText=\{paraKapaliNedeni\(path, dil\)\} dil=\{dil\} \/>/, "para biriminin kartı kişinin dilinde");
 });
 
 test("KP-49: FeatureOff'un açık şubeler cümlesi şubenin dilinde; Türkçe çıktı bugünkü gibi", () => {

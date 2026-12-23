@@ -42,9 +42,11 @@ import { advanceProblem, balanceWarning } from "../src/lib/staff-advances";
 import { docInputProblem, docKindCountryProblem, docStatusText, docTitle } from "../src/lib/staff-docs";
 import { calisanYokMetni } from "../src/lib/sube-tipi";
 import { epostasizNotu } from "../src/lib/ozet-para";
+import { allDroppedSentence } from "../src/lib/notify-recipients";
 import { odemelerHata } from "../src/lib/odemeler-hata-metin";
 import { odemelerOrtakMetin } from "../src/lib/odemeler-ortak-metin";
 import { digestSummary, repeatLabel } from "../src/lib/reminders";
+import { epostaNedeni } from "../src/lib/staff-errors";
 import { unassignedText } from "../src/lib/upcoming-scope";
 import { resendErrorText } from "../src/server/notify/resend-http";
 import * as v from "../src/lib/vardiya";
@@ -164,7 +166,7 @@ test("maaşlar: ay değeri, SGK uyarısı, bordro kuralı ve bağlantı metinler
   assert.match(sgkOffLegalText({ month: "2026-12", value: 0.1575 }, 0.1975, "en"), /15\.75%/);
   assert.equal(pendingRulesNotice(2030, "en"), "The payroll and withholding tax rules for 2030 haven’t been entered yet (worked out with 2027).");
   assert.match(partTimeUnlinkedText([{ name: "Ayşe" }]), /^Ayşe: Vardiya kişisi bağlı değil/);
-  assert.match(partTimeUnlinkedText([{ name: "Ayşe" }], "en"), /^Ayşe: not linked to a person in Shifts/);
+  assert.match(partTimeUnlinkedText([{ name: "Ayşe" }], "en"), /^Ayşe: not linked to anyone in Shifts/);
 });
 
 test("sabit giderin hatırlatıcı cümlesi: Türkçesi bugünkü, İngilizcede tutar ve ay İngilizce yazılır", async () => {
@@ -237,11 +239,12 @@ test("ödemeler: özet, fark, tekrar ve gönderim yanıtı kişinin dilinde; dil
   const not = [{ sube: { name: "Örnek", currency: "KES" }, sayi: 2 }];
   assert.equal(epostasizNotu(not), "2 ödeme kalemi hiçbir e-postaya girmiyor: şubesi başka para birimiyle çalışıyor (Örnek (KES)), Ödemeler orada kapalı, Türk lirası özetine de katılmaz");
   assert.match(epostasizNotu(not, "en") ?? "", /^2 payments aren’t in any email/);
-  // Günlüğe ve bildirime Türkçesi yazılır; ekran İngilizcesini kayıt defterinden bulur
+  // Günlüğe ve bildirime Türkçesi yazılır; ekran okuyanın dilinde gösterir (epostaNedeni)
   const alan = resendErrorText(403, JSON.stringify({ message: "The ornek.com domain is not verified." }));
   assert.equal(alan, "ornek.com alan adı Resend'de doğrulanmamış; bu adresten e-posta çıkmaz. Doğrulanmış bir gönderen adresi yazın.");
-  assert.match(cozHata(alan, "en"), /^The domain ornek\.com isn’t verified in Resend/);
-  assert.equal(cozHata(resendErrorText(429, ""), "en"), "Resend is getting too many requests now; try again in a little while.");
+  assert.match(epostaNedeni(alan, "en"), /^The domain ornek\.com isn’t verified in Resend/);
+  assert.equal(epostaNedeni(resendErrorText(429, ""), "en"), "Resend is getting too many requests right now; try again a little later.");
+  assert.equal(epostaNedeni(allDroppedSentence("Etkin bildirim adreslerinin", [{ email: "ayse@ornek.com", reason: "staff" }]), "en"), "Active notification addresses: all belong to staff, branch manager or inactive accounts: ayse@ornek.com (staff account).");
 });
 
 test("cümle parçası olan metnin başındaki ve sonundaki boşluk iki dilde de durur", async () => {

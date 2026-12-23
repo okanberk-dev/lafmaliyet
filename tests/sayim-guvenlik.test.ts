@@ -4,12 +4,12 @@
 // Çalıştırma: npx tsx --test tests/sayim-guvenlik.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
-import { countText, mergeCounts, parseCount, staffCountIssue, staffCountMonths, unusualCount } from "../src/app/panel/sayim/logic";
+import { countText, parseCount } from "../src/lib/calc/adet";
+import { mergeCounts, staffCountIssue, staffCountMonths, unusualCount } from "../src/app/panel/sayim/logic";
 import { parseNumberTR } from "../src/lib/calc/expr";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const p = (raw: string, unit: string) => parseCount(raw, unit, parseNumberTR);
 
@@ -85,13 +85,13 @@ test("personel bu ayı, geçen ayı yalnız ilk 10 günde sayar; sunucu çakış
   assert.match(staffCountIssue("staff", "2026-07", late) ?? "", /yöneticiye yazın/);
   assert.equal(staffCountIssue("admin", "2026-10", late), null);
   assert.equal(staffCountIssue("admin", "2025-01", late), null);
-  const stock = readFileSync(join(process.cwd(), "src/server/actions/stock.ts"), "utf8");
-  assert.match(stock, /const monthIssue = staffCountIssue\(me\.role, m\);\s+if \(monthIssue\) throw new UserError\(monthIssue\);/);
+  const stock = yalinKaynak("src/server/actions/stock.ts");
+  assert.match(stock, /if \(staffCountIssue\(me\.role, m, undefined, "tr"\)\) throw new UserError\(staffCountIssue\(me\.role, m\)!\);/);
   assert.match(stock, /return now !== e\.base && now !== e\.qty;/);
-  const extras = readFileSync(join(process.cwd(), "src/app/panel/sayim/actions.ts"), "utf8");
-  assert.match(extras, /const monthIssue = staffCountIssue\(me\.role, m\);\s+if \(monthIssue\) throw new UserError\(monthIssue\);/);
+  const extras = yalinKaynak("src/app/panel/sayim/actions.ts");
+  assert.match(extras, /if \(staffCountIssue\(me\.role, m, undefined, "tr"\)\) throw new UserError\(staffCountIssue\(me\.role, m\)!\);/);
   // Form taban değeri gönderir; ağ hatasında düğmeler kilitli kalmaz
-  const form = readFileSync(join(process.cwd(), "src/app/panel/sayim/stock-form.tsx"), "utf8");
+  const form = yalinKaynak("src/app/panel/sayim/stock-form.tsx");
   assert.match(form, /ingredientId: l\.id, qty: qtyOf\(l\), base: l\.qty/);
   assert.match(form, /\} finally \{\s*setBusy\(false\);/);
 });

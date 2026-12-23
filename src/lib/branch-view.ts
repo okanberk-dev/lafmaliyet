@@ -38,6 +38,7 @@ import { gorunumCipMetin } from "./gorunum-cip-metin";
 import { iscilikMetin } from "./iscilik-metin";
 import { can, canOpen } from "./roles";
 
+
 export const VIEW_MODES = ["sube", "firma"] as const;
 export type ViewMode = (typeof VIEW_MODES)[number];
 

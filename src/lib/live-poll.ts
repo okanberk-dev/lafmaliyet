@@ -19,6 +19,9 @@
  *   içinde karaoke oturumu ya da saatli hatırlatıcı yoksa 10 dakikada bir. Bar ekranı ayrıca siparişler için kendisi
  *   sorar (orders-board.tsx; bildirim kapalıyken 20 sn).
  */
+
+import { canliYoklamaMetin } from "@/lib/canli-yoklama-metin";
+import type { Dil } from "@/lib/dil";
 export const LIVE_POLL = {
   /** Alarm çalarken */
   ringingMs: 15_000,
@@ -80,10 +83,9 @@ export function listensForAlerts(p: { sound: boolean; orderAlerts: boolean; kara
  * cihaz) arka plandaki sekme hiç sormaz, yeniliği öne gelince duyurur. Telefonda (iOS'ta ana
  * ekrana eklenmemiş Safari) arka plandaki sekme durdurulur.
  */
-export function hiddenTabNote(p: { sound: boolean; orderAlerts: boolean; karaokeAlarms: boolean }): string {
-  return listensForAlerts(p, true)
-    ? "Bildirim yokken bilgisayarda arka plandaki sekmede yeni sipariş ve rezervasyon zili 10 dakikaya kadar gecikebilir; telefonda arka plandaki sekme çalmaz."
-    : "Bildirim yokken arka plandaki sekme yeni rezervasyonu ve siparişi ancak öne gelince duyurur.";
+export function hiddenTabNote(p: { sound: boolean; orderAlerts: boolean; karaokeAlarms: boolean }, dil: Dil = "tr"): string {
+  const m = canliYoklamaMetin(dil);
+  return listensForAlerts(p, true) ? m.arkadaCalar : m.arkadaCalmaz;
 }
 
 /**

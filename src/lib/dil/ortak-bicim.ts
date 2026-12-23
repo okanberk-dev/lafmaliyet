@@ -40,13 +40,20 @@ export interface OrtakBicim {
 
   // Kişinin yazdığı sayı
   sayiOku: (raw: string | number | null | undefined) => OkunanSayi;
+  /** Para tutarı: İngilizcede "1.250" (noktadan sonra tam üç hane) belirsizdir */
+  tutarOku: (raw: string | number | null | undefined) => OkunanSayi;
   /** Yüzde puanı yazılır, oran döner: "10,5" / "10.5" → 0,105 */
   yuzdeOku: (raw: string | number | null | undefined) => OkunanSayi;
+  /** Sayım kutusu: KG ve LT'de tek nokta iki dilde de ondalık */
   adetOku: (raw: string, unit: string) => OkunanSayi;
+  /** Sayım kutusu olmayan miktar (ek kalem, mal girişi, paket, eşik); Türkçede birim okunuşu değiştirmez */
+  miktarOku: (raw: string, unit: string) => OkunanSayi;
   // Kutunun dolu gelen yazımı (binlik ayırıcısız)
   sayiGirdisi: (v: number | null | undefined, enCokHane?: number) => string;
   yuzdeGirdisi: (rate: number | null | undefined, maxDecimals?: number) => string;
-  adetGirdisi: (qty: number | null) => string;
+  adetGirdisi: (qty: number | null, unit?: string) => string;
+  /** miktarOku'nun aynı sayıya geri okuduğu yazım */
+  miktarGirdisi: (v: number | null | undefined, unit: string, enCokHane?: number) => string;
 }
 
 const NBSP = "\u00a0";
@@ -57,6 +64,8 @@ const yuvarla = (v: number, hane: number) => {
   const r = Math.round(v * 10 ** hane) / 10 ** hane;
   return Object.is(r, -0) ? 0 : r;
 };
+
+const trGirdi = (v: number | null | undefined, enCokHane = 2) => (yok(v) ? "" : String(yuvarla(v, enCokHane)).replace(".", ","));
 
 const TR_GUNLER = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
 const gunSirasi = (date: string) => (new Date(`${date.slice(0, 10)}T00:00:00Z`).getUTCDay() + 6) % 7;
@@ -74,11 +83,14 @@ export const ORTAK_TR: OrtakBicim = Object.freeze<OrtakBicim>({
   tarih: dateTR,
   tarihSaat: dateTimeTR,
   sayiOku: parseNumberTR,
+  tutarOku: parseNumberTR,
   yuzdeOku: parsePercentInput,
   adetOku: parseCount,
-  sayiGirdisi: (v, enCokHane = 2) => (yok(v) ? "" : String(yuvarla(v, enCokHane)).replace(".", ",")),
+  miktarOku: (raw) => parseNumberTR(raw),
+  sayiGirdisi: trGirdi,
   yuzdeGirdisi: formatPercentInput,
   adetGirdisi: countText,
+  miktarGirdisi: (v, _unit, enCokHane = 3) => trGirdi(v, enCokHane),
 });
 
 // ---------------------------------------------------------------- İngilizce
@@ -142,6 +154,26 @@ function enSayiOku(raw: string | number | null | undefined): OkunanSayi {
   return yuzde ? v / 100 : v;
 }
 
+/** Türkçede binlik, İngilizcede ondalık okunan yazım: "1.250" */
+const NOKTADAN_SONRA_UC = /^[+-]?[1-9]\d{0,2}\.\d{3}$/;
+const ondalikliBirim = (unit: string) => /^(KG|LT)$/i.test(unit.trim());
+
+/** Tutar ve adet: "1.250" bin iki yüz elli de olabilir 1,25 de; kişiye sorulur */
+function enTutarOku(raw: string | number | null | undefined): OkunanSayi {
+  if (typeof raw === "string" && NOKTADAN_SONRA_UC.test(raw.trim().replace(/\s|₺|TL/gi, ""))) return { hata: "belirsiz" };
+  return enSayiOku(raw);
+}
+
+/** Üç ondalık KG ve LT'de olağandır (tartı); öbür birimlerde tutarın kuralı */
+const enMiktarOku = (raw: string, unit: string): OkunanSayi => (ondalikliBirim(unit) ? enSayiOku(raw) : enTutarOku(raw));
+
+/** Kayıtlı 1,333 adet "1.3330" yazılır: kutu kendi yazdığı sayıyı belirsiz bulmaz */
+function enMiktarGirdisi(v: number | null | undefined, unit: string, enCokHane = 3): string {
+  if (yok(v)) return "";
+  const t = String(yuvarla(v, enCokHane));
+  return !ondalikliBirim(unit) && NOKTADAN_SONRA_UC.test(t) ? `${t}0` : t;
+}
+
 export const ORTAK_EN: OrtakBicim = Object.freeze<OrtakBicim>({
   num: enNum,
   pct: (v, digits = 1) => (yok(v) ? "–" : `${enNum(v * 100, digits, digits)}%`),
@@ -164,15 +196,17 @@ export const ORTAK_EN: OrtakBicim = Object.freeze<OrtakBicim>({
   tarih: dateTR,
   tarihSaat: dateTimeTR,
   sayiOku: enSayiOku,
+  tutarOku: enTutarOku,
   yuzdeOku: (raw) => {
     const v = typeof raw === "string" ? enSayiOku(raw.replace(/%/g, "")) : enSayiOku(raw);
     return typeof v === "number" ? v / 100 : v;
   },
-  // KG ve LT'de tek nokta ondalık (parseCount) İngilizcede her birimde öyledir
-  adetOku: (raw) => enSayiOku(raw),
+  adetOku: enMiktarOku,
+  miktarOku: enMiktarOku,
   sayiGirdisi: (v, enCokHane = 2) => (yok(v) ? "" : String(yuvarla(v, enCokHane))),
   yuzdeGirdisi: (rate, maxDecimals = 2) => (yok(rate) ? "" : String(yuvarla(rate * 100, maxDecimals))),
-  adetGirdisi: (qty) => (qty === null ? "" : String(yuvarla(qty, 3))),
+  adetGirdisi: (qty, unit = "KG") => enMiktarGirdisi(qty, unit),
+  miktarGirdisi: enMiktarGirdisi,
 });
 
 /** Türk lirası ailesi olmadan (para birimine hazır ekranların kullandığı parçalar); tanınmayan dil Türkçe */

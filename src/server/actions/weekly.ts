@@ -4,8 +4,9 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { anaParaSubesi, tillBranches } from "@/lib/branches";
-import { dilli } from "@/lib/dil/hata";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { odemelerHata } from "@/lib/odemeler-hata-metin";
+import { epostaNedeni } from "@/lib/staff-errors";
 import { haftalikDurumMetin } from "@/lib/weekly/durum-metin";
 import { weeklyPreviewNote } from "@/lib/notify-recipients";
 import { KAPSAM_METINLERI, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
@@ -73,7 +74,7 @@ export async function sendWeeklySample() {
     const r = await sendWeeklySampleTo(me, new Date());
     // Gidemeyen örneğin satırı da "Son gönderimler"de görünsün
     refresh();
-    if (!r.ok) throw new UserError(r.error);
+    if (!r.ok) throw new UserError(ikiDilde((d) => epostaNedeni(r.error, d)));
     await logActivity(me, "Haftalık özet örneği", `${r.items} madde → ${r.to}`);
     return { to: r.to, items: r.items };
   });

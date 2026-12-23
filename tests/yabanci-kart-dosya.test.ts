@@ -134,7 +134,7 @@ test("3. yabancı şubenin kitabı: hazır ekranların sekmeleri, şubenin para 
     kaynak: [],
     panelAdresi: "",
   } satisfies ReturnType<typeof yabanciYilSummary>;
-  const wb = buildYabanciWorkbook({
+  const girdi: Parameters<typeof buildYabanciWorkbook>[0] = {
     sube: "Nairobi",
     para,
     ay: "2026-11",
@@ -161,7 +161,12 @@ test("3. yabancı şubenin kitabı: hazır ekranların sekmeleri, şubenin para 
       not: { title: "Aylık harcamalar", text: "Şubenin kayıtları." },
     },
     now: new Date("2026-12-16T09:00:00.000Z"),
-  });
+  };
+  const wb = buildYabanciWorkbook(girdi);
+  // Dosyanın adı indiren hesabın markasıyla (docs/DIL.md › Panelin adı): verilmezse bugünkü
+  const adi = (w: typeof wb) => [w.creator, w.worksheets[0].getCell("A1").value];
+  assert.deepEqual(adi(wb), ["L'Affogato", "L'Affogato – Nairobi şubesi raporu"]);
+  assert.deepEqual(adi(buildYabanciWorkbook({ ...girdi, marka: "asil" })), ["Asil yönetim paneli", "Asil yönetim paneli – Nairobi şubesi raporu"]);
   assert.deepEqual(
     wb.worksheets.map((w) => w.name),
     yabanciSekmeler("2026-11"),

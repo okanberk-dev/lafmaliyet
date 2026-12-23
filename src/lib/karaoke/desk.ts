@@ -138,7 +138,7 @@ export function deskWhen(date: string, startHour: number, hours: number, dil: Di
 /** Kapatılan saatin nedeni: sitenin notu "Kapalı: özel etkinlik" → "özel etkinlik"; neden yazılmadıysa null */
 export function blockReason(note: string | null | undefined): string | null {
   const t = (note ?? "").trim();
-  if (!t.startsWith(DESK_BLOCK_NOTE_PREFIX)) return t || null;
+  if (!t.startsWith(DESK_BLOCK_NOTE_PREFIX)) return t || null; // dil-sabit: sitenin notunun başı veridir, ekrana yazılmaz
   const rest = t.slice(DESK_BLOCK_NOTE_PREFIX.length).replace(/^\s*:\s*/, "").trim();
   return rest || null;
 }

@@ -2,6 +2,7 @@ import { BookOpen, CheckCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
@@ -11,11 +12,15 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { ALL_BRANCHES, anaParaSubesi, BRANCH_PARAM, branchScopeLabel, tillBranches, tumuMu } from "@/lib/branches";
 import { priceProduct } from "@/lib/calc/engine";
 import { evaluateExpression } from "@/lib/calc/expr";
+import { formulNedeni } from "@/lib/calc/formul-nedeni";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
-import { num } from "@/lib/format";
 import { isUnpriced } from "@/lib/count-item";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { defaultNewProductBranches } from "@/lib/menu/branches";
+import { onayMetin } from "@/lib/onaylar-metin";
 import { onaylarBosMetni } from "@/lib/perakende/onaylar-metin";
+import { receteOneriMetin } from "@/lib/recete-oneri-metin";
 import { estimateNames, negativeQtyIssue, proposalGroupKey, qtyLabel, sameRecipe, type RecipeSnapshot } from "@/lib/recipe-change";
 import { acikAdres, isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
@@ -25,7 +30,7 @@ import { ekranKapaliHatasi } from "@/server/ekran-tipi";
 import { loadModelOnce } from "@/server/data/model-once";
 import { approvedNewPairs, countPendingRequests, loadReviewQueue } from "@/server/data/recipe-requests";
 import { getDb } from "@/server/db";
-import { magazaDili } from "@/server/dil";
+import { magazaDili, istekDili, sayfaBasligi } from "@/server/dil";
 import { pendingByKindInScope, pendingOutOfScope } from "@/server/staff-requests/branch";
 
 import { categoryFireDefault } from "../urunler/logic";
@@ -37,7 +42,7 @@ import { OpsRequests } from "./ops-section";
 import { RecentDecisions } from "./recent-decisions";
 import { ReviewList, type NewProductEnv, type NewProductItem, type RecentItem, type ReviewItem } from "./review-list";
 
-export const metadata: Metadata = { title: "Onaylar" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => onayMetin(dil).onaylar);
 
 /**
  * Onaylar (docs/ONAYLAR.md): personelin yöneticinin onayına giden istekleri ve önerileri, sırayla kasa, zayi ve ikram,
@@ -47,15 +52,28 @@ export const metadata: Metadata = { title: "Onaylar" };
  */
 export default function ApprovalsPage() {
   return (
+    <Suspense fallback={<PageSkeleton rows={6} />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+async function DilliSayfa() {
+  const dil = await istekDili();
+  const m = onayMetin(dil);
+  return (
     <>
       <PageHeader
-        title="Onaylar"
+        title={m.onaylar}
         path="/panel/onaylar"
-        description="Personelin önerileri ve istekleri: kasa, zayi ve ikram, karaoke, reçete. Ret notunuz personele görünür; tutar yazmayın."
+        dil={dil}
+        description={m.personelinOnerileriVeIstekleri}
         actions={
           // Kapalı ekranın başlığı eylemsiz ve düğme kapalı ekrana götürmez (KP-10, P3): yüklenirken düğme çizili (Tuzla, Marina
           // ve Tümü'de hiç değişmez), kapı kapalı derse kalkar
-          <Suspense fallback={RECETE_DEFTERI}>
+          <Suspense fallback={receteDefteri(dil)}>
             <ReceteDefteriDugmesi />
           </Suspense>
         }
@@ -72,11 +90,13 @@ export default function ApprovalsPage() {
   );
 }
 
-const RECETE_DEFTERI = (
-  <ButtonLink href="/panel/receteler" variant="secondary">
-    <BookOpen size={16} aria-hidden="true" /> Reçete defteri
-  </ButtonLink>
-);
+const receteDefteri = (dil: Dil) => {
+  return (
+    <ButtonLink href="/panel/receteler" variant="secondary">
+      <BookOpen size={16} aria-hidden="true" /> {onayMetin(dil).receteDefteri}
+    </ButtonLink>
+  );
+};
 
 /**
  * Başlığın "Reçete defteri" düğmesi: Onaylar ve Reçete defteri seçili şubenin tipinde ve para biriminde ve kişiye (şubelerle
@@ -86,7 +106,7 @@ async function ReceteDefteriDugmesi() {
   const me = await requireCan("onay", "sube");
   if (kapsamliMi(me) && acikAdres(me, "/panel/receteler") === null) return null;
   const [onaylar, receteler] = await Promise.all([ekranKapaliHatasi("/panel/onaylar"), ekranKapaliHatasi("/panel/receteler")]);
-  return onaylar || receteler ? null : RECETE_DEFTERI;
+  return onaylar || receteler ? null : receteDefteri(await istekDili());
 }
 
 /**
@@ -99,6 +119,7 @@ async function ReceteDefteriDugmesi() {
  */
 async function ApprovalSections() {
   const me = await requireCan("onay", "sube");
+  const m = onayMetin(await istekDili());
   // yönetici-kapsamı: sube işletme geneli bölümler aşağıda `isletme` ile
   const admin = me.role === "admin";
   const menu = (await ekranKapaliHatasi("/panel/receteler")) === null;
@@ -137,7 +158,7 @@ async function ApprovalSections() {
           </Suspense>
         </>
       ) : !menu ? null : (
-        <Notice tone="neutral" size="sm" title="Şubenizin kasa ve zayi / ikram istekleri" text="Reçete önerileri ve karaoke istekleri yöneticinin Onaylar'ında." />
+        <Notice tone="neutral" size="sm" title={m.subenizinKasaVeZayi} text={m.receteOnerileriVeKaraoke} />
       )}
     </div>
   );
@@ -150,6 +171,9 @@ async function ApprovalSections() {
  */
 async function OtherBranchRequests() {
   const me = await requireAdmin("sube");
+  const dil = await istekDili();
+  const m = onayMetin(dil);
+  const { num } = ortakBicim(dil);
   const isletme = isletmeDuzeyi(me) === "admin";
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   const [requests, recipesAll, recipesHere] = await Promise.all([
@@ -163,8 +187,8 @@ async function OtherBranchRequests() {
     <Notice
       tone="neutral"
       size="sm"
-      title={`${branchScopeLabel(scope, branches)} seçili: öbür şubelerde ${num(n)} istek daha onay bekliyor`}
-      action={<NoticeLink href={`/panel/onaylar?${BRANCH_PARAM}=${ALL_BRANCHES}`}>Tümünü göster</NoticeLink>}
+      title={m.seciliOburSubelerdeIstek(branchScopeLabel(scope, branches, dil), num(n))}
+      action={<NoticeLink href={`/panel/onaylar?${BRANCH_PARAM}=${ALL_BRANCHES}`}>{m.tumunuGoster}</NoticeLink>}
     />
   );
 }
@@ -199,34 +223,34 @@ function modelSnapshot(model: Model, productId: number): RecipeSnapshot | null {
 }
 
 /** Önerideki satırın bugünkü ayarlarla miktarı (formül yeniden hesaplanır, okunamazsa öneri anındaki değer) */
-function lineQty(model: Model, l: RecipeSnapshot["items"][number]): number {
-  return lineCheck(model, l).qty;
+function lineQty(model: Model, l: RecipeSnapshot["items"][number], dil: Dil = "tr"): number {
+  return lineCheck(model, l, dil).qty;
 }
 
 /**
  * Önerideki satırın bugünkü ayarlarla miktarı ve onayı engelleyen sorunu: formül eksiye düşüyor (negativeQtyIssue) ya da
  * hesaplanamıyor. Onay eylemleri aynı satırı aynı kuralla reddeder; kart düğmeyi kapatıp nedenini önceden söyler.
  */
-function lineCheck(model: Model, l: RecipeSnapshot["items"][number]): { qty: number; issue: string | null } {
-  if (!l.qtyExpr) return { qty: l.qty, issue: negativeQtyIssue(l, l.qty) };
+function lineCheck(model: Model, l: RecipeSnapshot["items"][number], dil: Dil = "tr"): { qty: number; issue: string | null } {
+  if (!l.qtyExpr) return { qty: l.qty, issue: negativeQtyIssue(l, l.qty, dil) };
   try {
     const qty = evaluateExpression(l.qtyExpr, model.settings);
-    return { qty, issue: negativeQtyIssue(l, qty) };
+    return { qty, issue: negativeQtyIssue(l, qty, dil) };
   } catch (e) {
     return {
       qty: l.qty,
-      issue: `${l.name}: formül hatası (${l.qtyExpr}): ${(e as Error).message}; öneri onaylanamaz. Ayarlar'daki ölçüyü düzeltin ya da öneriyi reddedin`,
+      issue: receteOneriMetin(dil).formulHatasi(l.name, l.qtyExpr, formulNedeni(e, dil)),
     };
   }
 }
 
 /** Reçetenin bugünkü fiyatlarla maliyeti ve maliyet oranı (formüller bugünkü ayarlarla) */
-function economics(model: Model, productId: number, snap: RecipeSnapshot) {
+function economics(model: Model, productId: number, snap: RecipeSnapshot, dil: Dil = "tr") {
   const product = model.productById.get(productId);
   if (!product) return null;
   const lines = snap.items.map((l) => {
     const ing = model.ingById.get(l.ingredientId);
-    return { qty: lineQty(model, l), unitCost: model.unitCost.get(l.ingredientId) ?? 0, vatRate: ing?.vatRate ?? 0, isPackaging: ing?.category === PACKAGING_CATEGORY };
+    return { qty: lineQty(model, l, dil), unitCost: model.unitCost.get(l.ingredientId) ?? 0, vatRate: ing?.vatRate ?? 0, isPackaging: ing?.category === PACKAGING_CATEGORY };
   });
   return priceProduct({ price: product.price, fireOverride: product.fireOverride }, lines, model.settings);
 }
@@ -235,6 +259,7 @@ function economics(model: Model, productId: number, snap: RecipeSnapshot) {
 // para-ağacı: reçete ve ürün fiyatları Türk lirası; bölüm yabancı para birimli şubede çizilmez (ApprovalSections, `menu`)
 async function ApprovalsContent() {
   await requireAdmin("isletme");
+  const dil = await istekDili();
   // Reçete önerileri önerenin şubesine göre (şube ayrımı; "Tümü"de hepsi)
   const scope = await currentBranchScope();
   const [model, queue, branchRows] = await Promise.all([loadModelOnce(), loadReviewQueue(30, scope), listBranches()]);
@@ -269,10 +294,10 @@ async function ApprovalsContent() {
         lines: r.after.items.map((l) => {
           const ing = model.ingById.get(l.ingredientId);
           const unpriced = !!ing && isUnpriced(ing);
-          const { qty, issue } = lineCheck(model, l);
+          const { qty, issue } = lineCheck(model, l, dil);
           return {
             name: l.name,
-            qtyLabel: qtyLabel({ ...l, qty }),
+            qtyLabel: qtyLabel({ ...l, qty }, dil),
             note: l.note,
             qty,
             unitCost: model.unitCost.get(l.ingredientId) ?? 0,
@@ -292,8 +317,8 @@ async function ApprovalsContent() {
     const productId = r.productId;
     const current = modelSnapshot(model, productId);
     const product = model.productById.get(productId);
-    const before = economics(model, productId, r.before);
-    const after = economics(model, productId, r.after);
+    const before = economics(model, productId, r.before, dil);
+    const after = economics(model, productId, r.after, dil);
     return {
       kind: "change",
       id: r.id,
@@ -324,7 +349,7 @@ async function ApprovalsContent() {
       ],
       estimates: estimateNames(r.before, r.after, model.ingById),
       // Ayar öneriden sonra değiştiyse formül eksiye düşebilir: onay olmaz (reviewRecipeChange da reddeder)
-      qtyIssues: [...new Set(r.after.items.flatMap((l) => lineCheck(model, l).issue ?? []))],
+      qtyIssues: [...new Set(r.after.items.flatMap((l) => lineCheck(model, l, dil).issue ?? []))],
     };
   });
   const recent: RecentItem[] = queue.recent.map((r) => ({

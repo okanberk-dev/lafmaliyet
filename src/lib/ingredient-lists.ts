@@ -12,6 +12,7 @@
  */
 
 import { PACKAGING_CATEGORY, PACKAGING_COUNT_GROUP } from "./constants";
+import type { Dil } from "./dil";
 import { foldListName, isListed, listIndex, listName, listNameIssue, type NamedItem, type NamedList } from "./named-list";
 import { PUREE_CATEGORY, SYRUP_CATEGORY } from "./recipe-pump";
 
@@ -132,4 +133,5 @@ function orders(list: NamedList): ReadonlyMap<string, number> {
 export const sortByList = (list: NamedList, keys: Iterable<string>): string[] => [...new Set(keys)].sort((a, b) => listOrder(list, a) - listOrder(list, b));
 
 /** Sayım grubunun ekrandaki adı; grupsuz kalemlerin başlığı ("DİĞER") kendi adıyla */
-export const countGroupName = (groups: NamedList, key: string | null | undefined): string => (key ? listName(groups, key) : NO_COUNT_GROUP);
+export const countGroupName = (groups: NamedList, key: string | null | undefined, dil: Dil = "tr"): string =>
+  key && !(dil === "en" && key === NO_COUNT_GROUP) ? listName(groups, key) : dil === "en" ? "OTHER" : NO_COUNT_GROUP;

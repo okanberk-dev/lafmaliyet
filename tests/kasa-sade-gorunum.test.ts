@@ -3,8 +3,6 @@
 // burada düzenin ve metnin sözleşmesi denetlenir (iş kurallarının kendi testleri ayrı: son-kontrol, asilpos-kasa, …).
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { createElement } from "react";
@@ -18,8 +16,9 @@ import { dayDetailNotes } from "../src/lib/asilpos/gun-ayrinti";
 import { ASILPOS_STAFF_NO_COUNT } from "../src/lib/asilpos/foto";
 import { OKC_PHOTOS_TEXT, PHOTO_KIND_LABEL } from "../src/lib/photo-rules";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 const form = read("src/app/panel/kasa/cash-form.tsx");
 const page = read("src/app/panel/kasa/page.tsx");
 const okc = read("src/app/panel/kasa/okc-card.tsx");

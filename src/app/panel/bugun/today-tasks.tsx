@@ -4,9 +4,11 @@ import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
+import { bugunMetin } from "@/lib/bugun-metin";
+import type { Dil } from "@/lib/dil";
 import { cn } from "@/lib/utils";
 
-import { TASK_BAR, TASK_STYLE } from "../task-style";
+import { TASK_BAR, TASK_STYLE, taskLabel } from "../task-style";
 import { splitTasks, type DayTask } from "./logic";
 import { PhoneFoldBar, PhoneMore, type PhoneFold } from "./phone-more";
 
@@ -20,7 +22,8 @@ import { PhoneFoldBar, PhoneMore, type PhoneFold } from "./phone-more";
  * Sunucu bileşeni: telefondaki düğmeler istemcide (PhoneMore, PhoneFoldBar), geniş ekrandaki Tamamlananlar
  * JavaScript'siz de açılıp kapanır.
  */
-export function TodayTasks({ tasks, admin }: { tasks: DayTask[]; admin: boolean }) {
+export function TodayTasks({ tasks, admin, dil = "tr" }: { tasks: DayTask[]; admin: boolean; dil?: Dil }) {
+  const m = bugunMetin(dil);
   const { now, later, done, next } = splitTasks(tasks);
   // Telefondaki tam kart: sıradaki iş; Şimdi'nin ilki değilse telefona ayrı bir kopyası en üste çizilir (DOM sırası
   // görünen sırayla aynı kalsın diye; geniş ekranda kopya gizli, satır yerinde)
@@ -32,18 +35,18 @@ export function TodayTasks({ tasks, admin }: { tasks: DayTask[]; admin: boolean 
   const rowsOf = (list: DayTask[]) =>
     list.map((t) => (
       <li key={t.key}>
-        <TaskLink task={t} next={false} compact />
+        <TaskLink task={t} next={false} compact dil={dil} />
       </li>
     ));
   const phoneFolds: PhoneFold[] = [
-    ...(later.length ? [{ id: "yapilacaklar-sonra", title: "Sonra", count: later.length, children: rowsOf(later) }] : []),
-    ...(done.length ? [{ id: "yapilacaklar-tamam", title: "Tamamlananlar", count: done.length, children: rowsOf(done) }] : []),
+    ...(later.length ? [{ id: "yapilacaklar-sonra", title: m.sonra, count: later.length, children: rowsOf(later) }] : []),
+    ...(done.length ? [{ id: "yapilacaklar-tamam", title: m.tamamlananlar, count: done.length, children: rowsOf(done) }] : []),
   ];
   return (
     <Card className="min-w-0">
       <CardHeader
         icon={<ListTodo />}
-        title="Yapılacaklar"
+        title={m.yapilacaklar}
         meta={
           tasks.length ? (
             <>
@@ -53,7 +56,7 @@ export function TodayTasks({ tasks, admin }: { tasks: DayTask[]; admin: boolean 
                 ))}
               </span>
               <span className="font-medium whitespace-nowrap text-ink tabular">
-                {done.length} / {tasks.length} tamam
+                {m.tamam2(done.length, tasks.length)}
               </span>
             </>
           ) : undefined
@@ -61,14 +64,14 @@ export function TodayTasks({ tasks, admin }: { tasks: DayTask[]; admin: boolean 
       />
       <div className="space-y-5 px-5 pb-5 max-sm:space-y-3 max-sm:px-4 max-sm:pb-4">
         {now.length ? (
-          <section aria-label="Şimdi">
+          <section aria-label={m.simdi}>
             {/* Telefonda yalnız ekran okuyucuya: orada tek kart + "Diğer N iş" var, Sonra alt satırda (§13: kart ≤ 340 px) */}
-            <h3 className="mb-2 text-[13px] font-semibold text-ink-soft max-sm:sr-only">Şimdi</h3>
+            <h3 className="mb-2 text-[13px] font-semibold text-ink-soft max-sm:sr-only">{m.simdi}</h3>
             <PhoneMore count={others} controls={nowId}>
               <ul id={nowId} className="grid gap-2.5 max-sm:gap-2 sm:grid-cols-2">
                 {leadCopy && lead ? (
                   <li className="sm:hidden">
-                    <TaskLink task={lead} next={lead.key === next?.key} />
+                    <TaskLink task={lead} next={lead.key === next?.key} dil={dil} />
                   </li>
                 ) : null}
                 {now.map((t) => {
@@ -80,7 +83,7 @@ export function TodayTasks({ tasks, admin }: { tasks: DayTask[]; admin: boolean 
                         isLead ? leadCopy && "max-sm:hidden" : "max-sm:hidden max-sm:group-data-[more=open]/more:block",
                       )}
                     >
-                      <TaskLink task={t} next={t.key === next?.key} compact={!isLead} />
+                      <TaskLink task={t} next={t.key === next?.key} compact={!isLead} dil={dil} />
                     </li>
                   );
                 })}
@@ -89,30 +92,30 @@ export function TodayTasks({ tasks, admin }: { tasks: DayTask[]; admin: boolean 
           </section>
         ) : null}
         {later.length ? (
-          <section aria-label="Sonra" className="max-sm:hidden">
-            <h3 className="mb-2 text-[13px] font-semibold text-ink-soft">Sonra</h3>
+          <section aria-label={m.sonra} className="max-sm:hidden">
+            <h3 className="mb-2 text-[13px] font-semibold text-ink-soft">{m.sonra}</h3>
             <ul className="grid gap-2.5 sm:grid-cols-2">
               {later.map((t) => (
                 <li key={t.key}>
-                  <TaskLink task={t} next={false} />
+                  <TaskLink task={t} next={false} dil={dil} />
                 </li>
               ))}
             </ul>
           </section>
         ) : null}
         {done.length ? (
-          <Fold title="Tamamlananlar" count={done.length} className="max-sm:hidden">
+          <Fold title={m.tamamlananlar} count={done.length} className="max-sm:hidden">
             {done.map((t) => (
               <li key={t.key}>
-                <TaskLink task={t} next={false} />
+                <TaskLink task={t} next={false} dil={dil} />
               </li>
             ))}
           </Fold>
         ) : null}
-        {!tasks.length ? <p className="text-sm text-ink-mute">Bugün için iş yok.</p> : null}
+        {!tasks.length ? <p className="text-sm text-ink-mute">{m.bugunIcinIsYok}</p> : null}
         {admin ? (
           <Link href="/panel" className="inline-flex min-h-11 items-center gap-1 text-[13px] text-ink-mute outline-none hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-accent/50 max-sm:hidden">
-            Ayın işleri Genel bakış&apos;ta <ArrowRight size={14} aria-hidden="true" />
+            {m.ayinIsleriGenelBakis} <ArrowRight size={14} aria-hidden="true" />
           </Link>
         ) : null}
         {phoneFolds.length || admin ? (
@@ -124,7 +127,7 @@ export function TodayTasks({ tasks, admin }: { tasks: DayTask[]; admin: boolean 
                   href="/panel"
                   className="relative inline-flex min-h-5 items-center gap-1 text-[13px] text-ink-mute outline-none after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:text-ink hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
-                  Ayın işleri Genel bakış&apos;ta <ArrowRight size={14} aria-hidden="true" />
+                  {m.ayinIsleriGenelBakis} <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               ) : undefined
             }
@@ -152,7 +155,8 @@ function Fold({ title, count, className, children }: { title: string; count: num
  * İşin satırı. `compact`: telefonda tek satır (ad + rozet + ok; açıklama yalnız ekran okuyucuya), geniş ekranda tam
  * kart (sm ve üstünde `max-sm:` sınıflarının etkisi yok).
  */
-function TaskLink({ task: t, next, compact = false }: { task: DayTask; next: boolean; compact?: boolean }) {
+function TaskLink({ task: t, next, compact = false, dil = "tr" }: { task: DayTask; next: boolean; compact?: boolean; dil?: Dil }) {
+  const m = bugunMetin(dil);
   const st = TASK_STYLE[t.status];
   return (
     <Link
@@ -172,7 +176,7 @@ function TaskLink({ task: t, next, compact = false }: { task: DayTask; next: boo
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={cn("flex flex-wrap items-center justify-between gap-x-2 gap-y-1", compact && "max-sm:gap-x-1.5")}>
           <span className="text-sm font-semibold text-ink">{t.title}</span>
-          <Badge tone={st.tone}>{t.badge ?? st.label}</Badge>
+          <Badge tone={st.tone}>{t.badge ?? taskLabel(t.status, dil)}</Badge>
         </span>
         <span className={cn("mt-1 block text-[13px] leading-5 text-pretty break-words text-ink-mute", compact && "max-sm:sr-only")}>{t.detail}</span>
         <span className={cn("mt-auto pt-2.5", compact && "max-sm:hidden")}>
@@ -183,7 +187,7 @@ function TaskLink({ task: t, next, compact = false }: { task: DayTask; next: boo
               next ? "rounded-full bg-ink px-3 py-1.5 text-on-solid max-sm:min-h-11 max-sm:px-4" : "text-ink group-hover:underline",
             )}
           >
-            {next ? <span className="font-normal text-on-solid/70">Sıradaki:</span> : null}
+            {next ? <span className="font-normal text-on-solid/70">{m.siradaki3}</span> : null}
             {t.action}
             <ArrowRight size={14} aria-hidden="true" />
           </span>

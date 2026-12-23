@@ -6,8 +6,6 @@
 // Çalıştırma: npx tsx --test tests/son-kontrol.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { dayTasks, eveningCashText, type DayFacts, type DayTask } from "../src/app/panel/bugun/logic";
@@ -19,8 +17,9 @@ import { ASILPOS_CASH_OUT_TEXT, ASILPOS_STAFF_ENTRY_LINE, staffAsilposEntryClose
 import { ASILPOS_STAFF_BEFORE_DAY_END_TEXT, ASILPOS_STAFF_WRITE_TEXT, staffBeforeAsilposDayEnd } from "../src/lib/asilpos/foto";
 import type { BankPos, PosDayPush } from "../src/lib/asilpos/day";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 const plain = (s: string) => s.replace(/[  ]/g, " ").replace(/⁠/g, "");
 const tr = (local: string) => new Date(`${local}:00+03:00`);
 const STOCK = { month: "2026-11", counted: 0, total: 40, prevMonth: "2026-10", prevHasData: true, prevCounted: 40, prevTotal: 40 };

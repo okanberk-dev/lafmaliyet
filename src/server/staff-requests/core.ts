@@ -35,6 +35,8 @@ import type { DB } from "../db";
 import * as s from "../db/schema";
 import { UserError } from "../user-error";
 
+import { ikiDilde } from "@/lib/dil/hata";
+
 /** Kaldırılan türlerin satırları kuyruklara girmez (src/lib/staff-requests.ts RETIRED_REQUEST_KINDS) */
 const live = () => notInArray(s.staffRequests.kind, [...RETIRED_REQUEST_KINDS]);
 
@@ -168,8 +170,9 @@ export async function createOrUpdateRequest(tx: Tx, me: Actor, input: RequestInp
       .from(r)
       .where(and(mine, eq(r.subject, input.subject), gte(r.createdAt, since))),
   ]);
-  const refusal = limitRefusal(input.kind, { open: open?.n ?? 0, today: today?.n ?? 0, subjectToday: subjectToday?.n ?? 0 });
-  if (refusal) throw new UserError(refusal);
+  const sayilar = { open: open?.n ?? 0, today: today?.n ?? 0, subjectToday: subjectToday?.n ?? 0 };
+  const refusal = limitRefusal(input.kind, sayilar);
+  if (refusal) throw new UserError(ikiDilde((dil) => limitRefusal(input.kind, sayilar, dil) ?? refusal));
   const [row] = await tx
     .insert(r)
     .values({

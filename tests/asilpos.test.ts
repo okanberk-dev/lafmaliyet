@@ -5,8 +5,6 @@
 // Çalıştırma: npx tsx --test tests/asilpos.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
@@ -58,8 +56,9 @@ import { isCountedPosDay, LEGACY_POS_BRANCH_ID, scopeSwitchDay, switchDayFor } f
 import { prefillPlan, type CashPrefill } from "../src/lib/photo-read/kasa";
 import { addDays } from "../src/lib/reminders";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = (f: string) => yalinKaynak(f);
 
 const SECRET = "test-secret-0123456789-abcdefghijklmnop";
 const T = 1760000000;
@@ -576,7 +575,7 @@ test("Kasa formu: AsilPOS düğmesi aynı uygulama kuralından (prefillPlan) ge�
   assert.match(fill, /prefillPlan\(asilpos\.prefill, /);
   assert.match(fill, /setMarks\(\(m\) => planMarks\(m, plan, "asilpos", para\)\)/);
   assert.doesNotMatch(fill, /submitCashReport|start\(/, "düğme kaydetmez");
-  assert.match(form, /AsilPOS&apos;tan doldur/);
+  assert.match(form, /AsilPOS'tan doldur/);
   assert.match(form, /asilpos: \{ badge: "AsilPOS'tan", at: "AsilPOS'ta", take: "AsilPOS'takini yaz" \}/);
   // Kasa eşlemesinin bilgi satırları doldurunca bandın altında
   assert.match(form, /\{asilposNote !== null \? <ReadChecks checks=\{asilpos\.prefill\.checks\} \/> : null\}/);

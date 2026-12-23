@@ -837,12 +837,12 @@ export async function deleteStaffVersion(versionId: number) {
       await assertLegalClosedKept(tx, lock, [v.staffId]);
       return { v, row, prev, uncarried };
     });
-    const yazi = (dil: Dil) => {
-      const soz = giderHata(dil);
+    const yazi = (d: Dil) => {
+      const soz = giderHata(d);
       return [
-      soz.degisikligiGeriAlindiO(row?.name ?? soz.personel, ortakBicim(dil).monthLabel(v.fromMonth), bicim(dil).tl(prev?.netSalary ?? 0)),
+      soz.degisikligiGeriAlindiO(row?.name ?? soz.personel, ortakBicim(d).monthLabel(v.fromMonth), bicim(d).tl(prev?.netSalary ?? 0)),
       uncarried.length
-        ? soz.yemekKartiSonrakiMaasDe(uncarried.length > 1 ? soz.degisikliklerinden : soz.degisikliginden, uncarried.map((x) => ortakBicim(dil).monthLabel(x.fromMonth)).join(", "))
+        ? soz.yemekKartiSonrakiMaasDe(uncarried.length > 1 ? soz.degisikliklerinden : soz.degisikliginden, uncarried.map((x) => ortakBicim(d).monthLabel(x.fromMonth)).join(", "))
         : "",
       ]
         .filter(Boolean)
@@ -1200,7 +1200,7 @@ export async function deleteFixedExpenseVersion(versionId: number) {
     );
     const prev = latestBefore(others, v.fromMonth) ?? row;
     await db.delete(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.id, vid));
-    const yazi = (dil: Dil) => giderHata(dil).degisikligiGeriAlindiOAydan(row?.name ?? giderHata(dil).gider, ortakBicim(dil).monthLabel(v.fromMonth), ortakBicim(dil).paraBicimi(para.birim).tl(prev?.amount ?? 0));
+    const yazi = (d: Dil) => giderHata(d).degisikligiGeriAlindiOAydan(row?.name ?? giderHata(d).gider, ortakBicim(d).monthLabel(v.fromMonth), ortakBicim(d).paraBicimi(para.birim).tl(prev?.amount ?? 0));
     await logActivity(me, "Sabit gider değişikliği geri alındı", yazi("tr"));
     refresh();
     return { message: yazi(dil) };

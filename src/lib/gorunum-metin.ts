@@ -36,7 +36,7 @@ export const gorunumMetin = katalog<GorunumMetinleri>("şube görünümü", {
         label: "Payments and invoices",
         help: "Branch only: the branch’s payments and the invoices assigned to it; also in Today, the bell, Overview and email. Company-wide payments and invoices follow the Company-wide records setting (default: note only).",
         modes: EN_KIP,
-        firmOnly: "Account debt without an invoice and unallocated payments belong to the company in every view (in the Company-wide section)",
+        firmOnly: "Supplier debts without an invoice and unallocated payments belong to the company in every view (in the Whole business section)",
       },
       nakit: {
         label: "Cash plan",

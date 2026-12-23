@@ -90,6 +90,7 @@ function StatBreakdownView({
   const close = () => setOpen(false);
   const { num, paraBicimi, pct } = useKitBicimi();
   const para = paraBicimi(birim);
+  const pay = (v: number) => shareLabel(v, { pct, azPay: m.dokum.azPay });
   const amount = (v: number) => (unit === "count" ? num(v) : unit === "pct" ? pct(v, 1) : exact ? para.money(v) : para.tl(v));
   const toneClass = (tone: PreparedRow["tone"], v: number) =>
     tone === "bad" ? "text-bad" : tone === "warn" ? "text-warn" : tone === "good" ? "text-good" : v < 0 && unit !== "pct" ? "text-bad" : undefined;
@@ -109,7 +110,7 @@ function StatBreakdownView({
         </span>
         <span className="shrink-0 text-right">
           <span className={cn("block text-sm text-ink tabular", toneClass(r.tone, r.amount))}>{r.display ?? amount(r.amount)}</span>
-          {shares && r.share !== null ? <span className="block text-xs text-ink-mute tabular">{shareLabel(r.share)}</span> : null}
+          {shares && r.share !== null ? <span className="block text-xs text-ink-mute tabular">{pay(r.share)}</span> : null}
         </span>
       </>
     );
@@ -143,7 +144,7 @@ function StatBreakdownView({
             {g.noSubtotal ? null : (
               <p className="shrink-0 text-right text-sm font-semibold text-ink tabular">
                 <span className={cn(toneClass(undefined, g.subtotal))}>{g.display ?? amount(g.subtotal)}</span>
-                {shares && g.share !== null ? <span className="ml-1.5 text-xs font-normal text-ink-mute">{shareLabel(g.share)}</span> : null}
+                {shares && g.share !== null ? <span className="ml-1.5 text-xs font-normal text-ink-mute">{pay(g.share)}</span> : null}
               </p>
             )}
           </div>

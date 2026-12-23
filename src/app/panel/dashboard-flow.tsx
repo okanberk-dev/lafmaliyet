@@ -4,9 +4,10 @@ import { motion } from "motion/react";
 
 import { useCalmMotion } from "@/components/ui/motion";
 import { SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
+import { useMetin, useBicim } from "@/components/dil/dil-saglayici";
 import { Well } from "@/components/ui/card";
 import { InfoTip } from "@/components/ui/info-tip";
-import { pct, tl } from "@/lib/format";
+import { genelBakisMetin } from "@/lib/genel-bakis-metin";
 import { cn } from "@/lib/utils";
 
 export interface FlowRow {
@@ -35,6 +36,8 @@ const grow = (reduce: boolean | null, index: number) => (reduce ? { duration: 0 
  * Zararda çubuk giderlerin toplamı kadardır, satışın bittiği yer işaretlenir ve aşan kısım kırmızı çizilir.
  */
 export function MoneyFlow({ rows, netSales, netProfit }: { rows: FlowRow[]; netSales: number; netProfit: number }) {
+  const m = useMetin(genelBakisMetin);
+  const { tl, pct } = useBicim();
   const reduce = useCalmMotion();
   const base = rows.find((r) => r.sign > 0);
   const costs = rows.filter((r) => r.sign < 0).map((r, i) => ({ ...r, shade: SHADES[i % SHADES.length] }));
@@ -46,7 +49,7 @@ export function MoneyFlow({ rows, netSales, netProfit }: { rows: FlowRow[]; netS
 
   const segments = [
     ...costs.map((r) => ({ key: r.label, label: r.label, value: Math.max(0, -r.value), shade: r.shade as string })),
-    ...(netProfit > 0 ? [{ key: "net-kar", label: "Net kâr", value: netProfit, shade: "bg-lime" }] : []),
+    ...(netProfit > 0 ? [{ key: "net-kar", label: m.netKar, value: netProfit, shade: "bg-lime" }] : []),
   ].filter((s) => s.value > 0);
 
   return (
@@ -89,7 +92,7 @@ export function MoneyFlow({ rows, netSales, netProfit }: { rows: FlowRow[]; netS
               />
             </div>
             <p className="mt-1.5 text-xs text-bad">
-              Giderler net satışı <span className="font-semibold tabular">{tl(-netProfit)}</span> aşıyor.
+              {m.giderlerNetSatisi} <span className="font-semibold tabular">{tl(-netProfit)}</span> {m.asiyor}
             </p>
           </>
         ) : null}
@@ -133,6 +136,8 @@ function FlowLine({
   edited?: boolean;
   as?: "div" | "li";
 }) {
+  const m = useMetin(genelBakisMetin);
+  const { tl, pct } = useBicim();
   return (
     // Telefonda alt satır (kalemler) tutarın altına da uzanır: ad ve açıklama dar sütuna sıkışmaz
     <Tag className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 text-sm">
@@ -142,8 +147,8 @@ function FlowLine({
         {label}
         {info ? <InfoTip text={info} className="ml-1.5" /> : null}
         {edited ? (
-          <span className="ml-1.5 text-[11px] font-normal whitespace-nowrap text-info" title="Gelir-gider tablosunda bu aya elle yazılmış tutar var">
-            düzeltildi
+          <span className="ml-1.5 text-[11px] font-normal whitespace-nowrap text-info" title={m.gelirGiderTablosundaBu}>
+            {m.duzeltildi}
           </span>
         ) : null}
       </span>

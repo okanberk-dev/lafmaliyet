@@ -16,7 +16,10 @@
 import { legalCumPrev, legalPayslip } from "../bordro/payroll";
 import type { RuleOverrides } from "../bordro/rules";
 import { DEFAULT_BRANCH_ID } from "../branches";
+import type { Dil } from "../dil";
+import { ortakBicim } from "../dil/ortak-bicim";
 import { monthLabel } from "../format";
+import { giderHata } from "../giderler-hata-metin";
 import { inRange, isPartTime, shiftMonth, staffAt } from "./engine";
 import type { Staff, StaffVersion } from "./types";
 
@@ -82,13 +85,10 @@ export function firstChangedMonth(before: StaffState | null, after: StaffState |
 }
 
 /** Ret metni: hangi kapalı ay, neden, ne yapmalı. `months` kapanmış sürüm 3 aylarının hepsi */
-export function legalLockMessage(name: string, month: string, months: readonly string[]): string {
+export function legalLockMessage(name: string, month: string, months: readonly string[], dil: Dil = "tr"): string {
   const next = shiftMonth([...months].sort()[months.length - 1] ?? month, 1);
-  return (
-    `${name}: ${monthLabel(month)} kapalı ve o ayın personel gideri yasal bordrodan (hesap kuralı sürümü 3, yıl içi birikimli matrahla) hesaplandı; ` +
-    `bu değişiklik kapalı ayın personel rakamını değiştirirdi. Maaş değişikliğini ${monthLabel(next)} ya da sonrasından itibaren girin; ` +
-    `işe başlama ayı, bitiş ayı, şube, çalışma türü ya da geçmiş maaş düzeltilecekse önce dönemi açın (Ayarlar › Dönem kapanışı).`
-  );
+  const ay = ortakBicim(dil).monthLabel;
+  return giderHata(dil).yasalBordroKilidi(name, ay(month), ay(next));
 }
 
 /**

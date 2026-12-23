@@ -4,8 +4,10 @@
  * sahte fetch ve saatle sınar). Anahtarı ve gönderen sırasını resend.ts verir (sendEmail).
  */
 
-import { dilli, hataKaydet } from "@/lib/dil/hata";
-import { odemelerHata } from "@/lib/odemeler-hata-metin";
+import { epostaGonderimMetin } from "@/lib/eposta-gonderim-metin";
+
+/** Nedenin Türkçesi: günlükte, bildirimde ve raporun satırında saklanan metin (okuyanın dilinde: staff-errors.ts epostaNedeni) */
+const NEDEN = epostaGonderimMetin.tr;
 
 /** E-posta eki (ör. gün sonu fotoğrafı); Resend'e base64 gider */
 export interface EmailAttachment {
@@ -51,7 +53,7 @@ export interface SendOptions {
 export type SendResult = { ok: true; id: string | null } | { ok: false; error: string; uncertain?: true };
 
 /** Belirsiz gönderimin ekrandaki metni: ham hata ("…aborted due to timeout") "gitmedi" diye okunur, oysa gitmiş olabilir */
-export const UNCERTAIN_SEND_TEXT = odemelerHata.tr.belirsizGonderim;
+export const UNCERTAIN_SEND_TEXT = NEDEN.belirsiz;
 
 /**
  * Başarısız gönderimin günlüğe, bildirime ve iş kaydına yazılan metni: belirsizse UNCERTAIN_SEND_TEXT, değilse hatanın
@@ -97,22 +99,22 @@ export function resendErrorText(status: number, body: string): string {
   if (!message) message = body.trim().slice(0, 200);
   const m = message.toLowerCase();
   const domain = /the (\S+) domain is not verified/i.exec(message)?.[1];
-  if (domain) return hataKaydet(dilli(odemelerHata, (x) => x.alanAdi(domain)));
-  if (m.includes("only send testing emails")) return odemelerHata.tr.denemeModu;
-  if (m.includes("api key")) return odemelerHata.tr.anahtarGecersiz;
-  if (m.includes("`from`") || m.includes("from field")) return odemelerHata.tr.gonderenGecersiz;
-  if (m.includes("`to`") || m.includes("to field")) return odemelerHata.tr.aliciGecersiz;
-  if (m.includes("quota")) return odemelerHata.tr.kotaDoldu;
-  if (status === 429) return odemelerHata.tr.cokIstek;
-  if (status >= 500) return odemelerHata.tr.yanitYok;
-  return hataKaydet(dilli(odemelerHata, (x) => x.kabulEtmedi(status, message)));
+  if (domain) return NEDEN.alanAdiDogrulanmamis(domain);
+  if (m.includes("only send testing emails")) return NEDEN.denemeModu;
+  if (m.includes("api key")) return NEDEN.anahtarGecersiz;
+  if (m.includes("`from`") || m.includes("from field")) return NEDEN.gonderenGecersiz;
+  if (m.includes("`to`") || m.includes("to field")) return NEDEN.aliciGecersiz;
+  if (m.includes("quota")) return NEDEN.kotaDoldu;
+  if (status === 429) return NEDEN.cokIstek;
+  if (status >= 500) return NEDEN.yanitVermiyor;
+  return message ? NEDEN.kabulEtmediNeden(status, message) : NEDEN.kabulEtmedi(status);
 }
 
 /** Yeniden denenen yanıtlar: çok istek, aynı anahtarlı istek hâlâ işleniyor (409), sağlayıcı hatası */
 const retryable = (status: number) => status === 429 || status === 409 || status >= 500;
 
 export async function postEmail(apiKey: string, msg: EmailMessage, opts: SendOptions = {}, io: SendIo = realIo): Promise<SendResult> {
-  if (!msg.to.length) return { ok: false, error: odemelerHata.tr.bildirimAdresiYok };
+  if (!msg.to.length) return { ok: false, error: NEDEN.adresYok };
   // Geçersiz sayı (NaN, sonsuz) verilmemiş sayılır
   const attempts = Number.isFinite(opts.attempts) ? Math.max(1, Math.floor(opts.attempts!)) : SEND_DEFAULTS.attempts;
   const timeoutMs = Number.isFinite(opts.timeoutMs) ? opts.timeoutMs! : SEND_DEFAULTS.timeoutMs;
@@ -159,11 +161,11 @@ export async function postEmail(apiKey: string, msg: EmailMessage, opts: SendOpt
       break;
     } catch (e) {
       maybeSent = true;
-      failure = { ok: false, error: hataKaydet(dilli(odemelerHata, (m) => m.ulasilamadi((e as Error).message))) };
+      failure = { ok: false, error: NEDEN.ulasilamadi((e as Error).message) };
       if (!last) continue;
       break;
     }
   }
-  if (!failure) return { ok: false, error: odemelerHata.tr.sureYetmedi };
+  if (!failure) return { ok: false, error: NEDEN.sureYetmedi };
   return maybeSent ? { ...failure, uncertain: true } : failure;
 }

@@ -94,7 +94,7 @@ export const dolulukMetin = katalog("karaoke doluluğu", {
   en: {
     karaokeDolulugu: "Karaoke occupancy",
     odaHangiGunVe: "On which days and hours the room is busy or free; income per hour.",
-    ayricaUzatmaSonDakika: "Also extensions, last-minute cancellations and how many days ahead people book. Only administrators see it.",
+    ayricaUzatmaSonDakika: "Also extensions, last-minute cancellations and how many days ahead people book. Only admins see it.",
     karaoke: "Karaoke",
     odaninDoluOlduguSure: "Time the room was busy ÷ all time in the room’s hours. Bookings (extensions included) and timers without a booking count; a session ended early frees the room at that moment; cancellations, payments that ran out and refunds don’t count. Today isn’t counted.",
     doluBirOdaSaatin: "What one busy room hour brings in (VAT included). Fees of bookings paid on the website or to be paid at the till, divided by the hours used in those bookings (without extensions). The money for extensions, walk-in sessions and orders in the room is taken at the till and isn’t linked to a session: it isn’t counted here. The figure per open hour below shows price and occupancy together.",
@@ -150,7 +150,7 @@ export const dolulukMetin = katalog("karaoke doluluğu", {
     herHucreOGun: "Each cell: time the room was busy ÷ time open on that day and hour. Hours until 05:00 are in the row of the day before (like the till day).",
     birHucreSecinO: "Choose a cell: the details of that day and hour appear here.",
     birHucreyeDokununO: "Tap a cell: the details of that day and hour appear here.",
-    saatleriDegistir: "Change the hours",
+    saatleriDegistir: "Change hours",
     aliniyor: "Fetching…",
     siteAyAyOkunuyor: "The website is read month by month; it takes a minute at most.",
     degistir: "Change",

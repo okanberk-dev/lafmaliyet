@@ -4,8 +4,6 @@
 // Çalıştırma: npx tsx --test tests/sube-ayrimi-alanlar-6.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import type ExcelJS from "exceljs";
@@ -33,8 +31,9 @@ import { packageFileName } from "../src/lib/muhasebe/paket";
 import { digestPreviewGroup, previewGroupText, weeklyPreviewNote } from "../src/lib/notify-recipients";
 import { datasetFromSeed, investmentSeed, type SeedData } from "./fixtures/baslangic";
 
-const ROOT = process.cwd();
-const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
 const close = (a: number, b: number, msg: string, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
 
@@ -321,7 +320,7 @@ test("kaynak: İşletme geneli giderler veri kümesinin bayrağı; ekranları ç
   assert.match(harcama, /sharedTotal: branchView && !sharedHidden \?/);
   const gider = read("src/app/panel/giderler/page.tsx");
   assert.match(gider, /const shownInvestments = sharedHidden \? investments\.filter\(\(i\) => i\.branchId !== null\) : investments;/);
-  assert.match(read("src/app/panel/dashboard-fixed.tsx"), /f\.sharedHidden \? ` \$\{SHARED_COSTS_NOTE\}\.`/);
+  assert.match(read("src/app/panel/dashboard-fixed.tsx"), /f\.sharedHidden \? ` \$\{"İşletme geneli giderler bu şubenin kârına girmez \(Tümü'de sayılır\)"\}\.`/);
   // Dışa aktarım işletme geneli yatırımı da aynı kuralla düşürür
   assert.match(read("src/app/api/export/route.ts"), /investments: sharedHidden \? investments\.filter\(\(i\) => i\.branchId !== null\) : investments,/);
 });

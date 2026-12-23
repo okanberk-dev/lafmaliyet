@@ -239,7 +239,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
     ask: yabanci ? tillBranches(open).length > 1 : tillBranches(branchRows).length > 1,
     ...(yabanci || !ortak ? { noShared: true as const } : {}),
   };
-  const note = yabanci ? yabanciKayitNotu("harcamalar", subeYeri(scope, branchRows), para.birim) : null;
+  const note = yabanci ? yabanciKayitNotu("harcamalar", subeYeri(scope, branchRows, dil), para.birim, dil) : null;
 
   return (
     <>

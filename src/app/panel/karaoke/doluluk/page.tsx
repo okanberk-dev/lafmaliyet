@@ -293,7 +293,7 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
                 ))}
               </ul>
             ) : (
-              <p className="text-ink-mute">{insights.reason}</p>
+              <p className="text-ink-mute">{insights.reason /* dil-sabit: cümle zaten kişinin dilinde (insightLines) */}</p>
             )}
           </div>
         </Card>

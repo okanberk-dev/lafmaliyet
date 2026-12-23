@@ -29,7 +29,10 @@
  * Saf: veritabanına ve Next'e bağlı değil.
  */
 
-import { ANA_PARA_BIRIMI, isTuruOf, type SubeTipi } from "./sube-tipi";
+import type { Dil } from "./dil";
+import { ekranParaMetin } from "./ekran-para-metin";
+import { kararHata } from "./karar-hata-metin";
+import { ANA_PARA_BIRIMI, isTuruOf, tipliEkran, type SubeTipi } from "./sube-tipi";
 
 export type EkranParaSinifi = "parasiz" | "para" | "hazir";
 
@@ -256,16 +259,17 @@ export function ekranParadaAcik(href: string, para: string | null | undefined, t
 }
 
 /** Para birimince kapalı ekranın başlığı (sayfa; FeatureOff) */
-export const PARA_KAPALI_BASLIK = "Bu ekran bu şubenin para biriminde henüz gösterilmiyor";
+export const PARA_KAPALI_BASLIK = ekranParaMetin.tr.baslik;
 
-/** Kapalı ekranın, açık olduğu şube kalmadığında (yalnız yabancı şubeler varken) açıklaması */
-export function paraKapaliNedeni(href: string): string {
-  return ekranParaKaydi(href)?.isletmeGeneli
-    ? "İşletme geneli kayıtlar Türk lirasıyla tutulur; Türk lirasıyla çalışan şubelerde açık."
-    : "Türk lirasıyla çalışan şubelerde açık.";
+/** Kapalı ekranın, açık olduğu şube kalmadığında (yalnız yabancı şubeler varken) açıklaması; `dil` kişinin dili */
+export function paraKapaliNedeni(href: string, dil: Dil = "tr"): string {
+  const m = ekranParaMetin(dil);
+  return ekranParaKaydi(href)?.isletmeGeneli ? m.isletmeGeneli : m.lirayla;
 }
 
 /** Para birimince kapalı ekranın eylem reddi ("Aylık harcamalar bu şubenin para biriminde henüz kullanılamıyor") */
-export function paraKapaliHatasiMetni(href: string): string {
-  return `${ekranParaKaydi(href)?.ad ?? "Bu ekran"} bu şubenin para biriminde henüz kullanılamıyor`;
+/** `dil` "en": ekranın kendi İngilizce adı, yoksa "This screen" (eylemlerin reddi menüdeki adı da bilir: src/server/ekran-tipi.ts) */
+export function paraKapaliHatasiMetni(href: string, dil: Dil = "tr"): string {
+  if (dil === "en") return kararHata.en.ekranParadaKapali(tipliEkran(href)?.en ?? kararHata.en.buEkran);
+  return kararHata.tr.ekranParadaKapali(ekranParaKaydi(href)?.ad ?? kararHata.tr.buEkran);
 }

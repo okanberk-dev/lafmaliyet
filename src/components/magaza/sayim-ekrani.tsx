@@ -687,8 +687,7 @@ export function SayimEkrani({
     [acik, turlar, son, sozluk, bm, kuyrukDegistir, bosalt],
   );
 
-  const yerel = dil === "en" ? "en-GB" : "tr-TR";
-  const durumSatiri = `${ilerleme.urun.toLocaleString(yerel)} ${m.farkliUrun} · ${ilerleme.adet.toLocaleString(yerel)} ${m.adet}`;
+  const durumSatiri = m.durumSatiri(ilerleme.urun, ilerleme.adet);
   const uyariSatiri = [bekleyenSayi ? m.bekleyen(bekleyenSayi) : null, !cevrimici ? m.cevrimdisi : gonderim.hata === "oturum_yok" ? m.oturumKapandi : null].filter(Boolean).join(" · ");
   const kameraGorunumu = useMemo(
     (): KameraGorunumu => ({
@@ -831,13 +830,13 @@ export function SayimEkrani({
           <p className="text-2xl font-semibold text-ink tabular-nums" data-ilerleme-urun="">
             {ilerleme.urun.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}
           </p>
-          <p className="text-sm text-ink-mute">{m.farkliUrun}</p>
+          <p className="text-sm text-ink-mute">{m.farkliUrun(ilerleme.urun)}</p>
         </div>
         <div className="rounded-card bg-surface px-4 py-3 ring-1 ring-line">
           <p className="text-2xl font-semibold text-ink tabular-nums" data-ilerleme-adet="">
             {ilerleme.adet.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}
           </p>
-          <p className="text-sm text-ink-mute">{m.adet}</p>
+          <p className="text-sm text-ink-mute">{m.sayacAdedi(ilerleme.adet)}</p>
         </div>
         {belge.kapsam === "bolum" && kapsamUrun != null ? <p className="col-span-2 text-sm text-ink-mute">{m.kapsamUrun(kapsamUrun)}</p> : null}
       </section>

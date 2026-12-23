@@ -4,6 +4,7 @@
  * işaretini metin koyar (docs/DIL.md)
  */
 
+import { cogul } from "@/lib/dil/cogul";
 import { katalog } from "@/lib/dil/katalog";
 import { num } from "@/lib/format";
 
@@ -148,7 +149,7 @@ export const nakitOrtakMetin = katalog("nakit planı ortak", {
     sgkPrimleri: "SGK premiums",
     sgkGununde: "On the day of the SGK reminder",
     ayinSonGunu: "last day of the following month",
-    malFaturalarindan: (gun) => `from the goods invoices of the last ${gun} days, on the supplier’s due date`,
+    malFaturalarindan: (gun) => `from the goods invoices of the last ${cogul(gun, "day", "days")}, on the supplier’s due date`,
     enAzIkiHafta: "needs at least 2 weeks of invoices",
     yillik: "Yearly: add it to Payments to set its day",
     hatirlaticisiVar: "Has a reminder in Payments",
@@ -158,14 +159,14 @@ export const nakitOrtakMetin = katalog("nakit planı ortak", {
     harcamaAyi: (ay, bagli) => `The ${ay} amount in Monthly spending${bagli ? " (linked invoices incl. VAT)" : ""} · spread over the month`,
     subeGunleri: (subeler) => ` (${subeler.map((b) => `${b.ad} ${b.gun} ${b.gun === "1" ? "day" : "days"}`).join(", ")}; the sum of the branch averages)`,
     gunToplami: (gun) => ` (${gun} ${gun === "1" ? "day" : "days"}, the branches added up)`,
-    komisyon: (pay, oran, gun) => `${oran} commission was taken off the ${pay} paid by card; ${gun} open days a month (Settings).`,
+    komisyon: (pay, oran, gun) => `${oran} commission was taken off the ${pay} paid by card; ${cogul(gun, "open day", "open days")} a month (Settings).`,
     kasaKomisyonu: (banka, yemek, pay, gun) =>
-      `The card commission at the branch’s rate (as in Income & expenses, ${banka})${yemek ? ` and the cut on meal cards (at most ${yemek.enCok}, ${yemek.tutar})` : ""} was taken off: ${pay}% of revenue; ${gun} open days a month (Settings).`,
+      `The card commission at the branch’s rate (as in Income & expenses, ${banka})${yemek ? ` and the cut on meal cards (at most ${yemek.enCok}, ${yemek.tutar})` : ""} was taken off: ${pay}% of revenue; ${cogul(gun, "open day", "open days")} a month (Settings).`,
     yarindan: "The estimate starts tomorrow: today’s sales count as part of the money you have.",
     satisKapali: "Sales aren’t in the estimate (turn them on under Included in the estimate).",
     satisKasadan: (rapor, gunler, gunluk, platform) =>
-      `On average ${gunluk} a day, from the ${rapor === "1" ? "1 cash report" : `${rapor} cash reports`} of the last 28 days${gunler} (Z total, without unpaid bills and comps${platform ? `; online platform payments in the Z report (Yemeksepeti, Getir…) are ${platform}, counted on the same day without deductions` : ""}).`,
-    satisPosla: (ay, gunluk, gun) => `Not enough cash reports in the last 28 days; ${gunluk} a day from the till revenue of ${ay} (${gun} open days).`,
+      `On average ${gunluk} a day, from the ${rapor === "1" ? "1 cash report" : `${rapor} cash reports`} of the last 28 days${gunler} (Z total, excluding no charge / comp${platform ? `; online platform payments in the Z report (Yemeksepeti, Getir…) are ${platform}, counted on the same day without deductions` : ""}).`,
+    satisPosla: (ay, gunluk, gun) => `Not enough cash reports in the last 28 days; ${gunluk} a day from the till revenue of ${ay} (${cogul(gun, "open day", "open days")}).`,
     satisYok: "No sales data: no incoming money was counted. The estimate appears as cash reports are entered.",
     kapaliGunler: "Closed days",
     kapaliGunMetni: (sayi, gunler) => `No sales or online income on the ${sayi === 1 ? "1 day" : `${sayi} days`} marked as closed (${gunler}) (Closed days).`,
@@ -174,7 +175,7 @@ export const nakitOrtakMetin = katalog("nakit planı ortak", {
       `${gunluk} a day from the laffogato.net online sales of ${ay} (refunds taken off). They don’t go through the till and are separate from the online platforms in the Z report. The payment provider’s deduction and transfer day aren’t taken into account.`,
     faturalar: "Invoices",
     faturalarMetni: (vade, gecikmis, cari) =>
-      `What is left to pay on unpaid invoices, on the due date. Without a due date, the supplier’s payment days count, otherwise ${vade} days.${gecikmis ? ` ${gecikmis === 1 ? "1 overdue invoice is" : `${gecikmis} overdue invoices are`} written on today.` : ""}${cari ? ` Debts to suppliers without an invoice (${cari}) are definite too, by the same rule.` : ""}`,
+      `What is left to pay on unpaid invoices, on the due date. Without a due date, the supplier’s payment days count, otherwise ${cogul(vade, "day", "days")}.${gecikmis ? ` ${gecikmis === 1 ? "1 overdue invoice is" : `${gecikmis} overdue invoices are`} written on today.` : ""}${cari ? ` Debts to suppliers without an invoice (${cari}) are definite too, by the same rule.` : ""}`,
     hesaptakiOdeme: "Money in the account",
     hesaptakiMetni: "A payment in the supplier’s account that wasn’t counted yet was taken off the debt (starting with the earliest due date).",
     hatirlaticilar: "Reminders",
@@ -201,7 +202,7 @@ export const nakitOrtakMetin = katalog("nakit planı ortak", {
     malAlimi: "Goods",
     malKapali: "New goods invoices aren’t in the estimate (turn them on under Included in the estimate).",
     malMetni: (gun, haftalik, dusen) =>
-      `${haftalik} a week, from the goods invoices of the last ${gun} days. New invoices are paid on the supplier’s due date, those paid on delivery at once.${
+      `${haftalik} a week, from the goods invoices of the last ${cogul(gun, "day", "days")}. New invoices are paid on the supplier’s due date, those paid on delivery at once.${
         dusen.length ? ` ${dusen.map((r) => `The estimate for ${r.ad} was lowered by the ${r.tutar} whose invoice is awaited`).join("; ")}.` : ""
       }`,
     malYok: "The goods estimate needs at least 2 weeks of invoices.",

@@ -9,7 +9,7 @@ import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import {
   branchChecklistRuns,
   branchStaffWrites,
-  CLOSED_TEXT,
+  closedText,
   ClosedDayPayload,
   closedDaysIn,
   closedMarksOf,
@@ -27,7 +27,11 @@ import { DESK_BLOCK_CHANNEL } from "@/lib/karaoke/session";
 import { posZSchema, type PosDayZ } from "@/lib/asilpos/day";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import { isAsilposDay, kasaName } from "@/lib/asilpos/switch";
+import type { Dil } from "@/lib/dil";
+import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { countedTillIds, switchDayFor } from "@/lib/pos/tills";
+import { zBosluguMetin } from "@/lib/istek-notu-metin";
 import { addDays, longDateTR } from "@/lib/reminders";
 import type { StaffRequestStatus } from "@/lib/staff-requests";
 import type { CurrentUser } from "@/server/auth/dal";
@@ -99,6 +103,9 @@ export async function closedMarksOn(day: string, db: Db | Tx = getDb()): Promise
   return closedMarksOf(rows, branches, day);
 }
 
+// Mağazanın sözcüğüyle dönen ret de iki dilde bilinsin (kafeninki kataloğundan kayıtlı)
+hataKaydet(ikiDilde((dil) => isYeriMetni(closedText(dil).refusal, "perakende")));
+
 /**
  * Personelin yazımı (kasadan çıkan, zayi / ikram) kapalı işaretli güne düşüyorsa nedeni; yönetici ve açık gün null.
  * Kapalı satırı yalnız yöneticinin yazımıdır (onaylı). `branchId`: yazımın şubesi (öteki şubenin kapalı günü engellemez)
@@ -108,7 +115,8 @@ export async function closedDayRefusal(date: string, role: "admin" | "staff", db
   if (role === "admin") return null;
   if (!(await isClosedDay(date, db, branchId))) return null;
   const [sube] = branchId ? await db.select({ isTuru: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)) : [];
-  return isYeriMetni(CLOSED_TEXT.refusal, sube?.isTuru);
+  // Kayıtlı metin: yazan eylem ve çekirdek düz metni atar, ekranda okuyanın dilinde çıkar (cozHata)
+  return hataKaydet(ikiDilde((dil) => isYeriMetni(closedText(dil).refusal, sube?.isTuru)));
 }
 
 /**
@@ -173,14 +181,15 @@ async function branchContinuity(
   date: string,
   prev: { branchId: string; date: string; zNo: string | null; counted: number; handed: number },
   next: { date: string; zNo: string | null; opening: number },
+  dil: Dil,
 ): Promise<Pick<ClosedEvidence, "zGap" | "opening">> {
   // Aradaki kapalı günler şubenin kendi günleri (ve işletme geneli): öteki şubenin kapalı günü bu şubede açık gündür
   const shut = new Set(await closedDaysBetween(addDays(prev.date, 1), addDays(next.date, -1), db, prev.branchId));
   let others = 0;
   for (let d = addDays(prev.date, 1); d < next.date; d = addDays(d, 1)) if (d !== date && !shut.has(d)) others++;
   return {
-    zGap: zGapOf(date, prev, next, others),
-    opening: openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: next.date, opening: next.opening }, await kayitParasi(prev.branchId)),
+    zGap: zGapOf(date, prev, next, others, dil),
+    opening: openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: next.date, opening: next.opening }, ortakBicim(dil).paraBicimi((await kayitParasi(prev.branchId)).birim), dil),
   };
 }
 
@@ -200,7 +209,7 @@ async function branchContinuity(
  * açılış sürekliliği her durumda şube başınadır (her şubenin kendi kasası, kendi Z sayacı; docs/SUBE.md): önceki ve
  * sonraki rapor aynı şubenin, şubelerin sonucu mergeBranchContinuity ile birleşir.
  */
-export async function closedDayEvidence(db: Db | Tx, date: string, branchId?: string | null): Promise<ClosedEvidence> {
+export async function closedDayEvidence(db: Db | Tx, date: string, branchId?: string | null, dil: Dil = "tr"): Promise<ClosedEvidence> {
   const w = dayWindow(date);
   const own = (col: typeof s.cashReports.branchId | typeof s.cashOuts.branchId | typeof s.wasteEntries.branchId) => (branchId ? eq(col, branchId) : undefined);
   // Şube şube ayrım yalnız birden çok kasa açıkken: tek kasada bütün şubelerin listesi ve şubesiz personel o kasanındır
@@ -253,7 +262,7 @@ export async function closedDayEvidence(db: Db | Tx, date: string, branchId?: st
   ]);
   const nextOf = new Map(nexts.map((n) => [n.branchId, n]));
   const continuity = mergeBranchContinuity(
-    await Promise.all(prevs.flatMap((prev) => (nextOf.has(prev.branchId) ? [branchContinuity(db, date, prev, nextOf.get(prev.branchId)!)] : []))),
+    await Promise.all(prevs.flatMap((prev) => (nextOf.has(prev.branchId) ? [branchContinuity(db, date, prev, nextOf.get(prev.branchId)!, dil)] : []))),
   );
   // Şube verilince liste ve işlem geçmişi şube şube: şubenin kendisi kırmızı, şubesi belli olmayan uyarı
   const runs = split && branchId ? branchChecklistRuns(lists, branchId) : { own: lists.length, shared: 0 };
@@ -487,7 +496,7 @@ export async function onNextReport(tx: Tx, report: { date: string; branchId: str
   const gap = zGapOf(day, prev, { date: report.date, zNo: report.zNo }, others);
   if (gap?.level === "red") {
     for (const row of rows) {
-      if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, report.branchId, `Z no boşluğu: ${gap.text}`, now);
+      if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, report.branchId, zBosluguMetin.tr.kalkti(gap.text), now);
       else await logIn(tx, null, "Kapalı aralığa rapor girildi", `${longDateTR(day)} kapalı işaretli ama ${gap.text}; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin`, report.branchId);
     }
     return;
@@ -621,7 +630,7 @@ export interface ClosedDayCard {
 }
 
 /** Bekleyen kapalı gün bildirimlerinin kartları (yalnız yönetici; loadCashRequestQueue toplar) */
-export async function closedDayCards(): Promise<ClosedDayCard[]> {
+export async function closedDayCards(dil: Dil = "tr"): Promise<ClosedDayCard[]> {
   const db = getDb();
   const rows = await db
     .select({ ...requestCols, message: s.staffRequests.message, subject: s.staffRequests.subject })
@@ -658,7 +667,7 @@ export async function closedDayCards(): Promise<ClosedDayCard[]> {
       createdAt: r.createdAt.toISOString(),
       message: r.message,
       reason: p.success ? p.data.reason : null,
-      evidence: await closedDayEvidence(db, r.day!, branchId).catch(() => EMPTY_EVIDENCE),
+      evidence: await closedDayEvidence(db, r.day!, branchId, dil).catch(() => EMPTY_EVIDENCE),
       run: runOf(r.day!, allOf.get(branchId)!),
       kasa: kasaName(r.day!, switchDayFor(switchDays, branchId)),
       branchId,

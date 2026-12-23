@@ -6,6 +6,7 @@ import { DEFAULT_POS_RATE } from "@/lib/branches";
 import { currentMonthTR } from "@/lib/calc/engine";
 import type { Settings } from "@/lib/calc/types";
 import { DEFAULT_SETTINGS, settingsFromRows } from "@/lib/constants";
+import { cozHata, dilli, ikiDilde } from "@/lib/dil/hata";
 import {
   BASE_MONTH,
   CALC_VERSION_KEY,
@@ -30,6 +31,7 @@ import {
   type SettingVersion,
   type VersionKey,
 } from "@/lib/month-settings";
+import { ayDegeriMetin } from "@/lib/month-settings-metin";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { open, seal } from "@/server/secret-box";
@@ -72,7 +74,7 @@ export async function loadSettingVersions(db: Reader = getDb(), branchId?: strin
 async function baseValue(db: Reader, key: VersionKey, branchId: string): Promise<number> {
   if (key === POS_RATE_KEY) {
     const [b] = await db.select({ posRate: s.branches.posRate }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
-    if (!b) throw new UserError("Şube bulunamadı");
+    if (!b) throw new UserError(dilli(ayDegeriMetin, (m) => m.ayarSubesiYok));
     return b.posRate ?? DEFAULT_POS_RATE;
   }
   const rows = await db.select().from(s.settings).where(eq(s.settings.key, key));
@@ -159,9 +161,9 @@ async function lockedVersions(tx: Reader, key: VersionKey, branchId: string) {
  */
 export async function applySettingChange(tx: Reader, c: SettingChange, branchName?: string | null): Promise<AppliedChange | null> {
   const branchId = c.key === POS_RATE_KEY ? (c.branchId ?? "") : "";
-  if (c.key === POS_RATE_KEY && !branchId) throw new UserError("Şube seçilmedi");
-  if (!isMonth(c.month)) throw new UserError("Geçerli bir ay seçin");
-  if (!versionValueValid(c.key, c.value)) throw new UserError(`${VERSION_KEY_INFO[c.key].label}: geçersiz değer`);
+  if (c.key === POS_RATE_KEY && !branchId) throw new UserError(dilli(ayDegeriMetin, (m) => m.subeSecilmedi));
+  if (!isMonth(c.month)) throw new UserError(dilli(ayDegeriMetin, (m) => m.gecerliAySecin));
+  if (!versionValueValid(c.key, c.value)) throw new UserError(ikiDilde((dil) => ayDegeriMetin(dil).gecersizDeger(cozHata(VERSION_KEY_INFO[c.key].label, dil))));
   const rows = await lockedVersions(tx, c.key, branchId);
   let sorted = versionsOf(rows.map(toVersion), c.key, branchId);
   const beforeList = listOf(sorted);
@@ -174,7 +176,7 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
   const base = await baseValue(tx, c.key, branchId);
   // Hesap kuralı sürümü: yalnız "şu aydan itibaren", geriye dönmez (kapalı aya dokunma aşağıda closedMonthIn ile)
   const problem = versionChangeProblem(c.key, sorted, base, c.value, c.month, c.mode);
-  if (problem) throw new UserError(problem);
+  if (problem) throw new UserError(ikiDilde((dil) => versionChangeProblem(c.key, sorted, base, c.value, c.month, c.mode, dil) ?? problem));
   const plan = planChange(sorted, base, c.value, c.month, c.mode);
   if (!plan) return null;
   // Sürümü olmayan anahtarın (göçten sonra açılan şube, ayar satırı olmayan anahtar) ilk değişikliği tabanı da başlangıç
@@ -185,9 +187,7 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
   }
   const closed = closedMonthIn(plan.affected, Object.keys((await loadClosedPeriods(tx)).months));
   if (closed) {
-    throw new UserError(
-      `${fromMonthText(closed)} kapalı: bu değişiklik kapalı ayın rakamını değiştirirdi. Kapalı aydan sonraki bir ay seçin ya da önce dönemi açın (Ayarlar › Dönem kapanışı).`,
-    );
+    throw new UserError(ikiDilde((dil) => ayDegeriMetin(dil).kapaliAyDegisirdi(fromMonthText(closed, dil))));
   }
   for (const u of plan.upserts) {
     await tx
@@ -224,25 +224,25 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
  */
 export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, by: string, branchName?: string | null): Promise<string> {
   const branchId = snap.key === POS_RATE_KEY ? snap.branchId : "";
-  if (snap.key === POS_RATE_KEY && !branchId) throw new UserError("Şube seçilmedi");
+  if (snap.key === POS_RATE_KEY && !branchId) throw new UserError(dilli(ayDegeriMetin, (m) => m.subeSecilmedi));
   for (const list of [snap.before, snap.after]) {
     const bad = list.some((v) => !isMonth(v.fromMonth) || !versionValueValid(snap.key, v.value));
-    if (bad || new Set(list.map((v) => v.fromMonth)).size !== list.length) throw new UserError("Geri alınamadı: geçersiz kayıt (sayfayı yenileyin)");
+    if (bad || new Set(list.map((v) => v.fromMonth)).size !== list.length) throw new UserError(dilli(ayDegeriMetin, (m) => m.geriAlinamadiGecersiz));
   }
   const label = VERSION_KEY_INFO[snap.key].label;
   const rows = await lockedVersions(tx, snap.key, branchId);
   if (JSON.stringify(listOf(rows)) !== JSON.stringify(listOf(snap.after))) {
-    throw new UserError(`${label} bu arada yeniden değişti; geri alınamadı. Değeri Ayarlar'dan yeniden girin.`);
+    throw new UserError(ikiDilde((dil) => ayDegeriMetin(dil).buAradaDegisti(cozHata(label, dil))));
   }
   const base = await baseValue(tx, snap.key, branchId);
   const asVersions = (l: readonly { fromMonth: string; value: number }[]) => listOf(l).map((v) => ({ key: snap.key, branchId, ...v }));
   const before = asVersions(snap.before);
   const after = asVersions(snap.after);
   // Hesap kuralı sürümü geriye dönmez: elle hazırlanmış bir "önceki" liste düşen bir sürüm dizisi kuramaz
-  if (snap.key === CALC_VERSION_KEY && !nonDecreasing(before, base)) throw new UserError("Geri alınamadı: geçersiz kayıt (sayfayı yenileyin)");
+  if (snap.key === CALC_VERSION_KEY && !nonDecreasing(before, base)) throw new UserError(dilli(ayDegeriMetin, (m) => m.geriAlinamadiGecersiz));
   const diff = versionDiff(before, after, base);
   const closed = diff ? Object.keys((await loadClosedPeriods(tx)).months).filter(diff.differs).sort()[0] : undefined;
-  if (closed) throw new UserError(`${fromMonthText(closed)} kapalı: geri almak kapalı ayın rakamını değiştirirdi. Önce dönemi açın (Ayarlar › Dönem kapanışı).`);
+  if (closed) throw new UserError(ikiDilde((dil) => ayDegeriMetin(dil).kapaliAyGeriAlma(fromMonthText(closed, dil))));
   const want = new Map(before.map((v) => [v.fromMonth, v.value]));
   const gone = rows.filter((r) => !want.has(r.fromMonth)).map((r) => r.id);
   if (gone.length) await tx.delete(s.settingVersions).where(inArray(s.settingVersions.id, gone));

@@ -96,7 +96,7 @@ describe("yabancı şubede Satışlar'ın kart komisyonu (PN06), veritabanında"
     assert.match(yazi, /Fills in once the till is set up and the switch-over day is entered/, "boş durum yerinde");
     assert.equal(komisyonu(yazi), "1,050 KES");
     assert.doesNotMatch(yazi, /Revenue \(incl\. VAT\)|Items sold/, "satır yokken sıfır ciro ve adet sayacı yok");
-    assert.match(yazi, /\d{4} bilgileri/, "ay bilgisi formu kasa raporlarının değerleriyle");
+    assert.match(yazi, /November 2026 details\s+Filled in from the cash reports;.*From the till\s+From the cash reports \(2 days\)/, "ay bilgisi formu kasa raporlarının değerleriyle");
     await o.db.insert(s.salesLines).values(satirlar);
   });
 

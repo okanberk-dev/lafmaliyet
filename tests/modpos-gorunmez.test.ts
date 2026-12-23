@@ -20,6 +20,8 @@ import { MODPOS_ISARET_KURALI } from "../src/lib/asilpos/modpos-isaret";
 import { kasaName, monthSource } from "../src/lib/asilpos/switch";
 import { BRANCH_POS_SOURCES } from "../src/lib/branches";
 import { SEMA_DOSYALARI } from "./helpers/bolunmus-kaynak";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
 const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "src"], { cwd: root, encoding: "utf8" })
@@ -38,7 +40,7 @@ function code(file: string): { n: number; text: string }[] {
 
 /** Yorumsuz kaynak metni (blok ve tam satır yorumları atılır) */
 const yorumsuz = (file: string) =>
-  readFileSync(join(root, file), "utf8")
+  yalinKaynak(file)
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "");
 
@@ -106,14 +108,14 @@ test("uyumluluk: kasaya giden uç, kaynak değerleri, sıra kuralları, işaret 
   assert.equal(monthSource("2026-12", "2026-11-10"), "asilpos");
   // Rota yolu ve günlük satırı
   assert.ok(existsSync(join(root, "src/app/api/panel/pos/modpos-gunler/route.ts")));
-  const isaret = readFileSync(join(root, "src/lib/asilpos/modpos-isaret.ts"), "utf8");
+  const isaret = turkceKaynak("src/lib/asilpos/modpos-isaret.ts");
   assert.match(isaret, /\[asilpos modpos\] anahtar=/);
   assert.match(isaret, /kaynak=/);
   // Sitenin menü sözleşmesindeki alan adı ve fotoğraf türleri (saklanan belge kayıtları)
-  assert.match(readFileSync(join(root, "src/lib/site-menu/rename.ts"), "utf8"), /modpos: "/);
-  const kinds = readFileSync(join(root, "src/lib/photo-read/common.ts"), "utf8");
+  assert.match(turkceKaynak("src/lib/site-menu/rename.ts"), /modpos: "/);
+  const kinds = turkceKaynak("src/lib/photo-read/common.ts");
   assert.match(kinds, /software_z: "Eski kasa Z raporu"/);
-  assert.match(readFileSync(join(root, "src/lib/asilpos/modpos-gunler.ts"), "utf8"), /"kasa_raporu" \| "foy" \| "ice_aktarim"/);
+  assert.match(turkceKaynak("src/lib/asilpos/modpos-gunler.ts"), /"kasa_raporu" \| "foy" \| "ice_aktarim"/);
 });
 
 test("MK4-b1 kalkanları: Kasa gün görünümünün Karşılaştırma bölümü ve 'farklı' rozeti, föy uyarı kartları, ham XML", () => {
@@ -125,9 +127,9 @@ test("MK4-b1 kalkanları: Kasa gün görünümünün Karşılaştırma bölümü
   assert.match(sheet, /title="Eski kasa kaydı"/);
   const history = yorumsuz("src/app/panel/kasa/cash-history.tsx");
   assert.doesNotMatch(history, /modposDiffs|Eski kasa kaydından farklı|kaydından farklı<\/Badge>/);
-  assert.ok(!/modposDiffs/.test(readFileSync(join(root, "src/lib/cash-attention.ts"), "utf8")));
-  assert.ok(!/modposDiffs/.test(readFileSync(join(root, "src/lib/cash-report-checks.ts"), "utf8")));
-  assert.ok(!/modposDiffs/.test(readFileSync(join(root, "src/app/panel/kasa/report-sheet.tsx"), "utf8")));
+  assert.ok(!/modposDiffs/.test(turkceKaynak("src/lib/cash-attention.ts")));
+  assert.ok(!/modposDiffs/.test(turkceKaynak("src/lib/cash-report-checks.ts")));
+  assert.ok(!/modposDiffs/.test(turkceKaynak("src/app/panel/kasa/report-sheet.tsx")));
   const ladmin = yorumsuz("src/app/panel/kasa/ladmin-report.tsx");
   assert.match(ladmin, /title="Panelde yazılan rapor"/);
   assert.doesNotMatch(ladmin, /title="ladmin"|ladmin&apos;de|aria-label="ladmin/);

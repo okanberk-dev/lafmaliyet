@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 
+import { dilli } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { PARASUT_GROUP } from "@/lib/branch-settings/groups";
 import { tumuMu } from "@/lib/branches";
 import { accountOfBranch, DEFAULT_PARASUT_ACCOUNT, invoiceBranchOf, parasutAccounts, type ParasutAccountInfo } from "@/lib/parasut/accounts";
@@ -59,7 +61,7 @@ export async function isParasutAccount(account: string, db: Reader = getDb()): P
 /** Eylemlerin hesabı: verilmezse seçili şubeninki; verilen hesap geçerli değilse ret */
 export async function parasutAccountInput(raw: unknown): Promise<string> {
   if (raw === undefined || raw === null || raw === "") return parasutAccountForScope();
-  if (typeof raw !== "string" || !(await isParasutAccount(raw))) throw new UserError("Paraşüt hesabı bulunamadı; sayfayı yenileyin");
+  if (typeof raw !== "string" || !(await isParasutAccount(raw))) throw new UserError(dilli(kasaHata, (m) => m.parasutHesabiBulunamadiSayfayiYenileyin));
   return raw;
 }
 
@@ -119,14 +121,14 @@ export const invoiceAccountOf = (row: { parasutAccount: string | null }): string
 export async function beforeParasutLink(tx: Tx, branchId: string) {
   if (branchId === DEFAULT_PARASUT_ACCOUNT) return; // varsayılan şube bağlanamaz (settingLinkError reddeder)
   if (await hasParasutInvoices(branchId, tx)) {
-    throw new UserError("Bu şubenin kendi Paraşüt hesabından fatura geldi; başka şubenin hesabına bağlanamaz (faturalar sahipsiz kalırdı). Yazılımcıya başvurun.");
+    throw new UserError(dilli(kasaHata, (m) => m.buSubeninKendiParasutHesabindan));
   }
   const [running] = await tx
     .select({ id: s.parasutSyncRuns.id })
     .from(s.parasutSyncRuns)
     .where(and(eq(s.parasutSyncRuns.status, "running"), eq(s.parasutSyncRuns.account, branchId), sql`${s.parasutSyncRuns.startedAt} > now() - interval '2 minutes'`))
     .limit(1);
-  if (running) throw new UserError("Bu şubenin Paraşüt eşitlemesi sürüyor; bitince yeniden deneyin.");
+  if (running) throw new UserError(dilli(kasaHata, (m) => m.buSubeninParasutEsitlemesiSuruyor));
   await forgetParasutToken(branchId, tx);
   await forgetParasutConnect(branchId, tx);
   await tx.delete(s.integrationState).where(inArray(s.integrationState.key, parasutAccountKeys(branchId)));

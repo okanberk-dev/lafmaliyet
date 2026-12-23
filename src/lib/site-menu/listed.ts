@@ -1,3 +1,4 @@
+import { kararHata } from "@/lib/karar-hata-metin";
 import { branchSlotFacts, rowsOf, type BranchPriceRule } from "@/lib/prices/branch";
 
 import { pushActor, SITE_UNREACHABLE, siteRefusalText, type PushFailure } from "./push";
@@ -57,7 +58,7 @@ export function homeListedText(homeName: string): string {
 }
 
 /** P10: kalemin son şubesinden "Bu şubede satılmasın" (hiçbir şubede kalmazdı; her yerden kaldırmak "Menüden kaldır") */
-export const LAST_BRANCH_TEXT = 'Ürün başka şubede satılmıyor; tamamen kaldırmak için "Menüden kaldır"ı kullanın.';
+export const LAST_BRANCH_TEXT = kararHata.tr.sonSube;
 
 /**
  * Fiyat bağı kuralının ret metni: `missing` kendi geçerli fiyatı olmayan şubelerin adları, `then` ardından yapılacak

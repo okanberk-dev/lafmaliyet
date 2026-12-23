@@ -8,8 +8,11 @@
  * Katmanlar aydan aya taşınır: geçen ay sayılan malın katmanları bu ayın havuzunun eski ucudur, böylece geçen ay
  * tükenmiş bir parti (daha ucuz eski fatura) yeniden sayılmaz.
  */
-import { monthShort, num, tl } from "../format";
 import { BUILT_IN_INVOICE_CATEGORIES, isSeparateCategory, type InvoiceCategories } from "../invoice-categories";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
+import { birimAdi } from "@/lib/dil/birim";
+import { sayimOrtakMetin } from "@/lib/sayim-metin";
 
 /** Faturanın bir hammaddeye düşen alışı: miktar hammaddenin kendi biriminde (gr, ml, adet), tutar KDV hariç */
 export interface PurchaseLot {
@@ -170,25 +173,25 @@ export function monthShift(month: string, delta: number): string {
 /** Geçen ay sayılmamışsa havuza bu kadar ay geriye kadar fatura girer */
 export const FIFO_LOOKBACK_MONTHS = 12;
 
-/** "18 Eki" (fatura tarihi) */
-const dayShort = (date: string) => `${Number(date.slice(8, 10))} ${monthShort(date.slice(0, 7))}`;
-
 /**
  * Satır ipucu: "2 KG · 18 Eki faturası 412,00 ₺/KG + 0,5 KG · 29 Eyl faturası 380,00 ₺/KG · 0,3 KG faturası
  * bulunamadı: ay sonu fiyatıyla." Başlangıçtan önceki sayımdan taşınan parça "1 KG · Eyl sayımından …". Katmanlar
  * hammaddenin biriminde; `factor` sayım biriminin çarpanı.
  */
-export function layerText(layers: StockLayer[], factor: number, unit: string): string {
+export function layerText(layers: StockLayer[], factor: number, countUnit: string, dil: Dil = "tr"): string {
+  const soz = sayimOrtakMetin(dil);
+  const unit = birimAdi(countUnit, dil);
+  const { num, monthShort, tl } = bicim(dil);
   const f = factor || 1;
   const parts = layers
     .filter((l) => !l.fallback)
     .map((l) =>
       l.countMonth
-        ? `${num(l.qty / f, 3)} ${unit} · ${monthShort(l.countMonth)} sayımından ${tl(l.unitCost * f, 2)}/${unit} (FIFO başlangıcından önce: ay sonu fiyatı)`
-        : `${num(l.qty / f, 3)} ${unit} · ${dayShort(l.date!)} faturası ${tl(l.unitCost * f, 2)}/${unit}`,
+        ? soz.katman.sayimindanFifoBaslangicindanOnce(num(l.qty / f, 3), birimAdi(countUnit, dil, num(l.qty / f, 3)), monthShort(l.countMonth), tl(l.unitCost * f, 2), unit)
+        : soz.katman.faturasi(num(l.qty / f, 3), birimAdi(countUnit, dil, num(l.qty / f, 3)), `${Number(l.date!.slice(8, 10))} ${monthShort(l.date!.slice(0, 7))}`, tl(l.unitCost * f, 2), unit),
     );
   const rest = layers.filter((l) => l.fallback).reduce((a, l) => a + l.qty, 0);
-  const tail = rest > 0 ? `${num(rest / f, 3)} ${unit} faturası bulunamadı: ay sonu fiyatıyla (${tl((layers.find((l) => l.fallback)?.unitCost ?? 0) * f, 2)}/${unit}).` : "";
+  const tail = rest > 0 ? soz.katman.faturasiBulunamadiAySonu(num(rest / f, 3), birimAdi(countUnit, dil, num(rest / f, 3)), tl((layers.find((l) => l.fallback)?.unitCost ?? 0) * f, 2), unit) : "";
   if (!parts.length) return tail;
   return `${parts.join(" + ")}${tail ? ` · ${tail}` : "."}`;
 }

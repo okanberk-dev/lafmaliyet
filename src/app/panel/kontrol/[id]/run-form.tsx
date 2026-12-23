@@ -577,6 +577,7 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
               }}
               className={cn("max-sm:h-12", item.unit ? "pr-12" : "")}
             />
+            {/* dil-sabit: maddenin birimi yöneticinin yazdığı gibi */}
             {item.unit ? <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-ink-mute">{item.unit}</span> : null}
           </div>
           <Button type="submit" disabled={saving} className="shrink-0 max-sm:h-12">

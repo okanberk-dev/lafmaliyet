@@ -6,14 +6,14 @@
 // burada kuralın kendisi ve her yolun kapıya sorduğu. Veritabanında: tests/sube-kilit-db.test.ts.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { DEFAULT_BRANCHES, otherBranchError, type BranchRow } from "../src/lib/branches";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = (p: string) => yalinKaynak(p);
 /** Dosyada `head` ile başlayan işlevin gövdesi (bir sonraki üst düzey tanıma kadar) */
 const body = (src: string, head: string) => {
   const start = src.indexOf(head);
@@ -45,7 +45,7 @@ test("#14 staffBranchRefusal: yönetici sorgusuz serbest; kilit isteğin kullan�
   // Kilit gorunurSubeler'den (lockedBranch); kilitsiz personelde mağaza ve yurt dışı şubesinin kaydı da reddedilir (KP-56 kural b);
   // mağazanın hesabında öbür şubenin adı söylenmez: görünmeyen şube kuralı önce
   assert.match(fn, /const g = await gorunurSubeler\(\);/);
-  assert.match(fn, /return gorunmeyenSubeRet\(g, branchId, "kayit"\) \?\? otherBranchError\(branchId, g\.kutuk, g\.kilit\);/);
+  assert.match(fn, /const ret = \(dil: Dil\) => gorunmeyenSubeRet\(g, branchId, "kayit", dil\) \?\? otherBranchError\(branchId, g\.kutuk, g\.kilit, dil\);/);
   assert.match(body(read("src/server/branch-scope.ts"), "export async function gorunurSubeler("), /const kilit = await lockedBranch\(kutuk\);/);
 });
 

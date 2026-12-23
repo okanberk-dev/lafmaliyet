@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 
 import { subeDili } from "@/lib/dil";
+import { hesapMarkasiOf } from "@/lib/eposta-marka";
 import { todayTR } from "@/lib/reminders";
 import { pdfFileName, weekParam } from "@/lib/vardiya";
 import { can } from "@/lib/roles";
@@ -41,7 +42,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   try {
     const db = getDb();
     const [week, presets] = await Promise.all([loadShiftWeek(db, branch, monday, { roster: false }), loadShiftPresets(branch.id, db)]);
-    const bytes = await renderShiftPdf({ presets, branchName: branch.name, monday, rows: week.rows, updated: week.updated, generatedAt: new Date(), dil: subeDili(branch.locale) });
+    const bytes = await renderShiftPdf({ presets, branchName: branch.name, monday, rows: week.rows, updated: week.updated, generatedAt: new Date(), marka: hesapMarkasiOf(subeler, user), dil: subeDili(branch.locale) });
     return new Response(bytes as Uint8Array<ArrayBuffer>, {
       headers: {
         "Content-Type": "application/pdf",

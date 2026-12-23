@@ -19,7 +19,9 @@
  */
 
 import type { Role } from "../constants";
+import type { Dil } from "../dil";
 import { can, canOpen, isAdmin, type Capability } from "../roles";
+import { subeMetin } from "../sube-metin";
 import { kimlikZorunlu, type SubeTipi } from "../sube-tipi";
 
 import {
@@ -33,6 +35,7 @@ import {
   MAGAZA_URUN_BUL_YOLU,
   MAGAZA_URUNLER_YOLU,
 } from "./magaza-ekranlari";
+import { magazaHesapMetni } from "./magaza-yetkileri-metin";
 
 /** Bugün ekranı (mağaza kartı satırının yolu; ekran mağaza yolunda değil, kafeyle ortak) */
 export const BUGUN_YOLU = "/panel/bugun";
@@ -381,11 +384,11 @@ export function subesizKalamaz(sube: SubeTipi): boolean {
 
 /** Kural a: personelin ya da müdürün şubesi böyle bir şubeden boşaltılmak istendi */
 export function subesizKalamazMetni(ad: string): string {
-  return `${ad} mağaza ya da yurt dışı şubesi: hesabı şubesiz kalamaz. Başka bir şube seçin ya da hesabı pasif yapın`;
+  return magazaHesapMetni.tr.subesizKalamaz(ad);
 }
 
 /** Kural a: açık şubelerin hepsi mağaza ya da yurt dışı şubesiyken şubesiz yeni hesap (hiçbir şubeyi göremezdi) */
-export const SUBESIZ_YENI_HESAP = "Personelin şubesini seçin: açık şubelerin hepsi mağaza ya da yurt dışı şubesi, şubesiz hesap hiçbirini göremez";
+export const SUBESIZ_YENI_HESAP: string = magazaHesapMetni.tr.subesizYeni;
 
 /**
  * Kural a (src/server/actions/settings.ts › userBranch): personel ya da müdür hesabı şubesiz kaydedilecekken ret metni, yoksa
@@ -442,13 +445,13 @@ export function gorunmeyenSubeler<T extends SubeTipi & { id: string }>(subeler: 
 }
 
 /** Kural b, yazım: kilitsiz personel formla göremediği şubeye yazmak istedi (kasa, sayım, zayi, kontrol listesi…) */
-export function gorunmeyenSubeyeYazilmazMetni(ad: string): string {
-  return `${ad} mağaza ya da yurt dışı şubesi; hesabınız bu şubeye bağlı değil, yazamazsınız`;
+export function gorunmeyenSubeyeYazilmazMetni(ad: string, dil: Dil = "tr"): string {
+  return subeMetin(dil).gorunmeyen.yazilmaz(ad);
 }
 
 /** Kural b, kayıt: kilitsiz personel kimliğiyle göremediği şubenin kaydını açmak istedi (kasa raporu, fotoğraf…) */
-export function gorunmeyenSubeninKaydiMetni(ad: string): string {
-  return `Bu kayıt ${ad} şubesinin; hesabınız bu şubeye bağlı değil`;
+export function gorunmeyenSubeninKaydiMetni(ad: string, dil: Dil = "tr"): string {
+  return subeMetin(dil).gorunmeyen.kaydi(ad);
 }
 
 /**

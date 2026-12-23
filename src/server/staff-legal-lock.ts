@@ -5,6 +5,7 @@ import { inArray } from "drizzle-orm";
 import { DEFAULT_PAYROLL_SETTINGS, payrollEngineChanged, type PayrollSettings } from "@/lib/bordro/settings";
 import { ALL_BRANCHES } from "@/lib/branches";
 import { firstChangedMonth, legalLockMessage, legalMonthKey, payrollSettingsLockMessage, type LegalBasis, type StaffState } from "@/lib/calc/legal-lock";
+import { ikiDilde } from "@/lib/dil/hata";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { loadModel } from "@/server/data/dataset";
 import { schema as s, type DB } from "@/server/db";
@@ -96,7 +97,7 @@ export async function assertLegalClosedKept(tx: Tx, snap: LegalLockSnapshot | nu
     const before = snap.before.get(id) ?? null;
     const now = after.get(id) ?? null;
     const month = firstChangedMonth(before, now, months, basis);
-    if (month) throw new UserError(legalLockMessage((now ?? before)!.row.name, month, months));
+    if (month) throw new UserError(ikiDilde((dil) => legalLockMessage((now ?? before)!.row.name, month, months, dil)));
   }
 }
 

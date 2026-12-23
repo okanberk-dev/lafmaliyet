@@ -1,4 +1,8 @@
 import type { PosCompanyCardExpense } from "./day";
+import type { Dil } from "@/lib/dil";
+import { zMetin } from "@/lib/dil/hata";
+import { giderHata } from "@/lib/giderler-hata-metin";
+import { asilposKasaMetin } from "./kasa-metin";
 
 /**
  * AsilPOS'ta şirket kartıyla girilen harcamalar → Aylık harcamalar (AsilPOS 0.35.0, 6 Aralık 2026; sahibin isteği
@@ -22,8 +26,8 @@ export const ASILPOS_CARD_PAYMENT = "kart" as const;
 
 /** Panelde AsilPOS kart kaydının kilitli alanlarının iletisi */
 export const ASILPOS_CARD_TEXT = {
-  edit: "Bu harcama AsilPOS'ta şirket kartıyla girildi; tutarı, günü ve şubesi kasadan gelir (kategori, açıklama ve not düzeltilebilir)",
-  delete: "Bu harcama AsilPOS'ta şirket kartıyla girildi; silinemez (gün yeniden gönderilince geri gelirdi)",
+  edit: zMetin(giderHata, (m) => m.sirketKartiDuzeltme),
+  delete: zMetin(giderHata, (m) => m.sirketKartiSilme),
 } as const;
 
 /** Şubenin, planın gördüğü kaydı */
@@ -190,24 +194,25 @@ export function cardExpenseLines(
 }
 
 /** Satırın durum metni (gün görünümü ve e-posta aynı metni yazar) */
-export function cardLineStateText(l: CardExpenseLine): string {
+export function cardLineStateText(l: CardExpenseLine, dil: Dil = "tr"): string {
+  const soz = asilposKasaMetin(dil);
   switch (l.state) {
     case "yazildi":
       return [
-        "Aylık harcamalar'da",
-        l.passive ? "kategori pasif, düzeltin" : null,
-        l.twin ? "aynı gün aynı tutarda elle girilmiş kayıt var, iki kez sayılmış olabilir" : null,
+        soz.cardExpenses.aylikHarcamalar,
+        l.passive ? soz.cardExpenses.kategoriPasifDuzeltin : null,
+        l.twin ? soz.cardExpenses.ayniGunAyniTutarda : null,
       ]
         .filter(Boolean)
         .join(" · ");
     case "kategorisiz":
-      return "yazılamadı: kategorisiz";
+      return soz.cardExpenses.yazilamadiKategorisiz;
     case "kategori-yok":
-      return "yazılamadı: kategorisi panelde yok";
+      return soz.cardExpenses.yazilamadiKategorisiPaneldeYok;
     case "baska-sube":
-      return "yazılmadı: kimliği başka şubenin kaydında";
+      return soz.cardExpenses.yazilmadiKimligiBaskaSubenin;
     case "yazilmadi":
-      return "Aylık harcamalar'a yazılmadı";
+      return soz.cardExpenses.aylikHarcamalarYazilmadi;
   }
 }
 

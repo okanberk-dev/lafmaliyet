@@ -4,12 +4,15 @@
  * üstü ya da verilen nakit değil "TOPLAM"dır (istem böyle sorar; burada kalem toplamıyla da karşılaştırılır).
  */
 
-import { dateTR, type ParaBicimi } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { kesirAsar } from "@/lib/para";
 import { addDays, longDateTR } from "@/lib/reminders";
 
-import { clean, foldName, IMAGE_ISSUES, ISSUE_TEXT, lowest, printedAmount, round2, tidyStore, UNREADABLE_TEXT, validDay, type Confidence } from "./common";
+import { clean, foldName, IMAGE_ISSUES, lowest, printedAmount, round2, tidyStore, validDay, type Confidence, issueText, unreadableText } from "./common";
 import type { Receipt } from "./schemas";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { fotoMetin } from "./foto-metin";
 
 export type ReceiptDocType = "fis" | "e_arsiv" | "fatura";
 export type ReceiptField = "amount" | "receiptDate" | "store" | "summary" | "vat" | "categoryId";
@@ -88,10 +91,12 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z
  * biriminde (`para`; Türkiye şubesinde Türk lirası, bugünkü metin). Kesirsiz para biriminde küsuratlı okunan toplam
  * metinlere yuvarlanıp yazılmaz (yuvarlanmış sayı fişte yoktur; tutar sanılmasın): metin tutarsız kurulur
  */
-export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBicimi): ReceiptReading {
-  if (raw.documentType === "z_report") return failed("Bu bir Z raporu, kasadan ödenen bir fiş değil.");
-  if (raw.documentType === "bank_pos_end_of_day") return failed("Bu bir banka POS fişi, kasadan ödenen bir fiş değil.");
-  if (!raw.readable || raw.issues.includes("not_a_document")) return failed(UNREADABLE_TEXT);
+export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBicimi, dil: Dil = "tr"): ReceiptReading {
+  const m = fotoMetin(dil);
+  const { tarih: dateTR } = ortakBicim(dil);
+  if (raw.documentType === "z_report") return failed(m.receipt.buBirZRaporu);
+  if (raw.documentType === "bank_pos_end_of_day") return failed(m.receipt.buBirBankaPos);
+  if (!raw.readable || raw.issues.includes("not_a_document")) return failed(unreadableText(dil));
 
   const checks: ReceiptCheck[] = [];
   const confidence: Partial<Record<ReceiptField, Confidence>> = {};
@@ -104,7 +109,7 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBi
   const total = printedAmount(raw.total);
   const amount = total.value !== null && total.value > 0 ? total.value : null;
   if (amount !== null) confidence.amount = total.confidence;
-  if (total.mismatch) checks.push({ fields: ["amount"], level: "warn", text: `Okuma tutarsız (fişte “${clean(raw.total.text, 30) ?? ""}”); fişle karşılaştırın.` });
+  if (total.mismatch) checks.push({ fields: ["amount"], level: "warn", text: m.receipt.okumaTutarsizFisteFisle(clean(raw.total.text, 30) ?? "") });
 
   // KDV: fişteki toplam KDV, yazılmamışsa oran satırlarının toplamı (bizim hesabımız)
   const lines = raw.vatLines.map((l) => printedAmount(l.amount)).filter((a) => a.value !== null);
@@ -116,14 +121,14 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBi
     vat = vatTotal.value;
     confidence.vat = vatTotal.confidence;
     if (linesSum !== null && Math.abs(linesSum - vatTotal.value) >= 0.05) {
-      checks.push({ fields: ["vat"], level: "warn", text: `KDV satırlarının toplamı ${para.money(linesSum)}, fişteki toplam KDV ${para.money(vatTotal.value)}.` });
+      checks.push({ fields: ["vat"], level: "warn", text: m.receipt.kdvSatirlarininToplamiFisteki(para.money(linesSum), para.money(vatTotal.value)) });
     }
   } else if (linesSum !== null) {
     vat = linesSum;
     confidence.vat = linesConfidence;
   }
   if (vat !== null && amount !== null && vat > (amount * 20) / 120 + 0.5) {
-    checks.push({ fields: ["vat"], level: "warn", text: "KDV, toplamın %20'sinden fazla görünüyor; kontrol edin." });
+    checks.push({ fields: ["vat"], level: "warn", text: m.receipt.kdvToplamin20Fazla });
   }
 
   // Ad ve özet serbest metin: yanlışı zararsız, turuncu olmaz (tutarlar ve tarih olur)
@@ -141,20 +146,20 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBi
   else {
     categoryId = ctx.categories.find((c) => c.section === "mal")?.id ?? null;
     confidence.categoryId = "low";
-    checks.push({ fields: ["categoryId"], level: "warn", text: "Kategori seçin." });
+    checks.push({ fields: ["categoryId"], level: "warn", text: m.receipt.kategoriSecin });
   }
 
   const paymentMethod: PaymentMethod | null = raw.paymentMethod === "cash" ? "nakit" : raw.paymentMethod === "card" ? "kart" : raw.paymentMethod === "other" ? "diger" : null;
-  if (paymentMethod === "kart") checks.push({ fields: [], level: "warn", text: "Fiş kartla ödenmiş görünüyor. Para kasadan çıkmadıysa buraya eklemeyin." });
+  if (paymentMethod === "kart") checks.push({ fields: [], level: "warn", text: m.receipt.fisKartlaOdenmisGorunuyor });
 
   // Fatura Paraşüt'ten de gelir: Aylık harcamalar'a ikinci kez yazılmasın (personele pencere ayrı söyler). Paraşüt'ün
   // olmadığı şubede (`ctx.parasut` false) fatura başka yerden gelmez: uyarı yok, gider fiş gibi yazılır
   const invoice = (docType === "e_arsiv" || docType === "fatura") && ctx.parasut !== false;
   if (invoice && !ctx.staff) {
-    checks.push({ fields: [], level: "info", text: `Bu bir ${docType === "e_arsiv" ? "e-Arşiv fatura" : "fatura"}. Paraşüt'e de gelecekse Aylık harcamalar'a eklemeyin.` });
+    checks.push({ fields: [], level: "info", text: m.receipt.buBirParasutDe(docType === "e_arsiv" ? m.receipt.eArsivFatura : m.receipt.fatura) });
   }
 
-  if (amount === null) checks.push({ fields: ["amount"], level: "warn", text: "Toplam okunamadı; tutarı elle yazın." });
+  if (amount === null) checks.push({ fields: ["amount"], level: "warn", text: m.receipt.toplamOkunamadiTutariElle });
   else {
     const items = raw.items.map((i) => printedAmount(i.amount).value).filter((v): v is number => v !== null);
     if (items.length) {
@@ -165,20 +170,20 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBi
         checks.push({
           fields: ["amount"],
           level: "warn",
-          text: kalemler && toplam ? `Kalemlerin toplamı ${kalemler}, fiş toplamı ${toplam}; toplamı fişle karşılaştırın.` : "Kalemlerin toplamı fiş toplamını tutmuyor; toplamı fişle karşılaştırın.",
+          text: kalemler && toplam ? m.receipt.kalemlerinToplamiFisToplami(kalemler, toplam) : m.receipt.kalemlerinToplamiFisToplamini,
         });
       }
     }
     if (amount > LARGE_RECEIPT) {
       const toplam = yazili(amount);
-      checks.push({ fields: ["amount"], level: "warn", text: toplam ? `Tutar alışılmadık büyük (${toplam}); fişle karşılaştırın.` : "Tutar alışılmadık büyük; fişle karşılaştırın." });
+      checks.push({ fields: ["amount"], level: "warn", text: toplam ? m.receipt.tutarAlisilmadikBuyukFisle(toplam) : m.receipt.tutarAlisilmadikBuyukFisle2 });
     }
   }
 
   if (receiptDate) {
     const ahead = dayDiff(ctx.day, receiptDate);
-    if (ahead > 1) checks.push({ fields: ["receiptDate"], level: "warn", text: `Fişin tarihi ileri bir gün (${longDateTR(receiptDate)}).` });
-    else if (ahead < -7) checks.push({ fields: ["receiptDate"], level: "warn", text: `Fişin tarihi ${longDateTR(receiptDate)}; ${-ahead} gün önce. Doğru fiş mi?` });
+    if (ahead > 1) checks.push({ fields: ["receiptDate"], level: "warn", text: m.receipt.fisinTarihiIleriBir(longDateTR(receiptDate, dil)) });
+    else if (ahead < -7) checks.push({ fields: ["receiptDate"], level: "warn", text: m.receipt.fisinTarihiGunOnce(longDateTR(receiptDate, dil), -ahead) });
   }
 
   // Aynı fiş: tutar (±0,01), tarih (±1 gün) ve fiş no ya da mağaza adı tutuyor
@@ -195,7 +200,7 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBi
       checks.push({
         fields: ["amount"],
         level: "warn",
-        text: ctx.staff ? "Bu fiş zaten eklenmiş olabilir; yönetici bakacak." : `Bu fiş zaten eklenmiş olabilir: ${dup.store ?? store ?? "fiş"} · ${para.money(dup.amount)} · ${dateTR(dup.date)}.`,
+        text: ctx.staff ? m.receipt.buFisZatenEklenmis : m.receipt.buFisZatenEklenmis2(dup.store ?? store ?? m.receipt.fis, para.money(dup.amount), dateTR(dup.date)),
       });
     }
   }
@@ -204,7 +209,7 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBi
   const unsure = (Object.keys(confidence) as ReceiptField[]).filter((f) => confidence[f] !== "high" && f !== "categoryId");
   for (const issue of [...new Set(raw.issues)]) {
     if (issue === "not_a_document") continue;
-    checks.push({ fields: IMAGE_ISSUES.includes(issue) ? unsure : [], level: "warn", text: ISSUE_TEXT[issue] });
+    checks.push({ fields: IMAGE_ISSUES.includes(issue) ? unsure : [], level: "warn", text: issueText(dil)[issue] });
   }
 
   return {

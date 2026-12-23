@@ -103,6 +103,10 @@ describe("Yabancı şubenin gösterim açıkları (PN04), veritabanında", { ski
       (await kdv(KENYA.id)).map(([k]) => k),
       ["KDV B %16", "KDV C %0", "KDV E %0"],
     );
+    // İngilizce ekranda bölümlerin adı ve satırları da o dilde (Türkçesi yukarıdaki)
+    const en = (await loadAsilposDayDetail(o.seed.d1, o.db, KENYA.id, "en"))!;
+    assert.deepEqual(en.sections.map((x) => x.title).filter((t) => /Yazarkasa|KDV|iptal|Ödeme|[ğışİ]/.test(t)), []);
+    assert.ok(en.sections.flatMap((x) => x.rows).some(([k]) => k === "VAT B 16%"), JSON.stringify(en.sections));
     assert.deepEqual(await kdv("marina"), [["KDV %10", `matrah ${ANA_PARA_BICIMI.money(1_909.09)} · KDV ${ANA_PARA_BICIMI.money(190.91)}`]]);
   });
 

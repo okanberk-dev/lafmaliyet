@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useMetin, useDil } from "@/components/dil/dil-saglayici";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -15,13 +16,17 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
-import { BRANCH_REQUIRED } from "@/lib/branches";
-import { parseNumberTR } from "@/lib/calc/expr";
-import { ASILPOS_IKRAM_TEXT } from "@/lib/asilpos/ikram";
+import { branchRequired } from "@/lib/branches";
+import { birimAdi } from "@/lib/dil/birim";
+import { ortakBicim, belirsizMi } from "@/lib/dil/ortak-bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { clockTR } from "@/lib/ozel-gun";
 import { longDateTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
-import { matchesChoice, qtyText, WASTE_KIND_LABEL, WASTE_REASONS, type WasteChoice, type WasteKind } from "@/lib/waste";
-import { WASTE_REQUEST_TEXT as T, type WasteDeleteMode } from "@/lib/waste-requests";
+import { matchesChoice, qtyText, wasteKindLabel, WASTE_REASONS, wasteReasonText, type WasteChoice, type WasteKind } from "@/lib/waste";
+import type { WasteDeleteMode } from "@/lib/waste-requests";
+import { zayiMetin } from "@/lib/zayi-ekran-metin";
+import { ikramMetin, zayiIstekMetin } from "@/lib/zayi-metin";
 import { withdrawStaffRequest } from "@/server/actions/staff-requests";
 import { addWasteEntry, deleteWasteEntry } from "@/server/actions/waste";
 import { requestLateWaste, requestWasteDelete } from "@/server/actions/waste-requests";
@@ -103,9 +108,14 @@ export function WasteBoard({
    */
   branches: { id: string; name: string }[];
 }) {
+  const dil = useDil();
+  const m = useMetin(zayiMetin);
   // AsilPOS satırının menü değeri sayfanın para biriminde (P10b; SayfaParasi). Yabancı para birimli şubede sunucu menü
   // değerini göndermez (Türk lirası fiyatlı katalog)
-  const { tl } = useParaBicimi();
+  const T = useMetin(zayiIstekMetin);
+  const zayiNotu = ikramMetin(dil).zayiNote;
+  const { sayiOku, paraBicimi } = ortakBicim(dil);
+  const { tl } = paraBicimi(useParaBicimi().birim);
   const [kind, setKind] = useState<WasteKind>("zayi");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<WasteChoice | null>(null);
@@ -133,7 +143,7 @@ export function WasteBoard({
   const pickable = noProducts ? choices.filter((c) => c.type !== "product") : choices;
   const notCounted = new Set(asilpos?.notCounted ?? []);
   const maybeTwice = new Set(asilpos?.maybeTwice ?? []);
-  const itemLabel = noProducts ? "Hammadde" : "Ürün ya da hammadde";
+  const itemLabel = noProducts ? m.hammadde : m.urunYaDaHammadde;
 
   const results = query.trim() ? pickable.filter((c) => matchesChoice(c, query)).slice(0, MAX_RESULTS) : [];
   // Son girilen kalemler: aynı şey çoğu gün tekrar eder (bir dokunuşla seçilsin)
@@ -152,11 +162,12 @@ export function WasteBoard({
   function submit() {
     // Miktar alanındaki Enter düğmenin kilidini atlar (denetim UI-01): kayıt sürerken ikinci gönderim yok
     if (sending.current || pending) return;
-    if (!picked) return void toast.error(`Önce ${itemLabel.toLocaleLowerCase("tr")} seçin`);
-    const n = parseNumberTR(qty);
-    if (n === null || n <= 0) return void (toast.error("Miktarı yazın (ör. 1 ya da 0,5)"), document.getElementById("zi-miktar")?.focus());
+    if (!picked) return void toast.error(m.onceSecin(itemLabel.toLocaleLowerCase(dil)));
+    const n = sayiOku(qty);
+    if (belirsizMi(n)) return void (toast.error(sayiMetin(dil).belirsiz), document.getElementById("zi-miktar")?.focus());
+    if (n === null || n <= 0) return void (toast.error(m.miktariYazinOr1), document.getElementById("zi-miktar")?.focus());
     if (late && message.trim().length < 3) return void (toast.error(T.messageShort), document.getElementById("zi-aciklama")?.focus());
-    if (!branchId) return void (setBranchTried(true), toast.error(BRANCH_REQUIRED), document.getElementById("zi-sube")?.focus());
+    if (!branchId) return void (setBranchTried(true), toast.error(branchRequired(dil)), document.getElementById("zi-sube")?.focus());
     const input = {
       branchId,
       date,
@@ -173,14 +184,14 @@ export function WasteBoard({
         if (late) {
           const res = await requestLateWaste({ ...input, message: message.trim(), clientKey });
           if (!res.ok) return void toast.error(res.error);
-          toast.success(`Onaya gönderildi: ${picked.name} ${qtyText(n, picked.type === "product" ? "adet" : picked.unit)}`);
+          toast.success(m.onayaGonderildi(picked.name, qtyText(n, picked.type === "product" ? "adet" : picked.unit, dil)));
           setMessage("");
         } else {
           const res = await addWasteEntry({ ...input, clientKey });
           // Sunucu miktarı reddettiyse ("Ürün adetle girilir") düzeltilecek alan miktar
           if (!res.ok) return void (toast.error(res.error), document.getElementById("zi-miktar")?.focus());
           // Aynı anahtarla yazılmış kayıt vardı (yanıtı yolda kalan gönderimin tekrarı): yenisi açılmadı
-          toast.success(`${res.data.repeated ? "Zaten kaydedilmişti" : WASTE_KIND_LABEL[kind]}: ${res.data.name} ${qtyText(res.data.qty, res.data.unit)}`);
+          toast.success(`${res.data.repeated ? m.zatenKaydedilmisti : wasteKindLabel(kind, dil)}: ${res.data.name} ${qtyText(res.data.qty, res.data.unit, dil)}`);
         }
         setClientKey(crypto.randomUUID());
         setPicked(null);
@@ -202,7 +213,7 @@ export function WasteBoard({
     start(async () => {
       const res = await requestWasteDelete({ id: target.id, message: askReason.trim(), clientKey: crypto.randomUUID() });
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`Silme isteği gönderildi: ${target.name} ${qtyText(target.qty, target.unit)}`);
+      toast.success(m.silmeIstegiGonderildi(target.name, qtyText(target.qty, target.unit, dil)));
       setAsking(null);
       setAskReason("");
     });
@@ -212,7 +223,7 @@ export function WasteBoard({
     start(async () => {
       const res = await withdrawStaffRequest(id);
       if (!res.ok) return void toast.error(res.error);
-      toast.success("İstek geri çekildi");
+      toast.success(m.istekGeriCekildi);
     });
   }
 
@@ -221,7 +232,7 @@ export function WasteBoard({
     start(async () => {
       const res = await deleteWasteEntry(removing.id);
       if (!res.ok) return void toast.error(res.error);
-      toast.success("Kayıt silindi");
+      toast.success(m.kayitSilindi);
       setRemoving(null);
     });
   }
@@ -233,15 +244,15 @@ export function WasteBoard({
       <Card>
         <CardHeader
           icon={late ? <Send /> : <Gift />}
-          title={late ? T.lateTitle : "Yeni kayıt"}
-          description={late ? `${longDateTR(date)} · ${T.lateHint}` : `${longDateTR(date)} · ödenmeyen ve atılan her şey`}
+          title={late ? T.lateTitle : m.yeniKayit}
+          description={late ? `${longDateTR(date, dil)} · ${T.lateHint}` : m.odenmeyenVeAtilanHer(longDateTR(date, dil))}
         />
         <div className="space-y-4 px-5 pb-5">
           {branches.length > 1 ? (
             // "Tümü" seçili ve birden çok kasa açık: kayıt hangi şubenin, varsayılan yok (sessizce Tuzla'ya inmez)
-            <Field label="Şube" htmlFor="zi-sube">
+            <Field label={m.sube} htmlFor="zi-sube">
               <Select id="zi-sube" value={branchId ?? ""} onChange={(e) => setBranchPick(e.target.value || null)} aria-invalid={(branchTried && !branchId) || undefined}>
-                {branchId ? null : <option value="">Şube seçin</option>}
+                {branchId ? null : <option value="">{m.subeSecin}</option>}
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -251,7 +262,7 @@ export function WasteBoard({
             </Field>
           ) : null}
           <Segmented<WasteKind>
-            label="Kayıt türü"
+            label={m.kayitTuru}
             value={kind}
             onChange={(k) => {
               setKind(k);
@@ -259,18 +270,17 @@ export function WasteBoard({
               if (asilpos?.closed && k === "ikram" && picked?.type === "product") setPicked(null);
             }}
             options={[
-              { value: "zayi", label: "Zayi (atıldı, bozuldu)" },
-              { value: "ikram", label: "İkram (ödenmedi)" },
+              { value: "zayi", label: m.zayiAtildiBozuldu },
+              { value: "ikram", label: m.ikramOdenmedi },
             ]}
           />
           {noProducts ? (
             <Notice tone="neutral" size="sm" title={asilpos.note} />
           ) : asilpos && kind === "zayi" ? (
-            <Notice tone="neutral" size="sm" title={ASILPOS_IKRAM_TEXT.zayiNote} />
+            <Notice tone="neutral" size="sm" title={zayiNotu} />
           ) : kind === "ikram" ? (
             <p className="text-xs leading-5 text-ink-mute">
-              Uygulamadaki ödülle (damga kartı, davet kuponu) verilen içecek ikram değildir: bar ekranına uygulama siparişi olarak düşer ve online satışta sayılır. Buraya
-              da girilirse malzemesi iki kez düşülür.
+              {m.uygulamadakiOdulleDamgaKarti}
             </p>
           ) : null}
           {picked ? (
@@ -278,10 +288,10 @@ export function WasteBoard({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-ink">{picked.name}</p>
                 <p className="text-xs text-ink-mute">
-                  {picked.type === "product" ? "Menü ürünü · malzemesi reçeteden düşer" : `Hammadde · ${picked.group}`}
+                  {picked.type === "product" ? m.menuUrunuMalzemesiReceteden : m.hammadde2(picked.group)}
                 </p>
               </div>
-              <IconButton label="Başka kalem seç" onClick={() => setPicked(null)}>
+              <IconButton label={m.baskaKalemSec} onClick={() => setPicked(null)}>
                 <X size={16} />
               </IconButton>
             </div>
@@ -300,7 +310,7 @@ export function WasteBoard({
                         choose(results[0]);
                       }
                     }}
-                    placeholder={noProducts ? "ör. süt, şurup" : "ör. latte, süt, kruvasan"}
+                    placeholder={noProducts ? m.orSutSurup : m.orLatteSutKruvasan}
                     className="pl-9"
                     autoComplete="off"
                     enterKeyHint="search"
@@ -308,20 +318,20 @@ export function WasteBoard({
                 </div>
               </Field>
               {results.length ? (
-                <ul className="divide-y divide-line overflow-hidden rounded-card ring-1 ring-line" aria-label="Arama sonuçları">
+                <ul className="divide-y divide-line overflow-hidden rounded-card ring-1 ring-line" aria-label={m.aramaSonuclari}>
                   {results.map((c) => (
                     <li key={`${c.type}:${c.id}`}>
                       <button type="button" onClick={() => choose(c)} className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left hover:bg-panel pointer-coarse:py-3">
                         <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{c.name}</span>
-                        <span className="shrink-0 text-xs text-ink-mute">{c.type === "product" ? c.group : `${c.group} · ${c.unit}`}</span>
+                        <span className="shrink-0 text-xs text-ink-mute">{c.type === "product" ? c.group : `${c.group} · ${birimAdi(c.unit, dil)}`}</span>
                       </button>
                     </li>
                   ))}
                 </ul>
               ) : query.trim() ? (
-                <p className="text-sm text-ink-mute">Eşleşen {itemLabel.toLocaleLowerCase("tr")} yok.</p>
+                <p className="text-sm text-ink-mute">{m.eslesenYok(itemLabel.toLocaleLowerCase(dil))}</p>
               ) : recent.length ? (
-                <div className="flex flex-wrap gap-2" aria-label="Son girilenler">
+                <div className="flex flex-wrap gap-2" aria-label={m.sonGirilenler}>
                   {recent.map((c) => (
                     <button
                       key={`${c.type}:${c.id}`}
@@ -337,7 +347,7 @@ export function WasteBoard({
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-            <Field label={`Miktar${picked ? ` (${picked.unit})` : ""}`} htmlFor="zi-miktar">
+            <Field label={m.miktar(picked ? ` (${birimAdi(picked.unit, dil)})` : "")} htmlFor="zi-miktar">
               <NumberInput
                 id="zi-miktar"
                 inputMode={picked?.type === "product" ? "numeric" : "decimal"}
@@ -349,11 +359,12 @@ export function WasteBoard({
                 enterKeyHint="done"
               />
             </Field>
-            <Field label="Not" htmlFor="zi-not" hint="isteğe bağlı">
-              <Input id="zi-not" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder={kind === "ikram" ? "ör. masa 4, doğum günü" : "ör. son kullanma tarihi"} autoComplete="off" />
+            <Field label={m.not} htmlFor="zi-not" hint={m.istegeBagli}>
+              <Input id="zi-not" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder={kind === "ikram" ? m.orMasa4Dogum : m.orSonKullanmaTarihi} autoComplete="off" />
             </Field>
           </div>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Neden">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={m.neden}>
+            {/* dil-sabit: kayda yazılan neden; ekrandaki adı wasteReasonText ile */}
             {WASTE_REASONS[kind].map((r) => (
               <button
                 key={r}
@@ -366,33 +377,33 @@ export function WasteBoard({
                   reason === r ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line hover:text-ink",
                 )}
               >
-                {r}
+                {wasteReasonText(r, dil)}
               </button>
             ))}
           </div>
           {late ? (
-            <Field label={T.messageLabel} htmlFor="zi-aciklama" hint="zorunlu">
+            <Field label={T.messageLabel} htmlFor="zi-aciklama" hint={m.zorunlu}>
               <Textarea
                 id="zi-aciklama"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows={2}
                 maxLength={300}
-                placeholder="ör. akşam girmeyi unuttum, kapanışta döküldü"
+                placeholder={m.orAksamGirmeyiUnuttum}
               />
             </Field>
           ) : null}
           <Button size="lg" className="w-full" onClick={submit} disabled={pending || !picked}>
             {late ? <Send size={16} /> : <Plus size={16} />}{" "}
-            {pending ? (late ? "Gönderiliyor…" : "Kaydediliyor…") : late ? T.send : `${WASTE_KIND_LABEL[kind]} olarak kaydet`}
+            {pending ? (late ? m.gonderiliyor : m.kaydediliyor) : late ? T.send : m.olarakKaydet(wasteKindLabel(kind, dil))}
           </Button>
         </div>
       </Card>
 
       <Card>
         <CardHeader
-          title={longDateTR(date)}
-          description={entries.length ? `${counts.zayi} zayi · ${counts.ikram} ikram` : "Bu gün kayıt yok"}
+          title={longDateTR(date, dil)}
+          description={entries.length ? m.zayiIkram3(counts.zayi, counts.ikram) : m.buGunKayitYok}
         />
         {entries.length || pendingLate.length ? (
           <ul className="divide-y divide-line border-t border-line">
@@ -401,7 +412,7 @@ export function WasteBoard({
                 <Badge tone="amber">{T.pending}</Badge>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium break-words text-ink">{r.item}</p>
-                  <p className="text-xs break-words text-ink-mute">{["Geç kayıt isteği", r.reason].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs break-words text-ink-mute">{[m.gecKayitIstegi, r.reason && wasteReasonText(r.reason, dil)].filter(Boolean).join(" · ")}</p>
                 </div>
                 <Button size="sm" variant="ghost" onClick={() => withdraw(r.id)} disabled={pending} className="min-h-11 sm:min-h-8">
                   <Undo2 size={14} /> {T.withdraw}
@@ -414,10 +425,10 @@ export function WasteBoard({
               const mineAsk = asks.find((a) => a.mine);
               return (
                 <li key={e.id} className="flex flex-wrap items-start gap-3 px-5 py-3">
-                  <Badge tone={e.kind === "zayi" ? "red" : "blue"}>{WASTE_KIND_LABEL[e.kind]}</Badge>
+                  <Badge tone={e.kind === "zayi" ? "red" : "blue"}>{wasteKindLabel(e.kind, dil)}</Badge>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium break-words text-ink">
-                      {e.name} <span className="font-normal text-ink-mute tabular">· {qtyText(e.qty, e.unit)}</span>
+                      {e.name} <span className="font-normal text-ink-mute tabular">· {qtyText(e.qty, e.unit, dil)}</span>
                       {/* "Tümü"de birden çok kasa açıkken kaydın şubesi (şube kapsamı C P2-7) */}
                       {branches.length > 1 ? (
                         <Badge tone="gray" className="ml-1.5 align-middle">
@@ -426,23 +437,23 @@ export function WasteBoard({
                       ) : null}
                     </p>
                     <p className="text-xs break-words text-ink-mute">
-                      {[e.reason, e.note, e.createdByName, new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date(e.createdAt))]
+                      {[e.reason && wasteReasonText(e.reason, dil), e.note, e.createdByName, clockTR(e.createdAt)]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
                     {lateBadges[e.id] || asks.length || notCounted.has(e.id) || maybeTwice.has(e.id) ? (
                       <p className="mt-1 flex flex-wrap gap-1.5">
-                        {notCounted.has(e.id) ? <Badge tone="gray">{ASILPOS_IKRAM_TEXT.notCounted}</Badge> : null}
+                        {notCounted.has(e.id) ? <Badge tone="gray">{ikramMetin(dil).notCounted}</Badge> : null}
                         {maybeTwice.has(e.id) ? (
                           // Uzun uyarı: telefonda satıra sığsın diye kırılır
                           <Badge tone="amber" className="rounded-lg whitespace-normal">
-                            {ASILPOS_IKRAM_TEXT.maybeTwice}
+                            {ikramMetin(dil).maybeTwice}
                           </Badge>
                         ) : null}
                         {lateBadges[e.id] ? <Badge tone="gray">{lateBadges[e.id]}</Badge> : null}
                         {asks.map((a) => (
                           <Badge key={a.requestId} tone="amber">
-                            {a.by} silinmesini istedi
+                            {m.silinmesiniIstedi(a.by)}
                           </Badge>
                         ))}
                       </p>
@@ -453,7 +464,7 @@ export function WasteBoard({
                       <Undo2 size={14} /> {T.withdraw}
                     </Button>
                   ) : del === "direct" ? (
-                    <IconButton label={`${e.name} kaydını sil`} tone="danger" onClick={() => setRemoving(e)} disabled={pending}>
+                    <IconButton label={m.kaydiniSil(e.name)} tone="danger" onClick={() => setRemoving(e)} disabled={pending}>
                       <Trash2 size={15} />
                     </IconButton>
                   ) : del === "request" ? (
@@ -468,36 +479,37 @@ export function WasteBoard({
         ) : (
           <p className="border-t border-line px-5 py-6 text-sm text-ink-mute">
             {asilpos?.closed
-              ? "Atılan bir şey ya da hammadde ikramı olduysa buraya girin; ürün ikramı AsilPOS'ta işaretlenir. Ay sonu stok farkı böyle açıklanır."
-              : "Atılan ya da ikram edilen her şeyi buraya girin; ay sonu stok farkı böyle açıklanır."}
+              ? m.atilanBirSeyYa
+              : m.atilanYaDaIkram}
           </p>
         )}
         {asilpos ? (
           // AsilPOS'un ikram ve zayi satırları salt okunur: kasada işaretlendi, tüketime oradan girer
-          <section aria-label={ASILPOS_IKRAM_TEXT.listTitle} className="border-t border-line px-5 py-4">
+          <section aria-label={ikramMetin(dil).listTitle} className="border-t border-line px-5 py-4">
             <h3 className="text-sm font-semibold text-ink">
-              {ASILPOS_IKRAM_TEXT.listTitle}
+              {ikramMetin(dil).listTitle}
               {asilpos.branchName ? ` · ${asilpos.branchName}` : ""}
             </h3>
             {!asilpos.received ? (
-              <p className="mt-1 text-sm text-ink-mute">{asilpos.past ? ASILPOS_IKRAM_TEXT.waitingPast : ASILPOS_IKRAM_TEXT.waiting}</p>
+              <p className="mt-1 text-sm text-ink-mute">{asilpos.past ? ikramMetin(dil).waitingPast : ikramMetin(dil).waiting}</p>
             ) : asilpos.lines.length ? (
               <ul className="mt-2 space-y-2">
                 {asilpos.lines.map((l, i) => (
                   <li key={i} className="flex flex-wrap items-start gap-x-3 gap-y-0.5 text-sm">
-                    <Badge tone={l.kind === "zayi" ? "red" : "blue"}>{WASTE_KIND_LABEL[l.kind]}</Badge>
+                    <Badge tone={l.kind === "zayi" ? "red" : "blue"}>{wasteKindLabel(l.kind, dil)}</Badge>
                     <div className="min-w-0 flex-1">
                       <p className="font-medium break-words text-ink">
-                        {l.name} <span className="font-normal text-ink-mute tabular">· {qtyText(l.qty, "adet")}</span>
+                        {l.name} <span className="font-normal text-ink-mute tabular">· {qtyText(l.qty, "adet", dil)}</span>
                       </p>
                       {l.reason || l.unmatched || l.service ? (
                         <p className="text-xs break-words text-ink-mute">
-                          {[l.reason, l.unmatched ? ASILPOS_IKRAM_TEXT.unmatched : null, l.service ? ASILPOS_IKRAM_TEXT.service : null].filter(Boolean).join(" · ")}
+                          {/* dil-sabit: neden sunucuda kişinin dilinde yazıldı (asilposReasonText) */}
+                          {[l.reason, l.unmatched ? ikramMetin(dil).unmatched : null, l.service ? ikramMetin(dil).service : null].filter(Boolean).join(" · ")}
                           {l.unmatched && asilpos.settingsHref ? (
                             <>
                               {" · "}
                               <Link href={asilpos.settingsHref} className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
-                                Ayarlar › AsilPOS&apos;ta bağlayın
+                                {m.ayarlarAsilposTaBaglayin}
                               </Link>
                             </>
                           ) : null}
@@ -509,7 +521,7 @@ export function WasteBoard({
                 ))}
               </ul>
             ) : (
-              <p className="mt-1 text-sm text-ink-mute">{ASILPOS_IKRAM_TEXT.none}</p>
+              <p className="mt-1 text-sm text-ink-mute">{ikramMetin(dil).none}</p>
             )}
           </section>
         ) : null}
@@ -519,30 +531,30 @@ export function WasteBoard({
         onClose={() => setRemoving(null)}
         onConfirm={remove}
         pending={pending}
-        title={removing ? `${removing.name} kaydı silinsin mi?` : "Kayıt silinsin mi?"}
-        description="Yanlış girildiyse silin; stok tutarlılığından da çıkar."
-        confirmLabel="Sil"
+        title={removing ? m.kaydiSilinsinMi(removing.name) : m.kayitSilinsinMi}
+        description={m.yanlisGirildiyseSilinStok}
+        confirmLabel={m.sil}
       />
       <Dialog
         open={asking !== null}
         onClose={() => setAsking(null)}
-        title={asking ? `${asking.name} kaydının silinmesini isteyin` : T.deleteAsk}
+        title={asking ? m.kaydininSilinmesiniIsteyin(asking.name) : T.deleteAsk}
         size="sm"
         footer={
           <>
             <Button variant="ghost" onClick={() => setAsking(null)} disabled={pending} className="max-sm:bg-panel">
-              Vazgeç
+              {m.vazgec}
             </Button>
             <Button variant="danger" onClick={askDelete} disabled={pending}>
-              {pending ? "Gönderiliyor…" : T.deleteAsk}
+              {pending ? m.gonderiliyor : T.deleteAsk}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
-          <p className="text-sm text-ink-mute">Yönetici onaylarsa kayıt silinir; o zamana kadar listede kalır.</p>
-          <Field label={T.reasonLabel} htmlFor="zi-sil-neden" hint="zorunlu">
-            <Textarea id="zi-sil-neden" value={askReason} onChange={(e) => setAskReason(e.target.value)} rows={2} maxLength={300} placeholder="ör. iki kez girilmiş" />
+          <p className="text-sm text-ink-mute">{m.yoneticiOnaylarsaKayitSilinir}</p>
+          <Field label={T.reasonLabel} htmlFor="zi-sil-neden" hint={m.zorunlu}>
+            <Textarea id="zi-sil-neden" value={askReason} onChange={(e) => setAskReason(e.target.value)} rows={2} maxLength={300} placeholder={m.orIkiKezGirilmis} />
           </Field>
         </div>
       </Dialog>

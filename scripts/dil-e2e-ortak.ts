@@ -27,6 +27,7 @@ export interface Sayfa {
   fill(s: string, v: string): Promise<void>;
   setViewportSize(o: { width: number; height: number }): Promise<void>;
   keyboard: { press(k: string): Promise<void> };
+  emulateMedia(o: { media: "screen" | "print" }): Promise<void>;
   screenshot(o: Record<string, unknown>): Promise<unknown>;
   on(olay: "pageerror", f: (e: Error) => void): void;
   $$(s: string): Promise<Oge[]>;
@@ -93,6 +94,99 @@ export async function hazirla(sql: postgres.Sql, parola: string): Promise<Record
     cikti[k] = { id: r.id, ad, eposta };
   }
   return cikti;
+}
+
+export const TR_MAGAZA = "e2e-dil-try";
+export const TR_MAGAZA_ADI = "Moda E2E";
+/** Mağazaya bağlı müdür ve personel (şube, rol): Kenya mağazasında ve Türkiye mağazasında */
+const MAGAZA_KISILERI = {
+  keMudur: { ad: "Shop Manager E2E", eposta: "e2e-dil-ke-manager@ornek.test", rol: "manager", sube: MAGAZA },
+  kePersonel: { ad: "Shop Staff E2E", eposta: "e2e-dil-ke-staff@ornek.test", rol: "staff", sube: MAGAZA },
+  trMudur: { ad: "Moda Manager E2E", eposta: "e2e-dil-tr-manager@ornek.test", rol: "manager", sube: TR_MAGAZA },
+  trPersonel: { ad: "Moda Staff E2E", eposta: "e2e-dil-tr-staff@ornek.test", rol: "staff", sube: TR_MAGAZA },
+} as const;
+export type MagazaKisiAdi = keyof typeof MAGAZA_KISILERI;
+
+/**
+ * İki deneme mağazasının (Kenya ve Türkiye) kişileri ve içeriği: ürünler, iç depolar, kasanın son bildirdiği stok ve her
+ * belge türünden her durumda bir belge. Adlar harfsiz: ekranda Türkçe harf görülürse veri değil kaçmış metindir. Eski koşunun
+ * kayıtları önce silinir. `hazirla`dan sonra çağrılır
+ */
+export async function magazaHazirla(sql: postgres.Sql, parola: string): Promise<Record<MagazaKisiAdi, Kisi>> {
+  await sql`INSERT INTO branches (id, name, kind, pos_source, active, sort_order, country, currency, business_type, sector, locale, features)
+            VALUES (${TR_MAGAZA}, ${TR_MAGAZA_ADI}, 'fiziksel', 'asilpos', true, 49, 'TR', 'TRY', 'perakende', 'ev_yasam', 'tr', string_to_array('barkod,varyant,stok,malkabul,sayim', ','))
+            ON CONFLICT (id) DO UPDATE SET active = true, locale = 'tr'`;
+  await sql`UPDATE branches SET features = string_to_array('barkod,varyant,stok,malkabul,sayim,icdepo', ',') WHERE id IN (${MAGAZA}, ${TR_MAGAZA})`;
+  const hash = await hashPassword(parola);
+  const cikti = {} as Record<MagazaKisiAdi, Kisi>;
+  for (const k of Object.keys(MAGAZA_KISILERI) as MagazaKisiAdi[]) {
+    const { ad, eposta, rol, sube } = MAGAZA_KISILERI[k];
+    const [r] = await sql<{ id: number }[]>`
+      INSERT INTO users (name, email, role, branch_id, password_hash) VALUES (${ad}, ${eposta}, ${rol}, ${sube}, ${hash})
+      ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = EXCLUDED.role, branch_id = EXCLUDED.branch_id, password_hash = EXCLUDED.password_hash, locale = NULL, active = true
+      RETURNING id`;
+    cikti[k] = { id: r.id, ad, eposta };
+  }
+  for (const [sube, acan] of [[MAGAZA, cikti.kePersonel], [TR_MAGAZA, cikti.trPersonel]] as const) {
+    const belgeler = sql`SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM magaza_stok_cihazlari WHERE belge_id IN (${belgeler})`;
+    await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN (${belgeler})`;
+    await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (${belgeler})`;
+    await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM magaza_stok_ozetleri WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM magaza_depolari WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM perakende_urun_gecmisi WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM perakende_urunler WHERE branch_id = ${sube}`;
+    const urunler = Array.from({ length: 8 }, (_, i) => ({
+      branch_id: sube,
+      ad: `${["Duvet Cover", "Pillow Case", "Bath Towel", "Table Runner"][i % 4]} ${i + 1}`,
+      barkod: `20000000000${i}${i}`.slice(-12),
+      grup_kodu: i < 4 ? "SET-A" : null,
+      kategori_yolu: i % 2 ? "Bedroom > Bed Linen" : "Bathroom",
+      satis_birimi: "adet",
+      fiyat: 1_990_00 + i,
+    }));
+    const u = (await sql<{ id: number }[]>`INSERT INTO perakende_urunler ${sql(urunler)} RETURNING id`).map((x) => x.id);
+    const depo = (await sql<{ id: number }[]>`INSERT INTO magaza_depolari (branch_id, ad, kod) VALUES (${sube}, 'Back Room', 'BR'), (${sube}, 'Upper Shelf', NULL) RETURNING id`).map((x) => x.id);
+    await sql`INSERT INTO magaza_stok_ozetleri (branch_id, egitim, an, neden, gun, bakiyeler, depo_bakiyeleri, disarida, kasa_kimligi, anahtar)
+              VALUES (${sube}, false, now(), 'gun_sonu', '2026-12-11', ${sql.json([[u[0], 12], [u[1], 3], [u[2], 0], [u[3], -2]])}, ${sql.json([[u[0], depo[0], 5]])}, 0, 'KASA-e2e-magaza', 'e2e-ozet')`;
+    let surum = 0;
+    const belge = async (tur: string, durum: string, o: { kapsam?: string; kaynak_tur?: string; neden?: string; depo_id?: number; hedef_depo_id?: number; iptal_nedeni?: string } = {}) => {
+      const bitti = !["sayiliyor", "taslak"].includes(durum);
+      const uygulandi = ["uygulandi", "geri_cekildi"].includes(durum);
+      const [b] = await sql<{ id: number }[]>`
+        INSERT INTO magaza_stok_belgeleri (branch_id, tur, durum, surum, kapsam, kaynak_tur, kaynak_no, neden, depo_id, hedef_depo_id, iptal_nedeni, acan_id, bitiren_id, bitti_at, sonuc_at, onaylayan_adi, onaylandi_at, uygulandi_at, iptal_at, geri_cekildi_at, egitim)
+        VALUES (${sube}, ${tur}, ${durum}, ${++surum}, ${o.kapsam ?? null}, ${o.kaynak_tur ?? null}, ${o.kaynak_tur ? "DOC-1" : null}, ${o.neden ?? null}, ${o.depo_id ?? null}, ${o.hedef_depo_id ?? null}, ${o.iptal_nedeni ?? null}, ${acan.id},
+                ${bitti ? acan.id : null}, ${bitti ? sql`now()` : null}, ${durum === "incelemede" || uygulandi ? sql`now()` : null}, ${uygulandi || durum === "onaylandi" ? "Owner E2E" : null}, ${uygulandi || durum === "onaylandi" ? sql`now()` : null},
+                ${uygulandi ? sql`now()` : null}, ${durum === "iptal" ? sql`now()` : null}, ${durum === "geri_cekildi" ? sql`now()` : null}, false) RETURNING id`;
+      for (const [i, urun] of u.slice(0, 3).entries()) {
+        const sonuc = tur === "sayim" && bitti && durum !== "kasada" && durum !== "iptal";
+        await sql`INSERT INTO magaza_stok_belge_satirlari (belge_id, urun_id, sayilan, ilk_okutma, son_okutma, beklenen, fark, hareket_gordu)
+                  VALUES (${b.id}, ${urun}, ${i + 2}, now(), now(), ${sonuc ? 4 : null}, ${sonuc ? i - 2 : null}, ${sonuc ? i === 1 : null})`;
+        await sql`INSERT INTO magaza_stok_okutmalari (id, belge_id, urun_id, adet, kisi_id, kisi_adi, cihaz, zaman, istemci_zamani) VALUES (gen_random_uuid(), ${b.id}, ${urun}, ${i + 2}, ${acan.id}, ${acan.ad}, 'e2e-cihaz', now(), now())`;
+      }
+    };
+    // Mağazada tek sayım açık olabilir: öteki açık durumlara acikSayimDurumu geçirir
+    for (const d of ["sayiliyor", "uygulandi", "iptal", "geri_cekildi"]) await belge("sayim", d, { kapsam: "tam" });
+    for (const d of ["taslak", "onaylandi", "uygulandi", "iptal", "geri_cekildi"]) {
+      await belge("mal_kabul", d, { kaynak_tur: d === "taslak" ? "tedarikci" : "ithalat" });
+      await belge("cikis", d, { neden: d === "taslak" ? "hasar" : "numune" });
+      await belge("transfer", d, { depo_id: depo[0], hedef_depo_id: depo[1] });
+    }
+  }
+  return cikti;
+}
+
+/** Mağazanın açık sayımı, verilen durumda (kasanın hesabı ve yöneticinin onayı elle yazılır) */
+export async function acikSayimDurumu(sql: postgres.Sql, sube: string, durum: "sayiliyor" | "kasada" | "incelemede" | "onaylandi" | "iptal"): Promise<void> {
+  const [b] = await sql<{ id: number }[]>`SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${sube} AND tur = 'sayim' ORDER BY id LIMIT 1`;
+  // Denemenin kendi açtığı sayım ("Sayım aç" düğmesi) kapanır: mağazada tek sayım açık olabilir
+  await sql`UPDATE magaza_stok_belgeleri SET durum = 'iptal', iptal_at = now() WHERE branch_id = ${sube} AND tur = 'sayim' AND id <> ${b.id} AND durum IN ('sayiliyor', 'kasada', 'incelemede', 'onaylandi')`;
+  const bitti = durum !== "sayiliyor";
+  const sonuc = durum === "incelemede" || durum === "onaylandi";
+  await sql`UPDATE magaza_stok_belgeleri SET durum = ${durum}, bitiren_id = ${bitti ? sql`acan_id` : null}, bitti_at = ${bitti ? sql`now()` : null}, sonuc_at = ${sonuc ? sql`now()` : null},
+            onaylayan_adi = ${durum === "onaylandi" ? "Owner E2E" : null}, onaylandi_at = ${durum === "onaylandi" ? sql`now()` : null}, sayilmayanlar = ${durum === "onaylandi" ? "degistirme" : null}, uygulandi_at = NULL, iptal_at = ${durum === "iptal" ? sql`now()` : null}, iptal_nedeni = NULL WHERE id = ${b.id}`;
+  await sql`UPDATE magaza_stok_belge_satirlari SET beklenen = ${sonuc ? 4 : null}, fark = ${sonuc ? sql`sayilan - 4` : null}, hareket_gordu = ${sonuc ? false : null}, karar = NULL WHERE belge_id = ${b.id}`;
 }
 
 /** Derlenmiş panel (`next build`) verilen klasörden, verilen portta */

@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -40,6 +38,8 @@ import {
   type ReminderRow,
 } from "../src/lib/reminders";
 import { odemeKartiMetin } from "../src/lib/odeme-karti-metin";
+
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const base: ReminderRow = {
   id: 1,
@@ -304,7 +304,7 @@ test("erteleme notu asıl günü taşır; zaten ertelenmişin ilk asıl günü k
   assert.equal(postponedFrom(postponeNote("Muhasebeci öder", "2026-10-25")), "2026-10-25");
   assert.equal(postponedFrom("Muhasebeci öder"), null);
   assert.equal(postponedFrom(null), null);
-  const src = readFileSync(join(process.cwd(), "src/server/actions/reminders.ts"), "utf8");
+  const src = turkceKaynak("src/server/actions/reminders.ts");
   const postpone = src.slice(src.indexOf("export async function postponeReminder"), src.indexOf("export async function postponeInvoice"));
   // Tek seferlik (yerinde kayar) ve tekrar edenin kopyası
   assert.equal(postpone.match(/postponeNote\(/g)?.length, 2);
@@ -321,7 +321,7 @@ test("erteleme notu asıl günü taşır; zaten ertelenmişin ilk asıl günü k
 });
 
 test("KDV, muhtasar ve geçici vergi tutarı Ödendi ve ertelemede seriden silinir, geri al geri yazar (sunucu eylemleri)", () => {
-  const src = readFileSync(join(process.cwd(), "src/server/actions/reminders.ts"), "utf8");
+  const src = turkceKaynak("src/server/actions/reminders.ts");
   const done = src.slice(src.indexOf("export async function markReminderDone"), src.indexOf("type ReminderDbRow"));
   // K26: vatAmountTravels yerine taxAmountTravels (muhtasar ve geçici vergi de); işlem geçmişi eki "(vergi)"
   assert.match(done, /const clear = next !== null && taxAmountTravels\(r\);/);
@@ -341,7 +341,7 @@ test("KDV, muhtasar ve geçici vergi tutarı Ödendi ve ertelemede seriden silin
   const undo = src.slice(src.indexOf("export async function undoRecentPaid"), src.indexOf("const zPostpone"));
   // Ödendikten sonra yazılmış tutar ezilmez
   assert.match(undo, /cur\.amount === null/);
-  const ui = readFileSync(join(process.cwd(), "src/app/panel/hatirlaticilar/payment-ui.tsx"), "utf8");
+  const ui = turkceKaynak("src/app/panel/hatirlaticilar/payment-ui.tsx");
   assert.match(ui, /m\.silinenTutar\[clearedKind \?\? "kdv"\]/);
   assert.deepEqual(odemeKartiMetin.tr.silinenTutar, AMOUNT_CLEARED_TEXT);
   assert.deepEqual(AMOUNT_CLEARED_TEXT, {
@@ -364,7 +364,7 @@ test("silinen tutarın türü (bildirim): KDV, muhtasar, geçici vergi; sabit tu
 
 test("ay adının ekleri: bulunma ve tamlayan hâli", () => {
   assert.deepEqual(
-    ["2026-01", "2026-04", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((a) => monthLocativeTR(a)),
+    ["2026-01", "2026-04", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((d) => monthLocativeTR(d)),
     ["Ocak'ta", "Nisan'da", "Ağustos'ta", "Eylül'de", "Ekim'de", "Kasım'da", "Aralık'ta"],
   );
   assert.equal(monthGenitiveTR("2026-09"), "Eylül'ün");
@@ -509,7 +509,7 @@ test("Vergi şablonları: kurumlar vergisi, ÇTV ve ilan-reklam yıllık, ayın 
     assert.deepEqual(PRESET_CARD_META[key], { label, category: "vergi" }, key);
   }
   // Ekran kartları bu listeden çizer, kendi sabit listesini tutmaz
-  const sheet = readFileSync(join(process.cwd(), "src/app/panel/hatirlaticilar/reminder-sheet.tsx"), "utf8");
+  const sheet = turkceKaynak("src/app/panel/hatirlaticilar/reminder-sheet.tsx");
   assert.match(sheet, /presetCardKeys\(sirketTipi\)\.map/);
   assert.doesNotMatch(sheet, /const PRESET_CARDS/);
 });

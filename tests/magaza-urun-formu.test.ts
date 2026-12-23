@@ -1,0 +1,75 @@
+// Mağazanın ürün sayfası: kaydettikten sonra sayfa yenilenir ve form yeni değerlerle baştan kurulur; "Kaydedildi" notu buna
+// rağmen durur (src/components/magaza/urun-formu.tsx › DuzenlenenUrunFormu). Bir alan değişince ya da sayfadan ayrılınca kalkar.
+// Çalıştırma: npx tsx --test tests/magaza-urun-formu.test.ts
+
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+
+import type { ReactNode } from "react";
+
+import type { UrunFormuProps } from "../src/components/magaza/urun-formu";
+import { kdvGorunumu } from "../src/lib/perakende/vergi";
+import { sahne, sahteOrtam, turAdi, yazi } from "./helpers/kanca-sahnesi";
+
+const require = createRequire(import.meta.url);
+const stub = (id: string, exports: unknown) => {
+  const p = require.resolve(id);
+  require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+};
+const giden: unknown[] = [];
+let yenileme = 0;
+stub("server-only", {});
+stub("next/navigation", { ...require("next/navigation"), useRouter: () => ({ push() {}, refresh: () => void yenileme++ }), usePathname: () => "/panel/magaza/urunler/5" });
+stub("../src/server/actions/magaza-urun", {
+  magazaUrunuKaydet: async (_sube: string, v: unknown) => {
+    giden.push(v);
+    return { ok: true, id: 5, rev: 2, eslesme: null };
+  },
+});
+
+const urun = (o: Partial<NonNullable<UrunFormuProps["urun"]>> = {}) =>
+  ({ id: 5, subeId: "nairobi", ad: "Sample shirt", barkod: null, sku: null, grupKodu: null, nitelikler: [], kategoriYolu: null, satisBirimi: "adet", fiyat: 1500, listeFiyati: null, vergiKodu: null, azEsigi: null, menseUlke: null, ambalajBirimi: null, miktarBirimi: null, siniflandirmaKodu: null, aktif: true, arsivlendi: null, rev: 1, olusturuldu: "", guncellendi: "", ...o }) as NonNullable<UrunFormuProps["urun"]>;
+
+test("Kaydedildi notu yenilemeyle baştan kurulan formda da görünür; alan değişince ve sayfadan ayrılınca kalkar", async () => {
+  const { DuzenlenenUrunFormu } = await import("../src/components/magaza/urun-formu");
+  const ortam = sahteOrtam();
+  try {
+    const sabit = { subeId: "nairobi", dil: "en" as const, currency: "KES", kesir: 0, maliyet: false, kategoriOnerileri: [], vergi: kdvGorunumu("KE", "en", null), azVarsayilan: 5, okuyucu: false };
+    const sayfa = sahne(DuzenlenenUrunFormu, { ...sabit, urun: urun() });
+    const formOgesi = () => sayfa.tek((e) => turAdi(e) === "UrunFormu", "form");
+    const ac = () => sahne(formOgesi().type as (p: object) => ReactNode, formOgesi().props);
+    type Form = ReturnType<typeof ac>;
+    const not = (f: Form) => f.bul((e) => e.props["data-kaydedildi"] !== undefined).map((e) => yazi(e));
+
+    let form = ac();
+    const ilkAnahtar = formOgesi().key;
+    assert.deepEqual(not(form), []);
+    (form.tek((e) => e.type === "form").props.onSubmit as (e: unknown) => void)({ preventDefault() {} });
+    await form.bekle();
+    assert.deepEqual([giden.length, yenileme], [1, 1]);
+    form.ciz(formOgesi().props);
+    assert.deepEqual(not(form), ["Saved"]);
+
+    // Sayfa yenilendi: ürün yeni sürümüyle geldi, form baştan kurulur (anahtar değişti), not yerinde
+    form.kaldir();
+    sayfa.ciz({ urun: urun({ rev: 2 }) });
+    assert.notEqual(formOgesi().key, ilkAnahtar);
+    form = ac();
+    assert.deepEqual(not(form), ["Saved"]);
+
+    // Yeni bir değişiklik kaydedilmedi: not kalkar
+    (form.tek((e) => e.type === "form").props.onChange as (e: unknown) => void)({});
+    form.ciz(formOgesi().props);
+    assert.deepEqual(not(form), []);
+    form.kaldir();
+
+    // Yalnız eşik değişince sürüm artmaz: anahtarda eşik de var
+    const once = formOgesi().key;
+    sayfa.ciz({ urun: urun({ rev: 2, azEsigi: 3 }) });
+    assert.notEqual(formOgesi().key, once);
+    sayfa.kaldir();
+  } finally {
+    ortam.kaldir();
+  }
+});

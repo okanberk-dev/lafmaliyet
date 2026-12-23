@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { BELGE_TURLERI } from "@/lib/perakende/stok-belgesi";
 import { requireCan } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
@@ -34,12 +35,12 @@ import { attempt } from "./util";
  * yalnız kimlik ve sayfalama. Ekranlar KP-48 ve KP-49'da; telefonun sabit sözleşmeli okutma ucu KP-48a'da.
  */
 
-const zBelgeId = z.number({ message: "Belge seçin" }).int({ message: "Belge bulunamadı" }).min(1, { message: "Belge bulunamadı" }).max(2_147_483_647, { message: "Belge bulunamadı" });
+const zBelgeId = z.number({ message: magazaHata.tr.belge.sec }).int({ message: magazaHata.tr.belge.yok }).min(1, { message: magazaHata.tr.belge.yok }).max(2_147_483_647, { message: magazaHata.tr.belge.yok });
 /** Ekranın bildiği belge sürümü (KP-48b): tutmazsa "Belge değişti, yeniden yükleyin". Verilmezse denetlenmez (eski çağıran) */
-const zSurum = z.number({ message: "Belge değişti, yeniden yükleyin" }).int({ message: "Belge değişti, yeniden yükleyin" }).min(0, { message: "Belge değişti, yeniden yükleyin" }).max(2_147_483_647, { message: "Belge değişti, yeniden yükleyin" }).nullish();
+const zSurum = z.number({ message: magazaHata.tr.belge.degisti }).int({ message: magazaHata.tr.belge.degisti }).min(0, { message: magazaHata.tr.belge.degisti }).max(2_147_483_647, { message: magazaHata.tr.belge.degisti }).nullish();
 /** Tamamla penceresinin gördüğü dosya olayı sayısı (yalnız mal kabulde gelir); tutmazsa "Belge değişti, yeniden yükleyin" */
-const zDosyaOlayi = z.number({ message: "Belge değişti, yeniden yükleyin" }).int({ message: "Belge değişti, yeniden yükleyin" }).min(0, { message: "Belge değişti, yeniden yükleyin" }).nullish();
-const zSubeId = z.string({ message: "Şube seçin" }).min(1, { message: "Şube seçin" }).max(64, { message: "Şube bulunamadı" });
+const zDosyaOlayi = z.number({ message: magazaHata.tr.belge.degisti }).int({ message: magazaHata.tr.belge.degisti }).min(0, { message: magazaHata.tr.belge.degisti }).nullish();
+const zSubeId = z.string({ message: magazaHata.tr.ortak.subeSecin }).min(1, { message: magazaHata.tr.ortak.subeSecin }).max(64, { message: magazaHata.tr.ortak.subeYok });
 
 /** Yeni sayım, mal kabul ya da stok çıkışı (şube istemciden; kişinin şubesiyle denetlenir) */
 export async function stokBelgesiAc(subeId: string, girdi: unknown) {
@@ -67,14 +68,14 @@ export async function stokOkutmalariGonder(belgeId: number, gonderim: unknown) {
 
 const zDuzeltme = z
   .object({
-    olayId: z.string({ message: "Düzeltilecek okutma yok" }),
-    yeniAdet: z.number({ message: "Adet sayı olmalı" }).int({ message: "Adet tam sayı olmalı" }).min(0, { message: "Adet eksi olamaz" }).max(100_000, { message: "Adet çok büyük" }),
-    geriAlmaId: z.string({ message: "Geri almanın kimliği yok" }),
-    yeniOlayId: z.string().nullish(),
-    cihaz: z.string({ message: "Cihazın kimliği yok" }),
-    cihazAdi: z.string().nullish(),
-    zaman: z.string({ message: "An yok" }),
-    gonderim: z.string({ message: "Gönderim anı yok" }),
+    olayId: z.string({ message: magazaHata.tr.belge.okutma.duzeltilecekYok }),
+    yeniAdet: z.number({ message: magazaHata.tr.belge.okutma.adetSayi }).int({ message: magazaHata.tr.belge.okutma.adetTam }).min(0, { message: magazaHata.tr.belge.okutma.adetEksi }).max(100_000, { message: magazaHata.tr.belge.okutma.adetBuyuk }),
+    geriAlmaId: z.string({ message: magazaHata.tr.belge.okutma.geriAlmaKimligi }),
+    yeniOlayId: z.string({ message: magazaHata.tr.belge.okutma.yeniKimlik }).nullish(),
+    cihaz: z.string({ message: magazaHata.tr.belge.okutma.cihazYok }),
+    cihazAdi: z.string({ message: magazaHata.tr.belge.alan.cihazAdi.metin }).nullish(),
+    zaman: z.string({ message: magazaHata.tr.belge.okutma.anYok }),
+    gonderim: z.string({ message: magazaHata.tr.belge.an.gonderim.yok }),
   })
   .strict();
 
@@ -147,7 +148,7 @@ export async function stokBelgesiniGeriCek(belgeId: number, neden: string, surum
 
 const zListe = z
   .object({
-    tur: z.enum(BELGE_TURLERI, { message: "Bilinmeyen belge türü" }).optional(),
+    tur: z.enum(BELGE_TURLERI, { message: magazaHata.tr.belge.turYok }).optional(),
     acik: z.boolean().optional(),
     sayfa: z.number().int().min(1).max(100_000).optional(),
     sayfaBoyu: z.number().int().min(1).max(200).optional(),
@@ -196,6 +197,6 @@ export async function stokTamamlamaOnizlemesi(belgeId: number, subeId: string) {
 export async function stokAyniBelgeNo(subeId: string, no: string, haric?: number | null) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(() => ayniBelgeNoluMalKabuller(me, zSubeId.parse(subeId), z.string().max(200).parse(no), getDb(), haric == null ? undefined : zBelgeId.parse(haric)));
+    return attempt(() => ayniBelgeNoluMalKabuller(me, zSubeId.parse(subeId), z.string({ message: magazaHata.tr.belge.alan.belgeNo.metin }).max(200, { message: magazaHata.tr.belge.alan.belgeNo.uzun(200) }).parse(no), getDb(), haric == null ? undefined : zBelgeId.parse(haric)));
   });
 }

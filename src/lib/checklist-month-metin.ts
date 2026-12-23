@@ -38,7 +38,7 @@ export const listeAyMetin = katalog("m", {
     listeDoldurulmadiKapaliGun: "Liste doldurulmadı (kapalı gün).",
     buGunBeklenenListe: "Bu gün beklenen liste yok.",
     listeDoldurulmadiZorunluMadde: (required: string | number) => `Liste doldurulmadı: ${required} zorunlu madde yanıtsız.`,
-    lAffogatoOlusturulma: (title: string | number, generatedAt: string | number) => `L'Affogato · ${title} · Oluşturulma: ${generatedAt}`,
+    olusturulma: (marka: string, title: string | number, generatedAt: string | number) => `${marka} · ${title} · Oluşturulma: ${generatedAt}`,
     sayfa: (i: string | number, n: number) => `Sayfa ${i} / ${n}`,
     // pdf/route.ts
     buIslemIcinYonetici: "Bu işlem için yönetici girişi gerekli",
@@ -77,9 +77,9 @@ export const listeAyMetin = katalog("m", {
     listeDoldurulmadiKapaliGun: "No checklist filled in (closed day).",
     buGunBeklenenListe: "No checklist due on this day.",
     listeDoldurulmadiZorunluMadde: (required) => `Checklist not filled in: ${required} required ${bir(required) ? "item" : "items"} not answered.`,
-    lAffogatoOlusturulma: (title, generatedAt) => `L'Affogato · ${title} · Created: ${generatedAt}`,
+    olusturulma: (marka, title, generatedAt) => `${marka} · ${title} · Created: ${generatedAt}`,
     sayfa: (i, n) => `Page ${i} / ${n}`,
     buIslemIcinYonetici: "You need to sign in as an admin for this",
-    pdfHazirlanamadiBirazSonra: "The PDF couldn’t be created; try again in a moment",
+    pdfHazirlanamadiBirazSonra: "The PDF couldn’t be prepared; try again in a moment",
   },
 });

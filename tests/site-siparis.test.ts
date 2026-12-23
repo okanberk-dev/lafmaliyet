@@ -6,8 +6,6 @@
 // Çalıştırma: npx tsx --test tests/site-siparis.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { sign, signedHeaders } from "../src/lib/karaoke/signature";
@@ -57,7 +55,9 @@ import {
 import { buildStageBody, readStageAnswer, STAGE_BODY_MAX_BYTES } from "../src/lib/site-orders/stage-request";
 import { checkSitePing } from "../src/lib/site-ping";
 
-const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 const SECRET = "test-secret-0123456789-abcdefghijklmnop";
 const T = 1760000000;

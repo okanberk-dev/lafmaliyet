@@ -50,7 +50,7 @@ async function Icerik({ tur }: { tur: FisTuru }) {
   if (!k.acik)
     return (
       <>
-        <PageHeader title={tm.baslik} path={yol} role={k.me.role} />
+        <PageHeader title={tm.baslik} path={yol} role={k.me.role} dil={k.dil} />
         <MagazaKapali dil={k.dil} neden={k.neden} tur={tur} />
       </>
     );
@@ -65,7 +65,7 @@ async function Icerik({ tur }: { tur: FisTuru }) {
   return (
     <DilKoku dil={k.dil}>
       <div lang={k.dil}>
-        <PageHeader title={tm.baslik} path={yol} role={k.me.role} description={`${k.sube.name} · ${tm.listeAciklama}`} actions={eylem} />
+        <PageHeader title={tm.baslik} path={yol} role={k.me.role} dil={k.dil} description={`${k.sube.name} · ${tm.listeAciklama}`} actions={eylem} />
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} className="mb-4" />
         {belgeler.length === 0 ? (
           <EmptyState icon={<Ikon size={22} aria-hidden="true" />} title={tm.bos} description={tm.bosAciklama} />

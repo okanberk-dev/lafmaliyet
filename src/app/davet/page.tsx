@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { AuthShell } from "@/app/giris/auth-shell";
+import { AuthShell, HesapMarkasi } from "@/app/giris/auth-shell";
 import { girisMetin } from "@/app/giris/giris-metin";
 import { formatExpiry } from "@/app/panel/kullanicilar/access";
 import { GirisKoku } from "@/components/dil/giris-koku";
 import { gecerliDil, type Dil } from "@/lib/dil";
+import { markaMetin } from "@/lib/marka-metin";
 import { tokenStatus } from "@/server/auth/tokens";
 import { loadToken } from "@/server/auth/user-tokens";
-import { girisDili } from "@/server/dil";
+import { ekliBaslik, girisDili } from "@/server/dil";
+import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 
 import { InviteCard } from "./card";
 import { TokenProblem } from "./problem";
@@ -26,7 +28,8 @@ const davetDili = async (searchParams: PageProps<"/davet">["searchParams"]): Pro
 };
 
 export async function generateMetadata({ searchParams }: PageProps<"/davet">): Promise<Metadata> {
-  return { title: girisMetin(await davetDili(searchParams)).baslik.davet, robots: { index: false, follow: false }, referrer: "no-referrer" };
+  const dil = await davetDili(searchParams);
+  return { title: ekliBaslik(girisMetin(dil).baslik.davet, dil), robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
 export default function InvitePage({ searchParams }: PageProps<"/davet">) {
@@ -46,11 +49,15 @@ async function InviteContent({ searchParams }: { searchParams: PageProps<"/davet
   const { t } = await searchParams;
   const raw = Array.isArray(t) ? t[0] : t;
   const found = await loadToken(raw);
+  // Bağlantının hesabının markası: davet e-postasındaki adla aynı. Tanınmayan bağlantıda hesap bilinmez, metin bugünkü
+  const marka = found ? await hesapMarkasi(found.user.id) : "laffogato";
+  const asil = marka === "asil" ? markaMetin(dil) : null;
   const status = found ? tokenStatus(found.token, found.user) : "invalid";
   if (!found || status !== "ok") {
     return (
       <GirisKoku dil={dil}>
-        <InviteCard title={m.davet.baslik} subtitle={m.affogatoPaneli}>
+        <HesapMarkasi marka={marka} />
+        <InviteCard title={m.davet.baslik} subtitle={asil?.panelAdi ?? m.affogatoPaneli}>
           <TokenProblem status={status === "ok" ? "invalid" : status} />
         </InviteCard>
       </GirisKoku>
@@ -59,7 +66,8 @@ async function InviteContent({ searchParams }: { searchParams: PageProps<"/davet
   const invite = found.token.kind === "invite";
   return (
     <GirisKoku dil={dil}>
-    <InviteCard title={invite ? m.davet.hosGeldiniz(found.user.name.split(/\s+/)[0]) : m.davet.yeniBelirle} subtitle={invite ? m.davet.belirleyin : m.affogatoPaneli}>
+    <HesapMarkasi marka={marka} />
+    <InviteCard title={invite ? m.davet.hosGeldiniz(found.user.name.split(/\s+/)[0]) : m.davet.yeniBelirle} subtitle={asil ? (invite ? asil.parolaBelirleyin : asil.panelAdi) : invite ? m.davet.belirleyin : m.affogatoPaneli}>
       <SetPasswordForm token={raw!} name={found.user.name} email={found.user.email} kind={found.token.kind} until={formatExpiry(found.token.expiresAt.toISOString(), dil)} />
     </InviteCard>
     </GirisKoku>

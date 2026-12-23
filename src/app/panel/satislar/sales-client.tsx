@@ -22,9 +22,11 @@ import Link from "next/link";
 import { useMemo, useOptimistic, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useDil } from "@/components/dil/dil-saglayici";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { ParaCounter } from "@/components/ui/animated-counter";
+import { useHataMetni } from "@/components/magaza/hata-metni";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { EASE_OUT, SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +48,7 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import { createPosMappingIndex, isSummaryRow } from "@/lib/calc/pos-paste";
 import type { MonthField, TillMonth } from "@/lib/calc/types";
 import { missingSentence, MONTH_FIELDS, partialSentence, type AsilposListPart } from "@/lib/cash-month";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { num, pct, tl } from "@/lib/format";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { genitive } from "@/lib/recipe-change";
@@ -66,6 +69,7 @@ import type { NewFromSiteDraft } from "@/lib/site-menu/new-product";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { SiteNewProductDialog } from "../urunler/site/site-new-product";
 
+import { ayBilgisiMetin, listeGunleriEN } from "./ay-bilgisi-metin";
 import {
   cardShareProblem,
   collectSuggestions,
@@ -204,13 +208,14 @@ export function MatchCoverage({ share }: { share: number }) {
 
 /** Açık gün alanının "Tüm ay (30)" tek tık düzeltmesi */
 function AllMonthButton({ dim, onPick }: { dim: number; onPick: () => void }) {
+  const m = ayBilgisiMetin(useDil());
   return (
     <button
       type="button"
       onClick={onPick}
       className="cursor-pointer font-medium text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink pointer-coarse:min-h-11"
     >
-      Tüm ay ({dim})
+      {m.tumAy(dim)}
     </button>
   );
 }
@@ -223,7 +228,9 @@ const INFO_IDS: Record<MonthField, string> = { posRevenue: "m-pos", openDays: "m
  * alanlar kasa raporlarından dolar (src/lib/cash-month.ts): alan "Kasadan" rozetiyle salt okunur görünür, dokununca
  * "Elle" kipine geçer; "Kasadakini kullan" geri döndürür. Elle yazılan her zaman geçerlidir. Kaydederken kasa kipindeki
  * ve boş bırakılan alanlar boş (null) gider: değer bir sonraki raporla kendiliğinden değişir. Tutarlar sayfanın para
- * birimiyle (P10a; `SayfaParasi` içinde): Kenya şubesinde etiketler "(KES)", tutarlar kuruşsuz.
+ * birimiyle (P10a; `SayfaParasi` içinde): Kenya şubesinde etiketler "(KES)", tutarlar kuruşsuz. Dili dil kökünden: mağazanın
+ * Satışlar'ında mağaza ekranlarının dili (yazı ve sayı kutuları birlikte), kök olmayan kafede Türkçe. Yalnız kafede çizilen
+ * parçalar (Tümü'nün şubesi, kayıtlı ikram, kartlı oran) Türkçedir.
  */
 export function MonthInfoForm({
   month,
@@ -263,9 +270,9 @@ export function MonthInfoForm({
   listTotal: number | null;
   /**
    * Süren ayda yüklenen liste kasa raporlarından kısa bir dönemi kapsıyorsa (engine listPeriod) dönemin adı ("1–15
-   * Ekim"), o günlerin Z toplamı ve indirimi: liste ↔ POS kutusu onlarla karşılaştırır (açık gün ve ciro kasadan geldikçe)
+   * Ekim") ve günleri, o günlerin Z toplamı ve indirimi: liste ↔ POS kutusu onlarla karşılaştırır (açık gün ve ciro kasadan geldikçe)
    */
-  listPeriod?: { label: string; posRevenue: number; discounts: number } | null;
+  listPeriod?: { label: string; from: string; through: string; posRevenue: number; discounts: number } | null;
   /**
    * Ayın indiriminin AsilPOS satırlarında zaten düşülmüş kısmı (cash-month.ts asilposListPart): liste ↔ POS kutusu onu
    * listeden bir daha düşmez. Geçiş günü yoksa null
@@ -283,22 +290,28 @@ export function MonthInfoForm({
   kartOrani?: boolean;
   className?: string;
 }) {
-  const para = useParaBicimi();
+  const sayfaParasi = useParaBicimi();
+  const dil = useDil();
+  const m = ayBilgisiMetin(dil);
+  const b = ortakBicim(dil);
+  const para = dil === "en" ? b.paraBicimi(sayfaParasi.birim) : sayfaParasi;
+  const ay = dil === "en" ? b.monthLabel(month) : label;
+  const hataMetni = useHataMetni();
   const kasaValues = kasa?.values ?? null;
   const [modes, setModes] = useState<Record<MonthField, FieldMode>>(() => initialModes(info, kasaValues));
   const [texts, setTexts] = useState<Record<MonthField, string>>(() => ({
-    openDays: fieldText("openDays", info.openDays),
-    posRevenue: fieldText("posRevenue", info.posRevenue),
-    discounts: fieldText("discounts", info.discounts),
-    offRevenue: fieldText("offRevenue", info.offRevenue),
-    cardShare: fieldText("cardShare", info.cardShare),
+    openDays: fieldText("openDays", info.openDays, dil),
+    posRevenue: fieldText("posRevenue", info.posRevenue, dil),
+    discounts: fieldText("discounts", info.discounts, dil),
+    offRevenue: fieldText("offRevenue", info.offRevenue, dil),
+    cardShare: fieldText("cardShare", info.cardShare, dil),
   }));
   const [note, setNote] = useState(info.note ?? "");
   const [busy, setBusy] = useState(false);
   const inputs = useRef<Partial<Record<MonthField, HTMLInputElement | null>>>({});
 
   const kasaOf = (f: MonthField) => kasaValues?.[f] ?? null;
-  const payloadOf = (f: MonthField, m = modes, t = texts) => fieldPayload(f, { mode: m[f], text: t[f], kasa: kasaOf(f), manualBefore: info[f] !== null });
+  const payloadOf = (f: MonthField) => fieldPayload(f, { mode: modes[f], text: texts[f], kasa: kasaOf(f), manualBefore: info[f] !== null }, dil);
   const payloads = Object.fromEntries(MONTH_FIELDS.map((f) => [f, payloadOf(f)])) as Record<MonthField, number | null>;
   // Kaydedilmemiş değişiklik: gidecek değerler açılıştakinden farklı (dokunulup değiştirilmeyen kasa alanı sayılmaz)
   const snapshot = JSON.stringify([payloads, note.trim()]);
@@ -306,7 +319,7 @@ export function MonthInfoForm({
   const dirty = snapshot !== saved;
 
   /** Alanın geçerli değeri (tutarlılık kutusu, "Bunu yaz"): yazılan ya da kasadaki */
-  const effective = (f: MonthField) => effectiveValue(f, { mode: modes[f], text: texts[f], kasa: kasaOf(f), payload: payloads[f] });
+  const effective = (f: MonthField) => effectiveValue(f, { mode: modes[f], text: texts[f], kasa: kasaOf(f), payload: payloads[f] }, dil);
   // Liste kasa raporlarından kısaysa listenin günleriyle (motorun kuralı: açık gün ve ciro kasadan gelirken)
   const byList = listPeriod && modes.posRevenue === "kasa" && modes.openDays === "kasa" ? listPeriod : null;
   const posNum = byList ? byList.posRevenue : effective("posRevenue");
@@ -323,10 +336,10 @@ export function MonthInfoForm({
   const dim = daysInMonth(month);
   const phase = monthPhase(month, currentMonth);
   const elle = (f: MonthField) => modes[f] === "elle";
-  const daysError = elle("openDays") ? openDaysProblem(texts.openDays, month) : null;
+  const daysError = elle("openDays") ? openDaysProblem(texts.openDays, month, dil) : null;
   const cardError = elle("cardShare") ? cardShareProblem(texts.cardShare) : null;
   /** Boş değil ama okunamayan tutar; ayın gün sayısından büyük açık gün; 0–100 dışında oran */
-  const unreadable = (f: MonthField) => elle(f) && texts[f].trim() !== "" && fieldValue(f, texts[f]) === null;
+  const unreadable = (f: MonthField) => elle(f) && texts[f].trim() !== "" && fieldValue(f, texts[f], dil) === null;
   const bad = {
     pos: unreadable("posRevenue"),
     disc: unreadable("discounts"),
@@ -340,7 +353,7 @@ export function MonthInfoForm({
   /** Kasa kipindeki alana dokunuldu: elle kipine geçer, kasadaki değer dolu ve seçili (yazılan yerine geçer) */
   function takeOver(f: MonthField, typed?: string) {
     setModes((m) => ({ ...m, [f]: "elle" }));
-    setText(f, typed ?? fieldText(f, kasaOf(f)));
+    setText(f, typed ?? fieldText(f, kasaOf(f), dil));
     if (typed === undefined) requestAnimationFrame(() => inputs.current[f]?.select());
   }
   /** "Kasadakini kullan": alan kasa kipine döner */
@@ -353,7 +366,7 @@ export function MonthInfoForm({
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (invalid) return toast.error(daysError ?? cardError ?? "Tutarları kontrol edin (ör. 429.698 ya da 11.997,50)");
+    if (invalid) return toast.error(daysError ?? cardError ?? m.tutarlariKontrol);
     setBusy(true);
     keepScroll();
     const res = await tryAction(() => saveMonthInfo({ month, ...payloads, note, branchId }));
@@ -362,23 +375,23 @@ export function MonthInfoForm({
     if (!res) return;
     if (res.ok) {
       setSaved(snapshot);
-      const msg = monthSavedToast(res.data, label);
+      const msg = monthSavedToast(res.data, ay, dil);
       toast.success(msg.title, { description: msg.description });
-    } else toast.error(res.error);
+    } else toast.error(hataMetni(res.error, dil));
   }
 
   /** Kipin rozeti (etiket satırının sağında): kasa uygulanan alanda "Kasadan" / "Elle" */
-  const chipOf = (f: MonthField) => (kasaOf(f) === null ? null : elle(f) ? <Badge tone="gray">Elle</Badge> : <Badge tone="blue">Kasadan</Badge>);
+  const chipOf = (f: MonthField) => (kasaOf(f) === null ? null : elle(f) ? <Badge tone="gray">{m.elle}</Badge> : <Badge tone="blue">{m.kasadan}</Badge>);
   /** Alanın altındaki satır: kasanın açıklaması (+ Kasadakini kullan), yoksa alanın kendi açıklaması */
   const hintOf = (f: MonthField, fallback?: ReactNode, extra?: ReactNode): ReactNode => {
-    const k = kasaHint(f, kasa, modes[f], texts[f], para);
+    const k = kasaHint(f, kasa, modes[f], texts[f], para, dil);
     if (!k) return extra ? <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">{fallback ? <span>{fallback}</span> : null}{extra}</span> : fallback;
     return (
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span className={elle(f) ? undefined : "text-info"}>{k}</span>
         {elle(f) ? (
           <button type="button" onClick={() => backToKasa(f)} className="cursor-pointer font-medium text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink pointer-coarse:min-h-11">
-            Kasadakini kullan
+            {m.kasadakiniKullan}
           </button>
         ) : null}
         {extra}
@@ -394,7 +407,7 @@ export function MonthInfoForm({
         ref={(el) => {
           inputs.current[f] = el;
         }}
-        value={kasaMode ? fieldText(f, kasaOf(f)) : texts[f]}
+        value={kasaMode ? fieldText(f, kasaOf(f), dil) : texts[f]}
         readOnly={kasaMode}
         onClick={kasaMode ? () => takeOver(f) : undefined}
         onKeyDown={
@@ -418,7 +431,7 @@ export function MonthInfoForm({
         inputMode={opts.numeric ? "numeric" : "decimal"}
         placeholder={opts.placeholder}
         aria-invalid={opts.invalid || undefined}
-        aria-description={kasaMode ? "Kasa raporlarından; değiştirmek için dokunun" : undefined}
+        aria-description={kasaMode ? m.kasaKutusu : undefined}
         className={cn(opts.invalid ? undefined : "cell-input", kasaMode && "cursor-pointer bg-info-soft text-info ring-info/25")}
       />
     );
@@ -426,14 +439,14 @@ export function MonthInfoForm({
 
   const t = kasa?.till ?? null;
   const strip = !t ? null : t.partialFrom ? (
-    { tone: "warn" as const, text: partialSentence(t), link: false }
+    { tone: "warn" as const, text: partialSentence(t, dil), link: false }
   ) : t.missing.length || t.closed?.length ? (
-    { tone: t.missing.length ? ("warn" as const) : ("info" as const), text: missingSentence(t), link: true }
+    { tone: t.missing.length ? ("warn" as const) : ("info" as const), text: missingSentence(t, dil), link: true }
   ) : (
     {
       tone: "info" as const,
       // Raporlar başlamadan önceki ModPOS föy günleri eksik sayılmaz; kaç günün föyden sayıldığı burada (docs/arsiv/MODPOS-API.md › Ay rakamına yedek)
-      text: `Kasa raporları: ${num(t.reported)} gün raporlu${t.modpos?.length ? `, ${num(t.modpos.length)} gün eski kasa kaydından` : ""} (son: ${dayMonthTR(t.lastDate)}). Boş bıraktığınız alanlar her raporla kendiliğinden dolar.`,
+      text: m.raporlar(b.num(t.reported), t.modpos?.length ? b.num(t.modpos.length) : null, dil === "en" ? b.uzunTarih(t.lastDate) : dayMonthTR(t.lastDate)),
       link: false,
     }
   );
@@ -443,11 +456,11 @@ export function MonthInfoForm({
     <Card className={className}>
       <CardHeader
         icon={<CalendarDays />}
-        title={branchName ? `${label} bilgileri · ${branchName}` : `${label} bilgileri`}
+        title={branchName ? `${m.baslik(ay)} · ${branchName}` : m.baslik(ay)}
         description={
           branchName
             ? `Tümü seçiliyken form ${genitive(branchName)} ay bilgisini gösterir ve yazar; öteki şube için şube seçiciden şubeyi seçin.`
-            : "Kasa raporlarından kendiliğinden dolar; Gelir-gider bu ciroyu kullanır."
+            : m.aciklama
         }
       />
       <CardContent className="flex flex-1 flex-col">
@@ -459,29 +472,24 @@ export function MonthInfoForm({
               size="sm"
               live="polite"
               title={strip.text}
-              action={strip.link ? <NoticeLink href={`/panel/kasa?ay=${month}`}>Kasa raporuna git</NoticeLink> : undefined}
+              action={strip.link ? <NoticeLink href={`/panel/kasa?ay=${month}`}>{m.kasaRaporunaGit}</NoticeLink> : undefined}
             />
           ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
-              label={`POS ciro, KDV dahil (${para.simge})`}
+              label={m.ciro(para.simge)}
               aside={chipOf("posRevenue")}
-              tip="İndirimler düşülmüş, ödenmezler hariç"
+              tip={m.ciroIpucu}
               htmlFor="m-pos"
-              error={bad.pos ? "Sayı girin" : undefined}
+              error={bad.pos ? m.sayiGirin : undefined}
               hint={hintOf("posRevenue")}
             >
               {input("posRevenue", { invalid: bad.pos, placeholder: "0" })}
             </Field>
             <Field
-              label="Açık gün sayısı"
+              label={m.acikGun}
               aside={chipOf("openDays")}
-              tip={
-                <>
-                  Sabit giderler açık gün ÷ ayın gün sayısıyla bölünür; süren ayda ay sonu tahmini de bu sayıyla yapılır. Boşsa kasa
-                  raporu olan gün sayılır; o aylarda kapalı bir gün kirayı ve maaşı düşürmez.
-                </>
-              }
+              tip={m.acikGunIpucu}
               htmlFor="m-days"
               // Hata çıktığında da "Tüm ay" tek tık düzeltmesi görünür kalır (ör. Eylül'e 31 yazıldı)
               error={
@@ -494,8 +502,8 @@ export function MonthInfoForm({
               }
               hint={hintOf(
                 "openDays",
-                openDaysHint(texts.openDays, month, currentMonth),
-                phase !== "running" && (elle("openDays") ? texts.openDays.trim() : fieldText("openDays", kasaOf("openDays"))) !== String(dim) ? (
+                openDaysHint(texts.openDays, month, currentMonth, dil),
+                phase !== "running" && (elle("openDays") ? texts.openDays.trim() : fieldText("openDays", kasaOf("openDays"), dil)) !== String(dim) ? (
                   <AllMonthButton dim={dim} onPick={() => write("openDays", String(dim))} />
                 ) : null,
               )}
@@ -503,26 +511,26 @@ export function MonthInfoForm({
               {input("openDays", {
                 invalid: bad.days,
                 numeric: true,
-                placeholder: phase === "running" ? "bugüne kadar" : `ör. ${dim}`,
+                placeholder: phase === "running" ? m.buguneKadar : m.ornek(dim),
                 filter: (v) => v.replace(/\D/g, "").slice(0, 2),
               })}
             </Field>
             <Field
-              label={`Yönetici indirimleri (${para.simge})`}
+              label={m.indirim(para.simge)}
               aside={chipOf("discounts")}
-              tip="KDV dahil"
+              tip={m.kdvDahil}
               htmlFor="m-disc"
-              error={bad.disc ? "Sayı girin" : undefined}
+              error={bad.disc ? m.sayiGirin : undefined}
               hint={hintOf("discounts")}
             >
               {input("discounts", { invalid: bad.disc })}
             </Field>
             <Field
-              label={`Ödenmez / ikram (${para.simge})`}
+              label={m.odenmez(para.simge)}
               aside={chipOf("offRevenue")}
-              tip="Ciro dışı: malzemesi harcanan, geliri olmayan satışlar"
+              tip={m.odenmezIpucu}
               htmlFor="m-off"
-              error={bad.off ? "Sayı girin" : undefined}
+              error={bad.off ? m.sayiGirin : undefined}
               hint={hintOf(
                 "offRevenue",
                 undefined,
@@ -557,7 +565,7 @@ export function MonthInfoForm({
               </Field>
             ) : null}
           </div>
-          <Field label="Not" htmlFor="m-note">
+          <Field label={m.not} htmlFor="m-note">
             <Textarea id="m-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="max-h-48 min-h-16 [field-sizing:content]" />
           </Field>
           {diff !== null ? (
@@ -567,18 +575,18 @@ export function MonthInfoForm({
               risk={consistent ? undefined : "para"}
               live="polite"
               className="tabular"
-              title={`${consistent ? "Tutarlı" : "Kontrol edin"}: ürün listesi${byList ? ` (${byList.label})` : ""} ${para.tl(list)} − indirim ${para.tl(discNum)} = ${para.tl(list - discNum)} · ${byList ? `${byList.label} POS cirosu` : "POS cirosu"} ile fark ${para.tl(diff)}`}
+              title={`${consistent ? m.tutarli : m.kontrolEdin}${m.fark({ donem: byList ? (dil === "en" ? listeGunleriEN(byList.from, byList.through) : byList.label) : null, liste: para.tl(list), indirim: para.tl(discNum), net: para.tl(list - discNum), fark: para.tl(diff) })}`}
             />
           ) : null}
           <div className="mt-auto flex flex-wrap items-center justify-end gap-3 pt-1">
             {dirty ? (
               <span className="inline-flex items-center gap-1.5 text-xs text-ink-mute">
                 <span className="size-1.5 rounded-full bg-warn" aria-hidden="true" />
-                Kaydedilmemiş değişiklik var
+                {m.kaydedilmemis}
               </span>
             ) : null}
             <Button type="submit" variant={dirty ? "primary" : "secondary"} disabled={busy} className="max-sm:min-h-12 max-sm:w-full">
-              {busy ? "Kaydediliyor…" : "Kaydet"}
+              {busy ? m.kaydediliyor : m.kaydet}
             </Button>
           </div>
         </form>

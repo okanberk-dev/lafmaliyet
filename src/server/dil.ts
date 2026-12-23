@@ -62,6 +62,11 @@ export async function iletiCevir<T extends { error?: string }>(sonuc: T): Promis
   return sonuc.error ? { ...sonuc, error: cozHata(sonuc.error, await istekDili()) } : sonuc;
 }
 
+/** Yolun (route) hata yanıtı kişinin dilinde: metin Türkçesiyle verilir, defterdeki karşılığı yazılır */
+export async function hataYaniti(metin: string, status: number): Promise<Response> {
+  return Response.json({ error: cozHata(metin, await istekDili()) }, { status });
+}
+
 /** Girişten önceki formun dili: sayfanın gösterildiği dil formdadır (`dil`), yoksa isteğin dili */
 export async function formIletisi(formData: FormData): Promise<(metin: string) => string> {
   const v = formData.get("dil");
@@ -117,5 +122,17 @@ const BASLIK_EKI = { panel: "Asil admin panel", konsol: "Management console" } a
  */
 export async function sayfaBasligi(baslik: (dil: Dil) => string, alan: keyof typeof BASLIK_EKI = "panel"): Promise<Metadata> {
   const dil = await istekDili();
-  return dil === "tr" ? { title: baslik(dil) } : { title: { absolute: `${baslik(dil)} · ${BASLIK_EKI[alan]}` } };
+  return { title: ekliBaslik(baslik(dil), dil, alan) };
+}
+
+/** Başlığın `title` alanı, ardındaki ad `dil`de: Türkçede düzenin kalıbı, İngilizcede tam başlık. Dilini kendi bulan sayfa (giriş, davet) doğrudan kullanır */
+export const ekliBaslik = (baslik: string, dil: Dil, alan: keyof typeof BASLIK_EKI = "panel"): NonNullable<Metadata["title"]> =>
+  dil === "tr" ? baslik : { absolute: `${baslik} · ${BASLIK_EKI[alan]}` };
+
+/**
+ * Mağaza sayfasının `generateMetadata`'sı: başlık ekranın dilinde hazır gelir (magazaDili: kişinin, seçmemişse şubenin dili),
+ * ardındaki panelin adı kişinin dilinde. Dil seçmeyende düzenin kalıbı eki koyar (bugünkü başlık)
+ */
+export async function hazirBaslik(baslik: string): Promise<Metadata> {
+  return { title: ekliBaslik(baslik, await istekDili()) };
 }

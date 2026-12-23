@@ -10,12 +10,15 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { CLOSED_REASON_MAX, closedDialogText, closedEndedTitle } from "@/lib/closed-days";
+import { istekNotu } from "@/lib/istek-gorunumu";
 import { longDateTR } from "@/lib/reminders";
 import { isYeriMetni } from "@/lib/sube-tipi";
 import { markClosedDay, requestClosedDay } from "@/server/actions/closed-days";
 import { withdrawStaffRequest } from "@/server/actions/staff-requests";
 
 import { newClientKey } from "./cash-requests";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { kasaGunIsleriMetin } from "./kapali-metin";
 
 /*
  * Kasa raporu › raporsuz gün: "Kafe kapalıydı" (docs/KASA-RAPORU.md › Kafe kapalıydı). Personel yalnız dün için
@@ -33,6 +36,8 @@ export type ClosedDayBarProps = { isTuru?: string | null } & (
 );
 
 export function ClosedDayBar(p: ClosedDayBarProps) {
+  const dil = useDil();
+  const m = useMetin(kasaGunIsleriMetin);
   const soz = (metin: string) => isYeriMetni(metin, p.isTuru);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -41,7 +46,7 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
 
   if (p.marked) {
     return (
-      <Notice tone="neutral" title={`${longDateTR(p.date)} ${p.till.name ? `${p.till.name} kapalı` : soz("kafe kapalı")} işaretli`} text={soz("Kafe açıktıysa raporu girin; işaret kendiliğinden kalkar.")} />
+      <Notice tone="neutral" title={m.closedDay.isaretli(longDateTR(p.date, dil), p.till.name ? m.closedDay.kapali(p.till.name) : soz(m.closedDay.kafeKapali))} text={soz(m.closedDay.kafeAciktiysaRaporuGirin)} />
     );
   }
 
@@ -52,8 +57,8 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
       setOpen(false);
       setReason("");
       setKey(newClientKey());
-      toast.success(p.role === "staff" ? "Yöneticiye gönderildi" : "Gün kapalı işaretlendi", {
-        description: p.role === "staff" ? "Onaylanınca eksik rapor uyarısı kalkar." : "Eksik rapor ve kontrol listesi uyarıları kalktı.",
+      toast.success(p.role === "staff" ? m.closedDay.yoneticiyeGonderildi : m.closedDay.gunKapaliIsaretlendi, {
+        description: p.role === "staff" ? m.closedDay.onaylanincaEksikRaporUyarisi : m.closedDay.eksikRaporVeKontrol,
       });
     });
   }
@@ -62,7 +67,7 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
     start(async () => {
       const res = await withdrawStaffRequest(id);
       if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
-      toast.success("Bildirim geri çekildi");
+      toast.success(m.closedDay.bildirimGeriCekildi);
     });
   }
 
@@ -70,28 +75,28 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
   let title: string;
   let action: ReactNode = undefined;
   if (p.role === "staff" && p.pending) {
-    title = p.pending.mine ? "Kapalıydı dediniz · onay bekliyor" : `${p.pending.by} kapalıydı dedi · onay bekliyor`;
+    title = p.pending.mine ? m.closedDay.kapaliydiDedinizOnayBekliyor : m.closedDay.kapaliydiDediOnayBekliyor(p.pending.by);
     if (p.pending.mine) {
       action = (
         <Button size="xs" variant="ghost" onClick={() => withdraw(p.pending!.id)} disabled={pending}>
-          <Undo2 size={14} aria-hidden="true" /> Geri çek
+          <Undo2 size={14} aria-hidden="true" />{" "}{m.closedDay.geriCek}
         </Button>
       );
     }
   } else if (p.role === "staff" && p.rejected) {
-    title = `Yönetici bildirimi reddetti${p.rejected.note ? `: ${p.rejected.note}` : ""}. Raporu girin.`;
+    title = m.closedDay.yoneticiBildirimiReddettiRaporu(p.rejected.note ? `: ${p.rejected.note}` : "");
   } else if (p.role === "staff" && p.ended) {
     // Geri alınan ya da kapanan bildirimden sonra düğme yok: aynı gün yeniden bildirilemez (denetim 13 Kasım SB-X1)
-    title = closedEndedTitle(p.ended.status, p.ended.note);
+    title = closedEndedTitle(p.ended.status, p.ended.note === null ? null : istekNotu(p.ended.note, dil), dil);
   } else if (p.role === "staff" && !p.canAsk) {
     return null;
   } else {
     // Birden çok şube açıkken hangi şubenin kapalı olduğu sorulur (işaret yalnız o şubeye yazılır)
-    const place = p.till.name ?? soz("kafe");
-    title = p.role === "staff" ? `Dün ${place} kapalı mıydı?` : `Bu gün ${place} kapalı mıydı?`;
+    const place = p.till.name ?? soz(m.closedDay.kafe);
+    title = p.role === "staff" ? m.closedDay.dunKapaliMiydi(place) : m.closedDay.buGunKapaliMiydi(place);
     action = (
       <Button size="xs" variant="ghost" onClick={() => setOpen(true)} disabled={pending}>
-        <DoorClosed size={14} aria-hidden="true" /> {soz("Kafe kapalıydı")}
+        <DoorClosed size={14} aria-hidden="true" /> {soz(m.closedDay.kafeKapaliydi)}
       </Button>
     );
   }
@@ -102,22 +107,22 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
       <Dialog
         open={open}
         onClose={() => !pending && setOpen(false)}
-        title={p.till.name ? `${p.till.name} kapalıydı` : soz("Kafe kapalıydı")}
+        title={p.till.name ? m.closedDay.kapaliydi(p.till.name) : soz(m.closedDay.kafeKapaliydi)}
         size="sm"
         footer={
           <>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending} className="max-sm:bg-panel">
-              Vazgeç
+              {m.closedDay.vazgec}
             </Button>
             <Button onClick={send} disabled={pending}>
-              {pending ? "Gönderiliyor…" : p.role === "staff" ? "Yöneticiye gönder" : "Kapalı işaretle"}
+              {pending ? m.closedDay.gonderiliyor : p.role === "staff" ? m.closedDay.yoneticiyeGonder : m.closedDay.kapaliIsaretle}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
           <p className="text-sm text-ink-mute">
-            {p.role === "staff" ? soz(closedDialogText(p.date)) : `${longDateTR(p.date)} için eksik kasa raporu ve kontrol listesi uyarıları kalkar; tahmin o günü kapalı sayar.`}
+            {p.role === "staff" ? soz(closedDialogText(p.date, dil)) : m.closedDay.icinEksikKasaRaporu(longDateTR(p.date, dil))}
           </p>
           {/* // yönetici-kapsamı: sube görünüm düzeyi */}
           {p.role === "admin" && p.warnings.length ? (
@@ -136,8 +141,8 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
               }
             />
           ) : null}
-          <Field label="Neden? (isteğe bağlı)" htmlFor="kapali-neden">
-            <Input id="kapali-neden" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={CLOSED_REASON_MAX} placeholder="ör. tadilat, elektrik kesintisi" autoComplete="off" />
+          <Field label={m.closedDay.nedenIstegeBagli} htmlFor="kapali-neden">
+            <Input id="kapali-neden" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={CLOSED_REASON_MAX} placeholder={m.closedDay.orTadilatElektrikKesintisi} autoComplete="off" />
           </Field>
         </div>
       </Dialog>

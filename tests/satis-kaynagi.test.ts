@@ -4,15 +4,17 @@
 // Çalıştırma: npx tsx --test tests/satis-kaynagi.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import type { AsilposSalesMonth } from "../src/lib/calc/types";
 import { periodSalesSource, salesSourceOf } from "../src/lib/sales-source";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const root = join(__dirname, "..");
-const read = (path: string) => readFileSync(join(root, path), "utf8");
+const read = turkceKaynak;
 const nb = (s: string) => s.replace(/\u2060/g, "").replace(/\u00a0/g, " ");
 
 function walk(dir: string): string[] {

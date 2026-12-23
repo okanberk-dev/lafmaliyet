@@ -4,14 +4,15 @@
 // Çalıştırma: npx tsx --test tests/cari-guvenlik.test.ts
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
+import { yalinKaynak } from "./helpers/yalin-kaynak";
 
-import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 
 const root = join(__dirname, "..");
-const read = turkceKaynak;
+const read = (p: string) => yalinKaynak(p);
 const SETTLE = "src/server/cari/settle.ts";
 
 function files(dir: string): string[] {
@@ -223,7 +224,7 @@ test("Kasa (§6.8, §8): bağlı satır personele kilitli, yöneticinin düzeltm
   assert.ok(review.indexOf("cashOutPayment(tx, cur.id)") >= 0 && review.indexOf("cashOutPayment(tx, cur.id)") < review.indexOf("removeCashOut(tx, cur"));
   // Personelin gördüğü mesaj sunucuyla aynı ve tutar içermez
   const server = read("src/server/cari/kasa.ts").match(/CARI_LOCKED_STAFF = "([^"]+)"/)?.[1];
-  const client = read("src/app/panel/kasa/cash-outs.tsx").match(/LOCKED_TEXT = "([^"]+)"/)?.[1];
+  const client = read("src/app/panel/kasa/cash-outs.tsx").match(/onClick=\{\(\) => toast\.info\("([^"]+)"\)\}/)?.[1];
   assert.ok(server && server === client, "aynı sabit mesaj");
   assert.doesNotMatch(server!, /₺|\d/);
   // Etiketler ve ipucu

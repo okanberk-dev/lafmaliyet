@@ -5,6 +5,8 @@
  * ekranda çevrilir (birim.ts). Değerler KDV hariç TL'dir ve yuvarlanmaz (EX1 §1: stok/FIFO ara hesaptır).
  */
 import type { Unit } from "@/lib/calc/types";
+import type { Dil } from "@/lib/dil";
+import { defterMetin } from "./defter-metin";
 
 /** Eldeki stok ekranının adresi (Stok sayımı'nın alt ekranı; menüde ayrı satır yok, tasarım §11) */
 export const STOCK_LEDGER_PATH = "/panel/sayim/eldeki";
@@ -32,22 +34,26 @@ export const LEDGER_MOVE_KINDS = [
 export type LedgerMoveKind = (typeof LEDGER_MOVE_KINDS)[number];
 
 /** Ekranda hareket türünün adı */
-export const LEDGER_MOVE_LABEL: Record<LedgerMoveKind, string> = {
-  baslangic: "Başlangıç sayımı",
-  fatura: "Fatura",
-  iade: "İade faturası",
-  giris: "Mal girişi",
-  transfer_giris: "Transfer (gelen)",
-  transfer_cikis: "Transfer (giden)",
-  satis: "Satış",
-  fire: "Fire payı",
-  online: "Online sipariş",
-  zayi: "Zayi",
-  ikram: "İkram",
-  iptal: "Hazırlanıp iptal",
-  duzeltme: "Düzeltme",
-  sayim_farki: "Sayım farkı",
+export const ledgerMoveLabel = (dil: Dil = "tr"): Record<LedgerMoveKind, string> => {
+  const m = defterMetin(dil);
+  return {
+    baslangic: m.turler.baslangicSayimi,
+    fatura: m.turler.fatura,
+    iade: m.turler.iadeFaturasi,
+    giris: m.turler.malGirisi,
+    transfer_giris: m.turler.transferGelen,
+    transfer_cikis: m.turler.transferGiden,
+    satis: m.turler.satis,
+    fire: m.turler.firePayi,
+    online: m.turler.onlineSiparis,
+    zayi: m.turler.zayi,
+    ikram: m.turler.ikram,
+    iptal: m.turler.hazirlanipIptal,
+    duzeltme: m.turler.duzeltme,
+    sayim_farki: m.turler.sayimFarki,
+  };
 };
+export const LEDGER_MOVE_LABEL = ledgerMoveLabel();
 
 /**
  * Dönemin durumu: `acik` defter yazıyor; `muhurlu` sayımla kapandı (ST1-6); `durduruldu` yönetici Sürekli stoğu durdur

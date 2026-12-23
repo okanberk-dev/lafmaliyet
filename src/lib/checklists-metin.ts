@@ -1,3 +1,4 @@
+import { cogul } from "@/lib/dil/cogul";
 import { katalog } from "@/lib/dil/katalog";
 
 /** Kontrol listelerinin ekran ve sunucu arasında ortak sözleri */
@@ -105,7 +106,7 @@ export const listeMetin = katalog("kontrol listesi ortak", {
     onceFotografiCekin: "Take the photo first.",
     fotografBulunamadiYenidenCekin: "The photo wasn’t found; take it again.",
     sorunBildirilenMaddeGeri: "An item with a reported issue can’t be undone; mark its new state.",
-    fotografDeposuBuOrtamda: "Photo storage isn’t set up here.",
+    fotografDeposuBuOrtamda: "Photo storage isn’t set up in this environment.",
     notCokUzunEn: "The note is too long (at most 300 characters)",
     sayiyiYazin: "Enter the number",
     deger100Ile1000: "The value must be between -100 and 1000",
@@ -119,15 +120,15 @@ export const listeMetin = katalog("kontrol listesi ortak", {
     sinir100Ile1000: "The limit must be between -100 and 1000",
     maddeAdi: "Item name",
     enAzEnCoktan: "The minimum can’t be greater than the maximum",
-    birListedeEnCok: (n) => `A checklist can have at most ${n} items`,
-    birListedeEnCokFotografli: (n) => `A checklist can have at most ${n} photo items`,
+    birListedeEnCok: (n) => `A checklist can have at most ${cogul(n, "item", "items")}`,
+    birListedeEnCokFotografli: (n) => `A checklist can have at most ${cogul(n, "photo item", "photo items")}`,
     maddeBulunamadiSayfayiYenileyin: "Item not found (refresh the page)",
-    fotograf2MbTan: "The photo is larger than 2 MB; the app couldn’t make it smaller, try again.",
+    fotograf2MbTan: "The photo is larger than 2 MB and couldn’t be made smaller; try again.",
     fotografOkunamadiYenidenCekin: "The photo couldn’t be read; take it again.",
     gecersizIstek: "Invalid request",
     oturumKapanmisSayfayiYenileyip: "You’ve been signed out; refresh the page and sign in again.",
     fotografSecin: "Choose a photo",
     fotografKaydedilemediTekrarDeneyin: "The photo couldn’t be saved; try again.",
-    kisaSuredeCokFotograf: "Many photos were uploaded in a short time; try again in a moment.",
+    kisaSuredeCokFotograf: "Too many photos were uploaded in a short time; try again shortly.",
   },
 });

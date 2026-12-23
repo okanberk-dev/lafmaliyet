@@ -12,6 +12,9 @@ import { monthLabel } from "@/lib/format";
 import { addDays, longDateTR } from "@/lib/reminders";
 import { incompleteSealNote, sealBlockedShortMany, type LedgerIncomplete, type SealBlocker } from "@/lib/stok-defteri/muhur";
 
+import { bugunOrtakMetin } from "./bugun-ortak-metin";
+import type { Dil } from "./dil";
+
 export type JobKey = "parasut" | "gunluk";
 export const JOB_KEYS: JobKey[] = ["parasut", "gunluk"];
 /**
@@ -573,10 +576,11 @@ export interface SystemAlert {
 }
 
 /** "bu sabah" / "dün sabah" / "20 Ekim Pazartesi sabahı" */
-function morningOf(day: string, today: string): string {
-  if (day === today) return "bu sabah";
-  if (day === addDays(today, -1)) return "dün sabah";
-  return `${longDateTR(day)} sabahı`;
+function morningOf(day: string, today: string, dil: Dil): string {
+  const m = bugunOrtakMetin(dil).isler;
+  if (day === today) return m.buSabah;
+  if (day === addDays(today, -1)) return m.dunSabah;
+  return m.gunSabahi(longDateTR(day, dil));
 }
 
 const LEVEL_ORDER = { danger: 0, warning: 1, info: 2 } as const;
@@ -602,11 +606,15 @@ export function systemAlerts(i: {
   dbQuota?: DbQuotaState;
   /** job_runs'un bütün satırları (yeni önce); verilirse bugünün son `kontrol` çalışması e-postası gidemediyse uyarır */
   runs?: JobRunLite[];
+  /** Metinlerin dili; zil, e-posta ve sağlık yoklaması Türkçe */
+  dil?: Dil;
 }): SystemAlert[] {
+  const dil = i.dil ?? "tr";
+  const m = bugunOrtakMetin(dil).isler;
   if (!i.production) return [];
   const today = trClock(i.now).day;
-  const reminder = i.lastBackupAt === undefined ? null : backupReminder(i.lastBackupAt, i.now);
-  const quota = i.dbQuota ? quotaAlert(i.dbQuota) : null;
+  const reminder = i.lastBackupAt === undefined ? null : backupReminder(i.lastBackupAt, i.now, dil);
+  const quota = i.dbQuota ? quotaAlert(i.dbQuota, dil) : null;
   // İşlerden bağımsız uyarılar: veritabanı kotası (uyarı; %90 Genel bakış şeridinde de) ve yedek hatırlatması (bilgi)
   const backup: SystemAlert[] = [
     ...(quota ? [{ ...quota, href: DB_QUOTA_HREF, day: null }] : []),
@@ -617,8 +625,8 @@ export function systemAlerts(i: {
       {
         id: "is-cron-secret",
         level: "danger",
-        title: "Günlük işler kapalı",
-        body: "Vercel'de CRON_SECRET tanımlı değil: Paraşüt eşitlemesi ve sabah e-postası çalışmıyor.",
+        title: m.kapali,
+        body: m.kapaliNeden,
         href: JOBS_HREF,
         day: null,
       },
@@ -627,23 +635,23 @@ export function systemAlerts(i: {
   }
   const out: SystemAlert[] = [];
   const add = (a: Omit<SystemAlert, "href">) => out.push({ ...a, href: JOBS_HREF });
-  const msg = (h: JobHealth) => cut(h.run?.message || "Bilinmeyen hata", 200);
+  const msg = (h: JobHealth) => cut(h.run?.message || m.bilinmeyen, 200);
 
   const g = i.health.gunluk;
   if (g.state === "late") {
     add({
       id: `is-gunluk-late-${g.day}`,
       level: "danger",
-      title: "Sabah işi çalışmadı",
-      body: `${longDateTR(g.day)} ${JOBS.gunluk.window} arasında çalışması gerekiyordu. Sabah e-postası gitmedi; hatırlatıcı bildirimi ve laffogato.net eşitlemeleri yapılmadı.`,
+      title: m.sabahCalismadi,
+      body: m.sabahCalismadiNeden(longDateTR(g.day, dil), JOBS.gunluk.window),
       day: g.day,
     });
   } else if (g.run && g.state === "failed") {
-    add({ id: `is-gunluk-failed-${g.run.id}`, level: "danger", title: "Sabah işi hata verdi", body: msg(g), day: g.day });
+    add({ id: `is-gunluk-failed-${g.run.id}`, level: "danger", title: m.sabahHata, body: msg(g), day: g.day });
   } else if (g.run && g.state === "stuck") {
-    add({ id: `is-gunluk-stuck-${g.run.id}`, level: "danger", title: "Sabah işi yarıda kesildi", body: "İşlev süresi doldu; sabah e-postası gitmemiş olabilir.", day: g.day });
+    add({ id: `is-gunluk-stuck-${g.run.id}`, level: "danger", title: m.sabahKesildi, body: m.sabahKesildiNeden, day: g.day });
   } else if (g.run && g.state === "partial") {
-    add({ id: `is-gunluk-partial-${g.run.id}`, level: "warning", title: "Sabah işinde bir adım hata verdi", body: msg(g), day: g.day });
+    add({ id: `is-gunluk-partial-${g.run.id}`, level: "warning", title: m.sabahAdim, body: msg(g), day: g.day });
   }
 
   const p = i.health.parasut;
@@ -651,8 +659,8 @@ export function systemAlerts(i: {
     add({
       id: `is-parasut-late-${p.day}`,
       level: "warning",
-      title: `Paraşüt işi ${morningOf(p.day, today)} çalışmadı`,
-      body: "Sabah işi eşitlemeyi yeniden dener; Vercel › Cron Jobs'u kontrol edin.",
+      title: m.parasutCalismadi(morningOf(p.day, today, dil)),
+      body: m.parasutCalismadiNeden,
       day: p.day,
     });
   } else if (p.run && (p.state === "failed" || p.state === "stuck")) {
@@ -661,15 +669,15 @@ export function systemAlerts(i: {
     if (!surfaced) {
       add(
         p.state === "failed"
-          ? { id: `is-parasut-failed-${p.run.id}`, level: "danger", title: "Paraşüt işi hata verdi", body: msg(p), day: p.day }
-          : { id: `is-parasut-stuck-${p.run.id}`, level: "danger", title: "Paraşüt işi yarıda kesildi", body: "İşlev süresi doldu; eşitleme sonraki çalışmada kaldığı yerden sürer.", day: p.day },
+          ? { id: `is-parasut-failed-${p.run.id}`, level: "danger", title: m.parasutHata, body: msg(p), day: p.day }
+          : { id: `is-parasut-stuck-${p.run.id}`, level: "danger", title: m.parasutKesildi, body: m.parasutKesildiNeden, day: p.day },
       );
     }
   }
   // Kontrol listesi / karaoke personel e-postası gidemedi (bugünün son çalışması; sonraki başarılı çalışma uyarıyı kaldırır)
   const k = i.runs ? todaysKontrolRun(i.runs, i.now) : null;
   if (k && (k.status === "error" || k.status === "partial")) {
-    out.push({ id: `is-kontrol-${k.id}`, level: "warning", title: "Personel e-postası gidemedi", body: cut(k.message || "Bilinmeyen hata", 200), href: JOBS_HREF, day: today });
+    out.push({ id: `is-kontrol-${k.id}`, level: "warning", title: m.personelEposta, body: cut(k.message || m.bilinmeyen, 200), href: JOBS_HREF, day: today });
   }
   return [...out, ...backup].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
 }

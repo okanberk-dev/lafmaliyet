@@ -7,6 +7,10 @@ import type { AmountRaw, KasaOkc } from "@/lib/photo-read/schemas";
 import { addDays } from "@/lib/reminders";
 
 import { isBekoOkc, okcPrintsOwnZ, type BankPos, type PosOkc } from "./day";
+import type { Dil } from "@/lib/dil";
+import { asilposKasaMetin } from "./kasa-metin";
+import { otomatikNotDilinde } from "./otomatik-not";
+import { otomatikNotMetin } from "./otomatik-not-metin";
 
 /**
  * AsilPOS gününün gün sonu fotoğrafı (sahibin isteği, 24 Kasım 2026: "sadece gün sonu ladmine personel foto atsın";
@@ -21,56 +25,73 @@ import { isBekoOkc, okcPrintsOwnZ, type BankPos, type PosOkc } from "./day";
  */
 
 /** Personelin gördüğü metinler (başka hiçbir iş yok) */
-export const ASILPOS_PHOTO_TEXT = {
-  slip: "Pavo'dan gün sonu fişini (detaylı Z) alın ve fotoğrafını ekleyin",
-  z: "Yazarkasa Z raporunun fotoğrafını ekleyin",
-  /** Tuzla'nın Beko'su (tokenkablo): Z ve gün sonu komutu yok, personel Z'yi cihazdan elle alır */
-  zBeko: "Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin",
-  done: "Fotoğraf alındı",
-  /**
-   * Pavo'nun sonucu AsilPOS'a henüz gelmedi (Banka POS yok): fotoğraf yokken "alındı" denmez. Personel için iş aynı (fişi
-   * Pavo istenince basar); bekleyen sonuç yöneticinin
-   */
-  waiting: "Pavo'dan gün sonu fişini (detaylı Z) alın ve fotoğrafını ekleyin",
-  retry: "Fotoğraf okunamadı / yanlış belge, yeniden çekin",
-  /**
-   * Türkiye'nin cihazları (Pavo, ÖKC) olmayan şube (P12; ülkesi TR olmayan, ör. Kenya): banka gün sonu fişi ve yazarkasa Z'si
-   * yok, fotoğraf istenmez (AsilposPhotoNeed.istenmez)
-   */
-  istenmez: "Bu şubede gün sonu fotoğrafı istenmez; rakamlar AsilPOS'tan gelir",
-} as const;
+export const asilposPhotoText = (dil: Dil = "tr") => {
+  const soz = asilposKasaMetin(dil);
+  return {
+    slip: soz.foto.pavoGunSonuFisini,
+    z: soz.foto.yazarkasaZRaporununFotografini,
+    /** Tuzla'nın Beko'su (tokenkablo): Z ve gün sonu komutu yok, personel Z'yi cihazdan elle alır */
+    zBeko: soz.foto.bekoYazarkasadanAlinanZ,
+    done: soz.foto.fotografAlindi,
+    /**
+     * Pavo'nun sonucu AsilPOS'a henüz gelmedi (Banka POS yok): fotoğraf yokken "alındı" denmez. Personel için iş aynı (fişi
+     * Pavo istenince basar); bekleyen sonuç yöneticinin
+     */
+    waiting: soz.foto.pavoGunSonuFisini,
+    retry: soz.foto.fotografOkunamadiYanlisBelge,
+    /**
+     * Türkiye'nin cihazları (Pavo, ÖKC) olmayan şube (P12; ülkesi TR olmayan, ör. Kenya): banka gün sonu fişi ve yazarkasa Z'si
+     * yok, fotoğraf istenmez (AsilposPhotoNeed.istenmez)
+     */
+    istenmez: soz.foto.buSubedeGunSonu,
+  } as const;
+};
+export const ASILPOS_PHOTO_TEXT = asilposPhotoText();
 
 /** Personelin Kasa sayfasının alt başlığı, AsilPOS'un otomatik gününde (rakam girmez, yalnız fotoğraf) */
-export const ASILPOS_STAFF_DESCRIPTION = "Rakamlar AsilPOS'tan geldi; Pavo'dan gün sonu fişini (detaylı Z) alıp fotoğrafını ekleyin.";
+export const asilposStaffDescription = (dil: Dil = "tr") => asilposKasaMetin(dil).foto.rakamlarAsilposGeldiPavo;
+export const ASILPOS_STAFF_DESCRIPTION = asilposStaffDescription();
 /** Sayım bekleyen AsilPOS günü (gün sonu geldi, rapor yok): rakam henüz yok, rapor AsilPOS'tan gelecek */
-export const ASILPOS_STAFF_WAITING_DESCRIPTION = "Kasa raporu AsilPOS'tan gelecek; Pavo'dan gün sonu fişini (detaylı Z) alıp fotoğrafını ekleyin.";
+export const asilposStaffWaitingDescription = (dil: Dil = "tr") => asilposKasaMetin(dil).foto.kasaRaporuAsilposGelecek;
+export const ASILPOS_STAFF_WAITING_DESCRIPTION = asilposStaffWaitingDescription();
 /** Türkiye'nin cihazları olmayan şubede (P12; AsilposPhotoNeed.istenmez): fotoğraf istenmez */
-export const ASILPOS_STAFF_DESCRIPTION_CIHAZSIZ = "Rakamlar AsilPOS'tan geldi.";
-export const ASILPOS_STAFF_WAITING_DESCRIPTION_CIHAZSIZ = "Kasa raporu AsilPOS'tan gelecek.";
+export const asilposStaffDescriptionCihazsiz = (dil: Dil = "tr") => asilposKasaMetin(dil).foto.rakamlarAsilposGeldi;
+export const ASILPOS_STAFF_DESCRIPTION_CIHAZSIZ = asilposStaffDescriptionCihazsiz();
+export const asilposStaffWaitingDescriptionCihazsiz = (dil: Dil = "tr") => asilposKasaMetin(dil).foto.kasaRaporuAsilposGelecek2;
+export const ASILPOS_STAFF_WAITING_DESCRIPTION_CIHAZSIZ = asilposStaffWaitingDescriptionCihazsiz();
 /** Aynı iki alt başlık Tuzla'nın Beko'sunda (tokenkablo): Pavo yok, Z raporu Beko yazarkasadan elle alınır */
-export const ASILPOS_STAFF_DESCRIPTION_BEKO = "Rakamlar AsilPOS'tan geldi; Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin.";
-export const ASILPOS_STAFF_WAITING_DESCRIPTION_BEKO = "Kasa raporu AsilPOS'tan gelecek; Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin.";
+export const asilposStaffDescriptionBeko = (dil: Dil = "tr") => asilposKasaMetin(dil).foto.rakamlarAsilposGeldiBeko;
+export const ASILPOS_STAFF_DESCRIPTION_BEKO = asilposStaffDescriptionBeko();
+export const asilposStaffWaitingDescriptionBeko = (dil: Dil = "tr") => asilposKasaMetin(dil).foto.kasaRaporuAsilposGelecek3;
+export const ASILPOS_STAFF_WAITING_DESCRIPTION_BEKO = asilposStaffWaitingDescriptionBeko();
 
 /**
  * AsilPOS gününde gün sonundan önce (AsilPOS'un şubesi, geçiş gününden itibaren, AsilPOS'un gün sonu gelmedi, rapor yok)
  * personelin gördüğü (son denetim, 24 Kasım 2026): form yok, rapor AsilPOS'tan gelir. Bugün'ün akşam satırı da bunu söyler
  */
-export const ASILPOS_STAFF_BEFORE_DAY_END_TEXT = "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Pavo'nun gün sonu fişinin (detaylı Z) fotoğrafını eklersiniz.";
+export const asilposStaffBeforeDayEndText = (dil: Dil = "tr") => asilposKasaMetin(dil).foto.kapanistaAsilposGunuKapat;
+export const ASILPOS_STAFF_BEFORE_DAY_END_TEXT = asilposStaffBeforeDayEndText();
 /** Aynı metin Tuzla'nın Beko'sunda (tokenkablo): Pavo yok, Z raporu Beko yazarkasadan elle alınır */
-export const ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO = "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Beko yazarkasadan alınan Z raporunun fotoğrafını eklersiniz.";
+export const asilposStaffBeforeDayEndTextBeko = (dil: Dil = "tr") => asilposKasaMetin(dil).foto.kapanistaAsilposGunuKapat2;
+export const ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO = asilposStaffBeforeDayEndTextBeko();
 /** Gün sonundan önceki personel metni: Beko'lu şubede (son gönderdiği okc tokenkablo) Beko'nunki, öbür şubede eski Pavo metni */
-export const staffBeforeDayEndTextOf = (beko: boolean | undefined): string => (beko ? ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO : ASILPOS_STAFF_BEFORE_DAY_END_TEXT);
+export const staffBeforeDayEndTextOf = (beko: boolean | undefined, dil: Dil = "tr"): string => (beko ? asilposStaffBeforeDayEndTextBeko(dil) : asilposStaffBeforeDayEndText(dil));
 /**
  * Gün sonu geldi ama AsilPOS'ta sayım yok (rapor bekleniyor): personelin Kasa sayfasındaki tek uyarı. Alt başlık "Kasa
  * raporu AsilPOS'tan gelecek" dediği için başlık onu tekrarlamaz; yalnız ne yapılacağı (aynı mesaj dört yerde
  * okunuyordu: alt başlık, uyarı, kart açıklaması, bilgi kutusu)
  */
-export const ASILPOS_STAFF_NO_COUNT = {
-  title: "AsilPOS'ta kasa sayılmadı",
-  text: "Çekmeceyi AsilPOS'ta sayın (Kasa › Geçmiş günler › Kasa föyü); rapor sonra kendiliğinden gelir.",
-} as const;
+export const asilposStaffNoCount = (dil: Dil = "tr") => {
+  const soz = asilposKasaMetin(dil);
+  return {
+    title: soz.foto.asilposKasaSayilmadi,
+    text: soz.foto.cekmeceyiAsilposSayinKasa,
+  } as const;
+};
+export const ASILPOS_STAFF_NO_COUNT = asilposStaffNoCount();
 /** Aynı günün alt başlığı */
-export const ASILPOS_STAFF_BEFORE_DAY_END_DESCRIPTION = "Kasa raporu AsilPOS'tan gelecek: kapanışta AsilPOS'ta Günü kapat'a basın.";
+export const asilposStaffBeforeDayEndDescription = (dil: Dil = "tr") => asilposKasaMetin(dil).foto.kasaRaporuAsilposGelecek4;
+export const ASILPOS_STAFF_BEFORE_DAY_END_DESCRIPTION = asilposStaffBeforeDayEndDescription();
 
 /**
  * Personelin kasa formu yerine bilgi mi görür: şubenin kendi AsilPOS günü (`asilposDay`, şubenin geçiş günüyle), gün sonu
@@ -86,18 +107,22 @@ export function staffBeforeAsilposDayEnd(o: { admin: boolean; asilposDay: boolea
  * rakamlarını yalnız yönetici düzeltir. Kör kasa (bulgu 0, src/lib/asilpos/kor-kasa.ts): yöneticinin elle girdiği AsilPOS
  * günü raporunu da personel değiştirmez, düzeltme önermez (`manual`); WhatsApp metnini sayımsız alır (28 Kasım 2026)
  */
-export const ASILPOS_STAFF_WRITE_TEXT = {
-  fresh: "AsilPOS gününün kasa raporu AsilPOS'tan gelir: kapanışta AsilPOS'ta Günü kapat'a basın. AsilPOS göndermezse yöneticinize yazın.",
-  auto: "Bu rapor AsilPOS'tan yazıldı; rakamlarını yalnız yönetici düzeltir. Gün sonu fotoğrafını Kasa sayfasından ekleyin.",
-  manual: "AsilPOS gününün kasa raporunu yalnız yönetici düzeltir; yanlışlık varsa yöneticinize yazın.",
-} as const;
+export const asilposStaffWriteText = (dil: Dil = "tr") => {
+  const soz = asilposKasaMetin(dil);
+  return {
+    fresh: soz.foto.asilposGunununKasaRaporu,
+    auto: soz.foto.buRaporAsilposYazildi,
+    manual: soz.foto.asilposGunununKasaRaporunu,
+  } as const;
+};
+export const ASILPOS_STAFF_WRITE_TEXT = asilposStaffWriteText();
 
 /** Personelin alt başlığı: AsilPOS günü değilse null (eski metin); otomatik raporlu gün ya da sayım bekleyen gün */
-export function staffAsilposDescriptionOf(state: { auto: boolean; need?: Pick<AsilposPhotoNeed, "beko" | "istenmez"> } | null): string | null {
+export function staffAsilposDescriptionOf(state: { auto: boolean; need?: Pick<AsilposPhotoNeed, "beko" | "istenmez"> } | null, dil: Dil = "tr"): string | null {
   if (!state) return null;
-  if (state.need?.istenmez) return state.auto ? ASILPOS_STAFF_DESCRIPTION_CIHAZSIZ : ASILPOS_STAFF_WAITING_DESCRIPTION_CIHAZSIZ;
-  if (state.need?.beko) return state.auto ? ASILPOS_STAFF_DESCRIPTION_BEKO : ASILPOS_STAFF_WAITING_DESCRIPTION_BEKO;
-  return state.auto ? ASILPOS_STAFF_DESCRIPTION : ASILPOS_STAFF_WAITING_DESCRIPTION;
+  if (state.need?.istenmez) return state.auto ? asilposStaffDescriptionCihazsiz(dil) : asilposStaffWaitingDescriptionCihazsiz(dil);
+  if (state.need?.beko) return state.auto ? asilposStaffDescriptionBeko(dil) : asilposStaffWaitingDescriptionBeko(dil);
+  return state.auto ? asilposStaffDescription(dil) : asilposStaffWaitingDescription(dil);
 }
 
 /**
@@ -111,12 +136,13 @@ export function staffAsilposAutoOf(o: { admin: boolean; hasReport: boolean; phot
 }
 
 /** İstenen yazarkasa Z fotoğrafının personel metni: Beko'da (tokenkablo) cihazın adıyla, öbür cihazda eski metin */
-const zPhotoText = (need: Pick<AsilposPhotoNeed, "beko">): string => (need.beko ? ASILPOS_PHOTO_TEXT.zBeko : ASILPOS_PHOTO_TEXT.z);
+const zPhotoText = (need: Pick<AsilposPhotoNeed, "beko">, dil: Dil = "tr"): string => (need.beko ? asilposPhotoText(dil).zBeko : asilposPhotoText(dil).z);
 
 /** Rapora bağlı gün sonu fotoğrafının adı (AsilPOS günü): Pavo'nun fişi; ayrı mali Z basan cihazda "Yazarkasa Z" (Beko: "Beko yazarkasa Z raporu") */
-export function asilposPhotoLabel(need: Pick<AsilposPhotoNeed, "z" | "beko">): string {
-  if (!need.z) return "Pavo gün sonu fişi";
-  return need.beko ? "Beko yazarkasa Z raporu" : "Yazarkasa Z";
+export function asilposPhotoLabel(need: Pick<AsilposPhotoNeed, "z" | "beko">, dil: Dil = "tr"): string {
+  const soz = asilposKasaMetin(dil);
+  if (!need.z) return soz.foto.pavoGunSonuFisi;
+  return need.beko ? soz.foto.bekoYazarkasaZRaporu : soz.foto.yazarkasaZ;
 }
 
 /**
@@ -131,20 +157,22 @@ export function staffPhotoDiffs<T>(diffs: readonly T[] | null, o: { admin: boole
 /**
  * Otomatik raporun notu personele: "Eksik: …" bölümü (yöneticinin yönergesi: "AsilPOS'ta Yönetim › Yazarkasa POS › …")
  * yerine kısa nötr satır. Banka POS hâlâ boşsa "Banka POS henüz gelmedi; yönetici ilgileniyor" (yönetici yazdıysa yok),
- * yazarkasa alanları boşsa aynısı yazarkasa için; başka eksik personele söylenmez
+ * yazarkasa alanları boşsa aynısı yazarkasa için; başka eksik personele söylenmez. `dil`: ekranda okuyanın dili (sistemin
+ * cümleleri; src/lib/asilpos/otomatik-not.ts); WhatsApp metni ve e-posta Türkçe kalır
  */
-export function staffAutoNote(note: string | null, r: { bankPos: number | null; okcTotal?: number | null }): string | null {
+export function staffAutoNote(note: string | null, r: { bankPos: number | null; okcTotal?: number | null }, dil: Dil = "tr"): string | null {
   if (note === null) return null;
+  const m = otomatikNotMetin(dil);
   // Otomatik eksik bölümü notun sonundadır (autoNote); kapanış notunda geçen "Eksik:" personelin kendi yazısıdır, kesilmez
   const at = note.lastIndexOf(" Eksik: ");
-  if (at < 0 && !note.startsWith("Eksik: ")) return note;
-  const head = at < 0 ? "" : note.slice(0, at);
+  if (at < 0 && !note.startsWith("Eksik: ")) return otomatikNotDilinde(note, dil);
+  const head = at < 0 ? "" : otomatikNotDilinde(note.slice(0, at), dil);
   const gaps = note.slice(at < 0 ? 0 : at + 1);
   const lines: string[] = [];
   // Beko'da (tokenkablo) banka gün sonu hiç gelmez (GAP_TEXT.bankMissingBeko): "henüz gelmedi" bekleme izlenimi verilmez
   const bekoBank = /Banka POS: Beko yazarkasada/.test(gaps);
-  if (/Banka POS/.test(gaps) && !bekoBank && r.bankPos === null) lines.push("Banka POS henüz gelmedi; yönetici ilgileniyor.");
-  if (/Yazarkasa/.test(gaps) && (r.okcTotal ?? null) === null) lines.push("Yazarkasa belgeleri henüz gelmedi; yönetici ilgileniyor.");
+  if (/Banka POS/.test(gaps) && !bekoBank && r.bankPos === null) lines.push(m.bankaPosGelmedi);
+  if (/Yazarkasa/.test(gaps) && (r.okcTotal ?? null) === null) lines.push(m.yazarkasaGelmedi);
   return [head, ...lines].filter(Boolean).join(" ") || null;
 }
 
@@ -251,7 +279,10 @@ const TOL = 0.01;
 const near = (a: number, b: number) => Math.abs(round2(a - b)) <= TOL;
 /** Batch no karşılaştırması: baştaki sıfırlar ve boşluklar önemsiz ("000279" = "279") */
 const batchKey = (v: string) => v.replace(/\s+/g, "").replace(/^0+(?=\d)/, "");
-const amountOf = (v: number | null, para: ParaBicimi) => (v === null ? "okunamadı" : para.money(v));
+const amountOf = (v: number | null, para: ParaBicimi, dil: Dil = "tr") => {
+  const soz = asilposKasaMetin(dil);
+  return (v === null ? soz.foto.okunamadi : para.money(v));
+};
 
 /**
  * Fotoğraf(lar)ın okunuşu ↔ AsilPOS. Pavo gün sonu fişi: okunan her batch no AsilPOS'un batch'lerinde, batch sayısı aynı,
@@ -267,6 +298,8 @@ export function asilposPhotoCheck(
   para: ParaBicimi,
   now: Date = new Date(),
 ): AsilposPhotoCheck {
+  // Saklanan kayıt: hep Türkçe; ekran kendi dilinde gösterir
+  const soz = asilposKasaMetin("tr");
   // Okunuşun karşılaştırılan hâli (okcPaperView): AsilPOS'un kendi kâğıdı ("GÜN SONU · Z n" / "BANKA GÜN SONU · PAVO")
   // yalnız banka gün sonudur, Z no'su ve NET CİRO'su Z sayılmaz (zNoFromPhoto olmaz); banka kısmı okunmuş yazılım Z'si
   // de banka gün sonu fişidir. Kodla okunan fotoğrafta "low" güvenli rakam okunmamış sayılır (strictView); kaynak: biri
@@ -346,8 +379,8 @@ export function asilposPhotoCheck(
     const known = new Set(asilposNos.map(batchKey));
     const partial = readNos.length > 0 && asilposNos.length > 0 && [...keys].every((k) => known.has(k)) && asilposNos.some((n) => !keys.has(batchKey(n)));
     if (readNos.length) {
-      rows.push({ label: "Batch no", photo: readNos.join(", "), asilpos: asilposNos.join(", ") || "yok", ok: readNos.every((n) => known.has(batchKey(n))) });
-      if (!partial) rows.push({ label: "Batch sayısı", photo: String(keys.size), asilpos: String(asilposBatches.length), ok: keys.size === asilposBatches.length });
+      rows.push({ label: soz.foto.batchNo, photo: readNos.join(", "), asilpos: asilposNos.join(", ") || soz.foto.yok, ok: readNos.every((n) => known.has(batchKey(n))) });
+      if (!partial) rows.push({ label: soz.foto.batchSayisi, photo: String(keys.size), asilpos: String(asilposBatches.length), ok: keys.size === asilposBatches.length });
     }
     const sum = slips.every((x) => x.net !== null) ? round2(slips.reduce((a, x) => a + x.net!, 0)) : null;
     if (partial) {
@@ -357,21 +390,21 @@ export function asilposPhotoCheck(
         const clash = mine.find((x) => x.nets.length > 1);
         const net = mine.every((x) => x.net !== null) ? round2(mine.reduce((a, x) => a + x.net!, 0)) : null;
         const asilpos = totals.get(batchKey(no)) ?? null;
-        rows.push({ label: `Batch ${no}`, photo: clash ? slipAmount(clash) : amountOf(net, para), asilpos: amountOf(asilpos, para), ok: !clash && net !== null && asilpos !== null && near(net, asilpos), ...(!clash && net === null ? { unread: true } : {}) });
+        rows.push({ label: soz.foto.batch(no), photo: clash ? slipAmount(clash) : amountOf(net, para), asilpos: amountOf(asilpos, para), ok: !clash && net !== null && asilpos !== null && near(net, asilpos), ...(!clash && net === null ? { unread: true } : {}) });
       }
       const unshot = asilposNos.filter((n) => !keys.has(batchKey(n)));
-      rows.push({ label: "Fotoğrafı olmayan batch", photo: "yok", asilpos: unshot.join(", "), ok: true });
+      rows.push({ label: soz.foto.fotografiOlmayanBatch, photo: soz.foto.yok, asilpos: unshot.join(", "), ok: true });
     } else {
       // Farklı tutarla okunan batch: tutarı belirsiz
       for (const x of slips.filter((y) => y.nets.length > 1)) {
         const asilpos = x.no ? (totals.get(batchKey(x.no)) ?? null) : null;
-        rows.push({ label: `Batch ${x.no ?? "?"}`, photo: slipAmount(x), asilpos: asilpos === null ? "yok" : para.money(asilpos), ok: false });
+        rows.push({ label: soz.foto.batch(x.no ?? "?"), photo: slipAmount(x), asilpos: asilpos === null ? soz.foto.yok : para.money(asilpos), ok: false });
       }
       if (i.report.bankPos === null) {
         readBankPos = sum;
-        rows.push({ label: "Banka POS toplamı", photo: amountOf(sum, para), asilpos: "boş", ok: true });
+        rows.push({ label: soz.foto.bankaPosToplami, photo: amountOf(sum, para), asilpos: soz.foto.bos, ok: true });
       } else {
-        rows.push({ label: "Banka POS toplamı", photo: amountOf(sum, para), asilpos: para.money(i.report.bankPos), ok: sum !== null && near(sum, i.report.bankPos), ...(sum === null ? { unread: true } : {}) });
+        rows.push({ label: soz.foto.bankaPosToplami, photo: amountOf(sum, para), asilpos: para.money(i.report.bankPos), ok: sum !== null && near(sum, i.report.bankPos), ...(sum === null ? { unread: true } : {}) });
       }
     }
     // Fişin günü: başlıktaki tarih ve saat (05:00'ten önce basılan bir önceki gün); saatsizse batch'in tarihi, ertesi gün de olur
@@ -381,7 +414,7 @@ export function asilposPhotoCheck(
     const shown = printed ?? fallback;
     if (shown) {
       const ok = printed ? printed === i.day || (slipRaw.time === null && printed === addDays(i.day, 1)) : fallback === i.day || fallback === addDays(i.day, 1);
-      rows.push({ label: "Fişin günü", photo: dateTR(shown), asilpos: dateTR(i.day), ok });
+      rows.push({ label: soz.foto.fisinGunu, photo: dateTR(shown), asilpos: dateTR(i.day), ok });
       slipDay = { raw: slipRaw, ok };
     }
     // Son batch'in banka dökümü (Pavo'nun acquirer satırları)
@@ -395,7 +428,7 @@ export function asilposPhotoCheck(
       const a = [...acq].sort((x, y) => x - y);
       const r = lastRead.map((x) => x.net).filter((n): n is number => n !== null).sort((x, y) => x - y);
       const ok = a.length === r.length && a.every((v, k) => near(v, r[k]));
-      rows.push({ label: "Banka dökümü", photo: r.map(para.money).join(" + ") || "okunamadı", asilpos: a.map(para.money).join(" + "), ok, ...(lastRead.some((x) => x.net === null) ? { unread: true } : {}) });
+      rows.push({ label: soz.foto.bankaDokumu, photo: r.map(para.money).join(" + ") || soz.foto.okunamadi, asilpos: a.map(para.money).join(" + "), ok, ...(lastRead.some((x) => x.net === null) ? { unread: true } : {}) });
     }
   }
 
@@ -408,7 +441,7 @@ export function asilposPhotoCheck(
   // Fotoğraftan Z no yalnız günü doğrulanmış Z'den yazılır (günü okunmayan ya da başka günün Z'si rapora girmez)
   let zDayOk = zs.length > 0;
   if (!zs.length) {
-    if (separateZ) rows.push({ label: "Yazarkasa Z", photo: "yok", asilpos: "bekleniyor", ok: false });
+    if (separateZ) rows.push({ label: soz.foto.yazarkasaZ, photo: soz.foto.yok, asilpos: soz.foto.bekleniyor, ok: false });
   } else {
     const own = zs.filter((z) => z !== slipDay?.raw);
     if (zs.some((z) => z === slipDay?.raw) && !slipDay!.ok) zDayOk = false;
@@ -424,7 +457,7 @@ export function asilposPhotoCheck(
     if (read.length) {
       const ok = read.every((d) => d.ok);
       if (!ok) zDayOk = false;
-      rows.push({ label: "Z'nin günü", photo: [...new Set(read.map((d) => dateTR(d.shown)))].join(" / "), asilpos: dateTR(i.day), ok });
+      rows.push({ label: soz.foto.zGunu, photo: [...new Set(read.map((d) => dateTR(d.shown)))].join(" / "), asilpos: dateTR(i.day), ok });
     }
     const uniq = (xs: readonly string[]) => [...new Set(xs)].join(" / ");
     const sameNo = (a: string, b: string) => (zNoNumber(a) !== null && zNoNumber(b) !== null ? zNoNumber(a) === zNoNumber(b) : a === b);
@@ -434,16 +467,16 @@ export function asilposPhotoCheck(
     if (asilposNo) {
       // AsilPOS gönderdi: raporunkiyle (elle düzeltilmişse o) karşılaştırılır
       const reportNo = i.report.okcZNo ?? asilposNo;
-      rows.push({ label: "Yazarkasa Z no", photo: uniq(nos.map((n) => n ?? "okunamadı")), asilpos: reportNo, ok: nos.every((n) => n !== null && sameNo(n, reportNo)), ...(nos.some((n) => n === null) ? { unread: true } : {}) });
+      rows.push({ label: soz.foto.yazarkasaZNo, photo: uniq(nos.map((n) => n ?? soz.foto.okunamadi)), asilpos: reportNo, ok: nos.every((n) => n !== null && sameNo(n, reportNo)), ...(nos.some((n) => n === null) ? { unread: true } : {}) });
     } else if (readNos.length) {
       // AsilPOS göndermedi: fotoğraftaki raporun boş Z no'suna yazılır (sunucu; okunanlar birbirini tutuyorsa); raporda başka
       // bir Z no varsa ya da fotoğraflar farklı Z no gösteriyorsa fark
       const agreed = readNos.every((n) => sameNo(n, readNos[0]));
       if (agreed) zNoFromPhoto = readNos[0];
       rows.push({
-        label: "Yazarkasa Z no",
-        photo: `${uniq(readNos)} (fotoğraftan okundu)`,
-        asilpos: i.report.okcZNo ? `gönderilmedi; raporda ${i.report.okcZNo}` : "gönderilmedi",
+        label: soz.foto.yazarkasaZNo,
+        photo: soz.foto.fotograftanOkundu(uniq(readNos)),
+        asilpos: i.report.okcZNo ? soz.foto.gonderilmediRaporda(i.report.okcZNo) : soz.foto.gonderilmedi,
         ok: agreed && (i.report.okcZNo === null || sameNo(readNos[0], i.report.okcZNo)),
       });
     }
@@ -461,11 +494,11 @@ export function asilposPhotoCheck(
     // Kart satırı basmayan cihaz kartı yalnız banka adlarıyla basar (OKC_TASK): o zaman banka satırları kart sayılır
     const cardOf = (z: KasaOkc, asilpos: number) => (z.payments.some((p) => p.kind === "card") ? sumOf(z, ["card"], asilpos) : sumOf(z, ["bank_subline"], asilpos));
     const pairs: [string, (z: KasaOkc, asilpos: number) => number | null | undefined, number | null | undefined][] = [
-      ["Yazarkasa toplamı", (z) => printedAmount(z.dailyTotal).value, i.report.okcTotal],
-      ["Yazarkasa nakdi", (z, l) => sumOf(z, ["cash"], l), i.report.okcCash],
-      ["Yazarkasa kartı", cardOf, i.report.okcCard],
-      ["Yazarkasa yemek kartı", (z, l) => sumOf(z, ["meal_card"], l), i.report.okcMealCard],
-      ["Yazarkasa diğer", (z, l) => sumOf(z, ["other"], l), i.report.okcOther],
+      [soz.foto.yazarkasaToplami, (z) => printedAmount(z.dailyTotal).value, i.report.okcTotal],
+      [soz.foto.yazarkasaNakdi, (z, l) => sumOf(z, ["cash"], l), i.report.okcCash],
+      [soz.foto.yazarkasaKarti, cardOf, i.report.okcCard],
+      [soz.foto.yazarkasaYemekKarti, (z, l) => sumOf(z, ["meal_card"], l), i.report.okcMealCard],
+      [soz.foto.yazarkasaDiger, (z, l) => sumOf(z, ["other"], l), i.report.okcOther],
     ];
     for (const [label, read, asilpos] of pairs) {
       if (asilpos === null || asilpos === undefined) continue;
@@ -474,7 +507,7 @@ export function asilposPhotoCheck(
       rows.push({ label, photo: uniq(photo.map((v) => amountOf(v, para))), asilpos: para.money(asilpos), ok: photo.every((v) => v !== null && near(v, asilpos)), ...(photo.some((v) => v === null) ? { unread: true } : {}) });
     }
     if (i.report.okcVat) {
-      const text = (xs: readonly OkcVatLine[]) => xs.map((g) => `%${g.rate} ${para.money(g.vat)}`).join(" · ") || "yok";
+      const text = (xs: readonly OkcVatLine[]) => xs.map((g) => `%${g.rate} ${para.money(g.vat)}`).join(" · ") || soz.foto.yok;
       const vats = zs.map((z) =>
         normalizeVat(
           z.kdvGroups.flatMap((g) => {
@@ -486,7 +519,7 @@ export function asilposPhotoCheck(
       );
       // Kodla okunan Z'de KDV dökümü hiç seçilmediyse "yok" değil okunmamış (OCR kaçırmış olabilir)
       const vatUnread = zs.some((z) => (kod && !z.kdvGroups.length) || z.kdvGroups.some((g) => printedAmount(g.total).value === null || printedAmount(g.vat).value === null));
-      rows.push({ label: "Yazarkasa KDV", photo: uniq(vats.map(text)), asilpos: text(normalizeVat(i.report.okcVat)), ok: vats.every((v) => sameVat(v, i.report.okcVat!)), ...(vatUnread ? { unread: true } : {}) });
+      rows.push({ label: soz.foto.yazarkasaKdv, photo: uniq(vats.map(text)), asilpos: text(normalizeVat(i.report.okcVat)), ok: vats.every((v) => sameVat(v, i.report.okcVat!)), ...(vatUnread ? { unread: true } : {}) });
     }
   }
 
@@ -495,12 +528,12 @@ export function asilposPhotoCheck(
   if (!rows.length) return { ...base, state: slips.length && !i.bankPos ? "okunmadi" : kod ? "belirsiz" : "okunamadi" };
   // Pavo gününde (ayrı mali Z yok) fotoğrafta Z'nin rakamları yoksa (yalnız banka gün sonu: Pavo'nun fişi ya da AsilPOS'un
   // kâğıdı) yöneticiye bilgi: Z rakamları AsilPOS'tan geldi, fotoğrafla karşılaştırılmadı. Fark değildir, alarm gitmez
-  if (!zs.length && i.okc?.provider === "pavo") rows.push({ label: "Pavo detaylı Z", photo: "yok", asilpos: "Z rakamları geldi", ok: true, info: true });
-  const issues = rows.filter((r) => !r.ok).map((r) => `${r.label}: fotoğrafta ${r.photo}; AsilPOS'ta ${r.asilpos}`);
+  if (!zs.length && i.okc?.provider === "pavo") rows.push({ label: soz.foto.pavoDetayliZ, photo: soz.foto.yok, asilpos: soz.foto.zRakamlariGeldi, ok: true, info: true });
+  const issues = rows.filter((r) => !r.ok).map((r) => soz.foto.fotograftaAsilpos(r.label, r.photo, r.asilpos));
   // Kodla okunan günde "uyumlu" / "fark" yalnız her karşılaştırılan satır yüksek güvenle okunduysa ve en az bir tutar
   // (Banka POS ya da yazarkasa toplamı, batch tutarı) karşılaştırıldıysa; değilse "okunamadı — yönetici baksın"
   if (kod) {
-    const hasAmount = rows.some((r) => r.label === "Banka POS toplamı" || r.label === "Yazarkasa toplamı" || /^Batch [0-9?]/.test(r.label));
+    const hasAmount = rows.some((r) => r.label === soz.foto.bankaPosToplami || r.label === soz.foto.yazarkasaToplami || /^Batch [0-9?]/.test(r.label));
     if (!hasAmount || rows.some((r) => r.unread && !r.ok)) return { ...base, rows, issues, state: "belirsiz" };
   }
   const state = issues.length ? "fark" : "uyumlu";
@@ -534,36 +567,60 @@ function strictView(raw: KasaOkc): KasaOkc {
   };
 }
 
+/**
+ * Saklanan karşılaştırma (asilpos_day_ends.photo_check) Türkçe yazılır; ekranda okuyanın dilinde gösterilir. Kayıt
+ * değişmez: sabit sözler kataloğun Türkçesinden bulunur, tutarlar ve numaralar olduğu gibi kalır.
+ */
+export function photoCheckIn(check: AsilposPhotoCheck, dil: Dil): AsilposPhotoCheck {
+  if (dil === "tr") return check;
+  const tr = asilposKasaMetin.tr.foto;
+  const m = asilposKasaMetin(dil).foto;
+  const sozler = new Map<string, string>();
+  for (const [k, v] of Object.entries(tr)) {
+    const karsilik = m[k as keyof typeof m];
+    if (typeof v === "string" && typeof karsilik === "string") sozler.set(v, karsilik);
+  }
+  const kalip = (v: string, yaz: (deger: string) => string, hedef: (deger: string) => string): string | null => {
+    const [bas, son] = yaz("\u0000").split("\u0000");
+    return v.length > bas.length + son.length && v.startsWith(bas) && v.endsWith(son) ? hedef(v.slice(bas.length, v.length - son.length)) : null;
+  };
+  const metin = (v: string): string => sozler.get(v) ?? kalip(v, tr.fotograftanOkundu, m.fotograftanOkundu) ?? kalip(v, tr.gonderilmediRaporda, m.gonderilmediRaporda) ?? v.split(" / ").map((x) => sozler.get(x) ?? x).join(" / ");
+  const rows = check.rows.map((r) => ({ ...r, label: metin(r.label), photo: metin(r.photo), asilpos: metin(r.asilpos) }));
+  return { ...check, rows, issues: rows.filter((r) => !r.ok).map((r) => m.fotograftaAsilpos(r.label, r.photo, r.asilpos)) };
+}
+
 const NONE: AmountRaw = { text: null, value: null, confidence: "low" };
 /** Tutar fişte basılmış mı (okunduysa metni ya da değeri var) */
 const printed = (x: AmountRaw) => x.text !== null || x.value !== null;
 
 /** Okuyanın adı (yöneticinin kartı, e-posta): "Yapay zekâ (Claude Haiku 5.5)" ya da "Kodla okundu" */
-export function photoSourceText(check: Pick<AsilposPhotoCheck, "source" | "model"> | null): string {
-  if (check?.source === "kod") return "Kodla okundu";
-  return check?.model ? `Yapay zekâ (${modelName(check.model)})` : "Yapay zekâ";
+export function photoSourceText(check: Pick<AsilposPhotoCheck, "source" | "model"> | null, dil: Dil = "tr"): string {
+  const soz = asilposKasaMetin(dil);
+  if (check?.source === "kod") return soz.foto.kodlaOkundu;
+  return check?.model ? soz.foto.yapayZeka(modelName(check.model)) : soz.foto.yapayZeka2;
 }
 
 /**
  * "Yönetici baksın"ın (belirsiz) nedeni: kodla okunan satırlardan biri güvenle seçilmediyse o; OCR düştüyse (hata, süre)
  * ya da fişte hiçbir şey seçilmediyse karşılaştırılan satır yoktur, "kodla okundu" denmez
  */
-export function photoUnsureText(check: Pick<AsilposPhotoCheck, "rows">): string {
-  return check.rows.length ? "Yapay zekâ kullanılamadı; fotoğraf kodla okundu ama bir satır güvenle seçilmedi" : "Yapay zekâ kullanılamadı ve fotoğraf kodla da okunamadı";
+export function photoUnsureText(check: Pick<AsilposPhotoCheck, "rows">, dil: Dil = "tr"): string {
+  const soz = asilposKasaMetin(dil);
+  return check.rows.length ? soz.foto.yapayZekaKullanilamadiFotograf : soz.foto.yapayZekaKullanilamadiVe;
 }
 
 /**
  * Personelin tek satırı: istenen fotoğraf eklenene kadar ne çekileceği; eklenince "Fotoğraf alındı", okunamadı ya da
  * yanlış belgeyse yeniden çekmesi. Fotoğrafla AsilPOS'un farkı personele söylenmez (yöneticinin uyarısı)
  */
-export function staffPhotoLine(need: AsilposPhotoNeed, attached: number, check: Pick<AsilposPhotoCheck, "state"> | null): string {
-  if (need.count === 0 && attached === 0) return need.istenmez ? ASILPOS_PHOTO_TEXT.istenmez : ASILPOS_PHOTO_TEXT.waiting;
+export function staffPhotoLine(need: AsilposPhotoNeed, attached: number, check: Pick<AsilposPhotoCheck, "state"> | null, dil: Dil = "tr"): string {
+  if (need.count === 0 && attached === 0) return need.istenmez ? asilposPhotoText(dil).istenmez : asilposPhotoText(dil).waiting;
   if (attached < need.count) {
-    if (need.slip && need.z && attached === 0) return `${ASILPOS_PHOTO_TEXT.slip}. ${zPhotoText(need)}`;
-    return need.slip && attached === 0 ? ASILPOS_PHOTO_TEXT.slip : zPhotoText(need);
+    if (need.slip && need.z && attached === 0) return `${asilposPhotoText(dil).slip}. ${zPhotoText(need, dil)}`;
+    return need.slip && attached === 0 ? asilposPhotoText(dil).slip : zPhotoText(need, dil);
   }
-  if (check?.state === "okunamadi") return ASILPOS_PHOTO_TEXT.retry;
-  return ASILPOS_PHOTO_TEXT.done;
+  if (check?.state === "okunamadi") return asilposPhotoText(dil).retry;
+  return asilposPhotoText(dil).done;
 }
 
 /**

@@ -451,6 +451,7 @@ export function planKur(g: PlanGirdisi): Plan {
 
   function barkodUyarisi(d: Durum, b: string) {
     const bb = barkodBicimi(b);
+    // dil-sabit: sağlaması denetlenen kodun biçimi hep GS1 adıdır (EAN-13, UPC-A, EAN-8)
     if (bb.saglama === false) uyariEkle(d, "barkod_saglama", { sutun: "barkod", param: { bicim: BARKOD_BICIMI_ADI[bb.bicim] }, deger: b });
   }
 

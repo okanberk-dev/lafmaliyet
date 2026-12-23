@@ -14,7 +14,10 @@
  * Türkçe dönen işlevin ya da bileşenin dilsiz kullanılması (`dilsizTara`). Bir de iki çevrilmiş ekran tuzağı:
  *   - katalog metniyle karşılaştırma (`p.status !== m.receteYok`): kayıttaki değer dile göre değişmez, karşılaştırma
  *     İngilizcede sessizce yanlış çıkar (`karsilastirma`);
- *   - başka dosyadan gelen Türkçe sabit (`BRANCH_REQUIRED`): dosyanın kendisinde Türkçe görünmez (`sabitTara`).
+ *   - başka dosyadan gelen Türkçe sabit (`BRANCH_REQUIRED`): dosyanın kendisinde Türkçe görünmez (`sabitTara`);
+ *   - kayıttaki değerin olduğu gibi yazılması (`{r.reason}`, `(${c.unit})`): birim ve neden kayıtta Türkçedir, ekrana
+ *     adını çeviren işlevle çıkar (`birimAdi`, `qtyText`, `wasteReasonText`; `ham`).
+ * Resmî ad da (KDV) katalogdan gelir: İngilizcesi "VAT".
  *
  * İstisna: satırda ya da bir üst satırda `dil-sabit: <neden>` yorumu; katalog dosyaları (`*metin.ts`).
  */
@@ -24,7 +27,7 @@ import { dirname, join } from "node:path";
 
 import ts from "typescript";
 
-import { MARKALAR, sozcukler } from "../../src/lib/dil/terimler";
+import { KORUNAN_TERIMLER, MARKALAR, sozcukler } from "../../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../../src/lib/dil/turkce-ascii";
 
 import { KOK, tsDosyalari } from "./dil-katalog";
@@ -32,14 +35,18 @@ import { KOK, tsDosyalari } from "./dil-katalog";
 export interface Bulgu {
   dosya: string;
   satir: number;
-  kural: "harf" | "sozcuk" | "gorunur" | "bicimleyici" | "dilsiz" | "karsilastirma" | "sabit";
+  kural: "harf" | "sozcuk" | "gorunur" | "bicimleyici" | "dilsiz" | "karsilastirma" | "sabit" | "ham";
   metin: string;
 }
 
 const TURKCE_HARF = /[çğıöşüÇĞİÖŞÜ]/;
 const MARKA = new Set(MARKALAR.map((m) => m.toLowerCase()));
+/** İngilizcesi başka yazılan resmî adlar ("KDV" → "VAT") */
+const RESMI = new Set(KORUNAN_TERIMLER.map((t) => t.toLowerCase()).filter((t) => !MARKA.has(t)));
+/** Değeri kayıtta Türkçe duran alanlar */
+const KAYIT_ALANI = new Set(["unit", "countUnit", "reason"]);
 
-const GORUNUR_OZELLIK = new Set(["title", "placeholder", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext", "alt", "label", "description", "baslik", "aciklama", "hint", "emptyText"]);
+const GORUNUR_OZELLIK = new Set(["title", "placeholder", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext", "alt", "label", "description", "baslik", "aciklama", "hint", "emptyText", "unit"]);
 const GORUNUR_ALAN = new Set(["label", "title", "description", "baslik", "aciklama", "placeholder", "text"]);
 /** Değeri hiç görünmeyen özellikler. `name` yalnız form ögesinde kimliktir; bileşende (`<Kart name="…" />`) ekrana çıkabilir */
 const ATLANAN_OZELLIK = /^(className|href|id|key|lang|role|type|value|src|rel|target|method|action|autoComplete|inputMode|htmlFor|style|d|viewBox|fill|stroke|data-.*|.*ClassName)$/;
@@ -72,7 +79,7 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
     if (TURKCE_HARF.test(s) && !yalnizMarka(s)) return ekle(n, "harf", s);
     if (!gorunur && s.includes("var(--")) return;
     if (gorunur && !yalnizMarka(s)) return ekle(n, "gorunur", s);
-    if ((/\p{L}\s+\p{L}/u.test(s) || /^\s*[A-Z]/.test(s)) && sozcukler(s).some((w) => TURKCE_ASCII.has(w.toLowerCase()) && !MARKA.has(w.toLowerCase()))) ekle(n, "sozcuk", s);
+    if ((/\p{L}\s+\p{L}/u.test(s) || /^\s*[A-Z]/.test(s)) && sozcukler(s).some((w) => (TURKCE_ASCII.has(w.toLowerCase()) || RESMI.has(w.toLowerCase())) && !MARKA.has(w.toLowerCase()))) ekle(n, "sozcuk", s);
   };
   /** Düğümün değeri görünür yerde mi: koşullu, birleştirmeli ve şablonlu ifadelerin dalları da */
   const gorunurMu = (n: ts.Node): boolean => {
@@ -120,9 +127,28 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
     if (ts.isCallExpression(n)) return ts.isPropertyAccessExpression(n.expression) && katalogMetni(n.expression);
     return ts.isPropertyAccessExpression(n) && (katalogCagrisi(n.expression) || (ts.isIdentifier(n.expression) && katalogAdi.has(n.expression.text)));
   };
+  /** Değer ekrana olduğu gibi mi çıkıyor: JSX çocuğu, görünür özellik ya da katalog işlevinin değeri (`[a, b].join(" · ")` dahil) */
+  const hamGorunur = (n: ts.Node): boolean => {
+    let c: ts.Node = n;
+    for (let p = n.parent; p; c = p, p = p.parent) {
+      if (ts.isConditionalExpression(p)) {
+        if (p.condition === c) return false;
+      } else if (ts.isBinaryExpression(p)) {
+        const op = p.operatorToken.kind;
+        if (op !== ts.SyntaxKind.QuestionQuestionToken && op !== ts.SyntaxKind.BarBarToken && op !== ts.SyntaxKind.PlusToken && !(op === ts.SyntaxKind.AmpersandAmpersandToken && p.right === c)) return false;
+      } else if (ts.isPropertyAccessExpression(p)) {
+        if (!/^(filter|join|trim)$/.test(p.name.text)) return false;
+      } else if (ts.isCallExpression(p)) {
+        if (p.expression !== c) return katalogMetni(p.expression);
+      } else if (ts.isJsxExpression(p)) return !ts.isJsxAttribute(p.parent) || GORUNUR_OZELLIK.has(p.parent.name.getText(sf));
+      else if (!ts.isParenthesizedExpression(p) && !ts.isTemplateSpan(p) && !ts.isTemplateExpression(p) && !ts.isArrayLiteralExpression(p) && !ts.isNonNullExpression(p)) return false;
+    }
+    return false;
+  };
   const ESITLIK = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken]);
   const gez = (n: ts.Node): void => {
     if (ts.isBinaryExpression(n) && ESITLIK.has(n.operatorToken.kind) && (katalogMetni(n.left) || katalogMetni(n.right))) ekle(n, "karsilastirma", n.getText(sf));
+    if (ts.isPropertyAccessExpression(n) && KAYIT_ALANI.has(n.name.text) && !katalogMetni(n) && hamGorunur(n)) ekle(n, "ham", n.getText(sf));
     if (ts.isCaseClause(n) && katalogMetni(n.expression)) ekle(n, "karsilastirma", n.expression.getText(sf));
     if (ts.isImportDeclaration(n)) {
       const nereden = (n.moduleSpecifier as ts.StringLiteral).text;

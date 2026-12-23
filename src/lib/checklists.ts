@@ -29,12 +29,10 @@ import { kapsamliMi, kontrolKaydiAcik, type KapsamKisisi } from "./yonetici-kaps
 export type ChecklistItemType = "check" | "photo" | "number" | "text";
 export const ITEM_TYPES: readonly ChecklistItemType[] = ["check", "photo", "number", "text"];
 
-export const ITEM_TYPE_LABEL: Record<ChecklistItemType, string> = {
-  check: zMetin(listeMetin, (m) => m.tamamIsareti),
-  photo: zMetin(listeMetin, (m) => m.fotograf),
-  number: zMetin(listeMetin, (m) => m.sayiSicaklik),
-  text: zMetin(listeMetin, (m) => m.kisaNot),
-};
+export function itemTypeLabel(type: ChecklistItemType, dil: Dil = "tr"): string {
+  const m = listeMetin(dil);
+  return { check: m.tamamIsareti, photo: m.fotograf, number: m.sayiSicaklik, text: m.kisaNot }[type];
+}
 
 /** Listenin o günkü maddesi: liste ilk yanıtla açılırken şablondan kopyalanır, şablon sonradan değişse de kayıt aynı kalır */
 export interface ChecklistItemSnap {

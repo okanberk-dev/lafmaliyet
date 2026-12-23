@@ -111,7 +111,7 @@ export const authMetin = katalog("giriş ve hesap iletileri", {
       enAz: "The password must be at least 8 characters",
       enFazla: "The password can be at most 200 characters",
       kolay: "This password is very easy to guess; choose a longer one that mixes words, numbers and symbols",
-      kafeAdi: "The password can’t contain the café’s name",
+      kafeAdi: "The password can’t contain the business’s name",
       epostaIcermesin: "The password can’t contain your email address",
       ikiParola: "The two passwords aren’t the same",
       yeniParolalar: "The new passwords aren’t the same",
