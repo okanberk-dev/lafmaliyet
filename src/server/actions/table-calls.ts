@@ -48,12 +48,12 @@ async function resync(): Promise<boolean> {
  * yoksa (süresi doldu, başka cihaz gördü) "zaten kapanmış" denir ve ekran yenilenir.
  */
 export async function ackTableCall(input: z.input<typeof zAck>) {
-  const dil = await istekDili();
-  const m = siparisMetin(await istekDili());
   return attempt<CallAckResult>(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "sube"));
     // Şube özelliği (docs/SUBE.md › Şube özellikleri): garson çağır kapalı şubeye kilitli personel çağıramaz
     await assertStaffFeature(me, "garson");
+    const dil = await istekDili();
+    const m = siparisMetin(dil);
     const data = zAck.parse(input);
     const secret = siteLinkSecret();
     // Kurulum ayrıntısı (anahtar adı, imza, sitenin sürümü) yalnız yöneticiye; personel sabit metni görür (E-64)

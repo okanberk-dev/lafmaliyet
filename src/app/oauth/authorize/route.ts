@@ -1,6 +1,7 @@
 import { connection, type NextRequest } from "next/server";
 
 import { checkAuthorize, isUrlClientId, loopbackAllowed, mcpEnabled } from "@/lib/mcp/oauth";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { clientIp } from "@/server/auth/rate-limit";
 import { LEGACY_COOKIES, readCookie, SESSION_COOKIE, verifySession } from "@/server/auth/session";
 import { getDb } from "@/server/db";
@@ -21,7 +22,7 @@ const NO_STORE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"
 
 const redirect = (to: string) => new Response(null, { status: 302, headers: { Location: to, ...NO_STORE } });
 
-export async function GET(request: NextRequest) {
+export const GET = kapsamliRota(async function GET(request: NextRequest) {
   await connection();
   if (!mcpEnabled(process.env)) return notFound();
   if (!authorizeLimiter.hit(clientIp(request.headers))) return oauthErrorPage("Çok fazla deneme", "Çok fazla deneme. Birkaç dakika sonra yeniden deneyin.", 429, await istekDili());
@@ -41,4 +42,4 @@ export async function GET(request: NextRequest) {
   // Oturum çerezi yoksa doğrudan girişe (dönüşte onay ekranı); varsa onay ekranı oturumu kendisi denetler
   const session = await verifySession(readCookie(request.cookies, SESSION_COOKIE, LEGACY_COOKIES.session.name));
   return redirect(session ? `${base}${consent}` : `${base}/giris?next=${encodeURIComponent(consent)}`);
-}
+});

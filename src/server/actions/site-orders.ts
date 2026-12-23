@@ -57,12 +57,12 @@ async function resync(): Promise<boolean> {
  * edildi". Onay sorulmaz; `from` sayesinde aynı dokunuş iki kez uygulanmaz (site 409 verir, ekran yenilenir).
  */
 export async function advanceSiteOrder(input: z.input<typeof zStage>) {
-  const dil = await istekDili();
-  const m = siparisMetin(await istekDili());
   return attempt<StageResult>(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "sube"));
     // Şube özelliği (docs/SUBE.md › Şube özellikleri): uygulama siparişi kapalı şubeye kilitli personel çağıramaz
     await assertStaffFeature(me, "siparis");
+    const dil = await istekDili();
+    const m = siparisMetin(dil);
     const data = zStage.parse(input);
     const secret = siteLinkSecret();
     // Kurulum ayrıntısı (anahtar adı, imza, sitenin sürümü) yalnız yöneticiye; personel sabit metni görür (E-64)
