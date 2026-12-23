@@ -421,7 +421,8 @@ kullanılmaz. Kasadan çıkan isteğinin olası tekrar araması da isteğin para
 altınları denetler (`tests/para-kapsami-db.test.ts`, `tests/para-kapsami-yok-db.test.ts`, `tests/para-altin-kenya-*-db.test.ts`).
 
 **Toplamda olmayan şube söylenir:** "Tümü" seçiliyken Genel bakış, Kasa raporu ve Raporlar'da dönem satırının altında "Toplamda
-yok: Nairobi (KES)" yazar; ada basınca o şube seçilir (`ToplamdaYok`). Yalnız açık bir yabancı para birimli şube varken ve onu
+yok: Nairobi (Kenya şilini)" yazar; ada basınca o şube seçilir (`ToplamdaYok`): aynı ekran, orada kapalıysa (Şube
+karşılaştırma, İşçilik / ciro) şubenin Genel bakış'ı açılır. Yalnız açık bir yabancı para birimli şube varken ve onu
 görebilen kişide. Kaçak raporu bu satırı yazmaz: orada her şube zaten kendi bölümündedir.
 
 ### Ekran dışı çıktılar (P6, 9 Aralık 2026)

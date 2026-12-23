@@ -15,7 +15,7 @@ import { screenFeatureOn } from "../src/components/panel/nav";
 import { NAV_ARAMA_EN, navMetin } from "../src/components/panel/nav-metin";
 import { ToplamdaYokSatiri } from "../src/components/panel/toplamda-yok-satiri";
 import { ROLE_PERMISSIONS } from "../src/lib/roles";
-import type { SubeTipi } from "../src/lib/sube-tipi";
+import { ekranTipteAcik, type SubeTipi } from "../src/lib/sube-tipi";
 
 /** Çizimin yazısı: etiketler arasında kalan parçalar */
 const yazi = (html: string) => html.split("<").map((x) => x.slice(x.indexOf(">") + 1)).join("");
@@ -35,6 +35,12 @@ test("Tümü'nün toplamında olmayan şubeler: açık ve yabancı para birimli 
   assert.match(tr, /href="\/panel\/kasa\?sube=nairobi"/, "ad o şubeyi seçer");
   assert.equal(yazi(tr), "Toplamda yok: Nairobi (Kenya şilini)");
   assert.equal(yazi(ciz("en", [nairobi])), "Not in the total: Nairobi (Kenyan shilling)");
+  // Şubenin para biriminde kapalı rapordan şubenin açık ekranına gidilir: satırın çizildiği beş yerin hiçbiri kapalı ekrana götürmez
+  const magaza = { ...nairobi, businessType: "perakende", country: "KE" };
+  const hedef = (path: string, b: typeof nairobi) => /href="([^"]+)"/.exec(renderToStaticMarkup(createElement(ToplamdaYokSatiri, { path, subeler: [b] })))![1];
+  const hedefler = ["/panel", "/panel/kasa", "/panel/raporlar", "/panel/raporlar/iscilik", "/panel/raporlar/kayip"].map((p) => hedef(p, magaza));
+  assert.deepEqual(hedefler, ["/panel?sube=nairobi", "/panel/kasa?sube=nairobi", "/panel?sube=nairobi", "/panel?sube=nairobi", "/panel/raporlar/kayip?sube=nairobi"]);
+  for (const h of hedefler) assert.ok(ekranParadaAcik(h, "KES", magaza) && ekranTipteAcik(h, magaza), h);
   for (const p of ["src/app/panel/page.tsx", "src/app/panel/kasa/page.tsx", ...["page", "iscilik/page", "kayip/page"].map((r) => `src/app/panel/raporlar/${r}.tsx`)]) assert.match(kaynak(p), /<ToplamdaYok path=/, p);
 });
 

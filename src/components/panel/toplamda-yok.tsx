@@ -8,7 +8,7 @@ import { ToplamdaYokSatiri } from "./toplamda-yok-satiri";
 /**
  * "Tümü"nün başlığının altında tek satır: toplamın dışında kalan şubeler ("Toplamda yok: Nairobi (Kenya şilini)";
  * docs/PARA-BICIMI.md). "Tümü" yalnız ana para birimini topladığından yabancı para birimli açık şube toplamda yoktur; adı o
- * şubeyi seçerek aynı ekranı açar (`?sube=`). Tek şube seçiliyken, böyle bir şube yokken ve yönetici olmayanda hiçbir şey
+ * şubeyi seçerek aynı ekranı, orada kapalıysa Genel bakış'ı açar (`?sube=`). Tek şube seçiliyken, böyle bir şube yokken ve yönetici olmayanda hiçbir şey
  * çizilmez. Kişinin görmediği şubenin adı yazılmaz (`gorunurKutuk`)
  */
 export async function ToplamdaYok({ path, dil = "tr" }: { path: string; dil?: Dil }) {
