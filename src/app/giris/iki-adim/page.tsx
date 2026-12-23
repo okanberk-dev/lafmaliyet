@@ -7,14 +7,15 @@ import { DilKoku } from "@/components/dil/dil-koku";
 import { setupContinueHref } from "@/lib/admin-security";
 import { homeFor } from "@/lib/roles";
 import { requireSignedIn } from "@/server/auth/dal";
-import { istekDili } from "@/server/dil";
+import { ekliBaslik, istekDili } from "@/server/dil";
 import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 
 import { AuthShell, HesapMarkasi } from "../auth-shell";
 import { TwoFactorSetup } from "./setup";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: girisMetin(await istekDili()).baslik.ikiAdim, robots: { index: false, follow: false } };
+  const dil = await istekDili();
+  return { title: ekliBaslik(girisMetin(dil).baslik.ikiAdim, dil), robots: { index: false, follow: false } };
 }
 
 /**

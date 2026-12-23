@@ -4,14 +4,15 @@ import { Suspense } from "react";
 import { girisMetin } from "@/app/giris/giris-metin";
 import { GirisKoku } from "@/components/dil/giris-koku";
 import { panelden, YONETIM_PAROLA } from "@/lib/yonetim-host";
-import { girisDili } from "@/server/dil";
+import { ekliBaslik, girisDili } from "@/server/dil";
 import { isEmailConfigured } from "@/server/notify/resend";
 
 import { AuthShell } from "./auth-shell";
 import { LoginForm } from "./login-form";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: girisMetin(await girisDili()).baslik.giris, robots: { index: false, follow: false } };
+  const dil = await girisDili();
+  return { title: ekliBaslik(girisMetin(dil).baslik.giris, dil), robots: { index: false, follow: false } };
 }
 
 export default function LoginPage() {

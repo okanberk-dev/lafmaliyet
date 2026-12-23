@@ -9,7 +9,7 @@ import { gecerliDil, type Dil } from "@/lib/dil";
 import { markaMetin } from "@/lib/marka-metin";
 import { tokenStatus } from "@/server/auth/tokens";
 import { loadToken } from "@/server/auth/user-tokens";
-import { girisDili } from "@/server/dil";
+import { ekliBaslik, girisDili } from "@/server/dil";
 import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 
 import { InviteCard } from "./card";
@@ -28,7 +28,8 @@ const davetDili = async (searchParams: PageProps<"/davet">["searchParams"]): Pro
 };
 
 export async function generateMetadata({ searchParams }: PageProps<"/davet">): Promise<Metadata> {
-  return { title: girisMetin(await davetDili(searchParams)).baslik.davet, robots: { index: false, follow: false }, referrer: "no-referrer" };
+  const dil = await davetDili(searchParams);
+  return { title: ekliBaslik(girisMetin(dil).baslik.davet, dil), robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
 export default function InvitePage({ searchParams }: PageProps<"/davet">) {
