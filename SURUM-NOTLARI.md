@@ -14,7 +14,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Az kalan eşiği artık kasaya da gidiyor. Kasa bu eşiği kendi sonraki sürümüyle kullanmaya başlayacak.
 - Fiyatı 0 olan ürün için uyarı var: kasaya gitmez, satılamaz. Ürünü kaydedince kasaya ne kadar sürede gideceği yazıyor. Aynı kategori büyük ya da küçük harfle yazılınca ikinci kez açılmıyor. İçe aktarma önizlemesinde varyant ve fiyat adın yanında.
 - "Tümü" seçiliyken Genel bakış, Kasa raporu ve Raporlar toplama girmeyen şubeyi adıyla söylüyor ("Toplamda yok: …"); ada basınca o şube açılıyor.
-- Muhasebenin aylık dosyası süren ay için de indiriliyor, başlığında ayın bitmediği yazıyor. Mağazanın dosyalarında kafenin adı yok; haftalık özetin önizlemesi de mağazanın adını taşıyor.
+- Muhasebenin aylık dosyası süren ay için de indiriliyor, başlığında ayın bitmediği yazıyor. Mağazanın Excel dosyasının içinde kafenin adı yok (indirilen dosyanın adı hesabınızın markasıyla başlar); haftalık özetin önizlemesi de mağazanın adını taşıyor.
 - Yeni şube eklerken davet e-postası gitmediyse ekran bunu söylüyor. Zilin altındaki kısayollar seçili şubede kapalı olan ekranı göstermiyor.
 - Kafelerin ekranları, rakamları, dosyaları ve kendi e-postaları aynı.
 

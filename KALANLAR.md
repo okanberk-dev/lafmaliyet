@@ -80,6 +80,9 @@ onaylanmaz, yurt dışı şubesinin kasa raporunda yazarkasa yok ve M-Pesa ayrı
    - Mağazanın Excel dosyasının içi mağazanın markasını taşır, indirilen dosyanın adı indiren hesabınkini.
    - Geçiş günü girilmemiş mağazanın Satışlar'ı bütün yöneticilerde aynıdır: düğme Ayarlar'a iner; asıl yönetici konsolun
      düğmesini, öbür yönetici kimden isteyeceğini kapalı Ayarlar'ın üstünde görür (Satışlar'dan doğrudan konsola gitmez).
+5. Bilinsin: az kalan eşiği kasaya gittiği için var olan üç testin beklentisi değişti (`tests/az-kalan-db.test.ts`,
+   `tests/az-kalan.test.ts`, `tests/perakende-kasa-menu.test.ts`): eskiden yalnız eşik değişince menü işareti oynamazdı, şimdi
+   oynar. Kafe menüsünün sabit dosyaları değişmedi.
 
 **Birleşti (23 Aralık): `dil-magaza` (#614, 0.143.0, göç yok).** Mağaza ekranları ve bütün retleri iki dilde; mağazaya ya da yurt dışı şubesine
 bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`docs/DIL.md` › Panelin adı). Kafelerde değişiklik
