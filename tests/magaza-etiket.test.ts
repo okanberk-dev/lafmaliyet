@@ -23,6 +23,7 @@ import {
   ETIKET_KAGITLARI,
   etiketinYeri,
   etiketIstegiOku,
+  etiketKisalir,
   etiketMetni,
   etiketYerlesimi,
   kisalt,
@@ -31,6 +32,7 @@ import {
   mm,
   modulGenisligi,
   nitelikKisalt,
+  ortadanKisalt,
   satirlaraBol,
   sayfadaEtiket,
   sayfaSayisi,
@@ -42,6 +44,7 @@ import {
   type EtiketBoyu,
   type Olcer,
 } from "../src/lib/perakende/etiket";
+import { yaziEni } from "../src/lib/perakende/etiket-yazi";
 import { etiketBirimi, etiketDosyaAdi, etiketMetinleri } from "../src/lib/perakende/etiket-metin";
 import { fiyatMetni, hataMetni } from "../src/lib/perakende/urun-metin";
 import { OZELLIK_KATALOGU, ozellikBilgisi } from "../src/lib/sube-tipi";
@@ -164,13 +167,15 @@ test("çizilemeyen kod yazıyla durur; barkodsuz ürünün etiketinde ad, niteli
 
 // ---------------------------------------------------------------- Yazı ve yerleşim
 
-test("ad: olduğu gibi basılır, satırlara bölünür, sığmayan '…' ile kısalır; harfi büyümez küçülmez", () => {
+test("ad: olduğu gibi basılır, satırlara bölünür, sığmayan ortasından '…' ile kısalır; büyük küçük harfi değişmez", () => {
   const en = (m: string) => [...m].length;
   assert.deepEqual(satirlaraBol("Duvet Cover Set", 20, 2, en), ["Duvet Cover Set"]);
   assert.deepEqual(satirlaraBol("Duvet Cover Set", 11, 2, en), ["Duvet Cover", "Set"]);
   assert.deepEqual(satirlaraBol("İĞNE oyalı ŞAL takımı", 10, 2, en), ["İĞNE oyalı", "ŞAL takımı"]);
   assert.deepEqual(satirlaraBol("aaaa bbbb cccc dddd", 9, 2, en), ["aaaa bbbb", "cccc dddd"]);
-  assert.deepEqual(satirlaraBol("aaaa bbbb cccc dddd eeee", 9, 2, en), ["aaaa bbbb", "cccc ddd…"]);
+  assert.deepEqual(satirlaraBol("aaaa bbbb cccc dddd eeee", 9, 2, en), ["aaaa bbbb", "cccc…eeee"], "başı ve sonu kalır");
+  assert.equal(ortadanKisalt("abcdefghij", 5, en), "ab…ij");
+  assert.equal(ortadanKisalt("abcde", 5, en), "abcde");
   assert.deepEqual(satirlaraBol("abcdefghij", 4, 3, en), ["abcd", "efgh", "ij"], "boşluksuz uzun sözcük harften bölünür");
   assert.deepEqual(satirlaraBol("", 4, 3, en), []);
   assert.equal(kisalt("Kırık Beyaz", 7, en), "Kırık…");
@@ -190,9 +195,10 @@ test("ad: olduğu gibi basılır, satırlara bölünür, sığmayan '…' ile k�
 });
 
 test("küçük etikette fiyatın yanına sığmayan renk ve ebat adın son satırına geçer, kesilmez", () => {
-  const c = etiketYerlesimi(etiket({ ad: "Nevresim Takımı Çift Kişilik Pamuklu Uzun Ad", nitelik: "Kırık Beyaz · 200x220 cm" }), "kucuk", OLC);
-  assert.ok(c.some((x) => x.tur === "yazi" && x.metin === "Kırık Beyaz · 200x220 cm"));
-  assert.equal(c.filter((x) => x.tur === "yazi" && x.kalin && x.boy === 6).length, 1);
+  const c = (ad: string) => etiketYerlesimi(etiket({ ad, nitelik: "Kırık Beyaz · 200x220 cm" }), "kucuk", OLC).flatMap((x) => (x.tur === "yazi" && x.metin !== "1,250 KES" ? [x] : [])).slice(0, 3);
+  // Tek satıra sığan ad kendi boyunda; sığmayan ad iki sık satırda bütün durur
+  assert.deepEqual(c("Nevresim Takımı").slice(0, 2).map((x) => [x.metin, x.boy]), [["Nevresim Takımı", 6], ["Kırık Beyaz · 200x220 cm", 5.5]]);
+  assert.deepEqual(c("Nevresim Takımı Çift Kişilik Pamuklu Uzun Ad").map((x) => [x.metin, x.boy]), [["Nevresim Takımı Çift Kişilik", 5], ["Pamuklu Uzun Ad", 5], ["Kırık Beyaz · 200x220 cm", 5]]);
 });
 
 test("birim fiyatın yanında yazar ve hiç kısalmaz; uzun nitelikte önce en uzun değer kısalır, ebat kalır", () => {
@@ -216,6 +222,66 @@ test("birim fiyatın yanında yazar ve hiç kısalmaz; uzun nitelikte önce en u
   assert.equal(nitelikKisalt("Mavi · 200x220", 14, en), "Mavi · 200x220");
   assert.equal(nitelikKisalt("Kırık Beyaz · 200x220", 17, en), "Kırık… · 200x220");
   assert.ok(en(nitelikKisalt("aaaaaaaa · bbbbbbbb · cccccccc · dddddddd", 12, en)) <= 12, "çok dar yerde de sığar");
+});
+
+test("yalnız sonu farklı adlar: hiçbir boyda aynı basılmaz; sığmayan ad önce küçülür, yine sığmazsa ortasından kısalır ve söylenir", () => {
+  const yazi = (e: Etiket, boy: EtiketBoyu) => etiketYerlesimi(e, boy, yaziEni).flatMap((x) => (x.tur === "yazi" ? [x] : []));
+  const adi = (e: Etiket, boy: EtiketBoyu) => yazi(e, boy).filter((x) => x.kalin && x.metin !== e.fiyat).map((x) => x.metin).join(" ");
+  const uzunAd = "Example Ranforce Printed Reversible Duvet Cover Set With Fitted Sheet And Two Pillowcases In A Gift Box, Limited Winter Collection";
+  for (const boy of ETIKET_BOYLARI) {
+    for (const nitelik of ["", "Beige", "Antique White · 200x220 cm"]) {
+      for (const bas of ["Example Ranforce Duvet Cover Set", "Example Ranforce Duvet Cover Set With Fitted Sheet", uzunAd]) {
+        const [a, b] = ["Single", "Double"].map((son) => etiket({ ad: `${bas} ${son}`, nitelik, fiyat: "12,500 KES" }));
+        assert.notEqual(adi(a, boy), adi(b, boy), `${boy}, ${nitelik}: ${adi(a, boy)}`);
+        assert.match(adi(a, boy), /Single$/, boy);
+        // Kısalan her etiket söylenir, tam basılan söylenmez
+        assert.equal(etiketKisalir(a, boy, yaziEni), adi(a, boy) !== a.ad, `${boy}: ${adi(a, boy)}`);
+        assert.equal(adi(a, boy).includes("…"), bas === uzunAd, `${boy}, ${nitelik}: ${adi(a, boy)}`);
+        for (const x of yazi(a, boy)) assert.ok(x.boy >= 5, `${boy}: ${x.metin} okunur (${x.boy})`);
+      }
+    }
+    // Kısalan nitelik de söylenir
+    assert.equal(etiketKisalir(etiket({ ad: "Kupa", nitelik: "Kırık Beyaz Çizgili Desenli ".repeat(6) }), boy, yaziEni), true, boy);
+    assert.equal(etiketKisalir(etiket({ ad: "Kupa", nitelik: "" }), boy, yaziEni), false, boy);
+  }
+});
+
+test("küçülen ve sıkışan yazılar birbirine, fiyata ve çubuklara binmez", () => {
+  // Inter'in büyük harfi yazının 0,73'ü, tabanın altına inen kuyruğu 0,21'i
+  const kutu = (x: Cizgi) => (x.tur === "yazi" ? { sol: x.x, sag: x.x + yaziEni(x.metin, x.kalin, x.boy), ust: x.y - x.boy * 0.73, alt: x.y + x.boy * 0.21 } : { sol: x.x, sag: x.x + x.en, ust: x.y, alt: x.y + x.boy });
+  for (const boy of ETIKET_BOYLARI) {
+    for (const birim of ["", "/ metre"]) {
+      for (let n = 1; n <= 24; n++) {
+        const e = etiket({ ad: "Örgü Yastık ".repeat(n).trim(), nitelik: "Kırık Beyaz Çizgili · 200x220 cm", fiyat: "12,500 KES", birim });
+        const c = etiketYerlesimi(e, boy, yaziEni).filter((x) => x.tur === "cubuk" || !/^\d+$/.test(x.metin));
+        const [w, h] = [mm(ETIKET_KAGITLARI[boy].en), mm(ETIKET_KAGITLARI[boy].boy)];
+        for (const [i, x] of c.entries()) {
+          const a = kutu(x);
+          assert.ok(a.sol >= 0 && a.sag <= w + 0.01 && a.ust >= 0 && a.alt <= h, `${boy} ${n}: etiketin içinde`);
+          if (x.tur !== "yazi") continue;
+          for (const y of c.slice(i + 1)) {
+            const b = kutu(y);
+            assert.ok(a.sag <= b.sol || b.sag <= a.sol || a.alt <= b.ust + 0.05 || b.alt <= a.ust + 0.05, `${boy} ${n}: "${x.metin}" ile ${y.tur === "yazi" ? `"${y.metin}"` : "çubuk"}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("yazı genişlikleri: tablo PDF'in iki yazı tipiyle aynı, yazılabilen her karakter tabloda", async () => {
+  const doc = await PDFDocument.create();
+  doc.registerFontkit((await import("@pdf-lib/fontkit")).default);
+  const { regular, bold } = loadFonts();
+  const [normal, kalin] = [await doc.embedFont(regular, { subset: false }), await doc.embedFont(bold, { subset: false })];
+  let sayi = 0;
+  for (let k = 0x20; k < 0x3000; k++) {
+    const ch = String.fromCharCode(k);
+    if (ch.normalize("NFC") !== ch || !yazilabilir(ch) || etiketMetni(ch) !== ch) continue;
+    sayi++;
+    for (const [f, k2] of [[normal, false], [kalin, true]] as const) assert.ok(Math.abs(yaziEni(ch, k2, 1000) - f.widthOfTextAtSize(ch, 1000)) < 0.01, `U+${k.toString(16)}: ${f.widthOfTextAtSize(ch, 1000)}`);
+  }
+  assert.ok(sayi > 300, String(sayi));
 });
 
 test("karakter: Türkçe harfler yazılır, ayrık yazılmış harf birleşir, yazı tipinde olmayan '?' olur ve söylenir", () => {

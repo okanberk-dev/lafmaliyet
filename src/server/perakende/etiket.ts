@@ -3,8 +3,9 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
-import { cizilmemeNedeni, ETIKET_BOYLARI, ETIKET_EN_COK, KOD_PARTISI, sonrakiMagazaIci, yazilabilir, type Etiket, type EtiketHedefi, type EtiketIstegi, type KullanilanSiralar } from "@/lib/perakende/etiket";
+import { cizilmemeNedeni, ETIKET_BOYLARI, ETIKET_EN_COK, etiketKisalir, KOD_PARTISI, sonrakiMagazaIci, yazilabilir, type Etiket, type EtiketBoyu, type EtiketHedefi, type EtiketIstegi, type KullanilanSiralar } from "@/lib/perakende/etiket";
 import { etiketBirimi } from "@/lib/perakende/etiket-metin";
+import { yaziEni } from "@/lib/perakende/etiket-yazi";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { fiyatMetni } from "@/lib/perakende/urun-metin";
 import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
@@ -57,7 +58,18 @@ async function hedefUrunleri(db: DB, kisi: KatalogKisisi, sube: KatalogSubesi, h
   return { urunler: acik.filter((u) => u.fiyat > 0), fiyatsiz: acik.filter((u) => !(u.fiyat > 0)), arsiv: satirlar.length - acik.length, adet };
 }
 
-/** Barkodu bir boyda çizilemeyen ya da adında yazılamayan karakter olan ürün */
+/** Ürünün etiketinde yazanlar: ad dosyadaki gibi, fiyat şubenin para biriminde ve biçiminde, metre ve kilogramda fiyatın birimi */
+function urunEtiketi(u: Satir, sube: KatalogSubesi): Etiket {
+  return {
+    ad: u.ad,
+    nitelik: niteliklerOzeti(u.nitelikler),
+    fiyat: fiyatMetni(u.fiyat, sube.currency, ulkeOf(sube.country).yerel),
+    birim: etiketBirimi(u.satisBirimi, sube.locale === "en" ? "en" : "tr"),
+    barkod: u.barkod,
+  };
+}
+
+/** Bir boyda barkodu çizilemeyen, adı ya da niteliği sığmayan ya da adında yazılamayan karakter olan ürün */
 export interface EtiketSorunu {
   id: number;
   ad: string;
@@ -65,6 +77,8 @@ export interface EtiketSorunu {
   barkod: string | null;
   /** Adındaki ya da niteliğindeki bir karakter yazı tipinde yok: "?" basılır */
   karakter: boolean;
+  /** Adının ya da niteliğinin "…" ile kısaldığı boylar */
+  kisalan: EtiketBoyu[];
 }
 
 export interface EtiketOzeti {
@@ -89,9 +103,11 @@ export async function etiketOzeti(kisi: KatalogKisisi, subeId: string, hedef: Et
   const { urunler, fiyatsiz, arsiv, adet } = await hedefUrunleri(db, kisi, sube, hedef);
   const sorunlar: EtiketSorunu[] = [];
   for (const u of urunler) {
-    const nitelik = niteliklerOzeti(u.nitelikler);
+    const etiket = urunEtiketi(u, sube);
+    const { nitelik } = etiket;
     const karakter = !yazilabilir(u.ad) || !yazilabilir(nitelik);
-    if (karakter || ETIKET_BOYLARI.some((b) => cizilmemeNedeni(u.barkod, b) !== null)) sorunlar.push({ id: u.id, ad: u.ad, nitelik, barkod: u.barkod, karakter });
+    const kisalan = ETIKET_BOYLARI.filter((b) => etiketKisalir(etiket, b, yaziEni));
+    if (karakter || kisalan.length || ETIKET_BOYLARI.some((b) => cizilmemeNedeni(u.barkod, b) !== null)) sorunlar.push({ id: u.id, ad: u.ad, nitelik, barkod: u.barkod, karakter, kisalan });
   }
   return {
     urun: urunler.length,
@@ -103,7 +119,7 @@ export async function etiketOzeti(kisi: KatalogKisisi, subeId: string, hedef: Et
   };
 }
 
-/** PDF'in etiketleri: ad dosyadaki gibi, fiyat şubenin para biriminde ve biçiminde, metre ve kilogramda fiyatın birimi */
+/** PDF'in etiketleri ve ürün başına kopyası */
 export async function etiketVerisi(kisi: KatalogKisisi, subeId: string, istek: EtiketIstegi, db: DB = getDb()): Promise<{ sube: { id: string; name: string; country: string; dil: SubeDili }; etiketler: { etiket: Etiket; kopya: number }[] }> {
   const sube = await etiketKapisi(db, kisi, subeId, false);
   const { urunler, adet } = await hedefUrunleri(db, kisi, sube, istek.hedef);
@@ -111,13 +127,9 @@ export async function etiketVerisi(kisi: KatalogKisisi, subeId: string, istek: E
   const kopya = (u: Satir) => (istek.kopya === "adet" ? (adet?.get(u.id) ?? 0) : istek.kopya);
   if (toplami(urunler.map(kopya)) > ETIKET_EN_COK) throw new UserError(ETIKET_COK);
   const dil: SubeDili = sube.locale === "en" ? "en" : "tr";
-  const { yerel } = ulkeOf(sube.country);
   return {
     sube: { id: sube.id, name: sube.name, country: sube.country, dil },
-    etiketler: urunler.map((u) => ({
-      etiket: { ad: u.ad, nitelik: niteliklerOzeti(u.nitelikler), fiyat: fiyatMetni(u.fiyat, sube.currency, yerel), birim: etiketBirimi(u.satisBirimi, dil), barkod: u.barkod },
-      kopya: kopya(u),
-    })),
+    etiketler: urunler.map((u) => ({ etiket: urunEtiketi(u, sube), kopya: kopya(u) })),
   };
 }
 

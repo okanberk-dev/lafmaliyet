@@ -54,6 +54,9 @@ const TR = {
   } satisfies Record<CizilmemeNedeni, string>,
   cizgisiz: (n: string) => `${n} ürünün barkodu çizilmez, kodu yalnız yazıyla basılır`,
   karakter: (n: string) => `${n} ürünün adında ya da niteliğinde basılamayan karakter var, yerine soru işareti basılır`,
+  kisalan: (n: string) => `${n} ürünün adı ya da niteliği bu etikete sığmıyor, kısaltılarak basılır: benzer ürünün etiketiyle karıştırmayın`,
+  sigan: (boylar: string) => `tam sığdığı boy: ${boylar}`,
+  sigmaz: "hiçbir boya tam sığmıyor, kodundan ayırın",
   dahaVar: (n: string) => `ve ${n} ürün daha`,
 };
 
@@ -97,6 +100,9 @@ const EN: typeof TR = {
   },
   cizgisiz: (n) => `Barcodes that can't be drawn: ${n}. The code prints as text only`,
   karakter: (n) => `Products with a character that can't be printed in the name or attributes: ${n}. A question mark prints instead`,
+  kisalan: (n) => `Products whose name or attributes don't fit this label: ${n}. They print shortened, so don't mix them up with a similar product`,
+  sigan: (boylar) => `fits in full: ${boylar}`,
+  sigmaz: "doesn't fit any size in full, tell it apart by its code",
   dahaVar: (n) => `and ${n} more`,
 };
 

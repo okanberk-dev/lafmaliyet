@@ -457,11 +457,14 @@ denemesi Turbopack derlemesiyle koşar: Tailwind yalnız Turbopack'in yükleyici
 (`etiket`) açıkken görünür; veri katmanı aynı kapıyı yeniden denetler. Arşivdeki ürünün etiketi basılmaz, sayısı yazar. Fiyatı 0 olan ürünün etiketi de basılmaz (kasa da o ürünü
 almaz); pencere bu ürünleri adıyla yazar. Satış dışı ürünün etiketi basılır, kaç ürün olduğu yazar.
 
-**Etikette:** ürünün adı (dosyadaki gibi: çevrilmez, harfi büyütülmez; satırlara bölünür, sığmayanı "…" ile kısalır), renk
+**Etikette:** ürünün adı (dosyadaki gibi: çevrilmez, harfi büyütülmez; satırlara bölünür), renk
 ve ebat, satış fiyatı (`fiyatMetni`: KES tam şilin, TRY kuruşlu; sığmazsa yazısı küçülür, kısalmaz), barkod ve haneleri.
 Metre ve kilogramla satılanda birim fiyatın hemen yanında yazar ("1,250 KES / metre") ve o da kısalmaz. Sığmayan renk ve
 ebatta önce en uzun değer "…" ile kısalır, ebat gibi kısa değer bütün kalır. Küçük etikette fiyatın yanına sığmayan renk ve
-ebat adın ikinci satırına geçer. Yazı tipi vardiya PDF'ininki (Inter'in Türkçe alt kümesi, `src/server/vardiya/fonts`):
+ebat adın ikinci satırına geçer. **Sığmayan ad:** yazısı küçülür (küçük etikette 5, ortada 7, rafta 9 puntoya kadar; küçük etikette
+gerekirse iki sık satır ad, altında nitelik), yine sığmazsa ortasından "…" ile kısalır: "… Tek Kişilik" ile "… Çift Kişilik" gibi
+yalnız sonu farklı adlar ayrı kalır. Adı ya da niteliği seçilen boyda kısalan ürünler pencerede, tam sığdığı boyla birlikte
+yazar (`etiketKisalir`; pencere ve PDF aynı harf genişlikleriyle ölçer, `src/lib/perakende/etiket-yazi.ts`). Yazı tipi vardiya PDF'ininki (Inter'in Türkçe alt kümesi, `src/server/vardiya/fonts`):
 içinde olmayan karakterin yerine "?" basılır ve pencere hangi ürünler olduğunu söyler.
 
 | Boy | Ölçü | Sayfada | Çizgi (EAN-13) |

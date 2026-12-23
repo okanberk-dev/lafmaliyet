@@ -11,6 +11,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Tamamlanmış bir mal kabulden de etiket basılıyor, isterseniz her üründen kabul edilen adet kadar.
 - Barkodu olmayan ürüne aynı pencereden mağaza içi kod veriliyor; kod mağazada tek, kasada ve telefonda okunuyor. Barkodu olan ürüne dokunulmuyor. Verilen kod, ürünün barkodu sonradan değişse de başka ürüne verilmiyor.
 - Fiyatı 0 olan ürünün etiketi basılmıyor; pencere hangi ürünler olduğunu yazıyor.
+- Uzun ürün adı etikete sığsın diye küçülüyor; yine sığmazsa ortasından kısalıyor, sonu ("Tek Kişilik", "Çift Kişilik" gibi) kalıyor. Pencere adı kısalan ürünleri ve tam sığdığı etiket boyunu yazıyor.
 - Barkodu hatalı olan ya da seçilen etikete sığmayan ürünler pencerede nedeniyle yazıyor; bu ürünlerin etiketinde çizgi yerine kodun kendisi basılıyor.
 - Şubenin özelliklerinde "Raf ve ürün etiketi" ile "Hediye fişi" artık bugün çalışanlar arasında.
 - Kafelerde değişiklik yok.

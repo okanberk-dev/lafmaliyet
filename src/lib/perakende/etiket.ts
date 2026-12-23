@@ -297,13 +297,26 @@ export function nitelikKisalt(metin: string, enCok: number, en: (m: string) => n
   return birlesik();
 }
 
-/** Metni sözcüklerden satırlara böler (satıra sığmayan sözcük harften bölünür); `satir`ı aşan metnin son satırı "…" ile biter */
+/**
+ * Genişliğe sığmayan metin ortasından "…" ile kısalır: ürün adlarını çoğu zaman sonları ayırır ("… Tek Kişilik",
+ * "… Çift Kişilik"), başı ve sonu kalır
+ */
+export function ortadanKisalt(metin: string, enCok: number, en: (m: string) => number): string {
+  if (en(metin) <= enCok) return metin;
+  const harfler = [...metin];
+  const kalani = (n: number) => `${harfler.slice(0, Math.ceil(n / 2)).join("").trimEnd()}…${harfler.slice(harfler.length - Math.floor(n / 2)).join("").trimStart()}`;
+  let n = harfler.length - 1;
+  while (n > 1 && en(kalani(n)) > enCok) n--;
+  return kalani(n);
+}
+
+/** Metni sözcüklerden satırlara böler (satıra sığmayan sözcük harften bölünür); `satir`ı aşan metnin son satırı ortasından kısalır */
 export function satirlaraBol(metin: string, enCok: number, satir: number, en: (m: string) => number): string[] {
   const out: string[] = [];
   let kalan = metin.trim();
   while (kalan) {
     if (en(kalan) <= enCok) return [...out, kalan];
-    if (out.length === satir - 1) return [...out, kisalt(kalan, enCok, en)];
+    if (out.length === satir - 1) return [...out, ortadanKisalt(kalan, enCok, en)];
     const harfler = [...kalan];
     let n = harfler.length - 1;
     while (n > 1 && en(harfler.slice(0, n).join("")) > enCok) n--;
@@ -332,13 +345,17 @@ export interface Etiket {
   barkod: string | null;
 }
 
-export type Cizgi = { tur: "yazi"; x: number; y: number; metin: string; boy: number; kalin: boolean } | { tur: "cubuk"; x: number; y: number; en: number; boy: number };
+type Yazi = { tur: "yazi"; x: number; y: number; metin: string; boy: number; kalin: boolean };
+export type Cizgi = Yazi | { tur: "cubuk"; x: number; y: number; en: number; boy: number };
 
 /** Etiketin içindeki ölçüler (punto); y'ler etiketin üstünden, yazıda taban çizgisi */
 interface Duzen {
   kenar: number;
-  ad: { boy: number; aralik: number; satir: number };
+  /** Sığmayan adın yazısı `enAz`a kadar küçülür */
+  ad: { boy: number; enAz: number; aralik: number; satir: number };
   nitelik: { boy: number; y: number };
+  /** Nitelik adın son satırına geçince kalan satıra sığmayan ad için sık düzen: iki satır ad, altında nitelik (`ilk`: ilk satırın tabanı) */
+  sik: { boy: number; ilk: number; aralik: number; satir: number } | null;
   /** Fiyatın taban çizgisi; `sag`: sağa yaslı (küçük etikette niteliğin yanında); `birimliEn`: birim yazan fiyatın yeri */
   fiyat: { boy: number; y: number; en: number; birimliEn: number; sag: boolean };
   /** Barkodun alanı (sessiz alanlar dahil) ve çizgi yüksekliği; altında hane yazısı */
@@ -348,22 +365,25 @@ interface Duzen {
 const DUZEN: Readonly<Record<EtiketBoyu, Duzen>> = {
   kucuk: {
     kenar: 4,
-    ad: { boy: 6, aralik: 6.8, satir: 2 },
+    ad: { boy: 6, enAz: 5, aralik: 6.8, satir: 2 },
     nitelik: { boy: 5.5, y: 24.6 },
+    sik: { boy: 5, ilk: 7.6, aralik: 4.9, satir: 2 },
     fiyat: { boy: 9, y: 25, en: 52, birimliEn: 74, sag: true },
     barkod: { x: 4, y: 28.4, en: 100, boy: 21, yazi: 6 },
   },
   orta: {
     kenar: 7,
-    ad: { boy: 9, aralik: 10.6, satir: 3 },
+    ad: { boy: 9, enAz: 7, aralik: 10.6, satir: 3 },
     nitelik: { boy: 8, y: 47 },
+    sik: null,
     fiyat: { boy: 15, y: 62, en: 166, birimliEn: 166, sag: false },
     barkod: { x: 4, y: 67, en: 172, boy: 28, yazi: 7 },
   },
   raf: {
     kenar: 9,
-    ad: { boy: 12.5, aralik: 14.5, satir: 2 },
+    ad: { boy: 12.5, enAz: 9, aralik: 14.5, satir: 2 },
     nitelik: { boy: 9.5, y: 49 },
+    sik: null,
     fiyat: { boy: 27, y: 90, en: 134, birimliEn: 134, sag: false },
     barkod: { x: 149, y: 55, en: 128, boy: 36, yazi: 8 },
   },
@@ -377,16 +397,16 @@ const BIRIM_ARASI = 0.25;
 const NOKTA = 0.12;
 const noktaya = (v: number) => Math.round(v / NOKTA) * NOKTA;
 
-/**
- * Etiketin çizimi: yazılar ve çubuklar (sol üst köşeye göre, punto). `kose` etiketin sayfadaki solu: çubuklar yazıcının tam
- * noktasına oturur. Çizilemeyen barkodun yerinde kod yalnız yazıyla durur
- */
-export function etiketYerlesimi(e: Etiket, boy: EtiketBoyu, olc: Olcer, kose = 0): Cizgi[] {
+/** Adın yazısı sığana dek bu adımla küçülür (punto) */
+const AD_ADIMI = 0.5;
+
+/** Barkodun üstündeki yazılar (fiyat, birim, ad, nitelik) ve adın ya da niteliğin "…" ile kısalıp kısalmadığı */
+function ustYazilar(e: Etiket, boy: EtiketBoyu, olc: Olcer): { yazilar: Yazi[]; kisaldi: boolean } {
   const d = DUZEN[boy];
   const enTam = mm(ETIKET_KAGITLARI[boy].en);
-  const out: Cizgi[] = [];
+  const yazilar: Yazi[] = [];
   const yaz = (metin: string, x: number, y: number, buyukluk: number, kalin = false) => {
-    if (metin) out.push({ tur: "yazi", x, y, metin, boy: buyukluk, kalin });
+    if (metin) yazilar.push({ tur: "yazi", x, y, metin, boy: buyukluk, kalin });
   };
   // Fiyat ve birimi kısalmaz: sığmazsa yazıları birlikte küçülür
   const fiyat = etiketMetni(e.fiyat);
@@ -401,19 +421,46 @@ export function etiketYerlesimi(e: Etiket, boy: EtiketBoyu, olc: Olcer, kose = 0
 
   // Fiyatın yanına sığmayan renk ve ebat adın son satırına geçer: aynı adın ebatları birbirinden ayrılsın
   const nitelik = etiketMetni(e.nitelik);
-  const nitelikOlc = (m: string) => olc(m, false, d.nitelik.boy);
-  const adSatiri = (i: number) => d.kenar + d.ad.boy * 0.9 + i * d.ad.aralik;
   const adEni = enTam - 2 * d.kenar;
-  const tasan = d.fiyat.sag && nitelikOlc(nitelik) > adEni - fiyatEni - 3;
-  const adSatirSayisi = d.ad.satir - (tasan ? 1 : 0);
-  satirlaraBol(etiketMetni(e.ad), adEni, adSatirSayisi, (m) => olc(m, true, d.ad.boy)).forEach((s, i) => yaz(s, d.kenar, adSatiri(i), d.ad.boy, true));
-  yaz(nitelikKisalt(nitelik, adEni, nitelikOlc), d.kenar, tasan ? adSatiri(adSatirSayisi) : d.nitelik.y, d.nitelik.boy);
+  const tasan = d.fiyat.sag && olc(nitelik, false, d.nitelik.boy) > adEni - fiyatEni - 3;
 
+  // Adın bütün sığdığı en büyük yazı; en küçüğüne de sığmayan ad ortasından kısalır
+  const ad = etiketMetni(e.ad);
+  const adiBol = (b: number, enCokSatir: number) => satirlaraBol(ad, adEni, enCokSatir, (m) => olc(m, true, b));
+  const sigar = (x: { boy: number; satir: number }) => adiBol(x.boy, Infinity).length <= x.satir;
+  const satir = d.ad.satir - (tasan ? 1 : 0);
+  const duzenler = [];
+  for (let b = d.ad.boy; b >= d.ad.enAz; b -= AD_ADIMI) {
+    const aralik = (d.ad.aralik * b) / d.ad.boy;
+    const ilk = d.kenar + b * 0.9;
+    duzenler.push({ boy: b, ilk, aralik, satir, nitelik: tasan ? { boy: d.nitelik.boy, y: d.kenar + d.ad.boy * 0.9 + satir * d.ad.aralik } : d.nitelik });
+  }
+  if (tasan && d.sik) duzenler.push({ ...d.sik, nitelik: { boy: d.sik.boy, y: d.sik.ilk + d.sik.satir * d.sik.aralik } });
+  const s = duzenler.find(sigar) ?? duzenler[duzenler.length - 1];
+  adiBol(s.boy, s.satir).forEach((m, i) => yaz(m, d.kenar, s.ilk + i * s.aralik, s.boy, true));
+  const kisaNitelik = nitelikKisalt(nitelik, adEni, (m) => olc(m, false, s.nitelik.boy));
+  yaz(kisaNitelik, d.kenar, s.nitelik.y, s.nitelik.boy);
+  return { yazilar, kisaldi: !sigar(s) || kisaNitelik !== nitelik };
+}
+
+/** Ürünün adı ya da niteliği bu boyda "…" ile kısalıyor mu: benzer adlı iki ürünün etiketi karışabilir, pencere ürünü yazar */
+export function etiketKisalir(e: Etiket, boy: EtiketBoyu, olc: Olcer): boolean {
+  return ustYazilar(e, boy, olc).kisaldi;
+}
+
+/**
+ * Etiketin çizimi: yazılar ve çubuklar (sol üst köşeye göre, punto). `kose` etiketin sayfadaki solu: çubuklar yazıcının tam
+ * noktasına oturur. Çizilemeyen barkodun yerinde kod yalnız yazıyla durur
+ */
+export function etiketYerlesimi(e: Etiket, boy: EtiketBoyu, olc: Olcer, kose = 0): Cizgi[] {
+  const d = DUZEN[boy];
+  const out: Cizgi[] = ustYazilar(e, boy, olc).yazilar;
   if (!e.barkod) return out;
   const b = d.barkod;
   const c = barkodCizimi(e.barkod);
   const modul = c.simge === null ? null : modulGenisligi(c, boy);
   const haneY = b.y + b.boy + b.yazi * 0.95;
+  const yaz = (metin: string, x: number, y: number, buyukluk: number) => out.push({ tur: "yazi", x, y, metin, boy: buyukluk, kalin: false });
   const ortala = (metin: string, sol: number, en: number) => yaz(metin, sol + (en - olc(metin, false, b.yazi)) / 2, haneY, b.yazi);
   if (c.simge === null || modul === null) {
     ortala(kisalt(etiketMetni(e.barkod), b.en, (m) => olc(m, false, b.yazi)), b.x, b.en);

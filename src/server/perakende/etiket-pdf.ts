@@ -1,7 +1,8 @@
 import fontkit from "@pdf-lib/fontkit";
 import { beginText, endText, fill, PDFDocument, PDFHexString, PDFName, PrintScaling, popGraphicsState, pushGraphicsState, rectangle, setFillingGrayscaleColor, setFontAndSize, setTextMatrix, showText, type PDFFont, type PDFOperator } from "pdf-lib";
 
-import { A4_MM, etiketinYeri, etiketYerlesimi, mm, sayfaSayisi, type Cizgi, type Etiket, type EtiketBoyu, type Olcer } from "@/lib/perakende/etiket";
+import { A4_MM, etiketinYeri, etiketYerlesimi, mm, sayfaSayisi, type Cizgi, type Etiket, type EtiketBoyu } from "@/lib/perakende/etiket";
+import { yaziEni } from "@/lib/perakende/etiket-yazi";
 
 import { loadFonts } from "../vardiya/pdf";
 
@@ -37,24 +38,6 @@ function kodlayici(font: PDFFont): (metin: string) => PDFHexString {
   };
 }
 
-/** Yazının genişliği: harf genişliklerinin toplamı (alt kümede birleşik harf yok, aralık düzeltmesi pdf-lib'de de sayılmaz) */
-export function yaziOlceri(normal: PDFFont, kalin: PDFFont): Olcer {
-  const genislik = [new Map<string, number>(), new Map<string, number>()];
-  return (metin, k, boy) => {
-    const m = genislik[k ? 1 : 0];
-    let toplam = 0;
-    for (const ch of metin) {
-      let en = m.get(ch);
-      if (en === undefined) {
-        en = (k ? kalin : normal).widthOfTextAtSize(ch, 1);
-        m.set(ch, en);
-      }
-      toplam += en;
-    }
-    return toplam * boy;
-  };
-}
-
 export async function etiketPdf(g: EtiketPdfGirdisi): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
@@ -70,7 +53,6 @@ export async function etiketPdf(g: EtiketPdfGirdisi): Promise<Uint8Array> {
   // Yazdırma penceresi sayfayı küçültmeden açılsın: ölçü kayarsa yazı etiketin dışına taşar
   doc.catalog.getOrCreateViewerPreferences().setPrintScaling(PrintScaling.None);
 
-  const olc = yaziOlceri(normal, kalin);
   const kodla = { normal: kodlayici(normal), kalin: kodlayici(kalin) };
   const N = PDFName.of("N");
   const K = PDFName.of("K");
@@ -86,7 +68,7 @@ export async function etiketPdf(g: EtiketPdfGirdisi): Promise<Uint8Array> {
     for (let i = 0; i < kopya; i++, sira++) {
       const yer = etiketinYeri(sira, g.boy, g.baslangic);
       let cizgiler = sutunda.get(yer.x);
-      if (!cizgiler) sutunda.set(yer.x, (cizgiler = etiketYerlesimi(etiket, g.boy, olc, yer.x)));
+      if (!cizgiler) sutunda.set(yer.x, (cizgiler = etiketYerlesimi(etiket, g.boy, yaziEni, yer.x)));
       const ops = sayfalar[yer.sayfa];
       // Çubuklar tek yolda ve arada yazı olmadan doldurulur
       const cubuklar = cizgiler.filter((c) => c.tur === "cubuk");

@@ -211,6 +211,17 @@ describe("etiket, veritabanında", { skip: !SERVER_URL && "MAGAZA_ETIKET_TEST_DA
     await red(e.etiketVerisi(ana, sube, istek({ ids: [ars] }), db), /ürün yok/);
   });
 
+  test("adı ya da niteliği etikete sığmayan ürün özette hangi boylarda kısaldığıyla yazar; sığan yazmaz", async () => {
+    const sube = await magaza();
+    const nitelikler = [{ name: "Colour", value: "Antique White" }, { name: "Size", value: "200x220 cm" }];
+    const uzunAd = "Example Ranforce Printed Reversible Duvet Cover Set With Fitted Sheet And Two Pillowcases";
+    await urun(sube, "Example Ranforce Duvet Cover Set Single", "4006381333931", { nitelikler });
+    const tek = await urun(sube, `${uzunAd} Single`, "8680000000013", { nitelikler });
+    const cift = await urun(sube, `${uzunAd} Double`, "2000000000015", { nitelikler });
+    const o = await e.etiketOzeti(ana, sube, { suzgec: {} }, db);
+    assert.deepEqual(o.sorunlar.map((x) => [x.id, x.kisalan]).sort(), [[tek, ["kucuk"]], [cift, ["kucuk"]]]);
+  });
+
   test("mal kabulden: fişin ürünleri, istenirse kabul edilen adet kadar; başka şubenin fişi bulunmaz; sınır", async () => {
     const [sube, obur] = [await magaza(), await magaza()];
     const [a, c] = [await urun(sube, "Kupa", "4006381333931"), await urun(sube, "Tabak", "8680000000013")];

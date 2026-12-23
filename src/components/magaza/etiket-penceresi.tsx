@@ -20,7 +20,7 @@ import { genelMetin, Uyari } from "./sayim-bitir";
 /*
  * "Etiket bas" düğmesi ve penceresi (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): Ürünler'de seçilenler ya da süzgecin tamamı,
  * mal kabulde fişin ürünleri. Fiyatı 0 olan ürünler basılmaz, adıyla yazar. Boy, ürün başına kopya, yarım sayfada ilk boş etiket; altında etiket ve sayfa sayısı. Barkodu
- * çizilemeyen ürünler nedeniyle yazar, barkodsuzlara buradan mağaza içi kod verilir (25'erli partilerle). Sayfa hesabı PDF'in
+ * çizilemeyen ürünler nedeniyle, adı bu boya sığmayanlar sığdığı boyla yazar, barkodsuzlara buradan mağaza içi kod verilir (25'erli partilerle). Sayfa hesabı PDF'in
  * kullandığı saf kuralla (src/lib/perakende/etiket.ts). Seçimler saklanmaz. Metinler şubenin dilinde
  */
 
@@ -95,6 +95,8 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
   const barkodsuz = sorunlar.filter((s) => s.neden === "yok");
   const cizgisiz = sorunlar.filter((s) => s.neden && s.neden !== "yok");
   const karakterli = sorunlar.filter((s) => s.karakter);
+  const kisalan = sorunlar.filter((s) => s.kisalan.includes(boy));
+  const siganBoylar = (s: EtiketSorunu) => ETIKET_BOYLARI.filter((b) => !s.kisalan.includes(b)).map((b) => m.boyAdi[b]).join(", ");
 
   const indir = async () => {
     if (!hazir || bekliyor) return;
@@ -275,6 +277,11 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
         {cizgisiz.length ? (
           <div data-etiket-cizgisiz={cizgisiz.length}>
             <Liste baslik={m.cizgisiz(sayi(cizgisiz.length))} satirlar={cizgisiz.map((s) => ({ ...satir(s), ek: `${s.barkod}: ${m.neden[s.neden!]}` }))} dahaVar={(n) => m.dahaVar(sayi(n))} />
+          </div>
+        ) : null}
+        {kisalan.length ? (
+          <div data-etiket-kisalan={kisalan.length}>
+            <Liste baslik={m.kisalan(sayi(kisalan.length))} satirlar={kisalan.map((s) => ({ ...satir(s), ek: siganBoylar(s) ? m.sigan(siganBoylar(s)) : m.sigmaz }))} dahaVar={(n) => m.dahaVar(sayi(n))} />
           </div>
         ) : null}
         {karakterli.length ? (
