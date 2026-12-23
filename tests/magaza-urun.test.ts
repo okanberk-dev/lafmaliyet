@@ -130,17 +130,6 @@ test("indirim: liste fiyatı korunur (boşsa bugünkü fiyat liste olur); kaldı
   assert.deepEqual(topluSonucu(urun({ fiyat: 0 }), islem({ tur: "indirim", yuzde: 50 }), KE), { degisir: false, neden: "indirim_yok" });
 });
 
-test("indirim fiyatı artırmaz: zaten daha ucuza satılan ürün atlanır, daha derin indirim uygulanır", () => {
-  const u = urun({ fiyat: 700_00, listeFiyati: 1_000_00 });
-  assert.deepEqual(topluSonucu(u, islem({ tur: "indirim", yuzde: 20 }), KE), { degisir: false, neden: "daha_ucuz" });
-  assert.deepEqual(topluSonucu(u, islem({ tur: "indirim", yuzde: 30 }), KE), { degisir: false, neden: "degismeyen" }, "eşit fiyat bugünkü yolundan");
-  assert.deepEqual(topluSonucu(u, islem({ tur: "indirim", yuzde: 40 }), KE), { degisir: true, yeni: { fiyat: 600_00, listeFiyati: 1_000_00, vergiKodu: null, siniflandirmaKodu: null } });
-  // Liste fiyatı yoksa indirim bugünkü fiyattan: davranış aynı
-  assert.deepEqual(topluSonucu(urun({ fiyat: 700_00 }), islem({ tur: "indirim", yuzde: 20 }), KE), { degisir: true, yeni: { fiyat: 560_00, listeFiyati: 700_00, vergiKodu: null, siniflandirmaKodu: null } });
-  assert.equal(urunMetinleri("tr").atlamaNedeni.daha_ucuz, "Zaten daha ucuza satılıyor: fiyat artardı");
-  assert.equal(urunMetinleri("en").atlamaNedeni.daha_ucuz, "Already sold for less: the price would go up");
-});
-
 test("toplu: vergi ve sınıflandırma kodu; şubenin ön denetimi; özet satırı", () => {
   const s = topluSonucu(urun(), islem({ tur: "siniflandirma", kod: "ab1234" }), KE);
   assert.deepEqual(s, { degisir: true, yeni: { fiyat: 1_999_00, listeFiyati: null, vergiKodu: null, siniflandirmaKodu: "AB1234" } });

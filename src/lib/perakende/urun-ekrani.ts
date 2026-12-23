@@ -125,8 +125,8 @@ export interface TopluUrun {
 export type TopluDeger = Pick<TopluUrun, "fiyat" | "listeFiyati" | "vergiKodu" | "siniflandirmaKodu" | "azEsigi">;
 
 /** Atlanan ürünün nedeni: arşivde, liste fiyatı satış fiyatından küçük kalırdı, değişen yok, indirim yuvarlamada kayboluyor
- * (fiyat çok küçük), indirimli fiyat bugünkünden yüksek (ürün zaten daha ucuza satılıyor), başka kural; uygulamada ayrıca önizlemeden sonra değişti ya da artık yok */
-export const ATLAMA_NEDENLERI = ["arsiv", "liste_kucuk", "degismeyen", "indirim_yok", "daha_ucuz", "kural", "degisti", "yok"] as const;
+ * (fiyat çok küçük), başka kural; uygulamada ayrıca önizlemeden sonra değişti ya da artık yok */
+export const ATLAMA_NEDENLERI = ["arsiv", "liste_kucuk", "degismeyen", "indirim_yok", "kural", "degisti", "yok"] as const;
 export type AtlamaNedeni = (typeof ATLAMA_NEDENLERI)[number];
 
 export type TopluSonucu = { degisir: true; yeni: TopluDeger } | { degisir: false; neden: Exclude<AtlamaNedeni, "degisti" | "yok">; hata?: string };
@@ -158,8 +158,7 @@ export function topluIslemHatasi(islem: TopluIslem, sube: Sube): string | null {
  * Tek ürünün toplu işlemdeki sonucu (önizleme ve uygulama aynı işlevi çağırır: önizleme = uygulama). Arşivdeki ürün
  * değişmez; fiyat ve yüzde satış fiyatını değiştirir, liste fiyatı yerinde kalır (yeni satış fiyatı liste fiyatını aşarsa ürün
  * atlanır: "liste fiyatı satıştan küçük olurdu"); indirim liste fiyatını korur (boşsa bugünkü fiyat liste fiyatı olur) ve satış
- * fiyatını liste fiyatının yüzde eksiğine ayarlar (yuvarlanınca indirim kalmıyorsa ürün atlanır: "indirim_yok"; bugünkü fiyatı
- * yükseltecekse de atlanır: "daha_ucuz"); indirimi
+ * fiyatını liste fiyatının yüzde eksiğine ayarlar (yuvarlanınca indirim kalmıyorsa ürün atlanır: "indirim_yok"); indirimi
  * kaldırmak satış fiyatını liste fiyatına döndürür ve liste fiyatını boşaltır. Sonuç ürünün bütün kurallarından (urunKuraliHatasi) geçer; değişmeyen ürün atlanır (rev artmaz)
  */
 export function topluSonucu(u: TopluUrun, islem: TopluIslem, sube: Sube): TopluSonucu {
@@ -184,8 +183,6 @@ export function topluSonucu(u: TopluUrun, islem: TopluIslem, sube: Sube): TopluS
       // İndirim şubenin adımına yuvarlanınca kayboluyorsa (1 KES'e %15: 0,85 → 1) satış fiyatı liste fiyatında kalırdı: ürün
       // indirimli sayılmaz, liste fiyatı yazılmaz, rev artmaz
       if (indirimli >= liste) return { degisir: false, neden: "indirim_yok" };
-      // Ürün zaten bu indirimden ucuza satılıyor: indirim fiyatı artırmaz
-      if (indirimli > u.fiyat) return { degisir: false, neden: "daha_ucuz" };
       yeni.listeFiyati = liste;
       yeni.fiyat = indirimli;
       break;
