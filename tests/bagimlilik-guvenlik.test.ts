@@ -59,6 +59,13 @@ test("kilit dosyası: unzipper ve glob'un her kopyası yamalı sürümde", () =>
   }
 });
 
+test("kilit dosyası: es-toolkit (yalnız recharts'tan gelir) 1.53.1 ya da sonrası", () => {
+  const kilit = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")) as { packages: Record<string, { version?: string }> };
+  const kopyalar = Object.entries(kilit.packages).filter(([yol]) => yol.endsWith("node_modules/es-toolkit"));
+  assert.ok(kopyalar.length > 0, "recharts es-toolkit'i bıraktıysa bu test silinir");
+  for (const [yol, girdi] of kopyalar) assert.ok(girdi.version && surumFarki(girdi.version, "1.53.1") >= 0, `${yol} ${girdi.version}`);
+});
+
 test("kurulu ağaç: exceljs'in unzipper'ı ve iki archiver-utils'in glob'u yamalı sürümde", () => {
   const unzipper = paketSurumu(excelden, "unzipper");
   assert.ok(surumFarki(unzipper, YAMALI.unzipper) >= 0, `exceljs › unzipper ${unzipper}`);
