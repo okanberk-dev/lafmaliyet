@@ -17,6 +17,8 @@ import { STATUS_LABEL, type StaffRequestStatus } from "@/lib/staff-requests";
 import { requestCashDelete } from "@/server/actions/cash-requests";
 import { withdrawStaffRequest } from "@/server/actions/staff-requests";
 import type { MyCashRequest, OtherPending, OwnCorrection, OwnDelete } from "@/server/data/cash-requests";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { kasaGunIsleriMetin } from "./kapali-metin";
 
 /*
  * Personelin kasa raporu istekleri (docs/KASA-RAPORU.md › Sonradan düzeltme ve silme isteği): kayıtlı raporun altında
@@ -58,6 +60,8 @@ function useWithdraw() {
  * düzenle", "Geri çek"), kendi silme isteği ("Geri çek") ve başkalarının bekleyen istekleri (yalnız adı)
  */
 export function PendingRequests({ own, others, onEdit }: { own: (OwnCorrection | OwnDelete)[]; others: OtherPending[]; onEdit: (c: OwnCorrection) => void }) {
+  const dil = useDil();
+  const m = useMetin(kasaGunIsleriMetin);
   const [pending, withdraw] = useWithdraw();
   if (!own.length && !others.length) return null;
   return (
@@ -70,7 +74,7 @@ export function PendingRequests({ own, others, onEdit }: { own: (OwnCorrection |
             tone="neutral"
             size="sm"
             live="polite"
-            title={`Düzeltme öneriniz onay bekliyor · ${stampTR(r.createdAt)}`}
+            title={m.cashRequests.duzeltmeOnerinizOnayBekliyor(stampTR(r.createdAt, dil))}
             text={
               <>
                 <span className="block space-y-0.5">
@@ -82,13 +86,13 @@ export function PendingRequests({ own, others, onEdit }: { own: (OwnCorrection |
                   {r.result ? <span className="block font-medium text-ink">{r.result}</span> : null}
                   {r.carry ? <span className="block">{r.carry}</span> : null}
                 </span>
-                {r.message ? <span className="mt-1 block break-words text-ink-mute">Neden: {r.message}</span> : null}
+                {r.message ? <span className="mt-1 block break-words text-ink-mute">{m.cashRequests.neden(r.message)}</span> : null}
                 <span className="mt-1.5 flex flex-wrap gap-2">
                   <Button size="xs" variant="secondary" onClick={() => onEdit(r)} disabled={pending}>
-                    <Pencil size={14} /> Öneriyi düzenle
+                    <Pencil size={14} />{" "}{m.cashRequests.oneriyiDuzenle}
                   </Button>
-                  <Button size="xs" variant="ghost" onClick={() => withdraw(r.id, "Düzeltme öneriniz geri çekildi")} disabled={pending}>
-                    <Undo2 size={14} /> Geri çek
+                  <Button size="xs" variant="ghost" onClick={() => withdraw(r.id, m.cashRequests.duzeltmeOnerinizGeriCekildi)} disabled={pending}>
+                    <Undo2 size={14} />{" "}{m.cashRequests.geriCek}
                   </Button>
                 </span>
               </>
@@ -100,11 +104,11 @@ export function PendingRequests({ own, others, onEdit }: { own: (OwnCorrection |
             tone="neutral"
             size="sm"
             live="polite"
-            title={`Silme isteğiniz onay bekliyor · ${stampTR(r.createdAt)}`}
-            text={r.message ? <span className="break-words">Neden: {r.message}</span> : undefined}
+            title={m.cashRequests.silmeIsteginizOnayBekliyor(stampTR(r.createdAt, dil))}
+            text={r.message ? <span className="break-words">{m.cashRequests.neden(r.message)}</span> : undefined}
             action={
-              <Button size="xs" variant="ghost" onClick={() => withdraw(r.id, "Silme isteğiniz geri çekildi")} disabled={pending}>
-                <Undo2 size={14} /> Geri çek
+              <Button size="xs" variant="ghost" onClick={() => withdraw(r.id, m.cashRequests.silmeIsteginizGeriCekildi)} disabled={pending}>
+                <Undo2 size={14} />{" "}{m.cashRequests.geriCek}
               </Button>
             }
           />
@@ -115,7 +119,7 @@ export function PendingRequests({ own, others, onEdit }: { own: (OwnCorrection |
           key={i}
           tone="neutral"
           size="sm"
-          title={o.kind === "kasa-silme" ? `${o.requestedByName} raporun silinmesini istedi; onay bekliyor` : `${genitive(o.requestedByName)} düzeltme önerisi onay bekliyor`}
+          title={o.kind === "kasa-silme" ? m.cashRequests.raporunSilinmesiniIstediOnay(o.requestedByName) : m.cashRequests.duzeltmeOnerisiOnayBekliyor(genitive(o.requestedByName, dil))}
         />
       ))}
     </div>
@@ -124,6 +128,7 @@ export function PendingRequests({ own, others, onEdit }: { own: (OwnCorrection |
 
 /** "Silinmesini iste": neden zorunlu; rapor silinene kadar yerinde kalır. İstek formun kasasının raporuna (`branchId`) */
 export function DeleteRequestButton({ date, revision, branchId = null, label }: { date: string; revision: number; branchId?: string | null; label: string }) {
+  const m = useMetin(kasaGunIsleriMetin);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -132,11 +137,11 @@ export function DeleteRequestButton({ date, revision, branchId = null, label }: 
 
   function send() {
     const r = reason.trim();
-    if (r.length < 3) return setError("Nedenini yazın");
+    if (r.length < 3) return setError(m.cashRequests.nedeniniYazin);
     start(async () => {
       const res = await requestCashDelete({ date, baseRevision: revision, branchId, message: r, clientKey: key });
       if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
-      toast.success("Silme isteği gönderildi", { description: "Yönetici silene kadar rapor yerinde kalır; sonucu zilde görürsünüz." });
+      toast.success(m.cashRequests.silmeIstegiGonderildi, { description: m.cashRequests.yoneticiSileneKadarRapor });
       setOpen(false);
       setReason("");
       setKey(newClientKey());
@@ -146,28 +151,28 @@ export function DeleteRequestButton({ date, revision, branchId = null, label }: 
   return (
     <>
       <Button variant="ghost" size="sm" onClick={() => setOpen(true)} className="text-ink-mute pointer-coarse:min-h-11">
-        <Trash2 size={14} /> Silinmesini iste
+        <Trash2 size={14} />{" "}{m.cashRequests.silinmesiniIste}
       </Button>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Bu rapor silinsin mi?"
+        title={m.cashRequests.buRaporSilinsinMi}
         description={label}
         size="sm"
         footer={
           <>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending} className="max-sm:bg-panel">
-              Vazgeç
+              {m.cashRequests.vazgec}
             </Button>
             <Button variant="danger" onClick={send} disabled={pending}>
-              {pending ? "Gönderiliyor…" : "Silme isteği gönder"}
+              {pending ? m.cashRequests.gonderiliyor : m.cashRequests.silmeIstegiGonder}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
-          <p className="text-sm text-ink-mute">Yanlış güne ya da iki kez girildiyse yönetici siler. Silinene kadar rapor yerinde kalır.</p>
-          <Field label="Neden?" htmlFor="k-delete-reason" error={error ?? undefined}>
+          <p className="text-sm text-ink-mute">{m.cashRequests.yanlisGuneYaDa}</p>
+          <Field label={m.cashRequests.neden2} htmlFor="k-delete-reason" error={error ?? undefined}>
             <Textarea
               id="k-delete-reason"
               value={reason}
@@ -190,12 +195,14 @@ export function DeleteRequestButton({ date, revision, branchId = null, label }: 
  * bekleyende "Geri çek". Liste boşsa kart çizilmez.
  */
 export function MyCashRequests({ requests }: { requests: MyCashRequest[] }) {
+  const dil = useDil();
+  const m = useMetin(kasaGunIsleriMetin);
   const [pending, withdraw] = useWithdraw();
   if (!requests.length) return null;
   const waiting = requests.filter((r) => r.status === "pending").length;
   return (
     <Card id="isteklerim">
-      <CardHeader icon={<ClipboardList />} title="İsteklerim" description={waiting ? `${waiting} isteğiniz yöneticinin onayını bekliyor.` : "Son 7 günün kasa istekleri ve sonuçları."} />
+      <CardHeader icon={<ClipboardList />} title={m.cashRequests.isteklerim} description={waiting ? m.cashRequests.isteginizYoneticininOnayini(waiting) : m.cashRequests.son7GununKasa} />
       <ul className="divide-y divide-line border-t border-line">
         {requests.map((r) => (
           <li key={r.id} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 px-5 py-3 text-sm">
@@ -205,18 +212,18 @@ export function MyCashRequests({ requests }: { requests: MyCashRequest[] }) {
                 <Badge tone={REQUEST_TONE[r.status]} dot>
                   {STATUS_LABEL[r.status]}
                 </Badge>
-                <span className="tabular">{stampTR(r.status === "pending" ? r.createdAt : r.updatedAt)}</span>
+                <span className="tabular">{stampTR(r.status === "pending" ? r.createdAt : r.updatedAt, dil)}</span>
               </p>
               {r.reviewNote ? (
                 <p className="mt-1 text-[13px] break-words text-ink-soft">
                   {/* Yalnız kararın notu yöneticinin; kapanma, kaldırılma ve sıfırlama notları sistemin */}
-                  {r.status === "approved" || r.status === "rejected" ? `Yönetici: ${r.reviewNote}` : r.reviewNote}
+                  {r.status === "approved" || r.status === "rejected" ? m.cashRequests.yonetici(r.reviewNote) : r.reviewNote}
                 </p>
               ) : null}
             </div>
             {r.status === "pending" ? (
-              <Button size="sm" variant="ghost" onClick={() => withdraw(r.id, "İstek geri çekildi")} disabled={pending}>
-                <Undo2 size={14} /> Geri çek
+              <Button size="sm" variant="ghost" onClick={() => withdraw(r.id, m.cashRequests.istekGeriCekildi)} disabled={pending}>
+                <Undo2 size={14} />{" "}{m.cashRequests.geriCek}
               </Button>
             ) : null}
           </li>

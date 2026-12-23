@@ -11,10 +11,10 @@ import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { CASH_OUT_REQUEST_TEXT, CASH_OUT_OP_LABEL } from "@/lib/cash-out-requests";
+import { cashOutRequestText, cashOutOpLabel } from "@/lib/cash-out-requests";
 import { cashOutLabel, cashOutShortLabel, cashOutsTotal } from "@/lib/cash-outs";
 import { shortDayTR } from "@/lib/cash-requests";
-import { ASILPOS_STAFF_ENTRY_LINE } from "@/lib/asilpos/cash-moves";
+import { asilposStaffEntryLine } from "@/lib/asilpos/cash-moves";
 import type { PhotoUploadResponse } from "@/lib/photo-read/reading";
 import { photoCaption, photoUrl, type ReadingState } from "@/lib/photo-rules";
 import { genitive } from "@/lib/recipe-change";
@@ -29,21 +29,20 @@ import type { CashOutCategory, CashOutView } from "@/server/data/cash-outs";
 
 import { CashOutDialog, type CashOutDialogMode, type CashOutRequestMode } from "./cash-out-dialog";
 import { useKasaParasi } from "./kasa-parasi";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import type { Dil } from "@/lib/dil";
+import { kasaCikanMetin } from "./cikan-metin";
 
 const time = (iso: string) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
-/**
- * Kilitli satırda (`locked`) görünen sabit mesaj (tutar, tedarikçi ve kategori yok): personel ve müdür yöneticinin
- * tedarikçi ödemesine bağladığı satırda, müdür ayrıca yöneticinin kategorisindeki (maaş, kira) satırda görür
- */
-const LOCKED_TEXT = "Bu satır yöneticinin kaydına bağlı; düzeltmek için yöneticiye haber verin.";
 
 /** Satırın ikinci satırı: "14:32 · Ayşe · Nakit malzeme alımı" (harcamaya yazılmadıysa nedeni) */
-function rowSub(o: CashOutView): string {
+function rowSub(o: CashOutView, dil: Dil): string {
+  const m = kasaCikanMetin(dil);
   const tail =
     o.kind === "teslim"
       ? null
-      : (o.categoryName ?? (o.expenseEntryId !== null ? "harcamalara yazıldı" : o.docType === "fatura" || o.docType === "e_arsiv" ? "fatura" : "harcamalara eklenmedi"));
+      : (o.categoryName ?? (o.expenseEntryId !== null ? m.cashOuts.harcamalaraYazildi : o.docType === "fatura" || o.docType === "e_arsiv" ? "fatura" : m.cashOuts.harcamalaraEklenmedi));
   return [time(o.createdAt), o.createdByName, tail].filter(Boolean).join(" · ");
 }
 
@@ -116,6 +115,8 @@ export function CashOutsCard({
   /** Yalnız yönetici: satırların cari bağı ve önerisi (ödemeye bağlı, Hesaba işle, Ödemeye çevir) */
   hints?: Record<number, KasaCariHint>;
 }) {
+  const dil = useDil();
+  const m = useMetin(kasaCikanMetin);
   const { money } = useKasaParasi();
   const fileRef = useRef<HTMLInputElement>(null);
   const receiptRef = useRef<HTMLInputElement>(null);
@@ -150,7 +151,7 @@ export function CashOutsCard({
     runHint(async () => {
       const r = await dismissCashOut({ cashOutId: id });
       if (!r.ok) return void toast.error(r.error);
-      toast.success("Ayrı alım olarak işaretlendi", { description: label });
+      toast.success(m.cashOuts.ayriAlimOlarakIsaretlendi, { description: label });
     });
 
   const open = (mode: CashOutDialogMode, day: string, request: CashOutRequestMode | null) => {
@@ -200,7 +201,7 @@ export function CashOutsCard({
     start(async () => {
       const r = await attachCashOutReceipt({ cashOutId: target.id, photoId: res.photo.id });
       if (!r.ok) return void toast.error(r.error, { duration: 10_000 });
-      toast.success(`Fiş eklendi: ${cashOutShortLabel(target)} · ${money(target.amount)}`, { description: "Tutar ve kategori değişmedi." });
+      toast.success(m.cashOuts.fisEklendi(cashOutShortLabel(target, dil), money(target.amount)), { description: m.cashOuts.tutarVeKategoriDegismedi });
       setReceiptFor(null);
     });
   }
@@ -209,7 +210,7 @@ export function CashOutsCard({
     start(async () => {
       const r = await withdrawStaffRequest(id);
       if (!r.ok) return void toast.error(r.error);
-      toast.success("İstek geri çekildi");
+      toast.success(m.cashOuts.istekGeriCekildi);
     });
   }
 
@@ -224,15 +225,15 @@ export function CashOutsCard({
           disabled={up.busy}
           className={cn("flex-1 max-sm:min-h-12", stacked ? "w-full" : "sm:flex-none")}
         >
-          <Receipt size={16} aria-hidden="true" /> Fiş ekle
+          <Receipt size={16} aria-hidden="true" />{" "}{m.cashOuts.fisEkle}
         </Button>
         <Button variant="secondary" onClick={() => open({ mode: "plain" }, day, addRequest(day))} className={cn("flex-1 max-sm:min-h-12", stacked ? "w-full" : "sm:flex-none")}>
-          <Plus size={16} aria-hidden="true" /> Fişsiz ekle
+          <Plus size={16} aria-hidden="true" />{" "}{m.cashOuts.fissizEkle}
         </Button>
       </>
     ) : (
       <Button onClick={() => open({ mode: "plain" }, day, addRequest(day))} className={cn("flex-1 max-sm:min-h-12", stacked ? "w-full" : "sm:flex-none")}>
-        <Plus size={16} aria-hidden="true" /> Kasadan çıkan ekle
+        <Plus size={16} aria-hidden="true" />{" "}{m.cashOuts.kasadanCikanEkle}
       </Button>
     );
 
@@ -240,27 +241,27 @@ export function CashOutsCard({
     <Card>
       <CardHeader
         icon={<Receipt />}
-        title="Gün içinde kasadan çıkanlar"
+        title={m.cashOuts.gunIcindeKasadanCikanlar}
         // Bugünün kartında tarih yok (sayfanın gün düğmesi söyler); başka günde başta
-        description={`${today ? "" : `${longDateTR(date)} · `}${
+        description={`${today ? "" : `${longDateTR(date, dil)} · `}${
           asilposEntryClosed
-            ? "AsilPOS'un kasa hareketlerinden; gelen satıra fişin fotoğrafını ekleyin"
+            ? m.cashOuts.asilposKasaHareketlerindenGelen
             : storage && read
-              ? "Market, buz, tamir: fişin fotoğrafını çekin, tutar ve KDV dolar"
-              : "Market, buz, tamir… kasadan ödenenleri ekleyin"
+              ? m.cashOuts.marketBuzTamirFisin
+              : m.cashOuts.marketBuzTamirKasadan
         }`}
         meta={lines.length ? <span className="font-semibold text-ink tabular">{money(total)}</span> : undefined}
       />
       {!admin && locked ? (
         <p className="flex items-start gap-2 border-t border-line bg-panel px-5 py-2.5 text-[13px] leading-5 text-ink-mute">
           <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-          {CASH_OUT_REQUEST_TEXT.lockedDay}
+          {cashOutRequestText(dil).lockedDay}
         </p>
       ) : null}
       {lines.length ? (
         <ul className="divide-y divide-line border-t border-line">
           {lines.map((o) => {
-            const label = cashOutLabel(o);
+            const label = cashOutLabel(o, dil);
             const mine = ownOn(o.id);
             const other = otherOn(o.id);
             const viaRequest = !admin && (locked || adminLine(o));
@@ -276,23 +277,23 @@ export function CashOutsCard({
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm text-ink">{label}</span>
-                  <span className="block truncate text-xs text-ink-mute">{rowSub(o)}</span>
+                  <span className="block truncate text-xs text-ink-mute">{rowSub(o, dil)}</span>
                   {o.asilposId ? (
-                    <Badge tone="gray" className="mt-1 mr-1.5" title="AsilPOS'un kasa hareketinden: tutar, tür ve gün AsilPOS'tan">
+                    <Badge tone="gray" className="mt-1 mr-1.5" title={m.cashOuts.asilposKasaHareketindenTutar}>
                       AsilPOS
                     </Badge>
                   ) : null}
                   {mine ? (
                     <Badge tone="amber" className="mt-1">
-                      {mine.view.op === "sil" ? "Silme isteğiniz bekliyor" : "Düzeltme isteğiniz bekliyor"}
+                      {mine.view.op === "sil" ? m.cashOuts.silmeIsteginizBekliyor : m.cashOuts.duzeltmeIsteginizBekliyor}
                     </Badge>
                   ) : other ? (
                     <Badge tone="gray" className="mt-1">
-                      {genitive(other.requestedByName)} isteği bekliyor
+                      {m.cashOuts.istegiBekliyor(genitive(other.requestedByName, dil))}
                     </Badge>
                   ) : null}
                 </span>
-                {o.locked ? <Lock size={14} className="shrink-0 text-ink-mute" aria-label="Yöneticinin kaydına bağlı" /> : null}
+                {o.locked ? <Lock size={14} className="shrink-0 text-ink-mute" aria-label={m.cashOuts.yoneticininKaydinaBagli} /> : null}
                 <span className="shrink-0 text-sm font-medium text-ink tabular">{money(o.amount)}</span>
               </>
             );
@@ -310,7 +311,7 @@ export function CashOutsCard({
                     }}
                     className="pointer-coarse:min-h-11"
                   >
-                    <ImagePlus size={14} aria-hidden="true" /> {receiptUp.busy && receiptFor?.id === o.id ? "Yükleniyor…" : "Fiş fotoğrafı ekle"}
+                    <ImagePlus size={14} aria-hidden="true" /> {receiptUp.busy && receiptFor?.id === o.id ? m.cashOuts.yukleniyor : m.cashOuts.fisFotografiEkle}
                   </Button>
                   {receiptUp.phase.kind === "error" && receiptFor?.id === o.id ? <p className="mt-1 text-[13px] leading-5 text-bad">{receiptUp.phase.message}</p> : null}
                 </div>
@@ -321,7 +322,7 @@ export function CashOutsCard({
                 {o.locked && (canEdit || staffActs) ? (
                   // Yöneticinin tedarikçi ödemesine bağlı satır (personel düzeltemez, silemez, istek de açamaz) ve müdürde
                   // yöneticinin kategorisindeki satır (düzeltmesi, silinmesi yöneticinin)
-                  <button type="button" onClick={() => toast.info(LOCKED_TEXT)} className="flex w-full cursor-pointer items-center gap-3 px-5 py-2.5 text-left hover:bg-panel/60 pointer-coarse:min-h-11">
+                  <button type="button" onClick={() => toast.info(m.cashOuts.buSatirYoneticininKaydina)} className="flex w-full cursor-pointer items-center gap-3 px-5 py-2.5 text-left hover:bg-panel/60 pointer-coarse:min-h-11">
                     {body}
                   </button>
                 ) : canEdit || (staffActs && viaRequest) ? (
@@ -335,7 +336,7 @@ export function CashOutsCard({
                 ) : o.photoId && showPhotos ? (
                   <button
                     type="button"
-                    onClick={() => setViewer({ id: o.photoId!, caption: photoCaption("fis", o.createdAt, o.createdByName) })}
+                    onClick={() => setViewer({ id: o.photoId!, caption: photoCaption("fis", o.createdAt, o.createdByName, undefined, undefined, dil) })}
                     className="flex w-full cursor-pointer items-center gap-3 px-5 py-2.5 text-left hover:bg-panel/60 pointer-coarse:min-h-11"
                   >
                     {body}
@@ -344,7 +345,7 @@ export function CashOutsCard({
                   <div className="flex items-center gap-3 px-5 py-2.5">{body}</div>
                 )}
                 {receiptButton}
-                {hint ? <CariHintRow hint={hint} id={o.id} busy={hintBusy} onApart={() => keepApart(o.id, `${cashOutLabel(o)} · ${money(o.amount)}`)} /> : null}
+                {hint ? <CariHintRow hint={hint} id={o.id} busy={hintBusy} onApart={() => keepApart(o.id, `${cashOutLabel(o, dil)} · ${money(o.amount)}`)} /> : null}
               </li>
             );
           })}
@@ -353,25 +354,24 @@ export function CashOutsCard({
         // Boş bugünde satır yok: düğmeler hemen başlığın altında (telefonda "çıkmadı" satırı bir ekranın onda birini alıyordu)
         <p className="border-t border-line px-5 py-4 text-sm text-ink-mute">
           {reported && reported.amount > 0
-            ? `Fişi eklenmiş çıkış yok; raporda ${money(reported.amount)}${reported.note ? ` (${reported.note})` : ""} yazılı.`
+            ? m.cashOuts.fisiEklenmisCikisYok(money(reported.amount), reported.note ? ` (${reported.note})` : "")
             : today
-              ? "Bugün kasadan para çıkmadı."
-              : "Bu gün kasadan para çıkmadı."}
+              ? m.cashOuts.bugunKasadanParaCikmadi
+              : m.cashOuts.buGunKasadanPara}
         </p>
       ) : null}
       {ownAdds.length ? (
-        <ul className="divide-y divide-line border-t border-line" aria-label="Onay bekleyen eklemeler">
+        <ul className="divide-y divide-line border-t border-line" aria-label={m.cashOuts.onayBekleyenEklemeler}>
           {ownAdds.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-2.5 text-sm opacity-80">
               <span className="min-w-0 flex-1 basis-48">
-                <span className="block truncate text-ink">{r.view.line ? `${cashOutLabel(r.view.line)} · ${money(r.view.line.amount)}` : CASH_OUT_OP_LABEL[r.view.op]}</span>
+                <span className="block truncate text-ink">{r.view.line ? `${cashOutLabel(r.view.line, dil)} · ${money(r.view.line.amount)}` : cashOutOpLabel(dil)[r.view.op]}</span>
                 <span className="block text-xs text-ink-mute">
-                  Onay bekliyor · {CASH_OUT_OP_LABEL[r.view.op]}
-                  {r.view.line?.photo ? " · fişli" : ""}
+                  {m.cashOuts.onayBekliyor(cashOutOpLabel(dil)[r.view.op], r.view.line?.photo ? m.cashOuts.fisli : "")}
                 </span>
               </span>
               <Button size="sm" variant="ghost" onClick={() => withdraw(r.id)} disabled={pending} className="pointer-coarse:min-h-11">
-                <Undo2 size={14} aria-hidden="true" /> Geri çek
+                <Undo2 size={14} aria-hidden="true" />{" "}{m.cashOuts.geriCek}
               </Button>
             </li>
           ))}
@@ -380,7 +380,7 @@ export function CashOutsCard({
       {asilposEntryClosed ? (
         <p className="flex items-start gap-2 border-t border-line px-5 py-3 text-[13px] leading-5 text-ink-mute">
           <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-          {ASILPOS_STAFF_ENTRY_LINE}
+          {asilposStaffEntryLine(dil)}
         </p>
       ) : canEdit || (staffActs && locked) ? (
         <div className={cn("flex gap-2 border-t border-line px-5 py-4", !admin && locked ? "flex-col" : "flex-wrap")}>{addButtons(date, !admin && locked)}</div>
@@ -389,15 +389,15 @@ export function CashOutsCard({
         <div className="space-y-2.5 border-t border-line px-5 py-3">
           {!oldOpen ? (
             <Button variant="ghost" size="sm" onClick={() => setOldOpen(true)} className="-ml-2 px-2 text-ink-soft pointer-coarse:min-h-11">
-              <CalendarPlus size={15} aria-hidden="true" /> Eski bir güne ekle
+              <CalendarPlus size={15} aria-hidden="true" />{" "}{m.cashOuts.eskiBirGuneEkle}
             </Button>
           ) : (
             <>
-              <p className="text-[13px] leading-5 text-ink-mute">Hangi güne? Yönetici onaylayınca o günün kasasına işlenir.</p>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Eski gün">
+              <p className="text-[13px] leading-5 text-ink-mute">{m.cashOuts.hangiGuneYoneticiOnaylayinca}</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label={m.cashOuts.eskiGun}>
                 {oldDays.map((d) => (
                   <Button key={d} size="sm" variant={oldDay === d ? "primary" : "secondary"} onClick={() => setOldDay(d)} aria-pressed={oldDay === d} className="pointer-coarse:min-h-11">
-                    {shortDayTR(d)}
+                    {shortDayTR(d, dil)}
                   </Button>
                 ))}
               </div>
@@ -411,7 +411,7 @@ export function CashOutsCard({
                 }}
                 className="-ml-2 px-2 text-ink-mute"
               >
-                Vazgeç
+                {m.cashOuts.vazgec}
               </Button>
             </>
           )}
@@ -448,6 +448,7 @@ export function CashOutsCard({
  * tedarikçinin sayfasında açılır.
  */
 function CariHintRow({ hint, id, busy, onApart }: { hint: KasaCariHint; id: number; busy: boolean; onApart: () => void }) {
+  const m = useMetin(kasaCikanMetin);
   const link = "font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink pointer-coarse:inline-block pointer-coarse:py-2.5";
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 pb-2.5 pl-[4.5rem] text-[13px] leading-5 text-info">
@@ -455,30 +456,30 @@ function CariHintRow({ hint, id, busy, onApart }: { hint: KasaCariHint; id: numb
       {hint.kind === "linked" ? (
         hint.href ? (
           <Link href={hint.href} className={link}>
-            {hint.name} ödemesi
+            {m.cashOuts.odemesi(hint.name)}
           </Link>
         ) : (
-          <span>{hint.name} ödemesi</span>
+          <span>{m.cashOuts.odemesi(hint.name)}</span>
         )
       ) : hint.kind === "teslim" ? (
         <>
-          <span>Tedarikçiye ödeme mi ({hint.name})?</span>
+          <span>{m.cashOuts.tedarikciyeOdemeMi(hint.name)}</span>
           {hint.href ? (
             <Link href={`${hint.href}?kasa=${id}`} className={link}>
-              Hesaba işle
+              {m.cashOuts.hesabaIsle}
             </Link>
           ) : null}
         </>
       ) : (
         <>
-          <span>Tedarikçi ödemesi miydi ({hint.name})?</span>
+          <span>{m.cashOuts.tedarikciOdemesiMiydi(hint.name)}</span>
           {hint.href ? (
             <Link href={`${hint.href}?kasa=${id}`} className={link}>
-              Ödemeye çevir
+              {m.cashOuts.odemeyeCevir}
             </Link>
           ) : null}
           <button type="button" onClick={onApart} disabled={busy} className={`${link} cursor-pointer disabled:opacity-50`}>
-            Ayrı alım
+            {m.cashOuts.ayriAlim}
           </button>
         </>
       )}
