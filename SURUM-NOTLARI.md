@@ -9,13 +9,13 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Mağazanın AsilPOS'a geçiş günü girilmemişse artık söyleniyor: yönetim konsolunun Genel durum'unda uyarı satırı var, basınca şubenin sayfası açılıyor. O gün girilene kadar gelen günler deneme sayılır. Mağaza müdürü de Kasa raporu'nda nedenini ve kime soracağını okuyor.
 - Mağaza kasasının gün sonu panele yazılamazsa zildeki satır artık şubenin sayfasındaki AsilPOS kartına götürüyor; reddedilen günler orada görünüyor. Mağaza müdürüne de kısa bir satır düşüyor.
 - Barkodu olmayan ürün sayımda ve mal kabulde stok kodu yazılarak sayılıyor. Bilinmeyen kodlar belgeyi bitirirken adıyla yazılıyor; okunamayan barkodda uyarı sesi çalıyor.
-- Mağazanın ilk sayımında ürünlerin hiçbiri kasada yoksa onay kapalı: önce kasada günü açmanız istenir, sayımınız boşa gitmez.
+- Mağaza sayımında sayılan ürünlerin hiçbiri kasada yoksa onay kapalı: önce kasada günü açmanız istenir, sayımınız boşa gitmez.
 - Yurt dışındaki mağazanın kasa raporunda yazarkasa bölümü ve fiş fotoğrafı yok, geç rapor da fotoğraf istemiyor. M-Pesa ay kutusunda, günün satırında ve gün sonu e-postasında ayrı yazıyor; "Diğer" yalnız kalanı gösteriyor.
 - Az kalan eşiği artık kasaya da gidiyor. Kasa bu eşiği kendi sonraki sürümüyle kullanmaya başlayacak.
 - Toplu indirim fiyatı artırmıyor: zaten daha ucuza satılan ürün, nedeni yazılarak atlanıyor.
 - Fiyatı 0 olan ürün için uyarı var: kasaya gitmez, satılamaz. Ürünü kaydedince kasaya ne kadar sürede gideceği yazıyor. Aynı kategori büyük ya da küçük harfle yazılınca ikinci kez açılmıyor. İçe aktarma önizlemesinde varyant ve fiyat adın yanında.
 - "Tümü" seçiliyken Genel bakış, Kasa raporu ve Raporlar toplama girmeyen şubeyi adıyla söylüyor ("Toplamda yok: …"); ada basınca o şube açılıyor.
-- Muhasebenin aylık dosyası süren ay için de indiriliyor, başlığında ayın bitmediği yazıyor. Mağazanın Excel dosyasının içinde kafenin adı yok (indirilen dosyanın adı hesabınızın markasıyla başlar); haftalık özetin önizlemesi de mağazanın adını taşıyor.
+- Muhasebenin aylık dosyası süren ay için de indiriliyor, başlığında ayın bitmediği yazıyor. Geçiş gününden önceki deneme günleri bu dosyaya girmiyor, kaç gün olduğu dosyada yazıyor. Mağazanın Excel dosyasının içinde ve adında kafenin adı yok; haftalık özetin önizlemesi de mağazanın adını taşıyor.
 - Yeni şube eklerken davet e-postası gitmediyse ekran bunu söylüyor. Zilin altındaki kısayollar seçili şubede kapalı olan ekranı göstermiyor.
 - Kafelerin ekranları, rakamları, dosyaları ve kendi e-postaları aynı.
 

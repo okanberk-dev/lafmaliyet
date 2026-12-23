@@ -231,8 +231,9 @@ export function sifirlamayaGirer(x: Pick<OnaySatiri, "sayilmadi" | "karar">): bo
 }
 
 /**
- * Sayılmış satır var ve HEPSİ "kasada yok": kasa ilk gününü açmadan bitirilen sayım. Kasanın yazacağı satır yoktur, onaylanırsa
- * mağazanın açılış sayımı boş yere harcanır: onaylanmaz (`onayDugmesiEtkin`, sunucuda `sayimiOnayla`), sayım yeniden açılır
+ * Sayılmış satır var ve HEPSİ "kasada yok": kasa ürünleri çekmeden bitirilen sayım (ilk gün açılmadan ya da yeni ürünler
+ * gitmeden). Sayılan hiçbir adet yazılmaz; ilk sayımda açılış hakkı boşa gider, sonrakinde Sıfırla yalnız sayılmayanları
+ * sıfırlardı: mağazanın her sayımında onaylanmaz (`onayDugmesiEtkin`, sunucuda `sayimiOnayla`), sayım yeniden açılır
  */
 export function hicbiriKasadaYok(satirlar: readonly Pick<OnaySatiri, "sayilmadi" | "kasadaYok">[]): boolean {
   let sayilan = 0;

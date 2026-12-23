@@ -99,8 +99,8 @@ test("ay başlığı: içe aktarılanlar ayrı tek satır; yoksa satır yok", ()
 
 test("çift sayım yok: ayın özeti yalnız kasa raporlarından; içe aktarılan gün günlerin listesine rapor olarak girmez", () => {
   const reports = [
-    { date: "2026-07-11", zTotal: 1_000, cash: 400, card: 600, cashDiff: -50 },
-    { date: "2026-07-20", zTotal: 2_000, cash: 900, card: 1_100, cashDiff: 25 },
+    { date: "2026-07-11", zTotal: 1_000, cash: 400, card: 600, other: 0, cashDiff: -50 },
+    { date: "2026-07-20", zTotal: 2_000, cash: 900, card: 1_100, other: 0, cashDiff: 25 },
   ];
   const days = monthDays("2026-07", "2026-11-30", reports);
   assert.equal(days.length, 31);

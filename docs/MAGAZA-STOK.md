@@ -573,8 +573,8 @@ müdürün ve personelin ekranı değişmedi. Sayım ekranı (`/panel/magaza/say
 **Bilinmeyen kodlar** Bitir, Tamamla ve Onayla pencerelerinde adıyla yazılır: ilk beşi ve kalanın sayısı ("Bilinmeyen kodlar
 (stoğa girmez): …"; `bilinmeyenKodOzeti`). Kapanışta kendiliğinden eşlenecek kod bu satıra girmez.
 
-**Kasada karşılığı olmayan ilk sayım.** Mağazada uygulanmış sayım yokken sayılan ürünlerin hepsi kasada yoksa (kasa ürünleri henüz çekmemiş) onay kapalıdır, sunucu
-da reddeder (`hicbiriKasadaYok`): uygulanacak satır yoktur ve mağazanın tek açılış sayımı boşa giderdi. Ekran kasada günün
+**Kasada karşılığı olmayan sayım.** Sayılan ürünlerin hepsi kasada yoksa (kasa ürünleri henüz çekmemiş) mağazanın ilk sayımında da sonrakilerde de onay kapalıdır, sunucu
+da reddeder (`hicbiriKasadaYok`): sayılan hiçbir adet yazılmazdı; ilk sayımda mağazanın tek açılış hakkı boşa gider, sonrakilerde Sıfırla yalnız sayılmayanları sıfırlardı. Ekran kasada günün
 açılmasını, birkaç dakika beklenmesini ve sayımın yeniden açılıp bitirilmesini söyler, "Saymaya devam" düğmesi yanındadır. Bir
 kısmı kasada yoksa onaylanır; pencere sayısını yazar ("N ürün kasada yok: adedi yazılmaz").
 

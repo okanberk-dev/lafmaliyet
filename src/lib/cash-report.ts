@@ -768,6 +768,15 @@ export function mobileMoneyOf(f: Pick<CashReportFields, "mobileMoney">): number 
   return f.mobileMoney && f.mobileMoney > 0 ? f.mobileMoney : 0;
 }
 
+/**
+ * Mobil paranın gösterilen payı: kayıtlı değer Diğer'i aşıyorsa Diğer kadar (yazım kuralı engeller; Diğer'i sonradan düşüren bir
+ * yol kalırsa, ör. AsilPOS'un otomatik güncellemesi Diğer'i düşürüp elle düzeltilen mobil parayı korursa, P12). Mobil parayı
+ * ödemelerin yanında yazan her yer (rapor metni, Günden güne) bunu okur: parçaların toplamı Z'yi aşmaz
+ */
+export function gosterilenMobil(f: Pick<CashReportFields, "other" | "mobileMoney">): number {
+  return Math.min(mobileMoneyOf(f), Math.max(f.other, 0));
+}
+
 /** Mobil paranın hatası: Diğer'den büyükse (0 ≤ mobil ≤ Diğer; boş ve 0 her zaman geçer); yoksa null */
 export function mobileMoneyError(f: Pick<CashReportFields, "other" | "mobileMoney">, dil: Dil = "tr"): string | null {
   return mobileMoneyOf(f) - f.other >= 0.005 ? mobileMoneyText(dil).over : null;
@@ -776,12 +785,11 @@ export function mobileMoneyError(f: Pick<CashReportFields, "other" | "mobileMone
 /**
  * Raporun satırları (WhatsApp metni, e-posta ve ekran aynı sırayı kullanır). Mobil para varsa (Kenya) "Mobil para"
  * satırı Diğer'den önce, Diğer onu düşülmüş hâliyle (other − mobil; 0 kalırsa satır yok); yoksa satırlar bugünkü gibi.
- * Kayıtlı mobil para Diğer'i aşıyorsa (yazım kuralı engeller; Diğer'i sonradan düşüren bir yol kalırsa, ör. AsilPOS'un
- * otomatik güncellemesi Diğer'i düşürüp elle düzeltilen mobil parayı korursa, P12) satır Diğer kadar gösterilir: Diğer eksiye düşmez
+ * Kayıtlı mobil para Diğer'i aşıyorsa satır Diğer kadar gösterilir (`gosterilenMobil`): Diğer eksiye düşmez
  */
 export function paymentLines(f: CashReportFields, dil: Dil = "tr"): { label: string; amount: number }[] {
   const m = kasaRaporuMetin(dil);
-  const mobile = Math.min(mobileMoneyOf(f), Math.max(f.other, 0));
+  const mobile = gosterilenMobil(f);
   const amountOf = (k: ReturnType<typeof PAYMENTS>[number]["key"]) => (k === "other" && mobile ? kurus(f.other - mobile) : f[k]);
   return PAYMENTS(m).flatMap((p) => {
     const line = p.key === "cash" || p.key === "card" || amountOf(p.key) !== 0 ? [{ label: p.label, amount: amountOf(p.key) }] : [];

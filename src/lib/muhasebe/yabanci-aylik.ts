@@ -81,7 +81,12 @@ export interface YabanciAylikVeri {
   createdAt: Date;
   /** Ay sürüyor: dosyada gelen günler var, başlık bunu söyler */
   ayBitmedi?: true;
-  /** Z'si olan günler (tarih sırasıyla) */
+  /**
+   * Ayın deneme günleri (şubenin AsilPOS'a geçiş gününden önce ya da geçiş günü boş): `days` ve `iadeler`'de yoklar, dosya
+   * sayılarını ve nedenini yazar; yoksa anahtar yok
+   */
+  deneme?: { gun: number; gecisGunu: string | null };
+  /** Z'si olan sayılan günler (tarih sırasıyla) */
   days: YabanciGun[];
   /** İadesi olan günler (tarih sırasıyla); iade bu dosyanın ayında yapıldı, satışın ayı ne olursa olsun */
   iadeler: YabanciIade[];
@@ -117,6 +122,8 @@ interface Metinler {
   sayfa: { ozet: string; gunluk: string; iade: string; stok: string };
   baslik: (sube: string, ay: string) => string;
   ayBitmedi: string;
+  /** Dosyaya girmeyen deneme günleri; `gecis` geçiş günü (yazılmış), girilmemişse null */
+  deneme: (n: number, gecis: string | null) => string;
   olusturma: (an: string, birim: string, ulke: string) => string;
   kaynak: string;
   bolum: { satis: string; vergi: string; odeme: string; stok: string };
@@ -154,6 +161,7 @@ const TR: Metinler = {
   sayfa: { ozet: "Özet", gunluk: "Günlük satış", iade: "Önceki gün iadeleri", stok: "Stok çıkışları" },
   baslik: (sube, ay) => `${sube} · Aylık muhasebe dosyası · ${ay}`,
   ayBitmedi: "Ay bitmedi",
+  deneme: (n, gecis) => `${n} deneme günü bu dosyada yok: şubenin AsilPOS'a geçiş ${gecis ? `gününden (${gecis}) önce` : "günü girilmemiş"}.`,
   olusturma: (an, birim, ulke) => `Oluşturulma: ${an} · Para birimi: ${birim} · Ülke: ${ulke}`,
   kaynak: "Tutarlar kasanın gün sonu Z raporlarından, şubenin para biriminde. Panelin kayıtlarıdır; resmi defter ve beyan muhasebecinindir.",
   bolum: { satis: "Satış", vergi: "Vergi koduna göre matrah ve vergi", odeme: "Ödeme türleri", stok: "Stok çıkışları" },
@@ -191,6 +199,7 @@ const EN: Metinler = {
   sayfa: { ozet: "Summary", gunluk: "Daily sales", iade: "Refunds", stok: "Stock exits" },
   baslik: (sube, ay) => `${sube} · Monthly accounts file · ${ay}`,
   ayBitmedi: "Month not finished",
+  deneme: (n, gecis) => `${n} training day(s) are not in this file: ${gecis ? `they are before the branch's switch-over day (${gecis})` : "the branch's switch-over day has not been entered"}.`,
   olusturma: (an, birim, ulke) => `Created: ${an} · Currency: ${birim} · Country: ${ulke}`,
   kaynak: "Amounts are from the till's end-of-day Z reports, in the branch's currency. These are the panel's records; the official books and tax returns are the accountant's.",
   bolum: { satis: "Sales", vergi: "Taxable amount and VAT by tax code", odeme: "Payment types", stok: "Stock exits" },
@@ -427,6 +436,8 @@ export function buildYabanciAylikWorkbook(d: YabanciAylikVeri): ExcelJS.Workbook
   const vergiler = vergiSutunlari(d);
   const odemeler = odemeSutunlari(d);
   const mobilAdi = d.mobileNames.length ? `${m.odeme.mobile} (${d.mobileNames.join(", ")})` : m.odeme.mobile;
+  const gunAdi = (g: string) => new Intl.DateTimeFormat(yerel, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }).format(excelDate(g));
+  const denemeNotu = d.deneme ? m.deneme(d.deneme.gun, d.deneme.gecisGunu && gunAdi(d.deneme.gecisGunu)) : null;
   const odemeAdi = (k: keyof YabanciOdemeler) => (k === "mobile" ? mobilAdi : m.odeme[k]);
 
   const wb = new ExcelJS.Workbook();
@@ -457,6 +468,7 @@ export function buildYabanciAylikWorkbook(d: YabanciAylikVeri): ExcelJS.Workbook
   satir(m.indirim, s.discounts, MONEY);
   satir(m.iadeToplam, s.refunds, MONEY);
   satir(m.netSatis, s.net, MONEY, m.netSatisNot).font = BOLD;
+  if (denemeNotu) ov.addRow([denemeNotu]).font = MUTED;
 
   bolum(m.bolum.vergi);
   const vb = m.vergiBaslik;
@@ -533,7 +545,8 @@ export function buildYabanciAylikWorkbook(d: YabanciAylikVeri): ExcelJS.Workbook
     toplamSatiri(gs.addRow(t), gCols.length);
   }
   genislet(gs, gCols.length);
-  if (!d.days.length) gs.addRow({ date: m.yok }).font = MUTED;
+  if (!d.days.length && !denemeNotu) gs.addRow({ date: m.yok }).font = MUTED;
+  if (denemeNotu) gs.addRow({ date: denemeNotu }).font = MUTED;
 
   // ---------------------------------------------------------------- Önceki gün iadeleri
   const iCols: Col[] = [

@@ -16,6 +16,7 @@ import {
   CASH_TOLERANCE,
   diffKind,
   diffText,
+  gosterilenMobil,
   historyOf,
   nextCheckOf,
   reportNo,
@@ -344,7 +345,7 @@ export function CashHistory({
                     <span className="font-medium text-ink tabular">{money(report.zTotal)}</span>
                     <span className="text-ink-mute">
                       {" "}{soz.cashHistory.nakitKart2(money(report.cash), money(report.card))}
-                      {mPesa(report.mobileMoney)}
+                      {mPesa(gosterilenMobil(report))}
                     </span>
                     <span className="block text-xs text-ink-mute">
                       <span className="tabular">{reportNo(report.date)}</span> · {whoOf(report, dil)}

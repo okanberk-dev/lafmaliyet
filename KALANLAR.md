@@ -67,15 +67,14 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
 **Yapıldı: mağazanın açılış düzeltmeleri, panel (`magaza-acilis-panel`, 0.145.0, göç yok).** Girilmemiş geçiş günü konsolda ve
-mağazada söylenir, reddedilen gün sonu şubenin sayfasına götürür, stok koduyla sayım, kasada karşılığı olmayan ilk sayım
+mağazada söylenir, reddedilen gün sonu şubenin sayfasına götürür, stok koduyla sayım, kasada karşılığı olmayan sayım
 onaylanmaz, yurt dışı şubesinin kasa raporunda yazarkasa yok ve M-Pesa ayrı satırda, az kalan eşiği kasaya menü kalemiyle gider
 (`docs/ASILPOS.md` › Geçiş günü, `docs/MAGAZA-STOK.md`, `docs/KASA-RAPORU.md` › Ülkeye bağlı alanlar). Sıradakiler:
 
 1. Kasa menü kalemindeki `azEsigi`'ni okuyup kendi az kalan listesinde kullanmalı (kasa reposunun dilimi).
 2. Kasanın müşterisi tek adımda değişim: bugün iade ve yeni satış iki ayrı kayıttır.
-3. Var olan testlerin sabitlediği iki yer bilerek bugünkü gibi bırakıldı (23 Aralık 2026):
-   - "Tümü"nün "Toplamda yok" satırı Kaçak raporu'nda yok (öbür raporlarda var).
-   - Mağazanın Excel dosyasının içi mağazanın markasını taşır, indirilen dosyanın adı indiren hesabınkini.
+3. Var olan testlerin sabitlediği bir yer bilerek bugünkü gibi bırakıldı (23 Aralık 2026): "Tümü"nün "Toplamda yok" satırı
+   Kaçak raporu'nda yok (öbür raporlarda var).
 4. Bilinsin: az kalan eşiği kasaya gittiği için var olan üç testin beklentisi değişti (`tests/az-kalan-db.test.ts`,
    `tests/az-kalan.test.ts`, `tests/perakende-kasa-menu.test.ts`): eskiden yalnız eşik değişince menü işareti oynamazdı, şimdi
    oynar. Kafe menüsünün sabit dosyaları değişmedi. Toplu indirimin testi (`tests/magaza-urun-db.test.ts`) de

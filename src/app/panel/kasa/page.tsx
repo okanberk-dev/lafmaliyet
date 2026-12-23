@@ -999,7 +999,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           {bankPos || asilposDetail ? (
             <DayDetails pavo={bankPos ? pavoView(bankPos, para, dil).state : null} asilpos={asilposDetail !== null} notes={dayDetailNotes(asilposDetail, dil)}>
               {bankPos ? <PavoCard bankPos={bankPos} para={para} dil={dil} /> : null}
-              {asilposDetail ? <AsilposDayCard detail={asilposDetail} dil={dil} /> : null}
+              {asilposDetail ? <AsilposDayCard detail={asilposDetail} dil={dil} turkiyeCihazi={view.turkiyeCihazi !== false} /> : null}
             </DayDetails>
           ) : null}
         </>

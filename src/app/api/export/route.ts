@@ -7,7 +7,7 @@ import { anaParaSubesi, BRANCH_PARAM, branchScopeLabel, type BranchRow, type Bra
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { createModel, fixedMonthly } from "@/lib/calc/engine";
 import { FIXED_PERIODS, FIXED_SECTIONS } from "@/lib/constants";
-import { epostaMarkasi, hesapMarkasiOf, type EpostaMarkasi } from "@/lib/eposta-marka";
+import { epostaMarkasi, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
 import { subeParasi } from "@/lib/para";
 import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciKayitNotu } from "@/lib/yabanci-rapor";
@@ -60,7 +60,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   // Para birimi ana para birimi olmayan şube (PN10): ayrı kitap, yalnız o şubede hazır ekranların rakamları, şubenin para
   // biriminde. Türkiye'nin kitabı (exportWorkbook) bu yoldan geçmez
   const sube = tumuMu(scope) ? undefined : branches.find((b) => b.id === scope);
-  if (sube && !anaParaSubesi(sube)) return withBranchScope(scope, () => yabanciExport(request, sube, branches, hesapMarkasiOf(branches, user)));
+  if (sube && !anaParaSubesi(sube)) return withBranchScope(scope, () => yabanciExport(request, sube, branches));
   return withBranchScope(scope, () => exportWorkbook(request, scope, epostaMarkasi(sube)));
 });
 
@@ -75,11 +75,12 @@ const PAYMENT_LABEL: Record<string, string> = { nakit: "Nakit", kart: "Kart", ha
  * Yabancı para birimli şubenin dosyası (PN10; ./yabanci-kitap.ts): ekranların okuduğu yoldan (veri kümesi şubenin kendi
  * kayıtlarıyla: dataset.ts, sharedCostsHidden). Özet ve Gelir-Gider ay_ozeti'nin yabancı karşılığından (PN08: Genel bakış
  * ve Gelir-gider'in rakamları), Satış, Sabit Giderler ve Aylık Harcamalar ekranlarının satırlarından. Para dönüşümü yok.
- * Kitabın başlığı ve özellikleri şubenin markasıyla, dosyanın adı indiren hesabınkiyle (`dosyaMarkasi`)
+ * Kitabın başlığı, özellikleri ve dosyanın adı şubenin markasıyla (`epostaMarkasi`), indiren kim olursa olsun
  */
-async function yabanciExport(request: NextRequest, sube: BranchRow, branches: BranchRow[], dosyaMarkasi: EpostaMarkasi): Promise<Response> {
+async function yabanciExport(request: NextRequest, sube: BranchRow, branches: BranchRow[]): Promise<Response> {
   try {
     const para = subeParasi(sube);
+    const marka = epostaMarkasi(sube);
     // Tanınmayan para birimi: tutarlar "—" olurdu; dosya kurulmaz
     if (!para.bilinen) {
       return new Response(`${sube.name} şubesinin para birimi (${sube.currency ?? "bilinmeyen"}) tanınmıyor; dışa aktarım dosyası hazırlanamadı.`, {
@@ -135,13 +136,13 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
         not: yabanciKayitNotu("harcamalar", yer, para.birim),
       },
       now: new Date(),
-      marka: epostaMarkasi(sube),
+      marka,
     });
     const buffer = await wb.xlsx.writeBuffer();
     return new Response(buffer as ArrayBuffer, {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="${DOSYA_ONEKI[dosyaMarkasi]}-${month}-${sube.id}.xlsx"`,
+        "Content-Disposition": `attachment; filename="${DOSYA_ONEKI[marka]}-${month}-${sube.id}.xlsx"`,
         "Cache-Control": "no-store",
       },
     });

@@ -11,9 +11,10 @@ import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { PosDayZ, PosPayment } from "../src/lib/asilpos/day";
+import { AsilposDayCard } from "../src/app/panel/kasa/asilpos-day-card";
 import { asilposDayDetail } from "../src/lib/asilpos/gun-ayrinti";
 import { dayEndSections, dayEndTextSections, renderDayEnd, type DayEndMail } from "../src/lib/asilpos/gun-sonu";
-import type { CashReportFields } from "../src/lib/cash-report";
+import { paymentLines, type CashReportFields } from "../src/lib/cash-report";
 import { paraBicimi } from "../src/lib/format";
 import { monthTotals } from "../src/lib/kasa-gunden-gune";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
@@ -139,6 +140,19 @@ test("gün ayrıntısı: cihaz beklenmeyen şubede yazarkasa satırı yok, vergi
   assert.ok(en.sections.some((x) => x.title === "VAT"));
 });
 
+test("gün sonu ayrıntısı kartı: cihaz beklenmeyen şubede açıklaması da yazarkasa demez; bayraksız kart Türkiye'ninki", () => {
+  for (const dil of ["tr", "en"] as const) {
+    const kart = (o: { turkiyeCihazi?: boolean }) =>
+      plain(renderToStaticMarkup(createElement(AsilposDayCard, { detail: { ...asilposDayDetail({ ...GUN, ...o }, KES, dil), sends: 1 }, dil, ...o })));
+    const tr = kart({});
+    assert.match(tr, dil === "tr" ? /Yazarkasadan geçmeyen ödemeler, iptaller, yazarkasa Z no ve KDV/ : /Payments not on the cash register, cancellations, cash register Z no\. and VAT \(KDV\)/);
+    assert.equal(kart({ turkiyeCihazi: true }), tr);
+    const ke = kart({ turkiyeCihazi: false });
+    assert.doesNotMatch(ke, YAZARKASA);
+    assert.match(ke, dil === "tr" ? /İptaller, kasa hareketleri ve KDV/ : /Cancellations, cash movements and VAT</);
+  }
+});
+
 const odeme = (name: string, amount: number, kind: string): PosPayment => ({ name, zField: "other", channel: null, count: 1, amount, kind }) as PosPayment;
 const mail = (o: Partial<DayEndMail> = {}): DayEndMail => ({
   branchName: "Örnek mağaza",
@@ -199,5 +213,12 @@ test("ay kutusu ve gün satırı: mobil para varsa sonda M-Pesa; yoksa bugünkü
   assert.match(mobilli, /Nakit 600 KES · kart 400 KES · M-Pesa 250 KES/);
   assert.match(mobilli, /· nakit 600 KES · kart 400 KES · M-Pesa 250 KES/);
   assert.doesNotMatch(ciz(rapor), /M-Pesa/);
+  // Kayıtlı mobil para Diğer'i aşıyorsa rapor metnindeki gibi Diğer kadar gösterilir: parçalar Z'yi aşmaz (gün gün, sonra toplam)
+  const asan = { ...rapor, zTotal: 1_600, cash: 500, card: 600, other: 500, mobileMoney: 800 };
+  assert.deepEqual(paymentLines(asan).slice(-1), [{ label: "Mobil para", amount: 500 }]);
+  assert.match(ciz(asan), /Nakit 500 KES · kart 600 KES · M-Pesa 500 KES[\s\S]*· nakit 500 KES · kart 600 KES · M-Pesa 500 KES/);
+  assert.doesNotMatch(ciz(asan), /M-Pesa 800/);
+  assert.equal(monthTotals([{ report: asan }, { report: { ...rapor, other: 900, mobileMoney: 100 } }]).mobileMoney, 600);
+  assert.doesNotMatch(ciz({ ...rapor, other: 0, mobileMoney: 800 }), /M-Pesa/);
   assert.deepEqual(Object.keys(monthTotals([{ report: rapor }])), ["zTotal", "cash", "card", "short", "over", "reported", "days"]);
 });

@@ -1389,7 +1389,7 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
     await depoluBelgeKapisi(tx, sube, b);
     const sr = s.magazaStokBelgeSatirlari;
     const satirlar = await tx.select({ sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, fark: sr.fark, beklenen: sr.beklenen }).from(sr).where(eq(sr.belgeId, b.id));
-    if (hicbiriKasadaYok(satirlar) && !(await uygulanmisSayimVar(tx, b.branchId))) throw new UserError(magazaHata.tr.belge.onay.hicbiriKasadaYok);
+    if (hicbiriKasadaYok(satirlar)) throw new UserError(magazaHata.tr.belge.onay.hicbiriKasadaYok);
     const onaylanan = satirlar.filter(onayaGirer);
     // Sıfırlanacaklar kasanın listesiyle aynı (reddedilen sayılmayan satır gitmez)
     const sifirlanan = karar === "sifirla" ? satirlar.filter(sifirlamayaGirer) : [];
@@ -2322,7 +2322,7 @@ export interface FarkSatiri {
 export interface FarkListesi {
   belge: { id: number; durum: BelgeDurumu; surum: number; kapsam: "tam" | "bolum"; egitim: boolean | null; sayilmayanlar: string | null; sonucVar: boolean };
   /** `deger` (farkın para değeri, bütün belgenin satırlarından; KP-24b) yalnız yöneticinin yanıtında */
-  ozet: FarkOzeti & { ikiKez: number; bilinmeyen: number; uygulanmadi: number; satir: number; deger?: FarkDegeri; /** Mağazanın ilk sayımı ve sayılanların hiçbiri kasada yok: onaylanmaz */ hicbiriKasadaYok?: true };
+  ozet: FarkOzeti & { ikiKez: number; bilinmeyen: number; uygulanmadi: number; satir: number; deger?: FarkDegeri; /** Sayılanların hiçbiri kasada yok: onaylanmaz */ hicbiriKasadaYok?: true };
   /** Süzgeç başına satır sayısı (aramasız) */
   sayilar: Record<FarkSuzgeci, number>;
   suzgec: FarkSuzgeci;
@@ -2410,8 +2410,8 @@ export async function farkListesi(
     sayilmayanlar: b.sayilmayanlar,
     sonucVar: !!b.sonucAt || hafif.some((x) => x.beklenen != null),
   };
-  // Mağazanın ilk sayımı kasada karşılığı olmadan onaylanmaz (`sayimiOnayla`): uygulanırsa açılış sayımı boşa giderdi
-  const kasadaHicYok = hicbiriKasadaYok(hafif) && !(await uygulanmisSayimVar(db, b.branchId));
+  // Sayılanların hiçbiri kasada yoksa onaylanmaz (`sayimiOnayla`): sayılan hiçbir adet yazılmazdı
+  const kasadaHicYok = hicbiriKasadaYok(hafif);
   const ozet = {
     ...oz,
     ikiKez: satirdaIkiKez,

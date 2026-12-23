@@ -1,5 +1,5 @@
 import type { ModposDay, ModposKdvVarsayim } from "@/lib/asilpos/modpos-gunler";
-import { CASH_TOLERANCE } from "@/lib/cash-report";
+import { CASH_TOLERANCE, gosterilenMobil } from "@/lib/cash-report";
 import type { ParaBicimi } from "@/lib/format";
 import { addDays, shiftMonth } from "@/lib/reminders";
 import { kimlikZorunlu } from "@/lib/sube-tipi";
@@ -27,7 +27,7 @@ export interface CashMonthTotals {
   zTotal: number;
   cash: number;
   card: number;
-  /** Diğer'in içindeki mobil para (Kenya'da M-Pesa); yalnız varsa (Türkiye'de anahtar yok) */
+  /** Diğer'in içindeki mobil para (Kenya'da M-Pesa), gün gün Diğer'i aşmadan; yalnız varsa (Türkiye'de anahtar yok) */
   mobileMoney?: number;
   /** Eksiklerin toplamı (pozitif) ve fazlaların toplamı */
   short: number;
@@ -37,7 +37,7 @@ export interface CashMonthTotals {
 }
 
 /** Özetin okuduğu rapor alanları */
-type TotalsFields = { zTotal: number; cash: number; card: number; cashDiff: number; mobileMoney?: number | null };
+type TotalsFields = { zTotal: number; cash: number; card: number; other: number; cashDiff: number; mobileMoney?: number | null };
 
 /**
  * Kasa raporunun beklendiği ilk gün (docs/KASA-RAPORU.md › Raporun beklendiği ilk gün); ondan önceki gün "Rapor girilmedi"
@@ -83,7 +83,7 @@ export function monthDays<R extends { date: string }>(month: string, today: stri
 export function monthTotals(days: readonly { report: TotalsFields | null }[]): CashMonthTotals {
   const reports = days.flatMap((d) => (d.report ? [d.report] : []));
   const sum = (f: (r: TotalsFields) => number) => kurus(reports.reduce((a, r) => a + f(r), 0));
-  const mobil = sum((r) => r.mobileMoney ?? 0);
+  const mobil = sum(gosterilenMobil);
   return {
     zTotal: sum((r) => r.zTotal),
     cash: sum((r) => r.cash),
