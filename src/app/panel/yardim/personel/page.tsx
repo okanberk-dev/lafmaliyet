@@ -2,6 +2,7 @@ import { BriefcaseBusiness, CalendarCheck, Info } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { PageHeader } from "@/components/panel/page-header";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { IconTile, toneFor } from "@/components/ui/icon-tile";
 import { PageSkeleton } from "@/components/ui/misc";
@@ -16,7 +17,7 @@ import { listBranches } from "@/server/branches";
 import { istekDili, magazaDili } from "@/server/dil";
 import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 
-import { YardimBasligi, yardimSekmeBasligi } from "../baslik";
+import { IngilizceBaslik, ORTAK_BASLIK, yardimSekmeBasligi } from "../baslik";
 import { buildFaq } from "../faq-build";
 import { HelpFaq, HelpFaqFallback } from "../faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, type KasaHelp } from "../kasa-metni";
@@ -62,9 +63,12 @@ function ekranAcik(tip: SubeTipi | null | undefined, para: string | null | undef
  */
 export default function StaffHelpPage() {
   return (
-    <Suspense fallback={<PageSkeleton rows={6} />}>
-      <StaffHelpContent />
-    </Suspense>
+    <>
+      <PageHeader className={ORTAK_BASLIK} path="/panel/yardim/personel" role="staff" title="Yardım" description="Ekranlarınızda ne yapılır, adım adım" />
+      <Suspense fallback={<PageSkeleton rows={6} />}>
+        <StaffHelpContent />
+      </Suspense>
+    </>
   );
 }
 
@@ -81,7 +85,7 @@ async function StaffHelpContent() {
   if (magaza)
     return (
       <>
-        <YardimBasligi kime="personel" magaza={magaza} />
+        <IngilizceBaslik kime="personel" magaza={magaza} />
         <StaffShopHelp me={me} sube={magaza} sinirli={sinirli} />
       </>
     );
@@ -93,50 +97,47 @@ async function StaffHelpContent() {
     staffPathText,
   );
   return (
-    <>
-      <YardimBasligi kime="personel" magaza={null} />
-      <div className="space-y-4">
-        {/* Müdür (docs/ROLLER.md): personelin her ekranına ek olarak yaptıkları; personelin içeriği aynı kalır */}
-        {me.role === "manager" ? (
-          <Card>
-            <CardHeader icon={<BriefcaseBusiness />} title="Müdür olarak" description="Personelin ekranlarına ek olarak şubenizde yaptıklarınız." />
-            <ManagerHelpList />
-          </Card>
-        ) : null}
-        {/* Şubelerle sınırlı yönetici: şubesinin müdürünün yaptıklarını da bilir; yöneticinin Yardım'ı işletme geneli onunsa açık */}
-        {sinirli ? (
-          <Card>
-            <CardHeader icon={<BriefcaseBusiness />} title="Müdür ne yapar?" description="Müdürün personelin ekranlarına ek olarak yaptıkları; yönetici olarak hepsi sizde de var." />
-            <ManagerHelpList acik={acik} />
-          </Card>
-        ) : null}
+    <div className="space-y-4">
+      {/* Müdür (docs/ROLLER.md): personelin her ekranına ek olarak yaptıkları; personelin içeriği aynı kalır */}
+      {me.role === "manager" ? (
         <Card>
-          <CardHeader icon={<CalendarCheck />} title="Ne zaman ne yapılır?" description="Bir günün sırası; her adım ilgili ekranı açar." />
-          <CardContent>
-            <RoutineSteps
-              steps={routine.map((r) => ({
-                title: r.title,
-                href: r.href,
-                body: forKasa(r.body, kasa),
-                icon: (
-                  <IconTile size="sm" tone={toneFor(r.href)}>
-                    <r.icon />
-                  </IconTile>
-                ),
-              }))}
-            />
-          </CardContent>
+          <CardHeader icon={<BriefcaseBusiness />} title="Müdür olarak" description="Personelin ekranlarına ek olarak şubenizde yaptıklarınız." />
+          <ManagerHelpList />
         </Card>
+      ) : null}
+      {/* Şubelerle sınırlı yönetici: şubesinin müdürünün yaptıklarını da bilir; yöneticinin Yardım'ı işletme geneli onunsa açık */}
+      {sinirli ? (
         <Card>
-          <CardHeader icon={<Info />} title="Nasıl yapılır?" description="Ekranlarınızdaki işler ve yöneticinin onayına gidenler" />
-          <CardContent>
-            <Suspense fallback={<HelpFaqFallback groups={faq} />}>
-              <HelpFaq groups={faq} />
-            </Suspense>
-          </CardContent>
+          <CardHeader icon={<BriefcaseBusiness />} title="Müdür ne yapar?" description="Müdürün personelin ekranlarına ek olarak yaptıkları; yönetici olarak hepsi sizde de var." />
+          <ManagerHelpList acik={acik} />
         </Card>
-      </div>
-    </>
+      ) : null}
+      <Card>
+        <CardHeader icon={<CalendarCheck />} title="Ne zaman ne yapılır?" description="Bir günün sırası; her adım ilgili ekranı açar." />
+        <CardContent>
+          <RoutineSteps
+            steps={routine.map((r) => ({
+              title: r.title,
+              href: r.href,
+              body: forKasa(r.body, kasa),
+              icon: (
+                <IconTile size="sm" tone={toneFor(r.href)}>
+                  <r.icon />
+                </IconTile>
+              ),
+            }))}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader icon={<Info />} title="Nasıl yapılır?" description="Ekranlarınızdaki işler ve yöneticinin onayına gidenler" />
+        <CardContent>
+          <Suspense fallback={<HelpFaqFallback groups={faq} />}>
+            <HelpFaq groups={faq} />
+          </Suspense>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 

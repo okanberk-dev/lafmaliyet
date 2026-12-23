@@ -21,22 +21,31 @@ export async function yardimSekmeBasligi(): Promise<Metadata> {
   return magaza ? hazirBaslik(baslik) : { title: baslik };
 }
 
-/** İki Yardım sayfasının başlığı: içeriğin diliyle aynı, bu yüzden okuyan bilinince çizilir */
-export async function YardimBasligi({ kime, magaza }: { kime: "personel" | "yonetici"; magaza: BranchRow | null }) {
+/** Sayfanın önceden çizilen Türkçe başlığı: okuyanı bilmez; ardından `IngilizceBaslik` gelirse yerini ona bırakır */
+export const ORTAK_BASLIK = "[&:has(~[data-yardim-basligi])]:hidden";
+
+/** Mağazanın Yardım'ı İngilizceyken başlığı; Türkçede çizilmez (ortak başlık durur) */
+export async function IngilizceBaslik({ kime, magaza }: { kime: "personel" | "yonetici"; magaza: BranchRow }) {
   const dil = await yardimDili(magaza);
+  if (dil === "tr") return null;
   const m = magazaYardimMetinleri(dil).sayfa;
-  if (kime === "personel") return <PageHeader path="/panel/yardim/personel" role="staff" title={m.baslik} description={m.aciklama} dil={dil} />;
   return (
-    <PageHeader
-      title={m.baslik}
-      path="/panel/yardim"
-      description={m.yoneticiAciklama}
-      dil={dil}
-      actions={
-        <ButtonLink href="/panel/yardim/personel" variant="secondary">
-          <UsersRound size={16} aria-hidden="true" /> {m.personelinki}
-        </ButtonLink>
-      }
-    />
+    <div data-yardim-basligi="" lang={dil}>
+      {kime === "personel" ? (
+        <PageHeader path="/panel/yardim/personel" role="staff" title={m.baslik} description={m.aciklama} dil={dil} />
+      ) : (
+        <PageHeader
+          title={m.baslik}
+          path="/panel/yardim"
+          description={m.yoneticiAciklama}
+          dil={dil}
+          actions={
+            <ButtonLink href="/panel/yardim/personel" variant="secondary">
+              <UsersRound size={16} aria-hidden="true" /> {m.personelinki}
+            </ButtonLink>
+          }
+        />
+      )}
+    </div>
   );
 }

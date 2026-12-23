@@ -173,7 +173,7 @@ async function main() {
     const yonetici = await ac(kafe.asil);
     await yonetici.b.addCookies([{ name: BRANCH_COOKIE, value: MAGAZA, url: BASE, sameSite: "Lax" }]);
     await git(yonetici.s, "/panel/yardim");
-    const yardim = await yonetici.s.evaluate<string>("[document.title, document.querySelector('main header')?.innerText, document.querySelector('main div[lang=en] > div[lang=en]')?.innerText].join('\\n')");
+    const yardim = await yonetici.s.evaluate<string>("[document.title, [...document.querySelectorAll('main header')].filter((e) => e.getClientRects().length).map((e) => e.innerText).join('\\n'), document.querySelector('main div[lang=en] > div[lang=en]')?.innerText].join('\\n')");
     ingilizce(yardim, "yönetici /panel/yardim");
     denetle(/^Help · Asil admin panel\nHelp\n/.test(yardim) && /\nScreens\n/.test(yardim), `yönetici /panel/yardim: ${yardim.slice(0, 160)}`);
     await yonetici.b.close();

@@ -40,6 +40,7 @@ import {
   UserPlus,
   Undo2,
   UserRound,
+  UsersRound,
   Wallet,
   Wifi,
   type LucideIcon,
@@ -49,7 +50,9 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { NAV_FOOTER, navAdi, type NavNode, navTreeFor } from "@/components/panel/nav";
+import { PageHeader } from "@/components/panel/page-header";
 import { Badge, StatusBadge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, Well } from "@/components/ui/card";
 import { IconTile, toneFor } from "@/components/ui/icon-tile";
 import { PageSkeleton } from "@/components/ui/misc";
@@ -69,7 +72,7 @@ import { onGetirmeBitti } from "@/server/istek-ani";
 import { buildFaq, type FaqItem, type PathText } from "./faq-build";
 import { HelpFaq, HelpFaqFallback, type FaqGroup } from "./faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, ModposNames, ModposOnly, type KasaHelp } from "./kasa-metni";
-import { YardimBasligi, yardimSekmeBasligi } from "./baslik";
+import { IngilizceBaslik, ORTAK_BASLIK, yardimSekmeBasligi } from "./baslik";
 import { MagazaYardim, magazadaAcik, magazaMenusu, yardimMagazasi } from "./magaza-yardim";
 import { pathOf, tabsOf } from "./nav-paths";
 import { RoutineSteps } from "./routine-steps";
@@ -1126,15 +1129,28 @@ async function companyKasa(): Promise<KasaHelp> {
 }
 
 /**
- * Yöneticinin Yardım'ı. Başlık ve içerik (FAQ_GROUPS, ROUTINE, FORMULAS, MENU_LAYOUT) yalnız iç
+ * Yöneticinin Yardım'ı. Başlık hemen çizilir; içerik (FAQ_GROUPS, ROUTINE, FORMULAS, MENU_LAYOUT) yalnız iç
  * bileşende, yönetici denetiminden sonra: personel bu adrese gelse de (proxy zaten Bugün'e döndürür) yöneticinin
  * bölümleri sayfa verisine hiç girmez. Personelin kendi Yardım'ı /panel/yardim/personel (plan personel-yetki.md §2.10).
  */
 export default function HelpPage() {
   return (
-    <Suspense fallback={<PageSkeleton rows={6} />}>
-      <HelpContent />
-    </Suspense>
+    <>
+      <PageHeader
+        className={ORTAK_BASLIK}
+        title="Yardım"
+        path="/panel/yardim"
+        description="Ne zaman ne yapılır, sık sorular, formüller ve menüdeki ekranlar."
+        actions={
+          <ButtonLink href="/panel/yardim/personel" variant="secondary">
+            <UsersRound size={16} aria-hidden="true" /> Personelin Yardım&apos;ı
+          </ButtonLink>
+        }
+      />
+      <Suspense fallback={<PageSkeleton rows={6} />}>
+        <HelpContent />
+      </Suspense>
+    </>
   );
 }
 
@@ -1152,7 +1168,7 @@ async function HelpContent() {
   if (magaza)
     return (
       <>
-        <YardimBasligi kime="yonetici" magaza={magaza} />
+        <IngilizceBaslik kime="yonetici" magaza={magaza} />
         <ShopHelpContent sube={magaza} />
       </>
     );
@@ -1162,7 +1178,6 @@ async function HelpContent() {
   const routine = ROUTINE.filter((r) => !r.modpos || kasa.modpos);
   return (
     <>
-      <YardimBasligi kime="yonetici" magaza={null} />
       <div className="space-y-4 lg:space-y-6">
         <Card>
           <CardHeader

@@ -2,6 +2,7 @@ import { cloneElement, isValidElement, type ReactNode } from "react";
 import type { Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 
+import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/ui/info-tip";
 
 import { kabukMetin } from "./kabuk-metin";
@@ -25,6 +26,7 @@ export function PageHeader({
   role = "admin",
   tabs,
   dil = "tr",
+  className,
 }: {
   title: string;
   description?: ReactNode;
@@ -40,11 +42,12 @@ export function PageHeader({
   tabs?: ReactNode;
   /** Sayfanın dili: yalnız çevrilmiş sayfa verir (docs/DIL.md); bağlam satırı ve ⓘ o dilde */
   dil?: Dil;
+  className?: string;
 }) {
   const contextLineOf = baglamSatiri(dil);
   const group = path ? contextLineOf(path, role, title) : undefined;
   return (
-    <header className="mb-6">
+    <header className={cn("mb-6", className)}>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
           {group ? <p className="mb-1.5 text-xs text-ink-mute max-sm:hidden">{group}</p> : null}

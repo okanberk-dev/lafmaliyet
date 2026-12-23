@@ -195,6 +195,7 @@ const NEW_DESCRIPTIONS: readonly string[] = [
   "src/app/panel/kullanicilar/page.tsx",
   "src/app/panel/parasut/page.tsx",
   "src/app/panel/parasut/parasut-client.tsx",
+  "src/app/panel/yardim/page.tsx",
 ];
 
 /** Başlık öğesinin (`<PageHeader`, yerel `<Header`) öznitelik metni: süslü parantez derinliği 0'daki ilk `>` */
