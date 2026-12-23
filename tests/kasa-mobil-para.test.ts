@@ -24,6 +24,7 @@ import {
   whatsappText,
   type CashReportFields,
 } from "../src/lib/cash-report";
+import { mergeProposal, proposalChanges, proposalSummary } from "../src/lib/cash-requests";
 import { paraBicimi } from "../src/lib/format";
 import { ANA_PARA_BICIMI, kesirAsar } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
@@ -186,7 +187,10 @@ test("form: alan yalnız mobilPara ile; anahtar kapalıyken gitmez, kural sunucu
   // Sayfa alanı şubenin özelliğinden açar
   const sayfa = readFileSync("src/app/panel/kasa/page.tsx", "utf8");
   assert.match(sayfa, /mobilPara: own \? mobilParaAcik\(own\) : false,/);
-  assert.match(sayfa, /mobilPara=\{view\.mobilPara === true\}/);
+  assert.equal([...sayfa.matchAll(/mobilPara=\{view\.mobilPara === true\}/g)].length, 2, "günün formu ve personelin geç raporu");
+  assert.match(readFileSync("src/app/panel/kasa/late-report.tsx", "utf8"), /mobilPara=\{mobilPara\}/);
+  // Onaylar'ın "Düzeltip onayla"sı isteğin şubesinin alanlarıyla
+  assert.match(readFileSync("src/app/panel/onaylar/kasa-cards.tsx", "utf8"), /odemeler=\{card\.odemeler\}\n\s*mobilPara=\{card\.mobilPara\}/);
   // Sunucu: KES küsuratı, kapalı özellik ve Diğer kuralı tek yazım yolunda
   const store = readFileSync("src/server/cash/report-store.ts", "utf8");
   assert.match(store, /const KASA_TUTARLARI = \[[^\]]*"other", "mobileMoney",/);
@@ -196,4 +200,23 @@ test("form: alan yalnız mobilPara ile; anahtar kapalıyken gitmez, kural sunucu
   for (const t of [form.slice(form.indexOf('field("mobileMoney"'), form.indexOf('field("offRevenue"')), store.slice(store.indexOf("export function withMobileOf"), store.indexOf("/**\n * Günün kilidi"))]) {
     assert.doesNotMatch(t, /₺|\bTL\b|ANA_PARA_BICIMI/);
   }
+});
+
+test("öneri: mobil para değiştiyse uygulanır, önerilmediyse ya da aynıysa raporun şimdiki değeri kalır; hiç yoksa anahtar da yok", () => {
+  // Kopyada anahtar yalnız mobil para varken (revisionDataOf)
+  const kopya = (mobileMoney?: number) => ({ ...TUZLA, ...(mobileMoney === undefined ? {} : { mobileMoney }), cashDiff: 0, countedByName: "Ayşe" });
+  const { date: _d, ...temel } = TUZLA;
+  void _d;
+  const oneri = (o: { mobileMoney?: number | null } = {}) => ({ ...temel, ...o, countedBy: 2, countedByName: "Ayşe" });
+  const birlesen = (simdi: number | undefined, taban: number | undefined, o: { mobileMoney?: number | null }) =>
+    mergeProposal({ data: kopya(simdi), countedBy: 2 }, { data: kopya(taban), countedBy: 2 }, oneri(o)).fields;
+  assert.equal(birlesen(200, 200, { mobileMoney: 150 }).mobileMoney, 150);
+  assert.equal(birlesen(180, 200, { mobileMoney: 200 }).mobileMoney, 180, "önerilmeyen alanın arada düzeltilen değeri korunur");
+  assert.equal(birlesen(200, 200, {}).mobileMoney, 200, "alanı göndermeyen sayfa");
+  assert.equal(birlesen(200, 200, { mobileMoney: null }).mobileMoney, null, "boşaltmak da öneridir");
+  assert.equal("mobileMoney" in birlesen(undefined, undefined, {}), false, "Türkiye raporu");
+  const adlar = (o: { mobileMoney?: number | null }) => proposalChanges(kopya(200), oneri(o), KES).map((c) => c.key);
+  assert.deepEqual(adlar({ mobileMoney: 150 }), ["mobileMoney"]);
+  assert.deepEqual(adlar({}), [], "gönderilmeyen alan değişiklik sayılmaz");
+  assert.deepEqual(proposalSummary(kopya(200), oneri(), KES).lines, []);
 });

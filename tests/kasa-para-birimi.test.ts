@@ -92,12 +92,12 @@ test("yazarkasa bölümü: kesirsiz para biriminde küsuratlı tutar alanında r
   assert.deepEqual(okcFieldsOf({ ...okcValuesOf(null), okcTotal: "10.000", okcCash: "3.000", okcCard: "7.000" }, KES).errors, {});
 });
 
-test("kapalı gün: bildirim Onaylar'a gider; yabancı para birimli şubede sunucu reddeder, personelin çubuğunda düğme yok", () => {
+test("kapalı gün: bildirim her para biriminde Onaylar'a gider; personelin çubuğunda düğme para birimine bakmaz", () => {
   const eylem = readFileSync("src/server/actions/closed-days.ts", "utf8");
   const fn = eylem.slice(eylem.indexOf("export async function requestClosedDay("), eylem.indexOf("const reviewInput"));
-  assert.match(fn, /await paraAcikOlmali\("\/panel\/onaylar", till, CLOSED_TEXT\.foreignCurrency\);/);
-  assert.ok(fn.indexOf("paraAcikOlmali(") < fn.indexOf("proposeClosedDay("), "kapı yazımdan önce");
+  assert.doesNotMatch(fn, /paraAcikOlmali/);
+  assert.match(fn, /const till = await formTillBranch\(branchId\);[\s\S]*withBranchScope\(till, \(\) => proposeClosedDay\(/);
   const sayfa = readFileSync("src/app/panel/kasa/page.tsx", "utf8");
-  assert.match(sayfa, /closedBarFor\(date, admin, user, yesterday, view, istekAcik\)/);
-  assert.match(sayfa, /if \(!istekAcik\) return marked \? <ClosedDayBar role="staff" [^>]*canAsk=\{false\} \/> : null;/);
+  assert.match(sayfa, /closedBarFor\(date, admin, user, yesterday, view\)/);
+  assert.doesNotMatch(sayfa, /istekAcik|requestsOff/);
 });

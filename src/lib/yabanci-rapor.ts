@@ -353,12 +353,6 @@ export const YABANCI_GIDER_ALANI =
   "Ev sahibi türü, resmi kira, faturadaki KDV ve ödemeden kesilen stopaj Türkiye'nin vergi kuralıdır; bu şubenin giderine yazılmaz.";
 
 /**
- * Zayi isteği (geç kayıt ya da silme) yabancı para birimli şubede: istek Onaylar'da karara bağlanır, Onaylar o şubenin
- * para biriminde henüz açık değil (istek bekleyip kalırdı; Kasa raporunun CASH_REQUEST_TEXT.foreignCurrency kuralı)
- */
-export const YABANCI_ZAYI_ISTEGI = "Bu şubede zayi isteği henüz gönderilemiyor; kaydı yöneticiniz girer ya da siler.";
-
-/**
  * Gelir-gider'in elle hücresi yabancı para birimli şubenin sabit giderine (`fixed:<id>`, `stopaj:<id>`; P10b): elle
  * hücreler şubesiz ve Türk lirasıdır (pnl_entries), yabancı şubenin sabit gideri şilinle. Tuzla ya da "Tümü" seçiliyken
  * de yazılmaz (yazılan lira, o şube seçiliyken şilin diye sayılırdı); yabancı şube seçiliyken Gelir-gider zaten salt okunur

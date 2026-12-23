@@ -14,7 +14,7 @@ import { before, mock, test } from "node:test";
 
 import { Children, type ReactElement, type ReactNode } from "react";
 
-import { currentPrefs, defaultPrefs, parsePrefs, updatePrefs, type DevicePrefs } from "../src/components/panel/live/prefs";
+import { currentPrefs, defaultPrefs, parsePrefs, setBranchScope, updatePrefs, type DevicePrefs } from "../src/components/panel/live/prefs";
 import type { DeviceTopics, PushSupport } from "../src/components/panel/live/push-client";
 import type { AudioState } from "../src/components/panel/live/sounds";
 import { AUTO_RETRY, autoRetryPath, takeAutoRetry } from "../src/lib/error-retry";
@@ -170,11 +170,19 @@ test("cihaz tercihi: seçilen değer korunur; eski (sürümsüz) yönetici kayd�
   try {
     updatePrefs("admin", { karaokeAlarms: false });
     assert.equal(JSON.parse(depo.get("laf:cihaz-uyarilari:admin")!).v, 2);
-    currentPrefs("staff"); // önbellek başka role geçer: yönetici tercihi depodan yeniden okunur
+    setBranchScope("tuzla"); // önbellek boşalır: yönetici tercihi depodan yeniden okunur
     assert.equal(currentPrefs("admin").karaokeAlarms, false);
   } finally {
     ortam.kaldir();
+    setBranchScope(null);
   }
+});
+
+test("cihaz tercihi: iki rol yan yana okununca her biri aynı nesneyi verir (müdürün sayfasında kabuk manager, kart staff sorar)", () => {
+  const mudur = currentPrefs("manager");
+  const personel = currentPrefs("staff");
+  assert.equal(currentPrefs("manager"), mudur, "yeni nesne React'e değişti der, sayfa durmadan yeniden çizilir");
+  assert.equal(currentPrefs("staff"), personel);
 });
 
 test("bildirim yokken kartın arka plan notu: 10 dakika sözü yalnız arka planda soracak cihaza, ötekine öne gelince", () => {

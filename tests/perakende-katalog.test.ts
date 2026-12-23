@@ -407,6 +407,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Açma sayfası yalnız kasanın son bildirdiği stok seviyesini okur ("Numune" seviye 2'den, S-14); ürün ve katalog okumaz
     "src/app/panel/magaza/_fis/yeni.tsx",
     "scripts/magaza-mal-kabul-e2e.ts",
+    // Mal kabule dosyadan eklemenin tarayıcı denemesi
+    "scripts/magaza-mal-kabul-dosya-e2e.ts",
     // Ürünler ve Ürün bul (KP-23): mağazanın ürün ekranları, eylemleri ve ürün bulmanın veri katmanı (yalnız tek perakende
     // şubesinde, stok açıkken; kafede ve "Tümü"de sayfa boş durum çizer, menüde yok). Alış maliyeti yalnız yöneticinin formunda ve yanıtında.
     "src/server/perakende/urun-bul.ts",
@@ -433,6 +435,11 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // sayımı; kafe şubesinde kapı veri katmanında durur: tests/magaza-sayim-dosya-db.test.ts sorgu günlüğüyle) ve eylemleri
     "src/server/perakende/sayim-dosya.ts",
     "src/server/actions/magaza-sayim-dosya.ts",
+    // Mal kabule dosyadan ekleme: aynı veri katmanı ve gövde (yalnız açık mal kabul; kafe şubesinde kapı belgeye inmez:
+    // tests/magaza-mal-kabul-db.test.ts), eylemlerin ortak yanıtı, eylemleri ve sayfası
+    "src/server/perakende/dosya-eylemi.ts",
+    "src/server/actions/magaza-mal-kabul-dosya.ts",
+    "src/app/panel/magaza/mal-kabul/[id]/dosya/page.tsx",
     // Dosyadan sayım sayfası: belgenin başlığı ve yüklenmiş dosyalar veri katmanından (yalnız stok.onay; kafe şubesinde ve
     // "Tümü"de mağaza kapısı veri katmanına inmez); ekran bileşeni yalnız eylemleri çağırır
     "src/app/panel/magaza/sayim/[id]/dosya/page.tsx",

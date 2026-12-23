@@ -20,6 +20,19 @@ export type FaqEntry = {
 };
 export type FaqGroup = { title: string; items: FaqEntry[] };
 
+/** Arama kutusunun yazıları; mağazanın Yardım'ı şubenin dilinde verir (src/lib/perakende/yardim-metin.ts) */
+export type FaqAramaMetni = { yerTutucu: string; ad: string; birim: string; bosBaslik: string; bosAciklama: string; temizle: string; aramayiTemizle: string; suzgeciTemizle: string };
+const VARSAYILAN_METIN: FaqAramaMetni = {
+  yerTutucu: "Soru ya da konu ara",
+  ad: "Yardımda ara",
+  birim: "soru",
+  bosBaslik: "Bu konuda soru bulunamadı",
+  bosAciklama: "Başka bir sözcük deneyin. Her ay yapılacaklar ve formüller bu sayfanın diğer kartlarında.",
+  temizle: "Temizle",
+  aramayiTemizle: "Aramayı temizle",
+  suzgeciTemizle: "Süzgeci temizle",
+};
+
 const total = (groups: FaqGroup[]) => groups.reduce((n, g) => n + g.items.length, 0);
 
 /**
@@ -60,7 +73,7 @@ function FaqList({
  * Arama adreste durur (?ara=zam). Aranınca ilk eşleşen cevap kendiliğinden açılır. Çapalı bağlantıda
  * (/panel/yardim#claude) o soru açılır ve ekrana gelir.
  */
-export function HelpFaq({ groups }: { groups: FaqGroup[] }) {
+export function HelpFaq({ groups, metin = VARSAYILAN_METIN }: { groups: FaqGroup[]; metin?: FaqAramaMetni }) {
   const [q, setQ] = useQueryText("ara");
   const [open, setOpen] = useState<Record<string, string | null>>({});
   const [lastQ, setLastQ] = useState<string | null>(null);
@@ -102,19 +115,19 @@ export function HelpFaq({ groups }: { groups: FaqGroup[] }) {
 
   return (
     <div ref={root} className="space-y-4">
-      <FilterBar active={Boolean(q.trim())} onClear={clear} shown={count} total={total(groups)} unit="soru">
-        <SearchField value={q} onChange={setQ} placeholder="Soru ya da konu ara" label="Yardımda ara" className="w-full sm:w-80" />
+      <FilterBar active={Boolean(q.trim())} onClear={clear} shown={count} total={total(groups)} unit={metin.birim} clearLabel={metin.temizle}>
+        <SearchField value={q} onChange={setQ} placeholder={metin.yerTutucu} label={metin.ad} clearLabel={metin.aramayiTemizle} className="w-full sm:w-80" />
       </FilterBar>
       {count ? (
         <FaqList groups={shown} open={open} onOpen={(g, id) => setOpen((o) => ({ ...o, [g]: id }))} round={q} />
       ) : (
         <EmptyState
           icon={<SearchX />}
-          title="Bu konuda soru bulunamadı"
-          description="Başka bir sözcük deneyin. Her ay yapılacaklar ve formüller bu sayfanın diğer kartlarında."
+          title={metin.bosBaslik}
+          description={metin.bosAciklama}
           action={
             <Button variant="secondary" onClick={clear}>
-              Süzgeci temizle
+              {metin.suzgeciTemizle}
             </Button>
           }
         />
@@ -124,7 +137,7 @@ export function HelpFaq({ groups }: { groups: FaqGroup[] }) {
 }
 
 /** Adres okunana kadar (ilk boyama) aynı liste, aramasız; yer kaymasın diye arama kutusunun yeri tutulur */
-export function HelpFaqFallback({ groups }: { groups: FaqGroup[] }) {
+export function HelpFaqFallback({ groups, metin = VARSAYILAN_METIN }: { groups: FaqGroup[]; metin?: FaqAramaMetni }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -132,7 +145,7 @@ export function HelpFaqFallback({ groups }: { groups: FaqGroup[] }) {
           <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-quiet" aria-hidden="true" />
           <div className="h-10 w-full rounded-full bg-surface ring-1 ring-line-strong ring-inset pointer-coarse:h-11" aria-hidden="true" />
         </div>
-        <p className="ml-auto text-[13px] whitespace-nowrap text-ink-mute tabular">{total(groups)} soru</p>
+        <p className="ml-auto text-[13px] whitespace-nowrap text-ink-mute tabular">{total(groups)}{` ${metin.birim}`}</p>
       </div>
       <FaqList groups={groups} />
     </div>

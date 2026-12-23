@@ -13,7 +13,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { stampTR } from "@/lib/cash-report";
-import { money } from "@/lib/format";
+import { paraBicimi } from "@/lib/format";
 import { genitive } from "@/lib/recipe-change";
 import { WASTE_KIND_LABEL } from "@/lib/waste";
 import { reviewWasteRequest } from "@/server/actions/waste-requests";
@@ -85,6 +85,8 @@ function useDecide(card: { id: number; version: number; requestedByName: string 
 /** Geç kayıt isteği */
 function LateWasteItem({ card }: { card: LateWasteCard }) {
   const { note, setNote, pending, decide, who } = useDecide(card);
+  // Tutarlar isteğin şubesinin para biriminde
+  const { money } = paraBicimi(card.birim);
   const p = card.p;
   const ikram = p.kind === "ikram";
   const z = card.report.offRevenue;

@@ -133,10 +133,13 @@ test("işletme geneli Türk lirası satırları yabancı kafede acikIsler'den ge
   // Ödemeler, faturalar, fiyat onayı ve zam satırı Türk lirası yazar (işletme geneli kayıt; sayfanın biçimi değil)
   assert.match(byKey(tasks).odeme.detail, /₺/);
   assert.match(byKey(tasks)["fiyat-onay"].detail, /%/);
-  const isletmeGeneli = ["odeme", "komisyon", "fatura", "urun", "fiyat-yok", "onay", "fiyat-onay", "zam"];
+  const isletmeGeneli = ["odeme", "komisyon", "fatura", "urun", "fiyat-yok", "fiyat-onay", "zam"];
   for (const k of isletmeGeneli) assert.ok(keys(tasks).includes(k), `${k} satırı kuruldu`);
   const acik = acikIsler(tasks, mombasa, "KES");
   for (const k of isletmeGeneli) assert.ok(!keys(acik).includes(k), `${k} Kenya kafesinde düşer`);
+  // Onaylar şubenin para biriminde açık (src/lib/ekran-para.ts): satırı kalır, yalnız sayı yazar
+  assert.ok(keys(tasks).includes("onay"), "onay satırı kuruldu");
+  assert.deepEqual(byKey(acik).onay, byKey(tasks).onay, "onay satırı Kenya kafesinde kalır");
   // Kalanların hiçbiri Türk lirası yazmaz
   assert.doesNotMatch(metin(acik), /₺|\bTL\b/);
   // Türkiye'de ve Tümü'de süzgeç bir şey düşürmez (satırlar bugünkü gibi)

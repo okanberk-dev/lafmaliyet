@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.139.0 (22 Aralık 2026)
+## 0.139.0 (23 Aralık 2026)
 
 - Mağazada raf ve ürün etiketi basılıyor: Ürünler'de ürünleri seçip (seçmezseniz listedeki bütün ürünler) "Etiket bas"a dokunun, A4 etiket kâğıdına basılacak PDF iniyor. Etikette ürünün adı, rengi ve ebadı, satış fiyatı ve barkodu var; fiyat mağazanın para biriminde, metreyle ya da kiloyla satılanda birimi de yanında yazıyor.
 - Üç etiket boyu var: sayfada 65, 21 ya da 14 etiket. Ürün başına kopyayı ve yarım kalan kâğıtta ilk boş etiketi seçiyorsunuz; kaç etiket ve kaç sayfa çıkacağı basmadan önce yazıyor.
@@ -15,6 +15,34 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Barkodu hatalı olan ya da seçilen etikete sığmayan ürünler pencerede nedeniyle yazıyor; bu ürünlerin etiketinde çizgi yerine kodun kendisi basılıyor.
 - Şubenin özelliklerinde "Raf ve ürün etiketi" ile "Hediye fişi" artık bugün çalışanlar arasında.
 - Kafelerde değişiklik yok.
+
+## 0.138.0 (22 Aralık 2026)
+
+- Mağazada mal kabule "Dosyadan ekle" geldi: tedarikçinin çeki listesini Excel ya da CSV olarak yükleyin (barkod ya da stok kodu, adet). Satırlar okutulmuş gibi eklenir; önce önizleme görürsünüz, hiçbir şey yazılmadan sorunlar gösterilir.
+- Dosyadaki adetler alınmış sayılır: aynı ürünleri yeniden okutmayın, okutulan üstüne eklenir. Dosya sayfası ve okutma ekranı bunu yazar; eksik geldiyse dosyayı geri alıp adedi düzelterek yeniden ekleyin.
+- Katalogda olmayan barkod okutmadaki gibi eklenir ve ürününü bekler. Barkodu tanınmayan satır stok koduyla eşlenir. Bilinmeyen stok kodu, küsuratlı adet ve toplam satırı gibi barkod olmayan metin eklenmez, nedeniyle listelenir.
+- Aynı dosyayı ikinci kez yüklerseniz uyarır ve adetleri iki kez eklemez; dosya başka bir mal kabule eklendiyse hangisi olduğunu söyler. Eklenen dosyayı mal kabul açıkken tek düğmeyle geri alabilirsiniz.
+- Siz önizlerken aynı ürünler mal kabule başka yoldan girerse dosya eklenmez, yeniden önizletir. Tamamla penceresi açıkken dosya eklenir ya da geri alınırsa belge tamamlanmaz, değiştiğini söyler. Aynı dosyayı yeniden seçince hangi satırların hâlâ ürününü beklediğini görürsünüz.
+- Excel'de birleştirilmiş adet hücresi artık her satırda yeniden sayılmaz: satır sorunlu görünür, hücreyi ayırıp adetleri yazmanızı ister. Açılış sayımında da böyle.
+- Binlerce okutması olan sayım ve mal kabul daha hızlı açılıyor, okutma daha hızlı kaydediliyor.
+- Mağazanın Yardım'ında çeki listesini dosyadan ekleme anlatılıyor.
+
+## 0.137.0 (22 Aralık 2026)
+
+- Mağazanın kendi Yardım'ı var, mağazanın dilinde (yurt dışı mağazasında İngilizce). Personel mağazanın gününü adım adım okuyor: kasada günü açmak, satış ve barkod okutmak, gelen malı almak, kırılan ürünü yazmak, kasada gün sonu. Sayım, mal kabul, stok çıkışı, depo transferi, Ürün bul, telefon kamerasıyla okutma ve bilinmeyen barkod soruları da orada; düğmeler ekrandaki adlarıyla yazıyor.
+- Yönetici ve müdür ayrıca sayımı onaylamayı, açılış sayımını, ürün ve fiyat işlerini, mağazanın KDV'sini seçmeyi, dosyadan ürün yüklemeyi, stok özetini, depoları ve personelin isteklerini onaylamayı okuyor. Yönetici bunu şube seçicide mağaza seçiliyken görüyor. Bar ekranı, reçete, zayi gibi yalnız kafede olan işler mağazanın Yardım'ında çıkmıyor.
+- İngilizce mağazada menü hâlâ Türkçe olduğu için Yardım menüdeki her adın İngilizce karşılığını da listeliyor.
+- Şube özellikleri listesinde "Renk ve ebat" artık "sırada" değil, çalışan özellik olarak görünüyor.
+- Kafelerin Yardım'ı değişmedi.
+- Müdür hesabında Hatırlatıcılarım ve Siparişler ekranı açılırken görülen hata giderildi.
+
+## 0.136.0 (22 Aralık 2026)
+
+- Onaylar mağazada ve yurt dışı şubesinde açıldı, tutarlar şubenin kendi parasıyla yazıyor. Kasa düzeltmesi, silme, geç rapor, kasadan çıkan, kapalı gün ve zayi isteği artık orada da gönderilebiliyor; önceden "henüz gönderilemiyor" deniyordu.
+- Personelin kasa düzeltmesi ve geç raporu M-Pesa tutarını da taşıyor: kartta görünüyor, onaylayınca rapora yazılıyor. Geç rapor formunda ve "Düzeltip onayla"da da M-Pesa alanı var.
+- Teslim defteri de şubenin parasıyla. "Tümü" seçiliyken lira ile şilin toplanmıyor: her para biriminin kendi toplam kartı var. Kafelerin defteri aynı görünüyor.
+- Mağaza seçiliyken Onaylar'da kafelerin reçete, fiyat ve karaoke bölümleri çizilmiyor; bekleyen istek yoksa sayfa bunu mağazanın dilinde söylüyor.
+- Telefonda mağaza müdürünün alt menüsüne Kasa'nın yerine Onaylar geldi (Kasa menüde duruyor). Mağazanın sabah e-postası bekleyen kendi isteklerini de sayıyor.
 
 ## 0.134.0 (22 Aralık 2026)
 

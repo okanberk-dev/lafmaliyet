@@ -134,12 +134,14 @@ export type XlsxOkuma = (OkunanTablo & { sayfa: string }) | { hata: IceSorun };
 
 /**
  * Okumanın seçenekleri (dosyadan açılış sayımı, KP-48c): boş olmayan veri satırı sınırı (varsayılan içe aktarmanınki), aranan
- * sayfa adları (sadeleşmiş; varsayılan "Products" ve "Ürünler"), tarih hücresi saatiyle (`tarihSaatHam`)
+ * sayfa adları (sadeleşmiş; varsayılan "Products" ve "Ürünler"), tarih hücresi saatiyle (`tarihSaatHam`), birleştirilmiş
+ * hücrelerin yinelenen yerleri (`birlesik`: exceljs asıl hücrenin değerini birleşimin her hücresinde verir)
  */
 export interface XlsxSecenekleri {
   satirEnCok?: number;
   sayfaAdlari?: ReadonlySet<string>;
   tarihSaat?: boolean;
+  birlesik?: boolean;
 }
 
 /**
@@ -174,6 +176,7 @@ export async function xlsxOku(bayt: Uint8Array, secenek: XlsxSecenekleri = {}): 
     if (i <= genislik) basliklar[i - 1] = hucreMetni(hucreHam(c.value, c.numFmt)).trim();
   });
   const satirlar: [number, HamHucre[]][] = [];
+  const birlesik = new Map<number, Map<number, number>>();
   let gizli = 0;
   let formul = 0;
   let cok = false;
@@ -188,6 +191,7 @@ export async function xlsxOku(bayt: Uint8Array, secenek: XlsxSecenekleri = {}): 
       if (formulMu(c.value) && !(h && typeof h === "object" && "fy" in h)) satirFormulu++;
       hucreler[i - 1] = h;
       if (h !== null) dolu = true;
+      if (secenek.birlesik && h !== null && c.isMerged && c.master !== c) birlesik.set(no, (birlesik.get(no) ?? new Map<number, number>()).set(i - 1, Number(c.master.row)));
     });
     if (!dolu) return;
     if (satirlar.length >= satirEnCok) {
@@ -203,5 +207,5 @@ export async function xlsxOku(bayt: Uint8Array, secenek: XlsxSecenekleri = {}): 
   if (!satirlar.length) return { hata: iceSorun("veri_yok") };
   if (gizli) notlar.push(iceSorun("gizli_satir", { param: { sayi: gizli } }));
   if (formul) notlar.push(iceSorun("formul_sonucu", { param: { sayi: formul } }));
-  return { sayfa: ws.name, basliklar, satirlar, notlar };
+  return { sayfa: ws.name, basliklar, satirlar, notlar, ...(birlesik.size ? { birlesik } : {}) };
 }

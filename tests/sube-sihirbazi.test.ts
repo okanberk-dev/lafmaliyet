@@ -84,7 +84,7 @@ test("varsayılan özellikler tipten: kafede bugünkü gibi yalnız yemek kartı
   // Karaoke tek şubede: Tuzla'da açıkken yeni şubede açılamaz
   assert.match(adimHatalari("ozellik", ozellikDegis(kafe(), "karaoke", true), ROWS).ozellik ?? "", /Tuzla şubesinde açık/);
   // "Sırada" olan özellik seçilir (notuyla); bugün çalışan değil
-  assert.equal(ozellikSirada("varyant"), true);
+  assert.equal(ozellikSirada("kampanya"), true);
   assert.equal(ozellikSirada("barkod"), false, "mağaza kasasında çalışıyor (K-07)");
   for (const id of ["etiket", "hediyefisi"]) assert.equal(ozellikSirada(id), false, `${id}: çalışıyor`);
   assert.equal(ozellikSirada("yemek_karti"), false);

@@ -348,6 +348,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       { ad: "belgeyiTamamla (mal kabul)", yap: async (x) => b.belgeyiTamamla(x, await tazeFis(MAL_KABUL, { okut: true })), ret: { ...STOK(), baska: b.BELGE_YOK } },
       { ad: "tamamlamaOnizlemesi", yap: async (x) => b.tamamlamaOnizlemesi(x, await tazeFis(MAL_KABUL, { okut: true }), "nairobi"), ret: { ...STOK(), baska: b.BELGE_YOK } },
       { ad: "ayniBelgeNoluMalKabuller", yap: (x) => b.ayniBelgeNoluMalKabuller(x, "nairobi", "INV-0056"), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
+      { ad: "malKabulDosyalari", yap: async (x) => sd.malKabulDosyalari(x, "nairobi", await tazeFis(MAL_KABUL)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
+      { ad: "malKabulDosyasiOnizle", yap: async (x) => sd.malKabulDosyasiOnizle(x, "nairobi", await tazeFis(MAL_KABUL), SAYIM_DOSYASI), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
     ],
     "cikis-yaz": [
       { ad: "belgeAc (çıkış)", yap: (x) => b.belgeAc(x, "nairobi", CIKIS), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
@@ -948,7 +950,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       beklenen: ["farkListesi"],
       onay: ["sayimiOnayla", "saymayaDevam", "belgeyiIptalEt", "belgeyiGeriCek"],
       "dosyadan-acilis": ["sayimDosyalari", "sayimDosyasiOnizle"],
-      "mal-kabul-yaz": ["belgeAc (mal kabul)", "okutmalariYaz (mal kabul)", "belgeyiTamamla (mal kabul)", "tamamlamaOnizlemesi", "ayniBelgeNoluMalKabuller"],
+      "mal-kabul-yaz": ["belgeAc (mal kabul)", "okutmalariYaz (mal kabul)", "belgeyiTamamla (mal kabul)", "tamamlamaOnizlemesi", "ayniBelgeNoluMalKabuller", "malKabulDosyalari", "malKabulDosyasiOnizle"],
       "cikis-yaz": ["belgeAc (çıkış)", "okutmalariYaz (çıkış)"],
       "cikis-tamamla": ["belgeyiTamamla (çıkış)"],
       "urun-yaz": ["urunOlustur", "urunArsivle", "urunGetir", "magazaKdvYaz"],

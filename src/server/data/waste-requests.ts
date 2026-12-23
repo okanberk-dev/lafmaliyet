@@ -3,12 +3,13 @@ import "server-only";
 import { and, asc, count, desc, eq, gt, gte, inArray, lte, max, min, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID, namedTill } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID, namedTill, yabanciParaKapsami } from "@/lib/branches";
 import type { Model } from "@/lib/calc/engine";
 import { businessDate, stampTR } from "@/lib/cash-report";
 import type { Role } from "@/lib/constants";
 import { ikramTillDays, productIkramRefusal, recordedOffRevenue } from "@/lib/asilpos/ikram";
 import { switchDayFor, tillDayKey } from "@/lib/pos/tills";
+import { subeParaBirimi } from "@/lib/para";
 import { longDateTR, monthTitleTR, shiftMonth, addDays } from "@/lib/reminders";
 import { waitedText } from "@/lib/staff-requests";
 import { LateWastePayload, WasteDeletePayload, wasteEntryMatches, wasteItemText, type LateWastePayloadT, type WasteDeletePayloadT } from "@/lib/waste-requests";
@@ -245,6 +246,8 @@ interface CardBase {
   branch: { id: string; name: string } | null;
   /** İsteğin şubesi (Onaylar tek şube seçiliyken bununla süzer); silinecek kayıt gitmişse null */
   branchId: string | null;
+  /** İsteğin şubesinin para birimi: kartın tutarları bununla; şube bilinmiyorsa null (tutar "—") */
+  birim: string | null;
 }
 
 export interface LateWasteCard extends CardBase {
@@ -252,7 +255,8 @@ export interface LateWasteCard extends CardBase {
   p: LateWastePayloadT;
   /**
    * Malzeme maliyeti (KDV hariç, bugünkü fiyatlarla; engine wasteCost): yalnız yöneticinin kartında; müdürün kartında
-   * anahtar yok (docs/ROLLER.md › Müdür; `wasteCardsFor`)
+   * anahtar yok (docs/ROLLER.md › Müdür; `wasteCardsFor`). Reçete ve menü Türk lirasıyladır: yabancı para birimli kafenin
+   * kartında maliyet, menü değeri ve kayıtlı ikram yok (Zayi & ikram ekranındaki kural)
    */
   cost?: number;
   /** İkramda menü değeri (menü fiyatıyla; müdür de görür) */
@@ -348,6 +352,10 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
   const models = new Map(await Promise.all([...lateBranches].map(async (b) => [b, await modelOf(b)] as const)));
   const countedMonths = new Set(counted.filter((c) => c.n > 0).map((c) => c.month));
   const time = (d: Date) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(d);
+  const birimOf = (id: string | null) => {
+    const b = branches.find((x) => x.id === id);
+    return b ? subeParaBirimi(b) : null;
+  };
   const productPrice = (model: Model, id: number | null) => (id !== null ? (model.productById.get(id)?.price ?? null) : null);
   // Geçiş günü isteğin şubesinin kasasınınki (çok şube; switchDayFor). AsilPOS'un gün sonu gelen günleri şubenin
   // modelinden (kasası AsilPOS olan şubede geçiş gününden itibaren; ModPOS'ta kalan şubede boş) ve iş günü
@@ -387,8 +395,9 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
         const op = LateWastePayload.safeParse(o.payload);
         return op.success && same(op.data) && lateBranch(op.data) === sube ? [o.requestedByName] : [];
       });
-      const menu = p.kind === "ikram" ? productPrice(model, p.productId) : null;
-      const ikramRecorded = p.kind === "ikram" ? ikramValueOf(model, p.date) : null;
+      const yabanci = yabanciParaKapsami(sube, branches);
+      const menu = p.kind === "ikram" && !yabanci ? productPrice(model, p.productId) : null;
+      const ikramRecorded = p.kind === "ikram" && !yabanci ? ikramValueOf(model, p.date) : null;
       const asilposDays = ikramTillDays(model.ds.asilposIkram);
       return [
         {
@@ -399,8 +408,9 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
           item: wasteItemText(p),
           branch: namedTill(branches, sube),
           branchId: sube,
+          birim: birimOf(sube),
           p,
-          cost: Math.round(model.wasteCost(p) * 100) / 100,
+          ...(yabanci ? {} : { cost: Math.round(model.wasteCost(p) * 100) / 100 }),
           menuValue: menu !== null ? Math.round(menu * p.qty * 100) / 100 : null,
           sameDay: dayEntries.filter(same).map((e) => `${wasteItemText(e)} (${e.createdByName} ${time(e.createdAt)})`),
           otherPending: [...new Set(others)],
@@ -429,6 +439,7 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
         item: wasteItemText(p.entry),
         branch: current ? namedTill(branches, current.branchId) : null,
         branchId: current?.branchId ?? null,
+        birim: birimOf(current?.branchId ?? null),
         entry: p.entry,
         entryId: p.entryId,
         gone,

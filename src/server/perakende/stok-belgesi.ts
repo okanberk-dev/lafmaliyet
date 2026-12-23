@@ -56,6 +56,7 @@ import { ayniBelgeNolar, FIS_TURLERI, tamamlamaEngelleri, tamamlamaEngeliMetni, 
 import type { YabanciStokCikisi } from "@/lib/muhasebe/yabanci-aylik";
 import type { MagazaGunu } from "@/lib/perakende/magaza-gunu";
 import {
+  DOSYA_CIHAZ_ONEKI,
   ACILIS_DUZE_DONDU,
   BELGE_DEGISTI,
   farkDegeri,
@@ -1219,15 +1220,19 @@ export async function sayimiBitir(kisi: StokKisisi, belgeId: number, db: DB = ge
  * doğrudan uygular). Mal kabulü ve transferi sayan (`stok.say`), stok çıkışını yetkili (`stok.onay`) tamamlar. Depolu belgede
  * depolar yeniden kilitlenir (arada arşivlenen depo ya da kapatılan İç depolar durdurur). Bilinmeyen barkodlu okutma ve arşivdeki ürün
  * varken tamamlanmaz (o adet stoğa giremezdi); engeller Tamamla penceresinin gösterdiği kuraldan (`tamamlamaEngelleri`).
- * Ekran belgenin gördüğü sürümünü verirse (KP-49) ve belge o arada değiştiyse "Belge değişti, yeniden yükleyin"
+ * Ekran belgenin gördüğü sürümünü verirse (KP-49) ve belge o arada değiştiyse "Belge değişti, yeniden yükleyin". Okutma, dosya ve
+ * dosyanın geri alınması sürümü değiştirmez; dosya bir gelişin tamamını birden değiştirdiği için pencerenin gördüğü dosya
+ * olaylarının sayısı da (`beklenenDosyaOlayi`; önizlemenin `dosyaOlayi`'sı, yalnız mal kabul) tutmalıdır. Telefonun okutması bu
+ * sayıya girmez
  */
-export async function belgeyiTamamla(kisi: StokKisisi, belgeId: number, db: DB = getDb(), beklenenSurum?: number | null): Promise<EylemSonucu> {
+export async function belgeyiTamamla(kisi: StokKisisi, belgeId: number, db: DB = getDb(), beklenenSurum?: number | null, beklenenDosyaOlayi?: number | null): Promise<EylemSonucu> {
   kisiKapisi(kisi, "stok.say");
   const { belge } = await belgeKapisi(db, kisi, belgeId, true);
   const sonuc = await db.transaction(async (tx) => {
     const sube = await subeKilitle(tx, belge.branchId);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     const g = gecisDenetle(kisi, "tamamla", b, beklenenSurum);
+    if (b.tur === "mal_kabul" && beklenenDosyaOlayi != null && (await dosyaOlayiSayisi(tx, b.id)) !== beklenenDosyaOlayi) throw new UserError(BELGE_DEGISTI);
     await bekleyenOkutmalariBagla(tx, kisi, b.branchId, [b]);
     const depoAd = await depoluBelgeKapisi(tx, sube, b);
     const bilinmeyen = await bilinmeyenSayisi(tx, b.id);
@@ -1251,6 +1256,13 @@ export async function belgeyiTamamla(kisi: StokKisisi, belgeId: number, db: DB =
     return { id: b.id, durum: g.hedef, surum };
   });
   return kasaUyarisiyla(db, belge.branchId, sonuc);
+}
+
+/** Belgedeki dosya olayları: eklenen satırlar ve geri almaları (yalnız artar; ekleme de geri alma da değiştirir) */
+async function dosyaOlayiSayisi(tx: Exec, belgeId: number): Promise<number> {
+  const o = s.magazaStokOkutmalari;
+  const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(o).where(and(eq(o.belgeId, belgeId), sql`starts_with(${o.cihaz}, ${DOSYA_CIHAZ_ONEKI})`));
+  return Number(r?.n ?? 0);
 }
 
 /** Tamamlamanın işlem geçmişi ayrıntısı (türüne göre): mal kabulde kaynak, çıkışta neden (depoluysa yer), transferde yön */
@@ -1800,6 +1812,19 @@ export interface SayimDurumu extends SayimToplamlari {
   kapsamUrun: number | null;
   /** Bu cihazın ve kişinin son okutmaları (yeniden eskiye) */
   son: SayimOkutmasi[];
+  /** Yalnız mal kabulde: belgede dosyadan eklenmiş, geri alınmamış satır var (ekran "yeniden okutmayın" der) */
+  dosyadan?: boolean;
+}
+
+/** Belgede dosyadan eklenmiş, geri alınmamış satır var mı */
+async function dosyaSatiriVar(db: Exec, belgeId: number): Promise<boolean> {
+  const o = s.magazaStokOkutmalari;
+  const [r] = await db
+    .select({ id: o.id })
+    .from(o)
+    .where(and(eq(o.belgeId, belgeId), sql`starts_with(${o.cihaz}, ${DOSYA_CIHAZ_ONEKI})`, isNull(o.geriAlinan), sql`not exists (select 1 from ${o} g where g.geri_alinan = ${o.id})`))
+    .limit(1);
+  return !!r;
 }
 
 /**
@@ -1891,7 +1916,7 @@ export async function sayimDurumu(
   const o = s.magazaStokOkutmalari;
   const enCok = Math.min(100, Math.max(0, Math.trunc(secenek.son ?? 0)));
   const cihaz = typeof secenek.cihaz === "string" && secenek.cihaz.length <= 70 ? secenek.cihaz : null;
-  const [belge, toplamlar, kapsamUrun, son] = await Promise.all([
+  const [belge, toplamlar, kapsamUrun, son, dosyadan] = await Promise.all([
     sayimBasligiOf(db, b),
     sayimToplamlariOf(db, b.id, secenek.sadece),
     b.kapsam === "bolum" ? kapsamUrunSayisi(db, b) : Promise.resolve(null),
@@ -1912,12 +1937,14 @@ export async function sayimDurumu(
           .orderBy(desc(o.varisAt), desc(o.zaman))
           .limit(enCok)
       : Promise.resolve([]),
+    b.tur === "mal_kabul" ? dosyaSatiriVar(db, b.id) : Promise.resolve(null),
   ]);
   return {
     belge,
     ...toplamlar,
     kapsamUrun,
     son: son.map((r) => ({ ...r, geriAlindi: !!r.geriAlindi, zaman: new Date(r.zaman).toISOString() })),
+    ...(dosyadan === null ? {} : { dosyadan }),
   };
 }
 
@@ -2067,6 +2094,8 @@ export interface TamamlamaOnizlemesi extends SayimCihazlari {
   ozet: { urun: number; adet: number };
   /** Tamamla'yı durduran nedenler (belgeyiTamamla'nın aynı kuralı); boşsa tamamlanabilir */
   engeller: TamamlamaEngeli[];
+  /** Yalnız açık mal kabulde: belgedeki dosya olaylarının sayısı. Tamamla bununla gider, arada dosya eklenir ya da geri alınırsa reddedilir */
+  dosyaOlayi?: number;
   /**
    * Transferde kaynakta bilinenden fazlası (yalnız `stok.onay` sahibinin yanıtında; personelin yanıtında anahtar HİÇ yok):
    * kasanın son gerçek özetine göre (en çok 20 satır, toplam ve özetin anı). Engellemez. Fazla yoksa, özet yoksa ya da kaynak
@@ -2113,17 +2142,20 @@ export async function tamamlamaOnizlemesi(kisi: StokKisisi, belgeId: unknown, su
   let satirlar: TamamlamaSatiri[];
   let kalemler: { urunId: number; ad: string; adet: number }[] = [];
   let bilinmeyen = 0;
+  let dosyaOlayi: number | undefined;
   if (b.durum === "taslak") {
     const o = s.magazaStokOkutmalari;
     const u = s.perakendeUrunler;
     // Tamamla'nın yapacağı son eşleme yazılmadan işlenir: önizleme ile sonuç aynı
     const plan = new Map((await eslemePlani(db, b.branchId, [b])).map((x) => [`${x.eski}:${x.kod}`, x.yeni]));
     const olaylar = (
-      await db.select({ id: o.id, urunId: o.urunId, adet: o.adet, zaman: o.zaman, geriAlinan: o.geriAlinan, barkodNorm: o.barkodNorm, baglandiAt: o.baglandiAt }).from(o).where(eq(o.belgeId, b.id))
+      await db.select({ id: o.id, urunId: o.urunId, adet: o.adet, zaman: o.zaman, geriAlinan: o.geriAlinan, barkodNorm: o.barkodNorm, baglandiAt: o.baglandiAt, cihaz: o.cihaz }).from(o).where(eq(o.belgeId, b.id))
     ).map((x) => {
       const yeni = x.urunId === null || x.baglandiAt ? plan.get(`${x.urunId}:${x.barkodNorm}`) : undefined;
       return yeni === undefined ? x : { ...x, urunId: yeni };
     });
+    // Özetle aynı okumadan: pencerenin gösterdiği toplamın dosyaları
+    if (b.tur === "mal_kabul") dosyaOlayi = olaylar.filter((x) => x.cihaz.startsWith(DOSYA_CIHAZ_ONEKI)).length;
     const ozet = satirOzeti(olaylar).sort((x, y) => x.urunId - y.urunId);
     const urunler = new Map<number, { ad: string; arsiv: Date | null; birim: string | null }>();
     const ids = ozet.map((x) => x.urunId);
@@ -2146,6 +2178,7 @@ export async function tamamlamaOnizlemesi(kisi: StokKisisi, belgeId: unknown, su
     tur,
     ozet: tamamlamaOzeti(satirlar),
     engeller: b.durum === "taslak" ? tamamlamaEngelleri({ bilinmeyen, satirlar }) : [],
+    ...(dosyaOlayi === undefined ? {} : { dosyaOlayi }),
   };
   // Kör sayım: anahtar yalnız yetkilinin transfer yanıtına girer
   if (tur === "transfer" && beklenenGorur(kisi.role)) onizleme.kaynakUyarisi = b.durum === "taslak" ? await kaynakUyarisiOf(db, b, kalemler) : null;
@@ -2435,11 +2468,12 @@ export async function acikSayim(kisi: StokKisisi, subeId: string, db: DB = getDb
 /**
  * Belgenin geri alınmamış en az bir okutması var (bilinmeyen barkod da okutmadır): zil ve Bugün boş açılıp bırakılmış ya da
  * bütün okutmaları geri alınmış stok çıkışını "tamamlanmayı bekliyor" saymaz. `magaza_stok_belgeleri` üstündeki sorgunun
- * koşulu. Geri alma olayı asıl okutmanın belgesindedir; belge kimliği iki yerde de yazılır ki aramalar belgenin dizininden gitsin
+ * koşulu. Geri alma olayı kendi dizininden aranır (`magaza_stok_okutmalari_geri_alinan_idx`): belge kimliği de yazılsa planlayıcı
+ * büyük belgede satır başına bütün belgeyi tarayabilirdi
  */
 export function okutmasiVar(): SQL {
   const o = s.magazaStokOkutmalari;
-  return sql`exists (select 1 from ${o} o where o.belge_id = ${s.magazaStokBelgeleri}.id and o.geri_alinan is null and not exists (select 1 from ${o} g where g.belge_id = o.belge_id and g.geri_alinan = o.id))`;
+  return sql`exists (select 1 from ${o} o where o.belge_id = ${s.magazaStokBelgeleri}.id and o.geri_alinan is null and not exists (select 1 from ${o} g where g.geri_alinan = o.id))`;
 }
 
 /**

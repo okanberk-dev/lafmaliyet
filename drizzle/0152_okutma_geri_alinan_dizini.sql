@@ -1,0 +1,1 @@
+CREATE INDEX "magaza_stok_okutmalari_geri_alinan_idx" ON "magaza_stok_okutmalari" USING btree ("geri_alinan") WHERE geri_alinan is not null;
