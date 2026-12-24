@@ -995,7 +995,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
                 onClick={secimiAc}
                 aria-haspopup="dialog"
                 aria-expanded={secimAcik}
-                className={cn(ikincil, "mx-4 mt-2 flex min-h-12 shrink-0 items-center gap-2 rounded-3xl bg-white/15 px-4 py-1.5 text-left hover:bg-white/25")}
+                className={cn(ikincil, "mx-4 mt-2 flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-white/15 px-4 py-1.5 text-left hover:bg-white/25")}
               >
                 <span className="shrink-0 text-[13px] text-white/70">{gorunum.secim.etiket}</span>
                 <span className="min-w-0 flex-1 text-[15px] leading-5 font-semibold [overflow-wrap:anywhere]">{gorunum.secim.secili}</span>
