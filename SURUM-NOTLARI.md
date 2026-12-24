@@ -4,10 +4,20 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.150.0 (24 Aralık 2026)
+## 0.151.0 (24 Aralık 2026)
 
 - Depoyu bölümlere ayırabilir, okuttuğunuz malın bölümünü seçebilir ve ürünün hangi bölümde kaç adet olduğunu görebilirsiniz. Bölüm adlarını Depolar'daki Bölümler bağlantısından yazarsınız; seçim okutma ekranında ve kamera penceresinde durur. Deponun toplamı değişmez, kafelerde bir şey değişmez.
 - Bölüm sayımının adı Kategori sayımı oldu. Sayımda elle yazılan yer kutusunun adı da Raf notu.
+
+## 0.150.0 (24 Aralık 2026)
+
+- İngilizce mağazanın müdürü ve personeli, dil seçmemiş olsa da panelin tamamını artık İngilizce görüyor: menü, Bugün, Kasa raporu, Kontrol listeleri, Vardiya, mağaza ekranları, uyarılar ve hata iletileri. Kafelerin ve Türkçe mağazaların ekibinde ve dil seçmemiş yöneticilerde hiçbir şey değişmez; dilini kendisi seçmiş kişi yine seçtiği dilde görür.
+- Türkçe kullanmak isteyen kişi Hesabım › Dil'den Türkçe'yi seçer; seçimi sonraki girişlerde de geçerlidir. Varsayılan, mağazasının diline döndürür.
+- Bu kişiler sayıyı da İngilizce yazımıyla girer ("1,250.50"). "1,5" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, sorar.
+- Giriş sayfası yine cihazın dilinde açılır. Giriş sayfasında TR düğmesine basıp giren kişiye hesabında Türkçe kullanmak isteyip istemediği bir kez sorulur.
+- Panel asistanının penceresi ve onay kartları şimdilik Türkçe; asistan bu mağazanın müdürüne İngilizce yanıt verir. Hesabım › Dil'deki "Bazı ekranlar henüz Türkçe" notu bu yüzden müdürde durur, mağazanın personelinde kalkar.
+- İngilizce mağazanın ekibinde, dilini kendisi seçmiş olanda da: Hesabım varsayılan dili mağazanın dili olarak yazar, Yardım'daki Onaylar cevabı düğmeleri İngilizce adıyla söyler, mağazada kullanılmayan Reçete defteri adresinin başlığı İngilizcedir.
+- Paneli İngilizce gören herkeste, bulunamayan bir adresin sekme adı ve bilgisayarda Panel asistanı düğmesinin adı da İngilizce.
 
 ## 0.149.0 (24 Aralık 2026)
 

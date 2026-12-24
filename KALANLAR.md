@@ -38,16 +38,14 @@ Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse
 | #617 | 0.147.0 | Açılış provasında çıkan panel kusurları (göç 0155) |
 | #618 | 0.148.0 | E-posta, bildirim, zil ve asistanın yanıtı alıcının dilinde |
 
-**Depo bölümleri (#620, 0.150.0; göç 0156).** Depo adlı bölümlere ayrılır, okuturken bölüm seçilir, Ürün bul ve Stok özeti bölümdeki
+**Depo bölümleri (#620, 0.151.0; göç 0156).** Depo adlı bölümlere ayrılır, okuturken bölüm seçilir, Ürün bul ve Stok özeti bölümdeki
 adedi yazar ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Depo bölümleri). Sıradaki dilim: bölümler arası taşıma (tarayarak ya da
 listeden, "Bölümsüz"ü düzeltme bağlantısıyla). Canlı mağazada İç depolar'ın açık, en az bir depo ve kasanın seviyesinin 3 olması gerekir;
 deneme kipinde bölümler boş kalır. Kasada "Bölüm sayımı" adının "Kategori sayımı" olması kasa deposunun işidir.
 
 **Sıradaki işler, sırasıyla (24 Aralık):**
 
-1. **`dil-ev-dili` (P7), başlanmadı:** `ekran.sube` kapısı açılır; İngilizce mağazanın dil seçmemiş müdürü ve personeli paneli
-   de İngilizce görür. Ön koşul testi: o rollerin açabildiği her yol çevrilmiş olmalı (`docs/DIL.md` › Mağaza müdürünün ve
-   personelinin yolları; liste tamam). Kafelerde ve yöneticilerde değişiklik yok.
+1. **`dil-ev-dili` (P7):** yapıldı, birleştirilmeyi bekliyor (0.150.0, aşağıda).
 2. **Dilin kalan dalgaları:** ay sonu tahmini kartı ile İçgörüler; ürünler, satışlar, giderler, faturalar, ayarlar; konsolun
    sayfaları; asistanın penceresi, onay kartları, sesi ve Claude bağlantısı (W13); yöneticinin Yardım'ı.
 3. **Küçükler:** aşağıda `magaza-prova-panel`, `magaza-acilis-panel` ve `yonetici-sube-kapsami` başlıklarının altında numaralı.
@@ -59,7 +57,7 @@ müdür ve personel kendi mağazasında, şubenin dilinde ([docs/MAGAZA-STOK.md]
 `varyant` artık "var"; öbür "sırada" satırlar koda bakılarak denetlendi, karşılıkları henüz yok. Kafelerin Yardım'ı aynı
 (`tests/fixtures/yardim-kafe.golden.json`; menü ya da kafenin Yardım'ı bilerek değişince `tests/helpers/yardim-sabit.ts`'teki
 komutla yenilenir). Bugün, Kontrol listeleri ve Vardiya'nın düğme adları İngilizce metinde artık
-İngilizce (#615). Kalanlar: "menü adları" sorusu menüsü Türkçe olana (dil seçmemiş kişiye) çıkar, `ekran.sube` kapısı açılınca kalkar; kasada bir düğmenin
+İngilizce (#615). Kalanlar: "menü adları" sorusu yalnız menüsü Türkçe olana (dil seçmemiş yönetici) çıkar; kasada bir düğmenin
 adı değişince Yardım'daki adı ve testteki liste (`KASA_ADLARI`) elle güncellenir.
 
 **Yönetici şube kapsamı (#599, 0.130.0).** Yönetici seçilen şubelerle
@@ -91,18 +89,27 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Yapılıyor: `depo-bolumleri`.** Mağazanın iç deposunda adını sahibin verdiği bölümler: mal bölüme konur, stok bölüm bölüm görünür.
+**Birleştirilmeyi bekliyor (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
+`ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe
+mağazada ve dil seçmemiş yöneticide değişiklik yok. Dilini seçmiş kişi seçtiği dilde kalır; İngilizce mağazanın ekibindeyse Hesabım'daki varsayılan
+dil ve Reçete defteri'nin başlığı onda da değişir, English seçmiş herkeste bulunamayan adresin sekme adı ve bilgisayarda asistan düğmesinin adı İngilizce olur. Giriş sayfası davetten
+gelinse de cihazın dilindedir. Kalanlar:
 
-**PR'da: A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
+1. Müdürün asistan penceresi ve onay kartları Türkçe (W13); yanıtı İngilizce. Çevrilince Hesabım'daki "bazı ekranlar henüz Türkçe" notu
+   müdürde de kalkar (`turkceYerKaldi`, `src/lib/dil/ev-ekranlari.ts`); testi arar.
+2. Reçete defteri çevrilmedi: dili İngilizce seçilen Türk lirası kafesinde ekran kapısı kapalı (`src/lib/dil/ev-ekranlari.ts`). Çevrilince
+   liste boşaltılır; testi arar.
+
+**Birleşti (24 Aralık): A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
 yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;
 kapalıyken dosya bayt bayt aynı. Ürün formu fiyat düşürülünce eski fiyatı liste fiyatına yazmayı önerir. Kural
 `docs/PERAKENDE-KATALOG.md` §9.3 ve §9.10. Sırada (P2): kasanın etiket yazıcısı ekranı gelince toplu fiyat işleminden sonra oraya
-yönlendiren satır. Ana dal önce 0.149.0'a çıkarsa sürüm yeniden artırılır.
+yönlendiren satır.
 
 **Birleşti (24 Aralık): e-posta, bildirim, zil ve asistan alıcının dilinde (P6; `dil-bildirim`, #618, 0.148.0, göç yok).**
 Bütün iletiler iki dilde, `ileti` kapısı açık: dil seçmemiş kişide yalnız İngilizce şubeye bağlı hesapların iletileri değişir. Hesapsız adres
 şubenin dilinde alır, WhatsApp gün sonu metni şubenin dilinde, asistan soranın dilinde yanıtlar (`docs/BILDIRIMLER.md` › Alıcının dili).
-Sıradakiler: ekran kapısı (P7), asistanın penceresi, onay kartları, sesi ve Claude bağlantısı (W13).
+Sıradakiler: asistanın penceresi, onay kartları, sesi ve Claude bağlantısı (W13).
 Küçük kalan: bir dilin gönderimi düşünce sabah e-postasının sonraki denemesinde kalan maddelerin yeniden okunması için toplam süre sınırı yok.
 
 **Birleşti (24 Aralık): mağazanın açılış provası düzeltmeleri, panel (`magaza-prova-panel`, #617, 0.147.0, göç
@@ -120,8 +127,7 @@ Kasa raporu yardımı), taslakken iptal edilen fiş okutmalarını gösterir. S�
 ve avansları, Karaoke ve doluluğu, Ödemeler, Nakit planı, Aylık harcamalar, İşçilik / ciro ve personelin Yardım'ı kişinin
 dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişiklik yok. Bilerek Türkçe kalan: hazır ödeme
 şablonları, paylaşılan ödeme listesi, e-postalar ve önizlemeleri, zil satırları, işe giriş belgeleri. `ekran.sube` kapısının ön
-koşulu olan yol listesi `docs/DIL.md` › Mağaza müdürünün ve personelinin yolları: hepsi çevrildi, sıradaki
-iş kapıyı açmak (`dil-ev-dili`).
+koşulu olan yol listesi `docs/DIL.md` › Mağaza müdürünün ve personelinin yolları: hepsi çevrildi.
 
 **Birleşti (24 Aralık): mağazanın açılış düzeltmeleri, panel (`magaza-acilis-panel`, #616, 0.145.0, göç yok).** Girilmemiş geçiş günü konsolda ve
 mağazada söylenir, reddedilen gün sonu şubenin sayfasına götürür, stok koduyla sayım, kasada karşılığı olmayan sayım
@@ -153,7 +159,7 @@ ekran İngilizce tablosundan izlenir):
 
 1. Ay sonu tahmini ile İçgörüler kartı; günlük ekranlar; e-posta,
    bildirim ve zil satırları. Sonra ürünler, satışlar, giderler, faturalar, ayarlar, konsolun sayfaları, asistan, yardım.
-2. Şubesinden gelen dilin kapıları (`EV_DILI_KAPILARI`): iletilerinki açık, ekranlarınki ilgili ekranlar bitince açılır.
+2. Şubesinden gelen dilin kapıları (`EV_DILI_KAPILARI`): iletilerinki ve şubeye kilitli ekibin ekranlarınınki açık; sınırlı yöneticininki panelin tamamı çevrilince açılır.
 3. Kendi dalgasına kalan ortak parçalar: `charts.tsx`,
    `same-as-toggle`, `sirket-tipi-formu`, `konsol-notu`, şube görünümü rozeti.
 4. Var olan yöneticinin dili konsolun Yöneticiler penceresinden değiştirilmiyor (kendisi Hesabım'dan seçer); istenirse eklenir.

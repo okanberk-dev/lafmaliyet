@@ -12,6 +12,9 @@
  * 6. İstemci geçişi: dil seçmemiş yönetici mağaza sayfasından (İngilizce) Genel bakış'a bağlantıyla geçince `html[lang]` tr'ye
  *    döner ve büyük harf Türkçe kuralla yazılır ("ALIŞ & GİDER"); İngilizce seçmiş kişide en'e döner.
  * 7. Kullanıcılar: yönetici başkasının dilini verir. 8. Yönetim konsolu: girişi ve kabuğu İngilizce.
+ * 9. İngilizce mağazanın dil seçmemiş müdürü ve personeli: menüdeki her sayfa İngilizce, sayıyı İngilizce yazar; giriş sayfası
+ *    cihazın dilinde kalır, bulunamayan adresin sekmesi de İngilizce, "bazı ekranlar henüz Türkçe" notu yalnız müdürde.
+ *    Hesabım'dan Türkçeye geçer, sonraki girişte de Türkçedir; Varsayılan mağazasının diline döndürür. Türkiye mağazasının personeli Türkçe görür.
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
  *   DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/predeploy.ts
@@ -27,12 +30,13 @@ import { join } from "node:path";
 
 import postgres from "postgres";
 
-import { DIL_ONERI_CEREZI } from "../src/lib/dil/cerez";
+import { DIL_ONERI_CEREZI, OTURUM_DILI_CEREZI } from "../src/lib/dil/cerez";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { BRANCH_COOKIE } from "../src/lib/branches";
+import { NAV_FOOTER, NAV_GROUPS } from "../src/components/panel/nav";
 
-import { durul, girisYap, hazirla, MAGAZA, sunucuAc, sunucuKapat, tarayiciAc, type Sayfa } from "./dil-e2e-ortak";
+import { durul, girisYap, hazirla, MAGAZA, magazaHazirla, sunucuAc, sunucuKapat, tarayiciAc, type Sayfa } from "./dil-e2e-ortak";
 import { isLocalDbUrl } from "./test-db";
 
 const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
@@ -74,6 +78,7 @@ async function main() {
   const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
   const parola = randomBytes(18).toString("base64url");
   const k = await hazirla(sql, parola);
+  const m = await magazaHazirla(sql, parola);
   const dilOf = async (id: number) => (await sql<{ locale: string | null }[]>`SELECT locale FROM users WHERE id = ${id}`)[0].locale;
   const sunucu = await sunucuAc(process.cwd(), PORT, DB_URL, randomBytes(32).toString("hex"));
   const tarayici = await tarayiciAc();
@@ -241,6 +246,62 @@ async function main() {
     await girisYap(c, k.asil.eposta, parola);
     denetle((await langBekle(c, "en")) && /Management console/.test(await metin(c, "body")), "konsolun kabuğu İngilizce");
     await goruntu(c, "konsol-en");
+
+    console.log("9. İngilizce mağazanın dil seçmemiş müdürü ve personeli");
+    for (const [rol, kisi] of [["manager", m.keMudur], ["staff", m.kePersonel]] as const) {
+      const b = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
+      const p = await b.newPage();
+      p.on("pageerror", sayfaHatasi);
+      const aynaVar = async () => (await b.cookies()).some((x) => x.name === OTURUM_DILI_CEREZI && x.value === "en");
+      await p.goto(`${BASE}/giris?parola=yeni`, { waitUntil: "networkidle" });
+      denetle((await lang(p)) === "tr", `${rol}: giriş sayfası cihazın dilinde`);
+      await girisYap(p, kisi.eposta, parola);
+      denetle((await langBekle(p, "en")) && (await aynaVar()), `${rol}: seçmeden kabuk İngilizce`);
+      denetle(!/Use English|Türkçe kullanılsın/.test(await metin(p, "body")), `${rol}: soru yok`);
+      const yollar = [...new Set([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].filter((x) => (x.roles as readonly string[]).includes(rol)).map((x) => x.href.split("#")[0]))];
+      // Bulunamayan adres rolün açabildiği bir bölümün altında: açamadığı adres kendi ana sayfasına döner
+      for (const yol of [...yollar, "/panel/hesap", "/panel/kasa/yok"]) {
+        await p.goto(`${BASE}${yol}`, { waitUntil: "networkidle" });
+        await durul(p);
+        denetle((await lang(p)) === "en", `${rol} ${yol}: html[lang] en`);
+        await ingilizce(p, `${rol} ${yol}`, "body");
+        const ad = await p.evaluate<string>("document.title");
+        denetle(turkceKalanlar(ad, TURKCE_ASCII).length === 0, `${rol} ${yol}: sekmenin adı (${ad})`);
+        if (yol === "/panel/kasa/yok") denetle(ad === "Page not found · Asil admin panel", `${rol} ${yol}: ${ad}`);
+        if (yol === "/panel/hesap") denetle(/Some screens are still in Turkish/.test(await metin(p)) === (rol === "manager"), `${rol}: Türkçe kalan ekran notu`);
+      }
+      // Kasa raporu'nun kutusu İngilizce yazımı okur, Türkçe yazımı tahmin etmez
+      await p.goto(`${BASE}/panel/kasa`, { waitUntil: "networkidle" });
+      await durul(p);
+      if (rol === "manager") await p.click("main a:has-text('Enter the report'), main button:has-text('Enter the report')");
+      await p.waitForSelector("main [id$='k-cash']", { timeout: 15_000 }).catch(() => {});
+      await p.fill("main [id$='k-cash']", "1,250.50").catch(() => denetle(false, `${rol}: Kasa raporu'nun nakit kutusu bulunamadı`));
+      denetle(/1,250\.50/.test(await p.evaluate<string>("document.querySelector(\"main [id$='k-cash']\")?.value ?? ''")) && !/1\.250,50/.test(await metin(p)), `${rol}: tutar İngilizce yazımla`);
+      await goruntu(p, `magaza-${rol}-kasa`);
+      // Türkçeye geçiş, sonraki giriş, geri dönüş
+      await p.goto(`${BASE}/panel/hesap`, { waitUntil: "networkidle" });
+      await durul(p);
+      await isaretle(p);
+      await sec(p, "tr", "main");
+      denetle((await langBekle(p, "tr")) && (await yenilenmedi(p)) && (await dilOf(kisi.id)) === "tr" && !(await aynaVar()), `${rol}: Türkçe seçti, kabuk Türkçe`);
+      await p.goto(`${BASE}/panel/kasa`, { waitUntil: "networkidle" });
+      await durul(p);
+      denetle((await lang(p)) === "tr" && /Kasa/.test(await metin(p)), `${rol}: Türkçe seçen kişinin sayfaları Türkçe`);
+      await b.clearCookies();
+      await p.goto(`${BASE}/giris`, { waitUntil: "networkidle" });
+      await girisYap(p, kisi.eposta, parola);
+      denetle((await langBekle(p, "tr")) && !(await aynaVar()), `${rol}: sonraki girişte de Türkçe`);
+      await sql`UPDATE users SET locale = NULL WHERE id = ${kisi.id}`;
+      await p.goto(`${BASE}/panel/hesap`, { waitUntil: "networkidle" });
+      denetle(await langBekle(p, "en"), `${rol}: seçimi kalkınca mağazasının dili`);
+      await b.close();
+    }
+    const tb = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
+    const t = await tb.newPage();
+    await t.goto(`${BASE}/giris`, { waitUntil: "networkidle" });
+    await girisYap(t, m.trPersonel.eposta, parola);
+    denetle((await lang(t)) === "tr" && !(await tb.cookies()).some((x) => x.name === OTURUM_DILI_CEREZI), "Türkiye mağazasının personeli Türkçe görür, çerezi yok");
+    await tb.close();
   } finally {
     await tarayici.close();
     await sunucuKapat(sunucu);

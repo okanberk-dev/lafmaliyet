@@ -16,12 +16,15 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import { and, desc, eq } from "drizzle-orm";
 
 import { MOBILE_MONEY_TEXT, type CashReportFields } from "../src/lib/cash-report";
+import { cozHata } from "../src/lib/dil/hata";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
 import * as s from "../src/server/db/schema";
 
 import { BUGUN, girisYap, KENYA, kur, type Ortam, yeniIstek } from "./helpers/para-altin-db";
 
 const URL_ = process.env.KASA_MOBIL_TEST_DATABASE_URL;
+/** Kenya mağazasının dil seçmemiş personeli iletiyi İngilizce okur (docs/DIL.md) */
+const ASAN = cozHata(MOBILE_MONEY_TEXT.over, "en");
 const hata = (r: unknown) => ((r as { ok: boolean }).ok ? null : (r as { error: string }).error);
 const duz = (t: string) => t.replace(/\u00a0/g, " ");
 
@@ -122,9 +125,9 @@ describe("Kasa isteklerinde mobil para", { skip: !URL_ && "KASA_MOBIL_TEST_DATAB
 
   test("Diğer eski mobil paranın altına düşerken mobil para da düşürülürse onaylanır; Diğer'i aşan öneri istekte reddedilir", async () => {
     const asan = await oner({ zTotal: 777_777 + 20_000, other: 20_000, mobileMoney: 20_001 });
-    assert.equal(hata(asan), MOBILE_MONEY_TEXT.over);
+    assert.equal(hata(asan), ASAN);
     // Alanı göndermeyen sayfa: kayıtlı 25.000 yeni Diğer'i aşar, istek onaylanamaz hâlde açılmaz
-    assert.equal(hata(await oner({ zTotal: 777_777 + 20_000, other: 20_000 })), MOBILE_MONEY_TEXT.over);
+    assert.equal(hata(await oner({ zTotal: 777_777 + 20_000, other: 20_000 })), ASAN);
     assert.equal((await o.db.select().from(s.staffRequests)).length, 0);
     const r = await oner({ zTotal: 777_777 + 20_000, other: 20_000, mobileMoney: 15_000 });
     assert.ok(r.ok, hata(r) ?? "");
@@ -209,7 +212,7 @@ describe("Kasa isteklerinde mobil para", { skip: !URL_ && "KASA_MOBIL_TEST_DATAB
     const gec = async () => (await o.db.select().from(s.cashReports).where(and(eq(s.cashReports.branchId, KENYA.id), eq(s.cashReports.date, GEC))))[0];
 
     test("mobil parayla açılır, kartta ve kişinin formunda görünür, onaylanınca aynı değerle yazılır", async () => {
-      assert.equal(hata(await gonder(30_001)), MOBILE_MONEY_TEXT.over);
+      assert.equal(hata(await gonder(30_001)), ASAN);
       const r = await gonder(25_000);
       assert.ok(r.ok, hata(r) ?? "");
       const { lateRequestFor } = await import("../src/server/data/cash-late");

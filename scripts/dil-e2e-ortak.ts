@@ -36,6 +36,7 @@ export interface Baglam {
   newPage(): Promise<Sayfa>;
   addCookies(c: Record<string, unknown>[]): Promise<void>;
   cookies(): Promise<{ name: string; value: string }[]>;
+  clearCookies(): Promise<void>;
   close(): Promise<void>;
 }
 export interface Tarayici {

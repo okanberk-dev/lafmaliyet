@@ -6,13 +6,17 @@ import { PageHeader } from "@/components/panel/page-header";
 import { Skeleton } from "@/components/ui/misc";
 import { PACKAGING_CATEGORY, RECIPE_PARAMS } from "@/lib/constants";
 import { countGroupOptions } from "@/lib/count-item";
+import { istekDiliCoz } from "@/lib/dil";
 import { datasetCountGroups, datasetIngredientCategories } from "@/lib/ingredient-lists";
 import { listName } from "@/lib/named-list";
 import { pumpHint } from "@/lib/recipe-pump";
 import { adminActor } from "@/lib/roles";
-import { requireCan } from "@/server/auth/dal";
+import { tipliEkran } from "@/lib/sube-tipi";
+import { requireCan, type CurrentUser } from "@/server/auth/dal";
+import { requestUser } from "@/server/auth/istek-kullanicisi";
 import { loadModel } from "@/server/data/dataset";
 import { currentBranchScope } from "@/server/branch-scope";
+import { ekliBaslik } from "@/server/dil";
 import { countPendingByKind, loadMyRequests, pendingByProduct, pendingNewProposals } from "@/server/data/recipe-requests";
 
 import { countComplete, defaultCountMonth } from "../sayim/logic";
@@ -22,7 +26,16 @@ import { ProposeProductButton, type NewProductKit } from "./new-product-sheet";
 import { PrintButton } from "./print-button";
 import { RecipeBook, type MyRequest, type ProposeKit, type RecipeGroup } from "./recipe-book";
 
-export const metadata: Metadata = { title: "Reçete defteri" };
+/**
+ * Defter henüz Türkçe. İngilizce şubenin ekibinde ekran hep kapalıdır (src/lib/dil/ev-ekranlari.ts): kapalı kartın üstündeki başlık
+ * ve sekmenin adı kartla aynı dilde; öbür herkeste null
+ */
+const kapaliBaslik = (user: CurrentUser | null): string | null => (user?.evKaynagi === "sube" && istekDiliCoz(user) === "en" ? tipliEkran("/panel/receteler")!.en : null);
+
+export async function generateMetadata(): Promise<Metadata> {
+  const baslik = kapaliBaslik(await requestUser());
+  return { title: baslik ? ekliBaslik(baslik, "en") : "Reçete defteri" };
+}
 
 export default function RecipeBookPage() {
   return (
@@ -78,15 +91,17 @@ function RecipeBookSkeleton() {
 }
 
 async function RecipeBookContent() {
-  const user = adminActor(await requireCan("kayit.yaz", "isletme"));
+  const kisi = await requireCan("kayit.yaz", "isletme");
+  const user = adminActor(kisi);
   // yönetici-kapsamı: isletme sayfanın kapısı işletme geneli
   const isAdmin = user.role === "admin";
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/receteler", { admin: isAdmin });
   if (kapali) {
+    const baslik = kapaliBaslik(kisi);
     return (
       <>
-        <RecipeBookHeader role={user.role} />
+        {baslik ? <PageHeader title={baslik} path="/panel/receteler" role={user.role} /> : <RecipeBookHeader role={user.role} />}
         {kapali}
       </>
     );

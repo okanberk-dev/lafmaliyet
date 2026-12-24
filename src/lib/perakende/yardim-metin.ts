@@ -44,7 +44,7 @@ interface Kosul {
   ozellik?: "iade" | "mobilpara" | "etiket";
   /** Yalnız bu ülkenin mağazasında */
   ulke?: Ulke;
-  /** Yalnız menüsü ekranın dilinden başka dilde olan mağazada (dil seçmemiş kişi İngilizce mağazada: menü Türkçe) */
+  /** Yalnız menüsü ekranın dilinden başka dilde olan mağazada (dil seçmemiş yönetici İngilizce mağazada: menü Türkçe) */
   dil?: SubeDili;
 }
 
@@ -854,11 +854,16 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
 };
 
 /**
- * Panelin ortak ekranları (Kontrol listeleri, Vardiya) mağazanın değil kişinin dilindedir (docs/DIL.md). Dil seçmeyen kişi
- * İngilizce mağazada Yardım'ı İngilizce okur ama bu ekranları Türkçe görür: yukarıdaki cevaplar düğmeyi Türkçe adı ve karşılığıyla
- * yazar. Ekranı İngilizce olan kişiye bu sorular İngilizce adlarıyla çıkar
+ * Panelin ortak ekranları (Onaylar, Kontrol listeleri, Vardiya) seçili mağazanın değil kişinin dilindedir (docs/DIL.md). Dil
+ * seçmeyen yönetici İngilizce mağazada Yardım'ı İngilizce okur ama bu ekranları Türkçe görür: yukarıdaki cevaplar düğmeyi Türkçe adı ve
+ * karşılığıyla yazar. Ekranı İngilizce olan kişiye (English seçen; dil seçmemişse İngilizce mağazanın müdürü ve personeli) bu
+ * sorular İngilizce adlarıyla çıkar. Kullanıcılar ekranı henüz Türkçe: `hesap-ac` iki okuyanda da Türkçe adı yazar
  */
-const EKRANI_INGILIZCE: Pick<MagazaYardimMetinleri["soru"], "liste-gecmis" | "liste-duzenle" | "vardiya" | "vardiya-yaz"> = {
+const EKRANI_INGILIZCE: Pick<MagazaYardimMetinleri["soru"], "istek-onay" | "liste-gecmis" | "liste-duzenle" | "vardiya" | "vardiya-yaz"> = {
+  "istek-onay": {
+    s: "Approving staff requests",
+    c: "Staff requests about the cash report (corrections, late reports, cash taken out, closed days) wait in {yol:/panel/onaylar} in the menu, in the store's currency. Read the card, then press **Approve** or **Reject**. If an amount in a late report is wrong, press **Correct and approve**.",
+  },
   "liste-gecmis": {
     s: "What was missing on yesterday's checklist?",
     c: `The **History** tab of {yol:/panel/kontrol} shows staff the last ${en(STAFF_HISTORY_DAYS)} days: who filled in the list, when, and which items are missing. It is read-only.`,
@@ -878,7 +883,7 @@ const EKRANI_INGILIZCE: Pick<MagazaYardimMetinleri["soru"], "liste-gecmis" | "li
 };
 const EN_EKRANI_INGILIZCE: MagazaYardimMetinleri = { ...MAGAZA_YARDIM_METINLERI.en, soru: { ...MAGAZA_YARDIM_METINLERI.en.soru, ...EKRANI_INGILIZCE } };
 
-/** Yardım'ın dilindeki metin (tanınmayan dil Türkçe); `ekranDili`: panelin ortak ekranlarının dili, kişinin (seçmemişse Türkçe) */
+/** Yardım'ın dilindeki metin (tanınmayan dil Türkçe); `ekranDili`: panelin ortak ekranlarının dili (`istekDili`: kişinin seçimi, yoksa kilitli olduğu şubenin dili, yoksa Türkçe) */
 export function magazaYardimMetinleri(dil: string | null | undefined, ekranDili: SubeDili = "tr"): MagazaYardimMetinleri {
   if (dil === "en" && ekranDili === "en") return EN_EKRANI_INGILIZCE;
   return MAGAZA_YARDIM_METINLERI[dil === "en" ? "en" : "tr"];

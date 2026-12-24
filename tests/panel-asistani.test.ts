@@ -17,6 +17,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "zod";
 
 import { MarkdownView } from "../src/components/panel/assistant/markdown-view";
+import { kabukMetin } from "../src/components/panel/kabuk-metin";
 import { NAV_FOOTER, NAV_GROUPS } from "../src/components/panel/nav";
 import { EXCERPT_MAX, foldText, queryWords, searchKnowledge } from "../src/lib/assistant/knowledge";
 import { compileKnowledge, EXCLUDED_DOCS, plainDoc, SECTION_MAX, stripHtmlComments } from "../src/lib/assistant/knowledge-build";
@@ -952,7 +953,10 @@ test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyalar
   // Düğme sunucuda yöneticiye ve müdüre (AS1-6: müdürde fiş ve sesli sekme yok); panel düzeninde bir kez, Suspense içinde
   const gate = read("src/components/panel/assistant/assistant-gate.tsx");
   assert.match(gate, /if \(!user \|\| \(user\.role !== "admin" && user\.role !== "manager"\)\) return null;/);
-  assert.match(gate, /if \(user\.role === "manager"\) return <PanelAssistant userId=\{user\.id\} branch=\{scope\} para=\{birim\} rol="manager" \/>;/);
+  assert.match(gate, /if \(user\.role === "manager"\) return <PanelAssistant userId=\{user\.id\} branch=\{scope\} para=\{birim\} rol="manager" dugmeAdi=\{dugmeAdi\} \/>;/);
+  // Düğmenin adı kabuğun dilinde, telefondaki sekmeyle aynı metin (docs/DIL.md)
+  assert.match(gate, /const dugmeAdi = kabukMetin\(await istekDili\(\)\)\.asistan;/);
+  assert.deepEqual([kabukMetin("tr").asistan, kabukMetin("en").asistan], ["Panel asistanı", "Panel assistant"]);
   const layout = read("src/app/panel/layout.tsx");
   assert.equal((layout.match(/<PanelAssistantGate \/>/g) ?? []).length, 1);
   assert.match(layout, /<Suspense fallback=\{null\}>\s*<PanelAssistantGate \/>\s*<\/Suspense>/);
@@ -960,7 +964,7 @@ test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyalar
   const route = read("src/app/api/asistan/route.ts");
   assert.match(route, /export const maxDuration = 60;/);
   const widget = read("src/components/panel/assistant/panel-assistant.tsx");
-  assert.match(widget, /aria-label="Panel asistanı"/);
+  assert.match(widget, /aria-label=\{dugmeAdi\}\s+title=\{`\$\{dugmeAdi\} \(⌘J \/ Ctrl\+J\)`\}/);
   assert.match(widget, /bottom-\(--assistant-bottom\)/);
   assert.match(widget, /no-print/);
   assert.match(widget, /e\.key === "Escape"/);

@@ -17,17 +17,22 @@ köprü [ASILPOS.md](ASILPOS.md) › Kişi dilleri.
 | Panel asistanının yanıtı | panelin kabuğuyla aynı ([ASISTAN.md](ASISTAN.md) › Yanıtın dili) |
 
 **Davet ve parola bağlantısı** kişinin ileti dilini taşır (`accessLink`, `iletiDiliOf`): İngilizceyse adresin sonunda `&dil=en`
-vardır, kişi kendi cihazında parola sayfasını İngilizce açar; Türkçede adres değişmez.
+vardır, kişi kendi cihazında parola sayfasını İngilizce açar; Türkçede adres değişmez. Adresteki dil yalnız o sayfanındır:
+cihaza yazılmaz, oradan geçilen giriş sayfası cihazın dilinde açılır.
 
 **Şubesinden gelen dil** (`evDili`): şubesine kilitli müdür ve personelde şubesinin dili; şubelerle sınırlı yöneticide bütün
-şubeleri İngilizceyse İngilizce, karışıksa yok. Kapıları `EV_DILI_KAPILARI`'dadır (`src/lib/dil/index.ts`). İletilerinki 0.148.0'dan beri **açık**, ekranlarınkiler **kapalı**: dil
-seçmemiş kimse yarı çevrilmiş panel görmez. İletilerin kuralı ve gönderim [BILDIRIMLER.md](BILDIRIMLER.md) › Alıcının dili.
+şubeleri İngilizceyse İngilizce, karışıksa yok. Kapıları `EV_DILI_KAPILARI`'dadır (`src/lib/dil/index.ts`). İletilerinki 0.148.0'dan,
+şubesine kilitli müdür ve personelin ekranlarınınki 0.150.0'dan beri **açık**: İngilizce mağazanın dil seçmemiş ekibi panelin tamamını İngilizce
+görür, Türkçe isteyen kişi Hesabım › Dil'den Türkçe'yi seçer (seçimi hep önde gelir), Varsayılan şubesinin diline döndürür. Dil
+seçmemiş kimse yarı çevrilmiş ekran görmez: açabildiği bir ekran henüz çevrilmemiş şubede (`eksikSube`, `src/lib/dil/ev-ekranlari.ts`)
+ve sınırlı yöneticide ekran kapısı kapalıdır. İletilerin kuralı ve gönderim [BILDIRIMLER.md](BILDIRIMLER.md) › Alıcının dili.
 
 | Kapı | Kim | Açılma koşulu | Bugün |
 | --- | --- | --- | --- |
-| `ekran.sube` | İngilizce şubeye kilitli müdür ve personel | açabildikleri bütün ekranlar çevrilmiş | kapalı |
+| `ekran.sube` | İngilizce şubeye kilitli müdür ve personel (bütün mağazalar, yurt dışı kafesi) | açabildikleri bütün ekranlar çevrilmiş | açık (0.150.0) |
+| `ekran.eksikSube` | İngilizce seçilmiş Türk lirası kafesinin müdürü ve personeli | Reçete defteri çevrilmiş; çevrilince listeden çıkar, şube `ekran.sube`'ye geçer | kapalı |
 | `ekran.kapsam` | bütün şubeleri İngilizce olan sınırlı yönetici | panelin tamamı çevrilmiş | kapalı |
-| `ileti` | ikisi birden | bütün e-posta ve bildirim şablonları çevrilmiş | açık |
+| `ileti` | hepsi | bütün e-posta ve bildirim şablonları çevrilmiş | açık |
 
 Şubenin dilinde kalanlar: fişler, müşterinin gördüğü ekranlar, QR menü. Hep Türkçe: muhasebeciye ve devlete giden dosyalar,
 Paraşüt'e yazılan metin, uygulamanın telefondaki adı. Ürün, kişi, tedarikçi adı ve notlar girildiği gibi kalır, çevrilmez.
@@ -57,8 +62,12 @@ Aynı tarayıcıyı sırayla kullananların dili birbirine geçmez. Kişinin dil
 | `OTURUM_DILI_CEREZI` | Oturumdaki kişinin dilinin aynası, yalnız İngilizceyken vardır; çıkışta ve oturum bitince silinir | yalnız `<html lang>`'ı boyamadan önce düzelten betik |
 | `DIL_ONERI_CEREZI` | "Bu hesapta … kullanılsın mı?" sorusu, 10 dakika | girişten sonraki ilk sayfa |
 
+Ayna girişte yazılır: kişinin seçimi, yoksa şubesinin dili (`girisDilKisisi`, `src/server/auth/dal.ts`); Türkçe görende çerez oluşmaz.
+Dil için ek sorgu açılmaz: parola adımı şubeyi zaten okur ve satırı verir, açık oturumu yenileyen işler (ad, parola, öbür oturumlar) oturumdaki
+dili kullanır; yalnız iki adımlı kodla giriş şubeyi bir kez okur.
+
 Soru yalnız düğmeyi **bu girişte** kullanan ve hesabında dil seçili olmayan kişiye, seçtiği dil gördüğünden farklıysa bir
-kez sorulur. Sonraki giriş soruyu siler. Giriş ve çıkış sayfayı yenilemez: düğmenin kullanıldığı bilgisi sekmede durur ve
+kez sorulur: İngilizce mağazanın müdürü TR düğmesine basıp girdiyse Türkçe isteyip istemediği sorulur. Sonraki giriş soruyu siler. Giriş ve çıkış sayfayı yenilemez: düğmenin kullanıldığı bilgisi sekmede durur ve
 oturumun kabuğu çizilince silinir (`src/components/dil/giris-secimi.ts`), aynı sekmede giren sonraki kişiye geçmez.
 
 ## Metin nasıl yazılır
@@ -237,6 +246,8 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 - `tests/dil-ileti.test.ts`: çevrilmiş ekranların çağırdığı eylemlerden ulaşılan her `UserError` iki dilde ya da kayıtlı;
   değişkenle gelen ileti testte kaynağıyla yazılır. `tests/dil-site-hatasi.test.ts`: sitenin bütün iletileri çevriliyor.
 - `tests/dil-cozum*.test.ts`, `tests/dil-cerez.test.ts`, `tests/dil-hesap-db.test.ts`: sıra, kapılar, çerezler, seçim.
+- `tests/dil-magaza-yollari.test.ts`: şubenin ekran kapısının ön koşulu; her ülke ve iş türünde müdürün ve personelin açabildiği
+  çevrilmemiş yolu adıyla yazar.
 - `tests/dil-sabit-db.test.ts`: kimse dil seçmediyse kasaya giden yanıt bayt bayt aynı; kasayla sözleşme.
 - `tests/dil-ileti-hesap.test.ts`, `-kasa`, `-ozet`, `-haftalik`, `-personel`: her iletinin iki dilde kurulmuş örneği; Türkçesi eskisiyle aynı,
   İngilizcesinde konu, ön izleme, gövde, düğme ve düz metin aynı dilde. `tests/dil-ileti-db.test.ts`, `tests/dil-ileti-zil-db.test.ts`:
@@ -264,7 +275,7 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
   ve ödeme girer; günlük ekranlarda Türkçe sözcük ve yatay taşma aranır.
 - `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı; kafenin yanında Türkiye mağazasının müdürü ve personeli de.
-  `scripts/dil-magaza-e2e.ts`: Kenya mağazasının İngilizce seçmiş müdürü ve personeli telefonda mağazanın her yolunu, her
+  `scripts/dil-magaza-e2e.ts`: Kenya mağazasının dil seçmemiş müdürü ve personeli telefonda mağazanın her yolunu, her
   belge durumunu ve sayfadaki her düğmeyi açar; Türkçe sözcük ve kafenin adı aranır. Mağaza seçili yönetici de aynı
   sayfaları, Satışlar'ı ve Kaçak raporunu açar. CI işi değildirler; ekran çeviren her
   PR'da koşulur.
@@ -295,7 +306,7 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 | Personelin Yardım'ı | İki dilde (kafede ve mağazada) |
 | Yardım | Mağazanınki başlığıyla iki dilde (kişinin ya da şubenin dilinde); kafenin yöneticisininki ve mağazada yöneticinin işletme geneli cevapları Türkçe |
 | Zildeki satırlar, e-postalar, telefon bildirimleri | İki dilde (alıcının dilinde); kişinin yazdığı ad ve not yazıldığı gibi. E-posta günlüğü ve işlem geçmişi Türkçe |
-| Panel asistanı | Yanıtı iki dilde; penceresi, onay kartları ve bilgi tabanı Türkçe |
+| Panel asistanı (yönetici ve müdür) | Yanıtı ve düğmesinin adı iki dilde; penceresi, onay kartları ve bilgi tabanı Türkçe |
 | Geçiş gününün satırları, reddedilen gün sonu, mağazanın stok koduyla sayımı ve kasaya gidiş süresi | İki dilde (kişinin, seçmemişse şubenin dilinde); konsoldaki satır Türkçe |
 | Kasa raporu (form, ay, Teslim defteri, AsilPOS ve eski kasa günleri, kapalı günler, istekler) | İki dilde; e-postası alıcının, WhatsApp metni şubenin dilinde. Kayıt Türkçe durur; sistemin kendi yazdığı (raporu gönderen "AsilPOS (otomatik)", otomatik not, teslimin "Banka"sı, "Neye çıktı" notundaki teslim ve önceki gün nakit iadesi) gösterilirken çevrilir (`yazarDilinde`, `otomatikNotDilinde`, `handedToText`, `cashOutNoteText`), kişinin yazdığı ad ve not olduğu gibi. "Neye çıktı" notu yalnız günün satırlarından ya da AsilPOS'un yazdığı notla aynıysa sistemindir (`cashOutNoteAuto`); raporu gönderenin adına bakılmaz |
 | Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok, Geçmiş dönem | İki dilde; işlem geçmişi ve indirilen dosya Türkçe |
@@ -304,8 +315,8 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 ## Mağaza müdürünün ve personelinin yolları
 
 Perakende şubesine kilitli müdürün ve personelin açabildiği yolların tamamı (rol: `canOpen`, şubenin tipi: `ekranTipteAcik`,
-para birimi: `ekranParadaAcik`). Şubenin dilinin bütün panele geçmesi (`ekran.sube` kapısı) bu listenin tamamının çevrilmesini
-ister. Bir yol eklenince `tests/dil-magaza-yollari.test.ts` kırılır: önce çevirisi ve bu satır, sonra kapı.
+para birimi: `ekranParadaAcik`). Şubenin dilinin bütün panele geçmesi (`ekran.sube` kapısı, 0.150.0'dan beri açık) bu listenin
+tamamının çevrilmiş olmasını ister. Bir yol eklenince `tests/dil-magaza-yollari.test.ts` kırılır: çevirisi ve bu satır aynı işte yazılır.
 
 | Yol | Kim | Çevrildiği iş |
 | --- | --- | --- |
@@ -323,4 +334,5 @@ ister. Bir yol eklenince `tests/dil-magaza-yollari.test.ts` kırılır: önce ç
 | `/panel/magaza/urunler` (ürün, yeni, içe aktarma), `/panel/magaza/stok`, `/panel/magaza/depolar`, `/panel/magaza/depolar/[id]` | Müdür | `dil-magaza` (#614) |
 
 Listede Türkçe kalan yol yoktur (0.146.0'dan beri). Kafeye özel ekranlar (Siparişler, Karaoke, Zayi & ikram, Reçete defteri,
-Stok sayımı) mağazada kapalıdır; adresleri "Bu şubede kullanılmıyor" kartını gösterir.
+Stok sayımı) mağazada kapalıdır; adresleri "Bu şubede kullanılmıyor" kartını gösterir, başlığı da kartla aynı dildedir. Kafede müdürün ve personelin açabildiği tek
+çevrilmemiş ekran Reçete defteridir; yurt dışı kafesinde kapalıdır.

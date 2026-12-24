@@ -294,6 +294,9 @@ yapılır"; parola hiç sorulmaz ve denenmez.
 | Kendi dili (Türkçe, İngilizce; [DIL.md](DIL.md)) | `kisiDiliniKaydet`, konsolda `konsolDiliniKaydet` | ✓ (parolasız) | ✓ (parolasız) |
 | Müdür ve personelin dili | `saveUser`, `createUser` › `locale` | ✓ | ✓ (parolasız) |
 
+Dil seçmemiş müdür ve personel paneli şubesinin dilinde görür: İngilizce mağazada İngilizce, kafelerde Türkçe. Yönetici dil
+seçmediyse hep Türkçe görür ([DIL.md](DIL.md) › Hangi dil geçer).
+
 Değişmeyenler: kendi hesabını pasif yapmak, yöneticiliğini almak, silmek, kendi parolasını ve e-postasını Kullanıcılar'dan
 değiştirmek yine yasak (Hesabım'da); son yönetici kuralı ("En az bir aktif yönetici kalmalı") aynen; asıl yöneticinin
 hesap koruması aynen (o hesapta önce o ret gelir). Parola onayının durumları (`src/lib/step-up.ts`) değişmedi.

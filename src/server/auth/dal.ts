@@ -11,6 +11,7 @@ import { needsTwoFactorSetup, TWO_FACTOR_SETUP_PATH } from "@/lib/admin-security
 import type { Role } from "@/lib/constants";
 import { isAnaAdmin, KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi } from "@/lib/asil-yonetici";
 import { evDiliCoz, istekDiliCoz, type Dil, type EvKaynagi, type KisiDiliGirdisi } from "@/lib/dil";
+import { subeEkranlariTamam } from "@/lib/dil/ev-ekranlari";
 import { personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import { BRANCH_ROLES, can, homeFor, isAdmin, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
@@ -141,7 +142,7 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   if (!kapsamliHesapMi(hesap)) {
     // Kapsamsız hesap: şube kütüğünün süzgeci oturumu yeniden sormaz (src/server/branches.ts › suzulecekKisi)
     if (tutucu) tutucu.okundu = true;
-    return { ...temel, subeKapsami: null, anaIsletme: false, ...evDiliCoz({ branchId, branchLocale: u.branchLocale, kapsamDilleri: null }) };
+    return { ...temel, subeKapsami: null, anaIsletme: false, ...evDiliCoz({ branchId, branchLocale: u.branchLocale, ekranlarTamam: subeEkranlariTamam({ businessType: u.branchBusinessType, country: u.branchCountry }), kapsamDilleri: null }) };
   }
   if (!tutucu) throw new KapsamTutucusuYok();
   const satirlar = await kapsamSatirlari(u.id);
@@ -149,7 +150,7 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   const kapsam = oturumKapsami(hesap, satirlar)!;
   tutucu.kisi = { role: u.role, subeKapsami: kapsam.subeKapsami, anaIsletme: kapsam.anaIsletme };
   const kapsamDilleri = satirlar.filter((b) => kapsam.subeKapsami.includes(b.id)).map((b) => b.locale);
-  return { ...temel, ...kapsam, ...evDiliCoz({ branchId, branchLocale: null, kapsamDilleri }) };
+  return { ...temel, ...kapsam, ...evDiliCoz({ branchId, branchLocale: null, ekranlarTamam: false, kapsamDilleri }) };
 });
 
 /**
@@ -210,6 +211,28 @@ export async function awaitingTwoFactorSetup(): Promise<boolean> {
 export async function oturumDilKisisi(): Promise<KisiDiliGirdisi | null> {
   const u = await readSessionUser();
   return u && { locale: u.locale, evDili: u.evDili, evKaynagi: u.evKaynagi };
+}
+
+/**
+ * Girişte, oturum kurulmadan, kişinin dili için gerekenler: şubeye kilitli ve dil seçmemiş hesapta şubesinin dili de (oturumla
+ * aynı kural), öbür hesapta ek okuma yok. Sınırlı yöneticinin şubeleri okunmaz: ekran kapısı kapalı. Şubeyi zaten okumuş
+ * çağıran satırı verir (`sube`), ikinci kez okunmaz
+ */
+export async function girisDilKisisi(
+  user: { role: Role; branchId?: string | null; locale?: Dil | null },
+  sube?: Pick<typeof s.branches.$inferSelect, "locale" | "country" | "businessType">,
+): Promise<KisiDiliGirdisi> {
+  // yönetici-kapsamı: muaf kişinin kendi şubesinin dili (veri değil)
+  const branchId = (BRANCH_ROLES as readonly string[]).includes(user.role) ? (user.branchId ?? null) : null;
+  if (user.locale || !branchId) return { locale: user.locale };
+  const [b] = sube
+    ? [sube]
+    : await getDb()
+        .select({ locale: s.branches.locale, country: s.branches.country, businessType: s.branches.businessType })
+        .from(s.branches)
+        .where(eq(s.branches.id, branchId))
+        .limit(1);
+  return { locale: null, ...(b && evDiliCoz({ branchId, branchLocale: b.locale, ekranlarTamam: subeEkranlariTamam(b), kapsamDilleri: null })) };
 }
 
 /** Oturum yoksa ya da geçersizse giriş sayfası (requireUser ve requireSignedIn ortak) */
@@ -426,16 +449,17 @@ async function revokeSession(session: SessionPayload | null) {
 /**
  * Bu tarayıcıya yeni oturum. Tarayıcıda önceki bir oturum varsa (ad değişikliği, oturumların yenilenmesi, ortak
  * tablette sıradaki kişinin girişi) o oturum da kapatılır: yerine yenisi geldi, eski çerezin kopyası geçmesin.
+ * `kisi`: şubesinden gelen dili zaten bilen çağıran (giriş, açık oturum) verir, şube yeniden okunmaz.
  */
-export async function startSession(user: { id: number; name: string; role: Role; sessionVersion: number; locale?: Dil | null }) {
+export async function startSession(user: { id: number; name: string; role: Role; sessionVersion: number; locale?: Dil | null; branchId?: string | null }, kisi?: KisiDiliGirdisi) {
   const token = await signSession({ sub: String(user.id), name: user.name, role: user.role, sv: user.sessionVersion });
   const jar = await cookies();
   await revokeSession(await verifySession(readCookie(jar, SESSION_COOKIE, LEGACY_COOKIES.session.name)));
   drop(jar, PENDING_COOKIE, LEGACY_COOKIES.pending);
   if (LEGACY_COOKIES.session.name !== SESSION_COOKIE) jar.set(LEGACY_COOKIES.session.name, "", { path: "/", maxAge: 0 });
   jar.set(SESSION_COOKIE, token, { ...COOKIE_BASE, sameSite: "lax", maxAge: SESSION_DAYS * 24 * 60 * 60 });
-  // Şubesinden gelen dil burada bilinmez; ayna panel açılınca kendiliğinden doğrulanır (dil-saglayici.tsx)
-  if (user.locale !== undefined) oturumDiliniYaz(jar, istekDiliCoz({ locale: user.locale }));
+  // Ayna kişinin göreceği dilde: seçimi, yoksa İngilizce şubesinin dili; panel açılınca yeniden doğrulanır (dil-saglayici.tsx)
+  if (user.locale !== undefined) oturumDiliniYaz(jar, istekDiliCoz(kisi ? { ...kisi, locale: user.locale } : await girisDilKisisi(user)));
 }
 
 /**

@@ -33,6 +33,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
+import { cozHata } from "../src/lib/dil/hata";
 import { BELGE_DEGISTI, cihazEtiketi, geridekiCihazlar, sayimEylemHatasi } from "../src/lib/perakende/sayim-onay";
 import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
 import { kasaGonderimi } from "../src/lib/perakende/stok-kasa";
@@ -246,7 +247,7 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     await oturum(kisi.personel);
     const surum = (await belgeOku(sayim)).surum;
     const eski = await eylem.stokSayiminiBitir(sayim, surum - 1);
-    assert.deepEqual([eski.ok, !eski.ok && eski.error], [false, BELGE_DEGISTI]);
+    assert.deepEqual([eski.ok, !eski.ok && eski.error], [false, cozHata(BELGE_DEGISTI, "en")]);
     assert.equal((await belgeOku(sayim)).durum, "sayiliyor");
     const bit = await eylem.stokSayiminiBitir(sayim, surum);
     assert.ok(bit.ok, !bit.ok ? bit.error : "");

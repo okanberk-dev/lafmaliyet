@@ -210,7 +210,7 @@ interface Okuyan {
   kisi: KapsamKisisi | null;
   /** Yardım'ın dili (`magazaDili`: kişinin seçimi, yoksa şubenin dili); verilmezse şubenin dili */
   dil?: SubeDili;
-  /** Menünün dili (`istekDili`): dil seçmemiş kişide Türkçe. Menü de İngilizceyse menüdeki adların karşılıkları listelenmez, ortak ekranların düğmeleri İngilizce adıyla yazılır */
+  /** Menünün dili (`istekDili`): dil seçmemiş yöneticide Türkçe. Menü de İngilizceyse menüdeki adların karşılıkları listelenmez, ortak ekranların düğmeleri İngilizce adıyla yazılır */
   menuDili?: SubeDili;
 }
 
