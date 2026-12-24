@@ -257,7 +257,7 @@ test("küçülen ve sıkışan yazılar birbirine, fiyata ve çubuklara binmez",
     for (const birim of ["", "/ metre"]) {
       for (let n = 1; n <= 24; n++) {
         const e = etiket({ ad: "Örgü Yastık ".repeat(n).trim(), nitelik: "Kırık Beyaz Çizgili · 200x220 cm", fiyat: "12,500 KES", birim });
-        const c = etiketYerlesimi(e, boy, yaziEni).filter((x) => x.tur === "cubuk" || !/^\d+$/.test(x.metin));
+        const c = etiketYerlesimi(e, boy, yaziEni).filter((x) => x.tur !== "yazi" || !/^\d+$/.test(x.metin));
         const [w, h] = [mm(ETIKET_KAGITLARI[boy].en), mm(ETIKET_KAGITLARI[boy].boy)];
         for (const [i, x] of c.entries()) {
           const a = kutu(x);
