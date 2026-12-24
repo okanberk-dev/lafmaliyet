@@ -1,5 +1,6 @@
 // Mağazanın ürün sayfası: kaydettikten sonra sayfa yenilenir ve form yeni değerlerle baştan kurulur; "Kaydedildi" notu buna
 // rağmen durur (src/components/magaza/urun-formu.tsx › DuzenlenenUrunFormu). Bir alan değişince ya da sayfadan ayrılınca kalkar.
+// Fiyat düşürülünce eski fiyatı liste fiyatına yazma önerisi: yalnız alanı doldurur, Kaydet'e dek hiçbir şey gitmez.
 // Çalıştırma: npx tsx --test tests/magaza-urun-formu.test.ts
 
 import assert from "node:assert/strict";
@@ -35,7 +36,7 @@ test("Kaydedildi notu yenilemeyle baştan kurulan formda da görünür; alan de�
   const { DuzenlenenUrunFormu } = await import("../src/components/magaza/urun-formu");
   const ortam = sahteOrtam();
   try {
-    const sabit = { subeId: "nairobi", dil: "en" as const, currency: "KES", kesir: 0, maliyet: false, kategoriOnerileri: [], vergi: kdvGorunumu("KE", "en", null), azVarsayilan: 5, okuyucu: false };
+    const sabit = { subeId: "nairobi", dil: "en" as const, currency: "KES", yerel: "en-KE", kesir: 0, maliyet: false, kategoriOnerileri: [], vergi: kdvGorunumu("KE", "en", null), azVarsayilan: 5, okuyucu: false };
     const sayfa = sahne(DuzenlenenUrunFormu, { ...sabit, urun: urun() });
     const formOgesi = () => sayfa.tek((e) => turAdi(e) === "UrunFormu", "form");
     const ac = () => sahne(formOgesi().type as (p: object) => ReactNode, formOgesi().props);
@@ -82,7 +83,7 @@ test("fiyatı 0 olan ürün: alanın altında uyarı, kayıt açık; kayıttan s
       ["en", "A product priced 0 is not sent to the till and cannot be sold", "Reaches the till within 10 minutes; Actions › Refresh products on the till fetches it at once"],
       ["tr", "Fiyatı 0 olan ürün kasaya gitmez, satılamaz", "Kasaya en çok 10 dakikada gider; kasada İşlemler › Ürünleri yenile hemen getirir"],
     ] as const) {
-      const sabit = { subeId: "nairobi", dil, currency: "KES", kesir: 0, maliyet: false, kategoriOnerileri: [], vergi: kdvGorunumu("KE", dil, null), azVarsayilan: 5, okuyucu: false };
+      const sabit = { subeId: "nairobi", dil, currency: "KES", yerel: "en-KE", kesir: 0, maliyet: false, kategoriOnerileri: [], vergi: kdvGorunumu("KE", dil, null), azVarsayilan: 5, okuyucu: false };
       const ac = (fiyat: number) => {
         const sayfa = sahne(DuzenlenenUrunFormu, { ...sabit, urun: urun({ fiyat }) });
         const formOgesi = () => sayfa.tek((e) => turAdi(e) === "UrunFormu", "form");
@@ -104,6 +105,88 @@ test("fiyatı 0 olan ürün: alanın altında uyarı, kayıt açık; kayıttan s
         form.ciz(formOgesi().props);
         assert.deepEqual(not(), beklenen, `${dil}: ${fiyat}`);
       }
+    }
+  } finally {
+    ortam.kaldir();
+  }
+});
+
+test("fiyat düşürülünce eski fiyatı üstü çizili gösterme önerisi: liste fiyatını doldurur, kendisi hiçbir şey kaydetmez", async () => {
+  const { DuzenlenenUrunFormu } = await import("../src/components/magaza/urun-formu");
+  const ortam = sahteOrtam();
+  try {
+    for (const [dil, currency, yerel, kesir, eski, dusuk, metin, listeAlani] of [
+      ["en", "KES", "en-KE", 0, 1_500_00, "1250", "Show the old price (1,500 KES) struck through", "1500"],
+      ["tr", "TRY", "tr-TR", 2, 1_500_50, "1250,75", "Eski fiyatı (1.500,50 ₺) üstü çizili göster", "1500.50"],
+    ] as const) {
+      const sabit = { subeId: "ornek", dil, currency, yerel, kesir, maliyet: false, kategoriOnerileri: [], vergi: kdvGorunumu("KE", dil, null), azVarsayilan: 5, okuyucu: false };
+      const ac = (o: Parameters<typeof urun>[0]) => {
+        const sayfa = sahne(DuzenlenenUrunFormu, { ...sabit, urun: urun(o) });
+        const p = sayfa.tek((e) => turAdi(e) === "UrunFormu", "form");
+        const form = sahne(p.type as (x: object) => ReactNode, p.props);
+        const alan = (ad: string) => form.tek((e) => e.props["data-alan"] === ad, ad);
+        const yaz = (ad: string, value: string) => {
+          (alan(ad).props.onChange as (e: unknown) => void)({ target: { value } });
+          form.ciz(p.props);
+        };
+        const oneri = () => form.bul((e) => e.props["data-eski-fiyati-goster"] !== undefined);
+        return { form, alan, yaz, oneri, ciz: () => form.ciz(p.props) };
+      };
+      const once = giden.length;
+      const f = ac({ fiyat: eski, listeFiyati: null });
+      assert.deepEqual(f.oneri(), [], "fiyat değişmeden öneri yok");
+      for (const x of ["", "0", "abc", listeAlani, "99999"]) {
+        f.yaz("fiyat", x);
+        assert.deepEqual(f.oneri(), [], `${dil}: "${x}" düşürülmüş fiyat değil`);
+      }
+      f.yaz("fiyat", dusuk);
+      const [dugme] = f.oneri();
+      assert.equal(yazi(dugme).replace(/\s/g, " "), metin);
+      assert.equal(dugme.props.type, "button", "formu göndermez");
+      assert.equal(f.alan("listeFiyati").props.value, "", "kendiliğinden dolmaz");
+      // Basılan düğme kalkar: odak dolan alana geçer
+      let odak = 0;
+      (f.alan("listeFiyati").props.ref as { current: unknown }).current = { focus: () => void odak++ };
+      (dugme.props.onClick as () => void)();
+      f.ciz();
+      assert.equal(odak, 1, "odak liste fiyatı alanında");
+      assert.equal(f.alan("listeFiyati").props.value, listeAlani);
+      assert.equal(f.alan("fiyat").props.value, dusuk, "yeni fiyat yerinde");
+      assert.deepEqual(f.oneri(), [], "dolunca öneri kalkar");
+      assert.equal(giden.length, once, "Kaydet'e basılmadan hiçbir şey gitmez");
+      (f.form.tek((e) => e.type === "form").props.onSubmit as (e: unknown) => void)({ preventDefault() {} });
+      await f.form.bekle();
+      assert.equal(giden.length, once + 1);
+      const { alanlar } = giden[once] as { alanlar: { fiyat: number; listeFiyati: number } };
+      assert.deepEqual([alanlar.fiyat, alanlar.listeFiyati], [dil === "en" ? 1_250_00 : 1_250_75, eski]);
+
+      // Liste fiyatı dolu olan üründe öneri yok: indirimsiz fiyat zaten yazılı
+      const dolu = ac({ fiyat: eski, listeFiyati: eski + 100_00 });
+      dolu.yaz("fiyat", dusuk);
+      assert.deepEqual(dolu.oneri(), []);
+
+      // Satış birimi de değiştiyse eski fiyat başka birimin fiyatıdır: önerilmez, birim geri gelince yine önerilir
+      const birimli = ac({ fiyat: eski, listeFiyati: null });
+      birimli.yaz("satisBirimi", "metre");
+      birimli.yaz("fiyat", dusuk);
+      assert.deepEqual(birimli.oneri(), [], `${dil}: adedin fiyatı metrenin eski fiyatı değil`);
+      birimli.yaz("satisBirimi", "adet");
+      assert.equal(birimli.oneri().length, 1);
+
+      // Birim öneriden sonra değişirse önerinin yazdığı fiyat kalkar; elle yazılan liste fiyatına dokunulmaz
+      const oneriyeBas = () => {
+        (birimli.oneri()[0].props.onClick as () => void)();
+        birimli.ciz();
+        assert.equal(birimli.alan("listeFiyati").props.value, listeAlani);
+      };
+      oneriyeBas();
+      birimli.yaz("satisBirimi", "metre");
+      assert.equal(birimli.alan("listeFiyati").props.value, "");
+      birimli.yaz("satisBirimi", "adet");
+      oneriyeBas();
+      birimli.yaz("listeFiyati", "2000");
+      birimli.yaz("satisBirimi", "metre");
+      assert.equal(birimli.alan("listeFiyati").props.value, "2000");
     }
   } finally {
     ortam.kaldir();

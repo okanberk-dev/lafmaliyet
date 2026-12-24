@@ -364,6 +364,12 @@ aynı çalışır). Arşiv ve arşivden alma onay penceresiyle, aynı sürüm de
 gönderilir, yanında formun açıldığı eşikle: yalnız eşik değişince `rev` artmadığından arada değişmiş eşiği bu yakalar
 ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Az kalan eşiği).
 
+**Eski fiyatı koruma.** Düzenlenen ürünün fiyatı düşürülür ve liste fiyatı boşsa liste fiyatının altında "Eski fiyatı (1,500 KES)
+üstü çizili göster" düğmesi çıkar: ürünün kayıtlı fiyatını liste fiyatı alanına yazar ve odağı o alana taşır. Kaydet'e basılana
+dek hiçbir şey kaydedilmez; istemeyen düğmeye basmaz ya da alanı boşaltır. Eski fiyat kayıtlı satış biriminin fiyatıdır: birim de
+değiştiyse öneri çıkmaz, öneriden sonra değişirse önerinin yazdığı fiyat kalkar, elle yazılan kalır
+(`tests/magaza-urun-formu.test.ts`).
+
 **Alış maliyeti** yalnız yöneticinin formunda çizilir ve gönderilir. Müdürün sayfasına, yanıtına ve HTML'ine girmez (anahtar
 hiç yok: `maliyetsiz`); listede kimseye gösterilmez, Ürün bul'da hiçbir rolde yok.
 
@@ -477,13 +483,26 @@ dilinde kalır, kimin bastığına göre değişmez.
 
 **Etikette:** ürünün adı (dosyadaki gibi: çevrilmez, harfi büyütülmez; satırlara bölünür), renk
 ve ebat, satış fiyatı (`fiyatMetni`: KES tam şilin, TRY kuruşlu; sığmazsa yazısı küçülür, kısalmaz), barkod ve haneleri.
-Metre ve kilogramla satılanda birim fiyatın hemen yanında yazar ("1,250 KES / metre") ve o da kısalmaz. Sığmayan renk ve
+İndirim seçiliyse eski fiyat ve yüzdesi de (aşağıda). Metre ve kilogramla satılanda birim fiyatın hemen yanında yazar ("1,250 KES / metre") ve o da kısalmaz. Sığmayan renk ve
 ebatta önce en uzun değer "…" ile kısalır, ebat gibi kısa değer bütün kalır. Küçük etikette fiyatın yanına sığmayan renk ve
 ebat adın ikinci satırına geçer. **Sığmayan ad:** yazısı küçülür (küçük etikette 5, ortada 7, rafta 9 puntoya kadar; küçük etikette
 gerekirse iki sık satır ad, altında nitelik), yine sığmazsa ortasından "…" ile kısalır: "… Tek Kişilik" ile "… Çift Kişilik" gibi
 yalnız sonu farklı adlar ayrı kalır. Adı ya da niteliği seçilen boyda kısalan ürünler pencerede, tam sığdığı boyla birlikte
 yazar (`etiketKisalir`; pencere ve PDF aynı harf genişlikleriyle ölçer, `src/lib/perakende/etiket-yazi.ts`). Yazı tipi vardiya PDF'ininki (Inter'in Türkçe alt kümesi, `src/server/vardiya/fonts`):
 içinde olmayan karakterin yerine "?" basılır ve pencere hangi ürünler olduğunu söyler.
+
+**İndirim etiketi.** Penceredeki "Eski fiyatı üstü çizili yaz" seçeneği (altında "38 ürün indirimde") yalnız basılacaklarda indirimde ürün
+varsa çıkar, kapalı başlar ve saklanmaz. Eski fiyat ürünün liste fiyatıdır, elle yazılmaz: liste fiyatı satış fiyatından büyük
+olan ürünün etiketinde üstü çizili durur, satış fiyatı büyük yazılır (`indirimdeMi`). Öbür ürünlerin etiketi olağandır.
+Yanındaki yüzde (siyah zeminde "-16%") aşağı yuvarlanır, %1'in altındaysa yazmaz (`etiketYuzdesi`): etiket indirimi olduğundan
+büyük göstermez. Fiyat, indirim yüzdesinin şubenin adımına yuvarlanmışıysa o yüzde yazar (12.990 KES'e %15 → 11.042 KES, "-15%";
+fark en çok çeyrek puan). Raf etiketinde eski fiyat satış fiyatının üstünde, öbür iki boyda aynı satırdadır. Yer dar kalırsa önce yüzde
+düşer, küçük etikette renk ve ebat adın altına geçer; iki fiyat da kısalmaz, sığmazsa yazıları küçülür. Barkod ve adın sığma
+kuralı indirimsiz etiketinkiyle aynıdır. Seçenek kapalıyken dosya bu seçenekten önceki sürümünkiyle bayt bayt aynıdır
+(`tests/magaza-etiket.test.ts` dosyaların özetini sabit tutar).
+
+**Kasa ile etiket.** Panelin etiketi panelin fiyatını basar; kasa yeni fiyatı ürünleri yenileyince alır (§7). Pencere bunu her
+zaman yazar: "Kasa yeni fiyatı ürünleri yenileyince alır; etiketi ondan önce rafa koymayın".
 
 | Boy | Ölçü | Sayfada | Çizgi (EAN-13) |
 | --- | --- | --- | --- |
@@ -513,13 +532,13 @@ yazılır, arada barkodu yazıldıysa olduğu gibi kalır ve pencere söyler. Bi
 sıraya sokar, her biri kendi ayırdığı kodları yazar. Pencere 25'erli partilerle ilerler; yarıda kalırsa verilen kodlar geçerlidir, yeniden basınca kalanlara verilir. Kod
 yalnız bu şubede geçerlidir: başka mağaza aynı kodu başka ürüne verebilir.
 
-**PDF ucu** `POST /api/magaza/etiket` (`{ sube, hedef, boy, kopya, baslangic }`): oturum, `katalog.yonet`, panelin kendi sayfası
+**PDF ucu** `POST /api/magaza/etiket` (`{ sube, hedef, boy, kopya, baslangic, indirim? }`; `indirim` yalnız seçilince `true`): oturum, `katalog.yonet`, panelin kendi sayfası
 (Origin = Host); ret `{ metin }`.
 
 **Ölçüm (geliştirme bilgisayarı, 22 Aralık 2026):** 5.000 ayrı ürünün etiketi boşta 2,5-3,6, yük altında 4-7 saniyede çizilir,
 dosya 0,9-1,0 MB (tek yanıtın sınırı 4,5 MB, ucun süresi 60 saniye); kataloğun tamamı (1.400 ürün) küçük etikette 22 sayfa.
 
-**Yapılmadı:** etiket yazıcısı (rulo) ve ZPL, eski fiyatı üstü çizili indirim etiketi, kendi ölçüsünü yazma.
+**Yapılmadı:** etiket yazıcısı (rulo) ve ZPL, kendi ölçüsünü yazma.
 
 ## 10. Toplu içe aktarma (KP-21)
 

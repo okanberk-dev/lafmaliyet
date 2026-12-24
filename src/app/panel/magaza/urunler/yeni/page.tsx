@@ -66,6 +66,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
             subeId={k.sube.id}
             dil={k.b.dil}
             currency={k.b.currency}
+            yerel={k.b.yerel}
             kesir={k.kesir}
             maliyet={maliyetGorur(k.me.role)}
             on={{ barkod }}

@@ -126,6 +126,8 @@ export interface UrunMetinleri {
   fiyat: string;
   listeFiyati: string;
   listeIpucu: string;
+  /** Fiyat düşürülünce, liste fiyatı boşken: eski fiyatı liste fiyatına yazan düğme (kaydetmez) */
+  eskiFiyatiGoster: (tutar: string) => string;
   /** Fiyatı 0 olan ürün kasa menüsüne girmez (kasa-menu.ts › fiyat_sifir) */
   fiyatSifir: string;
   /** Ürün ya da fiyat kaydedilince: kasaya ne zaman gider */
@@ -366,6 +368,7 @@ const TR: UrunMetinleri = {
   fiyat: "Fiyat",
   listeFiyati: "Liste fiyatı",
   listeIpucu: "İndirimdeyse indirimsiz fiyat; boşsa indirim yok",
+  eskiFiyatiGoster: (tutar) => `Eski fiyatı (${tutar}) üstü çizili göster`,
   fiyatSifir: "Fiyatı 0 olan ürün kasaya gitmez, satılamaz",
   kasayaSuresi: "Kasaya en çok 10 dakikada gider; kasada İşlemler › Ürünleri yenile hemen getirir",
   alisMaliyeti: "Alış maliyeti",
@@ -594,6 +597,7 @@ const EN: UrunMetinleri = {
   fiyat: "Price",
   listeFiyati: "List price",
   listeIpucu: "The price before the discount; empty means no discount",
+  eskiFiyatiGoster: (tutar) => `Show the old price (${tutar}) struck through`,
   fiyatSifir: "A product priced 0 is not sent to the till and cannot be sold",
   kasayaSuresi: "Reaches the till within 10 minutes; Actions › Refresh products on the till fetches it at once",
   alisMaliyeti: "Purchase cost",
