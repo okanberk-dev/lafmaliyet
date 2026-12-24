@@ -127,6 +127,16 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
     }
   });
 
+  test("Reçete defteri mağazada kapalı: ekibinde başlık kartla aynı dilde İngilizce, kafede Türkçe ve açık", async () => {
+    const ciz = async (k: Kisi) => (await panel.cizHtml(k, "/panel/receteler", {})).html;
+    for (const k of ["magazaMuduru", "magazaPersoneli"] as const) {
+      const html = await ciz(k);
+      assert.match(html, /<h1[^>]*>Recipe book<\/h1>/, k);
+      assert.doesNotMatch(html, /Reçete|Yazdır/, k);
+    }
+    for (const k of ["mudur", "personel"] as const) assert.match(await ciz(k), /<h1[^>]*>Reçete defteri<\/h1>/, k);
+  });
+
   test("Kafenin Yardım'ı sabit: yöneticinin ve personelin sayfası kafede ve Tümü'de kayıtlı içerikle aynı (yazı, bağlantı, adlar); kütük okunamayınca da", async () => {
     const olcum: Record<string, string> = {};
     const olc = async (ek = "") => {

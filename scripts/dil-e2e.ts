@@ -273,6 +273,8 @@ async function main() {
       // Kasa raporu'nun kutusu İngilizce yazımı okur, Türkçe yazımı tahmin etmez
       await p.goto(`${BASE}/panel/kasa`, { waitUntil: "networkidle" });
       await durul(p);
+      if (rol === "manager") await p.click("main a:has-text('Enter the report'), main button:has-text('Enter the report')");
+      await p.waitForSelector("main [id$='k-cash']", { timeout: 15_000 }).catch(() => {});
       await p.fill("main [id$='k-cash']", "1,250.50").catch(() => denetle(false, `${rol}: Kasa raporu'nun nakit kutusu bulunamadı`));
       denetle(/1,250\.50/.test(await p.evaluate<string>("document.querySelector(\"main [id$='k-cash']\")?.value ?? ''")) && !/1\.250,50/.test(await metin(p)), `${rol}: tutar İngilizce yazımla`);
       await goruntu(p, `magaza-${rol}-kasa`);

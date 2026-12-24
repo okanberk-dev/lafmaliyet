@@ -332,5 +332,5 @@ tamamının çevrilmiş olmasını ister. Bir yol eklenince `tests/dil-magaza-yo
 | `/panel/magaza/urunler` (ürün, yeni, içe aktarma), `/panel/magaza/stok`, `/panel/magaza/depolar` | Müdür | `dil-magaza` (#614) |
 
 Listede Türkçe kalan yol yoktur (0.146.0'dan beri). Kafeye özel ekranlar (Siparişler, Karaoke, Zayi & ikram, Reçete defteri,
-Stok sayımı) mağazada kapalıdır; adresleri "Bu şubede kullanılmıyor" kartını gösterir. Kafede müdürün ve personelin açabildiği tek
+Stok sayımı) mağazada kapalıdır; adresleri "Bu şubede kullanılmıyor" kartını gösterir, başlığı da kartla aynı dildedir. Kafede müdürün ve personelin açabildiği tek
 çevrilmemiş ekran Reçete defteridir; yurt dışı kafesinde kapalıdır.
