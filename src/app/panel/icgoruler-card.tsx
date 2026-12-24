@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronRight, Lightbulb, TrendingDown, TrendingUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { OneriSeridi } from "@/components/panel/assistant/oneri-seridi";
 import { ActivityItem, ActivityList } from "@/components/ui/activity";
 import { ButtonLink } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { TONE_ICON, TONE_TILE, type NoticeTone } from "@/components/ui/notice";
 import type { OneriEylemleri } from "@/lib/assistant/oneri";
 import { ICGORU_ESIK, type Icgoru } from "@/lib/calc/icgoruler";
 import { paraBicimi } from "@/lib/format";
+import { icgoruMetin } from "@/lib/icgoru-metin";
 import { cn } from "@/lib/utils";
 
 /** Satırın kuyusu ve ikonu: kötü haber önemine göre kırmızı ya da turuncu, iyi haber yeşil; ikon yönü de söyler (renk tek başına anlam taşımaz) */
@@ -24,8 +26,6 @@ function look(x: Icgoru): { tone: NoticeTone; icon: ReactNode } {
   return { tone, icon: down ? <TrendingDown /> : <ToneIcon /> };
 }
 
-const ONEM_ETIKET = { yuksek: "Önemli", orta: "Dikkat", dusuk: "Bilgi" } as const;
-
 /**
  * Tutarlarda para işareti satır başına tek başına düşmesin (bölünmez boşluk; Dikkat edilmesi gerekenler kartıyla aynı).
  * İşaret notları yazan şubenin para biriminden (`simge`: Türk lirasında bugünkü gibi, KES'te "KES"; bilinmeyende dokunulmaz)
@@ -33,6 +33,7 @@ const ONEM_ETIKET = { yuksek: "Önemli", orta: "Dikkat", dusuk: "Bilgi" } as con
 const keepUnit = (text: string, simge: string) => (simge ? text.replaceAll(` ${simge}`, `\u00a0${simge}`) : text);
 
 function Satir({ x, kisa, simge, kapali, eylemler }: { x: Icgoru; kisa: boolean; simge: string; kapali: boolean; eylemler?: OneriEylemleri }) {
+  const m = useMetin(icgoruMetin).kart;
   const { tone, icon } = look(x);
   return (
     <ActivityItem
@@ -41,7 +42,7 @@ function Satir({ x, kisa, simge, kapali, eylemler }: { x: Icgoru; kisa: boolean;
       well={TONE_TILE[tone]}
       title={
         <>
-          <span className="sr-only">{ONEM_ETIKET[x.onem]}: </span>
+          <span className="sr-only">{m.onem[x.onem]}: </span>
           {keepUnit(x.baslik, simge)}
         </>
       }
@@ -49,7 +50,7 @@ function Satir({ x, kisa, simge, kapali, eylemler }: { x: Icgoru; kisa: boolean;
         <>
           <span className="block font-medium text-ink-soft tabular">{keepUnit(x.rakam, simge)}</span>
           {kisa ? null : <span className="mt-0.5 block">{keepUnit(x.neden, simge)}</span>}
-          {kisa || kapali ? null : <span className="mt-0.5 block text-ink-quiet">Nereye bak: {x.bak}</span>}
+          {kisa || kapali ? null : <span className="mt-0.5 block text-ink-quiet">{m.nereyeBak(x.bak)}</span>}
         </>
       }
       href={kapali ? undefined : x.href}
@@ -91,6 +92,8 @@ export function IcgoruKarti({
   oneriEylemleri?: OneriEylemleri;
   kapaliAdresler?: readonly string[];
 }) {
+  const m = useMetin(icgoruMetin).kart;
+  const dil = useDil();
   const [open, setOpen] = useState(false);
   const { simge } = paraBicimi(birim);
   const first = kisa ? ICGORU_ESIK.bugun : ICGORU_ESIK.kartta;
@@ -99,20 +102,19 @@ export function IcgoruKarti({
   const important = items.filter((x) => x.onem === "yuksek").length;
 
   return (
-    // Metni henüz yalnız Türkçe (docs/DIL.md): İngilizce sayfada da ekran okuyucu Türkçe okur
-    <Card lang="tr" className={className}>
+    <Card lang={dil} className={className}>
       <CardHeader
         icon={<Lightbulb />}
-        title="İçgörüler"
-        description={<span className="max-sm:hidden">{kisa ? "Son günlerin en önemli notları." : "Son günlerin rakamlarından çıkan notlar; seçili aydan bağımsız."}</span>}
+        title={m.baslik}
+        description={<span className="max-sm:hidden">{kisa ? m.aciklamaKisa : m.aciklama}</span>}
         meta={
           items.length ? (
             <>
-              <span className="tabular">{items.length} not</span>
+              <span className="tabular">{m.notSayisi(items.length)}</span>
               {important ? (
                 <>
                   <span className="text-ink-quiet">·</span>
-                  <span className="font-medium text-bad tabular">{important} önemli</span>
+                  <span className="font-medium text-bad tabular">{m.onemliSayisi(important)}</span>
                 </>
               ) : null}
             </>
@@ -124,7 +126,7 @@ export function IcgoruKarti({
         {ozet && !kisa ? (
           <div className="mb-3 rounded-card bg-panel px-3.5 py-3">
             <p className="text-[13px] leading-5 text-ink">{ozet}</p>
-            <p className="mt-1 text-[11px] text-ink-quiet">Günün özeti · yapay zekâ, yalnız aşağıdaki notlardan yazdı</p>
+            <p className="mt-1 text-[11px] text-ink-quiet">{m.ozetNotu}</p>
           </div>
         ) : null}
         {visible.length ? (
@@ -135,14 +137,12 @@ export function IcgoruKarti({
           </ActivityList>
         ) : (
           <p className="px-1 pb-2 text-[13px] leading-5 text-ink-mute">
-            {veri
-              ? "Şu an öne çıkan bir değişiklik yok: son günler öncekilerle benzer."
-              : "Karşılaştırma yapacak kadar kasa verisi henüz yok; birkaç hafta rapor girilince notlar burada görünür."}
+            {veri ? m.bos : m.veriYok}
           </p>
         )}
         {kisa && items.length ? (
           <ButtonLink href="/panel" variant="ghost" size="sm" className="mt-1 pointer-coarse:h-11">
-            {items.length > first ? `Tüm ${items.length} not Genel bakış'ta` : "Genel bakış'ta ayrıntısı"}
+            {items.length > first ? m.hepsiGenelBakista(items.length) : m.ayrintiGenelBakista}
           </ButtonLink>
         ) : null}
         {!kisa && (hidden > 0 || (open && items.length > first)) ? (
@@ -153,7 +153,7 @@ export function IcgoruKarti({
             className="mt-1 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-mute transition-colors hover:bg-ink/[0.05] hover:text-ink pointer-coarse:h-11"
           >
             <ChevronDown size={15} aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
-            {open ? "Daha az göster" : `Tümü (${hidden} not daha)`}
+            {open ? m.dahaAz : m.tumu(hidden)}
           </button>
         ) : null}
       </CardContent>

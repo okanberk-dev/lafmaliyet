@@ -15,6 +15,7 @@
 
 import type { Icgoru, IcgoruOnerisi } from "@/lib/calc/icgoruler";
 import type { Dil } from "@/lib/dil";
+import { boyluUrunAdi } from "@/lib/dil/birim";
 import { ayracEN, geriOku } from "@/lib/dil/geri-oku";
 
 import { oneriMetin } from "./oneri-metin";
@@ -220,7 +221,7 @@ export function oneriMetni(o: Pick<IcgoruOnerisi, "metin" | "neden">, dil: Dil):
   const { tr, en } = oneriMetin;
   const f = geriOku(tr.fiyat, o.metin);
   return {
-    metin: f ? en.fiyat(f[0], ayracEN(f[1]), ayracEN(f[2])) : o.metin,
+    metin: f ? en.fiyat(boyluUrunAdi(f[0], dil), ayracEN(f[1]), ayracEN(f[2])) : o.metin,
     neden: o.neden === tr.neden.zam ? en.neden.zam : o.neden === tr.neden.hedef ? en.neden.hedef : o.neden,
   };
 }

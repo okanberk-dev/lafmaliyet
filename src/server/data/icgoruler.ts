@@ -15,6 +15,7 @@ import {
 } from "@/lib/calc/icgoruler";
 import type { TillRow } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
+import type { Dil } from "@/lib/dil";
 import { subeParasi } from "@/lib/para";
 import { addDays } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
@@ -54,8 +55,9 @@ export interface IcgoruSonucu {
  * kasa satırlarından çıkan içgörüler (ciro, fiş, ödenmez / ikram, kasa farkı).
  *
  * `till` verilirse (Genel bakış kasa satırlarını zaten okudu) yeniden okunmaz. Okunamayan her şey o içgörüyü düşürür, sayfayı değil.
+ * `dil` okuyan kişinin (docs/DIL.md): yalnız metinleri seçer; verilmezse Türkçe.
  */
-export async function loadIcgoruler(o: { model?: Model | null; till?: readonly TillRow[] | null; priceAlerts?: PriceAlerts | null | Promise<PriceAlerts | null>; now?: Date } = {}): Promise<IcgoruSonucu | null> {
+export async function loadIcgoruler(o: { model?: Model | null; till?: readonly TillRow[] | null; priceAlerts?: PriceAlerts | null | Promise<PriceAlerts | null>; now?: Date; dil?: Dil } = {}): Promise<IcgoruSonucu | null> {
   await requireAdmin("sube");
   const db = getDb();
   const today = businessDate(o.now ?? new Date());
@@ -95,9 +97,9 @@ export async function loadIcgoruler(o: { model?: Model | null; till?: readonly T
       model: olgular.get(b.id) ?? null,
     };
     // Tutarlar şubenin para biriminde ("Tümü"de yalnız ana para birimindeki kasalar; yabancı şube yalnız kendisi seçiliyken)
-    return subeIcgoruleri(g, onek, subeParasi(b));
+    return subeIcgoruleri(g, onek, subeParasi(b), o.dil);
   });
-  return { items: icgoruBirlestir(perSube), branchNames: branches.map((b) => b.name), veri: recent.length > 0 };
+  return { items: icgoruBirlestir(perSube, o.dil), branchNames: branches.map((b) => b.name), veri: recent.length > 0 };
 }
 
 /**
