@@ -783,7 +783,7 @@ burada yalnız ayrılanlar yazılıdır. Binlerce satırlık belge için göç 0
 | taslak çıkış, okutması var | yetkiliye Onay bekliyor, personele Hazırlanıyor |
 | onaylandı | Kasaya gidiyor (kasa uygulayana dek yetkili geri çekebilir) |
 | uygulandı | Uygulandı (belgede "Kasa uyguladı: stok güncellendi"; uygulanmayan satırlar belgede) |
-| uygulandı, kasa deneme kipinde (`egitim`) | Eğitimde uygulandı (belgede "Kasa eğitimde uyguladı: gerçek stok değişmedi" ve deneme notu; sözleşme › Eğitim) |
+| uygulandı, kasa deneme kipinde (`egitim`) | Eğitimde uygulandı (belgede "Kasa eğitimde uyguladı: gerçek stok değişmedi" ve deneme notu, §15 › Deneme sürerken uyarı; sözleşme › Eğitim) |
 | iptal, geri çekildi | nedeniyle |
 
 İptal düğmesi belgenin türüyle: "Mal kabulü iptal et" / "Cancel receipt", "Çıkışı iptal et" / "Cancel removal". Uzun belge
@@ -1144,6 +1144,23 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
   deneme özeti varken görünür, sarı uyarıyla. Gerçek özet gelince kasa deneme bakiyelerini siler; deneme sekmesinde kalan
   sayfa yenilenince genel "özet yok" yerine "Kasanın deneme kipinde özeti yok" der ve Gerçek stok sekmesini gösterir
   (`ozetYokDurumu`). Gerçek özet yok ama deneme özeti varsa Gerçek stok sekmesi "Kasa henüz gerçek stok özeti göndermedi" der.
+
+### Deneme sürerken uyarı
+
+Kasa denemedeyken Stok özeti'nin üstünde ve sayımın onay adımında (kartta ve pencerede) yazar: "Denemeyi henüz bitirmeyin: stoğu
+koruyan kasa sürümünü bekleyin" / "Don't finish the trial yet: wait for the till version that keeps the stock". Yalnız metindir:
+onay, düğmeler ve belgeler bugünkü gibi çalışır.
+
+- **Kural** (`src/lib/perakende/deneme-uyarisi.ts`, `denemeUyarisiOf`; saf): şubenin mağaza stoğu açık, kasanın son bildirimi
+  deneme kipinden ve kasanın son bildirdiği sözleşme seviyesi 4'ün (`STOK_KORUYAN_SEVIYE`) altında. Bilinmeyen seviye de uyarır.
+- **Deneme nereden bilinir** (`denemeUyarisiOku`, `src/server/perakende/deneme-uyarisi.ts`): yeni alan yok. Panelin sakladığı stok
+  özetleri, sayım sonuçları ve uygulanmış belgelerin deneme işareti; en yenisi geçer. Gerçek kullanımın ilk bildirimi (gün sonu
+  özeti ya da uygulanan belge) ve `deneme_bitti` uyarıyı kaldırır. Yeni kasa denemede bildirince uyarı yeniden çıkar.
+- Kafede ve stoğu kapalı mağazada sorgu yok. Onay adımındaki uyarıyı yalnız `stok.onay` sahibi görür.
+- Denemede uygulanmış mal kabul, çıkış ve transferin notu, kasa hâlâ denemedeyken belgeyi yeniden girmemeyi ve beklemeyi söyler;
+  kasa gerçek kullanımdayken eski not kalır. Deneme kipinde hesaplanan sayımın notu ve açılış sayımının reddi denemenin
+  bitmesinden söz etmez.
+- Testler: `tests/deneme-uyarisi.test.ts`, `tests/deneme-uyarisi-db.test.ts`.
 
 ### Süzgeç, arama, sayfa
 

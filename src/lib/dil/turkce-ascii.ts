@@ -32,7 +32,7 @@ bilinmiyorsa biliyor biliyorum bilmek bilmiyor binlik bir biraz birazdan birbiri
 biri birikimli birim birimde birimdeki birimi biriminde birimine birimini birimiyle birimli birinden birini
 biriyle birlikte biten bitenler biter bitime bitince bitir bitirdikten bitirebilirsiniz bitirildi bitirilebilir
 bitirilemez bitirilen bitiriliyor bitirilmedi bitirilmez bitirilsin bitirin bitirince bitirip bitirirseniz
-bitirmeden bitirmesini bitiyor bitki bitsin bitti bittikten bittiyse borca borcu borcundan bordro bordrodan
+bitirmeden bitirmesini bitirmeyin bitiyor bitki bitsin bitti bittikten bittiyse borca borcu borcundan bordro bordrodan
 bordrosuyla bordroyu boy boyda boylar boylarda boyluda boyu boyunca bozar bozuk bozulan bozuldu bozulsa bu bul
 buldu bulgu bulgular bulmak bulun bulunamayan bulunan bulundu bulunmayan bulunsun bulunulan bulunur bulur bulut
 buluta bulutta buluttan buna bundan bunlar bunlara bunlardan bunlarla bunu bunun bununla burada buradaki
@@ -128,7 +128,7 @@ klavyesi klavyeyle kod kodda kodla kodlar kodlardan kodlu kodsuz kodu kodum kodu
 kodunun kodunuz kodunuzla kodunuzu koduyla kolay koli kolileri komisyon komisyonlar komisyonu komut komutla
 kondu konsol konsolu konsolun konsoluna konsolunda konsolundaki konsolundan konsolunun kontrol kontroller
 kontrollerde konu konuda konur kopar koparmaz koptu kopuk kopyala kopyalanacak kopyalanan korundu korunur
-korunuyor koruyucu kota kotaya koy koyu koyun kozmetik kredi kredili kredisi kritik kruvasan kullan
+korunuyor koruyan koruyucu kota kotaya koy koyu koyun kozmetik kredi kredili kredisi kritik kruvasan kullan
 kullanabilirsiniz kullanan kullanma kullanmak kullanmaz kupon kuponu kur kurabilir kurabilirsiniz kural kurala
 kuralla kurana kurar kurdu kurduktan kurmaz kurmuyorsa kurtarma kurucu kurucusu kurulacak kurulan kuruldu
 kurulduysa kurulmaz kurulsun kurulu kurulum kurulumda kurulumluktur kurulumu kurulumun kurulumunda kurulumunuz

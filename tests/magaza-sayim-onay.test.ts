@@ -576,7 +576,7 @@ test("açılış sayımına çevirme: yalnız onaylanmamış, tam, Mağaza'daki 
   for (const tur of ["mal_kabul", "cikis", "transfer"] as const) assert.match(acilisaCevirmeHatasi({ ...duz, tur, durum: "taslak" })!, /açılış sayımı/, tur);
   // Kasanın deneme kipinde hesapladığı sayım açılışı kapatmaz: uyarılmaz, çevrilmez; gerçek kipte ikisi de var
   const incelemede = { ...duz, durum: "incelemede" as const };
-  assert.match(acilisaCevirmeHatasi({ ...incelemede, egitim: true })!, /deneme bitince/);
+  assert.match(acilisaCevirmeHatasi({ ...incelemede, egitim: true })!, /deneme kipinde/);
   assert.equal(sayimEylemHatasi(acilisaCevirmeHatasi({ ...incelemede, egitim: true })!).kod, "acilis_olmaz");
   assert.equal(acilisaCevirmeHatasi({ ...incelemede, egitim: false }), null);
   assert.deepEqual([true, false, null].map((egitim) => acilisUyarisiGerekir({ ...incelemede, egitim })), [false, true, true]);
