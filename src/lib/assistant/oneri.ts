@@ -15,7 +15,7 @@
 
 import type { Icgoru, IcgoruOnerisi } from "@/lib/calc/icgoruler";
 import type { Dil } from "@/lib/dil";
-import { geriOku } from "@/lib/dil/geri-oku";
+import { ayracEN, geriOku } from "@/lib/dil/geri-oku";
 
 import { oneriMetin } from "./oneri-metin";
 import type { OpName } from "./op-specs";
@@ -210,9 +210,6 @@ export function oneriAcilisi(kayitlar: readonly OneriKaydi[], k: OneriKimligi, g
   if (!bugun.has(metin(k)) && bugun.size >= ONERI_SINIRI.gunluk) return ONERI_SINIR_DOLDU;
   return null;
 }
-
-/** Türkçe yazılmış tutar İngilizce ayraçlarla: "1.250,50 ₺" → "1,250.50 ₺" */
-const ayracEN = (tutar: string) => tutar.replace(/[.,]/g, (c) => (c === "." ? "," : "."));
 
 /**
  * Önerinin gösterilen iki cümlesi okuyanın dilinde. Motorun metni Türkçedir (içgörünün geri kalanı gibi); İngilizcesi aynı

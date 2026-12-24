@@ -28,3 +28,9 @@ export function kalipCevir<A extends (string | number)[]>(tr: (...a: A) => strin
   const a = geriOku(tr, metin);
   return a && en(...(a as unknown as A));
 }
+
+/** Türkçe yazılmış tutar İngilizce ayraçlarla: "1.250,50 ₺" → "1,250.50 ₺" */
+export const ayracEN = (tutar: string): string => tutar.replace(/[.,]/g, (c) => (c === "." ? "," : "."));
+
+/** Türkçe yazılmış yüzde İngilizcede: "%40,3" → "40.3%", "−%2,5" → "−2.5%" */
+export const yuzdeEN = (yuzde: string): string => ayracEN(yuzde).replace(/%([\d.,]+)/g, "$1%");
