@@ -2,7 +2,7 @@
  * Haftalık özetin maddeleri (saf; tests/haftalik-ozet.test.ts). Her yapıcı dar, düz bir girdi alır: başka ekranların
  * nesnelerini src/server/weekly/collect.ts bunlara çevirir; o ekranlarda bir tür değişirse yalnız oradaki eşleme
  * değişir. Hiçbir girdi kişi adı taşımaz (kasa raporunu giren / sayan, kontrol listesini dolduran, notlar). Kurallar ve
- * metinler docs/planlar/haftalik.md §3.2–3.3; tutarlar tl() (tam lira, ₺'den önce bölünmez boşluk), "≈" tahmin demek.
+ * metinler docs/planlar/haftalik.md §3.2–3.3 (iki dilde haftalik-eposta-metin.ts; son parametre `dil`); tutarlar tl() (tam lira, ₺'den önce bölünmez boşluk), "≈" tahmin demek.
  */
 
 import type { Model } from "@/lib/calc/engine";
@@ -11,7 +11,11 @@ import type { TillRow } from "@/lib/cash-month";
 import { CASH_TOLERANCE } from "@/lib/cash-report";
 import { listTitle, lowerFirst, type ChecklistLite } from "@/lib/checklists";
 import { MONTH_NAMES } from "@/lib/constants";
-import { monthLabel, pct, tl, type ParaBicimi } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
+import { tarihEN } from "@/lib/dil/tarih";
+import type { ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI } from "@/lib/para";
 import { percentText } from "@/lib/karaoke/occupancy-text";
 import { cellReader, comparePairs, type KiyasBranch } from "@/lib/kiyas";
@@ -21,10 +25,11 @@ import type { SwitchDays } from "@/lib/pos/tills";
 import { addDays, daysBetween, longDateTR } from "@/lib/reminders";
 
 import { WEEKLY_BALANCE_MAX_AGE, WEEKLY_CASH_DAYS, WEEKLY_KARAOKE_EMPTY, WEEKLY_MIN_TL, WEEKLY_POS_MIN_DAYS, WEEKLY_SALES_FULL_DAYS, WEEKLY_STOCK_MIN_TL, WEEKLY_WASTE_FACTOR, type WeekInfo, type WeeklyItem } from "./core";
+import { haftalikEpostaMetin } from "./haftalik-eposta-metin";
 import { trendText } from "./text";
 
-const monthName = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
-const upperFirst = (v: string) => `${v.charAt(0).toLocaleUpperCase("tr-TR")}${v.slice(1)}`;
+const monthName = (month: string, dil: Dil) => (dil === "en" ? tarihEN.ay(month) : MONTH_NAMES[Number(month.slice(5, 7)) - 1]);
+const upperFirst = (v: string, dil: Dil) => `${v.charAt(0).toLocaleUpperCase(dil === "en" ? "en-GB" : "tr-TR")}${v.slice(1)}`;
 const inLastWeek = (week: WeekInfo, day: string) => day >= week.lastFrom && day <= week.lastTo;
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 /** Gösterilen tam lira aynıysa iki tutar aynı sayılır (detayda yinelenmesin) */
@@ -47,12 +52,14 @@ export interface ZamIn {
  * En büyük (ürün adı, hammadde) çifti: boylar toplanır ("Latte: Süt %2,5 zammı ayda ≈ 4.800 ₺ kâr kaybı"). Satış ayı
  * yoksa lira değeri olmayan "Hammadde zammı: 3 ürünün fiyatına bakın".
  */
-export function zamItem(i: ZamIn): WeeklyItem | null {
+export function zamItem(i: ZamIn, dil: Dil = "tr"): WeeklyItem | null {
+  const m = haftalikEpostaMetin(dil).zam;
+  const { tl, monthLabel } = bicim(dil);
   const href = "/panel/urunler#zamlar";
-  const action = "Fiyatlara bak";
+  const action = m.ac;
   if (i.basisMonth === null) {
     if (i.actionable < 1) return null;
-    return { key: "zam:fiyat", source: "zam", title: i.title, detail: "Ayda kaç lira tuttuğunu görmek için ürün satışı olan bir ay gerekir (AsilPOS gün sonları her gece gelir).", tl: null, href, action };
+    return { key: "zam:fiyat", source: "zam", title: i.title, detail: m.satisYok, tl: null, href, action };
   }
   const pairs = new Map<string, { name: string; ingredient: string; productId: number; ingredientId: number; monthly: number }>();
   for (const p of i.products) {
@@ -69,15 +76,15 @@ export function zamItem(i: ZamIn): WeeklyItem | null {
   if (!top || top.monthly < WEEKLY_MIN_TL) return null;
   const total = sum(i.products.map((p) => p.monthly));
   const parts = [
-    sameTl(total, top.monthly) ? null : `Zamlar toplam ayda ≈ ${tl(total)}`,
-    `${i.actionable} ürünün fiyatına bakın`,
-    `${monthLabel(i.basisMonth)} satışlarıyla`,
+    sameTl(total, top.monthly) ? null : m.toplam(tl(total)),
+    m.bakin(i.actionable),
+    m.satislariyla(monthLabel(i.basisMonth)),
   ].filter(Boolean);
   return {
     key: `zam:${top.productId}:${top.ingredientId}`,
     source: "zam",
-    title: `${top.name}: ${top.ingredient} zammı ayda ≈ ${tl(top.monthly)} kâr kaybı`,
-    detail: parts.join(" · "),
+    title: m.baslik(top.name, top.ingredient, tl(top.monthly)),
+    detail: dil === "en" ? upperFirst(parts.join(" · "), dil) : parts.join(" · "),
     tl: top.monthly,
     href,
     action,
@@ -95,20 +102,22 @@ export interface CashIn {
 }
 
 /** "1 Kasım Pazar para yetmeyebilir: tahmini −12.400 ₺": bakiye son 7 günde girildiyse ve eksi gün 14 gün içindeyse */
-export function cashItem(i: CashIn): WeeklyItem | null {
+export function cashItem(i: CashIn, dil: Dil = "tr"): WeeklyItem | null {
+  const m = haftalikEpostaMetin(dil).nakit;
+  const { tl } = bicim(dil);
   const n = i.firstNegative;
   if (!i.opening || i.opening.staleDays > WEEKLY_BALANCE_MAX_AGE || !n) return null;
   if (n.date > addDays(i.today, WEEKLY_CASH_DAYS - 1) || !(n.balance < 0)) return null;
   const top = n.top.map((t) => `${t.title} ${tl(t.amount)}`).join(", ");
-  const parts = [top ? `O gün: ${top}` : null, i.opening.staleDays > 3 ? `bakiye ${i.opening.staleDays} gün önce girildi` : null].filter((p): p is string => p !== null);
+  const parts = [top ? m.oGun(top) : null, i.opening.staleDays > 3 ? m.bakiye(i.opening.staleDays) : null].filter((p): p is string => p !== null);
   return {
     key: `nakit:${n.date}`,
     source: "nakit",
-    title: `${longDateTR(n.date)} para yetmeyebilir: tahmini −${tl(-n.balance)}`,
-    detail: parts.length ? upperFirst(parts.join(" · ")) : null,
+    title: m.baslik(longDateTR(n.date, dil), tl(-n.balance)),
+    detail: parts.length ? upperFirst(parts.join(" · "), dil) : null,
     tl: -n.balance,
     href: "/panel/hatirlaticilar/nakit",
-    action: "Nakit planını aç",
+    action: m.ac,
   };
 }
 
@@ -137,11 +146,12 @@ export interface KasaIn {
 }
 
 /** Bütünlük işaretleri (sıfır ve bilinmeyen yazılmaz) */
-function kasaFlags(i: KasaIn): string[] {
+function kasaFlags(i: KasaIn, dil: Dil): string[] {
+  const m = haftalikEpostaMetin(dil).kasa;
   return [
-    i.carryMismatch ? `${i.carryMismatch} gün açılış devirle tutmuyor` : null,
-    i.lateEdits ? `${i.lateEdits} rapor ertesi gün düzeltildi` : null,
-    i.photoDiffs ? `${i.photoDiffs} raporda tutar fotoğraftan farklı` : null,
+    i.carryMismatch ? m.devir(i.carryMismatch) : null,
+    i.lateEdits ? m.duzeltme(i.lateEdits) : null,
+    i.photoDiffs ? m.foto(i.photoDiffs) : null,
   ].filter((f): f is string => f !== null);
 }
 
@@ -164,19 +174,20 @@ function byDay(rs: readonly { date: string; cashDiff: number }[]): { date: strin
  * Marina'nın 20 Ekim'deki eksikleri "2 gün eksik" diye yazılıyordu (denetim 21 Kasım #30).
  */
 /** İşletme geneli (Türk lirası) özetin kasa maddesi: ana para biriminin biçimiyle (bugünkü çağrılar, çıktı aynı) */
-export function kasaItem(i: Omit<KasaIn, "para">): WeeklyItem | null {
-  return kasaItemPara({ ...i, para: ANA_PARA_BICIMI });
+export function kasaItem(i: Omit<KasaIn, "para">, dil: Dil = "tr"): WeeklyItem | null {
+  return kasaItemPara({ ...i, para: dil === "tr" ? ANA_PARA_BICIMI : paraDilde(ANA_PARA_BICIMI, dil) }, dil);
 }
 
-/** Kasa maddesi, biçim açıkça verilerek (PN09): yabancı para birimli kasanın özeti şubenin biçimiyle (collect.ts) */
-export function kasaItemPara(i: KasaIn): WeeklyItem | null {
+/** Kasa maddesi, biçim açıkça verilerek (PN09): yabancı para birimli kasanın özeti şubenin biçimiyle (collect.ts); `i.para` maddenin dilinde */
+export function kasaItemPara(i: KasaIn, dil: Dil = "tr"): WeeklyItem | null {
+  const m = haftalikEpostaMetin(dil).kasa;
   const last = i.reports.filter((r) => inLastWeek(i.week, r.date));
   const shortReports = last.filter((r) => r.cashDiff <= -CASH_TOLERANCE);
   const short = byDay(shortReports).sort((a, b) => a.cashDiff - b.cashDiff || a.date.localeCompare(b.date));
   const over = byDay(last.filter((r) => r.cashDiff >= CASH_TOLERANCE));
   const total = sum(short.map((r) => -r.cashDiff));
-  const flags = kasaFlags(i);
-  const action = "Kasa raporlarına bak";
+  const flags = kasaFlags(i, dil);
+  const action = m.ac;
   if (short.length && total >= (i.taban ?? WEEKLY_MIN_TL)) {
     const worst = short[0];
     // Birden çok kasa açıkken (raporda şube var): eksik tek şubedeyse başlıkta şubesi, iki şubedeyse ayrıntıda şube
@@ -187,16 +198,16 @@ export function kasaItemPara(i: KasaIn): WeeklyItem | null {
     const only = branches.length === 1 ? `${branches[0].name} · ` : "";
     const worstBranch = shortReports.filter((r) => r.date === worst.date && r.branch).sort((a, b) => a.cashDiff - b.cashDiff)[0]?.branch;
     const parts = [
-      short.length >= 2 ? `en çok ${longDateTR(worst.date)}: ${i.para.tl(-worst.cashDiff)}` : null,
+      short.length >= 2 ? m.enCok(longDateTR(worst.date, dil), i.para.tl(-worst.cashDiff)) : null,
       branches.length > 1 ? branches.map((b) => `${b.name} ${i.para.tl(b.total)}`).join(", ") : null,
-      over.length ? `${over.length} gün fazla: ${i.para.tl(sum(over.map((r) => r.cashDiff)))}` : null,
+      over.length ? m.fazla(over.length, i.para.tl(sum(over.map((r) => r.cashDiff)))) : null,
       ...flags,
     ].filter((p): p is string => p !== null);
     return {
       key: `kasa:eksik:${i.week.id}`,
       source: "kasa",
-      title: short.length === 1 ? `${only}${longDateTR(worst.date)} kasası ${i.para.tl(total)} eksik` : `${only}Kasa geçen hafta ${short.length} gün eksik: toplam ${i.para.tl(total)}`,
-      detail: parts.length ? upperFirst(parts.join(" · ")) : null,
+      title: `${only}${short.length === 1 ? m.eksikGun(longDateTR(worst.date, dil), i.para.tl(total)) : m.eksikGunler(short.length, i.para.tl(total))}`,
+      detail: parts.length ? upperFirst(parts.join(" · "), dil) : null,
       tl: total,
       href: `/panel/kasa?ay=${worst.date.slice(0, 7)}${worstBranch ? `&sube=${encodeURIComponent(worstBranch.id)}` : ""}`,
       action,
@@ -206,8 +217,8 @@ export function kasaItemPara(i: KasaIn): WeeklyItem | null {
   return {
     key: `kasa:uyari:${i.week.id}`,
     source: "kasa",
-    title: `Geçen hafta kasa: ${flags[0]}`,
-    detail: flags.length > 1 ? upperFirst(flags.slice(1).join(" · ")) : null,
+    title: m.uyari(flags[0]),
+    detail: flags.length > 1 ? upperFirst(flags.slice(1).join(" · "), dil) : null,
     tl: null,
     href: `/panel/kasa?ay=${i.week.lastTo.slice(0, 7)}`,
     action,
@@ -243,12 +254,13 @@ export interface SalesLineIn {
  * hafta tek şubeli dört haftayla kıyaslanıp "önceki 4 haftaya göre %X fazla" deniyordu.
  */
 /** İşletme geneli (Türk lirası) özetin kasa cirosu satırı: ana para biriminin biçimiyle (bugünkü çağrılar, çıktı aynı) */
-export function salesLine(i: Omit<SalesLineIn, "para">): string | null {
-  return salesLinePara({ ...i, para: ANA_PARA_BICIMI });
+export function salesLine(i: Omit<SalesLineIn, "para">, dil: Dil = "tr"): string | null {
+  return salesLinePara({ ...i, para: dil === "tr" ? ANA_PARA_BICIMI : paraDilde(ANA_PARA_BICIMI, dil) }, dil);
 }
 
 /** Kasa cirosu satırı, biçim açıkça verilerek (PN09; kasaItemPara gibi) */
-export function salesLinePara(i: SalesLineIn): string | null {
+export function salesLinePara(i: SalesLineIn, dil: Dil = "tr"): string | null {
+  const m = haftalikEpostaMetin(dil).kasa;
   const read = cellReader({ rows: i.rows, branches: i.branches, today: i.week.lastTo, switchDays: i.switchDays });
   const days: string[] = [];
   for (let d = i.week.lastFrom; d <= i.week.lastTo; d = addDays(d, 1)) days.push(d);
@@ -267,7 +279,7 @@ export function salesLinePara(i: SalesLineIn): string | null {
     }
   }
   if (!known.size) return null;
-  const head = `Geçen hafta kasa cirosu ${i.para.tl(Math.round(total * 100) / 100)}`;
+  const head = m.ciro(i.para.tl(Math.round(total * 100) / 100));
   const weeks = [1, 2, 3, 4]
     .map((k) => comparePairs(read, i.branches, days.map((d) => [d, addDays(d, -7 * k)] as const)))
     .filter((w) => w.state === "ok" && (w.cur?.days ?? 0) >= WEEKLY_SALES_FULL_DAYS);
@@ -282,9 +294,9 @@ export function salesLinePara(i: SalesLineIn): string | null {
         if (missed >= days.length) out.add(b.name);
       }
     }
-    return `${head} · ${trendText(cur, prev)}${out.size ? ` (aynı şubelerle: ${[...out].join(", ")} önceki haftalarda yoktu)` : ""}`;
+    return `${head} · ${trendText(cur, prev, dil)}${out.size ? m.ayniSubeler([...out].join(", ")) : ""}`;
   }
-  return `${head}${known.size < 7 ? ` (${known.size} gün raporlu)` : ""}`;
+  return `${head}${known.size < 7 ? m.raporlu(known.size) : ""}`;
 }
 
 // ---------------------------------------------------------------- Komisyon ve hakediş (komisyon)
@@ -319,40 +331,42 @@ export interface KomisyonCand {
  * gecikme düşer; beklenen tutarı bilinmeyen gecikme değersiz kalır. Detayın sonunda öteki adayların sayısı
  * (" · 2 konu daha"). Sabah e-postasının bugün ilk kez bildirdiği uyarı (`newsKeys`) seçimde düşer, sıradaki geçer.
  */
-export function commissionItems(cands: readonly KomisyonCand[]): WeeklyItem[] {
+export function commissionItems(cands: readonly KomisyonCand[], dil: Dil = "tr"): WeeklyItem[] {
+  const m = haftalikEpostaMetin(dil).komisyon;
+  const { tl, pct } = bicim(dil);
   const ok = cands.filter((c) => (c.tl === null ? c.kind === "gecikti" : c.tl >= WEEKLY_MIN_TL));
   const sorted = [...ok].sort((a, b) => (b.tl ?? -Infinity) - (a.tl ?? -Infinity));
   const more = sorted.length - 1;
   return sorted.map((c) => {
-    const mon = monthName(c.month);
+    const mon = monthName(c.month, dil);
     let title: string;
     let detail: string;
     if (c.kind === "gecikti") {
-      title = `Hakediş gecikti: ${c.label} (${mon})${c.tl !== null ? ` · ≈ ${tl(c.tl)}` : ""}`;
-      detail = `${c.due ? `Son gün ${longDateTR(c.due)} · g` : "G"}eldiyse Komisyon & hakediş'te işaretleyin`;
+      title = m.gecikti(c.label, mon, c.tl !== null ? tl(c.tl) : null);
+      detail = m.gecikmeNotu(c.due ? longDateTR(c.due, dil) : null);
     } else if (c.kind === "oran") {
-      title = `${c.label} ${mon}: ${c.group ? "ortalama kesinti" : "kesinti"} ${pct(c.rate)} · sınırın üstünde ${tl(c.tl)}`;
-      detail = "Yemek kartında yasal üst sınır %6";
+      title = m.oran(c.label, mon, !!c.group, pct(c.rate), tl(c.tl));
+      detail = m.sinir;
     } else {
-      title = `${c.label} ${mon}: komisyon dışı ücret olabilir · ${tl(c.tl)}`;
-      detail = c.lineText ?? "Faturada komisyon dışı kalem var";
+      title = m.ucret(c.label, mon, tl(c.tl));
+      detail = c.lineText ?? m.kalemVar;
     }
     return {
       key: `komisyon:${c.alertKey}`,
       source: "komisyon" as const,
       title,
-      detail: more > 0 ? `${detail} · ${more} konu daha` : detail,
+      detail: more > 0 ? `${detail}${m.daha(more)}` : detail,
       tl: c.tl,
       href: c.href,
-      action: "Komisyon & hakedişe bak",
+      action: m.ac,
       newsKeys: [`komisyon:${c.alertKey}`],
     };
   });
 }
 
 /** Komisyonun en büyük maddesi (yoksa null) */
-export function commissionItem(cands: readonly KomisyonCand[]): WeeklyItem | null {
-  return commissionItems(cands)[0] ?? null;
+export function commissionItem(cands: readonly KomisyonCand[], dil: Dil = "tr"): WeeklyItem | null {
+  return commissionItems(cands, dil)[0] ?? null;
 }
 
 // ---------------------------------------------------------------- ModPOS'ta eski fiyat (menu, insight dayanağı)
@@ -374,11 +388,13 @@ export interface PosPriceIn {
  * Panelde zamlanıp kasada (ModPOS) eski fiyatla satılan ürünlerin ayda kaybı: (fiyat − kasadaki) ÷ (1 + KDV) × adet.
  * İndirim yalnız sayıya girer. 100 ₺'den azsa ya da dayanak yoksa, en eskisi 3 gündür bekliyorsa değersiz hatırlatma.
  */
-export function posPriceItem(i: PosPriceIn): WeeklyItem | null {
+export function posPriceItem(i: PosPriceIn, dil: Dil = "tr"): WeeklyItem | null {
+  const m = haftalikEpostaMetin(dil).kasaFiyat;
+  const { tl } = bicim(dil);
   if (!i.rows.length) return null;
   const kasa = i.kasa ?? "Eski kasa";
   const href = "/panel/urunler/fiyatlar?sekme=kasa";
-  const action = "Kasadaki fiyatlara bak";
+  const action = m.ac;
   const losses = i.rows
     .filter((r) => r.price > r.posPrice && r.perMonth !== null && r.perMonth > 0)
     .map((r) => ({ r, loss: ((r.price - r.posPrice) / (1 + i.kdv)) * r.perMonth! }))
@@ -391,8 +407,8 @@ export function posPriceItem(i: PosPriceIn): WeeklyItem | null {
     return {
       key: "kasa-fiyat",
       source: "kasa-fiyat",
-      title: `${kasaHal(kasa, "ta", true)} ${n} ürün eski fiyatla: ayda ≈ ${tl(total)} kâr kaybı`,
-      detail: `En çok ${top.label}: kasada ${tl(top.posPrice)}, menüde ${tl(top.price)} · ${days ? `${days} gündür bekliyor` : "bugün değişti"}`,
+      title: m.eski(kasaHal(kasa, "ta", true, dil), n, tl(total)),
+      detail: m.enCok(top.label, tl(top.posPrice), tl(top.price), days),
       tl: total,
       href,
       action,
@@ -400,7 +416,7 @@ export function posPriceItem(i: PosPriceIn): WeeklyItem | null {
   }
   const oldest = i.rows.map((r) => r.since).sort()[0];
   if (daysBetween(oldest, i.today) < WEEKLY_POS_MIN_DAYS) return null;
-  return { key: "kasa-fiyat", source: "kasa-fiyat", title: `${kasaHal(kasa, "ta", true)} ${n} fiyat değişecek`, detail: "Kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin.", tl: null, href, action };
+  return { key: "kasa-fiyat", source: "kasa-fiyat", title: m.degisecek(kasaHal(kasa, "ta", true, dil), n), detail: m.isaretleyin, tl: null, href, action };
 }
 
 // ---------------------------------------------------------------- Zayi ve ikram (kayıtlar)
@@ -422,7 +438,9 @@ export function wasteCost(model: Pick<Model, "productById" | "computeProduct" | 
 }
 
 /** Geçen haftanın zayi ve ikramı en az 300 ₺ ve önceki dört haftanın ortalamasının 1,5 katı ise */
-export function wasteItem(i: WasteIn): WeeklyItem | null {
+export function wasteItem(i: WasteIn, dil: Dil = "tr"): WeeklyItem | null {
+  const m = haftalikEpostaMetin(dil).zayi;
+  const { tl } = bicim(dil);
   const week = (k: number) => {
     const from = addDays(i.week.lastFrom, -7 * k);
     const to = addDays(i.week.lastTo, -7 * k);
@@ -436,15 +454,15 @@ export function wasteItem(i: WasteIn): WeeklyItem | null {
   const byName = new Map<string, number>();
   for (const e of lastEntries) byName.set(e.name, (byName.get(e.name) ?? 0) + e.cost);
   const top = [...byName].sort((a, b) => b[1] - a[1])[0];
-  const history = prev.some((w) => w.length) ? `önceki 4 haftada ortalama ${tl(avg)}` : "önceki 4 haftada kayıt yok";
+  const history = prev.some((w) => w.length) ? m.ortalama(tl(avg)) : m.kayitYok;
   return {
     key: `zayi:${i.week.id}`,
     source: "zayi",
-    title: `Geçen hafta zayi ve ikram ${tl(last)}`,
-    detail: `Malzeme maliyeti · ${history}${top ? ` · en çok ${top[0]}: ${tl(top[1])}` : ""}`,
+    title: m.baslik(tl(last)),
+    detail: m.ayrinti(history, top ? { ad: top[0], tutar: tl(top[1]) } : null),
     tl: last,
     href: `/panel/zayi?ay=${i.week.lastTo.slice(0, 7)}`,
-    action: "Zayi kayıtlarına bak",
+    action: m.ac,
   };
 }
 
@@ -463,16 +481,18 @@ export interface StockIn {
 }
 
 /** "Ekim sayımında 6.200 ₺ açıklanamayan stok farkı": en az 500 ₺ (taban), ay başına bir kez */
-export function stockItem(i: StockIn): WeeklyItem | null {
+export function stockItem(i: StockIn, dil: Dil = "tr"): WeeklyItem | null {
+  const m = haftalikEpostaMetin(dil).stok;
+  const { tl } = bicim(dil);
   if (!i.comparable || !(i.unexplained >= (i.taban ?? WEEKLY_STOCK_MIN_TL))) return null;
   return {
     key: `stok:${i.month}`,
     source: "stok",
-    title: `${monthName(i.month)} sayımında ${tl(i.unexplained)} açıklanamayan stok farkı`,
-    detail: i.top && i.top.amount > 0 ? `En çok ${i.top.name}: ${tl(i.top.amount)} · kayıtlı zayi ve ikram düşüldü` : "Kayıtlı zayi ve ikram düşüldü",
+    title: m.baslik(monthName(i.month, dil), tl(i.unexplained)),
+    detail: m.ayrinti(i.top && i.top.amount > 0 ? { ad: i.top.name, tutar: tl(i.top.amount) } : null),
     tl: i.unexplained,
     href: `/panel/tutarlilik?ay=${i.month}`,
-    action: "Tutarlılığa bak",
+    action: m.ac,
     once: true,
   };
 }
@@ -489,16 +509,17 @@ export interface KaraokeIn {
 }
 
 /** "Salı–Perşembe 14–17 karaoke %12 dolu": son 4 haftanın en boş bloğu %25'ten az doluysa */
-export function karaokeItem(i: KaraokeIn): WeeklyItem | null {
+export function karaokeItem(i: KaraokeIn, dil: Dil = "tr"): WeeklyItem | null {
+  const m = haftalikEpostaMetin(dil).karaoke;
   if (!i.ready || !i.block || !(i.block.ratio < WEEKLY_KARAOKE_EMPTY)) return null;
   return {
     key: `karaoke:bos:${i.block.key}`,
     source: "karaoke",
-    title: `${i.block.where} karaoke ${percentText(i.block.ratio)} dolu`,
-    detail: `Son 4 haftanın en boş saatleri${i.overall !== null ? ` · genel doluluk ${percentText(i.overall)}` : ""}`,
+    title: m.baslik(i.block.where, percentText(i.block.ratio, dil)),
+    detail: m.ayrinti(i.overall !== null ? percentText(i.overall, dil) : null),
     tl: null,
     href: "/panel/karaoke/doluluk",
-    action: "Doluluğa bak",
+    action: m.ac,
   };
 }
 
@@ -517,12 +538,12 @@ export interface ChecklistIn {
  * Bir günün listelerinden yapıcının girdisi: tamamlanmayan listenin adı, sorunun maddesi ve değeri. Yanıt veren, not ve
  * "Sorun var"ın notu alınmaz (e-postaya kişi adı ve serbest metin gitmez): "Sorun var" yalnız "<madde>: sorun" yazar.
  */
-export function checklistDayOf(day: string, open: boolean, lists: readonly Pick<ChecklistLite, "name" | "run">[]): ChecklistIn["days"][number] {
+export function checklistDayOf(day: string, open: boolean, lists: readonly Pick<ChecklistLite, "name" | "run">[], dil: Dil = "tr"): ChecklistIn["days"][number] {
   return {
     day,
     open,
     missed: lists.filter((l) => !l.run?.complete).map((l) => l.name),
-    issues: lists.flatMap((l) => l.run?.issues ?? []).map((x) => ({ label: x.label, text: x.kind === "range" ? x.text : `${x.label}: sorun` })),
+    issues: lists.flatMap((l) => l.run?.issues ?? []).map((x) => ({ label: x.label, text: x.kind === "range" ? x.text : haftalikEpostaMetin(dil).kontrol.sorun(x.label) })),
   };
 }
 
@@ -530,7 +551,8 @@ export function checklistDayOf(day: string, open: boolean, lists: readonly Pick<
  * Geçen haftanın kontrol listeleri: yapılmayan liste ya da sorun; kasa raporu olmayan gün sayılmaz (kafe kapalı
  * olabilir) ve detayda söylenir. `newsKeys`: katkı veren günlerin sabah e-postası anahtarları ("kontrol:<gün>").
  */
-export function checklistItem(i: ChecklistIn): WeeklyItem | null {
+export function checklistItem(i: ChecklistIn, dil: Dil = "tr"): WeeklyItem | null {
+  const m = haftalikEpostaMetin(dil).kontrol;
   const counted = i.days.filter((d) => inLastWeek(i.week, d.day) && d.open && (d.missed.length || d.issues.length));
   const skipped = i.days.filter((d) => inLastWeek(i.week, d.day) && !d.open && (d.missed.length || d.issues.length)).length;
   if (!counted.length) return null;
@@ -540,14 +562,15 @@ export function checklistItem(i: ChecklistIn): WeeklyItem | null {
   let title: string;
   let detail: string | null;
   if (missed.length) {
-    const names = new Set(missed.map((m) => listTitle(m)));
-    title = names.size === 1 ? `Geçen hafta ${missed.length} ${lowerFirst([...names][0])} yapılmadı` : `Geçen hafta ${missed.length} kontrol listesi yapılmadı`;
-    detail = issues.length ? `Ayrıca ${issues.length} sorunlu kayıt (ör. ${example})` : null;
+    const names = new Set(missed.map((ad) => listTitle(ad, dil)));
+    const [liste] = names;
+    title = names.size === 1 ? m.tekListe(dil === "en" ? liste : lowerFirst(liste), missed.length) : m.listeler(missed.length);
+    detail = issues.length ? m.ayrica(issues.length, example) : null;
   } else {
-    title = `Geçen hafta kontrol listelerinde ${issues.length} sorun`;
-    detail = `ör. ${example}`;
+    title = m.sorunlar(issues.length);
+    detail = m.ornek(example);
   }
-  if (skipped) detail = `${detail ? `${detail} · k` : "K"}asa raporu olmayan ${skipped} gün sayılmadı`;
+  if (skipped) detail = m.sayilmadi(detail, skipped);
   return {
     key: `kontrol:${i.week.id}`,
     source: "kontrol",
@@ -555,7 +578,7 @@ export function checklistItem(i: ChecklistIn): WeeklyItem | null {
     detail,
     tl: null,
     href: "/panel/kontrol/gecmis",
-    action: "Kontrol geçmişine bak",
+    action: m.ac,
     newsKeys: counted.map((d) => `kontrol:${d.day}`),
   };
 }

@@ -202,7 +202,8 @@ describe("e-postanın markası, veritabanında", { skip: !SERVER_URL && "EPOSTA_
     veri(await invites.emailAccess({ userId: yeni.userId, kind: "password", secret: yeni.handle!, reason: "new" }));
     const g = tek(email);
     markasiz(g, "hoş geldin");
-    assert.equal(g.subject, "Asil yönetim paneline hoş geldiniz");
+    // Mağaza İngilizce şube, kişi dil seçmemiş: ileti şubenin dilinde (docs/BILDIRIMLER.md › Alıcının dili)
+    assert.equal(g.subject, "Welcome to the Asil admin panel");
   });
 
   test("vardiya değişikliği ve müdürün yeni cihaz uyarısı: alıcının şubesinin markasıyla; şubesiz personelinki kafelerin", async () => {

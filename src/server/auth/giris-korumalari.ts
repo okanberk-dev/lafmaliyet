@@ -177,7 +177,7 @@ export async function logLock(user: { id: number; name: string; email: string; r
     ? `${user.email}: ${where}, bilinen bir cihazdan ${DEVICE_MAX_FAILED} hatalı deneme · o cihaz ${LOCK_MINUTES} dakika`
     : `${user.email}: ${where}, ${MAX_FAILED} hatalı deneme · ${sure}${seri && seri > 1 ? ` (art arda ${seri}. kilit)` : ""}`;
   await logActivity({ id: user.id, name: user.name }, "Hesap kilitlendi", detail);
-  await kilitUyarisi(user, { where, sure: deviceId ? `${LOCK_MINUTES} dakika (yalnız o cihaz)` : sure, seri: seri ?? 1 }).catch((e: unknown) => console.error("[giriş] kilit uyarısı", e));
+  await kilitUyarisi(user, { where, dakika: deviceId || !seri ? LOCK_MINUTES : kilitDakikasi(seri), yalnizCihaz: Boolean(deviceId), seri: seri ?? 1 }).catch((e: unknown) => console.error("[giriş] kilit uyarısı", e));
 }
 
 /**

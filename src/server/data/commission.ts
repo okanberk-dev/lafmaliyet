@@ -33,6 +33,7 @@ import {
   type ModposBrandDay,
 } from "@/lib/commission/report";
 import { COMMISSION_CATEGORY } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 import { posDaySchema, posZSchema } from "@/lib/asilpos/day";
 import { modposChannels } from "@/lib/modpos/z";
 import { addDays, todayTR } from "@/lib/reminders";
@@ -337,11 +338,11 @@ export async function loadCommissionReports(): Promise<{ all: CommissionReport; 
 }
 
 /** Zilin uyarıları (Faturalar başlığı, yalnız yönetici): geciken hakediş, %6 aşımı, komisyon dışı ücret; en çok beş */
-export async function loadCommissionAlerts(): Promise<CommissionAlert[]> {
+export async function loadCommissionAlerts(dil: Dil = "tr"): Promise<CommissionAlert[]> {
   // Komisyon alanının kapsamı: şube kipinde yalnız şubenin satışı olan kanallar (müdürde hep şubesi)
   // şube-ayrımı: alan.komisyon
   const report = await loadLightReport(await areaScope("komisyon"));
-  return commissionAlerts(report, report.today);
+  return commissionAlerts(report, report.today, undefined, dil);
 }
 
 /** Bugün'ün "Hakedişler" satırı: geciken hakedişler, en eski son gün önce (zil gibi alanın kapsamıyla) */
@@ -368,12 +369,12 @@ export async function loadCommissionDigest(today: string, ctx: DigestExtraCtx): 
   // Sabah e-postasının kutusu firmanın (alıcı firma; gönderilen uyarının anahtarı bir kez yazılır)
   // şube-ayrımı: eposta.firma
   const report = await loadLightReport(ALL_BRANCHES, today);
-  const alerts = commissionAlerts(report, today, Infinity);
+  const alerts = commissionAlerts(report, today, Infinity, ctx.dil);
   if (!alerts.length) return null;
   const keys = alerts.map(commissionLogKey);
-  const sent = new Set((await getDb().select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, keys))).map((r) => r.key));
+  const sent = new Set([...(await getDb().select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, keys))).map((r) => r.key), ...(ctx.gitmis ?? [])]);
   const fresh = freshAlerts(alerts, sent);
-  const box = commissionDigestBox(fresh);
+  const box = commissionDigestBox(fresh, ctx.dil);
   // Birden çok şubeli grupta her şube aynı firma kutusunu yükler: uyarılar bir kez (groupCommissionDigestBox)
-  return box ? { box, logKeys: fresh.map(commissionLogKey), regroup: regroupable(fresh, groupCommissionDigestBox) } : null;
+  return box ? { box, logKeys: fresh.map(commissionLogKey), regroup: regroupable(fresh, (all) => groupCommissionDigestBox(all, ctx.dil)) } : null;
 }

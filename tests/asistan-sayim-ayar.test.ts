@@ -187,7 +187,7 @@ test("kaynak: müdür planda kendi şubesine daralır, kartı tutarsız; onay ve
   // Uç: müdürün istemi ve araçları kurulumdan; fiş fotoğrafı yalnız yöneticide
   const service = code("src/server/ai/assistant/service.ts");
   assert.match(service, /tools: manager \? MANAGER_TOOLS : ASSISTANT_TOOLS,/);
-  assert.match(service, /\.\.\.\(manager \? \{ system: MANAGER_PROMPT \} : \{\}\),/);
+  assert.match(service, /system: sistemIstemi\(manager \? "manager" : "admin"/);
   const handler = code("src/server/ai/assistant/handler.ts");
   assert.match(handler, /if \(parsed\.data\.photo && me\.role !== "admin"\) return json\(400,/);
   assert.match(handler, /system: setup\.system \?\? SYSTEM_PROMPT,/);

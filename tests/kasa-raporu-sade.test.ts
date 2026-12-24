@@ -7,6 +7,7 @@ import { test } from "node:test";
 
 import { reportNo, reportSubject, whatsappText, type CashReportFields } from "../src/lib/cash-report";
 import { reportChecks } from "../src/lib/cash-report-checks";
+import { renderCashReport } from "../src/server/notify/cash-report-template";
 import { gizliOdemeler, odemeAlanlari, onlineEtiketi, zKatiOzeti } from "../src/lib/kasa-alanlari";
 import { STAFF_EMAIL_ERROR } from "../src/lib/staff-errors";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
@@ -47,7 +48,7 @@ test("rapor numarası: iş gününden KR-YYYYAAGG; e-posta konusu ve WhatsApp ba
   assert.ok(read("src/app/panel/kasa/cash-history.tsx").includes('<span className="tabular">{reportNo(report.date)}</span> · {whoOf(report)}'));
   assert.ok(read("src/app/panel/kasa/cash-form.tsx").includes("title={`Kasa raporu · ${reportNo(date)}`}"));
   assert.ok(read("src/app/panel/kasa/ladmin-report.tsx").includes("Kasa raporu ${reportNo(report.date)}"));
-  assert.ok(read("src/server/notify/cash-report-template.ts").includes("Gün sonu kasa raporu · ${esc(`${reportNo(f.date)}${branchPart(branchName)}`)}"));
+  assert.match(plain(renderCashReport(day, { by: "Başak", revision: 1, submittedAt: new Date("2026-11-03T20:00:00Z"), para: ANA_PARA_BICIMI }).html), /Gün sonu kasa raporu · KR-20261103</);
 });
 
 test("kontrol listesi: sorunsuz raporda boş; her uyarı tek satır, e-posta hatası önce ve kırmızı", () => {

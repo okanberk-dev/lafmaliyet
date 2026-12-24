@@ -18,6 +18,8 @@ import type { Dil } from "./dil";
 import { geriOku } from "./dil/geri-oku";
 import { aliciEkranMetin } from "./alici-ekran-metin";
 import { aliciMetin } from "./alici-metin";
+import { ozetEpostaMetin } from "./ozet-eposta-metin";
+import { zilMetin } from "./zil-metin";
 
 /**
  * Adres neden e-posta almaz: personel ya da müdür hesabının ya da pasif bir hesabın adresi; `kapsamli`: şubelerle sınırlı
@@ -85,6 +87,14 @@ export function aliciRetNedeni(hesap: AliciHesabi | null | undefined, hedef: Ali
 
 /** Adres karşılaştırması: büyük-küçük harf fark etmez (adresler küçük harfle saklanır; eski satırlar için de) */
 export const emailKey = (email: string) => email.trim().toLocaleLowerCase("en");
+
+/**
+ * Alıcılar dillerine göre, listenin sırasıyla: dil başına bir e-posta yazılır, kimseye başkasının dilindeki gitmez
+ * (docs/BILDIRIMLER.md › Alıcının dili). Türkçe grup önce; hepsi aynı dildeyse tek grup
+ */
+export function dileGore(emails: readonly string[], dilOf: (email: string) => Dil): { dil: Dil; to: string[] }[] {
+  return (["tr", "en"] as const).map((dil) => ({ dil, to: emails.filter((e) => dilOf(e) === dil) })).filter((g) => g.to.length > 0);
+}
 
 /** Listeyi gidecek ve düşen adreslere ayırır (sıra korunur). `blocked`: emailKey → neden */
 export function splitByBlocked(emails: readonly string[], blocked: ReadonlyMap<string, BlockReason>): { to: string[]; dropped: DroppedRecipient[] } {
@@ -224,23 +234,18 @@ export function allDroppedOku(metin: string, dil: Dil): string | null {
   return null;
 }
 
-/** Zilin satırı: listenin adı, ayarın yeri ve bağlantısı */
-const BELL: Record<RecipientList, { what: string; where: string; href: string }> = {
-  cash: { what: "Kasa raporu e-postası", where: "Kasa › Rapor alıcıları'ndan", href: "/panel/kasa#rapor-alicilari" },
-  digest: { what: "Sabah e-postası", where: "Hatırlatıcılar › E-posta bildirimleri'nden", href: "/panel/hatirlaticilar#e-posta-bildirimleri" },
-};
+/** Zilin satırının bağlantısı */
+const BELL_HREF: Record<RecipientList, string> = { cash: "/panel/kasa#rapor-alicilari", digest: "/panel/hatirlaticilar#e-posta-bildirimleri" };
 
 /** Zilin satırı: listedeki adreslerden gönderilmeyenler (yalnız yönetici) */
-export function blockedBell(list: RecipientList, dropped: readonly DroppedRecipient[]): { id: string; title: string; body: string; href: string } {
-  const n = dropped.length;
-  const { what, where, href } = BELL[list];
+export function blockedBell(list: RecipientList, dropped: readonly DroppedRecipient[], dil: Dil = "tr"): { id: string; title: string; body: string; href: string } {
+  const m = zilMetin(dil).alici;
+  const yer = list === "cash" ? m.kasaYeri : m.sabahYeri;
   return {
     id: `alici-${list}-${dropped.map((d) => `${emailKey(d.email)}:${d.reason}`).join(",")}`,
-    title: `${what} ${n === 1 ? "bir adrese" : `${n} adrese`} gitmiyor`,
-    body: dropped.every((d) => d.reason === "kapsamli")
-      ? `${droppedListText(dropped)}: seçili şubelerin hepsi onun değil. Adresi ${where} kaldırın ya da yalnız onun şubelerini seçin.`
-      : `${droppedListText(dropped)}: bu hesaplara ödeme ve maliyet e-postası gitmez. Adresi ${where} kaldırın ya da doğru adresi yazın.`,
-    href,
+    title: (list === "cash" ? m.kasa : m.sabah)(dropped.length),
+    body: (dropped.every((d) => d.reason === "kapsamli") ? m.kapsam : m.rol)(droppedListText(dropped, dil), yer),
+    href: BELL_HREF[list],
   };
 }
 
@@ -261,7 +266,7 @@ export interface DigestGroup {
 /** `ana` grubunun adı (önizleme, hata satırı) */
 export const ANA_GRUP_ADI = aliciEkranMetin.tr.anaGrup;
 /** `ana` grubunun e-postasının kapsam notu */
-export const ANA_GRUP_NOTU = "Türk lirası şubelerinin ve işletme genelinin e-postası; yurt dışı şubelerin kayıtları burada yok.";
+export const ANA_GRUP_NOTU = ozetEpostaMetin.tr.anaGrupNotu;
 
 /**
  * Sabah e-postasının alıcı grupları (şube kapsamı C P1-11; docs/BILDIRIMLER.md › Sabah e-postası): adresin şubeleri boşsa

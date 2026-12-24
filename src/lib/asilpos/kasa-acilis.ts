@@ -7,6 +7,7 @@
 // tarafı src/server/asilpos/acilis.ts.
 
 import type { Dil } from "../dil";
+import { kasaAcilisEpostaMetin } from "../hesap-eposta-metin";
 import type { KasaDurumu } from "./kasa-durumu";
 
 /** Belirtecin amacı (imzalı kısa ömürlü belirteç; src/server/auth/session.ts) ve ömrü */
@@ -149,7 +150,7 @@ export const hazirDegilMesaji = (ad: string) =>
   `${ad} şubesinin kasa programı eski kasa ve şube kasa kurulumu için hazırlanmadı: Yönetim konsolu › Şubeler ve kasalar › Bilgisayara kur`;
 
 /** Asıl yöneticiye giden e-postanın konusu */
-export const baglandiKonusu = (ad: string) => `${ad} kasası yeni bir bilgisayara bağlandı`;
+export const baglandiKonusu = (ad: string) => kasaAcilisEpostaMetin.tr.baglandiKonu(ad);
 
 // ---------------------------------------------------------------- İlk personel
 

@@ -129,6 +129,9 @@ günlerinin metni değişmez). Personelin AsilPOS gününde metin sayımsızdır
 için kopyala" bu biçime eşitlenir (kasa deposu, TUT-1 PR-3). `tests/whatsapp-tek-kaynak.test.ts` metnin başka yerde
 kurulmadığını denetler, `tests/whatsapp-kor.test.ts` altın metinleri sabitler.
 
+**Dili:** WhatsApp metni raporun şubesinin dilindedir (kafelerde Türkçe, İngilizce mağazada İngilizce), okuyana göre değişmez. Kasa
+raporu ve gün sonu e-postaları alıcının dilindedir ([BILDIRIMLER.md](BILDIRIMLER.md) › Alıcının dili).
+
 ## Gün sonu e-postaları
 
 Sahibin isteği (5 Aralık 2026): gün sonunda gelen iki e-posta, kasa raporu kaydedilince giden **kasa raporu e-postası**

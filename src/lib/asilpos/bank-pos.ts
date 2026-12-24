@@ -8,6 +8,8 @@ import type { BankPos } from "./day";
 import { TEL_KART_ALANI } from "./eski-adlar";
 import { kurus } from "../money";
 import type { Dil } from "@/lib/dil";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
+import { gunSonuMetin } from "./gun-sonu-metin";
 import { asilposKasaMetin } from "./kasa-metin";
 
 /**
@@ -119,7 +121,7 @@ export function pavoView(b: BankPos, para: ParaBicimi, dil: Dil = "tr"): PavoVie
   if (b.errorCode) rows.push([soz.bankPos.hataKodu2, b.errorCode]);
   const acquirers: [string, string][] = b.acquirers.map((a) => [`· ${a.name}${a.count !== null ? ` (${a.count})` : ""}`, a.total === null ? soz.bankPos.yok : para.money(a.total)]);
   const batches: [string, string][] = (b.batches ?? []).map((x) => [
-    `Batch ${x.batchNo ?? soz.bankPos.noYok} · ${x.trigger}${x.dayClosed ? soz.bankPos.kapanis : ""}`,
+    `Batch ${x.batchNo ?? soz.bankPos.noYok} · ${soz.bankPos.tetik[x.trigger]}${x.dayClosed ? soz.bankPos.kapanis : ""}`,
     x.total === null ? soz.bankPos.okunamadi : para.money(x.total),
   ]);
   return { state, headline, rows, batches, acquirers };
@@ -140,22 +142,23 @@ export function bankPosHash(b: BankPos): string {
  * Kısa Pavo e-postasının konusu, gün sonu e-postasıyla aynı baş: "Kasa raporu KR-20261122 · Marina · 22 Kasım Pazar ·
  * Pavo karşılaştırması" (farkta sonda "· FARK VAR")
  */
-export function pavoSubject(branchName: string, date: string, b: BankPos): string {
+export function pavoSubject(branchName: string, date: string, b: BankPos, dil: Dil = "tr"): string {
   const state = pavoState(b);
-  return `Kasa raporu ${reportNo(date)} · ${branchName} · ${longDateTR(date)} · Pavo karşılaştırması${state === "fark" ? " · FARK VAR" : state === "yok" ? " · alınamadı" : ""}`;
+  const soz = gunSonuMetin(dil);
+  return `${soz.pavo.konu(soz.konuBasi(reportNo(date), branchName, longDateTR(date, dil)))}${state === "fark" ? soz.pavo.farkVar : state === "yok" ? soz.pavo.alinamadi : ""}`;
 }
 
 /** Uyarı kutusunun tonu: fark sorun (kırmızı), alınamadı uyarı (turuncu), uyumlu iyi (yeşil) */
 const BOX: Record<PavoState, Tone> = { fark: "bad", yok: "warn", uyumlu: "good" };
 
-/** Satırın kit karşılığı: "· banka" satırları küçük ve içeride, "FARK" ve eksik kırmızı */
+/** Satırın kit karşılığı: "· banka" satırları küçük ve içeride, "FARK" (İngilizcede "MISMATCH") ve eksik kırmızı */
 const pavoRow = ([label, value]: [string, string]): Row | string =>
-  label.startsWith("· ") ? textRowHtml(null, `${label.slice(2)}: ${value}`, false, { muted: true, indent: true }) : { label, value, tone: /FARK|eksik/.test(value) ? "bad" : null };
+  label.startsWith("· ") ? textRowHtml(null, `${label.slice(2)}: ${value}`, false, { muted: true, indent: true }) : { label, value, tone: /FARK|eksik|MISMATCH/.test(value) ? "bad" : null };
 
 /** E-postadaki bölüm (HTML): başlık, uyarı kutusu, satırlar ve banka dökümü */
-export function pavoSectionHtml(b: BankPos, para: ParaBicimi, o: { top?: number } = {}): string {
-  const v = pavoView(b, para);
-  return `${sectionTitle(PAVO_TITLE, { top: o.top, dot: BOX[v.state] })}${callout(BOX[v.state], [v.headline], { top: 12 })}${rows([
+export function pavoSectionHtml(b: BankPos, para: ParaBicimi, o: { top?: number; dil?: Dil } = {}): string {
+  const v = pavoView(b, para, o.dil);
+  return `${sectionTitle(pavoTitle(o.dil), { top: o.top, dot: BOX[v.state] })}${callout(BOX[v.state], [v.headline], { top: 12 })}${rows([
     ...v.rows.map(pavoRow),
     ...v.batches.map(pavoRow),
     ...v.acquirers.map(pavoRow),
@@ -163,29 +166,33 @@ export function pavoSectionHtml(b: BankPos, para: ParaBicimi, o: { top?: number 
 }
 
 /** E-postadaki bölüm (düz metin) */
-export function pavoSectionText(b: BankPos, para: ParaBicimi): string[] {
-  const v = pavoView(b, para);
-  return [PAVO_TITLE, v.headline, ...v.rows.map(([l, x]) => `${l}: ${x}`), ...v.batches.map(([l, x]) => `${l}: ${x}`), ...v.acquirers.map(([l, x]) => `${l}: ${x}`)];
+export function pavoSectionText(b: BankPos, para: ParaBicimi, dil: Dil = "tr"): string[] {
+  const v = pavoView(b, para, dil);
+  return [pavoTitle(dil), v.headline, ...v.rows.map(([l, x]) => `${l}: ${x}`), ...v.batches.map(([l, x]) => `${l}: ${x}`), ...v.acquirers.map(([l, x]) => `${l}: ${x}`)];
 }
 
 /**
  * Kısa Pavo e-postası: gün sonu e-postası Pavo sonucundan önce gittiyse, sonuç gelince yalnız karşılaştırma gider (gün
  * sonu yeniden gönderilmez). `marka`: şubenin markası (src/lib/eposta-marka.ts)
  */
-export function renderPavoMail(m: { branchName: string; date: string; bankPos: BankPos; link: string; marka?: EpostaMarkasi }, para: ParaBicimi): { subject: string; html: string; text: string } {
-  const subject = pavoSubject(m.branchName, m.date, m.bankPos);
-  const v = pavoView(m.bankPos, para);
+export function renderPavoMail(m: { branchName: string; date: string; bankPos: BankPos; link: string; marka?: EpostaMarkasi; dil?: Dil }, birimi: ParaBicimi): { subject: string; html: string; text: string } {
+  const dil = m.dil ?? "tr";
+  const soz = gunSonuMetin(dil);
+  const para = paraDilde(birimi, dil);
+  const subject = pavoSubject(m.branchName, m.date, m.bankPos, dil);
+  const v = pavoView(m.bankPos, para, dil);
   const html = emailShell({
     subject,
     preheader: v.headline,
-    brandSubHtml: `Pavo karşılaştırması · ${esc(m.branchName)}`,
-    dateLabel: `${longDateTR(m.date)} ${m.date.slice(0, 4)}`,
-    cardHtml: `${heading("Pavo – AsilPOS kart karşılaştırması", { eyebrow: "Gün sonu e-postası daha önce gitti" })}
-${pavoSectionHtml(m.bankPos, para, { top: 24 })}
-${button(m.link, "Panelde aç")}`,
-    footer: "Bu e-posta kasa raporu alıcılarına gönderildi.",
+    brandSubHtml: soz.pavo.ustSatir(esc(m.branchName)),
+    dateLabel: `${longDateTR(m.date, dil)} ${m.date.slice(0, 4)}`,
+    cardHtml: `${heading(soz.pavo.baslik, { eyebrow: soz.pavo.ustBaslik })}
+${pavoSectionHtml(m.bankPos, para, { top: 24, dil })}
+${button(m.link, soz.paneldeAc)}`,
+    footer: soz.altNot,
     marka: m.marka,
+    dil,
   });
-  const text = [subject, "", ...pavoSectionText(m.bankPos, para), "", `Panelde aç: ${m.link}`].join("\n");
+  const text = [subject, "", ...pavoSectionText(m.bankPos, para, dil), "", `${soz.paneldeAc}: ${m.link}`].join("\n");
   return { subject, html, text };
 }

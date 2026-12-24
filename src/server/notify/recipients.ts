@@ -5,12 +5,14 @@ import { and, arrayContained, arrayContains, arrayOverlaps, asc, eq, inArray, or
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { aliciRetNedeni, digestGroups, emailKey, RECIPIENT_LISTS, splitByBlocked, type AliciHedefi, type AliciHesabi, type BlockReason, type DigestGroup, type DroppedRecipient, type RecipientList } from "@/lib/notify-recipients";
 import { CASH_REPORT_GROUP } from "@/lib/branch-settings/groups";
+import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, isKume, kumeIdleri, tillBranches } from "@/lib/branches";
 import { kapsamKiskaci, kapsamliHesapMi, kapsamliMi, oturumKapsami, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { istekTutucusu } from "@/server/auth/istek-tutucusu";
 import { resolveForTills } from "@/server/branch-settings";
 import { listBranches, listBranchesTam } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { iletiDilleriOf } from "@/server/dil";
 import { kapsamliKisiOf, satirGorunur } from "@/server/kapsam-kosulu";
 
 /*
@@ -50,6 +52,19 @@ async function aliciHesaplari(db: Reader, emails: readonly string[]): Promise<Ma
   }
   for (const r of rows) out.set(emailKey(r.email), { role: r.role, active: r.active, kapsam: kapsamOf.get(r.id) ?? null });
   return out;
+}
+
+/**
+ * Adreslerin e-posta dili (docs/BILDIRIMLER.md › Alıcının dili): hesabı olan adres hesabın dilinde (`iletiDilleriOf`), hesapsız
+ * adres `hesapsiz` dilinde: yalnız bir şubeyi anlatan e-postada şubenin dili, işletme geneli e-postada Türkçe
+ */
+export async function adresDilleri(db: Reader, emails: readonly string[], hesapsiz: Dil = VARSAYILAN_DIL): Promise<(email: string) => Dil> {
+  const keys = [...new Set(emails.map(emailKey))];
+  if (!keys.length) return () => hesapsiz;
+  const rows = await db.select({ id: s.users.id, email: s.users.email }).from(s.users).where(inArray(sql`lower(${s.users.email})`, keys));
+  const diller = await iletiDilleriOf(rows.map((r) => r.id), db);
+  const adres = new Map(rows.map((r) => [emailKey(r.email), diller.get(r.id)]));
+  return (email) => adres.get(emailKey(email)) ?? hesapsiz;
 }
 
 /** E-postanın hedefi: bütün adresler için bir, ya da adrese göre (sabah özetinin firma grubunda adresin kendi şubeleri) */

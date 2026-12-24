@@ -9,8 +9,11 @@ import type { Dil } from "@/lib/dil";
 import type { DigestBox } from "@/server/notify/digest-template";
 
 import { businessDate, DAY_TURN_HOUR } from "./cash-report";
+import { ortakBicim } from "./dil/ortak-bicim";
 import { num } from "./format";
+import { ozetEpostaMetin } from "./ozet-eposta-metin";
 import { istekTuruMetin, istekSayiMetin, istekDurumuMetin, istekHataMetin, istekSiniriMetin } from "./personel-istek-metin";
+import { personelIletiMetin } from "./personel-ileti-metin";
 import { daysAgo } from "./prices/pos";
 
 /** İstek türleri (şemadaki sırayla; tests/onay-kuyrugu.test.ts şemayla karşılaştırır) */
@@ -175,14 +178,16 @@ const DIGEST_ROWS = 8;
  * Sabah e-postasının "Onay bekleyenler" kutusunun satırları: başta "N istek onay bekliyor" ve en eskisinin beklediği,
  * ardından istek başına başlık ve isteyenin adı (başlık tutarsız; ad dışında kişisel veri yok). Liste eskiden yeniye.
  */
-export function approvalsDigestLines(rows: readonly { title: string; requestedByName: string; createdAt: Date }[], now: Date): { strong?: string; text: string; tone?: "bad" | "warn" | "muted" }[] {
+export function approvalsDigestLines(rows: readonly { title: string; requestedByName: string; createdAt: Date }[], now: Date, dil: Dil = "tr"): { strong?: string; text: string; tone?: "bad" | "warn" | "muted" }[] {
   if (!rows.length) return [];
+  const m = ozetEpostaMetin(dil).onay;
+  const { num } = ortakBicim(dil);
   const sorted = [...rows].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  const oldest = waitedText(sorted[0].createdAt, now);
-  const head = { strong: `${num(rows.length)} istek onay bekliyor`, text: `En eskisi ${oldest} bekliyor.` };
+  const oldest = waitedText(sorted[0].createdAt, now, dil);
+  const head = { strong: m.bekliyor(num(rows.length)), text: m.enEskisi(oldest) };
   const shown = sorted.slice(0, DIGEST_ROWS).map((r) => ({ text: `${r.title} (${r.requestedByName})` }));
   const more = sorted.length - shown.length;
-  return [head, ...shown, ...(more > 0 ? [{ text: `ve ${num(more)} istek daha`, tone: "muted" as const }] : [])];
+  return [head, ...shown, ...(more > 0 ? [{ text: m.daha(num(more)), tone: "muted" as const }] : [])];
 }
 
 /** Onay bekleyenler kutusunun bir şubedeki verisi (src/server/staff-requests/digest.ts loadApprovalsDigest) */
@@ -200,23 +205,25 @@ export interface ApprovalsDigestFacts {
  * satırları; bir şey yoksa null. Bekleyen istek varsa konu ve başlık sayıyı söyler; yoksa başlık satırların kaynağını:
  * yalnız personelin satırları "Personelden", yalnız sayım "Stok sayımı" (o ayın sayımına götürür), karışıksa "Operasyon"
  */
-export function approvalsDigestBox({ rows, ops, count }: ApprovalsDigestFacts, now: Date): DigestBox | null {
-  const lines = [...approvalsDigestLines(rows, now), ...ops, ...count.lines];
+export function approvalsDigestBox({ rows, ops, count }: ApprovalsDigestFacts, now: Date, dil: Dil = "tr"): DigestBox | null {
+  const m = ozetEpostaMetin(dil).onay;
+  const { num } = ortakBicim(dil);
+  const lines = [...approvalsDigestLines(rows, now, dil), ...ops, ...count.lines];
   if (!lines.length) return null;
   const n = rows.length;
   const onlyCount = !ops.length && count.lines.length > 0;
   return n
     ? {
-        title: "Onay bekleyenler",
+        title: m.baslik,
         lines,
         href: "/panel/onaylar",
-        link: "Onaylar'da aç",
-        subjectPart: `${num(n)} istek onay bekliyor`,
-        headline: n === 1 ? "1 personel isteği onay bekliyor" : `${num(n)} personel isteği onay bekliyor`,
+        link: m.ac,
+        subjectPart: m.bekliyor(num(n)),
+        headline: m.manset(num(n)),
       }
     : onlyCount
-      ? { title: "Stok sayımı", lines, href: count.href ?? "/panel/sayim", link: "Sayımı aç", subjectPart: null, headline: null }
-      : { title: count.lines.length ? "Operasyon" : "Personelden", lines, href: "/panel/bugun", link: "Bugün'ü aç", subjectPart: null, headline: null };
+      ? { title: m.sayim, lines, href: count.href ?? "/panel/sayim", link: m.sayimAc, subjectPart: null, headline: null }
+      : { title: count.lines.length ? m.operasyon : m.personelden, lines, href: "/panel/bugun", link: m.bugunAc, subjectPart: null, headline: null };
 }
 
 /**
@@ -224,12 +231,12 @@ export function approvalsDigestBox({ rows, ops, count }: ApprovalsDigestFacts, n
  * istekleri birleşir (şubesiz istek her kapsamda görünür: bir kez), operasyon satırları bir kez (bütün şubelerin),
  * sayım satırları şube şube. Konu ve başlıktaki istek sayısı, 8 satır sınırı ve "ve N istek daha" toplamın
  */
-export function groupApprovalsDigestBox(all: readonly ApprovalsDigestFacts[], now: Date): DigestBox | null {
+export function groupApprovalsDigestBox(all: readonly ApprovalsDigestFacts[], now: Date, dil: Dil = "tr"): DigestBox | null {
   if (!all.length) return null;
   const byId = new Map<number, ApprovalsDigestFacts["rows"][number]>();
   for (const r of all.flatMap((f) => f.rows)) if (!byId.has(r.id)) byId.set(r.id, r);
   const count = { lines: all.flatMap((f) => f.count.lines), href: all.find((f) => f.count.href)?.count.href ?? null };
-  return approvalsDigestBox({ rows: [...byId.values()], ops: all[0].ops, count }, now);
+  return approvalsDigestBox({ rows: [...byId.values()], ops: all[0].ops, count }, now, dil);
 }
 
 /** Onay bildiriminin (push) içeriği: başlık, gövde, adres ve etiket */
@@ -246,8 +253,9 @@ export interface RequestPush {
  * personelin yazdığı neden (içinde tutar olabilir) bildirime girmez. Şube yalnız birden çok şube açıkken yazılır
  * (`branchName`). Dokununca Onaylar'daki karta iner; etiket `istek-<id>`: aynı isteğin bildirimi öncekinin yerine geçer.
  */
-export function requestPushText(r: { id: number; kind: StaffRequestKind; title: string; requestedByName: string; branchName: string | null }): RequestPush {
-  const who = r.requestedByName.trim() || "Personel";
+export function requestPushText(r: { id: number; kind: StaffRequestKind; title: string; requestedByName: string; branchName: string | null }, dil: Dil = "tr"): RequestPush {
+  const m = personelIletiMetin(dil).bildirim;
+  const who = r.requestedByName.trim() || m.personel;
   const body = [`${who}: ${r.title.trim()}`, r.branchName].filter(Boolean).join(" · ");
-  return { title: `Onay isteği · ${KIND_LABEL[r.kind]}`, body, url: `/panel/onaylar#istek-${r.id}`, tag: `istek-${r.id}` };
+  return { title: m.istek(istekTuruMetin(dil)[r.kind]), body, url: `/panel/onaylar#istek-${r.id}`, tag: `istek-${r.id}` };
 }

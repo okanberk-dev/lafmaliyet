@@ -72,12 +72,12 @@ test("sabah e-postası: bütün şubelerin grubu (boş) ve birden çok şubeli g
 
 test("kaynak: gönderim ve önizleme grubun bölümünü kurar, grubun fatura haberi kendi bölümünden", () => {
   const digest = read("src/server/notify/digest.ts");
-  assert.match(digest, /const groupInvoices = groupDigestInvoices\(invoiceLoad, g\.branchIds, ortakGirer, g\.yalnizSube\);/);
+  assert.match(digest, /const load = kalan\?\.load \?\? invoiceLoad;[\s\S]*const groupInvoices = groupDigestInvoices\(load, g\.branchIds, ortakGirer, g\.yalnizSube\);/);
   assert.match(digest, / : groupInvoiceSection\(invoices, refs, branchIds, hasFirmGroup\);/);
   assert.match(digest, /\.\.\.\(g\.invoiceNews \? \[\["inv", /);
   // Sabah e-postası firmanın okumasıyla kalır: öneriler kapsamsız okunur, grup süzer
   assert.match(digest, /pendingHoldSummary\(\)/);
-  assert.match(read("src/server/actions/reminders.ts"), /loadDigestInvoices\(\)\.then\(\(r\) => \(\{ invoices: groupDigestInvoices\(digestInvoicesInMainCurrency\(r, branches\), subeler, hasFirmGroup, group\?\.yalnizSube\) \}\)\),/);
+  assert.match(read("src/server/actions/reminders.ts"), /loadDigestInvoices\(\)\.then\(\(r\) => \(\{ invoices: groupDigestInvoices\(digestInvoicesInMainCurrency\(r, branches\), subeler, hasFirmGroup, group\?\.yalnizSube, dil\) \}\)\),/);
 });
 
 // ---------------------------------------------------------------- Yeni ürün önerileri

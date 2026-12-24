@@ -261,7 +261,7 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
     assert.equal(await snapshot(), untouched, "açılış donmadı, geçmişe ve bildirime yazılmadı");
     // Marina'nın bildirimi düşer, Tuzla'nınki bir cihaza gider: Son gönderimler Marina'yı "gitmedi" gösterir, açılış yine başarı
     pushImpl = async (_topic, msg) => {
-      if (msg.title.startsWith("Marina")) throw new Error("bildirim düştü (deneme)");
+      if ((typeof msg === "function" ? msg("tr") : msg).title.startsWith("Marina")) throw new Error("bildirim düştü (deneme)");
       return { sent: 1, removed: 0, failed: 1 };
     };
     const quiet = mock.method(console, "error", () => {});

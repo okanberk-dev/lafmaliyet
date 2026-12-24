@@ -15,6 +15,7 @@ import { SIZE_LABELS } from "./constants";
 import { cleanName, formulaStartMessage, isUnpriced, nameKey, readMoneyText, startsLikeFormula, type MoneyRead } from "./count-item";
 import type { ParaBicimi } from "./format";
 import { receteOneriMetin } from "./recete-oneri-metin";
+import { zilMetin } from "./zil-metin";
 
 export type { ProposedProduct, RecipeSnapshot };
 export type SnapshotLine = RecipeSnapshot["items"][number];
@@ -264,7 +265,9 @@ const SIZE_ORDER: ProductSize[] = ["M", "L", "Tek"];
 export function groupNewProposals<T extends { id: number; name: string; size: ProductSize; by: string; message: string | null; price?: number | null }>(
   rows: T[],
   para: ParaBicimi,
+  dil: Dil = "tr",
 ): { ids: number[]; name: string; sizes: ProductSize[]; by: string; message: string | null; title: string; body: string }[] {
+  const m = zilMetin(dil).recete;
   type Group = { ids: number[]; name: string; sizes: ProductSize[]; by: string; message: string | null; prices: Map<ProductSize, number> };
   const groups = new Map<string, Group>();
   for (const r of rows) {
@@ -278,9 +281,9 @@ export function groupNewProposals<T extends { id: number; name: string; size: Pr
   }
   return [...groups.values()].map(({ prices, ...g }) => {
     const sizes = [...g.sizes].sort((a, b) => SIZE_ORDER.indexOf(a) - SIZE_ORDER.indexOf(b));
-    const priced = sizes.filter((x) => prices.has(x)).map((x) => `${SIZE_LABELS[x]} ${para.money(prices.get(x))}`);
-    const body = [priced.length ? `Önerilen fiyat: ${priced.join(", ")}` : null, g.message ? `Not: ${g.message}` : null].filter(Boolean).join(" · ");
-    return { ...g, sizes, title: `Yeni ürün önerisi: ${g.name} · ${sizes.map((x) => SIZE_LABELS[x]).join(", ")} (${g.by})`, body: body || "Satış fiyatını yazıp onaylayın" };
+    const priced = sizes.filter((x) => prices.has(x)).map((x) => `${boyAdi(x, dil)} ${para.money(prices.get(x))}`);
+    const body = [priced.length ? m.onerilenFiyat(priced.join(", ")) : null, g.message ? m.not(g.message) : null].filter(Boolean).join(" · ");
+    return { ...g, sizes, title: m.yeniUrun(g.name, sizes.map((x) => boyAdi(x, dil)).join(", "), g.by), body: body || m.fiyatYazin };
   });
 }
 

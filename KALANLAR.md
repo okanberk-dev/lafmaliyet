@@ -1,16 +1,16 @@
-# Kalanlar (23 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (24 Aralık 2026; §1 10 Aralık sabahı)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §0'ın başındaki "Güncel durum
-(23 Aralık 2026)"dan devam et. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
+(24 Aralık 2026)"dan devam et. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
 (§2). Tarihçe burada tutulmaz: git geçmişi, `SURUM-NOTLARI.md` ve saatli günlük `~/Downloads/lafmaliyet-ekler/DURUM.md`'dedir
 (çelişkide günlüğün en yeni satırı geçerli).
 
 ## 0. Nasıl devam edilir
 
-### Güncel durum (23 Aralık 2026)
+### Güncel durum (24 Aralık 2026)
 
-**Ana dal 0.139.0'da** (23 Aralık; göç 0152'ye kadar). 22 ve 23 Aralık'ta girenler: #586–#595 zinciri (0.124.0, tablosu
-aşağıda) ve şunlar:
+**Ana dal 0.148.0'da** (24 Aralık; göç 0155'e kadar), açık PR yok. 22, 23 ve 24 Aralık'ta girenler: #586–#595 zinciri
+(0.124.0, tablosu aşağıda) ve şunlar:
 
 | PR | Sürüm | Ne |
 | --- | --- | --- |
@@ -28,6 +28,26 @@ aşağıda) ve şunlar:
 | #607 | 0.138.0 | Mal kabule çeki listesini dosyadan ekleme (göç 0152, yalnız dizin) |
 | #608 | 0.138.1 | Müdürün uyarı kartında kapattığı ses ve seçtiği hoparlör uyarıya işler |
 | #609 | 0.139.0 | Mağazada raf ve ürün etiketi, barkodsuz ürüne mağaza içi kod |
+| #610 | 0.140.0 | Panelin dili kişiye bağlı: altyapı, giriş, kabuk, Hesabım (göç 0153) |
+| #611 | 0.141.0 | Mağazada ürün başına az kalan eşiği |
+| #612 | 0.142.0 | Bugün, Genel bakış, Onaylar, Zayi & ikram ve Siparişler iki dilde |
+| #614 | 0.143.0 | Mağaza ekranları ve retleri iki dilde |
+| #613 | 0.144.0 | Kasa raporu, Teslim defteri ve Sayım iki dilde |
+| #616 | 0.145.0 | Mağazanın açılış düzeltmeleri; az kalan eşiği kasaya gider |
+| #615 | 0.146.0 | Kontrol listeleri, Vardiya, Maaşlar, Karaoke, Ödemeler, Nakit planı ve harcamalar iki dilde |
+| #617 | 0.147.0 | Açılış provasında çıkan panel kusurları (göç 0155) |
+| #618 | 0.148.0 | E-posta, bildirim, zil ve asistanın yanıtı alıcının dilinde |
+
+**Sıradaki işler, sırasıyla (24 Aralık):**
+
+1. **`dil-ev-dili` (P7), başlanmadı:** `ekran.sube` kapısı açılır; İngilizce mağazanın dil seçmemiş müdürü ve personeli paneli
+   de İngilizce görür. Ön koşul testi: o rollerin açabildiği her yol çevrilmiş olmalı (`docs/DIL.md` › Mağaza müdürünün ve
+   personelinin yolları; liste tamam). Kafelerde ve yöneticilerde değişiklik yok.
+2. **Dilin kalan dalgaları:** ay sonu tahmini kartı ile İçgörüler; ürünler, satışlar, giderler, faturalar, ayarlar; konsolun
+   sayfaları; asistanın penceresi, onay kartları, sesi ve Claude bağlantısı (W13); yöneticinin Yardım'ı.
+3. **Küçükler:** aşağıda `magaza-prova-panel`, `magaza-acilis-panel` ve `yonetici-sube-kapsami` başlıklarının altında numaralı.
+4. **Mağaza açılışı:** sıra yerelde uydurma verilerle baştan sona denendi (24 Aralık); Uzaktan'ın bu sıradaki ekranları ve
+   gerçek donanım denenmedi. Canlı kurulum sahibindir.
 
 **Mağazanın Yardım'ı (#605, 0.137.0).** Mağazanın kendi Yardım'ı: yönetici mağaza seçiliyken,
 müdür ve personel kendi mağazasında, şubenin dilinde ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §17). Özellik kataloğunda
@@ -66,7 +86,13 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Dalda, birleşmeyi bekliyor: mağazanın açılış provası düzeltmeleri, panel (`magaza-prova-panel`, #617, 0.147.0, göç
+**Birleşti (24 Aralık): e-posta, bildirim, zil ve asistan alıcının dilinde (P6; `dil-bildirim`, #618, 0.148.0, göç yok).**
+Bütün iletiler iki dilde, `ileti` kapısı açık: dil seçmemiş kişide yalnız İngilizce şubeye bağlı hesapların iletileri değişir. Hesapsız adres
+şubenin dilinde alır, WhatsApp gün sonu metni şubenin dilinde, asistan soranın dilinde yanıtlar (`docs/BILDIRIMLER.md` › Alıcının dili).
+Sıradakiler: ekran kapısı (P7), asistanın penceresi, onay kartları, sesi ve Claude bağlantısı (W13).
+Küçük kalan: bir dilin gönderimi düşünce sabah e-postasının sonraki denemesinde kalan maddelerin yeniden okunması için toplam süre sınırı yok.
+
+**Birleşti (24 Aralık): mağazanın açılış provası düzeltmeleri, panel (`magaza-prova-panel`, #617, 0.147.0, göç
 0155).**
 Satışlar'ın ay kutusu AsilPOS'un indirimini bir kez sayar, deneme e-postası AsilPOS'un yazdığı raporda gün sonu e-postasının
 aynısı (gidenin rapor cümlesi günün kaydında durur), Kasa raporu'nda sistemin kendi sözleri okuyanın dilinde, mağazada kafe sözleri yok (geçiş günü onayı, Kontrol listeleri,
@@ -114,7 +140,7 @@ ekran İngilizce tablosundan izlenir):
 
 1. Ay sonu tahmini ile İçgörüler kartı; günlük ekranlar; e-posta,
    bildirim ve zil satırları. Sonra ürünler, satışlar, giderler, faturalar, ayarlar, konsolun sayfaları, asistan, yardım.
-2. Şubesinden gelen dilin kapıları (`EV_DILI_KAPILARI`) ilgili ekranlar bitince açılır; bugün kapalı.
+2. Şubesinden gelen dilin kapıları (`EV_DILI_KAPILARI`): iletilerinki açık, ekranlarınki ilgili ekranlar bitince açılır.
 3. Kendi dalgasına kalan ortak parçalar: `charts.tsx`,
    `same-as-toggle`, `sirket-tipi-formu`, `konsol-notu`, şube görünümü rozeti.
 4. Var olan yöneticinin dili konsolun Yöneticiler penceresinden değiştirilmiyor (kendisi Hesabım'dan seçer); istenirse eklenir.
@@ -122,7 +148,7 @@ ekran İngilizce tablosundan izlenir):
 6. **AGENTS.md sahibin onayını ister, dokunulmadı.** Eklenecek cümle: "Ekran metni kataloğa iki dilde yazılır (docs/DIL.md);
    çevrilmiş dosyada katalog dışında görünür metin durmaz, dil kişinindir, fiş şubenin."
 
-**Dalda, birleşmeyi bekliyor: `dil-kasa-sayim` (#613, 0.144.0, göç yok).** Kasa raporu (form, ay görünümü, Teslim defteri,
+**Birleşti (23 Aralık): `dil-kasa-sayim` (#613, 0.144.0, göç yok).** Kasa raporu (form, ay görünümü, Teslim defteri,
 AsilPOS ve eski kasa günleri, kasadan çıkanlar, istekler, kapalı günler), kafenin Sayım ekranları (Stok sayımı, Tahmini stok,
 Mal girişi, Eldeki stok, Geçmiş dönem) ve Onaylar'daki "Düzeltip onayla" formu kişinin dilinde: metin, hata iletisi, sayı ve
 sayı kutusu. Dil seçmeyende değişiklik yok. Bilerek Türkçe kalan: kasa e-postası, WhatsApp metni, işlem geçmişi, indirilen

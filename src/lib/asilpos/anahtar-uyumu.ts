@@ -1,7 +1,10 @@
 import { z } from "zod";
 
+import { doldur, VARSAYILAN_DIL, type Dil } from "@/lib/dil";
+
 import { posEnv, posEnvName, type PosEnvKey } from "./env";
 import { SITE_KASA_ANAHTAR_ENV, SITE_KASA_ONCEKI_ENV, TEL_UZAK_ANAHTAR_ENV, UZAK_ONCEKI_ENV, UZAKTAN_PROJESI } from "./eski-adlar";
+import { asilposZilMetin } from "./zil-metin";
 
 /**
  * Anahtar değişiminin uyumu (docs/ASILPOS.md › Şube kurulumu › Anahtar değişimi). Panel kasalara AsilPOS Uzaktan'ın ve
@@ -281,7 +284,7 @@ export function durumMetni(r: HedefSonucu | null | undefined): string {
 }
 
 /** Kartta uç "önceki anahtarı tanır" bilgisinin metni (belge ve uyarının adımı bu metne bakın der) */
-export const DESTEK_METNI = "önceki anahtarı da tanır";
+export const DESTEK_METNI = asilposZilMetin.tr.anahtar.destek;
 
 /** Kartta ucun durumunun yanındaki notlar: önceki anahtar desteği (`destek`) ve uçta tanımlı önceki anahtar */
 export function hedefNotlari(r: HedefSonucu | null | undefined, destek: boolean | undefined): string[] {
@@ -316,7 +319,7 @@ export interface AnahtarUyarisi {
   at: string;
 }
 
-/** Değişkenlerin adları (panelde değerin okunduğu ad: posEnvName; uçtaki ad ve önceki değerin adı) ve yerin ekli adları */
+/** Değişkenlerin adları (panelde değerin okunduğu ad: posEnvName; uçtaki ad ve önceki değerin adı); ucun ekli adları katalogda */
 function adlar(hedef: Hedef, env: Env) {
   return hedef === "uzaktan"
     ? {
@@ -327,31 +330,14 @@ function adlar(hedef: Hedef, env: Env) {
         // Uzaktan önceki değeri iki adla da okur: önceki bir değişimden kalan yeni adlısı eski adlıyı gölgelemesin
         oncekiYeni: "ASILPOS_CLOUD_SECRET_ONCEKI",
         proje: UZAKTAN_PROJESI,
-        Yer: "Uzaktan",
-        yer: "Uzaktan",
-        yerIn: "Uzaktan'ın",
-        YerDe: "Uzaktan'da",
-        YerDeki: "Uzaktan'daki",
-        yerDeki: "Uzaktan'daki",
-        yerE: "Uzaktan'a",
-        durur: "kasanın özeti, platform siparişleri ve uzaktan yönetim durur",
       }
-    : {
-        panel: posEnvName("SITE_SECRET", env),
-        uc: SITE_KASA_ANAHTAR_ENV,
-        ucYeni: null,
-        onceki: SITE_KASA_ONCEKI_ENV,
-        oncekiYeni: null,
-        proje: "laffogato",
-        Yer: "Site",
-        yer: "site",
-        yerIn: "sitenin",
-        YerDe: "Sitede",
-        YerDeki: "Sitedeki",
-        yerDeki: "sitedeki",
-        yerE: "siteye",
-        durur: "online siparişler, masa çağrıları ve menü kasaya gelmez",
-      };
+    : { panel: posEnvName("SITE_SECRET", env), uc: SITE_KASA_ANAHTAR_ENV, ucYeni: "", onceki: SITE_KASA_ONCEKI_ENV, oncekiYeni: "", proje: "laffogato" };
+}
+
+/** Katalog metnini ucun ve değişkenlerin adlarıyla doldurur */
+function yazan(hedef: Hedef, env: Env, dil: Dil) {
+  const a = { ...adlar(hedef, env), ...asilposZilMetin(dil).anahtar.yer[hedef] };
+  return { a, yaz: (metin: string, ek: Record<string, string> = {}) => doldur(metin, { ...a, ...ek }) };
 }
 
 /**
@@ -359,58 +345,36 @@ function adlar(hedef: Hedef, env: Env) {
  * tanıyorsa (`destek`) değiştirilir; tanıdığı görülmediyse panel eskiye döner (uçtaki değeri değiştirmek bekleyen kasayı
  * hemen keserdi; inceleme 27 Kasım). Kırmızıda kasa zaten yeni değerde: uçtaki değer panelinkine geçer
  */
-function adimlar(hedef: Hedef, durum: UyariDurumu, kind: AnahtarUyarisi["kind"], destek: boolean | undefined, env: Env, kendiAnahtarli: readonly string[]): string[] {
-  const a = adlar(hedef, env);
-  const degisken = a.ucYeni ? `${a.uc} (${a.ucYeni} eklediyseniz onu)` : a.uc;
-  const ucVercel = `Vercel › ${a.proje} projesi › Settings › Environment Variables`;
-  const panelVercel = `Vercel › Asil yönetim panelinin projesi › Settings › Environment Variables › ${a.panel}`;
-  const kopyala = `Panelin değeri: ${panelVercel} (Sensitive ise Vercel göstermez: anahtarı üretirken sakladığınız değer).`;
-  const yayinla = `Aynı projede Deployments › son yayın › Redeploy ile yeniden yayınlayın.`;
-  const sina = "Sonra burada Ayarlar › AsilPOS › Anahtarları sına'ya basın; uyarı kalkar.";
+function adimlar(hedef: Hedef, durum: UyariDurumu, kind: AnahtarUyarisi["kind"], destek: boolean | undefined, env: Env, kendiAnahtarli: readonly string[], dil: Dil): string[] {
+  const m = asilposZilMetin(dil).anahtar;
+  const { a, yaz } = yazan(hedef, env, dil);
+  const degisken = a.ucYeni ? yaz(m.degisken) : a.uc;
+  const yerler = { ucVercel: yaz(m.ucVercel), panelVercel: yaz(m.panelVercel), degisken };
+  const satir = (metin: string, ek: Record<string, string> = {}) => yaz(metin, { ...yerler, ...ek });
   switch (durum) {
     case "kapali":
-      return [
-        kopyala,
-        `${ucVercel}'ta ${a.uc}'ı bu değerle ekleyin (Production; en az 32 karakter${hedef === "site" ? ", sitenin KARAOKE_SYNC_SECRET'ından farklı" : ""}).`,
-        yayinla,
-        sina,
-      ];
+      return [satir(m.kopyala), satir(hedef === "site" ? m.ekleyinSite : m.ekleyin), m.yayinla, m.sina];
     case "onceki":
-      return [
-        `${a.YerDeki} yeni değeri (${a.uc}${a.ucYeni ? ` ya da ${a.ucYeni}` : ""}; anahtarı üretirken sakladığınız) panele yazın: ${panelVercel}.`,
-        yayinla,
-        `Kasalar yeni değeri 10 dakika içinde alır, gün kapanınca uygular. O zamana dek ${a.yerDeki} ${a.onceki}'yi silmeyin: kasa bugün onunla bağlanıyor.`,
-        sina,
-      ];
+      return [satir(m.paneleYazin, { ucAdlari: a.ucYeni ? yaz(m.ucAdlari) : a.uc }), m.yayinla, satir(m.silmeyin), m.sina];
     case "oncekiKaldi":
       return [
         // Kendi anahtarıyla bağlanan kasa (mağaza, yurt dışı) bu kartta görünmez: durumuna kasanın ekranından bakılır
-        ...(hedef === "uzaktan" && kendiAnahtarli.length
-          ? [
-              `Önce ${kendiAnahtarli.join(" ve ")} kasasına bakın: Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan "Şube anahtarı kullanılıyor" demeli. Demiyorsa kasa eski ortak anahtarla çalışıyordur; silinince Uzaktan'dan kopar (satış sürer, bulut yedeği durur).`,
-            ]
-          : []),
-        `${ucVercel}'ta ${a.onceki}'yi${a.oncekiYeni ? ` (varsa ${a.oncekiYeni}'yi de)` : ""} silin.`,
-        yayinla,
-        sina,
+        ...(hedef === "uzaktan" && kendiAnahtarli.length ? [satir(m.kendiAnahtarli, { kasalar: kendiAnahtarli.join(m.ve) })] : []),
+        satir(a.oncekiYeni ? m.silinIkisi : m.silin),
+        m.yayinla,
+        m.sina,
       ];
     case "red":
       if (kind === "warning" && destek !== true) {
-        return [
-          `${a.YerDeki} değeri şimdi değiştirmeyin: ${a.yerIn} önceki anahtarı (${a.onceki}) tanıdığı görülmedi; değiştirmek gün kapanmasını bekleyen kasayı hemen keser.`,
-          `Paneldeki değeri eskisine (${a.yerDeki} bugünkü değer; anahtarı üretirken sakladığınız) döndürün: ${panelVercel}.`,
-          `Panelin projesinde Deployments › son yayın › Redeploy ile yeniden yayınlayın, gün kapanmadan: kasa bekleyen yeni değeri 10 dakika içinde bırakır.`,
-          sina,
-          `Yeni anahtara sonra Anahtar değişimi sırasıyla geçin (önce ${a.yer}, sonra panel); bunun için bu kartta ${HEDEF_ADI[hedef]} "${DESTEK_METNI}" demeli.`,
-        ];
+        return [satir(m.degistirmeyin), satir(m.dondurun), m.gunKapanmadan, m.sina, satir(m.sirayla, { hedef: dil === "tr" ? HEDEF_ADI[hedef] : a.yer, destek: m.destek })];
       }
       return [
-        kopyala,
-        `${ucVercel}'ta ${degisken} değişkeninin bugünkü değerini ${a.onceki} adıyla yeni bir değişkene yazın${a.oncekiYeni ? ` (önceki bir değişimden kalan ${a.oncekiYeni} varsa silin: iki ad birden olmasın)` : ""}; ${destek === true ? "henüz yeni değere geçmemiş kasa çalışmaya devam eder" : `${a.yer} önceki anahtarı tanıyorsa henüz yeni değere geçmemiş kasa da çalışmaya devam eder`}.`,
-        `${degisken} değişkenine panelin değerini yazın.`,
-        yayinla,
-        sina,
-        `Bütün kasalar güncel değerleri uygulayınca (bu kartta) ${a.onceki}'yi silin ve yeniden yayınlayın.`,
+        satir(m.kopyala),
+        satir(m.oncekineYazin, { kalan: a.oncekiYeni ? yaz(m.kalan) : "", surer: destek === true ? m.surer : yaz(m.surerse) }),
+        satir(m.panelinki),
+        m.yayinla,
+        m.sina,
+        satir(m.sonraSilin),
       ];
   }
 }
@@ -425,8 +389,10 @@ function adimlar(hedef: Hedef, durum: UyariDurumu, kind: AnahtarUyarisi["kind"],
  * Sınanmamış, sınanamamış (ağ, beklenmeyen yanıt) ya da değerler sonradan değiştiyse uyarı yok. `kendiAnahtarli`: kendi
  * anahtarıyla bağlanan şubelerin adları (mağaza, yurt dışı); önceki anahtarı silmeden önce onların kasasına bakılır
  */
-export function anahtarUyarilari(o: { state: AnahtarUyumu; surum: string; now: Date; env?: Env; kendiAnahtarli?: readonly string[] }): AnahtarUyarisi[] {
+export function anahtarUyarilari(o: { state: AnahtarUyumu; surum: string; now: Date; env?: Env; kendiAnahtarli?: readonly string[]; dil?: Dil }): AnahtarUyarisi[] {
   const env = o.env ?? process.env;
+  const dil = o.dil ?? VARSAYILAN_DIL;
+  const m = asilposZilMetin(dil).anahtar.uyari;
   const s = gecerliSinama(o.state, o.surum);
   if (!s) return [];
   const { uygulayan, bekleyen } = kasalarinDurumu(o.state, o.surum, o.now);
@@ -436,31 +402,17 @@ export function anahtarUyarilari(o: { state: AnahtarUyumu; surum: string; now: D
   for (const hedef of HEDEFLER) {
     const r = s.sonuc[hedef];
     if (!r) continue;
-    const a = adlar(hedef, env);
+    const { yaz } = yazan(hedef, env, dil);
     const uyari = (durum: UyariDurumu, kind: AnahtarUyarisi["kind"], title: string, text: string) =>
-      out.push({ hedef, durum, kind, title, text, steps: adimlar(hedef, durum, kind, o.state.destek[hedef], env, o.kendiAnahtarli ?? []), at: s.at });
+      out.push({ hedef, durum, kind, title: yaz(title), text: yaz(text), steps: adimlar(hedef, durum, kind, o.state.destek[hedef], env, o.kendiAnahtarli ?? [], dil), at: s.at });
     if (r.durum === "red" || r.durum === "kapali") {
       const kind = kirmizi ? "danger" : "warning";
-      const title = r.durum === "kapali" ? `${a.YerDe} kasa anahtarı tanımlı değil` : kind === "danger" ? `${a.YerDeki} anahtar eski` : `${a.Yer} yeni anahtarı kabul etmiyor`;
-      const text =
-        kind === "danger"
-          ? `Kasa panelin anahtarını kullanıyor, ${a.yer} onu ${r.durum === "kapali" ? "tanımıyor" : "reddediyor"}: ${a.durur}.`
-          : `Kasa yeni anahtara gün kapanınca geçecek; ${a.yer} onu henüz kabul etmiyor. Gün kapanmadan düzeltin, yoksa ${a.durur}.`;
-      uyari(r.durum, kind, title, text);
+      const title = r.durum === "kapali" ? m.tanimsiz : kind === "danger" ? m.eski : m.kabulEtmiyor;
+      uyari(r.durum, kind, title, kind === "warning" ? m.gecince : r.durum === "kapali" ? m.tanimiyor : m.reddediyor);
     } else if (r.durum === "ok" && r.anahtar === "onceki") {
-      uyari(
-        "onceki",
-        "warning",
-        `Panelin ${a.yer} anahtarı eski`,
-        `${a.Yer} yeni anahtara geçmiş, panel kasalara hâlâ eskisini dağıtıyor: ${a.yer} onu yalnız önceki değer (${a.onceki}) olarak kabul ediyor. Önce paneli güncelleyin; ${a.onceki} silinirse ${a.durur}.`,
-      );
+      uyari("onceki", "warning", m.panelEski, m.panelEskiGovde);
     } else if (hedefUyumlu(r) && r.oncekiTanimli === true && hepsiUyguladi) {
-      uyari(
-        "oncekiKaldi",
-        "info",
-        `${a.YerDe} önceki anahtar hâlâ tanımlı`,
-        `Bütün kasalar güncel değerleri uyguladı; eski anahtar ${a.onceki} ile hâlâ geçerli. Silin: eski anahtarı bilen biri ${a.yerE} kasa gibi bağlanabilir.`,
-      );
+      uyari("oncekiKaldi", "info", m.kaldi, m.kaldiGovde);
     }
   }
   return out;

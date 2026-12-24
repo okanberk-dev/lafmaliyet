@@ -18,7 +18,11 @@
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { partialStart, type TillOpening } from "@/lib/cash-month";
 import { MONTH_NAMES } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { money, pct } from "@/lib/format";
+import { ozetEpostaMetin } from "@/lib/ozet-eposta-metin";
+import { anaParaBicimi } from "@/lib/para";
 import { earliestSwitchDay, isCountedPosDay, LEGACY_POS_BRANCH_ID, scopeSwitchDay, switchDayFor, tillDayKey, type SwitchDays } from "@/lib/pos/tills";
 import { addDays, dayLocativeTR, dayMonthTR, daysBetween, monthEnd, monthLocativeTR, shiftMonth } from "@/lib/reminders";
 import type { DigestBox } from "@/server/notify/digest-template";
@@ -406,6 +410,8 @@ export const REPORT_MONTHS = 13;
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const monthName = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
+/** Ayın adı uyarının dilinde (e-posta, haftalık özet, zil) */
+const ayAdi = (month: string, dil: Dil) => (dil === "tr" ? monthName(month) : ortakBicim(dil).monthLabel(month).split(" ")[0]);
 const overLimit = (rate: number | null) => rate !== null && rate > MEAL_LIMIT + LIMIT_TOLERANCE;
 /** Satışı bilinmeyen ayın her nedeninin sonu: kanalın kendi ekranındaki satış yazılınca oran çıkar */
 const TYPE_HINT = " Kanalın ekstresindeki satışı yazarsanız oran hesaplanır.";
@@ -849,22 +855,22 @@ function feesOf(invoices: readonly InvoiceView[]): Record<LineClass, number> {
 }
 
 /** Sınıfın kalemleri adlarıyla, aynı ad birleşik: "“POS Cihaz Kira Bedeli” 150 ₺" (en çok iki ad, sonra "ve 2 kalem daha") */
-export function namedLines(invoices: readonly InvoiceView[], cls: LineClass, filter: (inv: InvoiceView) => boolean = () => true): { text: string; total: number; ids: number[] } {
+export function namedLines(invoices: readonly InvoiceView[], cls: LineClass, filter: (inv: InvoiceView) => boolean = () => true, dil: Dil = "tr"): { text: string; total: number; ids: number[] } {
   const byName = new Map<string, number>();
   const ids = new Set<number>();
   for (const inv of invoices) {
     if (!filter(inv)) continue;
     for (const l of inv.lines) {
       if (l.cls !== cls) continue;
-      const name = (l.name || l.description || "Kalem").trim();
+      const name = (l.name || l.description || ozetEpostaMetin(dil).komisyon.kalem).trim();
       byName.set(name, (byName.get(name) ?? 0) + l.amount);
       ids.add(inv.id);
     }
   }
   const items = [...byName].sort((a, b) => b[1] - a[1]);
-  const shown = items.slice(0, 2).map(([n, v]) => `“${n}” ${money(r2(v))}`).join(", ");
+  const shown = items.slice(0, 2).map(([n, v]) => `“${n}” ${anaParaBicimi(dil).money(r2(v))}`).join(", ");
   const rest = items.length - 2;
-  return { text: rest > 0 ? `${shown} ve ${rest} kalem daha` : shown, total: r2(items.reduce((a, [, v]) => a + v, 0)), ids: [...ids].sort((a, b) => a - b) };
+  return { text: rest > 0 ? ozetEpostaMetin(dil).komisyon.kalemDaha(shown, rest) : shown, total: r2(items.reduce((a, [, v]) => a + v, 0)), ids: [...ids].sort((a, b) => a - b) };
 }
 
 /** Grupta (yemek kartı ya da platform) o ay etkin kanal: faturası, yazılmış satışı ya da gelen hakedişi olan */
@@ -1460,8 +1466,9 @@ export interface CommissionAlert {
 }
 
 /** "~8.605,20 ₺" yemek kartında; platformda "yaklaşık …" (haftalık fatura ay sınırında kayar) */
-export function approxMoney(kind: ChannelKind, v: number): string {
-  return kind === "platform" ? `yaklaşık ${money(v)}` : `~${money(v)}`;
+export function approxMoney(kind: ChannelKind, v: number, dil: Dil = "tr"): string {
+  const tutar = anaParaBicimi(dil).money(v);
+  return kind === "platform" ? ozetEpostaMetin(dil).komisyon.yaklasik(tutar) : `~${tutar}`;
 }
 
 /**
@@ -1472,13 +1479,15 @@ export function approxMoney(kind: ChannelKind, v: number): string {
  * gönderilenleri eler, sonra keser). Geciken hakedişler sınıra sığmazsa son yer özet olur ("3 hakediş daha gecikti"):
  * en eskiler tek tek, kalanların sayısı ve adları tek satırda; zilde hiçbir gecikme sessizce düşmez.
  */
-export function commissionAlerts(report: Pick<CommissionReport, "rows" | "groups">, today: string, limit: number = MAX_ALERTS): CommissionAlert[] {
+export function commissionAlerts(report: Pick<CommissionReport, "rows" | "groups">, today: string, limit: number = MAX_ALERTS, dil: Dil = "tr"): CommissionAlert[] {
+  const m = ozetEpostaMetin(dil).komisyon;
+  const { pct } = ortakBicim(dil);
   const out: CommissionAlert[] = [];
   /** Geciken hakedişin kısa adı (özet satırı): "Pluxee (Eylül)" */
   const lateName = new Map<string, string>();
   const recent = addDays(today, -ALERT_INVOICE_DAYS);
   for (const r of report.rows) {
-    const mon = monthName(r.month);
+    const mon = ayAdi(r.month, dil);
     const href = `/panel/komisyonlar?ay=${r.month}#${r.channel}`;
     const p = r.payout;
     if (p.status === "gecikti" && p.due) {
@@ -1487,8 +1496,8 @@ export function commissionAlerts(report: Pick<CommissionReport, "rows" | "groups
         kind: "gecikti",
         key: `gecikti:${r.channel}:${r.month}`,
         level: "danger",
-        title: `Hakediş gecikti: ${r.label} (${mon})`,
-        body: `Son gün ${dayMonthTR(p.due)}${p.expected !== null ? ` · beklenen ${approxMoney(r.kind, p.expected)}` : ""}. Geldiyse işaretleyin.`,
+        title: m.geciktiBaslik(r.label, mon),
+        body: m.sonGun(dayMonthTR(p.due, dil), p.expected !== null ? approxMoney(r.kind, p.expected, dil) : null),
         href,
         date: p.due,
       });
@@ -1499,19 +1508,19 @@ export function commissionAlerts(report: Pick<CommissionReport, "rows" | "groups
         kind: "oran",
         key: `oran:${r.channel}:${r.month}:${Math.round(r.rate * 1000)}`,
         level: "warning",
-        title: `${r.label} ${mon}: kesinti ${pct(r.rate)}`,
-        body: "Yemek kartında yasal üst sınır %6.",
+        title: m.kesinti(r.label, mon, pct(r.rate)),
+        body: m.sinir,
         href,
         date: r.latestInvoice,
       });
     }
     if (r.flags.some((f) => f.key === "yasak-ucret")) {
-      const named = namedLines(r.invoices, "yasak");
+      const named = namedLines(r.invoices, "yasak", undefined, dil);
       out.push({
         kind: "yasak",
         key: `yasak:${r.channel}:${r.month}:${named.ids.join(".")}`,
         level: "warning",
-        title: `${r.label} ${mon}: komisyon dışı ücret olabilir`,
+        title: m.ucret(r.label, mon),
         body: named.text,
         href,
         date: r.latestInvoice,
@@ -1527,8 +1536,8 @@ export function commissionAlerts(report: Pick<CommissionReport, "rows" | "groups
       kind: "oran",
       key: `oran:yemek-kartlari:${g.month}:${Math.round(g.rate * 1000)}`,
       level: "warning",
-      title: `Yemek kartları ${monthName(g.month)}: ortalama kesinti ${pct(g.rate)}`,
-      body: g.activeChannels.length >= 2 ? "En az bir yemek kartı yasal üst sınır %6'yı aşıyor." : "Yemek kartında yasal üst sınır %6.",
+      title: m.ortalama(ayAdi(g.month, dil), pct(g.rate)),
+      body: g.activeChannels.length >= 2 ? m.enAzBiri : m.sinir,
       href: `/panel/komisyonlar?ay=${g.month}#yemek-kartlari`,
       date: g.latestInvoice,
     });
@@ -1538,11 +1547,12 @@ export function commissionAlerts(report: Pick<CommissionReport, "rows" | "groups
   if (late.length <= limit) return [...late, ...rest].slice(0, limit);
   const shown = late.slice(0, Math.max(0, limit - 1));
   const hidden = late.slice(shown.length);
-  return limit >= 1 ? [...shown, lateSummary(hidden, lateName)] : [];
+  return limit >= 1 ? [...shown, lateSummary(hidden, lateName, dil)] : [];
 }
 
 /** Zile sığmayan geciken hakedişlerin tek satırı: sayı, ilk üçünün adı, en eskisinin son günü */
-function lateSummary(hidden: readonly CommissionAlert[], names: ReadonlyMap<string, string>): CommissionAlert {
+function lateSummary(hidden: readonly CommissionAlert[], names: ReadonlyMap<string, string>, dil: Dil): CommissionAlert {
+  const m = ozetEpostaMetin(dil).komisyon;
   const labels = hidden.map((a) => names.get(a.key) ?? a.title);
   const more = labels.length - 3;
   return {
@@ -1552,8 +1562,8 @@ function lateSummary(hidden: readonly CommissionAlert[], names: ReadonlyMap<stri
     key: `gecikti-diger:${hidden[hidden.length - 1].key.slice("gecikti:".length)}`,
     covers: hidden.map((a) => a.key),
     level: "danger",
-    title: `${hidden.length} hakediş daha gecikti`,
-    body: `${labels.slice(0, 3).join(", ")}${more > 0 ? ` ve ${more} hakediş daha` : ""}. Hepsi Komisyon & hakediş'te ve Bugün'de.`,
+    title: m.dahaGecikti(hidden.length),
+    body: m.dahaNeden(labels.slice(0, 3).join(", "), more),
     href: "/panel/komisyonlar",
     date: hidden[0].date,
   };
@@ -1575,17 +1585,18 @@ export function freshAlerts(alerts: readonly CommissionAlert[], sent: ReadonlySe
  * bildirilmemiş) uyarılar; yoksa null. Konu: tek gecikme "Hakediş gecikti: Pluxee (Ekim)", birden çoğu "2 hakediş
  * gecikti", gecikme yoksa "komisyon uyarısı".
  */
-export function commissionDigestBox(alerts: readonly CommissionAlert[]): DigestBox | null {
+export function commissionDigestBox(alerts: readonly CommissionAlert[], dil: Dil = "tr"): DigestBox | null {
   if (!alerts.length) return null;
+  const m = ozetEpostaMetin(dil).komisyon;
   const late = alerts.filter((a) => a.kind === "gecikti");
-  const subjectPart = late.length === 1 ? late[0].title : late.length > 1 ? `${late.length} hakediş gecikti` : "komisyon uyarısı";
+  const subjectPart = late.length === 1 ? late[0].title : late.length > 1 ? m.gecikti(late.length) : m.uyari;
   return {
-    title: "Komisyon ve hakediş",
+    title: m.baslik,
     lines: alerts.map((a) => ({ strong: a.title, text: a.body, tone: a.level === "danger" ? ("bad" as const) : ("warn" as const) })),
     href: "/panel/komisyonlar",
-    link: "Komisyon & hakediş'te aç",
+    link: m.ac,
     subjectPart,
-    headline: alerts.length === 1 ? alerts[0].title : late.length > 1 ? `${late.length} hakediş gecikti` : late.length === 1 ? late[0].title : "Komisyon uyarıları",
+    headline: alerts.length === 1 ? alerts[0].title : late.length > 1 ? m.gecikti(late.length) : late.length === 1 ? late[0].title : m.uyarilar,
   };
 }
 
@@ -1594,8 +1605,8 @@ export function commissionDigestBox(alerts: readonly CommissionAlert[]): DigestB
  * (her şube aynı uyarıları yükler); aynı uyarı bir kez. Şube şube kutular yan yana konsaydı satırlar şube sayısı kadar
  * yinelenirdi
  */
-export function groupCommissionDigestBox(perBranch: readonly (readonly CommissionAlert[])[]): DigestBox | null {
+export function groupCommissionDigestBox(perBranch: readonly (readonly CommissionAlert[])[], dil: Dil = "tr"): DigestBox | null {
   const byKey = new Map<string, CommissionAlert>();
   for (const a of perBranch.flat()) if (!byKey.has(a.key)) byKey.set(a.key, a);
-  return commissionDigestBox([...byKey.values()]);
+  return commissionDigestBox([...byKey.values()], dil);
 }

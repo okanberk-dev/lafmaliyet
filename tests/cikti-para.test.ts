@@ -80,11 +80,11 @@ const EPOSTA_DOSYASI: Record<string, CiktiAdi> = {
   "src/server/asilpos/gun-sonu.ts": "eposta:gun-sonu",
 };
 /** Gönderimin kendisi (Resend, web push): çıktı üretmez */
-const GONDERIM_ARACI = ["src/server/notify/resend.ts", "src/server/notify/resend-http.ts", "src/server/push/send.ts"];
+const GONDERIM_ARACI = ["src/server/notify/resend.ts", "src/server/notify/resend-http.ts", "src/server/push/send.ts", "src/server/notify/dile-gore.ts"];
 
 test("(a) kayıt eksiksiz: e-posta ya da cihaz bildirimi gönderen her dosya kayıtta", () => {
   const gonderenler = walk("src")
-    .filter((f) => !GONDERIM_ARACI.includes(f) && /\b(sendEmail|sendPush)\(/.test(read(f)))
+    .filter((f) => !GONDERIM_ARACI.includes(f) && /\b(sendEmail|sendPush|dileGoreGonder)\(/.test(read(f)))
     .sort();
   assert.ok(gonderenler.length >= 15, `${gonderenler.length} gönderen`);
   const bildirim = gonderenler.filter((f) => !EPOSTA_DOSYASI[f]);

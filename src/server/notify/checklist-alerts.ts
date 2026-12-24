@@ -13,6 +13,7 @@ import { listBranches } from "@/server/branches";
 import { loadAlertLists } from "@/server/checklists/store";
 import { closedMarksOn, isClosedDay } from "@/server/closed-days";
 import { getDb, schema as s } from "@/server/db";
+import { iletiDilleriOf } from "@/server/dil";
 import { photoStorage } from "@/server/storage/photos";
 
 import { renderChecklistAlert } from "./checklist-alert-template";
@@ -88,6 +89,8 @@ export async function runChecklistAlerts(clock: Date = new Date(), deadlineAt: n
   const shifts: AlertShift[] = shiftRows.flatMap((r) => (r.userId === null || r.startMin === null || r.endMin === null ? [] : [{ branchId: r.branchId, userId: r.userId, date: r.date, startMin: r.startMin, endMin: r.endMin }]));
   const reach = new Map(alerts.map((a) => [a.key, new Set(alertRecipients(a.branchId, people, shifts, at, ekipSubeleri(branches)).map((u) => u.id))]));
   const staff = people.filter((u) => alerts.some((a) => reach.get(a.key)!.has(u.id)));
+  // Her kişiye kendi dilinde (docs/BILDIRIMLER.md › Alıcının dili); kayıttaki konu Türkçe, gönderimin anahtarı dilsiz
+  const diller = await iletiDilleriOf(staff.map((u) => u.id), db);
   const from = resolveFrom(settings.from);
   const delivered = new Map<string, string[]>(alerts.map((a) => [a.key, []]));
   const attempted = new Map<string, string[]>(alerts.map((a) => [a.key, []]));
@@ -101,7 +104,7 @@ export async function runChecklistAlerts(clock: Date = new Date(), deadlineAt: n
     for (const a of mine) attempted.get(a.key)!.push(u.email);
     // Kişinin kilitli olduğu şubenin markası: mağaza personelinin e-postasında L'Affogato yok
     const marka = epostaMarkasiOf(branches, u.branchId);
-    const msg = renderChecklistAlert(mine, day, marka);
+    const msg = renderChecklistAlert(mine, day, marka, diller.get(u.id));
     const idem = createHash("sha256").update(`${mine.map((a) => a.key).join("|")}:${u.id}`).digest("hex");
     const res = await sendEmail({ from: markaliGonderen(from, marka), to: [u.email], ...msg, idempotencyKey: `kontrol-${idem}` }, { deadlineAt, attempts: 2 });
     if (res.ok) {

@@ -6,6 +6,7 @@
 
 import type { Dil } from "./dil";
 import { hatirlaticiOrtakMetin } from "./hatirlatici-ortak-metin";
+import { personelIletiMetin } from "./personel-ileti-metin";
 import { addDays, addMonthsAnchored, todayTR } from "./reminders";
 
 export type UserRepeat = "none" | "daily" | "weekly" | "monthly";
@@ -269,14 +270,15 @@ export function sinceLabel(atMs: number, nowMs: number, dil: Dil = "tr"): string
  * gecikmiş hatırlatıcı"; gecikmiş "bugün" sayılmaz), gövdede önce bugünküler (saatlisi saatiyle), sonra gecikmişler, en
  * çok üçü
  */
-export function reminderPushText(list: readonly { title: string; dueDate: string; dueTime: string | null }[], today: string): { title: string; body: string } {
+export function reminderPushText(list: readonly { title: string; dueDate: string; dueTime: string | null }[], today: string, dil: Dil = "tr"): { title: string; body: string } {
+  const m = personelIletiMetin(dil).bildirim;
   const now = list.filter((r) => r.dueDate >= today);
   const late = list.filter((r) => r.dueDate < today);
   const title = !late.length
-    ? `Bugün ${now.length} hatırlatıcınız var`
+    ? m.hatirlaticiBugun(now.length)
     : !now.length
-      ? `${late.length} gecikmiş hatırlatıcınız var`
-      : `${now.length} bugün · ${late.length} gecikmiş hatırlatıcı`;
+      ? m.hatirlaticiGecikmis(late.length)
+      : m.hatirlaticiKarisik(now.length, late.length);
   const shown = [...now, ...late].slice(0, 3).map((r) => (r.dueTime && r.dueDate === today ? `${r.dueTime} ${r.title}` : r.title));
   return { title, body: `${shown.join(" · ")}${list.length > 3 ? " …" : ""}` };
 }

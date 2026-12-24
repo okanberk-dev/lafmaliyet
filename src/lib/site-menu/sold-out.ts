@@ -1,6 +1,7 @@
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import type { Dil } from "@/lib/dil";
 import { zMetin } from "@/lib/dil/hata";
+import { ozetEpostaMetin } from "@/lib/ozet-eposta-metin";
 import { addDays, todayTR } from "@/lib/reminders";
 import { siparisMetin } from "@/lib/site-orders/siparis-metin";
 
@@ -357,7 +358,7 @@ export function soldOutBell(items: readonly SoldOutFact[], now: Date, dil: Dil =
 export function soldOutDigestLine(items: readonly SoldOutFact[], now: Date, dil: Dil = "tr"): string | null {
   const staff = oldestFirst(items.filter((i) => i.staff));
   if (!staff.length) return null;
-  return `Personelin tükendi yaptığı ürünler: ${staff.map((i) => `${i.name} (${i.by}, ${soldOutAge(i.at, now, dil)})`).join(", ")}`;
+  return `${ozetEpostaMetin(dil).onay.tukendi}: ${staff.map((i) => `${i.name} (${i.by}, ${soldOutAge(i.at, now, dil)})`).join(", ")}`;
 }
 
 /** Kartın satır altı: "M · L · Selin, 21:40" */

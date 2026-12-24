@@ -4,6 +4,8 @@ import { asc, eq } from "drizzle-orm";
 
 import { BRANCH_PARAM } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { monthLabel } from "@/lib/format";
 import { jobErrorEntry } from "@/lib/error-log";
 import {
@@ -17,6 +19,7 @@ import {
   type LedgerIncomplete,
   type SealBlocker,
 } from "@/lib/stok-defteri";
+import { personelIletiMetin } from "@/lib/personel-ileti-metin";
 import { logActivity } from "@/server/actions/log";
 import { listBranches } from "@/server/branches";
 import { loadClosedPeriods } from "@/server/closed-period";
@@ -140,8 +143,7 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
             key: `stok-acilis:${frozen.periodId}`,
             action: "Sürekli stok açılışı kesinleşti",
             detail: `${name} · ${monthLabel(frozen.month)} sayımı (günlük iş)`,
-            title: `${name}: ${monthLabel(frozen.month)} stok açılışı kesinleşti`,
-            body: "Sayım kesinleşti; defterin açılışı dondu, sonradan sayım değişse de değişmez.",
+            metin: (dil) => ({ title: personelIletiMetin(dil).bildirim.acilisBaslik(name, ortakBicim(dil).monthLabel(frozen.month)), body: personelIletiMetin(dil).bildirim.acilisGovde }),
           });
         } else if (frozen.status === "bekliyor" && frozen.wait === "gecici") {
           out.waiting = `açılış: ${frozen.reason}`;
@@ -165,8 +167,7 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
           key: `stok-muhur:${res.periodId}`,
           action: "Sürekli stok dönemi mühürlendi",
           detail: `${name} · ${monthLabel(res.openingMonth)} → ${monthLabel(res.closingMonth)} sayımı; kendiliğinden (günlük iş)`,
-          title: `${name}: ${monthLabel(res.closingMonth)} stok dönemi kendiliğinden mühürlendi`,
-          body: "Dönemin hareketleri ve sayım farkı saklandı, yeni dönem açıldı. Ayrıntı Eldeki stok'ta.",
+          metin: (dil) => ({ title: personelIletiMetin(dil).bildirim.muhurBaslik(name, ortakBicim(dil).monthLabel(res.closingMonth)), body: personelIletiMetin(dil).bildirim.muhurGovde }),
         });
       } else if (res.status === "bekliyor" && res.wait === "engel") {
         out.blocked = res.reason;
@@ -177,13 +178,12 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
       } else if (res.status === "bekliyor" && res.wait === "kesinlesmedi" && res.incomplete) {
         // Sayımı kesinleşmiş ama eksik ay: dönem uzar. Ay başına bir bildirim; işlem geçmişi ve not yalnız ilk sabah
         const x = res.incomplete;
-        const notice = incompleteSealNotice(name, x);
         const sent = await announce(db, {
           branchId,
           key: incompleteSealKey(x),
           action: "Sürekli stok dönemi mühürlenmedi (eksik sayım)",
           detail: `${name} · ${monthLabel(x.month)} sayımı ${x.counted} / ${x.total} kalem; dönem ${monthLabel(x.openingMonth)} sayımından beri açık (günlük iş)`,
-          ...notice,
+          metin: (dil) => incompleteSealNotice(name, x, dil),
           once: true,
         });
         if (sent) out.extended = { month: x.month, counted: x.counted, total: x.total };
@@ -223,7 +223,7 @@ function isDbError(e: unknown): boolean {
  * `once` (her sabah yeniden denk gelen durum: eksik sayım): işlem geçmişi de yalnız kayıt bu koşuda alınınca yazılır (her sabah
  * yeni satır olmasın). Açılış ve mühür bir kez olur: geçmişe kayıttan bağımsız yazılır. Kayıt bu koşuda alındıysa true
  */
-async function announce(db: DB, a: { branchId: string; key: string; action: string; detail: string; title: string; body: string; once?: boolean }): Promise<boolean> {
+async function announce(db: DB, a: { branchId: string; key: string; action: string; detail: string; metin: (dil: Dil) => { title: string; body: string }; once?: boolean }): Promise<boolean> {
   const log = async () => {
     try {
       await logActivity(null, a.action, a.detail, { branchId: a.branchId });
@@ -236,7 +236,7 @@ async function announce(db: DB, a: { branchId: string; key: string; action: stri
   try {
     [claimed] = await db
       .insert(s.notificationLog)
-      .values({ key: a.key, channel: "push", subject: a.title, recipients: "(yöneticiler)", ok: true, branchId: a.branchId })
+      .values({ key: a.key, channel: "push", subject: a.metin("tr").title, recipients: "(yöneticiler)", ok: true, branchId: a.branchId })
       .onConflictDoNothing()
       .returning({ id: s.notificationLog.id });
     if (!claimed) return false;
@@ -245,7 +245,7 @@ async function announce(db: DB, a: { branchId: string; key: string; action: stri
     const admins = await yoneticiAlicilari(db, a.branchId);
     if (!admins.length) return true;
     const url = `${STOCK_LEDGER_PATH}?${BRANCH_PARAM}=${encodeURIComponent(a.branchId)}`;
-    const r = await sendPush("reminders", { kind: "reminders", title: a.title, body: a.body, url, tag: a.key }, { userIds: admins, ttl: 24 * 3600, urgency: "normal" });
+    const r = await sendPush("reminders", (dil) => ({ kind: "reminders", ...a.metin(dil), url, tag: a.key }), { userIds: admins, ttl: 24 * 3600, urgency: "normal" });
     if (r.failed > 0 && r.sent === 0) await markFailed(db, claimed.id, `${r.failed} cihaza gönderilemedi`);
   } catch (e) {
     const error = (e as Error).message || "bilinmeyen hata";

@@ -7,15 +7,19 @@ import { featureInScope } from "@/lib/branch-features";
 import { ALL_BRANCHES, BRANCH_PARAM, type BranchScope, tumuMu, kapsamIcerir } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { shiftMonth } from "@/lib/calc/engine";
-import { dateTR, num } from "@/lib/format";
+import { iletiDiliCoz, type Dil } from "@/lib/dil";
+import { ortakBicim, paraDilde } from "@/lib/dil/ortak-bicim";
+import { istekNotuMetni } from "@/lib/istek-gorunumu";
 import { STAFF_KARAOKE_HREF, staffKaraokeResult } from "@/lib/karaoke/timer-requests";
 import { posBell } from "@/lib/prices/pos";
 import { soldOutBell, soldOutDigestLine } from "@/lib/site-menu/sold-out";
 import { addDays, todayTR } from "@/lib/reminders";
-import { waitedText } from "@/lib/staff-requests";
+import { waitedText, type StaffRequestStatus } from "@/lib/staff-requests";
+import { zilGunu, zilMetin } from "@/lib/zil-metin";
 import { ekranTipteAcik } from "@/lib/sube-tipi";
 import { isletmeDuzeyi } from "@/lib/yonetici-kapsami";
 import { staffWasteHref, staffWasteResult, wasteDeletedNotice, wasteItemText } from "@/lib/waste-requests";
+import { wasteReasonText } from "@/lib/waste";
 import type { PanelNotification } from "@/server/actions/notifications";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -58,7 +62,7 @@ async function posNotifications(user: CurrentUser, now: Date): Promise<PanelNoti
     // yönetici-kapsamı: sube şubenin kasası
     const summary = user.role === "admin" ? await posPendingSummary(scope) : await staffPosSummary(scope);
     // yönetici-kapsamı: sube görünüm düzeyi
-    const item = posBell(adminLevel(user.role), summary, now, scope.kasa);
+    const item = posBell(adminLevel(user.role), summary, now, scope.kasa, iletiDiliCoz(user));
     if (!item) continue;
     out.push(scope.name ? { ...item, id: `${item.id}-${scope.branchId}`, title: `${scope.name}: ${item.title}`, href: withBranchParam(item.href, scope.branchId) } : item);
   }
@@ -77,6 +81,8 @@ function withBranchParam(href: string, branchId: string): string {
  * ("Geç kayıt onaylandı: 2× Latte M (15 Eki)") ve başkasının isteğiyle silinen kendi kayıtları. Tutar yok.
  */
 async function wasteRequestNotifications(user: CurrentUser, now: Date): Promise<PanelNotification[]> {
+  const dil = iletiDiliCoz(user);
+  const m = zilMetin(dil).operasyon;
   // yönetici-kapsamı: sube istekler kapsamla süzülür (pendingWasteSummary)
   if (user.role === "admin") {
     // Tek şube seçiliyken yalnız o şubenin istekleri (şube kapsamı C P1-1)
@@ -86,9 +92,9 @@ async function wasteRequestNotifications(user: CurrentUser, now: Date): Promise<
       {
         id: `zayi-istek-${w.bumped?.getTime() ?? 0}`,
         kind: "warning",
-        title: `${num(w.count)} zayi / ikram isteği onay bekliyor`,
-        body: "Geç kayıt ve silme istekleri",
-        timeLabel: w.oldestAt ? waitedText(w.oldestAt, now) : "",
+        title: m.zayi(ortakBicim(dil).num(w.count)),
+        body: m.zayiGovde,
+        timeLabel: w.oldestAt ? waitedText(w.oldestAt, now, dil) : "",
         unread: true,
         href: w.firstId ? `/panel/onaylar#istek-${w.firstId}` : "/panel/onaylar",
         group: "onay",
@@ -97,14 +103,14 @@ async function wasteRequestNotifications(user: CurrentUser, now: Date): Promise<
   }
   const [mine, deleted] = await Promise.all([myWasteRequests(user.id, now), deletedForOwner(user.id, now)]);
   const today = todayTR(now);
-  const when = (iso: string) => (todayTR(new Date(iso)) === today ? "Bugün" : dateTR(todayTR(new Date(iso))));
+  const when = (iso: string) => (todayTR(new Date(iso)) === today ? zilMetin(dil).gun.bugun : ortakBicim(dil).tarih(todayTR(new Date(iso))));
   // Telefon bildirimi de buraya götürür (src/lib/istek-sonucu.ts)
   const zayiHref = (day: string | null) => staffWasteHref(day, now);
   const results: PanelNotification[] = mine
     .filter((r) => r.item && r.day && (r.status === "approved" || r.status === "rejected" || r.status === "superseded" || r.status === "expired"))
     .slice(0, 5)
     .map((r) => {
-      const t = staffWasteResult({ kind: r.kind, status: r.status as "approved" | "rejected" | "superseded" | "expired", item: wasteItemText(r.item!), day: r.day!, note: r.reviewNote });
+      const t = staffWasteResult({ kind: r.kind, status: r.status as "approved" | "rejected" | "superseded" | "expired", item: wasteItemText(r.item!, dil), day: r.day!, note: r.reviewNote && istekNotuMetni({ status: r.status as StaffRequestStatus, reviewNote: r.reviewNote }, dil) }, dil);
       return {
         id: `istek-${r.id}-${r.status}`,
         kind: r.status === "approved" ? ("info" as const) : ("warning" as const),
@@ -119,8 +125,8 @@ async function wasteRequestNotifications(user: CurrentUser, now: Date): Promise<
   const notices: PanelNotification[] = deleted.map((d) => ({
     id: `zayi-silindi-${d.id}`,
     kind: "info",
-    title: wasteDeletedNotice({ item: wasteItemText(d.item), day: d.item.date, by: d.by }),
-    body: d.item.reason ?? "Kayıt listeden çıktı",
+    title: wasteDeletedNotice({ item: wasteItemText(d.item, dil), day: d.item.date, by: d.by }, dil),
+    body: d.item.reason ? wasteReasonText(d.item.reason, dil) : m.zayiCikti,
     timeLabel: when(d.at),
     unread: true,
     href: zayiHref(d.item.date),
@@ -135,6 +141,8 @@ async function wasteRequestNotifications(user: CurrentUser, now: Date): Promise<
  * istekleri ("Silme onaylandı: karaoke sayacı 24 Eki 21:00–23:00"), Karaoke ekranına. Ad, etiket ve tutar yok.
  */
 async function karaokeRequestNotifications(user: CurrentUser, now: Date): Promise<PanelNotification[]> {
+  const dil = iletiDiliCoz(user);
+  const m = zilMetin(dil).operasyon;
   // yönetici-kapsamı: isletme karaoke isteğini işletme düzeyindeki yönetici onaylar (karaoke.ts › reviewKaraokeDeleteRequest)
   if (user.role === "admin") {
     if (isletmeDuzeyi(user) !== "admin") return [];
@@ -147,9 +155,9 @@ async function karaokeRequestNotifications(user: CurrentUser, now: Date): Promis
       {
         id: `karaoke-istek-${k.bumped?.getTime() ?? 0}`,
         kind: "warning",
-        title: `${num(k.count)} karaoke sayacı silme isteği onay bekliyor`,
-        body: "Açılışından 10 dakika sonra silinmesi istenen sayaçlar",
-        timeLabel: k.oldestAt ? waitedText(k.oldestAt, now) : "",
+        title: m.karaoke(ortakBicim(dil).num(k.count)),
+        body: m.karaokeGovde,
+        timeLabel: k.oldestAt ? waitedText(k.oldestAt, now, dil) : "",
         unread: true,
         href: k.firstId ? `/panel/onaylar#istek-${k.firstId}` : "/panel/onaylar",
         group: "onay",
@@ -157,12 +165,12 @@ async function karaokeRequestNotifications(user: CurrentUser, now: Date): Promis
     ];
   }
   const today = todayTR(now);
-  const when = (iso: string) => (todayTR(new Date(iso)) === today ? "Bugün" : dateTR(todayTR(new Date(iso))));
-  return (await myKaraokeRequests(user.id, now))
+  const when = (iso: string) => (todayTR(new Date(iso)) === today ? zilMetin(dil).gun.bugun : ortakBicim(dil).tarih(todayTR(new Date(iso))));
+  return (await myKaraokeRequests(user.id, now, dil))
     .filter((r) => r.when && (r.status === "approved" || r.status === "rejected" || r.status === "superseded" || r.status === "expired"))
     .slice(0, 5)
     .map((r) => {
-      const t = staffKaraokeResult({ status: r.status as "approved" | "rejected" | "superseded" | "expired", when: r.when!, note: r.reviewNote });
+      const t = staffKaraokeResult({ status: r.status as "approved" | "rejected" | "superseded" | "expired", when: r.when!, note: r.reviewNote && istekNotuMetni({ status: r.status as StaffRequestStatus, reviewNote: r.reviewNote }, dil) }, dil);
       return {
         id: `istek-${r.id}-${r.status}`,
         kind: r.status === "approved" ? ("info" as const) : ("warning" as const),
@@ -185,7 +193,7 @@ async function soldOutNotifications(user: CurrentUser, now: Date): Promise<Panel
   if (user.role !== "admin") return []; // yönetici-kapsamı: isletme sitenin menüsü bütün Türk lirası şubelerinin
   if (isletmeDuzeyi(user) !== "admin") return [];
   const facts = await soldOutFacts();
-  const bell = soldOutBell(facts?.items ?? [], now);
+  const bell = soldOutBell(facts?.items ?? [], now, iletiDiliCoz(user));
   if (!bell) return [];
   return [{ ...bell, timeLabel: "", unread: true, group: "uyari" }];
 }
@@ -206,10 +214,11 @@ async function pastCountNotifications(user: CurrentUser, now: Date): Promise<Pan
   const month = shiftMonth(day.slice(0, 7), -1);
   // Seçili şubenin tipinde Stok sayımı kapalıysa (perakende; KP-10) uyarı yok: yerine getirilemez, kapalı ekrana götürür
   if (!ekranTipteAcik("/panel/sayim", await seciliSubeTipi())) return [];
+  const dil = iletiDiliCoz(user);
   const rows =
     tumuMu(await currentBranchScope())
-      ? await countProgressByBranch(month).then((p) => pastCountReminders(day, p.counts, p.named))
-      : [pastCountReminder(day, await countProgress(month))].filter((r) => r !== null);
+      ? await countProgressByBranch(month).then((p) => pastCountReminders(day, p.counts, p.named, dil))
+      : [pastCountReminder(day, await countProgress(month), dil)].filter((r) => r !== null);
   return rows.map((prev) => ({ ...prev, kind: "warning", timeLabel: "", unread: true, group: "uyari" }));
 }
 
@@ -221,21 +230,22 @@ async function pastCountNotifications(user: CurrentUser, now: Date): Promise<Pan
 async function countAlertNotifications(user: CurrentUser, now: Date): Promise<PanelNotification[]> {
   // yönetici-kapsamı: sube sayım kişinin şubelerinin
   if (user.role !== "admin") return [];
+  const dil = iletiDiliCoz(user);
   const month = businessDate(now).slice(0, 7);
   const prev = shiftMonth(month, -1);
   const [extras, late] = await Promise.all([loadUnpricedExtras([month, prev]), loadStaffLateEdits(prev)]);
   const out: PanelNotification[] = [];
-  const edit = staffLateEditNotice(prev, late);
+  const edit = staffLateEditNotice(prev, late, dil);
   if (edit) {
     const day = todayTR(new Date(edit.lastAt));
     const today = todayTR(now);
-    const timeLabel = day === today ? "Bugün" : day === addDays(today, -1) ? "Dün" : dateTR(day);
+    const timeLabel = zilGunu(day, today, addDays(today, -1), dil);
     out.push({ id: edit.id, kind: "info", title: edit.title, body: edit.body, href: edit.href, timeLabel, unread: true, group: "uyari" });
   }
   // Bugün'ün sayım satırı gibi seçili şubenin biçimiyle (yabancı şubede satır zilin süzgeciyle düşer: Stok sayımı kapalı)
-  const para = await seciliPara();
+  const para = paraDilde(await seciliPara(), dil);
   for (const u of extras) {
-    const n = unpricedExtrasNotice(u, para);
+    const n = unpricedExtrasNotice(u, para, dil);
     if (n) out.push({ ...n, kind: "warning", timeLabel: "", unread: true, group: "uyari" });
   }
   return out;
@@ -264,9 +274,9 @@ export async function opsBell(user: CurrentUser, onFailed: BellFailed = logBellF
  * personelin tükendi yaptığı ürünler, yalnız ad, kişi ve süre ("Tiramisu (Selin, 2 gündür)"). Tutar yazılmaz. Satır
  * yoksa boş.
  */
-export async function opsDigestLines(now: Date): Promise<DigestBox["lines"]> {
+export async function opsDigestLines(now: Date, dil: Dil = "tr"): Promise<DigestBox["lines"]> {
   const facts = await soldOutFacts().catch(() => null);
-  const line = soldOutDigestLine(facts?.items ?? [], now);
+  const line = soldOutDigestLine(facts?.items ?? [], now, dil);
   return line ? [{ text: line, tone: "warn" }] : [];
 }
 
@@ -280,14 +290,14 @@ export async function opsDigestLines(now: Date): Promise<DigestBox["lines"]> {
  * birden çoğunda ayın sayımı. Önceden e-postada şube seçimi olmadığı için yalnız Tuzla'nın sayımına bakılıyordu
  * (denetim 21 Kasım #16).
  */
-export async function pastCountDigestLines(now: Date, scope: BranchScope = ALL_BRANCHES): Promise<{ lines: DigestBox["lines"]; href: string | null }> {
+export async function pastCountDigestLines(now: Date, scope: BranchScope = ALL_BRANCHES, dil: Dil = "tr"): Promise<{ lines: DigestBox["lines"]; href: string | null }> {
   const day = businessDate(now);
   if (Number(day.slice(8, 10)) > 10) return { lines: [], href: null };
   const month = shiftMonth(day.slice(0, 7), -1);
   // Şubeye bağlı alıcı bütün kasalardan kendi şubesininkini alır (yabancı para birimli şube de); "Tümü" ana para birimininki (P4)
   const prev = await countProgressByBranch(month, { yabanci: !tumuMu(scope) }).catch(() => null);
   // Şubeye bağlı alıcının e-postası (şube kapsamı C P1-11): yalnız o şubenin sayımı (satır yine şubenin adıyla)
-  const counts = prev ? pastCountReminders(day, prev.counts.filter((c) => kapsamIcerir(scope, c.id)), prev.named) : [];
+  const counts = prev ? pastCountReminders(day, prev.counts.filter((c) => kapsamIcerir(scope, c.id)), prev.named, dil) : [];
   if (!counts.length) return { lines: [], href: null };
   return {
     lines: counts.map((c) => ({ text: `${c.title}. ${c.body}`, tone: "warn" as const })),

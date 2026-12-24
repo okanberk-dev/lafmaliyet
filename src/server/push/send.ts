@@ -2,8 +2,10 @@ import "server-only";
 
 import { and, eq, inArray, sql } from "drizzle-orm";
 
+import type { Dil } from "@/lib/dil";
 import { appUrl } from "@/server/auth/tokens";
 import { getDb, schema as s } from "@/server/db";
+import { iletiDilleriOf } from "@/server/dil";
 import { reachableUser } from "@/server/notify/reachable";
 import { open, seal } from "@/server/secret-box";
 
@@ -87,11 +89,12 @@ export interface PushResult {
  * yok, hep açık sayılır). "shifts" (docs/VARDIYA.md › Bildirimler):
  * kişiye özel, yalnız `userIds`'e (vardiyası değişen kişi, planı yazılmamış haftada yöneticiler); cihaz tercihi yok,
  * bildirim açık her cihazına gider. Süresi geçmiş abonelik (404/410) silinir; art arda 10 kez başarısız olan da. Hata
- * fırlatmaz, sonucu sayar.
+ * fırlatmaz, sonucu sayar. `message` işlevse metin her cihaza sahibinin dilinde gider (docs/BILDIRIMLER.md › Alıcının dili):
+ * her dil bir kez kurulur; hazır verilen metin olduğu gibi gider (çağıran dili kendisi çözmüştür).
  */
 export async function sendPush(
   topic: "karaoke" | "orders" | "reminders" | "approvals" | "shifts" | "test",
-  message: PushMessage,
+  message: PushMessage | ((dil: Dil) => PushMessage),
   opts: { userIds?: number[]; ttl?: number; urgency?: "high" | "normal" } = {},
 ): Promise<PushResult> {
   const result: PushResult = { sent: 0, removed: 0, failed: 0 };
@@ -108,7 +111,7 @@ export async function sendPush(
   if (topic === "approvals") conditions.push(sql`(${s.pushSubscriptions.approvals} or ${s.users.role} <> 'admin')`);
   if (opts.userIds) conditions.push(inArray(s.pushSubscriptions.userId, opts.userIds));
   const subs = await db
-    .select({ id: s.pushSubscriptions.id, endpoint: s.pushSubscriptions.endpoint, p256dh: s.pushSubscriptions.p256dh, auth: s.pushSubscriptions.auth })
+    .select({ id: s.pushSubscriptions.id, userId: s.pushSubscriptions.userId, endpoint: s.pushSubscriptions.endpoint, p256dh: s.pushSubscriptions.p256dh, auth: s.pushSubscriptions.auth })
     .from(s.pushSubscriptions)
     .innerJoin(s.users, eq(s.users.id, s.pushSubscriptions.userId))
     .where(and(...conditions));
@@ -120,7 +123,16 @@ export async function sendPush(
     console.error("[push] anahtar yok:", (e as Error).message);
     return { ...result, failed: subs.length };
   }
-  const payload = JSON.stringify({ ...message, at: new Date().toISOString() });
+  const at = new Date().toISOString();
+  const diller = typeof message === "function" ? await iletiDilleriOf(subs.map((x) => x.userId), db) : null;
+  const payloads = new Map<Dil, string>();
+  const payloadOf = (dil: Dil): string => {
+    const hazir = payloads.get(dil);
+    if (hazir !== undefined) return hazir;
+    const p = JSON.stringify({ ...(typeof message === "function" ? message(dil) : message), at });
+    payloads.set(dil, p);
+    return p;
+  };
   const subject = process.env.VAPID_SUBJECT?.trim() || appUrl();
   const one = async (sub: (typeof subs)[number]) => {
     if (!sub.p256dh || !sub.auth || !isPushEndpoint(sub.endpoint)) {
@@ -129,7 +141,7 @@ export async function sendPush(
       return;
     }
     try {
-      const body = encryptPayload({ p256dh: sub.p256dh, auth: sub.auth, payload });
+      const body = encryptPayload({ p256dh: sub.p256dh, auth: sub.auth, payload: payloadOf(diller?.get(sub.userId) ?? "tr") });
       const res = await fetch(sub.endpoint, {
         method: "POST",
         headers: {

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { quotaMb, quotaMessage, quotaPct, quotaPctText, quotaTransition, quotaUsageText, type QuotaCheckResult } from "@/lib/db-quota";
+import type { Dil } from "@/lib/dil";
 import type { EmailProblem } from "@/lib/job-health";
 import { logActivity } from "@/server/actions/log";
 import { getDb, type DB } from "@/server/db";
@@ -21,7 +22,6 @@ export async function runQuotaCheck(
 ): Promise<QuotaCheckResult> {
   try {
     const db = opts.db ?? getDb();
-    const send = opts.send ?? ((items: EmailProblem[], at: Date) => sendSystemEmail(items, at, DB_QUOTA_ABOUT));
     const [bytes, prev] = await Promise.all([opts.bytes ?? readDbSizeBytes(db), readDbQuotaState(db)]);
     const mb = quotaMb(process.env.DB_QUOTA_MB);
     const pct = quotaPct(bytes, mb);
@@ -33,7 +33,8 @@ export async function runQuotaCheck(
     if (notify) await logActivity(null, "Veritabanı kotası uyarısı", `${quotaPctText(pct)} · ${quotaUsageText(bytes, mb)} · %${notify} eşiği geçildi`);
     if (mailLevel) {
       const day = (since ?? now.toISOString()).slice(0, 10);
-      mail = await send([{ key: `db-kota:${mailLevel}:${day}`, ...quotaMessage(mailLevel, bytes, mb) }], now).catch((e: Error) => {
+      const items = (dil: Dil): EmailProblem[] => [{ key: `db-kota:${mailLevel}:${day}`, ...quotaMessage(mailLevel, bytes, mb, dil) }];
+      mail = await (opts.send ? opts.send(items("tr"), now) : sendSystemEmail(items("tr"), now, DB_QUOTA_ABOUT, items)).catch((e: Error) => {
         console.error("[kota] e-posta gönderilemedi", e);
         return "error" as const;
       });

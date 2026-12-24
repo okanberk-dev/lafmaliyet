@@ -26,15 +26,14 @@ export async function pushReminderSummaries(today = todayTR()): Promise<{ users:
   let sent = 0;
   let failed = 0;
   for (const [userId, list] of byUser) {
-    const text = reminderPushText(list, today);
     const res = await sendPush(
       "reminders",
-      {
+      (dil) => ({
         kind: "reminders",
-        ...text,
+        ...reminderPushText(list, today, dil),
         url: "/panel/hatirlaticilarim",
         tag: `hatirlatici-ozet-${today}`,
-      },
+      }),
       { userIds: [userId], ttl: 6 * 3600, urgency: "normal" },
     );
     sent += res.sent;

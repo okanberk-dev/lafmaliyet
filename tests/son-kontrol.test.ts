@@ -17,6 +17,8 @@ import { ASILPOS_CASH_OUT_TEXT, ASILPOS_STAFF_ENTRY_LINE, staffAsilposEntryClose
 import { ASILPOS_STAFF_BEFORE_DAY_END_TEXT, ASILPOS_STAFF_WRITE_TEXT, staffBeforeAsilposDayEnd } from "../src/lib/asilpos/foto";
 import type { BankPos, PosDayPush } from "../src/lib/asilpos/day";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
+import { TILL_DEVICES, tillDeviceGenitive } from "../src/lib/branch-settings/groups";
+import { zilMetin } from "../src/lib/zil-metin";
 import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const read = (f: string) => yalinKaynak(f);
@@ -71,10 +73,11 @@ test("Bugün: AsilPOS gününde akşam satırı Günü kapat'ı ve fotoğrafı s
 });
 
 test("zil: AsilPOS gününde personelin akşam hatırlatması 'kasayı girin' demez", () => {
-  const bell = read("src/server/bell/kasa.ts");
-  // Fişin sahibi şubenin banka POS'u (şube ayarı kasa.cihaz; belirtilmediyse Pavo, tillDeviceGenitive)
-  assert.match(bell, /\? `Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra \$\{tillDeviceGenitive\(device\)\} gün sonu fişinin fotoğrafını ekleyin`/);
-  assert.doesNotMatch(bell, /Günü kapat'a basın, kasayı girin/);
+  // Fişin sahibi şubenin banka POS'u (şube ayarı kasa.cihaz; belirtilmediyse Pavo)
+  const { kasa } = zilMetin.tr;
+  assert.equal(kasa.aksamAsilpos(kasa.cihaz.pavo), "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Pavo'nun gün sonu fişinin fotoğrafını ekleyin");
+  for (const d of TILL_DEVICES) assert.equal(kasa.cihaz[d.id], tillDeviceGenitive(d.id), d.id);
+  assert.match(read("src/server/bell/kasa.ts"), /m\.aksamAsilpos\(m\.cihaz\[device \?\? "pavo"\]\)/);
 });
 
 // ---------------------------------------------------------------- Pavo alınamadı

@@ -320,17 +320,15 @@ export async function ensureOrdersFresh(maxAgeMs: number, opts: { manual?: boole
  */
 async function announce(orders: SiteOrder[], nowMs: number): Promise<void> {
   if (!orders.length) return;
-  const { title, body } = ringMessage(sortForScreen(orders));
   await sendPush(
     "orders",
-    {
+    (dil) => ({
       kind: "orders",
-      title,
-      body,
+      ...ringMessage(sortForScreen(orders), dil),
       url: "/panel/siparisler",
       tag: orders.length === 1 ? `siparis-${orders[0].id}` : `siparis-${nowMs}`,
       ring: true,
-    },
+    }),
     { userIds: await featureAudienceIds("siparis") },
   );
 }
@@ -342,17 +340,15 @@ async function announce(orders: SiteOrder[], nowMs: number): Promise<void> {
 async function announceCalls(calls: SiteCall[], nowMs: number): Promise<void> {
   const open = openCalls(calls, nowMs);
   if (!open.length) return;
-  const { title, body } = callRingMessage(open);
   await sendPush(
     "orders",
-    {
+    (dil) => ({
       kind: "orders",
-      title,
-      body,
+      ...callRingMessage(open, dil),
       url: "/panel/siparisler",
       tag: open.length === 1 ? `cagri-${open[0].id}` : `cagri-${nowMs}`,
       ring: true,
-    },
+    }),
     { userIds: await featureAudienceIds("garson") },
   );
 }

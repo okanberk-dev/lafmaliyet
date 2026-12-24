@@ -293,6 +293,6 @@ test("kaynak: ödemeler, faturalar, tedarikçiler, nakit planı, stok değeri, k
   // Yabancı para birimli şubede işletme geneli fatura yok (P4)
   assert.match(read("src/server/data/dataset.ts"), /invoiceScopeWhere\(scope, !yabanci && \(!sharedHidden \|\|/);
   // Kayıt defterleri (şube ayrımı 3)
-  assert.match(read("src/server/notify/digest.ts"), /\.from\(s\.notificationLog\)\.where\(branchWhere\(s\.notificationLog\.branchId, scope\)\)/);
+  assert.match(read("src/server/notify/digest.ts"), /\.from\(s\.notificationLog\)\.where\(and\(branchWhere\(s\.notificationLog\.branchId, scope\), /);
   assert.match(read("src/server/closed-days.ts"), /branchWhere\(s\.activityLog\.branchId, scope\)/);
 });

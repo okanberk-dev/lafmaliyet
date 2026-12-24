@@ -40,6 +40,7 @@ import {
   type TemplateTiming,
 } from "@/lib/checklists";
 import { listeMetin } from "@/lib/checklists-metin";
+import type { Dil } from "@/lib/dil";
 import { dilli, ikiDilde, zMetin, type DilliMetin } from "@/lib/dil/hata";
 import { keepUntil } from "@/lib/photo-rules";
 import { addDays } from "@/lib/reminders";
@@ -251,9 +252,9 @@ function copiesOf(t: Pick<TemplateDTO, "branchId">, scope: BranchScope, physical
 const currentItems = (t: TemplateDTO, photos: boolean) => snapshotItems(t.items, { photos });
 
 /** Bir listenin günü (bir şubenin satırı): kayıt varsa kaydın adı, aralığı ve maddeleri, yoksa şablonunki */
-function liteOf(t: TemplateDTO, run: RunRow | undefined, answers: AnswerLite[], photos: boolean, copy: ListCopy): ChecklistLite {
+function liteOf(t: TemplateDTO, run: RunRow | undefined, answers: AnswerLite[], photos: boolean, copy: ListCopy, dil?: Dil): ChecklistLite {
   const items = run ? run.items : currentItems(t, photos);
-  const summary: RunLite | null = run ? runSummary(items, answers, run.completedAt?.toISOString() ?? null) : null;
+  const summary: RunLite | null = run ? runSummary(items, answers, run.completedAt?.toISOString() ?? null, dil) : null;
   return {
     templateId: t.id,
     name: sharedListName(run?.name ?? t.name, copy.label),
@@ -283,6 +284,8 @@ export interface DayCtx {
   today: string;
   /** Fotoğraf deposu var mı (yoksa fotoğraflı maddeler yeni kayda girmez) */
   photos: boolean;
+  /** Sorun satırlarının dili (alıcının e-postası, zil); verilmezse Türkçe */
+  dil?: Dil;
   /**
    * Şube seçimi: günün listeleri ve geçmiş bu şubenin ve bütün şubelerin listelerini, kayıtların yalnız bu şubedekini
    * gösterir (yoksa hepsi; "Tümü"de bütün şubelerin listesi her fiziksel şubenin satırı)
@@ -332,7 +335,7 @@ export async function loadChecklistDays(db: Db, days: string[], role: "admin" | 
       return copiesOf(t, scope, physical).flatMap((copy) => {
         const run = runs.find((x) => x.templateId === t.id && x.date === day && x.branchId === copy.branchId);
         if (!run && !expectedOn(t, day, ctx.today)) return [];
-        return [liteOf(t, run, run ? answers.filter((x) => x.runId === run.id).map((x) => x.a) : [], ctx.photos, copy)];
+        return [liteOf(t, run, run ? answers.filter((x) => x.runId === run.id).map((x) => x.a) : [], ctx.photos, copy, ctx.dil)];
       });
     });
     out.set(day, lists.sort(byOpening(templates)));
@@ -479,7 +482,7 @@ export async function loadHistory(db: Db, from: string, to: string, role: "admin
         const run = shown.find((x) => x.templateId === t.id && x.date === day && x.branchId === copy.branchId);
         if (!run && !expectedOn(t, day, ctx.today)) return [];
         const mine = run ? answers.filter((a) => a.runId === run.id).map(answerLite) : [];
-        const lite = liteOf(t, run, mine, ctx.photos, copy);
+        const lite = liteOf(t, run, mine, ctx.photos, copy, ctx.dil);
         return [
           {
             template: t,

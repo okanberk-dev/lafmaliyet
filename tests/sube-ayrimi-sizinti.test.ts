@@ -12,6 +12,7 @@ import { dayTasks, type DayFacts } from "../src/app/panel/bugun/logic";
 import { ALL_BRANCHES, CHANNEL_NO_TILL, DEFAULT_BRANCHES, selectedChannel } from "../src/lib/branches";
 import { pendingLateDays } from "../src/lib/cash-month";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
+import { zilMetin } from "../src/lib/zil-metin";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 const BRANCHES = DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }));
@@ -78,7 +79,8 @@ test("kaynak: Bugün ve zilin sayıları seçimle okunur", () => {
   assert.match(bell, /\.where\(and\(eq\(s\.invoices\.needsReview, true\), invoiceScopeWhere\(scope, shared\)\)\)/);
   assert.match(bell, /gt\(s\.invoices\.createdAt, dayAgo\), invoiceScopeWhere\(scope, shared\)/);
   assert.match(bell, /latestParasutRun\(db, account \? \[account\.id\] : undefined\)/);
-  assert.match(bell, /"Paraşüt eşitlemesi başarısız \(hesap geneli\)"/);
+  assert.match(bell, /\? m\.esitlemeHesap : m\.esitleme,/);
+  assert.equal(zilMetin.tr.fatura.esitlemeHesap, "Paraşüt eşitlemesi başarısız (hesap geneli)");
   assert.match(bell, /loadReviewQueue\(0, scope\)/);
   // Kasa zili: kanalda satır yok; "Tümü"nün okuması işaretsiz (süzgeç yok)
   const kasa = read("src/server/bell/kasa.ts");

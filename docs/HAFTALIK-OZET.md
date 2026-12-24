@@ -29,6 +29,14 @@ yapıcıları), `text.ts` (metinler); e-posta `src/server/notify/weekly-template
 - Sessiz hafta da gider: "Bu hafta dikkat isteyen bir şey yok · Paneldeki kontrollerde bu hafta öne çıkan bir şey
   yok." Hiçbir kaynak okunamadıysa gitmez (boş özet "her şey yolunda" demesin), adım hata olur, ertesi gün yeniden.
 
+### Dil
+
+Özet her yöneticiye kendi dilinde gider ([BILDIRIMLER.md](BILDIRIMLER.md) › Alıcının dili): dil başına bir e-posta; konu, maddeler,
+dipnot ve düz metin aynı dilde. Maddelerin seçimi, sırası, tutarı ve bağlantısı dilden bağımsızdır; haftanın kaydı, konusu ve
+geçmişi Türkçe durur. Bir dil reddedilirse ertesi uygun gün yalnız o dil yeniden denenir; sonucu belirsiz kalan dil yeniden
+gönderilmez. İkinci dilin okuması da gönderime kalan süreden yer (`okumaSuresi`): süresinde okunamayan madde Türkçe kalır,
+süre hiç kalmadıysa ikinci okuma yapılmaz; e-posta gecikmez, madde düşmez. Önizleme bakanın dilindedir. Metinleri `src/lib/weekly/`, testi `tests/dil-ileti-haftalik.test.ts`.
+
 ## 2. Maddeler
 
 Her kaynaktan en çok bir madde (en büyüğü). Tutarlar tam lira; "≈" tahmin demek. Lira değeri olan maddeler **bu ayın

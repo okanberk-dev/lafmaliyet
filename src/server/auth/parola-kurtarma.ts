@@ -3,10 +3,13 @@ import "server-only";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { after } from "next/server";
 
+import type { Dil } from "@/lib/dil";
 import { dateTimeTR } from "@/lib/format";
+import { guvenlikEpostaMetin } from "@/lib/hesap-eposta-metin";
 import { todayTR } from "@/lib/reminders";
 import { YONETIM_PAROLA, yonetimLink } from "@/lib/yonetim-host";
 import { getDb, schema as s } from "@/server/db";
+import { iletiDiliOf } from "@/server/dil";
 import { emailLayout, esc, FONT } from "@/server/notify/digest-template";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
@@ -85,8 +88,8 @@ export function parolaKurtarmaBildirimi(user: { id: number; name: string; email:
   try {
     after(async () => {
       try {
-        const settings = await loadNotifySettings();
-        const mail = renderParolaKurtarmaBildirimi({ name: user.name, kalan, at, link: yonetimLink(YONETIM_PAROLA) });
+        const [settings, dil] = await Promise.all([loadNotifySettings(), iletiDiliOf(user.id)]);
+        const mail = renderParolaKurtarmaBildirimi({ name: user.name, kalan, at, link: yonetimLink(YONETIM_PAROLA), dil });
         const res = await sendEmail({ from: resolveFrom(settings.from), to: [user.email], ...mail, idempotencyKey: `parola-kurtarma-${user.id}-${at.getTime()}` });
         if (!res.ok) console.error("[parola kurtarma] bildirim e-postası gitmedi:", res.error);
       } catch (e) {
@@ -99,31 +102,32 @@ export function parolaKurtarmaBildirimi(user: { id: number; name: string; email:
 }
 
 /** E-postanın metni: ne zaman, kaç kod kaldı; kendisi değilse ne yapacağı */
-export function renderParolaKurtarmaBildirimi(i: { name: string; kalan: number; at: Date; link: string }) {
-  const subject = "Parolanız kurtarma koduyla değiştirildi";
+export function renderParolaKurtarmaBildirimi(i: { name: string; kalan: number; at: Date; link: string; dil?: Dil }) {
+  const dil = i.dil ?? "tr";
+  const g = guvenlikEpostaMetin(dil);
+  const m = g.kurtarma;
+  const subject = m.konu;
   const when = dateTimeTR(i.at).replace(/ /g, " ");
-  const first = i.name.trim().split(/\s+/)[0] || "Merhaba";
-  const lead = `${first}, ${when} itibarıyla Asil yönetim panelindeki hesabınızın parolası bir parola kurtarma koduyla yeniden belirlendi. Açık bütün oturumlarınız kapandı. ${i.kalan} parola kurtarma kodunuz kaldı.`;
-  const advice =
-    i.kalan > 0
-      ? "Siz yapmadıysanız kalan bir parola kurtarma kodunuzla parolanızı hemen yeniden belirleyin, sonra Yönetim konsolu › Yöneticiler › Parola kurtarma kodları'ndan yeni kodlar oluşturun (eskiler geçersiz olur)."
-      : "Hiç parola kurtarma kodunuz kalmadı: Yönetim konsolu › Yöneticiler › Parola kurtarma kodları'ndan yeni kodlar oluşturun. Siz yapmadıysanız yazılımcınıza hemen başvurun.";
+  const first = i.name.trim().split(/\s+/)[0] || g.merhaba;
+  const lead = m.cumle(first, when, i.kalan);
+  const advice = i.kalan > 0 ? m.kodVar : m.kodYok;
   const p = `margin:12px 0 0;font-family:${FONT};font-size:15px;line-height:22px;color:#3f3f46`;
   const html = emailLayout({
     subject,
-    preheader: "Parolanız yeniden belirlendi",
-    brandSub: "Güvenlik bildirimi",
+    preheader: m.on,
+    brandSub: g.ustSatir,
+    dil,
     today: todayTR(i.at),
-    footer: "Bu e-posta, hesabınızın parolası bir parola kurtarma koduyla değiştiği için hesabınızın adresine gönderildi.",
-    card: `<div style="font-family:${FONT};font-size:13px;line-height:18px;color:#71717a;font-weight:600">Parola</div>
+    footer: m.altNot,
+    card: `<div style="font-family:${FONT};font-size:13px;line-height:18px;color:#71717a;font-weight:600">${esc(m.ust)}</div>
     <h1 style="margin:4px 0 10px;font-family:${FONT};font-size:22px;line-height:28px;font-weight:600;letter-spacing:-0.02em;color:#171717">${esc(subject)}</h1>
     <p style="margin:0;font-family:${FONT};font-size:15px;line-height:22px;color:#3f3f46">${esc(lead)}</p>
     <p style="${p}">${esc(advice)}</p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px">
       <tr><td align="center" bgcolor="#171717" style="border-radius:14px;background:#171717">
-        <a href="${esc(i.link)}" style="display:block;padding:15px 20px;font-family:${FONT};font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:14px">Parolamı yenile</a>
+        <a href="${esc(i.link)}" style="display:block;padding:15px 20px;font-family:${FONT};font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:14px">${esc(m.dugme)}</a>
       </td></tr>
     </table>`,
   });
-  return { subject, html, text: [subject, "", lead, advice, "", `Parolamı yenile: ${i.link}`].join("\n") };
+  return { subject, html, text: [subject, "", lead, advice, "", `${m.dugme}: ${i.link}`].join("\n") };
 }

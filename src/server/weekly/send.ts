@@ -42,6 +42,9 @@ import { getDb, schema as s } from "@/server/db";
 import { isProductionRuntime } from "@/server/jobs/alerts";
 import { capped } from "@/server/jobs/capped";
 import { yoneticiKitlesi } from "@/server/notify/reachable";
+import { iletiDiliOf } from "@/server/dil";
+import { dileGoreGonder, type DilinIletisi } from "@/server/notify/dile-gore";
+import { adresDilleri } from "@/server/notify/recipients";
 import { isEmailConfigured, resolveFrom, sendEmail, sendFailureText } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { renderWeekly } from "@/server/notify/weekly-template";
@@ -92,6 +95,20 @@ export async function weeklyRecipients(subeId: string | null = null): Promise<{ 
   return rows.filter((r) => !isPendingInvite(r.passwordHash)).map((r) => ({ name: r.name, email: r.email }));
 }
 
+/**
+ * Özetin iletisi alıcıların dillerinde (docs/BILDIRIMLER.md › Alıcının dili), haftanın kaydından ÖNCE kurulur: kayıttan sonra
+ * yalnız gönderim kalır. Alıcıların hepsi panel hesabıdır; Türkçesi hep kurulur (kaydın ve geçmişin konusu)
+ */
+async function dillerde(to: readonly string[], kur: (dil: Dil) => Promise<DilinIletisi>): Promise<{ tr: DilinIletisi; ileti: (dil: Dil) => DilinIletisi }> {
+  const tr = await kur("tr");
+  const dilOf = await adresDilleri(getDb(), to, "tr");
+  const en = to.some((e) => dilOf(e) === "en") ? await kur("en") : tr;
+  return { tr, ileti: (dil) => (dil === "en" ? en : tr) };
+}
+
+/** Kaynakların okunabileceği süre: gönderime WEEKLY_SEND_MS ve pay kalır (ikinci dilin okuması da kalan süreden yer) */
+const okumaSuresi = (deadlineAt: number): number => Math.min(WEEKLY_COLLECT_MS, deadlineAt - Date.now() - WEEKLY_SEND_MS - 500);
+
 type LogRow = { id: number; ok: boolean; error: string | null; sentAt: Date };
 
 async function weekRow(weekId: string, key = `${WEEKLY_LOG_PREFIX}${weekId}`): Promise<LogRow | null> {
@@ -141,14 +158,15 @@ async function runFirmWeekly(now: Date, o: { deadlineAt: number }): Promise<Week
   const state = claimStateOf(asClaim(row), Date.now());
   if (state === "sent" || state === "busy" || state === "unknown") return { status: "skip", weekday: week.weekday };
 
-  const { summary, allFailed } = await buildWeekly(now, { budgetMs: Math.min(WEEKLY_COLLECT_MS, o.deadlineAt - Date.now() - WEEKLY_SEND_MS - 500) });
+  const { summary, allFailed, ozetDilde } = await buildWeekly(now, { budgetMs: okumaSuresi(o.deadlineAt) });
   if (allFailed) return { status: "error", weekday: week.weekday, error: `hiçbir bilgi okunamadı; ${weeklyRetryText(week.weekday)}` };
   const [recipients, notify] = await Promise.all([weeklyRecipients(), loadNotifySettings()]);
   if (!recipients.length) return { status: "norecipient", weekday: week.weekday };
+  const to = recipients.map((r) => r.email);
+  const { tr, ileti } = await dillerde(to, async (dil) => renderWeekly(await ozetDilde(dil, okumaSuresi(o.deadlineAt)), { today: week.day, dil }));
+  const { subject } = tr;
   // Gönderime yetecek süre kalmadıysa yazmadan bırakılır: yarın yeniden (yarıda kesilen gönderim belirsiz kalırdı)
   if (o.deadlineAt - Date.now() < 1_500) return { status: "late", weekday: week.weekday };
-  const { subject, html, text } = renderWeekly(summary, { today: week.day });
-  const to = recipients.map((r) => r.email);
 
   // Haftanın kaydı: ilk deneme ekler, açıkça reddedilmiş denemeyi yeniden dener; satır dönmezse başka çalışma kazandı
   const db = getDb();
@@ -171,8 +189,10 @@ async function runFirmWeekly(now: Date, o: { deadlineAt: number }): Promise<Week
   // Resend'in tekil anahtarı 24 saat yaşar ve aynı anahtarla farklı içerik 409 alır; ertesi günün denemesi pencerenin
   // erken ucunda 24 saatten önce gelebilir (e-postanın tarihi de değişir): anahtar günü de taşır. Haftada tek gönderimi
   // yukarıdaki kayıt sağlar.
-  const res = await sendEmail(
-    { from: resolveFrom(notify.from), to, subject, html, text, idempotencyKey: `haftalik-${week.id}-${week.weekday}` },
+  // Diller ayrı gönderilir: biri reddedilirse ertesi gün yalnız almamış olan dil denenir (işaretin anahtarı günü taşımaz)
+  const { res } = await dileGoreGonder(
+    db,
+    { from: resolveFrom(notify.from), to, hesapsiz: "tr", ileti, idempotencyKey: `haftalik-${week.id}-${week.weekday}`, isaretAnahtari: `haftalik-${week.id}`, belirsizGitmisSayilir: true },
     { timeoutMs: Math.max(1, Math.min(WEEKLY_SEND_MS, o.deadlineAt - Date.now() - 300)), attempts: 1, deadlineAt: o.deadlineAt - 300 },
   );
   if (!res.ok) {
@@ -230,14 +250,16 @@ async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, s
   const row = await weekRow(week.id, key);
   const state = claimStateOf(asClaim(row), Date.now());
   if (state === "sent" || state === "busy" || state === "unknown") return;
-  const { summary, allFailed } = await buildForeignWeekly(now, sube, { budgetMs: Math.min(WEEKLY_COLLECT_MS, deadlineAt - Date.now() - WEEKLY_SEND_MS - 500) });
+  const { summary, allFailed, ozetDilde } = await buildForeignWeekly(now, sube, { budgetMs: okumaSuresi(deadlineAt) });
   if (allFailed) return void console.error("[haftalik]", sube.id, "hiçbir bilgi okunamadı");
   const [recipients, notify] = await Promise.all([weeklyRecipients(sube.id), loadNotifySettings()]);
-  if (!recipients.length || deadlineAt - Date.now() < 1_500) return;
+  if (!recipients.length) return;
   // Yalnız bu şubeyi anlatır: şubenin markasıyla (işletme geneli özet kafelerin markasıyla kalır)
   const marka = epostaMarkasi(sube);
-  const { subject, html, text } = renderWeekly(summary, { today: week.day, sube: sube.name, marka });
   const to = recipients.map((r) => r.email);
+  const { tr, ileti } = await dillerde(to, async (dil) => renderWeekly(await ozetDilde(dil, okumaSuresi(deadlineAt)), { today: week.day, sube: sube.name, marka, dil }));
+  const { subject } = tr;
+  if (deadlineAt - Date.now() < 1_500) return;
   const db = getDb();
   const claimed =
     state === "free"
@@ -253,8 +275,9 @@ async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, s
           .returning({ id: s.notificationLog.id });
   const id = claimed[0]?.id;
   if (id === undefined) return;
-  const res = await sendEmail(
-    { from: markaliGonderen(resolveFrom(notify.from), marka), to, subject, html, text, idempotencyKey: `haftalik-${week.id}-${sube.id}-${week.weekday}` },
+  const { res } = await dileGoreGonder(
+    db,
+    { from: markaliGonderen(resolveFrom(notify.from), marka), to, hesapsiz: "tr", ileti, idempotencyKey: `haftalik-${week.id}-${sube.id}-${week.weekday}`, isaretAnahtari: `haftalik-${week.id}-${sube.id}`, belirsizGitmisSayilir: true, branchId: sube.id },
     { timeoutMs: Math.max(1, Math.min(WEEKLY_SEND_MS, deadlineAt - Date.now() - 300)), attempts: 1, deadlineAt: deadlineAt - 300 },
   );
   if (!res.ok) {
@@ -287,12 +310,15 @@ async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, s
  * ve geçmişe dokunmaz (asıl özeti engellemez); notification_log'a kendi satırı ("Son gönderimler"de görünür).
  */
 export async function sendWeeklySampleTo(me: CurrentUser, now: Date): Promise<{ ok: true; to: string; items: number } | { ok: false; error: string }> {
-  const { summary, allFailed } = await buildWeekly(now, { budgetMs: 6_000 });
+  const { summary, allFailed, ozetDilde } = await buildWeekly(now, { budgetMs: 6_000 });
   if (allFailed) return { ok: false, error: WEEKLY_ALL_FAILED_TEXT };
   const notify = await loadNotifySettings();
-  const { subject, html, text } = renderWeekly(summary, { today: summary.week.day, sample: true });
+  // Örnek de yöneticinin dilinde; kaydın konusu Türkçe
+  const dil = await iletiDiliOf(me.id);
+  const { subject } = renderWeekly(summary, { today: summary.week.day, sample: true });
+  const ileti = renderWeekly(await ozetDilde(dil), { today: summary.week.day, sample: true, dil });
   const ms = Date.now();
-  const res = await sendEmail({ from: resolveFrom(notify.from), to: [me.email], subject, html, text, idempotencyKey: `haftalik-ornek-${ms}` }, { timeoutMs: 10_000, attempts: 1 });
+  const res = await sendEmail({ from: resolveFrom(notify.from), to: [me.email], subject: ileti.subject, html: ileti.html, text: ileti.text, idempotencyKey: `haftalik-ornek-${ms}` }, { timeoutMs: 10_000, attempts: 1 });
   const error = res.ok ? null : sendFailureText(res);
   await getDb()
     .insert(s.notificationLog)

@@ -12,12 +12,13 @@ import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { chatReceiptBlock } from "@/server/assistant-ops/receipt";
 import { withBranchScope } from "@/server/branch-scope";
+import { istekDili } from "@/server/dil";
 import { ekranKapsami } from "@/server/ekran-kapsami";
 import { sameOrigin } from "@/server/same-origin";
 
 import { assistantClient, assistantStatus, finishAssistantCall, startAssistantCall } from "../claude";
 import type { AssistantDeps } from "./handler";
-import { contextBlock, MANAGER_PROMPT } from "./prompt";
+import { contextBlock, sistemIstemi } from "./prompt";
 import { ASSISTANT_TOOLS, MANAGER_TOOLS } from "./tools";
 
 /*
@@ -52,12 +53,13 @@ export const liveAssistantDeps: AssistantDeps = {
   },
   setup: async (page, me) => {
     // Müdürün kapsamı kilitli şubesi (branchScope ve withBranchScope müdürün kilidini uygular); araçları ve istemi kendi (AS1-6)
-    const branch = await ekranKapsami(page?.branch);
+    const [branch, dil] = await Promise.all([ekranKapsami(page?.branch), istekDili()]);
     const manager = me?.role === "manager";
     const now = new Date();
     return {
       client: assistantClient(),
-      ...(manager ? { system: MANAGER_PROMPT } : {}),
+      // Yanıt soranın dilinde; bilgi tabanı ve araç sonuçları Türkçe (docs/ASISTAN.md › Yanıtın dili)
+      system: sistemIstemi(manager ? "manager" : "admin", dil),
       tools: manager ? MANAGER_TOOLS : ASSISTANT_TOOLS,
       toolCtx: { base: "", now },
       context: contextBlock({ today: businessDate(now), calendarDay: todayTR(now), branchLabel: branch.label }),

@@ -22,12 +22,15 @@ import type { Dil } from "./dil";
 import { tarihEN } from "./dil/tarih";
 import type { ParaBicimi } from "./format";
 import { OKC_KNOWN_RATES, sameVat, type OkcVatLine } from "./okc-z";
+import { istekSonucuMetin } from "./istek-sonucu-metin";
 import { MAX_REPORT_PHOTOS } from "./photo-rules";
 import { dayLocativeTR, dayMonthTR, daysBetween, longDateTR, monthShortTR, todayTR } from "./reminders";
 import { kurus } from "./money";
 import { HANDED_TO_MAX } from "./teslim";
 import { zMetin } from "@/lib/dil/hata";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
+import { raporMetni } from "./rapor-metni-metin";
+import { zilMetin } from "./zil-metin";
 
 /**
  * Personelin kasa raporu istekleri (saf; docs/KASA-RAPORU.md › Sonradan düzeltme ve silme isteği; plan
@@ -361,20 +364,21 @@ export const deleteTitle = (date: string) => `${dayMonthTR(date)} kasa raporu si
  * Yöneticinin zil satırı: "22 Ekim kasa raporu: düzeltme önerisi", gövde "Mehmet · Teslim edilen 2.400 ₺ → 2.040 ₺ ·
  * kasa farkı 120 ₺ eksik → tutuyor" (önce kasa alanları, en çok iki değişiklik)
  */
-export function correctionBell(o: { date: string; by: string; changes: readonly FieldChange[]; before: number; after: number }, para: ParaBicimi): { title: string; body: string } {
+export function correctionBell(o: { date: string; by: string; changes: readonly FieldChange[]; before: number; after: number }, para: ParaBicimi, dil: Dil = "tr"): { title: string; body: string } {
+  const m = zilMetin(dil).kasa;
   const sorted = [...o.changes].sort((a, b) => Number(b.sensitive) - Number(a.sensitive));
-  const shown = sorted.slice(0, 2).map((c) => changeLine(c, false));
+  const shown = sorted.slice(0, 2).map((c) => changeLine(c, false, dil));
   const more = sorted.length - shown.length;
-  const diff = Math.abs(o.before - o.after) >= 0.005 ? `kasa farkı ${diffShort(o.before, para)} → ${diffShort(o.after, para)}` : null;
+  const diff = Math.abs(o.before - o.after) >= 0.005 ? m.kasaFarki(diffShort(o.before, para, dil), diffShort(o.after, para, dil)) : null;
   return {
-    title: `${dayMonthTR(o.date)} kasa raporu: düzeltme önerisi`,
-    body: [o.by, ...shown, more > 0 ? `ve ${more} alan daha` : null, diff].filter(Boolean).join(" · "),
+    title: m.duzeltme(dayMonthTR(o.date, dil)),
+    body: [o.by, ...shown, more > 0 ? m.alanDaha(more) : null, diff].filter(Boolean).join(" · "),
   };
 }
 
 /** Yöneticinin zil satırı: "22 Ekim kasa raporunun silinmesi istendi", gövde "Mehmet: <nedenin ilk 80 karakteri>" */
-export function deleteBell(o: { date: string; by: string; reason: string | null }): { title: string; body: string } {
-  return { title: `${dayMonthTR(o.date)} kasa raporunun silinmesi istendi`, body: o.reason ? `${o.by}: ${clip(o.reason.trim(), 80)}` : o.by };
+export function deleteBell(o: { date: string; by: string; reason: string | null }, dil: Dil = "tr"): { title: string; body: string } {
+  return { title: zilMetin(dil).kasa.silme(dayMonthTR(o.date, dil)), body: o.reason ? `${o.by}: ${clip(o.reason.trim(), 80)}` : o.by };
 }
 
 // Ay adının belirtme hâli: "13 Ekim'i" (ünlü uyumu ay ay sabit)
@@ -400,8 +404,8 @@ export function shortDayTR(date: string, dil: Dil = "tr"): string {
 export const lateTitle = (date: string) => `${dayMonthTR(date)} geç kasa raporu`;
 
 /** Yöneticinin zil satırı: "Geç kasa raporu onay bekliyor", gövde "14 Ekim Salı · Ayşe · Z 12.400 ₺ · 120 ₺ eksik" */
-export function lateBell(o: { date: string; by: string; zTotal: number; cashDiff: number }, para: ParaBicimi): { title: string; body: string } {
-  return { title: "Geç kasa raporu onay bekliyor", body: [longDateTR(o.date), o.by, `Z ${para.money(o.zTotal)}`, diffText(o.cashDiff, para)].join(" · ") };
+export function lateBell(o: { date: string; by: string; zTotal: number; cashDiff: number }, para: ParaBicimi, dil: Dil = "tr"): { title: string; body: string } {
+  return { title: zilMetin(dil).kasa.gecRapor, body: [longDateTR(o.date, dil), o.by, `Z ${para.money(o.zTotal)}`, diffText(o.cashDiff, para, dil)].join(" · ") };
 }
 
 /** Kaç gün sonra girildi: "7 gün sonra" (rapor günü ile isteğin günü arası, takvim) */
@@ -416,8 +420,9 @@ export function lateLog(o: { date: string; zTotal: number; cashDiff: number; rea
 }
 
 /** E-postanın satırı: "Geç rapor · Ayşe 21 Ekim'de girdi, Mehmet onayladı" ("düzeltip onayladı") */
-export function lateApprovalLine(o: { requester: string; requestedAt: Date; approver: string; corrected: boolean }): string {
-  return `Geç rapor · ${o.requester} ${dayLocativeTR(todayTR(o.requestedAt))} girdi, ${o.approver} ${o.corrected ? "düzeltip onayladı" : "onayladı"}`;
+export function lateApprovalLine(o: { requester: string; requestedAt: Date; approver: string; corrected: boolean }, dil: Dil = "tr"): string {
+  const gun = todayTR(o.requestedAt);
+  return raporMetni(dil).onay.gec(o.requester, dil === "tr" ? dayLocativeTR(gun) : dayMonthTR(gun, dil), o.approver, o.corrected);
 }
 
 /** Personelin kasa isteklerinin türleri (zil ve İsteklerim) */
@@ -430,15 +435,6 @@ const RESULT_HEAD: Record<DayHeadKind, (d: string) => string> = {
   "kasa-silme": (d) => `${d} kasa raporunun silinmesi`,
   "kasa-gec": (d) => `${d} kasa raporu`,
 };
-const RESULT_BODY: Record<CashRequestKind, { approved: string; rejected: string }> = {
-  "kasa-duzeltme": { approved: "Rapor güncellendi", rejected: "Rapor değişmedi" },
-  "kasa-silme": { approved: "Rapor silindi", rejected: "Rapor yerinde kaldı" },
-  "kasa-gec": { approved: "Rapor kayda geçti", rejected: "Rapor kaydedilmedi" },
-  "kasa-cikan": { approved: "Kasaya işlendi", rejected: "Kasa değişmedi" },
-  "foto-kaldir": { approved: "Fotoğraf rapordan çıkarıldı", rejected: "Fotoğraf yerinde kaldı" },
-  "kapali-gun": { approved: "Eksik rapor ve liste uyarıları kalktı", rejected: "Raporu girin" },
-};
-
 /**
  * Personelin zilinde isteğin sonucu: "22 Ekim kasa düzeltmeniz onaylandı" / "… reddedildi" / "… kapandı" / "… süresi
  * doldu"; kasadan çıkan ve fotoğraf kaldırmada isteğin başlığıyla ("21 Ekim kasadan çıkan ekleme isteğiniz
@@ -452,12 +448,20 @@ export function staffResultBell(o: {
   note: string | null;
   /** İsteğin başlığı (kasadan çıkan ve fotoğraf kaldırmada başlık bundan) */
   title?: string;
-}): { title: string; body: string } {
+}, dil: Dil = "tr"): { title: string; body: string } {
+  const m = istekSonucuMetin(dil);
+  const govde = m.govde[o.kind];
   // Kapalı gün: "23 Eki Per: kapalı gün onaylandı / reddedildi / geri alındı"
   if (o.kind === "kapali-gun") {
-    const title = closedBellTitle(shortDayTR(o.day), o.status);
-    if (o.status === "approved" || o.status === "rejected") return { title, body: o.note ? `Yönetici: ${o.note}` : RESULT_BODY[o.kind][o.status] };
-    return { title, body: o.note ?? (o.status === "revoked" ? "Kapalı işareti kalktı; raporu girin" : RESULT_BODY[o.kind].rejected) };
+    const title = closedBellTitle(shortDayTR(o.day, dil), o.status, dil);
+    if (o.status === "approved" || o.status === "rejected") return { title, body: o.note ? m.yonetici(o.note) : govde[o.status] };
+    return { title, body: o.note ?? (o.status === "revoked" ? m.kapaliKalkti : govde.rejected) };
+  }
+  // İngilizcede bütün türler aynı kalıpla; başlık çağırandan okuyanın dilinde gelir (istekBasligi)
+  if (dil === "en") {
+    const title = m.sonuc(o.title ?? dayMonthTR(o.day, dil), o.status);
+    if (o.status === "approved" || o.status === "rejected") return { title, body: o.note ? m.yonetici(o.note) : govde[o.status] };
+    return { title, body: o.note ?? (o.status === "revoked" ? "" : govde.rejected) };
   }
   if (o.status === "revoked") return { title: `${o.title ?? dayMonthTR(o.day)} geri alındı`, body: o.note ?? "" };
   const verb = { approved: "onaylandı", rejected: "reddedildi", superseded: "kapandı", expired: "süresi doldu" }[o.status];
@@ -469,8 +473,8 @@ export function staffResultBell(o: {
     const head = RESULT_HEAD[o.kind](dayMonthTR(o.day));
     title = o.status === "superseded" && o.kind !== "kasa-duzeltme" ? `${head} isteğiniz kapandı` : o.status === "expired" ? `${head} isteğinizin süresi doldu` : `${head} ${verb}`;
   }
-  if (o.status === "superseded" || o.status === "expired") return { title, body: o.note ?? RESULT_BODY[o.kind].rejected };
-  return { title, body: o.note ? `Yönetici: ${o.note}` : RESULT_BODY[o.kind][o.status] };
+  if (o.status === "superseded" || o.status === "expired") return { title, body: o.note ?? govde.rejected };
+  return { title, body: o.note ? m.yonetici(o.note) : govde[o.status] };
 }
 
 /**
@@ -484,9 +488,10 @@ export function staffResultHref(day: string, now: Date, follow: "staff" | "late"
 
 /** Reddedilen ya da kaldırılan kapalı gün bildiriminden sonra raporun yolu, gün personelde değilse (personelin zili) */
 export const CLOSED_FOLLOW_UP_TEXT = {
-  late: "Kafe açıktıysa raporu Z fotoğrafıyla geç rapor olarak girin; yönetici onaylar.",
-  admin: "Raporu yönetici girecek; Z raporunu yöneticiye iletin.",
+  late: istekSonucuMetin.tr.kapaliGec,
+  admin: istekSonucuMetin.tr.kapaliYonetici,
 } as const;
+export const closedFollowUpText = (follow: "late" | "admin", dil: Dil = "tr"): string => (follow === "late" ? istekSonucuMetin(dil).kapaliGec : istekSonucuMetin(dil).kapaliYonetici);
 
 /**
  * Reddedilen ya da kaldırılan kapalı gün bildiriminden sonra o günün raporu kimde: "staff" gün raporlu ya da hâlâ
@@ -508,6 +513,6 @@ export function correctionLog(o: { date: string; changes: readonly FieldChange[]
 }
 
 /** E-postanın onay satırı: "Yönetici onayıyla düzeltildi: Mehmet önerdi, Ayşe onayladı." */
-export function approvalLine(requester: string, approver: string): string {
-  return `Yönetici onayıyla düzeltildi: ${requester} önerdi, ${approver} onayladı.`;
+export function approvalLine(requester: string, approver: string, dil: Dil = "tr"): string {
+  return raporMetni(dil).onay.duzeltildi(requester, approver);
 }

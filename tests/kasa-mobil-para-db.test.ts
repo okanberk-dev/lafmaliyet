@@ -93,10 +93,11 @@ describe("Kasa raporunda mobil para (P8a-3)", { skip: !URL_ && "KASA_MOBIL_TEST_
     const yeni = o.giden.slice(bas);
     assert.equal(yeni.length, 1, "e-posta gitmedi");
     const [e] = yeni;
-    assert.ok(e.text.includes(`• Mobil para: 25.000${NBSP}KES\n• Diğer: 5.000${NBSP}KES`), e.text);
-    assert.match(e.html, />Mobil para<\/td>/);
+    // Hesabı olmayan alıcı mağazanın dilinde okur (docs/BILDIRIMLER.md › Alıcının dili)
+    assert.ok(e.text.includes(`• Mobile money: 25,000${NBSP}KES\n• Other: 5,000${NBSP}KES`), e.text);
+    assert.match(e.html, />Mobile money<\/td>/);
     for (const t of [e.subject, e.html, e.text]) assert.doesNotMatch(t, TL);
-    assert.match(e.text, /Kasa tutuyor/);
+    assert.match(e.text, /Cash matches/);
   });
 
   test("Diğer'i aşan ve küsuratlı mobil para reddedilir; hiçbir şey yazılmaz", async () => {
@@ -136,8 +137,8 @@ describe("Kasa raporunda mobil para (P8a-3)", { skip: !URL_ && "KASA_MOBIL_TEST_
     // Güncellenen e-posta: değişen satırı ve yeni Diğer
     const [e] = o.giden.slice(bas);
     assert.ok(e, "güncelleme e-postası gitmedi");
-    assert.match(e.text, /Değişen: .*Mobil para/);
-    assert.ok(e.text.includes(`• Mobil para: 20.000${NBSP}KES\n• Diğer: 10.000${NBSP}KES`), e.text);
+    assert.match(e.text, /Changed: .*Mobile money/);
+    assert.ok(e.text.includes(`• Mobile money: 20,000${NBSP}KES\n• Other: 10,000${NBSP}KES`), e.text);
 
     // Anahtarsız gönderim (eski sayfa): kayıtlı mobil para kalır
     const { mobileMoney: _m, ...eski } = alanlar();
@@ -161,8 +162,8 @@ describe("Kasa raporunda mobil para (P8a-3)", { skip: !URL_ && "KASA_MOBIL_TEST_
     assert.equal(hata(await submitCashReport({ ...alanlar(), mobileMoney: 0, revision: 4, handedTo: { kind: "banka" } })), null);
     assert.equal((await nairobi()).mobileMoney, null);
     const [e2] = o.giden.slice(bas2);
-    assert.doesNotMatch(e2.text, /Mobil para:/);
-    assert.ok(e2.text.includes(`• Diğer: 30.000${NBSP}KES`));
+    assert.doesNotMatch(e2.text, /Mobile money:/);
+    assert.ok(e2.text.includes(`• Other: 30,000${NBSP}KES`));
   });
 
   test("Tuzla'da alan yok: dolu mobil para reddedilir, sütun boş kalır; anahtarsız gönderim bugünkü gibi", async () => {

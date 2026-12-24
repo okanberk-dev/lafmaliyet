@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { dilli, zMetin } from "@/lib/dil/hata";
+import { personelIletiMetin } from "@/lib/personel-ileti-metin";
 import { requireUser } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 import { sendPush } from "@/server/push/send";
@@ -85,8 +86,7 @@ export async function sendTestPush() {
     const me = await requireUser("kendi");
     const r = await sendPush(
       "test",
-      // dil-sabit: bildirimlerin metni henüz Türkçe (docs/DIL.md › Hangi ekran İngilizce)
-      { kind: "test", title: "Deneme bildirimi", body: "Bildirimler bu cihazda çalışıyor.", url: "/panel/karaoke", tag: "laf-test", ring: true },
+      (dil) => ({ kind: "test", title: personelIletiMetin(dil).bildirim.deneme, body: personelIletiMetin(dil).bildirim.denemeGovde, url: "/panel/karaoke", tag: "laf-test", ring: true }),
       { userIds: [me.id], ttl: 300 },
     );
     if (!r.sent) throw new UserError(dilli(canliEylemMetin, (m) => (r.failed ? m.bildirim.gonderilemedi : m.bildirim.cihazYok)));

@@ -5,7 +5,8 @@
 
 import type { Dil } from "@/lib/dil";
 import { button, C, divider, emailShell, esc, FONT, heading, para, TABLE } from "@/lib/email-kit";
-import { MARKA_PANELI, MARKA_YONETIM_PANELI, type EpostaMarkasi } from "@/lib/eposta-marka";
+import { panelAdi, yonetimPaneliAdi, type EpostaMarkasi } from "@/lib/eposta-marka";
+import { girisBilgisiMetin } from "@/lib/hesap-eposta-metin";
 
 export type AccessKind = "password" | "invite" | "reset";
 
@@ -43,6 +44,8 @@ export interface AccessInfo {
    * mesajda ve e-postada L'Affogato geçmez. Kafede ve şubesiz hesapta alan yok
    */
   marka?: EpostaMarkasi;
+  /** Kişinin dili (`iletiDiliOf`; sunucu yazar): mesaj ve e-posta onun dilinde. Türkçede alan yok, pencerenin kendisi Türkçe */
+  dil?: Dil;
 }
 
 /**
@@ -64,11 +67,13 @@ export function linkAccessInfo(
   dil: Dil = "tr",
 ): AccessInfo {
   const base = baseUrl.replace(/\/+$/, "");
-  return { kind, userId: user.id, name: user.name, email: user.email, loginUrl: `${base}/giris`, link: accessLink(base, raw, dil), token: raw, expiresAt: expiresAt.toISOString(), ...markaAlani(marka) };
+  return { kind, userId: user.id, name: user.name, email: user.email, loginUrl: `${base}/giris`, link: accessLink(base, raw, dil), token: raw, expiresAt: expiresAt.toISOString(), ...markaAlani(marka), ...dilAlani(dil) };
 }
 
 /** `AccessInfo.marka`: yalnız varsayılandan farklıysa (kafe hesabının verisi bugünkü gibi) */
 export const markaAlani = (marka: EpostaMarkasi): Pick<AccessInfo, "marka"> => (marka === "laffogato" ? {} : { marka });
+/** `AccessInfo.dil`: yalnız İngilizcede (Türkçe hesabın verisi bugünkü gibi) */
+export const dilAlani = (dil: Dil): Pick<AccessInfo, "dil"> => (dil === "tr" ? {} : { dil });
 
 const TZ = "Europe/Istanbul";
 
@@ -76,57 +81,30 @@ const TZ = "Europe/Istanbul";
 export function formatExpiry(iso: string, dil: Dil = "tr"): string {
   const d = new Date(iso);
   const yer = dil === "en" ? "en-GB" : "tr-TR";
-  const day = d.toLocaleDateString(yer, { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: TZ });
+  // İngilizcede günden sonraki virgül Node sürümüne göre değişir; panelin İngilizcesinde yok (docs/DIL.md)
+  const yazi = d.toLocaleDateString(yer, { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: TZ });
+  const day = dil === "en" ? yazi.replace(",", "") : yazi;
   const time = d.toLocaleTimeString(yer, { hour: "2-digit", minute: "2-digit", timeZone: TZ });
   return `${day} ${time}`;
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name.trim();
 
-/** WhatsApp'a ya da panoya giden tek parça mesaj */
+/** WhatsApp'a ya da panoya giden tek parça mesaj, kişinin dilinde (`info.dil`) */
 export function credentialsText(info: AccessInfo): string {
-  const hi = `Merhaba ${firstName(info.name)},`;
-  const until = info.expiresAt ? formatExpiry(info.expiresAt) : null;
+  const m = girisBilgisiMetin(info.dil);
+  const hi = `${m.merhaba(firstName(info.name))},`;
+  const until = info.expiresAt ? formatExpiry(info.expiresAt, info.dil) : null;
   const renewed = info.reason === "renewed";
-  const panel = MARKA_YONETIM_PANELI[info.marka ?? "laffogato"];
+  const panel = yonetimPaneliAdi(info.marka ?? "laffogato", info.dil ?? "tr");
+  const adres = [`${m.panel}: ${info.loginUrl}`, `${m.eposta}: ${info.email}`];
   if (info.kind === "password") {
-    return [
-      info.reason === "changed" ? `${hi} ${panel}i parolanız değiştirildi. Yeni giriş bilgileriniz:` : `${hi} ${panel}ine hesabınız açıldı.`,
-      "",
-      `Panel: ${info.loginUrl}`,
-      `E-posta: ${info.email}`,
-      `Parola: ${info.password ?? ""}`,
-      "",
-      "Giriş yaptıktan sonra Hesabım'dan parolanızı değiştirebilir, iki adımlı doğrulamayı açabilirsiniz.",
-    ].join("\n");
+    return [`${hi} ${(info.reason === "changed" ? m.mesaj.parolaDegisti : m.mesaj.hesapAcildi)(panel)}`, "", ...adres, `${m.parola}: ${info.password ?? ""}`, "", m.degistirebilirsiniz].join("\n");
   }
   if (info.kind === "invite") {
-    return [
-      renewed
-        ? `${hi} ${panel}i için yeni davet bağlantınız aşağıda. Daha önce gönderilen bağlantı artık çalışmaz.`
-        : `${hi} ${panel}ine davet edildiniz.`,
-      "",
-      "Parolanızı belirlemek için bu bağlantıyı açın:",
-      info.link ?? "",
-      until ? `(Tek kullanımlık. Son geçerlilik: ${until})` : "(Tek kullanımlık.)",
-      "",
-      "Sonra panele bu bilgilerle girersiniz:",
-      `Panel: ${info.loginUrl}`,
-      `E-posta: ${info.email}`,
-    ].join("\n");
+    return [`${hi} ${(renewed ? m.mesaj.yeniDavet : m.mesaj.davet)(panel)}`, "", m.mesaj.baglantiyiAcin, info.link ?? "", m.tekKullanimlik(until), "", m.mesaj.sonraGirin, ...adres].join("\n");
   }
-  return [
-    renewed
-      ? `${hi} ${panel}i için yeni parola sıfırlama bağlantınız (daha önce gönderilen bağlantı artık çalışmaz):`
-      : `${hi} ${panel}i için parola sıfırlama bağlantınız:`,
-    "",
-    info.link ?? "",
-    until ? `(Tek kullanımlık. Son geçerlilik: ${until})` : "(Tek kullanımlık.)",
-    "",
-    "Yeni parolanızı belirledikten sonra giriş yapın:",
-    `Panel: ${info.loginUrl}`,
-    `E-posta: ${info.email}`,
-  ].join("\n");
+  return [`${hi} ${(renewed ? m.mesaj.yeniSifirlama : m.mesaj.sifirlama)(panel)}`, "", info.link ?? "", m.tekKullanimlik(until), "", m.mesaj.sonraGiris, ...adres].join("\n");
 }
 
 export function whatsappUrl(text: string): string {
@@ -135,15 +113,8 @@ export function whatsappUrl(text: string): string {
 
 // ---------------------------------------------------------------- E-posta
 
-const SUBJECT: Record<AccessKind | "changed", string> = {
-  password: "ine hoş geldiniz",
-  invite: "ine davetlisiniz",
-  reset: "i: parola sıfırlama",
-  changed: "i: yeni parolanız",
-};
-
-export function accessSubject(info: Pick<AccessInfo, "kind" | "reason" | "marka">): string {
-  return `${MARKA_PANELI[info.marka ?? "laffogato"]}${SUBJECT[info.kind === "password" && info.reason === "changed" ? "changed" : info.kind]}`;
+export function accessSubject(info: Pick<AccessInfo, "kind" | "reason" | "marka" | "dil">): string {
+  return girisBilgisiMetin(info.dil).konu[info.kind === "password" && info.reason === "changed" ? "changed" : info.kind](panelAdi(info.marka ?? "laffogato", info.dil ?? "tr"));
 }
 
 /** "Giriş bilgileri" penceresinin başlığı ve açıklaması */
@@ -240,44 +211,40 @@ function linkBox(link: string, top: number): string {
  * kaçışlıdır; parola ön izleme satırına girmez (telefonun kilit ekranında görünür).
  */
 export function accessEmail(info: AccessInfo): { subject: string; html: string; text: string } {
-  const panel = MARKA_YONETIM_PANELI[info.marka ?? "laffogato"];
-  const until = info.expiresAt ? esc(formatExpiry(info.expiresAt)) : null;
+  const m = girisBilgisiMetin(info.dil);
+  const panel = yonetimPaneliAdi(info.marka ?? "laffogato", info.dil ?? "tr");
+  const until = info.expiresAt ? esc(formatExpiry(info.expiresAt, info.dil)) : null;
   const panelLink = `<a href="${esc(info.loginUrl)}" style="color:${C.ink};text-decoration:underline">${esc(info.loginUrl)}</a>`;
 
   let lead: string;
   let body: string;
   if (info.kind === "password") {
-    lead = info.reason === "changed" ? `${panel}i parolanız değiştirildi. Yeni giriş bilgileriniz:` : `${panel}ine hesabınız açıldı. Giriş bilgileriniz:`;
+    lead = (info.reason === "changed" ? m.mail.parolaDegisti : m.mail.hesapAcildi)(panel);
     body = `${fieldsBox(
       [
-        { label: "Panel", valueHtml: panelLink },
-        { label: "E-posta", valueHtml: esc(info.email) },
-        { label: "Parola", valueHtml: esc(info.password ?? ""), mono: true },
+        { label: m.panel, valueHtml: panelLink },
+        { label: m.eposta, valueHtml: esc(info.email) },
+        { label: m.parola, valueHtml: esc(info.password ?? ""), mono: true },
       ],
       24,
     )}
-${button(info.loginUrl, "Panele giriş yap", { top: 24 })}
-${para("Giriş yaptıktan sonra Hesabım'dan parolanızı değiştirebilir, iki adımlı doğrulamayı açabilirsiniz.", { top: 20, muted: true, size: 14 })}`;
+${button(info.loginUrl, m.mail.girisYap, { top: 24 })}
+${para(m.degistirebilirsiniz, { top: 20, muted: true, size: 14 })}`;
   } else {
     const link = info.link ?? "";
-    const again = info.reason === "renewed" ? " Daha önce gönderilen bağlantı artık çalışmaz." : "";
-    lead =
-      info.kind === "invite"
-        ? info.reason === "renewed"
-          ? `${panel}i için yeni davet bağlantınız hazır.${again} Aşağıdaki düğmeyle parolanızı kendiniz belirleyin.`
-          : `${panel}ine davet edildiniz. Aşağıdaki düğmeyle parolanızı kendiniz belirleyin.`
-        : `Panel parolanızı sıfırlamak için bir bağlantı istendi.${again} Aşağıdaki düğmeyle yeni parolanızı belirleyin.`;
-    body = `${button(link, info.kind === "invite" ? "Parolamı belirle" : "Yeni parola belirle", { top: 24 })}
-${noteHtml(`Bağlantı tek kullanımlıktır${until ? `; son geçerlilik: <strong style="color:${C.soft};font-weight:600;white-space:nowrap">${until}</strong>` : ""}.`, { top: 12, center: true })}
+    const renewed = info.reason === "renewed";
+    lead = info.kind === "invite" ? (renewed ? m.mail.yeniDavet : m.mail.davet)(panel) : renewed ? m.mail.yeniSifirlama : m.mail.sifirlama;
+    body = `${button(link, info.kind === "invite" ? m.mail.parolamiBelirle : m.mail.yeniParolaBelirle, { top: 24 })}
+${noteHtml(`${esc(m.mail.tekKullanimlik)}${until ? `; ${esc(m.mail.sonGecerlilik)}: <strong style="color:${C.soft};font-weight:600;white-space:nowrap">${until}</strong>` : ""}.`, { top: 12, center: true })}
 ${fieldsBox(
   [
-    { label: "Panel", valueHtml: panelLink },
-    { label: "E-posta", valueHtml: esc(info.email) },
+    { label: m.panel, valueHtml: panelLink },
+    { label: m.eposta, valueHtml: esc(info.email) },
   ],
   28,
-)}${info.kind === "reset" ? `\n${para("Bu isteği siz yapmadıysanız e-postayı yok sayın; parolanız değişmez.", { top: 20, muted: true, size: 14 })}` : ""}
+)}${info.kind === "reset" ? `\n${para(m.mail.sizDegilseniz, { top: 20, muted: true, size: 14 })}` : ""}
 ${divider(28)}
-${noteHtml("Düğme çalışmazsa bu adresi tarayıcıya yapıştırın:", { top: 20 })}
+${noteHtml(esc(m.mail.dugmeCalismazsa), { top: 20 })}
 ${linkBox(link, 10)}`;
   }
 
@@ -285,11 +252,12 @@ ${linkBox(link, 10)}`;
   const html = emailShell({
     subject,
     preheader: lead,
-    brandSubHtml: "Yönetim paneli",
-    cardHtml: `${heading(`Merhaba ${firstName(info.name)}`, { sub: lead })}
+    brandSubHtml: esc(m.mail.ustSatir),
+    cardHtml: `${heading(m.merhaba(firstName(info.name)), { sub: lead })}
 ${body}`,
-    footer: `Bu e-posta ${panel}inden gönderildi. Bilgileri kimseyle paylaşmayın.`,
+    footer: m.mail.altNot(panel),
     marka: info.marka,
+    dil: info.dil,
   });
 
   return { subject, html, text: credentialsText(info) };

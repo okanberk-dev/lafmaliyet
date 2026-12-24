@@ -1,23 +1,22 @@
 import { ALERT_MISSING_MAX, alertSubject, alertText, alertTitle, type ChecklistAlert } from "@/lib/checklist-alerts";
 import { checklistHref, listTitle } from "@/lib/checklists";
 import { button, C, divider, emailShell, esc, FONT, heading, para, pill, TABLE, type Tone } from "@/lib/email-kit";
-import { MARKA_ADI, type EpostaMarkasi } from "@/lib/eposta-marka";
+import type { Dil } from "@/lib/dil";
+import { markaAdi, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { dateTR } from "@/lib/format";
+import { personelIletiMetin } from "@/lib/personel-ileti-metin";
 import { longDateTR } from "@/lib/reminders";
 
 import { APP_URL } from "./digest-template";
 
 /** Personel e-postasının alt notu */
-export const ALERT_FOOTER = "Bu e-posta kontrol listelerini dolduran personele gönderildi. Liste tamamlanınca hatırlatma gelmez.";
+export const ALERT_FOOTER = personelIletiMetin.tr.kontrol.altNot;
 
 /** Listenin doldurma ekranı; bütün şubelerin listesinin şube satırında o şubenin kaydı (`?sube=`, şube ayrımı) */
 export const alertLink = (a: Pick<ChecklistAlert, "templateId" | "branchId" | "shared">) => `${APP_URL}${checklistHref(a)}`;
 
 /** Uyarının rozeti: gecikme kırmızı, zamanı gelen turuncu (sabah e-postasının "gecikmiş" ve "bugün"üyle aynı ton; kelime yanında) */
-const KIND: Record<ChecklistAlert["kind"], { word: string; tone: Tone }> = {
-  late: { word: "Gecikti", tone: "bad" },
-  due: { word: "Zamanı geldi", tone: "warn" },
-};
+const KIND_TONE: Record<ChecklistAlert["kind"], Tone> = { late: "bad", due: "warn" };
 
 /** İkinci ve sonraki uyarının başlığı (email-kit'in heading()'i h1; e-postada tek h1 kalsın diye kitin ölçüleriyle h2) */
 const subHeading = (text: string) =>
@@ -33,7 +32,7 @@ const CHECKBOX = `<table role="presentation" width="16" cellspacing="0" cellpadd
  * Yapılmayan maddeler (email-kit'te onay kutulu liste yok; kitin renk ve yazısıyla): her madde boş bir onay kutusuyla
  * (doldurma ekranındaki gibi), satırlar ince çizgiyle ayrılır, metin sarılır; fazlası kutusuz gri "ve N madde daha"
  */
-function todoList(items: readonly string[], more: number): string {
+function todoList(items: readonly string[], more: number, dil: Dil): string {
   const row = (html: string, i: number, mark: boolean) => {
     const border = `border-top:1px solid ${i ? C.hair : C.line};`;
     return `<tr>
@@ -41,22 +40,22 @@ function todoList(items: readonly string[], more: number): string {
   <td style="${border}padding:12px 0;font-family:${FONT};font-size:${mark ? 15 : 14}px;line-height:22px;color:${mark ? C.ink : C.mute};vertical-align:top;word-break:break-word">${html}</td>
 </tr>`;
   };
-  const list = [...items.map((m, i) => row(esc(m), i, true)), ...(more > 0 ? [row(esc(`ve ${more} madde daha`), items.length, false)] : [])];
+  const list = [...items.map((m, i) => row(esc(m), i, true)), ...(more > 0 ? [row(esc(personelIletiMetin(dil).kontrol.daha(more)), items.length, false)] : [])];
   return list.length ? `<table ${TABLE} style="border-collapse:collapse;margin-top:18px">${list.join("\n")}</table>` : "";
 }
 
 /** Bir uyarı: rozet, başlık (ilki h1), son saat ve eksik sayısı, yapılmayan maddeler, "Listeyi aç" (ilki ana düğme) */
-function alertBlock(a: ChecklistAlert, n: number): string {
-  const k = KIND[a.kind];
+function alertBlock(a: ChecklistAlert, n: number, dil: Dil): string {
+  const m = personelIletiMetin(dil).kontrol;
   const missing = a.missing.slice(0, ALERT_MISSING_MAX);
-  const title = alertTitle(a, listTitle);
+  const title = alertTitle(a, listTitle, dil);
   return [
     n ? divider(36) : "",
-    `<div style="margin:${n ? 30 : 0}px 0 12px">${pill(k.word, k.tone)}</div>`,
+    `<div style="margin:${n ? 30 : 0}px 0 12px">${pill(m.rozet[a.kind], KIND_TONE[a.kind])}</div>`,
     n ? subHeading(title) : heading(title),
-    para(alertText(a), { top: 8 }),
-    todoList(missing, a.missing.length - missing.length),
-    button(alertLink(a), "Listeyi aç", { top: 22, secondary: n > 0 }),
+    para(alertText(a, dil), { top: 8 }),
+    todoList(missing, a.missing.length - missing.length, dil),
+    button(alertLink(a), m.ac, { top: 22, secondary: n > 0 }),
   ]
     .filter(Boolean)
     .join("\n");
@@ -66,33 +65,35 @@ function alertBlock(a: ChecklistAlert, n: number): string {
  * Personele kontrol listesi hatırlatması (saatlik iş): bir ya da birkaç uyarı (gecikmeler önce), her biri rozet,
  * başlık, son saat, eksik maddeler (en çok ALERT_MISSING_MAX) ve "Listeyi aç" düğmesi. E-postaların ortak tasarımı
  * (src/lib/email-kit.ts); ödeme ya da maliyet taşımaz. `marka`: kişinin kilitli olduğu şubenin markası
- * (src/lib/eposta-marka.ts).
+ * (src/lib/eposta-marka.ts); `dil`: kişinin iletilerinin dili.
  */
-export function renderChecklistAlert(alerts: ChecklistAlert[], today: string, marka: EpostaMarkasi = "laffogato") {
-  const subject = alertSubject(alerts, listTitle);
+export function renderChecklistAlert(alerts: ChecklistAlert[], today: string, marka: EpostaMarkasi = "laffogato", dil: Dil = "tr") {
+  const m = personelIletiMetin(dil).kontrol;
+  const subject = alertSubject(alerts, listTitle, dil);
   const late = alerts.some((a) => a.kind === "late");
   const html = emailShell({
     subject,
-    preheader: alerts.map((a) => alertTitle(a, listTitle)).join(" · "),
-    brandSubHtml: esc(late ? "Kontrol listesi gecikti" : "Kontrol listesi hatırlatması"),
-    dateLabel: longDateTR(today),
-    cardHtml: alerts.map(alertBlock).join("\n"),
-    footer: ALERT_FOOTER,
+    preheader: alerts.map((a) => alertTitle(a, listTitle, dil)).join(" · "),
+    brandSubHtml: esc(late ? m.kabukGecikti : m.kabuk),
+    dateLabel: longDateTR(today, dil),
+    cardHtml: alerts.map((a, n) => alertBlock(a, n, dil)).join("\n"),
+    footer: m.altNot,
     marka,
+    dil,
   });
   const text = [
-    `${MARKA_ADI[marka]} · ${dateTR(today)}`,
+    `${markaAdi(marka, dil)} · ${dateTR(today)}`,
     subject,
     ...alerts.flatMap((a) => [
       "",
-      `${a.kind === "late" ? "GECİKTİ" : "ZAMANI GELDİ"}: ${alertTitle(a, listTitle)}`,
-      alertText(a),
+      `${m.rozetDuz[a.kind]}: ${alertTitle(a, listTitle, dil)}`,
+      alertText(a, dil),
       ...a.missing.slice(0, ALERT_MISSING_MAX).map((m) => `- ${m}`),
-      ...(a.missing.length > ALERT_MISSING_MAX ? [`ve ${a.missing.length - ALERT_MISSING_MAX} madde daha`] : []),
-      `Listeyi aç: ${alertLink(a)}`,
+      ...(a.missing.length > ALERT_MISSING_MAX ? [m.daha(a.missing.length - ALERT_MISSING_MAX)] : []),
+      `${m.ac}: ${alertLink(a)}`,
     ]),
     "",
-    ALERT_FOOTER,
+    m.altNot,
   ].join("\n");
   return { subject, html, text };
 }

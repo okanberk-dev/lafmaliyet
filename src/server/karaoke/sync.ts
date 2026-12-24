@@ -313,15 +313,19 @@ async function announce(events: { event: KaraokeEvent; r: SiteReservation; busyU
   const fresh = events.some((e) => e.event === "created");
   if (!events.length) return;
   const userIds = await featureAudienceIds("karaoke");
-  for (const m of pushMessages(events, nowMs)) {
-    await sendPush("karaoke", {
-      kind: "karaoke",
-      title: m.title,
-      body: m.body,
-      url: "/panel/karaoke",
-      tag: `karaoke-${m.event}-${nowMs}`,
-      requireInteraction: m.event === "created",
-      ring: fresh,
+  // Olaylar ve sırası dilden bağımsız; metin alıcının dilinde
+  for (const [i, m] of pushMessages(events, nowMs).entries()) {
+    await sendPush("karaoke", (dil) => {
+      const { title, body } = dil === "tr" ? m : pushMessages(events, nowMs, dil)[i];
+      return {
+        kind: "karaoke",
+        title,
+        body,
+        url: "/panel/karaoke",
+        tag: `karaoke-${m.event}-${nowMs}`,
+        requireInteraction: m.event === "created",
+        ring: fresh,
+      };
     }, { userIds });
   }
 }

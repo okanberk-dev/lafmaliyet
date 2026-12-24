@@ -183,6 +183,8 @@ export const asilposKasaMetin = katalog("asilposKasa", {
       hataKodu2: "Hata kodu",
       noYok: "(no yok)",
       kapanis: " · kapanış",
+      /** Batch nasıl alındı (AsilPOS'un gönderdiği söz) */
+      tetik: { otomatik: "otomatik", elle: "elle" },
       okunamadi: "okunamadı",
     },
     kasa: {
@@ -443,6 +445,7 @@ export const asilposKasaMetin = katalog("asilposKasa", {
       hataKodu2: "Error code",
       noYok: "(no number)",
       kapanis: " · closed",
+      tetik: { otomatik: "automatic", elle: "by hand" },
       okunamadi: "couldn’t be read",
     },
     kasa: {

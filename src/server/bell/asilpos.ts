@@ -4,16 +4,16 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { anaParaSubesi, kapsamIcerir, type BranchRow } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
-import { dateTR } from "@/lib/format";
 import { anahtarUyarilari, uyariGovdesi } from "@/lib/asilpos/anahtar-uyumu";
 import { dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
 import { asilposSettingsHref } from "@/lib/asilpos/kart-yolu";
 import { rejectionBells, type RejectionBell } from "@/lib/asilpos/status";
-import { magazaDiliCoz } from "@/lib/dil";
+import { magazaDiliCoz, VARSAYILAN_DIL, type Dil } from "@/lib/dil";
 import { gunSonuRetSatirlari } from "@/lib/perakende/magaza-bildirim";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { addDays, todayTR } from "@/lib/reminders";
 import { isTuruOf } from "@/lib/sube-tipi";
+import { zilGunu } from "@/lib/zil-metin";
 import type { PanelNotification } from "@/server/actions/notifications";
 import type { CurrentUser } from "@/server/auth/dal";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -36,18 +36,17 @@ import { loadPosTills } from "@/server/pos/tills";
  * adı; şube seçiliyken yalnız o şubenin kasası (`scope`; verilmezse seçicinin seçimi). Birden çok kasada Marina dışındaki
  * satırların kimliği şubeyi taşır (aynı günün iki reddi ayrı satır). Açık ret yoksa kasa başına tek sorgu (durum satırı)
  */
-export async function asilposRejectionBell(db: DB = getDb(), now = new Date(), scope?: string): Promise<PanelNotification[]> {
+export async function asilposRejectionBell(db: DB = getDb(), now = new Date(), scope?: string, dil: Dil = VARSAYILAN_DIL): Promise<PanelNotification[]> {
   const [{ active, switchDays }, sel] = await Promise.all([loadPosTills(db), scope !== undefined ? Promise.resolve(scope) : currentBranchScope()]);
   const tills = active.filter((id) => kapsamIcerir(sel, id));
-  const out = await Promise.all(tills.map((id) => tillRejectionBell(db, id, switchDays[id] ?? null, now, active.length > 1)));
+  const out = await Promise.all(tills.map((id) => tillRejectionBell(db, id, switchDays[id] ?? null, now, active.length > 1, dil)));
   return out.flat();
 }
 
 /** Satırın günü: bugün, dün ya da tarih */
-function dayLabel(at: string, now: Date): string {
+function dayLabel(at: string, now: Date, dil: Dil): string {
   const today = todayTR(now);
-  const day = todayTR(new Date(at));
-  return day === today ? "Bugün" : day === addDays(today, -1) ? "Dün" : dateTR(day);
+  return zilGunu(todayTR(new Date(at)), today, addDays(today, -1), dil);
 }
 
 /**
@@ -59,12 +58,12 @@ function dayLabel(at: string, now: Date): string {
  * kırmızıya dönen uyarının satırı yeniden okunmamış olur. Anahtarlar şubeye göre değişmez: şube seçimine bakılmaz. Ayarlar ›
  * AsilPOS'a, ilk AsilPOS kasasının şubesi seçili götürür (başka şube seçiliyken kart "kullanılmıyor" der)
  */
-export async function asilposAnahtarBell(db: DB = getDb(), now = new Date(), env: Record<string, string | undefined> = process.env): Promise<PanelNotification[]> {
+export async function asilposAnahtarBell(db: DB = getDb(), now = new Date(), env: Record<string, string | undefined> = process.env, dil: Dil = VARSAYILAN_DIL): Promise<PanelNotification[]> {
   const { surum } = dagitilanBaglantilar(env);
   if (!surum) return [];
   const state = await readAnahtarUyumu(db);
   if (!anahtarUyarilari({ state, surum, now, env }).length) return [];
-  const uyarilar = anahtarUyarilari({ state, surum, now, env, kendiAnahtarli: (await kendiAnahtarliSubeler(db)).map((b) => b.name) });
+  const uyarilar = anahtarUyarilari({ state, surum, now, env, kendiAnahtarli: (await kendiAnahtarliSubeler(db)).map((b) => b.name), dil });
   const { active } = await loadPosTills(db);
   const href = asilposSettingsHref(active[0] ?? LEGACY_POS_BRANCH_ID);
   return uyarilar.map((u) => ({
@@ -72,22 +71,22 @@ export async function asilposAnahtarBell(db: DB = getDb(), now = new Date(), env
     kind: u.kind,
     title: u.title,
     body: uyariGovdesi(u),
-    timeLabel: dayLabel(u.at, now),
+    timeLabel: dayLabel(u.at, now, dil),
     unread: true,
     href,
     group: "sistem",
   }));
 }
 
-async function tillRejectionBell(db: DB, branchId: string, switchDay: string | null, now: Date, many: boolean): Promise<PanelNotification[]> {
-  const { rows, branch } = await acikRetler(db, branchId, switchDay, now);
+async function tillRejectionBell(db: DB, branchId: string, switchDay: string | null, now: Date, many: boolean, dil: Dil): Promise<PanelNotification[]> {
+  const { rows, branch } = await acikRetler(db, branchId, switchDay, now, dil);
   const satirlar: PanelNotification[] = rows.map((r) => ({
     // Eski kurulumun şubesinin kimliği değişmez (okundu işaretleri kalsın)
     id: many && branchId !== LEGACY_POS_BRANCH_ID ? `${r.id}-${branchId}` : r.id,
     kind: "danger",
     title: r.title,
     body: r.body,
-    timeLabel: dayLabel(r.at, now),
+    timeLabel: dayLabel(r.at, now, dil),
     unread: true,
     href: asilposSettingsHref(branchId),
     group: "sistem",
@@ -97,7 +96,7 @@ async function tillRejectionBell(db: DB, branchId: string, switchDay: string | n
 }
 
 /** Kasanın zile düşen açık retleri (rejectionBells) ve şubenin satırı; ret yoksa tek sorgu (durum satırı) */
-async function acikRetler(db: DB, branchId: string, switchDay: string | null, now: Date): Promise<{ rows: RejectionBell[]; branch: Pick<BranchRow, "id" | "name" | "currency"> | null }> {
+async function acikRetler(db: DB, branchId: string, switchDay: string | null, now: Date, dil: Dil = VARSAYILAN_DIL): Promise<{ rows: RejectionBell[]; branch: Pick<BranchRow, "id" | "name" | "currency"> | null }> {
   const state = await readAsilposState(db, branchId);
   const dates = Object.keys(state.rejections);
   if (!dates.length) return { rows: [], branch: null };
@@ -116,6 +115,7 @@ async function acikRetler(db: DB, branchId: string, switchDay: string | null, no
     today: businessDate(now),
     now,
     subeSayfasinda: branch ? !anaParaSubesi(branch) : false,
+    dil,
   });
   return { rows, branch: branch ?? null };
 }
@@ -138,6 +138,7 @@ export async function mudurRetBell(user: Pick<CurrentUser, "role" | "branchId" |
   if (!sube?.active || isTuruOf(sube.businessType) !== "perakende") return [];
   const { active, switchDays } = await loadPosTills(db);
   if (!active.includes(sube.id)) return [];
-  const { rows } = await acikRetler(db, sube.id, switchDays[sube.id] ?? null, now);
-  return gunSonuRetSatirlari(rows, magazaDiliCoz(user, sube.locale));
+  const dil = magazaDiliCoz(user, sube.locale);
+  const { rows } = await acikRetler(db, sube.id, switchDays[sube.id] ?? null, now, dil);
+  return gunSonuRetSatirlari(rows, dil);
 }

@@ -3,6 +3,8 @@ import "server-only";
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { after } from "next/server";
 
+import type { Dil } from "@/lib/dil";
+import { yukluBaslik } from "@/lib/istek-yuk-basligi";
 import { decisionPushText, DECISION_PUSH_STATUSES, isDecisionPushStatus } from "@/lib/istek-sonucu";
 import { karaokeRequestWhen } from "@/lib/karaoke/timer-requests";
 import { RETIRED_REQUEST_KINDS, requestPushText, type StaffRequestKind } from "@/lib/staff-requests";
@@ -51,7 +53,7 @@ export function pushNewRequest(out: { row: Pick<StaffRequestRow, "id">; created:
 export async function sendRequestPush(db: DB, id: number): Promise<PushResult | null> {
   const r = s.staffRequests;
   const [row] = await db
-    .select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload, title: r.title, requestedBy: r.requestedBy, requestedByName: r.requestedByName })
+    .select({ id: r.id, kind: r.kind, subject: r.subject, day: r.day, payload: r.payload, title: r.title, requestedBy: r.requestedBy, requestedByName: r.requestedByName })
     .from(r)
     .where(and(eq(r.id, id), eq(r.status, "pending"), notInArray(r.kind, [...RETIRED_REQUEST_KINDS])))
     .limit(1);
@@ -63,8 +65,9 @@ export async function sendRequestPush(db: DB, id: number): Promise<PushResult | 
   const admins = await yoneticiAlicilari(db, branchId, row.requestedBy);
   if (!admins.length) return null;
   const branchName = open.length > 1 && branchId ? (branches.find((b) => b.id === branchId)?.name ?? null) : null;
-  const text = requestPushText({ id: row.id, kind: row.kind as StaffRequestKind, title: row.title, requestedByName: row.requestedByName, branchName });
-  return sendPush("approvals", { kind: "approvals", ...text }, { userIds: admins, ttl: 24 * 3600, urgency: "normal" });
+  const kind = row.kind as StaffRequestKind;
+  const text = (dil: Dil) => requestPushText({ id: row.id, kind, title: yukluBaslik({ kind, title: row.title, day: row.day, payload: row.payload }, dil), requestedByName: row.requestedByName, branchName }, dil);
+  return sendPush("approvals", (dil) => ({ kind: "approvals", ...text(dil) }), { userIds: admins, ttl: 24 * 3600, urgency: "normal" });
 }
 
 /**
@@ -114,20 +117,24 @@ export async function sendDecisionPush(db: DB, id: number, now = new Date()): Pr
     row.kind === "kapali-gun" && row.status === "rejected" && row.day && branchId
       ? (await db.select({ id: s.cashReports.id }).from(s.cashReports).where(and(eq(s.cashReports.date, row.day), eq(s.cashReports.branchId, branchId))).limit(1)).length > 0
       : false;
-  const text = decisionPushText(
-    {
-      id: row.id,
-      kind: row.kind as StaffRequestKind,
-      status: row.status,
-      title: row.title,
-      day: row.day,
-      noted: Boolean(row.reviewNote?.trim()),
-      item: row.kind === "zayi-gec" || row.kind === "zayi-sil" ? wasteRequestItem(row.kind, row.payload) : null,
-      when: row.kind === "karaoke-sil" ? karaokeRequestWhen(row.payload) : null,
-      reported,
-    },
-    now,
-  );
+  const kind = row.kind as StaffRequestKind;
+  const metin = (dil: Dil) =>
+    decisionPushText(
+      {
+        id: row.id,
+        kind,
+        status: row.status,
+        title: yukluBaslik({ kind, title: row.title, day: row.day, payload: row.payload }, dil),
+        day: row.day,
+        noted: Boolean(row.reviewNote?.trim()),
+        item: kind === "zayi-gec" || kind === "zayi-sil" ? wasteRequestItem(kind, row.payload) : null,
+        when: kind === "karaoke-sil" ? karaokeRequestWhen(row.payload, dil) : null,
+        reported,
+      },
+      now,
+      dil,
+    );
+  const text = metin("tr");
   if (!text) return null;
-  return sendPush("approvals", { kind: "approvals", ...text }, { userIds: [row.requestedBy], ttl: 24 * 3600, urgency: "normal" });
+  return sendPush("approvals", (dil) => ({ kind: "approvals", ...(metin(dil) ?? text) }), { userIds: [row.requestedBy], ttl: 24 * 3600, urgency: "normal" });
 }

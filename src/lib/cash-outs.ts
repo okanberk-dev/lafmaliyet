@@ -14,6 +14,7 @@ import type { Dil } from "./dil";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
 import { handedToText } from "./teslim";
 import { asilposKasaMetin } from "./asilpos/kasa-metin";
+import { raporMetni } from "./rapor-metni-metin";
 
 export type CashOutKind = "harcama" | "teslim";
 export type CashOutDocType = "fis" | "e_arsiv" | "fatura" | "yok";
@@ -131,9 +132,12 @@ export function cashOutNoteMissing(i: { unreceipted: number; note: string | null
 }
 
 /** WhatsApp ve e-postadaki satır: "Migros (süt, beyaz peynir) 412,50 ₺" */
-export function cashOutShortLine(l: CashOutLine, para: ParaBicimi): string {
-  if (l.kind === "teslim") return `Teslim${l.store ? ` (${l.store})` : ""} ${para.money(l.amount)}`;
-  const head = l.store ?? (l.description ? cut(l.description, 40) : "Harcama");
+export function cashOutShortLine(l: CashOutLine, para: ParaBicimi, dil: Dil = "tr"): string {
+  const soz = raporMetni(dil);
+  if (l.kind === "teslim") return `${soz.teslim}${l.store ? ` (${handedToText(l.store, dil)})` : ""} ${para.money(l.amount)}`;
+  // Sistemin yazdığı satır (önceki gün nakit iadesi) metnin dilinde; kişinin yazdığı aynen
+  const iade = !l.store && l.description === asilposKasaMetin("tr").prefill.oncekiGunNakitIadesi;
+  const head = l.store ?? (iade ? asilposKasaMetin(dil).prefill.oncekiGunNakitIadesi : l.description ? cut(l.description, 40) : soz.harcama);
   const tail = l.store && l.description ? ` (${cut(l.description, 30)})` : "";
   return `${head}${tail} ${para.money(l.amount)}`;
 }

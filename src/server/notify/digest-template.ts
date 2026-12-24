@@ -7,14 +7,18 @@
 
 import type { BranchScope } from "@/lib/branches";
 import { button, C, callout, divider, emailShell, esc, FONT, heading, para, pill, rows as kitRows, sectionTitle, TABLE, TONE, type Tone } from "@/lib/email-kit";
+import { calismaIletisi } from "@/lib/calisma-iletisi";
 import { CASH_OUT_INVOICES_HREF } from "@/lib/cash-outs";
-import { MARKA_ADI, type EpostaMarkasi } from "@/lib/eposta-marka";
-import { dateTR, monthLabel, type ParaBicimi } from "@/lib/format";
-import { SYSTEM_ALERT_HELP } from "@/lib/job-health";
+import { markaAdi, type EpostaMarkasi } from "@/lib/eposta-marka";
+import { dilYereli, type Dil } from "@/lib/dil";
+import { ortakBicim, paraDilde } from "@/lib/dil/ortak-bicim";
+import { dateTR, type ParaBicimi } from "@/lib/format";
 import { digestItemInGroup } from "@/lib/notify-recipients";
 import { holdInScope, holdReasonSentence, holdsSummary, HOLDS_HREF } from "@/lib/price-hold";
 import { DOCS_HREF } from "@/lib/staff-docs";
+import { ozetEpostaMetin } from "@/lib/ozet-eposta-metin";
 import { ANA_PARA_BICIMI } from "@/lib/para";
+import { boyAdi } from "@/lib/recipe-change";
 import { daysLeftLabel, longDateTR, monthShortTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import type { InvoiceBranchRef } from "@/lib/upcoming-scope";
 import { capped } from "@/server/jobs/capped";
@@ -24,12 +28,8 @@ export const APP_URL = (process.env.APP_URL?.trim() || "https://ladmin.laffogato
 /** HTML'e giden her kullanıcı metni buradan geçer (email-kit'inki; eski içe aktarmalar için burada da) */
 export { esc, FONT };
 
-/** Aşamanın adı, düz metindeki etiketi, rozetteki kelimesi ve tonu (gecikmiş kırmızı, bugün turuncu, yaklaşan gri) */
-const STAGE: Record<NotifyStage, { label: string; title: string; word: string; tone: Tone }> = {
-  overdue: { label: "Gecikti", title: "Gecikenler", word: "gecikmiş", tone: "bad" },
-  due: { label: "Bugün", title: "Son günü bugün", word: "bugün", tone: "warn" },
-  before: { label: "Yaklaşıyor", title: "Yaklaşanlar", word: "yaklaşan", tone: "neutral" },
-};
+/** Aşamanın tonu (gecikmiş kırmızı, bugün turuncu, yaklaşan gri); adı, etiketi ve kelimesi ozet-eposta-metin.ts `asama` */
+const STAGE_TONE: Record<NotifyStage, Tone> = { overdue: "bad", due: "warn", before: "neutral" };
 const STAGE_ORDER: NotifyStage[] = ["overdue", "due", "before"];
 
 /** Sabah e-postasının Paraşüt bölümü: son e-postadan bu yana gelen faturalar, kontrol bekleyenler, eşitleme hatası */
@@ -110,24 +110,24 @@ const HOLDS_LINK = `${APP_URL}${HOLDS_HREF}`;
  * Kontrol bekleyen faturaların cümlesi: kategorisi tahminle yazılanlar ve mal alışı sayılmayanlar (kalemi hammaddeye
  * bağlı, kategorisi mal alışı değil; E-07) ayrı söylenir
  */
-function reviewSentence(inv: Pick<DigestInvoices, "reviewCount" | "stockOnlyCount">): string {
+function reviewSentence(inv: Pick<DigestInvoices, "reviewCount" | "stockOnlyCount">, dil: Dil): string {
+  const m = ozetEpostaMetin(dil);
   const stockOnly = Math.min(inv.stockOnlyCount ?? 0, inv.reviewCount);
   const guessed = inv.reviewCount - stockOnly;
   return [
-    guessed ? `${guessed} faturanın kategorisi tahminle yazıldı.` : "",
-    stockOnly ? `${stockOnly} fatura mal alışı sayılmıyor: kalemi hammaddeye bağlı, kategorisi mal alışı değil.` : "",
+    guessed ? m.kategoriTahmin(guessed) : "",
+    stockOnly ? m.malAlisiDegil(stockOnly) : "",
   ]
     .filter(Boolean)
     .join(" ");
 }
 
 /** Kasadan faturalı alımların cümlesi (E-42; zil ve Bugün'deki gibi) */
-function cashOutSentence(c: { count: number; summary: string; duplicates?: number }, html = true): string {
+function cashOutSentence(c: { count: number; summary: string; duplicates?: number }, dil: Dil, html = true): string {
+  const m = ozetEpostaMetin(dil);
   return [
-    c.count
-      ? `${c.count} kasadan faturalı alım Faturalar'da yok (${html ? esc(c.summary) : c.summary}): Faturalar'a ekleyin ya da Aylık harcamalar'a yazın, yoksa gelir-gidere girmez.`
-      : "",
-    c.duplicates ? `${c.duplicates} kasa alımı iki kez sayılıyor (Aylık harcamalar'a yazılmıştı, faturası sonra geldi): gider kaydını silin.` : "",
+    c.count ? m.kasadanAlim(c.count, html ? esc(c.summary) : c.summary) : "",
+    c.duplicates ? m.ikiKez(c.duplicates) : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -152,19 +152,19 @@ export interface DigestPrices {
 }
 
 const MAX_PRICE_ROWS = 6;
-const pctText = (v: number) => `%${Math.round(v * 100)}`;
+const pctText = (v: number, dil: Dil) => ozetEpostaMetin(dil).yuzde(Math.round(v * 100));
 /** Zammın ayda götürdüğü kâr: "ayda ≈ 690 ₺" (1 ₺'den azsa ya da satış ayı yoksa boş) */
-const monthlyText = (para: ParaBicimi, v: number | null | undefined) => (v != null && v >= 1 ? `ayda ≈ ${para.tl(v)}` : "");
+const monthlyText = (para: ParaBicimi, v: number | null | undefined, dil: Dil) => (v != null && v >= 1 ? ozetEpostaMetin(dil).aydaYaklasik(para.tl(v)) : "");
 /** Zam bölümünün başlığının altındaki cümle (satış ayı yoksa ya da kayıp 1 ₺'den azsa boş) */
-function lossSentence(para: ParaBicimi, p: DigestPrices): string {
+function lossSentence(para: ParaBicimi, p: DigestPrices, dil: Dil): string {
   if (p.monthlyTotal == null || p.monthlyTotal < 1 || !p.basisMonth) return "";
-  return `Bu zamlar ayda ≈ ${para.tl(p.monthlyTotal)} kâr götürüyor (${monthLabel(p.basisMonth)} satışlarıyla).`;
+  return ozetEpostaMetin(dil).zamKaybi(para.tl(p.monthlyTotal), ortakBicim(dil).monthLabel(p.basisMonth));
 }
 /** Birim maliyet okunur birimle: ₺/gr → ₺/kg, ₺/ml → ₺/L */
-function perUnit(para: ParaBicimi, v: number, unit: string): string {
+function perUnit(para: ParaBicimi, v: number, unit: string, dil: Dil): string {
   if (unit === "gr") return `${para.money(v * 1000)}/kg`;
   if (unit === "ml") return `${para.money(v * 1000)}/L`;
-  return `${para.money(v)}/${unit}`;
+  return `${para.money(v)}/${ozetEpostaMetin(dil).birim(unit)}`;
 }
 
 /**
@@ -268,6 +268,10 @@ export interface DigestExtraCtx {
    * (yabanciGunlukAnahtari; digest-extras.ts loadForeignDigestExtras). Verilmezse anahtarın kendisi (Türk lirası e-postaları)
    */
   logKey?: (key: string) => string;
+  /** Bu alıcıların daha önce aldığı günlük anahtarları (bir dili düşmüş gönderim; docs/BILDIRIMLER.md): bildirilmiş sayılır */
+  gitmis?: ReadonlySet<string>;
+  /** Kutunun dili (alıcının); verilmezse Türkçe. Kutunun olup olmayacağı ve günlük anahtarları dilden bağımsızdır */
+  dil?: Dil;
 }
 
 /**
@@ -395,8 +399,8 @@ const LINE_STYLE: Record<NonNullable<DigestBox["lines"][number]["tone"]>, string
   warn: `color:${TONE.warn.fg}`,
   muted: `color:${C.mute};font-size:13px;line-height:19px`,
 };
-/** İlk harf büyük, Türkçe ("i" → "İ"): konu parçası küçük harfle başlayabilir ("dünkü kapanış listesi eksik") */
-const upperFirst = (v: string) => `${v.charAt(0).toLocaleUpperCase("tr-TR")}${v.slice(1)}`;
+/** İlk harf büyük, dilin kuralıyla (Türkçede "i" → "İ"): konu parçası küçük harfle başlayabilir ("dünkü kapanış listesi eksik") */
+const upperFirst = (v: string, dil: Dil) => `${v.charAt(0).toLocaleUpperCase(dilYereli(dil))}${v.slice(1)}`;
 
 /**
  * Kutunun bağlantısı: yalnız panelin bir yolu (harf, rakam, tire, alt çizgi; sorgu ve # serbest). Başka her adres
@@ -441,10 +445,10 @@ function listRow(o: { lead?: string | null; titleHtml: string; metaHtml?: string
 const listTable = (list: string[]) => `<table ${TABLE} style="border-collapse:collapse">${list.join("\n")}</table>`;
 
 /** Ödeme satırının tarih karosu: üstte ay (aşamanın tonuyla), altta gün */
-function dateTile(dueDate: string, stage: NotifyStage): string {
-  const t = TONE[STAGE[stage].tone];
+function dateTile(dueDate: string, stage: NotifyStage, dil: Dil): string {
+  const t = TONE[STAGE_TONE[stage]];
   return `<table role="presentation" width="44" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;width:44px;border-radius:12px;overflow:hidden;border:1px solid ${C.line}">
-      <tr><td align="center" style="background:${t.bg};color:${t.fg};font-family:${FONT};font-size:11px;line-height:17px;font-weight:700;letter-spacing:0.02em">${esc(monthShortTR(dueDate))}</td></tr>
+      <tr><td align="center" style="background:${t.bg};color:${t.fg};font-family:${FONT};font-size:11px;line-height:17px;font-weight:700;letter-spacing:0.02em">${esc(monthShortTR(dueDate, dil))}</td></tr>
       <tr><td align="center" style="background:${C.card};color:${C.ink};font-family:${FONT};font-size:18px;line-height:27px;font-weight:700;${NUM}">${Number(dueDate.slice(8, 10))}</td></tr>
     </table>`;
 }
@@ -465,21 +469,18 @@ const centerNote = (text: string) =>
 /** Ek kutunun düz metni: boş satır, başlık, satırlar, bağlantı */
 const boxText = (b: DigestBox) => ["", b.title, ...b.lines.map((l) => `- ${l.strong ? `${l.strong}${l.text ? `: ${l.text}` : ""}` : l.text}`), `${b.link}: ${boxUrl(b.href)}`];
 
-/** Ortak kabuğun alt notu (sabah e-postası, bekçi e-postası) */
-const DEFAULT_FOOTER = "Bu e-posta Asil yönetim panelinin bildirim adreslerine gönderildi. Adresleri Ödemeler sayfasından değiştirebilirsiniz.";
-
 /**
  * E-postaların ortak kabuğu: üstte L'Af başlığı ve tarih, ortada beyaz kart (`card`), altta alıcı notu. `card` ve
  * `brandSub` hazır (kaçışlı) HTML; `footer` düz metin (kaçışı burada; verilmezse bildirim adresleri notu).
  */
-export function emailLayout(o: { subject: string; preheader: string; brandSub: string; today: string; card: string; footer?: string; marka?: EpostaMarkasi }): string {
+export function emailLayout(o: { subject: string; preheader: string; brandSub: string; today: string; card: string; footer?: string; marka?: EpostaMarkasi; dil?: Dil }): string {
   // Tasarım tek yerde: src/lib/email-kit.ts (ferah kart, telefonda tek sütun)
-  return emailShell({ subject: o.subject, preheader: o.preheader, brandSubHtml: o.brandSub, dateLabel: longDateTR(o.today), cardHtml: o.card, footer: o.footer ?? DEFAULT_FOOTER, marka: o.marka });
+  return emailShell({ subject: o.subject, preheader: o.preheader, brandSubHtml: o.brandSub, dateLabel: longDateTR(o.today, o.dil), cardHtml: o.card, footer: o.footer ?? ozetEpostaMetin(o.dil ?? "tr").altNot, marka: o.marka, dil: o.dil });
 }
 
 /** Şubeye bağlı alıcının e-postasında kapsam notu (renderDigest `branch`) */
-export function branchDigestNote(branch: string): string {
-  return `${branch} ve işletme geneli: ödemeler, onay bekleyen istekler ve kontrol listeleri yalnız bu şubenin. Faturalar, zam ve komisyon firma geneli.`;
+export function branchDigestNote(branch: string, dil: Dil = "tr"): string {
+  return ozetEpostaMetin(dil).subeNotu(branch);
 }
 
 /**
@@ -513,9 +514,10 @@ export function renderDigest(
   branch?: string | null,
   note?: string,
   marka?: EpostaMarkasi,
+  dil?: Dil,
 ) {
   // Türk lirası grupları (firmaya giden e-posta, Tuzla ve Marina'ya bağlı alıcılar, deneme): ana para biriminin işlevleri
-  return renderDigestPara({ para: ANA_PARA_BICIMI, rows, today, invoices, prices, system, extras, branch, note, marka });
+  return renderDigestPara({ para: ANA_PARA_BICIMI, rows, today, invoices, prices, system, extras, branch, note, marka, dil });
 }
 
 /** Sabah özetinin girdisi: `para` zorunlu (varsayılanı yok); `note` kartın üstündeki kapsam notu (verilmezse şube grubunun notu) */
@@ -532,6 +534,8 @@ export interface DigestRender {
   note?: string;
   /** Kapsamdaki şubelerin markası (src/lib/eposta-marka.ts kapsaminMarkasi); verilmezse L'Affogato */
   marka?: EpostaMarkasi;
+  /** Alıcının dili (docs/BILDIRIMLER.md › Alıcının dili); verilmezse Türkçe. Kutular ve kalemler bu dilde yüklenmiş gelir */
+  dil?: Dil;
 }
 
 /**
@@ -539,19 +543,21 @@ export interface DigestRender {
  * `money` ve `tl` işlevlerinin kendisidir (çıktı bayt bayt aynı; tests/ozet-turkiye-ayni.test.ts). Yabancı para birimli
  * şubenin e-postası şubenin biçimiyle ve kendi kapsam notuyla (src/lib/ozet-para.ts yabanciOzetNotu) kurulur
  */
-export function renderDigestPara({ para: pb, rows, today, invoices, prices, system, extras, branch, note: scopeNote, marka }: DigestRender) {
+export function renderDigestPara({ para: bicim, rows, today, invoices, prices, system, extras, branch, note: scopeNote, marka, dil = "tr" }: DigestRender) {
+  const m = ozetEpostaMetin(dil);
+  const pb = paraDilde(bicim, dil);
   const counts = { overdue: 0, due: 0, before: 0 };
   for (const r of rows) counts[r.stage]++;
-  const parts = [counts.overdue ? `${counts.overdue} gecikmiş` : null, counts.due ? `${counts.due} bugün` : null, counts.before ? `${counts.before} yaklaşan` : null].filter(Boolean);
+  const parts = STAGE_ORDER.filter((st) => counts[st]).map((st) => m.parca.asama(counts[st], m.asama[st].word));
   const inv = invoices && (invoices.items.length || invoices.reviewCount || invoices.syncError || invoices.priceHolds?.count || invoices.cashOuts?.count || invoices.cashOuts?.duplicates) ? invoices : null;
   const cashOuts = inv?.cashOuts?.count || inv?.cashOuts?.duplicates ? inv.cashOuts : null;
-  const invPart = inv?.items.length ? `${inv.items.length} yeni fatura` : null;
-  const reviewPart = inv?.reviewCount ? `${inv.reviewCount} fatura kontrol bekliyor` : null;
+  const invPart = inv?.items.length ? m.parca.fatura(inv.items.length) : null;
+  const reviewPart = inv?.reviewCount ? m.parca.kontrol(inv.reviewCount) : null;
   // Onay bekleyen fiyatlar bölümde hep görünür; konuya ve başlığa yalnız son e-postadan beri yenisi geldiyse girer
   const holds = inv?.priceHolds?.count ? inv.priceHolds : null;
-  const holdPart = holds?.fresh ? `${holds.count} fiyat onay bekliyor` : null;
+  const holdPart = holds?.fresh ? m.parca.onay(holds.count) : null;
   const zam = prices && prices.changes.length ? prices : null;
-  const zamPart = zam ? (zam.productCount ? `zam: ${zam.productCount} ürünün fiyatına bakın` : `${zam.changes.length} hammaddeye zam`) : null;
+  const zamPart = zam ? (zam.productCount ? m.parca.zamUrun(zam.productCount) : m.parca.zamHammadde(zam.changes.length)) : null;
   const sys = system && system.items.length ? system : null;
   // Ek kutular: komisyon, kontrol ve onay bekleyenler haber (konu, başlık, düğme); tahmin yalnız gövdede
   const com = extras?.commission ?? null;
@@ -564,7 +570,7 @@ export function renderDigestPara({ para: pb, rows, today, invoices, prices, syst
   const docPart = doc?.subjectPart || null;
   // Konuya eklenen parçaların tek sırası
   const tail = [invPart, holdPart, zamPart, comPart, konPart, apvPart, docPart];
-  const extra = [sys ? "sistem uyarısı" : null, ...tail].filter(Boolean).join(" · ");
+  const extra = [sys ? m.parca.sistem : null, ...tail].filter(Boolean).join(" · ");
   const sysExtra = tail.filter(Boolean).join(" · ");
   const failExtra = [holdPart, zamPart, comPart, konPart, apvPart, docPart].filter(Boolean).join(" · ");
   // "Sabah özeti: <ilk haber>": adayın kuyruktaki yeri (kontrol bekleyen kuyrukta yok); ilk haber kuyruktan çıkar
@@ -572,56 +578,54 @@ export function renderDigestPara({ para: pb, rows, today, invoices, prices, syst
   // Başlığı ya da konu parçası olmayan kutu e-postanın tek içeriğiyse konu ve başlık "yeni bir şey yok" demesin: kutunun
   // parçası (başlıkta ilk harfi büyük), o da yoksa adı. Konunun son dalında parça zaten yoktur (varsa `lead` olurdu)
   const boxPart = comPart || konPart || apvPart || docPart;
-  const boxLast = boxPart ? upperFirst(boxPart) : com?.title || kon?.title || apv?.title || doc?.title || null;
+  const boxLast = boxPart ? upperFirst(boxPart, dil) : com?.title || kon?.title || apv?.title || doc?.title || null;
   const subjectOf = rows.length
-    ? `Ödeme hatırlatması: ${parts.join(", ")}${extra ? ` · ${extra}` : ""}`
+    ? m.konu.odeme(`${parts.join(", ")}${extra ? ` · ${extra}` : ""}`)
     : sys
-      ? `Sistem uyarısı: ${sys.items[0].title}${sysExtra ? ` · ${sysExtra}` : ""}`
+      ? m.konu.sistem(`${sys.items[0].title}${sysExtra ? ` · ${sysExtra}` : ""}`)
       : inv?.syncError && !invPart
-        ? `Paraşüt eşitlemesi başarısız${failExtra ? ` · ${failExtra}` : ""}`
+        ? `${m.konu.esitleme}${failExtra ? ` · ${failExtra}` : ""}`
         : lead
-          ? `Sabah özeti: ${[lead[0], ...tail.filter((_, i) => i !== lead[1])].filter(Boolean).join(" · ")}`
-          : `Sabah özeti: ${zamPart ?? boxLast ?? "bugün yeni bir şey yok"}`;
+          ? m.konu.ozet([lead[0], ...tail.filter((_, i) => i !== lead[1])].filter(Boolean).join(" · "))
+          : m.konu.ozet(zamPart ?? boxLast ?? m.konu.bos);
   const subject = branch ? `${branch}: ${subjectOf}` : subjectOf;
-  const kapsamNotu = scopeNote ?? (branch ? branchDigestNote(branch) : null);
+  const kapsamNotu = scopeNote ?? (branch ? branchDigestNote(branch, dil) : null);
   const total = rows.reduce((a, r) => a + (r.item.amount ?? 0), 0);
   const link = `${APP_URL}/panel/hatirlaticilar`;
   const boxHeadline = com?.headline || kon?.headline || apv?.headline || doc?.headline || null;
   const headline = rows.length
-    ? rows.length === 1
-      ? "1 ödeme sizi bekliyor"
-      : `${rows.length} ödeme sizi bekliyor`
+    ? m.baslik.odeme(rows.length)
     : sys
       ? sys.items[0].title
       : inv?.items.length
-        ? `Paraşüt'ten ${inv.items.length} yeni fatura geldi`
+        ? m.baslik.fatura(inv.items.length)
         : inv?.syncError
-          ? "Paraşüt eşitlemesi bu sabah yapılamadı"
+          ? m.baslik.esitleme
           : inv?.reviewCount
-            ? `${inv.reviewCount} fatura kontrol bekliyor`
+            ? m.parca.kontrol(inv.reviewCount)
             : holdPart && holds
-              ? `${holds.count} hammadde fiyatı onay bekliyor`
+              ? m.baslik.onay(holds.count)
               : boxHeadline
                 ? boxHeadline
                 : zam
                   ? zam.productCount
-                    ? `Hammadde zammı: ${zam.productCount} ürünün fiyatına bakın`
-                    : `${zam.changes.length} hammaddenin fiyatı arttı`
-                  : (boxLast ?? "Bugün yeni bir şey yok");
-  const preheader = rows.length ? `${parts.join(", ")} · toplam ${pb.money(total)}${extra ? ` · ${extra}` : ""}` : headline;
+                    ? m.baslik.zamUrun(zam.productCount)
+                    : m.baslik.zamHammadde(zam.changes.length)
+                  : (boxLast ?? m.baslik.bos);
+  const preheader = rows.length ? `${parts.join(", ")} · ${m.toplamKucuk(pb.money(total))}${extra ? ` · ${extra}` : ""}` : headline;
 
   // Aşamaların rozetleri (kelime yanında: renk tek başına anlam taşımaz). Aralarında boşluk: inline-block'u ve span
   // dolgusunu tanımayan Outlook'ta da "1 gecikmiş 1 bugün" ayrı okunur ("gecikmiş1" değil)
   const pills = STAGE_ORDER.filter((st) => counts[st])
-    .map((st) => `<span style="display:inline-block;margin:0 2px 6px 0">${pill(`${counts[st]} ${STAGE[st].word}`, STAGE[st].tone)}</span>`)
+    .map((st) => `<span style="display:inline-block;margin:0 2px 6px 0">${pill(m.parca.asama(counts[st], m.asama[st].word), STAGE_TONE[st])}</span>`)
     .join(" ");
 
   const row = ({ item, stage }: { item: UpcomingItem; stage: NotifyStage }, i: number) => {
-    const tone = STAGE[stage].tone;
-    const days = esc(daysLeftLabel(item.daysLeft));
+    const tone = STAGE_TONE[stage];
+    const days = esc(daysLeftLabel(item.daysLeft, dil));
     const meta = [esc(dateTR(item.dueDate)), tone === "neutral" ? days : toneSpan(tone, days), item.detail ? esc(String(item.detail)) : null].filter(Boolean).join(" · ");
     return listRow({
-      lead: dateTile(item.dueDate, stage),
+      lead: dateTile(item.dueDate, stage, dil),
       titleHtml: esc(item.title),
       metaHtml: meta,
       valueHtml: item.amount !== null ? esc(pb.money(item.amount)) : `<span style="color:${C.quiet}">–</span>`,
@@ -633,17 +637,17 @@ export function renderDigestPara({ para: pb, rows, today, invoices, prices, syst
     .map((st, i) => {
       const group = rows.filter((r) => r.stage === st);
       const sum = group.reduce((a, r) => a + (r.item.amount ?? 0), 0);
-      return `${sectionTitle(`${STAGE[st].title} · ${group.length}`, { aside: pb.money(sum), dot: STAGE[st].tone, top: i === 0 ? 24 : 32 })}
+      return `${sectionTitle(`${m.asama[st].title} · ${group.length}`, { aside: pb.money(sum), dot: STAGE_TONE[st], top: i === 0 ? 24 : 32 })}
 ${listTable(group.map(row))}`;
     })
     .join("\n");
-  const totalHtml = rows.length ? `${divider(2)}${kitRows([{ label: "Toplam", value: pb.money(total), strong: true }])}` : "";
+  const totalHtml = rows.length ? `${divider(2)}${kitRows([{ label: m.toplam, value: pb.money(total), strong: true }])}` : "";
 
   const invoiceTotal = inv ? inv.items.reduce((a, i) => a + i.payable, 0) : 0;
   const invoiceRow = (i: DigestInvoices["items"][number], n: number) =>
     listRow({
       titleHtml: esc(i.supplier),
-      metaHtml: `${esc(dateTR(i.date))} · ${esc(i.category)}${i.unpaid && i.dueDate ? ` · ${toneSpan("warn", `vade ${esc(dateTR(i.dueDate))}`)}` : ""}${i.needsReview ? ` · ${toneSpan("warn", "kontrol edin")}` : ""}`,
+      metaHtml: `${esc(dateTR(i.date))} · ${esc(i.category)}${i.unpaid && i.dueDate ? ` · ${toneSpan("warn", m.vade(esc(dateTR(i.dueDate))))}` : ""}${i.needsReview ? ` · ${toneSpan("warn", m.kontrolEdin)}` : ""}`,
       valueHtml: esc(pb.money(i.payable)),
       first: n === 0,
     });
@@ -651,19 +655,19 @@ ${listTable(group.map(row))}`;
   // ilki bölümden ayrık, ötekiler ona yakın durur
   const invNotes: string[] = inv
     ? [
-        inv.reviewCount ? `${reviewSentence(inv)} <a href="${APP_URL}/panel/faturalar?durum=kontrol" style="color:${TONE.warn.fg};font-weight:600;text-decoration:underline">Kontrol edin →</a>` : "",
-        cashOuts ? `${cashOutSentence(cashOuts)} <a href="${APP_URL}${CASH_OUT_INVOICES_HREF}" style="color:${TONE.warn.fg};font-weight:600;text-decoration:underline">Bakın →</a>` : "",
+        inv.reviewCount ? `${reviewSentence(inv, dil)} <a href="${APP_URL}/panel/faturalar?durum=kontrol" style="color:${TONE.warn.fg};font-weight:600;text-decoration:underline">${m.kontrolEdinBag} →</a>` : "",
+        cashOuts ? `${cashOutSentence(cashOuts, dil)} <a href="${APP_URL}${CASH_OUT_INVOICES_HREF}" style="color:${TONE.warn.fg};font-weight:600;text-decoration:underline">${m.bakin} →</a>` : "",
         holds
-          ? `${holds.count} hammadde fiyatı onay bekliyor (${esc(holdsSummary(holds.items))}). ${holdReasonSentence(holds.items)}. <a href="${HOLDS_LINK}" style="color:${TONE.warn.fg};font-weight:600;text-decoration:underline">Bakın →</a>`
+          ? `${m.onayNotu(holds.count, esc(holdsSummary(holds.items, 3, dil)))}. ${holdReasonSentence(holds.items, dil)}. <a href="${HOLDS_LINK}" style="color:${TONE.warn.fg};font-weight:600;text-decoration:underline">${m.bakin} →</a>`
           : "",
       ].filter(Boolean)
     : [];
   const invoiceSection = inv
     ? [
-        inv.syncError ? callout("bad", [inv.syncError], { title: "Paraşüt eşitlemesi başarısız.", linkHref: `${APP_URL}/panel/parasut`, linkLabel: "Paraşüt sayfasını aç", top: 22 }) : "",
+        inv.syncError ? callout("bad", [calismaIletisi(inv.syncError, dil)], { title: m.esitlemeBasarisiz, linkHref: `${APP_URL}/panel/parasut`, linkLabel: m.parasutAc, top: 22 }) : "",
         inv.items.length
-          ? `${sectionTitle(`Paraşüt'ten gelen yeni faturalar${NB}·${NB}${inv.items.length}`, { aside: pb.money(invoiceTotal), dot: "info", top: rows.length || sys || inv.syncError ? 32 : 24 })}
-${listTable(inv.items.slice(0, MAX_INVOICE_ROWS).map(invoiceRow))}${inv.items.length > MAX_INVOICE_ROWS ? `\n${para(`ve ${inv.items.length - MAX_INVOICE_ROWS} fatura daha`, { top: 2, muted: true, size: 13 })}` : ""}`
+          ? `${sectionTitle(`${m.yeniFaturalar}${NB}·${NB}${inv.items.length}`, { aside: pb.money(invoiceTotal), dot: "info", top: rows.length || sys || inv.syncError ? 32 : 24 })}
+${listTable(inv.items.slice(0, MAX_INVOICE_ROWS).map(invoiceRow))}${inv.items.length > MAX_INVOICE_ROWS ? `\n${para(m.faturaDaha(inv.items.length - MAX_INVOICE_ROWS), { top: 2, muted: true, size: 13 })}` : ""}`
           : "",
         ...invNotes.map((html, i) => callout("warn", [], { html, top: i === 0 && (inv.items.length || !inv.syncError) ? 22 : 12 })),
       ]
@@ -671,48 +675,50 @@ ${listTable(inv.items.slice(0, MAX_INVOICE_ROWS).map(invoiceRow))}${inv.items.le
         .join("\n")
     : "";
 
+  // Tek boyun adı İngilizcede yazılır ("Tek" veritabanının sözü); Türkçe e-posta ürünün boyunu bugünkü gibi yazar
+  const boy = (size: string) => (dil === "en" && size === "Tek" ? boyAdi("Tek", dil) : size);
   const priceRow = (p: DigestPrices["products"][number], n: number) =>
     listRow({
-      titleHtml: `${esc(p.name)} · ${esc(p.size)}`,
-      metaHtml: `Maliyet oranı ${esc(pctText(p.ratioBefore))} → ${toneSpan("warn", esc(pctText(p.ratioAfter)))} · ${keep(`şimdi ${esc(pb.money(p.price))}`)}`,
-      valueHtml: `<div style="font-size:12px;line-height:17px;font-weight:400;color:${C.mute}">${p.basis === "keep" ? "zammın payı" : "önerilen"}</div><div>${esc(pb.money(p.suggestedPrice))}</div>`,
+      titleHtml: `${esc(p.name)} · ${esc(boy(p.size))}`,
+      metaHtml: `${m.maliyetOrani} ${esc(pctText(p.ratioBefore, dil))} → ${toneSpan("warn", esc(pctText(p.ratioAfter, dil)))} · ${keep(m.simdi(esc(pb.money(p.price))))}`,
+      valueHtml: `<div style="font-size:12px;line-height:17px;font-weight:400;color:${C.mute}">${p.basis === "keep" ? m.zamminPayi : m.onerilen}</div><div>${esc(pb.money(p.suggestedPrice))}</div>`,
       first: n === 0,
     });
-  const zamLoss = zam ? lossSentence(pb, zam) : "";
+  const zamLoss = zam ? lossSentence(pb, zam, dil) : "";
   // Zam satırı: ad ve fiyatın eski → yeni hâli solda (sarılır), artış rozeti ve aylık tutar sağda alt alta (telefonda
   // aynı satırda kaydırmasız uzun hücre e-postayı taşırırdı); tutar yoksa yalnız rozet
   const zamRow = (c: DigestPrices["changes"][number], n: number) => {
-    const monthly = monthlyText(pb, c.monthly);
+    const monthly = monthlyText(pb, c.monthly, dil);
     return listRow({
       titleHtml: esc(c.name),
-      metaHtml: `${esc(perUnit(pb, c.before, c.unit))} → <strong style="color:${C.ink};font-weight:600">${esc(perUnit(pb, c.after, c.unit))}</strong>`,
-      valueHtml: `${pill(`+${pctText(c.pct)}`, "warn")}${monthly ? `<div style="font-size:12px;line-height:18px;font-weight:600;color:${TONE.warn.fg};margin-top:6px">${esc(monthly)}</div>` : ""}`,
+      metaHtml: `${esc(perUnit(pb, c.before, c.unit, dil))} → <strong style="color:${C.ink};font-weight:600">${esc(perUnit(pb, c.after, c.unit, dil))}</strong>`,
+      valueHtml: `${pill(`+${pctText(c.pct, dil)}`, "warn")}${monthly ? `<div style="font-size:12px;line-height:18px;font-weight:600;color:${TONE.warn.fg};margin-top:6px">${esc(monthly)}</div>` : ""}`,
       first: n === 0,
     });
   };
   const priceSection = zam
-    ? `${sectionTitle(`Hammadde zamları · ${zam.changes.length}`, { dot: "warn" })}${zamLoss ? `\n${callout("warn", [zamLoss], { top: 14 })}` : ""}
+    ? `${sectionTitle(`${m.zamlar} · ${zam.changes.length}`, { dot: "warn" })}${zamLoss ? `\n${callout("warn", [zamLoss], { top: 14 })}` : ""}
 ${listTable(zam.changes.slice(0, MAX_PRICE_ROWS).map(zamRow))}${
         zam.products.length
-          ? `\n${sectionTitle(`Fiyatına bakılacak ürünler · ${zam.productCount}`, { top: 22 })}
-${listTable(zam.products.slice(0, MAX_PRICE_ROWS).map(priceRow))}${zam.productCount > MAX_PRICE_ROWS ? `\n${para(`ve ${zam.productCount - MAX_PRICE_ROWS} ürün daha`, { top: 2, muted: true, size: 13 })}` : ""}`
-          : `\n${para("Etkilenen ürünlerin maliyet oranı hâlâ hedefte.", { top: 8, muted: true, size: 14 })}`
+          ? `\n${sectionTitle(`${m.bakilacak} · ${zam.productCount}`, { top: 22 })}
+${listTable(zam.products.slice(0, MAX_PRICE_ROWS).map(priceRow))}${zam.productCount > MAX_PRICE_ROWS ? `\n${para(m.urunDaha(zam.productCount - MAX_PRICE_ROWS), { top: 2, muted: true, size: 13 })}` : ""}`
+          : `\n${para(m.hedefte, { top: 8, muted: true, size: 14 })}`
       }
-${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
+${linkLine(`${APP_URL}/panel/urunler#zamlar`, m.onerilenBak)}`
     : "";
   // Düğme kutunun bağlantısına: fiyat onayından sonra, zamdan önce (komisyon, sonra kontrol, sonra onay bekleyenler)
   const actionBox = com ?? kon ?? apv ?? doc;
   const action = rows.length
-    ? { href: link, label: "Panelde aç" }
+    ? { href: link, label: m.dugme.panel }
     : inv && (inv.items.length || inv.reviewCount || inv.syncError || cashOuts)
-      ? { href: `${APP_URL}/panel/faturalar${inv?.reviewCount || cashOuts ? "?durum=kontrol" : "?kaynak=parasut"}`, label: "Faturaları aç" }
+      ? { href: `${APP_URL}/panel/faturalar${inv?.reviewCount || cashOuts ? "?durum=kontrol" : "?kaynak=parasut"}`, label: m.dugme.faturalar }
       : holdPart
-        ? { href: HOLDS_LINK, label: "Hammaddeleri aç" }
+        ? { href: HOLDS_LINK, label: m.dugme.hammaddeler }
         : actionBox
           ? { href: boxUrl(actionBox.href), label: actionBox.link }
           : zam || !sys
-            ? { href: `${APP_URL}/panel/urunler#zamlar`, label: "Ürünleri aç" }
-            : { href: JOBS_LINK, label: "Günlük işleri aç" };
+            ? { href: `${APP_URL}/panel/urunler#zamlar`, label: m.dugme.urunler }
+            : { href: JOBS_LINK, label: m.dugme.isler };
   // Ek kutular Paraşüt bölümünden ayrık, birbirine yakın
   const boxes = [com ? ["commission", com] : null, kon ? ["kontrol", kon] : null, apv ? ["approvals", apv] : null, doc ? ["staffDocs", doc] : null]
     .filter((b): b is [keyof DigestExtras, DigestBox] => b !== null)
@@ -720,18 +726,18 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
     .join("\n");
   // Kapanış notu gövdenin asıl bölümüne göre; yalnız ek kutu varsa not yok (kutular kendi bağlantısını taşır)
   const note = rows.length
-    ? "Ödediklerinizi panelde “Ödedim” ile işaretleyin; tekrar edenler sıradaki tarihe geçer."
+    ? m.kapanis.odeme
     : inv || zam || (!sys && !actionBox)
-      ? "Faturalar her sabah Paraşüt'ten kendiliğinden gelir; kategorisi tahmin edilenleri panelde onaylayın."
+      ? m.kapanis.fatura
       : sys
-        ? "İş yeniden düzgün çalışınca uyarı kendiliğinden kalkar."
+        ? m.kapanis.sistem
         : "";
   const systemSection = sys
     ? callout("bad", [], {
-        title: `Sistem uyarıları · ${sys.items.length}`,
+        title: `${m.sistemUyarilari} · ${sys.items.length}`,
         html: sys.items.map((i) => `<div style="margin-top:10px"><strong>${esc(i.title)}</strong><br>${esc(i.body)}</div>`).join(""),
         linkHref: JOBS_LINK,
-        linkLabel: "Günlük işleri aç",
+        linkLabel: m.dugme.isler,
         top: rows.length ? 18 : 22,
       })
     : "";
@@ -739,11 +745,12 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
   const html = emailLayout({
     subject,
     preheader,
-    brandSub: rows.length ? "Ödemeler &amp; hatırlatıcılar" : "Sabah özeti",
+    brandSub: esc(rows.length ? m.markaAltOdeme : m.markaAltOzet),
     today,
     marka,
+    dil,
     card: [
-      heading(headline, { eyebrow: `${rows.length ? "Günlük ödeme hatırlatması" : "Günlük sabah özeti"}${branch ? ` · ${branch}` : ""}` }),
+      heading(headline, { eyebrow: `${rows.length ? m.ustOdeme : m.ustOzet}${branch ? ` · ${branch}` : ""}` }),
       kapsamNotu ? para(kapsamNotu, { top: 10, muted: true, size: 14 }) : "",
       pills ? `<div style="margin-top:16px">${pills}</div>` : "",
       systemSection,
@@ -760,25 +767,25 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
   });
 
   const text = [
-    `${MARKA_ADI[marka ?? "laffogato"]} · ${dateTR(today)}`,
+    `${markaAdi(marka ?? "laffogato", dil)} · ${dateTR(today)}`,
     subject,
     ...(kapsamNotu ? [kapsamNotu] : []),
-    ...(rows.length ? [`Toplam ${pb.money(total)}`] : []),
-    ...(sys ? ["", `Sistem uyarıları (${sys.items.length})`, ...sys.items.map((i) => `- ${i.title}: ${i.body}`), `Günlük işler: ${JOBS_LINK}`] : []),
+    ...(rows.length ? [`${m.toplam} ${pb.money(total)}`] : []),
+    ...(sys ? ["", `${m.sistemUyarilari} (${sys.items.length})`, ...sys.items.map((i) => `- ${i.title}: ${i.body}`), `${m.gunlukIsler}: ${JOBS_LINK}`] : []),
     ...STAGE_ORDER.filter((st) => counts[st]).flatMap((st) => [
       "",
-      `${STAGE[st].title} (${counts[st]})`,
+      `${m.asama[st].title} (${counts[st]})`,
       ...rows
         .filter((r) => r.stage === st)
-        .map(({ item }) => `- ${item.title} · ${dateTR(item.dueDate)} (${daysLeftLabel(item.daysLeft)}) · ${item.amount !== null ? pb.money(item.amount) : "–"} · ${STAGE[st].label}`),
+        .map(({ item }) => `- ${item.title} · ${dateTR(item.dueDate)} (${daysLeftLabel(item.daysLeft, dil)}) · ${item.amount !== null ? pb.money(item.amount) : "–"} · ${m.asama[st].label}`),
     ]),
-    ...(inv?.syncError ? ["", `Paraşüt eşitlemesi başarısız: ${inv.syncError}`] : []),
+    ...(inv?.syncError ? ["", m.esitlemeMetni(calismaIletisi(inv.syncError, dil))] : []),
     ...(inv?.items.length
-      ? ["", `Paraşüt'ten gelen yeni faturalar (${inv.items.length}) · ${pb.money(invoiceTotal)}`, ...inv.items.slice(0, MAX_INVOICE_ROWS).map((i) => `- ${i.supplier} · ${dateTR(i.date)} · ${i.category} · ${pb.money(i.payable)}${i.unpaid && i.dueDate ? ` · vade ${dateTR(i.dueDate)}` : ""}${i.needsReview ? " · kontrol edin" : ""}`), ...(inv.items.length > MAX_INVOICE_ROWS ? [`ve ${inv.items.length - MAX_INVOICE_ROWS} fatura daha`] : [])]
+      ? ["", `${m.yeniFaturalar} (${inv.items.length}) · ${pb.money(invoiceTotal)}`, ...inv.items.slice(0, MAX_INVOICE_ROWS).map((i) => `- ${i.supplier} · ${dateTR(i.date)} · ${i.category} · ${pb.money(i.payable)}${i.unpaid && i.dueDate ? ` · ${m.vade(dateTR(i.dueDate))}` : ""}${i.needsReview ? ` · ${m.kontrolEdin}` : ""}`), ...(inv.items.length > MAX_INVOICE_ROWS ? [m.faturaDaha(inv.items.length - MAX_INVOICE_ROWS)] : [])]
       : []),
-    ...(inv?.reviewCount ? ["", `${inv.reviewCount} fatura kontrol bekliyor: ${APP_URL}/panel/faturalar?durum=kontrol`] : []),
-    ...(cashOuts ? ["", `${cashOutSentence(cashOuts, false)} ${APP_URL}${CASH_OUT_INVOICES_HREF}`] : []),
-    ...(holds ? ["", `${holds.count} hammadde fiyatı onay bekliyor (${holdsSummary(holds.items)}): ${HOLDS_LINK}`] : []),
+    ...(inv?.reviewCount ? ["", `${m.parca.kontrol(inv.reviewCount)}: ${APP_URL}/panel/faturalar?durum=kontrol`] : []),
+    ...(cashOuts ? ["", `${cashOutSentence(cashOuts, dil, false)} ${APP_URL}${CASH_OUT_INVOICES_HREF}`] : []),
+    ...(holds ? ["", `${m.onayNotu(holds.count, holdsSummary(holds.items, 3, dil))}: ${HOLDS_LINK}`] : []),
     ...(com ? boxText(com) : []),
     ...(kon ? boxText(kon) : []),
     ...(apv ? boxText(apv) : []),
@@ -786,18 +793,18 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
     ...(zam
       ? [
           "",
-          `Hammadde zamları (${zam.changes.length})`,
+          `${m.zamlar} (${zam.changes.length})`,
           ...(zamLoss ? [zamLoss] : []),
-          ...zam.changes.slice(0, MAX_PRICE_ROWS).map((c) => `- ${c.name}: ${perUnit(pb, c.before, c.unit)} → ${perUnit(pb, c.after, c.unit)} (+${pctText(c.pct)})${monthlyText(pb, c.monthly) ? ` · ${monthlyText(pb, c.monthly)}` : ""}`),
+          ...zam.changes.slice(0, MAX_PRICE_ROWS).map((c) => `- ${c.name}: ${perUnit(pb, c.before, c.unit, dil)} → ${perUnit(pb, c.after, c.unit, dil)} (+${pctText(c.pct, dil)})${monthlyText(pb, c.monthly, dil) ? ` · ${monthlyText(pb, c.monthly, dil)}` : ""}`),
           ...(zam.products.length
             ? [
-                `Fiyatına bakılacak ürünler (${zam.productCount})`,
+                `${m.bakilacak} (${zam.productCount})`,
                 ...zam.products
                   .slice(0, MAX_PRICE_ROWS)
-                  .map((p) => `- ${p.name} ${p.size}: maliyet oranı ${pctText(p.ratioBefore)} → ${pctText(p.ratioAfter)} · şimdi ${pb.money(p.price)} · ${p.basis === "keep" ? "zammın payı" : "önerilen"} ${pb.money(p.suggestedPrice)}`),
+                  .map((p) => `- ${p.name} ${boy(p.size)}: ${m.maliyetOraniKucuk} ${pctText(p.ratioBefore, dil)} → ${pctText(p.ratioAfter, dil)} · ${m.simdi(pb.money(p.price))} · ${p.basis === "keep" ? m.zamminPayi : m.onerilen} ${pb.money(p.suggestedPrice)}`),
               ]
-            : ["Etkilenen ürünlerin maliyet oranı hâlâ hedefte."]),
-          `Önerilen fiyatlar: ${APP_URL}/panel/urunler#zamlar`,
+            : [m.hedefte]),
+          `${m.onerilenler}: ${APP_URL}/panel/urunler#zamlar`,
         ]
       : []),
     "",
@@ -807,24 +814,21 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
   return { subject, html, text };
 }
 
-/** Sistem uyarısı e-postasının konusu: üst etiket, "ne yapmalı" kutusu ve düğme (varsayılan: günlük işler) */
-export interface SystemAlertAbout {
-  label: string;
-  help: string;
-  link: { href: string; label: string };
-}
-const JOBS_ABOUT: SystemAlertAbout = { label: "Günlük işler", help: SYSTEM_ALERT_HELP, link: { href: JOBS_LINK, label: "Günlük işleri aç" } };
+/** Sistem uyarısı e-postasının konusu: üst etiket, "ne yapmalı" kutusu ve düğme, alıcının dilinde (varsayılan: günlük işler) */
+export type SystemAlertAbout = (dil: Dil) => { label: string; help: string; link: { href: string; label: string } };
+const JOBS_ABOUT: SystemAlertAbout = (dil) => {
+  const m = ozetEpostaMetin(dil);
+  return { label: m.gunlukIsler, help: m.sistem.isler, link: { href: JOBS_LINK, label: m.dugme.isler } };
+};
 /** Veritabanı kotası uyarısı (src/server/db-quota/check.ts; docs/YEDEK.md › Veritabanı kotası) */
-export const DB_QUOTA_ABOUT: SystemAlertAbout = {
-  label: "Veritabanı",
-  help: "Ne yapmalı: Neon konsolunda (console.neon.tech) projenin planını yükseltin ya da geliştiriciden eski kayıtların temizlenmesini isteyin. Plan yükseltilince Vercel'de DB_QUOTA_MB'yi yeni kotaya göre güncelleyin. Paneldeki durum: Ayarlar › Veritabanı.",
-  link: { href: `${APP_URL}/panel/ayarlar#veritabani`, label: "Veritabanı kullanımını aç" },
+export const DB_QUOTA_ABOUT: SystemAlertAbout = (dil) => {
+  const m = ozetEpostaMetin(dil).sistem;
+  return { label: m.veritabani, help: m.veritabaniYardim, link: { href: `${APP_URL}/panel/ayarlar#veritabani`, label: m.veritabaniAc } };
 };
 /** Panelde kritik hata (src/server/errors/alert.ts; docs/HATA-KAYDI.md): günde en çok bir e-posta */
-export const ERROR_LOG_ABOUT: SystemAlertAbout = {
-  label: "Hata kaydı",
-  help: "Ne yapmalı: Ayarlar › Hata kaydı'nda hatanın yerine, sayısına ve son görülüşüne bakın. Sürüyorsa geliştiriciye satırdaki hata kodunu ve yeri iletin; düzelince satırı Çözüldü işaretleyin. Bu e-posta günde en çok bir kez gelir.",
-  link: { href: `${APP_URL}/panel/ayarlar#hatalar`, label: "Hata kaydını aç" },
+export const ERROR_LOG_ABOUT: SystemAlertAbout = (dil) => {
+  const m = ozetEpostaMetin(dil).sistem;
+  return { label: m.hata, help: m.hataYardim, link: { href: `${APP_URL}/panel/ayarlar#hatalar`, label: m.hataAc } };
 };
 
 /**
@@ -832,10 +836,12 @@ export const ERROR_LOG_ABOUT: SystemAlertAbout = {
  * e-postasını gönderen iş bozulunca bunu ancak öteki iş söyleyebilir. Sabah e-postasıyla aynı kabuk.
  * `about` verilirse aynı kabuk başka bir sistem uyarısını taşır (veritabanı kotası).
  */
-export function renderSystemAlert(items: DigestSystem["items"], today: string, about: SystemAlertAbout = JOBS_ABOUT) {
-  const first = items[0]?.title ?? "Sistem uyarısı";
-  const subject = `L'Affogato · ${first}${items.length > 1 ? ` (+${items.length - 1})` : ""}`;
-  const headline = items.length > 1 ? `${items.length} sistem uyarısı` : first;
+export function renderSystemAlert(items: DigestSystem["items"], today: string, konu: SystemAlertAbout = JOBS_ABOUT, dil: Dil = "tr") {
+  const m = ozetEpostaMetin(dil).sistem;
+  const about = konu(dil);
+  const first = items[0]?.title ?? m.uyari;
+  const subject = `${markaAdi("laffogato", dil)} · ${first}${items.length > 1 ? ` (+${items.length - 1})` : ""}`;
+  const headline = items.length > 1 ? m.sayili(items.length) : first;
   // Tek uyarıda başlık zaten h1: yalnız açıklaması; birden çoksa her biri başlığı ve açıklamasıyla ayrı satır
   const list =
     items.length > 1
@@ -851,12 +857,13 @@ export function renderSystemAlert(items: DigestSystem["items"], today: string, a
   const html = emailLayout({
     subject,
     preheader: items.map((i) => i.title).join(" · "),
-    brandSub: "Sistem uyarısı",
+    brandSub: m.uyari,
     today,
+    dil,
     card: [heading(headline, { eyebrow: about.label }), list, callout("bad", [about.help], { top: 20 }), button(about.link.href, about.link.label)].join("\n"),
   });
   const text = [
-    `L'Affogato · ${dateTR(today)}`,
+    `${markaAdi("laffogato", dil)} · ${dateTR(today)}`,
     subject,
     "",
     ...items.flatMap((i) => [`- ${i.title}`, `  ${i.body}`]),

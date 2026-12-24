@@ -29,9 +29,10 @@ export interface EvDiliKapilari {
 }
 /**
  * Ev dilinin (şubesinden gelen dil) kapıları: kapalıyken dil seçmemiş herkes bugünkü gibi Türkçe görür. Kapı, o kişilerin
- * açabildiği bütün ekranlar (ileti kapısında bütün şablonlar) çevrilince açılır; ayar değil, kod sabitidir
+ * açabildiği bütün ekranlar (ileti kapısında bütün şablonlar) çevrilince açılır; ayar değil, kod sabitidir. İleti kapısı
+ * 0.148.0'da açıldı: İngilizce şubeye bağlı, dil seçmemiş hesabın e-postası, bildirimi ve zili İngilizce
  */
-export const EV_DILI_KAPILARI: EvDiliKapilari = { ileti: false, ekran: { sube: false, kapsam: false } };
+export const EV_DILI_KAPILARI: EvDiliKapilari = { ileti: true, ekran: { sube: false, kapsam: false } };
 
 export interface KisiDiliGirdisi {
   /** Kişinin kendi seçimi (`users.locale`) */

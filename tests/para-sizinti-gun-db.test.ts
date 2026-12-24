@@ -286,7 +286,7 @@ kenyaDenetle(
         }
       });
 
-      test("gün sonu e-postası: şilinle (777.777 KES), ₺ ve TL yok; Pavo ve yazarkasa boşluğu yok", () => {
+      test("gün sonu e-postası: şilinle (mağazanın dilinde 777,777 KES), ₺ ve TL yok; Pavo ve yazarkasa boşluğu yok", () => {
         for (const e of kabul.epostalar) {
           const t = `${e.subject}\n${e.text}\n${e.html}`;
           assert.doesNotMatch(t, TL_IZI, e.subject);
@@ -294,7 +294,7 @@ kenyaDenetle(
         }
         const gunSonu = kabul.epostalar.find((e) => /Nairobi/.test(e.subject));
         assert.ok(gunSonu, "Nairobi'nin gün sonu e-postası");
-        assert.match(gunSonu.text.replace(/[\u00a0\u202f]/g, " "), /777\.777 KES/);
+        assert.match(gunSonu.text.replace(/[\u00a0\u202f]/g, " "), /777,777 KES/);
       });
 
       test("Nairobi seçiliyken kataloğun seçiciye bağlı çıktıları (zil, asistan, MCP dahil) ₺ ve TL yazmaz", async () => {

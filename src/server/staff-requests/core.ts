@@ -35,7 +35,9 @@ import type { DB } from "../db";
 import * as s from "../db/schema";
 import { UserError } from "../user-error";
 
+import type { Dil } from "@/lib/dil";
 import { ikiDilde } from "@/lib/dil/hata";
+import { yukluBaslik } from "@/lib/istek-yuk-basligi";
 
 /** Kaldırılan türlerin satırları kuyruklara girmez (src/lib/staff-requests.ts RETIRED_REQUEST_KINDS) */
 const live = () => notInArray(s.staffRequests.kind, [...RETIRED_REQUEST_KINDS]);
@@ -386,6 +388,17 @@ export async function pendingRequests(db: Tx, o: { kinds?: readonly StaffRequest
       ),
     )
     .orderBy(asc(s.staffRequests.createdAt), asc(s.staffRequests.id));
+}
+
+/**
+ * İstekler, başlığı okuyanın dilinde (sabah e-postası). Türkçede saklanan başlık, ek sorgu yok; İngilizcede tür ve gün, zayi
+ * ve karaoke isteğinde kalem ve saat (src/lib/istek-yuk-basligi.ts). Yük burada kalır, dönen satırda yoktur
+ */
+export async function istekBasliklari<T extends { id: number; kind: StaffRequestKind; title: string; day: string | null }>(db: Tx, rows: readonly T[], dil: Dil): Promise<T[]> {
+  if (dil === "tr" || !rows.length) return [...rows];
+  const r = s.staffRequests;
+  const yukler = new Map((await db.select({ id: r.id, payload: r.payload }).from(r).where(inArray(r.id, rows.map((x) => x.id)))).map((x) => [x.id, x.payload]));
+  return rows.map((x) => ({ ...x, title: yukluBaslik({ ...x, payload: yukler.get(x.id) }, dil) }));
 }
 
 /**

@@ -103,7 +103,7 @@ export function RunForm({
     return next;
   });
   const list = useMemo(() => [...shown.values()].filter((a): a is AnswerLite => a !== null), [shown]);
-  const summary = runSummary(items, list, completedAt);
+  const summary = runSummary(items, list, completedAt, dil);
   // Saatlik bölümler (Tuvalet çizelgesi) saati gelince açılır: saat yarım dakikada bir ilerler, ilk çizimde sayfanın anı
   const clock = useClock(30_000);
   const nowMs = Math.max(clock, Date.parse(renderedAt));

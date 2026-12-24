@@ -108,7 +108,7 @@ async function HistoryContent({ searchParams }: { searchParams: PageProps<"/pane
       </>
     );
   }
-  const days = range.to < range.from ? [] : await loadChecklistHistory(range.from, range.to, user.role, now);
+  const days = range.to < range.from ? [] : await loadChecklistHistory(range.from, range.to, user.role, now, dil);
   return (
     <>
       {header}
@@ -210,7 +210,7 @@ async function DayDetail({ range, today, now, role }: { range: Extract<HistoryRa
   const day = range.day;
   // yönetici-kapsamı: sube görünüm düzeyi; geçmiş kapsamla okundu
   const admin = role === "admin";
-  const [entry] = await loadChecklistHistory(day, day, role, now);
+  const [entry] = await loadChecklistHistory(day, day, role, now, dil);
   const lists = entry?.lists ?? [];
   const nowBm = nowBusinessMinute(now);
   // Fotoğraflar günün 60. gününde silinir (src/lib/photo-rules.ts keepUntil)

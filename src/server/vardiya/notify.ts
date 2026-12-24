@@ -5,16 +5,18 @@ import { createHash } from "node:crypto";
 import { and, count, gte, inArray, lte, ne } from "drizzle-orm";
 import { after } from "next/server";
 
+import type { Dil } from "@/lib/dil";
 import { epostaMarkasiOf, markaliGonderen } from "@/lib/eposta-marka";
 import { addDays, todayTR } from "@/lib/reminders";
 import { missingPlans, planReminderText, planReminderWeek, shiftChangeNotice, type ShiftChange } from "@/lib/vardiya-bildirim";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { iletiDilleriOf } from "@/server/dil";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { renderShiftChange } from "@/server/notify/vardiya-template";
 import { reachableUser, yoneticiAlicilari } from "@/server/notify/reachable";
-import { sendPush } from "@/server/push/send";
+import { sendPush, type PushMessage } from "@/server/push/send";
 
 import { shiftBranches } from "./store";
 
@@ -68,9 +70,11 @@ export async function sendShiftChangeNotices(db: DB, changes: readonly ShiftChan
     listBranches(db),
   ]);
   const manyBranches = branches.filter((b) => b.active).length > 1;
+  const diller = await iletiDilleriOf(users.map((u) => u.id), db);
   let mail: { from: string } | null | undefined;
   for (const u of users) {
-    const notice = shiftChangeNotice(byUser.get(u.id) ?? [], branch, { manyBranches });
+    const dil = diller.get(u.id);
+    const notice = shiftChangeNotice(byUser.get(u.id) ?? [], branch, { manyBranches }, dil);
     const push = await sendPush("shifts", { kind: "shifts", title: notice.title, body: notice.body, url: notice.url, tag: notice.tag }, { userIds: [u.id], ttl: 24 * 3600, urgency: "normal" });
     if (push.sent) {
       run.pushed++;
@@ -87,7 +91,7 @@ export async function sendShiftChangeNotices(db: DB, changes: readonly ShiftChan
     }
     // Kişinin kilitli olduğu şubenin markası: mağaza personelinin e-postasında L'Affogato yok
     const marka = epostaMarkasiOf(branches, u.branchId);
-    const msg = renderShiftChange({ name: u.name, title: notice.title, branchName: branch.name, week: notice.week, lines: notice.lines, url: notice.url, marka }, todayTR());
+    const msg = renderShiftChange({ name: u.name, title: notice.title, branchName: branch.name, week: notice.week, lines: notice.lines, url: notice.url, marka, dil }, todayTR());
     const idem = createHash("sha256").update(`vardiya:${u.id}:${branch.id}:${notice.lines.join("|")}`).digest("hex");
     const res = await sendEmail({ from: markaliGonderen(mail.from, marka), to: [u.email], ...msg, idempotencyKey: `vardiya-${idem}` }, { attempts: 2 });
     if (res.ok) run.emailed++;
@@ -144,7 +148,11 @@ export async function pushPlanReminders(db: DB = getDb(), now: Date = new Date()
       .returning({ key: s.notificationLog.key });
     if (!claimed) continue;
     tried++;
-    const r = await sendPush("shifts", { kind: "shifts", title: text.title, body: text.body, url: text.href, tag: text.id }, { userIds, ttl: 12 * 3600, urgency: "normal" });
+    const metin = (dil: Dil): PushMessage => {
+      const t = planReminderText(b, monday, { manyBranches }, dil);
+      return { kind: "shifts", title: t.title, body: t.body, url: t.href, tag: t.id };
+    };
+    const r = await sendPush("shifts", metin, { userIds, ttl: 12 * 3600, urgency: "normal" });
     sent += r.sent;
     failed += r.failed;
   }

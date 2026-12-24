@@ -466,7 +466,7 @@ test("zil: reddedilen ya da geri alınan kapalı gün bildirimi; gün personelde
   assert.equal(staffResultBell({ kind: "kapali-gun", status: "revoked", day: "2026-10-24", note: null }).body, "Kapalı işareti kalktı; raporu girin");
   const bell = read("src/server/bell/kasa.ts");
   assert.match(bell, /const follow = r\.kind === "kapali-gun" && r\.status !== "approved" \? closedFollowUp\(r\.day!, now, reported\.has\(r\.day!\)\) : "staff";/);
-  assert.match(bell, /body: follow === "staff" \? t\.body : CLOSED_FOLLOW_UP_TEXT\[follow\],/);
+  assert.match(bell, /body: follow === "staff" \? t\.body : closedFollowUpText\(follow\),/);
   // Adres zil ve isteğin sonucunun telefon bildirimi için tek yerde (src/lib/cash-requests.ts › staffResultHref)
   assert.match(bell, /href: staffResultHref\(r\.day!, now, follow\),/);
   assert.match(read("src/lib/cash-requests.ts"), /return follow === "late" \|\| staffCanReport\(day, now\) \? `\/panel\/kasa\?gun=\$\{day\}` : "\/panel\/kasa#isteklerim";/);

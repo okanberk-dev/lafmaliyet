@@ -24,6 +24,7 @@ import {
   restoredPrefilled,
   type SavedExtra,
 } from "../src/app/panel/sayim/logic";
+import { ozetEpostaMetin } from "../src/lib/ozet-eposta-metin";
 import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const read = (p: string) => yalinKaynak(p);
@@ -289,12 +290,13 @@ test("geçen ayın sayımı yarım: yöneticinin zil ve sabah e-postası satır�
   assert.match(bell, /const month = shiftMonth\(day\.slice\(0, 7\), -1\);/);
   // Sabah e-postası: personelden gelmeyen satır "Personelden" başlığıyla açılmaz (inceleme notu)
   const digest = read("src/server/staff-requests/digest.ts");
-  assert.match(digest, /pastCountDigestLines\(now, scope\)/);
+  assert.match(digest, /pastCountDigestLines\(now, scope, dil\)/);
   // Kutunun saf kuruluşu (birden çok şubeli grup da aynısıyla kurar: groupApprovalsDigestBox)
   const box = read("src/lib/staff-requests.ts");
-  assert.match(box, /\{ title: "Stok sayımı", lines, href: count\.href \?\? "\/panel\/sayim", link: "Sayımı aç"/);
+  assert.match(box, /\{ title: m\.sayim, lines, href: count\.href \?\? "\/panel\/sayim", link: m\.sayimAc/);
+  assert.deepEqual([ozetEpostaMetin.tr.onay.sayim, ozetEpostaMetin.tr.onay.sayimAc, ozetEpostaMetin.tr.onay.operasyon, ozetEpostaMetin.tr.onay.personelden], ["Stok sayımı", "Sayımı aç", "Operasyon", "Personelden"]);
   // Sayım satırı varken başlık "Operasyon" (ModPOS föyünün satırları canlı bağlantıyla birlikte kaldırıldı)
-  assert.match(box, /title: count\.lines\.length \? "Operasyon" : "Personelden"/);
+  assert.match(box, /title: count\.lines\.length \? m\.operasyon : m\.personelden/);
   // Bugün, zil ve bildirim aynı sayım ilerlemesini okur
   assert.match(read("src/server/data/today.ts"), /import \{ countProgress \} from "@\/server\/data\/count-progress";/);
 });

@@ -187,7 +187,7 @@ test("son listenin kopyası: çağrı değişince liste değişir; ilk çekmede 
   assert.match(sync, /callsFingerprint\(prev\.calls\) !== callsFingerprint\(calls\)/, "çağrı değişince sürüm artar");
   assert.match(sync, /callsKnown: Array\.isArray\(v\?\.calls\)/);
   // Bildirim: "orders" konusu, Siparişler ekranına; müşteri yok
-  assert.match(sync, /callRingMessage\(open\)/);
+  assert.match(sync, /callRingMessage\(open, dil\)/);
   assert.equal((sync.match(/url: "\/panel\/siparisler"/g) ?? []).length, 2, "sipariş ve çağrı bildirimi Siparişler'e");
   assert.doesNotMatch(sync, /\/panel\/karaoke/);
   // Canlı uç: çağrılar son listenin kopyasıyla aynı sürümde (ETag), bağlantı yoksa boş

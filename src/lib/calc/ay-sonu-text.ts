@@ -13,7 +13,8 @@ import type { Dil } from "../dil";
 import { bicim } from "../dil/bicim";
 import { ortakBicim } from "../dil/ortak-bicim";
 import { genelBakisDokumMetin } from "../genel-bakis-dokum-metin";
-import { monthShort, numPossessive, pct, tl } from "../format";
+import { haftalikEpostaMetin } from "../weekly/haftalik-eposta-metin";
+import { numPossessive, pct, tl } from "../format";
 import { addDays, dayMonthTR, longDateTR } from "../reminders";
 import { AY_SONU, type AySonu, type AySonuNoteCode } from "./ay-sonu";
 import { COGS_METHOD_LABELS } from "./engine";
@@ -34,6 +35,9 @@ export const approx = (v: number, dil: Dil = "tr") => `≈ ${signedTl(roundTl(v)
 export const monthName = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
 /** "%102'si" (oranın yüzdesi, tam sayıya yuvarlı, iyelik ekiyle) */
 const pctPossessive = (v: number) => `%${numPossessive(Math.round(v * 100))}`;
+/** Ayın adı ve iyelik ekli oran dilde: "%102'si" / "102%" (İngilizcede ek yok) */
+const ayDilde = (month: string, dil: Dil) => (dil === "en" ? ortakBicim(dil).monthLabel(month).split(" ")[0] : monthName(month));
+const payDilde = (v: number, dil: Dil) => (dil === "en" ? ortakBicim(dil).pct(v, 0) : pctPossessive(v));
 /** Kesim günü: ay bilgisi yoksa ayın 1'inden önceki gün */
 export const cutoffDate = (a: Pick<AySonu, "month" | "todate">) =>
   a.todate.cutoffDay > 0 ? `${a.month}-${String(a.todate.cutoffDay).padStart(2, "0")}` : addDays(`${a.month}-01`, -1);
@@ -430,22 +434,23 @@ export interface AySonuBell {
 export const aySonuBellId = (month: string, step: number, branchId?: string) => `uyari-aysonu-${branchId ? `${branchId}-` : ""}${month}-${step}`;
 
 /** Zilin satırı (yalnız yönetici, seçili kapsam): ortak koşul (`alert`) yoksa null */
-export function aySonuBell(a: AySonu): AySonuBell | null {
+export function aySonuBell(a: AySonu, dil: Dil = "tr"): AySonuBell | null {
   const al = a.alert;
   if (!al) return null;
+  const m = haftalikEpostaMetin(dil).aySonu;
   const N = a.remaining.days;
   const body =
     a.ratios && negativeOf(a)
-      ? `Değişken maliyet cironun ${pctPossessive(a.ratios.variable)}: satış arttıkça zarar büyüyor. Fiyatlara ve reçete maliyetlerine bakın.`
+      ? `${m.degisken(payDilde(a.ratios.variable, dil))}.${m.bakin}`
       : N <= 0 || al.perDay === null
-        ? "Ayın günleri bitti; kalan raporlar girilince Gelir-gider kesinleşir."
-        : `Zarar etmemek için kalan ${N} günde günde en az ${approx(al.perDay)} ciro gerekiyor${al.recentPerDay !== null ? ` (son 4 haftada bu günler ${approx(al.recentPerDay)})` : ""}.`;
+        ? `${m.bitti}.`
+        : `${m.gerekiyor(N, approx(al.perDay, dil))}${al.recentPerDay !== null ? ` (${m.sonHaftalar(approx(al.recentPerDay, dil))})` : ""}.`;
   return {
     id: aySonuBellId(a.month, al.step, a.scope.kind === "sube" ? a.scope.id : undefined),
     kind: "warning",
-    title: `${monthName(a.month)} böyle giderse zararla kapanır: ${approx(-al.loss)}`,
+    title: m.zilBaslik(ayDilde(a.month, dil), approx(-al.loss, dil)),
     body,
-    timeLabel: monthShort(a.month),
+    timeLabel: ortakBicim(dil).monthShort(a.month),
     unread: true,
     href: AY_SONU_HREF,
     group: "uyari",
@@ -466,24 +471,25 @@ export interface AySonuWeekly {
 }
 
 /** Haftalık özetin maddesi ("Tümü"; ortak koşul): yoksa null. Kişi ve şube adı yok */
-export function aySonuWeekly(a: AySonu): AySonuWeekly | null {
+export function aySonuWeekly(a: AySonu, dil: Dil = "tr"): AySonuWeekly | null {
+  const m = haftalikEpostaMetin(dil).aySonu;
   const al = a.alert;
   if (!al || a.scope.kind !== "tumu") return null;
   const N = a.remaining.days;
   const loss = roundTl(al.loss);
   const detail =
     a.ratios && negativeOf(a)
-      ? `Değişken maliyet cironun ${pctPossessive(a.ratios.variable)}: satış arttıkça zarar büyüyor`
+      ? m.degisken(payDilde(a.ratios.variable, dil))
       : N <= 0 || al.perDay === null
-        ? "Ayın günleri bitti; kalan raporlar girilince Gelir-gider kesinleşir"
-        : `Zarar etmemek için kalan ${N} günde günde en az ${approx(al.perDay)} ciro gerekiyor${al.recentPerDay !== null ? ` · son 4 haftada bu günler ${approx(al.recentPerDay)}` : ""}`;
+        ? m.bitti
+        : `${m.gerekiyor(N, approx(al.perDay, dil))}${al.recentPerDay !== null ? ` · ${m.sonHaftalar(approx(al.recentPerDay, dil))}` : ""}`;
   return {
     key: `aysonu:${a.month}`,
-    title: `${monthName(a.month)} böyle giderse ${approx(al.loss)} zararla kapanır`,
+    title: m.baslik(ayDilde(a.month, dil), approx(al.loss, dil)),
     detail,
     tl: loss,
     href: AY_SONU_HREF,
-    action: "Ay sonu tahminine bak",
+    action: m.ac,
   };
 }
 

@@ -195,9 +195,9 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
     if (out.status === "approved" && out.kind === "kasa-duzeltme") {
       const date = out.report.date;
       revision = out.report.revision;
-      email = await emailReport(out.report.id, { approval: approvalLine(who, me.name) });
+      email = await emailReport(out.report.id, { approval: (dil) => approvalLine(who, me.name, dil) });
       await logActivity(me, "Kasa düzeltmesi onaylandı", `${longDateTR(date, "tr")} (${who} önerdi): ${changesText(out.changes, "tr")}${note}`);
-      const [integrity, nextReport] = await Promise.all([cashReportIntegrity(toCashDTO(out.report)), nextReportAfter(date, out.report.branchId)]);
+      const [integrity, nextReport] = await Promise.all([cashReportIntegrity(toCashDTO(out.report), await istekDili()), nextReportAfter(date, out.report.branchId)]);
       next = integrity.next ? { date: integrity.next.date, opening: integrity.next.opening } : null;
       nextBroken = Boolean(
         integrity.next && nextReport && out.prevCarry !== null && !carryCheck(nextReport.date, nextReport.openingCash, { date, amount: out.prevCarry }),
@@ -219,7 +219,7 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
       revision = out.report.revision;
       // Yalnız onayda e-posta: anahtar isteğe bağlı (aynı günün başka bir sürümüyle çakışmaz)
       email = await emailReport(out.report.id, {
-        approval: lateApprovalLine({ requester: who, requestedAt: out.request.createdAt, approver: me.name, corrected: out.corrected }),
+        approval: (dil) => lateApprovalLine({ requester: who, requestedAt: out.request.createdAt, approver: me.name, corrected: out.corrected }, dil),
         idempotencyKey: `cash-${date}-r${out.report.revision}-gec${out.request.id}`,
       });
       await logActivity(
@@ -227,7 +227,7 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
         out.corrected ? "Geç kasa raporu düzeltilip onaylandı" : "Geç kasa raporu onaylandı",
         `${lateLog({ date, zTotal: out.report.zTotal, cashDiff: out.report.cashDiff, reason: null }, await kayitParasi(out.report.branchId))} (${who} girdi)${out.skippedPhotos ? ` · ${out.skippedPhotos} fotoğraf bağlanamadı` : ""}${note}`,
       );
-      const integrity = await cashReportIntegrity(toCashDTO(out.report));
+      const integrity = await cashReportIntegrity(toCashDTO(out.report), await istekDili());
       next = integrity.next ? { date: integrity.next.date, opening: integrity.next.opening } : null;
     } else if (out.status === "rejected") {
       const action = out.kind === "kasa-duzeltme" ? "Kasa düzeltmesi reddedildi" : out.kind === "kasa-gec" ? "Geç kasa raporu reddedildi" : "Kasa raporunun silinmesi reddedildi"; // dil-sabit: işlem geçmişi

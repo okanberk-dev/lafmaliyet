@@ -12,12 +12,13 @@ import { isBranchAccount, kurulumBaglantilari, kurulumDurumu, kurulumLink, KURUL
 import { kurulumMail } from "@/lib/asilpos/kurulum-mail";
 import { uzaktanDurumu, type UzaktanSubesi } from "@/lib/asilpos/uzaktan-anahtari";
 import { siteBagli } from "@/lib/branch-features";
-import type { Dil } from "@/lib/dil";
+import { subeDili, type Dil } from "@/lib/dil";
 import { epostaMarkasi, markaliGonderen } from "@/lib/eposta-marka";
 import { appUrl } from "@/server/auth/tokens";
 import { KASA_PROFILI_SUTUNLARI } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { open, seal } from "@/server/secret-box";
+import { adresDilleri } from "@/server/notify/recipients";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { ensurePosKey, forgetPosKeys } from "@/server/asilpos/branch";
@@ -85,11 +86,13 @@ export async function revokePendingInstalls(tx: Pick<DB, "update">, branchId: st
  * `sube` (ülkesi ve iş türüyle): mağaza ve yurt dışı şubesinde e-posta L'Affogato markası taşımaz (src/lib/eposta-marka.ts)
  * ve şubenin Uzaktan anahtarı beklenirken uzaktan yönetimi vaat etmez
  */
-export async function sendInstallMail(o: { to: string; branchName: string; sube: UzaktanSubesi; link: string; expiresAt: Date; davet: { raw: string; dil?: Dil } | null }): Promise<{ ok: boolean; error?: string }> {
+export async function sendInstallMail(o: { to: string; branchName: string; sube: UzaktanSubesi & { locale?: string | null }; link: string; expiresAt: Date; davet: { raw: string; dil?: Dil } | null; db?: DB }): Promise<{ ok: boolean; error?: string }> {
   if (!isEmailConfigured()) return { ok: false, error: "E-posta gönderimi kurulu değil (RESEND_API_KEY)" };
   const base = appUrl();
   const marka = epostaMarkasi(o.sube);
-  const mail = kurulumMail({ branchName: o.branchName, downloadUrl: o.link, inviteUrl: o.davet ? accessLink(base, o.davet.raw, o.davet.dil) : null, loginUrl: `${base}/giris`, until: formatExpiry(o.expiresAt.toISOString()), marka, uzaktanBekliyor: uzaktanDurumu(o.sube).durum === "bekliyor" });
+  // Alıcının dili: hesabının dili, hesapsız adreste şubenin dili (docs/BILDIRIMLER.md › Alıcının dili)
+  const dil = (await adresDilleri(o.db ?? getDb(), [o.to], subeDili(o.sube.locale)))(o.to);
+  const mail = kurulumMail({ branchName: o.branchName, downloadUrl: o.link, inviteUrl: o.davet ? accessLink(base, o.davet.raw, o.davet.dil) : null, loginUrl: `${base}/giris`, until: formatExpiry(o.expiresAt.toISOString(), dil), marka, uzaktanBekliyor: uzaktanDurumu(o.sube).durum === "bekliyor", dil });
   const notify = await loadNotifySettings();
   const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: [o.to], subject: mail.subject, html: mail.html, text: mail.text });
   return res.ok ? { ok: true } : { ok: false, error: res.error };

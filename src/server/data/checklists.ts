@@ -6,6 +6,7 @@ import { ALL_BRANCHES, type BranchScope, pickFormBranch, tumuMu } from "@/lib/br
 import { businessDate } from "@/lib/cash-report";
 import { adminActor, adminLevel, can } from "@/lib/roles";
 import { groupKontrolDigestBox, kontrolDigestBox, kontrolFactsWithout, ortakListeSubeleri, photoAccess, rangeText, valueText, whoText } from "@/lib/checklists";
+import type { Dil } from "@/lib/dil";
 import { closedDayDigestLists } from "@/lib/closed-days";
 import { magazaKilidi } from "@/lib/perakende/magaza-yetkileri";
 import { KEEP_DAYS } from "@/lib/photo-rules";
@@ -87,13 +88,13 @@ export async function loadChecklistTemplate(id: number) {
 }
 
 /** Bir günün listeleri (Bugün, sabah e-postası, Kontrol listeleri); personel yalnız kendi doldurabildiklerini görür */
-export async function loadChecklistDay(day: string, role: "admin" | "staff", now: Date = new Date()) {
-  return store.loadChecklistDay(getDb(), day, role, await listCtxOf(now));
+export async function loadChecklistDay(day: string, role: "admin" | "staff", now: Date = new Date(), dil: Dil = "tr") {
+  return store.loadChecklistDay(getDb(), day, role, { ...(await listCtxOf(now)), dil });
 }
 
 /** Birkaç günün listeleri tek okumada (zil: bugün ve dün) */
-export async function loadChecklistDays(days: string[], role: "admin" | "staff", now: Date = new Date()) {
-  return store.loadChecklistDays(getDb(), days, role, await listCtxOf(now));
+export async function loadChecklistDays(days: string[], role: "admin" | "staff", now: Date = new Date(), dil: Dil = "tr") {
+  return store.loadChecklistDays(getDb(), days, role, { ...(await listCtxOf(now)), dil });
 }
 
 /**
@@ -105,8 +106,8 @@ export function loadRunView(templateId: number, day: string, now: Date = new Dat
 }
 
 /** Geçmiş: personel yalnız kendi doldurabildiği listeleri, listenin personele açıldığı günden görür (aralık çağıranın) */
-export async function loadChecklistHistory(from: string, to: string, role: "admin" | "staff", now: Date = new Date()) {
-  return store.loadHistory(getDb(), from, to, role, await listCtxOf(now));
+export async function loadChecklistHistory(from: string, to: string, role: "admin" | "staff", now: Date = new Date(), dil: Dil = "tr") {
+  return store.loadHistory(getDb(), from, to, role, { ...(await listCtxOf(now)), dil });
 }
 
 /** İlk kontrol listesi günü, seçili şubenin (şube ayrımı; "Tümü"de işletmenin) */
@@ -186,17 +187,18 @@ export const kontrolPhotoRules: PhotoKindRules = {
  * önizleme de aynısını gösterir. O gün kasa raporu da yoksa (kasa kullanılmaya başlandıysa) "kafe kapalıysa
  * önemsemeyin" notu.
  */
-export async function loadKontrolDigest(now: Date = new Date(), scope: BranchScope = ALL_BRANCHES, logKey: (key: string) => string = (k) => k): Promise<DigestExtraLoad | null> {
+export async function loadKontrolDigest(now: Date = new Date(), scope: BranchScope = ALL_BRANCHES, logKey: (key: string) => string = (k) => k, dil: Dil = "tr", gitmis?: ReadonlySet<string>): Promise<DigestExtraLoad | null> {
   const day = addDays(businessDate(now), -1);
   // Günlük anahtarı bu e-postanın adıyla: yabancı para birimli şubenin özeti şube ekiyle (PN09-eksik), Türk lirası e-postaları
   // anahtarın kendisiyle
   const key = logKey(`kontrol:${day}`);
+  if (gitmis?.has(key)) return null;
   const [sent] = await getDb().select({ key: s.notificationLog.key }).from(s.notificationLog).where(eq(s.notificationLog.key, key)).limit(1);
   if (sent) return null;
   // E-posta işletmenin tamamı içindir: bütün şubelerin listeleri, kasa raporları ve kapalı işaretleri. Şubeye bağlı
   // alıcının e-postasında (şube kapsamı C P1-11) yalnız o şubenin
   const [lists, reports, first, marks] = await withBranchScope(scope, () =>
-    Promise.all([loadChecklistDay(day, "admin", now), cashReportsBetween(day, day), firstCashReportDate(), closedMarksOn(day)]),
+    Promise.all([loadChecklistDay(day, "admin", now, dil), cashReportsBetween(day, day), firstCashReportDate(), closedMarksOn(day)]),
   );
   // Tek şubenin e-postasında Bugün'ün kuralı: şubede raporun beklendiği ilk günden önceki gün eksik değil. "Tümü"de ilk rapor
   const ilk = tumuMu(scope) ? first : await ilkBeklenenGun(scope, first);
@@ -205,8 +207,8 @@ export async function loadKontrolDigest(now: Date = new Date(), scope: BranchSco
   // (kasa raporu, başlamış liste) yoksa eksik sayılmaz; hepsi düşünce kutu yok. Öteki şubenin kapalı günü bu şubenin
   // listelerini düşürmez, öteki şubenin raporu bu şubenin kapalı gününü "açık" yapmaz
   const kept = closedDayDigestLists(lists, marks, new Set(reports.map((r) => r.branchId)));
-  const box = kontrolDigestBox(day, kept, cashMissing);
+  const box = kontrolDigestBox(day, kept, cashMissing, dil);
   // Birden çok şubeli grupta kutu bütün şubelerin listelerinden yeniden kurulur (sayılar toplamın)
   // Yabancı kasaların kendi listeleri çıkarılınca da kurulabilir (Türk lirası haberi var mı; kontrolFactsWithout)
-  return box ? { box, logKeys: [key], regroup: regroupable({ day, lists: kept, cashMissing }, groupKontrolDigestBox, kontrolFactsWithout) } : null;
+  return box ? { box, logKeys: [key], regroup: regroupable({ day, lists: kept, cashMissing }, (all) => groupKontrolDigestBox(all, dil), kontrolFactsWithout) } : null;
 }

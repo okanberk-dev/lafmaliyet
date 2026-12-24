@@ -43,7 +43,7 @@ export interface MyKaraokeRequest {
 }
 
 /** Kişinin sayaç silme istekleri: bekleyenler ve son 7 günde sonuçlananlar (zil), en yeni önce. Yükten yalnız zamanlar */
-export async function myKaraokeRequests(userId: number, now: Date = new Date()): Promise<MyKaraokeRequest[]> {
+export async function myKaraokeRequests(userId: number, now: Date = new Date(), dil: Dil = "tr"): Promise<MyKaraokeRequest[]> {
   const rows = await getDb()
     .select({
       id: s.staffRequests.id,
@@ -62,7 +62,7 @@ export async function myKaraokeRequests(userId: number, now: Date = new Date()):
     )
     .orderBy(desc(s.staffRequests.updatedAt), desc(s.staffRequests.id))
     .limit(20);
-  return rows.map((r) => ({ id: r.id, status: r.status, when: karaokeRequestWhen(r.body), reviewNote: r.reviewNote, updatedAt: r.updatedAt.toISOString() }));
+  return rows.map((r) => ({ id: r.id, status: r.status, when: karaokeRequestWhen(r.body, dil), reviewNote: r.reviewNote, updatedAt: r.updatedAt.toISOString() }));
 }
 
 // ---------------------------------------------------------------- Yönetici

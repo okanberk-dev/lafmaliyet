@@ -9,7 +9,9 @@
  */
 
 import type { CashTextSection } from "@/lib/cash-report";
+import type { Dil } from "@/lib/dil";
 import { C, esc, FONT, rowHtml, sectionTitle, TABLE, TONE, type Tone } from "@/lib/email-kit";
+import { raporMetni } from "@/lib/rapor-metni-metin";
 
 /** Satırın düz metni: WhatsApp'ın kalın işareti olmadan (düz metin gövdesi ve karşılaştırma) */
 export const plainLine = (line: string) => line.replace(/\*/g, "");
@@ -30,7 +32,8 @@ export function sectionTitleOf(s: CashTextSection): string | null {
  * WhatsApp metni ve iki e-posta aynı listeyi verir
  */
 export function sectionNames(sections: readonly CashTextSection[]): string[] {
-  return sections.map((s) => (s.key === "head" ? "Başlık" : s.key === "note" ? "Not" : (sectionTitleOf(s) ?? s.key)));
+  return sections.map((s) => (s.key === "head" ? "Başlık" : s.key === "note" ? "Not" : // dil-sabit: testlerin ve belgenin bölüm adı
+      (sectionTitleOf(s) ?? s.key)));
 }
 
 /** Kaçışlı metinde WhatsApp'ın `*kalın*`ı kalın yazı */
@@ -80,11 +83,11 @@ function table(rows: string[]): string {
 }
 
 /** Başlık bölümü: ilk satır kalın başlık (rapor numarası, şube), altında tarih ve kişi, Z no, fotoğraf; uyarılar tonlu */
-function headHtml(s: CashTextSection): string {
+function headHtml(s: CashTextSection, dil: Dil): string {
   const [title, ...rest] = s.lines;
   const out = [`<div style="font-family:${FONT};font-size:19px;line-height:26px;font-weight:400;color:${C.ink};word-break:break-word">${boldHtml(title ?? "")}</div>`];
   for (const line of rest) {
-    const tone = lineTone(line) ?? (line.startsWith("*Değişen:*") ? "warn" : null);
+    const tone = lineTone(line) ?? (line.startsWith(raporMetni(dil).degisen) ? "warn" : null);
     const color = tone ? TONE[tone].fg : C.soft;
     out.push(`<div style="margin-top:6px;font-family:${FONT};font-size:14px;line-height:20px;color:${color};word-break:break-word">${boldHtml(line)}</div>`);
   }
@@ -92,20 +95,22 @@ function headHtml(s: CashTextSection): string {
 }
 
 /** Not bölümü: gri kutuda, "Not:" kalın (bugünkü e-postanın notu gibi) */
-function noteHtml(s: CashTextSection): string {
-  const text = s.lines.join("\n").replace(/^Not: /, "");
-  return `<table ${TABLE} style="margin-top:28px"><tr><td style="background:${C.note};border-radius:16px;padding:14px 18px;font-family:${FONT};font-size:14px;line-height:21px;color:${C.soft};word-break:break-word;white-space:pre-line"><strong style="font-weight:600;color:${C.ink}">Not:</strong> ${esc(text)}</td></tr></table>`;
+function noteHtml(s: CashTextSection, dil: Dil): string {
+  const etiket = raporMetni(dil).notEtiketi;
+  const satir = s.lines.join("\n");
+  const text = satir.startsWith(`${etiket} `) ? satir.slice(etiket.length + 1) : satir;
+  return `<table ${TABLE} style="margin-top:28px"><tr><td style="background:${C.note};border-radius:16px;padding:14px 18px;font-family:${FONT};font-size:14px;line-height:21px;color:${C.soft};word-break:break-word;white-space:pre-line"><strong style="font-weight:600;color:${C.ink}">${esc(etiket)}</strong> ${esc(text)}</td></tr></table>`;
 }
 
 /**
  * Bölümlerin HTML'i, WhatsApp metnindeki sırayla. Başlıklı bölüm (Z, kasa, kart / yazarkasa, zayi ve ikram) email-kit'in
  * bölüm başlığıyla, satırları alt alta
  */
-export function cashSectionsHtml(sections: readonly CashTextSection[]): string {
+export function cashSectionsHtml(sections: readonly CashTextSection[], dil: Dil = "tr"): string {
   return sections
     .map((s, i) => {
-      if (s.key === "head") return headHtml(s);
-      if (s.key === "note") return noteHtml(s);
+      if (s.key === "head") return headHtml(s, dil);
+      if (s.key === "note") return noteHtml(s, dil);
       const title = sectionTitleOf(s);
       const body = title ? s.lines.slice(1) : s.lines;
       return `${title ? sectionTitle(title, { top: i === 0 ? 0 : 32 }) : ""}${table(body.map((l, j) => bodyRow(l, j === 0)))}`;

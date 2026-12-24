@@ -8,6 +8,7 @@
  */
 
 import type { Dil } from "@/lib/dil";
+import { ozelGunMetin } from "@/lib/istek-notu-metin";
 import { dayMonthTR, todayTR } from "@/lib/reminders";
 import { rangeTR, shortRangeTR, type SpecialKind } from "@/lib/takvim";
 
@@ -18,13 +19,7 @@ export const SPECIAL_MAX_AHEAD_DAYS = 365;
 export const SPECIAL_MAX_SPAN_DAYS = 14;
 
 /** Özel günün türünün adı */
-export const SPECIAL_KIND_LABEL: Record<SpecialKind, string> = {
-  derbi: "Derbi / maç",
-  avm: "AVM etkinliği",
-  kampanya: "Kampanya",
-  kapali: "Kafe kapalı",
-  diger: "Diğer",
-};
+export const SPECIAL_KIND_LABEL: Record<SpecialKind, string> = ozelGunMetin.tr.tur;
 
 /** Yöneticinin ya da personelin girdiği özel gün (special_days) */
 export interface SpecialDay {
@@ -45,9 +40,8 @@ export interface SpecialDay {
 }
 
 /** İşaretli yüzde: "+%15", "−%30" */
-export function signedPct(v: number): string {
-  const pct = Math.round(Math.abs(v) * 100);
-  return `${v < 0 ? "−" : "+"}%${pct}`;
+export function signedPct(v: number, dil: Dil = "tr"): string {
+  return ozelGunMetin(dil).yuzde(v < 0 ? "−" : "+", String(Math.round(Math.abs(v) * 100)));
 }
 
 /** Özel günün etkisinin seçenekleri (formdaki sıra) */
@@ -71,10 +65,11 @@ export function specialRow(d: Pick<SpecialDay, "dateFrom" | "dateTo" | "kind" | 
   return `${shortRangeTR(d.dateFrom, d.dateTo)} · ${d.title} · ${specialTail(d)}`;
 }
 
-/** İşlem geçmişi ve bildirim: "25 Ekim Cumartesi · … maçı (Derbi / maç, +%15)" */
-export function specialSummary(d: Pick<SpecialDay, "dateFrom" | "dateTo" | "kind" | "title" | "effect">): string {
-  const effect = d.kind === "kapali" ? "" : d.effect ? `, ${signedPct(d.effect)}` : ", etkisi bilinmiyor";
-  return `${rangeTR(d.dateFrom, d.dateTo)} · ${d.title} (${SPECIAL_KIND_LABEL[d.kind]}${effect})`;
+/** İşlem geçmişi ve bildirim: "25 Ekim Cumartesi · … maçı (Derbi / maç, +%15)"; kayda Türkçesi yazılır (kapali-olay.ts okur) */
+export function specialSummary(d: Pick<SpecialDay, "dateFrom" | "dateTo" | "kind" | "title" | "effect">, dil: Dil = "tr"): string {
+  const m = ozelGunMetin(dil);
+  const effect = d.kind === "kapali" ? "" : `, ${d.effect ? signedPct(d.effect, dil) : m.etkisiBilinmiyor}`;
+  return m.ozet(rangeTR(d.dateFrom, d.dateTo, dil), d.title, `${m.tur[d.kind]}${effect}`);
 }
 
 const CLOCK = new Intl.DateTimeFormat("tr-TR", {

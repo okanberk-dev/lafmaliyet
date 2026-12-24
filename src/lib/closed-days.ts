@@ -6,6 +6,7 @@ import { addDays, dayMonthTR, daysBetween, isCalendarDate, longDateTR } from "./
 import { kurus } from "./money";
 import type { Dil } from "./dil";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
+import { istekSonucuMetin } from "./istek-sonucu-metin";
 import { isYeriMetni } from "./sube-tipi";
 
 /**
@@ -428,9 +429,8 @@ export function closedEndedTitle(status: string, note: string | null, dil: Dil =
 }
 
 /** Personelin zil satırı: "23 Eki Per: kapalı gün onaylandı" */
-export function closedBellTitle(shortDay: string, status: "approved" | "rejected" | "revoked" | "superseded" | "expired"): string {
-  const verb = { approved: "onaylandı", rejected: "reddedildi", revoked: "geri alındı", superseded: "kapandı", expired: "süresi doldu" }[status];
-  return `${shortDay}: kapalı gün ${verb}`;
+export function closedBellTitle(shortDay: string, status: "approved" | "rejected" | "revoked" | "superseded" | "expired", dil: Dil = "tr"): string {
+  return istekSonucuMetin(dil).kapali(shortDay, status);
 }
 
 // ---------------------------------------------------------------- Personelin özel günleri

@@ -1,5 +1,7 @@
 import type { Role } from "@/lib/constants";
+import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
 import { adminLevel } from "@/lib/roles";
+import { zilMetin } from "@/lib/zil-metin";
 
 /**
  * Zilin okunamayan bölümleri (denetim bulgu 88). Zil bölüm bölüm paralel okunur; Neon uyanırken bir okuma zaman aşımına
@@ -11,48 +13,37 @@ import { adminLevel } from "@/lib/roles";
  * (src/server/actions/notifications.ts modelFailed, paymentsFailedRow).
  */
 
-/** Zilin bir kaynağı: grubu, gövdede adı (role göre) ve satırın bağlantısı */
+/** Zilin bir kaynağı: grubu ve satırın bağlantısı; gövdedeki adı zilMetin.okunamadi.ne'de (`personelde`: personelinki ayrı) */
 const PARTS = {
-  hatirlatici: { group: "hatirlatici", what: "hatırlatıcılarınız", href: "/panel/hatirlaticilarim" },
-  recete: { group: "onay", what: { admin: "reçete önerileri", staff: "önerilerinizin sonucu" }, href: { admin: "/panel/onaylar", staff: "/panel/receteler#onerilerim" } },
-  istek: { group: "onay", what: { admin: "personel istekleri", staff: "isteklerinizin sonucu" }, href: { admin: "/panel/onaylar", staff: "/panel/kasa#isteklerim" } },
-  bekletme: { group: "onay", what: "bekleyen fiyat onayları", href: "/panel/onaylar" },
-  zayi: { group: "onay", what: { admin: "zayi istekleri", staff: "zayi isteklerinizin sonucu" }, href: { admin: "/panel/onaylar", staff: "/panel/zayi" } },
-  karaoke: { group: "onay", what: { admin: "karaoke istekleri", staff: "karaoke isteklerinizin sonucu" }, href: { admin: "/panel/onaylar", staff: "/panel/karaoke" } },
+  hatirlatici: { group: "hatirlatici", href: "/panel/hatirlaticilarim" },
+  recete: { group: "onay", personelde: true, href: { admin: "/panel/onaylar", staff: "/panel/receteler#onerilerim" } },
+  istek: { group: "onay", personelde: true, href: { admin: "/panel/onaylar", staff: "/panel/kasa#isteklerim" } },
+  bekletme: { group: "onay", href: "/panel/onaylar" },
+  zayi: { group: "onay", personelde: true, href: { admin: "/panel/onaylar", staff: "/panel/zayi" } },
+  karaoke: { group: "onay", personelde: true, href: { admin: "/panel/onaylar", staff: "/panel/karaoke" } },
   // Mağaza belgeleri (src/server/bell/magaza.ts): yalnız yönetici ve mağazanın müdürü görür
-  magaza: { group: "onay", what: "onay bekleyen mağaza belgeleri", href: "/panel/magaza/sayim" },
-  kasa: { group: "kasa", what: "kasa raporları", href: "/panel/kasa" },
-  kontrol: { group: "kontrol", what: "kontrol listeleri", href: "/panel/kontrol" },
-  fatura: { group: "fatura", what: "faturalar", href: "/panel/faturalar" },
-  komisyon: { group: "fatura", what: "komisyon hakedişleri", href: "/panel/komisyonlar" },
-  sistem: { group: "sistem", what: "günlük işlerin durumu", href: "/panel/ayarlar" },
-  guvenlik: { group: "sistem", what: "yeni cihazdan girişler", href: "/panel/hesap" },
-  alici: { group: "sistem", what: "bildirim alıcıları", href: "/panel/ayarlar" },
-  asilpos: { group: "sistem", what: "AsilPOS gün sonu retleri", href: "/panel/ayarlar#asilpos" },
-  fiyatsiz: { group: "uyari", what: "fiyatı girilmemiş hammaddeler", href: "/panel/hammaddeler?durum=fiyatsiz" },
-  fiyat: { group: "uyari", what: "kasada değişecek fiyatlar", href: { admin: "/panel/urunler/fiyatlar?sekme=kasa", staff: "/panel/kasa/fiyatlar" } },
-  tukendi: { group: "uyari", what: "tükenen ürünler", href: "/panel/urunler" },
-  sayim: { group: "uyari", what: "stok sayımı", href: "/panel/sayim" },
-  vardiya: { group: "uyari", what: "vardiya planı", href: "/panel/vardiya" },
-  operasyon: { group: "uyari", what: "operasyon uyarıları", href: "/panel" },
-  belge: { group: "uyari", what: "personel belgeleri", href: "/panel/personel/belgeler" },
+  magaza: { group: "onay", href: "/panel/magaza/sayim" },
+  kasa: { group: "kasa", href: "/panel/kasa" },
+  kontrol: { group: "kontrol", href: "/panel/kontrol" },
+  fatura: { group: "fatura", href: "/panel/faturalar" },
+  komisyon: { group: "fatura", href: "/panel/komisyonlar" },
+  sistem: { group: "sistem", href: "/panel/ayarlar" },
+  guvenlik: { group: "sistem", href: "/panel/hesap" },
+  alici: { group: "sistem", href: "/panel/ayarlar" },
+  asilpos: { group: "sistem", href: "/panel/ayarlar#asilpos" },
+  fiyatsiz: { group: "uyari", href: "/panel/hammaddeler?durum=fiyatsiz" },
+  fiyat: { group: "uyari", href: { admin: "/panel/urunler/fiyatlar?sekme=kasa", staff: "/panel/kasa/fiyatlar" } },
+  tukendi: { group: "uyari", href: "/panel/urunler" },
+  sayim: { group: "uyari", href: "/panel/sayim" },
+  vardiya: { group: "uyari", href: "/panel/vardiya" },
+  operasyon: { group: "uyari", href: "/panel" },
+  belge: { group: "uyari", href: "/panel/personel/belgeler" },
 } as const;
 
 export type BellPart = keyof typeof PARTS;
 export type BellGroup = (typeof PARTS)[BellPart]["group"];
 
-/** Grubun "yüklenemedi" başlığı (zildeki grup adlarıyla: personelde Onaylar "İsteklerim") */
-const TITLE: Record<BellGroup, string | Record<"admin" | "staff", string>> = {
-  sistem: "Sistem uyarıları yüklenemedi",
-  hatirlatici: "Hatırlatıcılar yüklenemedi",
-  onay: { admin: "Onaylar yüklenemedi", staff: "İstekleriniz yüklenemedi" },
-  kasa: "Kasa yüklenemedi",
-  kontrol: "Kontrol listeleri yüklenemedi",
-  fatura: "Faturalar yüklenemedi",
-  uyari: "Uyarılar yüklenemedi",
-};
-
-/** Rolün metni: yalnız yöneticinin metni ayrı, öteki her rol personelinkini alır (src/lib/roles.ts › adminLevel) */
+/** Rolün bağlantısı: yalnız yöneticininki ayrı, öteki her rol personelinkini alır (src/lib/roles.ts › adminLevel) */
 const byRole = <T>(v: T | Record<"admin" | "staff", T>, role: Role): T =>
   // yönetici-kapsamı: muaf yalnız metin seçer
   typeof v === "object" && v !== null && "admin" in v ? (v as Record<"admin" | "staff", T>)[adminLevel(role)] : (v as T);
@@ -73,7 +64,13 @@ export interface FailedBellRow {
  * Düşen kaynakların satırları, grup başına bir tane (kaynakların sırası korunur; bağlantı grubun ilk düşen kaynağınınki).
  * Kimlik `okunamadi-{grup}-{gün}`: aynı gün yeniden düşerse aynı satır.
  */
-export function failedBellRows(parts: readonly BellPart[], role: Role, day: string): FailedBellRow[] {
+export function failedBellRows(parts: readonly BellPart[], role: Role, day: string, dil: Dil = VARSAYILAN_DIL): FailedBellRow[] {
+  const m = zilMetin(dil);
+  const { baslik, ne, govde } = m.okunamadi;
+  // yönetici-kapsamı: muaf yalnız metin seçer
+  const personel = adminLevel(role) !== "admin";
+  // dil-sabit: anahtarın eki
+  const adi = (p: BellPart) => (personel && "personelde" in PARTS[p] ? ne[`${p}Personel` as keyof typeof ne] : ne[p]);
   const groups = new Map<BellGroup, BellPart[]>();
   for (const p of parts) {
     const g = PARTS[p].group;
@@ -82,13 +79,13 @@ export function failedBellRows(parts: readonly BellPart[], role: Role, day: stri
     groups.set(g, list);
   }
   return [...groups].map(([group, list]) => {
-    const what = list.map((p) => byRole<string>(PARTS[p].what, role));
-    const joined = what.length > 1 ? `${what.slice(0, -1).join(", ")} ve ${what.at(-1)}` : what[0];
+    const what = list.map(adi);
+    const joined = what.length > 1 ? m.ve(what.slice(0, -1).join(", "), what.at(-1)!) : what[0];
     return {
       id: `okunamadi-${group}-${day}`,
       kind: "warning",
-      title: byRole(TITLE[group], role),
-      body: `${joined.charAt(0).toLocaleUpperCase("tr-TR")}${joined.slice(1)} şu an okunamadı; zili birazdan yeniden açın.`,
+      title: group === "onay" && personel ? baslik.onayPersonel : baslik[group],
+      body: govde(dil === "tr" ? `${joined.charAt(0).toLocaleUpperCase("tr-TR")}${joined.slice(1)}` : joined),
       timeLabel: "",
       unread: false,
       href: byRole<string>(PARTS[list[0]].href, role),

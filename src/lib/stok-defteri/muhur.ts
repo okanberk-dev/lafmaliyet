@@ -35,6 +35,7 @@ import { closingLayers, layersValue, type StockLayer } from "@/lib/calc/fifo";
 import type { Unit } from "@/lib/calc/types";
 import { dateTR, locativeTR, monthLabel } from "@/lib/format";
 import { monthEnd } from "@/lib/reminders";
+import { personelIletiMetin } from "@/lib/personel-ileti-metin";
 
 import { openingFromSheet, startsOnFor } from "./baslangic";
 import { needsRecount, unitAtCount } from "./birim";
@@ -190,11 +191,10 @@ export const incompleteSealKey = (x: Pick<LedgerIncomplete, "periodId" | "month"
 const countedText = (x: Pick<LedgerIncomplete, "counted" | "total">) => (x.total > 0 ? `${x.counted} / ${x.total} kalem sayıldı` : "sayım listesi boş");
 
 /** Eksik sayım bildiriminin başlığı ve metni (yöneticilerin telefonu; işlem geçmişi ve sabah işinin notu da aynı bilgiyi yazar) */
-export function incompleteSealNotice(branch: string, x: LedgerIncomplete): { title: string; body: string } {
-  return {
-    title: `${branch}: ${monthLabel(x.month)} sayımı eksik, stok dönemi mühürlenmedi`,
-    body: `${x.total > 0 ? `${monthLabel(x.month)} sayımında ${countedText(x)}` : "Sayım listesi boş"}. Dönem (${monthLabel(x.openingMonth)} sayımından beri açık) ilk tam ay sonu sayımıyla mühürlenir; sayım tamamlanmazsa sonraki aya uzar. Ayrıntı Eldeki stok'ta.`,
-  };
+export function incompleteSealNotice(branch: string, x: LedgerIncomplete, dil: Dil = "tr"): { title: string; body: string } {
+  const m = personelIletiMetin(dil).bildirim;
+  const ay = ortakBicim(dil).monthLabel;
+  return { title: m.eksikBaslik(branch, ay(x.month)), body: m.eksikGovde(ay(x.month), x.counted, x.total, ay(x.openingMonth)) };
 }
 
 /** Sabah işinin notu (şube adı hariç): "Aralık 2026 sayımı eksik (65 / 109 kalem sayıldı): dönem mühürlenmedi, …" (yalnız ilk sabah) */

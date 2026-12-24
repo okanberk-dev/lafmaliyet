@@ -57,8 +57,8 @@ test("gönderim: yalnız yeni istek (güncelleme ve çift dokunuş göndermez), 
   // Alıcılar isteğin şubesini gören etkin yöneticiler, isteyen hariç (şubelerle sınırlı yönetici başka şubeninkini almaz)
   assert.match(push, /const admins = await yoneticiAlicilari\(db, branchId, row\.requestedBy\);/);
   assert.match(read("src/server/notify/reachable.ts"), /eq\(s\.users\.role, "admin"\), eq\(s\.users\.active, true\), yoneticiKitlesi\(subeId\)/);
-  assert.match(push, /sendPush\("approvals", \{ kind: "approvals", \.\.\.text \}/);
-  assert.match(push, /requestPushText\(\{ id: row\.id, kind: row\.kind as StaffRequestKind, title: row\.title, requestedByName: row\.requestedByName, branchName \}\)/);
+  assert.match(push, /sendPush\("approvals", \(dil\) => \(\{ kind: "approvals", \.\.\.text\((?:dil)?\) \}\), \{ userIds: admins,/);
+  assert.match(push, /requestPushText\(\{ id: row\.id, kind, title: yukluBaslik\(\{ kind, title: row\.title, day: row\.day, payload: row\.payload \}, dil\), requestedByName: row\.requestedByName, branchName \}(?:, dil)?\)/);
   assert.doesNotMatch(push, /r\.message/, "personelin nedeni okunmaz, bildirime girmez");
 });
 
@@ -236,11 +236,11 @@ test("zilin satırları bayt bayt aynı: adresler ve yükten okunan alanlar orta
   const payload = { sessionId: 3, startsAt: "2026-10-24T18:00:00.000Z", endsAt: "2026-10-24T20:00:00.000Z", extraMinutes: 30, guests: null, endedAt: null, endedBy: null, createdBy: null };
   assert.equal(karaokeRequestWhen(payload), sessionWhen(KaraokeDeletePayload.parse(payload)));
   assert.equal(karaokeRequestWhen({ sessionId: 3 }), null);
-  assert.match(read("src/server/data/karaoke-requests.ts"), /when: karaokeRequestWhen\(r\.body\)/);
+  assert.match(read("src/server/data/karaoke-requests.ts"), /when: karaokeRequestWhen\(r\.body(?:, dil)?\)/);
   // Zayi kalemi: beyaz liste aynı (tests/zayi-istek.test.ts da tutar); okuyucu ve bildirim aynı işlevden
   const loader = read("src/server/data/waste-requests.ts");
   assert.match(loader, /item: wasteRequestItem\(r\.kind, r\.body\),/);
-  assert.match(read("src/server/staff-requests/push.ts"), /wasteRequestItem\(row\.kind, row\.payload\)/);
+  assert.match(read("src/server/staff-requests/push.ts"), /wasteRequestItem\(kind, row\.payload\)/);
 });
 
 test("isteğin sonucu: gönderim yanıttan sonra, istek yeniden okunur, yalnız isteyene; not yalnız 'var mı' diye okunur", () => {
@@ -251,7 +251,7 @@ test("isteğin sonucu: gönderim yanıttan sonra, istek yeniden okunur, yalnız 
   assert.match(fn, /inArray\(r\.status, \[\.\.\.DECISION_PUSH_STATUSES\]\), notInArray\(r\.kind, \[\.\.\.RETIRED_REQUEST_KINDS\]\)/, "gönderim anında hâlâ onaylı ya da reddedilmiş");
   assert.match(fn, /if \(!row\?\.requestedBy \|\| row\.requestedBy === row\.reviewedBy\) return null;/, "kararı veren kendisiyse gitmez");
   assert.match(fn, /if \(b\?\.deletedAt\) return null;/, "şubesi Silinenler'de");
-  assert.match(fn, /sendPush\("approvals", \{ kind: "approvals", \.\.\.text \}, \{ userIds: \[row\.requestedBy\], ttl: 24 \* 3600, urgency: "normal" \}\)/);
+  assert.match(fn, /sendPush\("approvals", \(dil\) => \(\{ kind: "approvals", \.\.\.\(metin\((?:dil)?\) \?\? text\) \}\), \{ userIds: \[row\.requestedBy\], ttl: 24 \* 3600, urgency: "normal" \}\)/);
   assert.equal(fn.match(/reviewNote/g)?.length, 3, "not seçilir (reviewNote: r.reviewNote) ve yalnız `noted` olur");
   assert.match(fn, /noted: Boolean\(row\.reviewNote\?\.trim\(\)\),/);
   assert.doesNotMatch(fn, /r\.message|row\.message/, "personelin nedeni okunmaz");

@@ -9,11 +9,13 @@
 import { BACKUP_HREF, backupReminder } from "@/lib/backup/format";
 import { DB_QUOTA_HREF, quotaAlert, type DbQuotaState } from "@/lib/db-quota";
 import { monthLabel } from "@/lib/format";
-import { addDays, longDateTR } from "@/lib/reminders";
+import { addDays, dayMonthTR, longDateTR } from "@/lib/reminders";
 import { incompleteSealNote, sealBlockedShortMany, type LedgerIncomplete, type SealBlocker } from "@/lib/stok-defteri/muhur";
 
 import { bugunOrtakMetin } from "./bugun-ortak-metin";
+import { calismaIletisi } from "./calisma-iletisi";
 import type { Dil } from "./dil";
+import { ozetEpostaMetin } from "./ozet-eposta-metin";
 
 export type JobKey = "parasut" | "gunluk";
 export const JOB_KEYS: JobKey[] = ["parasut", "gunluk"];
@@ -635,7 +637,8 @@ export function systemAlerts(i: {
   }
   const out: SystemAlert[] = [];
   const add = (a: Omit<SystemAlert, "href">) => out.push({ ...a, href: JOBS_HREF });
-  const msg = (h: JobHealth) => cut(h.run?.message || m.bilinmeyen, 200);
+  // Kayıttaki ileti Türkçe; İngilizcede bilineni çevrilir
+  const msg = (run: Pick<JobRunLite, "message"> | null) => cut(run?.message ? calismaIletisi(run.message, dil) : m.bilinmeyen, 200);
 
   const g = i.health.gunluk;
   if (g.state === "late") {
@@ -647,11 +650,11 @@ export function systemAlerts(i: {
       day: g.day,
     });
   } else if (g.run && g.state === "failed") {
-    add({ id: `is-gunluk-failed-${g.run.id}`, level: "danger", title: m.sabahHata, body: msg(g), day: g.day });
+    add({ id: `is-gunluk-failed-${g.run.id}`, level: "danger", title: m.sabahHata, body: msg(g.run), day: g.day });
   } else if (g.run && g.state === "stuck") {
     add({ id: `is-gunluk-stuck-${g.run.id}`, level: "danger", title: m.sabahKesildi, body: m.sabahKesildiNeden, day: g.day });
   } else if (g.run && g.state === "partial") {
-    add({ id: `is-gunluk-partial-${g.run.id}`, level: "warning", title: m.sabahAdim, body: msg(g), day: g.day });
+    add({ id: `is-gunluk-partial-${g.run.id}`, level: "warning", title: m.sabahAdim, body: msg(g.run), day: g.day });
   }
 
   const p = i.health.parasut;
@@ -669,7 +672,7 @@ export function systemAlerts(i: {
     if (!surfaced) {
       add(
         p.state === "failed"
-          ? { id: `is-parasut-failed-${p.run.id}`, level: "danger", title: m.parasutHata, body: msg(p), day: p.day }
+          ? { id: `is-parasut-failed-${p.run.id}`, level: "danger", title: m.parasutHata, body: msg(p.run), day: p.day }
           : { id: `is-parasut-stuck-${p.run.id}`, level: "danger", title: m.parasutKesildi, body: m.parasutKesildiNeden, day: p.day },
       );
     }
@@ -677,7 +680,7 @@ export function systemAlerts(i: {
   // Kontrol listesi / karaoke personel e-postası gidemedi (bugünün son çalışması; sonraki başarılı çalışma uyarıyı kaldırır)
   const k = i.runs ? todaysKontrolRun(i.runs, i.now) : null;
   if (k && (k.status === "error" || k.status === "partial")) {
-    out.push({ id: `is-kontrol-${k.id}`, level: "warning", title: m.personelEposta, body: cut(k.message || m.bilinmeyen, 200), href: JOBS_HREF, day: today });
+    out.push({ id: `is-kontrol-${k.id}`, level: "warning", title: m.personelEposta, body: msg(k), href: JOBS_HREF, day: today });
   }
   return [...out, ...backup].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
 }
@@ -697,33 +700,34 @@ export interface EmailProblem {
  * için (bekleme yok: sabah işinin penceresi Paraşüt'ünki bitince başlar); hatası e-postada zaten "Paraşüt eşitlemesi
  * başarısız" olarak yer aldığı için yalnız çalışmadı / yarıda kesildi. Anahtarlar `job:<iş>:<gün>:<durum>`.
  */
-export function emailProblems(i: { now: Date; mode: "digest" | "watchdog"; runs: JobRunLite[]; watchSince: string | null; syncedToday: boolean }): EmailProblem[] {
+export function emailProblems(i: { now: Date; mode: "digest" | "watchdog"; runs: JobRunLite[]; watchSince: string | null; syncedToday: boolean; dil?: Dil }): EmailProblem[] {
+  const dil = i.dil ?? "tr";
+  const m = ozetEpostaMetin(dil).sistem;
   const { day: today } = trClock(i.now);
   const yesterday = addDays(today, -1);
   const out: EmailProblem[] = [];
   const g = jobHealth("gunluk", i.runs, i.now, { watchSince: i.watchSince, day: yesterday });
-  const dayMonth = longDateTR(yesterday).split(" ").slice(0, 2).join(" ");
-  const gMsg = cut(g.run?.message || "Bilinmeyen hata", 300);
+  const dayMonth = dil === "en" ? dayMonthTR(yesterday, dil) : longDateTR(yesterday).split(" ").slice(0, 2).join(" ");
+  const gMsg = cut(g.run?.message ? calismaIletisi(g.run.message, dil) : m.bilinmeyen, 300);
   const gunluk: Partial<Record<JobState, { title: string; body: string }>> = {
     late: {
-      title: `Dünkü sabah işi çalışmadı (${dayMonth})`,
-      body: `${JOBS.gunluk.window} arasında çalışması gerekiyordu: sabah e-postası gitmedi, hatırlatıcı bildirimi ve laffogato.net eşitlemeleri yapılmadı.`,
+      title: m.sabahCalismadi(dayMonth),
+      body: m.sabahCalismadiNeden(JOBS.gunluk.window),
     },
-    failed: { title: "Dünkü sabah işi hata verdi", body: gMsg },
-    stuck: { title: "Dünkü sabah işi yarıda kesildi", body: "İşlev süresi doldu; sabah e-postası gitmemiş olabilir." },
-    partial: { title: "Dünkü sabah işinde bir adım hata verdi", body: gMsg },
+    failed: { title: m.sabahHata, body: gMsg },
+    stuck: { title: m.sabahKesildi, body: m.sabahKesildiNeden },
+    partial: { title: m.sabahAdim, body: gMsg },
   };
   const gItem = gunluk[g.state];
   if (gItem && !(i.mode === "watchdog" && g.state === "partial")) out.push({ key: `job:gunluk:${yesterday}:${g.state}`, ...gItem });
 
   if (i.mode === "digest" && expectedDay("parasut", i.now, 0) === today) {
     const p = jobHealth("parasut", i.runs, i.now, { watchSince: i.watchSince, day: today });
-    const title = p.state === "late" ? "Paraşüt işi bu sabah çalışmadı" : p.state === "stuck" ? "Paraşüt işi bu sabah yarıda kesildi" : null;
-    if (title) out.push({ key: `job:parasut:${today}:${p.state}`, title, body: i.syncedToday ? "Eşitlemeyi sabah işi yaptı." : "Bugün eşitleme de yapılamadı." });
+    const title = p.state === "late" ? m.parasutCalismadi : p.state === "stuck" ? m.parasutKesildi : null;
+    if (title) out.push({ key: `job:parasut:${today}:${p.state}`, title, body: i.syncedToday ? m.esitlendi : m.esitlenemedi });
   }
   return out;
 }
 
 /** Sistem uyarısı e-postasında ne yapılacağı */
-export const SYSTEM_ALERT_HELP =
-  "Ne yapmalı: Vercel › Asil yönetim panelinin projesi › Settings › Cron Jobs ekranında işi \"Run\" ile çalıştırın; sorun sürerse Vercel › Logs'a bakın. Paneldeki durum: Ayarlar › Günlük işler.";
+export const SYSTEM_ALERT_HELP = ozetEpostaMetin.tr.sistem.isler;

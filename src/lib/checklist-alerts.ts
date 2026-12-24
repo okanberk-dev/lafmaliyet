@@ -16,6 +16,8 @@
  */
 
 import type { Role } from "./constants";
+import type { Dil } from "./dil";
+import { personelIletiMetin } from "./personel-ileti-metin";
 import { isShiftRole } from "./roles";
 import { clockInstant, groupBySection, isAnswered, sectionSlot, slotOpensInstant, type AnswerLite, type ChecklistItemSnap } from "./checklists";
 import { yoneticiSubeyiGorur } from "./yonetici-kapsami";
@@ -150,23 +152,23 @@ export function checklistAlerts(day: string, now: Date, lists: AlertList[]): Che
 }
 
 /** Uyarının başlığı: "Tuvalet çizelgesi · 10:00 zamanı geldi", "Açılış listesi gecikti" */
-export function alertTitle(a: Pick<ChecklistAlert, "kind" | "listName" | "slot">, listTitle: (n: string) => string): string {
-  const name = listTitle(a.listName);
-  if (a.slot) return a.kind === "due" ? `${name} · ${a.slot} zamanı geldi` : `${name} · ${a.slot} gecikti`;
-  return a.kind === "due" ? `${name} zamanı geldi` : `${name} gecikti`;
+export function alertTitle(a: Pick<ChecklistAlert, "kind" | "listName" | "slot">, listTitle: (n: string, dil: Dil) => string, dil: Dil = "tr"): string {
+  const m = personelIletiMetin(dil).kontrol;
+  return (a.kind === "due" ? m.zamani : m.gecikti)(listTitle(a.listName, dil), a.slot);
 }
 
 /** Uyarının açıklaması: son saat ve eksik maddeler */
-export function alertText(a: Pick<ChecklistAlert, "kind" | "until" | "missing">): string {
+export function alertText(a: Pick<ChecklistAlert, "kind" | "until" | "missing">, dil: Dil = "tr"): string {
   const count = a.missing.length;
-  return a.kind === "due" ? `Son saat ${a.until}. Yapılacak ${count} madde var.` : `Son saat ${a.until} geçti; ${count} madde yapılmadı. Hemen tamamlayın.`;
+  const m = personelIletiMetin(dil).kontrol;
+  return (a.kind === "due" ? m.yapilacak : m.yapilmadi)(a.until, count);
 }
 
 /** Konunun sırası: tek uyarıda başlığı, birden çoksa ilki ve "(+n)" */
-export function alertSubject(alerts: Pick<ChecklistAlert, "kind" | "listName" | "slot">[], listTitle: (n: string) => string): string {
+export function alertSubject(alerts: Pick<ChecklistAlert, "kind" | "listName" | "slot">[], listTitle: (n: string, dil: Dil) => string, dil: Dil = "tr"): string {
   const first = alerts[0];
-  if (!first) return "Kontrol listeleri";
-  return `${alertTitle(first, listTitle)}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ""}`;
+  if (!first) return personelIletiMetin(dil).kontrol.konu;
+  return `${alertTitle(first, listTitle, dil)}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ""}`;
 }
 
 /**

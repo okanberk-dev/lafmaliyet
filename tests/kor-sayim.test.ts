@@ -142,5 +142,5 @@ test("e-posta: kilitli sayım sonradan değiştiyse yöneticinin kasa e-postası
   assert.doesNotMatch(none.html, /Sayım kilitlendikten/);
   assert.doesNotMatch(none.text, /Sayım kilitlendikten/);
   const email = read("src/server/cash/report-email.ts");
-  assert.match(email, /blindCount: countAttention\(counts, row\.countedCash, para\)/);
+  assert.match(email, /blindCount: countAttention\(counts, row\.countedCash, para\w*(?:\(para(?:, dil)?\))?(?:, dil)?\)/);
 });

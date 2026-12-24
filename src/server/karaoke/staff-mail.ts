@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 
+import type { Dil } from "@/lib/dil";
 import { reminderPollDue } from "@/lib/karaoke/reminder";
 import { trClock } from "@/lib/karaoke/session";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@/lib/karaoke/staff-mail";
 import { karaokeBranchId } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { iletiDilleriOf } from "@/server/dil";
 import { renderStaffMorning, renderStaffSoon } from "@/server/notify/karaoke-staff-template";
 import { reachableUsers } from "@/server/notify/reachable";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
@@ -91,14 +93,14 @@ export async function runStaffKaraokeMails(now: Date = new Date(), deadlineAt: n
   // Sabah listesi bu çalışmada gidiyorsa, listede olan rezervasyonun "3 saat kala"sı ayrıca gitmez (aynı anda iki e-posta
   // olmasın); anahtarı sahiplenilmiş kalır
   const inMorning = new Set(morningKey && claimed.has(morningKey) ? morning.map((m) => m.id) : []);
-  const mails: { key: string; msg: { subject: string; html: string; text: string } }[] = [];
-  if (morningKey && claimed.has(morningKey)) mails.push({ key: morningKey, msg: renderStaffMorning(morning, today) });
+  const mails: { key: string; msg: (dil: Dil) => { subject: string; html: string; text: string } }[] = [];
+  if (morningKey && claimed.has(morningKey)) mails.push({ key: morningKey, msg: (dil) => renderStaffMorning(morning, today, dil) });
   const covered: string[] = [];
   for (const sn of soon) {
     const key = staffSoonKey(sn);
     if (!claimed.has(key)) continue;
     if (inMorning.has(sn.id)) covered.push(key);
-    else mails.push({ key, msg: renderStaffSoon(sn, nowMs) });
+    else mails.push({ key, msg: (dil) => renderStaffSoon(sn, nowMs, dil) });
   }
   if (covered.length) await db.update(log).set({ subject: "Karaoke · sabah listesinde bildirildi", recipients: "(sabah e-postası)" }).where(inArray(log.key, covered));
   if (!mails.length) return none();
@@ -109,6 +111,8 @@ export async function runStaffKaraokeMails(now: Date = new Date(), deadlineAt: n
     onShiftUserIds(today, karaokeAt),
   ]);
   const recipients = staffMailRecipients(users, onShift, karaokeAt);
+  // Her kişiye kendi dilinde (docs/BILDIRIMLER.md › Alıcının dili); kayıttaki konu Türkçe, gönderimin anahtarı dilsiz
+  const diller = await iletiDilleriOf(recipients.map((u) => u.id), db);
   const from = resolveFrom(settings.from);
   let sent = 0;
   let failed = 0;
@@ -119,7 +123,7 @@ export async function runStaffKaraokeMails(now: Date = new Date(), deadlineAt: n
     let unsure = false;
     for (const u of recipients) {
       const idem = createHash("sha256").update(`${m.key}:${u.id}`).digest("hex");
-      const res = await sendEmail({ from, to: [u.email], ...m.msg, idempotencyKey: `karaoke-personel-${idem}` }, { deadlineAt, attempts: 2 });
+      const res = await sendEmail({ from, to: [u.email], ...m.msg(diller.get(u.id) ?? "tr"), idempotencyKey: `karaoke-personel-${idem}` }, { deadlineAt, attempts: 2 });
       if (res.ok) {
         sent++;
         delivered.push(u.email);
@@ -138,7 +142,7 @@ export async function runStaffKaraokeMails(now: Date = new Date(), deadlineAt: n
     await db
       .update(log)
       .set({
-        subject: m.msg.subject,
+        subject: m.msg("tr").subject,
         recipients: delivered.length ? delivered.join(", ") : recipients.length ? recipients.map((u) => u.email).join(", ") : "(personel yok)",
         ok: !error,
         error,

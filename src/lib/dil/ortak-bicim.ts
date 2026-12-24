@@ -211,3 +211,6 @@ export const ORTAK_EN: OrtakBicim = Object.freeze<OrtakBicim>({
 
 /** Türk lirası ailesi olmadan (para birimine hazır ekranların kullandığı parçalar); tanınmayan dil Türkçe */
 export const ortakBicim = (dil: Dil | string | null | undefined): OrtakBicim => (dil === "en" ? ORTAK_EN : ORTAK_TR);
+
+/** Aynı para biriminin yazımı dilin sayı biçimiyle; Türkçede verilen biçimin kendisi (e-posta ve metinler) */
+export const paraDilde = (para: ParaBicimi, dil: Dil): ParaBicimi => (dil === "tr" ? para : ortakBicim(dil).paraBicimi(para.birim));

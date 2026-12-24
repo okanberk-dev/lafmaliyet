@@ -262,7 +262,7 @@ test("bütün okuyucular aynı yükleyiciden: Ürünler, ürün kartı, Genel ba
   assert.match(loader, /month: string \| null = latestSalesMonth\(model\)/);
   // Genel bakış sayfanın biçimini verir (P10a; uyarı yalnız Türkiye görünümünde, orada ANA_PARA_BICIMI'nin kendisi)
   assert.match(read("src/app/panel/page.tsx"), /priceAlert\(priceAlerts\.changes, priceAlerts\.actionable, priceAlerts\.loss\.totalLoss, para\)/);
-  assert.match(read("src/server/actions/notifications.ts"), /priceAlert\(prices\.changes, prices\.actionable, prices\.loss\.totalLoss, ANA_PARA_BICIMI\)/);
+  assert.match(read("src/server/actions/notifications.ts"), /priceAlert\(prices\.changes, prices\.actionable, prices\.loss\.totalLoss, paraDilde\(ANA_PARA_BICIMI\)\)/);
   assert.match(read("src/app/panel/urunler/page.tsx"), /loss=\{prices\.loss\}/);
   const digest = read("src/server/notify/digest.ts");
   assert.match(digest, /priceLoss\(model, fresh, latestSalesMonth\(model\)\)/);

@@ -13,16 +13,18 @@ import { alerts, latestSalesMonth } from "@/lib/calc/insights";
 import { priceAlert } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
 import { CASH_OUT_INVOICES_HREF, pendingCashOutSummary } from "@/lib/cash-outs";
+import { calismaIletisi } from "@/lib/calisma-iletisi";
 import { checklistBell } from "@/lib/checklists";
 import { closedDayBellLists } from "@/lib/closed-days";
 import { anaParaBiriminde } from "@/lib/ekran-para";
 import { CLOSED_PERIOD_HREF, heldSummary } from "@/lib/closed-period";
-import { SIZE_LABELS } from "@/lib/constants";
 import { unpricedNotice } from "@/lib/count-item";
-import { dateTR, dayTR, monthShort, num } from "@/lib/format";
+import { iletiDiliCoz, type Dil } from "@/lib/dil";
+import { ortakBicim, paraDilde } from "@/lib/dil/ortak-bicim";
+import { dayTR } from "@/lib/format";
 import { blockedBell, RECIPIENT_LISTS } from "@/lib/notify-recipients";
 import { holdReason, holdsSummary, HOLDS_HREF } from "@/lib/price-hold";
-import { groupNewProposals, REQUEST_STATUS_LABEL } from "@/lib/recipe-change";
+import { boyAdi, groupNewProposals } from "@/lib/recipe-change";
 import { addDays, todayTR } from "@/lib/reminders";
 import { docBellRows } from "@/lib/staff-docs";
 import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
@@ -30,6 +32,7 @@ import { dueGroup, whenLabel } from "@/lib/user-reminders";
 import { adminLevel } from "@/lib/roles";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
 import { acikAdres, isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
+import { zilGunu, zilMetin } from "@/lib/zil-metin";
 import { getCurrentUser, type CurrentUser } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { kasaBell } from "@/server/bell/kasa";
@@ -86,14 +89,14 @@ export interface PanelNotification {
  * verdi, yarıda kesildi; CRON_SECRET yok. Kimlik çalışmadan (ya da günden) türer: sorun düzelip yeniden çıkarsa yeni
  * bildirim sayılır. Son yedek 30 günden eskiyse yedek hatırlatması da burada (bilgi; kimliği son yedeğin gününden).
  */
-async function systemNotifications(): Promise<PanelNotification[]> {
+async function systemNotifications(dil: Dil): Promise<PanelNotification[]> {
   const today = todayTR();
-  return (await loadSystemAlerts()).map((a) => ({
+  return (await loadSystemAlerts(undefined, dil)).map((a) => ({
     id: a.id,
     kind: a.level,
     title: a.title,
     body: a.body,
-    timeLabel: !a.day ? "" : a.day === today ? "Bugün" : a.day === addDays(today, -1) ? "Dün" : dateTR(a.day),
+    timeLabel: !a.day ? "" : zilGunu(a.day, today, addDays(today, -1), dil),
     unread: true,
     href: a.href,
     group: "sistem" as const,
@@ -106,11 +109,11 @@ async function systemNotifications(): Promise<PanelNotification[]> {
  * Durumdan türer (ayar ve hesaplar; birkaç küçük sorgu): adres listeden çıkınca ya da hesap yeniden yönetici olunca
  * satır kalkar. Kimlik adreslerden: yeni bir adres düşünce yeniden okunmamış olur.
  */
-async function recipientNotifications(): Promise<PanelNotification[]> {
+async function recipientNotifications(dil: Dil): Promise<PanelNotification[]> {
   const now = await blockedRecipientsNow();
   return RECIPIENT_LISTS.flatMap((list) => {
     if (!now[list].length) return [];
-    const b = blockedBell(list, now[list]);
+    const b = blockedBell(list, now[list], dil);
     return [{ id: b.id, kind: "warning" as const, title: b.title, body: b.body, timeLabel: "", unread: true, href: b.href, group: "sistem" as const }];
   });
 }
@@ -128,7 +131,7 @@ async function checklistNotifications(user: CurrentUser): Promise<PanelNotificat
   // yönetici-kapsamı: sube listeler kişinin şubelerinin (listCtxOf)
   const admin = user.role === "admin";
   // yönetici-kapsamı: sube görünüm düzeyi
-  const [lists, marks] = await Promise.all([loadChecklistDays(admin ? [day, yesterday] : [day], adminLevel(user.role), now), admin ? closedMarksOn(yesterday) : null]);
+  const [lists, marks] = await Promise.all([loadChecklistDays(admin ? [day, yesterday] : [day], adminLevel(user.role), now, iletiDiliCoz(user)), admin ? closedMarksOn(yesterday) : null]);
   // Dün onaylı kapalıysa (dalga 10 §2.9) hiç açılmamış listeler eksik sayılmaz; şube şube: listenin şubesi kapalıysa
   // (bütün şubelerin listesinde işletme kapalıysa). Marina'nın kapalı günü Tuzla'nın eksik listesini susturmaz
   const yLists = marks ? closedDayBellLists(lists.get(yesterday) ?? [], marks) : [];
@@ -138,7 +141,7 @@ async function checklistNotifications(user: CurrentUser): Promise<PanelNotificat
     now,
     today: { day, lists: lists.get(day) ?? [] },
     yesterday: admin ? { day: yesterday, lists: yLists } : null,
-  }).map((b) => ({ ...b, group: "kontrol" as const }));
+  }, iletiDiliCoz(user)).map((b) => ({ ...b, group: "kontrol" as const }));
 }
 
 /**
@@ -146,6 +149,8 @@ async function checklistNotifications(user: CurrentUser): Promise<PanelNotificat
  * "N hatırlatıcı daha" satırında (okununca içindekiler de okunur; bulgu 96)
  */
 async function reminderNotifications(user: CurrentUser): Promise<PanelNotification[]> {
+  const dil = iletiDiliCoz(user);
+  const m = zilMetin(dil);
   const now = new Date();
   const rows: PanelNotification[] = (await loadDueReminders(user.id))
     .map((r) => ({ r, group: dueGroup(r, now) }))
@@ -155,8 +160,8 @@ async function reminderNotifications(user: CurrentUser): Promise<PanelNotificati
       id: `hatirlatici-${r.id}-${r.dueDate}-${r.dueTime ?? ""}`,
       kind: group === "overdue" ? "warning" : "info",
       title: r.title,
-      body: r.note ?? (group === "overdue" ? "Zamanı geçti" : "Bugün"),
-      timeLabel: whenLabel(r, now),
+      body: r.note ?? (group === "overdue" ? m.hatirlatici.gecti : m.gun.bugun),
+      timeLabel: whenLabel(r, now, dil),
       unread: group === "overdue",
       href: "/panel/hatirlaticilarim",
       group: "hatirlatici" as const,
@@ -168,8 +173,8 @@ async function reminderNotifications(user: CurrentUser): Promise<PanelNotificati
     {
       id: `hatirlatici-diger-${hidden[hidden.length - 1].id}`,
       kind: hidden.some((r) => r.kind === "warning") ? "warning" : "info",
-      title: `${num(hidden.length)} hatırlatıcı daha`,
-      body: "Hepsi Hatırlatıcılarım'da.",
+      title: m.hatirlatici.daha(ortakBicim(dil).num(hidden.length)),
+      body: m.hatirlatici.hepsi,
       timeLabel: "",
       unread: hidden.some((r) => r.unread),
       href: "/panel/hatirlaticilarim",
@@ -184,6 +189,8 @@ async function reminderNotifications(user: CurrentUser): Promise<PanelNotificati
  * personel: son bir haftada sonuçlanan önerileri
  */
 async function recipeNotifications(user: CurrentUser): Promise<PanelNotification[]> {
+  const dil = iletiDiliCoz(user);
+  const { recete: m, yonetici } = zilMetin(dil);
   // yönetici-kapsamı: isletme yalnız işletme geneli onunsa çağrılır (bellRows)
   if (user.role === "admin") {
     // Tek şube seçiliyken yalnız o şubenin personelinin ve şubesi bilinmeyenlerin önerileri (şube ayrımı; proposerScopeWhere)
@@ -198,8 +205,8 @@ async function recipeNotifications(user: CurrentUser): Promise<PanelNotification
       out.push({
         id: `onay-${changes.length}-${changes.at(-1)?.updatedAt.toISOString() ?? ""}`,
         kind: "warning",
-        title: `${changes.length} reçete değişikliği onay bekliyor`,
-        body: `Personel önerdi: ${names}${changes.length > 3 ? "…" : ""}`,
+        title: m.degisiklik(changes.length),
+        body: m.onerdi(`${names}${changes.length > 3 ? "…" : ""}`),
         timeLabel: "",
         unread: true,
         href: "/panel/onaylar",
@@ -212,7 +219,8 @@ async function recipeNotifications(user: CurrentUser): Promise<PanelNotification
         .filter((r) => r.kind === "new")
         .map((r) => ({ id: r.id, name: r.productName, size: r.size, by: r.requestedByName, message: r.message, price: r.proposedPrice })),
       // Menünün fiyatı Türkiye'nin (Türk lirası); Reçete defteri kapalı şubede öneri okunmaz (loadReviewQueue)
-      subeParasi(null),
+      paraDilde(subeParasi(null), dil),
+      dil,
     );
     for (const g of proposals) {
       out.push({
@@ -232,25 +240,25 @@ async function recipeNotifications(user: CurrentUser): Promise<PanelNotification
     .filter((r) => r.status === "approved" || r.status === "rejected")
     .slice(0, 5)
     .map((r): PanelNotification => {
-      const label = `${r.productName} · ${SIZE_LABELS[r.size]}`;
+      const label = `${r.productName} · ${boyAdi(r.size, dil)}`;
       const common = {
         id: `oneri-${r.id}-${r.status}`,
         kind: r.status === "approved" ? ("info" as const) : ("warning" as const),
-        timeLabel: r.reviewedAt ? dateTR(dayTR(r.reviewedAt)) : "",
+        timeLabel: r.reviewedAt ? ortakBicim(dil).tarih(dayTR(r.reviewedAt)) : "",
         unread: true,
         group: "onay" as const,
       };
       if (r.kind === "new")
         return {
           ...common,
-          title: r.status === "approved" ? `${label} eklendi` : `${label} önerisi reddedildi`,
-          body: r.reviewNote ? `Yönetici: ${r.reviewNote}` : r.status === "approved" ? "Reçete defterinde" : "Ürün eklenmedi",
+          title: r.status === "approved" ? m.eklendi(label) : m.onerisiReddedildi(label),
+          body: r.reviewNote ? yonetici(r.reviewNote) : r.status === "approved" ? m.defterde : m.eklenmedi,
           href: r.status === "approved" ? `/panel/receteler?ara=${encodeURIComponent(r.productName)}` : "/panel/receteler#onerilerim",
         };
       return {
         ...common,
-        title: `${label}: ${REQUEST_STATUS_LABEL[r.status].toLocaleLowerCase("tr-TR")}`,
-        body: r.reviewNote ? `Yönetici: ${r.reviewNote}` : r.status === "approved" ? "Reçete kartı güncellendi" : "Reçete değişmedi",
+        title: r.status === "approved" ? m.onaylandi(label) : m.reddedildi(label),
+        body: r.reviewNote ? yonetici(r.reviewNote) : r.status === "approved" ? m.guncellendi : m.degismedi,
         href: "/panel/receteler#onerilerim",
       };
     });
@@ -261,10 +269,10 @@ async function recipeNotifications(user: CurrentUser): Promise<PanelNotification
  * Hammaddeler'in "Fiyat yok" süzgecinde fiyatını girer. Kimlik sayı ve en yeni kalemden: yeni kalem gelince yeniden
  * okunmamış olur.
  */
-async function unpricedNotifications(): Promise<PanelNotification[]> {
+async function unpricedNotifications(dil: Dil): Promise<PanelNotification[]> {
   const u = await loadUnpricedIngredients();
   if (!u.count) return [];
-  const text = unpricedNotice(u.count, u.names);
+  const text = unpricedNotice(u.count, u.names, undefined, dil);
   return [
     {
       id: `uyari-fiyatsiz-${u.count}-${u.newestId}`,
@@ -284,7 +292,7 @@ async function unpricedNotifications(): Promise<PanelNotification[]> {
  * olmayan ilk fiyatı, onay bekleyen (Hammaddeler › Onay bekleyen fiyatlar). Kimlik sayıdan ve en yeni öneriden: yeni
  * öneri gelince yeniden okunmamış olur.
  */
-async function holdNotifications(): Promise<PanelNotification[]> {
+async function holdNotifications(dil: Dil): Promise<PanelNotification[]> {
   // Seçimle (şube ayrımı parça 5): öbür şubenin faturasından gelen öneri bu şubenin zilinde yok
   const h = await pendingHoldSummary(await currentBranchScope());
   if (!h.count) return [];
@@ -292,8 +300,8 @@ async function holdNotifications(): Promise<PanelNotification[]> {
     {
       id: `fiyat-onay-${h.count}-${h.latestId}`,
       kind: "warning",
-      title: `${h.count} hammadde fiyatı onay bekliyor`,
-      body: `${holdsSummary(h.items)}: ${holdReason(h.items)}`,
+      title: zilMetin(dil).fiyatBekleyen(h.count),
+      body: `${holdsSummary(h.items, undefined, dil)}: ${holdReason(h.items, dil)}`,
       timeLabel: "",
       unread: true,
       href: HOLDS_HREF,
@@ -311,6 +319,9 @@ async function holdNotifications(): Promise<PanelNotification[]> {
  * bekleyen ürünler) yok: Kenya mağazasının hesabı yok, satır Tuzla'nın hesabını gösterir ve kapalı ekrana götürürdü
  */
 async function invoiceNotifications(user: CurrentUser): Promise<PanelNotification[]> {
+  const dil = iletiDiliCoz(user);
+  const m = zilMetin(dil).fatura;
+  const tr = paraDilde(subeParasi(null), dil);
   const db = getDb();
   // Paraşüt hesabı ve ürün bağları işletme genelinin (docs/ROLLER.md): şubelerle sınırlı yöneticide yalnız o da onunsa
   const isletme = isletmeDuzeyi(user) === "admin";
@@ -353,23 +364,23 @@ async function invoiceNotifications(user: CurrentUser): Promise<PanelNotificatio
   const out: PanelNotification[] = [];
   if (lastRun?.status === "error" && Date.now() - lastRun.startedAt.getTime() < 48 * 60 * 60 * 1000) {
     out.push({
-      id: `fatura-eşitleme-${lastRun.id}`,
+      id: `fatura-eşitleme-${lastRun.id}`, // dil-sabit: satırın kimliği
       kind: "danger",
       // Şubenin hesabı başka şubeyle ortaksa eşitleme hesabındır, şubenin değil
-      title: account && account.users.length > 1 ? "Paraşüt eşitlemesi başarısız (hesap geneli)" : "Paraşüt eşitlemesi başarısız",
-      body: (lastRun.message ?? "Bilinmeyen hata").slice(0, 200),
-      timeLabel: dateTR(dayTR(lastRun.startedAt)),
+      title: account && account.users.length > 1 ? m.esitlemeHesap : m.esitleme,
+      body: (lastRun.message === null ? m.bilinmeyen : calismaIletisi(lastRun.message, dil)).slice(0, 200),
+      timeLabel: ortakBicim(dil).tarih(dayTR(lastRun.startedAt)),
       unread: true,
       href: "/panel/parasut",
       group: "fatura",
     });
   }
-  const heldText = heldSummary(held);
+  const heldText = heldSummary(held, dil);
   if (heldText) {
     out.push({
       id: `donem-bekleyen-${held.invoices}-${held.expenses}`,
       kind: "warning",
-      title: "Kapalı döneme düşen kayıt var",
+      title: m.kapaliDonem,
       body: heldText,
       timeLabel: "",
       unread: true,
@@ -381,9 +392,9 @@ async function invoiceNotifications(user: CurrentUser): Promise<PanelNotificatio
     out.push({
       id: `fatura-yeni-${todayTR()}-${fresh.n}`,
       kind: "info",
-      title: `Paraşüt'ten ${fresh.n} yeni fatura`,
-      body: "Son 24 saatte eşitlemeyle geldi",
-      timeLabel: "bugün",
+      title: m.yeni(fresh.n),
+      body: m.yeniGovde,
+      timeLabel: m.bugun,
       unread: true,
       href: "/panel/faturalar?kaynak=parasut",
       group: "fatura",
@@ -393,8 +404,8 @@ async function invoiceNotifications(user: CurrentUser): Promise<PanelNotificatio
     out.push({
       id: `fatura-stok-${stockOnly}`,
       kind: "warning",
-      title: `${stockOnly} fatura mal alışı sayılmıyor`,
-      body: "Kalemi hammaddeye bağlı: stoğa giriyor, gelir-gidere girmiyor. Kategorisini mal alışı yapın",
+      title: m.stok(stockOnly),
+      body: m.stokGovde,
       timeLabel: "",
       unread: true,
       href: "/panel/faturalar?durum=kontrol",
@@ -406,10 +417,9 @@ async function invoiceNotifications(user: CurrentUser): Promise<PanelNotificatio
       // Yeni satır gelince (en büyük numara) ya da sayı değişince yeniden okunmamış olur
       id: `fatura-kasa-${cashOuts.length}-${Math.max(...cashOuts.map((c) => c.id))}`,
       kind: "warning",
-      title: cashOuts.length === 1 ? "Kasadan faturalı alım bekliyor" : `${cashOuts.length} kasadan faturalı alım bekliyor`,
-      // Faturalar işletme geneli, Türk lirası; yabancı şubede satır süzgeçle düşer (Faturalar kapalı)
-      body: `${pendingCashOutSummary(cashOuts, subeParasi(null))}: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın`,
-      timeLabel: dateTR(cashOuts[0].date),
+      title: m.kasadan(cashOuts.length),
+      body: m.kasadanGovde(pendingCashOutSummary(cashOuts, tr, dil)),
+      timeLabel: ortakBicim(dil).tarih(cashOuts[0].date),
       unread: true,
       href: CASH_OUT_INVOICES_HREF,
       group: "fatura",
@@ -419,9 +429,9 @@ async function invoiceNotifications(user: CurrentUser): Promise<PanelNotificatio
     out.push({
       id: `fatura-kasa-iki-${twice.length}-${Math.max(...twice.map((c) => c.id))}`,
       kind: "danger",
-      title: twice.length === 1 ? "Kasa alımı iki kez sayılıyor" : `${twice.length} kasa alımı iki kez sayılıyor`,
-      body: `${pendingCashOutSummary(twice, subeParasi(null))}: Aylık harcamalar'a yazılmıştı, faturası sonra geldi. Aylık harcamalar'daki kaydı silin`,
-      timeLabel: dateTR(twice[0].invoice.date),
+      title: m.ikiKez(twice.length),
+      body: m.ikiKezGovde(pendingCashOutSummary(twice, tr, dil)),
+      timeLabel: ortakBicim(dil).tarih(twice[0].invoice.date),
       unread: true,
       href: CASH_OUT_INVOICES_HREF,
       group: "fatura",
@@ -432,8 +442,8 @@ async function invoiceNotifications(user: CurrentUser): Promise<PanelNotificatio
     out.push({
       id: `fatura-kontrol-${guessed}`,
       kind: "warning",
-      title: `${guessed} fatura kontrol bekliyor`,
-      body: "Kategorisi tahminle yazıldı; doğruysa tek dokunuşla onaylayın",
+      title: m.kontrol(guessed),
+      body: m.kontrolGovde,
       timeLabel: "",
       unread: true,
       href: "/panel/faturalar?durum=kontrol",
@@ -445,8 +455,8 @@ async function invoiceNotifications(user: CurrentUser): Promise<PanelNotificatio
       // Sayı değişince (yeni ürün geldi ya da bağlandı) yeniden okunmamış görünür
       id: `fatura-urun-${unlinked}`,
       kind: "info",
-      title: `${unlinked} ürün hammaddeye bağlanmayı bekliyor`,
-      body: "Faturalardaki ürünü bir kez bağlayın; alınan miktar ve fiyat sonraki faturalardan kendiliğinden gelir",
+      title: m.urun(unlinked),
+      body: m.urunGovde,
       timeLabel: "",
       unread: true,
       href: "/panel/parasut?durum=bekleyen",
@@ -462,17 +472,17 @@ async function invoiceNotifications(user: CurrentUser): Promise<PanelNotificatio
  * işaretleri ve Z toplamları; maliyet modeli yok). Kimlik uyarının anahtarından: yeni oran ya da yeni fatura yeniden
  * okunmamış olur.
  */
-async function commissionNotifications(): Promise<PanelNotification[]> {
+async function commissionNotifications(dil: Dil): Promise<PanelNotification[]> {
   // Yemek kartı seçili şubede kullanılmıyorsa komisyon satırı yok (şube özelliği; docs/SUBE.md › Şube özellikleri)
   if (!featureInScope("yemek_karti", await currentBranchScope(), await listBranches())) return [];
   const idOf = (key: string) => `komisyon-${key.replace(/:/g, "-")}`;
   // para-ağacı: komisyon ve hakediş Türkiye'nin (yemek kartı, kanal), Türk lirası; yabancı şubede satır süzgeçle düşer
-  return (await loadCommissionAlerts()).map((a) => ({
+  return (await loadCommissionAlerts(dil)).map((a) => ({
     id: idOf(a.key),
     kind: a.level,
     title: a.title,
     body: a.body,
-    timeLabel: dateTR(a.date),
+    timeLabel: ortakBicim(dil).tarih(a.date),
     unread: true,
     href: a.href,
     group: "fatura" as const,
@@ -482,15 +492,15 @@ async function commissionNotifications(): Promise<PanelNotification[]> {
 }
 
 /** Maliyet modeli okunamadı (E-49): okunmamış sayılmaz (geçici; rozeti şişirmez), kimliği günden */
-function modelFailed(e: unknown): { priceNote: PanelNotification[]; warnings: PanelNotification[] } {
+function modelFailed(e: unknown, dil: Dil): { priceNote: PanelNotification[]; warnings: PanelNotification[] } {
   console.error("Zil: maliyet modeli okunamadı", e);
   return {
     priceNote: [
       {
         id: `uyari-model-${todayTR()}`,
         kind: "warning",
-        title: "Maliyet uyarıları yüklenemedi",
-        body: "Satış ayının uyarıları ve hammadde zammı şu an okunamadı; öbür bildirimler etkilenmedi. Zili birazdan yeniden açın.",
+        title: zilMetin(dil).maliyetYok,
+        body: zilMetin(dil).maliyetYokGovde,
         timeLabel: "",
         unread: false,
         href: "/panel",
@@ -511,11 +521,11 @@ function upcomingFailed(e: unknown): null {
   return null;
 }
 
-const paymentsFailedRow = (): PanelNotification => ({
+const paymentsFailedRow = (dil: Dil): PanelNotification => ({
   id: `odeme-okunamadi-${todayTR()}`,
   kind: "warning",
-  title: "Ödemeler yüklenemedi",
-  body: "Zamanı gelen ödemeler şu an okunamadı; zili birazdan yeniden açın.",
+  title: zilMetin(dil).odeme.yok,
+  body: zilMetin(dil).odeme.yokGovde,
   timeLabel: "",
   unread: false,
   href: "/panel/hatirlaticilar",
@@ -529,20 +539,22 @@ const paymentsFailedRow = (): PanelNotification => ({
  * "yüklenemedi" satırı durur (modelFailed). Maliyet modeli Türk lirasıdır: yabancı para birimli şube seçiliyken model
  * okunmaz, satır kurulmaz (P8).
  */
-async function modelNotifications(): Promise<{ priceNote: PanelNotification[]; warnings: PanelNotification[] }> {
+async function modelNotifications(dil: Dil): Promise<{ priceNote: PanelNotification[]; warnings: PanelNotification[] }> {
   // Maliyet modeli ve hammadde zammı işletme genelinin: şubelerle sınırlı yöneticide yalnız o da onunsa (bellRows)
   if (!ortakGorunur()) return { priceNote: [], warnings: [] };
   if (!anaParaBiriminde(kisininKapsamParasi(await currentBranchScope(), await currentBranches()))) return { priceNote: [], warnings: [] };
   const model = await loadModel();
   const month = latestSalesMonth(model);
+  // Kimlik uyarının Türkçe metninden: dil değişince okunan uyarı okunmuş kalır (iki dilin listesi aynı sırada)
+  const kimlikler = month && dil !== "tr" ? alerts(model, month, "tr").map((a) => a.title) : null;
   const warnings: PanelNotification[] = month
-    ? alerts(model, month).map((a) => ({
+    ? alerts(model, month, dil).map((a, i) => ({
         // Kimlik metinden türer: aynı uyarı okundu kalır, sayısı değişen uyarı yeniden okunmamış olur
-        id: `uyari-${month}-${a.title}`,
+        id: `uyari-${month}-${kimlikler?.[i] ?? a.title}`,
         kind: a.level,
         title: a.title,
         body: a.detail,
-        timeLabel: monthShort(month),
+        timeLabel: ortakBicim(dil).monthShort(month),
         unread: a.level !== "info",
         href: a.href ?? "/panel",
         group: "uyari" as const,
@@ -553,7 +565,7 @@ async function modelNotifications(): Promise<{ priceNote: PanelNotification[]; w
   // satır yok, öbür uyarılar yine gelir
   try {
     const a = aySonuOf(model, { today: businessDate(new Date()), target: null });
-    const bell = a ? aySonuBell(a) : null;
+    const bell = a ? aySonuBell(a, dil) : null;
     if (bell) warnings.unshift(bell);
   } catch (e) {
     console.error("[ay-sonu] zil", e);
@@ -561,7 +573,7 @@ async function modelNotifications(): Promise<{ priceNote: PanelNotification[]; w
   // Hammadde zammı: kimlik ürün sayısı ve son zam tarihinden (İstanbul günü, E-70); yeni zam ya da yeni ürün gelince
   // yeniden okunmamış olur
   const prices = await loadPriceAlerts(model).catch(() => null);
-  const zam = prices ? priceAlert(prices.changes, prices.actionable, prices.loss.totalLoss, ANA_PARA_BICIMI) : null;
+  const zam = prices ? priceAlert(prices.changes, prices.actionable, prices.loss.totalLoss, paraDilde(ANA_PARA_BICIMI, dil), dil) : null;
   const lastChange = prices?.changes.map((c) => dayTR(c.changedAt)).sort().at(-1) ?? "";
   const priceNote: PanelNotification[] =
     zam && prices
@@ -571,7 +583,7 @@ async function modelNotifications(): Promise<{ priceNote: PanelNotification[]; w
             kind: "warning",
             title: zam.title,
             body: zam.detail,
-            timeLabel: lastChange ? dateTR(lastChange) : "",
+            timeLabel: lastChange ? ortakBicim(dil).tarih(lastChange) : "",
             unread: true,
             href: zam.href,
             group: "uyari",
@@ -586,10 +598,10 @@ async function modelNotifications(): Promise<{ priceNote: PanelNotification[]; w
  * tek satır (Uyarılar). Seçili şubenin kişileri ("Tümü"de hepsi). Kimlik belgelerden ve bitişlerden türer: yeni bir belge
  * bitince ya da yaklaşınca satır yeniden okunmamış olur, gün geçti diye olmaz (src/lib/staff-docs.ts docBellRows).
  */
-async function staffDocNotifications(): Promise<PanelNotification[]> {
+async function staffDocNotifications(dil: Dil): Promise<PanelNotification[]> {
   const today = todayTR();
-  const docs = await loadDocAlerts(getDb(), today, await currentBranchScope());
-  return docBellRows(docs, today).map((r) => ({ ...r, timeLabel: "", unread: true, group: "uyari" as const }));
+  const docs = await loadDocAlerts(getDb(), today, await currentBranchScope(), dil);
+  return docBellRows(docs, today, dil).map((r) => ({ ...r, timeLabel: "", unread: true, group: "uyari" as const }));
 }
 
 /**
@@ -623,6 +635,8 @@ async function bellRows(): Promise<PanelNotification[]> {
   // yönetici-kapsamı: sube bölümler kişinin şubeleriyle okunur; işletme geneli ve sistem bölümleri aşağıda ayrılır
   const user = await getCurrentUser();
   if (!user) return [];
+  // Satırlar zili açan kişinin iletilerinin dilinde (docs/BILDIRIMLER.md › Alıcının dili)
+  const dil = iletiDiliCoz(user);
   // Bir bölüm okunamazsa (Neon uyanırken zaman aşımı) sessizce boş görünmez: günlüğe yazılır ve kendi grubunda
   // "{Grup} yüklenemedi" satırı olur (src/lib/bell-failed.ts; bulgu 88). Satır okunmamış sayılmaz
   const failed: BellPart[] = [];
@@ -652,40 +666,42 @@ async function bellRows(): Promise<PanelNotification[]> {
     safe("guvenlik", newDeviceBellRows(user)),
     safe("magaza", magazaBell(user)),
   ]);
-  if (user.role !== "admin") return [...failedBellRows(failed, user.role, todayTR()), ...devices, ...cash, ...kontrol, ...mine, ...recipes, ...magaza, ...ops]; // yönetici-kapsamı: sube sınırlı yönetici aşağıda devam eder
+  if (user.role !== "admin") return [...failedBellRows(failed, user.role, todayTR(), dil), ...devices, ...cash, ...kontrol, ...mine, ...recipes, ...magaza, ...ops]; // yönetici-kapsamı: sube sınırlı yönetici aşağıda devam eder
   // Maliyet modeli zilin en ağır okuması: düşerse (E-49) öbür maddeler yine gelir, modelNotifications kendi satırını
   // koyar. Ödemeler de öyle: okunamazsa "Ödemeler yüklenemedi" satırı (upcomingFailed). AsilPOS'un gün sonu reddedildiyse
   // ve Uzaktan ya da site kasanın anahtarını reddediyorsa Sistem başlığında (src/server/bell/asilpos.ts)
   const [costs, upcoming, invoices, system, unpriced, holds, commission, recipients, asilpos, anahtar, kasaSurum, vardiya, staffDocs] = await Promise.all([
     // para-ağacı: maliyet modelinin satırları yalnız ana para biriminde kurulur; yabancı şubede model hiç okunmaz
-    modelNotifications().catch(modelFailed),
+    modelNotifications(dil).catch((e: unknown) => modelFailed(e, dil)),
     // Şube seçiliyken o şubenin ve işletme genelinin ödemeleri (docs/SUBE.md › Ödemeler)
     // Ödemeler ve faturalar alanının kapsamı (şube ayrımı parça 4): şube kipinde şubenin ve işletme genelinin
     // şube-ayrımı: alan.odemeler
     areaScope("odemeler")
-      .then((branch) => loadUpcoming(undefined, { branch }))
+      .then((branch) => loadUpcoming(undefined, { branch, dil }))
       .catch(upcomingFailed),
     safe("fatura", invoiceNotifications(user)),
-    safe("sistem", sinirli ? yok : systemNotifications()),
-    safe("fiyatsiz", isletme ? unpricedNotifications() : yok),
-    safe("bekletme", isletme ? holdNotifications() : yok),
-    safe("komisyon", isletme ? commissionNotifications() : yok),
-    safe("alici", recipientNotifications()),
-    safe("asilpos", asilposRejectionBell()),
-    safe("asilpos", sinirli ? yok : asilposAnahtarBell()),
+    safe("sistem", sinirli ? yok : systemNotifications(dil)),
+    safe("fiyatsiz", isletme ? unpricedNotifications(dil) : yok),
+    safe("bekletme", isletme ? holdNotifications(dil) : yok),
+    safe("komisyon", isletme ? commissionNotifications(dil) : yok),
+    safe("alici", recipientNotifications(dil)),
+    safe("asilpos", asilposRejectionBell(undefined, undefined, undefined, dil)),
+    safe("asilpos", sinirli ? yok : asilposAnahtarBell(undefined, undefined, undefined, dil)),
     // Geride kalan kasa sürümü (TUT-1 PR-6): kanalın son sürümünden bir günden uzun geride kalan kasa
-    safe("asilpos", sinirli ? yok : kasaSurumBell()),
+    safe("asilpos", sinirli ? yok : kasaSurumBell(undefined, undefined, undefined, dil)),
     // Gelecek haftanın vardiyası yazılmadıysa (Perşembe 18:00'den Pazar'a; docs/VARDIYA.md › Bildirimler)
-    safe("vardiya", currentBranchScope().then((scope) => vardiyaBell(scope))),
-    safe("belge", staffDocNotifications()),
+    safe("vardiya", currentBranchScope().then((scope) => vardiyaBell(scope, undefined, dil))),
+    safe("belge", staffDocNotifications(dil)),
   ]);
-  const lost = failedBellRows(failed, user.role, todayTR());
+  const lost = failedBellRows(failed, user.role, todayTR(), dil);
 
   // En çok 8 satır; sığmayanlar "N ödeme daha" özetinde, gecikmiş sayısıyla (rozet; src/lib/bell-payments.ts, bulgu 96).
   // Ödemeler işletme geneli, Türk lirası; yabancı şubede satırlar süzgeçle düşer (Ödemeler kapalı)
-  const tr = subeParasi(null);
-  const payments: PanelNotification[] = paymentBellRows(upcoming?.items ?? [], tr);
-  if (!upcoming) payments.push(paymentsFailedRow());
+  const m = zilMetin(dil).odeme;
+  const { num } = ortakBicim(dil);
+  const tr = paraDilde(subeParasi(null), dil);
+  const payments: PanelNotification[] = paymentBellRows(upcoming?.items ?? [], tr, undefined, dil);
+  if (!upcoming) payments.push(paymentsFailedRow(dil));
   // İşletme geneli ödemeler şube seçiliyken ("Yalnız not" kipi, varsayılan) şubenin listesinde ve zilinde yok; ödeme kaçmasın
   // diye tek satırda sayılır, tutar ve ad yazılmaz (şube ayrımı 2, 2 Aralık 2026)
   // Yalnız zamanı gelmiş olanlar sayılır (vadesi uzak kalem zili boşuna okunmamış göstermesin; zilin kuralı `paymentBellRows`
@@ -696,8 +712,8 @@ async function bellRows(): Promise<PanelNotification[]> {
     payments.push({
       id: `odeme-isletme-geneli-${due}-${late}`,
       kind: late ? "danger" : "info",
-      title: late ? `${num(due)} işletme geneli ödeme, ${num(late)} gecikmiş · Tümü'de` : `${num(due)} işletme geneli ödeme yaklaşıyor · Tümü'de`,
-      body: "Bu şubenin listesinde değil; Tümü'ne geçince Ödemeler'de görünür.",
+      title: m.isletme(num(due), late ? num(late) : null),
+      body: m.isletmeGovde,
       timeLabel: "",
       unread: true,
       href: `/panel/hatirlaticilar?${BRANCH_PARAM}=${ALL_BRANCHES}`,
@@ -712,8 +728,8 @@ async function bellRows(): Promise<PanelNotification[]> {
     payments.push({
       id: `odeme-kasa-${kasa.count}-${kasa.total}`,
       kind: "info",
-      title: `Kasadan tedarikçiye ${num(kasa.count)} ödeme hesaba işlenmedi (${tr.tl(kasa.total, 2)})`,
-      body: "Tedarikçinin hesabına ödeme olarak işleyin ya da ayrı tutun.",
+      title: m.kasadan(num(kasa.count), tr.tl(kasa.total, 2)),
+      body: m.kasadanGovde,
       timeLabel: "",
       unread: true,
       href: "/panel/tedarikciler?kasa=1",

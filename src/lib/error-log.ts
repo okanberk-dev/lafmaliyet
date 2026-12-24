@@ -6,18 +6,16 @@
  * yok: tarayıcı bileşenleri de içe aktarabilir (tests/csp.test.ts). Yazan: src/server/errors/store.ts.
  */
 
+import type { Dil } from "./dil";
+import { ozetEpostaMetin } from "./ozet-eposta-metin";
+
 export type ErrorSource = "server" | "action" | "client" | "csp";
 export type ErrorLevel = "error" | "warning";
 
 export const ERROR_SOURCES: readonly ErrorSource[] = ["server", "action", "client", "csp"];
 
 /** Ekrandaki ve e-postadaki adları */
-export const SOURCE_LABELS: Record<ErrorSource, string> = {
-  server: "Sunucu",
-  action: "İşlem",
-  client: "Tarayıcı",
-  csp: "CSP",
-};
+export const SOURCE_LABELS: Record<ErrorSource, string> = ozetEpostaMetin.tr.sistem.kaynak;
 
 /** Kayda girecek hata (temizlenmemiş) */
 export interface ErrorEntry {
@@ -611,16 +609,16 @@ export function seenText(at: Date, now: Date): string {
 export const alertKey = (day: string) => `hata-kaydi:${day}`;
 
 /** Kritik hata e-postasının maddesi: ilk hatanın kısa iletisi, kaynağı, yeri */
-export function alertItem(e: Pick<CleanEntry, "source" | "name" | "message" | "path" | "route" | "digest">, at: Date): { key: string; title: string; body: string } {
+export function alertItem(e: Pick<CleanEntry, "source" | "name" | "message" | "path" | "route" | "digest">, at: Date, dil: Dil = "tr"): { key: string; title: string; body: string } {
   const time = at.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
   const where = e.route ?? e.path;
   const first = e.message.split("\n")[0];
   return {
     key: alertKey(trDay(at)),
-    title: `Panelde hata: ${cut(first, 90)}`,
+    title: ozetEpostaMetin(dil).sistem.panelHata(cut(first, 90)),
     body: [
-      `${SOURCE_LABELS[e.source]}${where ? ` · ${where}` : ""} · ${time}${e.digest ? ` · hata kodu ${e.digest}` : ""}.`,
-      "Bugün başka hata olursa ayrı e-posta gelmez; hepsi sayısı, ilk ve son görülüşüyle Ayarlar › Hata kaydı'nda.",
+      `${ozetEpostaMetin(dil).sistem.kaynak[e.source]}${where ? ` · ${where}` : ""} · ${time}${e.digest ? ` · ${ozetEpostaMetin(dil).sistem.hataKodu(e.digest)}` : ""}.`,
+      ozetEpostaMetin(dil).sistem.gundeBir,
     ].join(" "),
   };
 }

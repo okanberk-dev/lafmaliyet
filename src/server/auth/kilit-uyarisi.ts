@@ -4,11 +4,14 @@ import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { after } from "next/server";
 
 import { isAnaAdmin } from "@/lib/asil-yonetici";
+import type { Dil } from "@/lib/dil";
 import { dateTimeTR } from "@/lib/format";
-import { KILIT_EPOSTA_ARALIK_DK } from "@/lib/giris-kilidi";
+import { KILIT_EPOSTA_ARALIK_DK, kilitSuresi } from "@/lib/giris-kilidi";
+import { guvenlikEpostaMetin } from "@/lib/hesap-eposta-metin";
 import { todayTR } from "@/lib/reminders";
 import { appUrl } from "@/server/auth/tokens";
 import { getDb, schema as s } from "@/server/db";
+import { iletiDiliOf } from "@/server/dil";
 import { emailLayout, esc, FONT } from "@/server/notify/digest-template";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
@@ -22,7 +25,21 @@ import { loadNotifySettings } from "@/server/notify/settings";
  * Parola, IP ve tarayıcı kimliği e-postaya yazılmaz.
  */
 
-export async function kilitUyarisi(user: { id: number; name: string; email: string; role: string }, k: { where: string; sure: string; seri: number }): Promise<void> {
+/** `where`: hatalı girişin yeri, işlem geçmişindeki Türkçesiyle; `dakika`: kilidin süresi, `yalnizCihaz`: yalnız denenen cihaz kilitli */
+interface Kilit {
+  where: string;
+  dakika: number;
+  yalnizCihaz?: boolean;
+  seri: number;
+}
+
+/** Yerin sözü alıcının dilinde; kataloğun tanımadığı yer yazıldığı gibi */
+function yerSozu(where: string, dil: Dil): string {
+  const anahtar = (Object.keys(guvenlikEpostaMetin.tr.yer) as (keyof typeof guvenlikEpostaMetin.tr.yer)[]).find((k) => guvenlikEpostaMetin.tr.yer[k] === where);
+  return anahtar ? guvenlikEpostaMetin(dil).yer[anahtar] : where;
+}
+
+export async function kilitUyarisi(user: { id: number; name: string; email: string; role: string }, k: Kilit): Promise<void> {
   if (!isAnaAdmin(user)) return;
   if (!isEmailConfigured()) return;
   const [hak] = await getDb()
@@ -39,10 +56,11 @@ export async function kilitUyarisi(user: { id: number; name: string; email: stri
   }
 }
 
-async function kilitEpostasiGonder(user: { id: number; name: string; email: string }, k: { where: string; sure: string; seri: number }, at: Date): Promise<void> {
+async function kilitEpostasiGonder(user: { id: number; name: string; email: string }, k: Kilit, at: Date): Promise<void> {
   try {
-    const settings = await loadNotifySettings();
-    const mail = renderKilitUyarisi({ name: user.name, ...k, at, base: appUrl() });
+    const [settings, dil] = await Promise.all([loadNotifySettings(), iletiDiliOf(user.id)]);
+    const sure = kilitSuresi(k.dakika, dil);
+    const mail = renderKilitUyarisi({ name: user.name, where: k.where, sure: k.yalnizCihaz ? guvenlikEpostaMetin(dil).kilit.yalnizCihaz(sure) : sure, seri: k.seri, at, base: appUrl(), dil });
     const res = await sendEmail({ from: resolveFrom(settings.from), to: [user.email], ...mail, idempotencyKey: `hesap-kilidi-${user.id}-${at.getTime()}` });
     if (!res.ok) console.error("[giriş] kilit e-postası gitmedi:", res.error);
   } catch (e) {
@@ -51,30 +69,33 @@ async function kilitEpostasiGonder(user: { id: number; name: string; email: stri
 }
 
 /** E-postanın metni: ne zaman, nerede, ne kadar; kendisi değilse ne yapacağı */
-export function renderKilitUyarisi(i: { name: string; where: string; sure: string; seri: number; at: Date; base: string }) {
-  const subject = "Hesabınız hatalı girişler yüzünden kilitlendi";
+export function renderKilitUyarisi(i: { name: string; where: string; sure: string; seri: number; at: Date; base: string; dil?: Dil }) {
+  const dil = i.dil ?? "tr";
+  const g = guvenlikEpostaMetin(dil);
+  const m = g.kilit;
+  const subject = m.konu;
   const link = `${i.base}/panel/hesap`;
   const when = dateTimeTR(i.at).replace(/\u00a0/g, " ");
-  const first = i.name.trim().split(/\s+/)[0] || "Merhaba";
-  const lead = `${first}, ${when} itibarıyla Asil yönetim panelindeki hesabınıza art arda hatalı giriş denendi (${i.where}). Hesap ${i.sure} kilitlendi${i.seri > 1 ? `; bu, art arda ${i.seri}. kilit` : ""}.`;
-  const advice =
-    "Siz değilseniz parolanızı değiştirin ve iki adımlı doğrulamayı açın (Yönetim konsolu › Yöneticiler). Daha önce giriş yaptığınız cihazlar bu kilitten etkilenmez. Bu e-posta saatte en çok bir kez gelir.";
+  const first = i.name.trim().split(/\s+/)[0] || g.merhaba;
+  const lead = `${m.cumle(first, when, yerSozu(i.where, dil))} ${m.kilitlendi(i.sure, i.seri)}`;
+  const advice = m.oneri;
   const p = `margin:12px 0 0;font-family:${FONT};font-size:15px;line-height:22px;color:#3f3f46`;
   const html = emailLayout({
     subject,
-    preheader: `Hesap ${i.sure} kilitlendi`,
-    brandSub: "Güvenlik bildirimi",
+    preheader: m.on(i.sure),
+    brandSub: g.ustSatir,
+    dil,
     today: todayTR(i.at),
-    footer: "Bu e-posta, hesabınız hatalı giriş denemeleri yüzünden kilitlendiği için hesabınızın adresine gönderildi.",
-    card: `<div style="font-family:${FONT};font-size:13px;line-height:18px;color:#71717a;font-weight:600">Hesap kilidi</div>
+    footer: m.altNot,
+    card: `<div style="font-family:${FONT};font-size:13px;line-height:18px;color:#71717a;font-weight:600">${esc(m.ust)}</div>
     <h1 style="margin:4px 0 10px;font-family:${FONT};font-size:22px;line-height:28px;font-weight:600;letter-spacing:-0.02em;color:#171717">${esc(subject)}</h1>
     <p style="margin:0;font-family:${FONT};font-size:15px;line-height:22px;color:#3f3f46">${esc(lead)}</p>
     <p style="${p}">${esc(advice)}</p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px">
       <tr><td align="center" bgcolor="#171717" style="border-radius:14px;background:#171717">
-        <a href="${esc(link)}" style="display:block;padding:15px 20px;font-family:${FONT};font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:14px">Hesabım</a>
+        <a href="${esc(link)}" style="display:block;padding:15px 20px;font-family:${FONT};font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:14px">${esc(m.dugme)}</a>
       </td></tr>
     </table>`,
   });
-  return { subject, html, text: [subject, "", lead, advice, "", `Hesabım: ${link}`].join("\n") };
+  return { subject, html, text: [subject, "", lead, advice, "", `${m.dugme}: ${link}`].join("\n") };
 }

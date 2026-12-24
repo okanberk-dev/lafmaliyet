@@ -123,6 +123,7 @@ test("Onaylar: kafenin kapalı olduğu gün ile işlemi bitmiş gün ayrı sözl
 const TEKILI_GEREKMEYEN = new Set<string>([
   // Sabit sınır ve süre
   "girisMetin.davet.enAzSimdi()",
+  "ozetEpostaMetin.belge.bitiyor()",
   "girisMetin.davet.enAz()",
   "hesapMetin.parola.enAzSimdi()",
   "kasaHata.enCokGunSecilebilir()",

@@ -59,7 +59,7 @@ test("zil: maliyet modeli düşünce öbür maddeler gelir; menü okuma hatasın
   const bell = read("src/server/actions/notifications.ts");
   const action = bell.slice(bell.indexOf("export async function loadPanelNotifications"));
   // Yöneticinin Promise.all'ında catch'siz üye yok; model kendi satırını koyar
-  assert.match(action, /modelNotifications\(\)\.catch\(modelFailed\),/);
+  assert.match(action, /modelNotifications\(\)\.catch\(\(e: unknown\) => modelFailed\(e\)\),/);
   assert.doesNotMatch(action, /\bloadModel\(\)/);
   const all = action.slice(action.indexOf("await Promise.all(["), action.indexOf("]);", action.indexOf("await Promise.all([")));
   // Her üye ya kendi catch'iyle ya da safe(…) ile (düşen bölüm "… yüklenemedi" satırı olur; bulgu 88)

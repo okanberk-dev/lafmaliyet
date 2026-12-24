@@ -155,7 +155,7 @@ test("sayfa: açık ekranın şubesi gider; sunucu yalnız bilinen etkin şubeyi
   assert.match(code("src/server/ai/assistant/handler.ts"), /deps\.setup\(parsed\.data\.page, me\)/);
   const service = code("src/server/ai/assistant/service.ts");
   // Ekranın kapsamı tek yerde çözülür (araçlar, fişin veri bloğu ve asistanın fiş yüklemesi aynı kuralı kullanır)
-  assert.match(service, /const branch = await ekranKapsami\(page\?\.branch\);/);
+  assert.match(service, /const \[branch, dil\] = await Promise\.all\(\[ekranKapsami\(page\?\.branch\), istekDili\(\)\]\);/);
   const kapsam = code("src/server/ekran-kapsami.ts");
   assert.match(kapsam, /const shown = screenBranch\(sube, cookie\.branches\);/);
   assert.match(kapsam, /return shown !== null && shown !== cookie\.scope \? branchScope\(shown\) : cookie;/);

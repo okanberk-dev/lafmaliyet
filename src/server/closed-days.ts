@@ -31,7 +31,7 @@ import type { Dil } from "@/lib/dil";
 import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { countedTillIds, switchDayFor } from "@/lib/pos/tills";
-import { zBosluguMetin } from "@/lib/istek-notu-metin";
+import { kapaliOlayMetin, zBosluguMetin } from "@/lib/istek-notu-metin";
 import { addDays, longDateTR } from "@/lib/reminders";
 import type { StaffRequestStatus } from "@/lib/staff-requests";
 import type { CurrentUser } from "@/server/auth/dal";
@@ -357,7 +357,7 @@ export async function writeClosedDay(tx: Tx, admin: { id: number; name: string }
 async function dropClosedMark(tx: Tx, row: { id: number; dateFrom: string; dateTo: string }, why: string, now: Date, branchId: string) {
   await tx.delete(s.specialDays).where(eq(s.specialDays.id, row.id));
   await revokeFor(tx, row.id, why, now);
-  await logIn(tx, null, "Kapalı gün işareti kaldırıldı (kanıt geldi)", `${longDateTR(row.dateFrom)} · ${why}`, branchId);
+  await logIn(tx, null, "Kapalı gün işareti kaldırıldı (kanıt geldi)", kapaliOlayMetin.tr.kaldirildi(longDateTR(row.dateFrom), why), branchId);
 }
 
 /**
@@ -408,7 +408,7 @@ async function clearClosedMark(tx: Tx, row: typeof s.specialDays.$inferSelect, b
   }
   await revokeFor(tx, row.id, why, now);
   const name = branches.find((b) => b.id === branchId)?.name ?? branchId;
-  await logIn(tx, null, "Kapalı gün işareti kaldırıldı (kanıt geldi)", [longDateTR(day), `${name}: ${why}`, kept.length ? `${kept.join(", ")} kapalı kalıyor` : null].filter(Boolean).join(" · "), branchId);
+  await logIn(tx, null, "Kapalı gün işareti kaldırıldı (kanıt geldi)", kapaliOlayMetin.tr.kaldirildi(longDateTR(day), [kapaliOlayMetin.tr.subede(name, why), kept.length ? kapaliOlayMetin.tr.kapaliKalan(kept.join(", ")) : null].filter(Boolean).join(" · ")), branchId);
 }
 
 /** Şubenin bu günkü bekleyen kapalı gün bildirimleri kapanır (öteki şubeninkiler bekler) */
@@ -435,7 +435,7 @@ export async function onReportSaved(
   await supersedeClosedRequests(tx, date, branchId, "Kasa raporu girildi", now);
   for (const row of await coveringRows(tx, date, branchId)) {
     if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, branchId, "kasa raporu girildi", now);
-    else await logIn(tx, null, "Kapalı aralığa rapor girildi", `Kapalı aralığın içindeki ${longDateTR(date)} gününe rapor girildi; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin`, branchId);
+    else await logIn(tx, null, "Kapalı aralığa rapor girildi", kapaliOlayMetin.tr.araligaRapor(longDateTR(date)), branchId);
   }
 }
 
@@ -467,7 +467,7 @@ export async function onAsilposDaySaved(
   for (const row of await coveringRows(tx, date, branchId)) {
     if (soldSince && row.createdAt >= soldSince) continue;
     if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, branchId, why, now);
-    else await logIn(tx, null, "Kapalı aralığa rapor girildi", `Kapalı aralığın içindeki ${longDateTR(date)} günü için ${why}; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin`, branchId);
+    else await logIn(tx, null, "Kapalı aralığa rapor girildi", kapaliOlayMetin.tr.araligaKanit(longDateTR(date), why), branchId);
   }
 }
 
@@ -497,12 +497,12 @@ export async function onNextReport(tx: Tx, report: { date: string; branchId: str
   if (gap?.level === "red") {
     for (const row of rows) {
       if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, report.branchId, zBosluguMetin.tr.kalkti(gap.text), now);
-      else await logIn(tx, null, "Kapalı aralığa rapor girildi", `${longDateTR(day)} kapalı işaretli ama ${gap.text}; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin`, report.branchId);
+      else await logIn(tx, null, "Kapalı aralığa rapor girildi", kapaliOlayMetin.tr.araligaBosluk(longDateTR(day), gap.text), report.branchId);
     }
     return;
   }
   const opening = openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: report.date, opening: report.openingCash }, await kayitParasi(report.branchId));
-  if (opening && !opening.ok) await logIn(tx, null, "Kapalı gün: açılış devirle tutmuyor", `${longDateTR(day)} kapalı işaretli; ${opening.text}`, report.branchId);
+  if (opening && !opening.ok) await logIn(tx, null, "Kapalı gün: açılış devirle tutmuyor", kapaliOlayMetin.tr.acilis(longDateTR(day), opening.text), report.branchId);
 }
 
 // ---------------------------------------------------------------- Okuyucular

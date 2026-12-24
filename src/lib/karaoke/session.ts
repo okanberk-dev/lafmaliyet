@@ -269,12 +269,13 @@ export function pushMessages(
   events: readonly { event: KaraokeEvent; r: Pick<SiteReservation, "startsAt" | "endsAt" | "guests" | "status" | "paymentStatus">; busyUntil?: number | null }[],
   nowMs: number, dil: Dil = "tr",
 ): { title: string; body: string; event: KaraokeEvent }[] {
+  const soz = karaokeOrtakMetin(dil);
   const messages = events.map(({ event, r, busyUntil }) => ({
     event,
     ...eventMessage(event, { startsAt: Date.parse(r.startsAt), endsAt: Date.parse(r.endsAt), guests: r.guests, name: null, status: r.status, paymentStatus: r.paymentStatus }, nowMs, busyUntil, dil),
   }));
   if (messages.length <= 3) return messages;
-  return [{ title: `${messages.length} karaoke güncellemesi`, body: messages.slice(0, 2).map((m) => `${m.title}: ${m.body}`).join(" · "), event: "created" }];
+  return [{ title: soz.guncelleme(messages.length), body: messages.slice(0, 2).map((m) => `${m.title}: ${m.body}`).join(" · "), event: "created" }];
 }
 
 // ---------------------------------------------------------------- Sayaç
