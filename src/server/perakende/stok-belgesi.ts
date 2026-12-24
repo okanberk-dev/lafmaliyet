@@ -2905,9 +2905,9 @@ export async function kasaSonucuYaz(subeId: string, g: KasaSonucu, db: DB = getD
 
 /**
  * Kasanın farkı geçersiz kalan, uygulanmamış sayımı yeni sürümle kasaya döndürür: sayılmayan satırlar, beklenen, fark, sonuç ve
- * onay silinir; kasa farkı yeniden hesaplar, yetkili yeniden onaylar. İşlem geçmişini çağıran yazar
+ * onay silinir; kasa farkı yeniden hesaplar, yetkili yeniden onaylar. İşlem geçmişini çağıran yazar. Dönen: yeni sürüm
  */
-export async function sayimiKasayaDondur(tx: Tx, b: Belge, hedef: BelgeDurumu, kasaBildirimleri: Belge["kasaBildirimleri"], an: Date): Promise<void> {
+export async function sayimiKasayaDondur(tx: Tx, b: Belge, hedef: BelgeDurumu, kasaBildirimleri: Belge["kasaBildirimleri"], an: Date): Promise<number> {
   const sr = s.magazaStokBelgeSatirlari;
   await tx.delete(sr).where(and(eq(sr.belgeId, b.id), eq(sr.sayilmadi, true)));
   await tx.update(sr).set({ beklenen: null, fark: null, hareketGordu: null, kasadaYok: false }).where(eq(sr.belgeId, b.id));
@@ -2916,6 +2916,7 @@ export async function sayimiKasayaDondur(tx: Tx, b: Belge, hedef: BelgeDurumu, k
     .update(s.magazaStokBelgeleri)
     .set({ durum: hedef, ...ys, sayilmayanlar: null, onaylayanId: null, onaylayanAdi: null, onaylandiAt: null, ...KASA_SONUCU_YOK, kasaBildirimleri, updatedAt: an })
     .where(eq(s.magazaStokBelgeleri.id, b.id));
+  return ys.surum;
 }
 
 /**

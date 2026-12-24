@@ -6,6 +6,7 @@ import { gecis, type BelgeDurumu, type BelgeTuru } from "@/lib/perakende/stok-be
 import { ARSIV_SAYFA_EN_COK, DEVIR_SEVIYESI, duzeltmeleriIsle, imlecYaz, LISTE_EN_COK_BAYT, type GecisGovdesi, type SiraAnahtari } from "@/lib/perakende/stok-kasa";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
+import type { DevirOncesi } from "@/server/db/schema/perakende";
 
 import { gecmiseYaz, KASA, KasaBelgeHatasi, sayimiKasayaDondur, subeninUrunleri, type Belge, type KasaBildirimKaydi, type Tx } from "./stok-belgesi";
 import { stokSubesi } from "./stok-kasa";
@@ -84,7 +85,7 @@ const GECIS_ANAHTAR_EN_COK = 64;
 
 export interface GecisSonucu {
   tekrar: boolean;
-  /** Bu şubede olmayan, ya da uygulanmış sayılamayan (iptal, yeniden sayılan) belge */
+  /** Bu şubede olmayan, ya da uygulanmış sayılamayan (iptal, yeniden sayılan, onaylanmamış) belge */
   yok: number[];
   baskaKasa: number[];
   /** Günlük satırının sayıları */
@@ -100,7 +101,9 @@ const GECIS_ADI = { deneme_bitti: "Deneme bitti: stok belgeleri gerçek stok old
 /**
  * Denemenin devri mesajı, tek işlemde (sözleşme › `gecis`). Önce şube, sonra ilgili bütün belgeler kimlik sırasıyla kilitlenir;
  * aynı anda gelen ikinci istek birincinin yazdığını görür. Mesaj yeniden, ters sırayla ya da parça parça gelse de sonuç aynıdır:
- * belge bir kez gerçek olur ve geri dönmez, ürünün düzeltmesini yalnız ANI DAHA YENİ mesajın düzeltmesi korur
+ * belge bir kez gerçek olur ve geri dönmez, ürünün düzeltmesini yalnız ANI DAHA YENİ mesajın düzeltmesi korur. Mesajın andığı
+ * her belgeyi kasa uygulamıştır (yalnız düzeltmenin andığını da): o sayım kasaya dönmez, önce gelen parça döndürdüyse önceki
+ * onayıyla geri alınır
  */
 export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb()): Promise<GecisSonucu> {
   return db.transaction(async (tx) => {
@@ -127,7 +130,7 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
       const b = belgeler.get(id);
       if (!b) yok.push(id);
       else if (b.kasaKimligi && b.kasaKimligi !== g.kasa) baskaKasa.push(id);
-      else if (listede.has(id) && b.durum !== "uygulandi" && !gecis("kasa_uyguladi", b.tur as BelgeTuru, b.durum as BelgeDurumu).ok) yok.push(id);
+      else if (b.durum !== "uygulandi" && !gecis("kasa_uyguladi", b.tur as BelgeTuru, b.durum as BelgeDurumu).ok && !devirOncesi(b)) yok.push(id);
       else bizim.push(b);
     }
     const sonuc: GecisSonucu = { tekrar: false, yok, baskaKasa, gercek: 0, duzeltilen: 0, dondu: 0 };
@@ -148,11 +151,12 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
     const simdi = new Date();
     const yazilacak: [number, number, number, number][] = [];
     const uygulanmayanlar: [number, number, string][] = [];
-    for (const b of yeniler) {
+    for (const anilanBelge of yeniler) {
+      const oncesi = devirOncesi(anilanBelge);
+      const b = oncesi ? await devirdenGeriAl(tx, anilanBelge, oncesi, simdi) : anilanBelge;
       const l = listede.get(b.id);
       const kayit = b.kasaBildirimleri?.gecis;
-      // Kasada bekleyen ya da yeniden sayılan sayımın farkı zaten yeniden hesaplanır
-      const duzelt = ["uygulandi", "onaylandi", "geri_cekildi"].includes(b.durum) ? duzeltmeler.get(b.id) : undefined;
+      const duzelt = duzeltmeler.get(b.id);
       const d = duzeltmeleriIsle(kayit?.duzeltilen, g.an.getTime(), [...(duzelt?.keys() ?? [])]);
       for (const u of d.yazilacak) yazilacak.push([b.id, u, ...duzelt!.get(u)!]);
       const yeni = l !== undefined && (b.durum !== "uygulandi" || b.egitim === true);
@@ -183,13 +187,17 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
     await uygulanmayanlariYaz(tx, uygulanmayanlar);
     const duz = sonuc.gercek ? await tekAcilisBirak(tx, subeId, simdi) : 0;
     if (g.neden === "deneme_bitti") {
+      const uygulanan = new Set(bizim.map((b) => b.id));
       for (const b of kilitli) {
-        if (listede.has(b.id) && !yok.includes(b.id)) continue;
+        // Kasa yalnız uyguladığı sayımı düzeltir: bu sürümü başka mesajda düzeltilen de uygulanmıştır, onu anan parça yoldadır
+        const kayit = b.kasaBildirimleri?.gecis;
+        if (uygulanan.has(b.id) || (kayit?.duzeltilen?.length && kayit.surum === b.surum)) continue;
         if (b.egitim !== true || (b.kasaKimligi && b.kasaKimligi !== g.kasa)) continue;
         const gc = gecis("kasa_deneme_bitti", b.tur as BelgeTuru, b.durum as BelgeDurumu);
         if (!gc.ok) continue;
-        const [guncel] = await tx.select({ kasaBildirimleri: t.kasaBildirimleri }).from(t).where(eq(t.id, b.id));
-        await sayimiKasayaDondur(tx, b, gc.hedef, guncel.kasaBildirimleri, simdi);
+        const oncesi = b.durum === "onaylandi" ? await onayiSakla(tx, b) : devirOncesi(b);
+        const surum = await sayimiKasayaDondur(tx, b, gc.hedef, b.kasaBildirimleri, simdi);
+        if (oncesi) await tx.update(t).set({ kasaBildirimleri: { ...b.kasaBildirimleri, devir: { surum, anahtar: g.anahtar, oncesi } } }).where(eq(t.id, b.id));
         sonuc.dondu++;
       }
     }
@@ -204,6 +212,67 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
     }
     return sonuc;
   });
+}
+
+/**
+ * Devrin kasaya döndürdüğü onaylı sayımın önceki onayı ve satırları. Mesajlar parça parça ve ters sırayla gelir: döndüren parça
+ * sayımın kasada uygulandığını bilmiyor olabilir. Panelde yeniden açılan, iptal edilen ya da yeniden onaylanan sayım yeni sürüm
+ * alır, saklanan onay geçersizdir (null)
+ */
+function devirOncesi(b: Belge): DevirOncesi | null {
+  const d = b.kasaBildirimleri?.devir;
+  return d?.oncesi && d.surum === b.surum && (b.durum === "kasada" || b.durum === "incelemede") ? d.oncesi : null;
+}
+
+async function onayiSakla(tx: Tx, b: Belge): Promise<DevirOncesi> {
+  const sr = s.magazaStokBelgeSatirlari;
+  const rows = await tx.select().from(sr).where(eq(sr.belgeId, b.id)).orderBy(asc(sr.urunId));
+  return {
+    sonucAt: b.sonucAt?.toISOString() ?? null,
+    disarida: b.disarida,
+    sayilmayanlar: b.sayilmayanlar,
+    onaylayanId: b.onaylayanId,
+    onaylayanAdi: b.onaylayanAdi,
+    onaylandiAt: b.onaylandiAt?.toISOString() ?? null,
+    satirlar: rows.map((r) => [r.urunId, r.beklenen, r.fark, r.hareketGordu, r.kasadaYok, r.sayilmadi, r.karar]),
+  };
+}
+
+/** Kasanın uyguladığını söylediği sayım, devirden önceki onayına ve satırlarına döner. Sürüm geri alınmaz: şubenin işareti hep artar */
+async function devirdenGeriAl(tx: Tx, b: Belge, o: DevirOncesi, simdi: Date): Promise<Belge> {
+  const t = s.magazaStokBelgeleri;
+  const sr = s.magazaStokBelgeSatirlari;
+  // Araya giren sonucun sayılmayan satırları; sayılan satırlar sürüm değişmediği için aynıdır, kasanın değerleri geri yazılır
+  await tx.delete(sr).where(and(eq(sr.belgeId, b.id), eq(sr.sayilmadi, true)));
+  await tx.execute(sql`
+    insert into ${sr} (belge_id, urun_id, sayilan, beklenen, fark, hareket_gordu, kasada_yok, sayilmadi, karar)
+    select ${b.id}::int, (x->>0)::int, 0, (x->>1)::int, (x->>2)::int, (x->>3)::boolean, (x->>4)::boolean, (x->>5)::boolean, x->>6
+      from jsonb_array_elements(${JSON.stringify(o.satirlar)}::jsonb) as x
+    on conflict (belge_id, urun_id) do update
+      set beklenen = excluded.beklenen, fark = excluded.fark, hareket_gordu = excluded.hareket_gordu, kasada_yok = excluded.kasada_yok, karar = excluded.karar`);
+  const kasaBildirimleri = Object.fromEntries(Object.entries(b.kasaBildirimleri).filter(([tur]) => tur !== "devir"));
+  const an = (x: string | null) => (x ? new Date(x) : null);
+  const [r] = await tx
+    .update(t)
+    .set({
+      durum: "onaylandi",
+      egitim: true,
+      sonucAt: an(o.sonucAt),
+      disarida: o.disarida,
+      sayilmayanlar: o.sayilmayanlar,
+      // Kişi bu arada silindiyse boş; adı kalır
+      onaylayanId: sql`(select ${s.users.id} from ${s.users} where ${s.users.id} = ${o.onaylayanId})`,
+      onaylayanAdi: o.onaylayanAdi,
+      onaylandiAt: an(o.onaylandiAt),
+      kasaDurumNeden: null,
+      kasaDurumSayi: null,
+      kasaDurumAt: null,
+      kasaBildirimleri,
+      updatedAt: simdi,
+    })
+    .where(eq(t.id, b.id))
+    .returning();
+  return r;
 }
 
 /** Sayım satırlarının yeni beklenen miktarı ve farkı (tek sorgu); satırı olmayan ürün sayılmamış satır olarak açılır. Değişen satır sayısı */

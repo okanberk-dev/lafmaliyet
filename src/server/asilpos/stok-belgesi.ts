@@ -22,6 +22,7 @@ import {
   type SonucGovdesi,
   type UygulandiGovdesi,
 } from "@/lib/perakende/stok-kasa";
+import { anSaklanabilir } from "@/lib/perakende/stok-belgesi";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb, type DB } from "@/server/db";
 import { magazaBelgesiniBildir } from "@/server/notify/magaza-belge-push";
@@ -170,7 +171,8 @@ async function uygulananlariSun(input: Omit<StokUcGirdisi, "body">, deps: Deps):
   if (belgeHam !== null && ids === null) return bozuk("belge");
   const devamHam = q.get("devam");
   const devam = devamHam === null ? null : imlecCoz(devamHam);
-  if (devamHam !== null && devam === null) return bozuk("devam");
+  // Bu uçta an veritabanında karşılaştırılır: saklanamayan an sorguyu düşürürdü
+  if (devamHam !== null && (devam === null || !anSaklanabilir(new Date(devam.an)))) return bozuk("devam");
   try {
     const l = await uygulananBelgeler(branchId, kasa, ids, devam, deps.db ?? getDb());
     return sonuc(200, { v: DEVIR_SEVIYESI, sube: branchId, simdi: new Date().toISOString(), belgeler: l.belgeler, ...(l.devam ? { devam: l.devam } : {}) }, branchId);

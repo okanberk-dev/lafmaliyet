@@ -321,6 +321,104 @@ describe("denemenin devri, veritabanında", { skip: !SERVER_URL && "DENEME_DEVRI
     }
   });
 
+  test("bölünmüş `deneme_bitti`: `uygulandi`'sı ulaşmamış sayım, onu anan parça hangi sırada gelirse gelsin düzeltmesi ve onayıyla gerçek olur", async () => {
+    const [{ id: havlu }] = await db.insert(s.perakendeUrunler).values({ branchId: "nairobi", ad: "Towel", fiyat: 100 }).returning({ id: s.perakendeUrunler.id });
+    const satirBilgisi = (): Satir[] => [
+      { urunId: urun.bej, sayilan: 5, beklenen: 3, fark: 2, hareketGordu: true, ilkOkutma: new Date(AN(10, 8)), sonOkutma: new Date(AN(10, 9)) },
+      { urunId: urun.gri, sayilan: 4, beklenen: 9, fark: -5, hareketGordu: false, karar: "ret" },
+      { urunId: urun.tava, sayilan: 0, sayilmadi: true, beklenen: 4, fark: -4, hareketGordu: false },
+    ];
+    const sonHal = async (id: number) => {
+      const belgesi = { ...(await oku(id)), id: 0, surum: 0, createdAt: null, updatedAt: null, kasaBildirimleri: null };
+      const sr = await db.select().from(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, id)).orderBy(asc(s.magazaStokBelgeSatirlari.urunId));
+      return { belgesi, satirlar: sr.map((x) => ({ ...x, belgeId: 0 })) };
+    };
+    // Parçalar: başka belge; sayımın kendisi; sayımın düzeltmesi. "sonuc": kasanın dönen sayıma araya giren yeni sonucu
+    type Adim = "baska" | "sayim" | "duzeltme" | "hepsi" | "baska+duzeltme" | "sonuc";
+    const dene = async (sira: Adim[]) => {
+      await temizle();
+      uc.stokBelgeLimiter.reset();
+      const x = await belge({ durum: "onaylandi", onaylayanId: kullanici, sonucAt: new Date(AN(10, 10)), disarida: 2, sayilmayanlar: "sifirla" }, satirBilgisi());
+      const c = await belge({ tur: "mal_kabul" }, [{ urunId: urun.tava, sayilan: 7 }]);
+      const cBelge = [[c, AN(10, 12), []]];
+      const xBelge = [[x, AN(10, 13), [[urun.gri, "urun_yok"]]]];
+      const duzeltmeler = [[x, urun.bej, 9, -4]];
+      const govde: Record<Exclude<Adim, "sonuc">, Record<string, unknown>> = {
+        baska: { belgeler: cBelge },
+        sayim: { belgeler: xBelge },
+        duzeltme: { duzeltmeler },
+        hepsi: { belgeler: [...cBelge, ...xBelge], duzeltmeler },
+        "baska+duzeltme": { belgeler: cBelge, duzeltmeler },
+      };
+      const giden = [];
+      for (const ad of sira) {
+        if (ad === "sonuc") {
+          const r = await iste("sonuc", { govde: { v: 1, sube: "nairobi", kasa: KASA, egitim: false, anahtar: `ara-sonuc-${x}`, belge: x, surum: (await oku(x)).surum, satirlar: [[urun.bej, 1, 4, 0], [urun.gri, 4, 0, 0]], sayilmayanlar: [[havlu, 3]] } });
+          assert.equal(r.durum, 200);
+          assert.equal((await oku(x)).durum, "incelemede");
+          continue;
+        }
+        const m = mesaj(govde[ad]);
+        kabul(await gecis(m));
+        giden.push(m);
+      }
+      const once = await fotograf();
+      for (const m of [...giden].reverse()) kabul(await gecis(m), { tekrar: true });
+      const gec = await iste("uygulandi", { govde: { v: 1, sube: "nairobi", kasa: KASA, egitim: true, anahtar: `gec-kalan-${x}`, belge: x, surum: 1, an: AN(10, 13), uygulanan: [[urun.bej, 2]], uygulanmayan: [] } });
+      assert.deepEqual([gec.durum, gec.govde.tekrar], [200, true]);
+      assert.equal(await fotograf(), once);
+      return sonHal(x);
+    };
+    const tek = await dene(["hepsi"]);
+    assert.deepEqual([tek.belgesi.durum, tek.belgesi.egitim, tek.belgesi.gercekOlduAt?.toISOString(), tek.belgesi.uygulandiAt?.toISOString(), tek.belgesi.sayilmayanlar, tek.belgesi.onaylayanId], ["uygulandi", false, AN(20), AN(10, 13), "sifirla", kullanici]);
+    assert.deepEqual(tek.satirlar.map((r) => [r.urunId, r.sayilan, r.beklenen, r.fark, r.sayilmadi, r.karar, r.uygulanmadi]), [[urun.bej, 5, 9, -4, false, null, null], [urun.gri, 4, 9, -5, false, "ret", "urun_yok"], [urun.tava, 0, 4, -4, true, null, null]]);
+    const siralar: Adim[][] = [
+      ["baska+duzeltme", "sayim"], ["sayim", "baska+duzeltme"],
+      ["baska", "sayim", "duzeltme"], ["baska", "duzeltme", "sayim"], ["sayim", "baska", "duzeltme"], ["sayim", "duzeltme", "baska"], ["duzeltme", "baska", "sayim"], ["duzeltme", "sayim", "baska"],
+      ["baska", "sonuc", "duzeltme", "sayim"], ["baska", "sonuc", "sayim", "duzeltme"],
+    ];
+    for (const sira of siralar) assert.deepEqual(await dene(sira), tek, sira.join(" → "));
+  });
+
+  test("düzeltmenin andığı sayım kasaya dönmez; dönen sayıma bu arada dokunulduysa ya da onaydan dönmediyse `yok`", async () => {
+    const onayli = { durum: "onaylandi", onaylayanId: kullanici, sonucAt: new Date(AN(10, 11)) };
+    const x = await belge(onayli, sayimSatirlari());
+    const once = await oku(x);
+    kabul(await gecis(mesaj({ neden: "gun_silindi", an: AN(19), duzeltmeler: [[x, urun.bej, 9, -4]] })));
+    kabul(await gecis(mesaj()));
+    assert.deepEqual([(await oku(x)).durum, (await oku(x)).surum, (await oku(x)).onaylayanId], ["onaylandi", once.surum, kullanici], "başka mesajın düzelttiği sayım uygulanmıştır");
+    assert.deepEqual(await satirlar(x), [[urun.bej, 5, 9, -4], [urun.gri, 4, 4, 0]]);
+    await temizle();
+
+    // Kasaya döndükten sonra panelde yeniden açılan, iptal edilen; ve hiç onaylanmamış sayım
+    for (const ad of ["devam", "iptal", "incelemede"] as const) {
+      const id = await belge(ad === "incelemede" ? { durum: "incelemede", onaylandiAt: null, onaylayanAdi: null, sonucAt: new Date(AN(10, 11)) } : onayli, sayimSatirlari());
+      kabul(await gecis(mesaj()));
+      assert.equal((await oku(id)).durum, "kasada");
+      if (ad === "devam") await b.saymayaDevam(ana, id, db);
+      if (ad === "iptal") await b.belgeyiIptalEt(ana, id, "Yanlış yer", db);
+      const f = await fotograf();
+      kabul(await gecis(mesaj({ belgeler: [[id, AN(10, 13), []]], duzeltmeler: [[id, urun.bej, 9, -4]] })), { yok: [id] });
+      assert.equal(await fotograf(), f, ad);
+      await temizle();
+    }
+  });
+
+  test("yalnız düzeltmenin andığı, uygulanmış sayılamayan belge de `yok`: kasaya bağlanmaz, anahtar saklamaz, öbür kasa onu çeker", async () => {
+    for (const durum of ["sayiliyor", "kasada", "incelemede", "iptal"] as const) {
+      const id = await belge({ durum, kasaKimligi: null, egitim: null, onaylandiAt: null, onaylayanAdi: null }, sayimSatirlari());
+      const once = await fotograf();
+      const g = mesaj({ neden: "gun_silindi", duzeltmeler: [[id, urun.bej, 9, -4]] });
+      for (let i = 0; i < 2; i++) kabul(await gecis(g), { yok: [id] });
+      assert.equal(await fotograf(), once, durum);
+      if (durum === "kasada") {
+        const l = await iste("belgeler", { sorgu: { sube: "nairobi", kasa: KASA_B, v: "3" } });
+        assert.deepEqual((l.govde.belgeler as { id: number }[]).map((x) => x.id), [id]);
+      }
+      await temizle();
+    }
+  });
+
   test("yalnız en eski uygulanan gerçek açılış sayımı açılış kalır; deneme ve iç depo sayımı karışmaz", async () => {
     const ikinci = await belge({ acilis: true, uygulandiAt: new Date(AN(12)) }, sayimSatirlari());
     const ilkSayim = await belge({ acilis: true, uygulandiAt: new Date(AN(11)) }, sayimSatirlari());
@@ -397,7 +495,7 @@ describe("denemenin devri, veritabanında", { skip: !SERVER_URL && "DENEME_DEVRI
     assert.deepEqual(idler(await arsiv()), [uygulandi]);
     assert.deepEqual(idler(await arsiv({ belge: [taslak, oteki, cekilmis, onayli, uygulandi, 999_999].join(",") })), [uygulandi, onayli, cekilmis]);
     assert.equal(await fotograf(), once, "okumak kasa kimliği ve çekilme anı yazmaz");
-    for (const [ek, field] of [[{ v: "3" }, "v"], [{ v: "" }, "v"], [{ kasa: "kısa" }, "kasa"], [{ belge: "" }, "belge"], [{ belge: "1,x" }, "belge"], [{ belge: Array.from({ length: 101 }, (_, i) => i + 1).join(",") }, "belge"], [{ devam: "x" }, "devam"]] as const) {
+    for (const [ek, field] of [[{ v: "3" }, "v"], [{ v: "" }, "v"], [{ kasa: "kısa" }, "kasa"], [{ belge: "" }, "belge"], [{ belge: "1,x" }, "belge"], [{ belge: Array.from({ length: 101 }, (_, i) => i + 1).join(",") }, "belge"], [{ devam: "x" }, "devam"], [{ devam: "0.999999999999999.1" }, "devam"]] as const) {
       assert.deepEqual(await arsiv(ek), { durum: 400, govde: { error: "invalid", field } }, JSON.stringify(ek));
     }
     assert.equal((await iste("belgeler", { sorgu: { sube: "nairobi", kasa: KASA, v: "4" } })).durum, 400, "öbür uçlar 4'ü kabul etmez");

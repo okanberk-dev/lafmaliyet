@@ -299,7 +299,22 @@ export const magazaDepoBolumleri = pgTable(
   ],
 );
 
-/** `kasa_bildirimleri`'nin bir türü: belgenin o andaki sürümü ve bildirimin tekrar anahtarları; son iki alan yalnız `gecis`'te */
+/** Denemenin devrinde kasaya dönen onaylı sayımın önceki onayı ve satırları: kasa onu uyguladığını söylerse geri yazılır */
+export interface DevirOncesi {
+  sonucAt: string | null;
+  disarida: number | null;
+  sayilmayanlar: string | null;
+  onaylayanId: number | null;
+  onaylayanAdi: string | null;
+  onaylandiAt: string | null;
+  /** `[ürün, beklenen, fark, hareket gördü, kasada yok, sayılmadı, karar]` */
+  satirlar: [number, number | null, number | null, boolean | null, boolean, boolean, string | null][];
+}
+
+/**
+ * `kasa_bildirimleri`'nin bir türü: belgenin o andaki sürümü ve bildirimin tekrar anahtarları. `an` ve `duzeltilen` yalnız
+ * `gecis`'te, `oncesi` yalnız `devir`'de (sayımın kasaya döndüğü sürümle; belge yeni sürüm alınca geçersizdir)
+ */
 export interface KasaBildirimKaydi {
   surum: number;
   anahtar: string;
@@ -309,6 +324,7 @@ export interface KasaBildirimKaydi {
   an?: string;
   /** Kasanın düzelttiği ürünler, düzelten en yeni mesajın anına göre: `[Unix ms, ürün kimlikleri]` */
   duzeltilen?: [number, number[]][];
+  oncesi?: DevirOncesi;
 }
 
 // ---------------------------------------------------------------- Mağaza stok belgesi (KP-46a)
