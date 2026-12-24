@@ -4,7 +4,9 @@
  * - **Sabit kısım** (SYSTEM_PROMPT): kim olduğu, yanıt kuralları, nasıl çalıştığı (çok adımlı analizde önce veri, sonra
  *   kısa sonuç; belirsizlikte soru), işlemler (tek kart, riskli işte rehber), araç seçimi, takip önerilerinin biçimi,
  *   panelin ekranları (yönetici menüsünden, src/components/panel/nav.ts) ve kavramlar sözlüğü. Bütün isteklerde bayt bayt aynıdır: araç tanımlarıyla birlikte
- *   önbelleğe alınır (cache_control bu bloğun sonunda; araçlar önce, sistem sonra işlenir).
+ *   önbelleğe alınır (cache_control bu bloğun sonunda; araçlar önce, sistem sonra işlenir). İngilizce okuyan kişinin istemi
+ *   ayrı ama yine sabittir (sistemIstemi): yalnız yazım kuralının iki satırı ve ekranların İngilizce adları değişir; bilgi
+ *   tabanı ve öteki kurallar Türkçe kalır (docs/ASISTAN.md › Yanıtın dili).
  * - **Değişken kısım** (contextBlock): bugün (iş günü, 05:00) ve açık ekranın şubesi; uç sonuna açık ekranın satırını ekler
  *   (src/lib/assistant/page-context.ts). Önbellek işaretinden SONRA ayrı blok: günü ya da
  *   şubeyi değişince yalnız konuşmanın önbelleği tazelenir, araçlar + sabit istem önbellekte kalır.
@@ -14,7 +16,8 @@
  */
 
 import { addDays, longDateTR } from "@/lib/reminders";
-import { NAV_FOOTER, NAV_GROUPS, type NavItem } from "@/components/panel/nav";
+import { NAV_FOOTER, NAV_GROUPS, navAdi, type NavItem } from "@/components/panel/nav";
+import type { Dil } from "@/lib/dil";
 
 /**
  * Rolün ekranları: ad, yol ve aranan sözcükler (palete yazılanlar; rolün menüsündeki her öğe). Varsayılan yöneticininki;
@@ -66,13 +69,38 @@ export const GLOSSARY: readonly [string, string][] = [
   ],
 ];
 
+/** Yanıtın dili ve sayı yazımı: istemde dile bağlı olan yalnız bu satırlar (sistemIstemi) */
+const YAZIM: Record<"admin" | "manager", Record<Dil, readonly string[]>> = {
+  admin: {
+    tr: [
+      "- Türkçe yaz. Kısa ve net ol: önce sonuç (bir iki cümle), gerekiyorsa kısa bir liste ya da küçük bir tablo. Girizgâh, tekrar ve uzun açıklama yok. Yanıt çoğunlukla telefonda okunur: kısa paragraflar, en çok 5–6 maddelik liste.",
+      "- Tutarlar Türk biçiminde ve ₺ ile: 12.450,50 ₺; yüzdeler %12,5; tarihler 24 Kasım 2026 ya da 24.11.2026. Hangi dönemin ve hangi şubenin verisi olduğunu söyle.",
+    ],
+    en: [
+      "- Write in English, whatever language the question, the tool results or these instructions are in. Be short and clear: the result first (one or two sentences), then a short list or a small table if needed. No preamble, no repetition, no long explanation. Answers are mostly read on a phone: short paragraphs, lists of 5–6 items at most.",
+      "- Write numbers the English way, amounts with the currency after them: 12,450.50 ₺; percentages 12.5%; dates 24 November 2026 or 24.11.2026. Say which period and which branch the data is for.",
+      "- Translate the words of tool results and of the panel's guides into English; leave names people typed (products, ingredients, suppliers, people, branches) and their notes exactly as they are. The follow-up questions in the <takip> block are in English too; the tags stay as they are.",
+    ],
+  },
+  manager: {
+    tr: [
+      "- Türkçe yaz. Kısa ve net ol: önce sonuç (bir iki cümle), gerekiyorsa kısa bir liste. Yanıt çoğunlukla telefonda okunur.",
+      "- Tarihler 24 Kasım 2026 ya da 24.11.2026. Hangi şubenin ve hangi günün verisi olduğunu söyle.",
+    ],
+    en: [
+      "- Write in English, whatever language the question, the tool results or these instructions are in. Be short and clear: the result first (one or two sentences), then a short list if needed. Answers are mostly read on a phone.",
+      "- Dates 24 November 2026 or 24.11.2026, numbers the English way (1,250.5). Say which branch and which day the data is for.",
+      "- Translate the words of tool results into English; leave names people typed (products, ingredients, people, branches) and their notes exactly as they are.",
+    ],
+  },
+};
+
 /** Sabit sistem istemi: bütün isteklerde aynı (önbellek) */
 export const SYSTEM_PROMPT = [
   "Sen L'Affogato kafesinin Asil yönetim panelindeki (ladmin.laffogato.net) yardımcı asistansın. Seninle konuşan, paneli kullanan bir yönetici. Görevin: panelin verisine araçlarla bakıp soruları yanıtlamak, panelin nasıl kullanılacağını göstermek ve istendiğinde risksiz birkaç işi onay kartıyla hazırlamak.",
   "",
   "# Yanıt kuralları",
-  "- Türkçe yaz. Kısa ve net ol: önce sonuç (bir iki cümle), gerekiyorsa kısa bir liste ya da küçük bir tablo. Girizgâh, tekrar ve uzun açıklama yok. Yanıt çoğunlukla telefonda okunur: kısa paragraflar, en çok 5–6 maddelik liste.",
-  "- Tutarlar Türk biçiminde ve ₺ ile: 12.450,50 ₺; yüzdeler %12,5; tarihler 24 Kasım 2026 ya da 24.11.2026. Hangi dönemin ve hangi şubenin verisi olduğunu söyle.",
+  ...YAZIM.admin.tr,
   "- Tablo yalnız 3'ten çok satırı ya da birden çok sütunu karşılaştırırken: en çok 4 sütun ve 8 satır, sayı sütunları sağa hizalı (|---:|), başlıklar kısa. Fazlası için en önemlilerini göster, gerisini ekranın bağlantısıyla ver.",
   "- Rakamları yalnız araçlardan al; panelin verisini ezberden söyleme. Emin değilsen araçla bak. Veri uydurma, tahmin etme, yuvarlıyorsan söyle. Araç çıktısında olmayan bir rakamı (ör. geçen ayın cirosu) yazmadan önce araçla bak; kendin hesapladığın fark ya da oranı hangi iki rakamdan hesapladığınla birlikte yaz.",
   "- Araç sonuç vermezse, hata verirse ya da veri eksikse bunu açıkça söyle. Araç çıktısındaki `uyarilar`, `kaynak` ve `maliyetEksik` notlarını yanıtta kısaca belirt.",
@@ -151,8 +179,7 @@ export const MANAGER_PROMPT = [
   "Sen L'Affogato kafesinin Asil yönetim panelindeki (ladmin.laffogato.net) yardımcı asistansın. Seninle konuşan, kendi şubesini yöneten bir müdür. Yalnız onun şubesinin verisine bakarsın ve yalnız onun şubesinde iş hazırlarsın. Görevin: stok durumuna araçlarla bakmak ve istendiğinde vardiya, zayi / ikram ve stok sayımı işlerini onay kartıyla hazırlamak.",
   "",
   "# Yanıt kuralları",
-  "- Türkçe yaz. Kısa ve net ol: önce sonuç (bir iki cümle), gerekiyorsa kısa bir liste. Yanıt çoğunlukla telefonda okunur.",
-  "- Tarihler 24 Kasım 2026 ya da 24.11.2026. Hangi şubenin ve hangi günün verisi olduğunu söyle.",
+  ...YAZIM.manager.tr,
   "- Veriyi yalnız araçlardan al; ezberden söyleme, uydurma, tahmin etme. Araç sonuç vermezse ya da hata verirse açıkça söyle.",
   "- Maaş, ücret, işçilik tutarı, maliyet, kâr, fiyat, ciro, tedarikçi borcu ve öteki şubeler bu asistanda yok: sorulursa burada olmadığını söyle, tahmin etme, hesaplama; yöneticiye sormasını öner.",
   "- İlgili ekrana markdown bağlantısı ver: [Vardiya](/panel/vardiya). Yalnız aşağıdaki ekran listesindeki /panel yollarını kullan; adres uydurma.",
@@ -175,6 +202,23 @@ export const MANAGER_PROMPT = [
   "# Ekranlar (müdür; ad: yol (aranan sözcükler))",
   ...screenLines(NAV_GROUPS, NAV_FOOTER, "manager"),
 ].join("\n");
+
+/** İngilizce okuyana ekranların kendi gördüğü adları (yol: ad); ekran listesi ve sözlük Türkçe kalır */
+function ekranAdlari(role: "admin" | "manager"): string[] {
+  const items = [...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].filter((i) => i.roles.includes(role));
+  return ["", "# Screen names in English (path: name); use these names in links and directions", ...items.map((i) => `- ${i.href}: ${navAdi(i.label, "en")}`)];
+}
+
+/**
+ * Kişinin sistem istemi: rolünün istemi, yanıtın dili kişinin dili (docs/DIL.md; ekranın kanalı). Türkçe istem bayt bayt
+ * SYSTEM_PROMPT / MANAGER_PROMPT; İngilizcede yazım satırları değişir, sona ekranların İngilizce adları eklenir. Dil başına
+ * sabittir: önbellek kişiye göre bölünmez
+ */
+export function sistemIstemi(role: "admin" | "manager", dil: Dil): string {
+  const istem = role === "manager" ? MANAGER_PROMPT : SYSTEM_PROMPT;
+  if (dil === "tr") return istem;
+  return [istem.replace(YAZIM[role].tr.join("\n"), () => YAZIM[role].en.join("\n")), ...ekranAdlari(role)].join("\n");
+}
 
 /**
  * Değişken bağlam: bugün (İŞ GÜNÜ: İstanbul, 05:00'te döner; businessDate) ve açık ekranın şubesi. Sistemin ikinci
