@@ -11,6 +11,13 @@
  *   yer adı, tutar ve tarih gitmez (girdi türü buna izin vermez; test kilitler).
  */
 
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
+
+import { KATEGORI_SECIN } from "@/lib/photo-read/foto-metin";
+
+import { sesHata, sesMetin } from "./ses-metin";
+
 /** Önizlemede okunan değerler (ekranda gösterilir; ElevenLabs'e gitmez) */
 export interface BelgeOnizleme {
   fotoId: number;
@@ -48,10 +55,6 @@ export interface BelgeOnizleme {
 /** Hazırlanacak onay kartı: kasadan çıkan (nakit, bugünün kasasından) ya da Aylık harcamalar gideri */
 export type BelgeKarti = "kasadan_cikan" | "harcama";
 
-export const BELGE_KARTI_ADI: Record<BelgeKarti, string> = { kasadan_cikan: "Kasadan çıkan", harcama: "Harcama (gider)" };
-
-const BELGE_ADI = { fis: "fiş", e_arsiv: "e-Arşiv fatura", fatura: "fatura" } as const;
-
 /** Sunucunun okumasından önizleme (ReceiptReading biçimi; tür bağımlılığı olmasın diye yapısal) */
 export interface BelgeOkumasi {
   ok: boolean;
@@ -75,7 +78,10 @@ export function belgeOnizlemesi(o: {
   sube: string | null;
   subeNotu?: string | null;
   kategoriler: string[];
+  /** Önizlemenin dili: belgenin adı, okuma hatası ve uyarılar. Belgeden okunan ad ve metin çevrilmez */
+  dil?: Dil;
 }): BelgeOnizleme {
+  const dil = o.dil ?? "tr";
   const r = o.reading;
   const v = r?.ok ? r.values : null;
   const odeme = v?.paymentMethod ?? null;
@@ -83,8 +89,8 @@ export function belgeOnizlemesi(o: {
   return {
     fotoId: o.fotoId,
     okundu: Boolean(r?.ok),
-    hata: r?.ok ? null : (r?.error ?? "Belge okunamadı; tutarı kendiniz yazın."),
-    belgeAdi: r?.ok ? BELGE_ADI[r.docType] : null,
+    hata: r?.ok ? null : r?.error ? cozHata(r.error, dil) : sesHata(dil).belge.okunamadi,
+    belgeAdi: r?.ok ? sesMetin(dil).belge.ad[r.docType] : null,
     belge: r?.ok ? r.docType : null,
     tutar: v?.amount ?? null,
     tarih,
@@ -95,7 +101,8 @@ export function belgeOnizlemesi(o: {
     odeme,
     kategori: o.categoryName,
     kalem: r?.ok ? kalemSayisi(o.itemCount) : 0,
-    uyarilar: r?.ok ? r.checks.filter((c) => c.text !== "Kategori seçin.").map((c) => c.text) : [],
+    // dil-sabit: iki dilin kümesi
+    uyarilar: r?.ok ? r.checks.filter((c) => !KATEGORI_SECIN.has(c.text)).map((c) => cozHata(c.text, dil)) : [],
     kasaGunu: o.cashDay,
     sube: o.sube,
     subeNotu: o.subeNotu ?? null,
@@ -119,7 +126,7 @@ export function belgeTaslakGirdisi(
 ): { ok: true; islem: "kasadan_cikan_ekle" | "harcama_ekle"; girdi: Record<string, unknown> } | { ok: false; metin: string } {
   const v = o.okuma?.ok ? o.okuma.values : null;
   const tutar = o.tutar ?? v?.amount ?? null;
-  if (tutar === null || !Number.isFinite(tutar) || tutar <= 0) return { ok: false, metin: "Tutar okunamadı: önizlemede tutarı yazın." };
+  if (tutar === null || !Number.isFinite(tutar) || tutar <= 0) return { ok: false, metin: sesHata.tr.belge.tutarYok };
   const kategori = ((o.kategori === undefined ? o.varsayilanKategori : o.kategori) ?? "").trim() || null;
   const yer = v?.store ? v.store.slice(0, 60) : undefined;
   const neAlindi = v?.summary ? v.summary.slice(0, 200) : undefined;
@@ -133,7 +140,7 @@ export function belgeTaslakGirdisi(
       girdi: { tur: "harcama", tutar, ...(yer ? { yer } : {}), ...(neAlindi ? { aciklama: neAlindi } : {}), belge, ...(kategori ? { kategori } : {}), harcamalaraYaz, fisFotografi: o.fotoId },
     };
   }
-  if (!kategori) return { ok: false, metin: "Gider kategorisi seçin." };
+  if (!kategori) return { ok: false, metin: sesHata.tr.belge.kategoriYok };
   const tarih = v?.receiptDate && v.receiptDate <= o.kasaGunu ? v.receiptDate : o.kasaGunu;
   const aciklama = [yer, neAlindi].filter(Boolean).join(" · ").slice(0, 200);
   return {
@@ -148,7 +155,7 @@ export type BelgeOlayi = { tur: "okundu"; kalem: number } | { tur: "okunamadi" }
 
 /**
  * Görüşme açıkken ajana bağlam olarak giden TEK metin (`sendContextualUpdate`). Sabit kalıp; değişken yalnız kalem sayısı
- * (tam sayı, 0–999). Belgenin içeriği (yer, tutar, tarih, kalemlerin adı), dosya ve görsel gitmez.
+ * (tam sayı, 0–999). Belgenin içeriği (yer, tutar, tarih, kalemlerin adı), dosya ve görsel gitmez. dil-sabit-blok: ajan okur
  */
 export function belgeOzeti(o: BelgeOlayi): string {
   if (o.tur === "okundu") {
@@ -162,32 +169,34 @@ export function belgeOzeti(o: BelgeOlayi): string {
 /** İstek gövdesinin en uzun boyu (bayt) */
 export const BELGE_GOVDE_EN_UZUN = 2_048;
 
+// Uç Türkçesiyle kurar, kişinin diline yanıtta çevirir (src/server/asistan-ses/belge.ts)
 export const BELGE_METINLERI = {
-  koken: "Geçersiz istek",
-  oturumYok: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın.",
-  yonetici: "Dosya ekleme yalnız yöneticiye açık.",
-  hiz: "Çok sık denendi; bir dakika sonra yeniden deneyin.",
-  govde: "Geçersiz istek",
-  subeSec: "Kayıt tek bir şubeye yazılır: önce üstteki şube seçiciden şubeyi seçin.",
-  denemeSubesiKullanilamaz: "Deneme şubesi kasası olan etkin bir şube değil; kart hazırlanamaz. Deneme şubesini Ayarlar › Asistan'dan değiştirin.",
-  hata: "Belge şu an işlenemedi; biraz sonra yeniden deneyin.",
+  koken: sesHata.tr.oturum.koken,
+  oturumYok: sesHata.tr.durum[401],
+  yonetici: sesHata.tr.belge.yonetici,
+  hiz: sesHata.tr.oturum.hiz,
+  govde: sesHata.tr.oturum.koken,
+  subeSec: sesHata.tr.belge.subeSec,
+  denemeSubesiKullanilamaz: sesHata.tr.belge.denemeSubesiKullanilamaz,
+  hata: sesHata.tr.belge.hata,
 } as const;
 
 /** Deneme modunda önizlemenin notu */
-export const belgeDenemeNotu = (sube: string) => `Deneme modu: kayıt yalnız deneme şubesine (${sube}) yazılır.`;
+export const belgeDenemeNotu = (sube: string) => sesHata.tr.belge.denemeNotu(sube);
 
 /** Deneme modunda ekranda başka şube seçiliyken kartın reddi */
-export const belgeDenemeFarkli = (sube: string) => `Deneme modunda kayıt yalnız deneme şubesine (${sube}) yazılır; üstteki şube seçiciden ${sube} ya da Tümü'nü seçin.`;
+export const belgeDenemeFarkli = (sube: string) => sesHata.tr.belge.denemeFarkli(sube, sube);
 
 export const BELGE_UCU = "/api/asistan-ses/belge";
 
-/** Ekranın hata metni: 404 "kapalı" (uç yokmuş gibi), ağ hatası sade metin, ötekilerde sunucunun Türkçe metni */
-export function belgeHataMetni(status: number, govde: unknown): string {
-  if (status === 0) return "Bağlantı kurulamadı. İnternet bağlantınızı denetleyip yeniden deneyin.";
-  if (status === 404) return "Asistan şu an kapalı (Ayarlar › Asistan).";
+/** Ekranın hata metni: 404 "kapalı" (uç yokmuş gibi), 401 ve ağ hatası ekranın kendi metni, ötekilerde sunucununki */
+export function belgeHataMetni(status: number, govde: unknown, dil: Dil = "tr"): string {
+  if (status === 0) return sesHata(dil).ag;
+  const durum: Record<number, string> = sesHata(dil).durum;
+  if (status === 404 || status === 401) return durum[status];
   const sunucu = govde && typeof govde === "object" ? (govde as { hata?: unknown }).hata : undefined;
   if (typeof sunucu === "string" && sunucu.trim() && sunucu.length <= 300) return sunucu.trim();
-  return BELGE_METINLERI.hata;
+  return sesHata(dil).belge.hata;
 }
 
 export type BelgeGovdesi =
@@ -195,14 +204,14 @@ export type BelgeGovdesi =
   | { islem: "taslak"; fotoId: number; tur: BelgeKarti; tutar?: number; kategori?: string | null; sube?: string };
 
 /** Dosya ekleme ucunu çağırır (panelin kendi sayfasından, çerez oturumu). Yanıtın gövdesi `tamam` taşımazsa hata */
-export async function belgeIste<T>(fetcher: typeof fetch, govde: BelgeGovdesi): Promise<{ ok: true; veri: T } | { ok: false; metin: string }> {
+export async function belgeIste<T>(fetcher: typeof fetch, govde: BelgeGovdesi, dil: Dil = "tr"): Promise<{ ok: true; veri: T } | { ok: false; metin: string }> {
   let res: Response;
   try {
     res = await fetcher(BELGE_UCU, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde), cache: "no-store", credentials: "same-origin" });
   } catch {
-    return { ok: false, metin: belgeHataMetni(0, null) };
+    return { ok: false, metin: belgeHataMetni(0, null, dil) };
   }
   const veri = (await res.json().catch(() => null)) as unknown;
-  if (!res.ok || !veri || typeof veri !== "object" || (veri as { tamam?: unknown }).tamam !== true) return { ok: false, metin: belgeHataMetni(res.ok ? 500 : res.status, veri) };
+  if (!res.ok || !veri || typeof veri !== "object" || (veri as { tamam?: unknown }).tamam !== true) return { ok: false, metin: belgeHataMetni(res.ok ? 500 : res.status, veri, dil) };
   return { ok: true, veri: veri as T };
 }

@@ -336,7 +336,7 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   - Denemeyi bitirmiş ya da denemede belge uygulamış kasanın belgelerine kasanın **kendi** seviyesi karar verir (`kasaDevirli`):
     seviye 4 bilen kasa stoğu korur, sıfırlayarak başlarsa `deneme_bitti` ile söyler. Devri bekleyen belge "yeniden girmeyin" demeyi
     sürdürür, açılış sayımı kapalı kalır. Test `tests/devir-geri-alma-db.test.ts` (`DEVIR_GERI_ALMA_TEST_DATABASE_URL`).
-  - **Instant Rollback ile 0.157.0'dan önceki bir dağıtıma dönülmez.** O sürümler gövdede ve listede yalnız 1–3'ü tanır. Kasa konuşulan
+  - **Instant Rollback ile 0.158.0'dan önceki bir dağıtıma dönülmez.** O sürümler gövdede ve listede yalnız 1–3'ü tanır. Kasa konuşulan
     seviyeyi bağlantı yanıtından öğrenir (yaklaşık 10 dakikada bir) ve kuyruktaki gövdede saklar: 4 numaralı bildirim 400 alır,
     kasa 400'ü kalıcı sayıp o bildirimi bekletir. Sayım kasa adımında, uygulanmış belge "Kasaya gidiyor"da kalırdı ([DEPLOY.md](DEPLOY.md) §7).
 - **Özet:** şube başına kilitle yazılır (ilk özette de: aynı anahtarla eşzamanlı yeniden deneme tek kayıt); bakiyelere ve
@@ -1043,6 +1043,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Mal kabul: liste, aç, belge | ✓ | ✓ | ✓ | ✗ |  |
 | E Stok çıkışı: liste, aç, belge | ✓ | ✓ | ✓ tamamlayamaz | ✗ |  |
 | E Depo transferi: liste, aç, belge | ✓ | ✓ | ✓ | ✗ |  |
+| E Bölümler arası taşıma: bölümdeki ürünler ve adetleri | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ |  |
 | E Ürünler: liste, yeni ürün, ürün ve geçmişi | ✓ alış maliyetiyle | ✓ alış maliyetsiz | ✗ | ✗ | S13: müdür kendi mağazasının ürününü yönetsin mi (bugün evet) |
 | E Ürünleri içe aktar | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ | S13: müdür maliyetsiz içe aktarsın mı (bugün evet) |
 | E Ürün bul | ✓ | ✓ | ✓ | ✗ |  |
@@ -1063,6 +1064,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Mal kabulde, çıkışta ve sayımda yer seçmek | ✓ | ✓ | ✓ | ✗ |  |
 | A Depo ekle, düzenle, arşivle, arşivden çıkar | ✓ | ✓ | ✗ | ✗ |  |
 | A Okuturken deponun bölümünü seçmek ve belgede değiştirmek | ✓ | ✓ | ✓ bölümde kaç adet olduğunu görmez | ✗ |  |
+| A Stoğu deponun bölümleri arasında taşımak | ✓ | ✓ | ✓ açık sayımın kapsamındaki ürünü taşıyamaz | ✗ |  |
 | A Depo bölümü ekle, adını değiştir, arşivle, arşivden çıkar | ✓ | ✓ | ✗ | ✗ |  |
 | A Ürün ekle, düzenle, arşivle; kategori, vergi kodu, mağazanın KDV'si ve az kalan eşiği | ✓ | ✓ kendi mağazasının | ✗ | ✗ | S13: plan varsayımı "bugün Asil'in yöneticisi"; kod müdüre açık |
 | A Satış ve liste fiyatı, indirim, toplu fiyat | ✓ | ✓ kendi mağazasının (kafede fiyat yalnız yöneticinin) | ✗ | ✗ | S13: müdür fiyat yazsın mı, yalnız önersin mi |
@@ -1537,30 +1539,67 @@ yanındaki sayı yalnız **o belgede** okutulandır. Kör sayımda personele hi�
 **Okuyan ekranlar:** Ürün bul'un dağılımında deponun altında bölümler; Stok özeti'nde depo seçiliyken "Bölüm" süzgeci (Tümü, bölümler,
 Bölümsüz; adreste `?yer=<depo>&bolum=<kimlik|yok>`) ve indirilen liste. Deponun miktarı sıfırken bölümlerinde stok kaldıysa ürün
 yine listelenir (Bölümsüz eksi). Bölümü olan depoda hiçbir bölüme konmamış ürün "Bölümsüz" yazılır. Bölümler sayfası bir ürünün
-Bölümsüz'ü eksiyse, başka ürünün yerleştirilmemiş stoğu toplamı artı yapsa da uyarır. Stok özeti çözümü (depoyu sayın) "Bölümsüz" seçiliyken de
-yazar. Bölümler sayfasında kaydedilemeyen adlar eklenene ya da çıkarılana kadar listede durur; "Yeniden dene" hepsini gönderir. Arşivdeki bölüm yalnız stoğu varken "(Arşivde)" ile yazılır. Kasa dağılımı bildirmediyse bölüm de
+Bölümsüz'ü eksiyse, başka ürünün yerleştirilmemiş stoğu toplamı artı yapsa da uyarır. Stok özeti çözümü "Bölümsüz" seçiliyken de yazar; cümle,
+ürünle açılan bölümler arası taşımanın bağlantısıdır. Bölümler sayfasında kaydedilemeyen adlar eklenene ya da çıkarılana kadar listede durur; "Yeniden dene" hepsini gönderir. Arşivdeki bölüm yalnız stoğu varken "(Arşivde)" ile yazılır. Kasa dağılımı bildirmediyse bölüm de
 yazılmaz.
 
-**Arşiv:** içinde stok olan ya da açık belgenin kullandığı bölüm arşivlenmez. Çevrimdışı telefonun arşivdeki bölüme okutması kaybolmaz,
+**Arşiv:** içinde stok olan ya da açık belgenin kullandığı bölüm arşivlenmez; stok nedeniyle reddedilince "Hepsini başka bölüme taşı"
+taşıma ekranını o bölümle açar. Çevrimdışı telefonun arşivdeki bölüme okutması kaybolmaz,
 o bölüme yazılır.
 
 **Ayrım ne zaman kayar, nasıl düzelir** (deponun toplamı etkilenmez): bölümü söylenmeyen çıkışta Bölümsüz eksiye düşebilir; sayım
 sürerken çıkan ve sayımda birden çok bölümde bulunan üründe de öyle (sayım bitmeden o depodan mal çıkarmayın); kasa
-değiştirilip bakiyeleri baştan başlarsa bölümler toplamı aşabilir, ayrılamayan belgenin ürünü Bölümsüz'de kalır. Hepsi deponun
-bölüm bölüm sayımıyla düzelir. Kasanın tam özeti belgenin bildiriminden önce gelirse fark dakikalar içinde kendiliğinden kapanır.
+değiştirilip bakiyeleri baştan başlarsa bölümler toplamı aşabilir, ayrılamayan belgenin ürünü Bölümsüz'de kalır. Bölümsüz'ü eksiye düşen
+ürünü, adını ve eksik adedi dolu açılan **bölümler arası taşıma** ile doğru bölümden Bölümsüz'e alın; hepsi deponun bölüm bölüm
+sayımıyla da düzelir. Kasanın tam özeti belgenin bildiriminden önce gelirse fark dakikalar içinde kendiliğinden kapanır.
+
+**Bölümler arası taşıma** (25 Aralık 2026; `/panel/magaza/bolumler-arasi`, `stok.say`): stoğu aynı deponun bir bölümünden (ya da
+Bölümsüz'den) ötekine alır. Belge ve sayım açılmaz, kasaya bir şey gitmez; deftere yalnız toplamı sıfır olan satırlar yazılır, eski
+satırlar değişmez. Menüde yok: depo transferi listesinden, Ürün bul'dan, Stok özeti'ndeki eksi Bölümsüz'den ve deponun bölümlerinden
+açılır. Mağaza ile depo arası için depo transferi kullanılır.
+
+- **Ekran:** Nereden ve Nereye seçilir; kaynaktaki ürünler taşınabilecek adetleriyle listelenir. Arama, kategori, satırda adet ve
+  "Tümü", "Görünenlerin hepsini seç"; okutulan ürünün adedi bir artar. Okutulan ürün kaynakta yoksa nerede olduğu yazılır; satış
+  alanındaysa bu depo ve bölüm dolu depo transferine (`/yeni?hedefDepo=&bolum=`) bağlantı çıkar. Adres:
+  `?depo=&kaynak=&hedef=&urun=&adet=` (bölüm yerine `yok`: Bölümsüz). Adresteki depo seçilemiyorsa ekran bunu yazar ve hiçbir yer
+  seçmez; seçilemeyen bölüm Bölümsüz'e çevrilmez (`tasimaBaslangici`).
+- **Geri al:** başarı satırı nereden nereye taşındığını yazar; "Geri al" aynı listeyi ters yönde, yeni kimlikle gönderir ve aynı
+  denetimlerden geçer. Arşivdeki yere dönen taşımada ve eksi Bölümsüz'ün eksiğini kapatan taşımada yok (aynı ekrandaki sonraki
+  taşımalarda var); yeni seçim başlayınca kalkar.
+- **`bolumTasi`:** tek kaynak, tek hedef, 1–2.000 ürün, her ürün bir kez; hepsi ya da hiçbiri. Sıra: kilitler (şube, depo, kasanın
+  gerçek özeti); yinelenen `islemId`; kaynak, hedef ve ürünler; açık sayım; kasayı bekleyen belge; düzeltmede o anki eksik; yeten
+  miktar. Sayım miktardan önce denetlenir: ret, sayan kişiye adet söylemez.
+- **Yinelenen istek:** listenin kimliği (`islemId`) gönderilmeden cihaza yazılır. Yanıt gelmezse ekran yalnız "Yeniden dene" sunar ve
+  aynı listeyi gönderir; sunucu kayıtlı satırlarla karşılaştırır: aynıysa başarı (ikinci kez yazılmaz), değilse ret.
+- **Sayım sürerken taşınmaz:** depoda açık sayım varsa kimse, ürün başka yerin açık sayımının kapsamındaysa kör sayan kişi taşıyamaz;
+  o ürünler listede yoktur, yalnız sayıları yazar.
+- **Kasayı bekleyen belge:** onaylanmış ve kasanın henüz uygulamadığı belgedeki ürün taşınmaz (belgenin bölümleri uygulanınca yazılır);
+  şerit kaç belgenin beklediğini yazar, öteki ürünler taşınır.
+- **Eksi Bölümsüz:** bağlantı ürünü ve hedef Bölümsüz'ü dolu açar; kişi yalnız hangi bölümden alındığını seçer. Eksik adet adresten
+  değil sunucudan okunur (`urununBolumleri` › `eksik`) ve her kaynak seçiminde, her taşımadan sonra yenilenir: birden çok bölüme
+  yayılan eksik parça parça düzelir, kalan yoksa ekran bunu yazar ve ürünü kendiliğinden seçmez. Taşıma, kapattığı eksik adedi de
+  gönderir (`duzeltme`): o anki eksik daha azsa sunucu "düzeltilecek adet kalmadı" ya da kalan adedi söyleyerek reddeder, aynı eksik
+  iki bölümden düşmez; seçim kalan eksiğe iner.
+- **Yeniden açılış:** bağlantıyla her gelişte ekran o anki stokla baştan kurulur (`src/components/panel/her-geliste.tsx`), depo ve
+  bölümü dolu gelen transfer formu da; tarayıcının geri düğmesiyle dönünce seçim durur, liste ve eksik adet yeniden okunur.
+- Arşivdeki bölüm yalnız kaynak olur; arşivdeki depodan yalnız Bölümsüz'e taşınır, o deponun
+  Bölümsüz satırında taşıma bağlantısı yoktur.
 
 **Kod:** saf kurallar `src/lib/perakende/depo-bolumu.ts`, metinler `depo-bolumu-metin.ts`, tabloların tek yazarı
 `src/server/perakende/depo-bolumu.ts`, eylemler `src/server/actions/magaza-depo-bolumu.ts`; ekran `/panel/magaza/depolar/[id]`
-(menüde yok, Depolar'dan açılır), ortak seçici `src/components/magaza/bolum-secici.tsx`. Kilit sırası: şube → belge → depo → ad
+(menüde yok, Depolar'dan açılır), ortak seçici `src/components/magaza/bolum-secici.tsx`, taşıma
+`src/components/magaza/bolumler-arasi.tsx`. Kilit sırası: şube → belge → depo → ad
 kilidi → özet. Bölümler kasa sözleşmesinde yoktur: kasanın uçları bölümlü ve bölümsüz belgede bayt bayt aynıdır.
 
 **Testler:** `tests/depo-bolumu.test.ts` (kurallar; tohumlu 1.000 rastgele dizi her adımda değişmez kuralı denetler),
 `tests/depo-bolumu-db.test.ts` (belgeler, sayım, düzeltme, kör sayım, arşiv, zorla düşürülen yazım),
+`tests/depo-bolumu-tasima-db.test.ts` (bölümler arası taşıma: yarış, yinelenen istek, sayım, kasayı bekleyen belge),
+`tests/bolumler-arasi-ekran.test.ts` (taşıma ekranı: düzeltme, yeniden deneme, kategori, geri alma, yeniden açılış),
 `tests/devir-bolumleri-db.test.ts` (deneme bitince: aynı belgeleri canlı giren mağazayla karşılaştırma, bölünmüş mesaj),
 `tests/magaza-depo-bolumleri-goc-db.test.ts`, `tests/stok-kasa-depo-db.test.ts` (hat aynı), tarayıcıda
 `scripts/magaza-depo-bolumu-e2e.ts`.
 
-**Dışarıda kalanlar:** bölümler arası taşıma (sıradaki dilim), Mağaza'nın içinde bölüm, tek bölümün sayımı, bölüm kapasitesi ve önerisi,
+**Dışarıda kalanlar:** Mağaza'nın içinde bölüm, tek bölümün sayımı, bölüm kapasitesi ve önerisi,
 bölüm etiketi, mal kabul dosyasında bölüm sütunu (dosya belgenin varsayılan bölümüne girer), eski raf notlarının bölüme çevrilmesi.
 
 ### Bilerek dışarıda kalanlar

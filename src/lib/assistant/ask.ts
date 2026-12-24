@@ -1,3 +1,5 @@
+import type { Dil } from "@/lib/dil";
+import { hataIngilizcesi } from "@/lib/dil/hata";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 
 import { QUESTION_OPTIONS_MAX, type Question, type QuestionOption } from "./question";
@@ -15,6 +17,23 @@ export class QuestionError extends ToolInputError {
     this.name = "QuestionError";
     this.question = question;
   }
+}
+
+/**
+ * Kart açılmamasının kişiye de olduğu gibi gösterilebilen nedeni: metni kataloğundur, kartın dilinde. Yalın `ToolInputError`
+ * ve `QuestionError`ın metnini model okur, her dilde Türkçedir (docs/DIL.md › Onay kartları)
+ */
+export class KartReddi extends ToolInputError {}
+
+/**
+ * Kartı modelsiz açan yolun (öneri şeridi, sesli belge kartı) kişiye göstereceği neden; girdi sorunu değilse null (çağıran
+ * yeniden fırlatır). İngilizcede modelin Türkçe metni gösterilmez: sorunun kendisi, kayıtlı iletinin İngilizcesi ya da `genel`
+ */
+export function kisiyeRet(e: unknown, dil: Dil, genel: string): string | null {
+  if (!(e instanceof ToolInputError)) return null;
+  if (dil === "tr" || e instanceof KartReddi) return e.message;
+  if (e instanceof QuestionError) return e.question.text;
+  return hataIngilizcesi(e.message) ?? genel;
 }
 
 /** Seçenek metni tek satır ve temiz (ad veridir); dokununca aynı metin yanıt olarak gider */

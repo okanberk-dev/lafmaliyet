@@ -10,6 +10,7 @@ import { getCurrentUser } from "@/server/auth/dal";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { createLimiter } from "@/server/auth/rate-limit";
+import { istekDili } from "@/server/dil";
 import { getDb } from "@/server/db";
 import { mcpBase } from "@/server/mcp/base";
 import { TOOLS, type ToolDef } from "@/server/mcp/tools";
@@ -84,6 +85,7 @@ export const sesOturumDeps: OturumDeps = {
   env: process.env,
   ayar: loadAsistanSesAyari,
   sameOrigin,
+  dil: istekDili,
   oturum: async () => {
     // yönetici-kapsamı: kapali sesli asistan şubelerle sınırlı yöneticiye kapalı (K12); oturum kendi tutucusuyla okunur
     const u = await tutucuyla(getCurrentUser);

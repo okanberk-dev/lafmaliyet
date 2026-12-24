@@ -4,9 +4,7 @@
 // Claude'a istek gitmez (sahte istemci). Çalıştırma: npx tsx --test tests/asistan-netlestirme.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import type Anthropic from "@anthropic-ai/sdk";
@@ -29,9 +27,9 @@ import type { AssistantClient } from "../src/server/ai/assistant/loop";
 import { opTools, type OpToolContext } from "../src/server/ai/assistant/op-tools";
 import { scriptedMessage, scriptedStream } from "../src/server/ai/assistant/scripted";
 import { CLEAR_DAYS, CLEAR_PAYMENTS, PLAIN_DAYS, PLAIN_PAYMENTS } from "./helpers/netlestirme-derlemi";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const ROOT = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 const said = (...texts: string[]): AssistantTurn[] => texts.map((text, i) => ({ role: i % 2 ? "assistant" : "user", text }));
 /** 18 Aralık 2026 Cuma */
 const TODAY = "2026-12-18";
@@ -463,17 +461,22 @@ test("düğmeler: seçenekler yanıtın altında ≥ 44 px düğme; takip öneri
     if (typeof node.type === "function") return buttons((node.type as (p: unknown) => unknown)(node.props));
     return node.type === "button" ? [node] : buttons(node.props.children);
   };
-  for (const b of buttons(createElement(QuestionChips, { question: { ...BRANCH, options: [{ label: "Tuzla", value: "Tuzla şubesi" }] }, onPick: (v) => picked.push(v) }))) b.props.onClick!();
+  // Bileşen kancayla çizilir (metin kataloğu): ağaç bir çizimin içinde gezilir
+  const Bas = () => {
+    for (const b of buttons(createElement(QuestionChips, { question: { ...BRANCH, options: [{ label: "Tuzla", value: "Tuzla şubesi" }] }, onPick: (v) => picked.push(v) }))) b.props.onClick!();
+    return null;
+  };
+  renderToStaticMarkup(createElement(Bas));
   assert.deepEqual(picked, ["Tuzla şubesi"]);
   const follow = renderToStaticMarkup(createElement(FollowupChips, { items: ["Dün kasa tuttu mu?"], onPick: () => {} }));
   assert.match(follow, /^<ul aria-label="Önerilen sorular" class="flex flex-wrap gap-2 pt-1" data-component="followups"><li class="min-w-0"><button type="button" class="inline-flex min-h-9/);
   // Arayüz: soru yalnız son yanıtın altında, kart açılınca kalkar, soru varken takip önerisi yok
   const ui = read("src/components/panel/assistant/panel-assistant.tsx");
-  assert.match(ui, /i === messages\.length - 1 && !busy && m\.question \? <QuestionChips question=\{m\.question\} onPick=\{sendChip\} disabled=\{blocked\} \/>/);
+  assert.match(ui, /i === messages\.length - 1 && !busy && x\.question \? <QuestionChips question=\{x\.question\} onPick=\{sendChip\} disabled=\{blocked\} \/>/);
   assert.match(ui, /e\.type === "question"/);
-  assert.match(ui, /patchLast\(\(m\) => onReplyEvent\(m, e\)\)/);
+  assert.match(ui, /patchLast\(\(x\) => onReplyEvent\(x, e\)\)/);
   assert.match(ui, /patchLast\(\(m\) => failReply\(m, message, keepText\)\)/);
-  assert.match(ui, /patchLast\(stopReply\)/);
+  assert.match(ui, /patchLast\(\(x\) => stopReply\(x\)\)/);
   assert.match(ui, /return restoreMessages\(/);
   // Faturayı tedarikçinin adı ayırmaz: numarası, tarihi ya da tutarı istenir
   assert.equal(freeAnswerText({ field: "fatura", free: true }), "Aradığınız burada yoksa numarasını, tarihini ya da tutarını yazın.");
@@ -483,7 +486,7 @@ test("düğmeler: seçenekler yanıtın altında ≥ 44 px düğme; takip öneri
 
 test("son yanıt: soru, kart, bitiş, hata, Durdur ve sekmeden geri yükleme", () => {
   const start: ChatMessage = { role: "assistant", text: "" };
-  const play = (...events: AssistantEvent[]) => events.reduce(onReplyEvent, start);
+  const play = (...events: AssistantEvent[]) => events.reduce((m, e) => onReplyEvent(m, e), start);
   const q: AssistantEvent = { type: "question", question: BRANCH };
   const done: AssistantEvent = { type: "done", reason: "end", left: 5 };
   const say = (t: string): AssistantEvent => ({ type: "text", text: t });

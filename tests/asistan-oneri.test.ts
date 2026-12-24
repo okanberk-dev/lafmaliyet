@@ -7,7 +7,7 @@
 // Çalıştırma: npx tsx --test tests/asistan-oneri.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -32,7 +32,7 @@ import {
   susturuldu,
   type OneriKaydi,
 } from "../src/lib/assistant/oneri";
-import { monthAmbiguity, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, SETTING_SCOPE_QUESTION } from "../src/lib/assistant/ambiguity";
+import { monthAmbiguity, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, settingScopeQuestion } from "../src/lib/assistant/ambiguity";
 import { cardHistoryLine, ONERI_HISTORY_TAIL, type OpCard } from "../src/lib/assistant/ops";
 import { historyForRequest, replyText, type ChatMessage } from "../src/lib/assistant/protocol";
 import {
@@ -48,9 +48,10 @@ import {
   type UrunEtkisi,
 } from "../src/lib/calc/icgoruler";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = join(import.meta.dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 const nb = (v: string) => v.replace(/\u00a0/g, " ");
 
 const TUZLA = { id: "tuzla", name: "Tuzla" };
@@ -408,7 +409,7 @@ test("netleştirme: öneri kartı da konuşmada kart sayılır; ücret ve ay baz
     const turns = (m: ChatMessage[]) => [...historyForRequest(m.slice(0, -2)), { role: "user" as const, text: m.at(-2)!.text }];
     return [
       monthAmbiguity({ turns: turns(ucret), month: "2026-12", names: ["Deniz", ...PAY_WORDS], topic: PAY_CHANGE }),
-      monthAmbiguity({ turns: turns(ayar), month: "2026-12", names: [], topic: SETTING_CHANGE, question: SETTING_SCOPE_QUESTION }),
+      monthAmbiguity({ turns: turns(ayar), month: "2026-12", names: [], topic: SETTING_CHANGE, question: settingScopeQuestion() }),
     ];
   };
   const duz = sorulari(KART);
@@ -437,7 +438,7 @@ test("kaynak: öneri yolu yazma eylemi, uygulama, onay ya da model çağırmaz; 
   }
   const sunucu = kod("src/server/asistan-onerisi.ts");
   // Kart motorun bugünkü taslağıyla açılır (tarayıcının taslağı yalnız onunla eşleşirse)
-  assert.match(sunucu, /planOp\(\{ id: me\.id, role: "admin" \}, guncel\.islem, guncel\.girdi, \{ scope: ctx\.scope, now, oneri: true \}\)/);
+  assert.match(sunucu, /planOp\(\{ id: me\.id, role: "admin" \}, guncel\.islem, guncel\.girdi, \{ scope: ctx\.scope, now, oneri: true, dil: ctx\.dil \}\)/);
   assert.match(sunucu, /if \(!guncel\) return \{ ok: false, message: ONERI_GUNCEL_DEGIL \};/);
   // Motorun önerisi İçgörüler'in yoluyla (hesap yok)
   assert.match(sunucu, /fiyatOnerisi\(urunEtkisiOf\(i, true\), subeParasi\(b\)\)/);

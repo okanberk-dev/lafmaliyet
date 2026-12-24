@@ -6,8 +6,6 @@
 // tests/asistan-plan-db.test.ts. Claude'a istek gitmez.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { activityViaLine, activityViaView, assistantPlanVia, isActivityVia, isPanelAssistantVia } from "../src/lib/activity-via";
@@ -35,9 +33,9 @@ import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { cardResult, opTools, planTool, type OpToolContext } from "../src/server/ai/assistant/op-tools";
 import { SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
 import { allAssistantTools } from "../src/server/ai/assistant/tool-defs";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const ROOT = join(import.meta.dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 const code = (p: string) =>
   read(p)
     .replace(/\/\*[\s\S]*?\*\//g, "")

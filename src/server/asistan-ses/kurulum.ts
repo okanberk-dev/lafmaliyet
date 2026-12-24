@@ -228,11 +228,15 @@ function hepsiKapali(v: unknown): unknown {
   return v;
 }
 
-/** Çalışma anı geçersiz kılmaları: yalnız `conversation.textOnly` açık; gerçekte açık olan her şey kapanır */
+/**
+ * Çalışma anı geçersiz kılmaları: yalnız `conversation.textOnly` (yazılı görüşme) ve `agent.language` (İngilizce görende ses ve
+ * döküm İngilizce; oturum.ts DIL_SECIMI_DEGISKENI) açık; gerçekte açık olan her şey kapanır
+ */
 export function istenenOverride(gercek: unknown): Json {
   const kapali = (hepsiKapali(gercek ?? {}) ?? {}) as Json;
   const conversation = { ...((kapali.conversation as Json) ?? {}), textOnly: true };
-  return { ...kapali, conversation };
+  const agent = { ...((kapali.agent as Json) ?? {}), language: true };
+  return { ...kapali, agent, conversation };
 }
 
 export interface KurulumSecenekleri {

@@ -17,7 +17,10 @@
  */
 
 import { errorTag } from "@/lib/assistant/error-tag";
+import { asistanHata } from "@/lib/assistant/hata-metin";
 import { pageContextLine, type AssistantPage } from "@/lib/assistant/page-context";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import { ASSISTANT_LIMITS, assistantRequest, encodeEvent, type AssistantEvent } from "@/lib/assistant/protocol";
 
 import type { AiErrorCode } from "../run";
@@ -57,6 +60,8 @@ export interface AssistantDeps {
   /** ASISTAN_KAPALI=1 değilse true */
   enabled(): boolean;
   sameOrigin(request: Request): boolean;
+  /** Soranın dili (istekDili): retlerin, hataların ve kartların yazısı. Verilmezse Türkçe */
+  dil?(): Promise<Dil>;
   user(): Promise<AssistantUser | null>;
   status(userId: number): Promise<AssistantStatus>;
   /**
@@ -86,6 +91,7 @@ const NO_STORE = { "Cache-Control": "private, no-store" };
 /** Döngü dışında beklenmeyen hata (kayıt kapansın diye) */
 const UNEXPECTED: AssistantOutcome = {
   done: null,
+  // dil-sabit: yapay zekâ kaydı
   error: { code: "connection", detail: "Beklenmeyen hata", status: null },
   cost: { costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, fallback: false, priceKnown: true },
   servedModel: null,
@@ -97,36 +103,39 @@ const UNEXPECTED: AssistantOutcome = {
 
 const json = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: NO_STORE });
 
-const notFound = () => json(404, { error: "Bulunamadı" });
+const soranDili = async (deps: AssistantDeps): Promise<Dil> => (deps.dil ? deps.dil().catch(() => "tr" as const) : "tr");
+
+const notFound = (dil: Dil) => json(404, { error: asistanHata(dil).bulunamadi });
 
 /** Kapının durumu → hata yanıtı (açıksa null) */
-function gateRefusal(s: AssistantStatus): Response | null {
+function gateRefusal(s: AssistantStatus, dil: Dil): Response | null {
   if (s.state === "on") return null;
   const code = s.state as AiErrorCode;
-  return json(s.state === "cap" ? 429 : 503, { error: assistantErrorText(code, s.cap), code: s.state, left: Math.max(0, s.cap - s.usedToday) });
+  return json(s.state === "cap" ? 429 : 503, { error: assistantErrorText(code, s.cap, dil), code: s.state, left: Math.max(0, s.cap - s.usedToday) });
 }
 
 /** Derin analize hak yetmiyor (2 soru sayılır): olağan soru yine sorulabilir; kapının durumu değişmez */
-function deepRefusal(s: AssistantStatus): Response {
+function deepRefusal(s: AssistantStatus, dil: Dil): Response {
   const left = Math.max(0, s.cap - s.usedToday);
-  return json(429, { error: `Derin analiz ${ASSISTANT_DEEP.weight} soru sayılır; bugün ${left} soru hakkı kaldı. Derin analizi kapatıp sorun.`, code: "deep_cap", left });
+  return json(429, { error: asistanHata(dil).derin(ASSISTANT_DEEP.weight, left), code: "deep_cap", left });
 }
 
 /** Kimlik ve rol: yanıt (hata) ya da yönetici / şubesi olan müdür (AS1-6) */
-async function admin(deps: AssistantDeps): Promise<Response | AssistantUser> {
+async function admin(deps: AssistantDeps, dil: Dil): Promise<Response | AssistantUser> {
   const user = await deps.user();
-  if (!user) return json(401, { error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." });
-  if (user.role !== "admin" && !(user.role === "manager" && user.branchId)) return json(403, { error: "Panel asistanı yalnız yönetici ve müdür içindir." });
+  if (!user) return json(401, { error: asistanHata(dil).oturum });
+  if (user.role !== "admin" && !(user.role === "manager" && user.branchId)) return json(403, { error: asistanHata(dil).rol });
   return user;
 }
 
 /** GET: panelin açılışında asistanın durumu (yönetici ve müdür) */
 export async function handleAssistantGet(deps: AssistantDeps): Promise<Response> {
-  if (!deps.enabled()) return notFound();
-  const me = await admin(deps);
+  const dil = await soranDili(deps);
+  if (!deps.enabled()) return notFound(dil);
+  const me = await admin(deps, dil);
   if (me instanceof Response) return me;
   const s = await deps.status(me.id);
-  return json(200, { state: s.state, left: Math.max(0, s.cap - s.usedToday), cap: s.cap, message: s.state === "on" ? null : assistantErrorText(s.state as AiErrorCode, s.cap) });
+  return json(200, { state: s.state, left: Math.max(0, s.cap - s.usedToday), cap: s.cap, message: s.state === "on" ? null : assistantErrorText(s.state as AiErrorCode, s.cap, dil) });
 }
 
 /** Gövde: en çok ASSISTANT_LIMITS.bodyBytes bayt (büyük gövde belleğe alınmaz) */
@@ -144,28 +153,31 @@ async function readBody(request: Request): Promise<unknown | null> {
 
 /** POST: soru → akış */
 export async function handleAssistantPost(request: Request, deps: AssistantDeps): Promise<Response> {
-  if (!deps.enabled()) return notFound();
-  if (!deps.sameOrigin(request)) return json(403, { error: "Geçersiz istek" });
-  const me = await admin(deps);
+  const dil = await soranDili(deps);
+  const m = asistanHata(dil);
+  if (!deps.enabled()) return notFound(dil);
+  if (!deps.sameOrigin(request)) return json(403, { error: m.gecersizIstek });
+  const me = await admin(deps, dil);
   if (me instanceof Response) return me;
   const raw = await readBody(request);
-  if (raw === null) return json(400, { error: "Geçersiz istek" });
+  if (raw === null) return json(400, { error: m.gecersizIstek });
   const parsed = assistantRequest.safeParse(raw);
-  if (!parsed.success) return json(400, { error: parsed.error.issues[0]?.message ?? "Geçersiz istek" });
+  // dil-sabit: İngilizcesi hata katmanından
+  if (!parsed.success) return json(400, { error: cozHata(parsed.error.issues[0]?.message ?? "Geçersiz istek", dil) });
   const status = await deps.status(me.id);
-  const refused = gateRefusal(status);
+  const refused = gateRefusal(status, dil);
   if (refused) return refused;
   // Derin analiz günlük sınıra 2 soru sayılır: tek hak kaldıysa yalnız olağan soru sorulabilir (kapı kapanmaz)
   const { deep } = parsed.data;
   const weight = deep ? ASSISTANT_DEEP.weight : 1;
-  if (deep && status.cap - status.usedToday < weight) return deepRefusal(status);
+  if (deep && status.cap - status.usedToday < weight) return deepRefusal(status, dil);
   // Fiş fotoğrafı (docs/ASISTAN-ISLEMLER.md › Fiş fotoğrafı): soru sayılmadan önce denetlenir; okunan değerler mesajın
   // sonuna veri bloğu olarak eklenir (geçmişe gitmez: tarayıcı fotoğrafı sohbette tuttukça her istekte yeniden gelir)
   let attachment = "";
   // Fiş kartları (kasadan çıkan, harcama) yöneticinin: müdürün asistanında fiş eklenmez (düğmesi de çizilmez)
-  if (parsed.data.photo && me.role !== "admin") return json(400, { error: "Fiş fotoğrafı yalnız yöneticinin asistanında okunur.", code: "photo" });
+  if (parsed.data.photo && me.role !== "admin") return json(400, { error: m.fisYonetici, code: "photo" });
   if (parsed.data.photo) {
-    const r = deps.receipt ? await deps.receipt(me.id, parsed.data.photo.id, parsed.data.page) : { ok: false as const, error: "Fiş fotoğrafı bu kurulumda eklenemiyor." };
+    const r = deps.receipt ? await deps.receipt(me.id, parsed.data.photo.id, parsed.data.page) : { ok: false as const, error: m.fisKapali };
     if (!r.ok) return json(400, { error: r.error, code: "photo" });
     attachment = r.text;
   }
@@ -176,9 +188,9 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
   if (callId === null) {
     if (deep) {
       const now = await deps.status(me.id);
-      if (now.state === "on") return deepRefusal(now);
+      if (now.state === "on") return deepRefusal(now, dil);
     }
-    return gateRefusal({ state: "cap", usedToday: status.cap, cap: status.cap })!;
+    return gateRefusal({ state: "cap", usedToday: status.cap, cap: status.cap }, dil)!;
   }
   // Bu soru sayıldı: bugün kalan hak
   const left = Math.max(0, status.cap - status.usedToday - weight);
@@ -202,6 +214,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
       // (yanıtta en çok bir kart), konuşma (netleştirme kullanıcının sözüne bakar; hiçbir yere yazılmaz)
       const toolCtx: OpToolContext = {
         ...setup.toolCtx,
+        dil,
         user: { id: me.id, role: me.role, ...(me.role === "manager" ? { branchId: me.branchId ?? null } : {}) },
         emitCard: (card) => send({ type: "card", card }),
         emitQuestion: (question) => send({ type: "question", question }),
@@ -211,6 +224,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
       try {
         outcome = await setup.scoped(() =>
           runAssistant(setup.client, {
+            // dil-sabit: model okur
             system: setup.system ?? SYSTEM_PROMPT,
             // Değişken blok (önbellek işaretinden sonra): tarih, şube ve açık ekranın tek satırı
             context: [setup.context, pageContextLine(parsed.data.page)].filter(Boolean).join("\n"),
@@ -227,11 +241,11 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
             onStrictRejected: (e) => console.warn(`[asistan] strict dilbilgisi reddedildi, tur strict'siz yeniden gönderildi · ${e instanceof Error ? e.message.slice(0, 300) : ""}`),
           }),
         );
-        if (outcome.error) send({ type: "error", code: outcome.error.code, message: assistantErrorText(outcome.error.code), left });
+        if (outcome.error) send({ type: "error", code: outcome.error.code, message: assistantErrorText(outcome.error.code, undefined, dil), left });
         else send({ type: "done", reason: outcome.done ?? "end", left });
       } catch (e) {
         console.error("[asistan] beklenmeyen hata", errorTag(e));
-        send({ type: "error", code: "error", message: "Beklenmeyen bir hata oldu. Yeniden deneyin.", left });
+        send({ type: "error", code: "error", message: m.beklenmeyen, left });
       } finally {
         request.signal?.removeEventListener("abort", onClientAbort);
         try {

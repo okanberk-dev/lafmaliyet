@@ -30,14 +30,14 @@ import { Uyari } from "./sayim-bitir";
  *
  * İç depolar (`depolar`: sunucunun depoSecenekleri'si; boşsa seçim HİÇ çizilmez, form bugünkü gibi): mal kabulde "Giriş yeri",
  * çıkışta "Çıkış yeri"; ilk seçenek Mağaza (varsayılan). Depo transferi: "Nereden" ve "Nereye" (Mağaza ve etkin depolar; ikisi
- * aynı olamaz) ve isteğe bağlı not. Okutmaların anlattığı deponun bölümü varsa (`bolumler`) isteğe bağlı "Bölüm": okutmalar onunla başlar. Depo cümleleri (arşivde, kasa eski, iç depolar kapalı) şubenin dilinde
+ * aynı olamaz; bölümler arası taşımadan gelince hedef depo ve bölüm dolu: `ilkHedef`, `ilkBolum`) ve isteğe bağlı not. Okutmaların anlattığı deponun bölümü varsa (`bolumler`) isteğe bağlı "Bölüm": okutmalar onunla başlar. Depo cümleleri (arşivde, kasa eski, iç depolar kapalı) şubenin dilinde
  */
 type Eksik = FisAcmaHatasi | "kaynak_sec" | "neden_sec";
 
 /** Yer seçiminin değeri: "" Mağaza, öbürü depo kimliği */
 const yerOf = (v: string): number | null => (v === "" ? null : Number(v));
 
-export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumler = {} }: { tur: FisTuru; sube: string; dil: SubeDili; ulke: Ulke; numune: boolean; depolar?: readonly { id: number; ad: string }[]; bolumler?: Readonly<Record<number, readonly { id: number; ad: string }[]>> }) {
+export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumler = {}, ilkHedef, ilkBolum }: { tur: FisTuru; sube: string; dil: SubeDili; ulke: Ulke; numune: boolean; depolar?: readonly { id: number; ad: string }[]; bolumler?: Readonly<Record<number, readonly { id: number; ad: string }[]>>; ilkHedef?: number; ilkBolum?: number }) {
   const fm = fisMetinleri(dil);
   const tm = fm.tur[tur];
   const router = useRouter();
@@ -49,9 +49,9 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
   const [hata, setHata] = useState<Eksik | null>(null);
   const [ayni, setAyni] = useState<{ no: string; belgeler: string } | null>(null);
   const [yer, setYer] = useState("");
-  const [hedef, setHedef] = useState(depolar[0] ? String(depolar[0].id) : "");
+  const [hedef, setHedef] = useState(ilkHedef !== undefined ? String(ilkHedef) : depolar[0] ? String(depolar[0].id) : "");
   const [depoHata, setDepoHata] = useState<DepoHataKodu | null>(null);
-  const [bolum, setBolum] = useState("");
+  const [bolum, setBolum] = useState(ilkBolum === undefined ? "" : String(ilkBolum));
   const [bolumHata, setBolumHata] = useState<DepoBolumuHataKodu | null>(null);
   const [bekliyor, basla] = useActionTransition();
   const dm = icDepoMetinleri(dil);

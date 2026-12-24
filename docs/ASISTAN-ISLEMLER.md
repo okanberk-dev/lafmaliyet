@@ -490,7 +490,8 @@ baytları ve önbellek değişmez). Var olan kartların davranışı değişmedi
   aynı; `op-contract.ts › typedAmountMatches`). Sunucu (`confirmOp`) planı tüketmeden önce yazılanları **saklı kartın**
   tutarlarıyla yeniden denetler: tutmazsa ya da yüksek riskli kartta tutar yoksa (çift onaydan önce açılmış kart) hiçbir şey
   olmaz, kart beklemede kalır. Planda yüksek riskli adımların tutarları "2. adım: …" diye planın kartında sırayla toplanır.
-  Kart açılırken de (`plan.ts`) yüksek riskli işlemin önizlemesi tutar vermediyse kart açılmaz.
+  Kart açılırken de (`plan.ts`) yüksek riskli işlemin önizlemesi tutar vermediyse kart açılmaz. Tutar **kartın** dilinde okunur
+  (`kartDili`): İngilizce kartta "1,250.50"; iki türlü okunan "1.250" İngilizce kartta tutmaz ([DIL.md](DIL.md) › Onay kartları).
 - **Asistan yetki genişletmez:** dar eylemler `saveStaff`'ın yetki, ekran, para birimi ve sürüm 3 korumasıyla çalışır, ayrıca
   kapalı aya yazmaz; `saveStaff` ve `saveRecipe` asistanda çağrılmaz (kaynak testi). Kenya'nın (şilin) şubesinde personel
   kartları açılmaz (Maaşlar yalnız Türk lirası şubede; para kapısı).
@@ -876,7 +877,8 @@ asistan yanıtı değişmesin). KP-49'un mal kabul ve stok çıkışı ekranlar�
 mağazaya açılınca yazılır ve satır tabloya taşınır. İç depolar (21 Aralık 2026): Depolar ekranının magazaDepolariListele,
 magazaDepoKaydet, magazaDepoArsivle ve magazaDepoGeriAl'ı; depo transferi var olan belge eylemlerini kullanır. Depo
 bölümleri (24 Aralık 2026): bölüm ekranının magazaDepoBolumleriListele, magazaDepoBolumuKaydet, magazaDepoBolumuArsivle ve
-magazaDepoBolumuGeriAl'ı, okutma ekranında okutmanın bölümünü değiştiren magazaOkutmaBolumuDegistir. Asistan bunları da
+magazaDepoBolumuGeriAl'ı, okutma ekranında okutmanın bölümünü değiştiren magazaOkutmaBolumuDegistir, bölümler
+arası taşımanın magazaBolumdekiler ve magazaBolumTasi'sı. Asistan bunları da
 kullanmaz.
 
 **Mağazanın ürün ekranları (KP-23; tablonun dışında):** Ürünler'in kayıt, arşiv, okutma ve toplu işlem eylemleri

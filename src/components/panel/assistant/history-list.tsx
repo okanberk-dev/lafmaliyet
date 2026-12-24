@@ -1,11 +1,15 @@
 import { ArrowLeft, Trash2 } from "lucide-react";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { HISTORY_MAX, type Conversation } from "@/lib/assistant/history";
+import type { Dil } from "@/lib/dil";
 import { cn } from "@/lib/utils";
 
-const when = (iso: string) => {
+import { pencereMetin } from "./pencere-metin";
+
+const when = (iso: string, dil: Dil) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(dil === "en" ? "en-GB" : "tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
 };
 
 /**
@@ -28,16 +32,18 @@ export function HistoryList({
   onBack: () => void;
   disabled?: boolean;
 }) {
+  const m = useMetin(pencereMetin).gecmis;
+  const dil = useDil();
   return (
-    <section aria-label="Sohbet geçmişi" className="space-y-3" data-component="assistant-history">
+    <section aria-label={m.ad} className="space-y-3" data-component="assistant-history">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[13px] leading-5 font-semibold text-ink-soft max-lg:text-[15px]">Son sohbetler</h3>
+        <h3 className="text-[13px] leading-5 font-semibold text-ink-soft max-lg:text-[15px]">{m.son}</h3>
         <button
           type="button"
           onClick={onBack}
           className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:text-[14px] pointer-coarse:h-11"
         >
-          <ArrowLeft className="size-3.5 max-lg:size-4" aria-hidden="true" /> Sohbete dön
+          <ArrowLeft className="size-3.5 max-lg:size-4" aria-hidden="true" /> {m.don}
         </button>
       </div>
       {items.length ? (
@@ -53,14 +59,14 @@ export function HistoryList({
               >
                 <span className={cn("w-full truncate text-[14px] leading-5 text-ink max-lg:text-[16px] max-lg:leading-6", c.id === activeId && "font-semibold")}>{c.title}</span>
                 <span className="text-[12px] leading-4 text-ink-mute max-lg:text-[13px] max-lg:leading-5">
-                  {when(c.updatedAt)} · {Math.ceil(c.messages.length / 2)} soru{c.id === activeId ? " · açık" : ""}
+                  {when(c.updatedAt, dil)} · {m.soru(Math.ceil(c.messages.length / 2))}{c.id === activeId ? ` · ${m.acik}` : ""}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => onDelete(c)}
-                aria-label={`Sil: ${c.title}`}
-                title="Sil"
+                aria-label={m.silAdi(c.title)}
+                title={m.sil}
                 className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-bad-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11"
               >
                 <Trash2 className="size-4" aria-hidden="true" />
@@ -69,10 +75,10 @@ export function HistoryList({
           ))}
         </ul>
       ) : (
-        <p className="text-[14px] leading-6 text-ink-mute max-lg:text-[15px]">Henüz kayıtlı sohbet yok.</p>
+        <p className="text-[14px] leading-6 text-ink-mute max-lg:text-[15px]">{m.bos}</p>
       )}
       <p className="text-[12px] leading-5 text-ink-mute max-lg:text-[13px]">
-        Son {HISTORY_MAX} sohbet yalnız bu cihazda ve yalnız sizin için durur; onay kartlarının yalnız başlığı ve durumu saklanır. Çıkış yapınca silinir.
+        {m.not(HISTORY_MAX)}
       </p>
     </section>
   );

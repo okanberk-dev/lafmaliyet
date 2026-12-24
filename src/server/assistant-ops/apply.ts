@@ -4,8 +4,14 @@ import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { EXPENSE_SHARED } from "@/lib/branches";
-import { dateTR, tl } from "@/lib/format";
-import { priceReminder } from "@/lib/prices/pos";
+import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
+import { sonucMetin } from "@/lib/assistant/sonuc-metin";
+import { shiftMonth } from "@/lib/calc/engine";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
+import { miktarBirimi } from "@/lib/dil/birim";
+import { cozHata } from "@/lib/dil/hata";
+import { valueAt, VERSION_KEY_INFO, versionValueText, type VersionKey } from "@/lib/month-settings";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { formatShiftCell, nameRef, parseShiftCell, refUserId, weekDays } from "@/lib/vardiya";
 import { saveSupplierPayment } from "@/server/actions/cari";
@@ -42,7 +48,8 @@ import type { ApplyResult, OpApplier, UndoResult } from "./types";
  * "ok: true her zaman başarı değil": değişiklik olmadan dönen yanıt (`changed: 0`, `changed: false`) başarı sayılmaz.
  */
 
-const INVOICE_VIA_LABEL: Record<string, string> = { havale: "Havale / EFT", nakit: "Nakit", kart: "Kart", cek: "Çek", diger: "Diğer" };
+/** İletinin sözleri ve biçimleri düğmeye basanın dilinde; eylemin kendi hatası Türkçe gelir, onu confirm.ts çevirir */
+const yazi = (dil: Dil = "tr") => ({ dil, m: sonucMetin(dil), ...bicim(dil) });
 
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const notOk = <T>(r: ActionResult<T>): r is { ok: false; error: string } => !r.ok;
@@ -55,22 +62,24 @@ type SoldOutArgs = { siteMenuId: string; soldOut: boolean; name: string };
 const soldOutUndo = z.object({ isActive: z.boolean().optional() });
 
 const soldOut: OpApplier<SoldOutArgs, { isActive: boolean }> = {
-  async apply(args) {
+  async apply(args, _before, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").tukendi;
     const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: args.soldOut });
     if (notOk(r)) return r;
     // changed:false başarı değil (zaten tükendi / satışta). setSoldOutCore'un "Tükenenler listesi dolu" dalı (capHit)
     // yalnız personelde olur (capRefusal yöneticiye sınır koymaz); kartı yalnız yönetici onaylar
-    if (!r.data.changed) return fail(r.data.message || "Değişiklik olmadı.");
-    return { ok: true, message: r.data.message || (args.soldOut ? "Ürün Tükendi yapıldı." : "Ürün satışa açıldı."), undo: { soldOut: args.soldOut } };
+    if (!r.data.changed) return fail(r.data.message || m.degisiklikOlmadi);
+    return { ok: true, message: r.data.message || (args.soldOut ? m.yapildi : m.acildi), undo: { soldOut: args.soldOut } };
   },
-  async undo(args, _before, data) {
+  async undo(args, _before, data, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").tukendi;
     const { isActive } = soldOutUndo.parse(data);
     const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: !args.soldOut });
     if (notOk(r)) return r;
     // Doğrulama "değişmemiş" demişti ve hâlâ öyle: geri yazılacak bir şey yok
-    if (!r.data.changed && isActive === args.soldOut) return { ok: true, message: `Ürün zaten eski durumunda (${isActive ? "satışta" : "Tükendi"}).` };
-    if (!r.data.changed) return fail(r.data.message || "Ürünün durumu bu arada değişmiş; Siparişler › Tükenenler'e bakın.");
-    return { ok: true, message: r.data.message || "Geri alındı." };
+    if (!r.data.changed && isActive === args.soldOut) return { ok: true, message: m.zatenEski(isActive) };
+    if (!r.data.changed) return fail(r.data.message || m.degismis);
+    return { ok: true, message: r.data.message || m.geriAlindi };
   },
 };
 
@@ -93,20 +102,21 @@ const linkOf = async (productKey: string) =>
   )[0] ?? null;
 
 const parasutLink: OpApplier<LinkArgs, { link: LinkTriple | null }> = {
-  async apply(args, before) {
+  async apply(args, before, ctx) {
     const r = await saveProductLink({ productKey: args.productKey, productName: args.productName, ingredientId: args.ingredientId, factor: args.factor, updatePrice: args.updatePrice });
     if (notOk(r)) return r;
-    return { ok: true, message: "Bağlandı; bu ürünün alınan miktarları hammaddeye sayıldı.", undo: before.link ? { prev: before.link } : null };
+    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").bagla.yapildi, undo: before.link ? { prev: before.link } : null };
   },
-  async undo(args, before, data) {
-    if (!before.link) return fail("Yeni bağlantı asistanla geri alınmaz (kaldırmak silmedir): Paraşüt › Ürün → hammadde bağlantıları › Sil.");
+  async undo(args, before, data, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").bagla;
+    if (!before.link) return fail(m.yeniGeriAlinmaz);
     const ours = linkUndo.parse(data).now ?? args;
     const now = await linkOf(args.productKey);
     if (!now || now.ingredientId !== ours.ingredientId || Math.abs(now.factor - ours.factor) > 1e-9 || now.updatePrice !== ours.updatePrice) {
-      return fail("Bağlantı bu arada değişmiş; Paraşüt ekranında bakın.");
+      return fail(m.degismis);
     }
     const r = await saveProductLink({ productKey: args.productKey, productName: args.productName, ...before.link });
-    return notOk(r) ? r : { ok: true, message: "Önceki bağlantı geri yazıldı (yazılmış fiyatlar kendiliğinden dönmez)." };
+    return notOk(r) ? r : { ok: true, message: m.geriAlindi };
   },
 };
 
@@ -116,12 +126,12 @@ type ReminderArgs = { title: string; kind: "odeme" | "vergi" | "kira" | "maas" |
 const reminderUndo = z.object({ reminderId: z.number().int().positive() });
 
 const reminderAdd: OpApplier<ReminderArgs, { maxId: number }> = {
-  async apply(args, before) {
+  async apply(args, before, ctx) {
     const r = await saveReminder({ id: null, title: args.title, kind: args.kind, amount: args.amount, dueDate: args.dueDate, repeat: args.repeat, remindDaysBefore: args.remindDaysBefore, note: null, active: true, branchId: args.branchId ?? EXPENSE_SHARED });
     if (notOk(r)) return r;
     // Yazımdan sonraki okuma düşerse iş yine yapılmıştır: yalnız kartın Geri al'ı olmaz (doğrulama da okuyamazsa kart söyler)
     const id = await createdReminderId(args, before.maxId).catch(() => null);
-    return { ok: true, message: "Hatırlatıcı eklendi (Ödemeler › Hatırlatıcılar).", undo: id ? { reminderId: id } : null };
+    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.eklendi, undo: id ? { reminderId: id } : null };
   },
   async undo(args, _before, data, ctx) {
     const { reminderId } = reminderUndo.parse(data);
@@ -129,7 +139,7 @@ const reminderAdd: OpApplier<ReminderArgs, { maxId: number }> = {
     if (notOk(r)) return r;
     // setReminderActive işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
     await logActivity(ctx.me, "Asistan: hatırlatıcı kapatıldı", args.title);
-    return { ok: true, message: "Hatırlatıcı kapatıldı (silinmedi)." };
+    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.kapatildi };
   },
 };
 
@@ -139,20 +149,22 @@ const reminderAdd: OpApplier<ReminderArgs, { maxId: number }> = {
 const reminderPaidUndo = z.object({ prev: z.record(z.string(), z.unknown()), next: z.string().nullable(), now: z.object({ dueDate: z.string(), active: z.boolean() }).optional() });
 
 const reminderPaid: OpApplier<{ reminderId: number; title: string }, { dueDate: string; active: boolean; amount: number | null }> = {
-  async apply(args) {
+  async apply(args, _before, ctx) {
+    const { m, tarih } = yazi(ctx.dil);
     // Tek dönem: `through` verilmez (çok dönemi kapatmak toplu işlem, rehber)
     const r = await markReminderDone(args.reminderId);
     if (notOk(r)) return r;
-    return { ok: true, message: r.data.next ? `Ödendi; sıradaki dönem ${dateTR(r.data.next)}.` : "Ödendi; hatırlatıcı kapandı.", undo: { prev: r.data.prev, next: r.data.next } };
+    return { ok: true, message: r.data.next ? m.hatirlatici.odendi(tarih(r.data.next)) : m.hatirlatici.odendiKapandi, undo: { prev: r.data.prev, next: r.data.next } };
   },
-  async undo(args, before, data) {
+  async undo(args, before, data, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").hatirlatici;
     const { prev, next, now: found } = reminderPaidUndo.parse(data);
     const now = await reminderState(args.reminderId);
     const ours = now && (found ? now.dueDate === found.dueDate && now.active === found.active : next ? now.dueDate === next && now.active : !now.active && now.dueDate === before.dueDate);
-    if (!ours) return fail("Hatırlatıcı bu arada değişmiş; Ödemeler › Son ödenenler'den bakın.");
+    if (!ours) return fail(m.degismis);
     // removeId verilmez: geri al hiçbir kaydı silmez
     const r = await restoreReminder(args.reminderId, prev as Parameters<typeof restoreReminder>[1]);
-    return notOk(r) ? r : { ok: true, message: "Hatırlatıcı ödenmeden önceki hâline döndü." };
+    return notOk(r) ? r : { ok: true, message: m.geriAlindi };
   },
 };
 
@@ -168,34 +180,39 @@ const sameInvoiceState = (a: InvoiceState, b: InvoiceState) =>
   a.unpaid === b.unpaid && a.paidAt === b.paidAt && a.paidVia === b.paidVia && a.paymentRequestedAt === b.paymentRequestedAt;
 
 const invoicePaid: OpApplier<InvoiceArgs, InvoiceState> = {
-  async apply(args) {
+  async apply(args, _before, ctx) {
+    const { m: { fatura: m }, dil, tl, tarih } = yazi(ctx.dil);
     const change = args.status === "paid" ? { status: "paid" as const, date: args.date, via: args.via } : { status: "requested" as const, date: args.date };
     const r = await setInvoicePayment([args.invoiceId], change, { onlyOpen: true, separately: args.separately });
     if (notOk(r)) return r;
-    if (!r.data.changed) return fail("Fatura zaten ödenmiş; değişiklik yapılmadı.");
+    if (!r.data.changed) return fail(m.zatenOdenmis);
     // Gerçek durum: hesaptaki para faturayı tamamen kapattıysa gün ve şekil ödemeninkidir (kartınki değil)
     // Okunamazsa iş yine yapılmıştır (ileti kısa kalır; Geri al eski plandaki gibi kartın gününe bakar)
     const after = await invoicePaymentState(args.invoiceId).catch(() => null);
-    const used = r.data.credit.used > 0 ? ` Tedarikçinin hesabındaki ${tl(r.data.credit.used, 2)} önce sayıldı.` : "";
+    const used = r.data.credit.used > 0 ? m.hesaptan(tl(r.data.credit.used, 2)) : "";
+    const sekiller: Record<string, string> = onizlemeMetin(dil).fatura.sekil;
     const fromLedger =
       args.status === "paid" && after && !after.unpaid && after.paidAt && (after.paidAt !== args.date || after.paidVia !== args.via)
-        ? ` Fatura hesaptaki ödemeyle kapandı: ödeme günü ${dateTR(after.paidAt)}${after.paidVia ? `, ${INVOICE_VIA_LABEL[after.paidVia] ?? after.paidVia}` : ""}.`
+        ? after.paidVia
+          ? m.hesaplaKapandiSekil(tarih(after.paidAt), sekiller[after.paidVia] ?? after.paidVia)
+          : m.hesaplaKapandi(tarih(after.paidAt))
         : "";
     return {
       ok: true,
-      message: `${args.status === "paid" ? "Fatura ödendi işaretlendi." : "Faturanın ödemesi talep edildi."}${used}${fromLedger}`,
+      message: `${args.status === "paid" ? m.odendi : m.istendi}${used}${fromLedger}`,
       undo: { previous: r.data.previous, after },
     };
   },
-  async undo(args, _before, data) {
+  async undo(args, _before, data, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").fatura;
     const { previous, after } = invoiceUndo.parse(data);
     const now = await invoicePaymentState(args.invoiceId);
     // Bizim mi: yazımdan sonra okunan durum hâlâ duruyorsa (eski planlarda: kartın günü ya da talep)
     const ours = now && (after ? sameInvoiceState(now, after) : args.status === "paid" ? !now.unpaid && now.paidAt === args.date : now.unpaid && now.paymentRequestedAt !== null);
-    if (!ours) return fail("Faturanın ödeme durumu bu arada değişmiş; Ödemeler › Son ödenenler'den bakın.");
+    if (!ours) return fail(m.degismis);
     const r = await restoreInvoicePayment(previous as Parameters<typeof restoreInvoicePayment>[0]);
     if (notOk(r)) return r;
-    return r.data.changed ? { ok: true, message: "Faturanın eski ödeme durumu geri yazıldı." } : fail("Geri yazılacak değişiklik bulunamadı.");
+    return r.data.changed ? { ok: true, message: m.geriAlindi } : fail(m.degisiklikYok);
   },
 };
 
@@ -204,7 +221,8 @@ const invoicePaid: OpApplier<InvoiceArgs, InvoiceState> = {
 type SupplierPayArgs = { cardId: number; amount: number; date: string; method: "havale" | "elden" | "kart" | "cek" | "diger"; mode: "auto" | "none"; note: string | null };
 
 const supplierPayment: OpApplier<SupplierPayArgs, Record<string, never>> = {
-  async apply(args) {
+  async apply(args, _before, ctx) {
+    const { m: { tedarikci: m }, tl } = yazi(ctx.dil);
     const r = await saveSupplierPayment({
       target: { cardId: args.cardId },
       id: null,
@@ -217,9 +235,9 @@ const supplierPayment: OpApplier<SupplierPayArgs, Record<string, never>> = {
       photoId: null,
     });
     if (notOk(r)) return r;
-    if (!r.data.created) return fail("Ödeme yeni kayıt olarak yazılmadı; Tedarikçiler ekranında bakın.");
-    const counted = r.data.lines.length ? `${r.data.closed} kalem kapandı${r.data.partial ? `, ${r.data.partial} kısmen` : ""}` : "hiçbir kaleme sayılmadı";
-    return { ok: true, message: `Ödeme kaydedildi: ${counted}; hesapta ${tl(r.data.left, 2)}.`, undo: null, made: { id: r.data.id } };
+    if (!r.data.created) return fail(m.yeniDegil);
+    const counted = r.data.lines.length ? (r.data.partial ? m.kapandiKismen(r.data.closed, r.data.partial) : m.kapandi(r.data.closed)) : m.sayilmadi;
+    return { ok: true, message: m.kaydedildi(counted, tl(r.data.left, 2)), undo: null, made: { id: r.data.id } };
   },
 };
 
@@ -231,22 +249,23 @@ type IngredientPriceBefore = { packagePrice: number; isEstimate: boolean };
 const priceUndo = z.object({ price: z.number().min(0) });
 
 const ingredientPriceChange: OpApplier<IngredientPriceArgs, IngredientPriceBefore> = {
-  async apply(args) {
+  async apply(args, _before, ctx) {
     const r = await updateIngredientPrice(args.ingredientId, args.price, args.clearEstimate);
     if (notOk(r)) return r;
-    return { ok: true, message: "Paket fiyatı değişti; ürün maliyetleri yeniden hesaplandı.", undo: { price: args.price } };
+    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hammadde.degisti, undo: { price: args.price } };
   },
-  async undo(args, before, data) {
+  async undo(args, before, data, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").hammadde;
     const { price } = priceUndo.parse(data);
     const now = await ingredientPrice(args.ingredientId);
-    if (!now || Math.abs(now.packagePrice - price) > 0.0001) return fail("Fiyat bu arada yeniden değişmiş; Hammaddeler ekranında bakın.");
+    if (!now || Math.abs(now.packagePrice - price) > 0.0001) return fail(m.degismis);
     const r = await updateIngredientPrice(args.ingredientId, before.packagePrice, false);
     if (notOk(r)) return r;
     if (before.isEstimate && !now.isEstimate) {
       const e = await setIngredientEstimate(args.ingredientId, true);
-      if (notOk(e)) return { ok: true, message: `Eski fiyat geri yazıldı; “Tahmini” işareti geri konamadı (${e.error}).` };
+      if (notOk(e)) return { ok: true, message: m.tahminiKonamadi(cozHata(e.error, ctx.dil ?? "tr")) };
     }
-    return { ok: true, message: "Eski paket fiyatı geri yazıldı." };
+    return { ok: true, message: m.geriAlindi };
   },
 };
 
@@ -255,20 +274,24 @@ const ingredientPriceChange: OpApplier<IngredientPriceArgs, IngredientPriceBefor
 type ProductPriceArgs = { productId: number; price: number };
 
 const productPriceChange: OpApplier<ProductPriceArgs, { price: number }> = {
-  async apply(args, before) {
+  async apply(args, before, ctx) {
+    const { m: { fiyat: m }, tl } = yazi(ctx.dil);
     // Eylemin kendi bayatlık denetimi: önizlemede görülen fiyat (seenPrice)
     const r = await updateProductPrice(args.productId, args.price, false, "manual", before.price);
     if (notOk(r)) return r;
     // Ekranın kullandığı ortak metin (Ürünler, Reçete): site, fiyat listesinin tarihi ve günün kasası (AsilPOS / ModPOS)
-    const reminder = priceReminder({ site: r.data.site, posPending: r.data.posPending, kasa: r.data.kasa });
-    return { ok: true, message: `Fiyat ${tl(r.data.price, 2)} oldu.${reminder ? ` ${reminder}` : ""}`, undo: { price: r.data.price } };
+    const { site, posPending } = r.data;
+    const asilpos = r.data.kasa === "AsilPOS";
+    const reminder = site ? (posPending ? m.not.siteKasa : asilpos ? m.not.siteAsilpos : m.not.site) : posPending ? (asilpos ? m.not.kasaAsilpos : m.not.kasa) : null;
+    return { ok: true, message: `${m.oldu(tl(r.data.price, 2))}${reminder ? ` ${reminder}` : ""}`, undo: { price: r.data.price } };
   },
-  async undo(args, before, data) {
+  async undo(args, before, data, ctx) {
+    const { m: { fiyat: m }, tl } = yazi(ctx.dil);
     const { price } = priceUndo.parse(data);
     const now = await productPrice(args.productId);
-    if (now === null || Math.abs(now - price) > 0.005) return fail("Fiyat bu arada yeniden değişmiş; Ürünler ekranında bakın.");
+    if (now === null || Math.abs(now - price) > 0.005) return fail(m.degismis);
     const r = await updateProductPrice(args.productId, before.price, false, "manual", price);
-    return notOk(r) ? r : { ok: true, message: `Eski fiyat (${tl(r.data.price, 2)}) geri yazıldı.` };
+    return notOk(r) ? r : { ok: true, message: m.geriAlindi(tl(r.data.price, 2)) };
   },
 };
 
@@ -295,7 +318,8 @@ type CashOutArgs = {
 };
 
 const cashOutAdd: OpApplier<CashOutArgs, Record<string, never>> = {
-  async apply(args) {
+  async apply(args, _before, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").kasa;
     const r = await saveCashOut({
       id: null,
       date: args.date,
@@ -313,7 +337,7 @@ const cashOutAdd: OpApplier<CashOutArgs, Record<string, never>> = {
       branchId: args.branchId,
     });
     if (notOk(r)) return r;
-    return { ok: true, message: `Kasadan çıkan eklendi${args.receipt ? " (fiş fotoğrafıyla)" : ""}${r.data.expenseId ? "; Aylık harcamalar'a da yazıldı" : ""}.`, undo: null, made: { id: r.data.id } };
+    return { ok: true, message: args.receipt ? (r.data.expenseId ? m.eklendiFisliGider : m.eklendiFisli) : r.data.expenseId ? m.eklendiGider : m.eklendi, undo: null, made: { id: r.data.id } };
   },
 };
 
@@ -322,7 +346,8 @@ const cashOutAdd: OpApplier<CashOutArgs, Record<string, never>> = {
 type ExpenseArgs = { categoryId: number; date: string; amount: number; paymentMethod: "nakit" | "kart" | "havale" | "diger" | null; description: string | null; branchId?: string | null; receipt?: ReceiptArgs };
 
 const expenseAdd: OpApplier<ExpenseArgs, Record<string, never>> = {
-  async apply(args) {
+  async apply(args, _before, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").harcama;
     const r = await saveExpenseEntry({
       id: null,
       date: args.date,
@@ -337,7 +362,7 @@ const expenseAdd: OpApplier<ExpenseArgs, Record<string, never>> = {
       ...(args.branchId === undefined ? {} : { branchId: args.branchId ?? EXPENSE_SHARED }),
     });
     if (notOk(r)) return r;
-    return { ok: true, message: `Gider Aylık harcamalar'a eklendi${args.receipt ? " (fiş fotoğrafıyla)" : ""}.`, undo: null, made: { id: r.data.id } };
+    return { ok: true, message: args.receipt ? m.eklendiFisli : m.eklendi, undo: null, made: { id: r.data.id } };
   },
 };
 
@@ -347,11 +372,12 @@ type WasteArgs = { date: string; kind: "zayi" | "ikram"; productId: number | nul
 
 const wasteAdd: OpApplier<WasteArgs, Record<string, never>> = {
   async apply(args, _before, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").zayi;
     // İstemci anahtarı = planın kimliği: aynı plan ikinci kayıt açamaz (tek kullanımlık onaya ek koruma)
     const r = await addWasteEntry({ ...args, note: null, clientKey: ctx.opId });
     if (notOk(r)) return r;
-    if (r.data.repeated) return fail("Bu kayıt zaten girilmiş; yeni kayıt açılmadı.");
-    return { ok: true, message: "Kayıt girildi (Zayi ekranı).", undo: null };
+    if (r.data.repeated) return fail(m.zaten);
+    return { ok: true, message: m.girildi, undo: null };
   },
 };
 
@@ -366,6 +392,7 @@ type StockEntryArgs = { branchId: string; date: string; ingredientId: number; qt
  */
 const stockEntryAdd: OpApplier<StockEntryArgs, Record<string, never>> = {
   async apply(args, _before, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").giris;
     const r = await addStockEntries({
       kind: "giris",
       date: args.date,
@@ -377,8 +404,8 @@ const stockEntryAdd: OpApplier<StockEntryArgs, Record<string, never>> = {
       invoiceId: null,
     });
     if (notOk(r)) return r;
-    if (r.data.repeated) return fail("Bu mal girişi zaten yazılmış; yeni kayıt açılmadı.");
-    return { ok: true, message: "Mal girişi yazıldı (Stok sayımı › Mal girişi).", undo: null };
+    if (r.data.repeated) return fail(m.zaten);
+    return { ok: true, message: m.yazildi, undo: null };
   },
 };
 
@@ -391,31 +418,33 @@ const shiftUndo = z.object({ cells: z.array(z.string()).length(7) });
  * Kişinin bütün haftası metin olarak yazılır (eylem kişinin yedi hücresini birden alır). `seen` kartın gördüğü hafta:
  * kayıt yalnız ondan farklı günlere dokunur, o günü arada başkası değiştirdiyse reddedilir (bulgu 46)
  */
-async function writeWeek(args: ShiftArgs, cells: string[], seen: string[]): Promise<ActionResult<{ written: number; removed: number; after: string[] }>> {
+async function writeWeek(args: ShiftArgs, cells: string[], seen: string[], dil: Dil = "tr"): Promise<ActionResult<{ written: number; removed: number; after: string[] }>> {
   const uid = refUserId(args.ref);
   const [u] = uid ? await getDb().select({ id: s.users.id, name: s.users.name }).from(s.users).where(eq(s.users.id, uid)).limit(1) : [];
   const name = u?.name ?? args.name;
-  if (cells.some((t) => !parseShiftCell(t).ok)) return { ok: false, error: "Hücre okunamadı; Vardiya ekranından kaydedin." };
+  if (cells.some((t) => !parseShiftCell(t).ok)) return { ok: false, error: sonucMetin(dil).vardiya.hucreOkunamadi };
   const r = await saveShiftWeekAction({ branchId: args.branchId, week: args.monday, rows: [{ ref: args.ref, name, cells, seen }] });
   return notOk(r) ? r : { ok: true, data: { written: r.data.written, removed: r.data.removed, after: r.data.after.find((x) => x.ref === args.ref)?.cells ?? EMPTY_WEEK } };
 }
 
 const shiftCells: OpApplier<ShiftArgs, { cells: string[] }> = {
-  async apply(args, before) {
+  async apply(args, before, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").vardiya;
     const days = weekDays(args.monday);
     const next = [...before.cells];
     for (const c of args.changes) next[days.indexOf(c.date)] = c.text;
-    const r = await writeWeek(args, next, before.cells);
+    const r = await writeWeek(args, next, before.cells, ctx.dil);
     if (notOk(r)) return r;
-    if (!r.data.written && !r.data.removed) return fail("Değişiklik olmadı; hücreler zaten böyle.");
-    return { ok: true, message: `Vardiya kaydedildi (${r.data.written} hücre yazıldı${r.data.removed ? `, ${r.data.removed} boşaltıldı` : ""}).`, undo: { cells: r.data.after } };
+    if (!r.data.written && !r.data.removed) return fail(m.zatenBoyle);
+    return { ok: true, message: m.kaydedildi(r.data.removed ? m.hucreBosaltildi(r.data.written, r.data.removed) : m.hucre(r.data.written)), undo: { cells: r.data.after } };
   },
-  async undo(args, before, data) {
+  async undo(args, before, data, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").vardiya;
     const { cells } = shiftUndo.parse(data);
-    const now = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c));
-    if (now.some((c, i) => c !== cells[i])) return fail("Bu kişinin vardiyası bu arada değişmiş; Vardiya ekranında bakın.");
-    const r = await writeWeek(args, before.cells, cells);
-    return notOk(r) ? r : { ok: true, message: "Eski vardiya geri yazıldı." };
+    const now = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c, "tr"));
+    if (now.some((c, i) => c !== cells[i])) return fail(m.kisiDegismis);
+    const r = await writeWeek(args, before.cells, cells, ctx.dil);
+    return notOk(r) ? r : { ok: true, message: m.geriAlindi };
   },
 };
 
@@ -436,9 +465,10 @@ async function writeRows(
   branchId: string,
   monday: string,
   rows: { ref: string; name: string; cells: string[]; seen: string[] }[],
+  dil: Dil = "tr",
 ): Promise<ActionResult<{ written: number; removed: number; after: Map<string, string[]> }>> {
-  if (rows.some((r) => r.cells.some((t) => !parseShiftCell(t).ok))) return { ok: false, error: "Hücre okunamadı; Vardiya ekranından kaydedin." };
-  if (rows.some((r) => refUserId(r.ref) === null && nameRef(r.name) !== r.ref)) return { ok: false, error: "Kişinin adı plandakiyle uyuşmuyor; Vardiya ekranından kaydedin." };
+  if (rows.some((r) => r.cells.some((t) => !parseShiftCell(t).ok))) return { ok: false, error: sonucMetin(dil).vardiya.hucreOkunamadi };
+  if (rows.some((r) => refUserId(r.ref) === null && nameRef(r.name) !== r.ref)) return { ok: false, error: sonucMetin(dil).vardiya.adUyusmuyor };
   // Kapalı ay eylemin kendi işleminde (saveShiftWeek › assertMonthOpen): değişen gün kapalı aydaysa hiçbir şey yazılmaz
   const ids = rows.flatMap((r) => refUserId(r.ref) ?? []);
   const users = ids.length ? await getDb().select({ id: s.users.id, name: s.users.name }).from(s.users).where(inArray(s.users.id, ids)) : [];
@@ -452,32 +482,35 @@ async function writeRows(
 }
 
 const shiftBatch: OpApplier<BatchArgs, BatchBefore> = {
-  async apply(args, before) {
+  async apply(args, before, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").vardiya;
     const seen = new Map(before.rows.map((r) => [r.ref, r.cells]));
-    const r = await writeRows(args.branchId, args.monday, args.rows.map((x) => ({ ...x, seen: seen.get(x.ref) ?? EMPTY_WEEK })));
+    const r = await writeRows(args.branchId, args.monday, args.rows.map((x) => ({ ...x, seen: seen.get(x.ref) ?? EMPTY_WEEK })), ctx.dil);
     if (notOk(r)) return r;
-    if (!r.data.written && !r.data.removed) return fail("Değişiklik olmadı; hücreler zaten böyle.");
+    if (!r.data.written && !r.data.removed) return fail(m.zatenBoyle);
     // Geri al'ın anlık görüntüsü kaydın kendi işleminden okunan hâl (araya başka yazım girmez); beklenenle karşılaştırma
     // her işlemdeki gibi doğrulamada (verify.ts)
     const now = (ref: string) => r.data.after.get(ref) ?? EMPTY_WEEK;
-    const counts = `${args.rows.length} kişi, ${r.data.written} hücre yazıldı${r.data.removed ? `, ${r.data.removed} boşaltıldı` : ""}`;
-    return { ok: true, message: `Vardiya kaydedildi (${counts}).`, undo: { rows: args.rows.map((x) => ({ ref: x.ref, cells: now(x.ref) })) } };
+    const counts = r.data.removed ? m.hucreBosaltildi(r.data.written, r.data.removed) : m.hucre(r.data.written);
+    return { ok: true, message: m.kaydedildiToplu(args.rows.length, counts), undo: { rows: args.rows.map((x) => ({ ref: x.ref, cells: now(x.ref) })) } };
   },
-  async undo(args, before, data) {
+  async undo(args, before, data, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").vardiya;
     const { rows } = batchUndo.parse(data);
     const now = await weekTexts(args.branchId, args.monday);
-    if (rows.some((x) => now(x.ref).some((c, i) => c !== x.cells[i]))) return fail("Vardiya bu arada değişmiş; Vardiya ekranında bakın.");
+    if (rows.some((x) => now(x.ref).some((c, i) => c !== x.cells[i]))) return fail(m.degismis);
     const was = new Map(before.rows.map((r) => [r.ref, r.cells]));
     const name = new Map(args.rows.map((r) => [r.ref, r.name]));
-    const r = await writeRows(args.branchId, args.monday, rows.map((x) => ({ ref: x.ref, name: name.get(x.ref) ?? "Kişi", cells: was.get(x.ref) ?? EMPTY_WEEK, seen: x.cells })));
+    // dil-sabit: işlem geçmişi satırı
+    const r = await writeRows(args.branchId, args.monday, rows.map((x) => ({ ref: x.ref, name: name.get(x.ref) ?? "Kişi", cells: was.get(x.ref) ?? EMPTY_WEEK, seen: x.cells })), ctx.dil);
     if (notOk(r)) return r;
     // Yazım tutmamış ve hafta zaten kartın gördüğü gibi (doğrulama söyledi): geri yazılacak bir şey yok
-    if (!r.data.written && !r.data.removed) return { ok: true, message: "Vardiya zaten eski hâlinde." };
+    if (!r.data.written && !r.data.removed) return { ok: true, message: m.zatenEski };
     // Geri almanın da doğrulaması (kaydın işleminden): kartın gördüğü haftaya döndü mü
     const off = rows.filter((x) => (r.data.after.get(x.ref) ?? EMPTY_WEEK).some((c, i) => c !== (was.get(x.ref) ?? EMPTY_WEEK)[i]));
     return {
       ok: true,
-      message: off.length ? `Eski vardiya geri yazıldı ama ${off.length} kişinin hücreleri kartın gördüğüyle uyuşmuyor; Vardiya ekranında bakın.` : `Eski vardiya geri yazıldı (${rows.length} kişi).`,
+      message: off.length ? m.geriUyusmuyor(off.length) : m.geriAlindiToplu(rows.length),
     };
   },
 };
@@ -490,10 +523,11 @@ type HireArgs = { branchId: string; name: string; kind: "full_time" | "part_time
 
 /** İşe giriş: tek yeni maaş satırı (dar eylem hireStaff; saveStaff çağrılmaz). Geri alması ekrandan (silme) */
 const staffHire: OpApplier<HireArgs, { sameName: number }> = {
-  async apply(args) {
+  async apply(args, _before, ctx) {
+    const { m, dil, monthLabel } = yazi(ctx.dil);
     const r = await hireStaff({ name: args.name, kind: args.kind, netSalary: args.netSalary, extras: args.extras, mealCard: args.mealCard, dailyWage: args.dailyWage, startMonth: args.startMonth, branchId: args.branchId });
     if (notOk(r)) return r;
-    return { ok: true, message: r.data.message, undo: null, made: { id: r.data.id } };
+    return { ok: true, message: dil === "tr" ? r.data.message : m.personel.basladi(args.name, monthLabel(args.startMonth)), undo: null, made: { id: r.data.id } };
   },
 };
 
@@ -508,17 +542,18 @@ const staffLeave: OpApplier<LeaveArgs, { startMonth: string | null; endMonth: st
     if (notOk(r)) return r;
     return { ok: true, message: r.data.message, undo: {} };
   },
-  async undo(args, before, data) {
+  async undo(args, before, data, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").personel;
     const { now: found } = leaveUndo.parse(data);
     const now = await staffPayOf(args.id);
-    if (!now) return fail("Kişi bulunamadı; Maaşlar ekranında bakın.");
-    if (now.row.endMonth !== (found === undefined ? args.endMonth : found)) return fail("Kişinin son çalıştığı ay bu arada değişmiş; Maaşlar ekranında bakın.");
-    if (now.row.endMonth === before.endMonth) return { ok: true, message: "Son çalıştığı ay zaten eski hâlinde." };
+    if (!now) return fail(m.yok);
+    if (now.row.endMonth !== (found === undefined ? args.endMonth : found)) return fail(m.sonAyDegismis);
+    if (now.row.endMonth === before.endMonth) return { ok: true, message: m.sonAyZatenEski };
     // endStaff kapalı aya bakmaz (Maaşlar ekranının kuralı); Geri al kapalı ayı değiştirmez
-    const closed = await leaveRefusal(now.row.endMonth, before.endMonth);
+    const closed = await leaveRefusal(now.row.endMonth, before.endMonth, ctx.dil);
     if (closed) return fail(closed);
     const r = await endStaff(args.id, before.endMonth);
-    return notOk(r) ? r : { ok: true, message: "Son çalıştığı ay eski hâline döndü." };
+    return notOk(r) ? r : { ok: true, message: m.sonAyGeri };
   },
 };
 
@@ -530,15 +565,22 @@ const payUndo = z.object({ before: payTimeline, after: payTimeline, now: payTime
 
 /** Ücret değişikliği: dar eylem setStaffPay (kartın gördüğü çizelgeyle); Geri al restoreStaffPay ile önceki çizelgeyi yazar */
 const staffPay: OpApplier<PayArgs, { timeline: z.output<typeof payTimeline>; startMonth: string | null; endMonth: string | null }> = {
-  async apply(args, before) {
+  async apply(args, before, ctx) {
+    const { m, dil, monthLabel } = yazi(ctx.dil);
     const r = await setStaffPay({ id: args.id, month: args.month, onlyMonth: args.onlyMonth, netSalary: args.netSalary, extras: args.extras, dailyWage: args.dailyWage, seen: before.timeline });
     if (notOk(r)) return r;
-    return { ok: true, message: r.data.message, undo: { before: r.data.before, after: r.data.after } };
+    const message =
+      dil === "tr"
+        ? r.data.message
+        : args.onlyMonth
+          ? m.personel.ucretYalniz(args.name, monthLabel(args.month), monthLabel(shiftMonth(args.month, 1)))
+          : m.personel.ucret(args.name, monthLabel(args.month));
+    return { ok: true, message, undo: { before: r.data.before, after: r.data.after } };
   },
-  async undo(args, _before, data) {
+  async undo(args, _before, data, ctx) {
     const u = payUndo.parse(data);
     const r = await restoreStaffPay({ id: args.id, expected: u.now ?? u.after, restore: u.before });
-    return notOk(r) ? r : { ok: true, message: r.data.message };
+    return notOk(r) ? r : { ok: true, message: ctx.dil === "en" ? sonucMetin.en.personel.ucretGeri(args.name) : r.data.message };
   },
 };
 
@@ -550,20 +592,22 @@ const recipeUndo = z.object({ requestId: z.number().int().positive() });
 
 /** Reçete satırı önerisi: tek ürün, tek boy (proposeRecipeChanges); reçete değişmez, Onaylar'a düşer. Geri al öneriyi geri çeker */
 const recipeProposal: OpApplier<RecipeArgs, { items: RecipeLine[]; note: string | null; maxId: number }> = {
-  async apply(args, before) {
+  async apply(args, before, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").recete;
     const r = await proposeRecipeChanges({ message: args.message, changes: [{ productId: args.productId, note: args.note, items: args.items }] });
     if (notOk(r)) return r;
-    if (!r.data.submitted) return fail("Reçete zaten böyle; öneri açılmadı.");
+    if (!r.data.submitted) return fail(m.zatenBoyle);
     const id = await createdRecipeRequestId(args, before.maxId).catch(() => null);
-    return { ok: true, message: `${args.label} için öneri Onaylar'a düştü; reçete onaylanınca değişir.`, undo: id ? { requestId: id } : null, ...(id ? { made: { id } } : {}) };
+    return { ok: true, message: m.dustu(args.label), undo: id ? { requestId: id } : null, ...(id ? { made: { id } } : {}) };
   },
-  async undo(_args, _before, data) {
+  async undo(_args, _before, data, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").recete;
     const { requestId } = recipeUndo.parse(data);
     const now = await recipeRequestState(requestId);
-    if (!now || now.status !== "pending") return fail("Öneri artık beklemede değil (onaylandı, reddedildi ya da geri çekildi); Onaylar'da bakın.");
-    if (now.version !== 1) return fail("Öneri bu arada güncellendi; Onaylar'da bakın.");
+    if (!now || now.status !== "pending") return fail(m.beklemiyor);
+    if (now.version !== 1) return fail(m.guncellendi);
     const r = await withdrawRecipeChange(requestId);
-    return notOk(r) ? r : { ok: true, message: "Öneri geri çekildi; reçete değişmedi." };
+    return notOk(r) ? r : { ok: true, message: m.geriCekildi };
   },
 };
 
@@ -579,21 +623,23 @@ const countUndo = z.object({ qty: z.number().nullable().optional() });
  * eski miktarı aynı eylemle yazar (base: kartın yazdığı miktar); ilk sayımın kartında Geri al yok (silme ekrandan)
  */
 const stockCount: OpApplier<CountArgs, { qty: number | null; factor: number | null }> = {
-  async apply(args, before) {
+  async apply(args, before, ctx) {
+    const { m: { sayim: m }, dil, num } = yazi(ctx.dil);
     const r = await saveStockCounts(args.month, [{ ingredientId: args.ingredientId, qty: args.qty, base: before.qty }], args.branchId);
     if (notOk(r)) return r;
-    if (!r.data.saved) return fail("Sayım yazılmadı.");
-    return { ok: true, message: `${args.name} sayımı kaydedildi (${args.qty.toLocaleString("tr-TR", { maximumFractionDigits: 3 })} ${args.unit}).`, undo: before.qty === null ? null : {} };
+    if (!r.data.saved) return fail(m.yazilmadi);
+    return { ok: true, message: m.kaydedildi(args.name, miktarBirimi(num(args.qty, 3), args.unit, dil)), undo: before.qty === null ? null : {} };
   },
-  async undo(args, before, data) {
+  async undo(args, before, data, ctx) {
+    const m = sonucMetin(ctx.dil ?? "tr").sayim;
     const { qty: found } = countUndo.parse(data ?? {});
-    if (before.qty === null) return fail("İlk sayım kartla geri alınmaz; Stok sayımı ekranından silin.");
+    if (before.qty === null) return fail(m.ilkGeriAlinmaz);
     const now = await countedQty(args.branchId, args.month, args.ingredientId);
     const written = found === undefined ? args.qty : found;
-    if ((now?.qty ?? null) !== written) return fail("Sayım bu arada yeniden değişmiş; Stok sayımı ekranında bakın.");
-    if (now?.qty === before.qty) return { ok: true, message: "Sayım zaten eski miktarında." };
+    if ((now?.qty ?? null) !== written) return fail(m.degismis);
+    if (now?.qty === before.qty) return { ok: true, message: m.zatenEski };
     const r = await saveStockCounts(args.month, [{ ingredientId: args.ingredientId, qty: before.qty, base: written }], args.branchId);
-    return notOk(r) ? r : { ok: true, message: `${args.name} sayımı eski miktarına döndü.` };
+    return notOk(r) ? r : { ok: true, message: m.geriAlindi(args.name) };
   },
 };
 
@@ -609,16 +655,24 @@ const settingUndo = z.object({ snapshots: z.array(z.unknown()).min(1).max(20) })
  * (restoreSettingChanges): sürümler bu arada değiştiyse ya da kapalı aya dokunursa eylem reddeder
  */
 const monthSetting: OpApplier<SettingArgs, { versions: { fromMonth: string; value: number }[]; base: number }> = {
-  async apply(args) {
+  async apply(args, before, ctx) {
+    const { m: { ayar: m }, dil, monthLabel } = yazi(ctx.dil);
     const r = await saveSettings({ [args.key]: args.value }, { mode: args.onlyMonth ? "only" : "from", month: args.month });
     if (notOk(r)) return r;
-    if (!r.data.changes.length || !r.data.undo.length) return fail("Ayar zaten bu değerde; değişiklik olmadı.");
-    return { ok: true, message: `Ayar değişti: ${r.data.changes.join(", ")}.`, undo: { snapshots: r.data.undo } };
+    if (!r.data.changes.length || !r.data.undo.length) return fail(m.zaten);
+    // Eylemin metni işlem geçmişinindir ve Türkçedir; İngilizcede aynı değişiklik kartın kendi değerlerinden yazılır
+    const key = args.key as VersionKey;
+    const eski = valueAt(before.versions.map((v) => ({ key, branchId: "", ...v })), before.base, args.month);
+    const degisen =
+      dil === "tr"
+        ? r.data.changes.join(", ")
+        : (args.onlyMonth ? m.degerYalniz : m.deger)(cozHata(VERSION_KEY_INFO[key].label, dil), versionValueText(key, eski, dil), versionValueText(key, args.value, dil), monthLabel(args.month));
+    return { ok: true, message: m.degisti(degisen), undo: { snapshots: r.data.undo } };
   },
-  async undo(_args, _before, data) {
+  async undo(_args, _before, data, ctx) {
     const { snapshots } = settingUndo.parse(data);
     const r = await restoreSettingChanges(snapshots as Parameters<typeof restoreSettingChanges>[0]);
-    return notOk(r) ? r : { ok: true, message: `${r.data.changes.join(", ")}.` };
+    return notOk(r) ? r : { ok: true, message: ctx.dil === "en" ? sonucMetin.en.ayar.geriAlindi : `${r.data.changes.join(", ")}.` };
   },
 };
 

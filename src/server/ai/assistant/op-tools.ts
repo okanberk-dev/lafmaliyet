@@ -18,9 +18,10 @@ import type { OpCard } from "@/lib/assistant/ops";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
 import { isOpName, OP_INPUTS, OP_SPECS, OP_TAIL, PLAN_INPUT, PLAN_SPEC, type OpName } from "@/lib/assistant/op-specs";
-import { lineText, PERSONAL_LINE_TEXT, planStepsOf, type OpPlanStepCard } from "@/lib/assistant/ops";
+import { kartDili, lineText, PERSONAL_LINE_TEXT, planStepsOf, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { ToolInputError } from "@/lib/mcp/answers/common";
 import type { BranchRow } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
 import { modposNames } from "@/lib/modpos/kapsam";
 
 import type { AssistantTool, ToolContext } from "./tool-adapter";
@@ -32,6 +33,8 @@ import type { AssistantTool, ToolContext } from "./tool-adapter";
 export interface OpToolContext extends ToolContext {
   /** Soran; müdürde şubesiyle (AS1-6: kart yalnız onun şubesinde ve onun işlemlerinde açılır, plan.ts) */
   user?: { id: number; role: "admin" | "manager" | "staff"; branchId?: string | null };
+  /** Soranın dili: kartın ve seçenekli sorunun yazısı (docs/DIL.md › Onay kartları); modele dönen metin Türkçe kalır */
+  dil?: Dil;
   emitCard?: (card: OpCard) => void;
   emitQuestion?: (question: Question) => void;
   turns?: readonly AssistantTurn[];
@@ -62,14 +65,17 @@ export function cardResult(card: OpCard): Record<string, unknown> {
     kart: "gösterildi",
     durum: "onay bekliyor; henüz hiçbir şey değişmedi",
     ozet: card.title,
-    ...cardBits(card),
+    ...cardBits(card, kartDili(card)),
     sube: card.branch,
     gecerlilik: "10 dakika",
   };
 }
 
-/** Kartın satırları ve para etkisi (tek kartta ve planın her adımında aynı kural) */
-function cardBits(card: Pick<OpCard, "tool" | "lines" | "money">): Record<string, unknown> {
+/**
+ * Kartın satırları ve para etkisi (tek kartta ve planın her adımında aynı kural). `dil`: kartın dili; planın adımı kendi
+ * dilini taşımaz, planınki verilir. Satırlarla para etkisi aynı yazımda gider ("12,500 KES", "+12,500 KES")
+ */
+function cardBits(card: Pick<OpCard, "tool" | "lines" | "money">, dil: Dil): Record<string, unknown> {
   const money = moneyLines(card.money);
   // Kişiye bağlı tutar (vardiyada part-time ücreti) modele gitmez: kişi başına ücret yalnız kartta (docs/CLAUDE-BAGLANTISI.md)
   const personal = isOpName(card.tool) && OP_META[card.tool].moneyPersonal === true;
@@ -77,7 +83,7 @@ function cardBits(card: Pick<OpCard, "tool" | "lines" | "money">): Record<string
     // Kişiye bağlı satır (maaş, günlük ücret; AS1-5) değersiz: yalnız kartta
     satirlar: card.lines.map((l) => `${l.label}: ${l.personal ? PERSONAL_LINE_TEXT : lineText(l)}`),
     // Para etkisi kartta sunucunun hesabıdır; asistan bunu kendi hesabıyla değiştirmez
-    ...(money.length ? { paraEtkisi: personal && isOpName(card.tool) ? [personalMoneyNote(card.tool)] : money.map((m) => `${m.label}: ${signedPara(m.delta, m.birim)}`) } : {}),
+    ...(money.length ? { paraEtkisi: personal && isOpName(card.tool) ? [personalMoneyNote(card.tool)] : money.map((m) => `${m.label}: ${signedPara(m.delta, m.birim, dil)}`) } : {}),
   };
 }
 
@@ -87,7 +93,7 @@ function planCardResult(card: OpCard, steps: readonly OpPlanStepCard[]): Record<
     kart: "gösterildi",
     durum: "onay bekliyor; henüz hiçbir şey değişmedi",
     ozet: card.title,
-    adimlar: steps.map((st, i) => ({ adim: i + 1, islem: st.tool, ozet: st.title, ...cardBits(st), sube: st.branch })),
+    adimlar: steps.map((st, i) => ({ adim: i + 1, islem: st.tool, ozet: st.title, ...cardBits(st, kartDili(card)), sube: st.branch })),
     geriAlma: card.undo,
     sube: card.branch,
     gecerlilik: "10 dakika",

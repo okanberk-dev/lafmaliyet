@@ -13,7 +13,7 @@ import { allAssistantTools, managerAssistantTools } from "./tool-defs";
 /** Kart planı: seçili şubeyle (müdürde kilitli şubesi; plan.ts kütüğü de ona daraltır) */
 const plan: OpToolDeps["plan"] = async (name, input, ctx) => {
   if (!ctx.user) throw new ToolInputError("Oturum bulunamadı.");
-  return planOp(ctx.user, name, input, { scope: await currentBranchScope(), now: ctx.now, signal: ctx.signal, turns: ctx.turns });
+  return planOp(ctx.user, name, input, { scope: await currentBranchScope(), now: ctx.now, signal: ctx.signal, turns: ctx.turns, dil: ctx.dil });
 };
 
 /*
@@ -31,7 +31,7 @@ export const ASSISTANT_TOOLS = allAssistantTools(TOOLS as unknown as readonly To
   // Çok adımlı plan (AS1-4): her adım tek kartın önizlemesinden; plan ve adım satırları yazılır, hiçbir eylem çağrılmaz
   planSteps: async (input, ctx) => {
     if (!ctx.user) throw new ToolInputError("Oturum bulunamadı.");
-    return planSteps(ctx.user, input, { scope: await currentBranchScope(), now: ctx.now, signal: ctx.signal, turns: ctx.turns });
+    return planSteps(ctx.user, input, { scope: await currentBranchScope(), now: ctx.now, signal: ctx.signal, turns: ctx.turns, dil: ctx.dil });
   },
 });
 

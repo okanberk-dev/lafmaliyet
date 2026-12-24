@@ -11,7 +11,9 @@
 
 /** Kartın geçerlilik süresi: bundan sonra Onayla hiçbir şey yazmaz ("süresi doldu") */
 import { ESKI_ETKI } from "@/lib/asilpos/eski-adlar";
+import type { Dil } from "@/lib/dil";
 
+import { kartMetin } from "./kart-metin";
 import type { OpMoney } from "./op-contract";
 
 export const OP_TTL_MS = 10 * 60_000;
@@ -20,21 +22,15 @@ export const OP_UNDO_MS = 60 * 60_000;
 
 /** Dış etki rozetleri: işlem panelin dışında neyi değiştirir */
 export const OP_EFFECTS = {
-  site: "Site / QR menü",
-  asilpos: "AsilPOS",
-  modpos: "Eski kasa",
+  ...kartMetin.tr.etki,
   // Eski kartların etkisi (ad değişikliği; assistant_ops.preview ve cihazdaki sohbetler): aynı rozet
-  [ESKI_ETKI]: "AsilPOS",
-  eposta: "E-posta",
-  kasa: "Kasa raporu",
-  gelirGider: "Gelir-gider",
-  nakit: "Nakit planı",
-  maliyet: "Ürün maliyetleri",
-  stok: "Stok / alınan miktar",
-  personel: "Personelin vardiyası",
+  [ESKI_ETKI]: kartMetin.tr.etki.asilpos,
 } as const;
 
 export type OpEffect = keyof typeof OP_EFFECTS;
+
+/** Rozetin yazısı, okuyanın dilinde (kart kaydında yalnız anahtarı durur); tanınmayan anahtar olduğu gibi */
+export const etkiAdi = (e: OpEffect, dil: Dil = "tr"): string => (e === ESKI_ETKI ? kartMetin(dil).etki.asilpos : (kartMetin(dil).etki[e as keyof typeof kartMetin.tr.etki] ?? e));
 
 /** Kartın bir satırı: alan, önceki değer (yeni kayıtta yok) ve yeni değer. `danger`: kırmızı (ör. boşaltılacak hücre) */
 export interface OpCardLine {
@@ -105,7 +101,15 @@ export interface OpCard {
    * yok. Kartın üstünde "Asistanın önerisi" yazar; içeriği ve onayı her kartınki gibi. Öteki kartlarda yok
    */
   oneri?: true;
+  /**
+   * Kartın hazırlandığı dil: yalnız İngilizce kartta yazılır (alan yoksa Türkçe; eski kartlar ve Türkçe kartlar aynı).
+   * Kartın sayıları ve çift onayda yazılan tutar bu dilde okunur, okuyanın diline bakılmaz (docs/ASISTAN-ISLEMLER.md)
+   */
+  dil?: "en";
 }
+
+/** Kartın hazırlandığı dil */
+export const kartDili = (card: Pick<OpCard, "dil">): Dil => (card.dil === "en" ? "en" : "tr");
 
 /** Çift onayda en çok bu kadar tutar (planın 8 adımının her birinde üçe kadar) */
 export const CONFIRM_AMOUNTS_MAX = 24;
@@ -144,39 +148,39 @@ export type OpVerifyState = Exclude<OpVerify["state"], "match">;
 export const isVerifyState = (v: unknown): v is OpVerifyState => v === "mismatch" || v === "unread" || v === "checking";
 
 /** Geçmiş satırında durum adının yerine (asistan bilsin) */
-export const OP_VERIFY_LABEL: Record<OpVerifyState, string> = { mismatch: "yapıldı ama beklenenle uyuşmuyor", unread: "yapıldı, doğrulanamadı", checking: "yapıldı, kontrol ediliyor" };
+export const OP_VERIFY_LABEL: Record<OpVerifyState, string> = kartMetin.tr.dogrulama;
 /** Sonuç kartının başlığı ("Yapıldı"nın yerine); farkı altındaki ileti söyler */
-export const OP_VERIFY_TITLE: Record<OpVerifyState, string> = { mismatch: "Yapıldı, kontrol edin", unread: "Yapıldı, doğrulanamadı", checking: "Yapıldı, kontrol ediliyor" };
+export const OP_VERIFY_TITLE: Record<OpVerifyState, string> = kartMetin.tr.dogrulamaBasligi;
 
 /** Kartın Geri al'ı: düğme duruyor (true), bu işlemde yok (false) ya da süresi geçti ("late") */
 export type OpUndoState = boolean | "late";
-const UNDO_OPEN = "Geri al'a basın ya da ilgili ekranda bakın.";
-const UNDO_LATE = "Geri alma süresi geçti; ilgili ekranda bakın.";
-const UNDO_NONE = "İlgili ekranda bakın; düzeltmenin yolu yukarıda, “Geri alma” satırında.";
 
-/** Doğrulamanın söylediği; tuttuysa boş */
-function verifyNote(verify: OpVerify, undo: OpUndoState): string {
-  if (verify.state === "match") return "";
-  if (verify.state === "checking") return "Yazılan yeniden okunuyor, sonucu birazdan burada yazar.";
-  if (verify.state === "unread") return "Yazılan yeniden okunamadı, doğrulanamadı: ilgili ekranda bakın.";
-  return `beklenenle uyuşmuyor: ${verify.diffs.join("; ")}. ${undo === "late" ? UNDO_LATE : undo ? UNDO_OPEN : UNDO_NONE}`;
-}
+/** Tutmayan doğrulamada ne yapılacağı */
+const undoHint = (undo: OpUndoState, dil: Dil): string => {
+  const m = kartMetin(dil);
+  return undo === "late" ? m.geriGec : undo ? m.geriAcik : m.geriYok;
+};
+/** Okunamayan ya da süren doğrulamanın notu; tuttuysa boş */
+const verifyNote = (state: "match" | "unread" | "checking", dil: Dil): string => (state === "match" ? "" : state === "checking" ? kartMetin(dil).okunuyor : kartMetin(dil).okunamadi);
 
 /** Sonuç iletisi: tuttuysa işlemin kendi iletisi (değişmez); tutmadıysa fark ve ne yapılacağı; okunamadıysa ileti ve uyarı */
-export function verifiedMessage(message: string, verify: OpVerify, canUndo: OpUndoState): string {
-  const note = verifyNote(verify, canUndo);
-  return verify.state === "mismatch" ? `Yapıldı ama ${note}` : note ? `${message} ${note}` : message;
+export function verifiedMessage(message: string, verify: OpVerify, canUndo: OpUndoState, dil: Dil = "tr"): string {
+  if (verify.state === "mismatch") return kartMetin(dil).uyusmuyor(verify.diffs.join("; "), undoHint(canUndo, dil));
+  const note = verifyNote(verify.state, dil);
+  return note ? `${message} ${note}` : message;
 }
 
 /** Yapılmış karta yeniden dokunulunca: ilk yanıt ulaşmamış olabilir, fark burada da söylenir (Geri al görülmeden basılmasın) */
-export function repeatMessage(message: string, verify: OpVerify | undefined, canUndo: OpUndoState): string {
-  const note = verify ? verifyNote(verify, canUndo) : "";
-  return note ? `${message} ${verify!.state === "mismatch" ? "Yazılan " : ""}${note}` : message;
+export function repeatMessage(message: string, verify: OpVerify | undefined, canUndo: OpUndoState, dil: Dil = "tr"): string {
+  if (!verify) return message;
+  if (verify.state === "mismatch") return `${message} ${kartMetin(dil).yazilanUyusmuyor(verify.diffs.join("; "), undoHint(canUndo, dil))}`;
+  const note = verifyNote(verify.state, dil);
+  return note ? `${message} ${note}` : message;
 }
 
-/** Ekrandaki ileti: kart açıkken Geri al'ın süresi geçtiyse artık olmayan düğmeye yönlendirmez */
+/** Ekrandaki ileti: kart açıkken Geri al'ın süresi geçtiyse artık olmayan düğmeye yönlendirmez (ileti hangi dilde yazıldıysa) */
 export const shownMessage = (s: Pick<OpCardState, "status" | "message" | "verify">, canUndo: boolean): string | undefined =>
-  s.status === "done" && s.verify === "mismatch" && !canUndo ? s.message?.replace(UNDO_OPEN, UNDO_LATE) : s.message;
+  s.status === "done" && s.verify === "mismatch" && !canUndo ? s.message?.replace(kartMetin.tr.geriAcik, kartMetin.tr.geriGec).replace(kartMetin.en.geriAcik, kartMetin.en.geriGec) : s.message;
 
 /**
  * Onay, vazgeç ve geri al eylemlerinin yanıtı. `refused`: hiçbir şey yapılmadı ve plan değişmedi (başkasının kartı,
@@ -254,30 +258,21 @@ export const OP_REREAD_MAX = 20;
  * Yeniden okumanın `reads`'incisinden sonra kart: okuma düştüyse (`out` null) ya da sonuç hâlâ çıkmadıysa yeni bir nesneyle bekler
  * (kart 3 sn sonra yine okur), sayaç dolunca ya da plan yoksa biter
  */
-export function afterReread(s: OpCardState, reads: number, out: OpOutcome | null): OpCardState {
-  if (out && !out.current) return resultLost(s, out.message);
+export function afterReread(s: OpCardState, reads: number, out: OpOutcome | null, dil: Dil = "tr"): OpCardState {
+  if (out && !out.current) return resultLost(s, dil, out.message);
   const next = out?.current ? serverCard(s, out.current, out.message) : { ...s };
-  return reads >= OP_REREAD_MAX && awaitsResult(next) ? resultLost(next) : next;
+  return reads >= OP_REREAD_MAX && awaitsResult(next) ? resultLost(next, dil) : next;
 }
 
 /** Beklenen sonuç okunamadı: kart beklemede kalmaz; yazım yapılmıştır ("doğrulanamadı"), geri almanın sonucu belirsizdir */
-export const resultLost = (s: OpCardState, message = "Sonuç sunucudan okunamadı; ilgili ekranda bakın."): OpCardState =>
+export const resultLost = (s: OpCardState, dil: Dil = "tr", message: string = kartMetin(dil).sonucOkunamadi): OpCardState =>
   s.status === "undoing" ? { ...s, status: "unknown", verify: undefined, message } : { ...s, verify: "unread", message };
 
-export const OP_STATUS_LABEL: Record<OpStatus, string> = {
-  pending: "onay bekliyor",
-  running: "işleniyor",
-  done: "yapıldı",
-  failed: "yapılamadı",
-  unknown: "sonucu belirsiz",
-  cancelled: "vazgeçildi",
-  expired: "süresi doldu",
-  undoing: "geri alınıyor",
-  undone: "geri alındı",
-};
+export const OP_STATUS_LABEL: Record<OpStatus, string> = kartMetin.tr.durum;
 
 /** Kartın durum yazısı: doğrulaması tutmayan ya da okunamayan yapılmış kartta o, yoksa durumun adı */
-export const opStateLabel = (s: Pick<OpCardState, "status" | "verify">): string => (s.status === "done" && s.verify ? OP_VERIFY_LABEL[s.verify] : (OP_STATUS_LABEL[s.status] ?? s.status));
+export const opStateLabel = (s: Pick<OpCardState, "status" | "verify">, dil: Dil = "tr"): string =>
+  s.status === "done" && s.verify ? kartMetin(dil).dogrulama[s.verify] : (kartMetin(dil).durum[s.status] ?? s.status);
 
 /** Bitmiş durum: kart artık Onayla / Vazgeç göstermez */
 export const isSettled = (s: OpStatus) => s !== "pending" && s !== "running" && s !== "undoing";
@@ -286,21 +281,25 @@ export const isSettled = (s: OpStatus) => s !== "pending" && s !== "running" && 
 export const cardExpired = (card: Pick<OpCard, "expiresAt">, now: number = Date.now()) => Date.parse(card.expiresAt) <= now;
 
 /** Asistanın önerisinin kartının (AS1-7) geçmiş satırının sonu */
+// dil-sabit: model okur
 export const ONERI_HISTORY_TAIL = "; asistanın önerisi";
 
 /**
  * Sonraki sorunun geçmişine giden kısa satır: asistan bir sonraki turda kartın ne olduğunu bilsin ("Onay kartı:
  * Latte M fiyatı 85 ₺ → 90 ₺ — yapıldı"). Kartın satırları gitmez; başlık sunucunun yazdığıdır. Doğrulaması tutmayan
- * kartta yalnız tutmadığı gider, farkın kendisi gitmez (tutar ya da kişi bilgisi içerebilir).
+ * kartta yalnız tutmadığı gider, farkın kendisi gitmez (tutar ya da kişi bilgisi içerebilir). Yalnız model okur: iki
+ * dilde de Türkçe yazılır (netleştirme kuralları satırı bu sözle tanır)
  */
 export function cardHistoryLine(s: Pick<OpCardState, "card" | "status" | "message" | "verify">): string {
   const tail = s.status === "failed" && s.message ? ` (${s.message.slice(0, 160)})` : "";
   // Asistanın önerisinin kartı (AS1-7) sonunda öyle anılır; satır yine "[Onay kartı:" ile başlar: netleştirme kuralları
   // (ambiguity.ts) kartı bu sözle tanır ("son onay kartından sonraki sözler"). Öteki kartların satırı aynı
-  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s)}${tail}${s.card.oneri === true ? ONERI_HISTORY_TAIL : ""}]`;
+  // dil-sabit: model okur
+  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s, "tr")}${tail}${s.card.oneri === true ? ONERI_HISTORY_TAIL : ""}]`;
 }
 
 /** Kişiye bağlı satırın modele giden metni (değer yok) */
+// dil-sabit: model okur
 export const PERSONAL_LINE_TEXT = "(tutar yalnız kartta)";
 
 /** Kartın satırının metni: "85 ₺ → 90 ₺" ya da yeni kayıtta yalnız "90 ₺" */

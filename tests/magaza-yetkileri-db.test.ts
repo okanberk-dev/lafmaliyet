@@ -280,6 +280,24 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     if (arsiv) await bl.bolumArsivle(kisi.ana, "nairobi", yetkiDeposu, id);
     return id;
   };
+  /** "Yetki deposu"nun yeni bölümündeki 1 adedi Bölümsüz'e taşır */
+  const bolumTasiOrnegi = async (x: Kisi) => {
+    const kaynakBolumId = await tazeBolum();
+    const [u] = await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, "nairobi")).limit(1);
+    await db.insert(s.magazaStokBolumHareketleri).values({ branchId: "nairobi", bolumId: kaynakBolumId, urunId: u.id, miktar: 1, islemId: randomUUID(), an: new Date() });
+    const ozet = { branchId: "nairobi", egitim: false, an: new Date(), neden: "belge" as const, bakiyeler: [], depoBakiyeleri: [], kasaKimligi: "KASA-0001", anahtar: randomUUID() };
+    const [onceki] = await db.select().from(s.magazaStokOzetleri).where(and(eq(s.magazaStokOzetleri.branchId, "nairobi"), eq(s.magazaStokOzetleri.egitim, false)));
+    await db.insert(s.magazaStokOzetleri).values(ozet).onConflictDoUpdate({ target: [s.magazaStokOzetleri.branchId, s.magazaStokOzetleri.egitim], set: { depoBakiyeleri: [] } });
+    try {
+      return await bl.bolumTasi(x, "nairobi", { islemId: randomUUID(), depoId: yetkiDeposu, kaynakBolumId, hedefBolumId: null, satirlar: [{ urunId: u.id, adet: 1 }] });
+    } finally {
+      const o = s.magazaStokOzetleri;
+      if (onceki) await db.update(o).set({ depoBakiyeleri: onceki.depoBakiyeleri }).where(and(eq(o.branchId, "nairobi"), eq(o.egitim, false)));
+      else await db.delete(o).where(and(eq(o.branchId, "nairobi"), eq(o.egitim, false)));
+      // Bölümün stoğu kalırsa öteki satırların sayıları değişir
+      await db.delete(s.magazaStokBolumHareketleri).where(eq(s.magazaStokBolumHareketleri.bolumId, kaynakBolumId));
+    }
+  };
   const TRANSFER = () => ({ tur: "transfer" as const, hedefDepo: yetkiDeposu });
   const DEPO_YETKI = { personel: DEPO_YETKI_YOK, subesiz: DEPO_YETKI_YOK, baska: "" };
   const BOLUM_YETKI = { personel: BOLUM_YETKI_YOK, subesiz: BOLUM_YETKI_YOK, baska: "" };
@@ -415,6 +433,11 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       { ad: "depoGeriAl", yap: (x) => depoyla(async () => d.depoGeriAl(x, "nairobi", await tazeDepo(true))), ret: { ...DEPO_YETKI, baska: b.STOK_BASKA_SUBE } },
     ],
     "depo-bolumleri": [{ ad: "depoBolumleriniListele", yap: (x) => depoyla(() => bl.depoBolumleriniListele(x, "nairobi", yetkiDeposu)), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } }],
+    "bolumler-arasi": [
+      { ad: "tasimaDepolari", yap: (x) => depoyla(() => bl.tasimaDepolari(x, "nairobi")), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
+      { ad: "bolumdekiler", yap: (x) => depoyla(() => bl.bolumdekiler(x, "nairobi", yetkiDeposu, null)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
+    ],
+    "bolum-tasi": [{ ad: "bolumTasi", yap: (x) => depoyla(() => bolumTasiOrnegi(x)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } }],
     "bolum-yonet": [
       { ad: "bolumKaydet", yap: (x) => depoyla(() => bl.bolumKaydet(x, "nairobi", yetkiDeposu, { ad: `Yetki bölümü ${++depoSayac}` })), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
       { ad: "bolumArsivle", yap: (x) => depoyla(async () => bl.bolumArsivle(x, "nairobi", yetkiDeposu, await tazeBolum())), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
@@ -557,8 +580,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     // Mağaza ekranları (Bugün'ün mağaza kartı ayrı testte: sayfası herkese açık, kartı çizilir ya da çizilmez)
     const ekranlar = MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran" && x.yol !== BUGUN_YOLU);
     // Stok özeti (KP-24a) sekizinci ekran: stok.onay; İç depolar: Depo transferi (stok.say) ve Depolar (stok.onay),
-    // deponun bölümleri Depolar'ın altında
-    assert.equal(ekranlar.length, 11);
+    // deponun bölümleri Depolar'ın altında, bölümler arası taşıma (stok.say) menüsüz
+    assert.equal(ekranlar.length, 12);
     for (const satir of ekranlar) {
       const yetenek = satir.yetenek![0] as Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet">;
       const urunSayfasi = /\/urunler|\/urun-bul/.test(satir.yol!);
@@ -1011,6 +1034,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       depolar: ["depolariListele"],
       "depo-yonet": ["depoKaydet", "depoArsivle", "depoGeriAl"],
       "depo-bolumleri": ["depoBolumleriniListele"],
+      "bolumler-arasi": ["tasimaDepolari", "bolumdekiler"],
+      "bolum-tasi": ["bolumTasi"],
       "bolum-yonet": ["bolumKaydet", "bolumArsivle", "bolumGeriAl"],
       "bolum-sec": ["okutmalariYaz (bölümle)", "okutmaBolumuDegistir"],
       "transfer-yaz": ["belgeAc (transfer)", "okutmalariYaz (transfer)", "belgeyiTamamla (transfer)", "tamamlamaOnizlemesi (transfer)"],

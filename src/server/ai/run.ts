@@ -15,6 +15,7 @@
  * (`cacheSystem`), aynı oturumdaki ikinci parti onu okur.
  */
 
+import { asistanHata } from "@/lib/assistant/hata-metin";
 import { zMetin } from "@/lib/dil/hata";
 import { fotoHata } from "@/lib/foto-hata-metin";
 import { kalemOneriHata } from "@/lib/kalem-oneri-hata-metin";
@@ -139,21 +140,7 @@ const INVOICE_TEXT: Partial<Record<AiErrorCode, string>> = {
 const SHIFT_TEXT: Partial<Record<AiErrorCode, string>> = taslakServisi.tr;
 
 /** Panel asistanında yöneticinin göreceği metinler (docs/ASISTAN.md): yanıtın yerine ya da yarım yanıtın altında */
-const ASSISTANT_TEXT: Partial<Record<AiErrorCode, string>> = {
-  nokey: "Asistan bu ortamda kurulu değil (ANTHROPIC_API_KEY yok).",
-  off: "Asistan kapalı: Ayarlar › Fotoğraftan okuma kapalıyken Claude'a hiçbir istek gitmez.",
-  timeout: "Yanıt çok uzun sürdü. Soruyu daraltıp yeniden deneyin.",
-  connection: "Servise ulaşılamadı. İnterneti kontrol edip yeniden deneyin.",
-  rate: "Servis şu an yoğun. Biraz sonra yeniden deneyin.",
-  overloaded: "Servis şu an yanıt vermiyor. Biraz sonra yeniden deneyin.",
-  auth: "Servisin anahtarı geçersiz (ANTHROPIC_API_KEY); Vercel'deki anahtarı kontrol edin.",
-  billing: "Servisin kredisi bitmiş; Anthropic hesabını kontrol edin.",
-  toolarge: "Konuşma çok uzadı; Yeni sohbet başlatıp yeniden sorun.",
-  badrequest: "Servis isteği kabul etmedi; Yeni sohbet başlatıp yeniden deneyin.",
-  refusal: "Bu soruyu yanıtlayamıyorum; başka sözcüklerle sorabilirsiniz.",
-  incomplete: "Yanıt yarım kaldı. Yeniden deneyin.",
-  invalid: "Yanıt anlaşılamadı. Yeniden deneyin.",
-};
+const ASSISTANT_TEXT: Partial<Record<AiErrorCode, string>> = asistanHata.tr.servis;
 
 /** Ürün → hammadde önerisinde yöneticinin göreceği metinler: her biri bugünkü sezgisel öneriye ve elle seçime yollar */
 const MATCH_TEXT: Partial<Record<AiErrorCode, string>> = {
@@ -182,7 +169,7 @@ export type AiSubject = "foto" | "fatura" | "vardiya" | "eslestirme" | "asistan"
  */
 export function aiErrorText(code: AiErrorCode, cap?: number, subject: AiSubject = "foto"): string {
   if (subject === "asistan") {
-    if (code === "cap") return `Bugünkü soru sınırı doldu (${cap ?? "?"}); yarın yeniden açılır.`;
+    if (code === "cap") return asistanHata.tr.sinir(cap ?? "?");
     const t = ASSISTANT_TEXT[code];
     if (t) return t;
   }

@@ -39,15 +39,15 @@ Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse
 | #618 | 0.148.0 | E-posta, bildirim, zil ve asistanın yanıtı alıcının dilinde |
 
 **Depo bölümleri (#620, 0.151.0; göç 0156).** Depo adlı bölümlere ayrılır, okuturken bölüm seçilir, Ürün bul ve Stok özeti bölümdeki
-adedi yazar ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Depo bölümleri). Sıradaki dilim: bölümler arası taşıma (tarayarak ya da
-listeden, "Bölümsüz"ü düzeltme bağlantısıyla). Canlı mağazada İç depolar'ın açık, en az bir depo ve kasanın seviyesinin 3 olması gerekir;
+adedi yazar ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Depo bölümleri). İkinci dilim: bölümler arası
+taşıma (#627, aşağıda). Canlı mağazada İç depolar'ın açık, en az bir depo ve kasanın seviyesinin 3 olması gerekir;
 deneme kipinde bölümler boş kalır. Kasada "Bölüm sayımı" adının "Kategori sayımı" olması kasa deposunun işidir.
 
 **Sıradaki işler, sırasıyla (24 Aralık):**
 
 1. **`dil-ev-dili` (P7):** yapıldı, birleştirilmeyi bekliyor (0.150.0, aşağıda).
 2. **Dilin kalan dalgaları:** ay sonu tahmini kartı ile İçgörüler; ürünler, satışlar, giderler, faturalar, ayarlar; konsolun
-   sayfaları; asistanın penceresi, onay kartları, sesi ve Claude bağlantısı (W13); yöneticinin Yardım'ı.
+   sayfaları; dışarıdan Claude bağlantısının talimat ve araç metinleri (W13b); yöneticinin Yardım'ı.
 3. **Küçükler:** aşağıda `magaza-prova-panel`, `magaza-acilis-panel` ve `yonetici-sube-kapsami` başlıklarının altında numaralı.
 4. **Mağaza açılışı:** sıra yerelde uydurma verilerle baştan sona denendi (24 Aralık); Uzaktan'ın bu sıradaki ekranları ve
    gerçek donanım denenmedi. Canlı kurulum sahibindir.
@@ -95,22 +95,30 @@ mağazada ve dil seçmemiş yöneticide değişiklik yok. Dilini seçmiş kişi 
 dil ve Reçete defteri'nin başlığı onda da değişir, English seçmiş herkeste bulunamayan adresin sekme adı ve bilgisayarda asistan düğmesinin adı İngilizce olur. Giriş sayfası davetten
 gelinse de cihazın dilindedir. Kalanlar:
 
-1. Müdürün asistan penceresi ve onay kartları Türkçe (W13); yanıtı İngilizce. Çevrilince Hesabım'daki "bazı ekranlar henüz Türkçe" notu
-   müdürde de kalkar (`turkceYerKaldi`, `src/lib/dil/ev-ekranlari.ts`); testi arar.
+1. ~~Müdürün asistan penceresi ve onay kartları~~ W13a ile İngilizce (#622); Hesabım'daki "bazı ekranlar henüz Türkçe" notu müdürde kalktı.
 2. Reçete defteri çevrilmedi: dili İngilizce seçilen Türk lirası kafesinde ekran kapısı kapalı (`src/lib/dil/ev-ekranlari.ts`). Çevrilince
    liste boşaltılır; testi arar.
 
-**İncelemede (24 Aralık): denemede uygulanan stok belgeleri deneme bitince gerçek sayılır, panel ucu (`deneme-devir-ucu`, #625, 0.154.0, göç 0157
+**Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
+Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
+görende metinler, kartlar ve ses aynı. Kalanlar:
+
+1. **W13b:** dışarıdan Claude bağlantısının (MCP) talimatı ve araç açıklamaları bağlantının sahibinin dilinde; yalnız modelin okuduğu
+   metinler (sistem istemi, bilgi tabanı, araç adları, `ToolInputError` iletileri) bugün Türkçe.
+2. **Sahip adımı (isteğe bağlı):** sesli konuşmanın sesi ve dökümü İngilizce olsun istenirse ElevenLabs kurulum betiği yeniden çalıştırılır,
+   ardından `ELEVENLABS_PANEL_AGENT_DIL_SECIMI=1` girilir. O zamana kadar ajandan yalnız yanıtını İngilizce vermesi istenir.
+
+**Birleşti (25 Aralık): denemede uygulanan stok belgeleri deneme bitince gerçek sayılır, panel ucu (`deneme-devir-ucu`, #625, 0.154.0, göç 0157
 yalnız ekleme).** Kasa uyguladığı belgeleri `uygulananlar`'dan okur, ne değiştiğini `gecis` ile bildirir; panel belgeleri gerçek
 stok yapar, sayımların beklenen miktarını düzeltir, uygulanmamış deneme sayımlarını kasaya döndürür. Bağlantı yanıtı seviyeyi
 3 söyler: kasa henüz bu uçlara gitmez, ekranlar aynı (`docs/MAGAZA-STOK-SOZLESME.md` › Denemenin devri). Ekran
 metinleri ve seviyenin duyurulması #628'de; kasa tarafı kasa deposunda.
 
-**İncelemede (24 Aralık): deneme bitince depo malları bölümlerine yerleşir (`devirde-depo-bolumu`, #626, 0.155.0, göç yok; #625'in üstünde).**
+**Birleşti (25 Aralık): deneme bitince depo malları bölümlerine yerleşir (`devirde-depo-bolumu`, #626, 0.155.0, göç yok).**
 Gerçek olan depo belgeleri `gecis` işleminde, canlı girilmişler gibi uygulama sırasıyla bölümlerine ayrılır; mesaj parça parça gelse
 de sonuç aynıdır. Araya başka gerçek belge girmiş depo ayrılmaz, işlem geçmişi söyler (`docs/MAGAZA-STOK.md` › Depo bölümleri, "Deneme bitince").
 
-**İncelemede (25 Aralık): denemenin devri duyurulur, metinler ve açılış işareti (`devir-metinleri-seviye-dort`, #628, 0.157.0, göç yok; #625 ve #626
+**İncelemede (25 Aralık): denemenin devri duyurulur, metinler ve açılış işareti (`devir-metinleri-seviye-dort`, #628, 0.158.0, göç yok; #625 ve #626
 canlıya çıktıktan sonra birleşir).** Bağlantı yanıtı seviye 4 der: kasanın devri bilen sürümü denemedeki belgeleri gerçek stok yapar, eskisi önceki gibi
 çalışır. Seviye 4'te onay ve belge notu "deneme bitince kalır" der, denemede uygulanan sayım açılışı kapatır; yönetici ilk gerçek tam sayımı açılış
 sayımı olarak işaretler. Duyuruyu geri almak tek satır, önceki dağıtıma Instant Rollback ile değil (`docs/MAGAZA-STOK.md` › Kasa uçları). Sırada kasa deposunda: kasanın seviye 4'ü konuşması ve
@@ -119,6 +127,11 @@ sözleşme metninin orada eşitlenmesi.
 **İncelemede (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve
 stoğu koruyan bitişi henüz bilmeyen mağazada Stok özeti ve sayım onayı denemeyi bitirmeden beklemeyi, denemede uygulanmış belge
 yeniden girilmemesini söyler. Onay değişmez. Kural `docs/MAGAZA-STOK.md` › Deneme sürerken uyarı. Seviye 4'ün cümlesi #628'de.
+
+**İncelemede (25 Aralık): depodaki malı bölümler arasında taşıma (`bolumler-arasi-tasima`, #627, 0.157.0, göç yok).** Sayım ya da
+belge açmadan, ürün okutarak ya da listeden seçerek bir bölümden ötekine; deponun toplamı ve kasa değişmez. Bölümsüz'ü eksiye düşen
+ürün aynı ekranda doğru bölümden düzeltilir. Kural `docs/MAGAZA-STOK.md` › Bölümler arası taşıma. Bıraktığı: taşımaların kendi
+listesi yok (işlem geçmişinde tek satır); ekrandaki arama ürünün kendi adında arar, eşanlamlı bilmez.
 
 **Birleşti (24 Aralık): A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
 yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;
@@ -129,7 +142,7 @@ yönlendiren satır.
 **Birleşti (24 Aralık): e-posta, bildirim, zil ve asistan alıcının dilinde (P6; `dil-bildirim`, #618, 0.148.0, göç yok).**
 Bütün iletiler iki dilde, `ileti` kapısı açık: dil seçmemiş kişide yalnız İngilizce şubeye bağlı hesapların iletileri değişir. Hesapsız adres
 şubenin dilinde alır, WhatsApp gün sonu metni şubenin dilinde, asistan soranın dilinde yanıtlar (`docs/BILDIRIMLER.md` › Alıcının dili).
-Sıradakiler: asistanın penceresi, onay kartları, sesi ve Claude bağlantısı (W13).
+Sıradaki: dışarıdan Claude bağlantısı (W13b).
 Küçük kalan: bir dilin gönderimi düşünce sabah e-postasının sonraki denemesinde kalan maddelerin yeniden okunması için toplam süre sınırı yok.
 
 **Birleşti (24 Aralık): mağazanın açılış provası düzeltmeleri, panel (`magaza-prova-panel`, #617, 0.147.0, göç

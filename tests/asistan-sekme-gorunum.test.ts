@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const pano = readFileSync("src/components/panel/assistant/panel-assistant.tsx", "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const pano = turkceKaynak("src/components/panel/assistant/panel-assistant.tsx");
 const seg = readFileSync("src/components/ui/segmented.tsx", "utf8");
 
 /** Sekme şeridinin JSX'i: `{sesli ? (` ile sekme panosu arasındaki parça */

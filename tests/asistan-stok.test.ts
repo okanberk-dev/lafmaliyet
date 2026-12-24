@@ -6,8 +6,6 @@
 // Çalıştırma: npx tsx --test tests/asistan-stok.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { ALL_BRANCHES, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
@@ -17,9 +15,9 @@ import { STOCK_ADMIN_ONLY, stockBranch, stockTools, type StockAccess, type Stock
 import { runToolUse, type AssistantTool } from "../src/server/ai/assistant/tool-adapter";
 import type { LedgerView } from "../src/server/data/stok-defteri";
 import type { StockEntryListRow } from "../src/server/data/stok-girisleri";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const ROOT = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 
 const BRANCHES: BranchRow[] = DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }));
 

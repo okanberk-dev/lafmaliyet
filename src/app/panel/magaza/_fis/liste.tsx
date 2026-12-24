@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ArrowLeftRight, ChevronRight, PackageMinus, PackagePlus, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, LayoutGrid, PackageMinus, PackagePlus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -15,11 +15,13 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { fisDurumu, fisEylemleriOf, type FisTuru } from "@/lib/perakende/mal-kabul";
+import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
-import { belgeYolu, fisYolu } from "@/lib/perakende/magaza-ekranlari";
+import { belgeYolu, fisYolu, MAGAZA_BOLUMLER_ARASI_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import type { CurrentUser } from "@/server/auth/dal";
+import { tasimaDepolari } from "@/server/perakende/depo-bolumu";
 import { beklenenGorur, belgeleriListele, type BelgeOzeti } from "@/server/perakende/stok-belgesi";
 
 import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
@@ -55,13 +57,28 @@ async function Icerik({ tur }: { tur: FisTuru }) {
         <MagazaKapali dil={k.dil} neden={k.neden} tur={tur} />
       </>
     );
-  const { belgeler } = await belgeleriListele(stokKisisiOf(k.me), k.sube.id, { tur, sayfaBoyu: 50 });
+  const [{ belgeler }, bolumlu] = await Promise.all([
+    belgeleriListele(stokKisisiOf(k.me), k.sube.id, { tur, sayfaBoyu: 50 }),
+    // Aynı deponun içinde yer değiştirmek transfer değildir: bölümü olan depo varken o ekrana bağlantı
+    tur === "transfer" ? tasimaDepolari(stokKisisiOf(k.me), k.sube.id).then((l) => l.length > 0) : false,
+  ]);
   const Ikon = IKON[tur];
-  const eylem = (
+  const yeni = (
     <ButtonLink href={`${yol}/yeni`} variant="primary" size="lg" data-fis-yeni="">
       <Ikon size={18} aria-hidden="true" />
       {tm.yeni}
     </ButtonLink>
+  );
+  const eylem = bolumlu ? (
+    <>
+      <ButtonLink href={MAGAZA_BOLUMLER_ARASI_YOLU} variant="secondary" size="lg" data-bolumler-arasi-ac="">
+        <LayoutGrid size={18} aria-hidden="true" />
+        {depoBolumuMetinleri(k.dil).tasima.ac}
+      </ButtonLink>
+      {yeni}
+    </>
+  ) : (
+    yeni
   );
   return (
     <DilKoku dil={k.dil}>

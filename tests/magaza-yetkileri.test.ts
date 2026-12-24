@@ -77,6 +77,7 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   depolar: ["✓", "✓", "✗", "✗"],
   // Depo bölümleri: düzenlemek yetkilinin, okuturken seçmek sayanın
   "depo-bolumleri": ["✓", "✓", "✗", "✗"],
+  "bolumler-arasi": ["✓", "✓", "✓ açık sayımın kapsamındaki üründe gizli", "✗"],
   urunler: ["✓ alış maliyetiyle", "✓ alış maliyetsiz", "✗", "✗"],
   "ice-aktar": ["✓", "✓ alış maliyeti sütunu yazılmaz", "✗", "✗"],
   "urun-bul": ["✓", "✓", "✓", "✗"],
@@ -96,6 +97,7 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   "yer-sec": ["✓", "✓", "✓", "✗"],
   "depo-yonet": ["✓", "✓", "✗", "✗"],
   "bolum-sec": ["✓", "✓", "✓ bölümde kaç adet olduğunu görmez", "✗"],
+  "bolum-tasi": ["✓", "✓", "✓ açık sayımın kapsamındaki ürünü taşıyamaz", "✗"],
   "bolum-yonet": ["✓", "✓", "✗", "✗"],
   "urun-yaz": ["✓", "✓ kendi mağazasının", "✗", "✗"],
   fiyat: ["✓", "✓ kendi mağazasının (kafede fiyat yalnız yöneticinin)", "✗", "✗"],

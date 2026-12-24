@@ -4,6 +4,7 @@ import type { BranchRow, BranchScope } from "@/lib/branches";
 import type { OpCard } from "@/lib/assistant/ops";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { OpInput, OpName } from "@/lib/assistant/op-specs";
+import type { Dil } from "@/lib/dil";
 
 /*
  * İşlem uyarlayıcılarının sözleşmesi (docs/ASISTAN-ISLEMLER.md). Her işlemin yarıları ayrı dosyadadır:
@@ -30,6 +31,11 @@ export interface PreviewCtx {
    * mühürlü ay). Verilmezse yönetici
    */
   role?: "admin" | "manager";
+  /**
+   * Kartın dili: kartı isteyen kişinin panel dili (docs/DIL.md › Onay kartları). Yalnız kartın yazısını, sayılarının
+   * yazımını ve netleştirme sorusunu değiştirir; `args`, `before` ve hangi kaydın seçildiği dile bakmaz. Verilmezse Türkçe
+   */
+  dil?: Dil;
 }
 
 /** Kartın sunucunun yazdığı kısmı (kimlik, süre, araç ve asistanın notu sonra eklenir) */
@@ -57,8 +63,8 @@ export interface OpPreview<N extends OpName, A, B> {
   args: z.ZodType<A>;
   before: z.ZodType<B>;
   preview(input: OpInput<N>, ctx: PreviewCtx): Promise<Plan<A, B>>;
-  /** Şimdiki değer önizlemedekinden farklıysa kullanıcıya gösterilecek metin; aynıysa null */
-  stale(args: A, before: B): Promise<string | null>;
+  /** Şimdiki değer önizlemedekinden farklıysa kullanıcıya gösterilecek metin (onaylayanın dilinde); aynıysa null */
+  stale(args: A, before: B, dil?: Dil): Promise<string | null>;
 }
 
 /** `made`: eylemin açtığı kayıtların kimliği (yalnız doğrulama okur; geri al görüntüsüne girmez) */
@@ -69,6 +75,8 @@ export type UndoResult = { ok: true; message: string } | { ok: false; error: str
 export interface ApplyCtx {
   opId: string;
   me: { id: number; name: string };
+  /** Düğmeye basanın dili: iletinin yazısı; yapılan iş dile bakmaz. Verilmezse Türkçe */
+  dil?: Dil;
 }
 
 /** Doğrulamanın bağlamı: planın kimliği ve şubesi, uygulamanın açtığı kayıt ve geri al görüntüsü */
@@ -77,6 +85,8 @@ export interface VerifyCtx {
   branch: BranchScope | null;
   made: number | null;
   undo: unknown;
+  /** Düğmeye basanın dili: farkların yazısı */
+  dil?: Dil;
 }
 
 /**

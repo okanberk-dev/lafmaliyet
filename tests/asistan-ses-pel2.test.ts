@@ -818,7 +818,7 @@ test("kurulum: ilk çalıştırma kurar (gizli değer, araçlar, webhook, ajan);
   assert.deepEqual(ps.auth, { enableAuth: true });
   assert.deepEqual(ps.privacy, { recordVoice: false });
   assert.deepEqual((ps.workspaceOverrides as Json).webhooks, { postCallWebhookId: el.webhooklarListesi[0].webhookId, events: ["transcript"], sendAudio: false });
-  // Yalnız text_only açık (sunucunun eklediği öteki geçersiz kılmalar kapalı)
+  // Yalnız text_only ve görüşme dili açık (sunucunun eklediği öteki geçersiz kılmalar kapalı)
   const ov = (ps.overrides as Json).conversationConfigOverride as Json;
   const acik: string[] = [];
   const gez = (v: unknown, yol: string) => {
@@ -826,7 +826,7 @@ test("kurulum: ilk çalıştırma kurar (gizli değer, araçlar, webhook, ajan);
     else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) gez(x, `${yol}.${k}`);
   };
   gez(ov, "");
-  assert.deepEqual(acik, [".conversation.textOnly"]);
+  assert.deepEqual(acik.sort(), [".agent.language", ".conversation.textOnly"]);
   // Araçların başlığı: gizli değer kimliğiyle (değeri değil) ve secret__oturum değişkeni
   const arac = [...el.araclar.values()].find((t) => t.toolConfig.name === "ara")!;
   assert.deepEqual((arac.toolConfig.apiSchema as Json).requestHeaders, { "X-Agent-Secret": { secretId: [...el.gizliler.values()][0].secretId }, "X-Asistan-Oturum": { variableName: "secret__oturum" } });
@@ -1092,7 +1092,7 @@ test("kurulum gerçek SDK ile (sahte fetch): API'ye giden alan adları snake_cas
   assert.equal((cc.tts as Json).model_id, "eleven_flash_v2_5");
   assert.equal((cc.conversation as Json).max_duration_seconds, 600);
   assert.deepEqual(ps.auth, { enable_auth: true });
-  assert.deepEqual(ps.overrides, { conversation_config_override: { conversation: { text_only: true } } });
+  assert.deepEqual(ps.overrides, { conversation_config_override: { agent: { language: true }, conversation: { text_only: true } } });
   assert.deepEqual(ps.privacy, { record_voice: false });
   assert.deepEqual(ps.workspace_overrides, { webhooks: { post_call_webhook_id: "wh_1", events: ["transcript"], send_audio: false } });
   // Anahtar yalnız başlıkta; çıktıda gizli değer yok; gizli değer yalnız dosyada

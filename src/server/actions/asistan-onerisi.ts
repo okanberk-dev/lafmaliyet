@@ -5,6 +5,8 @@ import { requireAdmin } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { oneriyiAc, oneriyiKapat } from "@/server/asistan-onerisi";
 import { currentBranchScope } from "@/server/branch-scope";
+import { cozHata } from "@/lib/dil/hata";
+import { istekDili } from "@/server/dil";
 
 /*
  * İçgörüler kartındaki "Asistanın önerisi"nin düğmeleri (AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20). Asistanın araçları
@@ -18,7 +20,9 @@ import { currentBranchScope } from "@/server/branch-scope";
 export async function asistanOnerisiniAc(oneri: unknown): Promise<OneriSonucu> {
   return tutucuyla(async () => {
     const me = await requireAdmin();
-    return oneriyiAc({ id: me.id, role: me.role }, oneri, { scope: await currentBranchScope() });
+    const dil = await istekDili();
+    const r = await oneriyiAc({ id: me.id, role: me.role }, oneri, { scope: await currentBranchScope(), dil });
+    return r.ok ? r : { ok: false, message: cozHata(r.message, dil) };
   });
 }
 
@@ -26,6 +30,7 @@ export async function asistanOnerisiniAc(oneri: unknown): Promise<OneriSonucu> {
 export async function asistanOnerisiniKapat(oneri: unknown): Promise<{ ok: true } | { ok: false; message: string }> {
   return tutucuyla(async () => {
     const me = await requireAdmin();
-    return oneriyiKapat({ id: me.id, role: me.role }, oneri);
+    const r = await oneriyiKapat({ id: me.id, role: me.role }, oneri);
+    return r.ok ? r : { ok: false, message: cozHata(r.message, await istekDili()) };
   });
 }

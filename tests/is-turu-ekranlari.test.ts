@@ -232,7 +232,7 @@ test("perakende: İç depolar açıkken Stok grubunda Depo transferi (herkes) ve
   // Alt menü değişmez
   for (const role of ROLES) assert.deepEqual(menuOf("nairobi", branches, role).bottom, menuOf("nairobi", [...[tuzla, marina, online].map(profilli), nairobi], role).bottom, role);
   // Özellik kapalıyken (ya da kafede, Tümü'de) iki ekran kapalı; stok kapalıyken icdepo tek başına açmaz
-  for (const href of ["/panel/magaza/depolar", "/panel/magaza/depo-transferi", "/panel/magaza/depo-transferi/12"]) {
+  for (const href of ["/panel/magaza/depolar", "/panel/magaza/depo-transferi", "/panel/magaza/depo-transferi/12", "/panel/magaza/bolumler-arasi"]) {
     assert.equal(screenFeatureOn(href, ["stok", "icdepo"], tip), true, href);
     assert.equal(screenFeatureOn(href, ["stok"], tip), false, `${href}: icdepo kapalı`);
     assert.equal(screenFeatureOn(href, ["icdepo"], tip), false, `${href}: stok kapalı`);

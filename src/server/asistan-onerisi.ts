@@ -4,7 +4,7 @@ import { and, eq, gt, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { assistantEnabled } from "@/lib/assistant/protocol";
-import { QuestionError } from "@/lib/assistant/ask";
+import { kisiyeRet } from "@/lib/assistant/ask";
 import { OP_INPUTS } from "@/lib/assistant/op-specs";
 import type { OpCard, OpStatus } from "@/lib/assistant/ops";
 import {
@@ -28,7 +28,8 @@ import {
 import { anaParaSubesi, kapsamKasalari, type BranchScope } from "@/lib/branches";
 import { fiyatOnerisi, urunEtkisiOf, type Icgoru, type IcgoruOnerisi } from "@/lib/calc/icgoruler";
 import { businessDate } from "@/lib/cash-report";
-import { ToolInputError } from "@/lib/mcp/answers/common";
+import { oneriMetin } from "@/lib/assistant/oneri-metin";
+import type { Dil } from "@/lib/dil";
 import { subeParasi } from "@/lib/para";
 import { addDays } from "@/lib/reminders";
 import { planOp } from "@/server/assistant-ops/plan";
@@ -150,6 +151,8 @@ function coz(raw: unknown): Cozulen | null {
   if (!o.success || !isOneriIslemi(o.data.islem)) return null;
   const girdi = { ...o.data.girdi };
   delete girdi.not;
+  // dil-sabit: modelin şeması
+  // dil-sabit: girdinin şeması
   const p = OP_INPUTS[o.data.islem].safeParse(girdi);
   if (!p.success) return null;
   return { islem: o.data.islem, girdi: p.data, k: oneriKimligi({ islem: o.data.islem, girdi: p.data }) };
@@ -181,8 +184,8 @@ async function motorunOnerisi(scope: BranchScope, o: Cozulen): Promise<IcgoruOne
  * önermiyorsa ONERI_GUNCEL_DEGIL; kart açılamıyorsa (fiyat zaten o, ürün bulunamadı) önizlemenin kendi metni döner. Sohbete
  * düşen metin motorun bugünkü taslağınındır (dönen `oneri`), tarayıcınınki değil
  */
-export async function oneriyiAc(me: { id: number; role: string }, raw: unknown, ctx: { scope: BranchScope; now?: Date }): Promise<OneriSonucu> {
-  if (!acik(me)) return { ok: false, message: "Asistanın önerilerini yalnız yönetici açar." };
+export async function oneriyiAc(me: { id: number; role: string }, raw: unknown, ctx: { scope: BranchScope; now?: Date; /** Kartın dili (docs/DIL.md › Onay kartları) */ dil?: Dil }): Promise<OneriSonucu> {
+  if (!acik(me)) return { ok: false, message: oneriMetin.tr.ret.yalnizYoneticiAcar };
   const o = coz(raw);
   if (!o) return { ok: false, message: ONERI_ACILAMADI };
   const now = ctx.now ?? new Date();
@@ -206,9 +209,10 @@ export async function oneriyiAc(me: { id: number; role: string }, raw: unknown, 
   if (!guncel) return { ok: false, message: ONERI_GUNCEL_DEGIL };
   let card: OpCard;
   try {
-    card = await planOp({ id: me.id, role: "admin" }, guncel.islem, guncel.girdi, { scope: ctx.scope, now, oneri: true });
+    card = await planOp({ id: me.id, role: "admin" }, guncel.islem, guncel.girdi, { scope: ctx.scope, now, oneri: true, dil: ctx.dil });
   } catch (e) {
-    if (e instanceof QuestionError || e instanceof ToolInputError) return { ok: false, message: e.message };
+    const neden = kisiyeRet(e, ctx.dil ?? "tr", ONERI_ACILAMADI);
+    if (neden !== null) return { ok: false, message: neden };
     console.error("[asistan-onerisi] kart", e);
     return { ok: false, message: ONERI_ACILAMADI };
   }
@@ -221,9 +225,9 @@ export async function oneriyiAc(me: { id: number; role: string }, raw: unknown, 
 
 /** "Kapat": öneri 7 gün gelmez (bugünün satırına yazılır; satır yoksa açılır). Hiçbir kayıt değişmez */
 export async function oneriyiKapat(me: { id: number; role: string }, raw: unknown, now: Date = new Date()): Promise<{ ok: true } | { ok: false; message: string }> {
-  if (!acik(me)) return { ok: false, message: "Asistanın önerilerini yalnız yönetici kapatır." };
+  if (!acik(me)) return { ok: false, message: oneriMetin.tr.ret.yalnizYoneticiKapatir };
   const o = coz(raw);
-  if (!o) return { ok: false, message: "Öneri kapatılamadı; yeniden deneyin." };
+  if (!o) return { ok: false, message: oneriMetin.tr.ret.kapatilamadi };
   const gun = businessDate(now);
   await getDb()
     .insert(s.assistantSuggestions)

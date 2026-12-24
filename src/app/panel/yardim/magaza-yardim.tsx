@@ -105,6 +105,7 @@ const SORU_IKONU: Readonly<Record<SoruKimligi, LucideIcon>> = {
   depolar: Warehouse,
   "depo-bolumleri": LayoutGrid,
   "bolum-sec": MapPin,
+  "bolum-tasi": ArrowLeftRight,
   kacak: TrendingDown,
   urunler: Tag,
   cesitler: Palette,

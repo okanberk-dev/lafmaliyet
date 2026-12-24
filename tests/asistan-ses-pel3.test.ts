@@ -7,7 +7,6 @@
 // Çalıştırma: npx tsx --test tests/asistan-ses-pel3.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { ISTEMCI_ARAC_ADLARI, ISTEMCI_ARAC_TANIMLARI, ARAC_METINLERI, alanSec, alanYasakMi, istemciAraclari, sayfaAcKarari, type FormAlani, type IstemciOrtami } from "../src/lib/asistan-ses/istemci-araclari";
@@ -34,8 +33,9 @@ import { istemciAracTanimlari } from "../src/server/asistan-ses/istemci-tanimi";
 import type { SesKullanici } from "../src/server/asistan-ses/kapi";
 import { sdkIstemciAracGovdesi } from "../src/server/asistan-ses/kurulum";
 import { OTURUM_METINLERI } from "../src/server/asistan-ses/oturum";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (p: string) => readFileSync(p, "utf8");
+const read = turkceKaynak;
 /** Yorumlar atılmış kaynak (yorumdaki sözcükler denetime girmesin) */
 const kod = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'])\/\/.*$/gm, "$1");
 
@@ -461,7 +461,7 @@ test("ekran: sesli görüşmeden önce mikrofon izni (yoksa oturum istenmez, gü
   assert.equal(mikrofonHataMetni(new Error("ağ")), null, "mikrofonla ilgisiz hata genel bağlantı metnine düşer");
   const s = kod("src/components/panel/assistant/sesli-asistan.tsx");
   assert.match(s, /const izin = await mikrofonIzniAl\(navigator\.mediaDevices\);\s*if \(izin\) \{\s*setHata\(izin\);\s*return;\s*\}[\s\S]*?await baslat\("sesli"\);/, "izin oturumdan önce");
-  assert.match(s, /setHata\(mikrofonHataMetni\(e\) \?\? SESLI_BAGLANTI_HATASI\);/);
+  assert.match(s, /setHata\(mikrofonHataMetni\(e\) \?\? baglantiHatasi\);/);
 });
 
 test("ekran: örnekleme hızı kısıtı olmayan tarayıcıda (Firefox) sesli düğme yok; iPhone için kitaplık sekmede önden yüklenir", () => {
