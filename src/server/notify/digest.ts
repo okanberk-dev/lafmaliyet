@@ -15,6 +15,7 @@ import { epostasizKalemler, epostasizNotu, ozetBolumuAcik, SABAH_OZETI_EKRANLARI
 import { epostaMarkasi, kapsaminMarkasi, markaAdi, markaliGonderen } from "@/lib/eposta-marka";
 import { subeDili, type Dil } from "@/lib/dil";
 import { alinanKalemler, type Alindi, type Alinanlar, DIL_ONEKI, dileGoreGonder, kalemeGore, kalemleriIsaretle } from "./dile-gore";
+import { capped } from "@/server/jobs/capped";
 import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { odemelerHata } from "@/lib/odemeler-hata-metin";
@@ -429,6 +430,9 @@ async function sabahAlinanlari(db: DB): Promise<Alinanlar> {
   return new Map([...alinan].map(([e, k]) => [e, new Map([...k].filter(([id, a]) => a.an.getTime() > (sonu.get(id)?.getTime() ?? 0)))]));
 }
 
+/** İkinci dilin okuması, gönderim sınırına bu kadar kala beklenmez: bütün grupların gönderimine kalan pay (ms) */
+const DIL_GONDERIM_PAYI_MS = 8_000;
+
 /**
  * Günlük sabah e-postası: bugün haber verilmesi gereken ve daha önce gitmemiş ödemeler, Paraşüt'ten gelen yeni
  * faturalar, kontrol bekleyenler, eşitleme hatası, yeni hammadde zamları, ek kutular (digest-extras.ts) ve (canlıda)
@@ -560,6 +564,13 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   ];
   // Alıcının dili (docs/BILDIRIMLER.md › Alıcının dili): neyin gideceğini, tekil anahtarı ve günlüğü yukarıdaki Türkçe okuma
   // belirler; Türkçe olmayan alıcı varsa aynı kalemlerin ve kutuların o dildeki metni yalnız okunarak yeniden yüklenir
+  // Bu okuma gönderimin süresini yemez: sınırı olan işte (sabah işi) kalan süreyle beklenir, yetişmeyen metin Türkçe kalır
+  const dilSonu = ctx.sendDeadlineAt === undefined ? null : ctx.sendDeadlineAt - DIL_GONDERIM_PAYI_MS;
+  const sureli = async <T>(oku: () => Promise<T>, yedek: T): Promise<T> => {
+    if (dilSonu === null) return oku();
+    const kalan = dilSonu - Date.now();
+    return kalan > 0 ? capped(oku(), kalan, yedek) : yedek;
+  };
   const kalemler = new Map<Dil, Promise<Map<string, UpcomingItem>>>();
   const kalemlerDilde = async <T extends { item: UpcomingItem }>(rows: readonly T[], dil: Dil): Promise<T[]> => {
     if (!rows.length) return [];
@@ -572,9 +583,9 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   };
   const grupDilde = async (g: (typeof groups)[number], dil: Dil) => {
     const [rows, ekler, sorunlar] = await Promise.all([
-      kalemlerDilde(g.fresh, dil),
-      digestGroupExtras(today, g, tills, dil, g.kalan?.gitmis) ?? loadDigestExtras(today, { preview: true, dil, gitmis: g.kalan?.gitmis }),
-      g.system.length ? loadEmailProblems("digest", { syncedToday: ctx.syncedToday, dil }).catch(() => []) : [],
+      sureli(() => kalemlerDilde(g.fresh, dil), g.fresh),
+      sureli<Pick<DigestExtrasResult, "extras">>(() => digestGroupExtras(today, g, tills, dil, g.kalan?.gitmis) ?? loadDigestExtras(today, { preview: true, dil, gitmis: g.kalan?.gitmis }), { extras: {} }),
+      g.system.length ? sureli(() => loadEmailProblems("digest", { syncedToday: ctx.syncedToday, dil }).catch(() => []), []) : [],
     ]);
     const sorun = new Map(sorunlar.map((p) => [p.key, p]));
     return {
@@ -585,8 +596,14 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
     };
   };
   // Yabancı para birimli kasanın e-postası, alıcının dilinde
-  const yabanciDilde = async (g: Extract<SendGroup, { sube: OzetSubesi }>, dil: Dil) =>
-    dil === "tr" ? g : { fresh: await kalemlerDilde(g.fresh, dil), extras: { ...g.extras, extras: kutularDilde(g.extras.extras, (await loadForeignDigestExtras(today, g.sube, dil, g.kalan?.gitmis)).extras) } };
+  const yabanciDilde = async (g: Extract<SendGroup, { sube: OzetSubesi }>, dil: Dil) => {
+    if (dil === "tr") return g;
+    const [rows, ekler] = await Promise.all([
+      sureli(() => kalemlerDilde(g.fresh, dil), g.fresh),
+      sureli<Pick<DigestExtrasResult, "extras">>(() => loadForeignDigestExtras(today, g.sube, dil, g.kalan?.gitmis), { extras: {} }),
+    ]);
+    return { fresh: rows, extras: { ...g.extras, extras: kutularDilde(g.extras.extras, ekler.extras) } };
+  };
   // Panelde hesabı olmayan adresin dili: şubeye bağlı adres şubenin dilinde (hepsi aynı dildeyse), öteki adresler Türkçe
   const hesapsizDili = (branchIds: readonly string[]): Dil => (branchIds.length && branchIds.every((id) => subeDili(branchRows.find((b) => b.id === id)?.locale) === "en") ? "en" : "tr");
   // Türk lirası grubunun e-postası (bugünkü gibi): içerik, tekil anahtarın tohumu ve günlüğe yazılacak anahtarlar

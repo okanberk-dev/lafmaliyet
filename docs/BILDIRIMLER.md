@@ -851,6 +851,13 @@ sonucu belirsiz kalan dil gitmiş sayılır ([HAFTALIK-OZET.md](HAFTALIK-OZET.md
 karaoke iletilerinin anahtarında dil yoktur: kişi arada dilini değiştirse de aynı ileti ikinci kez gitmez. Zil satırının kimliği
 de dilden bağımsızdır: kapatılan satır dil değişince geri gelmez.
 
+Gün sonunda karar alıcıya son ulaşan e-postaya bakar: önceki rakamları almış olan "kasa sayıldı" ya da "düzeltildi" okur, almamış olanın
+ilk e-postası yalındır. Pavo karşılaştırması herkese bir kez ulaşır: gün sonu e-postasını karşılaştırmasız almış olana kısa e-postayla,
+öbürüne gün sonu e-postasının içinde. Kısa Pavo ve Z raporu e-postaları düşen dilin yeniden denenmesini beklemez. E-posta herkese ulaşınca
+günün işaretleri silinir.
+
+Sabah işinde ikinci dilin okuması gönderimin süresini yemez: sınıra 8 saniye kala beklenmez, yetişmeyen metin o e-postada Türkçe kalır.
+
 ### Yeni ileti yazmak
 
 Metin iki dilde kataloğa yazılır (`src/lib/hesap-eposta-metin.ts`, `ozet-eposta-metin.ts`, `rapor-metni-metin.ts`, `personel-ileti-metin.ts`,

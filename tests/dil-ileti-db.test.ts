@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { after, before, describe, mock, test } from "node:test";
 
 import { and, eq, inArray, like } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import * as s from "../src/server/db/schema";
 
@@ -58,6 +59,7 @@ describe("iletiler alıcının dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_
     await is();
     return o.giden.slice(n);
   };
+  const alan = (mails: typeof o.giden, e: string) => mails.filter((m) => m.to.includes(e));
   const isle = async (govde: object, branchId = N) => {
     const { parsePosDay } = await import("../src/lib/asilpos/day");
     const { storePosDay } = await import("../src/server/asilpos/ingest");
@@ -151,13 +153,13 @@ describe("iletiler alıcının dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_
         }),
       );
       assert.deepEqual(ilk.map((m) => m.to.includes(SAHIP)), [ingilizce], "öteki dil gitti");
+      const { recentNotifications } = await import("../src/server/notify/digest");
+      assert.ok((await o.db.select().from(s.notificationLog).where(like(s.notificationLog.key, "dil:%"))).length, "yarım gönderimin işareti");
+      assert.ok(!JSON.stringify(await recentNotifications(50)).includes("dil:"), "işaret bildirim listesinde görünmez");
       const sonra = await gidenler(async () => assert.equal((await isle(govde)).email, "sent"));
       assert.deepEqual(sonra.map((m) => m.to.includes(SAHIP)), [!ingilizce], "yalnız almamış olan");
       assert.deepEqual(await gidenler(() => isle(govde)), []);
     }
-    const { recentNotifications } = await import("../src/server/notify/digest");
-    assert.ok((await o.db.select().from(s.notificationLog).where(like(s.notificationLog.key, "dil:%"))).length, "yarım gönderimin işareti");
-    assert.ok(!JSON.stringify(await recentNotifications(50)).includes("dil:"), "işaret bildirim listesinde görünmez");
   });
 
   test("elle kaydedilen rapor: hesapsız adres kafede Türkçe, mağazada İngilizce; onay satırı da alıcının dilinde", async () => {
@@ -205,11 +207,83 @@ describe("iletiler alıcının dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_
     await o.db.update(s.users).set({ locale: null }).where(eq(s.users.id, o.users.admin));
   });
 
+  /** Marina'nın gününü hiç gelmemiş hâline döndürür (alıcıları: kasa@ornek.com Türkçe, SECEN İngilizce) */
+  const marinaGunu = async () => {
+    const gun = (x: { branchId: AnyPgColumn; date: AnyPgColumn }) => and(eq(x.branchId, "marina"), eq(x.date, o.seed.d1));
+    for (const tablo of [s.asilposDayEnds, s.cashReports, s.posDayReports]) await o.db.delete(tablo).where(gun(tablo));
+    await o.db.delete(s.notificationLog).where(like(s.notificationLog.key, `%marina%${o.seed.d1}%`));
+    const govde = JSON.parse(readFileSync("tests/fixtures/asilpos-gun-iade.json", "utf8").replaceAll("2026-10-26", o.seed.d1)) as { bankPos: object | null; z: Record<string, unknown> };
+    return { govde, pavosuz: { ...govde, bankPos: null } };
+  };
+
+  test("gün sonunun bir dili düştükten sonra gelen Pavo karşılaştırması herkese bir kez ulaşır", async () => {
+    const KASA = "kasa@ornek.com";
+    const kisa = (m: (typeof o.giden)[number]) => / · Pavo /.test(m.subject);
+    /** Pavo'nun sonucunu (hata kodunu) anlatan e-posta */
+    const pavolu = (m: (typeof o.giden)[number]) => m.text.includes("5085");
+    for (const ingilizce of [true, false]) {
+      const [alan1, alamayan] = ingilizce ? [KASA, SECEN] : [SECEN, KASA];
+      for (const yineDuser of [false, true]) {
+        const { govde, pavosuz } = await marinaGunu();
+        const ilk = await gidenler(() => duser(ingilizce, async () => assert.equal((await isle(pavosuz, "marina")).email, "failed")));
+        assert.deepEqual(ilk.map((m) => m.to), [[alan1]]);
+        const sonra = await gidenler(async () => {
+          const is = () => isle(govde, "marina");
+          const r = await (yineDuser ? duser(ingilizce, is) : is());
+          assert.deepEqual([r.email, r.pavo], [yineDuser ? "failed" : "sent", "sent"], JSON.stringify(r));
+        });
+        // Gün sonunu almış olana yalnız karşılaştırma; almamış olana karşılaştırmayı taşıyan gün sonu
+        assert.deepEqual(sonra.map((m) => [m.to[0], kisa(m)]), [...(yineDuser ? [] : [[alamayan, false]]), [alan1, true]]);
+        const son = await gidenler(async () => {
+          const r = await isle(govde, "marina");
+          assert.deepEqual([r.email, r.pavo], [yineDuser ? "sent" : "same", "same"], JSON.stringify(r));
+        });
+        assert.deepEqual(son.map((m) => [m.to[0], kisa(m)]), yineDuser ? [[alamayan, false]] : []);
+        const hepsi = [...ilk, ...sonra, ...son];
+        for (const e of [KASA, SECEN]) assert.equal(alan(hepsi, e).filter(pavolu).length, 1, `${e}: karşılaştırma bir kez\n${alan(hepsi, e).map((m) => m.text).join("\n---\n")}`);
+        assert.deepEqual(await gidenler(() => isle(govde, "marina")), []);
+      }
+    }
+  });
+
+  test("gün sonunun bir dili düştükten sonra değişen gün: önceki e-postayı almış olan 'kasa sayıldı' ya da 'düzeltildi' okur, almamış olanın ilk e-postası yalındır", async () => {
+    const ISARET = / · (kasa sayıldı|düzeltildi|till counted|corrected)(?: · |$)/;
+    const isaret = (mails: typeof o.giden, e: string) => alan(mails, e).map((m) => ISARET.exec(m.subject)?.[1] ?? "");
+    const KASA = "kasa@ornek.com";
+    for (const [ingilizce, sayimsiz, beklenen] of [
+      [true, true, [["kasa sayıldı"], [""]]],
+      [true, false, [["düzeltildi"], [""]]],
+      [false, true, [[""], ["till counted"]]],
+      [false, false, [[""], ["corrected"]]],
+    ] as const) {
+      const { pavosuz: govde } = await marinaGunu();
+      const ilkGun = { ...govde, z: { ...govde.z, ...(sayimsiz ? { countedCash: null, cashDiff: null } : { receipts: 9 }) } };
+      const isleM = (g: object) => isle(g, "marina");
+      const ilk = await gidenler(() => duser(ingilizce, () => isleM(ilkGun)));
+      assert.deepEqual([...isaret(ilk, KASA), ...isaret(ilk, SECEN)], [""], "ilk e-posta yalın");
+      const ikinci = await gidenler(() => isleM(govde));
+      assert.deepEqual([isaret(ikinci, KASA), isaret(ikinci, SECEN)], beklenen);
+      const [kayit] = await o.db.select({ subject: s.notificationLog.subject }).from(s.notificationLog).where(and(eq(s.notificationLog.branchId, "marina"), like(s.notificationLog.key, `%:marina:${o.seed.d1}`)));
+      assert.equal(kayit.subject, alan(ikinci, KASA)[0].subject);
+      // Düzeltmenin bir dili düşer: yeniden denenen, gidenin aynı işaretiyle gider; sonrakini herkes "düzeltildi" okur
+      const ucuncu = { ...govde, z: { ...govde.z, receipts: 11 } };
+      const yarim = await gidenler(() => duser(ingilizce, () => isleM(ucuncu)));
+      const kalan = await gidenler(() => isleM(ucuncu));
+      assert.deepEqual([isaret([...yarim, ...kalan], KASA), isaret([...yarim, ...kalan], SECEN)], [["düzeltildi"], ["corrected"]]);
+      assert.deepEqual([yarim.length, kalan.length], [1, 1]);
+    }
+    // Aynı içeriğin yeniden denemesi düzeltme sayılmaz: almamış olanın ilk e-postası, kaydın konusu da yalın
+    const { pavosuz: govde } = await marinaGunu();
+    await gidenler(() => duser(true, () => isle(govde, "marina")));
+    const sonra = await gidenler(() => isle(govde, "marina"));
+    assert.deepEqual([isaret(sonra, KASA), isaret(sonra, SECEN)], [[], [""]]);
+    assert.deepEqual(await o.db.select({ key: s.notificationLog.key }).from(s.notificationLog).where(like(s.notificationLog.key, "dil:%-gun-marina-%")), [], "herkese ulaşınca işaret kalmaz");
+  });
+
   // ---------------------------------------------------------------- Sabah e-postası ve sistem uyarısı
 
   const FIRMA = "firma-adresi@ornek.com";
   const MAGAZA_ADRESI = "magaza-adresi@ornek.com";
-  const alan = (mails: typeof o.giden, e: string) => mails.filter((m) => m.to.includes(e));
   let belgeNo = 0;
   /** Şubenin bir personel belgesi bitiyor: sabah e-postasının haberi */
   const belge = async (branchId: string) => {
@@ -308,6 +382,37 @@ describe("iletiler alıcının dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_
       assert.ok(!JSON.stringify(await recentNotifications(50)).includes('"dil:'), "işaretler bildirim listesinde görünmez");
     } finally {
       await o.db.delete(s.notificationRecipients).where(eq(s.notificationRecipients.email, SAHIP));
+    }
+  });
+
+  test("sabah e-postası: ikinci dilin okuması gönderimin süresini yemez; okunamayan kutu Türkçe kalır, iki dil de gider", async () => {
+    const { DIGEST_EXTRA_SOURCES } = await import("../src/server/notify/digest-extras");
+    const { runReminderDigest } = await import("../src/server/notify/digest");
+    const kaynak = DIGEST_EXTRA_SOURCES.find((k) => k.key === "staffDocs")!;
+    const asil = kaynak.load;
+    // Türkçe okuma 3 sn sürer (saat ilerler); İngilizcesi ya hiç bitmez ya bir 3 sn daha yer
+    for (const [sinir, denenir] of [[11_300, true], [5_000, false]] as const) {
+      const ad = await belge("tuzla");
+      let ingilizce = 0;
+      kaynak.load = async (today, ctx) => {
+        if (ctx.dil !== "en") return (mock.timers.setTime(SIMDI.getTime() + 3_000), asil(today, ctx));
+        ingilizce += 1;
+        if (denenir) return new Promise<never>(() => {});
+        mock.timers.setTime(SIMDI.getTime() + 6_000);
+        return asil(today, ctx);
+      };
+      const basla = performance.now();
+      try {
+        const mails = await gidenler(async () => assert.equal((await runReminderDigest("cron", { syncedToday: true, sendDeadlineAt: SIMDI.getTime() + sinir })).status, "sent"));
+        const sure = performance.now() - basla;
+        assert.ok(sure < 3_500, `ikinci okuma kalan süreyle sınırlı: ${Math.round(sure)} ms`);
+        for (const e of [FIRMA, SECEN]) assert.deepEqual(gecen(mails, e, [ad]), [[ad]], e);
+        assert.match(alan(mails, SECEN)[0].html, /<html lang="en"/);
+        assert.equal(ingilizce > 0, denenir);
+      } finally {
+        kaynak.load = asil;
+        mock.timers.setTime(SIMDI.getTime());
+      }
     }
   });
 

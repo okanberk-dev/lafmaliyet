@@ -404,6 +404,34 @@ describe("Gün sonu fotoğrafı: ekonomik okuma ve fotoğraf e-postası (veritab
     for (const m of sent.filter((x) => x.to.includes("kasa@ornek.com"))) assert.doesNotMatch(m.text, /fotoğraf|AsilPOS'ta/i);
   });
 
+  test("Gün sonu e-postasının bir dili düşse de Z raporu e-postası beklemez; herkese kendi dilinde bir kez", async () => {
+    const EN = "foto-ingilizce@ornek.com";
+    const [en] = await db.insert(s.users).values({ email: EN, name: "Grace", passwordHash: "x", role: "admin", locale: "en" }).returning({ id: s.users.id });
+    await reports.saveCashSettings({ recipients: ["sahip@ornek.com", EN], emailEnabled: true, whatsapp: null });
+    const yakala = globalThis.fetch;
+    const kime = () => sent.splice(0).filter((m) => !m.to.includes("kasa@ornek.com")).map((m) => [m.to[0], / · (Z raporu|Z report)/i.test(m.subject)]);
+    try {
+      globalThis.fetch = (async (u: string, init?: RequestInit) =>
+        new Headers(init?.headers).get("Idempotency-Key")?.endsWith("-en") ? new Response(JSON.stringify({ message: "deneme" }), { status: 422 }) : yakala(u, init)) as typeof fetch;
+      assert.ok((await push()).ok, "gün geldi");
+      assert.equal((await gun.runAsilposDayEnd(db, DAY, "marina", NOW)).email, "failed");
+      const id = await newPhoto();
+      await db.insert(s.aiCalls).values({ feature: "kasa-okc", model: "claude-opus-5-5", status: "ok", photoId: id, userId: ayse.id, result: detailed({ card: 4_000, cash: 1_215 }) });
+      await foto.attachAsilposDayPhotoCore(db, ayse, { date: DAY, branchId: ASILPOS_SUBE, photoId: id }, NOW);
+      assert.equal(await gun.sendPhotoEmail(db, DAY, "marina", NOW), "failed", "İngilizcesi düştü");
+      assert.deepEqual(kime(), [["sahip@ornek.com", false], ["sahip@ornek.com", true]]);
+      globalThis.fetch = yakala;
+      const r = await gun.runAsilposDayEnd(db, DAY, "marina", NOW);
+      assert.deepEqual([r.email, r.photo], ["sent", "sent"]);
+      assert.deepEqual(kime(), [[EN, false], [EN, true]]);
+      await gun.runAsilposDayEnd(db, DAY, "marina", NOW);
+      assert.deepEqual(kime(), []);
+    } finally {
+      globalThis.fetch = yakala;
+      await db.delete(s.users).where(eq(s.users.id, en.id));
+    }
+  });
+
   test("Gün sonu e-postası fotoğraftan sonra giderse fark onun içinde satır satır; Z raporu e-postası da ayrıca gider (bir kez)", async () => {
     assert.ok((await push()).ok);
     await gun.writeAutoReport(db, DAY, "marina", NOW);

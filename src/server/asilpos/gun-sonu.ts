@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, like, lt, lte, or, sql } from "drizzle-orm";
 
 import { businessDate, changesText, computeCash, mobileMoneyOf, revisionChanges, revisionDataOf } from "@/lib/cash-report";
 import { cashDaySubject } from "@/lib/cash-requests";
@@ -53,7 +53,7 @@ import { loadCashSettings } from "@/server/data/cash-reports";
 import { schema as s, type DB } from "@/server/db";
 import { loadPosTills, switchDayOf } from "@/server/pos/tills";
 import { APP_URL } from "@/server/notify/digest-template";
-import { dileGoreGonder } from "@/server/notify/dile-gore";
+import { DIL_ONEKI, dileGoreGonder, dilleriIsaretle, isaretliler } from "@/server/notify/dile-gore";
 import { activeDigestRecipients, sendableRecipients } from "@/server/notify/recipients";
 import { isEmailConfigured, resolveFrom, type SendOptions } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
@@ -659,6 +659,30 @@ export async function sendStaffDayEnd(db: DB, date: string, branchId: string, no
   return "failed";
 }
 
+/**
+ * Günün yarım kalan gün sonu gönderimleri (dileGoreGonder'in işareti): hangi dildekilere hangi içerik, hangi (Türkçe) konuyla
+ * ulaştı; en yenisi önce. İleti bütün dillerde gidince silinir (sendDayEndEmail)
+ */
+async function yarimGunSonlari(db: DB, date: string, branchId: string): Promise<{ id: number; dil: string; hash: string; subject: string; to: string[] }[]> {
+  const log = s.notificationLog;
+  const onek = `${DIL_ONEKI}${RESEND_ONEKI.gun}${branchId}-${date}-`;
+  const rows = await db
+    .select({ id: log.id, key: log.key, subject: log.subject, recipients: log.recipients })
+    .from(log)
+    .where(and(like(log.key, `${onek}%`), eq(log.ok, true)))
+    .orderBy(desc(log.sentAt), desc(log.id));
+  // LIKE'ta "_" her harfe uyar: önek burada kesin
+  return rows
+    .filter((r) => r.key.startsWith(onek))
+    .map((r) => {
+      const [hash, dil] = r.key.slice(onek.length).split(":");
+      return { id: r.id, dil, hash, subject: r.subject ?? "", to: (r.recipients ?? "").split(", ").filter(Boolean) };
+    });
+}
+
+/** Kısa Pavo e-postasının Resend anahtarı; karşılaştırmayı gün sonu e-postasıyla almış olanlar da bu anahtarla işaretlenir */
+const pavoAnahtari = (branchId: string, date: string, hash: string) => `${RESEND_ONEKI.pavo}${branchId}-${date}-${hash}`;
+
 /** Gün sonu e-postasının gün kaydından okuduğu alanlar (asilpos_day_ends) */
 type DayEndMailState = Pick<typeof s.asilposDayEnds.$inferSelect, "emailCount" | "missing" | "reportId" | "photoCheck" | "pendingPhotos" | "autoValues">;
 
@@ -666,7 +690,8 @@ type DayEndMailState = Pick<typeof s.asilposDayEnds.$inferSelect, "emailCount" |
  * Gün sonu e-postasının iletisi: konu, gövde, fotoğraf ekleri ve şubenin markası. Tek yer: gerçek gönderim
  * (sendDayEndEmail) ve deneme e-postası (dayEndTestMessage). `sent`: o günün e-postası bu içerikle zaten gitti, giden
  * e-postanın aynısı kurulur (`report`: o e-postanın raporu nasıl anlattığı, emailed_report; eski kayıtta null). İleti
- * istenen dilde kurulur (`ileti`); düzeltme ve "kasa sayıldı" kararı dilden bağımsızdır (kayıttaki Türkçe konudan)
+ * istenen dilde kurulur (`ileti`); düzeltme ve "kasa sayıldı" kararı kayıttaki Türkçe konudan, o dildekilere son ulaşan
+ * e-postaya göre: biri düşmüş gönderimde öncekini almış olan "düzeltildi" okur, almamış olan ilk e-postasını alır
  */
 async function dayEndMessage(
   db: DB,
@@ -677,7 +702,7 @@ async function dayEndMessage(
   // Şubenin markası, alıcı kim olursa olsun: mağazanın raporunda L'Affogato yok (src/lib/eposta-marka.ts)
   const marka = epostaMarkasi(branch);
   const days = compareDays(date);
-  const [rep, yesterday, lastWeek, online, prevState] = await Promise.all([
+  const [rep, yesterday, lastWeek, online, prevState, yarimlar] = await Promise.all([
     db.select().from(s.cashReports).where(and(eq(s.cashReports.date, date), eq(s.cashReports.branchId, branchId))).limit(1),
     dayTotal(db, days.yesterday, branchId, switchDay),
     dayTotal(db, days.lastWeek, branchId, switchDay),
@@ -686,16 +711,21 @@ async function dayEndMessage(
       .select({ key: s.notificationLog.key, subject: s.notificationLog.subject })
       .from(s.notificationLog)
       .where(inArray(s.notificationLog.key, notifyKeys(`${BILDIRIM_ONEKI.gun}${branchId}:${date}`))),
+    yarimGunSonlari(db, date, branchId),
   ]);
   // Önceki e-posta sayımsız günü taşıdıysa bu sayımlı ilk e-posta "kasa sayıldı"dır, düzeltme değil. Kaydın konusu son
   // başarılı gönderiminki (düşen gönderim konuyu değiştirmez, aşağıda)
   // Yeni önekli kayıt varsa onun konusu (notifyKeys sırası)
   const prevSubject = (notifyKeys(`${BILDIRIM_ONEKI.gun}${branchId}:${date}`).map((k) => prevState.find((r) => r.key === k)).find(Boolean) ?? null)?.subject;
-  const prevNoCount = st.emailCount > 0 && dayEndSubjectNoCount(prevSubject ?? "");
-  // Giden e-postanın aynısı istenirse (deneme e-postası) işaret o e-postanın konusundan: sonraki düzeltme gibi yazılmaz
-  const sent = o.sent ? dayEndSubjectMarks(prevSubject ?? "") : null;
-  const recount = sent ? sent.recount : prevNoCount && report !== "no-count";
-  const corrected = sent ? sent.corrected : st.emailCount > 0 && !recount;
+  const isaretler = (dil: Dil): { recount: boolean; corrected: boolean } => {
+    // Giden e-postanın aynısı istenirse (deneme e-postası) işaret o e-postanın konusundan: sonraki düzeltme gibi yazılmaz
+    if (o.sent) return dayEndSubjectMarks(prevSubject ?? "");
+    const yarim = yarimlar.find((y) => y.dil === dil);
+    if (yarim?.hash === day.hash) return dayEndSubjectMarks(yarim.subject);
+    const onceki = yarim ? yarim.subject : st.emailCount > 0 ? (prevSubject ?? "") : null;
+    const recount = onceki !== null && dayEndSubjectNoCount(onceki) && report !== "no-count";
+    return { recount, corrected: onceki !== null && !recount };
+  };
   const values = rep[0] ? autoValuesOfReport(rep[0]) : null;
   // Gün sonu fotoğrafı: otomatik raporda (ya da rapor yokken bekleyen) eklenen; elle girilen raporda bölüm yok
   const auto = rep[0] && st.reportId === rep[0].id && st.autoValues;
@@ -706,6 +736,7 @@ async function dayEndMessage(
   const parts = photoIds.length ? await photoMailParts(db, date, photoIds, day.para) : null;
   const photo = auto || !rep[0] ? { need: asilposPhotoNeed(day), attached: photoIds.length, check: photoCheck, reads: parts?.reads ?? [] } : null;
   const ileti = async (dil: Dil) => {
+    const { recount, corrected } = isaretler(dil);
     // Fotoğrafta okunanlar alıcının dilinde (Türkçesi yukarıda, fotoğraflarla birlikte okundu)
     const reads = dil === "tr" || !photoIds.length ? (parts?.reads ?? []) : (await photoMailReads(db, photoIds, day.para, dil)).reads;
     // Gövde kayıtlı raporun WhatsApp metninin bölümleriyle başlar (sahibin isteği, 5 Aralık 2026). Okunamazsa e-posta yine
@@ -727,7 +758,7 @@ async function dayEndMessage(
       values,
       missing: st.missing ?? [],
       // Giden e-postanın cümlesi kaydından; kaydı olmayan eski e-postada düzeltme, yeniden yazılmış raporu anlatıyordu
-      report: o.sent?.report ?? (sent?.corrected && report === "auto" && (rep[0]?.revision ?? 1) > 1 ? "updated" : report),
+      report: o.sent?.report ?? (o.sent && corrected && report === "auto" && (rep[0]?.revision ?? 1) > 1 ? "updated" : report),
       // Sayımsız giden günün yine sayımsız düzeltmesi de "düzeltildi" (konu ilkinden ayrılsın); yalnız ilk sayım değil
       corrected,
       recount,
@@ -832,7 +863,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
     const { ileti, marka, parts, hesapsiz } = await dayEndMessage(db, { date, branchId, switchDay, day, st, report, now });
     const notify = await loadNotifySettings();
     // Herkese kendi dilinde; kaydın konusu hep Türkçe (dayEndSubjectNoCount ve dayEndSubjectMarks onu okur)
-    const { res, subject } = await dileGoreGonder(
+    const { res, subject, gidenler } = await dileGoreGonder(
       db,
       {
         from: markaliGonderen(resolveFrom(notify.from), marka),
@@ -850,12 +881,26 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       .values({ key: `${BILDIRIM_ONEKI.gun}${branchId}:${date}`, channel: "email", subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, branchId })
       // Düşen gönderim konuyu değiştirmez: konu son giden e-postanınkidir (sonraki "kasa sayıldı" kararı ona bakar)
       .onConflictDoUpdate({ target: s.notificationLog.key, set: { ...(res.ok ? { subject, recipients: to.join(", ") } : {}), ok: res.ok, error: res.ok ? null : res.error, sentAt: new Date() } });
+    // Pavo karşılaştırması bu e-postayla gittiyse kısa Pavo e-postası ayrıca gitmez. Bir dil düştüyse ya da öbür dildekiler
+    // e-postayı daha önce (belki karşılaştırmasız) almışsa karşılaştırma alan alan işaretlenir: kısa e-posta yalnız almayana
+    let pavoTamam = Boolean(day.bankPos) && res.ok;
+    if (day.bankPos) {
+      const anahtar = pavoAnahtari(branchId, date, bankPosHash(day.bankPos));
+      const simdi = new Set(gidenler.flatMap((g) => g.to));
+      if (res.ok && simdi.size < to.length) {
+        const aldi = await isaretliler(db, anahtar);
+        pavoTamam = to.every((e) => simdi.has(e) || aldi.has(emailKey(e)));
+      }
+      if (!pavoTamam) await dilleriIsaretle(db, anahtar, gidenler, { subject, branchId });
+    }
     if (!res.ok) {
       await finish({ emailError: res.error });
       return "failed";
     }
-    // Pavo karşılaştırması bu e-postayla gittiyse kısa Pavo e-postası ayrıca gitmez
-    await finish({ emailedHash: day.hash, emailedReport: report, emailCount: st.emailCount + 1, emailedAt: new Date(), emailError: null, ...(day.bankPos ? { pavoEmailedHash: bankPosHash(day.bankPos) } : {}) });
+    await finish({ emailedHash: day.hash, emailedReport: report, emailCount: st.emailCount + 1, emailedAt: new Date(), emailError: null, ...(day.bankPos && pavoTamam ? { pavoEmailedHash: bankPosHash(day.bankPos) } : {}) });
+    // Herkese ulaştı: yarım gönderimlerin işareti kalmaz, sonraki düzeltme kaydın konusuna bakar
+    const yarimlar = await yarimGunSonlari(db, date, branchId);
+    if (yarimlar.length) await db.delete(s.notificationLog).where(inArray(s.notificationLog.id, yarimlar.map((y) => y.id)));
     // Z raporu e-postası (sendPhotoEmail) ayrıca gider: sahibin isteği (25 Kasım 2026), Z tutsa da ayrı rapor
     return "sent";
   } catch (e) {
@@ -868,6 +913,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
  * Kısa Pavo e-postası (Pavo – AsilPOS kart karşılaştırması): Pavo sonucu gün sonundan birkaç dakika sonra aynı günün ikinci
  * gönderimiyle gelir. Gün sonu e-postası daha önce gittiyse yalnız karşılaştırma gider (fark varsa konuda "FARK VAR");
  * gitmediyse beklenir ("waiting"): karşılaştırma gün sonu e-postasının içinde gider. Aynı karşılaştırma bir kez gider.
+ * Gün sonu e-postasının bir dili düştüyse karşılaştırma onu almış olanlara gider, öbürleri gün sonu e-postasıyla alır.
  * Düşerse günlük iş yeniden dener. Hata alanı gün sonu e-postasınınkine yazılmaz (yalnız bildirim kaydında).
  */
 export async function sendPavoEmail(db: DB, date: string, branchId: string, now = new Date(), opts?: SendOptions): Promise<PavoEmailResult> {
@@ -879,8 +925,13 @@ export async function sendPavoEmail(db: DB, date: string, branchId: string, now 
     .select({ emailedHash: s.asilposDayEnds.emailedHash, pavoEmailedHash: s.asilposDayEnds.pavoEmailedHash })
     .from(s.asilposDayEnds)
     .where(and(eq(s.asilposDayEnds.date, date), eq(s.asilposDayEnds.branchId, branchId)));
-  if (!st?.emailedHash) return "waiting";
-  if (st.pavoEmailedHash === hash) return "same";
+  const anahtar = pavoAnahtari(branchId, date, hash);
+  let yalniz: Set<string> | null = null;
+  if (!st?.emailedHash) {
+    const aldi = await isaretliler(db, anahtar);
+    yalniz = new Set((await yarimGunSonlari(db, date, branchId)).flatMap((y) => y.to.map(emailKey)).filter((e) => !aldi.has(e)));
+    if (!yalniz.size) return "waiting";
+  } else if (st.pavoEmailedHash === hash) return "same";
   const stale = new Date(now.getTime() - SENDING_STALE_MS);
   const claimed = await db
     .update(s.asilposDayEnds)
@@ -889,7 +940,6 @@ export async function sendPavoEmail(db: DB, date: string, branchId: string, now 
       and(
         eq(s.asilposDayEnds.date, date),
         eq(s.asilposDayEnds.branchId, branchId),
-        sql`${s.asilposDayEnds.emailedHash} is not null`,
         sql`${s.asilposDayEnds.pavoEmailedHash} is distinct from ${hash}`,
         or(isNull(s.asilposDayEnds.sendingAt), lt(s.asilposDayEnds.sendingAt, stale)),
       ),
@@ -902,10 +952,15 @@ export async function sendPavoEmail(db: DB, date: string, branchId: string, now 
       .set({ sendingAt: null, updatedAt: new Date(), ...patch })
       .where(and(eq(s.asilposDayEnds.date, date), eq(s.asilposDayEnds.branchId, branchId)));
   try {
-    const to = await dayEndRecipients(db, branchId);
-    if (!to.length) {
+    const alicilar = await dayEndRecipients(db, branchId);
+    if (!alicilar.length) {
       await finish({});
       return "off";
+    }
+    const to = yalniz ? alicilar.filter((e) => yalniz.has(emailKey(e))) : alicilar;
+    if (!to.length) {
+      await finish({});
+      return "waiting";
     }
     if (!isEmailConfigured()) {
       await finish({});
@@ -916,14 +971,14 @@ export async function sendPavoEmail(db: DB, date: string, branchId: string, now 
     const marka = epostaMarkasi(branch);
     const { bankPos } = day;
     const notify = await loadNotifySettings();
-    const { res, subject } = await dileGoreGonder(
+    const { res, subject, gidenler } = await dileGoreGonder(
       db,
       {
         from: markaliGonderen(resolveFrom(notify.from), marka),
         to,
         hesapsiz: subeDili(branch?.locale),
         ileti: (dil) => renderPavoMail({ branchName: branch?.name ?? branchId, date, bankPos, link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`, marka, dil }, day.para),
-        idempotencyKey: `${RESEND_ONEKI.pavo}${branchId}-${date}-${hash}`,
+        idempotencyKey: anahtar,
         branchId,
       },
       opts,
@@ -936,7 +991,8 @@ export async function sendPavoEmail(db: DB, date: string, branchId: string, now 
       await finish({});
       return "failed";
     }
-    await finish({ pavoEmailedHash: hash });
+    if (yalniz) await dilleriIsaretle(db, anahtar, gidenler, { subject, branchId });
+    await finish(yalniz ? {} : { pavoEmailedHash: hash });
     return "sent";
   } catch (e) {
     await finish({}).catch(() => {});
@@ -973,8 +1029,8 @@ export async function sendPhotoEmail(db: DB, date: string, branchId: string, now
   const ids = auto ? await dayPhotoIds(db, st.reportId!) : st.pendingPhotos;
   const check = auto ? (st.photoCheck ?? null) : await pendingPhotoCheck(db, date, branchId, ids, now);
   if (!ids.length || !check) return "skipped";
-  // Gün sonu e-postası henüz gitmediyse fotoğraf onunla gider
-  if (!st.emailedHash) return photoMailNeeded(check, { fresh: true }) ? "waiting" : "skipped";
+  // Gün sonu e-postası henüz kimseye gitmediyse fotoğraf onunla gider
+  if (!st.emailedHash && !(await yarimGunSonlari(db, date, branchId)).length) return photoMailNeeded(check, { fresh: true }) ? "waiting" : "skipped";
   const [newest] = await db.select({ at: sql<Date>`max(${s.photos.createdAt})`.mapWith((v) => new Date(v)) }).from(s.photos).where(inArray(s.photos.id, [...ids]));
   if (!photoMailNeeded(check, { fresh: photoMailFresh(newest?.at ?? null, now) })) return "skipped";
   const key = photoMailKey(branchId, date, check!);

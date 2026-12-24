@@ -70,6 +70,30 @@ export function kalemeGore(to: readonly string[], kalemler: readonly string[], a
   return [...bolumler.values()];
 }
 
+const isaretKaydi = (anahtar: string, dil: Dil) => `${DIL_ONEKI}${anahtar}:${dil}`;
+
+/** Anahtarın işaretlileri (emailKey): o ileti daha önce ulaşmış adresler */
+export async function isaretliler(db: DB, anahtar: string): Promise<Set<string>> {
+  const log = s.notificationLog;
+  const rows = await db.select({ recipients: log.recipients }).from(log).where(and(inArray(log.key, DILLER.map((dil) => isaretKaydi(anahtar, dil))), eq(log.ok, true)));
+  return new Set(rows.flatMap((r) => (r.recipients ?? "").split(", ").filter(Boolean).map(emailKey)));
+}
+
+/** İleti bu dillerdeki adreslere ulaştı: `dil:{anahtar}:{dil}`. Önceki işaretliler kalır */
+export async function dilleriIsaretle(db: DB, anahtar: string, gidenler: readonly { dil: Dil; to: readonly string[] }[], o: { subject: string; branchId?: string | null }): Promise<void> {
+  const log = s.notificationLog;
+  for (const g of gidenler) {
+    const key = isaretKaydi(anahtar, g.dil);
+    const [once] = await db.select({ recipients: log.recipients }).from(log).where(eq(log.key, key));
+    const recipients = [...new Map([...(once?.recipients ?? "").split(", ").filter(Boolean), ...g.to].map((e) => [emailKey(e), e])).values()].join(", ");
+    const sentAt = new Date();
+    await db
+      .insert(log)
+      .values({ key, channel: "email", subject: o.subject, recipients, ok: true, branchId: o.branchId ?? null, sentAt })
+      .onConflictDoUpdate({ target: log.key, set: { subject: o.subject, recipients, ok: true, error: null, sentAt } });
+  }
+}
+
 /**
  * Bir iletinin alıcılara gönderimi, herkese kendi dilinde (docs/BILDIRIMLER.md › Alıcının dili). Alıcılar dile göre
  * ayrılır; ileti dil başına bir kez kurulur, hepsi kurulduktan sonra gönderilir. Bütün alıcılar Türkçeyken tek gönderim,
@@ -79,6 +103,7 @@ export function kalemeGore(to: readonly string[], kalemler: readonly string[], a
  * - Sonuç tektir: bütün diller gittiyse gitti. Biri düşerse gidenin alıcıları işaretlenir (`dil:{anahtar}:{dil}`); çağıran
  *   yeniden denediğinde yalnız almamış olan alır: dil yüzünden kimseye iki kez gitmez, kimse atlanmaz.
  * - `alanlar`: ileti ulaşan adresler (daha önce işaretlenenler dahil); hepsi gittiyse alıcıların tamamı.
+ * - `gidenler`: yalnız bu çağrıda ulaşılanlar, dil dil.
  * - `subject`: kaydın konusu, dilden bağımsız olarak iletinin Türkçe konusu (sonraki gönderimler konudan okur).
  */
 export async function dileGoreGonder(
@@ -99,12 +124,10 @@ export async function dileGoreGonder(
     branchId?: string | null;
   },
   opts?: SendOptions,
-): Promise<{ res: SendResult; subject: string; alanlar: string[] }> {
+): Promise<{ res: SendResult; subject: string; alanlar: string[]; gidenler: { dil: Dil; to: string[] }[] }> {
   const dilOf = await adresDilleri(db, o.to, o.hesapsiz);
-  const isaret = (dil: Dil) => `${DIL_ONEKI}${o.isaretAnahtari ?? o.idempotencyKey}:${dil}`;
-  const log = s.notificationLog;
-  const gidenler = o.idempotencyKey ? await db.select({ recipients: log.recipients }).from(log).where(and(inArray(log.key, DILLER.map(isaret)), eq(log.ok, true))) : [];
-  const alan = new Set(gidenler.flatMap((g) => (g.recipients ?? "").split(", ").map(emailKey)));
+  const isaret = o.isaretAnahtari ?? o.idempotencyKey;
+  const alan = o.idempotencyKey ? await isaretliler(db, isaret!) : new Set<string>();
   const gruplar = dileGore(
     o.to.filter((e) => !alan.has(emailKey(e))),
     dilOf,
@@ -135,15 +158,7 @@ export async function dileGoreGonder(
       if (!hata || (o.belirsizGitmisSayilir && hata.uncertain && !res.uncertain)) hata = res;
     }
   }
-  if (!hata) return { res: { ok: true, id }, subject, alanlar: [...o.to] };
-  if (o.idempotencyKey) {
-    for (const g of giden) {
-      const recipients = g.to.join(", ");
-      await db
-        .insert(log)
-        .values({ key: isaret(g.dil), channel: "email", subject, recipients, ok: true, branchId: o.branchId ?? null })
-        .onConflictDoUpdate({ target: log.key, set: { recipients, ok: true, error: null, sentAt: new Date() } });
-    }
-  }
-  return { res: hata, subject, alanlar: [...o.to.filter((e) => alan.has(emailKey(e))), ...giden.flatMap((g) => g.to)] };
+  if (!hata) return { res: { ok: true, id }, subject, alanlar: [...o.to], gidenler: giden };
+  if (o.idempotencyKey) await dilleriIsaretle(db, isaret!, giden, { subject, branchId: o.branchId });
+  return { res: hata, subject, alanlar: [...o.to.filter((e) => alan.has(emailKey(e))), ...giden.flatMap((g) => g.to)], gidenler: giden };
 }
