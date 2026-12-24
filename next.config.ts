@@ -50,6 +50,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Derleme yalnız uygulamanın dosyalarını denetler: testler ve betiklerle birlikte denetim Node'un varsayılan bellek sınırını
+  // aşıyordu. Onları CI'ın "Tip denetimi" adımı denetler (tsconfig.json: bütün depo)
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   // Yalnız geliştirmede: Next göstergesi sol altta telefonun alt menüsündeki "Genel bakış"ı örtüyordu. Sol üstte
   // yalnızca üst çubuktaki L'Af karosuyla (ana sayfa bağlantısı, alt menüde de var) çakışır.
   devIndicators: { position: "top-left" },
