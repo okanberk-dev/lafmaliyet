@@ -17,7 +17,7 @@ import { girisMetin } from "@/app/giris/giris-metin";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { DilAlanlari } from "@/components/dil/dil-secimi";
 
-import { girisAdresi, rememberLoginEmail } from "./keys";
+import { rememberLoginEmail } from "./keys";
 import { TokenProblem } from "./problem";
 
 /** Ağ kesilirse ya da panel güncellendiyse form hata ekranına düşmez; nedeni formun hata satırında (E-51) */
@@ -49,9 +49,9 @@ export function SetPasswordForm({ token, name, email, kind, until }: { token: st
   useEffect(() => {
     if (!state.done) return;
     rememberLoginEmail(email);
-    const t = window.setTimeout(() => router.replace(girisAdresi(dil, { parola: "yeni" })), 2200);
+    const t = window.setTimeout(() => router.replace("/giris?parola=yeni"), 2200);
     return () => window.clearTimeout(t);
-  }, [state.done, email, dil, router]);
+  }, [state.done, email, router]);
 
   if (state.status) return <TokenProblem status={state.status} />;
 
@@ -66,7 +66,7 @@ export function SetPasswordForm({ token, name, email, kind, until }: { token: st
             <p className="mt-1 text-[15px] font-semibold wrap-anywhere">{email}</p>
           </div>
         </div>
-        <Link href={girisAdresi(dil, { parola: "yeni" })} replace className={`${authButton} w-full`}>
+        <Link href="/giris?parola=yeni" replace className={`${authButton} w-full`}>
           {m.sorun.giriseGit}
         </Link>
       </div>

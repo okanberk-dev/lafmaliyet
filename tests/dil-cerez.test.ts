@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 
-import { girisAdresi } from "../src/app/davet/keys";
 import { ESKI_INDIR_YOLU } from "../src/lib/asilpos/eski-adlar";
 import { DIL_CEREZI, DIL_SCRIPT, dilCereziMetni, girisOncesiYol, OTURUM_DILI_CEREZI, oturumDiliCereziMetni } from "../src/lib/dil/cerez";
 
@@ -49,9 +49,12 @@ test("oturum dilinin aynası yalnız gerektiğinde yazılır: Türkçe gören ki
   assert.match(dilCereziMetni("en", false), /^ladmin-dil=en; Path=\/; Max-Age=31536000; SameSite=Lax$/);
 });
 
-test("davetten girişe: dil yalnız İngilizcede adreste, Türkçede adres aynı", () => {
-  assert.equal(girisAdresi("tr", { parola: "yeni" }), "/giris?parola=yeni");
-  assert.equal(girisAdresi("tr"), "/giris");
-  assert.equal(girisAdresi("en", { parola: "yeni" }), "/giris?parola=yeni&dil=en");
-  assert.equal(girisAdresi("en"), "/giris?dil=en");
+test("giriş sayfasının dili cihazındır: davet ve parola sayfasından geçişte de adres dil taşımaz, giriş sayfası adresteki dili okumaz", () => {
+  const oku = (yol: string) => readFileSync(new URL(`../src/app/${yol}`, import.meta.url), "utf8");
+  for (const d of ["davet/problem.tsx", "davet/set-password-form.tsx"]) {
+    const adresler = [...oku(d).matchAll(/(?:href=|router\.replace\()(\S+?)[\s,)>]/g)].map((x) => x[1]);
+    assert.ok(adresler.length, d);
+    for (const a of adresler) assert.match(a, /^"\/giris(\?parola=yeni)?"$/, d);
+  }
+  assert.doesNotMatch(oku("giris/page.tsx"), /searchParams/);
 });
