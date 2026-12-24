@@ -15,6 +15,7 @@ import { denemeUyarisiMetni } from "../src/lib/perakende/deneme-uyarisi-metin";
 import { fisMetinleri } from "../src/lib/perakende/mal-kabul-metin";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
+import { htmlText } from "./helpers/html-metin";
 
 const require = createRequire(import.meta.url);
 const stub = (id: string, exports: unknown) => {
@@ -107,7 +108,7 @@ test("onay adımı seviye 4'te: kartta ve sayımda yalnız kalır cümlesi; ger�
     const ciz = (tur: DenemeNotu, belge = true) => metin(renderToStaticMarkup(createElement(DenemeUyarisi, { tur, dil, belge })));
     assert.ok(ciz("kalir").includes(m.belge) && ciz("kalir").includes(m.belgeKalir) && !ciz("kalir").includes(m.uyari.kalir), dil);
     assert.ok(ciz("yolda").includes(m.yolda) && !ciz("yolda").includes(m.belge), dil);
-    const not = metin(renderToStaticMarkup(createElement(GercekOlduNotu, { iso: "2026-12-26T09:00:00.000Z", yerel: dil === "en" ? "en-KE" : "tr-TR", dil }))).replace(/<[^>]+>/g, "");
+    const not = htmlText(renderToStaticMarkup(createElement(GercekOlduNotu, { iso: "2026-12-26T09:00:00.000Z", yerel: dil === "en" ? "en-KE" : "tr-TR", dil })));
     assert.equal(not, dil === "tr" ? "Deneme sırasında girildi, 26 Ara 2026 tarihinden beri gerçek stok" : "Entered during the trial, real stock since 26 Dec 2026");
   }
   // Durum kartında eğitim uyarısının yerine geçer; seviye 4'ün altındaki uyarı kartı değiştirmez
