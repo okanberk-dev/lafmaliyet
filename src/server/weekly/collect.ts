@@ -399,7 +399,7 @@ export async function collectWeekly(now: Date, o: { budgetMs: number }): Promise
   return {
     ...r.gather(COLLECTORS, results),
     // şube-ayrımı: eposta.firma
-    dilde: (dil) => withBranchScope(ALL_BRANCHES, () => Promise.all(COLLECTORS.map((c) => r.run(c, dil)))).then((x) => r.gather(COLLECTORS, x)),
+    dilde: (dil, budgetMs) => withBranchScope(ALL_BRANCHES, () => Promise.all(COLLECTORS.map((c) => r.run(c, dil, budgetMs)))).then((x) => r.gather(COLLECTORS, x)),
   };
 }
 
@@ -423,13 +423,16 @@ export async function collectForeignWeekly(now: Date, sube: OzetSubesi & Pick<Br
   const results = await withBranchScope(sube.id, () => Promise.all(collectors.map((c) => r.run(c))));
   return {
     ...r.gather(collectors, results),
-    dilde: (dil) => withBranchScope(sube.id, () => Promise.all(collectors.map((c) => r.run(c, dil)))).then((x) => r.gather(collectors, x)),
+    dilde: (dil, budgetMs) => withBranchScope(sube.id, () => Promise.all(collectors.map((c) => r.run(c, dil, budgetMs)))).then((x) => r.gather(collectors, x)),
   };
 }
 
 type WeeklyCollected = { week: WeekInfo; items: WeeklyItem[]; lines: string[]; failed: WeeklySource[]; ran: number };
-/** `dilde`: aynı kaynaklar başka dilde (model ve kasa raporları paylaşılır; yalnız o dilde alıcı varsa çağrılır) */
-type WeeklyToplanan = WeeklyCollected & { dilde: (dil: Dil) => Promise<WeeklyCollected> };
+/**
+ * `dilde`: aynı kaynaklar başka dilde (model ve kasa raporları paylaşılır; yalnız o dilde alıcı varsa çağrılır). `budgetMs`:
+ * bu okumanın kendi sınırı, verilmezse ilk okumanınki
+ */
+type WeeklyToplanan = WeeklyCollected & { dilde: (dil: Dil, budgetMs?: number) => Promise<WeeklyCollected> };
 
 /**
  * Bir özetin kaynak koşucusu: bağlam (hafta, paylaşılan model ve kasa okuması, biçim, kasalar), kaynağın sınırlı
@@ -451,8 +454,8 @@ function weeklyRunner(now: Date, o: { budgetMs: number }, k: { para: ParaBicimi;
     tills: k.tills,
     taban: k.taban,
   };
-  const budget = Math.max(0, o.budgetMs);
-  const run = async (c: Collector, dil: Dil = "tr"): Promise<CollectResult | null> => {
+  const run = async (c: Collector, dil: Dil = "tr", budgetMs = o.budgetMs): Promise<CollectResult | null> => {
+    const budget = Math.max(0, budgetMs);
     try {
       const r = await capped<CollectResult | typeof TIMEOUT>(Promise.resolve().then(() => c.run(dil === "tr" ? ctx : { ...ctx, dil, para: paraDilde(ctx.para, dil) })), Math.min(c.timeoutMs, budget), TIMEOUT);
       if (r === TIMEOUT) console.error("[haftalik]", c.source, `${Math.min(c.timeoutMs, budget) / 1000} sn içinde okunamadı`);
@@ -482,9 +485,10 @@ function weeklyRunner(now: Date, o: { budgetMs: number }, k: { para: ParaBicimi;
 
 /**
  * Kurulan özet. `ozetDilde`: aynı seçimin (aynı maddeler, aynı sıra) verilen dildeki metni; Türkçesi `summary`nin kendisi,
- * o dilde okunamayan madde Türkçe kalır (hiçbir madde düşmez) ve hata fırlatmaz
+ * o dilde okunamayan madde Türkçe kalır (hiçbir madde düşmez) ve hata fırlatmaz. `budgetMs`: ikinci okumanın sınırı; süre
+ * kalmadıysa (0 ya da altı) hiç okunmaz
  */
-export type KurulanOzet = { summary: WeeklySummary; allFailed: boolean; ozetDilde: (dil: Dil) => Promise<WeeklySummary> };
+export type KurulanOzet = { summary: WeeklySummary; allFailed: boolean; ozetDilde: (dil: Dil, budgetMs?: number) => Promise<WeeklySummary> };
 
 /**
  * Haftanın özeti: kaynaklar, sonra seçim (selectItems). Geçmiş (haftalik.gecmis): bir kez gösterilenler bu hafta
@@ -532,9 +536,9 @@ async function selectWeekly(now: Date, c: WeeklyToplanan, historyKey: string, ta
   const lastWeek = new Set(history.weeks[c.week.prevId]?.keys ?? []);
   const items = selectItems(c.items, { sentToday: new Set(sent.map((r) => r.key)), seenBefore, lastWeek, taban });
   const summary: WeeklySummary = { week: c.week, items, lines: c.lines, failed: c.failed };
-  const ozetDilde = async (dil: Dil): Promise<WeeklySummary> => {
-    if (dil === "tr") return summary;
-    const d = await c.dilde(dil).catch((e) => {
+  const ozetDilde = async (dil: Dil, budgetMs?: number): Promise<WeeklySummary> => {
+    if (dil === "tr" || (budgetMs !== undefined && budgetMs <= 0)) return summary;
+    const d = await c.dilde(dil, budgetMs).catch((e) => {
       console.error("[haftalik] alıcının dilinde okunamadı", e);
       return null;
     });

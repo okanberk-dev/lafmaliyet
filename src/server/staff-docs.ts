@@ -137,14 +137,14 @@ export async function loadDocAlerts(db: DB, today: string, scope: BranchScope = 
  * Sabah e-postasının kutusu (src/server/notify/digest-extras.ts): yalnız daha önce bildirilmemiş aşamalar (bitişe 30
  * gün kala bir kez, bitince bir kez; anahtar notification_log'da). Yeni haber yoksa null.
  */
-export async function loadDocDigest(db: DB, today: string, scope: BranchScope = ALL_BRANCHES, logKey: (key: string) => string = (k) => k, dil: Dil = "tr"): Promise<DigestExtraLoad | null> {
+export async function loadDocDigest(db: DB, today: string, scope: BranchScope = ALL_BRANCHES, logKey: (key: string) => string = (k) => k, dil: Dil = "tr", gitmis?: ReadonlySet<string>): Promise<DigestExtraLoad | null> {
   const alerts = await loadDocAlerts(db, today, scope, dil);
   if (!alerts.length) return null;
   // Günlük anahtarı bu e-postanın adıyla (yabancı para birimli şubenin özeti şube ekiyle; PN09-eksik). Türk lirası
   // e-postalarında anahtarın kendisi
   const named = alerts.map((a) => ({ ...a, key: logKey(a.key) }));
   const keys = named.map((a) => a.key);
-  const sent = new Set((await db.select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, keys))).map((r) => r.key));
+  const sent = new Set([...(await db.select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, keys))).map((r) => r.key), ...(gitmis ?? [])]);
   const fresh = freshDocAlerts(named, sent);
   const box = docDigestBox(fresh, today, dil);
   // Birden çok şubeli grupta kutu bütün şubelerin uyarılarından yeniden kurulur (sayılar toplamın); yabancı kasaların kendi

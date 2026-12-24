@@ -187,11 +187,12 @@ export const kontrolPhotoRules: PhotoKindRules = {
  * önizleme de aynısını gösterir. O gün kasa raporu da yoksa (kasa kullanılmaya başlandıysa) "kafe kapalıysa
  * önemsemeyin" notu.
  */
-export async function loadKontrolDigest(now: Date = new Date(), scope: BranchScope = ALL_BRANCHES, logKey: (key: string) => string = (k) => k, dil: Dil = "tr"): Promise<DigestExtraLoad | null> {
+export async function loadKontrolDigest(now: Date = new Date(), scope: BranchScope = ALL_BRANCHES, logKey: (key: string) => string = (k) => k, dil: Dil = "tr", gitmis?: ReadonlySet<string>): Promise<DigestExtraLoad | null> {
   const day = addDays(businessDate(now), -1);
   // Günlük anahtarı bu e-postanın adıyla: yabancı para birimli şubenin özeti şube ekiyle (PN09-eksik), Türk lirası e-postaları
   // anahtarın kendisiyle
   const key = logKey(`kontrol:${day}`);
+  if (gitmis?.has(key)) return null;
   const [sent] = await getDb().select({ key: s.notificationLog.key }).from(s.notificationLog).where(eq(s.notificationLog.key, key)).limit(1);
   if (sent) return null;
   // E-posta işletmenin tamamı içindir: bütün şubelerin listeleri, kasa raporları ve kapalı işaretleri. Şubeye bağlı

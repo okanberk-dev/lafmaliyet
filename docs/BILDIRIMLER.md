@@ -843,7 +843,10 @@ Her e-posta, telefon bildirimi ve zil satırı alıcının dilindedir ([DIL.md](
 
 Gönderimin günlüğü tektir: `notification_log` satırı, anahtarı ve **Türkçe konusu** dilden bağımsızdır. İngilizce giden gün sonu da
 "kasa sayıldı" ve "düzeltildi" kararında tanınır. İngilizce iletinin Resend anahtarının sonunda `-en` vardır. Dillerden birinin gönderimi
-düşerse gidenlerin adresleri `dil:<anahtar>:<dil>` satırına yazılır; yeniden denemede yalnız almamış olan alır. Haftalık özette
+düşerse gidenlerin adresleri `dil:<anahtar>:<dil>` satırına yazılır; yeniden denemede yalnız almamış olan alır. Sabah e-postasının ve
+sistem uyarısının içeriği günden güne değişir: onlarda kime ne gittiği kalem kalem de yazılır (`dil:kalem:<gün>:<an>:<kalem>`). Ertesi
+sabah almış olana yalnız arada gelen yeni haber, alamamış olana hepsi gider; kalem herkese ulaşınca kendi anahtarıyla günlüğe girer.
+Alıcıların hepsi aynı dildeyken bu satırlar hiç yazılmaz. Haftalık özette
 sonucu belirsiz kalan dil gitmiş sayılır ([HAFTALIK-OZET.md](HAFTALIK-OZET.md) › 4). Kişiye giden kontrol listesi, vardiya ve
 karaoke iletilerinin anahtarında dil yoktur: kişi arada dilini değiştirse de aynı ileti ikinci kez gitmez. Zil satırının kimliği
 de dilden bağımsızdır: kapatılan satır dil değişince geri gelmez.

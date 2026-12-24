@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 
 import type { Dil } from "@/lib/dil";
 import { dileGore, emailKey } from "@/lib/notify-recipients";
@@ -15,7 +15,60 @@ export type DilinIletisi = { subject: string; html: string; text: string };
 /** Yarım kalan çok dilli gönderimin işareti (notification_log): o dildeki alıcılara gitti, yeniden denemede atlanır */
 export const DIL_ONEKI = "dil:";
 
+/** Kalem kalem işaret: `dil:kalem:<gün>:<an>:<kalem>` (kalemler günden güne değişen iletiler: sabah e-postası, sistem uyarısı) */
+const KALEM_ONEKI = `${DIL_ONEKI}kalem:`;
+
 const DILLER: readonly Dil[] = ["tr", "en"];
+
+/** Adresin aldığı kalem: günü ve işaretin yazıldığı an */
+export type Alindi = { gun: string; an: Date };
+/** Adres (emailKey) → aldığı kalemler. Yalnız yarım kalmış gönderimlerinki; herkese giden kalem kendi anahtarıyla günlükte */
+export type Alinanlar = ReadonlyMap<string, ReadonlyMap<string, Alindi>>;
+
+/**
+ * Bir dili düşmüş gönderimlerin kalemlerini alanlar. Kalemin anahtarı herkese gidene kadar günlüğe yazılmaz; ertesi gün
+ * iletinin kalemleri değişmiş olabilir (yeni kalem eklenir), bu yüzden "kime gitti" iletiye değil kaleme bakar.
+ */
+export async function alinanKalemler(db: DB): Promise<Alinanlar> {
+  const log = s.notificationLog;
+  const rows = await db
+    .select({ key: log.key, recipients: log.recipients, an: log.sentAt })
+    .from(log)
+    .where(and(like(log.key, `${KALEM_ONEKI}%`), eq(log.ok, true)))
+    .orderBy(log.sentAt);
+  const alinan = new Map<string, Map<string, Alindi>>();
+  for (const r of rows) {
+    const m = /^(\d{4}-\d\d-\d\d):\d+:(.+)$/.exec(r.key.slice(KALEM_ONEKI.length));
+    if (!m) continue;
+    for (const e of (r.recipients ?? "").split(", ").filter(Boolean).map(emailKey)) {
+      if (!alinan.has(e)) alinan.set(e, new Map());
+      alinan.get(e)!.set(m[2], { gun: m[1], an: r.an });
+    }
+  }
+  return alinan;
+}
+
+/** Yarım kalan gönderimin kalemlerini alan adresleri işaretler */
+export async function kalemleriIsaretle(db: DB, gun: string, kalemler: readonly { kalem: string; subject: string; to: readonly string[] }[]): Promise<void> {
+  const rows = kalemler.filter((k) => k.to.length).map((k) => ({ key: `${KALEM_ONEKI}${gun}:${Date.now()}:${k.kalem}`, subject: k.subject, recipients: [...new Set(k.to)].join(", "), ok: true }));
+  if (rows.length) await db.insert(s.notificationLog).values(rows).onConflictDoNothing();
+}
+
+/**
+ * Alıcılar, bu iletinin kalemlerinden hangilerini almış olduklarına göre (`gitmis`: aldıkları). İşaret yokken tek bölüm:
+ * bütün alıcılar, bugünkü sırayla. `imza`: bölümün ayırt edicisi (işaretsizde ""), Resend anahtarının tohumuna girer
+ */
+export function kalemeGore(to: readonly string[], kalemler: readonly string[], alinan: Alinanlar): { to: string[]; gitmis: Map<string, Alindi>; imza: string }[] {
+  const bolumler = new Map<string, { to: string[]; gitmis: Map<string, Alindi>; imza: string }>();
+  for (const e of to) {
+    const aldigi = alinan.get(emailKey(e));
+    const gitmis = new Map(kalemler.flatMap((k) => (aldigi?.has(k) ? [[k, aldigi.get(k)!] as const] : [])));
+    const imza = [...gitmis].map(([k, a]) => `${k}@${a.an.getTime()}`).join("|");
+    if (!bolumler.has(imza)) bolumler.set(imza, { to: [], gitmis, imza });
+    bolumler.get(imza)!.to.push(e);
+  }
+  return [...bolumler.values()];
+}
 
 /**
  * Bir iletinin alıcılara gönderimi, herkese kendi dilinde (docs/BILDIRIMLER.md › Alıcının dili). Alıcılar dile göre
@@ -25,6 +78,7 @@ const DILLER: readonly Dil[] = ["tr", "en"];
  * - Resend anahtarı: Türkçe grubunki verilen anahtar, İngilizcenin sonunda `-en` (gövdeleri farklı).
  * - Sonuç tektir: bütün diller gittiyse gitti. Biri düşerse gidenin alıcıları işaretlenir (`dil:{anahtar}:{dil}`); çağıran
  *   yeniden denediğinde yalnız almamış olan alır: dil yüzünden kimseye iki kez gitmez, kimse atlanmaz.
+ * - `alanlar`: ileti ulaşan adresler (daha önce işaretlenenler dahil); hepsi gittiyse alıcıların tamamı.
  * - `subject`: kaydın konusu, dilden bağımsız olarak iletinin Türkçe konusu (sonraki gönderimler konudan okur).
  */
 export async function dileGoreGonder(
@@ -45,7 +99,7 @@ export async function dileGoreGonder(
     branchId?: string | null;
   },
   opts?: SendOptions,
-): Promise<{ res: SendResult; subject: string }> {
+): Promise<{ res: SendResult; subject: string; alanlar: string[] }> {
   const dilOf = await adresDilleri(db, o.to, o.hesapsiz);
   const isaret = (dil: Dil) => `${DIL_ONEKI}${o.isaretAnahtari ?? o.idempotencyKey}:${dil}`;
   const log = s.notificationLog;
@@ -81,7 +135,7 @@ export async function dileGoreGonder(
       if (!hata || (o.belirsizGitmisSayilir && hata.uncertain && !res.uncertain)) hata = res;
     }
   }
-  if (!hata) return { res: { ok: true, id }, subject };
+  if (!hata) return { res: { ok: true, id }, subject, alanlar: [...o.to] };
   if (o.idempotencyKey) {
     for (const g of giden) {
       const recipients = g.to.join(", ");
@@ -91,5 +145,5 @@ export async function dileGoreGonder(
         .onConflictDoUpdate({ target: log.key, set: { recipients, ok: true, error: null, sentAt: new Date() } });
     }
   }
-  return { res: hata, subject };
+  return { res: hata, subject, alanlar: [...o.to.filter((e) => alan.has(emailKey(e))), ...giden.flatMap((g) => g.to)] };
 }

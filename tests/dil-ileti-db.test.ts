@@ -263,6 +263,72 @@ describe("iletiler alıcının dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_
     assert.deepEqual(belgeli(await gidenler(ozet)), []);
   });
 
+  /** `gun` gün sonraki sabahın özeti */
+  const sabah = async (gun: number, is: () => Promise<unknown> = ozet) => {
+    mock.timers.setTime(SIMDI.getTime() + gun * 86_400_000);
+    try {
+      return await gidenler(is);
+    } finally {
+      mock.timers.setTime(SIMDI.getTime());
+    }
+  };
+  /** Adresin e-postalarında geçen adlar (`aranan`dan) */
+  const gecen = (mails: typeof o.giden, e: string, aranan: readonly string[]) => alan(mails, e).map((m) => aranan.filter((a) => m.text.includes(a)));
+
+  test("sabah e-postasında bir dil düşerse ertesi sabah da yalnız almamış olan alır; yeni haber herkese, eskisi yinelenmeden gider", async () => {
+    // Mağazanın özetinde de iki dil olsun
+    await o.db.insert(s.notificationRecipients).values({ email: SAHIP, branchIds: [N], active: true });
+    const fatura = async (supplier: string) => {
+      await o.db.insert(s.invoices).values({ supplier, date: o.seed.d1, description: "Fatura", category: "diger", amount: 100, payable: 100, origin: "parasut" });
+      return supplier;
+    };
+    try {
+      for (const [i, ingilizce] of [true, false].entries()) {
+        const [alanlar, alamayanlar] = ingilizce ? [[FIRMA, SAHIP], [SECEN, MAGAZANIN]] : [[SECEN, MAGAZANIN], [FIRMA, SAHIP]];
+        const gun = i * 4;
+        const [belgesi, magazali, faturasi] = [await belge("tuzla"), await belge(N), await fatura(`Tedarikçi ${i}a`)];
+        const ilk = await sabah(gun, () => duser(ingilizce, ozet));
+        const hepsi = [belgesi, magazali, faturasi];
+        assert.deepEqual(gecen(ilk, alanlar[0], hepsi), [hepsi]);
+        assert.deepEqual(gecen(ilk, alanlar[1], hepsi), [[magazali]]);
+        assert.deepEqual(alamayanlar.flatMap((e) => alan(ilk, e)), []);
+        // Aynı gün yeniden: yalnız almamış olana denenir, yine düşer
+        assert.deepEqual(await sabah(gun, () => duser(ingilizce, ozet)), []);
+        // Ertesi sabah, bir de yeni belge ve yeni fatura var
+        const [yeni, yeniFatura] = [await belge("tuzla"), await fatura(`Tedarikçi ${i}b`)];
+        hepsi.push(yeni, yeniFatura);
+        const ertesi = await sabah(gun + 1);
+        assert.deepEqual(gecen(ertesi, alanlar[0], hepsi), [[yeni, yeniFatura]], "gidene yalnız yenisi");
+        assert.deepEqual(gecen(ertesi, alanlar[1], hepsi), [], "mağazanın yeni haberi yok");
+        assert.deepEqual(gecen(ertesi, alamayanlar[0], hepsi), [hepsi], "alamayana hepsi, tek e-postada");
+        assert.deepEqual(gecen(ertesi, alamayanlar[1], hepsi), [[magazali]]);
+        for (const e of [...alanlar, ...alamayanlar]) assert.deepEqual(gecen(await sabah(gun + 2), e, hepsi).flat(), [], `üçüncü sabah: ${e}`);
+      }
+      const { recentNotifications } = await import("../src/server/notify/digest");
+      assert.ok(!JSON.stringify(await recentNotifications(50)).includes('"dil:'), "işaretler bildirim listesinde görünmez");
+    } finally {
+      await o.db.delete(s.notificationRecipients).where(eq(s.notificationRecipients.email, SAHIP));
+    }
+  });
+
+  test("sistem uyarısında bir dil düşerse ertesi gün eskisi yalnız almamış olana, yenisi herkese gider", async () => {
+    const { sendSystemEmail } = await import("../src/server/jobs/alerts");
+    const uyari = [{ key: "deneme:ertesi-gun", title: "Uyarı bir", body: "Ayrıntı" }];
+    const ortam = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = "production";
+    const gonder = (gun: number, sonuc: string) => sabah(gun, async () => assert.equal(await sendSystemEmail(uyari, new Date()), sonuc));
+    try {
+      assert.deepEqual((await duser(true, () => gonder(0, "error"))).map((m) => [m.to.includes(FIRMA), m.to.includes(SECEN)]), [[true, false]]);
+      uyari.push({ key: "deneme:ertesi-gun-yeni", title: "Uyarı iki", body: "Ayrıntı" });
+      const ertesi = await gonder(1, "sent");
+      assert.deepEqual(gecen(ertesi, FIRMA, ["Uyarı bir", "Uyarı iki"]), [["Uyarı iki"]]);
+      assert.deepEqual(gecen(ertesi, SECEN, ["Uyarı bir", "Uyarı iki"]), [["Uyarı bir", "Uyarı iki"]]);
+    } finally {
+      if (ortam === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = ortam;
+    }
+  });
+
   test("deneme e-postası ve sistem uyarısı alıcının dilinde", async () => {
     const { sendTestNotification } = await import("../src/server/actions/reminders");
     await girisYap(o, o.users.admin, "tuzla");
@@ -330,6 +396,44 @@ describe("iletiler alıcının dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_
       assert.match(ornek.subject, /^Sample · Weekly summary: /);
       const [ornekKaydi] = await o.db.select({ subject: s.notificationLog.subject }).from(s.notificationLog).where(like(s.notificationLog.key, "haftalik-ornek:%"));
       assert.match(ornekKaydi.subject ?? "", /^Örnek · Haftalık özet: /);
+    } finally {
+      mock.timers.setTime(SIMDI.getTime());
+      if (ortam === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = ortam;
+    }
+  });
+
+  test("haftalık özet: ikinci dilin okuması gönderimin süresini yemez; okunamayan madde Türkçe kalır, iki dil de gider", async () => {
+    const { runWeeklyStep } = await import("../src/server/weekly/send");
+    const { COLLECTORS } = await import("../src/server/weekly/collect");
+    const { WEEKLY_MIN_WINDOW_MS } = await import("../src/lib/weekly/core");
+    const ortam = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = "production";
+    try {
+      // Türkçe okuma `gecen` kadar sürer (saat ilerler); İngilizce okuma hiç bitmez: yalnız kalan süreyle beklenebilir
+      for (const [gun, gecen, denenir] of [["2026-12-07", 3_900, true], ["2026-12-14", 4_600, false]] as const) {
+        const an = new Date(`${gun}T08:10:00+03:00`);
+        mock.timers.setTime(an.getTime());
+        let ingilizce = 0;
+        const yavas: (typeof COLLECTORS)[number] = {
+          source: "satir",
+          timeoutMs: 4_000,
+          run: async (ctx) => {
+            if (ctx.dil === "tr") return (mock.timers.setTime(an.getTime() + gecen), {});
+            ingilizce += 1;
+            return new Promise<never>(() => {});
+          },
+        };
+        COLLECTORS.push(yavas);
+        const basla = performance.now();
+        const mails = await gidenler(async () => assert.equal((await runWeeklyStep(an, { deadlineAt: an.getTime() + WEEKLY_MIN_WINDOW_MS })).status, "sent")).finally(() => COLLECTORS.splice(COLLECTORS.indexOf(yavas), 1));
+        const sure = performance.now() - basla;
+        assert.ok(sure < 3_000, `ikinci okuma kalan süreyle sınırlı: ${Math.round(sure)} ms`);
+        assert.equal(ingilizce > 0, denenir, gun);
+        const firmanin = mails.filter((m) => !/^Nairobi: /.test(m.subject));
+        assert.deepEqual(firmanin.map((m) => [m.to.includes(SAHIP), m.to.includes(SECEN)]), [[true, false], [false, true]]);
+        assert.match(firmanin[1].subject, /^Weekly summary: /);
+      }
     } finally {
       mock.timers.setTime(SIMDI.getTime());
       if (ortam === undefined) delete process.env.VERCEL_ENV;

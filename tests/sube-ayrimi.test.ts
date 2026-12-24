@@ -231,7 +231,7 @@ const BEKLEYEN_B: Record<string, number> = {
   "src/server/data/waste-requests.ts": 7,
   "src/server/data/waste.ts": 1,
   "src/server/notify/checklist-alerts.ts": 1,
-  "src/server/notify/digest.ts": 7,
+  "src/server/notify/digest.ts": 6,
   "src/server/notify/recipients.ts": 1,
 };
 

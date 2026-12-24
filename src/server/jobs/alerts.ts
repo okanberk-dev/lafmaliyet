@@ -12,7 +12,7 @@ import { readLastBackup } from "@/server/backup/state";
 import { getDb, schema as s } from "@/server/db";
 import { readDbQuotaState } from "@/server/db-quota/state";
 import { renderSystemAlert, type SystemAlertAbout } from "@/server/notify/digest-template";
-import { dileGoreGonder } from "@/server/notify/dile-gore";
+import { alinanKalemler, dileGoreGonder, kalemeGore, kalemleriIsaretle } from "@/server/notify/dile-gore";
 import { activeDigestEmails, sendableRecipients } from "@/server/notify/recipients";
 import { isEmailConfigured, resolveFrom } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
@@ -107,6 +107,7 @@ export async function sendWatchdogAlert(now = new Date()): Promise<"sent" | "non
  * (notification_log anahtarı). Personel hesabının ya da pasif hesabın adresi düşer (E-53; sabah e-postasıyla aynı
  * alıcılar, aynı kural). Yalnız canlıda, e-posta açık ve yapılandırılmışsa; `about` e-postanın konusunu değiştirir.
  * Alıcı kendi dilinde alır (dileGoreGonder); `dilde`: maddelerin o dildeki metni (anahtarla eşlenir), yoksa verildiği gibi.
+ * Bir dil düşerse sorun günlüğe yazılmaz ve sonraki koşuda yalnız almamış olana gider (kalemeGore; sabah e-postasıyla ortak).
  */
 export async function sendSystemEmail(items: EmailProblem[], now = new Date(), about?: SystemAlertAbout, dilde?: (dil: Dil) => EmailProblem[] | Promise<EmailProblem[]>): Promise<"sent" | "none" | "error"> {
   if (!isProductionRuntime() || !items.length) return "none";
@@ -118,28 +119,43 @@ export async function sendSystemEmail(items: EmailProblem[], now = new Date(), a
   if (!to.length) return "none";
   const today = trClock(now).day;
   const keys = items.map((i) => i.key);
-  const ileti = async (dil: Dil) => {
-    const cevrilen = new Map(dil === "tr" || !dilde ? [] : (await dilde(dil)).map((i) => [i.key, i]));
-    return renderSystemAlert(items.map((i) => cevrilen.get(i.key) ?? i), today, about, dil);
-  };
-  const { res, subject } = await dileGoreGonder(db, {
-    from: resolveFrom(settings.from),
-    to,
-    hesapsiz: "tr",
-    ileti,
-    idempotencyKey: `system-${today}-${createHash("sha256").update(keys.join("|")).digest("hex").slice(0, 40)}`,
-  });
-  if (!res.ok) {
+  let dustu = false;
+  let konu = "";
+  const alanlar = new Map<string, string[]>(keys.map((key) => [key, []]));
+  for (const bolum of kalemeGore(to, keys, await alinanKalemler(db))) {
+    const kalan = items.filter((i) => !bolum.gitmis.has(i.key));
+    if (!kalan.length) continue;
+    const ileti = async (dil: Dil) => {
+      const cevrilen = new Map(dil === "tr" || !dilde ? [] : (await dilde(dil)).map((i) => [i.key, i]));
+      return renderSystemAlert(kalan.map((i) => cevrilen.get(i.key) ?? i), today, about, dil);
+    };
+    const gonderim = await dileGoreGonder(db, {
+      from: resolveFrom(settings.from),
+      to: bolum.to,
+      hesapsiz: "tr",
+      ileti,
+      idempotencyKey: `system-${today}-${createHash("sha256").update([...kalan.map((i) => i.key), ...(bolum.imza ? [bolum.imza] : [])].join("|")).digest("hex").slice(0, 40)}`,
+    });
+    konu ||= gonderim.subject;
+    for (const i of kalan) alanlar.get(i.key)!.push(...gonderim.alanlar);
+    if (gonderim.res.ok) {
+      await logActivity(null, "Sistem uyarısı e-postası", `${gonderim.subject} → ${bolum.to.length} adres${droppedLogSuffix(recipients.dropped)}`);
+      continue;
+    }
+    dustu = true;
     await db
       .insert(s.notificationLog)
-      .values({ key: `error:${today}:${Date.now()}`, subject, recipients: to.join(", "), ok: false, error: res.error })
+      .values({ key: `error:${today}:${Date.now()}`, subject: gonderim.subject, recipients: bolum.to.join(", "), ok: false, error: gonderim.res.error })
       .onConflictDoNothing();
+  }
+  if (dustu) {
+    await kalemleriIsaretle(db, today, keys.map((kalem) => ({ kalem, subject: konu, to: alanlar.get(kalem)! })));
     return "error";
   }
+  if (!konu) return "none";
   await db
     .insert(s.notificationLog)
-    .values(keys.map((key) => ({ key, subject, recipients: to.join(", "), ok: true })))
+    .values(keys.map((key) => ({ key, subject: konu, recipients: alanlar.get(key)!.join(", "), ok: true })))
     .onConflictDoNothing();
-  await logActivity(null, "Sistem uyarısı e-postası", `${subject} → ${to.length} adres${droppedLogSuffix(recipients.dropped)}`);
   return "sent";
 }

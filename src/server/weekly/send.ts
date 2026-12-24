@@ -106,6 +106,9 @@ async function dillerde(to: readonly string[], kur: (dil: Dil) => Promise<DilinI
   return { tr, ileti: (dil) => (dil === "en" ? en : tr) };
 }
 
+/** Kaynakların okunabileceği süre: gönderime WEEKLY_SEND_MS ve pay kalır (ikinci dilin okuması da kalan süreden yer) */
+const okumaSuresi = (deadlineAt: number): number => Math.min(WEEKLY_COLLECT_MS, deadlineAt - Date.now() - WEEKLY_SEND_MS - 500);
+
 type LogRow = { id: number; ok: boolean; error: string | null; sentAt: Date };
 
 async function weekRow(weekId: string, key = `${WEEKLY_LOG_PREFIX}${weekId}`): Promise<LogRow | null> {
@@ -155,12 +158,12 @@ async function runFirmWeekly(now: Date, o: { deadlineAt: number }): Promise<Week
   const state = claimStateOf(asClaim(row), Date.now());
   if (state === "sent" || state === "busy" || state === "unknown") return { status: "skip", weekday: week.weekday };
 
-  const { summary, allFailed, ozetDilde } = await buildWeekly(now, { budgetMs: Math.min(WEEKLY_COLLECT_MS, o.deadlineAt - Date.now() - WEEKLY_SEND_MS - 500) });
+  const { summary, allFailed, ozetDilde } = await buildWeekly(now, { budgetMs: okumaSuresi(o.deadlineAt) });
   if (allFailed) return { status: "error", weekday: week.weekday, error: `hiçbir bilgi okunamadı; ${weeklyRetryText(week.weekday)}` };
   const [recipients, notify] = await Promise.all([weeklyRecipients(), loadNotifySettings()]);
   if (!recipients.length) return { status: "norecipient", weekday: week.weekday };
   const to = recipients.map((r) => r.email);
-  const { tr, ileti } = await dillerde(to, async (dil) => renderWeekly(await ozetDilde(dil), { today: week.day, dil }));
+  const { tr, ileti } = await dillerde(to, async (dil) => renderWeekly(await ozetDilde(dil, okumaSuresi(o.deadlineAt)), { today: week.day, dil }));
   const { subject } = tr;
   // Gönderime yetecek süre kalmadıysa yazmadan bırakılır: yarın yeniden (yarıda kesilen gönderim belirsiz kalırdı)
   if (o.deadlineAt - Date.now() < 1_500) return { status: "late", weekday: week.weekday };
@@ -247,14 +250,14 @@ async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, s
   const row = await weekRow(week.id, key);
   const state = claimStateOf(asClaim(row), Date.now());
   if (state === "sent" || state === "busy" || state === "unknown") return;
-  const { summary, allFailed, ozetDilde } = await buildForeignWeekly(now, sube, { budgetMs: Math.min(WEEKLY_COLLECT_MS, deadlineAt - Date.now() - WEEKLY_SEND_MS - 500) });
+  const { summary, allFailed, ozetDilde } = await buildForeignWeekly(now, sube, { budgetMs: okumaSuresi(deadlineAt) });
   if (allFailed) return void console.error("[haftalik]", sube.id, "hiçbir bilgi okunamadı");
   const [recipients, notify] = await Promise.all([weeklyRecipients(sube.id), loadNotifySettings()]);
   if (!recipients.length) return;
   // Yalnız bu şubeyi anlatır: şubenin markasıyla (işletme geneli özet kafelerin markasıyla kalır)
   const marka = epostaMarkasi(sube);
   const to = recipients.map((r) => r.email);
-  const { tr, ileti } = await dillerde(to, async (dil) => renderWeekly(await ozetDilde(dil), { today: week.day, sube: sube.name, marka, dil }));
+  const { tr, ileti } = await dillerde(to, async (dil) => renderWeekly(await ozetDilde(dil, okumaSuresi(deadlineAt)), { today: week.day, sube: sube.name, marka, dil }));
   const { subject } = tr;
   if (deadlineAt - Date.now() < 1_500) return;
   const db = getDb();

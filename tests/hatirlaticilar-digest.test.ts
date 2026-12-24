@@ -665,7 +665,7 @@ test("sabah e-postası: ek kutular ötekilerle aynı anda yüklenir; haber, teki
   const extrasSrc = read("src/server/notify/digest-extras.ts");
   assert.ok(extrasSrc.startsWith('import "server-only";'));
   assert.match(extrasSrc, /export const DIGEST_EXTRA_SOURCES: DigestExtraSource\[\] = \[/);
-  assert.match(extrasSrc, /return collectDigestExtras\(DIGEST_EXTRA_SOURCES, today, \{ preview: o\.preview \?\? false, scope: o\.scope, dil: o\.dil \}\);/);
+  assert.match(extrasSrc, /return collectDigestExtras\(DIGEST_EXTRA_SOURCES, today, \{ preview: o\.preview \?\? false, scope: o\.scope, dil: o\.dil, gitmis: o\.gitmis \}\);/);
 
   const digest = read("src/server/notify/digest.ts");
   const run = digest.slice(digest.indexOf("export async function runReminderDigest"), digest.indexOf("/** Son gönderimler"));
@@ -675,14 +675,14 @@ test("sabah e-postası: ek kutular ötekilerle aynı anda yüklenir; haber, teki
   // Alıcı grupları (şube kapsamı C P1-11): grubun haberi bütün şubelerinkiyle aynı kural; grubun kutuları
   assert.match(run, /const news = groupFresh\.length > 0 \|\| groupInvoiceNews \|\| !!groupPrices \|\| groupSystem\.length > 0 \|\| groupExtras\.news;/);
   // Grubun fatura haberi kendi bölümünden (şube ayrımı doğrulaması): öbür şubenin yeni faturası bu grubu göndermez
-  assert.match(run, /const groupInvoiceNews = g\.branchIds\.length \? invoiceNewsOf\(groupInvoices\) : invoiceNews;/);
+  assert.match(run, /const groupInvoiceNews = g\.branchIds\.length \|\| kalan \? invoiceNewsOf\(groupInvoices\) : invoiceNews;/);
   assert.match(run, /system\.length \? \{ items: d\.system \} : null,\s*d\.extras\.extras,\s*g\.branch,\s*digestGrupNotu\(g, dil\),\s*(?:\/\/[^\n]*\n\s*)?kapsaminMarkasi\(branchRows, g\.branchIds\),\s*dil,\s*\);/);
   // Tekil anahtarın tohumu kutusuzken ve bütün şubelerin grubunda eskisiyle aynı (boş dizi yayılır, ayraç eklenmez)
   assert.match(run, /system\.length \? `sys:\$\{system\.map\(\(p\) => p\.key\)\.join\(","\)\}` : "",\s*\/\/[^\n]*\n\s*\.\.\.\(g\.extras\.logKeys\.length \? \[`ek:\$\{g\.extras\.logKeys\.join\(","\)\}`\] : \[\]\),/);
-  assert.match(run, /\.\.\.\(g\.branchIds\.length \? \[`sube:\$\{g\.branchIds\.join\(","\)\}\$\{g\.yalnizSube \? ":yalniz" : ""\}`\] : \[\]\),\s*\/\/[^\n]*\n\s*\.\.\.\(g\.ana \? \["sube:ana"\] : \[\]\),\s*\]\.join\("\|"\);/);
+  assert.match(run, /\.\.\.\(g\.branchIds\.length \? \[`sube:\$\{g\.branchIds\.join\(","\)\}\$\{g\.yalnizSube \? ":yalniz" : ""\}`\] : \[\]\),\s*\/\/[^\n]*\n\s*\.\.\.\(g\.ana \? \["sube:ana"\] : \[\]\),\s*\/\/[^\n]*\n\s*\.\.\.\(g\.kalan \? \[`alan:\$\{g\.kalan\.imza\}`\] : \[\]\),\s*\]\.join\("\|"\);/);
   // Günlüğe yalnız başarılı gönderimden sonra; birden çok grubun anahtarı yalnız onu içeren bütün gruplar gidince
   assert.match(run, /\.\.\.g\.extras\.logKeys\.map\(\(key\): \[string, string\] => \[key, key\]\),/);
-  assert.ok(run.indexOf("p.ok += 1;") > run.indexOf("if (!res.ok) {"));
+  assert.ok(run.indexOf(".ok += 1;") > run.indexOf("if (!res.ok) {"));
   assert.match(run, /const logRows = \[\.\.\.planned\.values\(\)\]\.filter\(\(p\) => p\.ok === p\.groups\)/);
   assert.match(run, /\.\.\.\(boxes\.size \? \{ boxes: \[\.\.\.boxes\] \} : \{\}\),/);
   // Gönderim sınırı yalnız sabah işinden; elle gönderim seçeneksiz (bugünkü gibi)

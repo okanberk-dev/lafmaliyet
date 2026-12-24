@@ -34,7 +34,7 @@ import { collectDigestExtras, DIGEST_EXTRA_EKRANI, DIGEST_EXTRA_KEYS, type Diges
  */
 export const DIGEST_EXTRA_SOURCES: DigestExtraSource[] = [
   // Dünkü kontrol listeleri: eksik liste ve sorunlar, günde bir kez (kontrol:<gün>; docs/KONTROL-LISTELERI.md)
-  { key: "kontrol", news: true, load: (_today, ctx) => loadKontrolDigest(undefined, ctx.scope, ctx.logKey, ctx.dil) },
+  { key: "kontrol", news: true, load: (_today, ctx) => loadKontrolDigest(undefined, ctx.scope, ctx.logKey, ctx.dil, ctx.gitmis) },
   // Komisyon ve hakediş: geciken hakediş, %6 aşımı, komisyon dışı ücret; her uyarı bir kez (komisyon:<uyarı>; docs/KOMISYON.md).
   // Şubeye bağlı alıcının şubesinde yemek kartı kullanılmıyorsa kutu yok (şube özelliği; docs/SUBE.md › Şube özellikleri)
   {
@@ -47,23 +47,23 @@ export const DIGEST_EXTRA_SOURCES: DigestExtraSource[] = [
   { key: "approvals", news: true, load: (_today, ctx) => loadApprovalsDigest(undefined, ctx.scope, ctx.dil) },
   // Personel belgeleri (hijyen, sağlık raporu, SGK…): bitişe 30 gün kala bir kez, bitince bir kez
   // (belge:<id>:<bitiş>:30|bitti; docs/PERSONEL-BELGE.md). Şubeye bağlı alıcıya yalnız o şubenin kişileri
-  { key: "staffDocs", news: true, load: (today, ctx) => loadDocDigest(getDb(), today, ctx.scope ?? ALL_BRANCHES, ctx.logKey, ctx.dil) },
+  { key: "staffDocs", news: true, load: (today, ctx) => loadDocDigest(getDb(), today, ctx.scope ?? ALL_BRANCHES, ctx.logKey, ctx.dil, ctx.gitmis) },
 ];
 
 /**
  * Ek kutuları aynı anda yükler (her biri en çok 4 sn); asla hata fırlatmaz. `preview`: yalnız okuyan önizleme. `scope`:
  * şubeye bağlı alıcının e-postası (kontrol listeleri ve onay bekleyenler yalnız o şubenin; şube kapsamı C P1-11)
  */
-export function loadDigestExtras(today: string, o: { preview?: boolean; scope?: BranchScope; dil?: Dil } = {}): Promise<DigestExtrasResult> {
-  return collectDigestExtras(DIGEST_EXTRA_SOURCES, today, { preview: o.preview ?? false, scope: o.scope, dil: o.dil });
+export function loadDigestExtras(today: string, o: { preview?: boolean; scope?: BranchScope; dil?: Dil; gitmis?: ReadonlySet<string> } = {}): Promise<DigestExtrasResult> {
+  return collectDigestExtras(DIGEST_EXTRA_SOURCES, today, { preview: o.preview ?? false, scope: o.scope, dil: o.dil, gitmis: o.gitmis });
 }
 
 /**
  * İşletme geneli onun olmayan, şubelerle sınırlı yöneticinin (docs/ROLLER.md) şube e-postasının kutuları: komisyon ve hakediş
  * işletme genelinindir, girmez
  */
-export function loadYalnizSubeExtras(today: string, subeId: string, dil?: Dil): Promise<DigestExtrasResult> {
-  return collectDigestExtras(DIGEST_EXTRA_SOURCES.filter((src) => src.key !== "commission"), today, { preview: true, scope: subeId, dil });
+export function loadYalnizSubeExtras(today: string, subeId: string, dil?: Dil, gitmis?: ReadonlySet<string>): Promise<DigestExtrasResult> {
+  return collectDigestExtras(DIGEST_EXTRA_SOURCES.filter((src) => src.key !== "commission"), today, { preview: true, scope: subeId, dil, gitmis });
 }
 
 /**
@@ -72,9 +72,9 @@ export function loadYalnizSubeExtras(today: string, subeId: string, dil?: Dil): 
  * (şube gruplarıyla aynı: branchGroupExtras). Günlük anahtarları şube ekli (yabanciGunlukAnahtari, PN09-eksik): firmaya
  * giden e-posta aynı belgeyi ya da listeyi ekli olmayan anahtarla bildirir, biri düşerse öbürü yinelemez
  */
-export function loadForeignDigestExtras(today: string, sube: OzetSubesi, dil?: Dil): Promise<DigestExtrasResult> {
+export function loadForeignDigestExtras(today: string, sube: OzetSubesi, dil?: Dil, gitmis?: ReadonlySet<string>): Promise<DigestExtrasResult> {
   const sources = DIGEST_EXTRA_SOURCES.filter((src) => ozetBolumuAcik(DIGEST_EXTRA_EKRANI[src.key], sube));
-  return collectDigestExtras(sources, today, { preview: true, scope: sube.id, logKey: (key) => yabanciGunlukAnahtari(key, sube.id), dil });
+  return collectDigestExtras(sources, today, { preview: true, scope: sube.id, logKey: (key) => yabanciGunlukAnahtari(key, sube.id), dil, gitmis });
 }
 
 /**
