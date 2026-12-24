@@ -74,8 +74,8 @@ Kasa raporu yardımı), taslakken iptal edilen fiş okutmalarını gösterir. S�
 
 1. Otomatik raporun notundaki "Eksik: …" sözü İngilizce okuyana da Türkçe.
 2. Hatırlatıcılarım'ın üst satırı mağazada da "Kafe" der.
-3. Kafenin geçiş günü penceresi "hiçbir hesaba girmez" der; yazılmış Kasa raporu ise silinene kadar sayılır (mağazanınki bunu
-   söyler). Kafenin metni ayrı bir işte düzeltilir.
+3. Kafenin geçiş günü alanı, penceresi ve Ayarlar › AsilPOS kartı "hiçbir hesaba girmez" der; yazılmış
+   Kasa raporu ise silinene kadar sayılır (mağazanınki bunu söyler). Kafenin metni ayrı bir işte düzeltilir.
 
 **Birleşti (24 Aralık): `dil-gunluk` (#615, 0.146.0, göç yok).** Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri
 ve avansları, Karaoke ve doluluğu, Ödemeler, Nakit planı, Aylık harcamalar, İşçilik / ciro ve personelin Yardım'ı kişinin

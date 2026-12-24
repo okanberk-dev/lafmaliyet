@@ -601,7 +601,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // personelde formdan ÖNCE: metni "kasa raporundan önce girin" derken kart Gönder'in altında duruyordu (inceleme).
   // AsilPOS gününde personelin satırı yok (Kasadan çıkanlar kartı söyler), yalnız gelenler
   const wasteItems = waste ? [waste.ikram ? { label: soz.sayfa.ikram, text: waste.ikram } : null, waste.zayi ? { label: soz.sayfa.zayi, text: waste.zayi } : null].filter((x) => x !== null) : [];
-  // Mağazada atılan ürün Stok çıkışı'na okutulur: Zayi & ikram kafenin ekranı, mağazada kapalı
+  // Mağazada kırılan ve atılan ürün Stok çıkışı'na okutulur (Zayi & ikram kafenin ekranı, mağazada kapalı). Kart çıkış
+  // belgelerini okumaz: "girilmedi" ya da "yok" demez (belge tamamlanmış olabilir), yönergesi ve düğmesi herkese her gün durur
   const magaza = isTuruOf(view.isTuru) === "perakende";
   const wasteCard = waste ? (
     <Card>
@@ -611,14 +612,14 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             <Gift size={18} strokeWidth={1.75} />
           </span>
           <p className="min-w-0 flex-1">
-            <span className="font-semibold text-ink">{magaza ? soz.sayfa.atilanUrun : soz.sayfa.zayiIkram}</span>
-            {wasteItems.length ? null : <span className="text-ink-mute"> · {entryClosed || waste.asilpos?.received ? soz.sayfa.yok : soz.sayfa.girilmedi}</span>}
+            <span className="font-semibold text-ink">{magaza ? soz.sayfa.ikramVeHasar : soz.sayfa.zayiIkram}</span>
+            {wasteItems.length || magaza ? null : <span className="text-ink-mute"> · {entryClosed || waste.asilpos?.received ? soz.sayfa.yok : soz.sayfa.girilmedi}</span>}
           </p>
-          {entryClosed ? null : magaza ? (
+          {magaza ? (
             <ButtonLink href={MAGAZA_STOK_CIKISI_YOLU} variant="secondary" size="sm">
               {soz.sayfa.stokCikisi}
             </ButtonLink>
-          ) : (
+          ) : entryClosed ? null : (
             <ButtonLink href={`/panel/zayi?gun=${date}`} variant="secondary" size="sm">
               <Gift size={14} />{" "}{soz.sayfa.ekle}
             </ButtonLink>
@@ -629,7 +630,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             <span className="font-medium text-ink">{w.label}:</span> <span className="text-ink-soft">{w.text}</span>
           </p>
         ))}
-        {!wasteItems.length && !entryClosed ? (
+        {magaza || (!wasteItems.length && !entryClosed) ? (
           <p className="text-[13px] leading-5 text-ink-mute">
             {magaza ? soz.sayfa.magazadaAtilan : waste.asilpos ? soz.sayfa.atilanYaDaHammadde : soz.sayfa.odenmedenVerilenYaDa}
           </p>
@@ -729,7 +730,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       me={user.name}
       storage={storage.available}
       reading={ai.state}
-      reported={report ? { amount: report.cashOut, note: report.cashOutNote, by: report.submittedByName } : null}
+      reported={report ? { amount: report.cashOut, note: report.cashOutNote, noteAuto: report.cashOutNoteAuto } : null}
       locked={!admin && !staffOpen}
       requests={outRequests}
       oldDays={oldDays}
@@ -1201,18 +1202,18 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
         asilposMode={asilposState.asilpos}
       />
       <Card>
-        <CardHeader icon={<Gift />} title={isTuruOf(view.isTuru) === "perakende" ? soz.sayfa.atilanUrun : soz.sayfa.gununZayiIkrami} description={soz.sayfa.gecRaporaEklenmez} />
+        <CardHeader icon={<Gift />} title={isTuruOf(view.isTuru) === "perakende" ? soz.sayfa.ikramVeHasar : soz.sayfa.gununZayiIkrami} description={soz.sayfa.gecRaporaEklenmez} />
         <div className="space-y-2 px-5 pb-5 text-sm">
-          {/* AsilPOS gününde ikram / zayi gün sonundan gelir (staffAsilposEntryClosed; kasanın günüyle aynı kural) */}
-          {staffAsilposEntryClosed({ admin: false, asilposDay: asilposState.asilpos }) ? (
-            <p className="text-[13px] text-ink-mute">{asilposStaffEntryLine(dil)}</p>
-          ) : isTuruOf(view.isTuru) === "perakende" ? (
+          {/* Mağazada her günde Stok çıkışı. Kafede AsilPOS gününde ikram / zayi gün sonundan gelir (staffAsilposEntryClosed) */}
+          {isTuruOf(view.isTuru) === "perakende" ? (
             <>
               <p className="text-ink-mute">{soz.sayfa.magazadaAtilan}</p>
               <ButtonLink href={MAGAZA_STOK_CIKISI_YOLU} variant="secondary" size="sm">
                 {soz.sayfa.stokCikisi}
               </ButtonLink>
             </>
+          ) : staffAsilposEntryClosed({ admin: false, asilposDay: asilposState.asilpos }) ? (
+            <p className="text-[13px] text-ink-mute">{asilposStaffEntryLine(dil)}</p>
           ) : (
             <>
               <p className="text-ink-mute">{soz.sayfa.buGununZayiIkrami}</p>

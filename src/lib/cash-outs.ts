@@ -14,7 +14,6 @@ import type { Dil } from "./dil";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
 import { handedToText } from "./teslim";
 import { asilposKasaMetin } from "./asilpos/kasa-metin";
-import { sistemYazari } from "./asilpos/otomatik-not";
 
 export type CashOutKind = "harcama" | "teslim";
 export type CashOutDocType = "fis" | "e_arsiv" | "fatura" | "yok";
@@ -63,10 +62,11 @@ const SISTEM_SOZU = new RegExp(`(^|, )(?:teslim(?: \\((.+?)\\))?|(${asilposKasaM
 /**
  * Kayıttaki "Neye çıktı" notu okuyanın dilinde: yalnız sistemin yazdığı sözler (teslim, önceki gün nakit iadesi) çevrilir;
  * yer adları, ne alındığı ve kişi adları yazıldığı gibi. Not sistemin sayılır: günün satırlarından (`lines`) kendiliğinden
- * yazılanla aynıysa (satırlardan yeniden kurulur) ya da raporu AsilPOS yazdıysa (`yazar`). Kişinin yazdığı not hiç
- * değişmez. Kayıt, form ve Türkçe ekran aynı
+ * yazılanla aynıysa (satırlardan yeniden kurulur) ya da AsilPOS'un o güne yazdığı notun kendisiyse (`otomatik`; raporun
+ * `cashOutNoteAuto`su). Raporu gönderenin adı kanıt değildir: AsilPOS günü düzeltince gönderen o olur, kişinin notu kalır.
+ * Kişinin yazdığı not hiç değişmez. Kayıt, form ve Türkçe ekran aynı
  */
-export function cashOutNoteText(note: string, dil: Dil, o: { yazar?: string | null; lines?: readonly CashOutLine[] }): string {
+export function cashOutNoteText(note: string, dil: Dil, o: { otomatik?: boolean; lines?: readonly CashOutLine[] }): string {
   if (dil === "tr") return note;
   // Satırlardan yazılan not, sonunda önceki gün iadesiyle ya da onsuz (gun-sonu.ts writeAutoReport)
   const satirlar = (d: Dil, iadeli: boolean): CashOutLine[] => [
@@ -76,7 +76,7 @@ export function cashOutNoteText(note: string, dil: Dil, o: { yazar?: string | nu
   for (const iadeli of [false, true]) {
     if (cashOutNoteOf(satirlar("tr", iadeli)) === note.trim()) return cut(satirlar(dil, iadeli).map((l) => noteWord(l, dil)).join(", "), 200);
   }
-  if (!sistemYazari(o.yazar)) return note;
+  if (!o.otomatik) return note;
   const m = kasaRaporuMetin(dil).cashOuts;
   return note.replace(SISTEM_SOZU, (_, ara: string, kime?: string, onceki?: string) => ara + (onceki ? asilposKasaMetin(dil).prefill.oncekiGunNakitIadesi : m.teslimNotu(kime ? handedToText(kime, dil) : null)));
 }

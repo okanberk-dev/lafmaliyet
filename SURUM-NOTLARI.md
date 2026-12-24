@@ -7,10 +7,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.147.0 (24 Aralık 2026)
 
 - Mağazanın Satışlar'ındaki ay bilgisi kutusu AsilPOS'un indirimini artık iki kez düşmüyor: rakamlar tutarken çıkan fark uyarısı kalktı. Ürün listesi kasadan gerçekten farklıysa yine uyarır.
-- Kasa raporunun deneme e-postası, son raporu AsilPOS yazdıysa gerçek gün sonu e-postasının aynısı: aynı bölümler, önceki gün iadeleri ve ekiyle. Konunun başında yine [Deneme] yazar. Marina'nın raporunu da AsilPOS yazdığı için onun deneme e-postası da böyle değişti; elle girilen raporun deneme e-postası aynı.
+- Kasa raporunun deneme e-postası, son raporu AsilPOS yazdıysa gerçek gün sonu e-postasının aynısı: aynı bölümler, önceki gün iadeleri ve ekiyle. Konunun başında yine [Deneme] yazar. Marina'nın raporunu da AsilPOS yazdığı için onun deneme e-postası da böyle değişti. Raporu bir kişi girdiyse ya da AsilPOS yazdıktan sonra düzelttiyse deneme e-postası Kasa raporu e-postası biçimindedir: kafelerde önceki gibi, mağazada gerçeğinin aynısı. Mağazanın deneme e-postasında artık eski kasa, yemek kartı ve yazarkasa geçmiyor.
 - Kasa raporu'nu İngilizce okuyan kişi raporu AsilPOS'un yazdığını, otomatik notu, bankaya teslimi ve önceki günün nakit iadesini de İngilizce görüyor. Kişilerin yazdığı adlar ve notlar yazıldığı gibi kalır.
 - Mağazada kafenin sözleri kalktı: geçiş gününün onayı mağaza için beş kısa madde (gün ileri alınırsa yazılmış Kasa raporlarının sayılmaya devam ettiğini de söyler), Kontrol listeleri'nin üstünde "Mağaza" yazıyor, Kasa raporu'nun yardım satırları mağazanın işlerini anlatıyor. Kafelerde bu metinler aynı.
-- Mağazanın Kasa raporu'ndaki "Atılan ürün" kartı artık Stok çıkışı'nı açıyor. Mağaza personeline kapanışta kart cihazının fişini çekmesi söylenmiyor; rapor AsilPOS'tan geliyor.
+- Mağazanın Kasa raporu'ndaki kartın adı "İkram ve hasarlı ürün" oldu ve Stok çıkışı'nı açıyor, personelde de. Kart artık "girilmedi" demiyor: kırılan ürünü Stok çıkışı'na okuttuysanız yeniden okutmayın. Mağaza personeline kapanışta kart cihazının fişini çekmesi söylenmiyor; rapor AsilPOS'tan geliyor.
 - Tamamlanmadan iptal edilen mal kabul, stok çıkışı ve depo transferi okutulan ürünleri göstermeye devam ediyor. Yalnız okunur; bir şey değiştirilemez ve etiket basılmaz.
 
 ## 0.146.0 (24 Aralık 2026)

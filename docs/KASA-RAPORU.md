@@ -1243,8 +1243,10 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   da dolu bir örnek raporla. Son raporu AsilPOS yazdıysa (24 Aralık 2026) alıcılara giden gün sonu e-postasının aynısıdır:
   aynı kurucu (`dayEndMessage`, `src/server/asilpos/gun-sonu.ts`; deneme için `dayEndTestMessage`, yalnız okur), aynı ek,
   "düzeltildi" işareti ve raporu anlatan cümle ("kendiliğinden yazıldı" ya da "düzeltmesiyle güncellendi";
-  `asilpos_day_ends.emailed_report`, göç 0155) son giden e-postanınki; yalnız konunun başında "[Deneme]" yazar. Marina'da da böyle. Elle girilen raporun
-  deneme e-postası önceki biçimindedir.
+  `asilpos_day_ends.emailed_report`, göç 0155) son giden e-postanınki; yalnız konunun başında "[Deneme]" yazar. Marina'da da böyle. Elle girilen
+  raporun ve AsilPOS'un yazıp sonra bir kişinin düzelttiği raporun deneme e-postası Kasa raporu biçimindedir: mağazada gerçek
+  e-postanın aynısı (aynı kurucu, `raporIletisi`, `src/server/cash/report-email.ts`), kafede önceki biçim. Mağazanın örnek
+  raporunda yemek kartı, banka POS'u ve yazarkasa yoktur, kasası AsilPOS'tur.
 - **Zil:**
   - Personele: akşam 20:00'den sonra bugünün raporu girilmediyse hatırlatma. Saat şube başına (Şube ayarları › Çalışma
     takvimi); AsilPOS'lu kasada metin şubenin banka POS'unun fişini söyler, Türkiye'nin cihazı beklenmeyen şubede

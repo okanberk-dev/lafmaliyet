@@ -46,7 +46,7 @@ export function ReportSheet({
   unreceipted = null,
   canDeletePhoto = false,
 }: {
-  report: CashReportFields & { handedToName?: string | null; revision: number; cashDiff: number; countedByName: string | null; submittedByName: string; createdAt: string; updatedAt: string };
+  report: CashReportFields & { handedToName?: string | null; cashOutNoteAuto?: true; revision: number; cashDiff: number; countedByName: string | null; submittedByName: string; createdAt: string; updatedAt: string };
   kasa?: "Eski kasa" | "AsilPOS";
   cardExtra?: number | null;
   /** AsilPOS gününde yazarkasadan geçmeyen satış ödemeleri (Faz 2): kart karşılaştırması düşer */

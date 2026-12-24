@@ -36,6 +36,7 @@ import {
   type AutoValues,
   type ReportState,
 } from "@/lib/asilpos/gun-sonu";
+import { sistemYazari } from "@/lib/asilpos/otomatik-not";
 import { BILDIRIM_ONEKI, RESEND_ONEKI } from "@/lib/asilpos/eski-adlar";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { epostaMarkasi, markaliGonderen } from "@/lib/eposta-marka";
@@ -730,13 +731,16 @@ async function dayEndMessage(
 
 /**
  * Deneme e-postası (Kasa › Rapor alıcıları) için AsilPOS'un otomatik raporunun gün sonu e-postası: gerçek e-postayla aynı
- * girdiler ve aynı kurucu (dayEndMessage). Raporu otomatik yazılmamış ya da gün sonu saklanmamış günde null. Yalnız okur
+ * girdiler ve aynı kurucu (dayEndMessage). Raporu otomatik yazılmamış, sonradan bir kişinin düzelttiği (alıcılara son giden
+ * o kişinin Kasa raporu e-postasıdır) ya da gün sonu saklanmamış günde null. Yalnız okur
  */
 export async function dayEndTestMessage(db: DB, date: string, branchId: string, now = new Date()): Promise<Awaited<ReturnType<typeof dayEndMessage>> | null> {
   const switchDay = await switchDayOf(branchId, db);
   if (!isAsilposDay(date, switchDay)) return null;
   const report = await reportStateOf(db, date, branchId, "skipped");
   if (report !== "auto") return null;
+  const [rep] = await db.select({ by: s.cashReports.submittedByName }).from(s.cashReports).where(and(eq(s.cashReports.date, date), eq(s.cashReports.branchId, branchId))).limit(1);
+  if (!sistemYazari(rep?.by)) return null;
   const day = await loadStoredDay(db, date, branchId);
   const [st] = await db.select().from(s.asilposDayEnds).where(and(eq(s.asilposDayEnds.date, date), eq(s.asilposDayEnds.branchId, branchId))).limit(1);
   if (!day || !st) return null;

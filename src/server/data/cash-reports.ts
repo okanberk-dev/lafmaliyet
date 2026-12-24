@@ -124,6 +124,11 @@ export interface CashReportDTO extends CashReportFields {
   cashDiff: number;
   submittedBy: number | null;
   submittedByName: string;
+  /**
+   * "Neye çıktı" notu AsilPOS'un otomatik yazdığı not (asilpos_day_ends.auto_values): ekran sistemin sözlerini okuyanın
+   * dilinde gösterir (cashOutNoteText). Kişinin yazdığı notta anahtar yok, raporu sonra AsilPOS düzeltmiş olsa da
+   */
+  cashOutNoteAuto?: true;
   /** Sayımdan sonra teslim edileni alan ("Kime"; Teslim defteri) ve yönetici hesabıysa kimliği; eski raporlarda boş */
   handedToName: string | null;
   handedToUserId: number | null;
@@ -139,14 +144,19 @@ export interface CashReportDTO extends CashReportFields {
 
 type Row = typeof s.cashReports.$inferSelect;
 
+/** Raporun gününe AsilPOS'un son yazdığı "Neye çıktı" notu; AsilPOS'un yazmadığı raporda null */
+export const otomatikCikisNotu = sql<string | null>`${s.asilposDayEnds.autoValues} ->> 'cashOutNote'`;
+/** otomatikCikisNotu'nun birleştirmesi: raporun kendi günü (gün başına bir satır) */
+export const otomatikRaporu = and(eq(s.asilposDayEnds.date, s.cashReports.date), eq(s.asilposDayEnds.branchId, s.cashReports.branchId), eq(s.asilposDayEnds.reportId, s.cashReports.id));
+
 /** Kim okuyor: yönetici sunucu sütunlarını da alır (kümülatif, yazarkasa dışı tahsilat), personel almaz */
 export type CashAudience = "admin" | "staff";
 
 /**
  * Raporun DTO'su; sunucu sütunları yalnız `"admin"` ile (varsayılan personelinki: anahtar yok). `viewer` okuyanın gerçek
- * rolü: e-postanın ham hatası yalnız ona göre (verilmezse sabit metin)
+ * rolü: e-postanın ham hatası yalnız ona göre (verilmezse sabit metin). `otomatikNot`: otomatikCikisNotu
  */
-export function toCashDTO(r: Row, audience: CashAudience = "staff", viewer?: Role): CashReportDTO {
+export function toCashDTO(r: Row, audience: CashAudience = "staff", viewer?: Role, otomatikNot: string | null = null): CashReportDTO {
   const dto: CashReportDTO = {
     id: r.id,
     branchId: r.branchId,
@@ -165,6 +175,7 @@ export function toCashDTO(r: Row, audience: CashAudience = "staff", viewer?: Rol
     cashIn: r.cashIn,
     cashOut: r.cashOut,
     cashOutNote: r.cashOutNote,
+    ...(r.cashOutNote && r.cashOutNote === otomatikNot ? { cashOutNoteAuto: true as const } : {}),
     countedCash: r.countedCash,
     handedOver: r.handedOver,
     handedToName: r.handedTo,
@@ -218,19 +229,25 @@ export async function blindForStaff(reports: CashReportDTO[], role: CashAudience
  * gerçek rolü (e-postanın ham hatası yalnız yöneticiye; toCashDTO)
  */
 export async function getCashReport(date: string, audience: CashAudience = "staff", branchId?: string, viewer?: Role): Promise<CashReportDTO | null> {
-  const [row] = await getDb().select().from(s.cashReports).where(and(eq(s.cashReports.date, date), await kasaSubesi(branchId))).limit(1);
-  return row ? toCashDTO(row, audience, viewer) : null;
+  const [row] = await getDb()
+    .select({ rapor: s.cashReports, not: otomatikCikisNotu })
+    .from(s.cashReports)
+    .leftJoin(s.asilposDayEnds, otomatikRaporu)
+    .where(and(eq(s.cashReports.date, date), await kasaSubesi(branchId)))
+    .limit(1);
+  return row ? toCashDTO(row.rapor, audience, viewer, row.not) : null;
 }
 
 /** [from, to] (ikisi de dahil) günlerinin raporları, en yeni önce. `viewer` getCashReport'taki gibi */
 export async function cashReportsBetween(from: string, to: string, audience: CashAudience = "staff", viewer?: Role): Promise<CashReportDTO[]> {
   const rows = await getDb()
-    .select()
+    .select({ rapor: s.cashReports, not: otomatikCikisNotu })
     .from(s.cashReports)
+    .leftJoin(s.asilposDayEnds, otomatikRaporu)
     .where(andWhere(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to)), await subeKosulu()))
     .orderBy(desc(s.cashReports.date))
     .limit(400);
-  return rows.map((r) => toCashDTO(r, audience, viewer));
+  return rows.map((r) => toCashDTO(r.rapor, audience, viewer, r.not));
 }
 
 /**

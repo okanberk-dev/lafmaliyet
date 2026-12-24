@@ -23,8 +23,8 @@ export interface ReportCheck {
 }
 
 export function reportChecks(i: {
-  /** Rapor; kayıtlıysa göndereniyle */
-  report: CashReportFields & { submittedByName?: string };
+  /** Rapor; `cashOutNoteAuto`: "Neye çıktı" notu AsilPOS'un yazdığı (CashReportDTO) */
+  report: CashReportFields & { cashOutNoteAuto?: true };
   cardExtra?: number | null;
   /** AsilPOS gününde yazarkasadan geçmeyen satış ödemeleri (Faz 2): kart karşılaştırması düşer (withCardExtra) */
   offDevice?: CashOffDevice | null;
@@ -56,7 +56,7 @@ export function reportChecks(i: {
   // Fişsiz çıkış: satır girilmeden yazılan çıkış olması gerekeni düşürür, açığı örtebilir; neye çıktığı yanında (bulgu 2)
   if (i.unreceipted && i.unreceipted >= CASH_TOLERANCE) {
     const note = i.report.cashOutNote?.trim();
-    out.push({ key: "unreceipted", tone: "warn", text: `${unreceiptedText(i.unreceipted, para, dil)}${note ? m.cashReportChecks.neyeCikti(cashOutNoteText(note, dil, { yazar: i.report.submittedByName, lines: i.outs })) : m.cashReportChecks.neyeCiktigiYazilmadi}` });
+    out.push({ key: "unreceipted", tone: "warn", text: `${unreceiptedText(i.unreceipted, para, dil)}${note ? m.cashReportChecks.neyeCikti(cashOutNoteText(note, dil, { otomatik: i.report.cashOutNoteAuto, lines: i.outs })) : m.cashReportChecks.neyeCiktigiYazilmadi}` });
   }
   if (i.carry) out.push({ key: "carry", tone: "warn", text: m.cashReportChecks.acilisDevri(para.money(i.carry.opening), dayMonthTR(i.carry.prevDate, dil), para.money(i.carry.carry), carryDiffText(i.carry, para, dil)) });
   if (i.next) out.push({ key: "next", tone: "warn", text: nextWarning(i.next, para, dil) });

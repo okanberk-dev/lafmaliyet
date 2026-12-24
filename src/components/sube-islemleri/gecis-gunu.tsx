@@ -37,7 +37,7 @@ export function AsilposSwitchDayForm({
 }: {
   branchId: string;
   effects: readonly string[];
-  /** Gün kaldırılırken onay cümlesi (mağazada; switchRemoveText); yoksa kafenin cümlesi */
+  /** Gün kaldırılırken onay cümlesi (mağazada; switchRemoveText); yoksa kafenin cümlesi. Alanın ipucu da ona göre */
   kaldirma?: string | null;
   value: string | null;
   today: string;
@@ -78,7 +78,7 @@ export function AsilposSwitchDayForm({
         label="AsilPOS'a geçiş günü"
         htmlFor={`asilpos-gecis-${branchId}`}
         error={problem}
-        hint="Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS'tan gelen günler deneme sayılır, hiçbir hesaba girmez."
+        hint={`Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS'tan gelen günler deneme sayılır${kaldirma ? ": ürün satışları sayılmaz, Kasa raporu yazılmaz." : ", hiçbir hesaba girmez."}`}
       >
         <Input
           id={`asilpos-gecis-${branchId}`}

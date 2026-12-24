@@ -506,7 +506,9 @@ saf: `src/lib/asilpos/cash-moves.ts` › `planAsilposCashOuts`):
 - **Personel AsilPOS gününe satır eklemez** (sahibin kararı, 24 Kasım 2026: "sadece gün sonu Asil yönetim paneline personel foto
   atsın"; saf kural `staffAsilposEntryClosed`): AsilPOS'un şubesinde geçiş gününden itibaren Kasa sayfasında personelin
   "Fiş ekle / Fişsiz ekle" ve "Zayi / ikram ekle" düğmelerinin yerinde "AsilPOS günü: harcama ve ikram/zayi AsilPOS'tan
-  girilir" yazar (geç rapor görünümünde de). Sunucu: personelin ekleme yolu (doğrudan, ekleme isteği, satırı başka güne
+  girilir" yazar (geç rapor görünümünde de). Mağazada satır "harcama ve ikram AsilPOS'tan girilir" der; kırılan ve atılan
+  ürün Stok çıkışı'na okutulur, "İkram ve hasarlı ürün" kartındaki yönerge ve düğme personelde de durur, kart çıkış belgelerini
+  okumadığı için "girilmedi" ya da "yok" demez. Sunucu: personelin ekleme yolu (doğrudan, ekleme isteği, satırı başka güne
   taşıma) `staffCashOutGate`'te reddedilir, "Eski bir güne ekle" AsilPOS günlerini göstermez; silinenin "Geri al"ı yeni
   satır sayılmaz. Gelen satıra fiş fotoğrafı ve kategori eklenir; yönetici her zaman ekler; Tuzla ve geçiş gününden
   önceki gün eskisi gibi. Ürün ikramı zaten AsilPOS gününde panele girilmez (`productIkramRefusal`); Zayi & ikram

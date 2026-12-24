@@ -107,7 +107,7 @@ export function CashOutsCard({
   storage: boolean;
   reading: ReadingState;
   /** O günün raporunda fişsiz yazılan "Gün içinde çıkan" (varsa): kart "para çıkmadı" demesin */
-  reported?: { amount: number; note: string | null; by: string } | null;
+  reported?: { amount: number; note: string | null; noteAuto?: true } | null;
   /** Personel: gün kapandı (ertesi günün raporu girildi); ekleme ve düzeltme istekle */
   locked?: boolean;
   /** Personel: bu günün bekleyen istekleri */
@@ -363,7 +363,7 @@ export function CashOutsCard({
         // Boş bugünde satır yok: düğmeler hemen başlığın altında (telefonda "çıkmadı" satırı bir ekranın onda birini alıyordu)
         <p className="border-t border-line px-5 py-4 text-sm text-ink-mute">
           {reported && reported.amount > 0
-            ? m.cashOuts.fisiEklenmisCikisYok(money(reported.amount), reported.note ? ` (${cashOutNoteText(reported.note, dil, { yazar: reported.by })})` : "")
+            ? m.cashOuts.fisiEklenmisCikisYok(money(reported.amount), reported.note ? ` (${cashOutNoteText(reported.note, dil, { otomatik: reported.noteAuto })})` : "")
             : today
               ? m.cashOuts.bugunKasadanParaCikmadi
               : m.cashOuts.buGunKasadanPara}
@@ -389,7 +389,7 @@ export function CashOutsCard({
       {asilposEntryClosed ? (
         <p className="flex items-start gap-2 border-t border-line px-5 py-3 text-[13px] leading-5 text-ink-mute">
           <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-          {asilposStaffEntryLine(dil)}
+          {asilposStaffEntryLine(dil, isTuru)}
         </p>
       ) : canEdit || (staffActs && locked) ? (
         <div className={cn("flex gap-2 border-t border-line px-5 py-4", !admin && locked ? "flex-col" : "flex-wrap")}>{addButtons(date, !admin && locked)}</div>

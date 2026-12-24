@@ -144,6 +144,7 @@ export const asilposKasaMetin = katalog("asilposKasa", {
       tutarTurVeGun: "Tutar, tür ve gün AsilPOS'tan gelir, burada değişmez; fiş, yer, belge ve kategori buradan eklenir.",
       asilposGunuKasadanCikan: "AsilPOS günü: kasadan çıkan para AsilPOS'ta kasa hareketi olarak girilir, gün sonuyla buraya kendiliğinden gelir. Gelen satıra fiş fotoğrafını ve kategoriyi buradan eklersiniz.",
       asilposGunuHarcamaVe: "AsilPOS günü: harcama ve ikram/zayi AsilPOS'tan girilir",
+      magazadaHarcamaVe: "AsilPOS günü: harcama ve ikram AsilPOS'tan girilir",
     },
     korKasa: {
       gunSonuAlindi: "Gün sonu alındı",
@@ -403,6 +404,7 @@ export const asilposKasaMetin = katalog("asilposKasa", {
       tutarTurVeGun: "Amount, type and day come from AsilPOS and can’t be changed here; add the receipt, place, document and category here.",
       asilposGunuKasadanCikan: "AsilPOS day: cash paid out is entered in AsilPOS as a cash movement and arrives here with the end of day. You add the receipt photo and category to the line here.",
       asilposGunuHarcamaVe: "AsilPOS day: enter expenses, comps and waste in AsilPOS",
+      magazadaHarcamaVe: "AsilPOS day: enter expenses and comps in AsilPOS",
     },
     korKasa: {
       gunSonuAlindi: "End of day taken",

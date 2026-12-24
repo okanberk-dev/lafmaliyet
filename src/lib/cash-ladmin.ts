@@ -40,6 +40,8 @@ export type LadminReport = CashReportFields & {
   revision: number;
   cashDiff: number;
   submittedByName: string;
+  /** "Neye çıktı" notu AsilPOS'un yazdığı (CashReportDTO) */
+  cashOutNoteAuto?: true;
   countedByName: string | null;
   createdAt: string;
   updatedAt: string;
@@ -151,7 +153,7 @@ export function ladminCash(r: LadminReport, prev: { date: string; amount: number
     },
     { label: soz.cashLadmin.nakitSatis, value: money(r.cash) },
     { label: soz.cashLadmin.gunIcindeGiren, value: money(r.cashIn ?? 0), sub: soz.cashLadmin.bozukParaNakitTahsilat },
-    { label: soz.cashLadmin.kasadanCikan, value: money(r.cashOut), sub: r.cashOutNote && cashOutNoteText(r.cashOutNote, dil, { yazar: r.submittedByName, lines: outs }) },
+    { label: soz.cashLadmin.kasadanCikan, value: money(r.cashOut), sub: r.cashOutNote && cashOutNoteText(r.cashOutNote, dil, { otomatik: r.cashOutNoteAuto, lines: outs }) },
     { label: soz.cashLadmin.olmasiGereken, value: money(c.expectedCash), strong: true },
     { label: soz.cashLadmin.sayilan, value: money(r.countedCash), sub: soz.cashLadmin.sayan(yazarDilinde(r.countedByName ?? r.submittedByName, dil)) },
     { label: soz.cashLadmin.fark, value: diffText(c.cashDiff, anaParaBicimi(dil), dil), tone: c.kind === "even" ? "good" : "warn", strong: true },
