@@ -15,12 +15,13 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { DilSaglayici } from "../src/components/dil/dil-saglayici";
-import type { AySonu, AySonuNote } from "../src/lib/calc/ay-sonu";
+import type { AySonu } from "../src/lib/calc/ay-sonu";
 import { aySonuOf, TILL_RECENT_DAYS } from "../src/lib/calc/ay-sonu";
 import * as metin from "../src/lib/calc/ay-sonu-text";
-import { createModel, type Dataset } from "../src/lib/calc/engine";
+import { createModel } from "../src/lib/calc/engine";
 import { malMaliyetiAciklamasi, malMaliyetiMetin } from "../src/lib/calc/engine/mal-maliyeti-metin";
 import { icgoruBirlestir, subeIcgoruleri, type Icgoru, type SubeGirdisi, type UrunEtkisi } from "../src/lib/calc/icgoruler";
+import type { Dataset } from "../src/lib/calc/types";
 import type { TillRow } from "../src/lib/cash-month";
 import { resolveMonths, tillMonths } from "../src/lib/cash-month";
 import { DEFAULT_SETTINGS } from "../src/lib/constants";
@@ -116,7 +117,7 @@ function veri(o: { atla?: string[]; satirlar?: TillRow[]; ilk?: string } & Parti
 }
 
 /** Kartın bütün notları ve durumları (motorun üretebildiği her kod) */
-const NOTLAR: AySonuNote[] = [
+const NOTLAR: AySonu["notes"] = [
   { code: "zarar", data: { loss: 93_000, days: 10, v: 1.02 } },
   { code: "zarar", data: { loss: 93_000, days: 10, perDay: 12_345, recent: 9000 } },
   { code: "zarar", data: { loss: 93_000, days: 1, perDay: 12_345 } },
@@ -161,7 +162,7 @@ const DURUMLAR: [string, AySonu][] = (() => {
   assert.ok(a.breakEven && a.profit && a.ratios && a.fixedEnd.estimates.length);
   out.push(["bütün notlar", { ...a, notes: NOTLAR }]);
   out.push(["zarar, başabaşsız", { ...a, profit: { low: -93_090, mid: -93_000, high: -92_909 }, breakEven: null, notes: [NOTLAR[0], NOTLAR[4]] }]);
-  out.push(["aşıldı", { ...a, breakEven: { ...a.breakEven!, covered: true, remaining: 0, perDay: 0 }, target: { amount: 50_000, perDay: null, reached: true } }]);
+  out.push(["aşıldı", { ...a, breakEven: { ...a.breakEven!, covered: true, remaining: 0, perDay: 0 }, target: { amount: 50_000, remaining: 0, perDay: null, reached: true } }]);
   for (const cogsMethod of ["sayim", "dagitim", "tahmin", "sube", null] as const)
     out.push([
       `yöntem ${cogsMethod}`,

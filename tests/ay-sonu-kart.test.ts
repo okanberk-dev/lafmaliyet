@@ -89,7 +89,7 @@ const textOf = (html: string) => html.split(/<[^>]*>/).join(" ");
 /** Kartı sunucuda çizer: HTML ve düz metin (etiketsiz, bölünmez boşluk düz) */
 // Bloklar kartın içinde yalnız Gelir-gider'de; Genel bakış özet gösterir, bloklar dokununca pencerede (ay-sonu-detay.tsx)
 function render(a: AySonu, role: "admin" | "accountant" = "admin", place: "genel-bakis" | "gelir-gider" = "gelir-gider") {
-  const html = renderToStaticMarkup(createElement(AySonuCard, { data: a, role, place }));
+  const html = renderToStaticMarkup(createElement(AySonuCard, { data: a, role, place, dil: "tr" }));
   const text = textOf(html)
     .replace(/&#x27;/g, "'")
     .replace(/&quot;/g, '"')
@@ -167,7 +167,7 @@ test("kart: muhasebeci açamayacağı ekrana bağlantı görmez; kişi adı ve k
     assert.equal(acc.includes(attr), openableHref("accountant", href) !== null, `muhasebeci: ${href}`);
   }
   // Şubelerle sınırlı yönetici: sayfanın verdiği `acik` (acikAdres) rolün yerine geçer; uyarı kalır, bağlantısı çizilmez
-  const sinirli = renderToStaticMarkup(createElement(AySonuCard, { data: a, role: "admin", place: "gelir-gider", acik: (href) => (href.startsWith("/panel/vardiya") ? null : href) }));
+  const sinirli = renderToStaticMarkup(createElement(AySonuCard, { data: a, role: "admin", place: "gelir-gider", dil: "tr", acik: (href) => (href.startsWith("/panel/vardiya") ? null : href) }));
   assert.ok(sinirli.includes('href="/panel/kasa?gun=2026-11-18"') && !sinirli.includes('href="/panel/vardiya'), "kapalı ekranın bağlantısı yok");
   for (const html of [admin, acc]) {
     for (const s of ["Zerrin", "Uydurmaoğlu", "Kemal", "Örnekçi", "31.111", "1.777"]) assert.ok(!html.includes(s), `${s} kartta`);
