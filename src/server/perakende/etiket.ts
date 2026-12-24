@@ -8,6 +8,7 @@ import { etiketBirimi } from "@/lib/perakende/etiket-metin";
 import { yaziEni } from "@/lib/perakende/etiket-yazi";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
+import { fiyatAdimi } from "@/lib/perakende/urun-ekrani";
 import { fiyatMetni } from "@/lib/perakende/urun-metin";
 import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -63,10 +64,10 @@ async function hedefUrunleri(db: DB, kisi: KatalogKisisi, sube: KatalogSubesi, h
 
 /**
  * Ürünün etiketinde yazanlar: ad dosyadaki gibi, fiyat şubenin para biriminde ve biçiminde, metre ve kilogramda fiyatın birimi.
- * `indirim` istendiyse ve ürün indirimdeyse eski fiyat (ürünün liste fiyatı) ve aşağı yuvarlanmış yüzdesi
+ * `indirim` istendiyse ve ürün indirimdeyse eski fiyat (ürünün liste fiyatı) ve yüzdesi (`etiketYuzdesi`)
  */
 function urunEtiketi(u: Satir, sube: KatalogSubesi, indirim = false): Etiket {
-  const yuzde = indirim && indirimdeMi(u) ? etiketYuzdesi(u.listeFiyati, u.fiyat) : null;
+  const yuzde = indirim && indirimdeMi(u) ? etiketYuzdesi(u.listeFiyati, u.fiyat, fiyatAdimi(ulkeOf(sube.country).kesir)) : null;
   return {
     ad: u.ad,
     nitelik: niteliklerOzeti(u.nitelikler),

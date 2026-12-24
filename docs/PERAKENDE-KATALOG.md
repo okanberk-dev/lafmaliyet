@@ -495,7 +495,8 @@ içinde olmayan karakterin yerine "?" basılır ve pencere hangi ürünler oldu�
 varsa çıkar, kapalı başlar ve saklanmaz. Eski fiyat ürünün liste fiyatıdır, elle yazılmaz: liste fiyatı satış fiyatından büyük
 olan ürünün etiketinde üstü çizili durur, satış fiyatı büyük yazılır (`indirimdeMi`). Öbür ürünlerin etiketi olağandır.
 Yanındaki yüzde (siyah zeminde "-16%") aşağı yuvarlanır, %1'in altındaysa yazmaz (`etiketYuzdesi`): etiket indirimi olduğundan
-büyük göstermez. Raf etiketinde eski fiyat satış fiyatının üstünde, öbür iki boyda aynı satırdadır. Yer dar kalırsa önce yüzde
+büyük göstermez. Fiyat, indirim yüzdesinin şubenin adımına yuvarlanmışıysa o yüzde yazar (12.990 KES'e %15 → 11.042 KES, "-15%";
+fark en çok çeyrek puan). Raf etiketinde eski fiyat satış fiyatının üstünde, öbür iki boyda aynı satırdadır. Yer dar kalırsa önce yüzde
 düşer, küçük etikette renk ve ebat adın altına geçer; iki fiyat da kısalmaz, sığmazsa yazıları küçülür. Barkod ve adın sığma
 kuralı indirimsiz etiketinkiyle aynıdır. Seçenek kapalıyken dosya bu seçenekten önceki sürümünkiyle bayt bayt aynıdır
 (`tests/magaza-etiket.test.ts` dosyaların özetini sabit tutar).

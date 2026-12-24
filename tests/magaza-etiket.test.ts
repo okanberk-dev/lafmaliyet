@@ -47,6 +47,7 @@ import {
   type EtiketBoyu,
   type Olcer,
 } from "../src/lib/perakende/etiket";
+import { fiyatAdimi, yuzdeIleYuvarla } from "../src/lib/perakende/urun-ekrani";
 import { yaziEni } from "../src/lib/perakende/etiket-yazi";
 import { etiketBirimi, etiketDosyaAdi, etiketMetinleri } from "../src/lib/perakende/etiket-metin";
 import { fiyatMetni, hataMetni } from "../src/lib/perakende/urun-metin";
@@ -430,6 +431,22 @@ test("yüzde aşağı yuvarlanır, %1'in altı yazmaz; indirim yalnız liste fiy
   // Tam sayıya denk gelen yüzde kesirden dolayı bir eksik yazmaz
   for (let y = 1; y < 100; y++) assert.equal(etiketYuzdesi(1_999_00, 1_999_00 - 1_999 * y), y);
   assert.equal(etiketYuzdesi(2_147_483_647, 1), 99);
+  // Fiyat, yüzdenin şubenin adımına yuvarlanmışı: etiket indirimin kendi yüzdesini yazar
+  assert.equal(etiketYuzdesi(12_990_00, 11_042_00, 100), 15, "11.041,50 → 11.042 KES");
+  assert.equal(etiketYuzdesi(990_00, 842_00, 100), 15, "841,50 → 842 KES");
+  assert.equal(etiketYuzdesi(129_90, 110_42), 15, "110,415 → 110,42 TRY");
+  assert.equal(etiketYuzdesi(12_990_00, 11_042_01, 100), 14, "yuvarlanmış fiyat değil");
+  assert.equal(etiketYuzdesi(12_990_00, 11_043_00, 100), 14, "bir şilin fazlası");
+  // Ucuz üründe yuvarlama yüzdeyi değiştirir: gerçek yüzde yazar
+  assert.equal(etiketYuzdesi(30_00, 26_00, 100), 13, "%15 → 25,5 → 26 KES");
+  assert.equal(etiketYuzdesi(10_00, 9_00, 100), 10);
+  assert.equal(etiketYuzdesi(3_00, 2_00, 100), 33);
+  for (const kesir of [0, 2])
+    for (let y = 1; y < 100; y++)
+      for (const liste of [200_00, 1_333_00, 4_990_00, 12_990_00, 1_234_567_00]) {
+        const yazan = etiketYuzdesi(liste, yuzdeIleYuvarla(liste, 10_000 - y * 100, kesir), fiyatAdimi(kesir));
+        assert.equal(yazan, y, `${liste} %${y} kesir ${kesir}`);
+      }
   assert.equal(indirimdeMi({ fiyat: 100, listeFiyati: 101 }), true);
   for (const listeFiyati of [null, 99, 100]) assert.equal(indirimdeMi({ fiyat: 100, listeFiyati }), false, String(listeFiyati));
   assert.equal(indirimdeMi({ fiyat: 0, listeFiyati: 100 }), false, "fiyatı 0 olanın etiketi basılmaz");

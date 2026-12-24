@@ -118,10 +118,17 @@ export function indirimdeMi(u: { fiyat: number; listeFiyati: number | null }): u
   return u.listeFiyati !== null && u.fiyat > 0 && u.listeFiyati > u.fiyat;
 }
 
-/** Etikette yazan indirim yüzdesi: aşağı yuvarlanır (etiket indirimi olduğundan büyük göstermez); %1'in altı yazmaz (null) */
-export function etiketYuzdesi(eski: number, yeni: number): number | null {
+/**
+ * Etikette yazan indirim yüzdesi: aşağı yuvarlanır (etiket indirimi olduğundan büyük göstermez); %1'in altı yazmaz (null).
+ * Tek ayrık durum: fiyat, bir üst yüzdenin şubenin adımına (`fiyatAdimi`) yuvarlanmışıysa o yüzde yazar (12.990 KES'e %15 =
+ * 11.041,50 → 11.042); yoksa toplu %15 indirimin etiketi "-14%" derdi. En çok çeyrek puan: ucuz üründe yuvarlama yüzdeyi değiştirir
+ */
+export function etiketYuzdesi(eski: number, yeni: number, adim = 1): number | null {
   const pay = (eski - yeni) * 100;
-  const yuzde = (pay - (pay % eski)) / eski;
+  const tam = (pay - (pay % eski)) / eski;
+  // Fiyatın, bir üst yüzdenin yuvarlanmamış fiyatından fazlası (yüz katı; hep sıfırdan büyük): yuvarlama en çok yarım adım ekler
+  const fazla = (tam + 1) * eski - pay;
+  const yuzde = yeni % adim === 0 && fazla <= 50 * adim && fazla * 4 <= eski ? tam + 1 : tam;
   return yuzde >= 1 ? yuzde : null;
 }
 
