@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import type { Capability } from "../roles";
 import { BELGE_ADLARI, magazaHata } from "./hata-metin";
+import { BOLUM_YOK, bolumKimligiMi } from "./depo-bolumu";
 import { ACILIS_DEPODA, DEPO_YOK, TRANSFER_AYNI_YER } from "./ic-depo";
 import { aramaMetni, barkodYaz, denetimKarakteriVar, kategoriYoluCoz, kategoriYoluHatasi, kategoriYoluYaz, metinYaz } from "./katalog";
 
@@ -92,7 +93,7 @@ export const SATIR_TOPLAM_EN_COK = 1_000_000;
 export const BARKOD_EN_COK = 80;
 /** Bölüm etiketinin uzunluğu ("Raf A3", "Depo") */
 export const BOLUM_EN_COK = 40;
-/** Bölüm sayımının en çok kategori yolu */
+/** Kategori sayımının en çok kategori yolu */
 export const KAPSAM_KATEGORI_EN_COK = 50;
 /** Kasaya giden kişi adının uzunluğu (sözleşme: `onaylayan`, `kisi`) */
 export const KISI_ADI_EN_COK = 60;
@@ -334,7 +335,7 @@ const istegeBagliMetin = (alan: MetinAlani, enCok: number) =>
 /** İptalin ve geri çekmenin nedeni: zorunlu, 3–300 karakter */
 export const nedenSemasi = serbestMetin("neden", 300).pipe(z.string().min(3, { message: magazaHata.tr.belge.nedenKisa }));
 
-/** Bölüm sayımının kategori yolları: en az bir, en çok 50; her biri katalogdaki gibi ("Bedroom > Bed Linen") */
+/** Kategori sayımının kategori yolları: en az bir, en çok 50; her biri katalogdaki gibi ("Bedroom > Bed Linen") */
 const kategorilerSemasi = z
   .array(z.string({ message: magazaHata.tr.katalog.kategori.metin }), { message: magazaHata.tr.belge.kategoriSec })
   .min(1, { message: magazaHata.tr.belge.kategoriEnAz })
@@ -360,8 +361,11 @@ const depoAlani = z
   .optional()
   .transform((v) => v ?? null);
 
+/** Okutmaların varsayılan bölümü (okutmaların anlattığı deponun bölümü); yoksa bölümsüz. Deponun olduğunu veri katmanı denetler */
+const bolumAlani = z.custom<number>(bolumKimligiMi, { message: BOLUM_YOK }).nullable().optional().transform((v) => v ?? null);
+
 /**
- * Yeni belge: sayım (tam ya da bölüm), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da depo transferi (Nereden, Nereye).
+ * Yeni belge: sayım (tam ya da kategori), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da depo transferi (Nereden, Nereye).
  * `depo`: mal kabulde giriş yeri, çıkışta çıkış yeri, sayımda sayılan yer, transferde kaynak; `hedefDepo` yalnız transferde.
  * Yoksa Mağaza. Deponun şubesi, arşivi ve kasanın seviyesi veri katmanında (src/server/perakende/stok-belgesi.ts belgeAc)
  */
@@ -391,6 +395,7 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
         kaynakNo: istegeBagliMetin("belgeNo", 60),
         tedarikciAdi: istegeBagliMetin("tedarikci", 120),
         depo: depoAlani,
+        bolum: bolumAlani,
         not: istegeBagliMetin("not", 500),
       })
       .strict()
@@ -405,6 +410,7 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
         tur: z.literal("cikis"),
         neden: z.enum(CIKIS_NEDENLERI, { message: magazaHata.tr.belge.nedenSec }),
         depo: depoAlani,
+        bolum: bolumAlani,
         not: istegeBagliMetin("not", 500),
       })
       .strict()
@@ -417,6 +423,7 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
         tur: z.literal("transfer"),
         depo: depoAlani,
         hedefDepo: depoAlani,
+        bolum: bolumAlani,
         not: istegeBagliMetin("not", 500),
       })
       .strict()
@@ -493,6 +500,8 @@ export const okutmaSemasi = z
       .refine((v) => v !== 0, { message: magazaHata.tr.belge.okutma.adetSifir }),
     geriAlinan: olayKimligi.nullable().optional().transform((v) => v ?? null),
     bolum: istegeBagliMetin("bolum", BOLUM_EN_COK),
+    /** Deponun bölümü: sayı seçilen bölüm, null bölümsüz (seçildi), yok: belgenin varsayılanı. Tanınmayan bölüm okutmayı düşürmez */
+    bolumId: z.custom<number>(bolumKimligiMi, { message: BOLUM_YOK }).nullable().optional(),
     not: istegeBagliMetin("not", 200),
     zaman: isoAn("okutma"),
   }, { message: magazaHata.tr.belge.okutma.liste })

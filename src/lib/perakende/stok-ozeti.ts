@@ -19,6 +19,7 @@
  */
 
 import { azKalan, gecerliAzEsigi } from "./az-kalan";
+import { bolumSorgusu, type BolumPayi, type BolumSuzgeci } from "./depo-bolumu";
 import { yerSorgusu, type YerSecimi } from "./ic-depo";
 import type { UrunNiteligi } from "./katalog";
 import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
@@ -98,6 +99,8 @@ export interface StokOzetiSatiri {
   azEsigi: number;
   /** Yalnız değer istenince anahtar var */
   deger?: SatirDegeri;
+  /** Yalnız bölümü olan depo seçiliyken: miktarın bölümlere dağılımı (toplamı `miktar`) */
+  bolumler?: BolumPayi[];
 }
 
 export interface StokSayaclari {
@@ -160,6 +163,11 @@ export interface StokOzetiEkranVerisi {
    */
   yer: "tumu" | YerSecimi;
   yerler: { id: number | null; ad: string; arsiv: boolean }[];
+  /**
+   * Yalnız bölümü olan depo seçiliyken: gösterilen bölüm (hepsi, Bölümsüz `null`, bölüm) ve seçilebilecek bölümler. Deneme
+   * özetinde liste boş ve `deneme` (deneme stoğu bölümlere ayrılmaz)
+   */
+  bolum?: { secili: BolumSuzgeci; bolumler: { id: number; ad: string; arsiv: boolean }[]; deneme?: true };
 }
 
 /**
@@ -238,7 +246,7 @@ export function ozetYokDurumu(veri: Pick<StokOzetiEkranVerisi, "gercekVar" | "de
   return veri.denemeVar ? "gercekYok" : "ozetYok";
 }
 
-export function stokOzetiAdresi(taban: string, p: { q?: string | null; suzgec?: StokSuzgeci; sayfa?: number; deneme?: boolean; yer?: "tumu" | YerSecimi }): string {
+export function stokOzetiAdresi(taban: string, p: { q?: string | null; suzgec?: StokSuzgeci; sayfa?: number; deneme?: boolean; yer?: "tumu" | YerSecimi; bolum?: BolumSuzgeci }): string {
   const u = new URLSearchParams();
   if (p.deneme) u.set("ozet", "deneme");
   if (p.q) u.set("q", p.q);
@@ -246,6 +254,9 @@ export function stokOzetiAdresi(taban: string, p: { q?: string | null; suzgec?: 
   if (p.sayfa && p.sayfa > 1) u.set("sayfa", String(p.sayfa));
   const yer = p.yer === undefined ? null : yerSorgusu(p.yer);
   if (yer) u.set("yer", yer);
+  // Bölüm yalnız seçili deponun içindedir
+  const bolum = typeof p.yer === "number" && p.bolum !== undefined ? bolumSorgusu(p.bolum) : null;
+  if (bolum) u.set("bolum", bolum);
   const s = u.toString();
   return s ? `${taban}?${s}` : taban;
 }

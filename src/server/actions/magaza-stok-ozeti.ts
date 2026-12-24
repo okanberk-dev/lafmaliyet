@@ -1,5 +1,6 @@
 "use server";
 
+import { bolumSorgusuOku } from "@/lib/perakende/depo-bolumu";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { yerSorgusuOku } from "@/lib/perakende/ic-depo";
 import { STOK_ARAMA_EN_COK, stokSuzgeciOf } from "@/lib/perakende/stok-ozeti";
@@ -14,7 +15,7 @@ import { UserError } from "@/server/user-error";
  * Mağazanın Stok özeti listesini indirme eylemi (docs/MAGAZA-STOK.md › Stok özeti ekranı › Listeyi indir): ince sarmalayıcı.
  * Kapı `requireCan("stok.onay", "sube")` (yönetici, müdür; personel açmaz), kişi oturumdan (rol ve şube istemciden okunmaz); şube,
  * katalog kapısı ve şubenin stok özelliği veri katmanında (src/server/perakende/stok-ozeti.ts stokOzetiDosyasi). Süzgeç,
- * arama, deneme sekmesi ve yer (İç depolar; `?yer=` ile aynı yazım) ekranın adresinden gelir; bilinmeyen süzgeç ve yer "tümü",
+ * arama, deneme sekmesi, yer ve bölüm (İç depolar; `?yer=` ve `?bolum=` ile aynı yazım) ekranın adresinden gelir; bilinmeyen süzgeç ve yer "tümü",
  * arama 200 karakterde kesilir. Dosya base64 döner (içe aktarmanın indirmesi gibi). Yalnız okur: yazmaz, sayfayı tazelemez.
  *
  * Ret `kod` ile döner: ekran "cok_buyuk" ve "ozet_yok"u kendi metniyle, ötekini Türkçede veri katmanının cümlesiyle yazar.
@@ -25,7 +26,7 @@ export type StokDosyasiHatasi = { ok: false; kod: "cok_buyuk" | "ozet_yok" | "ge
 
 export async function magazaStokOzetiDosyasi(
   subeId: string,
-  secenek: { suzgec?: unknown; arama?: unknown; deneme?: unknown; yer?: unknown },
+  secenek: { suzgec?: unknown; arama?: unknown; deneme?: unknown; yer?: unknown; bolum?: unknown },
 ): Promise<{ ok: true; deger: { ad: string; base64: string } } | StokDosyasiHatasi> {
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
@@ -35,7 +36,7 @@ export async function magazaStokOzetiDosyasi(
       const d = await stokOzetiDosyasi(
         magazaKisisiOf(me),
         subeId,
-        { suzgec: stokSuzgeciOf(s.suzgec), arama: typeof s.arama === "string" ? s.arama.slice(0, STOK_ARAMA_EN_COK) : "", deneme: s.deneme === true, yer: yerSorgusuOku(s.yer) },
+        { suzgec: stokSuzgeciOf(s.suzgec), arama: typeof s.arama === "string" ? s.arama.slice(0, STOK_ARAMA_EN_COK) : "", deneme: s.deneme === true, yer: yerSorgusuOku(s.yer), bolum: bolumSorgusuOku(s.bolum) },
         getDb(),
       );
       return { ok: true, deger: { ad: d.ad, base64: Buffer.from(d.bayt).toString("base64") } };

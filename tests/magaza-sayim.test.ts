@@ -5,7 +5,7 @@
 //            ağ ve geçici hatada yeniden, 401'de bekler, 400/404/413'te reddeder; geri çekilme 2 sn'den 5 dakikaya.
 // olay       Uçtaki olay denetimi: tanınmayan alan atılır, kesirli ve sıfır adet, geri almasız eksi, uuid olmayan kimlik kodla
 //            reddedilir; zarf ileri uyumlu (tanınmayan alan atılır).
-// sözlük     Okutulan kod sunucunun normalleştirmesiyle bulunur; bölüm sayımının kategori ağacı ara seviyeleri de verir.
+// sözlük     Okutulan kod sunucunun normalleştirmesiyle bulunur; kategori sayımının kategori ağacı ara seviyeleri de verir.
 // metin      İki dil aynı anahtarlarla; her red ve istek kodunun iki dilde nedeni var; İngilizcede Türkçe harf yok.
 // menü       Sayım yalnız stoğu açık perakende şubede (Kenya, İzmir mağaza); Tuzla, Marina, "Tümü" ve yabancı kafede hiçbir
 //            menüde mağaza adresi yok; telefonun alt çubuğu boş hücresiz ve rolün boyunda.

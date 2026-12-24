@@ -17,7 +17,7 @@ kalır). Şema `src/server/db/schema.ts` `magazaStokBelgeleri`, `magazaStokOkutm
 tablolarına sütun ya da bağ eklenmedi.
 
 **`magaza_stok_belgeleri`** (belge): şube (`on delete restrict`), tür (`sayim`, `mal_kabul`, `cikis`), durum, sürüm; sayımda
-kapsam (`tam` ya da `bolum` ve kategori yolları; bitişte bölümün ürünleri `kapsam_urunler`'e donar), açılış sayımı işareti,
+kapsam (`tam` ya da `bolum` ve kategori yolları; bitişte kategorilerin ürünleri `kapsam_urunler`'e donar), açılış sayımı işareti,
 sayılmayanlar kararı (`degistirme`, `sifirla`); mal kabulde kaynak (`ithalat`, `tedarikci`, `duzeltme`), belge numarası,
 tedarikçi adı; çıkışta neden (`hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`, `numune`, `diger`; `numune` göç 0144'ten); not; kasanın alanları (kasa
 kimliği, eğitim kipi, listenin son verildiği an, son "bekliyor" bildirimi, dışarıda kalan, sonucun ve uygulamanın anı, tekrar
@@ -35,7 +35,7 @@ eksi eşini yazar. "Bu okutma geri alındı mı" `geri_alinan`'ın kısmi dizini
 `g.geri_alinan = o.id` yazılır, belge koşulu eklenmez (planlayıcı belgenin dizinini seçip satır başına belgeyi tarayabilir).
 
 **`magaza_stok_belge_satirlari`** (belgenin satırı, belge ve ürün başına): sayılan (olayların toplamı), ilk okutma (t*: geri
-alınmamış en eski olay; geri alınan ve geri alan olay girmez), son okutma, kapsam dışı (bölüm sayımında bölümün dışındaki
+alınmamış en eski olay; geri alınan ve geri alan olay girmez), son okutma, kapsam dışı (kategori sayımında kategorilerin dışındaki
 ürün), kasanın sonucu (beklenen, fark, hareket gördü, sayılmayan, kasada yok), satırın onay kararı ve kasada uygulanmama
 nedeni. Satırlar bitişte, tamamlamada ve geç okutmada olaylardan yeniden kurulur; sayılırken ekran olaylardan canlı toplar.
 
@@ -122,6 +122,9 @@ yeteneklerin özeti:
 - Metre ve kilo gibi kesirli birimli ürün belgeye girmez: olay başına "Bu ürün adetle sayılmıyor…" ile reddedilir, gönderimin
   kalanı yazılır. Birim okutmadan sonra katalogda değişirse Bitir, Tamamla ve onay ürünün adıyla durur ("…adetle sayılmayan ürün
   var (ad): okutmasını geri alın"); birim güncel katalogdan okunur.
+- **Deponun bölümü** (`bolum_id`; §16 › Depo bölümleri): okutmaların anlattığı deponun bölümüdür. Okutmada numara varsa o deponun
+  o bölümü (arşivdeki de; bulunamazsa bölümsüz), `null` ise bilerek Bölümsüz, alan yoksa belgenin varsayılan bölümü. Geri alma ve
+  elle düzeltme, düzelttiği okutmanın bölümünü taşır. Bozuk değer okutmayı düşürmez. Bölümü olmayan yerde serbest "Raf notu" kalır.
 - Barkod en çok 80 karakter; Unicode düzeltmesinde uzayan barkod yalnız o okutmayı düşürür ("Barkod çok uzun…").
 - Bir ürünün (bilinmeyen barkodda barkodun) belgedeki toplamı en çok 1.000.000: aşan okutma reddedilir ("Bu ürünün belgedeki
   toplamı … aşıyor"), geri alma yer açar. Satırın sayılanı ve okumadaki toplamlar tam sayı sütununa sığar; bilinmeyen barkodun
@@ -336,18 +339,18 @@ neden açılmadığını okur; kafe menülerinin hiçbiri bu adrese götürmez).
 kişinin seçtiği dildedir, seçmemişse Türkçe ("Sayım", "Kontrol", "Vardiya" gibi). Komut paletine, Yardım'ın ekran listesine ve asistana girmez (palet
 `NAV_GROUPS`'tan kurulur; KP-48b ve KP-49'dan sonra, kafe paleti aynı kalacak biçimde `screenFeatureOn` kapısıyla).
 
-- **Sayımlar:** durum, tür (tam, bölüm, açılış), açan, açılış anı, sayılan ürün; "Start a count" ya da açık sayım varsa
+- **Sayımlar:** durum, tür (tam, kategori, açılış), açan, açılış anı, sayılan ürün; "Start a count" ya da açık sayım varsa
   "Continue counting" (sayılmıyorsa "Go to open count"). Satırın Bitir, İncele, saymaya devam, iptal ve geri çekme düğmeleri
   KP-48b'de (§11).
-- **Sayım aç:** tam ya da bölüm (katalogdaki kategori yollarından ağaç; ara seviye seçilebilir, altındaki her yol kapsamdadır).
+- **Sayım aç:** tam ya da kategori (katalogdaki kategori yollarından ağaç; ara seviye seçilebilir, altındaki her yol kapsamdadır).
   **Açılış sayımı** yalnız `stok.onay` sahibine (yönetici, müdür) ve mağazada uygulanmış sayım yokken görünür; veri katmanı da
   denetler (`belgeAc`: "Açılış sayımını yalnız yönetici ve müdür açar", "Bu mağazada uygulanmış bir sayım var…"). Açık sayım
   varken sayfa ona gider.
 - **Sayım ekranı:** okutma kutusu ve klavye gibi okuyucu (KP-47a; aynı kodun tekrarı susturulmaz: aynı ürün art arda sayılır),
   son okutmalar (ürün adı sözlükten, bilinmeyen barkod ayrı işaretli, gönderilemeyen kendi nedeniyle), sayılan ürün ve adet,
-  bölüm etiketi (telefonda hatırlanır, okutmaya `bolum` olarak gider), "Undo last scan", satırda elle adet (geri alma + yeni
+  raf notu (telefonda hatırlanır, okutmaya `bolum` olarak gider), "Undo last scan", satırda elle adet (geri alma + yeni
   olay tek gönderimde; 0 okutmayı siler), bekleyen kuyruğun durumu. Metre ve kilo gibi kesirli birimli ürün telefonda uyarılır,
-  kuyruğa girmez (sunucu da reddeder). Bölüm ve adet kutusu odaktayken DataWedge'in dize biçimiyle gelen kod da okutmadır
+  kuyruğa girmez (sunucu da reddeder). Raf notu ve adet kutusu odaktayken DataWedge'in dize biçimiyle gelen kod da okutmadır
   (KP-47a kuralı: yazı kutusunda 8, 12 ya da 13 haneli sayı, adet kutusunda en az 6 karakter): kutuya yazılmaz, sayılır; bu
   kutular `data-barkod-yok` taşımaz. Okutma kutusunun yanındaki "Scan with camera" ("Kamerayla okut") düğmesi telefonun
   kamerasıyla okutur (KP-47b; [BARKOD.md](BARKOD.md) › Kamerayla okutma): okutma aynı yoldan sayılır, pencere açık kalır;
@@ -365,7 +368,7 @@ panelin sayfasından (Origin = Host). Sözleşme sürümü `v: 1` (`SAYIM_SOZLES
 | Uç | Dosya | İş |
 | --- | --- | --- |
 | `POST /api/magaza/sayim/olaylar` | `src/app/api/magaza/sayim/olaylar/route.ts` | Okutmalar (en çok 200) ya da tek elle düzeltme; olay başına sonuç ve gönderimin ürünlerinin güncel toplamı |
-| `GET /api/magaza/sayim/belge?sube=&belge=&cihaz=` | `src/app/api/magaza/sayim/belge/route.ts` | Ekranın verisi: başlık, sayılan toplamlar, bölüm sayımında kapsamdaki ürün sayısı, bu cihazın ve kişinin son 30 okutması |
+| `GET /api/magaza/sayim/belge?sube=&belge=&cihaz=` | `src/app/api/magaza/sayim/belge/route.ts` | Ekranın verisi: başlık, sayılan toplamlar, kategori sayımında kapsamdaki ürün sayısı, bu cihazın ve kişinin son 30 okutması |
 | `GET /api/magaza/sayim/sozluk?sube=` | `src/app/api/magaza/sayim/sozluk/route.ts` | Sayım sözlüğü: `[kimlik, barkod, ad, satış birimi, nitelik özeti, arşivde mi]`; ETag ile 304, `private, no-cache` |
 
 **Gönderim (POST gövdesi):** `v`, `sube`, `belge`, `kisi` (telefonda kuyruğu yazan kişinin kimliği), `cihaz`
@@ -475,7 +478,7 @@ okutma, 4x CPU yavaşlatmalı ve yavaşlatmasız; iki telefon aynı ürün; çev
 sayfanın yenilenmesi (tek gönderim, her okutma bir kez); 320, 390 ve 1280 px'te taşma ve 44 px hedefler; kör sayım (kasanın stok
 özeti ayırt edici bakiyelerle veritabanındayken personelin ve müdürün sayım sayfası, HTML ve RSC yükü, ekranın verisi ve sözlük
 o sayıları ve `beklenen`/`fark` anahtarını taşımaz). İncelemeden sonra eklenen adım (7): yazılan gönderimin yanıtı düşürülür,
-telefon yeniden gönderir ("yinelenen"): ekrandaki ürün toplamı ve ilerleme sunucuyla aynı; Bölüm ve adet kutusu odaktayken dize
+telefon yeniden gönderir ("yinelenen"): ekrandaki ürün toplamı ve ilerleme sunucuyla aynı; Raf notu ve adet kutusu odaktayken dize
 biçimiyle okutma sayılır, kutuya yazılmaz; sayım sürerken katalogda karşılığı oluşan barkod adıyla görünür; çevrimdışı okutulup
 sekmesi kapanan, sonra iptal edilen sayımın okutmaları Sayımlar'da "yazılamadı" görünür; aynı telefonda müdür girince personelin
 bekleyen okutmaları sayısıyla görünür, kimsenin adına yazılmaz, personel yeniden girince onun adıyla gider; sekme başlığı
@@ -539,6 +542,10 @@ bitirmeden önce okutanlara sorun." O okutmalar bağlantı gelince geç okutma o
 `cihaz_adi`, `son_temas`, `kuyrukta`); birincil anahtar (belge, cihaz, kişi): aynı telefonu iki hesap kullanırsa iki satır.
 Her gönderim satırı günceller (aynı işlemde); okutma sayısı okutmalardan sayılır.
 
+**Depo bölümleri** (§16). Bitir penceresi hiç okutulmayan bölümlerin yalnız adını yazar (stok yok, sayım kör kalır). Onay kartı
+sıfırlanacak bölümleri ürün ve adediyle sayar ("Raf A2: 14 ürün, 31 adet sıfırlanacak"); "Bu bölümler gerçekten boş"
+işaretlenmeden **Onayla** kapalıdır.
+
 **Durum metinleri** (sayan sayı görmez): kasada ve incelemede sayana "Sayım bitti, yetkili onaylayacak"; yetkiliye "Kasa farkı
 hesaplıyor", "Fark hazır: inceleyip onaylayın"; herkese "Onaylandı, kasaya gidiyor", "Kasa uyguladı" (eğitimde "… gerçek stok
 değişmedi"), "İptal edildi", "Geri çekildi" (nedeniyle). Kasanın bekleme nedeni (`kasaBekliyor`), eğitim kipi ve uygulanmayan
@@ -546,7 +553,7 @@ satır sayısı yalnız yetkiliye. Uygulanmış sayımda "Kasa uyguladı: geri �
 
 **Fark listesi** (`stok.onay`; `farkListesi`, `src/components/magaza/fark-listesi.tsx`). Süzgeçler: hepsi, fark olan, sayılmayan,
 iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz; bölüm adında boşluk, büyük-küçük
-harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"), bilinmeyen barkod, kasada yok,
+harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"; deponun bölümünü kimliği ayırır, adı arada değişse de), bilinmeyen barkod, kasada yok,
 uygulanmayan (kasa uyguladıktan sonra). Arama adda ve nitelikte Ürünler'in kuralıyla (harf
 katlanmış, eşanlamlılarıyla), barkod ve SKU'nun içinde (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
 (`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
@@ -588,7 +595,7 @@ maliyeti girilmemiş ürün sayısı (fark tarafındakiler, Sıfırla seçiliyse
 sıfırlanacaklardakiler de); ikisi de önceden hesaplı, seçim istemcide. Hatalar
 koduyla eşlenir ve ekranın dilinde yazılır (`sayimEylemHatasi`).
 
-**Açılış sayımı olmayan ilk sayım.** Mağazada uygulanmış sayım yokken açılış sayımı olmayan her sayım (tam, bölüm ya da depo)
+**Açılış sayımı olmayan ilk sayım.** Mağazada uygulanmış sayım yokken açılış sayımı olmayan her sayım (tam, kategori ya da depo)
 uygulanınca açılış sayımını ve dosyadan yüklemeyi (§13) kapatır; bu yüzden uyarılır: "Bu açılış sayımı değil. Onaylanınca
 açılış sayımı ve dosyadan yükleme kapanır." (`sayimMetinleri › acilisDegil`, iki dilde). Yerleri:
 
@@ -599,7 +606,7 @@ açılış sayımı ve dosyadan yükleme kapanır." (`sayimMetinleri › acilisD
 
 Yetkili sayfadaki **Açılış sayımına çevir** ile (onay penceresiyle) sayımı açılış sayımı yapar: `stokSayiminiAcilisaCevir` →
 `acilisaCevir`. Kural açılış sayımı açarkenkiyle aynı (`acilisaCevirmeHatasi`): onaylanmamış (sayılıyor, kasada, incelemede)
-tam sayım, yalnız Mağaza'da, mağazada uygulanmış sayım yokken; mağazanın tek açık sayımı zaten bu belgedir. Bölüm ve depo
+tam sayım, yalnız Mağaza'da, mağazada uygulanmış sayım yokken; mağazanın tek açık sayımı zaten bu belgedir. Kategori ve depo
 sayımında uyarı var, düğme yok. Okutmalar, durum ve kasanın hesapladığı fark kalır; belge yeni sürüm alır (eski sayfada "Belge
 değişti", kasadaysa kasa yeniden çeker), kasaya `acilis: true` diye gider. Sayım sürüyorsa dosyadan yükleme açılır; bitmişse
 önce Saymaya devam. Elle geri çevrilmez. İşlem geçmişi: "Stok sayımı açılış sayımına çevrildi". Göç yok (sütun zaten vardı).
@@ -895,7 +902,7 @@ sorunlu; nedeni kodla, metni şubenin dilinde, satır başına en çok 5 neden.
   sorun. Başka kaynaktan (telefon, kasa, başka dosya) zaten sayılmış ürün uyarı: "Already counted in this count: N. The file
   adds to it".
 - Yükleme belgenin ürün sayısını 12.000'in üstüne çıkarırsa dosya hatası.
-- Açılış sayımı hep tam sayım olduğundan "bölümün dışında" uyarısı (kural telefonla aynı: yazılır, onayda işaretlenir) bugün
+- Açılış sayımı hep tam sayım olduğundan "kategorilerin dışında" uyarısı (kural telefonla aynı: yazılır, onayda işaretlenir) bugün
   çıkmaz.
 
 ### Yazma
@@ -987,8 +994,9 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Ürün bul | ✓ | ✓ | ✓ | ✗ |  |
 | E Stok özeti: kalan, tükenen, eksiye düşen, son sayım | ✓ değerle | ✓ değersiz | ✗ | ✗ |  |
 | E Depolar: liste, yeni depo, arşiv | ✓ | ✓ | ✗ | ✗ |  |
+| E Deponun bölümleri: liste, ürün ve adet | ✓ | ✓ | ✗ | ✗ |  |
 | E Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı) | ✓ onay bekleyenlerle | ✓ onay bekleyenlerle | ✓ yalnız kendi işleri (kör) | ✗ kart yok |  |
-| A Sayım aç (tam, bölüm), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
+| A Sayım aç (tam, kategori), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
 | A Açılış sayımı aç, sayımı açılış sayımına çevir | ✓ | ✓ | ✗ | ✗ |  |
 | A Beklenen miktar, fark listesi, kasanın bekleme nedeni | ✓ | ✓ | ✗ | ✗ |  |
 | A Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek | ✓ | ✓ | ✗ | ✗ |  |
@@ -999,6 +1007,8 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Depo transferi aç, okut, tamamla | ✓ | ✓ | ✓ kaynak uyarısını görmez | ✗ |  |
 | A Mal kabulde, çıkışta ve sayımda yer seçmek | ✓ | ✓ | ✓ | ✗ |  |
 | A Depo ekle, düzenle, arşivle, arşivden çıkar | ✓ | ✓ | ✗ | ✗ |  |
+| A Okuturken deponun bölümünü seçmek ve belgede değiştirmek | ✓ | ✓ | ✓ bölümde kaç adet olduğunu görmez | ✗ |  |
+| A Depo bölümü ekle, adını değiştir, arşivle, arşivden çıkar | ✓ | ✓ | ✗ | ✗ |  |
 | A Ürün ekle, düzenle, arşivle; kategori, vergi kodu, mağazanın KDV'si ve az kalan eşiği | ✓ | ✓ kendi mağazasının | ✗ | ✗ | S13: plan varsayımı "bugün Asil'in yöneticisi"; kod müdüre açık |
 | A Satış ve liste fiyatı, indirim, toplu fiyat | ✓ | ✓ kendi mağazasının (kafede fiyat yalnız yöneticinin) | ✗ | ✗ | S13: müdür fiyat yazsın mı, yalnız önersin mi |
 | A Etiket bas, barkodsuz ürüne mağaza içi kod ver | ✓ | ✓ | ✗ | ✗ |  |
@@ -1124,7 +1134,7 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
 - **Sayaçlar:** ürün, kalan (> 0), tükenen (= 0), eksi (< 0). Az kalan (> 0 ve ürüne geçen eşikten küçük ya da eşit; aşağıda) kalanın içindedir, sayısı süzgecinde. Özette olup katalogda olmayan ürün "Bilinmeyen ürün #kimlik"
   olarak listelenir; arşivdeki ürün "Arşivde" işaretiyle. Katalogda olup özette olmayan (arşivde olmayan) ürün sayısı ayrıca
   yazılır.
-- **Son sayım:** onaylanmış ya da kasanın uyguladığı son sayım (bölüm ya da tam), anı bitiş anı (yoksa onay anı); deneme
+- **Son sayım:** onaylanmış ya da kasanın uyguladığı son sayım (kategori ya da tam), anı bitiş anı (yoksa onay anı); deneme
   kipinde uygulanan sayım sayılmaz. Bağlantı sayımın kendi ekranını açar. **Açılış sayımı** yapıldı mı (aynı kural).
 - **Stoğun değeri (yalnız yönetici):** Σ miktar × alış maliyeti, şubenin para birimiyle (`paraBicimi`; ekran sınıfı
   `hazir`, `src/lib/ekran-para.ts`). Tükenen ürün 0, eksi bakiye değere katılmaz (ayrıca sayılır), alış maliyeti girilmemiş ürün
@@ -1187,6 +1197,8 @@ Başlıkta **Listeyi indir** / **Download list** (`src/components/magaza/stok-oz
 süzgeçte en az bir ürün varken görünür. Ekranın o anki süzgecini (tümü, az kalan, tükenen, eksi), aramasını, yerini (İç depolar açıksa;
 §16) ve sekmesini (gerçek ya da deneme) alır; sayfalara bölünmez, bütün satırlar tek dosyada.
 
+- **Bölüm** (§16 › Depo bölümleri): depo seçiliyken seçilen bölümün listesi iner; adı ilk satırda deponun yanında yazar. Yeni sütun
+  yok.
 - **Yol:** sunucu eylemi `magazaStokOzetiDosyasi` (`src/server/actions/magaza-stok-ozeti.ts`; kapı `requireCan("stok.onay")`,
   kişi oturumdan) → veri katmanı `stokOzetiDosyasi` (`src/server/perakende/stok-ozeti.ts`). Kapı, okuma, hesap ve süzgeç
   ekranla ortaktır (`stokOzetiOku`; süzgeç kodu tek yerde): yalnız sayfa sınırı kalkar, son sayım ve açılış okunmaz. Dosyayı
@@ -1356,6 +1368,83 @@ gizli, özellik kapalıyken ve dağılım bilinmezken seçim yok); `tests/magaza
 `tests/stok-kasa-depo-db.test.ts` (tel seviye 3); `stok-belgesi`, `stok-kasa`, `magaza-mal-kabul*`, `magaza-sayim*`,
 `magaza-yetkileri*`, `ekran-para`, `is-turu-ekranlari`, `sube-tipi` testlerinin yeni satırları. Kafe sabitleri
 (`stok-belgesi-sabit-db`, `menu-agaci.json`, `stok-sayimi.json`) yeniden üretilmeden yeşil.
+
+### Depo bölümleri (24 Aralık 2026)
+
+**Sahibe kısa özet.** Deponun içindeki raf, dolap gibi yerler adıyla açılır (Depolar › **Bölümler**). Mal kabul, stok çıkışı, depo
+transferi ve depo sayımında okuturken bölüm seçilir; seçim sayfada ve kamera penceresinde her zaman görünür. Ürün bul ve Stok
+özeti ürünün hangi bölümde kaç adet olduğunu yazar. Deponun toplamı kasadan gelir ve hiç değişmez: bölümler onu yalnız ayırır.
+Bölüm açılmamış depoda ve kafelerde hiçbir şey değişmez.
+
+**Değişmez kural:** bölümler ile **Bölümsüz**'ün toplamı her an deponun kasadaki miktarına eşittir. Bölümsüz saklanmaz, hesaplanır
+(deponun miktarı − bölümler); eksi olabilir ve kırmızı yazılır. Adlı bölüm eksiye düşmez.
+
+**Model** (göç `drizzle/*_magaza_depo_bolumleri.sql`; yalnız ekleme):
+
+- `magaza_depo_bolumleri`: şube ve depo (`restrict`), ad (1–40 karakter, kırpılmış; depoda büyük-küçük harf ayrımsız tekil,
+  arşivdekiler dahil; "Bölümsüz" ve "No section" ayrılmış), arşiv anı. Bir depoda en çok 200 bölüm. Silinmez.
+- `magaza_stok_bolum_hareketleri`: yalnız eklenen defter; bölüm, ürün, sıfırdan farklı miktar, belge ve geçerli olduğu an. Bir belge
+  bir bölümün bir ürününe tek satır yazar. Bölümün miktarı satırların toplamıdır.
+- `magaza_stok_okutmalari.bolum_id` ve `magaza_stok_belgeleri.bolum_id` (varsayılan bölüm; sayımda ve deposuz belgede boş).
+  Okutmanın serbest metni (`bolum`) bölüm seçilince bölümün o günkü adıyla dolar; "iki kez sayılmış olabilir" süzgeci ada değil kimliğe bakar.
+  Yalnız adla gelen okutma (eski sayfa, çevrimdışı telefon), o üründe tek bölümün adıysa o bölümden sayılır.
+
+**Okutmanın bölümü hangi yerin:** mal kabulde, çıkışta ve sayımda belgenin deposu; transferde hedef depo, hedef Mağaza ise kaynak depo.
+İki depo arasındaki transferde kaynaktan bölüm söylenmeden alınır.
+
+**Bölümlere yazım.** Defter yalnız kasa belgeyi **uyguladığını** bildirince yazılır; geri alınmamış okutmalar ve kasanın uyguladığı ürünler
+sayılır.
+
+- **Giriş** (mal kabul, transferin hedefi): adlı bölüme eklenir, bölümsüz okutma Bölümsüz'de kalır.
+- **Çıkış** (stok çıkışı, transferin kaynağı): adlı bölümden en çok orada olan kadar düşer. Kalan Bölümsüz'den karşılanır; Bölümsüz
+  yetmezse ve ürün tek bölümdeyse oradan. Birden çok bölümdeyse Bölümsüz eksi görünür.
+- **Sayım:** ürün bir bölüm adıyla sayıldıysa bütün bölümleri sayılanla değişir (okutulmayan bölümde sıfır). Bölümsüz sayıldıysa ve
+  sayılan bölümlerin toplamından azsa eksik, yalnız tek bölüm doluyken oradan düşer. İlk okutmadan sonraki hareketler korunur.
+  "Sayılmayanları sıfırla" kararı kapsamdaki sayılmayan ürünün bölümlerini de sıfırlar; "değiştirme" dokunmaz.
+- **Sayım sürerken çıkan mal:** ilk yerleştirmede defterde bölüm henüz boştur, çıkan mal bölümünden düşemez. Sayım uygulanınca
+  bölümler kasanın bildirdiği miktarı aşıyorsa ve ürün tek bölümdeyse fazlası oradan düşer (çıkışın kuralı). En çok, uygulandığı
+  bildirilmiş çıkışların bölümlerinden düşemediği kadar: bildirimi sayımınkinden sonra gelen çıkış kendi adedini kendisi düşer.
+- **Onaydaki uyarı** ("sıfırlanacak") aynı kuralla hesaplanır: ürünün ilk okutmasından sonra bölüme giren mal sayılmaz.
+- **Hata belgeyi durdurmaz:** yazım iç işlemdedir. Hata verirse yalnız bölümlere yazım geri alınır; belge uygulanır, deponun toplamı
+  yazılır, ürün Bölümsüz'de görünür ve işlem geçmişine "Belge bölümlere ayrılamadı" düşer. Bildirim yeniden gelirse ikinci kez yazılmaz.
+- **Deneme kipi** bölümlere ayrılmaz.
+
+**Belge açıkken düzeltme** (`okutmaBolumuDegistir`, `stok.say`): satırda "Bölümü değiştir" tek okutmayı, "Bu belgede bölümler"
+listesindeki "Başka bölüme al" o bölümde okutulanların hepsini (bütün telefonların) taşır. Telefonda bekleyen okutma varken önce
+gönderilir, gönderilemezse "Önce bekleyen okutmalar gitmeli". Reddin nedeni her zaman ekranın dilindedir. Adet ve belgenin sürümü değişmez. Stok çıkışını ve depodan Mağaza'ya
+transferi tamamlarken, bölümü söylenmeden okutulup birden çok bölümde duran ürünler için "Hangi bölümden aldınız?" sorulur (yalnız
+bölüm adları; geçilebilir). Pencere açıkken başka düğme yanıtı düzeltir ve yalnız o yanıtın değiştirdiği okutmaları taşır.
+
+**Kim ne görür:** bölümleri yönetici ve müdür düzenler (`stok.onay`), okuturken herkes seçer (`stok.say`). Okutma ekranında bölümün
+yanındaki sayı yalnız **o belgede** okutulandır. Kör sayımda personele hiçbir yanıt bölümde kaç adet olduğunu söylemez.
+
+**Okuyan ekranlar:** Ürün bul'un dağılımında deponun altında bölümler; Stok özeti'nde depo seçiliyken "Bölüm" süzgeci (Tümü, bölümler,
+Bölümsüz; adreste `?yer=<depo>&bolum=<kimlik|yok>`) ve indirilen liste. Deponun miktarı sıfırken bölümlerinde stok kaldıysa ürün
+yine listelenir (Bölümsüz eksi). Bölümü olan depoda hiçbir bölüme konmamış ürün "Bölümsüz" yazılır. Bölümler sayfası bir ürünün
+Bölümsüz'ü eksiyse, başka ürünün yerleştirilmemiş stoğu toplamı artı yapsa da uyarır. Stok özeti çözümü (depoyu sayın) "Bölümsüz" seçiliyken de
+yazar. Bölümler sayfasında kaydedilemeyen adlar eklenene ya da çıkarılana kadar listede durur; "Yeniden dene" hepsini gönderir. Arşivdeki bölüm yalnız stoğu varken "(Arşivde)" ile yazılır. Kasa dağılımı bildirmediyse bölüm de
+yazılmaz.
+
+**Arşiv:** içinde stok olan ya da açık belgenin kullandığı bölüm arşivlenmez. Çevrimdışı telefonun arşivdeki bölüme okutması kaybolmaz,
+o bölüme yazılır.
+
+**Ayrım ne zaman kayar, nasıl düzelir** (deponun toplamı etkilenmez): bölümü söylenmeyen çıkışta Bölümsüz eksiye düşebilir; sayım
+sürerken çıkan ve sayımda birden çok bölümde bulunan üründe de öyle (sayım bitmeden o depodan mal çıkarmayın); kasa
+değiştirilip bakiyeleri baştan başlarsa bölümler toplamı aşabilir, ayrılamayan belgenin ürünü Bölümsüz'de kalır. Hepsi deponun
+bölüm bölüm sayımıyla düzelir. Kasanın tam özeti belgenin bildiriminden önce gelirse fark dakikalar içinde kendiliğinden kapanır.
+
+**Kod:** saf kurallar `src/lib/perakende/depo-bolumu.ts`, metinler `depo-bolumu-metin.ts`, tabloların tek yazarı
+`src/server/perakende/depo-bolumu.ts`, eylemler `src/server/actions/magaza-depo-bolumu.ts`; ekran `/panel/magaza/depolar/[id]`
+(menüde yok, Depolar'dan açılır), ortak seçici `src/components/magaza/bolum-secici.tsx`. Kilit sırası: şube → belge → depo → ad
+kilidi → özet. Bölümler kasa sözleşmesinde yoktur: kasanın uçları bölümlü ve bölümsüz belgede bayt bayt aynıdır.
+
+**Testler:** `tests/depo-bolumu.test.ts` (kurallar; tohumlu 1.000 rastgele dizi her adımda değişmez kuralı denetler),
+`tests/depo-bolumu-db.test.ts` (belgeler, sayım, düzeltme, kör sayım, arşiv, zorla düşürülen yazım),
+`tests/magaza-depo-bolumleri-goc-db.test.ts`, `tests/stok-kasa-depo-db.test.ts` (hat aynı), tarayıcıda
+`scripts/magaza-depo-bolumu-e2e.ts`.
+
+**Dışarıda kalanlar:** bölümler arası taşıma (sıradaki dilim), Mağaza'nın içinde bölüm, tek bölümün sayımı, bölüm kapasitesi ve önerisi,
+bölüm etiketi, mal kabul dosyasında bölüm sütunu (dosya belgenin varsayılan bölümüne girer), eski raf notlarının bölüme çevrilmesi.
 
 ### Bilerek dışarıda kalanlar
 

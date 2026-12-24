@@ -168,6 +168,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     not: { yonetici: "değerle", mudur: "değersiz" },
   },
   { id: "depolar", tur: "ekran", ad: "Depolar: liste, yeni depo, arşiv", yol: MAGAZA_DEPOLAR_YOLU, yetenek: ["stok.onay"], eylemler: ["magazaDepolariListele"] },
+  { id: "depo-bolumleri", tur: "ekran", ad: "Deponun bölümleri: liste, ürün ve adet", yol: MAGAZA_DEPOLAR_YOLU, yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumleriListele"] },
   {
     // Karar 5: mağazanın Bugün'ü (src/app/panel/bugun/today-magaza.tsx; yabancı para birimli mağazada da açık, parasız)
     id: "bugun",
@@ -181,7 +182,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
   {
     id: "sayim-say",
     tur: "eylem",
-    ad: "Sayım aç (tam, bölüm), okut, elle adet, sayımı bitir",
+    ad: "Sayım aç (tam, kategori), okut, elle adet, sayımı bitir",
     yetenek: ["stok.say"],
     eylemler: ["magazaSayimiAc", "stokBelgesiAc", "stokOkutmalariGonder", "stokAdetDuzelt", "stokSayiminiBitir"],
   },
@@ -231,6 +232,8 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
   },
   { id: "yer-sec", tur: "eylem", ad: "Mal kabulde, çıkışta ve sayımda yer seçmek", yetenek: ["stok.say"], eylemler: ["stokBelgesiAc", "magazaSayimiAc"] },
   { id: "depo-yonet", tur: "eylem", ad: "Depo ekle, düzenle, arşivle, arşivden çıkar", yetenek: ["stok.onay"], eylemler: ["magazaDepoKaydet", "magazaDepoArsivle", "magazaDepoGeriAl"] },
+  { id: "bolum-sec", tur: "eylem", ad: "Okuturken deponun bölümünü seçmek ve belgede değiştirmek", yetenek: ["stok.say"], eylemler: ["stokOkutmalariGonder", "magazaOkutmaBolumuDegistir"], not: { personel: "bölümde kaç adet olduğunu görmez" } },
+  { id: "bolum-yonet", tur: "eylem", ad: "Depo bölümü ekle, adını değiştir, arşivle, arşivden çıkar", yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumuKaydet", "magazaDepoBolumuArsivle", "magazaDepoBolumuGeriAl"] },
   {
     id: "urun-yaz",
     tur: "eylem",

@@ -1,4 +1,4 @@
-// Otomatik haftalık yedek ve veritabanı kotası gerçek Postgres'te (docs/YEDEK.md › Otomatik haftalık yedek,
+// Otomatik günlük yedek ve veritabanı kotası gerçek Postgres'te (docs/YEDEK.md › Otomatik günlük yedek,
 // › Veritabanı kotası). Yedek: bu haftanın dosyası yoksa alınır, panelden indirilenle aynı biçimdedir (geri yüklemenin
 // okuyucusu kabul eder), gizli değerler dosyaya girmez, son 8 dosya kalır, hata durum kaydına ve Ayarlar'daki satıra
 // düşer, süre dolunca bağlantı havuza döner; indirme bağlantısı kişiye ve dosyaya mühürlüdür. Kota: boyut
@@ -114,7 +114,7 @@ describe("Otomatik yedek ve veritabanı kotası (veritabanında)", { skip: !SERV
 
   // ------------------------------------------------------------------ Otomatik yedek
 
-  test("bu haftanın yedeği yoksa alınır: panelden inenle aynı biçim, gizliler yok; aynı hafta yeniden alınmaz", async () => {
+  test("bugünün yedeği yoksa alınır: panelden inenle aynı biçim, gizliler yok; aynı gün yeniden alınmaz, ertesi gün alınır", async () => {
     const store = memoryBackupStore();
     const monday = tr("2026-11-23 08:05");
     const r = await auto.runAutoBackup(monday, { db, store });
@@ -154,24 +154,28 @@ describe("Otomatik yedek ve veritabanı kotası (veritabanında)", { skip: !SERV
     const [log] = await db.select().from(s.activityLog).orderBy(desc(s.activityLog.id)).limit(1);
     assert.equal(log?.action, "Otomatik yedek alındı");
     assert.equal(log?.userName, "Sistem");
-    // Salı: bu hafta alındı, dokunulmaz
-    assert.deepEqual(await auto.runAutoBackup(tr("2026-11-24 08:05"), { db, store }), { status: "skip" });
+    // Aynı gün yeniden: alındı, dokunulmaz
+    assert.deepEqual(await auto.runAutoBackup(tr("2026-11-23 08:45"), { db, store }), { status: "skip" });
     assert.equal((await store.list()).length, 1);
+    // Salı: yeni günün yedeği alınır, dünkü durur
+    assert.equal((await auto.runAutoBackup(tr("2026-11-24 08:05"), { db, store })).status, "ok");
+    assert.deepEqual((await store.list()).map((f) => parseAutoBackupName(f.name)?.day).sort(), ["2026-11-23", "2026-11-24"]);
     // Depo yok: kapalı
     assert.deepEqual(await auto.runAutoBackup(tr("2026-11-30 08:05"), { db, store: null }), { status: "off" });
   });
 
-  test("son 8 hafta kalır: dokuzuncu dosya gelince en eskisi silinir; yabancı dosyaya dokunulmaz", async () => {
+  test("son 14 yedek ve son 8 haftanın ilk yedeği kalır: on beşinci günde haftanın ilki olmayan en eski silinir", async () => {
     const store = memoryBackupStore();
-    const weeks = ["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23"];
-    for (const d of weeks) await store.put(autoBackupName(tr(`${d} 08:10`), "0a1b2c3d"), new Uint8Array([1]));
-    const r = await auto.runAutoBackup(tr("2026-11-30 08:05"), { db, store });
-    assert.equal(r.status, "ok", JSON.stringify(r));
-    assert.equal(r.status === "ok" ? r.deleted : -1, 1);
-    const days = (await store.list()).map((f) => parseAutoBackupName(f.name)?.day).sort();
-    assert.equal(days.length, 8);
-    assert.equal(days[0], "2026-10-12", "en eski (5 Ekim) silindi");
-    assert.equal(days.at(-1), "2026-11-30");
+    // 10 Kasım salı (haftanın ilk dosyası), 11 … 23 Kasım her gün: on dört dosya
+    const gunler = Array.from({ length: 14 }, (_, i) => `2026-11-${10 + i}`);
+    for (const d of gunler) await store.put(autoBackupName(tr(`${d} 08:10`), "0a1b2c3d"), new Uint8Array([1]));
+    const kalan = async () => (await store.list()).map((f) => parseAutoBackupName(f.name)?.day).sort();
+    const r = await auto.runAutoBackup(tr("2026-11-24 08:05"), { db, store });
+    assert.equal(r.status === "ok" ? r.deleted : -1, 0, JSON.stringify(r));
+    assert.deepEqual(await kalan(), [...gunler, "2026-11-24"], "haftanın ilk yedeği on dördün dışında da durur");
+    const r2 = await auto.runAutoBackup(tr("2026-11-25 08:05"), { db, store });
+    assert.equal(r2.status === "ok" ? r2.deleted : -1, 1, JSON.stringify(r2));
+    assert.deepEqual(await kalan(), [...gunler.filter((d) => d !== "2026-11-11"), "2026-11-24", "2026-11-25"]);
     const [log] = await db.select().from(s.activityLog).orderBy(desc(s.activityLog.id)).limit(1);
     assert.match(log?.detail ?? "", /1 eski yedek silindi/);
   });

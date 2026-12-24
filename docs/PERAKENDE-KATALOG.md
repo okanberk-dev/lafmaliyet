@@ -381,10 +381,10 @@ da fiyat kaydedilince bir satır kasaya en çok 10 dakikada gideceğini, kasadak
 Stok kasanın **gerçek** özetinden okunur (`stokOzeti(subeId).gercek`; deneme özeti hiçbir zaman): adet ve "Kasanın bildirdiği:
 <an>" (şubenin saat diliminde). Özet yoksa "Kasa henüz stok bildirmedi", ürün özette yoksa "Kasanın stok bildiriminde yok".
 
-**Kör sayım:** şubede açık bir sayım (sayılıyor, kasada, incelemede) ürünü kapsıyorsa (tam sayım her ürünü; bölüm sayımı
+**Kör sayım:** şubede açık bir sayım (sayılıyor, kasada, incelemede) ürünü kapsıyorsa (tam sayım her ürünü; kategori sayımı
 kategorisini, bitişte dondurduğu ürünü ve kendisine okutulmuş her ürünü) `stok.onay`'ı olmayan kişi "Sayım sürüyor: stok
-gizli" görür. Bölüm sayımı kapsam dışı okutmayı reddetmez (satırı "kapsam dışı" işaretiyle yazılır, yetkili onaylarsa kasada
-uygulanır); bu yüzden sayıma okutulan kapsam dışı ürünün adedi de sayana gizlenir. Kısıt: bölümün dışındaki bir ürünün adedi,
+gizli" görür. Kategori sayımı kapsam dışı okutmayı reddetmez (satırı "kapsam dışı" işaretiyle yazılır, yetkili onaylarsa kasada
+uygulanır); bu yüzden sayıma okutulan kapsam dışı ürünün adedi de sayana gizlenir. Kısıt: kategorilerin dışındaki bir ürünün adedi,
 sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 soru 16 yalnız kapsamdaki ürünü gizler; sayım sürerken bütün
 stoğu gizlemek öbür bölümlerin çalışanını da kör ederdi). Karar sunucuda
 verilir (`stokGorunumleri`); adet yanıta hiç girmez. Aynı kural Ürünler'de de geçerli. Sayımın kapsamı belge katmanından

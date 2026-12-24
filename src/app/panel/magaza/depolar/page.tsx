@@ -12,6 +12,7 @@ import { depoSeviyede } from "@/lib/perakende/stok-kasa";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
 import { depolarSayfaBasligi } from "@/server/magaza-basligi";
+import { bolumSayilari } from "@/server/perakende/depo-bolumu";
 import { depolariListele } from "@/server/perakende/ic-depo";
 import { kasaStokDestegi } from "@/server/perakende/stok-belgesi";
 
@@ -46,7 +47,8 @@ async function Icerik() {
         <MagazaKapali dil={k.dil} neden={k.neden} baslik={m.baslik} />
       </>
     );
-  const [depolar, kasa] = await Promise.all([depolariListele(stokKisisiOf(k.me), k.sube.id), kasaStokDestegi(k.sube.id)]);
+  const kisi = stokKisisiOf(k.me);
+  const [depolar, kasa, bolumler] = await Promise.all([depolariListele(kisi, k.sube.id), kasaStokDestegi(k.sube.id), bolumSayilari(kisi, k.sube.id)]);
   return (
     <DilKoku dil={k.dil}>
       <div lang={k.dil} className="flex flex-col gap-4">
@@ -56,7 +58,7 @@ async function Icerik() {
             <span data-depo-kasa-eski="">{m.hata.kasa_eski}</span>
           </Uyari>
         )}
-        <DepoListesi sube={k.sube.id} dil={k.dil} depolar={depolar} />
+        <DepoListesi sube={k.sube.id} dil={k.dil} depolar={depolar.map((d) => ({ ...d, bolum: bolumler[d.id] ?? 0 }))} />
       </div>
     </DilKoku>
   );

@@ -1,0 +1,64 @@
+"use server";
+
+import { z } from "zod";
+
+import type { OkutmaBolumuSecimi } from "@/lib/perakende/depo-bolumu";
+import { magazaHata } from "@/lib/perakende/hata-metin";
+import { requireCan } from "@/server/auth/dal";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
+import { getDb } from "@/server/db";
+import { bolumArsivle, bolumGeriAl, bolumKaydet, depoBolumleriniListele } from "@/server/perakende/depo-bolumu";
+import { okutmaBolumuDegistir } from "@/server/perakende/stok-belgesi";
+
+import { attempt } from "./util";
+
+/**
+ * Depo bölümlerinin sunucu eylemleri (docs/MAGAZA-STOK.md › Depo bölümleri): ince sarmalayıcı. Bölümleri düzenlemek `stok.onay`
+ * (yönetici, müdür), belgede okutmaların bölümünü değiştirmek `stok.say` ister; asıl kural veri katmanında
+ * (src/server/perakende/depo-bolumu.ts, stok-belgesi.ts › okutmaBolumuDegistir): şube ve depo kapsamı, ad tekilliği, sınır, arşiv
+ * kuralı, belgenin okutmaya açık oluşu. Hata cümlesi veri katmanının Türkçe cümlesidir; ekran onu şubenin dilinde yazar
+ * (src/lib/perakende/depo-bolumu-metin.ts › depoBolumuHatasi)
+ */
+
+const zSubeId = z.string({ message: magazaHata.tr.ortak.subeSecin }).min(1, { message: magazaHata.tr.ortak.subeSecin }).max(64, { message: magazaHata.tr.ortak.subeYok });
+const zBelgeId = z.number({ message: magazaHata.tr.belge.sec }).int({ message: magazaHata.tr.belge.yok }).min(1, { message: magazaHata.tr.belge.yok }).max(2_147_483_647, { message: magazaHata.tr.belge.yok });
+
+/** Deponun bölümleri (arşivdekiler dahil), her birinin ürün ve adedi, Bölümsüz */
+export async function magazaDepoBolumleriListele(subeId: string, depoId: number) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => depoBolumleriniListele(me, zSubeId.parse(subeId), depoId, getDb()));
+  });
+}
+
+/** Yeni bölüm (`id` yok) ya da adını değiştir */
+export async function magazaDepoBolumuKaydet(subeId: string, depoId: number, girdi: unknown) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => bolumKaydet(me, zSubeId.parse(subeId), depoId, girdi, getDb()));
+  });
+}
+
+/** Bölümü arşivle (içinde stok ya da onu kullanan açık belge yokken) */
+export async function magazaDepoBolumuArsivle(subeId: string, depoId: number, id: number) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => bolumArsivle(me, zSubeId.parse(subeId), depoId, id, getDb()));
+  });
+}
+
+/** Arşivdeki bölümü geri getir */
+export async function magazaDepoBolumuGeriAl(subeId: string, depoId: number, id: number) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => bolumGeriAl(me, zSubeId.parse(subeId), depoId, id, getDb()));
+  });
+}
+
+/** Belgede okutmaların bölümü: tek okutma ya da bir bölümde okutulanlar (istenirse tek ürün); hedef null ise Bölümsüz */
+export async function magazaOkutmaBolumuDegistir(belgeId: number, secim: OkutmaBolumuSecimi, hedefBolumId: number | null) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => okutmaBolumuDegistir(me, zBelgeId.parse(belgeId), secim, hedefBolumId, getDb()));
+  });
+}

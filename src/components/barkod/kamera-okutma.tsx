@@ -1,7 +1,7 @@
 "use client";
 
-import { Camera, Check, Flashlight, FlashlightOff, LoaderCircle, Pause, Play, RotateCcw, TriangleAlert, X } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Camera, Check, ChevronDown, Flashlight, FlashlightOff, LoaderCircle, Pause, Play, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { useWakeLock } from "@/components/panel/live/wake-lock";
 import {
@@ -59,7 +59,7 @@ import { KameraTuslari } from "./kamera-tuslari";
  * Okuma bandı: yalnız ekrandaki parlak çerçevenin içi algılayıcıya verilir (kamera.ts › bantKirpimi; her karede ölçülür,
  * yerleşim ve dönüş değişebilir); karede birden çok kod varsa ortaya en yakını, bantta duran öbürleri sayıldılarsa
  * susturulmuş kalır. Bant henüz çizilmediyse (pencere canlıya geçmedi) algılama beklenir; ölçü alınamazsa bütün kare.
- * Duraklat (görüntü açık, okutma durur), tuş takımı ve ekranın araması döngüyü bekletir; bekletme sürerken biten
+ * Duraklat (görüntü açık, okutma durur), tuş takımı, ekranın seçimi (deponun bölümü) ve araması döngüyü bekletir; bekletme sürerken biten
  * algılamanın karesi atılır. Sürünce susturma silinmez, o an çerçevede duran etiket yeniden sayılmaz; yalnız tek
  * seferlikteki "Yeniden okut" reddedilen kodu susturmadan çıkarır (çerçevede duruyorsa hemen yeniden okunur). Pencere
  * kapanınca ekranın sürmekte olan aramasından vazgeçilir. Fener ve yakınlaştırma yalnız kamera destekliyorsa; odakla
@@ -132,11 +132,11 @@ function ilkBelgeYolu(): string {
 type Durum = "dokunus" | "hazirlaniyor" | "aciliyor" | "canli" | "bekletildi" | "araniyor" | "bosta" | "duraklatildi" | "yenileniyor" | "onay" | "hata";
 type Son = { tur: "okundu" | "uyari" | "okunamadi"; metin: string; kod: string; eylemler?: readonly OkutmaEylemi[] } | null;
 /** Döngüyü bekleten nedenler */
-type Bekleme = { kullanici: boolean; tuslar: boolean; arama: boolean; ret: boolean };
+type Bekleme = { kullanici: boolean; tuslar: boolean; arama: boolean; ret: boolean; secim: boolean };
 /** Kamera izinin kısıtları: tanımsız fener ve null yakınlık kamerada yok demek */
 type Kisitlar = { odak: boolean; fener?: boolean; yakinlik: number | null };
 
-const BEKLEMESIZ: Bekleme = { kullanici: false, tuslar: false, arama: false, ret: false };
+const BEKLEMESIZ: Bekleme = { kullanici: false, tuslar: false, arama: false, ret: false, secim: false };
 
 /** Pencerenin listesinin bir satırı (ekran çizer; okutma-listesi.ts) */
 export interface KameraSatiri {
@@ -144,6 +144,8 @@ export interface KameraSatiri {
   anahtar: string;
   ad: string;
   ayrinti?: string;
+  /** Okutulduğu yer (deponun bölümü): kendi satırında, kesilmeden */
+  yer?: string;
   /** 0: geri alındı */
   adet: number;
   /** Ekranın dilinde hazır ("Toplam 12") */
@@ -165,6 +167,16 @@ export interface KameraGorunumu {
   onAdet?: (anahtar: string, hedef: number) => void;
   /** Tuş takımının sınırı (varsayılan 100 000) */
   adetEnCok?: number;
+  /**
+   * Listenin üstünde her zaman görünen seçim (deponun bölümü; docs/MAGAZA-STOK.md › Depo bölümleri): düğme `liste`yi açar, açıkken
+   * okutma durur. Yoksa hiçbir şey çizilmez
+   */
+  secim?: { etiket: string; secili: string; baslik: string; kapat: string; liste: (kapat: () => void) => ReactNode };
+}
+
+/** Ekranın seçim listesi, pencereyi kapatma işiyle */
+function SecimListesi({ liste, onKapat }: { liste: (kapat: () => void) => ReactNode; onKapat: () => void }) {
+  return liste(onKapat);
 }
 
 export interface KameraOkutmaProps {
@@ -225,6 +237,10 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
   const [parlama, setParlama] = useState<"basari" | "hata" | null>(null);
   /** Açık tuş takımının satırı */
   const [tuslar, setTuslar] = useState<{ anahtar: string; ad: string; adet: number } | null>(null);
+  /** Ekranın seçimi (`gorunum.secim`) açık */
+  const [secimAcik, setSecimAcik] = useState(false);
+  const secimDugmesi = useRef<HTMLButtonElement>(null);
+  const secimPenceresi = useRef<HTMLDivElement>(null);
   /** Adet değişikliğinin ekran okuyucusuna duyurusu (okutmada sonuç satırı duyurulur) */
   const [duyuru, setDuyuru] = useState<string | null>(null);
   const [bostaMs] = useState(bostaSuresi);
@@ -246,7 +262,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
     const yeni = { ...beklemeNedeni.current, ...d };
     const onceki = bekleme.current;
     beklemeNedeni.current = yeni;
-    bekleme.current = yeni.kullanici || yeni.tuslar || yeni.arama || yeni.ret;
+    bekleme.current = yeni.kullanici || yeni.tuslar || yeni.arama || yeni.ret || yeni.secim;
     setBekle(yeni);
     if (onceki && !bekleme.current) denetim.current?.surdur();
   }, []);
@@ -632,7 +648,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
   }, [deneme, dokunusBekleniyor]);
 
   /** Görünen durum: akış açıkken döngüyü bekleten neden */
-  const gorunen: Durum = durum === "canli" ? (bekle.arama ? "araniyor" : bekle.kullanici || bekle.tuslar || bekle.ret ? "bekletildi" : "canli") : durum;
+  const gorunen: Durum = durum === "canli" ? (bekle.arama ? "araniyor" : bekle.kullanici || bekle.tuslar || bekle.ret || bekle.secim ? "bekletildi" : "canli") : durum;
   // Kamera açıkken ekran kararmaz; boşta, sekme gizliyken ve kapanınca kilit bırakılır
   useWakeLock(gorunen === "canli" || gorunen === "bekletildi" || gorunen === "araniyor");
 
@@ -706,6 +722,22 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
       const satir = pencere.current?.querySelector<HTMLElement>(`[data-kamera-satiri="${CSS.escape(anahtar)}"]`);
       (satir?.querySelector<HTMLElement>("[data-kamera-adet]") ?? satir)?.focus({ preventScroll: true });
     });
+  };
+
+  const secimiAc = () => {
+    setSecimAcik(true);
+    bekletmeyiDegistir({ secim: true });
+    // Odak listeye geçer: seçili olana, yoksa Kapat'a (arama kutusuna değil: telefonun klavyesi açılmasın)
+    requestAnimationFrame(() => {
+      const p = secimPenceresi.current;
+      (p?.querySelector<HTMLElement>("[aria-pressed='true']") ?? p?.querySelector<HTMLElement>("button"))?.focus();
+    });
+  };
+  /** Seçim kapanır: okutma sürer, odak düğmesine döner */
+  const secimiKapat = () => {
+    setSecimAcik(false);
+    bekletmeyiDegistir({ secim: false });
+    requestAnimationFrame(() => secimDugmesi.current?.focus({ preventScroll: true }));
   };
 
   /** Tek seferlikte retten sonra: reddedilen etiket çerçevede duruyorsa hemen yeniden okunur (ör. bağlantı hatası) */
@@ -828,7 +860,8 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
       data-hata={hata ?? ""}
       onCancel={(e) => {
         e.preventDefault();
-        if (tuslar) tuslariKapat();
+        if (secimAcik) secimiKapat();
+        else if (tuslar) tuslariKapat();
         else kapat();
       }}
       // Tarayıcı pencereyi kendisi kapattı (art arda iki Esc ya da geri hareketinde ikincisi kullanıcı hareketi olmadan
@@ -844,7 +877,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
       onKeyDown={() => denetim.current?.etkinlik()}
       className="fixed inset-0 m-0 hidden h-dvh max-h-none w-screen max-w-none flex-col overflow-hidden bg-black p-0 text-white outline-none backdrop:bg-black open:flex"
     >
-      <header className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+      <header inert={secimAcik} className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
         <button type="button" onClick={kapat} aria-label={m.kameraKapat} title={m.kameraKapat} className={cn(ikincil, "grid size-11 shrink-0 place-items-center text-white/90 hover:bg-white/10")}>
           <X size={22} aria-hidden="true" />
         </button>
@@ -854,7 +887,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
         <span className="size-11 shrink-0" aria-hidden="true" />
       </header>
 
-      <div className={cn("flex min-h-0 flex-1 flex-col", listeVar && "landscape:min-[560px]:flex-row")}>
+      <div inert={secimAcik} className={cn("flex min-h-0 flex-1 flex-col", listeVar && "landscape:min-[560px]:flex-row")}>
         <div
           className={cn(
             "relative overflow-hidden bg-black",
@@ -954,6 +987,21 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
 
         {listeVar ? (
           <div className="flex min-h-0 flex-1 flex-col border-white/10 landscape:min-[560px]:w-[min(48%,440px)] landscape:min-[560px]:flex-none landscape:min-[560px]:border-l">
+            {gorunum?.secim ? (
+              <button
+                ref={secimDugmesi}
+                type="button"
+                data-kamera-secim=""
+                onClick={secimiAc}
+                aria-haspopup="dialog"
+                aria-expanded={secimAcik}
+                className={cn(ikincil, "mx-4 mt-2 flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-white/15 px-4 py-1.5 text-left hover:bg-white/25")}
+              >
+                <span className="shrink-0 text-[13px] text-white/70">{gorunum.secim.etiket}</span>
+                <span className="min-w-0 flex-1 text-[15px] leading-5 font-semibold [overflow-wrap:anywhere]">{gorunum.secim.secili}</span>
+                <ChevronDown size={18} className="shrink-0 text-white/70" aria-hidden="true" />
+              </button>
+            ) : null}
             {sonucBlogu}
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-white/10">
               <KameraListesi dil={dil} satirlar={satirlar} adetEnCok={gorunum?.adetEnCok ?? 100_000} onAdet={gorunum?.onAdet ? adetDegistir : undefined} onTuslar={tuslariAc} />
@@ -963,7 +1011,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
         ) : null}
       </div>
 
-      <footer className="flex shrink-0 flex-col gap-2 border-t border-white/10 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <footer inert={secimAcik} className="flex shrink-0 flex-col gap-2 border-t border-white/10 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {listeVar ? null : sonucBlogu}
         {gorunum?.durumSatiri || gorunum?.uyariSatiri ? (
           <div className="px-1 text-[13px] leading-5">
@@ -1027,6 +1075,20 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
           }}
           onVazgec={tuslariKapat}
         />
+      ) : null}
+
+      {secimAcik && gorunum?.secim ? (
+        <div ref={secimPenceresi} role="dialog" aria-modal="true" aria-label={gorunum.secim.baslik} data-kamera-secim-listesi="" className="absolute inset-0 z-10 flex flex-col bg-black">
+          <div className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+            <h3 className="min-w-0 flex-1 truncate pl-1 text-[15px] font-semibold">{gorunum.secim.baslik}</h3>
+            <button type="button" onClick={secimiKapat} aria-label={gorunum.secim.kapat} title={gorunum.secim.kapat} className={cn(ikincil, "grid size-11 shrink-0 place-items-center text-white/90 hover:bg-white/10")}>
+              <X size={22} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <SecimListesi liste={gorunum.secim.liste} onKapat={secimiKapat} />
+          </div>
+        </div>
       ) : null}
 
       {/* Ekran okuyucusu: kabul edilen okutma ve adet değişikliği nazikçe, uyarı ve ret hemen (görünen satırlar aria-hidden) */}

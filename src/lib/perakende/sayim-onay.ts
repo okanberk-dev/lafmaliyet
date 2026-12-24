@@ -32,6 +32,10 @@ export function surumTutar(beklenen: number | null | undefined, gercek: number):
 export interface BolumOkutmasi {
   urunId: number;
   bolum: string | null;
+  /** Deponun bölümü; varsa bölümü kimliği ayırır (adı arada değişebilir), yoksa serbest metin */
+  bolumId?: number | null;
+  /** Kimliği olan okutmada bölümün bugünkü adı; `bolum` okutulduğu günkü addır */
+  bolumAdi?: string | null;
   cihaz: string;
 }
 
@@ -54,13 +58,27 @@ export function bolumAnahtari(bolum: string | null | undefined): string | null {
 /**
  * "İki kez sayılmış olabilir": aynı bölümde aynı ürün iki ya da daha çok ayrı cihazdan okutulmuş (iki kişi aynı rafı saymış
  * olabilir). Girdi geri alınmamış okutmalardır (geri alınan ve geri alan olay girmez). Bölümü yazılmamış okutma bu kurala girmez:
- * hangi rafta okutulduğu bilinmez, aynı ürün mağazanın iki yerinde durabilir. Ürün kimlikleri artan sırada
+ * hangi rafta okutulduğu bilinmez, aynı ürün mağazanın iki yerinde durabilir. Kimliksiz okutmanın (eski sayfa, çevrimdışı telefon)
+ * adı, o ürünün okutulduğu bölümlerden yalnız birinin adıysa o bölümdür. Ürün kimlikleri artan sırada
  */
 export function ikiKezSayilmisOlabilir(okutmalar: readonly BolumOkutmasi[]): number[] {
   const cihazlar = new Map<string, Set<string>>();
   const supheli = new Set<number>();
+  /** Ürün ve bölüm adı → o adla okutulan ya da bugün o adı taşıyan bölümler */
+  const adiyla = new Map<string, Set<number>>();
   for (const o of okutmalar) {
-    const b = bolumAnahtari(o.bolum);
+    if (o.bolumId == null) continue;
+    for (const ad of [bolumAnahtari(o.bolum), bolumAnahtari(o.bolumAdi)]) {
+      if (!ad) continue;
+      const k = `${o.urunId}\u0000${ad}`;
+      adiyla.set(k, (adiyla.get(k) ?? new Set<number>()).add(o.bolumId));
+    }
+  }
+  for (const o of okutmalar) {
+    const ad = bolumAnahtari(o.bolum);
+    const bolumler = o.bolumId == null && ad ? adiyla.get(`${o.urunId}\u0000${ad}`) : null;
+    const bolumId = o.bolumId ?? (bolumler?.size === 1 ? [...bolumler][0] : null);
+    const b = bolumId === null ? ad : `\u0000${bolumId}`;
     if (!b) continue;
     const k = `${o.urunId}\u0000${b}`;
     const s = cihazlar.get(k) ?? new Set<string>();

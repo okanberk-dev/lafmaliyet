@@ -38,6 +38,11 @@ Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse
 | #617 | 0.147.0 | Açılış provasında çıkan panel kusurları (göç 0155) |
 | #618 | 0.148.0 | E-posta, bildirim, zil ve asistanın yanıtı alıcının dilinde |
 
+**Depo bölümleri (#620, 0.151.0; göç 0156).** Depo adlı bölümlere ayrılır, okuturken bölüm seçilir, Ürün bul ve Stok özeti bölümdeki
+adedi yazar ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Depo bölümleri). Sıradaki dilim: bölümler arası taşıma (tarayarak ya da
+listeden, "Bölümsüz"ü düzeltme bağlantısıyla). Canlı mağazada İç depolar'ın açık, en az bir depo ve kasanın seviyesinin 3 olması gerekir;
+deneme kipinde bölümler boş kalır. Kasada "Bölüm sayımı" adının "Kategori sayımı" olması kasa deposunun işidir.
+
 **Sıradaki işler, sırasıyla (24 Aralık):**
 
 1. **`dil-ev-dili` (P7):** yapıldı, birleştirilmeyi bekliyor (0.150.0, aşağıda).

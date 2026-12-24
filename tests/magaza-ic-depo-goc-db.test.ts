@@ -43,6 +43,8 @@ describe("iç depoların göçü, veritabanında", { skip: !SERVER_URL && "IC_DE
   let pg: postgres.Sql;
   let db: ReturnType<typeof drizzle>;
   let eskiGoc = "";
+  /** Bu göç dahil, sonrakiler hariç: karşılaştırılan yalnız bu göçün etkisi */
+  let buGoc = "";
 
   before(async () => {
     assert.ok(DOSYA && ETIKET, "göç dosyası (_magaza_ic_depo.sql) var");
@@ -59,6 +61,9 @@ describe("iç depoların göçü, veritabanında", { skip: !SERVER_URL && "IC_DE
     const gunluk = JSON.parse(readFileSync(join(eskiGoc, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
     const sira = gunluk.entries.findIndex((e) => e.tag === ETIKET);
     assert.ok(sira > 0, "göç günlükte");
+    buGoc = mkdtempSync(join(tmpdir(), "ic-depo-goc-bu-"));
+    cpSync("drizzle", buGoc, { recursive: true });
+    writeFileSync(join(buGoc, "meta/_journal.json"), JSON.stringify({ ...gunluk, entries: gunluk.entries.slice(0, sira + 1) }));
     gunluk.entries.splice(sira);
     writeFileSync(join(eskiGoc, "meta/_journal.json"), JSON.stringify(gunluk));
     await migrate(db, { migrationsFolder: eskiGoc });
@@ -68,7 +73,7 @@ describe("iç depoların göçü, veritabanında", { skip: !SERVER_URL && "IC_DE
     await pg?.end();
     await admin?.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
     await admin?.end();
-    if (eskiGoc) rmSync(eskiGoc, { recursive: true, force: true });
+    for (const klasor of [eskiGoc, buGoc]) if (klasor) rmSync(klasor, { recursive: true, force: true });
   });
 
   test("dosya: yalnız ekleme; her deyim izinli biçimde; tam iki DROP CONSTRAINT ve ikisi de aynı dosyada yeniden kurulur", () => {
@@ -118,7 +123,7 @@ describe("iç depoların göçü, veritabanında", { skip: !SERVER_URL && "IC_DE
     const once = await anlik();
     assert.equal(once.belgeler.length, 7);
 
-    await migrate(db, { migrationsFolder: "drizzle" });
+    await migrate(db, { migrationsFolder: buGoc });
     // Yeni sütunlar kaydın sonuna boş eklenir; eski alanlar ve sıraları aynı
     const sonra = await anlik();
     assert.deepEqual(
@@ -131,6 +136,8 @@ describe("iç depoların göçü, veritabanında", { skip: !SERVER_URL && "IC_DE
       once.ozetler,
       "göç özete dokunmaz (depo dağılımı boş)",
     );
+    // Sonraki göçler: kurallar bugünkü şemada denetlenir
+    await migrate(db, { migrationsFolder: "drizzle" });
     assert.deepEqual(
       (await pg.unsafe(`SELECT count(*)::int AS n FROM magaza_stok_belgeleri WHERE depo_id IS NOT NULL OR hedef_depo_id IS NOT NULL`)).map((r) => r.n),
       [0],

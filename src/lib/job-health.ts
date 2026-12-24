@@ -215,7 +215,7 @@ export const STEP_LABELS: Record<string, Record<string, string>> = {
   requests: { ok: "Süresi dolan personel istekleri kapandı", error: "Personel istekleri hata" },
   gunSonu: { ok: "AsilPOS gün sonu: eksik rapor ya da e-posta tamamlandı", error: "AsilPOS gün sonu hata" },
   vardiya: { sent: "Gelecek haftanın vardiyası yazılmadı: yöneticilere bildirim gitti", nodevice: "Gelecek haftanın vardiyası yazılmadı (bildirim açık yönetici cihazı yok)", error: "Vardiya hatırlatması hata" },
-  backup: { ok: "Haftalık yedek alındı", off: "Otomatik yedek: depo yok", error: "Otomatik yedek alınamadı" },
+  backup: { ok: "Günlük yedek alındı", off: "Otomatik yedek: depo yok", error: "Otomatik yedek alınamadı" },
   quota: { warn70: "Veritabanı kotası %70'i geçti", warn90: "Veritabanı kotası %90'ı geçti", error: "Veritabanı kotası ölçülemedi" },
   muhasebe: { sent: "Muhasebe paketi gönderildi", error: "Muhasebe paketi gönderilemedi" },
   watchdog: { sent: "Sistem uyarısı e-postası gitti", error: "Sistem uyarısı e-postası gönderilemedi" },
@@ -265,7 +265,7 @@ export type CoreStep = "sync" | "digest" | "reminders" | "karaoke" | "menu" | "s
  * Yalnız çalıştığı gün yazılan adımlar (yoksa hiçbir şey yazılmaz): satış tahmini (4 Kasım 2026'da kaldırıldı; adı ve
  * metinleri eski çalışmalar okunsun diye kalır, yazan yok), ModPOS kasa föyü (29 Kasım 2026'da
  * kaldırıldı; adı ve metinleri eski çalışmalar okunsun diye kalır), fotoğraf temizliği, ay sonu sayım bildirimi, haftalık özet, süresi dolan personel istekleri, AsilPOS gün sonu,
- * otomatik haftalık yedek (alındığı ya da alınamadığı gün), veritabanı kotası (eşik geçildiği gün), muhasebe paketi
+ * otomatik günlük yedek (alındığı ya da alınamadığı gün), veritabanı kotası (eşik geçildiği gün), muhasebe paketi
  * e-postası (4 Aralık 2026'da kaldırıldı, muhasebeciye gönderim yok; adı ve metinleri eski çalışmalar okunsun diye kalır),
  * sürekli stok defteri (açılış kesinleşti, dönem mühürlendi, mühür geçici olarak bekliyor, süre yetmedi ya da hata / engel;
  * `stokDefteriStep`)
@@ -478,8 +478,8 @@ export function vardiyaStep(r: { status: "skip" | "sent"; tried: number; sent: n
 }
 
 /**
- * Otomatik haftalık yedeğin adımı (src/server/backup/auto.ts runAutoBackup; docs/YEDEK.md › Otomatik haftalık yedek):
- * yalnız yedek alındığı, alınamadığı ya da depo olmadığı gün yazılır (bu haftanın yedeği varsa adım yok). Alınamadıysa
+ * Otomatik günlük yedeğin adımı (src/server/backup/auto.ts runAutoBackup; docs/YEDEK.md › Otomatik günlük yedek):
+ * yalnız yedek alındığı, alınamadığı ya da depo olmadığı gün yazılır (bugünün yedeği varsa adım yok). Alınamadıysa
  * hata: iş "kısmen" olur, zilde "Sabah işinde bir adım hata verdi", ertesi sabahın e-postasında "Dünkü sabah işinde bir
  * adım hata verdi" olarak söylenir; ertesi sabah yeniden denenir.
  */

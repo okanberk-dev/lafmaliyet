@@ -10,7 +10,7 @@ import { openStoredBackupHandle } from "@/server/backup/auto";
 import { backupStore } from "@/server/backup/store";
 
 /**
- * Saklanan otomatik yedeğin indirilmesi (yalnız yönetici, docs/YEDEK.md › Otomatik haftalık yedek):
+ * Saklanan otomatik yedeğin indirilmesi (yalnız yönetici, docs/YEDEK.md › Otomatik günlük yedek):
  * GET /api/yedek/kayitli?t=<bağlantı>. Bağlantıyı Ayarlar › Yedek'te parola onayından sonra
  * prepareStoredBackupDownload verir (iki dakika, yalnız o kişi; dosya adı bağlantının içinde mühürlü, istekten
  * okunmaz). Deponun adresi hiçbir yere çıkmaz: dosya buradan geçer. İndirme işlem geçmişine yazılır.

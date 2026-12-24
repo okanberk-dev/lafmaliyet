@@ -205,6 +205,19 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
   // Belgenin yeri ve transferin hedefi kendi şubesinin deposudur (veri katmanı denetler): başka şubenin belgesi beklenmez
   caprazEngel("magaza_stok_belgeleri", "depo_id", "magaza_depolari", (n) => `Başka şubenin ${n} stok belgesi bu şubenin deposuna bağlı`),
   caprazEngel("magaza_stok_belgeleri", "hedef_depo_id", "magaza_depolari", (n) => `Başka şubenin ${n} stok belgesi bu şubenin deposuna bağlı`),
+  // Bölüm, onu kullanan belge, okutma ve bölüm hareketi aynı şubenindir (veri katmanı denetler)
+  caprazEngel("magaza_depo_bolumleri", "depo_id", "magaza_depolari", (n) => `Başka şubenin ${n} bölümü bu şubenin deposuna bağlı`),
+  caprazEngel("magaza_stok_belgeleri", "bolum_id", "magaza_depo_bolumleri", (n) => `Başka şubenin ${n} stok belgesi bu şubenin bölümüne bağlı`),
+  caprazEngel(
+    "magaza_stok_okutmalari",
+    "bolum_id",
+    "magaza_depo_bolumleri",
+    (n) => `Başka şubenin stok belgesinde bu şubenin bölümünden ${n} okutma var`,
+    sql`(select b.branch_id from magaza_stok_belgeleri b where b.id = c.belge_id)`,
+  ),
+  caprazEngel("magaza_stok_bolum_hareketleri", "bolum_id", "magaza_depo_bolumleri", (n) => `Başka şubenin ${n} bölüm hareketi bu şubenin bölümüne bağlı`),
+  caprazEngel("magaza_stok_bolum_hareketleri", "urun_id", "perakende_urunler", (n) => `Başka şubenin ${n} bölüm hareketi bu şubenin kataloğuna bağlı`),
+  caprazEngel("magaza_stok_bolum_hareketleri", "belge_id", "magaza_stok_belgeleri", (n) => `Başka şubenin ${n} bölüm hareketi bu şubenin stok belgesine bağlı`),
   caprazEngel(
     "perakende_ice_aktarma_urunleri",
     "urun_id",
@@ -230,7 +243,9 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
   // --- Şubenin kendi tabloları; çocuklar ebeveynden önce
   subeSil("perakende_urun_gecmisi", "katalog ürününün geçmişi (üründen önce)"),
   subeSil("perakende_ice_aktarmalar", "katalog içe aktarmaları"),
+  subeSil("magaza_stok_bolum_hareketleri", "depo bölümlerinin hareketleri (belgeden ve bölümden önce)"),
   subeSil("magaza_stok_belgeleri", "mağaza stok belgeleri"),
+  subeSil("magaza_depo_bolumleri", "depoların bölümleri (stok belgelerinden sonra, depodan önce)"),
   subeSil("magaza_depolari", "mağazanın iç depoları (stok belgelerinden sonra)"),
   subeSil("magaza_stok_ozetleri", "mağaza stok özetleri"),
   subeSil("pos_daily_sales", "kasanın günlük ürün satışları (katalogdan önce: bağı boşaltılmaya çalışılmasın)"),

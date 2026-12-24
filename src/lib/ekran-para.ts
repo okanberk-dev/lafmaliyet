@@ -125,6 +125,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/magaza/stok-cikisi/[id]": { ad: "Stok çıkışı", sinif: "parasiz" },
   // İç depolar ve depo transferi: depo adları, okutulan adet ve (yetkiliye) depodaki ürün ve adet sayısı; para yok
   "/panel/magaza/depolar": { ad: "Depolar", sinif: "parasiz" },
+  "/panel/magaza/depolar/[id]": { ad: "Deponun bölümleri", sinif: "parasiz" },
   "/panel/magaza/depo-transferi": { ad: "Depo transferi", sinif: "parasiz" },
   "/panel/magaza/depo-transferi/yeni": { ad: "Transfer aç", sinif: "parasiz" },
   "/panel/magaza/depo-transferi/[id]": { ad: "Depo transferi", sinif: "parasiz" },

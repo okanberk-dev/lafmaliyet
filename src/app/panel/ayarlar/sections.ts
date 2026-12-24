@@ -57,7 +57,7 @@ export const SETTINGS_SECTIONS = [
   { id: "asistan", label: "Asistan", icon: AudioLines },
   // Veritabanının boyutu ve kotası (Neon; %70 ve %90'da zil ve e-posta, docs/YEDEK.md › Veritabanı kotası)
   { id: "veritabani", label: "Veritabanı", icon: Database },
-  // Elle indirilen tam yedek ve otomatik haftalık yedekler (docs/YEDEK.md)
+  // Elle indirilen tam yedek ve otomatik günlük yedekler (docs/YEDEK.md)
   { id: "yedek", label: "Yedek", icon: HardDriveDownload },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[];
 

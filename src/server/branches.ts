@@ -264,6 +264,9 @@ export async function branchUsageCount(db: Pick<DB, "select" | "execute">, id: s
     s.magazaStokOzetleri,
     // Mağazanın iç depoları: deposu olan şube silinmez (yabancı anahtar da durdurur)
     s.magazaDepolari,
+    // Depoların bölümleri ve bölüm defteri (yabancı anahtar da durdurur)
+    s.magazaDepoBolumleri,
+    s.magazaStokBolumHareketleri,
     // Perakende ürün geçmişi (yabancı anahtar restrict): bugün yalnız ürünle birlikte oluşur, yine de ayrıca sayılır ki
     // ürünsüz kalan geçmiş satırı şubenin "hemen silinmesini" yabancı anahtar hatasına düşürmesin
     s.perakendeUrunGecmisi,

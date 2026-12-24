@@ -232,7 +232,7 @@ async function dosyaOlaylari(ex: Exec, belgeId: number, cihaz: string) {
 
 /**
  * Planın bağlamı: dosyanın barkodlarının ve stok kodlarının ürünleri (şubenin kataloğu, arşivdeki dahil), belgedeki ürün
- * toplamları (bütün olaylar ve bu dosyanınkiler dışındakiler), bölüm sayımının kapsamı, dosyanın önceden yazılmış olayları.
+ * toplamları (bütün olaylar ve bu dosyanınkiler dışındakiler), kategori sayımının kapsamı, dosyanın önceden yazılmış olayları.
  * Barkod önce tam eşitlikle; tam tutmayan barkod denk biçimiyle (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E) ve
  * yalnız tek ürün çıkarsa o ürüne bağlanır (`denkBul`; telefonun okutmasıyla aynı kural). Stok kodu da önce tam eşitlikle,
  * sonra ekrandaki yazımıyla (sondaki nokta sayılmaz). Geri alınan içe aktarmanın ürünü

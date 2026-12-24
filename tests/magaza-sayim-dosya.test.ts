@@ -572,7 +572,7 @@ test("plan: aynı ürün birden çok satırda toplanır; belgedeki toplam (önce
   assert.equal(sinir.satirlar[2].yazilir, true, "başka ürün 1.000.000 adetle yazılır");
 });
 
-test("plan: başka kaynaktan zaten sayılmış ürün uyarı (dosya üstüne ekler); bölüm sayımının dışı uyarı ve yine yazılır", () => {
+test("plan: başka kaynaktan zaten sayılmış ürün uyarı (dosya üstüne ekler); kategori sayımının dışı uyarı ve yine yazılır", () => {
   const p = sayimDosyaPlani(
     oku([
       ["8690000000001", null, "2", AN, null],

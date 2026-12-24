@@ -24,7 +24,7 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { numuneSeviyede } from "@/lib/perakende/stok-kasa";
 import { can } from "@/lib/roles";
 import type { SubeDili } from "@/lib/sube-tipi";
-import { ayniBelgeNoluMalKabuller, beklenenGorur, belgeGetir, fisBasligi, kasaStokDestegi, type BelgeBasligi, type BelgeDetayi } from "@/server/perakende/stok-belgesi";
+import { ayniBelgeNoluMalKabuller, beklenenGorur, belgeGetir, belgeninBolumleri, fisBasligi, kasaStokDestegi, type BelgeBasligi, type BelgeDetayi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
 
 import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
@@ -125,7 +125,9 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
     </>
   );
 
-  if (belge.durum === "taslak")
+  if (belge.durum === "taslak") {
+    // Bölüm yalnız depoda: Mağaza'daki belgede sorgu yok
+    const bolumler = belge.depo || belge.hedefDepo ? await belgeninBolumleri(kisi, belge.id, k.sube.id, [tur]) : null;
     return (
       <DilKoku dil={k.dil}>
         <div lang={k.dil} className="flex flex-col gap-3">
@@ -142,10 +144,12 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
             tur={tur}
             tamamlayabilir={!tamamlayamaz(tur, k.me.role)}
             belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: "tam", kategoriler: [], acilis: false, okutmayaAcik: belge.okutmayaAcik }}
+            {...(bolumler ? { bolumler } : {})}
           />
         </div>
       </DilKoku>
     );
+  }
 
   // Tamamlanmış, iptal ya da geri çekilmiş fiş: durum, okutulan ürünler, yetkiliye eylemler
   const [detay, kasa] = await Promise.all([belgeGetir(kisi, belge.id), belge.durum === "onaylandi" ? kasaStokDestegi(k.sube.id) : null]);
