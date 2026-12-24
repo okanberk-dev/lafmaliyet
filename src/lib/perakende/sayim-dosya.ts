@@ -569,7 +569,7 @@ export interface SayimPlanBaglami {
   skuyla: ReadonlyMap<string, PlanUrunu>;
   /** Belgede ürün başına okutmaların toplamı: bütün olaylar ve bu dosyanınkiler dışındakiler */
   mevcut: ReadonlyMap<number, { toplam: number; baska: number }>;
-  /** Bölüm sayımının kategori yolları (tam sayımda null) */
+  /** Kategori sayımının kategori yolları (tam sayımda null) */
   kapsam: readonly string[] | null;
   /** Bu dosyanın bu belgede önceden yazılmış olayları (kimliğiyle) */
   oncekiler: ReadonlyMap<string, OncekiOlay>;
@@ -701,7 +701,7 @@ function oncedenYazilmis(o: OkunanSayimSatiri, onceki: OncekiOlay, id: string, b
 /**
  * Satırların planı (önizleme ve uygulama aynısını kurar). Satır sırasıyla: okuma hataları, katalogla eşleme (barkod; barkod
  * boşsa stok kodu; bulunmazsa "bilinmeyen"), birim (adetle sayılmayan hata), an (gelecek hata, bir yıldan eski uyarı), sıfır
- * (uyarı, yazılmaz), bölüm sayımının dışı (uyarı: telefon da okutmayı kabul eder, onayda "bölümün dışında" işaretlenir),
+ * (uyarı, yazılmaz), kategori sayımının dışı (uyarı: telefon da okutmayı kabul eder, onayda "bölümün dışında" işaretlenir),
  * belirleyici kimlik (aynı dosyanın önceden yazılmış satırı yeniden yazılmaz), ürünün belgedeki toplamı (önceki olaylar dahil
  * 1.000.000'u aşan satır hata), başka kaynaktan zaten sayılmış ürün (uyarı: dosya üstüne ekler). Aynı ürün birden çok satırda
  * olabilir (bölüm bölüm sayılmış): toplanır. Yükleme belgenin ürün sayısını 12.000'in üstüne çıkarırsa dosya hatası.

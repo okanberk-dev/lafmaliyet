@@ -318,19 +318,19 @@ export function yolZinciri(yol: string | null | undefined): string[] {
 /** Açık sayımın kapsamı (veri katmanı yalnız bunu verir: adet ve beklenen yok) */
 export interface AcikSayimKapsami {
   kapsam: "tam" | "bolum";
-  /** Bölüm sayımının kategori yolları (kendisi ve altı) */
+  /** Kategori sayımının kategori yolları (kendisi ve altı) */
   kategoriler: readonly string[];
-  /** Bölüm sayımının bitiş anındaki ürünleri (bitirildiyse) */
+  /** Kategori sayımının bitiş anındaki ürünleri (bitirildiyse) */
   urunler: readonly number[] | null;
   /**
-   * Bölüm sayımına okutulmuş ürünler (kapsam dışı olanlar dahil): kapsam dışı okutma reddedilmez, satırı onaya girebilir; o
+   * Kategori sayımına okutulmuş ürünler (kapsam dışı olanlar dahil): kapsam dışı okutma reddedilmez, satırı onaya girebilir; o
    * ürünün adedi de sayan kişiye gösterilmez
    */
   okutulanlar?: readonly number[];
 }
 
 /**
- * Sayım bu ürünü kapsıyor mu: tam sayım her ürünü; bölüm sayımı kategorisini (kendisi ve altı), bitişte dondurduğu ürünü ve
+ * Sayım bu ürünü kapsıyor mu: tam sayım her ürünü; kategori sayımı kategorisini (kendisi ve altı), bitişte dondurduğu ürünü ve
  * kendisine okutulmuş her ürünü (kategorisi bölümün dışında olsa da)
  */
 export function sayimKapsar(s: AcikSayimKapsami, urun: { id: number; kategoriYolu: string | null }): boolean {

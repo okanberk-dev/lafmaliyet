@@ -5,7 +5,7 @@
  * haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E); o da yoksa barkodu olmayan, arşivde olmayan ürünün stok kodu, yalnız
  * tek ürün çıkarsa (`StokKoduEslemesi`). Sözlükte stok, beklenen ve fiyat YOK (kör sayım).
  *
- * Bölüm sayımının kategori ağacı da burada (Sayım aç ekranı; yollar KP-20 kataloğunun kategori yollarıdır).
+ * Kategori sayımının kategori ağacı da burada (Sayım aç ekranı; yollar KP-20 kataloğunun kategori yollarıdır).
  *
  * Saf: veritabanına ve Next'e bağlı değil.
  */
@@ -123,10 +123,10 @@ export class SayimSozlugu {
   }
 }
 
-// ---------------------------------------------------------------- Kategori ağacı (bölüm sayımı)
+// ---------------------------------------------------------------- Kategori ağacı (kategori sayımı)
 
 export interface KategoriDugumu {
-  /** Tam yol ("Bedroom > Bed Linen"): bölüm sayımının kapsamına bu gider */
+  /** Tam yol ("Bedroom > Bed Linen"): kategori sayımının kapsamına bu gider */
   yol: string;
   /** Son seviyenin adı ("Bed Linen") */
   ad: string;

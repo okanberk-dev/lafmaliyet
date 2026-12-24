@@ -621,8 +621,8 @@ test("kamera penceresi: kapanınca, sekme gizlenince ve bileşen kalkınca izler
   assert.match(kamera, /const kapat = \(\) => \{\s*akisiDurdur\(\);/);
   assert.match(kamera, /if \(document\.hidden\) \{[^}]*akisiDurdur\(\);/);
   assert.match(kamera, /return \(\) => \{\s*canli = false;[\s\S]*?akisiDurdur\(\);/, "bileşen kalkınca");
-  // Esc ve Android'in geri hareketi: tuş takımı açıksa önce onu kapatır
-  assert.match(kamera, /onCancel=\{\(e\) => \{\s*e\.preventDefault\(\);\s*if \(tuslar\) tuslariKapat\(\);\s*else kapat\(\);/, "Esc");
+  // Esc ve Android'in geri hareketi: seçim listesi (deponun bölümü) ya da tuş takımı açıksa önce onu kapatır
+  assert.match(kamera, /onCancel=\{\(e\) => \{\s*e\.preventDefault\(\);\s*if \(secimAcik\) secimiKapat\(\);\s*else if \(tuslar\) tuslariKapat\(\);\s*else kapat\(\);/, "Esc");
   // Aynı anda tek algılama; duraklatılınca, tuş takımı açıkken ve ekran ararken döngü durur
   assert.match(kamera, /if \(!canli \|\| !tespit \|\| mesgul \|\| bekleme\.current \|\| document\.hidden \|\| !akis\.current\) return;/);
   const kutu = read("src/components/barkod/okutma-kutusu.tsx");
@@ -881,4 +881,16 @@ test("okunamayan kod: ekranın katalogdan tanıdığı kod okutma sayılır (boz
   assert.match(ekran, /useBarkodOkuyucu\(\{[^}]*onHata: okunamadi, taniyor/);
   assert.match(ekran, /<OkunamayanKod\.Provider value=\{okunamayan\}>\s*<OkutmaKutusu /);
   assert.match(ekran, /okunamadiMetni\(h\.neden, dil\)/);
+});
+
+test("kamera penceresinde deponun bölümü: yalnız ekran verince çizilir; liste açıkken okutma durur, kapanınca sürer", () => {
+  const kamera = read("src/components/barkod/kamera-okutma.tsx");
+  // Verilmeyen ekranda (kafe, Ürün bul, okutmasız kutular) düğme ve liste yok
+  assert.match(kamera, /\{gorunum\?\.secim \? \(\s*<button/);
+  assert.match(kamera, /\{secimAcik && gorunum\?\.secim \? \(/);
+  assert.match(kamera, /bekleme\.current = [^;]*yeni\.secim;/);
+  assert.match(kamera, /const secimiAc = \(\) => \{\s*setSecimAcik\(true\);\s*bekletmeyiDegistir\(\{ secim: true \}\);/);
+  assert.match(kamera, /const secimiKapat = \(\) => \{\s*setSecimAcik\(false\);\s*bekletmeyiDegistir\(\{ secim: false \}\);/);
+  const ekran = read("src/components/magaza/sayim-ekrani.tsx");
+  assert.match(ekran, /\.\.\.\(bolumVar\s*\? \{\s*secim: \{/, "bölümü olmayan belgede alan yok");
 });

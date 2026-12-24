@@ -75,6 +75,8 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   // İç depolar: transfer sayanın (toplam değişmez), Depolar yetkilinin
   "depo-transferi": ["✓", "✓", "✓", "✗"],
   depolar: ["✓", "✓", "✗", "✗"],
+  // Depo bölümleri: düzenlemek yetkilinin, okuturken seçmek sayanın
+  "depo-bolumleri": ["✓", "✓", "✗", "✗"],
   urunler: ["✓ alış maliyetiyle", "✓ alış maliyetsiz", "✗", "✗"],
   "ice-aktar": ["✓", "✓ alış maliyeti sütunu yazılmaz", "✗", "✗"],
   "urun-bul": ["✓", "✓", "✓", "✗"],
@@ -92,6 +94,8 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   "transfer-yaz": ["✓", "✓", "✓ kaynak uyarısını görmez", "✗"],
   "yer-sec": ["✓", "✓", "✓", "✗"],
   "depo-yonet": ["✓", "✓", "✗", "✗"],
+  "bolum-sec": ["✓", "✓", "✓ bölümde kaç adet olduğunu görmez", "✗"],
+  "bolum-yonet": ["✓", "✓", "✗", "✗"],
   "urun-yaz": ["✓", "✓ kendi mağazasının", "✗", "✗"],
   fiyat: ["✓", "✓ kendi mağazasının (kafede fiyat yalnız yöneticinin)", "✗", "✗"],
   etiket: ["✓", "✓", "✗", "✗"],
@@ -241,7 +245,7 @@ test("kaynak: her mağaza sayfası tablodaki ekran satırının yeteneğiyle kap
   }
 });
 
-const EYLEM_DOSYALARI = ["stok-belgesi", "magaza-sayim", "magaza-sayim-dosya", "magaza-mal-kabul-dosya", "magaza-urun", "magaza-ice-aktarma", "magaza-depo"].map((d) => `src/server/actions/${d}.ts`);
+const EYLEM_DOSYALARI = ["stok-belgesi", "magaza-sayim", "magaza-sayim-dosya", "magaza-mal-kabul-dosya", "magaza-urun", "magaza-ice-aktarma", "magaza-depo", "magaza-depo-bolumu"].map((d) => `src/server/actions/${d}.ts`);
 
 /** Sunucu eylemleri ve kapılarının yeteneği */
 function eylemKapilari(): Map<string, Capability> {

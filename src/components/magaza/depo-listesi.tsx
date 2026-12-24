@@ -1,16 +1,18 @@
 "use client";
 
-import { Archive, ArchiveRestore, Pencil, Plus, Warehouse } from "lucide-react";
+import { Archive, ArchiveRestore, LayoutGrid, Pencil, Plus, Warehouse } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { DEPO_AD_EN_COK, DEPO_EN_COK, DEPO_KOD_EN_COK, DEPO_NOT_EN_COK } from "@/lib/perakende/ic-depo";
+import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { depoHataKodu, icDepoMetinleri, type DepoHataKodu } from "@/lib/perakende/ic-depo-metin";
+import { depoYolu } from "@/lib/perakende/magaza-ekranlari";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { magazaDepoArsivle, magazaDepoGeriAl, magazaDepoKaydet } from "@/server/actions/magaza-depo";
@@ -20,7 +22,7 @@ import { Uyari } from "./sayim-bitir";
 /*
  * Depolar ekranının listesi ve formu (İç depolar; docs/MAGAZA-STOK.md › İç depolar ve depo transferi). Yalnız yetkili
  * (`stok.onay`) açar. Her satır: ad, kod, not, "Arşivde" rozeti, kasanın son özetinden depodaki ürün ve adet (kasa dağılımı
- * bildirmediyse "Kasadan henüz gelmedi"), Düzenle ve Arşivle / Arşivden çıkar. "Yeni depo" aynı formu açar. Kural (ad ve kod
+ * bildirmediyse "Kasadan henüz gelmedi"), "Bölümler (n)" (depo-bolumleri.tsx), Düzenle ve Arşivle / Arşivden çıkar. "Yeni depo" aynı formu açar. Kural (ad ve kod
  * tekilliği, "Mağaza" adının ayrılmışlığı, 50 sınırı, arşiv kuralı) sunucuda; cümle şubenin dilinde (depoHataKodu)
  */
 
@@ -32,6 +34,8 @@ export interface DepoListesiSatiri {
   arsiv: boolean;
   urun: number | null;
   adet: number | null;
+  /** Etkin bölüm sayısı */
+  bolum: number;
 }
 
 type Form = { id: number | null; ad: string; kod: string; not: string };
@@ -180,7 +184,7 @@ export function DepoListesi({ sube, dil, depolar }: { sube: string; dil: SubeDil
                 formu(d.id)
               ) : (
                 <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 basis-40">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className={cn("font-medium [overflow-wrap:anywhere]", d.arsiv ? "text-ink-mute" : "text-ink")}>{d.ad}</span>
                       {d.kod ? <span className="font-mono text-xs text-ink-mute">{d.kod}</span> : null}
@@ -191,7 +195,11 @@ export function DepoListesi({ sube, dil, depolar }: { sube: string; dil: SubeDil
                       {d.urun == null || d.adet == null ? m.dagilimYok : d.urun === 0 ? m.bosDepo : m.urunAdet(d.urun, d.adet)}
                     </p>
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-2">
+                  <div className="flex max-w-full min-w-0 flex-wrap gap-2">
+                    <ButtonLink href={depoYolu(d.id)} variant="secondary" size="sm" data-depo-bolumleri={d.bolum}>
+                      <LayoutGrid size={14} aria-hidden="true" />
+                      {depoBolumuMetinleri(dil).baglanti(d.bolum)}
+                    </ButtonLink>
                     <Button
                       type="button"
                       variant="secondary"

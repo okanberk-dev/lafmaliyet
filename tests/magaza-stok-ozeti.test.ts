@@ -463,9 +463,11 @@ test("indirme kaynağı: eylem stok.onay kapısıyla, yazmaz; düğme yalnız ö
   const sayfa = read("src/app/panel/magaza/stok/page.tsx");
   assert.match(sayfa, /actions=\{veri\.ozet && veri\.toplam > 0 \? <StokOzetiIndir /);
   // İç depolar: dosya ekrandaki yerin listesidir (adresin yazımıyla gider, eylem aynı okuyucuyla çözer)
-  assert.match(sayfa, /yer=\{yerSorgusu\(veri\.yer\)\} \/> : undefined\}/);
-  assert.match(dugme, /magazaStokOzetiDosyasi\(subeId, \{ suzgec, arama: q, deneme, yer \}\)/);
+  assert.match(sayfa, /yer=\{yerSorgusu\(veri\.yer\)\} bolum=\{veri\.bolum \? bolumSorgusu\(veri\.bolum\.secili\) : null\} \/> : undefined\}/);
+  assert.match(dugme, /magazaStokOzetiDosyasi\(subeId, \{ suzgec, arama: q, deneme, yer, bolum \}\)/);
   assert.match(eylem, /yer: yerSorgusuOku\(s\.yer\)/);
+  // Depo bölümleri: bölüm de ekrandaki seçimdir
+  assert.match(eylem, /bolum: bolumSorgusuOku\(s\.bolum\)/);
   // Veri katmanı: dosya ekranla aynı okuma ve süzgeçten (sayfa yok), sınırda reddeder, maliyetler yalnız yöneticide
   const veri = read("src/server/perakende/stok-ozeti.ts");
   assert.equal(veri.match(/stokOzetiSuz\(/g)?.length, 1, "süzgeç tek yerde (ekran ve dosya ortak)");

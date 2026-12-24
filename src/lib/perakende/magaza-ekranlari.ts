@@ -43,6 +43,11 @@ export function malKabulDosyaYolu(belgeId: number): string {
   return `${MAGAZA_MAL_KABUL_YOLU}/${belgeId}/dosya`;
 }
 
+/** Deponun bölümleri (stok.onay): menüde ve palette yok, Depolar listesinden açılır */
+export function depoYolu(id: number): string {
+  return `${MAGAZA_DEPOLAR_YOLU}/${id}`;
+}
+
 /** Ürünün Ürünler'deki sayfası */
 export function urunYolu(id: number): string {
   return `${MAGAZA_URUNLER_YOLU}/${id}`;

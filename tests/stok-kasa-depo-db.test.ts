@@ -433,4 +433,46 @@ describe("iç depolar ve depo transferi, kasa uçlarında (seviye 3)", { skip: !
     const gec = await iste("olaylar", "mombasa", { govde: { ...govde, olaylar: [{ ...govde.olaylar[0], id: randomUUID() }] } });
     assert.deepEqual([gec.durum, gec.govde], [409, { error: "belge_kapali" }]);
   });
+
+  test("depo bölümleri kasa uçlarında görünmez: bölümlü ve bölümsüz aynı belgenin listesi, bağlantısı ve bildirim yanıtı bayt bayt aynı", async () => {
+    const bl = await import("../src/server/perakende/depo-bolumu");
+    const raf = (await bl.bolumKaydet(ana, "nairobi", depo.arka, { ad: "Raf A1" }, db)).id;
+    const bolumlu = (await b.belgeAc(ana, "nairobi", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-77", tedarikciAdi: "Acme Textiles", depo: depo.arka, bolum: raf }, db)).id;
+    await okut(bolumlu, urun.bej, 3);
+    await b.belgeyiTamamla(ana, bolumlu, db);
+    const { bolumId, updatedAt } = await belgeOku(bolumlu);
+    assert.equal(bolumId, raf);
+    const okuma = async () => {
+      const l = (await liste("3")).govde as Record<string, unknown>;
+      return JSON.stringify([{ ...l, simdi: null }, (await baglanti("nairobi", "3")).govde.stok, JSON.stringify((await liste("2")).govde.belgeler)]);
+    };
+    await okuma(); // kasa belgeyi sahiplenir
+    const once = await okuma();
+    assert.ok(once.includes(`"id":${bolumlu},`), "belge listede");
+    assert.ok(!once.includes("Raf A1") && !/bolum/i.test(once.replaceAll('"kapsam":"bolum"', "")), "bölüm hatta yok");
+    // Aynı belge, bölümü hiç seçilmemiş gibi
+    await db.update(s.magazaStokOkutmalari).set({ bolumId: null, bolum: null }).where(eq(s.magazaStokOkutmalari.belgeId, bolumlu));
+    await db.update(s.magazaStokBelgeleri).set({ bolumId: null, updatedAt }).where(eq(s.magazaStokBelgeleri.id, bolumlu));
+    assert.equal(await okuma(), once);
+    await db.update(s.magazaStokOkutmalari).set({ bolumId: raf, bolum: "Raf A1" }).where(eq(s.magazaStokOkutmalari.belgeId, bolumlu));
+    await db.update(s.magazaStokBelgeleri).set({ bolumId: raf, updatedAt }).where(eq(s.magazaStokBelgeleri.id, bolumlu));
+
+    // Uygulandı bildiriminin yanıtı da aynı; bölümlere yazım yalnız panelde
+    const bolumsuz = (await b.belgeAc(ana, "nairobi", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-78", tedarikciAdi: "Acme Textiles", depo: depo.arka }, db)).id;
+    await okut(bolumsuz, urun.bej, 3);
+    await b.belgeyiTamamla(ana, bolumsuz, db);
+    await liste("3");
+    const yanitlar: string[] = [];
+    for (const id of [bolumlu, bolumsuz]) {
+      const r = await iste("uygulandi", "nairobi", { govde: await uygulandiGovdesi(id, { uygulanan: [[urun.bej, 3]] }) });
+      assert.equal(r.durum, 200, JSON.stringify(r.govde));
+      yanitlar.push(JSON.stringify({ ...r.govde, simdi: null }));
+      assert.equal((await belgeOku(id)).durum, "uygulandi");
+    }
+    assert.equal(yanitlar[0], yanitlar[1]);
+    assert.deepEqual(
+      (await db.select().from(s.magazaStokBolumHareketleri)).map((x) => [x.belgeId, x.bolumId, x.urunId, x.miktar]),
+      [[bolumlu, raf, urun.bej, 3]],
+    );
+  });
 });

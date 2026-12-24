@@ -34,7 +34,6 @@ import {
   depoBakiyeleriOku,
   depoKaydetSemasi,
   depoKoduYaz,
-  dagilimMetni,
   kaynakFazlalari,
   TRANSFER_AYNI_YER,
   urunDagilimi,
@@ -260,11 +259,16 @@ test("Ürün bul'un dağılımı: yalnız dağılım biliniyor ve ürünün depo
   // Sıfır kayıt yazılmaz; yalnız sıfır kaydı olan ürünün dağılımı yok
   assert.equal(urunDagilimi(13, 2, [[4, 13, 0]], depolar), null);
 
-  const tr = IC_DEPO_METINLERI.tr.yer;
-  const en = IC_DEPO_METINLERI.en.yer;
-  const sayi = (n: number) => n.toLocaleString("tr-TR");
-  assert.equal(dagilimMetni({ magaza: 4, depolar: [{ id: 4, ad: "Arka depo", miktar: 12 }] }, tr.magaza, sayi), "Mağaza 4 · Arka depo 12");
-  assert.equal(dagilimMetni({ magaza: -1, depolar: [{ id: 4, ad: "Back room", miktar: 2.5 }, { id: 2, ad: "Upstairs", miktar: 1 }] }, en.magaza, (n) => n.toLocaleString("en-GB")), "Shop floor -1 · Back room 2.5 · Upstairs 1");
+  // Deponun bölümlerine dağılımı verilirse satırına eklenir; miktarı sıfır olup bölümlerinde stok kalan depo da listelenir
+  const pay = (miktar: number) => ({ id: 7, ad: "Raf A1", arsiv: false, miktar });
+  assert.deepEqual(urunDagilimi(10, 17, dagilim, depolar, (id, q) => (id === 4 ? [pay(q)] : [])), {
+    magaza: 4,
+    depolar: [{ id: 4, ad: "Arka depo", miktar: 12, bolumler: [pay(12)] }, { id: 2, ad: "Üst kat", miktar: 1 }],
+  });
+  assert.deepEqual(urunDagilimi(12, 5, dagilim, depolar, (id) => (id === 4 ? [pay(3), { id: null, ad: "", arsiv: false, miktar: -3 }] : [])), {
+    magaza: 5,
+    depolar: [{ id: 4, ad: "Arka depo", miktar: 0, bolumler: [pay(3), { id: null, ad: "", arsiv: false, miktar: -3 }] }],
+  });
 });
 
 test("yer metinleri: iki dilde aynı anahtarlar, terim tablosunun yazımı, İngilizcede Türkçe harf yok", () => {

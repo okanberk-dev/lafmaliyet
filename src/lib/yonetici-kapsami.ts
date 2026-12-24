@@ -240,6 +240,7 @@ export const KAPSAMLI_YUZEYLER: Readonly<Record<string, YuzeySinifi>> = {
   "/panel/magaza/depo-transferi/[id]": "sube",
   "/panel/magaza/depo-transferi": "sube",
   "/panel/magaza/depo-transferi/yeni": "sube",
+  "/panel/magaza/depolar/[id]": "sube",
   "/panel/magaza/depolar": "sube",
   "/panel/magaza/mal-kabul/[id]": "sube",
   "/panel/magaza/mal-kabul/[id]/dosya": "sube",
@@ -281,6 +282,11 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   // Şube seçici: yalnız kişinin açık şubeleri ve "Tümü" (şubelerinin toplamı)
   "src/server/actions/branches.ts#chooseBranchScope": "sube",
   // Mağaza: şube ve belge veri katmanında kişinin şubeleriyle denetlenir (src/server/perakende/kisi.ts › magazayiGorur)
+  "src/server/actions/magaza-depo-bolumu.ts#magazaDepoBolumleriListele": "sube",
+  "src/server/actions/magaza-depo-bolumu.ts#magazaDepoBolumuKaydet": "sube",
+  "src/server/actions/magaza-depo-bolumu.ts#magazaDepoBolumuArsivle": "sube",
+  "src/server/actions/magaza-depo-bolumu.ts#magazaDepoBolumuGeriAl": "sube",
+  "src/server/actions/magaza-depo-bolumu.ts#magazaOkutmaBolumuDegistir": "sube",
   "src/server/actions/magaza-depo.ts#magazaDepolariListele": "sube",
   "src/server/actions/magaza-depo.ts#magazaDepoKaydet": "sube",
   "src/server/actions/magaza-depo.ts#magazaDepoArsivle": "sube",

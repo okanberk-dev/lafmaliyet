@@ -243,6 +243,8 @@ test("kayıt: sınıflar; hazır listesi Bugün ve mağazanın ürün ekranları
     "/panel/magaza/depo-transferi/[id]",
     "/panel/magaza/depo-transferi/yeni",
     "/panel/magaza/depolar",
+    // Deponun bölümleri: yalnız ürün ve adet
+    "/panel/magaza/depolar/[id]",
     "/panel/magaza/mal-kabul",
     "/panel/magaza/mal-kabul/[id]",
     "/panel/magaza/mal-kabul/[id]/dosya",

@@ -87,6 +87,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
   let malKabulDosyaEylemi: typeof import("../src/server/actions/magaza-mal-kabul-dosya");
   let belge: typeof import("../src/server/actions/stok-belgesi");
   let depo: typeof import("../src/server/actions/magaza-depo");
+  let bolum: typeof import("../src/server/actions/magaza-depo-bolumu");
   let stokKasa: typeof import("../src/server/perakende/stok-kasa");
   let dosyaIndir: typeof import("../src/server/actions/magaza-stok-ozeti");
   let veri: typeof import("../src/server/perakende/stok-belgesi");
@@ -161,6 +162,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     malKabulDosyaEylemi = await import("../src/server/actions/magaza-mal-kabul-dosya");
     belge = await import("../src/server/actions/stok-belgesi");
     depo = await import("../src/server/actions/magaza-depo");
+    bolum = await import("../src/server/actions/magaza-depo-bolumu");
     stokKasa = await import("../src/server/perakende/stok-kasa");
     dosyaIndir = await import("../src/server/actions/magaza-stok-ozeti");
     veri = await import("../src/server/perakende/stok-belgesi");
@@ -398,6 +400,10 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     await giris("genel");
     const oteki = await depo.magazaDepoKaydet(MOMBASA, { ad: "Mombasa store room", kod: null, not: null });
     assert.ok(oteki.ok, JSON.stringify(oteki));
+    const otekiRaf = await bolum.magazaDepoBolumuKaydet(MOMBASA, oteki.data.id, { ad: "Mombasa shelf" });
+    assert.ok(otekiRaf.ok, JSON.stringify(otekiRaf));
+    const otekiFis = await belge.stokBelgesiAc(MOMBASA, { tur: "transfer", hedefDepo: oteki.data.id });
+    assert.ok(otekiFis.ok, JSON.stringify(otekiFis));
 
     await giris("l");
     const arka = await depo.magazaDepoKaydet(NAIROBI, { ad: "Back room", kod: "BR", not: null });
@@ -409,6 +415,15 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     const tr = await belge.stokBelgesiAc(NAIROBI, { tur: "transfer", hedefDepo: arka.data.id });
     assert.ok(tr.ok, JSON.stringify(tr));
     assert.ok((await belge.stokOkutmalariGonder(tr.data.id, { cihaz: "tel-0123456789abcdef0001", cihazAdi: null, gonderim: simdi(), olaylar: [olay("8680000000013", 2)] })).ok, "transfer okutması");
+    // Deponun bölümleri: ekle, listele, okutmaların bölümünü değiştir, arşivle, geri getir
+    const raf = await bolum.magazaDepoBolumuKaydet(NAIROBI, arka.data.id, { ad: "Shelf 1" });
+    assert.ok(raf.ok, JSON.stringify(raf));
+    const raflar = await bolum.magazaDepoBolumleriListele(NAIROBI, arka.data.id);
+    assert.deepEqual(raflar.ok && raflar.data.bolumler.map((x) => x.ad), ["Shelf 1"]);
+    assert.ok((await bolum.magazaOkutmaBolumuDegistir(tr.data.id, { kaynakBolumId: null }, raf.data.id)).ok, "okutmaların bölümü");
+    assert.ok((await bolum.magazaOkutmaBolumuDegistir(tr.data.id, { kaynakBolumId: raf.data.id }, null)).ok, "Bölümsüz'e");
+    assert.ok((await bolum.magazaDepoBolumuArsivle(NAIROBI, arka.data.id, raf.data.id)).ok, "bölüm arşivi");
+    assert.ok((await bolum.magazaDepoBolumuGeriAl(NAIROBI, arka.data.id, raf.data.id)).ok, "bölüm geri");
     assert.ok((await belge.stokBelgesiniTamamla(tr.data.id)).ok, "transfer tamam");
     assert.deepEqual(await belge.stokBelgesiAc(NAIROBI, { tur: "transfer", hedefDepo: oteki.data.id }), { ok: false, error: DEPO_YOK }, "öteki mağazanın deposu yok sayılır");
     const indir = await dosyaIndir.magazaStokOzetiDosyasi(NAIROBI, { yer: String(arka.data.id) });
@@ -424,6 +439,8 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     assert.ok(cevir.ok, JSON.stringify(cevir));
     assert.equal((await db.select({ acilis: s.magazaStokBelgeleri.acilis }).from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, sayim.id)))[0].acilis, true);
 
+    const otekiBolumler = () => db.select().from(s.magazaDepoBolumleri).where(eq(s.magazaDepoBolumleri.branchId, MOMBASA));
+    const bolumOnce = JSON.stringify(await otekiBolumler());
     const once = JSON.stringify([await mombasaSatirlari(), await db.select().from(s.magazaDepolari).where(eq(s.magazaDepolari.branchId, MOMBASA))]);
     for (const k of ["l", "n"] as const) {
       await giris(k);
@@ -433,9 +450,14 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
         ["arşivle", await depo.magazaDepoArsivle(MOMBASA, oteki.data.id)],
         ["geri al", await depo.magazaDepoGeriAl(MOMBASA, oteki.data.id)],
         ["transfer", await belge.stokBelgesiAc(MOMBASA, { tur: "transfer", hedefDepo: oteki.data.id })],
+        ["bölümleri listele", await bolum.magazaDepoBolumleriListele(MOMBASA, oteki.data.id)],
+        ["bölüm kaydet", await bolum.magazaDepoBolumuKaydet(MOMBASA, oteki.data.id, { ad: "x" })],
+        ["bölüm arşivle", await bolum.magazaDepoBolumuArsivle(MOMBASA, oteki.data.id, otekiRaf.data.id)],
+        ["bölüm geri al", await bolum.magazaDepoBolumuGeriAl(MOMBASA, oteki.data.id, otekiRaf.data.id)],
       ] as const)
         assert.deepEqual(r, { ok: false, error: veri.STOK_BASKA_SUBE }, `${k}: ${ad}`);
       assert.deepEqual(await belge.stokSayiminiAcilisaCevir(mombasaSayimi), { ok: false, error: veri.BELGE_YOK }, `${k}: açılışa çevir`);
+      assert.deepEqual(await bolum.magazaOkutmaBolumuDegistir(otekiFis.data.id, { kaynakBolumId: null }, otekiRaf.data.id), { ok: false, error: veri.BELGE_YOK }, `${k}: okutmaların bölümü`);
       const d = await dosyaIndir.magazaStokOzetiDosyasi(MOMBASA, {});
       assert.equal(d.ok, false, `${k}: stok listesi`);
       sizmaz(d, `${k}: stok listesi`);
@@ -444,6 +466,8 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     // Kendi mağazasının kapısından öteki mağazanın deposu düzenlenmez
     assert.deepEqual(await depo.magazaDepoArsivle(NAIROBI, oteki.data.id), { ok: false, error: DEPO_YOK });
     assert.equal(JSON.stringify([await mombasaSatirlari(), await db.select().from(s.magazaDepolari).where(eq(s.magazaDepolari.branchId, MOMBASA))]), once, "öteki mağazada hiçbir satır değişmedi");
+    assert.equal((await bolum.magazaDepoBolumleriListele(NAIROBI, oteki.data.id)).ok, false, "öteki mağazanın deposu yok sayılır");
+    assert.equal(JSON.stringify(await otekiBolumler()), bolumOnce, "öteki mağazanın bölümleri değişmedi");
   });
 
   test("sayfa kapısı: L'de çerez ne olursa olsun kendi mağazası; N'de kafe kapısı; genel yönetici ve müdür bugünkü gibi", async () => {

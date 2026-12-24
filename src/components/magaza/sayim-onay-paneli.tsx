@@ -7,6 +7,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
+import { Checkbox } from "@/components/ui/form";
+import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type BilinmeyenKodlar, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
@@ -27,7 +29,9 @@ import { BilinmeyenKodUyarisi, genelMetin, Uyari } from "./sayim-bitir";
  * `para` verildiyse pencere eksiğin, fazlanın ve net değeri (yalnız fark), Sıfırla seçiliyse sıfırlanacakların değerini ve
  * sıfırlama dahil net değeri (işlem geçmişinin "net"iyle aynı anlam), maliyeti girilmemiş ürün sayısını gösterir (ikisi de
  * önceden hesaplı; seçim istemcide). Müdürün penceresi değersiz haliyle aynı. Mağazada uygulanmış sayım yokken açılış sayımı
- * olmayan sayımda (`acilisDegil`) pencere "Bu açılış sayımı değil…" der; çevirme sayfadaki uyarıda (acilis-uyarisi.tsx)
+ * olmayan sayımda (`acilisDegil`) pencere "Bu açılış sayımı değil…" der; çevirme sayfadaki uyarıda (acilis-uyarisi.tsx).
+ * Bölümlü depo sayımında onayın sıfırlayacağı bölümler (`bosalacakBolumler`) ürün ve adediyle sayılır; "Bu bölümler gerçekten
+ * boş" işaretlenmeden Onayla kapalı
  */
 
 export interface OnayOzeti {
@@ -54,6 +58,7 @@ export function SayimOnayPaneli({
   para,
   acilisDegil = false,
   bilinmeyen,
+  bosalacakBolumler = [],
 }: {
   belgeId: number;
   surum: number;
@@ -65,6 +70,8 @@ export function SayimOnayPaneli({
   acilisDegil?: boolean;
   /** Katalogda karşılığı olmayan kodlar (pencerede ilk beşi) */
   bilinmeyen?: BilinmeyenKodlar;
+  /** Onayla sıfırlanacak depo bölümleri */
+  bosalacakBolumler?: readonly { ad: string; urun: number; adet: number }[];
 }) {
   const om = onayMetinleri(dil);
   const router = useRouter();
@@ -74,7 +81,10 @@ export function SayimOnayPaneli({
   const [bekliyor, basla] = useActionTransition();
   // Kasada hiçbir karşılığı olmayan sayımda sorulacak karar da yok: yol sayımı yeniden açmak
   const sor = !ozet.hicbiriKasadaYok && kararGerekli(ozet.sayilmayan);
-  const etkin = onayDugmesiEtkin({ durum: "incelemede", sayilmayan: ozet.sayilmayan, karar, bekliyor, hicbiriKasadaYok: ozet.hicbiriKasadaYok });
+  const [bolumlerBos, setBolumlerBos] = useState(false);
+  const bolumOnayi = bosalacakBolumler.length === 0 || bolumlerBos;
+  const bm = depoBolumuMetinleri(dil);
+  const etkin = bolumOnayi && onayDugmesiEtkin({ durum: "incelemede", sayilmayan: ozet.sayilmayan, karar, bekliyor, hicbiriKasadaYok: ozet.hicbiriKasadaYok });
   const gidecek = gonderilecekKarar(ozet.sayilmayan, karar);
   const { degisecek, sifirlanacak } = kararlaDegisen(ozet, gidecek);
   const deger = ozet.deger && para ? ozet.deger : null;
@@ -131,6 +141,18 @@ export function SayimOnayPaneli({
           {secenek("degistirme", om.degistirme, om.degistirmeAciklama)}
           {secenek("sifirla", om.sifirla, om.sifirlaAciklama(ozet.sayilmayanBeklenen))}
         </fieldset>
+      ) : null}
+      {bosalacakBolumler.length ? (
+        <div className="flex flex-col gap-1.5 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" data-bosalacak-bolumler={bosalacakBolumler.length}>
+          <ul className="flex flex-col gap-1">
+            {bosalacakBolumler.map((b) => (
+              <li key={b.ad} className="[overflow-wrap:anywhere] tabular-nums">
+                {bm.sayim.bosalacak(b.ad, b.urun, b.adet)}
+              </li>
+            ))}
+          </ul>
+          <Checkbox label={bm.sayim.onayKutusu} checked={bolumlerBos} onChange={(e) => setBolumlerBos(e.target.checked)} className="min-h-11" data-bolumler-bos="" />
+        </div>
       ) : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <Button variant="primary" size="lg" disabled={!etkin} onClick={() => setAcik(true)} data-onayla="">

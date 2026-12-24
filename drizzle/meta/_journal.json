@@ -1093,6 +1093,13 @@
       "when": 1798075524168,
       "tag": "0155_gun_sonu_epostasi_rapor_hali",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1798118685768,
+      "tag": "0156_magaza_depo_bolumleri",
+      "breakpoints": true
     }
   ]
 }

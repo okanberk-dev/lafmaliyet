@@ -388,12 +388,12 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
     const acilis = await sayim({ durum: "uygulandi", bitti: new Date("2026-12-01T10:00:00Z"), acilis: true, egitim: false });
     let r = await so.stokOzetiEkrani(kisi.mudur, "nairobi", {}, db);
     assert.deepEqual([r.sonSayim, r.acilisYapildi], [{ id: acilis, an: "2026-12-01T10:00:00.000Z", bolum: false }, true]);
-    // Deneme kipinde uygulanan bölüm sayımı ve iptal edilen sayım sayılmaz
+    // Deneme kipinde uygulanan kategori sayımı ve iptal edilen sayım sayılmaz
     await sayim({ durum: "uygulandi", bitti: new Date("2026-12-10T10:00:00Z"), kapsam: "bolum", egitim: true });
     await sayim({ durum: "iptal", bitti: new Date("2026-12-11T10:00:00Z") });
     r = await so.stokOzetiEkrani(kisi.mudur, "nairobi", {}, db);
     assert.equal(r.sonSayim?.id, acilis);
-    // Onaylı (kasa henüz uygulamadı) bölüm sayımı en son
+    // Onaylı (kasa henüz uygulamadı) kategori sayımı en son
     const bolum = await sayim({ durum: "onaylandi", bitti: new Date("2026-12-12T08:30:00Z"), kapsam: "bolum" });
     r = await so.stokOzetiEkrani(kisi.mudur, "nairobi", {}, db);
     assert.deepEqual(r.sonSayim, { id: bolum, an: "2026-12-12T08:30:00.000Z", bolum: true });
