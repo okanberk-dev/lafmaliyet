@@ -1219,7 +1219,8 @@ onay, düğmeler ve belgeler bugünkü gibi çalışır.
 - Denemede uygulanmış mal kabul, çıkış ve transferin notu, seviye 4'ün altındaki kasa hâlâ denemedeyken belgeyi yeniden girmemeyi
   ve beklemeyi söyler; kasa gerçek kullanımdayken (temiz başlangıç, eski kasa) eski not kalır. Seviye 4'ün altında deneme kipinde hesaplanan sayımın notu ve açılış sayımının reddi denemenin
   bitmesinden söz etmez.
-- Testler: `tests/deneme-uyarisi.test.ts`, `tests/deneme-uyarisi-db.test.ts`, `tests/devir-seviyesi-db.test.ts`.
+- Testler: `tests/deneme-uyarisi.test.ts`, `tests/deneme-uyarisi-db.test.ts`, `tests/devir-seviyesi-db.test.ts`,
+  sayfaların çizimi `tests/devir-ekranlari-db.test.ts`.
 
 ### Süzgeç, arama, sayfa
 
