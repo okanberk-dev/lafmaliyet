@@ -813,11 +813,46 @@ yerinde "Asil yönetim paneli" yazar, gönderen adı "Asil Panel" olur (`src/lib
 Marina'nın gün sonunu L'Affogato markasıyla, mağazanınkini markasız alır; adres hangi listelerde olursa olsun değişmez.
 
 - **Kafeler değişmedi:** Tuzla'nın, Marina'nın, şubesiz personelin, yöneticilerin ve işletme genelinin e-postaları bayt bayt aynı.
-- **Değişmeyen:** gönderen adresi (doğrulanmış alan adı tektir) ve bağlantıların adresi panelin bugünkü alan adıdır; dil Türkçe
-  kalır. Var olan hesapların adı değişmez; yeni İngilizce şubenin hesabı yalnız şubenin adını alır (`subeHesapAdi`). Kasa
+- **Değişmeyen:** gönderen adresi (doğrulanmış alan adı tektir) ve bağlantıların adresi panelin bugünkü alan adıdır; dil
+  markadan bağımsızdır (aşağıda). Var olan hesapların adı değişmez; yeni İngilizce şubenin hesabı yalnız şubenin adını alır (`subeHesapAdi`). Kasa
   raporunun ekrandaki WhatsApp metni yurt dışı şubesinde hiç çizilmez.
 - **Testler:** `tests/eposta-marka.test.ts`, `tests/eposta-marka-db.test.ts`, `tests/para-cikti-db.test.ts` (mağazanın gün sonu,
   kasa raporu, sabah ve haftalık e-postaları gerçek gönderim yoluyla).
+
+## Alıcının dili (24 Aralık 2026)
+
+Her e-posta, telefon bildirimi ve zil satırı alıcının dilindedir ([DIL.md](DIL.md)); marka kuralından (yukarıda) bağımsızdır.
+
+| Alıcı | Dil |
+| --- | --- |
+| Paneldeki hesap | kendi seçtiği dil; seçmediyse İngilizce şubeye kilitli müdür ve personelde, bütün şubeleri İngilizce olan sınırlı yöneticide İngilizce; öbür herkeste Türkçe |
+| Hesabı olmayan adres, yalnız bir şubeyi anlatan e-posta (gün sonu, kasa raporu, fotoğraf, Pavo, şube kurulumu, o şubenin sabah e-postası) | şubenin dili |
+| Hesabı olmayan adres, öbür e-postalar | Türkçe |
+| WhatsApp gün sonu metni | raporun şubesinin dili, okuyana göre değişmez |
+
+- **Bir ileti dil başına bir kez kurulur.** Konu, gelen kutusundaki ön izleme, `lang`, gövde, düğmeler ve düz metin aynı dildedir. Alıcıların dili
+  farklıysa iki ayrı e-posta gider, kimse öbürünün dilinde almaz (`dileGoreGonder`, `src/server/notify/dile-gore.ts`). Bütün alıcılar
+  Türkçeyse gönderim ve anahtarı eskisinin aynısıdır.
+- **Birden çok şubeyi anlatan e-posta** alıcının dilindedir; tutarlar her şubenin kendi parasıyla kalır, para birimleri toplanmaz.
+- **Bağlantı** dili yalnız davet ve parola e-postasında taşır (`&dil=en`).
+- **Yazıldığı gibi kalan:** ürün, liste, madde, şube, kişi ve tedarikçi adları, notlar.
+- **Önizleme ve deneme e-postası** gerçeğinin aynısıdır: önizleme bakanın, deneme e-postası her alıcının kendi dilinde.
+- **Kim alır, kim almaz değişmedi:** dil yalnız metni seçer; alıcılar, sessiz geçilen gün ve sıra Türkçe okumayla belirlenir.
+
+### İki dilde gönderim iki kez gitmez
+
+Gönderimin günlüğü tektir: `notification_log` satırı, anahtarı ve **Türkçe konusu** dilden bağımsızdır. İngilizce giden gün sonu da
+"kasa sayıldı" ve "düzeltildi" kararında tanınır. İngilizce iletinin Resend anahtarının sonunda `-en` vardır. Dillerden birinin gönderimi
+düşerse gidenlerin adresleri `dil:<anahtar>:<dil>` satırına yazılır; yeniden denemede yalnız almamış olan alır. Haftalık özette
+sonucu belirsiz kalan dil gitmiş sayılır ([HAFTALIK-OZET.md](HAFTALIK-OZET.md) › 4). Kişiye giden kontrol listesi, vardiya ve
+karaoke iletilerinin anahtarında dil yoktur: kişi arada dilini değiştirse de aynı ileti ikinci kez gitmez. Zil satırının kimliği
+de dilden bağımsızdır: kapatılan satır dil değişince geri gelmez.
+
+### Yeni ileti yazmak
+
+Metin iki dilde kataloğa yazılır (`src/lib/hesap-eposta-metin.ts`, `ozet-eposta-metin.ts`, `rapor-metni-metin.ts`, `personel-ileti-metin.ts`,
+`zil-metin.ts`, `asilpos/gun-sonu-metin.ts`, `weekly/`). Birden çok alıcılı e-posta `dileGoreGonder` ile, kişiye giden `iletiDiliOf` ile, telefon
+bildirimi `(dil) => …` işleviyle gönderilir. Örneği `tests/dil-ileti-*.test.ts`'e iki dilde eklenir.
 
 ## Resend kurulumu
 

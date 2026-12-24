@@ -12,20 +12,22 @@ köprü [ASILPOS.md](ASILPOS.md) › Kişi dilleri.
 | Panelin kabuğu, mağaza dışındaki ekranlar, eylemlerin iletileri, konsol | kişinin seçimi › şubesinden gelen dil (kapısı açıksa) › Türkçe |
 | Mağaza ekranları | kişinin seçimi › seçili şubenin dili |
 | Girişten önceki sayfalar (giriş, davet, konsol girişi, parola, indirme) | bağlantının taşıdığı dil (`?dil=`, davet) › bu cihazda düğmeyle seçilen › Türkçe |
-| Kişiye giden e-posta, bildirim, zil | kişinin seçimi › şubesinden gelen dil (kapısı açıksa) › Türkçe (şablonlar henüz Türkçe) |
+| Kişiye giden e-posta, bildirim, zil | kişinin seçimi › şubesinden gelen dil (kapısı açık) › Türkçe |
+| Hesabı olmayan adrese giden e-posta | yalnız bir şubeyi anlatıyorsa o şubenin dili › Türkçe |
+| Panel asistanının yanıtı | panelin kabuğuyla aynı ([ASISTAN.md](ASISTAN.md) › Yanıtın dili) |
 
 **Davet ve parola bağlantısı** kişinin ileti dilini taşır (`accessLink`, `iletiDiliOf`): İngilizceyse adresin sonunda `&dil=en`
 vardır, kişi kendi cihazında parola sayfasını İngilizce açar; Türkçede adres değişmez.
 
 **Şubesinden gelen dil** (`evDili`): şubesine kilitli müdür ve personelde şubesinin dili; şubelerle sınırlı yöneticide bütün
-şubeleri İngilizceyse İngilizce, karışıksa yok. Kapıları (`EV_DILI_KAPILARI`, `src/lib/dil/index.ts`) bugün **kapalı**: dil
-seçmemiş kimse yarı çevrilmiş panel görmez.
+şubeleri İngilizceyse İngilizce, karışıksa yok. Kapıları `EV_DILI_KAPILARI`'dadır (`src/lib/dil/index.ts`). İletilerinki 0.148.0'dan beri **açık**, ekranlarınkiler **kapalı**: dil
+seçmemiş kimse yarı çevrilmiş panel görmez. İletilerin kuralı ve gönderim [BILDIRIMLER.md](BILDIRIMLER.md) › Alıcının dili.
 
-| Kapı | Kim | Açılma koşulu |
-| --- | --- | --- |
-| `ekran.sube` | İngilizce şubeye kilitli müdür ve personel | açabildikleri bütün ekranlar çevrilmiş |
-| `ekran.kapsam` | bütün şubeleri İngilizce olan sınırlı yönetici | panelin tamamı çevrilmiş |
-| `ileti` | ikisi birden | bütün e-posta ve bildirim şablonları çevrilmiş |
+| Kapı | Kim | Açılma koşulu | Bugün |
+| --- | --- | --- | --- |
+| `ekran.sube` | İngilizce şubeye kilitli müdür ve personel | açabildikleri bütün ekranlar çevrilmiş | kapalı |
+| `ekran.kapsam` | bütün şubeleri İngilizce olan sınırlı yönetici | panelin tamamı çevrilmiş | kapalı |
+| `ileti` | ikisi birden | bütün e-posta ve bildirim şablonları çevrilmiş | açık |
 
 Şubenin dilinde kalanlar: fişler, müşterinin gördüğü ekranlar, QR menü. Hep Türkçe: muhasebeciye ve devlete giden dosyalar,
 Paraşüt'e yazılan metin, uygulamanın telefondaki adı. Ürün, kişi, tedarikçi adı ve notlar girildiği gibi kalır, çevrilmez.
@@ -143,7 +145,8 @@ yapıştırmadan gelen sayı belgenin dilindedir, kişinin değil (`// dil-sabit
 
 ## Saklanan metin
 
-Veritabanında duran metin Türkçe kalır: zil, işlem geçmişi, e-posta ve WhatsApp aynı satırı okur. Sistemin yazdığı ekranda
+Veritabanında duran metin Türkçe kalır: zil, işlem geçmişi, e-posta ve WhatsApp aynı satırı okur. Gönderilen e-postanın konusu
+da kayda hep Türkçesiyle yazılır: sonraki gönderim "sayıldı", "düzeltildi" kararını konudan okur. Sistemin yazdığı ekranda
 okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada yazılan neden) çevrilmez.
 
 - Personelin isteği (İsteklerim, Kapalı gün bildirimlerim): başlık tür ve günden kurulur, kapatan notun karşılığı katalogdadır
@@ -231,6 +234,9 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
   değişkenle gelen ileti testte kaynağıyla yazılır. `tests/dil-site-hatasi.test.ts`: sitenin bütün iletileri çevriliyor.
 - `tests/dil-cozum*.test.ts`, `tests/dil-cerez.test.ts`, `tests/dil-hesap-db.test.ts`: sıra, kapılar, çerezler, seçim.
 - `tests/dil-sabit-db.test.ts`: kimse dil seçmediyse kasaya giden yanıt bayt bayt aynı; kasayla sözleşme.
+- `tests/dil-ileti-hesap.test.ts`, `-kasa`, `-ozet`, `-haftalik`, `-personel`: her iletinin iki dilde kurulmuş örneği; Türkçesi eskisiyle aynı,
+  İngilizcesinde konu, ön izleme, gövde, düğme ve düz metin aynı dilde. `tests/dil-ileti-db.test.ts`, `tests/dil-ileti-zil-db.test.ts`:
+  gerçek gönderim yolu ve zil; dil yüzünden kimseye iki kez gitmez, kimse atlanmaz. `tests/dil-asistan.test.ts`: asistanın istemi.
 - Kaynağı metin olarak sınayan test, çevrilmiş dosyayı `turkceKaynak(yol)` ile okur (`tests/helpers/turkce-kaynak.ts`):
   katalogdaki Türkçe metin kullanıldığı yere geri yazılır, testin savı değişmez. Dil parametresi de alan dosyada
   `yalinKaynak(yol)`: dili taşıyan yazım da sadeleşir.
@@ -279,14 +285,15 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 | Kontrol listeleri (doldurma, geçmiş, düzenleme), Vardiya | İki dilde; liste ve madde adları yazıldığı gibi, PDF'ler şubenin dilinde |
 | Karaoke, Karaoke doluluğu | İki dilde; rezervasyondaki ad ve not yazıldığı gibi |
 | Maaşlar, Personel belgeleri, Personel avansları, İşçilik / ciro | İki dilde; işe giriş belgeleri ve devlete verilen kâğıtlar Türkçe |
-| Ödemeler, Nakit planı | İki dilde; hazır ödeme şablonunun adı ve notu ile paylaşılan ödeme listesi Türkçe, e-posta önizlemesi e-postanın dilinde (Türkçe) |
+| Ödemeler, Nakit planı | İki dilde; hazır ödeme şablonunun adı ve notu ile paylaşılan ödeme listesi Türkçe, e-posta önizlemesi bakanın alacağı e-postanın dilinde |
 | Aylık harcamalar | İki dilde; kategori adları yazıldığı gibi |
 | Özel günler | Kendi ekranı yok: adres Kasa raporu'nun kapalı günlerine gider |
 | Personelin Yardım'ı | İki dilde (kafede ve mağazada) |
 | Yardım | Mağazanınki başlığıyla iki dilde (kişinin ya da şubenin dilinde); kafenin yöneticisininki ve mağazada yöneticinin işletme geneli cevapları Türkçe |
-| Zildeki satırlar, e-posta, bildirim ve asistan | Türkçe |
+| Zildeki satırlar, e-postalar, telefon bildirimleri | İki dilde (alıcının dilinde); kişinin yazdığı ad ve not yazıldığı gibi. E-posta günlüğü ve işlem geçmişi Türkçe |
+| Panel asistanı | Yanıtı iki dilde; penceresi, onay kartları ve bilgi tabanı Türkçe |
 | Geçiş gününün satırları, reddedilen gün sonu, mağazanın stok koduyla sayımı ve kasaya gidiş süresi | İki dilde (kişinin, seçmemişse şubenin dilinde); konsoldaki satır Türkçe |
-| Kasa raporu (form, ay, Teslim defteri, AsilPOS ve eski kasa günleri, kapalı günler, istekler) | İki dilde; e-posta ve WhatsApp metni Türkçe. Kayıt Türkçe durur; sistemin kendi yazdığı (raporu gönderen "AsilPOS (otomatik)", otomatik not, teslimin "Banka"sı, "Neye çıktı" notundaki teslim ve önceki gün nakit iadesi) gösterilirken çevrilir (`yazarDilinde`, `otomatikNotDilinde`, `handedToText`, `cashOutNoteText`), kişinin yazdığı ad ve not olduğu gibi. "Neye çıktı" notu yalnız günün satırlarından ya da AsilPOS'un yazdığı notla aynıysa sistemindir (`cashOutNoteAuto`); raporu gönderenin adına bakılmaz |
+| Kasa raporu (form, ay, Teslim defteri, AsilPOS ve eski kasa günleri, kapalı günler, istekler) | İki dilde; e-postası alıcının, WhatsApp metni şubenin dilinde. Kayıt Türkçe durur; sistemin kendi yazdığı (raporu gönderen "AsilPOS (otomatik)", otomatik not, teslimin "Banka"sı, "Neye çıktı" notundaki teslim ve önceki gün nakit iadesi) gösterilirken çevrilir (`yazarDilinde`, `otomatikNotDilinde`, `handedToText`, `cashOutNoteText`), kişinin yazdığı ad ve not olduğu gibi. "Neye çıktı" notu yalnız günün satırlarından ya da AsilPOS'un yazdığı notla aynıysa sistemindir (`cashOutNoteAuto`); raporu gönderenin adına bakılmaz |
 | Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok, Geçmiş dönem | İki dilde; işlem geçmişi ve indirilen dosya Türkçe |
 | Öteki ekranlar | Türkçe |
 

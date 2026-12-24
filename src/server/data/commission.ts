@@ -33,6 +33,7 @@ import {
   type ModposBrandDay,
 } from "@/lib/commission/report";
 import { COMMISSION_CATEGORY } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 import { posDaySchema, posZSchema } from "@/lib/asilpos/day";
 import { modposChannels } from "@/lib/modpos/z";
 import { addDays, todayTR } from "@/lib/reminders";

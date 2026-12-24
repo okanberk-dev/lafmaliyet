@@ -66,7 +66,10 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Yapılıyor: e-posta, bildirim, zil ve asistan alıcının dilinde (P6; dal `dil-bildirim`):** İngilizce kullanan mağazada davet, parola, gün sonu ve sabah özeti e-postaları, anlık bildirimler ve zil İngilizce gider; Türkçe alıcıda ve kafelerde hiçbir ileti değişmez.
+**Dalda, birleşmeyi bekliyor: e-posta, bildirim, zil ve asistan alıcının dilinde (P6; `dil-bildirim`, #618, 0.148.0, göç yok).**
+Bütün iletiler iki dilde, `ileti` kapısı açık: dil seçmemiş kişide yalnız İngilizce şubeye bağlı hesapların iletileri değişir. Hesapsız adres
+şubenin dilinde alır, WhatsApp gün sonu metni şubenin dilinde, asistan soranın dilinde yanıtlar (`docs/BILDIRIMLER.md` › Alıcının dili).
+Sıradakiler: ekran kapısı (P7), asistanın penceresi, onay kartları, sesi ve Claude bağlantısı (W13).
 
 **Dalda, birleşmeyi bekliyor: mağazanın açılış provası düzeltmeleri, panel (`magaza-prova-panel`, #617, 0.147.0, göç
 0155).**
@@ -116,7 +119,7 @@ ekran İngilizce tablosundan izlenir):
 
 1. Ay sonu tahmini ile İçgörüler kartı; günlük ekranlar; e-posta,
    bildirim ve zil satırları. Sonra ürünler, satışlar, giderler, faturalar, ayarlar, konsolun sayfaları, asistan, yardım.
-2. Şubesinden gelen dilin kapıları (`EV_DILI_KAPILARI`) ilgili ekranlar bitince açılır; bugün kapalı.
+2. Şubesinden gelen dilin kapıları (`EV_DILI_KAPILARI`): iletilerinki açık, ekranlarınki ilgili ekranlar bitince açılır.
 3. Kendi dalgasına kalan ortak parçalar: `charts.tsx`,
    `same-as-toggle`, `sirket-tipi-formu`, `konsol-notu`, şube görünümü rozeti.
 4. Var olan yöneticinin dili konsolun Yöneticiler penceresinden değiştirilmiyor (kendisi Hesabım'dan seçer); istenirse eklenir.

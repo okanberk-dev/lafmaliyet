@@ -214,6 +214,16 @@ Fiş fotoğrafı, sesli sekme ve çok adımlı plan müdürde yok; ayarlar, fiya
 **Şubelerle sınırlı yöneticiye kapalı** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)): asistanın araçları bütün işletmeyi okuduğu için
 sekmesi ve düğmesi çizilmez, eylemleri reddedilir. Şubesinin müdürü kendi asistanını kullanmaya devam eder.
 
+## Yanıtın dili
+
+Asistan soranın dilinde yanıtlar ([DIL.md](DIL.md)): Hesabım'da English seçen kişi İngilizce, öbür herkes Türkçe yanıt alır; sorunun
+hangi dilde yazıldığına bakılmaz. İngilizce yanıtta sayılar İngiliz yazımıyla ("12,450.50 ₺", "12.5%"), ekran adları kişinin
+menüsündeki gibidir, takip soruları da İngilizcedir. Ürün, tedarikçi, kişi ve şube adları ile notlar yazıldığı gibi kalır. Bilgi
+tabanı, araçlar ve kurallar Türkçedir; pencere, onay kartları ve uyarılar şimdilik Türkçe.
+
+Teknik: `sistemIstemi(rol, dil)` (`src/server/ai/assistant/prompt.ts`). Türkçe istem değişmez; İngilizcede yalnız yazım satırları ve sondaki ekran adları
+farklıdır. İstem dil başına sabittir, önbellek kişiye göre bölünmez. Testi `tests/dil-asistan.test.ts`.
+
 ## Yapmadığı işler (rehber)
 
 Riskli ya da yapamadığı bir iş istenince asistan işi kendisi yapmaya çalışmaz: **İşlem rehberi**'ne bakar, ekranın

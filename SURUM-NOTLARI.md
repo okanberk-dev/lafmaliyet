@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.148.0 (24 Aralık 2026)
+
+- E-postalar, telefon bildirimleri ve zildeki satırlar artık alıcının dilinde. Dilini English seçen kişi davet, parola, kasa raporu, gün sonu, sabah e-postası, haftalık özet, vardiya, kontrol listesi ve karaoke iletilerini İngilizce alır. Türkçe alan kimsede hiçbir ileti değişmez.
+- İngilizce mağazanın müdürü ve personeli dil seçmemiş olsa da iletilerini ve zilini İngilizce görür; ekranlarında bir şey değişmez. Türkçe isteyen kişi Hesabım › Dil'den Türkçe'yi seçer.
+- Panelde hesabı olmayan kasa raporu ve gün sonu alıcısı e-postayı şubenin dilinde alır: İngilizce mağazanınki İngilizce, kafelerinki Türkçe. Aynı e-postanın alıcıları farklı dillerdeyse herkese kendi dilinde, birer kez gider.
+- WhatsApp gün sonu metni şubenin dilinde: İngilizce mağazada İngilizce, kafelerde önceki gibi.
+- Panel asistanı English seçen kişiye İngilizce yanıt verir. Asistanın penceresi ve onay kartları şimdilik Türkçe.
+- Ürün, liste, kişi ve şube adları ile yazılmış notlar her dilde yazıldığı gibi kalır.
+
 ## 0.147.0 (24 Aralık 2026)
 
 - Mağazanın Satışlar'ındaki ay bilgisi kutusu AsilPOS'un indirimini artık iki kez düşmüyor: rakamlar tutarken çıkan fark uyarısı kalktı. Ürün listesi kasadan gerçekten farklıysa yine uyarır.
