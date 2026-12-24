@@ -90,7 +90,7 @@ import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
-import { belgeBolumOkutmalari, belgeBolumOzeti, bolumBakiyeleri, bolumlereAyir, depolarinBolumleri, okutmaBolumleri, secilenBolum, type BelgeBolumleri } from "./depo-bolumu";
+import { belgeBolumOkutmalari, belgeBolumOzeti, bolumBakiyeleri, bolumlereAyir, bolumStoklari, depolarinBolumleri, okutmaBolumleri, sayilanAni, secilenBolum, type BelgeBolumleri } from "./depo-bolumu";
 import { geriArsivlenenOku } from "./geri-arsivlenen";
 import { belgeDepolariniKilitle, depoAdlari } from "./ic-depo";
 import { maliyetGorur } from "./katalog";
@@ -1200,9 +1200,10 @@ export async function adetDuzelt(
 /**
  * Okutmaların bölümünü yerinde değiştirir (`stok.say`; docs/MAGAZA-STOK.md › Depo bölümleri): tek okutma ya da bir bölümde (null:
  * bölümsüz) okutulanların hepsi, istenirse tek ürün; bütün cihazların canlı okutmaları. Yalnız belge okutmaya açıkken. Hedef bu
- * deponun etkin bölümü ya da bölümsüz. Adet ve an değişmez; bölüm kasaya gitmediği için sürüm de değişmez
+ * deponun etkin bölümü ya da bölümsüz. Adet ve an değişmez; bölüm kasaya gitmediği için sürüm de değişmez. `okutmaIds`: değişen
+ * okutmalar; geri verilirse yalnız onların bölümü yeniden değişir (Tamamla'da yanlış yanıtı düzeltmek)
  */
-export async function okutmaBolumuDegistir(kisi: StokKisisi, belgeId: number, secim: OkutmaBolumuSecimi, hedefBolumId: unknown, db: DB = getDb()): Promise<{ okutma: number }> {
+export async function okutmaBolumuDegistir(kisi: StokKisisi, belgeId: number, secim: OkutmaBolumuSecimi, hedefBolumId: unknown, db: DB = getDb()): Promise<{ okutma: number; okutmaIds: string[] }> {
   kisiKapisi(kisi, "stok.say");
   const { belge } = await belgeKapisi(db, kisi, belgeId, true);
   const p = girdiOku(okutmaBolumuSemasi.safeParse(secim));
@@ -1219,18 +1220,20 @@ export async function okutmaBolumuDegistir(kisi: StokKisisi, belgeId: number, se
     const kosul =
       "okutmaId" in p
         ? eq(o.id, p.okutmaId)
-        : and(p.kaynakBolumId === null ? isNull(o.bolumId) : eq(o.bolumId, p.kaynakBolumId), p.urunId === undefined ? undefined : eq(o.urunId, p.urunId));
+        : "okutmaIds" in p
+          ? sql`${o.id} = any(${`{${p.okutmaIds.join(",")}}`}::uuid[])`
+          : and(p.kaynakBolumId === null ? isNull(o.bolumId) : eq(o.bolumId, p.kaynakBolumId), p.urunId === undefined ? undefined : eq(o.urunId, p.urunId));
     const rows = await tx
       .update(o)
       .set({ bolumId: hedef?.id ?? null, bolum: hedef?.ad ?? null })
       .where(and(eq(o.belgeId, b.id), kosul, isNull(o.geriAlinan), sql`${o.bolumId} is distinct from ${hedef?.id ?? null}::int`, sql`not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id)`))
       .returning({ id: o.id });
     if (rows.length) {
-      const kaynak = "okutmaId" in p ? null : p.kaynakBolumId;
-      const kaynakAdi = "okutmaId" in p ? "" : ` (${kaynak === null ? "Bölümsüz" : ((await okutmaBolumleri(tx, b, [kaynak])).get(kaynak) ?? "Bölümsüz")} bölümünden)`;
+      const kaynak = "kaynakBolumId" in p ? p.kaynakBolumId : null;
+      const kaynakAdi = !("kaynakBolumId" in p) ? "" : ` (${kaynak === null ? "Bölümsüz" : ((await okutmaBolumleri(tx, b, [kaynak])).get(kaynak) ?? "Bölümsüz")} bölümünden)`;
       await gecmiseYaz(tx, kisi, b.branchId, "Okutmaların bölümü değişti", `${belgeEtiketi(b)}: ${rows.length} okutma${kaynakAdi} → ${hedef?.ad ?? "Bölümsüz"}`);
     }
-    return { okutma: rows.length };
+    return { okutma: rows.length, okutmaIds: rows.map((r) => r.id) };
   });
 }
 
@@ -2488,7 +2491,7 @@ export async function farkListesi(
       : (db.select(hafifAlanlar).from(sr).where(eq(sr.belgeId, b.id)) as Promise<(OnaySatiri & { urunId: number; uygulanmadi: string | null; maliyet?: number | null })[]>),
     // İki kez sayılmış olabilir: bölümü yazılmış, geri alınmamış okutmaların (ürün, bölüm, cihaz) üçlüleri
     db
-      .selectDistinct({ urunId: o.urunId, bolum: o.bolum, cihaz: o.cihaz })
+      .selectDistinct({ urunId: o.urunId, bolum: o.bolum, bolumId: o.bolumId, cihaz: o.cihaz })
       .from(o)
       .where(and(eq(o.belgeId, b.id), sql`${o.urunId} is not null`, sql`${o.bolum} is not null`, isNull(o.geriAlinan), sql`not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id)`)),
     db
@@ -2498,7 +2501,7 @@ export async function farkListesi(
       .groupBy(sql`coalesce(${o.barkodNorm}, ${o.barkod})`)
       .orderBy(sql`coalesce(${o.barkodNorm}, ${o.barkod})`),
   ]);
-  const ikiKez = ikiKezSayilmisOlabilir(bolumlu.map((x) => ({ urunId: x.urunId!, bolum: x.bolum, cihaz: x.cihaz })));
+  const ikiKez = ikiKezSayilmisOlabilir(bolumlu.map((x) => ({ urunId: x.urunId!, bolum: x.bolum, bolumId: x.bolumId, cihaz: x.cihaz })));
   const ikiKezSet = new Set(ikiKez);
   const bilinmeyenler = bilinmeyenHam.map((x) => ({ barkod: x.barkod, sayilan: Number(x.adet), okutma: x.okutma })).filter((x) => x.sayilan !== 0);
   const oz = farkOzeti(hafif, (b.sayilmayanlar as SayilmayanlarKarari | null) ?? null);
@@ -2609,8 +2612,12 @@ export async function farkListesi(
 async function bosalacakBolumlerOf(db: Exec, b: Belge, depoId: number, sayilanUrunler: readonly number[]): Promise<{ ad: string; urun: number; adet: number }[]> {
   const bolumler = await depolarinBolumleri(db, b.branchId, [depoId]);
   if (!bolumler.length || !sayilanUrunler.length) return [];
-  const [okutmalar, stoklar] = await Promise.all([belgeBolumOkutmalari(db, b.id), bolumBakiyeleri(db, b.branchId, { depoIds: [depoId] })]);
-  const stok = [...(stoklar.get(depoId) ?? [])].flatMap(([urunId, x]) => [...x].map(([bolumId, simdi]) => ({ urunId, bolumId, simdi })));
+  const sr = s.magazaStokBelgeSatirlari;
+  const [okutmalar, satirlar] = await Promise.all([belgeBolumOkutmalari(db, b.id), db.select({ urunId: sr.urunId, ilkOkutma: sr.ilkOkutma }).from(sr).where(eq(sr.belgeId, b.id))]);
+  // Bölümlere yazımla aynı an: ürünün ilk okutması (`sayilanAni`); sayım sürerken bölüme giren mal sıfırlanacak görünmez
+  const sayilan = new Set(sayilanUrunler);
+  const anlar = new Map(satirlar.filter((r) => sayilan.has(r.urunId)).map((r) => [r.urunId, sayilanAni(b, r.ilkOkutma)]));
+  const stok = await bolumStoklari(db, bolumler.map((x) => x.id), anlar);
   return bosalacakBolumler(bolumler, sayilanUrunler, okutmalar, stok);
 }
 

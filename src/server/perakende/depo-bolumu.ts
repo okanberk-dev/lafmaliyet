@@ -16,7 +16,6 @@ import {
   bolumKaydetSemasi,
   bolumKimligiMi,
   bolumleriSirala,
-  depoBolumDagilimi,
   depoUrunleri,
   okutmaDeposu,
   type BolumHareketi,
@@ -55,8 +54,8 @@ export interface BolumSatiri {
 export interface DepoBolumleri {
   depo: { id: number; ad: string; arsiv: boolean };
   bolumler: BolumSatiri[];
-  /** Hiçbir bölümde olmayan; kasa depo dağılımını bildirmediyse null */
-  bolumsuz: { urun: number; adet: number } | null;
+  /** Hiçbir bölümde olmayan, `eksi`: Bölümsüz'ü sıfırın altında olan ürün; kasa depo dağılımını bildirmediyse null */
+  bolumsuz: { urun: number; adet: number; eksi: number } | null;
 }
 
 export interface KaydedilenBolum {
@@ -231,19 +230,21 @@ export async function depoBolumleriniListele(kisi: StokKisisi, subeId: string, d
     toplam.set(id, { urun: x.urun + 1, adet: x.adet + q });
   };
   for (const u of stok.values()) for (const [id, q] of u) ekle(id, q);
+  // Başka ürünün yerleştirilmemiş stoğu eksiyi örtmesin: eksi ürünler ayrı sayılır
+  let eksi = 0;
   const dagilim = depoBakiyeleriOku(ozet?.depoBakiyeleri);
   if (dagilim) {
     for (const [urunId, q] of depoUrunleri(dagilim.filter(([d]) => d === depo.id).map(([, u, n]) => [u, n] as const), stok)) {
-      const paylar = depoBolumDagilimi(q, bolumler, stok.get(urunId));
-      const kalan = paylar.length ? (paylar.find((p) => p.id === null)?.miktar ?? 0) : q;
+      const kalan = [...(stok.get(urunId)?.values() ?? [])].reduce((m, x) => m - x, q);
       if (kalan !== 0) ekle(null, kalan);
+      if (kalan < 0) eksi++;
     }
   }
   const bos = { urun: 0, adet: 0 };
   return {
     depo: { id: depo.id, ad: depo.ad, arsiv: depo.arsivlendiAt !== null },
     bolumler: bolumler.map((b) => ({ id: b.id, ad: b.ad, arsiv: b.arsiv, ...(toplam.get(b.id) ?? bos) })),
-    bolumsuz: dagilim ? (toplam.get(null) ?? bos) : null,
+    bolumsuz: dagilim ? { ...(toplam.get(null) ?? bos), eksi } : null,
   };
 }
 
@@ -377,7 +378,7 @@ export interface UygulananBelge {
 }
 
 /** Ürünlerin bölümlerdeki stoğu: şimdi ve verilen anda (`an` ≤ t) */
-async function bolumStoklari(tx: Tx, bolumIds: readonly number[], anlar: ReadonlyMap<number, Date>): Promise<BolumStogu[]> {
+export async function bolumStoklari(tx: Exec, bolumIds: readonly number[], anlar: ReadonlyMap<number, Date>): Promise<BolumStogu[]> {
   if (!anlar.size) return [];
   const h = s.magazaStokBolumHareketleri;
   const urunler = [...anlar.keys()];
@@ -390,8 +391,13 @@ async function bolumStoklari(tx: Tx, bolumIds: readonly number[], anlar: Readonl
   return rows.map((r) => ({ bolumId: r.bolumId, urunId: r.urunId, simdi: Number(r.simdi), oAn: Number(r.oAn) }));
 }
 
+/** Sayılan ürünün anı: satırın ilk okutması; sonraki hareketler korunur (onaydaki "sıfırlanacak" uyarısı da bununla hesaplar) */
+export function sayilanAni(b: Pick<Belge, "bittiAt" | "onaylandiAt">, ilkOkutma: Date | null, simdi = new Date()): Date {
+  return ilkOkutma ?? b.bittiAt ?? b.onaylandiAt ?? simdi;
+}
+
 /** Sayımın bölümlere etkisi: sayılan satırlar ve "sıfırla" kararıyla sayılmayan ürünler (docs/MAGAZA-STOK.md › Depo bölümleri) */
-async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: readonly number[], okutmalar: readonly BolumOkutmasi[], simdi: Date): Promise<BolumHareketi[]> {
+async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: readonly number[], bakiye: ReadonlyMap<number, number>, okutmalar: readonly BolumOkutmasi[], simdi: Date): Promise<BolumHareketi[]> {
   const sr = s.magazaStokBelgeSatirlari;
   const satirlar = await tx
     .select({ urunId: sr.urunId, sayilan: sr.sayilan, ilkOkutma: sr.ilkOkutma, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, uygulanmadi: sr.uygulanmadi })
@@ -401,7 +407,7 @@ async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: r
   const uygulanmayan = new Set(g.uygulanmayan.map(([id]) => id));
   const disarida = (r: (typeof satirlar)[number]) => r.kasadaYok || r.karar === "ret" || r.uygulanmadi !== null || uygulanmayan.has(r.urunId);
   const bitti = b.bittiAt ?? b.onaylandiAt ?? simdi;
-  const sayilan = satirlar.filter((r) => !r.sayilmadi && !disarida(r) && uygulanan.has(r.urunId)).map((r) => ({ urunId: r.urunId, adet: r.sayilan, t: r.ilkOkutma ?? bitti }));
+  const sayilan = satirlar.filter((r) => !r.sayilmadi && !disarida(r) && uygulanan.has(r.urunId)).map((r) => ({ urunId: r.urunId, adet: r.sayilan, t: sayilanAni(b, r.ilkOkutma, simdi) }));
   let sifirlanan: { urunId: number; t: Date }[] = [];
   if ((b.sayilmayanlar as SayilmayanlarKarari | null) === "sifirla") {
     // Kapsamda olup sayılmayan ve bölümlerde kaydı olan her ürün; sayılan, reddedilen ve uygulanmayan satır girmez
@@ -412,7 +418,7 @@ async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: r
     sifirlanan = kayitli.filter((r) => !dokunulmaz.has(r.urunId) && (!kapsam || kapsam.has(r.urunId))).map((r) => ({ urunId: r.urunId, t: bitti }));
   }
   const stok = await bolumStoklari(tx, bolumIds, new Map([...sifirlanan, ...sayilan].map((x) => [x.urunId, x.t])));
-  return belgeBolumHareketleri({ yon: "sayim", sayilan, sifirlanan, okutmalar, stok });
+  return belgeBolumHareketleri({ yon: "sayim", sayilan, sifirlanan, okutmalar, stok, bakiye });
 }
 
 /**
@@ -432,9 +438,11 @@ async function belgeBolumleriniIsle(tx: Tx, b: Belge, g: UygulananBelge): Promis
   const simdi = new Date();
   const an = b.onaylandiAt ?? simdi;
   const hareketler: BolumHareketi[] = [];
+  /** Kasanın bu depo için bildirdiği yeni miktarlar */
+  const bakiyeOf = (depoId: number) => new Map((g.depoBakiyeleri ?? []).filter(([x]) => x === depoId).map(([, u, q]) => [u, q]));
 
   if (b.tur === "sayim") {
-    if (b.depoId !== null) hareketler.push(...(await sayimHareketleri(tx, b, g, bolumlerOf(b.depoId), okutmalar, simdi)));
+    if (b.depoId !== null) hareketler.push(...(await sayimHareketleri(tx, b, g, bolumlerOf(b.depoId), bakiyeOf(b.depoId), okutmalar, simdi)));
   } else {
     const sr = s.magazaStokBelgeSatirlari;
     const satirlar = new Set((await tx.select({ urunId: sr.urunId }).from(sr).where(eq(sr.belgeId, b.id))).map((r) => r.urunId));
@@ -452,7 +460,7 @@ async function belgeBolumleriniIsle(tx: Tx, b: Belge, g: UygulananBelge): Promis
           // Okutmanın bölümü hedef deponunsa kaynaktan bölümü söylenmeden alınmıştır
           okutmalar: okutmaDeposu(b) === cikis ? okutmalar : okutmalar.map((o) => ({ ...o, bolumId: null })),
           stok: await bolumStoklari(tx, bolumlerOf(cikis), new Map(urunler.map((u) => [u, simdi]))),
-          bakiye: new Map((g.depoBakiyeleri ?? []).filter(([depo]) => depo === cikis).map(([, u, q]) => [u, q])),
+          bakiye: bakiyeOf(cikis),
         }),
       );
     }

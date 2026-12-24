@@ -86,6 +86,18 @@ test("iki kez: aynı bölümde aynı ürün iki ayrı cihazdan; aynı cihazın i
     [2, 5],
   );
   assert.deepEqual(ikiKezSayilmisOlabilir([]), []);
+  // Deponun bölümü kimliğiyle: adı arada değişse de aynı bölüm, boşalan adı alan başka bölüm değil
+  assert.deepEqual(
+    ikiKezSayilmisOlabilir([
+      { urunId: 5, bolum: "Raf A1", bolumId: 10, cihaz: "telefonA" },
+      { urunId: 5, bolum: "Raf Z9", bolumId: 10, cihaz: "telefonB" },
+      { urunId: 7, bolum: "Raf A1", bolumId: 10, cihaz: "telefonA" },
+      { urunId: 7, bolum: "Raf A1", bolumId: 11, cihaz: "telefonB" },
+      { urunId: 9, bolum: "Raf A1", bolumId: 10, cihaz: "telefonA" },
+      { urunId: 9, bolum: "Raf A1", bolumId: null, cihaz: "telefonB" },
+    ]),
+    [5],
+  );
   assert.equal(bolumAnahtari("  Raf  3 "), "raf 3");
   assert.equal(bolumAnahtari("   "), null);
   assert.equal(bolumAnahtari(null), null);

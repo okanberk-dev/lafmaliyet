@@ -32,6 +32,8 @@ export function surumTutar(beklenen: number | null | undefined, gercek: number):
 export interface BolumOkutmasi {
   urunId: number;
   bolum: string | null;
+  /** Deponun bölümü; varsa bölümü kimliği ayırır (adı arada değişebilir), yoksa serbest metin */
+  bolumId?: number | null;
   cihaz: string;
 }
 
@@ -60,7 +62,7 @@ export function ikiKezSayilmisOlabilir(okutmalar: readonly BolumOkutmasi[]): num
   const cihazlar = new Map<string, Set<string>>();
   const supheli = new Set<number>();
   for (const o of okutmalar) {
-    const b = bolumAnahtari(o.bolum);
+    const b = o.bolumId == null ? bolumAnahtari(o.bolum) : `\u0000${o.bolumId}`;
     if (!b) continue;
     const k = `${o.urunId}\u0000${b}`;
     const s = cihazlar.get(k) ?? new Set<string>();

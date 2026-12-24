@@ -89,7 +89,8 @@ test("bölüm değiştirme seçimi: tek okutma ya da bir bölümün okutmaları"
   assert.deepEqual(okutmaBolumuSemasi.parse({ okutmaId: id }), { okutmaId: id.toLowerCase() });
   assert.deepEqual(okutmaBolumuSemasi.parse({ kaynakBolumId: null, urunId: 5 }), { kaynakBolumId: null, urunId: 5 });
   assert.deepEqual(okutmaBolumuSemasi.parse({ kaynakBolumId: 2 }), { kaynakBolumId: 2 });
-  for (const x of [{}, { okutmaId: "x" }, { okutmaId: id, kaynakBolumId: 1 }, { kaynakBolumId: "1" }, null]) assert.ok(!okutmaBolumuSemasi.safeParse(x).success, JSON.stringify(x));
+  assert.deepEqual(okutmaBolumuSemasi.parse({ okutmaIds: [id] }), { okutmaIds: [id.toLowerCase()] });
+  for (const x of [{}, { okutmaId: "x" }, { okutmaId: id, kaynakBolumId: 1 }, { kaynakBolumId: "1" }, { okutmaIds: [] }, { okutmaIds: ["x"] }, { okutmaIds: [id], urunId: 1 }, null]) assert.ok(!okutmaBolumuSemasi.safeParse(x).success, JSON.stringify(x));
 });
 
 // ---------------------------------------------------------------- Belgenin etkisi
@@ -139,6 +140,34 @@ test("sayım: bölümüyle sayılan ürünün bütün bölümleri sayılana dön
   assert.deepEqual(say(5, [ok(null, 5)], [st(10, 3), st(11, 2)]), []);
 });
 
+test("sayım sürerken çıkan mal: bölümler kasanın bildirdiği miktarı aşarsa ve ürün tek bölümdeyse fazlası oradan düşer", () => {
+  const say = (bakiye: number | undefined, okutmalar: BolumOkutmasi[], stok: BolumStogu[], ek: { adet?: number; sifir?: boolean } = {}) =>
+    kisa(
+      belgeBolumHareketleri({
+        yon: "sayim",
+        sayilan: ek.sifir ? [] : [{ urunId: 1, adet: ek.adet ?? 5, t: an }],
+        sifirlanan: ek.sifir ? [{ urunId: 1, t: an }] : [],
+        okutmalar,
+        stok,
+        bakiye: new Map(bakiye === undefined ? [] : [[1, bakiye]]),
+      }),
+    );
+  // İlk yerleştirme: 5'i raf 10'da sayıldı, o sırada 3'ü çıktı (defterde bölüm henüz boştu)
+  assert.deepEqual(say(2, [ok(10, 5)], []), [[10, 2]]);
+  assert.deepEqual(say(0, [ok(10, 5)], []), [], "hepsi çıktıysa satır yazılmaz");
+  assert.deepEqual(say(-1, [ok(10, 5)], []), [], "bölüm eksiye düşmez");
+  assert.deepEqual(say(5, [ok(10, 5)], []), [[10, 5]]);
+  assert.deepEqual(say(8, [ok(10, 5)], []), [[10, 5]], "kasadaki fazlası Bölümsüz'dür");
+  assert.deepEqual(say(undefined, [ok(10, 5)], []), [[10, 5]], "kasa miktar bildirmediyse yalnız sayılan");
+  // İki bölümde: hangisinden çıktığı bilinmez, Bölümsüz eksi görünür
+  assert.deepEqual(say(2, [ok(10, 3), ok(11, 2)], []), [[10, 3], [11, 2]]);
+  // Okutulmayan bölüm sıfırlanınca tek bölüm kalır
+  assert.deepEqual(say(2, [ok(10, 5)], [st(11, 4)]), [[10, 2], [11, -4]]);
+  // Bölümsüz sayım ve sıfırlanan ürün: sonradan giren tek bölümdeyken Bölümsüz'den çıkan
+  assert.deepEqual(say(1, [ok(null, 8)], [st(10, 3)], { adet: 8 }), [[10, -2]]);
+  assert.deepEqual(say(2, [], [st(10, 4, 0)], { sifir: true }), [[10, -2]]);
+});
+
 test("sayım: sıfırlanan ürün bitiş anındaki stoğunu kaybeder, sonrası kalır; sayılan ürün ikinci kez işlenmez; tarih satırınki", () => {
   const bitti = new Date("2026-12-20T12:00:00Z");
   const e = belgeBolumHareketleri({
@@ -158,6 +187,10 @@ test("sayım: sıfırlanan ürün bitiş anındaki stoğunu kaybeder, sonrası k
 test("boşalacak bölümler: yalnız bölüm adıyla sayılan ürünün okutulmadığı dolu bölümler", () => {
   const bolumler = [{ id: 11, ad: "Raf A2" }, { id: 10, ad: "Raf A1" }];
   const stok = [st(10, 4), st(11, 6), st(11, 5, 5, 2), st(10, 1, 1, 3)];
+  // Uygulamayla aynı kural: ilk okutmadan sonra giren kalır, yalnız o andaki stok sıfırlanır
+  assert.deepEqual(bosalacakBolumler(bolumler, [1], [ok(10, 5)], [st(11, 2, 0)]), []);
+  assert.deepEqual(bosalacakBolumler(bolumler, [1], [ok(10, 5)], [st(11, 6, 4)]), [{ ad: "Raf A2", urun: 1, adet: 4 }]);
+  assert.deepEqual(bosalacakBolumler(bolumler, [1], [ok(10, 5)], [st(11, 1, 4)]), [{ ad: "Raf A2", urun: 1, adet: 1 }]);
   assert.deepEqual(bosalacakBolumler(bolumler, [1, 2, 3], [ok(10, 4), ok(10, 1, 2), ok(null, 1, 3)], stok), [{ ad: "Raf A2", urun: 2, adet: 11 }]);
   assert.deepEqual(bosalacakBolumler(bolumler, [2], [ok(10, 4), ok(10, 1, 2)], stok), [{ ad: "Raf A2", urun: 1, adet: 5 }], "reddedilen satır sayılmaz");
   assert.deepEqual(bosalacakBolumler(bolumler, [1], [ok(10, 1), ok(11, 1)], stok), []);
@@ -172,8 +205,12 @@ test("dağılım: bölümler sırasıyla, sonda Bölümsüz; toplam deponun mikt
   assert.deepEqual(d.map((x) => [x.id, x.miktar]), [[10, 8], [null, 4]]);
   assert.equal(bolumDagilimiMetni(d, m.tr, String), "Raf A1 8, Bölümsüz 4");
   assert.equal(bolumDagilimiMetni(depoBolumDagilimi(0, bolumler, new Map([[11, 3]])), m.en, String), "Raf A2 (Archived) 3, No section -3");
-  assert.deepEqual(depoBolumDagilimi(5, bolumler, undefined), []);
-  assert.deepEqual(depoBolumDagilimi(5, bolumler, new Map([[10, 0]])), []);
+  // Hiçbir bölümde olmayan ürün de Bölümsüz yazılır: yerleştirilmesi gerektiği görünür
+  for (const x of [undefined, new Map([[10, 0]])]) assert.deepEqual(depoBolumDagilimi(5, bolumler, x).map((y) => [y.id, y.miktar]), [[null, 5]]);
+  assert.deepEqual(depoBolumDagilimi(0, bolumler, undefined), []);
+  // Bölümü olmayan ya da bütün bölümleri arşivde ve boş olan depoda yalnız deponun miktarı
+  assert.deepEqual(depoBolumDagilimi(5, [], undefined), []);
+  assert.deepEqual(depoBolumDagilimi(5, [bolumler[1]], undefined), []);
 
   const stok = new Map([[1, new Map([[10, 8]])], [3, new Map([[10, 2]])], [4, new Map([[10, 0]])]]);
   const urunler = depoUrunleri([[2, 5], [1, 12]], stok);
@@ -224,8 +261,7 @@ class Depo {
       for (const [b, q] of stok) assert.ok(q >= 0, `${iz}: bölüm ${b} eksi (${q})`);
       const kasa = this.kasa.get(u) ?? 0;
       const d = depoBolumDagilimi(kasa, this.bolumler.map((id) => ({ id, ad: `R${id}`, arsiv: false })), stok);
-      if (d.length) assert.equal(d.reduce((m, x) => m + x.miktar, 0), kasa, `${iz}: toplam`);
-      else assert.ok([...stok.values()].every((q) => q === 0), iz);
+      assert.equal(d.reduce((m, x) => m + x.miktar, 0), kasa, `${iz}: toplam`);
     }
   }
   esit(iz: string) {
@@ -277,10 +313,10 @@ function sayim(d: Depo, r: (n: number) => number, kip: "dogru" | "bolumsuz", uru
     d.kasa.set(u, (d.kasa.get(u) ?? 0) + 2);
     d.defter.push(...belgeBolumHareketleri({ yon: "giris", an: d.an(), urunler: [u], okutmalar: [ok(b, 2, u)] }));
   }
+  for (const u of urunler) d.kasa.set(u, (d.kasa.get(u) ?? 0) + adetler.get(u)! - once.get(u)!);
   const sayilan = urunler.filter((u) => adetler.get(u)! > 0).map((urunId) => ({ urunId, adet: adetler.get(urunId)!, t }));
   const sifirlanan = urunler.filter((u) => !(adetler.get(u)! > 0)).map((urunId) => ({ urunId, t }));
-  d.defter.push(...belgeBolumHareketleri({ yon: "sayim", sayilan, sifirlanan, okutmalar, stok: d.stok(() => t) }));
-  for (const u of urunler) d.kasa.set(u, (d.kasa.get(u) ?? 0) + adetler.get(u)! - once.get(u)!);
+  d.defter.push(...belgeBolumHareketleri({ yon: "sayim", sayilan, sifirlanan, okutmalar, stok: d.stok(() => t), bakiye: new Map(urunler.map((u) => [u, d.kasa.get(u)!])) }));
 }
 
 test("rastgele 1.000 dizi: bölümler + Bölümsüz = deponun miktarı, bölüm eksiye düşmez; doğru bilgi doğru bölümü verir", () => {

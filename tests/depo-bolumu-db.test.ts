@@ -58,7 +58,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
   let oz: typeof import("../src/server/perakende/stok-ozeti");
   const kisi = {} as Record<"ana" | "mudur" | "personel" | "mombasaMuduru", Kisi>;
   const urun = { bej: 0, gri: 0, havlu: 0, mombasa: 0 };
-  const depo = { arka: 0, ust: 0, bos: 0, mombasa: 0 };
+  const depo = { arka: 0, ust: 0, bos: 0, ilk: 0, mombasa: 0 };
   const bolum = { a1: 0, a2: 0, a10: 0, ust: 0, mombasa: 0 };
 
   before(async () => {
@@ -108,6 +108,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     depo.arka = (await d.depoKaydet(kisi.ana, "nairobi", { ad: "Arka depo" }, db)).id;
     depo.ust = (await d.depoKaydet(kisi.ana, "nairobi", { ad: "Üst kat" }, db)).id;
     depo.bos = (await d.depoKaydet(kisi.ana, "nairobi", { ad: "Yan depo" }, db)).id;
+    depo.ilk = (await d.depoKaydet(kisi.ana, "nairobi", { ad: "Zemin depo" }, db)).id;
     depo.mombasa = (await d.depoKaydet(kisi.ana, "mombasa", { ad: "Arka depo" }, db)).id;
   });
 
@@ -142,18 +143,19 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
   const kasada = new Map<string, number>();
   const miktar = (yer: number, urunId: number) => kasada.get(`${yer}:${urunId}`) ?? 0;
   const ekle = (yer: number, urunId: number, n: number) => kasada.set(`${yer}:${urunId}`, miktar(yer, urunId) + n);
-  const toplam = (urunId: number) => [0, depo.arka, depo.ust, depo.bos].reduce((t, x) => t + miktar(x, urunId), 0);
+  const depolar = () => [depo.arka, depo.ust, depo.bos, depo.ilk];
+  const toplam = (urunId: number) => [0, ...depolar()].reduce((t, x) => t + miktar(x, urunId), 0);
   const ozetYaz = async () => {
     const ids = [urun.bej, urun.gri, urun.havlu];
     const bakiyeler = ids.map((u) => [u, toplam(u)] as [number, number]).filter(([, q]) => q !== 0);
-    const depoBakiyeleri = [depo.arka, depo.ust, depo.bos].flatMap((x) => ids.map((u) => [x, u, miktar(x, u)] as [number, number, number])).filter(([, , q]) => q !== 0);
+    const depoBakiyeleri = depolar().flatMap((x) => ids.map((u) => [x, u, miktar(x, u)] as [number, number, number])).filter(([, , q]) => q !== 0);
     await db
       .insert(s.magazaStokOzetleri)
       .values({ branchId: "nairobi", egitim: false, an: new Date("2026-12-20T09:00:00Z"), neden: "belge", bakiyeler, depoBakiyeleri, kasaKimligi: KASA, anahtar: randomUUID() })
       .onConflictDoUpdate({ target: [s.magazaStokOzetleri.branchId, s.magazaStokOzetleri.egitim], set: { bakiyeler, depoBakiyeleri } });
   };
   /** Onaylı belgeyi kasa uygular: miktarları işler, dokunduğu çiftlerin yeni miktarını bildirir */
-  const uygula = async (id: number, ek: { egitim?: boolean; uygulanmayan?: [number, string][]; fazladan?: [number, number][] } = {}) => {
+  const uygula = async (id: number, ek: { egitim?: boolean; uygulanmayan?: [number, string][]; fazladan?: [number, number][]; sonra?: number } = {}) => {
     const x = await belgeOku(id);
     const sr = s.magazaStokBelgeSatirlari;
     const satirlar = await db.select().from(sr).where(eq(sr.belgeId, id)).orderBy(asc(sr.urunId));
@@ -169,7 +171,8 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
       if (x.tur === "sayim") {
         if (r.sayilmadi && x.sayilmayanlar !== "sifirla") continue;
         const hedef = r.sayilmadi ? 0 : r.sayilan;
-        isle(x.depoId, r.urunId, hedef - miktar(x.depoId ?? 0, r.urunId));
+        // `sonra`: ürünün ilk okutmasından sonraki hareketi; kasa onu korur
+        isle(x.depoId, r.urunId, hedef + (ek.sonra ?? 0) - miktar(x.depoId ?? 0, r.urunId));
         uygulanan.push([r.urunId, hedef]);
         continue;
       }
@@ -199,7 +202,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     const g = (await ub.stokGorunumleri(kisi.ana, "nairobi", [{ id: urunId, kategoriYolu: null }], db, { dagilim: true })).get(urunId);
     const paylar = g?.durum === "adet" ? (g.dagilim?.depolar.find((x) => x.id === yer)?.bolumler ?? []) : [];
     const kayitli = (await y.bolumBakiyeleri(db, "nairobi", { depoIds: [yer], urunIds: [urunId] })).get(yer)?.get(urunId) ?? new Map<number, number>();
-    if (kayitli.size) assert.equal(paylar.reduce((t, p) => t + p.miktar, 0), miktar(yer, urunId), "bölümler + Bölümsüz = deponun miktarı");
+    if (paylar.length || kayitli.size) assert.equal(paylar.reduce((t, p) => t + p.miktar, 0), miktar(yer, urunId), "bölümler + Bölümsüz = deponun miktarı");
     for (const p of paylar) assert.ok(p.id === null || p.miktar > 0, `bölüm eksi olmaz: ${JSON.stringify(p)}`);
     const ekran = await oz.stokOzetiEkrani(kisi.ana, "nairobi", { yer }, db);
     const satir = ekran.satirlar.find((x) => x.id === urunId);
@@ -209,7 +212,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
   };
   const mallar = () => [urun.bej, urun.gri, urun.havlu];
   const hepsiTutar = async () => {
-    for (const yer of [depo.arka, depo.ust, depo.bos]) for (const u of mallar()) await dagilim(yer, u);
+    for (const yer of depolar()) for (const u of mallar()) await dagilim(yer, u);
   };
   const malKabul = async (yer: number, varsayilan: number | null = null) =>
     (await b.belgeAc(kisi.personel, "nairobi", { tur: "mal_kabul", kaynakTur: "duzeltme", not: "Raf", depo: yer, bolum: varsayilan }, db)).id;
@@ -242,9 +245,9 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
       db,
     );
   };
-  const onaylaUygula = async (id: number, sayilmayanlar: "degistirme" | "sifirla" = "degistirme") => {
+  const onaylaUygula = async (id: number, sayilmayanlar: "degistirme" | "sifirla" = "degistirme", ek?: Parameters<typeof uygula>[1]) => {
     await b.sayimiOnayla(kisi.mudur, id, { sayilmayanlar }, db);
-    return uygula(id);
+    return uygula(id, ek);
   };
 
   // ---------------------------------------------------------------- Bölüm düzenleme
@@ -331,7 +334,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     await ozetYaz();
     const bildirim = await tamamlaUygula(id, { fazladan: [[urun.havlu, 9], [urun.mombasa, 2], [999_999, 1]] });
     assert.deepEqual(await dagilim(depo.arka, urun.bej), { "Raf A1": 5, "Raf A2": 4 });
-    assert.deepEqual(await dagilim(depo.arka, urun.gri), {}, "hiçbir bölümde olmayan ürünün dağılımı yazılmaz");
+    assert.deepEqual(await dagilim(depo.arka, urun.gri), { yok: 4 }, "hiçbir bölümde olmayan ürün Bölümsüz yazılır");
     assert.equal((await db.select().from(s.magazaStokBolumHareketleri)).length, 2, "belgenin satırı olmayan ürün hiçbir satır yazmaz");
     // Tekrarlanan bildirim
     assert.deepEqual(await b.kasaUygulandiYaz("nairobi", bildirim, db), { tekrar: true });
@@ -348,7 +351,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
       const r = await oz.stokOzetiEkrani(kisi.mudur, "nairobi", { yer: depo.arka, bolum: bolumSecimi, ...(q ? { arama: q } : {}) }, db);
       return { secili: r.bolum?.secili, satirlar: r.satirlar.map((x) => [x.ad, x.miktar, x.bolumler?.length ?? 0]) };
     };
-    assert.deepEqual(await oku(), { secili: "tumu", satirlar: [["Duvet Cover Beige", 12, 3], ["Duvet Cover Grey", 4, 0]] });
+    assert.deepEqual(await oku(), { secili: "tumu", satirlar: [["Duvet Cover Beige", 12, 3], ["Duvet Cover Grey", 4, 1]] });
     assert.deepEqual(await oku(bolum.a2), { secili: bolum.a2, satirlar: [["Duvet Cover Beige", 4, 0]] });
     assert.deepEqual(await oku(null, "duvet"), { secili: null, satirlar: [["Duvet Cover Beige", 3, 0], ["Duvet Cover Grey", 4, 0]] });
     assert.equal((await oku(bolum.ust)).secili, "tumu");
@@ -364,7 +367,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     assert.match(await ilkSatir(bolum.a2), /Arka depo, Raf A2/);
     assert.match(await ilkSatir(null), /Arka depo, No section/);
     const l = await y.depoBolumleriniListele(kisi.mudur, "nairobi", depo.arka, db);
-    assert.deepEqual([l.bolumler.map((x) => [x.ad, x.urun, x.adet]), l.bolumsuz], [[["Raf A1", 1, 5], ["Raf A2", 1, 4], ["Raf A10", 0, 0]], { urun: 2, adet: 7 }]);
+    assert.deepEqual([l.bolumler.map((x) => [x.ad, x.urun, x.adet]), l.bolumsuz], [[["Raf A1", 1, 5], ["Raf A2", 1, 4], ["Raf A10", 0, 0]], { urun: 2, adet: 7, eksi: 0 }]);
   });
 
   // ---------------------------------------------------------------- Çıkış ve transfer
@@ -390,10 +393,22 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     assert.deepEqual(soru, [{ urunId: urun.bej, ad: "Duvet Cover Beige", adet: 2, bolumler: [{ id: bolum.a1, ad: "Raf A1" }, { id: bolum.a10, ad: "Raf A10" }] }]);
     await tamamlaUygula(c);
     assert.deepEqual(await dagilim(depo.arka, urun.bej), { "Raf A1": 3, "Raf A10": 4, yok: -2 });
+    // Bölüm listesi: bir ürünün eksisini başka ürünün yerleştirilmemiş stoğu örtmez
+    assert.deepEqual((await y.depoBolumleriniListele(kisi.mudur, "nairobi", depo.arka, db)).bolumsuz, { urun: 2, adet: 2, eksi: 1 });
     // Soruya yanıt: bölümsüz okutmalar o bölüme alınır, soru kalkar
     c = await cikis(depo.arka);
     await okut(kisi.mudur, c, urun.bej, 1, null);
-    assert.deepEqual(await b.okutmaBolumuDegistir(kisi.mudur, c, { kaynakBolumId: null, urunId: urun.bej }, bolum.a10, db), { okutma: 1 });
+    // Yanlış yanıt düzeltilir: yalnız yanıtın değiştirdiği okutmalar taşınır, bölümü okuturken seçilen yerinde kalır
+    const secilmis = await okut(kisi.mudur, c, urun.bej, 1, bolum.a1);
+    const yanit = await b.okutmaBolumuDegistir(kisi.mudur, c, { kaynakBolumId: null, urunId: urun.bej }, bolum.a1, db);
+    assert.equal(yanit.okutma, 1);
+    assert.deepEqual(await b.okutmaBolumuDegistir(kisi.mudur, c, { okutmaIds: yanit.okutmaIds }, bolum.a10, db), yanit);
+    assert.deepEqual([(await okutmaOku(yanit.okutmaIds[0])).bolumId, (await okutmaOku(secilmis)).bolumId], [bolum.a10, bolum.a1]);
+    const baskaBelge = await cikis(depo.arka);
+    assert.deepEqual(await b.okutmaBolumuDegistir(kisi.mudur, baskaBelge, { okutmaIds: yanit.okutmaIds }, bolum.a1, db), { okutma: 0, okutmaIds: [] }, "başka belgenin okutması değişmez");
+    await b.belgeyiIptalEt(kisi.mudur, baskaBelge, "Yanlış açıldı", db);
+    const geriAn = new Date().toISOString();
+    await b.adetDuzelt(kisi.mudur, c, { olayId: secilmis, yeniAdet: 0, geriAlmaId: randomUUID(), cihaz: CIHAZ, zaman: geriAn, gonderim: geriAn }, db);
     assert.ok(!("bolumSorulari" in (await b.tamamlamaOnizlemesi(kisi.mudur, c, "nairobi", db))));
     await tamamlaUygula(c);
     assert.deepEqual(await dagilim(depo.arka, urun.bej), { "Raf A1": 3, "Raf A10": 3, yok: -2 });
@@ -510,9 +525,9 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     const once = await belgeOku(id);
     await red(b.okutmaBolumuDegistir(kisi.personel, id, { kaynakBolumId: bolum.a1 }, bolum.ust, db), BOLUM_YOK);
     await red(b.okutmaBolumuDegistir(kisi.mombasaMuduru, id, { kaynakBolumId: bolum.a1 }, bolum.a2, db), "Belge bulunamadı");
-    assert.deepEqual(await b.okutmaBolumuDegistir(kisi.personel, id, { kaynakBolumId: bolum.a1 }, bolum.a2, db), { okutma: 2 });
+    assert.equal((await b.okutmaBolumuDegistir(kisi.personel, id, { kaynakBolumId: bolum.a1 }, bolum.a2, db)).okutma, 2);
     assert.equal(await gecmis("Okutmaların bölümü değişti"), `Mal kabul #${id}: 2 okutma (Raf A1 bölümünden) → Raf A2`);
-    assert.deepEqual(await b.okutmaBolumuDegistir(kisi.personel, id, { okutmaId: ilk }, null, db), { okutma: 1 });
+    assert.deepEqual(await b.okutmaBolumuDegistir(kisi.personel, id, { okutmaId: ilk }, null, db), { okutma: 1, okutmaIds: [ilk] });
     assert.equal((await okutmaOku(geri)).bolumId, bolum.a1, "geri alınan okutma değişmez");
     const durum = await b.sayimDurumu(kisi.personel, id, "nairobi", { cihaz: CIHAZ, son: 40, turler: ["mal_kabul"] }, db);
     assert.deepEqual([durum.bolumler?.map((x) => [x.ad, x.adet]), durum.bolumsuz], [[["Raf A1", 0], ["Raf A2", 3], ["Raf A10", 0]], { urun: 1, adet: 2 }]);
@@ -576,6 +591,59 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     assert.equal(bakiye, 0);
     await d.depoArsivle(kisi.mudur, "nairobi", depo.ust, db);
     assert.ok((await oz.stokOzetiEkrani(kisi.mudur, "nairobi", {}, db)).yerler.some((x) => x.id === depo.ust && x.arsiv));
+  });
+
+  // ---------------------------------------------------------------- Sayım sürerken değişenler (bölümleri yeni yazılan depo)
+
+  test("sayım sürerken: giren mal sıfırlanacak görünmez, çıkan mal tek bölümden düşer; bölümün adı değişse de iki kez sayım bulunur", async () => {
+    const yeniBolum = async (ad: string) => (await y.bolumKaydet(kisi.mudur, "nairobi", depo.ilk, { ad }, db)).id;
+    const [r1, r2] = [await yeniBolum("Raf 1"), await yeniBolum("Raf 2")];
+    const mk = await malKabul(depo.ilk);
+    for (const [u, n] of [[urun.bej, 5], [urun.gri, 5], [urun.havlu, 6]]) await okut(kisi.personel, mk, u, n, u === urun.havlu ? r1 : null);
+    await tamamlaUygula(mk);
+    assert.deepEqual([await dagilim(depo.ilk, urun.bej), await dagilim(depo.ilk, urun.havlu)], [{ yok: 5 }, { "Raf 1": 6 }]);
+
+    // İlk yerleştirme: bej Raf 2'de, gri Raf 1'de sayılır; havlu Raf 2'de (Raf 1'deki 6 kayıtlı)
+    let x = (await b.belgeAc(kisi.personel, "nairobi", { tur: "sayim", kapsam: "tam", depo: depo.ilk }, db)).id;
+    await okut(kisi.personel, x, urun.bej, 5, r2);
+    await okut(kisi.personel, x, urun.gri, 5, r1);
+    await okut(kisi.personel, x, urun.havlu, 6, r2);
+    // Sayım sürerken Raf 1'e 2 bej ve 1 havlu girer
+    const giren = await malKabul(depo.ilk, r1);
+    await okut(kisi.personel, giren, urun.bej, 2);
+    await okut(kisi.personel, giren, urun.havlu, 1);
+    await tamamlaUygula(giren);
+    await sayimiGonder(x);
+    const fark = await b.farkListesi(kisi.mudur, x, "nairobi", {}, db);
+    assert.deepEqual(fark.bosalacakBolumler, [{ ad: "Raf 1", urun: 1, adet: 6 }], "yalnız ilk okutmadan önceki stok");
+    await b.belgeyiIptalEt(kisi.mudur, x, "Yeniden sayılacak", db);
+
+    // Çıkan mal: 3 gri sayım sürerken Raf 1'den Mağaza'ya, 1 gri de bölümü söylenmeden
+    x = (await b.belgeAc(kisi.personel, "nairobi", { tur: "sayim", kapsam: "tam", depo: depo.ilk }, db)).id;
+    await okut(kisi.personel, x, urun.gri, 5, r1);
+    for (const [n, bolumId] of [[3, r1], [1, null]] as const) {
+      const t = await transfer(depo.ilk, null);
+      await okut(kisi.personel, t, urun.gri, n, bolumId);
+      await tamamlaUygula(t);
+    }
+    assert.deepEqual(await dagilim(depo.ilk, urun.gri), { yok: 1 });
+    await sayimiGonder(x);
+    await onaylaUygula(x, "degistirme", { sonra: -4 });
+    assert.deepEqual(await dagilim(depo.ilk, urun.gri), { "Raf 1": 1 });
+
+    // İki telefon aynı bölümü sayar, arada bölümün adı değişir; boşalan adı alan yeni bölüm başka bölümdür
+    x = (await b.belgeAc(kisi.personel, "nairobi", { tur: "sayim", kapsam: "tam", depo: depo.ilk }, db)).id;
+    await okut(kisi.personel, x, urun.bej, 5, r2);
+    await okut(kisi.personel, x, urun.gri, 5, r1);
+    await y.bolumKaydet(kisi.mudur, "nairobi", depo.ilk, { id: r2, ad: "Dolap 2" }, db);
+    await y.bolumKaydet(kisi.mudur, "nairobi", depo.ilk, { id: r1, ad: "Dolap 1" }, db);
+    const yeniRaf1 = await yeniBolum("Raf 1");
+    await okut(kisi.mudur, x, urun.bej, 5, r2, "telefon-wanjiru-1");
+    await okut(kisi.mudur, x, urun.gri, 2, yeniRaf1, "telefon-wanjiru-1");
+    await sayimiGonder(x);
+    const iki = await b.farkListesi(kisi.mudur, x, "nairobi", {}, db);
+    assert.deepEqual(new Map(iki.satirlar.filter((z) => !z.sayilmadi).map((z) => [z.urunId, z.ikiKez])), new Map([[urun.bej, true], [urun.gri, false]]));
+    await b.belgeyiIptalEt(kisi.mudur, x, "Yeniden sayılacak", db);
   });
 
   test("bölümü olan mağaza kalıcı silinmez sayılır", async () => {
