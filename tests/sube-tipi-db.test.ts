@@ -333,7 +333,7 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
       assert.equal(nb.status, 200, nb.text);
       assert.deepEqual(nb.body.profil, n.profil);
       assert.deepEqual(Object.keys(nb.body).slice(-2), ["profil", "stok"]);
-      assert.deepEqual(nb.body.stok, { isaret: "0", v: 3 });
+      assert.deepEqual(nb.body.stok, { isaret: "0", v: 4 });
       assert.deepEqual(nb.body.ozellikler, { garson: false }, "bugünkü ozellikler nesnesi aynen");
     });
 

@@ -22,7 +22,7 @@ const yok = async () => ({ ok: false, error: "" });
 stub("server-only", {});
 stub("next/navigation", { ...require("next/navigation"), useRouter: () => ({ push() {}, replace() {}, refresh() {}, prefetch() {}, back() {} }) });
 stub("../src/server/actions/magaza-sayim", { magazaSayimiAc: yok });
-stub("../src/server/actions/stok-belgesi", { stokSayimCihazlari: yok, stokSayiminiBitir: yok, stokSayiminiAcilisaCevir: yok });
+stub("../src/server/actions/stok-belgesi", { stokSayimCihazlari: yok, stokSayiminiBitir: yok, stokSayiminiAcilisaCevir: yok, stokSayiminiAcilisIsaretle: yok });
 
 let SayimAcFormu: typeof import("../src/components/magaza/sayim-ac-formu").SayimAcFormu;
 let AcilisUyarisi: typeof import("../src/components/magaza/acilis-uyarisi").AcilisUyarisi;
@@ -59,5 +59,14 @@ test("sayım sayfasının kartı: uyarı ve düğme; çevrilemeyen sayımda (bö
     const cevrilmez = ciz(false);
     assert.ok(cevrilmez.includes(m.uyari), dil);
     assert.equal(cevrilmez.includes("data-acilisa-cevir"), false, `${dil}: düğme yok`);
+  }
+});
+
+test("açılış sayımı olmayan mağazada ilk tam sayım: aynı kart işaretlemeyi kendi cümleleriyle sorar", () => {
+  for (const dil of ["tr", "en"] as const) {
+    const m = sayimMetinleri(dil);
+    const h = metin(renderToStaticMarkup(createElement(AcilisUyarisi, { belgeId: 7, surum: 3, dil, cevrilebilir: true, isaret: true })));
+    for (const x of [m.acilisIsareti.uyari, m.acilisIsareti.cevir]) assert.ok(h.includes(x), `${dil}: ${x}`);
+    assert.equal(h.includes(m.acilisDegil.uyari), false, dil);
   }
 });

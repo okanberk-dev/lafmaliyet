@@ -82,7 +82,7 @@ import { KOR_SAYIM_DURUMLARI, stokGizli, type AcikSayimKapsami } from "@/lib/per
 import { BOLUM_YOK, bolumdenAliyorMu, bolumKimligiMi, bosalacakBolumler, okutmaBolumuSemasi, okutmaDeposu, type OkutmaBolumuSecimi } from "@/lib/perakende/depo-bolumu";
 import { DEPO_KAPALI, depoBakiyeleriOku, kaynakFazlalari, yerBakiyeleri } from "@/lib/perakende/ic-depo";
 import { bakiyeleriOku } from "@/lib/perakende/stok-ozeti";
-import { DEPO_KASA_ESKI, depoSeviyede, gunlukHatasi, KASA_KISI_ADI, kasaStokDurumu, kasaStokKey, kasaStokUyarisi, NUMUNE_KASA_ESKI, numuneSeviyede, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
+import { DEPO_KASA_ESKI, depoSeviyede, devirSeviyesinde, gunlukHatasi, KASA_KISI_ADI, kasaStokDurumu, kasaStokKey, kasaStokUyarisi, NUMUNE_KASA_ESKI, numuneSeviyede, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import { todayTR } from "@/lib/reminders";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
@@ -1551,6 +1551,8 @@ export interface BelgeBasligi {
   not: string | null;
   sayilmayanlar: string | null;
   egitim: boolean | null;
+  /** Denemede uygulanmış belgenin gerçek stok olduğu an (kasanın gerçek kullanıma geçişi); denemede girilmediyse null */
+  gercekOldu: string | null;
   /** Kasa belgeyi aldı mı (listenin son verdiği an) */
   cekildi: string | null;
   /** Kasanın son "bekliyor" bildirimi */
@@ -1642,6 +1644,7 @@ function baslik(b: Belge, adlar: Map<number, string>, depolar: ReadonlyMap<numbe
     not: b.not,
     sayilmayanlar: b.sayilmayanlar,
     egitim: b.egitim,
+    gercekOldu: iso(b.gercekOlduAt),
     cekildi: iso(b.cekildiAt),
     kasaDurumu: b.kasaDurumNeden ? { neden: b.kasaDurumNeden, sayi: b.kasaDurumSayi, an: iso(b.kasaDurumAt) } : null,
     acildi: b.acildiAt.toISOString(),
@@ -1813,7 +1816,38 @@ export async function belgeGetir(kisi: StokKisisi, belgeId: number, db: DB = get
 
 // ---------------------------------------------------------------- Telefonun sayımı (KP-48a; docs/MAGAZA-STOK.md › Telefonun okutma ucu)
 
-/** Şubede uygulanmış sayım var mı (açılış sayımı yalnız ilk sayımdır); deneme kipinde uygulanan sayılmaz (kasa denemeyi siler) */
+/** Şubenin kasası denemenin belgelerini gerçek stoğa devrediyor mu: son bağlantı sorusundaki seviye (sözleşme › Denemenin devri) */
+async function devirliKasa(tx: Exec, subeId: string): Promise<boolean> {
+  return devirSeviyesinde((await kasaStokDestegi(subeId, tx)).seviye);
+}
+
+/**
+ * Şubede, denemede uygulanmış ve deneme bitince kalacak belge var mı (`kosul`: hangi belgeler). Kalmaz: kasa seviye 4'ün
+ * altındaysa ya da belge uygulandıktan sonra kasa denemeyi belgeleri almadan bitirdiyse (`deneme_bitti` özeti: temiz başlangıç)
+ */
+export async function denemedeUygulananKalir(tx: Exec, subeId: string, kosul: SQL | undefined): Promise<boolean> {
+  const t = s.magazaStokBelgeleri;
+  const o = s.magazaStokOzetleri;
+  const [r] = await tx
+    .select({ id: t.id })
+    .from(t)
+    .where(
+      and(
+        eq(t.branchId, subeId),
+        eq(t.durum, "uygulandi"),
+        eq(t.egitim, true),
+        kosul,
+        sql`not exists (select 1 from ${o} where ${o.branchId} = ${subeId} and ${o.egitim} and ${o.neden} = 'deneme_bitti' and ${o.an} >= ${t.uygulandiAt})`,
+      ),
+    )
+    .limit(1);
+  return !!r && devirliKasa(tx, subeId);
+}
+
+/**
+ * Şubede uygulanmış sayım var mı (açılış sayımı yalnız ilk sayımdır). Deneme kipinde uygulanan, deneme bitince kalacaksa sayılır
+ * (`denemedeUygulananKalir`)
+ */
 async function uygulanmisSayimVar(tx: Exec, subeId: string): Promise<boolean> {
   const t = s.magazaStokBelgeleri;
   const [r] = await tx
@@ -1821,7 +1855,7 @@ async function uygulanmisSayimVar(tx: Exec, subeId: string): Promise<boolean> {
     .from(t)
     .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), eq(t.durum, "uygulandi"), sql`${t.egitim} is distinct from true`))
     .limit(1);
-  return !!r;
+  return !!r || denemedeUygulananKalir(tx, subeId, eq(t.tur, "sayim"));
 }
 
 /** Mağazanın açılış sayımı bekleniyor mu: uygulanmış sayım yok (Sayım aç ekranı; sayan da görür, sayı ve stok yok) */
@@ -1840,14 +1874,16 @@ export async function acilisSecilebilir(kisi: StokKisisi, subeId: string, db: DB
 /**
  * Açılış sayımı olmayan sayımın uyarısı (yalnız yetkili): mağazada uygulanmış sayım yokken onaylanmamış bir sayım
  * uygulanınca açılış sayımı ve dosyadan yükleme kapanır. `cevrilebilir`: belge açılış sayımına çevrilebilir (`acilisaCevir`);
- * bölüm ve depo sayımında false. Uyarı gerekmiyorsa null (kasanın deneme kipinde hesapladığı sayımda da: açılışı kapatmaz)
+ * bölüm ve depo sayımında false. Uyarı gerekmiyorsa null (kasanın deneme kipinde hesapladığı ve deneme bitince kalmayacak
+ * sayımda da: açılışı kapatmaz)
  */
 export async function acilisUyarisi(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb()): Promise<{ cevrilebilir: boolean } | null> {
   kisiKapisi(kisi, "stok.onay");
   const b = await sayimKapisi(db, kisi, belgeId, subeId);
   const alan = { tur: b.tur as BelgeTuru, durum: b.durum as BelgeDurumu, kapsam: b.kapsam, acilis: b.acilis, depoId: b.depoId, egitim: b.egitim };
-  if (!acilisUyarisiGerekir(alan) || (await uygulanmisSayimVar(db, b.branchId))) return null;
-  return { cevrilebilir: acilisaCevirmeHatasi(alan) === null };
+  const devirli = b.egitim === true && (await devirliKasa(db, b.branchId));
+  if (!acilisUyarisiGerekir(alan, devirli) || (await uygulanmisSayimVar(db, b.branchId))) return null;
+  return { cevrilebilir: acilisaCevirmeHatasi(alan, devirli) === null };
 }
 
 /**
@@ -1863,7 +1899,7 @@ export async function acilisaCevir(kisi: StokKisisi, belgeId: number, db: DB = g
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     if (!surumTutar(beklenenSurum, b.surum)) throw new UserError(BELGE_DEGISTI);
     const durum = b.durum as BelgeDurumu;
-    const hata = acilisaCevirmeHatasi({ tur: b.tur as BelgeTuru, durum, kapsam: b.kapsam, acilis: b.acilis, depoId: b.depoId, egitim: b.egitim });
+    const hata = acilisaCevirmeHatasi({ tur: b.tur as BelgeTuru, durum, kapsam: b.kapsam, acilis: b.acilis, depoId: b.depoId, egitim: b.egitim }, b.egitim === true && (await devirliKasa(tx, b.branchId)));
     if (hata) throw new UserError(hata);
     if (await uygulanmisSayimVar(tx, b.branchId)) throw new UserError(ACILIS_UYGULANMIS);
     const ys = await yeniSurumle(tx, b.branchId);
@@ -1873,6 +1909,59 @@ export async function acilisaCevir(kisi: StokKisisi, belgeId: number, db: DB = g
       .where(eq(s.magazaStokBelgeleri.id, b.id));
     await gecmiseYaz(tx, kisi, b.branchId, "Stok sayımı açılış sayımına çevrildi", `${belgeEtiketi(b)}: ${DURUM_ADI[durum]}; okutmalar değişmedi`);
     return { id: b.id, durum, surum: ys.surum };
+  });
+}
+
+/**
+ * Uygulanmış sayım, mağazanın açılış sayımı olarak neden işaretlenemez (null: işaretlenir). Mağazada açılış sayımı yoksa (süren,
+ * uygulanmış ya da deneme bitince kalacak) ve sayım, Mağaza'nın uygulanmış ilk gerçek tam sayımıysa
+ */
+async function acilisIsaretiHatasi(tx: Exec, b: Belge): Promise<string | null> {
+  const t = s.magazaStokBelgeleri;
+  const m = magazaHata.tr.belge.acilis;
+  const acilislar = and(eq(t.tur, "sayim"), eq(t.acilis, true));
+  const [acilis] = await tx
+    .select({ id: t.id })
+    .from(t)
+    .where(and(eq(t.branchId, b.branchId), acilislar, not(inArray(t.durum, ["iptal", "geri_cekildi"])), sql`(${t.durum} <> 'uygulandi' or ${t.egitim} is distinct from true)`))
+    .limit(1);
+  if (acilis || (await denemedeUygulananKalir(tx, b.branchId, acilislar))) return m.isaretVar;
+  const [ilk] = await tx
+    .select({ id: t.id })
+    .from(t)
+    .where(and(eq(t.branchId, b.branchId), eq(t.tur, "sayim"), eq(t.durum, "uygulandi"), sql`${t.egitim} is distinct from true`, eq(t.kapsam, "tam"), isNull(t.depoId)))
+    .orderBy(asc(t.uygulandiAt), asc(t.id))
+    .limit(1);
+  return ilk?.id === b.id ? null : m.isaretIlk;
+}
+
+/** Uygulanmış sayım açılış sayımı olarak işaretlenebilir mi (yalnız yöneticide; başkasında sorgu yok, false) */
+export async function acilisIsaretlenebilir(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb()): Promise<boolean> {
+  kisiKapisi(kisi, "stok.say");
+  // yönetici-kapsamı: sube şubesi aşağıdaki kapıda denetlenir; sınırlı yönetici de kendi mağazasının sayımını işaretler
+  if (!isAdmin(kisi.role)) return false;
+  const b = await sayimKapisi(db, kisi, belgeId, subeId);
+  return b.durum === "uygulandi" && !b.acilis && b.egitim !== true && (await acilisIsaretiHatasi(db, b)) === null;
+}
+
+/**
+ * Uygulanmış sayımı mağazanın açılış sayımı olarak işaretler (yalnız yönetici; `acilisIsaretiHatasi`). Kasanın stoğu ve belgenin
+ * sürümü değişmez (belge kasaya yeniden gitmez); sayımın farkı kayıp raporundan çıkar. Geri alınmaz
+ */
+export async function acilisOlarakIsaretle(kisi: StokKisisi, belgeId: number, db: DB = getDb(), beklenenSurum?: number | null): Promise<EylemSonucu> {
+  kisiKapisi(kisi, "stok.onay");
+  // yönetici-kapsamı: sube şubesi aşağıdaki kapıda denetlenir; sınırlı yönetici de kendi mağazasının sayımını işaretler
+  if (!isAdmin(kisi.role)) throw new UserError(magazaHata.tr.belge.acilis.isaretYetki);
+  const { belge } = await belgeKapisi(db, kisi, belgeId, true);
+  return db.transaction(async (tx) => {
+    await subeKilitle(tx, belge.branchId);
+    const b = await belgeKilitle(tx, belge.id, belge.branchId);
+    if (!surumTutar(beklenenSurum, b.surum)) throw new UserError(BELGE_DEGISTI);
+    const hata = b.acilis ? magazaHata.tr.belge.acilis.zaten : await acilisIsaretiHatasi(tx, b);
+    if (hata) throw new UserError(hata);
+    await tx.update(s.magazaStokBelgeleri).set({ acilis: true, updatedAt: new Date() }).where(eq(s.magazaStokBelgeleri.id, b.id));
+    await gecmiseYaz(tx, kisi, b.branchId, "Stok sayımı açılış sayımı olarak işaretlendi", `${belgeEtiketi(b)}: farkı kayıp raporundan çıktı; stok değişmedi`);
+    return { id: b.id, durum: b.durum as BelgeDurumu, surum: b.surum };
   });
 }
 
@@ -2195,9 +2284,9 @@ export interface SayimSonrasi {
   geriCekme: { an: string | null; neden: string | null } | null;
   /**
    * Yalnız `stok.onay` sahibinin yanıtında (kör sayım: sayanın yanıtında bu anahtar hiç yok): kasanın son "bekliyor" bildirimi,
-   * eğitim kipi, kasanın stok desteği, uygulanmayan satır
+   * eğitim kipi, denemede girildiyse gerçek stok olduğu an, kasanın stok desteği, uygulanmayan satır
    */
-  yetkili?: { kasaBekliyor: { neden: string; sayi: number | null; an: string | null } | null; egitim: boolean | null; kasa: KasaStokDurumu; uygulanmayan: number };
+  yetkili?: { kasaBekliyor: { neden: string; sayi: number | null; an: string | null } | null; egitim: boolean | null; gercekOldu: string | null; kasa: KasaStokDurumu; uygulanmayan: number };
 }
 
 /**
@@ -2226,6 +2315,7 @@ export async function sayimSonrasi(kisi: StokKisisi, belgeId: unknown, subeId: s
   sonuc.yetkili = {
     kasaBekliyor: b.kasaDurumNeden ? { neden: b.kasaDurumNeden, sayi: b.kasaDurumSayi, an: iso(b.kasaDurumAt) } : null,
     egitim: b.egitim,
+    gercekOldu: iso(b.gercekOlduAt),
     kasa: kasa.durum,
     uygulanmayan: Number(n),
   };

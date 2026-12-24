@@ -447,7 +447,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "belge-durumu": {
         s: "Belge kasada bekliyor",
-        c: "Tamamlanan belge **Kasaya gidiyor** durumundadır, kasa uygulayınca **Uygulandı** olur. Uzun sürerse kasa bilgisayarının açık ve internete bağlı olduğuna bakın; satırda bekleme nedeni yazar (ör. ürünün kasada karşılığı yok). Kasa uygulamadan önce **Geri çek** ile vazgeçilir, uygulandıktan sonra düzeltme yeni belgeyle yapılır. Kasa deneme kipindeyken uygulanan belge gerçek stoğu değiştirmez.",
+        c: "Tamamlanan belge **Kasaya gidiyor** durumundadır, kasa uygulayınca **Uygulandı** olur. Uzun sürerse kasa bilgisayarının açık ve internete bağlı olduğuna bakın; satırda bekleme nedeni yazar (ör. ürünün kasada karşılığı yok). Kasa uygulamadan önce **Geri çek** ile vazgeçilir, uygulandıktan sonra düzeltme yeni belgeyle yapılır. Kasa deneme kipindeyken uygulanan belgenin sayfası, deneme bitince ne olacağını yazar.",
       },
       "cikis-tamamla": {
         s: "Stok çıkışını tamamlamak",
@@ -471,7 +471,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       kacak: {
         s: "Kaybolan ürünün raporu",
-        c: "{yol:/panel/raporlar/kacak} onaylanmış sayımlarda kasanın beklediği stokla sayılan arasındaki farkı ürünün alış maliyetiyle gösterir. Eksik çıkan kayıptır, fazla çıkan çoğu kez okutulmamış mal kabuldür. Açılış sayımı ve deneme kipindeki sayım girmez. Alış maliyeti yazılmamış ürünün farkı değere çevrilmez.",
+        c: "{yol:/panel/raporlar/kacak} onaylanmış sayımlarda kasanın beklediği stokla sayılan arasındaki farkı ürünün alış maliyetiyle gösterir. Eksik çıkan kayıptır, fazla çıkan çoğu kez okutulmamış mal kabuldür. Açılış sayımı ve deneme sürerken yapılan sayım girmez; deneme bitip sayım gerçek stok olunca, yapıldığı ayda girer. Alış maliyeti yazılmamış ürünün farkı değere çevrilmez.",
       },
       urunler: {
         s: "Ürün eklemek ve düzeltmek",
@@ -730,7 +730,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "belge-durumu": {
         s: "A document is waiting for the till",
-        c: "A completed document says **Going to the till** and changes to **Applied** when the till has taken it in. If it takes long, check that the till computer is on and online; the line says why it is waiting (e.g. a product has no match at the till). Until it is applied you can **Withdraw** it; after that, correct it with a new document. Documents applied while the till is in training mode don't change real stock.",
+        c: "A completed document says **Going to the till** and changes to **Applied** when the till has taken it in. If it takes long, check that the till computer is on and online; the line says why it is waiting (e.g. a product has no match at the till). Until it is applied you can **Withdraw** it; after that, correct it with a new document. If the till applied a document in training mode, its page says what happens to it when the trial ends.",
       },
       "cikis-tamamla": {
         s: "Completing a stock removal",
@@ -754,7 +754,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       kacak: {
         s: "The report on missing stock",
-        c: "The leakage report ({yol:/panel/raporlar/kacak} in the menu) compares approved counts with the stock the till expected, at purchase cost. Short means missing stock; over is often a delivery nobody scanned. The opening count and counts made in training mode aren't in it. Products without a purchase cost are listed but not valued.",
+        c: "The leakage report ({yol:/panel/raporlar/kacak} in the menu) compares approved counts with the stock the till expected, at purchase cost. Short means missing stock; over is often a delivery nobody scanned. The opening count isn't in it, nor are counts made in training mode; once the trial ends and a count becomes real stock, it appears in the month it was made. Products without a purchase cost are listed but not valued.",
       },
       urunler: {
         s: "Adding and editing products",

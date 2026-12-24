@@ -10,6 +10,7 @@ import { getDb } from "@/server/db";
 import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
 import {
   acilisaCevir,
+  acilisOlarakIsaretle,
   adetDuzelt,
   ayniBelgeNoluMalKabuller,
   belgeAc,
@@ -127,6 +128,14 @@ export async function stokSayiminiAcilisaCevir(belgeId: number, surum?: number |
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
     return attempt(() => acilisaCevir(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
+  });
+}
+
+/** Uygulanmış ilk tam sayımı mağazanın açılış sayımı olarak işaretle (yalnız yönetici; açılış sayımı yokken) */
+export async function stokSayiminiAcilisIsaretle(belgeId: number, surum?: number | null) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => acilisOlarakIsaretle(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
   });
 }
 

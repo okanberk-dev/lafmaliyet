@@ -20,15 +20,24 @@ import { anMakul, anSaklanabilir, BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI
 /**
  * Panelin bildiği en yüksek sözleşme seviyesi (bağlantı yanıtındaki `stok.v`). 2: çıkış nedeni `numune` (S-14); 3: iç depolar
  * ve depo transferi (liste yanıtında `depolar`, belgede `depo` ve `hedefDepo`, `uygulandi` ve `ozet` gövdesinde
- * `depoBakiyeleri`, bekleme nedeni `depo_yok`)
+ * `depoBakiyeleri`, bekleme nedeni `depo_yok`); 4: denemenin devri (`uygulananlar` ve `gecis`; belge listesinin ve öbür
+ * bildirimlerin biçimi seviye 3'le aynı). Geri almak için burada 3 yazılır: kasa seviye 3'e döner, uçlar kuyrukta 4 ile
+ * bekleyen bildirimleri kabul etmeye devam eder (`seviyeGecerli`)
  */
-export const STOK_SOZLESME_SEVIYESI = 3;
+export const STOK_SOZLESME_SEVIYESI = 4;
 
 /**
- * Denemenin devri (sözleşme › Denemenin devri): yalnız `uygulananlar` ve `gecis` uçları bu seviyeyle konuşulur. Bağlantı
- * yanıtı `STOK_SOZLESME_SEVIYESI`'ni söylemeye devam eder; öbür uçlar 4'ü kabul etmez
+ * Denemenin devri (sözleşme › Denemenin devri): `uygulananlar` ve `gecis` uçları yalnız bu seviyeyle konuşulur
  */
 export const DEVIR_SEVIYESI = 4;
+
+/**
+ * Kasanın denemede uyguladığı belgeler deneme bitince gerçek stok olur mu: kasanın bildirdiği ve panelin duyurduğu seviyenin
+ * küçüğü devri biliyorsa. Seviye bilinmiyorsa (null) hayır
+ */
+export function devirSeviyesinde(seviye: number | null | undefined, panel: number = STOK_SOZLESME_SEVIYESI): boolean {
+  return typeof seviye === "number" && Math.min(seviye, panel) >= DEVIR_SEVIYESI;
+}
 
 /** Çıkış nedeni `numune`'un sözleşme seviyesi (sözleşme › Sürüm uyumu) */
 export const NUMUNE_SEVIYESI = 2;
@@ -351,9 +360,9 @@ export function govdeCoz<T extends BildirimTuru>(tur: T, metin: string, subeId: 
   return { ok: false, hata: "invalid", field: String(i?.path[0] ?? "govde").slice(0, 40) };
 }
 
-/** Konuşulan seviye panelin bildiği bir seviye mi (1 … panelin seviyesi) */
+/** Konuşulan seviye panelin bildiği bir seviye mi (1 … 4; duyurulan seviye düşürülse de) */
 export function seviyeGecerli(v: unknown): v is number {
-  return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= STOK_SOZLESME_SEVIYESI;
+  return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= Math.max(STOK_SOZLESME_SEVIYESI, DEVIR_SEVIYESI);
 }
 
 /** Sorgudaki seviye (`v`, liste ucu) */

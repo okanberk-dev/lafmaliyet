@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.157.0 (25 Aralık 2026)
+
+- Mağazada deneme sırasında yapılan sayım, mal kabul, stok çıkışı ve depo transferi artık deneme bitince gerçek stok olarak kalıyor; yalnız deneme satışları silinir. Bunun için kasanın yeni sürümü gerekir. Kasa eski sürümdeyken panel önceki gibi denemeyi henüz bitirmemenizi söyler.
+- Kasa yeni sürümdeyken sayım onayı ve denemede uygulanan belge, deneme bitince kalacağını yazıyor. Gerçek stok olan belgede "Deneme sırasında girildi" notu ve tarihi duruyor; onu yeniden girmeyin.
+- Denemede yapılan açılış sayımı da kalır: ikinci bir açılış sayımı gerekmez. Kasa stoğu sıfırlayarak başlarsa yeni açılış sayımı açılır.
+- Mağazanın açılış sayımı yoksa yönetici, ilk gerçek tam sayımı kendi sayfasından açılış sayımı olarak işaretleyebilir. Stok değişmez, sayımın farkı kayıp raporundan çıkar.
+- Denemede yapılan sayım, deneme bitince kayıp raporunda yapıldığı ayda ve düzeltilmiş farkıyla görünür; denemedeki stok çıkışı onaylandığı ayın aylık paketine girer. Kafelerde bir şey değişmez.
+
 ## 0.155.0 (24 Aralık 2026)
 
 - Mağazada deneme sırasında depoya bölüm seçilerek okutulan mal, deneme bitince seçilen bölümlerde görünecek; deponun toplamı değişmez. Bu sırada o depoda gerçek bir mal kabul, çıkış, transfer ya da sayım yapıldıysa deneme malı "Bölümsüz"de kalabilir; o zaman İşlem geçmişi depoyu bölüm bölüm saymanızı söyler. Kasanın bunu kullanan sürümü gelince açılacak; o güne kadar ekranlarda bir şey değişmez.

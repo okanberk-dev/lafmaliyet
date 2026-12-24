@@ -174,11 +174,11 @@ test("transferde kaynakta bilinenden fazlası: yalnız net adedi bilineni aşan 
   assert.deepEqual(kaynakFazlalari([], of), []);
 });
 
-test("kasanın seviyesi: depolar ve transfer seviye 3'te; bilinmeyen ya da eski seviye hayır; panelin seviyesi 3", () => {
+test("kasanın seviyesi: depolar ve transfer seviye 3'te; bilinmeyen ya da eski seviye hayır; panelin seviyesi onu kapsar", () => {
   assert.equal(DEPO_SEVIYESI, 3);
   assert.ok(DEPO_SEVIYESI > NUMUNE_SEVIYESI);
-  // Panel seviye 3'ü konuşur; açılış kapısı yine kasanın son bildirdiği seviyeye bakar
-  assert.equal(STOK_SOZLESME_SEVIYESI, DEPO_SEVIYESI);
+  // Açılış kapısı kasanın son bildirdiği seviyeye bakar
+  assert.ok(STOK_SOZLESME_SEVIYESI >= DEPO_SEVIYESI);
   for (const v of [null, undefined, 0, 1, 2]) assert.ok(!depoSeviyede(v), String(v));
   for (const v of [3, 4]) assert.ok(depoSeviyede(v), String(v));
   assert.equal(DEPO_KASA_ESKI, "Kasanın sürümü depoları bilmiyor: kasa güncellenince depo seçilebilir ve depo transferi açılabilir");

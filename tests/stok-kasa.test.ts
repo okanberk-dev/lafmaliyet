@@ -25,6 +25,7 @@ import {
   baglantiStokAlani,
   DEPO_SEVIYESI,
   DEVIR_SEVIYESI,
+  devirSeviyesinde,
   duzeltmeleriIsle,
   GECIS_BELGE_EN_COK,
   GECIS_DUZELTME_EN_COK,
@@ -61,13 +62,13 @@ test("bağlantı sorusundaki stok: 0 ya da seviye; yoksa ya da bozuksa null (esk
   for (const x of [null, undefined, "", "01", "-1", "1.0", "abc", "1 ", "9999"]) assert.equal(stokSeviyesiCoz(x), null, String(x));
 });
 
-test("işaret: şubenin en büyük sürümü, belge yokken \"0\"; panelin seviyesi 3 (depolar), numune seviye 2'de kalır", () => {
-  assert.equal(STOK_SOZLESME_SEVIYESI, 3);
+test("işaret: şubenin en büyük sürümü, belge yokken \"0\"; panelin seviyesi 4 (denemenin devri), depolar 3'te, numune 2'de kalır", () => {
+  assert.equal(STOK_SOZLESME_SEVIYESI, 4);
   assert.equal(DEPO_SEVIYESI, 3);
   assert.equal(NUMUNE_SEVIYESI, 2);
-  assert.deepEqual(baglantiStokAlani(null), { isaret: "0", v: 3 });
-  assert.deepEqual(baglantiStokAlani(0), { isaret: "0", v: 3 });
-  assert.deepEqual(baglantiStokAlani(37), { isaret: "37", v: 3 });
+  assert.deepEqual(baglantiStokAlani(null), { isaret: "0", v: 4 });
+  assert.deepEqual(baglantiStokAlani(0), { isaret: "0", v: 4 });
+  assert.deepEqual(baglantiStokAlani(37), { isaret: "37", v: 4 });
   assert.match(baglantiStokAlani(2_147_483_647).isaret, /^[0-9A-Za-z_-]{1,32}$/);
 });
 
@@ -96,9 +97,10 @@ test("sayfa imleci: mal kabul ve çıkış önce (onay anına göre), sonra say�
   assert.equal(sorguSeviyesi("1"), 1);
   assert.equal(sorguSeviyesi("2"), 2);
   assert.equal(sorguSeviyesi("3"), 3);
-  for (const x of [null, "0", "4", "1.0", "a"]) assert.equal(sorguSeviyesi(x), null, String(x));
-  for (const v of [1, 2, 3]) assert.equal(seviyeGecerli(v), true, String(v));
-  for (const v of [0, 4, 2.5, "3", null]) assert.equal(seviyeGecerli(v), false, String(v));
+  assert.equal(sorguSeviyesi("4"), 4);
+  for (const x of [null, "0", "5", "1.0", "a"]) assert.equal(sorguSeviyesi(x), null, String(x));
+  for (const v of [1, 2, 3, 4]) assert.equal(seviyeGecerli(v), true, String(v));
+  for (const v of [0, 5, 2.5, "3", null]) assert.equal(seviyeGecerli(v), false, String(v));
 });
 
 test("numune (S-14): yalnız seviyesi 2 ve üstü olan kasaya; seviye bilinmiyor, 0 ya da 1 ise hayır", () => {
@@ -134,9 +136,9 @@ const ortak = { v: 1, sube: "nairobi", kasa: "KASA-nairobi-01", anahtar: "kayit-
 test("gövde: JSON değil, v, sube ve başka şube sırasıyla; bilinmeyen alanın adı; dizi sınırı 413", () => {
   assert.deepEqual(govdeCoz("sonuc", "{", "nairobi"), { ok: false, hata: "invalid", field: "govde" });
   assert.deepEqual(govdeCoz("sonuc", "[]", "nairobi"), { ok: false, hata: "invalid", field: "govde" });
-  assert.deepEqual(govdeCoz("sonuc", JSON.stringify({ ...ortak, v: 4 }), "nairobi"), { ok: false, hata: "invalid", field: "v" });
+  assert.deepEqual(govdeCoz("sonuc", JSON.stringify({ ...ortak, v: 5 }), "nairobi"), { ok: false, hata: "invalid", field: "v" });
   assert.equal(govdeCoz("sonuc", JSON.stringify({ ...ortak, v: 2, satirlar: [], sayilmayanlar: [] }), "nairobi").ok, true);
-  assert.equal(govdeCoz("sonuc", JSON.stringify({ ...ortak, v: 3, satirlar: [], sayilmayanlar: [] }), "nairobi").ok, true);
+  for (const v of [3, 4]) assert.equal(govdeCoz("sonuc", JSON.stringify({ ...ortak, v, satirlar: [], sayilmayanlar: [] }), "nairobi").ok, true, String(v));
   assert.deepEqual(govdeCoz("sonuc", JSON.stringify({ ...ortak, v: "1" }), "nairobi"), { ok: false, hata: "invalid", field: "v" });
   const { sube: _s, ...subesiz } = ortak;
   void _s;
@@ -180,7 +182,7 @@ test("gövde: durum, uygulandı, özet ve olaylar sözleşmedeki alanlarla", () 
   assert.deepEqual(GOVDE_EN_COK, { sonuc: 1_048_576, durum: 4096, uygulandi: 1_048_576, ozet: 1_048_576, olaylar: 65_536, gecis: 1_048_576 });
 });
 
-test("denemenin devri: `gecis` yalnız 4. seviyeyle, öbür uçlar ve bağlantı 3'te kalır; sıkı gövde, sınırlar ve gün silmede boş belge", () => {
+test("denemenin devri: `gecis` yalnız 4. seviyeyle, öbür uçlar 1'den 4'e kadar, bağlantı 4 der; sıkı gövde, sınırlar ve gün silmede boş belge", () => {
   assert.equal(DEVIR_SEVIYESI, 4);
   const g = { v: 4, sube: "nairobi", kasa: ortak.kasa, anahtar: "gecis-0001", an: "2026-12-24T09:00:00.000Z", neden: "deneme_bitti", belgeler: [[5, "2026-12-20T09:00:00Z", [[1, "urun_yok"]]]], duzeltmeler: [[5, 1, 3, -1]] };
   const coz = (ek: Record<string, unknown>) => govdeCoz("gecis", JSON.stringify({ ...g, ...ek }), "nairobi");
@@ -188,8 +190,11 @@ test("denemenin devri: `gecis` yalnız 4. seviyeyle, öbür uçlar ve bağlantı
   const ok = coz({});
   assert.ok(ok.ok && ok.data.belgeler[0][1] instanceof Date);
   for (const v of [1, 2, 3, 5, "4", null]) hata({ v }, "v");
-  for (const tur of ["sonuc", "durum", "uygulandi", "ozet", "olaylar"] as const) assert.deepEqual(govdeCoz(tur, JSON.stringify({ ...ortak, v: 4 }), "nairobi"), { ok: false, hata: "invalid", field: "v" }, tur);
-  assert.equal(baglantiStokAlani(7).v, 3);
+  for (const tur of ["sonuc", "durum", "uygulandi", "ozet", "olaylar"] as const) assert.deepEqual(govdeCoz(tur, JSON.stringify({ ...ortak, v: 5 }), "nairobi"), { ok: false, hata: "invalid", field: "v" }, tur);
+  assert.equal(baglantiStokAlani(7).v, 4);
+  // Devir, kasanın bildirdiği ve panelin duyurduğu seviyenin küçüğüyle: seviye geri alınınca seviye 4 kasasında da kapanır
+  assert.deepEqual([null, undefined, 0, 1, 2, 3, 4, 5].map((v) => devirSeviyesinde(v)), [false, false, false, false, false, false, true, true]);
+  assert.equal(devirSeviyesinde(4, 3), false);
   hata({ neden: "gun_silindi" }, "belgeler");
   assert.ok(coz({ neden: "gun_silindi", belgeler: [] }).ok);
   assert.ok(coz({ neden: "geri_yukle" }).ok);

@@ -103,17 +103,22 @@ gelinse de cihazın dilindedir. Kalanlar:
 **İncelemede (24 Aralık): denemede uygulanan stok belgeleri deneme bitince gerçek sayılır, panel ucu (`deneme-devir-ucu`, #625, 0.154.0, göç 0157
 yalnız ekleme).** Kasa uyguladığı belgeleri `uygulananlar`'dan okur, ne değiştiğini `gecis` ile bildirir; panel belgeleri gerçek
 stok yapar, sayımların beklenen miktarını düzeltir, uygulanmamış deneme sayımlarını kasaya döndürür. Bağlantı yanıtı seviyeyi
-3 söyler: kasa henüz bu uçlara gitmez, ekranlar aynı (`docs/MAGAZA-STOK-SOZLESME.md` › Denemenin devri). Sıradakiler: ekran
-metinleri ve seviyenin duyurulması; kasa tarafı kasa deposunda.
+3 söyler: kasa henüz bu uçlara gitmez, ekranlar aynı (`docs/MAGAZA-STOK-SOZLESME.md` › Denemenin devri). Ekran
+metinleri ve seviyenin duyurulması #628'de; kasa tarafı kasa deposunda.
 
 **İncelemede (24 Aralık): deneme bitince depo malları bölümlerine yerleşir (`devirde-depo-bolumu`, #626, 0.155.0, göç yok; #625'in üstünde).**
 Gerçek olan depo belgeleri `gecis` işleminde, canlı girilmişler gibi uygulama sırasıyla bölümlerine ayrılır; mesaj parça parça gelse
 de sonuç aynıdır. Araya başka gerçek belge girmiş depo ayrılmaz, işlem geçmişi söyler (`docs/MAGAZA-STOK.md` › Depo bölümleri, "Deneme bitince").
 
+**İncelemede (25 Aralık): denemenin devri duyurulur, metinler ve açılış işareti (`devir-metinleri-seviye-dort`, #628, 0.157.0, göç yok; #625 ve #626
+canlıya çıktıktan sonra birleşir).** Bağlantı yanıtı seviye 4 der: kasanın devri bilen sürümü denemedeki belgeleri gerçek stok yapar, eskisi önceki gibi
+çalışır. Seviye 4'te onay ve belge notu "deneme bitince kalır" der, denemede uygulanan sayım açılışı kapatır; yönetici ilk gerçek tam sayımı açılış
+sayımı olarak işaretler. Duyuruyu geri almak tek satır (`docs/MAGAZA-STOK.md` › Kasa uçları). Sırada kasa deposunda: kasanın seviye 4'ü konuşması ve
+sözleşme metninin orada eşitlenmesi.
+
 **İncelemede (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve
 stoğu koruyan bitişi henüz bilmeyen mağazada Stok özeti ve sayım onayı denemeyi bitirmeden beklemeyi, denemede uygulanmış belge
-yeniden girilmemesini söyler. Onay değişmez. Kural `docs/MAGAZA-STOK.md` › Deneme sürerken uyarı. Sırada: kasa seviye 4'ü konuşunca
-aynı işleve (`denemeUyarisiOf`) onun cümlesi eklenir.
+yeniden girilmemesini söyler. Onay değişmez. Kural `docs/MAGAZA-STOK.md` › Deneme sürerken uyarı. Seviye 4'ün cümlesi #628'de.
 
 **Birleşti (24 Aralık): A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
 yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;

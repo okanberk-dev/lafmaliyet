@@ -2,11 +2,11 @@ import "server-only";
 
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 
-import { bildirimKaniti, denemeUyarisiOf, kasaDenemede, type DenemeUyarisi } from "@/lib/perakende/deneme-uyarisi";
+import { bildirimKaniti, denemeUyarisiOf, kasaDenemede, type DenemeNotu, type DenemeUyarisi } from "@/lib/perakende/deneme-uyarisi";
 import { readKasaKaydi } from "@/server/asilpos/kasa-durumu";
 import { getDb, schema as s, type DB } from "@/server/db";
 
-import { kasaStokDestegi } from "./stok-belgesi";
+import { denemedeUygulananKalir, kasaStokDestegi } from "./stok-belgesi";
 import { stokSubesi } from "./stok-kasa";
 
 /**
@@ -35,4 +35,14 @@ export async function denemeUyarisiOku(sube: Parameters<typeof stokSubesi>[0] & 
   const kanit = bildirimKaniti([...ozetler, ...belgeler], kayit);
   if (!kasaDenemede(kanit)) return null;
   return denemeUyarisiOf({ stokVar: true, ...kanit, seviye: (await kasaStokDestegi(sube.id, db)).seviye });
+}
+
+/**
+ * Denemede uygulanmış belgenin notu: kasa denemedeyse uyarının kendisi. Gerçek kullanımdaysa ve belge deneme bitince kalan
+ * belgelerdense `yolda` (kasanın bildirimi gelince belge gerçek stok olur); kalmayan belgede null (temiz başlangıç, eski kasa)
+ */
+export async function denemeNotuOku(sube: Parameters<typeof denemeUyarisiOku>[0], belgeId: number, db: DB = getDb()): Promise<DenemeNotu | null> {
+  const uyari = await denemeUyarisiOku(sube, db);
+  if (uyari || !stokSubesi(sube)) return uyari;
+  return (await denemedeUygulananKalir(db, sube.id, eq(s.magazaStokBelgeleri.id, belgeId))) ? "yolda" : null;
 }

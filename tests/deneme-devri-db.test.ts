@@ -590,7 +590,11 @@ describe("denemenin devri, veritabanında", { skip: !SERVER_URL && "DENEME_DEVRI
     for (const [ek, field] of [[{ v: "3" }, "v"], [{ v: "" }, "v"], [{ kasa: "kısa" }, "kasa"], [{ belge: "" }, "belge"], [{ belge: "1,x" }, "belge"], [{ belge: Array.from({ length: 101 }, (_, i) => i + 1).join(",") }, "belge"], [{ devam: "x" }, "devam"], [{ devam: "0.999999999999999.1" }, "devam"]] as const) {
       assert.deepEqual(await arsiv(ek), { durum: 400, govde: { error: "invalid", field } }, JSON.stringify(ek));
     }
-    assert.equal((await iste("belgeler", { sorgu: { sube: "nairobi", kasa: KASA, v: "4" } })).durum, 400, "öbür uçlar 4'ü kabul etmez");
+    const { v: _v, simdi: _s, ...liste } = (await iste("belgeler", { sorgu: { sube: "nairobi", kasa: KASA, v: "4" } })).govde;
+    const { v, simdi, ...ucuncu } = (await iste("belgeler", { sorgu: { sube: "nairobi", kasa: KASA, v: "3" } })).govde;
+    assert.ok([_v, v].join() === "4,3" && _s && simdi, "yanıtın seviyesi istenendir");
+    assert.deepEqual(liste, ucuncu, "liste seviye 3'tekiyle aynı");
+    assert.equal((await iste("belgeler", { sorgu: { sube: "nairobi", kasa: KASA, v: "5" } })).durum, 400);
     uc.stokBelgeLimiter.reset();
     let r: Yanit = { durum: 200, govde: {} };
     for (let i = 0; i < 31; i++) r = i % 2 ? await arsiv() : await gecis(mesaj());

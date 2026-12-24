@@ -32,6 +32,7 @@ import { UserError } from "@/server/user-error";
 import { azVarsayilaniOku } from "./az-kalan";
 import { ozetYeri } from "./ic-depo";
 import { kapi, maliyetGorur, type KatalogKisisi } from "./katalog";
+import { denemedeUygulananKalir } from "./stok-belgesi";
 import { stokOzeti } from "./stok-kasa";
 
 /**
@@ -131,11 +132,13 @@ async function stokOzetiOku(kisi: KatalogKisisi, subeId: string, secenek: Omit<S
   });
   const hesap = stokOzetiHesapla(yer.bakiyeler, katalog, { deger, yerel: ulkeOf(sube.country).yerel, azEsigi: azVarsayilani.esik });
   const suzulmus = stokOzetiSuz(hesap.satirlar, { suzgec: secenek.suzgec, arama: (secenek.arama ?? "").slice(0, STOK_ARAMA_EN_COK), esanlamli: magazaEsanlamlari(f) });
-  return { sube, dil: await magazaDili(f), deger, ozetler, gosterilen, katalog, azVarsayilani, yer, hesap, suzulmus, son, acilis };
+  // Denemede uygulanmış açılış sayımı deneme bitince kalacaksa yapılmıştır (Sayım aç ekranının kuralı)
+  const acilisYapildi = !!acilis || (sayimlar && (await denemedeUygulananKalir(db, sube.id, and(eq(b.tur, "sayim"), eq(b.acilis, true)))));
+  return { sube, dil: await magazaDili(f), deger, ozetler, gosterilen, katalog, azVarsayilani, yer, hesap, suzulmus, son, acilisYapildi };
 }
 
 export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secenek: StokOzetiSecenekleri = {}, db: DB = getDb()): Promise<StokOzetiEkranVerisi> {
-  const { sube, deger, ozetler, gosterilen, azVarsayilani, yer, hesap, suzulmus, son, acilis } = await stokOzetiOku(kisi, subeId, secenek, db, true);
+  const { sube, deger, ozetler, gosterilen, azVarsayilani, yer, hesap, suzulmus, son, acilisYapildi } = await stokOzetiOku(kisi, subeId, secenek, db, true);
   const sayfa = stokSayfasi(suzulmus, secenek.sayfa ?? 1);
   const sonAn = son ? (son.bitti ?? son.onay) : null;
   const out: StokOzetiEkranVerisi = {
@@ -157,7 +160,7 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
         })
       : sayfa.satirlar,
     sonSayim: son && sonAn ? { id: son.id, an: sonAn.toISOString(), bolum: son.kapsam === "bolum" } : null,
-    acilisYapildi: !!acilis,
+    acilisYapildi,
     yer: yer.yer,
     yerler: yer.yerler,
   };

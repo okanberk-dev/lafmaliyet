@@ -114,8 +114,8 @@ describe("deneme sürerken stok uyarısı, veritabanında", { skip: !SERVER_URL 
     assert.equal(await uyari("mombasa"), null, "başka şubenin denemesi karışmaz");
   });
 
-  test("seviye: eski kasa ve kapalı defter uyarır, stoğu koruyan seviye uyarmaz; kasa geri dönerse yeniden uyarır", async () => {
-    for (const [seviye, beklenen] of [[null, "bekle"], [0, "bekle"], [4, null], [3, "bekle"]] as const) {
+  test("seviye: eski kasa ve kapalı defter uyarır, stoğu koruyan seviyede sayım kalır; kasa geri dönerse yeniden uyarır", async () => {
+    for (const [seviye, beklenen] of [[null, "bekle"], [0, "bekle"], [4, "kalir"], [3, "bekle"]] as const) {
       await kasa.noteKasaStok(db, "nairobi", seviye);
       assert.equal(await uyari("nairobi"), beklenen, `seviye ${seviye}`);
     }
