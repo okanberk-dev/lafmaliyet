@@ -9,7 +9,7 @@ import { loadFonts } from "../vardiya/pdf";
 /**
  * Etiket PDF'i (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): A4 dikey, etiket kâğıdının ölçüsünde. Yerleşim saf kuraldan
  * (src/lib/perakende/etiket.ts etiketYerlesimi); burada yalnız çizilir. Yazı tipi vardiya PDF'inin Türkçe alt kümesi (Inter).
- * Çubuklar vektör, tek renk siyah. "server-only" yok: tests/magaza-etiket.test.ts doğrudan çizdirir. Dosya saklanmaz.
+ * Çubuklar vektör, tek renk siyah (yalnız indirim yüzdesi siyah zeminde beyaz). "server-only" yok: tests/magaza-etiket.test.ts doğrudan çizdirir. Dosya saklanmaz.
  *
  * Büyük seçim için sayfa başına tek işlem listesi yazılır ve aynı ürünün kopyaları bir kez hesaplanır: 5.000 etiket birkaç
  * saniyede biter, dosya tek yanıtın sınırının altında kalır (docs/PERAKENDE-KATALOG.md › Etiket › Ölçüm)
@@ -74,9 +74,15 @@ export async function etiketPdf(g: EtiketPdfGirdisi): Promise<Uint8Array> {
       const cubuklar = cizgiler.filter((c) => c.tur === "cubuk");
       for (const c of cubuklar) ops.push(rectangle(sade(yer.x + c.x), sade(H - yer.y - c.y - c.boy), sade(c.en), sade(c.boy)));
       if (cubuklar.length) ops.push(fill());
+      // Eski fiyatın üstündeki çizgi ve yüzdenin zemini: yazılardan önce, yüzde zeminin üstüne beyaz yazar
+      const dolgular = cizgiler.filter((c) => c.tur === "cizgi");
+      for (const c of dolgular) ops.push(rectangle(sade(yer.x + c.x), sade(H - yer.y - c.y - c.boy), sade(c.en), sade(c.boy)));
+      if (dolgular.length) ops.push(fill());
       for (const c of cizgiler) {
         if (c.tur !== "yazi") continue;
+        if (c.ters) ops.push(setFillingGrayscaleColor(1));
         ops.push(beginText(), setFontAndSize(c.kalin ? K : N, sade(c.boy)), setTextMatrix(1, 0, 0, 1, sade(yer.x + c.x), sade(H - yer.y - c.y)), showText((c.kalin ? kodla.kalin : kodla.normal)(c.metin)), endText());
+        if (c.ters) ops.push(setFillingGrayscaleColor(0));
       }
     }
   }

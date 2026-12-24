@@ -22,14 +22,14 @@ cihaza yazılmaz, oradan geçilen giriş sayfası cihazın dilinde açılır.
 
 **Şubesinden gelen dil** (`evDili`): şubesine kilitli müdür ve personelde şubesinin dili; şubelerle sınırlı yöneticide bütün
 şubeleri İngilizceyse İngilizce, karışıksa yok. Kapıları `EV_DILI_KAPILARI`'dadır (`src/lib/dil/index.ts`). İletilerinki 0.148.0'dan,
-şubesine kilitli müdür ve personelin ekranlarınınki 0.149.0'dan beri **açık**: İngilizce mağazanın dil seçmemiş ekibi panelin tamamını İngilizce
+şubesine kilitli müdür ve personelin ekranlarınınki 0.150.0'dan beri **açık**: İngilizce mağazanın dil seçmemiş ekibi panelin tamamını İngilizce
 görür, Türkçe isteyen kişi Hesabım › Dil'den Türkçe'yi seçer (seçimi hep önde gelir), Varsayılan şubesinin diline döndürür. Dil
 seçmemiş kimse yarı çevrilmiş ekran görmez: açabildiği bir ekran henüz çevrilmemiş şubede (`eksikSube`, `src/lib/dil/ev-ekranlari.ts`)
 ve sınırlı yöneticide ekran kapısı kapalıdır. İletilerin kuralı ve gönderim [BILDIRIMLER.md](BILDIRIMLER.md) › Alıcının dili.
 
 | Kapı | Kim | Açılma koşulu | Bugün |
 | --- | --- | --- | --- |
-| `ekran.sube` | İngilizce şubeye kilitli müdür ve personel (bütün mağazalar, yurt dışı kafesi) | açabildikleri bütün ekranlar çevrilmiş | açık (0.149.0) |
+| `ekran.sube` | İngilizce şubeye kilitli müdür ve personel (bütün mağazalar, yurt dışı kafesi) | açabildikleri bütün ekranlar çevrilmiş | açık (0.150.0) |
 | `ekran.eksikSube` | İngilizce seçilmiş Türk lirası kafesinin müdürü ve personeli | Reçete defteri çevrilmiş; çevrilince listeden çıkar, şube `ekran.sube`'ye geçer | kapalı |
 | `ekran.kapsam` | bütün şubeleri İngilizce olan sınırlı yönetici | panelin tamamı çevrilmiş | kapalı |
 | `ileti` | hepsi | bütün e-posta ve bildirim şablonları çevrilmiş | açık |
@@ -315,7 +315,7 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 ## Mağaza müdürünün ve personelinin yolları
 
 Perakende şubesine kilitli müdürün ve personelin açabildiği yolların tamamı (rol: `canOpen`, şubenin tipi: `ekranTipteAcik`,
-para birimi: `ekranParadaAcik`). Şubenin dilinin bütün panele geçmesi (`ekran.sube` kapısı, 0.149.0'dan beri açık) bu listenin
+para birimi: `ekranParadaAcik`). Şubenin dilinin bütün panele geçmesi (`ekran.sube` kapısı, 0.150.0'dan beri açık) bu listenin
 tamamının çevrilmiş olmasını ister. Bir yol eklenince `tests/dil-magaza-yollari.test.ts` kırılır: çevirisi ve bu satır aynı işte yazılır.
 
 | Yol | Kim | Çevrildiği iş |

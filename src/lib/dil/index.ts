@@ -33,7 +33,7 @@ export interface EvDiliKapilari {
 /**
  * Ev dilinin (şubesinden gelen dil) kapıları: kapalıyken dil seçmemiş kişi Türkçe görür. Kapı, o kişilerin açabildiği bütün
  * ekranlar (ileti kapısında bütün şablonlar) çevrilince açılır; ayar değil, kod sabitidir. İleti kapısı 0.148.0'da, şubenin
- * ekran kapısı 0.149.0'da açıldı: İngilizce şubeye kilitli, dil seçmemiş müdür ve personel paneli de İngilizce görür. Açabildiği
+ * ekran kapısı 0.150.0'da açıldı: İngilizce şubeye kilitli, dil seçmemiş müdür ve personel paneli de İngilizce görür. Açabildiği
  * bir ekran henüz çevrilmemiş şubede (`eksikSube`; src/lib/dil/ev-ekranlari.ts) ve sınırlı yöneticide kapalı
  */
 export const EV_DILI_KAPILARI: EvDiliKapilari = { ileti: true, ekran: { sube: true, eksikSube: false, kapsam: false } };

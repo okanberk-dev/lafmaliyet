@@ -21,7 +21,8 @@ import { genelMetin, Uyari } from "./sayim-bitir";
  * "Etiket bas" düğmesi ve penceresi (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): Ürünler'de seçilenler ya da süzgecin tamamı,
  * mal kabulde fişin ürünleri. Fiyatı 0 olan ürünler basılmaz, adıyla yazar. Boy, ürün başına kopya, yarım sayfada ilk boş etiket; altında etiket ve sayfa sayısı. Barkodu
  * çizilemeyen ürünler nedeniyle, adı bu boya sığmayanlar sığdığı boyla yazar, barkodsuzlara buradan mağaza içi kod verilir (25'erli partilerle). Sayfa hesabı PDF'in
- * kullandığı saf kuralla (src/lib/perakende/etiket.ts). Seçimler saklanmaz. Metinler ekranın dilinde (kişinin seçimi, yoksa şubenin); basılan etiket şubenin dilinde
+ * kullandığı saf kuralla (src/lib/perakende/etiket.ts). İndirimde ürün varsa eski fiyatı üstü çizili yazma seçeneği çıkar (kapalı başlar); kasanın yeni
+ * fiyatı ne zaman aldığı her zaman yazar. Seçimler saklanmaz. Metinler ekranın dilinde (kişinin seçimi, yoksa şubenin); basılan etiket şubenin dilinde
  */
 
 export interface EtiketDugmesiProps {
@@ -60,6 +61,7 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
   const [boy, setBoy] = useState<EtiketBoyu>("orta");
   const [kopya, setKopya] = useState("1");
   const [kabulKadar, setKabulKadar] = useState(false);
+  const [indirim, setIndirim] = useState(false);
   const [baslangic, setBaslangic] = useState("1");
   const [hata, setHata] = useState<string | null>(null);
   const [bekliyor, setBekliyor] = useState<"pdf" | "kod" | null>(null);
@@ -96,6 +98,7 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
   const barkodsuz = sorunlar.filter((s) => s.neden === "yok");
   const cizgisiz = sorunlar.filter((s) => s.neden && s.neden !== "yok");
   const karakterli = sorunlar.filter((s) => s.karakter);
+  const eskiFiyatli = indirim && !!ozet?.indirimli;
   const kisalan = sorunlar.filter((s) => s.kisalan.includes(boy));
   const siganBoylar = (s: EtiketSorunu) => ETIKET_BOYLARI.filter((b) => !s.kisalan.includes(b)).map((b) => m.boyAdi[b]).join(", ");
 
@@ -108,7 +111,7 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
       const r = await fetch("/api/magaza/etiket", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sube: subeId, hedef, boy, kopya: adetKadar ? "adet" : kopyaSayisi, baslangic: ilk }),
+        body: JSON.stringify({ sube: subeId, hedef, boy, kopya: adetKadar ? "adet" : kopyaSayisi, baslangic: ilk, ...(eskiFiyatli ? { indirim: true } : {}) }),
       });
       if (!r.ok || !r.headers.get("content-type")?.includes("application/pdf")) {
         const x = (await r.json().catch(() => null)) as { metin?: unknown } | null;
@@ -233,6 +236,19 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
                 <Input id="etiket-kopya" inputMode="numeric" autoComplete="off" value={adetKadar ? "" : kopya} disabled={adetKadar} onChange={(e) => setKopya(e.target.value)} data-barkod-yok="" data-etiket-kopya="" />
               </Field>
               {ozet?.adet != null ? <Checkbox label={m.kabulKadar} checked={kabulKadar} onChange={(e) => setKabulKadar(e.target.checked)} data-etiket-kabul="" /> : null}
+              {ozet?.indirimli ? (
+                <Checkbox
+                  label={
+                    <span className="flex flex-col">
+                      <span>{m.eskiFiyat}</span>
+                      <span className="text-xs text-ink-mute">{m.indirimli(sayi(ozet.indirimli))}</span>
+                    </span>
+                  }
+                  checked={indirim}
+                  onChange={(e) => setIndirim(e.target.checked)}
+                  data-etiket-indirim={ozet.indirimli}
+                />
+              ) : null}
             </div>
             <Field label={m.baslangic} htmlFor="etiket-baslangic" hint={m.baslangicIpucu} error={ilk === null ? m.baslangicHatasi(sayfada) : undefined}>
               <Input id="etiket-baslangic" inputMode="numeric" autoComplete="off" value={baslangic} onChange={(e) => setBaslangic(e.target.value)} data-barkod-yok="" data-etiket-baslangic="" />
@@ -291,6 +307,9 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
           </div>
         ) : null}
 
+        <p className="text-sm text-ink" data-etiket-kasa-uyarisi="">
+          {m.kasaUyarisi}
+        </p>
         <p className="text-xs text-ink-mute">{m.yazdirma}</p>
         {hata ? (
           <Uyari ton="bad" alert>

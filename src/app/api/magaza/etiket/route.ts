@@ -19,7 +19,7 @@ const NO_STORE = { "Cache-Control": "private, no-store" } as const;
 const ret = (metin: string, status: number) => Response.json({ metin }, { status, headers: NO_STORE });
 
 /**
- * Raf ve ürün etiketi PDF'i (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): `{ sube, hedef, boy, kopya, baslangic }`. Ürün
+ * Raf ve ürün etiketi PDF'i (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): `{ sube, hedef, boy, kopya, baslangic, indirim? }`. Ürün
  * düzenlemenin yeteneğini (`katalog.yonet`) ister; şube, özellik ve ürünler veri katmanında denetlenir
  * (src/server/perakende/etiket.ts). POST: seçilen binlerce ürün adrese sığmaz. Dosya ve seçim saklanmaz. Ret `{ metin }`
  * (Türkçe; pencere ekranın dilinde yazar)
