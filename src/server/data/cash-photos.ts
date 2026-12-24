@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
+import type { Dil } from "@/lib/dil";
+
 import type { CashReportExtras, CashReportFields } from "@/lib/cash-report";
 import type { Role } from "@/lib/constants";
 import { normalizePos, normalizeZ, savedFields, suspiciousDiffs, type CashPhotoKind, type CashReading } from "@/lib/photo-read/kasa";
@@ -183,7 +185,7 @@ function readingOf(kind: CashPhotoKind, result: unknown, day: string, para: Para
  * AsilPOS gününde (`asilpos`: gün AsilPOS günü mü ve gelen özeti; src/server/data/asilpos-day.ts loadKasaAsilpos) Z
  * bölümünün adı ve AsilPOS'tan farklı yazılanlar (E-09). Verilmezse ModPOS: metin bugünkü gibi
  */
-export function extrasFrom(info: CashPhotoInfo | undefined, outs: CashOutDTO[], report: CashReportFields, asilpos?: { asilpos: boolean; day: AsilposDay | null } | null): CashReportExtras {
+export function extrasFrom(info: CashPhotoInfo | undefined, outs: CashOutDTO[], report: CashReportFields, asilpos?: { asilpos: boolean; day: AsilposDay | null } | null, dil: Dil = "tr"): CashReportExtras {
   // Önceki gün iadeleri (KP-17a): yalnız AsilPOS gününde ve iade varken (kafenin ekleri bugünkü gibi)
   const iadeler = asilpos?.asilpos ? (asilpos.day?.iadeler ?? null) : null;
   const iade = iadeNakdi(iadeler);
@@ -196,7 +198,7 @@ export function extrasFrom(info: CashPhotoInfo | undefined, outs: CashOutDTO[], 
     photos: info?.photos.length
       ? { z: info.photos.some((p) => p.kind === "kasa-z"), okc: info.photos.some((p) => p.kind === "kasa-okc"), pos: info.photos.some((p) => p.kind === "kasa-pos") }
       : null,
-    photoDiffs: info ? suspiciousDiffs(info.readings, savedFields(report)) : null,
+    photoDiffs: info ? suspiciousDiffs(info.readings, savedFields(report), dil) : null,
     photoRead: Boolean(info?.readings.length),
     cashOuts: [
       ...outs.map((o) => ({ kind: o.kind, amount: o.amount, store: o.store, description: o.description, photo: o.photoId !== null })),
@@ -216,9 +218,9 @@ export function extrasFrom(info: CashPhotoInfo | undefined, outs: CashOutDTO[], 
  * (alıcıları yönetici ve muhasebe) verilmeden bütün satırla. `blind`: kör kasa (personelin AsilPOS günü; rapor sayımsız
  * verilir, blindReport): AsilPOS'tan farklı yazılanlar AsilPOS'un sayımsız günüyle (blindAsilposDay), personelin kartındaki gibi
  */
-export async function cashReportExtras(report: { id: number; branchId: string } & CashReportFields, viewer?: Role, blind = false): Promise<CashReportExtras> {
+export async function cashReportExtras(report: { id: number; branchId: string } & CashReportFields, viewer?: Role, blind = false, dil: Dil = "tr"): Promise<CashReportExtras> {
   // Raporun kendi kasası: kasadan çıkanlar ve AsilPOS günü raporun şubesinin
   const [info, outs, asilpos] = await Promise.all([cashReportPhotoInfo([report]), cashOutsOn(report.date, report.branchId), loadKasaAsilpos(report.date, undefined, report.branchId)]);
   const day = blind && asilpos.day ? { ...asilpos, day: blindAsilposDay(asilpos.day) } : asilpos;
-  return extrasFrom(info.get(report.id), viewer ? await cashOutsShownTo(viewer, outs) : outs, report, day);
+  return extrasFrom(info.get(report.id), viewer ? await cashOutsShownTo(viewer, outs) : outs, report, day, dil);
 }

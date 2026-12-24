@@ -12,6 +12,7 @@ import { ASILPOS_AUTO_BY, autoMissing, deviceCompareReport } from "@/lib/asilpos
 import type { ParaBicimi } from "@/lib/format";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import type { Dil } from "@/lib/dil";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
 import { OCR_MODEL, readingSourceOf } from "@/lib/photo-read/models";
 import { KasaOkcRaw } from "@/lib/photo-read/schemas";
 import { okcReadRows } from "@/lib/photo-read/summary";
@@ -177,13 +178,19 @@ const MAIL_PHOTO_BYTES = 8_000_000;
 
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
+/** Her fotoğrafta okunan satırlar, alıcının dilinde (fotoğrafın kendisi okunmaz: başka dildeki e-posta için) */
+export async function photoMailReads(db: Reader, ids: readonly number[], birimi: ParaBicimi, dil: Dil): Promise<{ reads: [string, string][][] }> {
+  const para = paraDilde(birimi, dil);
+  return { reads: (await photoReads(db, ids)).map((r) => (r.raw ? okcReadRows(r.raw, para, dil) : [])) };
+}
+
 /**
  * Fotoğraf e-postasının parçaları: her fotoğrafta okunan (okcReadRows; okunmadıysa satır yok), ekleyen(ler)in adı ve
  * fotoğrafların kendisi (ek). Depo yoksa ya da fotoğraf okunamazsa ek düşer, e-posta yine gider. Okunan tutarlar
  * şubenin para biriminde (`para`, gönderen verir)
  */
-export async function photoMailParts(db: Reader, date: string, ids: readonly number[], para: ParaBicimi): Promise<{ reads: [string, string][][]; by: string | null; attachments: EmailAttachment[] }> {
-  const reads = (await photoReads(db, ids)).map((r) => (r.raw ? okcReadRows(r.raw, para) : []));
+export async function photoMailParts(db: Reader, date: string, ids: readonly number[], birimi: ParaBicimi, dil: Dil = "tr"): Promise<{ reads: [string, string][][]; by: string | null; attachments: EmailAttachment[] }> {
+  const { reads } = await photoMailReads(db, ids, birimi, dil);
   const rows = ids.length ? await db.select({ id: s.photos.id, by: s.photos.createdByName }).from(s.photos).where(inArray(s.photos.id, [...ids])) : [];
   const names = [...new Set(rows.map((r) => r.by).filter((x): x is string => Boolean(x)))];
   const attachments: EmailAttachment[] = [];

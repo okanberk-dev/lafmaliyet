@@ -15,7 +15,7 @@ import {
   CASH_TOLERANCE,
   cashEmailSections,
   computeCash,
-  PHOTO_OK_TEXT,
+  photoOkText,
   reportNo,
   reportSubject,
   withCardExtra,
@@ -27,8 +27,12 @@ import {
 import { cashSectionsHtml, cashSectionsText } from "@/lib/cash-text-email";
 import { button, C, callout, emailShell, esc, FONT, section, type Row } from "@/lib/email-kit";
 import type { EpostaMarkasi } from "@/lib/eposta-marka";
+import type { Dil } from "@/lib/dil";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
 import type { ParaBicimi } from "@/lib/format";
+import { raporMetni } from "@/lib/rapor-metni-metin";
 import { kasaHal } from "@/lib/asilpos/kasa-adi";
+import { yazarDilinde } from "@/lib/asilpos/otomatik-not";
 import { asilposIkramCheck, type AsilposZKinds } from "@/lib/asilpos/ikram";
 import { okcHasFigures } from "@/lib/okc-z";
 import { longDateTR } from "@/lib/reminders";
@@ -106,35 +110,40 @@ export function renderCashReport(
     blindCount?: string | null;
     /** Raporun şubesinin markası (src/lib/eposta-marka.ts): başlık satırı, logo; verilmezse L'Affogato */
     marka?: EpostaMarkasi;
+    /** Alıcının dili (docs/BILDIRIMLER.md › Alıcının dili); verilmezse Türkçe */
+    dil?: Dil;
   } & CashReportExtras &
     CashReportIntegrity,
 ) {
   // AsilPOS gününde kart karşılaştırması kartla bahşiş ve cari tahsilatını (G11) ve yazarkasadan geçmeyen ödemeyi (Faz 2) düşer
   f = withCardExtra(f, meta.cardExtra, meta.offDevice, meta.kasa);
   const c = computeCash(f);
-  const para = meta.para;
+  const dil = meta.dil ?? "tr";
+  const para = paraDilde(meta.para, dil);
+  const soz = raporMetni(dil);
+  const m = soz.mail;
   const branchName = meta.branch?.name ?? null;
-  const subject = reportSubject(f, para, meta.revision, branchName);
-  const headline = c.kind === "even" ? "Kasa tutuyor" : `${para.money(Math.abs(c.cashDiff))} ${c.kind === "short" ? "eksik" : "fazla"}`;
+  const subject = reportSubject(f, para, meta.revision, branchName, dil);
+  const headline = c.kind === "even" ? soz.kasa.tutuyor : m.eksikFazla(para.money(Math.abs(c.cashDiff)), c.kind === "short");
   const time = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(meta.submittedAt);
   // Günün kasası (geçiş gününden itibaren AsilPOS; denetim E-39): ikram denetiminin cümlesi onun adıyla
   const kasa = meta.kasa ?? "Eski kasa";
   // WhatsApp metninin bölümleri, yöneticinin satırlarıyla (metin sürümüyle aynı kaynak)
-  const sections = cashEmailSections(f, { ...meta, branchName });
+  const sections = cashEmailSections(f, { ...meta, branchName }, dil);
 
   // İkramın menü değeri ve denetimi (WhatsApp'ta yok): AsilPOS gününde AsilPOS'un ikram, zayi ve iptal satırları, yoksa
   // panelde kayıtlı ikram
   const laf = meta.asilposIkram ?? null;
   const ikramRows: Row[] = laf
     ? [
-        ...(laf.ikramValue ? [{ label: "AsilPOS'taki ikram", value: para.money(laf.ikramValue), sub: "menü fiyatıyla" }] : []),
-        ...(laf.zayiValue ? [{ label: "AsilPOS'ta zayi yazılan", value: para.money(laf.zayiValue), sub: "menü fiyatıyla" }] : []),
+        ...(laf.ikramValue ? [{ label: m.asilposIkram, value: para.money(laf.ikramValue), sub: m.menuFiyatiyla }] : []),
+        ...(laf.zayiValue ? [{ label: m.asilposZayi, value: para.money(laf.zayiValue), sub: m.menuFiyatiyla }] : []),
         // Faz 2: hazırlanmış iptal zayi tüketimidir; hazırlanmamış yalnız bilgi (ikisi de ödenmez tutarında yok)
-        ...(laf.iptalValue ? [{ label: "İptal, hazırlanmıştı (zayi)", value: para.money(laf.iptalValue), sub: "liste fiyatıyla" }] : []),
-        ...(laf.unprepared?.count ? [{ label: "İptal, hazırlanmamıştı", value: para.money(laf.unprepared.value), sub: `${laf.unprepared.count} kalem · tüketim değil` }] : []),
+        ...(laf.iptalValue ? [{ label: m.iptalHazirlanmisti, value: para.money(laf.iptalValue), sub: m.listeFiyatiyla }] : []),
+        ...(laf.unprepared?.count ? [{ label: m.iptalHazirlanmamisti, value: para.money(laf.unprepared.value), sub: m.kalemTuketimDegil(laf.unprepared.count) }] : []),
       ]
     : meta.ikramValue
-      ? [{ label: "Panelde kayıtlı ikram", value: para.money(meta.ikramValue), sub: "menü fiyatıyla" }]
+      ? [{ label: m.paneldeIkram, value: para.money(meta.ikramValue), sub: m.menuFiyatiyla }]
       : [];
   // AsilPOS gününde ikram AsilPOS'ta işaretlenir: personel paneli atlar, uyarı AsilPOS'un Z'si ile ikram listesini
   // karşılaştırır (ikisi de AsilPOS'un; fark varsa bilgi), panele girilen ürün ikramı sayılmadığı söylenir
@@ -145,57 +154,58 @@ export function renderCashReport(
     ? []
     : laf
     ? [
-        laf.offRevenue !== null ? asilposIkramCheck(laf.offRevenue, laf.listValue ?? laf.ikramValue + (laf.zayiValue ?? 0), para, laf.byKind) : null,
-        laf.notCounted ? `Panele bu güne girilen ${laf.notCounted} ürün ikramı sayılmadı: ikram AsilPOS'tan geliyor.` : null,
+        laf.offRevenue !== null ? asilposIkramCheck(laf.offRevenue, laf.listValue ?? laf.ikramValue + (laf.zayiValue ?? 0), para, laf.byKind, dil) : null,
+        laf.notCounted ? m.panelIkramiSayilmadi(laf.notCounted) : null,
       ].filter((x): x is string => x !== null)
     : f.offRevenue !== null && meta.ikramValue != null && Math.abs(f.offRevenue - meta.ikramValue) >= CASH_TOLERANCE
-      ? [`${kasaHal(kasa, "un", true)} ödenmez tutarı panelde kayıtlı ikramdan ${para.money(Math.abs(f.offRevenue - meta.ikramValue))} ${f.offRevenue > meta.ikramValue ? "fazla" : "az"}: kaydı eksik ikram olabilir.`]
+      ? [m.odenmezFarki(kasaHal(kasa, "un", dil === "tr", dil), para.money(Math.abs(f.offRevenue - meta.ikramValue)), f.offRevenue > meta.ikramValue)]
       : [];
   // Şubenin banka POS'u ve yazarkasanın sicil numarası (WhatsApp'ta yok): yazarkasa bölümü varsa. Yazarkasanın fiş sayısı
   // yöneticinin metninde günlük toplamın satırında; günlük toplam boşsa burada (eski e-postanın başlığındaki gibi)
   const okc = okcHasFigures(f);
-  const deviceText = okc ? [meta.device?.label ?? null, meta.device?.registerNo ? `sicil ${meta.device.registerNo}` : null].filter(Boolean).join(" · ") : "";
+  const deviceText = okc ? [meta.device?.label ?? null, meta.device?.registerNo ? m.sicil(meta.device.registerNo) : null].filter(Boolean).join(" · ") : "";
   const okcRows: Row[] = [
-    ...(deviceText ? [{ label: "Banka POS ve yazarkasa", value: deviceText }] : []),
-    ...(okc && f.okcTotal == null && f.okcReceipts ? [{ label: "Yazarkasa fiş sayısı", value: `${f.okcReceipts} fiş` }] : []),
+    ...(deviceText ? [{ label: m.bankaPosVeYazarkasa, value: deviceText }] : []),
+    ...(okc && f.okcTotal == null && f.okcReceipts ? [{ label: m.yazarkasaFisSayisi, value: soz.fis(f.okcReceipts) }] : []),
   ];
   // Fotoğraf okundu ve yazılanlarla tutuyor: yöneticiye olumlu satır (fark varsa başlıktaki uyarı)
-  const photoOk = meta.photoRead && !(meta.photoDiffs ?? []).length ? PHOTO_OK_TEXT : null;
+  const photoOk = meta.photoRead && !(meta.photoDiffs ?? []).length ? photoOkText(dil) : null;
   // Raporun şubesi bağlantıda: seçici o şubeyi seçer, form o kasayı gösterir (yoksa çerezdeki şubenin raporu açılırdı)
   const link = `${APP_URL}/panel/kasa?gun=${f.date}${meta.branch ? `&sube=${encodeURIComponent(meta.branch.id)}` : ""}`;
   // laffogato.net: bilgi satırı, hesaba katılmaz (sitenin günü gece yarısında biter)
   const onlineRows: Row[] = meta.online
     ? [
-        { label: "Online (site + uygulama)", value: para.money(meta.online.online), sub: "uygulama ve web siparişleri, iadeler düşülmüş" },
-        { label: "Karaoke ön ödeme", value: para.money(meta.online.karaoke) },
+        { label: m.online, value: para.money(meta.online.online), sub: m.onlineAlt },
+        { label: m.karaoke, value: para.money(meta.online.karaoke) },
       ]
     : [];
 
   // Sıra: WhatsApp metninin bölümleri; sonra onay, kayıt saati ve fotoğraf okundu, kör sayımın uyarısı, ikram, yazarkasa
   // cihazı, laffogato.net, "Panelde aç"
   const extras = [
-    `${meta.approval ? metaLine(meta.approval, { top: 28, color: C.soft, strong: true }) : ""}${metaLine(`Kayıt saati: ${time}`, { top: meta.approval ? 6 : 28, size: 13 })}${
+    `${meta.approval ? metaLine(meta.approval, { top: 28, color: C.soft, strong: true }) : ""}${metaLine(m.kayitSaati(time), { top: meta.approval ? 6 : 28, size: 13 })}${
       photoOk ? metaLine(`✓ ${photoOk}`, { top: 6, size: 13, color: C.goodInk, strong: true }) : ""
     }`,
     warnBox([meta.blindCount ?? null], 14),
-    ikramRows.length || ikramWarning.length ? section("İkram ve ödenmez", ikramRows, { after: warnBox(ikramWarning) }) : "",
-    okcRows.length ? section("Yazarkasa cihazı", okcRows) : "",
-    onlineRows.length ? section("laffogato.net (kasadan geçmez)", onlineRows, { after: callout("neutral", ["Bilgi için: kasa farkına ve Z raporuna girmez."], { top: 12 }) }) : "",
+    ikramRows.length || ikramWarning.length ? section(m.ikramVeOdenmez, ikramRows, { after: warnBox(ikramWarning) }) : "",
+    okcRows.length ? section(m.yazarkasaCihazi, okcRows) : "",
+    onlineRows.length ? section(m.siteBaslik, onlineRows, { after: callout("neutral", [m.bilgiIcin], { top: 12 }) }) : "",
   ].filter(Boolean);
 
   const html = emailShell({
     subject,
-    preheader: `${headline} · Z ${para.money(f.zTotal)} · ${meta.by}`,
-    brandSubHtml: `Gün sonu kasa raporu · ${esc(`${reportNo(f.date)}${branchPart(branchName)}`)}`,
-    dateLabel: longDateTR(f.date),
-    cardHtml: `${cashSectionsHtml(sections)}
+    preheader: `${headline} · Z ${para.money(f.zTotal)} · ${yazarDilinde(meta.by, dil)}`,
+    brandSubHtml: `${soz.gunSonuKasaRaporu} · ${esc(`${reportNo(f.date)}${branchPart(branchName)}`)}`,
+    dateLabel: longDateTR(f.date, dil),
+    cardHtml: `${cashSectionsHtml(sections, dil)}
 ${extras.join("\n")}
-${button(link, "Panelde aç")}`,
-    footer: "Bu e-posta kasa raporu alıcılarına gönderildi. Adresleri panelde Kasa raporu sayfasından değiştirebilirsiniz.",
+${button(link, m.paneldeAc)}`,
+    footer: m.altNot,
     marka: meta.marka,
+    dil,
   });
 
   // Düz metin: WhatsApp metni (yöneticinin satırlarıyla, yıldızsız), sonra WhatsApp'ta olmayanlar
-  const text = `${cashSectionsText(sections)}${meta.approval ? `\n\n${meta.approval}` : ""}${meta.blindCount ? `\n\n⚠️ ${meta.blindCount}` : ""}${photoOk ? `\n\n✓ ${photoOk}` : ""}${meta.online ? `\n\n${meta.online.text}` : ""}\n\nPanelde aç: ${link}`;
+  const text = `${cashSectionsText(sections)}${meta.approval ? `\n\n${meta.approval}` : ""}${meta.blindCount ? `\n\n⚠️ ${meta.blindCount}` : ""}${photoOk ? `\n\n✓ ${photoOk}` : ""}${meta.online ? `\n\n${dil === "tr" ? meta.online.text : m.onlineMetin(para.money(meta.online.online), para.money(meta.online.karaoke))}` : ""}\n\n${m.paneldeAc}: ${link}`;
   return { subject, html, text };
 }

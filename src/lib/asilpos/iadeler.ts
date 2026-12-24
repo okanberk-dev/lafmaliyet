@@ -6,6 +6,8 @@ import { posDaySchema, type PosIadeler } from "./day";
 import { kurus } from "../money";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { raporMetni } from "@/lib/rapor-metni-metin";
+import { gunSonuMetin } from "./gun-sonu-metin";
 import { asilposKasaMetin } from "./kasa-metin";
 
 /**
@@ -55,10 +57,11 @@ export const IADELER_OKUNAMADI_TEXT = iadelerOkunamadiText();
  * Gün sonu e-postasının (yalnız yönetici) satırları: cümle ve kasanın kendi olması gerekeni (biliniyorsa; fark ondan
  * okunur)
  */
-export function iadelerOkunamadiRows(expectedCash: number | null | undefined, para: ParaBicimi): [string, string][] {
+export function iadelerOkunamadiRows(expectedCash: number | null | undefined, para: ParaBicimi, dil: Dil = "tr"): [string, string][] {
+  const soz = gunSonuMetin(dil).iade;
   return [
-    ["Durum", IADELER_OKUNAMADI_TEXT],
-    ...(expectedCash === null || expectedCash === undefined ? [] : ([["AsilPOS'ta olması gereken", para.money(expectedCash)]] as [string, string][])),
+    [soz.durum, iadelerOkunamadiText(dil)],
+    ...(expectedCash === null || expectedCash === undefined ? [] : ([[soz.olmasiGereken, para.money(expectedCash)]] as [string, string][])),
   ];
 }
 
@@ -107,12 +110,13 @@ const vatLabel = (v: PosIadeler["vat"][number], dil: Dil = "tr") => {
  * (AsilPOS deposu shared/kasa-raporu-metni.ts `iadeBlock`) bayt bayt aynı satırlar: belge sayısı ve toplam, ödeme yolu
  * başına, KDV oran (ve kod) başına matrah ve KDV, net ciro. İade yoksa boş
  */
-export function iadeTextLines(b: IadeOzeti | null | undefined, zTotal: number, para: ParaBicimi): string[] {
+export function iadeTextLines(b: IadeOzeti | null | undefined, zTotal: number, para: ParaBicimi, dil: Dil = "tr"): string[] {
   if (!iadeVar(b)) return [];
-  const out = ["*Önceki gün iadeleri*", `${b.count} iade belgesi: ${para.money(b.total)} (ciroya girmez)`];
+  const soz = raporMetni(dil).iade;
+  const out = [soz.baslik, soz.belge(b.count, para.money(b.total))];
   for (const p of b.payments) out.push(`• ${p.name}: ${para.money(p.amount)}`);
-  for (const v of b.vat) out.push(`• ${vatLabel(v)}: matrah ${para.money(v.base)} · KDV ${para.money(v.vat)}`);
-  out.push(`Net ciro (satış − iade): ${para.money(iadeNetCiro(zTotal, b))}`);
+  for (const v of b.vat) out.push(soz.kdv(vatLabel(v, dil), para.money(v.base), para.money(v.vat)));
+  out.push(soz.net(para.money(iadeNetCiro(zTotal, b))));
   return out;
 }
 

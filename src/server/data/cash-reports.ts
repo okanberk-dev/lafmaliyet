@@ -3,6 +3,9 @@ import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
+import type { Dil } from "@/lib/dil";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
+
 import { CASH_REPORT_GROUP, CASH_STAFF_GROUP } from "@/lib/branch-settings/groups";
 import type { SettingMode } from "@/lib/branch-settings/rules";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
@@ -679,14 +682,14 @@ export async function handoverAdmins(branchId?: string): Promise<{ id: number; n
 }
 
 /** Kayıtlı raporun bütünlük bilgisi (WhatsApp metni ve e-posta; src/lib/cash-report.ts integrityOf). Üç küçük sorgu */
-export async function cashReportIntegrity(r: CashReportDTO): Promise<CashReportIntegrity> {
+export async function cashReportIntegrity(r: CashReportDTO, dil: Dil = "tr"): Promise<CashReportIntegrity> {
   const [prev, next, revisions] = await Promise.all([
     previousCarryOver(r.date, r.branchId),
     nextReportAfter(r.date, r.branchId),
     r.revision > 1 ? cashRevisionsFor([r.id]) : Promise.resolve([]),
   ]);
   // Metinler raporun şubesinin para biriminde
-  return integrityOf(r, prev, next, revisions, await kayitParasi(r.branchId));
+  return integrityOf(r, prev, next, revisions, paraDilde(await kayitParasi(r.branchId), dil), dil);
 }
 
 /** Bu ayın kasa raporu var mı (ay bilgisinin boş alanları oradan dolar) */

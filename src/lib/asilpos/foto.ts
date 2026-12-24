@@ -8,6 +8,7 @@ import { addDays } from "@/lib/reminders";
 
 import { isBekoOkc, okcPrintsOwnZ, type BankPos, type PosOkc } from "./day";
 import type { Dil } from "@/lib/dil";
+import { gunSonuMetin } from "./gun-sonu-metin";
 import { asilposKasaMetin } from "./kasa-metin";
 import { otomatikNotDilinde } from "./otomatik-not";
 import { otomatikNotMetin } from "./otomatik-not-metin";
@@ -640,20 +641,21 @@ export function asilposPhotoDone(need: AsilposPhotoNeed, attached: number, check
 }
 
 /** Yöneticinin kısa satırı (ay satırının rozeti, e-posta): "Fotoğraf ↔ AsilPOS: farklı (2)" */
-export function photoCheckText(check: AsilposPhotoCheck | null, need: AsilposPhotoNeed, attached: number): string {
-  if (need.count === 0 && attached === 0) return need.istenmez ? "istenmiyor (şubede banka gün sonu ve yazarkasa yok)" : "bekleniyor (Pavo gün sonu henüz gelmedi)";
-  if (attached < need.count) return `bekleniyor (${[need.slip && attached === 0 ? "Pavo gün sonu fişi" : null, need.z ? (need.beko ? "Beko yazarkasadan alınan Z raporu" : "yazarkasa Z") : null].filter(Boolean).join(", ") || "fotoğraf"})`;
-  if (!check) return "alındı";
+export function photoCheckText(check: AsilposPhotoCheck | null, need: AsilposPhotoNeed, attached: number, dil: Dil = "tr"): string {
+  const soz = gunSonuMetin(dil).foto;
+  if (need.count === 0 && attached === 0) return need.istenmez ? soz.istenmiyor : soz.pavoBekleniyor;
+  if (attached < need.count) return soz.bekleniyor([need.slip && attached === 0 ? soz.pavoFisi : null, need.z ? (need.beko ? soz.bekoZ : soz.yazarkasaZ) : null].filter(Boolean).join(", ") || soz.fotograf);
+  if (!check) return soz.alindi;
   switch (check.state) {
     case "uyumlu":
-      return "alındı · AsilPOS'la aynı";
+      return soz.alindiAyni;
     case "fark":
-      return `alındı · AsilPOS'tan farklı: ${check.issues.join("; ")}`;
+      return soz.alindiFarkli(photoCheckIn(check, dil).issues.join("; "));
     case "okunamadi":
-      return "okunamadı ya da yanlış belge (personel yeniden çeker)";
+      return soz.yenidenCeker;
     case "belirsiz":
-      return "alındı · kodla okunamadı, yönetici baksın";
+      return soz.alindiBelirsiz;
     default:
-      return "alındı · okunmadı";
+      return soz.alindiOkunmadi;
   }
 }

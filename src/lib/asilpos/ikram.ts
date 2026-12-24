@@ -2,6 +2,7 @@ import { posMatchKey } from "@/lib/calc/pos-paste";
 import type { Dil } from "@/lib/dil";
 import type { ParaBicimi } from "@/lib/format";
 import { dayAblativeTR } from "@/lib/reminders";
+import { raporMetni } from "@/lib/rapor-metni-metin";
 import { ikramMetin, zayiEkMetin } from "@/lib/zayi-metin";
 
 import type { PosDayZ, PosIkram, PosIptal } from "./day";
@@ -236,7 +237,9 @@ export function asilposIkramCheck(
   listValue: number,
   para: ParaBicimi,
   byKind?: { z: AsilposZKinds | null; list: { ikram: number; odenmez: number; zayi: number } } | null,
+  dil: Dil = "tr",
 ): string | null {
+  const soz = raporMetni(dil).ikramDenetimi;
   // Faz 2: AsilPOS'un Z'si türe göre toplamları da yollar (hesap sözleşmesi §5): tür tür karşılaştırılır, AsilPOS'un kendi
   // toplamları ödenmez tutarını tutmuyorsa o da söylenir. Yollamayan eski AsilPOS'ta tek karşılaştırma (aşağıda)
   if (byKind?.z) {
@@ -249,31 +252,31 @@ export function asilposIkramCheck(
       const gap = kurus(zTotal - expected);
       if (Math.abs(gap) >= 1) {
         out.push(
-          `AsilPOS'un Z'si kendi içinde tutmuyor: liste ${para.money(list)} − indirim ${para.money(discounts)} − ikram ${para.money(z.ikram)} − ödenmez ${para.money(z.odenmez)} = ${para.money(expected)}, toplam satış ${para.money(zTotal)} (${para.money(Math.abs(gap))} ${gap > 0 ? "fazla" : "az"}).`,
+          soz.zTutmuyor({
+            liste: para.money(list),
+            indirim: para.money(discounts),
+            ikram: para.money(z.ikram),
+            odenmez: para.money(z.odenmez),
+            beklenen: para.money(expected),
+            satis: para.money(zTotal),
+            fark: para.money(Math.abs(gap)),
+            fazla: gap > 0,
+          }),
         );
       }
     }
     const own = kurus(offRevenue - (z.ikram + z.odenmez + z.zayi));
-    if (Math.abs(own) >= 1) out.push(`AsilPOS'un ödenmez tutarı (Z) türlerin toplamından (${para.money(kurus(z.ikram + z.odenmez + z.zayi))}) ${para.money(Math.abs(own))} ${own > 0 ? "fazla" : "az"}.`);
-    const NAMES = { ikram: ["ikram", "ikramdan"], odenmez: ["ödenmez", "ödenmezden"], zayi: ["zayi", "zayiden"] } as const;
+    if (Math.abs(own) >= 1) out.push(soz.turlerden(para.money(kurus(z.ikram + z.odenmez + z.zayi)), para.money(Math.abs(own)), own > 0));
     for (const k of ["ikram", "odenmez", "zayi"] as const) {
       const diff = kurus(z[k] - byKind.list[k]);
       if (Math.abs(diff) < 1) continue;
-      const head = `AsilPOS'un ${NAMES[k][0]} toplamı (Z) ikram listesindeki ${NAMES[k][1]} ${para.money(Math.abs(diff))}`;
-      out.push(
-        diff > 0
-          ? `${head} fazla: AsilPOS'ta ${NAMES[k][0]} işaretlenen ama listeye girmeyen satır olabilir.`
-          : `${head} az: iptal edilen adisyonun satırı listede kalmış olabilir.`,
-      );
+      out.push(soz.tur(soz.adlar[k][0], soz.adlar[k][1], para.money(Math.abs(diff)), diff > 0));
     }
     return out.length ? out.join(" ") : null;
   }
   const diff = kurus(offRevenue - listValue);
   if (Math.abs(diff) < 1) return null;
-  const head = `AsilPOS'un ödenmez tutarı (Z) ikram ve zayi listesinden ${para.money(Math.abs(diff))}`;
-  return diff > 0
-    ? `${head} fazla: AsilPOS'ta ödenmez işaretlenen ama listeye girmeyen satır olabilir.`
-    : `${head} az: iptal edilen adisyonun ikramı listede kalmış olabilir.`;
+  return soz.liste(para.money(Math.abs(diff)), diff > 0);
 }
 
 /**

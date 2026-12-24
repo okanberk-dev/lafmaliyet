@@ -81,7 +81,9 @@ const TZ = "Europe/Istanbul";
 export function formatExpiry(iso: string, dil: Dil = "tr"): string {
   const d = new Date(iso);
   const yer = dil === "en" ? "en-GB" : "tr-TR";
-  const day = d.toLocaleDateString(yer, { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: TZ });
+  // İngilizcede günden sonraki virgül Node sürümüne göre değişir; panelin İngilizcesinde yok (docs/DIL.md)
+  const yazi = d.toLocaleDateString(yer, { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: TZ });
+  const day = dil === "en" ? yazi.replace(",", "") : yazi;
   const time = d.toLocaleTimeString(yer, { hour: "2-digit", minute: "2-digit", timeZone: TZ });
   return `${day} ${time}`;
 }

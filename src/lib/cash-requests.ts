@@ -28,6 +28,7 @@ import { kurus } from "./money";
 import { HANDED_TO_MAX } from "./teslim";
 import { zMetin } from "@/lib/dil/hata";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
+import { raporMetni } from "./rapor-metni-metin";
 
 /**
  * Personelin kasa raporu istekleri (saf; docs/KASA-RAPORU.md › Sonradan düzeltme ve silme isteği; plan
@@ -416,8 +417,9 @@ export function lateLog(o: { date: string; zTotal: number; cashDiff: number; rea
 }
 
 /** E-postanın satırı: "Geç rapor · Ayşe 21 Ekim'de girdi, Mehmet onayladı" ("düzeltip onayladı") */
-export function lateApprovalLine(o: { requester: string; requestedAt: Date; approver: string; corrected: boolean }): string {
-  return `Geç rapor · ${o.requester} ${dayLocativeTR(todayTR(o.requestedAt))} girdi, ${o.approver} ${o.corrected ? "düzeltip onayladı" : "onayladı"}`;
+export function lateApprovalLine(o: { requester: string; requestedAt: Date; approver: string; corrected: boolean }, dil: Dil = "tr"): string {
+  const gun = todayTR(o.requestedAt);
+  return raporMetni(dil).onay.gec(o.requester, dil === "tr" ? dayLocativeTR(gun) : dayMonthTR(gun, dil), o.approver, o.corrected);
 }
 
 /** Personelin kasa isteklerinin türleri (zil ve İsteklerim) */
@@ -508,6 +510,6 @@ export function correctionLog(o: { date: string; changes: readonly FieldChange[]
 }
 
 /** E-postanın onay satırı: "Yönetici onayıyla düzeltildi: Mehmet önerdi, Ayşe onayladı." */
-export function approvalLine(requester: string, approver: string): string {
-  return `Yönetici onayıyla düzeltildi: ${requester} önerdi, ${approver} onayladı.`;
+export function approvalLine(requester: string, approver: string, dil: Dil = "tr"): string {
+  return raporMetni(dil).onay.duzeltildi(requester, approver);
 }

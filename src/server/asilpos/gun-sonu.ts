@@ -42,6 +42,8 @@ import { isAsilposDay } from "@/lib/asilpos/switch";
 import { epostaMarkasi, markaliGonderen } from "@/lib/eposta-marka";
 import { emailKey } from "@/lib/notify-recipients";
 import { DELETED_REPORT_DAYS } from "@/lib/photo-rules";
+import { subeDili, type Dil } from "@/lib/dil";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
 import { paraBicimi, type ParaBicimi } from "@/lib/format";
 import { addDays, longDateTR } from "@/lib/reminders";
 import { reportTextSections } from "@/server/cash/report-email";
@@ -51,15 +53,16 @@ import { loadCashSettings } from "@/server/data/cash-reports";
 import { schema as s, type DB } from "@/server/db";
 import { loadPosTills, switchDayOf } from "@/server/pos/tills";
 import { APP_URL } from "@/server/notify/digest-template";
+import { dileGoreGonder } from "@/server/notify/dile-gore";
 import { activeDigestRecipients, sendableRecipients } from "@/server/notify/recipients";
-import { isEmailConfigured, resolveFrom, sendEmail, type SendOptions } from "@/server/notify/resend";
+import { isEmailConfigured, resolveFrom, type SendOptions } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { readUnreadDayPhotos, strongRecheckDayPhotos, type StrongRecheckDeps } from "@/server/photo-read/asilpos";
 import { fetchTillOnlineRow } from "@/server/site-sales/sync";
 import { supersede } from "@/server/staff-requests/core";
 
 import { loadCardExpenseLines } from "./card-expenses";
-import { applyPhotoZNo, dayPhotoIds, linkPendingPhotos, pendingPhotoCheck, photoCheckOf, photoMailParts, refreshDayPhotoCheck } from "./foto";
+import { applyPhotoZNo, dayPhotoIds, linkPendingPhotos, pendingPhotoCheck, photoCheckOf, photoMailParts, photoMailReads, refreshDayPhotoCheck } from "./foto";
 import { kurus } from "@/lib/money";
 import { mobilParaAcik } from "@/lib/branch-features";
 import { turkiyeCihaziOf } from "@/lib/branch-settings/groups";
@@ -132,6 +135,8 @@ interface StoredDay {
   bankPos: BankPos | null;
   /** Faz 2 ayrıntısı (yazarkasadan geçmeyen, iptaller, düzeltme; src/lib/asilpos/gun-ayrinti.ts); özete girmez */
   detail: AsilposDayDetail;
+  /** Aynı ayrıntı alıcının dilinde (e-posta); Türkçede `detail`in kendisi */
+  detailIn: (dil: Dil) => AsilposDayDetail;
   /** Gün sonu tam: yazarkasanın cihaz belgeleri ve yazarkasadan geçmeyen (raporun yazarkasa alanları ve Banka POS) */
   okc: PosOkc | null;
   offDevice: PosOffDevice | null;
@@ -198,7 +203,7 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
   const offDevice = row.offDevice ? (sh.offDevice.parse(row.offDevice) ?? null) : null;
   const okc = row.okc ? (sh.okc.parse(row.okc) ?? null) : null;
   const iadeler = iadelerOf(row.iadeler);
-  const detail = asilposDayDetail({
+  const girdi: Parameters<typeof asilposDayDetail>[0] = {
     z: z.data,
     offDevice: offDevice ?? undefined,
     refunds: row.refunds ? sh.refunds.parse(row.refunds) : undefined,
@@ -214,13 +219,15 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
     discountLines: row.discountLines ? sh.discountLines.parse(row.discountLines) : undefined,
     iadeler: iadeler ?? undefined,
     ...(turkiyeCihaziOf(row.country) ? {} : { turkiyeCihazi: false }),
-  }, para);
+  };
+  const detail = asilposDayDetail(girdi, para);
   return {
     z: z.data,
     payments: row.payments ?? [],
     ikram: row.ikram ?? [],
     bankPos: bankPos?.success ? bankPos.data : null,
     detail,
+    detailIn: (dil) => (dil === "tr" ? detail : asilposDayDetail(girdi, paraDilde(para, dil), dil)),
     okc,
     offDevice,
     iadeler,
@@ -620,18 +627,29 @@ export async function sendStaffDayEnd(db: DB, date: string, branchId: string, no
   if (prev?.ok) return "same";
   if (opts?.retryOnly && !prev) return "skipped";
   if (!isEmailConfigured()) return "skipped";
-  const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+  const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
   // Alıcılar şubenin çalışanları: mağazanın e-postasında L'Affogato yok
   const marka = epostaMarkasi(branch);
-  const msg = renderStaffDayEnd({ branchName: branch?.name ?? branchId, date, kind, z: day.z, amounts: cash.staffAmounts === true, marka }, day.para);
-  // Anahtar gün ve tür başına sabit: aynı anda iki tetik aynı e-postayı iki kez göndermez (Resend 24 saat hatırlar)
-  const res = await sendEmail({ from: markaliGonderen(resolveFrom((await loadNotifySettings()).from), marka), to, ...msg, idempotencyKey: key.replace(/:/g, "-") }, opts);
+  // Herkese kendi dilinde: hesabı olan çalışan hesabının, hesapsız adres şubenin dilinde. Anahtar gün ve tür başına
+  // sabit: aynı anda iki tetik aynı e-postayı iki kez göndermez (Resend 24 saat hatırlar)
+  const { res, subject } = await dileGoreGonder(
+    db,
+    {
+      from: markaliGonderen(resolveFrom((await loadNotifySettings()).from), marka),
+      to,
+      hesapsiz: subeDili(branch?.locale),
+      ileti: (dil) => renderStaffDayEnd({ branchName: branch?.name ?? branchId, date, kind, z: day.z, amounts: cash.staffAmounts === true, marka, dil }, day.para),
+      idempotencyKey: key.replace(/:/g, "-"),
+      branchId,
+    },
+    opts,
+  );
   await db
     .insert(s.notificationLog)
-    .values({ key, channel: "email", subject: msg.subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, branchId })
+    .values({ key, channel: "email", subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, branchId })
     .onConflictDoUpdate({
       target: s.notificationLog.key,
-      set: { subject: msg.subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, sentAt: new Date() },
+      set: { subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, sentAt: new Date() },
       setWhere: eq(s.notificationLog.ok, false),
     });
   if (res.ok) return "sent";
@@ -647,14 +665,15 @@ type DayEndMailState = Pick<typeof s.asilposDayEnds.$inferSelect, "emailCount" |
 /**
  * Gün sonu e-postasının iletisi: konu, gövde, fotoğraf ekleri ve şubenin markası. Tek yer: gerçek gönderim
  * (sendDayEndEmail) ve deneme e-postası (dayEndTestMessage). `sent`: o günün e-postası bu içerikle zaten gitti, giden
- * e-postanın aynısı kurulur (`report`: o e-postanın raporu nasıl anlattığı, emailed_report; eski kayıtta null)
+ * e-postanın aynısı kurulur (`report`: o e-postanın raporu nasıl anlattığı, emailed_report; eski kayıtta null). İleti
+ * istenen dilde kurulur (`ileti`); düzeltme ve "kasa sayıldı" kararı dilden bağımsızdır (kayıttaki Türkçe konudan)
  */
 async function dayEndMessage(
   db: DB,
   o: { date: string; branchId: string; switchDay: string | null; day: StoredDay; st: DayEndMailState; report: ReportState; now: Date; sent?: { report: ReportState | null } | null },
 ) {
   const { date, branchId, switchDay, day, st, report, now } = o;
-  const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+  const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
   // Şubenin markası, alıcı kim olursa olsun: mağazanın raporunda L'Affogato yok (src/lib/eposta-marka.ts)
   const marka = epostaMarkasi(branch);
   const days = compareDays(date);
@@ -686,47 +705,52 @@ async function dayEndMessage(
   // Fotoğrafta okunan ve fotoğrafın kendisi (ek): yönetici gün sonu e-postasında da görür
   const parts = photoIds.length ? await photoMailParts(db, date, photoIds, day.para) : null;
   const photo = auto || !rep[0] ? { need: asilposPhotoNeed(day), attached: photoIds.length, check: photoCheck, reads: parts?.reads ?? [] } : null;
-  // Gövde kayıtlı raporun WhatsApp metninin bölümleriyle başlar (sahibin isteği, 5 Aralık 2026). Okunamazsa e-posta yine
-  // gider: başlık, Z ve kasa AsilPOS'un gün sonundan (renderDayEnd)
-  const sections = rep[0]
-    ? await reportTextSections(rep[0], branch?.name ?? branchId, day.para, marka).catch((e) => {
-        console.error("[asilpos] gün sonu e-postasının rapor bölümleri okunamadı:", date, e instanceof Error ? e.message : e);
-        return null;
-      })
-    : null;
-  const msg = renderDayEnd({
-    branchName: branch?.name ?? branchId,
-    date,
-    marka,
-    para: day.para,
-    z: day.z,
-    payments: day.payments,
-    ikram: day.ikram,
-    values,
-    missing: st.missing ?? [],
-    // Giden e-postanın cümlesi kaydından; kaydı olmayan eski e-postada düzeltme, yeniden yazılmış raporu anlatıyordu
-    report: o.sent?.report ?? (sent?.corrected && report === "auto" && (rep[0]?.revision ?? 1) > 1 ? "updated" : report),
-    // Sayımsız giden günün yine sayımsız düzeltmesi de "düzeltildi" (konu ilkinden ayrılsın); yalnız ilk sayım değil
-    corrected,
-    recount,
-    yesterday: { date: days.yesterday, zTotal: yesterday },
-    lastWeek: { date: days.lastWeek, zTotal: lastWeek },
-    online: online ? online.online : null,
-    link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`,
-    bankPos: day.bankPos,
-    okc: day.okc,
-    // Türkiye'nin cihazı olmayan şubede (P12) gelmeyen Pavo ve yazarkasa e-postada boşluk diye yazılmaz
-    ...(day.turkiyeCihazi ? {} : { turkiyeCihazi: false }),
-    // Mobil para açık şubede (Kenya) payı Diğer'den ayrı satır
-    ...(day.mobilPara ? { mobilPara: true } : {}),
-    photo,
-    detail: day.detail,
-    ...(day.iadeler ? { iadeler: day.iadeler } : {}),
-    ...(day.iadelerOkunamadi ? { iadelerOkunamadi: true } : {}),
-    sections,
-    by: rep[0]?.submittedByName ?? null,
-  });
-  return { msg, marka, parts };
+  const ileti = async (dil: Dil) => {
+    // Fotoğrafta okunanlar alıcının dilinde (Türkçesi yukarıda, fotoğraflarla birlikte okundu)
+    const reads = dil === "tr" || !photoIds.length ? (parts?.reads ?? []) : (await photoMailReads(db, photoIds, day.para, dil)).reads;
+    // Gövde kayıtlı raporun WhatsApp metninin bölümleriyle başlar (sahibin isteği, 5 Aralık 2026). Okunamazsa e-posta yine
+    // gider: başlık, Z ve kasa AsilPOS'un gün sonundan (renderDayEnd)
+    const sections = rep[0]
+      ? await reportTextSections(rep[0], branch?.name ?? branchId, day.para, marka, dil).catch((e) => {
+          console.error("[asilpos] gün sonu e-postasının rapor bölümleri okunamadı:", date, e instanceof Error ? e.message : e);
+          return null;
+        })
+      : null;
+    return renderDayEnd({
+      branchName: branch?.name ?? branchId,
+      date,
+      marka,
+      para: day.para,
+      z: day.z,
+      payments: day.payments,
+      ikram: day.ikram,
+      values,
+      missing: st.missing ?? [],
+      // Giden e-postanın cümlesi kaydından; kaydı olmayan eski e-postada düzeltme, yeniden yazılmış raporu anlatıyordu
+      report: o.sent?.report ?? (sent?.corrected && report === "auto" && (rep[0]?.revision ?? 1) > 1 ? "updated" : report),
+      // Sayımsız giden günün yine sayımsız düzeltmesi de "düzeltildi" (konu ilkinden ayrılsın); yalnız ilk sayım değil
+      corrected,
+      recount,
+      yesterday: { date: days.yesterday, zTotal: yesterday },
+      lastWeek: { date: days.lastWeek, zTotal: lastWeek },
+      online: online ? online.online : null,
+      link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`,
+      bankPos: day.bankPos,
+      okc: day.okc,
+      // Türkiye'nin cihazı olmayan şubede (P12) gelmeyen Pavo ve yazarkasa e-postada boşluk diye yazılmaz
+      ...(day.turkiyeCihazi ? {} : { turkiyeCihazi: false }),
+      // Mobil para açık şubede (Kenya) payı Diğer'den ayrı satır
+      ...(day.mobilPara ? { mobilPara: true } : {}),
+      photo: photo && { ...photo, reads },
+      detail: day.detailIn(dil),
+      ...(day.iadeler ? { iadeler: day.iadeler } : {}),
+      ...(day.iadelerOkunamadi ? { iadelerOkunamadi: true } : {}),
+      sections,
+      by: rep[0]?.submittedByName ?? null,
+      dil,
+    });
+  };
+  return { ileti, marka, parts, hesapsiz: subeDili(branch?.locale) };
 }
 
 /**
@@ -805,14 +829,27 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       await finish({ emailError: "E-posta kurulmamış (RESEND_API_KEY)" });
       return "failed";
     }
-    const { msg, marka, parts } = await dayEndMessage(db, { date, branchId, switchDay, day, st, report, now });
+    const { ileti, marka, parts, hesapsiz } = await dayEndMessage(db, { date, branchId, switchDay, day, st, report, now });
     const notify = await loadNotifySettings();
-    const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to, ...msg, ...(parts?.attachments.length ? { attachments: parts.attachments } : {}), idempotencyKey: `${RESEND_ONEKI.gun}${branchId}-${date}-${day.hash}` }, opts);
+    // Herkese kendi dilinde; kaydın konusu hep Türkçe (dayEndSubjectNoCount ve dayEndSubjectMarks onu okur)
+    const { res, subject } = await dileGoreGonder(
+      db,
+      {
+        from: markaliGonderen(resolveFrom(notify.from), marka),
+        to,
+        hesapsiz,
+        ileti,
+        attachments: parts?.attachments,
+        idempotencyKey: `${RESEND_ONEKI.gun}${branchId}-${date}-${day.hash}`,
+        branchId,
+      },
+      opts,
+    );
     await db
       .insert(s.notificationLog)
-      .values({ key: `${BILDIRIM_ONEKI.gun}${branchId}:${date}`, channel: "email", subject: msg.subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, branchId })
+      .values({ key: `${BILDIRIM_ONEKI.gun}${branchId}:${date}`, channel: "email", subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, branchId })
       // Düşen gönderim konuyu değiştirmez: konu son giden e-postanınkidir (sonraki "kasa sayıldı" kararı ona bakar)
-      .onConflictDoUpdate({ target: s.notificationLog.key, set: { ...(res.ok ? { subject: msg.subject, recipients: to.join(", ") } : {}), ok: res.ok, error: res.ok ? null : res.error, sentAt: new Date() } });
+      .onConflictDoUpdate({ target: s.notificationLog.key, set: { ...(res.ok ? { subject, recipients: to.join(", ") } : {}), ok: res.ok, error: res.ok ? null : res.error, sentAt: new Date() } });
     if (!res.ok) {
       await finish({ emailError: res.error });
       return "failed";
@@ -874,16 +911,27 @@ export async function sendPavoEmail(db: DB, date: string, branchId: string, now 
       await finish({});
       return "failed";
     }
-    const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+    const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
     // Şubenin markası, alıcı kim olursa olsun: mağazanın raporunda L'Affogato yok (src/lib/eposta-marka.ts)
     const marka = epostaMarkasi(branch);
-    const msg = renderPavoMail({ branchName: branch?.name ?? branchId, date, bankPos: day.bankPos, link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`, marka }, day.para);
+    const { bankPos } = day;
     const notify = await loadNotifySettings();
-    const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to, ...msg, idempotencyKey: `${RESEND_ONEKI.pavo}${branchId}-${date}-${hash}` }, opts);
+    const { res, subject } = await dileGoreGonder(
+      db,
+      {
+        from: markaliGonderen(resolveFrom(notify.from), marka),
+        to,
+        hesapsiz: subeDili(branch?.locale),
+        ileti: (dil) => renderPavoMail({ branchName: branch?.name ?? branchId, date, bankPos, link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`, marka, dil }, day.para),
+        idempotencyKey: `${RESEND_ONEKI.pavo}${branchId}-${date}-${hash}`,
+        branchId,
+      },
+      opts,
+    );
     await db
       .insert(s.notificationLog)
-      .values({ key: `${BILDIRIM_ONEKI.pavo}${branchId}:${date}`, channel: "email", subject: msg.subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, branchId })
-      .onConflictDoUpdate({ target: s.notificationLog.key, set: { subject: msg.subject, ok: res.ok, error: res.ok ? null : res.error, sentAt: new Date() } });
+      .values({ key: `${BILDIRIM_ONEKI.pavo}${branchId}:${date}`, channel: "email", subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, branchId })
+      .onConflictDoUpdate({ target: s.notificationLog.key, set: { subject, ok: res.ok, error: res.ok ? null : res.error, sentAt: new Date() } });
     if (!res.ok) {
       await finish({});
       return "failed";
@@ -966,23 +1014,37 @@ export async function sendPhotoEmail(db: DB, date: string, branchId: string, now
       return "failed";
     }
     // Şube para birimiyle okunur (okunan tutarlar; P8): kütükte yoksa tutarlar "—"
-    const branches = await db.select({ id: s.branches.id, name: s.branches.name, currency: s.branches.currency, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+    const branches = await db.select({ id: s.branches.id, name: s.branches.name, currency: s.branches.currency, country: s.branches.country, businessType: s.branches.businessType, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
     const branch = branches[0];
     const marka = epostaMarkasi(branch);
-    const parts = await photoMailParts(db, date, ids, kutukParasi(branches, branchId));
-    const msg = renderPhotoMail({
-      branchName: branch?.name ?? branchId,
-      date,
-      check: check!,
-      link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`,
-      reads: parts.reads,
-      by: parts.by,
-      attachments: parts.attachments.length,
-      marka,
-    });
+    const para = kutukParasi(branches, branchId);
+    const parts = await photoMailParts(db, date, ids, para);
     const notify = await loadNotifySettings();
-    const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to, ...msg, attachments: parts.attachments, idempotencyKey: key.replace(/:/g, "-") }, opts);
-    await done({ ok: res.ok, error: res.ok ? null : res.error, subject: msg.subject, recipients: to.join(", ") });
+    const { res, subject } = await dileGoreGonder(
+      db,
+      {
+        from: markaliGonderen(resolveFrom(notify.from), marka),
+        to,
+        hesapsiz: subeDili(branch?.locale),
+        ileti: async (dil) =>
+          renderPhotoMail({
+            branchName: branch?.name ?? branchId,
+            date,
+            check: check!,
+            link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`,
+            reads: dil === "tr" ? parts.reads : (await photoMailReads(db, ids, para, dil)).reads,
+            by: parts.by,
+            attachments: parts.attachments.length,
+            marka,
+            dil,
+          }),
+        attachments: parts.attachments,
+        idempotencyKey: key.replace(/:/g, "-"),
+        branchId,
+      },
+      opts,
+    );
+    await done({ ok: res.ok, error: res.ok ? null : res.error, subject, recipients: to.join(", ") });
     if (!res.ok) console.error("[asilpos] Z raporu e-postası gitmedi:", date, res.error);
     return res.ok ? "sent" : "failed";
   } catch (e) {

@@ -144,7 +144,7 @@ import { AsilposDayCard } from "./asilpos-day-card";
 import { IadeCard } from "./iade-card";
 import { AsilposPhotoCard } from "./asilpos-photo";
 import { PavoCard } from "./pavo-card";
-import type { Dil } from "@/lib/dil";
+import { subeDili, type Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 import { kasaMetin } from "./metin";
@@ -287,6 +287,8 @@ interface KasaView {
    * TIPLI_BOLUMLER): ülkesi TR olmayan şubede yok. Verilmezse var (bugünkü gibi)
    */
   whatsappHere?: boolean;
+  /** WhatsApp metninin dili: şubenin dili (okuyanın değil). Verilmezse Türkçe ("Tümü"nün kasaları Türk lirası şubeleridir) */
+  metinDili?: Dil;
   /**
    * Formda mobil para (M-Pesa) alanı var mı (src/lib/branch-features.ts mobilParaAcik; yalnız Kenya, docs/KASA-RAPORU.md ›
    * Mobil para). Verilmezse yok ("Tümü"nün şube bölümleri Türk lirası kasalarıdır)
@@ -337,7 +339,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   // yönetici-kapsamı: sube `tills` kişinin görebildiği kasalar (gorunurSubeler)
   if (can(user.role, "sube.tumu") && can(user.role, "kasa.rakam") && tumuMu(scope) && many && !isDay(pick(sp.gun))) {
     const parts = await Promise.all(
-      tills.map((b, i) => withBranchScope(b.id, () => cashContentFor(user, sp, { till: b.id, branch: { id: b.id, name: b.name }, isTuru: b.businessType, scopeLabel: null, settings: i === 0 ? "rapor-alicilari" : `rapor-alicilari-${b.id}` }, dil))),
+      tills.map((b, i) => withBranchScope(b.id, () => cashContentFor(user, sp, { till: b.id, branch: { id: b.id, name: b.name }, isTuru: b.businessType, metinDili: subeDili(b.locale), scopeLabel: null, settings: i === 0 ? "rapor-alicilari" : `rapor-alicilari-${b.id}` }, dil))),
     );
     return (
       <div className="space-y-8">
@@ -380,6 +382,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
     isTuru: own?.businessType,
     odemeler: own ? odemeAlanlari(own) : undefined,
     whatsappHere: own ? bolumTipteAcik("kasaWhatsapp", own) : true,
+    metinDili: subeDili(own?.locale),
     mobilPara: own ? mobilParaAcik(own) : false,
     // Yalnız yabancı para birimli şubede okunur: Türk lirası kasalarında ek sorgu yok
     gecisGunuYok: own !== undefined && !anaParaSubesi(own) && (await loadBranchSwitchDay(own.id).catch(() => "")) === null,
@@ -418,7 +421,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     if (asilposPhoto) return StaffAsilposDay({ date: gun, view, photo: asilposPhoto });
   }
   // Kasanın şubesinin para biçimi (Kenya'da KES, Türkiye'de bugünkü Türk lirası işlevleri)
-  // WhatsApp metni işletmenin dilinde kalır (docs/DIL.md): biçimi `metinParasi`, ekranınki kişinin dilinde
+  // WhatsApp metni şubenin dilindedir (docs/DIL.md): biçimi `metinParasi`, ekranınki kişinin dilinde
   const metinParasi = await seciliPara(view.till);
   const para = ortakBicim(dil).paraBicimi(metinParasi.birim);
   const { money } = para;
@@ -547,43 +550,43 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // açılış, sayılan, teslim, olması gereken, fark ve devir yok; açılış ↔ devir ve "Değişen" yok, yalnız sayan. Sayımsız
   // raporla ve AsilPOS'un sayımsız günüyle kurulur (AsilPOS'tan farklı yazılanlar personelin kartındaki gibi); notu metin
   // kendisi süzer. Yönetici ve ModPOS günü eskisi gibi
-  // Yabancı şubede WhatsApp metni yok (KP-10; view.whatsappHere): Türkçe kasa metni Türkiye'nin
+  // Yabancı şubede WhatsApp metni yok (KP-10; view.whatsappHere). Metin şubenin dilinde: okuyanın dili onu değiştirmez
+  const metinDili = view.metinDili ?? "tr";
+  const metinZayisi = report && metinDili !== dil ? await dayWaste(date, report.branchId, metinDili) : waste;
   const whatsapp = report && view.whatsappHere !== false
     ? (() => {
         if (blind) {
           const uncounted = blindReport(report);
-          const extras = extrasFrom(photoInfo, shownOuts, uncounted, { asilpos: asilposState.asilpos, day: asilposState.day ? blindAsilposDay(asilposState.day) : null });
+          const extras = extrasFrom(photoInfo, shownOuts, uncounted, { asilpos: asilposState.asilpos, day: asilposState.day ? blindAsilposDay(asilposState.day) : null }, metinDili);
           const text = whatsappText(
             uncounted,
             {
               by: report.submittedByName,
               revision: report.revision,
-              waste,
+              waste: metinZayisi,
               branchName: view.branch?.name ?? null,
               ...extras,
               photoDiffs: staffPhotoDiffs(extras.photoDiffs ?? null, { admin, asilposAuto: staffAsilposAuto }),
               countedBy: report.countedByName,
               para: metinParasi,
             },
-            { blind: true },
+            { blind: true, dil: metinDili },
           );
           return { text, link: whatsappLink(text, settings.whatsapp) };
         }
-        const extras = extrasFrom(photoInfo, shownOuts, report, asilposState);
-        // dil-sabit: WhatsApp metni işletmenin dilinde (Türkçe), okuyanın değil
-        const shown = staffAsilposAuto ? { ...report, note: staffAutoNote(report.note, report, "tr") } : report;
+        const extras = extrasFrom(photoInfo, shownOuts, report, asilposState, metinDili);
+        const shown = staffAsilposAuto ? { ...report, note: staffAutoNote(report.note, report, metinDili) } : report;
         const text = whatsappText(shown, {
           by: report.submittedByName,
           revision: report.revision,
-          waste,
+          waste: metinZayisi,
           // Birden çok kasa açıkken başlıkta kasanın şubesi (e-postadaki gibi)
           branchName: view.branch?.name ?? null,
           ...extras,
           photoDiffs: staffPhotoDiffs(extras.photoDiffs ?? null, { admin, asilposAuto: staffAsilposAuto }),
-          // WhatsApp metni ve e-posta Türkçe (docs/DIL.md)
-          ...integrityOf(report, carry, next, revisions, metinParasi, "tr"),
+          ...integrityOf(report, carry, next, revisions, metinParasi, metinDili),
           para: metinParasi,
-        });
+        }, { dil: metinDili });
         return { text, link: whatsappLink(text, settings.whatsapp) };
       })()
     : null;
@@ -963,7 +966,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           photos: info?.photos ?? [],
           diffs: info ? photoDiffs(info.readings, saved, dil) : [],
           suspicious: info ? suspiciousDiffs(info.readings, saved, dil) : [],
-          extras: extrasFrom(info, outsByDate[r.date] ?? [], r, asilposOf(r.date)),
+          extras: extrasFrom(info, outsByDate[r.date] ?? [], r, asilposOf(r.date), dil),
           asilposPhoto: photoBadges.get(r.id) ?? null,
         },
       ];

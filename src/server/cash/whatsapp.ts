@@ -3,6 +3,7 @@ import "server-only";
 import { namedTill } from "@/lib/branches";
 import { whatsappLink, whatsappText } from "@/lib/cash-report";
 import type { Role } from "@/lib/constants";
+import { subeDili } from "@/lib/dil";
 import { staffAsilposAutoOf, staffAutoNote, staffPhotoDiffs } from "@/lib/asilpos/foto";
 import { blindReport } from "@/lib/asilpos/kor-kasa";
 import { cashAudience } from "@/lib/roles";
@@ -28,9 +29,8 @@ import { getDb } from "@/server/db";
  */
 export async function cashWhatsapp(r: CashReportDTO, viewer: { role: Role }, opts: { blind: boolean }): Promise<{ text: string; link: string }> {
   const admin = cashAudience(viewer.role) === "admin";
-  const [settings, waste, branches, auto] = await Promise.all([
+  const [settings, branches, auto] = await Promise.all([
     loadCashSettings(r.branchId),
-    dayWaste(r.date, r.branchId),
     listBranches(),
     // Personelin otomatik raporu (fotoğraf farkı ve yönetici yönergesi gizli); okunamazsa gizli
     admin ? Promise.resolve(false as const) : asilposAutoReport(getDb(), r.id).catch(() => "error" as const),
@@ -40,16 +40,19 @@ export async function cashWhatsapp(r: CashReportDTO, viewer: { role: Role }, opt
   const branchName = namedTill(branches, r.branchId)?.name ?? null;
   // Metin yalnız Türkiye şubesinde çizilir (KP-10); tutarlar raporun şubesinin para biriminde (orada Türk lirası)
   const para = subeninParasi(branches, r.branchId);
+  // Metin şubenin dilinde: kopyalayanın dili onu değiştirmez (docs/DIL.md)
+  const dil = subeDili(branches.find((b) => b.id === r.branchId)?.locale);
+  const waste = await dayWaste(r.date, r.branchId, dil);
   if (opts.blind) {
     const shown = blindReport(r);
-    const extras = await cashReportExtras(shown, viewer.role, true);
+    const extras = await cashReportExtras(shown, viewer.role, true, dil);
     const photoDiffs = staffPhotoDiffs(extras.photoDiffs ?? null, { admin: false, asilposAuto });
-    const text = whatsappText(shown, { by: r.submittedByName, revision: r.revision, waste, branchName, ...extras, photoDiffs, countedBy: r.countedByName, para }, { blind: true });
+    const text = whatsappText(shown, { by: r.submittedByName, revision: r.revision, waste, branchName, ...extras, photoDiffs, countedBy: r.countedByName, para }, { blind: true, dil });
     return { text, link: whatsappLink(text, settings.whatsapp) };
   }
-  const [extras, integrity] = await Promise.all([cashReportExtras(r, viewer.role), cashReportIntegrity(r)]);
-  const shown = asilposAuto ? { ...r, note: staffAutoNote(r.note, r) } : r;
+  const [extras, integrity] = await Promise.all([cashReportExtras(r, viewer.role, false, dil), cashReportIntegrity(r, dil)]);
+  const shown = asilposAuto ? { ...r, note: staffAutoNote(r.note, r, dil) } : r;
   const photoDiffs = staffPhotoDiffs(extras.photoDiffs ?? null, { admin, asilposAuto });
-  const text = whatsappText(shown, { by: r.submittedByName, revision: r.revision, waste, branchName, ...extras, photoDiffs, ...integrity, para });
+  const text = whatsappText(shown, { by: r.submittedByName, revision: r.revision, waste, branchName, ...extras, photoDiffs, ...integrity, para }, { dil });
   return { text, link: whatsappLink(text, settings.whatsapp) };
 }

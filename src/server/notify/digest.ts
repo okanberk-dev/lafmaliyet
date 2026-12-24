@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, asc, desc, eq, gt, inArray, isNull, like, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, like, notLike, or } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchRow, type BranchScope, kumeKapsami, silinmis, toplamaSubeleri, yabanciKasalar, tumuMu } from "@/lib/branches";
 import { latestSalesMonth } from "@/lib/calc/insights";
@@ -14,6 +14,7 @@ import { allDroppedSentence, ANA_GRUP_ADI, ANA_GRUP_NOTU, digestItemInGroup, dro
 import { epostasizKalemler, epostasizNotu, ozetBolumuAcik, SABAH_OZETI_EKRANLARI, yabanciOzetGruplari, yabanciOzetNotu, type OzetSubesi } from "@/lib/ozet-para";
 import { epostaMarkasi, kapsaminMarkasi, markaliGonderen } from "@/lib/eposta-marka";
 import type { Dil } from "@/lib/dil";
+import { DIL_ONEKI } from "./dile-gore";
 import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { odemelerHata } from "@/lib/odemeler-hata-metin";
@@ -709,7 +710,8 @@ export function renderForeignDigest(sube: OzetSubesi, today: string, rows: Param
  * "Tümü"de hepsi
  */
 export async function recentNotifications(limit = 12, scope: BranchScope = ALL_BRANCHES) {
-  return getDb().select().from(s.notificationLog).where(branchWhere(s.notificationLog.branchId, scope)).orderBy(desc(s.notificationLog.sentAt)).limit(limit);
+  // Yarım kalan çok dilli gönderimin işareti (dile-gore.ts) gönderim değildir: iletinin kendi kaydı var
+  return getDb().select().from(s.notificationLog).where(and(branchWhere(s.notificationLog.branchId, scope), notLike(s.notificationLog.key, `${DIL_ONEKI}%`))).orderBy(desc(s.notificationLog.sentAt)).limit(limit);
 }
 
 /** Deneme e-postası: kayıtlı gönderenle, etkin adreslere (personel ya da pasif hesabın adresi düşer; `skipped` onlar) */

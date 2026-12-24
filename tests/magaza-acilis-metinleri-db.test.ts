@@ -114,8 +114,9 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     const { sendCashTestEmail } = await import("../src/server/actions/cash-report");
     const gercek = o.giden.find((e) => e.to.includes("kasa-nairobi@ornek.com"));
     assert.ok(gercek, "gerçek gün sonu e-postası gitti");
-    assert.match(gercek.text, /Önceki gün iadeleri/);
-    assert.doesNotMatch(`${gercek.text}${gercek.html}`, /Eski kasa/);
+    // Hesapsız adres, İngilizce mağaza: e-posta mağazanın dilinde (docs/BILDIRIMLER.md › Alıcının dili)
+    assert.match(gercek.text, /Returns from earlier days/);
+    assert.doesNotMatch(`${gercek.text}${gercek.html}`, /Eski kasa|Old till/);
     const durum = async () => JSON.stringify([await o.db.select().from(s.asilposDayEnds), await o.db.select().from(s.notificationLog)]);
     const once = await durum();
     await girisYap(o, o.users.admin, N);
@@ -124,7 +125,7 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     assert.ok(r.ok, JSON.stringify(r));
     assert.equal(o.giden.length, n + 1);
     const deneme = o.giden[n];
-    assert.deepEqual(deneme, { ...gercek, subject: `[Deneme] ${gercek.subject}` });
+    assert.deepEqual(deneme, { ...gercek, subject: `[Test] ${gercek.subject}` });
     assert.equal(await durum(), once, "gün sonu ve bildirim kaydı aynı");
   });
 
@@ -216,10 +217,10 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     const r = await runAsilposDayEnd(o.db, o.seed.d1, N, SIMDI, { noPavoWait: true });
     assert.deepEqual([r.report, r.email], ["updated", "sent"], JSON.stringify(r));
     const gercek = o.giden.at(-1)!;
-    assert.match(gercek.subject, / · düzeltildi$/);
+    assert.match(gercek.subject, / · corrected$/);
     await girisYap(o, o.users.admin, N);
     assert.ok((await sendCashTestEmail(N)).ok);
-    assert.deepEqual(o.giden.at(-1), { ...gercek, subject: `[Deneme] ${gercek.subject}` });
+    assert.deepEqual(o.giden.at(-1), { ...gercek, subject: `[Test] ${gercek.subject}` });
   });
 
   /** Günün rapor, gün sonu ve e-posta kayıtlarını siler: aynı gün baştan gelsin */
@@ -237,7 +238,7 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     assert.ok(gun.ok, JSON.stringify(gun));
     await storePosDay(o.db, gun.data, SIMDI, branchId);
     const r = await runAsilposDayEnd(o.db, o.seed.d1, branchId, SIMDI, opts);
-    return { sonuc: [r.report, r.email], giden: o.giden.findLast((e) => /gün sonu|^Kasa raporu/i.test(e.subject)) };
+    return { sonuc: [r.report, r.email], giden: o.giden.findLast((e) => /gün sonu|^Kasa raporu|^Cash report/i.test(e.subject)) };
   };
   const denemeAyni = async (branchId: string, gercek: Ortam["giden"][number] | undefined, cumle: RegExp) => {
     const { sendCashTestEmail } = await import("../src/server/actions/cash-report");
@@ -247,10 +248,11 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     const r = await sendCashTestEmail(branchId);
     assert.ok(r.ok, JSON.stringify(r));
     const { subject, text, html } = o.giden.at(-1)!;
-    assert.deepEqual({ subject, text, html }, { subject: `[Deneme] ${gercek.subject}`, text: gercek.text, html: gercek.html });
+    assert.deepEqual({ subject, text, html }, { subject: `[${branchId === N ? "Test" : "Deneme"}] ${gercek.subject}`, text: gercek.text, html: gercek.html });
   };
-  const YAZILDI = /Kasa raporu AsilPOS'tan kendiliğinden yazıldı/;
-  const GUNCELLENDI = /Kasa raporu AsilPOS'un düzeltmesiyle güncellendi/;
+  // Mağaza İngilizce şube: hesapsız alıcısına e-posta İngilizce
+  const YAZILDI = /The cash report was written automatically from AsilPOS/;
+  const GUNCELLENDI = /Kasa raporu AsilPOS'un düzeltmesiyle güncellendi|The cash report was updated with the correction from AsilPOS/;
 
   test("raporu değiştirmeyen son düzeltmenin deneme e-postası: giden e-postanın cümlesiyle", async () => {
     const g = magazaGunu(o.seed.d1);
@@ -271,7 +273,7 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     }
     const r = await isle({ ...g, revision: 2, z: { ...g.z, receipts: 11 } }, N, { noPavoWait: true });
     assert.deepEqual(r.sonuc, ["updated", "sent"]);
-    assert.doesNotMatch(r.giden!.subject, /düzeltildi/);
+    assert.doesNotMatch(r.giden!.subject, /düzeltildi|corrected/);
     await denemeAyni(N, r.giden, GUNCELLENDI);
   });
 
@@ -320,21 +322,21 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     assert.deepEqual(sonuc, ["written", "sent"]);
     await formdanGonder(N, { countedCash: 6_500, note: "Bozuk para eksik" });
     const gercek = o.giden.at(-1)!;
-    assert.match(gercek.subject, /eksik \(güncellendi\)$/);
+    assert.match(gercek.subject, /short \(updated\)$/);
     assert.doesNotMatch(gercek.text, YAZILDI);
     await denemeAyni(N, gercek, /Bozuk para eksik/);
   });
 
   test("mağazada elle girilen raporun ve ilk rapordan önceki örneğin deneme e-postası: eski kasa, yemek kartı ve yazarkasa yok", async () => {
-    const KAFENIN = /Eski kasa|Yemek kartı|Yazarkasa|Banka POS|KDV dökümü|süt/i;
+    const KAFENIN = /Eski kasa|Yemek kartı|Yazarkasa|Banka POS|KDV dökümü|süt|old till|meal card|cash register|card terminal|VAT breakdown|milk/i;
     await gunuSil(N);
     const { sendCashTestEmail } = await import("../src/server/actions/cash-report");
     await girisYap(o, o.users.admin, N);
     assert.ok((await sendCashTestEmail(N)).ok, "örnek rapor");
     const ornek = o.giden.at(-1)!;
-    assert.match(ornek.subject, /^\[Deneme\] Kasa raporu KR-\d+ · Nairobi · .* · 20\sKES eksik$/);
-    assert.match(ornek.text, /AsilPOS gün sonu \(Z\)/);
-    assert.match(ornek.text, /Örnek rapor/);
+    assert.match(ornek.subject, /^\[Test\] Cash report KR-\d+ · Nairobi · .* · 20\sKES short$/);
+    assert.match(ornek.text, /AsilPOS end of day \(Z\)/);
+    assert.match(ornek.text, /Example report/);
     assert.equal(KAFENIN.exec(`${ornek.text} ${ornek.html}`)?.[0] ?? null, null);
     // Gün sonu gelmeden elle girilen rapor: gerçek e-postanın aynısı
     const { submitCashReport } = await import("../src/server/actions/cash-report");
