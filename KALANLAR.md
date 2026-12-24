@@ -105,6 +105,8 @@ stoğu koruyan bitişi henüz bilmeyen mağazada Stok özeti ve sayım onayı de
 yeniden girilmemesini söyler. Onay değişmez. Kural `docs/MAGAZA-STOK.md` › Deneme sürerken uyarı. Sırada: kasa seviye 4'ü konuşunca
 aynı işleve (`denemeUyarisiOf`) onun cümlesi eklenir.
 
+**Yapılıyor: depodaki malı bölümler arasında taşıma (`bolumler-arasi-tasima`).** Sayım ya da belge açmadan, ürün okutarak ya da listeden seçerek bir bölümden ötekine; depo toplamı değişmez.
+
 **Birleşti (24 Aralık): A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
 yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;
 kapalıyken dosya bayt bayt aynı. Ürün formu fiyat düşürülünce eski fiyatı liste fiyatına yazmayı önerir. Kural
