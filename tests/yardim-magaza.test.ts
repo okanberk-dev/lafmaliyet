@@ -217,7 +217,7 @@ test("Türkiye mağazası: kasa raporunun soruları ve müdürün kartı mağaza
 
 test("Kenya mağazası: İngilizce; sayım, mal kabul, stok çıkışı, Ürün bul, içe aktarma, stok özeti ve KDV; personelde mağazanın günü", () => {
   const admin = kimlikler("admin", KE);
-  for (const id of ["sayim", "mal-kabul", "stok-cikisi", "urun-bul", "ice-aktar", "stok-ozeti", "kdv-kenya", "sayim-onay", "depolar", "depo-transferi", "bilinmeyen-barkod", "kamera", "liste-duzenle", "mpesa", "menu-adlari"]) assert.ok(admin.includes(id as never), id);
+  for (const id of ["sayim", "mal-kabul", "stok-cikisi", "urun-bul", "ice-aktar", "stok-ozeti", "kdv-kenya", "sayim-onay", "depolar", "depo-bolumleri", "bolum-sec", "depo-transferi", "bilinmeyen-barkod", "kamera", "liste-duzenle", "mpesa", "menu-adlari"]) assert.ok(admin.includes(id as never), id);
   assert.ok(!admin.includes("kdv-turkiye"));
   const personel = magazaYardimi({ rol: "staff", sube: KE, kisi: null });
   assert.equal(personel.dil, "en");
@@ -225,7 +225,7 @@ test("Kenya mağazası: İngilizce; sayım, mal kabul, stok çıkışı, Ürün 
   assert.equal(personel.gruplar[0].title, "At the till");
   for (const id of ["gun-ac", "satis", "okutma", "gun-sonu"]) assert.ok(kimlikler("staff", KE).includes(id), id);
   // Yetkilinin işleri personele çıkmaz, müdüre çıkar; yöneticininki müdüre çıkmaz
-  for (const id of ["sayim-onay", "stok-ozeti", "urunler", "ice-aktar", "kdv-kenya", "depolar"]) {
+  for (const id of ["sayim-onay", "stok-ozeti", "urunler", "ice-aktar", "kdv-kenya", "depolar", "depo-bolumleri"]) {
     assert.ok(!kimlikler("staff", KE).includes(id), `personel: ${id}`);
     assert.ok(kimlikler("manager", KE).includes(id), `müdür: ${id}`);
   }
@@ -304,7 +304,7 @@ test("kafeye özgü iş ve ekran adı mağazanın Yardım'ında yok", () => {
 
 test("kapalı özellik ve ekran anlatılmaz: depo kapalıyken depo, stok kapalıyken stok soruları ve adımları yok", () => {
   const deposuz = kimlikler("admin", sube({ features: TUM.filter((f) => f !== "icdepo") as never }));
-  for (const yok of ["depolar", "depo-transferi"]) assert.ok(!deposuz.includes(yok), yok);
+  for (const yok of ["depolar", "depo-transferi", "depo-bolumleri", "bolum-sec"]) assert.ok(!deposuz.includes(yok), yok);
   assert.ok(deposuz.includes("mal-kabul"));
   // Etiket özelliği kapalı mağazada "Etiket bas" yok, sorusu da yok; açıkken yalnız ürünü düzenleyebilene
   assert.ok(!kimlikler("admin", sube({ features: TUM.filter((f) => f !== "etiket") as never })).includes("etiket"));

@@ -343,6 +343,8 @@ Ortak alanlara ek olarak sonuç, durum ve uygulandı `belge` (belgenin `id`'si),
 
 ## Panelde (KP-46a, KP-46b)
 
+- **Depo bölümleri hatta yoktur:** panel depodaki stoğu kendi içinde bölümlere ayırır ([MAGAZA-STOK.md](MAGAZA-STOK.md) §16); kasaya
+  giden ve kasadan gelen hiçbir alan bölümden söz etmez.
 - **Belge durumları** (KP-46a): sayım `sayiliyor`, `kasada`, `incelemede`, `onaylandi`, `uygulandi`, `iptal`,
   `geri_cekildi`; mal kabul ve çıkış `taslak`, `onaylandi`, `uygulandi`, `iptal`, `geri_cekildi`. Kasaya yalnız `kasada` ve
   `onaylandi` gider; `sayiliyor` ve `taslak` belgenin yalnız başlığı `acik`'te (depo transferi hariç). İptal onaydan önce, geri çekme onaydan

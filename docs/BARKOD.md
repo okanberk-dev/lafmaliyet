@@ -50,6 +50,9 @@ sayım korunur: pencere yalnız sayfanın zaten gösterdiğini (sayılan ve "Top
   Ürün listenin başına etkin satır olarak gelir.
 - Liste bu telefonun son okutmalarıdır, en yenisi üstte. Art arda aynı ürünün (sayımda aynı bölümün) okutmaları tek satır
   olur; araya başka ürün girerse aynı ürün yeni satır açar. Önceki bir satıra dokununca o satır etkin olur.
+- **Bölüm:** bölümlere ayrılmış depoda listenin üstünde şimdiki bölümün düğmesi durur ("Bölüm Raf A1"). Dokununca büyük düğmeli
+  liste açılır, okutma o sırada durur; seçince ya da kapatınca sürer. Esc ve geri hareketi önce listeyi kapatır. Bölümü olmayan
+  yerde ve öbür kamera ekranlarında düğme yoktur ([MAGAZA-STOK.md](MAGAZA-STOK.md) §16 › Depo bölümleri).
 - Sayfanın kendi "Son okutmalar" listesi (her okutma bir satır) değişmez: el terminali için o liste kalır, kameranın listesi
   aynı okutmaları ürün ürün toplar.
 - Ekran okuyucusu: kabul edilen okutma ve adet değişikliği nazikçe, uyarı ve ret hemen okunur. Penceredeki her düğme en az
