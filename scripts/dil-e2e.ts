@@ -13,8 +13,8 @@
  *    döner ve büyük harf Türkçe kuralla yazılır ("ALIŞ & GİDER"); İngilizce seçmiş kişide en'e döner.
  * 7. Kullanıcılar: yönetici başkasının dilini verir. 8. Yönetim konsolu: girişi ve kabuğu İngilizce.
  * 9. İngilizce mağazanın dil seçmemiş müdürü ve personeli: menüdeki her sayfa İngilizce, sayıyı İngilizce yazar; giriş sayfası
- *    cihazın dilinde kalır, davetten gelen giriş bağlantısı İngilizce açılır. Hesabım'dan Türkçeye geçer, sonraki girişte de
- *    Türkçedir; Varsayılan mağazasının diline döndürür. Türkiye mağazasının personeli Türkçe görür.
+ *    cihazın dilinde kalır, bulunamayan adresin sekmesi de İngilizce, "bazı ekranlar henüz Türkçe" notu yalnız müdürde.
+ *    Hesabım'dan Türkçeye geçer, sonraki girişte de Türkçedir; Varsayılan mağazasının diline döndürür. Türkiye mağazasının personeli Türkçe görür.
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
  *   DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/predeploy.ts
@@ -253,22 +253,22 @@ async function main() {
       const p = await b.newPage();
       p.on("pageerror", sayfaHatasi);
       const aynaVar = async () => (await b.cookies()).some((x) => x.name === OTURUM_DILI_CEREZI && x.value === "en");
-      await p.goto(`${BASE}/giris?parola=yeni&dil=en`, { waitUntil: "networkidle" });
-      denetle(await langBekle(p, "en"), `${rol}: davetten gelen giriş sayfası İngilizce`);
-      await ingilizce(p, `${rol}: davetten gelen giriş sayfası`, "body");
-      await p.goto(`${BASE}/giris`, { waitUntil: "networkidle" });
-      denetle((await lang(p)) === "tr", `${rol}: cihazın giriş sayfası Türkçe kaldı`);
+      await p.goto(`${BASE}/giris?parola=yeni`, { waitUntil: "networkidle" });
+      denetle((await lang(p)) === "tr", `${rol}: giriş sayfası cihazın dilinde`);
       await girisYap(p, kisi.eposta, parola);
       denetle((await langBekle(p, "en")) && (await aynaVar()), `${rol}: seçmeden kabuk İngilizce`);
       denetle(!/Use English|Türkçe kullanılsın/.test(await metin(p, "body")), `${rol}: soru yok`);
       const yollar = [...new Set([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].filter((x) => (x.roles as readonly string[]).includes(rol)).map((x) => x.href.split("#")[0]))];
-      for (const yol of [...yollar, "/panel/hesap", "/panel/olmayan-sayfa"]) {
+      // Bulunamayan adres rolün açabildiği bir bölümün altında: açamadığı adres kendi ana sayfasına döner
+      for (const yol of [...yollar, "/panel/hesap", "/panel/kasa/yok"]) {
         await p.goto(`${BASE}${yol}`, { waitUntil: "networkidle" });
         await durul(p);
         denetle((await lang(p)) === "en", `${rol} ${yol}: html[lang] en`);
         await ingilizce(p, `${rol} ${yol}`, "body");
         const ad = await p.evaluate<string>("document.title");
-        denetle(turkceKalanlar(ad.replace("Asil yönetim paneli", ""), TURKCE_ASCII).length === 0, `${rol} ${yol}: sekmenin adı (${ad})`);
+        denetle(turkceKalanlar(ad, TURKCE_ASCII).length === 0, `${rol} ${yol}: sekmenin adı (${ad})`);
+        if (yol === "/panel/kasa/yok") denetle(ad === "Page not found · Asil admin panel", `${rol} ${yol}: ${ad}`);
+        if (yol === "/panel/hesap") denetle(/Some screens are still in Turkish/.test(await metin(p)) === (rol === "manager"), `${rol}: Türkçe kalan ekran notu`);
       }
       // Kasa raporu'nun kutusu İngilizce yazımı okur, Türkçe yazımı tahmin etmez
       await p.goto(`${BASE}/panel/kasa`, { waitUntil: "networkidle" });

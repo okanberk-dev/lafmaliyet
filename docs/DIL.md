@@ -17,8 +17,8 @@ köprü [ASILPOS.md](ASILPOS.md) › Kişi dilleri.
 | Panel asistanının yanıtı | panelin kabuğuyla aynı ([ASISTAN.md](ASISTAN.md) › Yanıtın dili) |
 
 **Davet ve parola bağlantısı** kişinin ileti dilini taşır (`accessLink`, `iletiDiliOf`): İngilizceyse adresin sonunda `&dil=en`
-vardır, kişi kendi cihazında parola sayfasını İngilizce açar; oradan geçtiği giriş sayfası da İngilizcedir (`girisAdresi`).
-Türkçede adres değişmez, adresteki dil cihaza yazılmaz.
+vardır, kişi kendi cihazında parola sayfasını İngilizce açar; Türkçede adres değişmez. Adresteki dil yalnız o sayfanındır:
+cihaza yazılmaz, oradan geçilen giriş sayfası cihazın dilinde açılır.
 
 **Şubesinden gelen dil** (`evDili`): şubesine kilitli müdür ve personelde şubesinin dili; şubelerle sınırlı yöneticide bütün
 şubeleri İngilizceyse İngilizce, karışıksa yok. Kapıları `EV_DILI_KAPILARI`'dadır (`src/lib/dil/index.ts`). İletilerinki 0.148.0'dan,
@@ -63,6 +63,8 @@ Aynı tarayıcıyı sırayla kullananların dili birbirine geçmez. Kişinin dil
 | `DIL_ONERI_CEREZI` | "Bu hesapta … kullanılsın mı?" sorusu, 10 dakika | girişten sonraki ilk sayfa |
 
 Ayna girişte yazılır: kişinin seçimi, yoksa şubesinin dili (`girisDilKisisi`, `src/server/auth/dal.ts`); Türkçe görende çerez oluşmaz.
+Dil için ek sorgu açılmaz: parola adımı şubeyi zaten okur ve satırı verir, açık oturumu yenileyen işler (ad, parola, öbür oturumlar) oturumdaki
+dili kullanır; yalnız iki adımlı kodla giriş şubeyi bir kez okur.
 
 Soru yalnız düğmeyi **bu girişte** kullanan ve hesabında dil seçili olmayan kişiye, seçtiği dil gördüğünden farklıysa bir
 kez sorulur: İngilizce mağazanın müdürü TR düğmesine basıp girdiyse Türkçe isteyip istemediği sorulur. Sonraki giriş soruyu siler. Giriş ve çıkış sayfayı yenilemez: düğmenin kullanıldığı bilgisi sekmede durur ve

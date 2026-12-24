@@ -6,11 +6,13 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.149.0 (24 Aralık 2026)
 
-- İngilizce mağazanın müdürü ve personeli, dil seçmemiş olsa da panelin tamamını artık İngilizce görüyor: menü, Bugün, Kasa raporu, Kontrol listeleri, Vardiya, mağaza ekranları, uyarılar ve hata iletileri. Kafelerin ve Türkiye'deki mağazaların ekibinde, yöneticilerde ve dilini kendisi seçmiş kişilerde hiçbir şey değişmez.
+- İngilizce mağazanın müdürü ve personeli, dil seçmemiş olsa da panelin tamamını artık İngilizce görüyor: menü, Bugün, Kasa raporu, Kontrol listeleri, Vardiya, mağaza ekranları, uyarılar ve hata iletileri. Kafelerin ve Türkçe mağazaların ekibinde ve dil seçmemiş yöneticilerde hiçbir şey değişmez; dilini kendisi seçmiş kişi yine seçtiği dilde görür.
 - Türkçe kullanmak isteyen kişi Hesabım › Dil'den Türkçe'yi seçer; seçimi sonraki girişlerde de geçerlidir. Varsayılan, mağazasının diline döndürür.
 - Bu kişiler sayıyı da İngilizce yazımıyla girer ("1,250.50"). "1,5" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, sorar.
-- Daveti ya da parola bağlantısı İngilizce gelen kişinin geçtiği giriş sayfası da İngilizce açılır. Giriş sayfasında TR düğmesine basıp giren kişiye hesabında Türkçe kullanmak isteyip istemediği bir kez sorulur.
-- Panel asistanının penceresi ve onay kartları şimdilik Türkçe; asistan bu mağazanın müdürüne İngilizce yanıt verir.
+- Giriş sayfası yine cihazın dilinde açılır. Giriş sayfasında TR düğmesine basıp giren kişiye hesabında Türkçe kullanmak isteyip istemediği bir kez sorulur.
+- Panel asistanının penceresi ve onay kartları şimdilik Türkçe; asistan bu mağazanın müdürüne İngilizce yanıt verir. Hesabım › Dil'deki "Bazı ekranlar henüz Türkçe" notu bu yüzden müdürde durur, mağazanın personelinde kalkar.
+- İngilizce mağazanın ekibinde, dilini kendisi seçmiş olanda da: Hesabım varsayılan dili mağazanın dili olarak yazar, Yardım'daki Onaylar cevabı düğmeleri İngilizce adıyla söyler, mağazada kullanılmayan Reçete defteri adresinin başlığı İngilizcedir.
+- Paneli İngilizce gören herkeste, bulunamayan bir adresin sekme adı da İngilizce.
 
 ## 0.148.0 (24 Aralık 2026)
 

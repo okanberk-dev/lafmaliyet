@@ -85,10 +85,13 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
 **Birleştirilmeyi bekliyor (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.149.0, göç yok).**
-`ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkiye
-mağazasında, yöneticilerde ve dilini seçmiş kişide değişiklik yok. Kalanlar:
+`ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe
+mağazada ve dil seçmemiş yöneticide değişiklik yok. Dilini seçmiş kişi seçtiği dilde kalır; İngilizce mağazanın ekibindeyse Hesabım'daki varsayılan
+dil ve Reçete defteri'nin başlığı onda da değişir, English seçmiş herkeste bulunamayan adresin sekme adı İngilizce olur. Giriş sayfası davetten
+gelinse de cihazın dilindedir. Kalanlar:
 
-1. Müdürün asistan penceresi ve onay kartları Türkçe (W13); yanıtı İngilizce.
+1. Müdürün asistan penceresi ve onay kartları Türkçe (W13); yanıtı İngilizce. Çevrilince Hesabım'daki "bazı ekranlar henüz Türkçe" notu
+   müdürde de kalkar (`turkceYerKaldi`, `src/lib/dil/ev-ekranlari.ts`); testi arar.
 2. Reçete defteri çevrilmedi: dili İngilizce seçilen Türk lirası kafesinde ekran kapısı kapalı (`src/lib/dil/ev-ekranlari.ts`). Çevrilince
    liste boşaltılır; testi arar.
 
