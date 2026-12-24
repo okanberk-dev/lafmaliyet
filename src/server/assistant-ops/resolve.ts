@@ -4,7 +4,7 @@ import { KartReddi, option, question, QuestionError } from "@/lib/assistant/ask"
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, costBranchDefault, tillBranches, toplamaSubeleri, yabanciParaKapsami } from "@/lib/branches";
 import { CIKTI_PARA_SINIFI, yabanciKapsamKapali, type CiktiAdi, type CiktiParaKaydi } from "@/lib/cikti-para";
-import type { Dil } from "@/lib/dil";
+import { DILLER, type Dil } from "@/lib/dil";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { kapsamParasi, subeParasi } from "@/lib/para";
 import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI } from "@/lib/yabanci-rapor";
@@ -19,8 +19,11 @@ import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI } from "@/lib/yabanci-rapor";
 export interface NameQuestion<T> {
   field: string;
   text: string;
-  /** Aynı adlı kayıtların ayırt edicisi ("Tuzla · 15.01.2027"). Ücret, e-posta, vergi numarası yazılmaz: metin asistana da gider */
-  detail?: (r: T) => string | null;
+  /**
+   * Aynı adlı kayıtların ayırt edicisi ("Tuzla · 15.01.2027"), verilen dilde (kartınkinde değil: yanıt öteki dilin seçeneği
+   * olabilir). Ücret, e-posta, vergi numarası yazılmaz: metin asistana da gider
+   */
+  detail?: (r: T, dil: Dil) => string | null;
 }
 
 /** Ayırt edici metnin karşılaştırması: yalnız harf ve rakam (asistan noktayı ya da tireyi değiştirse de eşleşir) */
@@ -40,7 +43,7 @@ export function optionTexts<T>(rows: readonly T[], nameOf: (r: T) => string, det
   const names = count(rows.map(nameOf));
   const base = rows.map((r) => {
     const name = cleanName(nameOf(r));
-    const extra = names.get(foldName(nameOf(r)))! > 1 ? detail?.(r) : null;
+    const extra = names.get(foldName(nameOf(r)))! > 1 ? detail?.(r, dil) : null;
     return extra ? `${name} · ${cleanName(extra)}` : name;
   });
   const same = count(base);
@@ -57,10 +60,24 @@ export function optionTexts<T>(rows: readonly T[], nameOf: (r: T) => string, det
 }
 
 /**
+ * Yanıtın seçenek metni olduğu kayıtlar: önce isteğin dilinde, yoksa öteki dilde. Soru sorulduktan sonra panelin dili
+ * değişirse kullanıcının dokunduğu seçenek yine aynı kaydı bulur
+ */
+export function optionHits<T>(rows: readonly T[], nameOf: (r: T) => string, detail: NameQuestion<T>["detail"], answer: string, dil: Dil = "tr"): T[] {
+  const key = plainKey(answer);
+  for (const d of [dil, ...DILLER.filter((x) => x !== dil)]) {
+    const texts = optionTexts(rows, nameOf, detail, d);
+    const hits = rows.filter((r) => plainKey(texts.get(r)!) === key);
+    if (hits.length) return hits;
+  }
+  return [];
+}
+
+/**
  * Adla tek kayıt: önce birebir (büyük / küçük harf, Türkçe harf ve aksan farkı yok), sonra sorunun seçenek metni
- * ("Kira · Tuzla · 15.01.2027"), sonra adında geçen. Araç çıktısında kısaltılmış ad ("…" ile biten) başıyla eşleşir. Hiç
- * yoksa ToolInputError, birden çok aday varsa `ask` ile seçenekli soru. `rows` her çağrıda aynı sırayla verilmeli. Hatanın
- * metnini yalnız model okur (Türkçe); kişiye giden soru ve seçenekler `dil`'de.
+ * ("Kira · Tuzla · 15.01.2027"; hangi dilde sorulduysa), sonra adında geçen. Araç çıktısında kısaltılmış ad ("…" ile
+ * biten) başıyla eşleşir. Hiç yoksa ToolInputError, birden çok aday varsa `ask` ile seçenekli soru. `rows` her çağrıda aynı
+ * sırayla verilmeli. Hatanın metnini yalnız model okur (Türkçe); kişiye giden soru ve seçenekler `dil`'de.
  */
 export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) => string, what: string, hint: string, ask: NameQuestion<T>, dil: Dil = "tr"): T {
   const raw = query.trim();
@@ -68,14 +85,14 @@ export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) 
   const q = foldName(raw);
   const exact = rows.filter((r) => (cut ? foldName(nameOf(r)).startsWith(cut) : foldName(nameOf(r)) === q));
   if (exact.length === 1) return exact[0];
-  const texts = optionTexts(rows, nameOf, ask.detail, dil);
   if (!exact.length && !cut) {
-    const chosen = rows.filter((r) => plainKey(texts.get(r)!) === plainKey(raw));
+    const chosen = optionHits(rows, nameOf, ask.detail, raw, dil);
     if (chosen.length === 1) return chosen[0];
   }
   const pool = exact.length ? exact : rows.filter((r) => foldName(nameOf(r)).includes(cut ?? q));
   if (pool.length === 1) return pool[0];
   if (!pool.length) throw new ToolInputError(`${what} bulunamadı: “${cleanName(raw, 60)}”.${hint ? ` ${hint}` : ""}`);
+  const texts = optionTexts(rows, nameOf, ask.detail, dil);
   const names = pool.map((r) => texts.get(r)!);
   throw new QuestionError(
     `Birden çok ${what.toLocaleLowerCase("tr-TR")} eşleşti: ${names.slice(0, 8).join(", ")}. Kullanıcıya hangisi olduğunu sor.`,

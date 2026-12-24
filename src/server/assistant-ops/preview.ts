@@ -92,7 +92,7 @@ import { settingVersionState } from "@/server/setting-versions";
 import { sealedClosingsOf, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
 
 import { chatReceipt, chatReceiptStale, type FisSubesi } from "./receipt";
-import { expenseBranch, optionTexts, paraKartiKapisi, physicalBranch, pickByName, plainKey } from "./resolve";
+import { expenseBranch, type NameQuestion, optionHits, optionTexts, paraKartiKapisi, physicalBranch, pickByName } from "./resolve";
 import { batchPlan, changedDates, closedMonthRefusal, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import { payrollCosts, staffAsModel, staffOfBranches, staffPayOf, type StaffRow } from "./staff";
 import type { OpPreview, PreviewCtx } from "./types";
@@ -209,7 +209,7 @@ function soldOutPreview(soldOut: boolean): OpPreview<"urun_tukendi_yap" | "urun_
         field: "urun",
         text: m.soru.urun,
         // Aynı adla iki site kalemi: panelde bağlı boylarıyla ayrılır
-        detail: (r) => linked.filter((x) => x.siteMenuId === r.siteMenuId).map((x) => (x.size === TEK_BOY ? m.tukendi.tekBoyKucuk : m.boy(x.size))).join(", "),
+        detail: (r, d) => linked.filter((x) => x.siteMenuId === r.siteMenuId).map((x) => (x.size === TEK_BOY ? onizlemeMetin(d).tukendi.tekBoyKucuk : onizlemeMetin(d).boy(x.size))).join(", "),
       }, dil);
       const siteMenuId = hit.siteMenuId!;
       const item = (await readSiteSnapshot()).items.find((i) => i.id === siteMenuId);
@@ -442,15 +442,15 @@ const reminderPaid: OpPreview<"hatirlatici_odendi", z.output<typeof reminderPaid
   args: reminderPaidArgs,
   before: reminderPaidBefore,
   async preview(input, ctx) {
-    const { m, e, dil, tl, dateTR, dayText, monthLabel } = yazi(ctx.dil);
+    const { m, e, dil, tl, dayText, monthLabel } = yazi(ctx.dil);
     const rows = await db().select().from(s.reminders).where(eq(s.reminders.active, true));
-    const branchOf = (x: { branchId: string | null }) => (x.branchId ? (ctx.branches.find((b) => b.id === x.branchId)?.name ?? x.branchId) : m.isletmeGeneli);
+    const branchOf = (x: { branchId: string | null }, d: Dil = dil) => (x.branchId ? (ctx.branches.find((b) => b.id === x.branchId)?.name ?? x.branchId) : onizlemeMetin(d).isletmeGeneli);
     rows.sort((a, b) => a.id - b.id);
     const r = pickByName(rows, input.hatirlatici, (x) => x.title, "Açık hatırlatıcı", "Ödemeler › Hatırlatıcılar'daki başlığıyla yazın.", {
       field: "hatirlatici",
       text: m.soru.hatirlatici,
       // Aynı adlı iki hatırlatıcı şubesi ve günüyle ayrılır; tutarı yazılmaz (maaş hatırlatıcısının tutarı modele gitmez)
-      detail: (x) => `${branchOf(x)} · ${dateTR(x.dueDate)}`,
+      detail: (x, d) => `${branchOf(x, d)} · ${yazi(d).dateTR(x.dueDate)}`,
     }, dil);
     // Hatırlatıcının şubesi yabancı para birimliyse kart kapalı (PN10): "Tümü"den ya da Tuzla'dan adıyla seçilen Nairobi
     // hatırlatıcısı Türk lirası işaretiyle gösterilmez (seçili kapsamın kapısı yalnız seçili şubeye bakar)
@@ -672,19 +672,21 @@ const supplierPayment: OpPreview<"tedarikci_odemesi_ekle", z.output<typeof suppl
   args: supplierPayArgs,
   before: emptyBefore,
   async preview(input, ctx) {
-    const { m, e, dil, tl, dateTR, dayText } = yazi(ctx.dil);
+    const { m, e, dil, tl, dayText } = yazi(ctx.dil);
     if (input.tarih > latestDay(ctx)) throw new ToolInputError("Ödeme günü ileri bir tarih olamaz.");
     const cards = await db().select({ id: s.suppliers.id, name: s.suppliers.name, aliases: s.suppliers.aliases, createdAt: s.suppliers.createdAt }).from(s.suppliers).orderBy(s.suppliers.id);
     // Aynı adlı iki kart açıldığı günle ayrılır (vergi numarası yazılmaz: şahısta kimlik numarasıdır)
-    const texts = optionTexts(cards, (c) => c.name, (c) => m.tedarikci.kart(dateTR(todayTR(c.createdAt))), dil);
+    const nameOf = (c: (typeof cards)[number]) => c.name;
+    const detail: NameQuestion<(typeof cards)[number]>["detail"] = (c, d) => onizlemeMetin(d).tedarikci.kart(yazi(d).dateTR(todayTR(c.createdAt)));
     const q = foldName(input.tedarikci);
     const namesOf = (c: (typeof cards)[number]) => [c.name, ...(c.aliases ?? [])];
     let hits = cards.filter((c) => namesOf(c).some((n) => foldName(n) === q));
-    if (!hits.length) hits = cards.filter((c) => plainKey(texts.get(c)!) === plainKey(input.tedarikci));
+    if (!hits.length) hits = optionHits(cards, nameOf, detail, input.tedarikci, dil);
     if (!hits.length) hits = cards.filter((c) => namesOf(c).some((n) => foldName(n).includes(q)));
     if (!hits.length)
       throw new ToolInputError(`“${cleanName(input.tedarikci, 60)}” için tedarikçi kartı yok. İlk ödeme kartı açar; bunu Tedarikçiler › tedarikçi › Ödeme ekle'den kullanıcı yapar (/panel/tedarikciler).`);
     if (hits.length > 1) {
+      const texts = optionTexts(cards, nameOf, detail, dil);
       const names = hits.map((c) => texts.get(c)!);
       throw new QuestionError(`Birden çok tedarikçi kartı eşleşti: ${names.slice(0, 6).join(", ")}. Kullanıcıya hangisi olduğunu sor.`, question("tedarikci", m.soru.tedarikci, names.map((n) => option(n))));
     }
@@ -1330,21 +1332,24 @@ export async function personCells(branchId: string, monday: string, ref: string)
   return days.map((d) => entries.find((e) => e.ref === ref && e.date === d)?.cell ?? null);
 }
 
+/** Vardiyanın kişisi; `hint`: aynı adlı ikisini ayıran bilgi, verilen dilde */
+type ShiftPerson = { ref: string; name: string; hint: (dil: Dil) => string };
+
 /** Vardiyaya yazılabilen kişiler ve aynı adlı ikisini ayıran bilgi: hesabı ve o haftaki günleri (ücret ve e-posta yazılmaz) */
-function peopleOf(week: Pick<ShiftWeek, "rows" | "others">, dil: Dil = "tr"): { ref: string; name: string; hint: string }[] {
-  const m = onizlemeMetin(dil).vardiya;
-  const planned = (cells: readonly (ShiftCell | null)[]) => {
+function peopleOf(week: Pick<ShiftWeek, "rows" | "others">): ShiftPerson[] {
+  const planned = (cells: readonly (ShiftCell | null)[], dil: Dil) => {
+    const m = onizlemeMetin(dil).vardiya;
     const days = gunKisaltmalari(dil).filter((_, i) => cells[i]);
     return days.length ? m.yazili(days.join(", ")) : m.bos;
   };
   return [
-    ...week.rows.map((r) => ({ ref: r.ref, name: r.name, hint: r.userId === null ? m.hesapsiz(planned(r.cells)) : m.hesapli(planned(r.cells)) })),
-    ...week.others.map((o) => ({ ref: userRef(o.id), name: o.name, hint: m.hesapli(m.bos) })),
+    ...week.rows.map((r) => ({ ref: r.ref, name: r.name, hint: (dil: Dil) => onizlemeMetin(dil).vardiya[r.userId === null ? "hesapsiz" : "hesapli"](planned(r.cells, dil)) })),
+    ...week.others.map((o) => ({ ref: userRef(o.id), name: o.name, hint: (dil: Dil) => onizlemeMetin(dil).vardiya.hesapli(planned([], dil)) })),
   ];
 }
 
-const pickPerson = (people: readonly { ref: string; name: string; hint: string }[], name: string, dil: Dil = "tr") =>
-  pickByName(people, name, (p) => p.name, "Kişi", "Kişinin adını Vardiya ekranındaki gibi yazın.", { field: "kisi", text: onizlemeMetin(dil).soru.kim(cleanName(name, 40)), detail: (p) => p.hint }, dil);
+const pickPerson = (people: readonly ShiftPerson[], name: string, dil: Dil = "tr") =>
+  pickByName(people, name, (p) => p.name, "Kişi", "Kişinin adını Vardiya ekranındaki gibi yazın.", { field: "kisi", text: onizlemeMetin(dil).soru.kim(cleanName(name, 40)), detail: (p, d) => p.hint(d) }, dil);
 
 const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.output<typeof shiftBefore>> = {
   args: shiftArgs,
@@ -1357,7 +1362,7 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
     if (input.gunler.some((g) => weekStart(g.gun) !== monday)) throw new ToolInputError("Günler aynı haftada olmalı (Pazartesi–Pazar); başka haftayı ayrı kartla iste.");
     if (new Set(input.gunler.map((g) => g.gun)).size !== input.gunler.length) throw new ToolInputError("Aynı gün iki kez verildi.");
     const [week, presets] = await Promise.all([loadShiftWeek(db(), { id: b.id, name: b.name }, monday, { roster: true }), loadShiftPresets(b.id, db())]);
-    const person = pickPerson(peopleOf(week, dil), input.kisi, dil);
+    const person = pickPerson(peopleOf(week), input.kisi, dil);
     const days = weekDays(monday);
     const old = await personCells(b.id, monday, person.ref);
     // Bugünkü ekran hesabı: hücre kayıtta yoksa planlanmamış; kişi ızgarada satırı olmayan bir hesapsa da öyle
@@ -1453,8 +1458,8 @@ async function batchStale(args: BatchArgs, before: BatchBefore, dil: Dil = "tr")
 }
 
 /** Şubenin vardiyaya yazılabilen kişileri: haftanın satırları ve "Kişi ekle" önerileri (ekranın listesi) */
-async function shiftPeople(b: { id: string; name: string }, monday: string, dil: Dil) {
-  return peopleOf(await loadShiftWeek(db(), { id: b.id, name: b.name }, monday, { roster: true }), dil);
+async function shiftPeople(b: { id: string; name: string }, monday: string) {
+  return peopleOf(await loadShiftWeek(db(), { id: b.id, name: b.name }, monday, { roster: true }));
 }
 
 const shiftWeekWrite: OpPreview<"vardiya_hafta_yaz", BatchArgs, BatchBefore> = {
@@ -1467,7 +1472,7 @@ const shiftWeekWrite: OpPreview<"vardiya_hafta_yaz", BatchArgs, BatchBefore> = {
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hafta_yaz", dil);
     const monday = weekStart(all[0]);
     if (all.some((d) => weekStart(d) !== monday)) throw new ToolInputError("Bütün günler aynı haftada olmalı (Pazartesi–Pazar); başka haftayı ayrı kartla iste.");
-    const [people, presets, fresh] = await Promise.all([shiftPeople(b, monday, dil), loadShiftPresets(b.id, db()), weekCellsByRef(b.id, monday)]);
+    const [people, presets, fresh] = await Promise.all([shiftPeople(b, monday), loadShiftPresets(b.id, db()), weekCellsByRef(b.id, monday)]);
     const days = weekDays(monday);
     const targets: ShiftTarget[] = [];
     for (const k of input.kisiler) {
@@ -1516,7 +1521,7 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
     const from = weekStart(input.kaynakHafta);
     const monday = weekStart(input.hedefHafta);
     if (from === monday) throw new ToolInputError("Kaynak ve hedef aynı hafta; kopyalanacak bir şey yok.");
-    const [source, target, people] = await Promise.all([weekCellsByRef(b.id, from), weekCellsByRef(b.id, monday), shiftPeople(b, monday, dil)]);
+    const [source, target, people] = await Promise.all([weekCellsByRef(b.id, from), weekCellsByRef(b.id, monday), shiftPeople(b, monday)]);
     if (![...source.values()].some((r) => r.cells.some(Boolean))) throw new ToolInputError(`${weekLabel(from)} haftasının planı boş (${b.name}); kopyalanacak bir şey yok.`);
     // Hesabı artık bu şubede vardiyaya yazılamayan kişi (pasif, başka şubeye kilitli, vardiya rolü değil) kopyalanmaz: geçen
     // haftanın planı onu bugün çalışabilir kılmaz ("Kişi ekle" ve taslakla aynı kural, shiftCandidate)
@@ -1636,7 +1641,7 @@ async function pickStaff(input: { sube?: string; kisi: string }, ctx: PreviewCtx
   const scoped = !!input.sube || all.some((b) => b.id === ctx.scope);
   const pool = scoped ? [physicalBranch(input.sube, ctx.scope, ctx.branches, cikti, ctx.dil)] : all;
   const rows = (await staffOfBranches(pool.map((b) => b.id))).filter(keep);
-  const row = pickByName(rows, input.kisi, (r) => r.name, "Kişi", hint, { field: "kisi", text: onizlemeMetin(ctx.dil ?? "tr").soru.kim(cleanName(input.kisi, 40)), detail: (r) => staffHint(r, ctx.branches, ctx.dil) }, ctx.dil);
+  const row = pickByName(rows, input.kisi, (r) => r.name, "Kişi", hint, { field: "kisi", text: onizlemeMetin(ctx.dil ?? "tr").soru.kim(cleanName(input.kisi, 40)), detail: (r, d) => staffHint(r, ctx.branches, d) }, ctx.dil);
   const branch = ctx.branches.find((b) => b.id === row.branchId);
   if (!branch) throw new ToolInputError("Kişinin şubesi bulunamadı; Maaşlar ekranında bakın.");
   paraKartiKapisi(cikti, branch.id, ctx.branches);

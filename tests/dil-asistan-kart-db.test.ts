@@ -224,6 +224,56 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
       await confirm.cancelOp(me, kart.id);
     }
   });
+
+  test("seçenek bir dilde sorulur, panelin dili değişince de aynı kaydı bulur", async () => {
+    await db.insert(s.staff).values([
+      { branchId: "tuzla", name: "Kim Fox", netSalary: 28_000, startMonth: "2026-01", sortOrder: 11 },
+      { branchId: "marina", name: "Kim Fox", netSalary: 28_000, startMonth: "2026-02", sortOrder: 12 },
+    ]);
+    // Aynı şubede aynı adlı iki kişi: vardiyada o haftanın günleriyle, o da aynıysa sırasıyla ayrılır
+    await db.insert(s.users).values([1, 2].map((n) => ({ email: `robin${n}@ornek.com`, name: "Robin Lane", passwordHash: "x", role: "staff" as const, branchId: "tuzla" })));
+    // Son ikisinin şubesi ve günü de aynı: sırasıyla ayrılır
+    await db.insert(s.reminders).values(["tuzla", null, null].map((branchId) => ({ title: "Water bill", kind: "fatura" as const, amount: 300, dueDate: todayTR(), anchorDate: todayTR(), repeat: "monthly" as const, branchId })));
+    await db.insert(s.suppliers).values([
+      { name: "Paper Co", key: "paper co 1", createdAt: new Date("2026-01-15T09:00:00Z") },
+      { name: "Paper Co", key: "paper co 2", createdAt: new Date("2026-03-20T09:00:00Z") },
+    ]);
+    const sorular: [OpName, string, Record<string, unknown>, (ad: string) => unknown][] = [
+      ["personel_ucret_degistir", "Kim Fox", { netMaas: 33_000, kapsam: "bu_aydan_itibaren" }, (kisi) => ({ kisi })],
+      ["vardiya_hucre_yaz", "Robin Lane", { sube: "Tuzla", gunler: [{ gun: gun(3), metin: "10-18" }] }, (kisi) => ({ kisi })],
+      ["vardiya_hafta_yaz", "Robin Lane", { sube: "Tuzla" }, (kisi) => ({ kisiler: [{ kisi, gunler: [{ gun: gun(3), metin: "10-18" }] }] })],
+      ["hatirlatici_odendi", "Water bill", {}, (hatirlatici) => ({ hatirlatici })],
+      ["tedarikci_odemesi_ekle", "Paper Co", { tutar: 10, tarih: todayTR(), odemeSekli: "havale", dagitim: "otomatik" }, (tedarikci) => ({ tedarikci })],
+    ];
+    for (const [is, ad, kalan, alan] of sorular) {
+      const yanitla = async (yanit: string, dil: Dil) => {
+        const kart = await open(is, { ...kalan, ...(alan(yanit) as object) }, dil, ALL_BRANCHES);
+        const { args } = (await satir(kart.id)).preview as { args: unknown };
+        assert.ok(args, is);
+        await confirm.cancelOp(me, kart.id);
+        return args;
+      };
+      const secenekler = async (dil: Dil) => {
+        const e = await hata(open(is, { ...kalan, ...(alan(ad) as object) }, dil, ALL_BRANCHES));
+        assert.ok(e instanceof QuestionError, `${is} ${dil}: ${String(e)}`);
+        return e.question.options.map((o) => o.value);
+      };
+      const [tr, en] = [await secenekler("tr"), await secenekler("en")];
+      assert.equal(tr.length, is === "hatirlatici_odendi" ? 3 : 2, is);
+      assert.equal(en.length, tr.length, is);
+      assert.notDeepEqual(en, tr, is);
+      const secilen: unknown[] = [];
+      for (const i of tr.keys()) {
+        const beklenen = await yanitla(tr[i], "tr");
+        secilen.push(beklenen);
+        for (const [yanit, dil] of [[en[i], "en"], [tr[i], "en"], [en[i], "tr"]] as const) assert.deepEqual(await yanitla(yanit, dil), beklenen, `${is} ${dil}: ${yanit}`);
+      }
+      assert.equal(new Set(secilen.map((x) => JSON.stringify(x))).size, tr.length, `${is}: her seçenek ayrı kayıt`);
+      // Hiçbir dilin seçeneği olmayan ayırt edici kayıt seçmez
+      const yok = await hata(open(is, { ...kalan, ...(alan(`${ad} · Kadıköy`) as object) }, "en", ALL_BRANCHES));
+      assert.ok(yok instanceof ToolInputError && !(yok instanceof QuestionError), is);
+    }
+  });
 });
 
 test("kişiye giden ret: Türkçede metnin kendisi; İngilizcede katalog metni, soru ya da genel söz; modelin metni gösterilmez", () => {

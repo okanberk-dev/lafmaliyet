@@ -138,6 +138,8 @@ Asistanın onay kartı hazırlayanın dilinde yazılır; **ne yazılacağı dile
 - Düğmeler, durum, sonuç ve retler basanın dilindedir. Kart başka dilde hazırlanmışsa bunu bir satırla söyler (`baskaDil`); içeriği
   çevrilmez, bir kez onaylanır. Planın Geri al sonucu da tek dildedir: elle geri alınan adımın yolu, kart başka dildeyse katalogdan
   basanın dilinde yazılır (`elleGeriYolu`, `src/lib/assistant/plan-card.ts`).
+- Sorunun seçeneği hangi dilde sorulduysa o dilde de tanınır (`optionHits`, `src/server/assistant-ops/resolve.ts`): panelin dili arada
+  değişse de yanıt aynı kaydı bulur. Kaydı ayıran bilgi (`detail`) bu yüzden dili parametreyle alır, kartın dilini okumaz.
 - Modelin okuduğu metin her dilde Türkçedir: `ToolInputError` ve `QuestionError`ın iletisi, geçmişe giden "[Onay kartı: …]" satırı,
   sayfa bağlamı, fişin veri bloğu. Geçmişten açılan sohbette kartın satırı ekranda kişinin dilindedir ("[Approval card: …]"), modele
   giderken Türkçeye döner; netleştirme kuralları iki yazımı da kart sayar (`src/lib/assistant/kart-satiri.ts`). Kartın sayıları modele
