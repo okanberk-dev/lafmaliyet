@@ -547,10 +547,8 @@ export async function bolumlereAyir(tx: Tx, kim: { id: number | null; name: stri
 
 // ---------------------------------------------------------------- Denemenin devri
 
-/** Devirde gerçek olan (`yeni`) ya da bu devirde gerçek olmuşken farkı düzeltilen belge */
-export interface DevirBelgesi extends Pick<Belge, "id" | "depoId" | "hedefDepoId"> {
-  yeni: boolean;
-}
+/** Devirde gerçek olan ya da bu devirde gerçek olmuşken farkı düzeltilen belge */
+export type DevirBelgesi = Pick<Belge, "id" | "depoId" | "hedefDepoId">;
 
 /**
  * Denemenin devrinde (`gecis`; docs/MAGAZA-STOK.md › Depo bölümleri) gerçek olan depo belgeleri bölümlere ayrılır: canlı
@@ -558,7 +556,7 @@ export interface DevirBelgesi extends Pick<Belge, "id" | "depoId" | "hedefDepoId
  * belgeden sonraki miktar, kasanın o depoda uyguladığı gerçek belgelerin yürüyen toplamıdır (satış depoya dokunmaz).
  *
  * Bölünmüş mesajın parçaları hangi sırada gelirse gelsin sonuç aynıdır: sırada önce duran belge sonra gelirse, aynı devrin (aynı
- * an, aynı kasa) ondan sonraki belgeleri yeniden ayrılır. Bölümlerine devrin dışından bir şey yazılmış depoda hiçbir belge
+ * an, aynı kasa) ondan sonraki belgeleri yeniden ayrılır. Devrin dışından dokunulmuş depoda (`disaridanDokunulan`) hiçbir belge
  * ayrılmaz, yazılmış olan değişmez; mal "Bölümsüz"de kalır, işlem geçmişine depo başına devirde bir satır düşer.
  *
  * Belgeler yazılmış, şube kilitli olmalı. Hata devri geri almaz (kendi kayıt noktasında). Depodaki belge yoksa sorgu yok
@@ -573,9 +571,43 @@ export async function devriBolumlereAyir(tx: Tx, kim: { id: number | null; name:
   }
 }
 
+/**
+ * Devrin dışından dokunulmuş depolar: bölümlerinde başka belgenin ya da taşımanın satırı var, ya da devrin o depodaki ilk
+ * belgesinden sonra başka bir gerçek belge oradan mal almış ya da orayı saymış. İkincisi bölümler henüz boşken satır yazmaz, oysa
+ * canlıda bölümleri değiştirirdi. Bölümsüz giren mal ve devrin ilk belgesinden önceki belge bölümlere dokunmaz. Devrin belgeleri yazılmış olmalı
+ */
+async function disaridanDokunulan(tx: Tx, subeId: string, devir: { kasa: string; an: Date }, depoIds: readonly number[]): Promise<Set<number>> {
+  const t = s.magazaDepoBolumleri;
+  const h = s.magazaStokBolumHareketleri;
+  const c = s.magazaStokBelgeleri;
+  const an = devir.an.toISOString();
+  const devirDisi = or(sql`${c.gercekOlduAt} is distinct from ${an}::timestamptz`, sql`${c.kasaKimligi} is distinct from ${devir.kasa}`);
+  const yazilan = await tx
+    .selectDistinct({ depoId: t.depoId })
+    .from(h)
+    .innerJoin(t, eq(t.id, h.bolumId))
+    .leftJoin(c, eq(c.id, h.belgeId))
+    .where(and(inArray(t.depoId, [...depoIds]), devirDisi));
+  const alinan = await tx
+    .selectDistinct({ depoId: c.depoId })
+    .from(c)
+    .where(
+      and(
+        eq(c.branchId, subeId),
+        inArray(c.depoId, [...depoIds]),
+        inArray(c.tur, ["cikis", "transfer", "sayim"]),
+        eq(c.durum, "uygulandi"),
+        eq(c.egitim, false),
+        devirDisi,
+        sql`exists (select 1 from ${c} d where d.branch_id = ${subeId} and d.durum = 'uygulandi' and d.gercek_oldu_at = ${an}::timestamptz and d.kasa_kimligi = ${devir.kasa}
+          and (d.depo_id = ${c.depoId} or d.hedef_depo_id = ${c.depoId}) and (d.uygulandi_at, d.id) < (${c.uygulandiAt}, ${c.id}))`,
+      ),
+    );
+  return new Set([...yazilan, ...alinan].map((x) => x.depoId!));
+}
+
 async function devriIsle(tx: Tx, kim: { id: number | null; name: string }, subeId: string, devir: { kasa: string; an: Date }, degisen: readonly DevirBelgesi[]): Promise<void> {
   const d = s.magazaDepolari;
-  const t = s.magazaDepoBolumleri;
   const h = s.magazaStokBolumHareketleri;
   const c = s.magazaStokBelgeleri;
   const sr = s.magazaStokBelgeSatirlari;
@@ -589,18 +621,8 @@ async function devriIsle(tx: Tx, kim: { id: number | null; name: string }, subeI
   for (const x of await depolarinBolumleri(tx, subeId, depolar.map((x) => x.id), "tr")) bolumler.set(x.depoId, [...(bolumler.get(x.depoId) ?? []), x.id]);
   if (!bolumler.size) return;
 
-  const an = devir.an.toISOString();
-  const disaridan = await tx
-    .selectDistinct({ depoId: t.depoId })
-    .from(h)
-    .innerJoin(t, eq(t.id, h.bolumId))
-    .leftJoin(c, eq(c.id, h.belgeId))
-    .where(and(inArray(t.depoId, [...bolumler.keys()]), or(sql`${c.gercekOlduAt} is distinct from ${an}::timestamptz`, sql`${c.kasaKimligi} is distinct from ${devir.kasa}`)));
-  const yeniDepolar = new Set(degisen.filter((b) => b.yeni).flatMap(belgeDepolari));
-  for (const { depoId } of disaridan) {
-    bolumler.delete(depoId);
-    if (yeniDepolar.has(depoId)) await ayrilmadiYaz(tx, kim, subeId, depolar.find((x) => x.id === depoId)!.ad, devir.an);
-  }
+  const disaridan = await disaridanDokunulan(tx, subeId, devir, [...bolumler.keys()]);
+  for (const { id, ad } of depolar) if (disaridan.has(id) && bolumler.delete(id)) await ayrilmadiYaz(tx, kim, subeId, ad, devir.an);
   if (!bolumler.size) return;
 
   const acik = dizi([...bolumler.keys()]);
@@ -646,11 +668,14 @@ async function devriIsle(tx: Tx, kim: { id: number | null; name: string }, subeI
   }
 }
 
-/** Devirde bölümlerine ayrılmayan deponun satırı: aynı devrin öbür parçası yazdıysa yinelenmez */
+/**
+ * Devirde ayrılmayan belgesi ya da düzeltmesi olan deponun satırı: aynı devrin öbür parçası yazdıysa yinelenmez. Önceki parçanın
+ * malı bölümlerinde olabilir: satır hangisi olursa olsun doğru kalmalı
+ */
 async function ayrilmadiYaz(tx: Tx, kim: { id: number | null; name: string }, subeId: string, depo: string, an: Date): Promise<void> {
   const [sube] = await tx.select({ country: s.branches.country }).from(s.branches).where(eq(s.branches.id, subeId));
-  const action = "Deneme malları bölümlere ayrılmadı";
-  const detail = `${depo}: denemede girilen mal (${anMetni(an.toISOString(), "tr-TR", saatDilimiOf(sube?.country))} devri) "Bölümsüz"de, deponun toplamı doğru. Bölümlerinde başka belgenin stoğu var; ayırmak için depoyu bölüm bölüm sayın`;
+  const action = "Deneme malları bölümlere tam ayrılmadı";
+  const detail = `${depo}: bölümlere yazılmayan deneme belgesi ya da düzeltmesi var (${anMetni(an.toISOString(), "tr-TR", saatDilimiOf(sube?.country))} devri). Deponun toplamı doğru; yazılmayan mal "Bölümsüz"de görünür, eksi de olabilir. Depoda bu devrin dışında stok işlemi var; bölümlerin oturması için depoyu bölüm bölüm sayın`;
   const al = s.activityLog;
   const [onceki] = await tx.select({ id: al.id }).from(al).where(and(eq(al.branchId, subeId), eq(al.action, action), eq(al.detail, detail))).limit(1);
   if (!onceki) await gecmiseYaz(tx, kim, subeId, action, detail);

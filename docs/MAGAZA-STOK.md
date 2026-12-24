@@ -1462,9 +1462,13 @@ sayılır.
     (mal kabul, çıkış, transfer, sayımın farkı; satış depoya dokunmaz). Reddedilen ve kasanın uygulamadığı satır girmez.
   - Bölünmüş mesaj tek mesajla aynı sonucu verir: sırada önce duran belge ya da sayım düzeltmesi sonraki parçayla gelirse aynı devrin
     (aynı an, aynı kasa) o depoda ondan sonraki belgeleri yeniden ayrılır. Yinelenen mesaj bir şey yazmaz.
-  - Deponun bölümlerine devrin dışından bir şey yazılmışsa (deneme bittikten sonra girilen gerçek mal kabul gibi) o depoda ayrım
-    yapılmaz: yazılmış olan yerinde kalır, devrin malı "Bölümsüz" görünür, işlem geçmişine depo başına bir kez "Deneme malları
-    bölümlere ayrılmadı" düşer. Depo bölüm bölüm sayılınca oturur. Öbür depolar ayrılır; transferin iki ucu birbirinden bağımsızdır.
+  - Depoya devrin dışından dokunulmuşsa o depoda ayrım yapılmaz (`disaridanDokunulan`). İki hâli vardır: bölümlerinde başka belgenin
+    satırı var (deneme bittikten sonra girilen gerçek mal kabul gibi), ya da devrin o depodaki ilk belgesinden sonra gerçek bir çıkış,
+    transfer ya da sayım oradan mal almış ya da orayı saymış. İkincisi bölümler boşken satır yazmaz ama malın yerini değiştirmiştir.
+    Bölümsüz giren mal ve denemeden önceki belge ayrımı durdurmaz.
+    Yazılmış olan yerinde kalır, ayrılmayanın etkisi "Bölümsüz"de görünür (eksi de olabilir), işlem geçmişine depo başına devirde bir
+    kez "Deneme malları bölümlere tam ayrılmadı" düşer; işlenmeyen düzeltmede de. Depo bölüm bölüm sayılınca oturur. Öbür depolar
+    ayrılır; transferin iki ucu birbirinden bağımsızdır.
   - Kasada uygulanmış sayıma onaydan sonra gelen okutma (§9) bölümlere de katılmaz. Bu arada arşivlenen bölümün malı o bölüme yazılır.
 
 **Belge açıkken düzeltme** (`okutmaBolumuDegistir`, `stok.say`): satırda "Bölümü değiştir" tek okutmayı, "Bu belgede bölümler"

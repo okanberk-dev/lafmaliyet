@@ -154,7 +154,7 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
     const uygulanmayanlar: [number, number, string][] = [];
     const katilmayan: Belge[] = [];
     /** Gerçek olanlar ve bu devirde önceki bir parçayla gerçek olmuş belgeler */
-    const devrin: DevirBelgesi[] = [];
+    const devrin: (DevirBelgesi & { yeni: boolean })[] = [];
     for (const anilanBelge of yeniler) {
       const oncesi = devirOncesi(anilanBelge);
       if (oncesi && anilanBelge.kasaBildirimleri.devir.gecOkutma) katilmayan.push(anilanBelge);

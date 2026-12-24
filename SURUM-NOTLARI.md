@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.155.0 (24 Aralık 2026)
 
-- Mağazada deneme sırasında depoya bölüm seçilerek okutulan mal, deneme bitince seçilen bölümlerde görünecek; deponun toplamı değişmez. O deponun bölümlerine deneme bittikten sonra başka mal yazıldıysa deneme malı "Bölümsüz"de kalır ve İşlem geçmişi depoyu bölüm bölüm saymanızı söyler. Kasanın bunu kullanan sürümü gelince açılacak; o güne kadar ekranlarda bir şey değişmez.
+- Mağazada deneme sırasında depoya bölüm seçilerek okutulan mal, deneme bitince seçilen bölümlerde görünecek; deponun toplamı değişmez. Bu sırada o depoda gerçek bir mal kabul, çıkış, transfer ya da sayım yapıldıysa deneme malı "Bölümsüz"de kalabilir; o zaman İşlem geçmişi depoyu bölüm bölüm saymanızı söyler. Kasanın bunu kullanan sürümü gelince açılacak; o güne kadar ekranlarda bir şey değişmez.
 
 ## 0.154.0 (24 Aralık 2026)
 

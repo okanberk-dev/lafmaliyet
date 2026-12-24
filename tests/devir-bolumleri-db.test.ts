@@ -4,7 +4,7 @@
 // - mal kabul, bölüm bölüm sayım, transferin iki yönü, adlı bölümden çıkış, reddedilen ve uygulanmayan satır, sayım sürerken giren
 //   ve çıkan mal, sıfırlama; rastgele belge dizileri; mesajın parçaları her sırada;
 // - yinelenen ve iki istekle birden gelen mesaj, devirden sonraki gerçek belgeler, arşivdeki bölüm, geri getirmenin düzeltmesi;
-// - bölümlerine dışarıdan yazılmış depo ayrılmaz ve bir satır düşer; hata devri geri almaz; onaydan sonra gelen okutma katılmaz.
+// - devrin dışındaki belgenin bölümlerine yazdığı ya da malını aldığı, saydığı depo ayrılmaz ve bir satır düşer; hata devri geri almaz; onaydan sonra gelen okutma katılmaz.
 //
 // DEVIR_BOLUMLERI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/devir-bolumleri-db.test.ts
@@ -30,6 +30,7 @@ const SUBELER = ["canli", "deneme"] as const;
 type Sube = (typeof SUBELER)[number];
 type DB = import("../src/server/db").DB;
 
+const TAM_AYRILMADI = "Deneme malları bölümlere tam ayrılmadı";
 const URUNLER = ["bej", "gri", "havlu"] as const;
 type Urun = (typeof URUNLER)[number];
 type Depo = "arka" | "ust";
@@ -102,6 +103,8 @@ describe("denemenin devrinde depo bölümleri, veritabanında", { skip: !SERVER_
   /** Yalnız bu testin geçici veritabanında */
   const temizle = async () => {
     await db.execute(sql`truncate magaza_stok_belgeleri, magaza_stok_bolum_hareketleri cascade`);
+    // Devrin anı her testte aynıdır: önceki testin satırı bu testinkini yinelenen saydırırdı
+    await db.delete(s.activityLog).where(eq(s.activityLog.action, TAM_AYRILMADI));
     kasada.clear();
   };
   beforeEach(temizle);
@@ -204,6 +207,9 @@ describe("denemenin devrinde depo bölümleri, veritabanında", { skip: !SERVER_
   };
   const sonGecmis = async () => (await db.select({ id: s.activityLog.id }).from(s.activityLog).orderBy(asc(s.activityLog.id))).at(-1)?.id ?? 0;
   const gecmis = async (id: number) => (await db.select({ action: s.activityLog.action, detail: s.activityLog.detail }).from(s.activityLog).where(gt(s.activityLog.id, id)).orderBy(asc(s.activityLog.id)));
+
+  /** Ayrılmayan deponun satırları */
+  const ayrilmayanlar = async (id: number) => (await gecmis(id)).filter((x) => x.action === TAM_AYRILMADI).map((x) => x.detail ?? "");
 
   /** Aynı adımlar iki mağazada; `bolunusler`: devrin parçaları (belgelerin sıra numaraları), her biri baştan */
   const karsilastir = async (adimlar: readonly Adim[], bolunusler: readonly (readonly (readonly number[])[])[], ne = "") => {
@@ -317,9 +323,9 @@ describe("denemenin devrinde depo bölümleri, veritabanında", { skip: !SERVER_
     await gecis(mesaj([belgeler[0], belgeler[2]]));
     assert.deepEqual(await defter("deneme", [...deneme, ...gercek]), ["1 U1 bej 4", "3 A2 bej 5"]);
     assert.deepEqual([await dagilim("deneme", "arka", "bej"), await dagilim("deneme", "ust", "bej")], [{ A2: 5, yok: 5 }, { U1: 4 }]);
-    const satirlar = (await gecmis(ilk)).filter((x) => x.action === "Deneme malları bölümlere ayrılmadı");
+    const satirlar = await ayrilmayanlar(ilk);
     assert.equal(satirlar.length, 1, "parça başına değil, devirde bir satır");
-    assert.match(satirlar[0].detail ?? "", /^Arka depo: denemede girilen mal \(.+ devri\) "Bölümsüz"de, deponun toplamı doğru\. .+ depoyu bölüm bölüm sayın$/);
+    assert.match(satirlar[0], /^Arka depo: bölümlere yazılmayan deneme belgesi ya da düzeltmesi var \(.+ devri\)\. Deponun toplamı doğru; .+"Bölümsüz".+ depoyu bölüm bölüm sayın$/);
     // Söylenen yol: depo sayılınca bölümler oturur
     await gir("deneme", say("arka", [["bej", 6, "A1"], ["bej", 4, "A2"]]), false);
     assert.deepEqual(await dagilim("deneme", "arka", "bej"), { A1: 6, A2: 4 });
@@ -330,13 +336,88 @@ describe("denemenin devrinde depo bölümleri, veritabanında", { skip: !SERVER_
     const belgeler = await anli(ids);
     await gecis(mesaj([belgeler[0]]));
     const gercek = await girHepsi("deneme", [mk("arka", ["bej", 1, "A2"])], false);
+    const once = await sonGecmis();
     await gecis(mesaj([belgeler[1], belgeler[2]]));
+    // Satır, malın bir kısmı bölümündeyken de doğrudur: "hepsi Bölümsüz'de" demez, eksiyi söyler
+    const [satir, ...baska] = await ayrilmayanlar(once);
+    assert.deepEqual(baska, []);
+    assert.match(satir, /^Arka depo: .+eksi/);
     assert.deepEqual(await defter("deneme", [...ids, ...gercek]), ["0 A1 bej 6", "2 U1 gri 3", "4 A2 bej 1"]);
     assert.deepEqual(await dagilim("deneme", "arka", "bej"), { A1: 6, A2: 1, yok: -2 });
     const ilk = await sonGecmis();
     await gecis(mesaj([belgeler[3]], { an: new Date(AN.getTime() + 500), neden: "geri_yukle" }));
     assert.deepEqual(await dagilim("deneme", "ust", "gri"), { U1: 3, yok: 2 });
-    assert.equal((await gecmis(ilk)).filter((x) => x.action === "Deneme malları bölümlere ayrılmadı").length, 1);
+    assert.equal((await ayrilmayanlar(ilk)).length, 1);
+  });
+
+  test("devirden önce bildirilen gerçek çıkış, transfer ve sayım bölümlere satır yazmasa da depo ayrılmaz ve söylenir", async () => {
+    // Bölümler o an boştur: belge hiçbir bölümden düşemez. Mal bölümünden çıkmışken deneme malı oraya yazılmaz
+    const gercekler: [string, Adim, number][] = [
+      ["adlı bölümden çıkış", cik("arka", ["bej", 3, "A1"]), 7],
+      ["bölümsüz çıkış", cik("arka", ["bej", 3, null]), 7],
+      ["Mağaza'ya transfer", tr("arka", null, ["bej", 10, "A1"]), 0],
+      ["bölümsüz sayım", say("arka", [["bej", 4, null]]), 4],
+      ["sıfırlayan sayım", say("arka", [["gri", 1, null]], { karar: "sifirla" }), 0],
+    ];
+    for (const [ne, adim, toplam] of gercekler) {
+      await temizle();
+      const deneme = await girHepsi("deneme", [mk("arka", ["bej", 10, "A1"]), mk("ust", ["bej", 2, "U1"])], true);
+      const gercek = await gir("deneme", adim, false);
+      const ilk = await sonGecmis();
+      const belgeler = await anli(deneme);
+      for (const x of belgeler) await gecis(mesaj([x]));
+      assert.deepEqual(await defter("deneme", [...deneme, ...gercek]), ["1 U1 bej 2"], ne);
+      assert.deepEqual(await dagilim("deneme", "arka", "bej"), toplam ? { yok: toplam } : {}, ne);
+      const satirlar = await ayrilmayanlar(ilk);
+      assert.equal(satirlar.length, 1, ne);
+      assert.match(satirlar[0], /^Arka depo: /, ne);
+    }
+  });
+
+  test("denemeden önceki gerçek belge ve bölümsüz giren gerçek mal ayrımı durdurmaz: canlı mağazayla aynı", async () => {
+    const once: Adim[] = [mk("arka", ["bej", 5, null]), cik("arka", ["bej", 1, null]), say("arka", [["bej", 3, null]])];
+    const denemede: Adim[] = [mk("arka", ["bej", 10, "A1"]), cik("arka", ["bej", 4, null]), say("arka", [["bej", 8, "A1"], ["bej", 1, null]])];
+    const sonra: Adim[] = [mk("arka", ["bej", 2, null], ["gri", 3, null]), tr("ust", "arka", ["havlu", 2, null])];
+    const canli = await girHepsi("canli", [...once, ...denemede, ...sonra], false);
+    const a = await girHepsi("deneme", once, false);
+    const d = await girHepsi("deneme", denemede, true);
+    const c = await girHepsi("deneme", sonra, false);
+    const ilk = await sonGecmis();
+    const belgeler = await anli(d);
+    await gecis(mesaj(belgeler.slice(1)));
+    await gecis(mesaj(belgeler.slice(0, 1)));
+    const beklenen = await defter("canli", canli);
+    assert.ok(beklenen.length > 1);
+    assert.deepEqual(await defter("deneme", [...a, ...d, ...c]), beklenen);
+    assert.deepEqual(await dagilim("deneme", "arka", "bej"), await dagilim("canli", "arka", "bej"));
+    assert.deepEqual(await ayrilmayanlar(ilk), []);
+  });
+
+  test("iki parça arasındaki gerçek sayım sonraki parçanın malını sıfırladıysa o mal bölümüne yazılmaz", async () => {
+    const ids = await girHepsi("deneme", [mk("arka", ["gri", 5, "A1"]), mk("arka", ["bej", 3, "A2"])], true);
+    const belgeler = await anli(ids);
+    await gecis(mesaj([belgeler[0]]));
+    const sayim = await gir("deneme", say("arka", [["gri", 5, "A1"]], { karar: "sifirla" }), false);
+    const once = await defter("deneme", [...ids, ...sayim]);
+    const ilk = await sonGecmis();
+    await gecis(mesaj([belgeler[1]]));
+    assert.deepEqual(await defter("deneme", [...ids, ...sayim]), once);
+    assert.deepEqual([await dagilim("deneme", "arka", "gri"), await dagilim("deneme", "arka", "bej")], [{ A1: 5 }, {}]);
+    assert.equal((await ayrilmayanlar(ilk)).length, 1);
+  });
+
+  test("ayrımı kapanan depoda işlenmeyen düzeltme de söylenir, devirde bir kez", async () => {
+    const ids = await girHepsi("deneme", [mk("arka", ["bej", 6, "A1"], ["bej", 4, null]), say("arka", [["bej", 10, null]]), cik("arka", ["bej", 4, null])], true);
+    await gecis(mesaj(await anli(ids)));
+    const gercek = await girHepsi("deneme", [mk("arka", ["bej", 1, "A2"])], false);
+    const once = await defter("deneme", [...ids, ...gercek]);
+    const ilk = await sonGecmis();
+    for (const [beklenen, fark] of [[12, -2], [11, -1]]) {
+      const o = await gecis(mesaj([], { duzeltmeler: [[ids[1], urun.deneme.bej, beklenen, fark]] as unknown as GecisGovdesi["duzeltmeler"] }));
+      assert.equal(o.duzeltilen, 1);
+    }
+    assert.deepEqual(await defter("deneme", [...ids, ...gercek]), once);
+    assert.equal((await ayrilmayanlar(ilk)).length, 1);
   });
 
   test("arşivdeki bölüme okutulan mal o bölüme yazılır; bölümü olmayan ve belgesi olmayan depo atlanır", async () => {

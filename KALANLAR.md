@@ -108,7 +108,7 @@ metinleri ve seviyenin duyurulması; kasa tarafı kasa deposunda.
 
 **İncelemede (24 Aralık): deneme bitince depo malları bölümlerine yerleşir (`devirde-depo-bolumu`, #626, 0.155.0, göç yok; #625'in üstünde).**
 Gerçek olan depo belgeleri `gecis` işleminde, canlı girilmişler gibi uygulama sırasıyla bölümlerine ayrılır; mesaj parça parça gelse
-de sonuç aynıdır. Bölümlerine dışarıdan yazılmış depo ayrılmaz, işlem geçmişi söyler (`docs/MAGAZA-STOK.md` › Depo bölümleri, "Deneme bitince").
+de sonuç aynıdır. Araya başka gerçek belge girmiş depo ayrılmaz, işlem geçmişi söyler (`docs/MAGAZA-STOK.md` › Depo bölümleri, "Deneme bitince").
 
 **İncelemede (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve
 stoğu koruyan bitişi henüz bilmeyen mağazada Stok özeti ve sayım onayı denemeyi bitirmeden beklemeyi, denemede uygulanmış belge
