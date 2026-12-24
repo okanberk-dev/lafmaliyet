@@ -1,13 +1,15 @@
 import { EyeOff } from "lucide-react";
+import { Fragment } from "react";
 
 import { Badge } from "@/components/ui/badge";
-import { dagilimMetni } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { anMetni, miktarMetni, type StokGorunumu } from "@/lib/perakende/urun-ekrani";
 import { birimAdi, fiyatMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
+
+import { BolumPaylari, EksiBolumsuzNotu } from "./bolum-paylari";
 
 /*
  * Ürün ekranlarının ortak parçaları (KP-23): fiyat (liste fiyatı üstü çizili), durum rozetleri, nitelikler ve son bilinen
@@ -80,7 +82,21 @@ export function StokBilgisi({ stok, birim, b, kisa, className }: { stok: StokGor
         {stok.dagilim ? (
           <span className={cn("text-ink-soft tabular [overflow-wrap:anywhere]", kisa ? "text-xs" : "text-sm")} data-dagilim="">
             <span className="sr-only">{icDepoMetinleri(b.dil).yer.dagilim}: </span>
-            {dagilimMetni(stok.dagilim, icDepoMetinleri(b.dil).yer.magaza, (n) => miktarMetni(n, b.yerel))}
+            {icDepoMetinleri(b.dil).yer.magaza} {miktarMetni(stok.dagilim.magaza, b.yerel)}
+            {stok.dagilim.depolar.map((d) => (
+              <Fragment key={d.id}>
+                {" · "}
+                {d.ad} {miktarMetni(d.miktar, b.yerel)}
+                {d.bolumler ? (
+                  <>
+                    {" ("}
+                    <BolumPaylari paylar={d.bolumler} dil={b.dil} yerel={b.yerel} />
+                    {")"}
+                  </>
+                ) : null}
+              </Fragment>
+            ))}
+            <EksiBolumsuzNotu paylar={stok.dagilim.depolar.flatMap((d) => d.bolumler ?? [])} dil={b.dil} />
           </span>
         ) : null}
         {kisa ? null : <span className="text-xs text-ink-mute">{m.kasaBildirdi(anMetni(stok.an, b.yerel, b.saatDilimi))}</span>}

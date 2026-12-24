@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigserial,
   boolean,
   check,
   index,
@@ -267,6 +268,37 @@ export const magazaDepolari = pgTable(
   ],
 );
 
+/**
+ * Deponun bölümleri (docs/MAGAZA-STOK.md › Depo bölümleri): raf, dolap gibi adlı yerler. Deponun toplamının tek kaynağı kasadır;
+ * bölüm onu yalnız ayırır ve sözleşmede geçmez. Hiçbir bölümde olmayan miktar ("Bölümsüz") saklanmaz, hesaplanır. Ad depoda
+ * büyük-küçük harf ayrımsız tekildir (arşivdekiler dahil); satır silinmez, arşivlenir. Kurallar
+ * src/lib/perakende/depo-bolumu.ts, yazan tek yer src/server/perakende/depo-bolumu.ts
+ */
+export const magazaDepoBolumleri = pgTable(
+  "magaza_depo_bolumleri",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    depoId: integer("depo_id")
+      .notNull()
+      .references(() => magazaDepolari.id, { onDelete: "restrict" }),
+    ad: text("ad").notNull(),
+    /** Arşiv anı: yeni okutmada seçilmez, geçmiş belgelerde adı görünür; boş: etkin */
+    arsivlendiAt: timestamp("arsivlendi_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    olusturanId: integer("olusturan_id").references(() => users.id, { onDelete: "set null" }),
+    guncelleyenId: integer("guncelleyen_id").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    uniqueIndex("magaza_depo_bolumleri_ad_uq").on(t.depoId, sql`lower(${t.ad})`),
+    index("magaza_depo_bolumleri_sube_idx").on(t.branchId),
+    check("magaza_depo_bolumleri_ad_ck", sql`length(${t.ad}) between 1 and 40 and ${t.ad} = btrim(${t.ad})`),
+  ],
+);
+
 // ---------------------------------------------------------------- Mağaza stok belgesi (KP-46a)
 /**
  * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md, sözleşme docs/MAGAZA-STOK-SOZLESME.md): perakende şubede sayım, mal kabul ve
@@ -311,6 +343,8 @@ export const magazaStokBelgeleri = pgTable(
     depoId: integer("depo_id").references(() => magazaDepolari.id, { onDelete: "restrict" }),
     /** Yalnız transferde: hedef. NULL = Mağaza */
     hedefDepoId: integer("hedef_depo_id").references(() => magazaDepolari.id, { onDelete: "restrict" }),
+    /** Okutmanın varsayılan bölümü (depo bölümleri): okutmaların anlattığı depoda (transferde hedef depo, yoksa kaynak). Sayımda yok */
+    bolumId: integer("bolum_id").references(() => magazaDepoBolumleri.id, { onDelete: "restrict" }),
     /** Onayda sayılmayanlar kararı (zorunlu, varsayılan yok): `degistirme` ya da `sifirla` */
     sayilmayanlar: text("sayilmayanlar"),
     /** Kasanın bildirdiği deneme kipi (sonuç ve uygulama; boş: henüz bildirmedi) */
@@ -382,6 +416,7 @@ export const magazaStokBelgeleri = pgTable(
       "magaza_stok_belgeleri_depo_ck",
       sql`((${t.tur} = 'transfer' and ${t.depoId} is distinct from ${t.hedefDepoId}) or (${t.tur} <> 'transfer' and ${t.hedefDepoId} is null)) and not (${t.acilis} and ${t.depoId} is not null)`,
     ),
+    check("magaza_stok_belgeleri_bolum_ck", sql`${t.bolumId} is null or (${t.tur} <> 'sayim' and (${t.depoId} is not null or ${t.hedefDepoId} is not null))`),
     check("magaza_stok_belgeleri_bildirimler_ck", sql`jsonb_typeof(${t.kasaBildirimleri}) = 'object'`),
   ],
 );
@@ -408,8 +443,10 @@ export const magazaStokOkutmalari = pgTable(
     adet: integer("adet").notNull(),
     /** Geri alınan olayın kimliği (elle düzeltme = geri al + yeni olay) */
     geriAlinan: uuid("geri_alinan"),
-    /** Cihazın bölüm etiketi ("Raf A3", "Depo") */
+    /** Raf notu ("Raf A3"); okutmanın bölümü çözüldüyse bölümün o andaki adı */
     bolum: text("bolum"),
+    /** Deponun bölümü; boş: bölümsüz (depoda değilse de boş) */
+    bolumId: integer("bolum_id").references(() => magazaDepoBolumleri.id, { onDelete: "restrict" }),
     /** Bilinmeyen barkodun notu */
     not: text("not"),
     /** Okutan hesap (telefon); kasadan gelende boş, görünen adı `kisi_adi`'nda */
@@ -438,6 +475,7 @@ export const magazaStokOkutmalari = pgTable(
     index("magaza_stok_okutmalari_cihaz_idx").on(t.belgeId, t.cihaz),
     // "Bu okutma geri alındı mı" her satır için bakılır; dosyadan eklenen belgede binlerce satır olur
     index("magaza_stok_okutmalari_geri_alinan_idx").on(t.geriAlinan).where(sql`geri_alinan is not null`),
+    index("magaza_stok_okutmalari_bolum_idx").on(t.bolumId).where(sql`bolum_id is not null`),
     check("magaza_stok_okutmalari_adet_ck", sql`${t.adet} <> 0 and (${t.adet} > 0 or ${t.geriAlinan} is not null)`),
     check("magaza_stok_okutmalari_kod_ck", sql`${t.urunId} is not null or ${t.barkod} is not null`),
     check("magaza_stok_okutmalari_metin_ck", sql`coalesce(length(${t.barkod}), 0) <= 80 and coalesce(length(${t.bolum}), 0) <= 40 and coalesce(length(${t.cihaz}), 0) <= 80`),
@@ -559,5 +597,39 @@ export const magazaStokOzetleri = pgTable(
     check("magaza_stok_ozetleri_bakiyeler_ck", sql`${t.bakiyeler} is null or jsonb_typeof(${t.bakiyeler}) = 'array'`),
     check("magaza_stok_ozetleri_depo_bakiyeleri_ck", sql`${t.depoBakiyeleri} is null or jsonb_typeof(${t.depoBakiyeleri}) = 'array'`),
     check("magaza_stok_ozetleri_kasa_kimligi_ck", sql`${t.kasaKimligi} ~ '^[A-Za-z0-9_-]{8,64}$'`),
+  ],
+);
+
+/**
+ * Deponun stoğunun bölümlere ayrılması (docs/MAGAZA-STOK.md › Depo bölümleri): yalnız eklenen defter, yalnız gerçek stok (deneme
+ * kipi yazılmaz). Bölümün miktarı satırların toplamıdır; "Bölümsüz" = deponun kasadaki miktarı − bölümlerin toplamı. Satırı
+ * uygulanan belge (`belge_id`) ya da belgesiz taşıma (`islem_id`, istemcinin kimliği) yazar. `an` satırın geçerli olduğu an:
+ * giriş ve çıkışta onay anı, sayımda satırın ilk okutması
+ */
+export const magazaStokBolumHareketleri = pgTable(
+  "magaza_stok_bolum_hareketleri",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    bolumId: integer("bolum_id")
+      .notNull()
+      .references(() => magazaDepoBolumleri.id, { onDelete: "restrict" }),
+    urunId: integer("urun_id")
+      .notNull()
+      .references(() => perakendeUrunler.id, { onDelete: "restrict" }),
+    miktar: integer("miktar").notNull(),
+    belgeId: integer("belge_id").references(() => magazaStokBelgeleri.id, { onDelete: "restrict" }),
+    islemId: uuid("islem_id"),
+    an: timestamp("an", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("magaza_stok_bolum_hareketleri_bolum_idx").on(t.bolumId, t.urunId),
+    uniqueIndex("magaza_stok_bolum_hareketleri_belge_uq").on(t.belgeId, t.bolumId, t.urunId).where(sql`belge_id is not null`),
+    uniqueIndex("magaza_stok_bolum_hareketleri_islem_uq").on(t.islemId, t.bolumId, t.urunId).where(sql`islem_id is not null`),
+    check("magaza_stok_bolum_hareketleri_miktar_ck", sql`${t.miktar} <> 0`),
+    check("magaza_stok_bolum_hareketleri_kaynak_ck", sql`(${t.belgeId} is null) <> (${t.islemId} is null)`),
   ],
 );

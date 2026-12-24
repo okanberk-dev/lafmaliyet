@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
+import { bolumSorgusu, type BolumSuzgeci as BolumSecimi } from "@/lib/perakende/depo-bolumu";
+import { bolumPayiAdi, DEPO_BOLUMU_METINLERI } from "@/lib/perakende/depo-bolumu-metin";
 import { yerSorgusu, type YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { belgeYolu, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
@@ -18,6 +20,8 @@ import { birimAdi, fiyatMetni } from "@/lib/perakende/urun-metin";
 import { cn } from "@/lib/utils";
 
 import { AzVarsayilani } from "./az-varsayilani";
+import { BolumPaylari, EksiBolumsuzNotu } from "./bolum-paylari";
+import { BolumSuzgeci } from "./bolum-suzgeci";
 import type { Bicim } from "./urun-parcalari";
 
 /*
@@ -25,7 +29,8 @@ import type { Bicim } from "./urun-parcalari";
  * satırları; müdürün yanıtında değer ve maliyet anahtarı hiç yok, bu bileşen de değeri yalnız `veri.deger` varken çizer).
  * Metinler şubenin dilinde, tutar şubenin para biriminde (fiyatMetni › paraBicimi), an şubenin saat diliminde. 320 px'te
  * yatay kaydırma yok: satır sarılır, kodlar alt satırda; dokunmatik hedefler en az 44 px. İç depolar: veri katmanı yer seçimi
- * verdiyse (`veri.yerler` dolu) "Yer" süzgeci (Tümü, Mağaza, depolar); süzgeç, arama ve sayfa seçilen yerde kalır
+ * verdiyse (`veri.yerler` dolu) "Yer" süzgeci (Tümü, Mağaza, depolar); süzgeç, arama ve sayfa seçilen yerde kalır.
+ * Bölümü olan depoda (`veri.bolum`) "Bölüm" seçimi; bölüm seçili değilken satırda miktarın bölümlere dağılımı
  */
 
 const DURUM_TONU: Record<StokDurumu, "green" | "amber" | "red"> = { kalan: "green", tukenen: "amber", eksi: "red" };
@@ -39,8 +44,8 @@ const hapSinifi = (secili: boolean) =>
 export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri: Veri; b: Bicim; q: string; suzgec: StokSuzgeci; deneme: boolean; azYazar: boolean }) {
   const m = stokOzetiMetinleri(b.dil);
   const sayi = (n: number) => n.toLocaleString(b.yerel);
-  const adres = (p: { q?: string; suzgec?: StokSuzgeci; sayfa?: number; deneme?: boolean; yer?: "tumu" | YerSecimi }) =>
-    stokOzetiAdresi(MAGAZA_STOK_YOLU, { q: p.q ?? q, suzgec: p.suzgec ?? suzgec, sayfa: p.sayfa, deneme: p.deneme ?? deneme, yer: p.yer === undefined ? veri.yer : p.yer });
+  const adres = (p: { q?: string; suzgec?: StokSuzgeci; sayfa?: number; deneme?: boolean; yer?: "tumu" | YerSecimi; bolum?: BolumSecimi }) =>
+    stokOzetiAdresi(MAGAZA_STOK_YOLU, { q: p.q ?? q, suzgec: p.suzgec ?? suzgec, sayfa: p.sayfa, deneme: p.deneme ?? deneme, yer: p.yer === undefined ? veri.yer : p.yer, bolum: p.bolum === undefined && p.yer === undefined ? veri.bolum?.secili : p.bolum });
   const an = (iso: string) => anMetni(iso, b.yerel, b.saatDilimi);
 
   const sekmeler =
@@ -91,6 +96,8 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
   const sayac = veri.sayaclar;
   const dm = icDepoMetinleri(b.dil).yer;
   const yerAdi = (id: number | null, ad: string) => (id === null ? dm.magaza : ad);
+  const bm = DEPO_BOLUMU_METINLERI(b.dil);
+  const bolum = veri.bolum;
   const seciliYer = veri.yer === "tumu" ? null : veri.yerler.find((y) => y.id === veri.yer);
   const yerSecimi = veri.yerler.length ? (
     <div className="flex flex-col gap-2" data-yer-secimi="">
@@ -105,7 +112,23 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
           </Link>
         ))}
       </nav>
+      {bolum && !bolum.deneme ? (
+        <BolumSuzgeci
+          etiket={bm.bolum}
+          secili={bolumSorgusu(bolum.secili) ?? "tumu"}
+          secenekler={[
+            { deger: "tumu", ad: bm.tumu, adres: adres({ bolum: "tumu", sayfa: 1 }) },
+            ...bolum.bolumler.map((x) => ({ deger: String(x.id), ad: bolumPayiAdi(x, bm), adres: adres({ bolum: x.id, sayfa: 1 }) })),
+            { deger: "yok", ad: bm.bolumsuz, adres: adres({ bolum: null, sayfa: 1 }) },
+          ]}
+        />
+      ) : null}
       {seciliYer ? <p className="text-sm text-ink-mute">{dm.aciklama(yerAdi(seciliYer.id, seciliYer.ad))}</p> : null}
+      {bolum?.deneme ? (
+        <p className="text-sm text-ink-mute" data-deneme-bolum="">
+          {bm.deneme}
+        </p>
+      ) : null}
     </div>
   ) : null;
   return (
@@ -174,6 +197,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
           {suzgec !== "tumu" ? <input type="hidden" name="durum" value={suzgec} /> : null}
           {deneme ? <input type="hidden" name="ozet" value="deneme" /> : null}
           {yerSorgusu(veri.yer) ? <input type="hidden" name="yer" value={yerSorgusu(veri.yer) ?? ""} /> : null}
+          {bolum && bolumSorgusu(bolum.secili) ? <input type="hidden" name="bolum" value={bolumSorgusu(bolum.secili) ?? ""} /> : null}
           <label htmlFor="stok-ara" className="sr-only">
             {m.araEtiket}
           </label>
@@ -264,6 +288,12 @@ function Satir({ x, b, esik }: { x: StokOzetiSatiri; b: Bicim; esik: boolean }) 
               </span>
             ) : null}
             {x.barkod ? <span>{x.barkod}</span> : null}
+          </span>
+        ) : null}
+        {x.bolumler ? (
+          <span className="text-xs text-ink-soft tabular [overflow-wrap:anywhere]">
+            <BolumPaylari paylar={x.bolumler} dil={b.dil} yerel={b.yerel} />
+            <EksiBolumsuzNotu paylar={x.bolumler} dil={b.dil} />
           </span>
         ) : null}
       </span>

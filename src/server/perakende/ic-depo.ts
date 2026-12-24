@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
+import { bolumBakiyesi, depoBolumDagilimi, depoUrunleri, type BolumPayi, type BolumSuzgeci } from "@/lib/perakende/depo-bolumu";
 import {
   DEPO_ACIK_BELGE,
   DEPO_AD_VAR,
@@ -26,6 +27,7 @@ import { can } from "@/lib/roles";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
+import { bolumBakiyeleri, depolarinBolumleri } from "./depo-bolumu";
 import { gecmiseYaz, kasaStokDestegi, kisiKapisi, subeKapisi, subeKilitle, tekilIhlali, type Exec, type StokKisisi, type Tx } from "./stok-belgesi";
 
 /**
@@ -45,7 +47,7 @@ import { gecmiseYaz, kasaStokDestegi, kisiKapisi, subeKapisi, subeKilitle, tekil
 const KIMLIK_EN_COK = 2_147_483_647;
 
 /** Arşivi durduran açık belgelerin durumları (sayılıyor, kasada, incelemede, taslak, onaylandı) */
-const ACIK_BELGE_DURUMLARI = ["sayiliyor", "kasada", "incelemede", "taslak", "onaylandi"] as const satisfies readonly BelgeDurumu[];
+export const ACIK_BELGE_DURUMLARI = ["sayiliyor", "kasada", "incelemede", "taslak", "onaylandi"] as const satisfies readonly BelgeDurumu[];
 
 function kimlikGecerli(id: unknown): id is number {
   return typeof id === "number" && Number.isInteger(id) && id >= 1 && id <= KIMLIK_EN_COK;
@@ -127,7 +129,7 @@ export type OzetDeposu = { id: number; ad: string; arsiv: boolean };
 /**
  * Stok özetinin yer seçimi ve Ürün bul'un dağılımı için şubenin depoları, ada göre: yalnız İç depolar açık ve özet depo
  * dağılımını biliyorken (`depo_bakiyeleri` NULL değil). Arşivdeki depo yalnız özette sıfırdan farklı kaydı varsa (özet bayat
- * olabilir: arşiv boş depoyu ister). Değilse ya da gösterilecek depo yoksa null. Kapısız, sunucu içi: çağıranın kapısı geçilmiştir
+ * olabilir: arşiv boş depoyu ister) ya da bölümlerinde stok görünüyorsa. Değilse ya da gösterilecek depo yoksa null. Kapısız, sunucu içi: çağıranın kapısı geçilmiştir
  */
 export async function ozetDepolari(db: Exec, sube: Parameters<typeof hasFeature>[0], depoBakiyeleri: readonly (readonly [number, number, number])[] | null): Promise<OzetDeposu[] | null> {
   if (!depoBakiyeleri || !hasFeature(sube, "icdepo")) return null;
@@ -138,6 +140,9 @@ export async function ozetDepolari(db: Exec, sube: Parameters<typeof hasFeature>
     .from(t)
     .where(eq(t.branchId, sube.id))
     .orderBy(asc(sql`lower(${t.ad})`), asc(t.id));
+  // Özet sıfır miktarı saklamaz: arşivdeki deponun bölümlerinde kalan stok da görünür
+  const belirsiz = rows.filter((r) => r.arsivlendiAt !== null && !kayitli.has(r.id)).map((r) => r.id);
+  if (belirsiz.length) for (const id of (await bolumBakiyeleri(db, sube.id, { depoIds: belirsiz })).keys()) kayitli.add(id);
   const out = rows.filter((r) => r.arsivlendiAt === null || kayitli.has(r.id)).map((r) => ({ id: r.id, ad: r.ad, arsiv: r.arsivlendiAt !== null }));
   return out.length ? out : null;
 }
@@ -146,7 +151,11 @@ export async function ozetDepolari(db: Exec, sube: Parameters<typeof hasFeature>
  * Stok özetinin gösterilen yeri ve o yerin bakiyeleri (docs/MAGAZA-STOK.md › İç depolar ve depo transferi). Girdi gösterilen
  * özetin toplamları (`bakiyeleriOku`) ve ham depo dağılımı (özet yoksa `undefined`). İstenen yer (Tümü, Mağaza ya da depo) yalnız
  * yer seçimi varken (`ozetDepolari`) ve depo listedeyse geçerli; değilse Tümü. Bakiyeler `yerBakiyeleri` ile: Tümü toplam,
- * Mağaza toplam − Σ depolar, depo yalnız kendi kaydı. `yerler` Mağaza (`id: null`) ve depolar; seçim yoksa boş
+ * Mağaza toplam − Σ depolar, depo yalnız kendi kaydı. `yerler` Mağaza (`id: null`) ve depolar; seçim yoksa boş.
+ *
+ * Bölümü olan depo seçiliyken `bolum` (docs/MAGAZA-STOK.md › Depo bölümleri): bakiyeler bölüm defteriyle birleşir (özet sıfır
+ * miktarı saklamaz; bölümünde stok görünen ürün 0 ile listededir), seçilen bölümde yalnız o bölümün miktarları. `paylar` ürünün
+ * bölümlere dağılımı (bölüm seçiliyken boş). Deneme özetinde bölüm yoktur
  */
 export async function ozetYeri(
   db: Exec,
@@ -154,12 +163,33 @@ export async function ozetYeri(
   toplam: [number, number][],
   depoBakiyeleri: unknown,
   istenen: "tumu" | YerSecimi = "tumu",
-): Promise<{ yer: "tumu" | YerSecimi; yerler: { id: number | null; ad: string; arsiv: boolean }[]; bakiyeler: [number, number][] }> {
+  secenek: { bolum?: BolumSuzgeci; deneme?: boolean; dil?: string } = {},
+): Promise<{ yer: "tumu" | YerSecimi; yerler: { id: number | null; ad: string; arsiv: boolean }[]; bakiyeler: [number, number][]; bolum?: OzetBolumleri }> {
   const dagilim = depoBakiyeleriOku(depoBakiyeleri);
   const depolar = await ozetDepolari(db, sube, dagilim);
   if (!depolar) return { yer: "tumu", yerler: [], bakiyeler: toplam };
   const yer = istenen === null || (typeof istenen === "number" && depolar.some((d) => d.id === istenen)) ? istenen : "tumu";
-  return { yer, yerler: [{ id: null, ad: "Mağaza", arsiv: false }, ...depolar], bakiyeler: yerBakiyeleri(toplam, dagilim, yer) };
+  const sonuc = { yer, yerler: [{ id: null, ad: "Mağaza", arsiv: false }, ...depolar], bakiyeler: yerBakiyeleri(toplam, dagilim, yer) };
+  if (typeof yer !== "number") return sonuc;
+  const bolumler = await depolarinBolumleri(db, sube.id, [yer], secenek.dil);
+  if (!bolumler.length) return sonuc;
+  if (secenek.deneme) return { ...sonuc, bolum: { deneme: true, secili: "tumu", bolumler: [], paylar: () => [] } };
+  const stok = (await bolumBakiyeleri(db, sube.id, { depoIds: [yer] })).get(yer) ?? new Map<number, Map<number, number>>();
+  const dolu = new Set([...stok.values()].flatMap((x) => [...x.keys()]));
+  const gorunen = bolumler.filter((b) => !b.arsiv || dolu.has(b.id)).map((b) => ({ id: b.id, ad: b.ad, arsiv: b.arsiv }));
+  if (!gorunen.length) return sonuc;
+  const bakiyeler = depoUrunleri(sonuc.bakiyeler, stok);
+  const secili = secenek.bolum === null || gorunen.some((b) => b.id === secenek.bolum) ? secenek.bolum! : "tumu";
+  if (secili !== "tumu") return { ...sonuc, bakiyeler: bolumBakiyesi(bakiyeler, stok, secili), bolum: { secili, bolumler: gorunen, paylar: () => [] } };
+  return { ...sonuc, bakiyeler, bolum: { secili, bolumler: gorunen, paylar: (urunId, miktar) => depoBolumDagilimi(miktar, gorunen, stok.get(urunId)) } };
+}
+
+/** Seçilen deponun bölümleri (stok özeti); deneme özetinde liste boş ve `deneme` */
+export interface OzetBolumleri {
+  secili: BolumSuzgeci;
+  bolumler: { id: number; ad: string; arsiv: boolean }[];
+  paylar: (urunId: number, miktar: number) => BolumPayi[];
+  deneme?: true;
 }
 
 /**
@@ -206,7 +236,7 @@ export async function belgeDepolariniKilitle(tx: Tx, subeId: string, ids: readon
 }
 
 /** Yazım kapısı: yetkili, şube yazılabilir, İç depolar açık */
-async function yazimKapisi(db: DB, kisi: StokKisisi, subeId: string) {
+export async function yazimKapisi(db: DB, kisi: StokKisisi, subeId: string) {
   depoYetkisi(kisi);
   const sube = await subeKapisi(db, kisi, subeId, true);
   if (!hasFeature(sube, "icdepo")) throw new UserError(DEPO_KAPALI);
@@ -214,7 +244,7 @@ async function yazimKapisi(db: DB, kisi: StokKisisi, subeId: string) {
 }
 
 /** İşlemin içinde şubenin kuralları yeniden (özellik o arada kapatılmış olabilir) */
-async function subeyiKilitle(tx: Tx, subeId: string, kilit: "share" | "update" = "share"): Promise<void> {
+export async function subeyiKilitle(tx: Tx, subeId: string, kilit: "share" | "update" = "share"): Promise<void> {
   const sube = await subeKilitle(tx, subeId, kilit);
   if (!hasFeature(sube, "icdepo")) throw new UserError(DEPO_KAPALI);
 }
@@ -225,12 +255,12 @@ async function subeyiKilitle(tx: Tx, subeId: string, kilit: "share" | "update" =
  * paylaşımlı şube kilidi alır; veritabanının `lower(ad)` dizini de Türkçe I/ı'yı ve (yerel ayar C ise) ASCII dışı harfleri
  * yakalamaz. Kilit olmasa ikisi de öbürünün eski adını okur, adları yalnız büyük-küçük harfle ayrılan iki depo kalır
  */
-async function adKilidi(tx: Tx, subeId: string): Promise<void> {
+export async function adKilidi(tx: Tx, subeId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(4602, hashtext(${subeId}))`);
 }
 
 /** Depo satırı kilitli (`for update`); şubenin değilse `DEPO_YOK` */
-async function depoKilitle(tx: Tx, subeId: string, id: unknown) {
+export async function depoKilitle(tx: Tx, subeId: string, id: unknown) {
   if (!kimlikGecerli(id)) throw new UserError(DEPO_YOK);
   const t = s.magazaDepolari;
   const [r] = await tx.select().from(t).where(and(eq(t.id, id), eq(t.branchId, subeId))).for("update");
