@@ -12,11 +12,12 @@ import { PROFILE_LIST_REFUSAL, PROFILE_OWN_LIST_REFUSAL } from "@/lib/notify-rec
 import { PERSONEL_SUBESI_KAPALI, personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import { authMetin } from "@/lib/auth-metin";
 import type { Role } from "@/lib/constants";
+import type { KisiDiliGirdisi } from "@/lib/dil";
 import { dilli } from "@/lib/dil/hata";
 import { canOpen, homeFor, isRetiredRole } from "@/lib/roles";
 import { canOpenFor, KAPSAM_METINLERI, kapsamliHesapMi, kapsamliMi, kapsamliYoneticiSubesiz } from "@/lib/yonetici-kapsami";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
-import { clearPending, endSession, girisDilKisisi, kapsamSatirlari, managerWithoutBranch, readDevice, readPending, rememberDevice, requireSignedIn, requireUser, startPending, startSession } from "@/server/auth/dal";
+import { clearPending, endSession, girisDilKisisi, kapsamSatirlari, managerWithoutBranch, oturumDilKisisi, readDevice, readPending, rememberDevice, requireSignedIn, requireUser, startPending, startSession } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { charge, ghostAttempt, knownDeviceId, lockedMessage, logLock, loginIp, padTo, refund, slow, TOO_MANY, WRONG } from "@/server/auth/giris-korumalari";
 import { clearDeviceAttempts, consumeRecoveryList, consumeTotpStep } from "@/server/auth/login-locks";
@@ -72,13 +73,13 @@ function kapsamliHedef(target: string, user: { role: Role; branchScoped: boolean
 /** Şubesi olmayan ya da şubesi pasif müdürün girişi */
 const MANAGER_NO_BRANCH = "Müdür hesabınızın şubesi seçili değil ya da şube kapalı. Yöneticiden Kullanıcılar & roller'de şubenizi seçmesini isteyin.";
 
-async function completeLogin(user: typeof s.users.$inferSelect, next: string | undefined) {
+async function completeLogin(user: typeof s.users.$inferSelect, next: string | undefined, dilKisisi?: KisiDiliGirdisi) {
   await getDb().update(s.users).set({ lastLoginAt: new Date(), failedLogins: 0, lockedUntil: null }).where(eq(s.users.id, user.id));
   // Yeni cihaz (src/lib/admin-security.ts): bu tarayıcıdan bu hesapla daha önce giriş yapılmadıysa; hesabın ilk girişi sayılmaz
   const fresh = user.lastLoginAt !== null && !deviceSeenBefore(await readDevice(), user.id);
   const did = await rememberDevice(user);
   await clearDeviceAttempts(getDb(), user.id, did);
-  await startSession(user);
+  await startSession(user, dilKisisi);
   // Uyarı girişi bozmaz (noteNewDevice hata fırlatmamaya çalışır; yine de)
   if (fresh) await noteNewDevice(user, await headers()).catch((e: unknown) => console.error("[giriş] yeni cihaz uyarısı", e));
   const target = kapsamliHedef(safeNext(next, user.role), user);
@@ -145,9 +146,10 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   // Müdür şubesine kilitli olmak zorunda (docs/ROLLER.md): şubesi yoksa ya da pasifse giriş açılmaz (oturum da geçmez,
   // src/server/auth/dal.ts › managerWithoutBranch). Mağaza ya da yurt dışı şubesinin personeli de şubesi pasifken (KP-56
   // kural c, personelSubesiKapali). Parola doğru: nedeni söylenir
+  let sube: Parameters<typeof girisDilKisisi>[1];
   if (user.role === "manager" || (user.role === "staff" && user.branchId)) {
     const [b] = user.branchId
-      ? await db.select({ active: s.branches.active, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, user.branchId)).limit(1)
+      ? await db.select({ active: s.branches.active, country: s.branches.country, businessType: s.branches.businessType, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, user.branchId)).limit(1)
       : [];
     const hesap = { role: user.role, branchId: user.branchId, branchActive: b?.active ?? null, branchCountry: b?.country ?? null, branchBusinessType: b?.businessType ?? null };
     if (managerWithoutBranch(hesap)) {
@@ -158,6 +160,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
       await refund(user.id, deviceId);
       return fail(PERSONEL_SUBESI_KAPALI);
     }
+    sube = b;
   }
   // Şubelerle sınırlı yöneticinin açık şubesi yoksa giriş açılmaz (I4; oturum da geçmez, src/server/auth/dal.ts). Parola
   // doğru: nedeni söylenir, deneme iade edilir (müdürdeki gibi)
@@ -168,13 +171,14 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   }
 
   // Giriş sayfasındaki dil düğmesini bu girişte kullanan kişiye bir kez sorulur (docs/DIL.md › Ortak cihaz)
-  await dilOnerisiniKur(formData, await girisDilKisisi(user));
+  const dilKisisi = await girisDilKisisi(user, sube);
+  await dilOnerisiniKur(formData, dilKisisi);
   if (user.totpEnabled && user.totpSecret) {
     await refund(user.id, deviceId);
     await startPending(user, next ?? "");
     return { step: "totp", email };
   }
-  await completeLogin(user, next);
+  await completeLogin(user, next, dilKisisi);
   return {};
 }
 
@@ -241,16 +245,17 @@ export async function logoutAction() {
 
 /**
  * Oturum sürümünü artırır (diğer cihazlardaki oturumlar kapanır) ve bu cihazın oturumunu yeniler. Bu tarayıcı yeni
- * sürümle bilinen cihaz kalır (öteki cihazların kaydı eski sürümde kalıp geçersizleşir).
+ * sürümle bilinen cihaz kalır (öteki cihazların kaydı eski sürümde kalıp geçersizleşir). Dili açık oturumdan gelir
  */
 async function rotateSessions(userId: number) {
+  const dilKisisi = await oturumDilKisisi();
   const [u] = await getDb()
     .update(s.users)
     .set({ sessionVersion: sql`${s.users.sessionVersion} + 1` })
     .where(eq(s.users.id, userId))
     .returning();
   if (u) {
-    await startSession(u);
+    await startSession(u, dilKisisi ?? undefined);
     await rememberDevice(u);
   }
 }
@@ -321,7 +326,7 @@ export async function updateProfile(input: z.input<typeof profileSchema>) {
     if (data.email !== u.email) await expireUserTokens(me.id);
     // Ad oturum çerezinde de duruyor
     const [fresh] = await db.select().from(s.users).where(eq(s.users.id, me.id)).limit(1);
-    if (fresh) await startSession(fresh);
+    if (fresh) await startSession(fresh, me);
     await logActivity(me, "Hesap bilgileri değişti", data.email !== u.email ? `${u.email} → ${data.email}` : data.name);
     return null;
   });

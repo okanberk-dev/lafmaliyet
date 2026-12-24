@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { eq, getTableName, type Table } from "drizzle-orm";
 
 import { DIL_ONERI_CEREZI, OTURUM_DILI_CEREZI } from "../src/lib/dil/cerez";
 import * as s from "../src/server/db/schema";
@@ -25,6 +25,8 @@ const KISILER = {
   genel: { name: "Genel", email: "genel@ornek.com", role: "admin", branchId: null },
   mudur: { name: "Mert", email: "mert@ornek.com", role: "manager", branchId: "tuzla" },
   magaza: { name: "Nadia", email: "nadia@ornek.com", role: "manager", branchId: "nairobi" },
+  personel: { name: "Pınar", email: "pinar@ornek.com", role: "staff", branchId: "tuzla" },
+  magazaPersoneli: { name: "Joy", email: "joy@ornek.com", role: "staff", branchId: "nairobi" },
 } as const;
 type Kisi = keyof typeof KISILER;
 
@@ -220,6 +222,43 @@ describe("Kişinin dilini seçmesi", { skip: !SERVER_URL && "DIL_TEST_DATABASE_U
     assert.deepEqual([await gordugu(), soru()], ["en", "tr"]);
     assert.ok((await istek(() => dil.dilOnerisiniYanitla(true))).ok);
     assert.deepEqual([await gordugu(), ayna(), soru()], ["tr", undefined, undefined]);
+  });
+
+  test("dil için ek şube sorgusu yok: giriş şubeyi bir kez okur, ad ve parola değişikliği hiç okumaz", async () => {
+    const gercek = o.db.select;
+    let okunan = 0;
+    o.db.select = ((...a: unknown[]) => {
+      const q = (gercek as unknown as (...x: unknown[]) => { from(t: Table): unknown }).apply(o.db, a);
+      const from = q.from.bind(q);
+      q.from = (t) => {
+        // Şube kütüğünün listesi (adıyla okunur, işlem geçmişi ve yetki için) sayılmaz: yalnız kişinin kendi şubesi
+        if (getTableName(t) === "branches" && !("name" in ((a[0] as object | undefined) ?? {}))) okunan++;
+        return from(t);
+      };
+      return q;
+    }) as unknown as typeof gercek;
+    const say = async (is: () => Promise<unknown>) => {
+      okunan = 0;
+      await is();
+      return okunan;
+    };
+    try {
+      for (const k of ["personel", "magazaPersoneli"] as const) {
+        const alanlar = { email: KISILER[k].email, password: PAROLA };
+        o.yeniTarayici();
+        await girisYap({ ...alanlar, dil: "tr" });
+        // İkinci giriş: bilinen cihaz (yeni cihazın uyarısı şubeyi ayrıca okur)
+        assert.equal(await say(() => girisYap({ ...alanlar, dil: "tr" })), 1, `${k}: giriş`);
+        assert.equal(await say(() => girisYap({ ...alanlar, dil: "en", dilSecildi: "1" })), 1, `${k}: dil düğmesiyle giriş`);
+        assert.equal(o.jar().get(OTURUM_DILI_CEREZI)?.value, k === "personel" ? undefined : "en", `${k}: ayna`);
+        const u = { name: KISILER[k].name, email: KISILER[k].email };
+        assert.equal(await say(async () => assert.ok((await istek(() => auth.updateProfile({ ...u, password: PAROLA }))).ok)), 0, `${k}: ad`);
+        assert.equal(await say(async () => assert.ok((await istek(() => auth.signOutOtherSessions(PAROLA))).ok)), 0, `${k}: öbür oturumlar`);
+        assert.equal(o.jar().get(OTURUM_DILI_CEREZI)?.value, k === "personel" ? undefined : "en", `${k}: ayna aynı`);
+      }
+    } finally {
+      o.db.select = gercek;
+    }
   });
 
   test("giriş iletisi formun dilinde; formda dil yoksa bugünkü Türkçe söz", async () => {

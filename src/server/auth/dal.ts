@@ -215,17 +215,23 @@ export async function oturumDilKisisi(): Promise<KisiDiliGirdisi | null> {
 
 /**
  * Girişte, oturum kurulmadan, kişinin dili için gerekenler: şubeye kilitli ve dil seçmemiş hesapta şubesinin dili de (oturumla
- * aynı kural), öbür hesapta ek okuma yok. Sınırlı yöneticinin şubeleri okunmaz: ekran kapısı kapalı
+ * aynı kural), öbür hesapta ek okuma yok. Sınırlı yöneticinin şubeleri okunmaz: ekran kapısı kapalı. Şubeyi zaten okumuş
+ * çağıran satırı verir (`sube`), ikinci kez okunmaz
  */
-export async function girisDilKisisi(user: { role: Role; branchId?: string | null; locale?: Dil | null }): Promise<KisiDiliGirdisi> {
+export async function girisDilKisisi(
+  user: { role: Role; branchId?: string | null; locale?: Dil | null },
+  sube?: Pick<typeof s.branches.$inferSelect, "locale" | "country" | "businessType">,
+): Promise<KisiDiliGirdisi> {
   // yönetici-kapsamı: muaf kişinin kendi şubesinin dili (veri değil)
   const branchId = (BRANCH_ROLES as readonly string[]).includes(user.role) ? (user.branchId ?? null) : null;
   if (user.locale || !branchId) return { locale: user.locale };
-  const [b] = await getDb()
-    .select({ locale: s.branches.locale, country: s.branches.country, businessType: s.branches.businessType })
-    .from(s.branches)
-    .where(eq(s.branches.id, branchId))
-    .limit(1);
+  const [b] = sube
+    ? [sube]
+    : await getDb()
+        .select({ locale: s.branches.locale, country: s.branches.country, businessType: s.branches.businessType })
+        .from(s.branches)
+        .where(eq(s.branches.id, branchId))
+        .limit(1);
   return { locale: null, ...(b && evDiliCoz({ branchId, branchLocale: b.locale, ekranlarTamam: subeEkranlariTamam(b), kapsamDilleri: null })) };
 }
 
@@ -443,8 +449,9 @@ async function revokeSession(session: SessionPayload | null) {
 /**
  * Bu tarayıcıya yeni oturum. Tarayıcıda önceki bir oturum varsa (ad değişikliği, oturumların yenilenmesi, ortak
  * tablette sıradaki kişinin girişi) o oturum da kapatılır: yerine yenisi geldi, eski çerezin kopyası geçmesin.
+ * `kisi`: şubesinden gelen dili zaten bilen çağıran (giriş, açık oturum) verir, şube yeniden okunmaz.
  */
-export async function startSession(user: { id: number; name: string; role: Role; sessionVersion: number; locale?: Dil | null; branchId?: string | null }) {
+export async function startSession(user: { id: number; name: string; role: Role; sessionVersion: number; locale?: Dil | null; branchId?: string | null }, kisi?: KisiDiliGirdisi) {
   const token = await signSession({ sub: String(user.id), name: user.name, role: user.role, sv: user.sessionVersion });
   const jar = await cookies();
   await revokeSession(await verifySession(readCookie(jar, SESSION_COOKIE, LEGACY_COOKIES.session.name)));
@@ -452,7 +459,7 @@ export async function startSession(user: { id: number; name: string; role: Role;
   if (LEGACY_COOKIES.session.name !== SESSION_COOKIE) jar.set(LEGACY_COOKIES.session.name, "", { path: "/", maxAge: 0 });
   jar.set(SESSION_COOKIE, token, { ...COOKIE_BASE, sameSite: "lax", maxAge: SESSION_DAYS * 24 * 60 * 60 });
   // Ayna kişinin göreceği dilde: seçimi, yoksa İngilizce şubesinin dili; panel açılınca yeniden doğrulanır (dil-saglayici.tsx)
-  if (user.locale !== undefined) oturumDiliniYaz(jar, istekDiliCoz(await girisDilKisisi(user)));
+  if (user.locale !== undefined) oturumDiliniYaz(jar, istekDiliCoz(kisi ? { ...kisi, locale: user.locale } : await girisDilKisisi(user)));
 }
 
 /**
