@@ -11,7 +11,12 @@ import { PACKAGING_CATEGORY } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
 import { ALL_BRANCHES, anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
-import { dateTR, locativeTR, monthLabel, num, pct, tl, tlUnit, type ParaBicimi } from "@/lib/format";
+import { bicim } from "@/lib/dil/bicim";
+import { birimAdi, miktarBirimi } from "@/lib/dil/birim";
+import { cozHata } from "@/lib/dil/hata";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
+import type { Dil } from "@/lib/dil";
+import type { ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, KESIRSIZ_TUTAR, kesirAsar, subeninParasi, subeParasi } from "@/lib/para";
 import { yabanciParada } from "@/lib/yabanci-rapor";
 import { branchPriceTargets, branchSlotFacts, effectiveFromText, OPTION_MENU_ITEM_IDS, rowsOf, type BranchSlotFacts } from "@/lib/prices/branch";
@@ -20,8 +25,9 @@ import type { CiktiAdi } from "@/lib/cikti-para";
 import { changedPayMonths, payAt, payTimelineChange, sameTimeline, timelineOf, type PayTimeline } from "@/lib/staff-pay";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
-import { monthAmbiguity, paidMonthly, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, SETTING_SCOPE_QUESTION, weekAmbiguity } from "@/lib/assistant/ambiguity";
+import { monthAmbiguity, paidMonthly, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, settingScopeQuestion, weekAmbiguity } from "@/lib/assistant/ambiguity";
 import { ask, option, question, QuestionError } from "@/lib/assistant/ask";
+import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
 import type { OpMoney } from "@/lib/assistant/op-contract";
 import type { OpInput, OpName } from "@/lib/assistant/op-specs";
@@ -48,12 +54,12 @@ import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
 import { addDays, longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
 import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
-import { entryDayIssue, entryUnits, invoiceLineKey, SAME_DAY_INVOICE_WARNING, STOCK_ENTRY_BACK_DAYS } from "@/lib/stok-defteri/mal-girisi";
+import { entryDayIssue, entryUnits, invoiceLineKey, sameDayInvoiceWarning, STOCK_ENTRY_BACK_DAYS } from "@/lib/stok-defteri/mal-girisi";
 import {
-  DAY_SHORT,
   dayLong,
   expandShiftAbbr,
   formatShiftCell,
+  gunKisaltmalari,
   hoursLabel,
   parseShiftCell,
   rowMinutes,
@@ -100,7 +106,25 @@ import type { OpPreview, PreviewCtx } from "./types";
 const db = () => getDb();
 
 const NO_CHANGE = (what: string) => new ToolInputError(`${what}; değişiklik yok, kart açılmadı.`);
-const yesNo = (v: boolean) => (v ? "Evet" : "Hayır");
+/**
+ * Kartın yazısı ve biçimleri, kartın dilinde (docs/DIL.md › Onay kartları). Hangi kaydın seçildiği, `args` ve `before` bunu
+ * okumaz: iki dilin kartı aynı işi yapar. `ToolInputError` ve `QuestionError`ın ilk metni yalnız modele gider ve Türkçedir;
+ * kişiye olduğu gibi ulaşabilenler (öneri şeridi, sesli belge kartı) kataloğun metnidir.
+ */
+function yazi(dil: Dil = "tr") {
+  const m = onizlemeMetin(dil);
+  const f = bicim(dil);
+  return {
+    ...f,
+    dil,
+    m,
+    e: m.etiket,
+    dateTR: f.tarih,
+    yesNo: (v: boolean) => (v ? m.evet : m.hayir),
+    dayText: (date: string) => `${longDateTR(date, dil)} ${date.slice(0, 4)}`,
+    miktar: (n: number, unit: string) => miktarBirimi(f.num(n, 3), unit, dil),
+  };
+}
 /**
  * Kartın "bugün"ü İŞ GÜNÜDÜR (05:00'te döner; businessDate): gece 02:00'de istenen ödemenin, giderin ve kartın günü
  * dündür, kasa ve zayi gibi. "İleri tarih olamaz" sınırı takvim günüdür (latestDay): gece yarısından sonra takvim
@@ -109,7 +133,6 @@ const yesNo = (v: boolean) => (v ? "Evet" : "Hayır");
 const today = (ctx: PreviewCtx) => businessDate(ctx.now);
 const latestDay = (ctx: PreviewCtx) => todayTR(ctx.now);
 const branchNames = (ctx: PreviewCtx) => ctx.branches.map((b) => b.name);
-const dayText = (date: string) => `${longDateTR(date)} ${date.slice(0, 4)}`;
 /** Para etkisinin ayı: "2026-11" → etiket "Kasım 2026" (satırın kendisi ayı ayrıca taşır) */
 const monthOf = (date: string) => date.slice(0, 7);
 
@@ -126,15 +149,16 @@ const plainText = (v: string | undefined | null): string | null => (v ? cleanNam
  */
 function askWeek(ctx: PreviewCtx, dates: readonly string[], past: boolean, names: readonly string[]): void {
   ask(
-    weekAmbiguity({ turns: ctx.turns, dates, today: today(ctx), past, names: [...names, ...branchNames(ctx)] }),
+    weekAmbiguity({ turns: ctx.turns, dates, today: today(ctx), past, names: [...names, ...branchNames(ctx)], dil: ctx.dil }),
     (options) => `Kullanıcının söylediği gün bu haftaya da gelecek haftaya da uyuyor. Kullanıcıya hangisi olduğunu sor (${options}); tarihi kendin seçme.`,
   );
 }
 
 /** Ürünler adla ve boyla: önce ad (birebir, sonra adında geçen; tek ad kalmalı), sonra boy (birden çok boy varsa zorunlu) */
-function pickProduct<T extends { name: string; size: string }>(rows: readonly T[], name: string, size: string | undefined, hint = ""): T {
+function pickProduct<T extends { name: string; size: string }>(rows: readonly T[], name: string, size: string | undefined, hint: string, dil: Dil = "tr"): T {
+  const m = onizlemeMetin(dil);
   const names = [...new Map(rows.map((r) => [foldName(r.name), r])).values()];
-  const chosen = pickByName(names, name, (r) => r.name, "Ürün", hint, { field: "urun", text: "Hangi ürün?" });
+  const chosen = pickByName(names, name, (r) => r.name, "Ürün", hint, { field: "urun", text: m.soru.urun }, dil);
   const sizes = rows.filter((r) => foldName(r.name) === foldName(chosen.name));
   if (size) {
     const hit = sizes.find((r) => r.size === size);
@@ -144,7 +168,7 @@ function pickProduct<T extends { name: string; size: string }>(rows: readonly T[
   if (sizes.length > 1) {
     throw new QuestionError(
       `${cleanName(chosen.name)} birden çok boyda (${sizes.map((r) => r.size).join(", ")}); kullanıcıya hangi boy olduğunu sor.`,
-      question("boy", `${cleanName(chosen.name)}: hangi boy?`, sizes.map((r) => option(r.size === "Tek" ? "Tek boy" : `${r.size} boy`))),
+      question("boy", m.soru.boy(cleanName(chosen.name)), sizes.map((r) => option(r.size === "Tek" ? m.tekBoy : m.boy(r.size)))),
     );
   }
   return sizes[0];
@@ -155,17 +179,20 @@ const productLabel = (p: { name: string; size?: string | null }) => (!p.size || 
 // ---------------------------------------------------------------- Tükendi / satışa aç
 
 /** Ana şubede listesiz kalem (P5) asistanın Tükendi / Satışa aç'ıyla değişmez */
-export const NOT_LISTED_SOLD_OUT =
-  "Bu ürün yalnız öbür şubenin müşteri menüsünde, ana şubenin ortak menüsünde değil: satışta / tükendi o şubenin kasasından değişir, buradan değiştirilmez. Kart açılmadı.";
+export const NOT_LISTED_SOLD_OUT: string = onizlemeMetin.tr.tukendi.listesiz;
 
 const soldOutArgs = z.object({ siteMenuId: z.string().regex(SITE_MENU_ID), soldOut: z.boolean(), name: z.string() });
 const soldOutBefore = z.object({ isActive: z.boolean() });
+
+/** Türkçe kartta kapatma anı ("1.12.2026 08:03") */
+const kisaAn = (iso: string) => new Date(iso).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
 
 function soldOutPreview(soldOut: boolean): OpPreview<"urun_tukendi_yap" | "urun_satisa_ac", z.output<typeof soldOutArgs>, z.output<typeof soldOutBefore>> {
   return {
     args: soldOutArgs,
     before: soldOutBefore,
     async preview(input, ctx) {
+      const { m, e, dil, dayText, tarihSaat } = yazi(ctx.dil);
       if (!siteLinkSecret()) throw new ToolInputError("Site bağlantısı kurulu değil: Tükendi yalnız laffogato.net menüsüne bağlı üründe çalışır (Ayarlar › Site bağlantısı).");
       const rows = await db()
         .select({ id: s.products.id, name: s.products.name, size: s.products.size, active: s.products.active, siteMenuId: s.products.siteMenuId })
@@ -176,10 +203,10 @@ function soldOutPreview(soldOut: boolean): OpPreview<"urun_tukendi_yap" | "urun_
       const items = [...new Map(linked.map((r) => [r.siteMenuId!, r])).values()];
       const hit = pickByName(items, input.urun, (r) => r.name, "Siteye bağlı ürün", "Ürün siteye bağlı değilse Tükendi yapılamaz: Ürünler › ürün › Site menüsü kartından bağlayın.", {
         field: "urun",
-        text: "Hangi ürün?",
+        text: m.soru.urun,
         // Aynı adla iki site kalemi: panelde bağlı boylarıyla ayrılır
-        detail: (r) => linked.filter((x) => x.siteMenuId === r.siteMenuId).map((x) => (x.size === "Tek" ? "tek boy" : `${x.size} boy`)).join(", "),
-      });
+        detail: (r) => linked.filter((x) => x.siteMenuId === r.siteMenuId).map((x) => (x.size === "Tek" ? m.tukendi.tekBoyKucuk : m.boy(x.size))).join(", "),
+      }, dil);
       const siteMenuId = hit.siteMenuId!;
       const item = (await readSiteSnapshot()).items.find((i) => i.id === siteMenuId);
       if (!item) throw new ToolInputError("Ürünün site kalemi panelin kopyasında yok; önce Site menüsü'nden eşitleyin (/panel/urunler/site).");
@@ -190,39 +217,36 @@ function soldOutPreview(soldOut: boolean): OpPreview<"urun_tukendi_yap" | "urun_
       if (!soldOut && item.isActive) throw NO_CHANGE(`${cleanName(hit.name)} zaten satışta`);
       const sizes = linked.filter((r) => r.siteMenuId === siteMenuId).map((r) => r.size);
       const lines: OpCardLine[] = [
-        { label: "Durum", from: item.isActive ? "Satışta" : "Tükendi", to: soldOut ? "Tükendi" : "Satışta" },
-        { label: "Boylar", to: sizes.filter((x) => x !== "Tek").join(", ") || "Tek boy" },
+        { label: e.durum, from: item.isActive ? m.tukendi.satista : m.tukendi.tukendi, to: soldOut ? m.tukendi.tukendi : m.tukendi.satista },
+        { label: e.boylar, to: sizes.filter((x) => x !== "Tek").join(", ") || m.tekBoy },
       ];
       if (!soldOut) {
         const marker = await soldOutNoteFor(siteMenuId);
-        if (marker) lines.push({ label: "Kapatan", to: `${cleanName(marker.by, 40)} · ${new Date(marker.at).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" })}` });
+        if (marker) lines.push({ label: e.kapatan, to: `${cleanName(marker.by, 40)} · ${dil === "en" ? tarihSaat(marker.at) : kisaAn(marker.at)}` });
       }
       return {
         card: {
-          title: soldOut ? `${cleanName(hit.name)} Tükendi yapılacak` : `${cleanName(hit.name)} yeniden satışa açılacak`,
+          title: soldOut ? m.tukendi.baslik(cleanName(hit.name)) : m.tukendi.baslikAc(cleanName(hit.name)),
           subject: cleanName(hit.name),
-          branch: "Bütün şubeler (menü ortak)",
+          branch: m.butunSubeler,
           day: dayText(today(ctx)),
           lines,
           effects: ["site", "asilpos"],
-          undo: soldOut ? "Sonuç kartındaki Geri al ürünü yeniden satışa açar." : "Sonuç kartındaki Geri al ürünü yeniden Tükendi yapar.",
+          undo: soldOut ? m.tukendi.geri : m.tukendi.geriAc,
           undoable: true,
-          warnings: [
-            soldOut
-              ? "Sitede, uygulamada ve QR menüde hemen kapanır (M ve L birlikte); AsilPOS kasası gün açıkken en geç 15 dakikada görür."
-              : "Sitede, uygulamada ve QR menüde hemen açılır; AsilPOS kasası en geç 15 dakikada görür.",
-          ],
+          warnings: [soldOut ? m.tukendi.uyari : m.tukendi.uyariAc],
         },
         args: { siteMenuId, soldOut, name: hit.name },
         before: { isActive: item.isActive },
         branch: null,
       };
     },
-    async stale(args, before) {
+    async stale(args, before, dil) {
+      const { tukendi: m } = onizlemeMetin(dil ?? "tr");
       const item = (await readSiteSnapshot()).items.find((i) => i.id === args.siteMenuId);
-      if (!item) return "Ürünün site kalemi artık yok; Site menüsü'ne bakın.";
-      if (notListedAtHome(item)) return NOT_LISTED_SOLD_OUT;
-      return item.isActive === before.isActive ? null : `Ürünün durumu bu arada değişti (şimdi ${item.isActive ? "satışta" : "Tükendi"}).`;
+      if (!item) return m.kalemYok;
+      if (notListedAtHome(item)) return m.listesiz;
+      return item.isActive === before.isActive ? null : m.degisti(item.isActive);
     },
   };
 }
@@ -264,6 +288,7 @@ const parasutLink: OpPreview<"parasut_urun_bagla", z.output<typeof linkArgs>, z.
   args: linkArgs,
   before: linkBefore,
   async preview(input, ctx) {
+    const { m, e, dil, num, dayText, yesNo } = yazi(ctx.dil);
     const keys = await db()
       .selectDistinct({ productKey: s.parasutBillLines.productKey, productName: s.parasutBillLines.productName })
       .from(s.parasutBillLines)
@@ -272,37 +297,37 @@ const parasutLink: OpPreview<"parasut_urun_bagla", z.output<typeof linkArgs>, z.
     const sellers = await sellersOfSameNamed(byKey);
     const product = pickByName(byKey, input.urun, (k) => k.productName, "Paraşüt ürünü", "Adı parasut_bekleyenler'den olduğu gibi alın.", {
       field: "urun",
-      text: "Hangi fatura ürünü?",
+      text: m.soru.faturaUrunu,
       detail: (k) => sellers.get(k.productKey) ?? null,
-    });
+    }, dil);
     if (product.productKey.length > 300) throw new ToolInputError("Bu ürünün anahtarı çok uzun; Paraşüt › Ürün → hammadde bağlantıları ekranından bağlayın.");
     const ingredients = await db()
       .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, active: s.ingredients.active })
       .from(s.ingredients)
       .where(eq(s.ingredients.active, true));
-    const ing = pickByName(ingredients, input.hammadde, (i) => i.name, "Hammadde", "Hammaddeyi Hammaddeler ekranında açın ya da adını ara ile bulun.", { field: "hammadde", text: "Hangi hammadde?" });
+    const ing = pickByName(ingredients, input.hammadde, (i) => i.name, "Hammadde", "Hammaddeyi Hammaddeler ekranında açın ya da adını ara ile bulun.", { field: "hammadde", text: m.soru.hammadde }, dil);
     const prev = await currentLink(product.productKey);
     const next = { ingredientId: ing.id, factor: input.carpan, updatePrice: input.fiyatGuncellensin };
     if (sameLink(prev, next)) throw NO_CHANGE("Bu ürün zaten bu hammaddeye bu çarpanla bağlı");
     const prevIng = prev ? (ingredients.find((i) => i.id === prev.ingredientId) ?? (await db().select({ name: s.ingredients.name, unit: s.ingredients.unit }).from(s.ingredients).where(eq(s.ingredients.id, prev.ingredientId)))[0]) : null;
-    const factorText = (f: number, unit: string) => `1 fatura birimi = ${num(f, 3)} ${unit}`;
-    const warnings = ["Bağlantı bütün faturalara yeniden uygulanır: bu ürünün alınan miktarları hammaddeye sayılır."];
-    if (input.fiyatGuncellensin) warnings.push("Faturanın birim fiyatı hammaddeye yazılabilir; %40'tan büyük değişiklik Hammaddeler'de onaya düşer. Yazılan fiyat kendiliğinden geri dönmez.");
+    const factorText = (f: number, unit: string) => m.bagla.carpan(num(f, 3), birimAdi(unit, dil, num(f, 3)));
+    const warnings = [m.bagla.uyari];
+    if (input.fiyatGuncellensin) warnings.push(m.bagla.uyariFiyat);
     return {
       card: {
-        title: prev ? `Paraşüt ürününün bağlantısı değişecek: ${cleanName(product.productName)}` : `Paraşüt ürünü hammaddeye bağlanacak: ${cleanName(product.productName)}`,
+        title: prev ? m.bagla.baslikDegis(cleanName(product.productName)) : m.bagla.baslik(cleanName(product.productName)),
         subject: cleanName(product.productName),
-        branch: "İşletme geneli",
+        branch: m.isletmeGeneli,
         day: dayText(today(ctx)),
         lines: [
-          { label: "Hammadde", from: prevIng ? cleanName(prevIng.name) : null, to: cleanName(ing.name) },
-          { label: "Çarpan", from: prev && prevIng ? factorText(prev.factor, prevIng.unit) : null, to: factorText(input.carpan, ing.unit) },
-          { label: "Fiyat güncellensin", from: prev ? yesNo(prev.updatePrice) : null, to: yesNo(input.fiyatGuncellensin) },
+          { label: e.hammadde, from: prevIng ? cleanName(prevIng.name) : null, to: cleanName(ing.name) },
+          { label: e.carpan, from: prev && prevIng ? factorText(prev.factor, prevIng.unit) : null, to: factorText(input.carpan, ing.unit) },
+          { label: e.fiyatGuncellensin, from: prev ? yesNo(prev.updatePrice) : null, to: yesNo(input.fiyatGuncellensin) },
         ],
         effects: input.fiyatGuncellensin ? ["stok", "maliyet"] : ["stok"],
         undo: prev
-          ? "Sonuç kartındaki Geri al önceki bağlantıyı geri yazar (yazılmış fiyatlar kendiliğinden dönmez)."
-          : "Bağlantıyı kaldırmak silmedir, asistan yapmaz: Paraşüt › Ürün → hammadde bağlantıları › satır › Sil.",
+          ? m.bagla.geri
+          : m.bagla.geriElle,
         undoable: prev !== null,
         warnings,
       },
@@ -311,15 +336,12 @@ const parasutLink: OpPreview<"parasut_urun_bagla", z.output<typeof linkArgs>, z.
       branch: null,
     };
   },
-  async stale(args, before) {
-    return sameLink(await currentLink(args.productKey), before.link) ? null : "Bu ürünün bağlantısı bu arada değişti; Paraşüt ekranında bakın.";
+  async stale(args, before, dil = "tr") {
+    return sameLink(await currentLink(args.productKey), before.link) ? null : onizlemeMetin(dil).bagla.degisti;
   },
 };
 
 // ---------------------------------------------------------------- Hatırlatıcı ekle
-
-const KIND_LABEL = { odeme: "Ödeme", vergi: "Vergi", kira: "Kira", maas: "Maaş", fatura: "Fatura", diger: "Diğer" } as const;
-const REPEAT_LABEL = { none: "Tek sefer", weekly: "Her hafta", monthly: "Her ay", quarterly: "3 ayda bir", yearly: "Her yıl" } as const;
 
 const reminderArgs = z.object({
   title: z.string().min(1).max(120),
@@ -336,40 +358,41 @@ const reminderAdd: OpPreview<"hatirlatici_ekle", z.output<typeof reminderArgs>, 
   args: reminderArgs,
   before: reminderBefore,
   async preview(input, ctx) {
+    const { m, e, dil, tl, dayText } = yazi(ctx.dil);
     // Yinelenen hatırlatıcıda gün adı tek bir güne değil tekrara aittir ("cumaları")
     if (input.tekrar === "none") askWeek(ctx, [input.ilkTarih], false, [input.baslik]);
     // Aylık ödemenin hatırlatıcısı: kullanıcı tekrarı söylemediyse "her ay mı, yalnız bu ay mı" sorulur (asistan seçmez)
-    if ((input.tekrar === "none" || input.tekrar === "monthly") && paidMonthly(input.tur, input.baslik)) {
-      ask(monthAmbiguity({ turns: ctx.turns, month: monthOf(input.ilkTarih), names: branchNames(ctx) }), (options) => `Kullanıcı ödemenin tekrarını söylemedi. Kullanıcıya sor: ${options}; kendin seçme.`);
+    if ((input.tekrar === "none" || input.tekrar === "monthly") && paidMonthly(input.tur, input.baslik, dil)) {
+      ask(monthAmbiguity({ turns: ctx.turns, month: monthOf(input.ilkTarih), names: branchNames(ctx), dil }), (options) => `Kullanıcı ödemenin tekrarını söylemedi. Kullanıcıya sor: ${options}; kendin seçme.`);
     }
-    const b = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:hatirlatici_ekle");
+    const b = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:hatirlatici_ekle", dil);
     const title = plainText(input.baslik);
-    if (!title) throw new QuestionError("Hatırlatıcının başlığı boş; kullanıcıya sor.", question("baslik", "Hatırlatıcının adı ne olsun?", []));
+    if (!title) throw new QuestionError("Hatırlatıcının başlığı boş; kullanıcıya sor.", question("baslik", m.soru.hatirlaticiAdi, []));
     const [{ maxId }] = await db().select({ maxId: max(s.reminders.id) }).from(s.reminders);
     const same = await db()
       .select({ id: s.reminders.id, title: s.reminders.title })
       .from(s.reminders)
       .where(and(eq(s.reminders.active, true), eq(s.reminders.dueDate, input.ilkTarih)));
-    const warnings = ["Sabah e-postasında ve nakit planında görünür; ödendi işaretini Ödemeler'den koyarsınız."];
-    if (same.some((r) => foldName(r.title) === foldName(title))) warnings.push("Aynı gün aynı adla açık bir hatırlatıcı zaten var: iki kez eklemediğinizden emin olun.");
-    if (input.ilkTarih < today(ctx)) warnings.push("İlk tarih geçmişte: hatırlatıcı hemen gecikmiş görünür.");
+    const warnings = [m.hatirlatici.uyari];
+    if (same.some((r) => foldName(r.title) === foldName(title))) warnings.push(m.hatirlatici.ayni);
+    if (input.ilkTarih < today(ctx)) warnings.push(m.hatirlatici.gecmis);
     const days = input.kacGunOnce ?? 3;
     return {
       card: {
-        title: `Hatırlatıcı eklenecek: ${cleanName(title, 60)}`,
+        title: m.hatirlatici.baslik(cleanName(title, 60)),
         subject: cleanName(title, 60),
         branch: b.label,
         day: dayText(input.ilkTarih),
         lines: [
-          { label: "Başlık", to: title },
-          { label: "Tür", to: KIND_LABEL[input.tur] },
-          { label: "Tutar", to: input.tutar === undefined ? "Yok" : tl(input.tutar, 2) },
-          { label: "İlk tarih", to: dayText(input.ilkTarih) },
-          { label: "Tekrar", to: REPEAT_LABEL[input.tekrar] },
-          { label: "Hatırlatma", to: days ? `${days} gün önce` : "O gün" },
+          { label: e.baslik, to: title },
+          { label: e.tur, to: m.hatirlatici.tur[input.tur] },
+          { label: e.tutar, to: input.tutar === undefined ? m.yok : tl(input.tutar, 2) },
+          { label: e.ilkTarih, to: dayText(input.ilkTarih) },
+          { label: e.tekrar, to: m.hatirlatici.tekrar[input.tekrar] },
+          { label: e.hatirlatma, to: days ? m.hatirlatici.gunOnce(days) : m.hatirlatici.oGun },
         ],
         effects: ["eposta", "nakit"],
-        undo: "Sonuç kartındaki Geri al hatırlatıcıyı kapatır (silmez); Ödemeler › Hatırlatıcılar'da kapalılar arasında kalır.",
+        undo: m.hatirlatici.geri,
         undoable: true,
         warnings,
       },
@@ -414,39 +437,40 @@ const reminderPaid: OpPreview<"hatirlatici_odendi", z.output<typeof reminderPaid
   args: reminderPaidArgs,
   before: reminderPaidBefore,
   async preview(input, ctx) {
+    const { m, e, dil, tl, dateTR, dayText, monthLabel } = yazi(ctx.dil);
     const rows = await db().select().from(s.reminders).where(eq(s.reminders.active, true));
-    const branchOf = (x: { branchId: string | null }) => (x.branchId ? (ctx.branches.find((b) => b.id === x.branchId)?.name ?? x.branchId) : "İşletme geneli");
+    const branchOf = (x: { branchId: string | null }) => (x.branchId ? (ctx.branches.find((b) => b.id === x.branchId)?.name ?? x.branchId) : m.isletmeGeneli);
     rows.sort((a, b) => a.id - b.id);
     const r = pickByName(rows, input.hatirlatici, (x) => x.title, "Açık hatırlatıcı", "Ödemeler › Hatırlatıcılar'daki başlığıyla yazın.", {
       field: "hatirlatici",
-      text: "Hangi hatırlatıcı?",
+      text: m.soru.hatirlatici,
       // Aynı adlı iki hatırlatıcı şubesi ve günüyle ayrılır; tutarı yazılmaz (maaş hatırlatıcısının tutarı modele gitmez)
       detail: (x) => `${branchOf(x)} · ${dateTR(x.dueDate)}`,
-    });
+    }, dil);
     // Hatırlatıcının şubesi yabancı para birimliyse kart kapalı (PN10): "Tümü"den ya da Tuzla'dan adıyla seçilen Nairobi
     // hatırlatıcısı Türk lirası işaretiyle gösterilmez (seçili kapsamın kapısı yalnız seçili şubeye bakar)
     paraKartiKapisi("islem:hatirlatici_odendi", r.branchId, ctx.branches);
     const next = nextOccurrence(r.dueDate, r.repeat as ReminderRepeat, r.anchorDate);
     const clear = next !== null && taxAmountTravels(r);
     const branch = branchOf(r);
-    const warnings = ["Yalnız işaret: banka ödemesi yapmaz."];
-    if (clear) warnings.unshift("Bu dönemin vergi tutarı sıradaki döneme taşınmaz (silinir); Geri al geri yazar.");
-    if (next && next < today(ctx)) warnings.unshift("Sıradaki dönem de geçmişte: yalnız bir dönem kapanır. Birden çok dönemi birden kapatmak Ödemeler ekranından.");
+    const warnings = [m.odendi.uyari];
+    if (clear) warnings.unshift(m.odendi.vergi);
+    if (next && next < today(ctx)) warnings.unshift(m.odendi.gecmis);
     return {
       card: {
-        title: `${cleanName(r.title, 60)} bu dönem ödendi işaretlenecek`,
+        title: m.odendi.baslik(cleanName(r.title, 60)),
         subject: cleanName(r.title, 60),
         branch,
         day: dayText(r.dueDate),
         lines: [
-          { label: "Tutar", to: r.amount === null ? "Yok" : tl(r.amount, 2) },
-          { label: "Kapanan dönem", to: dayText(r.dueDate) },
-          { label: "Sıradaki dönem", to: next ? dayText(next) : "Yok (tek seferlik; kapanır)" },
+          { label: e.tutar, to: r.amount === null ? m.yok : tl(r.amount, 2) },
+          { label: e.kapananDonem, to: dayText(r.dueDate) },
+          { label: e.siradakiDonem, to: next ? dayText(next) : m.odendi.siradakiYok },
         ],
         effects: ["nakit"],
         // Kapanan dönemin tutarı bekleyen ödemelerden düşer (yalnız işaret; banka ödemesi yapılmaz)
-        money: r.amount === null ? [] : [{ label: `Bekleyen ödemeler (${monthLabel(monthOf(r.dueDate))})`, delta: -r.amount, month: monthOf(r.dueDate) }],
-        undo: "Sonuç kartındaki Geri al eski hâline döndürür; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+        money: r.amount === null ? [] : [{ label: m.odendi.bekleyen(monthLabel(monthOf(r.dueDate))), delta: -r.amount, month: monthOf(r.dueDate) }],
+        undo: m.odendi.geri,
         undoable: true,
         warnings,
       },
@@ -455,16 +479,16 @@ const reminderPaid: OpPreview<"hatirlatici_odendi", z.output<typeof reminderPaid
       branch: null,
     };
   },
-  async stale(args, before) {
+  async stale(args, before, dil = "tr") {
+    const { odendi: m } = onizlemeMetin(dil);
     const now = await reminderState(args.reminderId);
-    if (!now) return "Hatırlatıcı bulunamadı.";
-    return now.dueDate === before.dueDate && now.active === before.active && now.amount === before.amount ? null : "Hatırlatıcı bu arada değişti (ödendi ya da ertelendi olabilir).";
+    if (!now) return m.yok;
+    return now.dueDate === before.dueDate && now.active === before.active && now.amount === before.amount ? null : m.degisti;
   },
 };
 
 // ---------------------------------------------------------------- Fatura ödendi
 
-const METHOD_LABEL = { havale: "Havale / EFT", nakit: "Nakit", kart: "Kart", cek: "Çek", diger: "Diğer" } as const;
 const invoiceArgs = z.object({
   invoiceId: z.number().int().positive(),
   status: z.enum(["paid", "requested"]),
@@ -516,6 +540,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
   args: invoiceArgs,
   before: invoiceState,
   async preview(input, ctx) {
+    const { m, e, tl, dateTR, dayText } = yazi(ctx.dil);
     const rows = await db()
       .select({
         id: s.invoices.id,
@@ -545,7 +570,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
       const names = [...new Map(hits.map((r) => [foldName(r.supplier), cleanName(r.supplier)])).values()];
       throw new QuestionError(
         `Birden çok tedarikçi eşleşti: ${names.slice(0, 6).join(", ")}. Kullanıcıya hangisi olduğunu sor.`,
-        question("tedarikci", "Hangi tedarikçi?", names.map((n) => option(n))),
+        question("tedarikci", m.soru.tedarikci, names.map((n) => option(n))),
       );
     }
     if (input.faturaNo) hits = hits.filter((r) => r.invoiceNo && foldName(r.invoiceNo) === foldName(input.faturaNo!));
@@ -553,59 +578,61 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
     if (input.tutar !== undefined) hits = hits.filter((r) => Math.abs(r.payable - input.tutar!) < 0.01);
     if (!hits.length) throw new ToolInputError("Verilen numara, tarih ya da tutarla ödenmemiş fatura bulunamadı; tedarikci_ozeti ile faturaları kontrol edin.");
     if (hits.length > 1) {
-      const texts = hits.map((r) => `${dateTR(r.date)} · ${r.invoiceNo ? cleanName(r.invoiceNo, 30) : "numarasız"} · ${tl(r.payable, 2)}`);
+      const texts = hits.map((r) => `${dateTR(r.date)} · ${r.invoiceNo ? cleanName(r.invoiceNo, 30) : m.fatura.numarasiz} · ${tl(r.payable, 2)}`);
       const found = `Bu tedarikçinin ${hits.length} ödenmemiş faturası var: ${texts.slice(0, 6).join("; ")}.`;
       // Günü, numarası ve tutarı aynı faturalar soruyla ayrılmaz: kullanıcı seçse de aynı soru dönerdi
       if (new Set(texts).size === 1) throw new ToolInputError(`${found} Gün, numara ve tutar aynı: asistan ayıramaz; kullanıcı Faturalar ekranından işaretler (/panel/faturalar).`);
-      throw new QuestionError(`${found} Kullanıcıya hangisi olduğunu sor (numara, tarih ya da tutar).`, question("fatura", "Hangi fatura?", texts.map((x) => option(x))));
+      throw new QuestionError(`${found} Kullanıcıya hangisi olduğunu sor (numara, tarih ya da tutar).`, question("fatura", m.soru.fatura, texts.map((x) => option(x))));
     }
     const inv = hits[0];
     const status = input.durum === "odendi" ? "paid" : "requested";
     if (status === "requested" && inv.paymentRequestedAt) throw NO_CHANGE("Bu faturanın ödemesi zaten talep edilmiş");
     const date = input.odemeGunu ?? today(ctx);
     if (date > latestDay(ctx)) throw new ToolInputError("Ödeme günü ileri bir tarih olamaz.");
-    const label = inv.invoiceNo ? cleanName(inv.invoiceNo, 40) : `${dateTR(inv.date)} faturası`;
+    const label = inv.invoiceNo ? cleanName(inv.invoiceNo, 40) : m.fatura.adsiz(dateTR(inv.date));
     const lines: OpCardLine[] = [
-      { label: "Fatura", to: `${label} (${dateTR(inv.date)})` },
-      { label: "Tutar", to: tl(inv.payable, 2) },
-      { label: "Durum", from: inv.paymentRequestedAt ? "Ödemesi istendi" : "Ödenmedi", to: status === "paid" ? "Ödendi" : "Ödemesi istendi" },
+      { label: e.fatura, to: `${label} (${dateTR(inv.date)})` },
+      { label: e.tutar, to: tl(inv.payable, 2) },
+      { label: e.durum, from: inv.paymentRequestedAt ? m.fatura.istendi : m.fatura.odenmedi, to: status === "paid" ? m.fatura.odendi : m.fatura.istendi },
     ];
     const credit = status === "paid" && !input.ayricaOdendi ? await creditEstimate(inv) : null;
     if (credit) {
-      lines.push({ label: "Hesaptan sayılacak", to: credit.closes ? `${tl(credit.used, 2)} (faturanın tamamı)` : `${tl(credit.used, 2)} (kalan ${tl(round2(inv.payable - credit.used), 2)} karttaki gün ve şekille ödendi yazılır)` });
+      lines.push({ label: e.hesaptan, to: credit.closes ? m.fatura.tamami(tl(credit.used, 2)) : m.fatura.kalani(tl(credit.used, 2), tl(round2(inv.payable - credit.used), 2)) });
     }
     if (credit?.closes) {
       // Defter kapatır: gün ve şekil ödemenin kendisinden (kartın seçtiği gün ve şekil yazılmaz)
-      lines.push({ label: "Ödeme günü ve şekli", to: `Ödemenin kendisinden: ${dateTR(credit.last.date)}, ${METHOD_LABEL[paidViaOf(credit.last.method)]}` });
+      lines.push({ label: e.gunSekil, to: m.fatura.kendisinden(dateTR(credit.last.date), m.fatura.sekil[paidViaOf(credit.last.method)]) });
     } else if (status === "paid") {
-      lines.push({ label: "Ödeme günü", to: dayText(date) });
-      lines.push({ label: "Ödeme şekli", to: input.odemeSekli ? METHOD_LABEL[input.odemeSekli] : "Belirtilmedi" });
+      lines.push({ label: e.odemeGunu, to: dayText(date) });
+      lines.push({ label: e.odemeSekli, to: input.odemeSekli ? m.fatura.sekil[input.odemeSekli] : m.belirtilmedi });
     }
-    const warnings = ["Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."];
+    const warnings = [m.fatura.uyari];
     if (status === "paid")
       warnings.unshift(
         input.ayricaOdendi
-          ? "“Ayrıca ödendi”: tedarikçinin hesabındaki ödeme bu faturaya sayılmaz."
+          ? m.fatura.ayrica
           : credit
-            ? `Tedarikçinin hesabında sayılmamış ödeme var: önce o sayılır${credit.closes ? "; fatura onunla kapanır" : ""}. Ayrıca ödendiyse asistana “ayrıca ödendi” deyin.`
-            : "Tedarikçinin hesabında sayılmamış ödeme yok: fatura bu gün ve şekille işaretlenir.",
+            ? credit.closes
+              ? m.fatura.hesaptaKapanir
+              : m.fatura.hesapta
+            : m.fatura.hesapBos,
       );
     return {
       card: {
-        title: status === "paid" ? `${cleanName(inv.supplier)} faturası ödendi işaretlenecek` : `${cleanName(inv.supplier)} faturasının ödemesi talep edilecek`,
+        title: status === "paid" ? m.fatura.baslik(cleanName(inv.supplier)) : m.fatura.baslikIste(cleanName(inv.supplier)),
         subject: cleanName(inv.supplier),
-        branch: "İşletme geneli",
+        branch: m.isletmeGeneli,
         day: dayText(status === "paid" ? date : today(ctx)),
         lines,
         effects: ["nakit"],
         // Ödendi: faturanın KALANI ödenmemişlerden çıkar (Ödemeler'in toplamıyla aynı kural: openBalance; kısmen ödenmiş
         // ya da dağıtımla karşılanmış kısım zaten sayılmıyor). Ödeme talebi parayı değiştirmez
-        money: status === "paid" && round2(openBalance(inv)) > 0 ? [{ label: "Ödenmemiş faturalar", delta: -round2(openBalance(inv)) }] : [],
-        undo: "Sonuç kartındaki Geri al eski durumu geri yazar; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+        money: status === "paid" && round2(openBalance(inv)) > 0 ? [{ label: m.fatura.odenmemis, delta: -round2(openBalance(inv)) }] : [],
+        undo: m.fatura.geri,
         undoable: true,
         warnings,
         // Yüksek risk (§ 4.7, AS1-5): Onayla'dan sonra faturanın tutarı yeniden yazılır
-        confirmAmounts: [{ label: "Faturanın tutarı", amount: inv.payable }],
+        confirmAmounts: [{ label: e.faturaTutari, amount: inv.payable }],
       },
       args: { invoiceId: inv.id, status, date, via: status === "paid" ? (input.odemeSekli ?? null) : null, separately: Boolean(input.ayricaOdendi) },
       before: { unpaid: inv.unpaid, paidAt: inv.paidAt, paidVia: inv.paidVia, paymentRequestedAt: inv.paymentRequestedAt },
@@ -614,17 +641,17 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
       ...(credit ? { keys: [`cari:${credit.cardId}`] } : {}),
     };
   },
-  async stale(args, before) {
+  async stale(args, before, dil = "tr") {
+    const { fatura: m } = onizlemeMetin(dil);
     const now = await invoicePaymentState(args.invoiceId);
-    if (!now) return "Fatura bulunamadı; silinmiş olabilir.";
+    if (!now) return m.yok;
     const same = now.unpaid === before.unpaid && now.paidAt === before.paidAt && now.paidVia === before.paidVia && now.paymentRequestedAt === before.paymentRequestedAt;
-    return same ? null : "Faturanın ödeme durumu bu arada değişti; Faturalar ekranında bakın.";
+    return same ? null : m.degisti;
   },
 };
 
 // ---------------------------------------------------------------- Tedarikçiye ödeme
 
-const CARI_METHOD_LABEL = { havale: "Havale / EFT", elden: "Elden (nakit, kasa dışı)", kart: "Kart", cek: "Çek", diger: "Diğer" } as const;
 const supplierPayArgs = z.object({
   cardId: z.number().int().positive(),
   amount: z.number().positive(),
@@ -639,10 +666,11 @@ const supplierPayment: OpPreview<"tedarikci_odemesi_ekle", z.output<typeof suppl
   args: supplierPayArgs,
   before: emptyBefore,
   async preview(input, ctx) {
+    const { m, e, dil, tl, dateTR, dayText } = yazi(ctx.dil);
     if (input.tarih > latestDay(ctx)) throw new ToolInputError("Ödeme günü ileri bir tarih olamaz.");
     const cards = await db().select({ id: s.suppliers.id, name: s.suppliers.name, aliases: s.suppliers.aliases, createdAt: s.suppliers.createdAt }).from(s.suppliers).orderBy(s.suppliers.id);
     // Aynı adlı iki kart açıldığı günle ayrılır (vergi numarası yazılmaz: şahısta kimlik numarasıdır)
-    const texts = optionTexts(cards, (c) => c.name, (c) => `${dateTR(todayTR(c.createdAt))} tarihli kart`);
+    const texts = optionTexts(cards, (c) => c.name, (c) => m.tedarikci.kart(dateTR(todayTR(c.createdAt))), dil);
     const q = foldName(input.tedarikci);
     const namesOf = (c: (typeof cards)[number]) => [c.name, ...(c.aliases ?? [])];
     let hits = cards.filter((c) => namesOf(c).some((n) => foldName(n) === q));
@@ -652,41 +680,41 @@ const supplierPayment: OpPreview<"tedarikci_odemesi_ekle", z.output<typeof suppl
       throw new ToolInputError(`“${cleanName(input.tedarikci, 60)}” için tedarikçi kartı yok. İlk ödeme kartı açar; bunu Tedarikçiler › tedarikçi › Ödeme ekle'den kullanıcı yapar (/panel/tedarikciler).`);
     if (hits.length > 1) {
       const names = hits.map((c) => texts.get(c)!);
-      throw new QuestionError(`Birden çok tedarikçi kartı eşleşti: ${names.slice(0, 6).join(", ")}. Kullanıcıya hangisi olduğunu sor.`, question("tedarikci", "Hangi tedarikçi?", names.map((n) => option(n))));
+      throw new QuestionError(`Birden çok tedarikçi kartı eşleşti: ${names.slice(0, 6).join(", ")}. Kullanıcıya hangisi olduğunu sor.`, question("tedarikci", m.soru.tedarikci, names.map((n) => option(n))));
     }
     const card = hits[0];
     const sameDay = await db()
       .select({ amount: s.supplierEntries.amount })
       .from(s.supplierEntries)
       .where(and(eq(s.supplierEntries.supplierId, card.id), eq(s.supplierEntries.kind, "odeme"), eq(s.supplierEntries.date, input.tarih)));
-    const warnings = ["Yalnız kayıt: banka ödemesi yapmaz."];
-    if (sameDay.some((r) => Math.abs(r.amount - input.tutar) < 0.005)) warnings.unshift("Bu tedarikçiye aynı gün aynı tutarda bir ödeme zaten girilmiş: iki kez girmediğinizden emin olun.");
+    const warnings = [m.tedarikci.uyari];
+    if (sameDay.some((r) => Math.abs(r.amount - input.tutar) < 0.005)) warnings.unshift(m.tedarikci.ayni);
     const lines: OpCardLine[] = [
-      { label: "Tedarikçi", to: cleanName(card.name) },
-      { label: "Tutar", to: tl(input.tutar, 2) },
-      { label: "Ödeme günü", to: dayText(input.tarih) },
-      { label: "Ödeme şekli", to: CARI_METHOD_LABEL[input.odemeSekli] },
+      { label: e.tedarikci, to: cleanName(card.name) },
+      { label: e.tutar, to: tl(input.tutar, 2) },
+      { label: e.odemeGunu, to: dayText(input.tarih) },
+      { label: e.odemeSekli, to: m.tedarikci.sekil[input.odemeSekli] },
       {
-        label: "Nereye sayılır",
-        to: input.dagitim === "otomatik" ? "En eski vadeli borçtan başlayarak açık kalemlere; artan hesapta durur" : "Hiçbir kaleme sayılmaz, hesapta bekler",
+        label: e.nereye,
+        to: input.dagitim === "otomatik" ? m.tedarikci.otomatik : m.tedarikci.sayilmaz,
       },
     ];
     const note = plainText(input.aciklama);
-    if (note) lines.push({ label: "Not", to: note });
+    if (note) lines.push({ label: e.not, to: note });
     return {
       card: {
-        title: `${cleanName(card.name)} için ${tl(input.tutar, 2)} ödeme kaydı girilecek`,
+        title: m.tedarikci.baslik(cleanName(card.name), tl(input.tutar, 2)),
         subject: cleanName(card.name),
-        branch: "İşletme geneli",
+        branch: m.isletmeGeneli,
         day: dayText(input.tarih),
         lines,
         effects: ["nakit"],
-        money: [{ label: `${cleanName(card.name, 40)} bakiyesi (borç)`, delta: -input.tutar, month: monthOf(input.tarih) }],
-        undo: "Asistan geri almaz: Ödemeler › Son ödenenler › Geri al (30 gün) ya da Tedarikçiler › hareket › Sil.",
+        money: [{ label: m.tedarikci.bakiye(cleanName(card.name, 40)), delta: -input.tutar, month: monthOf(input.tarih) }],
+        undo: m.tedarikci.geri,
         undoable: false,
         warnings,
         // Yüksek risk (§ 4.7, AS1-5): Onayla'dan sonra ödemenin tutarı yeniden yazılır
-        confirmAmounts: [{ label: "Ödemenin tutarı", amount: input.tutar }],
+        confirmAmounts: [{ label: e.odemeTutari, amount: input.tutar }],
       },
       args: { cardId: card.id, amount: input.tutar, date: input.tarih, method: input.odemeSekli, mode: input.dagitim === "otomatik" ? "auto" : "none", note },
       before: {},
@@ -710,33 +738,34 @@ const ingredientPriceChange: OpPreview<"hammadde_fiyati_degistir", z.output<type
   args: ingredientPriceArgs,
   before: ingredientPriceBefore,
   async preview(input, ctx) {
+    const { m, e, dil, tl, tlUnit, pct, dayText, yesNo, miktar } = yazi(ctx.dil);
     const rows = await db().select().from(s.ingredients).where(eq(s.ingredients.active, true));
-    const ing = pickByName(rows, input.hammadde, (r) => r.name, "Hammadde", "Adını ara ile bulun.", { field: "hammadde", text: "Hangi hammadde?" });
+    const ing = pickByName(rows, input.hammadde, (r) => r.name, "Hammadde", "Adını ara ile bulun.", { field: "hammadde", text: m.soru.hammadde }, dil);
     if (ing.priceSource === "water") throw new ToolInputError("Su ve buz maliyetsiz sayılır; fiyatı yazılmaz (Hammaddeler'de fiyat kaynağı Fatura / elle yapılırsa yazılır).");
     if (Math.abs(ing.packagePrice - input.paketFiyati) < 0.0001) throw NO_CHANGE(`${cleanName(ing.name)} paket fiyatı zaten ${tl(ing.packagePrice, 2)}`);
     const clear = input.tahminiKalksin ?? true;
     const used = (await activeProductsUsing(db(), [ing.id])).get(ing.id) ?? [];
-    const unit = (p: number) => `${tlUnit(p / ing.packageSize)} / ${ing.unit}`;
+    const unit = (p: number) => `${tlUnit(p / ing.packageSize)} / ${birimAdi(ing.unit, dil, 1)}`;
     const lines: OpCardLine[] = [
-      { label: "Paket fiyatı", from: tl(ing.packagePrice, 2), to: tl(input.paketFiyati, 2) },
-      { label: "Paket", to: ing.packageDesc ? cleanName(ing.packageDesc, 80) : `${num(ing.packageSize, 3)} ${ing.unit}` },
-      { label: "Birim fiyat", from: unit(ing.packagePrice), to: unit(input.paketFiyati) },
+      { label: e.paketFiyati, from: tl(ing.packagePrice, 2), to: tl(input.paketFiyati, 2) },
+      { label: e.paket, to: ing.packageDesc ? cleanName(ing.packageDesc, 80) : miktar(ing.packageSize, ing.unit) },
+      { label: e.birimFiyat, from: unit(ing.packagePrice), to: unit(input.paketFiyati) },
     ];
-    if (ing.isEstimate) lines.push({ label: "Tahmini", from: "Evet", to: yesNo(!clear) });
-    lines.push({ label: "Etkilenen ürünler", to: used.length ? `${used.length} aktif ürün: ${used.slice(0, 5).map((p) => cleanName(productLabel(p), 30)).join(", ")}${used.length > 5 ? "…" : ""}` : "Aktif ürün yok" });
-    const warnings = ["Ürün maliyetleri, marjlar ve zam uyarıları yeni fiyatla hesaplanır; fiyat geçmişine yazılır."];
+    if (ing.isEstimate) lines.push({ label: e.tahmini, from: m.evet, to: yesNo(!clear) });
+    lines.push({ label: e.etkilenen, to: used.length ? m.hammadde.aktifUrun(used.length, `${used.slice(0, 5).map((p) => cleanName(productLabel(p), 30)).join(", ")}${used.length > 5 ? "…" : ""}`) : m.hammadde.aktifYok });
+    const warnings = [m.hammadde.uyari];
     const change = ing.packagePrice > 0 ? (input.paketFiyati - ing.packagePrice) / ing.packagePrice : null;
-    if (change !== null && Math.abs(change) > 0.4) warnings.unshift(`Fiyat ${pct(change)} değişiyor: paket boyunu ve fiyatın paketin tamamı için olduğunu kontrol edin.`);
+    if (change !== null && Math.abs(change) > 0.4) warnings.unshift(m.hammadde.buyuk(pct(change)));
     return {
       card: {
-        title: `${cleanName(ing.name)} paket fiyatı ${tl(input.paketFiyati, 2)} olacak`,
+        title: m.hammadde.baslik(cleanName(ing.name), tl(input.paketFiyati, 2)),
         subject: cleanName(ing.name),
-        branch: "İşletme geneli",
+        branch: m.isletmeGeneli,
         day: dayText(today(ctx)),
         lines,
         effects: ["maliyet"],
-        money: [{ label: "Paket fiyatı", delta: input.paketFiyati - ing.packagePrice }],
-        undo: "Sonuç kartındaki Geri al eski fiyatı geri yazar (fiyat geçmişinde iki satır kalır).",
+        money: [{ label: e.paketFiyati, delta: input.paketFiyati - ing.packagePrice }],
+        undo: m.hammadde.geri,
         undoable: true,
         warnings,
       },
@@ -745,10 +774,11 @@ const ingredientPriceChange: OpPreview<"hammadde_fiyati_degistir", z.output<type
       branch: null,
     };
   },
-  async stale(args, before) {
+  async stale(args, before, dil = "tr") {
+    const { m, tl } = yazi(dil);
     const now = await ingredientPrice(args.ingredientId);
-    if (!now) return "Hammadde bulunamadı.";
-    return Math.abs(now.packagePrice - before.packagePrice) < 0.0001 ? null : `Paket fiyatı bu arada değişti (şimdi ${tl(now.packagePrice, 2)}).`;
+    if (!now) return m.hammadde.yok;
+    return Math.abs(now.packagePrice - before.packagePrice) < 0.0001 ? null : m.hammadde.degisti(tl(now.packagePrice, 2));
   },
 };
 
@@ -783,12 +813,13 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
   args: productPriceArgs,
   before: productPriceBefore,
   async preview(input, ctx) {
+    const { m, e, dil, tl, pct, dayText } = yazi(ctx.dil);
     const rows = await db()
       .select({ id: s.products.id, name: s.products.name, size: s.products.size, price: s.products.price, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot })
       .from(s.products)
       .where(eq(s.products.active, true));
-    const p = pickProduct(rows, input.urun, input.boy, "Adını ara ile bulun.");
-    if (Math.abs(p.price - input.yeniFiyat) < 0.005) throw NO_CHANGE(`${cleanName(productLabel(p))} fiyatı zaten ${tl(p.price, 2)}`);
+    const p = pickProduct(rows, input.urun, input.boy, "Adını ara ile bulun.", dil);
+    if (Math.abs(p.price - input.yeniFiyat) < 0.005) throw new ToolInputError(m.degisiklikYok(m.fiyat.zaten(cleanName(productLabel(p)), tl(p.price, 2))));
     const model = await loadModel();
     const calc = model.products.find((x) => x.product.id === p.id);
     const st = model.settings;
@@ -799,9 +830,9 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
       return e.net > 0 ? e.margin : null;
     };
     // Para etkisi: fiyat farkı ve (reçete varsa) satış başına net kâr farkı (KDV ve kart komisyonu sonrası), aynı motorla
-    const money: OpMoney[] = [{ label: "Satış fiyatı (adet başına)", delta: input.yeniFiyat - p.price }];
+    const money: OpMoney[] = [{ label: m.fiyat.paraSatis, delta: input.yeniFiyat - p.price }];
     if (calc?.cost) {
-      money.push({ label: "Net kâr (adet başına, KDV ve komisyon sonrası)", delta: priceEconomics(input.yeniFiyat, calc.cost, st).unitProfit - priceEconomics(p.price, calc.cost, st).unitProfit });
+      money.push({ label: m.fiyat.paraNet, delta: priceEconomics(input.yeniFiyat, calc.cost, st).unitProfit - priceEconomics(p.price, calc.cost, st).unitProfit });
     }
     const change = p.price > 0 ? (input.yeniFiyat - p.price) / p.price : null;
     const linked = p.siteMenuId !== null;
@@ -814,59 +845,59 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
     const asilposTill = tills.some((t) => t.asilpos);
     const modposTill = !tills.length || tills.some((t) => !t.asilpos);
     const lines: OpCardLine[] = [
-      { label: "Satış fiyatı", from: tl(p.price, 2), to: `${tl(input.yeniFiyat, 2)}${change !== null ? ` (${change >= 0 ? "+" : ""}${pct(change)})` : ""}` },
-      { label: "Birim maliyet", to: calc?.cost ? tl(calc.cost, 2) : "Reçete yok" },
-      { label: "Marj", from: marginAt(p.price) === null ? "–" : pct(marginAt(p.price)), to: marginAt(input.yeniFiyat) === null ? "–" : pct(marginAt(input.yeniFiyat)) },
-      { label: "Site menüsü", to: linked ? "Bağlı: fiyat önce laffogato.net'te değişir" : "Bağlı değil" },
+      { label: e.satisFiyati, from: tl(p.price, 2), to: `${tl(input.yeniFiyat, 2)}${change !== null ? ` (${change >= 0 ? "+" : ""}${pct(change)})` : ""}` },
+      { label: e.birimMaliyet, to: calc?.cost ? tl(calc.cost, 2) : m.fiyat.receteYok },
+      { label: e.marj, from: marginAt(p.price) === null ? "–" : pct(marginAt(p.price)), to: marginAt(input.yeniFiyat) === null ? "–" : pct(marginAt(input.yeniFiyat)) },
+      { label: e.siteMenusu, to: linked ? m.fiyat.bagli : m.fiyat.bagliDegil },
     ];
     const warnings = linked
       ? [
-          "Önce siteye yazılır; site kabul etmezse hiçbir şey değişmez.",
-          "AsilPOS fiyatı siteden alır (en geç 15 dakika). Eski kasa kullanan kasada fiyatı elle değiştirin: Fiyatlar › Kasaya işle listesine düşer.",
+          m.fiyat.siteOnce,
+          m.fiyat.asilposSiteden,
         ]
       : asilposTill
         ? [
             modposTill
-              ? "Sitede değişmez. Eski kasa kullanan kasada elle değiştirin; AsilPOS ürünü siteden alıyorsa fiyat AsilPOS'ta da değişmez: Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin. Her kasanın Kasaya işle listesine düşer."
-              : "Sitede değişmez. AsilPOS ürünü siteden alıyorsa fiyat AsilPOS'ta da değişmez: Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin. Fiyatlar › Kasaya işle listesine düşer.",
+              ? m.fiyat.ikiKasa
+              : m.fiyat.yalnizAsilpos,
           ]
-        : ["Sitede değişmez. Kasada elle değiştirilecek: Fiyatlar › Kasaya işle listesine düşer."];
-    if (change !== null && Math.abs(change) > 0.3) warnings.unshift(`Fiyat ${pct(change)} değişiyor: tutarı kontrol edin.`);
+        : [m.fiyat.yalnizEski];
+    if (change !== null && Math.abs(change) > 0.3) warnings.unshift(m.fiyat.buyuk(pct(change)));
     // Şube fiyatı: kart tabanı (sitenin kalemi, products.price) değiştirir. Kendi fiyatı olan şubede fiyat değişmez; kart
     // bunu satır satır söyler, açık ekranın şubesi kendi fiyatlıysa en başta uyarır. Şubenin fiyatı asistanla değişmez
     // (Fiyatlar › Şube fiyatı; rehber "sube-fiyati")
     const facts = linked ? await branchPriceFacts(p.siteMenuId, p.siteMenuSlot, ctx) : [];
     const own = facts.filter((f) => f.facts.own);
     for (const f of own) {
-      lines.push({ label: locativeTR(f.branch.name), from: tl(f.facts.priceMinor / 100, 2), to: `${tl(f.facts.priceMinor / 100, 2)} (şube fiyatı, değişmez)` });
+      lines.push({ label: m.fiyat.subedeSatir(f.branch.name), from: tl(f.facts.priceMinor / 100, 2), to: m.fiyat.subeFiyati(tl(f.facts.priceMinor / 100, 2)) });
     }
     for (const f of facts) {
       const next = f.facts.planned[0];
       if (!next) continue;
       warnings.push(
         next.priceMinor === null
-          ? `${locativeTR(f.branch.name)} ${effectiveFromText(next.effectiveFrom)} taban fiyat planlı: o andan sonra bu değişiklik ${locativeTR(f.branch.name)} da geçerli olur.`
-          : `${locativeTR(f.branch.name)} ${effectiveFromText(next.effectiveFrom)} ${tl(next.priceMinor / 100, 2)} planlı (şube fiyatı): bu değişiklik ${locativeTR(f.branch.name)} o fiyatı değiştirmez.`,
+          ? m.fiyat.planliTaban(m.fiyat.subede(f.branch.name), effectiveFromText(next.effectiveFrom, dil))
+          : m.fiyat.planli(m.fiyat.subede(f.branch.name), effectiveFromText(next.effectiveFrom, dil), tl(next.priceMinor / 100, 2)),
       );
     }
     const shown = own.find((f) => f.branch.id === ctx.scope);
     if (shown) {
       warnings.unshift(
-        `Açık ekranda ${shown.branch.name} seçili ve ${genitive(shown.branch.name)} kendi fiyatı var (${tl(shown.facts.priceMinor / 100, 2)}): bu kart ${locativeTR(shown.branch.name)} fiyatı değiştirmez, tabanı değiştirir. ${genitive(shown.branch.name)} fiyatı Fiyatlar › Şube fiyatı'ndan değişir.`,
+        m.fiyat.kendiFiyati(shown.branch.name, genitive(shown.branch.name, dil), m.fiyat.subede(shown.branch.name), tl(shown.facts.priceMinor / 100, 2)),
       );
     } else if (own.length) {
-      warnings.push(`${own.map((f) => f.branch.name).join(", ")} kendi fiyatıyla kalır; bu kart yalnız tabanı değiştirir.`);
+      warnings.push(m.fiyat.kalir(own.map((f) => f.branch.name).join(", ")));
     }
     return {
       card: {
-        title: `${cleanName(productLabel(p))} fiyatı ${tl(input.yeniFiyat, 2)} olacak`,
+        title: m.fiyat.baslik(cleanName(productLabel(p)), tl(input.yeniFiyat, 2)),
         subject: cleanName(productLabel(p)),
-        branch: own.length ? `Taban fiyat (${own.map((f) => f.branch.name).join(", ")} hariç: kendi fiyatı var)` : "Bütün şubeler (menü ortak)",
+        branch: own.length ? m.fiyat.taban(own.map((f) => f.branch.name).join(", ")) : m.butunSubeler,
         day: dayText(today(ctx)),
         lines,
         effects: linked ? ["site", "asilpos", "modpos"] : [...(asilposTill ? (["asilpos"] as const) : []), ...(modposTill ? (["modpos"] as const) : [])],
         money,
-        undo: "Sonuç kartındaki Geri al eski fiyatı geri yazar (fiyat bu arada başka yerde değişmediyse).",
+        undo: m.fiyat.geri,
         undoable: true,
         warnings,
       },
@@ -877,10 +908,11 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
       reads: [...new Set((calc?.lines ?? []).map((l) => `hammadde:${l.item.ingredientId}`))],
     };
   },
-  async stale(args, before) {
+  async stale(args, before, dil = "tr") {
+    const { m, tl } = yazi(dil);
     const now = await productPrice(args.productId);
-    if (now === null) return "Ürün bulunamadı.";
-    return Math.abs(now - before.price) < 0.005 ? null : `Ürünün fiyatı bu arada değişti (şimdi ${tl(now, 2)}).`;
+    if (now === null) return m.fiyat.yok;
+    return Math.abs(now - before.price) < 0.005 ? null : m.fiyat.degisti(tl(now, 2));
   },
 };
 
@@ -893,19 +925,17 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
  * kartın fiş okuması kaydın şubesinin parasıyla kurulur (`receiptPart` › chatReceipt; src/server/assistant-ops/receipt.ts)
  */
 /** Panelin tanımadığı para birimli şube: biçimleyici tutarın yerine "—" yazardı; tutarı görünmeyen kart onaylanmasın */
-export const PARA_TANINMIYOR = "Bu şubenin para birimi panelde tanınmıyor; tutar gösterilemediği için kart açılmaz.";
+export const PARA_TANINMIYOR: string = onizlemeMetin.tr.paraTaninmiyor;
 
-function kartParasi(para: ParaBicimi, tutar: number): void {
-  if (!para.bilinen) throw new ToolInputError(PARA_TANINMIYOR);
-  if (kesirAsar(tutar, para)) throw new ToolInputError(KESIRSIZ_TUTAR);
+function kartParasi(para: ParaBicimi, tutar: number, dil: Dil): void {
+  if (!para.bilinen) throw new ToolInputError(onizlemeMetin(dil).paraTaninmiyor);
+  if (kesirAsar(tutar, para)) throw new ToolInputError(cozHata(KESIRSIZ_TUTAR, dil));
 }
 
 /** Para etkisi satırının birimi: yalnız ana para birimi olmayan şubede yazılır (Türkiye kartının satırı değişmez) */
 const paraBirimiAlani = (para: ParaBicimi): Pick<OpMoney, "birim"> => (yabanciParada(para.birim) ? { birim: para.kod } : {});
 
 // ---------------------------------------------------------------- Kasadan çıkan
-
-const DOC_LABEL = { fis: "Fiş", e_arsiv: "e-Arşiv", fatura: "Fatura", yok: "Belgesiz" } as const;
 
 /**
  * Sohbete eklenen fiş (docs/ASISTAN-ISLEMLER.md › Fiş fotoğrafı): kimlik ve sahibi (bayatlık denetimi için), fişten
@@ -931,11 +961,12 @@ type ReceiptArgs = NonNullable<z.output<typeof receiptArgs>>;
  */
 async function receiptPart(photoId: number | undefined, ctx: PreviewCtx, sube: FisSubesi, card: { amount: number; day: string | null; toExpenses?: boolean }) {
   if (!photoId) return null;
-  const r = await chatReceipt(ctx.userId, photoId, sube, ctx.now);
+  const { m, e, dil, dateTR } = yazi(ctx.dil);
+  const r = await chatReceipt(ctx.userId, photoId, sube, ctx.now, dil);
   const args: ReceiptArgs = { photoId, ownerId: ctx.userId, receiptDate: r.facts.receiptDate, receiptNo: r.facts.receiptNo, vat: r.facts.vat };
-  const line: OpCardLine = { label: "Fiş fotoğrafı", to: r.facts.receiptDate ? `Ekli (fişin tarihi ${dateTR(r.facts.receiptDate)})` : "Ekli" };
+  const line: OpCardLine = { label: e.fis, to: r.facts.receiptDate ? m.fis.ekliTarih(dateTR(r.facts.receiptDate)) : m.fis.ekli };
   const expenseDay = card.toExpenses && card.day ? expenseDateFor(card.day, r.facts.receiptDate) : null;
-  return { args, line, docType: r.facts.docType, expenseDay, parasut: r.parasut, warnings: receiptCardWarnings(r.facts, { amount: card.amount, day: card.day, expenseDay }, r.para) };
+  return { args, line, docType: r.facts.docType, expenseDay, parasut: r.parasut, warnings: receiptCardWarnings(r.facts, { amount: card.amount, day: card.day, expenseDay }, r.para, dil) };
 }
 
 const cashOutArgs = z.object({
@@ -964,22 +995,21 @@ async function activeCategories() {
   return db().select({ id: s.expenseCategories.id, name: s.expenseCategories.name }).from(s.expenseCategories).where(eq(s.expenseCategories.active, true));
 }
 
-const pickCategory = (rows: Awaited<ReturnType<typeof activeCategories>>, name: string) =>
-  pickByName(rows, name, (c) => c.name, "Gider kategorisi", "Kategoriler Aylık harcamalar › Kategoriler'de.", { field: "kategori", text: "Hangi gider kategorisi?" });
+const pickCategory = (rows: Awaited<ReturnType<typeof activeCategories>>, name: string, dil: Dil = "tr") =>
+  pickByName(rows, name, (c) => c.name, "Gider kategorisi", "Kategoriler Aylık harcamalar › Kategoriler'de.", { field: "kategori", text: onizlemeMetin(dil).soru.kategori }, dil);
 
 const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, z.output<typeof emptyBefore>> = {
   args: cashOutArgs,
   before: emptyBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:kasadan_cikan_ekle");
+    const { m, e, dil, dayText, monthLabel, yesNo } = yazi(ctx.dil);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:kasadan_cikan_ekle", dil);
     // Kaydın şubesinin para birimi (PN10): yazım da şubeninkiyle (saveCashOut › kayitParasi)
-    const para = subeParasi(b);
-    kartParasi(para, input.tutar);
+    const para = paraDilde(subeParasi(b), dil);
+    kartParasi(para, input.tutar, dil);
     const date = businessDate(ctx.now);
     if (await reportEntered(date, b.id)) {
-      throw new ToolInputError(
-        `${b.name} kasasının ${dayText(date)} raporu girilmiş; asistan raporu girilmiş güne yazmaz. Kullanıcı Kasa › gün › Kasadan çıkanlar'dan ekler: /panel/kasa?gun=${date}`,
-      );
+      throw new ToolInputError(m.kasa.raporVar(b.name, dayText(date), `/panel/kasa?gun=${date}`));
     }
     const teslim = input.tur === "teslim";
     if (teslim && input.harcamalaraYaz) throw new ToolInputError("Teslim (birine verilen para) Aylık harcamalar'a yazılmaz; harcamalaraYaz false olmalı.");
@@ -988,51 +1018,48 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     // Aylık harcamalar'daki giderin günü yazımınkiyle aynı kural (cash-outs/write.ts): fiş kasanın gününden en çok 3 gün
     // önceyse fişin günü. Kartın gider satırı o günün ayını söyler (2 Ocak'ta 31 Aralık fişi Aralık'ın gideridir)
     const expenseDay = receipt?.expenseDay ?? date;
-    const pastMonth = input.harcamalaraYaz && monthOf(expenseDay) < monthOf(date) ? [`Gider geçmiş aya (${monthLabel(monthOf(expenseDay))}) yazılır: o ayın kârı değişir.`] : [];
+    const pastMonth = input.harcamalaraYaz && monthOf(expenseDay) < monthOf(date) ? [m.kasa.gecmisAy(monthLabel(monthOf(expenseDay)))] : [];
     // Fotoğraflı satırın belgesi okunandan (belgesiz denmişse fiş): kasa formu da fişli satırı "Belgesiz" yazmaz
     const docType = receipt ? (input.belge === "yok" ? (receipt.docType ?? "fis") : input.belge) : input.belge;
     if (input.harcamalaraYaz && !input.kategori) {
       const names = (await activeCategories()).map((c) => c.name).sort((x, y) => x.localeCompare(y, "tr"));
-      throw new QuestionError("Aylık harcamalar'a yazılacaksa gider kategorisi gerekli; kullanıcıya sor.", question("kategori", "Hangi gider kategorisi?", names.map((n) => option(n))));
+      throw new QuestionError("Aylık harcamalar'a yazılacaksa gider kategorisi gerekli; kullanıcıya sor.", question("kategori", m.soru.kategori, names.map((n) => option(n))));
     }
-    const cat = !teslim && input.kategori ? pickCategory(await activeCategories(), input.kategori) : null;
+    const cat = !teslim && input.kategori ? pickCategory(await activeCategories(), input.kategori, dil) : null;
     // Şubenin bu günü AsilPOS'taysa kasadan çıkan AsilPOS'ta girilir (docs/ASILPOS.md, KASA-RAPORU.md): panelden eklenen
     // satır AsilPOS'un nakit sayımına girmez; aynı tür ve tutarda AsilPOS hareketi gün sonunda bu satırı sahiplenir
     const asilposDay = isAsilposDay(date, await loadBranchSwitchDay(b.id, db()));
     const warnings = asilposDay
-      ? [
-          `${b.name} bu gün AsilPOS'ta: kasadan çıkanı AsilPOS'ta (Kasa › Harcama / Teslim) girin. Aynı tür ve tutarda AsilPOS girişi gün sonunda bu satırı sahiplenir; AsilPOS'a girilmezse AsilPOS'un kasa sayımı eksik çıkar, tutarı farklıysa panelde ayrı bir satır olarak kalır.`,
-          "Akşam kasa raporunun “Gün içinde kasadan çıkan” toplamına girer.",
-        ]
-      : ["Akşam kasa raporunun “Gün içinde kasadan çıkan” toplamına girer; AsilPOS'a gitmez."];
+      ? [m.kasa.asilposGunu(b.name), m.kasa.toplam]
+      : [m.kasa.toplamGitmez];
     const lines: OpCardLine[] = [
-      { label: "Kasa", to: b.name },
-      { label: "Gün", to: dayText(date) },
-      { label: "Tür", to: teslim ? "Teslim (birine verilen para)" : "Alışveriş" },
-      { label: "Tutar", to: para.tl(input.tutar, 2) },
+      { label: e.kasa, to: b.name },
+      { label: e.gun, to: dayText(date) },
+      { label: e.tur, to: teslim ? m.kasa.teslim : m.kasa.alisveris },
+      { label: e.tutar, to: para.tl(input.tutar, 2) },
     ];
     const store = plainText(input.yer);
     const description = plainText(input.aciklama);
-    if (store) lines.push({ label: teslim ? "Kime" : "Yer", to: store });
-    if (description) lines.push({ label: "Ne alındı", to: description });
-    lines.push({ label: "Belge", to: DOC_LABEL[docType] });
+    if (store) lines.push({ label: teslim ? e.kime : e.yer, to: store });
+    if (description) lines.push({ label: e.neAlindi, to: description });
+    lines.push({ label: e.belge, to: m.kasa.belge[docType] });
     if (receipt) lines.push(receipt.line);
-    if (cat) lines.push({ label: "Kategori", to: cleanName(cat.name) });
-    lines.push({ label: "Aylık harcamalar'a", to: yesNo(input.harcamalaraYaz) });
-    if (input.harcamalaraYaz && expenseDay !== date) lines.push({ label: "Giderin günü", to: `${dayText(expenseDay)} (fişin günü)` });
+    if (cat) lines.push({ label: e.kategori, to: cleanName(cat.name) });
+    lines.push({ label: e.harcamalara, to: yesNo(input.harcamalaraYaz) });
+    if (input.harcamalaraYaz && expenseDay !== date) lines.push({ label: e.giderinGunu, to: m.kasa.fisinGunu(dayText(expenseDay)) });
     return {
       card: {
-        title: `${b.name} kasasından ${para.tl(input.tutar, 2)} çıkış eklenecek`,
-        subject: cleanName(store ?? description ?? (teslim ? "Teslim" : "Alışveriş"), 60),
+        title: m.kasa.baslik(b.name, para.tl(input.tutar, 2)),
+        subject: cleanName(store ?? description ?? (teslim ? m.kasa.teslimKisa : m.kasa.alisveris), 60),
         branch: b.name,
         day: dayText(date),
         lines,
         effects: input.harcamalaraYaz ? ["kasa", "gelirGider"] : ["kasa"],
         money: [
-          { label: `${b.name} kasasındaki nakit`, delta: -input.tutar, month: monthOf(date), ...paraBirimiAlani(para) },
-          ...(input.harcamalaraYaz ? [{ label: `${monthLabel(monthOf(expenseDay))} gideri`, delta: input.tutar, month: monthOf(expenseDay), ...paraBirimiAlani(para) }] : []),
+          { label: m.kasa.nakit(b.name), delta: -input.tutar, month: monthOf(date), ...paraBirimiAlani(para) },
+          ...(input.harcamalaraYaz ? [{ label: m.kasa.gideri(monthLabel(monthOf(expenseDay))), delta: input.tutar, month: monthOf(expenseDay), ...paraBirimiAlani(para) }] : []),
         ],
-        undo: "Asistan geri almaz (silmek gerekir): Kasa › Kasadan çıkanlar › satır › Sil (bildirimde 15 dk Geri al).",
+        undo: m.kasa.geri,
         undoable: false,
         warnings: [...(receipt?.warnings ?? []), ...pastMonth, ...warnings],
         ...(receipt ? { photoId: receipt.args.photoId } : {}),
@@ -1053,16 +1080,16 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
       branch: b.id,
     };
   },
-  async stale(args) {
-    if (businessDate(new Date()) !== args.date) return "İş günü değişti (05:00); kartı yeniden isteyin.";
-    if (await reportEntered(args.date, args.branchId)) return "Bu arada günün kasa raporu girildi; satırı Kasa ekranından ekleyin.";
-    return args.receipt ? chatReceiptStale(args.receipt.ownerId, args.receipt.photoId) : null;
+  async stale(args, _before, dil = "tr") {
+    const { kasa: m } = onizlemeMetin(dil);
+    if (businessDate(new Date()) !== args.date) return m.gunDegisti;
+    if (await reportEntered(args.date, args.branchId)) return m.raporGirildi;
+    return args.receipt ? chatReceiptStale(args.receipt.ownerId, args.receipt.photoId, dil) : null;
   },
 };
 
 // ---------------------------------------------------------------- Harcama (gider)
 
-const PAY_LABEL = { nakit: "Nakit", kart: "Kart", havale: "Havale / EFT", diger: "Diğer" } as const;
 const expenseArgs = z.object({
   categoryId: z.number().int().positive(),
   date: z.string(),
@@ -1078,40 +1105,41 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
   args: expenseArgs,
   before: emptyBefore,
   async preview(input, ctx) {
-    if (input.tarih > latestDay(ctx)) throw new ToolInputError("Harcamanın günü ileri bir tarih olamaz.");
-    const eb = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:harcama_ekle");
+    const { m, e, dil, dayText, monthLabel } = yazi(ctx.dil);
+    if (input.tarih > latestDay(ctx)) throw new ToolInputError(m.harcama.ileri);
+    const eb = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:harcama_ekle", dil);
     // Kaydın şubesinin para birimi (PN10; işletme geneli kayıt ana para biriminde): yazım da (saveExpenseEntry › ayniParaKaydi)
-    const para = eb.branchId ? subeninParasi(ctx.branches, eb.branchId) : ANA_PARA_BICIMI;
-    kartParasi(para, input.tutar);
-    const cat = pickCategory(await activeCategories(), input.kategori);
+    const para = paraDilde(eb.branchId ? subeninParasi(ctx.branches, eb.branchId) : ANA_PARA_BICIMI, dil);
+    kartParasi(para, input.tutar, dil);
+    const cat = pickCategory(await activeCategories(), input.kategori, dil);
     const lines: OpCardLine[] = [
-      { label: "Kategori", to: cleanName(cat.name) },
-      { label: "Tutar", to: para.tl(input.tutar, 2) },
-      { label: "Gün", to: dayText(input.tarih) },
-      { label: "Ödeme şekli", to: input.odemeSekli ? PAY_LABEL[input.odemeSekli] : "Belirtilmedi" },
-      { label: "Şube", to: eb.label },
+      { label: e.kategori, to: cleanName(cat.name) },
+      { label: e.tutar, to: para.tl(input.tutar, 2) },
+      { label: e.gun, to: dayText(input.tarih) },
+      { label: e.odemeSekli, to: input.odemeSekli ? m.harcama.sekil[input.odemeSekli] : m.belirtilmedi },
+      { label: e.sube, to: eb.label },
     ];
     const description = plainText(input.aciklama);
-    if (description) lines.push({ label: "Açıklama", to: description });
+    if (description) lines.push({ label: e.aciklama, to: description });
     const receipt = await receiptPart(input.fisFotografi, ctx, eb.branchId ? (ctx.branches.find((x) => x.id === eb.branchId) ?? null) : null, { amount: input.tutar, day: input.tarih });
     if (receipt) {
       lines.push(receipt.line);
-      if (receipt.args.vat !== null) lines.push({ label: "KDV (fişten)", to: para.tl(receipt.args.vat, 2) });
+      if (receipt.args.vat !== null) lines.push({ label: e.kdvFisten, to: para.tl(receipt.args.vat, 2) });
     }
-    const pastMonth = input.tarih.slice(0, 7) < today(ctx).slice(0, 7) ? ["Geçmiş ayın giderine yazılır: o ayın kârı değişir."] : [];
+    const pastMonth = input.tarih.slice(0, 7) < today(ctx).slice(0, 7) ? [m.harcama.gecmisAy] : [];
     // Fatura ve e-Arşiv Paraşüt'ten de gelir: Aylık harcamalar'a ikinci kez yazılmasın (kasanın fiş formuyla aynı uyarı).
     // Paraşüt'ün olmadığı şubenin kaydında (şubenin profilinden; receipt.ts fisOkumaKapsami) uyarı yok: fatura başka yerden gelmez
-    const invoice = receipt?.parasut && (receipt.docType === "fatura" || receipt.docType === "e_arsiv") ? ["Bu bir fatura: Paraşüt'e de gelecekse Aylık harcamalar'a ikinci kez yazılmasın; öyleyse Vazgeç deyin."] : [];
+    const invoice = receipt?.parasut && (receipt.docType === "fatura" || receipt.docType === "e_arsiv") ? [m.harcama.fatura] : [];
     return {
       card: {
-        title: `${cleanName(cat.name)} gideri eklenecek: ${para.tl(input.tutar, 2)}`,
+        title: m.harcama.baslik(cleanName(cat.name), para.tl(input.tutar, 2)),
         subject: cleanName(cat.name),
         branch: eb.label,
         day: dayText(input.tarih),
         lines,
         effects: ["gelirGider"],
-        money: [{ label: `${monthLabel(monthOf(input.tarih))} gideri (${eb.label})`, delta: input.tutar, month: monthOf(input.tarih), ...paraBirimiAlani(para) }],
-        undo: "Asistan geri almaz (silmek gerekir): Aylık harcamalar › kayıt › Sil (bildirimde Geri al).",
+        money: [{ label: m.harcama.gideri(monthLabel(monthOf(input.tarih)), eb.label), delta: input.tutar, month: monthOf(input.tarih), ...paraBirimiAlani(para) }],
+        undo: m.harcama.geri,
         undoable: false,
         warnings: [...invoice, ...(receipt?.warnings ?? []), ...pastMonth],
         ...(receipt ? { photoId: receipt.args.photoId } : {}),
@@ -1121,10 +1149,10 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
       branch: eb.scope,
     };
   },
-  async stale(args) {
+  async stale(args, _before, dil = "tr") {
     const [c] = await db().select({ active: s.expenseCategories.active }).from(s.expenseCategories).where(eq(s.expenseCategories.id, args.categoryId)).limit(1);
-    if (!c?.active) return "Kategori bu arada pasife alındı ya da silindi.";
-    return args.receipt ? chatReceiptStale(args.receipt.ownerId, args.receipt.photoId) : null;
+    if (!c?.active) return onizlemeMetin(dil).harcama.kategoriYok;
+    return args.receipt ? chatReceiptStale(args.receipt.ownerId, args.receipt.photoId, dil) : null;
   },
 };
 
@@ -1143,13 +1171,14 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
   args: wasteArgs,
   before: emptyBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:zayi_ikram_ekle");
+    const { m, e, dil, dayText, miktar } = yazi(ctx.dil);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:zayi_ikram_ekle", dil);
     const date = input.tarih ?? businessDate(ctx.now);
     if (date > businessDate(ctx.now)) throw new ToolInputError("İleri bir güne zayi ya da ikram girilemez.");
     let target: { productId: number | null; ingredientId: number | null; name: string; unit: string };
     if (input.urun) {
       const rows = await db().select({ id: s.products.id, name: s.products.name, size: s.products.size }).from(s.products).where(eq(s.products.active, true));
-      const p = pickProduct(rows, input.urun, input.boy, "Adını ara ile bulun.");
+      const p = pickProduct(rows, input.urun, input.boy, "Adını ara ile bulun.", dil);
       if (!Number.isInteger(input.miktar)) throw new ToolInputError("Ürün adetle girilir (ör. 2).");
       target = { productId: p.id, ingredientId: null, name: productLabel(p), unit: "adet" };
     } else {
@@ -1157,30 +1186,30 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
         .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
         .from(s.ingredients)
         .where(eq(s.ingredients.active, true));
-      const i = pickByName(rows, input.hammadde!, (r) => r.name, "Hammadde", "Adını ara ile bulun.", { field: "hammadde", text: "Hangi hammadde?" });
+      const i = pickByName(rows, input.hammadde!, (r) => r.name, "Hammadde", "Adını ara ile bulun.", { field: "hammadde", text: m.soru.hammadde }, dil);
       target = { productId: null, ingredientId: i.id, name: i.name, unit: i.countUnit ?? i.unit };
     }
-    const kindLabel = input.tur === "zayi" ? "Zayi" : "İkram";
+    const kindLabel = input.tur === "zayi" ? m.zayi.zayi : m.zayi.ikram;
     const lines: OpCardLine[] = [
-      { label: "Şube", to: b.name },
-      { label: "Gün", to: dayText(date) },
-      { label: "Tür", to: kindLabel },
-      { label: target.productId ? "Ürün" : "Hammadde", to: cleanName(target.name) },
-      { label: "Miktar", to: `${num(input.miktar, 3)} ${target.unit}` },
+      { label: e.sube, to: b.name },
+      { label: e.gun, to: dayText(date) },
+      { label: e.tur, to: kindLabel },
+      { label: target.productId ? e.urun : e.hammadde, to: cleanName(target.name) },
+      { label: e.miktar, to: miktar(input.miktar, target.unit) },
     ];
     const reason = plainText(input.neden);
-    if (reason) lines.push({ label: "Neden", to: reason });
+    if (reason) lines.push({ label: e.neden, to: reason });
     return {
       card: {
-        title: `${kindLabel} kaydı girilecek: ${cleanName(target.name)} ${num(input.miktar, 3)} ${target.unit}`,
+        title: m.zayi.baslik(kindLabel, cleanName(target.name), miktar(input.miktar, target.unit)),
         subject: cleanName(target.name),
         branch: b.name,
         day: dayText(date),
         lines,
         effects: ["stok"],
-        undo: "Asistan geri almaz (silmek gerekir): Zayi › kayıt › Sil.",
+        undo: m.zayi.geri,
         undoable: false,
-        warnings: target.ingredientId ? [`Miktar hammaddenin sayım biriminde (${target.unit}); kontrol edin.`] : [],
+        warnings: target.ingredientId ? [m.zayi.birim(birimAdi(target.unit, dil))] : [],
       },
       args: { date, kind: input.tur, productId: target.productId, ingredientId: target.ingredientId, qty: input.miktar, reason },
       before: {},
@@ -1217,7 +1246,8 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
   args: stockEntryArgs,
   before: emptyBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:mal_girisi_ekle");
+    const { m, e, dil, dayText, miktar } = yazi(ctx.dil);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:mal_girisi_ekle", dil);
     const date = input.tarih ?? businessDate(ctx.now);
     // Gün kuralı eylemle aynı işlevden (ileri gün, 62 günden eski); kart yalnız yöneticiye açıldığı için yöneticinin kuralı
     const dayIssue = entryDayIssue(date, businessDate(ctx.now));
@@ -1226,13 +1256,13 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
       .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
       .from(s.ingredients)
       .where(eq(s.ingredients.active, true));
-    const ing = pickByName(rows, input.hammadde, (r) => r.name, "Malzeme", "Adını ara ile bulun.", { field: "hammadde", text: "Hangi malzeme?" });
+    const ing = pickByName(rows, input.hammadde, (r) => r.name, "Malzeme", "Adını ara ile bulun.", { field: "hammadde", text: m.soru.malzeme }, dil);
     const units = entryUnits(ing);
-    const unit = input.birim ? units.find((u) => foldName(u.unit) === foldName(input.birim!)) : units[0];
+    const unit = input.birim ? units.find((u) => [u.unit, birimAdi(u.unit, "en", 1), birimAdi(u.unit, "en")].some((ad) => foldName(ad) === foldName(input.birim!))) : units[0];
     if (!unit) {
       throw new QuestionError(
         `${cleanName(ing.name)} şu birimlerle girilir: ${units.map((u) => u.unit).join(", ")}. Kullanıcıya hangisi olduğunu sor.`,
-        question("birim", `${cleanName(ing.name)}: hangi birimle?`, units.map((u) => option(u.unit))),
+        question("birim", m.soru.birim(cleanName(ing.name)), units.map((u) => option(birimAdi(u.unit, dil)))),
       );
     }
     // Dönem: mühürlü dönem ve açık dönemin başından önce (yazım çekirdeğinin kendi ön denetimi, salt okur)
@@ -1243,29 +1273,29 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
     // fatura o gün ya da önce girer
     const sameDay = (await invoiceLineDays(db(), b.id, addDays(businessDate(ctx.now), -STOCK_ENTRY_BACK_DAYS), date)).includes(invoiceLineKey(date, ing.id));
     const supplier = plainText(input.tedarikci);
-    const qtyText = `${num(input.miktar, 3)} ${unit.unit}`;
+    const qtyText = miktar(input.miktar, unit.unit);
     const lines: OpCardLine[] = [
-      { label: "Şube", to: b.name },
-      { label: "Gün", to: dayText(date) },
-      { label: "Malzeme", to: cleanName(ing.name) },
-      { label: "Miktar", to: qtyText },
-      ...(supplier ? [{ label: "Tedarikçi", to: supplier }] : []),
-      { label: "Tutar", to: "Girilmez: son alış fiyatıyla değerlenir" },
+      { label: e.sube, to: b.name },
+      { label: e.gun, to: dayText(date) },
+      { label: e.malzeme, to: cleanName(ing.name) },
+      { label: e.miktar, to: qtyText },
+      ...(supplier ? [{ label: e.tedarikci, to: supplier }] : []),
+      { label: e.tutar, to: m.giris.tutarsiz },
     ];
     return {
       card: {
-        title: `Mal girişi yazılacak: ${cleanName(ing.name)} ${qtyText}`,
+        title: m.giris.baslik(cleanName(ing.name), qtyText),
         subject: cleanName(ing.name),
         branch: b.name,
         day: dayText(date),
         lines,
         effects: ["stok"],
-        undo: "Asistan geri almaz: Stok sayımı › Mal girişi › Son kayıtlar › kayıt › İptal (yalnız yönetici, nedenle).",
+        undo: m.giris.geri,
         undoable: false,
         warnings: [
-          ...(invoiced ? [`${b.name} şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.`] : []),
-          ...(sameDay ? [SAME_DAY_INVOICE_WARNING] : []),
-          `Miktar ${unit.unit} biriminde; kontrol edin.`,
+          ...(invoiced ? [m.giris.faturali(b.name)] : []),
+          ...(sameDay ? [sameDayInvoiceWarning(dil)] : []),
+          m.giris.birim(birimAdi(unit.unit, dil)),
         ],
       },
       args: { branchId: b.id, date, ingredientId: ing.id, qty: input.miktar, unit: unit.unit, factor: unit.factor, supplier },
@@ -1295,31 +1325,33 @@ export async function personCells(branchId: string, monday: string, ref: string)
 }
 
 /** Vardiyaya yazılabilen kişiler ve aynı adlı ikisini ayıran bilgi: hesabı ve o haftaki günleri (ücret ve e-posta yazılmaz) */
-function peopleOf(week: Pick<ShiftWeek, "rows" | "others">): { ref: string; name: string; hint: string }[] {
+function peopleOf(week: Pick<ShiftWeek, "rows" | "others">, dil: Dil = "tr"): { ref: string; name: string; hint: string }[] {
+  const m = onizlemeMetin(dil).vardiya;
   const planned = (cells: readonly (ShiftCell | null)[]) => {
-    const days = DAY_SHORT.filter((_, i) => cells[i]);
-    return days.length ? `o hafta ${days.join(", ")} yazılı` : "o hafta boş";
+    const days = gunKisaltmalari(dil).filter((_, i) => cells[i]);
+    return days.length ? m.yazili(days.join(", ")) : m.bos;
   };
   return [
-    ...week.rows.map((r) => ({ ref: r.ref, name: r.name, hint: `${r.userId === null ? "hesabı yok" : "hesabı var"}, ${planned(r.cells)}` })),
-    ...week.others.map((o) => ({ ref: userRef(o.id), name: o.name, hint: "hesabı var, o hafta boş" })),
+    ...week.rows.map((r) => ({ ref: r.ref, name: r.name, hint: r.userId === null ? m.hesapsiz(planned(r.cells)) : m.hesapli(planned(r.cells)) })),
+    ...week.others.map((o) => ({ ref: userRef(o.id), name: o.name, hint: m.hesapli(m.bos) })),
   ];
 }
 
-const pickPerson = (people: readonly { ref: string; name: string; hint: string }[], name: string) =>
-  pickByName(people, name, (p) => p.name, "Kişi", "Kişinin adını Vardiya ekranındaki gibi yazın.", { field: "kisi", text: `“${cleanName(name, 40)}” kim?`, detail: (p) => p.hint });
+const pickPerson = (people: readonly { ref: string; name: string; hint: string }[], name: string, dil: Dil = "tr") =>
+  pickByName(people, name, (p) => p.name, "Kişi", "Kişinin adını Vardiya ekranındaki gibi yazın.", { field: "kisi", text: onizlemeMetin(dil).soru.kim(cleanName(name, 40)), detail: (p) => p.hint }, dil);
 
 const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.output<typeof shiftBefore>> = {
   args: shiftArgs,
   before: shiftBefore,
   async preview(input, ctx) {
+    const { m, e, dil } = yazi(ctx.dil);
     askWeek(ctx, input.gunler.map((g) => g.gun), true, [input.kisi]);
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hucre_yaz");
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hucre_yaz", dil);
     const monday = weekStart(input.gunler[0].gun);
     if (input.gunler.some((g) => weekStart(g.gun) !== monday)) throw new ToolInputError("Günler aynı haftada olmalı (Pazartesi–Pazar); başka haftayı ayrı kartla iste.");
     if (new Set(input.gunler.map((g) => g.gun)).size !== input.gunler.length) throw new ToolInputError("Aynı gün iki kez verildi.");
     const [week, presets] = await Promise.all([loadShiftWeek(db(), { id: b.id, name: b.name }, monday, { roster: true }), loadShiftPresets(b.id, db())]);
-    const person = pickPerson(peopleOf(week), input.kisi);
+    const person = pickPerson(peopleOf(week, dil), input.kisi, dil);
     const days = weekDays(monday);
     const old = await personCells(b.id, monday, person.ref);
     // Bugünkü ekran hesabı: hücre kayıtta yoksa planlanmamış; kişi ızgarada satırı olmayan bir hesapsa da öyle
@@ -1330,6 +1362,7 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
       const parsed = parseShiftCell(expandShiftAbbr(presets, g.metin));
       if (!parsed.ok) throw new ToolInputError(`${dayLong(g.gun, i)}: ${parsed.error}`);
       next[i] = parsed.cell;
+      // Yazılan hücre dile bakmaz (kayıttaki yazım); kartın satırı kişinin dilinde
       changes.push({ date: g.gun, text: formatShiftCell(parsed.cell) });
     }
     const changed = days.flatMap((d, i) => (formatShiftCell(old[i]) !== formatShiftCell(next[i]) || old[i]?.kind !== next[i]?.kind ? [i] : []));
@@ -1337,26 +1370,26 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
     const closed = await closedMonthRefusal(changed.map((i) => days[i]));
     if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
     // Müdürün kartında ücret farkı yok (AS1-6; NO_WAGES)
-    const { money, note } = ctx.role === "manager" ? NO_WAGES : await partTimeMoney(b, monday, [{ ref: person.ref, name: person.name, old, next }]);
+    const { money, note } = ctx.role === "manager" ? NO_WAGES : await partTimeMoney(b, monday, [{ ref: person.ref, name: person.name, old, next }], dil);
     const lines: OpCardLine[] = changed.map((i) => ({
-      label: dayLong(days[i], i),
-      from: formatShiftCell(old[i]) || "Planlanmadı",
-      to: next[i] ? formatShiftCell(next[i]) : "Boşaltılacak",
+      label: dayLong(days[i], i, dil),
+      from: formatShiftCell(old[i], dil) || m.vardiya.planlanmadi,
+      to: next[i] ? formatShiftCell(next[i], dil) : m.vardiya.bosaltilacak,
       danger: next[i] === null,
     }));
-    lines.push({ label: "Haftalık toplam", from: hoursLabel(rowMinutes({ cells: old })), to: hoursLabel(rowMinutes({ cells: next })) });
-    const warnings = ["Personel planı Vardiya ekranında görür; PDF kayıttan çizilir. Vardiyası değişen kişiye Vardiya ekranındaki kayıttaki gibi bildirim gider."];
+    lines.push({ label: e.haftalikToplam, from: hoursLabel(rowMinutes({ cells: old }), dil), to: hoursLabel(rowMinutes({ cells: next }), dil) });
+    const warnings = [m.vardiya.uyari];
     if (note) warnings.push(note);
-    if (changed.some((i) => next[i] === null)) warnings.unshift("Kırmızı günler plandan çıkar (hücre boşaltılır).");
+    if (changed.some((i) => next[i] === null)) warnings.unshift(m.vardiya.kirmiziGun);
     return {
       card: {
-        title: `${cleanName(person.name)} için vardiya ayarlanacak (${b.name}, ${weekLabel(monday)})`,
+        title: m.vardiya.baslik(cleanName(person.name), b.name, weekLabel(monday, dil)),
         subject: cleanName(person.name),
         branch: b.name,
-        day: weekLabel(monday),
+        day: weekLabel(monday, dil),
         lines,
         effects: ["personel"],
-        undo: "Sonuç kartındaki Geri al eski hücreleri geri yazar (bu arada değişmediyse).",
+        undo: m.vardiya.geri,
         undoable: true,
         warnings,
         money,
@@ -1366,10 +1399,10 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
       branch: b.id,
     };
   },
-  async stale(args, before) {
+  async stale(args, before, dil = "tr") {
     const now = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c));
-    if (!now.every((c, i) => c === before.cells[i])) return "Bu kişinin o haftaki vardiyası bu arada değişti; Vardiya ekranında bakın.";
-    return closedMonthRefusal(args.changes.map((c) => c.date));
+    if (!now.every((c, i) => c === before.cells[i])) return onizlemeMetin(dil).vardiya.degisti;
+    return closedMonthRefusal(args.changes.map((c) => c.date), dil);
   },
 };
 
@@ -1398,41 +1431,41 @@ const batchBefore = z.object({
 type BatchArgs = z.output<typeof batchArgs>;
 type BatchBefore = z.output<typeof batchBefore>;
 
-const BATCH_UNDO = "Sonuç kartındaki tek Geri al bütün hücreleri eski hâline yazar (bu arada değişmediyse).";
-
 /** Onayda: kartın gördüğü hafta hâlâ aynı mı, kapalı aya düşen gün var mı */
-async function batchStale(args: BatchArgs, before: BatchBefore): Promise<string | null> {
+async function batchStale(args: BatchArgs, before: BatchBefore, dil: Dil = "tr"): Promise<string | null> {
+  const m = onizlemeMetin(dil).vardiya;
   const now = await weekTexts(args.branchId, args.monday);
   const moved = before.rows.filter((r) => now(r.ref).some((c, i) => c !== r.cells[i]));
-  if (moved.length) return `Vardiya bu arada değişti (${moved.length} kişi); Vardiya ekranında bakın.`;
+  if (moved.length) return m.degistiToplu(moved.length);
   if (before.gun) {
     const i = weekDays(args.monday).indexOf(before.gun.date);
     const dolu = [...(await weekCellsByRef(args.branchId, args.monday))].flatMap(([ref, row]) => (row.cells[i] ? [ref] : [])).sort();
-    if (dolu.join("|") !== [...before.gun.refs].sort().join("|")) return "O güne bu arada başka vardiya yazıldı ya da silindi; Vardiya ekranında bakın.";
+    if (dolu.join("|") !== [...before.gun.refs].sort().join("|")) return m.gunDegisti;
   }
   const seen = new Map(before.rows.map((r) => [r.ref, r.cells]));
-  return closedMonthRefusal([...new Set(args.rows.flatMap((r) => changedDates(args.monday, seen.get(r.ref) ?? [], r.cells)))]);
+  return closedMonthRefusal([...new Set(args.rows.flatMap((r) => changedDates(args.monday, seen.get(r.ref) ?? [], r.cells)))], dil);
 }
 
 /** Şubenin vardiyaya yazılabilen kişileri: haftanın satırları ve "Kişi ekle" önerileri (ekranın listesi) */
-async function shiftPeople(b: { id: string; name: string }, monday: string) {
-  return peopleOf(await loadShiftWeek(db(), { id: b.id, name: b.name }, monday, { roster: true }));
+async function shiftPeople(b: { id: string; name: string }, monday: string, dil: Dil) {
+  return peopleOf(await loadShiftWeek(db(), { id: b.id, name: b.name }, monday, { roster: true }), dil);
 }
 
 const shiftWeekWrite: OpPreview<"vardiya_hafta_yaz", BatchArgs, BatchBefore> = {
   args: batchArgs,
   before: batchBefore,
   async preview(input, ctx) {
+    const { m, dil } = yazi(ctx.dil);
     const all = input.kisiler.flatMap((k) => k.gunler.map((g) => g.gun));
     askWeek(ctx, all, true, input.kisiler.map((k) => k.kisi));
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hafta_yaz");
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hafta_yaz", dil);
     const monday = weekStart(all[0]);
     if (all.some((d) => weekStart(d) !== monday)) throw new ToolInputError("Bütün günler aynı haftada olmalı (Pazartesi–Pazar); başka haftayı ayrı kartla iste.");
-    const [people, presets, fresh] = await Promise.all([shiftPeople(b, monday), loadShiftPresets(b.id, db()), weekCellsByRef(b.id, monday)]);
+    const [people, presets, fresh] = await Promise.all([shiftPeople(b, monday, dil), loadShiftPresets(b.id, db()), weekCellsByRef(b.id, monday)]);
     const days = weekDays(monday);
     const targets: ShiftTarget[] = [];
     for (const k of input.kisiler) {
-      const person = pickPerson(people, k.kisi);
+      const person = pickPerson(people, k.kisi, dil);
       if (targets.some((t) => t.ref === person.ref)) throw new ToolInputError(`${cleanName(person.name)} iki kez verildi; günlerini tek kişide birleştir.`);
       if (new Set(k.gunler.map((g) => g.gun)).size !== k.gunler.length) throw new ToolInputError(`${cleanName(person.name)} için aynı gün iki kez verildi.`);
       const old = fresh.get(person.ref)?.cells ?? Array<ShiftCell | null>(7).fill(null);
@@ -1445,17 +1478,17 @@ const shiftWeekWrite: OpPreview<"vardiya_hafta_yaz", BatchArgs, BatchBefore> = {
       }
       targets.push({ ref: person.ref, name: fresh.get(person.ref)?.name ?? person.name, old, next });
     }
-    const plan = await batchPlan(b, monday, targets, "Bu kişilerin bu günleri zaten böyle", ctx.now, undefined, ctx.role !== "manager");
+    const plan = await batchPlan(b, monday, targets, "Bu kişilerin bu günleri zaten böyle", ctx.now, undefined, ctx.role !== "manager", dil);
     const n = plan.diff.changed.length;
     return {
       card: {
-        title: `${n} kişinin vardiyası ayarlanacak (${b.name}, ${weekLabel(monday)})`,
-        subject: `${n} kişi · ${plan.diff.cells} hücre`,
+        title: m.vardiya.baslikToplu(n, b.name, weekLabel(monday, dil)),
+        subject: m.kisiHucre(n, plan.diff.cells),
         branch: b.name,
-        day: weekLabel(monday),
+        day: weekLabel(monday, dil),
         lines: plan.diff.lines,
         effects: ["personel"],
-        undo: BATCH_UNDO,
+        undo: m.vardiya.geriToplu,
         undoable: true,
         warnings: plan.warnings,
         money: plan.money,
@@ -1472,11 +1505,12 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
   args: batchArgs,
   before: batchBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hafta_kopyala");
+    const { m, dil } = yazi(ctx.dil);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hafta_kopyala", dil);
     const from = weekStart(input.kaynakHafta);
     const monday = weekStart(input.hedefHafta);
     if (from === monday) throw new ToolInputError("Kaynak ve hedef aynı hafta; kopyalanacak bir şey yok.");
-    const [source, target, people] = await Promise.all([weekCellsByRef(b.id, from), weekCellsByRef(b.id, monday), shiftPeople(b, monday)]);
+    const [source, target, people] = await Promise.all([weekCellsByRef(b.id, from), weekCellsByRef(b.id, monday), shiftPeople(b, monday, dil)]);
     if (![...source.values()].some((r) => r.cells.some(Boolean))) throw new ToolInputError(`${weekLabel(from)} haftasının planı boş (${b.name}); kopyalanacak bir şey yok.`);
     // Hesabı artık bu şubede vardiyaya yazılamayan kişi (pasif, başka şubeye kilitli, vardiya rolü değil) kopyalanmaz: geçen
     // haftanın planı onu bugün çalışabilir kılmaz ("Kişi ekle" ve taslakla aynı kural, shiftCandidate)
@@ -1498,19 +1532,19 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
       const next = row.cells.map((c, i) => c ?? (input.bosOlanlarBosaltilsin ? null : old[i]));
       targets.push({ ref, name: uid !== null ? (current.get(ref) ?? row.name) : row.name, old, next });
     }
-    const plan = await batchPlan(b, monday, targets, `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`, ctx.now, "Bütün haftayı kopyalamak için Vardiya ekranındaki “Geçen haftayı kopyala”yı kullanın (yalnız boş hücrelere kopyalar) ya da vardiya_hafta_yaz ile kişi kişi isteyin.", ctx.role !== "manager");
-    if (skipped.length) plan.warnings.unshift(`Kopyalanmayan (hesabı bu şubede vardiyaya yazılamıyor): ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? ` ve ${skipped.length - 5} kişi daha` : ""}.`);
-    if (!input.bosOlanlarBosaltilsin) plan.warnings.push("Kaynakta boş olan günler hedefte olduğu gibi kalır; kaynakta olmayan kişilere dokunulmaz.");
+    const plan = await batchPlan(b, monday, targets, `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`, ctx.now, "Bütün haftayı kopyalamak için Vardiya ekranındaki “Geçen haftayı kopyala”yı kullanın (yalnız boş hücrelere kopyalar) ya da vardiya_hafta_yaz ile kişi kişi isteyin.", ctx.role !== "manager", dil);
+    if (skipped.length) plan.warnings.unshift(skipped.length > 5 ? m.vardiya.kopyalanmayanFazla(skipped.slice(0, 5).join(", "), skipped.length - 5) : m.vardiya.kopyalanmayan(skipped.join(", ")));
+    if (!input.bosOlanlarBosaltilsin) plan.warnings.push(m.vardiya.kaynakBos);
     const n = plan.diff.changed.length;
     return {
       card: {
-        title: `${weekLabel(from)} vardiyası ${weekLabel(monday)} haftasına kopyalanacak (${b.name})`,
-        subject: `${n} kişi · ${plan.diff.cells} hücre`,
+        title: m.vardiya.baslikKopya(weekLabel(from, dil), weekLabel(monday, dil), b.name),
+        subject: m.kisiHucre(n, plan.diff.cells),
         branch: b.name,
-        day: weekLabel(monday),
+        day: weekLabel(monday, dil),
         lines: plan.diff.lines,
         effects: ["personel"],
-        undo: BATCH_UNDO,
+        undo: m.vardiya.geriToplu,
         undoable: true,
         warnings: plan.warnings,
         money: plan.money,
@@ -1527,24 +1561,25 @@ const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
   args: batchArgs,
   before: batchBefore,
   async preview(input, ctx) {
+    const { m, dil } = yazi(ctx.dil);
     askWeek(ctx, [input.gun], true, []);
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_gun_bosalt");
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_gun_bosalt", dil);
     const monday = weekStart(input.gun);
     const i = weekDays(monday).indexOf(input.gun);
     const fresh = await weekCellsByRef(b.id, monday);
     const targets: ShiftTarget[] = [...fresh].flatMap(([ref, row]) => (row.cells[i] ? [{ ref, name: row.name, old: row.cells, next: row.cells.map((c, k) => (k === i ? null : c)) }] : []));
-    const plan = await batchPlan(b, monday, targets, `${dayLong(input.gun, i)} planda kimse yok`, ctx.now, undefined, ctx.role !== "manager");
+    const plan = await batchPlan(b, monday, targets, `${dayLong(input.gun, i)} planda kimse yok`, ctx.now, undefined, ctx.role !== "manager", dil);
     const gun = { date: input.gun, refs: plan.diff.changed.map((t) => t.ref) };
     const n = plan.diff.changed.length;
     return {
       card: {
-        title: `${dayLong(input.gun, i)} vardiyası boşaltılacak (${b.name}, ${n} kişi)`,
-        subject: `${n} kişi`,
+        title: m.vardiya.baslikBosalt(dayLong(input.gun, i, dil), b.name, n),
+        subject: m.kisi(n),
         branch: b.name,
-        day: dayLong(input.gun, i),
+        day: dayLong(input.gun, i, dil),
         lines: plan.diff.lines,
         effects: ["personel"],
-        undo: BATCH_UNDO,
+        undo: m.vardiya.geriToplu,
         undoable: true,
         warnings: plan.warnings,
         money: plan.money,
@@ -1559,7 +1594,6 @@ const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
 
 // ---------------------------------------------------------------- Personel (AS1-5)
 
-const STAFF_KIND_LABEL = { full_time: "Tam zamanlı", part_time: "Part-time" } as const;
 const zYm = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 /**
  * Personel kartlarının "bu ay"ı: Türkiye saatiyle takvim ayı, Maaşlar ekranı ve dar eylemlerle (hireStaff, setStaffPay,
@@ -1573,15 +1607,16 @@ function monthSpan(from: string, to: string): string[] {
   return out;
 }
 /** Kapalı ay denetimi ayın ilk günüyle (docs/DONEM-KAPANISI.md: kapalı ayın her günü kapalıdır) */
-const closedMonths = (months: readonly string[]) => closedMonthRefusal(months.map((m) => `${m}-01`));
+const closedMonths = (months: readonly string[], dil: Dil = "tr") => closedMonthRefusal(months.map((m) => `${m}-01`), dil);
 /** Ücret satırı: kişiye bağlı, yalnız kartta (modele giden özette değeri yazılmaz) */
-const payLine = (label: string, to: number, from?: number): OpCardLine => ({ label, ...(from === undefined ? {} : { from: tl(from, 2) }), to: tl(to, 2), personal: true });
+const payLine = (tl: ParaBicimi["tl"], label: string, to: number, from?: number): OpCardLine => ({ label, ...(from === undefined ? {} : { from: tl(from, 2) }), to: tl(to, 2), personal: true });
 
 /** Seçenekte kişiyi ayıran bilgi: şube, çalışma türü, başladığı ay (tutar yazılmaz) */
-function staffHint(r: StaffRow, branches: readonly BranchRow[]): string {
-  const b = branches.find((x) => x.id === r.branchId)?.name ?? "şubesiz";
-  const kind = STAFF_KIND_LABEL[r.kind] ?? r.kind;
-  const range = [r.startMonth ? `${monthLabel(r.startMonth)} başladı` : null, r.endMonth ? `son ay ${monthLabel(r.endMonth)}` : null].filter(Boolean).join(", ");
+function staffHint(r: StaffRow, branches: readonly BranchRow[], dil: Dil = "tr"): string {
+  const { m: { personel: m }, monthLabel } = yazi(dil);
+  const b = branches.find((x) => x.id === r.branchId)?.name ?? m.subesiz;
+  const kind = m.tur[r.kind] ?? r.kind;
+  const range = [r.startMonth ? m.basladi(monthLabel(r.startMonth)) : null, r.endMonth ? m.sonAy(monthLabel(r.endMonth)) : null].filter(Boolean).join(", ");
   return [b, kind, range].filter(Boolean).join(", ");
 }
 
@@ -1593,9 +1628,9 @@ function staffHint(r: StaffRow, branches: readonly BranchRow[]): string {
 async function pickStaff(input: { sube?: string; kisi: string }, ctx: PreviewCtx, cikti: CiktiAdi, keep: (r: StaffRow) => boolean, hint: string): Promise<{ row: StaffRow; branch: BranchRow }> {
   const all = toplamaSubeleri(ctx.branches);
   const scoped = !!input.sube || all.some((b) => b.id === ctx.scope);
-  const pool = scoped ? [physicalBranch(input.sube, ctx.scope, ctx.branches, cikti)] : all;
+  const pool = scoped ? [physicalBranch(input.sube, ctx.scope, ctx.branches, cikti, ctx.dil)] : all;
   const rows = (await staffOfBranches(pool.map((b) => b.id))).filter(keep);
-  const row = pickByName(rows, input.kisi, (r) => r.name, "Kişi", hint, { field: "kisi", text: `“${cleanName(input.kisi, 40)}” kim?`, detail: (r) => staffHint(r, ctx.branches) });
+  const row = pickByName(rows, input.kisi, (r) => r.name, "Kişi", hint, { field: "kisi", text: onizlemeMetin(ctx.dil ?? "tr").soru.kim(cleanName(input.kisi, 40)), detail: (r) => staffHint(r, ctx.branches, ctx.dil) }, ctx.dil);
   const branch = ctx.branches.find((b) => b.id === row.branchId);
   if (!branch) throw new ToolInputError("Kişinin şubesi bulunamadı; Maaşlar ekranında bakın.");
   paraKartiKapisi(cikti, branch.id, ctx.branches);
@@ -1615,7 +1650,6 @@ function payrollMoney(rows: readonly { month: string; before: number | null; aft
   }
   return { money, unknown };
 }
-const PAYROLL_UNKNOWN = "Bordro bu ayı hesaplamıyor (hesap dönemi başlamadan önceki ay): maliyet farkı kartta yok.";
 
 // İşe giriş
 
@@ -1640,7 +1674,9 @@ const staffHire: OpPreview<"personel_ise_giris", z.output<typeof hireArgs>, z.ou
   args: hireArgs,
   before: hireBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:personel_ise_giris");
+    const { m, e, dil, tl, monthLabel, yesNo } = yazi(ctx.dil);
+    const g = m.personel.giris;
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:personel_ise_giris", dil);
     const name = plainText(input.kisi);
     if (!name || name.length < 2) throw new ToolInputError("Kişinin adı boş.");
     if (name.length > 80) throw new ToolInputError("Kişinin adı en çok 80 karakter olur.");
@@ -1648,10 +1684,10 @@ const staffHire: OpPreview<"personel_ise_giris", z.output<typeof hireArgs>, z.ou
     if (kind === "full_time" && input.gunlukUcret !== undefined) throw new ToolInputError("Tam zamanlıda günlük ücret verilmez; aylık net maaşı ver.");
     if (kind === "part_time" && input.netMaas !== undefined) throw new ToolInputError("Part-time'da net maaş verilmez; günlük ücreti ver.");
     if (kind === "full_time" && input.netMaas === undefined) {
-      throw new QuestionError(`${name} için aylık net maaş söylenmedi. Kullanıcıya sor; tutarı kendin yazma.`, question("netMaas", `${name}: aylık net maaş kaç ₺?`, []));
+      throw new QuestionError(`${name} için aylık net maaş söylenmedi. Kullanıcıya sor; tutarı kendin yazma.`, question("netMaas", m.soru.netMaas(name), []));
     }
     if (kind === "part_time" && input.gunlukUcret === undefined) {
-      throw new QuestionError(`${name} için günlük ücret söylenmedi. Kullanıcıya sor; tutarı kendin yazma.`, question("gunlukUcret", `${name}: günlük ücret kaç ₺?`, []));
+      throw new QuestionError(`${name} için günlük ücret söylenmedi. Kullanıcıya sor; tutarı kendin yazma.`, question("gunlukUcret", m.soru.gunlukUcret(name), []));
     }
     const cur = thisMonth(ctx);
     const start = input.baslangicAyi ?? cur;
@@ -1669,43 +1705,43 @@ const staffHire: OpPreview<"personel_ise_giris", z.output<typeof hireArgs>, z.ou
     // Yeni kişinin kimliği yok: modelde uydurma (eksi) kimlikle, öteki her şey bugünkü veriyle
     const fake = { id: -1, name, kind, userId: null, personRef: null, startMonth: start, endMonth: null, branchId: b.id } as const;
     const costs = await payrollCosts(b.id, fake.id, { staff: staffAsModel(fake, timeline, cur), timeline }, [start], false);
-    const { money, unknown } = payrollMoney(costs, (m) => `${monthLabel(m)} bordro maliyeti (işveren)`);
+    const { money, unknown } = payrollMoney(costs, (ay) => m.personel.bordro(monthLabel(ay)));
     const same = await sameNameCount(b.id, name);
     const lines: OpCardLine[] = [
-      { label: "Kişi", to: name },
-      { label: "Çalışma türü", to: STAFF_KIND_LABEL[kind] },
-      kind === "full_time" ? payLine("Net maaş (aylık)", pay.netSalary) : payLine("Günlük ücret", pay.dailyWage),
+      { label: e.kisi, to: name },
+      { label: e.calismaTuru, to: m.personel.tur[kind] },
+      kind === "full_time" ? payLine(tl, e.netMaas, pay.netSalary) : payLine(tl, e.gunlukUcret, pay.dailyWage),
     ];
-    if (input.ekOdeme !== undefined) lines.push(payLine("Ek ödeme (aylık)", pay.extras));
-    lines.push({ label: "Yemek kartı", to: yesNo(pay.mealCard) }, { label: "Başladığı ay", to: monthLabel(start) }, { label: "Vardiya bağlantısı", to: "Yok (Maaşlar ekranından bağlanır)" });
-    const warnings = [`Maaşı ${monthLabel(start)} ve sonrasında Gelir-gider'e, nakit planına ve bordroya girer; önceki aylar değişmez.`];
-    if (same) warnings.unshift(`${b.name} şubesinde bu adla bir kişi zaten var: iki kez eklemediğinizden emin olun.`);
-    if (start < cur) warnings.push(`Başladığı ay geçmiş bir ay (${monthLabel(start)}): o ayın maaş hesabı da değişir.`);
-    if (kind === "part_time") warnings.push("Part-time ücreti Vardiya'da çağrıldığı günle hesaplanır: kişi Maaşlar ekranından Vardiya'ya bağlanana dek ücreti hesaba girmez.");
-    if (unknown) warnings.push(PAYROLL_UNKNOWN);
+    if (input.ekOdeme !== undefined) lines.push(payLine(tl, e.ekOdeme, pay.extras));
+    lines.push({ label: e.yemekKarti, to: yesNo(pay.mealCard) }, { label: e.basladigiAy, to: monthLabel(start) }, { label: e.vardiyaBaglantisi, to: g.baglantiYok });
+    const warnings = [g.uyari(monthLabel(start))];
+    if (same) warnings.unshift(g.ayni(b.name));
+    if (start < cur) warnings.push(g.gecmisAy(monthLabel(start)));
+    if (kind === "part_time") warnings.push(g.partTime);
+    if (unknown) warnings.push(m.personel.bordroBilinmiyor);
     return {
       card: {
-        title: `${name} maaş listesine eklenecek (${b.name}, ${monthLabel(start)} itibarıyla)`,
+        title: g.baslik(name, b.name, monthLabel(start)),
         subject: name,
         branch: b.name,
         day: monthLabel(start),
         lines,
         effects: ["gelirGider", "nakit"],
         money,
-        undo: "Asistan geri almaz (silme): Maaşlar › kişi › Sil; ya da son çalıştığı ayı girin.",
+        undo: g.geri,
         undoable: false,
         warnings,
         // Yüksek risk (§ 4.7): Onayla'dan sonra ücret yeniden yazılır
-        confirmAmounts: [kind === "full_time" ? { label: "Net maaş (aylık)", amount: pay.netSalary } : { label: "Günlük ücret", amount: pay.dailyWage }],
+        confirmAmounts: [kind === "full_time" ? { label: e.netMaas, amount: pay.netSalary } : { label: e.gunlukUcret, amount: pay.dailyWage }],
       },
       args: { branchId: b.id, name, kind, ...pay, startMonth: start },
       before: { sameName: same },
       branch: b.id,
     };
   },
-  async stale(args, before) {
-    if ((await sameNameCount(args.branchId, args.name)) !== before.sameName) return "Bu şubeye bu adla bir kişi bu arada eklendi; Maaşlar ekranında bakın.";
-    return closedMonths(monthSpan(args.startMonth, currentMonthTR()));
+  async stale(args, before, dil = "tr") {
+    if ((await sameNameCount(args.branchId, args.name)) !== before.sameName) return onizlemeMetin(dil).personel.giris.degisti;
+    return closedMonths(monthSpan(args.startMonth, currentMonthTR()), dil);
   },
 };
 
@@ -1723,12 +1759,14 @@ function leaveMonths(oldEnd: string | null, newEnd: string | null, cur: string):
 }
 
 /** Son ayın değişmesi kapalı ayı değiştiriyorsa reddin metni (yalnız Geri al okur: endStaff kapalı aya bakmaz); yoksa null */
-export const leaveRefusal = (from: string | null, to: string | null) => closedMonths(leaveMonths(from, to, currentMonthTR()));
+export const leaveRefusal = (from: string | null, to: string | null, dil: Dil = "tr") => closedMonths(leaveMonths(from, to, currentMonthTR()), dil);
 
 const staffLeave: OpPreview<"personel_bitis_ayi", z.output<typeof leaveArgs>, z.output<typeof leaveBefore>> = {
   args: leaveArgs,
   before: leaveBefore,
   async preview(input, ctx) {
+    const { m, e, monthLabel } = yazi(ctx.dil);
+    const c = m.personel.cikis;
     const cur = thisMonth(ctx);
     const prev = shiftMonth(cur, -1);
     const end = input.sonAy;
@@ -1747,25 +1785,25 @@ const staffLeave: OpPreview<"personel_bitis_ayi", z.output<typeof leaveArgs>, z.
     const fresh = await staffPayOf(row.id);
     if (!fresh) throw new ToolInputError("Kişi bulunamadı.");
     const costs = await payrollCosts(branch.id, row.id, { staff: staffAsModel({ ...row, endMonth: end }, fresh.timeline, cur), timeline: fresh.timeline }, [first]);
-    const { money, unknown } = payrollMoney(costs, (m) => `${monthLabel(m)} ve sonrası bordro maliyeti (işveren, aylık)`);
+    const { money, unknown } = payrollMoney(costs, (ay) => m.personel.bordroSonrasi(monthLabel(ay)));
     const lines: OpCardLine[] = [
-      { label: "Kişi", to: name },
-      { label: "Son çalıştığı ay", from: row.endMonth ? monthLabel(row.endMonth) : "Yok (çalışıyor)", to: end ? monthLabel(end) : "Yok (yeniden çalışıyor)", danger: end !== null || undefined },
-      { label: "Maaş hesabı", to: end ? `${monthLabel(shiftMonth(end, 1))} ve sonrasında girmez` : `${monthLabel(first)} ve sonrasında yeniden girer` },
-      { label: "Çalışma türü", to: STAFF_KIND_LABEL[row.kind] ?? row.kind },
+      { label: e.kisi, to: name },
+      { label: e.sonAy, from: row.endMonth ? monthLabel(row.endMonth) : c.calisiyor, to: end ? monthLabel(end) : c.yeniden, danger: end !== null || undefined },
+      { label: e.maasHesabi, to: end ? c.girmez(monthLabel(shiftMonth(end, 1))) : c.girer(monthLabel(first)) },
+      { label: e.calismaTuru, to: m.personel.tur[row.kind] ?? row.kind },
     ];
-    const warnings = ["Kişi silinmez: Maaşlar'da kalır, önceki aylar değişmez."];
-    if (unknown) warnings.push(PAYROLL_UNKNOWN);
+    const warnings = [c.uyari];
+    if (unknown) warnings.push(m.personel.bordroBilinmiyor);
     return {
       card: {
-        title: end ? `${name} için son çalıştığı ay ${monthLabel(end)} olacak (${branch.name})` : `${name} için bitiş ayı kaldırılacak (${branch.name})`,
+        title: end ? c.baslik(name, monthLabel(end), branch.name) : c.baslikKaldir(name, branch.name),
         subject: name,
         branch: branch.name,
         day: end ? monthLabel(end) : monthLabel(first),
         lines,
         effects: ["gelirGider", "nakit"],
         money,
-        undo: "Sonuç kartındaki Geri al eski son ayı geri yazar (bu arada değişmediyse).",
+        undo: c.geri,
         undoable: true,
         warnings,
       },
@@ -1774,11 +1812,12 @@ const staffLeave: OpPreview<"personel_bitis_ayi", z.output<typeof leaveArgs>, z.
       branch: branch.id,
     };
   },
-  async stale(args, before) {
+  async stale(args, before, dil = "tr") {
+    const { personel: m } = onizlemeMetin(dil);
     const now = await staffPayOf(args.id);
-    if (!now) return "Kişi bulunamadı.";
-    if (now.row.startMonth !== before.startMonth || now.row.endMonth !== before.endMonth) return "Kişinin başladığı ya da son çalıştığı ay bu arada değişti; Maaşlar ekranında bakın.";
-    return leaveRefusal(before.endMonth, args.endMonth);
+    if (!now) return m.yok;
+    if (now.row.startMonth !== before.startMonth || now.row.endMonth !== before.endMonth) return m.ayDegisti;
+    return leaveRefusal(before.endMonth, args.endMonth, dil);
   },
 };
 
@@ -1808,11 +1847,13 @@ const staffPay: OpPreview<"personel_ucret_degistir", z.output<typeof payArgs>, z
   args: payArgs,
   before: payBefore,
   async preview(input, ctx) {
+    const { m, e, dil, tl, monthLabel } = yazi(ctx.dil);
+    const u = m.personel.ucret;
     const cur = thisMonth(ctx);
     const month = input.ay ?? cur;
     // "Bu aydan itibaren mi, yalnız bu ay mı": sade istekte kapsam söylenmediyse kart yerine soru (şube sorusundan önce)
     ask(
-      monthAmbiguity({ turns: ctx.turns, month, names: [input.kisi, ...branchNames(ctx), ...PAY_WORDS], topic: PAY_CHANGE }),
+      monthAmbiguity({ turns: ctx.turns, month, names: [input.kisi, ...branchNames(ctx), ...PAY_WORDS], topic: PAY_CHANGE, dil }),
       (options) => `Kullanıcı ücret değişikliğinin kapsamını söylemedi. Kullanıcıya sor (${options}); kendin seçme.`,
     );
     const prev = shiftMonth(cur, -1);
@@ -1834,40 +1875,40 @@ const staffPay: OpPreview<"personel_ucret_degistir", z.output<typeof payArgs>, z
     const after = shiftMonth(month, 1);
     const last = row.endMonth !== null && row.endMonth < after;
     const costs = await payrollCosts(branch.id, row.id, { staff: staffAsModel(row, next, cur), timeline: next }, [month]);
-    const { money, unknown } = payrollMoney(costs, (m) => (args.onlyMonth ? `Yalnız ${monthLabel(m)} bordro maliyeti (işveren)` : `${monthLabel(m)} ve sonrası bordro maliyeti (işveren, aylık)`));
-    const lines: OpCardLine[] = [{ label: "Kişi", to: name }];
-    if (input.netMaas !== undefined) lines.push(payLine("Net maaş (aylık)", will.netSalary, was.netSalary));
-    if (input.gunlukUcret !== undefined) lines.push(payLine("Günlük ücret", will.dailyWage, was.dailyWage));
-    if (input.ekOdeme !== undefined) lines.push(payLine("Ek ödeme (aylık)", will.extras, was.extras));
+    const { money, unknown } = payrollMoney(costs, (ay) => (args.onlyMonth ? m.personel.bordroYalniz(monthLabel(ay)) : m.personel.bordroSonrasi(monthLabel(ay))));
+    const lines: OpCardLine[] = [{ label: e.kisi, to: name }];
+    if (input.netMaas !== undefined) lines.push(payLine(tl, e.netMaas, will.netSalary, was.netSalary));
+    if (input.gunlukUcret !== undefined) lines.push(payLine(tl, e.gunlukUcret, will.dailyWage, was.dailyWage));
+    if (input.ekOdeme !== undefined) lines.push(payLine(tl, e.ekOdeme, will.extras, was.extras));
     lines.push({
-      label: "Geçerli olduğu aylar",
+      label: e.gecerliAylar,
       to: args.onlyMonth
         ? last
-          ? `Yalnız ${monthLabel(month)} (son çalıştığı ay)`
-          : `Yalnız ${monthLabel(month)}; ${monthLabel(after)} ve sonrası eski tutarla`
-        : `${monthLabel(month)} ve sonrası; önceki aylar eski tutarla`,
+          ? u.yalnizSon(monthLabel(month))
+          : u.yalniz(monthLabel(month), monthLabel(after))
+        : u.sonrasi(monthLabel(month)),
     });
-    const warnings = ["Maaş geçmişine yazılır (Maaşlar › kişi › geçmiş); önceki aylar değişmez."];
+    const warnings = [u.uyari];
     const planned = fresh.timeline.versions.find((v) => v.fromMonth > (args.onlyMonth ? after : month));
-    if (planned) warnings.push(`Kişinin ${monthLabel(planned.fromMonth)} için girilmiş bir ücret değişikliği daha var: o ay ve sonrası o tutarla kalır.`);
-    if (month < cur) warnings.push(`Geçen ayın ücreti değişiyor: ${monthLabel(month)} maaş hesabı ve bordrosu da değişir.`);
-    if (row.kind === "part_time") warnings.push("Part-time ücreti Vardiya'da çağrıldığı günle hesaplanır; bordro farkı o ayın planına göre.");
-    if (unknown) warnings.push(PAYROLL_UNKNOWN);
+    if (planned) warnings.push(u.planli(monthLabel(planned.fromMonth)));
+    if (month < cur) warnings.push(u.gecenAy(monthLabel(month)));
+    if (row.kind === "part_time") warnings.push(u.partTime);
+    if (unknown) warnings.push(m.personel.bordroBilinmiyor);
     const confirmAmounts = [
-      ...(input.netMaas !== undefined ? [{ label: "Yeni net maaş (aylık)", amount: will.netSalary }] : []),
-      ...(input.gunlukUcret !== undefined ? [{ label: "Yeni günlük ücret", amount: will.dailyWage }] : []),
-      ...(input.ekOdeme !== undefined ? [{ label: "Yeni ek ödeme (aylık)", amount: will.extras }] : []),
+      ...(input.netMaas !== undefined ? [{ label: e.yeniNetMaas, amount: will.netSalary }] : []),
+      ...(input.gunlukUcret !== undefined ? [{ label: e.yeniGunlukUcret, amount: will.dailyWage }] : []),
+      ...(input.ekOdeme !== undefined ? [{ label: e.yeniEkOdeme, amount: will.extras }] : []),
     ];
     return {
       card: {
-        title: `${name} için ücret değişecek (${branch.name}, ${args.onlyMonth ? `yalnız ${monthLabel(month)}` : `${monthLabel(month)} itibarıyla`})`,
+        title: args.onlyMonth ? u.baslikYalniz(name, branch.name, monthLabel(month)) : u.baslik(name, branch.name, monthLabel(month)),
         subject: name,
         branch: branch.name,
         day: monthLabel(month),
         lines,
         effects: ["gelirGider", "nakit"],
         money,
-        undo: "Sonuç kartındaki Geri al önceki ücreti geri yazar (bu arada değişmediyse).",
+        undo: u.geri,
         undoable: true,
         warnings,
         // Yüksek risk (§ 4.7): Onayla'dan sonra yeni tutar yeniden yazılır
@@ -1878,12 +1919,13 @@ const staffPay: OpPreview<"personel_ucret_degistir", z.output<typeof payArgs>, z
       branch: branch.id,
     };
   },
-  async stale(args, before) {
+  async stale(args, before, dil = "tr") {
+    const { personel: m } = onizlemeMetin(dil);
     const now = await staffPayOf(args.id);
-    if (!now) return "Kişi bulunamadı.";
-    if (now.row.startMonth !== before.startMonth || now.row.endMonth !== before.endMonth) return "Kişinin başladığı ya da son çalıştığı ay bu arada değişti; Maaşlar ekranında bakın.";
-    if (!sameTimeline(now.timeline, before.timeline)) return "Kişinin ücreti bu arada değişti; Maaşlar ekranında bakın.";
-    return closedMonths(payPlan(before.timeline, before, args, currentMonthTR()).past);
+    if (!now) return m.yok;
+    if (now.row.startMonth !== before.startMonth || now.row.endMonth !== before.endMonth) return m.ayDegisti;
+    if (!sameTimeline(now.timeline, before.timeline)) return m.ucret.degisti;
+    return closedMonths(payPlan(before.timeline, before, args, currentMonthTR()).past, dil);
   },
 };
 
@@ -1947,11 +1989,12 @@ const recipeProposal: OpPreview<"recete_degisikligi_oner", z.output<typeof recip
   args: recipeArgs,
   before: recipeBefore,
   async preview(input, ctx) {
+    const { m, e, dil, tl, dayText, miktar } = yazi(ctx.dil);
     const products = await db()
       .select({ id: s.products.id, name: s.products.name, size: s.products.size, price: s.products.price })
       .from(s.products)
       .where(eq(s.products.active, true));
-    const p = pickProduct(products, input.urun, input.boy, "Adını ara ile bulun.");
+    const p = pickProduct(products, input.urun, input.boy, "Adını ara ile bulun.", dil);
     const label = cleanName(productLabel(p), 120);
     const recipe = await recipeOf(p.id);
     if (!recipe) throw new ToolInputError("Ürün bulunamadı.");
@@ -1964,7 +2007,8 @@ const recipeProposal: OpPreview<"recete_degisikligi_oner", z.output<typeof recip
       (r) => r.name,
       "Hammadde",
       "Adını ara ile bulun.",
-      { field: "hammadde", text: "Hangi hammadde?" },
+      { field: "hammadde", text: m.soru.hammadde },
+      dil,
     );
     const ingName = cleanName(ing.name, 80);
     const at = recipe.items.flatMap((x, i) => (x.ingredientId === ing.id ? [i] : []));
@@ -1991,33 +2035,33 @@ const recipeProposal: OpPreview<"recete_degisikligi_oner", z.output<typeof recip
       }
       const cost = priceProduct(calc.product, lines, model.settings).cost;
       const st = model.settings;
-      costLines.push({ label: "Birim maliyet (onaylanırsa)", from: tl(calc.cost, 2), to: tl(cost, 2) });
-      money.push({ label: "Birim maliyet (adet başına, onaylanırsa)", delta: cost - calc.cost });
+      costLines.push({ label: m.recete.maliyet, from: tl(calc.cost, 2), to: tl(cost, 2) });
+      money.push({ label: m.recete.paraMaliyet, delta: cost - calc.cost });
       if (p.price > 0) {
-        money.push({ label: "Net kâr (adet başına, KDV ve komisyon sonrası; onaylanırsa)", delta: priceEconomics(p.price, cost, st).unitProfit - priceEconomics(p.price, calc.cost, st).unitProfit });
+        money.push({ label: m.recete.paraNet, delta: priceEconomics(p.price, cost, st).unitProfit - priceEconomics(p.price, calc.cost, st).unitProfit });
       }
     }
     const message = plainText(input.aciklama);
     const lines: OpCardLine[] = [
-      { label: "Ürün", to: label },
-      { label: ingName, from: old ? qtyLabel(old) : "Reçetede yok", to: `${num(input.miktar, 3)} ${ing.unit}`.trim() },
+      { label: e.urun, to: label },
+      { label: ingName, from: old ? qtyLabel(old, dil) : m.recete.recetedeYok, to: miktar(input.miktar, ing.unit).trim() },
       ...costLines,
     ];
-    if (message) lines.push({ label: "Açıklama", to: message });
-    const warnings = ["Reçete şimdi değişmez: öneri Onaylar'a düşer; yönetici karşılaştırıp onaylayınca reçete ve maliyet değişir."];
-    if (old?.qtyExpr) warnings.push(`Bu satırın miktarı formüldü (${old.qtyExpr.replace(/^=/, "")}): öneri formülün yerine sabit miktar yazar.`);
-    if (!old && !(model.unitCost.get(ing.id) ?? 0)) warnings.push(`${ingName} fiyatı yok: maliyet farkı eksik görünür.`);
+    if (message) lines.push({ label: e.aciklama, to: message });
+    const warnings = [m.recete.uyari];
+    if (old?.qtyExpr) warnings.push(m.recete.formul(old.qtyExpr.replace(/^=/, "")));
+    if (!old && !(model.unitCost.get(ing.id) ?? 0)) warnings.push(m.recete.fiyatsiz(ingName));
     const [last] = await db().select({ n: max(s.recipeChangeRequests.id) }).from(s.recipeChangeRequests);
     return {
       card: {
-        title: `${label} reçetesi için öneri: ${ingName} ${num(input.miktar, 3)} ${ing.unit}`.trim(),
+        title: m.recete.baslik(label, ingName, miktar(input.miktar, ing.unit)).trim(),
         subject: label,
-        branch: "İşletme geneli (reçete ortak)",
+        branch: m.recete.ortak,
         day: dayText(today(ctx)),
         lines,
         effects: [],
         money,
-        undo: "Sonuç kartındaki Geri al öneriyi geri çeker (onaylanmadıysa).",
+        undo: m.recete.geri,
         undoable: true,
         warnings,
       },
@@ -2028,11 +2072,12 @@ const recipeProposal: OpPreview<"recete_degisikligi_oner", z.output<typeof recip
       reads: [...new Set([...items.map((i) => `hammadde:${i.ingredientId}`)])],
     };
   },
-  async stale(args, before) {
+  async stale(args, before, dil = "tr") {
+    const m = onizlemeMetin(dil);
     const now = await recipeOf(args.productId);
-    if (!now) return "Ürün bulunamadı.";
-    if (!sameRecipeLines(now.items, before.items) || (now.note ?? null) !== (before.note ?? null)) return "Ürünün reçetesi bu arada değişti; Reçeteler ekranında bakın.";
-    return (await pendingProposal(args.productId, args.userId)) ? "Bu ürün için bu arada bekleyen bir öneri açıldı; Onaylar'da bakın." : null;
+    if (!now) return m.fiyat.yok;
+    if (!sameRecipeLines(now.items, before.items) || (now.note ?? null) !== (before.note ?? null)) return m.recete.degisti;
+    return (await pendingProposal(args.productId, args.userId)) ? m.recete.bekleyen : null;
   },
 };
 
@@ -2072,7 +2117,8 @@ const stockCount: OpPreview<"sayim_miktari", z.output<typeof countArgs>, z.outpu
   args: countArgs,
   before: countBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:sayim_miktari");
+    const { m, e, dil, monthLabel, miktar } = yazi(ctx.dil);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:sayim_miktari", dil);
     const cur = thisMonth(ctx);
     const prevMonth = shiftMonth(cur, -1);
     const month = input.ay ?? cur;
@@ -2103,38 +2149,38 @@ const stockCount: OpPreview<"sayim_miktari", z.output<typeof countArgs>, z.outpu
     const listed = rows.filter((i) => isCountable(i, inUse.has(i.id)) && (!i.countFrom || i.countFrom <= month || counted.has(i.id)));
     const ing = pickByName(listed, input.hammadde, (r) => r.name, "Malzeme", "Stok sayımı listesindeki adıyla yazın; listede olmayan malzeme bu kartla sayılmaz.", {
       field: "hammadde",
-      text: "Hangi malzeme?",
-    });
+      text: m.soru.malzeme,
+    }, dil);
     const name = cleanName(ing.name, 80);
     const unit = ing.countUnit!;
     const prev = counted.get(ing.id) ?? null;
     if (prev && (prev.factor ?? countFactor(unit)) !== countFactor(unit)) {
       throw new ToolInputError(`${name} malzemesinin sayım birimi bu sayımdan sonra değişti; miktarı Stok sayımı ekranından düzeltin. Kart açılmadı.`);
     }
-    const qtyText = (q: number) => `${num(q, 3)} ${unit}`;
+    const qtyText = (q: number) => miktar(q, unit);
     if (prev && Math.abs(prev.qty - input.miktar) < 1e-9) throw NO_CHANGE(`${name} ${monthLabel(month)} sayımında zaten ${qtyText(prev.qty)}`);
-    const warnings = [`Miktar sayım biriminde (${unit}); kontrol edin.`];
-    if (month < cur) warnings.unshift(`Geçen ayın (${monthLabel(month)}) sayımı değişiyor: o ayın ay sonu stoğu ve sonraki ayın devri yeniden hesaplanır.`);
+    const warnings = [m.sayim.birim(birimAdi(unit, dil))];
+    if (month < cur) warnings.unshift(m.sayim.gecenAy(monthLabel(month)));
     // Yönetici mühürlü ayı değiştirebilir (eylemin kuralı); ekranın uyarısı kartta da: düzeltme deftere kendiliğinden geçmez
     if (level === "admin") {
       const seal = (await sealedClosingsOf(db(), month)).find((x) => x.branchId === b.id);
-      if (seal) warnings.unshift(sealedCountNotice(b.name, seal.span).text);
+      if (seal) warnings.unshift(sealedCountNotice(b.name, seal.span, dil).text);
     }
     const lines: OpCardLine[] = [
-      { label: "Şube", to: b.name },
-      { label: "Ay", to: monthLabel(month) },
-      { label: "Malzeme", to: name },
-      { label: "Sayılan miktar", from: prev ? qtyText(prev.qty) : "Sayılmadı", to: qtyText(input.miktar) },
+      { label: e.sube, to: b.name },
+      { label: e.ay, to: monthLabel(month) },
+      { label: e.malzeme, to: name },
+      { label: e.sayilan, from: prev ? qtyText(prev.qty) : m.sayim.sayilmadi, to: qtyText(input.miktar) },
     ];
     return {
       card: {
-        title: `${monthLabel(month)} sayımı yazılacak: ${name} ${qtyText(input.miktar)} (${b.name})`,
+        title: m.sayim.baslik(monthLabel(month), name, qtyText(input.miktar), b.name),
         subject: name,
         branch: b.name,
         day: monthLabel(month),
         lines,
         effects: ["stok"],
-        undo: prev ? "Sonuç kartındaki Geri al eski miktarı geri yazar (bu arada değişmediyse)." : "Asistan geri almaz (ilk sayım): Stok sayımı › kalemin miktarını silip kaydedin.",
+        undo: prev ? m.sayim.geri : m.sayim.geriElle,
         // İlk sayımın geri alması silmedir: kartla değil, ekrandan (docs/ASISTAN-ISLEMLER.md § 2.7)
         undoable: prev !== null,
         warnings,
@@ -2144,10 +2190,10 @@ const stockCount: OpPreview<"sayim_miktari", z.output<typeof countArgs>, z.outpu
       branch: b.id,
     };
   },
-  async stale(args, before) {
+  async stale(args, before, dil = "tr") {
     const now = await countedQty(args.branchId, args.month, args.ingredientId);
-    if ((now?.qty ?? null) !== before.qty || (now?.factor ?? null) !== before.factor) return `${args.name} sayımı bu arada değişti; Stok sayımı ekranında bakın.`;
-    return closedMonths([args.month]);
+    if ((now?.qty ?? null) !== before.qty || (now?.factor ?? null) !== before.factor) return onizlemeMetin(dil).sayim.degisti(args.name);
+    return closedMonths([args.month], dil);
   },
 };
 
@@ -2221,10 +2267,12 @@ const monthSetting: OpPreview<"aylik_ayar_degistir", z.output<typeof settingArgs
   args: settingArgs,
   before: settingBefore,
   async preview(input, ctx) {
+    const { m, e, dil, num, monthLabel } = yazi(ctx.dil);
+    const a = m.ayar;
     const cur = thisMonth(ctx);
     const month = input.ay ?? cur;
     ask(
-      monthAmbiguity({ turns: ctx.turns, month, names: branchNames(ctx), topic: SETTING_CHANGE, question: SETTING_SCOPE_QUESTION }),
+      monthAmbiguity({ turns: ctx.turns, month, names: branchNames(ctx), topic: SETTING_CHANGE, question: settingScopeQuestion(dil), dil }),
       (options) => `Kullanıcı ayar değişikliğinin kapsamını söylemedi. Kullanıcıya sor (${options}); kendin seçme.`,
     );
     const prev = shiftMonth(cur, -1);
@@ -2232,6 +2280,7 @@ const monthSetting: OpPreview<"aylik_ayar_degistir", z.output<typeof settingArgs
     if (month > shiftMonth(cur, 12)) throw new ToolInputError("Değişikliğin ayı en çok 12 ay sonrası olabilir. Kart açılmadı.");
     const key = SETTING_KEYS[input.ayar];
     const info = VERSION_KEY_INFO[key];
+    const ad = cozHata(info.label, dil);
     const value = info.kind === "pct" ? Math.round(input.deger * 10_000) / 1_000_000 : input.deger;
     if (!versionValueValid(key, value)) {
       const range = info.kind === "pct" ? "yüzde 0 ile 100 arası" : info.kind === "int" ? `${info.min ?? 0} ile ${info.max} arası tam sayı` : `0 ile ${num(info.max)} ₺ arası`;
@@ -2246,29 +2295,29 @@ const monthSetting: OpPreview<"aylik_ayar_degistir", z.output<typeof settingArgs
     if (closed) throw new ToolInputError(`${fromMonthText(closed)} kapalı: bu değişiklik kapalı ayın rakamını değiştirirdi. Kart açılmadı.`);
     const after = versionsAfter(key, sorted, plan);
     const delta = await settingProfitDelta(key, after, month);
-    const money: OpMoney[] = delta === null ? [] : [{ label: `${monthLabel(month)} net kâr (Gelir-gider, Tümü)`, delta, month }];
+    const money: OpMoney[] = delta === null ? [] : [{ label: a.kar(monthLabel(month)), delta, month }];
     const nextMonth = shiftMonth(month, 1);
     const lines: OpCardLine[] = [
-      { label: "Ayar", to: info.label },
-      { label: monthLabel(month), from: versionValueText(key, plan.before), to: versionValueText(key, value) },
-      { label: "Değeri değişen aylar", to: affectedText(plan.affected) },
+      { label: e.ayar, to: ad },
+      { label: monthLabel(month), from: versionValueText(key, plan.before, dil), to: versionValueText(key, value, dil) },
+      { label: e.degisenAylar, to: affectedText(plan.affected, dil) },
     ];
-    if (mode === "only") lines.push({ label: monthLabel(nextMonth), to: `${versionValueText(key, valueAt(after, base, nextMonth))} (değişmez)` });
-    const warnings = ["Ayarlar › Ay bazlı ayarlar'a yazılır; önceki aylar değişmez."];
-    if (mode === "from" && plan.affected.through !== null) warnings.push(`${fromMonthText(shiftMonth(plan.affected.through, 1))} için girilmiş bir değişiklik daha var: o ay ve sonrası o değerle kalır.`);
-    if (month < cur) warnings.push(`Geçen ayın (${monthLabel(month)}) ayarı değişiyor: o ayın Gelir-gider'i de yeniden hesaplanır.`);
-    if (delta === null) warnings.push("Ayın net kârına etkisi hesaplanamadı; Gelir-gider ekranında bakın.");
-    else if (mode === "from") warnings.push("Para etkisi yalnız ilk ayın; sonraki aylar da aynı ayarla hesaplanır.");
+    if (mode === "only") lines.push({ label: monthLabel(nextMonth), to: a.degismez(versionValueText(key, valueAt(after, base, nextMonth), dil)) });
+    const warnings = [a.uyari];
+    if (mode === "from" && plan.affected.through !== null) warnings.push(a.planli(fromMonthText(shiftMonth(plan.affected.through, 1), dil)));
+    if (month < cur) warnings.push(a.gecenAy(monthLabel(month)));
+    if (delta === null) warnings.push(a.hesaplanamadi);
+    else if (mode === "from") warnings.push(a.ilkAy);
     return {
       card: {
-        title: `${info.label} ${versionValueText(key, value)} olacak (${mode === "only" ? `yalnız ${monthLabel(month)}` : `${monthLabel(month)} itibarıyla`})`,
-        subject: info.label,
-        branch: "İşletme geneli (ayar ortak)",
+        title: mode === "only" ? a.baslikYalniz(ad, versionValueText(key, value, dil), monthLabel(month)) : a.baslik(ad, versionValueText(key, value, dil), monthLabel(month)),
+        subject: ad,
+        branch: a.ortak,
         day: monthLabel(month),
         lines,
         effects: ["gelirGider"],
         money,
-        undo: "Sonuç kartındaki Geri al ayarın eski sürümlerini geri yazar (bu arada değişmediyse).",
+        undo: a.geri,
         undoable: true,
         warnings,
       },
@@ -2277,13 +2326,14 @@ const monthSetting: OpPreview<"aylik_ayar_degistir", z.output<typeof settingArgs
       branch: null,
     };
   },
-  async stale(args, before) {
+  async stale(args, before, dil = "tr") {
+    const { ayar: m } = onizlemeMetin(dil);
     const now = await settingVersionState(db(), args.key);
-    if (!sameVersions(versionPairs(now.sorted), before.versions) || now.base !== before.base) return `${VERSION_KEY_INFO[args.key].label} bu arada değişti; Ayarlar ekranında bakın.`;
+    if (!sameVersions(versionPairs(now.sorted), before.versions) || now.base !== before.base) return m.degisti(cozHata(VERSION_KEY_INFO[args.key].label, dil));
     const plan = planChange(now.sorted, now.base, args.value, args.month, args.onlyMonth ? "only" : "from");
     if (!plan) return null;
     const closed = closedMonthIn(plan.affected, Object.keys((await loadClosedPeriods(db())).months));
-    return closed ? `${fromMonthText(closed)} kapalı: bu değişiklik kapalı ayın rakamını değiştirirdi.` : null;
+    return closed ? m.kapali(fromMonthText(closed, dil)) : null;
   },
 };
 

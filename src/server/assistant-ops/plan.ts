@@ -3,6 +3,7 @@ import "server-only";
 // yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 
 import { QuestionError } from "@/lib/assistant/ask";
+import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { OP_META, opAllowed, type OpRole } from "@/lib/assistant/op-contract";
 import { OP_INPUTS, PLAN_INPUT, PLAN_TOOL, type OpName } from "@/lib/assistant/op-specs";
@@ -10,6 +11,7 @@ import { clashMessage, planCardBody, planClash, planReads, planShortId, readsWar
 import { checkPlan } from "@/lib/assistant/plan-steps";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { BranchRow, BranchScope } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 import { listBranches } from "@/server/branches";
 
@@ -26,8 +28,8 @@ import { createPlan, createStepPlan } from "./store";
  * Yüksek riskli işlemin kartı çift onaysız açılmaz (docs/planlar/asistan-2.md § 4.7; AS1-5): önizleme yeniden yazılacak
  * tutarı vermeliydi. Onay (confirm.ts) da tutarsız yüksek riskli kartı reddeder
  */
-function doubleConfirm(name: OpName, card: Pick<OpCard, "confirmAmounts">): void {
-  if (OP_META[name].risk === "yuksek" && !confirmAmountsOf(card).length) throw new ToolInputError("Bu işlemin kartı çift onaysız açılmaz; hiçbir şey değişmedi.");
+function doubleConfirm(name: OpName, card: Pick<OpCard, "confirmAmounts">, dil: Dil): void {
+  if (OP_META[name].risk === "yuksek" && !confirmAmountsOf(card).length) throw new ToolInputError(onizlemeMetin(dil).red.ciftOnaysiz);
 }
 
 export interface PlanUser {
@@ -38,10 +40,10 @@ export interface PlanUser {
 }
 
 /** Personelin (ve şubesi okunamayan müdürün) ret metni: hiçbir kart açılmaz */
-export const ROLE_REFUSAL = "İşlem kartını yalnız yönetici ve şubesinde müdür açabilir.";
+export const ROLE_REFUSAL: string = onizlemeMetin.tr.red.rol;
 
 /** Müdürün kartı başka şubeye düştüyse (kütük kendi şubesine daraldığı için olmamalı; ikinci denetim) */
-export const OWN_BRANCH_ONLY = "Müdür yalnız kendi şubesinin kartını açar; hiçbir şey değişmedi.";
+export const OWN_BRANCH_ONLY: string = onizlemeMetin.tr.red.kendiSubesi;
 
 /**
  * Rolün önizleme bağlamı (AS1-6, docs/ASISTAN-ISLEMLER.md § 1.19). Yönetici: seçili kapsam ve bütün şubeler. Müdür: kapsam
@@ -75,36 +77,42 @@ function ownBranch(me: PlanUser, branch: string | null): void {
  * Modelin girdisinden onay kartı: rol, şema (yeniden), önizleme, plan satırı. Kart açılamıyorsa (bulunamadı, değişiklik
  * yok) ToolInputError: metni asistana döner. Belirsizlikte (birden çok aday, şube, hafta sınırında gün, tekrar) onun alt
  * sınıfı QuestionError: seçenekli soruyu da taşır (src/lib/assistant/ask.ts). `turns`: konuşma, yalnız netleştirme için.
+ * `dil`: kartın dili (isteyenin panel dili); İngilizce kart bunu `card.dil`de taşır, Türkçe kart eskisiyle aynıdır.
  * `oneri`: kartı asistanın önerisi açıyor (AS1-7; src/server/asistan-onerisi.ts): kart aynı yoldan, üstünde işaretiyle
  */
 export async function planOp(
   me: PlanUser,
   name: OpName,
   raw: unknown,
-  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; oneri?: true },
+  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; oneri?: true; dil?: Dil },
 ): Promise<OpCard> {
+  const dil = ctx.dil ?? "tr";
+  const { red } = onizlemeMetin(dil);
   // Rol araç listesi kurulurken de denetlenir (uç personele kapalı, müdüre yalnız kendi araçları); burada ikinci kez,
   // sözleşmenin roles'uyla (AS1-6)
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
-  if (!opAllowed(name, me.role)) throw new ToolInputError("Bu işlemin kartını bu rol açamaz.");
+  if (!opAllowed(name, me.role)) throw new ToolInputError(red.rolBu);
   const parsed = OP_INPUTS[name].safeParse(raw);
-  if (!parsed.success) throw new ToolInputError(`Girdi geçersiz: ${parsed.error.issues[0]?.message ?? "biçim"}`);
+  if (!parsed.success) throw new ToolInputError(red.girdi(parsed.error.issues[0]?.message ?? red.bicim));
   const input = parsed.data;
   const now = ctx.now ?? new Date();
   const rc = await roleContext(me, ctx.scope);
   const preview = PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<{ card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null }> };
-  const previewed = await preview.preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role });
+  const previewed = await preview.preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
   ownBranch(me, previewed.branch);
   const shown = forRole(rc.role, previewed.card);
-  const plan = { ...previewed, card: ctx.oneri ? { ...shown, oneri: true as const } : shown };
-  doubleConfirm(name, plan.card);
+  const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil) } };
+  doubleConfirm(name, plan.card, dil);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
-  if (ctx.signal?.aborted) throw new ToolInputError("Kart zamanında hazırlanamadı; hiçbir şey değişmedi.");
+  if (ctx.signal?.aborted) throw new ToolInputError(red.zaman);
   const expiresAt = new Date(now.getTime() + OP_TTL_MS);
   const { id } = await createPlan({ userId: me.id, tool: name, input, preview: { card: plan.card, args: plan.args, before: plan.before }, branch: plan.branch, expiresAt });
   const note = (input as { not?: string }).not;
   return { ...plan.card, id, tool: name, note: note ? cleanName(note, 200) : null, expiresAt: expiresAt.toISOString() };
 }
+
+/** Kartın dili yalnız İngilizcede yazılır: Türkçe kartın kaydı ve ekrana gideni eskisiyle bayt bayt aynı */
+const cardDil = (dil: Dil): Pick<OpCard, "dil"> => (dil === "en" ? { dil } : {});
 
 type Built = { card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null; keys?: string[]; reads?: string[] };
 const previewOf = (name: OpName) => PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<Built> };
@@ -126,7 +134,8 @@ function stepError(e: unknown, k: number, name: OpName): unknown {
  * üstte uyarır (ürün fiyatı ve reçetesindeki hammaddenin fiyatı). Planın satırı ve adımlarınınki tek işlemde yazılır.
  * Burada da hiçbir eylem çağrılmaz.
  */
-export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[] }): Promise<OpCard> {
+export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; dil?: Dil }): Promise<OpCard> {
+  const dil = ctx.dil ?? "tr";
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
   const parsed = PLAN_INPUT.safeParse(raw);
   if (!parsed.success) throw new ToolInputError(`Girdi geçersiz: ${parsed.error.issues[0]?.message ?? "biçim"}`);
@@ -153,14 +162,14 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
   // Sırayla: soru ilk belirsiz adımdan gelir, kullanıcı tek tek yanıtlar
   for (const [i, st] of steps.entries()) {
     try {
-      const b = await previewOf(st.name).preview(st.input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role });
+      const b = await previewOf(st.name).preview(st.input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
       ownBranch(me, b.branch);
       built.push({ ...b, card: forRole(rc.role, b.card) });
-      doubleConfirm(st.name, built[i].card);
+      doubleConfirm(st.name, built[i].card, dil);
     } catch (e) {
       throw stepError(e, i + 1, st.name);
     }
-    if (ctx.signal?.aborted) throw new ToolInputError("Kart zamanında hazırlanamadı; hiçbir şey değişmedi.");
+    if (ctx.signal?.aborted) throw new ToolInputError(onizlemeMetin(dil).red.zaman);
   }
   const records = built.reduce((n, b, i) => n + stepRecords(steps[i].name, b.args, b.before), 0);
   const shape = checkPlan(built, { undoable: (b) => b.card.undoable }, records);
@@ -168,14 +177,14 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
   const keyed = steps.map((st, i) => ({ name: st.name, args: built[i].args, keys: built[i].keys, reads: built[i].reads }));
   const clash = planClash(keyed);
   if (clash) throw new ToolInputError(clashMessage(clash));
-  if (ctx.signal?.aborted) throw new ToolInputError("Kart zamanında hazırlanamadı; hiçbir şey değişmedi.");
+  if (ctx.signal?.aborted) throw new ToolInputError(onizlemeMetin(dil).red.zaman);
   const reads = planReads(keyed);
   const stepCards: OpPlanStepCard[] = built.map((b, i) => ({
     ...b.card,
-    ...(reads[i].length ? { warnings: [readsWarning(steps[i].name, reads[i]), ...b.card.warnings] } : {}),
+    ...(reads[i].length ? { warnings: [readsWarning(steps[i].name, reads[i], dil), ...b.card.warnings] } : {}),
     tool: steps[i].name,
   }));
-  const body = planCardBody(stepCards);
+  const body = { ...planCardBody(stepCards, dil), ...cardDil(dil) };
   const expiresAt = new Date(now.getTime() + OP_TTL_MS);
   const common = new Set(built.map((b) => b.branch));
   const { id } = await createStepPlan({

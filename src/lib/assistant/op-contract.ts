@@ -9,9 +9,12 @@
  * sözleşmeye, ya rehbere ya da harice yazılır; yazılmazsa test düşer).
  */
 
-import { paraBicimi, PARA_BILINMIYOR } from "@/lib/format";
+import { PARA_BILINMIYOR } from "@/lib/format";
 import { parseNumberTR } from "@/lib/calc/expr";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { kurus } from "@/lib/money";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 
 import type { OpName } from "./op-specs";
 
@@ -104,12 +107,13 @@ export function personalMoneyNote(name: OpName): string {
 /**
  * Yüksek riskli kartın çift onayı (docs/planlar/asistan-2.md § 4.7): kullanıcı Onayla'dan sonra tutarı yeniden yazar. Yazılan
  * metin Türkçe ya da İngilizce sayı ("12.500", "12500", "12.500,50", "12500.5", "₺", "TL" olabilir); kuruşu kuruşuna aynı
- * olmalı. Yüzde, boş ve okunamayan metin tutmaz. Tarayıcı ve sunucu aynı işlevle denetler
+ * olmalı. Yüzde, boş ve okunamayan metin tutmaz. Tarayıcı ve sunucu aynı işlevle denetler. `dil`: kartın dili (kartDili;
+ * okuyanın dili değil): İngilizce kartta tutar "1,250.50" yazılıdır ve öyle okunur, iki türlü okunan yazım ("1.250") tutmaz
  */
-export function typedAmountMatches(typed: unknown, amount: number): boolean {
+export function typedAmountMatches(typed: unknown, amount: number, dil: Dil = "tr"): boolean {
   if (typeof typed !== "string" || typed.includes("%") || typed.length > 40 || !Number.isFinite(amount)) return false;
-  const v = parseNumberTR(typed);
-  return v !== null && kurus(v) === kurus(amount);
+  const v = dil === "en" ? ortakBicim(dil).tutarOku(typed) : parseNumberTR(typed);
+  return typeof v === "number" && kurus(v) === kurus(amount);
 }
 
 /** Para etkisinin bir satırı: ne, ne kadar (₺; artı artış, eksi azalış), hangi ay (YYYY-AA, varsa) */
@@ -134,11 +138,11 @@ export function signedTL(delta: number): string {
 /**
  * Para etkisi satırının tutarı, satırın para biriminde (PN10). Birim yoksa `signedTL`'in kendisi (Türkiye kartı bayt
  * bayt aynı); varsa işaret ve şubenin biçimi: "−2.500 KES" (kesirsiz para biriminde ondalık yok). Tanınmayan birimde
- * tutar yazılmaz ("—")
+ * tutar yazılmaz ("—"). `dil`: kartın dili ("+1,250.00 ₺")
  */
-export function signedPara(delta: number, birim?: string): string {
-  if (birim === undefined) return signedTL(delta);
-  const p = paraBicimi(birim);
+export function signedPara(delta: number, birim?: string, dil: Dil = "tr"): string {
+  if (birim === undefined && dil === "tr") return signedTL(delta);
+  const p = ortakBicim(dil).paraBicimi(birim ?? ANA_PARA_BIRIMI);
   if (!p.bilinen) return PARA_BILINMIYOR;
   const r = kurus(delta);
   const abs = p.tl(Math.abs(r), p.kesir);

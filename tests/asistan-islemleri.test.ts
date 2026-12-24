@@ -5,7 +5,7 @@
 // tests/asistan-islemleri-db.test.ts. Çalıştırma: npx tsx --test tests/asistan-islemleri.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -23,9 +23,10 @@ import { cardResult, CARDS_PER_REPLY, islemRehberi, opTools, type OpToolContext 
 import { contextBlock, SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
 import { scriptedMessage, scriptedStream } from "../src/server/ai/assistant/scripted";
 import { toolParams } from "../src/server/ai/assistant/tool-adapter";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 /** Yorum satırları atılmış kaynak */
 const code = (p: string) =>
   read(p)

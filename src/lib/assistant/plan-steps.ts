@@ -14,6 +14,10 @@
  *   (daha öncekileri geri almak sonrakine dayanan veriyi bozabilir).
  */
 
+import type { Dil } from "@/lib/dil";
+
+import { kartMetin } from "./kart-metin";
+
 /** Bir planda en çok adım ve kayıt (toplu işin sınırı, tasarım § 4.3) */
 export const PLAN_MAX_STEPS = 8;
 export const PLAN_MAX_RECORDS = 50;
@@ -64,7 +68,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * Uygulanmış adımları ters sırayla geri alır; ilk düşende durur. Sondaki geri alması olmayan adımlar (checkPlan yalnız
  * sonda izin verir) atlanır ve `manual`'da döner; ortada geri alması olmayan adım (biçim dışı plan) geri almayı durdurur
  */
-async function unwind<S>(steps: readonly S[], applied: readonly AppliedStep[], runner: StepRunner<S>): Promise<PlanUndo> {
+async function unwind<S>(steps: readonly S[], applied: readonly AppliedStep[], runner: StepRunner<S>, dil: Dil): Promise<PlanUndo> {
   const messages: string[] = [];
   const manual: number[] = [];
   for (let k = applied.length - 1; k >= 0; k--) {
@@ -76,7 +80,7 @@ async function unwind<S>(steps: readonly S[], applied: readonly AppliedStep[], r
         manual.unshift(a.index);
         continue;
       }
-      return { status: "partial", error: `${a.index + 1}. adımın geri alması yok.`, stillApplied: still, messages, manual };
+      return { status: "partial", error: kartMetin(dil).plan.geriAlmasiYok(a.index + 1), stillApplied: still, messages, manual };
     }
     let r: StepUndo;
     try {
@@ -90,8 +94,8 @@ async function unwind<S>(steps: readonly S[], applied: readonly AppliedStep[], r
   return { status: "undone", messages, manual };
 }
 
-/** Planı sırayla uygular; adım düşerse öncekileri ters sırayla geri alır (telafi) */
-export async function runPlan<S>(steps: readonly S[], runner: StepRunner<S>): Promise<PlanRun> {
+/** Planı sırayla uygular; adım düşerse öncekileri ters sırayla geri alır (telafi). `dil`: yalnız iletinin dili */
+export async function runPlan<S>(steps: readonly S[], runner: StepRunner<S>, dil: Dil = "tr"): Promise<PlanRun> {
   const applied: AppliedStep[] = [];
   for (let i = 0; i < steps.length; i++) {
     let r: StepApply;
@@ -106,17 +110,17 @@ export async function runPlan<S>(steps: readonly S[], runner: StepRunner<S>): Pr
       applied.push({ index: i, message: r.message, undo: r.undo });
       continue;
     }
-    const back = await unwind(steps, applied, runner);
+    const back = await unwind(steps, applied, runner, dil);
     // Biçim dışı planda (checkPlan'dan geçmemiş) geri alması olmayan adım telafide atlanmış olabilir: o da hâlâ uygulanmış
     const stillApplied = [...(back.status === "undone" ? [] : back.stillApplied), ...back.manual].sort((a, b) => a - b);
     // Beklenmeyen hata: adımın kendisi yazmış olabilir; telafi tamamlanamadıysa da sonuç belirsiz
-    if (thrown || back.status === "partial" || back.manual.length) return { status: "unknown", failedAt: i, error: back.status === "partial" ? `${r.error} (geri alma da tamamlanamadı: ${back.error})` : r.error, stillApplied };
+    if (thrown || back.status === "partial" || back.manual.length) return { status: "unknown", failedAt: i, error: back.status === "partial" ? kartMetin(dil).plan.telafiYarim(r.error, back.error) : r.error, stillApplied };
     return { status: "failed", failedAt: i, error: r.error, stillApplied };
   }
   return { status: "done", applied };
 }
 
 /** Planın tek Geri al'ı: bütün adımlar ters sırayla */
-export function undoPlan<S>(steps: readonly S[], applied: readonly AppliedStep[], runner: StepRunner<S>): Promise<PlanUndo> {
-  return unwind(steps, applied, runner);
+export function undoPlan<S>(steps: readonly S[], applied: readonly AppliedStep[], runner: StepRunner<S>, dil: Dil = "tr"): Promise<PlanUndo> {
+  return unwind(steps, applied, runner, dil);
 }

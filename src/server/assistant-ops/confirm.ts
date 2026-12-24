@@ -9,7 +9,7 @@ import { OP_META, typedAmountMatches } from "@/lib/assistant/op-contract";
 import {
   confirmAmountsOf,
   isVerifyState,
-  OP_STATUS_LABEL,
+  kartDili,
   OP_UNDO_MS,
   repeatMessage,
   verifiedMessage,
@@ -25,6 +25,10 @@ import {
 import { isOpName, OP_INPUTS, PLAN_INPUT, PLAN_TOOL, type OpName } from "@/lib/assistant/op-specs";
 import { planDoneMessage, planRunMessage, planShortId, planUndoMessage, planVerify, stepRecords } from "@/lib/assistant/plan-card";
 import { checkPlan, runPlan, undoPlan, type AppliedStep, type StepRunner } from "@/lib/assistant/plan-steps";
+import { kartMetin } from "@/lib/assistant/kart-metin";
+import { sonucMetin } from "@/lib/assistant/sonuc-metin";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import { runViaAssistant, runViaAssistantPlan } from "@/server/activity-via";
 import { withBranchScope } from "@/server/branch-scope";
 
@@ -48,6 +52,10 @@ import type { ApplyCtx, OpApplier, OpPreview, OpVerifier } from "./types";
  * 6. Doğrulama (AS1-3): plan "done" yazıldıktan sonra yazılan kodla yeniden okunur (verify.ts), sonuç `result.verify`'a
  *    eklenir. Tutmazsa ya da okunamazsa kart bunu söyler; iş yine yapılmıştır, plan "failed" olmaz. "done" yazılırken
  *    doğrulama "okunamadı, sürüyor" ile başlar: yarıda kesilen ya da yazılamayan doğrulama "yapıldı" gibi görünmez.
+ *
+ * `dil` düğmeye basanın dilidir: yalnız iletilerin yazısını değiştirir. Hangi planın tüketildiği, bağımsız değişkenler, bayatlık,
+ * yetki ve yazılan dile bakmaz; bir dilde hazırlanan kart öbür dilde açılıp bir kez onaylanır. Çift onayın tutarı kartın kendi
+ * dilinde okunur (ops.ts kartDili). Eylemin Türkçe hatası `cozHata` ile çevrilir.
  */
 
 export interface OpUser {
@@ -59,10 +67,7 @@ export interface OpUser {
 }
 
 const refused = (message: string): OpOutcome => ({ status: "refused", message, undoUntil: null });
-const NOT_FOUND = "Kart bulunamadı (başka bir kullanıcının ya da silinmiş olabilir); hiçbir şey değişmedi.";
-const ADMIN_ONLY = "Asistanın kartlarını yalnız yönetici ve şubesinde müdür onaylayabilir; hiçbir şey değişmedi.";
-const MANAGER_OP = "Bu işlemi asistanla yalnız yönetici yapar; hiçbir şey değişmedi.";
-const MANAGER_BRANCH = "Müdür yalnız kendi şubesinin kartını onaylar ve geri alır; hiçbir şey değişmedi.";
+const soz = (dil: Dil) => sonucMetin(dil).onay;
 
 /** Kart düğmelerine kimler basabilir: yönetici ve şubesi olan müdür (AS1-6); personel hiçbir karta */
 const mayUse = (me: OpUser | null): me is OpUser => !!me && (me.role === "admin" || (me.role === "manager" && !!me.branchId));
@@ -71,13 +76,11 @@ const mayUse = (me: OpUser | null): me is OpUser => !!me && (me.role === "admin"
  * Satırın işlemi bu rolün mü (sözleşmenin `roles`'u) ve müdürde satırın şubesi onun şubesi mi (AS1-6, docs/ASISTAN-ISLEMLER.md
  * § 1.19). Asıl eylem kendi yetki ve şube kilidini yine çalıştırır; bu ilk kat. Yöneticide her zaman null
  */
-function opRefusal(me: OpUser, name: OpName, branch: string | null): string | null {
-  if (!canUse(name, me.role)) return me.role === "manager" ? MANAGER_OP : ADMIN_ONLY;
-  if (me.role !== "admin" && branch !== me.branchId) return MANAGER_BRANCH;
+function opRefusal(me: OpUser, name: OpName, branch: string | null, dil: Dil): string | null {
+  if (!canUse(name, me.role)) return me.role === "manager" ? soz(dil).mudurIslemi : soz(dil).yalnizYonetici;
+  if (me.role !== "admin" && branch !== me.branchId) return soz(dil).mudurSubesi;
   return null;
 }
-const UNDOING = "Geri alınıyor; sonucu birazdan burada yazar.";
-const UNKNOWN = "Beklenmeyen bir hata oldu; işlem yapılmış olabilir. Sonucu ilgili ekranda denetleyin, kart yeniden onaylanamaz.";
 
 type Parts = { name: OpName; args: unknown; before: unknown; preview: OpPreview<OpName, unknown, unknown>; applier: OpApplier<unknown, unknown>; verify: OpVerifier<unknown, unknown> };
 
@@ -121,13 +124,13 @@ const undoState = (undoUntil: string | null, now: Date): OpUndoState => (undoUnt
  * Yazılanı planın şubesiyle yeniden okur ve sonucu plana ekler. Hiçbir koşulda hata fırlatmaz: okuma düşerse ya da uzarsa
  * "doğrulanamadı" (yazım yapılmıştır, sonucu değişmez)
  */
-async function verifyDone(row: OpRow, parts: Parts, r: { undo: unknown; made?: { id: number } }, canUndo: boolean): Promise<OpVerify> {
+async function verifyDone(row: OpRow, parts: Parts, r: { undo: unknown; made?: { id: number } }, canUndo: boolean, dil: Dil): Promise<OpVerify> {
   let verify: OpVerify;
   let undo: unknown;
   let timer: NodeJS.Timeout | undefined;
   try {
     const found = await Promise.race([
-      scoped(row, () => parts.verify(parts.args, parts.before, { opId: row.id, branch: row.branch, made: r.made?.id ?? null, undo: r.undo })),
+      scoped(row, () => parts.verify(parts.args, parts.before, { opId: row.id, branch: row.branch, made: r.made?.id ?? null, undo: r.undo, dil })),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error("doğrulama süresi doldu")), VERIFY_MAX_MS);
       }),
@@ -146,18 +149,15 @@ async function verifyDone(row: OpRow, parts: Parts, r: { undo: unknown; made?: {
 }
 
 /** Plan zaten işlenmiş: hiçbir şey yapılmaz, kart gerçek durumu ve tutmayan doğrulamanın farkını gösterir */
-function already(row: OpRow, tail: string, now: Date): OpOutcome {
-  const label = OP_STATUS_LABEL[row.status as OpStatus] ?? row.status;
+function already(row: OpRow, ikinci: boolean, now: Date, dil: Dil): OpOutcome {
+  const label = kartMetin(dil).durum[row.status as OpStatus] ?? row.status;
   const current = currentOf(row, now);
   const verify = current.status === "done" ? verifyOf(row, now) : undefined;
-  return { status: "refused", message: repeatMessage(`Bu kart zaten ${label}${tail}`, verify, undoState(current.undoUntil, now)), undoUntil: null, current };
+  return { status: "refused", message: repeatMessage((ikinci ? soz(dil).zatenIkinci : soz(dil).zaten)(label), verify, undoState(current.undoUntil, now), dil), undoUntil: null, current };
 }
 
 /** Planın şubesiyle (şubesiz işte isteğin seçimi) */
 const scoped = <T>(row: OpRow, fn: () => Promise<T>) => (row.branch ? withBranchScope(row.branch, fn) : fn());
-
-const RETYPE_MISMATCH = "Yazdığınız tutar kartınkiyle aynı değil; hiçbir şey değişmedi. Tutarı karttaki gibi yeniden yazın.";
-const RETYPE_OLD = "Bu kart çift onaydan önce açılmış; hiçbir şey değişmedi. Asistandan yeniden isteyin.";
 
 /**
  * Çift onay (docs/planlar/asistan-2.md § 4.7; AS1-5): yüksek riskli kartta (tek kart ya da planın bir adımı) kullanıcının
@@ -166,160 +166,166 @@ const RETYPE_OLD = "Bu kart çift onaydan önce açılmış; hiçbir şey deği�
  * tutarı olmayan (çift onaydan önce açılmış) kart reddedilir. Kart beklemiyorsa (süresi doldu, işlendi) null: tüketim kendi
  * yanıtını verir
  */
-async function retypeRefusal(id: string, userId: number, typed: readonly unknown[], now: Date): Promise<string | null> {
+async function retypeRefusal(id: string, userId: number, typed: readonly unknown[], now: Date, dil: Dil): Promise<string | null> {
   const row = await getPlan(id, userId);
   if (!row || row.status !== "pending" || row.expiresAt <= now) return null;
-  const card: Pick<OpCard, "confirmAmounts" | "steps"> = ((row.preview ?? {}) as { card?: Pick<OpCard, "confirmAmounts" | "steps"> }).card ?? {};
+  const card: Pick<OpCard, "confirmAmounts" | "steps" | "dil"> = ((row.preview ?? {}) as { card?: Pick<OpCard, "confirmAmounts" | "steps" | "dil"> }).card ?? {};
   const amounts = confirmAmountsOf(card);
   const tools = row.tool === PLAN_TOOL ? planStepsOf(card).map((st) => st.tool) : [row.tool];
   const high = tools.some((t) => isOpName(t) && OP_META[t].risk === "yuksek");
-  if (!amounts.length) return high ? RETYPE_OLD : null;
-  return amounts.every((a, i) => typedAmountMatches(typed[i], a.amount)) ? null : RETYPE_MISMATCH;
+  if (!amounts.length) return high ? soz(dil).eskiKart : null;
+  return amounts.every((a, i) => typedAmountMatches(typed[i], a.amount, kartDili(card))) ? null : soz(dil).tutarFarkli;
 }
 
 /** `typed`: yüksek riskli kartta kullanıcının yeniden yazdığı tutarlar, kartın sırasıyla (öteki kartlarda boş) */
-export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), typed: readonly unknown[] = []): Promise<OpOutcome> {
-  if (!mayUse(me)) return refused(ADMIN_ONLY);
+export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), typed: readonly unknown[] = [], dil: Dil = "tr"): Promise<OpOutcome> {
+  const m = soz(dil);
+  if (!mayUse(me)) return refused(m.yalnizYonetici);
   const id = parseOpId(rawId);
-  if (!id) return refused(NOT_FOUND);
-  const retype = await retypeRefusal(id, me.id, typed, now);
+  if (!id) return refused(m.bulunamadi);
+  const retype = await retypeRefusal(id, me.id, typed, now, dil);
   if (retype) return refused(retype);
   const row = await consumePlan(id, me.id, now);
   if (!row) {
     const existing = await getPlan(id, me.id);
-    if (!existing) return refused(NOT_FOUND);
+    if (!existing) return refused(m.bulunamadi);
     if (existing.status === "pending" && existing.expiresAt <= now) {
       await expirePlan(id, now);
       if (existing.tool === PLAN_TOOL) await closeSteps(id, "expired");
-      return { status: "expired", message: "Kartın süresi doldu (10 dakika); hiçbir şey değişmedi. Asistandan yeniden isteyin.", undoUntil: null };
+      return { status: "expired", message: m.suresiDoldu, undoUntil: null };
     }
-    return withSteps(existing, already(existing, "; ikinci kez uygulanmaz.", now), now);
+    return withSteps(existing, already(existing, true, now, dil), now);
   }
-  if (row.tool === PLAN_TOOL) return confirmSteps(me, row, now);
+  if (row.tool === PLAN_TOOL) return confirmSteps(me, row, now, dil);
   const parts = partsOf(row);
-  const roleNo = parts ? opRefusal(me, parts.name, row.branch) : null;
+  const roleNo = parts ? opRefusal(me, parts.name, row.branch, dil) : null;
   if (roleNo) {
     await finishPlan(id, "failed", { message: roleNo });
     return { status: "failed", message: roleNo, undoUntil: null };
   }
   if (!parts) {
-    await finishPlan(id, "failed", { message: "Kartın verisi geçersiz" });
-    return { status: "failed", message: "Kartın verisi geçersiz; hiçbir şey değişmedi. Asistandan yeniden isteyin.", undoUntil: null };
+    await finishPlan(id, "failed", { message: m.gecersiz });
+    return { status: "failed", message: m.gecersizUzun, undoUntil: null };
   }
-  const ctx: ApplyCtx = { opId: id, me: { id: me.id, name: me.name } };
+  const ctx: ApplyCtx = { opId: id, me: { id: me.id, name: me.name }, dil };
   try {
-    const stale = await scoped(row, () => parts.preview.stale(parts.args, parts.before));
+    const stale = await scoped(row, () => parts.preview.stale(parts.args, parts.before, dil));
     if (stale) {
-      const message = `Değer değişti, yeniden bakın: ${stale} Hiçbir şey yazılmadı.`;
+      const message = m.degerDegisti(stale);
       await finishPlan(id, "failed", { message });
       return { status: "failed", message, undoUntil: null };
     }
     const r = await runViaAssistant(() => scoped(row, () => parts.applier.apply(parts.args, parts.before, ctx)));
     if (!r.ok) {
-      await finishPlan(id, "failed", { message: r.error });
-      return { status: "failed", message: r.error, undoUntil: null };
+      const message = cozHata(r.error, dil);
+      await finishPlan(id, "failed", { message });
+      return { status: "failed", message, undoUntil: null };
     }
     const undo = parts.applier.undo && r.undo !== null && r.undo !== undefined ? r.undo : null;
     await finishPlan(id, "done", { message: r.message, verify: { state: "unread", running: true } }, undo);
-    const verify = await verifyDone(row, parts, r, undo !== null);
+    const verify = await verifyDone(row, parts, r, undo !== null, dil);
     return {
       status: "done",
-      message: verifiedMessage(r.message, verify, undo !== null),
+      message: verifiedMessage(r.message, verify, undo !== null, dil),
       undoUntil: undo ? new Date(now.getTime() + OP_UNDO_MS).toISOString() : null,
       ...(isVerifyState(verify.state) ? { verify: verify.state } : {}),
     };
   } catch (e) {
-    await finishPlan(id, "unknown", { message: UNKNOWN }).catch(() => {});
+    await finishPlan(id, "unknown", { message: m.belirsiz }).catch(() => {});
     unstable_rethrow(e);
     console.error("[asistan] işlem", parts.name, errorTag(e));
-    return { status: "unknown", message: UNKNOWN, undoUntil: null };
+    return { status: "unknown", message: m.belirsiz, undoUntil: null };
   }
 }
 
 /** Vazgeç: bekleyen plan "cancelled" olur; başka durumda hiçbir şey yapılmaz */
-export async function cancelOp(me: OpUser | null, rawId: unknown, now: Date = new Date()): Promise<OpOutcome> {
-  if (!mayUse(me)) return refused(ADMIN_ONLY);
+export async function cancelOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), dil: Dil = "tr"): Promise<OpOutcome> {
+  const m = soz(dil);
+  if (!mayUse(me)) return refused(m.yalnizYonetici);
   const id = parseOpId(rawId);
-  if (!id) return refused(NOT_FOUND);
+  if (!id) return refused(m.bulunamadi);
   if (await cancelPlan(id, me.id)) {
     // Planın adımları da kapanır (tek kartta adım satırı yok: hiçbir şey yapmaz)
     await closeSteps(id, "cancelled");
-    return { status: "cancelled", message: "Vazgeçildi; hiçbir şey değişmedi.", undoUntil: null };
+    return { status: "cancelled", message: m.vazgecildi, undoUntil: null };
   }
   const existing = await getPlan(id, me.id);
-  return existing ? withSteps(existing, already(existing, ".", now), now) : refused(NOT_FOUND);
+  return existing ? withSteps(existing, already(existing, false, now, dil), now) : refused(m.bulunamadi);
 }
 
 /**
  * Kartın durumu (salt okur; sekmeden geri yüklenen, işlem sürerken kalmış kart için). Yarıda kalan plan önce "unknown"
  * olur (settleStuck). Dönen `current` planın gerçek durumudur; iletisi sonuç iletisidir (doğrulama notu yalnız "done"da).
  */
-export async function readOp(me: OpUser | null, rawId: unknown, now: Date = new Date()): Promise<OpOutcome> {
-  if (!mayUse(me)) return refused(ADMIN_ONLY);
+export async function readOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), dil: Dil = "tr"): Promise<OpOutcome> {
+  const m = soz(dil);
+  if (!mayUse(me)) return refused(m.yalnizYonetici);
   const id = parseOpId(rawId);
-  if (!id) return refused(NOT_FOUND);
+  if (!id) return refused(m.bulunamadi);
   await settleStuck(id, me.id, now);
   const row = await getPlan(id, me.id);
-  if (!row) return refused(NOT_FOUND);
+  if (!row) return refused(m.bulunamadi);
   const result = (row.result ?? {}) as { message?: unknown; undoMessage?: unknown };
   const current = currentOf(row, now);
   const done = typeof result.message === "string" ? result.message : "";
   const undone = typeof result.undoMessage === "string" ? result.undoMessage : null;
   let message = undone ?? done;
-  if (current.status === "undoing") message = UNDOING;
+  if (current.status === "undoing") message = m.geriAliniyor;
   else if (current.status === "done") {
     const verify = verifyOf(row, now);
     const undo = undoState(current.undoUntil, now);
     // Geri al reddedildiyse neden olmadığı, ardından doğrulamanın farkı: ikinci Geri al görülmeyen değere basılmasın
-    message = undone !== null ? repeatMessage(`Geri alınamadı: ${undone}`, verify, undo) : verify && done ? verifiedMessage(done, verify, undo) : done;
+    message = undone !== null ? repeatMessage(m.geriAlinamadi(undone), verify, undo, dil) : verify && done ? verifiedMessage(done, verify, undo, dil) : done;
   }
-  return withSteps(row, { status: "refused", message: message || `Kart ${OP_STATUS_LABEL[current.status] ?? current.status}.`, undoUntil: null, current }, now);
+  return withSteps(row, { status: "refused", message: message || m.kartDurumu(kartMetin(dil).durum[current.status] ?? current.status), undoUntil: null, current }, now);
 }
 
 /**
  * Sonuç kartının Geri al'ı: yalnız katalogda geri alması tanımlı ve süresi (1 saat) geçmemiş işlemde, bir kez. `diffSeen`: kart
  * tutmayan doğrulamanın farkını gösteriyor; göstermiyorsa geri alınmaz, fark döner (başkasının yazdığı değer görülmeden ezilmesin)
  */
-export async function undoOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), diffSeen = true): Promise<OpOutcome> {
-  if (!mayUse(me)) return refused(ADMIN_ONLY);
+export async function undoOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), diffSeen = true, dil: Dil = "tr"): Promise<OpOutcome> {
+  const m = soz(dil);
+  if (!mayUse(me)) return refused(m.yalnizYonetici);
   const id = parseOpId(rawId);
-  if (!id) return refused(NOT_FOUND);
+  if (!id) return refused(m.bulunamadi);
   const row = await claimUndo(id, me.id, new Date(now.getTime() - OP_UNDO_MS), diffSeen);
   if (!row) {
     // Geri alınmadı. Plan ilerlediyse (yanıtı kaybolan ya da süren ilk Geri al) kart gerçek durumu gösterir
     const existing = await getPlan(id, me.id);
-    if (existing?.status !== "done") return readOp(me, id, now);
+    if (existing?.status !== "done") return readOp(me, id, now, dil);
     const current = currentOf(existing, now);
     const undo = undoState(current.undoUntil, now);
-    const why = undo === true ? "Henüz geri alınmadı." : "Bu işlem kartla geri alınamaz (süresi geçti, zaten geri alındı ya da geri alması yok).";
-    return withSteps(existing, { ...refused(repeatMessage(why, verifyOf(existing, now), undo)), current }, now);
+    const why = undo === true ? m.henuzGeriAlinmadi : m.kartlaGeriAlinmaz;
+    return withSteps(existing, { ...refused(repeatMessage(why, verifyOf(existing, now), undo, dil)), current }, now);
   }
-  if (row.tool === PLAN_TOOL) return undoSteps(me, row, now);
+  if (row.tool === PLAN_TOOL) return undoSteps(me, row, now, dil);
   const parts = partsOf(row);
   // Rolü ya da şubesi değişen müdür (AS1-6): Geri al da yalnız kendi işleminde ve şubesinde
-  const roleNo = parts ? opRefusal(me, parts.name, row.branch) : null;
+  const roleNo = parts ? opRefusal(me, parts.name, row.branch, dil) : null;
   if (roleNo) {
     await finishUndo(id, "done", roleNo);
     return refused(roleNo);
   }
   if (!parts?.applier.undo) {
-    await finishUndo(id, "done", "Geri alma tanımlı değil");
-    return refused("Bu işlemin kartla geri alması yok.");
+    await finishUndo(id, "done", m.geriAlmaTanimsiz);
+    return refused(m.geriAlmasiYok);
   }
   const undoUntil = row.doneAt ? new Date(row.doneAt.getTime() + OP_UNDO_MS).toISOString() : null;
   try {
-    const r = await runViaAssistant(() => scoped(row, () => parts.applier.undo!(parts.args, parts.before, row.undo, { opId: id, me: { id: me.id, name: me.name } })));
+    const r = await runViaAssistant(() => scoped(row, () => parts.applier.undo!(parts.args, parts.before, row.undo, { opId: id, me: { id: me.id, name: me.name }, dil })));
     if (!r.ok) {
-      await finishUndo(id, "done", r.error);
-      return { status: "done", message: `Geri alınamadı: ${r.error}`, undoUntil };
+      const neden = cozHata(r.error, dil);
+      await finishUndo(id, "done", neden);
+      return { status: "done", message: m.geriAlinamadi(neden), undoUntil };
     }
     await finishUndo(id, "undone", r.message);
     return { status: "undone", message: r.message, undoUntil: null };
   } catch (e) {
-    await finishUndo(id, "unknown", UNKNOWN).catch(() => {});
+    await finishUndo(id, "unknown", m.belirsiz).catch(() => {});
     unstable_rethrow(e);
     console.error("[asistan] geri al", parts.name, errorTag(e));
-    return { status: "unknown", message: UNKNOWN, undoUntil: null };
+    return { status: "unknown", message: m.belirsiz, undoUntil: null };
   }
 }
 
@@ -336,9 +342,6 @@ export async function undoOp(me: OpUser | null, rawId: unknown, now: Date = new 
  */
 
 type Step = { row: OpRow; parts: Parts; card: OpPlanStepCard };
-
-/** Beklenmeyen hatanın adımdaki iletisi (ayrıntısı kullanıcıya ve modele gitmez) */
-const STEP_THREW = "beklenmeyen bir hata oldu";
 
 /** Adımların durumu (kart adımların yanında gösterir); tek kartta yok */
 async function stepStates(row: OpRow, now: Date): Promise<OpStepState[] | undefined> {
@@ -380,7 +383,8 @@ async function stepsOf(row: OpRow): Promise<Step[] | null> {
   return checkPlan(steps, { undoable: (st) => st.card.undoable && !!st.parts.applier.undo }, records) ? null : steps;
 }
 
-async function confirmSteps(me: OpUser, row: OpRow, now: Date): Promise<OpOutcome> {
+async function confirmSteps(me: OpUser, row: OpRow, now: Date, dil: Dil): Promise<OpOutcome> {
+  const m = soz(dil);
   const id = row.id;
   const fail = async (status: "failed" | "unknown", message: string, shown = message): Promise<OpOutcome> => {
     await finishPlan(id, status, { message });
@@ -388,15 +392,15 @@ async function confirmSteps(me: OpUser, row: OpRow, now: Date): Promise<OpOutcom
     return withSteps({ ...row, status }, { status, message: shown, undoUntil: null }, now);
   };
   const steps = await stepsOf(row);
-  if (!steps) return fail("failed", "Kartın verisi geçersiz", "Kartın verisi geçersiz; hiçbir şey değişmedi. Asistandan yeniden isteyin.");
-  const roleNo = steps.map((st) => opRefusal(me, st.parts.name, st.row.branch)).find((m) => m !== null);
+  if (!steps) return fail("failed", m.gecersiz, m.gecersizUzun);
+  const roleNo = steps.map((st) => opRefusal(me, st.parts.name, st.row.branch, dil)).find((neden) => neden !== null);
   if (roleNo) return fail("failed", roleNo);
   const n = steps.length;
   const short = planShortId(id);
   const who = { id: me.id, name: me.name };
   const made = new Map<number, { id: number } | undefined>();
   let thrown: unknown = null;
-  const staleOf = (st: Step) => scoped(st.row, () => st.parts.preview.stale(st.parts.args, st.parts.before));
+  const staleOf = (st: Step) => scoped(st.row, () => st.parts.preview.stale(st.parts.args, st.parts.before, dil));
   const runner: StepRunner<Step> = {
     undoable: (st) => st.card.undoable && !!st.parts.applier.undo,
     async apply(st, i) {
@@ -405,14 +409,15 @@ async function confirmSteps(me: OpUser, row: OpRow, now: Date): Promise<OpOutcom
         // Önceki adım bu adımın okuduğunu değiştirmiş olabilir: hemen öncesinde yeniden
         const stale = await staleOf(st);
         if (stale) {
-          const error = `Değer değişti, yeniden bakın: ${stale}`;
+          const error = m.degerDegistiAdim(stale);
           await setStep(st.row.id, { status: "failed", result: { message: error } });
           return { ok: false, error };
         }
-        const r = await runViaAssistantPlan(short, i + 1, n, () => scoped(st.row, () => st.parts.applier.apply(st.parts.args, st.parts.before, { opId: st.row.id, me: who })));
+        const r = await runViaAssistantPlan(short, i + 1, n, () => scoped(st.row, () => st.parts.applier.apply(st.parts.args, st.parts.before, { opId: st.row.id, me: who, dil })));
         if (!r.ok) {
-          await setStep(st.row.id, { status: "failed", result: { message: r.error } });
-          return r;
+          const error = cozHata(r.error, dil);
+          await setStep(st.row.id, { status: "failed", result: { message: error } });
+          return { ok: false, error };
         }
         const undo = st.parts.applier.undo && r.undo !== null && r.undo !== undefined ? r.undo : null;
         made.set(i, r.made);
@@ -421,21 +426,27 @@ async function confirmSteps(me: OpUser, row: OpRow, now: Date): Promise<OpOutcom
       } catch (e) {
         thrown ??= e;
         console.error("[asistan] plan adımı", st.parts.name, errorTag(e));
-        await setStep(st.row.id, { status: "unknown", result: { message: UNKNOWN } }).catch(() => {});
-        throw new Error(STEP_THREW);
+        await setStep(st.row.id, { status: "unknown", result: { message: m.belirsiz } }).catch(() => {});
+        // İleti ayrıntı taşımaz (kullanıcıya ve modele gitmez)
+        throw new Error(m.adimHatasi);
       }
     },
     async undo(st, undo, i) {
       try {
-        const r = await runViaAssistantPlan(short, i + 1, n, () => scoped(st.row, () => st.parts.applier.undo!(st.parts.args, st.parts.before, undo, { opId: st.row.id, me: who })));
-        if (r.ok) await setStep(st.row.id, { status: "undone", result: { undoMessage: r.message }, undoneAt: new Date() });
-        else await setStep(st.row.id, { status: "done", result: { undoMessage: r.error } });
-        return r;
+        const r = await runViaAssistantPlan(short, i + 1, n, () => scoped(st.row, () => st.parts.applier.undo!(st.parts.args, st.parts.before, undo, { opId: st.row.id, me: who, dil })));
+        if (r.ok) {
+          await setStep(st.row.id, { status: "undone", result: { undoMessage: r.message }, undoneAt: new Date() });
+          return r;
+        }
+        const error = cozHata(r.error, dil);
+        await setStep(st.row.id, { status: "done", result: { undoMessage: error } });
+        return { ok: false, error };
       } catch (e) {
         thrown ??= e;
         console.error("[asistan] plan adımı geri al", st.parts.name, errorTag(e));
-        await setStep(st.row.id, { status: "unknown", result: { undoMessage: UNKNOWN } }).catch(() => {});
-        throw new Error(STEP_THREW);
+        await setStep(st.row.id, { status: "unknown", result: { undoMessage: m.belirsiz } }).catch(() => {});
+        // İleti ayrıntı taşımaz (kullanıcıya ve modele gitmez)
+        throw new Error(m.adimHatasi);
       }
     },
   };
@@ -444,53 +455,54 @@ async function confirmSteps(me: OpUser, row: OpRow, now: Date): Promise<OpOutcom
     for (const [i, st] of steps.entries()) {
       const stale = await staleOf(st);
       if (stale) {
-        const message = `Değer değişti, yeniden bakın (${i + 1}. adım): ${stale} Hiçbir şey yazılmadı.`;
+        const message = m.degerDegistiPlan(i + 1, stale);
         await setStep(st.row.id, { status: "failed", result: { message } });
         return fail("failed", message);
       }
     }
-    const run = await runPlan(steps, runner);
+    const run = await runPlan(steps, runner, dil);
     if (run.status !== "done") {
       const applied = (await getSteps(id)).filter((r) => r.step !== null && r.step < run.failedAt && r.status === "undone").length;
-      const out = await fail(run.status, planRunMessage(run, applied));
+      const out = await fail(run.status, planRunMessage(run, applied, dil));
       if (thrown) unstable_rethrow(thrown);
       return out;
     }
     const anyUndo = run.applied.some((a) => a.undo !== null && a.undo !== undefined);
-    const message = planDoneMessage(n);
+    const message = planDoneMessage(n, dil);
     await finishPlan(id, "done", { message, verify: { state: "unread", running: true } }, anyUndo ? { steps: run.applied.map((a) => a.index) } : null);
     // Her adım kendi doğrulamasıyla (yan yana; her biri en çok VERIFY_MAX_MS), sonuç adımın satırına ve planınkine
-    const verifies = await Promise.all(steps.map((st, i) => verifyDone(st.row, st.parts, { undo: run.applied[i].undo, made: made.get(i) }, run.applied[i].undo !== null)));
-    const verify = planVerify(verifies);
+    const verifies = await Promise.all(steps.map((st, i) => verifyDone(st.row, st.parts, { undo: run.applied[i].undo, made: made.get(i) }, run.applied[i].undo !== null, dil)));
+    const verify = planVerify(verifies, dil);
     await saveVerify(id, verify).catch((e: unknown) => console.error("[asistan] plan doğrulaması yazılamadı", errorTag(e)));
     return withSteps(
       { ...row, status: "done" },
       {
         status: "done",
-        message: verifiedMessage(message, verify, anyUndo),
+        message: verifiedMessage(message, verify, anyUndo, dil),
         undoUntil: anyUndo ? new Date(now.getTime() + OP_UNDO_MS).toISOString() : null,
         ...(isVerifyState(verify.state) ? { verify: verify.state } : {}),
       },
       now,
     );
   } catch (e) {
-    await finishPlan(id, "unknown", { message: UNKNOWN }).catch(() => {});
+    await finishPlan(id, "unknown", { message: m.belirsiz }).catch(() => {});
     unstable_rethrow(e);
     console.error("[asistan] plan", errorTag(e));
-    return withSteps({ ...row, status: "unknown" }, { status: "unknown", message: UNKNOWN, undoUntil: null }, now).catch(() => ({ status: "unknown" as const, message: UNKNOWN, undoUntil: null }));
+    return withSteps({ ...row, status: "unknown" }, { status: "unknown", message: m.belirsiz, undoUntil: null }, now).catch(() => ({ status: "unknown" as const, message: m.belirsiz, undoUntil: null }));
   }
 }
 
 /** Planın tek Geri al'ı: yapılmış adımlar ters sırayla; geri alınamayan adımda durur (plan yapılmış kalır, yeniden denenebilir) */
-async function undoSteps(me: OpUser, row: OpRow, now: Date): Promise<OpOutcome> {
+async function undoSteps(me: OpUser, row: OpRow, now: Date, dil: Dil): Promise<OpOutcome> {
+  const m = soz(dil);
   const id = row.id;
   const undoUntil = row.doneAt ? new Date(row.doneAt.getTime() + OP_UNDO_MS).toISOString() : null;
   const steps = await stepsOf(row);
   if (!steps) {
-    await finishUndo(id, "done", "Kartın verisi geçersiz");
-    return refused("Kartın verisi geçersiz; geri alınamadı. İlgili ekranlarda düzeltin.");
+    await finishUndo(id, "done", m.gecersiz);
+    return refused(m.gecersizGeri);
   }
-  const roleNo = steps.map((st) => opRefusal(me, st.parts.name, st.row.branch)).find((m) => m !== null);
+  const roleNo = steps.map((st) => opRefusal(me, st.parts.name, st.row.branch, dil)).find((neden) => neden !== null);
   if (roleNo) {
     await finishUndo(id, "done", roleNo);
     return refused(roleNo);
@@ -502,25 +514,29 @@ async function undoSteps(me: OpUser, row: OpRow, now: Date): Promise<OpOutcome> 
   const applied: AppliedStep[] = steps.flatMap((st, i) => (st.row.status === "done" ? [{ index: i, message: "", undo: st.row.undo }] : []));
   const runner: StepRunner<Step> = {
     undoable: (st) => st.card.undoable && !!st.parts.applier.undo,
-    apply: async () => ({ ok: false, error: "Geri almada uygulama yok" }),
+    apply: async () => ({ ok: false, error: m.uygulamaYok }),
     async undo(st, undo, i) {
       await setStep(st.row.id, { status: "undoing" });
       try {
-        const r = await runViaAssistantPlan(short, i + 1, n, () => scoped(st.row, () => st.parts.applier.undo!(st.parts.args, st.parts.before, undo, { opId: st.row.id, me: who })));
-        if (r.ok) await setStep(st.row.id, { status: "undone", result: { undoMessage: r.message }, undoneAt: new Date() });
-        else await setStep(st.row.id, { status: "done", result: { undoMessage: r.error } });
-        return r;
+        const r = await runViaAssistantPlan(short, i + 1, n, () => scoped(st.row, () => st.parts.applier.undo!(st.parts.args, st.parts.before, undo, { opId: st.row.id, me: who, dil })));
+        if (r.ok) {
+          await setStep(st.row.id, { status: "undone", result: { undoMessage: r.message }, undoneAt: new Date() });
+          return r;
+        }
+        const error = cozHata(r.error, dil);
+        await setStep(st.row.id, { status: "done", result: { undoMessage: error } });
+        return { ok: false, error };
       } catch (e) {
         thrown ??= e;
         console.error("[asistan] plan geri al", st.parts.name, errorTag(e));
-        await setStep(st.row.id, { status: "unknown", result: { undoMessage: UNKNOWN } }).catch(() => {});
-        throw new Error(STEP_THREW);
+        await setStep(st.row.id, { status: "unknown", result: { undoMessage: m.belirsiz } }).catch(() => {});
+        throw new Error(m.adimHatasi);
       }
     },
   };
   try {
-    const r = await undoPlan(steps, applied, runner);
-    const message = planUndoMessage(r, steps.map((st) => st.card));
+    const r = await undoPlan(steps, applied, runner, dil);
+    const message = planUndoMessage(r, steps.map((st) => st.card), dil);
     if (r.status === "undone") {
       await finishUndo(id, "undone", message);
       return withSteps({ ...row, status: "undone" }, { status: "undone", message, undoUntil: null }, now);
@@ -528,11 +544,11 @@ async function undoSteps(me: OpUser, row: OpRow, now: Date): Promise<OpOutcome> 
     // Biri geri alınamadı: plan yapılmış kalır (uygulanmış adımlar var); beklenmeyen hatada sonucu belirsiz
     await finishUndo(id, thrown ? "unknown" : "done", message);
     if (thrown) unstable_rethrow(thrown);
-    return withSteps({ ...row, status: thrown ? "unknown" : "done" }, { status: thrown ? "unknown" : "done", message: `Geri alınamadı: ${message}`, undoUntil: thrown ? null : undoUntil }, now);
+    return withSteps({ ...row, status: thrown ? "unknown" : "done" }, { status: thrown ? "unknown" : "done", message: m.geriAlinamadi(message), undoUntil: thrown ? null : undoUntil }, now);
   } catch (e) {
-    await finishUndo(id, "unknown", UNKNOWN).catch(() => {});
+    await finishUndo(id, "unknown", m.belirsiz).catch(() => {});
     unstable_rethrow(e);
     console.error("[asistan] plan geri al", errorTag(e));
-    return { status: "unknown", message: UNKNOWN, undoUntil: null };
+    return { status: "unknown", message: m.belirsiz, undoUntil: null };
   }
 }

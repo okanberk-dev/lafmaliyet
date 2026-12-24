@@ -1,8 +1,10 @@
 import "server-only";
 
 import { option, question, QuestionError } from "@/lib/assistant/ask";
+import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, costBranchDefault, tillBranches, toplamaSubeleri, yabanciParaKapsami } from "@/lib/branches";
 import { CIKTI_PARA_SINIFI, yabanciKapsamKapali, type CiktiAdi, type CiktiParaKaydi } from "@/lib/cikti-para";
+import type { Dil } from "@/lib/dil";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { kapsamParasi, subeParasi } from "@/lib/para";
 import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI } from "@/lib/yabanci-rapor";
@@ -33,7 +35,7 @@ export const plainKey = (text: string) =>
  * aynıysa sırası ("· 2. kayıt"). Aynı kayıtlardan her seferinde aynı metin çıkar: kullanıcının seçtiği metin sonraki çağrıda
  * aynı kaydı bulur
  */
-export function optionTexts<T>(rows: readonly T[], nameOf: (r: T) => string, detail: NameQuestion<T>["detail"]): Map<T, string> {
+export function optionTexts<T>(rows: readonly T[], nameOf: (r: T) => string, detail: NameQuestion<T>["detail"], dil: Dil = "tr"): Map<T, string> {
   const count = (texts: readonly string[]) => texts.reduce((m, x) => m.set(foldName(x), (m.get(foldName(x)) ?? 0) + 1), new Map<string, number>());
   const names = count(rows.map(nameOf));
   const base = rows.map((r) => {
@@ -49,7 +51,7 @@ export function optionTexts<T>(rows: readonly T[], nameOf: (r: T) => string, det
       if (same.get(key) === 1) return [r, base[i]];
       const n = (seen.get(key) ?? 0) + 1;
       seen.set(key, n);
-      return [r, `${base[i]} · ${n}. kayıt`];
+      return [r, onizlemeMetin(dil).siradaki(base[i], n)];
     }),
   );
 }
@@ -57,15 +59,16 @@ export function optionTexts<T>(rows: readonly T[], nameOf: (r: T) => string, det
 /**
  * Adla tek kayıt: önce birebir (büyük / küçük harf, Türkçe harf ve aksan farkı yok), sonra sorunun seçenek metni
  * ("Kira · Tuzla · 15.01.2027"), sonra adında geçen. Araç çıktısında kısaltılmış ad ("…" ile biten) başıyla eşleşir. Hiç
- * yoksa ToolInputError, birden çok aday varsa `ask` ile seçenekli soru. `rows` her çağrıda aynı sırayla verilmeli.
+ * yoksa ToolInputError, birden çok aday varsa `ask` ile seçenekli soru. `rows` her çağrıda aynı sırayla verilmeli. Hatanın
+ * metnini yalnız model okur (Türkçe); kişiye giden soru ve seçenekler `dil`'de.
  */
-export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) => string, what: string, hint: string, ask: NameQuestion<T>): T {
+export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) => string, what: string, hint: string, ask: NameQuestion<T>, dil: Dil = "tr"): T {
   const raw = query.trim();
   const cut = raw.endsWith("…") ? foldName(raw.slice(0, -1)) : null;
   const q = foldName(raw);
   const exact = rows.filter((r) => (cut ? foldName(nameOf(r)).startsWith(cut) : foldName(nameOf(r)) === q));
   if (exact.length === 1) return exact[0];
-  const texts = optionTexts(rows, nameOf, ask.detail);
+  const texts = optionTexts(rows, nameOf, ask.detail, dil);
   if (!exact.length && !cut) {
     const chosen = rows.filter((r) => plainKey(texts.get(r)!) === plainKey(raw));
     if (chosen.length === 1) return chosen[0];
@@ -80,8 +83,8 @@ export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) 
   );
 }
 
-/** "işletme geneli", "genel", "hepsi" */
-const COMPANY_WIDE = new Set(["isletme geneli", "isletme", "genel", "hepsi", "tumu", "tum subeler"]);
+/** "işletme geneli", "genel", "hepsi"; İngilizce seçeneğin sözü ve yakın yazımları */
+const COMPANY_WIDE = new Set(["isletme geneli", "isletme", "genel", "hepsi", "tumu", "tum subeler", "whole business", "business-wide", "company-wide"]);
 
 /**
  * Kartın şubesi para birimi Türk lirası olmayan şubeyse ve kart tutar taşıyorsa (P6; src/lib/cikti-para.ts) kart açılmaz:
@@ -121,13 +124,13 @@ function soruSubeleri(cikti: CiktiAdi, branches: readonly BranchRow[]): BranchRo
  * Adla sorulan şube bütün fiziksel şubelerde aranır; tutar taşıyan kartın şubesi yabancı para birimli şubeyse kart açılmaz
  * (`paraKartiKapisi`). "Tümü"nün sorusu `soruSubeleri`'yle
  */
-export function physicalBranch(raw: string | undefined, scope: BranchScope, branches: readonly BranchRow[], cikti: CiktiAdi): BranchRow {
+export function physicalBranch(raw: string | undefined, scope: BranchScope, branches: readonly BranchRow[], cikti: CiktiAdi, dil: Dil = "tr"): BranchRow {
   // para-kapsamı: adla arama ve seçili şube bütün fiziksel şubelerde; "Tümü"nün sorusu soruSubeleri ile
   const physical = tillBranches(branches);
   if (raw) {
     const q = foldName(raw);
     const hit = physical.find((b) => b.id === raw || foldName(b.name) === q);
-    if (!hit) throw new ToolInputError(`Şube bulunamadı: “${cleanName(raw, 40)}”. Şubeler: ${physical.map((b) => b.name).join(", ")}.`);
+    if (!hit) throw new ToolInputError(onizlemeMetin(dil).red.subeYok(cleanName(raw, 40), physical.map((b) => b.name).join(", ")));
     subeKapisi(cikti, hit, scope, branches);
     return hit;
   }
@@ -139,7 +142,7 @@ export function physicalBranch(raw: string | undefined, scope: BranchScope, bran
   const offered = soruSubeleri(cikti, branches).map((b) => b.name);
   throw new QuestionError(
     `Panelde “Tümü” seçili; bu kayıt tek bir şubeye yazılır. Kullanıcıya hangi şube olduğunu sor (${offered.join(", ")}); kendin seçme.`,
-    question("sube", "Hangi şube?", offered.map((n) => option(n))),
+    question("sube", onizlemeMetin(dil).soru.sube, offered.map((n) => option(n))),
   );
 }
 
@@ -149,16 +152,17 @@ export function physicalBranch(raw: string | undefined, scope: BranchScope, bran
  * 2026; eskiden sessizce işletme geneliydi): kart açılmaz, asistan kullanıcıya sorar. Dönüş: kayıt şubesi (null = işletme
  * geneli) ve yazımın kapsamı.
  */
-export function expenseBranch(raw: string | undefined, scope: BranchScope, branches: readonly BranchRow[], cikti: CiktiAdi): { branchId: string | null; scope: BranchScope; label: string } {
+export function expenseBranch(raw: string | undefined, scope: BranchScope, branches: readonly BranchRow[], cikti: CiktiAdi, dil: Dil = "tr"): { branchId: string | null; scope: BranchScope; label: string } {
+  const { isletmeGeneli, soru } = onizlemeMetin(dil);
   if (raw && COMPANY_WIDE.has(foldName(raw))) {
     // İşletme geneli kayıt Türk lirasıyla: yabancı para birimli şubenin görünümünden yazılmaz (PN10; para kartında
     // önizlemenin kapısı zaten kapatmıştır)
     if (yabanciParaKapsami(scope, branches)) throw new ToolInputError(YABANCI_ISLETME_GENELI);
     // şube-ayrımı: asistan.isletme-geneli
-    return { branchId: null, scope: ALL_BRANCHES, label: "İşletme geneli" };
+    return { branchId: null, scope: ALL_BRANCHES, label: isletmeGeneli };
   }
   if (raw) {
-    const b = physicalBranch(raw, scope, branches, cikti);
+    const b = physicalBranch(raw, scope, branches, cikti, dil);
     return { branchId: b.id, scope: b.id, label: b.name };
   }
   // Seçili yabancı para birimli şube: para kartı açılmaz (işletme geneli kayıt da o şubenin görünümünden yazılmaz); hazır
@@ -177,10 +181,10 @@ export function expenseBranch(raw: string | undefined, scope: BranchScope, branc
   if ("ask" in d) {
     throw new QuestionError(
       `Panelde “Tümü” seçili ve birden çok şube var; bu kayıt hangi şubenin? Kullanıcıya sor (${physical.map((b) => b.name).join(", ")} ya da işletme geneli); kendin seçme.`,
-      question("sube", "Hangi şubenin?", [...physical.map((b) => option(b.name)), option("İşletme geneli")]),
+      question("sube", soru.subenin, [...physical.map((b) => option(b.name)), option(isletmeGeneli)]),
     );
   }
   const chosen = physical.find((b) => b.id === d.id);
   // şube-ayrımı: asistan.isletme-geneli
-  return chosen ? { branchId: chosen.id, scope: chosen.id, label: chosen.name } : { branchId: null, scope: ALL_BRANCHES, label: "İşletme geneli" };
+  return chosen ? { branchId: chosen.id, scope: chosen.id, label: chosen.name } : { branchId: null, scope: ALL_BRANCHES, label: isletmeGeneli };
 }

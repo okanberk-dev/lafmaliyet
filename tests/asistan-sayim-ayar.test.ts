@@ -4,11 +4,9 @@
 // Claude'a istek gitmez.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
-import { monthAmbiguity, SETTING_CHANGE, SETTING_SCOPE_QUESTION } from "../src/lib/assistant/ambiguity";
+import { monthAmbiguity, SETTING_CHANGE, settingScopeQuestion } from "../src/lib/assistant/ambiguity";
 import { OP_META, opAllowed } from "../src/lib/assistant/op-contract";
 import { OP_NAMES, OP_SPECS, type OpName } from "../src/lib/assistant/op-specs";
 import type { OpCard } from "../src/lib/assistant/ops";
@@ -19,9 +17,9 @@ import { opTools, type OpToolContext } from "../src/server/ai/assistant/op-tools
 import { MANAGER_PROMPT, SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
 import { managerAssistantTools, MANAGER_READS } from "../src/server/ai/assistant/tool-defs";
 import { ASLA_VERILMEYEN } from "../src/server/asistan-ses/matris";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const ROOT = join(import.meta.dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 /** Yorumsuz kaynak (kaynak kuralları yorumdaki sözcüklere takılmasın) */
 const code = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
@@ -121,7 +119,7 @@ test("öneriler: müdürde her ekranda kendi işleri; yöneticide bugünkü gibi
 
 test("ayarın kapsamı: söylenmediyse her zaman sorulur ('şu aydan / yalnız bu ay'); söylendiyse ya da konuşma yoksa sorulmaz", () => {
   const said = (...t: string[]): AssistantTurn[] => t.map((text, i) => ({ role: i % 2 ? "assistant" : "user", text }));
-  const ask = (turns: AssistantTurn[] | undefined) => monthAmbiguity({ turns, month: "2026-12", names: ["Tuzla", "Marina"], topic: SETTING_CHANGE, question: SETTING_SCOPE_QUESTION });
+  const ask = (turns: AssistantTurn[] | undefined) => monthAmbiguity({ turns, month: "2026-12", names: ["Tuzla", "Marina"], topic: SETTING_CHANGE, question: settingScopeQuestion() });
   const q = ask(said("KDV'yi %20 yap"));
   assert.equal(q?.text, "Yeni değer hangi aylarda geçerli?");
   assert.deepEqual(
@@ -141,7 +139,7 @@ test("ayarın kapsamı: söylenmediyse her zaman sorulur ('şu aydan / yalnız b
     "Fire payını aylık %4 yap",
     "Her ayarı bırak, sadece bu ayarı %20 yap",
   ]) {
-    assert.equal(ask(said(text))?.text, SETTING_SCOPE_QUESTION, text);
+    assert.equal(ask(said(text))?.text, settingScopeQuestion(), text);
   }
   for (const text of [
     "Yemek kartı her ay 22 gün olsun",
@@ -159,7 +157,7 @@ test("ayarın kapsamı: söylenmediyse her zaman sorulur ('şu aydan / yalnız b
   }
   // Sorunun seçeneğiyle verilen yanıt kapsamı söyler
   for (const answer of ["Aralık 2026 ve sonraki her ay", "Yalnız Aralık 2026"]) {
-    assert.equal(ask(said("Yemek kartı ayda 20 gün olsun", `${SETTING_SCOPE_QUESTION}\n\n[Seçenekli soru: …]`, answer)), null, answer);
+    assert.equal(ask(said("Yemek kartı ayda 20 gün olsun", `${settingScopeQuestion()}\n\n[Seçenekli soru: …]`, answer)), null, answer);
   }
   assert.equal(ask(undefined), null, "konuşmayı vermeyen kanal (ses; ayar kartı orada yok)");
   // Önceki kartın kapsamı yeni isteğe taşınmaz
@@ -177,9 +175,9 @@ test("kaynak: müdür planda kendi şubesine daralır, kartı tutarsız; onay ve
   assert.equal((plan.match(/forRole\(rc\.role, /g) ?? []).length, 2);
   assert.match(plan, /role === "admin" \? card : \{ \.\.\.card, money: \[\], lines: card\.lines\.filter\(\(l\) => !l\.personal\) \}/);
   const confirm = code("src/server/assistant-ops/confirm.ts");
-  assert.equal((confirm.match(/if \(!mayUse\(me\)\) return refused\(ADMIN_ONLY\);/g) ?? []).length, 4, "onay, vazgeç, oku, geri al");
+  assert.equal((confirm.match(/if \(!mayUse\(me\)\) return refused\(m\.yalnizYonetici\);/g) ?? []).length, 4, "onay, vazgeç, oku, geri al");
   assert.equal((confirm.match(/opRefusal\(me, /g) ?? []).length, 4, "tek kart ve plan; onay ve Geri al");
-  assert.match(confirm, /if \(me\.role !== "admin" && branch !== me\.branchId\) return MANAGER_BRANCH;/);
+  assert.match(confirm, /if \(me\.role !== "admin" && branch !== me\.branchId\) return soz\(\)\.mudurSubesi;/);
   // Müdürün vardiya kartı ücret hesaplamaz
   const preview = code("src/server/assistant-ops/preview.ts");
   assert.match(preview, /ctx\.role === "manager" \? NO_WAGES : await partTimeMoney\(/);
