@@ -58,7 +58,7 @@ test("fotoğraf: kilitli personel başka şubenin listesinin fotoğrafını gör
 
 test("kaynak: doldurma ekranı kilitli personeli başka şubenin, kilitsiz personeli mağazanın listesinden geri gönderir", () => {
   const page = read("src/app/panel/kontrol/[id]/page.tsx");
-  assert.match(page, /import \{ gorunurSubeler \} from "@\/server\/branch-scope";/);
+  assert.match(page, /import \{ gorunurSubeler, selectedBranchRow \} from "@\/server\/branch-scope";/);
   // Bütün şubelerin listesinde kaydın şubesi önce seçilir (şube ayrımı), kilit ve kişinin görebildiği şubeler aynı anda okunur
   assert.match(page, /Promise\.all\(\[checklistRunBranch\(typeof sube === "string" \? sube : null\), gorunurSubeler\(\)\]\)/);
   assert.match(page, /const lock = admin \? null : gorunur\.kilit;/);
