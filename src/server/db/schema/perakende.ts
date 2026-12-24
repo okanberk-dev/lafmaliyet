@@ -585,7 +585,7 @@ export const magazaStokOzetleri = pgTable(
     depoBakiyeleri: jsonb("depo_bakiyeleri").$type<[number, number, number][]>(),
     /** Perakende kimliği olmayan stoklu kasa ürünü sayısı */
     disarida: integer("disarida").notNull().default(0),
-    /** Özeti gönderen kasanın kimliği ve kaydın tekrar anahtarı */
+    /** Özeti gönderen (deneme özeti silindiyse silen) kasanın kimliği ve kaydın tekrar anahtarı */
     kasaKimligi: text("kasa_kimligi").notNull(),
     anahtar: text("anahtar").notNull(),
     createdAt: createdAt(),

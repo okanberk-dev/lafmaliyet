@@ -1,6 +1,7 @@
 // Deneme sürerken stok uyarısının okuması (docs/MAGAZA-STOK.md › Deneme sürerken uyarı), gerçek Postgres'te ve kasanın kendi
 // bildirimleriyle: denemede sayım sonucu, uygulama ve özet uyarıyı açar; gerçek özet ve `deneme_bitti` kapatır; seviye son
-// bağlantı sorusundan (bilinmiyorsa uyarı); başka şubenin denemesi karışmaz; stoğu kapalı mağaza ve kafe sorgusuz null.
+// bağlantı sorusundan (bilinmiyorsa uyarı); başka şubenin denemesi karışmaz; şubenin kayıtlı kasası varsa yalnız onun
+// bildirimleri sayılır; stoğu kapalı mağaza ve kafe sorgusuz null.
 //
 // DENEME_UYARISI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/deneme-uyarisi-db.test.ts
@@ -22,6 +23,8 @@ import * as s from "../src/server/db/schema";
 const SERVER_URL = process.env.DENEME_UYARISI_TEST_DATABASE_URL;
 const DB_NAME = `lm_deneme_uyarisi_${process.pid}`;
 const KASA = "KASA-0001-deneme";
+const ESKI = "KASA-0002-eski";
+const YENI = "KASA-0003-yeni";
 const MAGAZA = { kind: "fiziksel" as const, posSource: "asilpos" as const, active: true, country: "KE", currency: "KES", businessType: "perakende" as const, sector: "ev_yasam", locale: "en" as const, features: ["barkod", "varyant", "stok", "malkabul", "sayim"] };
 
 type DB = import("../src/server/db").DB;
@@ -35,6 +38,7 @@ describe("deneme sürerken stok uyarısı, veritabanında", { skip: !SERVER_URL 
   let kasa: typeof import("../src/server/perakende/stok-kasa");
   let b: typeof import("../src/server/perakende/stok-belgesi");
   let oku: typeof import("../src/server/perakende/deneme-uyarisi").denemeUyarisiOku;
+  let kasaDurumu: typeof import("../src/server/asilpos/kasa-durumu");
   let mudur: { id: number; name: string; role: "manager"; branchId: string };
   let urunId = 0;
 
@@ -60,6 +64,9 @@ describe("deneme sürerken stok uyarısı, veritabanında", { skip: !SERVER_URL 
     await db.insert(s.branches).values([
       { id: "nairobi", name: "Nairobi", sortOrder: 4, ...MAGAZA },
       { id: "mombasa", name: "Mombasa", sortOrder: 5, ...MAGAZA },
+      { id: "nakuru", name: "Nakuru", sortOrder: 7, ...MAGAZA },
+      { id: "eldoret", name: "Eldoret", sortOrder: 8, ...MAGAZA },
+      { id: "thika", name: "Thika", sortOrder: 9, ...MAGAZA },
       { id: "kisumu", name: "Kisumu", sortOrder: 6, ...MAGAZA, features: ["barkod", "varyant"] },
     ]);
     const [m] = await db.insert(s.users).values({ name: "Wanjiru", email: "wanjiru@ornek.com", role: "manager", branchId: "nairobi", passwordHash: "x" }).returning({ id: s.users.id });
@@ -68,6 +75,7 @@ describe("deneme sürerken stok uyarısı, veritabanında", { skip: !SERVER_URL 
     kasa = await import("../src/server/perakende/stok-kasa");
     b = await import("../src/server/perakende/stok-belgesi");
     oku = (await import("../src/server/perakende/deneme-uyarisi")).denemeUyarisiOku;
+    kasaDurumu = await import("../src/server/asilpos/kasa-durumu");
     gunlukluIstemci = postgres(url.href, { prepare: false, max: 2, onnotice: () => {}, debug: (_b, q) => void gunluk.push(q) });
     gunlukluDb = Object.assign(drizzle(gunlukluIstemci, { schema: s }), { $client: gunlukluIstemci }) as unknown as DB;
   });
@@ -123,6 +131,78 @@ describe("deneme sürerken stok uyarısı, veritabanında", { skip: !SERVER_URL 
     assert.equal(await uyari("nairobi"), null, "deneme bitti");
     await ozet(true, "deneme_bitti", "mombasa");
     assert.equal(await uyari("mombasa"), null, "yalnız bitiş bildirimi");
+  });
+
+  // Aynı şubede iki kasa sunucusu: geçerli kasa şubenin kasa kaydındaki kimliktir (asilpos.kasa:<şube>)
+  const kaydet = (sube: string, kimlik: string | null) =>
+    kasaDurumu.writeKasaKaydi(db, sube, { durum: kimlik ? "kurulu" : "bos", kimlik, surum: null, at: new Date().toISOString(), by: "deneme", yol: kimlik ? "kod" : "serbest" });
+  const ozetOf = (sube: string, kimlik: string, egitim: boolean, neden: "gun_sonu" | "deneme_bitti" = "gun_sonu") =>
+    kasa.kasaOzetiYaz(sube, { kasa: kimlik, anahtar: randomUUID(), egitim, an: new Date((an += 1000)), neden, gun: neden === "gun_sonu" ? "2026-12-20" : null, bakiyeler: [], disarida: 0 }, db);
+  /** Kasanın deneme kipinde uyguladığı sayım */
+  const denemedeSay = async (sube: string, kimlik: string) => {
+    const [m] = await db.insert(s.users).values({ name: "Achieng", email: `${sube}-${randomUUID()}@ornek.com`, role: "manager", branchId: sube, passwordHash: "x" }).returning({ id: s.users.id });
+    const kisi = { id: m.id, name: "Achieng", role: "manager" as const, branchId: sube };
+    const barkod = "8680000000204";
+    await db.insert(s.perakendeUrunler).values({ branchId: sube, ad: "Bath Towel", barkod, fiyat: 900_00 }).onConflictDoNothing();
+    const [u] = await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, sube));
+    const { id } = await b.belgeAc(kisi, sube, { tur: "sayim", kapsam: "tam" }, db);
+    await b.okutmalariYaz(kisi, id, { cihaz: "telefon-deneme-0002", gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), barkod, adet: 2, zaman: new Date().toISOString() }] }, db);
+    const { surum } = await b.sayimiBitir(kisi, id, db);
+    await b.kasaSonucuYaz(sube, { belge: id, surum, kasa: kimlik, egitim: true, satirlar: [[u.id, 5, -3, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 }, db);
+    const onay = await b.sayimiOnayla(kisi, id, { sayilmayanlar: "degistirme", surum }, db);
+    await b.kasaUygulandiYaz(sube, { belge: id, surum: onay.surum, kasa: kimlik, egitim: true, an: new Date(), uygulanan: [[u.id, 2]], uygulanmayan: [] }, db);
+  };
+
+  test("iki kasa, geçerli kasa denemede: öteki kasanın gerçek gün sonu uyarıyı kaldırmaz, denemeyi geçerli kasa bitirir", async () => {
+    await kaydet("nakuru", YENI);
+    await kasa.noteKasaStok(db, "nakuru", 3);
+    await ozetOf("nakuru", ESKI, false);
+    assert.equal(await uyari("nakuru"), null, "geçerli kasa henüz bir şey bildirmedi");
+    await denemedeSay("nakuru", YENI);
+    await ozetOf("nakuru", YENI, true);
+    assert.equal(await uyari("nakuru"), "bekle", "geçerli kasa denemede");
+    for (const gun of [1, 2]) {
+      await ozetOf("nakuru", ESKI, false);
+      assert.equal(await uyari("nakuru"), "bekle", `öteki kasa ${gun}. kez gün kapattı`);
+    }
+    await ozetOf("nakuru", ESKI, true, "deneme_bitti");
+    assert.equal(await uyari("nakuru"), "bekle", "öteki kasanın denemesi bitti");
+    await ozetOf("nakuru", YENI, true, "deneme_bitti");
+    assert.equal(await uyari("nakuru"), null, "geçerli kasa denemeyi bitirdi");
+    await ozetOf("nakuru", ESKI, false);
+    assert.equal(await uyari("nakuru"), null, "bitiş, öteki kasanın gün sonundan sonra da geçerli");
+  });
+
+  test("iki kasa, geçerli kasa gerçek satışta: öteki kasanın denemesi uyarı açmaz", async () => {
+    await kaydet("eldoret", YENI);
+    await kasa.noteKasaStok(db, "eldoret", 3);
+    await denemedeSay("eldoret", YENI);
+    await ozetOf("eldoret", YENI, true);
+    assert.equal(await uyari("eldoret"), "bekle");
+    // Bitiş bildiriminin yerine geçen gerçek özet denemeyi kapatır; öteki kasanın gerçek özeti onun yerine yazılsa da
+    await ozetOf("eldoret", YENI, false);
+    assert.equal(await uyari("eldoret"), null, "gerçek kullanımın ilk özeti");
+    await ozetOf("eldoret", ESKI, false);
+    assert.equal(await uyari("eldoret"), null, "öteki kasanın gerçek özeti");
+    await ozetOf("eldoret", YENI, false);
+    await ozetOf("eldoret", ESKI, true);
+    assert.equal(await uyari("eldoret"), null, "öteki kasanın deneme özeti");
+    await denemedeSay("eldoret", ESKI);
+    assert.equal(await uyari("eldoret"), null, "öteki kasanın denemede uyguladığı sayım");
+  });
+
+  test("serbest bırakılan kasa ve yerine gelen: kimlik yokken bütün bildirimler, yeni kasa bağlanınca yalnız onunkiler", async () => {
+    await kaydet("thika", ESKI);
+    await denemedeSay("thika", ESKI);
+    assert.equal(await uyari("thika"), "bekle");
+    await kaydet("thika", null);
+    assert.equal(await uyari("thika"), "bekle", "kayıtta kimlik yok: son bildirim geçer");
+    await kaydet("thika", YENI);
+    assert.equal(await uyari("thika"), null, "yeni kasa henüz bildirmedi");
+    await ozetOf("thika", YENI, true);
+    assert.equal(await uyari("thika"), "bekle", "yeni kasa denemede");
+    await ozetOf("thika", YENI, false);
+    assert.equal(await uyari("thika"), null, "yeni kasa gerçek satışta");
   });
 
   test("stoğu kapalı mağaza ve kafe: sorgusuz null", async () => {

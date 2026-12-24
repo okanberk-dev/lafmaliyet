@@ -612,7 +612,8 @@ değişti", kasadaysa kasa yeniden çeker), kasaya `acilis: true` diye gider. Sa
 önce Saymaya devam. Elle geri çevrilmez. İşlem geçmişi: "Stok sayımı açılış sayımına çevrildi". Göç yok (sütun zaten vardı).
 
 **Deneme kipi.** Kasanın deneme kipinde uyguladığı sayım "uygulanmış sayım" sayılmaz (`uygulanmisSayimVar`; Stok özeti ve kaçak
-raporuyla aynı koşul): deneme bitince açılış sayımı ve dosyadan yükleme açıktır, uyarı gerçek ilk sayımda çıkar. Kasanın deneme
+raporuyla aynı koşul): deneme bitince açılış sayımı ve dosyadan yükleme açıktır, uyarı gerçek ilk sayımda çıkar. Denemenin ne
+zaman bitirileceği: §15 › Deneme sürerken uyarı (stoğu koruyan kasa sürümü beklenir). Kasanın deneme
 kipinde hesapladığı sayımda (`egitim`) uyarı ve çevirme yok, sunucu da çevirmez; ekranda deneme kipi uyarısı kalır.
 
 **İkinci açılış sayımı olmaz.** Geri çekilen sayımın geç "uygulandı"sı, bu arada açılan ya da çevrilen açılış sayımından sonra
@@ -1156,6 +1157,11 @@ onay, düğmeler ve belgeler bugünkü gibi çalışır.
 - **Deneme nereden bilinir** (`denemeUyarisiOku`, `src/server/perakende/deneme-uyarisi.ts`): yeni alan yok. Panelin sakladığı stok
   özetleri, sayım sonuçları ve uygulanmış belgelerin deneme işareti; en yenisi geçer. Gerçek kullanımın ilk bildirimi (gün sonu
   özeti ya da uygulanan belge) ve `deneme_bitti` uyarıyı kaldırır. Yeni kasa denemede bildirince uyarı yeniden çıkar.
+- **Hangi kasa:** aynı şubede iki kasa sunucusu bildirim gönderebilir. Şubenin kasa kaydında (`readKasaKaydi`) kimlik varsa yalnız
+  o kasanın özetleri ve belgeleri sayılır: öteki kasanın gün sonu uyarıyı ne açar ne kapatır. Kimlik yoksa (kasa serbest ya da
+  kimliğini bildirmemiş) bütün bildirimler sayılır. Özet tablosunda kip başına tek satır vardır, öteki kasa üstüne yazabilir;
+  belgeler bu yüzden ayrıca kanıttır. Silinen deneme özetinin satırı, silen kasanın kimliğini taşır. Seviye şube başınadır
+  (bağlantı sorusu kasa kimliği taşımaz).
 - Kafede ve stoğu kapalı mağazada sorgu yok. Onay adımındaki uyarıyı yalnız `stok.onay` sahibi görür.
 - Denemede uygulanmış mal kabul, çıkış ve transferin notu, kasa hâlâ denemedeyken belgeyi yeniden girmemeyi ve beklemeyi söyler;
   kasa gerçek kullanımdayken eski not kalır. Deneme kipinde hesaplanan sayımın notu ve açılış sayımının reddi denemenin
