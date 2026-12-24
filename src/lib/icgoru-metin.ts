@@ -162,7 +162,7 @@ export const icgoruMetin = katalog("içgörüler", {
       ozetNotu: "Summary of the day · written by AI from the notes below only",
       bos: "Nothing stands out right now: the last few days are similar to the ones before.",
       veriYok: "There isn’t enough till data to compare yet; notes appear here after a few weeks of reports.",
-      hepsiGenelBakista: (n) => `All ${n} notes in Overview`,
+      hepsiGenelBakista: (n) => `All ${cogul(n, "note", "notes")} in Overview`,
       ayrintiGenelBakista: "Details in Overview",
       dahaAz: "Show less",
       tumu: (n) => `All (${n} more)`,

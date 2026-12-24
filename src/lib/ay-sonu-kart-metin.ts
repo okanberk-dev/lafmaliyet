@@ -135,7 +135,7 @@ export const aySonuKartMetin = katalog("ay sonu kartı", {
     urunMaliyeti: "Product cost",
     komisyon: "Card and platform commission",
     sabitGiderler: "Fixed costs",
-    sabitAlt: (gun, ay) => `rent, salaries, invoices · day ${gun} of ${ay}`,
+    sabitAlt: (gun, ay) => `rent, salaries, bills · day ${gun} of ${ay}`,
     net: "Net",
     gelirGiderAc: "Open in Income & expenses",
     boyleGiderse: "Month end at this rate",

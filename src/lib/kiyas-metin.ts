@@ -85,7 +85,7 @@ export const kiyasMetin = katalog("kıyas", {
       onceki7: "Previous 7 days",
     },
     degisim: { yok: "no change", artis: (oran) => `up ${oran}`, dusus: (oran) => `down ${oran}` },
-    ileKiyasla: (neyle, degisim) => `Compared with ${neyle}: ${degisim}`,
+    ileKiyasla: (neyle, degisim) => `Compared with ${/^(same|previous) /.test(neyle) ? "the " : ""}${neyle}: ${degisim}`,
     son7Gunde: "in the last 7 days",
     onceki7Gunde: "in the previous 7 days",
     ayda: (ay) => `in ${ay}`,

@@ -1,5 +1,5 @@
 // İçgörülerin günlük yapay zekâ özeti (AI1 Katman 2) gerçek Postgres'te, sahte istemciyle (ağ yok): bugünün özeti yoksa bir
-// kez yazılır ve saklanır, ikinci çağrı modeli çağırmaz; kapsamlar ayrı; içgörü yoksa, ayar kapalıysa ya da aylık tutar
+// kez yazılır ve saklanır, ikinci çağrı modeli çağırmaz; kapsamlar ve diller ayrı; içgörü yoksa, ayar kapalıysa ya da aylık tutar
 // sınırı dolduysa çağrı yok; maliyet satırı ai_calls'a Haiku 5.5 ile düşer, istem ve yanıt yazılmaz; modele giden metinde
 // bağlantı ve kişi verisi yok.
 //
@@ -109,6 +109,26 @@ describe("içgörü özeti: veritabanında", { skip: !SERVER_URL && "ICGORU_TEST
     assert.equal(rows.length, 2);
     assert.ok(rows.every((r) => r.model === "claude-haiku-5-5" && r.status === "ok" && r.costUsd > 0 && r.costUsd < 0.01), JSON.stringify(rows.map((r) => [r.model, r.status, r.costUsd])));
     assert.ok(rows.every((r) => !JSON.stringify(r).includes("Tuzla'da ciro")), "yanıt ai_calls'a yazılmaz");
+  });
+
+  test("her dilin özeti kendi kaydında: Türkçesi varken İngilizcesi ayrıca yazılır, birbirinin yerine geçmez", async () => {
+    const before = calls.length;
+    const en = item({ baslik: "Tuzla: revenue fell 18%", rakam: "120,000 ₺ this week", neden: "Last 7 days and the 7 days before." });
+    const run = (dil: "tr" | "en", scope: string) => ozet.ensureInsightSummary({ scope, scopeName: dil === "en" ? "All" : "Tümü", day: DAY, items: [dil === "en" ? en : item()], userId: null, dil });
+    const turkcesi = await ozet.loadInsightSummary("hepsi", DAY);
+    assert.ok(turkcesi);
+    assert.equal(await ozet.loadInsightSummary("hepsi", DAY, "en"), null, "Türkçe özet İngilizce okuyana gösterilmez");
+    assert.equal(await run("en", "hepsi"), "yazildi");
+    assert.equal(await run("en", "hepsi"), "var");
+    assert.equal(calls.length, before + 1);
+    assert.match(calls.at(-1)!.task, /^Scope: All\.\nNotes:\n1\. \[high\] Tuzla: revenue fell 18%/);
+    assert.match(JSON.stringify(calls.at(-1)!.system), /plain English/);
+    assert.ok(!JSON.stringify(calls[0].system).includes("plain English"));
+    assert.ok(await ozet.loadInsightSummary("hepsi", DAY, "en"));
+    assert.deepEqual(await ozet.loadInsightSummary("hepsi", DAY), turkcesi, "Türkçe kayıt değişmedi");
+    // Tersi: yalnız İngilizcesi yazılan kapsamın Türkçesi yok
+    assert.equal(await run("en", "marina"), "yazildi");
+    assert.equal(await ozet.loadInsightSummary("marina", DAY), null);
   });
 
   test("bozuk yanıt kapsam başına günde en çok iki kez denenir; öbür kapsamın payı ayrı", async () => {
