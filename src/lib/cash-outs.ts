@@ -54,7 +54,7 @@ function noteWord(l: CashOutLine, dil: Dil = "tr"): string {
 /** Akşam raporunun "Neye çıktı" notu: "Migros, buz, tamirci" (en çok 200 karakter); satır yoksa null */
 export function cashOutNoteOf(lines: CashOutLine[]): string | null {
   if (!lines.length) return null;
-  return cut(lines.map(noteWord).join(", "), 200);
+  return cut(lines.map((l) => noteWord(l)).join(", "), 200);
 }
 
 /** Notun parçası olarak sistemin sözü: "teslim", "teslim (Ali, Veli)" (adın içindeki virgül bölmez) ya da önceki gün iadesi */

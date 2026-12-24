@@ -47,7 +47,7 @@ export interface GecisSubesi {
   email: string | null;
   canli: boolean;
   /** Geçiş günü formunun verisi (Şube işlemleri'yle aynı); kasa programı AsilPOS ve anahtar varken */
-  gecis: { effects: string[]; value: string | null; today: string; min: string; max: string; linked: boolean } | null;
+  gecis: { effects: string[]; kaldirma: string | null; value: string | null; today: string; min: string; max: string; linked: boolean } | null;
   anahtarSorunu: string | null;
   menuKaynagi: MenuKaynagi;
 }
