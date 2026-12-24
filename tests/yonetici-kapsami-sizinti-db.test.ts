@@ -113,11 +113,12 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
       const { html } = await panel.cizHtml(k, "/panel/yardim/personel", { cerez });
       return { ad: /<h1[^>]*>([^<]*)<\/h1>/.exec(html)?.[1], lang: /lang="en"/.test(html.slice(0, html.indexOf("<h1"))) };
     };
-    for (const [k, cerez] of [["ikiMagaza", null], ["ikiMagaza", ALL_BRANCHES], ["ikiMagaza", "nairobi"], ["l", null], ["magazaKanal", "online"], ["magazaPersoneli", null], ["genel", "nairobi"]] as const)
+    for (const [k, cerez] of [["ikiMagaza", null], ["ikiMagaza", ALL_BRANCHES], ["ikiMagaza", "nairobi"], ["l", null], ["magazaKanal", "online"], ["genel", "nairobi"]] as const)
       assert.deepEqual(await baslik(k, cerez), { ad: "Help", lang: true }, `${k} (${cerez})`);
     for (const [k, cerez] of [["genel", ALL_BRANCHES], ["genel", "tuzla"], ["t", null], ["personel", null], ["subesiz", null]] as const)
       assert.deepEqual(await baslik(k, cerez), { ad: "Yardım", lang: false }, `${k} (${cerez})`);
-    // Dilini seçen kişide sayfanın dili de o: ayrıca işaretlenmez
+    // İngilizce mağazaya kilitli personelde ve dilini seçen kişide sayfanın dili de o: ayrıca işaretlenmez
+    assert.deepEqual(await baslik("magazaPersoneli"), { ad: "Help", lang: false }, "magazaPersoneli");
     await db.update(s.users).set({ locale: "en" }).where(inArray(s.users.id, [panel.ids.ikiMagaza, panel.ids.personel]));
     try {
       for (const k of ["ikiMagaza", "personel"] as const) assert.deepEqual(await baslik(k), { ad: "Help", lang: false }, k);

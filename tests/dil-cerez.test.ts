@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { girisAdresi } from "../src/app/davet/keys";
 import vm from "node:vm";
 
+import { girisAdresi } from "../src/app/davet/keys";
 import { ESKI_INDIR_YOLU } from "../src/lib/asilpos/eski-adlar";
 import { DIL_CEREZI, DIL_SCRIPT, dilCereziMetni, girisOncesiYol, OTURUM_DILI_CEREZI, oturumDiliCereziMetni } from "../src/lib/dil/cerez";
 

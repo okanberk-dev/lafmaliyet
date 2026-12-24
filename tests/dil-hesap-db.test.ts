@@ -199,7 +199,7 @@ describe("Kişinin dilini seçmesi", { skip: !SERVER_URL && "DIL_TEST_DATABASE_U
   test("İngilizce mağazanın müdürü: seçmeden İngilizce; Türkçeyi seçer, girişteki soruda da, ve mağazasının diline döner", async () => {
     const { istekDiliCoz } = await import("../src/lib/dil");
     const alanlar = { email: KISILER.magaza.email, password: PAROLA };
-    const gordugu = async () => istekDiliCoz(await istek(() => dal.getCurrentUser()));
+    const gordugu = async () => istekDiliCoz((await istek(() => dal.getCurrentUser()))!);
     const ayna = () => o.jar().get(OTURUM_DILI_CEREZI)?.value;
     const soru = () => o.jar().get(DIL_ONERI_CEREZI)?.value;
     o.yeniTarayici();
