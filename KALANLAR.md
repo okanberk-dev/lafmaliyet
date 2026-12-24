@@ -99,7 +99,7 @@ gelinse de cihazın dilindedir. Kalanlar:
 2. Reçete defteri çevrilmedi: dili İngilizce seçilen Türk lirası kafesinde ekran kapısı kapalı (`src/lib/dil/ev-ekranlari.ts`). Çevrilince
    liste boşaltılır; testi arar.
 
-**Birleştirilmeyi bekliyor (24 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.153.0, göç yok).**
+**Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
 görende metinler, kartlar ve ses aynı. Kalanlar:
 
@@ -107,6 +107,16 @@ görende metinler, kartlar ve ses aynı. Kalanlar:
    metinler (sistem istemi, bilgi tabanı, araç adları, `ToolInputError` iletileri) bugün Türkçe.
 2. **Sahip adımı (isteğe bağlı):** sesli konuşmanın sesi ve dökümü İngilizce olsun istenirse ElevenLabs kurulum betiği yeniden çalıştırılır,
    ardından `ELEVENLABS_PANEL_AGENT_DIL_SECIMI=1` girilir. O zamana kadar ajandan yalnız yanıtını İngilizce vermesi istenir.
+
+**Birleşti (25 Aralık): denemede uygulanan stok belgeleri deneme bitince gerçek sayılır, panel ucu (`deneme-devir-ucu`, #625, 0.154.0, göç 0157
+yalnız ekleme).** Kasa uyguladığı belgeleri `uygulananlar`'dan okur, ne değiştiğini `gecis` ile bildirir; panel belgeleri gerçek
+stok yapar, sayımların beklenen miktarını düzeltir, uygulanmamış deneme sayımlarını kasaya döndürür. Bağlantı yanıtı seviyeyi
+3 söyler: kasa henüz bu uçlara gitmez, ekranlar aynı (`docs/MAGAZA-STOK-SOZLESME.md` › Denemenin devri). Sıradakiler: ekran
+metinleri ve seviyenin duyurulması; kasa tarafı kasa deposunda.
+
+**Birleşti (25 Aralık): deneme bitince depo malları bölümlerine yerleşir (`devirde-depo-bolumu`, #626, 0.155.0, göç yok).**
+Gerçek olan depo belgeleri `gecis` işleminde, canlı girilmişler gibi uygulama sırasıyla bölümlerine ayrılır; mesaj parça parça gelse
+de sonuç aynıdır. Araya başka gerçek belge girmiş depo ayrılmaz, işlem geçmişi söyler (`docs/MAGAZA-STOK.md` › Depo bölümleri, "Deneme bitince").
 
 **İncelemede (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve
 stoğu koruyan bitişi henüz bilmeyen mağazada Stok özeti ve sayım onayı denemeyi bitirmeden beklemeyi, denemede uygulanmış belge

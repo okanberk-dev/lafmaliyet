@@ -1100,6 +1100,13 @@
       "when": 1798118685768,
       "tag": "0156_magaza_depo_bolumleri",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1798134495560,
+      "tag": "0157_deneme_devri",
+      "breakpoints": true
     }
   ]
 }

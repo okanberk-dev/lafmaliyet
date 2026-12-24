@@ -3,7 +3,8 @@
 // - saf kurallar (src/lib/perakende/stok-kasa.ts): bağlantı sorusundaki `stok`'un çözümü, işaret, kasanın stok desteği ve
 //   uyarısı, sayfa imleci, gövdelerin ilk sorunlu alanı (v, sube, bilinmeyen alan, dizi sınırı 413, başka şube), kasanın okutma
 //   gönderiminin çevrilmesi;
-// - altı imzalı uç sözleşmedeki yollarda; yol işleyicileri (bağlantı, imzalı arayan ve veri katmanı sahte): önce bağlantı,
+// - denemenin devri: yalnız kendi seviyesi, gövdesi, ürün başına düzeltme anı, ortak örnek; göç 0157 yalnız ekleme;
+// - sekiz imzalı uç sözleşmedeki yollarda; yol işleyicileri (bağlantı, imzalı arayan ve veri katmanı sahte): önce bağlantı,
 //   gövde sınırı okumadan önce 413, şube imzadan, yanıt önbelleksiz, hata günlüğü parametresiz; bağlantı ucu `stok`'u
 //   şubenin satırından karar vererek ve en sonda ekler (kaynak); hammadde uçlarının 409 `perakende_sube`'si ve sırası
 //   tests/stok-kasa-db.test.ts'te;
@@ -20,8 +21,13 @@ import { EXCLUDED_DOCS } from "../src/lib/assistant/knowledge-build";
 import { KNOWLEDGE } from "../src/lib/assistant/knowledge-data";
 import { TABLE_RULES } from "../src/lib/backup/format";
 import {
+  arsivBelgeleriCoz,
   baglantiStokAlani,
   DEPO_SEVIYESI,
+  DEVIR_SEVIYESI,
+  duzeltmeleriIsle,
+  GECIS_BELGE_EN_COK,
+  GECIS_DUZELTME_EN_COK,
   GOVDE_EN_COK,
   govdeCoz,
   gunlukHatasi,
@@ -171,7 +177,65 @@ test("gövde: durum, uygulandı, özet ve olaylar sözleşmedeki alanlarla", () 
   assert.deepEqual(govdeCoz("olaylar", JSON.stringify({ ...ol, anahtar: "kayit-0001" }), "nairobi"), { ok: false, hata: "invalid", field: "anahtar" }, "olaylarda anahtar yok");
   assert.deepEqual(govdeCoz("olaylar", JSON.stringify({ ...ol, olaylar: [{ ...olay, barkod: null }] }), "nairobi"), { ok: false, hata: "invalid", field: "olaylar" });
   assert.deepEqual(govdeCoz("olaylar", JSON.stringify({ ...ol, olaylar: Array.from({ length: 201 }, () => olay) }), "nairobi"), { ok: false, hata: "too_large" });
-  assert.deepEqual(GOVDE_EN_COK, { sonuc: 1_048_576, durum: 4096, uygulandi: 1_048_576, ozet: 1_048_576, olaylar: 65_536 });
+  assert.deepEqual(GOVDE_EN_COK, { sonuc: 1_048_576, durum: 4096, uygulandi: 1_048_576, ozet: 1_048_576, olaylar: 65_536, gecis: 1_048_576 });
+});
+
+test("denemenin devri: `gecis` yalnız 4. seviyeyle, öbür uçlar ve bağlantı 3'te kalır; sıkı gövde, sınırlar ve gün silmede boş belge", () => {
+  assert.equal(DEVIR_SEVIYESI, 4);
+  const g = { v: 4, sube: "nairobi", kasa: ortak.kasa, anahtar: "gecis-0001", an: "2026-12-24T09:00:00.000Z", neden: "deneme_bitti", belgeler: [[5, "2026-12-20T09:00:00Z", [[1, "urun_yok"]]]], duzeltmeler: [[5, 1, 3, -1]] };
+  const coz = (ek: Record<string, unknown>) => govdeCoz("gecis", JSON.stringify({ ...g, ...ek }), "nairobi");
+  const hata = (ek: Record<string, unknown>, field: string) => assert.deepEqual(coz(ek), { ok: false, hata: "invalid", field }, JSON.stringify(ek).slice(0, 80));
+  const ok = coz({});
+  assert.ok(ok.ok && ok.data.belgeler[0][1] instanceof Date);
+  for (const v of [1, 2, 3, 5, "4", null]) hata({ v }, "v");
+  for (const tur of ["sonuc", "durum", "uygulandi", "ozet", "olaylar"] as const) assert.deepEqual(govdeCoz(tur, JSON.stringify({ ...ortak, v: 4 }), "nairobi"), { ok: false, hata: "invalid", field: "v" }, tur);
+  assert.equal(baglantiStokAlani(7).v, 3);
+  hata({ neden: "gun_silindi" }, "belgeler");
+  assert.ok(coz({ neden: "gun_silindi", belgeler: [] }).ok);
+  assert.ok(coz({ neden: "geri_yukle" }).ok);
+  hata({ neden: "baska" }, "neden");
+  hata({ egitim: false }, "egitim");
+  hata({ belgeler: undefined }, "belgeler");
+  hata({ duzeltmeler: undefined }, "duzeltmeler");
+  hata({ belgeler: [[5, "2026-12-20T09:00:00Z"]] }, "belgeler");
+  hata({ belgeler: [[5, "2026-12-20T09:00:00Z", [[1, "baska"]]]] }, "belgeler");
+  hata({ belgeler: [[5, "dün", []]] }, "belgeler");
+  hata({ duzeltmeler: [[5, 1, 1.5, 0]] }, "duzeltmeler");
+  hata({ duzeltmeler: [[5, 1, 3_000_000_000, 0]] }, "duzeltmeler");
+  hata({ duzeltmeler: [[0, 1, 1, 0]] }, "duzeltmeler");
+  const cok = (n: number, x: unknown) => Array.from({ length: n }, () => x);
+  assert.ok(coz({ belgeler: cok(GECIS_BELGE_EN_COK, [5, g.an, []]), duzeltmeler: cok(GECIS_DUZELTME_EN_COK, [5, 1, 1, 1]) }).ok);
+  assert.deepEqual(coz({ belgeler: cok(GECIS_BELGE_EN_COK + 1, [5, g.an, []]) }), { ok: false, hata: "too_large" });
+  assert.deepEqual(coz({ duzeltmeler: cok(GECIS_DUZELTME_EN_COK + 1, [5, 1, 1, 1]) }), { ok: false, hata: "too_large" });
+  assert.deepEqual(govdeCoz("gecis", JSON.stringify({ ...g, sube: "marina" }), "nairobi"), { ok: false, hata: "wrong_branch", sube: "marina" });
+});
+
+test("denemenin devri: ürünü yalnız anı daha yeni mesajın düzeltmesi korur; `belge` sorgusu en çok 100 kimlik", () => {
+  assert.deepEqual(duzeltmeleriIsle(undefined, 10, [2, 1]), { yazilacak: [2, 1], duzeltilen: [[10, [1, 2]]] });
+  assert.deepEqual(duzeltmeleriIsle([[10, [1, 2]]], 10, [1, 3]), { yazilacak: [1, 3], duzeltilen: [[10, [1, 2, 3]]] }, "aynı an yazılır");
+  assert.deepEqual(duzeltmeleriIsle([[10, [1, 2]]], 9, [1, 3]), { yazilacak: [3], duzeltilen: [[9, [3]], [10, [1, 2]]] });
+  assert.deepEqual(duzeltmeleriIsle([[9, [3]], [10, [1, 2]]], 11, [1, 3]), { yazilacak: [1, 3], duzeltilen: [[10, [2]], [11, [1, 3]]] });
+  assert.deepEqual(duzeltmeleriIsle(undefined, 10, []), { yazilacak: [], duzeltilen: [] });
+  assert.deepEqual(arsivBelgeleriCoz("7,3,7"), [7, 3]);
+  for (const x of ["", ",", "1,", "0", "-1", "1.5", "a", "2147483648", " 1"]) assert.equal(arsivBelgeleriCoz(x), null, x);
+  const yuz = Array.from({ length: 100 }, (_, i) => i + 1);
+  assert.equal(arsivBelgeleriCoz(yuz.join(","))?.length, 100);
+  assert.equal(arsivBelgeleriCoz([...yuz, 101].join(",")), null);
+});
+
+test("denemenin devri: ortak örnekteki `gecis` panelin şemasından geçer, sözleşme sınırları ve nedenleri koddakiyle aynı", () => {
+  const ornek = JSON.parse(read("tests/fixtures/stok-belgesi-panel.json")) as { liste: { v: number }; uygulananlar: { v: number; sube: string; belgeler: { id: number }[] }; gecis: { sube: string; belgeler: [number][] } };
+  assert.equal(ornek.liste.v, 1);
+  assert.equal(ornek.uygulananlar.v, DEVIR_SEVIYESI);
+  assert.ok(govdeCoz("gecis", JSON.stringify(ornek.gecis), ornek.gecis.sube).ok);
+  assert.deepEqual(ornek.gecis.belgeler.map(([id]) => id), ornek.uygulananlar.belgeler.map((b) => b.id));
+  const sozlesme = read("docs/MAGAZA-STOK-SOZLESME.md");
+  const devir = sozlesme.slice(sozlesme.indexOf("### Denemenin devri"), sozlesme.indexOf("### Sürüm uyumu"));
+  for (const x of ["`deneme_bitti`", "`gun_silindi`", "`geri_yukle`", "`baskaKasa`", "500 belge", "20.000 düzeltme", "100 kimlik", "200 belge"]) assert.ok(devir.includes(x), x);
+});
+
+test("göç 0157 yalnız ekleme: stok belgesine boş olabilen tek sütun", () => {
+  assert.equal(read("drizzle/0157_deneme_devri.sql").trim(), 'ALTER TABLE "magaza_stok_belgeleri" ADD COLUMN "gercek_oldu_at" timestamp with time zone;');
 });
 
 test("seviye 3: uygulandı ve özette depoBakiyeleri, durumda depo_yok; seviye 3'ün altındaki gövdede depoBakiyeleri 400", () => {
@@ -284,6 +348,8 @@ const UCLAR = {
   "src/app/api/panel/pos/stok/belge/uygulandi/route.ts": "uygulandi",
   "src/app/api/panel/pos/stok/ozet/route.ts": "ozet",
   "src/app/api/panel/pos/stok/belge/olaylar/route.ts": "olaylar",
+  "src/app/api/panel/pos/stok/uygulananlar/route.ts": "GET",
+  "src/app/api/panel/pos/stok/gecis/route.ts": "gecis",
 } as const;
 
 /** Yol işleyicilerinin çevresi: bağlantı, imzalı arayan ve veri katmanı sahte; çağrılar sırayla `cagri`ya */
@@ -302,16 +368,18 @@ function ucCevresi() {
   });
   stub(require.resolve("../src/server/asilpos/stok-belgesi"), {
     receivePosStokBildirimi: (tur: string, girdi: unknown) => (cagri.push(["bildirim", tur, girdi]), veri()),
-    servePosStokBelgeleri: (girdi: unknown) => (cagri.push(["liste", girdi]), veri()),
+    servePosStokBelgeleri: (girdi: unknown) => (cagri.push(["belgeler", girdi]), veri()),
+    servePosUygulananlar: (girdi: unknown) => (cagri.push(["uygulananlar", girdi]), veri()),
   });
 }
 
-test("altı imzalı uç sözleşmedeki yollarda: önce bağlantı (önbelleksiz), gövde sınırı okumadan önce 413, şube imzadan, yanıt önbelleksiz, hata günlüğü parametresiz", async () => {
+test("sekiz imzalı uç sözleşmedeki yollarda: önce bağlantı (önbelleksiz), gövde sınırı okumadan önce 413, şube imzadan, yanıt önbelleksiz, hata günlüğü parametresiz", async () => {
   ucCevresi();
   const sozlesme = read("docs/MAGAZA-STOK-SOZLESME.md");
   for (const [f, tur] of Object.entries(UCLAR)) {
     assert.ok(existsSync(f), f);
     const yol = f.replace(/^src\/app/, "").replace(/\/route\.ts$/, "");
+    const ad = tur === "GET" ? yol.split("/").at(-1)! : tur;
     assert.ok(sozlesme.includes(`${tur === "GET" ? "GET" : "POST"} ${yol}?`), `${f}: sözleşmede ${yol}`);
     // Makine ucu oturumla açılmaz
     assert.doesNotMatch(read(f), /requireCan|requireUser|getSession|cookies\(/, `${f}: oturumla açılmaz`);
@@ -330,7 +398,7 @@ test("altı imzalı uç sözleşmedeki yollarda: önce bağlantı (önbelleksiz)
     const kabul = await ac(new Request(adres, tur === "GET" ? { headers: imza } : { method: "POST", headers: { ...imza, "content-length": String(GOVDE_EN_COK[tur]) }, body: govde }));
     assert.deepEqual(kabul, { durum: 200, govde: { tamam: true }, onbellek: "no-store", ek: "1" }, f);
     const girdi = { secret: "anahtar", branchId: "nairobi", url: adres, timestamp: "1765443600", signature: "imza" };
-    assert.deepEqual(cagri, [["connection"], ["arayan", govde], tur === "GET" ? ["liste", girdi] : ["bildirim", tur, { ...girdi, body: govde }]], f);
+    assert.deepEqual(cagri, [["connection"], ["arayan", govde], tur === "GET" ? [ad, girdi] : ["bildirim", tur, { ...girdi, body: govde }]], f);
 
     if (tur !== "GET") {
       // Sınırı aşan gövde okunmadan 413: arayan ve veri katmanı çağrılmaz
@@ -354,7 +422,6 @@ test("altı imzalı uç sözleşmedeki yollarda: önce bağlantı (önbelleksiz)
     } finally {
       console.error = eski;
     }
-    const ad = tur === "GET" ? "belgeler" : tur;
     assert.deepEqual(gunluk.map((a) => String(a[0])), [`[asilpos stok ${ad}] ${tur === "GET" ? "okunamadı" : "yazılamadı"}:`], f);
     assert.doesNotMatch(gunluk.flat().map(String).join(" "), /Wanjiru|params/, f);
     assert.match(String(gunluk[0][1]), /Failed query: insert into "magaza_stok_okutmalari"/, f);
@@ -362,7 +429,7 @@ test("altı imzalı uç sözleşmedeki yollarda: önce bağlantı (önbelleksiz)
   // Şube yalnız imzadan: veri katmanına giden şube her yerde `branchId` (imzanın tuttuğu anahtarın şubesi); gövdenin `sube`'si
   // yalnız denetim (govdeCoz), sorgununki wrongBranchBody
   const uc = read("src/server/asilpos/stok-belgesi.ts");
-  assert.doesNotMatch(uc, /(kasaSonucuYaz|kasaDurumuYaz|kasaUygulandiYaz|kasaOzetiYaz|kasaOkutmalariYaz|belgeListesi)\((?!\s*branchId)/);
+  assert.doesNotMatch(uc, /(kasaSonucuYaz|kasaDurumuYaz|kasaUygulandiYaz|kasaOzetiYaz|kasaOkutmalariYaz|belgeListesi|gecisiIsle|uygulananBelgeler)\((?!\s*branchId)/);
   assert.match(uc, /const wrong = wrongBranchBody\(input\.url, input\.branchId\);/);
   // Günlük satırında anahtar ve gövde yok
   const log = uc.slice(uc.indexOf("function gunlukSatiri"), uc.indexOf("// ---------------------------------------------------------------- Belge listesi"));
@@ -397,7 +464,7 @@ test("hammadde uçları perakende şubeden 409 perakende_sube: mağaza stok tabl
 });
 
 test("senkron bütçesi: panel kasaya istek atmaz; yeni zamanlayıcı, fetch ya da itme yok", () => {
-  for (const f of ["src/server/perakende/stok-kasa.ts", "src/server/asilpos/stok-belgesi.ts", "src/lib/perakende/stok-kasa.ts", ...Object.keys(UCLAR)]) {
+  for (const f of ["src/server/perakende/stok-kasa.ts", "src/server/perakende/stok-devir.ts", "src/server/asilpos/stok-belgesi.ts", "src/lib/perakende/stok-kasa.ts", ...Object.keys(UCLAR)]) {
     assert.doesNotMatch(read(f), /\bfetch\(|setInterval|setTimeout|cron|schedule/i, f);
   }
 });

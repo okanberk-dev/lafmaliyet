@@ -31,6 +31,7 @@ import {
   okutmaDeposu,
   sonBolumEkle,
   sonBolumlerUste,
+  uygulananDegisimler,
   type BolumHareketi,
   type BolumOkutmasi,
   type BolumStogu,
@@ -211,6 +212,15 @@ test("boşalacak bölümler: yalnız bölüm adıyla sayılan ürünün okutulma
 });
 
 // ---------------------------------------------------------------- Dağılım
+
+test("uygulanan belgenin depodaki değişimi: yönü türünden, sayımda fark; reddedilen, kasada olmayan ve uygulanmayan satır girmez", () => {
+  const satir = (urunId: number, sayilan: number, ek: Partial<Parameters<typeof uygulananDegisimler>[1][number]> = {}) => ({ urunId, sayilan, sayilmadi: false, kasadaYok: false, karar: null, uygulanmadi: null, fark: null, ...ek });
+  const mal = [satir(1, 5), satir(2, 3, { uygulanmadi: "hizmet" }), satir(3, 0)];
+  assert.deepEqual(["mal_kabul", "cikis", "transfer"].map((tur) => uygulananDegisimler({ tur, sayilmayanlar: null }, mal)), [[[1, 5]], [[1, -5]], [[1, -5]]]);
+  const sayim = [satir(1, 5, { fark: -2 }), satir(2, 4, { fark: 0, karar: "onay" }), satir(3, 1, { fark: 1, karar: "ret" }), satir(4, 1, { kasadaYok: true }), satir(5, 2), satir(6, 2, { fark: 2, uygulanmadi: "urun_yok" }), satir(7, 0, { fark: -6, sayilmadi: true })];
+  assert.deepEqual(uygulananDegisimler({ tur: "sayim", sayilmayanlar: "degistirme" }, sayim), [[1, -2], [2, 0]]);
+  assert.deepEqual(uygulananDegisimler({ tur: "sayim", sayilmayanlar: "sifirla" }, sayim), [[1, -2], [2, 0], [7, -6]]);
+});
 
 test("dağılım: bölümler sırasıyla, sonda Bölümsüz; toplam deponun miktarı; deponun miktarı sıfırken bölümler kaybolmaz", () => {
   const bolumler = [{ id: 10, ad: "Raf A1", arsiv: false }, { id: 11, ad: "Raf A2", arsiv: true }, { id: 12, ad: "Raf A3", arsiv: false }];

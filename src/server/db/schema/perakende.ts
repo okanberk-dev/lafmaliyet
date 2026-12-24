@@ -299,6 +299,40 @@ export const magazaDepoBolumleri = pgTable(
   ],
 );
 
+/** Denemenin devrinde kasaya dönen onaylı sayımın önceki bitişi, onayı ve satırları: kasa onu uyguladığını söylerse geri yazılır */
+export interface DevirOncesi {
+  bitirenId: number | null;
+  bittiAt: string | null;
+  kapsamUrunler: number[] | null;
+  sonucAt: string | null;
+  disarida: number | null;
+  sayilmayanlar: string | null;
+  onaylayanId: number | null;
+  onaylayanAdi: string | null;
+  onaylandiAt: string | null;
+  /** `[ürün, sayılan, ilk okutma, son okutma, kapsam dışı, sayılmadı, kasada yok, beklenen, fark, hareket gördü, karar]` */
+  satirlar: [number, number, string | null, string | null, boolean, boolean, boolean, number | null, number | null, boolean | null, string | null][];
+}
+
+/**
+ * `kasa_bildirimleri`'nin bir türü: belgenin o andaki sürümü ve bildirimin tekrar anahtarları. `an` ve `duzeltilen` yalnız
+ * `gecis`'te, `oncesi` ve `gecOkutma` yalnız `devir`'de (sayımın kasaya döndüğü sürümle; geç gelen okutmanın yeni sürümüne
+ * taşınır, kişinin eylemi yeni sürüm verince geçersizdir)
+ */
+export interface KasaBildirimKaydi {
+  surum: number;
+  anahtar: string;
+  neden?: string;
+  anahtarlar?: string[];
+  /** Belgeyi anan en yeni `gecis` mesajının anı (ISO) */
+  an?: string;
+  /** Kasanın düzelttiği ürünler, düzelten en yeni mesajın anına göre: `[Unix ms, ürün kimlikleri]` */
+  duzeltilen?: [number, number[]][];
+  oncesi?: DevirOncesi;
+  /** Sayıma kasaya döndükten sonra okutma geldi ya da bekleyen barkodu eşleşti */
+  gecOkutma?: boolean;
+}
+
 // ---------------------------------------------------------------- Mağaza stok belgesi (KP-46a)
 /**
  * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md, sözleşme docs/MAGAZA-STOK-SOZLESME.md): perakende şubede sayım, mal kabul ve
@@ -356,8 +390,8 @@ export const magazaStokBelgeleri = pgTable(
     kasaDurumNeden: text("kasa_durum_neden"),
     kasaDurumSayi: integer("kasa_durum_sayi"),
     kasaDurumAt: timestamp("kasa_durum_at", { withTimezone: true }),
-    /** Kasanın bildirimlerinin tekrar anahtarları (KP-46b; bildirim türü → { surum, anahtar, neden }) */
-    kasaBildirimleri: jsonb("kasa_bildirimleri").$type<Record<string, { surum: number; anahtar: string; neden?: string; anahtarlar?: string[] }>>().notNull().default(sql`'{}'::jsonb`),
+    /** Kasanın bildirimlerinin tekrar anahtarları (KP-46b; bildirim türü → `KasaBildirimKaydi`) */
+    kasaBildirimleri: jsonb("kasa_bildirimleri").$type<Record<string, KasaBildirimKaydi>>().notNull().default(sql`'{}'::jsonb`),
     /** Sonuçta kapsamda olup sonuca giremeyen stoklu kasa ürünü sayısı */
     disarida: integer("disarida"),
     acanId: integer("acan_id").references(() => users.id, { onDelete: "set null" }),
@@ -373,6 +407,8 @@ export const magazaStokBelgeleri = pgTable(
     /** Onay (mal kabul ve çıkışta tamamlama) anı */
     onaylandiAt: timestamp("onaylandi_at", { withTimezone: true }),
     uygulandiAt: timestamp("uygulandi_at", { withTimezone: true }),
+    /** Deneme kipinde uygulanan belgenin gerçek stok sayıldığı an (kasanın `gecis` mesajının anı); öbür belgede boş */
+    gercekOlduAt: timestamp("gercek_oldu_at", { withTimezone: true }),
     iptalEdenId: integer("iptal_eden_id").references(() => users.id, { onDelete: "set null" }),
     iptalAt: timestamp("iptal_at", { withTimezone: true }),
     iptalNedeni: text("iptal_nedeni"),
@@ -601,8 +637,8 @@ export const magazaStokOzetleri = pgTable(
 );
 
 /**
- * Deponun stoğunun bölümlere ayrılması (docs/MAGAZA-STOK.md › Depo bölümleri): yalnız eklenen defter, yalnız gerçek stok (deneme
- * kipi yazılmaz). Bölümün miktarı satırların toplamıdır; "Bölümsüz" = deponun kasadaki miktarı − bölümlerin toplamı. Satırı
+ * Deponun stoğunun bölümlere ayrılması (docs/MAGAZA-STOK.md › Depo bölümleri): yalnız eklenen defter (yalnız denemenin devri kendi
+ * satırlarını, parçası sonradan gelince yeniden yazar), yalnız gerçek stok (deneme kipi yazılmaz; deneme bitince devir yazar). Bölümün miktarı satırların toplamıdır; "Bölümsüz" = deponun kasadaki miktarı − bölümlerin toplamı. Satırı
  * uygulanan belge (`belge_id`) ya da belgesiz taşıma (`islem_id`, istemcinin kimliği) yazar. `an` satırın geçerli olduğu an:
  * giriş ve çıkışta onay anı, sayımda satırın ilk okutması
  */
