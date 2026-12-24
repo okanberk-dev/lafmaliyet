@@ -637,8 +637,8 @@ export const magazaStokOzetleri = pgTable(
 );
 
 /**
- * Deponun stoğunun bölümlere ayrılması (docs/MAGAZA-STOK.md › Depo bölümleri): yalnız eklenen defter, yalnız gerçek stok (deneme
- * kipi yazılmaz). Bölümün miktarı satırların toplamıdır; "Bölümsüz" = deponun kasadaki miktarı − bölümlerin toplamı. Satırı
+ * Deponun stoğunun bölümlere ayrılması (docs/MAGAZA-STOK.md › Depo bölümleri): yalnız eklenen defter (yalnız denemenin devri kendi
+ * satırlarını, parçası sonradan gelince yeniden yazar), yalnız gerçek stok (deneme kipi yazılmaz; deneme bitince devir yazar). Bölümün miktarı satırların toplamıdır; "Bölümsüz" = deponun kasadaki miktarı − bölümlerin toplamı. Satırı
  * uygulanan belge (`belge_id`) ya da belgesiz taşıma (`islem_id`, istemcinin kimliği) yazar. `an` satırın geçerli olduğu an:
  * giriş ve çıkışta onay anı, sayımda satırın ilk okutması
  */

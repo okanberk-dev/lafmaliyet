@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.155.0 (24 Aralık 2026)
+
+- Mağazada deneme sırasında depoya bölüm seçilerek okutulan mal, deneme bitince seçilen bölümlerde görünecek; deponun toplamı değişmez. O deponun bölümlerine deneme bittikten sonra başka mal yazıldıysa deneme malı "Bölümsüz"de kalır ve İşlem geçmişi depoyu bölüm bölüm saymanızı söyler. Kasanın bunu kullanan sürümü gelince açılacak; o güne kadar ekranlarda bir şey değişmez.
+
 ## 0.154.0 (24 Aralık 2026)
 
 - Panel, mağazada deneme sırasında yapılan sayımları ve mal kabulleri deneme bitince gerçek stok olarak devralmaya hazır: yalnız deneme satışları silinir, sayımın beklenen miktarı ve farkı buna göre düzeltilir. Kasanın bunu kullanan sürümü gelince açılacak; o güne kadar ekranlarda bir şey değişmez.

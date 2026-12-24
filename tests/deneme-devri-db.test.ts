@@ -5,7 +5,8 @@
 //   stok-belgesi-panel.json) aynı;
 // - `gecis`: belgeler bir kez gerçek olur, sayımların beklenen miktarı ve farkı düzelir; aynı mesaj iki kez, iki istek birden, ters
 //   sırayla ve parça parça gelince sonuç aynı; geç gelen `uygulandi` belgeyi denemeye döndürmez; gün silinince belge gerçek olmaz;
-//   uygulanmamış deneme sayımları yeni sürümle kasaya döner, araya giren geç okutma sayımın saklanan onayını düşürmez; yalnız en eski açılış sayımı açılış kalır; bölümlere dokunulmaz;
+//   uygulanmamış deneme sayımları yeni sürümle kasaya döner, araya giren geç okutma sayımın saklanan onayını düşürmez; yalnız en eski açılış sayımı açılış kalır;
+//   depo bölümleri tests/devir-bolumleri-db.test.ts'te;
 // - sınırlar: başka şubenin ve başka kasanın belgesi, bilinmeyen ürün ve alan, seviye, stoksuz mağaza ve kafe.
 //
 // DENEME_DEVRI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -522,7 +523,7 @@ describe("denemenin devri, veritabanında", { skip: !SERVER_URL && "DENEME_DEVRI
     assert.deepEqual((await gecmis(ilk)).map((x) => x.detail), ["1 belge gerçek stok", "1 belge gerçek stok, 1 açılış sayımı düz sayıma döndü"]);
   });
 
-  test("depodaki belge gerçek olur, bölümlerine dokunulmaz", async () => {
+  test("depodaki belge gerçek olur; bölümü okutulmamış mal bölümlere yazılmaz", async () => {
     const d = await import("../src/server/perakende/ic-depo");
     const depo = await d.depoKaydet(ana, "nairobi", { ad: "Arka depo" }, db);
     const [bolum] = await db.insert(s.magazaDepoBolumleri).values({ branchId: "nairobi", depoId: depo.id, ad: "Raf 1" } as typeof s.magazaDepoBolumleri.$inferInsert).returning();

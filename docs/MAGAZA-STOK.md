@@ -321,8 +321,9 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   (`duzeltmeleriIsle`), bir parçanın kasaya döndürdüğü sayımı onu anan parça önceki onayıyla geri alır (`devirdenGeriAl`);
   araya giren geç okutma ve barkod eşleşmesi saklanan onayı düşürmez (`devriTasi`), yalnız kişinin eylemi düşürür.
   İşlem geçmişine mesaj başına en çok bir satır, değişen bir şey yoksa hiç; adetler yazılmaz.
-  **Bölümler:** gerçek olan depo belgesi bölümlere burada ayrılmaz, malı "Bölümsüz" görünür; ayırma işi devrin belgelerini
-  `gercek_oldu_at` ile bulur. Testler `tests/deneme-devri-db.test.ts` (`DENEME_DEVRI_TEST_DATABASE_URL`) ve `tests/stok-kasa.test.ts`.
+  **Bölümler:** gerçek olan depo belgesi aynı işlemde bölümlerine ayrılır (§16 › Depo bölümleri, "Deneme bitince"); ayrımdaki
+  hata devri geri almaz. Testler `tests/deneme-devri-db.test.ts` (`DENEME_DEVRI_TEST_DATABASE_URL`), `tests/devir-bolumleri-db.test.ts`
+  (`DEVIR_BOLUMLERI_TEST_DATABASE_URL`) ve `tests/stok-kasa.test.ts`.
 - **Özet:** şube başına kilitle yazılır (ilk özette de: aynı anahtarla eşzamanlı yeniden deneme tek kayıt); bakiyelere ve
   uygulandının bakiyelerine yalnız şubenin kataloğundaki ürünler girer. Özetin anı panelin saatinden 10 dakikadan çok ilerideyse
   400 `invalid` (`an`): kasanın saati bozuktur, kabul edilse sonraki özetler "eski an" sayılıp özet donardı. Uygulandının ileri
@@ -1430,7 +1431,8 @@ Bölüm açılmamış depoda ve kafelerde hiçbir şey değişmez.
 - `magaza_depo_bolumleri`: şube ve depo (`restrict`), ad (1–40 karakter, kırpılmış; depoda büyük-küçük harf ayrımsız tekil,
   arşivdekiler dahil; "Bölümsüz" ve "No section" ayrılmış), arşiv anı. Bir depoda en çok 200 bölüm. Silinmez.
 - `magaza_stok_bolum_hareketleri`: yalnız eklenen defter; bölüm, ürün, sıfırdan farklı miktar, belge ve geçerli olduğu an. Bir belge
-  bir bölümün bir ürününe tek satır yazar. Bölümün miktarı satırların toplamıdır.
+  bir bölümün bir ürününe tek satır yazar. Bölümün miktarı satırların toplamıdır. Tek istisna denemenin devridir: kendi satırlarını,
+  bölünmüş mesajın parçası sonradan gelince yeniden yazar (aşağıda).
 - `magaza_stok_okutmalari.bolum_id` ve `magaza_stok_belgeleri.bolum_id` (varsayılan bölüm; sayımda ve deposuz belgede boş).
   Okutmanın serbest metni (`bolum`) bölüm seçilince bölümün o günkü adıyla dolar; "iki kez sayılmış olabilir" süzgeci ada değil kimliğe bakar.
   Yalnız adla gelen okutma (eski sayfa, çevrimdışı telefon), o üründe tek bölümün adıysa o bölümden sayılır.
@@ -1453,7 +1455,17 @@ sayılır.
 - **Onaydaki uyarı** ("sıfırlanacak") aynı kuralla hesaplanır: ürünün ilk okutmasından sonra bölüme giren mal sayılmaz.
 - **Hata belgeyi durdurmaz:** yazım iç işlemdedir. Hata verirse yalnız bölümlere yazım geri alınır; belge uygulanır, deponun toplamı
   yazılır, ürün Bölümsüz'de görünür ve işlem geçmişine "Belge bölümlere ayrılamadı" düşer. Bildirim yeniden gelirse ikinci kez yazılmaz.
-- **Deneme kipi** bölümlere ayrılmaz.
+- **Deneme kipi** bölümlere ayrılmaz: deneme sürerken bölümler boştur, okutulan bölüm belgede durur.
+- **Deneme bitince** gerçek stok olan depo belgeleri (§9 › Denemenin devri) aynı işlemde bölümlerine ayrılır (`devriBolumlereAyir`):
+  - Sonuç, belgeler denemede değil canlıda girilmiş olsa ne olacaksa odur: uygulama sırasıyla (an, eşitse kimlik), yukarıdaki kurallarla.
+    Kasa bu mesajda depo miktarı bildirmez; panel her belgeden sonraki miktarı o kasanın o depoda uyguladığı gerçek belgelerden toplar
+    (mal kabul, çıkış, transfer, sayımın farkı; satış depoya dokunmaz). Reddedilen ve kasanın uygulamadığı satır girmez.
+  - Bölünmüş mesaj tek mesajla aynı sonucu verir: sırada önce duran belge ya da sayım düzeltmesi sonraki parçayla gelirse aynı devrin
+    (aynı an, aynı kasa) o depoda ondan sonraki belgeleri yeniden ayrılır. Yinelenen mesaj bir şey yazmaz.
+  - Deponun bölümlerine devrin dışından bir şey yazılmışsa (deneme bittikten sonra girilen gerçek mal kabul gibi) o depoda ayrım
+    yapılmaz: yazılmış olan yerinde kalır, devrin malı "Bölümsüz" görünür, işlem geçmişine depo başına bir kez "Deneme malları
+    bölümlere ayrılmadı" düşer. Depo bölüm bölüm sayılınca oturur. Öbür depolar ayrılır; transferin iki ucu birbirinden bağımsızdır.
+  - Kasada uygulanmış sayıma onaydan sonra gelen okutma (§9) bölümlere de katılmaz. Bu arada arşivlenen bölümün malı o bölüme yazılır.
 
 **Belge açıkken düzeltme** (`okutmaBolumuDegistir`, `stok.say`): satırda "Bölümü değiştir" tek okutmayı, "Bu belgede bölümler"
 listesindeki "Başka bölüme al" o bölümde okutulanların hepsini (bütün telefonların) taşır. Telefonda bekleyen okutma varken önce
@@ -1486,6 +1498,7 @@ kilidi → özet. Bölümler kasa sözleşmesinde yoktur: kasanın uçları böl
 
 **Testler:** `tests/depo-bolumu.test.ts` (kurallar; tohumlu 1.000 rastgele dizi her adımda değişmez kuralı denetler),
 `tests/depo-bolumu-db.test.ts` (belgeler, sayım, düzeltme, kör sayım, arşiv, zorla düşürülen yazım),
+`tests/devir-bolumleri-db.test.ts` (deneme bitince: aynı belgeleri canlı giren mağazayla karşılaştırma, bölünmüş mesaj),
 `tests/magaza-depo-bolumleri-goc-db.test.ts`, `tests/stok-kasa-depo-db.test.ts` (hat aynı), tarayıcıda
 `scripts/magaza-depo-bolumu-e2e.ts`.
 

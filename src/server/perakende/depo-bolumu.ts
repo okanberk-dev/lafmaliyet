@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
 import {
@@ -18,13 +18,16 @@ import {
   bolumleriSirala,
   depoUrunleri,
   okutmaDeposu,
+  uygulananDegisimler,
   type BolumHareketi,
   type BolumOkutmasi,
   type BolumStogu,
+  type UygulananSatir,
 } from "@/lib/perakende/depo-bolumu";
 import { DEPO_ARSIVDE, DEPO_YOK, depoAdlariAyni, depoBakiyeleriOku } from "@/lib/perakende/ic-depo";
 import { belgeSemaHatasi, type SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import { gunlukHatasi } from "@/lib/perakende/stok-kasa";
+import { anMetni, saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { can } from "@/lib/roles";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
@@ -132,13 +135,25 @@ export async function bolumBakiyeleri(db: Exec, subeId: string, secenek: { depoI
   return out;
 }
 
-/** Belgenin canlı okutmaları (geri alınmamış, geri alma olmayan), ürün ve bölüm başına toplam */
-export async function belgeBolumOkutmalari(db: Exec, belgeId: number): Promise<BolumOkutmasi[]> {
+/**
+ * Belgenin canlı okutmaları (geri alınmamış, geri alma olmayan), ürün ve bölüm başına toplam. `onay` verilirse yalnız o ana kadar
+ * gelmiş okutmalar, geri almalar ve barkod eşleşmeleri: sonrakiler belgenin satırlarında yoktur
+ */
+export async function belgeBolumOkutmalari(db: Exec, belgeId: number, onay: Date | null = null): Promise<BolumOkutmasi[]> {
   const o = s.magazaStokOkutmalari;
+  const an = onay?.toISOString();
   const rows = await db
     .select({ urunId: o.urunId, bolumId: o.bolumId, adet: sql<string>`sum(${o.adet})` })
     .from(o)
-    .where(and(eq(o.belgeId, belgeId), isNotNull(o.urunId), isNull(o.geriAlinan), sql`not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id)`))
+    .where(
+      and(
+        eq(o.belgeId, belgeId),
+        isNotNull(o.urunId),
+        isNull(o.geriAlinan),
+        an ? sql`${o.varisAt} <= ${an}::timestamptz and coalesce(${o.baglandiAt} <= ${an}::timestamptz, true)` : undefined,
+        sql`not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id${an ? sql` and g.varis_at <= ${an}::timestamptz` : sql``})`,
+      ),
+    )
     .groupBy(o.urunId, o.bolumId);
   return rows.map((r) => ({ urunId: r.urunId!, bolumId: r.bolumId, adet: Number(r.adet) }));
 }
@@ -378,6 +393,12 @@ export interface UygulananBelge {
   depoBakiyeleri?: readonly (readonly [number, number, number])[];
 }
 
+/** Denemenin devrinde ayrılan belge: yalnız bu depoların bölümlerine; `oncekiler` belgeden önce uygulanan belgeler */
+interface DevirAyrimi {
+  depolar: ReadonlySet<number>;
+  oncekiler: readonly number[];
+}
+
 /** Ürünlerin bölümlerdeki stoğu: şimdi ve verilen anda (`an` ≤ t) */
 export async function bolumStoklari(tx: Exec, bolumIds: readonly number[], anlar: ReadonlyMap<number, Date>): Promise<BolumStogu[]> {
   if (!anlar.size) return [];
@@ -399,9 +420,10 @@ export function sayilanAni(b: Pick<Belge, "bittiAt" | "onaylandiAt">, ilkOkutma:
 
 /**
  * Ürünlerin sayım anından (t) sonra depodan çıkıp bölümlerinden düşemeyen adedi: uygulandığı bildirilmiş çıkış ve transferlerin
- * adedi eksi bölüm defterindeki düşüşleri. Belge t'den sonra onaylandıysa da t'den sonradır (kasanın saati geri kalabilir)
+ * adedi eksi bölüm defterindeki düşüşleri. Belge t'den sonra onaylandıysa da t'den sonradır (kasanın saati geri kalabilir).
+ * `oncekiler` verilirse yalnız o belgeler: devirde sayımdan sonra uygulanan çıkışlar da kayıtlıdır, kendi adetlerini kendileri düşer
  */
-async function dusemeyenCikislar(tx: Exec, b: Belge, bolumIds: readonly number[], anlar: ReadonlyMap<number, Date>): Promise<Map<number, number>> {
+async function dusemeyenCikislar(tx: Exec, b: Belge, bolumIds: readonly number[], anlar: ReadonlyMap<number, Date>, oncekiler?: readonly number[]): Promise<Map<number, number>> {
   if (!anlar.size) return new Map();
   const c = s.magazaStokBelgeleri;
   const sr = s.magazaStokBelgeSatirlari;
@@ -422,6 +444,7 @@ async function dusemeyenCikislar(tx: Exec, b: Belge, bolumIds: readonly number[]
         eq(c.egitim, false),
         isNull(sr.uygulanmadi),
         sql`greatest(${c.uygulandiAt}, ${c.onaylandiAt}) >= x.t`,
+        oncekiler ? sql`${c.id} = any(${dizi(oncekiler)}::int[])` : undefined,
       ),
     )
     .groupBy(sr.urunId);
@@ -429,7 +452,7 @@ async function dusemeyenCikislar(tx: Exec, b: Belge, bolumIds: readonly number[]
 }
 
 /** Sayımın bölümlere etkisi: sayılan satırlar ve "sıfırla" kararıyla sayılmayan ürünler (docs/MAGAZA-STOK.md › Depo bölümleri) */
-async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: readonly number[], bakiye: ReadonlyMap<number, number>, okutmalar: readonly BolumOkutmasi[], simdi: Date): Promise<BolumHareketi[]> {
+async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: readonly number[], bakiye: ReadonlyMap<number, number>, okutmalar: readonly BolumOkutmasi[], simdi: Date, oncekiler?: readonly number[]): Promise<BolumHareketi[]> {
   const sr = s.magazaStokBelgeSatirlari;
   const satirlar = await tx
     .select({ urunId: sr.urunId, sayilan: sr.sayilan, ilkOkutma: sr.ilkOkutma, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, uygulanmadi: sr.uygulanmadi })
@@ -451,24 +474,28 @@ async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: r
   }
   const anlar = new Map([...sifirlanan, ...sayilan].map((x) => [x.urunId, x.t]));
   const stok = await bolumStoklari(tx, bolumIds, anlar);
-  const dusemeyen = await dusemeyenCikislar(tx, b, bolumIds, anlar);
+  const dusemeyen = await dusemeyenCikislar(tx, b, bolumIds, anlar, oncekiler);
   return belgeBolumHareketleri({ yon: "sayim", sayilan, sifirlanan, okutmalar, stok, bakiye, dusemeyen });
 }
+
+/** Belgenin dokunduğu depolar, kimlik sırasıyla */
+const belgeDepolari = (b: Pick<Belge, "depoId" | "hedefDepoId">): number[] => [...new Set([b.depoId, b.hedefDepoId].filter((x): x is number => x !== null))].sort((x, y) => x - y);
 
 /**
  * Kasanın uyguladığı belgeyi depolarının bölümlerine yazar (`bolumlereAyir`'ın kayıt noktasında): depolar kimlik sırasıyla kilitlenir,
  * bölümü olmayan depoda bir şey yapılmaz. Yalnız belgenin kendi satırlarında olup kasanın uyguladığı ürünler; bildirimin tanınmayan
  * kimliği hiçbir satır yazmaz
  */
-async function belgeBolumleriniIsle(tx: Tx, b: Belge, g: UygulananBelge): Promise<void> {
-  const depolar = [...new Set([b.depoId, b.hedefDepoId].filter((x): x is number => x !== null))].sort((x, y) => x - y);
+async function belgeBolumleriniIsle(tx: Tx, b: Belge, g: UygulananBelge, devir?: DevirAyrimi): Promise<void> {
+  const depolar = belgeDepolari(b).filter((x) => !devir || devir.depolar.has(x));
   const d = s.magazaDepolari;
   for (const id of depolar) await tx.select({ id: d.id }).from(d).where(and(eq(d.id, id), eq(d.branchId, b.branchId))).for("update");
   const t = s.magazaDepoBolumleri;
   const bolumler = await tx.select({ id: t.id, depoId: t.depoId }).from(t).where(and(eq(t.branchId, b.branchId), inArray(t.depoId, depolar)));
   if (!bolumler.length) return;
   const bolumlerOf = (depoId: number) => bolumler.filter((x) => x.depoId === depoId).map((x) => x.id);
-  const okutmalar = await belgeBolumOkutmalari(tx, b.id);
+  // Devirden önceki onayına dönen sayımda, onaydan sonra gelen okutma belgede durur ama satırlarında yoktur (stok-devir.ts)
+  const okutmalar = await belgeBolumOkutmalari(tx, b.id, devir && b.tur === "sayim" ? b.onaylandiAt : null);
   const simdi = new Date();
   const an = b.onaylandiAt ?? simdi;
   const hareketler: BolumHareketi[] = [];
@@ -476,7 +503,7 @@ async function belgeBolumleriniIsle(tx: Tx, b: Belge, g: UygulananBelge): Promis
   const bakiyeOf = (depoId: number) => new Map((g.depoBakiyeleri ?? []).filter(([x]) => x === depoId).map(([, u, q]) => [u, q]));
 
   if (b.tur === "sayim") {
-    if (b.depoId !== null) hareketler.push(...(await sayimHareketleri(tx, b, g, bolumlerOf(b.depoId), bakiyeOf(b.depoId), okutmalar, simdi)));
+    if (b.depoId !== null) hareketler.push(...(await sayimHareketleri(tx, b, g, bolumlerOf(b.depoId), bakiyeOf(b.depoId), okutmalar, simdi, devir?.oncekiler)));
   } else {
     const sr = s.magazaStokBelgeSatirlari;
     const satirlar = new Set((await tx.select({ urunId: sr.urunId }).from(sr).where(eq(sr.belgeId, b.id))).map((r) => r.urunId));
@@ -506,14 +533,125 @@ async function belgeBolumleriniIsle(tx: Tx, b: Belge, g: UygulananBelge): Promis
 /**
  * Uygulanan belgenin bölümlere yazımı, kendi kayıt noktasında (savepoint): hata yalnız bölümleri geri alır; belgenin durumu ve
  * deponun toplamı her durumda yazılır. Yazılamayan belgenin stoğu Bölümsüz'de görünür, işlem geçmişine satır düşer. Mağaza'daki
- * belgede sorgu yok
+ * belgede sorgu yok. `devir` yalnız denemenin devrinde (`devriBolumlereAyir`)
  */
-export async function bolumlereAyir(tx: Tx, kim: { id: number | null; name: string }, b: Belge, g: UygulananBelge): Promise<void> {
+export async function bolumlereAyir(tx: Tx, kim: { id: number | null; name: string }, b: Belge, g: UygulananBelge, devir?: DevirAyrimi): Promise<void> {
   if (b.depoId === null && b.hedefDepoId === null) return;
   try {
-    await tx.transaction((ic) => belgeBolumleriniIsle(ic, b, g));
+    await tx.transaction((ic) => belgeBolumleriniIsle(ic, b, g, devir));
   } catch (e) {
     console.error(`[stok belgesi] belge ${b.id} bölümlere ayrılamadı:`, gunlukHatasi(e));
     await gecmiseYaz(tx, kim, b.branchId, "Belge bölümlere ayrılamadı", `${belgeEtiketi(b)}: deponun toplamı doğru; belgenin stoğu "Bölümsüz"de görünür`);
   }
+}
+
+// ---------------------------------------------------------------- Denemenin devri
+
+/** Devirde gerçek olan (`yeni`) ya da bu devirde gerçek olmuşken farkı düzeltilen belge */
+export interface DevirBelgesi extends Pick<Belge, "id" | "depoId" | "hedefDepoId"> {
+  yeni: boolean;
+}
+
+/**
+ * Denemenin devrinde (`gecis`; docs/MAGAZA-STOK.md › Depo bölümleri) gerçek olan depo belgeleri bölümlere ayrılır: canlı
+ * girilselerdi nasıl ayrılacaklarsa öyle, uygulama sırasıyla (an, eşitse kimlik). Kasa bu mesajda depo miktarı bildirmez: her
+ * belgeden sonraki miktar, kasanın o depoda uyguladığı gerçek belgelerin yürüyen toplamıdır (satış depoya dokunmaz).
+ *
+ * Bölünmüş mesajın parçaları hangi sırada gelirse gelsin sonuç aynıdır: sırada önce duran belge sonra gelirse, aynı devrin (aynı
+ * an, aynı kasa) ondan sonraki belgeleri yeniden ayrılır. Bölümlerine devrin dışından bir şey yazılmış depoda hiçbir belge
+ * ayrılmaz, yazılmış olan değişmez; mal "Bölümsüz"de kalır, işlem geçmişine depo başına devirde bir satır düşer.
+ *
+ * Belgeler yazılmış, şube kilitli olmalı. Hata devri geri almaz (kendi kayıt noktasında). Depodaki belge yoksa sorgu yok
+ */
+export async function devriBolumlereAyir(tx: Tx, kim: { id: number | null; name: string }, subeId: string, devir: { kasa: string; an: Date }, degisen: readonly DevirBelgesi[]): Promise<void> {
+  if (!degisen.some((b) => belgeDepolari(b).length)) return;
+  try {
+    await tx.transaction((ic) => devriIsle(ic, kim, subeId, devir, degisen));
+  } catch (e) {
+    console.error("[stok belgesi] devrin belgeleri bölümlere ayrılamadı:", gunlukHatasi(e));
+    await gecmiseYaz(tx, kim, subeId, "Belge bölümlere ayrılamadı", `Denemede girilen belgeler: depoların toplamı doğru; belgelerin stoğu "Bölümsüz"de görünür`);
+  }
+}
+
+async function devriIsle(tx: Tx, kim: { id: number | null; name: string }, subeId: string, devir: { kasa: string; an: Date }, degisen: readonly DevirBelgesi[]): Promise<void> {
+  const d = s.magazaDepolari;
+  const t = s.magazaDepoBolumleri;
+  const h = s.magazaStokBolumHareketleri;
+  const c = s.magazaStokBelgeleri;
+  const sr = s.magazaStokBelgeSatirlari;
+  const depolar = await tx
+    .select({ id: d.id, ad: d.ad })
+    .from(d)
+    .where(and(eq(d.branchId, subeId), inArray(d.id, [...new Set(degisen.flatMap(belgeDepolari))])))
+    .orderBy(asc(d.id))
+    .for("update");
+  const bolumler = new Map<number, number[]>();
+  for (const x of await depolarinBolumleri(tx, subeId, depolar.map((x) => x.id), "tr")) bolumler.set(x.depoId, [...(bolumler.get(x.depoId) ?? []), x.id]);
+  if (!bolumler.size) return;
+
+  const an = devir.an.toISOString();
+  const disaridan = await tx
+    .selectDistinct({ depoId: t.depoId })
+    .from(h)
+    .innerJoin(t, eq(t.id, h.bolumId))
+    .leftJoin(c, eq(c.id, h.belgeId))
+    .where(and(inArray(t.depoId, [...bolumler.keys()]), or(sql`${c.gercekOlduAt} is distinct from ${an}::timestamptz`, sql`${c.kasaKimligi} is distinct from ${devir.kasa}`)));
+  const yeniDepolar = new Set(degisen.filter((b) => b.yeni).flatMap(belgeDepolari));
+  for (const { depoId } of disaridan) {
+    bolumler.delete(depoId);
+    if (yeniDepolar.has(depoId)) await ayrilmadiYaz(tx, kim, subeId, depolar.find((x) => x.id === depoId)!.ad, devir.an);
+  }
+  if (!bolumler.size) return;
+
+  const acik = dizi([...bolumler.keys()]);
+  const belgeler = await tx
+    .select()
+    .from(c)
+    .where(and(eq(c.branchId, subeId), eq(c.durum, "uygulandi"), eq(c.egitim, false), eq(c.kasaKimligi, devir.kasa), sql`(${c.depoId} = any(${acik}::int[]) or ${c.hedefDepoId} = any(${acik}::int[]))`))
+    .orderBy(asc(c.uygulandiAt), asc(c.id));
+  const satirlar = new Map<number, UygulananSatir[]>();
+  for (const { belgeId, ...r } of await tx
+    .select({ belgeId: sr.belgeId, urunId: sr.urunId, sayilan: sr.sayilan, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, uygulanmadi: sr.uygulanmadi, fark: sr.fark })
+    .from(sr)
+    .where(sql`${sr.belgeId} = any(${dizi(belgeler.map((b) => b.id))}::int[])`)) {
+    const l = satirlar.get(belgeId);
+    if (l) l.push(r);
+    else satirlar.set(belgeId, [r]);
+  }
+
+  // Depoda ilk değişen belgeden önce ayrılmış olanlar yerinde kalır; ondan sonrakiler yeniden ayrılır
+  const degisenler = new Set(degisen.map((b) => b.id));
+  const bas = new Map<number, number>();
+  for (const [i, b] of belgeler.entries()) if (degisenler.has(b.id)) for (const x of belgeDepolari(b)) if (bolumler.has(x) && !bas.has(x)) bas.set(x, i);
+  const ayrilacak = belgeler.map((b, i) => (b.gercekOlduAt?.getTime() === devir.an.getTime() ? belgeDepolari(b).filter((x) => i >= (bas.get(x) ?? Infinity)) : []));
+  for (const x of bas.keys()) {
+    const ids = belgeler.filter((_, i) => ayrilacak[i].includes(x)).map((b) => b.id);
+    await tx.delete(h).where(and(inArray(h.bolumId, bolumler.get(x)!), sql`${h.belgeId} = any(${dizi(ids)}::int[])`));
+  }
+
+  const miktar = new Map<string, number>();
+  const isle = (depoId: number | null, urunId: number, n: number) => {
+    if (depoId !== null) miktar.set(`${depoId}:${urunId}`, (miktar.get(`${depoId}:${urunId}`) ?? 0) + n);
+  };
+  for (const [i, b] of belgeler.entries()) {
+    const uygulanan = uygulananDegisimler(b, satirlar.get(b.id) ?? []);
+    for (const [urunId, n] of uygulanan) {
+      isle(b.depoId, urunId, n);
+      if (b.tur === "transfer") isle(b.hedefDepoId, urunId, -n);
+    }
+    if (!ayrilacak[i].length) continue;
+    const depoBakiyeleri = ayrilacak[i].flatMap((x) => uygulanan.map(([urunId]) => [x, urunId, miktar.get(`${x}:${urunId}`) ?? 0] as const));
+    const oncekiler = b.tur === "sayim" ? belgeler.slice(0, i).map((x) => x.id) : [];
+    await bolumlereAyir(tx, kim, b, { uygulanan, uygulanmayan: [], depoBakiyeleri }, { depolar: new Set(ayrilacak[i]), oncekiler });
+  }
+}
+
+/** Devirde bölümlerine ayrılmayan deponun satırı: aynı devrin öbür parçası yazdıysa yinelenmez */
+async function ayrilmadiYaz(tx: Tx, kim: { id: number | null; name: string }, subeId: string, depo: string, an: Date): Promise<void> {
+  const [sube] = await tx.select({ country: s.branches.country }).from(s.branches).where(eq(s.branches.id, subeId));
+  const action = "Deneme malları bölümlere ayrılmadı";
+  const detail = `${depo}: denemede girilen mal (${anMetni(an.toISOString(), "tr-TR", saatDilimiOf(sube?.country))} devri) "Bölümsüz"de, deponun toplamı doğru. Bölümlerinde başka belgenin stoğu var; ayırmak için depoyu bölüm bölüm sayın`;
+  const al = s.activityLog;
+  const [onceki] = await tx.select({ id: al.id }).from(al).where(and(eq(al.branchId, subeId), eq(al.action, action), eq(al.detail, detail))).limit(1);
+  if (!onceki) await gecmiseYaz(tx, kim, subeId, action, detail);
 }

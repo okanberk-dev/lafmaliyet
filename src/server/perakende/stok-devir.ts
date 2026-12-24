@@ -8,6 +8,7 @@ import { isTuruOf } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
 import type { DevirOncesi } from "@/server/db/schema/perakende";
 
+import { devriBolumlereAyir, type DevirBelgesi } from "./depo-bolumu";
 import { belgeEtiketi, gecmiseYaz, KASA, KasaBelgeHatasi, sayimiKasayaDondur, subeninUrunleri, type Belge, type KasaBildirimKaydi, type Tx } from "./stok-belgesi";
 import { stokSubesi } from "./stok-kasa";
 import { arsivCikti, ciktiSatirlari } from "./stok-kasa-cikti";
@@ -18,7 +19,7 @@ import { arsivCikti, ciktiSatirlari } from "./stok-kasa-cikti";
  * buradan okur (`uygulananBelgeler`) ve ne değiştiğini tek mesajla bildirir (`gecisiIsle`). Uçların imza ve gövde denetimi
  * src/server/asilpos/stok-belgesi.ts'te; şube her çağrıda imzanın şubesidir.
  *
- * Gerçek olan belgenin depo bölümlerine burada dokunulmaz: `gercek_oldu_at` devrin anını taşır, bölümler sonra ayrılır.
+ * Gerçek olan depo belgesi aynı işlemde bölümlerine ayrılır (depo-bolumu.ts `devriBolumlereAyir`): `gercek_oldu_at` devrin anıdır.
  */
 
 const SUBE = { id: s.branches.id, kind: s.branches.kind, active: s.branches.active, businessType: s.branches.businessType, features: s.branches.features };
@@ -152,6 +153,8 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
     const yazilacak: [number, number, number, number][] = [];
     const uygulanmayanlar: [number, number, string][] = [];
     const katilmayan: Belge[] = [];
+    /** Gerçek olanlar ve bu devirde önceki bir parçayla gerçek olmuş belgeler */
+    const devrin: DevirBelgesi[] = [];
     for (const anilanBelge of yeniler) {
       const oncesi = devirOncesi(anilanBelge);
       if (oncesi && anilanBelge.kasaBildirimleri.devir.gecOkutma) katilmayan.push(anilanBelge);
@@ -164,6 +167,7 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
       const yeni = l !== undefined && (b.durum !== "uygulandi" || b.egitim === true);
       if (yeni && b.durum !== "uygulandi") for (const [u, neden] of l.uygulanmayan) uygulanmayanlar.push([b.id, u, neden]);
       if (yeni) sonuc.gercek++;
+      if (yeni || (b.durum === "uygulandi" && b.gercekOlduAt?.getTime() === g.an.getTime())) devrin.push({ id: b.id, depoId: b.depoId, hedefDepoId: b.hedefDepoId, yeni });
       const eskiAn = kayit?.an ? Date.parse(kayit.an) : -Infinity;
       await tx
         .update(t)
@@ -185,7 +189,8 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
         })
         .where(eq(t.id, b.id));
     }
-    sonuc.duzeltilen = await duzeltmeleriYaz(tx, yazilacak);
+    const duzeltilenler = await duzeltmeleriYaz(tx, yazilacak);
+    sonuc.duzeltilen = duzeltilenler.length;
     await uygulanmayanlariYaz(tx, uygulanmayanlar);
     const duz = sonuc.gercek ? await tekAcilisBirak(tx, subeId, simdi) : 0;
     if (g.neden === "deneme_bitti") {
@@ -213,6 +218,8 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
       ].filter(Boolean);
       await gecmiseYaz(tx, KASA, subeId, GECIS_ADI[g.neden], parca.join(", "));
     }
+    const farkiDegisen = new Set(duzeltilenler);
+    await devriBolumlereAyir(tx, KASA, subeId, { kasa: g.kasa, an: g.an }, devrin.filter((b) => b.yeni || farkiDegisen.has(b.id)));
     return sonuc;
   });
 }
@@ -286,12 +293,12 @@ async function devirdenGeriAl(tx: Tx, b: Belge, o: DevirOncesi, simdi: Date): Pr
   return r;
 }
 
-/** Sayım satırlarının yeni beklenen miktarı ve farkı (tek sorgu); satırı olmayan ürün sayılmamış satır olarak açılır. Değişen satır sayısı */
-async function duzeltmeleriYaz(tx: Tx, xs: readonly (readonly [number, number, number, number])[]): Promise<number> {
-  if (!xs.length) return 0;
+/** Sayım satırlarının yeni beklenen miktarı ve farkı (tek sorgu); satırı olmayan ürün sayılmamış satır olarak açılır. Değişen satırların belgeleri */
+async function duzeltmeleriYaz(tx: Tx, xs: readonly (readonly [number, number, number, number])[]): Promise<number[]> {
+  if (!xs.length) return [];
   const sutun = (i: number) => pgDizi(xs.map((x) => x[i]));
   const sr = s.magazaStokBelgeSatirlari;
-  const rows = await tx.execute(sql`
+  const rows = await tx.execute<{ belge_id: number }>(sql`
     insert into ${sr} (belge_id, urun_id, sayilan, sayilmadi, hareket_gordu, beklenen, fark)
     select x.belge, x.urun, 0, true, false, x.beklenen, x.fark
       from unnest(${sutun(0)}::int[], ${sutun(1)}::int[], ${sutun(2)}::int[], ${sutun(3)}::int[]) as x(belge, urun, beklenen, fark)
@@ -299,7 +306,7 @@ async function duzeltmeleriYaz(tx: Tx, xs: readonly (readonly [number, number, n
     on conflict (belge_id, urun_id) do update set beklenen = excluded.beklenen, fark = excluded.fark
       where (${sr.beklenen}, ${sr.fark}) is distinct from (excluded.beklenen, excluded.fark)
     returning belge_id`);
-  return rows.length;
+  return rows.map((r) => r.belge_id);
 }
 
 /** `uygulandi` bildirimi ulaşmamış belgenin kasada uygulanmayan satırları (belgede olmayan ürün yok sayılır, `uygulandi`'daki gibi) */
