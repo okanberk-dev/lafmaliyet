@@ -625,6 +625,11 @@ export function dayEndSubjectNoCount(subject: string): boolean {
   return / · sayım yok(?: · |$)/.test(subject);
 }
 
+/** Gönderilmiş gün sonu e-postasının konusundaki işaret (dayEndSubject): "kasa sayıldı" ya da "düzeltildi" */
+export function dayEndSubjectMarks(subject: string): { recount: boolean; corrected: boolean } {
+  return { recount: / · kasa sayıldı(?: · |$)/.test(subject), corrected: / · düzeltildi(?: · |$)/.test(subject) };
+}
+
 /** Konudaki kasa sonucu (Kasa bölümünün farkıyla aynı): "kasa tutuyor", "120 ₺ eksik", "sayım yok" */
 export function dayEndCashResult(m: Pick<DayEndMail, "z" | "values">, para: ParaBicimi): string {
   const v = m.values;

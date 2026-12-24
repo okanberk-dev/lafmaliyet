@@ -3,9 +3,11 @@ import { katalog } from "@/lib/dil/katalog";
 /*
  * AsilPOS'un otomatik raporunun notu personelin ekranında (src/lib/asilpos/otomatik-not.ts). Not kayda Türkçe yazılır
  * (src/lib/asilpos/gun-sonu.ts autoNote; WhatsApp ve e-posta da Türkçe); buradaki Türkçe yarı o cümlelerin aynısıdır.
+ * `yazar`: otomatik raporun göndereni (gun-sonu.ts ASILPOS_AUTO_BY).
  */
 export const otomatikNotMetin = katalog("otomatik not", {
   tr: {
+    yazar: "AsilPOS (otomatik)",
     yazildi: "AsilPOS gün sonundan otomatik yazıldı.",
     acilisDevirden: (tutar: string, az: boolean) => `Açılış önceki raporun devrinden ${tutar} ${az ? "az" : "fazla"}; AsilPOS'taki açılış yazıldı.`,
     acilisBeklenenden: (tutar: string, az: boolean, beklenen: string) => `Açılış AsilPOS'ta beklenenden ${tutar} ${az ? "az" : "fazla"} (beklenen ${beklenen})`,
@@ -18,6 +20,7 @@ export const otomatikNotMetin = katalog("otomatik not", {
     yazarkasaGelmedi: "Yazarkasa belgeleri henüz gelmedi; yönetici ilgileniyor.",
   },
   en: {
+    yazar: "AsilPOS (automatic)",
     yazildi: "Written automatically from the AsilPOS end of day.",
     acilisDevirden: (tutar, az) => `The opening cash is ${tutar} ${az ? "less" : "more"} than the previous report’s carry-over; the opening in AsilPOS was used.`,
     acilisBeklenenden: (tutar, az, beklenen) => `The opening cash is ${tutar} ${az ? "less" : "more"} than AsilPOS expected (expected ${beklenen})`,

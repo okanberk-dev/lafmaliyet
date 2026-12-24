@@ -44,6 +44,8 @@ async function hedefUrunleri(db: DB, kisi: KatalogKisisi, sube: KatalogSubesi, h
   let secim: TopluSecim;
   if ("belge" in hedef) {
     const b = await fisBasligi(kisi, hedef.belge, sube.id, "mal_kabul", db);
+    // İptal edilen mal kabulün ürünü rafa çıkmadı: okutmaları ekranda durur, etiketi basılmaz
+    if (b.durum === "iptal") throw new UserError(ETIKET_URUN_YOK);
     adet = new Map((await belgeGetir(kisi, b.id, db)).satirlar.filter((x) => x.sayilan > 0).map((x) => [x.urunId, Math.ceil(x.sayilan)]));
     if (!adet.size) throw new UserError(ETIKET_URUN_YOK);
     secim = { ids: [...adet.keys()] };

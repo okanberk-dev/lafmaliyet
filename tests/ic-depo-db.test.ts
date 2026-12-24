@@ -252,6 +252,9 @@ describe("mağazanın iç depoları, veritabanında", { skip: !SERVER_URL && "IC
     assert.equal(t.durum, "onaylandi");
     assert.equal(await gecmis("Depo transferi tamamlandı"), `Depo transferi #${tr.id}: Mağaza → Arka depo; 2 kalem, 4 adet`);
     await b.belgeyiIptalEt(kisi.mudur, geri.id, "Yanlış açıldı", db);
+    // Taslakken iptal edilen transferin okutmaları durur (salt okunur)
+    const iptal = await b.belgeGetir(kisi.personel, geri.id, db);
+    assert.deepEqual([iptal.belge.durum, iptal.okutma, iptal.satirlar.map((x) => [x.urunId, x.sayilan])], ["iptal", 1, [[urun.bej, 1]]]);
   });
 
   test("İç depolar kapatılınca depolu belge tamamlanmaz (iptal edilir); Mağaza'daki belge etkilenmez", async () => {

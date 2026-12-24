@@ -1575,7 +1575,9 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   yöneticinin işidir, eski kasa metinleri AsilPOS der (B11, aşağıda
   "Metinler ve kasadaki fiyatlar"); Marina'nın tahmini stoğu AsilPOS'un satışlarını, ikram ve zayisini okur
   ([STOK-TAHMINI.md](STOK-TAHMINI.md)). Onay penceresinin listesi (`ASILPOS_SWITCH_EFFECTS`) kodun yaptığından fazlasını
-  söylemez.
+  söylemez. Mağazada (iş türü perakende) pencere dört maddedir ve okuyanın dilindedir (`src/lib/asilpos/gecis-metin.ts`):
+  Satışlar ve Kasa raporu o günden başlar, önceki günler denemedir ve toplama girmez, fiyat katalogdan gelir, gün sonra
+  değişirse ne olur (24 Aralık 2026).
 - **Kural tek yerde:** `src/lib/asilpos/switch.ts` (`isAsilposDay`, `kasaName`, `monthSource`, `switchAffectedMonths`,
   `modposListCounts`, `asilposSalesFrom`, `asilposCountFrom`);
   okuma kuralı `src/lib/constants.ts` › `readAsilposSwitchDay` (takvimde olan gün, 1 Ekim 2026'dan önce değil; bozuk değer

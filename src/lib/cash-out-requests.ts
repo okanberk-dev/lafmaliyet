@@ -6,6 +6,7 @@ import type { ParaBicimi } from "./format";
 import { PHOTO_KIND_LABEL, RECEIPT_REQUEST_DAYS, photoKindLabel } from "./photo-rules";
 import { addDays, dayMonthTR, longDateTR } from "./reminders";
 import type { Dil } from "./dil";
+import { handedToText } from "./teslim";
 import { zMetin } from "@/lib/dil/hata";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
 import { onayKasaEkMetin } from "./onaylar-kasa-ek-metin";
@@ -249,9 +250,10 @@ const shown = (v: string | null) => (v?.trim() ? v.trim() : "—");
 export function lineChanges(before: CashOutLineT, after: CashOutLineT, para: ParaBicimi, dil: Dil = "tr"): string[] {
   const m = kasaRaporuMetin(dil);
   const out: string[] = [];
+  const yer = (l: CashOutLineT) => (l.kind === "teslim" && l.store ? handedToText(l.store, dil) : l.store);
   if (before.kind !== after.kind) out.push(m.cashOutRequests.neIcin(KIND_WORD(m)[before.kind], KIND_WORD(m)[after.kind]));
   if (Math.abs(before.amount - after.amount) >= 0.005) out.push(m.cashOutRequests.tutar(para.money(before.amount), para.money(after.amount)));
-  if (shown(before.store) !== shown(after.store)) out.push(`${after.kind === "teslim" ? m.cashOutRequests.kime : m.cashOutRequests.yer}: ${shown(before.store)} → ${shown(after.store)}`);
+  if (shown(before.store) !== shown(after.store)) out.push(`${after.kind === "teslim" ? m.cashOutRequests.kime : m.cashOutRequests.yer}: ${shown(yer(before))} → ${shown(yer(after))}`);
   if (shown(before.description) !== shown(after.description)) out.push(`${after.kind === "teslim" ? m.cashOutRequests.aciklama : m.cashOutRequests.neAlindi}: ${shown(before.description)} → ${shown(after.description)}`);
   if ((before.receiptDate ?? null) !== (after.receiptDate ?? null)) out.push(m.cashOutRequests.fisTarihi(before.receiptDate ? dayMonthTR(before.receiptDate, dil) : "—", after.receiptDate ? dayMonthTR(after.receiptDate, dil) : "—"));
   if (Math.abs((before.vat ?? 0) - (after.vat ?? 0)) >= 0.005 || (before.vat === null) !== (after.vat === null)) {

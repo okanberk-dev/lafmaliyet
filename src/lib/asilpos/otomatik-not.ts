@@ -1,6 +1,6 @@
 import type { Dil } from "@/lib/dil";
 
-import { ESKI_URUN_ADI } from "./eski-adlar";
+import { ESKI_URUN_ADI, OTOMATIK_YAZAR } from "./eski-adlar";
 import { asilposKasaMetin } from "./kasa-metin";
 import { otomatikNotMetin } from "./otomatik-not-metin";
 
@@ -23,6 +23,14 @@ const YAZILDI = new RegExp(`^${kalip(TR.yazildi)}`);
 const DEVIRDEN = new RegExp(`^${kalip(TR.acilisDevirden("\u0001", true)).replace("\u0001 az", "([^;]+?) (az|fazla)")}`);
 const BEKLENENDEN = new RegExp(`^${kalip(TR.acilisBeklenenden("\u0001", true, "\u0002")).replace("\u0001 az", "([^;]+?) (az|fazla)").replace("\u0002", "([^)]+?)")}(${kacir(TR.acilisNedeni)})?`);
 const MOBIL = new RegExp(kalip(TR_KASA.prefill.mobilParaYazilmadiAsilpos("\u0001", "\u0002")).replace("\u0001", "([^)]+?)").replace("\u0002", "([^)]+?)"));
+
+/**
+ * Raporu gönderenin ya da sayanın adı okuyanın dilinde: yalnız sistemin kendi adı ("AsilPOS (otomatik)") çevrilir, kişi adı
+ * yazıldığı gibi kalır
+ */
+export function yazarDilinde(ad: string, dil: Dil): string {
+  return dil !== "tr" && (ad === TR.yazar || ad === OTOMATIK_YAZAR) ? otomatikNotMetin(dil).yazar : ad;
+}
 
 export function otomatikNotDilinde(not: string, dil: Dil): string {
   if (dil === "tr" || !YAZILDI.test(not)) return not;

@@ -9,6 +9,7 @@ import { cashOutLabel, type CashOutLine } from "@/lib/cash-outs";
 import { reportChecks } from "@/lib/cash-report-checks";
 import { computeCash, diffKind, diffText, paymentLines, withCardExtra, zSectionTitle, type CarryCheck, type CashOffDevice, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
 import type { AsilposDiff } from "@/lib/asilpos/diffs";
+import { otomatikNotDilinde } from "@/lib/asilpos/otomatik-not";
 import type { PhotoDiff } from "@/lib/photo-read/kasa";
 import { handedOverLine } from "@/lib/teslim";
 import { cn } from "@/lib/utils";
@@ -149,7 +150,7 @@ export function ReportSheet({
       {report.note ? (
         <section aria-label={m.reportSheet.not}>
           <h3 className={H3}>{m.reportSheet.not}</h3>
-          <p className="pt-1.5 text-sm break-words whitespace-pre-line text-ink">{report.note}</p>
+          <p className="pt-1.5 text-sm break-words whitespace-pre-line text-ink">{otomatikNotDilinde(report.note, dil)}</p>
         </section>
       ) : null}
 

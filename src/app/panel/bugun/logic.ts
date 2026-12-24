@@ -32,6 +32,7 @@ import { isPlayable, phase, sessionEnd, sessionStart, trClock, type KaraokeSessi
 import { asilposPhotoText, staffBeforeDayEndTextOf } from "@/lib/asilpos/foto";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import { kasaIc } from "@/lib/asilpos/kasa-adi";
+import { otomatikNotDilinde, yazarDilinde } from "@/lib/asilpos/otomatik-not";
 import { kasaName } from "@/lib/asilpos/switch";
 import { bugunMetin } from "@/lib/bugun-metin";
 import { bugunOrtakMetin } from "@/lib/bugun-ortak-metin";
@@ -389,13 +390,13 @@ function cashBadge(r: CashLite, para: ParaBicimi, dil: Dil): string {
 function cashDetail(r: CashLite, full: boolean, para: ParaBicimi, dil: Dil): string {
   const m = bugunMetin(dil);
   const flags = r.flags ?? [];
-  const parts = [`${r.submittedByName} · Z ${para.money(r.zTotal)}`];
+  const parts = [`${yazarDilinde(r.submittedByName, dil)} · Z ${para.money(r.zTotal)}`];
   if (full) parts.push(m.nakitTutar(para.money(r.cash)), m.kartTutar(para.money(r.card)));
   // Ertesi gün düzeltildiyse "güncellendi" ayrıca yazılmaz
   if (full && r.revision > 1 && !flags.includes(CASH_FLAGS.late)) parts.push(m.guncellendi);
   if (flags.length && diffKind(r.cashDiff) === "even") parts.push(diffText(r.cashDiff, para, dil));
   parts.push(...flags.map((f) => uyari(f, dil)));
-  if (full && r.note?.trim()) parts.push(m.not(clip(r.note.trim(), 120)));
+  if (full && r.note?.trim()) parts.push(m.not(clip(otomatikNotDilinde(r.note.trim(), dil), 120)));
   return parts.join(" · ");
 }
 
@@ -578,7 +579,7 @@ function cashTodayOf(f: DayFacts, c: DayContext, till: TillDays | null, para: Pa
   // Kör kasa (bulgu 0): AsilPOS gününde fark personele yazılmaz
   const diff = r?.blind ? "" : ` · ${diffText(r?.cashDiff ?? 0, para, dil)}`;
   if (r?.asilposPhoto === "done") return { key: "kasa", title, status: "done", badge: m.tamam, detail: dated(c, r.date, m.asilposGunSonu(asilposPhotoText(dil).done, diff)), href, action: m.raporuAc };
-  if (r) return { key: "kasa", title, status: "done", badge: m.gonderildi, detail: dated(c, r.date, m.gonderdi(r.submittedByName, diff)), href, action: m.raporuAc };
+  if (r) return { key: "kasa", title, status: "done", badge: m.gonderildi, detail: dated(c, r.date, m.gonderdi(yazarDilinde(r.submittedByName, dil), diff)), href, action: m.raporuAc };
   // Gün sonu geldi ama çekmece sayılmadı: "Günü kapat"a yeniden değil, AsilPOS'ta sayıma
   if (till.noCount?.includes(c.day)) return { key: "kasa", title, status: "todo", badge: m.sayimYok, detail: dated(c, c.day, bugunOrtakMetin(dil).sayimsizGun.personel), href, action: m.kasaRaporu };
   const kasa = tillKasa(f, till, c.day);

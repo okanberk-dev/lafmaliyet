@@ -19,7 +19,7 @@ import { keepUntil } from "@/lib/photo-rules";
 import { longDateTR } from "@/lib/reminders";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { firstChecklistDay, loadChecklistHistory, type HistoryList } from "@/server/data/checklists";
 import { istekDili, sayfaBasligi } from "@/server/dil";
@@ -48,12 +48,13 @@ export default function ChecklistHistoryPage(props: PageProps<"/panel/kontrol/ge
 /** Başlık kişinin dilinde: içerik okunurken de görünür */
 async function DilliSayfa({ searchParams }: PageProps<"/panel/kontrol/gecmis">) {
   const dil = await istekDili();
+  const isTuru = (await selectedBranchRow())?.businessType;
   const soz = kontrolMetin(dil);
   return (
     <Suspense
       fallback={
         <>
-          <PageHeader path="/panel/kontrol/gecmis" role="staff" title={soz.gecmis} dil={dil} />
+          <PageHeader path="/panel/kontrol/gecmis" role="staff" title={soz.gecmis} dil={dil} isTuru={isTuru} />
           <PageSkeleton rows={6} />
         </>
       }
@@ -67,6 +68,7 @@ const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
 async function HistoryContent({ searchParams }: { searchParams: PageProps<"/panel/kontrol/gecmis">["searchParams"] }) {
   const dil = await istekDili();
+  const isTuru = (await selectedBranchRow())?.businessType;
   const soz = kontrolMetin(dil);
   const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // yönetici-kapsamı: sube görünüm düzeyi; geçmiş kapsamla okundu
@@ -86,6 +88,7 @@ async function HistoryContent({ searchParams }: { searchParams: PageProps<"/pane
       tabs={<KontrolTabs current="/panel/kontrol/gecmis" role={user.role} />}
       actions={pdf ? <MonthPdfLink {...pdf} /> : undefined}
       dil={dil}
+      isTuru={isTuru}
     />
   );
   if (!first) {

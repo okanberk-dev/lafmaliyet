@@ -12,13 +12,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { cashOutRequestText, cashOutOpLabel } from "@/lib/cash-out-requests";
-import { cashOutLabel, cashOutShortLabel, cashOutsTotal } from "@/lib/cash-outs";
+import { cashOutLabel, cashOutNoteText, cashOutShortLabel, cashOutsTotal } from "@/lib/cash-outs";
 import { shortDayTR } from "@/lib/cash-requests";
 import { asilposStaffEntryLine } from "@/lib/asilpos/cash-moves";
 import type { PhotoUploadResponse } from "@/lib/photo-read/reading";
 import { photoCaption, photoUrl, type ReadingState } from "@/lib/photo-rules";
 import { genitive } from "@/lib/recipe-change";
 import { longDateTR } from "@/lib/reminders";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { dismissCashOut } from "@/server/actions/cari";
 import { attachCashOutReceipt } from "@/server/actions/cash-out-requests";
@@ -79,6 +80,7 @@ export function CashOutsCard({
   hints = {},
   branchId = null,
   asilposEntryClosed = false,
+  isTuru,
 }: {
   date: string;
   /**
@@ -87,6 +89,8 @@ export function CashOutsCard({
    * fotoğrafı ekle" açık kalır); sunucu da eklemeyi reddeder (staffCashOutGate)
    */
   asilposEntryClosed?: boolean;
+  /** Kasanın iş türü: açıklamanın örnekleri kafede market ve buz, mağazada kargo ve temizlik */
+  isTuru?: string | null;
   /**
    * Kartın kasası (docs/SUBE.md › Yazarken hangi şube): yeni satır ve ekleme isteği bu şubeye gider, gönderim anındaki
    * seçime değil (başka sekmede seçici değişmiş olabilir). Yoksa sunucu seçili kasayı kullanır
@@ -117,6 +121,7 @@ export function CashOutsCard({
 }) {
   const dil = useDil();
   const m = useMetin(kasaCikanMetin);
+  const magaza = isTuruOf(isTuru) === "perakende";
   const { money } = useKasaParasi();
   const fileRef = useRef<HTMLInputElement>(null);
   const receiptRef = useRef<HTMLInputElement>(null);
@@ -247,8 +252,12 @@ export function CashOutsCard({
           asilposEntryClosed
             ? m.cashOuts.asilposKasaHareketlerindenGelen
             : storage && read
-              ? m.cashOuts.marketBuzTamirFisin
-              : m.cashOuts.marketBuzTamirKasadan
+              ? magaza
+                ? m.cashOuts.magazaFisin
+                : m.cashOuts.marketBuzTamirFisin
+              : magaza
+                ? m.cashOuts.magazaKasadan
+                : m.cashOuts.marketBuzTamirKasadan
         }`}
         meta={lines.length ? <span className="font-semibold text-ink tabular">{money(total)}</span> : undefined}
       />
@@ -354,7 +363,7 @@ export function CashOutsCard({
         // Boş bugünde satır yok: düğmeler hemen başlığın altında (telefonda "çıkmadı" satırı bir ekranın onda birini alıyordu)
         <p className="border-t border-line px-5 py-4 text-sm text-ink-mute">
           {reported && reported.amount > 0
-            ? m.cashOuts.fisiEklenmisCikisYok(money(reported.amount), reported.note ? ` (${reported.note})` : "")
+            ? m.cashOuts.fisiEklenmisCikisYok(money(reported.amount), reported.note ? ` (${cashOutNoteText(reported.note, dil)})` : "")
             : today
               ? m.cashOuts.bugunKasadanParaCikmadi
               : m.cashOuts.buGunKasadanPara}

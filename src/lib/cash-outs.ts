@@ -12,6 +12,7 @@ import { daysBetween } from "./reminders";
 import { kurus } from "./money";
 import type { Dil } from "./dil";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
+import { handedToText } from "./teslim";
 
 export type CashOutKind = "harcama" | "teslim";
 export type CashOutDocType = "fis" | "e_arsiv" | "fatura" | "yok";
@@ -30,14 +31,14 @@ const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimE
 /** Listede satırın adı: "Migros · süt, beyaz peynir" / "Teslim · patrona" */
 export function cashOutLabel(l: CashOutLine, dil: Dil = "tr"): string {
   const m = kasaRaporuMetin(dil);
-  if (l.kind === "teslim") return l.store ? m.cashOuts.teslim(l.store) : m.cashOuts.teslim2;
+  if (l.kind === "teslim") return l.store ? m.cashOuts.teslim(handedToText(l.store, dil)) : m.cashOuts.teslim2;
   return [l.store, l.description].filter(Boolean).join(" · ") || m.cashOuts.harcama;
 }
 
 /** Bildirimdeki kısa ad: "Migros" / "Teslim · patrona" */
 export function cashOutShortLabel(l: CashOutLine, dil: Dil = "tr"): string {
   const m = kasaRaporuMetin(dil);
-  if (l.kind === "teslim") return l.store ? m.cashOuts.teslim(l.store) : m.cashOuts.teslim2;
+  if (l.kind === "teslim") return l.store ? m.cashOuts.teslim(handedToText(l.store, dil)) : m.cashOuts.teslim2;
   return l.store ?? l.description ?? m.cashOuts.harcama;
 }
 
@@ -51,6 +52,22 @@ function noteWord(l: CashOutLine): string {
 export function cashOutNoteOf(lines: CashOutLine[]): string | null {
   if (!lines.length) return null;
   return cut(lines.map(noteWord).join(", "), 200);
+}
+
+/**
+ * Kayıttaki "Neye çıktı" notu okuyanın dilinde: yalnız sistemin yazdığı teslim sözü ("teslim", "teslim (Banka)") çevrilir;
+ * yer adları, ne alındığı ve kişi adları yazıldığı gibi. Kayıt, form ve Türkçe ekran değişmez
+ */
+export function cashOutNoteText(note: string, dil: Dil = "tr"): string {
+  if (dil === "tr") return note;
+  const m = kasaRaporuMetin(dil).cashOuts;
+  return note
+    .split(", ")
+    .map((x) => {
+      const kime = /^teslim(?: \((.+)\))?$/.exec(x);
+      return kime ? m.teslimNotu(kime[1] ? handedToText(kime[1], dil) : null) : x;
+    })
+    .join(", ");
 }
 
 /**

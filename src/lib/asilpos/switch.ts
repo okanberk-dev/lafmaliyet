@@ -1,6 +1,8 @@
 import { isCalendarDay, ASILPOS_SWITCH_MIN, readAsilposSwitchDay } from "@/lib/constants";
 import { genitive } from "@/lib/recipe-change";
 import type { Dil } from "@/lib/dil";
+import { isTuruOf } from "@/lib/sube-tipi";
+import { gecisMetin } from "./gecis-metin";
 import { ESKI_KASA, type KasaName } from "./kasa-adi";
 import { addDays, dayMonthTR, daysBetween, shiftMonth } from "@/lib/reminders";
 
@@ -129,9 +131,11 @@ export function daysUntilText(day: string, today: string): string | null {
 /**
  * Geçiş gününün bugün etkilediği yerler (onay penceresi ve belge bunu yazar). Her AsilPOS partisi kendi okuyucusunu
  * buraya ekler: liste kodun yaptığından fazlasını söylemez. Çok şube: geçiş günü bir kasanındır (`branchName`), son madde
- * hangi kasaların ModPOS'ta kaldığını söyler (`modposNames`); tahmini stok her AsilPOS kasasında vardır (`stockEstimate`)
+ * hangi kasaların ModPOS'ta kaldığını söyler (`modposNames`); tahmini stok her AsilPOS kasasında vardır (`stockEstimate`).
+ * Mağazada (`isTuru` perakende) kısa liste, okuyanın dilinde (gecis-metin.ts); kafenin listesi Türkçe
  */
-export function switchEffects(o: { branchName: string; modposNames: readonly string[]; stockEstimate: boolean }): string[] {
+export function switchEffects(o: { branchName: string; modposNames: readonly string[]; stockEstimate: boolean; isTuru?: string | null; dil?: Dil }): string[] {
+  if (isTuruOf(o.isTuru) === "perakende") return [...gecisMetin(o.dil ?? "tr").magazaEtkileri];
   const own = genitive(o.branchName);
   const others = o.modposNames.length
     ? `${o.modposNames.map((x) => genitive(x)).join(" ve ")} kasası eski kasa olarak kalır; eski kasa kaydı artık çekilmez (canlı bağlantı kaldırıldı), saklanan eski kayıtlar Kasa'da okunur; Kasa raporu, geç rapor, ürün satış listesi, ürün ikramı ve kasadaki fiyatlar orada bugünkü gibidir; Komisyon & hakediş o kasaların raporlarını kasa raporu kuralıyla ekler.`

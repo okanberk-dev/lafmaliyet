@@ -5,6 +5,7 @@ import { asilposRecipient } from "./cash-moves";
 import type { PosDayPush, PosIadeler, PosRefund } from "./day";
 import { iadeSections } from "./iadeler";
 import { kurus } from "../money";
+import { handedToText } from "../teslim";
 import { dilYereli, type Dil } from "@/lib/dil";
 import { asilposKasaMetin } from "./kasa-metin";
 
@@ -203,7 +204,7 @@ export function asilposDayDetail(
       ? [...byRecipient]
           .map(([to, amounts]): [string, number, number] => [to, sum(amounts), amounts.length])
           .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr"))
-          .map(([to, total, n]) => [soz.gunAyrinti.teslim(to || soz.gunAyrinti.kimeYazilmamis), `${n} · ${para.money(total)}`])
+          .map(([to, total, n]) => [soz.gunAyrinti.teslim(to ? handedToText(to, dil) : soz.gunAyrinti.kimeYazilmamis), `${n} · ${para.money(total)}`])
       : [];
     sections.push({
       title: soz.gunAyrinti.kasaHareketleriAsilpos,

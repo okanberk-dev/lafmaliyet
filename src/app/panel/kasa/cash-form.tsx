@@ -37,6 +37,7 @@ import type { ParaBicimi } from "@/lib/format";
 import { GIZLENEN_ODEMELER, gizliOdemeler, onlineEtiketi, TUM_ODEME_ALANLARI, tutarliOdemeler, zKatiOzeti, type GizlenenOdeme, type OdemeAlanlari } from "@/lib/kasa-alanlari";
 import { asilposDiffs } from "@/lib/asilpos/diffs";
 import { staffAutoNote, staffPhotoDiffs } from "@/lib/asilpos/foto";
+import { yazarDilinde } from "@/lib/asilpos/otomatik-not";
 import { countNeedsReason, countReasonError, type BlindCountLock, blindCountText } from "@/lib/kor-sayim";
 import { blindText } from "@/lib/asilpos/kor-kasa";
 import { asilposOutsCheck, asilposSummary, formOutsAuto, formOutsTotal, unreceiptedCashOut, type AsilposDay, asilposNoCountText } from "@/lib/asilpos/prefill";
@@ -1334,7 +1335,7 @@ export function CashForm({
     const mail = emailLine(report.emailStatus, report.emailError, recipients, dil);
     const sentAt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date(report.updatedAt));
     // Sayan gönderenden farklıysa ikisi de; eski raporlarda sayan yok (gönderen saymış sayılır)
-    const who = report.countedByName && report.countedByName !== report.submittedByName ? soz.cashForm.sayanGonderen(report.countedByName, report.submittedByName) : report.submittedByName;
+    const who = report.countedByName && report.countedByName !== report.submittedByName ? soz.cashForm.sayanGonderen(yazarDilinde(report.countedByName, dil), yazarDilinde(report.submittedByName, dil)) : yazarDilinde(report.submittedByName, dil);
     const savedCarry = blind ? null : carryCheck(date, report.openingCash, carry);
     const savedNext = next && !blind ? carryCheck(next.date, next.openingCash, { date, amount: computeCash(report).carryOver }) : null;
     // AsilPOS'un otomatik gününde fotoğraf ↔ rapor farkı yalnız yöneticinin (sayfanın "Fotoğraf ↔ AsilPOS"u); personel görmez

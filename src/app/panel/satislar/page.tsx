@@ -559,6 +559,8 @@ async function YabanciSatislar({ searchParams, para, anaAdmin }: { searchParams:
       settingsCardShare={model.settingsAt(month).kartOrani}
       listTotal={sales.revenue}
       listPeriod={listPeriod ? { label: listDaysText(listPeriod), from: listPeriod.from, through: listPeriod.through, posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null}
+      // AsilPOS günlerinin indirimi satırlarda zaten düşülmüş (kafenin formuyla aynı kural)
+      asilposList={formInfo ? asilposListPart(formInfo, info?.byBranch ? posFromOf(salesFroms(model.ds.asilposSales), writeId) : (model.ds.asilposSales?.countFrom ?? null)) : null}
       currentMonth={model.currentMonth}
       kartOrani={false}
     />

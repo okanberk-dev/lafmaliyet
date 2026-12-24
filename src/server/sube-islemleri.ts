@@ -16,6 +16,7 @@ import { loadKasaDurumu, loadSerbestBilgileri } from "@/server/asilpos/kasa-duru
 import { branchSettingsCloseError, resolveBranchSetting } from "@/server/branch-settings";
 import { branchUsageCount, listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { loadPosTillIds } from "@/server/pos/tills";
 
 /** Geçiş günü formunun verisi (src/components/sube-islemleri/gecis-gunu.tsx) */
@@ -115,6 +116,8 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
             branchName: branch.name,
             modposNames: rows.filter((b) => b.active && b.kind === "fiziksel" && b.posSource === "modpos").map((b) => b.name),
             stockEstimate: true,
+            isTuru: branch.businessType,
+            dil: await istekDili(),
           }),
           value: setting.value.switchDay,
           today,

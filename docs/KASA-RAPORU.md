@@ -1240,7 +1240,10 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   (`cashReportWhatsapp`, eskiden reddediyordu) aynı metni verir. Yöneticinin metni ve Tuzla (eski kasa) günü değişmedi.
   Ayrıntı: [ASILPOS.md](ASILPOS.md) › Kör kasa.
 - **Deneme e-postası** (yönetici, Rapor alıcıları): son kayıtlı raporla gider; kayıtlı rapor yoksa yazarkasa alanları
-  da dolu bir örnek raporla.
+  da dolu bir örnek raporla. Son raporu AsilPOS yazdıysa (24 Aralık 2026) alıcılara giden gün sonu e-postasının aynısıdır:
+  aynı kurucu (`dayEndMessage`, `src/server/asilpos/gun-sonu.ts`; deneme için `dayEndTestMessage`, yalnız okur), aynı ek,
+  "düzeltildi" işareti son giden e-postanınki; yalnız konunun başında "[Deneme]" yazar. Marina'da da böyle. Elle girilen raporun
+  deneme e-postası önceki biçimindedir.
 - **Zil:**
   - Personele: akşam 20:00'den sonra bugünün raporu girilmediyse hatırlatma. Saat şube başına (Şube ayarları › Çalışma
     takvimi); AsilPOS'lu kasada metin şubenin banka POS'unun fişini söyler (Şube ayarları › Banka POS ve yazarkasa;

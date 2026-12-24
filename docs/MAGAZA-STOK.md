@@ -707,6 +707,8 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
   `bu`; kapanmış sayımın ekranı da aynı).
 - **Sürüm:** Tamamla, iptal ve geri çekme belgenin sürümünü taşır; arada değişmişse "Belge değişti, yeniden yükleyin". İki
   Tamamla yarışında biri yazar, işlem geçmişinde tek satır.
+- **Taslakken iptal edilen fişin okutmaları durur** (24 Aralık 2026): mal kabul, stok çıkışı ve transfer sayfası onları salt okunur
+  gösterir (`belgeGetir`); ürün tanıtma bağlantısı ve etiket yoktur, stok hareketi yazılmaz.
 - **İptal ve geri çekme:** yalnız `stok.onay`; neden zorunlu (hazır nedenler ya da serbest). Geri çekme tamamlanmış ve kasanın
   henüz uygulamadığı belgede; uygulanmışta "Kasa uyguladı: geri çekilemez". Geri çekilen ve iptal edilen kasanın listesine
   girmez.

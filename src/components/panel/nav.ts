@@ -671,27 +671,31 @@ export function activeChildOf(children: NonNullable<NavNode["children"]>, pathna
   return children.filter((c) => pathMatches(pathname, c.href, c.match)).sort((a, b) => b.href.length - a.href.length)[0]?.id;
 }
 
-/** Sayfa başlığının bağlam satırı: rolün ağacında bu adresi açan grubun adı; üst düzey ekranda ya da ağaçta yoksa undefined */
-export function groupLabelOf(pathname: string, role: Role): string | undefined {
+/**
+ * Sayfa başlığının bağlam satırı: rolün ağacında bu adresi açan grubun adı; üst düzey ekranda ya da ağaçta yoksa undefined.
+ * `isTuru` seçili şubenin iş türü: grubun menüdeki adıyla aynı (mağazada "Mağaza", `labelForTur`)
+ */
+export function groupLabelOf(pathname: string, role: Role, isTuru?: string | null): string | undefined {
   const tree = navTreeFor(role);
   const id = activeGroupOf(tree, pathname);
-  return tree.find((n) => n.id === id)?.label;
+  const grup = tree.find((n) => n.id === id);
+  return (isTuru ? grup?.labelForTur?.[isTuruOf(isTuru)] : undefined) ?? grup?.label;
 }
 
 /**
  * Başlığın üstündeki bağlam satırı (page-header.tsx): grubun adı. Grubun giriş ekranı grubun adını taşıyorsa
  * ("Ayarlar") satır yok: başlığı bir kez daha yazmaz.
  */
-export function contextLineOf(pathname: string, role: Role, title: string): string | undefined {
-  const group = groupLabelOf(pathname, role);
+export function contextLineOf(pathname: string, role: Role, title: string, isTuru?: string | null): string | undefined {
+  const group = groupLabelOf(pathname, role, isTuru);
   return group === title ? undefined : group;
 }
 
 /** `contextLineOf`, ekranın dilinde: grubun çevrilmiş adı başlıkla aynıysa satır çizilmez */
 export const baglamSatiri =
-  (dil: Dil = "tr") =>
+  (dil: Dil = "tr", isTuru?: string | null) =>
   (pathname: string, role: Role, title: string): string | undefined => {
-    const satir = contextLineOf(pathname, role, title);
+    const satir = contextLineOf(pathname, role, title, isTuru);
     const ad = satir && navAdi(satir, dil);
     return ad === title ? undefined : ad;
   };

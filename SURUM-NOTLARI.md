@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.147.0 (24 Aralık 2026)
+
+- Mağazanın Satışlar'ındaki ay bilgisi kutusu AsilPOS'un indirimini artık iki kez düşmüyor: rakamlar tutarken çıkan fark uyarısı kalktı. Ürün listesi kasadan gerçekten farklıysa yine uyarır.
+- Kasa raporunun deneme e-postası, son raporu AsilPOS yazdıysa gerçek gün sonu e-postasının aynısı: aynı bölümler, önceki gün iadeleri ve ekiyle. Konunun başında yine [Deneme] yazar. Marina'nın raporunu da AsilPOS yazdığı için onun deneme e-postası da böyle değişti; elle girilen raporun deneme e-postası aynı.
+- Kasa raporu'nu İngilizce okuyan kişi raporu AsilPOS'un yazdığını, otomatik notu ve bankaya teslimi de İngilizce görüyor. Kişilerin yazdığı adlar ve notlar yazıldığı gibi kalır.
+- Mağazada kafenin sözleri kalktı: geçiş gününün onayı mağaza için dört kısa madde, Kontrol listeleri'nin üstünde "Mağaza" yazıyor, Kasa raporu'nun yardım satırları mağazanın işlerini anlatıyor. Kafelerde bu metinler aynı.
+- Tamamlanmadan iptal edilen mal kabul, stok çıkışı ve depo transferi okutulan ürünleri göstermeye devam ediyor. Yalnız okunur; bir şey değiştirilemez ve etiket basılmaz.
+
 ## 0.146.0 (24 Aralık 2026)
 
 - Dilini English seçen kişi Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri, Personel avansları, Karaoke, Ödemeler, Nakit planı, Aylık harcamalar ve İşçilik / ciro'yu artık İngilizce görüyor; uyarılar, onay soruları ve hata iletileri de İngilizce. Dil seçmeyen kimsede hiçbir şey değişmez.

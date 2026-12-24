@@ -19,7 +19,7 @@ import { Terim } from "@/components/ui/terim";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { turkiyeCihaziOf } from "@/lib/branch-settings/groups";
-import { bolumTipteAcik, kimlikZorunlu } from "@/lib/sube-tipi";
+import { bolumTipteAcik, isTuruOf, kimlikZorunlu } from "@/lib/sube-tipi";
 import { mobilParaAcik } from "@/lib/branch-features";
 import { pavoView } from "@/lib/asilpos/bank-pos";
 import { dayDetailNotes } from "@/lib/asilpos/gun-ayrinti";
@@ -63,6 +63,7 @@ import {
   asilposStaffBeforeDayEndDescription,
   asilposStaffNoCount,
 } from "@/lib/asilpos/foto";
+import { yazarDilinde } from "@/lib/asilpos/otomatik-not";
 import { staffAsilposEntryClosed, asilposStaffEntryLine } from "@/lib/asilpos/cash-moves";
 import { countAttention, countLines, lockOf } from "@/lib/kor-sayim";
 import { blindAsilposDay, blindReport, staffBlindDay, staffBlindView, blindText } from "@/lib/asilpos/kor-kasa";
@@ -623,7 +624,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
         ))}
         {!wasteItems.length && !entryClosed ? (
           <p className="text-[13px] leading-5 text-ink-mute">
-            {waste.asilpos ? soz.sayfa.atilanYaDaHammadde : soz.sayfa.odenmedenVerilenYaDa}
+            {waste.asilpos ? (isTuruOf(view.isTuru) === "perakende" ? soz.sayfa.magazadaAtilan : soz.sayfa.atilanYaDaHammadde) : soz.sayfa.odenmedenVerilenYaDa}
           </p>
         ) : null}
         {/* AsilPOS gününde (geçiş gününden itibaren) ürün ikramı AsilPOS'tan; panele girilen ürün ikramı sayılmaz */}
@@ -709,6 +710,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // Gün içinde kasadan çıkanlar: gün boyunca kullanılan kart (akşam formu boşken de)
   const outsCard = showForm ? (
     <CashOutsCard
+      isTuru={view.isTuru}
       date={date}
       branchId={view.till}
       today={date === today}
@@ -813,7 +815,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
                 <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-5 py-2.5 text-sm sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
                   <span className="font-medium text-ink">{shortDayTR(r.date, dil)}</span>
                   <span className="col-span-2 row-start-2 min-w-0 truncate text-ink-mute sm:col-span-1 sm:row-start-1">
-                    {r.submittedByName} · Z {money(r.zTotal)}
+                    {yazarDilinde(r.submittedByName, dil)} · Z {money(r.zTotal)}
                   </span>
                   {r.blind ? (
                     // Kör kasa: AsilPOS gününün farkı personele gösterilmez
@@ -1059,7 +1061,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
                   <p className={cn("text-2xl font-semibold tracking-tight", diffKind(todays.cashDiff) === "short" ? "text-bad" : diffKind(todays.cashDiff) === "over" ? "text-warn" : "text-good")}>
                     {diffText(todays.cashDiff, para, dil)}
                     <span className="block text-sm font-normal text-ink-mute">
-                      {todays.submittedByName} · Z {money(todays.zTotal)}
+                      {yazarDilinde(todays.submittedByName, dil)} · Z {money(todays.zTotal)}
                     </span>
                   </p>
                 ) : (

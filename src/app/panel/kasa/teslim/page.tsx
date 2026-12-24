@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { yazarDilinde } from "@/lib/asilpos/otomatik-not";
 import { tillBranches, tumuMu } from "@/lib/branches";
 import { shiftMonth } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
@@ -173,7 +174,7 @@ async function LedgerRow({ row, para, branch }: { row: HandoverRow; para: ParaBi
       <span className="font-semibold text-ink tabular">{para.money(row.amount)}</span>
       <span className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ink-mute">
         <span className={row.to ? "text-ink" : "text-warn"}>{soz.teslim.kime(row.to ? handedToText(row.to, dil) : soz.teslim.yazilmamis)}</span>
-        <span>{soz.teslim.kaydeden(row.by)}</span>
+        <span>{soz.teslim.kaydeden(yazarDilinde(row.by, dil))}</span>
         <Badge tone={row.asilpos ? "blue" : "gray"}>{row.asilpos ? "AsilPOS" : row.kind === "sayim" ? soz.teslim.sayimdanSonra : soz.teslim.gunIcinde}</Badge>
       </span>
     </li>

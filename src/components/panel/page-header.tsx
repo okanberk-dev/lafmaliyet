@@ -27,6 +27,7 @@ export function PageHeader({
   role = "admin",
   tabs,
   dil = "tr",
+  isTuru,
   className,
 }: {
   title: string;
@@ -45,9 +46,11 @@ export function PageHeader({
   tabs?: ReactNode;
   /** Sayfanın dili: yalnız çevrilmiş sayfa verir (docs/DIL.md); bağlam satırı ve ⓘ o dilde */
   dil?: Dil;
+  /** Seçili şubenin iş türü: bağlam satırı menüyle aynı adı yazar (mağazada "Kafe" yerine "Mağaza"); verilmezse kafeninki */
+  isTuru?: string | null;
   className?: string;
 }) {
-  const contextLineOf = baglamSatiri(dil);
+  const contextLineOf = baglamSatiri(dil, isTuru);
   const group = path ? contextLineOf(path, role, title) : undefined;
   return (
     <header className={cn("mb-6", className)}>

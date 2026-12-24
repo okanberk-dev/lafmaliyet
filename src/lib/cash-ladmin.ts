@@ -1,4 +1,6 @@
 import { carryCheck, carryDiffText, CASH_TOLERANCE, changesText, computeCash, diffKind, diffText, lastRevision, stampTR, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
+import { cashOutNoteText } from "./cash-outs";
+import { yazarDilinde } from "./asilpos/otomatik-not";
 import { anaParaBicimi } from "@/lib/para";
 import { kurus } from "./money";
 import { dilYereli, type Dil } from "./dil";
@@ -148,9 +150,9 @@ export function ladminCash(r: LadminReport, prev: { date: string; amount: number
     },
     { label: soz.cashLadmin.nakitSatis, value: money(r.cash) },
     { label: soz.cashLadmin.gunIcindeGiren, value: money(r.cashIn ?? 0), sub: soz.cashLadmin.bozukParaNakitTahsilat },
-    { label: soz.cashLadmin.kasadanCikan, value: money(r.cashOut), sub: r.cashOutNote },
+    { label: soz.cashLadmin.kasadanCikan, value: money(r.cashOut), sub: r.cashOutNote && cashOutNoteText(r.cashOutNote, dil) },
     { label: soz.cashLadmin.olmasiGereken, value: money(c.expectedCash), strong: true },
-    { label: soz.cashLadmin.sayilan, value: money(r.countedCash), sub: soz.cashLadmin.sayan(r.countedByName ?? r.submittedByName) },
+    { label: soz.cashLadmin.sayilan, value: money(r.countedCash), sub: soz.cashLadmin.sayan(yazarDilinde(r.countedByName ?? r.submittedByName, dil)) },
     { label: soz.cashLadmin.fark, value: diffText(c.cashDiff, anaParaBicimi(dil), dil), tone: c.kind === "even" ? "good" : "warn", strong: true },
   ];
   if (r.handedOver) lines.push({ label: soz.cashLadmin.sayimdanSonraTeslim2, value: money(r.handedOver) });
@@ -224,7 +226,7 @@ const EMAIL_TEXT = (soz: typeof kasaRaporuMetin.tr) => ({ sent: soz.cashLadmin.e
 export function ladminMeta(r: LadminReport, o: { photos: number; revisions: CashRevisionRow[] }, dil: Dil = "tr"): string[] {
   const soz = kasaRaporuMetin(dil);
   const lines: string[] = [];
-  if (r.countedByName && r.countedByName !== r.submittedByName) lines.push(soz.cashLadmin.kasayiSayan(r.countedByName));
+  if (r.countedByName && r.countedByName !== r.submittedByName) lines.push(soz.cashLadmin.kasayiSayan(yazarDilinde(r.countedByName, dil)));
   if (r.revision > 1) {
     const last = lastRevision(r, o.revisions, anaParaBicimi(dil), dil);
     lines.push(soz.cashLadmin.surumSonDegisiklik(r.revision, stampTR(r.updatedAt, dil), last?.changes.length ? `: ${changesText(last.changes, dil)}` : ""));
@@ -237,5 +239,5 @@ export function ladminMeta(r: LadminReport, o: { photos: number; revisions: Cash
 /** Kartın başlık satırı: "Z 0312 · Gönderen Ayşe · 2 Kasım 00:41" (sürüm 1'den büyükse eklenir) */
 export function ladminHeadline(r: Pick<LadminReport, "zNo" | "submittedByName" | "createdAt" | "revision">, dil: Dil = "tr"): string {
   const soz = kasaRaporuMetin(dil);
-  return [r.zNo ? `Z ${r.zNo}` : null, soz.cashLadmin.gonderen(r.submittedByName), stampTR(r.createdAt, dil), r.revision > 1 ? soz.cashLadmin.surum(r.revision) : null].filter(Boolean).join(" · ");
+  return [r.zNo ? `Z ${r.zNo}` : null, soz.cashLadmin.gonderen(yazarDilinde(r.submittedByName, dil)), stampTR(r.createdAt, dil), r.revision > 1 ? soz.cashLadmin.surum(r.revision) : null].filter(Boolean).join(" · ");
 }

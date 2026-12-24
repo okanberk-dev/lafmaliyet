@@ -10,6 +10,7 @@ import { absentReason, checklistBoundaries, checklistDay, checklistKey, listTitl
 import { addDays, clockSuffixTR } from "@/lib/reminders";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
+import { selectedBranchRow } from "@/server/branch-scope";
 import { loadChecklistDay, loadChecklistTemplates } from "@/server/data/checklists";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 
@@ -40,12 +41,13 @@ export default function ChecklistsPage() {
 /** Başlık kişinin dilinde: içerik okunurken de görünür */
 async function DilliSayfa() {
   const dil = await istekDili();
+  const isTuru = (await selectedBranchRow())?.businessType;
   const m = kontrolMetin(dil);
   return (
     <Suspense
       fallback={
         <>
-          <PageHeader path="/panel/kontrol" role="staff" title={m.kontrolListeleri} description={m.acilisVeKapanistaMaddeleri} dil={dil} />
+          <PageHeader path="/panel/kontrol" role="staff" title={m.kontrolListeleri} description={m.acilisVeKapanistaMaddeleri} dil={dil} isTuru={isTuru} />
           <PageSkeleton rows={4} />
         </>
       }
@@ -57,6 +59,7 @@ async function DilliSayfa() {
 
 async function ChecklistsContent() {
   const dil = await istekDili();
+  const isTuru = (await selectedBranchRow())?.businessType;
   const m = kontrolMetin(dil);
   const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // yönetici-kapsamı: sube listeler kapsamla okundu
@@ -76,7 +79,7 @@ async function ChecklistsContent() {
   });
   return (
     <>
-      <PageHeader path="/panel/kontrol" role={user.role} title={m.kontrolListeleri} description={m.acilisVeKapanistaMaddeleri} tabs={<KontrolTabs current="/panel/kontrol" role={user.role} />} dil={dil} />
+      <PageHeader path="/panel/kontrol" role={user.role} title={m.kontrolListeleri} description={m.acilisVeKapanistaMaddeleri} tabs={<KontrolTabs current="/panel/kontrol" role={user.role} />} dil={dil} isTuru={isTuru} />
       <TodayRefresh at={nextRefreshAt(now, checklistBoundaries({ day, lists }))} renderedAt={now.toISOString()} />
       {lists.length ? (
         <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
