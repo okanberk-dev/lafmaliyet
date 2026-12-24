@@ -18,6 +18,7 @@ import type { SubeDili, Ulke } from "../sube-tipi";
 import { ICE_AKTARMA_EN_COK, ICE_DOSYA_EN_COK, ICE_GERI_ALMA_GUN } from "./ice-aktarma-dosya";
 import { NITELIK_EN_COK } from "./katalog";
 import {
+  MAGAZA_BOLUMLER_ARASI_YOLU,
   MAGAZA_DEPO_TRANSFERI_YOLU,
   MAGAZA_DEPOLAR_YOLU,
   MAGAZA_ICE_AKTAR_YOLU,
@@ -117,6 +118,7 @@ export type SoruKimligi =
   | "depolar"
   | "depo-bolumleri"
   | "bolum-sec"
+  | "bolum-tasi"
   | "kacak"
   | "urunler"
   | "cesitler"
@@ -170,6 +172,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "stok-cikisi", kime: "herkes", ekran: MAGAZA_STOK_CIKISI_YOLU, bag: [MAGAZA_STOK_CIKISI_YOLU] },
       { id: "depo-transferi", kime: "herkes", ekran: MAGAZA_DEPO_TRANSFERI_YOLU, bag: [MAGAZA_DEPO_TRANSFERI_YOLU] },
       { id: "bolum-sec", kime: "herkes", ekran: MAGAZA_DEPO_TRANSFERI_YOLU },
+      { id: "bolum-tasi", kime: "herkes", ekran: MAGAZA_BOLUMLER_ARASI_YOLU },
     ],
   },
   {
@@ -465,6 +468,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "Okuturken raf ya da bölüm seçmek",
         c: "Depo bölümlere ayrıldıysa okutma ekranında ve kamera penceresinde **Bölüm** düğmesi görünür. Malı koyduğunuz ya da aldığınız bölümü seçip okutun; başka rafa geçince önce bölümü değiştirin. Yanlış bölümde okuttuysanız belge açıkken satırda **Bölümü değiştir**, hepsi için **Başka bölüme al**. Bölümü bilmiyorsanız **Bölümsüz** bırakın: adet yine doğru yazılır.",
       },
+      "bolum-tasi": {
+        s: "Depoda malı bölümden bölüme almak",
+        c: "Depo transferi ekranındaki **Bölümler arası taşı** ile açılır; Ürün bul'da ürünün altında da bağlantısı vardır. **Nereden** ve **Nereye** bölümünü seçin, ürünleri okutun ya da adedi yazın; **Tümü** o ürünün hepsini, **Görünenlerin hepsini seç** listedekilerin hepsini alır. **Taşı** deyince yalnız bölümler değişir: deponun toplamı ve kasa etkilenmez. Yanıt gelmezse **Yeniden dene** deyin, taşıma ikinci kez yazılmaz. Depoda sayım açıkken ya da ürünün belgesi kasayı beklerken taşınmaz. Bölümler depodan fazla görünüyorsa aynı ekranda ürünü doğru bölümden **Bölümsüz**'e taşıyın.",
+      },
       "depo-bolumleri": {
         s: "Depoyu raflara, bölümlere ayırmak",
         c: "{yol:/panel/magaza/depolar} ekranında deponun **Bölümler** bağlantısını açıp adları yazın. İlk gün sırası: önce açılış sayımında yalnız satış alanında duranı sayın; sonra her depoyu, önce bölümü seçerek sayın; sayım bitmeden o depodan mal çıkarmayın. Depodaki malı satış alanıyla birlikte saydıysanız yeniden saymayın, iki kat olur: depo transferiyle bölümüne taşıyın. Sonraki mal, mal kabulde bölümüne okutulur. Bir bölümde saydığınız ürün, okutmadığınız bölümlerde sıfırlanır; onaydan önce panel bunları yazar. Ürün bul ve Stok özeti ürünün hangi bölümde kaç adet olduğunu gösterir.",
@@ -747,6 +754,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "bolum-sec": {
         s: "Choosing a shelf or section while scanning",
         c: "If the stockroom is split into sections, the scan screen and the camera window show a **Section** button. Choose the section you're putting goods into or taking them from, then scan; change the section before you move to another shelf. If you scanned into the wrong one, use **Change section** on the row while the document is open, or **Move to another section** for all of them. If you don't know the section, leave it at **No section**: the quantity is still right.",
+      },
+      "bolum-tasi": {
+        s: "Moving stock from one section to another",
+        c: "Open it with **Move between sections** on the Stock transfer screen; Find product also links to it under the product. Choose the **From** and **To** sections, then scan the products or type the quantity; **All** takes everything of that product, **Select all shown** takes the whole list. **Move** changes only the sections: the stockroom total and the till stay the same. If there's no answer, press **Try again**; the move isn't saved twice. You can't move stock while a count is open in the stockroom or while the product's document is waiting for the till. If the sections add up to more than the stockroom, move the product from the right section to **No section** on the same screen.",
       },
       "depo-bolumleri": {
         s: "Splitting the stockroom into shelves and sections",

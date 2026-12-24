@@ -24,6 +24,7 @@ export const sayimSayfaBasligi = async (sube: Sube, sayfa: Parameters<typeof say
 export const fisSayfaBasligi = async (sube: Sube, tur: Parameters<typeof fis>[1], sayfa: Parameters<typeof fis>[2]) => fis(await dilde(sube), tur, sayfa);
 export const stokOzetiSayfaBasligi = async (sube: Sube) => stok(await dilde(sube));
 export const depoBolumleriSayfaBasligi = async (sube: Sube) => depoBolumuMetinleri(await magazaDili(sube)).baslik;
+export const bolumlerArasiSayfaBasligi = async (sube: Sube) => depoBolumuMetinleri(await magazaDili(sube)).tasima.baslik;
 export const depolarSayfaBasligi = async (sube: Sube) => icDepoMetinleri(await magazaDili(sube)).baslik;
 export const satislarSayfaBasligi = async (sube: Sube) => magazaSatisMetinleri(await magazaDili(sube)).baslik;
 export const kacakSayfaBasligi = async (sube: Sube) => kacakMetin(await magazaDili(sube)).baslik;

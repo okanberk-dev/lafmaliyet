@@ -19,6 +19,11 @@
  *    section did you take it from?" düğmelerinden de taşmaz; kameranın bölüm listesi odağı alır; bağlantı koparken yazılan adların
  *    hiçbiri kaybolmaz.
  * 10. Bölüm sayfası: başka ürünün yerleştirilmemiş stoğu eksi Bölümsüz'ü örtmez.
+ * 11. Bölümler arası taşıma: Stok özeti'ndeki eksi Bölümsüz'ün bağlantısından bölüm seçilip düzeltilir (müdür, 1280 px). Personel
+ *    (320 px) transfer listesinden açar, okutur (adet bir artar), "All", arama ve "Select all shown" ile seçer; bağlantı kesikken
+ *    taşır: yalnız "Try again" kalır, sayfa yenilenince de; bağlantı gelince bir kez yazılır. Kasayı bekleyen belgenin ürünü
+ *    seçilemez, sayım açıkken taşınmaz. Kaynakta olmayan ürün okutulunca yeri yazar. Dolu bölümün arşiv reddinden ekran açılır;
+ *    transfer formu adresteki depo ve bölümle dolu gelir. Türkçe mağazada ekran Türkçe.
  * Her ekranda yatay taşma yok, bölümle ilgili düğmeler en az 44 px; İngilizce mağazada Türkçe harf yok.
  *
  *   createdb lm_bolum_e2e
@@ -750,9 +755,106 @@ async function main() {
     console.log("10. Bölüm sayfasında eksi Bölümsüz");
     await sql`UPDATE magaza_stok_ozetleri SET depo_bakiyeleri = ${sql.json([[v.depo, v.urun[0], 3], [v.depo, v.urun[1], 1], [v.depo, v.urun[2], 10]])} WHERE branch_id = ${SUBE} AND NOT egitim`;
     await m.s.goto(`${BASE}${DEPOLAR}/${v.depo}`, { waitUntil: "networkidle" });
-    denetle(/2 products, 8 pieces/.test(await metinOf(m.s, "[data-bolumsuz]")) && /count the stockroom/.test(await metinOf(m.s, "[data-bolumsuz]")), "toplam artıyken de eksi ürün için uyarı");
+    denetle(/2 products, 8 pieces/.test(await metinOf(m.s, "[data-bolumsuz]")) && /move the product from the right section to No section/.test(await metinOf(m.s, "[data-bolumsuz]")), "toplam artıyken de eksi ürün için uyarı");
     await m.s.goto(`${BASE}/panel/magaza/stok?yer=${v.depo}&bolum=yok`, { waitUntil: "networkidle" });
-    denetle(/count the stockroom/.test(await metinOf(m.s, "[data-stok-satiri][data-durum='eksi'] [data-bolumsuz-eksi]")) && !(await varMi(m.s, "[data-stok-satiri][data-durum='kalan'] [data-bolumsuz-eksi]")), "stok özetinde Bölümsüz seçiliyken eksi ürün çözümüyle");
+    denetle(/move the product from the right section to No section/.test(await metinOf(m.s, "[data-stok-satiri][data-durum='eksi'] [data-bolumsuz-eksi]")) && !(await varMi(m.s, "[data-stok-satiri][data-durum='kalan'] [data-bolumsuz-eksi]")), "stok özetinde Bölümsüz seçiliyken eksi ürün çözümüyle");
+
+    console.log("11. Bölümler arası taşıma");
+    const TASIMA = "/panel/magaza/bolumler-arasi";
+    const listeHazir = (s: Sayfa) => s.waitForSelector("[data-bolumler-arasi][data-hazir] [data-tasima-urunu]", { timeout: 15_000 });
+    await m.s.click("[data-stok-satiri][data-durum='eksi'] a[data-bolumsuz-eksi]");
+    await m.s.waitForSelector("[data-onarim]", { timeout: 15_000 });
+    denetle(new RegExp(`depo=${v.depo}&hedef=yok&urun=${v.urun[0]}&adet=2$`).test(m.s.url()), "eksi Bölümsüz'ün bağlantısı ürünü ve eksik adedi taşır");
+    denetle(/the sections show 2 more than the stockroom has/.test(await metinOf(m.s, "[data-onarim]")), "yalnız hangi bölümden alındığı sorulur");
+    await ekran(m.s, "tasima-onarim-1280");
+    await m.s.click(`[data-onarim-bolumu='${a2}']`);
+    await listeHazir(m.s);
+    denetle((await ozellikOf(m.s, "[data-tasima-listesi]", "data-tasima-listesi")) === "1" && (await ozellikOf(m.s, "[data-tasima-urunu]", "data-secili")) === "2", "listede yalnız o ürün, eksik adet seçili");
+    await m.s.click("[data-tasi]");
+    await m.s.waitForSelector("[data-tasima-bilgisi]", { timeout: 15_000 });
+    denetle((await metinOf(m.s, "[data-tasima-bilgisi]")) === "2 moved" && ayni(await defter(v.urun[0]), { "Cage left wall by the loading door lower": 4, "Cage left wall by the loading door upper": 4, "Shelf A2": 3 }), "eksi Bölümsüz düzeldi");
+
+    // Personel: transfer listesinden; deponun bölümü değişir, okutma ve seçim
+    await p.s.goto(`${BASE}/panel/magaza/depo-transferi`, { waitUntil: "networkidle" });
+    await p.s.click("[data-bolumler-arasi-ac]");
+    await p.s.waitForSelector("[data-bolumler-arasi][data-hazir]", { timeout: 15_000 });
+    await p.s.selectOption("[data-tasima-deposu]", String(v.depo));
+    await listeHazir(p.s);
+    await p.s.selectOption("[data-tasima-yeri='nereye']", String(b1));
+    await birak(p.s);
+    for (let i = 1; i <= 2; i++) {
+      await p.s.keyboard.type(kodOf(2), { delay: 5 });
+      await p.s.keyboard.press("Enter");
+      await p.s.waitForSelector(`[data-tasima-urunu='${v.urun[2]}'][data-secili='${i}']`, { timeout: 10_000 });
+    }
+    denetle(true, "okutulan ürünün adedi bir artar (Bölümsüz'den)");
+    await duzen(p.s, "Bölümler arası taşıma 320 px", "[data-bolumler-arasi]");
+    await ekran(p.s, "tasima-320");
+    // Kaynakta olmayan ürün: nerede olduğu
+    await p.s.keyboard.type(kodOf(1), { delay: 5 });
+    await p.s.keyboard.press("Enter");
+    await p.s.waitForSelector("[data-burada-yok]", { timeout: 15_000 });
+    denetle(/Bath Towel Grey is not in the place you chose/.test(await metinOf(p.s, "[data-burada-yok]")) && /Shelf A10 1/.test(await metinOf(p.s, "[data-burada-yok]")), `kaynakta olmayan ürünün yeri yazar ("${await metinOf(p.s, "[data-burada-yok]")}")`);
+    await duzen(p.s, "Kaynakta olmayan ürün 320 px", "[data-bolumler-arasi]");
+    // Bağlantı kesikken taşı: yalnız yeniden dene; yenilenince de; bir kez yazılır
+    await p.s.click(`[data-tasima-urunu='${v.urun[2]}'] [data-tumu]`);
+    await p.baglam.setOffline(true);
+    await p.s.click("[data-tasi]");
+    await p.s.waitForSelector("[data-bekleyen-tasima]", { timeout: 15_000 });
+    denetle(!(await varMi(p.s, "[data-tasi]")) && /No section → Shelf B1: 1 product, 10 pieces/.test(await metinOf(p.s, "[data-bekleyen-tasima]")), `yanıt gelmeyince yalnız "Try again" ("${await metinOf(p.s, "[data-bekleyen-tasima]")}")`);
+    await duzen(p.s, "Yanıtı gelmeyen taşıma 320 px", "[data-bekleyen-tasima]");
+    await ekran(p.s, "tasima-bekleyen-320");
+    await p.baglam.setOffline(false);
+    await p.s.goto(`${BASE}${TASIMA}?depo=${v.depo}&kaynak=yok`, { waitUntil: "networkidle" });
+    await p.s.waitForSelector("[data-bekleyen-tasima]", { timeout: 15_000 });
+    await p.s.click("[data-tasimayi-yinele]");
+    await p.s.waitForSelector("[data-tasima-bilgisi]", { timeout: 15_000 });
+    denetle((await metinOf(p.s, "[data-tasima-bilgisi]")) === "10 moved" && ayni(await defter(v.urun[2]), { "Shelf B1": 10 }), "bağlantı gelince bir kez yazıldı");
+
+    // Kasayı bekleyen belgenin ürünü seçilemez; öteki ürün taşınır
+    const kisiP = { id: v.personel.id, name: v.personel.name, role: v.personel.role, branchId: SUBE };
+    const bekleyenMk = (await b.belgeAc(kisiP, SUBE, { tur: "mal_kabul", kaynakTur: "duzeltme", not: "Shelf", depo: v.depo, bolum: b1 })).id;
+    const simdi = new Date().toISOString();
+    await b.okutmalariYaz(kisiP, bekleyenMk, { cihaz: "e2e-bolum-tel-1", cihazAdi: null, gonderim: simdi, olaylar: [{ id: randomUUID(), zaman: simdi, adet: 1, urunId: v.urun[0] }] });
+    await b.belgeyiTamamla(kisiEn, bekleyenMk);
+    await m.s.goto(`${BASE}${TASIMA}?depo=${v.depo}&kaynak=${a2}`, { waitUntil: "networkidle" });
+    await listeHazir(m.s);
+    denetle(/^1 document is waiting for the till/.test(await metinOf(m.s, "[data-kasayi-bekleyen]")) && (await m.s.evaluate(() => [...document.querySelectorAll("[data-tasima-urunu] button, [data-tasima-urunu] input")].every((x) => (x as HTMLButtonElement).disabled))), "kasayı bekleyen belgenin ürünü seçilemez, şerit yazar");
+    await ekran(m.s, "tasima-kasa-bekliyor-1280");
+    await m.s.goto(`${BASE}${TASIMA}?depo=${v.depo}&kaynak=${b1}&hedef=${a10}`, { waitUntil: "networkidle" });
+    await listeHazir(m.s);
+    await m.s.fill("[data-tasima-ara]", "towel");
+    await bekle(async () => !(await varMi(m.s, "[data-tasima-urunu]")), 5_000, "arama");
+    await m.s.fill("[data-tasima-ara]", "linen");
+    await m.s.click("[data-hepsini-sec]");
+    denetle((await metinOf(m.s, "[data-secilen]")) === "Selected: 1 product, 10 pieces", "arama ve hepsini seç");
+    await m.s.click("[data-tasi]");
+    await m.s.waitForSelector("[data-tasima-bilgisi]", { timeout: 15_000 });
+    denetle(ayni(await defter(v.urun[2]), { "Shelf A10": 10 }), "öteki ürün taşındı");
+    await b.belgeyiGeriCek(kisiEn, bekleyenMk, "e2e").catch(async () => void (await sql`UPDATE magaza_stok_belgeleri SET durum = 'iptal' WHERE id = ${bekleyenMk}`));
+
+    // Depoda sayım açıkken taşınmaz
+    const acikSayim = (await b.belgeAc(kisiEn, SUBE, { tur: "sayim", kapsam: "tam", depo: v.depo })).id;
+    await m.s.goto(`${BASE}${TASIMA}?depo=${v.depo}&kaynak=${a10}&hedef=${b1}`, { waitUntil: "networkidle" });
+    await listeHazir(m.s);
+    denetle(/A count is open: move stock after the count/.test(await metinOf(m.s, "[data-bolumler-arasi]")) && (await m.s.evaluate(() => (document.querySelector("[data-hepsini-sec]") as HTMLButtonElement).disabled)), "sayım açıkken seçilemez");
+    await b.belgeyiIptalEt(kisiEn, acikSayim, "e2e");
+
+    // Dolu bölümün arşiv reddinden taşıma ekranı; transfer formu dolu gelir; Türkçe mağaza
+    await m.s.goto(`${BASE}${DEPOLAR}/${v.depo}`, { waitUntil: "networkidle" });
+    await m.s.click(`[data-depo-bolumu='${a10}'] [data-bolum-arsiv]`);
+    await m.s.waitForSelector("[data-hepsini-tasi]", { timeout: 15_000 });
+    await duzen(m.s, "Arşiv reddi 1280 px", "[data-bolum-satirlari]");
+    await m.s.click("[data-hepsini-tasi]");
+    await listeHazir(m.s);
+    denetle((await m.s.evaluate(() => (document.querySelector("[data-tasima-yeri='nereden']") as HTMLSelectElement).value)) === String(a10), "arşiv reddi ekranı o bölümle açar");
+    await m.s.goto(`${BASE}/panel/magaza/depo-transferi/yeni?hedefDepo=${v.depo}&bolum=${b1}`, { waitUntil: "networkidle" });
+    denetle((await m.s.evaluate((x) => [...document.querySelectorAll("main select")].some((e) => (e as HTMLSelectElement).value === x), String(b1))) && /Back room/.test(await metinOf(m.s, "main")), "transfer formu adresteki depo ve bölümle dolu");
+    await t.s.setViewportSize({ width: 320, height: 640 });
+    await t.s.goto(`${BASE}${TASIMA}`, { waitUntil: "networkidle" });
+    denetle(/Nereden/.test(await metinOf(t.s, "main")) && /Burada taşınacak ürün yok/.test(await metinOf(t.s, "main")), "Türkçe mağazada ekran Türkçe");
+    await duzen(t.s, "Bölümler arası taşıma (Türkçe) 320 px", "[data-bolumler-arasi]", true);
+    await ekran(t.s, "tasima-tr-320");
     for (const x of [m, p, t, y]) await x.baglam.close();
   } finally {
     await tarayici.close();

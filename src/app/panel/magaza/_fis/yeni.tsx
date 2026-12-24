@@ -26,18 +26,20 @@ import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/k
  * `stok.say` (personel de açar); çıkışı yalnız yetkili tamamlar. Aynı anda birden çok açık fiş olabilir (sayımdan farklı).
  * Çıkışta "Numune" yalnız kasanın son bildirdiği sözleşme seviyesi 2 ve üstüyse sunulur (S-14). Yer seçimi (giriş ya da çıkış
  * yeri) yalnız İç depolar açık, kasa depoları biliyor (seviye 3) ve etkin depo varken çizilir; yoksa form bugünkü gibi. Seçilen deponun bölümü varsa isteğe bağlı varsayılan bölüm. Depo
- * transferi (Nereden, Nereye) ayrıca İç depolar açıkken; kasa eskiyse form yerine kasanın cümlesi, depo yoksa "önce depo açın"
+ * transferi (Nereden, Nereye) ayrıca İç depolar açıkken; kasa eskiyse form yerine kasanın cümlesi, depo yoksa "önce depo açın".
+ * `sorgu`: transferin adresindeki hedef depo ve bölüm (`?hedefDepo=&bolum=`), form onlarla açılır
  */
-export function FisAcSayfasi({ tur }: { tur: FisTuru }) {
+export function FisAcSayfasi({ tur, sorgu }: { tur: FisTuru; sorgu?: Promise<Record<string, string | string[] | undefined>> }) {
   return (
     <Suspense fallback={<PageSkeleton rows={6} />}>
-      <Icerik tur={tur} />
+      <Icerik tur={tur} sorgu={sorgu} />
     </Suspense>
   );
 }
 
-async function Icerik({ tur }: { tur: FisTuru }) {
+async function Icerik({ tur, sorgu }: { tur: FisTuru; sorgu?: Promise<Record<string, string | string[] | undefined>> }) {
   const kapi = await magazaKapisi();
+  const q = await sorgu;
   const k = tur === "transfer" ? depoKapisi(kapi) : kapi;
   const tm = fisMetinleri(k.dil).tur[tur];
   const yol = fisYolu(tur);
@@ -50,6 +52,8 @@ async function Icerik({ tur }: { tur: FisTuru }) {
     );
   const [kasa, depolar] = await Promise.all([kasaStokDestegi(k.sube.id), depoSecenekleri(stokKisisiOf(k.me), k.sube.id)]);
   const bolumler = await bolumSecenekleri(stokKisisiOf(k.me), k.sube.id, depolar.map((d) => d.id));
+  const ilkHedef = depolar.find((d) => String(d.id) === q?.hedefDepo);
+  const ilkBolum = ilkHedef && bolumler[ilkHedef.id]?.find((b) => String(b.id) === q?.bolum);
   const baslik = <PageHeader title={tm.yeni} path={yol} role={k.me.role} dil={k.dil} description={k.sube.name} />;
   if (tur === "transfer" && (!depoSeviyede(kasa.seviye) || !depolar.length)) {
     const kasaEski = !depoSeviyede(kasa.seviye);
@@ -78,7 +82,7 @@ async function Icerik({ tur }: { tur: FisTuru }) {
     <DilKoku dil={k.dil}>
       <div lang={k.dil}>
         {baslik}
-        <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} bolumler={bolumler} />
+        <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} bolumler={bolumler} ilkHedef={ilkHedef?.id} ilkBolum={ilkBolum?.id} />
       </div>
     </DilKoku>
   );

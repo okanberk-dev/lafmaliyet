@@ -94,6 +94,7 @@ async function main() {
     ...DURUMLAR.map((d) => `/panel/magaza/sayim/${acik}#${d}`),
     ...belgeler.filter((b) => b.id !== acik).map((b) => `/panel/magaza/${TUR_YOLU[b.tur]}/${b.id}`),
     "/panel/magaza/urun-bul",
+    "/panel/magaza/bolumler-arasi",
     "/panel/hesap",
     "/panel/hatirlaticilarim",
     "/panel/yardim/personel",

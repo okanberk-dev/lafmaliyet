@@ -44,8 +44,8 @@ export const ELEVENLABS_CONNECT = ["https://api.elevenlabs.io", "wss://api.eleve
 /**
  * Kamerayla barkod okutmanın (KP-47b; docs/BARKOD.md › Kamerayla okutma) WebAssembly izni: tarayıcının kendi barkod
  * algılayıcısı yoksa (iPhone Safari, masaüstü Linux ve Windows Chrome) okuyucu WebAssembly'dir (panelin kendi kökeninden,
- * public/barkod/) ve derlenmesi `script-src`'de `'wasm-unsafe-eval'` ister. İzin YALNIZ kamerayı açabilen sekiz mağaza
- * sayfasının yollarında (Ürünler, yeni ürün, ürün sayfası, sayım, mal kabul, stok çıkışı ve depo transferi belgesi, Ürün
+ * public/barkod/) ve derlenmesi `script-src`'de `'wasm-unsafe-eval'` ister. İzin YALNIZ kamerayı açabilen dokuz mağaza
+ * sayfasının yollarında (Ürünler, yeni ürün, ürün sayfası, sayım, mal kabul, stok çıkışı ve depo transferi belgesi, bölümler arası taşıma, Ürün
  * bul; içe aktarma sayfası kamera açmaz): öbür bütün yolların başlığı bayt bayt aynı kalır. `'unsafe-eval'`, başka köken,
  * `blob:` eklenmez. İzin yola bağlıdır, şubeye değil (derlemede kurulur): bu yollar kafe ya da "Tümü" seçiliyken de izinli başlığı alır, orada yalnız kapıyı gösterir. Belgeye de bağlıdır: mağaza
  * sayfasında açılan belgede yumuşak geçişle gidilen öbür ekranlarda da sürer (docs/BARKOD.md › Kameranın güvenlik
@@ -60,6 +60,7 @@ export const WASM_YOLLARI: readonly { source: string; desen: RegExp }[] = [
   { source: "/panel/magaza/mal-kabul/:id(\\d+)", desen: /^\/panel\/magaza\/mal-kabul\/\d+\/?$/ },
   { source: "/panel/magaza/stok-cikisi/:id(\\d+)", desen: /^\/panel\/magaza\/stok-cikisi\/\d+\/?$/ },
   { source: "/panel/magaza/depo-transferi/:id(\\d+)", desen: /^\/panel\/magaza\/depo-transferi\/\d+\/?$/ },
+  { source: "/panel/magaza/bolumler-arasi", desen: /^\/panel\/magaza\/bolumler-arasi\/?$/ },
   { source: "/panel/magaza/urun-bul", desen: /^\/panel\/magaza\/urun-bul\/?$/ },
 ];
 

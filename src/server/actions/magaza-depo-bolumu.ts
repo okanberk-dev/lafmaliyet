@@ -2,19 +2,19 @@
 
 import { z } from "zod";
 
-import type { OkutmaBolumuSecimi } from "@/lib/perakende/depo-bolumu";
+import type { BolumTasimaGirdisi, OkutmaBolumuSecimi } from "@/lib/perakende/depo-bolumu";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { requireCan } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
-import { bolumArsivle, bolumGeriAl, bolumKaydet, depoBolumleriniListele } from "@/server/perakende/depo-bolumu";
+import { bolumArsivle, bolumdekiler, bolumGeriAl, bolumKaydet, bolumTasi, depoBolumleriniListele } from "@/server/perakende/depo-bolumu";
 import { okutmaBolumuDegistir } from "@/server/perakende/stok-belgesi";
 
-import { attempt } from "./util";
+import { attempt, UserError, type ActionResult } from "./util";
 
 /**
  * Depo bölümlerinin sunucu eylemleri (docs/MAGAZA-STOK.md › Depo bölümleri): ince sarmalayıcı. Bölümleri düzenlemek `stok.onay`
- * (yönetici, müdür), belgede okutmaların bölümünü değiştirmek `stok.say` ister; asıl kural veri katmanında
+ * (yönetici, müdür), belgede okutmaların bölümünü değiştirmek ve stoğu bölümler arasında taşımak `stok.say` ister; asıl kural veri katmanında
  * (src/server/perakende/depo-bolumu.ts, stok-belgesi.ts › okutmaBolumuDegistir): şube ve depo kapsamı, ad tekilliği, sınır, arşiv
  * kuralı, belgenin okutmaya açık oluşu. Hata cümlesi veri katmanının Türkçe cümlesidir; ekran onu şubenin dilinde yazar
  * (src/lib/perakende/depo-bolumu-metin.ts › depoBolumuHatasi)
@@ -60,5 +60,33 @@ export async function magazaOkutmaBolumuDegistir(belgeId: number, secim: OkutmaB
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
     return attempt(() => okutmaBolumuDegistir(me, zBelgeId.parse(belgeId), secim, hedefBolumId, getDb()));
+  });
+}
+
+/** Bir bölümün (null: Bölümsüz) taşınabilecek ürünleri ve adetleri */
+export async function magazaBolumdekiler(subeId: string, depoId: number, kaynakBolumId: number | null) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => bolumdekiler(me, zSubeId.parse(subeId), depoId, kaynakBolumId, getDb()));
+  });
+}
+
+/**
+ * Bölümler arası taşıma. `kesin`: sunucu taşımayı reddetti, hiçbir şey yazılmadı. Değilse sonuç bilinmiyor (bağlantı, sunucu
+ * hatası): ekran aynı listeyi aynı `islemId` ile yeniden gönderir
+ */
+export async function magazaBolumTasi(subeId: string, girdi: BolumTasimaGirdisi): Promise<ActionResult<{ urun: number; adet: number; tekrar: boolean }> & { kesin?: boolean }> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    let kesin = false;
+    const r = await attempt(async () => {
+      try {
+        return await bolumTasi(me, zSubeId.parse(subeId), girdi, getDb());
+      } catch (e) {
+        kesin = e instanceof UserError;
+        throw e;
+      }
+    });
+    return r.ok ? r : { ...r, kesin };
   });
 }

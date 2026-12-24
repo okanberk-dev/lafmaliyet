@@ -29,6 +29,8 @@ export const MAGAZA_STOK_YOLU = "/panel/magaza/stok";
 /** İç depolar (stok.onay) ve depo transferi (stok.say): yalnız İç depolar özelliği açıkken (docs/MAGAZA-STOK.md › İç depolar) */
 export const MAGAZA_DEPOLAR_YOLU = "/panel/magaza/depolar";
 export const MAGAZA_DEPO_TRANSFERI_YOLU = "/panel/magaza/depo-transferi";
+/** Bölümler arası taşıma (stok.say): menüde ve palette yok; depo transferi, Ürün bul, Stok özeti ve deponun bölümlerinden açılır */
+export const MAGAZA_BOLUMLER_ARASI_YOLU = "/panel/magaza/bolumler-arasi";
 
 /**
  * Dosyadan açılış sayımı (KP-48c; stok.onay): menüye, palete, Yardım'a ve asistana girmez; açılış sayımının ekranından
@@ -46,6 +48,11 @@ export function malKabulDosyaYolu(belgeId: number): string {
 /** Deponun bölümleri (stok.onay): menüde ve palette yok, Depolar listesinden açılır */
 export function depoYolu(id: number): string {
   return `${MAGAZA_DEPOLAR_YOLU}/${id}`;
+}
+
+/** Hedefi (depo ve bölümü) dolu depo transferi formu: ürün satış alanındaysa bölümler arası taşımadan açılır */
+export function transferAcmaYolu(hedefDepo: number, bolum?: number): string {
+  return `${MAGAZA_DEPO_TRANSFERI_YOLU}/yeni?hedefDepo=${hedefDepo}${bolum === undefined ? "" : `&bolum=${bolum}`}`;
 }
 
 /** Ürünün Ürünler'deki sayfası */
@@ -90,10 +97,10 @@ export function magazaEkraniAcik(features: readonly BranchFeature[] | null | und
   return !!tip && isTuruOf(tip.businessType) === "perakende" && !!features?.includes("stok");
 }
 
-/** Depo ekranı mı: Depolar ya da Depo transferi (ve altları) */
+/** Depo ekranı mı: Depolar, Depo transferi ya da Bölümler arası taşıma (ve altları) */
 export function depoEkraniMi(href: string): boolean {
   const path = href.split(/[?#]/)[0];
-  return [MAGAZA_DEPOLAR_YOLU, MAGAZA_DEPO_TRANSFERI_YOLU].some((y) => path === y || path.startsWith(`${y}/`));
+  return [MAGAZA_DEPOLAR_YOLU, MAGAZA_DEPO_TRANSFERI_YOLU, MAGAZA_BOLUMLER_ARASI_YOLU].some((y) => path === y || path.startsWith(`${y}/`));
 }
 
 /** Depo ekranı seçili kapsamda açık mı: mağaza ekranı açık ve İç depolar özelliği açık */
