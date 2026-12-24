@@ -66,6 +66,8 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**Yapılıyor: e-posta, bildirim, zil ve asistan alıcının dilinde (P6; dal `dil-bildirim`):** İngilizce kullanan mağazada davet, parola, gün sonu ve sabah özeti e-postaları, anlık bildirimler ve zil İngilizce gider; Türkçe alıcıda ve kafelerde hiçbir ileti değişmez.
+
 **Dalda, birleşmeyi bekliyor: mağazanın açılış provası düzeltmeleri, panel (`magaza-prova-panel`, #617, 0.147.0, göç
 0155).**
 Satışlar'ın ay kutusu AsilPOS'un indirimini bir kez sayar, deneme e-postası AsilPOS'un yazdığı raporda gün sonu e-postasının
