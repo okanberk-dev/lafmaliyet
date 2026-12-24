@@ -33,7 +33,7 @@ import { genelMetin, OkutanCihazlar, Uyari, type CihazVerisi } from "./sayim-bit
  * da geri alındıysa "Belge değişti, yeniden yükleyin". Stok, beklenen ve kasa bakiyesi yok. Depo transferinde
  * yetkili (yalnız onun yanıtında gelir) kaynakta kasanın son bildirdiğinden fazlası aktarılan ürünleri görür: uyarı, engel değil.
  * Bölümü olan depodan alınan belgede, bölümü söylenmeden okutulup birden çok bölümde duran ürünler için "Hangi bölümden
- * aldınız?" (yalnız bölüm adları, stok yok): yanıt okutmaların bölümünü değiştirir, geçilebilir
+ * aldınız?" (yalnız bölüm adları, stok yok): yanıt okutmaların bölümünü değiştirir, pencere açıkken düzeltilebilir, geçilebilir
  */
 
 interface Veri extends CihazVerisi {
@@ -250,21 +250,26 @@ export function FisTamamla({
   );
 }
 
-/** "Hangi bölümden aldınız?": her üründe bölümler düğme; yanıt o ürünün bölümsüz okutmalarını seçilen bölüme alır */
+/** "Hangi bölümden aldınız?": her üründe bölümler düğme; yanıt o ürünün bölümsüz okutmalarını seçilen bölüme alır. Başka düğme yanıtı düzeltir: yalnız yanıtın değiştirdiği okutmalar taşınır */
 function BolumSorulari({ belgeId, dil, sorular, disabled, onBolum }: { belgeId: number; dil: SubeDili; sorular: Veri["bolumSorulari"]; disabled: boolean; onBolum?: () => void }) {
   const m = depoBolumuMetinleri(dil);
-  const [yanit, setYanit] = useState<ReadonlyMap<number, string>>(() => new Map());
+  const [yanit, setYanit] = useState<ReadonlyMap<number, { bolumId: number; okutmaIds: string[] }>>(() => new Map());
   const [hata, setHata] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
-  const sec = (urunId: number, b: { id: number; ad: string }) => {
+  const sec = (urunId: number, bolumId: number) => {
+    const onceki = yanit.get(urunId);
+    if (onceki?.bolumId === bolumId) return;
     setHata(null);
     basla(async () => {
-      const r = await magazaOkutmaBolumuDegistir(belgeId, { kaynakBolumId: null, urunId }, b.id).catch(() => null);
+      const r = await magazaOkutmaBolumuDegistir(belgeId, onceki ? { okutmaIds: onceki.okutmaIds } : { kaynakBolumId: null, urunId }, bolumId).catch(() => null);
       if (!r?.ok) {
         setHata(r?.error ? depoBolumuHatasi(dil, r.error) : m.belge.genelHata);
         return;
       }
-      setYanit((y) => new Map(y).set(urunId, b.ad));
+      // Bölümsüz okutma kalmamışsa (başka telefon değiştirdi) yanıt yazılmadı; düzeltmede ilk yanıtın okutmaları tutulur
+      const okutmaIds = onceki?.okutmaIds ?? r.data.okutmaIds;
+      if (okutmaIds.length) setYanit((y) => new Map(y).set(urunId, { bolumId, okutmaIds }));
+      else setHata(m.belge.genelHata);
       onBolum?.();
     });
   };
@@ -279,20 +284,17 @@ function BolumSorulari({ belgeId, dil, sorular, disabled, onBolum }: { belgeId: 
               <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{x.ad}</span>
               <span className="shrink-0 text-ink-mute tabular-nums">{m.belge.soruAdet(x.adet)}</span>
             </span>
-            {yanit.has(x.urunId) ? (
-              <span role="status" className="flex items-center gap-2 text-ink" data-bolum-yaniti="">
-                <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" />
-                {yanit.get(x.urunId)}
-              </span>
-            ) : (
-              <span className="flex flex-wrap gap-2">
-                {x.bolumler.map((b) => (
-                  <Button key={b.id} type="button" variant="secondary" size="lg" disabled={bekliyor || disabled} onClick={() => sec(x.urunId, b)} data-bolum-yanit-secenegi={b.id}>
+            <span className="flex flex-wrap gap-2" {...(yanit.has(x.urunId) ? { "data-bolum-yaniti": yanit.get(x.urunId)!.bolumId } : {})}>
+              {x.bolumler.map((b) => {
+                const secili = yanit.get(x.urunId)?.bolumId === b.id;
+                return (
+                  <Button key={b.id} type="button" variant={secili ? "primary" : "secondary"} size="lg" aria-pressed={secili} disabled={bekliyor || disabled} onClick={() => sec(x.urunId, b.id)} data-bolum-yanit-secenegi={b.id}>
+                    {secili ? <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /> : null}
                     {b.ad}
                   </Button>
-                ))}
-              </span>
-            )}
+                );
+              })}
+            </span>
           </li>
         ))}
       </ul>

@@ -144,6 +144,8 @@ export interface KameraSatiri {
   anahtar: string;
   ad: string;
   ayrinti?: string;
+  /** Okutulduğu yer (deponun bölümü): kendi satırında, kesilmeden */
+  yer?: string;
   /** 0: geri alındı */
   adet: number;
   /** Ekranın dilinde hazır ("Toplam 12") */
@@ -238,6 +240,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
   /** Ekranın seçimi (`gorunum.secim`) açık */
   const [secimAcik, setSecimAcik] = useState(false);
   const secimDugmesi = useRef<HTMLButtonElement>(null);
+  const secimPenceresi = useRef<HTMLDivElement>(null);
   /** Adet değişikliğinin ekran okuyucusuna duyurusu (okutmada sonuç satırı duyurulur) */
   const [duyuru, setDuyuru] = useState<string | null>(null);
   const [bostaMs] = useState(bostaSuresi);
@@ -724,6 +727,11 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
   const secimiAc = () => {
     setSecimAcik(true);
     bekletmeyiDegistir({ secim: true });
+    // Odak listeye geçer: seçili olana, yoksa Kapat'a (arama kutusuna değil: telefonun klavyesi açılmasın)
+    requestAnimationFrame(() => {
+      const p = secimPenceresi.current;
+      (p?.querySelector<HTMLElement>("[aria-pressed='true']") ?? p?.querySelector<HTMLElement>("button"))?.focus();
+    });
   };
   /** Seçim kapanır: okutma sürer, odak düğmesine döner */
   const secimiKapat = () => {
@@ -869,7 +877,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
       onKeyDown={() => denetim.current?.etkinlik()}
       className="fixed inset-0 m-0 hidden h-dvh max-h-none w-screen max-w-none flex-col overflow-hidden bg-black p-0 text-white outline-none backdrop:bg-black open:flex"
     >
-      <header className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+      <header inert={secimAcik} className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
         <button type="button" onClick={kapat} aria-label={m.kameraKapat} title={m.kameraKapat} className={cn(ikincil, "grid size-11 shrink-0 place-items-center text-white/90 hover:bg-white/10")}>
           <X size={22} aria-hidden="true" />
         </button>
@@ -879,7 +887,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
         <span className="size-11 shrink-0" aria-hidden="true" />
       </header>
 
-      <div className={cn("flex min-h-0 flex-1 flex-col", listeVar && "landscape:min-[560px]:flex-row")}>
+      <div inert={secimAcik} className={cn("flex min-h-0 flex-1 flex-col", listeVar && "landscape:min-[560px]:flex-row")}>
         <div
           className={cn(
             "relative overflow-hidden bg-black",
@@ -987,10 +995,10 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
                 onClick={secimiAc}
                 aria-haspopup="dialog"
                 aria-expanded={secimAcik}
-                className={cn(ikincil, "mx-4 mt-2 flex min-h-12 items-center gap-2 bg-white/15 px-4 text-left hover:bg-white/25")}
+                className={cn(ikincil, "mx-4 mt-2 flex min-h-12 shrink-0 items-center gap-2 rounded-3xl bg-white/15 px-4 py-1.5 text-left hover:bg-white/25")}
               >
                 <span className="shrink-0 text-[13px] text-white/70">{gorunum.secim.etiket}</span>
-                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{gorunum.secim.secili}</span>
+                <span className="min-w-0 flex-1 text-[15px] leading-5 font-semibold [overflow-wrap:anywhere]">{gorunum.secim.secili}</span>
                 <ChevronDown size={18} className="shrink-0 text-white/70" aria-hidden="true" />
               </button>
             ) : null}
@@ -1003,7 +1011,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
         ) : null}
       </div>
 
-      <footer className="flex shrink-0 flex-col gap-2 border-t border-white/10 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <footer inert={secimAcik} className="flex shrink-0 flex-col gap-2 border-t border-white/10 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {listeVar ? null : sonucBlogu}
         {gorunum?.durumSatiri || gorunum?.uyariSatiri ? (
           <div className="px-1 text-[13px] leading-5">
@@ -1070,7 +1078,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
       ) : null}
 
       {secimAcik && gorunum?.secim ? (
-        <div role="dialog" aria-modal="true" aria-label={gorunum.secim.baslik} data-kamera-secim-listesi="" className="absolute inset-0 z-10 flex flex-col bg-black">
+        <div ref={secimPenceresi} role="dialog" aria-modal="true" aria-label={gorunum.secim.baslik} data-kamera-secim-listesi="" className="absolute inset-0 z-10 flex flex-col bg-black">
           <div className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
             <h3 className="min-w-0 flex-1 truncate pl-1 text-[15px] font-semibold">{gorunum.secim.baslik}</h3>
             <button type="button" onClick={secimiKapat} aria-label={gorunum.secim.kapat} title={gorunum.secim.kapat} className={cn(ikincil, "grid size-11 shrink-0 place-items-center text-white/90 hover:bg-white/10")}>

@@ -467,7 +467,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "depo-bolumleri": {
         s: "Depoyu raflara, bölümlere ayırmak",
-        c: "{yol:/panel/magaza/depolar} ekranında deponun **Bölümler** bağlantısını açıp adları yazın. İlk gün sırası: önce açılış sayımında yalnız satış alanında duranı sayın; sonra her depoyu, önce bölümü seçerek sayın. Depodaki malı satış alanıyla birlikte saydıysanız yeniden saymayın, iki kat olur: depo transferiyle bölümüne taşıyın. Sonraki mal, mal kabulde bölümüne okutulur. Bir bölümde saydığınız ürün, okutmadığınız bölümlerde sıfırlanır; onaydan önce panel bunları yazar. Ürün bul ve Stok özeti ürünün hangi bölümde kaç adet olduğunu gösterir.",
+        c: "{yol:/panel/magaza/depolar} ekranında deponun **Bölümler** bağlantısını açıp adları yazın. İlk gün sırası: önce açılış sayımında yalnız satış alanında duranı sayın; sonra her depoyu, önce bölümü seçerek sayın; sayım bitmeden o depodan mal çıkarmayın. Depodaki malı satış alanıyla birlikte saydıysanız yeniden saymayın, iki kat olur: depo transferiyle bölümüne taşıyın. Sonraki mal, mal kabulde bölümüne okutulur. Bir bölümde saydığınız ürün, okutmadığınız bölümlerde sıfırlanır; onaydan önce panel bunları yazar. Ürün bul ve Stok özeti ürünün hangi bölümde kaç adet olduğunu gösterir.",
       },
       kacak: {
         s: "Kaybolan ürünün raporu",
@@ -750,7 +750,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "depo-bolumleri": {
         s: "Splitting the stockroom into shelves and sections",
-        c: "In **Stockrooms**, open the stockroom's **Sections** link and type the names. Order for the first day: first count only what stands on the shop floor in the opening count; then count each stockroom, choosing the section first. If you already counted the stockroom goods with the shop floor, don't count them again, that would double them: bring them to their section with a stock transfer. Later goods are scanned into their section when you receive them. A product counted in one section is set to zero in the sections where you didn't scan it; the panel lists these before approval. Find product and Stock summary show how many are in which section.",
+        c: "In **Stockrooms**, open the stockroom's **Sections** link and type the names. Order for the first day: first count only what stands on the shop floor in the opening count; then count each stockroom, choosing the section first, and don't take stock out of it until the count is finished. If you already counted the stockroom goods with the shop floor, don't count them again, that would double them: bring them to their section with a stock transfer. Later goods are scanned into their section when you receive them. A product counted in one section is set to zero in the sections where you didn't scan it; the panel lists these before approval. Find product and Stock summary show how many are in which section.",
       },
       kacak: {
         s: "The report on missing stock",

@@ -224,7 +224,7 @@ export function SayimEkrani({
   const [bolumId, setBolumId] = useState<number | null>(ilkBolumler?.varsayilanBolum ?? null);
   const [sonBolumler, setSonBolumler] = useState<number[]>([]);
   /** Bölümü değişecek okutmalar: tek satır ya da bir bölümde okutulanların hepsi */
-  const [tasinan, setTasinan] = useState<{ kaynak: number | null; kaynakAdi: string; urun: number; okutmaId?: string } | null>(null);
+  const [tasinan, setTasinan] = useState<{ kaynak: number | null; okutmaId?: string } | null>(null);
   const [tasimaHatasi, setTasimaHatasi] = useState<string | null>(null);
   const [tasiniyor, tasi] = useActionTransition();
   const [uyari, setUyari] = useState<string | null>(null);
@@ -660,7 +660,11 @@ export function SayimEkrani({
   const tasimaAc = (t: NonNullable<typeof tasinan>) => {
     setTasimaHatasi(null);
     setTasinan(t);
+    // Onay cümlesinin ürün sayısı güncel olsun: bekleyenler gider, belgedeki bölümler yeniden okunur
+    if (!t.okutmaId) void hepsiniGonder().then(() => yenile(), () => undefined);
   };
+  /** Taşınacak ürün: seyrek yenilenen listenin bugünkü sayısı */
+  const tasinanUrun = tasinan ? ((tasinan.kaynak === null ? bolumluk?.bolumsuz : bolumluk?.bolumler.find((b) => b.id === tasinan.kaynak))?.urun ?? 0) : 0;
   /** Okutmaların bölümü sunucuda değişir (`magazaOkutmaBolumuDegistir`): önce bekleyenler gider */
   const bolumuDegistir = (hedef: number | null) => {
     if (!tasinan) return;
@@ -726,12 +730,10 @@ export function SayimEkrani({
 
   // ---------------------------------------------------------------- Kamera penceresinin listesi (telefonla okutma)
 
-  /** Satırın bölüm yazısı: deponun bölümünün bugünkü adı (Bölümsüz yazılmaz), yoksa serbest metin */
+  /** Satırın bölüm yazısı: deponun bölümünün bugünkü adı (Bölümsüz de: seçmeyi unutan görür), yoksa serbest metin */
   const bolumYazisi = useCallback(
     (x: Satir) => {
-      if (!bolumluk) return x.bolum;
-      const id = satirBolumu(x);
-      return id === null ? null : bolumAdiOf(id);
+      return bolumluk ? bolumAdiOf(satirBolumu(x)) : x.bolum;
     },
     [bolumluk, satirBolumu, bolumAdiOf],
   );
@@ -762,12 +764,14 @@ export function SayimEkrani({
       // Tek işaret: Tamamla'yı durduran (bilinmeyen, arşivde) bekleyenden önce
       const isaret: Pick<KameraSatiri, "isaret" | "isaretMetni"> =
         !u && sozlukDurumu === "hazir" ? { isaret: "bilinmeyen" } : fis && u?.arsiv ? { isaret: "arsiv", isaretMetni: fm.arsivde } : bekliyor ? { isaret: "bekliyor", isaretMetni: m.bekliyor } : {};
-      const ayrinti = [u?.nitelik, bolumYazisi(x)].filter(Boolean).join(" · ");
+      const yer = bolumYazisi(x);
+      const ayrinti = [u?.nitelik, bolumluk ? null : yer].filter(Boolean).join(" · ");
       return [
         {
           anahtar: t.anahtar,
           ad: u?.ad ?? x.barkod ?? "",
           ...(ayrinti ? { ayrinti } : {}),
+          ...(bolumluk && yer ? { yer } : {}),
           adet: t.adet,
           toplam: m.toplam(toplamOf(x.barkod)),
           ...isaret,
@@ -775,7 +779,7 @@ export function SayimEkrani({
         },
       ];
     });
-  }, [turlar, son, sozluk, sozlukDurumu, fis, fm, m, toplamOf, acik, bolumYazisi]);
+  }, [turlar, son, sozluk, sozlukDurumu, fis, fm, m, toplamOf, acik, bolumYazisi, bolumluk]);
 
   /**
    * Pencerede adet değişti (artı, eksi, tuş takımı, Geri al): satırın planı (okutma-listesi.ts › adetPlani) düz okutma
@@ -861,16 +865,18 @@ export function SayimEkrani({
         </p>
       ) : null}
 
+      {/* Şimdiki bölüm sayfa kaydırılınca da üstte: el terminali aşağıdayken de okutur */}
+      {bolumluk ? (
+        <div className={cn("-mx-1 rounded-card bg-background/95 px-1 py-1", acik && "sticky top-(--mobile-top-h) z-20")} data-bolum-alani="">
+          <BolumSecici dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} secili={seciliBolum} ad={bolumAdiOf(seciliBolum)} disabled={!acik} onSec={bolumSec} />
+        </div>
+      ) : null}
+
       <section className="flex flex-col gap-3 rounded-card bg-surface p-3 ring-1 ring-line sm:p-4">
-        {bolumluk ? (
-          <div className="flex flex-col gap-1.5" data-bolum-alani="">
-            <BolumSecici dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} secili={seciliBolum} ad={bolumAdiOf(seciliBolum)} disabled={!acik} onSec={bolumSec} />
-            {fis ? null : (
-              <p className="text-xs text-ink-mute" data-bolum-sayim-uyarisi="">
-                {dbm.sayim.uyari}
-              </p>
-            )}
-          </div>
+        {bolumluk && !fis ? (
+          <p className="text-xs text-ink-mute" data-bolum-sayim-uyarisi="">
+            {dbm.sayim.uyari}
+          </p>
         ) : null}
         <OkunamayanKod.Provider value={okunamayan}>
           <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} kamera={okuyucu} kameraOtomatik kameraGorunumu={kameraGorunumu} />
@@ -1064,8 +1070,14 @@ export function SayimEkrani({
                     <div className="min-w-0 flex-1">
                       <p className={cn("truncate font-medium text-ink", x.geriAlindi && "line-through")}>{u?.ad ?? (bilinmeyen ? m.bilinmeyen : x.barkod)}</p>
                       <p className={cn("text-xs text-ink-mute", bilinmeyen ? "break-words" : "truncate")}>
-                        {[u?.nitelik, bilinmeyen ? `${x.barkod} · ${m.bilinmeyenAciklama}` : null, bolumYazisi(x)].filter(Boolean).join(" · ")}
+                        {[u?.nitelik, bilinmeyen ? `${x.barkod} · ${m.bilinmeyenAciklama}` : null, bolumluk ? null : bolumYazisi(x)].filter(Boolean).join(" · ")}
                       </p>
+                      {/* Bölümler çoğu kez adın sonunda ayrılır: kendi satırında, kesilmeden */}
+                      {bolumluk ? (
+                        <p className="text-xs text-ink-soft [overflow-wrap:anywhere]" data-okutma-bolumu="">
+                          {bolumYazisi(x)}
+                        </p>
+                      ) : null}
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         {x.durum === "bekliyor" ? <Badge tone="gray">{m.bekliyor}</Badge> : null}
                         {bilinmeyen ? <Badge tone="amber">{m.bilinmeyen}</Badge> : null}
@@ -1092,7 +1104,7 @@ export function SayimEkrani({
                           {m.geriAlma}
                         </Button>
                         {bolumluk ? (
-                          <Button variant="ghost" size="sm" onClick={() => tasimaAc({ kaynak: satirBolumu(x), kaynakAdi: bolumAdiOf(satirBolumu(x)), urun: 1, okutmaId: x.id })} data-bolumu-degistir="">
+                          <Button variant="ghost" size="sm" onClick={() => tasimaAc({ kaynak: satirBolumu(x), okutmaId: x.id })} data-bolumu-degistir="">
                             {dbm.belge.birini}
                           </Button>
                         ) : null}
@@ -1111,7 +1123,7 @@ export function SayimEkrani({
         <BelgeBolumListesi
           dil={dil}
           satirlar={[...bolumluk.bolumler, { id: null, ad: dbm.bolumsuz, arsiv: false, ...bolumluk.bolumsuz }].filter((b) => b.adet !== 0)}
-          onTasi={(b) => tasimaAc({ kaynak: b.id, kaynakAdi: b.ad, urun: b.urun })}
+          onTasi={(kaynak) => tasimaAc({ kaynak })}
         />
       ) : null}
       {tasinan ? (
@@ -1123,7 +1135,7 @@ export function SayimEkrani({
           haric={tasinan.kaynak}
           bekliyor={tasiniyor}
           hata={tasimaHatasi}
-          {...(tasinan.okutmaId ? {} : { onay: (hedef: string) => dbm.belge.onay(tasinan.kaynakAdi, tasinan.urun, hedef) })}
+          {...(tasinan.okutmaId ? {} : { onay: (hedef: string) => dbm.belge.onay(bolumAdiOf(tasinan.kaynak), tasinanUrun, hedef) })}
           onKapat={() => setTasinan(null)}
           onSec={bolumuDegistir}
         />
@@ -1135,7 +1147,7 @@ export function SayimEkrani({
 }
 
 /** Bu belgede bölüm başına okutulan (stok değil, bütün cihazlar) ve hepsini başka bölüme alma */
-function BelgeBolumListesi({ dil, satirlar, onTasi }: { dil: SubeDili; satirlar: { id: number | null; ad: string; arsiv: boolean; urun: number; adet: number }[]; onTasi: (b: { id: number | null; ad: string; urun: number }) => void }) {
+function BelgeBolumListesi({ dil, satirlar, onTasi }: { dil: SubeDili; satirlar: { id: number | null; ad: string; arsiv: boolean; urun: number; adet: number }[]; onTasi: (bolumId: number | null) => void }) {
   const m = depoBolumuMetinleri(dil);
   if (!satirlar.length) return null;
   return (
@@ -1148,7 +1160,7 @@ function BelgeBolumListesi({ dil, satirlar, onTasi }: { dil: SubeDili; satirlar:
               <span className="block font-medium text-ink [overflow-wrap:anywhere]">{b.arsiv ? `${b.ad} (${m.arsivde})` : b.ad}</span>
               <span className="block text-xs text-ink-mute tabular-nums">{m.urunAdet(b.urun, b.adet)}</span>
             </span>
-            <Button variant="ghost" size="sm" onClick={() => onTasi(b)} data-baska-bolume="">
+            <Button variant="ghost" size="sm" onClick={() => onTasi(b.id)} data-baska-bolume="">
               {m.belge.hepsini}
             </Button>
           </li>

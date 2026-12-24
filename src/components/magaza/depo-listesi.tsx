@@ -184,7 +184,7 @@ export function DepoListesi({ sube, dil, depolar }: { sube: string; dil: SubeDil
                 formu(d.id)
               ) : (
                 <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 basis-40">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className={cn("font-medium [overflow-wrap:anywhere]", d.arsiv ? "text-ink-mute" : "text-ink")}>{d.ad}</span>
                       {d.kod ? <span className="font-mono text-xs text-ink-mute">{d.kod}</span> : null}
@@ -195,7 +195,7 @@ export function DepoListesi({ sube, dil, depolar }: { sube: string; dil: SubeDil
                       {d.urun == null || d.adet == null ? m.dagilimYok : d.urun === 0 ? m.bosDepo : m.urunAdet(d.urun, d.adet)}
                     </p>
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-2">
+                  <div className="flex max-w-full min-w-0 flex-wrap gap-2">
                     <ButtonLink href={depoYolu(d.id)} variant="secondary" size="sm" data-depo-bolumleri={d.bolum}>
                       <LayoutGrid size={14} aria-hidden="true" />
                       {depoBolumuMetinleri(dil).baglanti(d.bolum)}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, MapPin } from "lucide-react";
+import { Check, ChevronDown, Loader2, MapPin } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ export function BolumListesi({
   secili,
   haric,
   koyu = false,
+  disabled = false,
   onSec,
 }: {
   dil: SubeDili;
@@ -44,6 +45,7 @@ export function BolumListesi({
   haric?: number | null;
   /** Kamera penceresinin koyu zemini */
   koyu?: boolean;
+  disabled?: boolean;
   onSec: (id: number | null) => void;
 }) {
   const m = depoBolumuMetinleri(dil);
@@ -59,11 +61,12 @@ export function BolumListesi({
     <li key={id ?? "yok"}>
       <button
         type="button"
+        disabled={disabled}
         onClick={() => onSec(id)}
         aria-pressed={secili === id}
         data-bolum-secenegi={id ?? "yok"}
         className={cn(
-          "flex min-h-14 w-full cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-card px-4 py-2.5 text-left text-base font-medium [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:outline-none",
+          "flex min-h-14 w-full cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-card px-4 py-2.5 text-left text-base font-medium [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
           koyu
             ? cn("focus-visible:ring-white/70", secili === id ? "bg-[#c0f21e] text-black" : "bg-white/12 text-white hover:bg-white/20")
             : cn("ring-1 ring-inset focus-visible:ring-accent", secili === id ? "bg-accent-soft text-ink ring-accent" : "bg-surface text-ink ring-line hover:bg-sunken"),
@@ -162,7 +165,10 @@ export function BolumSecici({
   );
 }
 
-/** Taşıma penceresi: hedef bölümün seçimi; `onay` verilirse seçimden sonra tek cümlelik onay istenir */
+/**
+ * Taşıma penceresi: hedef bölümün seçimi; `onay` verilirse seçimden sonra tek cümlelik onay istenir. Cümle, süren iş ve hata kayan
+ * listenin dışında, altbilgidedir: bölüm çok olsa da ekranda kalır. İş sürerken liste kapalı; değişmeyen seçimin işareti kalkar
+ */
 export function BolumTasi({
   dil,
   baslik,
@@ -195,6 +201,27 @@ export function BolumTasi({
     setHedef(id);
     if (!onay) onSec(id);
   };
+  const cumle = onay && hedef !== undefined ? onay(hedefAdi) : null;
+  const notlar =
+    cumle || hata || bekliyor ? (
+      <div className="flex basis-full flex-col gap-2 text-sm text-ink" lang={dil}>
+        {cumle ? (
+          <p role="status" className="rounded-card bg-warn-soft px-4 py-3 [overflow-wrap:anywhere]" data-bolum-tasi-metni="">
+            {cumle}
+          </p>
+        ) : null}
+        {bekliyor ? (
+          <p role="status" className="flex items-center gap-2 text-ink-mute" data-bolum-tasi-durumu="">
+            <Loader2 size={16} className="shrink-0 animate-spin" aria-hidden="true" />
+            {m.belge.degisiyor}
+          </p>
+        ) : hata ? (
+          <p role="alert" className="rounded-card bg-bad-soft px-4 py-3" data-bolum-tasi-hatasi="">
+            {hata}
+          </p>
+        ) : null}
+      </div>
+    ) : null;
   return (
     <Dialog
       open
@@ -205,6 +232,7 @@ export function BolumTasi({
       footer={
         onay ? (
           <>
+            {notlar}
             <Button variant="ghost" size="lg" onClick={onKapat} disabled={bekliyor}>
               {m.vazgec}
             </Button>
@@ -212,21 +240,13 @@ export function BolumTasi({
               {m.belge.hepsini}
             </Button>
           </>
-        ) : undefined
+        ) : (
+          (notlar ?? undefined)
+        )
       }
     >
-      <div className="flex flex-col gap-3" lang={dil} data-bolum-tasi="">
-        <BolumListesi dil={dil} bolumler={bolumler} sonlar={sonlar} secili={hedef} haric={haric} onSec={sec} />
-        {onay && hedef !== undefined ? (
-          <p role="status" className="rounded-card bg-warn-soft px-4 py-3 text-sm text-ink [overflow-wrap:anywhere]" data-bolum-tasi-metni="">
-            {onay(hedefAdi)}
-          </p>
-        ) : null}
-        {hata ? (
-          <p role="alert" className="rounded-card bg-bad-soft px-4 py-3 text-sm text-ink" data-bolum-tasi-hatasi="">
-            {hata}
-          </p>
-        ) : null}
+      <div lang={dil} data-bolum-tasi="">
+        <BolumListesi dil={dil} bolumler={bolumler} sonlar={sonlar} secili={onay || !hata ? hedef : undefined} haric={haric} disabled={bekliyor} onSec={sec} />
       </div>
     </Dialog>
   );

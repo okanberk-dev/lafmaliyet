@@ -17,7 +17,7 @@ import { magazaDepoBolumuArsivle, magazaDepoBolumuGeriAl, magazaDepoBolumuKaydet
 
 /*
  * Deponun bölümleri (docs/MAGAZA-STOK.md › Depo bölümleri): üstte tek alanlı "Bölüm ekle" (Enter ekler, kutu boşalır ve odak kalır:
- * raflar art arda yazılır), altında bölümler ürün ve adediyle, Bölümsüz satırı, kapalı "Arşivdekiler". Yalnız `stok.onay` açar;
+ * raflar art arda yazılır; kayıt sürerken yazılan ad sıraya girer, eklenemeyen ad hata satırında durur), altında bölümler ürün ve adediyle, Bölümsüz satırı, kapalı "Arşivdekiler". Yalnız `stok.onay` açar;
  * kural sunucuda, cümle şubenin dilinde
  */
 
@@ -29,9 +29,9 @@ interface Satir {
   adet: number;
 }
 
-type Hata = { yer: number | "ekle"; metin: string } | null;
+type Hata = { yer: number; metin: string } | null;
 
-export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili; veri: { depo: { id: number; arsiv: boolean }; bolumler: Satir[]; bolumsuz: { urun: number; adet: number } | null } }) {
+export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili; veri: { depo: { id: number; arsiv: boolean }; bolumler: Satir[]; bolumsuz: { urun: number; adet: number; eksi: number } | null } }) {
   const m = depoBolumuMetinleri(dil);
   const router = useRouter();
   const depo = veri.depo.id;
@@ -40,12 +40,16 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
   const [hata, setHata] = useState<Hata>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
+  const [ekleniyor, eklemeyeBasla] = useActionTransition();
+  const [eklenemeyen, setEklenemeyen] = useState<{ ad: string; metin: string }[]>([]);
   const ekleKutusu = useRef<HTMLInputElement>(null);
+  /** Yazılıp henüz kaydedilmemiş adlar; `calisan`: sırayı bir gönderim boşaltıyor */
+  const sira = useRef<{ adlar: string[]; calisan: boolean }>({ adlar: [], calisan: false });
   const etkin = veri.bolumler.filter((b) => !b.arsiv);
   const arsiv = veri.bolumler.filter((b) => b.arsiv);
   const dolu = veri.bolumler.length >= BOLUM_SAYISI_EN_COK;
 
-  const calistir = (yer: number | "ekle", is: () => Promise<{ ok: true; data: { ad: string } } | { ok: false; error: string }>, basari: (ad: string) => string, sonra?: () => void) => {
+  const calistir = (yer: number, is: () => Promise<{ ok: true; data: { ad: string } } | { ok: false; error: string }>, basari: (ad: string) => string, sonra?: () => void) => {
     setHata(null);
     setBilgi(null);
     basla(async () => {
@@ -59,7 +63,39 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
       router.refresh();
     });
   };
-  const hataSatiri = (yer: number | "ekle") =>
+  /** Kutu hemen boşalır, ad sıraya girer: ilki kaydedilirken yazılan sonraki ad kaybolmaz */
+  const ekle = () => {
+    const s = sira.current;
+    ekleKutusu.current?.focus();
+    // Kayıt sürerken boş kutuda Enter (çift basış) bir şey yapmaz; boştayken sunucu "adını yazın" der
+    if (s.calisan && !ad.trim()) return;
+    s.adlar.push(ad);
+    setAd("");
+    if (s.calisan) return;
+    s.calisan = true;
+    setHata(null);
+    setBilgi(null);
+    setEklenemeyen([]);
+    eklemeyeBasla(async () => {
+      try {
+        for (let yazilan = s.adlar.shift(); yazilan !== undefined; yazilan = s.adlar.shift()) {
+          const denenen = yazilan;
+          const r = await magazaDepoBolumuKaydet(sube, depo, { ad: denenen }).catch(() => ({ ok: false as const, error: "" }));
+          if (r.ok) {
+            setBilgi(m.eklendi(r.data.ad));
+            router.refresh();
+          } else {
+            setEklenemeyen((l) => [...l, { ad: denenen.trim(), metin: depoBolumuHatasi(dil, r.error) }]);
+            // Kutu boşsa ad geri gelir; başka ad yazılıyorsa o kalır, eklenemeyen adıyla hata satırındadır
+            setAd((simdiki) => simdiki || denenen);
+          }
+        }
+      } finally {
+        s.calisan = false;
+      }
+    });
+  };
+  const hataSatiri = (yer: number) =>
     hata && hata.yer === yer ? (
       <p role="alert" className="w-full text-sm text-bad" data-bolum-hatasi="">
         {hata.metin}
@@ -163,10 +199,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            calistir("ekle", () => magazaDepoBolumuKaydet(sube, depo, { ad }), m.eklendi, () => {
-              setAd("");
-              ekleKutusu.current?.focus();
-            });
+            ekle();
           }}
         >
           <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1 sm:max-w-sm">
@@ -184,12 +217,20 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
               data-yeni-bolum=""
             />
           </label>
-          <Button type="submit" size="lg" disabled={bekliyor || dolu} data-bolum-ekle="">
+          <Button type="submit" size="lg" disabled={dolu} aria-busy={ekleniyor || undefined} data-bolum-ekle="">
             <Plus size={18} aria-hidden="true" />
             {m.ekle}
           </Button>
           <span className="pb-3 text-sm text-ink-mute tabular-nums">{m.sinir(veri.bolumler.length, BOLUM_SAYISI_EN_COK)}</span>
-          {hataSatiri("ekle")}
+          {eklenemeyen.length ? (
+            <ul role="alert" className="flex w-full flex-col gap-1 text-sm text-bad" data-bolum-hatasi="">
+              {eklenemeyen.map((x, i) => (
+                <li key={i} className="[overflow-wrap:anywhere]">
+                  {x.ad ? `${x.ad}: ${x.metin}` : x.metin}
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </form>
       )}
       <p role="status" className={cn("text-sm text-ink", !bilgi && "sr-only")} data-bolum-bilgi="">
@@ -205,10 +246,10 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
             {etkin.map(satir)}
             <li className="flex flex-col gap-0.5 bg-sunken px-4 py-3" data-bolumsuz={veri.bolumsuz?.adet ?? ""}>
               <span className="font-medium text-ink">{m.bolumsuz}</span>
-              <span className={cn("text-xs tabular-nums", veri.bolumsuz && veri.bolumsuz.adet < 0 ? "text-bad" : "text-ink-mute")}>
+              <span className={cn("text-xs tabular-nums", veri.bolumsuz?.eksi ? "text-bad" : "text-ink-mute")}>
                 {veri.bolumsuz === null ? m.dagilimYok : veri.bolumsuz.urun ? m.urunAdet(veri.bolumsuz.urun, veri.bolumsuz.adet) : m.stokYok}
               </span>
-              {veri.bolumsuz && veri.bolumsuz.adet < 0 ? <span className="text-xs text-bad">{m.eksi}</span> : null}
+              {veri.bolumsuz?.eksi ? <span className="text-xs text-bad">{m.eksi}</span> : null}
             </li>
           </ul>
         </>

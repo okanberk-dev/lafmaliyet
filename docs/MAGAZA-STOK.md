@@ -553,7 +553,7 @@ satır sayısı yalnız yetkiliye. Uygulanmış sayımda "Kasa uyguladı: geri �
 
 **Fark listesi** (`stok.onay`; `farkListesi`, `src/components/magaza/fark-listesi.tsx`). Süzgeçler: hepsi, fark olan, sayılmayan,
 iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz; bölüm adında boşluk, büyük-küçük
-harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"), bilinmeyen barkod, kasada yok,
+harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"; deponun bölümünü kimliği ayırır, adı arada değişse de), bilinmeyen barkod, kasada yok,
 uygulanmayan (kasa uyguladıktan sonra). Arama adda ve nitelikte Ürünler'in kuralıyla (harf
 katlanmış, eşanlamlılarıyla), barkod ve SKU'nun içinde (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
 (`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
@@ -1386,7 +1386,7 @@ Bölüm açılmamış depoda ve kafelerde hiçbir şey değişmez.
 - `magaza_stok_bolum_hareketleri`: yalnız eklenen defter; bölüm, ürün, sıfırdan farklı miktar, belge ve geçerli olduğu an. Bir belge
   bir bölümün bir ürününe tek satır yazar. Bölümün miktarı satırların toplamıdır.
 - `magaza_stok_okutmalari.bolum_id` ve `magaza_stok_belgeleri.bolum_id` (varsayılan bölüm; sayımda ve deposuz belgede boş).
-  Okutmanın serbest metni (`bolum`) bölüm seçilince bölümün adıyla dolar: "iki kez sayılmış olabilir" süzgeci aynı kalır.
+  Okutmanın serbest metni (`bolum`) bölüm seçilince bölümün o günkü adıyla dolar; "iki kez sayılmış olabilir" süzgeci ada değil kimliğe bakar.
 
 **Okutmanın bölümü hangi yerin:** mal kabulde, çıkışta ve sayımda belgenin deposu; transferde hedef depo, hedef Mağaza ise kaynak depo.
 İki depo arasındaki transferde kaynaktan bölüm söylenmeden alınır.
@@ -1400,6 +1400,9 @@ sayılır.
 - **Sayım:** ürün bir bölüm adıyla sayıldıysa bütün bölümleri sayılanla değişir (okutulmayan bölümde sıfır). Bölümsüz sayıldıysa ve
   sayılan bölümlerin toplamından azsa eksik, yalnız tek bölüm doluyken oradan düşer. İlk okutmadan sonraki hareketler korunur.
   "Sayılmayanları sıfırla" kararı kapsamdaki sayılmayan ürünün bölümlerini de sıfırlar; "değiştirme" dokunmaz.
+- **Sayım sürerken çıkan mal:** ilk yerleştirmede defterde bölüm henüz boştur, çıkan mal bölümünden düşemez. Sayım uygulanınca
+  bölümler kasanın bildirdiği miktarı aşıyorsa ve ürün tek bölümdeyse fazlası oradan düşer (çıkışın kuralı).
+- **Onaydaki uyarı** ("sıfırlanacak") aynı kuralla hesaplanır: ürünün ilk okutmasından sonra bölüme giren mal sayılmaz.
 - **Hata belgeyi durdurmaz:** yazım iç işlemdedir. Hata verirse yalnız bölümlere yazım geri alınır; belge uygulanır, deponun toplamı
   yazılır, ürün Bölümsüz'de görünür ve işlem geçmişine "Belge bölümlere ayrılamadı" düşer. Bildirim yeniden gelirse ikinci kez yazılmaz.
 - **Deneme kipi** bölümlere ayrılmaz.
@@ -1408,21 +1411,23 @@ sayılır.
 listesindeki "Başka bölüme al" o bölümde okutulanların hepsini (bütün telefonların) taşır. Telefonda bekleyen okutma varken önce
 gönderilir, gönderilemezse "Önce bekleyen okutmalar gitmeli". Adet ve belgenin sürümü değişmez. Stok çıkışını ve depodan Mağaza'ya
 transferi tamamlarken, bölümü söylenmeden okutulup birden çok bölümde duran ürünler için "Hangi bölümden aldınız?" sorulur (yalnız
-bölüm adları; geçilebilir).
+bölüm adları; geçilebilir). Pencere açıkken başka düğme yanıtı düzeltir ve yalnız o yanıtın değiştirdiği okutmaları taşır.
 
 **Kim ne görür:** bölümleri yönetici ve müdür düzenler (`stok.onay`), okuturken herkes seçer (`stok.say`). Okutma ekranında bölümün
 yanındaki sayı yalnız **o belgede** okutulandır. Kör sayımda personele hiçbir yanıt bölümde kaç adet olduğunu söylemez.
 
 **Okuyan ekranlar:** Ürün bul'un dağılımında deponun altında bölümler; Stok özeti'nde depo seçiliyken "Bölüm" süzgeci (Tümü, bölümler,
 Bölümsüz; adreste `?yer=<depo>&bolum=<kimlik|yok>`) ve indirilen liste. Deponun miktarı sıfırken bölümlerinde stok kaldıysa ürün
-yine listelenir (Bölümsüz eksi). Arşivdeki bölüm yalnız stoğu varken "(Arşivde)" ile yazılır. Kasa dağılımı bildirmediyse bölüm de
+yine listelenir (Bölümsüz eksi). Bölümü olan depoda hiçbir bölüme konmamış ürün "Bölümsüz" yazılır. Bölümler sayfası bir ürünün
+Bölümsüz'ü eksiyse, başka ürünün yerleştirilmemiş stoğu toplamı artı yapsa da uyarır. Arşivdeki bölüm yalnız stoğu varken "(Arşivde)" ile yazılır. Kasa dağılımı bildirmediyse bölüm de
 yazılmaz.
 
 **Arşiv:** içinde stok olan ya da açık belgenin kullandığı bölüm arşivlenmez. Çevrimdışı telefonun arşivdeki bölüme okutması kaybolmaz,
 o bölüme yazılır.
 
-**Ayrım ne zaman kayar, nasıl düzelir** (deponun toplamı etkilenmez): bölümü söylenmeyen çıkışta Bölümsüz eksiye düşebilir, kasa
-değiştirilip bakiyeleri baştan başlarsa bölümler toplamı aşabilir, ayrılamayan belgenin ürünü Bölümsüz'de kalır. Üçü de deponun
+**Ayrım ne zaman kayar, nasıl düzelir** (deponun toplamı etkilenmez): bölümü söylenmeyen çıkışta Bölümsüz eksiye düşebilir; sayım
+sürerken çıkan ve sayımda birden çok bölümde bulunan üründe de öyle (sayım bitmeden o depodan mal çıkarmayın); kasa
+değiştirilip bakiyeleri baştan başlarsa bölümler toplamı aşabilir, ayrılamayan belgenin ürünü Bölümsüz'de kalır. Hepsi deponun
 bölüm bölüm sayımıyla düzelir. Kasanın tam özeti belgenin bildiriminden önce gelirse fark dakikalar içinde kendiliğinden kapanır.
 
 **Kod:** saf kurallar `src/lib/perakende/depo-bolumu.ts`, metinler `depo-bolumu-metin.ts`, tabloların tek yazarı

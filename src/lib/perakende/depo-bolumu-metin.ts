@@ -129,6 +129,8 @@ export interface DepoBolumuMetinleri {
     hepsini: string;
     onay: (kaynak: string, urun: number, hedef: string) => string;
     bekleyen: string;
+    /** Değişiklik sürerken (önce telefonun bekleyenleri gider) */
+    degisiyor: string;
     degisti: (n: number) => string;
     soru: string;
     soruAdet: (adet: number) => string;
@@ -204,6 +206,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       hepsini: "Başka bölüme al",
       onay: (a, n, b) => `Bu belgede ${a} ile okutulan ${tr(n)} ürün ${b} bölümüne alınır`,
       bekleyen: "Önce bekleyen okutmalar gitmeli",
+      degisiyor: "Bölüm değiştiriliyor…",
       degisti: (n) => `${tr(n)} okutmanın bölümü değişti`,
       soru: "Hangi bölümden aldınız?",
       soruAdet: (n) => `${tr(n)} adet`,
@@ -277,6 +280,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       hepsini: "Move to another section",
       onay: (a, n, b) => `${urunler(n)} scanned into ${a} in this document ${n === 1 ? "goes" : "go"} to ${b}`,
       bekleyen: "Waiting scans have to be sent first",
+      degisiyor: "Changing the section…",
       degisti: (n) => `${en(n)} ${n === 1 ? "scan" : "scans"} changed section`,
       soru: "Which section did you take it from?",
       soruAdet: adetler,
