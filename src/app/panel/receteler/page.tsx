@@ -26,13 +26,11 @@ import { ProposeProductButton, type NewProductKit } from "./new-product-sheet";
 import { PrintButton } from "./print-button";
 import { RecipeBook, type MyRequest, type ProposeKit, type RecipeGroup } from "./recipe-book";
 
-const YOL = "/panel/receteler";
-
 /**
  * Defter henüz Türkçe. İngilizce şubenin ekibinde ekran hep kapalıdır (src/lib/dil/ev-ekranlari.ts): kapalı kartın üstündeki başlık
  * ve sekmenin adı kartla aynı dilde; öbür herkeste null
  */
-const kapaliBaslik = (user: CurrentUser | null): string | null => (user?.evKaynagi === "sube" && istekDiliCoz(user) === "en" ? tipliEkran(YOL)!.en : null);
+const kapaliBaslik = (user: CurrentUser | null): string | null => (user?.evKaynagi === "sube" && istekDiliCoz(user) === "en" ? tipliEkran("/panel/receteler")!.en : null);
 
 export async function generateMetadata(): Promise<Metadata> {
   const baslik = kapaliBaslik(await requestUser());
@@ -98,12 +96,12 @@ async function RecipeBookContent() {
   // yönetici-kapsamı: isletme sayfanın kapısı işletme geneli
   const isAdmin = user.role === "admin";
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
-  const kapali = await tipKapisi(YOL, { admin: isAdmin });
+  const kapali = await tipKapisi("/panel/receteler", { admin: isAdmin });
   if (kapali) {
     const baslik = kapaliBaslik(kisi);
     return (
       <>
-        {baslik ? <PageHeader title={baslik} path={YOL} role={user.role} /> : <RecipeBookHeader role={user.role} />}
+        {baslik ? <PageHeader title={baslik} path="/panel/receteler" role={user.role} /> : <RecipeBookHeader role={user.role} />}
         {kapali}
       </>
     );
