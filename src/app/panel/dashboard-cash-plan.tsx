@@ -81,7 +81,7 @@ export function DashboardCashPlan({ plan, flow = null, className, dil = "tr" }: 
               </p>
             ) : lowest ? (
               <p className="text-sm text-ink-soft tabular">
-                {m.enSikisik(shortDate(lowest.date), tl(lowest.value))}
+                {m.enSikisik(shortDate(lowest.date, dil), tl(lowest.value))}
               </p>
             ) : null}
           </>

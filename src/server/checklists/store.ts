@@ -39,12 +39,16 @@ import {
   type RunLite,
   type TemplateTiming,
 } from "@/lib/checklists";
+import { listeMetin } from "@/lib/checklists-metin";
+import { dilli, ikiDilde, zMetin, type DilliMetin } from "@/lib/dil/hata";
 import { keepUntil } from "@/lib/photo-rules";
 import { addDays } from "@/lib/reminders";
 import { KAPSAM_METINLERI, kapsamliMi, kontrolKaydiAcik, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
 import { kapsamKosulu } from "@/server/kapsam-kosulu";
+
+import { UserError } from "../user-error";
 
 /*
  * Kontrol listelerinin veritabanı tarafı (docs/KONTROL-LISTELERI.md): şablonlar, günün listeleri, doldurma ekranı,
@@ -56,13 +60,20 @@ import { kapsamKosulu } from "@/server/kapsam-kosulu";
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Db = DB | Tx;
 
+/** Doldurma ekranının ret nedenleri: değeri Türkçedir (ekran anahtar olarak da okur), `cozHata` İngilizcesini bilir */
+const REFUSAL = {
+  closed: zMetin(listeMetin, (m) => m.buListeKapali),
+  notToday: zMetin(listeMetin, (m) => m.buListeBugunYok),
+  empty: zMetin(listeMetin, (m) => m.buListedeMaddeYok),
+} as const;
+
 /** Yanıt yazılamadı: metin kişiye gösterilir, `status` fotoğraf yolunun HTTP kodu */
-export class ChecklistError extends Error {
+export class ChecklistError extends UserError {
   constructor(
-    message: string,
+    metin: string | DilliMetin,
     readonly status = 400,
   ) {
-    super(message);
+    super(metin);
   }
 }
 
@@ -400,14 +411,14 @@ export interface RunViewData {
  * `runBranch`: bütün şubelerin listesinde kaydın şubesi (şubeli listede yok sayılır); verilmezse kayıt okunmaz
  */
 export async function loadRunView(db: Db, templateId: number, day: string, ctx: DayCtx, runBranch: string | null = null): Promise<RunViewData | null> {
-  const [t] = await loadTemplates(db, { ids: [templateId] });
+    const [t] = await loadTemplates(db, { ids: [templateId] });
   if (!t) return null;
   const branchId = t.branchId ?? runBranch;
   const [run] = branchId ? await db.select().from(s.checklistRuns).where(runWhere(t.id, day, branchId)).limit(1) : [];
   const answers = run ? (await db.select().from(s.checklistAnswers).where(eq(s.checklistAnswers.runId, run.id))).map(answerLite) : [];
   const items = run ? run.items : currentItems(t, ctx.photos);
   const absent = absentReason({ ...timingOf(t), active: t.active }, day);
-  const refusal = !t.active ? "Bu liste kapalı." : !run && absent ? "Bu liste bugün yok." : !items.length ? "Bu listede madde yok." : null;
+  const refusal = !t.active ? REFUSAL.closed : !run && absent ? REFUSAL.notToday : !items.length ? REFUSAL.empty : null;
   return {
     template: t,
     day,
@@ -619,14 +630,14 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
       .where(and(eq(t.id, input.templateId), eq(t.schedule, "daily")))
       .for("share")
       .limit(1);
-    if (!tpl) throw new ChecklistError("Liste bulunamadı.", 404);
+    if (!tpl) throw new ChecklistError(dilli(listeMetin, (m) => m.listeBulunamadi), 404);
     kapsamDenetle(me, tpl.branchId);
-    if (!tpl.active) throw new ChecklistError("Bu liste kapalı.", 409);
+    if (!tpl.active) throw new ChecklistError(dilli(listeMetin, (m) => m.buListeKapali), 409);
     // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
-    if (me.role !== "admin" && !tpl.staffAllowed) throw new ChecklistError("Bu listeyi yalnız yönetici doldurur.", 403);
+    if (me.role !== "admin" && !tpl.staffAllowed) throw new ChecklistError(dilli(listeMetin, (m) => m.buListeyiYalnizYonetici), 403);
     // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
     if (me.role !== "admin" && !branchLockAllows(tpl.branchId, me.lock, me.gizli)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);
-    if (input.date > businessDate(now)) throw new ChecklistError("Bu gün için liste doldurulamaz.", 400);
+    if (input.date > businessDate(now)) throw new ChecklistError(dilli(listeMetin, (m) => m.buGunIcinListe), 400);
     const branchId = await runBranchOf(tx, tpl.branchId, me);
     kapsamDenetle(me, tpl.branchId, branchId);
 
@@ -635,10 +646,10 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
     if (!run) {
       // Geri alınacak ya da notu yazılacak yanıt yokken kayıt açılmaz
       if (input.op === "clear" || input.op === "note") throw new ChecklistError(LIST_CHANGED_TEXT, 409);
-      if (!appliesOn(rowTiming(tpl), input.date)) throw new ChecklistError("Bu liste bugün yok.", 409);
+      if (!appliesOn(rowTiming(tpl), input.date)) throw new ChecklistError(dilli(listeMetin, (m) => m.buListeBugunYok), 409);
       const rows = await tx.select().from(s.checklistItems).where(eq(s.checklistItems.templateId, tpl.id));
       const snap = snapshotItems(rows.map(itemDto), { photos: deps.photos });
-      if (!snap.length) throw new ChecklistError("Bu listede madde yok.", 409);
+      if (!snap.length) throw new ChecklistError(dilli(listeMetin, (m) => m.buListedeMaddeYok), 409);
       // İki telefon aynı anda ilk yanıtı verirse ikincisi kaydı açmaz, birincinin kaydını kilitleyip ona yazar
       await tx
         .insert(s.checklistRuns)
@@ -650,9 +661,9 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
 
     const item = run.items.find((i) => i.id === input.itemId);
     if (!item) throw new ChecklistError(LIST_CHANGED_TEXT, 409);
-    if (!OPS[item.type].includes(input.op)) throw new ChecklistError("Bu madde bu şekilde işaretlenemez.", 400);
+    if (!OPS[item.type].includes(input.op)) throw new ChecklistError(dilli(listeMetin, (m) => m.buMaddeBuSekilde), 400);
     // Saatlik bölüm (Tuvalet çizelgesi): saati gelmeden işaretlenmez
-    if (slotLocked(input.date, item.section, now)) throw new ChecklistError(slotLockedText(item.section), 409);
+    if (slotLocked(input.date, item.section, now)) throw new ChecklistError(ikiDilde((dil) => slotLockedText(item.section, dil)), 409);
 
     const a = s.checklistAnswers;
     const [prevRow] = await tx
@@ -670,22 +681,22 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
         next = { status: "ok", value: null, textValue: null, note: null, photoId: null, photoAt: null };
         break;
       case "issue":
-        if (!input.note.trim()) throw new ChecklistError("Sorunu kısaca yazın");
+        if (!input.note.trim()) throw new ChecklistError(dilli(listeMetin, (m) => m.sorunuKisacaYazin));
         next = { status: "issue", value: null, textValue: null, note: input.note.trim(), photoId: null, photoAt: null };
         break;
       case "value": {
         const ok = inRange(item, input.value);
         const note = input.note?.trim() || null;
-        if (!ok && !note) throw new ChecklistError(`Değer aralık dışında (${rangeText(item)}): ne yapıldığını nota yazın.`);
+        if (!ok && !note) throw new ChecklistError(ikiDilde((dil) => listeMetin(dil).degerAralikDisindaNe(rangeText(item, dil))));
         next = { status: ok ? "ok" : "issue", value: input.value, textValue: null, note, photoId: null, photoAt: null };
         break;
       }
       case "text":
-        if (!input.text.trim()) throw new ChecklistError("Notu yazın");
+        if (!input.text.trim()) throw new ChecklistError(dilli(listeMetin, (m) => m.notuYazin));
         next = { status: "ok", value: null, textValue: input.text.trim(), note: null, photoId: null, photoAt: null };
         break;
       case "note":
-        if (!prev?.photoAt) throw new ChecklistError("Önce fotoğrafı çekin.", 409);
+        if (!prev?.photoAt) throw new ChecklistError(dilli(listeMetin, (m) => m.onceFotografiCekin), 409);
         next = { status: prev.status, value: prev.value, textValue: prev.textValue, note: input.note?.trim() || null, photoId: prev.photoId, photoAt: prevRow!.photoAt };
         break;
       case "photo": {
@@ -696,7 +707,7 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
           .for("update")
           .limit(1);
         if (!photo || photo.kind !== "kontrol" || photo.createdBy !== me.id || photo.linkedAt !== null || (photo.expiresAt !== null && photo.expiresAt <= now)) {
-          throw new ChecklistError("Fotoğraf bulunamadı; yeniden çekin.", 409);
+          throw new ChecklistError(dilli(listeMetin, (m) => m.fotografBulunamadiYenidenCekin), 409);
         }
         await deps.linkPhoto(photo.id, keepUntil("kontrol", input.date), tx);
         // Fotoğrafın notu yeniden çekince kalır
@@ -714,7 +725,7 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
       if (prev) {
         // Sorun kaydı silinmez (ilk aralık dışı ölçüm kaybolmasın): değer değiştirilir, geri alınmaz
         if (prev.status === "issue" || prev.history.some((v) => v.status === "issue")) {
-          throw new ChecklistError("Sorun bildirilen madde geri alınamaz; yeni hâlini işaretleyin.", 409);
+          throw new ChecklistError(dilli(listeMetin, (m) => m.sorunBildirilenMaddeGeri), 409);
         }
         await tx.delete(a).where(eq(a.id, prev.id));
         answer = null;
@@ -769,24 +780,24 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
  */
 export async function checkPhotoTarget(db: Db, me: Me, target: { templateId: number; date: string; itemId: number }, now: Date, photos: boolean): Promise<void> {
   const [t] = await loadTemplates(db, { ids: [target.templateId] });
-  if (!t) throw new ChecklistError("Liste bulunamadı.", 404);
+  if (!t) throw new ChecklistError(dilli(listeMetin, (m) => m.listeBulunamadi), 404);
   kapsamDenetle(me, t.branchId);
-  if (!t.active) throw new ChecklistError("Bu liste kapalı.", 409);
+  if (!t.active) throw new ChecklistError(dilli(listeMetin, (m) => m.buListeKapali), 409);
   // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
-  if (me.role !== "admin" && !t.staffAllowed) throw new ChecklistError("Bu listeyi yalnız yönetici doldurur.", 403);
+  if (me.role !== "admin" && !t.staffAllowed) throw new ChecklistError(dilli(listeMetin, (m) => m.buListeyiYalnizYonetici), 403);
   // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
   if (me.role !== "admin" && !branchLockAllows(t.branchId, me.lock, me.gizli)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);
-  if (target.date > businessDate(now)) throw new ChecklistError("Bu gün için liste doldurulamaz.", 400);
-  if (!photos) throw new ChecklistError("Fotoğraf deposu bu ortamda kurulu değil.", 503);
+  if (target.date > businessDate(now)) throw new ChecklistError(dilli(listeMetin, (m) => m.buGunIcinListe), 400);
+  if (!photos) throw new ChecklistError(dilli(listeMetin, (m) => m.fotografDeposuBuOrtamda), 503);
   const branchId = await runBranchOf(db, t.branchId, me);
   kapsamDenetle(me, t.branchId, branchId);
   const [run] = await db.select({ items: s.checklistRuns.items }).from(s.checklistRuns).where(runWhere(t.id, target.date, branchId)).limit(1);
   if (!canAnswerDay(target.date, now, Boolean(run))) throw new ChecklistError(DAY_CLOSED_TEXT, 409);
-  if (!run && !appliesOn(timingOf(t), target.date)) throw new ChecklistError("Bu liste bugün yok.", 409);
+  if (!run && !appliesOn(timingOf(t), target.date)) throw new ChecklistError(dilli(listeMetin, (m) => m.buListeBugunYok), 409);
   const item = (run ? run.items : currentItems(t, photos)).find((i) => i.id === target.itemId);
   if (!item) throw new ChecklistError(LIST_CHANGED_TEXT, 409);
-  if (item.type !== "photo") throw new ChecklistError("Bu madde bu şekilde işaretlenemez.", 400);
-  if (slotLocked(target.date, item.section, now)) throw new ChecklistError(slotLockedText(item.section), 409);
+  if (item.type !== "photo") throw new ChecklistError(dilli(listeMetin, (m) => m.buMaddeBuSekilde), 400);
+  if (slotLocked(target.date, item.section, now)) throw new ChecklistError(ikiDilde((dil) => slotLockedText(item.section, dil)), 409);
 }
 
 /**

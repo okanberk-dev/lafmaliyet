@@ -177,7 +177,7 @@ test("pencere ve eylem: rol yalnız seçilince gönderilir; verilmezse kayıt de
   assert.match(sheet, /\.\.\.\(roluTouched \? \{ muhtasarRolu: rolu \} : \{\}\)/);
   // Dokunmatik hedef 44 px: seçenekler h-11, "Seçimi kaldır" min-h-11
   assert.match(sheet, /"h-11 cursor-pointer rounded-full px-2 text-\[13px\] font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-accent\/50 focus-visible:outline-none",\n\s+on \? \(roluShown/);
-  assert.match(sheet, /min-h-11 cursor-pointer self-start[^"]*"\s*>\s*Seçimi kaldır, başlıktan bulunsun/);
+  assert.match(sheet, /min-h-11 cursor-pointer self-start[^"]*"\s*>\s*\{soz\.secimiKaldirBasliktanBulunsun\}/);
   const action = readFileSync(join(process.cwd(), "src/server/actions/reminders.ts"), "utf8");
   assert.match(action, /muhtasarRolu: z\.enum\(\["muhtasar", "kira_stopaji", "degil"\]\)\.nullable\(\)\.optional\(\)/);
   assert.match(action, /const rolu = muhtasarRolu === undefined \? \{\} : \{ muhtasarRolu \};/);

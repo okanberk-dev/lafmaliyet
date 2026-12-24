@@ -524,10 +524,18 @@ describe("Yöneticinin şube kapsamı: hesaplar, personel, şubeler", { skip: !S
   test("ekranların çizdiği veri: Kullanıcılar, Maaşlar, Avanslar, Belgeler, Hatırlatıcılarım, Şubeler ve Şube ayarları öbür şubenin izini ve adını taşımaz", async () => {
     type El = { type?: { name?: string } | string; props?: { children?: unknown } & Record<string, unknown> };
     /** Sayfanın "…Content" sunucu bileşenini bulur (istemci bileşenleri çağrılmaz, propları yazılır) */
-    const icerik = (el: unknown): El | null => {
-      if (Array.isArray(el)) return el.map(icerik).find(Boolean) ?? null;
+    const icerik = async (el: unknown): Promise<El | null> => {
+      if (Array.isArray(el)) {
+        for (const x of el) {
+          const c = await icerik(x);
+          if (c) return c;
+        }
+        return null;
+      }
       const e = el as El | null;
       if (!e || typeof e !== "object") return null;
+      // Çevrilmiş sayfanın gövdesi dil bağlamının içindeki sunucu bileşenindedir (docs/DIL.md)
+      if (typeof e.type === "function" && (e.type as { name: string }).name === "DilliSayfa") return icerik(await (e.type as unknown as (p: unknown) => unknown)(e.props));
       if (typeof e.type === "function" && /Content$/.test((e.type as { name: string }).name)) return e;
       return icerik(e.props?.children);
     };
@@ -536,7 +544,7 @@ describe("Yöneticinin şube kapsamı: hesaplar, personel, şubeler", { skip: !S
       const mod = (await import(`../src/app/panel/${ekran}/page`)) as { default: (p: unknown) => unknown };
       const ciz = async (k: Key, cerez: string | null, id: string) =>
         olarak(k, cerez, async () => {
-          const c = icerik(mod.default({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }))!;
+          const c = (await icerik(mod.default({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) })))!;
           return inspect(await (c.type as unknown as (p: unknown) => Promise<unknown>)(c.props), { depth: 14, maxArrayLength: null, maxStringLength: null, breakLength: Infinity });
         });
       for (const k of ["n", "t", "l"] as const)

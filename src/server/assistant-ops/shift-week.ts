@@ -56,7 +56,7 @@ export async function weekCellsByRef(branchId: string, monday: string): Promise<
 /** Kişinin taze hücreleri metin olarak (kayıtta yoksa yedi boş) */
 export async function weekTexts(branchId: string, monday: string): Promise<(ref: string) => string[]> {
   const fresh = await weekCellsByRef(branchId, monday);
-  return (ref) => (fresh.get(ref)?.cells ?? empty7()).map(formatShiftCell);
+  return (ref) => (fresh.get(ref)?.cells ?? empty7()).map((c) => formatShiftCell(c));
 }
 
 /** Kapalı aya düşen gün varsa reddin metni (docs/DONEM-KAPANISI.md › Kapalı aya yazım); yoksa null */
@@ -218,7 +218,7 @@ export async function batchPlan(
     diff,
     money,
     warnings,
-    args: { branchId: branch.id, monday, rows: diff.changed.map((t) => ({ ref: t.ref, name: t.name.slice(0, 80), cells: t.next.map(formatShiftCell) })) },
-    before: { rows: diff.changed.map((t) => ({ ref: t.ref, cells: t.old.map(formatShiftCell) })) },
+    args: { branchId: branch.id, monday, rows: diff.changed.map((t) => ({ ref: t.ref, name: t.name.slice(0, 80), cells: t.next.map((c) => formatShiftCell(c)) })) },
+    before: { rows: diff.changed.map((t) => ({ ref: t.ref, cells: t.old.map((c) => formatShiftCell(c)) })) },
   };
 }

@@ -4,6 +4,7 @@ import { and, asc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
+import { cozHata, dilli, ikiDilde, type DilliMetin } from "@/lib/dil/hata";
 import { isShiftRole } from "@/lib/roles";
 import { addDays, todayTR } from "@/lib/reminders";
 import { kimlikZorunlu } from "@/lib/sube-tipi";
@@ -13,8 +14,8 @@ import {
   byName,
   cellOf,
   cleanName,
-  DAY_NAMES,
   formatShiftCell,
+  gunAdlari,
   nameRef,
   parseShiftCell,
   refUserId,
@@ -34,6 +35,7 @@ import {
   type ShiftRow,
 } from "@/lib/vardiya";
 import { shiftChanges, type ShiftChange } from "@/lib/vardiya-bildirim";
+import { vardiyaOrtakMetin } from "@/lib/vardiya-ortak-metin";
 import { currentBranchScope, branchWhere, gorunurSubeler } from "@/server/branch-scope";
 import { assertMonthOpen } from "@/server/closed-period";
 import { listBranches } from "@/server/branches";
@@ -201,6 +203,8 @@ export interface SaveWeekResult {
   monday: string;
   /** "5 kişi · 28 vardiya · 3 izin" (kaydedilen satırların özeti) */
   summary: string;
+  /** Aynı özet iki dilde: ekrana kişinin dilinde döner, işlem geçmişine Türkçesi yazılır */
+  summaryDilli: DilliMetin;
   /** Kişilere bildirilecek değişiklikler (src/lib/vardiya-bildirim.ts shiftChanges) */
   changes: ShiftChange[];
   /** Girdideki kişilerin kayıttan sonraki yedi hücresi (metin), aynı işlemden okunur: asistanın Geri al'ı bundan döner */
@@ -220,7 +224,7 @@ export async function saveShiftWeek(db: DB, me: { name: string }, raw: SaveWeekI
   const data = saveWeekSchema.parse(raw);
   const monday = weekStart(data.week);
   const branch = shiftBranches(await listBranches(db)).find((b) => b.id === data.branchId);
-  if (!branch) throw new UserError("Şube bulunamadı ya da kapalı; sayfayı yenileyin.");
+  if (!branch) throw new UserError(dilli(vardiyaOrtakMetin, (m) => m.subeYok));
   // Hesap satırı yalnız ekranın önerebileceği kişininki (shiftAccounts); hesabın adı yalnız kabul edilende okunur
   const { allowed, names: userName } = await shiftAccounts(db, branch.id, data.rows.map((r) => r.ref));
   const next: ShiftRow[] = [];
@@ -234,7 +238,7 @@ export async function saveShiftWeek(db: DB, me: { name: string }, raw: SaveWeekI
       // Yazılacak bir şey yoksa satır yok sayılır (ekran açıkken hesabı kapanan ya da şubesi değişen kişinin boş satırı);
       // hücre varsa kayıt bütünüyle reddedilir. Hata metni hesabın adını taşımaz
       if (r.cells.every((t) => !t.trim())) continue;
-      throw new UserError(shiftAccountRefused(typed));
+      throw new UserError(ikiDilde((dil) => shiftAccountRefused(typed, dil)));
     }
     // Hesabı silinmiş kullanıcının eski satırı anahtarıyla kalır (ad plandaki gibi); hesabı duran güncel adıyla
     const row: ShiftRow =
@@ -243,16 +247,16 @@ export async function saveShiftWeek(db: DB, me: { name: string }, raw: SaveWeekI
         : { ref: nameRef(typed), userId: null, name: typed, cells: [] };
     row.cells = r.cells.map((text, i) => {
       const parsed = parseShiftCell(text);
-      if (!parsed.ok) throw new UserError(`${row.name || "Adsız satır"}, ${DAY_NAMES[i]}: ${parsed.error}`);
+      if (!parsed.ok) throw new UserError(ikiDilde((dil) => vardiyaOrtakMetin(dil).satirHatasi(row.name, gunAdlari(dil)[i], cozHata(parsed.error, dil))));
       return parsed.cell;
     });
     if (!row.name) {
       // Adı yazılmamış boş satır yok sayılır; dolu satırın adı gerekir
       if (!row.cells.some(Boolean)) continue;
-      throw new UserError("Adı yazılmamış bir satırda vardiya var; kişinin adını yazın.");
+      throw new UserError(dilli(vardiyaOrtakMetin, (m) => m.adsizSatir));
     }
-    if (row.name.length > SHIFT_NAME_MAX) throw new UserError(`Ad en çok ${SHIFT_NAME_MAX} karakter olabilir.`);
-    if (seen.has(row.ref)) throw new UserError(`${row.name} planda iki kez var; satırlardan birini kaldırın.`);
+    if (row.name.length > SHIFT_NAME_MAX) throw new UserError(dilli(vardiyaOrtakMetin, (m) => m.adUzun(SHIFT_NAME_MAX)));
+    if (seen.has(row.ref)) throw new UserError(dilli(vardiyaOrtakMetin, (m) => m.ikiKez(row.name)));
     seen.add(row.ref);
     next.push(row);
     saw.set(
@@ -267,7 +271,7 @@ export async function saveShiftWeek(db: DB, me: { name: string }, raw: SaveWeekI
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`vardiya:${branch.id}:${monday}`}))`);
     const { entries } = await loadShiftEntries(tx, branch.id, monday);
     const diff = weekSaveDiff(entries, next, saw, monday);
-    if (diff.stale.length) throw new UserError(staleText(diff.stale));
+    if (diff.stale.length) throw new UserError(ikiDilde((dil) => staleText(diff.stale, dil)));
     // Kapalı ay (L7, docs/DONEM-KAPANISI.md › Kapalı aya yazım): değişen günler kapalı aydaysa kayıt bütünüyle reddedilir.
     // Part-time ücreti Vardiya'dan sayılır: kapanmış ayın planı değişirse kapanıştaki rakamlar değişirdi. Kilit aynı işlemde
     // (kapanış bu kayıt bitene dek bekler)
@@ -317,7 +321,8 @@ export async function saveShiftWeek(db: DB, me: { name: string }, raw: SaveWeekI
     const changes = shiftChanges({ before: entries, upserts: diff.upserts, deletes: diff.deletes, today: todayTR(now) });
     const days = weekDays(monday);
     const afterRows = next.map((r) => ({ ref: r.ref, cells: days.map((d) => formatShiftCell(after.entries.find((e) => e.ref === r.ref && e.date === d)?.cell ?? null)) }));
-    return { written: diff.upserts.length, removed: diff.deletes.length, summary: weekSummary(buildRows(monday, [], after.entries)), changes, after: afterRows };
+    const planRows = buildRows(monday, [], after.entries);
+    return { written: diff.upserts.length, removed: diff.deletes.length, summary: weekSummary(planRows), summaryDilli: ikiDilde((dil) => weekSummary(planRows, dil)), changes, after: afterRows };
   });
   return { ...result, branch: { id: branch.id, name: branch.name }, monday };
 }

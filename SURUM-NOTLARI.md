@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.146.0 (24 Aralık 2026)
+
+- Dilini English seçen kişi Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri, Personel avansları, Karaoke, Ödemeler, Nakit planı, Aylık harcamalar ve İşçilik / ciro'yu artık İngilizce görüyor; uyarılar, onay soruları ve hata iletileri de İngilizce. Dil seçmeyen kimsede hiçbir şey değişmez.
+- Personelin Yardım'ı da iki dilde. Mağazanın Yardım'ı Kontrol listeleri ve Vardiya'nın düğmelerini okuyanın ekranında yazdığı adla anıyor: English seçene İngilizce, dil seçmeyene Türkçe adı ve karşılığı.
+- Bu ekranlarda İngilizce kullanan kişi sayıyı da İngilizce yazımıyla girer ("1,250.50"). "1,5" ya da tutarda "28.500" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, düzeltmenizi ister. Form açıkken dil değişirse yazdığınız tutar aynı kalır.
+- Liste, madde, kategori ve kişi adları ile yazılmış notlar yazıldığı gibi kalır. E-postalar, bildirimler, zildeki satırlar ve işe giriş belgeleri Türkçe.
+
 ## 0.145.0 (24 Aralık 2026)
 
 - Mağazanın AsilPOS'a geçiş günü girilmemişse artık söyleniyor: yönetim konsolunun Genel durum'unda uyarı satırı var, basınca şubenin sayfası açılıyor. O gün girilene kadar gelen günler deneme sayılır. Mağaza müdürü de Kasa raporu'nda nedenini ve kime soracağını okuyor.

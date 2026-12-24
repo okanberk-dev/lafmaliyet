@@ -27,6 +27,7 @@ import { businessDate } from "@/lib/cash-report";
 import { bicim } from "@/lib/dil/bicim";
 import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { kararHata } from "@/lib/karar-hata-metin";
+import { odemelerHata } from "@/lib/odemeler-hata-metin";
 import { dateTR, tl } from "@/lib/format";
 import { asilposCashOutChange } from "@/lib/asilpos/cash-moves";
 import { linkedUntil, RELEASED_DAYS } from "@/lib/photo-rules";
@@ -1006,6 +1007,6 @@ export async function deleteRecentPayment(tx: Tx, id: number, recorded: Pick<Rec
   await lockCard(tx, peek.supplierId);
   const [cur] = await tx.select({ updatedAt: s.supplierEntries.updatedAt }).from(s.supplierEntries).where(eq(s.supplierEntries.id, id)).for("update").limit(1);
   if (!cur) return null;
-  if (!paymentUnchanged(recorded, cur.updatedAt.toISOString())) throw new UserError("Ödeme sonradan düzenlendi; Tedarikçiler'den silin");
+  if (!paymentUnchanged(recorded, cur.updatedAt.toISOString())) throw new UserError(dilli(odemelerHata, (m) => m.odemeSonradanDuzenlendi));
   return deleteEntry(tx, id, []);
 }

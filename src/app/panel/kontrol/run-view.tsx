@@ -3,6 +3,7 @@
 import { Camera, CircleCheck, Thermometer, Type } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { PhotoViewer } from "@/components/panel/photo-viewer";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -24,9 +25,12 @@ import {
   type ChecklistItemSnap,
   type ChecklistItemType,
 } from "@/lib/checklists";
-import { num } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
+
+import { kontrolMetin } from "./kontrol-metin";
 
 const TYPE_ICON: Record<ChecklistItemType, ReactNode> = {
   check: <CircleCheck size={16} aria-hidden="true" />,
@@ -79,10 +83,11 @@ function whoWithTimes(answers: AnswerLite[]): string {
  * Önceki hâlin kısa metni: "6 °C (aralık dışı)", "Tamam", "Sorun: …", yazı; fotoğrafta yeniden çekme ile not
  * değişikliği ayrılır ("Başka bir fotoğraf", "Aynı fotoğraf, notsuz"): `next` bu hâlden sonraki hâl
  */
-function versionText(item: ChecklistItemSnap, v: ChecklistAnswerVersion, next: { note: string | null }): string {
-  if (item.type === "number" && v.value !== null) return `${valueText(item, v.value)}${v.status === "issue" ? " (aralık dışı)" : ""}`;
-  if (item.type === "check") return v.status === "issue" ? `Sorun: ${v.note ?? ""}` : "Tamam";
-  if (item.type === "photo") return photoVersionText(v, next);
+function versionText(item: ChecklistItemSnap, v: ChecklistAnswerVersion, next: { note: string | null }, dil: Dil = "tr"): string {
+  const m = kontrolMetin(dil);
+  if (item.type === "number" && v.value !== null) return `${valueText(item, v.value, dil)}${v.status === "issue" ? m.aralikDisi : ""}`;
+  if (item.type === "check") return v.status === "issue" ? m.sorun2(v.note ?? "") : m.tamam;
+  if (item.type === "photo") return photoVersionText(v, next, dil);
   return v.textValue ?? "";
 }
 
@@ -92,27 +97,30 @@ function versionText(item: ChecklistItemSnap, v: ChecklistAnswerVersion, next: {
  * Ayşe"), fotoğraf küçük resimle (dokununca büyür). Saklama süresi dolan fotoğraf yerine "60 günden eski" notu.
  */
 export function RunView(p: RunViewProps) {
+  const dil = useDil();
+  const m = useMetin(kontrolMetin);
+  const { num } = ortakBicim(dil);
   const [viewer, setViewer] = useState<{ id: number; caption: string } | null>(null);
   const summary = runSummary(p.items, p.answers, p.completedAt);
   const byItem = new Map(p.answers.map((a) => [a.itemId, a]));
   const started = p.run && summary.lastAt !== null;
   const badge = summary.complete
-    ? { tone: "green" as const, text: "Tamamlandı" }
+    ? { tone: "green" as const, text: m.tamamlandi2 }
     : started
       ? p.today
         ? { tone: "blue" as const, text: `${num(summary.done)} / ${num(summary.required)}` }
-        : { tone: "amber" as const, text: `${num(summary.required - summary.done)} eksik` }
+        : { tone: "amber" as const, text: m.eksik(num(summary.required - summary.done)) }
       : p.today
-        ? { tone: "gray" as const, text: "Başlanmadı" }
-        : { tone: "red" as const, text: "Yapılmadı" };
+        ? { tone: "gray" as const, text: m.baslanmadi }
+        : { tone: "red" as const, text: m.yapilmadi };
   const flags = [
-    p.audit !== false && started && earlyStart({ date: p.day, opensAt: p.opensAt, firstAt: summary.firstAt }) && summary.firstAt ? `Erken dolduruldu (${timeTR(summary.firstAt)})` : null,
-    summary.complete && lateFinish({ date: p.day, dueAt: p.dueAt, completedAt: p.completedAt }) && p.completedAt ? `Geç tamamlandı (${timeTR(p.completedAt)})` : null,
+    p.audit !== false && started && earlyStart({ date: p.day, opensAt: p.opensAt, firstAt: summary.firstAt }) && summary.firstAt ? m.erkenDolduruldu(timeTR(summary.firstAt)) : null,
+    summary.complete && lateFinish({ date: p.day, dueAt: p.dueAt, completedAt: p.completedAt }) && p.completedAt ? m.gecTamamlandi(timeTR(p.completedAt)) : null,
   ].filter((f): f is string => Boolean(f));
   return (
     <Card>
       <CardHeader
-        title={listTitle(p.name)}
+        title={listTitle(p.name, dil)}
         description={`${p.opensAt} – ${p.dueAt}${started ? ` · ${whoWithTimes(p.answers)}` : ""}`}
         meta={
           <>
@@ -126,7 +134,7 @@ export function RunView(p: RunViewProps) {
             ))}
             {p.openHref ? (
               <ButtonLink href={p.openHref} variant="secondary" size="sm" className="pointer-coarse:h-11">
-                Listeyi aç
+                {m.listeyiAc}
               </ButtonLink>
             ) : null}
           </>
@@ -135,12 +143,12 @@ export function RunView(p: RunViewProps) {
       <div className="space-y-4 px-5 pb-5">
         {!started ? (
           <p className="text-sm text-ink-mute">
-            {p.today ? "Henüz başlanmadı" : "Bu gün hiç açılmadı"} · {num(p.items.filter((i) => i.required).length)} madde.
+            {m.madde2(p.today ? m.henuzBaslanmadi : m.buGunHicAcilmadi, num(p.items.filter((i) => i.required).length))}
           </p>
         ) : null}
         {started
           ? groupBySection(p.items).map((g) => (
-              <section key={g.section ?? "-"} aria-label={g.section ?? "Maddeler"}>
+              <section key={g.section ?? "-"} aria-label={g.section ?? m.maddeler}>
                 {g.section ? <h3 className="mb-1.5 text-[12px] font-semibold tracking-wide text-ink-mute uppercase">{g.section}</h3> : null}
                 <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                   {g.items.map((item) => {
@@ -160,8 +168,7 @@ export function RunView(p: RunViewProps) {
                           <Answer item={item} answer={a} today={p.today} photosExpired={p.photosExpired} onPhoto={setViewer} />
                           {a?.history.map((v, i) => (
                             <p key={i} className="text-xs text-pretty break-words text-ink-mute">
-                              Önce: {versionText(item, v, a.history[i + 1] ?? a)} · {timeTR(v.at)} {v.by}
-                              {v.note && !(item.type === "check" && v.status === "issue") ? ` · Not: ${v.note}` : ""}
+                              {m.once(versionText(item, v, a.history[i + 1] ?? a, dil), timeTR(v.at), v.by, v.note && !(item.type === "check" && v.status === "issue") ? m.not(v.note) : "")}
                             </p>
                           ))}
                         </div>
@@ -191,16 +198,18 @@ function Answer({
   photosExpired: boolean;
   onPhoto: (p: { id: number; caption: string }) => void;
 }) {
+  const dil = useDil();
+  const m = useMetin(kontrolMetin);
   if (!a || !isAnswered(item, a)) {
     if (!item.required) return <p className="text-[13px] text-ink-mute">—</p>;
-    return today ? <p className="text-[13px] text-ink-mute">Bekliyor</p> : <p className="text-[13px] font-medium text-bad">Yapılmadı</p>;
+    return today ? <p className="text-[13px] text-ink-mute">{m.bekliyor}</p> : <p className="text-[13px] font-medium text-bad">{m.yapilmadi}</p>;
   }
-  const note = a.note ? <p className="text-[13px] text-pretty break-words text-ink-soft">Not: {a.note}</p> : null;
+  const note = a.note ? <p className="text-[13px] text-pretty break-words text-ink-soft">{m.not2(a.note)}</p> : null;
   if (item.type === "check") {
     return a.status === "issue" ? (
-      <Notice tone="warn" size="sm" className="inline-flex" title={`Sorun: ${a.note}`} />
+      <Notice tone="warn" size="sm" className="inline-flex" title={m.sorun2(a.note ?? "")} />
     ) : (
-      <p className="text-[13px] text-good-ink">Tamam</p>
+      <p className="text-[13px] text-good-ink">{m.tamam}</p>
     );
   }
   if (item.type === "number" && a.value !== null) {
@@ -208,8 +217,8 @@ function Answer({
     return (
       <div className="space-y-1">
         <p className="flex flex-wrap items-center gap-2 text-[13px]">
-          <span className={cn("font-semibold tabular", bad ? "rounded-full bg-bad-soft px-2.5 py-0.5 text-bad" : "text-ink")}>{valueText(item, a.value)}</span>
-          {bad && rangeText(item) ? <span className="text-ink-mute">aralık {rangeText(item)}</span> : null}
+          <span className={cn("font-semibold tabular", bad ? "rounded-full bg-bad-soft px-2.5 py-0.5 text-bad" : "text-ink")}>{valueText(item, a.value, dil)}</span>
+          {bad && rangeText(item, dil) ? <span className="text-ink-mute">{m.aralik(rangeText(item, dil))}</span> : null}
         </p>
         {note}
       </div>
@@ -223,14 +232,14 @@ function Answer({
         <button
           type="button"
           onClick={() => onPhoto({ id: a.photoId!, caption: item.label })}
-          aria-label={`${item.label} fotoğrafını büyüt`}
+          aria-label={m.fotografiniBuyut(item.label)}
           className="block h-20 w-28 cursor-pointer overflow-hidden rounded-xl bg-panel ring-1 ring-line hover:ring-line-strong"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- yetkili yol; görsel iyileştirici giriş çerezini taşımaz */}
           <img src={photoUrl(a.photoId)} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
         </button>
       ) : (
-        <p className="text-[13px] text-ink-mute">{photosExpired ? "Fotoğraf çekildi · 60 günden eski olduğu için silindi" : "Fotoğraf bulunamadı"}</p>
+        <p className="text-[13px] text-ink-mute">{photosExpired ? m.fotografCekildi60Gunden : m.fotografBulunamadi}</p>
       )}
       {note}
     </div>

@@ -9,7 +9,11 @@ import { panelGroupOf } from "@/lib/calc/insights";
 import { FIXED_ESTIMATE_DESCRIPTION } from "@/lib/constants";
 import { ASILPOS_CARD_TEXT } from "@/lib/asilpos/card-expenses";
 import { EXPENSE_SHARED, zFormBranch } from "@/lib/branches";
-import { dateTR, monthLabel, type ParaBicimi } from "@/lib/format";
+import { dilli, ikiDilde, zMetin, type DilliMetin } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { dateTR, monthLabel, type ParaBicimi } from "@/lib/format"; // dil-sabit: işlem geçmişi Türkçe
+import { giderHata } from "@/lib/giderler-hata-metin";
+import { harcamaKayitMetin } from "@/lib/harcama-kayit-metin";
 import { KESIRSIZ_TUTAR, kesirAsar, kutukParasi } from "@/lib/para";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentExpenseBranch, formBranch } from "@/server/branch-scope";
@@ -35,10 +39,10 @@ import { attempt, UserError, zAmount, zDate, zMonth, zOptText, zSignedAmount, zT
 const entrySchema = z.object({
   id: z.number().int().positive().nullable(),
   date: zDate,
-  categoryId: z.number().int().positive({ message: "Kategori seçin" }),
+  categoryId: z.number().int().positive({ message: zMetin(giderHata, (m) => m.kategoriSecin) }),
   description: zOptText(200),
   // Eksi tutar bilerek serbest (iade, düzeltme); fazladan yazılmış sıfıra karşı en çok ±100.000.000 ₺ (FC-06)
-  amount: zSignedAmount.refine((v) => v !== 0, "Tutar girin"),
+  amount: zSignedAmount.refine((v) => v !== 0, zMetin(giderHata, (m) => m.tutarGirin)),
   paymentMethod: z.enum(["nakit", "kart", "havale", "diger"]).nullable(),
   note: zOptText(500),
   /**
@@ -58,30 +62,30 @@ const entrySchema = z.object({
 /** Harcamanın en ileri tarihi: bugünden bu kadar gün sonrası (gelecek ayın ödemesi önceden girilebilir; 2030 girilemez) */
 const EXPENSE_AHEAD_DAYS = 31;
 
-/** Cari borcun tedarikçisi, iyelik ekiyle ("Sütaş tedarikçisinin") */
-async function ownerName(supplierEntryId: number): Promise<string> {
+/** Cari borçtan gelen harcamanın reddi; tedarikçi iyelik ekiyle ("Sütaş tedarikçisinin") */
+async function ownerError(yaz: (m: typeof giderHata.tr, sahip: string) => string, supplierEntryId: number): Promise<DilliMetin> {
   const [r] = await getDb()
     .select({ name: s.suppliers.name })
     .from(s.supplierEntries)
     .innerJoin(s.suppliers, eq(s.supplierEntries.supplierId, s.suppliers.id))
     .where(eq(s.supplierEntries.id, supplierEntryId))
     .limit(1);
-  return r ? `${r.name} tedarikçisinin` : "bir tedarikçinin";
+  return dilli(giderHata, (m) => yaz(m, r ? m.tedarikcisinin(r.name) : m.birTedarikcinin));
 }
 
 export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const { id, branchId: rawBranch, photoId, vat, ...data } = entrySchema.parse(input);
-    if (data.date > addDays(todayTR(), EXPENSE_AHEAD_DAYS)) throw new UserError("Tarih bir aydan daha ileri olamaz");
+    if (data.date > addDays(todayTR(), EXPENSE_AHEAD_DAYS)) throw new UserError(dilli(giderHata, (m) => m.tarihBirAydanDaha));
 
     const db = getDb();
     // Şubelerle sınırlı yönetici (docs/ROLLER.md): kayıt onun şubelerinden birinin olmalı (yazılacağı şube formBranch'te)
     await kapsamKayitlariKapisi(db, s.expenseEntries, [id], me);
     const [cat] = await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.id, data.categoryId)).limit(1);
-    if (!cat) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
+    if (!cat) throw new UserError(dilli(giderHata, (m) => m.kategoriBulunamadiSayfayiYenileyin));
     // Pasif kategoriye yeni harcama yazılmaz (açılır liste yalnız etkinleri gösterir; eski açık form gönderebilir)
-    if (!id && !cat.active) throw new UserError(`${cat.name} pasif; yeni harcama yazılmaz. Başka kategori seçin ya da kategoriyi etkinleştirin`);
+    if (!id && !cat.active) throw new UserError(dilli(giderHata, (m) => m.pasifYeniHarcamaYazilmaz(cat.name)));
     const values = { ...data, description: data.description || null, note: data.note || null };
     // Aylık harcamalar P10b'den beri yabancı para birimli şubede de açık ("hazir"; P3'ün para kapısı reddetmez): kaydın
     // şubesi (düzeltmede bugünkü ve yeni şubesi, yeni kayıtta formun şubesi) seçimin para biriminde olmalı (ayniParaKaydi:
@@ -98,7 +102,7 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
       para = await ayniParaKaydi(prev?.branchId);
       if (kesirAsar(data.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
       if (prev?.cashOutId && (Math.abs(prev.amount - data.amount) >= 0.005 || prev.date !== data.date)) {
-        throw new UserError("Bu harcama kasadan çıkan bir fişten; tutarı ve tarihi Kasa raporu'nda düzeltin");
+        throw new UserError(dilli(giderHata, (m) => m.buHarcamaKasadanCikan));
       }
       // AsilPOS'ta şirket kartıyla girilen harcama (card-expenses.ts): tutarı, günü ve şubesi kasanındır; gün yeniden
       // gönderilince ezilirdi
@@ -107,7 +111,7 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
       }
       // Cari borcun gideri: tutarı, günü ve kategorisi borçla birlikte Tedarikçiler'de değişir (açıklama ve not serbest)
       if (prev?.supplierEntryId && (Math.abs(prev.amount - data.amount) >= 0.005 || prev.date !== data.date || prev.categoryId !== data.categoryId)) {
-        throw new UserError(`Bu harcama ${await ownerName(prev.supplierEntryId)} faturasız alımından; tutarını, gününü ve kategorisini Tedarikçiler'de düzeltin`);
+        throw new UserError(await ownerError((m, sahip) => m.buHarcamaFaturasizAlimindan(sahip), prev.supplierEntryId));
       }
       // Dönem kapanışı (docs/DONEM-KAPANISI.md): kapalı ayda sayılan kaydın tutarı, günü, kategorisi ve şubesi değişmez,
       // kayıt kapalı aya da taşınamaz (açıklama ve not serbest). Bekleyen kayıt kilitli değil
@@ -124,9 +128,9 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
           // Kasadan çıkanın şubesi kasanın şubesidir; yalnız kasa satırının şubesine eşitlemeye izin var (göçten önce
           // şubesiz kalmış kayıt, docs/SUBE.md › Yeni kaydın şubesi), başka şubeye ya da işletme geneline değil
           const [out] = await db.select({ branchId: s.cashOuts.branchId }).from(s.cashOuts).where(eq(s.cashOuts.id, prev.cashOutId)).limit(1);
-          if (!out || rawBranch !== out.branchId) throw new UserError("Bu harcama kasadan çıkan bir fişten; şubesi o kasanın şubesidir, değiştirilemez");
+          if (!out || rawBranch !== out.branchId) throw new UserError(dilli(giderHata, (m) => m.buHarcamaKasadanCikanBir));
         }
-        if (prev.supplierEntryId) throw new UserError(`Bu harcama ${await ownerName(prev.supplierEntryId)} faturasız alımından; şubesini Tedarikçiler'de düzeltin`);
+        if (prev.supplierEntryId) throw new UserError(await ownerError((m, sahip) => m.buHarcamaFaturasizAlimindanSubesini(sahip), prev.supplierEntryId));
         moved = { branch: await formBranch(rawBranch, "expense") };
         // Taşınan şube de seçimin para biriminde (şubeler arası taşıma para birimi değiştirmez)
         await ayniParaKaydi(moved.branch);
@@ -153,7 +157,7 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
             return yaz(tx);
           })
         : await yaz(db);
-      if (!row) throw new UserError("Harcama bulunamadı; silinmiş olabilir");
+      if (!row) throw new UserError(dilli(giderHata, (m) => m.harcamaBulunamadiSilinmisOlabilir));
       saved = row;
     } else {
       // Yeni harcama formun şubesine (docs/SUBE.md › Yazarken hangi şube): gönderim anındaki seçim değil. Şube
@@ -171,7 +175,7 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
           // Bağsız fotoğrafın şubesi yok: şubelerle sınırlı yönetici yalnız kendi yüklediğini bağlar (linksAnyPhoto)
           // yönetici-kapsamı: sube bağsız fişi yalnız yükleyen bağlar
           if (!p || p.kind !== "fis" || p.linkedAt !== null || p.expiresAt === null || p.expiresAt.getTime() <= Date.now() || (!linksAnyPhoto(me) && p.createdBy !== me.id)) {
-            throw new UserError("Fiş fotoğrafı bulunamadı, süresi doldu ya da başka bir kayda bağlandı; fotoğrafı yeniden ekleyin");
+            throw new UserError(dilli(giderHata, (m) => m.fisFotografiBulunamadiSuresi));
           }
           await assertNotHeld(tx, p.id);
           await keepPhoto(p.id, linkedUntil("fis", data.date, todayTR()), tx);
@@ -190,7 +194,7 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
         });
       }
     }
-    const where = moved ? ` · ${moved.branch ? ((await listBranches()).find((b) => b.id === moved.branch)?.name ?? moved.branch) : "İşletme geneli"}` : "";
+    const where = moved ? ` · ${moved.branch ? ((await listBranches()).find((b) => b.id === moved.branch)?.name ?? moved.branch) : "İşletme geneli"}` : ""; // dil-sabit: işlem geçmişi Türkçe
     await logActivity(me, id ? "Harcama düzeltildi" : "Harcama eklendi", `${cat.name} · ${dateTR(data.date)} · ${para.tl(data.amount, 2)}${where}${data.description ? ` · ${data.description}` : ""}`);
     refresh();
     return { id: saved.id };
@@ -237,14 +241,14 @@ export async function deleteExpenseEntry(id: number) {
     // Kaydın şubesi seçimin para biriminde (saveExpenseEntry'nin kapısı; P10b): Tuzla seçiliyken Kenya'nın kaydı, Kenya
     // seçiliyken Türkiye'nin ya da işletme genelinin kaydı buradan silinmez. Geri alma da aynı kapıdan geçer
     const para = await ayniParaKaydi(owned?.branchId);
-    if (owned?.owner) throw new UserError(`Bu harcama ${await ownerName(owned.owner)} faturasız alımının gideri; orada silin ya da 'Faturası gelecek' yapın`);
+    if (owned?.owner) throw new UserError(await ownerError((m, sahip) => m.buHarcamaFaturasizAliminin(sahip), owned.owner));
     // AsilPOS'ta şirket kartıyla girilen harcama silinmez: gün yeniden gönderilince geri gelirdi (card-expenses.ts)
     if (owned?.asilposId) throw new UserError(ASILPOS_CARD_TEXT.delete);
     // Kapalı ayda sayılan harcama silinmez (docs/DONEM-KAPANISI.md)
     if (owned) await assertPeriodOpen(getDb(), owned);
     const row = await getDb().transaction(async (tx) => {
       const [row] = await tx.delete(s.expenseEntries).where(and(eq(s.expenseEntries.id, entryId), isNull(s.expenseEntries.supplierEntryId))).returning();
-      if (!row) throw new UserError("Harcama bulunamadı; silinmiş olabilir");
+      if (!row) throw new UserError(dilli(giderHata, (m) => m.harcamaBulunamadiSilinmisOlabilir));
       if (row.photoId) {
         const [used] = await tx.select({ id: s.cashOuts.id }).from(s.cashOuts).where(eq(s.cashOuts.photoId, row.photoId)).limit(1);
         if (!used) await releasePhoto(row.photoId, undefined, tx);
@@ -286,7 +290,7 @@ export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
     const link = linkSchema.parse({ photoId: snap.photoId, vat: snap.vat, cashOutId: snap.cashOutId });
     const db = getDb();
     const [cat] = await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.id, data.categoryId)).limit(1);
-    if (!cat) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
+    if (!cat) throw new UserError(dilli(giderHata, (m) => m.kategoriBulunamadiSayfayiYenileyin));
     // Şube yerine döner (kütükte yoksa işletme geneli); eski anlık görüntüde şube yoksa seçili şube
     // Kopyanın şubesi istemciden gelir: şubelerle sınırlı yönetici yalnız kendi şubelerine geri alır
     kapsamYazimKapisi(snap.branchId, me);
@@ -340,7 +344,7 @@ export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
 
 const categorySchema = z.object({
   id: z.number().int().positive().nullable(),
-  name: zText("Kategori adı", 60),
+  name: zText(dilli(giderHata, (m) => m.kategoriAdi), 60),
   section: z.enum(["mal", "personel", "faturalar", "kira", "genel"]),
   panelGroup: z.enum(["kira", "personel", "reklam", "diger"]),
   invoiceCategory: z.string().nullable(),
@@ -368,16 +372,16 @@ export async function saveExpenseCategory(input: z.input<typeof categorySchema>)
       const cats = await lockedInvoiceCategories(tx);
       // Mal, komisyon ve kafe dışı faturalar zaten ayrı sayılır
       if (data.invoiceCategory && !(isKnownCategory(cats, data.invoiceCategory) && isMappableCategory(cats, data.invoiceCategory))) {
-        throw new UserError(`"${categoryName(cats, data.invoiceCategory)}" faturaları zaten gelir-gidere giriyor ya da kafe dışı; harcamaya bağlanamaz`);
+        throw new UserError(dilli(giderHata, (m) => m.faturalariZatenGelirGidere(categoryName(cats, data.invoiceCategory ?? ""))));
       }
       const all = await tx.select().from(s.expenseCategories);
       const dup = all.find((c) => c.id !== id && fold(c.name) === fold(data.name));
-      if (dup) throw new UserError(`"${dup.name}" adında bir kategori zaten var`);
+      if (dup) throw new UserError(dilli(giderHata, (m) => m.adindaBirKategoriZaten(dup.name)));
       const taken = data.invoiceCategory ? all.find((c) => c.id !== id && c.invoiceCategory === data.invoiceCategory) : null;
-      if (taken) throw new UserError(`"${categoryName(cats, data.invoiceCategory!)}" faturaları zaten "${taken.name}" kategorisinde sayılıyor; iki kez sayılmasın`);
+      if (taken) throw new UserError(dilli(giderHata, (m) => m.faturalariZatenKategorisindeSayiliyor(categoryName(cats, data.invoiceCategory!), taken.name)));
       if (id) {
         const [row] = await tx.update(s.expenseCategories).set(data).where(eq(s.expenseCategories.id, id)).returning({ id: s.expenseCategories.id });
-        if (!row) throw new UserError("Kategori bulunamadı");
+        if (!row) throw new UserError(dilli(giderHata, (m) => m.kategoriBulunamadi));
         return row.id;
       }
       const sortOrder = Math.max(0, ...all.map((c) => c.sortOrder)) + 1;
@@ -398,7 +402,7 @@ export async function deleteExpenseCategory(id: number) {
     const cid = z.number().int().positive().parse(id);
     const db = getDb();
     const [{ n }] = await db.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(s.expenseEntries).where(eq(s.expenseEntries.categoryId, cid));
-    if (n) throw new UserError(`Bu kategoride ${n} harcama var; silmek yerine pasif yapın (geçmiş aylar korunur)`);
+    if (n) throw new UserError(dilli(giderHata, (m) => m.buKategorideHarcamaVar(n)));
     const [row] = await db.delete(s.expenseCategories).where(eq(s.expenseCategories.id, cid)).returning();
     if (row) await logActivity(me, "Harcama kategorisi silindi", row.name);
     refresh();
@@ -426,8 +430,8 @@ export async function convertFixedToMonthly(fixedId: number, fromMonth: string) 
     // para-ağacı: modelden yalnız kalemin tutarı ve ayarları okunur; bordro, yemek kartı ve komisyon metinleri yazılmaz
     const model = await loadModel();
     const fe = model.ds.fixedExpenses.find((f) => f.id === fid);
-    if (!fe) throw new UserError("Sabit gider bulunamadı");
-    if (fe.endMonth && fe.endMonth < month) throw new UserError(`${fe.name} ${monthLabel(fe.endMonth)} ayında zaten bitmiş`);
+    if (!fe) throw new UserError(dilli(giderHata, (m) => m.sabitGiderBulunamadi));
+    if (fe.endMonth && fe.endMonth < month) throw new UserError(ikiDilde((dil) => giderHata(dil).ayindaZatenBitmis(fe.name, ortakBicim(dil).monthLabel(fe.endMonth ?? ""))));
     // Kalemin şubesi seçimin para biriminde (modelin kapsamı bunu zaten sağlar; açık kapı). Kuruşsuz para biriminde (KES)
     // tahmini tutar tama yuvarlanır (günlük ya da yıllık kalemin aylığı küsuratlı çıkar)
     const para = await ayniParaKaydi(fe.branchId ?? null);
@@ -457,7 +461,7 @@ export async function convertFixedToMonthly(fixedId: number, fromMonth: string) 
           moved.map((o) => ({
             date: `${o.month}-01`,
             categoryId: cat!.id,
-            description: o.note ? `Gelir-gider tablosundan · ${o.note}` : "Gelir-gider tablosundan aktarıldı",
+            description: o.note ? harcamaKayitMetin.tr.tablodanNotlu(o.note) : harcamaKayitMetin.tr.tablodan, // dil-sabit: saklanan açıklama
             amount: o.amount,
             createdBy: me.name,
             // Sabit gider kaleminin şubesi (boşsa işletme geneli) harcamaya geçer
@@ -471,7 +475,7 @@ export async function convertFixedToMonthly(fixedId: number, fromMonth: string) 
       if (!overrides.some((o) => o.month === month) && planned) {
         await tx
           .insert(s.expenseEntries)
-          .values({ date: `${month}-01`, categoryId: cat!.id, description: FIXED_ESTIMATE_DESCRIPTION, amount: planned, createdBy: me.name, branchId: fe.branchId });
+          .values({ date: `${month}-01`, categoryId: cat!.id, description: FIXED_ESTIMATE_DESCRIPTION, amount: planned, createdBy: me.name, branchId: fe.branchId }); // dil-sabit: saklanan açıklama
         estimated = true;
       }
       // Saklı `active` sütunu da bitiş ayıyla (Ödemeler › Sabit giderlerden ekle bitmiş kalemi önermesin; E-62)

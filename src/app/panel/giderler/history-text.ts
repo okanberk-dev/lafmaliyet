@@ -6,8 +6,11 @@
 
 import { inRange, shiftMonth } from "@/lib/calc/engine";
 import type { FixedPeriod, MonthRange } from "@/lib/calc/types";
-import { MONTH_NAMES } from "@/lib/constants";
-import { monthLabel, type ParaBicimi } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { type ParaBicimi } from "@/lib/format";
+
+import { gecmisMetin } from "./gecmis-metin";
 
 /** "Hangi aydan itibaren?" seçimi: bu ay, seçilen bir ay ya da bütün aylar (düzeltme) */
 export type MonthChoice = { mode: "current" | "month" | "all"; month: string };
@@ -19,24 +22,27 @@ export function choiceValue(c: MonthChoice, currentMonth: string): string {
 }
 
 /** "Temmuz–Eylül 2026", "Eylül 2026", "Aralık 2026 – Ocak 2027" (sunucudaki iletilerle aynı biçim) */
-export function spanText(months: string[]): string {
+export function spanText(months: string[], dil: Dil = "tr"): string {
+  const { monthLabel } = ortakBicim(dil);
   if (!months.length) return "";
   const sorted = [...months].sort();
   const first = sorted[0];
   const last = sorted[sorted.length - 1];
   if (first === last) return monthLabel(first);
-  if (first.slice(0, 4) === last.slice(0, 4)) return `${MONTH_NAMES[Number(first.slice(5)) - 1]}–${monthLabel(last)}`;
+  if (first.slice(0, 4) === last.slice(0, 4)) return `${monthLabel(first).replace(/ \d{4}$/, "")}–${monthLabel(last)}`;
   return `${monthLabel(first)} – ${monthLabel(last)}`;
 }
 
 /** Kalemin geçerli olduğu aralık metni: "Temmuz–Eylül 2026", "Ekim 2026 ve sonrası", "Baştan beri" */
-export function rangeText(r: MonthRange): string {
+export function rangeText(r: MonthRange, dil: Dil = "tr"): string {
+  const soz = gecmisMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
   const s = r.startMonth ?? null;
   const e = r.endMonth ?? null;
-  if (s && e) return s === e ? monthLabel(s) : spanText([s, e]);
-  if (s) return `${monthLabel(s)} ve sonrası`;
-  if (e) return `${monthLabel(e)} sonuna kadar`;
-  return "Baştan beri";
+  if (s && e) return s === e ? monthLabel(s) : spanText([s, e], dil);
+  if (s) return soz.veSonrasi(monthLabel(s));
+  if (e) return soz.sonunaKadar(monthLabel(e));
+  return soz.bastanBeri;
 }
 
 /** from…to (dahil) arası aylar; from > to ise boş */
@@ -81,13 +87,14 @@ export function choiceMonths(currentMonth: string, firstDataMonth: string | null
   return monthsBetween(from, shiftMonth(currentMonth, 12));
 }
 
-const PERIOD_UNIT: Record<FixedPeriod, string> = { aylik: "ay", gunluk: "gün", haftalik: "hafta", yillik: "yıl" };
+const PERIOD_UNIT = (soz: typeof gecmisMetin.tr): Record<FixedPeriod, string> => ({ aylik: soz.ayBirimi, gunluk: soz.gun, haftalik: soz.hafta, yillik: soz.yil });
 /**
  * "160.000 ₺/ay", "330 ₺/gün"; küçük tutarda kuruş ("50,00 ₺/yıl"). `para` sayfanın para birimi (P10b; istemcide
  * useParaBicimi): Kenya şubesinde "160.000 KES/ay", kuruşsuz para biriminde kuruş yok
  */
-export function periodAmount(period: FixedPeriod, amount: number, para: ParaBicimi): string {
-  return `${para.tl(amount, Math.abs(amount) < 100 && amount !== 0 ? 2 : 0)}/${PERIOD_UNIT[period]}`;
+export function periodAmount(period: FixedPeriod, amount: number, para: ParaBicimi, dil: Dil = "tr"): string {
+  const soz = gecmisMetin(dil);
+  return `${para.tl(amount, Math.abs(amount) < 100 && amount !== 0 ? 2 : 0)}/${PERIOD_UNIT(soz)[period]}`;
 }
 
 /** Kapanmış ve kalemin geçerli olduğu aylardan `from` ve sonrası */
@@ -115,13 +122,15 @@ export function amountChangeText(o: {
   before: string;
   after: string;
   versions: { fromMonth: string; label: string }[];
-}): EffectText {
+}, dil: Dil = "tr"): EffectText {
+  const soz = gecmisMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
   if (o.choice === "all") {
     const hit = closedFrom(o.closed, o.range, null);
-    const lost = o.versions.length ? ` Kayıtlı ${o.versions.length} tutar değişikliği silinir.` : "";
+    const lost = o.versions.length ? soz.kayitliTutarDegisikligiSilinir(o.versions.length) : "";
     return {
-      text: `Bütün aylarda ${o.after} olur (yanlış girilmiş tutarı düzeltmek için).${lost}`,
-      warn: hit.length ? `${spanText(hit)} kâr/zararı da değişir.` : null,
+      text: soz.butunAylardaOlurYanlis(o.after, lost),
+      warn: hit.length ? soz.karZarariDaDegisir(spanText(hit, dil)) : null,
     };
   }
   const start = o.range.startMonth ?? null;
@@ -129,27 +138,29 @@ export function amountChangeText(o: {
   const later = o.versions.find((v) => v.fromMonth > from) ?? null;
   const parts = [
     start && from <= start
-      ? `Kalem ${monthLabel(start)} başladığı için yeni tutar (${o.after}) baştan geçerli.`
-      : `${monthLabel(from)} ve sonrasında ${o.after}; öncesi eski tutarla (${o.before}) kalır.`,
+      ? soz.kalemBasladigiIcinYeni(monthLabel(start), o.after)
+      : soz.veSonrasindaOncesiEski(monthLabel(from), o.after, o.before),
   ];
-  if (later) parts.push(`${monthLabel(later.fromMonth)} değişikliği (${later.label}) yerinde kalır.`);
+  if (later) parts.push(soz.degisikligiYerindeKalir(monthLabel(later.fromMonth), later.label));
   const hit = from < o.currentMonth ? closedFrom(o.closed, o.range, from, later ? shiftMonth(later.fromMonth, -1) : null) : [];
-  return { text: parts.join(" "), warn: hit.length ? `Kapanmış ${spanText(hit)} kâr/zararı da değişir.` : null };
+  return { text: parts.join(" "), warn: hit.length ? soz.kapanmisKarZarariDa(spanText(hit, dil)) : null };
 }
 
 /** Yeni kalemin / personelin başlangıç ayı etkisi */
-export function startText(o: { choice: string; currentMonth: string; closed: string[]; what: "gider" | "personel" }): EffectText {
-  const label = o.what === "gider" ? "hesaba girer" : "maaş hesabına girer";
+export function startText(o: { choice: string; currentMonth: string; closed: string[]; what: "gider" | "personel" }, dil: Dil = "tr"): EffectText {
+  const soz = gecmisMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
+  const label = o.what === "gider" ? soz.hesabaGirer : soz.maasHesabinaGirer;
   if (o.choice === "all") {
     return {
-      text: `Baştan beri ${label}.`,
-      warn: o.closed.length ? `${spanText(o.closed)} kâr/zararına da eklenir.` : null,
+      text: soz.bastanBeri2(label),
+      warn: o.closed.length ? soz.karZararinaDaEklenir(spanText(o.closed, dil)) : null,
     };
   }
   const hit = o.closed.filter((m) => m >= o.choice);
   return {
-    text: `${monthLabel(o.choice)} ve sonrasında ${label}; önceki aylar değişmez.`,
-    warn: hit.length ? `Kapanmış ${spanText(hit)} kâr/zararına da eklenir.` : null,
+    text: soz.veSonrasindaOncekiAylar(monthLabel(o.choice), label),
+    warn: hit.length ? soz.kapanmisKarZararinaDa(spanText(hit, dil)) : null,
   };
 }
 
@@ -169,23 +180,25 @@ export function stopText(o: {
   range: MonthRange;
   what: "gider" | "personel";
   deleteBlocker?: string | null;
-}): StopPlan {
+}, dil: Dil = "tr"): StopPlan {
+  const soz = gecmisMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
   const start = o.range.startMonth ?? null;
   if (start && o.lastMonth < start) {
     return {
       text: "",
       warn: null,
       error: o.deleteBlocker
-        ? `Son ay, başlangıç ayından (${monthLabel(start)}) önce olamaz; en erken ${monthLabel(start)} seçilebilir.`
-        : `Son ay, başlangıç ayından (${monthLabel(start)}) önce olamaz. Hiç hesaba girmeyecekse silebilirsiniz.`,
+        ? soz.sonAyBaslangicAyindan(monthLabel(start), monthLabel(start))
+        : soz.sonAyBaslangicAyindanOnce(monthLabel(start)),
     };
   }
   const next = shiftMonth(o.lastMonth, 1);
-  const label = o.what === "gider" ? "hesaba girmez" : "maaş hesabına girmez";
+  const label = o.what === "gider" ? soz.hesabaGirmez : soz.maasHesabinaGirmez;
   const hit = closedFrom(o.closed, o.range, next, o.range.endMonth ?? null);
   return {
-    text: `${monthLabel(next)} ve sonrasında ${label}. ${monthLabel(o.lastMonth)} ve öncesi değişmez.`,
-    warn: hit.length ? `Kapanmış ${spanText(hit)} kâr/zararından da çıkar.` : null,
+    text: soz.veSonrasindaVeOncesi(monthLabel(next), label, monthLabel(o.lastMonth)),
+    warn: hit.length ? soz.kapanmisKarZararindanDa(spanText(hit, dil)) : null,
     error: null,
   };
 }
@@ -200,20 +213,23 @@ export function resumePlan(o: { fromMonth: string; endMonth: string | null; curr
   return { mode: "copy", gap: monthsBetween(shiftMonth(end, 1), shiftMonth(o.fromMonth, -1)) };
 }
 
-export function resumeText(o: { fromMonth: string; endMonth: string | null; currentMonth: string; what: "gider" | "personel" }): EffectText {
+export function resumeText(o: { fromMonth: string; endMonth: string | null; currentMonth: string; what: "gider" | "personel" }, dil: Dil = "tr"): EffectText {
+  const soz = gecmisMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
   const plan = resumePlan(o);
-  const label = o.what === "gider" ? "hesaba girer" : "maaş hesabına girer";
-  if (plan.mode === "clear") return { text: `${monthLabel(o.fromMonth)} ve sonrasında yeniden ${label}. Önceki aylar değişmez.`, warn: null };
+  const label = o.what === "gider" ? soz.hesabaGirer : soz.maasHesabinaGirer;
+  if (plan.mode === "clear") return { text: soz.veSonrasindaYenidenOnceki(monthLabel(o.fromMonth), label), warn: null };
   return {
-    text: `Arada kalan ${spanText(plan.gap)} değişmesin diye ${monthLabel(o.fromMonth)} itibarıyla yeni bir kayıt açılır; eski kayıt Geçmiş bölümünde kalır.`,
+    text: soz.aradaKalanDegismesinDiye(spanText(plan.gap, dil), monthLabel(o.fromMonth)),
     warn: null,
   };
 }
 
 /** Sunucudaki personel silme kuralı (saveStaff removedIds): kapanmış bir ayın maaş hesabına girdiyse silinemez */
-export function staffDeleteBlocker(range: MonthRange & { active?: boolean }, closed: string[]): string | null {
+export function staffDeleteBlocker(range: MonthRange & { active?: boolean }, closed: string[], dil: Dil = "tr"): string | null {
+  const soz = gecmisMetin(dil);
   const used = closed.filter((m) => inRange(range, m));
-  return used.length ? `${spanText(used)} maaş hesabına girdi` : null;
+  return used.length ? soz.maasHesabinaGirdi(spanText(used, dil)) : null;
 }
 
 /**

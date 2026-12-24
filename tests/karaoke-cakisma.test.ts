@@ -238,5 +238,5 @@ test("ters yön kodu: eşitleme yalnız yeni ve saati değişen olayda bakar; ek
   // İleri yön (sayaç başlatma ve uzatma) ters yönü çağırmaz: sorusu ve kuralı aynı kalır
   const actions = read("src/server/actions/karaoke.ts");
   assert.doesNotMatch(actions, /roomBusyUntil/);
-  assert.match(actions, /return overlapConflict\(siteOverlaps\(window, rows\.map\(\(r\) => toSessionDTO\(r, \{ admin: false \}\)\), excludeId\), action, Date\.now\(\)\);/);
+  assert.match(actions, /return overlapConflict\(siteOverlaps\(window, rows\.map\(\(r\) => toSessionDTO\(r, \{ admin: false \}\)\), excludeId\), action, Date\.now\(\), await istekDili\(\)\);/);
 });

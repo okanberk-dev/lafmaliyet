@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
@@ -27,41 +28,52 @@ import { expenseExtras } from "@/server/data/expense-extras";
 import { supplierSlugOf } from "@/server/data/suppliers";
 import { getDb } from "@/server/db";
 import type { SubeTipi } from "@/lib/sube-tipi";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 import { seciliPara } from "@/server/para";
 
+import { harcamaMetin } from "./harcama-metin";
 import { expenseSplit } from "./summary";
 
 import { MonthlyExpenses, type CardMissingRow, type CategoryRow, type EntryRow, type FixedCandidate, type InvoiceItem } from "./monthly-expenses";
 
-export const metadata: Metadata = { title: "Aylık harcamalar" };
-
-const DESCRIPTION = "Her ay değişen ve faturasız giderler: reklam, influencer, nakit alım, bakım.";
-// Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
-const MORE =
-  "Girdiğiniz tutar o ayın gelir-giderine ve Genel bakış'taki “Para nereye gitti”ye kendiliğinden yansır.";
-// Yabancı para birimli şubede (P10b): tutar şubenin para biriminde, o şubenin Gelir-gider tablosuna yansır
-const MORE_YABANCI = "Girdiğiniz tutar şubenin para biriminde, o ayın Gelir-gider tablosuna kendiliğinden yansır.";
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => harcamaMetin(dil).aylikHarcamalar);
 
 /**
  * `role`: kişinin rolü (ekranı yalnız yönetici açar); `para` seçili şubenin para birimi (P10b: para biriminde kapalı sekme
  * düşer; Türkiye'de ve "Tümü"de null)
  */
-function Header({ actions, role, tip, para }: { actions?: React.ReactNode; role: Role; tip?: SubeTipi | null; para?: string | null }) {
+async function Header({ actions, role, tip, para }: { actions?: React.ReactNode; role: Role; tip?: SubeTipi | null; para?: string | null }) {
+  const dil = await istekDili();
+  const m = harcamaMetin(dil);
   return (
     <PageHeader
       path="/panel/harcamalar"
-      title="Aylık harcamalar"
-      description={DESCRIPTION}
-      more={para && yabanciParada(para) ? MORE_YABANCI : MORE}
+      title={m.aylikHarcamalar}
+      description={m.herAyDegisenVe}
+      more={para && yabanciParada(para) ? m.girdiginizTutarSubeninPara : m.girdiginizTutarOAyin}
       role={role}
-      tabs={<SectionTabs section="giderler" current="/panel/harcamalar" role={role} tip={tip} para={para} />}
+      tabs={<SectionTabs section="giderler" current="/panel/harcamalar" role={role} tip={tip} para={para} dil={dil} />}
       actions={actions}
+      dil={dil}
     />
   );
 }
 
-export default function ExpensesMonthPage({ searchParams }: PageProps<"/panel/harcamalar">) {
+export default function ExpensesMonthPage(props: PageProps<"/panel/harcamalar">) {
+  return (
+    <Suspense fallback={<PageSkeleton rows={8} />}>
+      <DilKoku>
+        <DilliSayfa {...props} />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa({ searchParams }: PageProps<"/panel/harcamalar">) {
+  const dil = await istekDili();
+  const m = harcamaMetin(dil);
   return (
     <Suspense
       fallback={
@@ -72,7 +84,7 @@ export default function ExpensesMonthPage({ searchParams }: PageProps<"/panel/ha
         </>
       }
     >
-      <EkranKapisi path="/panel/harcamalar" baslik={<PageHeader path="/panel/harcamalar" title="Aylık harcamalar" description={DESCRIPTION} />}>
+      <EkranKapisi path="/panel/harcamalar" baslik={<PageHeader path="/panel/harcamalar" title={m.aylikHarcamalar} description={m.herAyDegisenVe} dil={dil} />}>
         {/* İstemci bileşenleri (kartlar, liste, pencereler) tutarı sayfanın para birimiyle yazar (P10b) */}
         <SayfaParasi>
           <Content searchParams={searchParams} />
@@ -83,6 +95,7 @@ export default function ExpensesMonthPage({ searchParams }: PageProps<"/panel/ha
 }
 
 async function Content({ searchParams }: { searchParams: PageProps<"/panel/harcamalar">["searchParams"] }) {
+  const dil = await istekDili();
   // Yalnız yönetici (docs/ROLLER.md); açamayacağı ekrana bağlantı çizilmez (acikAdres)
   const viewer = await requireCan("muhasebe.oku", "sube");
   // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli harcama ve tedarikçi sayfaları yalnız bütün Türk lirası şubeleri onunsa
@@ -226,13 +239,13 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
     ask: yabanci ? tillBranches(open).length > 1 : tillBranches(branchRows).length > 1,
     ...(yabanci || !ortak ? { noShared: true as const } : {}),
   };
-  const note = yabanci ? yabanciKayitNotu("harcamalar", subeYeri(scope, branchRows), para.birim) : null;
+  const note = yabanci ? yabanciKayitNotu("harcamalar", subeYeri(scope, branchRows, dil), para.birim, dil) : null;
 
   return (
     <>
       <Header actions={<MonthPicker months={months} value={month} />} role={viewer.role} tip={await seciliSubeTipi()} para={await seciliParaBirimi()} />
       {/* İşletme geneli giderler alanının çipi (şube ayrımı parça 6) */}
-      <BranchViewChip area="ortak_gider" className="mb-4" />
+      <BranchViewChip area="ortak_gider" className="mb-4" dil={dil} />
       {note ? <Notice tone="neutral" size="sm" className="mb-4" title={note.title} text={note.text} /> : null}
       {/* Ay değişince form baştan kurulur: tarih yeni ayın tarihi olur (yalnız ?ay= değişince istemci durumu korunurdu) */}
       <MonthlyExpenses
@@ -250,7 +263,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
         sharedHidden={sharedHidden}
         cardMissing={cardMissing}
         // Kategoriler bütün şubelere (her kasaya) uygulanır: şubelerle sınırlı yönetici okur, değiştirmez
-        kategoriNotu={genelYazimRet(viewer)}
+        kategoriNotu={genelYazimRet(viewer, dil)}
       />
     </>
   );

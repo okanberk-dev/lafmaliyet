@@ -5,6 +5,8 @@ import Link from "next/link";
 import { createContext, useContext, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,9 +15,12 @@ import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/for
 import { EmptyState } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
 import { BRANCH_REQUIRED, EXPENSE_SHARED } from "@/lib/branches";
-import { parseNumberTR } from "@/lib/calc/expr";
 import type { FixedPeriod, FixedSection } from "@/lib/calc/types";
-import { dateTR, monthLabel, num } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { belirsizMi, bicim, sayiYa } from "@/lib/dil/bicim";
+import { cozHata } from "@/lib/dil/hata";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import {
   addDays,
   fixedReminderText,
@@ -31,7 +36,6 @@ import {
   REMINDER_REPEATS,
   reminderCategory,
   repeatLabel,
-  TAX_LINK_PRESETS,
   MUHTASAR_ROLLERI,
   muhtasarRoluGuess,
   muhtasarRoluShown,
@@ -39,11 +43,13 @@ import {
   type ReminderKind,
   type ReminderRepeat,
 } from "@/lib/reminders";
+import { odemelerOrtakMetin } from "@/lib/odemeler-ortak-metin";
 import { cn } from "@/lib/utils";
 import type { SirketTipi } from "@/lib/vergi/sirket";
 import { addFixedExpenseReminder, saveReminder, setInvoiceDueDate } from "@/server/actions/reminders";
 
-import { CategoryWell, money } from "./payment-ui";
+import { odemelerMetin } from "./odemeler-metin";
+import { CategoryWell } from "./payment-ui";
 import { Sheet, SHEET_BTN } from "./sheet";
 
 export interface Reminder {
@@ -110,8 +116,14 @@ export interface FixedRow {
 const BIG = "max-sm:h-12";
 
 /** Başlıktan tür tahmini (yeni hatırlatıcıda tür elle seçilmediyse) */
-function guessKind(title: string): ReminderKind | null {
+function guessKind(title: string, dil: Dil = "tr"): ReminderKind | null {
   const t = fold(title);
+  if (dil === "en") {
+    if (/(^|\s)(vat|tax|taxes|withholding|social security)(\s|$)/.test(t)) return "vergi";
+    if (/(^|\s)(rent|service charge)(\s|$)/.test(t)) return "kira";
+    if (/(^|\s)(salary|salaries|wages?|payroll)(\s|$)/.test(t)) return "maas";
+    if (/(^|\s)(invoice|bill|electricity|gas|water|phone|subscription)(\s|$)/.test(t)) return "fatura";
+  }
   if (/(kdv|vergi|sgk|muhtasar|stopaj|beyan|bagkur|damga)/.test(t)) return "vergi";
   if (/(kira|aidat)/.test(t)) return "kira";
   if (/(maas|ucret|avans|bordro)/.test(t)) return "maas";
@@ -130,9 +142,12 @@ interface Draft {
   endOfMonth: boolean;
   /** Şablondan geldiyse adı (başlıkta gösterilir) */
   preset?: string;
+  /** "Özel" kartı: boş başlık, tür yazılan başlıktan bulunur */
+  ozel?: true;
 }
 
-function draftOf(r: Reminder): Draft {
+function draftOf(r: Reminder, dil: Dil = "tr"): Draft {
+  const { num } = bicim(dil);
   return {
     title: r.title,
     kind: r.kind,
@@ -145,16 +160,19 @@ function draftOf(r: Reminder): Draft {
   };
 }
 
+/** Şablonun kart ve form adı (başlığı değil: kayda giden başlık iki dilde de Türkçe) */
+const sablonAdi = (key: string, dil: Dil = "tr"): string | undefined => (odemelerOrtakMetin(dil).sablon as Record<string, string>)[key];
+
 /**
  * Şablonun taslağı (kart ya da `?yeni=<şablon>`; Vergi ekranının bağlantı şablonları da, src/lib/reminders.ts
  * TAX_LINK_PRESETS); "ozel" boş başlıkla
  */
-function presetDraftOf(key: string, today: string, initialDate?: string): Draft {
-  if (key === "ozel") return { title: "", kind: "odeme", amount: "", dueDate: initialDate ?? today, repeat: "monthly", before: "3", note: "", endOfMonth: false, preset: "Özel" };
+function presetDraftOf(key: string, today: string, initialDate?: string, dil: Dil = "tr"): Draft {
+  const soz = odemelerMetin(dil);
+  if (key === "ozel") return { title: "", kind: "odeme", amount: "", dueDate: initialDate ?? today, repeat: "monthly", before: "3", note: "", endOfMonth: false, preset: soz.ozel, ozel: true };
   const p = presetByKey(key)!;
   const d = presetDraft(p, initialDate && initialDate > today ? initialDate : today);
-  const label = PRESET_CARD_META[key]?.label ?? TAX_LINK_PRESETS.find((x) => x.key === key)?.label;
-  return { ...d, amount: "", before: String(d.remindDaysBefore), preset: label };
+  return { ...d, amount: "", before: String(d.remindDaysBefore), preset: sablonAdi(key, dil) };
 }
 
 /** Şablon anahtarı mı (`?yeni=` adresten gelir; kartlı ya da Vergi'nin bağlantı şablonu; bilinmeyen değer yok sayılır) */
@@ -193,12 +211,15 @@ export function ReminderSheet({
   onClose: () => void;
   onDelete: (r: Reminder) => void;
 }) {
+  const dil = useDil();
+  const soz = useMetin(odemelerMetin);
+  const { tarih } = useBicim();
   const preset = !reminder && isPresetKey(initialPreset) ? initialPreset : null;
   const [step, setStep] = useState<"pick" | "form" | "fixed">(reminder || preset ? "form" : "pick");
-  const [draft, setDraft] = useState<Draft | null>(reminder ? draftOf(reminder) : preset ? presetDraftOf(preset, today, initialDate) : null);
+  const [draft, setDraft] = useState<Draft | null>(reminder ? draftOf(reminder, dil) : preset ? presetDraftOf(preset, today, initialDate, dil) : null);
 
   const choose = (key: string) => {
-    setDraft(presetDraftOf(key, today, initialDate));
+    setDraft(presetDraftOf(key, today, initialDate, dil));
     setStep("form");
   };
 
@@ -222,8 +243,8 @@ export function ReminderSheet({
     <Sheet
       open
       onClose={onClose}
-      title={initialDate ? `Yeni hatırlatıcı · ${dateTR(initialDate)}` : "Yeni hatırlatıcı"}
-      description={initialDate ? "Özel'i seçerseniz bu tarih dolar; şablonlar kendi gününü bulur." : "Bir şablon seçin; başlık, gün ve tekrar dolar. Tutarı ve tarihi sonra değiştirebilirsiniz."}
+      title={initialDate ? soz.yeniHatirlatici(tarih(initialDate)) : soz.yeniHatirlatici2}
+      description={initialDate ? soz.ozelISecersenizBu : soz.birSablonSecinBaslik}
       size="lg"
     >
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -241,13 +262,13 @@ export function ReminderSheet({
               >
                 <CategoryWell category={c.category} size="md" />
                 <span className="min-w-0">
-                  <span className="block text-[15px] leading-5 font-semibold text-ink">{c.label}</span>
-                  <span className="mt-0.5 block text-xs leading-4 text-ink-mute">{repeatLabel(p.repeat, first, presetAnchor(p, first))}</span>
-                  <span className="mt-0.5 block text-xs leading-4 text-ink-mute tabular">İlk: {dateTR(first)}</span>
+                  <span className="block text-[15px] leading-5 font-semibold text-ink">{sablonAdi(key, dil)}</span>
+                  <span className="mt-0.5 block text-xs leading-4 text-ink-mute">{repeatLabel(p.repeat, first, presetAnchor(p, first), dil)}</span>
+                  <span className="mt-0.5 block text-xs leading-4 text-ink-mute tabular">{soz.ilk(tarih(first))}</span>
                 </span>
                 {exists ? (
                   <Badge tone="gray" className="absolute top-2.5 right-2.5">
-                    Var
+                    {soz.varSoz}
                   </Badge>
                 ) : null}
               </button>
@@ -264,8 +285,8 @@ export function ReminderSheet({
               <Sparkles size={17} />
             </span>
             <span>
-              <span className="block text-[15px] leading-5 font-semibold text-ink">Özel</span>
-              <span className="mt-0.5 block text-xs leading-4 text-ink-mute">Başlığı, günü ve tekrarı siz seçin</span>
+              <span className="block text-[15px] leading-5 font-semibold text-ink">{soz.ozel}</span>
+              <span className="mt-0.5 block text-xs leading-4 text-ink-mute">{soz.basligiGunuVeTekrari}</span>
             </span>
           </button>
         </li>
@@ -280,13 +301,13 @@ export function ReminderSheet({
           <Repeat size={17} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold text-ink">Sabit giderlerden ekle</span>
-          <span className="block text-xs text-ink-mute">{usableFixed ? `Kira, aidat, internet… ${usableFixed} sabit gider` : "Giderler & maaşlar › Sabit giderler sayfasındaki giderler"}</span>
+          <span className="block text-[15px] font-semibold text-ink">{soz.sabitGiderlerdenEkle}</span>
+          <span className="block text-xs text-ink-mute">{usableFixed ? soz.kiraAidatInternetSabit(usableFixed) : soz.giderlerMaaslarSabitGiderler}</span>
         </span>
         <ChevronRight size={18} className="shrink-0 text-ink-quiet" aria-hidden="true" />
       </button>
       <p className="mt-3 text-xs leading-5 text-ink-mute">
-        Vergi tarihleri genel takvimdir (takip eden ayın günü). İşletmenize uyan tarihleri muhasebecinizle kontrol edin.
+        {soz.vergiTarihleriGenelTakvimdir}
       </p>
     </Sheet>
   );
@@ -307,12 +328,17 @@ function FormSheet({
   onClose: () => void;
   onDelete: (r: Reminder) => void;
 }) {
+  const dil = useDil();
+  const soz = useMetin(odemelerMetin);
+  const ortak = useMetin(odemelerOrtakMetin);
+  const { money, tutarOku, tarih } = useBicim();
   const formId = useId();
   const [pending, start] = useActionTransition();
   const [title, setTitle] = useState(initial.title);
   const [kind, setKind] = useState<ReminderKind>(initial.kind);
-  const [kindTouched, setKindTouched] = useState(Boolean(reminder || initial.preset !== "Özel"));
+  const [kindTouched, setKindTouched] = useState(Boolean(reminder || !initial.ozel));
   const [amount, setAmount] = useState(initial.amount);
+  useYazimDili(dil, (yazildigi) => setAmount((t) => taslakSayisi(t, yazildigi, dil)));
   const [dueDate, setDueDate] = useState(initial.dueDate);
   const [repeat, setRepeat] = useState<ReminderRepeat>(initial.repeat);
   const [before, setBefore] = useState(initial.before);
@@ -325,12 +351,13 @@ function FormSheet({
   const [rolu, setRolu] = useState<MuhtasarRolu | null>(reminder?.muhtasarRolu ?? null);
   const [roluTouched, setRoluTouched] = useState(false);
   const roluGuess = muhtasarRoluGuess({ kind, title });
-  const roluShown = muhtasarRoluShown({ kind, rolu, guess: roluGuess, saved: reminder?.muhtasarRolu ?? null });
+  const roluShown = muhtasarRoluShown({ kind, rolu, guess: roluGuess, saved: reminder?.muhtasarRolu ?? null }, dil);
 
-  const amt = amount.trim() ? parseNumberTR(amount) : null;
-  const amountError = amount.trim() && (amt === null || amt < 0) ? "Sayı girin, ör. 12.500 ya da 12500,50" : null;
-  const beforeN = parseNumberTR(before);
-  const beforeError = beforeN === null || !Number.isInteger(beforeN) || beforeN < 0 || beforeN > 60 ? "0 ile 60 arasında tam gün" : null;
+  const okunan = amount.trim() ? tutarOku(amount) : null;
+  const amt = sayiYa(okunan);
+  const amountError = belirsizMi(okunan) ? sayiMetin(dil).belirsiz : amount.trim() && (amt === null || amt < 0) ? soz.sayiGirinOr12 : null;
+  const beforeN = sayiYa(tutarOku(before));
+  const beforeError = beforeN === null || !Number.isInteger(beforeN) || beforeN < 0 || beforeN > 60 ? soz.n0Ile60Arasinda : null;
   const invalid = !title.trim() || !dueDate || Boolean(amountError || beforeError);
   const monthly = repeat === "monthly" || repeat === "quarterly";
   const lastDay = Boolean(dueDate) && isLastDayOfMonth(dueDate);
@@ -340,19 +367,19 @@ function FormSheet({
   // E-postanın ne zaman gideceği (dueNotifications: önceden · son gün · gecikince)
   const notice = (() => {
     if (!dueDate || beforeError) return null;
-    if (dueDate < today) return "Bu tarih geçmişte; ödeme gecikmiş görünür ve bir kez daha hatırlatılır.";
-    if (dueDate === today) return "Son gün bugün; bir sonraki sabah gönderiminde listede olur.";
-    if (!beforeN) return `E-posta son gün (${dateTR(dueDate)}) sabahı gider.`;
+    if (dueDate < today) return soz.buTarihGecmisteOdeme;
+    if (dueDate === today) return soz.sonGunBugunBir;
+    if (!beforeN) return soz.ePostaSonGun(tarih(dueDate));
     const first = addDays(dueDate, -beforeN);
     return first > today
-      ? `İlk e-posta ${dateTR(first)} sabahı, ikincisi son gün (${dateTR(dueDate)}) gider.`
-      : `Hatırlatma aralığı başladı; ilk e-posta bir sonraki sabah gönderiminde gider, son gün ${dateTR(dueDate)}.`;
+      ? soz.ilkEPostaSabahi(tarih(first), tarih(dueDate))
+      : soz.hatirlatmaAraligiBasladiIlk(tarih(dueDate));
   })();
-  const repeatText = repeat === "none" ? null : repeatLabel(repeat, dueDate || today, eom ? `${(dueDate || today).slice(0, 8)}31` : dueDate);
+  const repeatText = repeat === "none" ? null : repeatLabel(repeat, dueDate || today, eom ? `${(dueDate || today).slice(0, 8)}31` : dueDate, dil);
 
   const submit = () => {
     if (invalid) return;
-    if (showBranch && !branchId) return void toast.error(BRANCH_REQUIRED);
+    if (showBranch && !branchId) return void toast.error(cozHata(BRANCH_REQUIRED, dil));
     start(async () => {
       const r = await saveReminder({
         id: reminder?.id ?? null,
@@ -370,7 +397,7 @@ function FormSheet({
         ...(roluTouched ? { muhtasarRolu: rolu } : {}),
       });
       if (!r.ok) return void toast.error(r.error);
-      toast.success(reminder ? `“${title.trim()}” güncellendi` : `“${title.trim()}” eklendi`, { description: `Son ödeme ${longDateTR(dueDate)}${amt ? ` · ${money(amt)}` : ""}` });
+      toast.success(reminder ? soz.guncellendi(title.trim()) : soz.eklendi(title.trim()), { description: soz.sonOdeme2(longDateTR(dueDate, dil), amt ? money(amt) : null) });
       onClose();
     });
   };
@@ -381,22 +408,22 @@ function FormSheet({
       onClose={onClose}
       onBack={onBack}
       size="lg"
-      title={reminder ? "Hatırlatıcıyı düzenle" : initial.preset && initial.preset !== "Özel" ? `Yeni hatırlatıcı · ${initial.preset}` : "Yeni hatırlatıcı"}
-      description={reminder ? "Tarih sıradaki ödeme günüdür; tekrar edenler ödendi işaretlenince ilerler." : "Tutarı girin, gerekirse günü değiştirin."}
+      title={reminder ? soz.hatirlaticiyiDuzenle : initial.preset && !initial.ozel ? soz.yeniHatirlatici3(initial.preset) : soz.yeniHatirlatici2}
+      description={reminder ? soz.tarihSiradakiOdemeGunudur : soz.tutariGirinGerekirseGunu}
       footerStart={
         reminder ? (
           <Button variant="ghost" className="text-bad hover:bg-bad-soft hover:text-bad max-sm:h-12" onClick={() => onDelete(reminder)} disabled={pending}>
-            <Trash2 size={15} /> Sil
+            <Trash2 size={15} /> {soz.sil}
           </Button>
         ) : null
       }
       footer={
         <>
           <Button variant="ghost" onClick={onClose} className={cn(SHEET_BTN, reminder && "max-sm:flex-none")}>
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button type="submit" form={formId} disabled={pending || invalid} className={SHEET_BTN}>
-            {pending ? "Kaydediliyor…" : reminder ? "Kaydet" : "Ekle"}
+            {pending ? soz.kaydediliyor : reminder ? soz.kaydet : soz.ekle}
           </Button>
         </>
       }
@@ -409,29 +436,29 @@ function FormSheet({
           submit();
         }}
       >
-        <Field label="Başlık" className="sm:col-span-2" htmlFor={`${formId}-title`}>
+        <Field label={soz.baslik} hint={!reminder && !initial.ozel && soz.baslikTurkceKalir ? soz.baslikTurkceKalir : undefined} className="sm:col-span-2" htmlFor={`${formId}-title`}>
           <Input
             id={`${formId}-title`}
             data-autofocus
             value={title}
             onChange={(e) => {
               setTitle(e.target.value);
-              if (!kindTouched) setKind(guessKind(e.target.value) ?? "odeme");
+              if (!kindTouched) setKind(guessKind(e.target.value, dil) ?? "odeme");
             }}
-            placeholder="Ör. Kira, KDV, internet"
+            placeholder={soz.orKiraKdvInternet}
             maxLength={120}
             required
             enterKeyHint="next"
             className={BIG}
           />
         </Field>
-        <Field label="Tutar" hint={amountError ? undefined : "Boş bırakılabilir · 12.500 ya da 12500,50"} error={amountError} htmlFor={`${formId}-amount`}>
+        <Field label={soz.tutar} hint={amountError ? undefined : soz.bosBirakilabilir12500} error={amountError} htmlFor={`${formId}-amount`}>
           <div className="relative">
             <NumberInput
               id={`${formId}-amount`}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="0,00"
+              placeholder={soz.tutarOrnegi}
               enterKeyHint="done"
               aria-invalid={Boolean(amountError) || undefined}
               className={cn("pr-9", BIG)}
@@ -439,13 +466,13 @@ function FormSheet({
             <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-ink-mute">₺</span>
           </div>
         </Field>
-        <Field label="Son ödeme günü" htmlFor={`${formId}-due`} hint={dueDate ? longDateTR(dueDate) : undefined}>
+        <Field label={soz.sonOdemeGunu} htmlFor={`${formId}-due`} hint={dueDate ? longDateTR(dueDate, dil) : undefined}>
           <Input id={`${formId}-due`} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required className={BIG} />
         </Field>
 
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <span className="text-[13px] font-medium text-ink-soft" id={`${formId}-repeat`}>
-            Tekrar
+            {soz.tekrar}
           </span>
           <div role="radiogroup" aria-labelledby={`${formId}-repeat`} className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
             {REMINDER_REPEATS.map((r) => {
@@ -462,23 +489,23 @@ function FormSheet({
                     on ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-mute ring-line-strong hover:text-ink",
                   )}
                 >
-                  {r.label}
+                  {ortak.tekrar[r.value]}
                 </button>
               );
             })}
           </div>
-          {repeatText ? <p className="text-xs text-ink-mute">{repeatText}; ödendi işaretlenince sıradaki tarihe geçer.</p> : <p className="text-xs text-ink-mute">Ödendi işaretlenince kapanır.</p>}
+          {repeatText ? <p className="text-xs text-ink-mute">{soz.odendiIsaretleninceSiradakiTarihe(repeatText)}</p> : <p className="text-xs text-ink-mute">{soz.odendiIsaretleninceKapanir}</p>}
           {monthly && lastDay && !dueDate.endsWith("-31") ? (
             <div className="mt-1 flex items-center justify-between gap-3 rounded-card bg-panel px-3 py-1.5">
-              <span className="text-[13px] text-ink-soft">Her ayın son günü (30, 31, 28 Şubat)</span>
-              <Switch checked={endOfMonth} onChange={setEndOfMonth} label="Her ayın son günü" />
+              <span className="text-[13px] text-ink-soft">{soz.herAyinSonGunu}</span>
+              <Switch checked={endOfMonth} onChange={setEndOfMonth} label={soz.herAyinSonGunu2} />
             </div>
           ) : null}
         </div>
 
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <span className="text-[13px] font-medium text-ink-soft" id={`${formId}-kind`}>
-            Tür
+            {soz.tur}
           </span>
           <div role="radiogroup" aria-labelledby={`${formId}-kind`} className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
             {REMINDER_KINDS.map((k) => {
@@ -499,7 +526,7 @@ function FormSheet({
                   )}
                 >
                   <CategoryWell category={reminderCategory(k.value, k.value === kind ? title : "")} size="sm" />
-                  <span className="text-center leading-4">{k.label}</span>
+                  <span className="text-center leading-4">{ortak.tur[k.value]}</span>
                 </button>
               );
             })}
@@ -509,7 +536,7 @@ function FormSheet({
         {roluShown.asked ? (
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <span className="text-[13px] font-medium text-ink-soft" id={`${formId}-muhtasar`}>
-              Muhtasar
+              {soz.muhtasar}
             </span>
             <div role="radiogroup" aria-labelledby={`${formId}-muhtasar`} className="grid grid-cols-3 gap-1.5">
               {MUHTASAR_ROLLERI.map((m) => {
@@ -529,7 +556,7 @@ function FormSheet({
                       on ? (roluShown.suggested ? "bg-panel text-ink ring-ink" : "bg-ink text-on-solid ring-ink") : "bg-surface text-ink-mute ring-line-strong hover:text-ink",
                     )}
                   >
-                    {m.label}
+                    {ortak.rol[m.value]}
                   </button>
                 );
               })}
@@ -544,18 +571,18 @@ function FormSheet({
                 }}
                 className="-ml-1 min-h-11 cursor-pointer self-start rounded-full px-1 text-left text-xs font-medium text-ink-soft underline underline-offset-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
               >
-                Seçimi kaldır, başlıktan bulunsun
+                {soz.secimiKaldirBasliktanBulunsun}
               </button>
             ) : null}
           </div>
         ) : null}
 
-        <Field label="Kaç gün önce haber verilsin" tip="O gün e-posta gider; son gün ve gecikince bir kez daha hatırlatılır." error={beforeError} htmlFor={`${formId}-before`}>
+        <Field label={soz.kacGunOnceHaber} tip={soz.oGunEPosta} error={beforeError} htmlFor={`${formId}-before`}>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => step(-1)}
-              aria-label="Bir gün azalt"
+              aria-label={soz.birGunAzalt}
               className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
             >
               <Minus size={16} />
@@ -569,12 +596,12 @@ function FormSheet({
                 aria-invalid={Boolean(beforeError) || undefined}
                 className={cn("pr-10 text-center", BIG)}
               />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">gün</span>
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">{soz.gun(before.trim())}</span>
             </div>
             <button
               type="button"
               onClick={() => step(1)}
-              aria-label="Bir gün artır"
+              aria-label={soz.birGunArtir}
               className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
             >
               <Plus size={16} />
@@ -582,10 +609,10 @@ function FormSheet({
           </div>
         </Field>
         {showBranch ? (
-          <Field label="Şube" hint="Şubenin Ödemeler'inde görünür. İşletme geneli (vergi, muhasebe) her şubede görünür." htmlFor={`${formId}-branch`}>
+          <Field label={soz.sube} hint={soz.subeninOdemelerIndeGorunur} htmlFor={`${formId}-branch`}>
             <Select id={`${formId}-branch`} value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              {branchId === "" ? <option value="">Şubeyi seçin</option> : null}
-              {branches.noShared ? null : <option value={EXPENSE_SHARED}>İşletme geneli</option>}
+              {branchId === "" ? <option value="">{soz.subeyiSecin}</option> : null}
+              {branches.noShared ? null : <option value={EXPENSE_SHARED}>{soz.isletmeGeneli}</option>}
               {branches.options.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -594,7 +621,7 @@ function FormSheet({
             </Select>
           </Field>
         ) : null}
-        <Field label="Not" hint="İsteğe bağlı; e-postada başlığın altında görünür." htmlFor={`${formId}-note`}>
+        <Field label={soz.not} hint={soz.istegeBagliEPostada} htmlFor={`${formId}-note`}>
           <Textarea id={`${formId}-note`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className="min-h-12" />
         </Field>
         {notice ? (
@@ -608,9 +635,10 @@ function FormSheet({
   );
 }
 
-
-
 function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow[]; today: string; existing: Set<string>; onBack: () => void; onClose: () => void }) {
+  const dil = useDil();
+  const soz = useMetin(odemelerMetin);
+  const { money, monthLabel, tarih } = useBicim();
   const [pending, start] = useActionTransition();
   const [days, setDays] = useState<Record<number, string>>({});
   const [added, setAdded] = useState<Record<number, string>>({});
@@ -631,12 +659,12 @@ function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow
       setAdded((a) => ({ ...a, [f.id]: r.data.dueDate }));
       const what =
         r.data.amount === null && r.data.changesFrom
-          ? ` · tutar yazılmadı (${monthLabel(r.data.changesFrom)} itibarıyla dönemi değişiyor; nakit planı Giderler'deki tutarı izler)`
+          ? soz.tutarYazilmadiItibariylaDonemi(monthLabel(r.data.changesFrom))
           : r.data.amount
-            ? ` · ${money(r.data.amount)}${r.data.changesFrom ? `; ${monthLabel(r.data.changesFrom)} itibarıyla Giderler'deki yeni tutarı izler` : ""}`
+            ? ` · ${money(r.data.amount)}${r.data.changesFrom ? soz.itibariylaGiderlerDekiYeni(monthLabel(r.data.changesFrom)) : ""}`
             : "";
-      const ends = r.data.endMonth ? ` · gider ${monthLabel(r.data.endMonth)} ayında bitiyor: sonra hatırlatıcıyı kapatın` : "";
-      toast.success(`${f.name} eklendi`, { description: `İlk tarih ${dateTR(r.data.dueDate)}${what}${ends}` });
+      const ends = r.data.endMonth ? soz.giderAyindaBitiyorSonra(monthLabel(r.data.endMonth)) : "";
+      toast.success(soz.eklendi2(f.name), { description: soz.ilkTarih(tarih(r.data.dueDate), what, ends) });
     });
 
   return (
@@ -645,21 +673,21 @@ function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow
       onClose={onClose}
       onBack={onBack}
       size="lg"
-      title="Sabit giderlerden ekle"
-      description="İlk ödeme tarihini seçin; gider döneminde (her hafta / ay / yıl) o günden tekrar eder. Günlük giderler listelenmez."
+      title={soz.sabitGiderlerdenEkle}
+      description={soz.ilkOdemeTarihiniSecin}
       footer={
         <Button variant="secondary" onClick={onClose} className={SHEET_BTN}>
-          Tamam
+          {soz.tamam}
         </Button>
       }
     >
       {usable.length === 0 ? (
         <EmptyState
-          title="Sabit gider yok"
-          description="Önce Giderler & maaşlar › Sabit giderler sayfasında kira, aidat, internet gibi sabit giderleri girin."
+          title={soz.sabitGiderYok}
+          description={soz.onceGiderlerMaaslarSabit}
           action={
             <Link href="/panel/giderler" className="inline-flex h-11 items-center text-sm font-medium text-ink underline">
-              Sabit giderlere git
+              {soz.sabitGiderlereGit}
             </Link>
           }
         />
@@ -667,17 +695,17 @@ function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow
         <div className="space-y-3">
           {usable.length > 6 ? (
             <div className="flex items-center gap-3">
-              <SearchField value={q} onChange={setQ} placeholder="Sabit gider ara" shortcut={false} className="flex-1 sm:max-w-72" />
+              <SearchField value={q} onChange={setQ} placeholder={soz.sabitGiderAra} shortcut={false} className="flex-1 sm:max-w-72" />
               <span className="text-[13px] whitespace-nowrap text-ink-mute tabular" aria-live="polite">
-                {shown.length === usable.length ? `${usable.length} gider` : `${shown.length} / ${usable.length}`}
+                {shown.length === usable.length ? soz.gider(usable.length) : `${shown.length} / ${usable.length}`}
               </span>
             </div>
           ) : null}
           {shown.length === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-panel px-4 py-3 text-[13px] text-ink-mute">
-              <span className="min-w-0 break-words">“{q.trim()}” için sabit gider yok.</span>
+              <span className="min-w-0 break-words">{soz.icinSabitGiderYok(q.trim())}</span>
               <Button variant="secondary" size="sm" onClick={() => setQ("")}>
-                Aramayı temizle
+                {soz.aramayiTemizle}
               </Button>
             </div>
           ) : (
@@ -693,29 +721,29 @@ function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15px] font-semibold text-ink">
                           <span className="min-w-0 break-words">{f.name}</span>
                           {f.branchName ? <Badge tone="blue">{f.branchName}</Badge> : null}
-                          {exists && !added[f.id] ? <Badge tone="gray">Listede var</Badge> : null}
+                          {exists && !added[f.id] ? <Badge tone="gray">{soz.listedeVar}</Badge> : null}
                         </p>
                         <p className="text-[13px] text-ink-mute tabular">
-                          {fixedReminderText({ amount: f.amount, period: f.basePeriod, section: f.section, vatRate: f.vatRate, withholdingRate: f.withholdingRate }, f.versions, (days[f.id] ?? firstFor(f)).slice(0, 7))}
-                          {f.endMonth ? ` · ${monthLabel(f.endMonth)} ayında bitiyor` : ""}
+                          {fixedReminderText({ amount: f.amount, period: f.basePeriod, section: f.section, vatRate: f.vatRate, withholdingRate: f.withholdingRate }, f.versions, (days[f.id] ?? firstFor(f)).slice(0, 7), dil)}
+                          {f.endMonth ? soz.ayindaBitiyor(monthLabel(f.endMonth)) : ""}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-end gap-2 sm:shrink-0 sm:items-center">
                       <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-ink-mute sm:flex-none sm:flex-row sm:items-center sm:gap-2">
-                        <span className="shrink-0">İlk ödeme</span>
+                        <span className="shrink-0">{soz.ilkOdeme}</span>
                         <Input
                           type="date"
                           className="min-w-0 max-sm:h-11 sm:w-40"
                           value={days[f.id] ?? firstFor(f)}
                           disabled={Boolean(added[f.id])}
                           onChange={(e) => setDays((d) => ({ ...d, [f.id]: e.target.value }))}
-                          aria-label={`${f.name} ilk ödeme tarihi`}
+                          aria-label={soz.ilkOdemeTarihi(f.name)}
                         />
                       </label>
                       {added[f.id] ? (
                         <span className="inline-flex h-11 min-w-[5.5rem] items-center gap-1 text-[13px] font-medium text-good sm:h-9">
-                          <Check size={14} aria-hidden="true" /> Eklendi
+                          <Check size={14} aria-hidden="true" /> {soz.eklendi3}
                         </span>
                       ) : (
                         <Button
@@ -724,7 +752,7 @@ function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow
                           onClick={() => add(f)}
                           className="max-sm:h-11"
                         >
-                          <Plus size={14} /> {exists ? "Yine ekle" : "Ekle"}
+                          <Plus size={14} /> {exists ? soz.yineEkle : soz.ekle}
                         </Button>
                       )}
                     </div>
@@ -741,6 +769,8 @@ function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow
 
 /** Ödenmemiş faturanın vadesi */
 export function DueDateSheet({ item, onClose }: { item: { sourceId: number; title: string; amount: number | null; dueDate: string }; onClose: () => void }) {
+  const soz = useMetin(odemelerMetin);
+  const { money, tarih } = useBicim();
   const formId = useId();
   const [pending, start] = useActionTransition();
   const [date, setDate] = useState(item.dueDate);
@@ -749,7 +779,7 @@ export function DueDateSheet({ item, onClose }: { item: { sourceId: number; titl
       open
       onClose={onClose}
       size="sm"
-      title="Fatura vadesi"
+      title={soz.faturaVadesi}
       description={`${item.title}${item.amount !== null ? ` · ${money(item.amount)}` : ""}`}
       footerStart={
         <Button
@@ -760,17 +790,17 @@ export function DueDateSheet({ item, onClose }: { item: { sourceId: number; titl
             start(async () => {
               const r = await setInvoiceDueDate(item.sourceId, null);
               if (!r.ok) return void toast.error(r.error);
-              toast.success("Vade kaldırıldı; tahmini vade kullanılacak");
+              toast.success(soz.vadeKaldirildiTahminiVade);
               onClose();
             })
           }
         >
-          Vadeyi kaldır
+          {soz.vadeyiKaldir}
         </Button>
       }
       footer={
         <Button type="submit" form={formId} disabled={pending || !date} className={SHEET_BTN}>
-          Kaydet
+          {soz.kaydet}
         </Button>
       }
     >
@@ -782,12 +812,12 @@ export function DueDateSheet({ item, onClose }: { item: { sourceId: number; titl
           start(async () => {
             const r = await setInvoiceDueDate(item.sourceId, date);
             if (!r.ok) return void toast.error(r.error);
-            toast.success(`Vade ${dateTR(date)} olarak kaydedildi`);
+            toast.success(soz.vadeOlarakKaydedildi(tarih(date)));
             onClose();
           });
         }}
       >
-        <Field label="Son ödeme günü" htmlFor={`${formId}-date`} hint="Vadesi olmayan faturalarda vade, fatura tarihinden ayarlardaki gün kadar sonra sayılır.">
+        <Field label={soz.sonOdemeGunu} htmlFor={`${formId}-date`} hint={soz.vadesiOlmayanFaturalardaVade}>
           <Input id={`${formId}-date`} data-autofocus type="date" value={date} onChange={(e) => setDate(e.target.value)} className={BIG} />
         </Field>
       </form>

@@ -3,11 +3,14 @@
 import { Grid3x3 } from "lucide-react";
 import { Fragment, useState, type CSSProperties } from "react";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Card, CardHeader } from "@/components/ui/card";
+import { karaokeOrtakMetin } from "@/lib/karaoke/karaoke-ortak-metin";
 import type { RoomHours } from "@/lib/karaoke/occupancy";
-import { WEEKDAY_NAMES, WEEKDAY_SHORT } from "@/lib/karaoke/occupancy-text";
+import { weekdayName, weekdayShort } from "@/lib/karaoke/occupancy-text";
 import { cn } from "@/lib/utils";
 
+import { dolulukMetin } from "./doluluk-metin";
 import { HoursButton } from "./hours-dialog";
 
 /** Sunucunun hazırladığı hücre: rakamlar ve metinler hazır (src/lib/karaoke/occupancy-text.ts) */
@@ -43,11 +46,11 @@ const TONE: Record<0 | 1 | 2 | 3 | 4, string> = {
 };
 const SWATCH: Record<0 | 1 | 2 | 3 | 4, string> = { 0: "bg-ink/[.06]", 1: "bg-ink/20", 2: "bg-ink/40", 3: "bg-ink/65", 4: "bg-ink/90" };
 const LEGEND: [string, 0 | 1 | 2 | 3 | 4][] = [
-  ["%0", 0],
-  ["%1–24", 1],
-  ["%25–49", 2],
-  ["%50–74", 3],
-  ["%75+", 4],
+  ["0", 0],
+  ["1–24", 1],
+  ["25–49", 2],
+  ["50–74", 3],
+  ["75+", 4],
 ];
 
 /** Kapalı saat: beyaz zeminde 45° tarama (renk değil, desen) */
@@ -57,17 +60,19 @@ const HATCH: CSSProperties = { backgroundImage: "repeating-linear-gradient(45deg
 const DENSE_COLUMNS = 16;
 
 function Legend() {
+  const m = useMetin(dolulukMetin);
+  const { yuzde } = useMetin(karaokeOrtakMetin);
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       {LEGEND.map(([text, b]) => (
         <span key={b} className="inline-flex items-center gap-1">
           <span aria-hidden="true" className={cn("size-3 rounded-[3px]", SWATCH[b])} />
-          {text}
+          {yuzde(text)}
         </span>
       ))}
       <span className="inline-flex items-center gap-1">
         <span aria-hidden="true" className="size-3 rounded-[3px] bg-surface ring-1 ring-line-strong ring-inset" style={HATCH} />
-        Kapalı
+        {m.kapali}
       </span>
     </span>
   );
@@ -79,6 +84,8 @@ function Legend() {
  * satır o gün ve saatin ayrıntısını yazar (ekran okuyucuya da okunur).
  */
 export function Heatmap({ view, hours }: { view: HeatmapView; hours: RoomHours }) {
+  const dil = useDil();
+  const m = useMetin(dolulukMetin);
   const [selected, setSelected] = useState<{ w: number; i: number } | null>(null);
   const dense = view.hours.length > DENSE_COLUMNS;
   const detail = selected ? view.rows[selected.w]?.[selected.i]?.detail : null;
@@ -115,17 +122,17 @@ export function Heatmap({ view, hours }: { view: HeatmapView; hours: RoomHours }
     <Card>
       <CardHeader
         icon={<Grid3x3 />}
-        title="Gün ve saat"
-        description="Her hücre: o gün ve saatte odanın dolu olduğu süre ÷ açık süre. Gece 05:00'e kadarki saatler önceki günün satırında (kasa günü gibi)."
+        title={m.gunVeSaat}
+        description={m.herHucreOGun}
         meta={<Legend />}
       />
       <div className="px-3 pb-5 sm:px-5">
         {/* Telefon ve tablet: satırlar saat, sütunlar gün */}
         <div className="grid gap-[2px] lg:hidden" style={{ gridTemplateColumns: "2.75rem repeat(7, minmax(0, 1fr))" }}>
           <span aria-hidden="true" />
-          {WEEKDAY_SHORT.map((d) => (
+          {view.rows.map((_, d) => (
             <span key={d} aria-hidden="true" className="pb-1 text-center text-[11px] font-medium text-ink-mute">
-              {d}
+              {weekdayShort(d, dil)}
             </span>
           ))}
           {view.hours.map((h, i) => (
@@ -148,7 +155,7 @@ export function Heatmap({ view, hours }: { view: HeatmapView; hours: RoomHours }
           {view.rows.map((row, w) => (
             <Fragment key={w}>
               <span aria-hidden="true" className="flex items-center pr-2 text-[13px] text-ink-soft">
-                {WEEKDAY_NAMES[w]}
+                {weekdayName(w, dil)}
               </span>
               {row.map((_, i) => cell(w, i, "h-10", dense ? "hidden xl:inline" : undefined))}
             </Fragment>
@@ -162,8 +169,8 @@ export function Heatmap({ view, hours }: { view: HeatmapView; hours: RoomHours }
         >
           {detail ?? (
             <>
-              <span className="pointer-coarse:hidden">Bir hücre seçin: o gün ve saatin ayrıntısı burada görünür.</span>
-              <span className="hidden pointer-coarse:inline">Bir hücreye dokunun: o gün ve saatin ayrıntısı burada görünür.</span>
+              <span className="pointer-coarse:hidden">{m.birHucreSecinO}</span>
+              <span className="hidden pointer-coarse:inline">{m.birHucreyeDokununO}</span>
             </>
           )}
         </p>
@@ -174,7 +181,7 @@ export function Heatmap({ view, hours }: { view: HeatmapView; hours: RoomHours }
               // div: düğmenin penceresi (<dialog>) paragrafın içinde olamaz
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span>{view.outsideNote}</span>
-                <HoursButton hours={hours} label="Saatleri değiştir" variant="ghost" />
+                <HoursButton hours={hours} label={m.saatleriDegistir} variant="ghost" />
               </div>
             ) : null}
             {view.overlapNote ? <p>{view.overlapNote}</p> : null}

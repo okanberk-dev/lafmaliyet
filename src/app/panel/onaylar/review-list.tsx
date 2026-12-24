@@ -7,6 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { useDil, useBicim, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { RecipeDiff, RecipeList } from "@/components/panel/recipe-diff";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,7 @@ import { nameKey } from "@/lib/count-item";
 import type { Dil } from "@/lib/dil";
 import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
 import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { onayMetin } from "@/lib/onaylar-metin";
 import { istekDurumuMetin } from "@/lib/personel-istek-metin";
 import {
@@ -416,14 +418,15 @@ function NewProductCard({
   const dil = useDil();
   const m = useMetin(onayMetin);
   const { tarihSaat: dateTimeTR } = useBicim();
-  const { tl, money, pct, sayiOku } = useBicim();
+  const { tl, money, pct, tutarOku } = useBicim();
   const [price, setPrice] = useState(proposed !== null ? priceText(proposed, dil) : "");
+  useYazimDili(dil, (yazildigi) => setPrice((t) => taslakSayisi(t, yazildigi, dil)));
   const [priceError, setPriceError] = useState<string | null>(null);
   // Hangi şubede satılacak: önerinin öteki boyu önce eklendiyse yeni boy onun kalemine girer, şubeleri devralır (seçim yok)
   const pickBranches = env.branches.length > 0 && !item.pair;
   const [branches, setBranches] = useState<string[]>(env.defaultBranches);
   const [branchError, setBranchError] = useState<string | null>(null);
-  const okunan = sayiOku(price);
+  const okunan = tutarOku(price);
   const typed = sayiYa(okunan);
   const priceValue = typed !== null && typed > 0 ? typed : null;
   const fire = env.fireByCategory[categoryId] ?? null;

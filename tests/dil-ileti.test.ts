@@ -68,6 +68,21 @@ const DEGISKENLE: Record<string, string> = {
   "src/server/actions/parasut.ts r.error": "syncParasut: parasutHata ya da Paraşüt'ün kendi yanıtı (olduğu gibi)",
   "src/server/invoice-categories.ts message": "eşitleme anahtarsız çağırır, bu ret yalnız Faturalar'ın formunda",
   "src/server/site-menu/sold-out-core.ts refusal": "toggleRefusal, capRefusal, reopenRefusal: SOLD_OUT_TEXT",
+  "src/server/actions/checklists.ts e.dilli ?? e.message": "ChecklistError: iki dilli kurulur",
+  "src/server/actions/expenses.ts await ownerError((m, sahip) => m.buHarcamaFaturasizAliminin(sahip), owned.owner)": "ownerError: giderHata, iki dilli döner",
+  "src/server/actions/expenses.ts await ownerError((m, sahip) => m.buHarcamaFaturasizAlimindan(sahip), prev.supplierEntryId)": "ownerError",
+  "src/server/actions/expenses.ts await ownerError((m, sahip) => m.buHarcamaFaturasizAlimindanSubesini(sahip), prev.supplierEntryId)": "ownerError",
+  "src/server/branch-scope.ts KAPSAM_METINLERI[kapsamDili(kisi, known)].YAZIM": "KAPSAM_METINLERI",
+  "src/server/actions/karaoke-doluluk.ts karaokeErrorDilli(r.error) ?? dilli(karaokeOrtakMetin, (m) => m.gecmisAlinamadi)": "karaokeErrorDilli: karaokeOrtakMetin",
+  "src/server/actions/karaoke.ts linkError(me.role)": "karaokeOrtakMetin, iki dilli döner",
+  "src/server/actions/karaoke.ts refusal": "deskRemoveRefusal: DESK_TEXT",
+  'src/server/actions/karaoke.ts me.role === "admin" ? (karaokeErrorDilli(r.error) ?? r.error) : dilli(onayMetin, (m) => m.laffogatoNetEUlasilamadi)': "karaokeErrorDilli; tanınmayan yanıt sitenin kendi sözüdür",
+  "src/server/karaoke/timer.ts refusal": "reopenRefusal, deleteRequestRefusal: KARAOKE_REQUEST_TEXT",
+  "src/server/actions/reminders.ts kapali": "yabanciKapsamKapali: sabah özetinin kaydı her para biriminde açık, ret üretmez",
+  "src/server/staff-advances.ts problem": "advanceProblem, deleteProblem: belgeOrtakMetin",
+  "src/server/staff-docs.ts problem": "docInputProblem, docFileProblem: belgeOrtakMetin",
+  "src/server/actions/vardiya.ts other": "staffBranchRefusal",
+  "src/server/vardiya/draft.ts res.message": "aiErrorText(…, vardiya): taslakServisi, fotoHata",
 };
 
 /** Siteye yazan yolun hataları: sold-out-core.ts sitePush yakalar, `siteHatasi` ile çevirir (tests/dil-site-hatasi.test.ts) */
@@ -133,6 +148,7 @@ test("iletisi kaydedilen kataloglarda aynı Türkçe cümlenin tek İngilizcesi 
     if (!kaydedilen.has(ad)) continue;
     for (const { yol, tr, en } of ciftleri(k.tr, k.en)) {
       if (!tr.includes(" ")) continue; // tek sözcük ekrandaki addır, ileti değil
+      if (/^(?:\d+|X1(?:,X2)?|true|false|null) \S+$/.test(tr)) continue; // sayı ve adı ("3 kişi": people / guests) da ileti değil
       const x = ilk.get(tr);
       if (!x) ilk.set(tr, { en, yer: `${ad}.${yol}` });
       else if (x.en !== en) cakisan.add(`"${tr}": ${x.yer} "${x.en}" / ${ad}.${yol} "${en}"`);

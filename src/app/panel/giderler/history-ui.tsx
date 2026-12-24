@@ -8,6 +8,7 @@ import { motion } from "motion/react";
 import { useId, useState, type ReactNode } from "react";
 
 import { EASE_OUT, SPRING_PRESS } from "@/components/akmanos/lib/motion-ease";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -17,9 +18,11 @@ import { useCalmMotion } from "@/components/ui/motion";
 import { Notice } from "@/components/ui/notice";
 import { shiftMonth, type RangeStatus } from "@/lib/calc/engine";
 import type { MonthRange } from "@/lib/calc/types";
-import { monthLabel } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { cn } from "@/lib/utils";
 
+import { gecmisMetin } from "./gecmis-metin";
 import { monthsBetween, resumePlan, resumeText, stopText, type EffectText, type MonthChoice } from "./history-text";
 
 /**
@@ -31,8 +34,10 @@ const OPTION_TILE =
   "max-sm:min-h-12 max-sm:rounded-card max-sm:bg-surface max-sm:px-3 max-sm:py-2.5 max-sm:ring-1 max-sm:ring-inset max-sm:ring-line-strong max-sm:has-[input[type=radio]:checked]:ring-2 max-sm:has-[input[type=radio]:checked]:ring-ink";
 
 /** Ay seçim listesinin bir seçeneği: "Ekim 2026 (bu ay)", "Eylül 2026 (geçmiş)" */
-function monthOption(m: string, currentMonth: string) {
-  return `${monthLabel(m)}${m === currentMonth ? " (bu ay)" : m < currentMonth ? " (geçmiş)" : ""}`;
+function monthOption(m: string, currentMonth: string, dil: Dil = "tr") {
+  const soz = gecmisMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
+  return `${monthLabel(m)}${m === currentMonth ? soz.buAy : m < currentMonth ? soz.gecmis : ""}`;
 }
 
 export function MonthSelect({
@@ -50,13 +55,14 @@ export function MonthSelect({
   label: string;
   className?: string;
 }) {
+  const dil = useDil();
   // Seçili değer listede yoksa (ör. çok eski bir bitiş ayı) yine de seçenek olarak görünsün
   const list = months.includes(value) ? months : [...months, value].sort();
   return (
     <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className={cn("w-auto min-w-44 max-sm:h-11 max-sm:w-full", className)}>
       {list.map((m) => (
         <option key={m} value={m}>
-          {monthOption(m, currentMonth)}
+          {monthOption(m, currentMonth, dil)}
         </option>
       ))}
     </Select>
@@ -130,6 +136,9 @@ export function MonthChoiceField({
   allHint?: string;
   effect?: EffectText | null;
 }) {
+  const soz = useMetin(gecmisMetin);
+  const dil = useDil();
+  const { monthLabel } = ortakBicim(dil);
   const id = useId();
   const [advanced, setAdvanced] = useState(value.mode === "all");
   const showAll = allLabel && (advanced || value.mode === "all");
@@ -141,21 +150,21 @@ export function MonthChoiceField({
       </p>
       <div role="radiogroup" aria-labelledby={id} className="space-y-2">
         <Radio name={id} checked={value.mode === "current"} onSelect={() => onChange({ ...value, mode: "current" })}>
-          Bu ay · {monthLabel(currentMonth)}
+          {soz.buAy2(monthLabel(currentMonth))}
         </Radio>
         <div
           className={cn("flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2", OPTION_TILE)}
           onPointerDown={() => value.mode !== "month" && onChange({ ...value, mode: "month" })}
         >
           <Radio bare name={id} checked={value.mode === "month"} onSelect={() => onChange({ ...value, mode: "month" })}>
-            Başka bir ay
+            {soz.baskaBirAy}
           </Radio>
           <MonthSelect
             value={value.month}
             onChange={(m) => onChange({ mode: "month", month: m })}
             months={months}
             currentMonth={currentMonth}
-            label={`${legend}: ay`}
+            label={soz.ay(legend)}
             className={cn("h-8", value.mode !== "month" && "opacity-70")}
           />
         </div>
@@ -171,7 +180,7 @@ export function MonthChoiceField({
           onClick={() => setAdvanced(true)}
           className="inline-flex cursor-pointer items-center gap-1 rounded-md text-xs font-medium text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none pointer-coarse:min-h-11"
         >
-          Gelişmiş <ChevronDown size={13} aria-hidden="true" />
+          {soz.gelismis} <ChevronDown size={13} aria-hidden="true" />
         </button>
       ) : null}
       <EffectNote effect={effect ?? null} />
@@ -247,37 +256,40 @@ export function Disclosure({
 
 /** Kalemin bu aya göre durumu: metinli rozet (renk tek başına anlam taşımaz) */
 export function RangeBadge({ status, range, currentMonth }: { status: RangeStatus; range: MonthRange; currentMonth: string }) {
+  const soz = useMetin(gecmisMetin);
+  const dil = useDil();
+  const { monthLabel } = ortakBicim(dil);
   if (status === "upcoming") {
     return (
       <Badge tone="blue" dot>
-        {monthLabel(range.startMonth!)} başlıyor
+        {soz.basliyor(monthLabel(range.startMonth!))}
       </Badge>
     );
   }
   if (status === "ended") {
     return (
       <Badge tone="gray" dot>
-        Bitti · son ay {monthLabel(range.endMonth!)}
+        {soz.bittiSonAy(monthLabel(range.endMonth!))}
       </Badge>
     );
   }
   if (range.endMonth) {
     return (
-      <Badge tone="amber" dot title={`${monthLabel(shiftMonth(range.endMonth, 1))} ve sonrasında hesaba girmez`}>
-        Son ay {monthLabel(range.endMonth)}
+      <Badge tone="amber" dot title={soz.veSonrasindaHesabaGirmez(monthLabel(shiftMonth(range.endMonth, 1)))}>
+        {soz.sonAy(monthLabel(range.endMonth))}
       </Badge>
     );
   }
   if (range.startMonth === currentMonth) {
     return (
       <Badge tone="green" dot>
-        Bu ay başladı
+        {soz.buAyBasladi}
       </Badge>
     );
   }
   return (
     <Badge tone="green" dot>
-      Aktif
+      {soz.aktif}
     </Badge>
   );
 }
@@ -304,19 +316,22 @@ export function HistoryList({
   onUndo?: (row: HistoryRow) => void;
   disabled?: boolean;
 }) {
+  const soz = useMetin(gecmisMetin);
+  const dil = useDil();
+  const { monthLabel } = ortakBicim(dil);
   return (
     <ol className="divide-y divide-line rounded-xl bg-surface ring-1 ring-line">
       {rows.map((h, i) => (
         <li key={h.versionId ?? "base"} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-[13px]">
           <span className="min-w-0 text-ink-mute">
-            {h.versionId === null ? (startMonth ? `${monthLabel(startMonth)} itibarıyla` : "Baştan beri") : `${monthLabel(h.fromMonth!)} itibarıyla`}
+            {h.versionId === null ? (startMonth ? soz.itibariyla(monthLabel(startMonth)) : soz.bastanBeri) : soz.itibariyla2(monthLabel(h.fromMonth!))}
           </span>
           <span className="flex items-center gap-2">
             <span className="font-semibold text-ink tabular">{h.label}</span>
-            {i === activeIndex ? <Badge tone="green">Şu an</Badge> : null}
+            {i === activeIndex ? <Badge tone="green">{soz.suAn}</Badge> : null}
             {h.versionId !== null && onUndo ? (
               <Button size="xs" variant="ghost" onClick={() => onUndo(h)} disabled={disabled}>
-                Geri al
+                {soz.geriAl}
               </Button>
             ) : null}
           </span>
@@ -356,14 +371,17 @@ export function StopDialog({
   deleteBlocker?: string | null;
   onConfirm: (lastMonth: string) => Promise<boolean>;
 }) {
+  const soz = useMetin(gecmisMetin);
+  const dil = useDil();
+  const { monthLabel } = ortakBicim(dil);
   const [kind, setKind] = useState<StopKind>("current");
   const [month, setMonth] = useState(currentMonth);
   const [busy, setBusy] = useState(false);
   const id = useId();
   const previous = shiftMonth(currentMonth, -1);
   const lastMonth = kind === "current" ? currentMonth : kind === "previous" ? previous : month;
-  const plan = stopText({ lastMonth, currentMonth, closed, range, what, deleteBlocker });
-  const question = what === "personel" ? "Son çalıştığı ay" : "Son geçerli ay";
+  const plan = stopText({ lastMonth, currentMonth, closed, range, what, deleteBlocker }, dil);
+  const question = what === "personel" ? soz.sonCalistigiAy : soz.sonGecerliAy;
 
   async function confirm() {
     if (plan.error) return;
@@ -378,15 +396,15 @@ export function StopDialog({
       open={open}
       onClose={onClose}
       size="sm"
-      title={`${name}: durdur`}
-      description={what === "personel" ? "Ayrılan personel silinmez; seçtiğiniz aydan sonra maaş hesabına girmez." : "Kalem silinmez; seçtiğiniz aydan sonra hesaba girmez, geçmiş aylarda kalır."}
+      title={soz.durdur(name)}
+      description={what === "personel" ? soz.ayrilanPersonelSilinmezSectiginiz : soz.kalemSilinmezSectiginizAydan}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button onClick={() => void confirm()} disabled={busy || !!plan.error}>
-            {busy ? "Kaydediliyor…" : "Durdur"}
+            {busy ? soz.kaydediliyor : soz.durdur2}
           </Button>
         </>
       }
@@ -397,15 +415,15 @@ export function StopDialog({
             {question}
           </p>
           <div role="radiogroup" aria-labelledby={id} className="space-y-2">
-            <Radio name={id} checked={kind === "current"} onSelect={() => setKind("current")} hint={`${monthLabel(shiftMonth(currentMonth, 1))} ve sonrasında girmez`}>
-              Bu ay · {monthLabel(currentMonth)}
+            <Radio name={id} checked={kind === "current"} onSelect={() => setKind("current")} hint={soz.veSonrasindaGirmez(monthLabel(shiftMonth(currentMonth, 1)))}>
+              {soz.buAy2(monthLabel(currentMonth))}
             </Radio>
-            <Radio name={id} checked={kind === "previous"} onSelect={() => setKind("previous")} hint={`Bu aydan itibaren girmez`}>
-              Geçen ay · {monthLabel(previous)}
+            <Radio name={id} checked={kind === "previous"} onSelect={() => setKind("previous")} hint={soz.buAydanItibarenGirmez}>
+              {soz.gecenAy(monthLabel(previous))}
             </Radio>
             <div className={cn("flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2", OPTION_TILE)} onPointerDown={() => setKind("month")}>
               <Radio bare name={id} checked={kind === "month"} onSelect={() => setKind("month")}>
-                Başka bir ay
+                {soz.baskaBirAy}
               </Radio>
               <MonthSelect
                 value={month}
@@ -415,7 +433,7 @@ export function StopDialog({
                 }}
                 months={months}
                 currentMonth={currentMonth}
-                label={`${question}: ay`}
+                label={soz.ay2(question)}
                 className={cn("h-8", kind !== "month" && "opacity-70")}
               />
             </div>
@@ -448,12 +466,15 @@ export function ResumeDialog({
   currentMonth: string;
   onConfirm: (fromMonth: string, mode: "clear" | "copy") => Promise<boolean>;
 }) {
+  const dil = useDil();
+  const soz = useMetin(gecmisMetin);
+  const { monthLabel } = ortakBicim(dil);
   const first = shiftMonth(endMonth, 1);
   const fallback = first > currentMonth ? first : currentMonth;
   const [month, setMonth] = useState(fallback);
   const [busy, setBusy] = useState(false);
   const months = monthsBetween(first, shiftMonth(currentMonth, 12));
-  const effect = resumeText({ fromMonth: month, endMonth, currentMonth, what });
+  const effect = resumeText({ fromMonth: month, endMonth, currentMonth, what }, dil);
   const plan = resumePlan({ fromMonth: month, endMonth, currentMonth });
 
   async function confirm() {
@@ -468,15 +489,15 @@ export function ResumeDialog({
       open={open}
       onClose={onClose}
       size="sm"
-      title={`${name}: devam ettir`}
-      description={`Son ay ${monthLabel(endMonth)} olarak kayıtlı.`}
+      title={soz.devamEttir(name)}
+      description={soz.sonAyOlarakKayitli(monthLabel(endMonth))}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button onClick={() => void confirm()} disabled={busy}>
-            {busy ? "Kaydediliyor…" : "Devam ettir"}
+            {busy ? soz.kaydediliyor : soz.devamEttir2}
           </Button>
         </>
       }
@@ -484,8 +505,8 @@ export function ResumeDialog({
       <div className="space-y-3 pb-2">
         <div className="space-y-2.5 rounded-card bg-panel p-3.5">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-ink-soft">Hangi aydan itibaren?</span>
-            <MonthSelect value={month} onChange={setMonth} months={months} currentMonth={currentMonth} label="Devam ayı" className="w-full sm:w-56" />
+            <span className="text-[13px] font-medium text-ink-soft">{soz.hangiAydanItibaren}</span>
+            <MonthSelect value={month} onChange={setMonth} months={months} currentMonth={currentMonth} label={soz.devamAyi} className="w-full sm:w-56" />
           </label>
           <EffectNote effect={effect} />
         </div>

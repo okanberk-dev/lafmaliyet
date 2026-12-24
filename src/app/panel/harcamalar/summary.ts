@@ -1,6 +1,9 @@
 import type { BreakdownGroup, BreakdownRow } from "@/lib/breakdown";
-import { dateTR, num } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { kayitliAciklama } from "@/lib/harcama-kayit-metin";
 
+import { harcamaMetin } from "./harcama-metin";
 import type { CategoryRow, EntryRow, InvoiceItem } from "./monthly-expenses";
 
 /**
@@ -45,26 +48,28 @@ export interface ExpenseBreakdowns {
   fromInvoices: BreakdownGroup[];
 }
 
-export function expenseBreakdowns(month: string, categories: CategoryRow[], entries: EntryRow[], invoices: InvoiceItem[], branchView = false): ExpenseBreakdowns {
+export function expenseBreakdowns(month: string, categories: CategoryRow[], entries: EntryRow[], invoices: InvoiceItem[], branchView = false, dil: Dil = "tr"): ExpenseBreakdowns {
+  const m = harcamaMetin(dil);
+  const { num, tarih } = ortakBicim(dil);
   const entriesOf = (c: CategoryRow) => entries.filter((e) => e.categoryId === c.id && !(branchView && e.shared));
   const invoicesOf = (c: CategoryRow) => invoices.filter((i) => i.categoryId === c.id);
   const countedInvoicesOf = (c: CategoryRow) => (branchView ? [] : invoicesOf(c));
   const entryRow = (e: EntryRow): BreakdownRow => ({
     key: `e${e.id}`,
-    label: e.description || "Harcama",
-    sub: `${dateTR(e.date)}${e.note ? ` · ${e.note}` : ""}${e.photoId ? " · fişli" : ""}`,
+    label: e.description ? kayitliAciklama(e.description, dil) : m.harcama,
+    sub: `${tarih(e.date)}${e.note ? ` · ${e.note}` : ""}${e.photoId ? m.fisli : ""}`,
     amount: e.amount,
   });
   // Fatura Faturalar'da düzeltilir: dokununca o ayın o tedarikçi faturaları listede açılır
   const invoiceRow = (i: InvoiceItem): BreakdownRow => ({
     key: `i${i.id}`,
     label: i.supplier,
-    sub: `${dateTR(i.date)} · faturadan (${i.invoiceCategory}, KDV hariç)`,
+    sub: m.faturadanKdvHaric(tarih(i.date), i.invoiceCategory),
     amount: i.net,
     href: `/panel/faturalar?ay=${month}&ara=${encodeURIComponent(i.supplier)}#fatura-listesi`,
   });
   const counts = (c: CategoryRow) => {
-    const parts = [entriesOf(c).length ? `${num(entriesOf(c).length)} kayıt` : null, countedInvoicesOf(c).length ? `${num(countedInvoicesOf(c).length)} fatura` : null];
+    const parts = [entriesOf(c).length ? m.kayit(num(entriesOf(c).length)) : null, countedInvoicesOf(c).length ? m.fatura(num(countedInvoicesOf(c).length)) : null];
     return parts.filter(Boolean).join(" · ") || undefined;
   };
   return {
@@ -75,6 +80,6 @@ export function expenseBreakdowns(month: string, categories: CategoryRow[], entr
     offInvoice: categories.map((c) => ({ key: `c${c.id}`, label: c.name, rows: entriesOf(c).map(entryRow) })),
     fromInvoices: categories
       .filter((c) => c.invoiceCategory)
-      .map((c) => ({ key: `c${c.id}`, label: c.name, note: `“${c.invoiceCategoryName ?? c.invoiceCategory}” faturaları`, rows: invoicesOf(c).map(invoiceRow) })),
+      .map((c) => ({ key: `c${c.id}`, label: c.name, note: m.faturalari(c.invoiceCategoryName ?? c.invoiceCategory ?? ""), rows: invoicesOf(c).map(invoiceRow) })),
   };
 }

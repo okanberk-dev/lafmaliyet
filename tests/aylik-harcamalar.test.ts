@@ -13,6 +13,7 @@ import { fixedCostsForMonth } from "../src/lib/calc/insights";
 import type { Dataset, ExpenseCategory, ExpenseEntry } from "../src/lib/calc/types";
 import { FIXED_ESTIMATE_DESCRIPTION } from "../src/lib/constants";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const data: SeedData = JSON.parse(readFileSync(join(__dirname, "..", "tests/fixtures/baslangic/veri.json"), "utf8"));
 const base: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };
@@ -135,12 +136,12 @@ test("harcamalar (E-60): girilen fiş KDV dahil ödenen tutarıyla sayılır; ka
   const after = createModel({ ...base, expenseCategories: [cat({ id: 7, name: "Market" })], expenseEntries: [entry(1, 7, "2026-09-10", 1_200)] }).pnlMonth(M);
   assert.equal(after.cells.get("expense:7")?.value, 1_200);
   assert.ok(Math.abs(after.expenses - before.expenses - 1_200) < 1e-6);
-  const page = readFileSync(join(__dirname, "..", "src/app/panel/harcamalar/monthly-expenses.tsx"), "utf8");
+  const page = turkceKaynak("src/app/panel/harcamalar/monthly-expenses.tsx");
   assert.match(page, /girilen harcamalar \(ödenen tutar, KDV dahil\) ve bağlı faturalar \(KDV hariç\)/);
   assert.match(page, /girilen harcamalar \(ödenen tutar, KDV dahil; fişin KDV'si ayrılmaz\) ve kategoriye bağlı faturalar \(KDV hariç\)/);
   assert.doesNotMatch(page, /girilen harcamalar ve (kategoriye )?bağlı faturalar \(KDV hariç\)/);
   // Çevirmede yazılan tahmini kayıt KDV hariç olduğunu söyler
   assert.equal(FIXED_ESTIMATE_DESCRIPTION, "Sabit giderdeki KDV hariç tutar (tahmini): ödediğiniz tutarı yazın");
-  const actions = readFileSync(join(__dirname, "..", "src/server/actions/expenses.ts"), "utf8");
+  const actions = turkceKaynak("src/server/actions/expenses.ts");
   assert.match(actions, /description: FIXED_ESTIMATE_DESCRIPTION, amount: planned/);
 });

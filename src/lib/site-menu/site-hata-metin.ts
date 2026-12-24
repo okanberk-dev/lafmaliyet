@@ -78,9 +78,9 @@ export const siteHataMetin = katalog("site hatası", {
   },
   en: {
     kurulmamis: "The site connection isn’t set up (KARAOKE_SYNC_SECRET)",
-    sekizSaniye: "The site didn’t answer within 8 seconds",
-    ulasilamadi: "Couldn’t reach the site",
-    imza: "The site refused the request (signature): is KARAOKE_SYNC_SECRET the same in both projects, are the server clocks right?",
+    sekizSaniye: "The website didn’t answer within 8 seconds",
+    ulasilamadi: "The website couldn’t be reached",
+    imza: "The website refused the request (signature): is KARAOKE_SYNC_SECRET the same in both projects, are the server clocks right?",
     veritabani: "KARAOKE_SYNC_SECRET isn’t set on the site, or the site’s database couldn’t be read",
     menuUcuYok: "The site has no panel menu endpoint (laffogato.net isn’t up to date)",
     satisUcuYok: "The site has no panel sales endpoint (laffogato.net isn’t up to date)",

@@ -1,10 +1,10 @@
 // Personelin çift sayım ve eksik bağlantı uyarıları (Faz 5; saf, testleri tests/personel-yemek-karti.test.ts ve
 // tests/personel-part-time.test.ts). Hiçbiri veriyi değiştirmez: yalnız söyler (Genel bakış uyarısı ve Maaşlar).
 
+import type { Dil } from "@/lib/dil";
 import { isPartTime, MEAL_CARD_ROW_LABEL, partTimeUnlinkedText, type Model } from "./engine";
 import { personelUyariMetin } from "./personel-uyari-metin";
 import type { FixedExpense, Staff } from "./types";
-import type { Dil } from "../dil";
 
 /** Gelir-gider'in yemek kartı satırının adı (engine.ts MEAL_CARD_ROW_LABEL) */
 export const MEAL_CARD_LABEL = MEAL_CARD_ROW_LABEL;

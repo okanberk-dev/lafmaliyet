@@ -29,11 +29,15 @@
 import { ALL_BRANCHES, type BranchScope, kapsamIcerir, tumuMu } from "./branches";
 import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import type { Role } from "./constants";
+import type { Dil } from "./dil";
+import { zMetin } from "./dil/hata";
 import { accusativeTR } from "./format";
+import { giderHata } from "./giderler-hata-metin";
+import { gorunumCipEkMetin } from "./gorunum-cip-ek-metin";
 import { gorunumCipMetin } from "./gorunum-cip-metin";
+import { iscilikMetin } from "./iscilik-metin";
 import { can, canOpen } from "./roles";
 
-import type { Dil } from "@/lib/dil";
 
 export const VIEW_MODES = ["sube", "firma"] as const;
 export type ViewMode = (typeof VIEW_MODES)[number];
@@ -67,7 +71,7 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     label: "Ödemeler ve faturalar",
     help: "Yalnız şube: şubenin ödemeleri ve şubeye seçilmiş faturaları; Bugün, zil, Genel bakış ve e-posta da. İşletme geneli ödemeler ve faturalar İşletme geneli kayıtlar alanına göre (varsayılan: yalnız not).",
     modes: SUBE_FIRMA,
-    firmOnly: "Faturasız cari borç ve dağıtılmamış ödeme her görünümde firmanın (İşletme geneli bölümünde)",
+    firmOnly: gorunumCipEkMetin.tr.odemelerFirmanin,
     defaults: { admin: "sube" },
     screens: ["/panel/hatirlaticilar"],
   },
@@ -75,7 +79,7 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     label: "Nakit planı",
     help: "Yalnız şube: şubenin nakit akışı (satış tahmini, kasa devri, ödemeleri, faturaları, maaşları, sabit giderleri); işletme geneli ödemeler İşletme geneli kayıtlar alanına göre (varsayılan: tek satır not, tutar ve ad yok). Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür.",
     modes: SUBE_FIRMA,
-    firmOnly: "Açılış bakiyesi, vergi ve SGK ödemeleri her görünümde firmanın",
+    firmOnly: gorunumCipEkMetin.tr.nakitFirmanin,
     defaults: { admin: "sube" },
     screens: ["/panel/hatirlaticilar/nakit"],
   },
@@ -222,24 +226,25 @@ export interface ViewChipText {
 }
 
 /**
- * Ekranın çipinin metni (alanın kipine ve seçili şubenin adına göre). `dil`: çevrilmiş ekran verir; Şubeler yan yana ve
- * İşletme geneli kayıtlar alanlarının ekranları çevrilince onların sözleri de kataloğa girer (docs/DIL.md)
+ * Ekranın çipinin metni (alanın kipine ve seçili şubenin adına göre). `dil`: çevrilmiş ekran verir (docs/DIL.md); kasa
+ * ve stok gibi firmaya ait notu olmayan alanlarda `firmOnly` boştur
  */
 export function viewChipText(area: ViewArea, mode: ViewMode, branchName: string, dil: Dil = "tr"): ViewChipText {
   const m = gorunumCipMetin(dil);
+  const ek = gorunumCipEkMetin(dil);
   const only = m.yalniz(dil === "en" ? branchName : accusativeTR(branchName));
   if (area === "karsilastirma") {
     return mode === "sube"
-      ? { title: `${branchName} görünümü`, switchLabel: "Şubeleri yan yana göster", switchTo: "firma", firmOnly: null }
-      : { title: `Şubeler yan yana · ${branchName} seçili`, switchLabel: only, switchTo: "sube", firmOnly: null };
+      ? { title: m.subeGorunumu(branchName), switchLabel: ek.yanYanaGoster, switchTo: "firma", firmOnly: null }
+      : { title: ek.yanYana(branchName), switchLabel: only, switchTo: "sube", firmOnly: null };
   }
   if (area === "ortak_gider") {
     return mode === "sube"
-      ? { title: `${branchName} görünümü · işletme geneli kayıtlar yalnız not`, switchLabel: "Tutarla göster", switchTo: "firma", firmOnly: null }
-      : { title: `İşletme geneli kayıtlar tutarıyla · ${branchName} seçili`, switchLabel: "Yalnız not", switchTo: "sube", firmOnly: null };
+      ? { title: ek.ortakYalnizNot(branchName), switchLabel: ek.tutarlaGoster, switchTo: "firma", firmOnly: null }
+      : { title: ek.ortakTutarla(branchName), switchLabel: ek.yalnizNot, switchTo: "sube", firmOnly: null };
   }
   return mode === "sube"
-    ? { title: m.subeGorunumu(branchName), switchLabel: m.firmayaGec, switchTo: "firma", firmOnly: VIEW_AREAS[area].firmOnly }
+    ? { title: m.subeGorunumu(branchName), switchLabel: m.firmayaGec, switchTo: "firma", firmOnly: area === "odemeler" ? ek.odemelerFirmanin : area === "nakit" ? ek.nakitFirmanin : VIEW_AREAS[area].firmOnly }
     : { title: m.firmaGeneli(branchName), switchLabel: only, switchTo: "sube", firmOnly: null };
 }
 
@@ -270,19 +275,20 @@ export function compareBranchesIn<T extends { id: string }>(branches: readonly T
  * Şubeleri yan yana raporunun boş hâli: online kanal seçiliyken (kanalın kasası yok; "Yalnız seçili şube" kipinde rapor
  * boş kalır) kanalın metni, öteki hâlde "Açık şube yok"
  */
-export function compareEmptyText(scope: BranchScope, known: readonly { id: string; name: string; kind: string }[]): { title: string; description: string } {
+export function compareEmptyText(scope: BranchScope, known: readonly { id: string; name: string; kind: string }[], dil: Dil = "tr"): { title: string; description: string } {
+  const m = iscilikMetin(dil);
   const b = tumuMu(scope) ? null : known.find((x) => x.id === scope);
   if (b && b.kind !== "fiziksel") {
-    return { title: `${b.name} seçili: kanalın kasası yok`, description: "Rapor fiziksel şubelerin kasasıyla kurulur. Soldan bir şube seçin ya da şubeleri yan yana gösterin." };
+    return { title: m.kanalSecili(b.name), description: m.kanalAciklama };
   }
-  return { title: "Açık şube yok", description: "Ayarlar › Şubeler'de açık bir fiziksel şube olmalı." };
+  return { title: m.acikSubeYok, description: m.acikSubeAciklama };
 }
 
 /**
  * İşletme geneli giderler alanının "Yalnız not" kipindeki metni (şube ayrımı parça 6): şube seçiliyken işletme geneli
  * giderlerin tutarı yazılmaz, yalnız bu not. "Tutarla göster" kipinde bugünkü "İşletme geneli payı (bilgi)" satırı
  */
-export const SHARED_COSTS_NOTE = "İşletme geneli giderler bu şubenin kârına girmez (Tümü'de sayılır)";
+export const SHARED_COSTS_NOTE = zMetin(giderHata, (m) => m.isletmeGeneliGiderNotu);
 
 /**
  * İşletme geneli giderlerin tutarı gizli mi: tek şube seçili ve alan "Yalnız not" kipinde. "Tümü"de gizlenecek bir şey

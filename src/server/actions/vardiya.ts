@@ -7,6 +7,7 @@ import type { DraftResult, DraftWeekInput } from "@/lib/vardiya-taslak";
 import { requireCan } from "@/server/auth/dal";
 import { staffBranchRefusal } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { draftShiftWeek } from "@/server/vardiya/draft";
 import { notifyShiftChanges } from "@/server/vardiya/notify";
 import { saveShiftWeek, shiftLogDetail } from "@/server/vardiya/store";
@@ -45,7 +46,7 @@ export async function saveShiftWeekAction(input: SaveWeekInput): Promise<ActionR
       notifyShiftChanges(r.changes.filter((c) => c.userId !== me.id), r.branch);
       refresh();
     }
-    return { written: r.written, removed: r.removed, summary: r.summary, pdf: pdfHref(r.branch.id, r.monday), after: r.after };
+    return { written: r.written, removed: r.removed, summary: r.summaryDilli[await istekDili()], pdf: pdfHref(r.branch.id, r.monday), after: r.after };
   });
 }
 

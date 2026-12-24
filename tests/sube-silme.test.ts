@@ -89,6 +89,7 @@ test("kütük yardımcıları: silinmemişler, 'Tümü'nün dışındakiler (yab
   assert.deepEqual(tumuDisindakiSubeIdleri([...TR, KE]), yabanciParaSubeIdleri([...TR, KE]), "silinen yokken yabancılarla aynı");
   assert.deepEqual(tumuDisindakiSubeIdleri([...TR, SIL, KE]), ["nairobi", "bodrum"], "ekrandaki sırayla");
   assert.equal(silinenAdi(SIL), "Bodrum (Silinenler'de)");
+  assert.equal(silinenAdi(SIL, "en"), "Bodrum (deleted)");
   assert.equal(silinenAdi(TR[2]), "Kapali");
   assert.equal(SILINENLERDE_CAKISMA("kimlik"), "Bu kimlik Silinenler'deki bir şubede: önce geri alın ya da kalıcı silin");
 });

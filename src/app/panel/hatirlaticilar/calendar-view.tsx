@@ -3,16 +3,17 @@
 import { ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import { useMemo } from "react";
 
-import { money, num } from "@/lib/format";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { longDateTR, monthGrid, monthTitleTR, repeatLabel, shiftMonth } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 
 import { monthTotals, type CalendarEntry } from "./calendar-entries";
+import { odemelerMetin } from "./odemeler-metin";
 import { CategoryWell, categoryOf, DateTile, URGENCY, urgencyOf } from "./payment-ui";
 
 export type { CalendarEntry };
 
-const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+const WEEKDAYS = (soz: typeof odemelerMetin.tr) => [soz.pzt, soz.sal, soz.car, soz.per, soz.cum, soz.cmt, soz.paz];
 
 export function CalendarView({
   month,
@@ -27,6 +28,9 @@ export function CalendarView({
   entries: CalendarEntry[];
   onDay: (date: string) => void;
 }) {
+  const dil = useDil();
+  const soz = useMetin(odemelerMetin);
+  const { money, num } = useBicim();
   const weeks = useMemo(() => monthGrid(month), [month]);
   const byDay = useMemo(() => {
     const m = new Map<string, CalendarEntry[]>();
@@ -40,8 +44,8 @@ export function CalendarView({
     <div>
       <div className="mb-3 flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="text-base leading-6 font-semibold tracking-tight text-ink">{monthTitleTR(month)}</h3>
-          <p className="text-[13px] text-ink-mute tabular">{count ? `${num(count)} ödeme · ${money(total)}` : "Bu ayda ödeme yok"}</p>
+          <h3 className="text-base leading-6 font-semibold tracking-tight text-ink">{monthTitleTR(month, dil)}</h3>
+          <p className="text-[13px] text-ink-mute tabular">{count ? soz.odeme4(num(count), money(total)) : soz.buAydaOdemeYok}</p>
         </div>
         {month !== thisMonth ? (
           <button
@@ -49,13 +53,13 @@ export function CalendarView({
             onClick={() => onMonth(thisMonth)}
             className="h-11 cursor-pointer rounded-full bg-surface px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:h-9"
           >
-            Bugün
+            {soz.bugun}
           </button>
         ) : null}
         <button
           type="button"
           onClick={() => onMonth(shiftMonth(month, -1))}
-          aria-label="Önceki ay"
+          aria-label={soz.oncekiAy}
           className="flex size-11 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
         >
           <ChevronLeft size={18} />
@@ -63,7 +67,7 @@ export function CalendarView({
         <button
           type="button"
           onClick={() => onMonth(shiftMonth(month, 1))}
-          aria-label="Sonraki ay"
+          aria-label={soz.sonrakiAy}
           className="flex size-11 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
         >
           <ChevronRight size={18} />
@@ -72,13 +76,13 @@ export function CalendarView({
 
       <div className="-mx-1 rounded-card bg-surface p-1 ring-1 ring-line sm:mx-0 sm:p-2">
         <div className="grid grid-cols-7 pb-1" aria-hidden="true">
-          {WEEKDAYS.map((d, i) => (
+          {WEEKDAYS(soz).map((d, i) => (
             <span key={d} className={cn("py-1 text-center text-[11px] font-medium text-ink-mute", i >= 5 && "text-ink-quiet")}>
               {d}
             </span>
           ))}
         </div>
-        <div role="grid" aria-label={monthTitleTR(month)} className="grid gap-y-0.5">
+        <div role="grid" aria-label={monthTitleTR(month, dil)} className="grid gap-y-0.5">
           {weeks.map((week) => (
             <div key={week[0]} role="row" className="grid grid-cols-7 sm:gap-0.5">
               {week.map((date) => {
@@ -86,7 +90,7 @@ export function CalendarView({
                 const outside = !date.startsWith(month);
                 const isToday = date === today;
                 const sum = list.reduce((a, e) => a + (e.item.amount ?? 0), 0);
-                const label = `${longDateTR(date)}${list.length ? ` · ${list.length} ödeme${sum ? ` · ${money(sum)}` : ""}` : ""}`;
+                const label = soz.gunEtiketi(longDateTR(date, dil), list.length, sum ? money(sum) : null);
                 return (
                   <button
                     key={date}
@@ -138,21 +142,21 @@ export function CalendarView({
         </div>
       </div>
 
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-xs text-ink-mute" aria-label="Renkler">
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-xs text-ink-mute" aria-label={soz.renkler}>
         <li className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-bad" aria-hidden="true" /> Gecikti
+          <span className="size-2 rounded-full bg-bad" aria-hidden="true" /> {soz.gecikti}
         </li>
         <li className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-brass-500" aria-hidden="true" /> Bugün
+          <span className="size-2 rounded-full bg-brass-500" aria-hidden="true" /> {soz.bugun}
         </li>
         <li className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-brass-300" aria-hidden="true" /> 7 gün içinde
+          <span className="size-2 rounded-full bg-brass-300" aria-hidden="true" /> {soz.n7GunIcinde}
         </li>
         <li className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-ink-quiet" aria-hidden="true" /> Daha sonra
+          <span className="size-2 rounded-full bg-ink-quiet" aria-hidden="true" /> {soz.dahaSonra}
         </li>
         <li className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full border border-ink-quiet" aria-hidden="true" /> Sıradaki tekrarlar
+          <span className="size-2 rounded-full border border-ink-quiet" aria-hidden="true" /> {soz.siradakiTekrarlar}
         </li>
       </ul>
     </div>
@@ -161,8 +165,11 @@ export function CalendarView({
 
 /** Gün sayfasında öngörülen (henüz sırası gelmemiş) dönem: yalnız bilgi */
 export function ForecastRow({ entry }: { entry: CalendarEntry }) {
+  const dil = useDil();
+  const soz = useMetin(odemelerMetin);
+  const { money } = useBicim();
   const { item } = entry;
-  const repeat = repeatLabel(item.repeat, entry.date, entry.anchorDate);
+  const repeat = repeatLabel(item.repeat, entry.date, entry.anchorDate, dil);
   return (
     <li className="flex items-start gap-3 rounded-card bg-panel/70 p-3 ring-1 ring-line ring-inset">
       <DateTile date={entry.date} daysLeft={item.daysLeft} muted />
@@ -176,7 +183,7 @@ export function ForecastRow({ entry }: { entry: CalendarEntry }) {
             </span>
           ) : null}
         </p>
-        <p className="mt-0.5 text-xs text-ink-mute">Sıradaki tekrar; önceki dönem ödendi işaretlenince listeye gelir.</p>
+        <p className="mt-0.5 text-xs text-ink-mute">{soz.siradakiTekrarOncekiDonem}</p>
       </div>
       <span className="text-[15px] font-semibold whitespace-nowrap text-ink-soft tabular">{item.amount !== null ? money(item.amount) : "–"}</span>
     </li>

@@ -6,6 +6,8 @@
 // ve işletme geneli e-posta L'Affogato markalı (bugünkü gibi, bayt bayt). Dil değişmez (Türkçe). Saf
 // (tests/eposta-marka.test.ts).
 
+import type { Dil } from "./dil";
+import { markaMetin } from "./marka-metin";
 import { kimlikZorunlu } from "./sube-tipi";
 
 /** `laffogato`: kafelerin markası (varsayılan); `asil`: panelin kendi adı (mağaza ve yurt dışı şubesi) */
@@ -40,6 +42,8 @@ export function hesapMarkasiOf(branches: Parameters<typeof epostaMarkasiOf>[0], 
 
 /** Metnin başındaki işletme satırı ("L'Affogato · 21.12.2026") */
 export const MARKA_ADI: Record<EpostaMarkasi, string> = { laffogato: "L'Affogato", asil: "Asil yönetim paneli" };
+/** Aynı ad belgenin dilinde (aylık PDF, vardiya planı); kafelerin markası iki dilde aynı */
+export const markaAdi = (marka: EpostaMarkasi, dil: Dil): string => (marka === "asil" ? markaMetin(dil).panelAdi : MARKA_ADI[marka]);
 /** Panelin adının gövdesi: "… yönetim paneline davet edildiniz" (ek çağıranda) */
 export const MARKA_YONETIM_PANELI: Record<EpostaMarkasi, string> = { laffogato: "L'Affogato yönetim panel", asil: "Asil yönetim panel" };
 /** Konuda kısa adı: "… paneline davetlisiniz" (ek çağıranda) */

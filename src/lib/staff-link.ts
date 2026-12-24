@@ -13,7 +13,9 @@
 //   denetimi ve yazımı bir işlem kilidi altında yapar (src/server/data/staff-links.ts lockStaffLinks).
 // - Maaş satırına bağlı hesap silinemez (denetim bulgusu 47; src/server/actions/settings.ts deleteUser): pasif yapılır.
 
+import type { Dil } from "@/lib/dil";
 import type { MonthRange } from "./calc/types";
+import { ayDegeriMetin } from "./month-settings-metin";
 
 /**
  * Maaşlar'ın seçicisinin seçenekleri (src/server/data/staff-links.ts): panel hesapları ve Vardiya'da hesabı olmadan
@@ -56,12 +58,13 @@ const samePerson = (a: LinkRow, b: LinkRow) =>
  * Bağlantı çakışması: aynı hesaba / ada bağlı, aralığı çakışan başka bir satır varsa ret metni; yoksa null. `others`
  * kendisi dışındaki satırlar (aynı kayıt listesindeki yeni değerleriyle)
  */
-export function linkConflict(self: LinkRow, others: readonly LinkRow[]): string | null {
+export function linkConflict(self: LinkRow, others: readonly LinkRow[], dil: Dil = "tr"): string | null {
+  const m = ayDegeriMetin(dil);
   if (self.userId === null && self.personRef === null) return null;
   const hit = others.find((o) => o.id !== self.id && samePerson(self, o) && rangesOverlap(self, o));
   if (!hit) return null;
-  const what = self.userId !== null ? "Bu hesap" : "Bu Vardiya kişisi";
-  return `${self.name}: ${what} aynı şubede ve aynı aylarda "${hit.name}" maaş satırına bağlı. Bir kişi bir şubede aynı ayda tek satıra bağlanır; önce o satırın bağlantısını kaldırın ya da bitiş ayını girin.`;
+  const what = self.userId !== null ? m.buHesap : m.buVardiyaKisisi;
+  return m.ayniSubedeVeAyni(self.name, what, hit.name);
 }
 
 /** Seçicinin değeri: "u:<id>", "n:<ad>" ya da "" (bağlı değil) */
@@ -83,7 +86,8 @@ export function parseLinkValue(v: string): { userId: number | null; personRef: s
  * part-time'ın çağrıldığı gün Vardiya'dan sayılamaz, bütün aylardaki ücreti 0'a düşer; tam zamanlının AsilPOS yemek kartı
  * günü de bağlantıyı kaybeder. Ayrılan kişinin hesabı pasif yapılır: giriş kapanır, bağlantı ve geçmiş aylar kalır
  */
-export function linkedDeleteText(names: readonly string[]): string {
+export function linkedDeleteText(names: readonly string[], dil: Dil = "tr"): string {
+  const m = ayDegeriMetin(dil);
   const list = names.map((n) => `“${n}”`).join(", ");
-  return `Bu hesap Maaşlar'da ${list} ${names.length > 1 ? "satırlarına" : "satırına"} bağlı; silinirse Vardiya günleri o satıra sayılmaz, part-time ücreti geçmiş aylarda da 0'a düşer. Silmek yerine hesabı pasif yapın.`;
+  return m.buHesapMaaslarDa(list, names.length > 1 ? m.satirlarina : m.satirina);
 }

@@ -31,6 +31,8 @@ import {
   type CashPlanInput,
   type PlanLine,
 } from "../src/lib/cash-plan";
+import { turkceKalanlar } from "../src/lib/dil/terimler";
+import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { DEFAULT_PAYROLL_SETTINGS } from "../src/lib/bordro/settings";
 import { MEAL_LIMIT } from "../src/lib/commission/report";
 import { paidFixedRates } from "../src/lib/bordro/stopaj";
@@ -127,7 +129,7 @@ test("dilimler: 6 × 7 gün, ilki bugün; başlık ve aralık metni; ufuk Ödeme
   assert.equal(p.weeks[5].to, END);
   assert.equal(p.end, END);
   for (const w of p.weeks) assert.equal(daysBetween(w.from, w.to), 6);
-  assert.deepEqual([0, 1, 2, 5].map(weekTitle), ["Bu hafta", "Gelecek hafta", "3. hafta", "6. hafta"]);
+  assert.deepEqual([0, 1, 2, 5].map((i) => weekTitle(i)), ["Bu hafta", "Gelecek hafta", "3. hafta", "6. hafta"]);
   // Gün ile ay arasında bölünmez boşluk
   assert.equal(rangeText("2026-10-22", "2026-10-28"), "22–28\u00a0Eki");
   assert.equal(rangeText("2026-10-29", "2026-11-04"), "29\u00a0Eki – 4\u00a0Kas");
@@ -863,7 +865,7 @@ test("ekran: yalnız yönetici; menüde (⌘K) Para grubunda, telefonda başlı�
   assert.match(dash, /areaScope\("nakit"\),\s*model\.ds\.branchView \? null : model,\s*\]\)[\s\S]*?\.then\(\(\[area, firmModel\]\) =>\s*(?:\/\/ para-ağacı: [^\n]+\n\s*)?loadAreaCashPlan\(area, \{\s*model: firmModel \?\? undefined,\s*upcoming,\s*own: !tumuMu\(scope\) && area === scope \? \{ scope, model, upcoming: paymentsArea === area \? \(branchPayments \?\? undefined\) : undefined \} : undefined,\s*\}\),\s*\)\s*\.catch\(\(\) => null\)/);
   // Şubenin modeli ve ödemeleri yalnız aynı kapsamdaysa yeniden kullanılır (G1)
   assert.match(read("src/server/data/cash-plan.ts"), /const reuse = company\.own\?\.scope === area \? company\.own : undefined;/);
-  assert.match(page, /const area = await areaScope\("nakit"\);\s*const \{ model, view, flow \} = await loadAreaCashPlan\(area\);/);
+  assert.match(page, /const area = await areaScope\("nakit"\);\s*const \{ model, view, flow \} = await loadAreaCashPlan\(area, \{ dil \}\);/);
   // Firmanın planı (bakiye ve İşletme geneli satırları) "Tümü" kapsamında okunur
   assert.match(read("src/server/data/cash-plan.ts"), /const firm = await withBranchScope\(ALL_BRANCHES, async \(\) => \{/);
   // db:reset nakit planının durumunu siler (sabit gider kimlikleri baştan sayar)
@@ -1135,4 +1137,33 @@ test("satışlar: ödenmez Z'nin içindeyse günlük satışa girmez; kart payı
     [{ id: "tuzla", name: "Tuzla", active: true }],
   );
   assert.deepEqual([row.offRevenue, row.payments], [100, 900]);
+});
+
+test("dil: satırlar, tahminler ve notlar kişinin dilinde; dil verilmezse Türkçe, tutarlar iki dilde aynı", () => {
+  const over: Partial<CashPlanInput> = {
+    opening: { amount: 1_000, date: TODAY },
+    cashReports: Array.from({ length: 28 }, (_, i) => ({ date: addDays(TODAY, -1 - i), zTotal: 12_345, card: 9_000, mealCard: 0 })),
+    online: { month: "2026-10", perDay: 500 },
+    closedDays: ["2026-10-25"],
+    invoices: [{ ...invoice(1, "2026-10-20", 5_000, "Ornek"), detail: "Invoice 1" }],
+    reminders: [rem({ title: "KDV", kind: "vergi", amount: null })],
+    months: monthsWith([
+      { id: 1, name: "Rent", period: "aylik", amount: 100_000, vatRate: 0, withholding: "kira" as never, withholdingRate: 0.2 },
+      { id: 2, name: "Internet", period: "aylik", amount: 1_000, vatRate: 0.2 },
+    ]),
+  };
+  const [tr, en] = [buildCashPlan(input(over)), buildCashPlan(input({ ...over, dil: "en" }))];
+  assert.deepEqual(en.totals, tr.totals);
+  const opts = { komisyon: 0.025, acikGun: 26, invoiceTermDays: 30 };
+  assert.deepEqual(planNotes(en, opts, "en").map((n) => n.key), planNotes(tr, opts).map((n) => n.key));
+  const yazilar = [
+    ...lines(en).flatMap((l) => [lineLabel(l, "en"), l.detail ?? ""]),
+    ...en.estimates.flatMap((e) => [e.title, e.note ?? ""]),
+    ...planNotes(en, opts, "en").flatMap((n) => [n.title, n.text]),
+    ...en.weeks.map((w) => `${weekTitle(w.index, "en")} ${rangeText(w.from, w.to, "en")}`),
+  ];
+  assert.deepEqual(yazilar.filter((x) => turkceKalanlar(x, TURKCE_ASCII).length), []);
+  assert.ok(yazilar.some((x) => /^Salaries \(\w+, estimated\)$/.test(x)), yazilar.join("\n"));
+  assert.ok(yazilar.some((x) => /^Rent 100,000\s₺ gross · 20% withholding tax taken off the payment · paid 80,000\s₺/.test(x.replace(/^.*?; /, ""))), yazilar.join("\n"));
+  assert.equal(rangeText("2026-10-29", "2026-11-04", "en").replaceAll("\u00a0", " "), "29 Oct – 4 Nov");
 });

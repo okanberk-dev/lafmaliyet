@@ -412,7 +412,7 @@ const shiftCells: OpApplier<ShiftArgs, { cells: string[] }> = {
   },
   async undo(args, before, data) {
     const { cells } = shiftUndo.parse(data);
-    const now = (await personCells(args.branchId, args.monday, args.ref)).map(formatShiftCell);
+    const now = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c));
     if (now.some((c, i) => c !== cells[i])) return fail("Bu kişinin vardiyası bu arada değişmiş; Vardiya ekranında bakın.");
     const r = await writeWeek(args, before.cells, cells);
     return notOk(r) ? r : { ok: true, message: "Eski vardiya geri yazıldı." };

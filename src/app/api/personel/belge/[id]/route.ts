@@ -1,11 +1,14 @@
 import { connection, type NextRequest } from "next/server";
 
+import { cozHata } from "@/lib/dil/hata";
 import { contentDisposition } from "@/lib/documents";
+import { belgeOrtakMetin } from "@/lib/staff-docs-metin";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { DOC_NOT_FOUND_TEXT, readStaffDocFile } from "@/server/staff-docs";
-import { UserError } from "@/server/user-error";
+import { UserError, userErrorMetni } from "@/server/user-error";
 
 /**
  * Personel belgesinin dosyası (yalnız yönetici; docs/PERSONEL-BELGE.md):
@@ -17,18 +20,20 @@ import { UserError } from "@/server/user-error";
  */
 export const GET = kapsamliRota(async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await connection();
+  const dil = await istekDili();
+  const m = belgeOrtakMetin(dil);
   const me = await getCurrentUser();
   // yönetici-kapsamı: sube kişinin şubesi belge okunurken denetlenir (readStaffDocFile); başka şubeninki bulunamadı
   const kapsamKapali = kapsamKapisi(me, "sube");
   if (kapsamKapali) return kapsamKapali;
-  if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
+  if (!me) return Response.json({ error: m.oturumKapanmis }, { status: 401 });
   // yönetici-kapsamı: sube müdür ve personele kapalı uç
-  if (me.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
+  if (me.role !== "admin") return Response.json({ error: m.yoneticiGirisiGerekli }, { status: 403 });
   const id = Number((await params).id);
-  if (!Number.isInteger(id) || id <= 0) return Response.json({ error: DOC_NOT_FOUND_TEXT }, { status: 404 });
+  if (!Number.isInteger(id) || id <= 0) return Response.json({ error: cozHata(DOC_NOT_FOUND_TEXT, dil) }, { status: 404 });
   try {
     const file = await readStaffDocFile(getDb(), id);
-    if (!file) return Response.json({ error: DOC_NOT_FOUND_TEXT }, { status: 404 });
+    if (!file) return Response.json({ error: cozHata(DOC_NOT_FOUND_TEXT, dil) }, { status: 404 });
     const pdf = file.contentType === "application/pdf";
     return new Response(new Uint8Array(file.bytes), {
       headers: {
@@ -41,8 +46,8 @@ export const GET = kapsamliRota(async function GET(request: NextRequest, { param
       },
     });
   } catch (e) {
-    if (e instanceof UserError) return Response.json({ error: e.message }, { status: 503 });
+    if (e instanceof UserError) return Response.json({ error: userErrorMetni(e, dil) }, { status: 503 });
     console.error("[personel-belge] okunamadı", id, e instanceof Error ? e.message : e);
-    return Response.json({ error: "Belge açılamadı; biraz sonra yeniden deneyin." }, { status: 500 });
+    return Response.json({ error: m.belgeAcilamadi }, { status: 500 });
   }
 });

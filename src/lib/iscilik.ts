@@ -12,29 +12,32 @@
 // bakış'ın günlük cirosu) ayın KDV hariç / KDV dahil oranıyla çevrilir; ayın günlerinin toplamı Gelir-gider'in cirosudur.
 // Verisi olmayan gün (kasa raporu, AsilPOS gün sonu ya da föy yok) sıfır sayılmaz: oran yalnız cirosu bilinen günlerden.
 
+import type { Dil } from "./dil";
+import { zMetin } from "./dil/hata";
+import { ortakBicim } from "./dil/ortak-bicim";
+import { iscilikMetin } from "./iscilik-metin";
 import { addDays, monthShortTR } from "./reminders";
 
-const WEEKDAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"] as const;
+const WEEKDAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"] as const; // dil-sabit: Türkçe gün kısaltmaları
 
 /** Günün satırı: "3 Kas Pzt" */
-export function dayLabel(date: string): string {
+export function dayLabel(date: string, dil: Dil = "tr"): string {
   const [y, m, d] = date.split("-").map(Number);
-  return `${d} ${monthShortTR(date)} ${WEEKDAY_SHORT[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}`;
+  if (dil === "en") return `${d} ${monthShortTR(date, dil)} ${ortakBicim(dil).gunAdi(date).slice(0, 3)}`;
+  return `${d} ${monthShortTR(date, dil)} ${WEEKDAY_SHORT[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}`;
 }
 
 /** Haftanın satırı: "3–9 Kas", ay değişirse "27 Eki – 2 Kas" */
-export function weekLabel(from: string, to: string): string {
+export function weekLabel(from: string, to: string, dil: Dil = "tr"): string {
   const d = (x: string) => Number(x.slice(8, 10));
-  if (from === to) return `${d(from)} ${monthShortTR(from)}`;
-  return from.slice(0, 7) === to.slice(0, 7) ? `${d(from)}–${d(to)} ${monthShortTR(to)}` : `${d(from)} ${monthShortTR(from)} – ${d(to)} ${monthShortTR(to)}`;
+  if (from === to) return `${d(from)} ${monthShortTR(from, dil)}`;
+  return from.slice(0, 7) === to.slice(0, 7) ? `${d(from)}–${d(to)} ${monthShortTR(to, dil)}` : `${d(from)} ${monthShortTR(from, dil)} – ${d(to)} ${monthShortTR(to, dil)}`;
 }
 
-export const LABOR_METHOD =
-  "Tam zamanlının aylık işveren maliyeti ayın günlerine eşit bölünür, part-time'ın günlük ücreti Vardiya'da çalıştığı güne yazılır (Gelir-gider'in personel kuralı); ciro KDV hariç.";
+export const LABOR_METHOD = zMetin(iscilikMetin, (m) => m.tamZamanlininAylikIsveren);
 
 /** Kişisel ücreti görmeyen rolün (müdür; docs/ROLLER.md) yöntemi: `withoutDayWages` */
-export const LABOR_METHOD_NO_WAGES =
-  "Yalnız aylık ücretler: tam zamanlının aylık işveren maliyeti ve part-time'ın aylık ek ödemesi ayın günlerine eşit bölünür. Part-time'ın günlük ücreti kişisel ücrettir, sayılmaz; tutar yazılmaz, yalnız oran. Ciro KDV hariç.";
+export const LABOR_METHOD_NO_WAGES = zMetin(iscilikMetin, (m) => m.yalnizAylikUcretlerTam);
 
 /** Ayın bir kişisi (o ayın maaşıyla; Gelir-gider'in personnelFor satırı) */
 export interface LaborPerson {

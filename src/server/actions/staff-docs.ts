@@ -4,10 +4,12 @@ import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { dateTR, tl } from "@/lib/format";
+import { dilli, zMetin } from "@/lib/dil/hata";
+import { dateTR, tl } from "@/lib/format"; // dil-sabit: işlem geçmişi Türkçe
 import { ADVANCE_KIND_LABEL } from "@/lib/staff-advances";
 import { DOC_KINDS, docTitle, MAX_DOC_BYTES } from "@/lib/staff-docs";
 import { todayTR } from "@/lib/reminders";
+import { belgeOrtakMetin } from "@/lib/staff-docs-metin";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
@@ -33,7 +35,7 @@ const zOptDate = z
   .pipe(zDate.nullable());
 
 const docSchema = z.object({
-  kind: z.enum(DOC_KINDS as [string, ...string[]], { message: "Belge türü seçin" }),
+  kind: z.enum(DOC_KINDS as [string, ...string[]], { message: zMetin(belgeOrtakMetin, (m) => m.belgeTuruSecin) }),
   label: zOptText(80),
   issuedOn: zOptDate,
   validUntil: zOptDate,
@@ -49,7 +51,7 @@ const formText = (form: FormData, key: string) => {
 export async function addStaffDocument(form: FormData) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
-    const staffId = z.coerce.number({ message: "Kişi seçin" }).int().positive("Kişi seçin").parse(formText(form, "kisi"));
+    const staffId = z.coerce.number({ message: zMetin(belgeOrtakMetin, (m) => m.kisiSecin) }).int().positive(zMetin(belgeOrtakMetin, (m) => m.kisiSecin)).parse(formText(form, "kisi"));
     const data = docSchema.parse({
       kind: formText(form, "tur"),
       label: formText(form, "ad"),
@@ -60,11 +62,11 @@ export async function addStaffDocument(form: FormData) {
     const raw = form.get("dosya");
     let file: { bytes: Uint8Array; name: string | null } | null = null;
     if (raw instanceof File && raw.size > 0) {
-      if (raw.size > MAX_DOC_BYTES) throw new UserError("Dosya 4 MB'tan büyük; fotoğrafı küçültüp yeniden deneyin.");
+      if (raw.size > MAX_DOC_BYTES) throw new UserError(dilli(belgeOrtakMetin, (m) => m.dosya4MbTan));
       file = { bytes: new Uint8Array(await raw.arrayBuffer()), name: raw.name || null };
     }
     const saved = await addStaffDoc(getDb(), me, { staffId, ...data }, file);
-    await logActivity(me, "Personel belgesi eklendi", `${saved.staffName} · ${docTitle(data)}${data.validUntil ? ` · bitiş ${dateTR(data.validUntil)}` : ""}${file ? " · dosyalı" : ""}`);
+    await logActivity(me, "Personel belgesi eklendi", `${saved.staffName} · ${docTitle(data, "tr")}${data.validUntil ? ` · bitiş ${dateTR(data.validUntil)}` : ""}${file ? " · dosyalı" : ""}`);
     refresh();
     return { id: saved.id };
   });
@@ -77,7 +79,7 @@ export async function updateStaffDocument(id: number, input: z.input<typeof docS
     const docId = z.number().int().positive().parse(id);
     const data = docSchema.parse(input);
     const saved = await updateStaffDoc(getDb(), docId, data);
-    await logActivity(me, "Personel belgesi düzeltildi", `${saved.staffName} · ${docTitle(data)}${data.validUntil ? ` · bitiş ${dateTR(data.validUntil)}` : " · süresiz"}`);
+    await logActivity(me, "Personel belgesi düzeltildi", `${saved.staffName} · ${docTitle(data, "tr")}${data.validUntil ? ` · bitiş ${dateTR(data.validUntil)}` : " · süresiz"}`);
     refresh();
     return null;
   });
@@ -88,16 +90,16 @@ export async function deleteStaffDocument(id: number) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const gone = await deleteStaffDoc(getDb(), z.number().int().positive().parse(id));
-    await logActivity(me, "Personel belgesi silindi", `${gone.staffName} · ${docTitle(gone)}`);
+    await logActivity(me, "Personel belgesi silindi", `${gone.staffName} · ${docTitle(gone, "tr")}`);
     refresh();
     return null;
   });
 }
 
 const advanceSchema = z.object({
-  staffId: z.number({ message: "Kişi seçin" }).int().positive("Kişi seçin"),
-  kind: z.enum(["avans", "kesinti"], { message: "Hareket türü seçin" }),
-  amount: z.number({ message: "Tutar girin" }).finite("Geçersiz tutar"),
+  staffId: z.number({ message: zMetin(belgeOrtakMetin, (m) => m.kisiSecin) }).int().positive(zMetin(belgeOrtakMetin, (m) => m.kisiSecin)),
+  kind: z.enum(["avans", "kesinti"], { message: zMetin(belgeOrtakMetin, (m) => m.hareketTuruSecin) }),
+  amount: z.number({ message: zMetin(belgeOrtakMetin, (m) => m.tutarGirin) }).finite(zMetin(belgeOrtakMetin, (m) => m.gecersizTutar)),
   date: zDate,
   note: zOptText(200),
 });

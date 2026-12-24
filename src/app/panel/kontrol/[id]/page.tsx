@@ -3,24 +3,28 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
+import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { BRANCH_PARAM } from "@/lib/branches";
 import { ANSWER_GRACE_MIN, branchLockAllows, checklistDay, checklistHref, clockInstant, listTitle, nowBusinessMinute, ortakListeSubeleri, RUN_BRANCH_QUESTION, sharedListName } from "@/lib/checklists";
+import { cozHata } from "@/lib/dil/hata";
 import { addDays, longDateTR } from "@/lib/reminders";
 import { adminActor } from "@/lib/roles";
 import { kapsamliMi, kontrolKaydiAcik } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { gorunurSubeler } from "@/server/branch-scope";
 import { checklistRunBranch, loadRunView } from "@/server/data/checklists";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { photoStorage } from "@/server/storage/photos";
 
 import { TodayRefresh } from "../../bugun/today-refresh";
 import { RunForm } from "./run-form";
 
-export const metadata: Metadata = { title: "Kontrol listesi" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => kontrolMetin(dil).kontrolListesi);
 
 /**
  * Bir listeyi doldurma (telefonda): bugünün (iş günü) kaydı, maddeler bölüm bölüm; her yanıt dokunulduğu an kaydedilir
@@ -31,12 +35,25 @@ export const metadata: Metadata = { title: "Kontrol listesi" };
  * "Tümü"de birden çok şube açıkken önce "Hangi şubenin listesi?" sorulur. Kilitsiz personel (şubesiz ya da kafe şubesi
  * pasif) mağaza ve yurt dışı şubesinin listesini açmaz, şube sorusunda o şubelerin düğmesi yok (KP-56 kural b).
  */
-export default function ChecklistRunPage({ params, searchParams }: PageProps<"/panel/kontrol/[id]">) {
+export default function ChecklistRunPage(props: PageProps<"/panel/kontrol/[id]">) {
+  return (
+    <Suspense fallback={<PageSkeleton rows={6} />}>
+      <DilKoku>
+        <DilliSayfa {...props} />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa({ params, searchParams }: PageProps<"/panel/kontrol/[id]">) {
+  const dil = await istekDili();
+  const m = kontrolMetin(dil);
   return (
     <Suspense
       fallback={
         <>
-          <PageHeader path="/panel/kontrol" role="staff" title="Kontrol listesi" description="Yükleniyor…" />
+          <PageHeader path="/panel/kontrol" role="staff" title={m.kontrolListesi} description={m.yukleniyor} dil={dil} />
           <PageSkeleton rows={6} />
         </>
       }
@@ -46,12 +63,17 @@ export default function ChecklistRunPage({ params, searchParams }: PageProps<"/p
   );
 }
 
-const ADMIN_HINT: Record<string, string> = {
-  "Bu liste kapalı.": "Listeyi Listeleri düzenle ekranından açabilirsiniz.",
-  "Bu listede madde yok.": "Maddeleri Listeleri düzenle ekranından ekleyin.",
-};
+// Anahtar: deponun ret nedeni (loadRunView), ekranda yazılmaz
+const ADMIN_HINT = (m: typeof kontrolMetin.tr): Record<string, string> => ({
+  // dil-sabit: ret nedeninin anahtarı
+  "Bu liste kapalı.": m.listeyiListeleriDuzenleEkranindan,
+  // dil-sabit: ret nedeninin anahtarı
+  "Bu listede madde yok.": m.maddeleriListeleriDuzenleEkranindan,
+});
 
 async function RunContent({ params, searchParams }: { params: PageProps<"/panel/kontrol/[id]">["params"]; searchParams: PageProps<"/panel/kontrol/[id]">["searchParams"] }) {
+  const dil = await istekDili();
+  const m = kontrolMetin(dil);
   const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // yönetici-kapsamı: sube listenin ve kaydın şubesi aşağıda (kontrolKaydiAcik)
   const admin = user.role === "admin";
@@ -84,10 +106,10 @@ async function RunContent({ params, searchParams }: { params: PageProps<"/panel/
   if (view.branchId === null) {
     return (
       <>
-        <PageHeader path="/panel/kontrol" role={user.role} title={listTitle(view.name)} description={RUN_BRANCH_QUESTION} />
+        <PageHeader path="/panel/kontrol" role={user.role} title={listTitle(view.name, dil)} description={cozHata(RUN_BRANCH_QUESTION, dil)} dil={dil} />
         <EmptyState
-          title={RUN_BRANCH_QUESTION}
-          description="Bu liste bütün şubelerin; her şube kendi listesini doldurur. Şubeyi seçin."
+          title={cozHata(RUN_BRANCH_QUESTION, dil)}
+          description={m.buListeButunSubelerin}
           action={
             <div className="flex flex-wrap justify-center gap-2">
               {physical.map((b) => (
@@ -110,29 +132,31 @@ async function RunContent({ params, searchParams }: { params: PageProps<"/panel/
   const grace = view.day !== today;
   // Bütün şubelerin listesi birden çok şube açıkken şubenin adıyla ("Marina · Açılış listesi")
   const branchName = shared && physical.length > 1 ? (physical.find((b) => b.id === chosen)?.name ?? chosen) : null;
-  const title = listTitle(sharedListName(view.name, branchName));
-  const header = <PageHeader path="/panel/kontrol" role={user.role} title={title} description={`${longDateTR(view.day)} · ${view.opensAt} – ${view.dueAt}`} />;
+  const title = listTitle(sharedListName(view.name, branchName), dil);
+  const header = <PageHeader path="/panel/kontrol" role={user.role} title={title} description={`${longDateTR(view.day, dil)} · ${view.opensAt} – ${view.dueAt}`} dil={dil} />;
   const back = (
     <ButtonLink href="/panel/kontrol" variant="ghost" size="sm">
-      <ArrowLeft size={14} aria-hidden="true" /> Kontrol listeleri
+      <ArrowLeft size={14} aria-hidden="true" /> {m.kontrolListeleri}
     </ButtonLink>
   );
 
   if (view.refusal) {
     const hint =
+      // dil-sabit: deponun ret nedeni ve anahtarı, ekranda cozHata ile yazılır
       view.refusal === "Bu liste bugün yok."
-        ? view.absent === "yarından"
-          ? "Liste bugünün saat aralığı açıldıktan sonra eklendi ya da açıldı; yarından itibaren doldurulur."
+        ? // dil-sabit: absentReason anahtarı
+          view.absent === "yarından"
+          ? m.listeBugununSaatAraligi
           : admin
-            ? "Günleri Listeleri düzenle ekranından değiştirebilirsiniz."
+            ? m.gunleriListeleriDuzenleEkranindan
             : undefined
         : admin
-          ? ADMIN_HINT[view.refusal]
+          ? ADMIN_HINT(m)[view.refusal]
           : undefined;
     return (
       <>
         {header}
-        <EmptyState title={view.refusal} description={hint} action={back} />
+        <EmptyState title={cozHata(view.refusal, dil)} description={hint} action={back} />
       </>
     );
   }
@@ -144,7 +168,7 @@ async function RunContent({ params, searchParams }: { params: PageProps<"/panel/
       <TodayRefresh at={clockInstant(addDays(view.day, 1), "05:30").getTime()} renderedAt={now.toISOString()} />
       {view.template.description ? <p className="-mt-3 mb-5 max-w-3xl text-sm leading-6 text-ink-mute">{view.template.description}</p> : null}
       {grace ? (
-        <Notice tone="warn" className="mb-4" title="Dünün listesi: 05:30'a kadar bitirilebilir" text="Yeni gün 05:00'te başladı." />
+        <Notice tone="warn" className="mb-4" title={m.dununListesi0530} text={m.yeniGun0500} />
       ) : null}
       <RunForm
         key={`${tid}:${view.day}:${chosen}`}

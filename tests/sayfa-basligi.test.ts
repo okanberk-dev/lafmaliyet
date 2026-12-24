@@ -82,7 +82,7 @@ test("bir ekran bir ad: kenar çubuğu, H1, sekme başlığı, palet ve telefon 
     assert.equal(palette.find((i) => i.href === href)?.label, cmd, `${href} palet`);
     assert.equal(mobileTitleFor(href), phone, `${href} telefon`);
     const page = read(`src/app${href}/page.tsx`);
-    assert.match(page, new RegExp(`export const metadata: Metadata = \\{ title: "${h1}" \\};`), `${href} metadata.title`);
+    assert.match(page, new RegExp(`export const metadata: Metadata = \\{ title: "${h1}" \\};|sayfaBasligi\\(\\(dil\\) => "${h1}"\\)`), `${href} metadata.title`);
   }
   // H1'ler: sabit ya da doğrudan başlıkta
   assert.match(read("src/app/panel/tutarlilik/page.tsx"), /const TITLE = "Tutarlılık";/);
@@ -245,7 +245,7 @@ test("§8: yeni açıklamalar tek cümle, en çok 100 harf; eski uzun metin ⓘ'
   // Yöneticinin "Nasıl çalışır?"u: başlıkta ⓘ; personelin ekranında yönetici kavramı içeren `more` yok
   const header = read("src/components/panel/page-header.tsx");
   assert.match(header, /<InfoTip text=\{more\} label="Nasıl çalışır\?" \/>/);
-  assert.match(read("src/app/panel/karaoke/page.tsx"), /more=\{role === "admin" \? MORE : undefined\}/);
+  assert.match(read("src/app/panel/karaoke/page.tsx"), /more=\{role === "admin" \? "Yeni rezervasyonda zil çalar; [^"]+" : undefined\}/);
   const kasa = read("src/app/panel/kasa/page.tsx");
   // Personel: AsilPOS'un otomatik gününde yalnız fotoğrafı isteyen cümle (ASILPOS_STAFF_DESCRIPTION), öteki günlerde eskisi
   assert.match(kasa, /if \(!can\(user\.role, "kasa\.rakam"\)\) return \(await staffAsilposDescription\(searchParams\)\) \?\? "Kapanışta Z raporunu alın, kasadaki nakdi sayın ve buraya girin\.";/);

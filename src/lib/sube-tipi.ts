@@ -1,3 +1,6 @@
+import type { Dil } from "./dil";
+import { belgeOrtakMetin } from "./staff-docs-metin";
+
 /**
  * Şube tipi (KP-2, KP-43; kasa deposu docs/03-ENTEGRASYON.md §4i "Şube profili"): şubenin ülkesi, para birimi, iş türü,
  * perakendenin sektörü, varsayılan dili, sahipliği ve tipin özellik kataloğu tek kayıtta. İş türü, sektör ve ülke listesi
@@ -676,8 +679,8 @@ export function varsayilanSubeyeOrtukBaglanir(sube: SubeTipi): boolean {
  * şubenin tipinde kapalıysa (ülkesi TR olmayan şube) sessiz çıkmaz olmasın diye nereden eklendiği ve maaşın Türkiye'nin
  * SGK oranlarıyla hesaplandığı söylenir; öbür şubelerde metin bugünkü gibi
  */
-export function calisanYokMetni(ne: "belge" | "avans", tip: SubeTipi | null | undefined): string {
-  const sonu = ne === "belge" ? "belgeleri burada kişi kişi girilir." : "avanslar burada kişi kişi tutulur.";
-  if (ekranTipteAcik("/panel/personel", tip)) return `Önce Maaşlar'dan çalışanları ekleyin; ${sonu}`;
-  return `Maaşlar bu şubede kullanılmıyor (Türkiye'deki şubelerde). Çalışan, Tümü görünümünde Maaşlar'dan bu şube seçilerek eklenir; maaşı Türkiye'nin SGK oranlarıyla hesaplanır. Sonra ${sonu}`;
+export function calisanYokMetni(ne: "belge" | "avans", tip: SubeTipi | null | undefined, dil: Dil = "tr"): string {
+  const m = belgeOrtakMetin(dil);
+  const sonu = ne === "belge" ? m.belgelerBuradaGirilir : m.avanslarBuradaTutulur;
+  return ekranTipteAcik("/panel/personel", tip) ? m.onceMaaslardanEkleyin(sonu) : m.maaslarBuSubedeYok(sonu);
 }

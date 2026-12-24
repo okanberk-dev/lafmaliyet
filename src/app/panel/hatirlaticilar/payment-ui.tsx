@@ -29,11 +29,11 @@ import { useCalmMotion } from "@/components/ui/motion";
 import { TONE_ICON } from "@/components/ui/notice";
 import { round2 } from "@/lib/cari/balance";
 import type { Dil } from "@/lib/dil";
-import { dateTR, money, tl } from "@/lib/format";
 import { odemeKartiMetin } from "@/lib/odeme-karti-metin";
+import { kayitliNot } from "@/lib/odemeler-ortak-metin";
 import {
-  CATEGORY_LABEL,
   daysLeftLabel,
+  FIXED_REMINDER_NOTE,
   longDateTR,
   monthShortTR,
   reminderCategory,
@@ -49,6 +49,7 @@ import { restoreInvoicePayment, setInvoicePaid } from "@/server/actions/invoices
 import { markReminderDone, postponeInvoice, postponeReminder, restoreReminder, setInvoiceDueDate } from "@/server/actions/reminders";
 
 import { itemKey } from "./calendar-entries";
+import { odemelerMetin } from "./odemeler-metin";
 import { Sheet, useIsPhone } from "./sheet";
 
 // ---------------------------------------------------------------- Tür ikonu
@@ -103,10 +104,10 @@ export function urgencyOf(daysLeft: number): Urgency {
 }
 
 export const URGENCY: Record<Urgency, { band: string; day: string; text: string; dot: string; ring: string }> = {
-  overdue: { band: "bg-bad text-on-solid", day: "text-bad", text: "text-bad", dot: "bg-bad", ring: "ring-bad/25" },
-  today: { band: "bg-brass-500 text-on-solid", day: "text-brass-700", text: "text-warn", dot: "bg-brass-500", ring: "ring-brass-500/30" },
-  soon: { band: "bg-brass-200 text-brass-900", day: "text-ink", text: "text-brass-800", dot: "bg-brass-300", ring: "ring-line-strong" },
-  later: { band: "bg-panel-deep text-ink-soft", day: "text-ink", text: "text-ink-mute", dot: "bg-ink-quiet", ring: "ring-line-strong" },
+  overdue: { band: "bg-bad text-on-solid", day: "text-bad", text: "text-bad", dot: "bg-bad", ring: "ring-bad/25" }, // dil-sabit: sınıf adları
+  today: { band: "bg-brass-500 text-on-solid", day: "text-brass-700", text: "text-warn", dot: "bg-brass-500", ring: "ring-brass-500/30" }, // dil-sabit: sınıf adları
+  soon: { band: "bg-brass-200 text-brass-900", day: "text-ink", text: "text-brass-800", dot: "bg-brass-300", ring: "ring-line-strong" }, // dil-sabit: sınıf adları
+  later: { band: "bg-panel-deep text-ink-soft", day: "text-ink", text: "text-ink-mute", dot: "bg-ink-quiet", ring: "ring-line-strong" }, // dil-sabit: sınıf adları
 };
 
 /** Takvim yaprağı: üstte kısa ay (aciliyet renginde şerit), altta gün */
@@ -135,14 +136,6 @@ export function DateTile({ date, daysLeft, size = "md", muted }: { date: string;
 
 export type ItemSource = "reminder" | "fixed" | "parasut" | "invoice" | "cari";
 
-export const SOURCE_LABEL: Record<ItemSource, string> = {
-  reminder: "Hatırlatıcı",
-  fixed: "Sabit gider",
-  parasut: "Paraşüt faturası",
-  invoice: "Fatura",
-  cari: "Faturasız borç",
-};
-
 /** Hatırlatıcı mı, sabit giderden mi, Paraşüt'ten gelen fatura mı, faturasız borç mu */
 export function sourceOf(item: UpcomingItem, invoiceSource?: Record<number, string>): ItemSource {
   switch (item.source) {
@@ -151,29 +144,26 @@ export function sourceOf(item: UpcomingItem, invoiceSource?: Record<number, stri
     case "cari":
       return "cari";
     case "reminder":
-      return item.detail?.startsWith("Sabit giderlerden") ? "fixed" : "reminder";
+      return item.detail?.startsWith(FIXED_REMINDER_NOTE) ? "fixed" : "reminder";
     default:
       return unreachable(item.source);
   }
 }
 
 /** Kartın tür etiketi: faturada ve faturasız borçta kaynak ("Paraşüt faturası"), hatırlatıcıda tür ("Kira") */
-export function itemTypeLabel(item: UpcomingItem, source: ItemSource): string {
+export function itemTypeLabel(item: UpcomingItem, source: ItemSource, dil: Dil = "tr"): string {
   switch (item.source) {
     case "invoice":
     case "cari":
-      return SOURCE_LABEL[source];
+      return odemelerMetin(dil).kaynakAdi[source];
     case "reminder":
-      return CATEGORY_LABEL[categoryOf(item)];
+      return odemeKartiMetin(dil).tur[categoryOf(item)];
     default:
       return unreachable(item.source);
   }
 }
 
 export const categoryOf = (i: Pick<UpcomingItem, "kind" | "title">) => reminderCategory(i.kind, i.title);
-
-/** Tutar: küsuratlıysa iki ondalık (12.500,50 ₺), değilse tam (12.500 ₺); toplamlar da aynı biçimde */
-export { money };
 
 /** Yaklaşan bir ödemenin tekil anahtarı (calendar-entries.ts) */
 export { itemKey };
@@ -204,6 +194,7 @@ function undo(run: () => Promise<Result>, dil: Dil = "tr", done = odemeKartiMeti
 export function usePaymentActions(hide: (key: string) => void) {
   const dil = useDil();
   const m = useMetin(odemeKartiMetin);
+  const soz = useMetin(odemelerMetin);
   const { tarih, tl } = useBicim();
   const [inFlight, setInFlight] = useState<ReadonlySet<string>>(() => new Set());
   const busy = useCallback((key: string) => inFlight.has(key), [inFlight]);
@@ -299,16 +290,16 @@ export function usePaymentActions(hide: (key: string) => void) {
   const postpone = (item: UpcomingItem, by: PostponeBy) =>
     start(itemKey(item), async () => {
       hide(itemKey(item));
-      const span = by === "week" ? "1 hafta" : "1 ay";
+      const baslik = soz.ertelendi(item.title, by === "month");
       switch (item.source) {
         case "invoice": {
           const r = await postponeInvoice(item.sourceId, by);
           if (!r.ok) return void toast.error(r.error);
           const { prev } = r.data;
-          toast.success(`${item.title} ${span} ertelendi`, {
-            description: `Yeni vade ${dateTR(r.data.dueDate)}.`,
+          toast.success(baslik, {
+            description: soz.yeniVade(tarih(r.data.dueDate)),
             duration: 8000,
-            action: undo(() => setInvoiceDueDate(item.sourceId, prev)),
+            action: undo(() => setInvoiceDueDate(item.sourceId, prev), dil),
           });
           return;
         }
@@ -316,10 +307,10 @@ export function usePaymentActions(hide: (key: string) => void) {
           const r = await postponeSupplierDebt(item.sourceId, by);
           if (!r.ok) return void toast.error(r.error);
           const { previous } = r.data;
-          toast.success(`${item.title} ${span} ertelendi`, {
-            description: `Yeni vade ${dateTR(r.data.dueDate)}.`,
+          toast.success(baslik, {
+            description: soz.yeniVade(tarih(r.data.dueDate)),
             duration: 8000,
-            action: undo(() => setSupplierDebtDueDate(item.sourceId, previous)),
+            action: undo(() => setSupplierDebtDueDate(item.sourceId, previous), dil),
           });
           return;
         }
@@ -327,10 +318,10 @@ export function usePaymentActions(hide: (key: string) => void) {
           const r = await postponeReminder(item.sourceId, by);
           if (!r.ok) return void toast.error(r.error);
           const { prev, createdId, next, dueDate } = r.data;
-          toast.success(`${item.title} ${span} ertelendi`, {
-            description: next ? `Bu dönem ${dateTR(dueDate)} tarihine alındı; tekrar ${dateTR(next)} tarihinden sürer.` : `Yeni tarih ${dateTR(dueDate)}.`,
+          toast.success(baslik, {
+            description: next ? soz.donemErtelendi(tarih(dueDate), tarih(next)) : soz.yeniTarih(tarih(dueDate)),
             duration: 8000,
-            action: undo(() => restoreReminder(item.sourceId, prev, createdId)),
+            action: undo(() => restoreReminder(item.sourceId, prev, createdId), dil),
           });
           return;
         }
@@ -522,10 +513,10 @@ export function PaidButton({ onClick, disabled, label, className, compact }: { o
 }
 
 /** Kartın ikinci satırındaki kaynak: hatırlatıcıda "Hatırlatıcı" / "Sabit gider"; faturada ve faturasız borçta yok */
-function sideLabel(item: UpcomingItem, source: ItemSource): string | null {
+function sideLabel(item: UpcomingItem, source: ItemSource, dil: Dil = "tr"): string | null {
   switch (item.source) {
     case "reminder":
-      return SOURCE_LABEL[source];
+      return odemelerMetin(dil).kaynakAdi[source];
     case "invoice":
     case "cari":
       return null;
@@ -556,6 +547,7 @@ function clampsDetail(item: UpcomingItem): boolean {
 const WarnIcon = TONE_ICON.warn;
 
 export function HintLine({ hint, onSeparate }: { hint: NonNullable<UpcomingItem["hint"]>; onSeparate?: () => void }) {
+  const soz = useMetin(odemelerMetin);
   const link = "inline-flex min-h-11 items-center font-medium text-info underline-offset-2 hover:underline sm:pointer-fine:min-h-0";
   return (
     <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs leading-[18px] text-warn">
@@ -569,11 +561,11 @@ export function HintLine({ hint, onSeparate }: { hint: NonNullable<UpcomingItem[
             return (
               <>
                 <Link href={hint.href} className={link}>
-                  Bağla
+                  {soz.bagla}
                 </Link>
                 {onSeparate ? (
                   <button type="button" onClick={onSeparate} className={cn(link, "cursor-pointer")}>
-                    Ayrı alım
+                    {soz.ayriAlim}
                   </button>
                 ) : null}
               </>
@@ -581,7 +573,7 @@ export function HintLine({ hint, onSeparate }: { hint: NonNullable<UpcomingItem[
           case "kasa":
             return (
               <Link href={hint.href} className={link}>
-                İşle
+                {soz.isle}
               </Link>
             );
           default:
@@ -617,9 +609,12 @@ export function PaymentCard({
   onSeparate?: () => void;
 }) {
   const calm = useCalmMotion();
+  const dil = useDil();
+  const soz = useMetin(odemelerMetin);
+  const { money, tarih, tl } = useBicim();
   const category = categoryOf(item);
   const u = URGENCY[urgencyOf(item.daysLeft)];
-  const repeat = repeatLabel(item.repeat, item.dueDate, anchorDate);
+  const repeat = repeatLabel(item.repeat, item.dueDate, anchorDate, dil);
   const [armed, setArmed] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -633,15 +628,15 @@ export function PaymentCard({
   const amount = item.amount !== null ? money(item.amount) : null;
   const menu = (
     <ActionMenu
-      label={`${item.title} için diğer eylemler`}
+      label={soz.digerEylemler(item.title)}
       title={item.title}
-      subtitle={`${dateTR(item.dueDate)} · ${daysLeftLabel(item.daysLeft)}`}
+      subtitle={`${tarih(item.dueDate)} · ${daysLeftLabel(item.daysLeft, dil)}`}
       actions={actions ?? []}
       onOpenChange={setMenuOpen}
     />
   );
   // Faturada ayrıntı kısa ve önemli ("Fatura KLA… · vade tahmini"): kesilmez; hatırlatıcı notu iki satırla sınırlı
-  const detail = item.detail && item.detail !== "Sabit giderlerden" ? item.detail : null;
+  const detail = item.detail && item.detail !== FIXED_REMINDER_NOTE ? (item.source === "reminder" ? kayitliNot(item.detail, dil) : item.detail) : null;
 
   return (
     <motion.li
@@ -658,7 +653,7 @@ export function PaymentCard({
             armed ? "bg-lime text-good-ink" : "bg-lime/40 text-good-ink/70",
           )}
         >
-          <Check size={18} strokeWidth={2.5} /> Ödendi
+          <Check size={18} strokeWidth={2.5} /> {soz.odendi2}
         </div>
       ) : null}
       <motion.div
@@ -691,37 +686,37 @@ export function PaymentCard({
           <p className="text-[15px] leading-5 font-semibold tracking-[-0.01em] text-pretty break-words text-ink">{item.title}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-5 text-ink-mute">
             <CategoryWell category={category} size="xs" />
-            <span>{itemTypeLabel(item, source)}</span>
+            <span>{itemTypeLabel(item, source, dil)}</span>
             {repeat ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-panel px-1.5 py-px text-xs text-ink-soft ring-1 ring-line ring-inset">
                 <Repeat size={11} aria-hidden="true" />
                 {repeat}
               </span>
             ) : null}
-            {item.projected ? <span className="rounded-full bg-info-soft px-1.5 py-px text-xs text-info">Sıradaki dönem</span> : null}
+            {item.projected ? <span className="rounded-full bg-info-soft px-1.5 py-px text-xs text-info">{soz.siradakiDonem}</span> : null}
           </p>
           <DotList className="mt-0.5 text-[13px] leading-5">
             <span className={cn("inline-flex items-center gap-1.5 font-medium", u.text)}>
               <span className={cn("size-1.5 rounded-full", u.dot)} aria-hidden="true" />
-              {daysLeftLabel(item.daysLeft)}
+              {daysLeftLabel(item.daysLeft, dil)}
             </span>
-            {sideLabel(item, source) ? <span className="text-ink-mute">{sideLabel(item, source)}</span> : null}
+            {sideLabel(item, source, dil) ? <span className="text-ink-mute">{sideLabel(item, source, dil)}</span> : null}
           </DotList>
           {detail ? <p className={cn("mt-0.5 text-xs leading-[18px] wrap-anywhere text-ink-mute", clampsDetail(item) && "line-clamp-2")}>{detail}</p> : null}
-          {item.credited && item.credited > 0.005 ? <p className="mt-0.5 text-xs leading-[18px] text-good">Hesaptaki {tl(item.credited, 2)} düşüldü</p> : null}
+          {item.credited && item.credited > 0.005 ? <p className="mt-0.5 text-xs leading-[18px] text-good">{soz.hesaptakiDusuldu(tl(item.credited, 2))}</p> : null}
           {item.hint ? <HintLine hint={item.hint} onSeparate={onSeparate} /> : null}
         </div>
         <div className="hidden items-center gap-3 self-center sm:flex">
           <span className="text-[15px] leading-5 font-semibold whitespace-nowrap text-ink tabular">{amount ?? <span className="text-ink-quiet">–</span>}</span>
           <div className="flex items-center gap-1.5">
-            <PaidButton compact onClick={onPaid} disabled={pending} label={`${item.title}: Ödedim`} />
+            <PaidButton compact onClick={onPaid} disabled={pending} label={odemeKartiMetin(dil).odedimEtiket(item.title)} />
             {actions?.length ? menu : null}
           </div>
         </div>
         {/* Telefon: tutar, büyük Ödendi ve menü alt satırda, başparmak hizasında (başlık tüm genişliği kullanır) */}
         <div className="col-span-2 mt-3 flex items-center gap-2 sm:hidden">
           {amount ? <span className="shrink-0 pr-1 text-base leading-5 font-semibold whitespace-nowrap text-ink tabular">{amount}</span> : null}
-          <PaidButton onClick={onPaid} disabled={pending} label={`${item.title}: Ödedim`} className="min-w-0 flex-1" />
+          <PaidButton onClick={onPaid} disabled={pending} label={odemeKartiMetin(dil).odedimEtiket(item.title)} className="min-w-0 flex-1" />
           {actions?.length ? menu : null}
         </div>
       </motion.div>

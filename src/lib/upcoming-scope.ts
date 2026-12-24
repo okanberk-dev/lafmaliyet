@@ -15,6 +15,8 @@
  */
 
 import { ALL_BRANCHES, type BranchScope, isKume, kapsamIcerir } from "./branches";
+import type { Dil } from "./dil";
+import { gorunumCipEkMetin } from "./gorunum-cip-ek-metin";
 import { invoiceInScope, isCompanyWide, isUnassigned } from "./invoice-branch";
 import type { UpcomingItem } from "./reminders";
 
@@ -131,6 +133,6 @@ export function digestItemBranch(item: Pick<UpcomingItem, "source" | "sourceId">
 }
 
 /** "3 faturanın şubesi seçilmemiş" (Ödemeler'in şube kipi; Faturalar'da şubesi seçilince listeye girer) */
-export function unassignedText(n: number): string {
-  return `${n} faturanın şubesi seçilmemiş`;
+export function unassignedText(n: number, dil: Dil = "tr"): string {
+  return gorunumCipEkMetin(dil).subesiSecilmemis(n);
 }

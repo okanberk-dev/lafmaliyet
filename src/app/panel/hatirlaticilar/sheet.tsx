@@ -4,7 +4,10 @@ import { ChevronLeft, X } from "lucide-react";
 import { motion, useDragControls } from "motion/react";
 import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { cn } from "@/lib/utils";
+
+import { odemelerMetin } from "./odemeler-metin";
 
 const PHONE = "(max-width: 639.98px)";
 
@@ -59,6 +62,7 @@ export function Sheet({
   /** Başlık metin değilse ekran okuyucu adı */
   label?: string;
 }) {
+  const m = useMetin(odemelerMetin);
   const ref = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const downOnBackdrop = useRef(false);
@@ -163,7 +167,7 @@ export function Sheet({
                   onClick={onBack}
                   onPointerDown={(e) => e.stopPropagation()}
                   className="-ml-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-ink sm:pointer-fine:size-9"
-                  aria-label="Geri"
+                  aria-label={m.geri}
                 >
                   <ChevronLeft size={20} />
                 </button>
@@ -179,8 +183,8 @@ export function Sheet({
                 onClick={onClose}
                 onPointerDown={(e) => e.stopPropagation()}
                 className="-mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-quiet hover:bg-panel hover:text-ink sm:-mt-1 sm:pointer-fine:size-9"
-                aria-label="Kapat"
-                title="Kapat (Esc)"
+                aria-label={m.kapat}
+                title={m.kapatEsc}
               >
                 <X size={18} />
               </button>

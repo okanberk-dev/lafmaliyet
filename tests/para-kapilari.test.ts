@@ -11,15 +11,16 @@
 // Çalıştırma: npx tsx --test tests/para-kapilari.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { backfillForeignTargetText } from "../src/lib/branch-backfill";
 import { urunKartiSubeleri, yabanciMenuSubesiHatasi } from "../src/lib/menu/branches";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = turkceKaynak;
 const TL_IZI = /₺|\bTL\b/;
 
 test("menünün fiyatı ana para biriminde: ana para birimindeki şube serbest, öteki şube adıyla ve para biriminin adıyla reddedilir", () => {

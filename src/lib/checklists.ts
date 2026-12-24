@@ -6,17 +6,21 @@
  * tests/kontrol-listeleri.test.ts; ayrıntı docs/KONTROL-LISTELERI.md.
  */
 
+import { cozHata, zMetin } from "@/lib/dil/hata";
 import type { DigestBox } from "@/server/notify/digest-template";
 
 import { type BranchRow, type BranchScope, kapsamIcerir, tillBranches } from "./branches";
 import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import { businessDate, DAY_TURN_HOUR } from "./cash-report";
+import { listeMetin } from "./checklists-metin";
 import type { Dil } from "./dil";
-import { ortakBicim } from "./dil/ortak-bicim";
+import { belirsizMi, ortakBicim, sayiYa } from "./dil/ortak-bicim";
+import { sayiMetin } from "./dil/sayi-metin";
 import { num } from "./format";
 import { KEEP_DAYS } from "./photo-rules";
 import { addDays, isCalendarDate, longDateTR } from "./reminders";
 import { kimlikZorunlu, type SubeTipi } from "./sube-tipi";
+import { vardiyaOrtakMetin } from "./vardiya-ortak-metin";
 import { kapsamliMi, kontrolKaydiAcik, type KapsamKisisi } from "./yonetici-kapsami";
 
 // ---------------------------------------------------------------- Türler
@@ -25,12 +29,10 @@ import { kapsamliMi, kontrolKaydiAcik, type KapsamKisisi } from "./yonetici-kaps
 export type ChecklistItemType = "check" | "photo" | "number" | "text";
 export const ITEM_TYPES: readonly ChecklistItemType[] = ["check", "photo", "number", "text"];
 
-export const ITEM_TYPE_LABEL: Record<ChecklistItemType, string> = {
-  check: "Tamam işareti",
-  photo: "Fotoğraf",
-  number: "Sayı / sıcaklık",
-  text: "Kısa not",
-};
+export function itemTypeLabel(type: ChecklistItemType, dil: Dil = "tr"): string {
+  const m = listeMetin(dil);
+  return { check: m.tamamIsareti, photo: m.fotograf, number: m.sayiSicaklik, text: m.kisaNot }[type];
+}
 
 /** Listenin o günkü maddesi: liste ilk yanıtla açılırken şablondan kopyalanır, şablon sonradan değişse de kayıt aynı kalır */
 export interface ChecklistItemSnap {
@@ -191,7 +193,7 @@ export function sharedListName(name: string, branchName: string | null | undefin
 }
 
 /** Bütün şubelerin listesi "Tümü"de birden çok fiziksel şube açıkken açılınca: kaydın şubesi sorulur */
-export const RUN_BRANCH_QUESTION = "Hangi şubenin listesi?";
+export const RUN_BRANCH_QUESTION = zMetin(listeMetin, (m) => m.hangiSubeninListesi);
 
 // ---------------------------------------------------------------- Sınırlar
 
@@ -215,13 +217,23 @@ export const MIN_WINDOW_MIN = 15;
 /** Not, kısa yazı ve madde adlarının sınırları */
 export const NOTE_MAX = 300;
 /** Fotoğraflı maddenin hatırlatması (fotoğraflar mekânın, insanların değil; docs/planlar/CRITIQUE2.md § 5) */
-export const PHOTO_PRIVACY_HINT = "Fotoğrafta müşteri ya da çalışan görünmesin.";
+export const PHOTO_PRIVACY_HINT = zMetin(listeMetin, (m) => m.fotograftaMusteriYaDa);
+
+/**
+ * Maddenin ipucu okuyanın dilinde (docs/DIL.md › Saklanan metin): panelin fotoğraf cümlesi kayıtta Türkçe durur, tek başına ya da
+ * kişinin sözünün sonunda. Kişinin yazdığı olduğu gibi kalır. `"tr"` kutudaki yazımı kayıttaki hâline çevirir
+ */
+export function maddeIpucu(hint: string, dil: Dil): string {
+  const yazim = { tr: PHOTO_PRIVACY_HINT, en: cozHata(PHOTO_PRIVACY_HINT, "en") };
+  const son = [yazim.tr, yazim.en].find((c) => hint.endsWith(c));
+  return son ? hint.slice(0, -son.length) + yazim[dil] : hint;
+}
 /** Gün kapandıktan sonra gelen yanıtın reddi (doldurma ekranı bunu görünce sayfayı yeniler: yeni günün listesi açılır) */
-export const DAY_CLOSED_TEXT = "Bu günün listesi kapandı; geçmiş günler sonradan doldurulamaz.";
+export const DAY_CLOSED_TEXT = zMetin(listeMetin, (m) => m.buGununListesiKapandi);
 /** Yanıtın maddesi kaydın anlık görüntüsünde yok ya da kayıt bekleneni tutmuyor (sayfa eski) */
-export const LIST_CHANGED_TEXT = "Liste değişti; sayfayı yenileyin.";
+export const LIST_CHANGED_TEXT = zMetin(listeMetin, (m) => m.listeDegistiSayfayiYenileyin);
 /** Şubesine kilitli personel başka şubenin listesine yazmak istedi (branchLockAllows) */
-export const OTHER_BRANCH_TEXT = "Bu liste başka şubenin; yalnız kendi şubenizin listelerini doldurabilirsiniz.";
+export const OTHER_BRANCH_TEXT = zMetin(listeMetin, (m) => m.buListeBaskaSubenin);
 
 const MIN_MS = 60_000;
 const DAY_MIN = 24 * 60;
@@ -302,18 +314,22 @@ export function slotLocked(day: string, section: string | null | undefined, now:
   return at !== null && now.getTime() < at.getTime();
 }
 
+/** Ret iletisi sayfanın yeniden okunmasını ister mi (gün döndü ya da liste değişti); ileti kişinin dilinde gelir */
+export const refreshNeeded = (error: string): boolean => [DAY_CLOSED_TEXT, LIST_CHANGED_TEXT].some((t) => error === t || error === cozHata(t, "en"));
+
 /** Saati gelmemiş bölüme yanıtın reddi */
-export function slotLockedText(section: string | null | undefined): string {
-  return `Bu bölüm saat ${sectionSlot(section) ?? ""} olunca açılır; saati gelmeden işaretlenemez.`;
+export function slotLockedText(section: string | null | undefined, dil: Dil = "tr"): string {
+  const soz = listeMetin(dil);
+  return soz.buBolumSaatOlunca(sectionSlot(section) ?? "");
 }
 
 /** Saat aralığının hatası (Listeleri düzenle ekranının metinleri); geçerliyse null */
 export function windowError(opensAt: string, dueAt: string): string | null {
-  if (parseClock(opensAt) === null || parseClock(dueAt) === null) return "Saati 08:00 biçiminde yazın";
+  if (parseClock(opensAt) === null || parseClock(dueAt) === null) return zMetin(listeMetin, (m) => m.saati0800Biciminde);
   const open = opensMinute(opensAt);
   const due = dueMinute(dueAt);
-  if (due <= open) return "Son saat başlangıçtan sonra olmalı (gün 05:00'te döner)";
-  if (due - open < MIN_WINDOW_MIN) return "Aralık en az 15 dakika olmalı";
+  if (due <= open) return zMetin(listeMetin, (m) => m.sonSaatBaslangictanSonra);
+  if (due - open < MIN_WINDOW_MIN) return zMetin(listeMetin, (m) => m.aralikEnAz15);
   return null;
 }
 
@@ -323,16 +339,18 @@ export function weekdayOf(day: string): number {
   return d === 0 ? 7 : d;
 }
 
-export const WEEKDAY_SHORT = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"] as const;
+/** "Pzt" … "Paz" ("Mon" … "Sun") */
+export const weekdayShort = (dil: Dil = "tr"): readonly string[] => vardiyaOrtakMetin(dil).gunlerKisa;
 
 /** Haftanın seçili günleri: "Her gün", "Hafta içi", "Hafta sonu" ya da "Pzt, Çar, Cum" */
-export function weekdaysText(days: number[]): string {
+export function weekdaysText(days: number[], dil: Dil = "tr"): string {
+  const soz = listeMetin(dil);
   const set = [...new Set(days)].filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b);
-  if (set.length === 7) return "Her gün";
-  if (set.join() === "1,2,3,4,5") return "Hafta içi";
-  if (set.join() === "6,7") return "Hafta sonu";
-  if (!set.length) return "Hiçbir gün";
-  return set.map((d) => WEEKDAY_SHORT[d - 1]).join(", ");
+  if (set.length === 7) return soz.herGun;
+  if (set.join() === "1,2,3,4,5") return soz.haftaIci;
+  if (set.join() === "6,7") return soz.haftaSonu;
+  if (!set.length) return soz.hicbirGun;
+  return set.map((d) => weekdayShort(dil)[d - 1]).join(", ");
 }
 
 /** Şablonun bir güne uygulanıp uygulanmadığına bakılan alanları (anlar ISO) */
@@ -388,10 +406,10 @@ export function activityChange(
 }
 
 /** Bugün olmayan listenin nedeni (yönetici ekranında): pasif, haftanın günü seçili değil ya da bugünün aralığından sonra eklendi */
-export function absentReason(t: TemplateTiming & { active: boolean }, day: string): string | null {
-  if (!t.active) return "pasif";
-  if (!t.weekdays.includes(weekdayOf(day))) return weekdaysText(t.weekdays);
-  if (!appliesOn(t, day)) return "yarından";
+export function absentReason(t: TemplateTiming & { active: boolean }, day: string, dil: Dil = "tr"): string | null {
+  if (!t.active) return listeMetin(dil).pasif;
+  if (!t.weekdays.includes(weekdayOf(day))) return weekdaysText(t.weekdays, dil);
+  if (!appliesOn(t, day)) return listeMetin(dil).yarindan;
   return null;
 }
 
@@ -403,24 +421,25 @@ export function timeTR(iso: string): string {
 // ---------------------------------------------------------------- Madde ve yanıt
 
 /** Sayının yazımı: en çok iki ondalık, Türkçe virgül ("3,5", "-18") */
-const numText = (v: number) => num(v, 2);
+const numText = (v: number, dil: Dil = "tr") => ortakBicim(dil).num(v, 2);
 
 /** İzin verilen aralık: "0–4 °C", "-30 – -18 °C", "en az 0 °C", "en çok 4 °C"; sınır yoksa boş */
-export function rangeText(i: Pick<ChecklistItemSnap, "min" | "max" | "unit">): string {
+export function rangeText(i: Pick<ChecklistItemSnap, "min" | "max" | "unit">, dil: Dil = "tr"): string {
+  const soz = listeMetin(dil);
   const unit = i.unit?.trim() ? ` ${i.unit.trim()}` : "";
   if (i.min !== null && i.max !== null) {
     // Eksi sayılar arasında boşluklu tire: "-30–-18" okunmaz
     const sep = i.min < 0 || i.max < 0 ? " – " : "–";
-    return `${numText(i.min)}${sep}${numText(i.max)}${unit}`;
+    return `${numText(i.min, dil)}${sep}${numText(i.max, dil)}${unit}`;
   }
-  if (i.min !== null) return `en az ${numText(i.min)}${unit}`;
-  if (i.max !== null) return `en çok ${numText(i.max)}${unit}`;
+  if (i.min !== null) return soz.enAz(numText(i.min, dil), unit);
+  if (i.max !== null) return soz.enCok(numText(i.max, dil), unit);
   return "";
 }
 
 /** Değer ve birimi: "3,5 °C" */
-export function valueText(i: Pick<ChecklistItemSnap, "unit">, v: number): string {
-  return `${numText(v)}${i.unit?.trim() ? ` ${i.unit.trim()}` : ""}`;
+export function valueText(i: Pick<ChecklistItemSnap, "unit">, v: number, dil: Dil = "tr"): string {
+  return `${numText(v, dil)}${i.unit?.trim() ? ` ${i.unit.trim()}` : ""}`;
 }
 
 /** Değer izin verilen aralıkta mı (sınırlar dahil; sınırı olmayan madde hep aralıkta) */
@@ -428,16 +447,32 @@ export function inRange(i: Pick<ChecklistItemSnap, "min" | "max">, v: number): b
   return (i.min === null || v >= i.min) && (i.max === null || v <= i.max);
 }
 
+const readingRaw = (raw: string) => raw.trim().replace(/[−‒–—]/g, "-").replace(/\s+/g, "");
+
+/** Okunamayan ölçümün iletisi: İngilizcede iki türlü okunan sayı ("1,5") tahmin edilmez, sorulur; değilse `empty` */
+export const readingError = (raw: string, empty: string, dil: Dil = "tr"): string => (belirsizMi(ortakBicim(dil).sayiOku(readingRaw(raw))) ? sayiMetin(dil).belirsiz : empty);
+
 /**
  * Yazılan ölçüm: "3,5", "3.5", "-18", "−18" (yazım eksisi). `negative`: alan sabit "−" önekli (dondurucu: iOS'un
  * ondalık klavyesinde eksi yok), yazılan artı sayı eksi saklanır. Okunamazsa null.
  */
-export function parseReading(raw: string, negative = false): number | null {
-  const s = raw.trim().replace(/[−‒–—]/g, "-").replace(/\s+/g, "");
+export function parseReading(raw: string, negative = false, dil: Dil = "tr"): number | null {
+  const s = readingRaw(raw);
+  if (dil === "en") {
+    const v = sayiYa(ortakBicim(dil).sayiOku(s));
+    return negative && v !== null && v > 0 ? -v : v;
+  }
   if (!/^[+-]?\d+(?:[.,]\d+)?$/.test(s)) return null;
   const v = Number(s.replace(",", "."));
   if (!Number.isFinite(v)) return null;
   return negative && v > 0 ? -v : v;
+}
+
+/** Yazılan ölçüm dil değişince aynı değer kalır ("3,5" → "3.5"); okunamayan yazım olduğu gibi (docs/DIL.md › Sayılar) */
+export function olcumCevir(raw: string, yazildigi: Dil, dil: Dil): string {
+  if (yazildigi === dil) return raw;
+  const v = parseReading(raw, false, yazildigi);
+  return v === null ? raw : ortakBicim(dil).sayiGirdisi(v, 6);
 }
 
 /** Bir maddenin ölçüm alanı eksi değeri nasıl alır: sabit "−" öneki, "±" düğmesi ya da yok */
@@ -475,10 +510,11 @@ export function nextVersions(prev: (AnswerContent & Pick<AnswerLite, "photoAt" |
  * (fotoğraf aynı kalır). Sonraki hâlle notu aynıysa fotoğraf değişmiştir ("Başka bir fotoğraf"); değilse aynı
  * fotoğrafın o zamanki notu (yoksa "notsuz").
  */
-export function photoVersionText(v: Pick<ChecklistAnswerVersion, "photo" | "note">, next: { note: string | null }): string {
-  if (!v.photo) return "Fotoğrafsız";
-  if ((v.note ?? null) === (next.note ?? null)) return "Başka bir fotoğraf";
-  return v.note ? "Aynı fotoğraf" : "Aynı fotoğraf, notsuz";
+export function photoVersionText(v: Pick<ChecklistAnswerVersion, "photo" | "note">, next: { note: string | null }, dil: Dil = "tr"): string {
+  const soz = listeMetin(dil);
+  if (!v.photo) return soz.fotografsiz;
+  if ((v.note ?? null) === (next.note ?? null)) return soz.baskaBirFotograf;
+  return v.note ? soz.ayniFotograf : soz.ayniFotografNotsuz;
 }
 
 /** Madde yanıtlanmış sayılır mı: fotoğraflı maddede fotoğraf çekilmiş olmalı (silinse de çekildi sayılır) */

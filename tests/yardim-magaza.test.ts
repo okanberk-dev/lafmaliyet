@@ -8,6 +8,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { kontrolMetin } from "../src/app/panel/kontrol/kontrol-metin";
+import { vardiyaMetin } from "../src/app/panel/vardiya/vardiya-metin";
 import { magazadaAcik, magazaMenusu, magazaYardimi, menuAdlari, metniCiz, yardimMagazasi } from "../src/app/panel/yardim/magaza-yardim";
 import { textOf } from "../src/app/panel/yardim/faq-build";
 import type { BranchRow } from "../src/lib/branches";
@@ -84,8 +86,8 @@ const KASA_ADLARI: Readonly<Record<SubeDili, readonly string[]>> = {
   tr: ["Kasa", "Açılış nakdi", "Günü aç", "Farkın nedeni", "Gün sonu (Z)", "Günü kapat", "Kasayı say", "Devredecek nakit", "Günü yeniden aç", "Harcama", "Teslim", "Kasaya giriş", "Kasayı devret", "Ödeme al", "Öbür renk ve ebatlar", "M-Pesa kodu", "İşlemler", "Beklet", "Bekleyen satışlar", "Geri çağır", "İade"],
   en: ["Till", "Opening cash", "Open the day", "Reason for the difference", "End of day (Z)", "Close day", "Count the till", "Carry-over cash", "Close the day", "Reopen the day", "Expense", "Cash drop", "Cash in", "Hand over till", "Take payment", "Other colours and sizes", "M-Pesa code", "Actions", "Hold sale", "Held sales", "Recall", "Return"],
 };
-/** Panelin mağazada da Türkçe olan ekranlarının düğmeleri: kaynakta aynen geçer */
-const TURKCE_EKRANLAR = ["app/panel/kontrol/tabs.tsx", "app/panel/kontrol/duzenle/templates-client.tsx", "app/panel/kullanicilar/users-client.tsx", "lib/onaylar-kasa-metin.ts", "app/panel/vardiya/page.tsx", "app/panel/vardiya/shift-grid.tsx"];
+/** Panelin, dil seçmeyen kişide mağazada da Türkçe olan ekranlarının düğmeleri: kaynakta aynen geçer */
+const TURKCE_EKRANLAR = ["app/panel/kontrol/kontrol-metin.ts", "app/panel/kullanicilar/users-client.tsx", "lib/onaylar-kasa-metin.ts", "app/panel/vardiya/vardiya-metin.ts"];
 
 test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya da panelin Türkçe ekranında", async () => {
   const dosyalar = [
@@ -257,6 +259,42 @@ test("kişinin dili: seçen mağazanın Yardım'ını kendi dilinde okur, menüd
   assert.deepEqual(kimlikler("manager", KE), magazaYardimi({ rol: "manager", sube: KE, kisi: null, dil: "en", menuDili: "tr" }).gruplar.flatMap((g) => g.items.map((f) => f.id)));
 });
 
+test("İngilizce Yardım düğmeyi okuyanın ekranındaki adıyla söyler: dil seçmeyene Türkçesi ve karşılığı, English seçene İngilizcesi", () => {
+  const cevap = (menuDili: SubeDili | undefined, id: string) =>
+    (["manager", "staff"] as const)
+      .flatMap((rol) => magazaYardimi({ rol, sube: KE, kisi: null, dil: "en", menuDili }).gruplar.flatMap((g) => g.items))
+      .filter((f) => f.id === id)
+      .map((f) => `${f.q} ${duz(f.a)}`)[0];
+  const [k, v] = [kontrolMetin, vardiyaMetin];
+  // Ekranın adı → sorunun düğmeleri; `en` yarısı English seçenin, `tr` yarısı dil seçmeyenin ekranında yazar
+  const adlar: Record<string, (d: SubeDili) => string[]> = {
+    "liste-gecmis": (d) => [k[d].gecmis],
+    vardiya: (d) => [v[d].benimHaftam],
+    "vardiya-yaz": (d) => [v[d].buHaftaYazilmayanlar, v[d].elleYaz, v[d].kisiEkle],
+  };
+  for (const [id, ad] of Object.entries(adlar)) {
+    for (const x of ad("tr")) {
+      assert.ok(cevap("tr", id).includes(x) && cevap(undefined, id).includes(x), `${id}: ${x}`);
+      assert.ok(!cevap("en", id).includes(x), `${id}: ${x}`);
+    }
+    for (const x of ad("en")) assert.ok(cevap("en", id).includes(x), `${id}: ${x}`);
+  }
+  assert.match(cevap("tr", "vardiya-yaz"), /^Writing the rota .*S, A and İ buttons.*\(copy last week\)/);
+  assert.match(cevap("en", "vardiya-yaz"), /^Writing the shift plan .*M, E and O buttons/);
+  // Düzenleme sorusu yalnız yöneticinin
+  const duzenle = (d: SubeDili) => duz(magazaYardimi({ rol: "admin", sube: KE, kisi: null, dil: "en", menuDili: d }).gruplar.flatMap((g) => g.items).find((f) => f.id === "liste-duzenle")!.a);
+  assert.match(duzenle("tr"), /Listeler \(lists\) › Yeni liste \(new list\)/);
+  assert.match(duzenle("en"), /› Checklists › New checklist/);
+  // İngilizce metindeki her koyu ad ekranın İngilizce kataloğunda
+  const ekranda = new Set([...Object.values(k.en), ...Object.values(v.en)].filter((x): x is string => typeof x === "string"));
+  const en = magazaYardimMetinleri("en", "en").soru;
+  for (const id of ["liste-gecmis", "liste-duzenle", "vardiya", "vardiya-yaz"] as const)
+    for (const [, ad] of en[id].c.matchAll(/\*\*([^*]+)\*\*/g)) if (ad !== "PDF") assert.ok(ekranda.has(ad), `${id}: ${ad}`);
+  // Öteki sorular iki okuyanda aynı
+  const oz = magazaYardimMetinleri("en").soru;
+  assert.deepEqual(Object.keys(oz).filter((id) => oz[id as keyof typeof oz] !== en[id as keyof typeof en]).sort(), ["liste-duzenle", "liste-gecmis", "vardiya", "vardiya-yaz"]);
+});
+
 test("kafeye özgü iş ve ekran adı mağazanın Yardım'ında yok", () => {
   for (const rol of ROLLER) {
     assert.doesNotMatch(metin(rol, TR), /Bar ekranı|karaoke|reçete|zayi|ikram|hammadde|barista|garson|ModPOS|Tuzla|Marina/i, rol);
@@ -307,8 +345,8 @@ test("her bağlantı ve metindeki her yol okuyana açık ve menüsünde; persone
 
 test("sayfalar: mağazada mağazanın Yardım'ı, kafede bugünkü içerik; mağaza dalı oturum denetiminden sonra", () => {
   const oku = (p: string) => readFileSync(join(KOK, "app/panel/yardim", p), "utf8");
-  assert.match(oku("page.tsx"), /await requireAdmin\("isletme"\);[\s\S]{0,600}if \(magaza\)\s+return \(\s+<>\s+<IngilizceBaslik kime="yonetici" magaza=\{magaza\} \/>\s+<ShopHelpContent sube=\{magaza\} \/>/);
-  assert.match(oku("personel/page.tsx"), /await requireUser\("sube"\);[\s\S]{0,1200}if \(magaza\)\s+return \(\s+<>\s+<IngilizceBaslik kime="personel" magaza=\{magaza\} \/>\s+<StaffShopHelp/);
+  assert.match(oku("page.tsx"), /await requireAdmin\("isletme"\);[\s\S]{0,600}if \(magaza\)\s+return \(\s+<>\s+<IngilizceBaslik magaza=\{magaza\} \/>\s+<ShopHelpContent sube=\{magaza\} \/>/);
+  assert.match(oku("personel/page.tsx"), /await requireUser\("sube"\);[\s\S]{0,1200}if \(magaza\) return <StaffShopHelp/);
   // Şube kütüğü okunamazsa yöneticinin Yardım'ı bugünkü içerikle açılır; ön getirme çiziminin bitişi yutulmaz
   assert.match(oku("page.tsx"), /selectedBranchRow\(\)\.catch\([\s\S]{0,120}onGetirmeBitti\(e\)\) throw e;\s*return null;/);
   // Mağaza dalı yalnız mağazada: kafe metni, yöneticinin sayfası personelinkine girmez

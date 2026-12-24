@@ -212,7 +212,7 @@ test("iade tutarı eşitlenir ve karşılaştırılır; tutar yalnız yöneticiy
   assert.match(board, /refundMinor: opts\.admin \? r\.refundMinor : null/);
   assert.match(board, /refund: refundKindOf\(\{/);
   const ui = readFileSync(join(process.cwd(), "src/app/panel/karaoke/karaoke-board.tsx"), "utf8");
-  assert.match(ui, /cancelledBadgeText\(s\.paymentStatus, s\.refund\)/);
+  assert.match(ui, /cancelledBadgeText\(s\.paymentStatus, s\.refund, dil\)/);
   assert.doesNotMatch(ui, /"İptal · iade edildi"/);
 });
 

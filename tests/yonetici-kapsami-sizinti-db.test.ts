@@ -108,6 +108,24 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
     assert.match(mudur, /Müdür olarak/);
   });
 
+  test("Personelin Yardım'ı: başlık içeriğin dilinde ve kendi lang'ıyla; kişi dil seçmediyse mağazada (şubelerle sınırlı yöneticinin Tümü'sü dahil) İngilizce, kafede Türkçe", async () => {
+    const baslik = async (k: Kisi, cerez: string | null = null) => {
+      const { html } = await panel.cizHtml(k, "/panel/yardim/personel", { cerez });
+      return { ad: /<h1[^>]*>([^<]*)<\/h1>/.exec(html)?.[1], lang: /lang="en"/.test(html.slice(0, html.indexOf("<h1"))) };
+    };
+    for (const [k, cerez] of [["ikiMagaza", null], ["ikiMagaza", ALL_BRANCHES], ["ikiMagaza", "nairobi"], ["l", null], ["magazaKanal", "online"], ["magazaPersoneli", null], ["genel", "nairobi"]] as const)
+      assert.deepEqual(await baslik(k, cerez), { ad: "Help", lang: true }, `${k} (${cerez})`);
+    for (const [k, cerez] of [["genel", ALL_BRANCHES], ["genel", "tuzla"], ["t", null], ["personel", null], ["subesiz", null]] as const)
+      assert.deepEqual(await baslik(k, cerez), { ad: "Yardım", lang: false }, `${k} (${cerez})`);
+    // Dilini seçen kişide sayfanın dili de o: ayrıca işaretlenmez
+    await db.update(s.users).set({ locale: "en" }).where(inArray(s.users.id, [panel.ids.ikiMagaza, panel.ids.personel]));
+    try {
+      for (const k of ["ikiMagaza", "personel"] as const) assert.deepEqual(await baslik(k), { ad: "Help", lang: false }, k);
+    } finally {
+      await db.update(s.users).set({ locale: null }).where(inArray(s.users.id, [panel.ids.ikiMagaza, panel.ids.personel]));
+    }
+  });
+
   test("Kafenin Yardım'ı sabit: yöneticinin ve personelin sayfası kafede ve Tümü'de kayıtlı içerikle aynı (yazı, bağlantı, adlar); kütük okunamayınca da", async () => {
     const olcum: Record<string, string> = {};
     const olc = async (ek = "") => {

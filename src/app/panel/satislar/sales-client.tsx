@@ -23,6 +23,7 @@ import { useMemo, useOptimistic, useRef, useState, type FormEvent, type ReactNod
 import { toast } from "sonner";
 
 import { useDil } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { ParaCounter } from "@/components/ui/animated-counter";
@@ -71,6 +72,8 @@ import { SiteNewProductDialog } from "../urunler/site/site-new-product";
 
 import { ayBilgisiMetin, ayDurumuEN, listeGunleriEN } from "./ay-bilgisi-metin";
 import {
+  alanCevir,
+  amountProblem,
   cardShareProblem,
   collectSuggestions,
   effectiveValue,
@@ -311,6 +314,9 @@ export function MonthInfoForm({
   const inputs = useRef<Partial<Record<MonthField, HTMLInputElement | null>>>({});
 
   const kasaOf = (f: MonthField) => kasaValues?.[f] ?? null;
+  useYazimDili(dil, (yazildigi) =>
+    setTexts((t) => Object.fromEntries(MONTH_FIELDS.map((f) => [f, alanCevir(f, t[f], [info[f], kasaOf(f)], yazildigi, dil)])) as Record<MonthField, string>),
+  );
   const payloadOf = (f: MonthField) => fieldPayload(f, { mode: modes[f], text: texts[f], kasa: kasaOf(f), manualBefore: info[f] !== null }, dil);
   const payloads = Object.fromEntries(MONTH_FIELDS.map((f) => [f, payloadOf(f)])) as Record<MonthField, number | null>;
   // Kaydedilmemiş değişiklik: gidecek değerler açılıştakinden farklı (dokunulup değiştirilmeyen kasa alanı sayılmaz)
@@ -481,7 +487,7 @@ export function MonthInfoForm({
               aside={chipOf("posRevenue")}
               tip={m.ciroIpucu}
               htmlFor="m-pos"
-              error={bad.pos ? m.sayiGirin : undefined}
+              error={bad.pos ? amountProblem(texts.posRevenue, dil) : undefined}
               hint={hintOf("posRevenue")}
             >
               {input("posRevenue", { invalid: bad.pos, placeholder: "0" })}
@@ -520,7 +526,7 @@ export function MonthInfoForm({
               aside={chipOf("discounts")}
               tip={m.kdvDahil}
               htmlFor="m-disc"
-              error={bad.disc ? m.sayiGirin : undefined}
+              error={bad.disc ? amountProblem(texts.discounts, dil) : undefined}
               hint={hintOf("discounts")}
             >
               {input("discounts", { invalid: bad.disc })}
@@ -530,7 +536,7 @@ export function MonthInfoForm({
               aside={chipOf("offRevenue")}
               tip={m.odenmezIpucu}
               htmlFor="m-off"
-              error={bad.off ? m.sayiGirin : undefined}
+              error={bad.off ? amountProblem(texts.offRevenue, dil) : undefined}
               hint={hintOf(
                 "offRevenue",
                 undefined,

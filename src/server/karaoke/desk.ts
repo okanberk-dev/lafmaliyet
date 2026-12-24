@@ -1,6 +1,8 @@
 import "server-only";
 
+import { zMetin } from "@/lib/dil/hata";
 import { deskCancelBody, deskCreateBody, deskFetchFailure, deskReply, type DeskData, type DeskOp, type DeskReply } from "@/lib/karaoke/desk";
+import { karaokeOrtakMetin } from "@/lib/karaoke/karaoke-ortak-metin";
 import { fetchFailure } from "@/lib/karaoke/sync-text";
 import { signedSiteFetch, siteLinkSecret, siteUrl } from "@/server/site-link";
 
@@ -53,7 +55,7 @@ async function send(op: DeskOp, body: string): Promise<DeskOutcome> {
       sync = await syncKaraoke("manual");
     } catch (e) {
       console.error("[karaoke] elle işlemden sonra eşitleme", e instanceof Error ? e.message : e);
-      sync = { status: "error", error: "Eşitleme yapılamadı" };
+      sync = { status: "error", error: zMetin(karaokeOrtakMetin, (m) => m.esitlemeYapilamadi) };
     }
   }
   if (reply.ok) return { status: "done", reply, sync: sync ?? { status: "fresh" } };

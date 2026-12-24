@@ -33,8 +33,8 @@ aşağıda) ve şunlar:
 müdür ve personel kendi mağazasında, şubenin dilinde ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §17). Özellik kataloğunda
 `varyant` artık "var"; öbür "sırada" satırlar koda bakılarak denetlendi, karşılıkları henüz yok. Kafelerin Yardım'ı aynı
 (`tests/fixtures/yardim-kafe.golden.json`; menü ya da kafenin Yardım'ı bilerek değişince `tests/helpers/yardim-sabit.ts`'teki
-komutla yenilenir). Kalanlar: Bugün, Kontrol listeleri ve Vardiya İngilizce olunca `yardim-metin.ts`'teki Türkçe düğme
-adları İngilizcesiyle değişir; "menü adları" sorusu menüsü Türkçe olana (dil seçmemiş kişiye) çıkar, `ekran.sube` kapısı açılınca kalkar; kasada bir düğmenin
+komutla yenilenir). Bugün, Kontrol listeleri ve Vardiya'nın düğme adları İngilizce metinde artık
+İngilizce (#615). Kalanlar: "menü adları" sorusu menüsü Türkçe olana (dil seçmemiş kişiye) çıkar, `ekran.sube` kapısı açılınca kalkar; kasada bir düğmenin
 adı değişince Yardım'daki adı ve testteki liste (`KASA_ADLARI`) elle güncellenir.
 
 **Yönetici şube kapsamı (#599, 0.130.0).** Yönetici seçilen şubelerle
@@ -66,7 +66,14 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Yapıldı: mağazanın açılış düzeltmeleri, panel (`magaza-acilis-panel`, 0.145.0, göç yok).** Girilmemiş geçiş günü konsolda ve
+**Dalda, birleşmeyi bekliyor: `dil-gunluk` (#615, 0.146.0, göç yok).** Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri
+ve avansları, Karaoke ve doluluğu, Ödemeler, Nakit planı, Aylık harcamalar, İşçilik / ciro ve personelin Yardım'ı kişinin
+dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişiklik yok. Bilerek Türkçe kalan: hazır ödeme
+şablonları, paylaşılan ödeme listesi, e-postalar ve önizlemeleri, zil satırları, işe giriş belgeleri. `ekran.sube` kapısının ön
+koşulu olan yol listesi `docs/DIL.md` › Mağaza müdürünün ve personelinin yolları: bu dal girince hepsi çevrilmiş olur, sıradaki
+iş kapıyı açmak (`dil-ev-dili`).
+
+**Birleşti (24 Aralık): mağazanın açılış düzeltmeleri, panel (`magaza-acilis-panel`, #616, 0.145.0, göç yok).** Girilmemiş geçiş günü konsolda ve
 mağazada söylenir, reddedilen gün sonu şubenin sayfasına götürür, stok koduyla sayım, kasada karşılığı olmayan sayım
 onaylanmaz, yurt dışı şubesinin kasa raporunda yazarkasa yok ve M-Pesa ayrı satırda, az kalan eşiği kasaya menü kalemiyle gider
 (`docs/ASILPOS.md` › Geçiş günü, `docs/MAGAZA-STOK.md`, `docs/KASA-RAPORU.md` › Ülkeye bağlı alanlar). Sıradakiler:
@@ -85,8 +92,7 @@ onaylanmaz, yurt dışı şubesinin kasa raporunda yazarkasa yok ve M-Pesa ayrı
 bağlı hesapta panelde kafenin adı yerine şubenin ve panelin adı durur (`docs/DIL.md` › Panelin adı). Kafelerde değişiklik
 yok; dil seçmeyende Türkiye mağazası da Türkçe kalır. Dil seçmemiş yönetici İngilizce mağazayı seçince Kaçak raporu ile
 Satışlar'daki ay bilgisi formu artık mağazanın dilinde; formun sayı kutuları da o dilin yazımını okur (binlik virgül, ondalık
-nokta). Sonraya kalan: kasa raporu iki dilde birleşince Satışlar'daki ay bilgisi formunun durum satırı (`ayDurumuEN`)
-`missingSentence(t, dil)`'e geçer; panelin dışındaki bir adresin "Sayfa bulunamadı" ekranı hesabı bilmeden çizilir ve herkeste
+nokta). Sonraya kalan: panelin dışındaki bir adresin "Sayfa bulunamadı" ekranı hesabı bilmeden çizilir ve herkeste
 aynı işareti taşır, istenirse mağaza hesabında panelin işaretine döner.
 
 **Yayında (23 Aralık): `dil-altyapi` (#610, 0.140.0, göç 0153, yalnız ekleme).** Panelin dili kişiye bağlı: Hesabım,

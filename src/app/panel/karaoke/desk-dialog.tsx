@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { addedOnThisDevice } from "@/components/panel/live/alert-center";
 import { refreshLive } from "@/components/panel/live/store";
 import { useActionTransition } from "@/components/ui/action-error";
@@ -25,6 +26,8 @@ import { overlapText, siteOverlaps } from "@/lib/karaoke/overlap";
 import { reminderHint } from "@/lib/karaoke/reminder";
 import { dayLabel, dayShortTR, timeRange, type KaraokeSessionDTO } from "@/lib/karaoke/session";
 import { addDeskKaraoke } from "@/server/actions/karaoke";
+
+import { karaokeMetin } from "./karaoke-metin";
 
 /** Odanın saatleri (Doluluk › Oda saatleri; iş günü ölçeğinde, 24 = gece yarısı) */
 export interface RoomHoursProp {
@@ -57,6 +60,8 @@ export function DeskDialog({ open, onClose, sessions, roomHours, nowMs }: { open
 }
 
 function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void; sessions: KaraokeSessionDTO[]; roomHours: RoomHoursProp; nowMs: number }) {
+  const dil = useDil();
+  const m = useMetin(karaokeMetin);
   const formId = useId();
   const [pending, run] = useActionTransition();
   const [kind, setKind] = useState<DeskKind>("booking");
@@ -80,10 +85,10 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
   const hours = lengths.includes(length) ? length : (lengths.at(-1) ?? 1);
   const { start, end } = deskInstants(slot.date, startHour, hours);
   // Panelin bildiği dolu saatler (sitedeki rezervasyon ve kapatılan saat; kural hızlı sayaçla aynı). Site ayrıca reddeder
-  const clash = starts.length ? overlapText(siteOverlaps({ start, end }, sessions), nowMs) : null;
+  const clash = starts.length ? overlapText(siteOverlaps({ start, end }, sessions), nowMs, dil) : null;
   const block = kind === "block";
 
-  const dayText = (d: string) => (d === now.today || d === days[1] ? `${dayLabel(d, nowMs)} · ${dayShortTR(d)}` : dayLabel(d, nowMs));
+  const dayText = (d: string) => (d === now.today || d === days[1] ? `${dayLabel(d, nowMs, dil)} · ${dayShortTR(d, dil)}` : dayLabel(d, nowMs, dil));
   const err = (f: DeskField) => errors[f];
   const described = (f: DeskField, id: string) => (errors[f] ? { "aria-invalid": true as const, "aria-describedby": `${id}-hata` } : {});
   const clearError = (f: DeskField) => {
@@ -93,12 +98,12 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
 
   function check(): Partial<Record<DeskField, string>> {
     const out: Partial<Record<DeskField, string>> = {};
-    if (!starts.length) out.startHour = "Bu gün için boş saat kalmadı; başka bir gün seçin";
+    if (!starts.length) out.startHour = m.buGunIcinBos;
     if (!block) {
-      if (!name.trim()) out.name = "Misafirin adını yazın";
+      if (!name.trim()) out.name = m.misafirinAdiniYazin;
       const g = Number(guests);
-      if (!guests || !Number.isInteger(g) || g < 1 || g > 100) out.guests = "Kişi sayısını yazın (1–100)";
-      if (email.trim() && !EMAIL_RE.test(email.trim())) out.email = "E-posta adresi geçersiz";
+      if (!guests || !Number.isInteger(g) || g < 1 || g > 100) out.guests = m.kisiSayisiniYazin1;
+      if (email.trim() && !EMAIL_RE.test(email.trim())) out.email = m.ePostaAdresiGecersiz;
     }
     return out;
   }
@@ -133,8 +138,8 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
         return;
       }
       if (r.added.externalId) addedOnThisDevice(r.added.externalId);
-      const t = deskAddedToast(r.added.kind, r.added.when, r.added.email, r.added.reminder);
-      toast.success(t.title, { description: r.added.synced ? t.description : `${t.description} Listeye birkaç saniye içinde gelir.`, duration: 10_000 });
+      const t = deskAddedToast(r.added.kind, r.added.when, r.added.email, r.added.reminder, dil);
+      toast.success(t.title, { description: r.added.synced ? t.description : m.listeyeBirkacSaniyeIcinde(t.description), duration: 10_000 });
       onClose();
       await refreshLive();
     });
@@ -146,15 +151,15 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
       open
       onClose={onClose}
       size="sm"
-      title="Elle ekle"
-      description="Telefonla gelen rezervasyon ya da kapatılan saatler. Sitede, uygulamada ve kasada hemen dolu görünür."
+      title={m.elleEkle}
+      description={m.telefonlaGelenRezervasyonYa}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={pending} className="max-sm:bg-panel">
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button type="submit" form={formId} disabled={pending || !starts.length}>
-            {pending ? "Gönderiliyor…" : block ? "Saatleri kapat" : "Rezervasyonu ekle"}
+            {pending ? m.gonderiliyor : block ? m.saatleriKapat : m.rezervasyonuEkle}
           </Button>
         </>
       }
@@ -170,7 +175,7 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
       >
         {topError ? <Notice tone="bad" size="sm" live="assertive" title={topError} /> : null}
         <Segmented
-          label="Tür"
+          label={m.tur}
           stretch
           value={kind}
           onChange={(v) => {
@@ -179,11 +184,11 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
             setTopError(null);
           }}
           options={[
-            { value: "booking", label: "Rezervasyon" },
-            { value: "block", label: "Saati kapat" },
+            { value: "booking", label: m.rezervasyon2 },
+            { value: "block", label: m.saatiKapat },
           ]}
         />
-        <Field label="Gün" htmlFor={`${formId}-date`} error={err("date")}>
+        <Field label={m.gun} htmlFor={`${formId}-date`} error={err("date")}>
           <Select
             id={`${formId}-date`}
             value={slot.date}
@@ -202,7 +207,7 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
           </Select>
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Başlangıç" htmlFor={`${formId}-startHour`} error={err("startHour")}>
+          <Field label={m.baslangic} htmlFor={`${formId}-startHour`} error={err("startHour")}>
             <Select
               id={`${formId}-startHour`}
               value={String(startHour)}
@@ -221,11 +226,11 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
                   </option>
                 ))
               ) : (
-                <option value={startHour}>Saat yok</option>
+                <option value={startHour}>{m.saatYok}</option>
               )}
             </Select>
           </Field>
-          <Field label="Süre" htmlFor={`${formId}-hours`} error={err("hours")}>
+          <Field label={m.sure} htmlFor={`${formId}-hours`} error={err("hours")}>
             <Select
               id={`${formId}-hours`}
               value={String(hours)}
@@ -239,7 +244,7 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
             >
               {(lengths.length ? lengths : [hours]).map((n) => (
                 <option key={n} value={n}>
-                  {n} saat
+                  {m.saat(n)}
                 </option>
               ))}
             </Select>
@@ -247,13 +252,13 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
         </div>
         {starts.length ? (
           <p className="-mt-1 text-[13px] text-ink-mute tabular">
-            {dayLabel(slot.date, nowMs)} {timeRange(start, end)}
-            {block ? " · rezervasyon alınmaz" : " · ödemesi köşkte"}
+            {dayLabel(slot.date, nowMs, dil)} {timeRange(start, end)}
+            {block ? m.rezervasyonAlinmaz : m.odemesiKoskte}
           </p>
         ) : null}
-        {clash ? <Notice tone="warn" size="sm" title={`${clash} Site çakışan saati kabul etmez.`} /> : null}
+        {clash ? <Notice tone="warn" size="sm" title={m.siteCakisanSaatiKabul(clash)} /> : null}
         {block ? (
-          <Field label="Neden" htmlFor={`${formId}-note`} error={err("note")} hint="İsteğe bağlı. Yalnız panellerde görünür; sitede yalnız saatler dolu görünür.">
+          <Field label={m.neden} htmlFor={`${formId}-note`} error={err("note")} hint={m.istegeBagliYalnizPanellerde}>
             <Input
               id={`${formId}-note`}
               value={reason}
@@ -262,7 +267,7 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
                 clearError("note");
                 setReason(e.target.value);
               }}
-              placeholder="ör. özel etkinlik, bakım"
+              placeholder={m.orOzelEtkinlikBakim}
               className={big}
               {...described("note", `${formId}-note`)}
             />
@@ -270,7 +275,7 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
         ) : (
           <>
             <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
-              <Field label="Ad" htmlFor={`${formId}-name`} error={err("name")}>
+              <Field label={m.ad} htmlFor={`${formId}-name`} error={err("name")}>
                 <Input
                   id={`${formId}-name`}
                   value={name}
@@ -280,12 +285,12 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
                     clearError("name");
                     setName(e.target.value);
                   }}
-                  placeholder="Misafirin adı"
+                  placeholder={m.misafirinAdi}
                   className={big}
                   {...described("name", `${formId}-name`)}
                 />
               </Field>
-              <Field label="Kişi" htmlFor={`${formId}-guests`} error={err("guests")}>
+              <Field label={m.kisi3} htmlFor={`${formId}-guests`} error={err("guests")}>
                 <Input
                   id={`${formId}-guests`}
                   inputMode="numeric"
@@ -294,13 +299,13 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
                     clearError("guests");
                     setGuests(e.target.value.replace(/[^\d]/g, "").slice(0, 3));
                   }}
-                  placeholder="ör. 6"
+                  placeholder={m.or6}
                   className={big}
                   {...described("guests", `${formId}-guests`)}
                 />
               </Field>
             </div>
-            <Field label="Telefon" htmlFor={`${formId}-phone`} error={err("phone")} hint="İsteğe bağlı. Yalnız siteye gider, bu panelde saklanmaz.">
+            <Field label={m.telefon} htmlFor={`${formId}-phone`} error={err("phone")} hint={m.istegeBagliYalnizSiteye}>
               <Input
                 id={`${formId}-phone`}
                 type="tel"
@@ -312,12 +317,12 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
                   clearError("phone");
                   setPhone(e.target.value);
                 }}
-                placeholder="05xx xxx xx xx"
+                placeholder="05xx xxx xx xx" // dil-sabit: telefon kalıbı
                 className={big}
                 {...described("phone", `${formId}-phone`)}
               />
             </Field>
-            <Field label="E-posta" htmlFor={`${formId}-email`} error={err("email")} hint={reminderHint(start, nowMs)}>
+            <Field label={m.ePosta} htmlFor={`${formId}-email`} error={err("email")} hint={reminderHint(start, nowMs, dil)}>
               <Input
                 id={`${formId}-email`}
                 type="email"
@@ -329,12 +334,12 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
                   clearError("email");
                   setEmail(e.target.value);
                 }}
-                placeholder="isteğe bağlı"
+                placeholder={m.istegeBagli}
                 className={big}
                 {...described("email", `${formId}-email`)}
               />
             </Field>
-            <Field label="Not" htmlFor={`${formId}-note`} error={err("note")}>
+            <Field label={m.not2} htmlFor={`${formId}-note`} error={err("note")}>
               <Textarea
                 id={`${formId}-note`}
                 value={note}
@@ -344,7 +349,7 @@ function DeskForm({ onClose, sessions, roomHours, nowMs }: { onClose: () => void
                   clearError("note");
                   setNote(e.target.value);
                 }}
-                placeholder="ör. doğum günü"
+                placeholder={m.orDogumGunu}
                 {...described("note", `${formId}-note`)}
               />
             </Field>

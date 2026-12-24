@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useOptimistic, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -14,10 +16,11 @@ import { EmptyState } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { listTitle, weekdaysText } from "@/lib/checklists";
-import { num } from "@/lib/format";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { createChecklistTemplate, setChecklistTemplateActive } from "@/server/actions/checklists";
 
-import { draftOf, EMPTY_TEMPLATE, fieldOf, TemplateFields, type BranchOption, type TemplateDraft } from "./template-fields";
+import { fieldOf } from "./hata-alani";
+import { draftOf, EMPTY_TEMPLATE, TemplateFields, type BranchOption, type TemplateDraft } from "./template-fields";
 
 export interface TemplateRow {
   id: number;
@@ -56,6 +59,9 @@ export function TemplatesClient({
   /** Mağaza ya da yurt dışı şubesi var (şube alanının ipucu) */
   magazaVar?: boolean;
 }) {
+  const dil = useDil();
+  const m = useMetin(kontrolMetin);
+  const { num } = ortakBicim(dil);
   const empty: TemplateDraft = { ...EMPTY_TEMPLATE, branchId: defaultBranchId };
   const router = useRouter();
   const [pending, start] = useActionTransition();
@@ -70,7 +76,7 @@ export function TemplatesClient({
       setRowActive({ id: t.id, active });
       const res = await setChecklistTemplateActive(t.id, active);
       if (!res.ok) toast.error(res.error);
-      else toast.success(active ? `${listTitle(t.name)} etkin` : `${listTitle(t.name)} pasife alındı`);
+      else toast.success(active ? m.etkin(listTitle(t.name, dil)) : m.pasifeAlindi(listTitle(t.name, dil)));
     });
 
   const create = async (e: FormEvent) => {
@@ -84,7 +90,7 @@ export function TemplatesClient({
     // Önce pencere kapanır, sonra listenin sayfasına gidilir
     setOpen(false);
     setDraft(empty);
-    toast.success(`${listTitle(draft.name.trim())} eklendi`, { description: "Şimdi maddelerini ekleyin." });
+    toast.success(m.eklendi(listTitle(draft.name.trim(), dil)), { description: m.simdiMaddeleriniEkleyin });
     router.push(`/panel/kontrol/duzenle/${res.data.id}`);
   };
 
@@ -94,8 +100,8 @@ export function TemplatesClient({
       <Card>
         <CardHeader
           icon={<ListChecks />}
-          title="Listeler"
-          meta={<span>{num(rows.length)} liste</span>}
+          title={m.listeler}
+          meta={<span>{m.liste(num(rows.length))}</span>}
           actions={
             <Button
               onClick={() => {
@@ -104,7 +110,7 @@ export function TemplatesClient({
                 setOpen(true);
               }}
             >
-              <Plus size={16} aria-hidden="true" /> Yeni liste
+              <Plus size={16} aria-hidden="true" /> {m.yeniListe}
             </Button>
           }
         />
@@ -117,41 +123,41 @@ export function TemplatesClient({
                   <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink">
                     {t.name}
                     {t.branchName ? <Badge tone="blue">{t.branchName}</Badge> : null}
-                    {t.salt ? <Badge tone="gray">Bütün şubeler</Badge> : null}
-                    {!t.active ? <Badge tone="gray">Pasif</Badge> : null}
-                    {!t.staffAllowed ? <Badge tone="violet">Yalnız yönetici</Badge> : null}
+                    {t.salt ? <Badge tone="gray">{m.butunSubeler}</Badge> : null}
+                    {!t.active ? <Badge tone="gray">{m.pasif}</Badge> : null}
+                    {!t.staffAllowed ? <Badge tone="violet">{m.yalnizYonetici}</Badge> : null}
                   </p>
                   <p className="text-[13px] text-ink-mute">
-                    {weekdaysText(t.weekdays)} · {t.opensAt} – {t.dueAt}
+                    {weekdaysText(t.weekdays, dil)} · {t.opensAt} – {t.dueAt}
                   </p>
                   <p className="text-[13px] text-ink-mute">
-                    {num(t.items)} madde · {num(t.photos)} fotoğraf · {num(t.numbers)} ölçüm
+                    {m.maddeFotografOlcum(num(t.items), num(t.photos), num(t.numbers))}
                   </p>
                 </div>
                 <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
-                  {t.salt ? null : <Switch checked={t.active} onChange={(v) => toggle(t, v)} label={`${t.name} etkin`} showText onText="Etkin" offText="Pasif" disabled={pending} />}
+                  {t.salt ? null : <Switch checked={t.active} onChange={(v) => toggle(t, v)} label={m.etkin(t.name)} showText onText={m.etkin2} offText={m.pasif} disabled={pending} />}
                   <ButtonLink href={`/panel/kontrol/duzenle/${t.id}`} variant="secondary" size="sm">
-                    {t.salt ? "Görüntüle" : "Düzenle"}
+                    {t.salt ? m.goruntule : m.duzenle}
                   </ButtonLink>
                 </div>
               </li>
             ))}
           </ul>
         ) : (
-          <EmptyState icon={<ListChecks />} title="Henüz liste yok" description="Yeni liste ile açılış ya da kapanış listesi ekleyin." />
+          <EmptyState icon={<ListChecks />} title={m.henuzListeYok} description={m.yeniListeIleAcilis} />
         )}
       </Card>
       <Dialog
         open={open}
         onClose={() => !saving && setOpen(false)}
-        title="Yeni kontrol listesi"
+        title={m.yeniKontrolListesi}
         footer={
           <>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={saving} className="max-sm:bg-panel">
-              Vazgeç
+              {m.vazgec}
             </Button>
             <Button type="submit" form="yeni-liste" disabled={saving}>
-              {saving ? "Bekleyin…" : "Oluştur"}
+              {saving ? m.bekleyin : m.olustur}
             </Button>
           </>
         }

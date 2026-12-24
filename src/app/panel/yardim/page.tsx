@@ -1168,7 +1168,7 @@ async function HelpContent() {
   if (magaza)
     return (
       <>
-        <IngilizceBaslik kime="yonetici" magaza={magaza} />
+        <IngilizceBaslik magaza={magaza} />
         <ShopHelpContent sube={magaza} />
       </>
     );

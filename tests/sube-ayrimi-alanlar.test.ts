@@ -360,7 +360,7 @@ test("bağlantı: gorunum girdisi, kapsam satırı alanın kipini yazar, İşlet
 test("kaynak: dört alan areaScope ile okur, ekranlar çipini çizer, not kalktı", () => {
   const payments = read("src/app/panel/hatirlaticilar/page.tsx");
   assert.match(payments, /areaScope\("odemeler"\)/);
-  assert.match(payments, /loadUpcoming\(undefined, \{ branch: area \}\)/);
+  assert.match(payments, /loadUpcoming\(undefined, \{ branch: area, dil \}\)/);
   assert.match(payments, /loadRecipientsInScope\(db, area\)/);
   assert.match(payments, /loadRecentPaid\(area\)/);
   assert.match(payments, /<BranchViewChip area="odemeler"/);

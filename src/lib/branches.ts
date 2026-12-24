@@ -8,6 +8,8 @@
 
 import { z } from "zod";
 
+import { zMetin } from "./dil/hata";
+import { karaokeOrtakMetin } from "./karaoke/karaoke-ortak-metin";
 import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 import { ANA_PARA_BIRIMI, type IsTuru, type Sahiplik, type SubeDili } from "./sube-tipi";
@@ -27,7 +29,7 @@ export const FIXED_BRANCH_IDS: readonly string[] = [DEFAULT_BRANCH_ID, ONLINE_BR
  * Karaokenin şubesi dışındaki şubeye kilitli personelin karaoke ekranı ve eylemleri. Karaokenin şubesi sabit değil, şube
  * özelliğinden okunur (`branches.features`, src/lib/branch-features.ts › karaokeBranchOf; sahibin varsayılanı Tuzla)
  */
-export const KARAOKE_ELSEWHERE = "Karaoke bu şubede kullanılmıyor";
+export const KARAOKE_ELSEWHERE = zMetin(karaokeOrtakMetin, (m) => m.baskaSube);
 
 /** E-posta adresinin en uzun hâli (şubenin ve franchise sahibinin e-postası) */
 export const EPOSTA_MAX = 200;
@@ -332,8 +334,9 @@ export function silinmemisler<T extends Pick<BranchRow, "deletedAt">>(rows: read
  * Silinenler'deki şube "Ad (Silinenler'de)" diye belli olur; öbürleri adıyla. Silinen şube yalnız ona bağlı kalmış kaydın
  * bugünkü değeri olarak görünür, başka kayıt için seçenek değildir (seçenek listesi bunu kayıtla süzer)
  */
-export function silinenAdi(b: Pick<BranchRow, "name" | "deletedAt">): string {
-  return silinmis(b) ? `${b.name} (Silinenler'de)` : b.name;
+export function silinenAdi(b: Pick<BranchRow, "name" | "deletedAt">, dil: SubeDili = "tr"): string {
+  if (!silinmis(b)) return b.name;
+  return dil === "en" ? `${b.name} (deleted)` : `${b.name} (Silinenler'de)`;
 }
 
 /** Seçenek listesi: `silinen` işaretli satır (Silinenler'deki şube) yalnız kaydın bugünkü değeriyse kalır; işaretli satır yoksa listenin kendisi */

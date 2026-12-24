@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, IconButton } from "@/components/ui/button";
@@ -19,12 +20,12 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
 import { useIsPhone } from "@/components/ui/use-media";
+import { dilYereli } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import type { ReadingState } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 import {
   cleanName,
-  DAY_NAMES,
-  DAY_SHORT,
   dayHeading,
   dayLong,
   formatShiftCell,
@@ -48,9 +49,15 @@ import {
   type ShiftCell,
   type ShiftGridLinks,
   type ShiftPreset,
+  gunAdlari,
+  gunKisaltmalari,
+  presetName,
 } from "@/lib/vardiya";
+import { vardiyaOrtakMetin } from "@/lib/vardiya-ortak-metin";
 import { applyDraft, draftSummary, SHIFT_PROMPT_MAX, SHIFT_PROMPT_MIN } from "@/lib/vardiya-taslak";
 import { draftShiftWeekAction, saveShiftWeekAction } from "@/server/actions/vardiya";
+
+import { vardiyaMetin } from "./vardiya-metin";
 
 /** Izgaranın satırı: kişi ve yedi günün ekrandaki metni */
 export interface GridRow {
@@ -97,13 +104,11 @@ interface DraftNote {
 }
 
 /** Yazarak doldurma kullanılamıyorken kutunun yerinde duran açıklama */
-const DRAFT_OFF: Record<Exclude<ReadingState, "on">, { title: string; text: string }> = {
-  nokey: { title: "Yazarak doldurma kurulu değil", text: "Kutuları seçerek ya da elle yazarak doldurun." },
-  off: { title: "Yazarak doldurma kapalı", text: "Ayarlar › Fotoğraftan okuma açılınca kullanılır." },
-  cap: { title: "Yazarak doldurmanın bugünkü sınırı doldu", text: "Yarın yeniden açılır; kutuları seçerek doldurun." },
-};
-/** Ayarlar'ı açamayan (müdür) için "kapalı"nın metni: açacak olan yöneticidir */
-const DRAFT_OFF_BY_ADMIN = "Yönetici Ayarlar'dan açınca kullanılır.";
+const DRAFT_OFF = (m: typeof vardiyaMetin.tr): Record<Exclude<ReadingState, "on">, { title: string; text: string }> => ({
+  nokey: { title: m.yazarakDoldurmaKuruluDegil, text: m.kutulariSecerekYaDa },
+  off: { title: m.yazarakDoldurmaKapali, text: m.ayarlarFotograftanOkumaAcilinca },
+  cap: { title: m.yazarakDoldurmaninBugunkuSiniri, text: m.yarinYenidenAcilirKutulari },
+});
 
 const fold = (v: string) => cleanName(v).toLocaleLowerCase("tr-TR");
 
@@ -112,10 +117,12 @@ const fold = (v: string) => cleanName(v).toLocaleLowerCase("tr-TR");
  * günler görünmezdi). Kısa gün adı üstte, ayın günü altta; bugünün rakamı mavi. Ok tuşlarıyla gezilir (radiogroup).
  */
 function DayPicker({ days, today, value, onChange }: { days: readonly string[]; today: string; value: number; onChange: (day: number) => void }) {
+  const dil = useDil();
+  const m = useMetin(vardiyaMetin);
   return (
     <div
       role="radiogroup"
-      aria-label="Gün"
+      aria-label={m.gun}
       className="grid grid-cols-7 gap-1"
       onKeyDown={(e) => {
         const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
@@ -134,7 +141,7 @@ function DayPicker({ days, today, value, onChange }: { days: readonly string[]; 
             type="button"
             role="radio"
             aria-checked={on}
-            aria-label={`${dayLong(d, i)}${d === today ? ", bugün" : ""}`}
+            aria-label={`${dayLong(d, i, dil)}${d === today ? m.bugun : ""}`}
             tabIndex={on ? 0 : -1}
             data-day={i}
             onClick={() => onChange(i)}
@@ -143,7 +150,7 @@ function DayPicker({ days, today, value, onChange }: { days: readonly string[]; 
               on ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-mute ring-line-strong",
             )}
           >
-            <span>{DAY_SHORT[i]}</span>
+            <span>{gunKisaltmalari(dil)[i]}</span>
             <span className={cn("text-sm leading-4 font-semibold tabular", !on && (d === today ? "text-info" : "text-ink"))}>{Number(d.slice(8, 10))}</span>
           </button>
         );
@@ -159,6 +166,8 @@ function DayPicker({ days, today, value, onChange }: { days: readonly string[]; 
  * kendiliğinden günceldir. Personel aynı planı salt okunur görür; kendi haftası üstte ayrı kartta.
  */
 export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows: saved, others, previous, stamp, updatedText, draftState, links }: Props) {
+  const dil = useDil();
+  const m = useMetin(vardiyaMetin);
   const router = useRouter();
   const addId = useId();
   const [pending, run] = useActionTransition();
@@ -186,11 +195,11 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
   /** Bu oturumda kaydedildi: "PDF hazır" satırı */
   const [savedNote, setSavedNote] = useState<string | null>(null);
   // Hücrenin okunuşu: elle yazarken "s" / "a" şubenin sabahçı / akşamcı saatlerine açılır (expandShiftAbbr)
-  const read = (text: string) => parseShiftCell(expandShiftAbbr(presets, text));
+  const read = (text: string) => parseShiftCell(expandShiftAbbr(presets, text, dil));
   /** Metnin okunmuş hâli: geçerliyse biçimlenmiş metni (karşılaştırma ve kayıt aynı metne bakar), değilse kendisi */
   const norm = (text: string): string => {
     const p = read(text);
-    return p.ok ? formatShiftCell(p.cell) : text.trim();
+    return p.ok ? formatShiftCell(p.cell, dil) : text.trim();
   };
   const cellOfText = (text: string): ShiftCell | null => {
     const p = read(text);
@@ -205,11 +214,11 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
    */
   const [mode, setMode] = useState<"pick" | "type">(presets.length ? "pick" : "type");
   const choices: { key: string; short: string; title: string; text: string }[] = [
-    ...presets.map((p) => ({ key: p.key, short: presetShort(p), title: `${p.label} ${presetText(p)}`, text: presetText(p) })),
-    { key: "off", short: "İ", title: "İzin", text: "İzin" },
+    ...presets.map((p) => ({ key: p.key, short: presetShort(p, dil), title: `${presetName(p, dil)} ${presetText(p)}`, text: presetText(p) })),
+    { key: "off", short: vardiyaOrtakMetin(dil).izinHarfi, title: m.izin, text: vardiyaOrtakMetin(dil).izin },
   ];
   /** Hücrenin hazır vardiya adı ("Sabahçı" / "Akşamcı"); saatleri şubenin hazır vardiyasıyla aynıysa */
-  const presetLabel = (text: string) => presetOf(presets, cellOfText(text))?.label ?? null;
+  const presetLabel = (text: string) => ((p) => p && presetName(p, dil))(presetOf(presets, cellOfText(text)));
   // Telefonda ızgara gün gün yazılır (yedi sütun sığmaz): seçili gün, açılışta bugün (hafta bu haftaysa) ya da Pazartesi
   const phone = useIsPhone();
   const [day, setDay] = useState(() => Math.max(0, weekDays(monday).indexOf(today)));
@@ -223,7 +232,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
   const problems = rows.flatMap((r) =>
     r.texts.flatMap((t, i) => {
       const p = read(t);
-      return p.ok ? [] : [{ ref: r.ref, day: i, text: `${r.name}, ${DAY_NAMES[i]}: ${p.error}` }];
+      return p.ok ? [] : [{ ref: r.ref, day: i, text: `${r.name}, ${gunAdlari(dil)[i]}: ${cozHata(p.error, dil)}` }];
     }),
   );
   const bad = new Set(problems.map((p) => `${p.ref}|${p.day}`));
@@ -257,15 +266,15 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
   function addPerson() {
     const name = cleanName(newName);
     if (!name) return void document.getElementById(addId)?.focus();
-    if (name.length > SHIFT_NAME_MAX) return void toast.error(`Ad en çok ${SHIFT_NAME_MAX} karakter olabilir`);
-    if (rows.length >= SHIFT_PEOPLE_MAX) return void toast.error(`Bir haftada en çok ${SHIFT_PEOPLE_MAX} kişi planlanır`);
+    if (name.length > SHIFT_NAME_MAX) return void toast.error(m.adEnCokKarakter(SHIFT_NAME_MAX));
+    if (rows.length >= SHIFT_PEOPLE_MAX) return void toast.error(m.birHaftadaEnCok(SHIFT_PEOPLE_MAX));
     // Adı bir hesabınkiyle aynıysa o hesabın satırı (vardiyası hesabına bağlanır); değilse yalnız adıyla
     const user = others.find((u) => fold(u.name) === fold(name));
     const ref = user ? userRef(user.id) : nameRef(name);
     const dup = rows.find((r) => r.ref === ref || fold(r.name) === fold(name));
     if (dup) {
       // Listede değilse (haftası ya da o günü boş) listeye girer; zaten listedeyse yalnız ona gidilir
-      if ((phone ? dayList : weekList).listed.includes(dup)) toast.info(`${dup.name} zaten listede`);
+      if ((phone ? dayList : weekList).listed.includes(dup)) toast.info(m.zatenListede(dup.name));
       openRow(dup.ref, null);
       return void setNewName("");
     }
@@ -277,7 +286,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
 
   /** Geçen haftanın planı boş hücrelere kopyalanır (yazılmış hücrenin üstüne yazmaz); kaydedilene kadar taslaktır */
   function copyPrevious() {
-    if (!previous?.length) return void toast.info("Geçen hafta için kayıtlı plan yok");
+    if (!previous?.length) return void toast.info(m.gecenHaftaIcinKayitli);
     let copied = 0;
     const next = rows.map((r) => ({ ...r, texts: [...r.texts] }));
     for (const p of previous) {
@@ -293,10 +302,10 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
         }
       });
     }
-    if (!copied) return void toast.info("Kopyalanacak boş hücre yok", { description: "Geçen haftanın planı yalnız boş hücrelere kopyalanır." });
+    if (!copied) return void toast.info(m.kopyalanacakBosHucreYok, { description: m.gecenHaftaninPlaniYalniz });
     setSavedNote(null);
     setRows(next);
-    toast.success(`Geçen haftadan ${copied} hücre kopyalandı`, { description: "Düzenleyip Kaydet'e basın; kaydedilene kadar taslaktır." });
+    toast.success(m.gecenHaftadanHucreKopyalandi(copied), { description: m.duzenleyipKaydetEBasin });
   }
 
   /**
@@ -311,14 +320,14 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
     runDraft(async () => {
       // Okunamayan kutu boş gider: ekranda zaten kırmızıdır, taslak onun üstüne yazabilir
       const res = await draftShiftWeekAction({ branchId: branch.id, week: monday, prompt: text, rows: snapshot.map((r) => ({ ref: r.ref, name: r.name, cells: r.texts.map((t) => (read(t).ok ? norm(t) : "")) })) });
-      if (!res.ok) return void setDraftNote({ tone: "bad", title: "Plan doldurulamadı", text: res.error, lines: [], undo: null });
+      if (!res.ok) return void setDraftNote({ tone: "bad", title: m.planDoldurulamadi, text: res.error, lines: [], undo: null });
       const applied = applyDraft(snapshot, res.data, norm);
       const lines = [...res.data.skipped, ...(res.data.unclear ? [res.data.unclear] : [])];
       if (!applied.changed && !applied.people) {
         return void setDraftNote({
           tone: "neutral",
-          title: "Değişen kutu yok",
-          text: lines.length ? "Yazdıklarınız plana işlenemedi; aşağıdaki nota bakıp yeniden yazın." : "Yazdıklarınız planla aynı. Başka bir şey yazabilirsiniz.",
+          title: m.degisenKutuYok,
+          text: lines.length ? m.yazdiklarinizPlanaIslenemediAsagidaki : m.yazdiklarinizPlanlaAyniBaska,
           lines,
           undo: null,
         });
@@ -327,8 +336,8 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
       setRows(applied.rows);
       setDraftNote({
         tone: lines.length ? "neutral" : "good",
-        title: `Taslak hazır: ${draftSummary(applied.changed, applied.people)}`,
-        text: lines.length ? "Bir kısmı işlenemedi. Kutuları kontrol edin; plan Kaydet'e basınca yazılır." : "Kutuları kontrol edin; plan Kaydet'e basınca yazılır.",
+        title: m.taslakHazir(draftSummary(applied.changed, applied.people, dil)),
+        text: lines.length ? m.birKismiIslenemediKutulari : m.kutulariKontrolEdinPlan,
         lines,
         undo: snapshot,
       });
@@ -345,10 +354,10 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
       if (!res.ok) return void toast.error(res.error);
       const r = res.data;
       setSavedNote(r.summary);
-      if (!r.written && !r.removed) return void toast.info("Değişiklik yok; plan zaten kayıtlı");
-      toast.success("Vardiya planı kaydedildi", {
-        description: `${weekLabel(monday)} · ${r.summary}. PDF güncellendi.`,
-        action: { label: "PDF'i aç", onClick: () => window.open(r.pdf, "_blank", "noopener") },
+      if (!r.written && !r.removed) return void toast.info(m.degisiklikYokPlanZaten);
+      toast.success(m.vardiyaPlaniKaydedildi, {
+        description: m.pdfGuncellendi(weekLabel(monday, dil), r.summary),
+        action: { label: m.pdfIAc, onClick: () => window.open(r.pdf, "_blank", "noopener") },
       });
     });
   }
@@ -382,9 +391,9 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
         spellCheck={false}
         enterKeyHint="next"
         placeholder="–"
-        aria-label={`${r.name}, ${dayLong(days[i], i)}`}
+        aria-label={`${r.name}, ${dayLong(days[i], i, dil)}`}
         aria-invalid={invalid || undefined}
-        title={invalid ? SHIFT_TEXT.format : t || undefined}
+        title={invalid ? cozHata(SHIFT_TEXT.format, dil) : t || undefined}
         className={cn("px-2 tabular", cellOfText(t)?.kind === "off" && "text-ink-mute", norm(t) !== (before.get(r.ref)?.[i] ?? "") && !invalid && "ring-info/50", className)}
       />
     );
@@ -402,10 +411,10 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
     const chosen = cell?.kind === "off" ? "off" : (preset?.key ?? null);
     const invalid = bad.has(`${r.ref}|${i}`);
     const changed = norm(t) !== (before.get(r.ref)?.[i] ?? "");
-    const under = invalid ? t : cell ? (cell.kind === "off" ? (cell.note ?? "İzin") : formatShiftCell(cell)) : "\u00a0";
+    const under = invalid ? t : cell ? (cell.kind === "off" ? (cell.note ?? m.izin) : formatShiftCell(cell, dil)) : "\u00a0";
     return (
       <div className={cn(big ? "flex items-center gap-3" : "min-w-[5.5rem]")}>
-        <div role="group" aria-label={`${r.name}, ${dayLong(days[i], i)}`} className={cn("inline-flex shrink-0", big ? "gap-1.5" : "gap-1")}>
+        <div role="group" aria-label={`${r.name}, ${dayLong(days[i], i, dil)}`} className={cn("inline-flex shrink-0", big ? "gap-1.5" : "gap-1")}>
           {choices.map((c) => (
             <button
               key={c.key}
@@ -431,7 +440,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
             big ? "min-w-0 flex-1 text-[13px] leading-5 break-words" : "mt-0.5 max-w-[7rem] truncate text-[11px] leading-4",
             invalid ? "text-bad" : changed ? "text-info" : cell ? "text-ink-mute" : "text-ink-quiet",
           )}
-          title={invalid ? SHIFT_TEXT.format : cell ? formatShiftCell(cell) : undefined}
+          title={invalid ? cozHata(SHIFT_TEXT.format, dil) : cell ? formatShiftCell(cell, dil) : undefined}
         >
           {under}
         </span>
@@ -443,10 +452,10 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
   const addChips = (hidden: readonly GridRow[], onDay: number | null) =>
     hidden.length ? (
       <div className={onDay === null ? "px-5 pt-3" : "mt-3"}>
-        <p className="text-[13px] text-ink-mute">{onDay === null ? "Bu hafta yazılmayanlar" : `${DAY_NAMES[onDay]} yazılmayanlar`}</p>
+        <p className="text-[13px] text-ink-mute">{onDay === null ? m.buHaftaYazilmayanlar : m.yazilmayanlar(gunAdlari(dil)[onDay])}</p>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {hidden.map((r) => (
-            <button key={r.ref} type="button" disabled={drafting} onClick={() => openRow(r.ref, onDay)} className={buttonClass("secondary", "sm")} aria-label={`${r.name}: listeye ekle`}>
+            <button key={r.ref} type="button" disabled={drafting} onClick={() => openRow(r.ref, onDay)} className={buttonClass("secondary", "sm")} aria-label={m.listeyeEkle(r.name)}>
               <Plus size={14} aria-hidden="true" /> {r.name}
             </button>
           ))}
@@ -457,12 +466,12 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
   /** Satırın eylemi: bu oturumda eklenen satır kaldırılır, kayıtlı satırın haftası boşaltılır */
   const rowAction = (r: GridRow) =>
     r.added ? (
-      <IconButton label={`${r.name} satırını kaldır`} onClick={() => setRows((list) => list.filter((x) => x.ref !== r.ref))}>
+      <IconButton label={m.satiriniKaldir(r.name)} onClick={() => setRows((list) => list.filter((x) => x.ref !== r.ref))}>
         <X size={14} />
       </IconButton>
     ) : r.texts.some((t) => t.trim()) ? (
       <IconButton
-        label={`${r.name} haftasını boşalt`}
+        label={m.haftasiniBosalt(r.name)}
         onClick={() => {
           setSavedNote(null);
           setRows((list) => list.map((x) => (x.ref === r.ref ? { ...x, texts: Array<string>(7).fill("") } : x)));
@@ -478,11 +487,11 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
       target="_blank"
       rel="noopener"
       className={buttonClass("secondary", "sm")}
-      title="Kaydedilen planın PDF'i (yeni sekmede)"
+      title={m.kaydedilenPlaninPdfI}
       onClick={(e) => {
         if (!dirty) return;
         e.preventDefault();
-        toast.info("Önce kaydedin", { description: "PDF kaydedilen planı gösterir; yazdıklarınız henüz kaydedilmedi." });
+        toast.info(m.onceKaydedin, { description: m.pdfKaydedilenPlaniGosterir });
       }}
     >
       <FileDown size={14} aria-hidden="true" /> PDF
@@ -498,7 +507,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
     const under = [presetLabel(text), cell?.kind === "work" ? cell.note : null].filter(Boolean).join(" · ");
     return (
       <span className={cn("shrink-0 text-right text-sm tabular", cell?.kind === "work" ? "font-semibold text-ink" : "text-ink-mute")}>
-        <span className="block whitespace-nowrap">{cell ? (cell.kind === "work" ? shiftTimes(cell) : formatShiftCell(cell)) : null}</span>
+        <span className="block whitespace-nowrap">{cell ? (cell.kind === "work" ? shiftTimes(cell) : formatShiftCell(cell, dil)) : null}</span>
         {under ? <span className="block max-w-[11rem] truncate text-xs font-normal text-ink-mute">{under}</span> : null}
       </span>
     );
@@ -511,15 +520,15 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
       <div className="space-y-4">
         {mine && mine.texts.some((t) => t.trim()) ? (
           <Card>
-            <CardHeader icon={<CalendarRange />} title="Benim haftam" description={`${weekLabel(monday)} · ${hoursLabel(minutesOf(mine.texts))}`} actions={pdfButton} />
+            <CardHeader icon={<CalendarRange />} title={m.benimHaftam} description={`${weekLabel(monday, dil)} · ${hoursLabel(minutesOf(mine.texts), dil)}`} actions={pdfButton} />
             <ul className="mx-5 mb-5 divide-y divide-line rounded-card bg-surface ring-1 ring-line">
               {/* Yalnız yazılmış günler (boş gün listede yok) */}
               {days.map((d, i) =>
                 mine.texts[i].trim() ? (
                   <li key={d} className={cn("flex items-start justify-between gap-3 px-4 py-2.5", d === today && "bg-panel/60")}>
                     <span className="min-w-0 text-sm text-ink-mute">
-                      {dayLong(d, i)}
-                      {d === today ? <span className="block text-xs font-medium text-ink">bugün</span> : null}
+                      {dayLong(d, i, dil)}
+                      {d === today ? <span className="block text-xs font-medium text-ink">{m.bugun2}</span> : null}
                     </span>
                     {shiftValue(mine.texts[i])}
                   </li>
@@ -531,19 +540,19 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
         <Card>
           <CardHeader
             icon={<CalendarRange />}
-            title={`${branch.name} · ${weekLabel(monday)}`}
-            description={empty ? undefined : `${planned.length} kişi · toplam ${hoursLabel(totalMinutes)}`}
+            title={`${branch.name} · ${weekLabel(monday, dil)}`}
+            description={empty ? undefined : m.kisiToplam(planned.length, hoursLabel(totalMinutes, dil))}
             actions={empty || (mine && mine.texts.some((t) => t.trim())) ? undefined : pdfButton}
           />
           {empty ? (
-            <EmptyState icon={<CalendarRange />} title="Bu hafta için vardiya yazılmadı" description="Yönetici planı kaydedince burada görünür." />
+            <EmptyState icon={<CalendarRange />} title={m.buHaftaIcinVardiya} description={m.yoneticiPlaniKaydedinceBurada} />
           ) : phone ? (
             // Telefon: gün seçilir, o günün planı kişi kişi alt alta (yedi sütunluk tablo yana kayardı)
             <div className="px-5 pb-4">
               <DayPicker days={days} today={today} value={day} onChange={setDay} />
               <p className="mt-2 mb-2 text-[13px] text-ink-mute">
-                {dayLong(days[day], day)}
-                {days[day] === today ? " · bugün" : ""} · {headcount[day] ? `${headcount[day]} kişi çalışıyor` : "çalışan yazılmadı"}
+                {dayLong(days[day], day, dil)}
+                {days[day] === today ? m.bugun3 : ""} · {headcount[day] ? m.kisiCalisiyor(headcount[day]) : m.calisanYazilmadi}
               </p>
               {/* Yalnız o günü yazılmış kişiler (boş olan listede yok) */}
               {dayStaff.length ? (
@@ -554,7 +563,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                         {r.name}
                         {r.ref === meRef ? (
                           <Badge tone="blue" className="ml-2">
-                            Siz
+                            {m.siz}
                           </Badge>
                         ) : null}
                       </span>
@@ -563,22 +572,22 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                   ))}
                 </ul>
               ) : (
-                <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">Bu gün için vardiya yazılmadı.</p>
+                <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">{m.buGunIcinVardiya}</p>
               )}
-              <p className="mt-2 text-[13px] text-ink-mute tabular">Haftanın toplamı {hoursLabel(totalMinutes)}</p>
+              <p className="mt-2 text-[13px] text-ink-mute tabular">{m.haftaninToplami(hoursLabel(totalMinutes, dil))}</p>
             </div>
           ) : (
             <TableWrap>
               <Table>
                 <THead>
                   <tr>
-                    <TH sticky>Kişi</TH>
+                    <TH sticky>{m.kisi}</TH>
                     {days.map((d, i) => (
                       <TH key={d} className={cn(d === today && "text-info")}>
-                        {dayHeading(d, i, crossMonth)}
+                        {dayHeading(d, i, crossMonth, dil)}
                       </TH>
                     ))}
-                    <TH numeric>Toplam</TH>
+                    <TH numeric>{m.toplam}</TH>
                   </tr>
                 </THead>
                 <tbody>
@@ -588,7 +597,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                         {r.name}
                         {r.ref === meRef ? (
                           <Badge tone="blue" className="ml-2">
-                            Siz
+                            {m.siz}
                           </Badge>
                         ) : null}
                       </TD>
@@ -596,13 +605,13 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                         const cell = cellOfText(t);
                         return (
                           <TD key={i} className={cn("whitespace-nowrap tabular", cell?.kind === "work" ? "text-ink" : "text-ink-quiet")}>
-                            {cell ? formatShiftCell(cell) : null}
+                            {cell ? formatShiftCell(cell, dil) : null}
                             {presetLabel(t) ? <span className="block text-[11px] leading-4 text-ink-mute">{presetLabel(t)}</span> : null}
                           </TD>
                         );
                       })}
                       <TD numeric className="font-semibold">
-                        {hoursLabel(minutesOf(r.texts))}
+                        {hoursLabel(minutesOf(r.texts), dil)}
                       </TD>
                     </TR>
                   ))}
@@ -610,14 +619,14 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                 <tfoot>
                   <TFootRow>
                     <TD sticky className="text-ink-mute">
-                      Çalışan
+                      {m.calisan}
                     </TD>
                     {headcount.map((n, i) => (
                       <TD key={i} className="font-normal text-ink-mute tabular">
-                        {n ? `${n} kişi` : null}
+                        {n ? m.kisi2(n) : null}
                       </TD>
                     ))}
-                    <TD numeric>{hoursLabel(totalMinutes)}</TD>
+                    <TD numeric>{hoursLabel(totalMinutes, dil)}</TD>
                   </TFootRow>
                 </tfoot>
               </Table>
@@ -636,25 +645,25 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
           tone="good"
           size="sm"
           live="polite"
-          title="Plan kayıtlı; PDF güncel"
+          title={m.planKayitliPdfGuncel}
           text={savedNote}
           action={
             <a href={pdf} target="_blank" rel="noopener" className="font-medium underline underline-offset-2">
-              PDF&apos;i aç
+              {m.pdfIAc}
             </a>
           }
         />
       ) : null}
-      {problems.length ? <Notice tone="bad" size="sm" live="polite" title={problems.length > 1 ? `${problems.length} hücre okunamadı` : "Bir hücre okunamadı"} text={problems[0].text} /> : null}
+      {problems.length ? <Notice tone="bad" size="sm" live="polite" title={problems.length > 1 ? m.hucreOkunamadi(problems.length) : m.birHucreOkunamadi} text={problems[0].text} /> : null}
       <Card>
         <CardHeader
           icon={<CalendarRange />}
-          title={`${branch.name} · ${weekLabel(monday)}`}
-          description={presets.length ? "Kutularda S (sabahçı), A (akşamcı) ya da İ (izin) seçin; başka saat için “Elle yaz”. Boş kutu: planlanmadı." : "Kutulara saatleri yazın: “10-18”, “18-02 bar”, izin için “izin”. Boş kutu: planlanmadı."}
+          title={`${branch.name} · ${weekLabel(monday, dil)}`}
+          description={presets.length ? m.kutulardaSSabahciA : m.kutularaSaatleriYazin10}
           actions={
             <>
               <Button variant="secondary" size="sm" onClick={copyPrevious} disabled={pending}>
-                <Copy size={14} aria-hidden="true" /> Geçen haftayı kopyala
+                <Copy size={14} aria-hidden="true" /> {m.gecenHaftayiKopyala}
               </Button>
               {pdfButton}
             </>
@@ -670,7 +679,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
             }}
           >
             <label htmlFor={`${addId}-yaz`} className="flex items-center gap-1.5 text-sm font-medium text-ink">
-              <Sparkles size={15} aria-hidden="true" className="text-ink-mute" /> Yazarak doldur
+              <Sparkles size={15} aria-hidden="true" className="text-ink-mute" /> {m.yazarakDoldur}
             </label>
             <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-start">
               <Textarea
@@ -687,17 +696,17 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                 maxLength={SHIFT_PROMPT_MAX}
                 disabled={drafting}
                 enterKeyHint="enter"
-                placeholder="Ayşe hafta içi sabahçı, Mehmet akşamcı. Zeynep Salı izinli. Hafta sonu herkes akşamcı."
+                placeholder={m.ayseHaftaIciSabahci}
                 aria-describedby={`${addId}-yaz-ipucu`}
                 className="min-h-[4.5rem] flex-1 sm:min-h-[3.25rem]"
               />
               <Button type="submit" disabled={drafting || pending || prompt.trim().length < SHIFT_PROMPT_MIN} className="max-sm:w-full sm:mt-0.5">
                 <Sparkles size={15} aria-hidden="true" />
-                {drafting ? "Hazırlanıyor…" : "Plana işle"}
+                {drafting ? m.hazirlaniyor : m.planaIsle}
               </Button>
             </div>
             <p id={`${addId}-yaz-ipucu`} className="mt-1.5 text-[13px] text-ink-mute">
-              Kimin hangi gün sabahçı, akşamcı ya da izinli olduğunu yazın; başka saat de yazılır (“Can Cuma 12-20”). Sonuç taslaktır, Kaydet&apos;e basana kadar plan değişmez.
+              {m.kiminHangiGunSabahci}
             </p>
             {draftNote ? (
               <Notice
@@ -708,7 +717,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                 title={draftNote.title}
                 text={draftNote.text}
                 defaultOpen={draftNote.lines.length > 0}
-                detailsLabel="İşlenemeyenler"
+                detailsLabel={m.islenemeyenler}
                 action={
                   draftNote.undo ? (
                     <Button
@@ -719,7 +728,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                         setDraftNote(null);
                       }}
                     >
-                      <Undo2 size={13} aria-hidden="true" /> Taslağı geri al
+                      <Undo2 size={13} aria-hidden="true" /> {m.taslagiGeriAl}
                     </Button>
                   ) : undefined
                 }
@@ -739,14 +748,14 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
             <Notice
               tone="neutral"
               size="sm"
-              title={DRAFT_OFF[draftState].title}
-              text={draftState === "off" && !links.settings ? DRAFT_OFF_BY_ADMIN : DRAFT_OFF[draftState].text}
+              title={DRAFT_OFF(m)[draftState].title}
+              text={draftState === "off" && !links.settings ? m.yoneticiAyarlarDanAcinca : DRAFT_OFF(m)[draftState].text}
               // Ayarlar bağlantısı ve anahtarın teknik notu yalnız Ayarlar'ı açabilene (müdürde yok)
-              action={draftState === "off" && links.settings ? <NoticeLink href={links.settings}>Ayarlar</NoticeLink> : undefined}
+              action={draftState === "off" && links.settings ? <NoticeLink href={links.settings}>{m.ayarlar}</NoticeLink> : undefined}
               tech={
                 draftState === "nokey" && links.settings ? (
                   <>
-                    Vercel&apos;de <code>ANTHROPIC_API_KEY</code> (Production) tanımlanınca açılır; fotoğraftan okumayla aynı anahtardır.
+                    {m.vercelDe} <code>ANTHROPIC_API_KEY</code> {m.productionTanimlanincaAcilirFotograftan}
                   </>
                 ) : undefined
               }
@@ -758,29 +767,29 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
         <div className="px-5 pb-3">
           {presets.length ? (
             <Segmented
-              label="Doldurma biçimi"
+              label={m.doldurmaBicimi}
               value={mode}
               onChange={setMode}
               options={[
-                { value: "pick", label: "Seçerek" },
-                { value: "type", label: "Elle yaz" },
+                { value: "pick", label: m.secerek },
+                { value: "type", label: m.elleYaz },
               ]}
             />
           ) : null}
           <p className={cn("text-[13px] text-ink-mute", presets.length > 0 && "mt-1.5")} aria-live="polite">
             {mode === "pick"
-              ? `${choices.map((c) => `${c.short} = ${c.title}`).join(" · ")}. Seçili harfe yeniden tıklayınca kutu boşalır.`
+              ? m.seciliHarfeYenidenTiklayinca(choices.map((c) => `${c.short} = ${c.title}`).join(" · "))
               : presets.length
-                ? `Saatleri yazın: “10-18”, “18-02 bar”, “izin”. Kısaltma: ${presets.map((p) => `“${presetShort(p).toLocaleLowerCase("tr-TR")}” ${p.label.toLocaleLowerCase("tr-TR")}`).join(", ")}.`
-                : "Saatleri yazın: “10-18”, “18-02 bar”, “izin”."}{" "}
+                ? m.saatleriYazin1018(presets.map((p) => `“${presetShort(p, dil).toLocaleLowerCase(dilYereli(dil))}” ${presetName(p, dil).toLocaleLowerCase(dilYereli(dil))}`).join(", "))
+                : m.saatleriYazin101818}{" "}
             {links.presets ? (
               <Link href={links.presets} className="font-medium whitespace-nowrap text-ink underline underline-offset-2">
-                {presets.length ? "Saatleri değiştir" : "Sabahçı ve akşamcı ekle"}
+                {presets.length ? m.saatleriDegistir : m.sabahciVeAksamciEkle}
               </Link>
             ) : presets.length ? (
-              "Saatleri yönetici değiştirir."
+              m.saatleriYoneticiDegistirir
             ) : (
-              "Sabahçı ve akşamcıyı yönetici ekler."
+              m.sabahciVeAksamciyiYonetici
             )}
           </p>
         </div>
@@ -789,8 +798,8 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
           <div className={cn("px-5 pb-4", drafting && "opacity-60")} inert={drafting} aria-busy={drafting || undefined}>
             <DayPicker days={days} today={today} value={day} onChange={setDay} />
             <p className="mt-2 mb-2 text-[13px] text-ink-mute">
-              {dayLong(days[day], day)}
-              {days[day] === today ? " · bugün" : ""} · {headcount[day] ? `${headcount[day]} kişi çalışıyor` : "çalışan yazılmadı"}
+              {dayLong(days[day], day, dil)}
+              {days[day] === today ? m.bugun3 : ""} · {headcount[day] ? m.kisiCalisiyor(headcount[day]) : m.calisanYazilmadi}
             </p>
             {dayList.listed.length ? (
               <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
@@ -803,8 +812,8 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                         <p className="min-w-0 flex-1 text-sm leading-5 font-medium break-words text-ink">
                           {r.name}
                           <span className="ml-2 text-xs font-normal whitespace-nowrap text-ink-mute tabular">
-                            {r.userId === null ? "hesabı yok · " : ""}
-                            {minutes ? `hafta ${hoursLabel(minutes)}` : "hafta boş"}
+                            {r.userId === null ? m.hesabiYok : ""}
+                            {minutes ? m.hafta(hoursLabel(minutes, dil)) : m.haftaBos}
                           </span>
                         </p>
                         <div className="flex shrink-0 justify-end">{rowAction(r)}</div>
@@ -825,11 +834,11 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
               </ul>
             ) : (
               <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">
-                {rows.length ? `${DAY_NAMES[day]} için kimse yazılmadı. Aşağıdan kişiye dokunun ya da yazarak doldurun.` : "Bu şubede personel hesabı yok. Aşağıdan kişi ekleyin."}
+                {rows.length ? m.icinKimseYazilmadiAsagidan(gunAdlari(dil)[day]) : m.buSubedePersonelHesabi}
               </p>
             )}
             {addChips(dayList.hidden, day)}
-            <p className="mt-2 text-[13px] text-ink-mute tabular">Haftanın toplamı {hoursLabel(totalMinutes)}</p>
+            <p className="mt-2 text-[13px] text-ink-mute tabular">{m.haftaninToplami(hoursLabel(totalMinutes, dil))}</p>
           </div>
         ) : (
           <>
@@ -837,16 +846,16 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
               <Table>
                 <THead>
                   <tr>
-                    <TH sticky>Kişi</TH>
+                    <TH sticky>{m.kisi}</TH>
                     {days.map((d, i) => (
-                      <TH key={d} className={cn("px-2", d === today && "text-info")} title={dayLong(d, i)}>
-                        {dayHeading(d, i, crossMonth)}
+                      <TH key={d} className={cn("px-2", d === today && "text-info")} title={dayLong(d, i, dil)}>
+                        {dayHeading(d, i, crossMonth, dil)}
                       </TH>
                     ))}
                     <TH numeric className="px-2">
-                      Toplam
+                      {m.toplam}
                     </TH>
-                    <TH aria-label="Satır eylemleri" className="px-0.5" />
+                    <TH aria-label={m.satirEylemleri} className="px-0.5" />
                   </tr>
                 </THead>
                 <tbody>
@@ -858,7 +867,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                           <span className="block max-w-28 min-w-20 truncate xl:max-w-40" title={r.name}>
                             {r.name}
                           </span>
-                          {r.userId === null ? <span className="block text-xs font-normal text-ink-quiet">hesabı yok</span> : null}
+                          {r.userId === null ? <span className="block text-xs font-normal text-ink-quiet">{m.hesabiYok2}</span> : null}
                         </TD>
                         {r.texts.map((text, i) => {
                           // Kutunun altında küçük yazı: hazır vardiyanın adı ve not (dar kutuda not kesilir)
@@ -875,7 +884,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                           );
                         })}
                         <TD numeric className={cn("px-2 font-semibold", !minutes && "font-normal text-ink-quiet")}>
-                          {minutes ? hoursLabel(minutes) : null}
+                          {minutes ? hoursLabel(minutes, dil) : null}
                         </TD>
                         <TD className="w-9 px-0.5 py-1.5 text-right">{rowAction(r)}</TD>
                       </TR>
@@ -885,8 +894,8 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                     <tr>
                       <td colSpan={10} className="px-3 py-6 text-center text-sm text-ink-mute">
                         {rows.length
-                          ? "Bu hafta için kimse yazılmadı. Aşağıdan kişiye dokunun, geçen haftayı kopyalayın ya da yazarak doldurun."
-                          : "Bu şubede personel hesabı yok. Aşağıdan kişi ekleyin; hesabı olmayan çalışan adıyla yazılır."}
+                          ? m.buHaftaIcinKimse
+                          : m.buSubedePersonelHesabiYok}
                       </td>
                     </tr>
                   ) : null}
@@ -895,15 +904,15 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                   <tfoot>
                     <TFootRow>
                       <TD sticky className="text-ink-mute">
-                        Çalışan
+                        {m.calisan}
                       </TD>
                       {headcount.map((n, i) => (
                         <TD key={i} className="px-2 font-normal text-ink-mute tabular">
-                          {n ? `${n} kişi` : null}
+                          {n ? m.kisi2(n) : null}
                         </TD>
                       ))}
                       <TD numeric className="px-2">
-                        {hoursLabel(totalMinutes)}
+                        {hoursLabel(totalMinutes, dil)}
                       </TD>
                       <TD />
                     </TFootRow>
@@ -928,8 +937,8 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
             list={`${addId}-kisiler`}
             maxLength={SHIFT_NAME_MAX}
             autoComplete="off"
-            placeholder="Kişi ekle: ad yazın"
-            aria-label="Eklenecek kişinin adı"
+            placeholder={m.kisiEkleAdYazin}
+            aria-label={m.eklenecekKisininAdi}
             className="max-w-64"
           />
           <datalist id={`${addId}-kisiler`}>
@@ -941,26 +950,26 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
             ))}
           </datalist>
           <Button type="submit" variant="secondary" disabled={pending}>
-            <UserPlus size={15} aria-hidden="true" /> Kişi ekle
+            <UserPlus size={15} aria-hidden="true" /> {m.kisiEkle}
           </Button>
-          <p className="basis-full text-xs text-ink-mute">Hesabı olan kişi adından bulunur; hesabı olmayan çalışan yalnız adıyla yazılır.</p>
+          <p className="basis-full text-xs text-ink-mute">{m.hesabiOlanKisiAdindan}</p>
         </form>
         {updatedText ? <CardFooter>{updatedText}</CardFooter> : null}
       </Card>
 
       <FloatingBar open={dirty}>
         <div className="min-w-0 flex-1" aria-live="polite">
-          <p className="truncate text-sm font-semibold text-ink">{changes} değişiklik</p>
-          <p className={cn("truncate text-xs", problems.length ? "font-medium text-bad" : "text-ink-mute")}>{problems.length ? problems[0].text : "Kaydedilmedi; PDF kaydedince güncellenir"}</p>
+          <p className="truncate text-sm font-semibold text-ink">{m.degisiklik(changes)}</p>
+          <p className={cn("truncate text-xs", problems.length ? "font-medium text-bad" : "text-ink-mute")}>{problems.length ? problems[0].text : m.kaydedilmediPdfKaydedinceGuncellenir}</p>
         </div>
         <div className="flex items-center gap-1.5">
-          <Button variant="ghost" onClick={() => setDiscardOpen(true)} disabled={pending} aria-label="Değişikliklerden vazgeç" className="max-sm:size-10 max-sm:px-0">
+          <Button variant="ghost" onClick={() => setDiscardOpen(true)} disabled={pending} aria-label={m.degisikliklerdenVazgec} className="max-sm:size-10 max-sm:px-0">
             <Undo2 size={16} aria-hidden="true" />
-            <span className="max-sm:sr-only">Vazgeç</span>
+            <span className="max-sm:sr-only">{m.vazgec}</span>
           </Button>
           <Button onClick={save} disabled={pending || drafting || problems.length > 0} size="lg" className="max-sm:px-4">
             <Save size={18} aria-hidden="true" />
-            {pending ? "Kaydediliyor…" : "Kaydet"}
+            {pending ? m.kaydediliyor : m.kaydet}
           </Button>
         </div>
       </FloatingBar>
@@ -972,9 +981,9 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
           setDiscardOpen(false);
           setRows(saved);
         }}
-        title="Değişikliklerden vazgeçilsin mi?"
-        description="Yazdıklarınız silinir, kaydedilen plan geri gelir."
-        confirmLabel="Vazgeç ve geri al"
+        title={m.degisikliklerdenVazgecilsinMi}
+        description={m.yazdiklarinizSilinirKaydedilenPlan}
+        confirmLabel={m.vazgecVeGeriAl}
       />
       <ConfirmDialog
         open={leaveHref !== null}
@@ -984,9 +993,9 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
           setLeaveHref(null);
           if (href) router.push(href);
         }}
-        title="Kaydedilmemiş vardiya var"
-        confirmLabel="Kaydetmeden geç"
-        description={`${weekLabel(monday)} haftasına yazdıklarınız henüz kaydedilmedi; başka haftaya, şubeye ya da sayfaya geçerseniz kaybolur. Kalmak için Vazgeç'e basıp Kaydet'i kullanın.`}
+        title={m.kaydedilmemisVardiyaVar}
+        confirmLabel={m.kaydetmedenGec}
+        description={m.haftasinaYazdiklarinizHenuzKaydedilmedi(weekLabel(monday, dil))}
       />
     </div>
   );

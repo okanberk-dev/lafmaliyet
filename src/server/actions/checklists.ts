@@ -7,6 +7,8 @@ import { z } from "zod";
 
 import { activityChange, listTitle, MAX_ITEMS, MAX_PHOTO_ITEMS, NOTE_MAX, rangeText, staffSinceChange, weekdaysText, windowError } from "@/lib/checklists";
 import { zFormBranch } from "@/lib/branches";
+import { listeMetin } from "@/lib/checklists-metin";
+import { dilli, zMetin } from "@/lib/dil/hata";
 import { adminActor } from "@/lib/roles";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { ChecklistError, logAnswerActivity, writeChecklistAnswer } from "@/server/data/checklists";
@@ -26,21 +28,21 @@ const base = { templateId: z.number().int().positive(), date: zDate, itemId: z.n
 const note = z
   .string()
   .trim()
-  .max(NOTE_MAX, "Not çok uzun (en çok 300 karakter)")
+  .max(NOTE_MAX, zMetin(listeMetin, (m) => m.notCokUzunEn))
   .nullish()
   .transform((v) => v || null);
-const value = z.number({ message: "Sayıyı yazın" }).finite("Sayıyı yazın").min(-100, "Değer -100 ile 1000 arasında olmalı").max(1000, "Değer -100 ile 1000 arasında olmalı");
+const value = z.number({ message: zMetin(listeMetin, (m) => m.sayiyiYazin) }).finite(zMetin(listeMetin, (m) => m.sayiyiYazin)).min(-100, zMetin(listeMetin, (m) => m.deger100Ile1000)).max(1000, zMetin(listeMetin, (m) => m.deger100Ile1000));
 
 const answerSchema = z.discriminatedUnion("op", [
   z.object({ ...base, op: z.literal("ok") }),
   z.object({
     ...base,
     op: z.literal("issue"),
-    note: z.string({ message: "Sorunu kısaca yazın" }).trim().min(1, "Sorunu kısaca yazın").max(NOTE_MAX, "Not çok uzun (en çok 300 karakter)"),
+    note: z.string({ message: zMetin(listeMetin, (m) => m.sorunuKisacaYazin) }).trim().min(1, zMetin(listeMetin, (m) => m.sorunuKisacaYazin)).max(NOTE_MAX, zMetin(listeMetin, (m) => m.notCokUzunEn)),
   }),
   z.object({ ...base, op: z.literal("value"), value, note }),
   // Boş yazı yanıtı geri alır
-  z.object({ ...base, op: z.literal("text"), text: z.string().trim().max(NOTE_MAX, "Not çok uzun (en çok 300 karakter)") }),
+  z.object({ ...base, op: z.literal("text"), text: z.string().trim().max(NOTE_MAX, zMetin(listeMetin, (m) => m.notCokUzunEn)) }),
   z.object({ ...base, op: z.literal("note"), note }),
   z.object({ ...base, op: z.literal("clear") }),
 ]);
@@ -60,7 +62,7 @@ export async function answerChecklistItem(input: z.input<typeof answerSchema>) {
     try {
       r = await writeChecklistAnswer(me, op, now);
     } catch (e) {
-      if (e instanceof ChecklistError) throw new UserError(e.message);
+      if (e instanceof ChecklistError) throw new UserError(e.dilli ?? e.message);
       throw e;
     }
     const old = r.previousPhotoId;
@@ -78,13 +80,13 @@ const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const templateSchema = z
   .object({
-    name: zText("Liste adı", 60),
+    name: zText(dilli(listeMetin, (m) => m.listeAdi), 60),
     description: zOptText(300),
-    opensAt: z.string().regex(CLOCK, "Saati 08:00 biçiminde yazın"),
-    dueAt: z.string().regex(CLOCK, "Saati 08:00 biçiminde yazın"),
+    opensAt: z.string().regex(CLOCK, zMetin(listeMetin, (m) => m.saati0800Biciminde)),
+    dueAt: z.string().regex(CLOCK, zMetin(listeMetin, (m) => m.saati0800Biciminde)),
     weekdays: z
       .array(z.number().int().min(1).max(7))
-      .min(1, "En az bir gün seçin")
+      .min(1, zMetin(listeMetin, (m) => m.enAzBirGun))
       .transform((d) => [...new Set(d)].sort((a, b) => a - b)),
     staffAllowed: z.boolean(),
     active: z.boolean(),
@@ -125,7 +127,7 @@ async function checkBranch(branchId: string | null, keep?: string | null): Promi
   if (!branchId) return null;
   const branches = await listBranches();
   const b = branches.find((x) => x.id === branchId && x.kind === "fiziksel" && (x.active || x.id === keep));
-  if (!b) throw new UserError("Şube bulunamadı ya da pasif (sayfayı yenileyin)");
+  if (!b) throw new UserError(dilli(listeMetin, (m) => m.subeBulunamadiYaDa));
   return b.name;
 }
 
@@ -135,7 +137,7 @@ export async function createChecklistTemplate(input: z.input<typeof templateSche
     const me = await requireAdmin("sube");
     const data = templateSchema.parse(input);
     genelKayitKapisi(data.branchId, me);
-    if (await nameTaken(data.name)) throw new UserError("Bu adda bir liste var");
+    if (await nameTaken(data.name)) throw new UserError(dilli(listeMetin, (m) => m.buAddaBirListe));
     const branchName = await checkBranch(data.branchId);
     const db = getDb();
     const t = s.checklistTemplates;
@@ -145,7 +147,7 @@ export async function createChecklistTemplate(input: z.input<typeof templateSche
       .insert(t)
       .values({ ...data, ...staffSinceChange(false, data.staffAllowed, now), schedule: "daily", sortOrder: (last ?? 0) + 1, activeFrom: now, inactiveFrom: data.active ? null : now })
       .returning({ id: t.id });
-    await logActivity(me, "Kontrol listesi eklendi", `${data.name}${branchName ? ` · ${branchName}` : ""} · ${weekdaysText(data.weekdays)} · ${windowText(data)}`);
+    await logActivity(me, "Kontrol listesi eklendi", `${data.name}${branchName ? ` · ${branchName}` : ""} · ${weekdaysText(data.weekdays, "tr")} · ${windowText(data)}`); // dil-sabit: işlem geçmişi Türkçe
     refresh();
     return { id: row.id };
   });
@@ -160,11 +162,11 @@ export async function updateChecklistTemplate(id: number, input: z.input<typeof 
     const db = getDb();
     const t = s.checklistTemplates;
     const [prev] = await db.select().from(t).where(eq(t.id, tid)).limit(1);
-    if (!prev) throw new UserError("Liste bulunamadı (sayfayı yenileyin)");
+    if (!prev) throw new UserError(dilli(listeMetin, (m) => m.listeBulunamadiSayfayiYenileyin));
     // Ortak liste ve şubeli listeyi ortak yapmak bütün şubelere yazar: şubelerle sınırlı yöneticiye kapalı
     genelKayitKapisi(prev.branchId, me);
     genelKayitKapisi(data.branchId, me);
-    if (await nameTaken(data.name, tid)) throw new UserError("Bu adda bir liste var");
+    if (await nameTaken(data.name, tid)) throw new UserError(dilli(listeMetin, (m) => m.buAddaBirListe));
     const branchName = await checkBranch(data.branchId, prev.branchId);
     const now = new Date();
     await db
@@ -174,12 +176,12 @@ export async function updateChecklistTemplate(id: number, input: z.input<typeof 
       .where(eq(t.id, tid));
     const changes = [
       prev.name !== data.name ? `ad ${prev.name} → ${data.name}` : null,
-      (prev.branchId ?? null) !== data.branchId ? `şube ${branchName ?? "bütün şubeler"}` : null,
-      prev.opensAt !== data.opensAt || prev.dueAt !== data.dueAt ? `saat ${prev.opensAt} – ${prev.dueAt} → ${windowText(data)}` : null,
-      weekdaysText(prev.weekdays) !== weekdaysText(data.weekdays) ? `günler ${weekdaysText(prev.weekdays)} → ${weekdaysText(data.weekdays)}` : null,
-      prev.staffAllowed !== data.staffAllowed ? `personel ${data.staffAllowed ? "doldurabilir" : "dolduramaz"}` : null,
-      prev.active !== data.active ? (data.active ? "etkinleştirildi" : "pasife alındı") : null,
-      (prev.description ?? null) !== data.description ? "açıklama" : null,
+      (prev.branchId ?? null) !== data.branchId ? `şube ${branchName ?? "bütün şubeler"}` : null, // dil-sabit: işlem geçmişi Türkçe
+      prev.opensAt !== data.opensAt || prev.dueAt !== data.dueAt ? `saat ${prev.opensAt} – ${prev.dueAt} → ${windowText(data)}` : null, // dil-sabit: işlem geçmişi Türkçe
+      weekdaysText(prev.weekdays, "tr") !== weekdaysText(data.weekdays, "tr") ? `günler ${weekdaysText(prev.weekdays, "tr")} → ${weekdaysText(data.weekdays, "tr")}` : null, // dil-sabit: işlem geçmişi Türkçe
+      prev.staffAllowed !== data.staffAllowed ? `personel ${data.staffAllowed ? "doldurabilir" : "dolduramaz"}` : null, // dil-sabit: işlem geçmişi Türkçe
+      prev.active !== data.active ? (data.active ? "etkinleştirildi" : "pasife alındı") : null, // dil-sabit: işlem geçmişi Türkçe
+      (prev.description ?? null) !== data.description ? "açıklama" : null, // dil-sabit: işlem geçmişi Türkçe
     ].filter(Boolean);
     await logActivity(me, "Kontrol listesi düzenlendi", `${data.name}${changes.length ? ` · ${changes.join(" · ")}` : ""}`);
     refresh();
@@ -196,7 +198,7 @@ export async function setChecklistTemplateActive(id: number, active: boolean) {
     const db = getDb();
     const t = s.checklistTemplates;
     const [prev] = await db.select().from(t).where(eq(t.id, tid)).limit(1);
-    if (!prev) throw new UserError("Liste bulunamadı (sayfayı yenileyin)");
+    if (!prev) throw new UserError(dilli(listeMetin, (m) => m.listeBulunamadiSayfayiYenileyin));
     genelKayitKapisi(prev.branchId, me);
     const now = new Date();
     await db
@@ -218,10 +220,10 @@ export async function deleteChecklistTemplate(id: number) {
     const name = await db.transaction(async (tx) => {
       const t = s.checklistTemplates;
       const [prev] = await tx.select().from(t).where(eq(t.id, tid)).for("update").limit(1);
-      if (!prev) throw new UserError("Liste bulunamadı (sayfayı yenileyin)");
+      if (!prev) throw new UserError(dilli(listeMetin, (m) => m.listeBulunamadiSayfayiYenileyin));
       genelKayitKapisi(prev.branchId, me);
       const [{ n }] = await tx.select({ n: count() }).from(s.checklistRuns).where(eq(s.checklistRuns.templateId, tid));
-      if (n > 0) throw new UserError("Bu listenin kayıtları var; silmek yerine pasife alın.");
+      if (n > 0) throw new UserError(dilli(listeMetin, (m) => m.buListeninKayitlariVar));
       await tx.delete(t).where(eq(t.id, tid));
       return prev.name;
     });
@@ -233,11 +235,11 @@ export async function deleteChecklistTemplate(id: number) {
 
 // ---------------------------------------------------------------- Maddeler (yalnız yönetici)
 
-const bound = z.number({ message: "Sayı yazın" }).finite("Sayı yazın").min(-100, "Sınır -100 ile 1000 arasında olmalı").max(1000, "Sınır -100 ile 1000 arasında olmalı").nullable();
+const bound = z.number({ message: zMetin(listeMetin, (m) => m.sayiYazin) }).finite(zMetin(listeMetin, (m) => m.sayiYazin)).min(-100, zMetin(listeMetin, (m) => m.sinir100Ile1000)).max(1000, zMetin(listeMetin, (m) => m.sinir100Ile1000)).nullable();
 
 const itemSchema = z
   .object({
-    label: zText("Madde adı", 120),
+    label: zText(dilli(listeMetin, (m) => m.maddeAdi), 120),
     type: z.enum(["check", "photo", "number", "text"]),
     section: zOptText(40),
     hint: zOptText(200),
@@ -246,7 +248,7 @@ const itemSchema = z
     min: bound,
     max: bound,
   })
-  .refine((d) => d.type !== "number" || d.min === null || d.max === null || d.min <= d.max, { message: "En az, en çoktan büyük olamaz", path: ["max"] })
+  .refine((d) => d.type !== "number" || d.min === null || d.max === null || d.min <= d.max, { message: zMetin(listeMetin, (m) => m.enAzEnCoktan), path: ["max"] })
   .transform((d) => (d.type === "number" ? d : { ...d, unit: null, min: null, max: null }));
 
 /** Madde ekler ya da düzenler (sınırlar: MAX_ITEMS madde, MAX_PHOTO_ITEMS fotoğraflı); değişiklik o gün başlamış listeye değil sonrakilere */
@@ -259,7 +261,7 @@ export async function saveChecklistItem(templateId: number, input: z.input<typeo
     const db = getDb();
     const result = await db.transaction(async (tx) => {
       const [tpl] = await tx.select().from(s.checklistTemplates).where(eq(s.checklistTemplates.id, tid)).for("update").limit(1);
-      if (!tpl) throw new UserError("Liste bulunamadı (sayfayı yenileyin)");
+      if (!tpl) throw new UserError(dilli(listeMetin, (m) => m.listeBulunamadiSayfayiYenileyin));
       genelKayitKapisi(tpl.branchId, me);
       const i = s.checklistItems;
       const rows = await tx
@@ -268,8 +270,8 @@ export async function saveChecklistItem(templateId: number, input: z.input<typeo
         .where(and(eq(i.templateId, tid), eq(i.active, true)))
         .orderBy(asc(i.sortOrder));
       const others = rows.filter((r) => r.id !== iid);
-      if (others.length + 1 > MAX_ITEMS) throw new UserError(`Bir listede en çok ${MAX_ITEMS} madde olabilir`);
-      if (data.type === "photo" && others.filter((r) => r.type === "photo").length + 1 > MAX_PHOTO_ITEMS) throw new UserError(`Bir listede en çok ${MAX_PHOTO_ITEMS} fotoğraflı madde olabilir`);
+      if (others.length + 1 > MAX_ITEMS) throw new UserError(dilli(listeMetin, (m) => m.birListedeEnCok(MAX_ITEMS)));
+      if (data.type === "photo" && others.filter((r) => r.type === "photo").length + 1 > MAX_PHOTO_ITEMS) throw new UserError(dilli(listeMetin, (m) => m.birListedeEnCokFotografli(MAX_PHOTO_ITEMS)));
       const now = new Date();
       if (iid) {
         const [row] = await tx
@@ -277,7 +279,7 @@ export async function saveChecklistItem(templateId: number, input: z.input<typeo
           .set({ ...data, updatedAt: now })
           .where(and(eq(i.id, iid), eq(i.templateId, tid)))
           .returning({ id: i.id });
-        if (!row) throw new UserError("Madde bulunamadı (sayfayı yenileyin)");
+        if (!row) throw new UserError(dilli(listeMetin, (m) => m.maddeBulunamadiSayfayiYenileyin));
         return { id: row.id, name: tpl.name, created: false };
       }
       const [{ last }] = await tx.select({ last: max(i.sortOrder) }).from(i).where(eq(i.templateId, tid));
@@ -288,8 +290,8 @@ export async function saveChecklistItem(templateId: number, input: z.input<typeo
       await tx.update(s.checklistTemplates).set({ updatedAt: now }).where(eq(s.checklistTemplates.id, tid));
       return { id: row.id, name: tpl.name, created: true };
     });
-    const range = data.type === "number" ? rangeText(data) : "";
-    await logActivity(me, result.created ? "Kontrol maddesi eklendi" : "Kontrol maddesi düzenlendi", `${listTitle(result.name)} › ${data.label}${range ? ` (${range})` : ""}`);
+    const range = data.type === "number" ? rangeText(data, "tr") : ""; // dil-sabit: işlem geçmişi Türkçe
+    await logActivity(me, result.created ? "Kontrol maddesi eklendi" : "Kontrol maddesi düzenlendi", `${listTitle(result.name, "tr")} › ${data.label}${range ? ` (${range})` : ""}`); // dil-sabit: işlem geçmişi Türkçe
     refresh();
     return { id: result.id };
   });
@@ -305,7 +307,7 @@ export async function moveChecklistItem(id: number, dir: "up" | "down") {
     await db.transaction(async (tx) => {
       const i = s.checklistItems;
       const [item] = await tx.select().from(i).where(eq(i.id, iid)).limit(1);
-      if (!item || !item.active) throw new UserError("Madde bulunamadı (sayfayı yenileyin)");
+      if (!item || !item.active) throw new UserError(dilli(listeMetin, (m) => m.maddeBulunamadiSayfayiYenileyin));
       // Listenin satırı kilitlenir: aynı anda iki taşıma sırayı bozmasın
       const [tpl] = await tx.select({ id: s.checklistTemplates.id, branchId: s.checklistTemplates.branchId }).from(s.checklistTemplates).where(eq(s.checklistTemplates.id, item.templateId)).for("update");
       genelKayitKapisi(tpl?.branchId, me);
@@ -340,7 +342,7 @@ export async function setChecklistItemActive(id: number, active: boolean) {
     const result = await db.transaction(async (tx) => {
       const i = s.checklistItems;
       const [item] = await tx.select().from(i).where(eq(i.id, iid)).limit(1);
-      if (!item) throw new UserError("Madde bulunamadı (sayfayı yenileyin)");
+      if (!item) throw new UserError(dilli(listeMetin, (m) => m.maddeBulunamadiSayfayiYenileyin));
       const [tpl] = await tx.select({ name: s.checklistTemplates.name, branchId: s.checklistTemplates.branchId }).from(s.checklistTemplates).where(eq(s.checklistTemplates.id, item.templateId)).for("update").limit(1);
       genelKayitKapisi(tpl?.branchId, me);
       if (item.active === on) return { label: item.label, name: tpl?.name ?? "", changed: false };
@@ -349,8 +351,8 @@ export async function setChecklistItemActive(id: number, active: boolean) {
           .select({ type: i.type })
           .from(i)
           .where(and(eq(i.templateId, item.templateId), eq(i.active, true)));
-        if (rows.length + 1 > MAX_ITEMS) throw new UserError(`Bir listede en çok ${MAX_ITEMS} madde olabilir`);
-        if (item.type === "photo" && rows.filter((r) => r.type === "photo").length + 1 > MAX_PHOTO_ITEMS) throw new UserError(`Bir listede en çok ${MAX_PHOTO_ITEMS} fotoğraflı madde olabilir`);
+        if (rows.length + 1 > MAX_ITEMS) throw new UserError(dilli(listeMetin, (m) => m.birListedeEnCok(MAX_ITEMS)));
+        if (item.type === "photo" && rows.filter((r) => r.type === "photo").length + 1 > MAX_PHOTO_ITEMS) throw new UserError(dilli(listeMetin, (m) => m.birListedeEnCokFotografli(MAX_PHOTO_ITEMS)));
         const [{ last }] = await tx.select({ last: max(i.sortOrder) }).from(i).where(eq(i.templateId, item.templateId));
         await tx
           .update(i)
@@ -361,7 +363,7 @@ export async function setChecklistItemActive(id: number, active: boolean) {
       }
       return { label: item.label, name: tpl?.name ?? "", changed: true };
     });
-    if (result.changed) await logActivity(me, on ? "Kontrol maddesi geri eklendi" : "Kontrol maddesi kaldırıldı", `${listTitle(result.name)} › ${result.label}`);
+    if (result.changed) await logActivity(me, on ? "Kontrol maddesi geri eklendi" : "Kontrol maddesi kaldırıldı", `${listTitle(result.name, "tr")} › ${result.label}`); // dil-sabit: işlem geçmişi Türkçe
     refresh();
     return null;
   });

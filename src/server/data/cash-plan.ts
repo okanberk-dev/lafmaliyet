@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import type { Model } from "@/lib/calc/engine";
 import { buildCashPlan, goodsRows, parseCashPlanState, planCashReports, planInputFromModel, SALES_LOOKBACK_DAYS, type CashPlan, type CashPlanInput, type CashPlanState } from "@/lib/cash-plan";
 import { BRANCH_PLAN_EXCLUDED, branchCashFlow, branchPlanWithoutTax, hideSharedFlow, isTaxPlanReminder, ownPlanInvoice, sharedPlanIdsOf, type BranchCashFlow } from "@/lib/cash-plan-branch";
+import type { Dil } from "@/lib/dil";
 import type { PayrollSettings } from "@/lib/bordro/settings";
 import { datasetCategories } from "@/lib/invoice-categories";
 import { addDays, type UpcomingItem } from "@/lib/reminders";
@@ -114,7 +115,7 @@ async function tillsCarry(before: string, scope: BranchScope, branches: readonly
  * elle işveren oranı). Vergi tahmini yok (Vergi bölümü 27 Kasım 2026'da kaldırıldı): vergi ödemeleri yalnız Ödemeler'e
  * tutarıyla yazıldıysa, düz hatırlatıcı olarak girer.
  */
-export async function loadCashPlan(model: Model, upcoming: Awaited<ReturnType<typeof loadUpcoming>>, opts: { branch?: string } = {}): Promise<CashPlanView> {
+export async function loadCashPlan(model: Model, upcoming: Awaited<ReturnType<typeof loadUpcoming>>, opts: { branch?: string; dil?: Dil } = {}): Promise<CashPlanView> {
   // Şubenin akışı (`opts.branch`; şube ayrımı parça 4): model, kasa raporları ve `upcoming` o şubenin kapsamıyla okunmuş
   // olmalı (loadAreaCashPlan). Plan yalnız şubeye ait kalemlerle kurulur: işletme geneli hatırlatıcı, işletme geneli
   // fatura ve faturasız borç firmanın planındadır (src/lib/cash-plan-branch.ts); açılış bakiyesi yok. Vergi ve SGK
@@ -143,6 +144,7 @@ export async function loadCashPlan(model: Model, upcoming: Awaited<ReturnType<ty
     ...fromModel,
     ...(branch ? { months: ownFixedMonths(model, fromModel.months, branch) } : {}),
     today,
+    dil: opts.dil,
     opening: !branch && state.balance !== null && state.balanceDate ? { amount: state.balance, date: state.balanceDate } : null,
     excluded: branch ? [...state.excluded, ...BRANCH_PLAN_EXCLUDED] : state.excluded,
     invoiceTermDays: up.settings.invoiceTermDays,
@@ -191,30 +193,33 @@ export async function loadAreaCashPlan(
   company: {
     model?: Model;
     upcoming?: Awaited<ReturnType<typeof loadUpcoming>>;
+    /** Satırların ve ödeme başlıklarının dili (ekran); verilmezse Türkçe. `upcoming` verildiyse aynı dilde okunmuş olmalı */
+    dil?: Dil;
     own?: { scope: BranchScope; model?: Model; upcoming?: Awaited<ReturnType<typeof loadUpcoming>> };
   } = {},
 ): Promise<AreaCashPlan> {
+  const { dil } = company;
   // Yabancı para birimli şube (P4): firmanın (Türk lirası) planına hiç bakılmaz; yalnız şubenin akışı, İşletme geneli satırı yok.
   // Kütük yalnız şube seçiliyken gerekir (yabancı mı, adı ne), istekte bir kez okunur
   const known = tumuMu(area) ? [] : await currentBranches();
   if (yabanciParaKapsami(area, known)) {
     const own = await withBranchScope(area, async () => {
-      const [model, upcoming] = await Promise.all([company.own?.scope === area && company.own.model ? company.own.model : loadModel(), loadUpcoming(undefined, { branch: area })]);
-      return { model, view: await loadCashPlan(model, upcoming, { branch: area }) };
+      const [model, upcoming] = await Promise.all([company.own?.scope === area && company.own.model ? company.own.model : loadModel(), loadUpcoming(undefined, { branch: area, dil })]);
+      return { model, view: await loadCashPlan(model, upcoming, { branch: area, dil }) };
     });
     return { ...own, flow: null };
   }
   // Firmanın planı: firma kipinde ekranın kendisi; şube kipinde yalnız açılış bakiyesi ve İşletme geneli satırları
   // şube-ayrımı: nakit.bakiye
   const firm = await withBranchScope(ALL_BRANCHES, async () => {
-    const [model, upcoming] = await Promise.all([company.model ?? loadModel(), company.upcoming ?? loadUpcoming()]);
-    return { model, upcoming, view: await loadCashPlan(model, upcoming) };
+    const [model, upcoming] = await Promise.all([company.model ?? loadModel(), company.upcoming ?? loadUpcoming(undefined, { dil })]);
+    return { model, upcoming, view: await loadCashPlan(model, upcoming, { dil }) };
   });
   if (tumuMu(area)) return { model: firm.model, view: firm.view, flow: null };
   const reuse = company.own?.scope === area ? company.own : undefined;
   const own = await withBranchScope(area, async () => {
-    const [model, upcoming] = await Promise.all([reuse?.model ?? loadModel(), reuse?.upcoming ?? loadUpcoming(undefined, { branch: area })]);
-    return { model, view: await loadCashPlan(model, upcoming, { branch: area }) };
+    const [model, upcoming] = await Promise.all([reuse?.model ?? loadModel(), reuse?.upcoming ?? loadUpcoming(undefined, { branch: area, dil })]);
+    return { model, view: await loadCashPlan(model, upcoming, { branch: area, dil }) };
   });
   const name = known.find((b) => b.id === area)?.name ?? area;
   const flow = branchCashFlow(firm.view.plan, sharedPlanIdsOf(firm.upcoming), name);

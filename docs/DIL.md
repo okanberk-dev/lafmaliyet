@@ -70,6 +70,7 @@ oturumun kabuğu çizilince silinir (`src/components/dil/giris-secimi.ts`), ayn�
    `useMetin` Türkçedir: çevrilmemiş sayfa olduğu gibi kalır.
 4. Sayfanın adı `generateMetadata = () => sayfaBasligi((dil) => …)`, konsolda ikinci alan `"konsol"`.
 5. Yol `tests/helpers/dil-cevrilen.mjs`'teki listeye eklenir, `npx tsx scripts/turkce-ascii.ts` koşulur.
+6. Dili okuyup içeriği çizen sunucu bileşeni (`DilliSayfa`) `async` olur; yetki kapısı onun altında kalır.
 
 **Ortak parçalar** (`src/components/ui`, tablolar, pencereler, grafikler): dilleri sayfanın değil isteğindir. `useKitMetni()` ve
 `useKitBicimi()` kullanırlar; Türkçe bir sayfada duran "Kapat" düğmesi kabukla aynı dildedir.
@@ -77,6 +78,13 @@ oturumun kabuğu çizilince silinir (`src/components/dil/giris-secimi.ts`), ayn�
 **Çizim kuralları.** Sayfalar önceden çizilir ve kişiyi bilmez: dile bağlı metin yalnız istek anında çizilen bölümde
 (Suspense'in içinde) durur, iskelette durmaz. `<html lang>` kökte `tr`'dir; betik ve `DilSaglayici` düzeltir. İstemci
 geçişinde de değişir: büyük harf kuralı (`text-transform: uppercase`) `lang`'a bakar.
+
+### Uzun yardım metni
+
+Paragrafı, bağlantısı ve listesi olan yardım kataloğa sığmaz. Türkçesi yerinde durur, İngilizcesi yanındaki ayrı dosyadadır
+(`src/app/panel/yardim/personel/ingilizce.tsx`); sayfa kişinin diline göre birini seçer. `tests/yardim-dil.test.ts` iki
+dosyanın bölümlerini, sorularını, bağlantılarını ve role göre görünen parçalarını karşılaştırır: Türkçesine bölüm eklenince
+İngilizcesi de yazılır. Ekran ve düğme adları menüdeki ve ekrandaki İngilizcesiyle aynıdır.
 
 ## Hata iletileri
 
@@ -113,17 +121,20 @@ Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda is
 okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Katalog işlevine biçimlenmiş sayı
 (`num(n)`) giderse İngilizcenin tekili `String(n) === "1"` ile seçilir. Tarih iki dilde gün.ay.yıl; para biriminin işareti
 değişmez. Sayı yazılan ekran çevrilirken kutusu gösterimle **aynı anda** okuma kuralına (`sayiOku`, `yuzdeOku`, `adetOku`)
-geçer: Zayi'nin miktarı, Onaylar'da yeni ürünün satış fiyatı, Satışlar'daki ay bilgisi formu, Kasa raporu'nun tutarları, sayım,
-mal girişi ve kritik eşik kutuları geçti; mağaza ekranlarının kutuları kendi kuralını okur (`fiyatOku`, adet). Çevrilmemiş ekranın
-kutusu Türkçe yazımı okur. Çevrilmemiş form İngilizce bir bölümün içinde çizilecekse `<DilSaglayici dil="tr" istek={istek}>`
+geçer; para tutarı hep `tutarOku` ile okunur: Zayi'nin miktarı, Onaylar'da yeni ürünün satış fiyatı, Satışlar'daki ay bilgisi formu, Kasa raporu'nun tutarları, sayım,
+mal girişi, kritik eşik, harcama, avans, maaş, ödeme, nakit planı ve kontrol
+listesinin sayı maddesi geçti; mağaza ekranlarının kutuları kendi kuralını okur (`fiyatOku`, adet). Çevrilmemiş ekranın
+kutusu Türkçe yazımı okur. `sayiOku` iki türlü okunan yazıda sayı değil `{ hata: "belirsiz" }` döndürür: hesaba girecek yerde
+`sayiYa(…)` ile sarılır. Çevrilmemiş form İngilizce bir bölümün içinde çizilecekse `<DilSaglayici dil="tr" istek={istek}>`
 ile sarılır, tutarları da Türkçe yazılır. Cihazda duran taslak yazıldığı dili taşır; başka dildeki formda o dilde okunur, formun dilinde yazılır
 (`src/lib/dil/taslak-sayi.ts`). Dil form açıkken değişirse kutudaki yazım yazıldığı dilde okunur, yeni dilde yazılır
-(`useYazimDili`, `src/components/dil/yazim-dili.ts`): sayı ve taslak değişmez.
+(`useYazimDili`, `src/components/dil/yazim-dili.ts`): sayı ve taslak değişmez. Tutar, miktar ya da ölçüm kutusu olan her form bunu
+çağırır; `tests/dil-form-acikken.test.ts` listede olmayan yeni kullanımı yakalar.
 
 Nokta ve ardından üç rakam ("1.250") Türkçede bin iki yüz ellidir, İngilizcede bir tam çeyrek. İngilizce kutuda tutar ve adet için iki
 türlü okunur sayılır ve sorulur (`tutarOku`, `miktarOku`; "1,250" ya da "1250" sorulmaz). KG ve LT üç ondalık taşır: kabul edilir, kutunun
-altında okunan miktar yazar ("= 1.25 KG"; `okunanMiktar`, `src/lib/dil/okunan-miktar.ts`): sayım satırı, listede olmayanlar, mal girişi ve
-kritik eşik. Miktar okuyan yeni kutu da bunu yazar; testi arar.
+altında okunan miktar yazar ("= 1.25 KG"; `okunanMiktar`, `src/lib/dil/okunan-miktar.ts`): sayım satırı, listede olmayanlar, mal girişi,
+kritik eşik ve zayi. Miktar okuyan yeni kutu da bunu yazar; testi arar.
 
 Kayıttaki birim adı değişmez: miktarın birimi `miktarBirimi(num(n), birim, dil)` ile yazılır ("1 SLICE", "2 SLICES"), miktarsız yerde
 `birimAdi(birim, dil)` çoğuldur; kayıttaki hazır neden (`adjustReasonText`) okuyanın dilinde gösterilir. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
@@ -141,6 +152,10 @@ okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada ya
   okunur (`geriOku`, `src/lib/dil/geri-oku.ts`); kalıp elle yazılmaz.
 - E-postanın neden gitmediği: `epostaNedeni` (`src/lib/staff-errors.ts`), metinleri `src/lib/eposta-gonderim-metin.ts`.
 - Notsuz kapalı günün hazır adı: `kapaliGunAdi` (`src/lib/closed-days.ts`).
+- Panelin harcamaya yazdığı açıklama: `kayitliAciklama` (`src/lib/harcama-kayit-metin.ts`); düzeltme penceresinde de kişinin dilinde,
+  kayda yine Türkçe döner (`saklananAciklama`). Kontrol listesinin fotoğraf cümlesi de öyle: `maddeIpucu` (`src/lib/checklists.ts`).
+- laffogato.net'in Türkçe reddi (Karaoke › Elle ekle): İngilizce okuyana ret kodundan ve alanından panelin sözüyle söylenir
+  (`deskMessageFor`, `src/lib/karaoke/desk.ts`).
 - AsilPOS'un otomatik raporunun notu: `staffAutoNote(not, rapor, dil)` (`src/lib/asilpos/otomatik-not.ts`).
 
 ## Panelin adı
@@ -177,6 +192,11 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Kullanıcılar | Users | Hesabım | My account |
 | İki adımlı doğrulama | 2-step verification | Yönetim konsolu | Management console |
 | Kasa raporu | Cash report | Hatırlatıcılarım | My reminders |
+| Kontrol listeleri | Checklists | Vardiya | Shifts |
+| Ödemeler | Payments | Nakit planı | Cash plan |
+| Maaşlar | Payroll | Personel avansları | Staff advances |
+| Personel belgeleri | Staff documents | İşçilik / ciro | Labour / revenue |
+| Sabit giderler | Fixed expenses | Muhtasar | Withholding return |
 | Teslim defteri | Handover log | Teslim | Handover |
 | Devir (kasada kalan) | Carry-over | Dönemi mühürle | Lock the period |
 | Stok sayımı | Stock count | Eldeki stok | Stock on hand |
@@ -225,6 +245,13 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 - `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: formun gösterdiği tutar, kutusuna aynen yazılınca
   aynı sayı okunur (ikisi de iki dilde); geç raporun kartında teslim alan ve Z no sırası kartın dilinde.
 - `scripts/dil-onay-e2e.ts`: İngilizce müdür onaylar ve reddeder, beş ekranda Türkçe sözcük ve yatay taşma aranır.
+- `tests/dil-gunluk.test.ts`, `tests/yardim-dil.test.ts`: günlük ekranların kurduğu cümleler ve personelin Yardım'ı; dil
+  verilmeyen çağrı eski Türkçesiyle aynı.
+- `tests/dil-gunluk-parcalar.test.ts`: çevrilmiş ekrana başka bölümden gelen parça (geçmiş ay onayı, kopyalama bildirimi)
+  o ekranın dilinde; formun alanı sunucunun reddinden iki dilde bulunur (metin, sunucunun kataloğuyla karşılaştırılır).
+- `tests/helpers/yardim-sabit.ts`: kafenin Yardım'ının sabit kaydı, sayfayı saran Türkçe dil kökünü saymaz.
+- `scripts/dil-gunluk-e2e.ts`: İngilizce personel kontrol listesini doldurur ve istek gönderir, yönetici sayaç, harcama, avans
+  ve ödeme girer; günlük ekranlarda Türkçe sözcük ve yatay taşma aranır.
 - `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı; kafenin yanında Türkiye mağazasının müdürü ve personeli de.
   `scripts/dil-magaza-e2e.ts`: Kenya mağazasının İngilizce seçmiş müdürü ve personeli telefonda mağazanın her yolunu, her
@@ -249,9 +276,40 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 | Mağazanın Kaçak raporu | İki dilde |
 | Mağazanın Satışlar'ı | İki dilde; ay bilgisi formu kafeyle ortaktır, kafede Türkçe |
 | Kullanıcılar | Yalnız dil alanı eklendi; sayfa Türkçe |
-| Yardım | Mağazanınki başlığıyla iki dilde (kişinin ya da şubenin dilinde); kafeninki, yöneticinin işletme geneli cevapları ve Türkiye mağazasının kasa raporu soruları Türkçe |
+| Kontrol listeleri (doldurma, geçmiş, düzenleme), Vardiya | İki dilde; liste ve madde adları yazıldığı gibi, PDF'ler şubenin dilinde |
+| Karaoke, Karaoke doluluğu | İki dilde; rezervasyondaki ad ve not yazıldığı gibi |
+| Maaşlar, Personel belgeleri, Personel avansları, İşçilik / ciro | İki dilde; işe giriş belgeleri ve devlete verilen kâğıtlar Türkçe |
+| Ödemeler, Nakit planı | İki dilde; hazır ödeme şablonunun adı ve notu ile paylaşılan ödeme listesi Türkçe, e-posta önizlemesi e-postanın dilinde (Türkçe) |
+| Aylık harcamalar | İki dilde; kategori adları yazıldığı gibi |
+| Özel günler | Kendi ekranı yok: adres Kasa raporu'nun kapalı günlerine gider |
+| Personelin Yardım'ı | İki dilde (kafede ve mağazada) |
+| Yardım | Mağazanınki başlığıyla iki dilde (kişinin ya da şubenin dilinde); kafenin yöneticisininki ve mağazada yöneticinin işletme geneli cevapları Türkçe |
 | Zildeki satırlar, e-posta, bildirim ve asistan | Türkçe |
 | Geçiş gününün satırları, reddedilen gün sonu, mağazanın stok koduyla sayımı ve kasaya gidiş süresi | İki dilde (kişinin, seçmemişse şubenin dilinde); konsoldaki satır Türkçe |
 | Kasa raporu (form, ay, Teslim defteri, AsilPOS ve eski kasa günleri, kapalı günler, istekler) | İki dilde; e-posta, WhatsApp metni ve kayıttaki notlar Türkçe |
 | Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok, Geçmiş dönem | İki dilde; işlem geçmişi ve indirilen dosya Türkçe |
 | Öteki ekranlar | Türkçe |
+
+## Mağaza müdürünün ve personelinin yolları
+
+Perakende şubesine kilitli müdürün ve personelin açabildiği yolların tamamı (rol: `canOpen`, şubenin tipi: `ekranTipteAcik`,
+para birimi: `ekranParadaAcik`). Şubenin dilinin bütün panele geçmesi (`ekran.sube` kapısı) bu listenin tamamının çevrilmesini
+ister. Bir yol eklenince `tests/dil-magaza-yollari.test.ts` kırılır: önce çevirisi ve bu satır, sonra kapı.
+
+| Yol | Kim | Çevrildiği iş |
+| --- | --- | --- |
+| `/panel/hesap`, `/panel/hatirlaticilarim` | İkisi | `dil-altyapi` (#610) |
+| `/panel/bugun` | İkisi | `dil-bugun` (#612) |
+| `/panel/onaylar` | Müdür | `dil-bugun` (#612) |
+| `/panel/kasa` | İkisi | `dil-kasa-sayim` (#613) |
+| `/panel/kasa/teslim` | Müdür | `dil-kasa-sayim` (#613) |
+| `/panel/kasa/fiyatlar` (yalnız Türk lirası şubesi) | İkisi | `dil-kasa-sayim` (#613) |
+| `/panel/kontrol`, `/panel/kontrol/[id]`, `/panel/kontrol/gecmis` | İkisi | `dil-gunluk` (#615) |
+| `/panel/vardiya` | İkisi | `dil-gunluk` (#615) |
+| `/panel/yardim/personel` | İkisi | `dil-gunluk` (#615); mağazanın soruları #605 |
+| `/panel/raporlar/iscilik` (yalnız Türk lirası şubesi) | Müdür | `dil-gunluk` (#615) |
+| `/panel/magaza/urun-bul`, `/panel/magaza/sayim`, `/panel/magaza/mal-kabul`, `/panel/magaza/stok-cikisi`, `/panel/magaza/depo-transferi` (yeni, belge ve dosya sayfalarıyla) | İkisi | `dil-magaza` (#614) |
+| `/panel/magaza/urunler` (ürün, yeni, içe aktarma), `/panel/magaza/stok`, `/panel/magaza/depolar` | Müdür | `dil-magaza` (#614) |
+
+Listede Türkçe kalan yol yoktur (0.146.0'dan beri). Kafeye özel ekranlar (Siparişler, Karaoke, Zayi & ikram, Reçete defteri,
+Stok sayımı) mağazada kapalıdır; adresleri "Bu şubede kullanılmıyor" kartını gösterir.

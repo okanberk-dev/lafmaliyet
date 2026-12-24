@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, PDFPage } from "pdf-lib";
 
 import { buildMonthReport, listBlock, monthPdfName, type MonthListInput } from "../src/lib/checklist-month";
 import type { AnswerLite, ChecklistItemSnap, RunLite } from "../src/lib/checklists";
@@ -113,4 +113,28 @@ test("PDF çizilir: Türkçe harfler, uzun ay birden çok sayfa", async () => {
   assert.equal(doc.getTitle(), "Kontrol listeleri · Ekim 2026 · Marina Şubesi", "belgenin başlığı");
   const empty = await renderChecklistMonthPdf(buildMonthReport({ month: "2026-10", branch: "Tuzla", days: [], closedDays: [] }), new Date());
   assert.equal((await PDFDocument.load(empty)).getPageCount(), 1, "kayıtsız ay tek sayfa");
+});
+
+test("PDF belgenin dilinde: fotoğraf sütununun başlığı ve büyük harfle yazılan bölüm adı", async () => {
+  const yazilan = async (dil: "tr" | "en") => {
+    const out: string[] = [];
+    const asil = PDFPage.prototype.drawText;
+    PDFPage.prototype.drawText = function (metin, o) {
+      out.push(metin);
+      return asil.call(this, metin, o);
+    };
+    try {
+      const girdi: MonthListInput = { ...FULL, items: [item(1, "Till", { section: "Opening Shift" }), item(3, "Shelf", { type: "photo", section: "Vitrin" })] };
+      const r = buildMonthReport({ month: "2026-10", branch: "X", days: [{ day: "2026-10-01", lists: [girdi] }], closedDays: [] }, dil);
+      await renderChecklistMonthPdf(r, new Date("2026-11-01T09:00:00.000Z"), "laffogato", dil);
+    } finally {
+      PDFPage.prototype.drawText = asil;
+    }
+    return out;
+  };
+  const en = await yazilan("en");
+  assert.ok(en.includes("Photo") && !en.includes("Foto"));
+  assert.ok(en.includes("OPENING SHIFT") && en.includes("VITRIN"));
+  const tr = await yazilan("tr");
+  assert.ok(tr.includes("Foto") && tr.includes("VİTRİN"));
 });

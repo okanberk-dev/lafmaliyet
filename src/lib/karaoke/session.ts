@@ -1,6 +1,8 @@
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 
+import { karaokeOrtakMetin } from "./karaoke-ortak-metin";
+
 /**
  * Karaoke oturumunun saf hesapları (sunucu ve tarayıcı; tests/karaoke.test.ts): sitedeki rezervasyonun hangi olayı
  * doğurduğu (yeni, onay, iptal, saat değişti), oturumun evresi (başlamadı, sürüyor, süre doldu, bitti), uyarıların
@@ -130,13 +132,14 @@ export function refundKindOf(r: {
 }
 
 /** İptal edilmiş rezervasyonun rozet metni: iade sürüyor mu, yapıldı mı, hiç yapılmadı mı */
-export function cancelledBadgeText(paymentStatus: PaymentStatus, refund: RefundKind | null): string {
-  if (paymentStatus === "refunding") return refund === "partial" ? "İptal · kısmi iade sürüyor" : "İptal · iade sürüyor";
+export function cancelledBadgeText(paymentStatus: PaymentStatus, refund: RefundKind | null, dil: Dil = "tr"): string {
+  const soz = karaokeOrtakMetin(dil);
+  if (paymentStatus === "refunding") return refund === "partial" ? soz.iptalKismiIadeSuruyor : soz.iptalIadeSuruyor;
   if (paymentStatus === "refunded") {
-    if (refund === "none") return "İptal · iade yok";
-    return refund === "partial" ? "İptal · kısmi iade edildi" : "İptal · iade edildi";
+    if (refund === "none") return soz.iptalIadeYok;
+    return refund === "partial" ? soz.iptalKismiIadeEdildi : soz.iptalIadeEdildi;
   }
-  return "İptal";
+  return soz.iptal;
 }
 
 /** Ödemesi beklenen geçici tutma: saat ayrılmış ama rezervasyon henüz yok (ödenmezse kendiliğinden düşer) */
@@ -227,8 +230,9 @@ export function clockDative(time: string): string {
  * Ters çakışmanın cümlesi (src/lib/karaoke/overlap.ts › roomBusyUntil): "Oda şu an 22:15'e kadar dolu". Yalnız saat:
  * misafirin adı, telefonu, sayacın etiketi yok (bildirim kilit ekranında görünür)
  */
-export function roomBusyText(untilMs: number): string {
-  return `Oda şu an ${clockDative(trClock(untilMs).time)} kadar dolu`;
+export function roomBusyText(untilMs: number, dil: Dil = "tr"): string {
+  const { time } = trClock(untilMs);
+  return karaokeOrtakMetin(dil).odaDolu(time, clockDative(time).slice(time.length));
 }
 
 /**
@@ -240,20 +244,17 @@ export function eventMessage(
   r: { startsAt: number; endsAt: number; guests: number | null; name: string | null; status: KaraokeStatus; paymentStatus: PaymentStatus },
   nowMs: number,
   busyUntil?: number | null,
+  dil: Dil = "tr",
 ): { title: string; body: string } {
-  const title = {
-    created: "Yeni karaoke rezervasyonu",
-    confirmed: "Karaoke rezervasyonu onaylandı",
-    cancelled: "Karaoke rezervasyonu iptal edildi",
-    changed: "Karaoke rezervasyonunun saati değişti",
-  }[event];
-  const when = `${dayLabel(trClock(r.startsAt).date, nowMs)} ${timeRange(r.startsAt, r.endsAt)}`;
+  const soz = karaokeOrtakMetin(dil);
+  const title = { created: soz.olayYeni, confirmed: soz.olayOnay, cancelled: soz.olayIptal, changed: soz.olaySaat }[event];
+  const when = `${dayLabel(trClock(r.startsAt).date, nowMs, dil)} ${timeRange(r.startsAt, r.endsAt)}`;
   const parts = [
     when,
-    r.guests ? `${r.guests} kişi` : null,
+    r.guests ? soz.olayKisi(r.guests) : null,
     r.name || null,
-    event === "created" && r.status === "requested" && r.paymentStatus === "none" ? "onay bekliyor" : null,
-    typeof busyUntil === "number" ? roomBusyText(busyUntil) : null,
+    event === "created" && r.status === "requested" && r.paymentStatus === "none" ? soz.olayOnayBekliyor : null,
+    typeof busyUntil === "number" ? roomBusyText(busyUntil, dil) : null,
   ];
   return { title, body: parts.filter(Boolean).join(" · ") };
 }
@@ -266,11 +267,11 @@ export function eventMessage(
  */
 export function pushMessages(
   events: readonly { event: KaraokeEvent; r: Pick<SiteReservation, "startsAt" | "endsAt" | "guests" | "status" | "paymentStatus">; busyUntil?: number | null }[],
-  nowMs: number,
+  nowMs: number, dil: Dil = "tr",
 ): { title: string; body: string; event: KaraokeEvent }[] {
   const messages = events.map(({ event, r, busyUntil }) => ({
     event,
-    ...eventMessage(event, { startsAt: Date.parse(r.startsAt), endsAt: Date.parse(r.endsAt), guests: r.guests, name: null, status: r.status, paymentStatus: r.paymentStatus }, nowMs, busyUntil),
+    ...eventMessage(event, { startsAt: Date.parse(r.startsAt), endsAt: Date.parse(r.endsAt), guests: r.guests, name: null, status: r.status, paymentStatus: r.paymentStatus }, nowMs, busyUntil, dil),
   }));
   if (messages.length <= 3) return messages;
   return [{ title: `${messages.length} karaoke güncellemesi`, body: messages.slice(0, 2).map((m) => `${m.title}: ${m.body}`).join(" · "), event: "created" }];
@@ -363,8 +364,9 @@ export function countdown(ms: number): string {
 }
 
 /** "1 saat 30 dk", "45 dk", "2 saat" */
-export function durationLabel(minutes: number): string {
+export function durationLabel(minutes: number, dil: Dil = "tr"): string {
+  const soz = karaokeOrtakMetin(dil);
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
-  return [h ? `${h} saat` : "", m ? `${m} dk` : ""].filter(Boolean).join(" ") || "0 dk";
+  return [h ? soz.saat(h) : "", m ? soz.dk(m) : ""].filter(Boolean).join(" ") || soz.dk(0);
 }

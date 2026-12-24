@@ -52,7 +52,9 @@ import {
 import { LAF_BEAN_PATH, LAF_LETTERS_PATH, LAF_MARK_BOX } from "../src/server/vardiya/logo";
 import { renderShiftPdf, SHIFT_FONT_FILES } from "../src/server/vardiya/pdf";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 const cell = (text: string): ShiftCell | null => {
   const p = parseShiftCell(text);
@@ -279,7 +281,7 @@ test("hazır vardiyalar: ayarı olmayan Tuzla 09:00–18:00 ve 16:00–01:00, Ma
 test("seçerek doldurma: her kutuda S / A / İ düğmeleri; elle yazarken “s” ve “a” kısaltması şubenin saatlerine açılır", () => {
   const T = defaultShiftPresets("tuzla");
   const M = defaultShiftPresets("marina");
-  assert.deepEqual(T.map(presetShort), ["S", "A"]);
+  assert.deepEqual(T.map((p) => presetShort(p)), ["S", "A"]);
   // Kısaltma şubenin saatlerine açılır; büyük harf, uzun yazım ve görev notu da
   assert.equal(expandShiftAbbr(T, "s"), "09:00–18:00");
   assert.equal(expandShiftAbbr(T, " A "), "16:00–01:00");

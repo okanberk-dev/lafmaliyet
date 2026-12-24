@@ -18,6 +18,7 @@ import {
   type AdvanceRow,
 } from "../src/lib/staff-advances";
 import { MOTOR_DOSYALARI } from "./helpers/bolunmus-kaynak";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const TODAY = "2026-11-26";
 const row = (o: Partial<AdvanceRow> & { id: number }): AdvanceRow => ({ staffId: 1, date: "2026-11-01", kind: "avans", amount: 1000, ...o });
@@ -89,7 +90,7 @@ test("avans gider değildir: maliyet ve kâr-zarar hesapları avans tablosunu ok
     assert.doesNotMatch(src, /staffAdvances|staff_advances|staff-advances/, `${f} avansı okumamalı`);
   }
   // Silme koruması: avans hareketi olan kişi silinemez (Maaşlar), kişi silinince belge dosyaları da silinir
-  const costs = readFileSync(join(root, "src/server/actions/costs.ts"), "utf8");
+  const costs = turkceKaynak("src/server/actions/costs.ts");
   assert.match(costs, /if \(advances\.get\(id\)\) throw new UserError\(`\$\{row\.name\} için avans hareketi var; silmek yerine ayrıldığı ayı \(bitiş ayı\) girin\.`\);/);
   assert.match(costs, /else if \(advances\.get\(row\.id\)\) out\[row\.id\] = "avans hareketi var";/);
   assert.match(costs, /await dropStaffDocFiles\(docKeys\);/);

@@ -2,7 +2,11 @@
 
 import { CalendarRange } from "lucide-react";
 
+import { gecmisMetin } from "@/app/panel/giderler/gecmis-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Select } from "@/components/ui/form";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import { CHANGE_MODE_LABELS, fromMonthAblative, fromMonthText, type ChangeMode } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 
@@ -25,10 +29,11 @@ export interface EffectiveMonths {
 export const defaultEffective = (m: EffectiveMonths): Effective => ({ mode: "from", month: m.current });
 
 /** Seçimin açıklaması: hangi aylar değişir, hangileri değişmez */
-export function effectiveText(e: Effective, current: string, pastNote?: string): string {
-  if (e.mode === "only") return `Yalnız ${fromMonthText(e.month)} değişir; önceki ve sonraki aylar kendi değerinde kalır.`;
-  const past = e.month < current ? ` ${pastNote ?? "Geçmiş aylar dahil: o ayların rakamı yeniden hesaplanır."}` : " Önceki aylar değişmez.";
-  return `${fromMonthAblative(e.month)} itibaren, sonraki kayıtlı değişikliğe kadar.${past}`;
+export function effectiveText(e: Effective, current: string, pastNote?: string, dil: Dil = "tr"): string {
+  const soz = gecmisMetin(dil);
+  if (e.mode === "only") return soz.yalnizDegisirOncekiVe(fromMonthText(e.month, dil));
+  const past = e.month < current ? ` ${pastNote ?? soz.gecmisAylarDahilO}` : soz.oncekiAylarDegismez;
+  return soz.itibarenSonrakiKayitliDegisiklige(fromMonthAblative(e.month, dil), past);
 }
 
 /**
@@ -57,6 +62,8 @@ export function EffectivePicker({
   /** Geçmiş ay seçilince "rakam yeniden hesaplanır" cümlesinin yerine gösterilecek metin (rakamı değiştirmeyen ayarlar için) */
   pastNote?: string;
 }) {
+  const dil = useDil();
+  const soz = useMetin(gecmisMetin);
   const closed = new Set(months.closed);
   // "Şu aydan itibaren" kapalı ayı da değiştirirdi: son kapalı ay ve öncesi seçilemez (sonraki değişiklik araya girse de
   // sunucu ayrıca denetler)
@@ -67,30 +74,30 @@ export function EffectivePicker({
       <div className="flex flex-wrap items-center gap-2">
         <CalendarRange size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
         <label htmlFor={`${idPrefix}-mode`} className="sr-only">
-          Geçerlilik
+          {soz.gecerlilik}
         </label>
         <Select id={`${idPrefix}-mode`} value={value.mode} onChange={(e) => onChange({ ...value, mode: e.target.value as ChangeMode })} className="w-auto min-w-40">
           {(Object.keys(CHANGE_MODE_LABELS) as ChangeMode[]).filter((m) => modes.includes(m)).map((m) => (
             <option key={m} value={m}>
-              {CHANGE_MODE_LABELS[m]}
+              {cozHata(CHANGE_MODE_LABELS[m], dil)}
             </option>
           ))}
         </Select>
         <label htmlFor={`${idPrefix}-month`} className="sr-only">
-          Ay
+          {soz.ay3}
         </label>
         <Select id={`${idPrefix}-month`} value={value.month} onChange={(e) => onChange({ ...value, month: e.target.value })} className="w-auto min-w-36">
           {[...months.months].reverse().map((m) => (
             <option key={m} value={m} disabled={blocked(m)}>
-              {fromMonthText(m)}
-              {m === months.current ? " (bu ay)" : closed.has(m) ? " (kapalı)" : ""}
+              {fromMonthText(m, dil)}
+              {m === months.current ? soz.buAy : closed.has(m) ? soz.kapali : ""}
             </option>
           ))}
         </Select>
       </div>
       <p className="text-xs text-ink-mute">
-        {effectiveText(value, months.current, pastNote)}
-        {lastClosed ? ` ${fromMonthText(lastClosed)} kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı).` : ""}
+        {effectiveText(value, months.current, pastNote, dil)}
+        {lastClosed ? soz.kapaliKapaliAyiDegistiren(fromMonthText(lastClosed, dil)) : ""}
       </p>
     </div>
   );

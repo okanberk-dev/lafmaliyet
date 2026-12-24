@@ -4,6 +4,8 @@ import { Download, ExternalLink, FileBadge, FilePlus2, Paperclip, Pencil, Trash2
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { belgeMetin } from "@/app/panel/personel/belge-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { tryAction } from "@/components/ui/action-error";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -12,8 +14,11 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { EmptyState, Stat } from "@/components/ui/misc";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { formatBytes } from "@/lib/documents";
-import { dateTR } from "@/lib/format";
+import { daysBetween } from "@/lib/reminders";
 import { compressImage } from "@/lib/photo-compress";
 import { DOC_KIND_HINT, DOC_KIND_LABEL, docInputProblem, docKindsFor, docStage, docStatusText, docTitle, expectedKinds, MAX_DOC_BYTES, missingKinds, staffDocUrl, type DocKind } from "@/lib/staff-docs";
 import { addStaffDocument, deleteStaffDocument, updateStaffDocument } from "@/server/actions/staff-docs";
@@ -41,20 +46,23 @@ export interface DocsPerson {
 
 type Status = { label: string; tone: Tone };
 
-function statusOf(d: StaffDocRow, today: string): Status {
-  if (d.superseded) return { label: "Yenilendi", tone: "gray" };
+function statusOf(d: StaffDocRow, today: string, dil: Dil = "tr"): Status {
+  const soz = belgeMetin(dil);
+  if (d.superseded) return { label: soz.yenilendi, tone: "gray" };
   const stage = docStage(d.validUntil, today);
-  const text = docStatusText(d.validUntil, today);
-  if (stage === "expired") return { label: text === "Dün bitti" ? "Süresi dün doldu" : `Süresi doldu · ${text}`, tone: "red" };
+  const text = docStatusText(d.validUntil, today, dil);
+  if (stage === "expired") return { label: daysBetween(d.validUntil!, today) === 1 ? soz.suresiDunDoldu : soz.suresiDoldu(text), tone: "red" };
   if (stage === "soon") return { label: text, tone: "amber" };
-  if (stage === "ok") return { label: "Geçerli", tone: "green" };
-  return { label: "Süresiz", tone: "gray" };
+  if (stage === "ok") return { label: soz.gecerli, tone: "green" };
+  return { label: soz.suresiz, tone: "gray" };
 }
 
 type Editing = { mode: "add"; staffId: number | null } | { mode: "edit"; doc: StaffDocRow };
 
 /** `emptyText`: kişi yokken metin (src/lib/sube-tipi.ts calisanYokMetni; Maaşlar kapalı şubede nereden eklendiği) */
 export function DocsBoard({ people, docs, today, storage, emptyText }: { people: DocsPerson[]; docs: StaffDocRow[]; today: string; storage: boolean; emptyText: string }) {
+  const dil = useDil();
+  const soz = useMetin(belgeMetin);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [removing, setRemoving] = useState<StaffDocRow | null>(null);
   const [pending, setPending] = useState(false);
@@ -84,24 +92,24 @@ export function DocsBoard({ people, docs, today, storage, emptyText }: { people:
       toast.error(r.error);
       return;
     }
-    toast.success("Belge silindi");
+    toast.success(soz.belgeSilindi);
     setRemoving(null);
   };
 
   if (!people.length) {
-    return <EmptyState icon={<FileBadge />} title="Henüz çalışan yok" description={emptyText} />;
+    return <EmptyState icon={<FileBadge />} title={soz.henuzCalisanYok} description={emptyText} />;
   }
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Stat label="Süresi dolan" value={String(expired)} tone={expired ? "bad" : undefined} sub={expired ? "Yenisini ekleyin" : "Yok"} />
-        <Stat label="30 gün içinde biten" value={String(soon)} sub={soon ? "Yenileme zamanı" : "Yok"} />
-        <Stat label="Belgesi eksik kişi" value={String(missing)} sub={sgkBeklenir ? "Hijyen, sağlık raporu ya da SGK girilmemiş" : "Hijyen ya da sağlık raporu girilmemiş"} />
+        <Stat label={soz.suresiDolan} value={String(expired)} tone={expired ? "bad" : undefined} sub={expired ? soz.yenisiniEkleyin : soz.yok} />
+        <Stat label={soz.n30GunIcindeBiten} value={String(soon)} sub={soon ? soz.yenilemeZamani : soz.yok} />
+        <Stat label={soz.belgesiEksikKisi} value={String(missing)} sub={sgkBeklenir ? soz.hijyenSaglikRaporuYa : soz.hijyenYaDaSaglik} />
       </div>
       {!storage ? (
         <p className="rounded-card bg-note px-4 py-3 text-[13px] leading-5 text-ink-soft">
-          Belge deposu bu ortamda kurulu değil: belgeyi dosyasız (yalnız tarihleriyle) kaydedebilirsiniz; hatırlatmalar yine çalışır.
+          {soz.belgeDeposuBuOrtamda}
         </p>
       ) : null}
 
@@ -113,7 +121,7 @@ export function DocsBoard({ people, docs, today, storage, emptyText }: { people:
 
       {left.length ? (
         <details className="rounded-card bg-panel">
-          <summary className="cursor-pointer rounded-card px-5 py-4 text-[14px] font-medium text-ink-soft">Ayrılanların belgeleri · {left.length} kişi (hatırlatılmaz)</summary>
+          <summary className="cursor-pointer rounded-card px-5 py-4 text-[14px] font-medium text-ink-soft">{soz.ayrilanlarinBelgeleriKisiHatirlatilmaz(left.length)}</summary>
           <div className="space-y-4 px-3 pb-3">
             {left.map((p) => (
               <PersonCard key={p.id} person={p} docs={byPerson.get(p.id) ?? []} today={today} onAdd={() => setEditing({ mode: "add", staffId: p.id })} onEdit={(doc) => setEditing({ mode: "edit", doc })} onRemove={setRemoving} />
@@ -128,8 +136,8 @@ export function DocsBoard({ people, docs, today, storage, emptyText }: { people:
         onClose={() => setRemoving(null)}
         onConfirm={() => void remove()}
         pending={pending}
-        title="Belge silinsin mi?"
-        description={removing ? `${removing.staffName} · ${docTitle(removing)}${removing.hasFile ? " ve dosyası" : ""} kalıcı olarak silinir; geri alınamaz.` : null}
+        title={soz.belgeSilinsinMi}
+        description={removing ? soz.kaliciOlarakSilinirGeri(removing.staffName, docTitle(removing, dil), removing.hasFile ? soz.veDosyasi : "") : null}
       />
     </div>
   );
@@ -150,6 +158,9 @@ function PersonCard({
   onEdit: (d: StaffDocRow) => void;
   onRemove: (d: StaffDocRow) => void;
 }) {
+  const dil = useDil();
+  const soz = useMetin(belgeMetin);
+  const { tarih } = ortakBicim(dil);
   const missing = person.left ? [] : missingKinds(docs, person.country);
   // Güncel belgeler önce, yenilenenler sonda (geçmiş)
   const sorted = [...docs].sort((a, b) => Number(a.superseded) - Number(b.superseded) || (a.validUntil ?? "9999").localeCompare(b.validUntil ?? "9999"));
@@ -161,18 +172,18 @@ function PersonCard({
           <>
             {person.branchName ? <span>{person.branchName}</span> : null}
             {person.branchName ? <span aria-hidden="true">·</span> : null}
-            <span>{docs.length ? `${docs.length} belge` : "Belge yok"}</span>
+            <span>{docs.length ? soz.belge(docs.length) : soz.belgeYok}</span>
             {missing.length ? (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-warn-ink dark:text-brass-300">Eksik: {missing.map((k) => DOC_KIND_LABEL[k]).join(", ")}</span>
+                <span className="text-warn-ink dark:text-brass-300">{soz.eksik(missing.map((k) => cozHata(DOC_KIND_LABEL[k], dil)).join(", "))}</span>
               </>
             ) : null}
           </>
         }
         actions={
           <Button size="sm" variant="secondary" onClick={onAdd}>
-            <FilePlus2 size={15} aria-hidden="true" /> Belge ekle
+            <FilePlus2 size={15} aria-hidden="true" /> {soz.belgeEkle}
           </Button>
         }
       />
@@ -180,18 +191,18 @@ function PersonCard({
         <CardContent className="pt-0">
           <ul className="divide-y divide-line rounded-card bg-surface">
             {sorted.map((d) => {
-              const st = statusOf(d, today);
+              const st = statusOf(d, today, dil);
               return (
                 <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2 text-[14px] leading-5 font-medium text-ink">
-                      {docTitle(d)}
+                      {docTitle(d, dil)}
                       <Badge tone={st.tone} dot>
                         {st.label}
                       </Badge>
                     </p>
                     <p className="mt-0.5 text-[13px] leading-5 text-ink-mute">
-                      {[d.issuedOn ? `Düzenlenme ${dateTR(d.issuedOn)}` : null, d.validUntil ? `Bitiş ${dateTR(d.validUntil)}` : "Bitişi yok", d.note].filter(Boolean).join(" · ")}
+                      {[d.issuedOn ? soz.duzenlenme(tarih(d.issuedOn)) : null, d.validUntil ? soz.bitis(tarih(d.validUntil)) : soz.bitisiYok, d.note].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
@@ -204,24 +215,24 @@ function PersonCard({
                           className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-soft hover:bg-panel hover:text-ink pointer-coarse:h-11"
                           title={d.fileName ?? undefined}
                         >
-                          <ExternalLink size={14} aria-hidden="true" /> Aç
+                          <ExternalLink size={14} aria-hidden="true" /> {soz.ac}
                           {d.sizeBytes ? <span className="text-ink-mute">· {formatBytes(d.sizeBytes)}</span> : null}
                         </a>
                         <a
                           href={staffDocUrl(d.id, true)}
-                          aria-label={`${docTitle(d)}: indir`}
+                          aria-label={soz.indir(docTitle(d, dil))}
                           className="inline-flex size-8 items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-ink pointer-coarse:size-11"
                         >
                           <Download size={15} aria-hidden="true" />
                         </a>
                       </>
                     ) : (
-                      <span className="px-2 text-[12.5px] text-ink-mute">Dosyasız</span>
+                      <span className="px-2 text-[12.5px] text-ink-mute">{soz.dosyasiz}</span>
                     )}
-                    <IconButton label={`${docTitle(d)}: düzelt`} onClick={() => onEdit(d)}>
+                    <IconButton label={soz.duzelt(docTitle(d, dil))} onClick={() => onEdit(d)}>
                       <Pencil size={15} aria-hidden="true" />
                     </IconButton>
-                    <IconButton label={`${docTitle(d)}: sil`} tone="danger" onClick={() => onRemove(d)}>
+                    <IconButton label={soz.sil(docTitle(d, dil))} tone="danger" onClick={() => onRemove(d)}>
                       <Trash2 size={15} aria-hidden="true" />
                     </IconButton>
                   </div>
@@ -236,20 +247,23 @@ function PersonCard({
 }
 
 /** Dosyayı gönderilecek hâle getirir: fotoğraf küçültülür (açılamazsa olduğu gibi), PDF olduğu gibi */
-async function prepareFile(file: File): Promise<{ blob: Blob; name: string } | { error: string }> {
+async function prepareFile(file: File, dil: Dil = "tr"): Promise<{ blob: Blob; name: string } | { error: string }> {
+  const soz = belgeMetin(dil);
   if (file.type.startsWith("image/")) {
     try {
-      const blob = await compressImage(file);
+      const blob = await compressImage(file, undefined, dil);
       return { blob, name: file.name.replace(/\.[^.]+$/, "") + ".jpg" };
     } catch {
       // Küçültülemeyen fotoğraf (HEIC gibi): sunucu türünü içerikten denetler
     }
   }
-  if (file.size > MAX_DOC_BYTES) return { error: "Dosya 4 MB'tan büyük; fotoğrafı küçültüp yeniden deneyin." };
+  if (file.size > MAX_DOC_BYTES) return { error: soz.dosya4MbTan };
   return { blob: file, name: file.name };
 }
 
 function DocDialog({ editing, people, storage, onClose }: { editing: Editing; people: DocsPerson[]; storage: boolean; onClose: () => void }) {
+  const dil = useDil();
+  const soz = useMetin(belgeMetin);
   const doc = editing.mode === "edit" ? editing.doc : null;
   const [staffId, setStaffId] = useState<string>(editing.mode === "add" && editing.staffId ? String(editing.staffId) : "");
   const [kind, setKind] = useState<DocKind>((doc?.kind as DocKind) ?? "saglik");
@@ -270,9 +284,9 @@ function DocDialog({ editing, people, storage, onClose }: { editing: Editing; pe
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const problem = !doc && !staffId ? "Kişi seçin" : docInputProblem({ kind, label, issuedOn: issuedOn || null, validUntil: validUntil || null });
+    const problem = !doc && !staffId ? soz.kisiSecin : docInputProblem({ kind, label, issuedOn: issuedOn || null, validUntil: validUntil || null });
     if (problem) {
-      setError(problem);
+      setError(cozHata(problem, dil));
       return;
     }
     setError(null);
@@ -282,7 +296,7 @@ function DocDialog({ editing, people, storage, onClose }: { editing: Editing; pe
         const r = await tryAction(() => updateStaffDocument(doc.id, { kind, label, issuedOn, validUntil, note }));
         if (!r) return;
         if (!r.ok) return setError(r.error);
-        toast.success("Belge düzeltildi");
+        toast.success(soz.belgeDuzeltildi);
         onClose();
         return;
       }
@@ -294,14 +308,14 @@ function DocDialog({ editing, people, storage, onClose }: { editing: Editing; pe
       form.set("bitis", validUntil);
       form.set("not", note);
       if (file) {
-        const ready = await prepareFile(file);
+        const ready = await prepareFile(file, dil);
         if ("error" in ready) return setError(ready.error);
         form.set("dosya", ready.blob, ready.name);
       }
       const r = await tryAction(() => addStaffDocument(form), { maybeSaved: true });
       if (!r) return;
       if (!r.ok) return setError(r.error);
-      toast.success("Belge eklendi");
+      toast.success(soz.belgeEklendi);
       onClose();
     } finally {
       setBusy(false);
@@ -313,63 +327,63 @@ function DocDialog({ editing, people, storage, onClose }: { editing: Editing; pe
     <Dialog
       open
       onClose={onClose}
-      title={doc ? "Belgeyi düzelt" : "Belge ekle"}
-      description={doc ? `${doc.staffName} · dosya değişmez; yeni dosya için yeni belge ekleyin (eskisi "Yenilendi" olur).` : "Geçerlilik bitişini girin: 30 gün kala ve bitince hatırlatılır."}
+      title={doc ? soz.belgeyiDuzelt : soz.belgeEkle}
+      description={doc ? soz.dosyaDegismezYeniDosya(doc.staffName) : soz.gecerlilikBitisiniGirin30}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button type="submit" form={formId} disabled={busy}>
-            {busy ? "Kaydediliyor…" : "Kaydet"}
+            {busy ? soz.kaydediliyor : soz.kaydet}
           </Button>
         </>
       }
     >
       <form id={formId} onSubmit={(e) => void submit(e)} className="space-y-4">
         {!doc ? (
-          <Field label="Kişi" htmlFor="belge-kisi">
+          <Field label={soz.kisi} htmlFor="belge-kisi">
             <Select id="belge-kisi" value={staffId} onChange={(e) => pickPerson(e.target.value)} required>
-              <option value="">Seçin</option>
+              <option value="">{soz.secin}</option>
               {people.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
-                  {p.left ? " (ayrıldı)" : ""}
+                  {p.left ? soz.ayrildi : ""}
                 </option>
               ))}
             </Select>
           </Field>
         ) : null}
-        <Field label="Belge türü" htmlFor="belge-tur" hint={DOC_KIND_HINT[kind]}>
+        <Field label={soz.belgeTuru} htmlFor="belge-tur" hint={cozHata(DOC_KIND_HINT[kind], dil)}>
           <Select id="belge-tur" value={kind} onChange={(e) => setKind(e.target.value as DocKind)}>
             {kinds.map((k) => (
               <option key={k} value={k}>
-                {DOC_KIND_LABEL[k]}
+                {cozHata(DOC_KIND_LABEL[k], dil)}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label={kind === "diger" ? "Belgenin adı" : "Ek ad (isteğe bağlı)"} htmlFor="belge-ad">
-          <Input id="belge-ad" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder={kind === "diger" ? "ör. İş sözleşmesi" : "ör. portör muayenesi"} />
+        <Field label={kind === "diger" ? soz.belgeninAdi : soz.ekAdIstegeBagli} htmlFor="belge-ad">
+          <Input id="belge-ad" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder={kind === "diger" ? soz.orIsSozlesmesi : soz.orPortorMuayenesi} />
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Düzenlenme" htmlFor="belge-duzenlenme">
+          <Field label={soz.duzenlenme2} htmlFor="belge-duzenlenme">
             <Input id="belge-duzenlenme" type="date" value={issuedOn} onChange={(e) => setIssuedOn(e.target.value)} />
           </Field>
-          <Field label="Geçerlilik bitişi" htmlFor="belge-bitis" hint="Süresizse boş bırakın">
+          <Field label={soz.gecerlilikBitisi} htmlFor="belge-bitis" hint={soz.suresizseBosBirakin}>
             <Input id="belge-bitis" type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
           </Field>
         </div>
         {!doc ? (
-          <Field label="Dosya (isteğe bağlı)" htmlFor="belge-dosya" hint={storage ? "PDF ya da fotoğraf, en çok 4 MB" : "Bu ortamda dosya saklanamıyor; yalnız tarihler kaydedilir"}>
+          <Field label={soz.dosyaIstegeBagli} htmlFor="belge-dosya" hint={storage ? soz.pdfYaDaFotograf : soz.buOrtamdaDosyaSaklanamiyor}>
             <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-surface px-3.5 py-2.5 text-[14px] text-ink-soft ring-1 ring-line-strong hover:text-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50">
               <Paperclip size={15} aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">{file ? `${file.name} · ${formatBytes(file.size)}` : "Dosya seçin"}</span>
+              <span className="min-w-0 flex-1 truncate">{file ? `${file.name} · ${formatBytes(file.size)}` : soz.dosyaSecin}</span>
               <input id="belge-dosya" type="file" accept="application/pdf,image/*" className="sr-only" disabled={!storage} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             </label>
           </Field>
         ) : null}
-        <Field label="Not (isteğe bağlı)" htmlFor="belge-not">
+        <Field label={soz.notIstegeBagli} htmlFor="belge-not">
           <Textarea id="belge-not" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} />
         </Field>
         {error ? (

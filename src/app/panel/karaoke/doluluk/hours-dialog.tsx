@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -10,6 +11,8 @@ import { Field, Select } from "@/components/ui/form";
 import { DAY_START_HOUR, type RoomHours } from "@/lib/karaoke/occupancy";
 import { closeOptionLabel, hourLabel } from "@/lib/karaoke/occupancy-text";
 import { saveKaraokeHours } from "@/server/actions/karaoke-doluluk";
+
+import { dolulukMetin } from "./doluluk-metin";
 
 const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 /** Açılış 05:00–23:00; kapanış açılıştan sonra, en geç ertesi gün 05:00 (iş günü ölçeğinde 29) */
@@ -22,13 +25,14 @@ const LAST_CLOSE = 24 + DAY_START_HOUR;
  */
 export function HoursButton({
   hours,
-  label = "Değiştir",
+  label,
   variant = "secondary",
 }: {
   hours: RoomHours;
   label?: string;
   variant?: "secondary" | "ghost";
 }) {
+  const m = useMetin(dolulukMetin);
   const [open, setOpen] = useState(false);
   const [pending, start] = useActionTransition();
 
@@ -37,14 +41,14 @@ export function HoursButton({
     start(async () => {
       const r = await saveKaraokeHours(next);
       if (!r.ok) return void toast.error(r.error);
-      toast.success("Oda saatleri kaydedildi");
+      toast.success(m.odaSaatleriKaydedildi);
     });
   }
 
   return (
     <>
       <Button variant={variant} size="sm" onClick={() => setOpen(true)} disabled={pending}>
-        {pending ? "Kaydediliyor…" : label}
+        {pending ? m.kaydediliyor : (label ?? m.degistir)}
       </Button>
       {open ? <HoursDialog hours={hours} onClose={() => setOpen(false)} onSave={save} /> : null}
     </>
@@ -52,6 +56,8 @@ export function HoursButton({
 }
 
 function HoursDialog({ hours, onClose, onSave }: { hours: RoomHours; onClose: () => void; onSave: (h: RoomHours) => void }) {
+  const dil = useDil();
+  const m = useMetin(dolulukMetin);
   const formId = useId();
   const [openAt, setOpenAt] = useState(hours.open);
   const [closeAt, setCloseAt] = useState(hours.close);
@@ -60,15 +66,15 @@ function HoursDialog({ hours, onClose, onSave }: { hours: RoomHours; onClose: ()
       open
       onClose={onClose}
       size="sm"
-      title="Oda saatleri"
-      description="Doluluk bu saatlere göre hesaplanır; değişiklik geçmiş aylara da uygulanır. Gece yarısından sonra kapanıyorsa kapanışı ertesi günün saati olarak seçin (ör. 02:00)."
+      title={m.odaSaatleri}
+      description={m.dolulukBuSaatlereGore}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button type="submit" form={formId}>
-            Kaydet
+            {m.kaydet}
           </Button>
         </>
       }
@@ -81,7 +87,7 @@ function HoursDialog({ hours, onClose, onSave }: { hours: RoomHours; onClose: ()
           onSave({ open: openAt, close: closeAt });
         }}
       >
-        <Field label="Açılış" htmlFor={`${formId}-acilis`}>
+        <Field label={m.acilis} htmlFor={`${formId}-acilis`}>
           <Select
             id={`${formId}-acilis`}
             value={openAt}
@@ -99,11 +105,11 @@ function HoursDialog({ hours, onClose, onSave }: { hours: RoomHours; onClose: ()
             ))}
           </Select>
         </Field>
-        <Field label="Kapanış" htmlFor={`${formId}-kapanis`} hint="Her gün aynı saatler">
+        <Field label={m.kapanis} htmlFor={`${formId}-kapanis`} hint={m.herGunAyniSaatler}>
           <Select id={`${formId}-kapanis`} value={closeAt} onChange={(e) => setCloseAt(Number(e.target.value))}>
             {range(openAt + 1, LAST_CLOSE).map((h) => (
               <option key={h} value={h}>
-                {closeOptionLabel(h)}
+                {closeOptionLabel(h, dil)}
               </option>
             ))}
           </Select>

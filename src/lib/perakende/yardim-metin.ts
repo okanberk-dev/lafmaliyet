@@ -833,7 +833,33 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
   },
 };
 
-/** Şubenin dilindeki metin (tanınmayan dil Türkçe) */
-export function magazaYardimMetinleri(dil: string | null | undefined): MagazaYardimMetinleri {
+/**
+ * Panelin ortak ekranları (Kontrol listeleri, Vardiya) mağazanın değil kişinin dilindedir (docs/DIL.md). Dil seçmeyen kişi
+ * İngilizce mağazada Yardım'ı İngilizce okur ama bu ekranları Türkçe görür: yukarıdaki cevaplar düğmeyi Türkçe adı ve karşılığıyla
+ * yazar. Ekranı İngilizce olan kişiye bu sorular İngilizce adlarıyla çıkar
+ */
+const EKRANI_INGILIZCE: Pick<MagazaYardimMetinleri["soru"], "liste-gecmis" | "liste-duzenle" | "vardiya" | "vardiya-yaz"> = {
+  "liste-gecmis": {
+    s: "What was missing on yesterday's checklist?",
+    c: `The **History** tab of {yol:/panel/kontrol} shows staff the last ${en(STAFF_HISTORY_DAYS)} days: who filled in the list, when, and which items are missing. It is read-only.`,
+  },
+  "liste-duzenle": {
+    s: "Writing the store's own checklist",
+    c: "Open {yol:/panel/kontrol} › **Checklists** › **New checklist**: choose the store as the branch and add the items, times and days. The store doesn't get the cafés' shared lists, so its screen stays empty until it has its own list.",
+  },
+  vardiya: {
+    s: "When am I working this week?",
+    c: "Open {yol:/panel/vardiya} in the menu to see the whole team's week; once your shifts for the week are written, **My week** is at the top. **Previous** and **Next** go to the previous and next week, and **PDF** saves the plan to your phone. If a day needs to change, tell an administrator or your manager.",
+  },
+  "vardiya-yaz": {
+    s: "Writing the shift plan",
+    c: "Open {yol:/panel/vardiya}. If someone isn't in the table, tap their name under **Not planned this week** (on a phone, under “Not planned on” that day). If the boxes show M, E and O buttons, pick one (morning, evening, off) or choose **Type it**. By hand, type the hours in the person's day (“10-18”), or “off” for a day off. **Copy last week** fills the empty boxes and **Add person** adds someone without an account. **Save** writes the whole week; staff see it only then.",
+  },
+};
+const EN_EKRANI_INGILIZCE: MagazaYardimMetinleri = { ...MAGAZA_YARDIM_METINLERI.en, soru: { ...MAGAZA_YARDIM_METINLERI.en.soru, ...EKRANI_INGILIZCE } };
+
+/** Yardım'ın dilindeki metin (tanınmayan dil Türkçe); `ekranDili`: panelin ortak ekranlarının dili, kişinin (seçmemişse Türkçe) */
+export function magazaYardimMetinleri(dil: string | null | undefined, ekranDili: SubeDili = "tr"): MagazaYardimMetinleri {
+  if (dil === "en" && ekranDili === "en") return EN_EKRANI_INGILIZCE;
   return MAGAZA_YARDIM_METINLERI[dil === "en" ? "en" : "tr"];
 }

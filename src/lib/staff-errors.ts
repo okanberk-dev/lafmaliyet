@@ -49,6 +49,7 @@ export function epostaNedeni(neden: string, dil: Dil): string {
   const cumle = dusen && allDroppedOku(dusen[0], dil);
   if (cumle) return kasaRaporuMetin(dil).staffErrors.yoneticininAdresi(cumle);
   return (
+    allDroppedOku(neden, dil) ??
     kalipCevir(tr.alanAdiDogrulanmamis, m.alanAdiDogrulanmamis, neden) ??
     kalipCevir(tr.ulasilamadi, m.ulasilamadi, neden) ??
     kalipCevir(tr.kabulEtmediNeden, m.kabulEtmediNeden, neden) ??

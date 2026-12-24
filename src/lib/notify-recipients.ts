@@ -16,6 +16,7 @@ import { isRetiredRole } from "./roles";
 import { kapsamliMi, type KapsamKisisi } from "./yonetici-kapsami";
 import type { Dil } from "./dil";
 import { geriOku } from "./dil/geri-oku";
+import { aliciEkranMetin } from "./alici-ekran-metin";
 import { aliciMetin } from "./alici-metin";
 
 /**
@@ -258,7 +259,7 @@ export interface DigestGroup {
 }
 
 /** `ana` grubunun adı (önizleme, hata satırı) */
-export const ANA_GRUP_ADI = "Türk lirası şubeleri";
+export const ANA_GRUP_ADI = aliciEkranMetin.tr.anaGrup;
 /** `ana` grubunun e-postasının kapsam notu */
 export const ANA_GRUP_NOTU = "Türk lirası şubelerinin ve işletme genelinin e-postası; yurt dışı şubelerin kayıtları burada yok.";
 
@@ -310,12 +311,14 @@ export function foreignBranchNote(
   branchIds: readonly string[] | undefined,
   tills: readonly { id: string }[],
   foreignTills: readonly { id: string; name: string; currency?: string | null }[],
+  dil: Dil = "tr",
 ): string | null {
+  const m = aliciEkranMetin(dil);
   const hit = foreignTills.filter((t) => branchIds?.includes(t.id));
   if (!hit.length) return null;
-  const adlar = hit.map((b) => `${b.name} (${b.currency ?? "bilinmeyen para birimi"})`).join(", ");
+  const adlar = hit.map((b) => `${b.name} (${b.currency ?? m.bilinmeyenPara})`).join(", ");
   const only = branchesClosed(branchIds, tills);
-  return `${adlar} için ayrı sabah özeti gider: şubenin parasıyla, yalnız o para biriminde açık bölümlerle${only ? "" : ". Öteki şubelerin e-postası da gider"}`;
+  return m.yabanciOzet(adlar, only);
 }
 
 /**
@@ -331,18 +334,20 @@ export function digestPreviewGroup<T extends { id: string }>(scope: string, till
  * Önizlemenin başlığındaki alıcı grubu (şube ayrımı parça 6): şube seçiliyken o şubeye bağlı alıcıların e-postası,
  * "Tümü"de firmaya giden e-posta (şubelerle sınırlı yöneticide `ANA_GRUP_ADI`)
  */
-export function previewGroupText(group: string | null): string {
-  if (group === ANA_GRUP_ADI) return "Türk lirası şubelerinin hepsine bağlı adreslerin e-postası (işletme geneli dahil, yurt dışı şubeler hariç). ";
-  return group ? `${group} şubesine bağlı alıcıların e-postası (yalnız şubenin ödemeleri; işletme geneli ve şubesiz kalemler firmaya giden e-postada). ` : "Firmaya giden e-posta (bütün şubeler). ";
+export function previewGroupText(group: string | null, dil: Dil = "tr"): string {
+  const m = aliciEkranMetin(dil);
+  if (group === ANA_GRUP_ADI) return m.onizlemeAna;
+  return group ? m.onizlemeSube(group) : m.onizlemeFirma;
 }
 
 /**
  * Haftalık özetin önizlemesinde şube seçiliyken not (şube ayrımı parça 6): haftalık özetin şube grubu yok, firmaya gider
  */
-export function weeklyPreviewNote(branch: string | null, yabanci = false): string | null {
+export function weeklyPreviewNote(branch: string | null, yabanci = false, dil: Dil = "tr"): string | null {
+  const m = aliciEkranMetin(dil);
   // Başka para birimli kasa (PN09): o şubenin ayrı özeti, yöneticilere; işletme geneli özet ayrıca gider
-  if (branch && yabanci) return `${branch} başka para biriminde: haftalık özeti ayrı gider, şubenin parasıyla ve yalnız o para biriminde açık bölümlerle (işletme geneli özet ayrıca).`;
-  return branch ? `Haftalık özet şube şube gitmez: firmaya giden e-posta, bütün şubeler (${branch} seçili olsa da).` : null;
+  if (branch && yabanci) return m.haftalikYabanci(branch);
+  return branch ? m.haftalikSube(branch) : null;
 }
 
 /** Adres şubeye bağlı ama seçili şubelerinin hiçbiri açık kasa değil: sabah e-postasını ve gün sonu yedeğini almaz */

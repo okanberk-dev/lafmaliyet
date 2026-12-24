@@ -24,10 +24,11 @@ export const MARKALAR: readonly string[] = [
  * (`npx tsx scripts/turkce-ascii.ts` yeni eklenen sözcükleri yazar; İngilizcesi de olan buraya taşınır)
  */
 export const INGILIZCEDE_DE_VAR: readonly string[] = `
-inspector localhost code caps lock
-ad affogato alarm an art cron drive jobs neon attributes authenticator bar barista batch beko card checklist connect cup dark dashboard demo disk eats fa false fire go google instagram part time
-haccp happy hello her home hour http https iban in influencer internet karaoke kenya kg kilo kilogram latin latte log mac mar market may metre metropol microsoft
-migros mm mode net netplwiz no normal not null online panel param password pay per pesa pin plan platform pluxee port post program redis ref salon salt say
+ad affogato alarm an anthropic art attributes authenticator bar barista batch beko can caps card checklist code connect cron cup dark dashboard demo
+disk drive eats fa false fire go google haccp happy hello her hex home hour http https iban in influencer inspector instagram internet jobs karaoke
+kenya kg kilo kilogram latin latte localhost lock log mac mar market may metre metropol microsoft migros mm mode model neon net netplwiz no normal not
+null ok online openssl panel param part password pay per pesa pin plan platform pluxee port post production program rand redis ref resend salon salt
+say story time
 self set setcard shift shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber update upstash vercel web
 webhook xls xlsx
 spam form ml model resend

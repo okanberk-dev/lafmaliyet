@@ -257,7 +257,7 @@ const shiftCells: OpVerifier<{ branchId: string; monday: string; ref: string; ch
   const days = weekDays(args.monday);
   const expected = [...before.cells];
   for (const c of args.changes) expected[days.indexOf(c.date)] = c.text;
-  const cells = (await personCells(args.branchId, args.monday, args.ref)).map(formatShiftCell);
+  const cells = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c));
   return { diffs: brief(cellDiffs(args.monday, cells, expected), "gün"), undo: { cells } };
 };
 

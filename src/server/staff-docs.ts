@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, count, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
 import { extensionFor, sniffMime, type DocumentMime } from "@/lib/documents";
 import {
   docAlerts,
@@ -21,6 +22,7 @@ import {
   type DocAlert,
   type DocInput,
 } from "@/lib/staff-docs";
+import { belgeOrtakMetin } from "@/lib/staff-docs-metin";
 import { branchWhere } from "@/server/branch-scope";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
@@ -42,8 +44,8 @@ import { UserError } from "@/server/user-error";
  */
 
 export const DOC_KEY_PREFIX = "personel-belge";
-export const NO_DOC_STORAGE_TEXT = "Belge deposu bu ortamda kurulu değil; belgeyi dosyasız (yalnız tarihleriyle) kaydedin.";
-export const DOC_NOT_FOUND_TEXT = "Belge bulunamadı; silinmiş olabilir.";
+export const NO_DOC_STORAGE_TEXT = zMetin(belgeOrtakMetin, (m) => m.belgeDeposuBuOrtamda);
+export const DOC_NOT_FOUND_TEXT = zMetin(belgeOrtakMetin, (m) => m.belgeBulunamadiSilinmisOlabilir);
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -191,13 +193,12 @@ export async function addStaffDoc(db: DB, me: { id: number; name: string }, inpu
     .leftJoin(s.branches, eq(s.branches.id, s.staff.branchId))
     .where(eq(s.staff.id, input.staffId))
     .limit(1);
-  if (!person) throw new UserError("Kişi bulunamadı; sayfayı yenileyin.");
+  if (!person) throw new UserError(dilli(belgeOrtakMetin, (m) => m.kisiBulunamadiSayfayiYenileyin));
   kapsamKaydiKapisi(person.branchId);
   // Tür kişinin şubesinin ülkesinde kullanılır mı (TR olmayan şubede SGK işe giriş yok); dosya depoya yazılmadan önce
-  const ulkeSorunu = docKindCountryProblem(input.kind, person.country);
-  if (ulkeSorunu) throw new UserError(ulkeSorunu);
+  if (docKindCountryProblem(input.kind, person.country, null, "tr")) throw new UserError(ikiDilde((dil) => docKindCountryProblem(input.kind, person.country, null, dil) ?? ""));
   const [{ n }] = await db.select({ n: count() }).from(s.staffDocuments).where(eq(s.staffDocuments.staffId, input.staffId));
-  if (n >= MAX_DOCS_PER_STAFF) throw new UserError(`${person.name} için en çok ${MAX_DOCS_PER_STAFF} belge saklanır; eskilerini silin.`);
+  if (n >= MAX_DOCS_PER_STAFF) throw new UserError(dilli(belgeOrtakMetin, (m) => m.icinEnCokBelge(person.name, MAX_DOCS_PER_STAFF)));
   let stored: { key: string; mime: DocumentMime; size: number; name: string | null } | null = null;
   if (file) {
     const mime = checkedFile(file);
@@ -246,8 +247,7 @@ export async function updateStaffDoc(db: DB, id: number, input: DocInput & { not
     .limit(1);
   if (!kayitli) throw new UserError(DOC_NOT_FOUND_TEXT);
   kapsamKaydiKapisi(kayitli.branchId);
-  const ulkeSorunu = docKindCountryProblem(input.kind, kayitli.country, kayitli.kind);
-  if (ulkeSorunu) throw new UserError(ulkeSorunu);
+  if (docKindCountryProblem(input.kind, kayitli.country, kayitli.kind, "tr")) throw new UserError(ikiDilde((dil) => docKindCountryProblem(input.kind, kayitli.country, kayitli.kind, dil) ?? ""));
   const [row] = await db
     .update(s.staffDocuments)
     .set({ kind: input.kind, label: cleanText(input.label, 80), issuedOn: input.issuedOn || null, validUntil: input.validUntil || null, note: cleanText(input.note, 300) })
@@ -273,7 +273,7 @@ export async function deleteStaffDoc(db: DB, id: number): Promise<{ staffName: s
   kapsamKaydiKapisi(row.branchId);
   if (row.key) {
     const driver = storageDriver();
-    if (!driver) throw new UserError("Belge deposu bu ortamda kurulu değil; dosyalı belge buradan silinemez.");
+    if (!driver) throw new UserError(dilli(belgeOrtakMetin, (m) => m.belgeDeposuBuOrtamdaKurulu));
     await driver.del([row.key]);
   }
   await db.delete(s.staffDocuments).where(eq(s.staffDocuments.id, id));

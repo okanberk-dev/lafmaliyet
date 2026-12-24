@@ -37,6 +37,7 @@ import {
   vatAmountTravels,
   type ReminderRow,
 } from "../src/lib/reminders";
+import { odemeKartiMetin } from "../src/lib/odeme-karti-metin";
 
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
@@ -342,6 +343,7 @@ test("KDV, muhtasar ve geçici vergi tutarı Ödendi ve ertelemede seriden silin
   assert.match(undo, /cur\.amount === null/);
   const ui = turkceKaynak("src/app/panel/hatirlaticilar/payment-ui.tsx");
   assert.match(ui, /m\.silinenTutar\[clearedKind \?\? "kdv"\]/);
+  assert.deepEqual(odemeKartiMetin.tr.silinenTutar, AMOUNT_CLEARED_TEXT);
   assert.deepEqual(AMOUNT_CLEARED_TEXT, {
     kdv: "KDV tutarı her ay değiştiği için silindi.",
     muhtasar: "Muhtasar tutarı her ay değiştiği için silindi.",

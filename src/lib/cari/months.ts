@@ -2,8 +2,11 @@
  * Cari işlemlerinin aylara etkisi (saf; tests/cari-ay.test.ts): geçmiş ayın giderini değiştiren işlem o ayı adıyla
  * sorar (K18), "Faturası geldi" önizlemesi gideri ay ay söyler.
  */
+import type { Dil } from "../dil";
+import { bicim } from "../dil/bicim";
 import { monthLabel, tl } from "../format";
 import { round2 } from "./balance";
+import { gecmisAyMetin } from "./gecmis-ay-metin";
 
 export interface MonthEffect {
   /** YYYY-MM */
@@ -38,9 +41,12 @@ export function pastMonthEffects(changes: readonly { date: string; delta: number
 }
 
 /** Önizleme satırı: "Eylül 2026 gideri 1.200,00 ₺ azalır (geçmiş ay)"; yalnız kategori değişiyorsa yer değiştirme */
-export function pastMonthText(e: MonthEffect): string {
-  if (Math.abs(e.delta) < 0.005 && e.moved) return `${monthLabel(e.month)} gideri: ${tl(e.moved, 2)} başka kategoriye geçer (geçmiş ay; toplam değişmez)`;
-  return `${monthLabel(e.month)} gideri ${tl(Math.abs(e.delta), 2)} ${e.delta < 0 ? "azalır" : "artar"} (geçmiş ay)`;
+export function pastMonthText(e: MonthEffect, dil: Dil = "tr"): string {
+  const m = gecmisAyMetin(dil);
+  const b = bicim(dil);
+  const ay = b.monthLabel(e.month);
+  if (Math.abs(e.delta) < 0.005 && e.moved) return m.kategoriDegisir(ay, b.tl(e.moved, 2));
+  return (e.delta < 0 ? m.giderAzalir : m.giderArtar)(ay, b.tl(Math.abs(e.delta), 2));
 }
 
 /** Yılın -in hâli eki ("2026'nın", "2025'in"): sayının okunuşunun son hecesine göre */
@@ -56,12 +62,13 @@ export function yearGenitive(year: number): string {
 }
 
 /** Onay kutusu: "Eylül 2026'nın kapanmış rakamlarının değişeceğini biliyorum" */
-export function pastMonthConfirmText(effects: readonly MonthEffect[]): string {
+export function pastMonthConfirmText(effects: readonly MonthEffect[], dil: Dil = "tr"): string {
   const names = effects.map((e) => {
+    if (dil === "en") return bicim(dil).monthLabel(e.month);
     const [y] = e.month.split("-").map(Number);
     return `${monthLabel(e.month).split(" ")[0]} ${yearGenitive(y)}`;
   });
-  return `${names.join(", ")} kapanmış rakamlarının değişeceğini biliyorum`;
+  return gecmisAyMetin(dil).biliyorum(names.join(", "));
 }
 
 /**

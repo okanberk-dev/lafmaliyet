@@ -3,11 +3,13 @@
 import { ArrowRight, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 
+import { useBicim, useMetin } from "@/components/dil/dil-saglayici";
 import { buttonClass } from "@/components/ui/button";
 import type { Role } from "@/lib/constants";
-import { num } from "@/lib/format";
 
 import { useOrdersFeed } from "../siparisler/orders-board";
+
+import { karaokeMetin } from "./karaoke-metin";
 
 /**
  * Karaoke ekranında uygulama siparişlerinin tek satırı (siparişler 6 Kas 2026'da kendi ekranına taşındı:
@@ -17,14 +19,16 @@ import { useOrdersFeed } from "../siparisler/orders-board";
  * kabukta çalar.
  */
 export function OrdersSummary({ role, serverNow }: { role: Role; serverNow: number }) {
+  const m = useMetin(karaokeMetin);
+  const { num } = useBicim();
   const { data, list, calls } = useOrdersFeed(role, serverNow);
   if (!data?.configured) return null;
   const failing = Boolean(data.error);
   if (!list.length && !calls.length && !failing) return null;
   const parts = [
-    list.length ? `${num(list.length)} açık uygulama siparişi` : null,
-    calls.length ? `${num(calls.length)} masa çağrısı` : null,
-    failing ? "siparişler şu an siteden alınamıyor" : null,
+    list.length ? m.acikUygulamaSiparisi(num(list.length)) : null,
+    calls.length ? m.masaCagrisi(num(calls.length)) : null,
+    failing ? m.siparislerSuAnSiteden : null,
   ].filter(Boolean);
   const text = parts.join(" · ");
   return (
@@ -32,7 +36,7 @@ export function OrdersSummary({ role, serverNow }: { role: Role; serverNow: numb
       <ShoppingBag size={18} className="shrink-0 text-ink-mute" aria-hidden="true" />
       <p className="min-w-0 flex-1 basis-48 text-sm font-medium text-ink first-letter:uppercase">{text}</p>
       <Link href="/panel/siparisler" className={buttonClass("secondary", "sm")}>
-        Siparişler&apos;e git <ArrowRight size={14} aria-hidden="true" />
+        {m.siparislerEGit} <ArrowRight size={14} aria-hidden="true" />
       </Link>
     </div>
   );

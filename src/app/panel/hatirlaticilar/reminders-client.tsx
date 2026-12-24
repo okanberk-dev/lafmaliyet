@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useOptimistic, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { useActionTransition } from "@/components/ui/action-error";
@@ -16,8 +17,8 @@ import { Fab } from "@/components/ui/fab";
 import { EmptyState } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
-import { dateTR, money, num, tl } from "@/lib/format";
 import type { ReminderDrift } from "@/lib/cash-plan";
+import { odemelerOrtakMetin } from "@/lib/odemeler-ortak-metin";
 import type { RecentPaid } from "@/lib/recent-paid";
 import {
   inSummaryRange,
@@ -47,6 +48,7 @@ import { calendarEntries } from "./calendar-entries";
 import { CalendarView, ForecastRow } from "./calendar-view";
 import { useFabBlocked } from "./fab-clear";
 import { NotificationsSection, type EmailStatus, type LogRow, type Recipient, type SinirliBildirim } from "./notifications-section";
+import { odemelerMetin } from "./odemeler-metin";
 import { PaymentListShare, type PaymentListProps } from "./payment-list-sheet";
 import { itemKey, PaymentCard, sourceOf, usePaymentActions, type MenuAction } from "./payment-ui";
 import { RecentPaidList } from "./recent-paid";
@@ -81,26 +83,26 @@ function countBySource(items: readonly UpcomingItem[]): Record<UpcomingItem["sou
 type View = "liste" | "takvim";
 const VIEWS = ["liste", "takvim"] as const;
 
-const TILES: { key: SummaryRange; label: string; icon: LucideIcon; empty: string }[] = [
-  { key: "gecikmis", label: "Gecikmiş", icon: BellRing, empty: "Geciken yok" },
-  { key: "hafta", label: "Bu hafta", icon: AlarmClock, empty: "Bu hafta ödeme yok" },
-  { key: "ay", label: "Bu ay", icon: CalendarRange, empty: "Bu ay ödeme yok" },
-  { key: "45gun", label: `${UPCOMING_HORIZON_DAYS} gün içinde`, icon: Wallet, empty: `${UPCOMING_HORIZON_DAYS} gün içinde yok` },
+const TILES = (soz: typeof odemelerMetin.tr): { key: SummaryRange; label: string; icon: LucideIcon; empty: string }[] => [
+  { key: "gecikmis", label: soz.gecikmis, icon: BellRing, empty: soz.gecikenYok },
+  { key: "hafta", label: soz.buHafta, icon: AlarmClock, empty: soz.buHaftaOdemeYok },
+  { key: "ay", label: soz.buAy, icon: CalendarRange, empty: soz.buAyOdemeYok },
+  { key: "45gun", label: soz.gunIcinde(UPCOMING_HORIZON_DAYS), icon: Wallet, empty: soz.gunIcindeYok(UPCOMING_HORIZON_DAYS) },
 ];
-const RANGE_LABEL: Record<SummaryRange, string> = { gecikmis: "Gecikmiş", hafta: "Bu hafta", ay: "Bu ay", "45gun": `${UPCOMING_HORIZON_DAYS} gün içinde` };
+const RANGE_LABEL = (soz: typeof odemelerMetin.tr): Record<SummaryRange, string> => ({ gecikmis: soz.gecikmis, hafta: soz.buHafta, ay: soz.buAy, "45gun": soz.gunIcinde(UPCOMING_HORIZON_DAYS) });
 /** Ödeme listesinin süzgeç satırında kaynak (Tümü yazılmaz) */
-const SOURCE_LABEL: Record<Exclude<Source, "tumu">, string> = { hatirlatici: "Hatırlatıcı", fatura: "Fatura", cari: "Faturasız borç" };
+const SOURCE_LABEL = (soz: typeof odemelerMetin.tr): Record<Exclude<Source, "tumu">, string> => ({ hatirlatici: soz.hatirlatici, fatura: soz.fatura, cari: soz.faturasizBorc });
 
 const GROUP_DOT: Record<TimelineGroup, string> = { overdue: "bg-bad", today: "bg-brass-500", week: "bg-brass-300", month: "bg-ink-quiet", later: "bg-ink-quiet/50" };
 
 const NO_ITEMS: UpcomingItem[] = [];
 
-const EMPTY_TITLE: Record<Source, string> = {
-  tumu: "Yaklaşan ödeme yok",
-  hatirlatici: "Yaklaşan hatırlatıcı yok",
-  fatura: "Yaklaşan fatura ödemesi yok",
-  cari: "Yaklaşan faturasız borç yok",
-};
+const EMPTY_TITLE = (soz: typeof odemelerMetin.tr): Record<Source, string> => ({
+  tumu: soz.yaklasanOdemeYok,
+  hatirlatici: soz.yaklasanHatirlaticiYok,
+  fatura: soz.yaklasanFaturaOdemesiYok,
+  cari: soz.yaklasanFaturasizBorcYok,
+});
 const NO_RECENT: RecentPaid[] = [];
 const NO_DRIFTS: (ReminderDrift & { text: string })[] = [];
 
@@ -173,6 +175,10 @@ function RemindersView({
    */
   drifts?: (ReminderDrift & { text: string })[];
 }) {
+  const dil = useDil();
+  const soz = useMetin(odemelerMetin);
+  const ortak = useMetin(odemelerOrtakMetin);
+  const { money, num, tarih, tl } = useBicim();
   const [sourceRaw, setSource] = useQueryState<Source>("kaynak", "tumu");
   const source = oneOf(sourceRaw, SOURCES, "tumu");
   const [rangeRaw, setRange] = useQueryState<string>("aralik", "");
@@ -238,9 +244,9 @@ function RemindersView({
     switch (item.source) {
       case "reminder": {
         const r = byId.get(item.sourceId);
-        if (r) out.push({ key: "edit", label: "Düzenle", icon: Pencil, onSelect: () => setEditing({ reminder: r }) });
+        if (r) out.push({ key: "edit", label: soz.duzenle, icon: Pencil, onSelect: () => setEditing({ reminder: r }) });
         if (!item.projected) {
-          const keep = item.repeat !== "none" ? " · tekrar aynı günden sürer" : "";
+          const keep = item.repeat !== "none" ? soz.tekrarAyniGundenSurer : "";
           // Tekrar edende yeni tarih sıradaki dönemin günü ya da sonrası olursa (aylıkta "1 ay", haftalıkta "1 hafta")
           // aynı ödeme o gün iki kez görünür, iki kez ödenebilirdi: seçenek kapalı, nedeni altında yazar
           const step = (by: "week" | "month", label: string, icon: typeof ClockArrowUp) => {
@@ -248,33 +254,33 @@ function RemindersView({
             out.push({
               key: by,
               label,
-              hint: plan.conflict && plan.next ? `Sıradaki dönemle çakışır (${dateTR(plan.next)})` : `${dateTR(plan.target)}${keep}`,
+              hint: plan.conflict && plan.next ? soz.siradakiDonemleCakisir(tarih(plan.next)) : `${tarih(plan.target)}${keep}`,
               icon,
               disabled: plan.conflict,
               onSelect: () => postpone(item, by),
             });
           };
-          step("week", "1 hafta ertele", ClockArrowUp);
-          step("month", "1 ay ertele", CalendarClock);
+          step("week", soz.n1HaftaErtele, ClockArrowUp);
+          step("month", soz.n1AyErtele, CalendarClock);
         }
-        if (r) out.push({ key: "delete", label: "Sil", icon: Trash2, tone: "danger", onSelect: () => setRemoving(r) });
+        if (r) out.push({ key: "delete", label: soz.sil, icon: Trash2, tone: "danger", onSelect: () => setRemoving(r) });
         break;
       }
       case "invoice": {
         const parasut = invoiceSource[item.sourceId] === "parasut";
-        out.push({ key: "due", label: "Vade tarihi", hint: item.detail?.includes("vade tahmini") ? "Şu an tahmini vade" : dateTR(item.dueDate), icon: CalendarDays, onSelect: () => setDueFor(item) });
+        out.push({ key: "due", label: soz.vadeTarihi, hint: item.detail?.includes(soz.vadeTahmini) ? soz.suAnTahminiVade : tarih(item.dueDate), icon: CalendarDays, onSelect: () => setDueFor(item) });
         // Eşitleme ertelenen vadeyi korur; yalnız Paraşüt'te vade değişirse o gelir (sync.ts, syncedDueDate)
-        const note = parasut ? " · Paraşüt'te vade değişirse o geçer" : "";
-        out.push({ key: "week", label: "Vadeyi 1 hafta ertele", hint: `${dateTR(week)}${note}`, icon: ClockArrowUp, onSelect: () => postpone(item, "week") });
-        out.push({ key: "month", label: "Vadeyi 1 ay ertele", hint: `${dateTR(monthLater)}${note}`, icon: CalendarClock, onSelect: () => postpone(item, "month") });
+        const note = parasut ? soz.parasutTeVadeDegisirse : "";
+        out.push({ key: "week", label: soz.vadeyi1HaftaErtele, hint: `${tarih(week)}${note}`, icon: ClockArrowUp, onSelect: () => postpone(item, "week") });
+        out.push({ key: "month", label: soz.vadeyi1AyErtele, hint: `${tarih(monthLater)}${note}`, icon: CalendarClock, onSelect: () => postpone(item, "month") });
         break;
       }
       case "cari": {
         // Faturasız borç: düzenleme tedarikçinin sayfasında (Borcu düzenle), vade ertelenir
         const href = item.href;
-        if (href) out.push({ key: "edit", label: "Düzenle", hint: "Tedarikçinin sayfasında", icon: Pencil, onSelect: () => router.push(`${href}?borc=${item.sourceId}`) });
-        out.push({ key: "week", label: "Vadeyi 1 hafta ertele", hint: dateTR(week), icon: ClockArrowUp, onSelect: () => postpone(item, "week") });
-        out.push({ key: "month", label: "Vadeyi 1 ay ertele", hint: dateTR(monthLater), icon: CalendarClock, onSelect: () => postpone(item, "month") });
+        if (href) out.push({ key: "edit", label: soz.duzenle, hint: soz.tedarikcininSayfasinda, icon: Pencil, onSelect: () => router.push(`${href}?borc=${item.sourceId}`) });
+        out.push({ key: "week", label: soz.vadeyi1HaftaErtele, hint: tarih(week), icon: ClockArrowUp, onSelect: () => postpone(item, "week") });
+        out.push({ key: "month", label: soz.vadeyi1AyErtele, hint: tarih(monthLater), icon: CalendarClock, onSelect: () => postpone(item, "month") });
         break;
       }
       default:
@@ -305,11 +311,11 @@ function RemindersView({
     start(async () => {
       const r = await dismissLinkCandidate({ debtIds: h.debtIds, invoiceId: h.invoiceId });
       if (!r.ok) return void toast.error(r.error);
-      toast.success("Ayrı alım işaretlendi", {
-        description: `${item.title} faturası artık faturasız alımla eşleştirilmiyor.`,
+      toast.success(soz.ayriAlimIsaretlendi, {
+        description: soz.faturasiArtikFaturasizAlimla(item.title),
         duration: 8000,
         action: {
-          label: "Geri al",
+          label: soz.geriAl,
           onClick: () =>
             start(async () => {
               const u = await dismissLinkCandidate({ debtIds: h.debtIds, invoiceId: h.invoiceId, undo: true });
@@ -335,7 +341,7 @@ function RemindersView({
     start(async () => {
       const r = await applySupplierCredit({ cardId });
       if (!r.ok) return void toast.error(r.error);
-      toast.success(`${title}: hesaptaki ${tl(r.data.total, 2)} borçlara sayıldı`, { description: r.data.lines.map((l) => `${l.label} ${tl(l.amount, 2)}`).join(" · ") });
+      toast.success(soz.hesaptakiBorclaraSayildi(title, tl(r.data.total, 2)), { description: r.data.lines.map((l) => `${l.label} ${tl(l.amount, 2)}`).join(" · ") });
     });
 
   // Takvim: listedeki ödemeler, ufuktan (45 gün) sonraki şimdiki dönemler ve tekrar edenlerin ileriki dönemleri
@@ -362,7 +368,7 @@ function RemindersView({
       hideItem({ reminderId: r.id });
       const res = await deleteReminder(r.id);
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`“${r.title}” silindi`);
+      toast.success(soz.silindi(r.title));
     });
   };
 
@@ -373,20 +379,21 @@ function RemindersView({
       {/* Nakit planı (önümüzdeki 6 hafta) sekmeden açılır; telefonda da (docs/planlar/ux-sade.md K7) */}
       <PageHeader
         path="/panel/hatirlaticilar"
-        title="Ödemeler"
-        description="Kira, vergi, SGK, maaş ve fatura ödemeleri; zamanı gelenler sabah e-postayla gelir."
+        dil={dil}
+        title={soz.odemeler}
+        description={soz.kiraVergiSgkMaas}
         actions={
           <Button onClick={() => add()} className="max-lg:hidden">
-            <Plus size={16} /> Ödeme ekle
+            <Plus size={16} /> {soz.odemeEkle}
           </Button>
         }
-        tabs={<SectionTabs section="odeme" current="/panel/hatirlaticilar" role="admin" tip={tip} />}
+        tabs={<SectionTabs section="odeme" current="/panel/hatirlaticilar" role="admin" tip={tip} dil={dil} />}
       />
       {scopeBanner}
 
       {/* Özet karoları: dokununca liste o aralığa süzülür */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:mb-6 lg:gap-6" role="group" aria-label="Özet ve aralık süzgeci">
-        {TILES.map((t) => {
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:mb-6 lg:gap-6" role="group" aria-label={soz.ozetVeAralikSuzgeci}>
+        {TILES(soz).map((t) => {
           const s = sums[t.key];
           const on = range === t.key;
           const alert = t.key === "gecikmis" && s.count > 0;
@@ -419,7 +426,7 @@ function RemindersView({
               <span>
                 <span className="flex items-baseline gap-1.5">
                   <span className={cn("text-2xl leading-7 font-semibold tracking-tight tabular", on ? "text-on-solid" : alert ? "text-bad" : "text-ink")}>{num(s.count)}</span>
-                  <span className={cn("text-[13px]", on ? "text-on-solid/70" : "text-ink-mute")}>ödeme</span>
+                  <span className={cn("text-[13px]", on ? "text-on-solid/70" : "text-ink-mute")}>{soz.odeme(s.count)}</span>
                 </span>
                 <span className={cn("mt-0.5 block text-[13px] leading-5 tabular", on ? "text-on-solid/80" : alert ? "font-medium text-bad" : "text-ink-mute")}>
                   {s.count ? money(s.total) : t.empty}
@@ -438,10 +445,10 @@ function RemindersView({
           live="polite"
           defaultOpen
           className="mb-4"
-          title={`${drifts.length} hatırlatıcının tutarı sabit giderden farklı`}
-          text="Nakit planı hatırlatıcıdaki tutarı öder."
+          title={soz.hatirlaticininTutariSabitGiderden(drifts.length)}
+          text={soz.nakitPlaniHatirlaticidakiTutari}
         >
-          <p>Tutarı güncelleyin ya da boşaltın (boşken plan Giderler&apos;deki tutarı izler); gider bittiyse hatırlatıcıyı kapatın.</p>
+          <p>{soz.tutariGuncelleyinYaDa}</p>
           <ul className="mt-2 space-y-1.5">
             {drifts.map((d) => {
               const r = byId.get(d.reminderId);
@@ -450,7 +457,7 @@ function RemindersView({
                   <span className="min-w-0 text-[13px] break-words text-ink">{d.text}</span>
                   {r ? (
                     <Button variant="secondary" size="sm" className="pointer-coarse:h-11" onClick={() => setEditing({ reminder: r })}>
-                      <Pencil size={14} aria-hidden="true" /> Düzenle
+                      <Pencil size={14} aria-hidden="true" /> {soz.duzenle}
                     </Button>
                   ) : null}
                 </li>
@@ -464,7 +471,7 @@ function RemindersView({
         <Card className="xl:col-span-8">
           <div className="flex flex-wrap items-center gap-2 px-3 pt-3 sm:px-5 sm:pt-4">
             <Segmented<View>
-              label="Görünüm"
+              label={soz.gorunum}
               value={view}
               onChange={setView}
               options={[
@@ -472,7 +479,7 @@ function RemindersView({
                   value: "liste",
                   label: (
                     <>
-                      <List size={14} aria-hidden="true" /> Liste
+                      <List size={14} aria-hidden="true" /> {soz.liste}
                     </>
                   ),
                 },
@@ -480,7 +487,7 @@ function RemindersView({
                   value: "takvim",
                   label: (
                     <>
-                      <CalendarDays size={14} aria-hidden="true" /> Takvim
+                      <CalendarDays size={14} aria-hidden="true" /> {soz.takvim}
                     </>
                   ),
                 },
@@ -488,14 +495,14 @@ function RemindersView({
             />
             {invoiceCount || cariCount ? (
               <Segmented<Source>
-                label="Kaynak"
+                label={soz.kaynak}
                 value={source}
                 onChange={setSource}
                 options={[
-                  { value: "tumu", label: "Tümü", count: visible.length },
-                  { value: "hatirlatici", label: "Hatırlatıcı", count: counts.reminder },
-                  ...(invoiceCount ? [{ value: "fatura" as const, label: "Fatura", count: invoiceCount }] : []),
-                  ...(cariCount ? [{ value: "cari" as const, label: "Faturasız borç", count: cariCount }] : []),
+                  { value: "tumu", label: soz.tumu, count: visible.length },
+                  { value: "hatirlatici", label: soz.hatirlatici, count: counts.reminder },
+                  ...(invoiceCount ? [{ value: "fatura" as const, label: soz.fatura, count: invoiceCount }] : []),
+                  ...(cariCount ? [{ value: "cari" as const, label: soz.faturasizBorc, count: cariCount }] : []),
                 ]}
               />
             ) : null}
@@ -504,9 +511,9 @@ function RemindersView({
                 type="button"
                 onClick={() => setRange("")}
                 className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-3 text-[13px] font-medium text-on-solid pointer-coarse:h-11"
-                aria-label={`${RANGE_LABEL[range]} süzgecini kaldır`}
+                aria-label={soz.suzgeciniKaldir(RANGE_LABEL(soz)[range])}
               >
-                {RANGE_LABEL[range]} <X size={14} aria-hidden="true" />
+                {RANGE_LABEL(soz)[range]} <X size={14} aria-hidden="true" />
               </button>
             ) : null}
             {/* Ödeme listesi: görünen kalemlerden IBAN'lı tek metin (kopyala, WhatsApp); hiçbir kaydı değiştirmez */}
@@ -514,7 +521,8 @@ function RemindersView({
               <PaymentListShare
                 items={filtered}
                 data={paymentList}
-                scope={[range ? RANGE_LABEL[range] : `Gecikenler ve önümüzdeki ${UPCOMING_HORIZON_DAYS} gün`, source === "tumu" ? null : SOURCE_LABEL[source]].filter(Boolean).join(" · ")}
+                metinScope={[range ? RANGE_LABEL(odemelerMetin.tr)[range] : odemelerMetin.tr.gecikenlerVeOnumuzdekiGun(UPCOMING_HORIZON_DAYS), source === "tumu" ? null : SOURCE_LABEL(odemelerMetin.tr)[source]].filter(Boolean).join(" · ")}
+                scope={[range ? RANGE_LABEL(soz)[range] : soz.gecikenlerVeOnumuzdekiGun(UPCOMING_HORIZON_DAYS), source === "tumu" ? null : SOURCE_LABEL(soz)[source]].filter(Boolean).join(" · ")}
                 today={today}
               />
             ) : null}
@@ -525,18 +533,18 @@ function RemindersView({
               <CalendarView month={month} onMonth={setMonth} today={today} entries={entries} onDay={setDay} />
             ) : visible.length === 0 ? (
               <EmptyState
-                title="Yaklaşan ödeme yok"
-                description="Kira, vergi ya da maaş için hatırlatıcı ekleyin. Ödenmemiş faturalar burada kendiliğinden görünür."
+                title={soz.yaklasanOdemeYok}
+                description={soz.kiraVergiYaDa}
                 action={
                   <Button variant="secondary" onClick={() => add()} className="max-sm:h-12">
-                    <Plus size={16} /> Ödeme ekle
+                    <Plus size={16} /> {soz.odemeEkle}
                   </Button>
                 }
               />
             ) : filtered.length === 0 ? (
               <EmptyState
-                title={range ? `${RANGE_LABEL[range]}: ödeme yok` : EMPTY_TITLE[source]}
-                description={range ? "Bu aralıkta son günü gelen ödeme görünmüyor." : `Bu kaynakta önümüzdeki ${UPCOMING_HORIZON_DAYS} gün içinde ödeme görünmüyor.`}
+                title={range ? soz.odemeYok(RANGE_LABEL(soz)[range]) : EMPTY_TITLE(soz)[source]}
+                description={range ? soz.buAraliktaSonGunu : soz.buKaynaktaOnumuzdekiGun(UPCOMING_HORIZON_DAYS)}
                 action={
                   <Button
                     variant="secondary"
@@ -546,7 +554,7 @@ function RemindersView({
                     }}
                     className="max-sm:h-12"
                   >
-                    Süzgeci temizle
+                    {soz.suzgeciTemizle}
                   </Button>
                 }
               />
@@ -556,11 +564,11 @@ function RemindersView({
                   const group = filtered.filter((i) => timelineGroup(i.dueDate, today) === g.key);
                   if (!group.length) return null;
                   return (
-                    <section key={g.key} aria-label={`${g.label}, ${group.length} ödeme`}>
+                    <section key={g.key} aria-label={soz.odeme2(ortak.grup[g.key], group.length)}>
                       <h3 className="mb-2 flex items-center justify-between gap-3 px-1">
                         <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
                           <span className={cn("size-2 rounded-full", GROUP_DOT[g.key])} aria-hidden="true" />
-                          {g.label}
+                          {ortak.grup[g.key]}
                           <span className="font-normal text-ink-mute tabular">{group.length}</span>
                         </span>
                         <span className="text-[13px] text-ink-mute tabular">{money(sum(group))}</span>
@@ -570,8 +578,8 @@ function RemindersView({
                   );
                 })}
                 <p className="px-1 text-xs leading-5 text-ink-mute">
-                  Gecikenler ve önümüzdeki {UPCOMING_HORIZON_DAYS} gün; daha ilerisi takvimde. “Ödedim” bildirimden hemen, sonra da aşağıdaki “Son ödenenler”den geri alınabilir
-                  <span className="sm:hidden">; kartı sağa kaydırmak da “Ödedim” demektir</span>.
+                  {soz.gecikenlerVeOnumuzdekiGunDaha(UPCOMING_HORIZON_DAYS)}
+                  <span className="sm:hidden">{soz.kartiSagaKaydirmakDa}</span>.
                 </p>
               </div>
             )}
@@ -580,8 +588,8 @@ function RemindersView({
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-card px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
                   <Wallet size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-ink">Hesaptaki ödemeyle karşılananlar · {num(covered.length)}</span>
-                    <span className="block text-xs text-ink-mute">Tedarikçiye önceden yapılan ödeme bu kalemleri karşılıyor; listeye ve toplamlara girmez.</span>
+                    <span className="block text-sm font-medium text-ink">{soz.hesaptakiOdemeyleKarsilananlar(num(covered.length))}</span>
+                    <span className="block text-xs text-ink-mute">{soz.tedarikciyeOncedenYapilanOdeme}</span>
                   </span>
                   <ChevronDown size={16} className="shrink-0 text-ink-quiet transition-transform group-open/c:rotate-180" aria-hidden="true" />
                 </summary>
@@ -595,7 +603,7 @@ function RemindersView({
                         </p>
                       </div>
                       <Button size="sm" variant="secondary" disabled={pending} onClick={() => applyCredit(g.cardId, g.title)} className="shrink-0 pointer-coarse:h-11">
-                        Borçlara say
+                        {soz.borclaraSay}
                       </Button>
                     </li>
                   ))}
@@ -636,20 +644,20 @@ function RemindersView({
       <Fab
         ref={fabRef}
         onClick={() => add()}
-        aria-label="Ödeme ekle"
+        aria-label={soz.odemeEkle}
         aria-hidden={fabBlocked || undefined}
         tabIndex={fabBlocked ? -1 : undefined}
         className={cn(fabBlocked && "pointer-events-none translate-y-[calc(100%+1rem)] opacity-0")}
       >
-        <Plus size={20} aria-hidden="true" /> Ekle
+        <Plus size={20} aria-hidden="true" /> {soz.ekle}
       </Fab>
 
       {day ? (
         <Sheet
           open
           onClose={() => setDay(null)}
-          title={longDateTR(day)}
-          description={dayEntries.length ? `${dayEntries.length} ödeme · ${money(sum(dayEntries.map((e) => e.item)))}` : "Bu gün ödeme yok"}
+          title={longDateTR(day, dil)}
+          description={dayEntries.length ? soz.odeme3(dayEntries.length, money(sum(dayEntries.map((e) => e.item)))) : soz.buGunOdemeYok}
           footer={
             <Button
               variant="secondary"
@@ -660,7 +668,7 @@ function RemindersView({
               }}
               className="max-sm:h-12 max-sm:flex-1"
             >
-              <Plus size={16} /> Bu güne ekle
+              <Plus size={16} /> {soz.buGuneEkle}
             </Button>
           }
         >
@@ -694,7 +702,7 @@ function RemindersView({
               )}
             </ul>
           ) : (
-            <p className="rounded-card bg-panel px-4 py-6 text-center text-sm text-ink-mute">{day < today ? "Bu tarihte kayıtlı ödeme yok." : "Bu güne bir hatırlatıcı ekleyebilirsiniz."}</p>
+            <p className="rounded-card bg-panel px-4 py-6 text-center text-sm text-ink-mute">{day < today ? soz.buTarihteKayitliOdeme : soz.buGuneBirHatirlatici}</p>
           )}
         </Sheet>
       ) : null}
@@ -720,13 +728,13 @@ function RemindersView({
       <ConfirmDialog
         open={removing !== null}
         onClose={() => setRemoving(null)}
-        title="Hatırlatıcı silinsin mi?"
+        title={soz.hatirlaticiSilinsinMi}
         description={
           removing
-            ? `“${removing.title}” ve sıradaki tarihleri kalıcı olarak silinir. Geçmiş bildirim kayıtları kalır. Yalnızca bir süre durdurmak istiyorsanız silmek yerine kapatın.`
+            ? soz.veSiradakiTarihleriKalici(removing.title)
             : undefined
         }
-        confirmLabel="Hatırlatıcıyı sil"
+        confirmLabel={soz.hatirlaticiyiSil}
         pending={pending}
         onConfirm={() => {
           if (removing) remove(removing);

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { removedOnThisDevice, startedOnThisDevice } from "@/components/panel/live/alert-center";
 import { useClock } from "@/components/panel/live/clock";
 import { DeviceAlerts } from "@/components/panel/live/device-alerts";
@@ -21,6 +22,9 @@ import { Field, Input, Textarea } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import type { Role } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { adminLevel } from "@/lib/roles";
 import { blockReason, deskRemoveRefusal } from "@/lib/karaoke/desk";
 import { karaokeStaleLine } from "@/lib/karaoke/freshness";
@@ -58,6 +62,7 @@ import {
 import { withdrawStaffRequest } from "@/server/actions/staff-requests";
 
 import { DeskDialog, type RoomHoursProp } from "./desk-dialog";
+import { karaokeMetin } from "./karaoke-metin";
 
 const PRESETS = [30, 60, 90, 120] as const;
 
@@ -70,28 +75,29 @@ const nameOf = sessionName;
  * alınmamış rezervasyon yeşil değil sarıdır (22 Kasım 2026: "para ödenmediği göze çarpsın ki alsınlar"): yeşil yalnız
  * sitede ödenmiş olan.
  */
-function statusBadge(s: KaraokeSessionDTO): { tone: Tone; text: string } {
-  if (s.source === "panel") return { tone: "gray", text: s.createdBy ? `Panelden · ${s.createdBy}` : "Panelden" };
-  if (isBlock(s)) return s.status === "cancelled" ? { tone: "gray", text: "Kaldırıldı" } : { tone: "gray", text: "Kapalı" };
-  if (s.status === "cancelled") return { tone: "red", text: cancelledBadgeText(s.paymentStatus, s.refund) };
-  if (isHold(s)) return { tone: "gray", text: "Ödeme bekleniyor" };
-  if (s.status === "requested") return { tone: "amber", text: "Onay bekliyor" };
-  return s.paymentStatus === "paid" ? { tone: "green", text: "Ödendi" } : { tone: "amber", text: "Onaylı · kasada ödenecek" };
+function statusBadge(s: KaraokeSessionDTO, dil: Dil = "tr"): { tone: Tone; text: string } {
+  const soz = karaokeMetin(dil);
+  if (s.source === "panel") return { tone: "gray", text: s.createdBy ? soz.panelden(s.createdBy) : soz.panelden2 };
+  if (isBlock(s)) return s.status === "cancelled" ? { tone: "gray", text: soz.kaldirildi } : { tone: "gray", text: soz.kapali };
+  if (s.status === "cancelled") return { tone: "red", text: cancelledBadgeText(s.paymentStatus, s.refund, dil) };
+  if (isHold(s)) return { tone: "gray", text: soz.odemeBekleniyor };
+  if (s.status === "requested") return { tone: "amber", text: soz.onayBekliyor };
+  return s.paymentStatus === "paid" ? { tone: "green", text: soz.odendi } : { tone: "amber", text: soz.onayliKasadaOdenecek };
 }
 
 /** Sitenin geçerli ama ödemesi alınmamış rezervasyonu: ücret kasada, misafir odaya girmeden alınır */
 const unpaid = (s: KaraokeSessionDTO) => s.source === "site" && isLive(s) && s.paymentStatus !== "paid";
 
-const PHASE_BADGE: Record<Phase, { tone: Tone; text: string } | null> = {
+const PHASE_BADGE = (soz: typeof karaokeMetin.tr): Record<Phase, { tone: Tone; text: string } | null> => ({
   upcoming: null,
   // Kapatılan saat: durum rozeti "Kapalı" der, ayrıca evre yok (sayaç, alarm yok)
   closed: null,
-  active: { tone: "blue", text: "Sürüyor" },
-  overtime: { tone: "red", text: "Süre doldu" },
-  done: { tone: "gray", text: "Bitti" },
+  active: { tone: "blue", text: soz.suruyor },
+  overtime: { tone: "red", text: soz.sureDoldu },
+  done: { tone: "gray", text: soz.bitti },
   cancelled: null,
   held: null,
-};
+});
 
 /**
  * Karaoke ekranı (personel ve yönetici): şu an süren oturum(lar) büyük geri sayımla, hızlı sayaç, bugünün listesi,
@@ -116,6 +122,8 @@ export function KaraokeBoard({
   /** Odanın saatleri (Doluluk › Oda saatleri): "Elle ekle"nin başlangıç ve süre seçenekleri */
   roomHours: RoomHoursProp;
 }) {
+  const dil = useDil();
+  const soz = useMetin(karaokeMetin);
   const live = useLive();
   const prefs = usePrefs(role);
   useWakeLock(prefs.wakeLock);
@@ -139,7 +147,7 @@ export function KaraokeBoard({
   }, []);
 
   // Son çekme düştüyse (ping kaçmış olabilir) ekran söyler; panel kopyayı kendisi yeniden dener (src/lib/karaoke/freshness.ts)
-  const stale = configured ? karaokeStaleLine(live.data?.karaoke.error, live.data?.karaoke.okAt, now, role) : null;
+  const stale = configured ? karaokeStaleLine(live.data?.karaoke.error, live.data?.karaoke.okAt, now, role, dil) : null;
   const running = sessions.filter((s) => ["active", "overtime"].includes(phase(s, now)));
   // Köşkün kapattığı saat şu an sürüyor: oda boş değil, kapalı (sayaç yok)
   const closedNow = sessions.find((s) => phase(s, now) === "closed" && sessionStart(s) <= now && sessionEnd(s) > now);
@@ -161,13 +169,13 @@ export function KaraokeBoard({
         role === "admin" ? (
           <Notice
             tone="neutral"
-            title="Site bağlantısı kurulmadı: rezervasyon ve sipariş gelmiyor"
-            text="Hızlı sayaç çalışır."
-            action={<NoticeLink href="#baglanti">Bağlantı</NoticeLink>}
-            tech="İki projeye (laffogato.net ve bu panel) aynı KARAOKE_SYNC_SECRET eklenince rezervasyon ve siparişler buraya kendiliğinden gelir."
+            title={soz.siteBaglantisiKurulmadiRezervasyon}
+            text={soz.hizliSayacCalisir}
+            action={<NoticeLink href="#baglanti">{soz.baglanti}</NoticeLink>}
+            tech={soz.ikiProjeyeLaffogatoNet}
           />
         ) : (
-          <Notice tone="neutral" title="Site bağlı değil: rezervasyon ve sipariş buraya gelmez" text="Hızlı sayacı kullanın." />
+          <Notice tone="neutral" title={soz.siteBagliDegilRezervasyon} text={soz.hizliSayaciKullanin} />
         )
       ) : null}
       {stale ? <Notice tone="warn" risk="bar" live="polite" title={stale} /> : null}
@@ -182,20 +190,19 @@ export function KaraokeBoard({
                 <span className="flex size-12 items-center justify-center rounded-2xl bg-surface text-ink-mute ring-1 ring-line">
                   {closedNow ? <Lock size={22} aria-hidden="true" /> : <MicVocal size={22} aria-hidden="true" />}
                 </span>
-                <p className="text-lg font-semibold tracking-tight text-ink">{closedNow ? "Oda kapalı" : "Oda şu an boş"}</p>
+                <p className="text-lg font-semibold tracking-tight text-ink">{closedNow ? soz.odaKapali : soz.odaSuAnBos}</p>
                 {closedNow ? (
                   <p className="text-sm text-ink-mute">
-                    <span className="font-medium text-ink tabular">{timeRange(sessionStart(closedNow), sessionEnd(closedNow))}</span> kapatıldı
-                    {blockReason(closedNow.note) ? ` · ${blockReason(closedNow.note)}` : ""}
+                    <span className="font-medium text-ink tabular">{timeRange(sessionStart(closedNow), sessionEnd(closedNow))}</span> {soz.kapatildi(blockReason(closedNow.note) ? ` · ${blockReason(closedNow.note)}` : "")}
                   </p>
                 ) : null}
                 {next ? (
                   <p className="text-sm text-ink-mute">
-                    Sıradaki: <span className="font-medium text-ink">{dayLabel(next.date, now)} {timeRange(sessionStart(next), sessionEnd(next))}</span> · {nameOf(next)}
-                    {next.guests ? ` · ${next.guests} kişi` : ""} · <span className="tabular">{durationLabel(Math.round((sessionStart(next) - now) / 60_000))} sonra</span>
+                    {soz.siradaki} <span className="font-medium text-ink">{dayLabel(next.date, now, dil)} {timeRange(sessionStart(next), sessionEnd(next))}</span> · {nameOf(next)}
+                    {next.guests ? soz.kisi(next.guests) : ""} · <span className="tabular">{soz.sonra(durationLabel(Math.round((sessionStart(next) - now) / 60_000), dil))}</span>
                   </p>
                 ) : (
-                  <p className="text-sm text-ink-mute">Yaklaşan rezervasyon yok. Rezervasyonsuz gelen grup için hızlı sayaç açın.</p>
+                  <p className="text-sm text-ink-mute">{soz.yaklasanRezervasyonYokRezervasyonsuz}</p>
                 )}
               </div>
             </Card>
@@ -236,6 +243,7 @@ interface RowEnv {
 }
 
 function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSessionDTO; now: number; warnMinutes: number }) {
+  const soz = useMetin(karaokeMetin);
   const { pending, run } = useSessionActions();
   const [confirmEnd, setConfirmEnd] = useState(false);
   /** Uzatma sitedeki bir rezervasyonla ya da kapatılan saatle çakışıyor: personele sorulur, onaylanınca yine de uzatılır */
@@ -260,50 +268,50 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-[13px] text-ink-mute">
             <Badge tone={p === "overtime" ? "red" : soon ? "amber" : "blue"} dot>
-              {p === "overtime" ? "Süre doldu" : soon ? "Az kaldı" : "Sürüyor"}
+              {p === "overtime" ? soz.sureDoldu : soon ? soz.azKaldi : soz.suruyor}
             </Badge>
             <span className="tabular">{timeRange(start, end)}</span>
-            {s.extraMinutes ? <span>· +{s.extraMinutes} dk uzatıldı</span> : null}
-            {s.desk === "booking" ? <Badge tone="gray">Elle</Badge> : null}
+            {s.extraMinutes ? <span>{soz.dkUzatildi(s.extraMinutes)}</span> : null}
+            {s.desk === "booking" ? <Badge tone="gray">{soz.elle}</Badge> : null}
           </p>
           <h2 className="mt-1.5 text-xl font-semibold tracking-tight break-words text-ink">
             {nameOf(s)}
             {s.guests ? (
               <span className="ml-2 inline-flex items-center gap-1 text-base font-normal text-ink-mute">
-                <Users size={16} aria-hidden="true" /> {s.guests} kişi
+                <Users size={16} aria-hidden="true" /> {soz.kisi2(s.guests)}
               </span>
             ) : null}
           </h2>
-          {s.note ? <p className="mt-1 text-sm break-words text-ink-mute">Not: {s.note}</p> : null}
+          {s.note ? <p className="mt-1 text-sm break-words text-ink-mute">{soz.not(s.note)}</p> : null}
           {/* Sitede ödenmemiş oturum sürüyor: ücret önden, kasada alınır. Panel kasadaki tahsilatı bilmez; söz bu yüzden koşullu */}
-          {unpaid(s) ? <Notice tone="warn" size="sm" risk="para" className="mt-2" title="Ödemesi kasada: ücret alınmadıysa şimdi alın" /> : null}
+          {unpaid(s) ? <Notice tone="warn" size="sm" risk="para" className="mt-2" title={soz.odemesiKasadaUcretAlinmadiysa} /> : null}
         </div>
         <div className="text-right">
-          <p className="text-[13px] text-ink-mute">{p === "overtime" ? "Bitişten bu yana" : "Kalan süre"}</p>
+          <p className="text-[13px] text-ink-mute">{p === "overtime" ? soz.bitistenBuYana : soz.kalanSure}</p>
           <p className={cn("text-5xl leading-none font-semibold tracking-tight tabular sm:text-6xl", p === "overtime" ? "text-bad" : soon ? "text-warn" : "text-ink")} aria-live="off">
             {p === "overtime" ? `+${countdown(now - end)}` : countdown(left)}
           </p>
         </div>
       </div>
       <div className="px-5 pt-4">
-        <div className="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-line" role="progressbar" aria-label="Geçen süre" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+        <div className="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-line" role="progressbar" aria-label={soz.gecenSure} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
           <div className={cn("h-full rounded-full transition-[width] duration-1000 ease-linear", p === "overtime" ? "bg-bad" : soon ? "bg-warn" : "bg-ink")} style={{ width: `${progress * 100}%` }} />
         </div>
       </div>
       <div className="flex flex-wrap gap-2 px-5 pt-4 pb-5">
         <Button variant="secondary" disabled={pending || extending} onClick={() => extend(15)}>
-          <Plus size={15} /> 15 dk
+          <Plus size={15} /> {soz.n15Dk}
         </Button>
         <Button variant="secondary" disabled={pending || extending} onClick={() => extend(30)}>
-          <Plus size={15} /> 30 dk
+          <Plus size={15} /> {soz.n30Dk}
         </Button>
         {p === "overtime" ? (
-          <Button disabled={pending} onClick={() => run(() => endKaraokeSession(s.id), "Alarm susturuldu")} className="ml-auto">
-            Haber verdim
+          <Button disabled={pending} onClick={() => run(() => endKaraokeSession(s.id), soz.alarmSusturuldu)} className="ml-auto">
+            {soz.haberVerdim}
           </Button>
         ) : (
           <Button variant="ghost" disabled={pending} onClick={() => setConfirmEnd(true)} className="ml-auto">
-            <Square size={14} /> Erken bitir
+            <Square size={14} /> {soz.erkenBitir}
           </Button>
         )}
       </div>
@@ -312,11 +320,11 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
         onClose={() => setConfirmEnd(false)}
         onConfirm={() => {
           setConfirmEnd(false);
-          run(() => endKaraokeSession(s.id), `${nameOf(s)} bitirildi`);
+          run(() => endKaraokeSession(s.id), soz.bitirildi(nameOf(s)));
         }}
-        title={`${nameOf(s)} şimdi bitirilsin mi?`}
-        description="Sayaç durur, alarm çalmaz. Yanlışlıkla bitirirseniz bugünün listesinden geri açabilirsiniz."
-        confirmLabel="Bitir"
+        title={soz.simdiBitirilsinMi(nameOf(s))}
+        description={soz.sayacDururAlarmCalmaz}
+        confirmLabel={soz.bitir}
         tone="primary"
       />
       <ConfirmDialog
@@ -327,9 +335,9 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
           setClash(null);
           if (c) extend(c.minutes, true);
         }}
-        title={clash?.title ?? "Sitede rezervasyon var"}
+        title={clash?.title ?? soz.sitedeRezervasyonVar}
         description={clash?.message}
-        confirmLabel="Yine de uzat"
+        confirmLabel={soz.yineDeUzat}
         tone="primary"
       />
     </Card>
@@ -337,6 +345,8 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
 }
 
 function QuickTimer({ sessions, now }: { sessions: KaraokeSessionDTO[]; now: number }) {
+  const dil = useDil();
+  const soz = useMetin(karaokeMetin);
   const [minutes, setMinutes] = useState<number>(60);
   const [custom, setCustom] = useState("");
   const [label, setLabel] = useState("");
@@ -348,16 +358,16 @@ function QuickTimer({ sessions, now }: { sessions: KaraokeSessionDTO[]; now: num
   const valid = Number.isFinite(chosen) && chosen >= 5 && chosen <= 720;
   const endsAt = now + (valid ? chosen : 0) * 60_000;
   // Sunucunun kuralıyla aynı (src/lib/karaoke/overlap.ts): yazarken uyarı, başlatırken sunucu ayrıca sorar
-  const clash = valid ? overlapText(siteOverlaps({ start: now, end: endsAt }, sessions), now) : null;
+  const clash = valid ? overlapText(siteOverlaps({ start: now, end: endsAt }, sessions), now, dil) : null;
 
   function submit(force = false) {
-    if (!valid) return void toast.error("Süre 5 dakika ile 12 saat arasında olmalı");
+    if (!valid) return void toast.error(soz.sure5DakikaIle);
     start(async () => {
       const res = await startKaraokeTimer({ minutes: Math.round(chosen), label: label.trim() || null, guests: guests ? Number(guests) : null, force });
       if (!res.ok) return void toast.error(res.error);
       if (res.data.conflict) return void setAsk({ title: res.data.conflict.title, message: res.data.conflict.message });
       startedOnThisDevice(res.data.id);
-      toast.success(`Sayaç başladı · ${durationLabel(Math.round(chosen))}`, { description: `Bitiş ${trClock(endsAt).time}; süre dolunca alarm çalar.` });
+      toast.success(soz.sayacBasladi(durationLabel(Math.round(chosen), dil)), { description: soz.bitisSureDoluncaAlarm(trClock(endsAt).time) });
       setLabel("");
       setGuests("");
       setCustom("");
@@ -367,9 +377,9 @@ function QuickTimer({ sessions, now }: { sessions: KaraokeSessionDTO[]; now: num
 
   return (
     <Card>
-      <CardHeader icon={<Timer />} title="Hızlı sayaç" description="Rezervasyonsuz gelen grup için: süreyi seçin, başlatın; süre dolunca alarm çalar." />
+      <CardHeader icon={<Timer />} title={soz.hizliSayac} description={soz.rezervasyonsuzGelenGrupIcin} />
       <div className="space-y-3 px-5 pb-5">
-        <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Süre">
+        <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label={soz.sure}>
           {PRESETS.map((m) => (
             <button
               key={m}
@@ -385,26 +395,26 @@ function QuickTimer({ sessions, now }: { sessions: KaraokeSessionDTO[]; now: num
                 !custom && minutes === m ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink ring-line-strong hover:ring-ink/30",
               )}
             >
-              {m < 60 ? `${m} dk` : m % 60 ? `${Math.floor(m / 60)},5 sa` : `${m / 60} sa`}
+              {m < 60 ? soz.dk(m) : m % 60 ? soz.n5Sa(Math.floor(m / 60)) : soz.sa(m / 60)}
             </button>
           ))}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Özel süre (dk)" htmlFor="ks-ozel">
-            <Input id="ks-ozel" inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d]/g, ""))} placeholder="ör. 45" />
+          <Field label={soz.ozelSureDk} htmlFor="ks-ozel">
+            <Input id="ks-ozel" inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d]/g, ""))} placeholder={soz.or45} />
           </Field>
-          <Field label="Kişi" htmlFor="ks-kisi">
-            <Input id="ks-kisi" inputMode="numeric" value={guests} onChange={(e) => setGuests(e.target.value.replace(/[^\d]/g, "").slice(0, 3))} placeholder="isteğe bağlı" />
+          <Field label={soz.kisi3} htmlFor="ks-kisi">
+            <Input id="ks-kisi" inputMode="numeric" value={guests} onChange={(e) => setGuests(e.target.value.replace(/[^\d]/g, "").slice(0, 3))} placeholder={soz.istegeBagli} />
           </Field>
         </div>
-        <Field label="Ad ya da not" htmlFor="ks-ad">
-          <Input id="ks-ad" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="ör. Mehmet, doğum günü" />
+        <Field label={soz.adYaDaNot} htmlFor="ks-ad">
+          <Input id="ks-ad" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder={soz.orMehmetDogumGunu} />
         </Field>
         {clash ? (
-          <Notice tone="warn" size="sm" title={`${clash} Sayacın bitişi ${trClock(endsAt).time}.`} />
+          <Notice tone="warn" size="sm" title={soz.sayacinBitisi(clash, trClock(endsAt).time)} />
         ) : null}
         <Button onClick={() => submit()} disabled={pending || !valid} className="w-full" size="lg">
-          <Hourglass size={16} /> {pending ? "Başlatılıyor…" : valid ? `${durationLabel(Math.round(chosen))} başlat` : "Süre seçin"}
+          <Hourglass size={16} /> {pending ? soz.baslatiliyor : valid ? soz.baslat(durationLabel(Math.round(chosen), dil)) : soz.sureSecin}
         </Button>
       </div>
       <ConfirmDialog
@@ -414,9 +424,9 @@ function QuickTimer({ sessions, now }: { sessions: KaraokeSessionDTO[]; now: num
           setAsk(null);
           submit(true);
         }}
-        title={ask?.title ?? "Sitede rezervasyon var"}
+        title={ask?.title ?? soz.sitedeRezervasyonVar}
         description={ask?.message}
-        confirmLabel="Yine de başlat"
+        confirmLabel={soz.yineDeBaslat}
         tone="primary"
       />
     </Card>
@@ -429,6 +439,10 @@ function QuickTimer({ sessions, now }: { sessions: KaraokeSessionDTO[]; now: num
  * sunucunun. Bekleyen istek satırda görünür; isteyen geri çekebilir.
  */
 function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: KaraokeSessionDTO; now: number; siteAdminBase: string | null; showDay?: boolean; env: RowEnv }) {
+  const dil = useDil();
+  const soz = useMetin(karaokeMetin);
+  // İngilizce rozet uzun (hesap adıyla birlikte): dar ekranda satırı taşırmaz, etiketin içinde alta iner. Türkçesi tek satır
+  const sarar = dil === "en" ? "whitespace-normal" : undefined;
   const { pending: rowPending, run } = useSessionActions();
   const [deletePending, startAction] = useActionTransition();
   const pending = rowPending || deletePending;
@@ -452,19 +466,19 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
       const res = await deleteKaraokeTimer(s.id);
       if (!res.ok) return void toast.error(res.error);
       // Pencere açıkken 10 dakika doldu: sayaç silinmedi, neden sorulur
-      if (!res.data.deleted) return void (toast.info(KARAOKE_REQUEST_TEXT.askOnly), openAsk());
-      toast.success("Sayaç silindi");
+      if (!res.data.deleted) return void (toast.info(cozHata(KARAOKE_REQUEST_TEXT.askOnly, dil)), openAsk());
+      toast.success(soz.sayacSilindi);
       await refreshLive();
     });
   }
   function ask() {
     const key = askKey;
     if (!key) return;
-    if (reason.trim().length < 3) return void (toast.error(KARAOKE_REQUEST_TEXT.messageShort), document.getElementById(`ks-sil-neden-${s.id}`)?.focus());
+    if (reason.trim().length < 3) return void (toast.error(cozHata(KARAOKE_REQUEST_TEXT.messageShort, dil)), document.getElementById(`ks-sil-neden-${s.id}`)?.focus());
     startAction(async () => {
       const res = await requestKaraokeTimerDelete({ id: s.id, message: reason.trim(), clientKey: key });
       if (!res.ok) return void toast.error(res.error);
-      toast.success("Silme isteği yöneticiye gönderildi", { description: "Onaylanana kadar sayaç listede kalır." });
+      toast.success(soz.silmeIstegiYoneticiyeGonderildi, { description: soz.onaylananaKadarSayacListede });
       setAskKey(null);
       setReason("");
       await refreshLive();
@@ -481,8 +495,8 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
         return void toast.error(res.error);
       }
       const r = res.data;
-      toast.success(r.kind === "block" ? `Saatler açıldı · ${r.when}` : `Rezervasyon kaldırıldı · ${r.when}`, {
-        description: r.already ? "Sitede zaten kaldırılmıştı." : "Saatler sitede, uygulamada ve kasada yeniden boş.",
+      toast.success(r.kind === "block" ? soz.saatlerAcildi(r.when) : soz.rezervasyonKaldirildi(r.when), {
+        description: r.already ? soz.sitedeZatenKaldirilmisti : soz.saatlerSitedeUygulamadaVe,
       });
       await refreshLive();
     });
@@ -491,13 +505,13 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
     startAction(async () => {
       const res = await withdrawStaffRequest(requestId);
       if (!res.ok) return void toast.error(res.error);
-      toast.success("İstek geri çekildi");
+      toast.success(soz.istekGeriCekildi);
       await refreshLive();
     });
   }
   const p = phase(s, now);
-  const status = statusBadge(s);
-  const phaseBadge = PHASE_BADGE[p];
+  const status = statusBadge(s, dil);
+  const phaseBadge = PHASE_BADGE(soz)[p];
   const start = sessionStart(s);
   const end = sessionEnd(s);
   const block = isBlock(s);
@@ -510,7 +524,7 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
   return (
     <li className={cn("flex flex-wrap items-start gap-x-3 gap-y-2 px-5 py-3", (p === "cancelled" || p === "held") && "opacity-60")}>
       <div className="w-[7.5rem] shrink-0 pt-0.5 text-sm font-semibold text-ink tabular">
-        {showDay ? <span className="block text-xs font-normal text-ink-mute">{dayLabel(s.date, now)}</span> : null}
+        {showDay ? <span className="block text-xs font-normal text-ink-mute">{dayLabel(s.date, now, dil)}</span> : null}
         {timeRange(start, end)}
       </div>
       {/* Ad en az 7rem: geniş düğme sığmazsa (telefonda "Silinmesini iste", "İsteği geri çek") alt satıra iner, ad harf harf kırılmaz */}
@@ -518,56 +532,56 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
         {block ? (
           // Kapatılan saat rezervasyon değil: "Kapalı · 14:00–17:00" ve nedeni (yalnız panellerde)
           <p className={cn("font-medium break-words text-ink", p === "cancelled" && "line-through")}>
-            Kapalı · <span className="tabular">{timeRange(start, end)}</span>
+            {soz.kapali2} <span className="tabular">{timeRange(start, end)}</span>
             {blockWhy ? <span className="ml-1.5 text-[13px] font-normal text-ink-mute">· {blockWhy}</span> : null}
           </p>
         ) : (
           <p className={cn("font-medium break-words text-ink", p === "cancelled" && "line-through")}>
             {nameOf(s)}
-            {s.guests ? <span className="ml-1.5 text-[13px] font-normal text-ink-mute">· {s.guests} kişi</span> : null}
+            {s.guests ? <span className="ml-1.5 text-[13px] font-normal text-ink-mute">{soz.kisi4(s.guests)}</span> : null}
           </p>
         )}
         <p className="mt-1 flex flex-wrap items-center gap-1.5">
-          <Badge tone={status.tone} dot>
+          <Badge tone={status.tone} dot className={sarar}>
             {status.text}
           </Badge>
           {/* Köşkte elle alınan rezervasyon: telefonla ya da kasada (ödemesi köşkte) */}
-          {s.desk === "booking" ? <Badge tone="gray">Elle</Badge> : null}
+          {s.desk === "booking" ? <Badge tone="gray">{soz.elle}</Badge> : null}
           {phaseBadge ? <Badge tone={phaseBadge.tone}>{phaseBadge.text}</Badge> : null}
           {/* Misafire bir gün kala gidecek / gitmiş hatırlatma e-postası (elle eklenirken e-posta yazıldıysa) */}
           {s.reminder && p !== "cancelled" ? (
-            <Badge tone="gray">
-              <Mail size={12} aria-hidden="true" /> {reminderBadge(s.reminder, now)}
+            <Badge tone="gray" className={sarar}>
+              <Mail size={12} aria-hidden="true" /> {reminderBadge(s.reminder, now, dil)}
             </Badge>
           ) : null}
-          {p === "upcoming" && isLive(s) && start - now < 6 * 3_600_000 ? <span className="text-xs text-ink-mute tabular">{durationLabel(Math.round((start - now) / 60_000))} sonra</span> : null}
+          {p === "upcoming" && isLive(s) && start - now < 6 * 3_600_000 ? <span className="text-xs text-ink-mute tabular">{soz.sonra2(durationLabel(Math.round((start - now) / 60_000), dil))}</span> : null}
           {/* Tutar yalnız yöneticiye (sunucu personele göndermez; savunma: depoda başka oturumun verisi kalsa da çizilmez) */}
-          {admin && s.totalMinor ? <span className="text-xs text-ink-mute tabular">· {(s.totalMinor / 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺</span> : null}
+          {admin && s.totalMinor ? <span className="text-xs text-ink-mute tabular">· {ortakBicim(dil).num(s.totalMinor / 100, 2)} ₺</span> : null}
           {s.endedBy && p === "done" ? <span className="text-xs text-ink-mute">· {s.endedBy}</span> : null}
           {asks.map((a) =>
             admin ? (
-              <Link key={a.requestId} href={`/panel/onaylar#istek-${a.requestId}`} className="rounded-full pointer-coarse:py-2" title="Onaylar'da karar verin">
-                <Badge tone="amber">{a.by} silinmesini istedi</Badge>
+              <Link key={a.requestId} href={`/panel/onaylar#istek-${a.requestId}`} className="rounded-full pointer-coarse:py-2" title={soz.onaylarDaKararVerin}>
+                <Badge tone="amber" className={sarar}>{soz.silinmesiniIstedi(a.by)}</Badge>
               </Link>
             ) : (
-              <Badge key={a.requestId} tone="amber">
-                {a === mine ? KARAOKE_REQUEST_TEXT.pending : `${a.by} silinmesini istedi`}
+              <Badge key={a.requestId} tone="amber" className={sarar}>
+                {a === mine ? cozHata(KARAOKE_REQUEST_TEXT.pending, dil) : soz.silinmesiniIstedi(a.by)}
               </Badge>
             ),
           )}
         </p>
-        {s.note && !block ? <p className="mt-1 text-[13px] break-words text-ink-mute">Not: {s.note}</p> : null}
-        {busyUntil !== null ? <Notice tone="warn" size="sm" risk="bar" className="mt-2" title={roomBusyText(busyUntil)} /> : null}
+        {s.note && !block ? <p className="mt-1 text-[13px] break-words text-ink-mute">{soz.not(s.note)}</p> : null}
+        {busyUntil !== null ? <Notice tone="warn" size="sm" risk="bar" className="mt-2" title={roomBusyText(busyUntil, dil)} /> : null}
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {canRemove ? (
-          <Button variant="ghost" size="sm" disabled={pending} onClick={() => setConfirmRemove(true)} className="min-h-11 sm:min-h-8" aria-label={block ? `${timeRange(start, end)} kapatılan saatleri kaldır` : `${nameOf(s)} rezervasyonunu kaldır`}>
-            <X size={14} aria-hidden="true" /> Kaldır
+          <Button variant="ghost" size="sm" disabled={pending} onClick={() => setConfirmRemove(true)} className="min-h-11 sm:min-h-8" aria-label={block ? soz.kapatilanSaatleriKaldir(timeRange(start, end)) : soz.rezervasyonunuKaldir(nameOf(s))}>
+            <X size={14} aria-hidden="true" /> {soz.kaldir}
           </Button>
         ) : null}
         {p === "done" && s.endedAt && !reopenRefusal(s, now) ? (
-          <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => reopenKaraokeSession(s.id), "Sayaç yeniden açıldı")}>
-            <RotateCcw size={14} /> Geri aç
+          <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => reopenKaraokeSession(s.id), soz.sayacYenidenAcildi)}>
+            <RotateCcw size={14} /> {soz.geriAc}
           </Button>
         ) : null}
         {siteAdminBase && s.externalId ? (
@@ -576,23 +590,23 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex size-8 items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line ring-inset hover:text-ink pointer-coarse:size-11"
-            aria-label={`${nameOf(s)} rezervasyonunu sitenin panelinde aç`}
-            title="Sitenin panelinde aç (onay, iptal, iade orada)"
+            aria-label={soz.rezervasyonunuSiteninPanelindeAc(nameOf(s))}
+            title={soz.siteninPanelindeAcOnay}
           >
             <ExternalLink size={14} />
           </a>
         ) : null}
         {mine ? (
           <Button variant="ghost" size="sm" disabled={pending} onClick={() => withdraw(mine.requestId)} className="min-h-11 sm:min-h-8">
-            <Undo2 size={14} /> {KARAOKE_REQUEST_TEXT.withdraw}
+            <Undo2 size={14} /> {cozHata(KARAOKE_REQUEST_TEXT.withdraw, dil)}
           </Button>
         ) : deleteMode === "direct" ? (
-          <IconButton label={`${nameOf(s)} sayacını sil`} tone="danger" disabled={pending} onClick={() => setConfirmDelete(true)}>
+          <IconButton label={soz.sayaciniSil(nameOf(s))} tone="danger" disabled={pending} onClick={() => setConfirmDelete(true)}>
             <Trash2 size={14} />
           </IconButton>
         ) : deleteMode === "request" && !asks.length ? (
           <Button variant="secondary" size="sm" disabled={pending} onClick={openAsk} className="min-h-11 sm:min-h-8">
-            {KARAOKE_REQUEST_TEXT.deleteAsk}
+            {cozHata(KARAOKE_REQUEST_TEXT.deleteAsk, dil)}
           </Button>
         ) : null}
       </div>
@@ -603,13 +617,13 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           setConfirmRemove(false);
           removeDesk();
         }}
-        title={block ? `${dayLabel(s.date, now)} ${timeRange(start, end)} yeniden açılsın mı?` : `${nameOf(s)} rezervasyonu kaldırılsın mı?`}
+        title={block ? soz.yenidenAcilsinMi(dayLabel(s.date, now, dil), timeRange(start, end)) : soz.rezervasyonuKaldirilsinMi(nameOf(s))}
         description={
           block
-            ? "Saatler sitede, uygulamada ve kasada yeniden rezerve edilebilir."
-            : "Saatler sitede, uygulamada ve kasada yeniden boşalır. E-posta yazıldıysa misafire iptal e-postası gider."
+            ? soz.saatlerSitedeUygulamadaVeKasada
+            : soz.saatlerSitedeUygulamadaVeKasadaYeniden
         }
-        confirmLabel={block ? "Saatleri aç" : "Kaldır"}
+        confirmLabel={block ? soz.saatleriAc : soz.kaldir}
       />
       <ConfirmDialog
         open={confirmDelete}
@@ -618,35 +632,35 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           setConfirmDelete(false);
           remove();
         }}
-        title={`${nameOf(s)} sayacı silinsin mi?`}
+        title={soz.sayaciSilinsinMi(nameOf(s))}
         description={
           admin
-            ? "Yanlış açılan sayaç için. Karaoke geçmişinden, doluluktan ve aylık özetteki rezervasyonsuz oturum sayısından da düşer."
-            : `Yanlış açılan sayaç için. Açılışından ${KARAOKE_DELETE_FREE_MINUTES} dakika sonra silmek yöneticinin onayıyla olur.`
+            ? soz.yanlisAcilanSayacIcin
+            : soz.yanlisAcilanSayacIcinAcilisindan(KARAOKE_DELETE_FREE_MINUTES)
         }
       />
       <Dialog
         open={askKey !== null}
         onClose={() => setAskKey(null)}
-        title={`${nameOf(s)} sayacının silinmesini isteyin`}
+        title={soz.sayacininSilinmesiniIsteyin(nameOf(s))}
         size="sm"
         footer={
           <>
             <Button variant="ghost" onClick={() => setAskKey(null)} disabled={pending} className="max-sm:bg-panel">
-              Vazgeç
+              {soz.vazgec}
             </Button>
             <Button variant="danger" onClick={ask} disabled={pending}>
-              {pending ? "Gönderiliyor…" : KARAOKE_REQUEST_TEXT.deleteAsk}
+              {pending ? soz.gonderiliyor : cozHata(KARAOKE_REQUEST_TEXT.deleteAsk, dil)}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
           <p className="text-sm text-ink-mute">
-            Sayacın açılışından {KARAOKE_DELETE_FREE_MINUTES} dakika geçti. Yönetici onaylarsa sayaç silinir; o zamana kadar listede kalır ve sayar.
+            {soz.sayacinAcilisindanDakikaGecti(KARAOKE_DELETE_FREE_MINUTES)}
           </p>
-          <Field label={KARAOKE_REQUEST_TEXT.reasonLabel} htmlFor={`ks-sil-neden-${s.id}`} hint="zorunlu">
-            <Textarea id={`ks-sil-neden-${s.id}`} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={300} placeholder="ör. yanlışlıkla iki kez açıldı" />
+          <Field label={cozHata(KARAOKE_REQUEST_TEXT.reasonLabel, dil)} htmlFor={`ks-sil-neden-${s.id}`} hint={soz.zorunlu}>
+            <Textarea id={`ks-sil-neden-${s.id}`} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={300} placeholder={soz.orYanlisliklaIkiKez} />
           </Field>
         </div>
       </Dialog>
@@ -670,13 +684,14 @@ function TodayList({
   /** "Elle ekle" penceresini açar */
   onAdd: () => void;
 }) {
+  const soz = useMetin(karaokeMetin);
   const [pending, start] = useActionTransition();
   function sync() {
     start(async () => {
       const res = await syncKaraokeNow();
       if (!res.ok) return void toast.error(res.error);
       const r = res.data;
-      toast.success("laffogato.net ile eşitlendi", { description: r.status === "ok" ? `${r.created} yeni, ${r.updated} güncellenen, ${r.removed} kaldırılan${r.skipped ? `, ${r.skipped} okunamayan satır atlandı (silinmedi)` : ""}` : "Değişiklik yok" });
+      toast.success(soz.laffogatoNetIleEsitlendi, { description: r.status === "ok" ? soz.yeniGuncellenenKaldirilan(r.created, r.updated, r.removed, r.skipped ? soz.okunamayanSatirAtlandiSilinmedi(r.skipped) : "") : soz.degisiklikYok });
       await refreshLive();
     });
   }
@@ -684,17 +699,17 @@ function TodayList({
     <Card>
       <CardHeader
         icon={<CalendarClock />}
-        title="Bugün"
-        description={sessions.length ? `${sessions.filter(isLive).length} oturum` : undefined}
+        title={soz.bugun}
+        description={sessions.length ? soz.oturum(sessions.filter(isLive).length) : undefined}
         actions={
           configured ? (
             <>
               {/* Telefonla gelen rezervasyon ya da saati kapatma: sitenin takvimine yazılır (yönetici ve personel) */}
               <Button variant="primary" size="sm" onClick={onAdd}>
-                <CalendarPlus size={14} aria-hidden="true" /> Elle ekle
+                <CalendarPlus size={14} aria-hidden="true" /> {soz.elleEkle}
               </Button>
               <Button variant="secondary" size="sm" onClick={sync} disabled={pending}>
-                <RefreshCw size={14} className={cn(pending && "animate-spin")} /> {pending ? "Eşitleniyor…" : "Eşitle"}
+                <RefreshCw size={14} className={cn(pending && "animate-spin")} /> {pending ? soz.esitleniyor : soz.esitle}
               </Button>
             </>
           ) : undefined
@@ -709,8 +724,8 @@ function TodayList({
       ) : (
         <EmptyState
           icon={<MicVocal />}
-          title="Bugün karaoke yok"
-          description={configured ? "Sitede rezervasyon yapılınca burada görünür ve zil çalar. Telefonla gelen rezervasyonu “Elle ekle” ile yazın." : "Sitede rezervasyon yapılınca burada görünür ve zil çalar."}
+          title={soz.bugunKaraokeYok}
+          description={configured ? soz.sitedeRezervasyonYapilincaBurada : soz.sitedeRezervasyonYapilincaBuradaGorunur}
         />
       )}
     </Card>
@@ -718,6 +733,7 @@ function TodayList({
 }
 
 function UpcomingList({ sessions, now, siteAdminBase, admin, env }: { sessions: KaraokeSessionDTO[]; now: number; siteAdminBase: string | null; admin: boolean; env: RowEnv }) {
+  const soz = useMetin(karaokeMetin);
   if (!sessions.length) return null;
   // Kapatılan saat rezervasyon sayılmaz (satırı yine listede: "Kapalı · 14:00–17:00")
   const live = sessions.filter(isLive);
@@ -725,8 +741,8 @@ function UpcomingList({ sessions, now, siteAdminBase, admin, env }: { sessions: 
     <Card>
       <CardHeader
         icon={<CalendarClock />}
-        title="Yaklaşan rezervasyonlar"
-        description={`${admin ? "Önümüzdeki 45 gün" : "Önümüzdeki 7 gün"} · ${live.length} rezervasyon`}
+        title={soz.yaklasanRezervasyonlar}
+        description={soz.rezervasyon(admin ? soz.onumuzdeki45Gun : soz.onumuzdeki7Gun, live.length)}
       />
       <ul className="divide-y divide-line border-t border-line">
         {sessions.map((s) => (

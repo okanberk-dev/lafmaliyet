@@ -11,7 +11,7 @@ import ts from "typescript";
 import { KOK } from "./dil-katalog";
 
 /** İletisi kişiye görünen hatalar: `UserError` ve ondan türeyenler (tests/dil-ileti.test.ts türeyenleri sayar) */
-export const KULLANICI_HATASI = new Set(["UserError", "GoneError"]);
+export const KULLANICI_HATASI = new Set(["UserError", "GoneError", "ChecklistError"]);
 
 export interface Ileti {
   dosya: string;

@@ -168,6 +168,9 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   "kasaIsleMetin.pos.fiyatIsaretlenmediBuSirada()",
   "taramaMetin.scanEditor.parcaSaklandi2()",
   // Ayın ya da dönemin adı
+  "gecmisAyMetin.kategoriDegisir()",
+  "gecmisAyMetin.giderAzalir()",
+  "gecmisAyMetin.giderArtar()",
   "genelBakisDokumMetin.gunSonlarininCirosuKdv()",
   "genelBakisKartMetin.isleri()",
   "ayBilgisiMetin.baslik()",
@@ -178,6 +181,27 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   // En az iki günde çizilir
   "bugunMetin.sonGun()",
   "onayKasaMetin.gunUstUsteKapali()",
+  // Günlük ekranlar (0.146.0): ay, tarih, ad, tutar ya da sürüm; sayı almaz
+  "gecmisMetin.veSonrasi()",
+  "gecmisMetin.veSonrasindaOncesiEski()",
+  "gecmisMetin.veSonrasindaOncekiAylar()",
+  "gecmisMetin.veSonrasindaVeOncesi()",
+  "gecmisMetin.veSonrasindaYenidenOnceki()",
+  "gecmisMetin.veSonrasindaHesabaGirmez()",
+  "gecmisMetin.veSonrasindaGirmez()",
+  "gecmisMetin.yalnizDegisirOncekiVe()",
+  "harcamaMetin.danItibarenSabitGiderlerde()",
+  "harcamaMetin.danItibarenSabitGiderlerdeSayilmaz()",
+  "odemelerMetin.itibariylaGiderlerDekiYeni()",
+  "odemelerMetin.hangiSubeninEPostasini()",
+  "karaokeMetin.listeyeBirkacSaniyeIcinde()",
+  "kontrolMetin.yarinBaslar()",
+  "personelMetin.itibariylaDegisikligiSilinirO()",
+  "aliciEkranMetin.haftalikYabanci()",
+  "giderHata.sonundaAyrildiVeSonrasinda()",
+  "giderHata.sonundaBittiVeSonrasinda()",
+  "giderHata.degisikligiGeriAlindiOAydan()",
+  "ayDegeriMetin.geriyeDonmezAyindaSurum()",
 ]);
 
 test("sayısı 1 olan İngilizce metin tekil", async () => {

@@ -11,6 +11,7 @@ import { pastMonthLogSuffix, type MonthEffect } from "@/lib/cari/months";
 import { zFormBranch } from "@/lib/branches";
 import { dilli, zMetin } from "@/lib/dil/hata";
 import { kararHata } from "@/lib/karar-hata-metin";
+import { odemelerHata } from "@/lib/odemeler-hata-metin";
 import { dateTR, monthLabel, tl } from "@/lib/format";
 import { addDays, postponeDate, todayTR } from "@/lib/reminders";
 import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
@@ -381,7 +382,7 @@ export async function applySupplierCredit(input: { cardId: number }) {
       const card = await lockCard(tx, cardId);
       return { card, r: await applyCredit(tx, me, card, await termDaysOf(card)) };
     });
-    if (r.total <= EPS) throw new UserError("Hesapta sayılacak para ya da açık kalem yok");
+    if (r.total <= EPS) throw new UserError(dilli(odemelerHata, (m) => m.hesaptaSayilacakYok));
     await logActivity(me, "Hesaptaki ödeme borçlara sayıldı", `${card.name} · ${tl(r.total, 2)} → ${r.lines.map((l) => `${l.label} ${tl(l.amount, 2)}`).join(", ")}`);
     refresh();
     return r;

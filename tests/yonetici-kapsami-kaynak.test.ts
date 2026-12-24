@@ -189,7 +189,7 @@ test("E-posta bildirimleri: sınırlı yöneticide ortak ayarlar, deneme ve şim
   assert.ok(sinirsiz.indexOf("sendTestNotification()") > 0 && sinirsiz.indexOf("runDigestNow()") > 0, "deneme ve şimdi gönder yalnız bütün şubeleri görende");
   assert.match(ekran, /\{sinirli \? null : \(\n\s+<details className="group rounded-card/, "gönderim ayarları");
   assert.match(ekran, /\{sinirli \? \(\n\s+<Badge tone=\{enabled/, "açma kapama yerine durumu");
-  assert.match(ekran, /\{sinirli \? null : <option value="">Bütün şubeler<\/option>\}/);
+  assert.match(ekran, /\{sinirli \? null : <option value="">\{m\.butunSubeler\}<\/option>\}/);
   const sayfa = oku("src/app/panel/hatirlaticilar/page.tsx");
   assert.match(sayfa, /weekly=\{weekly && sinirli \? \{ \.\.\.weekly, recipients: \[\] \} : weekly\}/);
 });

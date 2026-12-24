@@ -8,7 +8,6 @@
 // Çalıştırma: npx tsx --test tests/personel-bordro-surum3.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -21,9 +20,10 @@ import { DEFAULT_SETTINGS } from "../src/lib/constants";
 import { kurus, sumKurus, toKurus } from "../src/lib/money";
 import { BASE_MONTH, CALC_VERSION_KEY, settingsAt, type SettingVersion } from "../src/lib/month-settings";
 import { baseDs, M } from "./helpers/tek-kurus-fikstur";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = turkceKaynak;
 
 /** Sürüm satırları: tabanda 1, verilen aylardan itibaren verilen sürüm */
 const versions = (...steps: [string, number][]): SettingVersion[] => [

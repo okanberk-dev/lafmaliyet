@@ -16,7 +16,9 @@
  * görünür" (`FIRM_TAX_NOTE`).
  */
 
-import { type CashPlan, FIRM_TAX_NOTE, type PlanLine } from "./cash-plan";
+import type { CashPlan, PlanLine } from "./cash-plan";
+import type { Dil } from "./dil";
+import { nakitOrtakMetin } from "./nakit-ortak-metin";
 import {
   isLocalTaxReminder,
   isMuhtasarReminder,
@@ -176,15 +178,7 @@ export function branchPlanWithoutTax(plan: CashPlan): CashPlan {
 }
 
 /** Şubenin akışının açıklaması (ekranın notu) */
-export function branchFlowNote(name: string, hidden = false): { title: string; text: string } {
-  if (hidden) {
-    return {
-      title: `Şubenin nakit akışı · ${name}`,
-      text: `Şubenin satış tahmini ve kasa devri ile şubenin ödemeleri, faturaları, maaşları ve sabit giderleri. İşletme geneli ödemeler, faturalar ve faturasız borçlar Tümü'de (tutar ve ad yazılmaz; Hesabım › Şube görünümü'nde “Tutarla göster”e alınabilir). ${FIRM_TAX_NOTE}. Bakiye firmanındır: elinizdeki parayla kalan Tümü'de ya da Firma geneli görünümde.`,
-    };
-  }
-  return {
-    title: `Şubenin nakit akışı · ${name}`,
-    text: `Şubenin satış tahmini ve kasa devri ile şubenin ödemeleri, faturaları, maaşları ve sabit giderleri. İşletme geneli ödemeler ve faturasız borçlar her haftanın “İşletme geneli” satırında; şubenin akışına girmez. ${FIRM_TAX_NOTE}. Bakiye firmanındır: elinizdeki parayla kalan Tümü'de ya da Firma geneli görünümde.`,
-  };
+export function branchFlowNote(name: string, hidden = false, dil: Dil = "tr"): { title: string; text: string } {
+  const m = nakitOrtakMetin(dil);
+  return { title: m.subeAkisi(name), text: hidden ? m.subeAkisiGizli(m.firmaVergiNotu) : m.subeAkisiMetni(m.firmaVergiNotu) };
 }

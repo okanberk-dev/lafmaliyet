@@ -1,6 +1,6 @@
 /**
  * Çevrilmiş ortak parçaların çağırdığı eylemlerin iletileri (docs/DIL.md › Hata iletileri): bu cihazda uyarılar kartı
- * (push.ts), şube görünümü (branch-view.ts), süren karaoke uyarısının düğmeleri (karaoke.ts) ve şube seçici (branches.ts)
+ * (push.ts), şube görünümü (branch-view.ts) ve şube seçici (branches.ts)
  */
 
 import { hatalariKaydet } from "@/lib/dil/hata";
@@ -44,23 +44,9 @@ export const canliEylemMetin = katalog("canlı eylemler", {
 /** Türkçesi eylemin kendi yerinde sabit duran iletiler (tests/dil-auth.test.ts ikisinin aynı kaldığını denetler) */
 export const canliHata = katalog("canlı eylem hataları", {
   tr: {
-    karaoke: {
-      oturumYok: "Oturum bulunamadı; sayfayı yenileyin",
-      iptal: "İptal edilmiş rezervasyon uzatılamaz",
-      cokUzun: "En fazla 12 saat uzatılabilir",
-      kapatilanSaat: "Kapatılan saatler uzatılmaz; açmak için satırdaki “Kaldır”ı kullanın",
-      baskaSube: "Karaoke bu şubede kullanılmıyor",
-    },
     subeKilitli: "Şubeniz yönetici tarafından belirlendi; başka şubeye geçemezsiniz",
   },
   en: {
-    karaoke: {
-      oturumYok: "The session wasn’t found; reload the page",
-      iptal: "A cancelled booking can’t be extended",
-      cokUzun: "It can be extended by at most 12 hours",
-      kapatilanSaat: "Closed hours can’t be extended; to open them use “Remove” on their row",
-      baskaSube: "Karaoke isn’t used at this branch",
-    },
     subeKilitli: "Your branch was set by an admin; you can’t switch to another branch",
   },
 });

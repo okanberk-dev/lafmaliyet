@@ -5,7 +5,6 @@
 // Çalıştırma: npx tsx --test tests/karaoke-doluluk.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -76,7 +75,9 @@ import {
 import type { SiteReservation } from "../src/lib/karaoke/session";
 import { daysBetween } from "../src/lib/reminders";
 
-const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
+const read = turkceKaynak;
 
 /** Türkiye saati → ms */
 const T = (date: string, hm: string) => Date.parse(`${date}T${hm}:00+03:00`);

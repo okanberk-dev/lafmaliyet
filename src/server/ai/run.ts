@@ -18,6 +18,7 @@
 import { zMetin } from "@/lib/dil/hata";
 import { fotoHata } from "@/lib/foto-hata-metin";
 import { kalemOneriHata } from "@/lib/kalem-oneri-hata-metin";
+import { taslakServisi } from "@/lib/vardiya-taslak-metin";
 import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 
@@ -135,21 +136,7 @@ const INVOICE_TEXT: Partial<Record<AiErrorCode, string>> = {
 };
 
 /** Vardiyayı yazarak doldurmada yöneticinin göreceği metinler (docs/VARDIYA.md): her biri kutuları elle doldurmaya yollar */
-const SHIFT_TEXT: Partial<Record<AiErrorCode, string>> = {
-  nokey: "Yazarak doldurma bu ortamda kurulu değil; kutuları seçerek doldurun.",
-  off: "Yazarak doldurma kapalı (Ayarlar › Fotoğraftan okuma); kutuları seçerek doldurun.",
-  timeout: "Yanıt çok uzun sürdü. Yeniden deneyin ya da kutuları seçerek doldurun.",
-  connection: "Servise ulaşılamadı. İnterneti kontrol edip yeniden deneyin.",
-  rate: "Servis şu an yoğun. Biraz sonra yeniden deneyin.",
-  overloaded: "Servis şu an yanıt vermiyor. Biraz sonra yeniden deneyin.",
-  auth: "Servisin anahtarı geçersiz (ANTHROPIC_API_KEY); kutuları seçerek doldurun.",
-  billing: "Servisin kredisi bitmiş; kutuları seçerek doldurun.",
-  toolarge: "Metin çok uzun; kısaltıp yeniden deneyin.",
-  badrequest: "Servis isteği kabul etmedi; kutuları seçerek doldurun.",
-  refusal: "Bu metin işlenemedi; başka sözcüklerle yazın ya da kutuları seçerek doldurun.",
-  incomplete: "Yanıt yarım kaldı. Daha kısa yazıp yeniden deneyin.",
-  invalid: "Yanıt anlaşılamadı. Yeniden deneyin ya da kutuları seçerek doldurun.",
-};
+const SHIFT_TEXT: Partial<Record<AiErrorCode, string>> = taslakServisi.tr;
 
 /** Panel asistanında yöneticinin göreceği metinler (docs/ASISTAN.md): yanıtın yerine ya da yarım yanıtın altında */
 const ASSISTANT_TEXT: Partial<Record<AiErrorCode, string>> = {
@@ -205,7 +192,7 @@ export function aiErrorText(code: AiErrorCode, cap?: number, subject: AiSubject 
     if (t) return t;
   }
   if (subject === "vardiya") {
-    if (code === "cap") return `Yazarak doldurmanın bugünkü sınırı doldu (${cap ?? "?"}); kutuları seçerek doldurun.`;
+    if (code === "cap") return zMetin(taslakServisi, (m) => m.sinir(cap ?? "?"));
     const t = SHIFT_TEXT[code];
     if (t) return t;
   }

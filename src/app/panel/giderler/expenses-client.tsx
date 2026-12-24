@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useDil } from "@/components/dil/dil-saglayici";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { tryAction } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
@@ -32,11 +33,12 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import { isForeignWithholding, paidWithholdingRate, WITHHOLDING_OPTIONS } from "@/lib/bordro/stopaj";
 import type { FixedPeriod, FixedSection, LandlordType, Withholding } from "@/lib/calc/types";
 import { FIXED_PERIODS, FIXED_SECTION_VAT, FIXED_SECTIONS, FIXED_VAT_RATES, fixedVatRate, LANDLORD_TYPES, PANEL_FIXED_GROUPS, type PanelFixedGroup } from "@/lib/constants";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { fixedChoiceForm } from "@/lib/fixed-expense-choices";
 
 /** Kira stopajı oranı (formun önizlemesi; hesap yılın kuralından: engine.ts rentWithholdingRate, src/lib/bordro/rules.ts) */
 const KIRA_STOPAJ = 0.2;
-import { monthLabel, num, paraBicimi, pct, type ParaBicimi } from "@/lib/format";
+import { monthLabel, num, type ParaBicimi } from "@/lib/format";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { yabanciParada } from "@/lib/yabanci-rapor";
 import { cn } from "@/lib/utils";
@@ -161,7 +163,7 @@ function useFlash(): [number | null, (id: number) => void] {
  * (P10b): Sabit giderler sayfanın para birimini (useParaBicimi), Maaşlar Türk lirasını verir
  */
 export function CountUp({ value, digits = 0, birim }: { value: number; digits?: number; birim: string }) {
-  const { tl } = paraBicimi(birim);
+  const { tl } = ortakBicim(useDil()).paraBicimi(birim);
   return (
     <>
       <span aria-hidden="true">
@@ -207,6 +209,7 @@ export function ShareBreakdown({
 }) {
   const reduce = useCalmMotion();
   const [focus, setFocus] = useState<string | null>(null);
+  const { paraBicimi, pct } = ortakBicim(useDil());
   const { tl } = paraBicimi(birim);
   const sum = total ?? segments.reduce((a, s) => a + s.value, 0);
   // Geçersiz oranlarda (ör. işçi kesintisi %100) tutarlar sonsuz/negatif olabilir; çubuk o zaman boş kalır

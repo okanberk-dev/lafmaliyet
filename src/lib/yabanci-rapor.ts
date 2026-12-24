@@ -34,6 +34,7 @@ import type { PosCommission } from "./calc/engine";
 import { kararHata } from "./karar-hata-metin";
 import { ortakBicim } from "./dil/ortak-bicim";
 import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
+import { giderHata } from "./giderler-hata-metin";
 import { sumKurus } from "./money";
 import { bolumTipteAcik, PARA_BIRIMLERI, ulkeOf, type ParaBirimi } from "./sube-tipi";
 
@@ -322,8 +323,8 @@ export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: 
       };
     case "harcamalar":
       return {
-        title: `${yer} yalnız şubenin kendi harcamaları`,
-        text: `Tutarlar ${ad} ile, ödendiği gibi. Faturalar, tedarikçi borçları ve işletme geneli harcamalar Türk lirasıyla tutulduğu için bu şubede gösterilmez.`,
+        title: m.yalnizSubeninHarcamalari(yer),
+        text: m.harcamalarOdendigiGibi(ad),
       };
     case "zayi":
       return {
@@ -355,8 +356,7 @@ export const YABANCI_ISLETME_GENELI = zMetin(paraMetin, (m) => m.yabanciIsletmeG
  * Sabit giderin Türkiye'ye özgü alanı (ev sahibi türü, resmi kira ve stopajı, faturadaki KDV, ödemeden kesilen stopaj)
  * yabancı para birimli şubenin kaydına: bu alanlar Türkiye'nin vergisi ve nakit planı içindir
  */
-export const YABANCI_GIDER_ALANI =
-  "Ev sahibi türü, resmi kira, faturadaki KDV ve ödemeden kesilen stopaj Türkiye'nin vergi kuralıdır; bu şubenin giderine yazılmaz.";
+export const YABANCI_GIDER_ALANI = zMetin(giderHata, (m) => m.turkiyeVergiAlanlari);
 
 /**
  * Gelir-gider'in elle hücresi yabancı para birimli şubenin sabit giderine (`fixed:<id>`, `stopaj:<id>`; P10b): elle

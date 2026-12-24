@@ -206,13 +206,13 @@ interface Okuyan {
   kisi: KapsamKisisi | null;
   /** Yardım'ın dili (`magazaDili`: kişinin seçimi, yoksa şubenin dili); verilmezse şubenin dili */
   dil?: SubeDili;
-  /** Menünün dili (`istekDili`): dil seçmemiş kişide Türkçe. Menü de İngilizceyse menüdeki adların karşılıkları listelenmez */
+  /** Menünün dili (`istekDili`): dil seçmemiş kişide Türkçe. Menü de İngilizceyse menüdeki adların karşılıkları listelenmez, ortak ekranların düğmeleri İngilizce adıyla yazılır */
   menuDili?: SubeDili;
 }
 
 /** Okuyana çıkan bütün içerik; çizimden ayrı, testler bunu okur. */
 export function magazaYardimi({ rol, sube, kisi, dil = subeDili(sube.locale), menuDili = "tr" }: Okuyan): MagazaYardimi {
-  const t = magazaYardimMetinleri(dil);
+  const t = magazaYardimMetinleri(dil, menuDili);
   const agac = magazaMenusu(rol, sube, kisi);
   const kime: YardimKitlesi = rol === "admin" ? "yonetici" : rol === "manager" ? "yetkili" : "herkes";
   const { adimlar, gruplar: hepsi } = yardimSuz({ dil, ulke: ulkeOf(sube.country).kod, kime, ozellikler: branchFeatures(sube), acik: magazadaAcik(rol, sube, kisi) });

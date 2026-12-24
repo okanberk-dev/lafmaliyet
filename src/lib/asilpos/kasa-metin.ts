@@ -5,6 +5,12 @@ import { katalog } from "@/lib/dil/katalog";
 
 export const asilposKasaMetin = katalog("asilposKasa", {
   tr: {
+    // card-expenses.ts
+    kartHarcamasi: {
+      kategorisiz: "kategorisiz",
+      kategorisiPaneldeYok: "kategorisi panelde yok",
+      gunYenidenGonderilince: "gün yeniden gönderilince yazılır",
+    },
     kasaAdi: {
       kasa: "Kasa",
       etiket: "Eski kasa",
@@ -257,6 +263,12 @@ export const asilposKasaMetin = katalog("asilposKasa", {
     },
   },
   en: {
+    // card-expenses.ts
+    kartHarcamasi: {
+      kategorisiz: "no category",
+      kategorisiPaneldeYok: "its category isn’t in the panel",
+      gunYenidenGonderilince: "goes in when the day is sent again",
+    },
     kasaAdi: {
       kasa: "Till",
       etiket: "Old till",

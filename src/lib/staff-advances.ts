@@ -1,3 +1,8 @@
+import type { Dil } from "@/lib/dil";
+import { zMetin } from "@/lib/dil/hata";
+
+import { belgeOrtakMetin } from "./staff-docs-metin";
+
 /**
  * Personel avansları için saf kurallar (tests/personel-avans.test.ts sınar; docs/PERSONEL-BELGE.md › Avans).
  *
@@ -12,7 +17,7 @@
 
 export type AdvanceKind = "avans" | "kesinti";
 export const ADVANCE_KINDS: readonly AdvanceKind[] = ["avans", "kesinti"];
-export const ADVANCE_KIND_LABEL: Record<AdvanceKind, string> = { avans: "Avans verildi", kesinti: "Maaştan düşüldü" };
+export const ADVANCE_KIND_LABEL: Record<AdvanceKind, string> = { avans: zMetin(belgeOrtakMetin, (m) => m.avansVerildi), kesinti: zMetin(belgeOrtakMetin, (m) => m.maastanDusuldu) };
 
 export interface AdvanceRow {
   id: number;
@@ -80,13 +85,13 @@ export const MAX_ADVANCE = 10_000_000;
  * yazılmaz (avans verilmiş, kesinti yapılmış olmalı).
  */
 export function advanceProblem(input: { kind: string; amount: number; date: string }, ctx: { balance: number; today: string }): string | null {
-  if (input.kind !== "avans" && input.kind !== "kesinti") return "Hareket türü seçin";
-  if (!Number.isFinite(input.amount) || input.amount <= 0) return "Tutar 0'dan büyük olmalı";
-  if (input.amount > MAX_ADVANCE) return "Tutar çok büyük";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return "Tarih seçin";
-  if (input.date > ctx.today) return "İleri tarihli hareket yazılamaz";
+  if (input.kind !== "avans" && input.kind !== "kesinti") return zMetin(belgeOrtakMetin, (m) => m.hareketTuruSecin);
+  if (!Number.isFinite(input.amount) || input.amount <= 0) return zMetin(belgeOrtakMetin, (m) => m.tutar0DanBuyuk);
+  if (input.amount > MAX_ADVANCE) return zMetin(belgeOrtakMetin, (m) => m.tutarCokBuyuk);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return zMetin(belgeOrtakMetin, (m) => m.tarihSecin);
+  if (input.date > ctx.today) return zMetin(belgeOrtakMetin, (m) => m.ileriTarihliHareketYazilamaz);
   if (input.kind === "kesinti" && round2(input.amount) > round2(ctx.balance)) {
-    return ctx.balance > 0 ? "Kesinti kalan avansı aşamaz" : "Bu kişinin kalan avansı yok; önce avansı yazın";
+    return ctx.balance > 0 ? zMetin(belgeOrtakMetin, (m) => m.kesintiKalanAvansiAsamaz) : zMetin(belgeOrtakMetin, (m) => m.buKisininKalanAvansi);
   }
   return null;
 }
@@ -97,17 +102,18 @@ export function advanceProblem(input: { kind: string; amount: number; date: stri
  */
 export function deleteProblem(rows: readonly AdvanceRow[], id: number): string | null {
   const target = rows.find((r) => r.id === id);
-  if (!target) return "Hareket bulunamadı";
+  if (!target) return zMetin(belgeOrtakMetin, (m) => m.hareketBulunamadi);
   if (target.kind === "kesinti") return null;
   const rest = withRunningBalance(rows.filter((r) => r.id !== id));
-  return rest.some((r) => r.balanceAfter < -0.005) ? "Bu avansın kesintisi yazılmış; önce kesintiyi silin" : null;
+  return rest.some((r) => r.balanceAfter < -0.005) ? zMetin(belgeOrtakMetin, (m) => m.buAvansinKesintisiYazilmis) : null;
 }
 
 /**
  * Kalan avans net maaşı aşıyorsa uyarı (tek maaşla kapanmaz); maaşı bilinmeyende (part-time) uyarı yok. Ekranda
  * Notice'in başlığı ve satırı
  */
-export function balanceWarning(balance: number, net: number | null): { title: string; text: string } | null {
+export function balanceWarning(balance: number, net: number | null, dil: Dil = "tr"): { title: string; text: string } | null {
+  const m = belgeOrtakMetin(dil);
   if (net === null || net <= 0 || balance <= net + 0.005) return null;
-  return { title: "Kalan avans bir aylık net maaşı aşıyor", text: "Tek maaştan düşülemez; birkaç aya bölüp düşün." };
+  return { title: m.kalanAvansBirAylik, text: m.tekMaastanDusulemezBirkac };
 }

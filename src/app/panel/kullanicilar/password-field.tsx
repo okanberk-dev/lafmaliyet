@@ -39,9 +39,10 @@ export async function copyText(text: string): Promise<boolean> {
 
 /**
  * "Kopyalandı" geri bildirimi 1,8 saniye görünen kopyala düğmesi durumu. `quiet`: başarı bildirimi (toast) çıkmaz;
- * sonucu çağıran sayfa kendi içinde gösterir (telefonda üstteki bildirim pencere başlığını örtmesin).
+ * sonucu çağıran sayfa kendi içinde gösterir (telefonda üstteki bildirim pencere başlığını örtmesin). `hata`: çevrilmiş
+ * ekranda kopyalanamayınca çıkan bildirim (başarınınki `copy`ye verilir).
  */
-export function useCopied({ quiet = false }: { quiet?: boolean } = {}) {
+export function useCopied({ quiet = false, hata = "Kopyalanamadı; metni basılı tutup elle kopyalayın" }: { quiet?: boolean; hata?: string } = {}) {
   const [copied, setCopied] = useState<string | null>(null);
   async function copy(key: string, text: string, okMessage = "Kopyalandı"): Promise<boolean> {
     if (await copyText(text)) {
@@ -50,7 +51,7 @@ export function useCopied({ quiet = false }: { quiet?: boolean } = {}) {
       window.setTimeout(() => setCopied((k) => (k === key ? null : k)), 1800);
       return true;
     }
-    toast.error("Kopyalanamadı; metni basılı tutup elle kopyalayın");
+    toast.error(hata);
     return false;
   }
   return { copied, copy };

@@ -13,7 +13,7 @@
 // Çalıştırma: npx tsx --test tests/yukleme-iskeleti-rol.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative, sep } from "node:path";
 import { before, test } from "node:test";
@@ -138,7 +138,10 @@ test("İşçilik / ciro: yüklenirken Raporlar'ın yönetici sekmeleri yok (müd
   assert.ok(s, "sayfa tarandı");
   assert.deepEqual(s.roles, ["manager"]);
   for (const t of ["Şube karşılaştırma", "Kaçak raporu", "Kayıp önleme"]) assert.ok(!s.html.includes(t), `iskelette “${t}” sekmesi`);
-  assert.ok(s.html.includes("İşçilik / ciro"), "başlık iskelette de yazar");
+  // Başlık kişinin dilinde (docs/DIL.md): dış iskelet dilsiz ve yazısız, içerik okunurken görünen iç iskelet müdürün başlığı
+  const src = readFileSync(join(ROOT, "raporlar/iscilik/page.tsx"), "utf8");
+  const ic = /async function DilliSayfa[\s\S]*?fallback=\{([\s\S]*?)<\/>\s*\}/.exec(src)?.[1] ?? "";
+  assert.match(ic, /<ReportHeader[^\n]*role="manager"/, "iç iskelet müdürün başlığıyla: sekmesiz");
 });
 
 test("muhasebe ekranları (Faturalar, Gelir-gider, Aylık harcamalar) yalnız yöneticinin: iskeletleri taranmaz (muhasebeci 4 Aralık 2026'da kaldırıldı)", () => {

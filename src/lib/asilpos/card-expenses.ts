@@ -1,5 +1,7 @@
 import type { PosCompanyCardExpense } from "./day";
 import type { Dil } from "@/lib/dil";
+import { zMetin } from "@/lib/dil/hata";
+import { giderHata } from "@/lib/giderler-hata-metin";
 import { asilposKasaMetin } from "./kasa-metin";
 
 /**
@@ -24,8 +26,8 @@ export const ASILPOS_CARD_PAYMENT = "kart" as const;
 
 /** Panelde AsilPOS kart kaydının kilitli alanlarının iletisi */
 export const ASILPOS_CARD_TEXT = {
-  edit: "Bu harcama AsilPOS'ta şirket kartıyla girildi; tutarı, günü ve şubesi kasadan gelir (kategori, açıklama ve not düzeltilebilir)",
-  delete: "Bu harcama AsilPOS'ta şirket kartıyla girildi; silinemez (gün yeniden gönderilince geri gelirdi)",
+  edit: zMetin(giderHata, (m) => m.sirketKartiDuzeltme),
+  delete: zMetin(giderHata, (m) => m.sirketKartiSilme),
 } as const;
 
 /** Şubenin, planın gördüğü kaydı */
@@ -258,13 +260,14 @@ export function unwrittenCardExpenses(
 }
 
 /** Uyarı satırının neden metni */
-export function unwrittenCardReasonText(reason: UnwrittenCardReason): string {
+export function unwrittenCardReasonText(reason: UnwrittenCardReason, dil: Dil = "tr"): string {
+  const m = asilposKasaMetin(dil).kartHarcamasi;
   switch (reason) {
     case "kategorisiz":
-      return "kategorisiz";
+      return m.kategorisiz;
     case "kategori-yok":
-      return "kategorisi panelde yok";
+      return m.kategorisiPaneldeYok;
     case "yazilmadi":
-      return "gün yeniden gönderilince yazılır";
+      return m.gunYenidenGonderilince;
   }
 }

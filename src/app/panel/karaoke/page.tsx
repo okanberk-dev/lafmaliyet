@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { after } from "next/server";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { DEFAULT_ROOM_HOURS } from "@/lib/karaoke/occupancy";
 import { FeatureOff } from "@/components/panel/feature-off";
@@ -10,40 +11,54 @@ import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { featureBranches, featureInScope } from "@/lib/branch-features";
 import { KARAOKE_ELSEWHERE } from "@/lib/branches";
+import { cozHata } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { monthStats } from "@/lib/karaoke/month";
 import { isBlock, sessionEnd, trClock } from "@/lib/karaoke/session";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { loadSessions } from "@/server/karaoke/board";
 import { readKaraokeHours } from "@/server/karaoke/occupancy";
 import { karaokeSecret, readSyncState, siteUrl, syncKaraoke } from "@/server/karaoke/sync";
 
 import { KaraokeAdmin } from "./karaoke-admin";
 import { KaraokeBoard } from "./karaoke-board";
+import { karaokeMetin } from "./karaoke-metin";
 import { OrdersSummary } from "./orders-summary";
 
-export const metadata: Metadata = { title: "Karaoke" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => karaokeMetin(dil).karaoke);
 // "Şimdi eşitle" ve "Elle ekle" bu sayfanın sunucu eylemleriyle siteye gider (en çok 8 saniye), ardından siteden
 // yeniden çeker
 export const maxDuration = 30;
-
-const DESCRIPTION = "Barın ekranı: karaoke rezervasyonları ve oda sayacı.";
-// Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
-const MORE =
-  "Yeni rezervasyonda zil çalar; süre dolunca “Haber verdim” denene kadar alarm çalar. Rezervasyonsuz gelenler için hızlı sayaç açın. Uygulama siparişleri ve masa çağrıları Siparişler ekranında.";
 
 /**
  * Başlık iki rolde: bağlam satırı rolün ağacından (yöneticide "Kafe"; personelde üst düzey ekran, satır yok); "Nasıl
  * çalışır?" yalnız yöneticide
  */
-function KaraokeHeader({ role }: { role: "admin" | "staff" }) {
+async function KaraokeHeader({ role }: { role: "admin" | "staff" }) {
+  const dil = await istekDili();
+  const soz = karaokeMetin(dil);
   // yönetici-kapsamı: sube görünüm düzeyi; karaoke kişinin şubesindeyse
-  return <PageHeader title="Karaoke" path="/panel/karaoke" role={role} description={DESCRIPTION} more={role === "admin" ? MORE : undefined} />;
+  return <PageHeader title={soz.karaoke} path="/panel/karaoke" role={role} description={soz.barinEkraniKaraokeRezervasyonlari} more={role === "admin" ? soz.yeniRezervasyondaZilCalar : undefined} dil={dil} />;
 }
 
 export default function KaraokePage() {
+  return (
+    <Suspense fallback={<PageSkeleton rows={8} />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa() {
+  const dil = await istekDili();
+  const soz = karaokeMetin(dil);
   return (
     <Suspense
       fallback={
@@ -53,7 +68,7 @@ export default function KaraokePage() {
         </>
       }
     >
-      <EkranKapisi path="/panel/karaoke" baslik={<PageHeader title="Karaoke" path="/panel/karaoke" description={DESCRIPTION} />}>
+      <EkranKapisi path="/panel/karaoke" baslik={<PageHeader title={soz.karaoke} path="/panel/karaoke" description={soz.barinEkraniKaraokeRezervasyonlari} dil={dil} />}>
         <KaraokeContent />
       </EkranKapisi>
     </Suspense>
@@ -63,6 +78,7 @@ export default function KaraokePage() {
 const DAY_MS = 86_400_000;
 
 async function KaraokeContent() {
+  const dil = await istekDili();
   const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // yönetici-kapsamı: sube görünüm düzeyi; karaoke kişinin şubesindeyse
   const admin = user.role === "admin";
@@ -77,7 +93,7 @@ async function KaraokeContent() {
         <KaraokeHeader role={user.role} />
         <div className="space-y-6">
           <OrdersSummary role={user.role} serverNow={at} />
-          <FeatureOff title={KARAOKE_ELSEWHERE} path="/panel/karaoke" on={featureBranches(view.branches, "karaoke")} locked={view.locked} admin={admin} />
+          <FeatureOff title={cozHata(KARAOKE_ELSEWHERE, dil)} path="/panel/karaoke" on={featureBranches(view.branches, "karaoke")} locked={view.locked} admin={admin} dil={dil} />
         </div>
       </>
     );
@@ -129,7 +145,7 @@ async function KaraokeContent() {
             // Kapatılan saatler oturum değil: son 30 günün listesine girmez
             history={history.filter((r) => sessionEnd(r) < now && !isBlock(r)).reverse()}
             stats={monthStats(month.filter((r) => r.date >= monthStart && r.date < nextMonth))}
-            monthLabel={new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "Europe/Istanbul" }).format(new Date(now))}
+            monthLabel={ortakBicim(dil).monthLabel(monthStart.slice(0, 7))}
             sync={sync}
             configured={Boolean(karaokeSecret())}
             devices={devices?.[0]?.n ?? 0}
