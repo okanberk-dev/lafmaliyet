@@ -100,6 +100,8 @@ gelinse de cihazın dilindedir. Kalanlar:
 2. Reçete defteri çevrilmedi: dili İngilizce seçilen Türk lirası kafesinde ekran kapısı kapalı (`src/lib/dil/ev-ekranlari.ts`). Çevrilince
    liste boşaltılır; testi arar.
 
+**Yapılıyor (24 Aralık): denemede uygulanan stok belgeleri deneme bitince gerçek sayılır (`deneme-devir-ucu`, göç var).** Kasa, denemeyi bitirirken uyguladığı belgeleri panele bildirir; panel onları deneme olmaktan çıkarır, sayımın beklenen miktarını düzeltir.
+
 **Birleşti (24 Aralık): A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
 yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;
 kapalıyken dosya bayt bayt aynı. Ürün formu fiyat düşürülünce eski fiyatı liste fiyatına yazmayı önerir. Kural
