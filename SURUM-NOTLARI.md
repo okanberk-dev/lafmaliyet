@@ -10,6 +10,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Onay kartının yazdığı iş iki dilde aynıdır. Kart başka dilde hazırlandıysa bunu altında söyler; tutar, karttaki yazımla yeniden yazılır.
 - Paneli Türkçe kullananlarda hiçbir şey değişmez.
 
+## 0.152.1 (24 Aralık 2026)
+
+- Mağazanın kasası denemedeyken Stok özeti ve sayım onayı artık denemeyi henüz bitirmemenizi, stoğu koruyan kasa sürümünü beklemenizi söylüyor. Onay ve belgeler önceki gibi çalışır; kafelerde bir şey değişmez.
+- Denemede uygulanmış mal kabul, stok çıkışı ve depo transferi, kasa hâlâ denemedeyken belgeyi yeniden girmemenizi söylüyor.
+
 ## 0.152.0 (24 Aralık 2026)
 
 - Panelin otomatik tam yedeği artık haftada bir değil, her sabah alınıyor. Son 14 yedek ve son 8 haftanın birer yedeği saklanır; Ayarlar › Yedek'ten parolanızla indirebilirsiniz.

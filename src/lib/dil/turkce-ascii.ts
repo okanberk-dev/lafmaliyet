@@ -33,20 +33,20 @@ bilmek bilmiyor binlik bir biraz birazdan birbirini birbirinin birden birebir bi
 birimdeki birimi biriminde birimine birimini birimiyle birimle birimli birinden birine birini biriyle birlikte
 biten bitenler biter bitime bitince bitir bitirdi bitirdikten bitirebilirsiniz bitirildi bitirilebilir
 bitirilemez bitirilen bitiriliyor bitirilmedi bitirilmez bitirilsin bitirin bitirince bitirip bitirirseniz
-bitirmeden bitirmesini bitiyor bitki bitmek bitmeli bitsin bitti bittikten bittiyse borca borcu borcumuz
-borcundan bordro bordrodan bordrosu bordrosuyla bordroya bordroyu boy boyda boylar boylarda boyluda boyu
-boyunca boyunu bozar bozuk bozulan bozuldu bozulsa bu bul buldu bulgu bulgular bulmak bulun bulunamayan bulunan
-bulundu bulunmayan bulunsun bulunulan bulunur bulur bulut buluta bulutta buluttan buna bundan bunlar bunlara
-bunlardan bunlarla bunu bunun bununla burada buradaki buradakiler buradakinden buradan buraya buz cadde cift
-cihaz cihaza cihazda cihazdaki cihazdan cihazlar cihazlara cihazlarda cihazlardaki cins ciro ciroda cirodaki
-cirodan cironun cirosu cirosudur cirosuna cirosunda cirosundan cirosunu cirosunun ciroya ciroyla ciroyu cmt cum
-cuma cumartesi da daha dahil dahildir dahilse daire dairesi daki dakika dakikada dakikaya damga dan davet
-davetlisiniz dayanak de dedi dediniz defter defterde defterdeki defterdekinden deftere defteri defterin
-defterinde defterine defterini deger dek deki demektir demeli demeniz demiyorsa demoda demosunun demoyu den
-dene deneme denemeleri denemeniz denemesi denemeydi denemeyi denen denendi denene denenecek denenir deneniyor
-denenler denenmeyecek dener denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor denetlenir
-denetleniyor denetlenmedi denetler denetleyin denetleyip deneyebilirsiniz deneyecek deneyin denince denk
-departman depo depoda depodaki depodan depolar deponun deposu depoya depoyu der derbi derece derin derleme
+bitirmeden bitirmesini bitirmeyin bitiyor bitki bitmek bitmeli bitsin bitti bittikten bittiyse borca borcu
+borcumuz borcundan bordro bordrodan bordrosu bordrosuyla bordroya bordroyu boy boyda boylar boylarda boyluda
+boyu boyunca boyunu bozar bozuk bozulan bozuldu bozulsa bu bul buldu bulgu bulgular bulmak bulun bulunamayan
+bulunan bulundu bulunmayan bulunsun bulunulan bulunur bulur bulut buluta bulutta buluttan buna bundan bunlar
+bunlara bunlardan bunlarla bunu bunun bununla burada buradaki buradakiler buradakinden buradan buraya buz cadde
+cift cihaz cihaza cihazda cihazdaki cihazdan cihazlar cihazlara cihazlarda cihazlardaki cins ciro ciroda
+cirodaki cirodan cironun cirosu cirosudur cirosuna cirosunda cirosundan cirosunu cirosunun ciroya ciroyla
+ciroyu cmt cum cuma cumartesi da daha dahil dahildir dahilse daire dairesi daki dakika dakikada dakikaya damga
+dan davet davetlisiniz dayanak de dedi dediniz defter defterde defterdeki defterdekinden deftere defteri
+defterin defterinde defterine defterini deger dek deki demektir demeli demeniz demiyorsa demoda demosunun
+demoyu den dene deneme denemeleri denemeniz denemesi denemeydi denemeyi denen denendi denene denenecek denenir
+deneniyor denenler denenmeyecek dener denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor
+denetlenir denetleniyor denetlenmedi denetler denetleyin denetleyip deneyebilirsiniz deneyecek deneyin denince
+denk departman depo depoda depodaki depodan depolar deponun deposu depoya depoyu der derbi derece derin derleme
 derlenemedi destek destekle desteklemiyor desteklenmiyor deterjan devam devir devirden devirle devirleri
 devirlerin devirlerinde devralan devralma devredecek devreden devrederken devredildiyse devredilmez devret
 devretti devri devrindeki devrinden devrine devriyle deyin deyince dezenfekte dikkat dil dilde dili dilim
@@ -132,9 +132,9 @@ klavyeyle kod kodda kodla kodlar kodlardan kodlu kodsuz kodu kodum kodunda kodun
 kodunuz kodunuzla kodunuzu koduyla kolay koli kolileri komisyon komisyonlar komisyonu komut komutla kondu
 konsol konsolu konsolun konsoluna konsolunda konsolundaki konsolundan konsolunun kontrol kontroller
 kontrollerde konu konuda konur kopar koparmaz koptu kopuk kopyala kopyalama kopyalanacak kopyalanan
-kopyalanmayan korundu korunur korunuyor korur koruyucu kota kotaya koy koyu koyun kozmetik kredi kredili
-kredisi kritik kruvasan kullan kullanabilir kullanabilirsiniz kullanan kullanma kullanmak kullanmaz kupon
-kuponu kur kurabilir kurabilirsiniz kural kurala kuralla kurana kurar kurdu kurduktan kurmaz kurmuyorsa
+kopyalanmayan korundu korunur korunuyor korur koruyan koruyucu kota kotaya koy koyu koyun kozmetik kredi
+kredili kredisi kritik kruvasan kullan kullanabilir kullanabilirsiniz kullanan kullanma kullanmak kullanmaz
+kupon kuponu kur kurabilir kurabilirsiniz kural kurala kuralla kurana kurar kurdu kurduktan kurmaz kurmuyorsa
 kurtarma kurucu kurucusu kurulacak kurulan kuruldu kurulduysa kurulmaz kurulsun kurulu kurulum kurulumda
 kurulumluktur kurulumu kurulumun kurulumunda kurulumunuz kurulunca kurulup kurulur kuruluyor kurumlar kurun
 kurunca kurye kuryeye kusurlu kusurluysa kutu kutuda kutular kutulara kutularda kutunuza kutusu kutusuna

@@ -272,7 +272,8 @@ Ortak alanlara ek olarak sonuç, durum ve uygulandı `belge` (belgenin `id`'si),
 
 - Kasa deneme kipindeyken de belgeyi çeker, hesaplar ve uygular; bildirimler ve özet `egitim: true` taşır. Panel bunları
   ayrı gösterir: belge "Eğitimde uygulandı", deneme özeti gerçek stok sayılmaz. Onay penceresi sonucu `egitim: true` olan
-  sayımda "Kasa deneme kipinde: deneme bitince bu sayımın etkisi silinir" der.
+  sayımda "Kasa eğitim kipinde: bu sayım gerçek stoğa uygulanmaz" der; kasa hâlâ denemede ve seviyesi 4'ün altındaysa
+  denemeyi bitirmeden beklemeyi de söyler ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Deneme sürerken uyarı).
 - Onaylı sayımın `egitim`'i kasanın şimdiki kipinden farklıysa kasa uygulamaz (`egitim_degisti`): deneme bitince silinen
   defterle hesaplanmış fark gerçek deftere yazılmaz.
 - "Denemeyi bitir" kasanın stok tablolarını boşaltır (`stock_docs_applied` ve depo bakiyeleri dahil; depo listesi kalır) ve `neden: deneme_bitti` özetini

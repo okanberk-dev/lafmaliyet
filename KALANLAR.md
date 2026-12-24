@@ -108,6 +108,11 @@ görende metinler, kartlar ve ses aynı. Kalanlar:
 2. **Sahip adımı (isteğe bağlı):** sesli konuşmanın sesi ve dökümü İngilizce olsun istenirse ElevenLabs kurulum betiği yeniden çalıştırılır,
    ardından `ELEVENLABS_PANEL_AGENT_DIL_SECIMI=1` girilir. O zamana kadar ajandan yalnız yanıtını İngilizce vermesi istenir.
 
+**İncelemede (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve
+stoğu koruyan bitişi henüz bilmeyen mağazada Stok özeti ve sayım onayı denemeyi bitirmeden beklemeyi, denemede uygulanmış belge
+yeniden girilmemesini söyler. Onay değişmez. Kural `docs/MAGAZA-STOK.md` › Deneme sürerken uyarı. Sırada: kasa seviye 4'ü konuşunca
+aynı işleve (`denemeUyarisiOf`) onun cümlesi eklenir.
+
 **Birleşti (24 Aralık): A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
 yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;
 kapalıyken dosya bayt bayt aynı. Ürün formu fiyat düşürülünce eski fiyatı liste fiyatına yazmayı önerir. Kural

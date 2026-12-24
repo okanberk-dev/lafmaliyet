@@ -627,7 +627,7 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     const uygula = (id: number, surum: number, egitim: boolean) => b.kasaUygulandiYaz(sube, { belge: id, surum, kasa: KASA, egitim, an: new Date(), uygulanan: [[urunId, 2]], uygulanmayan: [] }, db);
     const onayla = (id: number, surum: number) => b.sayimiOnayla(mudur, id, { sayilmayanlar: "degistirme", surum }, db);
 
-    // Kasa deneme kipinde: bu sayım açılışı kapatmaz (uyarı yok), açılış sayımına da çevrilmez (deneme bitince silinir)
+    // Kasa deneme kipinde: bu sayım açılışı kapatmaz (uyarı yok), açılış sayımına da çevrilmez
     const deneme = await b.belgeAc(mudur, sube, { tur: "sayim", kapsam: "tam" }, db);
     await okut(deneme.id);
     const ds = await incele(deneme.id, true);

@@ -23,6 +23,7 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { can } from "@/lib/roles";
 import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import { acilisUyarisi, beklenenGorur, belgeninBolumleri, farkListesi, sayimBasligi, sayimSonrasi, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
+import { denemeUyarisiOku } from "@/server/perakende/deneme-uyarisi";
 import { sayimYeri } from "@/server/perakende/ic-depo";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
@@ -142,6 +143,8 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   const y = sonra.yetkili;
   const liste =
     y && sonra.durum !== "kasada" ? await farkListesi(kisi, belge.id, k.sube.id, { suzgec: farkSuzgeciOku(ilk(q.suzgec)), ara: aramaOku(ilk(q.ara)), sayfa: sayfaOku(ilk(q.sayfa)), boy: FARK_SAYFA_BOYU }) : null;
+  // Onay adımında: kasa denemedeyse uyarı (onayı durdurmaz)
+  const denemeUyari = y && sonra.durum === "incelemede" ? await denemeUyarisiOku(k.sube) : null;
   // Şubenin para birimi (yalnız yöneticinin değeri için; Stok özeti'nin kuralı: paraBicimi)
   const para = liste?.ozet.deger ? { currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, yerel: k.yerel } : undefined;
   return (
@@ -153,7 +156,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         {uyari}
         {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
         {y && liste && sonra.durum === "incelemede" ? (
-          <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(liste.bosalacakBolumler ? { bosalacakBolumler: liste.bosalacakBolumler } : {})} {...(liste.bilinmeyen ? { bilinmeyen: liste.bilinmeyen } : {})} {...(para ? { para } : {})} />
+          <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(liste.bosalacakBolumler ? { bosalacakBolumler: liste.bosalacakBolumler } : {})} {...(liste.bilinmeyen ? { bilinmeyen: liste.bilinmeyen } : {})} {...(para ? { para } : {})} {...(denemeUyari ? { denemeUyari } : {})} />
         ) : null}
         {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
         {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} /> : null}

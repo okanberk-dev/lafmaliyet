@@ -380,6 +380,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // katmanını çağırır; bağlantı sorusu `stok` alanını yalnız perakende ve stoğu açık şubede okur (kafe dalında magaza_stok_
     // ve perakende_ tablolarına sorgu yok: tests/stok-kasa-sabit-db.test.ts sorgu günlüğüyle); "Kasayı serbest bırak" belgenin kasa sahipliğini bırakır (yalnız mağaza)
     "src/server/perakende/stok-kasa.ts",
+    // Deneme sürerken uyarı: kasanın bildirimlerinin deneme işareti ve anı; ürün ve katalog okumaz, yalnız mağaza (kafede sorgu yok)
+    "src/server/perakende/deneme-uyarisi.ts",
     // Belgenin kasaya giden biçimi: satırın barkodu ve stok kodu katalogdan (liste yazar; bitir, tamamla ve onay boyunu
     // denetler; yalnız mağaza belgesi için çağrılır)
     "src/server/perakende/stok-kasa-cikti.ts",
