@@ -8,7 +8,7 @@ import { isTuruOf } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
 import type { DevirOncesi } from "@/server/db/schema/perakende";
 
-import { gecmiseYaz, KASA, KasaBelgeHatasi, sayimiKasayaDondur, subeninUrunleri, type Belge, type KasaBildirimKaydi, type Tx } from "./stok-belgesi";
+import { belgeEtiketi, gecmiseYaz, KASA, KasaBelgeHatasi, sayimiKasayaDondur, subeninUrunleri, type Belge, type KasaBildirimKaydi, type Tx } from "./stok-belgesi";
 import { stokSubesi } from "./stok-kasa";
 import { arsivCikti, ciktiSatirlari } from "./stok-kasa-cikti";
 
@@ -151,8 +151,10 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
     const simdi = new Date();
     const yazilacak: [number, number, number, number][] = [];
     const uygulanmayanlar: [number, number, string][] = [];
+    const katilmayan: Belge[] = [];
     for (const anilanBelge of yeniler) {
       const oncesi = devirOncesi(anilanBelge);
+      if (oncesi && anilanBelge.kasaBildirimleri.devir.gecOkutma) katilmayan.push(anilanBelge);
       const b = oncesi ? await devirdenGeriAl(tx, anilanBelge, oncesi, simdi) : anilanBelge;
       const l = listede.get(b.id);
       const kayit = b.kasaBildirimleri?.gecis;
@@ -201,12 +203,13 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
         sonuc.dondu++;
       }
     }
-    if (sonuc.gercek || sonuc.duzeltilen || sonuc.dondu || duz) {
+    if (sonuc.gercek || sonuc.duzeltilen || sonuc.dondu || duz || katilmayan.length) {
       const parca = [
         sonuc.gercek ? `${sonuc.gercek} belge gerçek stok` : "",
         sonuc.duzeltilen ? `${sonuc.duzeltilen} sayım satırı düzeltildi` : "",
         duz ? `${duz} açılış sayımı düz sayıma döndü` : "",
         sonuc.dondu ? `${sonuc.dondu} sayım yeniden hesaplanmak üzere kasaya döndü` : "",
+        katilmayan.length ? `kasada uygulandıktan sonra gelen okutmalar katılmadı: ${katilmayan.map(belgeEtiketi).join(", ")}` : "",
       ].filter(Boolean);
       await gecmiseYaz(tx, KASA, subeId, GECIS_ADI[g.neden], parca.join(", "));
     }
@@ -216,52 +219,60 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
 
 /**
  * Devrin kasaya döndürdüğü onaylı sayımın önceki onayı ve satırları. Mesajlar parça parça ve ters sırayla gelir: döndüren parça
- * sayımın kasada uygulandığını bilmiyor olabilir. Panelde yeniden açılan, iptal edilen ya da yeniden onaylanan sayım yeni sürüm
- * alır, saklanan onay geçersizdir (null)
+ * sayımın kasada uygulandığını bilmiyor olabilir. Geç gelen okutma ve barkod eşleşmesi saklananı düşürmez (stok-belgesi.ts
+ * `devriTasi`; sınıra takılan sayım bu yolla `sayiliyor` da olur). Panelde yeniden açılan, bitirilen, iptal edilen ya da yeniden
+ * onaylanan sayım yeni sürüm alır, saklanan onay geçersizdir (null)
  */
 function devirOncesi(b: Belge): DevirOncesi | null {
   const d = b.kasaBildirimleri?.devir;
-  return d?.oncesi && d.surum === b.surum && (b.durum === "kasada" || b.durum === "incelemede") ? d.oncesi : null;
+  return d?.oncesi && d.surum === b.surum ? d.oncesi : null;
 }
 
 async function onayiSakla(tx: Tx, b: Belge): Promise<DevirOncesi> {
   const sr = s.magazaStokBelgeSatirlari;
   const rows = await tx.select().from(sr).where(eq(sr.belgeId, b.id)).orderBy(asc(sr.urunId));
   return {
+    bitirenId: b.bitirenId,
+    bittiAt: b.bittiAt?.toISOString() ?? null,
+    kapsamUrunler: b.kapsamUrunler,
     sonucAt: b.sonucAt?.toISOString() ?? null,
     disarida: b.disarida,
     sayilmayanlar: b.sayilmayanlar,
     onaylayanId: b.onaylayanId,
     onaylayanAdi: b.onaylayanAdi,
     onaylandiAt: b.onaylandiAt?.toISOString() ?? null,
-    satirlar: rows.map((r) => [r.urunId, r.beklenen, r.fark, r.hareketGordu, r.kasadaYok, r.sayilmadi, r.karar]),
+    satirlar: rows.map((r) => [r.urunId, r.sayilan, r.ilkOkutma?.toISOString() ?? null, r.sonOkutma?.toISOString() ?? null, r.kapsamDisi, r.sayilmadi, r.kasadaYok, r.beklenen, r.fark, r.hareketGordu, r.karar]),
   };
 }
 
-/** Kasanın uyguladığını söylediği sayım, devirden önceki onayına ve satırlarına döner. Sürüm geri alınmaz: şubenin işareti hep artar */
+/**
+ * Kasanın uyguladığını söylediği sayım, devirden önceki onayına ve satırlarına döner; araya giren sonucun ve okutmanın satırları
+ * gider (okutmalar belgede kalır). Sürüm geri alınmaz: şubenin işareti hep artar
+ */
 async function devirdenGeriAl(tx: Tx, b: Belge, o: DevirOncesi, simdi: Date): Promise<Belge> {
   const t = s.magazaStokBelgeleri;
   const sr = s.magazaStokBelgeSatirlari;
-  // Araya giren sonucun sayılmayan satırları; sayılan satırlar sürüm değişmediği için aynıdır, kasanın değerleri geri yazılır
-  await tx.delete(sr).where(and(eq(sr.belgeId, b.id), eq(sr.sayilmadi, true)));
+  await tx.delete(sr).where(eq(sr.belgeId, b.id));
   await tx.execute(sql`
-    insert into ${sr} (belge_id, urun_id, sayilan, beklenen, fark, hareket_gordu, kasada_yok, sayilmadi, karar)
-    select ${b.id}::int, (x->>0)::int, 0, (x->>1)::int, (x->>2)::int, (x->>3)::boolean, (x->>4)::boolean, (x->>5)::boolean, x->>6
-      from jsonb_array_elements(${JSON.stringify(o.satirlar)}::jsonb) as x
-    on conflict (belge_id, urun_id) do update
-      set beklenen = excluded.beklenen, fark = excluded.fark, hareket_gordu = excluded.hareket_gordu, kasada_yok = excluded.kasada_yok, karar = excluded.karar`);
+    insert into ${sr} (belge_id, urun_id, sayilan, ilk_okutma, son_okutma, kapsam_disi, sayilmadi, kasada_yok, beklenen, fark, hareket_gordu, karar)
+    select ${b.id}::int, (x->>0)::int, (x->>1)::int, (x->>2)::timestamptz, (x->>3)::timestamptz, (x->>4)::boolean, (x->>5)::boolean, (x->>6)::boolean, (x->>7)::int, (x->>8)::int, (x->>9)::boolean, x->>10
+      from jsonb_array_elements(${JSON.stringify(o.satirlar)}::jsonb) as x`);
   const kasaBildirimleri = Object.fromEntries(Object.entries(b.kasaBildirimleri).filter(([tur]) => tur !== "devir"));
   const an = (x: string | null) => (x ? new Date(x) : null);
+  // Kişi bu arada silindiyse boş; onaylayanın adı kalır
+  const kisi = (id: number | null) => sql`(select ${s.users.id} from ${s.users} where ${s.users.id} = ${id})`;
   const [r] = await tx
     .update(t)
     .set({
       durum: "onaylandi",
       egitim: true,
+      bitirenId: kisi(o.bitirenId),
+      bittiAt: an(o.bittiAt),
+      kapsamUrunler: o.kapsamUrunler,
       sonucAt: an(o.sonucAt),
       disarida: o.disarida,
       sayilmayanlar: o.sayilmayanlar,
-      // Kişi bu arada silindiyse boş; adı kalır
-      onaylayanId: sql`(select ${s.users.id} from ${s.users} where ${s.users.id} = ${o.onaylayanId})`,
+      onaylayanId: kisi(o.onaylayanId),
       onaylayanAdi: o.onaylayanAdi,
       onaylandiAt: an(o.onaylandiAt),
       kasaDurumNeden: null,

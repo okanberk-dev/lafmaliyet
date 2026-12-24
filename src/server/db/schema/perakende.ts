@@ -299,21 +299,25 @@ export const magazaDepoBolumleri = pgTable(
   ],
 );
 
-/** Denemenin devrinde kasaya dönen onaylı sayımın önceki onayı ve satırları: kasa onu uyguladığını söylerse geri yazılır */
+/** Denemenin devrinde kasaya dönen onaylı sayımın önceki bitişi, onayı ve satırları: kasa onu uyguladığını söylerse geri yazılır */
 export interface DevirOncesi {
+  bitirenId: number | null;
+  bittiAt: string | null;
+  kapsamUrunler: number[] | null;
   sonucAt: string | null;
   disarida: number | null;
   sayilmayanlar: string | null;
   onaylayanId: number | null;
   onaylayanAdi: string | null;
   onaylandiAt: string | null;
-  /** `[ürün, beklenen, fark, hareket gördü, kasada yok, sayılmadı, karar]` */
-  satirlar: [number, number | null, number | null, boolean | null, boolean, boolean, string | null][];
+  /** `[ürün, sayılan, ilk okutma, son okutma, kapsam dışı, sayılmadı, kasada yok, beklenen, fark, hareket gördü, karar]` */
+  satirlar: [number, number, string | null, string | null, boolean, boolean, boolean, number | null, number | null, boolean | null, string | null][];
 }
 
 /**
  * `kasa_bildirimleri`'nin bir türü: belgenin o andaki sürümü ve bildirimin tekrar anahtarları. `an` ve `duzeltilen` yalnız
- * `gecis`'te, `oncesi` yalnız `devir`'de (sayımın kasaya döndüğü sürümle; belge yeni sürüm alınca geçersizdir)
+ * `gecis`'te, `oncesi` ve `gecOkutma` yalnız `devir`'de (sayımın kasaya döndüğü sürümle; geç gelen okutmanın yeni sürümüne
+ * taşınır, kişinin eylemi yeni sürüm verince geçersizdir)
  */
 export interface KasaBildirimKaydi {
   surum: number;
@@ -325,6 +329,8 @@ export interface KasaBildirimKaydi {
   /** Kasanın düzelttiği ürünler, düzelten en yeni mesajın anına göre: `[Unix ms, ürün kimlikleri]` */
   duzeltilen?: [number, number[]][];
   oncesi?: DevirOncesi;
+  /** Sayıma kasaya döndükten sonra okutma geldi ya da bekleyen barkodu eşleşti */
+  gecOkutma?: boolean;
 }
 
 // ---------------------------------------------------------------- Mağaza stok belgesi (KP-46a)

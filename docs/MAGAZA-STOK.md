@@ -318,7 +318,8 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   `src/server/perakende/stok-devir.ts`, arşivin biçimi `stok-kasa-cikti.ts` `arsivCikti`. `gecisiIsle` şubeyi ve ilgili bütün
   belgeleri kimlik sırasıyla kilitler; kasanın öbür bildirimleri bekler. Aynı mesaj yeniden, ters sırada, parça parça ya da
   iki istekle birden gelse de sonuç aynıdır: belge bir kez gerçek olur, ürünün düzeltmesini yalnız anı daha yeni mesaj korur
-  (`duzeltmeleriIsle`), bir parçanın kasaya döndürdüğü sayımı onu anan parça önceki onayıyla geri alır (`devirdenGeriAl`).
+  (`duzeltmeleriIsle`), bir parçanın kasaya döndürdüğü sayımı onu anan parça önceki onayıyla geri alır (`devirdenGeriAl`);
+  araya giren geç okutma ve barkod eşleşmesi saklanan onayı düşürmez (`devriTasi`), yalnız kişinin eylemi düşürür.
   İşlem geçmişine mesaj başına en çok bir satır, değişen bir şey yoksa hiç; adetler yazılmaz.
   **Bölümler:** gerçek olan depo belgesi bölümlere burada ayrılmaz, malı "Bölümsüz" görünür; ayırma işi devrin belgelerini
   `gercek_oldu_at` ile bulur. Testler `tests/deneme-devri-db.test.ts` (`DENEME_DEVRI_TEST_DATABASE_URL`) ve `tests/stok-kasa.test.ts`.

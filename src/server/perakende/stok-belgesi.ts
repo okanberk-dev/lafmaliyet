@@ -390,7 +390,8 @@ const KASA_SONUCU_YOK = { sonucAt: null, disarida: null, egitim: null, kasaDurum
  * Bitirilmiş, onaylanmamış sayımın okutmaları değişti (geç gelen okutma ya da bekleyen barkodun ürüne bağlanması): satırlar
  * yeniden kurulur, belge yeni sürümle kasaya döner ve kasanın farkı silinir. Sınırı aşan ya da birimi adetten çıkmış ürünlü
  * sayım kasaya gitmez, yeniden okutmaya açılır (Bitir'in denetimi yeniden işler: "bölüm bölüm sayın", "okutmasını geri alın").
- * `neden` işlem geçmişinin cümlesi, `action` kasaya dönen sayımın satırının adı
+ * `neden` işlem geçmişinin cümlesi, `action` kasaya dönen sayımın satırının adı. Denemenin devrinde saklanan onay yeni sürüme
+ * taşınır (`devriTasi`)
  */
 async function bitmisSayimiYenile(tx: Tx, b: Belge, hedef: BelgeDurumu, kim: { id: number | null; name: string }, an: Date, metin: { action: string; neden: string }): Promise<void> {
   const guncel = { ...b, durum: hedef };
@@ -405,20 +406,30 @@ async function bitmisSayimiYenile(tx: Tx, b: Belge, hedef: BelgeDurumu, kim: { i
           ? `${KASAYA_SIGMAZ}: bölüm bölüm sayın`
           : null;
   const yeniS = await yeniSurumle(tx, b.branchId);
+  const kasaBildirimleri = devriTasi(b, yeniS.surum);
   if (engel) {
     await tx.delete(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, b.id));
     await tx
       .update(s.magazaStokBelgeleri)
-      .set({ durum: GECISLER.devam.hedef, ...yeniS, bitirenId: null, bittiAt: null, kapsamUrunler: null, ...KASA_SONUCU_YOK, updatedAt: an })
+      .set({ durum: GECISLER.devam.hedef, ...yeniS, bitirenId: null, bittiAt: null, kapsamUrunler: null, ...KASA_SONUCU_YOK, kasaBildirimleri, updatedAt: an })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
     await gecmiseYaz(tx, kim, b.branchId, "Stok sayımı yeniden okutmaya açıldı", `${belgeEtiketi(b)}: ${metin.neden}; sayım ${engel}`);
     return;
   }
   await tx
     .update(s.magazaStokBelgeleri)
-    .set({ durum: hedef, ...yeniS, ...KASA_SONUCU_YOK, updatedAt: an })
+    .set({ durum: hedef, ...yeniS, ...KASA_SONUCU_YOK, kasaBildirimleri, updatedAt: an })
     .where(eq(s.magazaStokBelgeleri.id, b.id));
   await gecmiseYaz(tx, kim, b.branchId, metin.action, `${belgeEtiketi(b)}: ${metin.neden}; sayım yeniden kasaya gitti, fark yeniden hesaplanacak`);
+}
+
+/**
+ * Denemenin devrinin sakladığı önceki onay (stok-devir.ts) okutmayla gelen yeni sürüme taşınır: kasa o sayımı uygulamış, haberi
+ * yolda olabilir; okutma bunu değiştirmez. Kişinin eylemi (saymaya devam, bitirme, onay, iptal) taşımaz, saklanan onay düşer
+ */
+function devriTasi(b: Belge, surum: number): Belge["kasaBildirimleri"] {
+  const d = b.kasaBildirimleri?.devir;
+  return d?.oncesi && d.surum === b.surum ? { ...b.kasaBildirimleri, devir: { ...d, surum, gecOkutma: true } } : (b.kasaBildirimleri ?? {});
 }
 
 // ---------------------------------------------------------------- Barkodu ürüne eşleme

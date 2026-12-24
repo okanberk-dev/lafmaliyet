@@ -5,7 +5,7 @@
 //   stok-belgesi-panel.json) aynı;
 // - `gecis`: belgeler bir kez gerçek olur, sayımların beklenen miktarı ve farkı düzelir; aynı mesaj iki kez, iki istek birden, ters
 //   sırayla ve parça parça gelince sonuç aynı; geç gelen `uygulandi` belgeyi denemeye döndürmez; gün silinince belge gerçek olmaz;
-//   uygulanmamış deneme sayımları yeni sürümle kasaya döner; yalnız en eski açılış sayımı açılış kalır; bölümlere dokunulmaz;
+//   uygulanmamış deneme sayımları yeni sürümle kasaya döner, araya giren geç okutma sayımın saklanan onayını düşürmez; yalnız en eski açılış sayımı açılış kalır; bölümlere dokunulmaz;
 // - sınırlar: başka şubenin ve başka kasanın belgesi, bilinmeyen ürün ve alan, seviye, stoksuz mağaza ve kafe.
 //
 // DENEME_DEVRI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -378,6 +378,97 @@ describe("denemenin devri, veritabanında", { skip: !SERVER_URL && "DENEME_DEVRI
       ["baska", "sonuc", "duzeltme", "sayim"], ["baska", "sonuc", "sayim", "duzeltme"],
     ];
     for (const sira of siralar) assert.deepEqual(await dene(sira), tek, sira.join(" → "));
+  });
+
+  test("iki parçanın arasına giren geç okutma ve barkod eşleşmesi saklanan onayı düşürmez; yalnız kişinin eylemi düşürür", async () => {
+    const { urunOlustur } = await import("../src/server/perakende/katalog");
+    const p = s.perakendeUrunler;
+    const birim = (satisBirimi: string) => db.update(p).set({ satisBirimi } as Partial<typeof p.$inferInsert>).where(eq(p.id, urun.gri));
+    const [{ satisBirimi: adet }] = await db.select({ satisBirimi: p.satisBirimi }).from(p).where(eq(p.id, urun.gri));
+    const olay = (barkod: string, n: number) => ({ id: randomUUID(), barkod, urunId: null, adet: n, zaman: new Date().toISOString() });
+    const okut = (id: number, barkod: string, n: number) => b.okutmalariYaz(ana, id, { cihaz: "telefon-test-01", cihazAdi: "Zebra", gonderim: new Date().toISOString(), olaylar: [olay(barkod, n)] }, db);
+    /** Okutulmuş (biri tanınmayan barkodlu), denemede onaylanmış, `uygulandi`'sı ulaşmamış bölüm sayımı */
+    const onayliSayim = async (kod: string) => {
+      await temizle();
+      uc.stokBelgeLimiter.reset();
+      const id = await belge(
+        { durum: "onaylandi", kapsam: "bolum", kapsamKategoriler: ["Bedroom"], kapsamUrunler: [urun.bej, urun.gri], bitirenId: kullanici, onaylayanId: kullanici, sonucAt: new Date(AN(10, 10)), disarida: 2, sayilmayanlar: "sifirla" },
+        [
+          { urunId: urun.bej, sayilan: 5, beklenen: 3, fark: 2, hareketGordu: true, ilkOkutma: new Date(AN(10, 8)), sonOkutma: new Date(AN(10, 9)) },
+          { urunId: urun.gri, sayilan: 4, beklenen: 9, fark: -5, hareketGordu: false, karar: "ret", kapsamDisi: true, ilkOkutma: new Date(AN(10, 8)), sonOkutma: new Date(AN(10, 8)) },
+          { urunId: urun.tava, sayilan: 0, sayilmadi: true, beklenen: 4, fark: -4, hareketGordu: false },
+        ],
+      );
+      const an = new Date(AN(10, 8));
+      await db.insert(s.magazaStokOkutmalari).values(
+        [[urun.bej, "8680000000013", 5], [urun.gri, "8680000000020", 4], [null, kod, 3]].map(([urunId, barkod, n]) => ({ id: randomUUID(), belgeId: id, urunId, barkod, barkodNorm: barkod, adet: n, cihaz: "telefon-test-01", zaman: an, istemciZamani: an })) as (typeof s.magazaStokOkutmalari.$inferInsert)[],
+      );
+      return id;
+    };
+    const hal = async (id: number) => ({
+      belgesi: { ...(await oku(id)), id: 0, surum: 0, createdAt: null, updatedAt: null, kasaBildirimleri: null },
+      satirlar: (await db.select().from(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, id)).orderBy(asc(s.magazaStokBelgeSatirlari.urunId))).map((x) => ({ ...x, belgeId: 0 })),
+    });
+    const anan = (id: number) => mesaj({ belgeler: [[id, AN(10, 13), []]], duzeltmeler: [[id, urun.bej, 9, -4]] });
+    let sira = 0;
+    const kod = () => `KOLI-DEVIR-${++sira}`;
+    const ilk = await onayliSayim(kod());
+    kabul(await gecis(anan(ilk)));
+    const tek = await hal(ilk);
+    assert.deepEqual([tek.belgesi.durum, tek.belgesi.egitim, tek.belgesi.onaylayanId, tek.belgesi.bitirenId], ["uygulandi", false, kullanici, kullanici]);
+
+    // Araya girenler: ürünü sayımda olan ve olmayan geç okutma, bekleyen barkodun eşleşmesi, sınıra takılıp okutmaya açılan sayım
+    type Ara = "gec" | "yeniUrun" | "esle" | "sonuc" | "engel";
+    const beklenen: Record<Ara, string> = { gec: "kasada", yeniUrun: "kasada", esle: "kasada", sonuc: "incelemede", engel: "sayiliyor" };
+    const araya = async (id: number, k: string, ne: Ara) => {
+      if (ne === "gec") await okut(id, "8680000000013", 2);
+      if (ne === "yeniUrun") await okut(id, "8680000000051", 1);
+      if (ne === "esle") await urunOlustur(ana, "nairobi", { ad: `Carton ${k}`, barkod: k, fiyat: 100 });
+      if (ne === "sonuc") {
+        const r = await iste("sonuc", { govde: { v: 1, sube: "nairobi", kasa: KASA, egitim: false, anahtar: `ara-${randomUUID()}`, belge: id, surum: (await oku(id)).surum, satirlar: [[urun.bej, 1, 6, 0]], sayilmayanlar: [] } });
+        assert.equal(r.durum, 200);
+      }
+      if (ne === "engel") {
+        await birim("metre");
+        await okut(id, "8680000000013", 1);
+        await birim(adet);
+      }
+      assert.equal((await oku(id)).durum, beklenen[ne], ne);
+    };
+    try {
+      for (const aralar of [["gec"], ["yeniUrun"], ["esle"], ["gec", "esle", "gec"], ["gec", "sonuc"], ["sonuc", "gec"], ["engel"], ["gec", "engel"]] as Ara[][]) {
+        const k = kod();
+        const id = await onayliSayim(k);
+        kabul(await gecis(mesaj()));
+        for (const ne of aralar) await araya(id, k, ne);
+        const once = await sonGecmis();
+        const m = anan(id);
+        kabul(await gecis(m));
+        assert.deepEqual(await hal(id), tek, aralar.join(" → "));
+        const [satir, ...fazla] = await gecmis(once);
+        assert.equal(fazla.length, 0);
+        assert.ok(satir.detail?.includes(`katılmadı: Sayım #${id}`), "işlem geçmişi katılmayan okutmayı söyler");
+        const f = await fotograf();
+        kabul(await gecis(m), { tekrar: true });
+        assert.equal(await fotograf(), f);
+      }
+
+      // Geç okutmadan sonra kişinin eylemi saklanan onayı yine düşürür
+      for (const ad of ["devam", "iptal", "bitir"] as const) {
+        const k = kod();
+        const id = await onayliSayim(k);
+        kabul(await gecis(mesaj()));
+        await araya(id, k, ad === "bitir" ? "engel" : "gec");
+        if (ad === "devam") await b.saymayaDevam(ana, id, db);
+        if (ad === "iptal") await b.belgeyiIptalEt(ana, id, "Yanlış yer", db);
+        if (ad === "bitir") await b.sayimiBitir(ana, id, db);
+        const f = await fotograf();
+        kabul(await gecis(anan(id)), { yok: [id] });
+        assert.equal(await fotograf(), f, ad);
+      }
+    } finally {
+      await birim(adet);
+    }
   });
 
   test("düzeltmenin andığı sayım kasaya dönmez; dönen sayıma bu arada dokunulduysa ya da onaydan dönmediyse `yok`", async () => {
