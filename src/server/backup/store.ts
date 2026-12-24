@@ -1,5 +1,5 @@
 /**
- * Otomatik yedeklerin deposu (docs/YEDEK.md › Otomatik haftalık yedek): canlıda özel Vercel Blob (fotoğraflarla aynı
+ * Otomatik yedeklerin deposu (docs/YEDEK.md › Otomatik günlük yedek): canlıda özel Vercel Blob (fotoğraflarla aynı
  * depo, `yedek/haftalik/` klasörü), yerelde dosya sistemi (.data/backups), testte bellek. Fotoğraf sürücülerinden
  * (src/server/storage/drivers.ts) ayrı: burada dosyalar listelenir, anahtar biçimi başkadır. Blob adresi hiçbir yere
  * çıkmaz; dosya yalnız /api/yedek/kayitli'dan, parola onayından sonra verilir. "server-only" yok: testli
@@ -53,7 +53,7 @@ export function blobBackupStore(api: BackupBlobApi, token?: string): BackupStore
     async list() {
       const out: { name: string; bytes: number }[] = [];
       let cursor: string | undefined;
-      // Klasörde en çok 8 dosya durur; yine de sayfalanır (en çok 5 sayfa: sonsuz döngü olmasın)
+      // Klasörde en çok 22 dosya durur; yine de sayfalanır (en çok 5 sayfa: sonsuz döngü olmasın)
       for (let page = 0; page < 5; page++) {
         const res = await api.list({ prefix: AUTO_BACKUP_PREFIX, limit: 100, ...(cursor ? { cursor } : {}), ...auth });
         for (const b of res.blobs) if (b.pathname.startsWith(AUTO_BACKUP_PREFIX)) out.push({ name: b.pathname.slice(AUTO_BACKUP_PREFIX.length), bytes: b.size });

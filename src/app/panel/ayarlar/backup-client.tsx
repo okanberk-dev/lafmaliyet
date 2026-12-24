@@ -94,7 +94,7 @@ export function BackupDownload({ uploads, last }: { uploads: { count: number; by
   );
 }
 
-/** Ayarlar › Yedek › Otomatik haftalık yedek: listedeki bir satır (sunucu biçimler) */
+/** Ayarlar › Yedek › Otomatik günlük yedek: listedeki bir satır (sunucu biçimler) */
 export interface StoredBackupRow {
   name: string;
   /** "23 Kasım 2026 Pazartesi 08:12" */

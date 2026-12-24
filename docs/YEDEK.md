@@ -9,8 +9,8 @@ Neon da veritabanını kendiliğinden yedekler (nokta-zaman geri yükleme), ama 
 geriye gidilir. Bu dosya sizde kalan uzun süreli kopyadır. Aynı karttaki **Dışa aktar (.xlsx)** çalışma kitabı
 (`/api/export`) okumak ve muhasebeciye vermek içindir, geri yüklenmez (§ 12).
 
-Panel ayrıca her pazartesi sabahı aynı yedeği kendiliğinden alır ve özel dosya deposunda son 8 haftayı saklar
-(**otomatik haftalık yedek**, § 13); Ayarlar › Yedek'te listelenir, parolayla iner. Veritabanının boyutu da her sabah
+Panel ayrıca her sabah aynı yedeği kendiliğinden alır ve özel dosya deposunda son 14 yedeği, son 8 haftanın da birer yedeğini saklar
+(**otomatik günlük yedek**, § 13); Ayarlar › Yedek'te listelenir, parolayla iner. Veritabanının boyutu da her sabah
 ölçülür: Neon kotasının %70'i ve %90'ı geçilince zil ve e-postayla uyarılır (**Ayarlar › Veritabanı**, § 14).
 
 ## 1. Yedek almak
@@ -30,7 +30,7 @@ Panel ayrıca her pazartesi sabahı aynı yedeği kendiliğinden alır ve özel 
   altında "Yedek almayalı 34 gün oldu" / "Henüz yedek indirilmedi" yazar (bilgi; Genel bakış'taki kırmızı şeride ve
   `/api/health?isler=1`'in 503'üne girmez).
 - `npm run db:backup` ile bilgisayardan alınan yedek kartta "Son yedek" sayılmaz (komut veritabanına yazmaz).
-- Otomatik haftalık yedek de "Son yedek" sayılmaz ve 30 günlük hatırlatmayı susturmaz: o dosyalar panelin özel
+- Otomatik günlük yedek de "Son yedek" sayılmaz ve 30 günlük hatırlatmayı susturmaz: o dosyalar panelin özel
   deposunda (Vercel) durur, sizde kalan kopyanın yerini tutmaz (§ 13).
 
 **Dosyada ciro, maaş ve IBAN'lar var; kimseyle paylaşmayın, e-postayla göndermeyin.** Dosya şifreli değildir (parola
@@ -314,7 +314,7 @@ adrese yazar (`.env.local`'daki havuzsuz adres öne geçmez), boş `DATABASE_URL
 | `src/app/api/yedek/route.ts` | Akan indirme (`GET /api/yedek?t=…`) |
 | `src/app/panel/ayarlar/backup-client.tsx` | Yedeği indir düğmesi, parola penceresi, otomatik yedeklerin listesi ve İndir'i |
 | `scripts/backup.ts`, `scripts/restore.ts` | `npm run db:backup`, `npm run db:restore` |
-| `src/lib/backup/auto.ts` | Otomatik haftalık yedeğin kuralları: dosya adı, hafta, saklama, Ayarlar'daki durum satırı (saf; `tests/yedek-oto.test.ts`) |
+| `src/lib/backup/auto.ts` | Otomatik günlük yedeğin kuralları: dosya adı, hafta, saklama, Ayarlar'daki durum satırı (saf; `tests/yedek-oto.test.ts`) |
 | `src/server/backup/auto.ts` | Otomatik yedeği alma (`runAutoBackup`, sabah işi çağırır), Ayarlar'daki liste ve durum, indirme bağlantısı |
 | `src/server/backup/store.ts` | Otomatik yedeklerin deposu: özel Vercel Blob (`yedek/haftalik/`), yerelde `.data/backups`, testte bellek |
 | `src/app/api/yedek/kayitli/route.ts` | Saklanan otomatik yedeğin indirilmesi (`GET /api/yedek/kayitli?t=…`) |
@@ -378,11 +378,11 @@ tek biçimde: binlik ayraç yok, virgüllü ondalık, sabit ondalık sayısı ("
 üründe birim kâr, marj, maliyet oranı, önerilen fiyat ve aylık brüt kâr boştur (listedeki tire gibi). "=", "+", "-", "@"
 ile başlayan metnin başına tek tırnak eklenir: tablo programında formül diye çalışmaz. Testler `tests/csv.test.ts`.
 
-## 13. Otomatik haftalık yedek
+## 13. Otomatik günlük yedek
 
-Sabah işi (`/api/cron/gunluk`, 08:00–09:00, [BILDIRIMLER.md](BILDIRIMLER.md) › Sistem uyarıları) her gün bakar:
-içinde bulunulan haftanın (pazartesi başlar, İstanbul günü) yedeği depoda yoksa tam yedeği alır. Yani yedek pazartesi
-sabahı alınır; o gün alınamazsa salı, çarşamba… yeniden denenir.
+Sabah işi (`/api/cron/gunluk`, 08:00–09:00, [BILDIRIMLER.md](BILDIRIMLER.md) › Sistem uyarıları) her gün,
+o günün (İstanbul günü) yedeği depoda yoksa tam yedeği alır; alınamazsa ertesi sabah yeniden denenir. Yedek 24 Aralık
+2026'ya kadar haftalıktı (pazartesi); deponun klasörü bu yüzden `yedek/haftalik/` adını taşır.
 
 - **Ne:** panelden indirilenle aynı dosya (§ 3), yüklenen fatura belgeleri hariç. Yazılmayanlar § 2'dekiyle aynı
   (parola özetleri, iki adımlı doğrulama anahtarları, Paraşüt oturumu ve şifreli ayarlar, bildirim anahtarları…).
@@ -392,13 +392,14 @@ sabahı alınır; o gün alınamazsa salı, çarşamba… yeniden denenir.
   başına işe yaramaz; dosya panelde yalnız aşağıdaki **İndir**'le, panel dışında yalnız Vercel hesabından (Storage ›
   Blob) iner. Yerelde `.data/backups` (`BACKUP_DIR` ile değişir; git'e girmez). Vercel'de depo bağlı değilse otomatik
   yedek kapalıdır, kart "Depo yok" der ([DEPLOY.md](DEPLOY.md) › `BLOB_READ_WRITE_TOKEN`).
-- **Ne kadar:** en yeni 8 dosya (son 8 hafta). Yeni dosya yazılınca daha eskisi silinir. Silme aksarsa yedek yine
-  alınmış sayılır, fazlası sonraki hafta silinir. Klasördeki başka adlı dosyalara dokunulmaz.
+- **Ne kadar:** en yeni 14 dosya ve dosyası olan en yeni 8 haftanın (pazartesi başlar) ilk dosyası; en çok 22 dosya.
+  Yeni dosya yazılınca kalanı silinir. Kural bugüne değil dosyalara bakar: iş günlerce koşmasa da eldeki yedekler
+  silinmez. Silme aksarsa yedek yine alınmış sayılır, fazlası ertesi gün silinir. Klasördeki başka adlı dosyalara dokunulmaz.
 - **Süre:** sabah işinin öteki adımlarıyla aynı anda çalışır, onları bekletmez. Veritabanı en geç işin 40. saniyesine
   kadar okunur (yetmezse bırakılır, okuma işlemi kapanır, dosya yazılmaz, ertesi sabah yeniden denenir); adım en geç
   50. saniyede kapanır. Belgesiz yedek bugün ~1 MB, birkaç saniye sürer.
-- **Ekran:** Ayarlar › Yedek › **Otomatik haftalık yedek**: durum rozeti ve açıklaması (Çalışıyor: son yedeğin günü ve
-  boyutu; Alınamadı: son denemenin günü ve hatası; Gecikti: en yeni dosya 10 günden eski; Bekliyor: henüz dosya yok;
+- **Ekran:** Ayarlar › Yedek › **Otomatik günlük yedek**: durum rozeti ve açıklaması (Çalışıyor: son yedeğin günü ve
+  boyutu; Alınamadı: son denemenin günü ve hatası; Gecikti: en yeni dosya 4 günden eski; Bekliyor: henüz dosya yok;
   Depo yok) ve depodaki dosyalar, yeni önce (tarih, gün, saat, boyut). **İndir** parolanızı ister, elle yedekle aynı
   kalıp: bağlantı iki dakika ve yalnız sizin oturumunuzla geçerli, dosya adı bağlantının içinde mühürlü; yanlış parola
   işlem geçmişine "Hatalı parola onayı (Yedek)" olarak yazılır. Dosya `/api/yedek/kayitli` üzerinden iner; deponun
@@ -408,7 +409,7 @@ sabahı alınır; o gün alınamazsa salı, çarşamba… yeniden denenir.
 - **Alınamazsa:** sabah işinin **Otomatik yedek** adımı hata verir, iş "Kısmen" olur: zilde turuncu "Sabah işinde bir
   adım hata verdi" (metinde "Otomatik yedek: <hata>"), ertesi sabahın e-postasında "Dünkü sabah işinde bir adım hata
   verdi". Ayarlar › Yedek'te rozet kırmızı "Alınamadı", telefonda kartın kapalı satırı "Otomatik yedek alınamadı".
-  Ertesi sabah yeniden denenir; alınınca hepsi kalkar. Günlük işler'de adım yalnız yedeğin alındığı ("Haftalık yedek
+  Ertesi sabah yeniden denenir; alınınca hepsi kalkar. Günlük işler'de adım yalnız yedeğin alındığı ("Günlük yedek
   alındı"), alınamadığı ya da depo olmadığı gün yazılır.
 - **Durum kaydı:** `integration_state` › `backup.auto` (son deneme, son hata, son başarılı yedek). Hangi dosyaların
   durduğunu depo söyler, veritabanı değil: geri yüklemeden sonra da liste doğrudur.

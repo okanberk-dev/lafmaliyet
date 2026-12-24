@@ -571,7 +571,7 @@ gönder). Haftada en çok bir kez (`haftalik:<hafta>`). Ayrıntı: [HAFTALIK-OZE
 
 Her sabah iki zamanlanmış iş çalışır (`vercel.json`, Vercel Cron, yalnız canlıda): 07:00–08:00 **Paraşüt eşitlemesi**
 (`/api/cron/parasut`), 08:00–09:00 **sabah işi** (`/api/cron/gunluk`: sabah e-postası, hatırlatıcı bildirimi,
-karaoke / menü / online satış eşitlemeleri, pazartesi otomatik yedek, veritabanı kotasının ölçümü). Her çalışma başlarken ve biterken `job_runs` tablosuna yazılır (adımların
+karaoke / menü / online satış eşitlemeleri, otomatik günlük yedek, veritabanı kotasının ölçümü). Her çalışma başlarken ve biterken `job_runs` tablosuna yazılır (adımların
 sonucu ve hatasıyla; 90 gün tutulur). Ekran: **Ayarlar › Günlük işler** (`/panel/ayarlar#isler`): iki işin son
 çalışması, rozeti (Çalıştı, Atlandı, Sürüyor, Bekleniyor, Çalışmadı, Hata, Yarıda kesildi, Kısmen), adımları ve hatası.
 
@@ -585,7 +585,7 @@ Pencere sonundan 30 dakika sonra (pencere Hobby döneminden kaldı; Pro'da iş p
 | Paraşüt işi hata verdi / yarıda kesildi | kırmızı (eşitlemenin kendi hatası zaten "Paraşüt eşitlemesi başarısız" olarak görünüyorsa yinelenmez) | kırmızı şerit | — (hata sabah e-postasında) |
 | `CRON_SECRET` tanımlı değil | kırmızı, tek iş uyarısı | kırmızı şerit | — (hiçbir iş çalışmaz) |
 | Son yedek 30 günden eski ya da hiç yedek yok (işlerden bağımsız) | mavi, Ayarlar › Yedek'e götürür ([YEDEK.md](YEDEK.md)) | — | — |
-| Otomatik haftalık yedek alınamadı (sabah işinin "Otomatik yedek" adımı) | turuncu, "Sabah işinde bir adım hata verdi" ("Otomatik yedek: <hata>") | — | ertesi sabahın sabah e-postasında ([YEDEK.md](YEDEK.md) § 13) |
+| Otomatik günlük yedek alınamadı (sabah işinin "Otomatik yedek" adımı) | turuncu, "Sabah işinde bir adım hata verdi" ("Otomatik yedek: <hata>") | — | ertesi sabahın sabah e-postasında ([YEDEK.md](YEDEK.md) § 13) |
 | Veritabanı kotasının %70'i / %90'ı doldu (işlerden bağımsız; sabah işinin ölçümü) | turuncu, Ayarlar › Veritabanı'na götürür; seviye düşene kadar durur | %90'da kırmızı şerit ("Veritabanı") | eşiğin ilk geçildiği sabah ayrı sistem uyarısı e-postası, eşik başına bir kez ([YEDEK.md](YEDEK.md) § 14) |
 | Panelde sunucu hatası: sayfa, API yolu ya da işlemin beklenmeyen hatası (işlerden bağımsız; [HATA-KAYDI.md](HATA-KAYDI.md)) | — (Ayarlar › Hata kaydı'nda, telefonda kapalı satırı kırmızı) | — | günün ilk hatasında ayrı sistem uyarısı e-postası ("L'Affogato · Panelde hata: …"), günde en çok bir (`notification_log` anahtarı `hata-kaydi:<gün>`, önce "gönderiliyor" diye alınır: başka sunucu örneği de göndermez; gidince "gönderildi", takılırsa 5 dakika sonra sonraki hata yeniden alır); tarayıcı ve CSP satırları e-posta göndermez |
 

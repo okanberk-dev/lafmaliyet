@@ -45,8 +45,8 @@ import { runWeeklyStep } from "@/server/weekly/send";
 // (docs/HAFTALIK-OZET.md). Süresi dolan personel istekleri (kasadan
 // çıkan) kapanır ve tuttukları fotoğraflar bırakılır (docs/ONAYLAR.md). Cuma–Pazar gelecek haftanın vardiyası yazılmamış
 // şube için yöneticilere bildirim (docs/VARDIYA.md › Bildirimler). (ModPOS kasa föyünün çekimi 29 Kasım 2026'da
-// kaldırıldı; docs/planlar/modpos-kaldirma.md.) Haftalık tam yedek (pazartesi; alınamazsa sonraki günler) özel depoya yazılır, son 8 hafta kalır (docs/YEDEK.md ›
-// Otomatik haftalık yedek); veritabanının boyutu ölçülür, %70 ve %90 kota eşiği ilk geçildiğinde yöneticilere zil ve
+// kaldırıldı; docs/planlar/modpos-kaldirma.md.) Günlük tam yedek özel depoya yazılır; son 14 yedek ve son 8 haftanın birer yedeği kalır (docs/YEDEK.md ›
+// Otomatik günlük yedek); veritabanının boyutu ölçülür, %70 ve %90 kota eşiği ilk geçildiğinde yöneticilere zil ve
 // e-posta gider (docs/YEDEK.md › Veritabanı kotası). AsilPOS Uzaktan ve site panelin kasalara dağıttığı anahtarı
 // kabul ediyor mu, sınanır (docs/ASILPOS.md › Anahtar değişimi; reddeden uç Ayarlar › AsilPOS'ta ve zilde uyarı olur).
 // Sürekli stok defterinde açılış sayımı kesinleşen şubenin açılışı dondurulur, dönemi kapatan sayımı kesinleşen (ertesi ayın
@@ -58,8 +58,8 @@ export const maxDuration = 60;
 
 
 /**
- * Otomatik haftalık yedeğin son anı (jobStart'tan sonra): iş başlarken başlar, öteki adımlarla aynı anda sürer; bu ana
- * kadar okuyamadıysa bırakır, ertesi sabah yeniden dener (docs/YEDEK.md › Otomatik haftalık yedek)
+ * Otomatik günlük yedeğin son anı (jobStart'tan sonra): iş başlarken başlar, öteki adımlarla aynı anda sürer; bu ana
+ * kadar okuyamadıysa bırakır, ertesi sabah yeniden dener (docs/YEDEK.md › Otomatik günlük yedek)
  */
 const BACKUP_DEADLINE_MS = 40_000;
 /** Yedek adımının beklenme sınırı: son anın üstüne depoya yazma ve eskileri silme payı; kuyruğun 55 sn'sini aşmaz */
@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
   const denied = await rejectUnlessCron(request);
   if (denied) return denied;
   const runId = await startJobRun("gunluk");
-  // Otomatik haftalık yedek (bu haftanın dosyası depoda yoksa) ve veritabanı kotası: yalnız burada ve bir kez başlar
+  // Otomatik günlük yedek (bugünün dosyası depoda yoksa) ve veritabanı kotası: yalnız burada ve bir kez başlar
   // (extras() iki kez çalışabilir), öteki adımları bekletmez; ikisi de hata fırlatmaz
   const backupP = capped<AutoBackupResult>(
     runAutoBackup(new Date(jobStart), { deadlineAt: jobStart + BACKUP_DEADLINE_MS }).catch((e: Error): AutoBackupResult => ({ status: "error", error: e.message })),

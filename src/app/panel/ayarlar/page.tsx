@@ -14,7 +14,7 @@ import { CardContent } from "@/components/ui/card";
 import { InfoTip, Skeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ALL_BRANCHES, BRANCH_PARAM, tumuMu, type BranchRow, type BranchScope } from "@/lib/branches";
-import { AUTO_BACKUP_KEEP, storedBackupLabel } from "@/lib/backup/auto";
+import { AUTO_BACKUP_KEEP, AUTO_BACKUP_KEEP_WEEKS, storedBackupLabel } from "@/lib/backup/auto";
 import { backupCardSummary, backupDue, lastBackupText, sizeText } from "@/lib/backup/format";
 import { pendingRulesNotices, rulesFor } from "@/lib/bordro/rules";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
@@ -250,7 +250,8 @@ async function BackupCard() {
       summaryTone={autoFailed || !info ? "bad" : !last || backupDue(last.at, now) ? "warn" : undefined}
       description={
         <>
-          Bütün veri tek dosyada iner. Ayda bir indirip saklayın; panel her pazartesi de yedek alır, son {AUTO_BACKUP_KEEP} haftayı tutar. Dosyada ciro, maaş ve
+          Bütün veri tek dosyada iner. Ayda bir indirip saklayın; panel her sabah da yedek alır, son {AUTO_BACKUP_KEEP} yedeği ve son{" "}
+          {AUTO_BACKUP_KEEP_WEEKS} haftanın birer yedeğini tutar. Dosyada ciro, maaş ve
           IBAN&apos;lar var, kimseyle paylaşmayın.{" "}
           <InfoTip text="Otomatik yedekler sizde kalan kopyanın yerini tutmaz. Geri yükleme panelden yapılmaz, geliştirici yapar. Çalışma kitabı (.xlsx) okumak içindir, geri yüklenmez." />
         </>
@@ -306,7 +307,7 @@ async function BackupCard() {
 const AUTO_TONE = { ok: "green", warn: "amber", bad: "red", off: "gray" } as const;
 
 /**
- * Otomatik haftalık yedek (docs/YEDEK.md › Otomatik haftalık yedek): durum satırı (son yedek, alınamadı, gecikti, depo
+ * Otomatik günlük yedek (docs/YEDEK.md › Otomatik günlük yedek): durum satırı (son yedek, alınamadı, gecikti, depo
  * yok) ve depodaki dosyalar; her birinin İndir'i parola ister (StoredBackupList).
  */
 function AutoBackups({ auto }: { auto: AutoBackupInfo | null }) {
@@ -316,7 +317,7 @@ function AutoBackups({ auto }: { auto: AutoBackupInfo | null }) {
     <section aria-labelledby="oto-yedek-baslik" className="mt-3 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h3 id="oto-yedek-baslik" className="font-medium text-ink">
-          Otomatik haftalık yedek
+          Otomatik günlük yedek
         </h3>
         <Badge tone={AUTO_TONE[status.tone]} dot>
           {status.badge}
