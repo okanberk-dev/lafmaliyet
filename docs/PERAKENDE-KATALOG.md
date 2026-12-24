@@ -36,7 +36,7 @@ Göç `drizzle/0129_perakende_katalogu.sql` (yalnız ekleme: yeni tablo, dizinle
 | stok kodu (SKU) | `sku` | hayır | Baş ve son boşluk atılır, iç boşluk teke iner, büyük harf (kasanın `urunKoduYaz`'ı); en çok 40; **şubede tekil** |
 | grup kodu | `grup_kodu` | hayır | Aynı ürünün çeşitlerini bağlar (Beige ve Grey nevresim aynı grup); SKU gibi yazılır |
 | nitelikler | `nitelikler` | boş dizi | `[{ name: "Colour", value: "Beige" }, { name: "Size", value: "200x220" }]`; en çok 8 çift, ad 30, değer 60; ad tekil (büyük-küçük harf ve Türkçe İ/ı ayrımı yok) |
-| kategori yolu | `kategori_yolu` | hayır | `"Bedroom > Bed Linen > Duvet Covers"`; en çok 6 seviye, seviye 80 karakter; dizi de verilebilir |
+| kategori yolu | `kategori_yolu` | hayır | `"Bedroom > Bed Linen > Duvet Covers"`; en çok 6 seviye, seviye 80 karakter; dizi de verilebilir; mağazada büyük-küçük harfi başka yazılmış aynı seviye varsa onun yazımıyla saklanır (aşağıda) |
 | satış birimi | `satis_birimi` | `adet` | `adet`, `cift`, `takim`, `paket`, `metre`, `kg` (kasayla aynı kodlar; kod kalıcıdır, yeni birim sona eklenir) |
 | satış fiyatı | `fiyat` | evet | KDV dahil, alt birimde, ≥ 0 |
 | liste fiyatı | `liste_fiyati` | hayır | Üstü çizili fiyat: satış fiyatından küçük olamaz (eşit ya da boşsa indirim yok) |
@@ -63,6 +63,11 @@ vekil karakter reddedilir (emoji serbest). Arama ve barkodla bulma metni
 görünmeyen karakterlerden ayıklanır; sayfa numarası ve ürün kimliği sınır dışıysa (sonsuz, kesirli, çok büyük) ham veritabanı
 hatası yerine varsayılan sayfa ya da "Ürün bu şubenin kataloğunda yok" döner; denetim karakterli şube kimliği "Şube
 bulunamadı" alır.
+
+**Kategorinin tek yazımı** (`KategoriYazimi`): yeni ürün, düzenleme ve içe aktarma yazılan yolu seviye seviye mağazanın yollarıyla
+karşılaştırır (boşluk ve büyük-küçük harf ayırmaz; Türkiye'deki mağazada Türkçe harf kuralıyla) ve var olan yazımı saklar:
+"bedroom > towels" kasada ikinci bir "Bedroom" grubu açmaz. Eski çift kategoriler birleştirilmez; iki yazım varsa birebir aynı
+olan, yoksa ürünü çok olan alınır. Tek ürünü olan kategorinin yazımı o ürünün formundan düzeltilebilir.
 
 Dizinler: `(branch_id, barkod)` ve `(branch_id, sku)` tekil (boş olanlar hariç, arşivdekiler dahil); `(branch_id, grup_kodu)`
 ve kategori öneki araması için `(branch_id, kategori_yolu text_pattern_ops)`. Veritabanı kısıtları uygulamanın kurallarını
@@ -194,11 +199,12 @@ deposu `shared/urun-alanlari.ts`, KP-13; vergi kodu KP-6) aynı anlamda ve aynı
 | `rev`, `updated_at` | `rev`, `updatedAt` | değişiklik işareti |
 | `mense_ulke`, `ambalaj_birimi`, `miktar_birimi`, `siniflandirma_kodu` | gitmez | KRA alanları (eTIMS dalgası) |
 | `alis_maliyeti` | gitmez (okunmaz bile) | — |
-| `az_esigi` | gitmez (okunmaz bile) | — |
+| `az_esigi` | `azEsigi` (ürününki; boşsa mağazanın seçtiği eşik; ikisi de yoksa alan yok) | kasa 0.103.0'dan beri okur; bilmeyen kasa yok sayar |
 
 Kataloğa yazan her yol (ekle, düzenle, arşivle, arşivden al, toplu işlem, içe aktarmanın uygulanması ve geri alınması) ve
-mağazanın KDV seçimi aynı işlemde şubenin menü işaretini oynatır; yazım yoksa ya da yalnız az kalan eşiği yazıldıysa oynatmaz. Kasa değişikliği bağlantı sorusundan
-ve işaretin taşıyıcılarından öğrenir.
+mağazanın KDV seçimi aynı işlemde şubenin menü işaretini oynatır; yazım yoksa oynatmaz. Yalnız az kalan eşiği yazıldıysa ürünün
+`rev`'i ve `updated_at`'i artmaz ama işaret oynar: eşik kasaya kalemin `azEsigi` alanıyla gider. Kasa değişikliği bağlantı
+sorusundan ve işaretin taşıyıcılarından öğrenir.
 
 ### 7.1 Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026)
 
@@ -361,6 +367,9 @@ gönderilir, yanında formun açıldığı eşikle: yalnız eşik değişince `r
 **Alış maliyeti** yalnız yöneticinin formunda çizilir ve gönderilir. Müdürün sayfasına, yanıtına ve HTML'ine girmez (anahtar
 hiç yok: `maliyetsiz`); listede kimseye gösterilmez, Ürün bul'da hiçbir rolde yok.
 
+**Fiyatı 0 olan ürün** kaydedilir ama kasaya gitmez: formda fiyat kutusunun altında ve ürünün ayrıntısında uyarı durur. Ürün ya
+da fiyat kaydedilince bir satır kasaya en çok 10 dakikada gideceğini, kasadaki "Ürünleri yenile"nin hemen getireceğini söyler.
+
 ### 9.4 Son bilinen stok ve kör sayım
 
 Stok kasanın **gerçek** özetinden okunur (`stokOzeti(subeId).gercek`; deneme özeti hiçbir zaman): adet ve "Kasanın bildirdiği:
@@ -387,7 +396,7 @@ kapısız ve adetsiz okunur (`korSayimKapsamlari`).
 | İndirimi kaldır | Satış fiyatı liste fiyatına döner, liste fiyatı boşalır |
 | Vergi kodu (Türkiye'de "KDV oranı ata", değer alanı "KDV oranı") | Ülkenin oranlarından biri ya da boş (mağazanın KDV'si; §7.1). Mağaza oran seçmediyse ürün formundaki uyarı burada da çıkar |
 | Sınıflandırma kodu | Kod ya da boş; ağaç düğümünden "Bu kategoriye sınıflandırma kodu ata". Yalnız Kenya mağazasında (KRA alanı, §2): Türkiye'de tür listede ve düğme ekranda yok, sunucu toplu sınıflandırmayı (boşaltma dahil) "Sınıflandırma kodu yalnız Kenya mağazasında kullanılır" ile reddeder |
-| Az kalan eşiği ("Az kalan eşiği ver") | 0–9999 ya da boş (mağazanın eşiği). Satış kurallarına bakılmaz, `rev` artmaz, menü işareti oynamaz; işlem geçmişine yalnız özet satırı ("Toplu az kalan eşiği: 120 ürün, 10"), ürünün kendi geçmişine satır düşer |
+| Az kalan eşiği ("Az kalan eşiği ver") | 0–9999 ya da boş (mağazanın eşiği). Satış kurallarına bakılmaz, `rev` artmaz, menü işareti oynar (eşik kasaya kalemle gider); işlem geçmişine yalnız özet satırı ("Toplu az kalan eşiği: 120 ürün, 10"), ürünün kendi geçmişine satır düşer |
 
 **Yuvarlama yönü:** yüzdeli fiyat şubenin en küçük adımına (KES 1 şilin, TRY 1 kuruş) en yakına, tam yarıda **yukarı**
 yuvarlanır (1.234,50 → 1.235; 1.234,49 → 1.234). Hesap tam sayıyla yapılır (yüzde baz puanla), kayan nokta yarıyı kaçırmaz.
@@ -653,6 +662,8 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
 - Kilit sırası: şubenin içe aktarma kilidi → şube satırı (`for share`) → taslak → ürünler (artan id). Ürün formu aynı sırayla
   kilitler, döngü yoktur. Kilit 10 saniyede alınamazsa "Katalogda başka bir yazım sürüyor"; aynı anda başka ürüne aynı barkod
   yazılırsa bütün işlem geri sarılır.
+
+Önizlemenin ilk 50 satırında adın yanında varyant ve satış fiyatı da yazar.
 
 ### 10.7 Geri alma
 

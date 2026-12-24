@@ -1,8 +1,8 @@
 // Az kalan eşiği (docs/MAGAZA-STOK.md › Az kalan eşiği) gerçek Postgres'te:
 // - göç: sütun boş gelir, sınırı veritabanı da tutar;
 // - Stok özeti: sayaç, süzgeç ve indirilen liste karışık eşiklerle, mağazanın varsayılanı değişince de;
-// - ürün formu, toplu işlem ve içe aktarma (geri almasıyla): yalnız eşik değişince ürünün sürümü, anı, menü işareti ve kasanın
-//   menü yanıtı (ETag'iyle) aynı kalır; ürünün geçmişi ve işlem geçmişi yazılır;
+// - ürün formu, toplu işlem ve içe aktarma (geri almasıyla): yalnız eşik değişince ürünün sürümü ve anı aynı kalır, menü
+//   işareti oynar, kasanın yanıtında yalnız `azEsigi` değişir; ürünün geçmişi ve işlem geçmişi yazılır;
 // - toplu işlem yalnız şubenin kendi ürünlerine, tek özet satırıyla;
 // - kapı: yazma `katalog.yonet` (personel, başka mağazanın müdürü, kafe ve "Tümü" reddedilir); kafenin menüsü aynı, kafede
 //   eşik sorgusu yok.
@@ -158,16 +158,25 @@ describe("az kalan eşiği, veritabanında", { skip: !SERVER_URL && "AZ_KALAN_TE
     }
   };
   const isaret = async (sube: string) => JSON.stringify((await db.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, `pos_menu:${sube}`)))[0]?.value ?? null);
-  /** Yazım kasaya dokunmaz: menü işareti, yanıt ve ETag aynı, kasanın sorusu 304; ürünün sürümü, anı ve yazanı aynı */
-  const kasaAyni = async (ne: string, ids: number[], yaz: () => Promise<unknown>) => {
+  /** Yanıtın kalemleri `azEsigi` olmadan, ve kalem başına eşik (alan yoksa yok) */
+  const kalemler = (text: string) => {
+    const g = JSON.parse(text) as { isaret: string; items: { id: string; azEsigi?: number }[] };
+    return { obur: JSON.stringify({ ...g, isaret: "", items: g.items.map((i) => ({ ...i, azEsigi: undefined })) }), esik: new Map(g.items.map((i) => [i.id, i.azEsigi])) };
+  };
+  /** Yalnız eşik yazıldı: menü işareti oynar, kasa yeniden çeker, yanıtta yalnız `azEsigi` değişir; ürünün sürümü, anı ve yazanı aynı */
+  const yalnizEsikGider = async (ne: string, ids: number[], yaz: () => Promise<unknown>) => {
     // İşaretin özeti ilk okumada dolar: önce menü, sonra işaret
     const ilkMenu = await kasaMenusu("nairobi");
     const once = { isaret: await isaret("nairobi"), menu: ilkMenu, satirlar: await Promise.all(ids.map(satir)) };
     assert.equal(once.menu.status, 200);
     await yaz();
-    assert.equal(await isaret("nairobi"), once.isaret, `${ne}: menü işareti oynamaz`);
-    assert.deepEqual(await kasaMenusu("nairobi"), once.menu, `${ne}: kasanın yanıtı ve ETag aynı`);
-    assert.equal((await kasaMenusu("nairobi", once.menu.etag!)).status, 304, `${ne}: kasa ürün çekmez`);
+    assert.notEqual(await isaret("nairobi"), once.isaret, `${ne}: menü işareti oynar`);
+    const sonra = await kasaMenusu("nairobi", once.menu.etag!);
+    assert.equal(sonra.status, 200, `${ne}: kasa listeyi yeniden çeker`);
+    assert.equal(kalemler(sonra.text).obur, kalemler(once.menu.text).obur, `${ne}: eşikten başka alan aynı`);
+    const secilen = (await az.azVarsayilaniOku(db, "nairobi")).secildi ? (await az.azVarsayilaniOku(db, "nairobi")).esik : undefined;
+    for (const id of ids) assert.equal(kalemler(sonra.text).esik.get(`r${id}`), (await satir(id)).azEsigi ?? secilen, `${ne}: kalemdeki eşik`);
+    assert.equal((await kasaMenusu("nairobi", sonra.etag!)).status, 304, `${ne}: sonra yeniden 304`);
     for (const [i, id] of ids.entries()) {
       assert.deepEqual({ ...(await satir(id)), azEsigi: null }, { ...once.satirlar[i], azEsigi: null }, `${ne}: ürünün öbür alanları, sürümü ve anı aynı`);
     }
@@ -201,9 +210,9 @@ describe("az kalan eşiği, veritabanında", { skip: !SERVER_URL && "AZ_KALAN_TE
     assert.deepEqual([3, 4, 5].map((n) => [hucreler(n)[0], hucreler(n)[4], hucreler(n)[sutun]]), [["Bath Towel", 3, 3], ["Curtain", 9, 10], ["Unknown product (#999999)", 2, 3]]);
   });
 
-  test("ürün formu: yalnız eşik değişince kasaya giden bir şey yok; geçmiş ve işlem geçmişi yazılır; arada değişen eşik reddedilir", async () => {
+  test("ürün formu: yalnız eşik değişince kasaya yalnız eşik gider; geçmiş ve işlem geçmişi yazılır; arada değişen eşik reddedilir", async () => {
     const log0 = await logSon();
-    await kasaAyni("form", [urun.minder], () => k.urunGuncelle(kisi.mudur, "nairobi", urun.minder, { azEsigi: 8 }, db, { beklenenAzEsigi: null }));
+    await yalnizEsikGider("form", [urun.minder], () => k.urunGuncelle(kisi.mudur, "nairobi", urun.minder, { azEsigi: 8 }, db, { beklenenAzEsigi: null }));
     assert.equal((await satir(urun.minder)).azEsigi, 8);
     assert.ok((await azlar()).includes(urun.minder), "7 adet, eşik 8");
     const g = await k.urunGecmisi(kisi.mudur, "nairobi", urun.minder, db);
@@ -223,7 +232,7 @@ describe("az kalan eşiği, veritabanında", { skip: !SERVER_URL && "AZ_KALAN_TE
     assert.notEqual(await isaret("nairobi"), once.isaret);
   });
 
-  test("toplu işlem: yalnız şubenin ürünleri, tek özet satırı, ürün başına geçmiş; kasa aynı", async () => {
+  test("toplu işlem: yalnız şubenin ürünleri, tek özet satırı, ürün başına geçmiş; kasaya yalnız eşik gider", async () => {
     const islem = { tur: "az_esigi", esik: 12 };
     const on = await k.topluOnizle(kisi.mudur, "nairobi", { ids: [urun.havlu, urun.perde, urun.mombasa] }, islem, db);
     assert.deepEqual([on.degisecek, on.satirlar.map((x) => x.id).sort((a, b) => a - b)], [2, [urun.havlu, urun.perde]]);
@@ -231,7 +240,7 @@ describe("az kalan eşiği, veritabanında", { skip: !SERVER_URL && "AZ_KALAN_TE
     let uyg: Awaited<ReturnType<typeof k.topluUygula>> | null = null;
     // Hedefe elle eklenen başka şube ürünü (kimliği, sürümü ve eşiği doğru) bu şubede yok sayılır, yazılmaz
     const baskaSube = await satir(urun.mombasa);
-    await kasaAyni("toplu", [urun.havlu, urun.perde], async () => {
+    await yalnizEsikGider("toplu", [urun.havlu, urun.perde], async () => {
       uyg = await k.topluUygula(kisi.mudur, "nairobi", islem, [...on.hedef, [baskaSube.id, baskaSube.rev, baskaSube.azEsigi]], db);
     });
     assert.deepEqual(uyg, { uygulanan: 2, atlanan: { ...on.atlanan, yok: 1 }, degisenler: [] });
@@ -269,7 +278,7 @@ describe("az kalan eşiği, veritabanında", { skip: !SERVER_URL && "AZ_KALAN_TE
     assert.deepEqual(await esikler(), [null, null, null]);
   });
 
-  test("içe aktarma sütunu: dolu yazar, boş dokunmaz, hatalı satır yazılmaz; uygulama ve geri alma kasaya dokunmaz", async () => {
+  test("içe aktarma sütunu: dolu yazar, boş dokunmaz, hatalı satır yazılmaz; uygulama ve geri almada kasaya yalnız eşik gider", async () => {
     await k.urunGuncelle(kisi.mudur, "nairobi", urun.perde, { azEsigi: 10 }, db);
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("Products");
@@ -278,18 +287,18 @@ describe("az kalan eşiği, veritabanında", { skip: !SERVER_URL && "AZ_KALAN_TE
     const on = await ice.iceAktarmaOnizle(kisi.mudur, "nairobi", { ad: "esik.xlsx", bayt: new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer) }, db);
     assert.equal(on.tur, "onizleme");
     if (on.tur !== "onizleme") return;
-    await kasaAyni("içe aktarma", [urun.havlu, urun.perde], () => ice.iceAktarmaUygula(kisi.mudur, "nairobi", on.aktarmaId, on.planOzeti, db));
+    await yalnizEsikGider("içe aktarma", [urun.havlu, urun.perde], () => ice.iceAktarmaUygula(kisi.mudur, "nairobi", on.aktarmaId, on.planOzeti, db));
     const esikler = () => Promise.all([urun.havlu, urun.perde, urun.yastik, urun.minder, urun.mombasa].map(async (id) => (await satir(id)).azEsigi));
     assert.deepEqual(await esikler(), [6, 10, null, null, null]);
     assert.deepEqual((await k.urunGecmisi(kisi.mudur, "nairobi", urun.havlu, db))[0].degisim, { alanlar: ["azEsigi"], aktarim: on.aktarmaId });
     const geri = await ice.iceAktarmaGeriAlOnizle(kisi.mudur, "nairobi", on.aktarmaId, db);
-    await kasaAyni("geri alma", [urun.havlu, urun.perde], () => ice.iceAktarmaGeriAl(kisi.mudur, "nairobi", on.aktarmaId, geri.planOzeti, db));
+    await yalnizEsikGider("geri alma", [urun.havlu, urun.perde], () => ice.iceAktarmaGeriAl(kisi.mudur, "nairobi", on.aktarmaId, geri.planOzeti, db));
     assert.deepEqual(await esikler(), [null, 10, null, null, null]);
   });
 
-  test("mağazanın varsayılanı: kendi eşiği yazılmamışlar yeni sayıyla; aynı değer yazılmaz; başka mağaza ve kasa aynı", async () => {
+  test("mağazanın varsayılanı: kendi eşiği yazılmamışlar yeni sayıyla; aynı değer yazılmaz; kasaya yalnız eşik gider, başka mağaza aynı", async () => {
     const log0 = await logSon();
-    await kasaAyni("varsayılan", [urun.havlu], async () => {
+    await yalnizEsikGider("varsayılan", [urun.havlu], async () => {
       assert.deepEqual(await az.magazaAzVarsayilaniYaz(kisi.mudur, "nairobi", 7, db), { degisti: true, esik: 7 });
     });
     assert.deepEqual(await az.magazaAzVarsayilaniYaz(kisi.ana, "nairobi", 7, db), { degisti: false, esik: 7 });

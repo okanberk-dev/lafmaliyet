@@ -50,11 +50,22 @@ export function sesiHazirla(): void {
   }
 }
 
+/**
+ * Ekranın katalogdan tanıdığı kod okunamadı sayılmaz: sağlama hanesi tutmayan barkod kataloğa öyle girilmiş olabilir, stok
+ * kodu da barkoda benzeyebilir. `taniyor` sesten önce sorulur; tanınan kod okunduğu gibi okutma olur
+ */
+export function taninanOkutma(sonuc: IslemSonucu, taniyor?: (kod: string) => boolean): IslemSonucu {
+  if (sonuc.tur !== "okunamadi" || !taniyor?.(sonuc.hata.kod)) return sonuc;
+  const { kod, bicim, kaynak, zaman } = sonuc.hata;
+  return { tur: "okundu", okutma: { kod, bicim: bicim ?? "diger", kaynak, zaman } };
+}
+
 /** İşleyicinin sonucunu bildirir: okunduysa bip ve onOkut, okunamadıysa pes ton ve onHata; susturulduysa hiçbir şey */
 export function sonucuBildir(
-  sonuc: IslemSonucu,
-  s: { onOkut: (okutma: Okutma) => void; onHata?: (hata: OkutmaHatasi) => void; ses?: boolean; titresim?: boolean },
+  islem: IslemSonucu,
+  s: { onOkut: (okutma: Okutma) => void; onHata?: (hata: OkutmaHatasi) => void; taniyor?: (kod: string) => boolean; ses?: boolean; titresim?: boolean },
 ): void {
+  const sonuc = taninanOkutma(islem, s.taniyor);
   if (sonuc.tur === "susturuldu") return;
   okutmaGeriBildirimi(sonuc.tur === "okundu" ? "basari" : "hata", s);
   if (sonuc.tur === "okundu") s.onOkut(sonuc.okutma);
@@ -72,6 +83,8 @@ export type KameraOkutDonusu = OkutDonusu | Promise<OkutDonusu>;
 export interface KameraBildirimi {
   onOkut: (okutma: Okutma, sinyal: AbortSignal) => KameraOkutDonusu;
   onHata?: (hata: OkutmaHatasi) => void;
+  /** Okunamayan kodu ekran katalogdan tanıyor mu (`taninanOkutma`) */
+  taniyor?: (kod: string) => boolean;
   ses?: boolean;
   titresim?: boolean;
   /** Arama hatası cümlesinin dili (şubenin dili; tanınmayan Türkçe) */
@@ -99,7 +112,8 @@ function yanitiBildir(y: OkutmaYaniti, okutma: Okutma, s: KameraBildirimi): Kame
  * aşan arama arama hatasıdır, geç gelen yanıt yok sayılır. Süre dolunca ya da pencere vazgeçince (`vazgec`: pencere
  * kapandı; ses çalmaz, sonuç susturuldu) okutmanın sinyali iptal edilir: ekran geç gelen yanıtla sayfayı değiştirmez
  */
-export function kameraSonucunuBildir(sonuc: IslemSonucu, s: KameraBildirimi): KameraSonucu {
+export function kameraSonucunuBildir(islem: IslemSonucu, s: KameraBildirimi): KameraSonucu {
+  const sonuc = taninanOkutma(islem, s.taniyor);
   if (sonuc.tur !== "okundu") {
     // Okunmayan ya da susturulan okutmada ekran çağrılmaz
     sonucuBildir(sonuc, { ...s, onOkut: () => {} });

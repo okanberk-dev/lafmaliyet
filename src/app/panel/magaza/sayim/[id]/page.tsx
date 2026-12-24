@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { AcilisUyarisi } from "@/components/magaza/acilis-uyarisi";
 import { FarkListesi } from "@/components/magaza/fark-listesi";
+import { KasaSuresi } from "@/components/magaza/kasa-suresi";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
 import { SayimEylemleri } from "@/components/magaza/sayim-eylemleri";
@@ -148,7 +149,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         {uyari}
         {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
         {y && liste && sonra.durum === "incelemede" ? (
-          <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(para ? { para } : {})} />
+          <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(liste.bilinmeyen ? { bilinmeyen: liste.bilinmeyen } : {})} {...(para ? { para } : {})} />
         ) : null}
         {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
         {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} /> : null}
@@ -189,6 +190,7 @@ function SayimDurumKarti({ sonra, dil, yerel, yol }: { sonra: SayimSonrasi; dil:
       {neden ? <p className="text-sm text-ink">{om.nedenSatiri(neden)}</p> : null}
       {d === "kasada" || d === "incelemede" ? <p className="text-sm text-ink-mute">{om.sayimBitti}</p> : null}
       {bekleme ? <Uyari ton="warn">{bekleme}</Uyari> : null}
+      {!bekleme && (y?.kasa ?? "destekliyor") === "destekliyor" && (d === "onaylandi" || (y && d === "kasada")) ? <KasaSuresi an={an} dil={dil} /> : null}
       {y && y.kasa !== "destekliyor" && (d === "kasada" || d === "onaylandi") ? <Uyari ton="warn">{om.kasaStok[y.kasa]}</Uyari> : null}
       {y?.egitim && d !== "uygulandi" ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
       {d === "uygulandi" ? <p className="text-sm text-ink-mute">{om.geriCekilemez}</p> : null}

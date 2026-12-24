@@ -21,6 +21,7 @@ import {
   type SayimOlayYaniti,
 } from "@/lib/perakende/sayim-ucu";
 import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
+import type { SozlukYaniti } from "@/lib/perakende/sayim-sozluk";
 import { BELGE_KAPALI, BELGE_TURLERI, OKUTMA_RED_NEDENLERI, okutmaBarkodu, type OkutmaGirdisi, type OkutmaRedNedeni } from "@/lib/perakende/stok-belgesi";
 import { can, isAdmin } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
@@ -41,6 +42,7 @@ import {
   sayimBasligi,
   sayimDurumu,
   sayimSozlugu,
+  sayimStokKodlari,
   STOK_BASKA_SUBE,
   STOK_KAPALI,
   STOK_PERAKENDE_DEGIL,
@@ -273,8 +275,8 @@ export async function sozluguVer(request: Request): Promise<Response> {
   return kapiyla(async () => {
     const q = new URL(request.url).searchParams;
     const { kisi, subeId } = await kapi(q.get("sube"), false);
-    const urunler = await sayimSozlugu(kisi, subeId);
-    const govde = JSON.stringify({ v: SAYIM_SOZLESME_SURUMU, urunler });
+    const [urunler, { kodlar, kapali }] = await Promise.all([sayimSozlugu(kisi, subeId), sayimStokKodlari(kisi, subeId)]);
+    const govde = JSON.stringify({ v: SAYIM_SOZLESME_SURUMU, urunler, ...(kodlar.length ? { kodlar } : {}), ...(kapali.length ? { kapaliKodlar: kapali } : {}) } satisfies SozlukYaniti);
     const etag = `"${createHash("sha1").update(govde).digest("base64url")}"`;
     const basliklar = { "Cache-Control": "private, no-cache", ETag: etag, Vary: "Cookie" };
     const gelen = request.headers.get("if-none-match");

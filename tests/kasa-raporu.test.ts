@@ -886,7 +886,7 @@ test("kafe: eski kasayla çalışmış kafede sınır yok (açılış günü yaz
 });
 
 test("günden güne: açılıştan önceki gün eksik değil ve sayılmaz; kaydı olan gün kalır; başlangıcı pencerenin dışında olan kafede liste aynı", () => {
-  const rapor = (date: string) => ({ date, zTotal: 100, cash: 100, card: 0, cashDiff: 0 });
+  const rapor = (date: string) => ({ date, zTotal: 100, cash: 100, card: 0, other: 0, cashDiff: 0 });
   const gunler = monthDays("2026-12", "2026-12-14", [rapor("2026-12-02"), rapor("2026-12-12")]);
   const bas = raporBaslangici(MAGAZA, null);
   const liste = beklenenGunler(gunler, bas, new Set(["2026-12-05"]));
@@ -911,7 +911,7 @@ test("günden güne: açılıştan önceki gün eksik değil ve sayılmaz; kayd�
 
 test("Marina'nın açılış ayı: açılış günü kütükte yazılı olsa da Kasım'ın listesi ve sayacı aynı", () => {
   const marina = (openedOn: string | null) => raporBaslangici({ openedOn, country: "TR", businessType: "kafe" }, "2026-11-22", "2026-11-13");
-  const raporlar = Array.from({ length: 17 }, (_, i) => ({ date: `2026-11-${13 + i}`, zTotal: 100, cash: 100, card: 0, cashDiff: 0 }));
+  const raporlar = Array.from({ length: 17 }, (_, i) => ({ date: `2026-11-${13 + i}`, zTotal: 100, cash: 100, card: 0, other: 0, cashDiff: 0 }));
   const kasim = monthDays("2026-11", "2026-12-14", raporlar);
   for (const b of [marina("2026-11-13"), marina(null)]) {
     const liste = beklenenGunler(kasim, b);

@@ -659,3 +659,37 @@ test("onay paneli ve penceresi: sayılmayan tek üründe İngilizce tekil, Türk
   assert.equal(tr.kararAciklama(1), "Kasa 1 ürünün sayılmadığını bildirdi. Ne olsun? Seçmeden onaylanmaz.");
   assert.equal(tr.sayilmayanDegismez(1), "1 sayılmayan ürün değişmeyecek");
 });
+
+test("sayılanların hepsi kasada yoksa onay kapalı; bir kısmı yoksa açık; metinler iki dilde", async () => {
+  const { hicbiriKasadaYok } = await import("../src/lib/perakende/sayim-onay");
+  const yok = satir(3, { kasadaYok: true, beklenen: 0 });
+  const sayilmayan = satir(null, { sayilmadi: true, beklenen: 4 });
+  assert.equal(hicbiriKasadaYok([yok, yok, sayilmayan]), true);
+  assert.equal(hicbiriKasadaYok([yok, satir(0)]), false, "biri kasada");
+  assert.equal(hicbiriKasadaYok([sayilmayan]), false, "sayılmış satır yok");
+  assert.equal(hicbiriKasadaYok([]), false);
+  const o = { durum: "incelemede", sayilmayan: 0, karar: null };
+  assert.equal(onayDugmesiEtkin(o), true);
+  assert.equal(onayDugmesiEtkin({ ...o, hicbiriKasadaYok: true }), false);
+  assert.equal(onayDugmesiEtkin({ ...o, sayilmayan: 2, karar: "sifirla", hicbiriKasadaYok: true }), false);
+  assert.equal(onayMetinleri("tr").kasadaYokSatiri(3), "3 ürün kasada yok: adedi yazılmaz");
+  assert.equal(onayMetinleri("en").kasadaYokSatiri(3), "3 products are not at the till: their quantity will not be saved");
+  const { magazaHata, magazaIngilizcesi } = await import("../src/lib/perakende/hata-metin");
+  const tr = magazaHata.tr.belge.onay.hicbiriKasadaYok;
+  assert.ok(tr.includes(`“${onayMetinleri("tr").saymayaDevam}”`), "düğmenin adı ekrandaki gibi");
+  assert.equal(magazaIngilizcesi(tr), magazaHata.en.belge.onay.hicbiriKasadaYok);
+});
+
+test("kasa ne kadar sürer: yarım saate kadar olağan, sonra kasa kapalı olabilir; iki dilde", async () => {
+  const { KasaSuresi } = await import("../src/components/magaza/kasa-suresi");
+  const { kasaBeklemesi } = await import("../src/lib/perakende/sayim-onay");
+  const an = "2026-12-01T09:00:00.000Z";
+  const t = Date.parse(an);
+  assert.deepEqual([kasaBeklemesi(an, t + 5 * 60_000), kasaBeklemesi(an, t + 30 * 60_000), kasaBeklemesi(an, t + 31 * 60_000), kasaBeklemesi(null, t), kasaBeklemesi("x", t)], ["olagan", "olagan", "gecikti", null, null]);
+  const ciz = (dil: "tr" | "en", dk: number) => renderToStaticMarkup(createElement(KasaSuresi, { an, dil, simdi: t + dk * 60_000 }));
+  assert.match(ciz("tr", 5), /Kasa açıksa birkaç dakika sürer; en çok 10 dakika/);
+  assert.doesNotMatch(ciz("tr", 5), /çevrimdışı/);
+  assert.match(ciz("tr", 45), /Kasa bilgisayarı kapalı ya da çevrimdışı olabilir/);
+  assert.match(ciz("en", 45), /Takes a few minutes while the till is on, 10 at most.*The till may be off or offline/);
+  for (const dosya of ["src/app/panel/magaza/sayim/[id]/page.tsx", "src/app/panel/magaza/_fis/belge.tsx"]) assert.match(readFileSync(join(import.meta.dirname, "..", dosya), "utf8"), /<KasaSuresi an=\{an\} dil=\{dil\} \/>/);
+});

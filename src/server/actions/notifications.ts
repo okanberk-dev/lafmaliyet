@@ -35,7 +35,7 @@ import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { kasaBell } from "@/server/bell/kasa";
 import { magazaBell } from "@/server/bell/magaza";
 import { kasaSurumBell } from "@/server/asilpos/kasa-surum";
-import { asilposAnahtarBell, asilposRejectionBell } from "@/server/bell/asilpos";
+import { asilposAnahtarBell, asilposRejectionBell, mudurRetBell } from "@/server/bell/asilpos";
 import { opsBell } from "@/server/bell/ops";
 import { vardiyaBell } from "@/server/bell/vardiya";
 import { newDeviceBellRows } from "@/server/auth/new-device";
@@ -641,11 +641,12 @@ async function bellRows(): Promise<PanelNotification[]> {
   // alertsNewDevice sorgusuz boş döner); Sistem başlığında
   // Mağaza belgelerinin onayı (src/server/bell/magaza.ts): yönetici ve mağazanın müdürü; personelde ve kapsamda mağaza
   // yokken (Tuzla, Marina) sorgusuz boş, Onaylar başlığında reçete önerilerinin ardından
+  // Reddedilen gün sonu mağaza müdüründe tek satır, ayrıntısız (mudurRetBell, Kasa başlığında); öbür kişilerde sorgusuz boş
   const [mine, recipes, cash, kontrol, ops, devices, magaza] = await Promise.all([
     safe("hatirlatici", reminderNotifications(user)),
     // yönetici-kapsamı: isletme reçete önerileri
     safe("recete", user.role !== "admin" || isletme ? recipeNotifications(user) : yok),
-    safe("kasa", kasaBell(user, onFailed)),
+    Promise.all([safe("kasa", mudurRetBell(user)), safe("kasa", kasaBell(user, onFailed))]).then((x) => x.flat()),
     safe("kontrol", checklistNotifications(user)),
     safe("operasyon", opsBell(user, onFailed)),
     safe("guvenlik", newDeviceBellRows(user)),

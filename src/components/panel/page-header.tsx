@@ -21,6 +21,7 @@ export function PageHeader({
   description,
   more,
   meta,
+  toplam,
   actions,
   path,
   role = "admin",
@@ -34,6 +35,8 @@ export function PageHeader({
   more?: string;
   /** Açıklamanın altında tek satır (ör. satış kaynağı) */
   meta?: ReactNode;
+  /** "Tümü"nün toplamına girmeyen şubeler (toplamda-yok.tsx); satırı kendisi çizer, yoksa hiçbir şey */
+  toplam?: ReactNode;
   actions?: ReactNode;
   /** Ekranın adresi: bağlam satırı rolün ağacından (contextLineOf); üst düzey ekranda çizilmez */
   path?: string;
@@ -64,6 +67,7 @@ export function PageHeader({
             </p>
           ) : null}
           {meta ? <p className="mt-1 text-xs text-ink-mute">{meta}</p> : null}
+          {toplam}
         </div>
         {actions ? <div className="no-print flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

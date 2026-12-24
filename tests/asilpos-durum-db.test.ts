@@ -21,7 +21,7 @@ import postgres from "postgres";
 
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import { DURUM_ANAHTARI, SUBE_AYAR_GRUBU, TEL_KAYNAK, ZIL_ONEKI } from "../src/lib/asilpos/eski-adlar";
-import { asilposCardSummary, type AsilposState } from "../src/lib/asilpos/status";
+import { asilposCardSummary, stateKeysOf, type AsilposState } from "../src/lib/asilpos/status";
 import { STEP_UP_REQUIRED, WRONG_PASSWORD } from "../src/lib/step-up";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
@@ -307,6 +307,53 @@ describe("AsilPOS durumu ve onarımı: veritabanında", { skip: !SERVER_URL && "
     // Bir hafta sonra zilden düşer (kart göstermeye devam eder)
     assert.deepEqual(await rows(new Date(NOW.getTime() + 8 * 86_400_000)), []);
     assert.equal(asilposCardSummary(await status.loadAsilposCard(db, "marina", new Date(NOW.getTime() + 8 * 86_400_000))).dayRejections.length, 3);
+  });
+
+  test("zil: Türk lirası olmayan mağazanın reddi şubenin kendi sayfasına götürür; müdürü ayrıntısız tek satır görür, kafe müdürü görmez", async () => {
+    const magaza = { id: "ornekmagaza", name: "Örnek Mağaza", kind: "fiziksel" as const, posSource: "asilpos" as const, active: true, sortOrder: 90, features: [], country: "KE", currency: "KES", businessType: "perakende" as const, sector: "ev_yasam", locale: "en" as const };
+    await db.insert(s.branches).values(magaza);
+    try {
+      const ret = (date: string) => ({ at: NOW.toISOString(), status: 409, error: "z_conflict", date, field: null, zNo: 7, sentZNo: 8, clearedAt: null });
+      // Panelde Z 7 kayıtlı: çakışan gün açık ret (günü yoksa "silindi" sayılır)
+      await send(push("2026-11-07", 7), { now: later(-60) });
+      const { id: _id, ...gun } = (await reportOf("2026-11-07")) as { id?: number } & typeof s.posDayReports.$inferSelect;
+      await db.insert(s.posDayReports).values({ ...gun, branchId: "ornekmagaza" });
+      await db.update(s.posDayReports).set({ receivedAt: later(-60) });
+      await db.delete(s.integrationState);
+      for (const id of ["ornekmagaza", "marina"]) {
+        await core.writeAsilposSwitchDay(db, users.admin, id, "2026-11-06", "2026-11-12");
+        await db.insert(s.integrationState).values({ key: stateKeysOf(id).write, value: { rejections: { "2026-11-07": ret("2026-11-07"), "2026-11-08": { ...ret("2026-11-08"), error: "wrong_branch" } } } });
+      }
+      const rows = await bell.asilposRejectionBell(db, later(1));
+      assert.deepEqual(
+        [...new Set(rows.map((r) => r.href))].sort(),
+        ["/panel/ayarlar?sube=marina#asilpos", "/panel/subeler/ornekmagaza#asilpos"],
+      );
+      const m = rows.find((r) => r.href.startsWith("/panel/subeler/") && r.id.includes("z_conflict"))!;
+      assert.match(m.body, /şubenin sayfasındaki AsilPOS kartında/);
+      assert.doesNotMatch(m.body, /Ayarlar/);
+      assert.match(rows.find((r) => r.href.startsWith("/panel/ayarlar") && r.id.includes("z_conflict"))!.body, /Ayarlar › AsilPOS'ta bu günün/, "Türk lirası şubesinin metni aynı");
+      const kutuk = async () => (await db.select().from(s.branches)) as never;
+      const mudur = (branchId: string, locale: "tr" | "en" | null = null) => bell.mudurRetBell({ role: "manager", branchId, locale } as never, db, later(1), kutuk);
+      assert.deepEqual(
+        (await mudur("ornekmagaza")).map((r) => [r.title, r.body, r.href, r.group]),
+        [["The till’s end of day was not accepted by the panel", "Tell the administrator; you can go on selling", "/panel/kasa", "kasa"]],
+      );
+      assert.equal((await mudur("ornekmagaza", "tr"))[0].title, "Kasanın gün sonu panele yazılamadı", "kişinin seçtiği dil");
+      assert.deepEqual(await mudur("marina"), [], "kafe müdürü");
+      assert.deepEqual(await bell.mudurRetBell({ role: "staff", branchId: "ornekmagaza" }, db, later(1), kutuk), [], "personel");
+      assert.deepEqual(
+        await bell.mudurRetBell({ role: "manager", branchId: "ornekmagaza" }, db, later(1), async () => {
+          throw new Error("kütük okunamadı");
+        }),
+        [],
+      );
+    } finally {
+      await db.delete(s.posDayReports).where(eq(s.posDayReports.branchId, "ornekmagaza"));
+      await db.delete(s.activityLog);
+      await db.delete(s.branchSettings).where(eq(s.branchSettings.branchId, "ornekmagaza"));
+      await db.delete(s.branches).where(eq(s.branches.id, "ornekmagaza"));
+    }
   });
 
   test("AsilPOS panelin Z'sini yeniden gönderince (200) o günün 409'u kapanır: kart doğru kaydı silmeyi önermez", async () => {

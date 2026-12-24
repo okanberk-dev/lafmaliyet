@@ -6,6 +6,7 @@ import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
+import { ToplamdaYok } from "@/components/panel/toplamda-yok";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoTip, PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
@@ -76,7 +77,7 @@ async function BranchCompareContent({ searchParams }: { searchParams: PageProps<
   if (!data) {
     return (
       <>
-        <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} />
+        <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} toplam={<ToplamdaYok path={PATH} />} />
         <BranchViewChip area="karsilastirma" className="mb-4" />
         <EmptyState icon={<Store />} {...(await compareEmpty())} />
       </>
@@ -84,7 +85,7 @@ async function BranchCompareContent({ searchParams }: { searchParams: PageProps<
   }
   return (
     <>
-      <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} />
+      <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} toplam={<ToplamdaYok path={PATH} />} />
       <BranchViewChip area="karsilastirma" className="mb-4" />
       {data.branches.length < 2 && !data.only ? (
         <Notice tone="neutral" size="sm" className="mb-4" title="Tek şube açık">

@@ -475,6 +475,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Kişinin dili denemeleri: kendi deneme mağazalarının ürünlerini yazar (yerel veritabanı)
     "scripts/dil-e2e-ortak.ts",
     "scripts/dil-magaza-e2e.ts",
+    // Açılış adımlarının tarayıcı denemesi: kendi deneme mağazasına stok kodlu ürün yazar (yerel veritabanı)
+    "scripts/magaza-acilis-e2e.ts",
     // Menü ucunda mağaza kalemi (KP-22): kataloğun kasaya giden okuması (alış maliyeti ve KRA alanları seçilmez) ve menü
     // ucunun çekirdeği. Çekirdek okumayı yalnız iş türü perakende olan şubede çağırır; kafe dalında perakende_ tablolarına
     // sorgu yok (tests/perakende-kasa-menu-db.test.ts sorgu günlüğüyle) ve Tuzla ile Marina'nın menü yanıtı aynı dosyalarla
@@ -580,4 +582,18 @@ test("şube profili kilidi kataloğu öbür kilitlerden sonra sorar (kataloğu o
   const katalog = src.indexOf("if (katalogKilidi && (await katalogSatiriVar(mevcut.id, db))) throw new UserError(KATALOG_KILIDI);");
   assert.ok(para > 0 && katalog > para, "katalog kilidi para kaydı kilidinden sonra");
   assert.match(src, /const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";/);
+});
+
+test("kategori yazımı: var olan seviyenin yazımı alınır; Türkiye'de Türkçe harf kuralı; çift yazımda birebir ya da çok ürünlü", async () => {
+  const { KategoriYazimi } = await import("../src/lib/perakende/katalog");
+  const ke = new KategoriYazimi([{ yol: "Bedroom > Bed Linen", n: 5 }, { yol: "bathroom", n: 1 }, { yol: "Bathroom", n: 3 }, { yol: null, n: 9 }], "KE");
+  assert.equal(ke.uydur("BEDROOM >  bed linen > Sheets"), "Bedroom > Bed Linen > Sheets");
+  assert.equal(ke.uydur("BATHROOM > Mats"), "Bathroom > Mats", "ürünü çok olan");
+  assert.equal(ke.uydur("bathroom"), "bathroom", "birebir yazım kalır");
+  assert.equal(ke.uydur("Kitchen > Bed linen"), "Kitchen > Bed linen", "başka kategorinin altı karışmaz");
+  assert.equal(ke.uydur("KITCHEN"), "KITCHEN");
+  assert.equal(ke.uydur(null), null);
+  const tr = new KategoriYazimi([{ yol: "Işık > İç Giyim" }], "TR");
+  assert.equal(tr.uydur("IŞIK > iç giyim"), "Işık > İç Giyim");
+  assert.equal(tr.uydur("İşik"), "İşik", "ı ile i ayrı harf");
 });

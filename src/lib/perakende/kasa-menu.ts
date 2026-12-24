@@ -24,7 +24,10 @@ import { gecerliKdvKodu, kdvOrani, magazaVergisi } from "./vergi";
  * - Fiyatı 0 olan, vergi kodu tanınmayan ve KDV'si belirsiz ürün gönderilmez; nedeniyle döner, okuma günlüğe yazar.
  * - Mağaza alanları (barkod, stok kodu, grup, nitelikler, birim, vergi kodu, liste fiyatı) yalnız doluyken yazılır; vergi
  *   kodu yalnız kodlu vergili ülkede (Kenya). KRA
- *   alanları gitmez (eTIMS dalgası). Alış maliyeti bu dosyaya hiç girmez: girdi türünde yok.
+ *   alanları gitmez (eTIMS dalgası).
+ * - Az kalan eşiği (`azEsigi`): ürününki (0 da), yoksa mağazanın seçtiği; ikisi de yoksa alan yok (panelin varsayılanı
+ *   kasanınkiyle aynı sayı; az-kalan.ts). Eşiği değiştiren yazım ürünün `rev`'ini artırmaz ama menü işaretini oynatır.
+ *   Alış maliyeti bu dosyaya hiç girmez: girdi türünde yok.
  */
 
 /** Kasanın kategori adı sınırı (60 harf) */
@@ -51,6 +54,8 @@ export interface PerakendeKasaSatiri {
   arsivde: boolean;
   rev: number;
   updatedAt: string | null;
+  /** Ürünün kendi az kalan eşiği (0: hiç az kalan sayılmaz); null ya da yoksa mağazanınki geçer */
+  azEsigi?: number | null;
 }
 
 /** Kasaya gönderilmeyen ürün ve nedeni (günlük için) */
@@ -118,11 +123,11 @@ export function kategorisizAdi(dil: string | null): string {
 /**
  * Şubenin kataloğundan menü ucunun içeriği. Kalemler kimlik sırasıyla; kategoriler yollarının sırasıyla (kategorisiz en
  * sonda). Yalnız gönderilen kalemlerin kategorileri listede. `vergiVarsayilani`: mağazanın seçtiği varsayılan KDV kodu
- * (şube ayarı `magaza.kdv`; seçilmemişse null)
+ * (şube ayarı `magaza.kdv`; seçilmemişse null). `azVarsayilan`: mağazanın seçtiği az kalan eşiği (seçilmemişse null)
  */
 export function perakendeMenuIcerigi(
   satirlar: readonly PerakendeKasaSatiri[],
-  sube: { country: string | null; locale: string | null; vergiVarsayilani?: string | null },
+  sube: { country: string | null; locale: string | null; vergiVarsayilani?: string | null; azVarsayilan?: number | null },
 ): { content: PosMenuContent; atlanan: AtlananPerakendeKalemi[] } {
   const items: PosMenuItem[] = [];
   const atlanan: AtlananPerakendeKalemi[] = [];
@@ -140,6 +145,7 @@ export function perakendeMenuIcerigi(
     const category = perakendeKategoriAnahtari(r.kategoriYolu);
     if (!yollar.has(category)) yollar.set(category, r.kategoriYolu || null);
     const nitelikler = Array.isArray(r.nitelikler) ? r.nitelikler.map((n) => ({ name: n.name, value: n.value })) : [];
+    const azEsigi = r.azEsigi ?? sube.azVarsayilan;
     items.push({
       id: perakendeKalemKimligi(r.id),
       rev: r.rev,
@@ -160,6 +166,7 @@ export function perakendeMenuIcerigi(
       ...(r.satisBirimi ? { birim: r.satisBirimi } : {}),
       ...(vergi.taxCode ? { taxCode: vergi.taxCode } : {}),
       ...(r.listeFiyati != null ? { listPriceMinor: r.listeFiyati } : {}),
+      ...(azEsigi != null ? { azEsigi } : {}),
     });
   }
   const adli = [...yollar].filter((x): x is [string, string] => x[1] !== null).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));

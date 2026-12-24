@@ -216,9 +216,10 @@ export async function loadAsilposBankPos(date: string, db: DB = getDb(), branchI
  * Günün AsilPOS ayrıntısı (Faz 2; src/lib/asilpos/gun-ayrinti.ts), yalnız yöneticinin gün görünümü okur: yazarkasadan
  * geçmeyen, ödeme iptalleri, iptal edilen kalemler, yazarkasa Z no, KDV dökümü, gönderim sırası ve düzeltme; kaç kez
  * gönderildiği sürüm geçmişinden (pos_day_revisions). Gün gelmediyse ya da Z okunamıyorsa null; eski AsilPOS'un gününde
- * bölümler boş. `dil`: ekranın dili (bölüm başlıkları, etiketler, tutar ve gün yazımı)
+ * bölümler boş. `dil`: ekranın dili (bölüm başlıkları, etiketler, tutar ve gün yazımı). `turkiyeCihazi`: false
+ * iken yazarkasa satırları ve başlığı yok (`loadCihazsizGunAyrintisi`)
  */
-export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branchId?: string, dil: Dil = "tr"): Promise<(AsilposDayDetail & { sends: number }) | null> {
+export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branchId?: string, dil: Dil = "tr", turkiyeCihazi = true): Promise<(AsilposDayDetail & { sends: number }) | null> {
   const sube = branchId ?? (await currentTillBranch());
   const where = and(eq(s.posDayReports.date, date), eq(s.posDayReports.branchId, sube));
   const [[row], sends] = await Promise.all([
@@ -258,6 +259,7 @@ export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branc
     // Şirket kartı (kasa hareketlerinden ayrı): saklı liste ve Aylık harcamalar'daki kayıtlar
     companyCard: await loadCardExpenseLines(db, date, sube, row.companyCardExpenses ? sh.companyCardExpenses.parse(row.companyCardExpenses) : undefined),
     okc: okcOf(row.okc) ?? undefined,
+    ...(turkiyeCihazi ? {} : { turkiyeCihazi: false }),
     collections: row.collections ? sh.collections.parse(row.collections) : undefined,
     shiftCounts: row.shiftCounts ? sh.shiftCounts.parse(row.shiftCounts) : undefined,
     discountLines: row.discountLines ? sh.discountLines.parse(row.discountLines) : undefined,
@@ -265,3 +267,6 @@ export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branc
   }, ortakBicim(dil).paraBicimi((await kayitParasi(sube)).birim), dil);
   return { ...detail, sends: Number(sends[0]?.n ?? 0) };
 }
+
+/** Türkiye'nin cihazı olmayan şubenin gün ayrıntısı: yazarkasa satırları ve başlığı yok (`turkiyeCihaziOf`; ekran `view.turkiyeCihazi` ile seçer) */
+export const loadCihazsizGunAyrintisi = (date: string, sube: string, dil: Dil, db: DB = getDb()) => loadAsilposDayDetail(date, db, sube, dil, false);

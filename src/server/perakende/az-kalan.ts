@@ -6,6 +6,7 @@ import { STORE_LOW_STOCK_GROUP } from "@/lib/branch-settings/groups";
 import { AZ_VARSAYILAN_HATASI, magazaAzEsigiGecerli, STOK_AZ_ESIGI } from "@/lib/perakende/az-kalan";
 import { logSetting, putBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { touchBranchMenu } from "@/server/menu/sale-items";
 import { UserError } from "@/server/user-error";
 
 import { kapi, subeKilitle, type KatalogKisisi } from "./katalog";
@@ -13,8 +14,8 @@ import { kapi, subeKilitle, type KatalogKisisi } from "./katalog";
 /**
  * Mağazanın varsayılan az kalan eşiği (docs/MAGAZA-STOK.md › Az kalan eşiği; şube ayarı `magaza.az-kalan`): kendi eşiği
  * yazılmamış ürünler bununla az kalan sayılır. Okuma mağaza kapısından geçmiş ekranlarda (Stok özeti, ürün formu, toplu
- * işlem); kafede hiç okunmaz. Yazma `katalog.yonet` ile, yalnız kişinin kendi mağazasında. Kasaya gitmez: menü işareti
- * oynamaz, kasa ürün çekmez.
+ * işlem); kafede hiç okunmaz. Yazma `katalog.yonet` ile, yalnız kişinin kendi mağazasında. Kasaya menü
+ * kaleminin `azEsigi` alanıyla gider: varsayılan değişince menü işareti aynı işlemde oynar, ürünlerin sürümü artmaz.
  */
 
 type Exec = DB | Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -57,6 +58,7 @@ export async function magazaAzVarsayilaniYaz(kisi: KatalogKisisi, subeId: string
     const once = await azVarsayilaniOku(tx, b.id);
     if (once.esik === esik) return { degisti: false, esik };
     await putBranchSetting(tx, STORE_LOW_STOCK_GROUP, b.id, { varsayilan: esik }, kisi.name);
+    await touchBranchMenu(tx, [b.id]);
     await logSetting(tx, { id: kisi.id, name: kisi.name }, "Şube ayarı", `${b.name} · ${STORE_LOW_STOCK_GROUP.label}: ${once.esik} → ${esik}`, b.id);
     return { degisti: true, esik };
   });

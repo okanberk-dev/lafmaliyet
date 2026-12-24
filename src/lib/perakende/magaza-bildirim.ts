@@ -44,6 +44,9 @@ export interface MagazaBildirimMetinleri {
   cikisGovde: (n: number) => string;
   /** Telefon bildiriminin çıkış başlığı (tek belge) */
   cikisBaslik: string;
+  /** Reddedilen gün sonunun müdüre satırı (gunSonuRetSatirlari) */
+  gunSonuYazilamadi: string;
+  gunSonuYazilamadiGovde: string;
   /** Zilin `onay` grubunun başlığı (onayGrubuBasligi) */
   onaylar: string;
   isteklerim: string;
@@ -54,6 +57,8 @@ export const MAGAZA_BILDIRIM_METINLERI = katalog<MagazaBildirimMetinleri>("mağa
     sayimGovde: "Kasa farkı hesapladı; farkı inceleyip onaylayın.",
     cikisGovde: () => "Okutulan ürünleri denetleyip tamamlayın.",
     cikisBaslik: "Stok çıkışı tamamlanmanızı bekliyor",
+    gunSonuYazilamadi: "Kasanın gün sonu panele yazılamadı",
+    gunSonuYazilamadiGovde: "Yöneticiye haber verin; satış sürer",
     onaylar: "Onaylar",
     isteklerim: "İsteklerim",
   },
@@ -61,6 +66,8 @@ export const MAGAZA_BILDIRIM_METINLERI = katalog<MagazaBildirimMetinleri>("mağa
     sayimGovde: "The till has worked out the differences; review and approve them.",
     cikisGovde: (n) => (n === 1 ? "Check the scanned items and complete it." : "Check the scanned items and complete them."),
     cikisBaslik: "A stock removal is waiting for you to complete it",
+    gunSonuYazilamadi: "The till’s end of day was not accepted by the panel",
+    gunSonuYazilamadiGovde: "Tell the administrator; you can go on selling",
     onaylar: "Approvals",
     isteklerim: "My requests",
   },
@@ -152,4 +159,14 @@ export function magazaPushMetni(o: { tur: "sayim" | "cikis"; belgeId: number; su
     url: subeliYol(`${sayim ? MAGAZA_SAYIM_YOLU : MAGAZA_STOK_CIKISI_YOLU}/${o.belgeId}`, o.subeId),
     tag: `magaza-belge-${o.belgeId}`,
   };
+}
+
+/**
+ * Müdüre reddedilen gün sonunun satırı: kaç ret olursa olsun tek satır, nedensiz ve günsüz. Kimlik en yeni retten: yeni bir
+ * gün reddedilince satır yeniden okunmamış olur (`retler` en yeni gün önce; src/lib/asilpos/status.ts rejectionBells)
+ */
+export function gunSonuRetSatirlari(retler: readonly { id: string }[], dil: Dil) {
+  if (!retler.length) return [];
+  const m = MAGAZA_BILDIRIM_METINLERI(dil);
+  return [{ id: `mudur-${retler[0].id}`, kind: "danger" as const, title: m.gunSonuYazilamadi, body: m.gunSonuYazilamadiGovde, timeLabel: "", unread: true, href: "/panel/kasa", group: "kasa" as const }];
 }

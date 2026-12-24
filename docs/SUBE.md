@@ -420,6 +420,11 @@ kullanılmaz. Kasadan çıkan isteğinin olası tekrar araması da isteğin para
 şubenin satırı, yabancı şubenin isteğinde işletme geneli gider tekrar sayılmaz. Veritabanında para kapsamı testleri ve Kenya
 altınları denetler (`tests/para-kapsami-db.test.ts`, `tests/para-kapsami-yok-db.test.ts`, `tests/para-altin-kenya-*-db.test.ts`).
 
+**Toplamda olmayan şube söylenir:** "Tümü" seçiliyken Genel bakış, Kasa raporu ve Raporlar'da dönem satırının altında "Toplamda
+yok: Nairobi (Kenya şilini)" yazar; ada basınca o şube seçilir (`ToplamdaYok`): aynı ekran, orada kapalıysa (Şube
+karşılaştırma, İşçilik / ciro) şubenin Genel bakış'ı açılır. Yalnız açık bir yabancı para birimli şube varken ve onu
+görebilen kişide. Kaçak raporu bu satırı yazmaz: orada her şube zaten kendi bölümündedir.
+
 ### Ekran dışı çıktılar (P6, 9 Aralık 2026)
 
 E-postalar, Claude bağlantısının (MCP) ve asistanın araçları, asistanın işlem kartları, indirilen dosyalar ve cihaz

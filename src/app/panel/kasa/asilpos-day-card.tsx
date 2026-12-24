@@ -11,9 +11,9 @@ import { kasaFormMetin } from "./form-metin";
  * Yöneticinin Kasa gün görünümünde AsilPOS gününün ayrıntısı (Faz 2, 23 Kasım 2026; src/lib/asilpos/gun-ayrinti.ts):
  * yazarkasadan geçmeyen ödemeler, ödeme iptalleri (tahsilat iptalleri ayrı bölümde, `sections`'ta), iptal edilen kalemler (hazırlanmış zayi, hazırlanmamış bilgi), yazarkasa
  * Z no, KDV dökümü, gönderim sırası ve düzeltmenin nedeni. Eski AsilPOS'un gününde (bölüm yok) kart görünmez. Pavo'nun hata
- * kodu Pavo kartında. Sunucu bileşeni.
+ * kodu Pavo kartında. Türkiye'nin cihazı beklenmeyen şubede (`turkiyeCihazi` false) açıklama da yazarkasa demez. Sunucu bileşeni.
  */
-export function AsilposDayCard({ detail, dil = "tr" }: { detail: AsilposDayDetail & { sends: number }; dil?: Dil }) {
+export function AsilposDayCard({ detail, dil = "tr", turkiyeCihazi = true }: { detail: AsilposDayDetail & { sends: number }; dil?: Dil; turkiyeCihazi?: boolean }) {
   const m = kasaFormMetin(dil);
   // Önceki gün iadeleri (KP-17a) aynı ekranda kendi kartında (iade-card.tsx): burada yinelenmez
   const iadeler = [iadeOzetBasligi(dil), iadeBelgeBasligi(dil)];
@@ -22,7 +22,7 @@ export function AsilposDayCard({ detail, dil = "tr" }: { detail: AsilposDayDetai
   const sends = detail.sends > 1 ? m.asilposDayCard.kezGonderildiPaneldeSon(detail.sends) : null;
   return (
     <Card>
-      <CardHeader icon={<Store />} title={m.asilposDayCard.asilposGunSonuAyrintisi} description={m.asilposDayCard.yazarkasadanGecmeyenOdemeler} />
+      <CardHeader icon={<Store />} title={m.asilposDayCard.asilposGunSonuAyrintisi} description={turkiyeCihazi ? m.asilposDayCard.yazarkasadanGecmeyenOdemeler : m.asilposDayCard.iptallerKasaHareketleri} />
       <div className="space-y-3 px-5 pb-5 text-sm">
         {detail.correction ? <Notice tone="warn" title={detail.correction} text={sends ?? undefined} /> : sends ? <p className="text-ink-mute">{sends}</p> : null}
         {sections.map((sec) => (

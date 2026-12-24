@@ -310,6 +310,16 @@ test("sayfalama: r kimlikleri sayı sırasıyla; nextAfter rakam (kurulu kasa ya
   assert.equal(new Set([...s1.items, ...s2.items].map((i) => i.id)).size, 3500);
 });
 
+test("az kalan eşiği kalemde: ürününki (0 da), yoksa mağazanın seçtiği; ikisi de yoksa alan yok; başka hiçbir alan değişmez", () => {
+  const satirlar = [satir({ id: 1 }), satir({ id: 2, azEsigi: null }), satir({ id: 3, azEsigi: 0 }), satir({ id: 4, azEsigi: 12 })];
+  const kur = (azVarsayilan?: number | null) => perakendeMenuIcerigi(satirlar, { country: "KE", locale: "en", ...(azVarsayilan === undefined ? {} : { azVarsayilan }) }).content.items;
+  assert.deepEqual(kur().map((i) => ("azEsigi" in i ? i.azEsigi : "yok")), ["yok", "yok", 0, 12]);
+  assert.deepEqual(kur(null), kur());
+  assert.deepEqual(kur(7).map((i) => i.azEsigi), [7, 7, 0, 12]);
+  const esiksiz = (l: PosMenuItem[]) => l.map((i) => ({ ...i, azEsigi: undefined }));
+  assert.deepEqual(esiksiz(kur(7)), esiksiz(kur()));
+});
+
 test("kaynak: katalog ve içe aktarmanın her yazım yolu menü işaretini aynı işlemde oynatır; okuma maliyeti seçmez", () => {
   const katalog = read("src/server/perakende/katalog.ts");
   const parca = (bas: string, son: string) => katalog.slice(katalog.indexOf(bas), katalog.indexOf(son));
@@ -334,8 +344,8 @@ test("kaynak: katalog ve içe aktarmanın her yazım yolu menü işaretini aynı
   const uygula = ice.slice(ice.indexOf("export async function iceAktarmaUygula"), ice.indexOf("async function planiYaz"));
   assert.ok(uygula.indexOf("await planiYaz(") < uygula.indexOf("await touchBranchMenu(tx, [guncel.id], at);"), "içe aktarma uygulaması");
   const geri = ice.slice(ice.indexOf("export async function iceAktarmaGeriAl("), ice.indexOf("// ---------------------------------------------------------------- Okumalar"));
-  // Yalnız az kalan eşiği geri dönen aktarmada (ve yazımı olmayanda) oynamaz: boş listede `every` doğrudur
-  assert.match(geri, /if \(!yazilan\.every\(geriYalnizEsik\)\) await touchBranchMenu\(tx, \[guncel\.id\], at\);/, "geri alma: yazım varsa");
+  // Yazımı olmayan geri almada oynamaz; az kalan eşiği de kalemde gittiğinden yalnız eşik dönse de oynar
+  assert.match(geri, /if \(yazilan\.length\) await touchBranchMenu\(tx, \[guncel\.id\], at\);/, "geri alma: yazım varsa");
   assert.equal([...ice.matchAll(/await touchBranchMenu\(/g)].length, 2);
   // Perakende ürün tablosuna başka yazan dosya yok (yeni yazım yolu işareti de oynatmalı)
   const yazanlar = kaynaklar("src").filter((f) => {

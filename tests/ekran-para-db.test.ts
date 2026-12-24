@@ -34,6 +34,7 @@ import { dateTR, tl } from "../src/lib/format";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
 import { ekranTipteAcik, tipKapaliMetni, tipliEkran } from "../src/lib/sube-tipi";
 import { BASKA_PARA_KAYDI, YABANCI_KAR_HEDEFI, YABANCI_PNL_HUCRESI } from "../src/lib/yabanci-rapor";
+import { stateKeysOf } from "../src/lib/asilpos/status";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.EKRAN_PARA_TEST_DATABASE_URL;
@@ -469,6 +470,31 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
     const r = await karaoke.startKaraokeTimer({ minutes: 30, label: "Kanıt", guests: 2, force: true });
     assert.equal(hata(r), null);
     assert.equal(hata(await karaoke.endKaraokeSession((r as { data: { id: number } }).data.id)), null);
+  });
+
+  test("zil ve şube sayfası: Nairobi'nin reddedilen gün sonu mağaza seçiliyken de görünür, açık sayfaya götürür; günler ve retler orada", async () => {
+    const dun = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const ret = { at: new Date().toISOString(), status: 400, error: "invalid", date: dun, field: "z", zNo: null, sentZNo: null, clearedAt: null };
+    const key = stateKeysOf("nairobi").write;
+    const { writeAsilposSwitchDay } = await import("../src/server/asilpos/admin");
+    await writeAsilposSwitchDay(db, { id: adminId, name: "Yönetici", email: "yonetici@ornek.com", role: "admin" } as never, "nairobi", dun, dun);
+    await db.insert(s.integrationState).values({ key, value: { rejections: { [dun]: ret } } });
+    try {
+      for (const sube of ["nairobi", null]) {
+        await oturum(sube);
+        const rows = (await notifications.loadPanelNotifications()).filter((n) => n.title.includes("gün sonu alınamadı"));
+        assert.deepEqual(rows.map((n) => n.href), ["/panel/subeler/nairobi#asilpos"], sube ?? "Tümü");
+        assert.ok(ekranParadaAcik(rows[0].href, "KES", KES[0]), "götürdüğü sayfa bu para biriminde açık");
+      }
+      await oturum("nairobi");
+      const { SubeKasaDurumu } = await import("../src/app/panel/subeler/[id]/kasa-durumu");
+      const yazi = metin(await SubeKasaDurumu({ branchId: "nairobi" }));
+      assert.match(yazi, /reddedildi/);
+      assert.doesNotMatch(yazi, /₺|KDV/);
+    } finally {
+      await db.delete(s.integrationState).where(eq(s.integrationState.key, key));
+      await db.delete(s.branchSettings).where(eq(s.branchSettings.branchId, "nairobi"));
+    }
   });
 
   test("zil: şube kütüğü bir kez okunur (Tümü, Tuzla, Nairobi)", async () => {

@@ -19,6 +19,8 @@ export const kabukMetin = katalog("kabuk", {
     sube: {
       ad: "Şube",
       tumu: "Tümü",
+      /** "Tümü"nün toplamına girmeyen şubeler (toplamda-yok.tsx) */
+      toplamdaYok: "Toplamda yok:",
       /** Seçicideki para birimi grupları (src/lib/sube-tipi.ts PARA_BIRIMI_GRUP_ADI) */
       para: { TRY: "Türk lirası", KES: "Kenya şilini" } as Record<string, string>,
       firmaGeneli: (n: number) => `${n} ekran firma geneli · Hesabım`,
@@ -80,6 +82,7 @@ export const kabukMetin = katalog("kabuk", {
     sube: {
       ad: "Branch",
       tumu: "All branches",
+      toplamdaYok: "Not in the total:",
       para: { TRY: "Turkish lira", KES: "Kenyan shilling" },
       firmaGeneli: (n) => `${n} ${n === 1 ? "screen" : "screens"} company-wide · My account`,
       etiket: "Branch:",

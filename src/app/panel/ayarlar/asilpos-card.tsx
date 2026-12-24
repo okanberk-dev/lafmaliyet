@@ -8,19 +8,19 @@ import { InfoTip } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { dateTimeTR, money, num } from "@/lib/format";
 import { durumMetni, hedefUyumlu, KASA_RAPORU_GUN } from "@/lib/asilpos/anahtar-uyumu";
-import { clearedText, isUnverifiedAfterOk, asilposCardSummary, rejectionText, unverifiedText } from "@/lib/asilpos/status";
+import { asilposCardSummary } from "@/lib/asilpos/status";
 import { dayMonthYearTR } from "@/lib/asilpos/switch";
 import { anaParaSubesi, type BranchRow } from "@/lib/branches";
 import { asilposCardView } from "@/lib/pos-cards";
 import { ulkeOf } from "@/lib/sube-tipi";
-import { longDateTR } from "@/lib/reminders";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
 import { loadAnahtarUyumuKarti, type AnahtarUyumuKarti } from "@/server/asilpos/anahtar-uyumu";
 import { loadAsilposCard, type AsilposCardData } from "@/server/asilpos/status";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import type { ProductOption } from "../satislar/product-picker";
-import { AsilposDayDelete, AsilposKeyTest, AsilposUnmatchedList } from "./asilpos-client";
+import { GelenGunler, KasaRetleri } from "./asilpos-bolumleri";
+import { AsilposKeyTest, AsilposUnmatchedList } from "./asilpos-client";
 import { PosElsewhereCard } from "./pos-elsewhere";
 import { SectionCard } from "./section-card";
 
@@ -30,9 +30,6 @@ const SECRET_SOURCE_TEXT = {
   ortam: "Anahtar sunucunun ayarında.",
   yok: "Anahtar yok.",
 } as const;
-
-/** İmzası doğrulanamayan isteklerin satırı bu kadar gün görünür */
-const UNVERIFIED_DAYS = 14;
 
 /**
  * Ayarlar › AsilPOS (kasa) (docs/ASILPOS.md › Durum ve onarım, Geçiş günü): bağlantının durumu (kurulmadı, bağlı, geçiş
@@ -216,14 +213,6 @@ function TillSection({
   yabanci: { ulke: string } | null;
 }) {
   const sum = asilposCardSummary(data);
-  const { state, today } = data;
-  const linked = data.secretProblem === null;
-  // Bağlantı kapalıyken retler kırmızı değil (özet de saymaz)
-  const rejectTone = linked ? "bad" : "neutral";
-  const undated = sum.undated;
-  const unverified = state.unverified && now.getTime() - Date.parse(state.unverified.lastAt) < UNVERIFIED_DAYS * 86_400_000 ? state.unverified : null;
-  // Sonradan başarılı gönderim geldiyse bağlantı çalışıyor: uyarı değil, soluk bilgi
-  const unverifiedLoud = unverified !== null && isUnverifiedAfterOk(state);
   return (
     <section className="space-y-4" aria-label={branchName ? `AsilPOS · ${branchName}` : undefined}>
         {branchName ? <p className="text-sm font-semibold text-ink">{branchName}</p> : null}
@@ -248,34 +237,7 @@ function TillSection({
           </p>
         </div>
 
-        {sum.dayRejections.map(({ rejection: e, day, status }) =>
-          status === "cleared" ? (
-            <Notice key={e.date} tone={linked ? "warn" : "neutral"} size="sm" title={`AsilPOS'tan Gönder bekleniyor · ${longDateTR(e.date)}`} text={clearedText(e, today)} />
-          ) : (
-            <Notice
-              key={e.date}
-              tone={rejectTone}
-              size="sm"
-              title={`${longDateTR(e.date)} reddedildi · ${dateTimeTR(e.at)} · ${e.status}`}
-              // 409'un çözümü: gün hâlâ reddeden Z ile kayıtlıysa silinebilir
-              action={e.error === "z_conflict" && day && day.zNo === e.zNo ? <AsilposDayDelete branchId={data.branchId} date={e.date} zNo={day.zNo} lines={day.lines} label="Bu günün AsilPOS kaydını sil" /> : undefined}
-            >
-              {rejectionText(e, today)}
-            </Notice>
-          ),
-        )}
-        {undated ? (
-          <Notice
-            tone={undated.fresh ? rejectTone : "neutral"}
-            size="sm"
-            title={`${undated.fresh ? "Son gönderim reddedildi" : "Önceki ret"} · ${dateTimeTR(undated.rejection.at)} · ${undated.rejection.status}`}
-          >
-            {rejectionText(undated.rejection, today)}
-          </Notice>
-        ) : null}
-        {unverified ? (
-          <Notice tone={unverifiedLoud ? "warn" : "neutral"} size="sm" title={`${unverifiedText(unverified)}${unverifiedLoud ? "" : " O günden beri gün sonları geliyor."}`} />
-        ) : null}
+        <KasaRetleri data={data} now={now} />
 
         {/* Geçiş günü burada salt okunur: değiştirmek Yönetim konsolunda (K-C; saveAsilposSwitchDay yalnız konsol oturumuyla) */}
         <div className="space-y-1 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
@@ -285,42 +247,8 @@ function TillSection({
           <KonsolNotu href={anaAdmin ? panelden(`${konsolSubeYolu(data.branchId)}#gecis-gunu`) : null} konu="Geçiş gününü değiştirmek" />
         </div>
 
-        {data.days.length ? (
-          <div className="space-y-2">
-            <p className="text-[13px] font-medium text-ink-soft">
-              Gelen günler{data.totalDays > data.days.length ? ` (son ${data.days.length}; toplam ${num(data.totalDays)})` : ""}
-            </p>
-            <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
-              {data.days.map((d) => (
-                <li key={d.date} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-medium text-ink">{longDateTR(d.date)}</span>
-                      {d.counted ? (
-                        <Badge tone="green">Sayılıyor</Badge>
-                      ) : (
-                        <Badge tone="gray" title="Geçiş gününden önce: hiçbir hesaba girmez">
-                          Deneme
-                        </Badge>
-                      )}
-                    </p>
-                    {yabanci ? (
-                      // Yabancı para birimli kasa (P12): Z tutarı yazılmaz
-                      <p className="mt-0.5 text-[13px] text-ink-mute tabular">
-                        Z {d.zNo} · {num(d.receipts)} fiş · {num(d.lines)} satır · alındı {dateTimeTR(d.receivedAt)}
-                      </p>
-                    ) : (
-                      <p className="mt-0.5 text-[13px] text-ink-mute tabular">
-                        Z {d.zNo} · {num(d.receipts)} fiş · {money(d.zTotal)} · {num(d.lines)} satır · alındı {dateTimeTR(d.receivedAt)}
-                      </p>
-                    )}
-                  </div>
-                  <AsilposDayDelete branchId={data.branchId} date={d.date} zNo={d.zNo} lines={d.lines} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+        {/* Yabancı para birimli kasa (P12): Z tutarı yazılmaz */}
+        <GelenGunler data={data} tutar={yabanci ? undefined : money} />
 
         {yabanci ? (
           // Yabancı para birimli kasanın satırları ürüne bağlanmaz (P12): bağlanmayan adlar listesi ve Bağla yok

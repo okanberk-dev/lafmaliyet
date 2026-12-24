@@ -49,12 +49,18 @@ import { loadHeldPurchases, loadPurchaseLots } from "./purchase-lots";
 /**
  * Sürümsüz (taban) ayarlar. Kaydı olmayan ayar varsayılanı okur (settingsFromRows): yeni bir ayar için veri taşıması gerekmez. Şube başına
  * tutulan iki alan şube ayarından gelir (docs/SUBE.md › Şube başına ayarlar): AsilPOS'a geçiş günü kasaların en erkeni
- * (çok şube; grup SUBE_AYAR_GRUBU, her kasanın kendi günü: veri kümesi görünümün kasasınınkini koyar), ayda açık gün
+ * (çok şube; ana para birimindeki şubelerin; grup SUBE_AYAR_GRUBU, her kasanın kendi günü: veri kümesi görünümün kasasınınkini koyar), ayda açık gün
  * varsayılan şubenin (grup isletme.takvim; veri kümesi seçili şubeninkini koyar)
  */
 export async function loadBaseSettings(db: DB = getDb()): Promise<Settings> {
-  const [rows, switchDays, calendar] = await Promise.all([db.select().from(s.settings), loadSwitchDays(db), resolveBranchSetting(CALENDAR_GROUP, DEFAULT_BRANCH_ID, db)]);
+  const [rows, tumGunler, calendar, branches] = await Promise.all([db.select().from(s.settings), loadSwitchDays(db), resolveBranchSetting(CALENDAR_GROUP, DEFAULT_BRANCH_ID, db), listBranches(db)]);
+  const switchDays = anaParaGecisGunleri(tumGunler, new Set(tumuDisindakiSubeIdleri(branches)));
   return { ...settingsFromRows(rows), asilposGecisGunu: earliestSwitchDay(switchDays), acikGun: calendar.value.openDays };
+}
+
+/** İşletme geneli geçiş günleri: "Tümü" yalnız ana para birimini topladığından yabancı para birimli şubenin kasası sayılmaz */
+export function anaParaGecisGunleri(gunler: SwitchDays, yabanciIds: ReadonlySet<string>): SwitchDays {
+  return yabanciIds.size ? Object.fromEntries(Object.entries(gunler).filter(([id]) => !yabanciIds.has(id))) : gunler;
 }
 
 /**
@@ -280,6 +286,8 @@ async function readDataset(): Promise<Dataset> {
   // ayarlar sürümsüz; veri kümesinin `settings`'i bu ayınkiler (ay bazlı anahtarlar bu ayda geçerli sürümden,
   // src/lib/month-settings.ts), `settingsBase` bu
   const settings = { ...storedSettings, asilposGecisGunu: scopeSwitchDay(allSwitchDays, scope), acikGun: calendar.value.openDays };
+  // yönetici-kapsamı: sube genel "Tümü"nün günü ana para birimindeki kasalarınki (viewSwitchDays); küme ve şube scopeSwitchDay ile kendi kasaları
+  if (scope === ALL_BRANCHES) settings.asilposGecisGunu = scopeSwitchDay(viewSwitchDays, scope);
   // Kalem kalem sınıflandırma (src/lib/invoice-split.ts): payı faturanın kategorisinden ayrılan kalemler
   const splitOf = await loadSplitLines(db, invoiceCategories, invoices);
   // Okumalardan sonra: "bu ay" Türkiye saatine göre (aktiflik ve listelerdeki güncel tutar buna bakar)

@@ -109,7 +109,10 @@ yeteneklerin özeti:
 - Toplu gönderim en çok 200 olay; aynı kimlik gönderimde iki kez olamaz; daha önce yazılmış kimlik "yinelenen" sayılır.
 - Barkod okutulan metinden kasanın kuralıyla normalleştirilir ve **belgenin şubesinin** kataloğuyla eşlenir (başka şubenin aynı
   barkodlu ürünü eşlenmez): önce tam eşitlik, yoksa aynı barkodun başka yazımı (12 haneli UPC-A ↔ 13 hane, 14 haneli koli
-  kodu, UPC-E ↔ UPC-A; [BARKOD.md](BARKOD.md) › Aynı barkodun başka yazımı) yalnız tek ürün çıkarsa. İki ürün çıkarsa ya da
+  kodu, UPC-E ↔ UPC-A; [BARKOD.md](BARKOD.md) › Aynı barkodun başka yazımı) yalnız tek ürün çıkarsa. O da yoksa **stok
+  kodu**: barkodu olmayan, arşivde olmayan ürünün stok kodu (boşluk ve büyük-küçük harf ayırmaz; ekranda görünen, sondaki
+  noktasız yazımı da bulunur) yalnız tek ürün çıkarsa. Barkodu olan ürün stok koduyla bulunmaz; teklik şubenin bütün ürünleri
+  arasında aranır: yazılan kod barkodlu ya da arşivdeki bir ürününse benzer kodlu başka ürüne yazılmaz. İki ürün çıkarsa ya da
   hiçbiri bulunmazsa olay ürünsüz yazılır (bilinmeyen barkod); okunan ham kod olduğu gibi saklanır; sayımda bitişi durdurmaz (belgede listelenir),
   mal kabulde ve çıkışta tamamlamayı durdurur (o adet stoğa giremezdi). Ürün kataloğa eklenince ya da barkodu tanıtılınca okutma
   kendiliğinden eşleşir, yeniden okutulmaz (aşağıda, Bekleyen barkod); yanlış okutulduysa geri alınır.
@@ -457,6 +460,10 @@ bilmediği bir ürün söylerse de (`sozlukToplamlaraGoreEskiMi`: bekleyen okutm
 özet yeniden okunur.
 Sözlük sunucunun kuralıyla eşler (`okutmaBarkodu`, sonra `denkBul`): önce tam eşitlik, yoksa aynı barkodun başka yazımı
 (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E ↔ UPC-A) yalnız tek ürün çıkarsa; iki ürün çıkarsa "bilinmeyen".
+Barkodu olmayan ürünler sözlükte ayrı bir isteğe bağlı listededir (`kodlar`; eski telefon okumaz): barkodla bulunmayan kod
+orada stok koduyla aranır. Barkodlu ve arşivdeki ürünlerin bu listedeki bir kodla karışabilecek stok kodları da gider
+(`kapaliKodlar`; yalnız kod, ürünü ve adı yok): telefon da onları başka ürüne eşlemez. Okutma kutusunun altında "Barkodu olmayan ürünün stok kodunu yazın" durur. Adı sözlükte olmayan
+barkodsuz ürünün (arşivdeki) adı belgenin yanıtında gelir (`adlar`), o da yoksa "Ürün #…".
 Telefon ve sunucu aynı ürünü söyler, sözlük boşuna yeniden istenmez. Katalogdaki barkod ve okunan kod değiştirilmez.
 
 ### Ölçüm
@@ -563,6 +570,14 @@ satırlarına satırın değeri (`farkSatirDegeri`). Müdürün sorgusu `alis_ma
 müdürün ve personelin ekranı değişmedi. Sayım ekranı (`/panel/magaza/sayim/[id]`) bu yüzden para sınıfında `hazir`dır
 (`src/lib/ekran-para.ts`): yabancı para birimli mağazada da açık.
 
+**Bilinmeyen kodlar** Bitir, Tamamla ve Onayla pencerelerinde adıyla yazılır: ilk beşi ve kalanın sayısı ("Bilinmeyen kodlar
+(stoğa girmez): …"; `bilinmeyenKodOzeti`). Kapanışta kendiliğinden eşlenecek kod bu satıra girmez.
+
+**Kasada karşılığı olmayan sayım.** Sayılan ürünlerin hepsi kasada yoksa (kasa ürünleri henüz çekmemiş) mağazanın ilk sayımında da sonrakilerde de onay kapalıdır, sunucu
+da reddeder (`hicbiriKasadaYok`): sayılan hiçbir adet yazılmazdı; ilk sayımda mağazanın tek açılış hakkı boşa gider, sonrakilerde Sıfırla yalnız sayılmayanları sıfırlardı. Ekran kasada günün
+açılmasını, birkaç dakika beklenmesini ve sayımın yeniden açılıp bitirilmesini söyler, "Saymaya devam" düğmesi yanındadır. Bir
+kısmı kasada yoksa onaylanır; pencere sayısını yazar ("N ürün kasada yok: adedi yazılmaz").
+
 **Onay** (`stok.onay`). Kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçilir; **varsayılan yok**, seçmeden Onayla
 kapalı (sunucu da reddeder). Sayılmayan yoksa soru çıkmaz (Değiştirme gönderilir). Pencere: "Onay geri alınmaz; kasa
 uygulamadan önce geri çekebilirsiniz", değişecek ürün, sıfırlanacak ürün, eksik ve fazla adet; kasa eğitimdeyse uyarı.
@@ -634,6 +649,14 @@ denetimin hepsi geçti.
 Yeniden koşmak için: boş yerel veritabanı, `DATABASE_URL=… npx tsx scripts/predeploy.ts`, `npx next build` (Turbopack;
 Tailwind yalnız onunla işler), sonra `NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… E2E_PORT=… npx tsx
 scripts/magaza-sayim-onay-e2e.ts`.
+
+`scripts/magaza-acilis-e2e.ts` mağazanın açılışından önceki dört adımı dener: girilmemiş geçiş günü (konsol, Satışlar, kapalı
+Ayarlar), reddedilen gün sonu (yöneticinin ve müdürün zili), stok koduyla sayım, mobil paralı kasa raporu. Koşma yolu dosyanın
+başındadır.
+
+**Kasayı bekleyen belge:** sayım ve mal kabulün "Kasa farkı hesaplıyor" ve "Kasaya gidiyor" durumlarının altında süre yazar
+("Kasa açıksa birkaç dakika sürer; en çok 10 dakika"); 30 dakikayı geçince kasa bilgisayarının kapalı ya da çevrimdışı
+olabileceğini söyler.
 
 ## 12. Mal kabul ve stok çıkışı ekranları (KP-49)
 
@@ -1115,7 +1138,8 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
 Süzgeç (tümü, az kalan, tükenen, eksi), arama ve sayfa adreste (`?durum=&q=&sayfa=`); sunucuda süzülür, sayfa başına 50
 satır, yanıtta yalnız sayfanın satırları. **Az kalan** (`?durum=az`, `azKalan`) kasanın Yönetim › Stok kuralıdır: miktarı
 sıfırdan büyük, ürüne geçen eşik ya da daha az (aşağıda, Az kalan eşiği; hiç seçilmemişken 3, kasanın varsayılanı). Haftalık
-e-posta yok. Eşik kasaya gitmediğinden kasanın Yönetim › Stok listesi kendi eşiğiyle süzmeye devam eder: iki liste ayrışabilir. Yer
+e-posta yok. Eşik kasaya menü kalemiyle gider (aşağıda); kasa onu okuyan sürümü alana dek Yönetim › Stok listesini kendi eşiğiyle
+süzer, iki liste o güne kadar ayrışabilir. Yer
 seçiliyse o yerin miktarına bakar (toplamda 10 olan ürün Mağaza'da 3 kaldıysa orada az kalandır); satırın durumu "Stokta" kalır. Arama Ürünler'in
 kuralıyla (PERAKENDE-KATALOG.md §9.2; `src/lib/perakende/stok-ozeti-suz.ts`): adda ve nitelik değerlerinde (harf katlanmış, dili
 Türkçe olmayan mağazada eşanlamlılarıyla), barkodda tam ya da aynı barkodun başka yazımıyla
@@ -1144,15 +1168,16 @@ eşiğini kullanır; arşivdeki ürün bugünkü gibi listede kalır.
   stok sorularına mağazanın eşiği karışmasın.
 - **Görünüm:** Stok özetini gören eşiği de görür: Az kalan süzgecinde her satırda, öbür süzgeçlerde yalnız eşiği mağazanınkinden
   farklı üründe. Maliyet ya da fiyat söylemez. Ürün bul'un yanıtında eşik yoktur.
-- **Kasaya gitmez:** yalnız eşik değişince (form, toplu işlem, içe aktarma ve geri alması, mağazanın eşiği) ürünün `rev`'i ve
-  `updated_at`'i artmaz, menü işareti oynamaz; kasanın ürün listesi ve ETag'i aynı kalır, kasa bu yüzden ürün çekmez. Başka bir
-  alan da değiştiyse yazım her zamanki gibidir. `rev` artmadığından form, açıldığı eşiği de gönderir (`beklenenAzEsigi`): arada
+- **Kasaya gider:** menü kaleminin isteğe bağlı `azEsigi` alanı ([ASILPOS.md](ASILPOS.md) › Mağaza kalemi): ürünün eşiği, yoksa
+  mağazanın seçtiği; ikisi de yoksa alan yoktur. Yalnız eşik değişince (form, toplu işlem, içe aktarma ve geri alması, mağazanın
+  eşiği) menü işareti aynı işlemde oynar ve kasa listeyi yeniden çeker; ürünün `rev`'i ve `updated_at`'i artmaz. Başka bir alan da
+  değiştiyse yazım her zamanki gibidir. `rev` artmadığından form, açıldığı eşiği de gönderir (`beklenenAzEsigi`): arada
   değişen eşik "Ürün siz düzenlerken değişti" alır. Toplu işlemin önizlemesi de her ürünün o anki
   eşiğini hedefe yazar: uygulamaya kadar eşiği değişen ürün atlanır ve öbür toplu işlemlerdeki gibi adıyla bildirilir.
 - **Kafe** eşiği görmez, kafenin okumaları ne eşiği ne ayarını sorar. "Tümü" görünümü aynı.
 - **Testler:** `tests/az-kalan.test.ts` (kural, sınırlar, sayaç ve süzgeç, toplu işlem, dosya sütunu, metinler),
   `tests/az-kalan-db.test.ts` (`AZ_KALAN_TEST_DATABASE_URL`: karışık eşiklerle ekran ve dosya, üç yazım yolu ve geri alma, kasanın
-  yanıtı ve ETag'i aynı, şube sınırı ve kapılar, kafe).
+  yanıtında yalnız `azEsigi` değişir, şube sınırı ve kapılar, kafe).
 
 ### Listeyi indir
 

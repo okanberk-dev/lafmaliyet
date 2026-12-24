@@ -167,6 +167,7 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
 
   test("asıl yönetici ile bütün şubeleri gören yönetici: her sayfada aynı veri; bütün şubelerin kaydı", async () => {
     const farkli = new Set<string>();
+    const gecisFarki = new Set<string>();
     const izFarki: string[] = [];
     const gorulen = new Set<string>();
     for (const yol of ["kabuk", ...SAYFALAR])
@@ -174,13 +175,16 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
         const o = { cerez: b, id: kayitOf(yol, b ?? "tuzla") };
         const genel = await ciz("genel", yol, o);
         const asil = await ciz("genel", yol, { ...o, asil: true });
-        if (sabitMetin(genel) !== sabitMetin(asil)) farkli.add(yol);
+        // Geçiş günü girilmemiş yurt dışı mağazası: asıl yönetici konsolun yolunu, öbürü kimden isteyeceğini okur
+        const gecisYolu = ["/panel/kasa", "/panel/satislar"].includes(yol) && (MAGAZALAR as readonly (string | null)[]).includes(b);
+        if (sabitMetin(genel) !== sabitMetin(asil)) (gecisYolu ? gecisFarki : farkli).add(yol);
         if (String(izler(genel)) !== String(izler(asil))) izFarki.push(`${yol} (${b ?? "Tümü"})`);
         if (b === null && "agac" in genel) for (const x of SUBELER) if (genel.agac.includes(`IZ-${x}`)) gorulen.add(`${x} ${yol}`);
       }
     assert.deepEqual(izFarki, [], "kayıtlar aynı");
     // Yalnız asıl yöneticinin işi olan düğme ve bağlantılar (konsol adresi, kasa anahtarı, kendi e-postasının kilidi)
     assert.deepEqual([...farkli].sort(), ["/panel/ayarlar", "/panel/hesap", "/panel/kullanicilar", "/panel/sube-ekleme", "/panel/subeler", "/panel/subeler/[id]"]);
+    assert.deepEqual([...gecisFarki].sort(), ["/panel/kasa", "/panel/satislar"], "yalnız mağazada; kafelerde ve Tümü'de iki yöneticinin sayfası aynı");
     for (const b of SUBELER) for (const yol of ["/panel/kullanicilar", "/panel/onaylar", "/panel/ayarlar", "/panel/personel/belgeler"]) assert.ok(gorulen.has(`${b} ${yol}`), `${b} ${yol}`);
   });
 

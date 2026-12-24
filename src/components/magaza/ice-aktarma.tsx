@@ -20,7 +20,7 @@ import type {
 } from "@/lib/perakende/ice-aktarma";
 import { TEDARIKCI_BICIMLERI } from "@/lib/perakende/ice-aktarma-dokum";
 import { ICE_DOSYA_EN_COK } from "@/lib/perakende/ice-aktarma-dosya";
-import { alanDegeriMetni, alanEtiketi, alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni, iceYerel, sutunAdi } from "@/lib/perakende/ice-aktarma-metin";
+import { alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni, iceYerel, sutunAdi } from "@/lib/perakende/ice-aktarma-metin";
 import { MAGAZA_ICE_AKTAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { anMetni } from "@/lib/perakende/urun-ekrani";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -35,6 +35,7 @@ import {
 } from "@/server/actions/magaza-ice-aktarma";
 
 import { useHataMetni } from "./hata-metni";
+import { Degisiklik } from "./ice-aktarma-degisiklik";
 import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
@@ -658,35 +659,6 @@ function SorunListesi({
       </ul>
       {toplam > satirlar ? <p className="text-xs text-ink-mute">{m.ilkler(sayi(satirlar), sayi(toplam))}</p> : null}
     </div>
-  );
-}
-
-function Degisiklik({ d, dil, currency, country, yerel, sayi }: { d: DegisiklikSatiri; dil: SubeDili; currency: string; country: string | null; yerel: string; sayi: (n: number) => string }) {
-  const m = iceAktarmaMetinleri(dil);
-  const deger = (alan: string, v: unknown) => alanDegeriMetni(alan, v, { dil, currency, country, yerel });
-  const alanlar = Object.entries(d.alanlar);
-  return (
-    <li className="flex flex-col gap-1 rounded-card bg-sunken px-3 py-2 text-sm" data-ice-degisiklik={d.islem}>
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="text-xs text-ink-mute">{m.satir(sayi(d.satir))}</span>
-        <span className="font-medium text-ink [overflow-wrap:anywhere]">{d.ad}</span>
-        {d.islem === "ekle" ? (
-          <Badge tone="green">{m.yeniUrun}</Badge>
-        ) : d.islem === "arsivden_al" ? (
-          <Badge tone="blue">{m.arsivdenDonecek}</Badge>
-        ) : null}
-      </span>
-      {alanlar.length ? (
-        <ul className="flex flex-col gap-0.5">
-          {alanlar.map(([alan, [eski, yeni]]) => (
-            <li key={alan} className="text-ink-soft [overflow-wrap:anywhere]">
-              <span className="text-ink-mute">{alanEtiketi(alan, dil, country)}: </span>
-              {deger(alan, eski)} → <strong className="font-semibold text-ink">{deger(alan, yeni)}</strong>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </li>
   );
 }
 

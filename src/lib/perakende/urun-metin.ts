@@ -126,6 +126,10 @@ export interface UrunMetinleri {
   fiyat: string;
   listeFiyati: string;
   listeIpucu: string;
+  /** Fiyatı 0 olan ürün kasa menüsüne girmez (kasa-menu.ts › fiyat_sifir) */
+  fiyatSifir: string;
+  /** Ürün ya da fiyat kaydedilince: kasaya ne zaman gider */
+  kasayaSuresi: string;
   alisMaliyeti: string;
   maliyetIpucu: string;
   satista: string;
@@ -333,6 +337,7 @@ const TR: UrunMetinleri = {
     liste_kucuk: "Liste fiyatı satış fiyatından küçük kalırdı",
     degismeyen: "Değişmeyen",
     indirim_yok: "Fiyat çok küçük: indirim yuvarlamada kayboluyor",
+    daha_ucuz: "Zaten daha ucuza satılıyor: fiyat artardı",
     kural: "Kurala uymuyor",
     degisti: "Önizlemeden sonra değişti",
     yok: "Artık katalogda yok",
@@ -361,6 +366,8 @@ const TR: UrunMetinleri = {
   fiyat: "Fiyat",
   listeFiyati: "Liste fiyatı",
   listeIpucu: "İndirimdeyse indirimsiz fiyat; boşsa indirim yok",
+  fiyatSifir: "Fiyatı 0 olan ürün kasaya gitmez, satılamaz",
+  kasayaSuresi: "Kasaya en çok 10 dakikada gider; kasada İşlemler › Ürünleri yenile hemen getirir",
   alisMaliyeti: "Alış maliyeti",
   maliyetIpucu: "Yalnız yönetici görür",
   satista: "Satışta",
@@ -558,6 +565,7 @@ const EN: UrunMetinleri = {
     liste_kucuk: "The list price would be below the sale price",
     degismeyen: "Unchanged",
     indirim_yok: "Price too low: the discount is lost in rounding",
+    daha_ucuz: "Already sold for less: the price would go up",
     kural: "Breaks a catalogue rule",
     degisti: "Changed after the preview",
     yok: "No longer in the catalogue",
@@ -586,6 +594,8 @@ const EN: UrunMetinleri = {
   fiyat: "Price",
   listeFiyati: "List price",
   listeIpucu: "The price before the discount; empty means no discount",
+  fiyatSifir: "A product priced 0 is not sent to the till and cannot be sold",
+  kasayaSuresi: "Reaches the till within 10 minutes; Actions › Refresh products on the till fetches it at once",
   alisMaliyeti: "Purchase cost",
   maliyetIpucu: "Only administrators see this",
   satista: "Active",

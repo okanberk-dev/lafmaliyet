@@ -28,6 +28,7 @@ import { KapaliDosya } from "@/components/panel/kapali-dosya";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
+import { ToplamdaYok } from "@/components/panel/toplamda-yok";
 import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { buttonClass, ButtonLink } from "@/components/ui/button";
@@ -589,6 +590,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
           </>
         }
         meta={<SalesSourceLine source={salesSource} />}
+        toplam={<ToplamdaYok path="/panel" dil={dil} />}
         actions={
           <>
             <MonthPicker months={months} value={month} />

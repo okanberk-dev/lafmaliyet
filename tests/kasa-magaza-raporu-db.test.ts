@@ -20,7 +20,10 @@ import { addDays } from "../src/lib/reminders";
 import { isYeriMetni } from "../src/lib/sube-tipi";
 import * as s from "../src/server/db/schema";
 
+import type { ReactElement, ReactNode } from "react";
+
 import { BUGUN, girisYap, KENYA_TUTAR, kur, SIMDI, type Ortam } from "./helpers/para-altin-db";
+import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 
 const URL_ = process.env.KASA_MAGAZA_TEST_DATABASE_URL;
 const hata = (r: unknown) => ((r as { ok: boolean }).ok ? null : (r as { error: string }).error);
@@ -60,6 +63,52 @@ describe("Mağazanın kasa raporu", { skip: !URL_ && "KASA_MAGAZA_TEST_DATABASE_
     countedBy: null,
     photos: [] as number[],
     branchId: "nairobi",
+  });
+
+  test("geçiş günü girilmemişken müdür nedenini okur, günler eksik rapor sayılmaz; geçiş günü girilince satır kalkar", async () => {
+    istemciKancalari("/panel/kasa");
+    const Sayfa = (await import("../src/app/panel/kasa/page")).default as unknown as (p: { searchParams: Promise<Record<string, string>> }) => ReactElement<{ children: ReactNode }>;
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+    const { GECIS_GUNU_METNI } = await import("../src/lib/perakende/satislar-metin");
+    const { forgetPosTills } = await import("../src/server/asilpos/branch");
+    const { tutucuyla } = await import("../src/server/auth/istek-tutucusu");
+    const [mudur] = await o.db.insert(s.users).values({ name: "Örnek Müdür", email: "mudur@ornek.com", role: "manager", passwordHash: "x", branchId: "nairobi" }).returning({ id: s.users.id });
+    const cizim = async (kim: number, sp: Record<string, string>, sube = "nairobi") => {
+      await girisYap(o, kim, sube);
+      return metin(await tutucuyla(() => ciz(Sayfa({ searchParams: Promise.resolve(sp) }).props.children)));
+    };
+    const satir = (yazi: string) => [GECIS_GUNU_METNI.tr.istenir, GECIS_GUNU_METNI.en.istenir].some((m) => yazi.includes(m));
+    const eksik = /Rapor girilmedi|No report entered/;
+    const ay = await cizim(mudur.id, { ay: "2026-11" });
+    assert.ok(satir(ay), "müdür kime soracağını okur");
+    assert.doesNotMatch(ay, eksik);
+    assert.ok(satir(await cizim(mudur.id, { gun: o.seed.d1 })), "günün görünümünde de");
+    // Günü giremeyen her yönetici (şubeleriyle sınırlı olan da) aynı satırı okur; asıl yönetici nereye gireceğini
+    const [sinirli] = await o.db.insert(s.users).values({ name: "Örnek Sınırlı", email: "sinirli@ornek.com", role: "admin", branchScoped: true, passwordHash: "x" }).returning({ id: s.users.id });
+    await o.db.insert(s.userBranchScopes).values({ userId: sinirli.id, branchId: "nairobi" });
+    for (const kim of [sinirli.id, o.users.admin]) assert.ok(satir(await cizim(kim, { ay: "2026-11" })));
+    const oncekiAsil = process.env.LADMIN_ANA_ADMIN;
+    process.env.LADMIN_ANA_ADMIN = (await o.db.select({ email: s.users.email }).from(s.users).where(eq(s.users.id, o.users.admin)))[0].email;
+    try {
+      const asil = await cizim(o.users.admin, { ay: "2026-11" });
+      assert.ok(!satir(asil));
+      assert.ok([GECIS_GUNU_METNI.tr.konsolda, GECIS_GUNU_METNI.en.konsolda].some((m) => asil.includes(m)), "asıl yönetici günü nereye gireceğini okur");
+    } finally {
+      if (oncekiAsil === undefined) delete process.env.LADMIN_ANA_ADMIN;
+      else process.env.LADMIN_ANA_ADMIN = oncekiAsil;
+    }
+    // Kafede satır yok, eksik günleri bugünkü gibi
+    const kafe = await cizim(o.users.admin, { ay: "2026-11" }, "tuzla");
+    assert.ok(!satir(kafe));
+    assert.match(kafe, eksik);
+    await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "nairobi", { switchDay: "2026-11-20" }, "Mağaza kasa raporu testi"));
+    forgetPosTills();
+    const sonra = await cizim(mudur.id, { ay: "2026-11" });
+    assert.ok(!satir(sonra));
+    assert.match(sonra, eksik, "geçişten sonraki raporsuz gün yine eksik");
+    await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "nairobi", { switchDay: null }, "Mağaza kasa raporu testi"));
+    forgetPosTills();
   });
 
   test("girilmemiş günler açılıştan, geçiş günü sonraysa ondan başlar; açılıştan önceki deneme raporu saydırmaz", async () => {

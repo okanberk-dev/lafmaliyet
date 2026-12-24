@@ -96,7 +96,7 @@ describe("Yabancı şubenin gösterim açıkları (PN04), veritabanında", { ski
   };
 
   test("K-14 gün ayrıntısı: Nairobi'nin kodlu KDV satırı kodu taşır; Marina'nın kodsuz satırı bugünkü gibi", async () => {
-    const { loadAsilposDayDetail } = await import("../src/server/data/asilpos-day");
+    const { loadAsilposDayDetail, loadCihazsizGunAyrintisi } = await import("../src/server/data/asilpos-day");
     const kdv = async (sube: string) =>
       ((await loadAsilposDayDetail(o.seed.d1, o.db, sube))?.sections.find((x) => x.title === "Yazarkasa ve KDV")?.rows ?? []).filter(([k]) => k.startsWith("KDV "));
     assert.deepEqual(
@@ -107,6 +107,10 @@ describe("Yabancı şubenin gösterim açıkları (PN04), veritabanında", { ski
     const en = (await loadAsilposDayDetail(o.seed.d1, o.db, KENYA.id, "en"))!;
     assert.deepEqual(en.sections.map((x) => x.title).filter((t) => /Yazarkasa|KDV|iptal|Ödeme|[ğışİ]/.test(t)), []);
     assert.ok(en.sections.flatMap((x) => x.rows).some(([k]) => k === "VAT B 16%"), JSON.stringify(en.sections));
+    // Kasa sayfası yurt dışı şubesinde yazarkasa satırı ve başlığı istemez: aynı satırlar "KDV" başlığında
+    const ekran = (await loadCihazsizGunAyrintisi(o.seed.d1, KENYA.id, "tr", o.db))!;
+    assert.doesNotMatch(JSON.stringify(ekran.sections), /Yazarkasa|yazarkasa/);
+    assert.ok(ekran.sections.find((x) => x.title === "KDV")?.rows.some(([k]) => k === "KDV B %16"));
     assert.deepEqual(await kdv("marina"), [["KDV %10", `matrah ${ANA_PARA_BICIMI.money(1_909.09)} · KDV ${ANA_PARA_BICIMI.money(190.91)}`]]);
   });
 

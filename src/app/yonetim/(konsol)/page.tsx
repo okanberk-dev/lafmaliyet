@@ -61,6 +61,7 @@ const durumOku = cache(async () => {
     meId: me.id,
     subeler: sube.rows,
     kasa: sube.durum,
+    gecisGunleri: sube.gecisGunleri,
     personel: sube.personel,
     yoneticiler: yonetici.yoneticiler,
     benim: yonetici.benim,

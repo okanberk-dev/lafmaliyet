@@ -42,6 +42,8 @@ export interface OnayMetinleri {
   halaNeden: Record<GeridekiNeden, string>;
   geriKalanNotu: string;
   yerelBekleyen: Sayi;
+  /** Bitir, Tamamla ve Onayla pencerelerinde katalogda olmayan kodlar: ilk birkaçı ve kalanın sayısı */
+  bilinmeyenKodlar: (kodlar: string, kalan: number) => string;
   yukleniyor: string;
   vazgec: string;
   kapat: string;
@@ -114,6 +116,10 @@ export interface OnayMetinleri {
   degisecek: Sayi;
   sifirlanacak: Sayi;
   sayilmayanDegismez: Sayi;
+  /** Sayılanların bir kısmının kasada karşılığı yok (hepsi yoksa onay kapalı: `magazaHata.belge.onay.hicbiriKasadaYok`) */
+  kasadaYokSatiri: Sayi;
+  /** Kasaya giden belgenin durum kartında ne kadar süreceği (sayım, mal kabul, çıkış, transfer) */
+  kasaSuresi: { olagan: string; gecikti: string };
   eksikFazla: (eksik: number, fazla: number) => string;
   /**
    * Farkın para değeri (KP-24b; yalnız yöneticide çizilir). Tutarlar biçimlenmiş gelir (şubenin para birimiyle: fiyatMetni ›
@@ -168,6 +174,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     halaNeden: { bekleyen: "telefonunda gönderilmemiş okutma var", yeni: "son birkaç dakikada okuttu" },
     geriKalanNotu: "Yine de bitirebilirsiniz: geç gelen okutma yazılır ve sayım yeniden kasaya gider.",
     yerelBekleyen: (n) => `Bu telefonda ${tr(n)} okutma henüz gönderilmedi`,
+    bilinmeyenKodlar: (kodlar, kalan) => `Bilinmeyen kodlar (stoğa girmez): ${kodlar}${kalan > 0 ? ` ve ${kalan.toLocaleString("tr-TR")} kod daha` : ""}`,
     yukleniyor: "Yükleniyor…",
     vazgec: "Vazgeç",
     kapat: "Kapat",
@@ -270,6 +277,8 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     onayGeriAlinmaz: "Onay geri alınmaz; kasa uygulamadan önce geri çekebilirsiniz.",
     degisecek: (n) => `${tr(n)} ürünün stoğu değişecek`,
     sifirlanacak: (n) => `${tr(n)} sayılmayan ürün sıfırlanacak`,
+    kasaSuresi: { olagan: "Kasa açıksa birkaç dakika sürer; en çok 10 dakika", gecikti: "Kasa bilgisayarı kapalı ya da çevrimdışı olabilir" },
+    kasadaYokSatiri: (n) => `${n.toLocaleString("tr-TR")} ürün kasada yok: adedi yazılmaz`,
     sayilmayanDegismez: (n) => `${tr(n)} sayılmayan ürün değişmeyecek`,
     eksikFazla: (e, f) => `${tr(e)} adet eksik, ${tr(f)} adet fazla`,
     deger: {
@@ -358,6 +367,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     halaNeden: { bekleyen: "their phone has scans that haven't been sent", yeni: "they scanned in the last few minutes" },
     geriKalanNotu: "You can still finish: late scans are recorded and the count goes back to the till.",
     yerelBekleyen: (n) => `${cogul(n, "scan", "scans")} on this phone ${n === 1 ? "hasn't" : "haven't"} been sent yet`,
+    bilinmeyenKodlar: (kodlar, kalan) => `Unknown codes (not added to stock): ${kodlar}${kalan > 0 ? ` and ${kalan.toLocaleString("en-GB")} more` : ""}`,
     yukleniyor: "Loading…",
     vazgec: "Not now",
     kapat: "Close",
@@ -460,6 +470,8 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     onayGeriAlinmaz: "Approval can't be undone; you can withdraw it until the till applies it.",
     degisecek: (n) => `Stock will change for ${cogul(n, "product", "products")}`,
     sifirlanacak: (n) => `${cogul(n, "product", "products")} not counted will be set to zero`,
+    kasaSuresi: { olagan: "Takes a few minutes while the till is on, 10 at most", gecikti: "The till may be off or offline" },
+    kasadaYokSatiri: (n) => `${cogul(n, "product is", "products are")} not at the till: ${n === 1 ? "its" : "their"} quantity will not be saved`,
     sayilmayanDegismez: (n) => `${cogul(n, "product", "products")} not counted will stay as ${n === 1 ? "it is" : "they are"}`,
     eksikFazla: (e, f) => `${cogul(e, "unit", "units")} short, ${cogul(f, "unit", "units")} over`,
     deger: {

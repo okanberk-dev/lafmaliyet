@@ -313,3 +313,13 @@ test("yazılan dosya geri okununca biçim korunur: başlık zemini, süzgeç, do
   assert.match((tot.getCell(6).value as ExcelJS.CellFormulaValue).formula, /^SUBTOTAL\(109,F2:F\d+\)$/);
   assert.equal(back.title, wb.title);
 });
+
+test("mağazanın dosyası kafelerin adını taşımaz: başlık, özellikler, kapak ve üst bilgi panelin adı ve şubeyle; kafeninki aynı", () => {
+  const scope = { label: "Kadıköy", branch: true };
+  const w = buildWorkbook(model, "2026-09", { investments: [], findings: [], now: NOW, scope, marka: "asil" });
+  assert.deepEqual([w.creator, w.lastModifiedBy, w.company, w.title], ["Asil yönetim paneli", "Asil yönetim paneli", "Asil yönetim paneli", "Asil yönetim paneli – Kadıköy · Eylül 2026"]);
+  assert.equal(w.getWorksheet(GUIDE_SHEET)!.getCell("A1").value, "Asil yönetim paneli – Kadıköy");
+  for (const ws of w.worksheets) assert.doesNotMatch(ws.headerFooter.oddHeader ?? "", /Affogato/, ws.name);
+  const kafe = buildWorkbook(model, "2026-09", { investments: [], findings: [], now: NOW, scope, marka: "laffogato" });
+  assert.deepEqual([kafe.creator, kafe.lastModifiedBy, kafe.company, kafe.title], [wb.creator, wb.lastModifiedBy, wb.company, wb.title]);
+});

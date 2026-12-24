@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { EtiketDugmesi } from "@/components/magaza/etiket-penceresi";
 import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
+import { KasaSuresi } from "@/components/magaza/kasa-suresi";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
@@ -203,6 +204,7 @@ function DurumKarti({ b, d, dil, yerel, kasa, numuneKasaEski }: { b: BelgeBaslig
         </Uyari>
       ) : null}
       {kasaStok ? <Uyari ton="warn">{kasaStok}</Uyari> : null}
+      {d === "kasaya_gidiyor" && !bekleme && !kasaStok && !numuneKasaEski ? <KasaSuresi an={an} dil={dil} /> : null}
       {numuneKasaEski ? (
         <Uyari ton="warn">
           <span data-numune-kasa-eski="">{fm.numuneKasaEski}</span>

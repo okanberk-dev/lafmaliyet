@@ -247,18 +247,18 @@ function rejectionReason(e: AsilposRejection): string {
  * Zilin gövdesi: gün, ne oldu ve ne yapılacağı, kısa (zilde iki satır görünür; tamamı Ayarlar › AsilPOS kartında,
  * rejectionText). AsilPOS reddedilen günü kendisi yeniden göndermez: her yol AsilPOS'tan elle Gönder'le biter
  */
-function rejectionBellBody(e: AsilposRejection & { date: string }, today: string): string {
+function rejectionBellBody(e: AsilposRejection & { date: string }, today: string, subeSayfasinda: boolean): string {
   const day = dayText(e.date, today);
   switch (e.error) {
     case "z_conflict":
-      return `${day}: panelde Z ${e.zNo ?? "?"} kayıtlı, AsilPOS ${e.sentZNo !== null ? `Z ${e.sentZNo}` : "başka bir Z"} gönderdi. AsilPOS'taki doğruysa Ayarlar › AsilPOS'ta bu günün kaydını silin, sonra AsilPOS'tan o günü Gönder'e basın.`;
+      return `${day}: panelde Z ${e.zNo ?? "?"} kayıtlı, AsilPOS ${e.sentZNo !== null ? `Z ${e.sentZNo}` : "başka bir Z"} gönderdi. AsilPOS'taki doğruysa ${subeSayfasinda ? "şubenin sayfasındaki AsilPOS kartında" : "Ayarlar › AsilPOS'ta"} bu günün kaydını silin, sonra AsilPOS'tan o günü Gönder'e basın.`;
     case "invalid":
       if (e.reason === KESIR_NEDENI) return `${day}: ${e.field ?? "bir alan"} küsuratlı; ${paraBirimiAdi(e.expected)} kesirsiz. AsilPOS'ta tutarı düzeltin, sonra o günü Gönder'e basın.`;
       return `${day}: ilk sorunlu alan ${e.field ?? "bilinmiyor"}. AsilPOS'un sürümünü panelle uyumlu yapın, sonra AsilPOS'tan o günü Gönder'e basın.`;
     case "wrong_branch":
       return `${day}: AsilPOS ${e.sube ? `"${e.sube}"` : "başka bir şube"} için gönderdi, panel ${e.expected ? `"${e.expected}"` : "AsilPOS'un şubesini"} bekliyor. AsilPOS'ta ${KASA_SUBE_KIMLIGI}ni düzeltin, sonra o günü Gönder'e basın.`;
     default:
-      return `${day}: hiçbir şey yazılmadı. Ayarlar › AsilPOS'a bakın.`;
+      return `${day}: hiçbir şey yazılmadı. ${subeSayfasinda ? "Şubenin sayfasındaki AsilPOS kartına" : "Ayarlar › AsilPOS'a"} bakın.`;
   }
 }
 
@@ -278,6 +278,8 @@ export function rejectionBells(o: {
   branchName: string;
   today: string;
   now: Date;
+  /** Kart şubenin kendi sayfasında (para birimi Türk lirası olmayan şube; Ayarlar orada kapalı) */
+  subeSayfasinda?: boolean;
 }): RejectionBell[] {
   const out: RejectionBell[] = [];
   for (const e of Object.values(o.rejections)) {
@@ -285,7 +287,7 @@ export function rejectionBells(o: {
     if (o.now.getTime() - Date.parse(e.at) >= REJECTION_BELL_DAYS * 86_400_000) continue;
     const receivedAt = o.received[e.date];
     if (dayRejectionStatus(e, receivedAt ? { receivedAt } : null) !== "open") continue;
-    out.push({ id: `${ZIL_ONEKI}-ret-${e.date}-${e.error}`, date: e.date, at: e.at, title: `${o.branchName} gün sonu alınamadı: ${rejectionReason(e)}`, body: rejectionBellBody(e, o.today) });
+    out.push({ id: `${ZIL_ONEKI}-ret-${e.date}-${e.error}`, date: e.date, at: e.at, title: `${o.branchName} gün sonu alınamadı: ${rejectionReason(e)}`, body: rejectionBellBody(e, o.today, o.subeSayfasinda ?? false) });
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }

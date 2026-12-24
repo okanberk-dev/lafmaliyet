@@ -214,8 +214,10 @@ export function Sidebar({
   // Telefonun üst çubuğunda görülen şube (tek şube açıkken yok)
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
   const barAdi = barBranch === null || barBranch === kabukMetin.tr.sube.tumu ? metin.sube.tumu : barBranch;
-  const allowed = (i: NavItem) =>
+  const allowed = (i: Pick<NavItem, "href" | "roles">) =>
     i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para, tip) && (!kisi || canOpenFor(kisi, i.href));
+  // Zilin altındaki kısayollar da menünün ve paletin kuralıyla
+  const ekranAcik = (href: string) => allowed({ href, roles: [user.role] });
   // Mağaza ekranları (KP-49) ayrı listeden aynı kapıyla: kafede ve "Tümü"de palet bugünkü gibi
   const pages = paletDilde(paletSayfalari(allowed), dil);
   // Paletin kayıt araması da (KP-10): tipte kapalı ekrana götüren kayıt (perakende şubede hammadde) yok. "Tümü"de ve kafe
@@ -268,7 +270,7 @@ export function Sidebar({
             <X className="size-[18px]" strokeWidth={1.75} aria-hidden />
           </button>
         ) : (
-          <NotificationMenu items={alerts} failure={alertsFailure} loading={alertsLoading} onOpen={refreshAlerts} align="left" role={user.role} />
+          <NotificationMenu items={alerts} failure={alertsFailure} loading={alertsLoading} onOpen={refreshAlerts} align="left" role={user.role} acik={ekranAcik} />
         )}
       </header>
 
@@ -377,11 +379,11 @@ export function Sidebar({
         {isAdmin ? (
           <>
             <SearchTrigger compact onClick={openSearch} />
-            <NotificationMenu items={alerts} failure={alertsFailure} loading={alertsLoading} onOpen={refreshAlerts} align="right" variant="bar" role={user.role} />
+            <NotificationMenu items={alerts} failure={alertsFailure} loading={alertsLoading} onOpen={refreshAlerts} align="right" variant="bar" role={user.role} acik={ekranAcik} />
           </>
         ) : (
           <>
-            <NotificationMenu items={alerts} failure={alertsFailure} loading={alertsLoading} onOpen={refreshAlerts} align="right" variant="bar" role={user.role} />
+            <NotificationMenu items={alerts} failure={alertsFailure} loading={alertsLoading} onOpen={refreshAlerts} align="right" variant="bar" role={user.role} acik={ekranAcik} />
             <button
               ref={menuButtonRef}
               type="button"

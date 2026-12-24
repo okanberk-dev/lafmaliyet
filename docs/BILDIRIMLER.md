@@ -750,6 +750,14 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
   gönderilir; gönderilemezse belge etkilenmez. Müdürün cihazında "Onay bildirimleri" anahtarı görünmez, konu hep açık
   (tercihe yalnız yöneticide bakılır).
 
+## Zilde reddedilen gün sonu ve alt kısayollar
+
+- **Reddedilen gün sonu:** satır kafede Ayarlar › AsilPOS'a, ana para biriminde olmayan şubede şubenin sayfasındaki AsilPOS
+  kartına götürür; o şube seçiliyken de süzülmez. Mağazanın müdürü ayrıntısız tek satır görür ([ASILPOS.md](ASILPOS.md) ›
+  Durum ve onarım).
+- **Alttaki kısayollar** (Ödemeler, Hatırlatıcılar…) menüyle aynı kuralla süzülür: seçili şubede kapalı ekranın kısayolu yazılmaz.
+- **Haftalık özetin önizlemesi** giden e-postayla aynı markayı taşır: yabancı para birimli şubede de `epostaMarkasi(şube)`.
+
 ## Uyarı sesleri yalnız bu bilgisayardan (22 Kasım 2026)
 
 Sahibin isteği: Tuzla Köyiçi'nde panel ötünce kafenin genel hoparlörü (müzik sistemi) ötmesin, yalnız bilgisayar

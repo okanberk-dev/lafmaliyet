@@ -176,19 +176,19 @@ taslak taslakta taslaktan tatil tazelenir te tedarik tek teknik tekrar tekstili 
 telefondaki telefondan telefonla telefonlar telefonu telefonum telefonun telefonuna telefonunda telefonunuz
 telefonunuza telefonunuzdaki telefonunuzu tem tema temaya temizle temizlendi temizlenince temizlenmesini
 temizlensin temizler temizleyin temizlik temkinli temposu tempoyla tercih terminaliyle ters teslim teslimat
-teslimde teslimden teslime teslimi teslimleri tipi tire tireden toplam toplama toplamdaki toplamdan toplamlara
-toplu transferde transfere transferi transferin transferine transferiyle transferle turuncu tut tutacak tutar
-tutarda tutardaki tutardan tutarla tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa tuttu tutulmadan
-tutulmaz tutulur tutuluyor tutun tutup tutuyor ucu un una unda undan unki unun unuttum unutulan unvan urun uyan
-uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar uygulamaya uygulamayla uygulamaz
-uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz uygular uygun uyku uykuya uymuyor uyumaz uyumlu
-uyumu uyumunu uyuyor uzakta uzaktaki uzaktan uzat uzatma uzun uzunsa vade vakti var vardiya vardiyalardan
-varken varsa ve ver verdi verdim veresiye vergi vergisi veri verildi verildiyse verilecek verilemez verilen
-veriler verilerinizi verilir verilmedi verilmeyi verilmez verilmiyor verin verip verir verisi verisini veriyle
-vermeden vermedi vermek vermesini vermezseniz vermiyor veya vitrinde webde webin wi ya yan yana yanda yandan
-yap yapabilir yapamaz yapan yapana yapar yaparken yapay yapma yapmak yapsa yatak yatay yaz yazabilir
-yazabilirsiniz yazamaz yazan yazar yazarak yazarkasa yazarkasada yazarkasadan yazarken yazma yazmadan yazmak
-yazmamak yazmaya ye yedek yedekle yedekler yedekleri yedekte yedekten yemek yeni yeniden yenile yenileme
+teslimde teslimden teslime teslimi teslimleri tipi tire tireden toplam toplama toplamda toplamdaki toplamdan
+toplamlara toplu transferde transfere transferi transferin transferine transferiyle transferle turuncu tut
+tutacak tutar tutarda tutardaki tutardan tutarla tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa
+tuttu tutulmadan tutulmaz tutulur tutuluyor tutun tutup tutuyor ucu ucuza un una unda undan unki unun unuttum
+unutulan unvan urun uyan uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar uygulamaya
+uygulamayla uygulamaz uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz uygular uygun uyku uykuya
+uymuyor uyumaz uyumlu uyumu uyumunu uyuyor uzakta uzaktaki uzaktan uzat uzatma uzun uzunsa vade vakti var
+vardiya vardiyalardan varken varsa ve ver verdi verdim veresiye vergi vergisi veri verildi verildiyse verilecek
+verilemez verilen veriler verilerinizi verilir verilmedi verilmeyi verilmez verilmiyor verin verip verir verisi
+verisini veriyle vermeden vermedi vermek vermesini vermezseniz vermiyor veya vitrinde webde webin wi ya yan
+yana yanda yandan yap yapabilir yapamaz yapan yapana yapar yaparken yapay yapma yapmak yapsa yatak yatay yaz
+yazabilir yazabilirsiniz yazamaz yazan yazar yazarak yazarkasa yazarkasada yazarkasadan yazarken yazma yazmadan
+yazmak yazmamak yazmaya ye yedek yedekle yedekler yedekleri yedekte yedekten yemek yeni yeniden yenile yenileme
 yenilemeniz yenilendi yenilenecek yenilenemedi yenilenince yenilenir yenileniyor yenilenmeli yeniler yenilerini
 yenileyebilirsiniz yenileyin yenileyince yenileyip yenisi yenisini yenisiyle yer yerde yerden yere yerel yeri
 yerin yerinde yerine yerini yerler yerlerde yerlere yeter yeterli yetki yetkiler yetkileri yetkilerini

@@ -6,6 +6,7 @@ import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
+import { ToplamdaYok } from "@/components/panel/toplamda-yok";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
@@ -96,7 +97,7 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
   if (!data) {
     return (
       <>
-        <ReportHeader path={PATH} title={TITLE} description={description} more={more} actions={actions} role={me.role} tip={tip} />
+        <ReportHeader path={PATH} title={TITLE} description={description} more={more} actions={actions} role={me.role} tip={tip} toplam={<ToplamdaYok path={PATH} />} />
         <BranchViewChip area="karsilastirma" className="mb-4" />
         <EmptyState icon={<Users />} {...(await compareEmpty())} />
       </>
@@ -105,7 +106,7 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
   const list = data.total ? [...data.branches, data.total] : data.branches;
   return (
     <>
-      <ReportHeader path={PATH} title={TITLE} description={description} more={more} actions={actions} role={me.role} tip={tip} />
+      <ReportHeader path={PATH} title={TITLE} description={description} more={more} actions={actions} role={me.role} tip={tip} toplam={<ToplamdaYok path={PATH} />} />
       <p className="-mt-2 mb-4 text-xs text-pretty text-ink-mute" role="note">
         Yöntem: {data.wages ? LABOR_METHOD : LABOR_METHOD_NO_WAGES}
       </p>

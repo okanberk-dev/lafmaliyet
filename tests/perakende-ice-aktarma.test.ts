@@ -24,6 +24,10 @@ import { deflateRawSync } from "node:zlib";
 
 import ExcelJS from "exceljs";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { Degisiklik } from "../src/components/magaza/ice-aktarma-degisiklik";
 import { gs1SaglamaHanesi, NITELIK_EN_COK } from "../src/lib/perakende/katalog";
 import { hataMetni, urunMetinleri } from "../src/lib/perakende/urun-metin";
 import {
@@ -78,6 +82,7 @@ import { alanDegeriMetni, alanEtiketi, alanKirilimiMetni, iceAktarmaMetinleri, i
 import {
   ayniDeger,
   degisiklikSatirlari,
+  urunBilgisiEkle,
   geriAlmaOzu,
   geriAlmaPlani,
   nitelikBirlestir,
@@ -1489,6 +1494,28 @@ test("değişiklik satırları: yeni üründe alan farkı yok, güncellemede [es
   ]);
 });
 
+test("önizlemenin satırında fiyat ve varyant adın yanında: aynı adlı bedenler ayrılır; değişen alan yinelenmez, yalnız ekrandaki satırlarda", () => {
+  const katalog = KATALOG();
+  const p = plan(
+    B,
+    [
+      [null, null, "111", "Duvet King", "1500"],
+      [null, "N-1", null, "Yeni", "100"],
+    ],
+    katalog,
+  );
+  const satirlar = urunBilgisiEkle(degisiklikSatirlari(p, katalog, true), p, katalog, 50);
+  assert.deepEqual(satirlar.map((d) => d.urun?.fiyat), [1_500_00, 100_00]);
+  assert.deepEqual(urunBilgisiEkle(degisiklikSatirlari(p, katalog, true), p, katalog, 1).map((d) => "urun" in d), [true, false]);
+  const ciz = (d: (typeof satirlar)[number]) =>
+    renderToStaticMarkup(createElement(Degisiklik, { d, dil: "en", currency: "KES", country: "KE", yerel: "en-KE", sayi: String }))
+      .replace(/<[^>]+>/g, " ")
+      .replace(/[\s\u00a0\u202f]+/g, " ")
+      .trim();
+  assert.match(ciz({ ...satirlar[1], urun: { fiyat: 100_00, nitelikler: [{ name: "Size", value: "Queen" }] } }), /Yeni Queen · 100 KES/);
+  assert.equal(ciz(satirlar[0]).split("1,500").length, 2, "değişen fiyat yalnız fark satırında");
+});
+
 // ---------------------------------------------------------------- Özellik testleri
 
 /** Küçük, tohumlu rastgele sayı üreteci (testler her koşuda aynı dosyayı üretir) */
@@ -2377,4 +2404,20 @@ test("kitap: dosya adları şubenin adından ve dilinden, tarih şubenin saat di
   assert.equal(katalogDosyaAdi("", "en", "UTC", an), "store-products-2026-12-13.xlsx");
   assert.equal(aktarmaDosyaAdi("Madame Coco", "en", 42, "hatalar"), "Madame-Coco-import-42-errors.xlsx");
   assert.equal(aktarmaDosyaAdi("Madame Coco", "tr", 42, "rapor"), "Madame-Coco-ice-aktarma-42-rapor.xlsx");
+});
+
+test("plan: kategori mağazadaki yazımıyla yazılır; dosyadaki iki yazımdan ilki alınır; yalnız harfi başka kategori değişiklik değildir", () => {
+  const katalog = [urun({ id: 1, ad: "Sheet", barkod: ean("590000000001"), kategoriYolu: "Bedroom > Bed Linen" })];
+  const satirlar = oku(
+    ["Name", "Barcode", "Category", "Price"],
+    [
+      ["Sheet", ean("590000000001"), "bedroom > bed linen", String(katalog[0].fiyat / 100)],
+      ["Pillow", ean("590000000002"), "BEDROOM > Pillows", "500"],
+      ["Mug", ean("590000000003"), "Kitchen", "500"],
+      ["Jug", ean("590000000004"), "KITCHEN", "500"],
+    ],
+  );
+  const p = planKur({ satirlar, katalog, geriArsivlenen: new Set(), sube: KE, maliyet: false });
+  assert.deepEqual(p.islemler.filter((x) => x.tur === "ekle").map((x) => x.sonra.kategoriYolu), ["Bedroom > Pillows", "Kitchen", "Kitchen"]);
+  assert.ok(p.islemler.every((x) => !("kategoriYolu" in ("once" in x ? x.once : {}))));
 });

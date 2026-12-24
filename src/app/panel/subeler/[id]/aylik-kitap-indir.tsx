@@ -11,9 +11,9 @@ import { Field, Select } from "@/components/ui/form";
  * (/api/muhasebe/yabanci-aylik, yalnız yönetici). Adres seçicinin değerinden değil listedeki ayın kendisinden kurulur
  * (Ayarlar › Muhasebe paketi'nin indirmesi gibi). Yalnız para birimi Türk lirası olmayan şubenin kartında çizilir
  */
-export function AylikKitapIndir({ branchId, months }: { branchId: string; months: { month: string; title: string }[] }) {
-  const [month, setMonth] = useState(months[0]?.month ?? "");
-  const picked = months.find((m) => m.month === month) ?? months[0] ?? null;
+export function AylikKitapIndir({ branchId, months, varsayilan }: { branchId: string; months: { month: string; title: string }[]; varsayilan: string }) {
+  const [month, setMonth] = useState(varsayilan);
+  const picked = months.find((m) => m.month === month) ?? months.find((m) => m.month === varsayilan) ?? null;
   return (
     <div className="flex flex-wrap items-end gap-3">
       <Field label="Ay" htmlFor="aylik-kitap-ay" className="w-44">
