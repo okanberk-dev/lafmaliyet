@@ -10,8 +10,10 @@ import { test } from "node:test";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { baslatSecenekleri, kalanSure, type OturumYaniti, sesAracEtiketi, YANIT_DILI_BAGLAMI } from "../src/lib/asistan-ses/istemci";
-import { splitFollowups } from "../src/lib/assistant/followups";
+import { ucHatasi } from "../src/components/panel/assistant/pencere-metin";
+import { belgeHataMetni } from "../src/lib/asistan-ses/belge";
+import { baslatSecenekleri, kalanSure, oturumHataMetni, type OturumYaniti, sesAracEtiketi, YANIT_DILI_BAGLAMI } from "../src/lib/asistan-ses/istemci";
+import { cleanFollowup, splitFollowups } from "../src/lib/assistant/followups";
 import { cardSummary, conversationTitle, parseConversations } from "../src/lib/assistant/history";
 import { kartMetin } from "../src/lib/assistant/kart-metin";
 import { typedAmountMatches } from "../src/lib/assistant/op-contract";
@@ -20,6 +22,7 @@ import { DEFAULT_SUGGESTIONS, MANAGER_SUGGESTIONS, PAGE_SUGGESTIONS, suggestions
 import { historyForRequest, restoreCards } from "../src/lib/assistant/protocol";
 import { configureRecognition, mergeTranscript, speechErrorText, type SpeechRecognitionLike } from "../src/lib/assistant/speech";
 import type { Dil } from "../src/lib/dil";
+import { uploadErrorText } from "../src/lib/photo-rules";
 
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
@@ -75,6 +78,70 @@ test("takip soruları: gövde dile bakmaz; İngilizcede işlem isteyen öneri d�
   const metin = "Sales are up.\n<takip>\nHow about last week?\nChange the price of Mocha\n</takip>";
   assert.equal(splitFollowups(metin, false, "en").body, splitFollowups(metin).body);
   assert.deepEqual(splitFollowups(metin, false, "en").followups, ["How about last week?"]);
+});
+
+test("takip soruları: işlem fiiliyle aynı yazılan ad ya da soru düğme olur; gerçek işlem isteği yine olmaz", () => {
+  for (const soru of [
+    "End of day report for yesterday?",
+    "End-of-month estimate?",
+    "Add-on sales this week?",
+    "Close to running out: which products?",
+    "Record sales day this month?",
+    "Set targets vs actual?",
+    "Change in sales since last week?",
+    "Increase in costs this month?",
+    "Drop in revenue on Monday: why?",
+    "Complete list of unpaid invoices?",
+    "Write-offs this month?",
+    "Do we owe anyone money?",
+    "Do any products lose money?",
+  ])
+    assert.equal(cleanFollowup(soru, "en"), soru, soru);
+  for (const istek of [
+    "End the shift now",
+    "Add on Friday two lattes",
+    "Add a reminder",
+    "Close the till",
+    "Close to customers on Friday",
+    "Record sales of 500 for yesterday",
+    "Set targets for January",
+    "Change the price of Mocha",
+    "Increase in-store prices",
+    "Drop in a reminder",
+    "Complete the count",
+    "Write off 5 croissants",
+    "Do the count",
+    "End of day report, then close the till",
+    "Add-on sales; delete the reminder",
+    "Can you change the price?",
+  ])
+    assert.equal(cleanFollowup(istek, "en"), null, istek);
+});
+
+test("oturum kapandı: pencere, sesli görüşme, belge ve fiş yüklemesi kendi dilinde söyler; öteki hatalarda sunucunun metni", () => {
+  const TR = "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın.";
+  const EN = "You’ve been signed out; refresh the page and sign in again.";
+  const yollar: Record<string, (status: number, metin: string, dil: Dil) => string> = {
+    pencere: (status, metin, dil) => ucHatasi(status, metin, "genel", dil),
+    ses: (status, hata, dil) => oturumHataMetni(status, { hata }, dil),
+    belge: (status, hata, dil) => belgeHataMetni(status, { hata }, dil),
+    fis: (status, error, dil) => uploadErrorText(status, { error }, dil),
+  };
+  for (const [ad, metni] of Object.entries(yollar)) {
+    assert.equal(metni(401, TR, "en"), EN, ad);
+    assert.equal(metni(401, EN, "tr"), TR, ad);
+    assert.equal(metni(429, "Too often.", "en"), "Too often.", ad);
+  }
+  assert.equal(ucHatasi(500, undefined, "genel", "en"), "genel");
+  // Kapının durumu ve soru aynı yoldan geçer
+  const pencere = turkceKaynak("src/components/panel/assistant/panel-assistant.tsx");
+  assert.equal(pencere.match(/ucHatasi\(res\.status, body\?\.error, /g)?.length, 2);
+});
+
+test("planın adımı: İngilizce durum yazısı Türkçesinden uzun değil (telefonda başlığa yer kalır)", () => {
+  const enUzun = (dil: Dil) => Math.max(...[...Object.values(kartMetin(dil).dogrulamaBasi), ...Object.values(kartMetin(dil).durumBasi), kartMetin(dil).adimYapilmadi].map((x) => x.length));
+  assert.ok(enUzun("en") <= enUzun("tr"), `${enUzun("en")} > ${enUzun("tr")}`);
+  assert.equal(kartMetin.en.dogrulamaBasi.mismatch, kartMetin.en.dogrulamaBasligi.mismatch);
 });
 
 test("çift onayın tutarı kartın diliyle: İngilizce kartta iki türlü okunan yazım tutmaz, Türkçe kart eskisi gibi", () => {

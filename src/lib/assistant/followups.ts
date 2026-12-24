@@ -49,11 +49,29 @@ const ACTION = new RegExp(
 );
 
 /**
+ * İngilizcede işlem fiiliyle aynı yazılan ad ve soru: "End of day report?", "Add-on sales?", "Close to running out?",
+ * "Change in sales?", "Do we owe anyone?". Yalnız bu kalıplar geçer: "Set targets for January", "Record sales of 500" istektir
+ */
+const NOT_ACTION_EN = [
+  String.raw`end[\s-]of[\s-](?:the[\s-])?(?:day|week|month|year|shift)`,
+  String.raw`(?:add-on|cut-off)s?|write-offs`,
+  String.raw`close\s+to\s+(?:running|being|reaching|finishing|expiring|zero|empty|the\s+(?:limit|target))`,
+  String.raw`record\s+sales\s+(?:day|week|month)s?`,
+  String.raw`set\s+targets?\s+(?:vs|versus|compared)`,
+  String.raw`(?:change|increase|decrease|drop)\s+in\s+(?:sales|revenue|turnover|costs?|profits?|margins?|spending|expenses|waste|stock|wages|prices?)`,
+  String.raw`complete\s+list`,
+  String.raw`do\s+(?:we|i|you|they|any)`,
+].join("|");
+
+/**
  * İngilizce yanıtta aynı kural: cümle başında, "please", "and", "then" ya da "can you" ardından gelen iş yaptıran fiil
  * ("Mark it as paid", "Can you change the price?"). "How do you record waste?", "What do I need to pay?" geçer
  */
-const ACTION_EN =
-  /(?:^|[.,;:!?]\s*|\b(?:please|and|then|now|also|just|let[’']?s|(?:can|could|will|would)\s+(?:you|we)|(?:want|need|like)\s+you\s+to)\s+)(?:please\s+)?(?:make|do|add|delete|remove|erase|change|update|mark|approve|reject|close|pay|set|save|record|fix|edit|correct|send|transfer|move|cancel|increase|raise|decrease|lower|reduce|drop|cut|reset|zero|complete|finish|postpone|delay|create|write|put|enter|link|assign|copy|clear|empty|schedule|hire|end)(?!\p{L})/iu;
+const ACTION_EN = new RegExp(
+  String.raw`(?:^|[.,;:!?]\s*|\b(?:please|and|then|now|also|just|let[’']?s|(?:can|could|will|would)\s+(?:you|we)|(?:want|need|like)\s+you\s+to)\s+)(?:please\s+)?(?!(?:${NOT_ACTION_EN})(?!\p{L}))` +
+    String.raw`(?:make|do|add|delete|remove|erase|change|update|mark|approve|reject|close|pay|set|save|record|fix|edit|correct|send|transfer|move|cancel|increase|raise|decrease|lower|reduce|drop|cut|reset|zero|complete|finish|postpone|delay|create|write|put|enter|link|assign|copy|clear|empty|schedule|hire|end)(?!\p{L})`,
+  "iu",
+);
 
 /** Bir öneri satırı → düz soru (geçersizse null). `dil`: yanıtın dili; İngilizcede iki dilin işlem isteği de düşer */
 export function cleanFollowup(line: string, dil: Dil = "tr"): string | null {

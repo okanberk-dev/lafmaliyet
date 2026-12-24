@@ -45,16 +45,19 @@ export interface OturumOzeti {
 
 export const OTURUM_UCU = "/api/asistan-ses/oturum";
 
-/** Durum koduna göre ekrandaki sade metin (sunucunun Türkçe `hata` metni varsa o; 404'te yalnız bu) */
+/** Durum koduna göre ekrandaki sade metin (sunucunun `hata` metni varsa o; 401 ve 404'te yalnız bu) */
 export const SESLI_HATA_METINLERI: Record<number, string> = sesHata.tr.durum;
 export const SESLI_AG_HATASI = sesHata.tr.ag;
 export const SESLI_BAGLANTI_HATASI = sesHata.tr.baglanti;
 
-/** Ekranda gösterilecek hata metni: 404'te sunucunun metni yok (uç yokmuş gibi), ötekilerde sunucunun kişinin dilindeki metni */
+/**
+ * Ekranda gösterilecek hata metni: 404'te sunucunun metni yok (uç yokmuş gibi), 401'de de ekranınki (oturum kapanınca sunucu
+ * kişinin dilini bilmez), ötekilerde sunucunun kişinin dilindeki metni
+ */
 export function oturumHataMetni(status: number, govde: unknown, dil: Dil = "tr"): string {
   const durum: Record<number, string> = sesHata(dil).durum;
   const sunucu = govde && typeof govde === "object" ? (govde as { hata?: unknown }).hata : undefined;
-  if (status !== 404 && typeof sunucu === "string" && sunucu.trim() && sunucu.length <= 300) return sunucu.trim();
+  if (status !== 404 && status !== 401 && typeof sunucu === "string" && sunucu.trim() && sunucu.length <= 300) return sunucu.trim();
   return durum[status] ?? durum[500];
 }
 

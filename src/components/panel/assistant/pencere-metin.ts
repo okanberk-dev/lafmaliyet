@@ -1,5 +1,6 @@
 /** Panel asistanının penceresi: başlık, karşılama, düğmeler, duyurular, sohbet geçmişi, sesle soru ve öneri şeridi (docs/ASISTAN.md) */
 
+import type { Dil } from "@/lib/dil";
 import { katalog } from "@/lib/dil/katalog";
 import { cogul } from "@/lib/dil/cogul";
 
@@ -25,6 +26,7 @@ export const pencereMetin = katalog("asistan penceresi", {
       sinir: (n: number) => `Bugünkü soru sınırı doldu (${n}); yarın yeniden açılır.`,
     },
     hata: {
+      oturum: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın.",
       ulasilamadi: "Asistana ulaşılamadı. Yeniden deneyin.",
       internet: "Asistana ulaşılamadı. İnterneti kontrol edip yeniden deneyin.",
       yarida: "Bağlantı yarıda kesildi. Yeniden deneyin.",
@@ -124,6 +126,7 @@ export const pencereMetin = katalog("asistan penceresi", {
       sinir: (n) => `Today’s question limit has been reached (${n}); it opens again tomorrow.`,
     },
     hata: {
+      oturum: "You’ve been signed out; refresh the page and sign in again.",
       ulasilamadi: "Couldn’t reach the assistant. Try again.",
       internet: "Couldn’t reach the assistant. Check your internet connection and try again.",
       yarida: "The connection was cut off. Try again.",
@@ -203,3 +206,9 @@ export const pencereMetin = katalog("asistan penceresi", {
     },
   },
 });
+
+/**
+ * Asistanın ucundan dönen hatanın ekrandaki metni: sunucununki, yoksa `genel`. Oturum kapanınca (401) sunucu kişinin dilini
+ * bilmez (giriş sayfasının dilinde yazar): pencere kendi metnini gösterir
+ */
+export const ucHatasi = (status: number, sunucu: string | undefined, genel: string, dil: Dil): string => (status === 401 ? pencereMetin(dil).hata.oturum : (sunucu ?? genel));

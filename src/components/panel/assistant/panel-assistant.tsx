@@ -32,7 +32,7 @@ import { HistoryList } from "./history-list";
 import { MarkdownView } from "./markdown-view";
 import { aracAdi } from "./arac-metin";
 import { OpCardView } from "./op-card";
-import { pencereMetin } from "./pencere-metin";
+import { pencereMetin, ucHatasi } from "./pencere-metin";
 import { VoiceButton } from "./voice-button";
 
 /**
@@ -246,11 +246,11 @@ export function PanelAssistant({
       const res = await fetch("/api/asistan", { cache: "no-store" });
       const body = (await res.json().catch(() => null)) as (Partial<Gate> & { error?: string }) | null;
       if (res.ok && body?.state) setGate({ state: body.state, left: body.left ?? 0, cap: body.cap ?? 0, message: body.message ?? null });
-      else setGate({ state: "off", left: 0, cap: 0, message: body?.error ?? m.kapi.acilamadi });
+      else setGate({ state: "off", left: 0, cap: 0, message: ucHatasi(res.status, body?.error, m.kapi.acilamadi, dil) });
     } catch {
       setGate(null);
     }
-  }, [m]);
+  }, [m, dil]);
 
   const close = useCallback(() => setAssistantOpen(false), []);
 
@@ -506,7 +506,7 @@ export function PanelAssistant({
         if (body?.code && ["nokey", "off", "cap"].includes(body.code)) setGate({ state: body.code as Gate["state"], left: body.left ?? 0, cap: gate?.cap ?? 0, message: body.error ?? null });
         // Kalan hak güncellenir: anahtar kapanır, Yeniden sor olağan soru olarak gider
         else if (body?.code === "deep_cap" && typeof body.left === "number") setGate((g) => (g ? { ...g, left: body.left! } : g));
-        fail(body?.error ?? m.hata.ulasilamadi, false);
+        fail(ucHatasi(res.status, body?.error, m.hata.ulasilamadi, dil), false);
         return;
       }
       const reader = res.body.getReader();

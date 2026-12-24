@@ -189,10 +189,11 @@ export const belgeDenemeFarkli = (sube: string) => sesHata.tr.belge.denemeFarkli
 
 export const BELGE_UCU = "/api/asistan-ses/belge";
 
-/** Ekranın hata metni: 404 "kapalı" (uç yokmuş gibi), ağ hatası sade metin, ötekilerde sunucunun Türkçe metni */
+/** Ekranın hata metni: 404 "kapalı" (uç yokmuş gibi), 401 ve ağ hatası ekranın kendi metni, ötekilerde sunucununki */
 export function belgeHataMetni(status: number, govde: unknown, dil: Dil = "tr"): string {
   if (status === 0) return sesHata(dil).ag;
-  if (status === 404) return sesHata(dil).durum[404];
+  const durum: Record<number, string> = sesHata(dil).durum;
+  if (status === 404 || status === 401) return durum[status];
   const sunucu = govde && typeof govde === "object" ? (govde as { hata?: unknown }).hata : undefined;
   if (typeof sunucu === "string" && sunucu.trim() && sunucu.length <= 300) return sunucu.trim();
   return sesHata(dil).belge.hata;
