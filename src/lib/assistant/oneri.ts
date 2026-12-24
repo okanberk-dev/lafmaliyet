@@ -14,7 +14,10 @@
  */
 
 import type { Icgoru, IcgoruOnerisi } from "@/lib/calc/icgoruler";
+import type { Dil } from "@/lib/dil";
+import { geriOku } from "@/lib/dil/geri-oku";
 
+import { oneriMetin } from "./oneri-metin";
 import type { OpName } from "./op-specs";
 import type { OpCard, OpStatus } from "./ops";
 import type { ChatMessage } from "./protocol";
@@ -50,15 +53,17 @@ export interface OneriEylemleri {
 }
 
 /** Kartın ve sohbetin başlığı */
-export const ONERI_BASLIGI = "Asistanın önerisi";
+export const ONERI_BASLIGI = oneriMetin.tr.baslik;
 
-export const ONERI_SUSTURULDU = `Bu öneriyi kapattınız; ${ONERI_SINIRI.susturGun} gün içinde yeniden gelmez. Fiyatı Ürünler ekranından ya da asistana yazarak değiştirebilirsiniz.`;
-export const ONERI_UYGULANDI = `Bu öneriyi onayladınız; ${ONERI_SINIRI.susturGun} gün içinde yeniden gelmez. Fiyatı Ürünler ekranından ya da asistana yazarak değiştirebilirsiniz.`;
-export const ONERI_FIYAT_DEGISTI = `Bu ürünün fiyatı öneriden sonra değişti; öneri ${ONERI_SINIRI.susturGun} gün içinde yeniden gelmez. Fiyatı Ürünler ekranından ya da asistana yazarak değiştirebilirsiniz.`;
-export const ONERI_SINIR_DOLDU = `Bugünkü öneri sınırı doldu (${ONERI_SINIRI.gunluk} öneri); yarın yeniden gelir.`;
-export const ONERI_ACILAMADI = "Öneri açılamadı; hiçbir şey değişmedi. Yeniden deneyin.";
+// Ret metinleri Türkçe döner; okuyanın diline eylem çevirir (src/server/actions/asistan-onerisi.ts, cozHata)
+const RET = oneriMetin.tr.ret;
+export const ONERI_SUSTURULDU = RET.susturuldu(ONERI_SINIRI.susturGun);
+export const ONERI_UYGULANDI = RET.uygulandi(ONERI_SINIRI.susturGun);
+export const ONERI_FIYAT_DEGISTI = RET.fiyatDegisti(ONERI_SINIRI.susturGun);
+export const ONERI_SINIR_DOLDU = RET.sinirDoldu(ONERI_SINIRI.gunluk);
+export const ONERI_ACILAMADI = RET.acilamadi;
 /** Motor bugün bu taslağı önermiyor (fiyat ya da maliyet sayfa açıkken değişti): kart açılmaz */
-export const ONERI_GUNCEL_DEGIL = "Öneri güncel değil: ürünün fiyatı ya da maliyeti bu arada değişti. Sayfayı yenileyin; hiçbir şey değişmedi.";
+export const ONERI_GUNCEL_DEGIL = RET.guncelDegil;
 
 /**
  * Önerinin kimliği: sözleşme ve konu (ürünün adı, Türkçe harf ve büyük-küçük farkı gözetilmeden, ve boyu). Tutar kimliğe
@@ -206,17 +211,32 @@ export function oneriAcilisi(kayitlar: readonly OneriKaydi[], k: OneriKimligi, g
   return null;
 }
 
+/** Türkçe yazılmış tutar İngilizce ayraçlarla: "1.250,50 ₺" → "1,250.50 ₺" */
+const ayracEN = (tutar: string) => tutar.replace(/[.,]/g, (c) => (c === "." ? "," : "."));
+
+/**
+ * Önerinin gösterilen iki cümlesi okuyanın dilinde. Motorun metni Türkçedir (içgörünün geri kalanı gibi); İngilizcesi aynı
+ * ürün adı ve tutarlarla yeniden kurulur. Tanınmayan cümle olduğu gibi kalır. Karta giden girdi bu metinlerden gelmez
+ */
+export function oneriMetni(o: Pick<IcgoruOnerisi, "metin" | "neden">, dil: Dil): { metin: string; neden: string } {
+  if (dil === "tr") return { metin: o.metin, neden: o.neden };
+  const { tr, en } = oneriMetin;
+  const f = geriOku(tr.fiyat, o.metin);
+  return {
+    metin: f ? en.fiyat(f[0], ayracEN(f[1]), ayracEN(f[2])) : o.metin,
+    neden: o.neden === tr.neden.zam ? en.neden.zam : o.neden === tr.neden.hedef ? en.neden.hedef : o.neden,
+  };
+}
+
 /**
  * Kart açılınca sohbete düşen iki mesaj: kullanıcının dokunuşu (soru olarak; asistan sonraki turda bilsin) ve asistanın
  * önerisi, kartıyla. Model çağrılmaz; metin ve kartı sunucu yazdı
  */
-export function oneriMesajlari(o: Pick<IcgoruOnerisi, "metin" | "neden">, card: OpCard): ChatMessage[] {
+export function oneriMesajlari(o: Pick<IcgoruOnerisi, "metin" | "neden">, card: OpCard, dil: Dil = "tr"): ChatMessage[] {
+  const m = oneriMetin(dil);
+  const { metin, neden } = oneriMetni(o, dil);
   return [
-    { role: "user", text: `Asistanın önerisini aç: ${o.metin}` },
-    {
-      role: "assistant",
-      text: `${ONERI_BASLIGI}: ${o.metin}. ${o.neden} Kartı kontrol edin; Onayla'ya basmadıkça hiçbir şey değişmez. Başka bir fiyat isterseniz yazın, yeni kart hazırlarım. Vazgeç'e basarsanız bu öneri ${ONERI_SINIRI.susturGun} gün gelmez.`,
-      cards: [{ card, status: "pending" }],
-    },
+    { role: "user", text: m.soru(metin) },
+    { role: "assistant", text: m.yanit(metin, neden, ONERI_SINIRI.susturGun), cards: [{ card, status: "pending" }] },
   ];
 }

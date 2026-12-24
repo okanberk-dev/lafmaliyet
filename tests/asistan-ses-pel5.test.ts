@@ -7,7 +7,6 @@
 // Çalıştırma: npx tsx --test tests/asistan-ses-pel5.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
@@ -33,8 +32,10 @@ import {
   type TelaffuzIstemcisi,
 } from "../src/server/asistan-ses/telaffuz";
 import { telaffuzSdkIstemcisi } from "../src/server/asistan-ses/telaffuz-sdk";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+import { sesMetin } from "../src/lib/asistan-ses/ses-metin";
 
-const read = (p: string) => readFileSync(p, "utf8");
+const read = turkceKaynak;
 
 const AJAN = "agent_panel_ornek_0001";
 const API_ANAHTARI = "sk_sahte-elevenlabs-api-anahtari-SIZMAMALI";
@@ -549,15 +550,17 @@ test("aydınlatma metni: tek kaynak; Ayarlar › Asistan'da ve asistan sekmesind
   assert.match(metin, /tedarikçi faturaları/);
   assert.ok(Object.isFrozen(ASISTAN_KVKK_METNI));
   const kaynak = read("src/lib/asistan-kvkk.ts");
-  assert.doesNotMatch(kaynak, /^import /m, "istemci güvenli: hiçbir modül içe aktarmaz");
-  // İki ekran da aynı kaynaktan çizer
+  assert.deepEqual([...kaynak.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]), ["@/lib/asistan-ses/ses-metin"], "istemci güvenli: yalnız metin kataloğu");
+  assert.deepEqual([sesMetin.tr.kvkk.baslik, ...sesMetin.tr.kvkk.maddeler], [ASISTAN_KVKK_BASLIGI, ...ASISTAN_KVKK_METNI]);
+  assert.equal(sesMetin.en.kvkk.maddeler.length, ASISTAN_KVKK_METNI.length, "İngilizcesi aynı maddelerle");
+  // Ayarlar'ın kartı ve sekme aynı kaynaktan çizer (sekme kişinin dilinde)
   const kart = read("src/app/panel/ayarlar/asistan-card.tsx");
   const sekme = read("src/components/panel/assistant/sesli-asistan.tsx");
-  for (const [ad, src] of [["kart", kart], ["sekme", sekme]] as const) {
-    assert.match(src, /import \{ ASISTAN_KVKK_BASLIGI, ASISTAN_KVKK_METNI \} from "@\/lib\/asistan-kvkk";/, ad);
-    assert.match(src, /\{ASISTAN_KVKK_BASLIGI\}/, ad);
-    assert.match(src, /ASISTAN_KVKK_METNI\.map\(/, ad);
-  }
+  assert.match(kart, /import \{ ASISTAN_KVKK_BASLIGI, ASISTAN_KVKK_METNI \} from "@\/lib\/asistan-kvkk";/);
+  assert.match(kart, /\{ASISTAN_KVKK_BASLIGI\}/);
+  assert.match(kart, /ASISTAN_KVKK_METNI\.map\(/);
+  assert.match(sekme, /Asistan ve kişisel veriler/);
+  assert.match(sekme, /m\.kvkk\.maddeler\.map\(/);
   assert.match(sekme, /<details[^>]*data-kvkk="asistan"/, "sekmede katlanır not");
   assert.doesNotMatch(sekme, /localStorage|sessionStorage/, "tarayıcı deposu yok");
   // Metin kopyalanmaz: başka kaynak dosyada aynı cümle yok

@@ -1,6 +1,9 @@
 import { CornerDownRight } from "lucide-react";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { freeAnswerText, type Question } from "@/lib/assistant/question";
+
+import { pencereMetin } from "./pencere-metin";
 
 /** Dokununca soru ya da yanıt olarak giden düğmeler. Yazı React metnidir (HTML yok); dokunma alanı telefonda 44 px */
 function Chips({ items, onPick, disabled, label, component }: { items: readonly { label: string; value: string }[]; onPick: (q: string) => void; disabled?: boolean; label: string; component: string }) {
@@ -28,8 +31,9 @@ function Chips({ items, onPick, disabled, label, component }: { items: readonly 
  * yanıtta önerdiği 2–3 kısa soru. Dokununca soru olarak gider. Sade: zemin yok, ince çizgi, ikincil yazı rengi.
  */
 export function FollowupChips({ items, onPick, disabled }: { items: readonly string[]; onPick: (q: string) => void; disabled?: boolean }) {
+  const m = useMetin(pencereMetin).yanit;
   if (!items.length) return null;
-  return <Chips items={items.map((q) => ({ label: q, value: q }))} onPick={onPick} disabled={disabled} label="Önerilen sorular" component="followups" />;
+  return <Chips items={items.map((q) => ({ label: q, value: q }))} onPick={onPick} disabled={disabled} label={m.onerilenSorular} component="followups" />;
 }
 
 /**
@@ -38,8 +42,9 @@ export function FollowupChips({ items, onPick, disabled }: { items: readonly str
  * asistanın metni sorar, düğmelerin başlığı ekran okuyucuya. Yanıt seçeneklerle sınırlı değilse altında söylenir
  */
 export function QuestionChips({ question, onPick, disabled }: { question: Question; onPick: (q: string) => void; disabled?: boolean }) {
+  const dil = useDil();
   if (!question.options.length) return null;
-  const free = freeAnswerText(question);
+  const free = freeAnswerText(question, dil);
   return (
     <>
       <Chips items={question.options} onPick={onPick} disabled={disabled} label={question.text} component="question" />

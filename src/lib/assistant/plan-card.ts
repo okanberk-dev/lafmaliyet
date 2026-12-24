@@ -15,8 +15,12 @@
  * - Sonuç ve geri alma iletileri.
  */
 
+import type { Dil } from "@/lib/dil";
+
+import { kartMetin } from "./kart-metin";
 import type { OpMoney } from "./op-contract";
-import type { OpName } from "./op-specs";
+import { onizlemeMetin } from "./onizleme-metin";
+import { isOpName, type OpName } from "./op-specs";
 import { CONFIRM_AMOUNTS_MAX, confirmAmountsOf, type OpCard, type OpEffect, type OpPlanStepCard, type OpVerify } from "./ops";
 import type { PlanRun, PlanUndo } from "./plan-steps";
 
@@ -26,41 +30,38 @@ export type PlanCardBody = Omit<OpCard, "id" | "expiresAt" | "note" | "tool">;
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 const uniq = <T>(xs: readonly T[]) => [...new Set(xs)];
 
-/** "1., 2. ve 4. adım" */
-export function stepList(indexes: readonly number[]): string {
-  const ks = [...indexes].sort((a, b) => a - b).map((i) => `${i + 1}.`);
-  if (!ks.length) return "";
-  return `${ks.length === 1 ? ks[0] : `${ks.slice(0, -1).join(", ")} ve ${ks[ks.length - 1]}`} adım`;
-}
+/** Sıra numaraları (0'dan) → adım numaraları (1'den), sırayla */
+const adimlar = (indexes: readonly number[]) => [...indexes].sort((a, b) => a - b).map((i) => i + 1);
+
+/** "1., 2. ve 4. adım" / "steps 1, 2 and 4" */
+export const stepList = (indexes: readonly number[], dil: Dil = "tr"): string => kartMetin(dil).plan.adimlar(adimlar(indexes));
 
 /** Planın kısa kimliği (kartta ve işlem geçmişinde "plan #…") */
 export const planShortId = (id: string) => id.replace(/-/g, "").slice(0, 8);
 
 /**
  * Planın tek kartı. Üstte: kaç adım, adımların başlıkları, şubeler, günler, bütün dış etkiler, planın geri alma yolu ve
- * planın uyarısı. Adımların kendi satırları, para etkisi ve uyarıları `steps`'te (kart adım adım çizer)
+ * planın uyarısı. Adımların kendi satırları, para etkisi ve uyarıları `steps`'te (kart adım adım çizer). `dil`: adımların
+ * kartlarının dili
  */
-export function planCardBody(steps: readonly OpPlanStepCard[]): PlanCardBody {
+export function planCardBody(steps: readonly OpPlanStepCard[], dil: Dil = "tr"): PlanCardBody {
+  const m = kartMetin(dil).plan;
   const n = steps.length;
   const last = steps[n - 1];
   const manual = !last.undoable;
-  const undo = manual
-    ? `Sonuç kartındaki tek Geri al ${n === 2 ? "1. adımı" : `1–${n - 1}. adımları ters sırayla`} geri alır (1 saat, bu arada değişmediyse). ${n}. adım (${clip(last.title, 80)}) kartla geri alınmaz: ${last.undo}`
-    : "Sonuç kartındaki tek Geri al bütün adımları ters sırayla geri alır (1 saat, bu arada değişmediyse).";
+  const undo = manual ? m.geriAlElle(n, clip(last.title, 80), last.undo) : m.geriAl;
   const photo = steps.find((s) => typeof s.photoId === "number" && s.photoId > 0)?.photoId ?? null;
-  const amounts = steps.flatMap((s, i) => confirmAmountsOf(s).map((a) => ({ label: `${i + 1}. adım: ${a.label}`, amount: a.amount }))).slice(0, CONFIRM_AMOUNTS_MAX);
+  const amounts = steps.flatMap((s, i) => confirmAmountsOf(s).map((a) => ({ label: m.adimdaki(i + 1, a.label), amount: a.amount }))).slice(0, CONFIRM_AMOUNTS_MAX);
   return {
-    title: clip(`${n} adımlı plan: ${steps.map((s) => s.title).join("; ")}`, 300),
-    subject: `${n} adım`,
+    title: clip(m.baslik(n, steps.map((s) => s.title).join("; ")), 300),
+    subject: m.konu(n),
     branch: clip(uniq(steps.map((s) => s.branch).filter(Boolean)).join(", "), 120),
     day: clip(uniq(steps.map((s) => s.day).filter(Boolean)).join(", "), 160),
     lines: [],
     effects: uniq(steps.flatMap((s) => s.effects)) as OpEffect[],
     undo,
     undoable: steps.some((s) => s.undoable),
-    warnings: [
-      "Tek Onayla adımları sırayla uygular. Bir adım yapılamazsa yapılmış adımlar ters sırayla geri alınır ve hiçbir şey değişmez; geri alma da yapılamazsa kart hangi adımların uygulanmış kaldığını yazar.",
-    ],
+    warnings: [m.uyari],
     ...(photo ? { photoId: photo } : {}),
     steps: steps.map((s) => ({ ...s })),
     // Yüksek riskli adımların yeniden yazılacak tutarları, adımın sırasıyla (AS1-5, § 4.7); yoksa alan hiç yazılmaz
@@ -158,7 +159,7 @@ export function planClash(steps: readonly PlanStepKeys[]): { at: [number, number
   return null;
 }
 
-/** Çakışmanın modele dönen metni (plan açılmaz) */
+/** Çakışmanın modele dönen metni (plan açılmaz). dil-sabit-blok: model okur */
 export function clashMessage(c: { at: [number, number]; key: string }): string {
   const [a, b] = c.at.map((i) => i + 1);
   if (c.key.startsWith("cari:"))
@@ -179,45 +180,57 @@ export function planReads(steps: readonly PlanStepKeys[]): number[][] {
 }
 
 /** Kartın hesabına giren kaydı başka adım değiştiriyor: adımın kartının en üstteki uyarısı */
-export function readsWarning(name: OpName, others: readonly number[]): string {
-  if (name === "recete_degisikligi_oner")
-    return `Birim maliyet ve kâr farkı hammaddelerin şimdiki fiyatıyla hesaplandı; bu plandaki ${stepList(others)} önerinin reçetesindeki bir hammaddenin fiyatını değiştiriyor: plandan sonra fark buradakinden farklı olur.`;
-  if (name === "urun_fiyati_degistir")
-    return `Birim maliyet ve marj hammaddelerin şimdiki fiyatıyla hesaplandı; bu plandaki ${stepList(others)} bu ürünün reçetesindeki bir hammaddenin fiyatını değiştiriyor: plandan sonra maliyet ve marj buradakinden farklı olur.`;
-  return `Bu adımın kartı şimdiki değerlerle hesaplandı; bu plandaki ${stepList(others)} onun hesabına giren bir kaydı değiştiriyor: plandan sonra sonuç buradakinden farklı olabilir.`;
+export function readsWarning(name: OpName, others: readonly number[], dil: Dil = "tr"): string {
+  const m = kartMetin(dil).plan;
+  return (name === "recete_degisikligi_oner" ? m.okuRecete : name === "urun_fiyati_degistir" ? m.okuFiyat : m.okuGenel)(adimlar(others));
 }
 
 // ---------------------------------------------------------------- Sonuç iletileri
 
 /** Planın bütün adımları yapıldı */
-export const planDoneMessage = (n: number) => `${n} adımın hepsi yapıldı.`;
+export const planDoneMessage = (n: number, dil: Dil = "tr") => kartMetin(dil).plan.yapildi(n);
 
 /** Plan uygulanamadı ya da sonucu belirsiz: hangi adım, neden, neyin uygulanmış kaldığı */
-export function planRunMessage(run: Exclude<PlanRun, { status: "done" }>, appliedBefore: number): string {
+export function planRunMessage(run: Exclude<PlanRun, { status: "done" }>, appliedBefore: number, dil: Dil = "tr"): string {
+  const m = kartMetin(dil).plan;
   const k = run.failedAt + 1;
-  if (run.status === "failed") {
-    const back = appliedBefore ? ` Önceki ${appliedBefore === 1 ? "adım" : "adımlar"} geri alındı; hiçbir şey değişmedi.` : " Hiçbir şey değişmedi.";
-    return `${k}. adım yapılamadı: ${run.error}${/[.!?]$/.test(run.error) ? "" : "."}${back}`;
-  }
-  const still = run.stillApplied.length ? ` Hâlâ uygulanmış: ${stepList(run.stillApplied)}.` : "";
-  return `${k}. adımda sorun çıktı: ${run.error}${/[.!?]$/.test(run.error) ? "" : "."}${still} ${k}. adım da yazmış olabilir. Sonucu ilgili ekranlarda denetleyin; kart yeniden onaylanamaz.`;
+  return run.status === "failed" ? m.yapilamadi(k, run.error, appliedBefore) : m.belirsiz(k, run.error, adimlar(run.stillApplied));
 }
 
-/** Planın Geri al'ının sonucu: geri alınanlar, kartla geri alınmayan son adım, durduğu yer */
-export function planUndoMessage(r: PlanUndo, steps: readonly Pick<OpPlanStepCard, "title" | "undo">[]): string {
-  const manual = r.manual.length ? ` ${stepList(r.manual)} kartla geri alınmaz: ${r.manual.map((i) => steps[i]?.undo ?? "").join(" ")}`.trimEnd() : "";
-  if (r.status === "undone") return `Plan geri alındı (${r.messages.length} adım).${manual}`;
+/** Kartla geri alınmayan işlemlerin ekrandaki yolu (önizlemenin `undoable: false` kartında yazdığı; preview.ts) */
+const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr) => string>> = {
+  parasut_urun_bagla: (m) => m.bagla.geriElle,
+  tedarikci_odemesi_ekle: (m) => m.tedarikci.geri,
+  kasadan_cikan_ekle: (m) => m.kasa.geri,
+  harcama_ekle: (m) => m.harcama.geri,
+  zayi_ikram_ekle: (m) => m.zayi.geri,
+  mal_girisi_ekle: (m) => m.giris.geri,
+  personel_ise_giris: (m) => m.personel.giris.geri,
+  sayim_miktari: (m) => m.sayim.geriElle,
+};
+
+/** İşlemin elle geri alma yolu istenen dilde; bilinmiyorsa boş */
+export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil)) ?? "") : "");
+
+/**
+ * Planın Geri al'ının sonucu: geri alınanlar, kartla geri alınmayan son adım, durduğu yer. `dil`: basanın dili, `kartin`:
+ * kartın dili. İkisi ayrıysa adımın yolu karttan değil katalogdan yazılır: ileti tek dilde kalır
+ */
+export function planUndoMessage(r: PlanUndo, steps: readonly Pick<OpPlanStepCard, "tool" | "undo">[], dil: Dil = "tr", kartin: Dil = dil): string {
+  const m = kartMetin(dil).plan;
+  const yol = (st: Pick<OpPlanStepCard, "tool" | "undo"> | undefined) => (!st ? "" : dil === kartin ? st.undo : elleGeriYolu(st.tool, dil));
+  const manual = m.elle(adimlar(r.manual), r.manual.map((i) => yol(steps[i])).filter(Boolean).join(" "));
+  if (r.status === "undone") return m.geriAlindi(r.messages.length, manual);
   const stopped = r.stillApplied[r.stillApplied.length - 1];
-  const done = r.messages.length ? ` ${r.messages.length} adım geri alındı.` : "";
-  return `${stopped + 1}. adım geri alınamadı: ${r.error}${/[.!?]$/.test(r.error) ? "" : "."}${done} Hâlâ uygulanmış: ${stepList(r.stillApplied)}.${manual}`;
+  return m.geriAlinamadi(stopped + 1, r.error, r.messages.length, adimlar(r.stillApplied), manual);
 }
 
 /**
  * Adımların doğrulamaları → planınki: biri tutmadıysa tutmayanlar (farklar "2. adım: …" önekiyle), biri okunamadıysa
  * okunamadı, hepsi tuttuysa tuttu
  */
-export function planVerify(steps: readonly (OpVerify | null)[]): OpVerify {
-  const diffs = steps.flatMap((v, i) => (v?.state === "mismatch" ? v.diffs.map((d) => `${i + 1}. adım: ${d}`) : []));
+export function planVerify(steps: readonly (OpVerify | null)[], dil: Dil = "tr"): OpVerify {
+  const diffs = steps.flatMap((v, i) => (v?.state === "mismatch" ? v.diffs.map((d) => kartMetin(dil).plan.adimdaki(i + 1, d)) : []));
   if (diffs.length) return { state: "mismatch", diffs };
   if (steps.some((v) => v?.state === "unread" || v?.state === "checking")) return { state: "unread" };
   return { state: "match" };

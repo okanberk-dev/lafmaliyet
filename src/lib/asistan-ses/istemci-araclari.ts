@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 import type { Role } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 import { openableHref } from "@/lib/roles";
+
+import { sesMetin } from "./ses-metin";
 
 /*
  * Sesli asistanın istemci araçları (ElevenLabs "client tools"; docs/ASISTAN-SES.md › Ekran, EL1 planı §3.4). Ajan bu
@@ -187,12 +190,15 @@ export interface IstemciOrtami {
   kartiGoster: (kartId: string) => boolean;
   /** Ekranda kısa not (ör. "Tutar alanına yazıldı; kaydedilmedi") */
   bildir?: (metin: string) => void;
+  /** Notun dili (ajana dönen metin hep Türkçe) */
+  dil?: Dil;
 }
 
 type AracIslevi = (girdi: unknown) => Promise<string>;
 
 /** `clientTools` nesnesi: her araç girdisini zod'la doğrular, hata ajana kısa metin olarak döner */
 export function istemciAraclari(o: IstemciOrtami): Record<IstemciAracAdi, AracIslevi> {
+  const not = sesMetin(o.dil ?? "tr").not;
   const sarmala =
     <S extends z.ZodType>(sema: S, fn: (g: z.infer<S>) => string): AracIslevi =>
     async (girdi) => {
@@ -209,7 +215,7 @@ export function istemciAraclari(o: IstemciOrtami): Record<IstemciAracAdi, AracIs
       const k = sayfaAcKarari(o.rol, yol);
       if (!k.ok) return k.metin;
       o.git(k.yol);
-      o.bildir?.(`Asistan bir ekran açtı: ${k.yol}`);
+      o.bildir?.(not.ekranActi(k.yol));
       return ARAC_METINLERI.acildi;
     }),
     formDoldur: sarmala(FORM_DOLDUR_SEMASI, ({ alan, deger }) => {
@@ -220,7 +226,7 @@ export function istemciAraclari(o: IstemciOrtami): Record<IstemciAracAdi, AracIs
       if (s.tur === "salt") return ARAC_METINLERI.alanSalt;
       if (s.tur === "birden-cok") return ARAC_METINLERI.alanBirdenCok(s.adlar);
       if (!o.yaz(s.alan.kimlik, deger)) return ARAC_METINLERI.alanYok;
-      o.bildir?.(`Asistan "${s.alan.etiket || s.alan.ad}" alanına yazdı; kaydedilmedi.`);
+      o.bildir?.(not.alanaYazdi(s.alan.etiket || s.alan.ad));
       return ARAC_METINLERI.yazildi;
     }),
     kartiGoster: sarmala(KARTI_GOSTER_SEMASI, ({ kartId }) => {

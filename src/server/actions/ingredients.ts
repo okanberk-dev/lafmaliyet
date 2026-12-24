@@ -6,9 +6,11 @@ import { z } from "zod";
 
 import { countFactor, countUnitsFor, currentMonthTR } from "@/lib/calc/engine";
 import { listedFromMonth } from "@/lib/count-item";
+import { dilli } from "@/lib/dil/hata";
 import { tl } from "@/lib/format";
 import { unitChangeNotes, unitConfirmText, unitFamilyChanged, UNIT_WASTE_DAYS } from "@/lib/ingredient-unit";
 import { passiveRefusal, productListText } from "@/lib/ingredient-usage";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { addDays, todayTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { recordIngredientPrice } from "@/server/data/ingredient-prices";
@@ -86,7 +88,7 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
       if (dup) throw new UserError(`“${data.name}” adında bir malzeme zaten var`);
       if (data.id) {
         const [before] = await tx.select().from(s.ingredients).where(eq(s.ingredients.id, data.id));
-        if (!before) throw new UserError("Malzeme bulunamadı");
+        if (!before) throw new UserError(dilli(kararHata, (m) => m.malzemeBulunamadi));
         if (before.active && !data.active) {
           const refusal = passiveRefusal(before.name, (await activeProductsUsing(tx, [data.id])).get(data.id) ?? []);
           if (refusal) throw new UserError(refusal);
@@ -189,8 +191,8 @@ export async function updateIngredientPrice(id: number, packagePrice: number, cl
     const price = z.number().finite().min(0, "Fiyat negatif olamaz").parse(packagePrice);
     const db = getDb();
     const [before] = await db.select().from(s.ingredients).where(eq(s.ingredients.id, id));
-    if (!before) throw new UserError("Malzeme bulunamadı");
-    if (before.priceSource === "water") throw new UserError("Su ve buz maliyetsiz sayılır; fiyat yazmak için fiyat kaynağını Fatura / elle yapın");
+    if (!before) throw new UserError(dilli(kararHata, (m) => m.malzemeBulunamadi));
+    if (before.priceSource === "water") throw new UserError(dilli(kararHata, (m) => m.suVeBuz));
     if (Math.abs(before.packagePrice - price) < 0.0001) return { isEstimate: before.isEstimate };
     const written = await db.transaction(async (tx) => {
       await tx
@@ -214,7 +216,7 @@ export async function setIngredientEstimate(id: number, isEstimate: boolean) {
     const flag = z.boolean().parse(isEstimate);
     const db = getDb();
     const [before] = await db.select().from(s.ingredients).where(eq(s.ingredients.id, iid));
-    if (!before) throw new UserError("Malzeme bulunamadı");
+    if (!before) throw new UserError(dilli(kararHata, (m) => m.malzemeBulunamadi));
     if (before.isEstimate === flag) return null;
     await db.update(s.ingredients).set({ isEstimate: flag, updatedAt: new Date() }).where(eq(s.ingredients.id, iid));
     await logActivity(me, flag ? "Hammadde tahmini işaretlendi" : "Hammadde tahmini işareti kaldırıldı", before.name);
@@ -236,7 +238,7 @@ export async function setIngredientActive(id: number, active: boolean) {
     const flag = z.boolean().parse(active);
     const db = getDb();
     const [before] = await db.select().from(s.ingredients).where(eq(s.ingredients.id, iid));
-    if (!before) throw new UserError("Malzeme bulunamadı");
+    if (!before) throw new UserError(dilli(kararHata, (m) => m.malzemeBulunamadi));
     if (before.active === flag) return null;
     if (!flag) {
       const refusal = passiveRefusal(before.name, (await activeProductsUsing(db, [iid])).get(iid) ?? []);

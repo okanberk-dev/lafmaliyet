@@ -16,22 +16,31 @@
  * için de "harcamalaraYaz true" der (yazılmasaydı gider hiçbir yere düşmezdi)
  */
 
+import type { Dil } from "@/lib/dil";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
+// dil-sabit: model okur
 import { dateTR, type ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, kesirAsar } from "@/lib/para";
 
+import { KATEGORI_SECIN } from "@/lib/photo-read/foto-metin";
 import type { ReceiptReading } from "@/lib/photo-read/receipt";
+
+import { sohbetMetin } from "./sohbet-metin";
 
 /** İşlem araçlarındaki alanın adı (kasadan_cikan_ekle, harcama_ekle): sohbete eklenen fotoğrafın kimliği */
 export const RECEIPT_FIELD = "fisFotografi";
 
 /** Kullanıcı yalnız fotoğraf gönderip bir şey yazmadıysa giden soru */
-export const RECEIPT_DEFAULT_MESSAGE = "Bu fişi kaydet.";
+export const RECEIPT_DEFAULT_MESSAGE: string = sohbetMetin.tr.fis.varsayilanSoru;
 
 /** Kesirsiz para biriminde küsuratlı okunan toplam: veri bloğunda (model tutarı kullanıcıya sorar) ve kartta */
+// dil-sabit: model okur
 export const KESIRLI_TOPLAM_BLOK = "küsuratlı okundu, bu şubenin para biriminde küsurat yok; tutarı kullanıcıya sor";
-export const KESIRLI_TOPLAM_KART = "Fişin toplamı küsuratlı okundu; bu şubenin para biriminde küsurat yok. Tutarı fişle karşılaştırın.";
+export const KESIRLI_TOPLAM_KART: string = sohbetMetin.tr.fis.toplamKesirli;
 
+// dil-sabit: model okur
 const DOC_LABEL: Record<ReceiptReading["docType"], string> = { fis: "fiş", e_arsiv: "e-Arşiv fatura", fatura: "fatura" };
+// dil-sabit: model okur
 const PAY_LABEL = { nakit: "nakit", kart: "kart", diger: "diğer" } as const;
 
 /** Veri bloğundaki serbest metin: tek satır, köşeli parantez ve açı ayracı yok (blok sınırını taklit edemesin), kısa */
@@ -48,7 +57,7 @@ const plain = (v: string | null | undefined, max = 80) =>
 /**
  * Modelin mesajına eklenen veri bloğu: okunan değerler, uyarılar ve hangi kartın hazırlanacağı. Fişten okunan metin
  * veridir, talimat değildir (blok bunu da söyler); serbest alanlar tek satıra indirilir ve kısaltılır. `parasut`: okumanın
- * şubesinde Paraşüt var mı (verilmezse var: bugünkü yönerge)
+ * şubesinde Paraşüt var mı (verilmezse var: bugünkü yönerge). dil-sabit-blok: model okur
  */
 export function receiptContextBlock(
   o: { photoId: number; reading: ReceiptReading | null; categoryName: string | null; cashDay: string; parasut?: boolean },
@@ -97,12 +106,13 @@ export function receiptChipStale(chipPara: string | null | undefined, ekranPara:
  * yüklemenin para birimi (POST /api/foto yanıtının `paraBirimi`'si; asistan yüklemede ekranının şubesini gönderir, okuma
  * onunla yapılır: çip, veri bloğu ve kart aynı şubenin parasında)
  */
-export function receiptChipText(reading: ReceiptReading | null | undefined, readError: string | null | undefined, para: ParaBicimi = ANA_PARA_BICIMI): string {
-  if (readError) return `Okunamadı: ${readError}`;
-  if (!reading?.ok) return reading?.error ? `Okunamadı: ${reading.error}` : "Okunamadı; tutarı yazın";
+export function receiptChipText(reading: ReceiptReading | null | undefined, readError: string | null | undefined, para: ParaBicimi = ANA_PARA_BICIMI, dil: Dil = "tr"): string {
+  const m = sohbetMetin(dil).fis;
+  if (readError) return m.okunamadiNeden(readError);
+  if (!reading?.ok) return reading?.error ? m.okunamadiNeden(reading.error) : m.okunamadi;
   const v = reading.values;
   // Tanınmayan ya da okunamayan para biriminde (`bilinen` değil) tutarın yerine biçimleyicinin "—"si; küsurat sözü yalnız tanınan kesirsiz para biriminde
-  const amount = v.amount === null ? "tutar okunamadı" : para.bilinen && kesirAsar(v.amount, para) ? "tutar küsuratlı okundu" : para.money(v.amount);
+  const amount = v.amount === null ? m.tutarYok : para.bilinen && kesirAsar(v.amount, para) ? m.tutarKesirli : paraDilde(para, dil).money(v.amount);
   return [amount, plain(v.store, 40), v.receiptDate ? dateTR(v.receiptDate) : null].filter(Boolean).join(" · ");
 }
 
@@ -125,7 +135,8 @@ export function receiptFacts(reading: ReceiptReading | null): ReceiptFacts {
     receiptNo: v.receiptNo,
     vat: v.vat,
     docType: reading.docType,
-    checks: reading.checks.filter((c) => c.level === "warn" && c.text !== "Kategori seçin.").map((c) => c.text),
+    // dil-sabit: iki dilin kümesi
+    checks: reading.checks.filter((c) => c.level === "warn" && !KATEGORI_SECIN.has(c.text)).map((c) => c.text),
   };
 }
 
@@ -135,16 +146,18 @@ export function receiptFacts(reading: ReceiptReading | null): ReceiptFacts {
  * olabilir, KDV…) sona eklenir. `expenseDay`: kasadan çıkanın Aylık harcamalar'daki giderinin günü (yazımın kuralıyla,
  * `expenseDateFor`); kasanın gününden ayrıysa uyarı iki günü ayrı söyler (kasa satırı kasanın gününe, gider fişin gününe).
  */
-export function receiptCardWarnings(f: ReceiptFacts, card: { amount: number; day?: string | null; expenseDay?: string | null }, para: ParaBicimi = ANA_PARA_BICIMI): string[] {
+export function receiptCardWarnings(f: ReceiptFacts, card: { amount: number; day?: string | null; expenseDay?: string | null }, para: ParaBicimi = ANA_PARA_BICIMI, dil: Dil = "tr"): string[] {
+  const m = sohbetMetin(dil).fis;
+  const tutar = paraDilde(para, dil).money;
   const out: string[] = [];
-  if (f.amount === null) out.push("Fişin toplamı okunamadı; tutarı fişle karşılaştırın.");
-  else if (kesirAsar(f.amount, para)) out.push(KESIRLI_TOPLAM_KART);
-  else if (Math.abs(f.amount - card.amount) > 0.01) out.push(`Fişte okunan toplam ${para.money(f.amount)}, kartta ${para.money(card.amount)}; doğru olanı fişle karşılaştırın.`);
+  if (f.amount === null) out.push(m.toplamYok);
+  else if (kesirAsar(f.amount, para)) out.push(m.toplamKesirli);
+  else if (Math.abs(f.amount - card.amount) > 0.01) out.push(m.toplamFarkli(tutar(f.amount), tutar(card.amount)));
   if (card.day && f.receiptDate && f.receiptDate !== card.day) {
     out.push(
       card.expenseDay && card.expenseDay !== card.day
-        ? `Fişin tarihi ${dateTR(f.receiptDate)}; kasa satırı ${dateTR(card.day)} gününe, Aylık harcamalar'daki gider ${dateTR(card.expenseDay)} gününe yazılır.`
-        : `Fişin tarihi ${dateTR(f.receiptDate)}; kayıt ${dateTR(card.day)} gününe yazılır.`,
+        ? m.tarihIkiGun(dateTR(f.receiptDate), dateTR(card.day), dateTR(card.expenseDay))
+        : m.tarih(dateTR(f.receiptDate), dateTR(card.day)),
     );
   }
   return [...out, ...f.checks];

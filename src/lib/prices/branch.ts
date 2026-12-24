@@ -1,5 +1,7 @@
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { businessDate, DAY_TURN_HOUR } from "@/lib/cash-report";
+import type { Dil } from "@/lib/dil";
+import { tarihEN } from "@/lib/dil/tarih";
 import { ablativeTR, money, timeAblative } from "@/lib/format";
 import { addDays, dayMonthTR, isCalendarDate } from "@/lib/reminders";
 import { pushActor, pushFailureMessage, siteRefusalText, type PushFailure } from "@/lib/site-menu/push";
@@ -268,9 +270,10 @@ export function effectiveText(iso: string): string {
   return local ? `${dayMonthTR(local.slice(0, 10))} ${local.slice(11, 16)}` : iso;
 }
 
-/** "25 Kasım 05:00'ten", "25 Kasım 10:00'dan" (İstanbul; ek saatin okunuşuna göre) */
-export function effectiveFromText(iso: string): string {
+/** "25 Kasım 05:00'ten", "25 Kasım 10:00'dan" (İstanbul; ek saatin okunuşuna göre). İngilizcede ek yok ("25 November 05:00"): "from" cümlesindedir */
+export function effectiveFromText(iso: string, dil: Dil = "tr"): string {
   const local = effectiveLocalValue(iso);
+  if (dil === "en") return local ? `${tarihEN.gunAy(local.slice(0, 10))} ${local.slice(11, 16)}` : iso;
   return local ? `${dayMonthTR(local.slice(0, 10))} ${timeAblative(local.slice(11, 16))}` : ablativeTR(iso);
 }
 

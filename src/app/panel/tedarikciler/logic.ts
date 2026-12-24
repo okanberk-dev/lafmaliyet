@@ -11,7 +11,9 @@
  * (aynı vergi nolu adlar birlikte); kart, bilgi girilince açılır.
  */
 import { accountOf, SOON_DAYS, type SupplierSummary } from "@/lib/cari/account";
+import type { Dil } from "@/lib/dil";
 import { dateTR, money, num } from "@/lib/format";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { daysBetween } from "@/lib/reminders";
 
 import { splitSupplier, supplierMatchKey } from "../faturalar/rules";
@@ -721,14 +723,10 @@ export function nameMoveLines(m: NameMoves): string[] {
  * Kartsız tedarikçi neden listeden kaldırılamaz: kaldırmak onun adıyla (gizli) bir kart açar, ad önce geldiği için
  * o adla gelip vergi nosuyla başka kartlarda duran faturalar da o karta geçerdi (nameMoves). Silme penceresi ve
  * sunucu aynı cümleyi söyler; `here` sayfadaki fatura sayısı. Kartsız tedarikçiye ilk cari kaydı da aynı kartı açar
- * (ensureCard): `when` o durumda "bu tedarikçiye borç ya da ödeme girilse".
+ * (ensureCard): `is` o durumda "cari".
  */
-export function nameMoveBlock(name: string, m: NameMoves, here: number, when = "bu tedarikçi listeden kaldırılsa"): string {
-  const many = m.count > 1;
-  return (
-    `“${name}” adıyla gelen ${m.count} fatura daha vergi ${many ? "nolarıyla" : "nosuyla"} ${fromCards(m.cards, "tedarikçisinde", "tedarikçilerinde")} duruyor; ` +
-    `${when} ${many ? "onlar" : "o"} da buraya geçerdi. Buradaki ${here > 1 ? "faturaların" : "faturanın"} tedarikçi adını Faturalar'dan doğru firmanın adıyla değiştirin.`
-  );
+export function nameMoveBlock(name: string, m: NameMoves, here: number, is: "kaldir" | "cari" = "kaldir", dil: Dil = "tr"): string {
+  return kararHata(dil).adiylaGelenler(name, m.count, m.cards, here, is);
 }
 
 /** Tedarikçi sayfasındaki aynı vergi no şeridi: bir satır, öteki tedarikçinin sayfasına bağlantıyla */

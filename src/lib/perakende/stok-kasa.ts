@@ -24,6 +24,12 @@ import { anMakul, anSaklanabilir, BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI
  */
 export const STOK_SOZLESME_SEVIYESI = 3;
 
+/**
+ * Denemenin devri (sözleşme › Denemenin devri): yalnız `uygulananlar` ve `gecis` uçları bu seviyeyle konuşulur. Bağlantı
+ * yanıtı `STOK_SOZLESME_SEVIYESI`'ni söylemeye devam eder; öbür uçlar 4'ü kabul etmez
+ */
+export const DEVIR_SEVIYESI = 4;
+
 /** Çıkış nedeni `numune`'un sözleşme seviyesi (sözleşme › Sürüm uyumu) */
 export const NUMUNE_SEVIYESI = 2;
 
@@ -54,8 +60,8 @@ export const DEPO_KASA_ESKI = magazaHata.tr.depo.kasaEski;
 
 /** Liste yanıtının üst sınırı (sıkıştırmasız): aşan belge sonraki sayfaya kalır (`devam`) */
 export const LISTE_EN_COK_BAYT = 1024 * 1024;
-/** Gövde sınırları: sonuç, uygulandı ve özet 1 MB, durum 4 KB, olaylar 64 KB */
-export const GOVDE_EN_COK = { sonuc: 1024 * 1024, durum: 4 * 1024, uygulandi: 1024 * 1024, ozet: 1024 * 1024, olaylar: 64 * 1024 } as const;
+/** Gövde sınırları: sonuç, uygulandı, özet ve geçiş 1 MB, durum 4 KB, olaylar 64 KB */
+export const GOVDE_EN_COK = { sonuc: 1024 * 1024, durum: 4 * 1024, uygulandi: 1024 * 1024, ozet: 1024 * 1024, olaylar: 64 * 1024, gecis: 1024 * 1024 } as const;
 export type BildirimTuru = keyof typeof GOVDE_EN_COK;
 /** Belge listesi ve bildirimler: şube başına dakikada 30 istek */
 export const STOK_UC_HIZI = { limit: 30, windowMs: 60_000 } as const;
@@ -81,6 +87,13 @@ export const BELGE_EN_COK_BAYT = 1024 * 1024 - 32 * 1024;
  * bozuktur, 400 `invalid` (`field: "an"`). Kabul edilseydi sonraki bütün özetler "eski an" sayılıp yok sayılır, özet donardı
  */
 export const AN_ILERI_PAYI_MS = 10 * 60_000;
+
+/** `gecis`: bir mesajdaki belge ve düzeltme sayısı (fazlası aynı `an` ile başka mesajda) */
+export const GECIS_BELGE_EN_COK = 500;
+export const GECIS_DUZELTME_EN_COK = 20_000;
+/** `uygulananlar`: `belge` sorgusundaki kimlik sayısı ve bir sayfadaki belge sayısı (sayfa ayrıca 1 MB) */
+export const ARSIV_SORGU_EN_COK = 100;
+export const ARSIV_SAYFA_EN_COK = 200;
 
 /** Kasa kimliği: kasanın kurulumda ürettiği, sır olmayan kalıcı kimlik (8–64, `[A-Za-z0-9_-]`) */
 export const KASA_KIMLIGI = /^[A-Za-z0-9_-]{8,64}$/;
@@ -280,7 +293,31 @@ export const olaylarSemasi = z
   .strict();
 export type OlaylarGovdesi = z.output<typeof olaylarSemasi>;
 
-export const BILDIRIM_SEMALARI = { sonuc: sonucSemasi, durum: durumSemasi, uygulandi: uygulandiSemasi, ozet: ozetSemasi, olaylar: olaylarSemasi } as const;
+export const GECIS_NEDENLERI = ["deneme_bitti", "gun_silindi", "geri_yukle"] as const;
+export type GecisNedeni = (typeof GECIS_NEDENLERI)[number];
+
+/**
+ * Denemenin devri (sözleşme › Denemenin devri `gecis`): `belgeler` gerçek stok sayılacak belgeler, `duzeltmeler` sayım satırlarının
+ * yeni beklenen miktarı ve farkı. Gün silmek hiçbir belgeyi gerçek yapmaz: `gun_silindi`'de `belgeler` boştur
+ */
+export const gecisSemasi = z
+  .object({
+    v: z.literal(DEVIR_SEVIYESI),
+    sube: z.string(),
+    kasa: kasaKimligi,
+    anahtar,
+    an: isoAn,
+    neden: z.enum(GECIS_NEDENLERI),
+    /** `[belge, uygulama anı, [[perakendeId, uygulanmama nedeni]]]`; üçüncüsü yalnız `uygulandi`'sı ulaşmamış belgede dolu */
+    belgeler: z.array(z.tuple([kimlik, isoAn, z.array(z.tuple([kimlik, z.enum(UYGULANMAMA_NEDENLERI)])).max(2 * BELGE_SATIR_EN_COK)])).max(GECIS_BELGE_EN_COK),
+    /** `[belge, perakendeId, beklenen, fark]`, mutlak değerler */
+    duzeltmeler: z.array(z.tuple([kimlik, kimlik, tamSayi32, tamSayi32])).max(GECIS_DUZELTME_EN_COK),
+  })
+  .strict()
+  .refine((g) => g.neden !== "gun_silindi" || g.belgeler.length === 0, { path: ["belgeler"] });
+export type GecisGovdesi = z.output<typeof gecisSemasi>;
+
+export const BILDIRIM_SEMALARI = { sonuc: sonucSemasi, durum: durumSemasi, uygulandi: uygulandiSemasi, ozet: ozetSemasi, olaylar: olaylarSemasi, gecis: gecisSemasi } as const;
 
 /** Gövdenin çözümü: veri, ilk sorunlu alan (400), sınır aşımı (413) ya da başka şube (409) */
 export type GovdeSonucu<T> = { ok: true; data: T } | { ok: false; hata: "invalid"; field: string } | { ok: false; hata: "too_large" } | { ok: false; hata: "wrong_branch"; sube: string };
@@ -290,7 +327,7 @@ const DEPO_ALANLARI: Partial<Record<BildirimTuru, readonly string[]>> = { uygula
 
 /**
  * Bildirimin gövdesi (sözleşme › Bildirimler): JSON değilse ya da nesne değilse `govde`; `v` panelin bilmediği seviyedeyse
- * `v`; `sube` yoksa `sube`, anahtarın şubesi değilse başka şube; seviye 3'ün alanı (`depoBakiyeleri`) daha düşük seviyedeki
+ * (`gecis`'te `DEVIR_SEVIYESI` değilse) `v`; `sube` yoksa `sube`, anahtarın şubesi değilse başka şube; seviye 3'ün alanı (`depoBakiyeleri`) daha düşük seviyedeki
  * gövdede o alanın adı; bilinmeyen alanda o alanın adı; dizinin sınırı aşılırsa 413; öbür sorunda ilk sorunlu üst alan
  */
 export function govdeCoz<T extends BildirimTuru>(tur: T, metin: string, subeId: string): GovdeSonucu<z.output<(typeof BILDIRIM_SEMALARI)[T]>> {
@@ -302,10 +339,10 @@ export function govdeCoz<T extends BildirimTuru>(tur: T, metin: string, subeId: 
   }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, hata: "invalid", field: "govde" };
   const g = raw as Record<string, unknown>;
-  if (!seviyeGecerli(g.v)) return { ok: false, hata: "invalid", field: "v" };
+  if (tur === "gecis" ? g.v !== DEVIR_SEVIYESI : !seviyeGecerli(g.v)) return { ok: false, hata: "invalid", field: "v" };
   if (typeof g.sube !== "string" || !g.sube) return { ok: false, hata: "invalid", field: "sube" };
   if (g.sube !== subeId) return { ok: false, hata: "wrong_branch", sube: g.sube.slice(0, 64) };
-  if (!depoSeviyede(g.v)) for (const alan of DEPO_ALANLARI[tur] ?? []) if (alan in g) return { ok: false, hata: "invalid", field: alan };
+  if (!depoSeviyede(g.v as number)) for (const alan of DEPO_ALANLARI[tur] ?? []) if (alan in g) return { ok: false, hata: "invalid", field: alan };
   const p = BILDIRIM_SEMALARI[tur].safeParse(raw);
   if (p.success) return { ok: true, data: p.data as z.output<(typeof BILDIRIM_SEMALARI)[T]> };
   const i = p.error.issues[0];
@@ -324,6 +361,26 @@ export function sorguSeviyesi(raw: string | null): number | null {
   if (raw == null || !/^\d{1,3}$/.test(raw)) return null;
   const v = Number(raw);
   return seviyeGecerli(v) ? v : null;
+}
+
+/**
+ * `gecis` mesajının bir sayımdaki düzeltmeleri, ürün başına en yeni an kazanır: ürünü anı kesin olarak DAHA YENİ bir mesaj
+ * düzelttiyse atlanır, aynı anın öbür parçası ve başka ürünler yazılır. `duzeltilen` belgede saklanan `[Unix ms, ürünler]` kaydı
+ */
+export function duzeltmeleriIsle(onceki: readonly (readonly [number, readonly number[]])[] | undefined, an: number, urunler: readonly number[]): { yazilacak: number[]; duzeltilen: [number, number[]][] } {
+  const anlar = new Map((onceki ?? []).flatMap(([ms, ids]) => ids.map((id) => [id, ms] as const)));
+  const yazilacak = urunler.filter((u) => (anlar.get(u) ?? -Infinity) <= an);
+  for (const u of yazilacak) anlar.set(u, an);
+  const m = new Map<number, number[]>();
+  for (const [id, ms] of anlar) m.set(ms, [...(m.get(ms) ?? []), id]);
+  return { yazilacak, duzeltilen: [...m].sort((x, y) => x[0] - y[0]).map(([ms, ids]) => [ms, ids.sort((x, y) => x - y)]) };
+}
+
+/** `uygulananlar` ucunun `belge` sorgusu: virgülle ayrılmış, en çok 100 belge kimliği; bozuksa null (400, `field: "belge"`) */
+export function arsivBelgeleriCoz(raw: string): number[] | null {
+  if (!/^\d{1,10}(,\d{1,10})*$/.test(raw)) return null;
+  const ids = [...new Set(raw.split(",").map(Number))];
+  return ids.length <= ARSIV_SORGU_EN_COK && ids.every((id) => id >= 1 && id <= 2_147_483_647) ? ids : null;
 }
 
 /**

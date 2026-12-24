@@ -3,20 +3,19 @@
 import { Check, LoaderCircle, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Badge } from "@/components/ui/badge";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
-import { ONERI_BASLIGI } from "@/lib/assistant/oneri";
+import { kartMetin } from "@/lib/assistant/kart-metin";
 import { moneyLines, signedPara, typedAmountMatches } from "@/lib/assistant/op-contract";
 import {
   afterReread,
   awaitsResult,
   cardExpired,
   confirmAmountsOf,
+  etkiAdi,
   isSettled,
-  OP_EFFECTS,
-  OP_STATUS_LABEL,
-  OP_VERIFY_LABEL,
-  OP_VERIFY_TITLE,
+  kartDili,
   planStepsOf,
   serverCard,
   shownMessage,
@@ -27,6 +26,7 @@ import {
   type OpStatus,
   type OpStepState,
 } from "@/lib/assistant/ops";
+import type { Dil } from "@/lib/dil";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp } from "@/server/actions/assistant-ops";
@@ -43,9 +43,12 @@ import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp
  * Çok adımlı plan (AS1-4, docs/ASISTAN-ISLEMLER.md § 1.17): üstte planın özeti, altında adımlar sırayla (her birinin eski →
  * yeni satırları, para etkisi ve uyarıları); onaydan sonra her adımın yanında durumu (yapıldı, yapılamadı, geri alındı,
  * sırası gelmedi, sonucu belirsiz) ve iletisi. Onayla, Vazgeç ve Geri al planın tekidir.
+ * Dil: düğmeler, durumlar ve başlıklar okuyanın panel dilinde; kartın içeriği ve sayıları hazırlandığı dilde kalır
+ * (`card.dil`), tutar alanları da o dilde okunur. İkisi ayrıysa kart bunu söyler (docs/DIL.md › Onay kartları)
  */
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+/** 24 saatlik "14:05": iki dilde aynı */
+const saat = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
 
 /** Doğrulaması ya da geri alması süren kart bu kadar sonra yeniden okunur (doğrulamada sunucu en geç 12 sn'de "doğrulanamadı" der) */
 const CHECK_AGAIN_MS = 3000;
@@ -55,6 +58,9 @@ const TONE: Partial<Record<OpStatus, NoticeTone>> = { done: "good", failed: "bad
 
 export function OpCardView({ state, onChange }: { state: OpCardState; onChange: (next: OpCardState) => void }) {
   const { card, status } = state;
+  const dil = useDil();
+  const m = useMetin(kartMetin);
+  const cardDil = kartDili(card);
   const money = moneyLines(card.money);
   const steps = planStepsOf(card);
   const [now, setNow] = useState(() => Date.now());
@@ -62,7 +68,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
   // Çift onay (yüksek risk, AS1-5): ilk Onayla tutar alanlarını açar; ikincisi yazılanlarla gider. null: alanlar kapalı
   const amounts = confirmAmountsOf(card);
   const [retype, setRetype] = useState<string[] | null>(null);
-  const retyped = retype !== null && amounts.every((a, i) => typedAmountMatches(retype[i] ?? "", a.amount));
+  const retyped = retype !== null && amounts.every((a, i) => typedAmountMatches(retype[i] ?? "", a.amount, cardDil));
 
   // Süre ve geri al penceresi: kart açıkken dakikada birkaç kez bakılır (düğmeler zamanında kapansın)
   useEffect(() => {
@@ -104,14 +110,14 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
       readAssistantOp(card.id)
         .catch(() => null)
         .then((out) => {
-          if (live) onChange(afterReread(state, rereads.current, out));
+          if (live) onChange(afterReread(state, rereads.current, out, dil));
         });
     }, CHECK_AGAIN_MS);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [busy, card.id, state, onChange]);
+  }, [busy, card.id, state, onChange, dil]);
 
   const expired = status === "pending" && cardExpired(card, now);
   const canUndo = status === "done" && card.undoable && !!state.undoUntil && Date.parse(state.undoUntil) > now;
@@ -126,7 +132,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
       out = await (kind === "confirm" ? confirmAssistantOp(card.id, retype ?? []) : kind === "cancel" ? cancelAssistantOp(card.id) : undoAssistantOp(card.id, state.verify === "mismatch"));
     } catch {
       // Yanıt gelmedi: plan tek kullanımlık olduğu için yeniden denemek güvenli (yapıldıysa sunucu "zaten" der)
-      onChange({ ...state, status: kind === "undo" ? "done" : "pending", message: "Sunucudan yanıt alınamadı. Yeniden deneyin; işlem yapıldıysa kart bunu söyler." });
+      onChange({ ...state, status: kind === "undo" ? "done" : "pending", message: m.kart.yanitYok });
       setBusy(null);
       return;
     }
@@ -156,7 +162,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
   const doubt = status === "done" ? state.verify : undefined;
 
   return (
-    <section aria-label={`${card.oneri === true ? `${ONERI_BASLIGI}, onay kartı` : "Onay kartı"}: ${card.title}`} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
+    <section aria-label={card.oneri === true ? m.kart.oneriAdi(card.title) : m.kart.ad(card.title)} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
       <div className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
         <div className="min-w-0 flex-1">
@@ -164,7 +170,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
             // Kartı asistanın önerisi açtı (AS1-7): içeriği ve onayı her kartınki gibi
             <p className="mb-0.5 flex items-center gap-1 text-[12px] leading-4 font-medium text-accent-ink max-sm:text-[13px] max-sm:leading-[18px]">
               <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
-              {ONERI_BASLIGI}
+              {m.oneri}
             </p>
           ) : null}
           <h3 className="text-[14px] leading-5 font-semibold break-words text-ink max-sm:text-[15px] max-sm:leading-[22px]">{card.title}</h3>
@@ -174,7 +180,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
         </div>
         {card.photoId ? (
           // Sohbete eklenen fiş: onaylanınca kayda bağlanır (panelin yetkili yolundan; süresi dolmuşsa gizlenir)
-          <a href={photoUrl(card.photoId)} target="_blank" rel="noopener" aria-label="Fiş fotoğrafını aç" className="shrink-0">
+          <a href={photoUrl(card.photoId)} target="_blank" rel="noopener" aria-label={m.kart.fisiAc} className="shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element -- yetkili yol; görsel iyileştirici giriş çerezini taşımaz */}
             <img
               src={photoUrl(card.photoId)}
@@ -191,23 +197,23 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
       </div>
 
       {steps.length ? (
-        <ol className="mt-3 space-y-2" aria-label="Planın adımları">
+        <ol className="mt-3 space-y-2" aria-label={m.kart.adimlar}>
           {steps.map((st, i) => (
-            <PlanStep key={i} index={i} step={st} state={state.steps?.[i]} />
+            <PlanStep key={i} index={i} step={st} state={state.steps?.[i]} cardDil={cardDil} />
           ))}
         </ol>
       ) : (
         <>
           <AllLines lines={card.lines} />
-          <MoneyBox money={money} />
+          <MoneyBox money={money} cardDil={cardDil} />
         </>
       )}
 
       {card.effects.length ? (
-        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Dış etkiler">
+        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label={m.kart.etkiler}>
           {card.effects.map((e) => (
             <li key={e}>
-              <Badge tone="gray">{OP_EFFECTS[e] ?? e}</Badge>
+              <Badge tone="gray">{etkiAdi(e, dil)}</Badge>
             </li>
           ))}
         </ul>
@@ -223,18 +229,20 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
 
       {card.note ? (
         <p className="mt-3 rounded-lg bg-panel px-2.5 py-1.5 text-[12.5px] leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">
-          <span className="font-medium">Asistanın notu:</span> {card.note}
+          <span className="font-medium">{m.kart.not}</span> {card.note}
         </p>
       ) : null}
 
       <p className="mt-3 text-[12px] leading-4 text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">
-        <span className="font-medium text-ink-soft">Geri alma:</span> {card.undo}
+        <span className="font-medium text-ink-soft">{m.kart.geriAlma}</span> {card.undo}
       </p>
+
+      {cardDil !== dil ? <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">{m.baskaDil(cardDil)}</p> : null}
 
       {pending || status === "running" ? (
         <>
-          <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">Onaylamadıkça hiçbir şey değişmez · son geçerlilik {time(card.expiresAt)} (10 dk)</p>
-          {retype !== null ? <Retype amounts={amounts} values={retype} onChange={setRetype} disabled={busy !== null || status === "running"} /> : null}
+          <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">{m.kart.onaysiz(saat(card.expiresAt))}</p>
+          {retype !== null ? <Retype amounts={amounts} cardDil={cardDil} values={retype} onChange={setRetype} disabled={busy !== null || status === "running"} /> : null}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -244,10 +252,10 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
               className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-panel px-3 text-[14px] font-medium text-ink pointer-coarse:min-h-12 ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
             >
               {retype !== null ? (
-                "Geri"
+                m.kart.geri
               ) : (
                 <>
-                  <X className="size-4" aria-hidden="true" /> Vazgeç
+                  <X className="size-4" aria-hidden="true" /> {m.kart.vazgec}
                 </>
               )}
             </button>
@@ -259,7 +267,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
               className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary px-3 pointer-coarse:min-h-12 text-[14px] font-semibold text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
             >
               {status === "running" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
-              {status === "running" ? "İşleniyor…" : "Onayla"}
+              {status === "running" ? m.kart.isleniyor : m.kart.onayla}
             </button>
           </div>
         </>
@@ -271,8 +279,8 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
             size="sm"
             live="polite"
             tone={doubt === "checking" ? "neutral" : doubt ? "warn" : (TONE[shownStatus] ?? "neutral")}
-            title={doubt ? OP_VERIFY_TITLE[doubt] : OP_STATUS_LABEL[shownStatus].replace(/^./, (c) => c.toLocaleUpperCase("tr-TR"))}
-            text={shownMessage(state, canUndo) ?? (expired ? "Hiçbir şey değişmedi; asistandan yeniden isteyin." : undefined)}
+            title={doubt ? m.dogrulamaBasligi[doubt] : m.durumBasi[shownStatus]}
+            text={shownMessage(state, canUndo) ?? (expired ? m.kart.suresiDoldu : undefined)}
           />
           {canUndo || status === "undoing" ? (
             <button
@@ -288,7 +296,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
               }`}
             >
               {status === "undoing" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RotateCcw className="size-4" aria-hidden="true" />}
-              {status === "undoing" ? "Geri alınıyor…" : `Geri al (son: ${time(state.undoUntil!)})`}
+              {status === "undoing" ? m.kart.geriAliniyor : m.kart.geriAl(saat(state.undoUntil!))}
             </button>
           ) : null}
         </div>
@@ -306,16 +314,17 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
 /**
  * Çift onayın tutar alanları (AS1-5; docs/planlar/asistan-2.md § 4.7): para ya da ücret yazan kartta Onayla'dan sonra
  * her tutar yeniden yazılır ("12.500", "12500" ya da "12.500,50"). Tutmayan alan kırmızı çizgiyle; Onayla hepsi tutunca açılır.
- * Sunucu da aynı işlevle denetler (op-contract.ts › typedAmountMatches)
+ * Sunucu da aynı işlevle ve kartın diliyle denetler (op-contract.ts › typedAmountMatches)
  */
-function Retype({ amounts, values, onChange, disabled }: { amounts: ReturnType<typeof confirmAmountsOf>; values: string[]; onChange: (next: string[]) => void; disabled: boolean }) {
+function Retype({ amounts, cardDil, values, onChange, disabled }: { amounts: ReturnType<typeof confirmAmountsOf>; cardDil: Dil; values: string[]; onChange: (next: string[]) => void; disabled: boolean }) {
+  const m = useMetin(kartMetin);
   return (
     <fieldset className="mt-3 space-y-2 rounded-lg bg-panel p-2.5" disabled={disabled}>
-      <legend className="sr-only">Tutarı yeniden yazın</legend>
-      <p className="text-[12.5px] leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">Bu kart para ya da ücret yazar. Onaylamak için tutarı karttaki gibi yeniden yazın.</p>
+      <legend className="sr-only">{m.kart.tutariYaz}</legend>
+      <p className="text-[12.5px] leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">{m.kart.tutariYazNot}</p>
       {amounts.map((a, i) => {
         const v = values[i] ?? "";
-        const wrong = v.trim() !== "" && !typedAmountMatches(v, a.amount);
+        const wrong = v.trim() !== "" && !typedAmountMatches(v, a.amount, cardDil);
         return (
           <label key={i} className="block">
             <span className="block text-[12px] leading-4 font-medium text-ink-soft max-sm:text-[13px] max-sm:leading-[18px]">{a.label}</span>
@@ -329,7 +338,7 @@ function Retype({ amounts, values, onChange, disabled }: { amounts: ReturnType<t
               onChange={(e) => onChange(values.map((x, j) => (j === i ? e.target.value : x)))}
               className="mt-1 block min-h-11 w-full rounded-lg bg-surface px-3 text-[15px] text-ink tabular-nums ring-1 ring-line-strong pointer-coarse:min-h-12 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none aria-[invalid]:ring-bad"
             />
-            {wrong ? <span className="mt-1 block text-[12px] leading-4 text-bad-ink max-sm:text-[13px]">Karttaki tutarla aynı değil.</span> : null}
+            {wrong ? <span className="mt-1 block text-[12px] leading-4 text-bad-ink max-sm:text-[13px]">{m.kart.tutarFarkli}</span> : null}
           </label>
         );
       })}
@@ -342,13 +351,14 @@ const CARD_LINES_SHOWN = 20;
 
 /** Satırların hepsi: ilk CARD_LINES_SHOWN açık, kalanı tek dokunuşla (toplu kart, AS1-2; onaydan önce hepsi okunabilir) */
 function AllLines({ lines }: { lines: OpCard["lines"] }) {
+  const m = useMetin(kartMetin);
   return (
     <>
       <CardLines lines={lines.slice(0, CARD_LINES_SHOWN)} />
       {lines.length > CARD_LINES_SHOWN ? (
         <details className="mt-1.5">
           <summary className="cursor-pointer text-[12.5px] text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50 max-sm:text-[13.5px]">
-            {lines.length - CARD_LINES_SHOWN} değişiklik daha
+            {m.kart.dahaFazla(lines.length - CARD_LINES_SHOWN)}
           </summary>
           <CardLines lines={lines.slice(CARD_LINES_SHOWN)} />
         </details>
@@ -358,17 +368,18 @@ function AllLines({ lines }: { lines: OpCard["lines"] }) {
 }
 
 /** Para etkisi bölümü (sunucunun motorla hesapladığı; tek kartta ve planın her adımında) */
-function MoneyBox({ money }: { money: ReturnType<typeof moneyLines> }) {
+function MoneyBox({ money, cardDil }: { money: ReturnType<typeof moneyLines>; cardDil: Dil }) {
+  const m = useMetin(kartMetin);
   if (!money.length) return null;
   return (
     <div className="mt-3 rounded-lg bg-panel px-2.5 py-1.5">
-      <p className="text-[12.5px] font-medium leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">Para etkisi</p>
+      <p className="text-[12.5px] font-medium leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">{m.kart.para}</p>
       <dl className="mt-1 space-y-1">
-        {money.map((m, i) => (
+        {money.map((x, i) => (
           <div key={i} className="flex items-baseline justify-between gap-3">
-            <dt className="min-w-0 break-words text-ink-mute">{m.label}</dt>
+            <dt className="min-w-0 break-words text-ink-mute">{x.label}</dt>
             {/* Renk yok: eksi her zaman kötü değil (borç azalır), artı her zaman iyi değil (gider artar) */}
-            <dd className="shrink-0 font-medium text-ink tabular-nums">{signedPara(m.delta, m.birim)}</dd>
+            <dd className="shrink-0 font-medium text-ink tabular-nums">{signedPara(x.delta, x.birim, cardDil)}</dd>
           </div>
         ))}
       </dl>
@@ -377,17 +388,17 @@ function MoneyBox({ money }: { money: ReturnType<typeof moneyLines> }) {
 }
 
 /** Adımın durum yazısı: sırası gelmeyen "Yapılmadı"; doğrulaması tutmayan ya da okunamayan yapılmış adımda o */
-const STEP_LABEL: Partial<Record<OpStatus, string>> = { pending: "Onay bekliyor", cancelled: "Yapılmadı", expired: "Yapılmadı" };
 const STEP_TONE: Partial<Record<OpStatus, string>> = {
   done: "text-good-ink",
   failed: "text-bad-ink",
   unknown: "text-warn-ink dark:text-brass-300",
 };
-const stepLabel = (s: OpStepState) =>
-  s.status === "done" && s.verify ? OP_VERIFY_LABEL[s.verify].replace(/^./, (c) => c.toLocaleUpperCase("tr-TR")) : (STEP_LABEL[s.status] ?? OP_STATUS_LABEL[s.status].replace(/^./, (c) => c.toLocaleUpperCase("tr-TR")));
+const stepLabel = (s: OpStepState, m: typeof kartMetin.tr) =>
+  s.status === "done" && s.verify ? m.dogrulamaBasi[s.verify] : s.status === "cancelled" || s.status === "expired" ? m.adimYapilmadi : m.durumBasi[s.status];
 
 /** Planın bir adımı: sırası, kendi kartının başlığı, satırları, para etkisi ve uyarıları; onaydan sonra durumu */
-function PlanStep({ index, step, state }: { index: number; step: OpPlanStepCard; state?: OpStepState }) {
+function PlanStep({ index, step, state, cardDil }: { index: number; step: OpPlanStepCard; state?: OpStepState; cardDil: Dil }) {
+  const m = useMetin(kartMetin);
   const money = moneyLines(step.money);
   const doubt = state?.status === "done" && state.verify ? "text-warn-ink dark:text-brass-300" : undefined;
   return (
@@ -398,12 +409,12 @@ function PlanStep({ index, step, state }: { index: number; step: OpPlanStepCard;
           {step.title}
         </p>
         {state && state.status !== "pending" ? (
-          <span className={cn("shrink-0 text-[12px] leading-[18px] font-medium max-sm:text-[13px]", doubt ?? STEP_TONE[state.status] ?? "text-ink-mute")}>{stepLabel(state)}</span>
+          <span className={cn("shrink-0 text-[12px] leading-[18px] font-medium max-sm:text-[13px]", doubt ?? STEP_TONE[state.status] ?? "text-ink-mute")}>{stepLabel(state, m)}</span>
         ) : null}
       </div>
       <p className="mt-0.5 text-[12px] leading-4 break-words text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">{[step.subject, step.branch, step.day].filter(Boolean).join(" · ")}</p>
       <AllLines lines={step.lines} />
-      <MoneyBox money={money} />
+      <MoneyBox money={money} cardDil={cardDil} />
       {step.warnings.length ? (
         <ul className="mt-2 space-y-1 text-[12.5px] leading-[18px] text-warn-ink max-sm:text-[13.5px] max-sm:leading-5 dark:text-brass-300">
           {step.warnings.map((w, i) => (
@@ -418,6 +429,7 @@ function PlanStep({ index, step, state }: { index: number; step: OpPlanStepCard;
 }
 
 function CardLines({ lines }: { lines: OpCard["lines"] }) {
+  const m = useMetin(kartMetin);
   return (
     <dl className="mt-3 space-y-1.5">
       {lines.map((l, i) => (
@@ -431,7 +443,7 @@ function CardLines({ lines }: { lines: OpCard["lines"] }) {
               <>
                 <span className="text-ink-mute line-through decoration-ink-quiet">{l.from}</span>
                 <span aria-hidden="true"> → </span>
-                <span className="sr-only"> yerine </span>
+                <span className="sr-only">{m.kart.yerine}</span>
                 <span className="font-medium">{l.to}</span>
               </>
             )}

@@ -5,7 +5,9 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { validateExpression } from "@/lib/calc/expr";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { tl } from "@/lib/format";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { productDeleteBlocker } from "@/lib/product-delete";
 import { EMPTY_SNAPSHOT, pendingProposalIssue } from "@/lib/recipe-change";
 import type { PriceAck } from "@/lib/calc/price-impact";
@@ -67,12 +69,12 @@ export async function updateProductPrice(id: number, price: number, ackAlert = f
     const from = ack ? "suggestion" : z.enum(["manual", "suggestion"]).parse(source);
     const seen = zMoney.min(0).nullish().parse(seenPrice) ?? undefined;
     const [before] = await getDb().select().from(s.products).where(eq(s.products.id, z.number().int().positive().parse(id)));
-    if (!before) throw new UserError("Ürün bulunamadı");
+    if (!before) throw new UserError(dilli(kararHata, (m) => m.urunBulunamadi));
     const written = await writeSalePrice(me, before, p, { source: from, consequence: "fiyat değişmedi", expectFrom: seen }).catch((e: unknown) => {
       // Fiyat bu arada değişti (panelde ya da sitede): liste yenilenir, hücre güncel fiyatı alır
       if (e instanceof PriceChangedError) {
         refresh();
-        throw new UserError(priceRefusedText(e.current));
+        throw new UserError(ikiDilde((dil) => priceRefusedText(e.current, dil)));
       }
       if (isStaleFailure(e)) refresh();
       throw e;

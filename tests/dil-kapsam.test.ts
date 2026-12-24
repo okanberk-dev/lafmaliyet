@@ -52,6 +52,18 @@ test("tarama: kod, kimlik, marka ve gerekçeli istisna takılmaz", () => {
     assert.deepEqual(kaynakTara("x.tsx", k), [], k);
 });
 
+test("tarama: asistanın önizlemesinde modele dönen metin atlanır, kişiye çıkan ret ve soru atlanmaz", () => {
+  assert.deepEqual(kurallar('throw new ToolInputError(`${ad} bulunamadı.`);'), []);
+  assert.deepEqual(kurallar('throw new QuestionError("Kullanıcıya sor.", question("gun", m.soru, []));'), []);
+  assert.deepEqual(kurallar('throw new QuestionError("Kullanıcıya sor.", question("gun", "Hangi gün?", []));'), ["harf"]);
+  assert.deepEqual(kurallar('throw new KartReddi("Şube bulunamadı");'), ["harf"]);
+  assert.deepEqual(kurallar('pickByName(rows, ad, (r) => r.name, "Ürün", "Adını ara ile bulun.", { field: "urun", text: "Hangi ürün?" }, dil);'), ["harf"], "yalnız soru");
+});
+
+test("tarama: dil-sabit-blok yalnız altındaki tanımı atlar", () => {
+  assert.deepEqual(kurallar('/** Modele giden blok. dil-sabit-blok: model okur */\nfunction blok() {\n  return ["Şube", "Ürün"];\n}\nconst b = "Şube";'), ["harf"]);
+});
+
 test("tarama: çevrilmiş dosya Türkçe biçimleyicileri doğrudan içe aktarmaz", () => {
   assert.deepEqual(kurallar('import { tl, dayTR } from "@/lib/format";'), ["bicimleyici"]);
   assert.deepEqual(kurallar('import { parseNumberTR as oku } from "@/lib/calc/expr";'), ["bicimleyici"]);

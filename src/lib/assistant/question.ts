@@ -9,6 +9,10 @@
  * gider (docs/CLAUDE-BAGLANTISI.md).
  */
 
+import type { Dil } from "@/lib/dil";
+
+import { sohbetMetin } from "./sohbet-metin";
+
 export interface QuestionOption {
   /** Düğmenin yazısı */
   label: string;
@@ -51,10 +55,11 @@ export const restoreQuestion = (v: unknown): Question | undefined =>
   isQuestion(v) ? { field: v.field, text: v.text, options: v.options.map((o) => ({ label: o.label, value: o.value })), ...(v.free ? { free: true } : {}) } : undefined;
 
 /** Düğmelerin altındaki söz: yanıt seçeneklerle sınırlı değilse ne yazılacağı. Faturayı tedarikçinin adı ayırmaz */
-export const freeAnswerText = (q: Pick<Question, "field" | "free">): string | null =>
-  q.free ? `Aradığınız burada yoksa ${q.field === "fatura" ? "numarasını, tarihini ya da tutarını" : "adını"} yazın.` : null;
+export const freeAnswerText = (q: Pick<Question, "field" | "free">, dil: Dil = "tr"): string | null =>
+  q.free ? sohbetMetin(dil).soru[q.field === "fatura" ? "yokFatura" : "yokAd"] : null;
 
 /** Geçmişte sorunun satırı bununla başlar (sunucu "bu daha önce soruldu mu"yu buradan anlar) */
+// dil-sabit: model okur; iki dilde aynı işaret
 export const QUESTION_MARK = "[Seçenekli soru:";
 
 /** Sonraki isteğin geçmişine giden kısa satır: asistan sorduğu seçenekleri bilsin ("ilki" denince hangisi olduğunu) */

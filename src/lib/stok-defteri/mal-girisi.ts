@@ -247,7 +247,8 @@ export const SAME_DAY_INVOICE_TITLE = sameDayInvoiceTitle();
 export const sameDayInvoiceText = (dil: Dil = "tr") => defterMetin(dil).malGirisi.faturaliMaliYenidenGirmeyin;
 export const SAME_DAY_INVOICE_TEXT = sameDayInvoiceText();
 /** Asistanın mal girişi kartındaki aynı uyarı (kartta tek cümle dizisi) */
-export const SAME_DAY_INVOICE_WARNING = `${SAME_DAY_INVOICE_TITLE}. ${SAME_DAY_INVOICE_TEXT}`;
+export const sameDayInvoiceWarning = (dil: Dil = "tr") => `${sameDayInvoiceTitle(dil)}. ${sameDayInvoiceText(dil)}`;
+export const SAME_DAY_INVOICE_WARNING = sameDayInvoiceWarning();
 
 /**
  * Mal girişi formunun aynı gün uyarısı gösterilsin mi (ST1-4c (6), §8.4): yalnız mal girişinde (düzeltme ve transfer

@@ -80,12 +80,9 @@ test("ekran kapısı yalnız her yolu çevrilmiş şubede açık; mağazanın ek
   assert.deepEqual([...new Set(INGILIZCE_SUBELER.flatMap(cevrilmemis))], [...CEVRILMEMIS_SUBE_EKRANLARI]);
 });
 
-test("Hesabım'daki \"bazı ekranlar henüz Türkçe\" notu yalnız Türkçe yeri kalmayan kişide kalkar: asistanı olan müdürde durur", () => {
-  const not = (role: "admin" | "manager" | "staff", evKaynagi: EvKaynagi | undefined, asistan = true) => turkceYerKaldi({ role, evKaynagi }, asistan);
-  assert.equal(not("staff", "sube"), false);
-  assert.equal(not("manager", "sube"), true, "asistanın penceresi Türkçe");
-  assert.equal(not("manager", "sube", false), false, "asistan kapalı");
-  for (const k of ["eksikSube", "kapsam", undefined] as const) assert.equal(not(k === "kapsam" ? "admin" : "staff", k, false), true, String(k));
-  // W13 asistanın penceresini çevirince bu test kırılır: kural sadeleşir
-  assert.ok(!cevrildi("src/components/panel/assistant/panel-assistant.tsx"));
+test("Hesabım'daki \"bazı ekranlar henüz Türkçe\" notu Türkçe yeri kalmayan şube ekibinde yok; asistan da çevrildi", () => {
+  assert.equal(turkceYerKaldi({ evKaynagi: "sube" }), false, "müdür ve personel");
+  for (const k of ["eksikSube", "kapsam", undefined] as const satisfies readonly (EvKaynagi | undefined)[]) assert.equal(turkceYerKaldi({ evKaynagi: k }), true, String(k));
+  // Not müdürde yalnız asistanın penceresi de çevrildiği için kalkar
+  for (const d of ["src/components/panel/assistant/panel-assistant.tsx", "src/components/panel/assistant/op-card.tsx", "src/server/assistant-ops/preview.ts"]) assert.ok(cevrildi(d), d);
 });

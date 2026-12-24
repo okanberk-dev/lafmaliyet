@@ -4,10 +4,24 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.156.0 (25 Aralık 2026)
+## 0.157.0 (25 Aralık 2026)
 
 - Depodaki stoğu bölümler arasında taşıyabilirsiniz: Depo transferi ekranındaki "Bölümler arası taşı" ile nereden ve nereye seçilir, ürünler okutulur ya da listeden işaretlenir. Deponun toplamı ve kasa değişmez; yanlış taşıma hemen ardından "Geri al" ile geri alınır.
 - Bölümlerin toplamı depodan fazla görünen ürünü Ürün bul ve Stok özeti'ndeki bağlantıyla doğru bölümden düzeltirsiniz.
+
+## 0.156.0 (25 Aralık 2026)
+
+- Paneli İngilizce gören kişide asistanın penceresi de artık İngilizce: öneriler, geçmiş, takip soruları, uyarılar, onay kartları ve sonuçları, fiş ve belge önizlemesi, sesle soru ve sesli asistan ekranı. Mikrofon düğmesi İngilizce dinler.
+- Onay kartının yazdığı iş iki dilde aynıdır. Kart başka dilde hazırlandıysa bunu altında söyler; tutar, karttaki yazımla yeniden yazılır.
+- Paneli Türkçe kullananlarda hiçbir şey değişmez.
+
+## 0.155.0 (25 Aralık 2026)
+
+- Mağazada deneme sırasında depoya bölüm seçilerek okutulan mal, deneme bitince seçilen bölümlerde görünecek; deponun toplamı değişmez. Bu sırada o depoda gerçek bir mal kabul, çıkış, transfer ya da sayım yapıldıysa deneme malı "Bölümsüz"de kalabilir; o zaman İşlem geçmişi depoyu bölüm bölüm saymanızı söyler. Kasanın bunu kullanan sürümü gelince açılacak; o güne kadar ekranlarda bir şey değişmez.
+
+## 0.154.0 (25 Aralık 2026)
+
+- Panel, mağazada deneme sırasında yapılan sayımları ve mal kabulleri deneme bitince gerçek stok olarak devralmaya hazır: yalnız deneme satışları silinir, sayımın beklenen miktarı ve farkı buna göre düzeltilir. Kasanın bunu kullanan sürümü gelince açılacak; o güne kadar ekranlarda bir şey değişmez.
 
 ## 0.152.1 (24 Aralık 2026)
 

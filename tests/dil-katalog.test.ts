@@ -121,6 +121,10 @@ test("Onaylar: kafenin kapalı olduğu gün ile işlemi bitmiş gün ayrı sözl
 
 /** 1'i hiç almayan işlevler: değeri sabit (sınır, gün sayısı) ya da çağıranı 1'i ayrı yazıyor */
 const TEKILI_GEREKMEYEN = new Set<string>([
+  // Sayı değil: karakter sınırı hep binlerce, "December 2026 expenses"te değişken ayın adı
+  "pencereMetin.kutu.uzun()",
+  "onizlemeMetin.kasa.gideri()",
+  "onizlemeMetin.harcama.gideri()",
   // Sabit sınır ve süre
   "girisMetin.davet.enAzSimdi()",
   "ozetEpostaMetin.belge.bitiyor()",

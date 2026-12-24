@@ -2,8 +2,10 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 
+import { kisiyeRet } from "@/lib/assistant/ask";
 import { screenBranch } from "@/lib/assistant/page-context";
-import { ToolInputError } from "@/lib/mcp/answers/common";
+import { BELGE_METINLERI } from "@/lib/asistan-ses/belge";
+import type { Dil } from "@/lib/dil";
 import { planOp } from "@/server/assistant-ops/plan";
 import { chatReceipt } from "@/server/assistant-ops/receipt";
 import { getCurrentUser } from "@/server/auth/dal";
@@ -13,6 +15,7 @@ import { createLimiter } from "@/server/auth/rate-limit";
 import { branchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { sameOrigin } from "@/server/same-origin";
 
 import { loadAsistanSesAyari } from "./ayar";
@@ -26,7 +29,7 @@ import { kullanici } from "./kisi";
  * bağlanmamış, süresi işliyor; son okuması ai_calls'tan yöneticinin kurallarıyla). Kart planOp'la, verilen şubeyle.
  */
 
-const metin = (e: unknown): string | null => (e instanceof ToolInputError ? e.message : null);
+const metin = (e: unknown, dil: Dil): string | null => kisiyeRet(e, dil, BELGE_METINLERI.hata);
 
 export const belgeDeps: BelgeDeps = {
   env: process.env,
@@ -43,29 +46,30 @@ export const belgeDeps: BelgeDeps = {
     const cerez = await branchScope();
     return screenBranch(raw, cerez.branches) ?? cerez.scope;
   },
-  fis: async (userId, fotoId) => {
+  fis: async (userId, fotoId, dil) => {
     try {
       // Ana para biriminde: sesli asistanın fişli önizlemesi ve kartı yalnız ana para birimindeki şubede açılır (belge.ts;
       // yabancı para birimli şubede 409), okuma o şubelerin kuralıyla aynı (Türkiye çıktısı değişmez)
-      const r = await chatReceipt(userId, fotoId, null);
-      return { ok: true, reading: r.reading, categoryName: r.categoryName, itemCount: r.itemCount, cashDay: r.cashDay };
+      const r = await chatReceipt(userId, fotoId, null, new Date(), dil);
+      return { ok: true, reading: r.gosterilen, categoryName: r.categoryName, itemCount: r.itemCount, cashDay: r.cashDay };
     } catch (e) {
-      const m = metin(e);
+      const m = metin(e, dil);
       if (m) return { ok: false, hata: m };
       throw e;
     }
   },
   kategoriler: async () =>
     (await getDb().select({ name: s.expenseCategories.name }).from(s.expenseCategories).where(eq(s.expenseCategories.active, true)).orderBy(s.expenseCategories.name)).map((c) => c.name),
-  planla: async (userId, islem, girdi, scope) => {
+  planla: async (userId, islem, girdi, scope, dil) => {
     try {
-      return { ok: true, kart: await planOp({ id: userId, role: "admin" }, islem, girdi, { scope }) };
+      return { ok: true, kart: await planOp({ id: userId, role: "admin" }, islem, girdi, { scope, dil }) };
     } catch (e) {
-      const m = metin(e);
+      const m = metin(e, dil);
       if (m) return { ok: false, hata: m };
       throw e;
     }
   },
+  dil: istekDili,
   sinir: createLimiter(BELGE_SINIRI),
   now: () => Date.now(),
 };

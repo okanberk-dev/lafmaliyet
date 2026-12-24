@@ -232,11 +232,13 @@ function errorOf(body: unknown): string | null {
 /** Yükleme hatası: sunucunun JSON hatası, yoksa (ör. barındırmanın 413'ü) durum koduna göre */
 export function uploadErrorText(status: number, body: unknown, dil: Dil = "tr"): string {
   const m = kasaRaporuMetin(dil);
+  // Oturum kapanınca sunucu kişinin dilini bilmez: ekranın kendi metni
+  if (status === 401) return m.photoRules.oturumKapanmisSayfayiYenileyip;
   const msg = errorOf(body);
   if (msg) return msg;
   if (status === 0) return m.photoRules.baglantiKurulamadiInternetinizi;
   if (status === 413) return m.photoRules.fotograf2MbBuyuk;
-  if (status === 401 || status === 403) return m.photoRules.oturumKapanmisSayfayiYenileyip;
+  if (status === 403) return m.photoRules.oturumKapanmisSayfayiYenileyip;
   if (status >= 500) return m.photoRules.fotografKaydedilemediBirazSonra;
   return m.photoRules.fotografYuklenemediHata(status);
 }

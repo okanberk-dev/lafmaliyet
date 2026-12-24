@@ -6,7 +6,6 @@
 // Çalıştırma: npx tsx --test tests/asistan-ses-pel3b.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -32,8 +31,9 @@ import { BELGE_SINIRI, belgeIstegi, belgeSubesi, type BelgeDeps, type BelgeFisi 
 import { tutarOku } from "../src/components/panel/assistant/belge-onizleme";
 import type { SesKullanici } from "../src/server/asistan-ses/kapi";
 import { OTURUM_METINLERI } from "../src/server/asistan-ses/oturum";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (p: string) => readFileSync(p, "utf8");
+const read = turkceKaynak;
 /** Yorumlar atılmış kaynak (yorumdaki sözcükler denetime girmesin) */
 const kod = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'])\/\/.*$/gm, "$1");
 
@@ -218,7 +218,7 @@ test("onaysız yazım yok: uç ve bağımlılıkları kayıt yazmaz; kart yalnı
   const deps = kod("src/server/asistan-ses/belge-varsayilan.ts");
   assert.match(deps, /import \{ planOp \} from "@\/server\/assistant-ops\/plan";/);
   assert.match(deps, /import \{ chatReceipt \} from "@\/server\/assistant-ops\/receipt";/);
-  assert.match(deps, /planOp\(\{ id: userId, role: "admin" \}, islem, girdi, \{ scope \}\)/);
+  assert.match(deps, /planOp\(\{ id: userId, role: "admin" \}, islem, girdi, \{ scope, dil \}\)/);
   // Ajanın araç ucu onay kartına uzanmaz (bağımlılıkları ayrı dosyada)
   assert.doesNotMatch(read("src/server/asistan-ses/varsayilan.ts"), /belge-varsayilan|assistant-ops/);
   // Kartın Onayla'sı mevcut bileşen (op-card.tsx); sekme kartı OpCardView ile çizer
@@ -447,7 +447,7 @@ test("ElevenLabs: yalnız özet metin; dosya, görsel, tutar, tarih, yer adı ve
   // Sekme: ajana giden tek çağrı sendContextualUpdate(belgeOzeti(...)); olaylar yalnız tur ve kalem
   const sekme = kod("src/components/panel/assistant/sesli-asistan.tsx");
   const cagrilar = [...sekme.matchAll(/\.sendContextualUpdate\(([^)]*\))/g)].map((m) => m[1]);
-  assert.deepEqual(cagrilar, ["belgeOzeti(olay)"]);
+  assert.deepEqual(cagrilar, ["YANIT_DILI_BAGLAMI)", "belgeOzeti(olay)"], "yanıt dili (sabit metin) ve belgenin özeti");
   assert.equal([...sekme.matchAll(/\bg\.sendUserMessage\(/g)].length, 1, "kullanıcının yazdığı soru dışında mesaj gitmez");
   for (const m of sekme.matchAll(/ajanaBildir\(([^;]*)\);/g)) assert.doesNotMatch(m[1], /tutar|yer|neAlindi|fotoId|photo|tarih|fisNo|kategori/, m[1]);
   assert.match(sekme, /if \(!g\) return;\s*try \{\s*g\.sendContextualUpdate/, "görüşme kapalıyken hiçbir şey gönderilmez");

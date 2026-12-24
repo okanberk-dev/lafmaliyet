@@ -12,8 +12,11 @@
  * - Sunucuya yine yalnız etkin sohbetin son turları gider (protocol.ts › historyForRequest; 20 mesaj).
  */
 
+import type { Dil } from "@/lib/dil";
+
 import { opStateLabel } from "./ops";
 import { ASSISTANT_LIMITS, type ChatMessage } from "./protocol";
+import { sohbetMetin } from "./sohbet-metin";
 
 export const HISTORY_MAX = 10;
 export const HISTORY_MESSAGES = 40;
@@ -47,22 +50,22 @@ export interface KeyValueStore {
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
 /** Sohbetin başlığı: ilk sorunun tek satırı (en çok 60 karakter) */
-export function conversationTitle(messages: readonly Pick<ChatMessage, "role" | "text">[]): string {
+export function conversationTitle(messages: readonly Pick<ChatMessage, "role" | "text">[], dil: Dil = "tr"): string {
   const first = messages.find((m) => m.role === "user" && m.text.trim());
   const line = (first?.text ?? "").replace(/\s+/g, " ").trim();
-  return line ? clip(line, TITLE_MAX) : "Yeni sohbet";
+  return line ? clip(line, TITLE_MAX) : sohbetMetin(dil).yeniSohbet;
 }
 
 /** Kartın geçmişteki özeti: başlık (kartın yazdığı; yeni değeri içerebilir) ve durum. Satırlar, uyarı, not, kimlik yok */
-export function cardSummary(c: NonNullable<ChatMessage["cards"]>[number]): string {
-  return `[Onay kartı: ${clip(c.card.title, 120)} — ${opStateLabel(c)}]`;
+export function cardSummary(c: NonNullable<ChatMessage["cards"]>[number], dil: Dil = "tr"): string {
+  return sohbetMetin(dil).kartOzeti(clip(c.card.title, 120), opStateLabel(c, dil));
 }
 
 /** Ekrandaki mesajlar → saklanacak biçim (yalnız görünen metin; kartların yalnız özeti) */
-export function toStored(messages: readonly ChatMessage[]): StoredMessage[] {
+export function toStored(messages: readonly ChatMessage[], dil: Dil = "tr"): StoredMessage[] {
   const out: StoredMessage[] = [];
   for (const m of messages) {
-    const cards = m.role === "assistant" ? (m.cards ?? []).map(cardSummary) : [];
+    const cards = m.role === "assistant" ? (m.cards ?? []).map((c) => cardSummary(c, dil)) : [];
     const max = m.role === "user" ? ASSISTANT_LIMITS.message : ASSISTANT_LIMITS.reply;
     const text = clip([m.text.trim(), ...cards].filter(Boolean).join("\n\n"), max);
     if (!text && !m.note) continue;
@@ -77,11 +80,11 @@ export function fromStored(c: Conversation): ChatMessage[] {
 }
 
 /** Sohbeti listenin başına koyar (aynı kimlik bir kez), en çok 10; sorusu olmayan sohbet saklanmaz */
-export function upsertConversation(list: readonly Conversation[], id: string, messages: readonly ChatMessage[], now: Date = new Date()): Conversation[] {
-  const stored = toStored(messages);
+export function upsertConversation(list: readonly Conversation[], id: string, messages: readonly ChatMessage[], now: Date = new Date(), dil: Dil = "tr"): Conversation[] {
+  const stored = toStored(messages, dil);
   const rest = list.filter((c) => c.id !== id);
   if (!stored.some((m) => m.role === "user")) return rest.slice(0, HISTORY_MAX);
-  return [{ id, title: conversationTitle(messages), updatedAt: now.toISOString(), messages: stored }, ...rest].slice(0, HISTORY_MAX);
+  return [{ id, title: conversationTitle(messages, dil), updatedAt: now.toISOString(), messages: stored }, ...rest].slice(0, HISTORY_MAX);
 }
 
 export function removeConversation(list: readonly Conversation[], id: string): Conversation[] {
@@ -94,7 +97,7 @@ const isStored = (m: unknown): m is StoredMessage => {
 };
 
 /** Depodan okunan liste: biçimi bozuk olan sohbet ve mesaj düşer, sınırlar yeniden uygulanır */
-export function parseConversations(raw: string | null): Conversation[] {
+export function parseConversations(raw: string | null, dil: Dil = "tr"): Conversation[] {
   if (!raw) return [];
   let v: unknown;
   try {
@@ -114,15 +117,15 @@ export function parseConversations(raw: string | null): Conversation[] {
       ...(m.failed === true ? { failed: true } : {}),
     }));
     if (!messages.length || out.some((o) => o.id === c.id)) continue;
-    out.push({ id: c.id, title: typeof c.title === "string" && c.title.trim() ? clip(c.title.replace(/\s+/g, " ").trim(), TITLE_MAX) : conversationTitle(messages), updatedAt: c.updatedAt, messages: messages.slice(-HISTORY_MESSAGES) });
+    out.push({ id: c.id, title: typeof c.title === "string" && c.title.trim() ? clip(c.title.replace(/\s+/g, " ").trim(), TITLE_MAX) : conversationTitle(messages, dil), updatedAt: c.updatedAt, messages: messages.slice(-HISTORY_MESSAGES) });
     if (out.length >= HISTORY_MAX) break;
   }
   return out;
 }
 
-export function loadHistory(store: KeyValueStore | null | undefined, userId: number): Conversation[] {
+export function loadHistory(store: KeyValueStore | null | undefined, userId: number, dil: Dil = "tr"): Conversation[] {
   try {
-    return store ? parseConversations(store.getItem(historyKey(userId))) : [];
+    return store ? parseConversations(store.getItem(historyKey(userId)), dil) : [];
   } catch {
     return [];
   }

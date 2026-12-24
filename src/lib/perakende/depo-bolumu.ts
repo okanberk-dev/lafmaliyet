@@ -357,6 +357,35 @@ export function bosalacakBolumler<T extends { id: number; ad: string }>(
   });
 }
 
+// ---------------------------------------------------------------- Denemenin devri
+
+/** Uygulanmış belgenin satırı: deponun yürüyen miktarına giren alanlar */
+export interface UygulananSatir {
+  urunId: number;
+  sayilan: number;
+  sayilmadi: boolean;
+  kasadaYok: boolean;
+  karar: string | null;
+  uygulanmadi: string | null;
+  fark: number | null;
+}
+
+/**
+ * Uygulanmış belgenin kendi yerindeki (sayımda sayılan yer, mal kabulde giriş yeri, çıkışta ve transferde kaynak) ürün
+ * değişimleri: `[ürün, artış]`. Transferin hedefinde aynı sayılar ters işaretlidir. Yalnız kasanın uyguladığı satırlar: sayımda
+ * onaylanan ve kasada karşılığı olanlar, sayılmayanlar yalnız "sıfırla" kararıyla. Farkı sıfır olan satır da listededir
+ */
+export function uygulananDegisimler(b: { tur: string; sayilmayanlar: string | null }, satirlar: readonly UygulananSatir[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const r of satirlar) {
+    if (r.uygulanmadi !== null) continue;
+    if (b.tur !== "sayim") {
+      if (r.sayilan > 0) out.push([r.urunId, b.tur === "mal_kabul" ? r.sayilan : -r.sayilan]);
+    } else if (!r.kasadaYok && r.karar !== "ret" && r.fark !== null && (!r.sayilmadi || b.sayilmayanlar === "sifirla")) out.push([r.urunId, r.fark]);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- Dağılım ve adres
 
 /** Deponun bir üründeki miktarının bir parçası; `id` null: Bölümsüz */
