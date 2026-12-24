@@ -4,8 +4,6 @@
 // Çalıştırma: npx tsx --test tests/asistan-gelismis.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import type Anthropic from "@anthropic-ai/sdk";
@@ -41,9 +39,9 @@ import { handleAssistantPost, type AssistantDeps, type AssistantStatus } from ".
 import { ASSISTANT_DEEP, ASSISTANT_EFFORT, ASSISTANT_MAX_TOKENS, ASSISTANT_TIMING, assistantParams, runAssistant, type AssistantClient, type AssistantOutcome, type AssistantParams } from "../src/server/ai/assistant/loop";
 import { contextBlock, screenLines, SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
 import { scriptedMessage, scriptedStream } from "../src/server/ai/assistant/scripted";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const ROOT = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 /** Yorum satırları atılmış kaynak */
 const code = (p: string) =>
   read(p)
@@ -300,9 +298,9 @@ test("takip: sistem istemi biçimi tarif eder; ekran yalnız son yanıtın altı
   assert.ok(SYSTEM_PROMPT.includes("<takip>\n- Geçen haftayla kıyaslar mısın?\n- Hangi gün kasa tutmadı?\n</takip>"));
   assert.match(SYSTEM_PROMPT, /Onay kartı hazırladığın[^\n]*takip bloğu yazma/);
   const w = code("src/components/panel/assistant/panel-assistant.tsx");
-  assert.match(w, /i === messages\.length - 1 && !busy && m\.followups\?\.length \? <FollowupChips/);
-  assert.match(w, /const split = splitFollowups\(lastText\.current\);/);
-  assert.match(w, /splitFollowups\(m\.text, true\)\.body/);
+  assert.match(w, /i === messages\.length - 1 && !busy && x\.followups\?\.length \? <FollowupChips/);
+  assert.match(w, /const split = splitFollowups\(lastText\.current, false\);/);
+  assert.match(w, /splitFollowups\(x\.text, true\)\.body/);
 });
 
 // ---------------------------------------------------------------- 3. Derin analiz
@@ -563,7 +561,7 @@ test("telefon: boş sohbet baştan, kısa karşılama; çipten sonra odak listed
 test("geçmiş: ekranda Geçmiş düğmesi, sunucuya yine yalnız etkin sohbetin turları; çıkışta silinir", () => {
   const w = code("src/components/panel/assistant/panel-assistant.tsx");
   assert.match(w, /aria-label="Sohbet geçmişi"/);
-  assert.match(w, /saveHistory\(store, userId, upsertConversation\(loadHistory\(store, userId\), convId, messages\)\)/);
+  assert.match(w, /saveHistory\(store, userId, upsertConversation\(loadHistory\(store, userId\), convId, messages, new Date\(\)\)\)/);
   assert.match(w, /if \(busy \|\| !convId \|\| messages === initialMessages\.current\) return;/);
   assert.match(w, /const history = historyForRequest\(base\);/);
   assert.match(w, /base: ChatMessage\[\] = messages/);
@@ -669,7 +667,7 @@ test("Kopyala: düz metin (bağlantının etiketi, işaretsiz, madde ve tablo); 
   // Yeniden sor yalnız son yanıtta; hata ve kesintide de (Kopyala'dan bağımsız), onay kartlı yanıtta yok
   assert.match(w, /\{canRetry\(i\) \? \(\s*<button[^>]*onClick=\{retry\}/);
   assert.match(w, /const canRetry = \(i: number\) => i === messages\.length - 1 && !blocked && !busy && !messages\[i\]\?\.cards\?\.length/);
-  assert.match(w, /\(\(m\.text && !m\.failed\) \|\| canRetry\(i\)\)/);
+  assert.match(w, /\(\(x\.text && !x\.failed\) \|\| canRetry\(i\)\)/);
   // Eylem düğmeleri telefonda 44 px
   assert.equal((w.match(/max-lg:h-11 max-lg:px-2\.5 max-lg:text-\[13px\] pointer-coarse:h-11/g) ?? []).length, 2);
   // ⌘J / Ctrl+J yalnız masaüstünde, açar ve kapatır

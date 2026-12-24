@@ -9,9 +9,13 @@
 
 import { z } from "zod";
 
+import type { Dil } from "@/lib/dil";
+import { zMetin } from "@/lib/dil/hata";
+
 import { cardHistoryLine, isOpCard, isOpStatus, isVerifyState, planStepsOf, restoreSteps, type OpCard, type OpCardState } from "./ops";
 import { assistantPage } from "./page-context";
 import { isQuestion, questionLine, type Question } from "./question";
+import { sohbetMetin } from "./sohbet-metin";
 
 export const ASSISTANT_LIMITS = {
   /** Kullanıcının bir mesajı (karakter) */
@@ -41,7 +45,7 @@ export function assistantEnabled(env: Record<string, string | undefined> = proce
 const turn = z
   .object({
     role: z.enum(["user", "assistant"]),
-    text: z.string().trim().min(1, "Boş mesaj"),
+    text: z.string().trim().min(1, zMetin(sohbetMetin, (m) => m.istek.bosMesaj)),
   })
   .strict();
 
@@ -53,8 +57,8 @@ export type AssistantTurn = z.output<typeof turn>;
  */
 export const assistantRequest = z
   .object({
-    message: z.string().trim().min(1, "Soru boş").max(ASSISTANT_LIMITS.message, `Soru en çok ${ASSISTANT_LIMITS.message} karakter olabilir`),
-    history: z.array(turn).max(ASSISTANT_LIMITS.history, `Geçmiş en çok ${ASSISTANT_LIMITS.history} mesaj olabilir`).default([]),
+    message: z.string().trim().min(1, zMetin(sohbetMetin, (m) => m.istek.soruBos)).max(ASSISTANT_LIMITS.message, zMetin(sohbetMetin, (m) => m.istek.soruUzun(ASSISTANT_LIMITS.message))),
+    history: z.array(turn).max(ASSISTANT_LIMITS.history, zMetin(sohbetMetin, (m) => m.istek.gecmisUzun(ASSISTANT_LIMITS.history))).default([]),
     /** Açık ekran (page-context.ts): bozuksa soru reddedilmez, alan düşer */
     page: assistantPage.optional().catch(undefined),
     /** Derin analiz (efor high, daha çok araç turu; günlük sınıra 2 soru sayılır; loop.ts ASSISTANT_DEEP) */
@@ -69,11 +73,11 @@ export const assistantRequest = z
   .superRefine((v, ctx) => {
     v.history.forEach((t, i) => {
       const want = i % 2 === 0 ? "user" : "assistant";
-      if (t.role !== want) ctx.addIssue({ code: "custom", path: ["history", i, "role"], message: "Geçmiş soru ve yanıt sırasıyla gelmeli" });
+      if (t.role !== want) ctx.addIssue({ code: "custom", path: ["history", i, "role"], message: zMetin(sohbetMetin, (m) => m.istek.gecmisSira) });
       const max = t.role === "user" ? ASSISTANT_LIMITS.message : ASSISTANT_LIMITS.reply;
-      if (t.text.length > max) ctx.addIssue({ code: "custom", path: ["history", i, "text"], message: `Geçmişteki mesaj en çok ${max} karakter olabilir` });
+      if (t.text.length > max) ctx.addIssue({ code: "custom", path: ["history", i, "text"], message: zMetin(sohbetMetin, (m) => m.istek.gecmisMesaj(max)) });
     });
-    if (v.history.length % 2 !== 0) ctx.addIssue({ code: "custom", path: ["history"], message: "Geçmiş bir yanıtla bitmeli" });
+    if (v.history.length % 2 !== 0) ctx.addIssue({ code: "custom", path: ["history"], message: zMetin(sohbetMetin, (m) => m.istek.gecmisSon) });
   });
 
 export type AssistantRequest = z.output<typeof assistantRequest>;
@@ -166,14 +170,14 @@ export interface ChatMessage {
 }
 
 /** Sayfa işlem sürerken yenilendiyse kartın iletisi (durum sunucudan yeniden okunana kadar) */
-export const RESTORED_RUNNING = "Sayfa işlem sürerken yenilendi; sonuç sunucudan okunuyor. Okunamazsa ilgili ekranda denetleyin.";
+export const RESTORED_RUNNING: string = sohbetMetin.tr.yarimKalanKart;
 
 /**
  * sessionStorage'dan okunan kartlar: biçimi bozuk olan düşer. İşlem sürerken ("işleniyor", "geri alınıyor") kaydedilen
  * kart o hâliyle kalmaz (düğmeler sonsuza dek kapalı kalırdı): "işleniyor" → sonucu belirsiz, "geri alınıyor" → yapıldı
  * olur ve `recheck` ile işaretlenir; kart açılınca planın gerçek durumunu sunucudan okur.
  */
-export function restoreCards(v: unknown): OpCardState[] | undefined {
+export function restoreCards(v: unknown, dil: Dil = "tr"): OpCardState[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out = v.flatMap((x): OpCardState[] => {
     const c = x as Partial<OpCardState> | null;
@@ -185,7 +189,7 @@ export function restoreCards(v: unknown): OpCardState[] | undefined {
     const steps = stepStates ? { steps: stepStates } : {};
     if (c.status === "running" || c.status === "undoing" || c.recheck === true) {
       const status = c.status === "running" ? "unknown" : c.status === "undoing" ? "done" : c.status;
-      return [{ card: c.card, status, message: RESTORED_RUNNING, ...undoUntil, ...steps, recheck: true }];
+      return [{ card: c.card, status, message: sohbetMetin(dil).yarimKalanKart, ...undoUntil, ...steps, recheck: true }];
     }
     const verify = c.status === "done" && isVerifyState(c.verify) ? { verify: c.verify } : {};
     return [{ card: c.card, status: c.status, ...(typeof c.message === "string" ? { message: c.message } : {}), ...undoUntil, ...verify, ...steps }];

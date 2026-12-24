@@ -16,6 +16,8 @@
  * bloksuz metin gider.
  */
 
+import type { Dil } from "@/lib/dil";
+
 export const FOLLOWUP_OPEN = "<takip>";
 export const FOLLOWUP_CLOSE = "</takip>";
 export const FOLLOWUP_MAX = 3;
@@ -42,8 +44,15 @@ const ACTION = new RegExp(
   "iu",
 );
 
-/** Bir öneri satırı → düz soru (geçersizse null) */
-export function cleanFollowup(line: string): string | null {
+/**
+ * İngilizce yanıtta aynı kural: cümle başında, "please", "and", "then" ya da "can you" ardından gelen iş yaptıran fiil
+ * ("Mark it as paid", "Can you change the price?"). "How do you record waste?", "What do I need to pay?" geçer
+ */
+const ACTION_EN =
+  /(?:^|[.,;:!?]\s*|\b(?:please|and|then|now|also|just|let[’']?s|(?:can|could|will|would)\s+(?:you|we)|(?:want|need|like)\s+you\s+to)\s+)(?:please\s+)?(?:make|do|add|delete|remove|erase|change|update|mark|approve|reject|close|pay|set|save|record|fix|edit|correct|send|transfer|move|cancel|increase|raise|decrease|lower|reduce|drop|cut|reset|zero|complete|finish|postpone|delay|create|write|put|enter|link|assign|copy|clear|empty|schedule|hire|end)(?!\p{L})/iu;
+
+/** Bir öneri satırı → düz soru (geçersizse null). `dil`: yanıtın dili; İngilizcede iki dilin işlem isteği de düşer */
+export function cleanFollowup(line: string, dil: Dil = "tr"): string | null {
   let q = line
     .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g, " ")
     .replace(/<[^>]*>?/g, " ")
@@ -57,9 +66,9 @@ export function cleanFollowup(line: string): string | null {
   // Adres ya da bağlantı taşıyan satır öneri değildir (istem enjeksiyonuyla gelen bir "soruya" dokunulmasın)
   if (/:\/\/|\bwww\.|javascript:|data:|\(\/|\/panel\b/i.test(q)) return null;
   // İş yaptıran satır öneri değildir (yukarıda ACTION)
-  if (ACTION.test(q.toLocaleLowerCase("tr-TR"))) return null;
+  if (ACTION.test(q.toLocaleLowerCase("tr-TR")) || (dil === "en" && ACTION_EN.test(q))) return null;
   if (!/[\p{L}\p{N}]/u.test(q)) return null;
-  q = q.charAt(0).toLocaleUpperCase("tr-TR") + q.slice(1);
+  q = q.charAt(0).toLocaleUpperCase(dil === "en" ? "en-GB" : "tr-TR") + q.slice(1);
   return q;
 }
 
@@ -68,7 +77,7 @@ export function cleanFollowup(line: string): string | null {
  * blok sayılır: akış sürüyordur); sonrasında metin kalırsa (kapanıştan sonra) görünen metne eklenir. `streaming`:
  * yanıt hâlâ akıyor, sondaki yarım açılış etiketi de gizlenir (bitince gizlenmez: "a <" gibi bir metin kesilmesin).
  */
-export function splitFollowups(text: string, streaming = false): { body: string; followups: string[] } {
+export function splitFollowups(text: string, streaming = false, dil: Dil = "tr"): { body: string; followups: string[] } {
   const at = text.lastIndexOf(FOLLOWUP_OPEN);
   if (at < 0) {
     const partial = streaming ? partialOpenAt(text) : -1;
@@ -82,7 +91,7 @@ export function splitFollowups(text: string, streaming = false): { body: string;
   const seen = new Set<string>();
   const followups: string[] = [];
   for (const line of inner.split("\n")) {
-    const q = cleanFollowup(line);
+    const q = cleanFollowup(line, dil);
     if (!q) continue;
     const key = q.toLocaleLowerCase("tr-TR");
     if (seen.has(key)) continue;
@@ -94,8 +103,8 @@ export function splitFollowups(text: string, streaming = false): { body: string;
 }
 
 /** sessionStorage / geçmişten okunan öneriler: biçimi bozuk olan düşer, yine temizlenir */
-export function restoreFollowups(v: unknown): string[] | undefined {
+export function restoreFollowups(v: unknown, dil: Dil = "tr"): string[] | undefined {
   if (!Array.isArray(v)) return undefined;
-  const out = v.flatMap((x) => (typeof x === "string" ? [cleanFollowup(x)] : [])).filter((x): x is string => !!x).slice(0, FOLLOWUP_MAX);
+  const out = v.flatMap((x) => (typeof x === "string" ? [cleanFollowup(x, dil)] : [])).filter((x): x is string => !!x).slice(0, FOLLOWUP_MAX);
   return out.length ? out : undefined;
 }

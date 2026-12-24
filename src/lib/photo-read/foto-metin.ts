@@ -330,3 +330,6 @@ export const fotoMetin = katalog("foto", {
 
 // Kurallar iletiyi Türkçe taşır (eylemin sonucu, saklanan hata); İngilizcesi buradan bulunur
 hatalariKaydet(fotoMetin);
+
+/** "Kategori seçin." uyarısı iki dilde: onay kartında ve belge önizlemesinde ayrıca yazılmaz (kategori kartın kendi satırında) */
+export const KATEGORI_SECIN: ReadonlySet<string> = new Set([fotoMetin.tr.receipt.kategoriSecin, fotoMetin.en.receipt.kategoriSecin]);

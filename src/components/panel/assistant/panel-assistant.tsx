@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
 import { gezinmeHedefi, type SesliSekme } from "@/lib/asistan-ses/istemci";
 import { SegmentedHighlight, segmentedItem, segmentedTrack } from "@/components/ui/segmented";
@@ -16,10 +17,11 @@ import { markdownToPlain } from "@/lib/assistant/markdown";
 import { pageFromLocation, suggestionsFor } from "@/lib/assistant/page-context";
 import { ASSISTANT_DAILY_CAP, ASSISTANT_DEEP_WEIGHT, ASSISTANT_LIMITS, eventReader, historyForRequest, type AssistantEvent, type ChatMessage } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
-import { RECEIPT_DEFAULT_MESSAGE, receiptChipStale, receiptChipText } from "@/lib/assistant/receipt";
+import { receiptChipStale, receiptChipText } from "@/lib/assistant/receipt";
 import { answerAnnouncement, failReply, onReplyEvent, restoreMessages, stopReply } from "@/lib/assistant/reply";
+import { sohbetMetin } from "@/lib/assistant/sohbet-metin";
 import { businessDate } from "@/lib/cash-report";
-import { paraBicimi } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +30,9 @@ import { onAssistantOpened, setAssistantOpen, toggleAssistant, useAssistantOpen 
 import { FollowupChips, QuestionChips } from "./followup-chips";
 import { HistoryList } from "./history-list";
 import { MarkdownView } from "./markdown-view";
+import { aracAdi } from "./arac-metin";
 import { OpCardView } from "./op-card";
+import { pencereMetin } from "./pencere-metin";
 import { VoiceButton } from "./voice-button";
 
 /**
@@ -98,11 +102,11 @@ interface Gate {
 
 const storageKey = (userId: number) => `lafm.asistan.v1.${userId}`;
 
-function loadMessages(userId: number): ChatMessage[] {
+function loadMessages(userId: number, dil: Dil): ChatMessage[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.sessionStorage.getItem(storageKey(userId));
-    return restoreMessages(raw ? JSON.parse(raw) : null);
+    return restoreMessages(raw ? JSON.parse(raw) : null, dil);
   } catch {
     return [];
   }
@@ -137,9 +141,6 @@ function localStore(): KeyValueStore | null {
   }
 }
 
-/** Günün sınırı dolunca kapının metni (sunucudaki aiErrorText("cap", …, "asistan") ile aynı) */
-const capText = (cap: number) => `Bugünkü soru sınırı doldu (${cap || ASSISTANT_DAILY_CAP}); yarın yeniden açılır.`;
-
 /**
  * `rol`: müdürün asistanı (AS1-6; assistant-gate.tsx) kendi şubesinde, kendi araçlarıyla: karşılama ve öneriler onun
  * işleri, fiş fotoğrafı düğmesi yok (fiş kartları yöneticinin; uç da reddeder), sesli sekme yok
@@ -160,6 +161,9 @@ export function PanelAssistant({
   /** Masaüstündeki düğmenin adı, kabuğun dilinde (assistant-gate.tsx) */
   dugmeAdi: string;
 }) {
+  const m = useMetin(pencereMetin);
+  const dil = useDil();
+  const { num, paraBicimi } = useBicim();
   const open = useAssistantOpen();
   /** Seçilen sekme: Panel asistanı (Claude) ya da Sesli asistan */
   const [secilenSekme, setSekme] = useState<"claude" | "sesli">("claude");
@@ -173,7 +177,7 @@ export function PanelAssistant({
   /** Sesli asistanın açtığı ekranın adresi: telefonda pano yalnız bu adrese gelince kapanmaz (istemci.ts › gezinmeHedefi) */
   const sesliGezinme = useRef<string | null>(null);
   const pathname = usePathname();
-  const [messages, setMessages] = useState<ChatMessage[]>(() => loadMessages(userId));
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadMessages(userId, dil));
   /** Etkin sohbetin geçmişteki kimliği; "Yeni sohbet" yenisini açar */
   const [convId, setConvId] = useState(() => (typeof window === "undefined" ? "" : loadConversationId(userId)));
   /** Geçmiş listesi: açılınca cihazdan okunur */
@@ -233,8 +237,8 @@ export function PanelAssistant({
   useEffect(() => {
     if (busy || !convId || messages === initialMessages.current) return;
     const store = localStore();
-    saveHistory(store, userId, upsertConversation(loadHistory(store, userId), convId, messages));
-  }, [userId, convId, messages, busy]);
+    saveHistory(store, userId, upsertConversation(loadHistory(store, userId), convId, messages, new Date(), dil));
+  }, [userId, convId, messages, busy, dil]);
 
   // Açılınca: durum (anahtar, ayar, bugün kalan) sorulur; kapalı ya da sınırdaysa her açılışta yeniden (gece yarısı açılır)
   const loadGate = useCallback(async () => {
@@ -242,11 +246,11 @@ export function PanelAssistant({
       const res = await fetch("/api/asistan", { cache: "no-store" });
       const body = (await res.json().catch(() => null)) as (Partial<Gate> & { error?: string }) | null;
       if (res.ok && body?.state) setGate({ state: body.state, left: body.left ?? 0, cap: body.cap ?? 0, message: body.message ?? null });
-      else setGate({ state: "off", left: 0, cap: 0, message: body?.error ?? "Asistan şu an açılamadı." });
+      else setGate({ state: "off", left: 0, cap: 0, message: body?.error ?? m.kapi.acilamadi });
     } catch {
       setGate(null);
     }
-  }, []);
+  }, [m]);
 
   const close = useCallback(() => setAssistantOpen(false), []);
 
@@ -375,8 +379,8 @@ export function PanelAssistant({
     setView("chat");
     setSekme("claude");
     setMessages((list) => [...list, ...incoming]);
-    setAnnounce("Asistanın önerisi: onay kartı hazır. Kontrol edip Onayla'ya basın");
-  }, []);
+    setAnnounce(m.duyuru.oneriHazir);
+  }, [m]);
   useEffect(() => onAssistantInbox(drainInbox), [drainInbox]);
 
   // Telefonda klavye açılınca (görünür alan küçülür) son mesaj giriş kutusunun üstünde görünür kalsın
@@ -410,20 +414,20 @@ export function PanelAssistant({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || photo.busy) return;
-    setAnnounce("Fiş fotoğrafı yükleniyor");
+    setAnnounce(m.duyuru.fisYukleniyor);
     // Ekranın şubesi yüklemeyle gider: fiş, sohbetin veri bloğu ve kartıyla aynı şubenin parasında okunur (çerez sekmeler
     // arasında ortak; başka sekmede seçici değişse de çip bu ekranın şubesinin parasıyla yazar)
     const r = await photo.upload(file, { kind: "fis", day: businessDate(), read: true, branch });
     if (!r) {
-      setAnnounce("Fiş fotoğrafı eklenemedi");
+      setAnnounce(m.duyuru.fisEklenemedi);
       return;
     }
     const reading = r.reading?.kind === "fis" ? r.reading : null;
     // Tutar fişi okuyan yüklemenin para birimiyle (yanıtın `paraBirimi`). Alan boş metinse (şube kütüğü okunamadı) ya da
     // tanınmayan bir kodsa tutarın yerine "—" yazılır, Türk lirası varsayılmaz; alan hiç yoksa (okunmamış fiş: çipte tutar
     // zaten yok) receiptChipText'in varsayılanı
-    setReceipt({ id: r.photo.id, para: r.paraBirimi, text: receiptChipText(reading, r.readError, r.paraBirimi === undefined ? undefined : paraBicimi(r.paraBirimi)) });
-    setAnnounce("Fiş fotoğrafı eklendi; gönderince asistan kartı hazırlar");
+    setReceipt({ id: r.photo.id, para: r.paraBirimi, text: receiptChipText(reading, r.readError, r.paraBirimi === undefined ? undefined : paraBicimi(r.paraBirimi), dil) });
+    setAnnounce(m.duyuru.fisEklendi);
   };
 
   /**
@@ -433,7 +437,7 @@ export function PanelAssistant({
   const send = async (text: string, base: ChatMessage[] = messages, opts: { deep?: boolean } = {}) => {
     // Fiş eklenmişse soru yazılmadan da gider ("Bu fişi kaydet."); fiş her soruyla gider (kaldırılana ya da kartı yapılana dek)
     const attached = receiptRef.current;
-    const question = text.trim() || (attached ? RECEIPT_DEFAULT_MESSAGE : "");
+    const question = text.trim() || (attached ? sohbetMetin(dil).fis.varsayilanSoru : "");
     if (!question || busy || photo.busy || (gate && gate.state !== "on")) return;
     const history = historyForRequest(base);
     // Derin analiz yalnız bu soru için (yanlışlıkla iki kat hak harcanmasın); hak yetmiyorsa olağan soru gider
@@ -444,7 +448,7 @@ export function PanelAssistant({
     busyRef.current = true;
     setBusy(true);
     setTool(null);
-    setAnnounce("Asistan yanıtlıyor");
+    setAnnounce(m.duyuru.yanitliyor);
     const controller = new AbortController();
     abortRef.current = controller;
     let ended = false;
@@ -458,20 +462,20 @@ export function PanelAssistant({
     let asked: Question | undefined;
     const handle = (e: AssistantEvent) => {
       // Yanıtın kendisi: src/lib/assistant/reply.ts (araç adı yalnız durum satırı)
-      if (e.type !== "tool") patchLast((m) => onReplyEvent(m, e));
+      if (e.type !== "tool") patchLast((x) => onReplyEvent(x, e, dil));
       if (e.type === "text") lastText.current += e.text;
-      else if (e.type === "tool") setTool(e.label);
+      else if (e.type === "tool") setTool(aracAdi(e.name, e.label, dil));
       else if (e.type === "card") {
         asked = undefined;
-        setAnnounce("Onay kartı hazır: kontrol edip Onayla'ya basın");
+        setAnnounce(m.duyuru.kartHazir);
       }
       else if (e.type === "question") asked = e.question;
       else if (e.type === "done") {
         ended = true;
         setTool(null);
-        const split = splitFollowups(lastText.current);
-        if (e.left !== null) setGate((g) => (g ? { ...g, left: e.left!, ...(e.left! <= 0 ? { state: "cap", message: capText(g.cap) } : {}) } : g));
-        setAnnounce(answerAnnouncement(split.body, asked));
+        const split = splitFollowups(lastText.current, false, dil);
+        if (e.left !== null) setGate((g) => (g ? { ...g, left: e.left!, ...(e.left! <= 0 ? { state: "cap", message: m.kapi.sinir(g.cap || ASSISTANT_DAILY_CAP) } : {}) } : g));
+        setAnnounce(answerAnnouncement(split.body, asked, dil));
       } else if (e.type === "error") {
         ended = true;
         setTool(null);
@@ -502,7 +506,7 @@ export function PanelAssistant({
         if (body?.code && ["nokey", "off", "cap"].includes(body.code)) setGate({ state: body.code as Gate["state"], left: body.left ?? 0, cap: gate?.cap ?? 0, message: body.error ?? null });
         // Kalan hak güncellenir: anahtar kapanır, Yeniden sor olağan soru olarak gider
         else if (body?.code === "deep_cap" && typeof body.left === "number") setGate((g) => (g ? { ...g, left: body.left! } : g));
-        fail(body?.error ?? "Asistana ulaşılamadı. Yeniden deneyin.", false);
+        fail(body?.error ?? m.hata.ulasilamadi, false);
         return;
       }
       const reader = res.body.getReader();
@@ -514,12 +518,12 @@ export function PanelAssistant({
         events.push(decoder.decode(value, { stream: true })).forEach(handle);
       }
       events.end().forEach(handle);
-      if (!ended) fail("Bağlantı yarıda kesildi. Yeniden deneyin.");
+      if (!ended) fail(m.hata.yarida);
     } catch (e) {
       if (controller.signal.aborted) {
-        if (!ended) patchLast(stopReply);
-        setAnnounce("Durduruldu");
-      } else fail(e instanceof Error && e.name === "TypeError" ? "Asistana ulaşılamadı. İnterneti kontrol edip yeniden deneyin." : "Yanıt alınamadı. Yeniden deneyin.");
+        if (!ended) patchLast((x) => stopReply(x, dil));
+        setAnnounce(m.duyuru.durduruldu);
+      } else fail(e instanceof Error && e.name === "TypeError" ? m.hata.internet : m.hata.alinamadi);
     } finally {
       abortRef.current = null;
       busyRef.current = false;
@@ -548,10 +552,10 @@ export function PanelAssistant({
     try {
       await navigator.clipboard.writeText(markdownToPlain(text));
       setCopied(i);
-      setAnnounce("Yanıt kopyalandı");
+      setAnnounce(m.duyuru.kopyalandi);
       window.setTimeout(() => setCopied((c) => (c === i ? null : c)), 2000);
     } catch {
-      setAnnounce("Kopyalanamadı");
+      setAnnounce(m.duyuru.kopyalanamadi);
     }
   };
 
@@ -691,17 +695,17 @@ export function PanelAssistant({
             </span>
             <div className="min-w-0 flex-1">
               <h2 id={titleId} ref={headingRef} tabIndex={-1} className="text-[15px] leading-5 font-semibold focus:outline-none max-lg:text-[17px] max-lg:leading-6">
-                Panel asistanı
+                {m.ad}
               </h2>
-              <p className="truncate text-[12px] leading-4 text-ink-mute max-lg:hidden">Panelin verisine bakar; onayınızla küçük işleri yapar</p>
+              <p className="truncate text-[12px] leading-4 text-ink-mute max-lg:hidden">{m.altAd}</p>
             </div>
             {sekme === "claude" ? (
             <button
               type="button"
               onClick={showHistory}
-              aria-label="Sohbet geçmişi"
+              aria-label={m.gecmis.ad}
               aria-pressed={view === "history"}
-              title="Sohbet geçmişi"
+              title={m.gecmis.ad}
               className={cn(
                 "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11",
                 view === "history" && "bg-panel text-ink",
@@ -714,18 +718,18 @@ export function PanelAssistant({
               <button
                 type="button"
                 onClick={reset}
-                title="Yeni sohbet"
+                title={m.yeniSohbet}
                 className="inline-flex h-8 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:text-[14px] pointer-coarse:h-11"
               >
                 <RotateCcw className="size-3.5 max-lg:size-4" aria-hidden="true" />
                 {/* Dar telefonda (360 px) yalnız simge: başlık sığsın */}
-                <span className="max-[400px]:sr-only">Yeni sohbet</span>
+                <span className="max-[400px]:sr-only">{m.yeniSohbet}</span>
               </button>
             ) : null}
             <button
               type="button"
               onClick={close}
-              aria-label="Kapat"
+              aria-label={m.kapat}
               className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11"
             >
               <X className="size-4 max-lg:size-5" aria-hidden="true" />
@@ -736,7 +740,7 @@ export function PanelAssistant({
             // Kitin Segmented görünümü (gri ray, seçili sekme beyaz hap); rolü sekme kalır: tablist / tab / tabpanel.
             // Koyu temada masaüstü penceresinin zemini rayla aynı (#181b1d): ray orada bir ton açık, yine görünür
             <div className="shrink-0 border-b border-line px-3 py-1.5 max-lg:border-b-0 max-lg:px-4 max-lg:pb-2">
-              <div role="tablist" aria-label="Asistan" className={cn(segmentedTrack, "flex w-full max-sm:flex-nowrap max-sm:rounded-full lg:dark:bg-panel-deep")}>
+              <div role="tablist" aria-label={m.sekmeler} className={cn(segmentedTrack, "flex w-full max-sm:flex-nowrap max-sm:rounded-full lg:dark:bg-panel-deep")}>
                 {(["claude", "sesli"] as const).map((t) => (
                   <button
                     key={t}
@@ -752,7 +756,7 @@ export function PanelAssistant({
                     className={cn(segmentedItem, "flex-1 justify-center max-lg:h-11 max-lg:px-4 max-lg:text-[15px]", sekme === t ? "text-ink" : "text-ink-mute hover:text-ink")}
                   >
                     {sekme === t ? <SegmentedHighlight id={`${titleId}-sekme`} /> : null}
-                    <span className="relative z-10">{t === "claude" ? "Panel asistanı" : "Sesli asistan"}</span>
+                    <span className="relative z-10">{t === "claude" ? m.ad : m.sesli}</span>
                   </button>
                 ))}
               </div>
@@ -772,7 +776,7 @@ export function PanelAssistant({
             </div>
           ) : null}
 
-          <div ref={listRef} tabIndex={-1} aria-label="Konuşma" hidden={sekme !== "claude"} {...(sesli ? { role: "tabpanel", id: `${titleId}-claude-pano`, "aria-labelledby": `${titleId}-claude` } : {})} className="min-h-0 flex-1 space-y-4 overflow-y-auto focus:outline-none overscroll-contain px-4 py-4 max-lg:space-y-7 max-lg:px-5 max-lg:pt-2 max-lg:pb-6">
+          <div ref={listRef} tabIndex={-1} aria-label={m.konusma} hidden={sekme !== "claude"} {...(sesli ? { role: "tabpanel", id: `${titleId}-claude-pano`, "aria-labelledby": `${titleId}-claude` } : {})} className="min-h-0 flex-1 space-y-4 overflow-y-auto focus:outline-none overscroll-contain px-4 py-4 max-lg:space-y-7 max-lg:px-5 max-lg:pt-2 max-lg:pb-6">
             {view === "history" ? (
               <HistoryList items={history} activeId={convId} onOpen={openConversation} onDelete={deleteConversation} onBack={() => setView("chat")} disabled={busy} />
             ) : (
@@ -782,22 +786,19 @@ export function PanelAssistant({
                     {/* Telefonda kısa (göz yormasın): iki cümle; ayrıntı masaüstünde ve bilgi tabanında. Müdürün metni kendi işleri */}
                     {rol === "manager" ? (
                       <p className="text-[14px] leading-6 text-ink-soft max-lg:hidden">
-                        Merhaba! Şubenizde biten ve azalan malzemelere, son mal girişlerine bakarım. Vardiya, zayi / ikram ve stok sayımı işlerini onay kartıyla
-                        hazırlarım: siz Onayla&apos;ya basmadan hiçbir şey değişmez. Maaş, maliyet, kâr ve öteki şubeler bu asistanda yok.
+                        {m.karsilama.mudur}
                       </p>
                     ) : (
                       <p className="text-[14px] leading-6 text-ink-soft max-lg:hidden">
-                        Merhaba! AsilPOS gün sonları ve günlük satışlar, kasa, vardiya, Tükendi, bekleyen işler, ciro, kâr, tedarikçi borçları, ödemeler ve panelin
-                        nasıl kullanıldığı hakkında sorabilirsiniz. Tükendi, fiyat, ödendi işareti, hatırlatıcı, vardiya gibi küçük işleri onay kartıyla hazırlarım:
-                        siz Onayla&apos;ya basmadan hiçbir şey değişmez. Silme, toplu ve riskli işleri yapmam; onlarda ekranın bağlantısını ve adımları veririm.
+                        {m.karsilama.yonetici}
                       </p>
                     )}
                     <p className="text-[16px] leading-7 text-ink-soft lg:hidden" data-welcome-short>
-                      Panelin verisine bakarım. Küçük işleri onay kartıyla hazırlarım; siz Onayla&apos;ya basmadan hiçbir şey değişmez.
+                      {m.karsilama.kisa}
                     </p>
                     {!blocked ? (
                       <div className="flex flex-wrap gap-2">
-                        {suggestionsFor(pathname, rol).map((s) => (
+                        {suggestionsFor(pathname, rol, dil).map((s) => (
                           <button
                             key={s}
                             type="button"
@@ -813,16 +814,16 @@ export function PanelAssistant({
                   </div>
                 ) : null}
 
-                {messages.map((m, i) =>
-                  m.role === "user" ? (
+                {messages.map((x, i) =>
+                  x.role === "user" ? (
                     // Soru: hafif zeminli düz blok (balon yok); yanıt altında düz metin
                     <p key={i} data-turn="user" className="rounded-card bg-panel px-3.5 py-2.5 text-[14px] leading-6 break-words whitespace-pre-wrap text-ink max-lg:text-[16px] max-lg:leading-7 dark:text-ink-soft">
-                      {m.photoId ? (
+                      {x.photoId ? (
                         // Fiş fotoğrafı: panelin yetkili yolundan; süresi dolmuşsa (2 gün, bağlanmadıysa) gizlenir
                         // eslint-disable-next-line @next/next/no-img-element -- yetkili yol; görsel iyileştirici giriş çerezini taşımaz
                         <img
-                          src={photoUrl(m.photoId)}
-                          alt="Eklenen fiş fotoğrafı"
+                          src={photoUrl(x.photoId)}
+                          alt={m.fis.ekli}
                           loading="lazy"
                           decoding="async"
                           onError={(e) => {
@@ -831,54 +832,54 @@ export function PanelAssistant({
                           className="mb-2 block h-20 w-auto max-w-32 rounded-lg object-cover ring-1 ring-line"
                         />
                       ) : null}
-                      {m.text}
-                      {m.deep ? (
+                      {x.text}
+                      {x.deep ? (
                         <span className="mt-1 flex items-center gap-1 text-[12px] leading-4 font-medium text-ink-mute max-lg:text-[13px]">
-                          <Brain className="size-3" aria-hidden="true" /> Derin analiz
+                          <Brain className="size-3" aria-hidden="true" /> {m.derin.ad}
                         </span>
                       ) : null}
                     </p>
                   ) : (
                     <div key={i} data-turn="assistant" className="space-y-2">
-                      {m.text ? (
+                      {x.text ? (
                         <MarkdownView
                           // Akarken sondaki takip bloğu (ve yarım "<tak") görünmez; bitince metin zaten bloksuzdur
-                          text={busy && i === messages.length - 1 ? splitFollowups(m.text, true).body : m.text}
+                          text={busy && i === messages.length - 1 ? splitFollowups(x.text, true, dil).body : x.text}
                           onNavigate={sheet ? close : undefined}
-                          className={cn("max-lg:text-[16px] max-lg:leading-7 dark:text-ink-soft", m.failed && "text-ink-mute")}
+                          className={cn("max-lg:text-[16px] max-lg:leading-7 dark:text-ink-soft", x.failed && "text-ink-mute")}
                         />
                       ) : null}
-                      {m.cards?.map((c) => <OpCardView key={c.card.id} state={c} onChange={patchCard} />)}
+                      {x.cards?.map((c) => <OpCardView key={c.card.id} state={c} onChange={patchCard} />)}
                       {/* Kopyala (her bitmiş yanıtta) ve Yeniden sor (yalnız son yanıtta, hata ya da kesintide de; kartlı
                           yanıtta yok); sade, ikincil renk */}
-                  {!(busy && i === messages.length - 1) && ((m.text && !m.failed) || canRetry(i)) ? (
+                  {!(busy && i === messages.length - 1) && ((x.text && !x.failed) || canRetry(i)) ? (
                     <div className="flex items-center gap-1 text-ink-mute" data-component="answer-actions">
-                      {m.text && !m.failed ? (
+                      {x.text && !x.failed ? (
                         <button
                           type="button"
-                          onClick={() => void copy(i, m.text)}
+                          onClick={() => void copy(i, x.text)}
                           className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-1.5 text-[12px] font-medium hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-2.5 max-lg:text-[13px] pointer-coarse:h-11"
                         >
                           {copied === i ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
-                          {copied === i ? "Kopyalandı" : "Kopyala"}
+                          {copied === i ? m.yanit.kopyalandi : m.yanit.kopyala}
                         </button>
                       ) : null}
                       {canRetry(i) ? (
                         <button
                           type="button"
                           onClick={retry}
-                          title="Son soruyu yeniden sorar (bir soru sayılır)"
+                          title={m.yanit.yenidenSorNot}
                           className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-1.5 text-[12px] font-medium hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-2.5 max-lg:text-[13px] pointer-coarse:h-11"
                         >
-                          <RefreshCw className="size-3.5" aria-hidden="true" /> Yeniden sor
+                          <RefreshCw className="size-3.5" aria-hidden="true" /> {m.yanit.yenidenSor}
                         </button>
                       ) : null}
                     </div>
                   ) : null}
                   {/* İşlemin seçenekli sorusu ve takip önerileri yalnız son yanıtın altında */}
-                      {i === messages.length - 1 && !busy && m.question ? <QuestionChips question={m.question} onPick={sendChip} disabled={blocked} /> : null}
-                      {i === messages.length - 1 && !busy && m.followups?.length ? <FollowupChips items={m.followups} onPick={sendChip} disabled={blocked} /> : null}
-                      {m.note ? <p className={cn("text-[12.5px] leading-5 max-lg:text-[14px] max-lg:leading-6", m.failed ? "text-warn-ink dark:text-brass-300" : "text-ink-mute")}>{m.note}</p> : null}
+                      {i === messages.length - 1 && !busy && x.question ? <QuestionChips question={x.question} onPick={sendChip} disabled={blocked} /> : null}
+                      {i === messages.length - 1 && !busy && x.followups?.length ? <FollowupChips items={x.followups} onPick={sendChip} disabled={blocked} /> : null}
+                      {x.note ? <p className={cn("text-[12.5px] leading-5 max-lg:text-[14px] max-lg:leading-6", x.failed ? "text-warn-ink dark:text-brass-300" : "text-ink-mute")}>{x.note}</p> : null}
                     </div>
                   ),
                 )}
@@ -888,10 +889,10 @@ export function PanelAssistant({
                     {tool ? (
                       <>
                         <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
-                        <span>{tool} hazırlanıyor…</span>
+                        <span>{m.yanit.arac(tool)}</span>
                       </>
                     ) : waiting ? (
-                      <span className="flex gap-1" title="Yazıyor">
+                      <span className="flex gap-1" title={m.yanit.yaziyor}>
                         <span className="size-1.5 animate-bounce rounded-full bg-ink-quiet motion-reduce:animate-none" />
                         <span className="size-1.5 animate-bounce rounded-full bg-ink-quiet [animation-delay:120ms] motion-reduce:animate-none" />
                         <span className="size-1.5 animate-bounce rounded-full bg-ink-quiet [animation-delay:240ms] motion-reduce:animate-none" />
@@ -909,7 +910,7 @@ export function PanelAssistant({
 
           <div hidden={sekme !== "claude"} className="shrink-0 border-t border-line px-3 pt-2.5 pb-3 max-lg:border-t-0 max-lg:px-4 max-lg:pt-1 max-lg:in-data-[keyboard=open]:pb-2">
             {blocked ? (
-              <p className="mb-2 rounded-xl bg-panel px-3 py-2 text-[13px] leading-5 text-ink-soft max-lg:text-[15px] max-lg:leading-6">{gate?.message ?? "Asistan şu an kapalı."}</p>
+              <p className="mb-2 rounded-xl bg-panel px-3 py-2 text-[13px] leading-5 text-ink-soft max-lg:text-[15px] max-lg:leading-6">{gate?.message ?? m.kapi.kapali}</p>
             ) : null}
             {voiceNote ? (
               <p className="mb-1.5 px-1 text-[13px] leading-5 text-warn-ink max-lg:text-[14px] dark:text-brass-300" role="status">
@@ -923,14 +924,14 @@ export function PanelAssistant({
                 {/* eslint-disable-next-line @next/next/no-img-element -- yetkili yol; görsel iyileştirici giriş çerezini taşımaz */}
                 <img src={photoUrl(receipt.id)} alt="" className="size-10 shrink-0 rounded-lg object-cover ring-1 ring-line" />
                 <div className="min-w-0 flex-1 text-[13px] leading-5 max-lg:text-[14px]">
-                  <p className="font-medium text-ink">Fiş eklendi</p>
+                  <p className="font-medium text-ink">{m.fis.eklendi}</p>
                   <p className="truncate text-ink-mute">{receipt.text}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setReceipt(null)}
-                  aria-label="Fiş fotoğrafını kaldır"
-                  title="Kaldır (fotoğraf kayda bağlanmaz)"
+                  aria-label={m.fis.kaldir}
+                  title={m.fis.kaldirNot}
                   disabled={busy}
                   className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel-deep hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-40 max-lg:size-11 pointer-coarse:size-11"
                 >
@@ -947,7 +948,7 @@ export function PanelAssistant({
                   onClick={() => setDeep((v) => !v)}
                   aria-pressed={deep}
                   disabled={busy || !deepAllowed}
-                  title={deepAllowed ? "Derin analiz: daha ayrıntılı bakar, daha uzun sürer (en çok ~55 sn; tur sayısını çoğu zaman süre sınırlar); 2 soru sayılır" : "Derin analiz için en az 2 soru hakkı gerekir"}
+                  title={deepAllowed ? m.derin.not : m.derin.hakYok}
                   data-deep-toggle
                   className={cn(
                     "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-medium ring-1 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:cursor-default disabled:opacity-50 max-lg:h-11 max-lg:px-3.5 max-lg:text-[14px] pointer-coarse:h-11",
@@ -955,9 +956,9 @@ export function PanelAssistant({
                   )}
                 >
                   <Brain className="size-3.5 max-lg:size-4" aria-hidden="true" />
-                  Derin analiz
+                  {m.derin.ad}
                 </button>
-                {deep ? <span className="text-[12px] leading-4 text-ink-mute max-lg:text-[13px]">Daha uzun sürer · 2 soru sayılır</span> : null}
+                {deep ? <span className="text-[12px] leading-4 text-ink-mute max-lg:text-[13px]">{m.derin.kisa}</span> : null}
               </div>
             ) : null}
             <form
@@ -973,8 +974,8 @@ export function PanelAssistant({
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
-                    aria-label="Fiş fotoğrafı ekle"
-                    title="Fiş fotoğrafı ekle: okunur, asistan harcama ya da kasadan çıkan kartı hazırlar"
+                    aria-label={m.fis.ekle}
+                    title={m.fis.ekleNot}
                     disabled={blocked || busy || photo.busy}
                     data-receipt-button
                     className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
@@ -985,7 +986,7 @@ export function PanelAssistant({
                 </>
               )}
               <label htmlFor={`${titleId}-soru`} className="sr-only">
-                Sorunuz
+                {m.kutu.ad}
               </label>
               <textarea
                 id={`${titleId}-soru`}
@@ -996,7 +997,7 @@ export function PanelAssistant({
                 rows={1}
                 maxLength={ASSISTANT_LIMITS.message + 200}
                 disabled={blocked}
-                placeholder={blocked ? "" : receipt ? "Ne yapılsın? (boş bırakırsanız kartı hazırlanır)" : "Sorunuzu yazın…"}
+                placeholder={blocked ? "" : receipt ? m.kutu.fisliYer : m.kutu.yer}
                 aria-invalid={tooLong || undefined}
                 className="field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-card bg-panel px-3.5 py-2.5 text-[16px] leading-6 text-ink placeholder:text-ink-mute focus:ring-2 focus:ring-ink/25 focus:outline-none disabled:opacity-60 max-lg:in-data-[keyboard=open]:max-h-28 lg:text-[14px]"
               />
@@ -1006,8 +1007,8 @@ export function PanelAssistant({
                 <button
                   type="button"
                   onClick={stop}
-                  aria-label="Durdur"
-                  title="Durdur"
+                  aria-label={m.kutu.durdur}
+                  title={m.kutu.durdur}
                   className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:ring-0"
                 >
                   <Square className="size-4 fill-current" aria-hidden="true" />
@@ -1015,8 +1016,8 @@ export function PanelAssistant({
               ) : (
                 <button
                   type="submit"
-                  aria-label="Gönder"
-                  title="Gönder (Enter)"
+                  aria-label={m.kutu.gonder}
+                  title={m.kutu.gonderNot}
                   disabled={blocked || (!input.trim() && !receipt) || tooLong || photo.busy}
                   className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
                 >
@@ -1027,10 +1028,10 @@ export function PanelAssistant({
             {/* Telefonda yalnız uyarı varken (sınır, uzunluk): alt satır kalabalık etmesin; klavye açıkken yazı alanına yer */}
             <p className={cn("mt-1.5 px-1 text-[11.5px] leading-4 text-ink-mute max-lg:text-[13px] max-lg:leading-5", !warning && "max-lg:hidden")}>
               {tooLong
-                ? `Soru en çok ${ASSISTANT_LIMITS.message.toLocaleString("tr-TR")} karakter olabilir (${input.length.toLocaleString("tr-TR")}).`
+                ? m.kutu.uzun(num(ASSISTANT_LIMITS.message), num(input.length))
                 : lowLeft
-                  ? `Bugün ${gate!.left} soru hakkı kaldı. Önemli rakamları ekranda kontrol edin.`
-                  : "Claude ile çalışır; önemli rakamları ekranda kontrol edin. Shift+Enter: yeni satır."}
+                  ? m.kutu.kalan(gate!.left)
+                  : m.kutu.altSatir}
             </p>
           </div>
         </div>

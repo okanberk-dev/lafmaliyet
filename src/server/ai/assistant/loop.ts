@@ -28,6 +28,9 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 
+import { asistanHata } from "@/lib/assistant/hata-metin";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import { ASSISTANT_DEEP_WEIGHT, type AssistantDone, type AssistantEvent, type AssistantTurn } from "@/lib/assistant/protocol";
 
 import { costUsd, type UsageLike } from "../pricing";
@@ -312,4 +315,9 @@ export async function runAssistant(client: AssistantClient, run: AssistantRun): 
 }
 
 /** Hatanın yöneticiye gösterilen metni */
-export const assistantErrorText = (code: AiErrorCode, cap?: number) => aiErrorText(code, cap, "asistan");
+export function assistantErrorText(code: AiErrorCode, cap?: number, dil: Dil = "tr"): string {
+  if (dil === "tr") return aiErrorText(code, cap, "asistan");
+  const m = asistanHata(dil);
+  if (code === "cap") return m.sinir(cap ?? "?");
+  return (m.servis as Partial<Record<AiErrorCode, string>>)[code] ?? cozHata(aiErrorText(code, cap, "asistan"), dil);
+}

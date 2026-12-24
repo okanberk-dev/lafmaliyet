@@ -20,6 +20,9 @@ import { z } from "zod";
 
 import { mobileTitleFor } from "@/components/panel/nav";
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
+
+import { sohbetMetin } from "./sohbet-metin";
 
 const PATH = /^\/panel(?:\/[a-z0-9-]{1,40}){0,4}$/;
 /** Şube kimliği ya da "hepsi" (src/lib/branches.ts: küçük harf, rakam, tire) */
@@ -83,48 +86,31 @@ export function pageContextLine(page: AssistantPage | null | undefined): string 
   return `Yöneticinin açık ekranı: ${screen} (${p.path})${period ? `; ${period}` : ""}. "Bu", "burada" gibi sorular bu ekranı ve dönemi kastediyor olabilir; soruda başka dönem ya da şube geçiyorsa onu kullan.`;
 }
 
-/** Ekrana özel öneriler: yol öneki → 3–4 soru. Sıra önemsiz; en uzun eşleşen önek kazanır */
-export const PAGE_SUGGESTIONS: readonly { path: string; items: readonly string[] }[] = [
-  { path: "/panel", items: ["Bu ay nasıl gidiyor?", "Ay sonu tahmini ne?", "Dünkü gün sonu nasıldı?", "Bekleyen ne var?"] },
-  { path: "/panel/bugun", items: ["Bugün ne yapmam lazım?", "Bugün kim çalışıyor?", "Bekleyen ne var?", "Ne bitmek üzere?"] },
-  { path: "/panel/kasa", items: ["Bugünkü kasa farkını açıkla", "Dün kasa tuttu mu?", "Bu hafta girilmemiş kasa günü var mı?", "Dünkü gün sonu nasıldı?"] },
-  { path: "/panel/parasut", items: ["Bağlanmayı bekleyen ürünleri özetle", "En çok tekrar eden bağlanmamış ürün hangisi?", "Paraşüt eşitlemesi ne zaman çalışır?"] },
-  { path: "/panel/vardiya", items: ["Bu hafta kimin vardiyası eksik?", "Bugün kim çalışıyor?", "Bu haftanın planını özetle"] },
-  { path: "/panel/hatirlaticilar", items: ["Geciken ödemeler neler?", "Bu hafta ne ödemem lazım?", "Önümüzdeki 6 haftanın nakit planı nasıl?"] },
-  { path: "/panel/hatirlaticilar/nakit", items: ["Önümüzdeki 6 haftanın nakit planı nasıl?", "Hangi hafta nakit sıkışır?", "Geciken ödemeler neler?"] },
-  { path: "/panel/tedarikciler", items: ["En çok kime borcumuz var?", "Vadesi geçen tedarikçi borçları neler?", "Bu ay en çok kimden aldık?"] },
-  { path: "/panel/faturalar", items: ["Vadesi geçen faturalar hangileri?", "Bu hafta vadesi gelen faturalar?", "En çok kime borcumuz var?"] },
-  { path: "/panel/urunler", items: ["En az kâr bırakan ürünler hangileri?", "En çok kazandıran ürünler?", "Son zamlar kârı nasıl etkiledi?"] },
-  { path: "/panel/urunler/fiyatlar", items: ["Fiyatı güncellenmesi gereken ürünler?", "Son zamlar kârı nasıl etkiledi?", "Kasada eski fiyatı duran ürün var mı?"] },
-  { path: "/panel/hammaddeler", items: ["Son zamlar kârı nasıl etkiledi?", "Hammadde fiyatı nereden gelir?", "Ne bitmek üzere?"] },
-  { path: "/panel/satislar", items: ["Dün en çok ne sattı?", "Bu hafta en çok satanlar?", "Hafta içi ve hafta sonu satışı nasıl?"] },
-  { path: "/panel/sayim", items: ["Ne bitmek üzere?", "Tahmini stokta kritik malzemeler?", "Tahmini stok nasıl hesaplanıyor?"] },
-  { path: "/panel/zayi", items: ["Dünkü ikram ve zayi ne kadar?", "Zayi ile ikram farkı ne?", "Zayi nasıl kaydedilir?"] },
-  { path: "/panel/gelir-gider", items: ["Bu ay kâr nasıl?", "Giderler geçen aya göre nasıl?", "Başabaş için ne kadar ciro lazım?"] },
-  { path: "/panel/onaylar", items: ["Onay bekleyen ne var?", "Bugün ne yapmam lazım?", "Bekleyen ne var?"] },
-];
+/** Ekrana özel öneriler: yol öneki → 3–4 soru. Sıra önemsiz; en uzun eşleşen önek kazanır. Soru kişinin dilinde gider */
+const ekranOnerileri = (dil: Dil): { path: string; items: readonly string[] }[] => Object.entries(sohbetMetin(dil).oneriler).map(([path, items]) => ({ path, items }));
+export const PAGE_SUGGESTIONS: readonly { path: string; items: readonly string[] }[] = ekranOnerileri("tr");
 
 /** Ekranın eşleşmediği yerde (ya da sayfa bilinmezken) */
-export const DEFAULT_SUGGESTIONS: readonly string[] = ["Dünkü gün sonu nasıldı?", "Bugün kim çalışıyor?", "Bu ay nasıl gidiyor?", "Bekleyen ne var?"];
+export const DEFAULT_SUGGESTIONS: readonly string[] = sohbetMetin.tr.genelOneriler;
 
 /**
  * Müdürün önerileri (AS1-6): ekrandan bağımsız, yalnız asistanının yanıtlayabildiği okuma ve tanıtım soruları (ciro, kâr,
  * gün sonu, bekleyen işler ona açık araç değil)
  */
-export const MANAGER_SUGGESTIONS: readonly string[] = ["Ne bitmek üzere?", "Son mal girişleri neler?", "Neler yapabilirsin?"];
+export const MANAGER_SUGGESTIONS: readonly string[] = sohbetMetin.tr.mudurOnerileri;
 
 /**
  * Açık ekranın önerileri: en uzun eşleşen yol (alt sayfa da: /panel/urunler/12 → Ürünler); "/panel" yalnız tam eşleşir.
  * Müdürde her ekranda MANAGER_SUGGESTIONS
  */
-export function suggestionsFor(pathname: string | null | undefined, rol: "admin" | "manager" = "admin"): readonly string[] {
-  if (rol === "manager") return MANAGER_SUGGESTIONS;
-  if (!pathname) return DEFAULT_SUGGESTIONS;
+export function suggestionsFor(pathname: string | null | undefined, rol: "admin" | "manager" = "admin", dil: Dil = "tr"): readonly string[] {
+  if (rol === "manager") return sohbetMetin(dil).mudurOnerileri;
+  if (!pathname) return sohbetMetin(dil).genelOneriler;
   const path = pathname.length > 1 ? pathname.replace(/[?#].*$/, "").replace(/\/+$/, "") : pathname;
   let best: (typeof PAGE_SUGGESTIONS)[number] | null = null;
-  for (const s of PAGE_SUGGESTIONS) {
+  for (const s of ekranOnerileri(dil)) {
     const hit = s.path === "/panel" ? path === "/panel" : path === s.path || path.startsWith(`${s.path}/`);
     if (hit && (!best || s.path.length > best.path.length)) best = s;
   }
-  return best?.items ?? DEFAULT_SUGGESTIONS;
+  return best?.items ?? sohbetMetin(dil).genelOneriler;
 }

@@ -21,6 +21,7 @@ import { isOpName, OP_INPUTS, OP_SPECS, OP_TAIL, PLAN_INPUT, PLAN_SPEC, type OpN
 import { lineText, PERSONAL_LINE_TEXT, planStepsOf, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { ToolInputError } from "@/lib/mcp/answers/common";
 import type { BranchRow } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
 import { modposNames } from "@/lib/modpos/kapsam";
 
 import type { AssistantTool, ToolContext } from "./tool-adapter";
@@ -32,6 +33,8 @@ import type { AssistantTool, ToolContext } from "./tool-adapter";
 export interface OpToolContext extends ToolContext {
   /** Soran; müdürde şubesiyle (AS1-6: kart yalnız onun şubesinde ve onun işlemlerinde açılır, plan.ts) */
   user?: { id: number; role: "admin" | "manager" | "staff"; branchId?: string | null };
+  /** Soranın dili: kartın ve seçenekli sorunun yazısı (docs/DIL.md › Onay kartları); modele dönen metin Türkçe kalır */
+  dil?: Dil;
   emitCard?: (card: OpCard) => void;
   emitQuestion?: (question: Question) => void;
   turns?: readonly AssistantTurn[];

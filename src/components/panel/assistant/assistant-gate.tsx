@@ -1,3 +1,4 @@
+import { DilKoku } from "@/components/dil/dil-koku";
 import { kabukMetin } from "@/components/panel/kabuk-metin";
 import { assistantEnabled } from "@/lib/assistant/protocol";
 import { loadAsistanSesAyari } from "@/server/asistan-ses/ayar";
@@ -27,7 +28,7 @@ import { PanelAssistant } from "./panel-assistant";
  * Sesli asistan sekmesi (`sesli`; docs/ASISTAN-SES.md › Ekran): oturum ucunun kurallarıyla aynı karar
  * (src/server/asistan-ses/gorunum.ts); izin yoksa null ve sekme hiç çizilmez, ElevenLabs kodu istemciye gitmez.
  *
- * Düğmenin adı (`dugmeAdi`) kabuğun dilinde, alt menünün sekmesiyle aynı metin; pencerenin içi henüz Türkçe (docs/DIL.md).
+ * Düğmenin adı (`dugmeAdi`) kabuğun dilinde, alt menünün sekmesiyle aynı metin; pencerenin içi de kişinin panel dilinde (`DilKoku`, docs/DIL.md).
  */
 export async function PanelAssistantGate() {
   if (!assistantEnabled()) return null;
@@ -38,7 +39,16 @@ export async function PanelAssistantGate() {
   const { scope } = await branchScope();
   const { birim } = await seciliParaDurumu(scope);
   const dugmeAdi = kabukMetin(await istekDili()).asistan;
-  if (user.role === "manager") return <PanelAssistant userId={user.id} branch={scope} para={birim} rol="manager" dugmeAdi={dugmeAdi} />;
+  if (user.role === "manager")
+    return (
+      <DilKoku>
+        <PanelAssistant userId={user.id} branch={scope} para={birim} rol="manager" dugmeAdi={dugmeAdi} />
+      </DilKoku>
+    );
   const sesli = await sesliSekmeKarari({ env: process.env, ayar: loadAsistanSesAyari, kullanici, subeler: () => listBranches() }, user.id);
-  return <PanelAssistant userId={user.id} branch={scope} para={birim} sesli={sesli} dugmeAdi={dugmeAdi} />;
+  return (
+    <DilKoku>
+      <PanelAssistant userId={user.id} branch={scope} para={birim} sesli={sesli} dugmeAdi={dugmeAdi} />
+    </DilKoku>
+  );
 }

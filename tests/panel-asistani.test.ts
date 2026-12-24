@@ -61,9 +61,10 @@ import { assistantTools, TOOL_LABELS, TOOL_TAIL, type UnlinkedProduct } from "..
 import { costUsd, priceOf } from "../src/server/ai/pricing";
 import { replayAssistantMessage, replayEnabled } from "../src/server/ai/replay";
 import { AI_FALLBACK_BETA } from "../src/server/ai/run";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 /** Yorum satırları atılmış kaynak */
 const code = (p: string) =>
   read(p)
@@ -951,9 +952,9 @@ test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyalar
   }
   assert.match(read("src/components/panel/assistant/panel-assistant.tsx"), /^"use client";/);
   // Düğme sunucuda yöneticiye ve müdüre (AS1-6: müdürde fiş ve sesli sekme yok); panel düzeninde bir kez, Suspense içinde
-  const gate = read("src/components/panel/assistant/assistant-gate.tsx");
+  const gate = readFileSync(join(ROOT, "src/components/panel/assistant/assistant-gate.tsx"), "utf8");
   assert.match(gate, /if \(!user \|\| \(user\.role !== "admin" && user\.role !== "manager"\)\) return null;/);
-  assert.match(gate, /if \(user\.role === "manager"\) return <PanelAssistant userId=\{user\.id\} branch=\{scope\} para=\{birim\} rol="manager" dugmeAdi=\{dugmeAdi\} \/>;/);
+  assert.match(gate, /if \(user\.role === "manager"\)\s*return \(\s*<DilKoku>\s*<PanelAssistant userId=\{user\.id\} branch=\{scope\} para=\{birim\} rol="manager" dugmeAdi=\{dugmeAdi\} \/>\s*<\/DilKoku>\s*\);/);
   // Düğmenin adı kabuğun dilinde, telefondaki sekmeyle aynı metin (docs/DIL.md)
   assert.match(gate, /const dugmeAdi = kabukMetin\(await istekDili\(\)\)\.asistan;/);
   assert.deepEqual([kabukMetin("tr").asistan, kabukMetin("en").asistan], ["Panel asistanı", "Panel assistant"]);
