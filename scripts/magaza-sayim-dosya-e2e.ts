@@ -165,6 +165,7 @@ interface Kisi {
 
 async function hazirla(sql: postgres.Sql): Promise<{ mudur: Kisi; personel: Kisi; tuzla: Kisi }> {
   // Yeniden koşulabilir: önceki denemenin şubesi ve kişileri silinir; belgeye bağlı tablolar belgeden önce
+  await sql`DELETE FROM magaza_stok_bolum_hareketleri WHERE belge_id IN (SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE})`;
   await sql`DELETE FROM magaza_stok_cihazlari WHERE belge_id IN (SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE})`;
   await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN (SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE})`;
   await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE})`;

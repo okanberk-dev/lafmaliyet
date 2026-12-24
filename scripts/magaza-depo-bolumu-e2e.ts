@@ -36,7 +36,7 @@ import { isLocalDbUrl } from "./test-db";
 
 const root = process.cwd();
 const yukle = createRequire(join(root, "package.json"));
-const DB_URL = process.env.E2E_DATABASE_URL?.trim();
+const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
 const PORT = Number(process.env.E2E_PORT ?? 3931);
 const BASE = `http://localhost:${PORT}`;
 const EKRAN = process.env.E2E_EKRAN?.trim() || null;
@@ -227,7 +227,7 @@ async function sunucuyuKapat(p: ChildProcess): Promise<void> {
 }
 
 async function main() {
-  if (!DB_URL || !isLocalDbUrl(DB_URL)) {
+  if (!isLocalDbUrl(DB_URL)) {
     console.error("E2E_DATABASE_URL bu bilgisayardaki, göçleri uygulanmış bir Postgres olmalı: deneme şube, kişi ve ürün yazar.");
     process.exit(2);
   }

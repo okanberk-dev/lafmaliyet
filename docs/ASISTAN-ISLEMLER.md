@@ -874,8 +874,10 @@ bilgi tabanına ve araçlarına girmez. Bu yüzden `islem_rehberi`'nde `haric` g
 yanıtını değiştirirdi). KP-48a'nın sayım ekranı geldi ama asistan yine kafeye kurulu kaldı (Tuzla, Marina ve "Tümü"nün
 asistan yanıtı değişmesin). KP-49'un mal kabul ve stok çıkışı ekranları da geldi; asistan yine kafeye kurulu: girdi, asistan
 mağazaya açılınca yazılır ve satır tabloya taşınır. İç depolar (21 Aralık 2026): Depolar ekranının magazaDepolariListele,
-magazaDepoKaydet, magazaDepoArsivle ve magazaDepoGeriAl'ı; depo transferi var olan belge eylemlerini kullanır. Asistan
-bunları da kullanmaz.
+magazaDepoKaydet, magazaDepoArsivle ve magazaDepoGeriAl'ı; depo transferi var olan belge eylemlerini kullanır. Depo
+bölümleri (24 Aralık 2026): bölüm ekranının magazaDepoBolumleriListele, magazaDepoBolumuKaydet, magazaDepoBolumuArsivle ve
+magazaDepoBolumuGeriAl'ı, okutma ekranında okutmanın bölümünü değiştiren magazaOkutmaBolumuDegistir. Asistan bunları da
+kullanmaz.
 
 **Mağazanın ürün ekranları (KP-23; tablonun dışında):** Ürünler'in kayıt, arşiv, okutma ve toplu işlem eylemleri
 magazaUrunuKaydet, magazaUrunuArsivle, magazaUrununuAc, magazaTopluOnizle, magazaTopluUygula; Ürün bul'un magazaUrunBul,
