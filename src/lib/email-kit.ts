@@ -12,7 +12,8 @@
  *   hazır HTML'dir, çağıran kaçışlar.
  */
 
-import { MARKA_ADI, type EpostaMarkasi } from "./eposta-marka";
+import type { Dil } from "./dil";
+import { markaAdi, type EpostaMarkasi } from "./eposta-marka";
 
 /** HTML'e giden her kullanıcı metni buradan geçer */
 export const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -87,7 +88,8 @@ export const EMAIL_LOGO_HTML = `<img src="${EMAIL_LOGO_URL}" width="${LOGO_W}" h
  * Logonun yerine panelin adı (yazı; görsel yok): mağazaya ya da yurt dışı şubesine kilitli kişinin e-postasında
  * (src/lib/eposta-marka.ts). Logoyla aynı yükseklikte
  */
-export const EMAIL_ASIL_HTML = `<div style="font-family:${FONT};font-size:20px;line-height:${LOGO_H}px;font-weight:700;letter-spacing:-0.02em;color:${C.ink};text-align:center">${MARKA_ADI.asil}</div>`;
+const asilHtml = (dil: Dil) => `<div style="font-family:${FONT};font-size:20px;line-height:${LOGO_H}px;font-weight:700;letter-spacing:-0.02em;color:${C.ink};text-align:center">${markaAdi("asil", dil)}</div>`;
+export const EMAIL_ASIL_HTML = asilHtml("tr");
 
 export interface ShellOptions {
   /** <title> ve istemcinin sekme adı (düz metin) */
@@ -106,6 +108,8 @@ export interface ShellOptions {
   footerExtra?: string | null;
   /** Alıcının markası (src/lib/eposta-marka.ts); verilmezse L'Affogato: kafelerin e-postası bugünkü gibi */
   marka?: EpostaMarkasi;
+  /** Alıcının dili (docs/BILDIRIMLER.md › Alıcının dili): `lang` ve markasız başlıktaki ad. Verilmezse Türkçe */
+  dil?: Dil;
 }
 
 /**
@@ -114,7 +118,7 @@ export interface ShellOptions {
  */
 export function emailShell(o: ShellOptions): string {
   const date = o.dateLabel ? esc(o.dateLabel) : "";
-  return `<!doctype html><html lang="tr" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="x-apple-disable-message-reformatting"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(o.subject)}</title>
+  return `<!doctype html><html lang="${o.dil ?? "tr"}" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="x-apple-disable-message-reformatting"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(o.subject)}</title>
 <style>:root{color-scheme:light;supported-color-schemes:light}body{margin:0;padding:0}table{border-collapse:collapse}a{text-decoration:none}img{-ms-interpolation-mode:bicubic}
 ${MOBILE_CSS}</style></head>
 <body style="margin:0;padding:0;background:${C.canvas};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;font-family:${FONT};color:${C.ink}">
@@ -123,7 +127,7 @@ ${MOBILE_CSS}</style></head>
 <!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
 <table ${TABLE} style="max-width:600px">
   <tr><td align="center" class="em-head" style="padding:0 16px 26px;text-align:center">
-    ${o.marka === "asil" ? EMAIL_ASIL_HTML : EMAIL_LOGO_HTML}
+    ${o.marka === "asil" ? asilHtml(o.dil ?? "tr") : EMAIL_LOGO_HTML}
     <div style="margin-top:14px;font-family:${FONT};font-size:13px;line-height:19px;color:${C.mute}">${o.brandSubHtml}${date ? `<span style="color:${C.quiet}"> &middot; </span><span style="white-space:nowrap">${date}</span>` : ""}</div>
   </td></tr>
   <tr><td class="em-card" style="background:${C.card};border:1px solid ${C.line};border-radius:20px;padding:40px 40px 36px">

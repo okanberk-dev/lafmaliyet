@@ -25,6 +25,7 @@ import {
 } from "@/lib/asilpos/kasa-acilis";
 import { kurulumBaglantilari } from "@/lib/asilpos/kurulum";
 import { siteBagli } from "@/lib/branch-features";
+import type { Dil } from "@/lib/dil";
 import { BRANCH_ID_PATTERN } from "@/lib/branches";
 import { logActivity } from "@/server/actions/log";
 import { charge, ghostAttempt, lockedMessage, logLock, loginIp, padTo, refund, secondFactorOk, slow, TOO_MANY, WRONG } from "@/server/auth/giris-korumalari";
@@ -35,6 +36,7 @@ import { wrongLoginCodeMessage } from "@/server/auth/totp";
 import { putBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { adresDilleri } from "@/server/notify/recipients";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { ensurePosKey, forgetPosKeys } from "@/server/asilpos/branch";
@@ -172,10 +174,11 @@ async function belirtecKisisi(db: DB, belirtec: unknown, kasa: KasaBilgisi, now:
 }
 
 /** Asıl yöneticiye e-posta; e-posta kurulu değilse ya da gönderilemezse sessiz geçer (işlemi bozmaz) */
-async function mailAsil(to: string, m: { subject: string; html: string; text: string }): Promise<void> {
+async function mailAsil(to: string, yaz: (dil: Dil) => { subject: string; html: string; text: string }): Promise<void> {
   if (!isEmailConfigured()) return;
   try {
     const notify = await loadNotifySettings();
+    const m = yaz((await adresDilleri(getDb(), [to]))(to));
     const res = await sendEmail({ from: resolveFrom(notify.from), to: [to], subject: m.subject, html: m.html, text: m.text });
     if (!res.ok) console.error("[asilpos] kasa açılışı e-postası gitmedi:", res.error);
   } catch (e) {
@@ -233,7 +236,7 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
   const personel: KasaPersoneli | null = await personelForKasa(db, branch.id, kasa.acikAnahtar, now);
   if (yeni) {
     await logActivity(user, "Kasa şubeye bağlandı", `${branch.name} · kasa ${kasa.kimlik}${kasa.surum ? ` · sürüm ${kasa.surum}` : ""}`, { branchId: branch.id });
-    await mailAsil(user.email, baglandiMail({ sube: branch.name, kim: user.email, zaman: formatExpiry(at), kasa: kasa.kimlik }));
+    await mailAsil(user.email, (dil) => baglandiMail({ sube: branch.name, kim: user.email, zaman: formatExpiry(at, dil), kasa: kasa.kimlik }, dil));
   }
   // Site adresi ve anahtarı yalnız site bağı olan şubenin kasasına (Tuzla, Marina; src/lib/branch-features.ts siteBagli)
   // Mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır (src/lib/asilpos/uzaktan-anahtari.ts)
@@ -278,5 +281,5 @@ export async function releaseTill(db: DB, o: { branchId: string; by: string }, n
 
 /** Serbest bırakmanın e-postası (asıl yöneticiye) */
 export async function mailReleased(to: string, sube: string, kim: string, now: Date = new Date()): Promise<void> {
-  await mailAsil(to, serbestMail({ sube, kim, zaman: formatExpiry(now.toISOString()) }));
+  await mailAsil(to, (dil) => serbestMail({ sube, kim, zaman: formatExpiry(now.toISOString(), dil) }, dil));
 }

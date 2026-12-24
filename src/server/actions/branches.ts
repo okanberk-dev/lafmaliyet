@@ -410,7 +410,7 @@ async function onboard(me: { id: number; name: string }, b: { id: string; name: 
   const [existing] = await db.select({ id: s.users.id, name: s.users.name, role: s.users.role, branchId: s.users.branchId }).from(s.users).where(eq(s.users.email, b.email)).limit(1);
   const [tip] = await db.select({ country: s.branches.country, businessType: s.branches.businessType, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, b.id)).limit(1);
   if (!tip) throw new UserError("Şube bulunamadı");
-  const sube = { id: b.id, country: tip.country, businessType: tip.businessType };
+  const sube = { id: b.id, country: tip.country, businessType: tip.businessType, locale: tip.locale };
   if (existing) {
     if (kurulumHesabiBaglanir(existing, tip)) {
       // Yalnız hâlâ şubesizse (arada başka sekmede şubesi seçildiyse dokunulmaz)

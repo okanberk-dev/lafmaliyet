@@ -15,6 +15,8 @@
  *   kısaltılmış IP ("85.105.12.x"); tam IP ve tarayıcı kimliği saklanmaz.
  */
 
+import type { Dil } from "./dil";
+import { guvenlikEpostaMetin } from "./hesap-eposta-metin";
 import { TWO_FACTOR_ROLES } from "./roles";
 
 /** İki adımlı kurulum ekranı (panelin dışında: kabuk, zil ve canlı veri yüklenmez) */
@@ -136,10 +138,14 @@ export function newDeviceDetail(o: { device: string; ip: string | null }): strin
   return [o.device, o.ip ? `IP ${o.ip}` : null].filter(Boolean).join(" · ");
 }
 
+/** Kayıttaki ayrıntı okuyanın dilinde: tanınmayan tarayıcının adı Türkçe saklanır, gerisi ad ve IP */
+export const cihazAyrintisi = <T extends string | null>(detail: T, dil: Dil): T => (dil === "en" && detail ? (detail.replace(/^Tarayıcı(?= ·|$)/, "Browser") as T) : detail);
+
 /** Siz değilseniz ne yapılır (zil, e-posta) */
-export const NEW_DEVICE_ADVICE = "Siz değilseniz hemen parolanızı değiştirin ve Hesabım › Oturumlar'dan diğer cihazlardaki oturumları kapatın.";
+export const NEW_DEVICE_ADVICE = guvenlikEpostaMetin.tr.yeniCihaz.oneri;
 
 /** Zil satırı: başlık cihazı, gövde zamanı ve ne yapılacağını söyler */
-export function newDeviceBell(o: { id: number; detail: string | null; at: string }): { id: string; title: string; body: string } {
-  return { id: `yeni-cihaz-${o.id}`, title: `Yeni cihazdan giriş${o.detail ? `: ${o.detail}` : ""}`, body: `${o.at}. ${NEW_DEVICE_ADVICE}` };
+export function newDeviceBell(o: { id: number; detail: string | null; at: string }, dil: Dil = "tr"): { id: string; title: string; body: string } {
+  const m = guvenlikEpostaMetin(dil).yeniCihaz;
+  return { id: `yeni-cihaz-${o.id}`, title: m.zil(cihazAyrintisi(o.detail, dil)), body: `${o.at}. ${m.oneri}` };
 }

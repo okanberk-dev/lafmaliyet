@@ -7,6 +7,9 @@
  * 15 dakika. Saf modül.
  */
 
+import type { Dil } from "./dil";
+import { guvenlikEpostaMetin } from "./hesap-eposta-metin";
+
 /** Kilidin kademeleri (dakika): birinci, ikinci, üçüncü ve sonraki kilitler */
 export const KILIT_KADEMELERI_DK = [15, 60, 360] as const;
 
@@ -24,7 +27,13 @@ export function kilitDakikasi(seri: number): number {
 
 /** Sürenin sözü: bir saatin altı dakika, tam saatler saat ("15 dakika", "1 saat", "6 saat") */
 export function kilitSuresiMetni(dakika: number): string {
-  return dakika >= 60 && dakika % 60 === 0 ? `${dakika / 60} saat` : `${dakika} dakika`;
+  return kilitSuresi(dakika, "tr");
+}
+
+/** Aynı söz okuyanın dilinde (kilit e-postası) */
+export function kilitSuresi(dakika: number, dil: Dil): string {
+  const m = guvenlikEpostaMetin(dil).kilit;
+  return dakika >= 60 && dakika % 60 === 0 ? m.saat(dakika / 60) : m.dakika(dakika);
 }
 
 /**

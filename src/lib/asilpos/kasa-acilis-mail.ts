@@ -4,7 +4,8 @@
 
 import { emailShell, heading, para } from "@/lib/email-kit";
 
-import { baglandiKonusu } from "./kasa-acilis";
+import type { Dil } from "@/lib/dil";
+import { kasaAcilisEpostaMetin } from "@/lib/hesap-eposta-metin";
 
 export interface KasaMailBilgisi {
   sube: string;
@@ -16,35 +17,29 @@ export interface KasaMailBilgisi {
   kasa?: string | null;
 }
 
-function mail(subject: string, lead: string, detay: string, uyari: string) {
+function mail(dil: Dil, subject: string, lead: string, detay: string, uyari: string) {
+  const m = kasaAcilisEpostaMetin(dil);
   const html = emailShell({
     subject,
     preheader: lead,
-    brandSubHtml: "Kasa açılışı",
+    brandSubHtml: m.ustSatir,
     cardHtml: `${heading(subject, { sub: lead })}
 ${para(detay, { top: 16, muted: true, size: 14 })}
 ${para(uyari, { top: 16 })}`,
-    footer: "Bu e-posta L'Affogato yönetim panelinden gönderildi.",
+    footer: m.altNot,
+    dil,
   });
   return { subject, html, text: [subject, "", lead, "", detay, "", uyari].join("\n") };
 }
 
-/** "<şube> kasası yeni bir bilgisayara bağlandı" */
-export function baglandiMail(m: KasaMailBilgisi): { subject: string; html: string; text: string } {
-  return mail(
-    baglandiKonusu(m.sube),
-    `${m.sube} şubesinin kasası ${m.zaman} tarihinde ${m.kim} hesabıyla Asil yönetim paneline bağlandı.`,
-    m.kasa ? `Kasa kimliği: ${m.kasa}` : "Kasa kimliği bildirilmedi.",
-    "Bunu siz yapmadıysanız Yönetim konsolu › Şubeler ve kasalar'da şubenin kasasını serbest bırakın ve parolanızı değiştirin.",
-  );
+/** "<şube> kasası yeni bir bilgisayara bağlandı"; `dil`: alıcının dili (`zaman` da o dilde yazılır) */
+export function baglandiMail(m: KasaMailBilgisi, dil: Dil = "tr"): { subject: string; html: string; text: string } {
+  const t = kasaAcilisEpostaMetin(dil);
+  return mail(dil, t.baglandiKonu(m.sube), t.baglandi(m.sube, m.zaman, m.kim), t.kimlik(m.kasa || null), t.baglandiUyari);
 }
 
 /** "<şube> kasası serbest bırakıldı" */
-export function serbestMail(m: KasaMailBilgisi): { subject: string; html: string; text: string } {
-  return mail(
-    `${m.sube} kasası serbest bırakıldı`,
-    `${m.sube} şubesinin kasası ${m.zaman} tarihinde ${m.kim} hesabıyla serbest bırakıldı: eski kasa Asil yönetim paneli bağlantısını kaybetti.`,
-    "Şubenin kasa anahtarı yenilendi, bekleyen kurulum bağlantıları iptal edildi. Yeni bilgisayar şubeyi kasa açılışında seçebilir.",
-    "Bunu siz yapmadıysanız hemen parolanızı değiştirin.",
-  );
+export function serbestMail(m: KasaMailBilgisi, dil: Dil = "tr"): { subject: string; html: string; text: string } {
+  const t = kasaAcilisEpostaMetin(dil);
+  return mail(dil, t.serbestKonu(m.sube), t.serbest(m.sube, m.zaman, m.kim), t.serbestAyrinti, t.serbestUyari);
 }

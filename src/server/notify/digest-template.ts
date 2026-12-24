@@ -9,6 +9,7 @@ import type { BranchScope } from "@/lib/branches";
 import { button, C, callout, divider, emailShell, esc, FONT, heading, para, pill, rows as kitRows, sectionTitle, TABLE, TONE, type Tone } from "@/lib/email-kit";
 import { CASH_OUT_INVOICES_HREF } from "@/lib/cash-outs";
 import { MARKA_ADI, type EpostaMarkasi } from "@/lib/eposta-marka";
+import type { Dil } from "@/lib/dil";
 import { dateTR, monthLabel, type ParaBicimi } from "@/lib/format";
 import { SYSTEM_ALERT_HELP } from "@/lib/job-health";
 import { digestItemInGroup } from "@/lib/notify-recipients";
@@ -472,9 +473,9 @@ const DEFAULT_FOOTER = "Bu e-posta Asil yönetim panelinin bildirim adreslerine 
  * E-postaların ortak kabuğu: üstte L'Af başlığı ve tarih, ortada beyaz kart (`card`), altta alıcı notu. `card` ve
  * `brandSub` hazır (kaçışlı) HTML; `footer` düz metin (kaçışı burada; verilmezse bildirim adresleri notu).
  */
-export function emailLayout(o: { subject: string; preheader: string; brandSub: string; today: string; card: string; footer?: string; marka?: EpostaMarkasi }): string {
+export function emailLayout(o: { subject: string; preheader: string; brandSub: string; today: string; card: string; footer?: string; marka?: EpostaMarkasi; dil?: Dil }): string {
   // Tasarım tek yerde: src/lib/email-kit.ts (ferah kart, telefonda tek sütun)
-  return emailShell({ subject: o.subject, preheader: o.preheader, brandSubHtml: o.brandSub, dateLabel: longDateTR(o.today), cardHtml: o.card, footer: o.footer ?? DEFAULT_FOOTER, marka: o.marka });
+  return emailShell({ subject: o.subject, preheader: o.preheader, brandSubHtml: o.brandSub, dateLabel: longDateTR(o.today, o.dil), cardHtml: o.card, footer: o.footer ?? DEFAULT_FOOTER, marka: o.marka, dil: o.dil });
 }
 
 /** Şubeye bağlı alıcının e-postasında kapsam notu (renderDigest `branch`) */

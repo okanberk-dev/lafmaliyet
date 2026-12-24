@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
 
-import { ACCESS_REASONS, accessEmail, linkAccessInfo, markaAlani, type AccessInfo, type AccessKind } from "@/app/panel/kullanicilar/access";
+import { ACCESS_REASONS, accessEmail, dilAlani, linkAccessInfo, markaAlani, type AccessInfo, type AccessKind } from "@/app/panel/kullanicilar/access";
 import { asilHesapRet, yoneticiHesabi } from "@/lib/asil-yonetici";
 import type { Dil } from "@/lib/dil";
 import { markaliGonderen, type EpostaMarkasi } from "@/lib/eposta-marka";
@@ -108,7 +108,7 @@ export async function emailAccess(input: z.input<typeof emailSchema>) {
       const password = openAccessMailHandle(data.secret, u.id);
       if (!password) throw new UserError("Parolanın e-postayla gönderilme süresi (15 dakika) doldu; kopyalayıp iletin ya da yeniden belirleyin");
       if (!(await verifyPassword(password, u.passwordHash))) throw new UserError("Parola artık bu kullanıcının parolası değil; yeniden belirleyin");
-      info = { kind: "password", reason: data.reason, userId: u.id, name: u.name, email: u.email, loginUrl: `${appUrl()}/giris`, password, ...markaAlani(marka) };
+      info = { kind: "password", reason: data.reason, userId: u.id, name: u.name, email: u.email, loginUrl: `${appUrl()}/giris`, password, ...markaAlani(marka), ...dilAlani(await iletiDiliOf(u.id)) };
     } else {
       const found = await loadToken(data.secret);
       if (!found || found.token.userId !== u.id || found.token.kind !== data.kind || tokenStatus(found.token, found.user) !== "ok") {

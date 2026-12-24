@@ -10,6 +10,7 @@ import type { PanelNotification } from "@/server/actions/notifications";
 import { logActivity } from "@/server/actions/log";
 import { appUrl } from "@/server/auth/tokens";
 import { getDb, schema as s } from "@/server/db";
+import { iletiDiliOf } from "@/server/dil";
 import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
@@ -41,8 +42,8 @@ export async function noteNewDevice(user: { id: number; name: string; email: str
 export async function sendNewDeviceEmail(user: { id: number; name: string; email: string }, detail: string, at: Date): Promise<boolean> {
   try {
     // Mağaza müdürünün e-postasında L'Affogato yok (şubesinin markası)
-    const [settings, marka] = await Promise.all([loadNotifySettings(), hesapMarkasi(user.id)]);
-    const mail = renderNewDeviceNotice({ name: user.name, detail, at, base: appUrl(), marka });
+    const [settings, marka, dil] = await Promise.all([loadNotifySettings(), hesapMarkasi(user.id), iletiDiliOf(user.id)]);
+    const mail = renderNewDeviceNotice({ name: user.name, detail, at, base: appUrl(), marka, dil });
     const res = await sendEmail({ from: markaliGonderen(resolveFrom(settings.from), marka), to: [user.email], ...mail, idempotencyKey: `yeni-cihaz-${user.id}-${at.getTime()}` });
     if (!res.ok) console.error("[giriş] yeni cihaz e-postası gitmedi:", res.error);
     return res.ok;

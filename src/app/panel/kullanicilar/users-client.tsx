@@ -1237,7 +1237,7 @@ function UserDialog({
         // Başkasına yeni parola verildiyse giriş bilgileri iletilmeye hazır gösterilir; "kaydedildi" o pencerede yazar
         // (ayrı bildirim telefonda pencerenin başlığını örtmesin)
         if (password && !self) {
-          onAccess({ kind: "password", reason: invited ? "set" : "changed", userId: user.id, name: name.trim(), email: email.trim().toLowerCase(), loginUrl, password, handle: res.data?.handle ?? undefined, marka: res.data?.marka });
+          onAccess({ kind: "password", reason: invited ? "set" : "changed", userId: user.id, name: name.trim(), email: email.trim().toLowerCase(), loginUrl, password, handle: res.data?.handle ?? undefined, marka: res.data?.marka, dil: res.data?.dil });
         }
         else {
           toast.success("Kullanıcı kaydedildi");

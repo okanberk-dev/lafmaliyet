@@ -86,6 +86,14 @@ export function aliciRetNedeni(hesap: AliciHesabi | null | undefined, hedef: Ali
 /** Adres karşılaştırması: büyük-küçük harf fark etmez (adresler küçük harfle saklanır; eski satırlar için de) */
 export const emailKey = (email: string) => email.trim().toLocaleLowerCase("en");
 
+/**
+ * Alıcılar dillerine göre, listenin sırasıyla: dil başına bir e-posta yazılır, kimseye başkasının dilindeki gitmez
+ * (docs/BILDIRIMLER.md › Alıcının dili). Türkçe grup önce; hepsi aynı dildeyse tek grup
+ */
+export function dileGore(emails: readonly string[], dilOf: (email: string) => Dil): { dil: Dil; to: string[] }[] {
+  return (["tr", "en"] as const).map((dil) => ({ dil, to: emails.filter((e) => dilOf(e) === dil) })).filter((g) => g.to.length > 0);
+}
+
 /** Listeyi gidecek ve düşen adreslere ayırır (sıra korunur). `blocked`: emailKey → neden */
 export function splitByBlocked(emails: readonly string[], blocked: ReadonlyMap<string, BlockReason>): { to: string[]; dropped: DroppedRecipient[] } {
   const to: string[] = [];

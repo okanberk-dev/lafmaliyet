@@ -208,7 +208,7 @@ describe("Konsol güvenliği: veritabanında", { skip: !SERVER_URL && "KONSOL_GU
 
   test("kilit e-postası: yalnız asıl yönetici, yalnız anahtar varken, saatte en çok bir (veritabanında)", async () => {
     const ana = await user(ids.ana);
-    const k = { where: "parola", sure: "15 dakika", seri: 1 };
+    const k = { where: "parola", dakika: 15, seri: 1 };
     await uyari.kilitUyarisi(ana, k);
     assert.deepEqual([sonraya.length, (await user(ids.ana)).lockMailAt], [0, null], "anahtar yoksa sessizce geçer");
     process.env.RESEND_API_KEY = "re_test_yalniz_var_mi";

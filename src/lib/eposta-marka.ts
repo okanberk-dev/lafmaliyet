@@ -3,8 +3,8 @@
 // giden e-posta (davet, parola, vardiya, kontrol listesi, yeni cihaz) KİŞİNİN kilitli olduğu şubenin markasıyla. Birden çok
 // şubenin raporunu alan kişiye her rapor ayrı e-postadır: her biri kendi şubesinin markasını taşır. Şube mağaza ya da yurt
 // dışıysa (`kimlikZorunlu`) L'Affogato'nun adı, logosu ve gönderen adı yok; yerinde panelin kendi adı. Kafeler, şubesiz hesap
-// ve işletme geneli e-posta L'Affogato markalı (bugünkü gibi, bayt bayt). Dil değişmez (Türkçe). Saf
-// (tests/eposta-marka.test.ts).
+// ve işletme geneli e-posta L'Affogato markalı (bugünkü gibi, bayt bayt). Dil markadan ayrıdır: aynı marka alıcının dilinde
+// (docs/BILDIRIMLER.md › Alıcının dili). Saf (tests/eposta-marka.test.ts).
 
 import type { Dil } from "./dil";
 import { markaMetin } from "./marka-metin";
@@ -48,6 +48,9 @@ export const markaAdi = (marka: EpostaMarkasi, dil: Dil): string => (marka === "
 export const MARKA_YONETIM_PANELI: Record<EpostaMarkasi, string> = { laffogato: "L'Affogato yönetim panel", asil: "Asil yönetim panel" };
 /** Konuda kısa adı: "… paneline davetlisiniz" (ek çağıranda) */
 export const MARKA_PANELI: Record<EpostaMarkasi, string> = { laffogato: "L'Affogato panel", asil: "Asil yönetim panel" };
+/** İkisi alıcının dilinde: Türkçede adın gövdesi (ek cümlede), İngilizcede adın kendisi ("the Asil admin panel") */
+export const yonetimPaneliAdi = (marka: EpostaMarkasi, dil: Dil): string => (dil === "en" ? (marka === "asil" ? markaMetin.en.panelAdi : "L’Affogato admin panel") : MARKA_YONETIM_PANELI[marka]);
+export const panelAdi = (marka: EpostaMarkasi, dil: Dil): string => (dil === "en" ? (marka === "asil" ? markaMetin.en.panelAdi : "L’Affogato panel") : MARKA_PANELI[marka]);
 
 /** Gönderen adı (ASCII: adı olduğu gibi e-posta başlığına girer) */
 const GONDEREN_ADI = "Asil Panel";

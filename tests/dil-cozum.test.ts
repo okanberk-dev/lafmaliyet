@@ -10,8 +10,8 @@ const ACIK: EvDiliKapilari = { ileti: true, ekran: { sube: true, kapsam: true } 
 const YALNIZ_ILETI: EvDiliKapilari = { ileti: true, ekran: { sube: false, kapsam: false } };
 const ILETI_VE_SUBE: EvDiliKapilari = { ileti: true, ekran: { sube: true, kapsam: false } };
 
-test("bütün kapılar kapalı: bu sürümde şubesinden kimse İngilizce almaz", () => {
-  assert.deepEqual(EV_DILI_KAPILARI, { ileti: false, ekran: { sube: false, kapsam: false } });
+test("ileti kapısı açık: şubesinin dilinde yalnız e-posta, bildirim ve zil gelir; ekran kapıları kapalı", () => {
+  assert.deepEqual(EV_DILI_KAPILARI, { ileti: true, ekran: { sube: false, kapsam: false } });
 });
 
 /** [kim, girdi, seçili şubenin dili, beklenen: panel ekranı (bugün), kapılar açıkken panel, ileti bugün, ileti açıkken, mağaza ekranı] */
@@ -19,9 +19,9 @@ const TABLO: [string, KisiDiliGirdisi, string | null, string, string, string, st
   ["bütün şubeleri gören, seçmemiş", {}, "en", "tr", "tr", "tr", "tr", "en"],
   ["bütün şubeleri gören, Türkçe seçmiş", { locale: "tr" }, "en", "tr", "tr", "tr", "tr", "tr"],
   ["bütün şubeleri gören, İngilizce seçmiş", { locale: "en" }, "en", "en", "en", "en", "en", "en"],
-  ["İngilizce şubeye kilitli, seçmemiş", { evDili: "en", evKaynagi: "sube" }, "en", "tr", "en", "tr", "en", "en"],
+  ["İngilizce şubeye kilitli, seçmemiş", { evDili: "en", evKaynagi: "sube" }, "en", "tr", "en", "en", "en", "en"],
   ["İngilizce şubeye kilitli, Türkçe seçmiş", { locale: "tr", evDili: "en", evKaynagi: "sube" }, "en", "tr", "tr", "tr", "tr", "tr"],
-  ["yalnız İngilizce şubeyle sınırlı yönetici", { evDili: "en", evKaynagi: "kapsam" }, "en", "tr", "en", "tr", "en", "en"],
+  ["yalnız İngilizce şubeyle sınırlı yönetici", { evDili: "en", evKaynagi: "kapsam" }, "en", "tr", "en", "en", "en", "en"],
   ["karışık kapsamlı yönetici (ev dili yok)", {}, "en", "tr", "tr", "tr", "tr", "en"],
   ["Türkçe şubenin personeli, seçmemiş", {}, "tr", "tr", "tr", "tr", "tr", "tr"],
   ["Türkçe şubenin personeli, İngilizce seçmiş", { locale: "en" }, "tr", "en", "en", "en", "en", "en"],
