@@ -30,6 +30,7 @@
  *    Türkçe şubede "Son içe aktarmalar"ın "Aç"ı da 44 px.
  * 12. Etiket (KP-52; §9.10): süzgecin tamamı ve seçilenler; sayfa sayısı boy, kopya ve başlangıçla değişir; barkodsuz ürüne
  *    mağaza içi kod verilir, sağlaması tutmayan kod nedeniyle, fiyatı 0 olan ürün adıyla, adı küçük etikete sığmayan ürün sığdığı boyla yazar; PDF iner. Tuzla'nın hesabına uç kapalı.
+ *    İndirimdeki ürün sayılır, eski fiyat seçeneği kapalı gelir ve istekle gider; formda fiyat düşünce eski fiyat önerisi yalnız alanı doldurur.
  * 11. Düzen: 320, 768 ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
  *
  *   createdb lm_urun_e2e
@@ -986,7 +987,7 @@ async function main() {
     // 12. Etiket (KP-52)
     console.log("12. Etiket (müdür, 1280 px)");
     await sql`INSERT INTO perakende_urunler ${sql(
-      [null, null, "6290000008885", null].map((barkod, i) => ({ branch_id: SUBE, ad: `Zigon Label ${i + 1}${i === 2 ? " Printed Reversible Duvet Cover Set With Fitted Sheet And Two Pillowcases Double" : ""}`, barkod, nitelikler: sql.json(i === 2 ? [{ name: "Colour", value: "Antique White" }, { name: "Size", value: "200x220 cm" }] : []), satis_birimi: "adet", fiyat: i === 3 ? 0 : 1_250_00 })),
+      [null, null, "6290000008885", null].map((barkod, i) => ({ branch_id: SUBE, ad: `Zigon Label ${i + 1}${i === 2 ? " Printed Reversible Duvet Cover Set With Fitted Sheet And Two Pillowcases Double" : ""}`, barkod, nitelikler: sql.json(i === 2 ? [{ name: "Colour", value: "Antique White" }, { name: "Size", value: "200x220 cm" }] : []), satis_birimi: "adet", fiyat: i === 3 ? 0 : 1_250_00, liste_fiyati: i === 0 ? 1_500_00 : null })),
     )}`;
     const ETIKETLI = `${LISTE}?q=Zigon`;
     await m.sayfa.goto(`${BASE}${ETIKETLI}`, { waitUntil: "networkidle" });
@@ -1011,6 +1012,28 @@ async function main() {
     const [pdf] = await Promise.all([m.sayfa.waitForEvent("download", { timeout: 30_000 }), m.sayfa.click("[data-etiket-indir]")]);
     const pdfBayt = readFileSync((await pdf.path())!);
     denetle(/^labels-\d{4}-\d\d-\d\d\.pdf$/.test(pdf.suggestedFilename()) && pdfBayt.subarray(0, 5).toString() === "%PDF-", `PDF indi (${pdf.suggestedFilename()}, ${pdfBayt.length} bayt)`);
+    denetle(/refreshes its products/.test(await metinOf(m.sayfa, "[data-etiket-kasa-uyarisi]")), "kasanın yeni fiyatı ne zaman aldığı yazıyor");
+    denetle((await ozellik(m.sayfa, "[data-etiket-indirim]", "data-etiket-indirim")) === "1" && !(await varMi(m.sayfa, "[data-etiket-indirim]:checked")), "indirimde 1 ürün: eski fiyat seçeneği var, kapalı");
+    await m.sayfa.click("[data-etiket-indirim]");
+    const [indirimli] = await Promise.all([m.sayfa.waitForEvent("download", { timeout: 30_000 }), m.sayfa.click("[data-etiket-indir]")]);
+    const indirimliBayt = readFileSync((await indirimli.path())!);
+    denetle(indirimliBayt.subarray(0, 5).toString() === "%PDF-" && indirimliBayt.length !== pdfBayt.length, `eski fiyatlı PDF indi (${indirimliBayt.length} bayt)`);
+
+    // Formda fiyat düşünce eski fiyat önerisi: yalnız liste fiyatı alanı dolar
+    const [ikinciEtiket] = await sql<{ id: number; rev: number }[]>`SELECT id, rev FROM perakende_urunler WHERE branch_id = ${SUBE} AND ad = 'Zigon Label 2'`;
+    await m.sayfa.goto(`${BASE}${LISTE}/${ikinciEtiket.id}`, { waitUntil: "networkidle" });
+    denetle(!(await varMi(m.sayfa, "[data-eski-fiyati-goster]")), "fiyat değişmeden öneri yok");
+    await m.sayfa.fill("[data-alan='fiyat']", "1000");
+    await m.sayfa.waitForSelector("[data-eski-fiyati-goster]", { timeout: 10_000 });
+    denetle(/Show the old price \(1,250\sKES\) struck through/.test(await metinOf(m.sayfa, "[data-eski-fiyati-goster]")), `öneri eski fiyatı yazıyor ("${await metinOf(m.sayfa, "[data-eski-fiyati-goster]")}")`);
+    await m.sayfa.click("[data-eski-fiyati-goster]");
+    const listeAlani = await m.sayfa.evaluate(() => (document.querySelector("[data-alan='listeFiyati']") as HTMLInputElement).value);
+    const [sonra] = await sql<{ rev: number; liste: number | null }[]>`SELECT rev, liste_fiyati AS liste FROM perakende_urunler WHERE id = ${ikinciEtiket.id}`;
+    denetle(listeAlani === "1250" && sonra.rev === ikinciEtiket.rev && sonra.liste === null, `öneri yalnız alanı dolduruyor (${listeAlani}), ürün kaydedilmedi`);
+    await ucGenislik(mudur, `${LISTE}/${ikinciEtiket.id}`, "Eski fiyat önerisi", async (s) => {
+      await s.fill("[data-alan='fiyat']", "1000");
+      await s.waitForSelector("[data-eski-fiyati-goster]", { timeout: 10_000 });
+    });
     await ucGenislik(mudur, ETIKETLI, "Etiket penceresi", async (s) => {
       await s.click("[data-sayfayi-sec]");
       await s.click("[data-etiket-ac]");

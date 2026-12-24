@@ -1,9 +1,10 @@
 // Raf ve ürün etiketi (KP-52; docs/PERAKENDE-KATALOG.md › Etiket), veritabanısız: sağlama hanesi ve mağaza içi kod, simge
 // seçimi (çizilen barkod gerçek okuyucuyla, etiketin tamamı çizilip okunur), yerleşim ve kısaltma, sayfa ve başlangıç, fiyatın
-// PDF'te şubenin biçimiyle durması, istek sınırları, metinler, özelliğin durumunun kasaya giden profili değiştirmemesi.
+// PDF'te şubenin biçimiyle durması, eski fiyatı üstü çizili indirim etiketi (kapalıyken dosya bayt bayt aynı), istek sınırları, metinler, özelliğin durumunun kasaya giden profili değiştirmemesi.
 // Çalıştırma: npx tsx --test tests/magaza-etiket.test.ts
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -26,6 +27,8 @@ import {
   etiketKisalir,
   etiketMetni,
   etiketYerlesimi,
+  etiketYuzdesi,
+  indirimdeMi,
   kisalt,
   KOPYA_EN_COK,
   MAGAZA_ICI_BLOKLARI,
@@ -395,6 +398,175 @@ test("PDF: 1.400 ürün tek dosyada; en büyük dosya (5.000 etiket) tek yanıt�
   assert.equal((await icerik(await etiketPdf({ baslik: "x", dil: "tr", boy: "kucuk", baslangic: 1, etiketler: etiketler.slice(0, 1400), an: AN }))).length, 22);
   const buyuk = await etiketPdf({ baslik: "x", dil: "tr", boy: "raf", baslangic: 1, etiketler, an: AN });
   assert.ok(buyuk.length < 3_000_000, `${buyuk.length} bayt`);
+});
+
+// ---------------------------------------------------------------- İndirim (eski fiyat üstü çizili)
+
+test("indirim kapalıyken dosya bayt bayt eskisi: indirim etiketinden önceki sürümün üç boydaki dosyaları", async () => {
+  const etiketler = [
+    { etiket: etiket(), kopya: 2 },
+    { etiket: etiket({ ad: "Örgü Yastık Çift Kişilik Pamuklu Uzun Ad", nitelik: "Kırık Beyaz Çizgili · 200x220 cm", fiyat: "1.250,50 ₺", birim: "/ metre", barkod: "MC-0123" }), kopya: 3 },
+    { etiket: etiket({ ad: "Kupa", nitelik: "", fiyat: "12,500 KES", barkod: null }), kopya: 1 },
+  ];
+  const sabit: Record<EtiketBoyu, string> = {
+    kucuk: "4f0230160a807d4c7a48ca3dccdbe7c0a2c35901bc74a6a53596011cf8004dc6",
+    orta: "f17870f9c5df48deef16f968ce43123972c9a2b8ed21d50047547a47307a377d",
+    raf: "aa67541ff33e6f35574d1367f2211d3a38be77bf443aefd54908a29cae653a56",
+  };
+  for (const boy of ETIKET_BOYLARI) {
+    const pdf = await etiketPdf({ baslik: "Örnek Mağaza", dil: "en", boy, baslangic: 3, etiketler, an: AN });
+    assert.equal(createHash("sha256").update(pdf).digest("hex"), sabit[boy], boy);
+  }
+});
+
+test("yüzde aşağı yuvarlanır, %1'in altı yazmaz; indirim yalnız liste fiyatı satış fiyatından büyükse", () => {
+  assert.equal(etiketYuzdesi(1_500_00, 1_250_00), 16, "16,67 → 16");
+  assert.equal(etiketYuzdesi(1_000_00, 700_00), 30);
+  assert.equal(etiketYuzdesi(1_000_00, 700_01), 29, "29,999 → 29");
+  assert.equal(etiketYuzdesi(3_00, 2_00), 33);
+  assert.equal(etiketYuzdesi(100_00, 1), 99);
+  assert.equal(etiketYuzdesi(1_000_00, 990_00), 1);
+  assert.equal(etiketYuzdesi(1_000_00, 990_01), null);
+  // Tam sayıya denk gelen yüzde kesirden dolayı bir eksik yazmaz
+  for (let y = 1; y < 100; y++) assert.equal(etiketYuzdesi(1_999_00, 1_999_00 - 1_999 * y), y);
+  assert.equal(etiketYuzdesi(2_147_483_647, 1), 99);
+  assert.equal(indirimdeMi({ fiyat: 100, listeFiyati: 101 }), true);
+  for (const listeFiyati of [null, 99, 100]) assert.equal(indirimdeMi({ fiyat: 100, listeFiyati }), false, String(listeFiyati));
+  assert.equal(indirimdeMi({ fiyat: 0, listeFiyati: 100 }), false, "fiyatı 0 olanın etiketi basılmaz");
+});
+
+/** İndirimli etiketin parçaları */
+const parcalar = (e: Etiket, boy: EtiketBoyu) => {
+  const c = etiketYerlesimi(e, boy, yaziEni);
+  const yazi = (metin: string | undefined) => c.flatMap((x) => (x.tur === "yazi" && x.metin === metin ? [x] : []))[0];
+  const dolgu = (ne: "ustu" | "zemin") => c.flatMap((x) => (x.tur === "cizgi" && x.ne === ne ? [x] : []));
+  return { c, fiyat: yazi(e.fiyat), eski: yazi(e.eskiFiyat), yuzde: yazi(`-${e.yuzde}%`), ustu: dolgu("ustu"), zemin: dolgu("zemin") };
+};
+
+test("indirimli etiket: eski fiyatın üstünde tek çizgi, satış fiyatı büyük; yüzde siyah zeminde beyaz, yer yoksa ilk o düşer", () => {
+  for (const boy of ETIKET_BOYLARI) {
+    const e = etiket({ ad: "Kupa", nitelik: "", eskiFiyat: "1,500 KES", yuzde: 16 });
+    const p = parcalar(e, boy);
+    assert.ok(p.fiyat && p.eski && p.yuzde, `${boy}: üçü de yazar`);
+    assert.ok(p.fiyat.kalin && !p.eski.kalin && p.fiyat.boy >= p.eski.boy * 1.4, `${boy}: ${p.fiyat.boy} / ${p.eski.boy}`);
+    assert.equal(p.fiyat.boy, parcalar(etiket({ ad: "Kupa", nitelik: "" }), boy).fiyat.boy, `${boy}: satış fiyatı indirimsiz etiketteki boyda`);
+    assert.equal(p.ustu.length, 1);
+    const [u] = p.ustu;
+    assert.ok(u.x < p.eski.x && u.x + u.en > p.eski.x + yaziEni(p.eski.metin, false, p.eski.boy), `${boy}: çizgi metnin iki yanından taşar`);
+    const orta = p.eski.y - (p.eski.boy * 0.73) / 2;
+    assert.ok(Math.abs(u.y + u.boy / 2 - orta) < 0.01 && u.boy < p.eski.boy * 0.15, `${boy}: çizgi rakamların ortasında`);
+    const [z] = p.zemin;
+    assert.equal(p.yuzde.ters, true);
+    assert.ok(z.x < p.yuzde.x && z.x + z.en > p.yuzde.x + yaziEni(p.yuzde.metin, true, p.yuzde.boy) && z.y < p.yuzde.y - p.yuzde.boy * 0.73 && z.y + z.boy > p.yuzde.y, `${boy}: yazı zeminin içinde`);
+    // Çubuklar indirimsizdekiyle aynı: eski fiyat barkoda dokunmaz
+    const cubuk = (c: Cizgi[]) => c.filter((x) => x.tur === "cubuk");
+    assert.deepEqual(cubuk(p.c), cubuk(etiketYerlesimi(etiket(), boy, yaziEni)), boy);
+    // Yüzde yoksa (%1'in altı) zemin de yok
+    const yuzdesiz = parcalar({ ...e, yuzde: undefined }, boy);
+    assert.ok(yuzdesiz.eski && !yuzdesiz.zemin.length && !yuzdesiz.c.some((x) => x.tur === "yazi" && x.ters), boy);
+  }
+  // Uzun fiyatta yüzde düşer, iki fiyat da kalır
+  for (const boy of ["kucuk", "orta"] as const) {
+    const p = parcalar(etiket({ fiyat: "1,250,000 KES", eskiFiyat: "1,500,000 KES", yuzde: 16 }), boy);
+    assert.ok(p.fiyat && p.eski && p.ustu.length === 1 && !p.yuzde && !p.zemin.length, boy);
+  }
+  // Küçük etikette renk yüzdenin önünde gelir; iki fiyatın yanına sığmayan ebat adın altına geçer, kesilmez
+  const renkli = parcalar(etiket({ ad: "Kupa", nitelik: "Mavi", eskiFiyat: "1,500 KES", yuzde: 16 }), "kucuk");
+  assert.ok(renkli.c.some((x) => x.tur === "yazi" && x.metin === "Mavi" && x.y < 25) && renkli.eski && !renkli.yuzde);
+  const ebatli = parcalar(etiket({ ad: "Kupa", nitelik: "Beige · 200x220", eskiFiyat: "1,500 KES", yuzde: 16 }), "kucuk");
+  assert.ok(ebatli.c.some((x) => x.tur === "yazi" && x.metin === "Beige · 200x220" && x.y < 25) && ebatli.eski && ebatli.yuzde);
+});
+
+test("indirimli etikette hiçbir yazı, zemin ve çizgi birbirine ve çubuklara binmez; iki fiyat da kısalmaz ve okunur", () => {
+  type Kutu = { sol: number; sag: number; ust: number; alt: number };
+  const kutu = (x: Cizgi): Kutu => (x.tur === "yazi" ? { sol: x.x, sag: x.x + yaziEni(x.metin, x.kalin, x.boy), ust: x.y - x.boy * 0.73, alt: x.y + x.boy * 0.21 } : { sol: x.x, sag: x.x + x.en, ust: x.y, alt: x.y + x.boy });
+  const fiyatlar = [
+    ["1,250 KES", "1,500 KES"],
+    ["12,500 KES", "15,000 KES"],
+    ["1,250,000 KES", "1,500,000 KES"],
+    ["999 KES", "1,500,000 KES"],
+    ["1.250,50 ₺", "1.500,00 ₺"],
+    ["125.000,00 ₺", "150.000,00 ₺"],
+    ["1.250.000,00 ₺", "1.500.000,00 ₺"],
+  ];
+  for (const boy of ETIKET_BOYLARI) {
+    for (const birim of ["", "/ metre", "/ kg"]) {
+      for (const [fiyat, eskiFiyat] of fiyatlar) {
+        for (const nitelik of ["", "Mavi", "Kırık Beyaz Çizgili · 200x220 cm"]) {
+          for (let n = 1; n <= 13; n += 3) {
+            const e = etiket({ ad: "Örgü Yastık ".repeat(n).trim(), nitelik, fiyat, eskiFiyat, yuzde: 16, birim });
+            const p = parcalar(e, boy);
+            const ne = `${boy} ${fiyat} ${birim} "${nitelik}" ${n}`;
+            assert.ok(p.fiyat && p.eski && p.ustu.length === 1, `${ne}: iki fiyat da tam`);
+            assert.ok(p.eski.boy >= 4.99 && p.fiyat.boy > p.eski.boy, `${ne}: ${p.fiyat.boy} / ${p.eski.boy}`);
+            // Çizgi eski fiyatla, zemin yüzdeyle birliktedir; ikisi dışındakilere değmez
+            const c = p.c.filter((x) => x.tur === "cubuk" || !(x.tur === "yazi" && (/^\d+$/.test(x.metin) || x.ters)));
+            const [w, h] = [mm(ETIKET_KAGITLARI[boy].en), mm(ETIKET_KAGITLARI[boy].boy)];
+            for (const [i, x] of c.entries()) {
+              const a = kutu(x);
+              assert.ok(a.sol >= 0 && a.sag <= w + 0.01 && a.ust >= 0 && a.alt <= h, `${ne}: etiketin içinde`);
+              if (x.tur === "cubuk") continue;
+              for (const y of c.slice(i + 1)) {
+                if ((x === p.eski && y === p.ustu[0]) || (y === p.eski && x === p.ustu[0])) continue;
+                const b = kutu(y);
+                assert.ok(a.sag <= b.sol || b.sag <= a.sol || a.alt <= b.ust + 0.05 || b.alt <= a.ust + 0.05, `${ne}: ${JSON.stringify(x)} ile ${JSON.stringify(y)}`);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+test("eski fiyat adı ve niteliği ayrıca kısaltmaz: pencerenin 'sığmıyor' uyarısı iki durumda da doğru", () => {
+  let kisalan = 0;
+  for (const boy of ETIKET_BOYLARI) {
+    for (const nitelik of ["", "Mavi", "Beige · 200x220", "Kırık Beyaz Çizgili · 200x220 cm", "Kırık Beyaz Çizgili Desenli Kumaş · 200x220x30 cm"]) {
+      for (const [fiyat, eskiFiyat] of [["1,250 KES", "1,500 KES"], ["1,250,000 KES", "1,500,000 KES"]]) {
+        for (let n = 1; n <= 160; n += 3) {
+          const e = etiket({ ad: "Örgü Yastık Çift Kişilik ".repeat(8).slice(0, n).trim(), nitelik, fiyat });
+          const duz = etiketKisalir(e, boy, yaziEni);
+          if (duz) kisalan++;
+          assert.equal(etiketKisalir({ ...e, eskiFiyat, yuzde: 16 }, boy, yaziEni), duz, `${boy} ${n} "${nitelik}" ${fiyat}`);
+        }
+      }
+    }
+  }
+  assert.ok(kisalan > 50, `${kisalan}: kısalan adlar da denendi`);
+});
+
+test("indirimli etiketin barkodu da okunur", async () => {
+  for (const boy of ETIKET_BOYLARI) {
+    for (const barkod of ["4006381333931", "MC-0123"]) {
+      const r = await oku(etiket({ barkod, eskiFiyat: "1,500 KES", yuzde: 16 }), boy);
+      assert.deepEqual(r.map((x) => x.text), [barkod], boy);
+    }
+  }
+});
+
+test("PDF: indirimli etikette iki fiyat ve yüzde yazar, yüzde beyaz; indirimsiz ürünün etiketi yanında değişmez; en büyük dosya sınırın altında", async () => {
+  const pdf = (etiketler: { etiket: Etiket; kopya: number }[], boy: EtiketBoyu) => etiketPdf({ baslik: "Örnek Mağaza", dil: "en", boy, baslangic: 1, etiketler, an: AN });
+  const duz = { etiket: etiket({ ad: "Tabak" }), kopya: 1 };
+  for (const boy of ETIKET_BOYLARI) {
+    const [s] = await icerik(await pdf([duz, { etiket: etiket({ ad: "Kupa", nitelik: "", eskiFiyat: "1,500 KES", yuzde: 16 }), kopya: 1 }], boy));
+    const say = async (metin: string, kalin: boolean) => s.split(`<${await kodu(metin, kalin)}>`).length - 1;
+    assert.deepEqual([await say("1,250 KES", true), await say("1,500 KES", false), await say("-16%", true)], [2, 1, 1], boy);
+    assert.match(s, new RegExp(`\\n1 g\\nBT\\n[^]*?<${await kodu("-16%", true)}> Tj\\nET\\n0 g\\n`), `${boy}: yüzde beyaz, sonrası yine siyah`);
+    assert.equal(s.split("\n1 g\n").length, 2, "beyaz yalnız yüzdede");
+    // Aynı sayfadaki indirimsiz etiketin komutları tek başına basıldığındakiyle aynı
+    const [yalniz] = await icerik(await pdf([duz], boy));
+    assert.ok(s.startsWith(yalniz.slice(0, yalniz.lastIndexOf("Q")).trimEnd()), boy);
+  }
+  const buyuk = await pdf(Array.from({ length: ETIKET_EN_COK }, (_, i) => ({ etiket: etiket({ ad: `Örnek Ürün ${i} Çift Kişilik Pamuklu`, barkod: ean13Yap(String(868_000_000_000 + i)), eskiFiyat: "1,500 KES", yuzde: 16 }), kopya: 1 })), "raf");
+  assert.ok(buyuk.length < 3_000_000, `${buyuk.length} bayt`);
+});
+
+test("istek: indirim yalnız istendiyse taşınır; başka türden değer reddedilir", () => {
+  const ok = { hedef: { ids: [3] }, boy: "raf", kopya: 1, baslangic: 1 };
+  assert.deepEqual(etiketIstegiOku({ ...ok, indirim: true }), { ...ok, indirim: true });
+  assert.deepEqual(etiketIstegiOku({ ...ok, indirim: false }), ok);
+  for (const indirim of ["true", 1, null, {}]) assert.equal(etiketIstegiOku({ ...ok, indirim }), null, JSON.stringify(indirim));
 });
 
 // ---------------------------------------------------------------- Metin ve bağlam

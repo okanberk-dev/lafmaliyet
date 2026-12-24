@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
-import { cizilmemeNedeni, ETIKET_BOYLARI, ETIKET_EN_COK, etiketKisalir, KOD_PARTISI, sonrakiMagazaIci, yazilabilir, type Etiket, type EtiketBoyu, type EtiketHedefi, type EtiketIstegi, type KullanilanSiralar } from "@/lib/perakende/etiket";
+import { cizilmemeNedeni, ETIKET_BOYLARI, ETIKET_EN_COK, etiketKisalir, etiketYuzdesi, indirimdeMi, KOD_PARTISI, sonrakiMagazaIci, yazilabilir, type Etiket, type EtiketBoyu, type EtiketHedefi, type EtiketIstegi, type KullanilanSiralar } from "@/lib/perakende/etiket";
 import { etiketBirimi } from "@/lib/perakende/etiket-metin";
 import { yaziEni } from "@/lib/perakende/etiket-yazi";
 import { magazaHata } from "@/lib/perakende/hata-metin";
@@ -61,14 +61,20 @@ async function hedefUrunleri(db: DB, kisi: KatalogKisisi, sube: KatalogSubesi, h
   return { urunler: acik.filter((u) => u.fiyat > 0), fiyatsiz: acik.filter((u) => !(u.fiyat > 0)), arsiv: satirlar.length - acik.length, adet };
 }
 
-/** Ürünün etiketinde yazanlar: ad dosyadaki gibi, fiyat şubenin para biriminde ve biçiminde, metre ve kilogramda fiyatın birimi */
-function urunEtiketi(u: Satir, sube: KatalogSubesi): Etiket {
+/**
+ * Ürünün etiketinde yazanlar: ad dosyadaki gibi, fiyat şubenin para biriminde ve biçiminde, metre ve kilogramda fiyatın birimi.
+ * `indirim` istendiyse ve ürün indirimdeyse eski fiyat (ürünün liste fiyatı) ve aşağı yuvarlanmış yüzdesi
+ */
+function urunEtiketi(u: Satir, sube: KatalogSubesi, indirim = false): Etiket {
+  const yuzde = indirim && indirimdeMi(u) ? etiketYuzdesi(u.listeFiyati, u.fiyat) : null;
   return {
     ad: u.ad,
     nitelik: niteliklerOzeti(u.nitelikler),
     fiyat: fiyatMetni(u.fiyat, sube.currency, ulkeOf(sube.country).yerel),
     birim: etiketBirimi(u.satisBirimi, sube.locale === "en" ? "en" : "tr"),
     barkod: u.barkod,
+    ...(indirim && indirimdeMi(u) ? { eskiFiyat: fiyatMetni(u.listeFiyati, sube.currency, ulkeOf(sube.country).yerel) } : {}),
+    ...(yuzde !== null ? { yuzde } : {}),
   };
 }
 
@@ -80,7 +86,7 @@ export interface EtiketSorunu {
   barkod: string | null;
   /** Adındaki ya da niteliğindeki bir karakter yazı tipinde yok: "?" basılır */
   karakter: boolean;
-  /** Adının ya da niteliğinin "…" ile kısaldığı boylar */
+  /** Adının ya da niteliğinin "…" ile kısaldığı boylar (eski fiyat yazılınca da aynı: tests/magaza-etiket.test.ts) */
   kisalan: EtiketBoyu[];
 }
 
@@ -92,6 +98,8 @@ export interface EtiketOzeti {
   fiyatsiz: { id: number; ad: string; nitelik: string }[];
   /** Basılacakların satış dışı olanları (kasada satılmaz, etiketi yine de basılır) */
   satisDisi: number;
+  /** Basılacakların indirimde olanları: eski fiyatı üstü çizili yazılabilir */
+  indirimli: number;
   /** Mal kabulden açıldıysa kabul edilen toplam adet; öbür hedeflerde null */
   adet: number | null;
   /** Hangi boyda neden çizilemediğini ekran aynı kuralla hesaplar (cizilmemeNedeni) */
@@ -117,6 +125,7 @@ export async function etiketOzeti(kisi: KatalogKisisi, subeId: string, hedef: Et
     arsiv,
     fiyatsiz: fiyatsiz.map((u) => ({ id: u.id, ad: u.ad, nitelik: niteliklerOzeti(u.nitelikler) })),
     satisDisi: urunler.filter((u) => !u.aktif).length,
+    indirimli: urunler.filter(indirimdeMi).length,
     adet: adet ? toplami(urunler.map((u) => adet.get(u.id) ?? 0)) : null,
     sorunlar,
   };
@@ -132,7 +141,7 @@ export async function etiketVerisi(kisi: KatalogKisisi, subeId: string, istek: E
   const dil: SubeDili = sube.locale === "en" ? "en" : "tr";
   return {
     sube: { id: sube.id, name: sube.name, country: sube.country, dil },
-    etiketler: urunler.map((u) => ({ etiket: urunEtiketi(u, sube), kopya: kopya(u) })),
+    etiketler: urunler.map((u) => ({ etiket: urunEtiketi(u, sube, istek.indirim), kopya: kopya(u) })),
   };
 }
 
