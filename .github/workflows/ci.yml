@@ -71,8 +71,12 @@ jobs:
       - name: Rota tipleri (next typegen)
         run: npx next typegen
 
+      # 24 Aralık 2026: denetim Node'un kendi 4 GB bellek sınırına dayandı ve yarıda kesildi; sınır 6 GB. Kullandığı bellek
+      # günlükte yazar ("Memory used"). Derleme adımı aynı denetimi Vercel'deki gibi varsayılan sınırla yapar
       - name: Tip denetimi
-        run: npx tsc --noEmit
+        run: npx tsc --noEmit --diagnostics
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
 
       - name: ESLint
         run: npm run lint
