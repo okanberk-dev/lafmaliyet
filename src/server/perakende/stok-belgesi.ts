@@ -2065,6 +2065,12 @@ export async function sayimDurumu(
   };
 }
 
+/** Okutma ekranının açılışında belgenin bölümleri (`stok.say`): bölümü olmayan yerde null; ekran sonra belge ucundan yeniler */
+export async function belgeninBolumleri(kisi: StokKisisi, belgeId: unknown, subeId: string, turler: readonly BelgeTuru[], db: DB = getDb()): Promise<BelgeBolumleri | null> {
+  kisiKapisi(kisi, "stok.say");
+  return belgeBolumOzeti(db, await sayimKapisi(db, kisi, belgeId, subeId, turler));
+}
+
 // ---------------------------------------------------------------- Bitiş ve onay (KP-48b; docs/MAGAZA-STOK.md › Bitiş ve onay ekranı)
 
 export interface SayimCihazlari {

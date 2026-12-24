@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/form";
 import { useActionTransition } from "@/components/ui/action-error";
+import { depoBolumuMetinleri, depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
 import { fisEylemHatasi, gecKalanOnayiGerekir, type FisEylemHatasi, type FisTuru, type TamamlamaEngeli } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { kuyrukAnahtari, kuyrukOku } from "@/lib/perakende/sayim-kuyruk";
@@ -16,6 +17,7 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { KASA_STOK_METNI } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
+import { magazaOkutmaBolumuDegistir } from "@/server/actions/magaza-depo-bolumu";
 import { stokBelgesiniTamamla, stokTamamlamaOnizlemesi } from "@/server/actions/stok-belgesi";
 
 import { cihazKimligi, depoAc } from "./sayim-depo";
@@ -29,7 +31,9 @@ import { genelMetin, OkutanCihazlar, Uyari, type CihazVerisi } from "./sayim-bit
  * yazılmaz, `belge_kapali` ile reddedilir; onay kutusu işaretlenmeden düğme kapalı), kasanın stok desteğini ve "kasaya gider; kasa uygulamadan önce yetkili geri çekebilir" notunu gösterir. Eylem belgenin
  * sürümüyle ve (mal kabulde) pencerenin gördüğü dosya olayı sayısıyla gider: belge değiştiyse, pencere açıkken dosya eklendiyse ya
  * da geri alındıysa "Belge değişti, yeniden yükleyin". Stok, beklenen ve kasa bakiyesi yok. Depo transferinde
- * yetkili (yalnız onun yanıtında gelir) kaynakta kasanın son bildirdiğinden fazlası aktarılan ürünleri görür: uyarı, engel değil
+ * yetkili (yalnız onun yanıtında gelir) kaynakta kasanın son bildirdiğinden fazlası aktarılan ürünleri görür: uyarı, engel değil.
+ * Bölümü olan depodan alınan belgede, bölümü söylenmeden okutulup birden çok bölümde duran ürünler için "Hangi bölümden
+ * aldınız?" (yalnız bölüm adları, stok yok): yanıt okutmaların bölümünü değiştirir, geçilebilir
  */
 
 interface Veri extends CihazVerisi {
@@ -37,6 +41,7 @@ interface Veri extends CihazVerisi {
   engeller: TamamlamaEngeli[];
   dosyaOlayi: number | null;
   kaynakUyarisi: { satirlar: { ad: string; aktarilan: number; bilinen: number }[]; toplam: number; an: string } | null;
+  bolumSorulari: { urunId: number; ad: string; adet: number; bolumler: { id: number; ad: string }[] }[];
 }
 
 /** Kasanın bildiriminin anı (pencerede kısa biçim; şubenin dilinde) */
@@ -55,6 +60,7 @@ export function FisTamamla({
   yer = "ekran",
   onAcilis,
   onBitti,
+  onBolum,
 }: {
   tur: FisTuru;
   belgeId: number;
@@ -66,6 +72,8 @@ export function FisTamamla({
   /** Pencere açılmadan önce (okutma ekranı: bu telefonun kuyruğunu göndermeyi dener) */
   onAcilis?: () => Promise<void>;
   onBitti?: () => void;
+  /** Pencerede okutmaların bölümü değişti */
+  onBolum?: () => void;
 }) {
   const fm = fisMetinleri(dil);
   const tm = fm.tur[tur];
@@ -99,7 +107,7 @@ export function FisTamamla({
         return;
       }
       const d = r.data;
-      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller, dosyaOlayi: d.dosyaOlayi ?? null, kaynakUyarisi: d.kaynakUyarisi ?? null, ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}) });
+      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller, dosyaOlayi: d.dosyaOlayi ?? null, kaynakUyarisi: d.kaynakUyarisi ?? null, bolumSorulari: d.bolumSorulari ?? [], ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}) });
       if (d.belge.surum !== surum || d.belge.durum !== "taslak") setHata({ kod: "belge_degisti" });
     } catch {
       setYukHatasi({ kod: "genel", metin: "" });
@@ -215,6 +223,7 @@ export function FisTamamla({
                   </ul>
                 </div>
               ) : null}
+              {veri.bolumSorulari.length ? <BolumSorulari belgeId={belgeId} dil={dil} sorular={veri.bolumSorulari} disabled={bekliyor} onBolum={onBolum} /> : null}
               <OkutanCihazlar veri={veri} kisiId={kisiId} dil={dil} geriKalanNotu={null} />
               {gecKalan && !engelli ? (
                 <div className="flex flex-col gap-1 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" role="alert" data-gec-kalan="">
@@ -238,5 +247,60 @@ export function FisTamamla({
         </div>
       </Dialog>
     </>
+  );
+}
+
+/** "Hangi bölümden aldınız?": her üründe bölümler düğme; yanıt o ürünün bölümsüz okutmalarını seçilen bölüme alır */
+function BolumSorulari({ belgeId, dil, sorular, disabled, onBolum }: { belgeId: number; dil: SubeDili; sorular: Veri["bolumSorulari"]; disabled: boolean; onBolum?: () => void }) {
+  const m = depoBolumuMetinleri(dil);
+  const [yanit, setYanit] = useState<ReadonlyMap<number, string>>(() => new Map());
+  const [hata, setHata] = useState<string | null>(null);
+  const [bekliyor, basla] = useActionTransition();
+  const sec = (urunId: number, b: { id: number; ad: string }) => {
+    setHata(null);
+    basla(async () => {
+      const r = await magazaOkutmaBolumuDegistir(belgeId, { kaynakBolumId: null, urunId }, b.id).catch(() => null);
+      if (!r?.ok) {
+        setHata(r?.error ? depoBolumuHatasi(dil, r.error) : m.belge.genelHata);
+        return;
+      }
+      setYanit((y) => new Map(y).set(urunId, b.ad));
+      onBolum?.();
+    });
+  };
+  return (
+    <section className="flex flex-col gap-2 rounded-card bg-sunken px-4 py-3 text-sm" data-bolum-sorulari={sorular.length}>
+      <h3 className="font-semibold text-ink">{m.belge.soru}</h3>
+      <p className="text-ink-mute">{m.belge.atla}</p>
+      <ul className="flex flex-col gap-3">
+        {sorular.map((x) => (
+          <li key={x.urunId} className="flex flex-col gap-1.5" data-bolum-sorusu={x.urunId}>
+            <span className="flex flex-wrap justify-between gap-x-3 text-ink">
+              <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{x.ad}</span>
+              <span className="shrink-0 text-ink-mute tabular-nums">{m.belge.soruAdet(x.adet)}</span>
+            </span>
+            {yanit.has(x.urunId) ? (
+              <span role="status" className="flex items-center gap-2 text-ink" data-bolum-yaniti="">
+                <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" />
+                {yanit.get(x.urunId)}
+              </span>
+            ) : (
+              <span className="flex flex-wrap gap-2">
+                {x.bolumler.map((b) => (
+                  <Button key={b.id} type="button" variant="secondary" size="lg" disabled={bekliyor || disabled} onClick={() => sec(x.urunId, b)} data-bolum-yanit-secenegi={b.id}>
+                    {b.ad}
+                  </Button>
+                ))}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {hata ? (
+        <p role="alert" className="text-bad">
+          {hata}
+        </p>
+      ) : null}
+    </section>
   );
 }

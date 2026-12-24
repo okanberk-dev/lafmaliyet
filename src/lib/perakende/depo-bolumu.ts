@@ -25,6 +25,8 @@ export const BOLUM_AD_EN_COK = 40;
 export const AYRILMIS_BOLUM_ADLARI = ["Bölümsüz", "Bolumsuz", "No section"] as const;
 /** Seçicinin üstünde duran son kullanılanlar */
 export const SON_BOLUM_EN_COK = 3;
+/** Cihazda şube başına saklanan son kullanılanlar (başka depoların bölümleri de girer) */
+export const SON_BOLUM_SAKLANAN = 12;
 
 const h = magazaHata.tr.depoBolumu;
 export const BOLUM_YOK = h.yok;
@@ -71,9 +73,9 @@ export function sonBolumlerUste<T extends { id: number }>(liste: readonly T[], s
   return { sonlar: ust, oteki: liste.filter((b) => !ust.includes(b)) };
 }
 
-/** Son kullanılanlara ekle: başa gelir, en çok üç */
+/** Son kullanılanlara ekle: başa gelir */
 export function sonBolumEkle(sonlar: readonly number[], id: number): number[] {
-  return [id, ...sonlar.filter((x) => x !== id)].slice(0, SON_BOLUM_EN_COK);
+  return [id, ...sonlar.filter((x) => x !== id)].slice(0, SON_BOLUM_SAKLANAN);
 }
 
 // ---------------------------------------------------------------- Şemalar

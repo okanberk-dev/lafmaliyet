@@ -34,7 +34,7 @@ import {
   type BolumOkutmasi,
   type BolumStogu,
 } from "../src/lib/perakende/depo-bolumu";
-import { bolumDagilimiMetni, DEPO_BOLUMU_HATA_KODLARI, DEPO_BOLUMU_METINLERI, depoBolumuHataKodu, depoBolumuHatasi } from "../src/lib/perakende/depo-bolumu-metin";
+import { bolumDagilimiMetni, DEPO_BOLUMU_HATA_KODLARI, depoBolumuMetinleri, depoBolumuHataKodu, depoBolumuHatasi } from "../src/lib/perakende/depo-bolumu-metin";
 import { DEPO_KAPALI } from "../src/lib/perakende/ic-depo";
 import { belgeSemaHatasi } from "../src/lib/perakende/stok-belgesi";
 
@@ -63,7 +63,10 @@ test("sıra sayıları sayı olarak okur; son kullanılanlar en çok üç ve en 
   assert.deepEqual(bolumleriSirala(l, "en").map((x) => x.ad), ["çekmece", "Raf A1", "Raf A2", "Raf A10", "Raf B1"]);
   let son: number[] = [];
   for (const id of [1, 2, 3, 2, 4]) son = sonBolumEkle(son, id);
-  assert.deepEqual(son, [4, 2, 3]);
+  assert.deepEqual(son, [4, 2, 3, 1]);
+  for (let i = 10; i < 40; i++) son = sonBolumEkle(son, i);
+  assert.deepEqual([son.length, son[0]], [12, 39]);
+  assert.equal(sonBolumlerUste(l, [1, 2, 3, 4]).sonlar.length, 3);
   const s = sonBolumlerUste(l, [99, 4, 2, 4]);
   assert.deepEqual([s.sonlar.map((x) => x.id), s.oteki.map((x) => x.id)], [[4, 2], [1, 3, 5]]);
 });
@@ -164,7 +167,7 @@ test("boşalacak bölümler: yalnız bölüm adıyla sayılan ürünün okutulma
 
 test("dağılım: bölümler sırasıyla, sonda Bölümsüz; toplam deponun miktarı; deponun miktarı sıfırken bölümler kaybolmaz", () => {
   const bolumler = [{ id: 10, ad: "Raf A1", arsiv: false }, { id: 11, ad: "Raf A2", arsiv: true }, { id: 12, ad: "Raf A3", arsiv: false }];
-  const m = DEPO_BOLUMU_METINLERI;
+  const m = depoBolumuMetinleri;
   const d = depoBolumDagilimi(12, bolumler, new Map([[10, 8], [12, 0]]));
   assert.deepEqual(d.map((x) => [x.id, x.miktar]), [[10, 8], [null, 4]]);
   assert.equal(bolumDagilimiMetni(d, m.tr, String), "Raf A1 8, Bölümsüz 4");
@@ -305,7 +308,7 @@ test("rastgele 1.000 dizi: bölümler + Bölümsüz = deponun miktarı, bölüm 
 // ---------------------------------------------------------------- Metin
 
 test("hata cümleleri: her kodun iki dilde metni var, cümle koda döner, nokta ve ham kimlik yok", () => {
-  const { tr, en } = DEPO_BOLUMU_METINLERI;
+  const { tr, en } = depoBolumuMetinleri;
   for (const k of DEPO_BOLUMU_HATA_KODLARI) {
     assert.equal(depoBolumuHataKodu(tr.hata[k]), k);
     assert.equal(depoBolumuHatasi("en", tr.hata[k]), en.hata[k]);

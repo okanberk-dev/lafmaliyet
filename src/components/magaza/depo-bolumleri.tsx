@@ -1,0 +1,226 @@
+"use client";
+
+import { Archive, ArchiveRestore, LayoutGrid, Pencil, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+
+import { useActionTransition } from "@/components/ui/action-error";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { fieldControl } from "@/components/ui/form";
+import { EmptyState } from "@/components/ui/misc";
+import { BOLUM_AD_EN_COK, BOLUM_SAYISI_EN_COK } from "@/lib/perakende/depo-bolumu";
+import { depoBolumuMetinleri, depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
+import type { SubeDili } from "@/lib/sube-tipi";
+import { cn } from "@/lib/utils";
+import { magazaDepoBolumuArsivle, magazaDepoBolumuGeriAl, magazaDepoBolumuKaydet } from "@/server/actions/magaza-depo-bolumu";
+
+/*
+ * Deponun bölümleri (docs/MAGAZA-STOK.md › Depo bölümleri): üstte tek alanlı "Bölüm ekle" (Enter ekler, kutu boşalır ve odak kalır:
+ * raflar art arda yazılır), altında bölümler ürün ve adediyle, Bölümsüz satırı, kapalı "Arşivdekiler". Yalnız `stok.onay` açar;
+ * kural sunucuda, cümle şubenin dilinde
+ */
+
+interface Satir {
+  id: number;
+  ad: string;
+  arsiv: boolean;
+  urun: number;
+  adet: number;
+}
+
+type Hata = { yer: number | "ekle"; metin: string } | null;
+
+export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili; veri: { depo: { id: number; arsiv: boolean }; bolumler: Satir[]; bolumsuz: { urun: number; adet: number } | null } }) {
+  const m = depoBolumuMetinleri(dil);
+  const router = useRouter();
+  const depo = veri.depo.id;
+  const [ad, setAd] = useState("");
+  const [duzenlenen, setDuzenlenen] = useState<{ id: number; ad: string } | null>(null);
+  const [hata, setHata] = useState<Hata>(null);
+  const [bilgi, setBilgi] = useState<string | null>(null);
+  const [bekliyor, basla] = useActionTransition();
+  const ekleKutusu = useRef<HTMLInputElement>(null);
+  const etkin = veri.bolumler.filter((b) => !b.arsiv);
+  const arsiv = veri.bolumler.filter((b) => b.arsiv);
+  const dolu = veri.bolumler.length >= BOLUM_SAYISI_EN_COK;
+
+  const calistir = (yer: number | "ekle", is: () => Promise<{ ok: true; data: { ad: string } } | { ok: false; error: string }>, basari: (ad: string) => string, sonra?: () => void) => {
+    setHata(null);
+    setBilgi(null);
+    basla(async () => {
+      const r = await is().catch(() => ({ ok: false as const, error: "" }));
+      if (!r.ok) {
+        setHata({ yer, metin: depoBolumuHatasi(dil, r.error) });
+        return;
+      }
+      setBilgi(basari(r.data.ad));
+      sonra?.();
+      router.refresh();
+    });
+  };
+  const hataSatiri = (yer: number | "ekle") =>
+    hata && hata.yer === yer ? (
+      <p role="alert" className="w-full text-sm text-bad" data-bolum-hatasi="">
+        {hata.metin}
+      </p>
+    ) : null;
+
+  const satir = (b: Satir) => (
+    <li key={b.id} data-depo-bolumu={b.id} data-arsiv={b.arsiv ? "" : undefined}>
+      {duzenlenen?.id === b.id ? (
+        <form
+          className="flex flex-wrap items-center gap-2 px-4 py-3"
+          data-barkod-yok=""
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            calistir(b.id, () => magazaDepoBolumuKaydet(sube, depo, duzenlenen), m.kaydedildi, () => setDuzenlenen(null));
+          }}
+        >
+          <input
+            value={duzenlenen.ad}
+            onChange={(e) => setDuzenlenen({ id: b.id, ad: e.target.value })}
+            maxLength={BOLUM_AD_EN_COK}
+            aria-label={m.ad}
+            autoComplete="off"
+            autoFocus
+            className={cn(fieldControl, "h-11 min-w-0 flex-1 basis-48")}
+            data-bolum-adi=""
+          />
+          <Button type="submit" size="lg" disabled={bekliyor}>
+            {m.kaydet}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            disabled={bekliyor}
+            onClick={() => {
+              setDuzenlenen(null);
+              setHata(null);
+            }}
+          >
+            {m.vazgec}
+          </Button>
+          {hataSatiri(b.id)}
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <div className="min-w-0 flex-1 basis-40">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className={cn("font-medium [overflow-wrap:anywhere]", b.arsiv ? "text-ink-mute" : "text-ink")}>{b.ad}</span>
+              {b.arsiv ? <Badge tone="gray">{m.arsivde}</Badge> : null}
+            </div>
+            <p className="mt-0.5 text-xs text-ink-mute tabular-nums" data-bolum-stogu={b.adet}>
+              {b.urun ? m.urunAdet(b.urun, b.adet) : m.stokYok}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {b.arsiv ? null : (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={bekliyor}
+                onClick={() => {
+                  setDuzenlenen({ id: b.id, ad: b.ad });
+                  setHata(null);
+                  setBilgi(null);
+                }}
+                data-bolum-duzenle=""
+              >
+                <Pencil size={14} aria-hidden="true" />
+                {m.duzenle}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={bekliyor}
+              onClick={() => (b.arsiv ? calistir(b.id, () => magazaDepoBolumuGeriAl(sube, depo, b.id), m.geriAlindi) : calistir(b.id, () => magazaDepoBolumuArsivle(sube, depo, b.id), m.arsivlendi))}
+              data-bolum-arsiv={b.arsiv ? "geri" : "arsivle"}
+            >
+              {b.arsiv ? <ArchiveRestore size={14} aria-hidden="true" /> : <Archive size={14} aria-hidden="true" />}
+              {b.arsiv ? m.geriAl : m.arsivle}
+            </Button>
+          </div>
+          {hataSatiri(b.id)}
+        </div>
+      )}
+    </li>
+  );
+  const listeSinifi = "divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line";
+
+  return (
+    <div className="flex flex-col gap-4">
+      {veri.depo.arsiv ? null : (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          data-bolum-ekle-formu=""
+          data-barkod-yok=""
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            calistir("ekle", () => magazaDepoBolumuKaydet(sube, depo, { ad }), m.eklendi, () => {
+              setAd("");
+              ekleKutusu.current?.focus();
+            });
+          }}
+        >
+          <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1 sm:max-w-sm">
+            <span className="text-[13px] font-medium text-ink-soft">{m.ad}</span>
+            <input
+              ref={ekleKutusu}
+              value={ad}
+              onChange={(e) => setAd(e.target.value)}
+              maxLength={BOLUM_AD_EN_COK}
+              placeholder={m.adYerTutucu}
+              autoComplete="off"
+              enterKeyHint="done"
+              disabled={dolu}
+              className={cn(fieldControl, "h-11")}
+              data-yeni-bolum=""
+            />
+          </label>
+          <Button type="submit" size="lg" disabled={bekliyor || dolu} data-bolum-ekle="">
+            <Plus size={18} aria-hidden="true" />
+            {m.ekle}
+          </Button>
+          <span className="pb-3 text-sm text-ink-mute tabular-nums">{m.sinir(veri.bolumler.length, BOLUM_SAYISI_EN_COK)}</span>
+          {hataSatiri("ekle")}
+        </form>
+      )}
+      <p role="status" className={cn("text-sm text-ink", !bilgi && "sr-only")} data-bolum-bilgi="">
+        {bilgi}
+      </p>
+      {dolu ? <p className="text-sm text-ink-mute">{m.hata.cok}</p> : null}
+      {etkin.length ? (
+        <>
+          <p className="text-sm text-ink-mute" data-ilk-adimlar="">
+            {m.ilkAdimlar}
+          </p>
+          <ul className={listeSinifi} data-bolum-satirlari="">
+            {etkin.map(satir)}
+            <li className="flex flex-col gap-0.5 bg-sunken px-4 py-3" data-bolumsuz={veri.bolumsuz?.adet ?? ""}>
+              <span className="font-medium text-ink">{m.bolumsuz}</span>
+              <span className={cn("text-xs tabular-nums", veri.bolumsuz && veri.bolumsuz.adet < 0 ? "text-bad" : "text-ink-mute")}>
+                {veri.bolumsuz === null ? m.dagilimYok : veri.bolumsuz.urun ? m.urunAdet(veri.bolumsuz.urun, veri.bolumsuz.adet) : m.stokYok}
+              </span>
+              {veri.bolumsuz && veri.bolumsuz.adet < 0 ? <span className="text-xs text-bad">{m.eksi}</span> : null}
+            </li>
+          </ul>
+        </>
+      ) : (
+        <EmptyState icon={<LayoutGrid size={22} aria-hidden="true" />} title={m.bos} description={m.ilkAdimlar} />
+      )}
+      {arsiv.length ? (
+        <details data-bolum-arsivi="">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-ink-soft">{m.arsivdekiler(arsiv.length)}</summary>
+          <ul className={cn(listeSinifi, "mt-2")}>{arsiv.map(satir)}</ul>
+        </details>
+      ) : null}
+    </div>
+  );
+}

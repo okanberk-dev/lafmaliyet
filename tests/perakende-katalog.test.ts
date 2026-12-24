@@ -371,6 +371,11 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/perakende/ic-depo.ts",
     "src/server/actions/magaza-depo.ts",
     "src/app/panel/magaza/depolar/page.tsx",
+    // Deponun bölümleri: stok belgesinin kapısı ve işlem geçmişi; üründen yalnız kimlik ve bölüm başına sayı. Sayfası ve
+    // eylemleri yalnız bu veri katmanını çağırır
+    "src/server/perakende/depo-bolumu.ts",
+    "src/server/actions/magaza-depo-bolumu.ts",
+    "src/app/panel/magaza/depolar/[id]/page.tsx",
     // Mağaza stok belgesinin kasa uçları (KP-46b): listedeki satırın barkodu ve stok kodu katalogdan; uçların denetimi veri
     // katmanını çağırır; bağlantı sorusu `stok` alanını yalnız perakende ve stoğu açık şubede okur (kafe dalında magaza_stok_
     // ve perakende_ tablolarına sorgu yok: tests/stok-kasa-sabit-db.test.ts sorgu günlüğüyle); "Kasayı serbest bırak" belgenin kasa sahipliğini bırakır (yalnız mağaza)

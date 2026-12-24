@@ -26,6 +26,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { BOLUM_YETKI_YOK } from "../src/lib/perakende/depo-bolumu";
 import { DEPO_YETKI_YOK } from "../src/lib/perakende/ic-depo";
 import { BUGUN_YOLU, izinli, MAGAZA_KISILERI, MAGAZA_YETKI_TABLOSU, PERSONEL_SUBESI_KAPALI, SUBESIZ_YENI_HESAP, subesizKalamazMetni, type MagazaKisisi } from "../src/lib/perakende/magaza-yetkileri";
 import { can, type Capability } from "../src/lib/roles";
@@ -88,6 +89,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   let ia: typeof import("../src/server/perakende/ice-aktarma");
   let sd: typeof import("../src/server/perakende/sayim-dosya");
   let d: typeof import("../src/server/perakende/ic-depo");
+  let bl: typeof import("../src/server/perakende/depo-bolumu");
   let et: typeof import("../src/server/perakende/etiket");
   let YETKI_CUMLELERI: readonly string[] = [];
   let jar = new Jar();
@@ -167,6 +169,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     ia = await import("../src/server/perakende/ice-aktarma");
     sd = await import("../src/server/perakende/sayim-dosya");
     d = await import("../src/server/perakende/ic-depo");
+    bl = await import("../src/server/perakende/depo-bolumu");
     et = await import("../src/server/perakende/etiket");
     YETKI_CUMLELERI = [DEPO_YETKI_YOK, b.STOK_YETKI_YOK, b.STOK_ONAY_YOK, b.STOK_SUBESIZ, b.STOK_BASKA_SUBE, b.BELGE_YOK, b.ACILIS_YETKI_YOK, k.KATALOG_YETKI_YOK, k.KATALOG_SUBESIZ, k.URUN_BULMA_YETKI_YOK, BASKA_KATALOG];
     const yeni = async (sube: string, girdi: Parameters<typeof k.urunOlustur>[2]) => (await k.urunOlustur(kisi.ana, sube, girdi)).urun.id;
@@ -270,8 +273,15 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     if (arsiv) await d.depoArsivle(kisi.ana, "nairobi", id);
     return id;
   };
+  /** "Yetki deposu"nda yöneticinin açtığı boş bölüm (arşivlenmiş olarak da) */
+  const tazeBolum = async (arsiv = false) => {
+    const { id } = await bl.bolumKaydet(kisi.ana, "nairobi", yetkiDeposu, { ad: `Yetki bölümü ${++depoSayac}` });
+    if (arsiv) await bl.bolumArsivle(kisi.ana, "nairobi", yetkiDeposu, id);
+    return id;
+  };
   const TRANSFER = () => ({ tur: "transfer" as const, hedefDepo: yetkiDeposu });
   const DEPO_YETKI = { personel: DEPO_YETKI_YOK, subesiz: DEPO_YETKI_YOK, baska: "" };
+  const BOLUM_YETKI = { personel: BOLUM_YETKI_YOK, subesiz: BOLUM_YETKI_YOK, baska: "" };
   const SAYIM_DOSYASI = { ad: "sayim.csv", bayt: new TextEncoder().encode("barkod;adet\n8680000000013;2\n") };
   const URUN_DOSYASI = { ad: "urunler.csv", bayt: new TextEncoder().encode("ad;barkod;fiyat\nTea Towel;8681100000999;250\n") };
 
@@ -394,6 +404,34 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       { ad: "depoArsivle", yap: (x) => depoyla(async () => d.depoArsivle(x, "nairobi", await tazeDepo())), ret: { ...DEPO_YETKI, baska: b.STOK_BASKA_SUBE } },
       { ad: "depoGeriAl", yap: (x) => depoyla(async () => d.depoGeriAl(x, "nairobi", await tazeDepo(true))), ret: { ...DEPO_YETKI, baska: b.STOK_BASKA_SUBE } },
     ],
+    "depo-bolumleri": [{ ad: "depoBolumleriniListele", yap: (x) => depoyla(() => bl.depoBolumleriniListele(x, "nairobi", yetkiDeposu)), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } }],
+    "bolum-yonet": [
+      { ad: "bolumKaydet", yap: (x) => depoyla(() => bl.bolumKaydet(x, "nairobi", yetkiDeposu, { ad: `Yetki bölümü ${++depoSayac}` })), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
+      { ad: "bolumArsivle", yap: (x) => depoyla(async () => bl.bolumArsivle(x, "nairobi", yetkiDeposu, await tazeBolum())), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
+      { ad: "bolumGeriAl", yap: (x) => depoyla(async () => bl.bolumGeriAl(x, "nairobi", yetkiDeposu, await tazeBolum(true))), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
+    ],
+    "bolum-sec": [
+      {
+        ad: "okutmalariYaz (bölümle)",
+        yap: (x) =>
+          depoyla(async () => {
+            const bolumId = await tazeBolum();
+            const g = gonderim();
+            return b.okutmalariYaz(x, (await b.belgeAc(kisi.ana, "nairobi", TRANSFER())).id, { ...g, olaylar: g.olaylar.map((o) => ({ ...o, bolumId })) });
+          }),
+        ret: { ...STOK(), baska: b.BELGE_YOK },
+      },
+      {
+        ad: "okutmaBolumuDegistir",
+        yap: (x) =>
+          depoyla(async () => {
+            const { id } = await b.belgeAc(kisi.ana, "nairobi", TRANSFER());
+            await b.okutmalariYaz(kisi.ana, id, gonderim());
+            return b.okutmaBolumuDegistir(x, id, { kaynakBolumId: null }, await tazeBolum());
+          }),
+        ret: { ...STOK(), baska: b.BELGE_YOK },
+      },
+    ],
     "transfer-yaz": [
       { ad: "belgeAc (transfer)", yap: (x) => depoyla(() => b.belgeAc(x, "nairobi", TRANSFER())), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
       { ad: "okutmalariYaz (transfer)", yap: (x) => depoyla(async () => b.okutmalariYaz(x, (await b.belgeAc(kisi.ana, "nairobi", TRANSFER())).id, gonderim())), ret: { ...STOK(), baska: b.BELGE_YOK } },
@@ -508,8 +546,9 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     const ortak = await import("../src/app/panel/magaza/urunler/ortak");
     // Mağaza ekranları (Bugün'ün mağaza kartı ayrı testte: sayfası herkese açık, kartı çizilir ya da çizilmez)
     const ekranlar = MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran" && x.yol !== BUGUN_YOLU);
-    // Stok özeti (KP-24a) sekizinci ekran: stok.onay; İç depolar: Depo transferi (stok.say) ve Depolar (stok.onay)
-    assert.equal(ekranlar.length, 10);
+    // Stok özeti (KP-24a) sekizinci ekran: stok.onay; İç depolar: Depo transferi (stok.say) ve Depolar (stok.onay),
+    // deponun bölümleri Depolar'ın altında
+    assert.equal(ekranlar.length, 11);
     for (const satir of ekranlar) {
       const yetenek = satir.yetenek![0] as Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet">;
       const urunSayfasi = /\/urunler|\/urun-bul/.test(satir.yol!);
@@ -960,6 +999,9 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "stok-adedi": ["urunBul (stok adedi)"],
       depolar: ["depolariListele"],
       "depo-yonet": ["depoKaydet", "depoArsivle", "depoGeriAl"],
+      "depo-bolumleri": ["depoBolumleriniListele"],
+      "bolum-yonet": ["bolumKaydet", "bolumArsivle", "bolumGeriAl"],
+      "bolum-sec": ["okutmalariYaz (bölümle)", "okutmaBolumuDegistir"],
       "transfer-yaz": ["belgeAc (transfer)", "okutmalariYaz (transfer)", "belgeyiTamamla (transfer)", "tamamlamaOnizlemesi (transfer)"],
       "yer-sec": ["belgeAc (mal kabul, depo)", "belgeAc (sayım, depo)"],
       "depo-dagilimi": ["urunBul (dağılım)"],

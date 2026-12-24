@@ -8,7 +8,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { bolumSorgusu, type BolumSuzgeci as BolumSecimi } from "@/lib/perakende/depo-bolumu";
-import { bolumPayiAdi, DEPO_BOLUMU_METINLERI } from "@/lib/perakende/depo-bolumu-metin";
+import { bolumPayiAdi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { yerSorgusu, type YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { belgeYolu, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
@@ -96,7 +96,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
   const sayac = veri.sayaclar;
   const dm = icDepoMetinleri(b.dil).yer;
   const yerAdi = (id: number | null, ad: string) => (id === null ? dm.magaza : ad);
-  const bm = DEPO_BOLUMU_METINLERI(b.dil);
+  const bm = depoBolumuMetinleri(b.dil);
   const bolum = veri.bolum;
   const seciliYer = veri.yer === "tumu" ? null : veri.yerler.find((y) => y.id === veri.yer);
   const yerSecimi = veri.yerler.length ? (

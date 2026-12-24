@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
+import { okutmaDeposu } from "@/lib/perakende/depo-bolumu";
+import { depoBolumuMetinleri, depoBolumuHataKodu, type DepoBolumuHataKodu } from "@/lib/perakende/depo-bolumu-metin";
 import { depoHataKodu, icDepoMetinleri, type DepoHataKodu } from "@/lib/perakende/ic-depo-metin";
 import { fisAcmaHatasi, fisFormEksigi, nedenNotuZorunlu, type FisAcmaHatasi, type FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
@@ -28,14 +30,14 @@ import { Uyari } from "./sayim-bitir";
  *
  * İç depolar (`depolar`: sunucunun depoSecenekleri'si; boşsa seçim HİÇ çizilmez, form bugünkü gibi): mal kabulde "Giriş yeri",
  * çıkışta "Çıkış yeri"; ilk seçenek Mağaza (varsayılan). Depo transferi: "Nereden" ve "Nereye" (Mağaza ve etkin depolar; ikisi
- * aynı olamaz) ve isteğe bağlı not. Depo cümleleri (arşivde, kasa eski, iç depolar kapalı) şubenin dilinde
+ * aynı olamaz) ve isteğe bağlı not. Okutmaların anlattığı deponun bölümü varsa (`bolumler`) isteğe bağlı "Bölüm": okutmalar onunla başlar. Depo cümleleri (arşivde, kasa eski, iç depolar kapalı) şubenin dilinde
  */
 type Eksik = FisAcmaHatasi | "kaynak_sec" | "neden_sec";
 
 /** Yer seçiminin değeri: "" Mağaza, öbürü depo kimliği */
 const yerOf = (v: string): number | null => (v === "" ? null : Number(v));
 
-export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [] }: { tur: FisTuru; sube: string; dil: SubeDili; ulke: Ulke; numune: boolean; depolar?: readonly { id: number; ad: string }[] }) {
+export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumler = {} }: { tur: FisTuru; sube: string; dil: SubeDili; ulke: Ulke; numune: boolean; depolar?: readonly { id: number; ad: string }[]; bolumler?: Readonly<Record<number, readonly { id: number; ad: string }[]>> }) {
   const fm = fisMetinleri(dil);
   const tm = fm.tur[tur];
   const router = useRouter();
@@ -49,19 +51,27 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [] }: { tur
   const [yer, setYer] = useState("");
   const [hedef, setHedef] = useState(depolar[0] ? String(depolar[0].id) : "");
   const [depoHata, setDepoHata] = useState<DepoHataKodu | null>(null);
+  const [bolum, setBolum] = useState("");
+  const [bolumHata, setBolumHata] = useState<DepoBolumuHataKodu | null>(null);
   const [bekliyor, basla] = useActionTransition();
   const dm = icDepoMetinleri(dil);
+  const bm = depoBolumuMetinleri(dil);
+  /** Okutmaların anlattığı deponun bölümleri; seçim başka deponunsa geçersizdir */
+  const bolumDeposu = depolar.length ? okutmaDeposu({ tur, depoId: yerOf(yer), hedefDepoId: tur === "transfer" ? yerOf(hedef) : null }) : null;
+  const yerBolumleri = (bolumDeposu === null ? null : bolumler[bolumDeposu]) ?? [];
+  const seciliBolum = yerBolumleri.find((b) => String(b.id) === bolum) ?? null;
+  const bolumAlani = () => (seciliBolum ? { bolum: seciliBolum.id } : {});
 
   /** Yer alanı yalnız seçilmiş bir depoyken gider (deposuz belge bugünküyle aynı) */
   const yerAlani = () => (depolar.length && yerOf(yer) != null ? { depo: yerOf(yer) } : {});
   const girdi = () => {
     switch (tur) {
       case "mal_kabul":
-        return { tur, kaynakTur: kaynak, kaynakNo: kaynak === "duzeltme" ? null : no.trim() || null, tedarikciAdi: kaynak === "duzeltme" ? null : tedarikci.trim() || null, not: not.trim() || null, ...yerAlani() };
+        return { tur, kaynakTur: kaynak, kaynakNo: kaynak === "duzeltme" ? null : no.trim() || null, tedarikciAdi: kaynak === "duzeltme" ? null : tedarikci.trim() || null, not: not.trim() || null, ...yerAlani(), ...bolumAlani() };
       case "cikis":
-        return { tur, neden, not: not.trim() || null, ...yerAlani() };
+        return { tur, neden, not: not.trim() || null, ...yerAlani(), ...bolumAlani() };
       case "transfer":
-        return { tur, depo: yerOf(yer), hedefDepo: yerOf(hedef), not: not.trim() || null };
+        return { tur, depo: yerOf(yer), hedefDepo: yerOf(hedef), not: not.trim() || null, ...bolumAlani() };
       default: {
         const yok: never = tur;
         return yok;
@@ -93,7 +103,9 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [] }: { tur
       if (r.ok) router.push(belgeYolu(tur, r.data.id));
       else {
         const dk = depoHataKodu(r.error);
+        const bk = depoBolumuHataKodu(r.error);
         if (dk) setDepoHata(dk);
+        else if (bk) setBolumHata(bk);
         else setHata(fisAcmaHatasi(r.error));
       }
     } catch {
@@ -104,6 +116,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [] }: { tur
   const gonder = (uyariGecildi = false) => {
     setHata(null);
     setDepoHata(null);
+    setBolumHata(null);
     if (!uyariGecildi) setAyni(null);
     basla(() => ac(uyariGecildi));
   };
@@ -138,7 +151,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [] }: { tur
   const noHatasi = alanHatasi(["ithalat_no", "fatura_no"]);
   const tedarikciHatasi = alanHatasi(["tedarikci"]);
   const notHatasi = alanHatasi(["duzeltme_notu", "kayip_notu", "diger_notu"]);
-  const genelHata = depoHata ? dm.hata[depoHata] : hata && !noHatasi && !tedarikciHatasi && !notHatasi ? fm.formHatasi(hata) : null;
+  const genelHata = depoHata ? dm.hata[depoHata] : bolumHata ? bm.hata[bolumHata] : hata && !noHatasi && !tedarikciHatasi && !notHatasi ? fm.formHatasi(hata) : null;
 
   /** Yer seçimi (Mağaza ve etkin depolar) */
   const yerSecimi = (id: string, etiket: string, deger: string, sec: (v: string) => void) => (
@@ -149,6 +162,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [] }: { tur
         onChange={(e) => {
           sec(e.target.value);
           setDepoHata(null);
+          setBolumHata(null);
         }}
         className={cn(fieldControl, "h-11")}
         data-yer-secimi={id}
@@ -162,6 +176,23 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [] }: { tur
       </select>
     </Alan>
   );
+
+  /** Varsayılan bölüm: yalnız okutmaların anlattığı deponun bölümü varken */
+  const bolumSecimi = yerBolumleri.length ? (
+    <Alan etiket={bm.secici.varsayilan} hata={null} id="fis-bolum">
+      <select id="fis-bolum" value={seciliBolum ? bolum : ""} onChange={(e) => setBolum(e.target.value)} aria-describedby="fis-bolum-ipucu" className={cn(fieldControl, "h-11")} data-bolum-secimi="">
+        <option value="">{bm.bolumsuz}</option>
+        {yerBolumleri.map((b) => (
+          <option key={b.id} value={String(b.id)}>
+            {b.ad}
+          </option>
+        ))}
+      </select>
+      <p id="fis-bolum-ipucu" className="text-xs text-ink-mute">
+        {bm.secici.varsayilanIpucu}
+      </p>
+    </Alan>
+  ) : null;
 
   return (
     <form
@@ -177,6 +208,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [] }: { tur
         <div className="flex flex-col gap-4" data-barkod-yok="">
           {yerSecimi("fis-nereden", fm.yerSoru.nereden, yer, setYer)}
           {yerSecimi("fis-nereye", fm.yerSoru.nereye, hedef, setHedef)}
+          {bolumSecimi}
         </div>
       ) : tur === "mal_kabul" ? (
         <fieldset className="flex flex-col gap-3">
@@ -233,7 +265,12 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [] }: { tur
         </div>
       ) : null}
 
-      {tur !== "transfer" && depolar.length ? <div data-barkod-yok="">{yerSecimi("fis-yer", fm.yerSoru[tur], yer, setYer)}</div> : null}
+      {tur !== "transfer" && depolar.length ? (
+        <div className="flex flex-col gap-4" data-barkod-yok="">
+          {yerSecimi("fis-yer", fm.yerSoru[tur], yer, setYer)}
+          {bolumSecimi}
+        </div>
+      ) : null}
 
       {(tur === "mal_kabul" && kaynak) || (tur === "cikis" && neden) || tur === "transfer" ? (
         <div data-barkod-yok="">

@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
 import type { BolumSuzgeci } from "@/lib/perakende/depo-bolumu";
-import { DEPO_BOLUMU_METINLERI } from "@/lib/perakende/depo-bolumu-metin";
+import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import type { YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
@@ -171,7 +171,7 @@ function yerVeBolum(yer: Awaited<ReturnType<typeof stokOzetiOku>>["yer"], dil: s
   const ad = yer.yerler.find((y) => y.id === yer.yer)?.ad ?? null;
   const secili = yer.bolum ? yer.bolum.secili : "tumu";
   if (ad === null || secili === "tumu") return ad;
-  return `${ad}, ${secili === null ? DEPO_BOLUMU_METINLERI(dil).bolumsuz : (yer.bolum!.bolumler.find((b) => b.id === secili)?.ad ?? "")}`;
+  return `${ad}, ${secili === null ? depoBolumuMetinleri(dil).bolumsuz : (yer.bolum!.bolumler.find((b) => b.id === secili)?.ad ?? "")}`;
 }
 
 /**

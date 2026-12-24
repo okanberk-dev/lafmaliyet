@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 
 import type { BolumPayi } from "@/lib/perakende/depo-bolumu";
-import { bolumPayiAdi, DEPO_BOLUMU_METINLERI } from "@/lib/perakende/depo-bolumu-metin";
+import { bolumPayiAdi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { miktarMetni } from "@/lib/perakende/urun-ekrani";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  */
 
 export function BolumPaylari({ paylar, dil, yerel }: { paylar: readonly BolumPayi[]; dil: SubeDili; yerel: string }) {
-  const m = DEPO_BOLUMU_METINLERI(dil);
+  const m = depoBolumuMetinleri(dil);
   return (
     <span data-bolum-paylari="">
       {paylar.map((p, i) => (
@@ -32,7 +32,7 @@ export function EksiBolumsuzNotu({ paylar, dil }: { paylar: readonly BolumPayi[]
   if (!paylar.some((p) => p.id === null && p.miktar < 0)) return null;
   return (
     <span className="block text-xs text-bad" data-bolumsuz-eksi="">
-      {DEPO_BOLUMU_METINLERI(dil).eksi}
+      {depoBolumuMetinleri(dil).eksi}
     </span>
   );
 }

@@ -61,7 +61,7 @@ export function depoBolumuHataKodu(metin: string | null | undefined): DepoBolumu
 /** Bölüm ekranının hata metni: bölüm ya da depo cümlesi şubenin dilinde, tanınmayan cümle olduğu gibi */
 export function depoBolumuHatasi(dil: string | null | undefined, metin: string | null | undefined): string {
   const b = depoBolumuHataKodu(metin);
-  if (b) return DEPO_BOLUMU_METINLERI(dil).hata[b];
+  if (b) return depoBolumuMetinleri(dil).hata[b];
   const d = depoHataKodu(metin);
   if (d) return icDepoMetinleri(dil).hata[d];
   return metin || icDepoMetinleri(dil).genelHata;
@@ -138,7 +138,7 @@ export interface DepoBolumuMetinleri {
   };
 }
 
-export const DEPO_BOLUMU_METINLERI = katalog<DepoBolumuMetinleri>("depo bölümü", {
+export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü", {
   tr: {
     hata: {
       yok: BOLUM_YOK,
