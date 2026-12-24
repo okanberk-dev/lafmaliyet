@@ -626,7 +626,8 @@ değişti", kasadaysa kasa yeniden çeker), kasaya `acilis: true` diye gider. Sa
 önce Saymaya devam. Elle geri çevrilmez. İşlem geçmişi: "Stok sayımı açılış sayımına çevrildi". Göç yok (sütun zaten vardı).
 
 **Deneme kipi.** Kasanın deneme kipinde uyguladığı sayım "uygulanmış sayım" sayılmaz (`uygulanmisSayimVar`; Stok özeti ve kaçak
-raporuyla aynı koşul): deneme bitince açılış sayımı ve dosyadan yükleme açıktır, uyarı gerçek ilk sayımda çıkar. Kasanın deneme
+raporuyla aynı koşul): deneme bitince açılış sayımı ve dosyadan yükleme açıktır, uyarı gerçek ilk sayımda çıkar. Denemenin ne
+zaman bitirileceği: §15 › Deneme sürerken uyarı (stoğu koruyan kasa sürümü beklenir). Kasanın deneme
 kipinde hesapladığı sayımda (`egitim`) uyarı ve çevirme yok, sunucu da çevirmez; ekranda deneme kipi uyarısı kalır.
 
 **İkinci açılış sayımı olmaz.** Geri çekilen sayımın geç "uygulandı"sı, bu arada açılan ya da çevrilen açılış sayımından sonra
@@ -797,7 +798,7 @@ burada yalnız ayrılanlar yazılıdır. Binlerce satırlık belge için göç 0
 | taslak çıkış, okutması var | yetkiliye Onay bekliyor, personele Hazırlanıyor |
 | onaylandı | Kasaya gidiyor (kasa uygulayana dek yetkili geri çekebilir) |
 | uygulandı | Uygulandı (belgede "Kasa uyguladı: stok güncellendi"; uygulanmayan satırlar belgede) |
-| uygulandı, kasa deneme kipinde (`egitim`) | Eğitimde uygulandı (belgede "Kasa eğitimde uyguladı: gerçek stok değişmedi" ve deneme notu; sözleşme › Eğitim) |
+| uygulandı, kasa deneme kipinde (`egitim`) | Eğitimde uygulandı (belgede "Kasa eğitimde uyguladı: gerçek stok değişmedi" ve deneme notu, §15 › Deneme sürerken uyarı; sözleşme › Eğitim) |
 | iptal, geri çekildi | nedeniyle |
 
 İptal düğmesi belgenin türüyle: "Mal kabulü iptal et" / "Cancel receipt", "Çıkışı iptal et" / "Cancel removal". Uzun belge
@@ -1158,6 +1159,37 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
   deneme özeti varken görünür, sarı uyarıyla. Gerçek özet gelince kasa deneme bakiyelerini siler; deneme sekmesinde kalan
   sayfa yenilenince genel "özet yok" yerine "Kasanın deneme kipinde özeti yok" der ve Gerçek stok sekmesini gösterir
   (`ozetYokDurumu`). Gerçek özet yok ama deneme özeti varsa Gerçek stok sekmesi "Kasa henüz gerçek stok özeti göndermedi" der.
+
+### Deneme sürerken uyarı
+
+Kasa denemedeyken Stok özeti'nin üstünde ve sayımın onay adımında (kartta ve pencerede) yazar: "Denemeyi henüz bitirmeyin: stoğu
+koruyan kasa sürümünü bekleyin" / "Don't finish the trial yet: wait for the till version that keeps the stock". Yalnız metindir:
+onay, düğmeler ve belgeler bugünkü gibi çalışır.
+
+- **Kural** (`src/lib/perakende/deneme-uyarisi.ts`, `denemeUyarisiOf`; saf): şubenin mağaza stoğu açık, kasanın son bildirimi
+  deneme kipinden ve kasanın son bildirdiği sözleşme seviyesi 4'ün (`STOK_KORUYAN_SEVIYE`) altında. Bilinmeyen seviye de uyarır.
+- **Deneme nereden bilinir** (`denemeUyarisiOku`, `src/server/perakende/deneme-uyarisi.ts`): yeni alan yok. Panelin sakladığı stok
+  özetleri, sayım sonuçları ve uygulanmış belgelerin deneme işareti; en yenisi geçer. Gerçek kullanımın ilk bildirimi (gün sonu
+  özeti ya da uygulanan belge) ve `deneme_bitti` uyarıyı kaldırır. Yeni kasa denemede bildirince uyarı yeniden çıkar.
+- **Hangi kasa** (`bildirimKaniti`, `src/lib/perakende/deneme-uyarisi.ts`): aynı şubede iki kasa sunucusu bildirim gönderebilir.
+  Şubenin kasa kaydındaki kimlik (`readKasaKaydi`) kasanın bağlanırken gönderdiğidir; stok bildirimlerinin kimliğini kasa ilk belge
+  çekiminde ayrıca sabitler. İkisi farklı olabilir: kayıtla eşleşmeyen bildirim başka kasadan geldi sayılmaz.
+  - Kayıttaki kimlikle en az bir bildirim varsa yalnız o kasanın özetleri ve belgeleri sayılır: öteki kasanın gün sonu uyarıyı ne
+    açar ne kapatır. Kimliği serbest bırakmayla silinen belge de sayılır.
+  - Yoksa (kimlikler farklı, kasa serbest ya da kimliğini bildirmemiş) bütün bildirimler sayılır. Kasa kaydının anından sonra gelen
+    deneme bildirimini yalnız aynı kasanın gerçek bildirimi ya da bitişi kapatır; kayıttan öncekini herhangi bir kasanınki (yerine
+    yeni kasa bağlanmıştır). Kayıt yokken en yeni bildirim geçer.
+  - Kural uyarıdan yana yanılır: bağlandıktan sonra denemede bildirip kapatılan ikinci kasanın uyarısı, kasa yeniden bağlanıp
+    gerçek kullanımda bildirene kadar kalabilir.
+
+  Özet tablosunda kip başına tek satır vardır, öteki kasa üstüne yazabilir;
+  belgeler bu yüzden ayrıca kanıttır. Silinen deneme özetinin satırı, silen kasanın kimliğini taşır. Seviye şube başınadır
+  (bağlantı sorusu kasa kimliği taşımaz).
+- Kafede ve stoğu kapalı mağazada sorgu yok. Onay adımındaki uyarıyı yalnız `stok.onay` sahibi görür.
+- Denemede uygulanmış mal kabul, çıkış ve transferin notu, kasa hâlâ denemedeyken belgeyi yeniden girmemeyi ve beklemeyi söyler;
+  kasa gerçek kullanımdayken eski not kalır. Deneme kipinde hesaplanan sayımın notu ve açılış sayımının reddi denemenin
+  bitmesinden söz etmez.
+- Testler: `tests/deneme-uyarisi.test.ts`, `tests/deneme-uyarisi-db.test.ts`.
 
 ### Süzgeç, arama, sayfa
 

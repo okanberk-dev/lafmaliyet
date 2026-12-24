@@ -260,7 +260,8 @@ export async function kasaOzetiYaz(
     const depoBakiyeleri = g.depoBakiyeleri ? (await subeninDepoBakiyeleri(tx, subeId, g.depoBakiyeleri)).filter(([, , q]) => q !== 0) : null;
     await yaz(g.egitim, { an: g.an, neden: g.neden, gun: g.gun ?? null, bakiyeler, depoBakiyeleri, disarida: g.disarida ?? 0 });
     if (!g.egitim && deneme?.bakiyeler) {
-      await tx.update(o).set({ bakiyeler: null, depoBakiyeleri: null, updatedAt: simdi }).where(and(eq(o.branchId, subeId), eq(o.egitim, true)));
+      // Kimlik, özeti silen kasanınki olur (`deneme_bitti` satırındaki gibi): biten, gerçek özeti gönderen kasanın denemesidir
+      await tx.update(o).set({ bakiyeler: null, depoBakiyeleri: null, kasaKimligi: g.kasa, updatedAt: simdi }).where(and(eq(o.branchId, subeId), eq(o.egitim, true)));
     }
     const ne = g.neden === "gun_sonu" ? `gün sonu${g.gun ? ` ${g.gun}` : ""}` : "belge uygulaması";
     await gecmis(g.egitim ? "Kasa deneme stok özetini gönderdi" : "Kasa stok özetini gönderdi", `${ne}: ${bakiyeler.length} ürün${g.disarida ? `, ${g.disarida} ürün perakende kimliksiz` : ""}${!g.egitim && deneme?.bakiyeler ? "; deneme özeti silindi" : ""}`);

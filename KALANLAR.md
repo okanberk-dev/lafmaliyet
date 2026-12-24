@@ -106,6 +106,11 @@ stok yapar, sayımların beklenen miktarını düzeltir, uygulanmamış deneme s
 3 söyler: kasa henüz bu uçlara gitmez, ekranlar aynı (`docs/MAGAZA-STOK-SOZLESME.md` › Denemenin devri). Sıradakiler: gerçek
 olan depo belgelerinin bölümlere ayrılması (`gercek_oldu_at` ile bulunur), sonra ekran metinleri ve seviyenin duyurulması; kasa tarafı kasa deposunda.
 
+**İncelemede (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve
+stoğu koruyan bitişi henüz bilmeyen mağazada Stok özeti ve sayım onayı denemeyi bitirmeden beklemeyi, denemede uygulanmış belge
+yeniden girilmemesini söyler. Onay değişmez. Kural `docs/MAGAZA-STOK.md` › Deneme sürerken uyarı. Sırada: kasa seviye 4'ü konuşunca
+aynı işleve (`denemeUyarisiOf`) onun cümlesi eklenir.
+
 **Birleşti (24 Aralık): A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
 yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;
 kapalıyken dosya bayt bayt aynı. Ürün formu fiyat düşürülünce eski fiyatı liste fiyatına yazmayı önerir. Kural

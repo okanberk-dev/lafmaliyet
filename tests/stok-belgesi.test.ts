@@ -504,6 +504,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Stok özeti (KP-24a): kasanın gerçek ya da deneme özeti (stokOzeti), son onaylı ya da uygulanmış sayımın anı ve açılış
     // sayımı yapıldı mı (yalnız okur; belgeye yazmaz; yalnız stok.onay, kafede ve "Tümü"de mağaza kapısı inmez)
     "src/server/perakende/stok-ozeti.ts",
+    // Deneme sürerken uyarı: kasanın bildirimlerinin deneme işareti ve anı (yalnız okur; belgeye yazmaz; kafede ve stoğu kapalı
+    // mağazada sorgu yok: tests/deneme-uyarisi-db.test.ts)
+    "src/server/perakende/deneme-uyarisi.ts",
     // Stok özetini indirme (Listeyi indir): eylem ve başlıktaki düğme yalnız eylemin adıyla (magazaStokOzetiDosyasi) bulucunun
     // tablo kalıbına uyar; tabloyu ve belgenin veri katmanını okumazlar, listeyi yukarıdaki veri katmanının stokOzetiDosyasi'sı
     // okur (yalnız okur; kapı stok.onay, kafede, "Tümü"de ve stok özelliği kapalı şubede inmez: tests/magaza-stok-ozeti-db.test.ts)

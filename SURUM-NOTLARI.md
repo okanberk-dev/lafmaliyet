@@ -8,6 +8,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Panel, mağazada deneme sırasında yapılan sayımları ve mal kabulleri deneme bitince gerçek stok olarak devralmaya hazır: yalnız deneme satışları silinir, sayımın beklenen miktarı ve farkı buna göre düzeltilir. Kasanın bunu kullanan sürümü gelince açılacak; o güne kadar ekranlarda bir şey değişmez.
 
+## 0.152.1 (24 Aralık 2026)
+
+- Mağazanın kasası denemedeyken Stok özeti ve sayım onayı artık denemeyi henüz bitirmemenizi, stoğu koruyan kasa sürümünü beklemenizi söylüyor. Onay ve belgeler önceki gibi çalışır; kafelerde bir şey değişmez.
+- Denemede uygulanmış mal kabul, stok çıkışı ve depo transferi, kasa hâlâ denemedeyken belgeyi yeniden girmemenizi söylüyor.
+
 ## 0.152.0 (24 Aralık 2026)
 
 - Panelin otomatik tam yedeği artık haftada bir değil, her sabah alınıyor. Son 14 yedek ve son 8 haftanın birer yedeği saklanır; Ayarlar › Yedek'ten parolanızla indirebilirsiniz.

@@ -382,6 +382,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/perakende/stok-kasa.ts",
     // Denemenin devri: düzeltilen ürünün şubenin olduğu ve arşiv satırının barkodu katalogdan
     "src/server/perakende/stok-devir.ts",
+    // Deneme sürerken uyarı: kasanın bildirimlerinin deneme işareti ve anı; ürün ve katalog okumaz, yalnız mağaza (kafede sorgu yok)
+    "src/server/perakende/deneme-uyarisi.ts",
     // Belgenin kasaya giden biçimi: satırın barkodu ve stok kodu katalogdan (liste yazar; bitir, tamamla ve onay boyunu
     // denetler; yalnız mağaza belgesi için çağrılır)
     "src/server/perakende/stok-kasa-cikti.ts",

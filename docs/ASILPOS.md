@@ -2301,7 +2301,8 @@ alanların kasadaki karşılığı o belgenin §7'sinde). Kataloğunda ürün ol
 Sahibin isteği ([planlar/istek-28-kasim.md](planlar/istek-28-kasim.md) › C; tasarım
 [planlar/kasa-acilis-ve-asil-yonetici.md](planlar/kasa-acilis-ve-asil-yonetici.md) › P-B2): yeni kurulan kasa deneme
 modunda açılır; "Denemeyi bitir, gerçek kullanıma başla" derken **asıl yöneticinin Asil yönetim paneli hesabıyla** girilir, şube
-seçilir, kasa şubeye bağlanır ve ilk personelin PIN'leri kasaya iner. **Kasası kurulu şube kasadan seçilemez**
+seçilir, kasa şubeye bağlanır ve ilk personelin PIN'leri kasaya iner. Mağaza stoğu açık şubede deneme, stoğu koruyan kasa sürümü
+gelmeden bitirilmez; panel bunu Stok özeti'nde ve sayımın onayında yazar. **Kasası kurulu şube kasadan seçilemez**
 ("Kurulu: değiştirmek için Yönetim konsolu"); kasadan devralma yoktur. Bilgisayar değişecekse önce Yönetim konsolu ›
 Şubeler ve kasalar › **Kasayı serbest bırak** (yalnız orada; K-C). Kasaya giden metinler adres
 yazmaz, "Yönetim konsolu" der (28 Kasım 2026). Göç yok: yeni veri `integration_state`'te ve imzalı kısa ömürlü

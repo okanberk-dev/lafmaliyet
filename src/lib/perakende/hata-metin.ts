@@ -259,7 +259,7 @@ export const magazaHata = katalog("mağaza hataları", {
         yalnizSayim: "Yalnız sayım açılış sayımına çevrilir",
         zaten: "Bu zaten açılış sayımı",
         cevrilemez: her(BELGE_ADLARI.durum.tr, (d) => `Sayım ${d}: açılış sayımına çevrilemez`),
-        deneme: "Kasa deneme kipinde: açılış sayımı deneme bitince yapılır",
+        deneme: "Kasa bu sayımı deneme kipinde hesapladı: açılış sayımına çevrilemez",
         evetHayir: "Açılış sayımı evet ya da hayır olmalı",
       },
       gecis: {
@@ -566,7 +566,7 @@ export const magazaHata = katalog("mağaza hataları", {
         yalnizSayim: "Only a stock count can be made the opening count",
         zaten: "This is already the opening count",
         cevrilemez: her(BELGE_ADLARI.durum.en, (d) => `The stock count is ${d}: it can't be made the opening count`),
-        deneme: "The till is in training mode: do the opening count once training ends",
+        deneme: "The till worked this count out in training mode: it can't be made the opening count",
         evetHayir: "Opening count must be yes or no",
       },
       gecis: {

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Checkbox } from "@/components/ui/form";
+import type { DenemeUyarisi as DenemeUyariTuru } from "@/lib/perakende/deneme-uyarisi";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type BilinmeyenKodlar, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { magazaHata } from "@/lib/perakende/hata-metin";
@@ -18,6 +19,7 @@ import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { stokSayiminiOnayla } from "@/server/actions/stok-belgesi";
 
+import { DenemeUyarisi } from "./deneme-uyarisi";
 import { SayimEylemleri } from "./sayim-eylemleri";
 import { BilinmeyenKodUyarisi, genelMetin, Uyari } from "./sayim-bitir";
 
@@ -25,7 +27,7 @@ import { BilinmeyenKodUyarisi, genelMetin, Uyari } from "./sayim-bitir";
  * Onay (KP-48b; yalnız `stok.onay`, incelemede): kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçimi zorunlu
  * (varsayılan YOK; seçilmeden düğme kapalı, sunucu da reddeder). Pencere "Onay geri alınmaz; kasa uygulamadan önce geri
  * çekebilirsiniz" der ve özeti gösterir: stoğu değişecek ürün, sıfırlanacak ürün, eksik ve fazla adet. Kasa eğitim kipindeyse
- * uyarır. Farkın para değeri (KP-24b) yalnız yöneticide: özet `deger` taşıyorsa (veri katmanı yalnız yöneticiye koyar) ve
+ * uyarır; kasa denemedeyse (`denemeUyari`) denemeyi bitirmeden beklemeyi de söyler (onayı durdurmaz). Farkın para değeri (KP-24b) yalnız yöneticide: özet `deger` taşıyorsa (veri katmanı yalnız yöneticiye koyar) ve
  * `para` verildiyse pencere eksiğin, fazlanın ve net değeri (yalnız fark), Sıfırla seçiliyse sıfırlanacakların değerini ve
  * sıfırlama dahil net değeri (işlem geçmişinin "net"iyle aynı anlam), maliyeti girilmemiş ürün sayısını gösterir (ikisi de
  * önceden hesaplı; seçim istemcide). Müdürün penceresi değersiz haliyle aynı. Mağazada uygulanmış sayım yokken açılış sayımı
@@ -59,6 +61,7 @@ export function SayimOnayPaneli({
   acilisDegil = false,
   bilinmeyen,
   bosalacakBolumler = [],
+  denemeUyari,
 }: {
   belgeId: number;
   surum: number;
@@ -72,6 +75,8 @@ export function SayimOnayPaneli({
   bilinmeyen?: BilinmeyenKodlar;
   /** Onayla sıfırlanacak depo bölümleri */
   bosalacakBolumler?: readonly { ad: string; urun: number; adet: number }[];
+  /** Kasa denemedeyken kartta ve pencerede yazılan uyarı */
+  denemeUyari?: DenemeUyariTuru;
 }) {
   const om = onayMetinleri(dil);
   const router = useRouter();
@@ -127,6 +132,7 @@ export function SayimOnayPaneli({
         {om.onayBaslik}
       </h2>
       {egitim ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
+      {denemeUyari ? <DenemeUyarisi tur={denemeUyari} dil={dil} /> : null}
       {kasa !== "destekliyor" ? <Uyari ton="warn">{om.kasaStok[kasa]}</Uyari> : null}
       {ozet.hicbiriKasadaYok ? (
         <div className="flex flex-col gap-2" data-hicbiri-kasada-yok="">
@@ -217,6 +223,7 @@ export function SayimOnayPaneli({
           ) : null}
           <BilinmeyenKodUyarisi bilinmeyen={bilinmeyen} dil={dil} />
           {egitim ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
+          {denemeUyari ? <DenemeUyarisi tur={denemeUyari} dil={dil} /> : null}
           {hata ? (
             <Uyari ton="bad" alert>
               {hata.kod === "genel" && !hata.metin ? genelMetin(dil) : om.hata(hata)}
