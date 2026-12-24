@@ -112,7 +112,7 @@ test("sistem uyarıları İngilizce: günlük işler, kota ve hata kaydı", () =
   const ileti = "Sabah e-postası: alıcının adresi geri döndü";
   const sorun = (message: string | null, dil: Dil) => emailProblems({ now: SIMDI, mode: "watchdog", runs: [kosu("gunluk", "error", message)] as never, watchSince: "2026-01-01T00:00:00Z", syncedToday: false, dil })[0].body;
   assert.deepEqual([sorun(ileti, "tr"), sorun(ileti, "en"), sorun("İş yarıda kaldı", "en"), sorun(null, "en")], [ileti, "The details are in the panel", "The job stopped halfway", "Unknown error"]);
-  ingilizceIleti("iletisi Türkçe iş", renderSystemAlert([{ key: "k", title: "Job", body: sorun(ileti, "en") }], BUGUN, undefined, "en"));
+  ingilizceIleti("iletisi Türkçe iş", renderSystemAlert([{ title: "Job", body: sorun(ileti, "en") }], BUGUN, undefined, "en"));
   const zil = (runs: object[], dil: Dil) => systemAlerts({ production: true, cronSecret: true, now: SIMDI, parasutSyncErrorAt: null, runs, health: { parasut: jobHealth("parasut", runs as never, SIMDI, { watchSince: "2026-01-01T00:00:00Z" }), gunluk: jobHealth("gunluk", runs as never, SIMDI, { watchSince: "2026-01-01T00:00:00Z" }) }, dil } as Parameters<typeof systemAlerts>[0]);
   const bugun = (job: string, id: number) => ({ ...kosu(job, "error", ileti), id, startedAt: "2026-12-04T05:05:00.000Z" });
   const isler = [bugun("gunluk", 1), bugun("parasut", 2), bugun("kontrol", 3)];

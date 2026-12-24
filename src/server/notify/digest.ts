@@ -31,7 +31,7 @@ import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data
 import { loadCariIndex, type CariIndex } from "@/server/data/cari";
 import { branchWhere, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { getDb, schema as s } from "@/server/db";
+import { getDb, schema as s, type DB } from "@/server/db";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { kiskac, ortakGorunur, satirGorunur } from "@/server/kapsam-kosulu";
 import { latestParasutRun } from "@/server/jobs/runs";
