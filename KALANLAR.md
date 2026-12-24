@@ -66,6 +66,8 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**Yapılıyor: `panel-prova-duzelt` (mağaza, açılış provasının bulguları, göç yok).** Mağazanın Satışlar'ında indirimi iki kez düşen yanlış uyarı, deneme e-postasının gerçek gün sonu e-postasıyla aynı olması, İngilizce Kasa raporu'nda kalan Türkçe sözler, mağazada kafe sözleri (geçiş günü onayı, Kontrol listeleri yolu, Kasa raporu yardımı), iptal edilen mal kabulün okutmaları. Önceki dilim `dil-gunluk` (#615, 0.146.0) 24 Aralık'ta birleşti.
+
 **Dalda, birleşmeyi bekliyor: `dil-gunluk` (#615, 0.146.0, göç yok).** Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri
 ve avansları, Karaoke ve doluluğu, Ödemeler, Nakit planı, Aylık harcamalar, İşçilik / ciro ve personelin Yardım'ı kişinin
 dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişiklik yok. Bilerek Türkçe kalan: hazır ödeme
