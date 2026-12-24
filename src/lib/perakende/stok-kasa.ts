@@ -32,11 +32,19 @@ export const STOK_SOZLESME_SEVIYESI = 4;
 export const DEVIR_SEVIYESI = 4;
 
 /**
- * Kasanın denemede uyguladığı belgeler deneme bitince gerçek stok olur mu: kasanın bildirdiği ve panelin duyurduğu seviyenin
- * küçüğü devri biliyorsa. Seviye bilinmiyorsa (null) hayır
+ * Kasa denemeyi şimdi bitirse belgeleri devredebilir mi: kasanın bildirdiği ve panelin duyurduğu seviyenin küçüğü devri biliyorsa.
+ * Yalnız denemesi süren kasanın uyarısı buna bakar (`kalir`, `bekle`). Seviye bilinmiyorsa (null) hayır
  */
 export function devirSeviyesinde(seviye: number | null | undefined, panel: number = STOK_SOZLESME_SEVIYESI): boolean {
   return typeof seviye === "number" && Math.min(seviye, panel) >= DEVIR_SEVIYESI;
+}
+
+/**
+ * Kasanın sürümü denemede uyguladığı belgeleri korur mu, kasanın kendi bildirdiği seviyeyle: panelin duyurusu sonradan 3'e inse de
+ * bu kasa belgeleri atarak bitirdiği denemeyi `deneme_bitti` özetiyle bildirir. Seviye bilinmiyorsa (null) hayır
+ */
+export function kasaDevirli(seviye: number | null | undefined): boolean {
+  return typeof seviye === "number" && seviye >= DEVIR_SEVIYESI;
 }
 
 /** Çıkış nedeni `numune`'un sözleşme seviyesi (sözleşme › Sürüm uyumu) */
@@ -156,6 +164,29 @@ export function kasaStokDurumu(kayit: { seviye: number | null } | null): KasaSto
 
 /** Kasanın son bildirdiği seviyenin kaydı: integration_state › `pos_kasa_stok:<şube>` = `{ seviye, at }` */
 export const kasaStokKey = (branchId: string) => `pos_kasa_stok:${branchId}`;
+
+/**
+ * Şubenin kasalarının stok kimlikleri: integration_state › `pos_kasa_stok_kimlik:<şube>` = `{ "<kasa kimliği>": { cekim, bitti } }`.
+ * `cekim`: kasanın belge listesini son çektiği an; `bitti`: kasanın denemesini stoğu sıfırlayarak bitirdiği an (`deneme_bitti` özeti)
+ */
+export const kasaStokKimlikKey = (branchId: string) => `pos_kasa_stok_kimlik:${branchId}`;
+
+/**
+ * Şubenin bugünkü kasası olabilecek stok kimlikleri (docs/MAGAZA-STOK.md › Deneme sürerken uyarı › Hangi kasa); null: ayırt
+ * edilemez, hepsi. Başka kasanın denemede uyguladığı belgeyi bugünkü kasa devralamaz, mal onda yoktur. `konusmalar`: kimlik başına
+ * belge çekimi, sonuç, uygulama ve özet anları. `kayit`: kasanın bağlanırken gönderdiği kimlik ve bağlandığı an.
+ *
+ * Kayıttaki kimlik konuştuysa o; yoksa bağlandıktan sonra konuşanlar. Bağlandıktan sonra henüz kimse konuşmadıysa hepsi: aynı kasa
+ * yeni kimlikle yeniden bağlanmış olabilir. Kayıt yokken en son konuşan
+ */
+export function bugunkuKasalar(konusmalar: readonly { kasa: string | null; an: Date | null }[], kayit: { kimlik: string | null; at: string } | null): ReadonlySet<string> | null {
+  const xs = konusmalar.flatMap((r) => (r.kasa !== null && r.an ? [{ kasa: r.kasa, an: r.an.getTime() }] : []));
+  if (kayit?.kimlik && xs.some((r) => r.kasa === kayit.kimlik)) return new Set([kayit.kimlik]);
+  const baglandi = kayit ? Date.parse(kayit.at) : NaN;
+  const son = Math.max(...xs.map((r) => r.an));
+  const kasalar = new Set(xs.filter((r) => (Number.isNaN(baglandi) ? r.an === son : r.an > baglandi)).map((r) => r.kasa));
+  return kasalar.size ? kasalar : null;
+}
 
 /** Kasaya gidecek belgede gösterilecek uyarı (destekliyorsa null) */
 export function kasaStokUyarisi(durum: KasaStokDurumu): string | null {

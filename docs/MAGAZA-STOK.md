@@ -43,7 +43,9 @@ Kasanın bildirimleri ayrı tabloya yazılmaz: her bildirimin tekrar anahtarı v
 hazırladığı) durur. KP-46b'nin tek göçü `drizzle/0131_magaza_stok_ozeti.sql` (yalnız ekleme): şube ve kip başına kasanın son
 stok özeti, **`magaza_stok_ozetleri`** (birincil anahtar şube ve eğitim; an, neden, iş günü, `[ürün, adet]` bakiyeleri,
 perakende kimliksiz ürün sayısı, kasa kimliği, tekrar anahtarı; şubeye `restrict` bağ). Kasanın bildirdiği stok seviyesi
-tabloya değil, bağlantı bilgilerinin anahtar-değer deposuna (`integration_state`, `pos_kasa_stok:<şube>`) yazılır.
+tabloya değil, bağlantı bilgilerinin anahtar-değer deposuna (`integration_state`, `pos_kasa_stok:<şube>`) yazılır; kasaların
+stok kimlikleri de orada durur (`pos_kasa_stok_kimlik:<şube>`: kimlik başına son belge çekimi ve denemenin temiz başlangıçla
+bittiği an).
 Göç `drizzle/0157_deneme_devri.sql` (yalnız ekleme) belgeye `gercek_oldu_at`'i ekler: denemede uygulanan belgenin gerçek stok
 sayıldığı an (§9 › Denemenin devri).
 
@@ -321,13 +323,20 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   (`duzeltmeleriIsle`), bir parçanın kasaya döndürdüğü sayımı onu anan parça önceki onayıyla geri alır (`devirdenGeriAl`);
   araya giren geç okutma ve barkod eşleşmesi saklanan onayı düşürmez (`devriTasi`), yalnız kişinin eylemi düşürür.
   İşlem geçmişine mesaj başına en çok bir satır, değişen bir şey yoksa hiç; adetler yazılmaz.
-- **Seviye duyurusunu geri almak:** `STOK_SOZLESME_SEVIYESI` 3 yazılır, başka değişiklik gerekmez. Kasa sonraki bağlantı
-  yanıtında seviye 3 konuşur; liste aynı biçimdedir. Uçlar 4 numaralı gövdeyi kabul etmeyi sürdürür (`seviyeGecerli`): kasanın
-  bekleyen bildirimleri yazılır, `gecis` kasada 4 yeniden duyurulana kadar bekler. Ekranlar seviye 3'ün metinlerine döner
-  (`devirSeviyesinde`: kasanın ve panelin küçüğü). Hiçbir belge silinmez, gerçek olmuş belge gerçek kalır.
   **Bölümler:** gerçek olan depo belgesi aynı işlemde bölümlerine ayrılır (§16 › Depo bölümleri, "Deneme bitince"); ayrımdaki
   hata devri geri almaz. Testler `tests/deneme-devri-db.test.ts` (`DENEME_DEVRI_TEST_DATABASE_URL`), `tests/devir-bolumleri-db.test.ts`
   (`DEVIR_BOLUMLERI_TEST_DATABASE_URL`) ve `tests/stok-kasa.test.ts`.
+- **Seviye duyurusunu geri almak:** `STOK_SOZLESME_SEVIYESI` 3 yazılıp yayımlanır, başka değişiklik gerekmez. Kasa sonraki bağlantı
+  yanıtında seviye 3 konuşur; liste aynı biçimdedir. Uçlar 4 numaralı gövdeyi kabul etmeyi sürdürür (`seviyeGecerli`): kasanın
+  bekleyen bildirimleri yazılır, `gecis` kasada 4 yeniden duyurulana kadar bekler. Hiçbir belge silinmez, gerçek olmuş belge gerçek
+  kalır.
+  - Denemesi süren kasada ekranlar "denemeyi henüz bitirmeyin"e döner (`devirSeviyesinde`: kasanın ve panelin küçüğü).
+  - Denemeyi bitirmiş ya da denemede belge uygulamış kasanın belgelerine kasanın **kendi** seviyesi karar verir (`kasaDevirli`):
+    seviye 4 bilen kasa stoğu korur, sıfırlayarak başlarsa `deneme_bitti` ile söyler. Devri bekleyen belge "yeniden girmeyin" demeyi
+    sürdürür, açılış sayımı kapalı kalır. Test `tests/devir-geri-alma-db.test.ts` (`DEVIR_GERI_ALMA_TEST_DATABASE_URL`).
+  - **Instant Rollback ile 0.157.0'dan önceki bir dağıtıma dönülmez.** O sürümler gövdede ve listede yalnız 1–3'ü tanır. Kasa konuşulan
+    seviyeyi bağlantı yanıtından öğrenir (yaklaşık 10 dakikada bir) ve kuyruktaki gövdede saklar: 4 numaralı bildirim 400 alır,
+    kasa 400'ü kalıcı sayıp o bildirimi bekletir. Sayım kasa adımında, uygulanmış belge "Kasaya gidiyor"da kalırdı ([DEPLOY.md](DEPLOY.md) §7).
 - **Özet:** şube başına kilitle yazılır (ilk özette de: aynı anahtarla eşzamanlı yeniden deneme tek kayıt); bakiyelere ve
   uygulandının bakiyelerine yalnız şubenin kataloğundaki ürünler girer. Özetin anı panelin saatinden 10 dakikadan çok ilerideyse
   400 `invalid` (`an`): kasanın saati bozuktur, kabul edilse sonraki özetler "eski an" sayılıp özet donardı. Uygulandının ileri
@@ -631,11 +640,13 @@ sayımında uyarı var, düğme yok. Okutmalar, durum ve kasanın hesapladığı
 değişti", kasadaysa kasa yeniden çeker), kasaya `acilis: true` diye gider. Sayım sürüyorsa dosyadan yükleme açılır; bitmişse
 önce Saymaya devam. Elle geri çevrilmez. İşlem geçmişi: "Stok sayımı açılış sayımına çevrildi". Göç yok (sütun zaten vardı).
 
-**Deneme kipi, kasa seviye 4'te.** Denemede uygulanan sayım deneme bitince kalır; bu yüzden "uygulanmış sayım"dır
+**Deneme kipi, kasa seviye 4'te** (kasanın kendi bildirdiği seviye; panelin duyurusu 3'e inse de aynı). Denemede uygulanan sayım deneme bitince kalır; bu yüzden "uygulanmış sayım"dır
 (`uygulanmisSayimVar`, `denemedeUygulananKalir`): ikinci açılış sayımı açılmaz, denemede hesaplanan düz ilk sayım (`egitim`)
 gerçek sayım gibi uyarılır ve açılış sayımına çevrilir. Stok özeti de açılışı yapılmış yazar. **Temiz başlangıç:** kasa stoğu
-sıfırlayarak başlarsa `deneme_bitti` özetini gönderir; özetten önce uygulanmış deneme sayımları artık sayılmaz, yeni açılış
-sayımı ve dosyadan yükleme açılır. Eski sayımlar panelde olduğu gibi durur.
+sıfırlayarak başlarsa `deneme_bitti` özetini gönderir; o kasanın özetten önce uygulanmış deneme sayımları artık sayılmaz, yeni açılış
+sayımı ve dosyadan yükleme açılır. Eski sayımlar panelde olduğu gibi durur. Bitiş kasa kimliği başına saklanır: sonraki deneme özeti
+unutturmaz. **Denemede değişen kasa:** yeni kasanın stok defteri boştur ve eski kasanın belgelerini devralamaz. Yeni kasa ilk kez belge
+çekince eski kasanın deneme belgeleri kalıcı sayılmaz (`denemeBelgesiKasada`): açılış sayımı açılır, belgelerin notu eskisidir.
 
 **Deneme kipi, kasa seviye 4'ün altında (ya da seviyesi bilinmiyor).** Denemede uygulanan sayım "uygulanmış sayım" sayılmaz:
 deneme bitince açılış sayımı ve dosyadan yükleme açıktır, uyarı gerçek ilk sayımda çıkar. Kasanın deneme kipinde hesapladığı
@@ -645,7 +656,9 @@ bitirirse en eskisi açılış kalır, sonraki düz sayım olur ve farkı kayıp
 **Açılış sayımı olarak işaretleme (yalnız yönetici).** Mağazanın açılış sayımı yoksa yönetici, Mağaza'nın uygulanmış ilk gerçek
 tam sayımını kendi sayfasından açılış sayımı olarak işaretler: `stokSayiminiAcilisIsaretle` → `acilisOlarakIsaretle`
 (`acilisIsaretiHatasi`). Kart yalnız bu sayımda ve yalnız yöneticide çıkar (`acilisIsaretlenebilir`). Kategori ve depo sayımı,
-deneme sayımı ve daha sonraki sayımlar işaretlenmez; süren ya da deneme bitince kalacak bir açılış sayımı varken de. Stok ve
+deneme sayımı ve daha sonraki sayımlar işaretlenmez; süren ya da deneme bitince kalacak bir açılış sayımı varken de. Denemede
+uygulanmış, kalacak daha eski bir tam sayım varken de işaretlenmez: devri gelince ilk sayım odur, işaret geri alınmadığından
+sonrakinin kaybı rapora hiç girmezdi. Stok ve
 belgenin sürümü değişmez (belge kasaya yeniden gitmez); sayımın farkı kayıp raporundan çıkar. Geri alınmaz. İşlem geçmişi:
 "Stok sayımı açılış sayımı olarak işaretlendi".
 
@@ -1197,7 +1210,8 @@ onay, düğmeler ve belgeler bugünkü gibi çalışır.
 
 - **Kural** (`src/lib/perakende/deneme-uyarisi.ts`, `denemeUyarisiOf`; saf): şubenin mağaza stoğu açık, kasanın son bildirimi
   deneme kipinden. Kasanın son bildirdiği sözleşme seviyesi 4 ve üstüyse `kalir`, altındaysa ya da bilinmiyorsa `bekle`
-  (`devirSeviyesinde`). Belgenin notu `denemeNotuOku`: ikisi, yoksa `yolda`, o da değilse bugünkü not.
+  (`devirSeviyesinde`). Belgenin notu `denemeNotuOku`: ikisi, yoksa `yolda` (kasanın kendi seviyesiyle, `kasaDevirli`), o da değilse
+  bugünkü not. Malı bugünkü kasada olmayan belgede (temiz başlangıç, değişen kasa) hep bugünkü not.
 - **Deneme nereden bilinir** (`denemeUyarisiOku`, `src/server/perakende/deneme-uyarisi.ts`): yeni alan yok. Panelin sakladığı stok
   özetleri, sayım sonuçları ve uygulanmış belgelerin deneme işareti; en yenisi geçer. Gerçek kullanımın ilk bildirimi (gün sonu
   özeti ya da uygulanan belge) ve `deneme_bitti` uyarıyı kaldırır. Yeni kasa denemede bildirince uyarı yeniden çıkar.
@@ -1211,6 +1225,9 @@ onay, düğmeler ve belgeler bugünkü gibi çalışır.
     yeni kasa bağlanmıştır). Kayıt yokken en yeni bildirim geçer.
   - Kural uyarıdan yana yanılır: bağlandıktan sonra denemede bildirip kapatılan ikinci kasanın uyarısı, kasa yeniden bağlanıp
     gerçek kullanımda bildirene kadar kalabilir.
+  - Belgenin malı hangi kasada (`bugunkuKasalar`, `src/lib/perakende/stok-kasa.ts`): aynı ölçü, belge çekimi de sayılır. Kayıttaki
+    kimlik konuştuysa o; yoksa bağlandıktan sonra konuşanlar; henüz konuşan yoksa hepsi (aynı kasa yeniden bağlanmış olabilir). Kayıt
+    yokken en son konuşan.
 
   Özet tablosunda kip başına tek satır vardır, öteki kasa üstüne yazabilir;
   belgeler bu yüzden ayrıca kanıttır. Silinen deneme özetinin satırı, silen kasanın kimliğini taşır. Seviye şube başınadır
@@ -1220,7 +1237,7 @@ onay, düğmeler ve belgeler bugünkü gibi çalışır.
   ve beklemeyi söyler; kasa gerçek kullanımdayken (temiz başlangıç, eski kasa) eski not kalır. Seviye 4'ün altında deneme kipinde hesaplanan sayımın notu ve açılış sayımının reddi denemenin
   bitmesinden söz etmez.
 - Testler: `tests/deneme-uyarisi.test.ts`, `tests/deneme-uyarisi-db.test.ts`, `tests/devir-seviyesi-db.test.ts`,
-  sayfaların çizimi `tests/devir-ekranlari-db.test.ts`.
+  `tests/devir-geri-alma-db.test.ts`, sayfaların çizimi `tests/devir-ekranlari-db.test.ts`.
 
 ### Süzgeç, arama, sayfa
 

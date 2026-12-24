@@ -113,7 +113,7 @@ de sonuç aynıdır. Araya başka gerçek belge girmiş depo ayrılmaz, işlem g
 **İncelemede (25 Aralık): denemenin devri duyurulur, metinler ve açılış işareti (`devir-metinleri-seviye-dort`, #628, 0.157.0, göç yok; #625 ve #626
 canlıya çıktıktan sonra birleşir).** Bağlantı yanıtı seviye 4 der: kasanın devri bilen sürümü denemedeki belgeleri gerçek stok yapar, eskisi önceki gibi
 çalışır. Seviye 4'te onay ve belge notu "deneme bitince kalır" der, denemede uygulanan sayım açılışı kapatır; yönetici ilk gerçek tam sayımı açılış
-sayımı olarak işaretler. Duyuruyu geri almak tek satır (`docs/MAGAZA-STOK.md` › Kasa uçları). Sırada kasa deposunda: kasanın seviye 4'ü konuşması ve
+sayımı olarak işaretler. Duyuruyu geri almak tek satır, önceki dağıtıma Instant Rollback ile değil (`docs/MAGAZA-STOK.md` › Kasa uçları). Sırada kasa deposunda: kasanın seviye 4'ü konuşması ve
 sözleşme metninin orada eşitlenmesi.
 
 **İncelemede (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve

@@ -26,6 +26,7 @@ import {
   DEPO_SEVIYESI,
   DEVIR_SEVIYESI,
   devirSeviyesinde,
+  kasaDevirli,
   duzeltmeleriIsle,
   GECIS_BELGE_EN_COK,
   GECIS_DUZELTME_EN_COK,
@@ -195,6 +196,8 @@ test("denemenin devri: `gecis` yalnız 4. seviyeyle, öbür uçlar 1'den 4'e kad
   // Devir, kasanın bildirdiği ve panelin duyurduğu seviyenin küçüğüyle: seviye geri alınınca seviye 4 kasasında da kapanır
   assert.deepEqual([null, undefined, 0, 1, 2, 3, 4, 5].map((v) => devirSeviyesinde(v)), [false, false, false, false, false, false, true, true]);
   assert.equal(devirSeviyesinde(4, 3), false);
+  // Kasanın kendi seviyesi: panelin duyurusu 3'e inse de aynı
+  assert.deepEqual([null, undefined, 0, 3, 4, 5].map((v) => kasaDevirli(v)), [false, false, false, false, true, true]);
   hata({ neden: "gun_silindi" }, "belgeler");
   assert.ok(coz({ neden: "gun_silindi", belgeler: [] }).ok);
   assert.ok(coz({ neden: "geri_yukle" }).ok);

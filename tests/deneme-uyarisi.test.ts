@@ -14,6 +14,7 @@ import { bildirimKaniti, denemeUyarisiOf, kasaDenemede, type DenemeNotu } from "
 import { denemeUyarisiMetni } from "../src/lib/perakende/deneme-uyarisi-metin";
 import { fisMetinleri } from "../src/lib/perakende/mal-kabul-metin";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
+import { bugunkuKasalar } from "../src/lib/perakende/stok-kasa";
 import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
 import { htmlText } from "./helpers/html-metin";
 
@@ -68,6 +69,25 @@ test("hangi kasa: kayıttaki kimlikle bildirim varsa yalnız o; yoksa kayıttan 
   }
   assert.equal(denemede(null, null, b("A", true, 2), b("B", false, 3)), false, "kayıt yok: en yeni bildirim");
   assert.equal(kasaDenemede(bildirimKaniti([b("A", true, 2)], { kimlik: null, at: "" })), true, "kaydın anı okunamıyor");
+});
+
+test("deneme belgesi hangi kasada: kayıttaki kimlik bildirdiyse o; yoksa bağlandıktan sonra konuşanlar, konuşan yokken hepsi; kayıt yokken en son konuşan", () => {
+  const b = (kasa: string | null, n: number | null) => ({ kasa, an: n === null ? null : new Date(Date.UTC(2026, 11, n)) });
+  const kasalar = (kimlik: string | null, baglandi: number | null, ...x: ReturnType<typeof b>[]) => {
+    const r = bugunkuKasalar(x, baglandi === null ? null : { kimlik, at: new Date(Date.UTC(2026, 11, baglandi)).toISOString() });
+    return r && [...r].sort();
+  };
+  assert.equal(kasalar("A", 1), null, "kimse konuşmadı");
+  assert.deepEqual(kasalar("B", 3, b("A", 4), b("B", 2)), ["B"], "kayıttaki kimlik");
+  for (const kimlik of ["K", null]) {
+    assert.equal(kasalar(kimlik, 3, b("A", 2)), null, "aynı kasa yeniden bağlanmış olabilir");
+    assert.deepEqual(kasalar(kimlik, 3, b("A", 2), b("A", 4)), ["A"], "aynı kasa");
+    assert.deepEqual(kasalar(kimlik, 3, b("A", 2), b("B", 4), b(null, 5)), ["B"], "yerine başka kasa");
+    assert.deepEqual(kasalar(kimlik, 3, b("A", 4), b("B", 5)), ["A", "B"], "şubede iki kasa");
+  }
+  assert.deepEqual(kasalar(null, null, b("A", 2), b("B", 3), b(null, 4)), ["B"], "kayıt yok");
+  assert.equal(kasalar(null, null, b(null, 4)), null);
+  assert.deepEqual(bugunkuKasalar([b("A", 2)], { kimlik: null, at: "" })?.has("A"), true, "kaydın anı okunamıyor");
 });
 
 test("cümle iki dilde sabit; kasayı güncellemeye, denemeyi bitirmeye ya da sayımı iptale göndermez", () => {

@@ -82,11 +82,12 @@ import { KOR_SAYIM_DURUMLARI, stokGizli, type AcikSayimKapsami } from "@/lib/per
 import { BOLUM_YOK, bolumdenAliyorMu, bolumKimligiMi, bosalacakBolumler, okutmaBolumuSemasi, okutmaDeposu, type OkutmaBolumuSecimi } from "@/lib/perakende/depo-bolumu";
 import { DEPO_KAPALI, depoBakiyeleriOku, kaynakFazlalari, yerBakiyeleri } from "@/lib/perakende/ic-depo";
 import { bakiyeleriOku } from "@/lib/perakende/stok-ozeti";
-import { DEPO_KASA_ESKI, depoSeviyede, devirSeviyesinde, gunlukHatasi, KASA_KISI_ADI, kasaStokDurumu, kasaStokKey, kasaStokUyarisi, NUMUNE_KASA_ESKI, numuneSeviyede, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
+import { DEPO_KASA_ESKI, depoSeviyede, bugunkuKasalar, gunlukHatasi, KASA_KISI_ADI, kasaDevirli, kasaStokDurumu, kasaStokKey, kasaStokKimlikKey, kasaStokUyarisi, NUMUNE_KASA_ESKI, numuneSeviyede, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import { todayTR } from "@/lib/reminders";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
+import { readKasaKaydi } from "@/server/asilpos/kasa-durumu";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
@@ -1816,32 +1817,53 @@ export async function belgeGetir(kisi: StokKisisi, belgeId: number, db: DB = get
 
 // ---------------------------------------------------------------- Telefonun sayımı (KP-48a; docs/MAGAZA-STOK.md › Telefonun okutma ucu)
 
-/** Şubenin kasası denemenin belgelerini gerçek stoğa devrediyor mu: son bağlantı sorusundaki seviye (sözleşme › Denemenin devri) */
+/** Şubenin kasası denemenin belgelerini koruyor mu: son bağlantı sorusundaki seviyesi, panelin duyurusundan bağımsız (`kasaDevirli`) */
 async function devirliKasa(tx: Exec, subeId: string): Promise<boolean> {
-  return devirSeviyesinde((await kasaStokDestegi(subeId, tx)).seviye);
+  return kasaDevirli((await kasaStokDestegi(subeId, tx)).seviye);
 }
 
 /**
- * Şubede, denemede uygulanmış ve deneme bitince kalacak belge var mı (`kosul`: hangi belgeler). Kalmaz: kasa seviye 4'ün
- * altındaysa ya da belge uygulandıktan sonra kasa denemeyi belgeleri almadan bitirdiyse (`deneme_bitti` özeti: temiz başlangıç)
+ * Denemede uygulanmış belgelerden (`kosul`) bugünkü kasanın stoğunda duran var mı, kasanın seviyesinden bağımsız. Durmaz: belgeyi
+ * uygulayan kasanın yerine başkası geçtiyse (`bugunkuKasalar`) ya da kasa sonradan stoğu sıfırlayarak başladıysa (`deneme_bitti`).
+ * Kimliği olmayan belgeyi bugünkü kasa devralır; onu herhangi bir kasanın temiz başlangıcı siler
  */
-export async function denemedeUygulananKalir(tx: Exec, subeId: string, kosul: SQL | undefined): Promise<boolean> {
+export async function denemeBelgesiKasada(tx: Exec, subeId: string, kosul: SQL | undefined): Promise<boolean> {
   const t = s.magazaStokBelgeleri;
   const o = s.magazaStokOzetleri;
-  const [r] = await tx
-    .select({ id: t.id })
+  const adaylar = await tx
+    .select({ kasa: t.kasaKimligi, an: sql<Date | null>`max(${t.uygulandiAt})`.mapWith(t.uygulandiAt) })
     .from(t)
-    .where(
-      and(
-        eq(t.branchId, subeId),
-        eq(t.durum, "uygulandi"),
-        eq(t.egitim, true),
-        kosul,
-        sql`not exists (select 1 from ${o} where ${o.branchId} = ${subeId} and ${o.egitim} and ${o.neden} = 'deneme_bitti' and ${o.an} >= ${t.uygulandiAt})`,
-      ),
-    )
-    .limit(1);
-  return !!r && devirliKasa(tx, subeId);
+    .where(and(eq(t.branchId, subeId), eq(t.durum, "uygulandi"), eq(t.egitim, true), kosul))
+    .groupBy(t.kasaKimligi);
+  if (!adaylar.length) return false;
+  const kayit = await readKasaKaydi(subeId, tx);
+  const kimlikler = (await tx.execute(sql`
+    select k.key as kasa, k.value ->> 'cekim' as cekim, k.value ->> 'bitti' as bitti
+      from integration_state i, jsonb_each(i.value) k where i.key = ${kasaStokKimlikKey(subeId)}`)) as unknown as { kasa: string; cekim: string | null; bitti: string | null }[];
+  const ozetler = await tx.select({ kasa: o.kasaKimligi, egitim: o.egitim, neden: o.neden, an: o.an }).from(o).where(eq(o.branchId, subeId));
+  const belgeler = await tx
+    .select({ kasa: t.kasaKimligi, an: sql<Date | null>`max(greatest(${t.cekildiAt}, ${t.sonucAt}, ${t.uygulandiAt}))`.mapWith(t.uygulandiAt) })
+    .from(t)
+    .where(and(eq(t.branchId, subeId), isNotNull(t.kasaKimligi)))
+    .groupBy(t.kasaKimligi);
+  // Özetin kendi anı: satırın yazıldığı an, öteki kasanın uyguladığı belgeyle de ilerler
+  const kasalar = bugunkuKasalar([...kimlikler.map((k) => ({ kasa: k.kasa, an: k.cekim ? new Date(k.cekim) : null })), ...ozetler, ...belgeler], kayit);
+  const bitisler = [
+    ...kimlikler.flatMap((k) => (k.bitti ? [{ kasa: k.kasa, an: new Date(k.bitti) }] : [])),
+    // Kimlik başına kayıttan önce gelmiş bitiş yalnız özet satırındadır
+    ...ozetler.filter((z) => z.egitim && z.neden === "deneme_bitti"),
+  ];
+  return adaylar.some(
+    (b) => b.an !== null && (b.kasa === null || !kasalar || kasalar.has(b.kasa)) && !bitisler.some((x) => (b.kasa === null || x.kasa === b.kasa) && x.an >= b.an!),
+  );
+}
+
+/**
+ * Şubede, denemede uygulanmış ve deneme bitince kalacak (ya da devri yolda) belge var mı (`kosul`: hangi belgeler): belge bugünkü
+ * kasanın stoğunda duruyor (`denemeBelgesiKasada`) ve kasa seviye 4 biliyor
+ */
+export async function denemedeUygulananKalir(tx: Exec, subeId: string, kosul: SQL | undefined): Promise<boolean> {
+  return (await denemeBelgesiKasada(tx, subeId, kosul)) && devirliKasa(tx, subeId);
 }
 
 /**
@@ -1914,7 +1936,8 @@ export async function acilisaCevir(kisi: StokKisisi, belgeId: number, db: DB = g
 
 /**
  * Uygulanmış sayım, mağazanın açılış sayımı olarak neden işaretlenemez (null: işaretlenir). Mağazada açılış sayımı yoksa (süren,
- * uygulanmış ya da deneme bitince kalacak) ve sayım, Mağaza'nın uygulanmış ilk gerçek tam sayımıysa
+ * uygulanmış ya da deneme bitince kalacak) ve sayım, Mağaza'nın uygulanmış ilk tam sayımıysa. Denemede uygulanmış, deneme bitince
+ * kalacak daha eski tam sayım varsa ilk odur: devri gelmeden sonraki işaretlenseydi onun kaybı rapordan geri gelmemek üzere çıkardı
  */
 async function acilisIsaretiHatasi(tx: Exec, b: Belge): Promise<string | null> {
   const t = s.magazaStokBelgeleri;
@@ -1932,7 +1955,9 @@ async function acilisIsaretiHatasi(tx: Exec, b: Belge): Promise<string | null> {
     .where(and(eq(t.branchId, b.branchId), eq(t.tur, "sayim"), eq(t.durum, "uygulandi"), sql`${t.egitim} is distinct from true`, eq(t.kapsam, "tam"), isNull(t.depoId)))
     .orderBy(asc(t.uygulandiAt), asc(t.id))
     .limit(1);
-  return ilk?.id === b.id ? null : m.isaretIlk;
+  if (ilk?.id !== b.id) return m.isaretIlk;
+  const dahaEski = and(eq(t.tur, "sayim"), eq(t.kapsam, "tam"), isNull(t.depoId), sql`(${t.uygulandiAt}, ${t.id}) < (select x.uygulandi_at, x.id from ${t} x where x.id = ${b.id})`);
+  return (await denemedeUygulananKalir(tx, b.branchId, dahaEski)) ? m.isaretIlk : null;
 }
 
 /** Uygulanmış sayım açılış sayımı olarak işaretlenebilir mi (yalnız yöneticide; başkasında sorgu yok, false) */
