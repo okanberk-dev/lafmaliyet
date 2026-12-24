@@ -50,10 +50,16 @@ function degiskenler(sf: ts.SourceFile, dosya: string): Map<string, unknown> {
     if (e.expression.text === "useMetin" && ilk && ts.isIdentifier(ilk)) return kataloglar.get(ilk.text) ?? null;
     return kataloglar.get(e.expression.text) ?? null;
   };
+  /** `useMetin(x).belge`: kataloğun bir bölümü */
+  const bolum = (e: ts.Expression): unknown => {
+    if (!ts.isPropertyAccessExpression(e)) return cagri(e)?.tr;
+    const ust = bolum(e.expression);
+    return ust && typeof ust === "object" ? (ust as Record<string, unknown>)[e.name.text] : undefined;
+  };
   const gez = (n: ts.Node): void => {
     if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
-      const k = cagri(n.initializer);
-      if (k) out.set(n.name.text, k.tr);
+      const v = bolum(n.initializer);
+      if (v) out.set(n.name.text, v);
     }
     if (ts.isParameter(n) && ts.isIdentifier(n.name) && n.type) {
       const t = /^typeof (\w+)\.tr$/.exec(n.type.getText(sf));
@@ -119,7 +125,7 @@ export function turkceKaynak(dosya: string): string {
     if (ts.isVariableStatement(n)) return n.declarationList.declarations.every((d) => !!d.initializer && ((dilAdi(d.name) && /^(useDil\(\)|await istekDili\(\))$/.test(d.initializer.getText(sf))) || (ts.isIdentifier(d.name) && cagriMi(d.initializer)) || (ts.isObjectBindingPattern(d.name) && /^(useBicim\(\)|(bicim|ortakBicim)\((dil|await istekDili\(\))\))$/.test(d.initializer.getText(sf)))));
     return false;
   };
-  const cagriMi = (e: ts.Expression) => ts.isCallExpression(e) && ts.isIdentifier(e.expression) && (e.expression.text === "useMetin" || kokler.has(`${e.expression.text}()`)) && e.arguments.length === 1;
+  const cagriMi = (e: ts.Expression): boolean => ts.isPropertyAccessExpression(e) ? cagriMi(e.expression) : ts.isCallExpression(e) && ts.isIdentifier(e.expression) && (e.expression.text === "useMetin" || kokler.has(`${e.expression.text}()`)) && e.arguments.length === 1;
   /** Hata sarmalayıcıları: `dilli(k, (m) => m.x)` ve `zMetin(k, …)` → metnin kendisi, `ikiDilde((dil) => f(x, dil))` → `f(x)` */
   const hataMetni = (n: ts.CallExpression): string | null => {
     if (!ts.isIdentifier(n.expression)) return null;

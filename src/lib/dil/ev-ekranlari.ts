@@ -5,7 +5,6 @@
  * yazar, çevrilen ekran listede kalırsa da kırılır.
  */
 
-import type { Role } from "@/lib/constants";
 import type { EvKaynagi } from "@/lib/dil";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ekranTipteAcik, paraBirimiOf, type SubeTipi } from "@/lib/sube-tipi";
@@ -19,6 +18,6 @@ export const subeEkranlariTamam = (sube: SubeTipi): boolean =>
 
 /**
  * İngilizce gören kişinin panelinde Türkçe kalan yer var mı (Hesabım › Dil'in notu). İngilizce şubenin ekibinde her ekran
- * çevrildi; yalnız müdürün asistanının penceresi ve onay kartları Türkçe (`asistan`: asistan açık mı)
+ * ve müdürün asistanı çevrildi; not, bütün ekranları açabilen öteki kişilerde kalır
  */
-export const turkceYerKaldi = (kisi: { role: Role; evKaynagi?: EvKaynagi }, asistan: boolean): boolean => kisi.evKaynagi !== "sube" || (kisi.role === "manager" && asistan);
+export const turkceYerKaldi = (kisi: { evKaynagi?: EvKaynagi }): boolean => kisi.evKaynagi !== "sube";

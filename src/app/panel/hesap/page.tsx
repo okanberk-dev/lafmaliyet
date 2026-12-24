@@ -23,7 +23,6 @@ import {
   defaultView,
   viewAreasFor,
 } from "@/lib/branch-view";
-import { assistantEnabled } from "@/lib/assistant/protocol";
 import { authMetin } from "@/lib/auth-metin";
 import { istekDiliCoz, type Dil } from "@/lib/dil";
 import { turkceYerKaldi } from "@/lib/dil/ev-ekranlari";
@@ -220,7 +219,7 @@ async function Account() {
             {d.varsayilanNe(DIL_ADI[varsayilan])}
             {varsayilanSonra ? ` ${d.varsayilanSonra}` : ""}
           </p>
-          {dil === "en" && turkceYerKaldi(user, assistantEnabled()) ? <p className="text-[13px] leading-5 text-ink-mute">{d.kalanTurkce}</p> : null}
+          {dil === "en" && turkceYerKaldi(user) ? <p className="text-[13px] leading-5 text-ink-mute">{d.kalanTurkce}</p> : null}
         </CardContent>
       </Card>
       {branchView ? (
