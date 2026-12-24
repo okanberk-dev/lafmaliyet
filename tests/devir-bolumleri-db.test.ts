@@ -128,7 +128,7 @@ describe("denemenin devrinde depo bölümleri, veritabanında", { skip: !SERVER_
       else await b.kasaUygulandiYaz(sube, g, db);
     };
     if (a.tur !== "sayim") {
-      const { id } = await b.belgeAc(ana, sube, a.tur === "mal_kabul" ? { tur: a.tur, kaynakTur: "duzeltme", not: "Raf", depo: yer } : a.tur === "cikis" ? { tur: a.tur, neden: "hasar", depo: yer } : { tur: a.tur, depo: yer, hedefDepo: a.hedef === null ? null : depo[sube][a.hedef] }, db);
+      const { id } = await b.belgeAc(ana, sube, a.tur === "transfer" ? { tur: a.tur, depo: yer, hedefDepo: a.hedef === null ? null : depo[sube][a.hedef] } : a.tur === "cikis" ? { tur: a.tur, neden: "hasar", depo: yer } : { tur: a.tur, kaynakTur: "duzeltme", not: "Raf", depo: yer }, db);
       for (const o of a.okut) await okut(sube, id, o);
       await b.belgeyiTamamla(ana, id, db);
       const haric = a.tur === "transfer" ? [] : (a.uygulanmayan ?? []);
