@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
 
+import { sesHata } from "@/lib/asistan-ses/ses-metin";
 import { errorTag } from "@/lib/assistant/error-tag";
 import type { BranchRow } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import { managerWithoutBranch } from "@/lib/roles";
 import type { createLimiter } from "@/server/auth/rate-limit";
 
@@ -41,20 +44,22 @@ export const OTURUM_GOVDE_EN_UZUN = 1_024;
 /** İşletme adı ayarda yoksa ajana giden genel ifade */
 export const GENEL_ISLETME_ADI = "işletmeniz";
 
+// Metinler Türkçesiyle dolaşır; yanıtta kişinin diline çevrilir (`hata`)
+const S = sesHata.tr;
 export const OTURUM_METINLERI = {
-  koken: "Geçersiz istek",
-  oturumYok: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın.",
-  hiz: "Çok sık denendi; bir dakika sonra yeniden deneyin.",
-  personel: "Asistan personel hesaplarına kapalı.",
-  deneme: "Asistan deneme modunda: şimdilik yalnız yönetici kullanabilir.",
-  rol: "Asistan sizin rolünüz için açılmamış (Ayarlar › Asistan).",
-  kullanici: "Hesabınız asistanı kullanamıyor; yöneticinize başvurun.",
-  denemeSubesiYok: "Deneme şubesi seçilmemiş: Ayarlar › Asistan'dan deneme şubesini seçin.",
-  denemeSubesiKapali: "Deneme şubesi bulunamadı ya da kapalı: Ayarlar › Asistan'dan başka bir şube seçin.",
-  govde: "Geçersiz istek",
-  gunlukSinir: (n: number) => `Bugünkü görüşme sınırınız doldu (${n}). Yarın yeniden deneyebilirsiniz.`,
-  elevenlabs: "Asistan şu an başlatılamadı (ses hizmeti yanıt vermedi). Biraz sonra yeniden deneyin.",
-  kayit: "Asistan şu an başlatılamadı. Biraz sonra yeniden deneyin.",
+  koken: S.oturum.koken,
+  oturumYok: S.durum[401],
+  hiz: S.oturum.hiz,
+  personel: S.oturum.personel,
+  deneme: S.oturum.deneme,
+  rol: S.oturum.rol,
+  kullanici: S.oturum.kullanici,
+  denemeSubesiYok: S.oturum.denemeSubesiYok,
+  denemeSubesiKapali: S.oturum.denemeSubesiKapali,
+  govde: S.oturum.koken,
+  gunlukSinir: S.oturum.gunlukSinir,
+  elevenlabs: S.durum[502],
+  kayit: S.durum[500],
 } as const;
 
 type Limiter = ReturnType<typeof createLimiter>;
@@ -73,6 +78,8 @@ export interface OturumDeps {
   kaydet: (g: OturumKaydiGirdisi, sinir: number, now: Date) => Promise<{ ok: true; id: number } | { ok: false }>;
   /** ElevenLabs'ten imzalı adres (hata fırlatabilir) */
   signedUrl: (agentId: string) => Promise<string>;
+  /** İsteyenin dili (istekDili): hata metni ve ajanın konuşma dili. Verilmezse Türkçe */
+  dil?: () => Promise<Dil>;
   now: () => number;
   sinir: Limiter;
   /** Sunucu günlüğü (testte susturulur) */
@@ -92,10 +99,19 @@ export interface OturumYaniti {
   enCokSureSn: number;
   /** Tarayıcının ajana vereceği dinamik değişkenler (`secret__oturum` modele gitmez, yalnız araç başlığında) */
   dinamikDegiskenler: Record<string, string>;
+  /** Ses ve yazı dökümü İngilizce: yalnız İngilizce görende ve ajan dil seçimine açıksa (DIL_SECIMI_DEGISKENI) */
+  dil?: "en";
 }
 
 const BASLIK = { "Cache-Control": "no-store" } as const;
-const hata = (status: number, metin: string) => Response.json({ hata: metin }, { status, headers: BASLIK });
+/** Ret yanıtı kişinin dilinde */
+const retci = (dil: Dil) => (status: number, metin: string) => Response.json({ hata: cozHata(metin, dil) }, { status, headers: BASLIK });
+
+/**
+ * Ajan görüşme dilinin tarayıcıdan seçilmesine açık mı (kurulum.ts istenenOverride). ElevenLabs izin verilmeyen geçersiz
+ * kılmada görüşmeyi kapatır: kurulum betiği yeniden çalıştırılıp bu ortam değişkeni "1" yapılmadan dil gönderilmez
+ */
+export const DIL_SECIMI_DEGISKENI = "ELEVENLABS_PANEL_AGENT_DIL_SECIMI";
 
 /** Kişinin oturum kapsamı; kapsam kurulamıyorsa Türkçe hata (409) */
 export function oturumKapsami(ayar: AsistanSesAyari, k: SesKullanici, subeler: readonly BranchRow[]): { kapsam: OturumKapsami } | { hata: string } {
@@ -154,6 +170,8 @@ export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Resp
   const ayar = agentId ? await asistanSesAyariOku(deps.env, deps.ayar) : null;
   if (!agentId || !ayar) return Response.json({ error: "not_found" }, { status: 404, headers: BASLIK });
   const uyar = deps.uyar ?? ((neden, bilgi) => console.warn("[asistan-ses oturum] ret", neden, bilgi ? JSON.stringify(bilgi) : ""));
+  const dil: Dil = deps.dil ? await deps.dil().catch(() => "tr" as const) : "tr";
+  const hata = retci(dil);
   if (!deps.sameOrigin(req)) return hata(403, OTURUM_METINLERI.koken);
   const ben = await deps.oturum();
   if (!ben) return hata(401, OTURUM_METINLERI.oturumYok);
@@ -206,6 +224,7 @@ export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Resp
     bitis: new Date(nowMs + BELIRTEC_OMRU_MS).toISOString(),
     enCokSureSn: GORUSME_EN_COK_SN,
     dinamikDegiskenler: { [OTURUM_DEGISKENI]: belirtec, kullanici_adi: k.name, isletme: isletmeAdi, [OTURUM_KIMLIGI_DEGISKENI]: oturumKimligi },
+    ...(dil === "en" && deps.env[DIL_SECIMI_DEGISKENI]?.trim() === "1" ? { dil } : {}),
   };
   return Response.json(body, { headers: BASLIK });
 }

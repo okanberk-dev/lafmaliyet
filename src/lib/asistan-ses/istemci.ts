@@ -1,4 +1,7 @@
 import type { Role } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
+
+import { sesHata, sesMetin } from "./ses-metin";
 
 /*
  * Sesli asistanın (ElevenLabs ajanı) tarayıcı tarafı: oturum ucunun yanıtı, hata metinleri ve görüşmeyi başlatan
@@ -30,6 +33,8 @@ export interface OturumYaniti {
   kullaniciAdi: string;
   enCokSureSn: number;
   dinamikDegiskenler: Record<string, string>;
+  /** Sesin ve yazı dökümünün dili: yalnız İngilizce görende ve ajan dil seçimine açıksa (oturum.ts); yoksa ajanın kendi dili */
+  dil?: "en";
 }
 
 /** Ekranın tuttuğu özet: belirteç ve imzalı adres YOK */
@@ -41,24 +46,16 @@ export interface OturumOzeti {
 export const OTURUM_UCU = "/api/asistan-ses/oturum";
 
 /** Durum koduna göre ekrandaki sade metin (sunucunun Türkçe `hata` metni varsa o; 404'te yalnız bu) */
-export const SESLI_HATA_METINLERI: Record<number, string> = {
-  400: "Asistan başlatılamadı. Sayfayı yenileyip yeniden deneyin.",
-  401: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın.",
-  403: "Asistanı kullanma izniniz yok.",
-  404: "Asistan şu an kapalı (Ayarlar › Asistan).",
-  409: "Deneme şubesi seçilmemiş ya da kapalı: Ayarlar › Asistan'dan deneme şubesini seçin.",
-  429: "Bugünkü görüşme sınırınız doldu ya da çok sık denendi. Biraz sonra yeniden deneyin.",
-  500: "Asistan şu an başlatılamadı. Biraz sonra yeniden deneyin.",
-  502: "Asistan şu an başlatılamadı (ses hizmeti yanıt vermedi). Biraz sonra yeniden deneyin.",
-};
-export const SESLI_AG_HATASI = "Bağlantı kurulamadı. İnternet bağlantınızı denetleyip yeniden deneyin.";
-export const SESLI_BAGLANTI_HATASI = "Asistana bağlanılamadı. Biraz sonra yeniden deneyin.";
+export const SESLI_HATA_METINLERI: Record<number, string> = sesHata.tr.durum;
+export const SESLI_AG_HATASI = sesHata.tr.ag;
+export const SESLI_BAGLANTI_HATASI = sesHata.tr.baglanti;
 
-/** Ekranda gösterilecek hata metni: 404'te sunucunun metni yok (uç yokmuş gibi), ötekilerde sunucunun Türkçe metni */
-export function oturumHataMetni(status: number, govde: unknown): string {
+/** Ekranda gösterilecek hata metni: 404'te sunucunun metni yok (uç yokmuş gibi), ötekilerde sunucunun kişinin dilindeki metni */
+export function oturumHataMetni(status: number, govde: unknown, dil: Dil = "tr"): string {
+  const durum: Record<number, string> = sesHata(dil).durum;
   const sunucu = govde && typeof govde === "object" ? (govde as { hata?: unknown }).hata : undefined;
   if (status !== 404 && typeof sunucu === "string" && sunucu.trim() && sunucu.length <= 300) return sunucu.trim();
-  return SESLI_HATA_METINLERI[status] ?? SESLI_HATA_METINLERI[500];
+  return durum[status] ?? durum[500];
 }
 
 /** Yanıt beklenen biçimde mi (imzalı adres wss://, değişkenler düz metin) */
@@ -83,16 +80,16 @@ function yanitMi(v: unknown): v is OturumYaniti {
 export type OturumSonucu = { ok: true; yanit: OturumYaniti } | { ok: false; status: number; metin: string };
 
 /** Oturum ucunu çağırır (panelin kendi sayfasından, çerez oturumu). Ağ hatası da sade metne döner */
-export async function oturumIste(fetcher: typeof fetch, kanal: SesliKanal): Promise<OturumSonucu> {
+export async function oturumIste(fetcher: typeof fetch, kanal: SesliKanal, dil: Dil = "tr"): Promise<OturumSonucu> {
   let res: Response;
   try {
     res = await fetcher(OTURUM_UCU, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kanal }), cache: "no-store", credentials: "same-origin" });
   } catch {
-    return { ok: false, status: 0, metin: SESLI_AG_HATASI };
+    return { ok: false, status: 0, metin: sesHata(dil).ag };
   }
   const govde = (await res.json().catch(() => null)) as unknown;
-  if (!res.ok) return { ok: false, status: res.status, metin: oturumHataMetni(res.status, govde) };
-  if (!yanitMi(govde)) return { ok: false, status: 502, metin: SESLI_HATA_METINLERI[502] };
+  if (!res.ok) return { ok: false, status: res.status, metin: oturumHataMetni(res.status, govde, dil) };
+  if (!yanitMi(govde)) return { ok: false, status: 502, metin: sesHata(dil).durum[502] };
   return { ok: true, yanit: govde };
 }
 
@@ -113,7 +110,8 @@ export const SES_ISLEME_YOLLARI = {
 /**
  * `Conversation.startSession`'ın seçenekleri. Kanal oturum yanıtındaki kanaldır (sunucu yetkilidir: mikrofon ayarı
  * kapalıysa "sesli" istense de "yazili" döner). Dinamik değişkenler yanıttaki gibi aynen (secret__oturum dahil); başka
- * yere kopyalanmaz. Bağlantı imzalı adresle websocket (LiveKit / WebRTC kullanılmaz)
+ * yere kopyalanmaz. Bağlantı imzalı adresle websocket (LiveKit / WebRTC kullanılmaz). `overrides` yalnız yanıtta dil
+ * varsa: ajan onu tanımayıp görüşmeyi kapatabileceği için sunucu açmadıkça hiç gönderilmez
  */
 export function baslatSecenekleri<A extends object, G extends object>(y: OturumYaniti, araclar: A, geriCagirmalar: G) {
   return {
@@ -124,6 +122,7 @@ export function baslatSecenekleri<A extends object, G extends object>(y: OturumY
     dynamicVariables: y.dinamikDegiskenler,
     clientTools: araclar,
     workletPaths: { ...SES_ISLEME_YOLLARI },
+    ...(y.dil === "en" ? { overrides: { agent: { language: "en" as const } } } : {}),
   };
 }
 
@@ -133,28 +132,12 @@ export function kalanSure(sn: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** Araç sonucu kartının adı (bu kanalın araçları ve istemci araçları; bilinmeyen ad olduğu gibi) */
-const ARAC_ETIKETLERI: Record<string, string> = {
-  bugun_ozeti: "Bugün özeti",
-  gunluk_satislar: "Günlük satışlar",
-  gun_sonu: "Gün sonu",
-  kasa_raporlari: "Kasa raporları",
-  asilpos_durumu: "AsilPOS durumu",
-  menu_durumu: "Menü durumu",
-  vardiya: "Vardiya",
-  stok_tahmini: "Stok tahmini",
-  bekleyen_isler: "Bekleyen işler",
-  ay_ozeti: "Ay özeti",
-  ara: "Arama",
-  urun_karliligi: "Ürün kârlılığı",
-  zam_etkisi: "Zam etkisi",
-  sayfaAc: "Sayfa açma",
-  formDoldur: "Form doldurma",
-  kartiGoster: "Kart gösterme",
-};
+/** Görüşme açılınca İngilizce görende ajana giden bağlam (yalnız model okur; kişiye ait bilgi yok) */
+export const YANIT_DILI_BAGLAMI = "Kullanıcının paneli İngilizce: bu görüşmedeki bütün yanıtlarını İngilizce ver (British English). Ürün ve kişi adlarını çevirme.";
 
-export function sesAracEtiketi(ad: string): string {
-  return ARAC_ETIKETLERI[ad] ?? ad.replace(/_/g, " ").slice(0, 40);
+/** Araç sonucu kartının adı (bu kanalın araçları ve istemci araçları; bilinmeyen ad olduğu gibi) */
+export function sesAracEtiketi(ad: string, dil: Dil = "tr"): string {
+  return (sesMetin(dil).arac as Record<string, string>)[ad] ?? ad.replace(/_/g, " ").slice(0, 40);
 }
 
 /**
@@ -170,18 +153,15 @@ export function sesliDestekli(md: Pick<MediaDevices, "getSupportedConstraints"> 
   }
 }
 
-export const MIKROFON_HATA_METINLERI = {
-  izin: "Mikrofon izni verilmedi. Tarayıcının site ayarlarından bu panele mikrofon izni verin ya da yazarak sorun.",
-  yok: "Mikrofon bulunamadı. Bir mikrofon bağlayıp yeniden deneyin ya da yazarak sorun.",
-  mesgul: "Mikrofon şu an başka bir uygulamada kullanılıyor. Onu kapatıp yeniden deneyin ya da yazarak sorun.",
-} as const;
+export const MIKROFON_HATA_METINLERI = sesHata.tr.mikrofon;
 
 /** Mikrofon hatasının sade metni (getUserMedia'nın hata adları); mikrofonla ilgili değilse null */
-export function mikrofonHataMetni(e: unknown): string | null {
+export function mikrofonHataMetni(e: unknown, dil: Dil = "tr"): string | null {
+  const m = sesHata(dil).mikrofon;
   const ad = e && typeof e === "object" && "name" in e ? String((e as { name: unknown }).name) : "";
-  if (ad === "NotAllowedError" || ad === "SecurityError" || ad === "PermissionDeniedError") return MIKROFON_HATA_METINLERI.izin;
-  if (ad === "NotFoundError" || ad === "OverconstrainedError" || ad === "DevicesNotFoundError") return MIKROFON_HATA_METINLERI.yok;
-  if (ad === "NotReadableError" || ad === "TrackStartError" || ad === "AbortError") return MIKROFON_HATA_METINLERI.mesgul;
+  if (ad === "NotAllowedError" || ad === "SecurityError" || ad === "PermissionDeniedError") return m.izin;
+  if (ad === "NotFoundError" || ad === "OverconstrainedError" || ad === "DevicesNotFoundError") return m.yok;
+  if (ad === "NotReadableError" || ad === "TrackStartError" || ad === "AbortError") return m.mesgul;
   return null;
 }
 
@@ -189,14 +169,15 @@ export function mikrofonHataMetni(e: unknown): string | null {
  * Sesli görüşmeden ÖNCE mikrofon izni alınır ve akış hemen bırakılır: izin yoksa oturum ucu çağrılmaz (günlük
  * görüşme hakkı düşmez) ve ekranda neden yazar. Sorun yoksa null, varsa sade metin
  */
-export async function mikrofonIzniAl(md: Pick<MediaDevices, "getUserMedia"> | undefined | null): Promise<string | null> {
-  if (!md || typeof md.getUserMedia !== "function") return MIKROFON_HATA_METINLERI.yok;
+export async function mikrofonIzniAl(md: Pick<MediaDevices, "getUserMedia"> | undefined | null, dil: Dil = "tr"): Promise<string | null> {
+  const m = sesHata(dil).mikrofon;
+  if (!md || typeof md.getUserMedia !== "function") return m.yok;
   try {
     const akis = await md.getUserMedia({ audio: true });
     for (const t of akis.getTracks()) t.stop();
     return null;
   } catch (e) {
-    return mikrofonHataMetni(e) ?? MIKROFON_HATA_METINLERI.izin;
+    return mikrofonHataMetni(e, dil) ?? m.izin;
   }
 }
 

@@ -3,9 +3,11 @@
 import { FileText, LoaderCircle } from "lucide-react";
 import { useId, useState } from "react";
 
-import { BELGE_KARTI_ADI, type BelgeKarti, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
-import { parseNumberTR } from "@/lib/calc/expr";
-import { dateTR, money } from "@/lib/format";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import type { BelgeKarti, BelgeOnizleme } from "@/lib/asistan-ses/belge";
+import { sesMetin } from "@/lib/asistan-ses/ses-metin";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
 import { kurus } from "@/lib/money";
 import { photoUrl } from "@/lib/photo-rules";
 
@@ -17,12 +19,13 @@ import { photoUrl } from "@/lib/photo-rules";
  * seçilebilir; kart okunandan farklı tutarı uyarıyla gösterir. Bu bileşen ElevenLabs'e hiçbir şey göndermez.
  */
 
-const ODEME = { nakit: "nakit", kart: "kart", diger: "diğer" } as const;
-
-/** Yazılan tutar: panelin ortak ayrıştırıcısı ("1.250" → 1250, "245,50" → 245,5) ve kuruşa yuvarlama; boş, geçersiz ya da 0 → null */
-export function tutarOku(v: string): number | null {
-  const n = parseNumberTR(v);
-  return n !== null && n > 0 ? kurus(n) : null;
+/**
+ * Yazılan tutar: panelin ortak ayrıştırıcısı ("1.250" → 1250, "245,50" → 245,5; İngilizcede iki türlü okunabilen yazım
+ * okunmaz, docs/DIL.md) ve kuruşa yuvarlama; boş, geçersiz ya da 0 → null
+ */
+export function tutarOku(v: string, dil: Dil = "tr"): number | null {
+  const n = bicim(dil).tutarOku(v);
+  return typeof n === "number" && n > 0 ? kurus(n) : null;
 }
 
 export function BelgeOnizlemeKarti({
@@ -40,32 +43,36 @@ export function BelgeOnizlemeKarti({
   onKaldir: () => void;
 }) {
   const id = useId();
-  const [tutar, setTutar] = useState(o.tutar !== null ? String(o.tutar).replace(".", ",") : "");
+  const dil = useDil();
+  const m = useMetin(sesMetin).belge;
+  const { money, tarih } = useBicim();
+  const satir = m.satir;
+  const [tutar, setTutar] = useState(o.tutar !== null ? (dil === "en" ? String(o.tutar) : String(o.tutar).replace(".", ",")) : "");
   const [kategori, setKategori] = useState(o.kategori ?? "");
-  const yazilan = tutarOku(tutar);
+  const yazilan = tutarOku(tutar, dil);
   const satirlar: [string, string][] = [
-    ["Belge", o.belgeAdi ?? "okunamadı"],
-    ["Toplam", o.tutar !== null ? money(o.tutar) : "okunamadı"],
-    ["Tarih", o.tarih ? dateTR(o.tarih) : "okunamadı"],
-    ["Yer", o.yer ?? "okunamadı"],
-    ["Ne alındı", o.neAlindi ?? "okunamadı"],
-    ...(o.kalem ? ([["Kalem", String(o.kalem)]] as [string, string][]) : []),
-    ...(o.kdv !== null ? ([["KDV", money(o.kdv)]] as [string, string][]) : []),
-    ...(o.fisNo ? ([["Fiş no", o.fisNo]] as [string, string][]) : []),
-    ["Ödeme", o.odeme ? ODEME[o.odeme] : "fişte yazmıyor"],
-    ["Önerilen kategori", o.kategori ?? "yok"],
-    ["Şube", o.sube ?? "seçilmedi"],
+    [satir.belge, o.belgeAdi ?? m.okunamadiKucuk],
+    [satir.toplam, o.tutar !== null ? money(o.tutar) : m.okunamadiKucuk],
+    [satir.tarih, o.tarih ? tarih(o.tarih) : m.okunamadiKucuk],
+    [satir.yer, o.yer ?? m.okunamadiKucuk],
+    [satir.neAlindi, o.neAlindi ?? m.okunamadiKucuk],
+    ...(o.kalem ? ([[satir.kalem, String(o.kalem)]] as [string, string][]) : []),
+    ...(o.kdv !== null ? ([[satir.kdv, money(o.kdv)]] as [string, string][]) : []),
+    ...(o.fisNo ? ([[satir.fisNo, o.fisNo]] as [string, string][]) : []),
+    [satir.odeme, o.odeme ? m.odeme[o.odeme] : m.fisteYok],
+    [satir.kategori, o.kategori ?? m.yok],
+    [satir.sube, o.sube ?? m.secilmedi],
   ];
   const sirali: BelgeKarti[] = o.oneri === "kasadan_cikan" ? ["kasadan_cikan", "harcama"] : ["harcama", "kasadan_cikan"];
   return (
-    <section aria-label="Belge önizlemesi" className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:text-[14px]" data-component="belge-onizleme">
+    <section aria-label={m.onizleme} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:text-[14px]" data-component="belge-onizleme">
       <div className="flex items-start gap-2">
         <FileText className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <h3 className="text-[14px] leading-5 font-semibold text-ink max-sm:text-[15px]">{o.okundu ? "Belge okundu" : "Belge okunamadı"}</h3>
-          <p className="mt-0.5 text-[12px] leading-4 text-ink-mute max-sm:text-[13px]">Önizleme; kaydetmek için kart hazırlayıp Onayla&apos;ya basın.</p>
+          <h3 className="text-[14px] leading-5 font-semibold text-ink max-sm:text-[15px]">{o.okundu ? m.okundu : m.okunamadi}</h3>
+          <p className="mt-0.5 text-[12px] leading-4 text-ink-mute max-sm:text-[13px]">{m.aciklama}</p>
         </div>
-        <a href={photoUrl(o.fotoId)} target="_blank" rel="noopener" aria-label="Belge fotoğrafını aç" className="shrink-0">
+        <a href={photoUrl(o.fotoId)} target="_blank" rel="noopener" aria-label={m.fotografAc} className="shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element -- yetkili yol; görsel iyileştirici giriş çerezini taşımaz */}
           <img src={photoUrl(o.fotoId)} alt="" loading="lazy" decoding="async" className="size-12 rounded-lg object-cover ring-1 ring-line" />
         </a>
@@ -86,7 +93,7 @@ export function BelgeOnizlemeKarti({
       </dl>
       {o.uyarilar.length ? (
         <div className="mt-3">
-          <p className="text-[12.5px] font-medium text-ink-soft max-sm:text-[13.5px]">Mevcut kayıtlarla karşılaştırma ve uyarılar</p>
+          <p className="text-[12.5px] font-medium text-ink-soft max-sm:text-[13.5px]">{m.uyarilar}</p>
           <ul className="mt-1 space-y-1 text-[12.5px] leading-[18px] text-warn-ink max-sm:text-[13.5px] max-sm:leading-5 dark:text-brass-300">
             {o.uyarilar.map((w, i) => (
               <li key={i}>{w}</li>
@@ -98,7 +105,7 @@ export function BelgeOnizlemeKarti({
         <>
           <div className="mt-3 grid grid-cols-2 gap-2 max-sm:grid-cols-1">
             <label className="text-[12px] text-ink-mute max-sm:text-[13px]" htmlFor={`${id}-tutar`}>
-              Tutar (₺)
+              {m.tutar}
               <input
                 id={`${id}-tutar`}
                 inputMode="decimal"
@@ -109,14 +116,14 @@ export function BelgeOnizlemeKarti({
               />
             </label>
             <label className="text-[12px] text-ink-mute max-sm:text-[13px]" htmlFor={`${id}-kategori`}>
-              Gider kategorisi
+              {m.kategori}
               <select
                 id={`${id}-kategori`}
                 value={kategori}
                 onChange={(e) => setKategori(e.target.value)}
                 className="mt-0.5 block min-h-11 w-full rounded-full bg-panel px-3 text-[16px] text-ink focus:ring-2 focus:ring-ink/25 focus:outline-none lg:text-[14px]"
               >
-                <option value="">Seçilmedi</option>
+                <option value="">{m.kategoriSecilmedi}</option>
                 {o.kategoriler.map((k) => (
                   <option key={k} value={k}>
                     {k}
@@ -139,14 +146,14 @@ export function BelgeOnizlemeKarti({
                 }
               >
                 {mesgul && i === 0 ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
-                {BELGE_KARTI_ADI[t]} kartı hazırla
+                {m.hazirla[t]}
               </button>
             ))}
           </div>
           <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px]">
-            {o.sube ? "Kasadan çıkan: nakit ödendi, para bugünün kasasından çıktı. Harcama: kartla ya da havaleyle ödendi." : (o.subeNotu ?? "Kart tek şubeye yazılır: önce üstteki şube seçiciden şubeyi seçin.")}{" "}
+            {o.sube ? m.fark : (o.subeNotu ?? m.tekSube)}{" "}
             <button type="button" onClick={onKaldir} className="cursor-pointer underline decoration-current/40 underline-offset-2">
-              Kaldır
+              {m.kaldir}
             </button>
           </p>
         </>
