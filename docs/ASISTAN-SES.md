@@ -276,6 +276,11 @@ Yanıt (`Cache-Control: no-store`): `signedUrl`, `belirtec`, `oturumKimligi`, `k
 `dinamikDegiskenler`: `secret__oturum` (belirteç; modele gitmez, yalnız araç başlığında), `kullanici_adi`, `isletme`,
 `oturum_kimligi` (modele zararsız; webhook görüşmeyi kişiye bununla bağlar).
 
+Ekran, retler ve notlar kişinin panel dilindedir. İngilizce görende tarayıcı ajana yanıtlarını İngilizce vermesini bağlam olarak söyler
+(`YANIT_DILI_BAGLAMI`). Konuşmanın ve yazı dökümünün dili ancak `ELEVENLABS_PANEL_AGENT_DIL_SECIMI` "1" ise İngilizceye geçer (yanıtta
+`dil: "en"`): ajan dil seçimine izin vermiyorsa görüşmeyi kapatır, bu yüzden önce kurulum betiği yeniden çalıştırılır. Türkçe
+görende ne yanıt ne bağlam değişir.
+
 Araç kapısının **ikinci kilidi** (`kapi.ts`, aynı kural `bayrak.ts` › `asistanRoluIzinli`, `denemeKapsamindaMi`): her araç
 çağrısında rol ayarda izinli olmalı ve deneme modunda belirtecin kapsamı yalnız deneme şubesi olmalı. Ayar sonradan
 değişirse (deneme açıldı, şube değişti, rol listeden çıktı) eski belirteç genişlemez (403).
@@ -443,7 +448,7 @@ alanlar karşılaştırılır ve **fark yoksa hiçbir yazma çağrısı yapılma
   `src/server/asistan-ses/istemci-tanimi.ts`, kaynak `src/lib/asistan-ses/istemci-araclari.ts`). Panelin ucuna gitmezler,
   gizli değer taşımazlar; aynı ad ve fark yoksa yazılmaz. Sistem isteminin 9. kuralı: `formDoldur` kaydetmez, kişi Kaydet'e
   kendisi basar.
-- `platform_settings.auth.enable_auth = true` (yalnız imzalı adres), geçersiz kılmalarda yalnız `text_only` açık, görüşme
+- `platform_settings.auth.enable_auth = true` (yalnız imzalı adres), geçersiz kılmalarda yalnız `text_only` ve ajanın dili (`agent.language`) açık, görüşme
   başına en çok 600 sn, ses kaydı kapalı (`privacy.record_voice = false`).
 - Görüşme sonrası webhook **yalnız bu ajana** (ajan düzeyi `platform_settings.workspace_overrides.webhooks`: olay yalnız
   `transcript`, `send_audio = false`). Çalışma alanı geneli ayara (convai settings) **hiç yazılmaz** (telefon ajanını
@@ -478,6 +483,7 @@ yazdığı kimlik) ve `ELEVENLABS_WEBHOOK_SECRET` (`--gizli-cikti` dosyasından 
 | `ELEVENLABS_API_KEY` | ElevenLabs hesabı: oturum ucunun imzalı adresi, sabah işinin telaffuz sözlüğü ve kurulum betiği. Kısıtlı anahtarda gereken izinler: Agents yazma, Pronunciation Dictionaries yazma (sözlük için; yoksa telaffuz adımı her sabah `hata`) |
 | `ELEVENLABS_PANEL_AGENT_ID` | Panelin ajanı: oturum ucu (yoksa 404), webhook'ta yalnız bu ajan saklanır, betik bununla bulur, telaffuz sözlüğü yalnız buna bağlanır (yoksa adım atlanır) |
 | `ELEVENLABS_WEBHOOK_SECRET` | Görüşme sonrası webhook'un imza gizlisi (yoksa ya da asistan kapalıysa webhook 404) |
+| `ELEVENLABS_PANEL_AGENT_DIL_SECIMI` | İsteğe bağlı, "1": İngilizce görende ses ve yazı dökümü İngilizce. Yalnız kurulum betiği dil seçimini açtıktan sonra |
 | `ASISTAN_SES_KOKU`, `ELEVENLABS_ARAC_GIZLI_KIMLIGI` | Yalnız betikler (isteğe bağlı; kök yoksa `APP_URL`) |
 
 İlk üçünden biri yoksa özellik kapalıdır; site yokken de çalışır (siteye araç yok). Vercel'de hiçbiri "sensitive"

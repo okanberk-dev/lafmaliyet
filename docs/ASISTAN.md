@@ -219,10 +219,15 @@ sekmesi ve düğmesi çizilmez, eylemleri reddedilir. Şubesinin müdürü kendi
 Asistan soranın dilinde yanıtlar ([DIL.md](DIL.md)): Hesabım'da English seçen kişi İngilizce, öbür herkes Türkçe yanıt alır; sorunun
 hangi dilde yazıldığına bakılmaz. İngilizce yanıtta sayılar İngiliz yazımıyla ("12,450.50 ₺", "12.5%"), ekran adları kişinin
 menüsündeki gibidir, takip soruları da İngilizcedir. Ürün, tedarikçi, kişi ve şube adları ile notlar yazıldığı gibi kalır. Bilgi
-tabanı, araçlar ve kurallar Türkçedir; pencere, onay kartları ve uyarılar şimdilik Türkçe.
+tabanı, araçlar ve kurallar Türkçedir.
+
+Pencere de kişinin dilindedir: başlıklar, ekrana göre öneriler, geçmiş, takip soruları, uyarılar, fiş ve belge önizlemesi, sesli konuşma ve
+aydınlatma notu. Eski sohbetler yazıldıkları dilde durur. Onay kartı hazırlandığı dilde yazılır; dil sonradan değişirse kart bunu söyler ve
+yine bir kez onaylanır, yazılan iş aynıdır ([DIL.md](DIL.md) › Onay kartları).
 
 Teknik: `sistemIstemi(rol, dil)` (`src/server/ai/assistant/prompt.ts`). Türkçe istem değişmez; İngilizcede yalnız yazım satırları ve sondaki ekran adları
-farklıdır. İstem dil başına sabittir, önbellek kişiye göre bölünmez. Testi `tests/dil-asistan.test.ts`.
+farklıdır. İstem dil başına sabittir, önbellek kişiye göre bölünmez. Testleri `tests/dil-asistan.test.ts`,
+`tests/dil-asistan-pencere.test.ts`, `tests/dil-asistan-kart-db.test.ts`.
 
 ## Yapmadığı işler (rehber)
 
@@ -351,7 +356,7 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
 
 ## Sesle soru
 
-- **Telefonda** yazı kutusunun yanında mikrofon düğmesi (44 px). Dokununca dinler (Türkçe, `tr-TR`), konuşma bitince
+- **Telefonda** yazı kutusunun yanında mikrofon düğmesi (44 px). Dokununca kişinin panel dilinde dinler (`tr-TR`, `en-GB`), konuşma bitince
   kendiliğinden durur (yeniden dokunmak da durdurur). Tanınan metin yazı kutusuna, varsa yazılanın sonuna eklenir;
   **gönderilmez**: okuyup düzeltip Gönder'e basarsınız.
 - Tarayıcının **Web Speech API**'si kullanılır (Chrome / Android'de `SpeechRecognition`, Safari / iPhone'da

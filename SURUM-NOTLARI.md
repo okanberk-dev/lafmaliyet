@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.153.0 (24 Aralık 2026)
+
+- Paneli İngilizce gören kişide asistanın penceresi de artık İngilizce: öneriler, geçmiş, takip soruları, uyarılar, onay kartları ve sonuçları, fiş ve belge önizlemesi, sesle soru ve sesli asistan ekranı. Mikrofon düğmesi İngilizce dinler.
+- Onay kartının yazdığı iş iki dilde aynıdır. Kart başka dilde hazırlandıysa bunu altında söyler; tutar, karttaki yazımla yeniden yazılır.
+- Paneli Türkçe kullananlarda hiçbir şey değişmez.
+
 ## 0.152.0 (24 Aralık 2026)
 
 - Panelin otomatik tam yedeği artık haftada bir değil, her sabah alınıyor. Son 14 yedek ve son 8 haftanın birer yedeği saklanır; Ayarlar › Yedek'ten parolanızla indirebilirsiniz.

@@ -47,7 +47,7 @@ deneme kipinde bölümler boş kalır. Kasada "Bölüm sayımı" adının "Kateg
 
 1. **`dil-ev-dili` (P7):** yapıldı, birleştirilmeyi bekliyor (0.150.0, aşağıda).
 2. **Dilin kalan dalgaları:** ay sonu tahmini kartı ile İçgörüler; ürünler, satışlar, giderler, faturalar, ayarlar; konsolun
-   sayfaları; asistanın penceresi, onay kartları, sesi ve Claude bağlantısı (W13); yöneticinin Yardım'ı.
+   sayfaları; dışarıdan Claude bağlantısının talimat ve araç metinleri (W13b); yöneticinin Yardım'ı.
 3. **Küçükler:** aşağıda `magaza-prova-panel`, `magaza-acilis-panel` ve `yonetici-sube-kapsami` başlıklarının altında numaralı.
 4. **Mağaza açılışı:** sıra yerelde uydurma verilerle baştan sona denendi (24 Aralık); Uzaktan'ın bu sıradaki ekranları ve
    gerçek donanım denenmedi. Canlı kurulum sahibindir.
@@ -95,12 +95,18 @@ mağazada ve dil seçmemiş yöneticide değişiklik yok. Dilini seçmiş kişi 
 dil ve Reçete defteri'nin başlığı onda da değişir, English seçmiş herkeste bulunamayan adresin sekme adı ve bilgisayarda asistan düğmesinin adı İngilizce olur. Giriş sayfası davetten
 gelinse de cihazın dilindedir. Kalanlar:
 
-1. Müdürün asistan penceresi ve onay kartları Türkçe (W13); yanıtı İngilizce. Çevrilince Hesabım'daki "bazı ekranlar henüz Türkçe" notu
-   müdürde de kalkar (`turkceYerKaldi`, `src/lib/dil/ev-ekranlari.ts`); testi arar.
+1. ~~Müdürün asistan penceresi ve onay kartları~~ W13a ile İngilizce (#622); Hesabım'daki "bazı ekranlar henüz Türkçe" notu müdürde kalktı.
 2. Reçete defteri çevrilmedi: dili İngilizce seçilen Türk lirası kafesinde ekran kapısı kapalı (`src/lib/dil/ev-ekranlari.ts`). Çevrilince
    liste boşaltılır; testi arar.
 
-**Yapılıyor: Panel asistanının penceresi ve onay kartları iki dilde (W13a).** Dışarıdan Claude bağlantısının talimat ve araç metinleri sonraki dilim (W13b).
+**Birleştirilmeyi bekliyor (24 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.153.0, göç yok).**
+Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
+görende metinler, kartlar ve ses aynı. Kalanlar:
+
+1. **W13b:** dışarıdan Claude bağlantısının (MCP) talimatı ve araç açıklamaları bağlantının sahibinin dilinde; yalnız modelin okuduğu
+   metinler (sistem istemi, bilgi tabanı, araç adları, `ToolInputError` iletileri) bugün Türkçe.
+2. **Sahip adımı (isteğe bağlı):** sesli konuşmanın sesi ve dökümü İngilizce olsun istenirse ElevenLabs kurulum betiği yeniden çalıştırılır,
+   ardından `ELEVENLABS_PANEL_AGENT_DIL_SECIMI=1` girilir. O zamana kadar ajandan yalnız yanıtını İngilizce vermesi istenir.
 
 **Birleşti (24 Aralık): A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
 yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;
@@ -111,7 +117,7 @@ yönlendiren satır.
 **Birleşti (24 Aralık): e-posta, bildirim, zil ve asistan alıcının dilinde (P6; `dil-bildirim`, #618, 0.148.0, göç yok).**
 Bütün iletiler iki dilde, `ileti` kapısı açık: dil seçmemiş kişide yalnız İngilizce şubeye bağlı hesapların iletileri değişir. Hesapsız adres
 şubenin dilinde alır, WhatsApp gün sonu metni şubenin dilinde, asistan soranın dilinde yanıtlar (`docs/BILDIRIMLER.md` › Alıcının dili).
-Sıradakiler: asistanın penceresi, onay kartları, sesi ve Claude bağlantısı (W13).
+Sıradaki: dışarıdan Claude bağlantısı (W13b).
 Küçük kalan: bir dilin gönderimi düşünce sabah e-postasının sonraki denemesinde kalan maddelerin yeniden okunması için toplam süre sınırı yok.
 
 **Birleşti (24 Aralık): mağazanın açılış provası düzeltmeleri, panel (`magaza-prova-panel`, #617, 0.147.0, göç

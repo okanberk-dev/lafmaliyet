@@ -14,7 +14,7 @@ köprü [ASILPOS.md](ASILPOS.md) › Kişi dilleri.
 | Girişten önceki sayfalar (giriş, davet, konsol girişi, parola, indirme) | bağlantının taşıdığı dil (`?dil=`, davet) › bu cihazda düğmeyle seçilen › Türkçe |
 | Kişiye giden e-posta, bildirim, zil | kişinin seçimi › şubesinden gelen dil (kapısı açık) › Türkçe |
 | Hesabı olmayan adrese giden e-posta | yalnız bir şubeyi anlatıyorsa o şubenin dili › Türkçe |
-| Panel asistanının yanıtı | panelin kabuğuyla aynı ([ASISTAN.md](ASISTAN.md) › Yanıtın dili) |
+| Panel asistanının penceresi, yanıtı ve onay kartı | panelin kabuğuyla aynı ([ASISTAN.md](ASISTAN.md) › Yanıtın dili); kartın içeriği hazırlandığı dilde kalır (aşağıda Onay kartları) |
 
 **Davet ve parola bağlantısı** kişinin ileti dilini taşır (`accessLink`, `iletiDiliOf`): İngilizceyse adresin sonunda `&dil=en`
 vardır, kişi kendi cihazında parola sayfasını İngilizce açar; Türkçede adres değişmez. Adresteki dil yalnız o sayfanındır:
@@ -125,6 +125,22 @@ Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda is
 - laffogato.net'in ve siteye yazan yolun iletileri kayıtta ve öteki ekranlarda Türkçe kalır; çevrilmiş ekran gösterirken
   `siteHatasi(metin, dil)` ile çevirir (`src/lib/site-menu/site-hata-metin.ts`).
 - Bir Türkçe metnin iki ayrı İngilizcesi olamaz (geliştirmede hata verir).
+
+## Onay kartları
+
+Asistanın onay kartı hazırlayanın dilinde yazılır; **ne yazılacağı dile bakmaz**:
+
+- Önizleme (`src/server/assistant-ops/preview.ts`) `ctx.dil`'i yalnız kartın sözlerinde kullanır (`onizlemeMetin`, `bicim(dil)`).
+  `args`, `before`, kayıt seçimi, şube ve yetki dil almaz. Kayda geçecek vardiya hücresi gibi metinler dili açıkça `"tr"`
+  verilerek kurulur.
+- İngilizce kart kaydında `dil: "en"` durur, Türkçe kartta alan yoktur (kaydı eskisiyle aynı). `kartDili(card)` kartın sayılarını ve
+  çift onayda yazılan tutarı okur; okuyanın dili değil. İngilizce kartta iki türlü okunan "1.250" tutmaz.
+- Düğmeler, durum, sonuç ve retler basanın dilindedir. Kart başka dilde hazırlanmışsa bunu bir satırla söyler (`baskaDil`); içeriği
+  çevrilmez, bir kez onaylanır.
+- Modelin okuduğu metin her dilde Türkçedir: `ToolInputError` ve `QuestionError`ın iletisi, geçmişe giden "[Onay kartı: …]" satırı,
+  sayfa bağlamı, fişin veri bloğu. Kişiye olduğu gibi gösterilebilen ret `KartReddi`'dir; kartı modelsiz açan yol (öneri
+  şeridi, sesli belge) nedeni `kisiyeRet` ile alır (`src/lib/assistant/ask.ts`), modelin metnini İngilizce görene göstermez.
+- İşlem geçmişi ve saklanan sohbet yazıldığı gibi kalır.
 
 ## Sayılar
 
@@ -239,7 +255,8 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 - `tests/dil-katalog.test.ts`: iki dilin anahtarları, işlevleri, yerleri aynı; İngilizcede Türkçe sözcük yok, sözlükteki
   terim ve ekran adı her katalogda aynı, sayısı 1 olan metin tekil.
 - `tests/dil-kapsam.test.ts`: listedeki dosyada katalog dışında ekran metni yok. Bilerek sabit metin satırında ya da üstündeki
-  satırda `// dil-sabit: <neden>` ister. İçe aktarılan Türkçe sabit (`BÜYÜK_HARF`) de metindir; kayıttaki değer
+  satırda `// dil-sabit: <neden>` ister; bütünüyle modelin okuduğu tanımın yorumunda `dil-sabit-blok: <neden>`. Asistanın önizlemesinde
+  modele dönen metin (`ToolInputError`, `NO_CHANGE`, `pickByName`'in ipucu) atlanır. İçe aktarılan Türkçe sabit (`BÜYÜK_HARF`) de metindir; kayıttaki değer
   katalog metniyle karşılaştırılmaz (durum dile göre değişmez), kayıttaki birim ve neden ekrana olduğu gibi yazılmaz
   (`birimAdi`, `boyKodu`, `qtyText`, `wasteReasonText`). Sunucu karta sözü değil türü gönderir (teslim alan `banka`
   ya da ad), sözü kart kendi dilinde seçer. Resmî ad da ("KDV") katalogdan gelir.
@@ -252,6 +269,8 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 - `tests/dil-ileti-hesap.test.ts`, `-kasa`, `-ozet`, `-haftalik`, `-personel`: her iletinin iki dilde kurulmuş örneği; Türkçesi eskisiyle aynı,
   İngilizcesinde konu, ön izleme, gövde, düğme ve düz metin aynı dilde. `tests/dil-ileti-db.test.ts`, `tests/dil-ileti-zil-db.test.ts`:
   gerçek gönderim yolu ve zil; dil yüzünden kimseye iki kez gitmez, kimse atlanmaz. `tests/dil-asistan.test.ts`: asistanın istemi.
+- `tests/dil-asistan-kart-db.test.ts`: 21 kart iki dilde hazırlanır; kayda giden, sayılar, uyarı sayısı ve bayraklar aynı, bir
+  dilde hazırlanan kart öteki dilde bir kez onaylanır. `tests/dil-asistan-pencere.test.ts`: öneriler, geçmiş, sesle yazma, kartın düğmeleri.
 - Kaynağı metin olarak sınayan test, çevrilmiş dosyayı `turkceKaynak(yol)` ile okur (`tests/helpers/turkce-kaynak.ts`):
   katalogdaki Türkçe metin kullanıldığı yere geri yazılır, testin savı değişmez. Dil parametresi de alan dosyada
   `yalinKaynak(yol)`: dili taşıyan yazım da sadeleşir.
@@ -306,7 +325,7 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 | Personelin Yardım'ı | İki dilde (kafede ve mağazada) |
 | Yardım | Mağazanınki başlığıyla iki dilde (kişinin ya da şubenin dilinde); kafenin yöneticisininki ve mağazada yöneticinin işletme geneli cevapları Türkçe |
 | Zildeki satırlar, e-postalar, telefon bildirimleri | İki dilde (alıcının dilinde); kişinin yazdığı ad ve not yazıldığı gibi. E-posta günlüğü ve işlem geçmişi Türkçe |
-| Panel asistanı (yönetici ve müdür) | Yanıtı ve düğmesinin adı iki dilde; penceresi, onay kartları ve bilgi tabanı Türkçe |
+| Panel asistanı (yönetici ve müdür) | İki dilde: penceresi, önerileri, onay kartları, sesle soru ve sesli konuşma. Bilgi tabanı ve modelin okuduğu metinler Türkçe; dışarıdan Claude bağlantısının talimatı ve araç açıklamaları Türkçe |
 | Geçiş gününün satırları, reddedilen gün sonu, mağazanın stok koduyla sayımı ve kasaya gidiş süresi | İki dilde (kişinin, seçmemişse şubenin dilinde); konsoldaki satır Türkçe |
 | Kasa raporu (form, ay, Teslim defteri, AsilPOS ve eski kasa günleri, kapalı günler, istekler) | İki dilde; e-postası alıcının, WhatsApp metni şubenin dilinde. Kayıt Türkçe durur; sistemin kendi yazdığı (raporu gönderen "AsilPOS (otomatik)", otomatik not, teslimin "Banka"sı, "Neye çıktı" notundaki teslim ve önceki gün nakit iadesi) gösterilirken çevrilir (`yazarDilinde`, `otomatikNotDilinde`, `handedToText`, `cashOutNoteText`), kişinin yazdığı ad ve not olduğu gibi. "Neye çıktı" notu yalnız günün satırlarından ya da AsilPOS'un yazdığı notla aynıysa sistemindir (`cashOutNoteAuto`); raporu gönderenin adına bakılmaz |
 | Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok, Geçmiş dönem | İki dilde; işlem geçmişi ve indirilen dosya Türkçe |
