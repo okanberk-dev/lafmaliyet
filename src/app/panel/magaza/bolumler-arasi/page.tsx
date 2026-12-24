@@ -5,10 +5,11 @@ import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
 import { BolumlerArasi } from "@/components/magaza/bolumler-arasi";
+import { Uyari } from "@/components/magaza/sayim-bitir";
 import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
-import { tasimaAdresi, tasimaAdresiOku, type TasimaAdresi } from "@/lib/perakende/depo-bolumu";
+import { tasimaAdresi, tasimaAdresiOku, tasimaBaslangici } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { depoYolu, MAGAZA_BOLUMLER_ARASI_YOLU, MAGAZA_DEPO_TRANSFERI_YOLU, MAGAZA_DEPOLAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { can } from "@/lib/roles";
@@ -52,20 +53,9 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const kisi = stokKisisiOf(k.me);
   const yetkili = can(k.me.role, "stok.onay");
   const depolar = await tasimaDepolari(kisi, k.sube.id);
-  const istenen = tasimaAdresiOku(sorgu);
-  // Başka mağazanın ya da bölümü olmayan depo yok sayılır; bölümler seçilen deponun olmalı
-  const verilen = depolar.find((d) => d.id === istenen.depo);
-  const depo = verilen ?? depolar[0];
-  const bolumMu = (id: number | null | undefined, etkin: boolean) => id === null || (!!verilen && verilen.bolumler.some((b) => b.id === id && (!etkin || (!b.arsiv && !verilen.arsiv))));
-  const urun = verilen && istenen.urun !== undefined ? await urununBolumleri(kisi, k.sube.id, verilen.id, istenen.urun) : null;
-  const adres: TasimaAdresi = {
-    ...(verilen ? { depo: verilen.id } : {}),
-    ...(bolumMu(istenen.kaynak, false) ? { kaynak: istenen.kaynak } : {}),
-    ...(bolumMu(istenen.hedef, true) ? { hedef: istenen.hedef } : {}),
-    ...(urun ? { urun: urun.id, ...(istenen.adet !== undefined ? { adet: istenen.adet } : {}) } : {}),
-  };
-  // Hedefi Bölümsüz olan düzeltmede yalnız "Nereden" sorulur; değilse yerleştirilmemiş maldan başlanır
-  if (adres.kaynak === undefined && adres.hedef !== null) adres.kaynak = null;
+  const { depo, adres, secilemeyen } = tasimaBaslangici(tasimaAdresiOku(sorgu), depolar);
+  const verilen = adres.depo === undefined ? undefined : depo;
+  const urun = verilen && adres.urun !== undefined ? await urununBolumleri(kisi, k.sube.id, verilen.id, adres.urun) : null;
   const ilk = depo && adres.kaynak !== undefined ? await bolumdekiler(kisi, k.sube.id, depo.id, adres.kaynak) : null;
   const geri = verilen && yetkili ? { yol: depoYolu(verilen.id), ad: `${verilen.ad}: ${m.baslik}` } : { yol: MAGAZA_DEPO_TRANSFERI_YOLU, ad: m.tasima.transfer };
   return (
@@ -76,6 +66,11 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
           {geri.ad}
         </Link>
         <PageHeader title={m.tasima.baslik} path={MAGAZA_BOLUMLER_ARASI_YOLU} role={k.me.role} dil={k.dil} description={m.tasima.aciklama} />
+        {depo && secilemeyen ? (
+          <div className="mb-4" data-depo-secilemez="">
+            <Uyari ton="warn">{m.tasima.depoSecilemez}</Uyari>
+          </div>
+        ) : null}
         {depo ? (
           <BolumlerArasi
             key={tasimaAdresi("", adres)}

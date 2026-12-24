@@ -519,6 +519,29 @@ export function tasimaAdresiOku(q: Readonly<Record<string, unknown>>): TasimaAdr
   return out;
 }
 
+/**
+ * Taşıma ekranının adresten başlangıcı. Adresteki depo listede yoksa (`secilemeyen`: başka mağazanın, bölümsüz ya da taşınacak
+ * stoğu kalmamış arşivdeki depo) ilk depo hiçbir yer seçilmeden açılır: bir deponun bağlantısı ötekinin malını listelemez. Bölüm
+ * seçilen deponun olmalı, seçilemeyen bölüm Bölümsüz'e çevrilmez. Kaynak söylenmediyse yerleştirilmemiş maldan başlanır; hedefi
+ * Bölümsüz olan düzeltmede yalnız "Nereden" sorulur, arşivdeki deponun Bölümsüz'ünden taşınacak yer yoktur
+ */
+export function tasimaBaslangici<D extends { id: number; arsiv: boolean; bolumler: readonly { id: number; arsiv: boolean }[] }>(
+  istenen: TasimaAdresi,
+  depolar: readonly D[],
+): { depo: D | undefined; adres: TasimaAdresi; secilemeyen: boolean } {
+  const verilen = depolar.find((d) => d.id === istenen.depo);
+  const depo = verilen ?? depolar[0];
+  if (istenen.depo !== undefined && !verilen) return { depo, adres: {}, secilemeyen: true };
+  const { kaynak, hedef, urun, adet } = istenen;
+  const bolum = (id: number) => verilen?.bolumler.find((b) => b.id === id);
+  const adres: TasimaAdresi = verilen ? { depo: verilen.id } : {};
+  if (kaynak === null ? !depo?.arsiv : kaynak !== undefined && bolum(kaynak)) adres.kaynak = kaynak;
+  if (hedef !== undefined && hedef !== adres.kaynak && (hedef === null || (!verilen?.arsiv && bolum(hedef)?.arsiv === false))) adres.hedef = hedef;
+  if (kaynak === undefined && adres.hedef !== null && depo && !depo.arsiv) adres.kaynak = null;
+  if (verilen && urun !== undefined) Object.assign(adres, { urun }, adet === undefined ? {} : { adet });
+  return { depo, adres, secilemeyen: false };
+}
+
 /** Cihazda saklanan, yanıtı gelmemiş taşıma: gönderilen liste aynen, ekranda yazılacak özetiyle */
 export interface BekleyenTasima {
   girdi: BolumTasimasi;
@@ -539,6 +562,17 @@ export function bekleyenTasimaOku(ham: string | null): BekleyenTasima | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Yapılmış taşımanın geri alınması: aynı liste ters yönde, yeni kimlikle; sunucunun bütün denetimlerinden geçer. Kaynağı arşivdeki
+ * bölüm ya da arşivdeki deponun bölümüyse null (oraya taşınmaz)
+ */
+export function geriAlma(b: BekleyenTasima, depolar: readonly { id: number; arsiv: boolean; bolumler: readonly { id: number; arsiv: boolean }[] }[], islemId: string): BekleyenTasima | null {
+  const { kaynakBolumId, hedefBolumId } = b.girdi;
+  const depo = depolar.find((d) => d.id === b.girdi.depoId);
+  if (!depo || (kaynakBolumId !== null && (depo.arsiv || depo.bolumler.find((x) => x.id === kaynakBolumId)?.arsiv !== false))) return null;
+  return { girdi: { ...b.girdi, islemId, kaynakBolumId: hedefBolumId, hedefBolumId: kaynakBolumId }, kaynakAd: b.hedefAd, hedefAd: b.kaynakAd };
 }
 
 export const tasimaToplami = (satirlar: readonly { adet: number }[]): number => satirlar.reduce((m, x) => m + x.adet, 0);

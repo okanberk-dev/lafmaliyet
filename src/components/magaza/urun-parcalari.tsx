@@ -105,7 +105,7 @@ export function StokBilgisi({ stok, birim, b, kisa, tasi, className }: { stok: S
               d.bolumler ? (
                 <Fragment key={d.id}>
                   <EksiBolumsuzNotu paylar={d.bolumler} dil={b.dil} yer={{ depo: d.id, urun: tasi }} />
-                  <BolumTasiBaglantisi paylar={d.bolumler} dil={b.dil} yer={{ depo: d.id, urun: tasi }} depoAdi={d.ad} />
+                  <BolumTasiBaglantisi paylar={d.bolumler} dil={b.dil} yer={{ depo: d.id, urun: tasi }} depoAdi={d.ad} arsiv={d.arsiv} />
                 </Fragment>
               ) : null,
             )

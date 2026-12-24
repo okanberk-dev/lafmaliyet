@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.156.0 (25 Aralık 2026)
 
-- Depodaki stoğu bölümler arasında taşıyabilirsiniz: Depo transferi ekranındaki "Bölümler arası taşı" ile nereden ve nereye seçilir, ürünler okutulur ya da listeden işaretlenir. Deponun toplamı ve kasa değişmez.
+- Depodaki stoğu bölümler arasında taşıyabilirsiniz: Depo transferi ekranındaki "Bölümler arası taşı" ile nereden ve nereye seçilir, ürünler okutulur ya da listeden işaretlenir. Deponun toplamı ve kasa değişmez; yanlış taşıma hemen ardından "Geri al" ile geri alınır.
 - Bölümlerin toplamı depodan fazla görünen ürünü Ürün bul ve Stok özeti'ndeki bağlantıyla doğru bölümden düzeltirsiniz.
 
 ## 0.152.1 (24 Aralık 2026)

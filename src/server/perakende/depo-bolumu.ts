@@ -530,15 +530,35 @@ export async function bolumdekiler(kisi: StokKisisi, subeId: string, depoId: unk
   };
 }
 
-/** Ürünün bu depodaki bölümleri (Bölümsüz'ü eksiye düşen ürünü doğru bölümden almak için); gizli ya da başka mağazanınsa null */
-export async function urununBolumleri(kisi: StokKisisi, subeId: string, depoId: number, urunId: number, db: DB = getDb()): Promise<{ id: number; ad: string; bolumler: { id: number; ad: string; adet: number }[] } | null> {
+/** Ürünün bir depodaki bölümleri ve düzeltilecek adet */
+export interface UrununBolumleri {
+  id: number;
+  ad: string;
+  bolumler: { id: number; ad: string; adet: number }[];
+  /** Bölümlerin toplamı deponun miktarını şu an kaç aşıyor; aşmıyorsa 0, kasa dağılımı bildirmediyse null */
+  eksik: number | null;
+}
+
+/**
+ * Ürünün bu depodaki bölümleri ve o anki eksik adet (Bölümsüz'ü eksiye düşen ürünü doğru bölümden almak için); gizli ya da başka
+ * mağazanınsa null. Eksik adet bağlantıdan değil buradan okunur: bağlantı eskimiş, düzeltme yapılmış olabilir
+ */
+export async function urununBolumleri(kisi: StokKisisi, subeId: string, depoId: number, urunId: unknown, db: DB = getDb()): Promise<UrununBolumleri | null> {
   const sube = await tasimaKapisi(db, kisi, subeId, false);
+  if (!bolumKimligiMi(urunId)) return null;
   const u = s.perakendeUrunler;
   const [urun] = await db.select({ id: u.id, ad: u.ad, nitelikler: u.nitelikler, kategoriYolu: u.kategoriYolu }).from(u).where(and(eq(u.id, urunId), eq(u.branchId, sube.id)));
   if (!urun || stokGizli(false, await gizleyenSayimlar(db, kisi, sube.id), urun)) return null;
-  const [bolumler, stoklar] = await Promise.all([depolarinBolumleri(db, sube.id, [depoId]), bolumBakiyeleri(db, sube.id, { depoIds: [depoId], urunIds: [urunId] })]);
-  const stok = stoklar.get(depoId)?.get(urunId);
-  return { id: urun.id, ad: urunEtiketi(urun), bolumler: bolumler.flatMap((b) => ((stok?.get(b.id) ?? 0) > 0 ? [{ id: b.id, ad: b.ad, adet: stok!.get(b.id)! }] : [])) };
+  const [bolumler, stoklar, miktarlar] = await Promise.all([
+    depolarinBolumleri(db, sube.id, [depoId]),
+    bolumBakiyeleri(db, sube.id, { depoIds: [depoId], urunIds: [urunId] }),
+    depoMiktarlari(db, sube.id, depoId),
+  ]);
+  const depodaki = stoklar.get(depoId) ?? new Map<number, Map<number, number>>();
+  const stok = depodaki.get(urunId);
+  const bolumsuz = miktarlar && (bolumBakiyesi(depoUrunleri(miktarlar.filter(([u]) => u === urunId), depodaki), depodaki, null)[0]?.[1] ?? 0);
+  const eksik = bolumsuz === null ? null : Math.max(0, Math.ceil(-bolumsuz));
+  return { id: urun.id, ad: urunEtiketi(urun), eksik, bolumler: bolumler.flatMap((b) => ((stok?.get(b.id) ?? 0) > 0 ? [{ id: b.id, ad: b.ad, adet: stok!.get(b.id)! }] : [])) };
 }
 
 /**

@@ -52,9 +52,9 @@ export function EksiBolumsuzNotu({ paylar, dil, yer }: { paylar: readonly BolumP
   );
 }
 
-/** Ürünün bölümlü depodaki stoğunu başka bölüme almak: en çok bulunduğu yerden başlar */
-export function BolumTasiBaglantisi({ paylar, dil, yer, depoAdi }: { paylar: readonly BolumPayi[]; dil: SubeDili; yer: { depo: number; urun: number }; depoAdi: string }) {
-  const kaynak = paylar.reduce<BolumPayi | null>((m, p) => (p.miktar > (m?.miktar ?? 0) ? p : m), null);
+/** Ürünün bölümlü depodaki stoğunu başka bölüme almak: en çok bulunduğu yerden başlar; arşivdeki deponun (`arsiv`) Bölümsüz'ünden taşınmaz */
+export function BolumTasiBaglantisi({ paylar, dil, yer, depoAdi, arsiv }: { paylar: readonly BolumPayi[]; dil: SubeDili; yer: { depo: number; urun: number }; depoAdi: string; arsiv?: boolean }) {
+  const kaynak = paylar.reduce<BolumPayi | null>((m, p) => (p.miktar > (m?.miktar ?? 0) && !(arsiv && p.id === null) ? p : m), null);
   if (!kaynak) return null;
   return (
     <Link

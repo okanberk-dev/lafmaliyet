@@ -7,7 +7,7 @@ import { magazaHata } from "@/lib/perakende/hata-metin";
 import { requireCan } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
-import { bolumArsivle, bolumdekiler, bolumGeriAl, bolumKaydet, bolumTasi, depoBolumleriniListele } from "@/server/perakende/depo-bolumu";
+import { bolumArsivle, bolumdekiler, bolumGeriAl, bolumKaydet, bolumTasi, depoBolumleriniListele, urununBolumleri, type Bolumdekiler, type UrununBolumleri } from "@/server/perakende/depo-bolumu";
 import { okutmaBolumuDegistir } from "@/server/perakende/stok-belgesi";
 
 import { attempt, UserError, type ActionResult } from "./util";
@@ -63,11 +63,18 @@ export async function magazaOkutmaBolumuDegistir(belgeId: number, secim: OkutmaB
   });
 }
 
-/** Bir bölümün (null: Bölümsüz) taşınabilecek ürünleri ve adetleri */
-export async function magazaBolumdekiler(subeId: string, depoId: number, kaynakBolumId: number | null) {
+/**
+ * Bir bölümün (null: Bölümsüz) taşınabilecek ürünleri ve adetleri. `urunId` (eksi Bölümsüz'ü düzeltilen ürün) verilince ürünün
+ * bölümleri ve o anki eksik adedi de
+ */
+export async function magazaBolumdekiler(subeId: string, depoId: number, kaynakBolumId: number | null, urunId?: number): Promise<ActionResult<Bolumdekiler & { urun?: UrununBolumleri | null }>> {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(() => bolumdekiler(me, zSubeId.parse(subeId), depoId, kaynakBolumId, getDb()));
+    return attempt(async () => {
+      const sube = zSubeId.parse(subeId);
+      const liste = await bolumdekiler(me, sube, depoId, kaynakBolumId, getDb());
+      return urunId === undefined ? liste : { ...liste, urun: await urununBolumleri(me, sube, depoId, urunId, getDb()) };
+    });
   });
 }
 

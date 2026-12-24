@@ -4,7 +4,9 @@
 // - adres yazılır ve geri okunur; depo transferinin dolu formu;
 // - cihazda bekleyen kayıt aynen geri gelir, bozuk kayıt gönderilmez;
 // - kategori seçenekleri, arama, iki dilin metinleri;
-// - eksi Bölümsüz'ün bağlantısı ürünü, eksik adedi ve hedef Bölümsüz'ü taşır; düğmenin içindeki satırda bağlantı yok.
+// - eksi Bölümsüz'ün bağlantısı ürünü, eksik adedi ve hedef Bölümsüz'ü taşır; düğmenin içindeki satırda bağlantı yok;
+// - ekranın adresten başlangıcı: seçilemeyen deponun değerleri başka depoya uygulanmaz; arşivdeki deponun Bölümsüz'ünden başlanmaz;
+// - geri alma: aynı liste ters yönde; arşivdeki yere geri taşıma sunulmaz.
 // Çalıştırma: npx tsx --test tests/depo-bolumu-tasima.test.ts
 
 import assert from "node:assert/strict";
@@ -21,11 +23,13 @@ import {
   bolumKasaBekliyor,
   bolumTasiSemasi,
   bolumYetmiyor,
+  geriAlma,
   hareketlerAyni,
   kategoriSecenekleri,
   kaynaktaArama,
   tasimaAdresi,
   tasimaAdresiOku,
+  tasimaBaslangici,
   tasimaHareketleri,
   TASIMA_SATIR_EN_COK,
   tasimaToplami,
@@ -153,4 +157,52 @@ test("Ürün bul: ürünün kartında bağlantılar, düğmenin içindeki satır
   assert.deepEqual(hrefler(yaz(stok(paylar(-2)), { kisa: true })), []);
   assert.match(yaz(stok(paylar(-2)), { kisa: true }), /data-bolumsuz-eksi/);
   assert.equal(yaz(stok(), { tasi: 7 }), yaz(stok()));
+});
+
+const DEPOLAR = [
+  { id: 1, arsiv: false, bolumler: [{ id: 2, arsiv: false }, { id: 4, arsiv: true }] },
+  { id: 3, arsiv: true, bolumler: [{ id: 6, arsiv: false }] },
+];
+
+test("ekranın başlangıcı: adresteki depo seçilemiyorsa hiçbir değeri başka depoya uygulanmaz", () => {
+  const bas = (q: Parameters<typeof tasimaBaslangici>[0], depolar = DEPOLAR) => {
+    const r = tasimaBaslangici(q, depolar);
+    return [r.depo?.id, r.adres, r.secilemeyen];
+  };
+  for (const q of [{ depo: 9, kaynak: null, urun: 7 }, { depo: 9, kaynak: 2, hedef: null }, { depo: 9, hedef: null, urun: 7, adet: 2 }]) assert.deepEqual(bas(q), [1, {}, true]);
+  assert.deepEqual(bas({ depo: 1, kaynak: 2, hedef: null, urun: 7, adet: 2 }), [1, { depo: 1, kaynak: 2, hedef: null, urun: 7, adet: 2 }, false]);
+  // Adressiz ve kaynağı söylenmeyen açılış yerleştirilmemiş maldan başlar; düzeltmede yalnız "Nereden" sorulur
+  assert.deepEqual(bas({}), [1, { kaynak: null }, false]);
+  assert.deepEqual(bas({ depo: 1, hedef: 2 }), [1, { depo: 1, kaynak: null, hedef: 2 }, false]);
+  assert.deepEqual(bas({ depo: 1, hedef: null, urun: 7, adet: 2 }), [1, { depo: 1, hedef: null, urun: 7, adet: 2 }, false]);
+  // Başka deponun ya da artık seçilemeyen bölüm: Bölümsüz'e çevrilmez, seçilmemiş kalır; arşivdeki bölüm yalnız kaynak
+  assert.deepEqual(bas({ depo: 1, kaynak: 6 }), [1, { depo: 1 }, false]);
+  assert.deepEqual(bas({ depo: 1, kaynak: 4, hedef: 4 }), [1, { depo: 1, kaynak: 4 }, false]);
+  assert.deepEqual(bas({ depo: 1, kaynak: 2, hedef: 2 }), [1, { depo: 1, kaynak: 2 }, false]);
+  // Arşivdeki deponun Bölümsüz'ünden taşınacak yer yok
+  for (const q of [{ depo: 3, kaynak: null }, { depo: 3 }]) assert.deepEqual(bas(q), [3, { depo: 3 }, false]);
+  assert.deepEqual(bas({ depo: 3, kaynak: 6, hedef: 6 }), [3, { depo: 3, kaynak: 6 }, false]);
+  assert.deepEqual(bas({}, [DEPOLAR[1]]), [3, {}, false]);
+  assert.deepEqual(bas({ depo: 9 }, []), [undefined, {}, true]);
+});
+
+test("arşivdeki depo: Bölümsüz'den taşıma bağlantısı yok, bölümünden var", () => {
+  const yer = { depo: 3, urun: 7 };
+  const tasi = (p: ReturnType<typeof paylar>, arsiv: boolean) => hrefler(renderToStaticMarkup(createElement(BolumTasiBaglantisi, { paylar: p, dil: "en", yer, depoAdi: "Attic", arsiv })));
+  assert.deepEqual(tasi(paylar(9), false), ["/panel/magaza/bolumler-arasi?depo=3&kaynak=yok&urun=7"]);
+  assert.deepEqual(tasi(paylar(9), true), ["/panel/magaza/bolumler-arasi?depo=3&kaynak=4&urun=7"]);
+  assert.deepEqual(tasi([{ id: null, ad: "", arsiv: false, miktar: 9 }] as unknown as ReturnType<typeof paylar>, true), []);
+});
+
+test("geri alma: aynı liste yeni kimlikle ters yönde; arşivdeki bölüme ya da depoya sunulmaz", () => {
+  const YENI = "7b1d6f04-2a3c-4e5f-8a9b-0c1d2e3f4a5b";
+  const b = (kaynakBolumId: number | null, hedefBolumId: number | null, depoId = 1) => ({ girdi: bolumTasiSemasi.parse(istek({ depoId, kaynakBolumId, hedefBolumId })), kaynakAd: kaynakBolumId && `K${kaynakBolumId}`, hedefAd: hedefBolumId && `H${hedefBolumId}` }) as Parameters<typeof geriAlma>[0];
+  const ilk = b(null, 2);
+  const geri = geriAlma(ilk, DEPOLAR, YENI);
+  assert.deepEqual(geri, { girdi: { ...ilk.girdi, islemId: YENI, kaynakBolumId: 2, hedefBolumId: null }, kaynakAd: "H2", hedefAd: null });
+  assert.deepEqual(geriAlma(geri!, DEPOLAR, KIMLIK), ilk);
+  assert.ok(geriAlma(b(2, null), DEPOLAR, YENI));
+  assert.equal(geriAlma(b(4, 2), DEPOLAR, YENI), null, "arşivdeki bölüm hedef olmaz");
+  assert.equal(geriAlma(b(6, null, 3), DEPOLAR, YENI), null, "arşivdeki deponun bölümü hedef olmaz");
+  assert.equal(geriAlma(b(2, null, 9), DEPOLAR, YENI), null);
 });

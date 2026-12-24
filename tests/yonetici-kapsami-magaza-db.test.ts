@@ -425,6 +425,8 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     // Bölümler arası taşıma: kendi deposunda; stoğu olmayan üründe ret kesindir (hiçbir şey yazılmadı)
     const icinde = await bolum.magazaBolumdekiler(NAIROBI, arka.data.id, null);
     assert.ok(icinde.ok, JSON.stringify(icinde));
+    const [kendi, baska] = await Promise.all([urunler.nairobi, urunler.mombasa].map((id) => bolum.magazaBolumdekiler(NAIROBI, arka.data.id, null, id)));
+    assert.deepEqual([kendi.ok && kendi.data.urun?.id, baska.ok && baska.data.urun], [urunler.nairobi, null], "öteki mağazanın ürünü yok sayılır");
     const TASI = (depoId: number, hedefBolumId: number, urunId: number) => ({ islemId: randomUUID(), depoId, kaynakBolumId: null, hedefBolumId, satirlar: [{ urunId, adet: 1 }] });
     const tasinmaz = await bolum.magazaBolumTasi(NAIROBI, TASI(arka.data.id, raf.data.id, urunler.nairobi));
     assert.deepEqual([tasinmaz.ok, tasinmaz.kesin], [false, true], JSON.stringify(tasinmaz));

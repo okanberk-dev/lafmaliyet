@@ -309,7 +309,8 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
                   </>
                 ) : null}
               </div>
-              {veri.bolumsuz && veri.bolumsuz.urun > veri.bolumsuz.eksi ? tasiDugmesi(null, m.bolumsuz) : null}
+              {/* Arşivdeki deponun bölümüne taşınmaz: Bölümsüz'ünden taşınacak yer yok */}
+              {!veri.depo.arsiv && veri.bolumsuz && veri.bolumsuz.urun > veri.bolumsuz.eksi ? tasiDugmesi(null, m.bolumsuz) : null}
             </li>
           </ul>
         </>

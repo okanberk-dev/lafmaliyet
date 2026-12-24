@@ -233,6 +233,7 @@ describe("bölümler arası taşıma, veritabanında", { skip: !SERVER_URL && "D
   test("kasa depo dağılımını bildirmeden taşınmaz", async () => {
     const l = await y.bolumdekiler(kisi.personel, "nairobi", depo.arka, null, db);
     assert.deepEqual([l.urunler, l.dagilim], [[], false]);
+    assert.equal((await y.urununBolumleri(kisi.personel, "nairobi", depo.arka, urun.bej, db))?.eksik, null, "dağılım bilinmeden eksik adet söylenmez");
     await yazmadanRed(girdi(null, bolum.a1, [[urun.bej, 1]]), BOLUM_DAGILIM_YOK);
   });
 
@@ -335,7 +336,7 @@ describe("bölümler arası taşıma, veritabanında", { skip: !SERVER_URL && "D
     assert.deepEqual([listede(l), l.gizli, l.sayimda], [[], 2, false]);
     assert.ok(!JSON.stringify(l).includes("Duvet"), "gizlenen ürünün adı da yanıtta yok");
     assert.equal(await y.urununBolumleri(kisi.personel, "nairobi", depo.arka, urun.bej, db), null);
-    assert.deepEqual(await y.urununBolumleri(kisi.mudur, "nairobi", depo.arka, urun.bej, db), { id: urun.bej, ad: "Duvet Cover Beige", bolumler: [{ id: bolum.a1, ad: "Raf A1", adet: 2 }] });
+    assert.deepEqual(await y.urununBolumleri(kisi.mudur, "nairobi", depo.arka, urun.bej, db), { id: urun.bej, ad: "Duvet Cover Beige", bolumler: [{ id: bolum.a1, ad: "Raf A1", adet: 2 }], eksik: 0 });
     await yazmadanRed(girdi(bolum.a1, bolum.a2, [[urun.bej, 9_999]]), BOLUM_SAYIMDA);
     // Kapsamdaki ürün listeden çıkınca öteki taşınır
     await yazmadanRed(girdi(bolum.a2, bolum.a1, [[urun.havlu, 1], [urun.bej, 1]]), BOLUM_SAYIMDA);
@@ -386,9 +387,18 @@ describe("bölümler arası taşıma, veritabanında", { skip: !SERVER_URL && "D
     // Eksi Bölümsüz'den alınmaz, listede de yok
     await yazmadanRed(girdi(null, bolum.a1, [[urun.gri, 1]]), bolumYetmiyor("Duvet Cover Grey", 0));
     assert.ok(!(await y.bolumdekiler(kisi.personel, "nairobi", depo.arka, null, db)).urunler.some((x) => x.id === urun.gri));
-    assert.deepEqual((await y.urununBolumleri(kisi.personel, "nairobi", depo.arka, urun.gri, db))?.bolumler, [{ id: bolum.a1, ad: "Raf A1", adet: 3 }, { id: bolum.a2, ad: "Raf A2", adet: 1 }]);
-    await tasi(girdi(bolum.a1, null, [[urun.gri, 2]]));
-    assert.deepEqual(await dagilim(depo.arka, urun.gri), { "Raf A1": 1, "Raf A2": 1 });
+    // Eksik adet o anki defterden okunur: iki bölümden parça parça düzelir, her adımda kalan yazar, bitince sıfır
+    const durum = async () => {
+      const x = (await y.urununBolumleri(kisi.personel, "nairobi", depo.arka, urun.gri, db))!;
+      return [x.eksik, x.bolumler.map((r) => [r.ad, r.adet])];
+    };
+    assert.deepEqual(await durum(), [2, [["Raf A1", 3], ["Raf A2", 1]]]);
+    await tasi(girdi(bolum.a2, null, [[urun.gri, 1]]));
+    assert.deepEqual(await durum(), [1, [["Raf A1", 3]]]);
+    await tasi(girdi(bolum.a1, null, [[urun.gri, 1]]));
+    assert.deepEqual(await durum(), [0, [["Raf A1", 2]]]);
+    assert.deepEqual(await dagilim(depo.arka, urun.gri), { "Raf A1": 2 });
+    await tasi(girdi(bolum.a1, bolum.a2, [[urun.gri, 1]]));
   });
 
   test("stoğu olan bölüm boşaltılınca arşivlenir; arşivdeki bölüm hedef olmaz; arşivde stoğu kalan bölümden ve depodan alınır", async () => {

@@ -198,7 +198,8 @@ export function yerSorgusu(yer: "tumu" | YerSecimi): string | null {
  */
 export interface UrunDagilimi {
   magaza: number;
-  depolar: { id: number; ad: string; miktar: number; bolumler?: BolumPayi[] }[];
+  /** `arsiv`: yalnız arşivdeki depoda */
+  depolar: { id: number; ad: string; miktar: number; bolumler?: BolumPayi[]; arsiv?: true }[];
 }
 
 /**
@@ -211,7 +212,7 @@ export function urunDagilimi(
   urunId: number,
   toplam: number,
   depoBakiyeleri: readonly (readonly [number, number, number])[] | null,
-  depolar: readonly { id: number; ad: string }[],
+  depolar: readonly { id: number; ad: string; arsiv?: boolean }[],
   bolumPaylari?: (depoId: number, miktar: number) => BolumPayi[],
 ): UrunDagilimi | null {
   if (!depoBakiyeleri) return null;
@@ -221,7 +222,7 @@ export function urunDagilimi(
   for (const d of depolar) {
     const q = miktar.get(d.id) ?? 0;
     const bolumler = bolumPaylari?.(d.id, q) ?? [];
-    if (q !== 0 || bolumler.length) out.push({ id: d.id, ad: d.ad, miktar: q, ...(bolumler.length ? { bolumler } : {}) });
+    if (q !== 0 || bolumler.length) out.push({ id: d.id, ad: d.ad, miktar: q, ...(bolumler.length ? { bolumler } : {}), ...(d.arsiv ? { arsiv: true as const } : {}) });
   }
   if (!out.length) return null;
   return { magaza: out.reduce((m, d) => m - d.miktar, toplam), depolar: out };

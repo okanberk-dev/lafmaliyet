@@ -199,6 +199,11 @@ export interface DepoBolumuMetinleri {
     /** Bölümsüz'ü eksiye düşen ürün */
     onarim: (urun: string, adet: number) => string;
     onarimYok: (urun: string) => string;
+    /** Bağlantı eskimiş ya da düzeltme yapılmış: fazla görünen adet kalmadı */
+    onarimTamam: (urun: string) => string;
+    /** Adresteki depo seçilemiyor */
+    depoSecilemez: string;
+    geriAl: string;
     yalniz: (urun: string) => string;
     hepsiniGoster: string;
     /** Okutma: kaynakta olmayan ürün */
@@ -335,6 +340,9 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       bekliyor: "Belgesi kasayı bekliyor",
       onarim: (urun, n) => `${urun}: bölümlerde depodakinden ${tr(n)} adet fazla görünüyor. Hangi bölümden alındı?`,
       onarimYok: (urun) => `${urun} bu deponun hiçbir bölümünde yok`,
+      onarimTamam: (urun) => `${urun}: bölümlerin toplamı depodakinden fazla değil, düzeltilecek adet yok`,
+      depoSecilemez: "Bağlantıdaki depoda bölümler arasında taşınacak stok yok",
+      geriAl: "Geri al",
       yalniz: (urun) => `Yalnız ${urun}`,
       hepsiniGoster: "Bütün ürünleri göster",
       burdaYok: (urun) => `${urun} seçtiğiniz yerde yok`,
@@ -466,6 +474,9 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       bekliyor: "Its document is waiting for the till",
       onarim: (urun, n) => `${urun}: the sections show ${en(n)} more than the stockroom has. Which section was it taken from?`,
       onarimYok: (urun) => `${urun} is not in any section of this stockroom`,
+      onarimTamam: (urun) => `${urun}: the sections don't add up to more than the stockroom, there is nothing to fix`,
+      depoSecilemez: "The stockroom in the link has no stock to move between sections",
+      geriAl: "Undo",
       yalniz: (urun) => `Only ${urun}`,
       hepsiniGoster: "Show all products",
       burdaYok: (urun) => `${urun} is not in the place you chose`,
