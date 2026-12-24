@@ -50,9 +50,10 @@ function degiskenler(sf: ts.SourceFile, dosya: string): Map<string, unknown> {
     if (e.expression.text === "useMetin" && ilk && ts.isIdentifier(ilk)) return kataloglar.get(ilk.text) ?? null;
     return kataloglar.get(e.expression.text) ?? null;
   };
-  /** `useMetin(x).belge`: kataloğun bir bölümü */
+  /** `useMetin(x).belge`: kataloğun bir bölümü. Sunucudaki `x(dil).bolum` çözülmez: savlar orada katalog adını arar */
   const bolum = (e: ts.Expression): unknown => {
     if (!ts.isPropertyAccessExpression(e)) return cagri(e)?.tr;
+    if (!/^useMetin\(/.test(e.getText(sf))) return undefined;
     const ust = bolum(e.expression);
     return ust && typeof ust === "object" ? (ust as Record<string, unknown>)[e.name.text] : undefined;
   };
@@ -125,7 +126,7 @@ export function turkceKaynak(dosya: string): string {
     if (ts.isVariableStatement(n)) return n.declarationList.declarations.every((d) => !!d.initializer && ((dilAdi(d.name) && /^(useDil\(\)|await istekDili\(\))$/.test(d.initializer.getText(sf))) || (ts.isIdentifier(d.name) && cagriMi(d.initializer)) || (ts.isObjectBindingPattern(d.name) && /^(useBicim\(\)|(bicim|ortakBicim)\((dil|await istekDili\(\))\))$/.test(d.initializer.getText(sf)))));
     return false;
   };
-  const cagriMi = (e: ts.Expression): boolean => ts.isPropertyAccessExpression(e) ? cagriMi(e.expression) : ts.isCallExpression(e) && ts.isIdentifier(e.expression) && (e.expression.text === "useMetin" || kokler.has(`${e.expression.text}()`)) && e.arguments.length === 1;
+  const cagriMi = (e: ts.Expression): boolean => ts.isPropertyAccessExpression(e) ? /^useMetin\(/.test(e.getText(sf)) && cagriMi(e.expression) : ts.isCallExpression(e) && ts.isIdentifier(e.expression) && (e.expression.text === "useMetin" || kokler.has(`${e.expression.text}()`)) && e.arguments.length === 1;
   /** Hata sarmalayıcıları: `dilli(k, (m) => m.x)` ve `zMetin(k, …)` → metnin kendisi, `ikiDilde((dil) => f(x, dil))` → `f(x)` */
   const hataMetni = (n: ts.CallExpression): string | null => {
     if (!ts.isIdentifier(n.expression)) return null;
