@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.152.1 (24 Aralık 2026)
+
+- Mağazanın kasası denemedeyken Stok özeti ve sayım onayı artık denemeyi henüz bitirmemenizi, stoğu koruyan kasa sürümünü beklemenizi söylüyor. Onay ve belgeler önceki gibi çalışır; kafelerde bir şey değişmez.
+- Denemede uygulanmış mal kabul, stok çıkışı ve depo transferi, kasa hâlâ denemedeyken belgeyi yeniden girmemenizi söylüyor.
+
 ## 0.152.0 (24 Aralık 2026)
 
 - Panelin otomatik tam yedeği artık haftada bir değil, her sabah alınıyor. Son 14 yedek ve son 8 haftanın birer yedeği saklanır; Ayarlar › Yedek'ten parolanızla indirebilirsiniz.
