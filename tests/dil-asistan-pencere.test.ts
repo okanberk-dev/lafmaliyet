@@ -119,8 +119,8 @@ test("kartın düğmeleri okuyanın dilinde, içeriği hazırlandığı dilde; d
   const bos = async () => {};
   stub("../src/server/actions/assistant-ops", { confirmAssistantOp: bos, cancelAssistantOp: bos, undoAssistantOp: bos, readAssistantOp: bos });
   const { OpCardView } = require("../src/components/panel/assistant/op-card") as typeof import("../src/components/panel/assistant/op-card");
-  const { DilSaglayici } = require("../src/components/dil/dil-saglayici") as { DilSaglayici: (p: { dil: Dil; children: ReactNode }) => ReactNode };
-  const ciz = (card: OpCard, dil: Dil) => renderToStaticMarkup(createElement(DilSaglayici, { dil, children: createElement(OpCardView, { state: durum(card), onChange: () => {} }) }));
+  const { DilSaglayici } = require("../src/components/dil/dil-saglayici") as { DilSaglayici: (p: { dil: Dil; children?: ReactNode }) => ReactNode };
+  const ciz = (card: OpCard, dil: Dil) => renderToStaticMarkup(createElement(DilSaglayici, { dil }, createElement(OpCardView, { state: durum(card), onChange: () => {} })));
   const yalin = (card: OpCard) => renderToStaticMarkup(createElement(OpCardView, { state: durum(card), onChange: () => {} }));
 
   assert.equal(ciz(TR_KART, "tr"), yalin(TR_KART), "Türkçe görende kart eskisi gibi");

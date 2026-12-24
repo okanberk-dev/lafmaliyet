@@ -177,7 +177,7 @@ test("kaynak: ızgara, PDF, yazarak doldurma ve asistan şubenin ayarından okur
   assert.match(page, /presets=\{presets\}/);
   assert.match(read("src/app/api/vardiya/pdf/route.ts"), /loadShiftPresets\(branch\.id, db\)\]\);\s+const bytes = await renderShiftPdf\(\{ presets,/);
   assert.match(read("src/server/vardiya/draft.ts"), /presets: await loadShiftPresets\(branch\.id, db\)/);
-  assert.match(read("src/server/assistant-ops/preview.ts"), /parseShiftCell\(expandShiftAbbr\(presets, g\.metin\)\)/);
+  assert.match(read("src/server/assistant-ops/preview.ts"), /parseShiftCell\(expandShiftAbbr\(presets, g\.metin, "tr"\)\)/);
   // Saatler şubeden değil listeden okunur: şube kimliğiyle sabit saatlere giden çağrı kalmadı
   for (const f of ["src/app/panel/vardiya/shift-grid.tsx", "src/server/vardiya/pdf.ts", "src/lib/vardiya-taslak.ts", "src/server/assistant-ops/preview.ts", "src/server/vardiya/draft.ts"]) {
     assert.doesNotMatch(read(f), /defaultShiftPresets|SHIFT_PRESETS\b|shiftPresets\(/, f);
