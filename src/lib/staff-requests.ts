@@ -13,6 +13,7 @@ import { ortakBicim } from "./dil/ortak-bicim";
 import { num } from "./format";
 import { ozetEpostaMetin } from "./ozet-eposta-metin";
 import { istekTuruMetin, istekSayiMetin, istekDurumuMetin, istekHataMetin, istekSiniriMetin } from "./personel-istek-metin";
+import { personelIletiMetin } from "./personel-ileti-metin";
 import { daysAgo } from "./prices/pos";
 
 /** İstek türleri (şemadaki sırayla; tests/onay-kuyrugu.test.ts şemayla karşılaştırır) */
@@ -252,8 +253,9 @@ export interface RequestPush {
  * personelin yazdığı neden (içinde tutar olabilir) bildirime girmez. Şube yalnız birden çok şube açıkken yazılır
  * (`branchName`). Dokununca Onaylar'daki karta iner; etiket `istek-<id>`: aynı isteğin bildirimi öncekinin yerine geçer.
  */
-export function requestPushText(r: { id: number; kind: StaffRequestKind; title: string; requestedByName: string; branchName: string | null }): RequestPush {
-  const who = r.requestedByName.trim() || "Personel";
+export function requestPushText(r: { id: number; kind: StaffRequestKind; title: string; requestedByName: string; branchName: string | null }, dil: Dil = "tr"): RequestPush {
+  const m = personelIletiMetin(dil).bildirim;
+  const who = r.requestedByName.trim() || m.personel;
   const body = [`${who}: ${r.title.trim()}`, r.branchName].filter(Boolean).join(" · ");
-  return { title: `Onay isteği · ${KIND_LABEL[r.kind]}`, body, url: `/panel/onaylar#istek-${r.id}`, tag: `istek-${r.id}` };
+  return { title: m.istek(istekTuruMetin(dil)[r.kind]), body, url: `/panel/onaylar#istek-${r.id}`, tag: `istek-${r.id}` };
 }

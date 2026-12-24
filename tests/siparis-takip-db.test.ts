@@ -122,8 +122,8 @@ describe("Bar ekranı: ödeme takibi ve kaçan ping (sitenin sahte ucuyla)", { s
     stub("server-only", {});
     // Yeni siparişin bildirimi gönderilmez, yalnız sayılır (paylaşılan veritabanında gerçek abonelik olabilir)
     stub(require.resolve("../src/server/push/send"), {
-      sendPush: async (topic: string, msg: unknown) => {
-        pushes.push({ topic, msg });
+      sendPush: async (topic: string, metin: (dil: "tr" | "en") => unknown) => {
+        pushes.push({ topic, msg: metin("tr") });
         return { sent: 0, failed: 0, removed: 0 };
       },
       vapidPublicKey: async () => null,

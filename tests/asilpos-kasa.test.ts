@@ -326,7 +326,7 @@ test("G11: AsilPOS'un kartla bahşişi ve cari tahsilatı kart farkından her ok
   assert.match(page, /asilpos=\{formAsilposDay\(blind && asilposState\.day \? blindAsilposDay\(asilposState\.day\) : asilposState\.day\)\}/, "kasa formu");
   // WhatsApp aynı özetle (AsilPOS'un otomatik gününde personelden yalnız fotoğraf farkı süzülür: staffPhotoDiffs)
   // (satırlar okuyanın rolüyle: müdüre yöneticinin kategorisindeki satırın yalnız tutarı, cashOutsShownTo)
-  assert.match(page, /const extras = extrasFrom\(photoInfo, shownOuts, report, asilposState\);[\s\S]*\.\.\.extras,/, "WhatsApp aynı özetle");
+  assert.match(page, /const extras = extrasFrom\(photoInfo, shownOuts, report, asilposState, metinDili\);[\s\S]*\.\.\.extras,/, "WhatsApp aynı özetle");
   // WhatsApp metni de (personel): kart aynı, tutar yok, düşüldüğü yazar
   const wa = whatsappText(okc, { by: "Ayşe", kasa: "AsilPOS", cardExtra: 520, para: ANA_PARA_BICIMI });
   // AsilPOS gününde karşılaştırma AsilPOS'un adıyla (denetim E-39)

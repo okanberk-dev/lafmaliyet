@@ -5,6 +5,7 @@ import { dayShortTR, durationLabel, timeRange, trClock } from "./session";
 
 import type { Dil } from "@/lib/dil";
 import { zMetin } from "@/lib/dil/hata";
+import { istekSonucuMetin } from "@/lib/istek-sonucu-metin";
 
 /**
  * Karaoke sayacının silinmesi ve oturumun bitirilmesinin saf kuralları (sunucu, ekran ve testler paylaşır; denetim
@@ -78,9 +79,9 @@ export function sessionWhen(p: { startsAt: string; endsAt: string; extraMinutes:
 }
 
 /** Silme isteğinin sayacının zamanı, yükten ("24 Eki 21:00–23:00"; personelin zili ve telefon bildirimi); yük okunamazsa null */
-export function karaokeRequestWhen(payload: unknown): string | null {
+export function karaokeRequestWhen(payload: unknown, dil: Dil = "tr"): string | null {
   const p = KaraokeDeletePayload.safeParse(payload);
-  return p.success ? sessionWhen(p.data) : null;
+  return p.success ? sessionWhen(p.data, dil) : null;
 }
 
 /** İsteğin başlığı (tutarsız, adsız; zil, sabah e-postası, Son kararlar): "Karaoke sayacı silme · 24 Eki 21:00–23:00" */
@@ -170,14 +171,11 @@ export function deleteRequestRefusal(mode: KaraokeDeleteMode): string | null {
 export const STAFF_KARAOKE_HREF = "/panel/karaoke";
 
 /** Personelin zilinde kendi isteğinin sonucu: "Silme onaylandı: karaoke sayacı 24 Eki 21:00–23:00" */
-export function staffKaraokeResult(o: { status: "approved" | "rejected" | "superseded" | "expired"; when: string; note: string | null }): { title: string; body: string } {
-  const what = `karaoke sayacı ${o.when}`;
-  if (o.status === "superseded") return { title: `İstek kapandı: ${what}`, body: o.note ?? KARAOKE_REQUEST_TEXT.deleted };
-  const verb = o.status === "approved" ? "onaylandı" : o.status === "rejected" ? "reddedildi" : "süresi doldu";
-  return {
-    title: `Silme ${verb}: ${what}`,
-    body: o.note ? `Not: ${o.note}` : o.status === "approved" ? "Sayaç listeden çıktı" : "Yönetici not yazmadı",
-  };
+export function staffKaraokeResult(o: { status: "approved" | "rejected" | "superseded" | "expired"; when: string; note: string | null }, dil: Dil = "tr"): { title: string; body: string } {
+  const m = istekSonucuMetin(dil);
+  const title = m.karaoke.baslik(o.status, o.when);
+  if (o.status === "superseded") return { title, body: o.note ?? karaokeOrtakMetin(dil).sayacSilindi };
+  return { title, body: o.note ? m.not(o.note) : o.status === "approved" ? m.karaoke.cikti : m.notYok };
 }
 
 /** Bekleyen silme isteği (canlı uç; ekranın satırı): kimin istediği ve isteğin sürümü. Yük ve neden yok */

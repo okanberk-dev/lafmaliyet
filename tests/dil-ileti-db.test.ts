@@ -10,12 +10,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, describe, mock, test } from "node:test";
 
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 
 import * as s from "../src/server/db/schema";
 
 import { girisYap, KENYA, kur, SIMDI, type Ortam } from "./helpers/para-altin-db";
 import { ingilizceIleti, turkceSozler } from "./helpers/ileti-ingilizce";
+import { denemeCihazi } from "./helpers/push-oku";
 
 const SERVER_URL = process.env.DIL_ILETI_TEST_DATABASE_URL;
 const N = KENYA.id;
@@ -333,6 +334,84 @@ describe("iletiler alıcının dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_
       mock.timers.setTime(SIMDI.getTime());
       if (ortam === undefined) delete process.env.VERCEL_ENV;
       else process.env.VERCEL_ENV = ortam;
+    }
+  });
+
+  // ---------------------------------------------------------------- Telefon bildirimi, vardiya ve kontrol listesi
+
+  test("telefon bildirimi her cihaza sahibinin dilinde, her dil bir kez kurulur; aynı etiket", async () => {
+    const { sendPush } = await import("../src/server/push/send");
+    const cihazlar = new Map<string, ReturnType<typeof denemeCihazi>>();
+    const kisiler = await o.db.select().from(s.users).where(inArray(s.users.email, [SAHIP, MAGAZANIN, SECEN]));
+    for (const u of kisiler) {
+      const c = denemeCihazi();
+      cihazlar.set(u.email, c);
+      await o.db.insert(s.pushSubscriptions).values({ userId: u.id, sessionVersion: u.sessionVersion, endpoint: `https://fcm.googleapis.com/fcm/send/${u.id}`, ...c.abonelik });
+    }
+    const alinan = new Map<string, ReturnType<ReturnType<typeof denemeCihazi>["oku"]>>();
+    const once = globalThis.fetch;
+    globalThis.fetch = (async (u: string, init?: RequestInit) => {
+      const kisi = kisiler.find((k) => String(u).endsWith(`/${k.id}`));
+      if (!kisi) return once(u, init);
+      alinan.set(kisi.email, cihazlar.get(kisi.email)!.oku(init!.body as Uint8Array));
+      return new Response(null, { status: 201 });
+    }) as typeof fetch;
+    try {
+      const kurulan: string[] = [];
+      const r = await sendPush("test", (dil) => (kurulan.push(dil), { kind: "test", title: dil === "en" ? "Test notification" : "Deneme bildirimi", body: "", url: "/panel", tag: "t" }), { userIds: kisiler.map((k) => k.id) });
+      assert.equal(r.sent, 3);
+      assert.deepEqual(kurulan.sort(), ["en", "tr"], "dil başına bir kez");
+      assert.deepEqual([SAHIP, MAGAZANIN, SECEN].map((e) => alinan.get(e)!.title), ["Deneme bildirimi", "Test notification", "Test notification"]);
+      // Kişisel hatırlatıcının sabah bildirimi: kişinin dilinde, kişiye bir kez
+      const { pushReminderSummaries } = await import("../src/server/notify/reminder-push");
+      alinan.clear();
+      await o.db.insert(s.userReminders).values(kisiler.map((k) => ({ userId: k.id, title: "Call the bank", dueDate: "2026-11-30", anchorDate: "2026-11-30" })));
+      assert.equal((await pushReminderSummaries("2026-11-30")).sent, 3);
+      assert.equal(alinan.get(SAHIP)!.title, "Bugün 1 hatırlatıcınız var");
+      assert.equal(alinan.get(MAGAZANIN)!.title, "You have 1 reminder today");
+      assert.equal(alinan.get(SECEN)!.tag, alinan.get(SAHIP)!.tag);
+    } finally {
+      globalThis.fetch = once;
+      await o.db.delete(s.pushSubscriptions);
+      await o.db.delete(s.userReminders);
+    }
+  });
+
+  test("vardiya değişikliği ve kontrol listesi hatırlatması: mağazanın personeli İngilizce, kafeninki Türkçe; kayıt Türkçe, ikinci koşu göndermez", async () => {
+    const { sendShiftChangeNotices } = await import("../src/server/vardiya/notify");
+    const magaza = await ekle({ email: "magaza-personel@ornek.com", role: "staff", branchId: N });
+    const kafe = await ekle({ email: "kafe-personel@ornek.com", role: "staff", branchId: "tuzla" });
+    const w = { kind: "work" as const, start: 600, end: 1080, startMin: 600, endMin: 1080 };
+    const mails = await gidenler(async () => {
+      const r = await sendShiftChangeNotices(o.db, [magaza, kafe].map((userId) => ({ userId, date: "2026-12-01", before: null, after: w }) as never), { id: N, name: "Nairobi" });
+      assert.equal(r.emailed, 2, JSON.stringify(r));
+    });
+    const [en, tr] = ["magaza-personel@ornek.com", "kafe-personel@ornek.com"].map((e) => mails.find((m) => m.to.includes(e))!);
+    ingilizceIleti("vardiya", en, ["magaza-personel"]);
+    assert.match(en.subject, /^Your shifts have changed/);
+    assert.match(tr.subject, /^Vardiyanız değişti/);
+    assert.match(tr.html, /<html lang="tr"/);
+
+    const { runChecklistAlerts } = await import("../src/server/notify/checklist-alerts");
+    const sablonlar = await o.db
+      .insert(s.checklistTemplates)
+      .values([N, "tuzla"].map((branchId) => ({ name: `Opening ${branchId}`, branchId, opensAt: "08:00", dueAt: "09:30", activeFrom: new Date("2026-11-01T00:00:00Z") })))
+      .returning();
+    await o.db.insert(s.checklistItems).values(sablonlar.map((t) => ({ templateId: t.id, label: "Lights on" })));
+    const an = new Date("2026-11-24T10:05:00+03:00");
+    mock.timers.setTime(an.getTime());
+    try {
+      const liste = (await gidenler(() => runChecklistAlerts(an))).filter((m) => /Opening/.test(m.subject));
+      const personel = (e: string) => liste.filter((m) => m.to.includes(e));
+      assert.equal(personel("magaza-personel@ornek.com").length, 1, liste.map((m) => `${m.to}: ${m.subject}`).join("\n"));
+      ingilizceIleti("kontrol listesi", personel("magaza-personel@ornek.com")[0]);
+      assert.match(personel("magaza-personel@ornek.com")[0].subject, /^Opening nairobi checklist is late/);
+      assert.match(personel("kafe-personel@ornek.com")[0].subject, /^Opening tuzla listesi gecikti/);
+      const kayit = await o.db.select({ subject: s.notificationLog.subject }).from(s.notificationLog).where(like(s.notificationLog.key, "kontrol-eposta:%"));
+      for (const k of kayit) assert.doesNotMatch(k.subject ?? "", /is late|is due/);
+      assert.deepEqual(await gidenler(() => runChecklistAlerts(an)), [], "ikinci koşu");
+    } finally {
+      mock.timers.setTime(SIMDI.getTime());
     }
   });
 });

@@ -104,8 +104,8 @@ describe("Karaoke bildirimi: Web Push'ta ad yok, ekranda var (sitenin sahte ucuy
     stub("server-only", {});
     // Bildirim gönderilmez, yalnız yakalanır (paylaşılan veritabanında gerçek abonelik olabilir)
     stub(require.resolve("../src/server/push/send"), {
-      sendPush: async (topic: string, msg: (typeof pushes)[number]["msg"], opts: { userIds?: number[] } = {}) => {
-        pushes.push({ topic, msg, userIds: opts.userIds });
+      sendPush: async (topic: string, metin: (dil: "tr" | "en") => (typeof pushes)[number]["msg"], opts: { userIds?: number[] } = {}) => {
+        pushes.push({ topic, msg: metin("tr"), userIds: opts.userIds });
         return { sent: 0, failed: 0, removed: 0 };
       },
       vapidPublicKey: async () => null,

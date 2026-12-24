@@ -175,7 +175,7 @@ test("günlük iş: hızlı sayım bildirimi yerine ay sonu sayım bildirimi; ad
   assert.match(cron, /const countResult = countStep\(count\);/);
   const push = read("src/server/notify/count-push.ts");
   assert.match(push, /export async function pushMonthEndCount\(now = new Date\(\)\)/);
-  assert.match(push, /sendPush\("reminders", \{ kind: "reminders", \.\.\.push \}/);
+  assert.match(push, /sendPush\("reminders", \(dil\) => \(\{ kind: "reminders", \.\.\.\(dil === "en" \? enPushes\[i\]\.push : push\) \}\)/);
   assert.doesNotMatch(code(push), /hizli|reorder|countPushDue/);
   // Adımın anahtarı eski kayıtlar için aynı; sözcük genel
   assert.deepEqual(STEP_LABELS.count, { sent: "Sayım bildirimi gitti", error: "Sayım bildirimi hata" });

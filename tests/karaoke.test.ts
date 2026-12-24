@@ -400,7 +400,7 @@ test("Web Push gövdesinde misafirin adı yok (kilit ekranı); ekrandaki zil sat
   // Eşitleme bildirimi yalnız bu yardımcıyla kurar; ekrandaki zil kopyanın adını vermeye devam eder
   const sync = readFileSync(join(process.cwd(), "src/server/karaoke/sync.ts"), "utf8");
   const announce = sync.slice(sync.indexOf("async function announce"));
-  assert.match(announce, /for \(const m of pushMessages\(events, nowMs\)\)/);
+  assert.match(announce, /of pushMessages\(events, nowMs\)\.entries\(\)\) \{/);
   assert.doesNotMatch(announce, /firstName|eventMessage|\bnote\b/);
   const alerts = turkceKaynak("src/components/panel/live/alert-center.tsx");
   assert.match(alerts, /eventMessage\(s\.lastEvent, \{[^}]*name: s\.customerName/);

@@ -28,15 +28,17 @@ export async function pushMonthEndCount(now = new Date()): Promise<{ status: "se
   // Şube başına teslim: yabancı para birimli şubenin bildirimi de (kendi personeline), alıcı eşlemesi bütün açık kasalarla (P4)
   const { named, open, counts } = await countProgressByBranch(day.slice(0, 7), { yabanci: true });
   const pushes = monthEndCountPushes(day, counts, named);
+  // Aynı bildirimler alıcının dilinde: sıra ve şube dilden bağımsız
+  const enPushes = monthEndCountPushes(day, counts, named, "en");
   if (!pushes.length) return { status: "skip", sent: 0, failed: 0 };
   // Şubesi kapalı müdür alıcı değil (reachableUsers); `countPushReaches` şubesi kapalı personeli şubesiz sayar. Şubelerle
   // sınırlı yönetici yalnız kendi şubesinin sayımında
   const [users, ekip] = named ? await Promise.all([reachableUsers(), listBranches().then(ekipSubeleri)]) : [[], new Set<string>()];
   let sent = 0;
   let failed = 0;
-  for (const { branchId, push } of pushes) {
+  for (const [i, { branchId, push }] of pushes.entries()) {
     const userIds = branchId ? users.filter((u) => yoneticiSubeyiGorur(u, branchId) && countPushReaches(u, branchId, open, ekip)).map((u) => u.id) : undefined;
-    const r = await sendPush("reminders", { kind: "reminders", ...push }, { ttl: 16 * 3600, urgency: "normal", userIds });
+    const r = await sendPush("reminders", (dil) => ({ kind: "reminders", ...(dil === "en" ? enPushes[i].push : push) }), { ttl: 16 * 3600, urgency: "normal", userIds });
     sent += r.sent;
     failed += r.failed;
   }

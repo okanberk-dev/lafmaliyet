@@ -11,6 +11,8 @@
  * Gönderim src/server/vardiya/notify.ts (push, yoksa e-posta); testler tests/vardiya-bildirim.test.ts.
  */
 
+import type { Dil } from "./dil";
+import { personelIletiMetin } from "./personel-ileti-metin";
 import { addDays } from "./reminders";
 import { cellKey, dayLong, formatShiftCell, refUserId, sameCell, weekLabel, weekStart, type ShiftCell, type ShiftEntry } from "./vardiya";
 
@@ -63,29 +65,31 @@ export function shiftChanges(o: {
 const dayIndex = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
 
 /** "2 Aralık Salı: 10:00–18:00 → 12:00–20:00", "… : 10:00–18:00 (yeni)", "… : 10:00–18:00 kaldırıldı" */
-export function shiftChangeLine(c: Pick<ShiftChange, "date" | "before" | "after">): string {
-  const day = dayLong(c.date, dayIndex(c.date));
-  if (!c.before) return `${day}: ${formatShiftCell(c.after)} (yeni)`;
-  if (!c.after) return `${day}: ${formatShiftCell(c.before)} kaldırıldı`;
-  return `${day}: ${formatShiftCell(c.before)} → ${formatShiftCell(c.after)}`;
+export function shiftChangeLine(c: Pick<ShiftChange, "date" | "before" | "after">, dil: Dil = "tr"): string {
+  const m = personelIletiMetin(dil).vardiya;
+  const day = dayLong(c.date, dayIndex(c.date), dil);
+  if (!c.before) return m.yeni(day, formatShiftCell(c.after, dil));
+  if (!c.after) return m.kaldirildi(day, formatShiftCell(c.before, dil));
+  return `${day}: ${formatShiftCell(c.before, dil)} → ${formatShiftCell(c.after, dil)}`;
 }
 
 /** Bildirimde en çok bu kadar gün yazılır (kalanı "ve 2 gün daha") */
 export const SHIFT_NOTICE_LINES = 3;
 
 /** Kişiye giden bildirimin metni ve adresi (planın haftası ve şubesi açılır) */
-export function shiftChangeNotice(changes: readonly Pick<ShiftChange, "date" | "before" | "after">[], branch: { id: string; name: string }, opts: { manyBranches: boolean }) {
-  const lines = changes.map(shiftChangeLine);
+export function shiftChangeNotice(changes: readonly Pick<ShiftChange, "date" | "before" | "after">[], branch: { id: string; name: string }, opts: { manyBranches: boolean }, dil: Dil = "tr") {
+  const m = personelIletiMetin(dil).vardiya;
+  const lines = changes.map((c) => shiftChangeLine(c, dil));
   const shown = lines.slice(0, SHIFT_NOTICE_LINES);
   const more = lines.length - shown.length;
   const monday = weekStart(changes[0]?.date ?? "");
   return {
-    title: opts.manyBranches ? `Vardiyanız değişti · ${branch.name}` : "Vardiyanız değişti",
-    body: [...shown, ...(more > 0 ? [`ve ${more} gün daha`] : [])].join(" · "),
+    title: opts.manyBranches ? `${m.degisti} · ${branch.name}` : m.degisti,
+    body: [...shown, ...(more > 0 ? [m.daha(more)] : [])].join(" · "),
     lines,
     url: `/panel/vardiya?hafta=${monday}&sube=${encodeURIComponent(branch.id)}`,
     tag: `vardiya-${branch.id}-${monday}`,
-    week: weekLabel(monday),
+    week: weekLabel(monday, dil),
   };
 }
 
@@ -112,10 +116,11 @@ export function missingPlans<T extends { id: string }>(branches: readonly T[], c
 }
 
 /** Yöneticinin zil satırı ve günlük işin bildirimi: "Gelecek haftanın vardiyası yazılmadı" (birden çok şubede adıyla) */
-export function planReminderText(branch: { id: string; name: string }, monday: string, opts: { manyBranches: boolean }) {
+export function planReminderText(branch: { id: string; name: string }, monday: string, opts: { manyBranches: boolean }, dil: Dil = "tr") {
+  const m = personelIletiMetin(dil).vardiya;
   return {
-    title: opts.manyBranches ? `${branch.name}: gelecek haftanın vardiyası yazılmadı` : "Gelecek haftanın vardiyası yazılmadı",
-    body: `${weekLabel(monday)} planı boş. Personel haftasını görsün diye Perşembe akşamına kadar yazılması iyi olur.`,
+    title: m.planBaslik(opts.manyBranches ? branch.name : null),
+    body: m.planGovde(weekLabel(monday, dil)),
     href: `/panel/vardiya?hafta=${monday}&sube=${encodeURIComponent(branch.id)}`,
     id: `vardiya-plan-${branch.id}-${monday}`,
   };

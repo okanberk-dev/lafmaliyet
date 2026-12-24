@@ -14,7 +14,9 @@
  * - Yalnız onay ve ret: kapanan (superseded), süresi dolan, kaldırılan (revoked) ve geri çekilen istek bildirmez.
  */
 
-import { CLOSED_FOLLOW_UP_TEXT, closedFollowUp, staffResultBell, staffResultHref, type CashRequestKind } from "./cash-requests";
+import type { Dil } from "./dil";
+import { istekSonucuMetin } from "./istek-sonucu-metin";
+import { closedFollowUp, closedFollowUpText, staffResultBell, staffResultHref, type CashRequestKind } from "./cash-requests";
 import { STAFF_KARAOKE_HREF, staffKaraokeResult } from "./karaoke/timer-requests";
 import type { RequestPush, StaffRequestKind } from "./staff-requests";
 import { staffWasteHref, staffWasteResult, wasteItemText } from "./waste-requests";
@@ -25,7 +27,7 @@ export type DecisionPushStatus = (typeof DECISION_PUSH_STATUSES)[number];
 
 export const DECISION_PUSH_TEXT = {
   /** Notlu ret: not panelde (İsteklerim, zil) okunur */
-  reason: "Nedeni panelde",
+  reason: istekSonucuMetin.tr.nedeniPanelde,
 } as const;
 
 const CASH_KINDS: readonly StaffRequestKind[] = ["kasa-duzeltme", "kasa-silme", "kasa-gec", "kasa-cikan", "foto-kaldir", "kapali-gun"] satisfies readonly CashRequestKind[];
@@ -54,26 +56,26 @@ export const isDecisionPushStatus = (status: string): status is DecisionPushStat
  * Bildirimin içeriği; gönderilmeyecekse null (onay ya da ret değil, kaldırılan tür, zilin satırı da kurulamıyor: gün,
  * kalem ya da sayacın zamanı okunamadı)
  */
-export function decisionPushText(r: DecisionFacts, now: Date): RequestPush | null {
+export function decisionPushText(r: DecisionFacts, now: Date, dil: Dil = "tr"): RequestPush | null {
   const status = r.status;
   if (!isDecisionPushStatus(status)) return null;
   const tag = `istek-${r.id}-sonuc`;
-  const body = (plain: string) => (status === "rejected" && r.noted ? DECISION_PUSH_TEXT.reason : plain);
+  const body = (plain: string) => (status === "rejected" && r.noted ? istekSonucuMetin(dil).nedeniPanelde : plain);
   if ((CASH_KINDS as readonly string[]).includes(r.kind)) {
     if (!r.day) return null;
     const kind = r.kind as CashRequestKind;
-    const t = staffResultBell({ kind, status, day: r.day, note: null, title: r.title });
+    const t = staffResultBell({ kind, status, day: r.day, note: null, title: r.title }, dil);
     const follow = kind === "kapali-gun" && status !== "approved" ? closedFollowUp(r.day, now, r.reported ?? false) : "staff";
-    return { title: t.title, body: follow === "staff" ? body(t.body) : CLOSED_FOLLOW_UP_TEXT[follow], url: staffResultHref(r.day, now, follow), tag };
+    return { title: t.title, body: follow === "staff" ? body(t.body) : closedFollowUpText(follow, dil), url: staffResultHref(r.day, now, follow), tag };
   }
   if (r.kind === "zayi-gec" || r.kind === "zayi-sil") {
     if (!r.item || !r.day) return null;
-    const t = staffWasteResult({ kind: r.kind, status, item: wasteItemText(r.item), day: r.day, note: null });
+    const t = staffWasteResult({ kind: r.kind, status, item: wasteItemText(r.item, dil), day: r.day, note: null }, dil);
     return { title: t.title, body: body(t.body), url: staffWasteHref(r.day, now), tag };
   }
   if (r.kind === "karaoke-sil") {
     if (!r.when) return null;
-    const t = staffKaraokeResult({ status, when: r.when, note: null });
+    const t = staffKaraokeResult({ status, when: r.when, note: null }, dil);
     return { title: t.title, body: body(t.body), url: STAFF_KARAOKE_HREF, tag };
   }
   return null;

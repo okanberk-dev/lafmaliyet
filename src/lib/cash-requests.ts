@@ -22,6 +22,7 @@ import type { Dil } from "./dil";
 import { tarihEN } from "./dil/tarih";
 import type { ParaBicimi } from "./format";
 import { OKC_KNOWN_RATES, sameVat, type OkcVatLine } from "./okc-z";
+import { istekSonucuMetin } from "./istek-sonucu-metin";
 import { MAX_REPORT_PHOTOS } from "./photo-rules";
 import { dayLocativeTR, dayMonthTR, daysBetween, longDateTR, monthShortTR, todayTR } from "./reminders";
 import { kurus } from "./money";
@@ -432,15 +433,6 @@ const RESULT_HEAD: Record<DayHeadKind, (d: string) => string> = {
   "kasa-silme": (d) => `${d} kasa raporunun silinmesi`,
   "kasa-gec": (d) => `${d} kasa raporu`,
 };
-const RESULT_BODY: Record<CashRequestKind, { approved: string; rejected: string }> = {
-  "kasa-duzeltme": { approved: "Rapor güncellendi", rejected: "Rapor değişmedi" },
-  "kasa-silme": { approved: "Rapor silindi", rejected: "Rapor yerinde kaldı" },
-  "kasa-gec": { approved: "Rapor kayda geçti", rejected: "Rapor kaydedilmedi" },
-  "kasa-cikan": { approved: "Kasaya işlendi", rejected: "Kasa değişmedi" },
-  "foto-kaldir": { approved: "Fotoğraf rapordan çıkarıldı", rejected: "Fotoğraf yerinde kaldı" },
-  "kapali-gun": { approved: "Eksik rapor ve liste uyarıları kalktı", rejected: "Raporu girin" },
-};
-
 /**
  * Personelin zilinde isteğin sonucu: "22 Ekim kasa düzeltmeniz onaylandı" / "… reddedildi" / "… kapandı" / "… süresi
  * doldu"; kasadan çıkan ve fotoğraf kaldırmada isteğin başlığıyla ("21 Ekim kasadan çıkan ekleme isteğiniz
@@ -454,12 +446,20 @@ export function staffResultBell(o: {
   note: string | null;
   /** İsteğin başlığı (kasadan çıkan ve fotoğraf kaldırmada başlık bundan) */
   title?: string;
-}): { title: string; body: string } {
+}, dil: Dil = "tr"): { title: string; body: string } {
+  const m = istekSonucuMetin(dil);
+  const govde = m.govde[o.kind];
   // Kapalı gün: "23 Eki Per: kapalı gün onaylandı / reddedildi / geri alındı"
   if (o.kind === "kapali-gun") {
-    const title = closedBellTitle(shortDayTR(o.day), o.status);
-    if (o.status === "approved" || o.status === "rejected") return { title, body: o.note ? `Yönetici: ${o.note}` : RESULT_BODY[o.kind][o.status] };
-    return { title, body: o.note ?? (o.status === "revoked" ? "Kapalı işareti kalktı; raporu girin" : RESULT_BODY[o.kind].rejected) };
+    const title = closedBellTitle(shortDayTR(o.day, dil), o.status, dil);
+    if (o.status === "approved" || o.status === "rejected") return { title, body: o.note ? m.yonetici(o.note) : govde[o.status] };
+    return { title, body: o.note ?? (o.status === "revoked" ? m.kapaliKalkti : govde.rejected) };
+  }
+  // İngilizcede bütün türler aynı kalıpla; başlık çağırandan okuyanın dilinde gelir (istekBasligi)
+  if (dil === "en") {
+    const title = m.sonuc(o.title ?? dayMonthTR(o.day, dil), o.status);
+    if (o.status === "approved" || o.status === "rejected") return { title, body: o.note ? m.yonetici(o.note) : govde[o.status] };
+    return { title, body: o.note ?? (o.status === "revoked" ? "" : govde.rejected) };
   }
   if (o.status === "revoked") return { title: `${o.title ?? dayMonthTR(o.day)} geri alındı`, body: o.note ?? "" };
   const verb = { approved: "onaylandı", rejected: "reddedildi", superseded: "kapandı", expired: "süresi doldu" }[o.status];
@@ -471,8 +471,8 @@ export function staffResultBell(o: {
     const head = RESULT_HEAD[o.kind](dayMonthTR(o.day));
     title = o.status === "superseded" && o.kind !== "kasa-duzeltme" ? `${head} isteğiniz kapandı` : o.status === "expired" ? `${head} isteğinizin süresi doldu` : `${head} ${verb}`;
   }
-  if (o.status === "superseded" || o.status === "expired") return { title, body: o.note ?? RESULT_BODY[o.kind].rejected };
-  return { title, body: o.note ? `Yönetici: ${o.note}` : RESULT_BODY[o.kind][o.status] };
+  if (o.status === "superseded" || o.status === "expired") return { title, body: o.note ?? govde.rejected };
+  return { title, body: o.note ? m.yonetici(o.note) : govde[o.status] };
 }
 
 /**
@@ -486,9 +486,10 @@ export function staffResultHref(day: string, now: Date, follow: "staff" | "late"
 
 /** Reddedilen ya da kaldırılan kapalı gün bildiriminden sonra raporun yolu, gün personelde değilse (personelin zili) */
 export const CLOSED_FOLLOW_UP_TEXT = {
-  late: "Kafe açıktıysa raporu Z fotoğrafıyla geç rapor olarak girin; yönetici onaylar.",
-  admin: "Raporu yönetici girecek; Z raporunu yöneticiye iletin.",
+  late: istekSonucuMetin.tr.kapaliGec,
+  admin: istekSonucuMetin.tr.kapaliYonetici,
 } as const;
+export const closedFollowUpText = (follow: "late" | "admin", dil: Dil = "tr"): string => (follow === "late" ? istekSonucuMetin(dil).kapaliGec : istekSonucuMetin(dil).kapaliYonetici);
 
 /**
  * Reddedilen ya da kaldırılan kapalı gün bildiriminden sonra o günün raporu kimde: "staff" gün raporlu ya da hâlâ

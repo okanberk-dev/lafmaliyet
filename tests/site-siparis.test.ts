@@ -389,7 +389,7 @@ test("bildirim: sipariş konusu, tercihi seçilmemiş cihazda personele açık, 
   assert.doesNotMatch(migration, /NOT NULL|DEFAULT/);
   const sync = read("src/server/site-orders/sync.ts");
   assert.match(sync, /sendPush\(\s*"orders"/);
-  assert.match(sync, /ringMessage\(sortForScreen\(orders\)\)/);
+  assert.match(sync, /ringMessage\(sortForScreen\(orders\), dil\)/);
 });
 
 // ---------------------------------------------------------------- Aşama: bar ekranından tek dokunuş

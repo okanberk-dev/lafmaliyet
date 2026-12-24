@@ -283,7 +283,7 @@ describe("müdür: şubesinin günlük işletmesi", () => {
     // Gün görünümü: müdürün satırları, formun özeti ve WhatsApp metni de aynı süzgeçten
     assert.match(page, /const shownOuts = await cashOutsShownTo\(user\.role, outs\);/);
     assert.match(page, /: shownOuts\.map\(\(o\) => lockRow\(hideName\(o\)\)\)/);
-    assert.match(page, /extrasFrom\(photoInfo, shownOuts, report, asilposState\)/);
+    assert.match(page, /extrasFrom\(photoInfo, shownOuts, report, asilposState, metinDili\)/);
     // İstemci bileşeni sunucunun satır tipini almaz
     assert.doesNotMatch(read("src/app/panel/kasa/cash-history.tsx"), /CashOutDTO/);
   });

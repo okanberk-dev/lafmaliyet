@@ -4,6 +4,7 @@ import { businessDate, staffDayEditable } from "./cash-report";
 import { shortDayTR } from "./cash-requests";
 import type { Dil } from "./dil";
 import { ortakBicim } from "./dil/ortak-bicim";
+import { istekSonucuMetin } from "./istek-sonucu-metin";
 import { addDays, monthShortTR } from "./reminders";
 import { qtyText, type WasteKind } from "./waste";
 import { zayiIstekMetin } from "./zayi-metin";
@@ -63,7 +64,7 @@ export function lateWasteDays(now: Date): string[] {
 export const wasteDayLabel = (day: string, dil: Dil = "tr") => shortDayTR(day, dil);
 
 /** "15 Eki" (başlık ve zil) */
-const dayShort = (day: string) => `${Number(day.slice(8, 10))} ${monthShortTR(day)}`;
+const dayShort = (day: string, dil: Dil = "tr") => `${Number(day.slice(8, 10))} ${monthShortTR(day, dil)}`;
 
 /** Kalem ve miktar: ürün "2× Latte M", hammadde "Süt 1,5 LT" */
 export function wasteItemText(w: { name: string; qty: number; unit: string }, dil: Dil = "tr"): string {
@@ -152,21 +153,11 @@ export function staffWasteResult(o: {
   item: string;
   day: string;
   note: string | null;
-}): { title: string; body: string } {
-  const what = `${o.item} (${dayShort(o.day)})`;
-  const head = o.kind === "zayi-gec" ? "Geç kayıt" : "Silme";
-  const verb = o.status === "approved" ? "onaylandı" : o.status === "rejected" ? "reddedildi" : o.status === "expired" ? "süresi doldu" : "kapandı";
-  const title = o.status === "superseded" ? `İstek kapandı: ${what}` : `${head} ${verb}: ${what}`;
-  const body =
-    o.status === "superseded"
-      ? (o.note ?? WASTE_REQUEST_TEXT.gone)
-      : o.note
-        ? `Not: ${o.note}`
-        : o.status === "approved"
-          ? o.kind === "zayi-gec"
-            ? "Kayıt listeye eklendi"
-            : "Kayıt listeden çıktı"
-          : "Yönetici not yazmadı";
+}, dil: Dil = "tr"): { title: string; body: string } {
+  const m = istekSonucuMetin(dil);
+  const title = m.zayi.baslik(o.kind, o.status, `${o.item} (${dayShort(o.day, dil)})`);
+  if (o.status === "superseded") return { title, body: o.note ?? zayiIstekMetin(dil).gone };
+  const body = o.note ? m.not(o.note) : o.status !== "approved" ? m.notYok : o.kind === "zayi-gec" ? m.zayi.eklendi : m.zayi.cikti;
   return { title, body };
 }
 
@@ -179,8 +170,8 @@ export function staffWasteHref(day: string | null, now: Date): string {
 }
 
 /** Kaydın sahibine: başkasının isteğiyle silindi */
-export function wasteDeletedNotice(o: { item: string; day: string; by: string }): string {
-  return `Kaydınız silindi: ${o.item} (${dayShort(o.day)}) · ${o.by} istedi`;
+export function wasteDeletedNotice(o: { item: string; day: string; by: string }, dil: Dil = "tr"): string {
+  return istekSonucuMetin(dil).zayi.silindi(o.item, dayShort(o.day, dil), o.by);
 }
 
 /** İşlem geçmişinin ayrıntısı: "Latte M 2 adet · 15 Ekim · Döküldü / kırıldı · not" (nedenin ilk 200 karakteri) */
