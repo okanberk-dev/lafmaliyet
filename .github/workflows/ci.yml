@@ -72,7 +72,8 @@ jobs:
         run: npx next typegen
 
       # 24 Aralık 2026: denetim Node'un kendi 4 GB bellek sınırına dayandı ve yarıda kesildi; sınır 6 GB. Kullandığı bellek
-      # günlükte yazar ("Memory used"). Derleme adımı aynı denetimi Vercel'deki gibi varsayılan sınırla yapar
+      # günlükte yazar ("Memory used"). Testleri ve betikleri yalnız bu adım denetler; derleme yalnız uygulamanın
+      # dosyalarını, Vercel'deki gibi varsayılan sınırla (tsconfig.build.json)
       - name: Tip denetimi
         run: npx tsc --noEmit --diagnostics
         env:
