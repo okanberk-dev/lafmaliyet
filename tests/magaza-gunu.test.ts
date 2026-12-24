@@ -71,7 +71,7 @@ test("satırlar: sayanın işi (süren sayım, taslak mal kabul); tek belge doğ
     ["Count in progress", "2 goods receipts in draft"],
   );
   // Bölüm ve açılış sayımı kendi adıyla
-  assert.equal(magazaGunuSatirlari({ ...sayan, sayim: { id: 3, bolum: true, acilis: false } }, "tr")[0].metin, "Bölüm sayımı sürüyor");
+  assert.equal(magazaGunuSatirlari({ ...sayan, sayim: { id: 3, bolum: true, acilis: false } }, "tr")[0].metin, "Kategori sayımı sürüyor");
   assert.equal(magazaGunuSatirlari({ ...sayan, sayim: { id: 3, bolum: false, acilis: true } }, "en")[0].metin, "Opening count in progress");
   // Tek taslak doğrudan belgeye
   assert.equal(magazaGunuSatirlari({ ...sayan, malKabul: { sayi: 1, id: 44 } }, "tr")[1].href, "/panel/magaza/mal-kabul/44");

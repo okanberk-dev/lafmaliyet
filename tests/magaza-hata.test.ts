@@ -193,9 +193,9 @@ test("kalıp: değişken adın içindeki sayı ve iki nokta bozulmaz; daha uzun 
 
 test("kaynak: mağazanın veri katmanında ve eylemlerinde ret cümlesi elle yazılmaz, katalogdan gelir", () => {
   const dosyalar = [
-    ...["katalog", "stok-belgesi", "ic-depo", "ice-aktarma", "sayim-dosya", "sayim-telefon", "stok-ozeti", "etiket", "az-kalan", "kacak"].map((x) => `src/server/perakende/${x}.ts`),
-    ...["katalog", "stok-belgesi", "ic-depo", "mal-kabul", "stok-kasa", "urun-ekrani", "az-kalan"].map((x) => `src/lib/perakende/${x}.ts`),
-    ...["magaza-depo", "magaza-ice-aktarma", "magaza-sayim", "magaza-stok-ozeti", "magaza-urun", "stok-belgesi"].map((x) => `src/server/actions/${x}.ts`),
+    ...["katalog", "stok-belgesi", "ic-depo", "depo-bolumu", "ice-aktarma", "sayim-dosya", "sayim-telefon", "stok-ozeti", "etiket", "az-kalan", "kacak"].map((x) => `src/server/perakende/${x}.ts`),
+    ...["katalog", "stok-belgesi", "ic-depo", "depo-bolumu", "mal-kabul", "stok-kasa", "urun-ekrani", "az-kalan"].map((x) => `src/lib/perakende/${x}.ts`),
+    ...["magaza-depo", "magaza-depo-bolumu", "magaza-ice-aktarma", "magaza-sayim", "magaza-stok-ozeti", "magaza-urun", "stok-belgesi"].map((x) => `src/server/actions/${x}.ts`),
   ];
   for (const f of dosyalar) {
     const src = read(f);

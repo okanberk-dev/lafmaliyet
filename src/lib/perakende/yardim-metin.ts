@@ -115,6 +115,8 @@ export type SoruKimligi =
   | "cikis-tamamla"
   | "stok-ozeti"
   | "depolar"
+  | "depo-bolumleri"
+  | "bolum-sec"
   | "kacak"
   | "urunler"
   | "cesitler"
@@ -167,6 +169,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "mal-kabul-dosya", kime: "herkes", ekran: MAGAZA_MAL_KABUL_YOLU },
       { id: "stok-cikisi", kime: "herkes", ekran: MAGAZA_STOK_CIKISI_YOLU, bag: [MAGAZA_STOK_CIKISI_YOLU] },
       { id: "depo-transferi", kime: "herkes", ekran: MAGAZA_DEPO_TRANSFERI_YOLU, bag: [MAGAZA_DEPO_TRANSFERI_YOLU] },
+      { id: "bolum-sec", kime: "herkes", ekran: MAGAZA_DEPO_TRANSFERI_YOLU },
     ],
   },
   {
@@ -180,6 +183,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "belge-durumu", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "stok-ozeti", kime: "yetkili", ekran: MAGAZA_STOK_YOLU, bag: [MAGAZA_STOK_YOLU] },
       { id: "depolar", kime: "yetkili", ekran: MAGAZA_DEPOLAR_YOLU, bag: [MAGAZA_DEPOLAR_YOLU] },
+      { id: "depo-bolumleri", kime: "yetkili", ekran: MAGAZA_DEPOLAR_YOLU },
       { id: "kacak", kime: "yonetici", ekran: "/panel/raporlar/kacak", bag: ["/panel/raporlar/kacak"] },
     ],
   },
@@ -403,7 +407,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       sayim: {
         s: "Sayım yapmak",
-        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**'a basın: **Tam sayım** bütün mağazayı, **Bölüm sayımı** seçtiğiniz kategorileri sayar. Açık sayım varsa **Sayıma devam** aynı sayıma götürür; birkaç kişi birlikte okutabilir. **Bölüm (raf, reyon)** kutusuna rafın adını yazın: aynı rafı iki kişi sayarsa belli olur. Rafta duran her parçayı bir kez okutun.",
+        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**'a basın: **Tam sayım** bütün mağazayı, **Kategori sayımı** seçtiğiniz kategorileri sayar. Açık sayım varsa **Sayıma devam** aynı sayıma götürür; birkaç kişi birlikte okutabilir. **Raf notu** kutusuna rafın adını yazın: aynı rafı iki kişi sayarsa belli olur. Rafta duran her parçayı bir kez okutun.",
       },
       "sayim-bitir": {
         s: "Sayımı bitirmek",
@@ -456,6 +460,14 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       depolar: {
         s: "Arka depoyu ayrı izlemek",
         c: "{yol:/panel/magaza/depolar} ekranında **Yeni depo** ile yeri ekleyin. Bundan sonra mal kabulde **Giriş yeri**, stok çıkışında **Çıkış yeri**, sayımda **Sayılan yer** sorulur. Satış her zaman Mağaza'dan düşer; depodan rafa çıkan ürünü transferle taşıyın. Stoğu ya da açık belgesi olan depo arşivlenmez. Ekran, şube ayarlarında İç depolar özelliği açıkken görünür.",
+      },
+      "bolum-sec": {
+        s: "Okuturken raf ya da bölüm seçmek",
+        c: "Depo bölümlere ayrıldıysa okutma ekranında ve kamera penceresinde **Bölüm** düğmesi görünür. Malı koyduğunuz ya da aldığınız bölümü seçip okutun; başka rafa geçince önce bölümü değiştirin. Yanlış bölümde okuttuysanız belge açıkken satırda **Bölümü değiştir**, hepsi için **Başka bölüme al**. Bölümü bilmiyorsanız **Bölümsüz** bırakın: adet yine doğru yazılır.",
+      },
+      "depo-bolumleri": {
+        s: "Depoyu raflara, bölümlere ayırmak",
+        c: "{yol:/panel/magaza/depolar} ekranında deponun **Bölümler** bağlantısını açıp adları yazın. İlk gün sırası: önce açılış sayımında yalnız satış alanında duranı sayın; sonra her depoyu, önce bölümü seçerek sayın; sayım bitmeden o depodan mal çıkarmayın. Depodaki malı satış alanıyla birlikte saydıysanız yeniden saymayın, iki kat olur: depo transferiyle bölümüne taşıyın. Sonraki mal, mal kabulde bölümüne okutulur. Bir bölümde saydığınız ürün, okutmadığınız bölümlerde sıfırlanır; onaydan önce panel bunları yazar. Ürün bul ve Stok özeti ürünün hangi bölümde kaç adet olduğunu gösterir.",
       },
       kacak: {
         s: "Kaybolan ürünün raporu",
@@ -678,7 +690,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       sayim: {
         s: "Doing a stock count",
-        c: "Open **Stock count** and press **Start a count**: a **Full count** covers the whole store, a **Section count** the categories you choose. If a count is already open, **Continue counting** takes you to it; several people can scan at once. Type the shelf's name in **Section (shelf, aisle)**: if two people count the same shelf, it shows. Scan every item on the shelf once.",
+        c: "Open **Stock count** and press **Start a count**: a **Full count** covers the whole store, a **Category count** the categories you choose. If a count is already open, **Continue counting** takes you to it; several people can scan at once. Type the shelf's name in **Shelf note**: if two people count the same shelf, it shows. Scan every item on the shelf once.",
       },
       "sayim-bitir": {
         s: "Finishing a count",
@@ -731,6 +743,14 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       depolar: {
         s: "Tracking the stockroom separately",
         c: "Open **Stockrooms** and add the place with **New stockroom**. From then on a goods receipt asks **Receive into**, a stock removal **Take from** and a count **Location to count**. Sales always come off the shop floor; move stock out to the shelves with a stock transfer. A stockroom with stock or an open document can't be archived. The screen shows only while Stockrooms is turned on in the branch settings.",
+      },
+      "bolum-sec": {
+        s: "Choosing a shelf or section while scanning",
+        c: "If the stockroom is split into sections, the scan screen and the camera window show a **Section** button. Choose the section you're putting goods into or taking them from, then scan; change the section before you move to another shelf. If you scanned into the wrong one, use **Change section** on the row while the document is open, or **Move to another section** for all of them. If you don't know the section, leave it at **No section**: the quantity is still right.",
+      },
+      "depo-bolumleri": {
+        s: "Splitting the stockroom into shelves and sections",
+        c: "In **Stockrooms**, open the stockroom's **Sections** link and type the names. Order for the first day: first count only what stands on the shop floor in the opening count; then count each stockroom, choosing the section first, and don't take stock out of it until the count is finished. If you already counted the stockroom goods with the shop floor, don't count them again, that would double them: bring them to their section with a stock transfer. Later goods are scanned into their section when you receive them. A product counted in one section is set to zero in the sections where you didn't scan it; the panel lists these before approval. Find product and Stock summary show how many are in which section.",
       },
       kacak: {
         s: "The report on missing stock",

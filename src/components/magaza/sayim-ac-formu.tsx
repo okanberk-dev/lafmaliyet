@@ -17,7 +17,7 @@ import { magazaSayimiAc } from "@/server/actions/magaza-sayim";
 import { Uyari } from "./sayim-bitir";
 
 /*
- * Sayım aç formu (KP-48a): tam ya da bölüm; bölümde kategori ağacından en az bir yol (üst seviye seçilirse altı da kapsamda,
+ * Sayım aç formu (KP-48a): tam ya da kategori; kategori sayımında kategori ağacından en az bir yol (üst seviye seçilirse altı da kapsamda,
  * altları ayrıca işaretlenmez). Açılış sayımı yalnız sunucu izin verdiyse görünür. Sayılan yer (`depolar`: sunucunun
  * depoSecenekleri'si; boşsa seçim HİÇ çizilmez): ilk seçenek Mağaza; açılış sayımı işaretliyken Mağaza'ya kilitlenir. Mağazada
  * uygulanmış sayım yokken (`acilisBekleniyor`) açılış sayımı olmayan sayımda uyarı: onaylanınca açılış sayımı ve dosyadan

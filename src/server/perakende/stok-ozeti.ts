@@ -3,6 +3,8 @@ import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
+import type { BolumSuzgeci } from "@/lib/perakende/depo-bolumu";
+import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import type { YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
@@ -63,6 +65,8 @@ export interface StokOzetiSecenekleri {
   deneme?: boolean;
   /** İç depolar: Tümü (varsayılan), Mağaza (null) ya da depo; yer seçimi yoksa ya da depo şubenin değilse Tümü */
   yer?: "tumu" | YerSecimi;
+  /** Seçilen deponun bölümü (null: Bölümsüz); depo seçili değilse ya da bölüm onun değilse hepsi */
+  bolum?: BolumSuzgeci;
 }
 
 /** Gerçek stoğu değiştiren sayım durumları (deneme kipinde uygulanan hariç) */
@@ -120,7 +124,11 @@ async function stokOzetiOku(kisi: KatalogKisisi, subeId: string, secenek: Omit<S
     ...(deger ? { alisMaliyeti: (u as { alisMaliyeti?: number | null }).alisMaliyeti ?? null } : {}),
   }));
   // İç depolar: seçilen yerin bakiyeleri (Tümü toplam, Mağaza toplam − Σ depolar, depo kendi kaydı; ic-depo.ts › ozetYeri)
-  const yer = await ozetYeri(db, f, gosterilen ? bakiyeleriOku(gosterilen.bakiyeler) : [], gosterilen ? gosterilen.depoBakiyeleri : undefined, secenek.yer);
+  const yer = await ozetYeri(db, f, gosterilen ? bakiyeleriOku(gosterilen.bakiyeler) : [], gosterilen ? gosterilen.depoBakiyeleri : undefined, secenek.yer, {
+    bolum: secenek.bolum,
+    deneme: gosterilen?.egitim,
+    dil: f.locale,
+  });
   const hesap = stokOzetiHesapla(yer.bakiyeler, katalog, { deger, yerel: ulkeOf(sube.country).yerel, azEsigi: azVarsayilani.esik });
   const suzulmus = stokOzetiSuz(hesap.satirlar, { suzgec: secenek.suzgec, arama: (secenek.arama ?? "").slice(0, STOK_ARAMA_EN_COK), esanlamli: magazaEsanlamlari(f) });
   return { sube, dil: await magazaDili(f), deger, ozetler, gosterilen, katalog, azVarsayilani, yer, hesap, suzulmus, son, acilis };
@@ -142,14 +150,28 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
     toplam: sayfa.toplam,
     sayfa: sayfa.sayfa,
     sayfaSayisi: sayfa.sayfaSayisi,
-    satirlar: sayfa.satirlar,
+    satirlar: yer.bolum
+      ? sayfa.satirlar.map((x) => {
+          const bolumler = yer.bolum!.paylar(x.id, x.miktar);
+          return bolumler.length ? { ...x, bolumler } : x;
+        })
+      : sayfa.satirlar,
     sonSayim: son && sonAn ? { id: son.id, an: sonAn.toISOString(), bolum: son.kapsam === "bolum" } : null,
     acilisYapildi: !!acilis,
     yer: yer.yer,
     yerler: yer.yerler,
   };
+  if (yer.bolum) out.bolum = { secili: yer.bolum.secili, bolumler: yer.bolum.bolumler, ...(yer.bolum.deneme ? { deneme: true as const } : {}) };
   if (deger && hesap.deger) out.deger = hesap.deger;
   return out;
+}
+
+/** Dosyanın ilk satırındaki yer: deponun adı, bölüm seçiliyse bölümüyle ("Arka depo, Raf A1") */
+function yerVeBolum(yer: Awaited<ReturnType<typeof stokOzetiOku>>["yer"], dil: string): string | null {
+  const ad = yer.yerler.find((y) => y.id === yer.yer)?.ad ?? null;
+  const secili = yer.bolum ? yer.bolum.secili : "tumu";
+  if (ad === null || secili === "tumu") return ad;
+  return `${ad}, ${secili === null ? depoBolumuMetinleri(dil).bolumsuz : (yer.bolum!.bolumler.find((b) => b.id === secili)?.ad ?? "")}`;
 }
 
 /**
@@ -179,7 +201,7 @@ export async function stokOzetiDosyasi(
     ozet: { an: gosterilen.an.toISOString(), deneme },
     suzgec: secenek.suzgec ?? "tumu",
     arama: (secenek.arama ?? "").slice(0, STOK_ARAMA_EN_COK),
-    yer: yer.yer === "tumu" ? null : yer.yer === null ? icDepoMetinleri(dil).yer.magaza : (yer.yerler.find((y) => y.id === yer.yer)?.ad ?? null),
+    yer: yer.yer === "tumu" ? null : yer.yer === null ? icDepoMetinleri(dil).yer.magaza : yerVeBolum(yer, dil),
     // Yalnız yöneticide: müdürün kataloğunda alış maliyeti hiç okunmadı
     maliyetler: deger ? new Map(katalog.map((u) => [u.id, u.alisMaliyeti ?? null] as const)) : null,
   });

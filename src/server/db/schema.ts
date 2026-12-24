@@ -163,9 +163,11 @@ export {
   perakendeIceAktarmalar,
   perakendeIceAktarmaUrunleri,
   magazaDepolari,
+  magazaDepoBolumleri,
   magazaStokBelgeleri,
   magazaStokOkutmalari,
   magazaStokCihazlari,
   magazaStokBelgeSatirlari,
   magazaStokOzetleri,
+  magazaStokBolumHareketleri,
 } from "./schema/perakende";

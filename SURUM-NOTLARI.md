@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.151.0 (24 Aralık 2026)
+
+- Depoyu bölümlere ayırabilir, okuttuğunuz malın bölümünü seçebilir ve ürünün hangi bölümde kaç adet olduğunu görebilirsiniz. Bölüm adlarını Depolar'daki Bölümler bağlantısından yazarsınız; seçim okutma ekranında ve kamera penceresinde durur. Deponun toplamı değişmez, kafelerde bir şey değişmez.
+- Bölüm sayımının adı Kategori sayımı oldu. Sayımda elle yazılan yer kutusunun adı da Raf notu.
+
 ## 0.150.0 (24 Aralık 2026)
 
 - İngilizce mağazanın müdürü ve personeli, dil seçmemiş olsa da panelin tamamını artık İngilizce görüyor: menü, Bugün, Kasa raporu, Kontrol listeleri, Vardiya, mağaza ekranları, uyarılar ve hata iletileri. Kafelerin ve Türkçe mağazaların ekibinde ve dil seçmemiş yöneticilerde hiçbir şey değişmez; dilini kendisi seçmiş kişi yine seçtiği dilde görür.

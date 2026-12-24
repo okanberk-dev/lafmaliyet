@@ -15,6 +15,7 @@ import { fisYolu, MAGAZA_DEPOLAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { depoSeviyede, numuneSeviyede } from "@/lib/perakende/stok-kasa";
 import { can } from "@/lib/roles";
 import { ulkeOf } from "@/lib/sube-tipi";
+import { bolumSecenekleri } from "@/server/perakende/depo-bolumu";
 import { depoSecenekleri } from "@/server/perakende/ic-depo";
 import { kasaStokDestegi } from "@/server/perakende/stok-belgesi";
 
@@ -24,7 +25,7 @@ import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/k
  * Mal kabul ya da stok çıkışı aç (KP-49): mal kabulde kaynak, belge numarası, tedarikçi ve not; çıkışta neden ve not. Açmak
  * `stok.say` (personel de açar); çıkışı yalnız yetkili tamamlar. Aynı anda birden çok açık fiş olabilir (sayımdan farklı).
  * Çıkışta "Numune" yalnız kasanın son bildirdiği sözleşme seviyesi 2 ve üstüyse sunulur (S-14). Yer seçimi (giriş ya da çıkış
- * yeri) yalnız İç depolar açık, kasa depoları biliyor (seviye 3) ve etkin depo varken çizilir; yoksa form bugünkü gibi. Depo
+ * yeri) yalnız İç depolar açık, kasa depoları biliyor (seviye 3) ve etkin depo varken çizilir; yoksa form bugünkü gibi. Seçilen deponun bölümü varsa isteğe bağlı varsayılan bölüm. Depo
  * transferi (Nereden, Nereye) ayrıca İç depolar açıkken; kasa eskiyse form yerine kasanın cümlesi, depo yoksa "önce depo açın"
  */
 export function FisAcSayfasi({ tur }: { tur: FisTuru }) {
@@ -48,6 +49,7 @@ async function Icerik({ tur }: { tur: FisTuru }) {
       </>
     );
   const [kasa, depolar] = await Promise.all([kasaStokDestegi(k.sube.id), depoSecenekleri(stokKisisiOf(k.me), k.sube.id)]);
+  const bolumler = await bolumSecenekleri(stokKisisiOf(k.me), k.sube.id, depolar.map((d) => d.id));
   const baslik = <PageHeader title={tm.yeni} path={yol} role={k.me.role} dil={k.dil} description={k.sube.name} />;
   if (tur === "transfer" && (!depoSeviyede(kasa.seviye) || !depolar.length)) {
     const kasaEski = !depoSeviyede(kasa.seviye);
@@ -76,7 +78,7 @@ async function Icerik({ tur }: { tur: FisTuru }) {
     <DilKoku dil={k.dil}>
       <div lang={k.dil}>
         {baslik}
-        <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} />
+        <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} bolumler={bolumler} />
       </div>
     </DilKoku>
   );

@@ -5,7 +5,7 @@
 // - kapı: personel Ürünler'in eylemlerine giremez (yönlendirilir) ama Ürün bul'u açar; Ürün bul'un yanıtında maliyet yok;
 //   başka şube, kafe, "Tümü" ve kapalı şube (yazım) reddedilir;
 // - son bilinen stok kasanın gerçek özetinden (deneme özeti değil), anıyla; özet yoksa "bildirilmedi"; stok kapalı şubede
-//   "kapali"; kör sayım: açık tam sayımda personelin yanıtında adet yok, müdür görür; bölüm sayımı kapsadığını ve kendisine
+//   "kapali"; kör sayım: açık tam sayımda personelin yanıtında adet yok, müdür görür; kategori sayımı kapsadığını ve kendisine
 //   okutulan kapsam dışı ürünü gizler; Ürünler'in kutusunda stok kodu doğrudan açmaz, Ürün bul'da açar;
 // - toplu işlem: önizleme = uygulama; değişen üründe rev + 1, değişmeyende aynı; ürün başına geçmiş ve bir özet satırı;
 // - yarış: aynı önizlemeyle iki uygulama (art arda ve aynı anda) tek kez yazar; önizlemeden sonra formla değişen ürün
@@ -320,7 +320,7 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
     // İptal edilince yeniden görünür
     assert.equal((await bul.urunBul(kisi.personel, "nairobi", "8680000000044", db))?.stok.durum, "adet");
 
-    // Bölüm sayımı (Bath): yalnız havlu gizli; nevresim görünür
+    // Kategori sayımı (Bath): yalnız havlu gizli; nevresim görünür
     const bolum = await b.belgeAc(kisi.mudur, "nairobi", { tur: "sayim", kapsam: "bolum", kategoriler: ["Bath"] }, db);
     try {
       assert.deepEqual((await bul.urunBul(kisi.personel, "nairobi", "8680000000044", db))?.stok, { durum: "gizli" });

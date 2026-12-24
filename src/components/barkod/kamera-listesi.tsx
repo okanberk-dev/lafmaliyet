@@ -80,6 +80,7 @@ function KameraListesiIc({ dil, satirlar, adetEnCok, onAdet, onTuslar }: KameraL
               <button type="button" onClick={() => sec(s.anahtar)} className="flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left hover:bg-white/5 focus-visible:bg-white/10 focus-visible:outline-none">
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className={cn("line-clamp-2 text-[14px] leading-5 break-words", geri && "text-white/55 line-through")}>{s.ad}</span>
+                  {s.yer ? <span className="text-[12px] leading-4 text-white/70 [overflow-wrap:anywhere]">{s.yer}</span> : null}
                   <Isaret satir={s} dil={dil} />
                 </span>
                 <span className="shrink-0 text-[14px] text-white/80 tabular-nums">{geri ? m.kameraGeriAlindi : `×${sayi(s.adet)}`}</span>
@@ -91,6 +92,11 @@ function KameraListesiIc({ dil, satirlar, adetEnCok, onAdet, onTuslar }: KameraL
           <li key={s.anahtar} tabIndex={-1} data-kamera-satiri={s.anahtar} data-adet={s.adet} data-etkin="" className="border-b border-white/10 bg-white/[0.07] px-4 py-3 outline-none">
             <p className={cn("line-clamp-2 text-[15px] leading-5 font-semibold break-words", geri && "text-white/55 line-through")}>{s.ad}</p>
             {s.ayrinti ? <p className="truncate text-[13px] leading-5 text-white/70">{s.ayrinti}</p> : null}
+            {s.yer ? (
+              <p className="text-[13px] leading-5 text-white/85 [overflow-wrap:anywhere]" data-kamera-satir-yeri="">
+                {s.yer}
+              </p>
+            ) : null}
             <Isaret satir={s} dil={dil} />
             <div className="mt-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
               <span className="mr-auto flex flex-col text-[13px] leading-5 text-white/70">
