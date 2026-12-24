@@ -34,10 +34,13 @@ import postgres from "postgres";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { depoHataKodu } from "../src/lib/perakende/ic-depo-metin";
 import { fisEylemHatasi, fisAcmaHatasi } from "../src/lib/perakende/mal-kabul";
+import { cozHata } from "../src/lib/dil/hata";
 import { BELGE_DEGISTI } from "../src/lib/perakende/sayim-onay";
 import { dosyaCihazi } from "../src/lib/perakende/sayim-dosya";
 import * as s from "../src/server/db/schema";
 
+/** İngilizce mağazanın dil seçmemiş kişisi iletiyi İngilizce okur (docs/DIL.md) */
+const DEGISTI_EN = cozHata(BELGE_DEGISTI, "en");
 const SERVER_URL = process.env.MAL_KABUL_TEST_DATABASE_URL;
 const DB_NAME = `lm_mal_kabul_${process.pid}`;
 const ASIL = "asil@ornek.com";
@@ -213,7 +216,7 @@ describe("mağazada mal kabul ve stok çıkışı, veritabanında", { skip: !SER
     assert.ok(on2.ok);
     assert.deepEqual(on2.data.engeller, []);
     const eski = await eylem.stokBelgesiniTamamla(mk, surum - 1);
-    assert.deepEqual([eski.ok, !eski.ok && eski.error], [false, BELGE_DEGISTI]);
+    assert.deepEqual([eski.ok, !eski.ok && eski.error], [false, DEGISTI_EN]);
     const tamam = await eylem.stokBelgesiniTamamla(mk, surum);
     assert.ok(tamam.ok, !tamam.ok ? tamam.error : "");
     assert.equal(tamam.data.durum, "onaylandi");
@@ -811,17 +814,17 @@ describe("mağazada mal kabul ve stok çıkışı, veritabanında", { skip: !SER
     assert.deepEqual([once.ozet, once.dosyaOlayi], [{ urun: 1, adet: 2 }, 0]);
     const dosya = csv([["8680000000020", null, 5000]]);
     await yukle(mk.id, dosya, (await onizle(mk.id, dosya)).ozet);
-    assert.equal(await tamamla(once), BELGE_DEGISTI);
+    assert.equal(await tamamla(once), DEGISTI_EN);
     assert.equal((await belgeOku(mk.id)).durum, "taslak");
     // Tersi: dosya düzeltilmek için geri alındı, pencere hâlâ eski toplamı gösteriyor
     const dolu = await pencere();
     assert.deepEqual(dolu.ozet, { urun: 2, adet: 5002 });
     await dosyaEylem.magazaMalKabulDosyasiniGeriAl("nairobi", mk.id, cihazOf(dosya));
-    assert.equal(await tamamla(dolu), BELGE_DEGISTI);
+    assert.equal(await tamamla(dolu), DEGISTI_EN);
     // Toplamı aynı kalan düzeltme de değişikliktir
     const bos = await pencere();
     assert.deepEqual(bos.ozet, once.ozet);
-    assert.equal(await tamamla(once), BELGE_DEGISTI);
+    assert.equal(await tamamla(once), DEGISTI_EN);
     // Telefonun okutması sayıya girmez: davranış aynı
     assert.equal((await gonder(kisi.personel, mk.id, TELEFON_A, [olay("8680000000013")])).durum, 200);
     assert.equal(await tamamla(bos), "ok");

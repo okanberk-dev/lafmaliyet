@@ -1,17 +1,17 @@
 // Kişiye bağlı dilin çözüm sırası (docs/DIL.md; src/lib/dil): kişinin seçimi, sonra kapısı açıksa ev dili, sonra Türkçe;
-// mağaza ekranında kişinin seçimi, sonra seçili şubenin dili. Kapılar kapalıyken dil seçmemiş herkes bugünkü gibi görür.
+// mağaza ekranında kişinin seçimi, sonra seçili şubenin dili. Kapısı kapalı ve dil seçmemiş kişi Türkçe görür.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { doldur, EV_DILI_KAPILARI, evDiliCoz, gecerliDil, iletiDiliCoz, istekDiliCoz, kisiDili, magazaDiliCoz, subeDili, type EvDiliKapilari, type KisiDiliGirdisi } from "../src/lib/dil";
 
-const ACIK: EvDiliKapilari = { ileti: true, ekran: { sube: true, kapsam: true } };
-const YALNIZ_ILETI: EvDiliKapilari = { ileti: true, ekran: { sube: false, kapsam: false } };
-const ILETI_VE_SUBE: EvDiliKapilari = { ileti: true, ekran: { sube: true, kapsam: false } };
+const ACIK: EvDiliKapilari = { ileti: true, ekran: { sube: true, eksikSube: true, kapsam: true } };
+const YALNIZ_ILETI: EvDiliKapilari = { ileti: true, ekran: { sube: false, eksikSube: false, kapsam: false } };
+const ILETI_VE_SUBE: EvDiliKapilari = { ileti: true, ekran: { sube: true, eksikSube: false, kapsam: false } };
 
-test("ileti kapısı açık: şubesinin dilinde yalnız e-posta, bildirim ve zil gelir; ekran kapıları kapalı", () => {
-  assert.deepEqual(EV_DILI_KAPILARI, { ileti: true, ekran: { sube: false, kapsam: false } });
+test("ileti ve şube ekranı kapıları açık; ekranı eksik şubenin ve sınırlı yöneticinin ekran kapısı kapalı", () => {
+  assert.deepEqual(EV_DILI_KAPILARI, ILETI_VE_SUBE);
 });
 
 /** [kim, girdi, seçili şubenin dili, beklenen: panel ekranı (bugün), kapılar açıkken panel, ileti bugün, ileti açıkken, mağaza ekranı] */
@@ -19,8 +19,10 @@ const TABLO: [string, KisiDiliGirdisi, string | null, string, string, string, st
   ["bütün şubeleri gören, seçmemiş", {}, "en", "tr", "tr", "tr", "tr", "en"],
   ["bütün şubeleri gören, Türkçe seçmiş", { locale: "tr" }, "en", "tr", "tr", "tr", "tr", "tr"],
   ["bütün şubeleri gören, İngilizce seçmiş", { locale: "en" }, "en", "en", "en", "en", "en", "en"],
-  ["İngilizce şubeye kilitli, seçmemiş", { evDili: "en", evKaynagi: "sube" }, "en", "tr", "en", "en", "en", "en"],
+  ["İngilizce şubeye kilitli, seçmemiş", { evDili: "en", evKaynagi: "sube" }, "en", "en", "en", "en", "en", "en"],
+  ["ekranı eksik İngilizce şubeye kilitli, seçmemiş", { evDili: "en", evKaynagi: "eksikSube" }, "en", "tr", "en", "en", "en", "en"],
   ["İngilizce şubeye kilitli, Türkçe seçmiş", { locale: "tr", evDili: "en", evKaynagi: "sube" }, "en", "tr", "tr", "tr", "tr", "tr"],
+  ["İngilizce şubeye kilitli, İngilizce seçmiş", { locale: "en", evDili: "en", evKaynagi: "sube" }, "en", "en", "en", "en", "en", "en"],
   ["yalnız İngilizce şubeyle sınırlı yönetici", { evDili: "en", evKaynagi: "kapsam" }, "en", "tr", "en", "en", "en", "en"],
   ["karışık kapsamlı yönetici (ev dili yok)", {}, "en", "tr", "tr", "tr", "tr", "en"],
   ["Türkçe şubenin personeli, seçmemiş", {}, "tr", "tr", "tr", "tr", "tr", "tr"],
@@ -42,6 +44,8 @@ test("kapılar kanal ve kaynak başına ayrı", () => {
   const kapsam: KisiDiliGirdisi = { evDili: "en", evKaynagi: "kapsam" };
   assert.equal(kisiDili(sube, "ekran", YALNIZ_ILETI), null);
   assert.equal(kisiDili(sube, "ekran", ILETI_VE_SUBE), "en");
+  assert.equal(kisiDili({ evDili: "en", evKaynagi: "eksikSube" }, "ekran", ILETI_VE_SUBE), null);
+  assert.equal(kisiDili({ evDili: "en", evKaynagi: "eksikSube" }, "ileti", ILETI_VE_SUBE), "en");
   assert.equal(kisiDili(kapsam, "ekran", ILETI_VE_SUBE), null);
   assert.equal(kisiDili(kapsam, "ileti", ILETI_VE_SUBE), "en");
   // Kaynağı bilinmeyen ev dili geçmez
@@ -49,12 +53,13 @@ test("kapılar kanal ve kaynak başına ayrı", () => {
 });
 
 test("ev dili: kilitli hesapta şubesinin; sınırlı yöneticide bütün şubeleri İngilizceyse; Türkçe yazılmaz", () => {
-  assert.deepEqual(evDiliCoz({ branchId: "nairobi", branchLocale: "en", kapsamDilleri: null }), { evDili: "en", evKaynagi: "sube" });
-  assert.equal(evDiliCoz({ branchId: "tuzla", branchLocale: "tr", kapsamDilleri: null }), null);
-  assert.equal(evDiliCoz({ branchId: null, branchLocale: null, kapsamDilleri: null }), null);
-  assert.deepEqual(evDiliCoz({ branchId: null, branchLocale: null, kapsamDilleri: ["en", "en"] }), { evDili: "en", evKaynagi: "kapsam" });
-  assert.equal(evDiliCoz({ branchId: null, branchLocale: null, kapsamDilleri: ["tr", "en"] }), null);
-  assert.equal(evDiliCoz({ branchId: null, branchLocale: null, kapsamDilleri: [] }), null);
+  assert.deepEqual(evDiliCoz({ branchId: "nairobi", branchLocale: "en", ekranlarTamam: true, kapsamDilleri: null }), { evDili: "en", evKaynagi: "sube" });
+  assert.deepEqual(evDiliCoz({ branchId: "kafe", branchLocale: "en", ekranlarTamam: false, kapsamDilleri: null }), { evDili: "en", evKaynagi: "eksikSube" });
+  assert.equal(evDiliCoz({ branchId: "tuzla", branchLocale: "tr", ekranlarTamam: true, kapsamDilleri: null }), null);
+  assert.equal(evDiliCoz({ branchId: null, branchLocale: null, ekranlarTamam: true, kapsamDilleri: null }), null);
+  assert.deepEqual(evDiliCoz({ branchId: null, branchLocale: null, ekranlarTamam: true, kapsamDilleri: ["en", "en"] }), { evDili: "en", evKaynagi: "kapsam" });
+  assert.equal(evDiliCoz({ branchId: null, branchLocale: null, ekranlarTamam: true, kapsamDilleri: ["tr", "en"] }), null);
+  assert.equal(evDiliCoz({ branchId: null, branchLocale: null, ekranlarTamam: true, kapsamDilleri: [] }), null);
 });
 
 test("tanınmayan değer dil değil; şubede Türkçe sayılır", () => {

@@ -16,6 +16,9 @@ import type { BranchRow } from "../src/lib/branches";
 import { can, homeFor } from "../src/lib/roles";
 import type { Role } from "../src/lib/constants";
 import { MAGAZA_YARDIM_METINLERI, magazaYardimMetinleri, YARDIM_ADIMLARI, YARDIM_EKRANLARI, YARDIM_GRUPLARI } from "../src/lib/perakende/yardim-metin";
+import { turkceKalanlar } from "../src/lib/dil/terimler";
+import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import { onayKasaMetin } from "../src/lib/onaylar-kasa-metin";
 import { sayimDosyaMetinleri } from "../src/lib/perakende/sayim-dosya-metin";
 import { barkodMetinleri } from "../src/lib/barkod/metin";
 import { magazaKasaSorulari, magazaMudurIsleri } from "../src/app/panel/yardim/personel/magaza-kasa";
@@ -86,7 +89,7 @@ const KASA_ADLARI: Readonly<Record<SubeDili, readonly string[]>> = {
   tr: ["Kasa", "Açılış nakdi", "Günü aç", "Farkın nedeni", "Gün sonu (Z)", "Günü kapat", "Kasayı say", "Devredecek nakit", "Günü yeniden aç", "Harcama", "Teslim", "Kasaya giriş", "Kasayı devret", "Ödeme al", "Öbür renk ve ebatlar", "M-Pesa kodu", "İşlemler", "Beklet", "Bekleyen satışlar", "Geri çağır", "İade"],
   en: ["Till", "Opening cash", "Open the day", "Reason for the difference", "End of day (Z)", "Close day", "Count the till", "Carry-over cash", "Close the day", "Reopen the day", "Expense", "Cash drop", "Cash in", "Hand over till", "Take payment", "Other colours and sizes", "M-Pesa code", "Actions", "Hold sale", "Held sales", "Recall", "Return"],
 };
-/** Panelin, dil seçmeyen kişide mağazada da Türkçe olan ekranlarının düğmeleri: kaynakta aynen geçer */
+/** Panelin, dil seçmeyen yöneticide mağazada da Türkçe olan ekranlarının düğmeleri: kaynakta aynen geçer */
 const TURKCE_EKRANLAR = ["app/panel/kontrol/kontrol-metin.ts", "app/panel/kullanicilar/users-client.tsx", "lib/onaylar-kasa-metin.ts", "app/panel/vardiya/vardiya-metin.ts"];
 
 test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya da panelin Türkçe ekranında", async () => {
@@ -255,18 +258,18 @@ test("kişinin dili: seçen mağazanın Yardım'ını kendi dilinde okur, menüd
   const tr = magazaYardimi({ rol: "manager", sube: KE, kisi: null, dil: "tr", menuDili: "tr" });
   assert.equal(tr.t, MAGAZA_YARDIM_METINLERI.tr);
   assert.ok(tr.gruplar.flatMap((g) => g.items).some((f) => f.id === "kdv-kenya"), "sorular mağazanın ülkesine göre");
-  // Seçmeyen: şubenin dili, menü Türkçe
+  // Menü dili verilmezse Türkçe
   assert.deepEqual(kimlikler("manager", KE), magazaYardimi({ rol: "manager", sube: KE, kisi: null, dil: "en", menuDili: "tr" }).gruplar.flatMap((g) => g.items.map((f) => f.id)));
 });
 
-test("İngilizce Yardım düğmeyi okuyanın ekranındaki adıyla söyler: dil seçmeyene Türkçesi ve karşılığı, English seçene İngilizcesi", () => {
+test("İngilizce Yardım düğmeyi okuyanın ekranındaki adıyla söyler: ekranı Türkçe olana Türkçesi ve karşılığı, İngilizce olana İngilizcesi", () => {
   const cevap = (menuDili: SubeDili | undefined, id: string) =>
     (["manager", "staff"] as const)
       .flatMap((rol) => magazaYardimi({ rol, sube: KE, kisi: null, dil: "en", menuDili }).gruplar.flatMap((g) => g.items))
       .filter((f) => f.id === id)
       .map((f) => `${f.q} ${duz(f.a)}`)[0];
   const [k, v] = [kontrolMetin, vardiyaMetin];
-  // Ekranın adı → sorunun düğmeleri; `en` yarısı English seçenin, `tr` yarısı dil seçmeyenin ekranında yazar
+  // Ekranın adı → sorunun düğmeleri; `en` yarısı İngilizce, `tr` yarısı Türkçe ekranda yazar
   const adlar: Record<string, (d: SubeDili) => string[]> = {
     "liste-gecmis": (d) => [k[d].gecmis],
     vardiya: (d) => [v[d].benimHaftam],
@@ -281,6 +284,15 @@ test("İngilizce Yardım düğmeyi okuyanın ekranındaki adıyla söyler: dil s
   }
   assert.match(cevap("tr", "vardiya-yaz"), /^Writing the rota .*S, A and İ buttons.*\(copy last week\)/);
   assert.match(cevap("en", "vardiya-yaz"), /^Writing the shift plan .*M, E and O buttons/);
+  // Onaylar ekranının düğmeleri: personelin isteği
+  assert.match(cevap("tr", "istek-onay"), /press Onayla \(approve\) or Reddet \(reject\)/);
+  for (const ad of ["onayla", "reddet", "duzeltipOnayla"] as const) assert.ok(cevap("en", "istek-onay").includes(onayKasaMetin.en[ad]) && !cevap("en", "istek-onay").includes(onayKasaMetin.tr[ad]), ad);
+  // Ekranı İngilizce olan müdürün ve personelin Yardım'ında hiç Türkçe yok
+  for (const rol of ["manager", "staff"] as const) {
+    const y = magazaYardimi({ rol, sube: KE, kisi: null, dil: "en", menuDili: "en" });
+    const hepsi = [...y.adimlar.map((a) => `${a.baslik} ${duz(a.govde)}`), ...y.gruplar.flatMap((g) => g.items.map((f) => `${g.title} ${f.q} ${duz(f.a)} ${f.links?.map((l) => l.label).join(" ") ?? ""}`))];
+    assert.deepEqual(hepsi.filter((x) => turkceKalanlar(x, TURKCE_ASCII).length), [], rol);
+  }
   // Düzenleme sorusu yalnız yöneticinin
   const duzenle = (d: SubeDili) => duz(magazaYardimi({ rol: "admin", sube: KE, kisi: null, dil: "en", menuDili: d }).gruplar.flatMap((g) => g.items).find((f) => f.id === "liste-duzenle")!.a);
   assert.match(duzenle("tr"), /Listeler \(lists\) › Yeni liste \(new list\)/);
@@ -292,7 +304,7 @@ test("İngilizce Yardım düğmeyi okuyanın ekranındaki adıyla söyler: dil s
     for (const [, ad] of en[id].c.matchAll(/\*\*([^*]+)\*\*/g)) if (ad !== "PDF") assert.ok(ekranda.has(ad), `${id}: ${ad}`);
   // Öteki sorular iki okuyanda aynı
   const oz = magazaYardimMetinleri("en").soru;
-  assert.deepEqual(Object.keys(oz).filter((id) => oz[id as keyof typeof oz] !== en[id as keyof typeof en]).sort(), ["liste-duzenle", "liste-gecmis", "vardiya", "vardiya-yaz"]);
+  assert.deepEqual(Object.keys(oz).filter((id) => oz[id as keyof typeof oz] !== en[id as keyof typeof en]).sort(), ["istek-onay", "liste-duzenle", "liste-gecmis", "vardiya", "vardiya-yaz"]);
 });
 
 test("kafeye özgü iş ve ekran adı mağazanın Yardım'ında yok", () => {

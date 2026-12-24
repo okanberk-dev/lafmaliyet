@@ -19,6 +19,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { cashDaySubject } from "../src/lib/cash-requests";
+import { cozHata } from "../src/lib/dil/hata";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
 import * as s from "../src/server/db/schema";
 
@@ -28,6 +29,8 @@ import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 const URL_ = process.env.ONAYLAR_PARA_TEST_DATABASE_URL;
 const TL = /₺|\bTL\b/;
 const KAFE = /Tuzla|Marina|Kafe Latte|Kadıköy fırın/;
+/** Kenya mağazasının dil seçmemiş müdürü ve personeli iletiyi İngilizce okur (docs/DIL.md) */
+const KESIRSIZ_EN = cozHata(KESIRSIZ_TUTAR, "en");
 const duz = (html: string) => metin(html).replace(/\s+/g, " ");
 
 describe("Onaylar ve Teslim defteri şubenin para biriminde", { skip: !URL_ && "ONAYLAR_PARA_TEST_DATABASE_URL yok" }, () => {
@@ -65,7 +68,7 @@ describe("Onaylar ve Teslim defteri şubenin para biriminde", { skip: !URL_ && "
 
   test("istek gönderilir; küsuratlı şilin reddedilir", async () => {
     const kusurat = await cikanIste(kisi.personel, KENYA.id, 1_250.5, "Nairobi Duka", "onaylar-para-0");
-    assert.equal(kusurat.ok ? null : kusurat.error, KESIRSIZ_TUTAR);
+    assert.equal(kusurat.ok ? null : kusurat.error, KESIRSIZ_EN);
     assert.equal((await o.db.select().from(s.staffRequests)).length, 0, "ret istek açmaz");
     const kes = await cikanIste(kisi.personel, KENYA.id, 1_250, "Nairobi Duka", "onaylar-para-1");
     assert.ok(kes.ok, `gönderilmedi: ${JSON.stringify(kes)}`);
@@ -115,7 +118,7 @@ describe("Onaylar ve Teslim defteri şubenin para biriminde", { skip: !URL_ && "
   test("Nairobi'nin müdürü: kendi isteği, kafelerden hiçbir iz; başka şubenin isteğine karar veremez", async () => {
     await girisYap(o, kisi.mudur, KENYA.id);
     const html = await onaylar();
-    assert.match(duz(html), /1\.250 KES/);
+    assert.match(duz(html), /Approvals.*1,250 KES/, "mağazasının dilinde");
     assert.doesNotMatch(html, KAFE);
     assert.doesNotMatch(duz(html), TL);
     const [tr] = (await o.db.select().from(s.staffRequests).where(eq(s.staffRequests.requestedBy, kisi.tuzlali))).filter((r) => r.kind === "kasa-cikan");
@@ -177,9 +180,9 @@ describe("Onaylar ve Teslim defteri şubenin para biriminde", { skip: !URL_ && "
       if (id === o.users.admin) await o.db.delete(s.staffRequests).where(eq(s.staffRequests.kind, "foto-kaldir"));
       const yazi = duz(await onaylar());
       assert.match(yazi, /No requests waiting for approval/);
-      assert.doesNotMatch(yazi, /1\.250/);
+      assert.doesNotMatch(yazi, /1[.,]250/);
       // Son kararlar yöneticinin; yalnız bu mağazanınkiler
-      assert.equal(/Son kararlar/.test(yazi), id === o.users.admin);
+      assert.equal(/Son kararlar|Recent decisions/.test(yazi), id === o.users.admin);
       assert.doesNotMatch(yazi, KAFE);
     }
   });
@@ -233,7 +236,7 @@ describe("Onaylar ve Teslim defteri şubenin para biriminde", { skip: !URL_ && "
       clientKey: "onaylar-para-duzeltme",
       fields: { zNo: null, receipts: null, zTotal: 1_000.5, cash: 1_000.5, card: 0, mealCard: 0, online: 0, other: 0, openingCash: 0, cashIn: 0, cashOut: 0, cashOutNote: null, countedCash: 1_000, handedOver: 0, bankPos: null, offRevenue: null, note: null, discounts: null } as never,
     });
-    assert.equal(r.ok ? null : r.error, KESIRSIZ_TUTAR);
+    assert.equal(r.ok ? null : r.error, KESIRSIZ_EN);
     assert.equal((await o.db.select().from(s.staffRequests).where(eq(s.staffRequests.subject, cashDaySubject(BUGUN, KENYA.id)))).length, 0);
   });
 
@@ -264,7 +267,7 @@ describe("Onaylar ve Teslim defteri şubenin para biriminde", { skip: !URL_ && "
     // Müdür yalnız kendi mağazasını
     await girisYap(o, kisi.mudur, KENYA.id);
     const m = await teslim();
-    assert.match(duz(m), /50\.000 KES/);
+    assert.match(duz(m), /50,000 KES/);
     assert.doesNotMatch(m, KAFE);
     // Silinenler'deki şubenin teslimi "Tümü"de yok
     await o.db.update(s.branches).set({ deletedAt: new Date(), active: false }).where(eq(s.branches.id, KENYA.id));

@@ -298,7 +298,7 @@ describe("Mağaza ile kafeler: hesap görünürlüğü süpürmesi", { skip: !SE
     const bugunku = and(eq(s.cashReports.date, panel.bugun), eq(s.cashReports.branchId, "nairobi"));
     for (const k of ["magazaPersoneli", "magazaHesabi", "magazaMuduru", "l"] as const)
       for (const kisi of ["subesiz", "personel", "mudur", "genel", "n"] as const) {
-        assert.deepEqual(await gonder(k, rapor(panel.ids[kisi])), { ok: false, error: "Sayan kişi bulunamadı; listeden seçin" }, `${k} sayan ${kisi}`);
+        assert.deepEqual(await gonder(k, rapor(panel.ids[kisi])), { ok: false, error: k === "l" ? "Sayan kişi bulunamadı; listeden seçin" : "The person who counted wasn’t found; choose from the list" }, `${k} sayan ${kisi}`);
         const teslim = await gonder(k, rapor(null, { handedOver: 10, handedTo: { kind: "user", id: panel.ids[kisi] } }));
         assert.equal(teslim.ok, false, `${k} kime ${kisi}`);
         assert.doesNotMatch(JSON.stringify(teslim), /Deneme/, `${k} kime ${kisi}`);

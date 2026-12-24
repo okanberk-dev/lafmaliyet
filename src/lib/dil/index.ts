@@ -19,8 +19,11 @@ export const dilYereli = (d: Dil) => (d === "en" ? "en-GB" : "tr-TR");
 
 /** Ekran, eylem ve asistan yanıtı; kişiye giden ileti (e-posta, bildirim, zil, davet) */
 export type Kanal = "ekran" | "ileti";
-/** Ev dilinin kaynağı: şubesine kilitli rol ya da yalnız bu şubelerle sınırlı yönetici */
-export type EvKaynagi = "sube" | "kapsam";
+/**
+ * Ev dilinin kaynağı: şubesine kilitli rol (`sube`; açabildiği bir ekran henüz çevrilmemişse `eksikSube`) ya da yalnız bu
+ * şubelerle sınırlı yönetici (`kapsam`)
+ */
+export type EvKaynagi = "sube" | "eksikSube" | "kapsam";
 
 /** Kanal başına ev dilinin açık olup olmadığı */
 export interface EvDiliKapilari {
@@ -28,11 +31,12 @@ export interface EvDiliKapilari {
   ekran: Record<EvKaynagi, boolean>;
 }
 /**
- * Ev dilinin (şubesinden gelen dil) kapıları: kapalıyken dil seçmemiş herkes bugünkü gibi Türkçe görür. Kapı, o kişilerin
- * açabildiği bütün ekranlar (ileti kapısında bütün şablonlar) çevrilince açılır; ayar değil, kod sabitidir. İleti kapısı
- * 0.148.0'da açıldı: İngilizce şubeye bağlı, dil seçmemiş hesabın e-postası, bildirimi ve zili İngilizce
+ * Ev dilinin (şubesinden gelen dil) kapıları: kapalıyken dil seçmemiş kişi Türkçe görür. Kapı, o kişilerin açabildiği bütün
+ * ekranlar (ileti kapısında bütün şablonlar) çevrilince açılır; ayar değil, kod sabitidir. İleti kapısı 0.148.0'da, şubenin
+ * ekran kapısı 0.150.0'da açıldı: İngilizce şubeye kilitli, dil seçmemiş müdür ve personel paneli de İngilizce görür. Açabildiği
+ * bir ekran henüz çevrilmemiş şubede (`eksikSube`; src/lib/dil/ev-ekranlari.ts) ve sınırlı yöneticide kapalı
  */
-export const EV_DILI_KAPILARI: EvDiliKapilari = { ileti: true, ekran: { sube: false, kapsam: false } };
+export const EV_DILI_KAPILARI: EvDiliKapilari = { ileti: true, ekran: { sube: true, eksikSube: false, kapsam: false } };
 
 export interface KisiDiliGirdisi {
   /** Kişinin kendi seçimi (`users.locale`) */
@@ -74,6 +78,8 @@ export interface EvDiliHesabi {
   /** Şubeye kilitli rolün (müdür, personel) şubesi; yoksa null */
   branchId: string | null;
   branchLocale: string | null;
+  /** Bu şubede müdürün ve personelin bütün ekranları çevrilmiş mi (`subeEkranlariTamam`) */
+  ekranlarTamam: boolean;
   /** Sınırlı yöneticinin şubelerinin dilleri; sınırsız hesapta null */
   kapsamDilleri: readonly (string | null)[] | null;
 }
@@ -87,7 +93,7 @@ export function evDiliCoz(h: EvDiliHesabi): { evDili: Dil; evKaynagi: EvKaynagi 
   if (h.kapsamDilleri) return h.kapsamDilleri.length > 0 && h.kapsamDilleri.every((l) => l === "en") ? { evDili: "en", evKaynagi: "kapsam" } : null;
   // yönetici-kapsamı: muaf yalnız ekran dili; sınırlı yönetici yukarıda
   if (h.branchId === null || subeDili(h.branchLocale) === VARSAYILAN_DIL) return null;
-  return { evDili: subeDili(h.branchLocale), evKaynagi: "sube" };
+  return { evDili: subeDili(h.branchLocale), evKaynagi: h.ekranlarTamam ? "sube" : "eksikSube" };
 }
 
 /** `{ad}` yerlerini doldurur; verilmeyen yer olduğu gibi kalır */

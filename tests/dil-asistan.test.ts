@@ -43,7 +43,7 @@ test("İngilizce istem: yanıt İngilizce, sayılar İngiliz yazımıyla, ekranl
   assert.doesNotMatch(sistemIstemi("manager", "en"), /^- \/panel\/(personel|gelir-gider|ayarlar)/m);
 });
 
-test("uç: istem soranın ekran dilinden (seçmeyende kapı kapalıyken Türkçe), rolünün istemi", async () => {
+test("uç: istem soranın ekran dilinden (seçmeyende İngilizce mağazasının dili), rolünün istemi", async () => {
   const kaynak = readFileSync("src/server/ai/assistant/service.ts", "utf8");
   assert.match(kaynak, /const \[branch, dil\] = await Promise\.all\(\[ekranKapsami\(page\?\.branch\), istekDili\(\)\]\);/);
   assert.match(kaynak, /system: sistemIstemi\(manager \? "manager" : "admin", dil\),/);
@@ -51,7 +51,8 @@ test("uç: istem soranın ekran dilinden (seçmeyende kapı kapalıyken Türkçe
   require.cache[p] = { id: p, filename: p, loaded: true, exports: {} } as unknown as NodeJS.Module;
   const { istekDiliCoz } = await import("../src/lib/dil");
   const magaza = { evDili: "en", evKaynagi: "sube" } as const;
-  assert.equal(istekDiliCoz({ locale: null, ...magaza } as never), "tr", "ekranın kapısı kapalı (P7 açar)");
+  assert.equal(istekDiliCoz({ locale: null, ...magaza } as never), "en", "İngilizce mağazanın müdürü");
+  assert.equal(istekDiliCoz({ locale: null }), "tr");
   assert.equal(istekDiliCoz({ locale: "en", ...magaza } as never), "en");
   assert.equal(istekDiliCoz({ locale: "tr", ...magaza } as never), "tr");
 });

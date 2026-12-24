@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 
@@ -46,4 +47,14 @@ test("oturum dilinin aynası yalnız gerektiğinde yazılır: Türkçe gören ki
   assert.match(oturumDiliCereziMetni("", "en", true) ?? "", /^ladmin-oturum-dil=en; Path=\/; Max-Age=\d+; SameSite=Lax; Secure$/);
   assert.match(oturumDiliCereziMetni(OTURUM_EN, "tr", false) ?? "", /^ladmin-oturum-dil=; Path=\/; Max-Age=0; SameSite=Lax$/);
   assert.match(dilCereziMetni("en", false), /^ladmin-dil=en; Path=\/; Max-Age=31536000; SameSite=Lax$/);
+});
+
+test("giriş sayfasının dili cihazındır: davet ve parola sayfasından geçişte de adres dil taşımaz, giriş sayfası adresteki dili okumaz", () => {
+  const oku = (yol: string) => readFileSync(new URL(`../src/app/${yol}`, import.meta.url), "utf8");
+  for (const d of ["davet/problem.tsx", "davet/set-password-form.tsx"]) {
+    const adresler = [...oku(d).matchAll(/(?:href=|router\.replace\()(\S+?)[\s,)>]/g)].map((x) => x[1]);
+    assert.ok(adresler.length, d);
+    for (const a of adresler) assert.match(a, /^"\/giris(\?parola=yeni)?"$/, d);
+  }
+  assert.doesNotMatch(oku("giris/page.tsx"), /searchParams/);
 });

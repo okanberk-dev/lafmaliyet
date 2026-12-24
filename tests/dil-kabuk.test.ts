@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { bulunamadiSekmesi } from "../src/app/bulunamadi";
 import { MAGAZA_PALETI, NAV_GROUPS, NAV_TREE, SECTION_TABS, mobileTitleFor, navAdi, navDilde, paletDilde, paletSayfalari } from "../src/components/panel/nav";
 import { NAV_ARAMA_EN, navMetin } from "../src/components/panel/nav-metin";
 import { ROLES } from "../src/lib/constants";
@@ -108,4 +109,9 @@ test("roller, görünüm ve konsol bölümleri: Türkçesi bugünkü adlar", () 
   assert.equal(rolMetin.tr, ROLES);
   for (const o of THEME_OPTIONS) assert.equal(temaAdi(o.value, temaMetin.tr), o.label);
   assert.deepEqual(KONSOL_SEKMELERI.map((s) => [s.label, s.kisa]), Object.values(konsolMetin.tr.sekme).map((s) => [s.ad, s.kisa]));
+});
+
+test("bulunamayan adresin sekmesi sayfanın dilinde; Türkçede kök düzenin adına dokunulmaz", () => {
+  assert.equal(bulunamadiSekmesi("en"), "Page not found · Asil admin panel");
+  assert.equal(bulunamadiSekmesi("tr"), null);
 });

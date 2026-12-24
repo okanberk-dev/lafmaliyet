@@ -103,6 +103,8 @@ export async function iletiDilleriOf(userIds: readonly number[], db: Pick<Return
         // yönetici-kapsamı: muaf yalnız iletinin dili; sınırlı yöneticinin şubeleri alt satırda
         branchId: (BRANCH_ROLES as readonly string[]).includes(u.role) ? u.branchId : null,
         branchLocale: u.branchLocale,
+        // İletinin kapısı ekranların çevrilip çevrilmediğine bakmaz
+        ekranlarTamam: true,
         kapsamDilleri: kapsamli.includes(u.id) ? kapsam.filter((k) => k.userId === u.id && !k.deletedAt).map((k) => k.locale) : null,
       });
       return [u.id, iletiDiliCoz({ locale: u.locale, ...ev })] as const;

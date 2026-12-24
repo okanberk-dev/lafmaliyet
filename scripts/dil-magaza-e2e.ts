@@ -1,6 +1,6 @@
 /**
  * Mağazanın ekranları İngilizce (docs/DIL.md › Hangi ekran İngilizce), gerçek tarayıcıda ve telefon genişliğinde: Kenya
- * mağazasının müdürü ve personeli (dili İngilizce seçilmiş) mağazanın her yolunu, belgelerin her türünü ve durumunu açar;
+ * mağazasının müdürü ve personeli (dil seçmemiş: mağazalarının dili) mağazanın her yolunu, belgelerin her türünü ve durumunu açar;
  * İngilizce seçmiş yönetici de mağaza seçiliyken aynı sayfaları, mağazanın Satışlar'ını ve Kaçak raporunu.
  *
  * 1. Her sayfada görünen metin, erişilebilir adlar (aria-label, placeholder, title, alt), sekmenin adı ve baskı görünümü
@@ -83,7 +83,6 @@ async function main() {
   const parola = randomBytes(18).toString("base64url");
   const kafe = await hazirla(sql, parola);
   const k = await magazaHazirla(sql, parola);
-  await sql`UPDATE users SET locale = 'en' WHERE id IN (${k.keMudur.id}, ${k.kePersonel.id})`;
   const belgeler = await sql<{ id: number; tur: string; durum: string }[]>`SELECT id, tur, durum FROM magaza_stok_belgeleri WHERE branch_id = ${MAGAZA} ORDER BY id`;
   const [{ id: urun }] = await sql<{ id: number }[]>`SELECT id FROM perakende_urunler WHERE branch_id = ${MAGAZA} ORDER BY id LIMIT 1`;
   const TUR_YOLU: Record<string, string> = { sayim: "sayim", mal_kabul: "mal-kabul", cikis: "stok-cikisi", transfer: "depo-transferi" };
@@ -182,7 +181,7 @@ async function main() {
           await git(s, yol);
           denetle((await s.evaluate<number>("document.querySelectorAll('main [lang=en]').length")) === 0, `Türkçe seçen müdür ${yol}: İngilizce bölge`);
         }
-        await sql`UPDATE users SET locale = 'en' WHERE id = ${kisi.id}`;
+        await sql`UPDATE users SET locale = NULL WHERE id = ${kisi.id}`;
       }
       await b.close();
     }
