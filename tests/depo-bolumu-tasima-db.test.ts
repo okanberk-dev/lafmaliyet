@@ -3,7 +3,7 @@
 // eksi değil, deponun özeti, belgeler ve okutmalar olduğu gibi.
 // - listeleme ve taşıma: bölümden bölüme, Bölümsüz'den, Bölümsüz'e; hepsi ya da hiçbiri; 2.000 satır sınırı; yetki ve şube;
 // - yinelenen `islemId`: aynı liste ikinci kez yazılmaz, başka liste reddedilir; aynı anda gelen iki istek bir kez yazılır;
-// - son adedi iki kişi aynı anda taşıyamaz;
+// - son adedi iki kişi aynı anda taşıyamaz; aynı eksik iki bölümden düzeltilemez;
 // - depoda açık sayım; satış alanının kör sayımında gizli ürün (listede yok, ret adet söylemez);
 // - kasayı bekleyen onaylı mal kabul ve çıkış; kasanın özeti bildirimden önce gelirse eksi Bölümsüz'ün düzeltilmesi;
 // - arşivdeki bölüm yalnız kaynak, arşivdeki depodan yalnız Bölümsüz'e.
@@ -21,7 +21,7 @@ import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-import { BOLUM_ARSIVDE, BOLUM_AYNI, BOLUM_DAGILIM_YOK, BOLUM_ISLEM_FARKLI, BOLUM_SAYIMDA, BOLUM_YOK, bolumKasaBekliyor, bolumYetmiyor, TASIMA_SATIR_EN_COK } from "../src/lib/perakende/depo-bolumu";
+import { BOLUM_ARSIVDE, BOLUM_AYNI, BOLUM_DAGILIM_YOK, BOLUM_ISLEM_FARKLI, BOLUM_SAYIMDA, BOLUM_YOK, bolumDuzeltmeAz, bolumDuzeltmeBitti, bolumKasaBekliyor, bolumYetmiyor, TASIMA_SATIR_EN_COK } from "../src/lib/perakende/depo-bolumu";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { DEPO_ARSIVDE, DEPO_KAPALI, DEPO_YOK } from "../src/lib/perakende/ic-depo";
 import * as s from "../src/server/db/schema";
@@ -193,12 +193,13 @@ describe("bölümler arası taşıma, veritabanında", { skip: !SERVER_URL && "D
       await db.select().from(s.magazaStokBelgeSatirlari).orderBy(asc(s.magazaStokBelgeSatirlari.belgeId), asc(s.magazaStokBelgeSatirlari.urunId)),
       await db.select().from(s.magazaStokOkutmalari).orderBy(asc(s.magazaStokOkutmalari.id)),
     ]);
-  const girdi = (kaynakBolumId: number | null, hedefBolumId: number | null, satirlar: [number, number][], ek: { islemId?: string; depoId?: number } = {}) => ({
+  const girdi = (kaynakBolumId: number | null, hedefBolumId: number | null, satirlar: [number, number][], ek: { islemId?: string; depoId?: number; duzeltme?: { urunId: number; adet: number } } = {}) => ({
     islemId: ek.islemId ?? randomUUID(),
     depoId: ek.depoId ?? depo.arka,
     kaynakBolumId,
     hedefBolumId,
     satirlar: satirlar.map(([urunId, adet]) => ({ urunId, adet })),
+    ...(ek.duzeltme ? { duzeltme: ek.duzeltme } : {}),
   });
   const tasi = (g: ReturnType<typeof girdi>, kim: Kisi = kisi.personel) => y.bolumTasi(kim, "nairobi", g, db);
   /** Ret hiçbir şey yazmaz */
@@ -399,6 +400,36 @@ describe("bölümler arası taşıma, veritabanında", { skip: !SERVER_URL && "D
     assert.deepEqual(await durum(), [0, [["Raf A1", 2]]]);
     assert.deepEqual(await dagilim(depo.arka, urun.gri), { "Raf A1": 2 });
     await tasi(girdi(bolum.a1, bolum.a2, [[urun.gri, 1]]));
+  });
+
+  test("düzeltme o anki eksiği aşmaz: iki kişi aynı eksiği iki bölümden düzeltemez; yinelenen istek yine başarı; sayım miktardan önce", async () => {
+    await uygula(await malKabul(depo.arka, [[urun.gri, 6, bolum.a1]]));
+    await tasi(girdi(bolum.a1, bolum.a2, [[urun.gri, 3]]));
+    assert.deepEqual(await dagilim(depo.arka, urun.gri), { "Raf A1": 4, "Raf A2": 4 });
+    await uygula(await cikis(depo.arka, urun.gri, 2));
+    assert.deepEqual(await dagilim(depo.arka, urun.gri), { "Raf A1": 4, "Raf A2": 4, yok: -2 });
+    const duzelt = (bolumId: number, adet: number, eksik = adet) => girdi(bolumId, null, [[urun.gri, adet]], { duzeltme: { urunId: urun.gri, adet: eksik } });
+    const iki = [duzelt(bolum.a1, 2), duzelt(bolum.a2, 2)];
+    const r = await Promise.allSettled([tasi(iki[0]), tasi(iki[1], kisi.mudur)]);
+    assert.deepEqual(r.map((x) => x.status).sort(), ["fulfilled", "rejected"]);
+    assert.equal((r.find((x) => x.status === "rejected") as PromiseRejectedResult).reason.message, bolumDuzeltmeBitti("Duvet Cover Grey"));
+    const pay = await dagilim(depo.arka, urun.gri);
+    assert.deepEqual([pay.yok, Object.values(pay).sort()], [undefined, [2, 4]]);
+    assert.deepEqual(await tasi(iki[r.findIndex((x) => x.status === "fulfilled")]), { urun: 1, adet: 2, tekrar: true });
+    // Düzeltme olmayan taşıma Bölümsüz'e her zaman yapılır
+    const dolu = pay["Raf A1"] === 4 ? bolum.a1 : bolum.a2;
+    await tasi(girdi(dolu, null, [[urun.gri, 1]]));
+    await tasi(girdi(null, dolu, [[urun.gri, 1]]));
+
+    // Eksiğin bir kısmını başkası düzelttiyse kalan yazar; eksikten çoğu, eksik görüldüğü kadarsa taşınır
+    await uygula(await cikis(depo.arka, urun.gri, 3));
+    await tasi(duzelt(dolu, 1));
+    await yazmadanRed(duzelt(dolu, 3), bolumDuzeltmeAz("Duvet Cover Grey", 2));
+    const { id } = await b.belgeAc(kisi.mudur, "nairobi", { tur: "sayim", kapsam: "tam", depo: depo.arka }, db);
+    await yazmadanRed(duzelt(dolu, 3), BOLUM_SAYIMDA);
+    await b.belgeyiIptalEt(kisi.mudur, id, "deneme", db);
+    await tasi(duzelt(dolu, 3, 2));
+    assert.equal((await dagilim(depo.arka, urun.gri)).yok, 1);
   });
 
   test("stoğu olan bölüm boşaltılınca arşivlenir; arşivdeki bölüm hedef olmaz; arşivde stoğu kalan bölümden ve depodan alınır", async () => {

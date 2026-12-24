@@ -18,6 +18,8 @@ import {
   BOLUM_YETKI_YOK,
   BOLUM_YOK,
   bolumBakiyesi,
+  bolumDuzeltmeAz,
+  bolumDuzeltmeBitti,
   bolumKasaBekliyor,
   bolumKaydetSemasi,
   bolumKimligiMi,
@@ -25,6 +27,7 @@ import {
   bolumTasiSemasi,
   bolumYetmiyor,
   depoUrunleri,
+  eksikAdet,
   hareketlerAyni,
   okutmaDeposu,
   tasimaHareketleri,
@@ -557,7 +560,7 @@ export async function urununBolumleri(kisi: StokKisisi, subeId: string, depoId: 
   const depodaki = stoklar.get(depoId) ?? new Map<number, Map<number, number>>();
   const stok = depodaki.get(urunId);
   const bolumsuz = miktarlar && (bolumBakiyesi(depoUrunleri(miktarlar.filter(([u]) => u === urunId), depodaki), depodaki, null)[0]?.[1] ?? 0);
-  const eksik = bolumsuz === null ? null : Math.max(0, Math.ceil(-bolumsuz));
+  const eksik = bolumsuz === null ? null : eksikAdet(bolumsuz);
   return { id: urun.id, ad: urunEtiketi(urun), eksik, bolumler: bolumler.flatMap((b) => ((stok?.get(b.id) ?? 0) > 0 ? [{ id: b.id, ad: b.ad, adet: stok!.get(b.id)! }] : [])) };
 }
 
@@ -567,7 +570,7 @@ export async function urununBolumleri(kisi: StokKisisi, subeId: string, depoId: 
  *
  * Sıra: kilitler (şube, depo, kasanın gerçek özeti); aynı `islemId` daha önce yazıldıysa listeler karşılaştırılır (aynıysa başarı,
  * değilse `BOLUM_ISLEM_FARKLI`); kaynak, hedef, ürünler, dağılım; açık sayım ve kör sayım (miktardan önce: yanıt sayana adet
- * söylemez); kasayı bekleyen belge; yeten miktar. Arşivdeki depodan yalnız Bölümsüz'e taşınır (fazla görüneni düzeltmek)
+ * söylemez); kasayı bekleyen belge; düzeltmede o anki eksik; yeten miktar. Arşivdeki depodan yalnız Bölümsüz'e taşınır (fazla görüneni düzeltmek)
  */
 export async function bolumTasi(kisi: StokKisisi, subeId: string, girdi: unknown, db: DB = getDb()): Promise<{ urun: number; adet: number; tekrar: boolean }> {
   const sube = await tasimaKapisi(db, kisi, subeId, true);
@@ -617,7 +620,14 @@ export async function bolumTasi(kisi: StokKisisi, subeId: string, girdi: unknown
     if (bekleyenUrun !== undefined) throw new UserError(bolumKasaBekliyor(urunEtiketi(urunler.get(bekleyenUrun)!)));
 
     const stok = (await bolumBakiyeleri(tx, sube.id, { depoIds: [depo.id], urunIds: ids })).get(depo.id) ?? new Map<number, Map<number, number>>();
-    const burada = new Map(bolumBakiyesi(depoUrunleri(miktarlar, stok), stok, g.kaynakBolumId));
+    const depodaki = depoUrunleri(miktarlar, stok);
+    if (g.duzeltme) {
+      const { urunId, adet } = g.duzeltme;
+      const eksik = eksikAdet(bolumBakiyesi(depodaki.filter(([u]) => u === urunId), stok, null)[0]?.[1] ?? 0);
+      const etiket = urunEtiketi(urunler.get(urunId)!);
+      if (adet > eksik) throw new UserError(eksik ? bolumDuzeltmeAz(etiket, eksik) : bolumDuzeltmeBitti(etiket));
+    }
+    const burada = new Map(bolumBakiyesi(depodaki, stok, g.kaynakBolumId));
     for (const { urunId, adet } of g.satirlar) {
       const n = tasinabilir(burada.get(urunId) ?? 0);
       if (adet > n) throw new UserError(bolumYetmiyor(urunEtiketi(urunler.get(urunId)!), n));

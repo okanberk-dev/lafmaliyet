@@ -1480,10 +1480,11 @@ açılır. Mağaza ile depo arası için depo transferi kullanılır.
   `?depo=&kaynak=&hedef=&urun=&adet=` (bölüm yerine `yok`: Bölümsüz). Adresteki depo seçilemiyorsa ekran bunu yazar ve hiçbir yer
   seçmez; seçilemeyen bölüm Bölümsüz'e çevrilmez (`tasimaBaslangici`).
 - **Geri al:** başarı satırı nereden nereye taşındığını yazar; "Geri al" aynı listeyi ters yönde, yeni kimlikle gönderir ve aynı
-  denetimlerden geçer. Arşivdeki yere dönen taşımada ve eksi Bölümsüz'ün düzeltmesinde yok; yeni seçim başlayınca kalkar.
+  denetimlerden geçer. Arşivdeki yere dönen taşımada ve eksi Bölümsüz'ün eksiğini kapatan taşımada yok (aynı ekrandaki sonraki
+  taşımalarda var); yeni seçim başlayınca kalkar.
 - **`bolumTasi`:** tek kaynak, tek hedef, 1–2.000 ürün, her ürün bir kez; hepsi ya da hiçbiri. Sıra: kilitler (şube, depo, kasanın
-  gerçek özeti); yinelenen `islemId`; kaynak, hedef ve ürünler; açık sayım; kasayı bekleyen belge; yeten miktar. Sayım miktardan
-  önce denetlenir: ret, sayan kişiye adet söylemez.
+  gerçek özeti); yinelenen `islemId`; kaynak, hedef ve ürünler; açık sayım; kasayı bekleyen belge; düzeltmede o anki eksik; yeten
+  miktar. Sayım miktardan önce denetlenir: ret, sayan kişiye adet söylemez.
 - **Yinelenen istek:** listenin kimliği (`islemId`) gönderilmeden cihaza yazılır. Yanıt gelmezse ekran yalnız "Yeniden dene" sunar ve
   aynı listeyi gönderir; sunucu kayıtlı satırlarla karşılaştırır: aynıysa başarı (ikinci kez yazılmaz), değilse ret.
 - **Sayım sürerken taşınmaz:** depoda açık sayım varsa kimse, ürün başka yerin açık sayımının kapsamındaysa kör sayan kişi taşıyamaz;
@@ -1492,7 +1493,11 @@ açılır. Mağaza ile depo arası için depo transferi kullanılır.
   şerit kaç belgenin beklediğini yazar, öteki ürünler taşınır.
 - **Eksi Bölümsüz:** bağlantı ürünü ve hedef Bölümsüz'ü dolu açar; kişi yalnız hangi bölümden alındığını seçer. Eksik adet adresten
   değil sunucudan okunur (`urununBolumleri` › `eksik`) ve her kaynak seçiminde, her taşımadan sonra yenilenir: birden çok bölüme
-  yayılan eksik parça parça düzelir, kalan yoksa ekran bunu yazar ve ürünü kendiliğinden seçmez.
+  yayılan eksik parça parça düzelir, kalan yoksa ekran bunu yazar ve ürünü kendiliğinden seçmez. Taşıma, kapattığı eksik adedi de
+  gönderir (`duzeltme`): o anki eksik daha azsa sunucu "düzeltilecek adet kalmadı" ya da kalan adedi söyleyerek reddeder, aynı eksik
+  iki bölümden düşmez; seçim kalan eksiğe iner.
+- **Yeniden açılış:** bağlantıyla her gelişte ekran o anki stokla baştan kurulur (`src/components/panel/her-geliste.tsx`), depo ve
+  bölümü dolu gelen transfer formu da; tarayıcının geri düğmesiyle dönünce seçim durur, liste ve eksik adet yeniden okunur.
 - Arşivdeki bölüm yalnız kaynak olur; arşivdeki depodan yalnız Bölümsüz'e taşınır, o deponun
   Bölümsüz satırında taşıma bağlantısı yoktur.
 
@@ -1505,7 +1510,7 @@ kilidi → özet. Bölümler kasa sözleşmesinde yoktur: kasanın uçları böl
 **Testler:** `tests/depo-bolumu.test.ts` (kurallar; tohumlu 1.000 rastgele dizi her adımda değişmez kuralı denetler),
 `tests/depo-bolumu-db.test.ts` (belgeler, sayım, düzeltme, kör sayım, arşiv, zorla düşürülen yazım),
 `tests/depo-bolumu-tasima-db.test.ts` (bölümler arası taşıma: yarış, yinelenen istek, sayım, kasayı bekleyen belge),
-`tests/bolumler-arasi-ekran.test.ts` (taşıma ekranı: düzeltme, yeniden deneme, kategori, geri alma),
+`tests/bolumler-arasi-ekran.test.ts` (taşıma ekranı: düzeltme, yeniden deneme, kategori, geri alma, yeniden açılış),
 `tests/magaza-depo-bolumleri-goc-db.test.ts`, `tests/stok-kasa-depo-db.test.ts` (hat aynı), tarayıcıda
 `scripts/magaza-depo-bolumu-e2e.ts`.
 

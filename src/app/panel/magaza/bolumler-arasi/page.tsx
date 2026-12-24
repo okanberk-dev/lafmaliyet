@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { BolumlerArasi } from "@/components/magaza/bolumler-arasi";
 import { Uyari } from "@/components/magaza/sayim-bitir";
+import { HerGeliste } from "@/components/panel/her-geliste";
 import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
@@ -72,19 +73,21 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
           </div>
         ) : null}
         {depo ? (
-          <BolumlerArasi
-            key={tasimaAdresi("", adres)}
-            sube={k.sube.id}
-            kisiId={k.me.id}
-            dil={k.dil}
-            yerel={k.yerel}
-            okuyucu={k.okuyucu}
-            depolar={depolar}
-            depo={depo.id}
-            adres={adres}
-            ilk={ilk}
-            urun={urun}
-          />
+          <HerGeliste>
+            <BolumlerArasi
+              key={tasimaAdresi("", adres)}
+              sube={k.sube.id}
+              kisiId={k.me.id}
+              dil={k.dil}
+              yerel={k.yerel}
+              okuyucu={k.okuyucu}
+              depolar={depolar}
+              depo={depo.id}
+              adres={adres}
+              ilk={ilk}
+              urun={urun}
+            />
+          </HerGeliste>
         ) : (
           <EmptyState
             icon={<LayoutGrid size={22} aria-hidden="true" />}

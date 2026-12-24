@@ -6,7 +6,8 @@
 // - kategori seçenekleri, arama, iki dilin metinleri;
 // - eksi Bölümsüz'ün bağlantısı ürünü, eksik adedi ve hedef Bölümsüz'ü taşır; düğmenin içindeki satırda bağlantı yok;
 // - ekranın adresten başlangıcı: seçilemeyen deponun değerleri başka depoya uygulanmaz; arşivdeki deponun Bölümsüz'ünden başlanmaz;
-// - geri alma: aynı liste ters yönde; arşivdeki yere geri taşıma sunulmaz.
+// - geri alma: aynı liste ters yönde; arşivdeki yere geri taşıma ve düzeltmenin geri alınması sunulmaz;
+// - düzeltme (`duzeltme`): yalnız bölümden Bölümsüz'e, listedeki ürün ve en çok taşınan adet.
 // Çalıştırma: npx tsx --test tests/depo-bolumu-tasima.test.ts
 
 import assert from "node:assert/strict";
@@ -20,9 +21,12 @@ import { StokBilgisi } from "../src/components/magaza/urun-parcalari";
 import {
   bekleyenTasimaOku,
   BOLUM_YOK,
+  bolumDuzeltmeAz,
+  bolumDuzeltmeBitti,
   bolumKasaBekliyor,
   bolumTasiSemasi,
   bolumYetmiyor,
+  eksikAdet,
   geriAlma,
   hareketlerAyni,
   kategoriSecenekleri,
@@ -65,6 +69,18 @@ test("istek: kimlik, depo, bölümler, ürünler; her alanın kendi cümlesi", (
   assert.equal(ret(istek({ kaynakBolumId: 0 })), BOLUM_YOK);
   assert.equal(ret(istek({ hedefBolumId: undefined })), BOLUM_YOK, "söylenmemiş hedef Bölümsüz sayılmaz");
   assert.ok(ret(istek({ sube: "x" })));
+});
+
+test("düzeltme: bölümden Bölümsüz'e, listedeki ürün, en çok taşınan adet; bekleyen kayıtta aynen durur", () => {
+  const duzeltme = { urunId: 7, adet: 3 };
+  assert.deepEqual(bolumTasiSemasi.parse(istek({ duzeltme })), istek({ duzeltme }));
+  const kayit = { girdi: bolumTasiSemasi.parse(istek({ duzeltme })), kaynakAd: "Raf A1", hedefAd: null };
+  assert.deepEqual(bekleyenTasimaOku(JSON.stringify(kayit)), kayit);
+  for (const ek of [{ hedefBolumId: 3 }, { kaynakBolumId: null }, { kaynakBolumId: null, hedefBolumId: 2 }, { satirlar: [{ urunId: 8, adet: 3 }] }, { satirlar: [{ urunId: 7, adet: 2 }] }, { duzeltme: true }])
+    assert.equal(ret(istek({ duzeltme, ...ek })), magazaHata.tr.belge.bilgiGecersiz, JSON.stringify(ek));
+  assert.equal(ret(istek({ duzeltme: { urunId: 7, adet: 0 } })), h.adetGecersiz);
+  assert.ok(ret(istek({ duzeltme: { ...duzeltme, x: 1 } })));
+  assert.deepEqual([5, 0, -2, -1.5].map(eksikAdet), [0, 0, 2, 2]);
 });
 
 test("deftere yazılan satırlar: toplam sıfır, Bölümsüz tarafı yazılmaz; yinelenen istek sırasız karşılaştırılır", () => {
@@ -119,6 +135,8 @@ test("metinler: iki dilde; adet ve tekil çoğul; ret cümlesi ekranın dilinde"
   for (const [t, e] of [
     [bolumYetmiyor("Towel White", 1_200), magazaHata.en.depoBolumu.yetmiyor("Towel White", 1_200)],
     [bolumKasaBekliyor("Towel White"), magazaHata.en.depoBolumu.kasaBekliyor("Towel White")],
+    [bolumDuzeltmeBitti("Towel White"), magazaHata.en.depoBolumu.duzeltmeBitti("Towel White")],
+    [bolumDuzeltmeAz("Towel White", 1_200), magazaHata.en.depoBolumu.duzeltmeAz("Towel White", 1_200)],
     [h.satirCok(2_000), magazaHata.en.depoBolumu.satirCok(2_000)],
   ])
     for (const x of [t, e]) assert.deepEqual([depoBolumuHatasi("tr", x), depoBolumuHatasi("en", x)], [t, e]);
@@ -205,4 +223,7 @@ test("geri alma: aynı liste yeni kimlikle ters yönde; arşivdeki bölüme ya d
   assert.equal(geriAlma(b(4, 2), DEPOLAR, YENI), null, "arşivdeki bölüm hedef olmaz");
   assert.equal(geriAlma(b(6, null, 3), DEPOLAR, YENI), null, "arşivdeki deponun bölümü hedef olmaz");
   assert.equal(geriAlma(b(2, null, 9), DEPOLAR, YENI), null);
+  const duzeltme = b(2, null);
+  duzeltme.girdi.duzeltme = { urunId: 7, adet: 3 };
+  assert.equal(geriAlma(duzeltme, DEPOLAR, YENI), null, "düzeltmenin taşıdığı adet eksiği kapattı, Bölümsüz'de geri alınacak mal yok");
 });

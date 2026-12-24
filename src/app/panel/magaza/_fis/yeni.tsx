@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
 import { FisAcFormu } from "@/components/magaza/fis-ac-formu";
+import { HerGeliste } from "@/components/panel/her-geliste";
 import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
@@ -27,7 +28,7 @@ import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/k
  * Çıkışta "Numune" yalnız kasanın son bildirdiği sözleşme seviyesi 2 ve üstüyse sunulur (S-14). Yer seçimi (giriş ya da çıkış
  * yeri) yalnız İç depolar açık, kasa depoları biliyor (seviye 3) ve etkin depo varken çizilir; yoksa form bugünkü gibi. Seçilen deponun bölümü varsa isteğe bağlı varsayılan bölüm. Depo
  * transferi (Nereden, Nereye) ayrıca İç depolar açıkken; kasa eskiyse form yerine kasanın cümlesi, depo yoksa "önce depo açın".
- * `sorgu`: transferin adresindeki hedef depo ve bölüm (`?hedefDepo=&bolum=`), form onlarla açılır
+ * `sorgu`: transferin adresindeki hedef depo ve bölüm (`?hedefDepo=&bolum=`), form bağlantıyla her gelişte onlarla açılır
  */
 export function FisAcSayfasi({ tur, sorgu }: { tur: FisTuru; sorgu?: Promise<Record<string, string | string[] | undefined>> }) {
   return (
@@ -78,11 +79,14 @@ async function Icerik({ tur, sorgu }: { tur: FisTuru; sorgu?: Promise<Record<str
       </DilKoku>
     );
   }
+  const form = (
+    <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} bolumler={bolumler} ilkHedef={ilkHedef?.id} ilkBolum={ilkBolum?.id} />
+  );
   return (
     <DilKoku dil={k.dil}>
       <div lang={k.dil}>
         {baslik}
-        <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} bolumler={bolumler} ilkHedef={ilkHedef?.id} ilkBolum={ilkBolum?.id} />
+        {ilkHedef ? <HerGeliste>{form}</HerGeliste> : form}
       </div>
     </DilKoku>
   );

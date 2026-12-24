@@ -51,6 +51,8 @@ export interface Sahne<P> {
   bekle(): Promise<void>;
   /** Bileşeni kaldırır: etkilerin temizliği çalışır */
   kaldir(): void;
+  /** Sayfadan çıkılıp geri dönülür (React Activity): etkiler temizlenir ve yeniden çalışır, durum ve ref'ler kalır */
+  geriDon(): void;
 }
 
 export interface SahneSecenekleri {
@@ -339,6 +341,14 @@ export function sahne<P extends object>(Bilesen: (props: P) => ReactNode, ilk: P
     kaldir() {
       for (const e of etkiler) if (typeof e.temizle === "function") e.temizle();
       kaldirildi = true;
+    },
+    geriDon() {
+      for (const e of etkiler) {
+        if (typeof e.temizle === "function") e.temizle();
+        e.temizle = undefined;
+        e.bekliyor = true;
+      }
+      yenile();
     },
   };
 }

@@ -21,7 +21,8 @@
  * 10. Bölüm sayfası: başka ürünün yerleştirilmemiş stoğu eksi Bölümsüz'ü örtmez.
  * 11. Bölümler arası taşıma: Stok özeti'ndeki eksi Bölümsüz'ün bağlantısından bölüm seçilip düzeltilir (müdür, 1280 px; uzun bölüm
  *    adlı düğmeler 320 px'te de sığar). Düzeltme yazılıp yanıtı kaybolunca sayfa yenilenir ve yeniden denenir: bir kez yazılır,
- *    yeniden sorulmaz, başka kaynak seçilince ürün seçili gelmez. Seçilemeyen deponun bağlantısı başka deponun malını açmaz. Personel
+ *    yeniden sorulmaz, başka kaynak seçilince ürün seçili gelmez. Aynı eksik yeniden oluşunca aynı bağlantı (sayfa yenilenmeden) ve
+ *    tarayıcının geri düğmesi yeniden sorar. Uzun ürün adı 320 px'te sığar. Seçilemeyen deponun bağlantısı başka deponun malını açmaz. Personel
  *    (320 px) transfer listesinden açar, okutur (adet bir artar), "All", arama ve "Select all shown" ile seçer; bağlantı kesikken
  *    taşır: yalnız "Try again" kalır, sayfa yenilenince de; bağlantı gelince bir kez yazılır. Kasayı bekleyen belgenin ürünü
  *    seçilemez, sayım açıkken taşınmaz. Bir kategorinin hepsi taşınınca kalan ürünler listelenir, "Undo" geri alır. Kaynakta olmayan ürün okutulunca yeri yazar. Dolu bölümün arşiv reddinden ekran açılır;
@@ -71,6 +72,7 @@ interface Oge {
 }
 interface Sayfa {
   goto(url: string, o?: Record<string, unknown>): Promise<unknown>;
+  goBack(o?: Record<string, unknown>): Promise<unknown>;
   url(): string;
   evaluate<T, A = undefined>(f: (a: A) => T | Promise<T>, a?: A): Promise<T>;
   waitForFunction<A>(f: (a: A) => unknown, a?: A, o?: Record<string, unknown>): Promise<unknown>;
@@ -805,6 +807,48 @@ async function main() {
     await m.s.selectOption("[data-tasima-yeri='nereden']", String(a2));
     await listeHazir(m.s);
     denetle(!(await varMi(m.s, "[data-tasima-urunu][data-secili]")), "düzeltmeden sonra ürün kendiliğinden seçilmez");
+
+    // Aynı bağlantıyla yeniden: sayfalar arasında yalnız bağlantılarla gezilir. Next son sayfaları gizli tutar, yalnız görünen okunur
+    const gorunen = (q: string) => m.s.evaluate((x) => [...document.querySelectorAll(x)].filter((e) => e.checkVisibility()).map((e) => e.textContent ?? "").join("|"), q);
+    const gorun = (q: string) => m.s.waitForSelector(`${q} >> visible=true`, { timeout: 15_000 });
+    const tikla = (q: string) => m.s.click(`${q} >> visible=true`, { timeout: 15_000 });
+    const depodaki = (n: number) => sql`UPDATE magaza_stok_ozetleri SET depo_bakiyeleri = ${sql.json([[v.depo, v.urun[0], n], [v.depo, v.urun[1], 1], [v.depo, v.urun[2], 10]])} WHERE branch_id = ${SUBE} AND NOT egitim`;
+    await depodaki(2);
+    await m.s.goto(`${BASE}/panel/magaza/stok?yer=${v.depo}&bolum=yok`, { waitUntil: "networkidle" });
+    for (const [tur, kalan] of [[1, 2], [2, 1]] as const) {
+      await tikla("[data-stok-satiri][data-durum='eksi'] a[data-bolumsuz-eksi]");
+      await gorun("[data-onarim-bolumu]");
+      denetle(/show 1 more/.test(await gorunen("[data-onarim]")) && !(await gorunen("[data-tasima-bilgisi]")), `${tur}. gelişte eksik sorulur, eski sonuç yazmaz`);
+      await tikla(`[data-onarim-bolumu='${a2}']`);
+      await gorun("[data-tasima-urunu][data-secili='1']");
+      await tikla("[data-tasi]");
+      await gorun("[data-tasima-bilgisi]");
+      denetle((await defter(v.urun[0]))["Shelf A2"] === kalan, `${tur}. düzeltme yazıldı`);
+      await tikla("[data-geri]");
+      await gorun("[data-bolum-satirlari]");
+      if (tur === 2) break;
+      await depodaki(1);
+      // Deponun sayfası eksi ürünü yeniden okusun diye listeden girilir
+      await tikla(`a[href='${DEPOLAR}']`);
+      await tikla(`a[href='${DEPOLAR}/${v.depo}']`);
+      await tikla("[data-eksi-urunler]");
+    }
+    await depodaki(0);
+    await m.s.goBack();
+    await gorun("[data-onarim-bolumu]");
+    denetle(/show 1 more/.test(await gorunen("[data-onarim]")), "geri düğmesiyle dönünce yeni eksik sorulur");
+    await depodaki(1);
+
+    // Uzun ürün adı: süzgecin düğmesi dar ekranda alt satıra iner
+    await sql`UPDATE perakende_urunler SET ad = 'Cotton Satin Duvet Cover Set King Size Dusty Rose' WHERE id = ${v.urun[0]}`;
+    await m.s.setViewportSize({ width: 320, height: 640 });
+    await m.s.goto(`${BASE}${TASIMA}?depo=${v.depo}&kaynak=${a2}&urun=${v.urun[0]}`, { waitUntil: "networkidle" });
+    await listeHazir(m.s);
+    denetle(/Dusty Rose/.test(await metinOf(m.s, "[data-yalniz-urun]")), "yalnız o ürün, uzun adıyla");
+    await duzen(m.s, "Uzun ürün adı 320 px", "[data-bolumler-arasi]");
+    await ekran(m.s, "tasima-uzun-ad-320");
+    await sql`UPDATE perakende_urunler SET ad = ${URUNLER[0]} WHERE id = ${v.urun[0]}`;
+    await m.s.setViewportSize({ width: 1280, height: 900 });
     await m.s.goto(`${BASE}${TASIMA}?depo=999999&kaynak=yok`, { waitUntil: "networkidle" });
     denetle((await varMi(m.s, "[data-depo-secilemez]")) && !(await varMi(m.s, "[data-tasima-urunu]")), "seçilemeyen deponun bağlantısı başka deponun malını açmaz");
 

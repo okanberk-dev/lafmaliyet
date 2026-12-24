@@ -47,6 +47,8 @@ export const BOLUM_SAYIMDA = h.sayimda;
 export const BOLUM_ISLEM_FARKLI = h.islemFarkli;
 export const BOLUM_DAGILIM_YOK = h.dagilimYok;
 export const bolumYetmiyor = h.yetmiyor;
+export const bolumDuzeltmeBitti = h.duzeltmeBitti;
+export const bolumDuzeltmeAz = h.duzeltmeAz;
 export const bolumKasaBekliyor = h.kasaBekliyor;
 
 // ---------------------------------------------------------------- Ad ve sıra
@@ -436,11 +438,13 @@ const TASIMA_ADET_EN_COK = 1_000_000_000;
 
 const zIslemId = z.uuid({ message: magazaHata.tr.belge.bilgiGecersiz }).transform((v) => v.toLowerCase());
 const zTasimaDeposu = z.custom<number>(bolumKimligiMi, { message: DEPO_YOK });
+const zTasimaUrunu = z.custom<number>(bolumKimligiMi, { message: magazaHata.tr.katalog.urunYok });
 const zTasimaAdedi = z.number({ message: h.adetGecersiz }).int({ message: h.adetGecersiz }).min(1, { message: h.adetGecersiz }).max(TASIMA_ADET_EN_COK, { message: h.adetGecersiz });
 
 /**
  * Bölümler arası taşıma: tek kaynak, tek hedef (null: Bölümsüz), her ürün bir kez. `islemId` istemcinin kimliğidir: yanıtı
- * gelmeyen istek aynı kimlik ve aynı listeyle yinelenir, ikinci kez yazılmaz
+ * gelmeyen istek aynı kimlik ve aynı listeyle yinelenir, ikinci kez yazılmaz. `duzeltme`: Bölümsüz'ü eksiye düşen ürünün
+ * satırında eksiği kapatan adet; sunucu o anki eksik daha azsa reddeder (aynı eksik iki kez düzeltilmez)
  */
 export const bolumTasiSemasi = z
   .object(
@@ -450,16 +454,20 @@ export const bolumTasiSemasi = z
       kaynakBolumId: kimlik.nullable(),
       hedefBolumId: kimlik.nullable(),
       satirlar: z
-        .array(z.object({ urunId: z.custom<number>(bolumKimligiMi, { message: magazaHata.tr.katalog.urunYok }), adet: zTasimaAdedi }, { message: magazaHata.tr.belge.bilgiGecersiz }).strict(), {
+        .array(z.object({ urunId: zTasimaUrunu, adet: zTasimaAdedi }, { message: magazaHata.tr.belge.bilgiGecersiz }).strict(), {
           message: magazaHata.tr.belge.bilgiGecersiz,
         })
         .min(1, { message: h.satirYok })
         .max(TASIMA_SATIR_EN_COK, { message: h.satirCok(TASIMA_SATIR_EN_COK) })
         .refine((l) => new Set(l.map((x) => x.urunId)).size === l.length, { message: magazaHata.tr.belge.bilgiGecersiz }),
+      duzeltme: z.object({ urunId: zTasimaUrunu, adet: zTasimaAdedi }, { message: magazaHata.tr.belge.bilgiGecersiz }).strict().optional(),
     },
     { message: magazaHata.tr.belge.bilgiGecersiz },
   )
-  .strict();
+  .strict()
+  .refine(({ duzeltme: d, kaynakBolumId, hedefBolumId, satirlar }) => !d || (kaynakBolumId !== null && hedefBolumId === null && satirlar.some((x) => x.urunId === d.urunId && x.adet >= d.adet)), {
+    message: magazaHata.tr.belge.bilgiGecersiz,
+  });
 export type BolumTasimaGirdisi = z.input<typeof bolumTasiSemasi>;
 export type BolumTasimasi = z.output<typeof bolumTasiSemasi>;
 
@@ -483,6 +491,11 @@ export function hareketlerAyni(a: readonly Omit<BolumHareketi, "an">[], b: reado
 /** Taşınabilecek adet: bölümün stoğu; Bölümsüz'de deponun miktarı − bölümler, eksiyse sıfır. Defter tam sayı tutar */
 export function tasinabilir(miktar: number): number {
   return Math.max(0, Math.floor(miktar));
+}
+
+/** Bölümsüz eksiyse bölümlerin toplamının deponun miktarını aştığı adet, değilse sıfır */
+export function eksikAdet(bolumsuz: number): number {
+  return Math.max(0, Math.ceil(-bolumsuz));
 }
 
 /** Taşıma ekranının adresi: `kaynak` ve `hedef` bölüm ya da null (Bölümsüz); alan yoksa seçilmemiş */
@@ -566,10 +579,12 @@ export function bekleyenTasimaOku(ham: string | null): BekleyenTasima | null {
 
 /**
  * Yapılmış taşımanın geri alınması: aynı liste ters yönde, yeni kimlikle; sunucunun bütün denetimlerinden geçer. Kaynağı arşivdeki
- * bölüm ya da arşivdeki deponun bölümüyse null (oraya taşınmaz)
+ * bölüm ya da arşivdeki deponun bölümüyse null (oraya taşınmaz); düzeltmede de null (taşınan adet Bölümsüz'ün eksiğini kapattı,
+ * orada geri alınacak mal yok)
  */
 export function geriAlma(b: BekleyenTasima, depolar: readonly { id: number; arsiv: boolean; bolumler: readonly { id: number; arsiv: boolean }[] }[], islemId: string): BekleyenTasima | null {
   const { kaynakBolumId, hedefBolumId } = b.girdi;
+  if (b.girdi.duzeltme) return null;
   const depo = depolar.find((d) => d.id === b.girdi.depoId);
   if (!depo || (kaynakBolumId !== null && (depo.arsiv || depo.bolumler.find((x) => x.id === kaynakBolumId)?.arsiv !== false))) return null;
   return { girdi: { ...b.girdi, islemId, kaynakBolumId: hedefBolumId, hedefBolumId: kaynakBolumId }, kaynakAd: b.hedefAd, hedefAd: b.kaynakAd };
