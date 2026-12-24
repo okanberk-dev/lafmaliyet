@@ -1,5 +1,5 @@
-// Otomatik haftalık yedek (docs/YEDEK.md › Otomatik haftalık yedek): dosya adı, hafta (pazartesi başlar, İstanbul
-// günü), saklama (son 8), Ayarlar › Yedek'teki durum satırı, depo sürücüleri (dosya sistemi, bellek, özel Blob'un
+// Otomatik günlük yedek (docs/YEDEK.md › Otomatik günlük yedek): dosya adı, gün (İstanbul), saklama (son 14 dosya
+// ve son 8 haftanın ilk dosyası), Ayarlar › Yedek'teki durum satırı, depo sürücüleri (dosya sistemi, bellek, özel Blob'un
 // sahtesi), sabah işinin adımı ve kaynakta sabitlenenler (yalnız yönetici, parola, rota). Saf; yedeğin kendisi
 // veritabanıyla tests/yedek-kota-db.test.ts'te.
 // Çalıştırma: npx tsx --test tests/yedek-oto.test.ts
@@ -14,6 +14,7 @@ import { test } from "node:test";
 import { SETTINGS_SECTIONS } from "../src/app/panel/ayarlar/sections";
 import {
   AUTO_BACKUP_KEEP,
+  AUTO_BACKUP_KEEP_WEEKS,
   AUTO_BACKUP_PREFIX,
   AUTO_BACKUP_STALE_DAYS,
   asAutoBackupState,
@@ -58,32 +59,44 @@ test("dosya adı İstanbul saatiyle; yalnız bu biçim kabul edilir", () => {
   }
 });
 
-test("hafta pazartesi başlar; bu haftanın dosyası yoksa yedek alınır (pazartesi alınamadıysa salı da)", () => {
+test("her gün bir yedek: bugünün (İstanbul günü) dosyası yoksa alınır; hafta pazartesi başlar", () => {
   assert.equal(weekStart("2026-11-23"), "2026-11-23");
   assert.equal(weekStart("2026-11-29"), "2026-11-23");
   assert.equal(weekStart("2026-11-30"), "2026-11-30");
   assert.equal(weekStart("2027-01-01"), "2026-12-28");
   assert.equal(autoBackupDue([], tr("2026-11-25 08:00")), true, "hiç yedek yok: bugün alınır");
   const monday = [{ day: "2026-11-23" }];
-  assert.equal(autoBackupDue(monday, tr("2026-11-23 08:30")), false, "pazartesinin yedeği alındı");
-  assert.equal(autoBackupDue(monday, tr("2026-11-24 08:00")), false, "salı: bu hafta alındı");
-  assert.equal(autoBackupDue(monday, tr("2026-11-29 23:30")), false, "pazar gecesi İstanbul'da hâlâ aynı hafta");
-  assert.equal(autoBackupDue(monday, tr("2026-11-30 00:30")), true, "İstanbul'da pazartesi oldu (UTC'de pazar)");
-  assert.equal(autoBackupDue([{ day: "2026-11-16" }], tr("2026-11-24 08:00")), true, "pazartesi alınamadı: salı yeniden denenir");
+  assert.equal(autoBackupDue(monday, tr("2026-11-23 08:30")), false, "bugünün yedeği alındı");
+  assert.equal(autoBackupDue(monday, tr("2026-11-23 23:30")), false, "gece yarısından önce hâlâ aynı gün");
+  assert.equal(autoBackupDue(monday, tr("2026-11-24 00:30")), true, "İstanbul'da salı oldu (UTC'de pazartesi)");
+  assert.equal(autoBackupDue(monday, tr("2026-11-24 08:00")), true, "salı: aynı hafta olsa da yeniden alınır");
 });
 
-test("saklama: en yeni 8 dosya kalır; yabancı adlar listeye girmez, silinmez", () => {
-  const days = ["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07"];
-  const files = [...days.map((d) => ({ name: name(`${d} 08:10`), bytes: 1000 })), { name: "laffogato-yedek-2026-11-01-0900.json.gz", bytes: 5 }, { name: "notlar.txt", bytes: 1 }];
-  const items = storedBackups(files);
-  assert.equal(items.length, 10, "yabancı adlar süzülür");
-  assert.equal(items[0].day, "2026-12-07", "yeni önce");
-  assert.equal(items.at(-1)?.day, "2026-10-05");
-  assert.equal(AUTO_BACKUP_KEEP, 8);
-  assert.deepEqual(autoBackupsToDelete(items), [name("2026-10-12 08:10"), name("2026-10-05 08:10")]);
-  assert.deepEqual(autoBackupsToDelete(items.slice(0, 8)), []);
-  // Aynı hafta iki dosya (iş iki kez koştu): yine en yeni sekiz kalır
-  assert.deepEqual(autoBackupsToDelete([...items.slice(0, 8), { name: name("2026-12-07 08:11") }]), [name("2026-10-19 08:10")]);
+test("saklama: en yeni 14 dosya ve son 8 haftanın ilk dosyası kalır; yabancı adlar listeye girmez, silinmez", () => {
+  const gunler = (ilk: string, n: number) => Array.from({ length: n }, (_, i) => new Date(Date.parse(`${ilk}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10));
+  const dosyalar = (days: string[]) => days.map((d) => ({ name: name(`${d} 08:10`), bytes: 1000 }));
+  assert.equal(AUTO_BACKUP_KEEP, 14);
+  assert.equal(AUTO_BACKUP_KEEP_WEEKS, 8);
+  const items = storedBackups([...dosyalar(["2026-11-30", "2026-12-07"]), { name: "laffogato-yedek-2026-11-01-0900.json.gz", bytes: 5 }, { name: "notlar.txt", bytes: 1 }]);
+  assert.deepEqual(items.map((i) => i.day), ["2026-12-07", "2026-11-30"], "yabancı adlar süzülür, yeni önce");
+  // Haftalık dönemden kalan sekiz dosyanın üstüne ilk günlük yedek gelince hiçbiri silinmez
+  const haftalik = ["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"];
+  assert.deepEqual(autoBackupsToDelete(dosyalar([...haftalik, "2026-12-25"])), []);
+  // Yetmiş gün art arda (5 Ekim pazartesi – 13 Aralık pazar): son 14 gün ve son 8 haftanın pazartesileri
+  const kalan = (days: string[]) => {
+    const sil = new Set(autoBackupsToDelete(dosyalar(days)));
+    return days.filter((d) => !sil.has(name(`${d} 08:10`)));
+  };
+  const son = kalan(gunler("2026-10-05", 70));
+  assert.deepEqual(son, ["2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", ...gunler("2026-11-30", 14)]);
+  // Pazartesi alınamadıysa haftanın ilk alınan dosyası durur
+  assert.ok(kalan(gunler("2026-10-05", 70).filter((d) => d !== "2026-11-09")).includes("2026-11-10"));
+  // Gün gün silinerek de aynı sonuca varılır: haftanın saklanacak dosyası yolda kaybolmaz
+  let depo: string[] = [];
+  for (const d of gunler("2026-10-05", 70)) depo = kalan([...depo, d]);
+  assert.deepEqual(depo, son);
+  // Yabancı ad verilse de silinecekler arasına girmez
+  assert.deepEqual(autoBackupsToDelete([...dosyalar(gunler("2026-10-05", 70)), { name: "notlar.txt" }]).includes("notlar.txt"), false);
 });
 
 test("durum kaydı bozuk değeri yutar", () => {
@@ -104,7 +117,7 @@ test("Ayarlar › Yedek'teki durum: depo yok, bekliyor, çalışıyor, alınamad
   assert.equal(autoBackupStatus({ available: true, state: none, items: [], now }).badge, "Bekliyor");
   const ok = autoBackupStatus({ available: true, state: none, items, now });
   assert.equal(ok.tone, "ok");
-  assert.equal(plain(ok.text), "Son otomatik yedek 23 Kasım · 1,2 MB. Her pazartesi alınır, son 8 hafta saklanır.");
+  assert.equal(plain(ok.text), "Son otomatik yedek 23 Kasım · 1,2 MB. Her sabah alınır; son 14 yedek ve son 8 haftanın birer yedeği saklanır.");
   // Son deneme en yeni dosyadan sonra hata verdi: kırmızı, hata metniyle
   const failed: AutoBackupState = { lastAttemptAt: tr("2026-11-30 08:05").toISOString(), lastError: "Blob: 503", lastOk: null };
   const bad = autoBackupStatus({ available: true, state: failed, items, now: tr("2026-11-30 10:00") });
@@ -116,12 +129,12 @@ test("Ayarlar › Yedek'teki durum: depo yok, bekliyor, çalışıyor, alınamad
   assert.equal(autoBackupStatus({ available: true, state: older, items, now }).tone, "ok");
   // Hiç dosya yokken hata: kırmızı
   assert.equal(autoBackupStatus({ available: true, state: failed, items: [], now }).tone, "bad");
-  // En yeni dosya 10 günden eski: turuncu
-  const late = autoBackupStatus({ available: true, state: none, items, now: tr("2026-12-03 09:00") });
-  assert.equal(AUTO_BACKUP_STALE_DAYS, 10);
+  // En yeni dosya 4 günden eski: turuncu
+  const late = autoBackupStatus({ available: true, state: none, items, now: tr("2026-11-27 09:00") });
+  assert.equal(AUTO_BACKUP_STALE_DAYS, 4);
   assert.equal(late.badge, "Gecikti");
-  assert.match(late.text, /10 gün önce/);
-  assert.equal(autoBackupStatus({ available: true, state: none, items, now: tr("2026-12-02 09:00") }).badge, "Çalışıyor", "9 gün: daha gecikmedi");
+  assert.match(late.text, /4 gün önce/);
+  assert.equal(autoBackupStatus({ available: true, state: none, items, now: tr("2026-11-26 09:00") }).badge, "Çalışıyor", "3 gün: daha gecikmedi");
 });
 
 test("listedeki satır: tarih, gün ve saat (İstanbul)", () => {
@@ -138,8 +151,8 @@ test("sabah işinin adımı: yalnız alındığı, alınamadığı ya da depo ol
   assert.equal(out.status, "partial");
   assert.equal(out.message, "Otomatik yedek: Blob: 503");
   assert.equal(dailyOutcome({ ...core, backup: { code: "off" } }).status, "ok", "depo yok: hata değil");
-  assert.deepEqual(STEP_LABELS.backup, { ok: "Haftalık yedek alındı", off: "Otomatik yedek: depo yok", error: "Otomatik yedek alınamadı" });
-  assert.deepEqual(stepTexts({ backup: "ok" }), ["Haftalık yedek alındı"]);
+  assert.deepEqual(STEP_LABELS.backup, { ok: "Günlük yedek alındı", off: "Otomatik yedek: depo yok", error: "Otomatik yedek alınamadı" });
+  assert.deepEqual(stepTexts({ backup: "ok" }), ["Günlük yedek alındı"]);
 });
 
 test("bellek deposu: yaz, oku, listele, sil; aynı ad ve yabancı ad reddedilir", async () => {

@@ -30,9 +30,9 @@ import { appVersion, backupLines, type BackupSummary } from "./core";
 import { backupStore, type BackupStore } from "./store";
 
 /*
- * Otomatik haftalık yedek (docs/YEDEK.md › Otomatik haftalık yedek; kurallar src/lib/backup/auto.ts). Sabah işi her gün
- * runAutoBackup'ı çağırır: bu haftanın dosyası depoda yoksa tam yedek alınır (panelden indirilenle aynı biçim, aynı
- * yazılmayanlar; yüklenen fatura belgeleri hariç), özel depoya yazılır, en yeni 8 dosyanın dışındakiler silinir.
+ * Otomatik günlük yedek (docs/YEDEK.md › Otomatik günlük yedek; kurallar src/lib/backup/auto.ts). Sabah işi her gün
+ * runAutoBackup'ı çağırır: bugünün dosyası depoda yoksa tam yedek alınır (panelden indirilenle aynı biçim, aynı
+ * yazılmayanlar; yüklenen fatura belgeleri hariç), özel depoya yazılır, saklama kuralının dışında kalanlar silinir.
  * Hangi yedeklerin durduğunu depo söyler (liste), veritabanı değil: geri yüklemeden sonra da liste doğrudur.
  */
 
@@ -85,9 +85,9 @@ async function gzippedBackup(db: DB, now: Date, deadlineAt: number | undefined):
 }
 
 /**
- * Bu haftanın yedeği yoksa alır. Hata fırlatmaz: sonuç sabah işinin adımı olur (src/lib/job-health.ts › backupStep),
- * hata durumu ayrıca durum kaydına yazılır (Ayarlar › Yedek'te görünür). `force`: hafta denetimi olmadan al (test).
- * Eski dosyaların silinmesi aksarsa yedek yine alınmış sayılır; fazlası bir sonraki hafta yeniden denenir.
+ * Bugünün yedeği yoksa alır. Hata fırlatmaz: sonuç sabah işinin adımı olur (src/lib/job-health.ts › backupStep),
+ * hata durumu ayrıca durum kaydına yazılır (Ayarlar › Yedek'te görünür). `force`: gün denetimi olmadan al (test).
+ * Eski dosyaların silinmesi aksarsa yedek yine alınmış sayılır; fazlası ertesi gün yeniden denenir.
  */
 export async function runAutoBackup(now = new Date(), opts: { db?: DB; store?: BackupStore | null; deadlineAt?: number; force?: boolean } = {}): Promise<AutoBackupResult> {
   const store = opts.store === undefined ? backupStore() : opts.store;
@@ -102,7 +102,7 @@ export async function runAutoBackup(now = new Date(), opts: { db?: DB; store?: B
     const name = autoBackupName(now, randomBytes(4).toString("hex"));
     await store.put(name, bytes);
     const tables = Object.keys(summary.tables).length;
-    // Dosya depoda: durum yazılamasa da yedek alınmıştır (kart ve hafta denetimi depodaki listeye bakar)
+    // Dosya depoda: durum yazılamasa da yedek alınmıştır (kart ve gün denetimi depodaki listeye bakar)
     await saveAutoBackupState(db, { lastAttemptAt: now.toISOString(), lastError: null, lastOk: { at: now.toISOString(), name, bytes: bytes.byteLength, rows: summary.rows, tables } }).catch((e) =>
       console.error("[yedek] otomatik yedeğin durumu yazılamadı", e),
     );

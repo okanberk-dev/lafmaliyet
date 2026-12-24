@@ -167,7 +167,7 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 | `BLOB_READ_WRITE_TOKEN` | (isteğe bağlı, **yalnız Production**) Fotoğraf deposu: Vercel › Storage › Blob, erişim **Private**, bölge Frankfurt (fra1). Depoyu projeye bağlayınca kendiliğinden eklenir (yeni bağlantı anahtar yerine `BLOB_STORE_ID` verirse o da yeter). Yoksa fotoğraf düğmeleri görünmez ([FOTOGRAF.md](FOTOGRAF.md)) |
 | `PHOTO_DIR` | (yalnız yerel, isteğe bağlı) Fotoğrafların yerel klasörü; yoksa `.data/photos` |
 | `DB_QUOTA_MB` | (isteğe bağlı) Veritabanının kotası, MB: sabah işi boyutu buna göre ölçer, %70 ve %90'da zil ve e-postayla uyarır. Yoksa 512 (Neon ücretsiz planı); plan yükseltilince yeni kotayı yazın (ör. 10 GB için `10240`). [YEDEK.md](YEDEK.md) § 14 |
-| `BACKUP_DIR` | (yalnız yerel, isteğe bağlı) Otomatik haftalık yedeklerin yerel klasörü; yoksa `.data/backups`. Canlıda yedekler fotoğraflarla aynı özel Blob deposunda (`yedek/haftalik/`); depo bağlı değilse otomatik yedek kapalı ([YEDEK.md](YEDEK.md) § 13) |
+| `BACKUP_DIR` | (yalnız yerel, isteğe bağlı) Otomatik günlük yedeklerin yerel klasörü; yoksa `.data/backups`. Canlıda yedekler fotoğraflarla aynı özel Blob deposunda (`yedek/haftalik/`); depo bağlı değilse otomatik yedek kapalı ([YEDEK.md](YEDEK.md) § 13) |
 | `MCP_DISABLED` | (isteğe bağlı) `1` ise Claude bağlantısı kapalı (bütün uçlar 404, verilmiş anahtarlar çalışmaz). Önizlemelerde zaten kapalı ([CLAUDE-BAGLANTISI.md](CLAUDE-BAGLANTISI.md)) |
 | `MCP_ALLOW_LOCALHOST` | (isteğe bağlı) `1` ise Claude Code / MCP Inspector'ın localhost dönüş adresine canlıda da izin verilir; varsayılan kapalı |
 | `CSP_ENFORCE` | (isteğe bağlı) `1`: Content-Security-Policy'nin kaynak politikası **uygulanır**; yoksa Report-Only (yalnız raporlar). Derlemede okunur: değiştirince yeniden deploy. Ne zaman açılacağını **Ayarlar › Hata kaydı** söyler (7 gün temiz kayıt; § 6 › Güvenlik başlıkları) |
@@ -918,8 +918,8 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
   Yeni bir açık bilerek bırakılırsa gerekçesiyle buraya yazılır.
 - Veri yedeği: Neon'un otomatik nokta-zaman geri yüklemesi (point-in-time restore) küçük planlarda yalnız birkaç saat
   ya da gün geriye gider. Uzun süreli yedek: **Ayarlar › Yedek › Yedeği indir** (parolayla) paneldeki bütün veriyi tek
-  `.json.gz` dosyasında indirir; ayda bir alınır, 30 günü geçince zil hatırlatır. Sabah işi her pazartesi aynı yedeği
-  özel Blob deposuna da yazar, son 8 haftayı saklar (Ayarlar › Yedek'te parolayla iner; [YEDEK.md](YEDEK.md) § 13);
+  `.json.gz` dosyasında indirir; ayda bir alınır, 30 günü geçince zil hatırlatır. Sabah işi her gün aynı yedeği
+  özel Blob deposuna da yazar, son 14 yedeği ve son 8 haftanın birer yedeğini saklar (Ayarlar › Yedek'te parolayla iner; [YEDEK.md](YEDEK.md) § 13);
   veritabanının boyutu her sabah ölçülür, `DB_QUOTA_MB`'nin %70 ve %90'ında uyarılır (§ 14). Geri yükleme yalnız bilgisayardan:
   `npm run db:restore -- <dosya>` (dolu veritabanına `--sil`, önce onun yedeğini alır). Biçim, adımlar, prova ve geri
   yüklemeden sonra olanlar: [YEDEK.md](YEDEK.md). Kasa ve fiş fotoğraflarının dosyaları yedekte yoktur (yalnız

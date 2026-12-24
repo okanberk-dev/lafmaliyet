@@ -1,20 +1,22 @@
 /*
- * Otomatik haftalık yedeğin saf kuralları (tests/yedek-oto.test.ts; docs/YEDEK.md › Otomatik haftalık yedek).
+ * Otomatik günlük yedeğin saf kuralları (tests/yedek-oto.test.ts; docs/YEDEK.md › Otomatik günlük yedek).
  *
- * Sabah işi (src/app/api/cron/gunluk/route.ts) her gün bakar: içinde bulunulan haftanın (pazartesi başlar, İstanbul
- * günü) depoda yedeği yoksa tam yedeği alır ve özel depoya yazar. Yani yedek pazartesi alınır; o gün alınamazsa salı,
- * çarşamba… yeniden denenir. Depoda en yeni 8 dosya kalır, eskisi silinir. Dosyanın biçimi panelden indirilen yedekle
+ * Sabah işi (src/app/api/cron/gunluk/route.ts) her gün, o günün (İstanbul günü) yedeği depoda yoksa tam yedeği alır ve
+ * özel depoya yazar; alınamazsa ertesi sabah yeniden denenir. Depoda en yeni 14 dosya ve en yeni 8 haftanın (pazartesi
+ * başlar) ilk dosyası kalır, kalanı silinir. Dosyanın biçimi panelden indirilen yedekle
  * aynıdır (src/lib/backup/format.ts; yazılmayan gizli değerler de aynı), `npm run db:restore` ile yüklenir.
  */
 
 import { formatBytes } from "@/lib/documents";
 
-/** Depodaki klasör (özel Vercel Blob; yerelde .data/backups altında) */
+/** Depodaki klasör (özel Vercel Blob; yerelde .data/backups altında). Adı yedeğin haftalık olduğu günden kalma */
 export const AUTO_BACKUP_PREFIX = "yedek/haftalik/";
-/** Saklanan dosya sayısı: son 8 hafta */
-export const AUTO_BACKUP_KEEP = 8;
-/** En yeni otomatik yedek bu kadar günden eskiyse kart "Gecikti" der (bir hafta + üç deneme günü) */
-export const AUTO_BACKUP_STALE_DAYS = 10;
+/** Saklanan en yeni dosya sayısı: son iki hafta, her gün */
+export const AUTO_BACKUP_KEEP = 14;
+/** Dosyası olan en yeni bu kadar haftanın ilk dosyası da saklanır */
+export const AUTO_BACKUP_KEEP_WEEKS = 8;
+/** En yeni otomatik yedek bu kadar günden eskiyse kart "Gecikti" der (bir gün + üç deneme günü) */
+export const AUTO_BACKUP_STALE_DAYS = 4;
 /** Durum kaydı (integration_state): son deneme ve son başarılı yedek */
 export const AUTO_BACKUP_STATE_KEY = "backup.auto";
 
@@ -66,15 +68,23 @@ export function storedBackups(files: { name: string; bytes: number }[]): StoredB
     .sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
 }
 
-/** Bu haftanın yedeği yok mu: yoksa bugün alınır (pazartesi; alınamadıysa haftanın sonraki günleri) */
+/** Bugünün (İstanbul günü) yedeği yok mu */
 export function autoBackupDue(items: Pick<StoredBackup, "day">[], now: Date): boolean {
-  const week = weekStart(trDay(now));
-  return !items.some((i) => weekStart(i.day) === week);
+  const today = trDay(now);
+  return !items.some((i) => i.day === today);
 }
 
-/** Silinecek dosyalar: en yeni `keep` dosyanın dışındakiler (yabancı adlara dokunulmaz) */
-export function autoBackupsToDelete(items: Pick<StoredBackup, "name">[], keep = AUTO_BACKUP_KEEP): string[] {
-  return [...items.map((i) => i.name)].sort().reverse().slice(keep);
+/**
+ * Silinecek dosyalar, yeni önce: en yeni `keep` dosyanın ve dosyası olan en yeni `weeks` haftanın ilk dosyasının
+ * dışındakiler. Bugüne değil dosyalara bakar: iş günlerce koşmasa da eldeki yedekler silinmez. Yabancı adlara dokunulmaz
+ */
+export function autoBackupsToDelete(items: Pick<StoredBackup, "name">[], keep = AUTO_BACKUP_KEEP, weeks = AUTO_BACKUP_KEEP_WEEKS): string[] {
+  const names = items.map((i) => i.name).filter(isAutoBackupName).sort().reverse();
+  // Yeniden eskiye gidilir: haftanın son yazılanı o haftanın ilk dosyasıdır
+  const firstOfWeek = new Map<string, string>();
+  for (const n of names) firstOfWeek.set(weekStart(parseAutoBackupName(n)!.day), n);
+  const kept = new Set([...names.slice(0, keep), ...[...firstOfWeek.values()].slice(0, weeks)]);
+  return names.filter((n) => !kept.has(n));
 }
 
 /** integration_state › backup.auto */
@@ -116,7 +126,7 @@ export interface AutoBackupStatus {
 
 /**
  * Ayarlar › Yedek'teki durum satırı. Depo yoksa (Vercel'de Blob bağlı değil) kapalı; son deneme en yeni dosyadan sonra
- * hata verdiyse kırmızı (hata metniyle; sabah işi ertesi gün yeniden dener); en yeni dosya 10 günden eskiyse turuncu;
+ * hata verdiyse kırmızı (hata metniyle; sabah işi ertesi gün yeniden dener); en yeni dosya 4 günden eskiyse turuncu;
  * hiç dosya yoksa ilk sabah işini bekler.
  */
 export function autoBackupStatus(i: { available: boolean; state: AutoBackupState; items: Pick<StoredBackup, "at" | "bytes">[]; now: Date }): AutoBackupStatus {
@@ -131,7 +141,7 @@ export function autoBackupStatus(i: { available: boolean; state: AutoBackupState
   if (age >= AUTO_BACKUP_STALE_DAYS) {
     return { tone: "warn", badge: "Gecikti", text: `Son otomatik yedek ${age} gün önce alındı (${dayText(newest.at)}). Ayarlar › Günlük işler'e bakın.` };
   }
-  return { tone: "ok", badge: "Çalışıyor", text: `Son otomatik yedek ${dayText(newest.at)} · ${size(newest.bytes)}. Her pazartesi alınır, son ${AUTO_BACKUP_KEEP} hafta saklanır.` };
+  return { tone: "ok", badge: "Çalışıyor", text: `Son otomatik yedek ${dayText(newest.at)} · ${size(newest.bytes)}. Her sabah alınır; son ${AUTO_BACKUP_KEEP} yedek ve son ${AUTO_BACKUP_KEEP_WEEKS} haftanın birer yedeği saklanır.` };
 }
 
 /** Listede bir satır: "23 Kasım 2026 Pazartesi 08:12" */
@@ -142,7 +152,7 @@ export function storedBackupLabel(b: Pick<StoredBackup, "at">): string {
 /** Otomatik yedeğin sonucu (src/server/backup/auto.ts runAutoBackup) */
 export type AutoBackupResult =
   | { status: "ok"; name: string; bytes: number; rows: number; tables: number; deleted: number }
-  /** Bu haftanın yedeği var */
+  /** Bugünün yedeği var */
   | { status: "skip" }
   /** Depo yok */
   | { status: "off" }
