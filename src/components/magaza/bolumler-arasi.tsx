@@ -113,6 +113,8 @@ export function BolumlerArasi({
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [kart, setKart] = useState<Kart | null>(null);
+  /** Son okutulan ürün ve taşınacak adedi: liste ekranın altındayken de okutmanın yazıldığı görünür */
+  const [son, setSon] = useState<string | null>(null);
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const [bekleyen, setBekleyen] = useState<BekleyenTasima | null>(null);
   /** Cihazda yanıtsız taşıma var mı, okundu */
@@ -167,6 +169,7 @@ export function BolumlerArasi({
     setHata(null);
     setBilgi(null);
     setKart(null);
+    setSon(null);
   };
   const kaynakSec = (y: Yer, d = depo) => {
     temizle();
@@ -237,6 +240,7 @@ export function BolumlerArasi({
     else yeni.delete(x.id);
     secimYaz(yeni);
     setBilgi(null);
+    setSon(null);
   };
   const okutulaniEkle = (x: BolumdekiUrun): OkutmaYaniti => {
     const ad = urunAdi(x);
@@ -244,6 +248,8 @@ export function BolumlerArasi({
     const n = simdi.current.secim.get(x.id) ?? 0;
     if (n >= x.adet) return { tur: "ret", metin: m.hepsiSecili(ad, x.adet) };
     adetYaz(x, n + 1);
+    setSon(`${ad} · ${m.eklendi(n + 1)}`);
+    if (urun && x.id !== urun.id) setYalniz(false);
     return { tur: "kabul", ad, ayrinti: m.eklendi(n + 1) };
   };
   /** Kaynakta olmayan ürün: nerede olduğu; satış alanındaysa depo transferine bağlantı */
@@ -268,6 +274,7 @@ export function BolumlerArasi({
     };
     setKart(null);
     setBilgi(null);
+    setSon(null);
     if (calisan.current || bekleyen) return { tur: "ret", metin: calisan.current ? m.tasiniyor : m.yanitYok };
     if (!l) return bitir({ tur: "ret", metin: kaynak === undefined ? m.kaynakSec : (listeHatasi ?? m.yukleniyor) });
     if (l.sayimda) return bitir({ tur: "ret", metin: dm.hata.sayimda });
@@ -519,11 +526,18 @@ export function BolumlerArasi({
       ) : null}
 
       {liste && urunler.length ? (
-        <div className="sticky bottom-(--mobile-nav-h,0px) z-10 flex flex-wrap items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 shadow-lg ring-1 ring-line" data-tasima-cubugu="">
-          <p className="min-w-0 text-sm font-medium text-ink tabular" aria-live="polite" data-secilen={secim.size}>
-            {m.secilen(secim.size, tasimaToplami([...secim.values()].map((adet) => ({ adet }))))}
-          </p>
-          <Button type="button" size="lg" disabled={!hazir || kapali || gonderiliyor || yukleniyor || !secim.size || hedef === undefined} onClick={tasi} data-tasi="">
+        <div className="sticky bottom-(--mobile-nav-h,0px) z-10 flex items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 shadow-lg ring-1 ring-line" data-tasima-cubugu="">
+          <div className="min-w-0 flex-1" aria-live="polite">
+            <p className="text-sm font-medium text-ink tabular" data-secilen={secim.size}>
+              {m.secilen(secim.size, tasimaToplami([...secim.values()].map((adet) => ({ adet }))))}
+            </p>
+            {son ? (
+              <p className="text-xs text-ink-soft tabular [overflow-wrap:anywhere]" data-son-okutulan="">
+                {son}
+              </p>
+            ) : null}
+          </div>
+          <Button type="button" size="lg" className="shrink-0" disabled={!hazir || kapali || gonderiliyor || yukleniyor || !secim.size || hedef === undefined} onClick={tasi} data-tasi="">
             {gonderiliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
             {gonderiliyor ? m.tasiniyor : m.tasi}
           </Button>

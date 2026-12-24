@@ -787,7 +787,7 @@ async function main() {
       await p.s.keyboard.press("Enter");
       await p.s.waitForSelector(`[data-tasima-urunu='${v.urun[2]}'][data-secili='${i}']`, { timeout: 10_000 });
     }
-    denetle(true, "okutulan ürünün adedi bir artar (Bölümsüz'den)");
+    denetle((await metinOf(p.s, "[data-son-okutulan]")) === "Table Runner Linen · To move: 2", "okutulan ürünün adedi bir artar (Bölümsüz'den), son okutulan çubukta yazar");
     await duzen(p.s, "Bölümler arası taşıma 320 px", "[data-bolumler-arasi]");
     await ekran(p.s, "tasima-320");
     // Kaynakta olmayan ürün: nerede olduğu

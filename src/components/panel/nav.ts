@@ -58,6 +58,7 @@ import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
 import {
   depoEkraniAcik,
   depoEkraniMi,
+  MAGAZA_BOLUMLER_ARASI_YOLU,
   MAGAZA_DEPO_TRANSFERI_YOLU,
   MAGAZA_DEPOLAR_YOLU,
   MAGAZA_MAL_KABUL_YOLU,
@@ -452,7 +453,14 @@ export const NAV_TREE: NavNode[] = [
       { id: "magaza-mal-kabul", label: E.malKabul, href: MAGAZA_MAL_KABUL_YOLU, roles: ["admin", "manager", "staff"] },
       { id: "magaza-stok-cikisi", label: E.stokCikisi, href: MAGAZA_STOK_CIKISI_YOLU, roles: ["admin", "manager", "staff"] },
       // Depo transferi ve Depolar: ayrıca İç depolar özelliği açıkken (depoEkraniAcik); Depolar yalnız stok.onay
-      { id: "magaza-depo-transferi", label: E.depoTransferi, href: MAGAZA_DEPO_TRANSFERI_YOLU, roles: ["admin", "manager", "staff"] },
+      {
+        id: "magaza-depo-transferi",
+        label: E.depoTransferi,
+        href: MAGAZA_DEPO_TRANSFERI_YOLU,
+        roles: ["admin", "manager", "staff"],
+        // Bölümler arası taşıma transfer listesinden açılır; menüde satırı yok
+        match: [MAGAZA_BOLUMLER_ARASI_YOLU],
+      },
       // Stok özeti (KP-24a): kasanın son bildirdiği stok; stok.onay (yönetici, müdür), personel açmaz (kör sayım)
       { id: "magaza-stok", label: E.stokOzeti, href: MAGAZA_STOK_YOLU, roles: ["admin", "manager"] },
       { id: "magaza-depolar", label: E.depolar, href: MAGAZA_DEPOLAR_YOLU, roles: ["admin", "manager"] },
