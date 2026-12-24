@@ -228,6 +228,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
       setDurum("bagli");
       if (ozet.kanal === "sesli") g.setMicMuted(true);
       // Türkçe görende hiçbir şey gitmez: ajan bugünkü gibi kendi dilinde
+      // dil-sabit: ajan okur
       if (dil === "en") g.sendContextualUpdate(YANIT_DILI_BAGLAMI);
       if (istenen === "sesli" && ozet.kanal !== "sesli") ekle({ tur: "not", metin: m.not.mikrofonKapali });
       return g;

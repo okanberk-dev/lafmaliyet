@@ -84,6 +84,7 @@ const soldOut: OpVerifier<{ siteMenuId: string; soldOut: boolean }, unknown> = a
   // Site yazdı ama yanıtı okunamadı (push.ts applyPushed): kopya eski kalır, panelin satırı yazılmıştır. Bu fark değil,
   // doğrulanamayan yazımdır
   const rows = await db().select({ showOnMenu: s.products.showOnMenu }).from(s.products).where(and(eq(s.products.siteMenuId, args.siteMenuId), eq(s.products.active, true)));
+  // dil-sabit: sunucu kaydı
   if (rows.some((r) => r.showOnMenu === !args.soldOut)) throw new Error("site yanıtı okunamadı");
   return { diffs: diff(e.durum, state(item.isActive), state(!args.soldOut)), undo: { soldOut: args.soldOut, isActive: item.isActive } };
 };
@@ -296,7 +297,7 @@ const shiftCells: OpVerifier<{ branchId: string; monday: string; ref: string; ch
   const days = weekDays(args.monday);
   const expected = [...before.cells];
   for (const c of args.changes) expected[days.indexOf(c.date)] = c.text;
-  const cells = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c));
+  const cells = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c, "tr"));
   return { diffs: brief(cellDiffs(args.monday, cells, expected, ctx.dil), sonucMetin(ctx.dil ?? "tr").fark.gunDaha), undo: { cells } };
 };
 

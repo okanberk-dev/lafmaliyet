@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, eq, isNull, sql } from "drizzle-orm";
 
+import { dilli } from "@/lib/dil/hata";
+import { kararHata } from "@/lib/karar-hata-metin";
 import type { PriceSource } from "@/lib/prices/history";
 import { priceChangedText } from "@/lib/prices/seen";
 import { toMinor } from "@/lib/site-menu/slot";
@@ -74,7 +76,7 @@ export async function writeSalePrice(
         .returning({ id: s.products.id });
       if (!hit) {
         const [cur] = await tx.select({ price: s.products.price }).from(s.products).where(eq(s.products.id, before.id));
-        if (!cur) throw new UserError("Ürün bulunamadı");
+        if (!cur) throw new UserError(dilli(kararHata, (m) => m.urunBulunamadi));
         throw new PriceChangedError(priceChangedText(cur.price), cur.price);
       }
     }

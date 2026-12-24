@@ -67,6 +67,7 @@ export function screenBranch(raw: string | null | undefined, branches: readonly 
   return branches.some((b) => b.id === raw && b.active) ? raw : null;
 }
 
+// dil-sabit: model okur
 const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
 const monthText = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
@@ -82,7 +83,9 @@ export function pageContextLine(page: AssistantPage | null | undefined): string 
   if (!parsed.success) return "";
   const p = parsed.data;
   const screen = mobileTitleFor(p.path);
+  // dil-sabit: model okur
   const period = [p.month ? `ekranda seçili ay: ${monthText(p.month)}` : null, p.day ? `seçili gün: ${dayText(p.day)}` : null].filter(Boolean).join(", ");
+  // dil-sabit: model okur
   return `Yöneticinin açık ekranı: ${screen} (${p.path})${period ? `; ${period}` : ""}. "Bu", "burada" gibi sorular bu ekranı ve dönemi kastediyor olabilir; soruda başka dönem ya da şube geçiyorsa onu kullan.`;
 }
 

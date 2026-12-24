@@ -42,6 +42,7 @@ export const OTURUM_SINIRI = { limit: 6, windowMs: 60_000 } as const;
 /** Gövdenin en uzun boyu (bayt) */
 export const OTURUM_GOVDE_EN_UZUN = 1_024;
 /** İşletme adı ayarda yoksa ajana giden genel ifade */
+// dil-sabit: ajan okur
 export const GENEL_ISLETME_ADI = "işletmeniz";
 
 // Metinler Türkçesiyle dolaşır; yanıtta kişinin diline çevrilir (`hata`)
@@ -195,6 +196,7 @@ export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Resp
   let signedUrl: string;
   try {
     signedUrl = await deps.signedUrl(agentId);
+    // dil-sabit: sunucu kaydı
     if (typeof signedUrl !== "string" || !/^wss:\/\//.test(signedUrl)) throw new Error("imzalı adres biçimsiz");
   } catch (e) {
     // ElevenLabs'in yanıtı ve anahtar günlüğe de yanıta da yazılmaz: yalnız hata türü

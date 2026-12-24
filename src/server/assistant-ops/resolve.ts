@@ -1,6 +1,6 @@
 import "server-only";
 
-import { option, question, QuestionError } from "@/lib/assistant/ask";
+import { KartReddi, option, question, QuestionError } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, costBranchDefault, tillBranches, toplamaSubeleri, yabanciParaKapsami } from "@/lib/branches";
 import { CIKTI_PARA_SINIFI, yabanciKapsamKapali, type CiktiAdi, type CiktiParaKaydi } from "@/lib/cikti-para";
@@ -84,6 +84,7 @@ export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) 
 }
 
 /** "işletme geneli", "genel", "hepsi"; İngilizce seçeneğin sözü ve yakın yazımları */
+// dil-sabit: söz tanıma
 const COMPANY_WIDE = new Set(["isletme geneli", "isletme", "genel", "hepsi", "tumu", "tum subeler", "whole business", "business-wide", "company-wide"]);
 
 /**
@@ -113,6 +114,7 @@ function subeKapisi(cikti: CiktiAdi, sube: BranchRow, scope: BranchScope, branch
  * para dışı kartta (vardiya) bütün fiziksel şubeler
  */
 function soruSubeleri(cikti: CiktiAdi, branches: readonly BranchRow[]): BranchRow[] {
+  // dil-sabit: kapı tablosu, sınıfı okunur
   const k: CiktiParaKaydi = CIKTI_PARA_SINIFI[cikti];
   // para-kapsamı: para dışı kart (vardiya) "Tümü"de bütün fiziksel şubeleri sorar (P4 kararı)
   return k.sinif === "parasiz" ? tillBranches(branches) : toplamaSubeleri(branches);
@@ -130,7 +132,7 @@ export function physicalBranch(raw: string | undefined, scope: BranchScope, bran
   if (raw) {
     const q = foldName(raw);
     const hit = physical.find((b) => b.id === raw || foldName(b.name) === q);
-    if (!hit) throw new ToolInputError(onizlemeMetin(dil).red.subeYok(cleanName(raw, 40), physical.map((b) => b.name).join(", ")));
+    if (!hit) throw new KartReddi(onizlemeMetin(dil).red.subeYok(cleanName(raw, 40), physical.map((b) => b.name).join(", ")));
     subeKapisi(cikti, hit, scope, branches);
     return hit;
   }

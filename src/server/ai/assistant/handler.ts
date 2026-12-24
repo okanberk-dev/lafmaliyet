@@ -91,6 +91,7 @@ const NO_STORE = { "Cache-Control": "private, no-store" };
 /** Döngü dışında beklenmeyen hata (kayıt kapansın diye) */
 const UNEXPECTED: AssistantOutcome = {
   done: null,
+  // dil-sabit: yapay zekâ kaydı
   error: { code: "connection", detail: "Beklenmeyen hata", status: null },
   cost: { costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, fallback: false, priceKnown: true },
   servedModel: null,
@@ -161,6 +162,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
   const raw = await readBody(request);
   if (raw === null) return json(400, { error: m.gecersizIstek });
   const parsed = assistantRequest.safeParse(raw);
+  // dil-sabit: İngilizcesi hata katmanından
   if (!parsed.success) return json(400, { error: cozHata(parsed.error.issues[0]?.message ?? "Geçersiz istek", dil) });
   const status = await deps.status(me.id);
   const refused = gateRefusal(status, dil);
@@ -222,6 +224,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
       try {
         outcome = await setup.scoped(() =>
           runAssistant(setup.client, {
+            // dil-sabit: model okur
             system: setup.system ?? SYSTEM_PROMPT,
             // Değişken blok (önbellek işaretinden sonra): tarih, şube ve açık ekranın tek satırı
             context: [setup.context, pageContextLine(parsed.data.page)].filter(Boolean).join("\n"),

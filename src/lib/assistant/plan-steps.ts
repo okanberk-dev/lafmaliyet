@@ -52,7 +52,7 @@ export type PlanRun =
  */
 export type PlanUndo = { status: "undone"; messages: string[]; manual: number[] } | { status: "partial"; error: string; stillApplied: number[]; messages: string[]; manual: number[] };
 
-/** Planın biçimi: adım sayısı, kayıt sınırı ve geri alması olmayan adımın yalnız sonda durması. Uygunsa null */
+/** Planın biçimi: adım sayısı, kayıt sınırı ve geri alması olmayan adımın yalnız sonda durması. Uygunsa null. dil-sabit-blok: model okur */
 export function checkPlan<S>(steps: readonly S[], runner: Pick<StepRunner<S>, "undoable">, records = steps.length): string | null {
   if (!steps.length) return "Planda adım yok.";
   if (steps.length > PLAN_MAX_STEPS) return `Bir planda en çok ${PLAN_MAX_STEPS} adım olur; isteği bölün.`;

@@ -281,6 +281,7 @@ export const isSettled = (s: OpStatus) => s !== "pending" && s !== "running" && 
 export const cardExpired = (card: Pick<OpCard, "expiresAt">, now: number = Date.now()) => Date.parse(card.expiresAt) <= now;
 
 /** Asistanın önerisinin kartının (AS1-7) geçmiş satırının sonu */
+// dil-sabit: model okur
 export const ONERI_HISTORY_TAIL = "; asistanın önerisi";
 
 /**
@@ -293,10 +294,12 @@ export function cardHistoryLine(s: Pick<OpCardState, "card" | "status" | "messag
   const tail = s.status === "failed" && s.message ? ` (${s.message.slice(0, 160)})` : "";
   // Asistanın önerisinin kartı (AS1-7) sonunda öyle anılır; satır yine "[Onay kartı:" ile başlar: netleştirme kuralları
   // (ambiguity.ts) kartı bu sözle tanır ("son onay kartından sonraki sözler"). Öteki kartların satırı aynı
-  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s)}${tail}${s.card.oneri === true ? ONERI_HISTORY_TAIL : ""}]`;
+  // dil-sabit: model okur
+  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s, "tr")}${tail}${s.card.oneri === true ? ONERI_HISTORY_TAIL : ""}]`;
 }
 
 /** Kişiye bağlı satırın modele giden metni (değer yok) */
+// dil-sabit: model okur
 export const PERSONAL_LINE_TEXT = "(tutar yalnız kartta)";
 
 /** Kartın satırının metni: "85 ₺ → 90 ₺" ya da yeni kayıtta yalnız "90 ₺" */

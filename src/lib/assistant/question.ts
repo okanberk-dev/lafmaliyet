@@ -59,6 +59,7 @@ export const freeAnswerText = (q: Pick<Question, "field" | "free">, dil: Dil = "
   q.free ? sohbetMetin(dil).soru[q.field === "fatura" ? "yokFatura" : "yokAd"] : null;
 
 /** Geçmişte sorunun satırı bununla başlar (sunucu "bu daha önce soruldu mu"yu buradan anlar) */
+// dil-sabit: model okur; iki dilde aynı işaret
 export const QUESTION_MARK = "[Seçenekli soru:";
 
 /** Sonraki isteğin geçmişine giden kısa satır: asistan sorduğu seçenekleri bilsin ("ilki" denince hangisi olduğunu) */

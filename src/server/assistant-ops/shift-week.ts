@@ -39,7 +39,7 @@ export interface ShiftTarget {
 const empty7 = (): (ShiftCell | null)[] => Array<ShiftCell | null>(7).fill(null);
 
 /** Hücre değişti mi (metin ve tür; ekranın ve tek kişi kartının kuralı) */
-export const cellChanged = (a: ShiftCell | null, b: ShiftCell | null) => formatShiftCell(a) !== formatShiftCell(b) || (a?.kind ?? null) !== (b?.kind ?? null);
+export const cellChanged = (a: ShiftCell | null, b: ShiftCell | null) => formatShiftCell(a, "tr") !== formatShiftCell(b, "tr") || (a?.kind ?? null) !== (b?.kind ?? null);
 
 /** Şubenin haftası kişi kişi, kayıttan (taze): anahtar → kayıttaki ad ve yedi hücre */
 export async function weekCellsByRef(branchId: string, monday: string): Promise<Map<string, { name: string; cells: (ShiftCell | null)[] }>> {
@@ -59,7 +59,7 @@ export async function weekCellsByRef(branchId: string, monday: string): Promise<
 /** Kişinin taze hücreleri metin olarak (kayıtta yoksa yedi boş) */
 export async function weekTexts(branchId: string, monday: string): Promise<(ref: string) => string[]> {
   const fresh = await weekCellsByRef(branchId, monday);
-  return (ref) => (fresh.get(ref)?.cells ?? empty7()).map((c) => formatShiftCell(c));
+  return (ref) => (fresh.get(ref)?.cells ?? empty7()).map((c) => formatShiftCell(c, "tr"));
 }
 
 /** Kapalı aya düşen gün varsa reddin metni (`dil`: kartın ya da onaylayanın dili) (docs/DONEM-KAPANISI.md › Kapalı aya yazım); yoksa null */
@@ -205,6 +205,7 @@ export async function batchPlan(
   targets: readonly ShiftTarget[],
   noChange: string,
   now: Date,
+  // dil-sabit: model okur
   limitHint = "İsteği bölün (ör. kişi kişi ya da gün gün).",
   wages = true,
   dil: Dil = "tr",
@@ -213,7 +214,7 @@ export async function batchPlan(
   const diff = batchDiff(monday, targets, dil);
   if (!diff.cells) throw new ToolInputError(`${noChange}; değişiklik yok, kart açılmadı.`);
   if (diff.cells > SHIFT_BATCH_MAX) throw new ToolInputError(`Bu istek ${diff.cells} hücreyi değiştirir; bir kartta en çok ${SHIFT_BATCH_MAX}. ${limitHint}`);
-  const closed = await closedMonthRefusal(diff.dates);
+  const closed = await closedMonthRefusal(diff.dates, "tr");
   if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
   const { money, note } = wages ? await partTimeMoney(branch, monday, diff.changed, dil) : NO_WAGES;
   const warnings: string[] = [m.tekOnay, m.personel];
@@ -226,7 +227,7 @@ export async function batchPlan(
     diff,
     money,
     warnings,
-    args: { branchId: branch.id, monday, rows: diff.changed.map((t) => ({ ref: t.ref, name: t.name.slice(0, 80), cells: t.next.map((c) => formatShiftCell(c)) })) },
-    before: { rows: diff.changed.map((t) => ({ ref: t.ref, cells: t.old.map((c) => formatShiftCell(c)) })) },
+    args: { branchId: branch.id, monday, rows: diff.changed.map((t) => ({ ref: t.ref, name: t.name.slice(0, 80), cells: t.next.map((c) => formatShiftCell(c, "tr")) })) },
+    before: { rows: diff.changed.map((t) => ({ ref: t.ref, cells: t.old.map((c) => formatShiftCell(c, "tr")) })) },
   };
 }

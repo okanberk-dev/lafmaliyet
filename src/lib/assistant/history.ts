@@ -97,7 +97,7 @@ const isStored = (m: unknown): m is StoredMessage => {
 };
 
 /** Depodan okunan liste: biçimi bozuk olan sohbet ve mesaj düşer, sınırlar yeniden uygulanır */
-export function parseConversations(raw: string | null): Conversation[] {
+export function parseConversations(raw: string | null, dil: Dil = "tr"): Conversation[] {
   if (!raw) return [];
   let v: unknown;
   try {
@@ -117,15 +117,15 @@ export function parseConversations(raw: string | null): Conversation[] {
       ...(m.failed === true ? { failed: true } : {}),
     }));
     if (!messages.length || out.some((o) => o.id === c.id)) continue;
-    out.push({ id: c.id, title: typeof c.title === "string" && c.title.trim() ? clip(c.title.replace(/\s+/g, " ").trim(), TITLE_MAX) : conversationTitle(messages), updatedAt: c.updatedAt, messages: messages.slice(-HISTORY_MESSAGES) });
+    out.push({ id: c.id, title: typeof c.title === "string" && c.title.trim() ? clip(c.title.replace(/\s+/g, " ").trim(), TITLE_MAX) : conversationTitle(messages, dil), updatedAt: c.updatedAt, messages: messages.slice(-HISTORY_MESSAGES) });
     if (out.length >= HISTORY_MAX) break;
   }
   return out;
 }
 
-export function loadHistory(store: KeyValueStore | null | undefined, userId: number): Conversation[] {
+export function loadHistory(store: KeyValueStore | null | undefined, userId: number, dil: Dil = "tr"): Conversation[] {
   try {
-    return store ? parseConversations(store.getItem(historyKey(userId))) : [];
+    return store ? parseConversations(store.getItem(historyKey(userId)), dil) : [];
   } catch {
     return [];
   }

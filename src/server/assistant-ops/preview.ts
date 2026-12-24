@@ -26,7 +26,7 @@ import { changedPayMonths, payAt, payTimelineChange, sameTimeline, timelineOf, t
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { monthAmbiguity, paidMonthly, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, settingScopeQuestion, weekAmbiguity } from "@/lib/assistant/ambiguity";
-import { ask, option, question, QuestionError } from "@/lib/assistant/ask";
+import { ask, KartReddi, option, question, QuestionError } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
 import type { OpMoney } from "@/lib/assistant/op-contract";
@@ -108,8 +108,8 @@ const db = () => getDb();
 const NO_CHANGE = (what: string) => new ToolInputError(`${what}; değişiklik yok, kart açılmadı.`);
 /**
  * Kartın yazısı ve biçimleri, kartın dilinde (docs/DIL.md › Onay kartları). Hangi kaydın seçildiği, `args` ve `before` bunu
- * okumaz: iki dilin kartı aynı işi yapar. `ToolInputError` ve `QuestionError`ın ilk metni yalnız modele gider ve Türkçedir;
- * kişiye olduğu gibi ulaşabilenler (öneri şeridi, sesli belge kartı) kataloğun metnidir.
+ * okumaz: iki dilin kartı aynı işi yapar. `ToolInputError` ve `QuestionError`ın ilk metnini yalnız model okur ve Türkçedir;
+ * kişiye de olduğu gibi gösterilebilen neden kataloğun metniyle `KartReddi`dir (ask.ts).
  */
 function yazi(dil: Dil = "tr") {
   const m = onizlemeMetin(dil);
@@ -150,9 +150,13 @@ const plainText = (v: string | undefined | null): string | null => (v ? cleanNam
 function askWeek(ctx: PreviewCtx, dates: readonly string[], past: boolean, names: readonly string[]): void {
   ask(
     weekAmbiguity({ turns: ctx.turns, dates, today: today(ctx), past, names: [...names, ...branchNames(ctx)], dil: ctx.dil }),
+    // dil-sabit: model okur
     (options) => `Kullanıcının söylediği gün bu haftaya da gelecek haftaya da uyuyor. Kullanıcıya hangisi olduğunu sor (${options}); tarihi kendin seçme.`,
   );
 }
+
+/** Tek boylu ürünün boyu (kayıttaki değer) */
+const TEK_BOY = "Tek"; // dil-sabit: kayıttaki değer
 
 /** Ürünler adla ve boyla: önce ad (birebir, sonra adında geçen; tek ad kalmalı), sonra boy (birden çok boy varsa zorunlu) */
 function pickProduct<T extends { name: string; size: string }>(rows: readonly T[], name: string, size: string | undefined, hint: string, dil: Dil = "tr"): T {
@@ -168,13 +172,13 @@ function pickProduct<T extends { name: string; size: string }>(rows: readonly T[
   if (sizes.length > 1) {
     throw new QuestionError(
       `${cleanName(chosen.name)} birden çok boyda (${sizes.map((r) => r.size).join(", ")}); kullanıcıya hangi boy olduğunu sor.`,
-      question("boy", m.soru.boy(cleanName(chosen.name)), sizes.map((r) => option(r.size === "Tek" ? m.tekBoy : m.boy(r.size)))),
+      question("boy", m.soru.boy(cleanName(chosen.name)), sizes.map((r) => option(r.size === TEK_BOY ? m.tekBoy : m.boy(r.size)))),
     );
   }
   return sizes[0];
 }
 
-const productLabel = (p: { name: string; size?: string | null }) => (!p.size || p.size === "Tek" ? p.name : `${p.name} ${p.size}`);
+const productLabel = (p: { name: string; size?: string | null }) => (!p.size || p.size === TEK_BOY ? p.name : `${p.name} ${p.size}`);
 
 // ---------------------------------------------------------------- Tükendi / satışa aç
 
@@ -205,20 +209,20 @@ function soldOutPreview(soldOut: boolean): OpPreview<"urun_tukendi_yap" | "urun_
         field: "urun",
         text: m.soru.urun,
         // Aynı adla iki site kalemi: panelde bağlı boylarıyla ayrılır
-        detail: (r) => linked.filter((x) => x.siteMenuId === r.siteMenuId).map((x) => (x.size === "Tek" ? m.tukendi.tekBoyKucuk : m.boy(x.size))).join(", "),
+        detail: (r) => linked.filter((x) => x.siteMenuId === r.siteMenuId).map((x) => (x.size === TEK_BOY ? m.tukendi.tekBoyKucuk : m.boy(x.size))).join(", "),
       }, dil);
       const siteMenuId = hit.siteMenuId!;
       const item = (await readSiteSnapshot()).items.find((i) => i.id === siteMenuId);
       if (!item) throw new ToolInputError("Ürünün site kalemi panelin kopyasında yok; önce Site menüsü'nden eşitleyin (/panel/urunler/site).");
       // P5: ana şubede listesiz kalem (yalnız öbür şubenin müşteri menüsünde, ör. Marina'ya özel): ortak menünün
       // Tükendi / Satışa aç'ı ona dokunmaz (sold-out-core da reddeder); kart açılmaz
-      if (notListedAtHome(item)) throw new ToolInputError(NOT_LISTED_SOLD_OUT);
+      if (notListedAtHome(item)) throw new KartReddi(m.tukendi.listesiz);
       if (soldOut && !item.isActive) throw NO_CHANGE(`${cleanName(hit.name)} zaten Tükendi`);
       if (!soldOut && item.isActive) throw NO_CHANGE(`${cleanName(hit.name)} zaten satışta`);
       const sizes = linked.filter((r) => r.siteMenuId === siteMenuId).map((r) => r.size);
       const lines: OpCardLine[] = [
         { label: e.durum, from: item.isActive ? m.tukendi.satista : m.tukendi.tukendi, to: soldOut ? m.tukendi.tukendi : m.tukendi.satista },
-        { label: e.boylar, to: sizes.filter((x) => x !== "Tek").join(", ") || m.tekBoy },
+        { label: e.boylar, to: sizes.filter((x) => x !== TEK_BOY).join(", ") || m.tekBoy },
       ];
       if (!soldOut) {
         const marker = await soldOutNoteFor(siteMenuId);
@@ -363,6 +367,7 @@ const reminderAdd: OpPreview<"hatirlatici_ekle", z.output<typeof reminderArgs>, 
     if (input.tekrar === "none") askWeek(ctx, [input.ilkTarih], false, [input.baslik]);
     // Aylık ödemenin hatırlatıcısı: kullanıcı tekrarı söylemediyse "her ay mı, yalnız bu ay mı" sorulur (asistan seçmez)
     if ((input.tekrar === "none" || input.tekrar === "monthly") && paidMonthly(input.tur, input.baslik, dil)) {
+      // dil-sabit: model okur
       ask(monthAmbiguity({ turns: ctx.turns, month: monthOf(input.ilkTarih), names: branchNames(ctx), dil }), (options) => `Kullanıcı ödemenin tekrarını söylemedi. Kullanıcıya sor: ${options}; kendin seçme.`);
     }
     const b = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:hatirlatici_ekle", dil);
@@ -579,6 +584,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
     if (!hits.length) throw new ToolInputError("Verilen numara, tarih ya da tutarla ödenmemiş fatura bulunamadı; tedarikci_ozeti ile faturaları kontrol edin.");
     if (hits.length > 1) {
       const texts = hits.map((r) => `${dateTR(r.date)} · ${r.invoiceNo ? cleanName(r.invoiceNo, 30) : m.fatura.numarasiz} · ${tl(r.payable, 2)}`);
+      // dil-sabit: model okur
       const found = `Bu tedarikçinin ${hits.length} ödenmemiş faturası var: ${texts.slice(0, 6).join("; ")}.`;
       // Günü, numarası ve tutarı aynı faturalar soruyla ayrılmaz: kullanıcı seçse de aynı soru dönerdi
       if (new Set(texts).size === 1) throw new ToolInputError(`${found} Gün, numara ve tutar aynı: asistan ayıramaz; kullanıcı Faturalar ekranından işaretler (/panel/faturalar).`);
@@ -819,7 +825,7 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
       .from(s.products)
       .where(eq(s.products.active, true));
     const p = pickProduct(rows, input.urun, input.boy, "Adını ara ile bulun.", dil);
-    if (Math.abs(p.price - input.yeniFiyat) < 0.005) throw new ToolInputError(m.degisiklikYok(m.fiyat.zaten(cleanName(productLabel(p)), tl(p.price, 2))));
+    if (Math.abs(p.price - input.yeniFiyat) < 0.005) throw new KartReddi(m.degisiklikYok(m.fiyat.zaten(cleanName(productLabel(p)), tl(p.price, 2))));
     const model = await loadModel();
     const calc = model.products.find((x) => x.product.id === p.id);
     const st = model.settings;
@@ -928,8 +934,8 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
 export const PARA_TANINMIYOR: string = onizlemeMetin.tr.paraTaninmiyor;
 
 function kartParasi(para: ParaBicimi, tutar: number, dil: Dil): void {
-  if (!para.bilinen) throw new ToolInputError(onizlemeMetin(dil).paraTaninmiyor);
-  if (kesirAsar(tutar, para)) throw new ToolInputError(cozHata(KESIRSIZ_TUTAR, dil));
+  if (!para.bilinen) throw new KartReddi(onizlemeMetin(dil).paraTaninmiyor);
+  if (kesirAsar(tutar, para)) throw new KartReddi(cozHata(KESIRSIZ_TUTAR, dil));
 }
 
 /** Para etkisi satırının birimi: yalnız ana para birimi olmayan şubede yazılır (Türkiye kartının satırı değişmez) */
@@ -1009,7 +1015,7 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     kartParasi(para, input.tutar, dil);
     const date = businessDate(ctx.now);
     if (await reportEntered(date, b.id)) {
-      throw new ToolInputError(m.kasa.raporVar(b.name, dayText(date), `/panel/kasa?gun=${date}`));
+      throw new KartReddi(m.kasa.raporVar(b.name, dayText(date), `/panel/kasa?gun=${date}`));
     }
     const teslim = input.tur === "teslim";
     if (teslim && input.harcamalaraYaz) throw new ToolInputError("Teslim (birine verilen para) Aylık harcamalar'a yazılmaz; harcamalaraYaz false olmalı.");
@@ -1106,7 +1112,7 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
   before: emptyBefore,
   async preview(input, ctx) {
     const { m, e, dil, dayText, monthLabel } = yazi(ctx.dil);
-    if (input.tarih > latestDay(ctx)) throw new ToolInputError(m.harcama.ileri);
+    if (input.tarih > latestDay(ctx)) throw new KartReddi(m.harcama.ileri);
     const eb = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:harcama_ekle", dil);
     // Kaydın şubesinin para birimi (PN10; işletme geneli kayıt ana para biriminde): yazım da (saveExpenseEntry › ayniParaKaydi)
     const para = paraDilde(eb.branchId ? subeninParasi(ctx.branches, eb.branchId) : ANA_PARA_BICIMI, dil);
@@ -1250,7 +1256,7 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:mal_girisi_ekle", dil);
     const date = input.tarih ?? businessDate(ctx.now);
     // Gün kuralı eylemle aynı işlevden (ileri gün, 62 günden eski); kart yalnız yöneticiye açıldığı için yöneticinin kuralı
-    const dayIssue = entryDayIssue(date, businessDate(ctx.now));
+    const dayIssue = entryDayIssue(date, businessDate(ctx.now), "giris", "tr");
     if (dayIssue) throw new ToolInputError(`${sentence(dayIssue)} Kart açılmadı.`);
     const rows = await db()
       .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
@@ -1359,15 +1365,15 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
     const changes: { date: string; text: string }[] = [];
     for (const g of input.gunler) {
       const i = days.indexOf(g.gun);
-      const parsed = parseShiftCell(expandShiftAbbr(presets, g.metin));
+      const parsed = parseShiftCell(expandShiftAbbr(presets, g.metin, "tr"));
       if (!parsed.ok) throw new ToolInputError(`${dayLong(g.gun, i)}: ${parsed.error}`);
       next[i] = parsed.cell;
       // Yazılan hücre dile bakmaz (kayıttaki yazım); kartın satırı kişinin dilinde
-      changes.push({ date: g.gun, text: formatShiftCell(parsed.cell) });
+      changes.push({ date: g.gun, text: formatShiftCell(parsed.cell, "tr") });
     }
-    const changed = days.flatMap((d, i) => (formatShiftCell(old[i]) !== formatShiftCell(next[i]) || old[i]?.kind !== next[i]?.kind ? [i] : []));
+    const changed = days.flatMap((d, i) => (formatShiftCell(old[i], "tr") !== formatShiftCell(next[i], "tr") || old[i]?.kind !== next[i]?.kind ? [i] : []));
     if (!changed.length) throw NO_CHANGE(`${cleanName(person.name)} için bu günler zaten böyle`);
-    const closed = await closedMonthRefusal(changed.map((i) => days[i]));
+    const closed = await closedMonthRefusal(changed.map((i) => days[i]), "tr");
     if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
     // Müdürün kartında ücret farkı yok (AS1-6; NO_WAGES)
     const { money, note } = ctx.role === "manager" ? NO_WAGES : await partTimeMoney(b, monday, [{ ref: person.ref, name: person.name, old, next }], dil);
@@ -1395,12 +1401,12 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
         money,
       },
       args: { branchId: b.id, monday, ref: person.ref, name: person.name.slice(0, 80), changes: changes.filter((c) => changed.includes(days.indexOf(c.date))) },
-      before: { cells: old.map((c) => formatShiftCell(c)) },
+      before: { cells: old.map((c) => formatShiftCell(c, "tr")) },
       branch: b.id,
     };
   },
   async stale(args, before, dil = "tr") {
-    const now = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c));
+    const now = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c, "tr"));
     if (!now.every((c, i) => c === before.cells[i])) return onizlemeMetin(dil).vardiya.degisti;
     return closedMonthRefusal(args.changes.map((c) => c.date), dil);
   },
@@ -1472,7 +1478,7 @@ const shiftWeekWrite: OpPreview<"vardiya_hafta_yaz", BatchArgs, BatchBefore> = {
       const next = [...old];
       for (const g of k.gunler) {
         const i = days.indexOf(g.gun);
-        const parsed = parseShiftCell(expandShiftAbbr(presets, g.metin));
+        const parsed = parseShiftCell(expandShiftAbbr(presets, g.metin, "tr"));
         if (!parsed.ok) throw new ToolInputError(`${cleanName(person.name)}, ${dayLong(g.gun, i)}: ${parsed.error}`);
         next[i] = parsed.cell;
       }
@@ -1693,7 +1699,7 @@ const staffHire: OpPreview<"personel_ise_giris", z.output<typeof hireArgs>, z.ou
     const start = input.baslangicAyi ?? cur;
     if (start < shiftMonth(cur, -1)) throw new ToolInputError(`Başladığı ay en erken ${monthLabel(shiftMonth(cur, -1))} olabilir: daha önceki aylar asistanla değişmez (Maaşlar ekranından girilir). Kart açılmadı.`);
     if (start > shiftMonth(cur, 12)) throw new ToolInputError("Başladığı ay en çok 12 ay sonrası olabilir. Kart açılmadı.");
-    const closed = await closedMonths(monthSpan(start, cur));
+    const closed = await closedMonths(monthSpan(start, cur), "tr");
     if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
     const pay = {
       netSalary: kind === "full_time" ? (input.netMaas ?? 0) : 0,
@@ -1778,7 +1784,7 @@ const staffLeave: OpPreview<"personel_bitis_ayi", z.output<typeof leaveArgs>, z.
     if (end && row.startMonth && end < row.startMonth) throw new ToolInputError(`Son ay başladığı aydan (${monthLabel(row.startMonth)}) önce olamaz. Kart açılmadı.`);
     if (end && end < prev) throw new ToolInputError(`Son ay en erken ${monthLabel(prev)} olabilir: daha önceki aylar asistanla değişmez (Maaşlar ekranından). Kart açılmadı.`);
     if (end && end > shiftMonth(cur, 12)) throw new ToolInputError("Son ay en çok 12 ay sonrası olabilir. Kart açılmadı.");
-    const closed = await closedMonths(leaveMonths(row.endMonth, end, cur));
+    const closed = await closedMonths(leaveMonths(row.endMonth, end, cur), "tr");
     if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
     // Para etkisi: maaş hesabından çıkan (ya da yeniden giren) ilk ayın bordro maliyeti, motorun bordrosuyla
     const first = shiftMonth(end === null || (row.endMonth !== null && row.endMonth < end) ? row.endMonth! : end, 1);
@@ -1854,6 +1860,7 @@ const staffPay: OpPreview<"personel_ucret_degistir", z.output<typeof payArgs>, z
     // "Bu aydan itibaren mi, yalnız bu ay mı": sade istekte kapsam söylenmediyse kart yerine soru (şube sorusundan önce)
     ask(
       monthAmbiguity({ turns: ctx.turns, month, names: [input.kisi, ...branchNames(ctx), ...PAY_WORDS], topic: PAY_CHANGE, dil }),
+      // dil-sabit: model okur
       (options) => `Kullanıcı ücret değişikliğinin kapsamını söylemedi. Kullanıcıya sor (${options}); kendin seçme.`,
     );
     const prev = shiftMonth(cur, -1);
@@ -1868,7 +1875,7 @@ const staffPay: OpPreview<"personel_ucret_degistir", z.output<typeof payArgs>, z
     const args = { id: row.id, name, branchId: branch.id, month, onlyMonth: input.kapsam === "yalniz_bu_ay", netSalary: input.netMaas, extras: input.ekOdeme, dailyWage: input.gunlukUcret };
     const { next, past } = payPlan(fresh.timeline, row, args, cur);
     if (sameTimeline(fresh.timeline, next)) throw NO_CHANGE(`${name} için ${monthLabel(month)} ücreti zaten bu`);
-    const closed = await closedMonths(past);
+    const closed = await closedMonths(past, "tr");
     if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
     const was = payAt(fresh.timeline, month);
     const will = payAt(next, month);
@@ -2124,10 +2131,10 @@ const stockCount: OpPreview<"sayim_miktari", z.output<typeof countArgs>, z.outpu
     const month = input.ay ?? cur;
     const level = adminLevel(ctx.role ?? "admin");
     if (month > cur) throw new ToolInputError("İleri bir ayın sayımı girilmez. Kart açılmadı.");
-    const monthIssue = staffCountIssue(level, month, ctx.now);
+    const monthIssue = staffCountIssue(level, month, ctx.now, "tr");
     if (monthIssue) throw new ToolInputError(`${sentence(monthIssue)} Kart açılmadı.`);
     if (month < prevMonth) throw new ToolInputError(`Sayım asistanla en erken ${monthLabel(prevMonth)} için yazılır: daha eski ay Stok sayımı ekranından. Kart açılmadı.`);
-    const closed = await closedMonths([month]);
+    const closed = await closedMonths([month], "tr");
     if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
     const sealed = await staffSealedCountIssue(db(), level, month, b.id);
     if (sealed) throw new ToolInputError(`${sentence(sealed)} Kart açılmadı.`);
@@ -2273,6 +2280,7 @@ const monthSetting: OpPreview<"aylik_ayar_degistir", z.output<typeof settingArgs
     const month = input.ay ?? cur;
     ask(
       monthAmbiguity({ turns: ctx.turns, month, names: branchNames(ctx), topic: SETTING_CHANGE, question: settingScopeQuestion(dil), dil }),
+      // dil-sabit: model okur
       (options) => `Kullanıcı ayar değişikliğinin kapsamını söylemedi. Kullanıcıya sor (${options}); kendin seçme.`,
     );
     const prev = shiftMonth(cur, -1);
@@ -2283,6 +2291,7 @@ const monthSetting: OpPreview<"aylik_ayar_degistir", z.output<typeof settingArgs
     const ad = cozHata(info.label, dil);
     const value = info.kind === "pct" ? Math.round(input.deger * 10_000) / 1_000_000 : input.deger;
     if (!versionValueValid(key, value)) {
+      // dil-sabit: model okur
       const range = info.kind === "pct" ? "yüzde 0 ile 100 arası" : info.kind === "int" ? `${info.min ?? 0} ile ${info.max} arası tam sayı` : `0 ile ${num(info.max)} ₺ arası`;
       throw new ToolInputError(`${info.label} için değer ${range} olmalı. Kart açılmadı.`);
     }

@@ -79,6 +79,21 @@ export const kararHata = katalog("karar hataları", {
     urununSatiriYok: "Ürünün satırı yok; sayfayı yenileyin",
     yabanciMenuSubesi: (sube: string, para: string) =>
       `${sube} şubesi ${para} ile çalışıyor; ürünün fiyatı Türk lirasıyla tutulur. Bu şubenin menüsüne ürün ve fiyat buradan yazılmaz.`,
+
+    // Asistan kartının çağırdığı eylemler (cari ilk kayıt, hammadde ve ürün fiyatı, ay ayarları)
+    tedarikciDegismis: "Tedarikçi bulunamadı; başka bir oturumda değişmiş olabilir. Sayfayı yenileyin.",
+    adiOkunamayanFaturalar: "Bunlar Paraşüt'te adı okunamayan faturalar; sonraki eşitlemede gerçek tedarikçilerine geçer.",
+    adiylaGelenler: (ad: string, adet: number, kartlar: readonly string[], buradaki: number, is: "kaldir" | "cari") =>
+      `“${ad}” adıyla gelen ${adet} fatura daha vergi ${adet > 1 ? "nolarıyla" : "nosuyla"} ${kartlar.map((k) => `“${k}”`).join(", ")} ${kartlar.length > 1 ? "tedarikçilerinde" : "tedarikçisinde"} duruyor; ` +
+      `${is === "cari" ? "bu tedarikçiye borç ya da ödeme girilse" : "bu tedarikçi listeden kaldırılsa"} ${adet > 1 ? "onlar" : "o"} da buraya geçerdi. Buradaki ${buradaki > 1 ? "faturaların" : "faturanın"} tedarikçi adını Faturalar'dan doğru firmanın adıyla değiştirin.`,
+    malzemeBulunamadi: "Malzeme bulunamadı",
+    suVeBuz: "Su ve buz maliyetsiz sayılır; fiyat yazmak için fiyat kaynağını Fatura / elle yapın",
+    urunBulunamadi: "Ürün bulunamadı",
+    fiyatNegatif: "Fiyat negatif olamaz",
+    posKomisyonu: "POS komisyonu",
+    hedefMaliyetOrani: "Hedef maliyet oranı",
+    fiyatBaskaYerde: (tutar: string) => `Fiyat bu arada başka bir yerde ${tutar} oldu; yazılmadı. Liste güncellendi, istersen yeniden değiştir.`,
+    yuzdeOlamaz: (ad: string, deger: string) => `${ad} ${deger} olamaz; yüzde olarak yazın (ör. %10 için 10)`,
   },
   en: {
     subeBulunamadi: "Branch not found",
@@ -143,6 +158,20 @@ export const kararHata = katalog("karar hataları", {
     sonSube: "The product isn’t sold in any other branch; remove it from the menu instead.",
     urununSatiriYok: "The product has no sizes; refresh the page",
     yabanciMenuSubesi: (sube, para) => `Products and prices can’t be added to this branch’s menu from here: product prices are kept in Turkish lira and the currency of ${sube} is ${para}.`,
+
+    tedarikciDegismis: "Supplier not found; it may have been changed in another session. Refresh the page.",
+    adiOkunamayanFaturalar: "These are invoices whose supplier name couldn’t be read in Paraşüt; they move to their real suppliers at the next sync.",
+    adiylaGelenler: (ad, adet, kartlar, buradaki, is) =>
+      `${adet} more ${adet > 1 ? "invoices" : "invoice"} in the name “${ad}” ${adet > 1 ? "sit" : "sits"} under ${kartlar.map((k) => `“${k}”`).join(", ")} by tax number; ` +
+      `if ${is === "cari" ? "a debt or payment were entered for this supplier" : "this supplier were removed from the list"}, ${adet > 1 ? "they" : "it"} would move here too. In Invoices, change the supplier name on the ${buradaki > 1 ? "invoices" : "invoice"} here to the right company’s name.`,
+    malzemeBulunamadi: "Ingredient not found",
+    suVeBuz: "Water and ice count as free of cost; to enter a price, set the price source to Invoice / manual",
+    urunBulunamadi: "Product not found",
+    fiyatNegatif: "The price can’t be negative",
+    posKomisyonu: "Card terminal commission",
+    hedefMaliyetOrani: "Target cost ratio",
+    fiyatBaskaYerde: (tutar) => `The price was changed to ${tutar} somewhere else in the meantime; nothing was saved. The list is up to date now, change it again if you want to.`,
+    yuzdeOlamaz: (ad, deger) => `${ad} can’t be ${deger}; enter it as a percentage (e.g. 10 for 10%)`,
   },
 });
 hatalariKaydet(kararHata);

@@ -88,6 +88,7 @@ type Parts = { name: OpName; args: unknown; before: unknown; preview: OpPreview<
 function partsOf(row: OpRow): Parts | null {
   if (!isOpName(row.tool)) return null;
   const name = row.tool;
+  // dil-sabit: girdinin şeması
   if (!OP_INPUTS[name].safeParse(row.input).success) return null;
   const contract = CONTRACTS[name] as unknown as { dryRun: OpPreview<OpName, unknown, unknown>; run: OpApplier<unknown, unknown>; verify: OpVerifier<unknown, unknown> };
   const preview = contract.dryRun;
@@ -132,6 +133,7 @@ async function verifyDone(row: OpRow, parts: Parts, r: { undo: unknown; made?: {
     const found = await Promise.race([
       scoped(row, () => parts.verify(parts.args, parts.before, { opId: row.id, branch: row.branch, made: r.made?.id ?? null, undo: r.undo, dil })),
       new Promise<never>((_, reject) => {
+        // dil-sabit: sunucu kaydı
         timer = setTimeout(() => reject(new Error("doğrulama süresi doldu")), VERIFY_MAX_MS);
       }),
     ]);
@@ -368,6 +370,7 @@ async function withSteps(row: OpRow, out: OpOutcome, now: Date): Promise<OpOutco
 
 /** Planın adımları kendi şemalarıyla; biri bozuksa, eksikse ya da planın biçimi bozulduysa null */
 async function stepsOf(row: OpRow): Promise<Step[] | null> {
+  // dil-sabit: girdinin şeması
   if (!PLAN_INPUT.safeParse(row.input).success) return null;
   const n = ((row.preview ?? {}) as { steps?: unknown }).steps;
   const rows = await getSteps(row.id);

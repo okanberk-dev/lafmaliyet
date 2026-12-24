@@ -2,8 +2,10 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 
+import { kisiyeRet } from "@/lib/assistant/ask";
 import { screenBranch } from "@/lib/assistant/page-context";
-import { ToolInputError } from "@/lib/mcp/answers/common";
+import { BELGE_METINLERI } from "@/lib/asistan-ses/belge";
+import type { Dil } from "@/lib/dil";
 import { planOp } from "@/server/assistant-ops/plan";
 import { chatReceipt } from "@/server/assistant-ops/receipt";
 import { getCurrentUser } from "@/server/auth/dal";
@@ -27,7 +29,7 @@ import { kullanici } from "./kisi";
  * bağlanmamış, süresi işliyor; son okuması ai_calls'tan yöneticinin kurallarıyla). Kart planOp'la, verilen şubeyle.
  */
 
-const metin = (e: unknown): string | null => (e instanceof ToolInputError ? e.message : null);
+const metin = (e: unknown, dil: Dil): string | null => kisiyeRet(e, dil, BELGE_METINLERI.hata);
 
 export const belgeDeps: BelgeDeps = {
   env: process.env,
@@ -51,7 +53,7 @@ export const belgeDeps: BelgeDeps = {
       const r = await chatReceipt(userId, fotoId, null, new Date(), dil);
       return { ok: true, reading: r.gosterilen, categoryName: r.categoryName, itemCount: r.itemCount, cashDay: r.cashDay };
     } catch (e) {
-      const m = metin(e);
+      const m = metin(e, dil);
       if (m) return { ok: false, hata: m };
       throw e;
     }
@@ -62,7 +64,7 @@ export const belgeDeps: BelgeDeps = {
     try {
       return { ok: true, kart: await planOp({ id: userId, role: "admin" }, islem, girdi, { scope, dil }) };
     } catch (e) {
-      const m = metin(e);
+      const m = metin(e, dil);
       if (m) return { ok: false, hata: m };
       throw e;
     }

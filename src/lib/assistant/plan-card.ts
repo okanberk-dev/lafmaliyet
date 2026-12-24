@@ -158,7 +158,7 @@ export function planClash(steps: readonly PlanStepKeys[]): { at: [number, number
   return null;
 }
 
-/** Çakışmanın modele dönen metni (plan açılmaz) */
+/** Çakışmanın modele dönen metni (plan açılmaz). dil-sabit-blok: model okur */
 export function clashMessage(c: { at: [number, number]; key: string }): string {
   const [a, b] = c.at.map((i) => i + 1);
   if (c.key.startsWith("cari:"))

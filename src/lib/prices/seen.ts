@@ -1,4 +1,7 @@
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
 import { money } from "@/lib/format";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { toMinor } from "@/lib/site-menu/slot";
 
 /**
@@ -41,8 +44,8 @@ export function priceChangedText(current: number): string {
 }
 
 /** Listedeki fiyat hücresinin ve zam önerisinin çakışma metni: eylem sayfayı yeniledi, hücre güncel fiyatı aldı */
-export function priceRefusedText(current: number): string {
-  return `Fiyat bu arada başka bir yerde ${money(current)} oldu; yazılmadı. Liste güncellendi, istersen yeniden değiştir.`;
+export function priceRefusedText(current: number, dil: Dil = "tr"): string {
+  return kararHata(dil).fiyatBaskaYerde(bicim(dil).money(current));
 }
 
 /**

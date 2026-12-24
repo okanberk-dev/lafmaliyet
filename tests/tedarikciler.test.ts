@@ -876,7 +876,7 @@ test("vergi no: iki kartta duran addan kart açılırsa öteki faturalar da geli
   );
   // Kartsız tedarikçiye ilk cari kaydı da aynı kartı açar (ensureCard): aynı engel, kendi fiiliyle
   assert.equal(
-    nameMoveBlock(su.name, moves, su.invoices.length, "bu tedarikçiye borç ya da ödeme girilse"),
+    nameMoveBlock(su.name, moves, su.invoices.length, "cari"),
     "“Su Ltd” adıyla gelen 2 fatura daha vergi nolarıyla “Erbak”, “Pruva” tedarikçilerinde duruyor; bu tedarikçiye borç ya da ödeme girilse onlar da buraya geçerdi. Buradaki faturanın tedarikçi adını Faturalar'dan doğru firmanın adıyla değiştirin.",
   );
   // Kartın kendi faturaları sayılmaz: Pruva'ya diğer ad olarak "Su Ltd" yazılırsa yalnız Erbak'taki gelir

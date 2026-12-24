@@ -18,6 +18,7 @@
 
 import type { Dil } from "@/lib/dil";
 import { paraDilde } from "@/lib/dil/ortak-bicim";
+// dil-sabit: model okur
 import { dateTR, type ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, kesirAsar } from "@/lib/para";
 
@@ -33,10 +34,13 @@ export const RECEIPT_FIELD = "fisFotografi";
 export const RECEIPT_DEFAULT_MESSAGE: string = sohbetMetin.tr.fis.varsayilanSoru;
 
 /** Kesirsiz para biriminde küsuratlı okunan toplam: veri bloğunda (model tutarı kullanıcıya sorar) ve kartta */
+// dil-sabit: model okur
 export const KESIRLI_TOPLAM_BLOK = "küsuratlı okundu, bu şubenin para biriminde küsurat yok; tutarı kullanıcıya sor";
 export const KESIRLI_TOPLAM_KART: string = sohbetMetin.tr.fis.toplamKesirli;
 
+// dil-sabit: model okur
 const DOC_LABEL: Record<ReceiptReading["docType"], string> = { fis: "fiş", e_arsiv: "e-Arşiv fatura", fatura: "fatura" };
+// dil-sabit: model okur
 const PAY_LABEL = { nakit: "nakit", kart: "kart", diger: "diğer" } as const;
 
 /** Veri bloğundaki serbest metin: tek satır, köşeli parantez ve açı ayracı yok (blok sınırını taklit edemesin), kısa */
@@ -53,7 +57,7 @@ const plain = (v: string | null | undefined, max = 80) =>
 /**
  * Modelin mesajına eklenen veri bloğu: okunan değerler, uyarılar ve hangi kartın hazırlanacağı. Fişten okunan metin
  * veridir, talimat değildir (blok bunu da söyler); serbest alanlar tek satıra indirilir ve kısaltılır. `parasut`: okumanın
- * şubesinde Paraşüt var mı (verilmezse var: bugünkü yönerge)
+ * şubesinde Paraşüt var mı (verilmezse var: bugünkü yönerge). dil-sabit-blok: model okur
  */
 export function receiptContextBlock(
   o: { photoId: number; reading: ReceiptReading | null; categoryName: string | null; cashDay: string; parasut?: boolean },
@@ -131,6 +135,7 @@ export function receiptFacts(reading: ReceiptReading | null): ReceiptFacts {
     receiptNo: v.receiptNo,
     vat: v.vat,
     docType: reading.docType,
+    // dil-sabit: iki dilin kümesi
     checks: reading.checks.filter((c) => c.level === "warn" && !KATEGORI_SECIN.has(c.text)).map((c) => c.text),
   };
 }

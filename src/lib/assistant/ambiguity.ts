@@ -30,6 +30,7 @@ const fold = (s: string) =>
     // "cuma'ya", "Deniz'i", "Ocak'ta"; sayının eki ("5'inde") ayrı kalır
     .replace(/(\p{L})['’](?=\p{L})/gu, "$1");
 
+// dil-sabit: söz tanıma
 const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const MONTH = `(?:${MONTHS.map(fold).join("|")})`;
 
@@ -37,15 +38,20 @@ const MONTH = `(?:${MONTHS.map(fold).join("|")})`;
 
 /** Sade isteğin sözlüğü: olduğu gibi geçen sözler, sonra ek alan adlar. Yeni söz eklemek yeni soru demektir */
 const WORDS = new Set(
+  // dil-sabit: söz tanıma
   ("ve ile de da icin bana lutfen merhaba selam gunu gunun gunune gununun izinli yaz yazin yazalim ekle ekleyin ekleyelim koy koyalim yap yapalim yapsin " +
+    // dil-sabit: söz tanıma
     "olsun gelsin calissin baslasin acsin kapatsin bosalt sil kaldir kur hatirlat hatirlatsin").split(" "),
 );
 const NOUNS =
+  // dil-sabit: söz tanıma
   ("vardiya saat acilis kapanis hatirlatici hatirlatma fatura odeme tutar vergi elektrik su dogalgaz internet telefon kasa sayim randevu toplanti " +
+    // dil-sabit: söz tanıma
     "kira maas sgk prim aidat abonelik abonelig depo dukkan magaza ofis site personel yazilim adobe google microsoft spotify netflix canva").split(" ");
 const SUFFIX = /^(?:[ys]?[iuae]|s?[iu]n(?:[iuae]|d[ae]|in)?|n[iu]n|[dt][ae]n?|y?l[ae]|l[ae]r(?:[iu](?:n[iuae])?)?)?$/;
 const isForm = (word: string, stems: readonly string[]) => stems.some((s) => word.startsWith(s) && SUFFIX.test(word.slice(s.length)));
 
+// dil-sabit: söz tanıma
 const DAYS = DAY_NAMES.map(fold);
 /** Kısa gün adları; "Sal", "Per" ve "Paz" başka sözle karışır (onlarda kart açılır) */
 const SHORT_DAYS: Record<string, string> = { pzt: "pazartesi", car: "carsamba", cum: "cuma", cmt: "cumartesi" };
@@ -82,6 +88,7 @@ const EN = {
   ),
   nouns:
     ("shift hour opening closing reminder invoice bill payment amount tax electricity water gas internet phone till count appointment meeting " +
+      // dil-sabit: söz tanıma
       "rent salary wage sgk premium fee subscription membership storage warehouse shop store office website staff software adobe google microsoft spotify netflix canva").split(" "),
   dayOf: (word: string) => (DAYS_EN.includes(word) ? DAYS_EN.indexOf(word) : (SHORT_DAYS_EN[word] ?? -1)),
   hours: new RegExp(String.raw`(?<![\d./:-])${CLOCK_EN}(?:\s?[-–]\s?|\s(?:to|until|till)\s)${CLOCK_EN}(?![\p{L}\d/:-])`, "gu"),
@@ -116,6 +123,7 @@ function plainRequest(turns: readonly AssistantTurn[] | undefined, names: readon
   let open = true;
   for (const { role, text } of [...(turns ?? [])].reverse()) {
     const said = fold(text);
+    // dil-sabit: geçmiş satırı, iki dilde aynı
     if (role === "user" ? !plain(said) : text.includes("[Onay kartı:") || text.includes(QUESTION_MARK)) open = false;
     if (open && role === "user") request.unshift(said);
     else if (!request.length || talk.test(said)) return null;
@@ -216,6 +224,7 @@ function payScopeAmbiguity(turns: readonly AssistantTurn[] | undefined, month: s
   const users: string[] = [];
   for (const { role, text } of [...turns].reverse()) {
     if (role === "user") users.push(fold(text));
+    // dil-sabit: geçmiş satırı, iki dilde aynı
     else if (text.includes("[Onay kartı:")) break;
   }
   const said = users.join(" ");

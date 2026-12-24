@@ -10,6 +10,7 @@
  */
 
 import { PARA_BILINMIYOR } from "@/lib/format";
+// dil-sabit: kartın dili Türkçeyse (typedAmount)
 import { parseNumberTR } from "@/lib/calc/expr";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
@@ -101,6 +102,7 @@ export const opAllowed = (name: OpName, role: string): boolean => (OP_META[name]
  * personel kartlarında maaş (AS1-5)
  */
 export function personalMoneyNote(name: OpName): string {
+  // dil-sabit: model okur
   return name.startsWith("personel_") ? "Bordro maliyeti farkı kartta gösterildi (tutar yalnız kartta)" : "Part-time ücret farkı kartta gösterildi (tutar yalnız kartta)";
 }
 

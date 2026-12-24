@@ -7,10 +7,12 @@ import { z } from "zod";
 import { dilAlani, linkAccessInfo, markaAlani, type AccessInfo } from "@/app/panel/kullanicilar/access";
 import { asilAdresRet, asilHesapRet, isAnaAdminEmail, yoneticiDuzenlemeIsi, yoneticiHesabi } from "@/lib/asil-yonetici";
 import { authMetin } from "@/lib/auth-metin";
-import { dilli } from "@/lib/dil/hata";
+import { bicim } from "@/lib/dil/bicim";
+import { cozHata, dilli, ikiDilde } from "@/lib/dil/hata";
 import { DEFAULT_SETTINGS, FIFO_OFF, ROLES, settingsFromRows, type Role } from "@/lib/constants";
 import { currentMonthTR } from "@/lib/calc/engine";
 import { monthLabel } from "@/lib/format";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { CALC_VERSION_KEY, CALC_VERSION_MAX, isMonthSettingKey, isVersionKey } from "@/lib/month-settings";
 import { blockReasonOf, kapananAdresNotu, oldAddressNotice, userListNotice } from "@/lib/notify-recipients";
 import { ASSIGNABLE_ROLES, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, RETIRED_ROLE_REFUSAL } from "@/lib/roles";
@@ -154,7 +156,7 @@ export async function saveSettings(input: Partial<z.input<typeof settingsSchema>
     for (const key of PCT_SANITY) {
       const v = data[key];
       if (v !== undefined && v > 0 && v < 0.005) {
-        throw new UserError(`${SETTING_LOG[key][0]} ${logValue(key, v)} olamaz; yüzde olarak yazın (ör. %10 için 10)`);
+        throw new UserError(ikiDilde((dil) => kararHata(dil).yuzdeOlamaz(cozHata(SETTING_LOG[key][0], dil), dil === "en" ? `${bicim(dil).num(v * 100, 4)}%` : logValue(key, v))));
       }
     }
     const db = getDb();

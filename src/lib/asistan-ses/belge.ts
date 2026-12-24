@@ -55,8 +55,6 @@ export interface BelgeOnizleme {
 /** Hazırlanacak onay kartı: kasadan çıkan (nakit, bugünün kasasından) ya da Aylık harcamalar gideri */
 export type BelgeKarti = "kasadan_cikan" | "harcama";
 
-export const BELGE_KARTI_ADI: Record<BelgeKarti, string> = { kasadan_cikan: "Kasadan çıkan", harcama: "Harcama (gider)" };
-
 /** Sunucunun okumasından önizleme (ReceiptReading biçimi; tür bağımlılığı olmasın diye yapısal) */
 export interface BelgeOkumasi {
   ok: boolean;
@@ -103,6 +101,7 @@ export function belgeOnizlemesi(o: {
     odeme,
     kategori: o.categoryName,
     kalem: r?.ok ? kalemSayisi(o.itemCount) : 0,
+    // dil-sabit: iki dilin kümesi
     uyarilar: r?.ok ? r.checks.filter((c) => !KATEGORI_SECIN.has(c.text)).map((c) => cozHata(c.text, dil)) : [],
     kasaGunu: o.cashDay,
     sube: o.sube,
@@ -156,7 +155,7 @@ export type BelgeOlayi = { tur: "okundu"; kalem: number } | { tur: "okunamadi" }
 
 /**
  * Görüşme açıkken ajana bağlam olarak giden TEK metin (`sendContextualUpdate`). Sabit kalıp; değişken yalnız kalem sayısı
- * (tam sayı, 0–999). Belgenin içeriği (yer, tutar, tarih, kalemlerin adı), dosya ve görsel gitmez.
+ * (tam sayı, 0–999). Belgenin içeriği (yer, tutar, tarih, kalemlerin adı), dosya ve görsel gitmez. dil-sabit-blok: ajan okur
  */
 export function belgeOzeti(o: BelgeOlayi): string {
   if (o.tur === "okundu") {

@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, desc, eq } from "drizzle-orm";
 
+import { KartReddi } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { receiptContextBlock, receiptFacts, type ReceiptFacts } from "@/lib/assistant/receipt";
 import { businessDate } from "@/lib/cash-report";
@@ -9,7 +10,6 @@ import type { BranchRow } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 import { paraDilde } from "@/lib/dil/ortak-bicim";
 import type { ParaBicimi } from "@/lib/format";
-import { ToolInputError } from "@/lib/mcp/answers/common";
 import { subeParasi } from "@/lib/para";
 import { normalizeReceipt, type ReceiptReading } from "@/lib/photo-read/receipt";
 import { ReceiptRaw } from "@/lib/photo-read/schemas";
@@ -108,7 +108,7 @@ async function readingOf(photoId: number, day: string, sube: FisSubesi, dil: Dil
  */
 export async function chatReceipt(userId: number, photoId: number, sube: FisSubesi, now = new Date(), dil: Dil = "tr"): Promise<ChatReceipt> {
   const problem = chatPhotoProblem(await getPhoto(photoId), userId, now, dil);
-  if (problem) throw new ToolInputError(problem);
+  if (problem) throw new KartReddi(problem);
   const cashDay = businessDate(now);
   const { reading, gosterilen, categoryName, itemCount } = await readingOf(photoId, cashDay, sube, dil);
   const { para, parasut } = fisOkumaKapsami(sube);

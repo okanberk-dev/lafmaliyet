@@ -2,7 +2,7 @@ import "server-only";
 
 // yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 
-import { QuestionError } from "@/lib/assistant/ask";
+import { KartReddi, QuestionError } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { OP_META, opAllowed, type OpRole } from "@/lib/assistant/op-contract";
@@ -29,7 +29,7 @@ import { createPlan, createStepPlan } from "./store";
  * tutarı vermeliydi. Onay (confirm.ts) da tutarsız yüksek riskli kartı reddeder
  */
 function doubleConfirm(name: OpName, card: Pick<OpCard, "confirmAmounts">, dil: Dil): void {
-  if (OP_META[name].risk === "yuksek" && !confirmAmountsOf(card).length) throw new ToolInputError(onizlemeMetin(dil).red.ciftOnaysiz);
+  if (OP_META[name].risk === "yuksek" && !confirmAmountsOf(card).length) throw new KartReddi(onizlemeMetin(dil).red.ciftOnaysiz);
 }
 
 export interface PlanUser {
@@ -91,9 +91,10 @@ export async function planOp(
   // Rol araç listesi kurulurken de denetlenir (uç personele kapalı, müdüre yalnız kendi araçları); burada ikinci kez,
   // sözleşmenin roles'uyla (AS1-6)
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
-  if (!opAllowed(name, me.role)) throw new ToolInputError(red.rolBu);
+  if (!opAllowed(name, me.role)) throw new KartReddi(red.rolBu);
+  // dil-sabit: girdinin şeması
   const parsed = OP_INPUTS[name].safeParse(raw);
-  if (!parsed.success) throw new ToolInputError(red.girdi(parsed.error.issues[0]?.message ?? red.bicim));
+  if (!parsed.success) throw new KartReddi(red.girdi(parsed.error.issues[0]?.message ?? red.bicim));
   const input = parsed.data;
   const now = ctx.now ?? new Date();
   const rc = await roleContext(me, ctx.scope);
@@ -104,7 +105,7 @@ export async function planOp(
   const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil) } };
   doubleConfirm(name, plan.card, dil);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
-  if (ctx.signal?.aborted) throw new ToolInputError(red.zaman);
+  if (ctx.signal?.aborted) throw new KartReddi(red.zaman);
   const expiresAt = new Date(now.getTime() + OP_TTL_MS);
   const { id } = await createPlan({ userId: me.id, tool: name, input, preview: { card: plan.card, args: plan.args, before: plan.before }, branch: plan.branch, expiresAt });
   const note = (input as { not?: string }).not;
@@ -137,6 +138,7 @@ function stepError(e: unknown, k: number, name: OpName): unknown {
 export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; dil?: Dil }): Promise<OpCard> {
   const dil = ctx.dil ?? "tr";
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
+  // dil-sabit: girdinin şeması
   const parsed = PLAN_INPUT.safeParse(raw);
   if (!parsed.success) throw new ToolInputError(`Girdi geçersiz: ${parsed.error.issues[0]?.message ?? "biçim"}`);
   const steps: { name: OpName; input: unknown }[] = [];
@@ -149,6 +151,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     } catch {
       throw new ToolInputError(`${k}. adımın girdisi (${a.islem}) tek bir JSON nesnesi olmalı.`);
     }
+    // dil-sabit: girdinin şeması
     const input = OP_INPUTS[a.islem].safeParse(json);
     if (!input.success) {
       const issue = input.error.issues[0];
@@ -169,7 +172,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     } catch (e) {
       throw stepError(e, i + 1, st.name);
     }
-    if (ctx.signal?.aborted) throw new ToolInputError(onizlemeMetin(dil).red.zaman);
+    if (ctx.signal?.aborted) throw new KartReddi(onizlemeMetin(dil).red.zaman);
   }
   const records = built.reduce((n, b, i) => n + stepRecords(steps[i].name, b.args, b.before), 0);
   const shape = checkPlan(built, { undoable: (b) => b.card.undoable }, records);
@@ -177,7 +180,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
   const keyed = steps.map((st, i) => ({ name: st.name, args: built[i].args, keys: built[i].keys, reads: built[i].reads }));
   const clash = planClash(keyed);
   if (clash) throw new ToolInputError(clashMessage(clash));
-  if (ctx.signal?.aborted) throw new ToolInputError(onizlemeMetin(dil).red.zaman);
+  if (ctx.signal?.aborted) throw new KartReddi(onizlemeMetin(dil).red.zaman);
   const reads = planReads(keyed);
   const stepCards: OpPlanStepCard[] = built.map((b, i) => ({
     ...b.card,

@@ -237,7 +237,7 @@ export function PanelAssistant({
   useEffect(() => {
     if (busy || !convId || messages === initialMessages.current) return;
     const store = localStore();
-    saveHistory(store, userId, upsertConversation(loadHistory(store, userId), convId, messages, new Date(), dil));
+    saveHistory(store, userId, upsertConversation(loadHistory(store, userId, dil), convId, messages, new Date(), dil));
   }, [userId, convId, messages, busy, dil]);
 
   // Açılınca: durum (anahtar, ayar, bugün kalan) sorulur; kapalı ya da sınırdaysa her açılışta yeniden (gece yarısı açılır)
@@ -541,7 +541,7 @@ export function PanelAssistant({
    * ekrandan sessizce kalkmasın, aynı iş için ikinci kart hazırlanmasın.
    */
   const retry = () => {
-    const at = messages.findLastIndex((m) => m.role === "user");
+    const at = messages.findLastIndex((x) => x.role === "user");
     if (at < 0 || busy) return;
     void send(messages[at].text, messages.slice(0, at), { deep: messages[at].deep === true });
   };
@@ -571,7 +571,7 @@ export function PanelAssistant({
   };
 
   const showHistory = () => {
-    setHistory(loadHistory(localStore(), userId));
+    setHistory(loadHistory(localStore(), userId, dil));
     setView((v) => (v === "history" ? "chat" : "history"));
   };
 
@@ -587,7 +587,7 @@ export function PanelAssistant({
 
   const deleteConversation = (c: Conversation) => {
     const store = localStore();
-    const list = removeConversation(loadHistory(store, userId), c.id);
+    const list = removeConversation(loadHistory(store, userId, dil), c.id);
     saveHistory(store, userId, list);
     setHistory(list);
     // Açık sohbet silindiyse ekrandan da gider (yoksa sıradaki yanıtta yeniden yazılırdı)
@@ -644,7 +644,7 @@ export function PanelAssistant({
   const deepAllowed = !gate || gate.left >= ASSISTANT_DEEP_WEIGHT;
   const warning = tooLong || lowLeft;
   /** Yeniden sor yalnız son yanıtta; kapı açık, yanıt bitmiş ve yanıtta onay kartı yokken */
-  const canRetry = (i: number) => i === messages.length - 1 && !blocked && !busy && !messages[i]?.cards?.length && messages.some((m) => m.role === "user");
+  const canRetry = (i: number) => i === messages.length - 1 && !blocked && !busy && !messages[i]?.cards?.length && messages.some((x) => x.role === "user");
 
   return (
     <>

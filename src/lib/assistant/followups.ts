@@ -36,10 +36,14 @@ function partialOpenAt(text: string): number {
  * misin", "kaydedebilir misiniz"). Edilgen ve üçüncü kişi soruları geçer ("nasıl kaydedilir?", "ne eklendi?", "fark
  * yapar mı?", "ödemem lazım").
  */
+// dil-sabit: söz tanıma
 const ACTION_STEMS = "yap|ekle|sil|değiştir|güncelle|işaretle|onayla|kapat|öde|ayarla|kaydet|kayded|düzelt|düzenle|gönder|aktar|taşı|iptal et|iptal ed|artır|azalt|düşür|sıfırla|tamamla|ertele|oluştur";
+// dil-sabit: söz tanıma
 const IMPERATIVE = "|ın|in|un|ün|yın|yin|yun|yün|ınız|iniz|yınız|yiniz|alım|elim|yalım|yelim|sana|sene";
+// dil-sabit: söz tanıma
 const REQUEST = "ar|er|ır|ir|ur|ür|r|abilir|ebilir|yabilir|yebilir";
 const ACTION = new RegExp(
+  // dil-sabit: söz tanıma
   `(?<!\\p{L})(?:${ACTION_STEMS})(?:(?:${IMPERATIVE})(?:\\s+(?:mı|mi))?|(?:${REQUEST})\\s+(?:mı|mi|mu|mü)(?:sın|sin|sun|sün|sınız|siniz|sunuz|sünüz))(?!\\p{L})`,
   "iu",
 );

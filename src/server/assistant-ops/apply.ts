@@ -441,7 +441,7 @@ const shiftCells: OpApplier<ShiftArgs, { cells: string[] }> = {
   async undo(args, before, data, ctx) {
     const m = sonucMetin(ctx.dil ?? "tr").vardiya;
     const { cells } = shiftUndo.parse(data);
-    const now = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c));
+    const now = (await personCells(args.branchId, args.monday, args.ref)).map((c) => formatShiftCell(c, "tr"));
     if (now.some((c, i) => c !== cells[i])) return fail(m.kisiDegismis);
     const r = await writeWeek(args, before.cells, cells, ctx.dil);
     return notOk(r) ? r : { ok: true, message: m.geriAlindi };
@@ -501,6 +501,7 @@ const shiftBatch: OpApplier<BatchArgs, BatchBefore> = {
     if (rows.some((x) => now(x.ref).some((c, i) => c !== x.cells[i]))) return fail(m.degismis);
     const was = new Map(before.rows.map((r) => [r.ref, r.cells]));
     const name = new Map(args.rows.map((r) => [r.ref, r.name]));
+    // dil-sabit: işlem geçmişi satırı
     const r = await writeRows(args.branchId, args.monday, rows.map((x) => ({ ref: x.ref, name: name.get(x.ref) ?? "Kişi", cells: was.get(x.ref) ?? EMPTY_WEEK, seen: x.cells })), ctx.dil);
     if (notOk(r)) return r;
     // Yazım tutmamış ve hafta zaten kartın gördüğü gibi (doğrulama söyledi): geri yazılacak bir şey yok

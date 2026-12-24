@@ -15,14 +15,14 @@ const doneNote = (reason: AssistantDone, dil: Dil): string | undefined => (sohbe
 
 /** Yanıt hatayla bitti. `keepText`: o ana kadar gelen metin kalır (rette atılır) */
 export function failReply(m: ChatMessage, message: string, keepText = true): ChatMessage {
-  const body = keepText ? splitFollowups(m.text).body : "";
+  const body = keepText ? splitFollowups(m.text, false, "tr").body : "";
   // Hatayla biten tur sonraki isteğe gitmez: seçeneği dokununca asistan neyin sorulduğunu bilmezdi, düğmeler kalkar
   return { ...m, text: body, failed: !keepText || !body.trim(), note: message, question: undefined };
 }
 
 /** Kullanıcı Durdur'a bastı: metin gelmediyse tur başarısız sayılır ve sorunun düğmeleri kalkar */
 export function stopReply(m: ChatMessage, dil: Dil = "tr"): ChatMessage {
-  const body = splitFollowups(m.text).body;
+  const body = splitFollowups(m.text, false, "tr").body;
   return { ...m, text: body, note: sohbetMetin(dil).bitis.aborted, ...(body.trim() ? {} : { failed: true, question: undefined }) };
 }
 
@@ -72,7 +72,7 @@ export function restoreMessages(v: unknown, dil: Dil = "tr"): ChatMessage[] {
       const followups = m.role === "assistant" ? restoreFollowups(m.followups, dil) : undefined;
       const question = m.role === "assistant" ? restoreQuestion(m.question) : undefined;
       // Takip bloğu yarım kalmış bir metin (sayfa akış sürerken yenilendi) bloksuz geri gelir
-      const text = m.role === "assistant" ? splitFollowups(m.text).body : m.text;
+      const text = m.role === "assistant" ? splitFollowups(m.text, false, "tr").body : m.text;
       return {
         role: m.role,
         text,

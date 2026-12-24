@@ -133,6 +133,7 @@ export function kalanSure(sn: number): string {
 }
 
 /** Görüşme açılınca İngilizce görende ajana giden bağlam (yalnız model okur; kişiye ait bilgi yok) */
+// dil-sabit: ajan okur
 export const YANIT_DILI_BAGLAMI = "Kullanıcının paneli İngilizce: bu görüşmedeki bütün yanıtlarını İngilizce ver (British English). Ürün ve kişi adlarını çevirme.";
 
 /** Araç sonucu kartının adı (bu kanalın araçları ve istemci araçları; bilinmeyen ad olduğu gibi) */
