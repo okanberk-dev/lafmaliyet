@@ -95,6 +95,8 @@ gelinse de cihazın dilindedir. Kalanlar:
 2. Reçete defteri çevrilmedi: dili İngilizce seçilen Türk lirası kafesinde ekran kapısı kapalı (`src/lib/dil/ev-ekranlari.ts`). Çevrilince
    liste boşaltılır; testi arar.
 
+**Yapılıyor: Panel asistanının penceresi ve onay kartları iki dilde (W13a).** Dışarıdan Claude bağlantısının talimat ve araç metinleri sonraki dilim (W13b).
+
 **Birleşti (24 Aralık): A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
 yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;
 kapalıyken dosya bayt bayt aynı. Ürün formu fiyat düşürülünce eski fiyatı liste fiyatına yazmayı önerir. Kural
