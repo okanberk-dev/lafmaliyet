@@ -12,7 +12,7 @@ import { haftalikDurumMetin } from "@/lib/weekly/durum-metin";
 import { weeklyPreviewNote } from "@/lib/notify-recipients";
 import { KAPSAM_METINLERI, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
-import { istekDili } from "@/server/dil";
+import { iletiDiliOf, istekDili } from "@/server/dil";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { renderWeekly } from "@/server/notify/weekly-template";
 import { isEmailConfigured } from "@/server/notify/resend";
@@ -50,19 +50,20 @@ export async function saveWeeklyEnabled(enabled: boolean) {
 export async function previewWeekly() {
   return attempt(async () => {
     const me = await requireAdmin("sube");
-    const [branch, dil] = await Promise.all([selectedBranchRow(), istekDili()]);
+    // Önizleme gidecek e-postanın dilinde: bakan yöneticinin iletilerinin dili
+    const [branch, dil, epostaDili] = await Promise.all([selectedBranchRow(), istekDili(), iletiDiliOf(me.id)]);
     if (branch && !anaParaSubesi(branch)) {
       if (!tillBranches([branch]).length) throw new UserError(dilli(odemelerHata, (m) => m.haftalikOzetYok(branch.name)));
-      const { summary, allFailed } = await buildForeignWeekly(new Date(), branch, { budgetMs: 6_000 });
+      const { summary, allFailed, ozetDilde } = await buildForeignWeekly(new Date(), branch, { budgetMs: 6_000 });
       if (allFailed) throw new UserError(WEEKLY_ALL_FAILED_TEXT);
-      const { subject, html } = renderWeekly(summary, { today: summary.week.day, sube: branch.name, marka: epostaMarkasi(branch) });
+      const { subject, html } = renderWeekly(await ozetDilde(epostaDili), { today: summary.week.day, sube: branch.name, marka: epostaMarkasi(branch), dil: epostaDili });
       return { subject, html, items: summary.items.length, failed: summary.failed.map((f) => haftalikDurumMetin(dil).kaynak[f]), empty: summary.items.length === 0, note: weeklyPreviewNote(branch.name, true, dil) };
     }
     // İşletme geneli özet Türk lirası şubelerinin hepsini ve işletme genelini taşır: şubelerle sınırlı yönetici yalnız onlar onunsa
     if (!yoneticiSubeyiGorur(me, null)) throw new UserError(KAPSAM_METINLERI.tr.API);
-    const { summary, allFailed } = await buildWeekly(new Date(), { budgetMs: 6_000 });
+    const { summary, allFailed, ozetDilde } = await buildWeekly(new Date(), { budgetMs: 6_000 });
     if (allFailed) throw new UserError(WEEKLY_ALL_FAILED_TEXT);
-    const { subject, html } = renderWeekly(summary, { today: summary.week.day });
+    const { subject, html } = renderWeekly(await ozetDilde(epostaDili), { today: summary.week.day, dil: epostaDili });
     return { subject, html, items: summary.items.length, failed: summary.failed.map((f) => haftalikDurumMetin(dil).kaynak[f]), empty: summary.items.length === 0, note: weeklyPreviewNote(branch?.name ?? null, false, dil) };
   });
 }

@@ -97,7 +97,7 @@ test("kalan kuralı tek yerde (K3): src/lib/cari dışında Paraşüt'ün kalan�
   }
   // Ödemeler, zil, sabah e-postası, nakit planı ve haftalık özet faturanın kalanını aynı kalemden okur
   assert.match(read("src/lib/reminders.ts"), /amount: openBalance\(\{ \.\.\.inv, unpaid: true \}\)/);
-  assert.match(read("src/server/weekly/collect.ts"), /loadUpcoming\(ctx\.today\)/);
+  assert.match(read("src/server/weekly/collect.ts"), /loadUpcoming\(ctx\.today, \{ dil: ctx\.dil \}\)/);
   const digest = body(read("src/server/notify/digest.ts"), "export async function loadUpcoming(");
   assert.match(digest, /allocated: s\.invoices\.allocated,\s*ledgerBase: s\.invoices\.ledgerBase,/);
 });

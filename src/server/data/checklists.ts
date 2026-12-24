@@ -106,8 +106,8 @@ export function loadRunView(templateId: number, day: string, now: Date = new Dat
 }
 
 /** Geçmiş: personel yalnız kendi doldurabildiği listeleri, listenin personele açıldığı günden görür (aralık çağıranın) */
-export async function loadChecklistHistory(from: string, to: string, role: "admin" | "staff", now: Date = new Date()) {
-  return store.loadHistory(getDb(), from, to, role, await listCtxOf(now));
+export async function loadChecklistHistory(from: string, to: string, role: "admin" | "staff", now: Date = new Date(), dil: Dil = "tr") {
+  return store.loadHistory(getDb(), from, to, role, { ...(await listCtxOf(now)), dil });
 }
 
 /** İlk kontrol listesi günü, seçili şubenin (şube ayrımı; "Tümü"de işletmenin) */

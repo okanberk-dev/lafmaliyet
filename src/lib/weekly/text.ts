@@ -24,6 +24,7 @@ import {
   type WeeklySummary,
 } from "./core";
 import { haftalikDurumMetin } from "./durum-metin";
+import { haftalikEpostaMetin } from "./haftalik-eposta-metin";
 
 export const SOURCE_LABELS: Record<WeeklySource, string> = haftalikDurumMetin.tr.kaynak;
 
@@ -31,30 +32,32 @@ const dayOf = (d: string) => Number(d.slice(8, 10));
 const monthOf = (d: string) => MONTH_NAMES[Number(d.slice(5, 7)) - 1];
 
 /** "19–25 Ekim", "26 Ekim – 1 Kasım", "28 Aralık 2026 – 3 Ocak 2027" */
-export function weekRangeText(from: string, to: string): string {
+export function weekRangeText(from: string, to: string, dil: Dil = "tr"): string {
+  if (dil === "en") return from.slice(0, 4) === to.slice(0, 4) ? tarihEN.aralik(from, to) : `${dayOf(from)} ${tarihEN.ayYil(from)} – ${dayOf(to)} ${tarihEN.ayYil(to)}`;
   if (from.slice(0, 7) === to.slice(0, 7)) return `${dayOf(from)}–${dayOf(to)} ${monthOf(to)}`;
   if (from.slice(0, 4) === to.slice(0, 4)) return `${dayOf(from)} ${monthOf(from)} – ${dayOf(to)} ${monthOf(to)}`;
   return `${dayOf(from)} ${monthOf(from)} ${from.slice(0, 4)} – ${dayOf(to)} ${monthOf(to)} ${to.slice(0, 4)}`;
 }
 
 /** Geçen haftanın cirosu önceki haftaların ortalamasına göre: "önceki 4 haftaya göre %12 az", %2'den az farkta "aynı" */
-export function trendText(last: number, avg: number): string {
+export function trendText(last: number, avg: number, dil: Dil = "tr"): string {
+  const m = haftalikEpostaMetin(dil);
   const d = avg > 0 ? (last - avg) / avg : 0;
-  if (Math.abs(d) < 0.02) return "önceki 4 haftayla aynı";
-  return `önceki 4 haftaya göre %${Math.round(Math.abs(d) * 100)} ${d < 0 ? "az" : "fazla"}`;
+  if (Math.abs(d) < 0.02) return m.egilimAyni;
+  return m.egilim(Math.round(Math.abs(d) * 100), d < 0);
 }
 
 const SUBJECT_MAX = 150;
-const QUIET = "bu hafta dikkat isteyen bir şey yok";
 
 /**
  * Konu: "Haftalık özet: <ilk madde> · +4 madde"; maddesizse "Haftalık özet: bu hafta dikkat isteyen bir şey yok";
  * örnekte başta "Örnek · ". En çok 150 karakter: uzun başlık kısalır ("…"), madde sayısı kalır.
  */
-export function subjectOf(s: Pick<WeeklySummary, "items">, sample = false): string {
-  const head = `${sample ? "Örnek · " : ""}Haftalık özet: `;
-  if (!s.items.length) return `${head}${QUIET}`;
-  const tail = s.items.length > 1 ? ` · +${s.items.length - 1} madde` : "";
+export function subjectOf(s: Pick<WeeklySummary, "items">, sample = false, dil: Dil = "tr"): string {
+  const m = haftalikEpostaMetin(dil);
+  const head = `${sample ? m.ornek : ""}${m.konuBasi}`;
+  if (!s.items.length) return `${head}${m.konuSakin}`;
+  const tail = s.items.length > 1 ? m.konuDaha(s.items.length - 1) : "";
   let title = s.items[0].title;
   const room = SUBJECT_MAX - head.length - tail.length;
   if (title.length > room) title = `${title.slice(0, room - 1).trimEnd()}…`;
@@ -62,13 +65,13 @@ export function subjectOf(s: Pick<WeeklySummary, "items">, sample = false): stri
 }
 
 /** E-postanın başlığı */
-export function headlineOf(s: Pick<WeeklySummary, "items">): string {
-  return s.items.length ? `Bu hafta bakmanız gereken ${s.items.length} konu` : "Bu hafta dikkat isteyen bir şey yok";
+export function headlineOf(s: Pick<WeeklySummary, "items">, dil: Dil = "tr"): string {
+  return haftalikEpostaMetin(dil).baslik(s.items.length);
 }
 
 /** "Bu hafta okunamadı: nakit planı, karaoke doluluğu."; okunamayan yoksa null */
-export function failedText(failed: readonly WeeklySource[]): string | null {
-  return failed.length ? `Bu hafta okunamadı: ${failed.map((f) => SOURCE_LABELS[f]).join(", ")}.` : null;
+export function failedText(failed: readonly WeeklySource[], dil: Dil = "tr"): string | null {
+  return failed.length ? haftalikEpostaMetin(dil).okunamadi(failed.map((f) => haftalikDurumMetin(dil).kaynak[f]).join(", ")) : null;
 }
 
 /** Kayıt yazmadan biten adımın (job_runs) nedeni; listede olmayan kod (gitti, kapalı) durum satırını değiştirmez */

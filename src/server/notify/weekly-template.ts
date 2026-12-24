@@ -6,18 +6,17 @@
  */
 
 import { button, C, callout, emailShell, esc, FONT, heading, para, TABLE } from "@/lib/email-kit";
-import { MARKA_ADI, type EpostaMarkasi } from "@/lib/eposta-marka";
+import type { Dil } from "@/lib/dil";
+import { markaAdi, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { longDateTR } from "@/lib/reminders";
 import type { WeeklyItem, WeeklySummary } from "@/lib/weekly/core";
+import { haftalikEpostaMetin } from "@/lib/weekly/haftalik-eposta-metin";
 import { failedText, headlineOf, subjectOf, weekRangeText } from "@/lib/weekly/text";
 
 import { APP_URL } from "./digest-template";
 
 /** E-postanın alt notu (kabuğun alıcı notunun yerine) */
-export const WEEKLY_FOOTER = "Bu özet her pazartesi panel yöneticilerine gider. Kapatmak için: Ödemeler › E-posta bildirimleri › Haftalık özet.";
-export const WEEKLY_NOTE = "Maddeler kasanıza etkisine göre sıralandı; ≈ işaretli tutarlar tahmindir.";
-const QUIET_LINE = "Paneldeki kontrollerde bu hafta öne çıkan bir şey yok.";
-const SAMPLE_LINE = "Bu bir örnektir; asıl özet pazartesi sabahı gider.";
+export const WEEKLY_FOOTER = haftalikEpostaMetin.tr.altNot;
 
 /**
  * Bağlantı yalnız panelin bir yolu olabilir (harf, rakam, tire; sorgu ve # serbest); başka her adres panelin girişine
@@ -46,18 +45,20 @@ function itemRow(item: WeeklyItem, i: number): string {
 </tr>`;
 }
 
-export function renderWeekly(s: WeeklySummary, o: { today: string; sample?: boolean; sube?: string; marka?: EpostaMarkasi }): { subject: string; html: string; text: string } {
+export function renderWeekly(s: WeeklySummary, o: { today: string; sample?: boolean; sube?: string; marka?: EpostaMarkasi; dil?: Dil }): { subject: string; html: string; text: string } {
   const sample = Boolean(o.sample);
-  const range = weekRangeText(s.week.lastFrom, s.week.lastTo);
+  const dil = o.dil ?? "tr";
+  const m = haftalikEpostaMetin(dil);
+  const range = weekRangeText(s.week.lastFrom, s.week.lastTo, dil);
   // Yabancı para birimli şubenin ayrı özeti (PN09): konu ve üst satır şubenin adıyla başlar (Türk lirası özeti değişmez)
   const subePrefix = o.sube ? `${o.sube}: ` : "";
-  const subject = `${subePrefix}${subjectOf(s, sample)}`;
-  const headline = headlineOf(s);
+  const subject = `${subePrefix}${subjectOf(s, sample, dil)}`;
+  const headline = headlineOf(s, dil);
   const n = s.items.length;
-  const preheader = n ? `${range} · ${n} konu` : `${range} · dikkat isteyen bir şey yok`;
-  const failed = failedText(s.failed);
-  const note = [n ? WEEKLY_NOTE : null, failed].filter(Boolean).join(" ");
-  const eyebrow = `${sample ? "Örnek · " : ""}Haftalık özet · ${o.sube ? `${o.sube} · ` : ""}${range}`;
+  const preheader = m.onIzleme(range, n);
+  const failed = failedText(s.failed, dil);
+  const note = [n ? m.siraNotu : null, failed].filter(Boolean).join(" ");
+  const eyebrow = `${sample ? m.ornek : ""}${m.ad} · ${o.sube ? `${o.sube} · ` : ""}${range}`;
   const panel = `${APP_URL}/panel`;
 
   // Sakin hafta yeşil kutuda; bir kaynak okunamadıysa nötr (okunamayan turuncu kutuda ayrıca söylenir). Haftanın
@@ -65,13 +66,13 @@ export function renderWeekly(s: WeeklySummary, o: { today: string; sample?: bool
   const linesHtml = s.lines.map((l, i) => `<div style="margin-top:${i ? 8 : 0}px">${esc(l)}</div>`).join("");
   const cardHtml = [
     heading(headline, { eyebrow }),
-    sample ? callout("warn", [SAMPLE_LINE], { top: 18 }) : "",
-    n ? "" : callout(failed ? "neutral" : "good", [QUIET_LINE], { top: 18 }),
+    sample ? callout("warn", [m.ornekNotu], { top: 18 }) : "",
+    n ? "" : callout(failed ? "neutral" : "good", [m.sakin], { top: 18 }),
     s.lines.length ? callout("neutral", [], { html: linesHtml, top: sample || !n ? 10 : 18 }) : "",
     n ? `<table ${TABLE} style="border-collapse:collapse;margin-top:24px">${s.items.map(itemRow).join("\n")}</table>` : "",
-    n ? para(WEEKLY_NOTE, { top: 6, muted: true, size: 13 }) : "",
+    n ? para(m.siraNotu, { top: 6, muted: true, size: 13 }) : "",
     failed ? callout("warn", [failed], { top: n ? 14 : 10 }) : "",
-    button(panel, "Paneli aç", { top: 28 }),
+    button(panel, m.ac, { top: 28 }),
   ]
     .filter(Boolean)
     .join("\n");
@@ -79,23 +80,24 @@ export function renderWeekly(s: WeeklySummary, o: { today: string; sample?: bool
   const html = emailShell({
     subject,
     preheader,
-    brandSubHtml: "Haftalık özet",
-    dateLabel: longDateTR(o.today),
+    brandSubHtml: m.ad,
+    dateLabel: longDateTR(o.today, dil),
     cardHtml,
-    footer: WEEKLY_FOOTER,
+    footer: m.altNot,
     marka: o.marka,
+    dil,
   });
 
   const text = [
-    `${MARKA_ADI[o.marka ?? "laffogato"]} · ${eyebrow}`,
+    `${markaAdi(o.marka ?? "laffogato", dil)} · ${eyebrow}`,
     subject,
-    ...(sample ? [SAMPLE_LINE] : []),
-    ...(n ? [] : [QUIET_LINE]),
+    ...(sample ? [m.ornekNotu] : []),
+    ...(n ? [] : [m.sakin]),
     ...(s.lines.length ? ["", ...s.lines] : []),
     ...s.items.flatMap((item, i) => ["", `${i + 1}. ${item.title}`, ...(item.detail ? [`   ${item.detail}`] : []), `   ${item.action}: ${weeklyUrl(item.href)}`]),
     ...(note ? ["", note] : []),
     "",
-    `Paneli aç: ${panel}`,
+    `${m.ac}: ${panel}`,
   ].join("\n");
 
   return { subject, html, text };

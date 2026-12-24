@@ -114,7 +114,7 @@ test("haftalık özet: 'ay sonu tahmini' kaynağı, nakitten sonra; toplayıcı 
   const body = collect.slice(collect.indexOf("const aySonu: Collector"), collect.indexOf("const kasa: Collector"));
   assert.match(body, /source: "ay-sonu"/);
   assert.match(body, /aySonuOf\(await ctx\.model\(\), \{ today: ctx\.today, target: null \}\)/);
-  assert.match(body, /aySonuWeekly\(a\)/);
+  assert.match(body, /aySonuWeekly\(a, ctx\.dil\)/);
   // Seçim: lira değerli madde; eşit tutarda nakitten sonra, zamdan önce
   const item = (source: WeeklySource, tlv: number): WeeklyItem => ({ key: `${source}:x`, source, title: source, detail: null, tl: tlv, href: "/panel", action: "Bak" });
   const none = { sentToday: new Set<string>(), seenBefore: new Set<string>(), lastWeek: new Set<string>() };

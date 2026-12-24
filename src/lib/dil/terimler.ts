@@ -28,7 +28,7 @@ ad affogato alarm an anthropic art attributes authenticator bar barista batch be
 disk drive eats fa false fire go google haccp happy hello her hex home hour http https iban in influencer inspector instagram internet jobs karaoke
 kenya kg kilo kilogram latin latte localhost lock log mac mar market may metre metropol microsoft migros mm mode model neon net netplwiz no normal not
 null ok online openssl panel param part password pay per pesa pin plan platform pluxee port post production program rand redis ref resend salon salt
-say story time run settings logs
+say story time run settings logs lira
 self set setcard shift shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber update upstash vercel web
 webhook xls xlsx
 spam form ml model resend

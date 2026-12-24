@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe, mock, test } from "node:test";
 
 import { and, eq, like } from "drizzle-orm";
 
@@ -286,5 +286,53 @@ describe("iletiler alıcının dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_
     });
     assert.match(alan(sistem, FIRMA)[0].subject, /^L'Affogato · Veritabanı/);
     ingilizceIleti("kota uyarısı", alan(sistem, SECEN)[0]);
+  });
+
+  // ---------------------------------------------------------------- Haftalık özet
+
+  test("haftalık özet: yöneticiye kendi dilinde; biri reddedilirse ertesi gün yalnız o dil gider; kayıt ve geçmiş Türkçe", async () => {
+    const { runWeeklyStep, sendWeeklySampleTo } = await import("../src/server/weekly/send");
+    const ortam = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = "production";
+    const gun = (d: string) => new Date(`${d}T08:10:00+03:00`);
+    const kos = (d: string) => {
+      mock.timers.setTime(gun(d).getTime());
+      return gidenler(() => runWeeklyStep(gun(d), { deadlineAt: Date.now() + 52_000 }));
+    };
+    const firmanin = (mails: typeof o.giden) => mails.filter((m) => !/^Nairobi: /.test(m.subject));
+    const subenin = (mails: typeof o.giden) => mails.filter((m) => /^Nairobi: /.test(m.subject));
+    try {
+      const pzt = await duser(true, () => kos("2026-11-30"));
+      assert.deepEqual(firmanin(pzt).map((m) => m.to.includes(SAHIP)), [true], "Türkçesi gitti, İngilizcesi reddedildi");
+      assert.match(firmanin(pzt)[0].subject, /^Haftalık özet: /);
+      assert.ok(!firmanin(pzt)[0].to.includes(MAGAZANIN), "işletme geneli özet yalnız işletme geneli onun olana");
+      const sali = await kos("2026-12-01");
+      const [en, ...baska] = firmanin(sali);
+      assert.equal(baska.length, 0);
+      assert.deepEqual(en.to, [SECEN], "salı yalnız almamış olan");
+      assert.match(en.html, /<html lang="en"/);
+      assert.match(en.subject, /^Weekly summary: /);
+      assert.match(en.text, /This summary|Open the panel: /);
+      // Mağazanın özeti: mağazaya bağlı yönetici ve İngilizce seçen İngilizce, sahip Türkçe
+      assert.deepEqual(subenin(pzt).map((m) => m.to.includes(SAHIP)), [true]);
+      const [magaza] = subenin(sali);
+      assert.deepEqual([...magaza.to].sort(), [MAGAZANIN, SECEN].sort());
+      ingilizceIleti("mağazanın haftalık özeti", magaza);
+      assert.match(magaza.subject, /^Nairobi: Weekly summary: /);
+      assert.deepEqual(await kos("2026-12-02"), [], "hafta kapandı");
+      const kayit = await o.db.select({ subject: s.notificationLog.subject, ok: s.notificationLog.ok }).from(s.notificationLog).where(like(s.notificationLog.key, "haftalik%"));
+      assert.equal(kayit.length, 2);
+      for (const k of kayit) assert.ok(k.ok && /Haftalık özet: /.test(k.subject ?? ""), JSON.stringify(k));
+      // Örnek: tıklayanın dilinde, kaydı Türkçe
+      const [secen] = await o.db.select().from(s.users).where(eq(s.users.email, SECEN));
+      const [ornek] = await gidenler(async () => assert.ok((await sendWeeklySampleTo(secen as never, gun("2026-12-02"))).ok));
+      assert.match(ornek.subject, /^Sample · Weekly summary: /);
+      const [ornekKaydi] = await o.db.select({ subject: s.notificationLog.subject }).from(s.notificationLog).where(like(s.notificationLog.key, "haftalik-ornek:%"));
+      assert.match(ornekKaydi.subject ?? "", /^Örnek · Haftalık özet: /);
+    } finally {
+      mock.timers.setTime(SIMDI.getTime());
+      if (ortam === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = ortam;
+    }
   });
 });

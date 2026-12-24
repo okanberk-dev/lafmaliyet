@@ -22,7 +22,10 @@ import { productLabel } from "@/lib/waste";
 import { OZET_TABANI_GROUP } from "@/lib/branch-settings/groups";
 import { ozetTabaniOf, parseWeeklyHistory, selectItems, VARSAYILAN_OZET_TABANI, weekInfo, WEEKLY_HISTORY_KEY, type OzetTabani, type WeekInfo, type WeeklyItem, type WeeklySource, type WeeklySummary } from "@/lib/weekly/core";
 import { cashItem, checklistDayOf, checklistItem, commissionItems, karaokeItem, kasaItemPara, posPriceItem, salesLinePara, stockItem, wasteCost, wasteItem, zamItem, type KomisyonCand } from "@/lib/weekly/items";
+import { haftalikEpostaMetin } from "@/lib/weekly/haftalik-eposta-metin";
 import { haftalikGecmisAnahtari, haftalikHaberAnahtari, haftalikKaynakAcik, yabanciOzetGruplari, type OzetSubesi } from "@/lib/ozet-para";
+import type { Dil } from "@/lib/dil";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
 import type { ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
 import { withBranchScope } from "@/server/branch-scope";
@@ -54,6 +57,8 @@ import { activeDigestRecipients, sendableRecipients } from "@/server/notify/reci
 
 interface WeeklyCtx {
   now: Date;
+  /** Maddelerin dili (docs/BILDIRIMLER.md › Alıcının dili): seçim, anahtar ve lira değeri dilden bağımsız */
+  dil: Dil;
   /** İş günü (businessDate; sabah 08:00'de bugün) */
   today: string;
   week: WeekInfo;
@@ -100,11 +105,11 @@ const zam: Collector = {
       zamItem({
         basisMonth: pa.loss.basis?.month ?? null,
         actionable: pa.actionable.length,
-        title: priceAlert(pa.changes, pa.actionable, undefined, ANA_PARA_BICIMI)?.title ?? "",
+        title: priceAlert(pa.changes, pa.actionable, undefined, ctx.dil === "tr" ? ANA_PARA_BICIMI : paraDilde(ANA_PARA_BICIMI, ctx.dil), ctx.dil)?.title ?? "",
         products: pa.loss.products
           .filter((p) => actionable.has(p.productId) && p.monthly > 0)
           .map((p) => ({ productId: p.productId, name: p.name, monthly: p.monthly, drivers: p.drivers.map((d) => ({ ingredientId: d.ingredientId, name: d.name, monthly: d.monthly })) })),
-      }),
+      }, ctx.dil),
     );
   },
 };
@@ -115,15 +120,15 @@ const nakit: Collector = {
   timeoutMs: 4_000,
   async run(ctx) {
     // Planın bugünü özetin iş günü (sabah işinde aynı gün; ayrıca verilir: tek saat okunsun)
-    const [model, upcoming] = await Promise.all([ctx.model(), loadUpcoming(ctx.today)]);
+    const [model, upcoming] = await Promise.all([ctx.model(), loadUpcoming(ctx.today, { dil: ctx.dil })]);
     const { plan } = await loadCashPlan(model, upcoming);
     const n = plan.firstNegative;
     return one(
       cashItem({
         today: plan.today,
         opening: plan.opening ? { staleDays: plan.opening.staleDays } : null,
-        firstNegative: n ? { date: n.date, balance: n.balance, top: n.top.map((l) => ({ title: lineLabel(l), amount: l.amount })) } : null,
-      }),
+        firstNegative: n ? { date: n.date, balance: n.balance, top: n.top.map((l) => ({ title: lineLabel(l, ctx.dil), amount: l.amount })) } : null,
+      }, ctx.dil),
     );
   },
 };
@@ -138,7 +143,7 @@ const aySonu: Collector = {
   timeoutMs: 4_000,
   async run(ctx) {
     const a = aySonuOf(await ctx.model(), { today: ctx.today, target: null });
-    const w = a ? aySonuWeekly(a) : null;
+    const w = a ? aySonuWeekly(a, ctx.dil) : null;
     return one(w ? { ...w, source: "ay-sonu" } : null);
   },
 };
@@ -202,21 +207,21 @@ const kasa: Collector = {
           rows: till[0].filter((r) => r.date >= addDays(ctx.week.lastFrom, -28) && r.date <= ctx.week.lastTo),
           branches: tills.map((b) => ({ id: b.id, name: b.name, openedOn: b.openedOn })),
           switchDays: till[1],
-        })
+        }, ctx.dil)
       : null;
-    return { ...one(kasaItemPara({ para: ctx.para, taban: ctx.taban.madde, week: ctx.week, reports: rows, carryMismatch: carry, lateEdits: late, photoDiffs: photo })), lines: line ? [line] : [] };
+    return { ...one(kasaItemPara({ para: ctx.para, taban: ctx.taban.madde, week: ctx.week, reports: rows, carryMismatch: carry, lateEdits: late, photoDiffs: photo }, ctx.dil)), lines: line ? [line] : [] };
   },
 };
 
 /** Komisyonun uyarısından lira değeri (beklenen − gelen, %6'nın üstü, komisyon dışı kalemler) */
-function commissionCand(report: CommissionReport, a: CommissionAlert): KomisyonCand | null {
+function commissionCand(report: CommissionReport, a: CommissionAlert, dil: Dil): KomisyonCand | null {
   const [, channel, month] = a.key.split(":");
   if (!month) return null;
   const base = { alertKey: a.key, kind: a.kind, month, href: a.href, due: null, rate: null, lineText: null };
   if (channel === "yemek-kartlari") {
     const g = groupOf(report, "meal", month);
     if (!g || g.rate === null || g.zTotal === null) return null;
-    return { ...base, label: "Yemek kartları", group: true, tl: g.feesTotal - MEAL_LIMIT * g.zTotal, rate: g.rate };
+    return { ...base, label: haftalikEpostaMetin(dil).komisyon.yemekKartlari, group: true, tl: g.feesTotal - MEAL_LIMIT * g.zTotal, rate: g.rate };
   }
   if (!isChannelKey(channel)) return null;
   const r = rowOf(report, channel, month);
@@ -239,10 +244,10 @@ const komisyon: Collector = {
     // İşletme geneli (haftalık özet seçiciden bağımsız; docs/SUBE.md)
     // şube-ayrımı: eposta.firma
     const report = buildCommissionReport(await withBranchScope(ALL_BRANCHES, () => loadCommissionInput({ resolveNames: false, today: ctx.today })));
-    const cands = commissionAlerts(report, ctx.today, Infinity)
-      .map((a) => commissionCand(report, a))
+    const cands = commissionAlerts(report, ctx.today, Infinity, ctx.dil)
+      .map((a) => commissionCand(report, a, ctx.dil))
       .filter((c): c is KomisyonCand => c !== null);
-    return { items: commissionItems(cands) };
+    return { items: commissionItems(cands, ctx.dil) };
   },
 };
 
@@ -274,7 +279,7 @@ const kasaFiyat: Collector = {
           perMonth: basis ? (sold.get(p.productId) ?? 0) * basis.basis.scale : null,
         })),
         kasa: scope.kasa,
-      });
+      }, ctx.dil);
       if (!item) return [];
       return [scope.name ? { ...item, key: `${item.key}-${scope.branchId}`, title: `${scope.name}: ${item.title}` } : item];
     });
@@ -295,10 +300,10 @@ const zayi: Collector = {
     const nameOf = (e: { productId: number | null; ingredientId: number | null; name?: string }) => {
       const p = e.productId !== null ? model.productById.get(e.productId) : undefined;
       if (p) return productLabel(p);
-      return (e.ingredientId !== null ? model.ingById.get(e.ingredientId)?.name : undefined) ?? e.name ?? "Kayıt";
+      return (e.ingredientId !== null ? model.ingById.get(e.ingredientId)?.name : undefined) ?? e.name ?? haftalikEpostaMetin(ctx.dil).zayi.kayit;
     };
     const entries = model.countedWaste.filter((e) => e.date >= from && e.date <= ctx.week.lastTo).map((e) => ({ date: e.date, name: nameOf(e), cost: wasteCost(model, e) }));
-    return one(wasteItem({ week: ctx.week, entries }));
+    return one(wasteItem({ week: ctx.week, entries }, ctx.dil));
   },
 };
 
@@ -311,7 +316,7 @@ const stok: Collector = {
     const month = shiftMonth(ctx.today.slice(0, 7), -1);
     const c = consistency(model, month);
     const top = c.rows.filter((r) => r.stock === "complete" && (r.unexplainedAmount ?? 0) > 0).sort((a, b) => b.unexplainedAmount! - a.unexplainedAmount!)[0];
-    return one(stockItem({ month, comparable: c.hasStockComparison, unexplained: c.totalUnexplained, top: top ? { name: top.ingredient.name, amount: top.unexplainedAmount! } : null, taban: ctx.taban.stok }));
+    return one(stockItem({ month, comparable: c.hasStockComparison, unexplained: c.totalUnexplained, top: top ? { name: top.ingredient.name, amount: top.unexplainedAmount! } : null, taban: ctx.taban.stok }, ctx.dil));
   },
 };
 
@@ -332,8 +337,8 @@ const karaoke: Collector = {
       karaokeItem({
         ready: insightLines(grid, summary, period).reason === null,
         overall: summary.ratio,
-        block: b ? { key: `${b.d0}-${b.d1}:${b.h0}-${b.h1}`, where: `${weekdayRange(b.d0, b.d1)} ${hourRangeLabel(b.h0, b.h1)}`, ratio: b.ratio } : null,
-      }),
+        block: b ? { key: `${b.d0}-${b.d1}:${b.h0}-${b.h1}`, where: `${weekdayRange(b.d0, b.d1, ctx.dil)} ${hourRangeLabel(b.h0, b.h1)}`, ratio: b.ratio } : null,
+      }, ctx.dil),
     );
   },
 };
@@ -348,7 +353,7 @@ const kontrol: Collector = {
   source: "kontrol",
   timeoutMs: 3_000,
   async run(ctx) {
-    const [history, first, reports, tills] = await Promise.all([loadChecklistHistory(ctx.week.lastFrom, ctx.week.lastTo, "admin", ctx.now), firstCashReportDate(), ctx.cashWeeks(), ctx.tills()]);
+    const [history, first, reports, tills] = await Promise.all([loadChecklistHistory(ctx.week.lastFrom, ctx.week.lastTo, "admin", ctx.now, ctx.dil), firstCashReportDate(), ctx.cashWeeks(), ctx.tills()]);
     const kasalar = new Set(tills.map((t) => t.id));
     // yönetici-kapsamı: genel özet isteğin kişisine değil kitleye; şubesiz kayıt işletme genelinin
     const ozetin = (branchId: string | null | undefined) => branchId == null || kasalar.has(branchId);
@@ -359,8 +364,8 @@ const kontrol: Collector = {
     return one(
       checklistItem({
         week: ctx.week,
-        days: history.map(({ day, lists }) => checklistDayOf(day, reported.has(day) || first === null || first > day, lists.map((l) => l.lite).filter((l) => ozetin(l.branchId)))),
-      }),
+        days: history.map(({ day, lists }) => checklistDayOf(day, reported.has(day) || first === null || first > day, lists.map((l) => l.lite).filter((l) => ozetin(l.branchId)), ctx.dil)),
+      }, ctx.dil),
     );
   },
 };
@@ -383,7 +388,7 @@ const TIMEOUT = Symbol("süre doldu");
  * ödemelerini karşılaştırıp "para yetmeyebilir" diyebiliyor, kasa maddesi yalnız Marina'yı sayıyordu (denetim 21 Kasım
  * #18).
  */
-export async function collectWeekly(now: Date, o: { budgetMs: number }): Promise<WeeklyCollected> {
+export async function collectWeekly(now: Date, o: { budgetMs: number }): Promise<WeeklyToplanan> {
   const r = weeklyRunner(now, o, { para: subeParasi(null), tills: () => listBranches().catch(() => []).then(toplamaSubeleri), taban: VARSAYILAN_OZET_TABANI });
   // şube-ayrımı: eposta.firma
   const results = await withBranchScope(ALL_BRANCHES, () =>
@@ -391,7 +396,11 @@ export async function collectWeekly(now: Date, o: { budgetMs: number }): Promise
       COLLECTORS.map((c) => r.run(c)),
     ),
   );
-  return r.gather(COLLECTORS, results);
+  return {
+    ...r.gather(COLLECTORS, results),
+    // şube-ayrımı: eposta.firma
+    dilde: (dil) => withBranchScope(ALL_BRANCHES, () => Promise.all(COLLECTORS.map((c) => r.run(c, dil)))).then((x) => r.gather(COLLECTORS, x)),
+  };
 }
 
 /**
@@ -408,14 +417,19 @@ export async function subeOzetTabani(subeId: string): Promise<OzetTabani> {
  * raporları ve kontrol listeleri). Zam, nakit planı, komisyon, kasada eski fiyat, stok ve karaoke kapalı ekranların; ay
  * sonu tahmini ve zayi maliyeti Türk lirasıdır
  */
-export async function collectForeignWeekly(now: Date, sube: OzetSubesi & Pick<BranchRow, "openedOn">, taban: OzetTabani, o: { budgetMs: number }): Promise<WeeklyCollected> {
+export async function collectForeignWeekly(now: Date, sube: OzetSubesi & Pick<BranchRow, "openedOn">, taban: OzetTabani, o: { budgetMs: number }): Promise<WeeklyToplanan> {
   const r = weeklyRunner(now, o, { para: subeParasi(sube), tills: async () => [sube], taban });
   const collectors = COLLECTORS.filter((c) => c.source !== "satir" && haftalikKaynakAcik(c.source, sube));
   const results = await withBranchScope(sube.id, () => Promise.all(collectors.map((c) => r.run(c))));
-  return r.gather(collectors, results);
+  return {
+    ...r.gather(collectors, results),
+    dilde: (dil) => withBranchScope(sube.id, () => Promise.all(collectors.map((c) => r.run(c, dil)))).then((x) => r.gather(collectors, x)),
+  };
 }
 
 type WeeklyCollected = { week: WeekInfo; items: WeeklyItem[]; lines: string[]; failed: WeeklySource[]; ran: number };
+/** `dilde`: aynı kaynaklar başka dilde (model ve kasa raporları paylaşılır; yalnız o dilde alıcı varsa çağrılır) */
+type WeeklyToplanan = WeeklyCollected & { dilde: (dil: Dil) => Promise<WeeklyCollected> };
 
 /**
  * Bir özetin kaynak koşucusu: bağlam (hafta, paylaşılan model ve kasa okuması, biçim, kasalar), kaynağın sınırlı
@@ -428,6 +442,7 @@ function weeklyRunner(now: Date, o: { budgetMs: number }, k: { para: ParaBicimi;
   let cashP: Promise<CashReportDTO[]> | null = null;
   const ctx: WeeklyCtx = {
     now,
+    dil: "tr",
     today,
     week,
     model: () => (modelP ??= loadModel()),
@@ -437,9 +452,9 @@ function weeklyRunner(now: Date, o: { budgetMs: number }, k: { para: ParaBicimi;
     taban: k.taban,
   };
   const budget = Math.max(0, o.budgetMs);
-  const run = async (c: Collector): Promise<CollectResult | null> => {
+  const run = async (c: Collector, dil: Dil = "tr"): Promise<CollectResult | null> => {
     try {
-      const r = await capped<CollectResult | typeof TIMEOUT>(Promise.resolve().then(() => c.run(ctx)), Math.min(c.timeoutMs, budget), TIMEOUT);
+      const r = await capped<CollectResult | typeof TIMEOUT>(Promise.resolve().then(() => c.run(dil === "tr" ? ctx : { ...ctx, dil, para: paraDilde(ctx.para, dil) })), Math.min(c.timeoutMs, budget), TIMEOUT);
       if (r === TIMEOUT) console.error("[haftalik]", c.source, `${Math.min(c.timeoutMs, budget) / 1000} sn içinde okunamadı`);
       return r === TIMEOUT ? null : r;
     } catch (e) {
@@ -466,12 +481,18 @@ function weeklyRunner(now: Date, o: { budgetMs: number }, k: { para: ParaBicimi;
 }
 
 /**
+ * Kurulan özet. `ozetDilde`: aynı seçimin (aynı maddeler, aynı sıra) verilen dildeki metni; Türkçesi `summary`nin kendisi,
+ * o dilde okunamayan madde Türkçe kalır (hiçbir madde düşmez) ve hata fırlatmaz
+ */
+export type KurulanOzet = { summary: WeeklySummary; allFailed: boolean; ozetDilde: (dil: Dil) => Promise<WeeklySummary> };
+
+/**
  * Haftanın özeti: kaynaklar, sonra seçim (selectItems). Geçmiş (haftalik.gecmis): bir kez gösterilenler bu hafta
  * dışındaki bütün haftalardan, değersiz maddeler geçen haftadan. Sabah e-postasının bugün (İstanbul gece yarısından
  * beri) başarıyla gönderdiği anahtarlar notification_log'dan. `allFailed`: hiçbir madde kaynağı okunamadı (özet
  * "her şey yolunda" demesin; gönderilmez).
  */
-export async function buildWeekly(now: Date, o: { budgetMs: number }): Promise<{ summary: WeeklySummary; allFailed: boolean }> {
+export async function buildWeekly(now: Date, o: { budgetMs: number }): Promise<KurulanOzet> {
   return selectWeekly(now, await collectWeekly(now, o), WEEKLY_HISTORY_KEY);
 }
 
@@ -482,7 +503,7 @@ export async function buildWeekly(now: Date, o: { budgetMs: number }): Promise<{
  * "Sabah e-postası bugün bildirdi" denetimi şubenin olgusunu taşıyan e-postanın anahtarıyla (haftalikHaberAnahtari,
  * PN09-eksik): şubenin kendi sabah özeti varsa şube ekli anahtar ("kontrol:<gün>:<şube>"), yoksa firmaya giden e-postanınki
  */
-export async function buildForeignWeekly(now: Date, sube: OzetSubesi & Pick<BranchRow, "openedOn">, o: { budgetMs: number }): Promise<{ summary: WeeklySummary; allFailed: boolean }> {
+export async function buildForeignWeekly(now: Date, sube: OzetSubesi & Pick<BranchRow, "openedOn">, o: { budgetMs: number }): Promise<KurulanOzet> {
   const taban = await subeOzetTabani(sube.id);
   const [c, recipients] = await Promise.all([collectForeignWeekly(now, sube, taban, o), activeDigestRecipients()]);
   // Kendi özeti: şubeye bağlı ve gidebilen (personel, müdür ya da pasif hesabın olmayan) adres; sabah e-postası öbürlerini
@@ -494,7 +515,7 @@ export async function buildForeignWeekly(now: Date, sube: OzetSubesi & Pick<Bran
 }
 
 /** Seçim (selectItems) ve özet; `taban` verilmezse bugünkü sayılar (işletme geneli özet) */
-async function selectWeekly(now: Date, c: WeeklyCollected, historyKey: string, taban: OzetTabani = VARSAYILAN_OZET_TABANI): Promise<{ summary: WeeklySummary; allFailed: boolean }> {
+async function selectWeekly(now: Date, c: WeeklyToplanan, historyKey: string, taban: OzetTabani = VARSAYILAN_OZET_TABANI): Promise<KurulanOzet> {
   const newsKeys = [...new Set(c.items.flatMap((i) => i.newsKeys ?? []))];
   const db = getDb();
   const [[historyRow], sent] = await Promise.all([
@@ -510,5 +531,20 @@ async function selectWeekly(now: Date, c: WeeklyCollected, historyKey: string, t
   const seenBefore = new Set(Object.entries(history.weeks).flatMap(([id, w]) => (id === c.week.id ? [] : w.keys)));
   const lastWeek = new Set(history.weeks[c.week.prevId]?.keys ?? []);
   const items = selectItems(c.items, { sentToday: new Set(sent.map((r) => r.key)), seenBefore, lastWeek, taban });
-  return { summary: { week: c.week, items, lines: c.lines, failed: c.failed }, allFailed: c.failed.length === c.ran };
+  const summary: WeeklySummary = { week: c.week, items, lines: c.lines, failed: c.failed };
+  const ozetDilde = async (dil: Dil): Promise<WeeklySummary> => {
+    if (dil === "tr") return summary;
+    const d = await c.dilde(dil).catch((e) => {
+      console.error("[haftalik] alıcının dilinde okunamadı", e);
+      return null;
+    });
+    if (!d) return summary;
+    const metni = new Map(d.items.map((i) => [i.key, i]));
+    const cevir = (i: WeeklyItem): WeeklyItem => {
+      const e = metni.get(i.key);
+      return e ? { ...i, title: e.title, detail: e.detail, action: e.action } : i;
+    };
+    return { ...summary, items: items.map(cevir), lines: d.lines.length === c.lines.length ? d.lines : c.lines };
+  };
+  return { summary, allFailed: c.failed.length === c.ran, ozetDilde };
 }

@@ -1,6 +1,6 @@
 import { katalog } from "../dil/katalog";
 
-/** Ödemeler › Haftalık özet satırı ve son gönderimler (src/lib/weekly/text.ts); e-postanın kendisi Türkçe kalır */
+/** Ödemeler › Haftalık özet satırı ve son gönderimler (src/lib/weekly/text.ts); e-postanın metni haftalik-eposta-metin.ts */
 export const haftalikDurumMetin = katalog("haftalık özetin durumu", {
   tr: {
     kaynak: {

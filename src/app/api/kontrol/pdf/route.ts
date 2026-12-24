@@ -49,7 +49,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const to = last < today ? last : today;
   try {
     const [days, closedRows] = await Promise.all([
-      withBranchScope(scope, () => loadChecklistHistory(from, to, "admin", now)),
+      withBranchScope(scope, () => loadChecklistHistory(from, to, "admin", now, belgeDili)),
       getDb()
         .select({ kind: s.specialDays.kind, dateFrom: s.specialDays.dateFrom, dateTo: s.specialDays.dateTo, branchId: s.specialDays.branchId })
         .from(s.specialDays)

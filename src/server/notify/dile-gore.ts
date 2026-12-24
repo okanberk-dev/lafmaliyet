@@ -38,12 +38,16 @@ export async function dileGoreGonder(
     attachments?: EmailAttachment[];
     /** Verilmezse (deneme e-postası) anahtarsız ve işaretsiz gider */
     idempotencyKey?: string;
+    /** Yarım gönderimin işaretinin anahtarı; verilmezse `idempotencyKey` (o anahtar denemeden denemeye değişiyorsa verilir) */
+    isaretAnahtari?: string;
+    /** Belirsiz kalan gönderim gitmiş sayılır ve yeniden denenmez (haftalık özet): açıkça reddedilen dil varsa sonuç onunki */
+    belirsizGitmisSayilir?: boolean;
     branchId?: string | null;
   },
   opts?: SendOptions,
 ): Promise<{ res: SendResult; subject: string }> {
   const dilOf = await adresDilleri(db, o.to, o.hesapsiz);
-  const isaret = (dil: Dil) => `${DIL_ONEKI}${o.idempotencyKey}:${dil}`;
+  const isaret = (dil: Dil) => `${DIL_ONEKI}${o.isaretAnahtari ?? o.idempotencyKey}:${dil}`;
   const log = s.notificationLog;
   const gidenler = o.idempotencyKey ? await db.select({ recipients: log.recipients }).from(log).where(and(inArray(log.key, DILLER.map(isaret)), eq(log.ok, true))) : [];
   const alan = new Set(gidenler.flatMap((g) => (g.recipients ?? "").split(", ").map(emailKey)));
@@ -72,7 +76,10 @@ export async function dileGoreGonder(
     if (res.ok) {
       id ??= res.id;
       giden.push(g);
-    } else hata ??= res;
+    } else {
+      if (o.belirsizGitmisSayilir && res.uncertain) giden.push(g);
+      if (!hata || (o.belirsizGitmisSayilir && hata.uncertain && !res.uncertain)) hata = res;
+    }
   }
   if (!hata) return { res: { ok: true, id }, subject };
   if (o.idempotencyKey) {
