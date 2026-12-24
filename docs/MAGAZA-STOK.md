@@ -1157,9 +1157,18 @@ onay, düğmeler ve belgeler bugünkü gibi çalışır.
 - **Deneme nereden bilinir** (`denemeUyarisiOku`, `src/server/perakende/deneme-uyarisi.ts`): yeni alan yok. Panelin sakladığı stok
   özetleri, sayım sonuçları ve uygulanmış belgelerin deneme işareti; en yenisi geçer. Gerçek kullanımın ilk bildirimi (gün sonu
   özeti ya da uygulanan belge) ve `deneme_bitti` uyarıyı kaldırır. Yeni kasa denemede bildirince uyarı yeniden çıkar.
-- **Hangi kasa:** aynı şubede iki kasa sunucusu bildirim gönderebilir. Şubenin kasa kaydında (`readKasaKaydi`) kimlik varsa yalnız
-  o kasanın özetleri ve belgeleri sayılır: öteki kasanın gün sonu uyarıyı ne açar ne kapatır. Kimlik yoksa (kasa serbest ya da
-  kimliğini bildirmemiş) bütün bildirimler sayılır. Özet tablosunda kip başına tek satır vardır, öteki kasa üstüne yazabilir;
+- **Hangi kasa** (`bildirimKaniti`, `src/lib/perakende/deneme-uyarisi.ts`): aynı şubede iki kasa sunucusu bildirim gönderebilir.
+  Şubenin kasa kaydındaki kimlik (`readKasaKaydi`) kasanın bağlanırken gönderdiğidir; stok bildirimlerinin kimliğini kasa ilk belge
+  çekiminde ayrıca sabitler. İkisi farklı olabilir: kayıtla eşleşmeyen bildirim başka kasadan geldi sayılmaz.
+  - Kayıttaki kimlikle en az bir bildirim varsa yalnız o kasanın özetleri ve belgeleri sayılır: öteki kasanın gün sonu uyarıyı ne
+    açar ne kapatır. Kimliği serbest bırakmayla silinen belge de sayılır.
+  - Yoksa (kimlikler farklı, kasa serbest ya da kimliğini bildirmemiş) bütün bildirimler sayılır. Kasa kaydının anından sonra gelen
+    deneme bildirimini yalnız aynı kasanın gerçek bildirimi ya da bitişi kapatır; kayıttan öncekini herhangi bir kasanınki (yerine
+    yeni kasa bağlanmıştır). Kayıt yokken en yeni bildirim geçer.
+  - Kural uyarıdan yana yanılır: bağlandıktan sonra denemede bildirip kapatılan ikinci kasanın uyarısı, kasa yeniden bağlanıp
+    gerçek kullanımda bildirene kadar kalabilir.
+
+  Özet tablosunda kip başına tek satır vardır, öteki kasa üstüne yazabilir;
   belgeler bu yüzden ayrıca kanıttır. Silinen deneme özetinin satırı, silen kasanın kimliğini taşır. Seviye şube başınadır
   (bağlantı sorusu kasa kimliği taşımaz).
 - Kafede ve stoğu kapalı mağazada sorgu yok. Onay adımındaki uyarıyı yalnız `stok.onay` sahibi görür.

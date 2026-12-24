@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 
-import { denemeUyarisiOf, kasaDenemede, type DenemeUyarisi } from "@/lib/perakende/deneme-uyarisi";
+import { bildirimKaniti, denemeUyarisiOf, kasaDenemede, type DenemeUyarisi } from "@/lib/perakende/deneme-uyarisi";
 import { readKasaKaydi } from "@/server/asilpos/kasa-durumu";
 import { getDb, schema as s, type DB } from "@/server/db";
 
@@ -16,8 +16,8 @@ import { stokSubesi } from "./stok-kasa";
  *
  * Kanıt, kasanın bildirimleri: stok özetinin panele geldiği an (`updated_at`), sayım sonucunun geldiği an ve belgenin uygulandığı
  * an. Bakiyesi silinmiş deneme özeti, satırdaki kasanın denemesinin bittiğini söyler (gerçek özet ya da `deneme_bitti` siler).
- * Aynı şubede iki kasa sunucusu olabilir: şubenin kasa kaydında kimlik varsa yalnız o kasanın bildirimleri sayılır, yoksa hepsi.
- * Özetin kip başına tek satırını öteki kasa da yazar; belgeler bu yüzden ayrıca kanıttır. Seviye yalnız kasa denemedeyken okunur
+ * Aynı şubede iki kasa sunucusu olabilir ve stok kimliği kasa kaydındakinden farklı olabilir: hangi bildirimin sayılacağı
+ * `bildirimKaniti`'nde. Özetin kip başına tek satırını öteki kasa da yazar; belgeler bu yüzden ayrıca kanıttır. Seviye yalnız kasa denemedeyken okunur
  */
 export async function denemeUyarisiOku(sube: Parameters<typeof stokSubesi>[0] & { id: string }, db: DB = getDb()): Promise<DenemeUyarisi | null> {
   if (!stokSubesi(sube)) return null;
@@ -32,9 +32,7 @@ export async function denemeUyarisiOku(sube: Parameters<typeof stokSubesi>[0] & 
       .where(and(eq(b.branchId, sube.id), isNotNull(b.egitim)))
       .groupBy(b.kasaKimligi, b.egitim),
   ]);
-  const bildirimler = [...ozetler, ...belgeler].filter((r) => !kayit?.kimlik || r.kasa === kayit.kimlik);
-  const son = (deneme: boolean): Date | null => bildirimler.reduce<Date | null>((en, r) => (r.deneme === deneme && r.an && (!en || r.an > en) ? r.an : en), null);
-  const kanit = { sonDeneme: son(true), sonGercek: son(false) };
+  const kanit = bildirimKaniti([...ozetler, ...belgeler], kayit);
   if (!kasaDenemede(kanit)) return null;
   return denemeUyarisiOf({ stokVar: true, ...kanit, seviye: (await kasaStokDestegi(sube.id, db)).seviye });
 }

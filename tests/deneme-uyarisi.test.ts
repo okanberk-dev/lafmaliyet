@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { denemeUyarisiOf, kasaDenemede, STOK_KORUYAN_SEVIYE } from "../src/lib/perakende/deneme-uyarisi";
+import { bildirimKaniti, denemeUyarisiOf, kasaDenemede, STOK_KORUYAN_SEVIYE } from "../src/lib/perakende/deneme-uyarisi";
 import { denemeUyarisiMetni } from "../src/lib/perakende/deneme-uyarisi-metin";
 import { fisMetinleri } from "../src/lib/perakende/mal-kabul-metin";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
@@ -48,6 +48,26 @@ test("son bildirim belirler: gerçek kullanımın bildirimi denemeyi kapatır, y
   assert.equal(kasaDenemede({ sonDeneme: ONCE, sonGercek: SONRA }), false);
   assert.equal(kasaDenemede({ sonDeneme: SONRA, sonGercek: ONCE }), true);
   assert.equal(kasaDenemede({ sonDeneme: ONCE, sonGercek: ONCE }), false, "aynı an: satış yapan mağazaya yazılmaz");
+});
+
+test("hangi kasa: kayıttaki kimlikle bildirim varsa yalnız o; yoksa kayıttan sonraki denemeyi kasanın kendisi, öncekini herhangi biri kapatır", () => {
+  const gun = (n: number) => new Date(Date.UTC(2026, 11, n));
+  const b = (kasa: string | null, deneme: boolean, n: number) => ({ kasa, deneme, an: gun(n) });
+  const denemede = (kimlik: string | null, baglandi: number | null, ...x: ReturnType<typeof b>[]) =>
+    kasaDenemede(bildirimKaniti(x, baglandi === null ? null : { kimlik, at: gun(baglandi).toISOString() }));
+  assert.equal(denemede("A", 1), false, "bildirim yok");
+  assert.equal(denemede("A", 1, b("A", true, 2), b("B", false, 3)), true, "kayıttaki kasa denemede, öteki gün kapattı");
+  assert.equal(denemede("A", 1, b("A", false, 2), b("B", true, 3)), false, "kayıttaki kasa gerçek satışta, öteki denemede");
+  assert.equal(denemede("A", 4, b("A", false, 2), b(null, true, 3)), true, "kimliği bırakılmış belge");
+  for (const kimlik of ["K", null]) {
+    assert.equal(denemede(kimlik, 1, b("A", true, 2)), true, "tek kasa, kimliği kayıttakinden farklı");
+    assert.equal(denemede(kimlik, 1, b("A", true, 2), b("A", false, 3)), false, "tek kasa gerçek satışa geçti");
+    assert.equal(denemede(kimlik, 1, b("A", true, 2), b("B", false, 3)), true, "ikinci kasa gün kapattı");
+    assert.equal(denemede(kimlik, 3, b("A", true, 2), b("B", false, 4)), false, "yerine bağlanan kasa gerçek satışta");
+    assert.equal(denemede(kimlik, 3, b("A", true, 2)), true, "yerine bağlanan kasa henüz bildirmedi");
+  }
+  assert.equal(denemede(null, null, b("A", true, 2), b("B", false, 3)), false, "kayıt yok: en yeni bildirim");
+  assert.equal(kasaDenemede(bildirimKaniti([b("A", true, 2)], { kimlik: null, at: "" })), true, "kaydın anı okunamıyor");
 });
 
 test("cümle iki dilde sabit; kasayı güncellemeye, denemeyi bitirmeye ya da sayımı iptale göndermez", () => {
