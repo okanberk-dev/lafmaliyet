@@ -23,8 +23,10 @@ import {
   defaultView,
   viewAreasFor,
 } from "@/lib/branch-view";
+import { assistantEnabled } from "@/lib/assistant/protocol";
 import { authMetin } from "@/lib/auth-metin";
 import { istekDiliCoz, type Dil } from "@/lib/dil";
+import { turkceYerKaldi } from "@/lib/dil/ev-ekranlari";
 import { hesapMarkasiOf } from "@/lib/eposta-marka";
 import { gorunumMetin } from "@/lib/gorunum-metin";
 import { rolMetin } from "@/lib/rol-metin";
@@ -218,8 +220,7 @@ async function Account() {
             {d.varsayilanNe(DIL_ADI[varsayilan])}
             {varsayilanSonra ? ` ${d.varsayilanSonra}` : ""}
           </p>
-          {/* İngilizce şubenin müdürü ve personelinde açabildiği her ekran çevrildi */}
-          {dil === "en" && user.evKaynagi !== "sube" ? <p className="text-[13px] leading-5 text-ink-mute">{d.kalanTurkce}</p> : null}
+          {dil === "en" && turkceYerKaldi(user, assistantEnabled()) ? <p className="text-[13px] leading-5 text-ink-mute">{d.kalanTurkce}</p> : null}
         </CardContent>
       </Card>
       {branchView ? (

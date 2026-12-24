@@ -10,8 +10,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 import { ekranParadaAcik } from "../src/lib/ekran-para";
-import { EV_DILI_KAPILARI, evDiliCoz, istekDiliCoz } from "../src/lib/dil";
-import { CEVRILMEMIS_SUBE_EKRANLARI, subeEkranlariTamam } from "../src/lib/dil/ev-ekranlari";
+import { EV_DILI_KAPILARI, evDiliCoz, istekDiliCoz, type EvKaynagi } from "../src/lib/dil";
+import { CEVRILMEMIS_SUBE_EKRANLARI, subeEkranlariTamam, turkceYerKaldi } from "../src/lib/dil/ev-ekranlari";
 import { canOpen } from "../src/lib/roles";
 import { ekranTipteAcik, IS_TURLERI, paraBirimiOf, ULKE_KODLARI } from "../src/lib/sube-tipi";
 import { CEVRILEN } from "./helpers/dil-cevrilen.mjs";
@@ -78,4 +78,14 @@ test("ekran kapısı yalnız her yolu çevrilmiş şubede açık; mağazanın ek
   }
   // Çevrilen ekran listeden çıkar, yeni eksik ekran listeye girer
   assert.deepEqual([...new Set(INGILIZCE_SUBELER.flatMap(cevrilmemis))], [...CEVRILMEMIS_SUBE_EKRANLARI]);
+});
+
+test("Hesabım'daki \"bazı ekranlar henüz Türkçe\" notu yalnız Türkçe yeri kalmayan kişide kalkar: asistanı olan müdürde durur", () => {
+  const not = (role: "admin" | "manager" | "staff", evKaynagi: EvKaynagi | undefined, asistan = true) => turkceYerKaldi({ role, evKaynagi }, asistan);
+  assert.equal(not("staff", "sube"), false);
+  assert.equal(not("manager", "sube"), true, "asistanın penceresi Türkçe");
+  assert.equal(not("manager", "sube", false), false, "asistan kapalı");
+  for (const k of ["eksikSube", "kapsam", undefined] as const) assert.equal(not(k === "kapsam" ? "admin" : "staff", k, false), true, String(k));
+  // W13 asistanın penceresini çevirince bu test kırılır: kural sadeleşir
+  assert.ok(!cevrildi("src/components/panel/assistant/panel-assistant.tsx"));
 });
