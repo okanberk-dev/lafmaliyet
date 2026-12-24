@@ -2797,7 +2797,7 @@ export class KasaBelgeHatasi extends Error {
   }
 }
 
-const KASA = { id: null, name: "AsilPOS" } as const;
+export const KASA = { id: null, name: "AsilPOS" } as const;
 
 /** Kasanın bildirim türü: tekrar anahtarı belgenin `kasa_bildirimleri`'nde bu adla saklanır */
 type KasaBildirimTuru = "sonuc" | "durum" | "uygulandi";
@@ -2835,7 +2835,7 @@ function bildirimAnahtarlari(k: KasaBildirimKaydi | undefined): string[] {
   return [...new Set([...(k.anahtarlar ?? []), k.anahtar])];
 }
 
-type KasaBildirimKaydi = Belge["kasaBildirimleri"][string];
+export type KasaBildirimKaydi = Belge["kasaBildirimleri"][string];
 
 /**
  * Bildirimin tekrar kaydı (ilk yazılan geçer; aynı sürüm ve türe başka anahtarla gelen de `tekrar`). `durum`'da aynı belgeye
@@ -2904,6 +2904,21 @@ export async function kasaSonucuYaz(subeId: string, g: KasaSonucu, db: DB = getD
 }
 
 /**
+ * Kasanın farkı geçersiz kalan, uygulanmamış sayımı yeni sürümle kasaya döndürür: sayılmayan satırlar, beklenen, fark, sonuç ve
+ * onay silinir; kasa farkı yeniden hesaplar, yetkili yeniden onaylar. İşlem geçmişini çağıran yazar
+ */
+export async function sayimiKasayaDondur(tx: Tx, b: Belge, hedef: BelgeDurumu, kasaBildirimleri: Belge["kasaBildirimleri"], an: Date): Promise<void> {
+  const sr = s.magazaStokBelgeSatirlari;
+  await tx.delete(sr).where(and(eq(sr.belgeId, b.id), eq(sr.sayilmadi, true)));
+  await tx.update(sr).set({ beklenen: null, fark: null, hareketGordu: null, kasadaYok: false }).where(eq(sr.belgeId, b.id));
+  const ys = await yeniSurumle(tx, b.branchId);
+  await tx
+    .update(s.magazaStokBelgeleri)
+    .set({ durum: hedef, ...ys, sayilmayanlar: null, onaylayanId: null, onaylayanAdi: null, onaylandiAt: null, ...KASA_SONUCU_YOK, kasaBildirimleri, updatedAt: an })
+    .where(eq(s.magazaStokBelgeleri.id, b.id));
+}
+
+/**
  * Kasanın "bekliyor" bildirimi (sözleşme › `durum`): `yeniden_hesap` ve `egitim_degisti` onaylı sayımı yeni sürümle `kasada`'ya
  * döndürür (kasanın farkı ve onay silinir, yetkili yeniden onaylar); öbür nedenler belgenin durumunu ve sürümünü değiştirmez,
  * son bildirim olarak yazılır. Yalnız kasaya giden belgeye (`kasada`, `onaylandi`) yazılır; öbür durumda `belge_degisti`.
@@ -2927,14 +2942,7 @@ export async function kasaDurumuYaz(
     if ((YENIDEN_HESAP_NEDENLERI as readonly string[]).includes(g.neden) && b.tur === "sayim") {
       const gc = gecis("kasa_yeniden", b.tur as BelgeTuru, b.durum as BelgeDurumu);
       if (!gc.ok) throw new KasaBelgeHatasi("belge_degisti", { durum: b.durum, surum: b.surum });
-      const sr = s.magazaStokBelgeSatirlari;
-      await tx.delete(sr).where(and(eq(sr.belgeId, b.id), eq(sr.sayilmadi, true)));
-      await tx.update(sr).set({ beklenen: null, fark: null, hareketGordu: null, kasadaYok: false }).where(eq(sr.belgeId, b.id));
-      const ys = await yeniSurumle(tx, subeId);
-      await tx
-        .update(s.magazaStokBelgeleri)
-        .set({ durum: gc.hedef, ...ys, sayilmayanlar: null, onaylayanId: null, onaylayanAdi: null, onaylandiAt: null, ...KASA_SONUCU_YOK, kasaBildirimleri: bildirimKaydi(b, "durum", g), updatedAt: an })
-        .where(eq(s.magazaStokBelgeleri.id, b.id));
+      await sayimiKasayaDondur(tx, b, gc.hedef, bildirimKaydi(b, "durum", g), an);
       await gecmiseYaz(tx, KASA, subeId, "Kasa onaylı sayımı yeniden hesaplatıyor", `${belgeEtiketi(b)}, sürüm ${b.surum}: ${g.neden}${g.sayi != null ? ` (${g.sayi})` : ""}; yetkili yeniden onaylayacak`);
       return { tekrar: false };
     }

@@ -109,9 +109,10 @@ export function adetleSayilir(birim: string | null | undefined): boolean {
 /**
  * Belgenin eylemleri. Mağazanın: bitir (sayım), tamamla (mal kabul ve çıkış), saymaya devam, onayla, iptal, geri çek. Kasanın
  * (KP-46b'nin uçları; yetkisi imzalı şube anahtarı): sonuç (sayımın farkı), yeniden hesap (onaylı sayımın farkı tutmadı ya da
- * eğitim kipi değişti), uygulandı. Okutma ayrı kuraldır (`okutmaKabulu`)
+ * eğitim kipi değişti), uygulandı, deneme bitti
+ * (denemede hesaplanan, uygulanmamış sayımın farkı geçersiz). Okutma ayrı kuraldır (`okutmaKabulu`)
  */
-export const EYLEMLER = ["bitir", "tamamla", "devam", "onayla", "iptal", "geri_cek", "kasa_sonucu", "kasa_yeniden", "kasa_uyguladi"] as const;
+export const EYLEMLER = ["bitir", "tamamla", "devam", "onayla", "iptal", "geri_cek", "kasa_sonucu", "kasa_yeniden", "kasa_uyguladi", "kasa_deneme_bitti"] as const;
 export type BelgeEylemi = (typeof EYLEMLER)[number];
 
 interface Gecis {
@@ -137,6 +138,8 @@ export const GECISLER: Readonly<Record<BelgeEylemi, Gecis>> = {
   kasa_yeniden: { turler: ["sayim"], kaynaklar: ["onaylandi"], hedef: "kasada", surum: true },
   // Geri çekme kasanın uygulamasından sonra vardıysa uygulama geçerlidir (sözleşme › Geri çekme)
   kasa_uyguladi: { turler: BELGE_TURLERI, kaynaklar: ["onaylandi", "geri_cekildi"], hedef: "uygulandi", surum: false },
+  // Denemenin farkı gerçek deftere uymaz: kasa yeniden hesaplar, yetkili yeniden onaylar (sözleşme › Denemenin devri)
+  kasa_deneme_bitti: { turler: ["sayim"], kaynaklar: ["incelemede", "onaylandi"], hedef: "kasada", surum: true },
 };
 
 const ACILIS_TAM = magazaHata.tr.belge.acilis.tam;

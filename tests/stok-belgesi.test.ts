@@ -75,6 +75,9 @@ const BEKLENEN: Record<string, { hedef: BelgeDurumu; surum: boolean }> = {
   "geri_cek cikis onaylandi": { hedef: "geri_cekildi", surum: true },
   "kasa_sonucu sayim kasada": { hedef: "incelemede", surum: false },
   "kasa_yeniden sayim onaylandi": { hedef: "kasada", surum: true },
+  // Denemenin devri: denemede hesaplanan, uygulanmamış sayım yeni sürümle kasaya döner
+  "kasa_deneme_bitti sayim incelemede": { hedef: "kasada", surum: true },
+  "kasa_deneme_bitti sayim onaylandi": { hedef: "kasada", surum: true },
   "kasa_uyguladi sayim onaylandi": { hedef: "uygulandi", surum: false },
   "kasa_uyguladi sayim geri_cekildi": { hedef: "uygulandi", surum: false },
   "kasa_uyguladi mal_kabul onaylandi": { hedef: "uygulandi", surum: false },
@@ -388,6 +391,10 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/server/sube-durumu.ts",
     // Kasa uçları (KP-46b): veri katmanının kasaya dönük okumaları ve özet, uçların imza ve gövde denetimi, altı imzalı uç
     "src/server/perakende/stok-kasa.ts",
+    // Denemenin devri: kasanın uyguladığı belgelerin okunması ve `gecis` mesajı (yalnız mağaza belgesi; kafede kapı tabloya inmez)
+    "src/server/perakende/stok-devir.ts",
+    "src/app/api/panel/pos/stok/uygulananlar/route.ts",
+    "src/app/api/panel/pos/stok/gecis/route.ts",
     // Belgenin kasaya giden biçimi (liste yazar; bitir, tamamla ve onay boyunu denetler): yalnız mağaza belgesi için çağrılır
     "src/server/perakende/stok-kasa-cikti.ts",
     "src/server/asilpos/stok-belgesi.ts",

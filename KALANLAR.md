@@ -100,7 +100,11 @@ gelinse de cihazın dilindedir. Kalanlar:
 2. Reçete defteri çevrilmedi: dili İngilizce seçilen Türk lirası kafesinde ekran kapısı kapalı (`src/lib/dil/ev-ekranlari.ts`). Çevrilince
    liste boşaltılır; testi arar.
 
-**Yapılıyor (24 Aralık): denemede uygulanan stok belgeleri deneme bitince gerçek sayılır (`deneme-devir-ucu`, göç var).** Kasa, denemeyi bitirirken uyguladığı belgeleri panele bildirir; panel onları deneme olmaktan çıkarır, sayımın beklenen miktarını düzeltir.
+**İncelemede (24 Aralık): denemede uygulanan stok belgeleri deneme bitince gerçek sayılır, panel ucu (`deneme-devir-ucu`, #625, 0.154.0, göç 0157
+yalnız ekleme).** Kasa uyguladığı belgeleri `uygulananlar`'dan okur, ne değiştiğini `gecis` ile bildirir; panel belgeleri gerçek
+stok yapar, sayımların beklenen miktarını düzeltir, uygulanmamış deneme sayımlarını kasaya döndürür. Bağlantı yanıtı seviyeyi
+3 söyler: kasa henüz bu uçlara gitmez, ekranlar aynı (`docs/MAGAZA-STOK-SOZLESME.md` › Denemenin devri). Sıradakiler: gerçek
+olan depo belgelerinin bölümlere ayrılması (`gercek_oldu_at` ile bulunur), sonra ekran metinleri ve seviyenin duyurulması; kasa tarafı kasa deposunda.
 
 **Birleşti (24 Aralık): A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
 yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;

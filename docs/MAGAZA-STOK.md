@@ -44,6 +44,8 @@ hazırladığı) durur. KP-46b'nin tek göçü `drizzle/0131_magaza_stok_ozeti.s
 stok özeti, **`magaza_stok_ozetleri`** (birincil anahtar şube ve eğitim; an, neden, iş günü, `[ürün, adet]` bakiyeleri,
 perakende kimliksiz ürün sayısı, kasa kimliği, tekrar anahtarı; şubeye `restrict` bağ). Kasanın bildirdiği stok seviyesi
 tabloya değil, bağlantı bilgilerinin anahtar-değer deposuna (`integration_state`, `pos_kasa_stok:<şube>`) yazılır.
+Göç `drizzle/0157_deneme_devri.sql` (yalnız ekleme) belgeye `gercek_oldu_at`'i ekler: denemede uygulanan belgenin gerçek stok
+sayıldığı an (§9 › Denemenin devri).
 
 ## 2. Durumlar
 
@@ -59,6 +61,7 @@ Saf durum makinesi `src/lib/perakende/stok-belgesi.ts` (`GECISLER`, `gecis`, `ey
 | geri çek | hepsi | onaylandı | geri çekildi | artar | `stok.onay` |
 | kasanın sonucu | sayım | kasada | incelemede | aynı | kasa |
 | kasanın yeniden hesabı (`yeniden_hesap`, `egitim_degisti`) | sayım | onaylandı | kasada | artar | kasa |
+| denemenin bitişi (`gecis`, `deneme_bitti`; yalnız denemede hesaplanmış sayım) | sayım | incelemede, onaylandı | kasada | artar | kasa |
 | kasa uyguladı | hepsi | onaylandı, geri çekildi | uygulandı | aynı | kasa |
 
 Okutma: açık belgede (sayılıyor, taslak) yazılır. **Geç okutma:** bitirilmiş ama onaylanmamış sayıma (kasada, incelemede) gelen
@@ -280,6 +283,8 @@ Uçlar yalnız AsilPOS'un imzasıyla (şubenin kasa anahtarı, sorgu imzaya gire
 | `POST …/stok/belge/uygulandi` | `…/stok/belge/uygulandi/route.ts` | Kasa belgeyi stoğa uyguladı (uygulanmayan satırlar nedenleriyle); gelen bakiyeler aynı kipin özetine işlenir |
 | `POST …/stok/belge/olaylar` | `…/stok/belge/olaylar/route.ts` | Kasa bilgisayarında okutulan barkodlar panelin aynı belgesine (aynı olay kimliği bir kez); yanıt `yazilan`, `yinelenen` |
 | `POST /api/panel/pos/stok/ozet` | `src/app/api/panel/pos/stok/ozet/route.ts` | Kasanın stok bakiye özeti (gün sonu, belge, deneme bitti): şube başına son gerçek ve son deneme |
+| `GET /api/panel/pos/stok/uygulananlar` | `src/app/api/panel/pos/stok/uygulananlar/route.ts` | Bu kasanın uyguladığı belgeler, sayfalı; `belge` ile onaylı ve geri çekilmiş olanlar da (yalnız okur) |
+| `POST /api/panel/pos/stok/gecis` | `src/app/api/panel/pos/stok/gecis/route.ts` | Denemenin devri: belgeler gerçek olur, sayımların beklenen miktarı ve farkı düzelir |
 
 İş katmanı `src/server/asilpos/stok-belgesi.ts` (imza, sınır, hız, gövde; günlüğe tek satır: anahtarın şubesi, uç, belge, sürüm,
 sonuç; gövde ve anahtar yazılmaz), veri katmanı `src/server/perakende/stok-kasa.ts` (liste, özet, bağlantı alanı) ve
@@ -309,6 +314,13 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   hiçbir şey değişmez (bağlantı yanıtında `stok` yok).
 - **Eğitim:** sonuç ve uygulandı belgenin eğitim kipini taşır; deneme özeti gerçek özetin yerine geçmez, her gerçek özet ve
   `deneme_bitti` deneme bakiyelerini siler. Özetin anı saklanandan yeni değilse yok sayılır (`tekrar`).
+- **Denemenin devri** (sözleşme seviyesi 4, yalnız bu iki uçta: `DEVIR_SEVIYESI`; bağlantı yanıtı 3 der). Veri katmanı
+  `src/server/perakende/stok-devir.ts`, arşivin biçimi `stok-kasa-cikti.ts` `arsivCikti`. `gecisiIsle` şubeyi ve ilgili bütün
+  belgeleri kimlik sırasıyla kilitler; kasanın öbür bildirimleri bekler. Aynı mesaj yeniden, ters sırada, parça parça ya da
+  iki istekle birden gelse de sonuç aynıdır: belge bir kez gerçek olur, ürünün düzeltmesini yalnız anı daha yeni mesaj korur
+  (`duzeltmeleriIsle`). İşlem geçmişine mesaj başına en çok bir satır, değişen bir şey yoksa hiç; adetler yazılmaz.
+  **Bölümler:** gerçek olan depo belgesi bölümlere burada ayrılmaz, malı "Bölümsüz" görünür; ayırma işi devrin belgelerini
+  `gercek_oldu_at` ile bulur. Testler `tests/deneme-devri-db.test.ts` (`DENEME_DEVRI_TEST_DATABASE_URL`) ve `tests/stok-kasa.test.ts`.
 - **Özet:** şube başına kilitle yazılır (ilk özette de: aynı anahtarla eşzamanlı yeniden deneme tek kayıt); bakiyelere ve
   uygulandının bakiyelerine yalnız şubenin kataloğundaki ürünler girer. Özetin anı panelin saatinden 10 dakikadan çok ilerideyse
   400 `invalid` (`an`): kasanın saati bozuktur, kabul edilse sonraki özetler "eski an" sayılıp özet donardı. Uygulandının ileri

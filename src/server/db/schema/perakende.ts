@@ -299,6 +299,18 @@ export const magazaDepoBolumleri = pgTable(
   ],
 );
 
+/** `kasa_bildirimleri`'nin bir türü: belgenin o andaki sürümü ve bildirimin tekrar anahtarları; son iki alan yalnız `gecis`'te */
+export interface KasaBildirimKaydi {
+  surum: number;
+  anahtar: string;
+  neden?: string;
+  anahtarlar?: string[];
+  /** Belgeyi anan en yeni `gecis` mesajının anı (ISO) */
+  an?: string;
+  /** Kasanın düzelttiği ürünler, düzelten en yeni mesajın anına göre: `[Unix ms, ürün kimlikleri]` */
+  duzeltilen?: [number, number[]][];
+}
+
 // ---------------------------------------------------------------- Mağaza stok belgesi (KP-46a)
 /**
  * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md, sözleşme docs/MAGAZA-STOK-SOZLESME.md): perakende şubede sayım, mal kabul ve
@@ -356,8 +368,8 @@ export const magazaStokBelgeleri = pgTable(
     kasaDurumNeden: text("kasa_durum_neden"),
     kasaDurumSayi: integer("kasa_durum_sayi"),
     kasaDurumAt: timestamp("kasa_durum_at", { withTimezone: true }),
-    /** Kasanın bildirimlerinin tekrar anahtarları (KP-46b; bildirim türü → { surum, anahtar, neden }) */
-    kasaBildirimleri: jsonb("kasa_bildirimleri").$type<Record<string, { surum: number; anahtar: string; neden?: string; anahtarlar?: string[] }>>().notNull().default(sql`'{}'::jsonb`),
+    /** Kasanın bildirimlerinin tekrar anahtarları (KP-46b; bildirim türü → `KasaBildirimKaydi`) */
+    kasaBildirimleri: jsonb("kasa_bildirimleri").$type<Record<string, KasaBildirimKaydi>>().notNull().default(sql`'{}'::jsonb`),
     /** Sonuçta kapsamda olup sonuca giremeyen stoklu kasa ürünü sayısı */
     disarida: integer("disarida"),
     acanId: integer("acan_id").references(() => users.id, { onDelete: "set null" }),
@@ -373,6 +385,8 @@ export const magazaStokBelgeleri = pgTable(
     /** Onay (mal kabul ve çıkışta tamamlama) anı */
     onaylandiAt: timestamp("onaylandi_at", { withTimezone: true }),
     uygulandiAt: timestamp("uygulandi_at", { withTimezone: true }),
+    /** Deneme kipinde uygulanan belgenin gerçek stok sayıldığı an (kasanın `gecis` mesajının anı); öbür belgede boş */
+    gercekOlduAt: timestamp("gercek_oldu_at", { withTimezone: true }),
     iptalEdenId: integer("iptal_eden_id").references(() => users.id, { onDelete: "set null" }),
     iptalAt: timestamp("iptal_at", { withTimezone: true }),
     iptalNedeni: text("iptal_nedeni"),

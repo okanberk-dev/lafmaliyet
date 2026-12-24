@@ -3,6 +3,8 @@ import "server-only";
 import { checkAsilposRequest, wrongBranchBody } from "@/lib/asilpos/request";
 import {
   AN_ILERI_PAYI_MS,
+  arsivBelgeleriCoz,
+  DEVIR_SEVIYESI,
   GOVDE_EN_COK,
   govdeCoz,
   imlecCoz,
@@ -14,6 +16,7 @@ import {
   STOK_UC_HIZI,
   type BildirimTuru,
   type DurumGovdesi,
+  type GecisGovdesi,
   type OlaylarGovdesi,
   type OzetGovdesi,
   type SonucGovdesi,
@@ -23,6 +26,7 @@ import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb, type DB } from "@/server/db";
 import { magazaBelgesiniBildir } from "@/server/notify/magaza-belge-push";
 import { KasaBelgeHatasi, kasaDurumuYaz, kasaOkutmalariYaz, kasaSonucuYaz, kasaUygulandiYaz } from "@/server/perakende/stok-belgesi";
+import { gecisiIsle, uygulananBelgeler } from "@/server/perakende/stok-devir";
 import { belgeListesi, kasaOzetiYaz } from "@/server/perakende/stok-kasa";
 
 import type { EndpointResult } from "./ingest";
@@ -138,11 +142,50 @@ async function belgeleriSun(input: Omit<StokUcGirdisi, "body">, deps: Deps): Pro
   }
 }
 
+// ---------------------------------------------------------------- Uygulanan belgeler
+
+/**
+ * GET /api/panel/pos/stok/uygulananlar?sube=&kasa=&v=4&belge=&devam= (sözleşme › Denemenin devri): `{ v, sube, simdi, belgeler,
+ * devam? }`. `v` yalnız `DEVIR_SEVIYESI`; `belge` virgülle en çok 100 kimlik, `devam` önceki sayfanın imleci (değilse 400 ve alanı)
+ */
+export async function servePosUygulananlar(input: Omit<StokUcGirdisi, "body">, deps: Deps = {}): Promise<StokUcSonucu> {
+  const r = await uygulananlariSun(input, deps);
+  gunlukSatiri("uygulananlar", r, { not: r.status === 200 ? `belge_sayisi=${(r.body.belgeler as unknown[]).length}${r.body.devam ? " devam=1" : ""}` : undefined });
+  return r;
+}
+
+async function uygulananlariSun(input: Omit<StokUcGirdisi, "body">, deps: Deps): Promise<StokUcSonucu> {
+  const on = imzaDenetimi({ ...input, body: "" }, "GET", 0);
+  if (typeof on !== "string") return on;
+  const branchId = on;
+  if (!(deps.limiter ?? stokBelgeLimiter).hit(branchId, (input.now ?? new Date()).getTime())) return hizSiniri(branchId);
+  const q = input.url.searchParams;
+  const bozuk = (field: string) => sonuc(400, { error: "invalid", field }, branchId);
+  if (q.get("v") !== String(DEVIR_SEVIYESI)) return bozuk("v");
+  if (!q.get("sube")) return bozuk("sube");
+  const kasa = q.get("kasa") ?? "";
+  if (!KASA_KIMLIGI.test(kasa)) return bozuk("kasa");
+  const belgeHam = q.get("belge");
+  const ids = belgeHam === null ? null : arsivBelgeleriCoz(belgeHam);
+  if (belgeHam !== null && ids === null) return bozuk("belge");
+  const devamHam = q.get("devam");
+  const devam = devamHam === null ? null : imlecCoz(devamHam);
+  if (devamHam !== null && devam === null) return bozuk("devam");
+  try {
+    const l = await uygulananBelgeler(branchId, kasa, ids, devam, deps.db ?? getDb());
+    return sonuc(200, { v: DEVIR_SEVIYESI, sube: branchId, simdi: new Date().toISOString(), belgeler: l.belgeler, ...(l.devam ? { devam: l.devam } : {}) }, branchId);
+  } catch (e) {
+    if (e instanceof KasaBelgeHatasi) return hataYaniti(e, branchId);
+    throw e;
+  }
+}
+
 // ---------------------------------------------------------------- Bildirimler
 
 /**
- * POST /api/panel/pos/stok/belge/sonuc, /durum, /uygulandi, /api/panel/pos/stok/ozet, /api/panel/pos/stok/belge/olaylar
- * (sözleşme › Bildirimler): kabul 200 `{ ok: true, simdi, tekrar }` (olaylarda `{ ok: true, simdi, yazilan, yinelenen }`);
+ * POST /api/panel/pos/stok/belge/sonuc, /durum, /uygulandi, /api/panel/pos/stok/ozet, /api/panel/pos/stok/belge/olaylar,
+ * /api/panel/pos/stok/gecis (sözleşme › Bildirimler, Denemenin devri): kabul 200 `{ ok: true, simdi, tekrar }` (olaylarda
+ * `{ ok: true, simdi, yazilan, yinelenen }`, geçişte ayrıca `yok` ve `baskaKasa`);
  * aynı tekrar anahtarı ikinci kayıt açmaz
  */
 export async function receivePosStokBildirimi(tur: BildirimTuru, input: StokUcGirdisi, deps: Deps = {}): Promise<StokUcSonucu> {
@@ -201,6 +244,14 @@ async function bildirimiAl(tur: BildirimTuru, input: StokUcGirdisi, deps: Deps, 
         ek.not = `neden=${d.neden}${d.egitim ? " egitim=1" : ""} urun=${d.bakiyeler.length}${d.depoBakiyeleri ? ` depo=${d.depoBakiyeleri.length}` : ""}`;
         ({ tekrar } = await kasaOzetiYaz(branchId, d, db));
         break;
+      }
+      case "gecis": {
+        const d = g as GecisGovdesi;
+        // Bozuk saatle gelen an, sonraki doğru düzeltmeleri "eski" bırakırdı
+        if (d.an.getTime() > now + AN_ILERI_PAYI_MS) return sonuc(400, { error: "invalid", field: "an" }, branchId);
+        const o = await gecisiIsle(branchId, d, db);
+        ek.not = `neden=${d.neden} belge_sayisi=${d.belgeler.length} duzeltme=${d.duzeltmeler.length} gercek=${o.gercek} duzeltilen=${o.duzeltilen} dondu=${o.dondu}${o.yok.length ? ` yok=${o.yok.length}` : ""}${o.baskaKasa.length ? ` baska_kasa=${o.baskaKasa.length}` : ""}`;
+        return sonuc(200, { ok: true, simdi: new Date().toISOString(), tekrar: o.tekrar, yok: o.yok, baskaKasa: o.baskaKasa }, branchId);
       }
       case "olaylar": {
         const d = g as OlaylarGovdesi;
