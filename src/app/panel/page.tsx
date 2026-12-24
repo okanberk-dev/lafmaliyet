@@ -782,7 +782,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             kanal seçiliyken yok. Zil ve haftalık özet #ay-sonu-tahmini'ne bağlanır */}
         {aySonu ? (
           // para-ağacı: ay sonu tahmini Türkiye bordrosu ve mal maliyetiyle kurulur (ülkeye göre bordro yok); kart ve kâr hedefi yabancı şubede çizilmez
-          <AySonuCard data={aySonu} role="admin" acik={(href) => acikAdres(me, href)} place="genel-bakis" actions={ortak || model.ds.branchView ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} dil={dil} /> : undefined} />
+          <AySonuCard data={aySonu} role="admin" acik={(href) => acikAdres(me, href)} place="genel-bakis" actions={ortak || model.ds.branchView ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : undefined} dil={dil} />
         ) : null}
 
         {/* 2. Uyarılar + maliyet göstergesi. Yan yana yalnız geniş ekranda: 1024'te kenar çubuğuyla içerik ~750 px

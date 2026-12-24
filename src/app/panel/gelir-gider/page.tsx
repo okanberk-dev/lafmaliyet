@@ -2,6 +2,7 @@ import { Banknote, CalendarRange, Percent, PiggyBank, Wallet } from "lucide-reac
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { HashScroll } from "@/components/panel/hash-scroll";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
@@ -32,6 +33,7 @@ import { acikAdres, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { istekDili } from "@/server/dil";
 import { aySonuScopeOf, loadAySonu } from "@/server/data/ay-sonu";
 import { loadExpectedDebtsInYear } from "@/server/data/cari";
 import { loadModel } from "@/server/data/dataset";
@@ -108,6 +110,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
   // yalnız maaşı görenin (`maas`; bugün yalnız yönetici). Hücreler
   // istemciye (PnlGrid, ay görünümü) ipucu ve uyarısıyla gider, metin motorda kişisiz kurulur
   const personal = can(viewer.role, "maas");
+  const dil = await istekDili();
   const sp = await searchParams;
   // Kaldırılan Mutabakat'ın eski adresinden gelindi (/panel/mutabakat → ?kaldirildi=mutabakat; src/lib/roles.ts RETIRED_PATHS)
   const removed = removedNotice(sp.kaldirildi);
@@ -432,8 +435,13 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
       </div>
       {/* Süren ayın ay sonu tahmini: "Bugüne kadar net" bu tablonun aynı ayki KÂR / ZARAR hücresidir (aynı model) */}
       {aySonu ? (
-        // para-ağacı: ay sonu tahmini Türkiye bordrosu ve mal maliyetiyle kurulur (ülkeye göre bordro yok); yabancı şubede çizilmez
-        <AySonuCard data={aySonu} role={viewer.role} acik={(href) => acikAdres(viewer, href)} place="gelir-gider" actions={hedefYazar ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : null} className="mb-6" />
+        // Bu sayfada yalnız bu kart kişinin dilinde (docs/DIL.md); öbür bölümler çevrilene dek Türkçe
+        <DilKoku dil={dil}>
+          {
+            // para-ağacı: ay sonu tahmini Türkiye bordrosu ve mal maliyetiyle kurulur (ülkeye göre bordro yok); yabancı şubede çizilmez
+            <AySonuCard data={aySonu} role={viewer.role} acik={(href) => acikAdres(viewer, href)} place="gelir-gider" actions={hedefYazar ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : null} className="mb-6" dil={dil} />
+          }
+        </DilKoku>
       ) : null}
       {/* "Tümü": şube kırılımı, işletme geneli ayrı sütunda bir kez (Faz 5) */}
       {branchSplit ? <BranchSplitCard year={year} months={yt.counted.length} split={branchSplit} para={para} /> : null}

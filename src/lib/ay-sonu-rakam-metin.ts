@@ -1,6 +1,6 @@
 /**
  * Genel bakış'ın "Ay sonu tahmini kâr/zarar" rakamı: ipucu, tahmin yokken alt satırı ve dökümü (src/lib/calc/ay-sonu-text.ts).
- * Ay sonu tahmini kartının kendisi (blokları, uyarıları, gün gün listesi) henüz yalnız Türkçe
+ * Kartın kendisi (blokları, uyarıları, gün gün listesi) ay-sonu-kart-metin.ts'te
  */
 
 import { katalog } from "./dil/katalog";
