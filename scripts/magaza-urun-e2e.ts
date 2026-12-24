@@ -1028,6 +1028,7 @@ async function main() {
     denetle(/Show the old price \(1,250\sKES\) struck through/.test(await metinOf(m.sayfa, "[data-eski-fiyati-goster]")), `öneri eski fiyatı yazıyor ("${await metinOf(m.sayfa, "[data-eski-fiyati-goster]")}")`);
     await m.sayfa.click("[data-eski-fiyati-goster]");
     const listeAlani = await m.sayfa.evaluate(() => (document.querySelector("[data-alan='listeFiyati']") as HTMLInputElement).value);
+    denetle(await m.sayfa.evaluate(() => document.activeElement?.getAttribute("data-alan") === "listeFiyati"), "öneriden sonra odak liste fiyatı alanında");
     const [kaydi] = await sql<{ rev: number; liste: number | null }[]>`SELECT rev, liste_fiyati AS liste FROM perakende_urunler WHERE id = ${ikinciEtiket.id}`;
     denetle(listeAlani === "1250" && kaydi.rev === ikinciEtiket.rev && kaydi.liste === null, `öneri yalnız alanı dolduruyor (${listeAlani}), ürün kaydedilmedi`);
     await ucGenislik(mudur, `${LISTE}/${ikinciEtiket.id}`, "Eski fiyat önerisi", async (s) => {

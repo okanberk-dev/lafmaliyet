@@ -54,7 +54,7 @@ import { eklendiyiBirak, eslesmeyiBirak } from "./urun-eslesmesi";
  * maliyeti cihazda saklanmaz, yeniden yazılır
  *
  * Fiyat düşürülünce (liste fiyatı boşken) "Eski fiyatı üstü çizili göster" düğmesi çıkar: eski fiyatı liste fiyatı alanına
- * yazar, kaydetmez (docs/PERAKENDE-KATALOG.md §9.3)
+ * yazar, odağı oraya taşır, kaydetmez; satış birimi de değiştiyse çıkmaz (docs/PERAKENDE-KATALOG.md §9.3)
  */
 
 export interface UrunFormuProps {
@@ -158,6 +158,9 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
   const [bekliyor, setBekliyor] = useState(false);
   const [okutmaBilgisi, setOkutmaBilgisi] = useState<{ metin: string; hata: boolean } | null>(null);
   const barkodKutusu = useRef<HTMLInputElement>(null);
+  const listeKutusu = useRef<HTMLInputElement>(null);
+  /** Liste fiyatını eski fiyat önerisi mi yazdı (elle değiştirilince değil) */
+  const oneriYazdi = useRef(false);
   const bm = barkodMetinleri(dil);
 
   /** Okutulan kod (okuyucu ya da kamera) Barkod alanına yazılır ve söylenir; kayıt yapılmaz */
@@ -285,11 +288,18 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
     />
   );
   const degisti = () => setKaydedildi(false);
-  // Formun açıldığı fiyat (alandaki yazımıyla): ondan ucuz bir fiyat yazıldıysa ve liste fiyatı boşsa eski fiyat önerilir
+  // Formun açıldığı fiyat (alandaki yazımıyla): ondan ucuz bir fiyat yazıldıysa ve liste fiyatı boşsa eski fiyat önerilir.
+  // Satış birimi de değiştiyse önerilmez: eski fiyat başka birimin fiyatıdır
   const eskiAlan = fiyatAlani(urun?.fiyat, kesir);
   const eskiFiyat = fiyatOku(eskiAlan, kesir);
   const yeniFiyat = fiyatOku(fiyat, kesir);
-  const eskiOnerilir = eskiFiyat !== null && !liste.trim() && yeniFiyat !== null && yeniFiyat > 0 && yeniFiyat < eskiFiyat;
+  const eskiOnerilir = birim === urun?.satisBirimi && eskiFiyat !== null && !liste.trim() && yeniFiyat !== null && yeniFiyat > 0 && yeniFiyat < eskiFiyat;
+  const birimSec = (b: string) => {
+    setBirim(b);
+    // Önerinin yazdığı fiyat önceki birimindir: birimle birlikte kalkar, elle yazılan kalır
+    if (oneriYazdi.current) setListe("");
+    oneriYazdi.current = false;
+  };
   /** Yazı kutusunda Enter formu göndermez: yalnız Kaydet düğmesi kaydeder (okutmanın son eki ya da yanlış tuş kaydetmez) */
   const enterleGonderme = (e: KeyboardEvent<HTMLFormElement>) => {
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
@@ -353,6 +363,7 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
       }
       setRev(r.rev);
       setEsikOnce(yeniEsik);
+      oneriYazdi.current = false;
       setKaydedildi(true);
       router.refresh();
     } catch {
@@ -490,7 +501,20 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
           <Input id={id("fiyat")} name="fiyat" value={fiyat} inputMode="decimal" required autoComplete="off" onChange={(e) => setFiyat(e.target.value)} className="tabular" data-alan="fiyat" />
         </Field>
         <Field label={`${m.listeFiyati} (${currency})`} htmlFor={id("liste")} hint={m.listeIpucu}>
-          <Input id={id("liste")} name="listeFiyati" value={liste} inputMode="decimal" autoComplete="off" onChange={(e) => setListe(e.target.value)} className="tabular" data-alan="listeFiyati" />
+          <Input
+            ref={listeKutusu}
+            id={id("liste")}
+            name="listeFiyati"
+            value={liste}
+            inputMode="decimal"
+            autoComplete="off"
+            onChange={(e) => {
+              oneriYazdi.current = false;
+              setListe(e.target.value);
+            }}
+            className="tabular"
+            data-alan="listeFiyati"
+          />
           {eskiOnerilir ? (
             <Button
               type="button"
@@ -499,7 +523,10 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
               className="h-auto min-h-11 max-w-full self-start py-2 text-left whitespace-normal"
               onClick={() => {
                 setListe(eskiAlan);
+                oneriYazdi.current = true;
                 degisti();
+                // Düğme birazdan kalkar: odak dolan alana geçer
+                listeKutusu.current?.focus();
               }}
               data-eski-fiyati-goster=""
             >
@@ -530,7 +557,7 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
           </Field>
         )}
         <Field label={m.satisBirimi} htmlFor={id("birim")}>
-          <Select id={id("birim")} name="satisBirimi" value={birim} onChange={(e) => setBirim(e.target.value)} data-alan="satisBirimi">
+          <Select id={id("birim")} name="satisBirimi" value={birim} onChange={(e) => birimSec(e.target.value)} data-alan="satisBirimi">
             {SATIS_BIRIMLERI.map((b) => (
               <option key={b} value={b}>
                 {birimAdi(b, dil)}

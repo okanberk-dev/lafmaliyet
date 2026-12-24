@@ -365,8 +365,10 @@ gönderilir, yanında formun açıldığı eşikle: yalnız eşik değişince `r
 ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Az kalan eşiği).
 
 **Eski fiyatı koruma.** Düzenlenen ürünün fiyatı düşürülür ve liste fiyatı boşsa liste fiyatının altında "Eski fiyatı (1,500 KES)
-üstü çizili göster" düğmesi çıkar: ürünün kayıtlı fiyatını liste fiyatı alanına yazar, başka bir şey yapmaz. Kaydet'e basılana
-dek hiçbir şey kaydedilmez; istemeyen düğmeye basmaz ya da alanı boşaltır (`tests/magaza-urun-formu.test.ts`).
+üstü çizili göster" düğmesi çıkar: ürünün kayıtlı fiyatını liste fiyatı alanına yazar ve odağı o alana taşır. Kaydet'e basılana
+dek hiçbir şey kaydedilmez; istemeyen düğmeye basmaz ya da alanı boşaltır. Eski fiyat kayıtlı satış biriminin fiyatıdır: birim de
+değiştiyse öneri çıkmaz, öneriden sonra değişirse önerinin yazdığı fiyat kalkar, elle yazılan kalır
+(`tests/magaza-urun-formu.test.ts`).
 
 **Alış maliyeti** yalnız yöneticinin formunda çizilir ve gönderilir. Müdürün sayfasına, yanıtına ve HTML'ine girmez (anahtar
 hiç yok: `maliyetsiz`); listede kimseye gösterilmez, Ürün bul'da hiçbir rolde yok.

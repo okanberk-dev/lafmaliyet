@@ -144,8 +144,12 @@ test("fiyat düşürülünce eski fiyatı üstü çizili gösterme önerisi: lis
       assert.equal(yazi(dugme).replace(/\s/g, " "), metin);
       assert.equal(dugme.props.type, "button", "formu göndermez");
       assert.equal(f.alan("listeFiyati").props.value, "", "kendiliğinden dolmaz");
+      // Basılan düğme kalkar: odak dolan alana geçer
+      let odak = 0;
+      (f.alan("listeFiyati").props.ref as { current: unknown }).current = { focus: () => void odak++ };
       (dugme.props.onClick as () => void)();
       f.ciz();
+      assert.equal(odak, 1, "odak liste fiyatı alanında");
       assert.equal(f.alan("listeFiyati").props.value, listeAlani);
       assert.equal(f.alan("fiyat").props.value, dusuk, "yeni fiyat yerinde");
       assert.deepEqual(f.oneri(), [], "dolunca öneri kalkar");
@@ -160,6 +164,29 @@ test("fiyat düşürülünce eski fiyatı üstü çizili gösterme önerisi: lis
       const dolu = ac({ fiyat: eski, listeFiyati: eski + 100_00 });
       dolu.yaz("fiyat", dusuk);
       assert.deepEqual(dolu.oneri(), []);
+
+      // Satış birimi de değiştiyse eski fiyat başka birimin fiyatıdır: önerilmez, birim geri gelince yine önerilir
+      const birimli = ac({ fiyat: eski, listeFiyati: null });
+      birimli.yaz("satisBirimi", "metre");
+      birimli.yaz("fiyat", dusuk);
+      assert.deepEqual(birimli.oneri(), [], `${dil}: adedin fiyatı metrenin eski fiyatı değil`);
+      birimli.yaz("satisBirimi", "adet");
+      assert.equal(birimli.oneri().length, 1);
+
+      // Birim öneriden sonra değişirse önerinin yazdığı fiyat kalkar; elle yazılan liste fiyatına dokunulmaz
+      const oneriyeBas = () => {
+        (birimli.oneri()[0].props.onClick as () => void)();
+        birimli.ciz();
+        assert.equal(birimli.alan("listeFiyati").props.value, listeAlani);
+      };
+      oneriyeBas();
+      birimli.yaz("satisBirimi", "metre");
+      assert.equal(birimli.alan("listeFiyati").props.value, "");
+      birimli.yaz("satisBirimi", "adet");
+      oneriyeBas();
+      birimli.yaz("listeFiyati", "2000");
+      birimli.yaz("satisBirimi", "metre");
+      assert.equal(birimli.alan("listeFiyati").props.value, "2000");
     }
   } finally {
     ortam.kaldir();
