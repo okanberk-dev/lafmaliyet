@@ -202,13 +202,33 @@ describe("etiket, veritabanında", { skip: !SERVER_URL && "MAGAZA_ETIKET_TEST_DA
       { etiket: { ad: "NEVRESİM Takımı", nitelik: "Beige · 200x220", fiyat: "1,250 KES", birim: "", barkod: "4006381333931" }, kopya: 3 },
     ]);
     const o = await e.etiketOzeti(ana, sube, { ids: [a, c, ars] }, db);
-    assert.deepEqual({ ...o, sorunlar: o.sorunlar.map((x) => x.id) }, { urun: 2, arsiv: 1, satisDisi: 0, fiyatsiz: [], adet: null, sorunlar: [c] });
+    assert.deepEqual({ ...o, sorunlar: o.sorunlar.map((x) => x.id) }, { urun: 2, arsiv: 1, satisDisi: 0, indirimli: 0, fiyatsiz: [], adet: null, sorunlar: [c] });
     const tr = await magaza({ country: "TR", currency: "TRY", locale: "tr" });
     await urun(tr, "Kupa", null, { fiyat: 1_250_50 });
     const t = await e.etiketVerisi(ana, tr, istek({ suzgec: {} }), db);
     assert.equal(t.etiketler[0].etiket.fiyat.replace(/\s/g, " "), "1.250,50 ₺");
     assert.equal(t.sube.dil, "tr");
     await red(e.etiketVerisi(ana, sube, istek({ ids: [ars] }), db), /ürün yok/);
+  });
+
+  test("indirim etiketi: eski fiyat yalnız istenince ve liste fiyatı satış fiyatından büyükse; yüzde aşağı yuvarlanır; özet sayar", async () => {
+    const sube = await magaza();
+    const a = await urun(sube, "Kupa", "4006381333931", { fiyat: 1_250_00, listeFiyati: 1_500_00 });
+    const esit = await urun(sube, "Tabak", "8680000000013", { listeFiyati: 1_250_00 });
+    const yok = await urun(sube, "Kase", "8680000000020");
+    const az = await urun(sube, "Tepsi", "8680000000037", { fiyat: 1_995_00, listeFiyati: 2_000_00 });
+    const hedef = { ids: [a, esit, yok, az] };
+    const oku2 = async (x: Partial<EtiketIstegi>) => new Map((await e.etiketVerisi(ana, sube, istek(hedef, x), db)).etiketler.map((y) => [y.etiket.ad, y.etiket]));
+    const kapali = await oku2({});
+    for (const [ad, y] of kapali) assert.ok(!("eskiFiyat" in y) && !("yuzde" in y), `${ad}: istenmeden yazmaz`);
+    const acik = await oku2({ indirim: true });
+    const duz = (m?: string) => m?.replace(/\s/g, " ");
+    assert.deepEqual([duz(acik.get("Kupa")!.eskiFiyat), acik.get("Kupa")!.yuzde, duz(acik.get("Kupa")!.fiyat)], ["1,500 KES", 16, "1,250 KES"]);
+    for (const ad of ["Tabak", "Kase"]) assert.deepEqual(acik.get(ad), kapali.get(ad), `${ad}: indirimde değil, etiketi olağan`);
+    assert.equal(duz(acik.get("Tepsi")!.eskiFiyat), "2,000 KES");
+    assert.ok(!("yuzde" in acik.get("Tepsi")!), "%1'in altındaki indirimin yüzdesi yazmaz");
+    const o = await e.etiketOzeti(ana, sube, hedef, db);
+    assert.deepEqual([o.urun, o.indirimli], [4, 2]);
   });
 
   test("adı ya da niteliği etikete sığmayan ürün özette hangi boylarda kısaldığıyla yazar; sığan yazmaz", async () => {

@@ -123,6 +123,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
                   subeId={k.sube.id}
                   dil={b.dil}
                   currency={b.currency}
+                  yerel={b.yerel}
                   kesir={k.kesir}
                   maliyet={maliyet}
                   urun={formUrunu}

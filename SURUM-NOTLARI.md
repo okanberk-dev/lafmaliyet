@@ -4,10 +4,16 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.149.0 (24 Aralık 2026)
+## 0.150.0 (24 Aralık 2026)
 
 - Depoyu bölümlere ayırabilir, okuttuğunuz malın bölümünü seçebilir ve ürünün hangi bölümde kaç adet olduğunu görebilirsiniz. Bölüm adlarını Depolar'daki Bölümler bağlantısından yazarsınız; seçim okutma ekranında ve kamera penceresinde durur. Deponun toplamı değişmez, kafelerde bir şey değişmez.
 - Bölüm sayımının adı Kategori sayımı oldu. Sayımda elle yazılan yer kutusunun adı da Raf notu.
+
+## 0.149.0 (24 Aralık 2026)
+
+- Mağazada A4 etiket artık indirimi gösterebiliyor: Etiket bas penceresinde "Eski fiyatı üstü çizili yaz"ı seçin, indirimdeki ürünlerin eski fiyatı üstü çizili, yeni fiyatı büyük basılır; yer varsa indirimin yüzdesi de yazar. Seçenek yalnız seçtiklerinizde indirimde ürün varsa çıkar. Seçmezseniz etiketler önceki gibidir.
+- Ürünün fiyatını düşürünce formda "Eski fiyatı üstü çizili göster" düğmesi çıkıyor: eski fiyatı liste fiyatına yazar. Kaydet'e basmadan hiçbir şey değişmez.
+- Etiket bas penceresi hatırlatıyor: kasa yeni fiyatı ürünleri yenileyince alır, etiketi ondan önce rafa koymayın.
 
 ## 0.148.0 (24 Aralık 2026)
 

@@ -77,6 +77,8 @@ export interface EtiketIstegi {
   kopya: number | "adet";
   /** İlk etiketin sayfadaki sırası (yarım kalan kâğıt) */
   baslangic: number;
+  /** İndirimdeki ürünün eski fiyatı üstü çizili yazılır; kapalıyken alan hiç yok */
+  indirim?: true;
 }
 
 const tamSayi = (v: unknown, enCok: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= enCok;
@@ -99,13 +101,35 @@ export function etiketHedefiOku(v: unknown): EtiketHedefi | null {
 /** İstemciden gelen istek; biçimi ya da sınırı tutmazsa null */
 export function etiketIstegiOku(v: unknown): EtiketIstegi | null {
   if (!v || typeof v !== "object") return null;
-  const x = v as { hedef?: unknown; boy?: unknown; kopya?: unknown; baslangic?: unknown };
+  const x = v as { hedef?: unknown; boy?: unknown; kopya?: unknown; baslangic?: unknown; indirim?: unknown };
   const hedef = etiketHedefiOku(x.hedef);
   const boy = ETIKET_BOYLARI.find((b) => b === x.boy);
   if (!hedef || !boy) return null;
   if (x.kopya === "adet" ? !("belge" in hedef) : !tamSayi(x.kopya, KOPYA_EN_COK)) return null;
   if (!tamSayi(x.baslangic, sayfadaEtiket(boy))) return null;
-  return { hedef, boy, kopya: x.kopya as number | "adet", baslangic: x.baslangic };
+  if (x.indirim !== undefined && typeof x.indirim !== "boolean") return null;
+  return { hedef, boy, kopya: x.kopya as number | "adet", baslangic: x.baslangic, ...(x.indirim ? { indirim: true as const } : {}) };
+}
+
+// ---------------------------------------------------------------- İndirim
+
+/** Ürün indirimde mi: liste fiyatı satış fiyatından büyük (alt birim). Fiyatı 0 olan ürünün etiketi zaten basılmaz */
+export function indirimdeMi(u: { fiyat: number; listeFiyati: number | null }): u is { fiyat: number; listeFiyati: number } {
+  return u.listeFiyati !== null && u.fiyat > 0 && u.listeFiyati > u.fiyat;
+}
+
+/**
+ * Etikette yazan indirim yüzdesi: aşağı yuvarlanır (etiket indirimi olduğundan büyük göstermez); %1'in altı yazmaz (null).
+ * Tek ayrık durum: fiyat, bir üst yüzdenin şubenin adımına (`fiyatAdimi`) yuvarlanmışıysa o yüzde yazar (12.990 KES'e %15 =
+ * 11.041,50 → 11.042); yoksa toplu %15 indirimin etiketi "-14%" derdi. En çok çeyrek puan: ucuz üründe yuvarlama yüzdeyi değiştirir
+ */
+export function etiketYuzdesi(eski: number, yeni: number, adim = 1): number | null {
+  const pay = (eski - yeni) * 100;
+  const tam = (pay - (pay % eski)) / eski;
+  // Fiyatın, bir üst yüzdenin yuvarlanmamış fiyatından fazlası (yüz katı; hep sıfırdan büyük): yuvarlama en çok yarım adım ekler
+  const fazla = (tam + 1) * eski - pay;
+  const yuzde = yeni % adim === 0 && fazla <= 50 * adim && fazla * 4 <= eski ? tam + 1 : tam;
+  return yuzde >= 1 ? yuzde : null;
 }
 
 // ---------------------------------------------------------------- Mağaza içi kod
@@ -344,10 +368,17 @@ export interface Etiket {
   /** Fiyatın birimi, fiyatın hemen yanında ("/ metre"); fiyat ürünün kendisininse boş */
   birim: string;
   barkod: string | null;
+  /** İndirimdeki ürünün biçimlenmiş eski fiyatı: üstü çizili yazar; yoksa etiket olağan */
+  eskiFiyat?: string;
+  /** Eski fiyatın yanındaki indirim yüzdesi (`etiketYuzdesi`); yer varsa yazar */
+  yuzde?: number;
 }
 
-type Yazi = { tur: "yazi"; x: number; y: number; metin: string; boy: number; kalin: boolean };
-export type Cizgi = Yazi | { tur: "cubuk"; x: number; y: number; en: number; boy: number };
+/** `ters`: siyah zemine beyaz yazı (indirim yüzdesi) */
+type Yazi = { tur: "yazi"; x: number; y: number; metin: string; boy: number; kalin: boolean; ters?: true };
+/** Barkodun dışındaki dolu dikdörtgen: eski fiyatın üstündeki çizgi ve yüzdenin zemini. Barkodun çizgisi (`cubuk`) değildir */
+type Dolgu = { tur: "cizgi"; ne: "ustu" | "zemin"; x: number; y: number; en: number; boy: number };
+export type Cizgi = Yazi | { tur: "cubuk"; x: number; y: number; en: number; boy: number } | Dolgu;
 
 /** Etiketin içindeki ölçüler (punto); y'ler etiketin üstünden, yazıda taban çizgisi */
 interface Duzen {
@@ -359,6 +390,11 @@ interface Duzen {
   sik: { boy: number; ilk: number; aralik: number; satir: number } | null;
   /** Fiyatın taban çizgisi; `sag`: sağa yaslı (küçük etikette niteliğin yanında); `birimliEn`: birim yazan fiyatın yeri */
   fiyat: { boy: number; y: number; en: number; birimliEn: number; sag: boolean };
+  /**
+   * Eski fiyat: `y` kendi satırının taban çizgisi, null ise satış fiyatının satırında (sağa yaslı etikette solunda, öbüründe
+   * sağında). Yer dar kalırsa yazısı `enAz`a kadar, ondan sonra satış fiyatı küçülür. `yuzde`: indirim yüzdesinin yazısı
+   */
+  eski: { boy: number; enAz: number; y: number | null; ara: number; yuzde: number };
   /** Barkodun alanı (sessiz alanlar dahil) ve çizgi yüksekliği; altında hane yazısı */
   barkod: { x: number; y: number; en: number; boy: number; yazi: number };
 }
@@ -370,6 +406,7 @@ const DUZEN: Readonly<Record<EtiketBoyu, Duzen>> = {
     nitelik: { boy: 5.5, y: 24.6 },
     sik: { boy: 5, ilk: 7.6, aralik: 4.9, satir: 2 },
     fiyat: { boy: 9, y: 25, en: 52, birimliEn: 74, sag: true },
+    eski: { boy: 6, enAz: 5, y: null, ara: 3.5, yuzde: 5.5 },
     barkod: { x: 4, y: 28.4, en: 100, boy: 21, yazi: 6 },
   },
   orta: {
@@ -378,6 +415,7 @@ const DUZEN: Readonly<Record<EtiketBoyu, Duzen>> = {
     nitelik: { boy: 8, y: 47 },
     sik: null,
     fiyat: { boy: 15, y: 62, en: 166, birimliEn: 166, sag: false },
+    eski: { boy: 9, enAz: 7, y: null, ara: 6, yuzde: 8 },
     barkod: { x: 4, y: 67, en: 172, boy: 28, yazi: 7 },
   },
   raf: {
@@ -386,6 +424,7 @@ const DUZEN: Readonly<Record<EtiketBoyu, Duzen>> = {
     nitelik: { boy: 9.5, y: 49 },
     sik: null,
     fiyat: { boy: 27, y: 90, en: 134, birimliEn: 134, sag: false },
+    eski: { boy: 12, enAz: 8, y: 64, ara: 7, yuzde: 10 },
     barkod: { x: 149, y: 55, en: 128, boy: 36, yazi: 8 },
   },
 };
@@ -401,11 +440,20 @@ const noktaya = (v: number) => Math.round(v / NOKTA) * NOKTA;
 /** Adın yazısı sığana dek bu adımla küçülür (punto) */
 const AD_ADIMI = 0.5;
 
-/** Barkodun üstündeki yazılar (fiyat, birim, ad, nitelik) ve adın ya da niteliğin "…" ile kısalıp kısalmadığı */
-function ustYazilar(e: Etiket, boy: EtiketBoyu, olc: Olcer): { yazilar: Yazi[]; kisaldi: boolean } {
+/** Büyük harfin ve rakamın yüksekliği, yazının bu kadarı */
+const HARF_BOYU = 0.73;
+/** Eski fiyatın üstündeki çizginin kalınlığı (yazının bu kadarı) ve iki yandan taşması (punto) */
+const USTU_KALINLIGI = 0.09;
+const USTU_TASMASI = 1;
+/** Eski fiyatın yazısı satış fiyatınınkinin en çok bu kadarı: rafta ilk okunan satış fiyatı olsun */
+const ESKI_ORANI = 0.7;
+
+/** Barkodun üstündeki yazılar (fiyat, birim, eski fiyat, ad, nitelik) ve adın ya da niteliğin "…" ile kısalıp kısalmadığı */
+function ustYazilar(e: Etiket, boy: EtiketBoyu, olc: Olcer): { yazilar: (Yazi | Dolgu)[]; kisaldi: boolean } {
   const d = DUZEN[boy];
   const enTam = mm(ETIKET_KAGITLARI[boy].en);
-  const yazilar: Yazi[] = [];
+  const yazilar: (Yazi | Dolgu)[] = [];
+  const adEni = enTam - 2 * d.kenar;
   const yaz = (metin: string, x: number, y: number, buyukluk: number, kalin = false) => {
     if (metin) yazilar.push({ tur: "yazi", x, y, metin, boy: buyukluk, kalin });
   };
@@ -414,7 +462,12 @@ function ustYazilar(e: Etiket, boy: EtiketBoyu, olc: Olcer): { yazilar: Yazi[]; 
   const birim = etiketMetni(e.birim);
   const birimEni = (b: number) => (birim ? b * BIRIM_ARASI + olc(birim, false, b * BIRIM_ORANI) : 0);
   const fiyatEniOf = (b: number) => olc(fiyat, true, b) + birimEni(b);
-  const fiyatBoyu = Math.min(d.fiyat.boy, (d.fiyat.boy * (birim ? d.fiyat.birimliEn : d.fiyat.en)) / Math.max(1, fiyatEniOf(d.fiyat.boy)));
+  // Eski fiyat aynı satırdaysa en küçük yazısının yeri satış fiyatından ayrılır
+  const eski = e.eskiFiyat ? etiketMetni(e.eskiFiyat) : "";
+  const yanda = !!eski && d.eski.y === null;
+  const fiyatYeri = birim ? d.fiyat.birimliEn : d.fiyat.en;
+  const fiyatEnCok = yanda ? Math.min(fiyatYeri, adEni - d.eski.ara - olc(eski, false, d.eski.enAz)) : fiyatYeri;
+  const fiyatBoyu = Math.min(d.fiyat.boy, (d.fiyat.boy * fiyatEnCok) / Math.max(1, fiyatEniOf(d.fiyat.boy)));
   const fiyatEni = fiyatEniOf(fiyatBoyu);
   const fiyatX = d.fiyat.sag ? enTam - d.kenar - fiyatEni : d.kenar;
   yaz(fiyat, fiyatX, d.fiyat.y, fiyatBoyu, true);
@@ -422,8 +475,28 @@ function ustYazilar(e: Etiket, boy: EtiketBoyu, olc: Olcer): { yazilar: Yazi[]; 
 
   // Fiyatın yanına sığmayan renk ve ebat adın son satırına geçer: aynı adın ebatları birbirinden ayrılsın
   const nitelik = etiketMetni(e.nitelik);
-  const adEni = enTam - 2 * d.kenar;
-  const tasan = d.fiyat.sag && olc(nitelik, false, d.nitelik.boy) > adEni - fiyatEni - 3;
+  const nitelikEni = olc(nitelik, false, d.nitelik.boy);
+  const eskiYeri = yanda ? adEni - fiyatEni - d.eski.ara : d.fiyat.en;
+  const eskiBoyu = eski ? Math.min(d.eski.boy, Math.max(d.eski.enAz, fiyatBoyu * ESKI_ORANI), (d.eski.boy * eskiYeri) / Math.max(1, olc(eski, false, d.eski.boy))) : 0;
+  const eskiEni = eski ? olc(eski, false, eskiBoyu) : 0;
+  const tasan = d.fiyat.sag && nitelikEni > adEni - fiyatEni - (yanda ? d.eski.ara + eskiEni : 0) - 3;
+  if (eski) {
+    const y = d.eski.y ?? d.fiyat.y;
+    const x = !yanda ? d.kenar : d.fiyat.sag ? fiyatX - d.eski.ara - eskiEni : fiyatX + fiyatEni + d.eski.ara;
+    yaz(eski, x, y, eskiBoyu);
+    const kalinlik = Math.max(0.6, eskiBoyu * USTU_KALINLIGI);
+    yazilar.push({ tur: "cizgi", ne: "ustu", x: x - USTU_TASMASI, y: y - (eskiBoyu * HARF_BOYU + kalinlik) / 2, en: eskiEni + 2 * USTU_TASMASI, boy: kalinlik });
+    // Yüzde yalnız boş kalan yere yazar: yer yoksa fiyat, ad ve nitelik kalır, o düşer
+    const yuzde = e.yuzde ? `-${e.yuzde}%` : "";
+    const [payX, payY] = [d.eski.yuzde * 0.3, d.eski.yuzde * 0.17];
+    const zeminEni = olc(yuzde, true, d.eski.yuzde) + 2 * payX;
+    const nitelikYeri = d.fiyat.sag && nitelik && !tasan ? nitelikEni + 3 : 0;
+    if (yuzde && zeminEni <= eskiYeri - eskiEni - d.eski.ara - nitelikYeri) {
+      const zeminX = yanda && d.fiyat.sag ? x - d.eski.ara - zeminEni : x + eskiEni + d.eski.ara;
+      yazilar.push({ tur: "cizgi", ne: "zemin", x: zeminX, y: y - d.eski.yuzde * HARF_BOYU - payY, en: zeminEni, boy: d.eski.yuzde * HARF_BOYU + 2 * payY });
+      yazilar.push({ tur: "yazi", x: zeminX + payX, y, metin: yuzde, boy: d.eski.yuzde, kalin: true, ters: true });
+    }
+  }
 
   // Adın bütün sığdığı en büyük yazı; en küçüğüne de sığmayan ad ortasından kısalır
   const ad = etiketMetni(e.ad);

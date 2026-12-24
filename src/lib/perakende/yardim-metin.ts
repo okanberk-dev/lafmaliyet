@@ -487,7 +487,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       etiket: {
         s: "Raf ve ürün etiketi basmak",
-        c: "{yol:/panel/magaza/urunler} ekranında ürünleri seçin (seçmezseniz listedekilerin hepsi) ve **Etiket bas**'a basın. **Etiket boyu** ile **Ürün başına kopya**'yı seçin; yarım kalan kâğıtta **İlk boş etiket**'i yazın. **PDF'i indir**, A4 etiket kâğıdına %100 ölçekle basın, önce düz kâğıtta deneyin. Barkodu olmayan ürünler pencerede yazar: altındaki düğme onlara mağaza içi kod verir, kasa ve telefon bu kodu okur. Fiyatı 0 olan ürünün etiketi basılmaz. Tamamlanan mal kabulün sayfasında da **Etiket bas** vardır; orada **Kabul edilen adet kadar bas** seçilebilir. Fiyat değişince etiketi yeniden basın.",
+        c: "{yol:/panel/magaza/urunler} ekranında ürünleri seçin (seçmezseniz listedekilerin hepsi) ve **Etiket bas**'a basın. **Etiket boyu** ile **Ürün başına kopya**'yı seçin; yarım kalan kâğıtta **İlk boş etiket**'i yazın. **PDF'i indir**, A4 etiket kâğıdına %100 ölçekle basın, önce düz kâğıtta deneyin. Barkodu olmayan ürünler pencerede yazar: altındaki düğme onlara mağaza içi kod verir, kasa ve telefon bu kodu okur. Fiyatı 0 olan ürünün etiketi basılmaz. Tamamlanan mal kabulün sayfasında da **Etiket bas** vardır; orada **Kabul edilen adet kadar bas** seçilebilir. İndirimdeki ürünlerde **Eski fiyatı üstü çizili yaz** çıkar; eski fiyat, liste fiyatıdır. Fiyat değişince etiketi yeniden basın; kasa ürünleri yenilemeden rafa koymayın.",
       },
       "kdv-kenya": {
         s: "Mağazanın KDV'si",
@@ -770,7 +770,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       etiket: {
         s: "Printing shelf and product labels",
-        c: "In **Products** select the items (select none to print the whole list) and press **Print labels**. Choose the **Label size** and **Copies per product**; on a half-used sheet enter the **First empty label**. Press **Download the PDF** and print it on A4 label sheets at 100% scale, trying it on plain paper first. Products without a barcode are listed in the window: the button below the list gives them an in-store code, which the till and phones can scan. A product with a price of 0 gets no label. A completed goods receipt has **Print labels** too, and there you can choose **Print as many as were received**. When a price changes, print the label again.",
+        c: "In **Products** select the items (select none to print the whole list) and press **Print labels**. Choose the **Label size** and **Copies per product**; on a half-used sheet enter the **First empty label**. Press **Download the PDF** and print it on A4 label sheets at 100% scale, trying it on plain paper first. Products without a barcode are listed in the window: the button below gives them an in-store code the till and phones can scan. A product with a price of 0 gets no label. A completed goods receipt has **Print labels** too, and there you can choose **Print as many as were received**. Discounted products offer **Show the old price struck through**: that is the list price. When a price changes, print the label again, and don't shelve it before the till refreshes its products.",
       },
       "kdv-kenya": {
         s: "Choosing the store's VAT",

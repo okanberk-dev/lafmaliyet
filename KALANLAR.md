@@ -38,7 +38,7 @@ Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse
 | #617 | 0.147.0 | Açılış provasında çıkan panel kusurları (göç 0155) |
 | #618 | 0.148.0 | E-posta, bildirim, zil ve asistanın yanıtı alıcının dilinde |
 
-**Depo bölümleri (#620, 0.149.0; göç 0156).** Depo adlı bölümlere ayrılır, okuturken bölüm seçilir, Ürün bul ve Stok özeti bölümdeki
+**Depo bölümleri (#620, 0.150.0; göç 0156).** Depo adlı bölümlere ayrılır, okuturken bölüm seçilir, Ürün bul ve Stok özeti bölümdeki
 adedi yazar ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Depo bölümleri). Sıradaki dilim: bölümler arası taşıma (tarayarak ya da
 listeden, "Bölümsüz"ü düzeltme bağlantısıyla). Canlı mağazada İç depolar'ın açık, en az bir depo ve kasanın seviyesinin 3 olması gerekir;
 deneme kipinde bölümler boş kalır. Kasada "Bölüm sayımı" adının "Kategori sayımı" olması kasa deposunun işidir.
@@ -92,6 +92,12 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
 **Yapılıyor: `depo-bolumleri`.** Mağazanın iç deposunda adını sahibin verdiği bölümler: mal bölüme konur, stok bölüm bölüm görünür.
+
+**PR'da: A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
+yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;
+kapalıyken dosya bayt bayt aynı. Ürün formu fiyat düşürülünce eski fiyatı liste fiyatına yazmayı önerir. Kural
+`docs/PERAKENDE-KATALOG.md` §9.3 ve §9.10. Sırada (P2): kasanın etiket yazıcısı ekranı gelince toplu fiyat işleminden sonra oraya
+yönlendiren satır. Ana dal önce 0.149.0'a çıkarsa sürüm yeniden artırılır.
 
 **Birleşti (24 Aralık): e-posta, bildirim, zil ve asistan alıcının dilinde (P6; `dil-bildirim`, #618, 0.148.0, göç yok).**
 Bütün iletiler iki dilde, `ileti` kapısı açık: dil seçmemiş kişide yalnız İngilizce şubeye bağlı hesapların iletileri değişir. Hesapsız adres
