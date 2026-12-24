@@ -1934,10 +1934,23 @@ export async function acilisaCevir(kisi: StokKisisi, belgeId: number, db: DB = g
   });
 }
 
+/** Mağaza'nın uygulanmış ilk gerçek tam sayımı: yalnız o, açılış sayımı olarak işaretlenir (yoksa null) */
+export async function ilkGercekTamSayim(tx: Exec, subeId: string): Promise<number | null> {
+  const t = s.magazaStokBelgeleri;
+  const [r] = await tx
+    .select({ id: t.id })
+    .from(t)
+    .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), eq(t.durum, "uygulandi"), sql`${t.egitim} is distinct from true`, eq(t.kapsam, "tam"), isNull(t.depoId)))
+    .orderBy(asc(t.uygulandiAt), asc(t.id))
+    .limit(1);
+  return r?.id ?? null;
+}
+
 /**
  * Uygulanmış sayım, mağazanın açılış sayımı olarak neden işaretlenemez (null: işaretlenir). Mağazada açılış sayımı yoksa (süren,
- * uygulanmış ya da deneme bitince kalacak) ve sayım, Mağaza'nın uygulanmış ilk tam sayımıysa. Denemede uygulanmış, deneme bitince
- * kalacak daha eski tam sayım varsa ilk odur: devri gelmeden sonraki işaretlenseydi onun kaybı rapordan geri gelmemek üzere çıkardı
+ * uygulanmış ya da kasanın stoğunda duran deneme sayımı) ve sayım, Mağaza'nın uygulanmış ilk tam sayımıysa. Denemede uygulanmış daha
+ * eski tam sayım bugünkü kasanın stoğundaysa ilk odur, sonraki işaretlenseydi onun kaybı rapordan çıkardı. Kasanın seviyesine
+ * bakılmaz (`denemeBelgesiKasada`): stok kasada durdukça kasa güncellenince devredebilir
  */
 async function acilisIsaretiHatasi(tx: Exec, b: Belge): Promise<string | null> {
   const t = s.magazaStokBelgeleri;
@@ -1948,16 +1961,10 @@ async function acilisIsaretiHatasi(tx: Exec, b: Belge): Promise<string | null> {
     .from(t)
     .where(and(eq(t.branchId, b.branchId), acilislar, not(inArray(t.durum, ["iptal", "geri_cekildi"])), sql`(${t.durum} <> 'uygulandi' or ${t.egitim} is distinct from true)`))
     .limit(1);
-  if (acilis || (await denemedeUygulananKalir(tx, b.branchId, acilislar))) return m.isaretVar;
-  const [ilk] = await tx
-    .select({ id: t.id })
-    .from(t)
-    .where(and(eq(t.branchId, b.branchId), eq(t.tur, "sayim"), eq(t.durum, "uygulandi"), sql`${t.egitim} is distinct from true`, eq(t.kapsam, "tam"), isNull(t.depoId)))
-    .orderBy(asc(t.uygulandiAt), asc(t.id))
-    .limit(1);
-  if (ilk?.id !== b.id) return m.isaretIlk;
+  if (acilis || (await denemeBelgesiKasada(tx, b.branchId, acilislar))) return m.isaretVar;
+  if ((await ilkGercekTamSayim(tx, b.branchId)) !== b.id) return m.isaretIlk;
   const dahaEski = and(eq(t.tur, "sayim"), eq(t.kapsam, "tam"), isNull(t.depoId), sql`(${t.uygulandiAt}, ${t.id}) < (select x.uygulandi_at, x.id from ${t} x where x.id = ${b.id})`);
-  return (await denemedeUygulananKalir(tx, b.branchId, dahaEski)) ? m.isaretIlk : null;
+  return (await denemeBelgesiKasada(tx, b.branchId, dahaEski)) ? m.isaretIlk : null;
 }
 
 /** Uygulanmış sayım açılış sayımı olarak işaretlenebilir mi (yalnız yöneticide; başkasında sorgu yok, false) */
@@ -1971,7 +1978,8 @@ export async function acilisIsaretlenebilir(kisi: StokKisisi, belgeId: unknown, 
 
 /**
  * Uygulanmış sayımı mağazanın açılış sayımı olarak işaretler (yalnız yönetici; `acilisIsaretiHatasi`). Kasanın stoğu ve belgenin
- * sürümü değişmez (belge kasaya yeniden gitmez); sayımın farkı kayıp raporundan çıkar. Geri alınmaz
+ * sürümü değişmez (belge kasaya yeniden gitmez); sayımın farkı kayıp raporundan çıkar. Elle geri alınmaz; işaret belgede saklanır,
+ * denemenin devri daha eski bir tam sayımı gerçek yaparsa kalkar (stok-devir.ts `tekAcilisBirak`)
  */
 export async function acilisOlarakIsaretle(kisi: StokKisisi, belgeId: number, db: DB = getDb(), beklenenSurum?: number | null): Promise<EylemSonucu> {
   kisiKapisi(kisi, "stok.onay");
@@ -1984,7 +1992,9 @@ export async function acilisOlarakIsaretle(kisi: StokKisisi, belgeId: number, db
     if (!surumTutar(beklenenSurum, b.surum)) throw new UserError(BELGE_DEGISTI);
     const hata = b.acilis ? magazaHata.tr.belge.acilis.zaten : await acilisIsaretiHatasi(tx, b);
     if (hata) throw new UserError(hata);
-    await tx.update(s.magazaStokBelgeleri).set({ acilis: true, updatedAt: new Date() }).where(eq(s.magazaStokBelgeleri.id, b.id));
+    const an = new Date();
+    const kasaBildirimleri = { ...(b.kasaBildirimleri ?? {}), isaret: { surum: b.surum, anahtar: "yonetici", an: an.toISOString() } };
+    await tx.update(s.magazaStokBelgeleri).set({ acilis: true, kasaBildirimleri, updatedAt: an }).where(eq(s.magazaStokBelgeleri.id, b.id));
     await gecmiseYaz(tx, kisi, b.branchId, "Stok sayımı açılış sayımı olarak işaretlendi", `${belgeEtiketi(b)}: farkı kayıp raporundan çıktı; stok değişmedi`);
     return { id: b.id, durum: b.durum as BelgeDurumu, surum: b.surum };
   });

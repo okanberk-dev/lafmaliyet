@@ -176,15 +176,14 @@ export const kasaStokKimlikKey = (branchId: string) => `pos_kasa_stok_kimlik:${b
  * edilemez, hepsi. Başka kasanın denemede uyguladığı belgeyi bugünkü kasa devralamaz, mal onda yoktur. `konusmalar`: kimlik başına
  * belge çekimi, sonuç, uygulama ve özet anları. `kayit`: kasanın bağlanırken gönderdiği kimlik ve bağlandığı an.
  *
- * Kayıttaki kimlik konuştuysa o; yoksa bağlandıktan sonra konuşanlar. Bağlandıktan sonra henüz kimse konuşmadıysa hepsi: aynı kasa
- * yeni kimlikle yeniden bağlanmış olabilir. Kayıt yokken en son konuşan
+ * Kayıttaki kimlik (konuştuysa) ve bağlandıktan sonra konuşanlar: şubede iki kasa olabilir, yerine başkası geçen kasa o andan sonra
+ * susar. İkisi de yoksa hepsi: aynı kasa yeni kimlikle yeniden bağlanmış olabilir. Kayıt yokken en son konuşan
  */
 export function bugunkuKasalar(konusmalar: readonly { kasa: string | null; an: Date | null }[], kayit: { kimlik: string | null; at: string } | null): ReadonlySet<string> | null {
   const xs = konusmalar.flatMap((r) => (r.kasa !== null && r.an ? [{ kasa: r.kasa, an: r.an.getTime() }] : []));
-  if (kayit?.kimlik && xs.some((r) => r.kasa === kayit.kimlik)) return new Set([kayit.kimlik]);
   const baglandi = kayit ? Date.parse(kayit.at) : NaN;
   const son = Math.max(...xs.map((r) => r.an));
-  const kasalar = new Set(xs.filter((r) => (Number.isNaN(baglandi) ? r.an === son : r.an > baglandi)).map((r) => r.kasa));
+  const kasalar = new Set(xs.filter((r) => r.kasa === kayit?.kimlik || (Number.isNaN(baglandi) ? r.an === son : r.an > baglandi)).map((r) => r.kasa));
   return kasalar.size ? kasalar : null;
 }
 

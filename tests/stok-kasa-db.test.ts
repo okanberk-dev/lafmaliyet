@@ -30,7 +30,7 @@ import postgres from "postgres";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { SIGNATURE_HEADER, signedHeaders, TIMESTAMP_HEADER } from "../src/lib/karaoke/signature";
-import { KASA_STOK_METNI } from "../src/lib/perakende/stok-kasa";
+import { KASA_STOK_METNI, STOK_SOZLESME_SEVIYESI } from "../src/lib/perakende/stok-kasa";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -215,7 +215,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
   test("bağlantı: `stok` yalnız perakende ve stoğu açık şubede; kafede ve stoksuz mağazada alan yok, seviye yazılmaz", async () => {
     const n = await baglanti("nairobi", "1");
     assert.equal(n.durum, 200);
-    assert.deepEqual(n.govde.stok, { isaret: "0", v: 4 });
+    assert.deepEqual(n.govde.stok, { isaret: "0", v: STOK_SOZLESME_SEVIYESI });
     for (const [sube, stok] of [["tuzla", "1"], ["tuzla", undefined], ["kisumu", "1"]] as const) {
       const r = await baglanti(sube, stok);
       assert.equal(r.durum, 200, sube);
@@ -313,7 +313,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
       ],
     );
     // İşaret bağlantı yanıtınınkiyle aynı
-    assert.deepEqual((await baglanti("nairobi", "1")).govde.stok, { isaret: g.isaret, v: 4 });
+    assert.deepEqual((await baglanti("nairobi", "1")).govde.stok, { isaret: g.isaret, v: STOK_SOZLESME_SEVIYESI });
     // Mal kabul: [ürün, barkod, sku, adet]; çıkışın nedeni; sayım kör: beklenen ve fark yok, [ürün, barkod, sku, sayılan, ilk, son]
     assert.deepEqual(g.belgeler[0].satirlar, [[urun.tava, "8680000000051", null, 3]]);
     assert.equal(g.belgeler[1].neden, "hasar");

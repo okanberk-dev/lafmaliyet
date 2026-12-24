@@ -4,7 +4,9 @@
 // - bir denemede iki açılış sayımı: seviye 4'te ikincisi açılmaz, seviye 3'te açılmışsa devirde yalnız ilki açılış kalır;
 // - temiz başlangıç (`deneme_bitti` özeti) ve ardından yeni açılış sayımı;
 // - açılış sayımı olarak işaretleme: yalnız yönetici, yalnız Mağaza'nın ilk gerçek tam sayımı, yalnız açılış sayımı yokken;
-//   denemede uygulanmış daha eski tam sayımın devri gelmeden sonraki sayım işaretlenmez;
+//   denemede uygulanmış daha eski tam sayım kasanın stoğundayken sonraki sayım işaretlenmez, kasanın seviyesi ne olursa olsun;
+//   daha eski tam sayım sonradan gerçek olursa işaret kalkar;
+// - şubede iki kasa: yenisi bağlansa da konuşmayı sürdüren kasanın deneme belgeleri kalır;
 // - denemede değişen kasa: eski kasanın deneme belgeleri kalmaz; temiz başlangıcı sonraki kasanın deneme özeti unutturmaz;
 // - deneme sayımı kayıp raporuna bittiği ayda ve düzeltilmiş, deneme çıkışı aylık pakete onay ayında, birer kez girer;
 // - denemede uygulanmış belgenin notu; gerçek olduğu an sayana gitmez (kör sayım).
@@ -24,7 +26,7 @@ import postgres from "postgres";
 
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { signedHeaders } from "../src/lib/karaoke/signature";
-import { kasaStokKimlikKey } from "../src/lib/perakende/stok-kasa";
+import { devirSeviyesinde, kasaStokKimlikKey } from "../src/lib/perakende/stok-kasa";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { ACILIS_DUZE_DONDU } from "../src/lib/perakende/sayim-onay";
 import type { DB } from "../src/server/db";
@@ -37,6 +39,8 @@ const SUBE = "nairobi";
 const ANAHTAR = "nairobi-uydurma-kasa-anahtari-0123456789-abcdefgh";
 const KASA = "KASA-nairobi-A1";
 const YENI_KASA = "KASA-nairobi-B2";
+/** Denemesi süren seviye 4 kasasının notu: panelin duyurusu 3'e indirilince "bekle" (duyuruyu geri almak bu dosyayı değiştirtmez) */
+const KALIR = devirSeviyesinde(4) ? "kalir" : "bekle";
 const AN = (ay: number, gun: number, saat = 9) => new Date(Date.UTC(2026, ay - 1, gun, saat));
 
 type Kisi = import("../src/server/perakende/stok-belgesi").StokKisisi;
@@ -125,8 +129,8 @@ describe("sözleşme seviyesi 4 panelde, veritabanında", { skip: !SERVER_URL &&
     }
   };
   /** Kasanın gerçek kullanıma geçiş mesajı */
-  const gecis = async (an: Date, belgeler: [number, Date][], duzeltmeler: [number, number, number, number][] = []) => {
-    const r = await iste("gecis", { govde: { v: 4, sube: SUBE, kasa: KASA, anahtar: `gecis-${randomUUID()}`, an: an.toISOString(), neden: "deneme_bitti", belgeler: belgeler.map(([id, x]) => [id, x.toISOString(), []]), duzeltmeler } });
+  const gecis = async (an: Date, belgeler: [number, Date][], duzeltmeler: [number, number, number, number][] = [], neden: "deneme_bitti" | "geri_yukle" = "deneme_bitti") => {
+    const r = await iste("gecis", { govde: { v: 4, sube: SUBE, kasa: KASA, anahtar: `gecis-${randomUUID()}`, an: an.toISOString(), neden, belgeler: belgeler.map(([id, x]) => [id, x.toISOString(), []]), duzeltmeler } });
     assert.equal(r.durum, 200, JSON.stringify(r.govde));
   };
   const ozet = async (an: Date, egitim: boolean, neden: "gun_sonu" | "deneme_bitti" = "gun_sonu", kimden = KASA) => {
@@ -225,7 +229,7 @@ describe("sözleşme seviyesi 4 panelde, veritabanında", { skip: !SERVER_URL &&
     const eski = await belge({ acilis: true });
     await ozet(AN(12, 13), true);
     assert.equal(await b.acilisSecilebilir(kisi.mudur, SUBE, db), false);
-    assert.equal(await notu(eski), "kalir");
+    assert.equal(await notu(eski), KALIR);
     await ozet(AN(12, 14), false, "deneme_bitti");
     assert.equal(await notu(eski), null, "etkisi silindi: belgenin bugünkü notu");
     assert.deepEqual([await b.acilisBekleniyor(kisi.personel, SUBE, db), await b.acilisSecilebilir(kisi.mudur, SUBE, db)], [true, true]);
@@ -274,7 +278,7 @@ describe("sözleşme seviyesi 4 panelde, veritabanında", { skip: !SERVER_URL &&
     const y = await Promise.allSettled([b.acilisOlarakIsaretle(kisi.yonetici, ilk, db, once.surum), b.acilisOlarakIsaretle(kisi.yonetici, ilk, db, once.surum)]);
     assert.deepEqual(y.map((x) => x.status).sort(), ["fulfilled", "rejected"]);
     const son = await oku(ilk);
-    assert.deepEqual({ ...son, acilis: false, updatedAt: null }, { ...once, updatedAt: null }, "sürüm, sayılanlar ve anlar aynı");
+    assert.deepEqual({ ...son, acilis: false, kasaBildirimleri: once.kasaBildirimleri, updatedAt: null }, { ...once, updatedAt: null }, "sürüm, sayılanlar ve anlar aynı");
     assert.equal(son.acilis, true);
     assert.equal(await sayisi(), 3, "farkı rapordan çıktı");
     assert.deepEqual(await isaretlenir(kisi.yonetici), []);
@@ -308,6 +312,89 @@ describe("sözleşme seviyesi 4 panelde, veritabanında", { skip: !SERVER_URL &&
     assert.deepEqual([rapor?.sayimSayisi, rapor?.kacakToplam], [1, -20 * 50_00], "ikinci sayımın kaybı raporda");
   });
 
+  test("işaretleme, kasanın seviyesi ne olursa olsun: denemede uygulanmış daha eski tam sayım kasanın stoğundayken sonraki sayım işaretlenmez; temiz başlangıç açar", async () => {
+    const c1 = await belge({ uygulandiAt: AN(12, 10) }, [{ urunId: urun.bej, sayilan: 100, beklenen: 0, fark: 100 }]);
+    const c2 = await belge({ egitim: false, uygulandiAt: AN(12, 14) }, [{ urunId: urun.bej, sayilan: 80, beklenen: 100, fark: -20 }]);
+    await ozet(AN(12, 14, 10), false);
+    const isaretlenmez = async (message: string) => {
+      for (const seviye of [4, 3, 1, 0, null]) {
+        await kasa.noteKasaStok(db, SUBE, seviye);
+        assert.equal(await b.acilisIsaretlenebilir(kisi.yonetici, c2, SUBE, db), false, `seviye ${seviye}`);
+        await assert.rejects(b.acilisOlarakIsaretle(kisi.yonetici, c2, db), { message }, `seviye ${seviye}`);
+      }
+    };
+    await isaretlenmez(magazaHata.tr.belge.acilis.isaretIlk);
+    await db.update(s.magazaStokBelgeleri).set({ acilis: true }).where(eq(s.magazaStokBelgeleri.id, c1));
+    await isaretlenmez(magazaHata.tr.belge.acilis.isaretVar);
+    await db.update(s.magazaStokBelgeleri).set({ acilis: false }).where(eq(s.magazaStokBelgeleri.id, c1));
+
+    // Kasa seviye 4'e geçip devri bildirdi: ilk sayım c1'dir, ikinci sayımın kaybı raporda kalır
+    await kasa.noteKasaStok(db, SUBE, 4);
+    await gecis(AN(12, 16), [[c1, AN(12, 10)]]);
+    await b.acilisOlarakIsaretle(kisi.yonetici, c1, db);
+    const { rapor } = await kacak.magazaKacakOku(SUBE, "2026-12", AN(12, 24), db);
+    assert.deepEqual([rapor?.sayimSayisi, rapor?.kacakToplam, rapor?.fazlaToplam], [1, -20 * 50_00, 0]);
+
+    // Eski sürüm denemeyi stoğu sıfırlayarak bitirdiyse ilk gerçek sayım işaretlenir
+    await db.update(s.magazaStokBelgeleri).set({ acilis: false, egitim: true }).where(eq(s.magazaStokBelgeleri.id, c1));
+    await kasa.noteKasaStok(db, SUBE, 3);
+    await ozet(AN(12, 17), true, "deneme_bitti");
+    assert.equal(await b.acilisIsaretlenebilir(kisi.yonetici, c2, SUBE, db), true);
+  });
+
+  test("işaretten sonra geri getirilen daha eski tam sayım: işaret kalkar ve geçmişe yazılır, kayıp rapora döner, ilk sayım işaretlenir", async () => {
+    const c1 = await belge({ uygulandiAt: AN(12, 10) }, [{ urunId: urun.bej, sayilan: 100, beklenen: 0, fark: 100 }]);
+    const kategori = await belge({ uygulandiAt: AN(12, 9, 12), kapsam: "bolum", kapsamKategoriler: ["Bedroom"] }, []);
+    await ozet(AN(12, 12), true, "deneme_bitti");
+    const c2 = await belge({ egitim: false, uygulandiAt: AN(12, 14) }, [{ urunId: urun.bej, sayilan: 80, beklenen: 0, fark: 80 }]);
+    const sonraki = await belge({ uygulandiAt: AN(12, 15) }, []);
+    await b.acilisOlarakIsaretle(kisi.yonetici, c2, db);
+    const surumu = (await oku(c2)).surum;
+    // Kategori sayımı ve sonradan uygulanan sayım işaretli sayımın yerini almaz
+    await gecis(AN(12, 16), [[kategori, AN(12, 9, 12)], [sonraki, AN(12, 15)]], [], "geri_yukle");
+    assert.equal((await oku(c2)).acilis, true);
+
+    await db.delete(s.activityLog);
+    for (let i = 0; i < 2; i++) await gecis(AN(12, 17), [[c1, AN(12, 10)]], [[c2, urun.bej, 100, -20]], "geri_yukle");
+    assert.deepEqual([(await oku(c1)).acilis, (await oku(c2)).acilis, (await oku(c2)).surum], [false, false, surumu]);
+    const kayit = await db.select({ kim: s.activityLog.userName, detail: s.activityLog.detail }).from(s.activityLog);
+    assert.deepEqual(kayit, [{ kim: "AsilPOS", detail: `1 belge gerçek stok, 1 sayım satırı düzeltildi, açılış işareti kaldırıldı (daha eski tam sayım gerçek stok oldu): Sayım #${c2}` }]);
+    assert.equal(await b.acilisIsaretlenebilir(kisi.yonetici, c2, SUBE, db), false);
+    await b.acilisOlarakIsaretle(kisi.yonetici, c1, db);
+    const { rapor } = await kacak.magazaKacakOku(SUBE, "2026-12", AN(12, 24), db);
+    assert.deepEqual([rapor?.kacakToplam, rapor?.fazlaToplam], [-20 * 50_00, 0]);
+    // İlk sayımın işareti sonraki geçişlerde durur
+    await gecis(AN(12, 18), [[await belge({ uygulandiAt: AN(12, 16) }, []), AN(12, 16)]], [], "geri_yukle");
+    assert.equal((await oku(c1)).acilis, true);
+  });
+
+  test("açılış sayımı olarak açılmış sayım, devirde gerçek olan daha eski düz sayım yüzünden düz sayıma dönmez", async () => {
+    const duz = await belge({ uygulandiAt: AN(12, 10) });
+    const acilis = await belge({ acilis: true, uygulandiAt: AN(12, 12) });
+    await gecis(AN(12, 20), [[duz, AN(12, 10)], [acilis, AN(12, 12)]]);
+    assert.deepEqual([(await oku(duz)).acilis, (await oku(acilis)).acilis], [false, true]);
+  });
+
+  test("şubede iki kasa: ikincisi bağlanıp belge çekse de konuşmayı sürdüren kasanın deneme belgeleri kalır", async () => {
+    for (const kimlik of [YENI_KASA, "KASA-baglanirken-1"]) {
+      await db.execute(sql`truncate magaza_stok_belgeleri cascade`);
+      await db.delete(s.magazaStokOzetleri);
+      await db.delete(s.integrationState).where(eq(s.integrationState.key, kasaStokKimlikKey(SUBE)));
+      await baglandi(KASA, AN(12, 1));
+      const sayim = await belge({ acilis: true });
+      const kabul = await belge({ tur: "mal_kabul" }, [{ urunId: urun.gri, sayilan: 6 }]);
+      await baglandi(kimlik, new Date());
+      await new Promise((r) => setTimeout(r, 5));
+      await cek(YENI_KASA);
+      assert.equal(await notu(kabul), null, `${kimlik}: yalnız yeni kasa konuştu`);
+      await cek(KASA);
+      await ozet(new Date(), true);
+      for (const id of [sayim, kabul]) assert.equal(await notu(id), KALIR, `${kimlik}: iki kasa da çalışıyor`);
+      assert.equal(await b.acilisSecilebilir(kisi.mudur, SUBE, db), false, kimlik);
+      await assert.rejects(acilisAc(), { message: b.ACILIS_UYGULANMIS }, kimlik);
+    }
+  });
+
   test("denemede değişen kasa: eski kasanın deneme belgeleri kalmaz; açılış sayımı seçilir, yeni kasanın ilk sayımı işaretlenir", async () => {
     for (const kimlik of [YENI_KASA, "KASA-baglanirken-1"]) {
       await db.execute(sql`truncate magaza_stok_belgeleri cascade`);
@@ -317,17 +404,17 @@ describe("sözleşme seviyesi 4 panelde, veritabanında", { skip: !SERVER_URL &&
       const sayim = await belge({ acilis: true });
       const kabul = await belge({ tur: "mal_kabul" }, [{ urunId: urun.gri, sayilan: 6 }]);
       await ozet(AN(12, 10, 12), true);
-      assert.deepEqual([await notu(sayim), await b.acilisSecilebilir(kisi.mudur, SUBE, db)], ["kalir", false], kimlik);
+      assert.deepEqual([await notu(sayim), await b.acilisSecilebilir(kisi.mudur, SUBE, db)], [KALIR, false], kimlik);
       // Aynı kasa yeniden bağlandı, henüz bir şey bildirmedi; sonra listeyi çekti
       await baglandi("KASA-baglanirken-0", AN(12, 11));
-      assert.equal(await notu(sayim), "kalir", `${kimlik}: aynı kasa olabilir`);
+      assert.equal(await notu(sayim), KALIR, `${kimlik}: aynı kasa olabilir`);
       await cek(KASA);
-      assert.equal(await notu(sayim), "kalir", `${kimlik}: aynı kasa`);
+      assert.equal(await notu(sayim), KALIR, `${kimlik}: aynı kasa`);
 
       // Yerine başka kasa bağlandı: ilk belge çekimi yeter
       const simdi = new Date();
       await baglandi(kimlik, simdi);
-      assert.equal(await notu(sayim), "kalir", `${kimlik}: yeni kasa henüz çekmedi`);
+      assert.equal(await notu(sayim), KALIR, `${kimlik}: yeni kasa henüz çekmedi`);
       await new Promise((r) => setTimeout(r, 5));
       await cek(YENI_KASA);
       for (const id of [sayim, kabul]) assert.equal(await notu(id), null, `${kimlik}: yeni kasada bu mal yok`);
@@ -355,11 +442,11 @@ describe("sözleşme seviyesi 4 panelde, veritabanında", { skip: !SERVER_URL &&
     assert.equal(await notu(eski), null, "aynı kasanın yeni denemesi");
     assert.equal(await b.acilisSecilebilir(kisi.mudur, SUBE, db), true);
     const yeni = await belge({ acilis: true, uygulandiAt: AN(12, 17) });
-    assert.deepEqual([await notu(yeni), await notu(eski), await b.acilisSecilebilir(kisi.mudur, SUBE, db)], ["kalir", null, false], "bitişten sonra uygulanan kalır");
+    assert.deepEqual([await notu(yeni), await notu(eski), await b.acilisSecilebilir(kisi.mudur, SUBE, db)], [KALIR, null, false], "bitişten sonra uygulanan kalır");
     // Şubede iki kasa: ötekinin bitişi bu kasanın belgelerini silmez
     await baglandi(KASA, AN(12, 1));
     await ozet(AN(12, 18), false, "deneme_bitti", YENI_KASA);
-    assert.equal(await notu(yeni), "kalir");
+    assert.equal(await notu(yeni), KALIR);
   });
 
   test("raporlar: deneme sayımı bittiği ayda ve düzeltilmiş, deneme çıkışı onay ayında; yalnız gerçek olunca ve bir kez", async () => {
@@ -389,7 +476,7 @@ describe("sözleşme seviyesi 4 panelde, veritabanında", { skip: !SERVER_URL &&
   test("notlar: seviye 3'te bekle, seviye 4'te kalır; gerçek kullanımda bildirim gelene kadar yolda, gelince gerçek olduğu an; sayana gitmez", async () => {
     const sayim = await belge();
     const kabul = await belge({ tur: "mal_kabul" }, [{ urunId: urun.gri, sayilan: 6 }]);
-    for (const [seviye, beklenen] of [[null, "bekle"], [3, "bekle"], [4, "kalir"]] as const) {
+    for (const [seviye, beklenen] of [[null, "bekle"], [3, "bekle"], [4, KALIR]] as const) {
       await kasa.noteKasaStok(db, SUBE, seviye);
       for (const id of [sayim, kabul]) assert.equal(await notu(id), beklenen, `seviye ${seviye}`);
     }

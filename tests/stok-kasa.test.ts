@@ -63,13 +63,15 @@ test("bağlantı sorusundaki stok: 0 ya da seviye; yoksa ya da bozuksa null (esk
   for (const x of [null, undefined, "", "01", "-1", "1.0", "abc", "1 ", "9999"]) assert.equal(stokSeviyesiCoz(x), null, String(x));
 });
 
-test("işaret: şubenin en büyük sürümü, belge yokken \"0\"; panelin seviyesi 4 (denemenin devri), depolar 3'te, numune 2'de kalır", () => {
-  assert.equal(STOK_SOZLESME_SEVIYESI, 4);
+test("işaret: şubenin en büyük sürümü, belge yokken \"0\"; panelin duyurusu 4 (denemenin devri; geri alınınca 3), depolar 3'te, numune 2'de kalır", () => {
+  // Duyuruyu geri almak yalnız o satırdır (docs/MAGAZA-STOK.md › Seviye duyurusunu geri almak): testler seviyeyi sabitten alır
+  assert.ok([3, 4].includes(STOK_SOZLESME_SEVIYESI), `duyuru ${STOK_SOZLESME_SEVIYESI}`);
+  assert.equal(DEVIR_SEVIYESI, 4);
   assert.equal(DEPO_SEVIYESI, 3);
   assert.equal(NUMUNE_SEVIYESI, 2);
-  assert.deepEqual(baglantiStokAlani(null), { isaret: "0", v: 4 });
-  assert.deepEqual(baglantiStokAlani(0), { isaret: "0", v: 4 });
-  assert.deepEqual(baglantiStokAlani(37), { isaret: "37", v: 4 });
+  assert.deepEqual(baglantiStokAlani(null), { isaret: "0", v: STOK_SOZLESME_SEVIYESI });
+  assert.deepEqual(baglantiStokAlani(0), { isaret: "0", v: STOK_SOZLESME_SEVIYESI });
+  assert.deepEqual(baglantiStokAlani(37), { isaret: "37", v: STOK_SOZLESME_SEVIYESI });
   assert.match(baglantiStokAlani(2_147_483_647).isaret, /^[0-9A-Za-z_-]{1,32}$/);
 });
 
@@ -107,17 +109,20 @@ test("sayfa imleci: mal kabul ve çıkış önce (onay anına göre), sonra say�
 test("numune (S-14): yalnız seviyesi 2 ve üstü olan kasaya; seviye bilinmiyor, 0 ya da 1 ise hayır", () => {
   for (const v of [2, 3, 12]) assert.equal(numuneSeviyede(v), true, String(v));
   for (const v of [null, undefined, 0, 1]) assert.equal(numuneSeviyede(v), false, String(v));
-  // Sözleşmenin kopyası koddakiyle aynı: neden listesi ve bugünkü seviye (kasadaki §4l ile bayt bayt aynı tutulur)
+  // Sözleşmenin kopyası koddakiyle aynı: neden listesi ve en yüksek seviye (kasadaki §4l ile bayt bayt aynı tutulur)
   const sozlesme = read("docs/MAGAZA-STOK-SOZLESME.md");
   const satir = sozlesme.split("\n").find((x) => x.startsWith("| `neden` |"));
   assert.ok(satir, "neden satırı");
   assert.deepEqual([...satir.split("|")[2].matchAll(/`([a-z_]+)`/g)].map((m) => m[1]), [...CIKIS_NEDENLERI]);
-  assert.match(sozlesme, new RegExp(`Sözleşme seviyesi bugün ${STOK_SOZLESME_SEVIYESI}'tür`));
+  // Metnin seviyesi uçların kabul ettiği en yüksek seviyedir; duyuru 3'e indirilince metin de uçlar da değişmez
+  const enYuksek = Math.max(STOK_SOZLESME_SEVIYESI, DEVIR_SEVIYESI);
+  assert.deepEqual([seviyeGecerli(enYuksek), seviyeGecerli(enYuksek + 1)], [true, false]);
+  assert.match(sozlesme, new RegExp(`Sözleşme seviyesi bugün ${enYuksek}'tür`));
   assert.match(sozlesme, new RegExp(`\\*\\*Seviye ${NUMUNE_SEVIYESI}: çıkış nedeni \`numune\`\\*\\*`));
   assert.match(sozlesme, new RegExp(`\\*\\*Seviye ${DEPO_SEVIYESI}: depolar ve depo transferi\\.\\*\\*`));
-  // Gövdedeki `v`'nin aralığı da bugünkü seviyeye kadar (kasadaki §4l ile aynı yazım)
+  // Gövdedeki `v`'nin aralığı da o seviyeye kadar (kasadaki §4l ile aynı yazım)
   assert.ok(
-    sozlesme.includes(`\`v\` (konuşulan sözleşme seviyesi: 1 … ${STOK_SOZLESME_SEVIYESI})`),
+    sozlesme.includes(`\`v\` (konuşulan sözleşme seviyesi: 1 … ${enYuksek})`),
     "gövde seviyesi aralığı",
   );
 });
@@ -192,10 +197,10 @@ test("denemenin devri: `gecis` yalnız 4. seviyeyle, öbür uçlar 1'den 4'e kad
   assert.ok(ok.ok && ok.data.belgeler[0][1] instanceof Date);
   for (const v of [1, 2, 3, 5, "4", null]) hata({ v }, "v");
   for (const tur of ["sonuc", "durum", "uygulandi", "ozet", "olaylar"] as const) assert.deepEqual(govdeCoz(tur, JSON.stringify({ ...ortak, v: 5 }), "nairobi"), { ok: false, hata: "invalid", field: "v" }, tur);
-  assert.equal(baglantiStokAlani(7).v, 4);
   // Devir, kasanın bildirdiği ve panelin duyurduğu seviyenin küçüğüyle: seviye geri alınınca seviye 4 kasasında da kapanır
-  assert.deepEqual([null, undefined, 0, 1, 2, 3, 4, 5].map((v) => devirSeviyesinde(v)), [false, false, false, false, false, false, true, true]);
+  assert.deepEqual([null, undefined, 0, 1, 2, 3, 4, 5].map((v) => devirSeviyesinde(v, 4)), [false, false, false, false, false, false, true, true]);
   assert.equal(devirSeviyesinde(4, 3), false);
+  assert.equal(devirSeviyesinde(4), STOK_SOZLESME_SEVIYESI >= 4, "varsayılan, panelin duyurduğu seviye");
   // Kasanın kendi seviyesi: panelin duyurusu 3'e inse de aynı
   assert.deepEqual([null, undefined, 0, 3, 4, 5].map((v) => kasaDevirli(v)), [false, false, false, false, true, true]);
   hata({ neden: "gun_silindi" }, "belgeler");

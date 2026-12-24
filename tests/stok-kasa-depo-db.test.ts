@@ -1,6 +1,6 @@
 // Mağazanın iç depoları ve depo transferi, kasa uçlarında (sözleşme seviyesi 3; docs/MAGAZA-STOK-SOZLESME.md › Sürüm uyumu),
 // gerçek Postgres'te, yol işleyicilerinin kendisiyle ve imzalı istekle:
-// - bağlantı: panelin seviyesi 4; depo eklemek, arşivlemek ya da arşivden çıkarmak işareti değiştirmez; kafe şubesinde alan yok;
+// - bağlantı: panelin duyurduğu seviye; depo eklemek, arşivlemek ya da arşivden çıkarmak işareti değiştirmez; kafe şubesinde alan yok;
 // - liste `v=3`: `depolar` (şubenin bütün depoları, arşivdekiler `aktif: false`, kimliğe göre) her yanıtta, depolu belgede
 //   `depo`, transferde `hedefDepo`; deposuz belge `v=2`'dekiyle aynı; taslak transfer `acik`'e girmez;
 // - `acik` (KP-55): açık sayım, mal kabul ve taslak stok çıkışı; depodaki belgede `yer` (deponun adı), Mağaza'dakinde yok; eski
@@ -28,6 +28,7 @@ import postgres from "postgres";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
+import { STOK_SOZLESME_SEVIYESI } from "../src/lib/perakende/stok-kasa";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -160,10 +161,10 @@ describe("iç depolar ve depo transferi, kasa uçlarında (seviye 3)", { skip: !
     await admin?.end();
   });
 
-  test("bağlantı: panelin seviyesi 4; depo eklemek, arşivlemek ve arşivden çıkarmak işareti değiştirmez; kafede alan yok", async () => {
+  test("bağlantı: panelin duyurduğu seviye; depo eklemek, arşivlemek ve arşivden çıkarmak işareti değiştirmez; kafede alan yok", async () => {
     const once = await baglanti("nairobi", "3");
     assert.equal(once.durum, 200);
-    assert.deepEqual(once.govde.stok, { isaret: "0", v: 4 });
+    assert.deepEqual(once.govde.stok, { isaret: "0", v: STOK_SOZLESME_SEVIYESI });
     const kayit = (await db.execute(sql`select value from integration_state where key = 'pos_kasa_stok:nairobi'`)) as unknown as { value: { seviye: number } }[];
     assert.equal(kayit[0]?.value.seviye, 3);
     depo.arka = (await d.depoKaydet(ana, "nairobi", { ad: "Arka depo", kod: "arka" }, db)).id;
@@ -173,7 +174,7 @@ describe("iç depolar ve depo transferi, kasa uçlarında (seviye 3)", { skip: !
     await d.depoArsivle(ana, "nairobi", depo.ust, db);
     await d.depoGeriAl(ana, "nairobi", depo.ust, db);
     await d.depoArsivle(ana, "nairobi", depo.ust, db);
-    assert.deepEqual((await baglanti("nairobi", "3")).govde.stok, { isaret: "0", v: 4 }, "depo yazımı işareti değiştirmez");
+    assert.deepEqual((await baglanti("nairobi", "3")).govde.stok, { isaret: "0", v: STOK_SOZLESME_SEVIYESI }, "depo yazımı işareti değiştirmez");
     // Kafe şubesi: seviye 3'ü bilen kasa sorsa da alan yok
     const tuzla = await baglanti("tuzla", "3");
     assert.equal(tuzla.durum, 200);
@@ -274,7 +275,7 @@ describe("iç depolar ve depo transferi, kasa uçlarında (seviye 3)", { skip: !
     const m = await iste("belgeler", "mombasa", { sorgu: { sube: "mombasa", kasa: "KASA-mombasa-D1", v: "3" } });
     assert.deepEqual(m.govde.depolar, [{ id: depo.mombasa, ad: "Back room", kod: "BACK", aktif: true }]);
     // Depo yokken boş dizi; işaret bağlantınınkiyle aynı
-    assert.deepEqual((await baglanti("nairobi", "3")).govde.stok, { isaret: g.isaret, v: 4 });
+    assert.deepEqual((await baglanti("nairobi", "3")).govde.stok, { isaret: g.isaret, v: STOK_SOZLESME_SEVIYESI });
   });
 
   test("durum: depo_yok öbür bekleme nedenleri gibi yazılır; belgenin durumu ve sürümü değişmez", async () => {

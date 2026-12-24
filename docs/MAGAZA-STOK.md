@@ -326,7 +326,9 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   **Bölümler:** gerçek olan depo belgesi aynı işlemde bölümlerine ayrılır (§16 › Depo bölümleri, "Deneme bitince"); ayrımdaki
   hata devri geri almaz. Testler `tests/deneme-devri-db.test.ts` (`DENEME_DEVRI_TEST_DATABASE_URL`), `tests/devir-bolumleri-db.test.ts`
   (`DEVIR_BOLUMLERI_TEST_DATABASE_URL`) ve `tests/stok-kasa.test.ts`.
-- **Seviye duyurusunu geri almak:** `STOK_SOZLESME_SEVIYESI` 3 yazılıp yayımlanır, başka değişiklik gerekmez. Kasa sonraki bağlantı
+- **Seviye duyurusunu geri almak:** `STOK_SOZLESME_SEVIYESI` 3 yazılıp yayımlanır, başka değişiklik gerekmez: testler duyurulan seviyeyi
+  bu sabitten alır, sözleşme metni uçların kabul ettiği en yüksek seviyeyi (4) söylemeyi sürdürür. Yeni yazılan test de 4'ü elle yazmaz
+  (`STOK_SOZLESME_SEVIYESI`, `devirSeviyesinde`). Kasa sonraki bağlantı
   yanıtında seviye 3 konuşur; liste aynı biçimdedir. Uçlar 4 numaralı gövdeyi kabul etmeyi sürdürür (`seviyeGecerli`): kasanın
   bekleyen bildirimleri yazılır, `gecis` kasada 4 yeniden duyurulana kadar bekler. Hiçbir belge silinmez, gerçek olmuş belge gerçek
   kalır.
@@ -656,11 +658,15 @@ bitirirse en eskisi açılış kalır, sonraki düz sayım olur ve farkı kayıp
 **Açılış sayımı olarak işaretleme (yalnız yönetici).** Mağazanın açılış sayımı yoksa yönetici, Mağaza'nın uygulanmış ilk gerçek
 tam sayımını kendi sayfasından açılış sayımı olarak işaretler: `stokSayiminiAcilisIsaretle` → `acilisOlarakIsaretle`
 (`acilisIsaretiHatasi`). Kart yalnız bu sayımda ve yalnız yöneticide çıkar (`acilisIsaretlenebilir`). Kategori ve depo sayımı,
-deneme sayımı ve daha sonraki sayımlar işaretlenmez; süren ya da deneme bitince kalacak bir açılış sayımı varken de. Denemede
-uygulanmış, kalacak daha eski bir tam sayım varken de işaretlenmez: devri gelince ilk sayım odur, işaret geri alınmadığından
-sonrakinin kaybı rapora hiç girmezdi. Stok ve
-belgenin sürümü değişmez (belge kasaya yeniden gitmez); sayımın farkı kayıp raporundan çıkar. Geri alınmaz. İşlem geçmişi:
+deneme sayımı ve daha sonraki sayımlar işaretlenmez. Süren bir açılış sayımı varken, denemede uygulanmış açılış sayımı ya da daha eski
+tam sayım bugünkü kasanın stoğunda dururken de işaretlenmez; burada kasanın seviyesine bakılmaz (`denemeBelgesiKasada`): stok kasada
+durdukça kasa güncellenip devri bildirebilir, ilk sayım o olur. Temiz başlangıç ve kasa değişimi işaretlemeyi açar. Stok ve belgenin
+sürümü değişmez (belge kasaya yeniden gitmez); sayımın farkı kayıp raporundan çıkar. Elle geri alınmaz. İşlem geçmişi:
 "Stok sayımı açılış sayımı olarak işaretlendi".
+
+İşaret belgede saklanır (`kasa_bildirimleri.isaret`). Kasa sonradan daha eski bir tam sayımı gerçek yaparsa (`gecis`, ör. geri getirilen
+deneme belgeleri) işaret aynı işlemde kalkar (`tekAcilisBirak`): sayımın farkı rapora döner, geçiş satırı "açılış işareti kaldırıldı"
+der, yönetici ilk sayımı işaretleyebilir. Açılış sayımı olarak açılmış ya da çevrilmiş sayım bu yolla değişmez.
 
 **İkinci açılış sayımı olmaz.** Geri çekilen sayımın geç "uygulandı"sı, bu arada açılan ya da çevrilen açılış sayımından sonra
 gelebilir. Onay (`sayimiOnayla`) uygulanmış sayımı yeniden denetler: varsa belge kasaya gitmez, düz sayıma döner (yeni sürüm;
@@ -1225,9 +1231,9 @@ onay, düğmeler ve belgeler bugünkü gibi çalışır.
     yeni kasa bağlanmıştır). Kayıt yokken en yeni bildirim geçer.
   - Kural uyarıdan yana yanılır: bağlandıktan sonra denemede bildirip kapatılan ikinci kasanın uyarısı, kasa yeniden bağlanıp
     gerçek kullanımda bildirene kadar kalabilir.
-  - Belgenin malı hangi kasada (`bugunkuKasalar`, `src/lib/perakende/stok-kasa.ts`): aynı ölçü, belge çekimi de sayılır. Kayıttaki
-    kimlik konuştuysa o; yoksa bağlandıktan sonra konuşanlar; henüz konuşan yoksa hepsi (aynı kasa yeniden bağlanmış olabilir). Kayıt
-    yokken en son konuşan.
+  - Belgenin malı hangi kasada (`bugunkuKasalar`, `src/lib/perakende/stok-kasa.ts`): belge çekimi de sayılır. Kayıttaki
+    kimlik (konuştuysa) ve bağlandıktan sonra konuşan her kasa: şubede iki kasa olabilir, yerine başkası geçen kasa o andan sonra susar.
+    İkisi de yoksa hepsi (aynı kasa yeniden bağlanmış olabilir). Kayıt yokken en son konuşan.
 
   Özet tablosunda kip başına tek satır vardır, öteki kasa üstüne yazabilir;
   belgeler bu yüzden ayrıca kanıttır. Silinen deneme özetinin satırı, silen kasanın kimliğini taşır. Seviye şube başınadır

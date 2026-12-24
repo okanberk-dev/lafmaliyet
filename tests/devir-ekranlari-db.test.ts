@@ -15,6 +15,7 @@ import { denemeUyarisiMetni } from "../src/lib/perakende/deneme-uyarisi-metin";
 import { fisMetinleri } from "../src/lib/perakende/mal-kabul-metin";
 import { sayimMetinleri } from "../src/lib/perakende/sayim-metin";
 import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
+import { devirSeviyesinde } from "../src/lib/perakende/stok-kasa";
 import * as s from "../src/server/db/schema";
 import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
 import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
@@ -91,21 +92,25 @@ describe("seviye 4'ün ekranları, veritabanında", { skip: !SERVER_URL && "DEVI
     for (const x of olmayan) assert.equal(yazi.includes(x), false, `${ad}: olmamalı: ${x}`);
   };
 
-  test("kasa denemede: onay ve belge seviye 4'te kalır, seviye 3'te bekleyin der; Stok özeti yalnız seviye 3'te uyarır; sayan hiçbirini görmez", async () => {
+  test("kasa denemede: onay ve belge seviye 4'te kalır, seviye 3'te (ya da duyuru 3'e indirilince) bekleyin der; Stok özeti yalnız seviye 3'te uyarır; sayan hiçbirini görmez", async () => {
     const sayim = await belge(INCELEMEDE);
     const kabul = await belge({ tur: "mal_kabul" });
     for (const dil of DILLER) {
       const m = denemeUyarisiMetni(dil);
       const om = onayMetinleri(dil);
-      await kasa.noteKasaStok(o.db, N, 4);
-      const y4 = await ekran("sayim", dil, kisi.mudur, sayim);
-      var_(y4.yazi, [m.uyari.kalir], [m.uyari.bekle, om.egitimUyarisi], `${dil} sayım 4`);
-      var_((await ekran("malKabul", dil, kisi.mudur, kabul)).yazi, [m.belge, m.belgeKalir], [m.uyari.bekle, m.uyari.kalir, m.yolda, fisMetinleri(dil).egitimNotu], `${dil} mal kabul 4`);
-      var_((await ekran("stok", dil, kisi.mudur)).yazi, [], [m.uyari.bekle, m.uyari.kalir], `${dil} stok 4`);
-      await kasa.noteKasaStok(o.db, N, 3);
-      var_((await ekran("sayim", dil, kisi.mudur, sayim)).yazi, [m.uyari.bekle, om.egitimUyarisi], [m.uyari.kalir], `${dil} sayım 3`);
-      var_((await ekran("malKabul", dil, kisi.mudur, kabul)).yazi, [m.belge, m.uyari.bekle], [m.belgeKalir, m.yolda], `${dil} mal kabul 3`);
-      var_((await ekran("stok", dil, kisi.mudur)).yazi, [m.uyari.bekle], [m.uyari.kalir], `${dil} stok 3`);
+      for (const seviye of [4, 3]) {
+        await kasa.noteKasaStok(o.db, N, seviye);
+        const y = { sayim: (await ekran("sayim", dil, kisi.mudur, sayim)).yazi, kabul: (await ekran("malKabul", dil, kisi.mudur, kabul)).yazi, stok: (await ekran("stok", dil, kisi.mudur)).yazi };
+        if (devirSeviyesinde(seviye)) {
+          var_(y.sayim, [m.uyari.kalir], [m.uyari.bekle, om.egitimUyarisi], `${dil} sayım ${seviye}`);
+          var_(y.kabul, [m.belge, m.belgeKalir], [m.uyari.bekle, m.uyari.kalir, m.yolda, fisMetinleri(dil).egitimNotu], `${dil} mal kabul ${seviye}`);
+          var_(y.stok, [], [m.uyari.bekle, m.uyari.kalir], `${dil} stok ${seviye}`);
+        } else {
+          var_(y.sayim, [m.uyari.bekle, om.egitimUyarisi], [m.uyari.kalir], `${dil} sayım ${seviye}`);
+          var_(y.kabul, [m.belge, m.uyari.bekle], [m.belgeKalir, m.yolda], `${dil} mal kabul ${seviye}`);
+          var_(y.stok, [m.uyari.bekle], [m.uyari.kalir], `${dil} stok ${seviye}`);
+        }
+      }
       for (const seviye of [3, 4]) {
         await kasa.noteKasaStok(o.db, N, seviye);
         const sayan = await ekran("sayim", dil, kisi.personel, sayim);

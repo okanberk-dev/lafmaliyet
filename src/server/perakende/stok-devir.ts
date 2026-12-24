@@ -9,7 +9,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import type { DevirOncesi } from "@/server/db/schema/perakende";
 
 import { devriBolumlereAyir, type DevirBelgesi } from "./depo-bolumu";
-import { belgeEtiketi, gecmiseYaz, KASA, KasaBelgeHatasi, sayimiKasayaDondur, subeninUrunleri, type Belge, type KasaBildirimKaydi, type Tx } from "./stok-belgesi";
+import { belgeEtiketi, gecmiseYaz, ilkGercekTamSayim, KASA, KasaBelgeHatasi, sayimiKasayaDondur, subeninUrunleri, type Belge, type KasaBildirimKaydi, type Tx } from "./stok-belgesi";
 import { stokSubesi } from "./stok-kasa";
 import { arsivCikti, ciktiSatirlari } from "./stok-kasa-cikti";
 
@@ -192,7 +192,7 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
     const duzeltilenler = await duzeltmeleriYaz(tx, yazilacak);
     sonuc.duzeltilen = duzeltilenler.length;
     await uygulanmayanlariYaz(tx, uygulanmayanlar);
-    const duz = sonuc.gercek ? await tekAcilisBirak(tx, subeId, simdi) : 0;
+    const { duz, isaretsiz } = sonuc.gercek ? await tekAcilisBirak(tx, subeId, simdi) : { duz: 0, isaretsiz: [] };
     if (g.neden === "deneme_bitti") {
       const uygulanan = new Set(bizim.map((b) => b.id));
       for (const b of kilitli) {
@@ -208,11 +208,12 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
         sonuc.dondu++;
       }
     }
-    if (sonuc.gercek || sonuc.duzeltilen || sonuc.dondu || duz || katilmayan.length) {
+    if (sonuc.gercek || sonuc.duzeltilen || sonuc.dondu || katilmayan.length) {
       const parca = [
         sonuc.gercek ? `${sonuc.gercek} belge gerçek stok` : "",
         sonuc.duzeltilen ? `${sonuc.duzeltilen} sayım satırı düzeltildi` : "",
         duz ? `${duz} açılış sayımı düz sayıma döndü` : "",
+        isaretsiz.length ? `açılış işareti kaldırıldı (daha eski tam sayım gerçek stok oldu): ${isaretsiz.map(belgeEtiketi).join(", ")}` : "",
         sonuc.dondu ? `${sonuc.dondu} sayım yeniden hesaplanmak üzere kasaya döndü` : "",
         katilmayan.length ? `kasada uygulandıktan sonra gelen okutmalar katılmadı: ${katilmayan.map(belgeEtiketi).join(", ")}` : "",
       ].filter(Boolean);
@@ -322,16 +323,20 @@ async function uygulanmayanlariYaz(tx: Tx, xs: readonly (readonly [number, numbe
 
 /**
  * Mağaza'nın uygulanmış gerçek açılış sayımlarından yalnız en eski uygulanan açılış kalır; sonrakiler düz sayım olur, farkları
- * kayıp raporuna girer. Bu devirde gerçek olanlar yazılmış, belgeler kilitlidir. Dönen: düz sayıma çevrilen
+ * kayıp raporuna girer. Yöneticinin işaretlediği sayım (`isaret`) ayrıca Mağaza'nın ilk gerçek tam sayımı değilse açılış olmaktan
+ * çıkar; ilk sayımı yönetici işaretler. Açılış sayımı olarak açılmış sayımda buna bakılmaz: kişi onu açılış diye saydı. Bu devirde gerçek
+ * olanlar yazılmış, belgeler kilitlidir. Dönen: düz sayıma çevrilen açılış sayımlarının sayısı ve işareti kalkan sayımlar
  */
-async function tekAcilisBirak(tx: Tx, subeId: string, an: Date): Promise<number> {
+async function tekAcilisBirak(tx: Tx, subeId: string, an: Date): Promise<{ duz: number; isaretsiz: Pick<Belge, "id" | "tur">[] }> {
   const t = s.magazaStokBelgeleri;
   const rows = await tx
-    .select({ id: t.id })
+    .select({ id: t.id, tur: t.tur, isaretli: sql<boolean>`${t.kasaBildirimleri} ? 'isaret'` })
     .from(t)
     .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), eq(t.durum, "uygulandi"), eq(t.acilis, true), eq(t.egitim, false), isNull(t.depoId)))
     .orderBy(asc(t.uygulandiAt), asc(t.id));
-  const sonrakiler = rows.slice(1).map((r) => r.id);
-  if (sonrakiler.length) await tx.update(t).set({ acilis: false, updatedAt: an }).where(inArray(t.id, sonrakiler));
-  return sonrakiler.length;
+  const ilk = rows.some((r) => r.isaretli) ? await ilkGercekTamSayim(tx, subeId) : null;
+  const isaretsiz = rows.filter((r) => r.isaretli && r.id !== ilk);
+  const cikan = rows.filter((r, i) => i > 0 || isaretsiz.includes(r)).map((r) => r.id);
+  if (cikan.length) await tx.update(t).set({ acilis: false, kasaBildirimleri: sql`${t.kasaBildirimleri} - 'isaret'`, updatedAt: an }).where(inArray(t.id, cikan));
+  return { duz: cikan.length - isaretsiz.length, isaretsiz };
 }

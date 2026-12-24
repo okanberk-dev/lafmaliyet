@@ -17,11 +17,13 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
-import { kasaStokKey } from "../src/lib/perakende/stok-kasa";
+import { devirSeviyesinde, kasaStokKey } from "../src/lib/perakende/stok-kasa";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.DENEME_UYARISI_TEST_DATABASE_URL;
 const DB_NAME = `lm_deneme_uyarisi_${process.pid}`;
+/** Seviye 4 kasasının uyarısı: panelin duyurusu 3'e indirilince "bekle" (duyuruyu geri almak bu dosyayı değiştirtmez) */
+const KALIR = devirSeviyesinde(4) ? "kalir" : "bekle";
 const KASA = "KASA-0001-deneme";
 const ESKI = "KASA-0002-eski";
 const YENI = "KASA-0003-yeni";
@@ -115,7 +117,7 @@ describe("deneme sürerken stok uyarısı, veritabanında", { skip: !SERVER_URL 
   });
 
   test("seviye: eski kasa ve kapalı defter uyarır, stoğu koruyan seviyede sayım kalır; kasa geri dönerse yeniden uyarır", async () => {
-    for (const [seviye, beklenen] of [[null, "bekle"], [0, "bekle"], [4, "kalir"], [3, "bekle"]] as const) {
+    for (const [seviye, beklenen] of [[null, "bekle"], [0, "bekle"], [4, KALIR], [3, "bekle"]] as const) {
       await kasa.noteKasaStok(db, "nairobi", seviye);
       assert.equal(await uyari("nairobi"), beklenen, `seviye ${seviye}`);
     }

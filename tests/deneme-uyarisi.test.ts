@@ -14,7 +14,7 @@ import { bildirimKaniti, denemeUyarisiOf, kasaDenemede, type DenemeNotu } from "
 import { denemeUyarisiMetni } from "../src/lib/perakende/deneme-uyarisi-metin";
 import { fisMetinleri } from "../src/lib/perakende/mal-kabul-metin";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
-import { bugunkuKasalar } from "../src/lib/perakende/stok-kasa";
+import { bugunkuKasalar, devirSeviyesinde } from "../src/lib/perakende/stok-kasa";
 import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
 import { htmlText } from "./helpers/html-metin";
 
@@ -38,7 +38,8 @@ const SONRA = new Date("2026-12-21T18:00:00Z");
 test("kural: denemedeki kasa seviye 4'ün altındaysa ya da seviyesi bilinmiyorsa bekle, seviye 4'te kalır; gerçek kullanımda, stoksuz mağazada ve kafede yok", () => {
   const denemede = { stokVar: true, sonDeneme: SONRA, sonGercek: null, seviye: 3 };
   for (const seviye of [null, 0, 1, 2, 3]) assert.equal(denemeUyarisiOf({ ...denemede, seviye }), "bekle", `seviye ${seviye}`);
-  for (const seviye of [4, 5]) assert.equal(denemeUyarisiOf({ ...denemede, seviye }), "kalir", `seviye ${seviye}`);
+  // Panelin duyurusu 3'e indirilince seviye 4 kasasında da "bekle" (devirSeviyesinde; tests/devir-geri-alma-db.test.ts)
+  for (const seviye of [4, 5]) assert.equal(denemeUyarisiOf({ ...denemede, seviye }), devirSeviyesinde(4) ? "kalir" : "bekle", `seviye ${seviye}`);
   assert.equal(denemeUyarisiOf({ ...denemede, stokVar: false }), null, "stoğu kapalı mağaza ve kafe");
   assert.equal(denemeUyarisiOf({ ...denemede, sonDeneme: null }), null, "kasa hiç bildirmedi");
   assert.equal(denemeUyarisiOf({ ...denemede, sonDeneme: null, sonGercek: SONRA }), null, "gerçek kullanım");
@@ -71,14 +72,16 @@ test("hangi kasa: kayıttaki kimlikle bildirim varsa yalnız o; yoksa kayıttan 
   assert.equal(kasaDenemede(bildirimKaniti([b("A", true, 2)], { kimlik: null, at: "" })), true, "kaydın anı okunamıyor");
 });
 
-test("deneme belgesi hangi kasada: kayıttaki kimlik bildirdiyse o; yoksa bağlandıktan sonra konuşanlar, konuşan yokken hepsi; kayıt yokken en son konuşan", () => {
+test("deneme belgesi hangi kasada: kayıttaki kimlik ve bağlandıktan sonra konuşanlar; ikisi de yoksa hepsi; kayıt yokken en son konuşan", () => {
   const b = (kasa: string | null, n: number | null) => ({ kasa, an: n === null ? null : new Date(Date.UTC(2026, 11, n)) });
   const kasalar = (kimlik: string | null, baglandi: number | null, ...x: ReturnType<typeof b>[]) => {
     const r = bugunkuKasalar(x, baglandi === null ? null : { kimlik, at: new Date(Date.UTC(2026, 11, baglandi)).toISOString() });
     return r && [...r].sort();
   };
   assert.equal(kasalar("A", 1), null, "kimse konuşmadı");
-  assert.deepEqual(kasalar("B", 3, b("A", 4), b("B", 2)), ["B"], "kayıttaki kimlik");
+  assert.deepEqual(kasalar("B", 3, b("A", 2), b("B", 1)), ["B"], "kayıttaki kimlik; öteki bağlantıdan beri sessiz");
+  assert.deepEqual(kasalar("B", 3, b("A", 2), b("B", 4)), ["B"], "yerine geçen kasa kayıttaki kimlikle konuşuyor");
+  assert.deepEqual(kasalar("B", 3, b("A", 5), b("B", 4)), ["A", "B"], "ikinci kasa bağlandı, ilki de çalışıyor");
   for (const kimlik of ["K", null]) {
     assert.equal(kasalar(kimlik, 3, b("A", 2)), null, "aynı kasa yeniden bağlanmış olabilir");
     assert.deepEqual(kasalar(kimlik, 3, b("A", 2), b("A", 4)), ["A"], "aynı kasa");

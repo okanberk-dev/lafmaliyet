@@ -9,7 +9,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Mağazada deneme sırasında yapılan sayım, mal kabul, stok çıkışı ve depo transferi artık deneme bitince gerçek stok olarak kalıyor; yalnız deneme satışları silinir. Bunun için kasanın yeni sürümü gerekir. Kasa eski sürümdeyken panel önceki gibi denemeyi henüz bitirmemenizi söyler.
 - Kasa yeni sürümdeyken sayım onayı ve denemede uygulanan belge, deneme bitince kalacağını yazıyor. Gerçek stok olan belgede "Deneme sırasında girildi" notu ve tarihi duruyor; onu yeniden girmeyin.
 - Denemede yapılan açılış sayımı da kalır: ikinci bir açılış sayımı gerekmez. Kasa stoğu sıfırlayarak başlarsa ya da deneme sırasında kasa bilgisayarı değişirse yeni açılış sayımı açılır.
-- Mağazanın açılış sayımı yoksa yönetici, ilk gerçek tam sayımı kendi sayfasından açılış sayımı olarak işaretleyebilir. Stok değişmez, sayımın farkı kayıp raporundan çıkar.
+- Mağazanın açılış sayımı yoksa yönetici, ilk gerçek tam sayımı kendi sayfasından açılış sayımı olarak işaretleyebilir. Stok değişmez, sayımın farkı kayıp raporundan çıkar. Denemede yapılmış daha eski bir tam sayım sonradan gerçek stok olursa işaret kendiliğinden kalkar.
 - Denemede yapılan sayım, deneme bitince kayıp raporunda yapıldığı ayda ve düzeltilmiş farkıyla görünür; denemedeki stok çıkışı onaylandığı ayın aylık paketine girer. Kafelerde bir şey değişmez.
 
 ## 0.155.0 (24 Aralık 2026)
