@@ -27,6 +27,7 @@ import {
 import { WITHDRAW_LOG } from "../src/lib/staff-requests";
 
 import { turkceKaynak } from "./helpers/turkce-kaynak";
+import { zilMetin } from "../src/lib/zil-metin";
 
 const read = turkceKaynak;
 /** Türkiye saatiyle an */
@@ -215,7 +216,8 @@ test("bağlantılar: bar ekranı, canlı uç, geri çekme, zil, Bugün, Onaylar 
   assert.match(board, /p === "done" && s\.endedAt && !reopenRefusal\(s, now\)/);
   // Zil: yönetici tek satır ilk karta, personel sonuç; Bugün türü sayar; Onaylar'da bölüm
   const bell = read("src/server/bell/ops.ts");
-  assert.match(bell, /karaoke sayacı silme isteği onay bekliyor/);
+  assert.match(bell, /title: m\.karaoke\(ortakBicim\(\)\.num\(k\.count\)\),/);
+  assert.equal(zilMetin.tr.operasyon.karaoke("2"), "2 karaoke sayacı silme isteği onay bekliyor");
   assert.match(bell, /href: k\.firstId \? `\/panel\/onaylar#istek-\$\{k\.firstId\}` : "\/panel\/onaylar"/);
   assert.match(bell, /safe\("karaoke", karaokeRequestNotifications\(user, now\)\)/);
   assert.match(read("src/app/panel/bugun/logic.ts"), /const OPS_KINDS: StaffRequestKind\[\] = \["zayi-gec", "zayi-sil", "karaoke-sil"\];/);

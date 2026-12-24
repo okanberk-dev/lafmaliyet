@@ -13,9 +13,10 @@ import { loadSystemAlerts } from "@/server/jobs/alerts";
  * görünür, /api/health'in 503'ünü tetiklemez.
  */
 export async function SystemBanner() {
-  const items = (await loadSystemAlerts().catch(() => [])).filter((a) => a.level === "danger" || a.banner);
+  const dil = await istekDili();
+  const items = (await loadSystemAlerts(undefined, dil).catch(() => [])).filter((a) => a.level === "danger" || a.banner);
   if (!items.length) return null;
-  const m = kabukMetin(await istekDili());
+  const m = kabukMetin(dil);
   // Sayfayla gelen uyarı: role="note" (alert değil; docs/planlar/ux-sade.md §4.5). Kırmızı ve veri riski: katlanmaz
   const actionFor = (a: SystemAlert) => <NoticeLink href={a.href || JOBS_HREF}>{a.actionLabel ?? m.gunlukIsler}</NoticeLink>;
   if (items.length === 1) return <Notice tone="bad" risk="veri" title={items[0].title} text={items[0].body} action={actionFor(items[0])} />;

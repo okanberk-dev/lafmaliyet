@@ -364,7 +364,7 @@ function flagsOf<R extends CashFlagReport>(
   return new Map(
     reports.map((r) => {
       const key = keyOf(r);
-      const late = r.revision > 1 && lateCorrections(r, revisions.filter((x) => x.reportId === r.id), viewer, para) !== null;
+      const late = r.revision > 1 && lateCorrections(r, revisions.filter((x) => x.reportId === r.id), viewer, para, undefined, "tr") !== null; // metni yazılmaz, yalnız var mı diye bakılır
       return [key, [...(checks.has(key) ? [CASH_FLAGS.carry] : []), ...(late ? [CASH_FLAGS.late] : [])]];
     }),
   );

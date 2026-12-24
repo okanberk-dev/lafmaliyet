@@ -30,6 +30,7 @@ import { HANDED_TO_MAX } from "./teslim";
 import { zMetin } from "@/lib/dil/hata";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
 import { raporMetni } from "./rapor-metni-metin";
+import { zilMetin } from "./zil-metin";
 
 /**
  * Personelin kasa raporu istekleri (saf; docs/KASA-RAPORU.md › Sonradan düzeltme ve silme isteği; plan
@@ -363,20 +364,21 @@ export const deleteTitle = (date: string) => `${dayMonthTR(date)} kasa raporu si
  * Yöneticinin zil satırı: "22 Ekim kasa raporu: düzeltme önerisi", gövde "Mehmet · Teslim edilen 2.400 ₺ → 2.040 ₺ ·
  * kasa farkı 120 ₺ eksik → tutuyor" (önce kasa alanları, en çok iki değişiklik)
  */
-export function correctionBell(o: { date: string; by: string; changes: readonly FieldChange[]; before: number; after: number }, para: ParaBicimi): { title: string; body: string } {
+export function correctionBell(o: { date: string; by: string; changes: readonly FieldChange[]; before: number; after: number }, para: ParaBicimi, dil: Dil = "tr"): { title: string; body: string } {
+  const m = zilMetin(dil).kasa;
   const sorted = [...o.changes].sort((a, b) => Number(b.sensitive) - Number(a.sensitive));
-  const shown = sorted.slice(0, 2).map((c) => changeLine(c, false));
+  const shown = sorted.slice(0, 2).map((c) => changeLine(c, false, dil));
   const more = sorted.length - shown.length;
-  const diff = Math.abs(o.before - o.after) >= 0.005 ? `kasa farkı ${diffShort(o.before, para)} → ${diffShort(o.after, para)}` : null;
+  const diff = Math.abs(o.before - o.after) >= 0.005 ? m.kasaFarki(diffShort(o.before, para, dil), diffShort(o.after, para, dil)) : null;
   return {
-    title: `${dayMonthTR(o.date)} kasa raporu: düzeltme önerisi`,
-    body: [o.by, ...shown, more > 0 ? `ve ${more} alan daha` : null, diff].filter(Boolean).join(" · "),
+    title: m.duzeltme(dayMonthTR(o.date, dil)),
+    body: [o.by, ...shown, more > 0 ? m.alanDaha(more) : null, diff].filter(Boolean).join(" · "),
   };
 }
 
 /** Yöneticinin zil satırı: "22 Ekim kasa raporunun silinmesi istendi", gövde "Mehmet: <nedenin ilk 80 karakteri>" */
-export function deleteBell(o: { date: string; by: string; reason: string | null }): { title: string; body: string } {
-  return { title: `${dayMonthTR(o.date)} kasa raporunun silinmesi istendi`, body: o.reason ? `${o.by}: ${clip(o.reason.trim(), 80)}` : o.by };
+export function deleteBell(o: { date: string; by: string; reason: string | null }, dil: Dil = "tr"): { title: string; body: string } {
+  return { title: zilMetin(dil).kasa.silme(dayMonthTR(o.date, dil)), body: o.reason ? `${o.by}: ${clip(o.reason.trim(), 80)}` : o.by };
 }
 
 // Ay adının belirtme hâli: "13 Ekim'i" (ünlü uyumu ay ay sabit)
@@ -402,8 +404,8 @@ export function shortDayTR(date: string, dil: Dil = "tr"): string {
 export const lateTitle = (date: string) => `${dayMonthTR(date)} geç kasa raporu`;
 
 /** Yöneticinin zil satırı: "Geç kasa raporu onay bekliyor", gövde "14 Ekim Salı · Ayşe · Z 12.400 ₺ · 120 ₺ eksik" */
-export function lateBell(o: { date: string; by: string; zTotal: number; cashDiff: number }, para: ParaBicimi): { title: string; body: string } {
-  return { title: "Geç kasa raporu onay bekliyor", body: [longDateTR(o.date), o.by, `Z ${para.money(o.zTotal)}`, diffText(o.cashDiff, para)].join(" · ") };
+export function lateBell(o: { date: string; by: string; zTotal: number; cashDiff: number }, para: ParaBicimi, dil: Dil = "tr"): { title: string; body: string } {
+  return { title: zilMetin(dil).kasa.gecRapor, body: [longDateTR(o.date, dil), o.by, `Z ${para.money(o.zTotal)}`, diffText(o.cashDiff, para, dil)].join(" · ") };
 }
 
 /** Kaç gün sonra girildi: "7 gün sonra" (rapor günü ile isteğin günü arası, takvim) */

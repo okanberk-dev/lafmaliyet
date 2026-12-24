@@ -77,7 +77,7 @@ test("kaynak: gönderim ve önizleme grubun bölümünü kurar, grubun fatura ha
   assert.match(digest, /\.\.\.\(g\.invoiceNews \? \[\["inv", /);
   // Sabah e-postası firmanın okumasıyla kalır: öneriler kapsamsız okunur, grup süzer
   assert.match(digest, /pendingHoldSummary\(\)/);
-  assert.match(read("src/server/actions/reminders.ts"), /loadDigestInvoices\(\)\.then\(\(r\) => \(\{ invoices: groupDigestInvoices\(digestInvoicesInMainCurrency\(r, branches\), subeler, hasFirmGroup, group\?\.yalnizSube\) \}\)\),/);
+  assert.match(read("src/server/actions/reminders.ts"), /loadDigestInvoices\(\)\.then\(\(r\) => \(\{ invoices: groupDigestInvoices\(digestInvoicesInMainCurrency\(r, branches\), subeler, hasFirmGroup, group\?\.yalnizSube, dil\) \}\)\),/);
 });
 
 // ---------------------------------------------------------------- Yeni ürün önerileri

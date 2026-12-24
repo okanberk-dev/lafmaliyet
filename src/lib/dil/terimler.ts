@@ -31,7 +31,7 @@ null ok online openssl panel param part password pay per pesa pin plan platform 
 say story time run settings logs lira
 self set setcard shift shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber update upstash vercel web
 webhook xls xlsx
-spam form ml model resend
+spam form ml model resend deployments environment redeploy sensitive variables
 `
   .split(/\s+/)
   .filter(Boolean);

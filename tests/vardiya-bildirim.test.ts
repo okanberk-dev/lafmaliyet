@@ -139,7 +139,7 @@ test("kaynak: kayıt yolu değişiklikleri kayıttan önceki hâlle karşılaşt
   assert.match(notify, /key: `vardiya-plan:\$\{b\.id\}:\$\{monday\}:\$\{today\}`/, "günlük işin bildirimi şube, hafta ve gün başına bir kez");
   const send = read("src/server/push/send.ts");
   assert.match(send, /if \(topic === "shifts" && !opts\.userIds\) return result;/, "alıcısız vardiya bildirimi herkese gitmez");
-  assert.match(read("src/server/actions/notifications.ts"), /safe\("vardiya", currentBranchScope\(\)\.then\(\(scope\) => vardiyaBell\(scope\)\)\)/);
+  assert.match(read("src/server/actions/notifications.ts"), /safe\("vardiya", currentBranchScope\(\)\.then\(\(scope\) => vardiyaBell\(scope, undefined, dil\)\)\)/);
   assert.match(read("src/app/api/cron/gunluk/route.ts"), /pushPlanReminders\(getDb\(\), new Date\(\)\)/);
   assert.match(read("src/lib/live-poll.ts"), /if \(kind === "shifts"\) return path\.startsWith\("\/panel\/vardiya"\);/);
 });

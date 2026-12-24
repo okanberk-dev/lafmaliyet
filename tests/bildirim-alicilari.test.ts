@@ -151,18 +151,18 @@ test("gönderim yolları ortak süzgeçten: kasa e-postası ve denemesi, sabah e
   assert.match(run, /const \[recipientRows, branchRows\] = await Promise\.all\(\[activeDigestRecipients\(db\), listBranches\(db\)\]\);/);
   // Şubelerle sınırlı yöneticinin adresi, adresin kendi şubelerine göre (K19)
   assert.match(run, /const \{ to, dropped \} = await sendableRecipients\(db, g\.emails, \(e\) => adresHedefi\(/);
-  assert.ok(run.indexOf("sendableRecipients(") < run.indexOf("await sendEmail("), "süzgeç gönderimden önce");
+  assert.ok(run.indexOf("sendableRecipients(") < run.indexOf("await dileGoreGonder("), "süzgeç gönderimden önce");
   assert.match(run, /off: "norecipient"/);
   assert.match(run, /\$\{droppedLogSuffix\(dropped\)\}/, "işlem geçmişinde atlanan sayısı");
   assert.match(fnBody(digest, "sendTestEmail"), /const \{ to, dropped \} = await sendableRecipients\(db, await activeDigestEmails\(db\)\);/);
   // Bekçi ve veritabanı kotası aynı gönderimden (sendSystemEmail; docs/YEDEK.md › Veritabanı kotası)
   const alertsSrc = read("src/server/jobs/alerts.ts");
-  assert.match(fnBody(alertsSrc, "sendWatchdogAlert"), /return sendSystemEmail\(items, now\);/);
+  assert.match(fnBody(alertsSrc, "sendWatchdogAlert"), /return sendSystemEmail\(items, now, undefined, /);
   const alerts = fnBody(alertsSrc, "sendSystemEmail");
   assert.match(alerts, /if \(!isProductionRuntime\(\) \|\| !items\.length\) return "none";/);
   assert.match(alerts, /activeDigestEmails\(db\)\.then\(\(emails\) => sendableRecipients\(db, emails\)\)/);
   assert.match(alerts, /if \(!to\.length\) return "none";/);
-  assert.ok(alerts.indexOf("sendableRecipients(") < alerts.indexOf("await sendEmail("), "süzgeç gönderimden önce");
+  assert.ok(alerts.indexOf("sendableRecipients(") < alerts.indexOf("await dileGoreGonder("), "süzgeç gönderimden önce");
   // Bildirim adreslerini doğrudan okuyan başka gönderim kalmadı (yalnız ortak modül ve ekranlar)
   for (const f of ["src/server/notify/digest.ts", "src/server/jobs/alerts.ts"]) assert.doesNotMatch(read(f), /from\(s\.notificationRecipients\)/, f);
 });

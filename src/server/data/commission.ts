@@ -337,11 +337,11 @@ export async function loadCommissionReports(): Promise<{ all: CommissionReport; 
 }
 
 /** Zilin uyarıları (Faturalar başlığı, yalnız yönetici): geciken hakediş, %6 aşımı, komisyon dışı ücret; en çok beş */
-export async function loadCommissionAlerts(): Promise<CommissionAlert[]> {
+export async function loadCommissionAlerts(dil: Dil = "tr"): Promise<CommissionAlert[]> {
   // Komisyon alanının kapsamı: şube kipinde yalnız şubenin satışı olan kanallar (müdürde hep şubesi)
   // şube-ayrımı: alan.komisyon
   const report = await loadLightReport(await areaScope("komisyon"));
-  return commissionAlerts(report, report.today);
+  return commissionAlerts(report, report.today, undefined, dil);
 }
 
 /** Bugün'ün "Hakedişler" satırı: geciken hakedişler, en eski son gün önce (zil gibi alanın kapsamıyla) */

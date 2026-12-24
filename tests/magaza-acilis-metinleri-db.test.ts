@@ -411,7 +411,7 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
       const { kasaBell } = await import("../src/server/bell/kasa");
       const { requireUser } = await import("../src/server/auth/dal");
       const zil = async () => (await kasaBell(await requireUser())).find((n) => n.id.startsWith("kasa-bekliyor-"))?.body;
-      assert.equal(await zil(), "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir");
+      assert.equal(await zil(), "At closing, press Close the day in AsilPOS; the report comes from AsilPOS");
       for (const t of [kasa, bugun]) assert.doesNotMatch(t, /Pavo|end-of-day slip/);
       await girisYap(o, o.users.marinaStaff, "marina");
       assert.match((await zil()) ?? "", /sonra Pavo'nun gün sonu fişinin fotoğrafını ekleyin$/);

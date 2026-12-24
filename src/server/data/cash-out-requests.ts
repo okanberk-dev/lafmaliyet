@@ -35,6 +35,7 @@ import { requestBranches, silinenSubeIstekleriniDusur } from "@/server/staff-req
 import { cashOutsOn, staffCategoryIds } from "@/server/data/cash-outs";
 import { photoReadingOf, type CashPhotoDTO } from "@/server/data/cash-photos";
 import { isPosFotoKey } from "@/lib/asilpos/gun-fotografi";
+import { istekBasligi } from "@/lib/istek-gorunumu";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { kasaEvidence, asilposAutoReportOf } from "@/server/data/asilpos-day";
@@ -485,10 +486,10 @@ async function expenseUpdatedAt(id: number): Promise<string | null> {
  * şubenin istekleri yok (`silinenSubeIstekleri`). `strict` (müdür): şubesi bilinmeyen istek ve kararını yalnız
  * yöneticinin verebildiği istek (satırı yöneticinin kategorisinde; kartta `ownerDecides`) sayılmaz
  */
-export async function cashOutBellRow(now = new Date(), scope: BranchScope = ALL_BRANCHES, strict = false): Promise<{ id: string; count: number; firstId: number; oldestAt: Date; text: string } | null> {
+export async function cashOutBellRow(now = new Date(), scope: BranchScope = ALL_BRANCHES, strict = false, dil: Dil = "tr"): Promise<{ id: string; count: number; firstId: number; oldestAt: Date; text: string } | null> {
   const db = getDb();
   const rows = await db
-    .select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload, title: r.title, bumpedAt: r.bumpedAt, createdAt: r.createdAt, requestedByName: r.requestedByName })
+    .select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload, title: r.title, day: r.day, bumpedAt: r.bumpedAt, createdAt: r.createdAt, requestedByName: r.requestedByName })
     .from(r)
     .where(and(eq(r.status, "pending"), inArray(r.kind, ["kasa-cikan", "foto-kaldir"]), or(isNull(r.expiresAt), gt(r.expiresAt, now))))
     .orderBy(asc(r.createdAt));
@@ -505,7 +506,7 @@ export async function cashOutBellRow(now = new Date(), scope: BranchScope = ALL_
     oldestAt: live[0].createdAt,
     text: live
       .slice(0, 3)
-      .map((x) => `${x.title} (${x.requestedByName})`)
+      .map((x) => `${istekBasligi(x, dil)} (${x.requestedByName})`)
       .join(" · "),
   };
 }

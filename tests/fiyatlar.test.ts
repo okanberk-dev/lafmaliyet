@@ -829,7 +829,7 @@ test("eylemler: toplu fiyat ve şube fiyatı yöneticinin; kasaya işle iki rold
   assert.match(pos, /const tills = await loadTillScopes\(undefined, now\);/);
   assert.match(pos, /for \(const scope of tills\)/);
   assert.match(pos, /user\.role === "admin" \? await posPendingSummary\(scope\) : await staffPosSummary\(scope\)/);
-  assert.match(pos, /posBell\(adminLevel\(user\.role\), summary, now, scope\.kasa\)/);
+  assert.match(pos, /posBell\(adminLevel\(user\.role\), summary, now, scope\.kasa, iletiDiliCoz\(user\)\)/);
   // Yönetici dizisinin sırası korunur, operasyonun öğeleri uyarıların başında (sayim-ekle testi sonu sabitler)
   assert.match(bell, /\.\.\.invoices, \.\.\.ops, \.\.\.costs\.priceNote, \.\.\.unpriced, \.\.\.costs\.warnings\]/);
 });

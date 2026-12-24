@@ -37,7 +37,7 @@ export interface JobsOverview {
  * yedek hatırlatması (Ayarlar › Yedek) ve veritabanı kotası (Ayarlar › Veritabanı) da girer; biri okunamazsa yalnız o
  * atlanır, iş uyarıları etkilenmez.
  */
-export async function loadJobsOverview(now = new Date()): Promise<JobsOverview> {
+export async function loadJobsOverview(now = new Date(), dil: Dil = "tr"): Promise<JobsOverview> {
   const [runs, watchSince, parasutSyncErrorAt, lastBackup, dbQuota] = await Promise.all([
     loadJobRuns(),
     readWatchSince(),
@@ -61,14 +61,14 @@ export async function loadJobsOverview(now = new Date()): Promise<JobsOverview> 
     cronSecret,
     runs,
     health,
-    alerts: systemAlerts({ production, cronSecret, now, health, parasutSyncErrorAt, lastBackupAt, dbQuota, runs }),
+    alerts: systemAlerts({ production, cronSecret, now, health, parasutSyncErrorAt, lastBackupAt, dbQuota, runs, dil }),
   };
 }
 
 /** Zil, Genel bakış ve (Bugün) için sistem uyarıları; canlı değilse sorgu yapmadan boş */
-export async function loadSystemAlerts(now = new Date()): Promise<SystemAlert[]> {
+export async function loadSystemAlerts(now = new Date(), dil: Dil = "tr"): Promise<SystemAlert[]> {
   if (!isProductionRuntime()) return [];
-  return (await loadJobsOverview(now)).alerts;
+  return (await loadJobsOverview(now, dil)).alerts;
 }
 
 /**

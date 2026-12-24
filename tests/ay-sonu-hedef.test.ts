@@ -102,7 +102,7 @@ test("zil: ay sonu tahmininin satırı yöneticinin uyarılarında, aynı modeld
   const src = read("src/server/actions/notifications.ts");
   const body = src.slice(src.indexOf("async function modelNotifications"), src.indexOf("async function staffDocNotifications"));
   assert.match(body, /const a = aySonuOf\(model, \{ today: businessDate\(new Date\(\)\), target: null \}\);/);
-  assert.match(body, /const bell = a \? aySonuBell\(a\) : null;\s+if \(bell\) warnings\.unshift\(bell\);/);
+  assert.match(body, /const bell = a \? aySonuBell\(a, dil\) : null;\s+if \(bell\) warnings\.unshift\(bell\);/);
   assert.match(body, /catch \(e\) \{\s+console\.error\("\[ay-sonu\] zil", e\);/);
 });
 

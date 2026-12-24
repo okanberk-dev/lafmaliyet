@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { alertsNewDevice, maskIp, NEW_DEVICE_ACTION, NEW_DEVICE_BELL_DAYS, newDeviceBell, newDeviceDetail, userAgentLabel } from "@/lib/admin-security";
 import { markaliGonderen } from "@/lib/eposta-marka";
 import { dateTimeTR } from "@/lib/format";
+import { iletiDiliCoz, type KisiDiliGirdisi } from "@/lib/dil";
 import type { PanelNotification } from "@/server/actions/notifications";
 import { logActivity } from "@/server/actions/log";
 import { appUrl } from "@/server/auth/tokens";
@@ -58,7 +59,7 @@ export async function sendNewDeviceEmail(user: { id: number; name: string; email
  * yapılan girişler, en yenisi üstte, en çok 3 satır; Hesabım › Oturumlar'a götürür. Kimlik işlem geçmişi satırından:
  * okununca okunmuş kalır, yeni giriş yeni satırdır.
  */
-export async function newDeviceBellRows(user: { id: number; role: string }, now: Date = new Date()): Promise<PanelNotification[]> {
+export async function newDeviceBellRows(user: { id: number; role: string } & KisiDiliGirdisi, now: Date = new Date()): Promise<PanelNotification[]> {
   if (!alertsNewDevice(user)) return [];
   const since = new Date(now.getTime() - NEW_DEVICE_BELL_DAYS * 86_400_000);
   const rows = await getDb()
@@ -68,7 +69,7 @@ export async function newDeviceBellRows(user: { id: number; role: string }, now:
     .orderBy(desc(s.activityLog.at))
     .limit(3);
   return rows.map((r) => {
-    const b = newDeviceBell({ id: r.id, detail: r.detail, at: dateTimeTR(r.at).replace(/ /g, " ") });
+    const b = newDeviceBell({ id: r.id, detail: r.detail, at: dateTimeTR(r.at).replace(/ /g, " ") }, iletiDiliCoz(user));
     return { id: b.id, kind: "warning", title: b.title, body: b.body, timeLabel: "", unread: true, href: SESSIONS_HREF, group: "sistem" };
   });
 }

@@ -13,6 +13,7 @@ import type { Dil } from "./dil";
 import { ortakBicim } from "./dil/ortak-bicim";
 import { kurus, surum1Kurus } from "./money";
 import { subeMetin } from "./sube-metin";
+import { zilMetin } from "./zil-metin";
 
 /** integration_state anahtarı */
 export const CLOSED_PERIODS_KEY = "donem.kapali";
@@ -202,9 +203,10 @@ export function checkDrift(saved: PeriodCheck | undefined, now: PeriodCheck): st
 }
 
 /** Bekleyen kayıtların zildeki ve kutudaki tek satırı */
-export function heldSummary(n: { invoices: number; expenses: number }): string | null {
-  const parts = [n.invoices ? `${n.invoices} fatura` : null, n.expenses ? `${n.expenses} harcama` : null].filter(Boolean);
-  return parts.length ? `${parts.join(" ve ")} kapalı döneme düştü; hesaplara girmedi, kararınızı bekliyor.` : null;
+export function heldSummary(n: { invoices: number; expenses: number }, dil: Dil = "tr"): string | null {
+  const { donem, ve } = zilMetin(dil);
+  const [ilk, ikinci] = [n.invoices ? donem.fatura(n.invoices) : null, n.expenses ? donem.harcama(n.expenses) : null].filter((x) => x !== null);
+  return ilk ? donem.dustu(ikinci ? ve(ilk, ikinci) : ilk) : null;
 }
 
 /** Kapalı ay ya da verilmiş karar var mı: yoksa hesaplar kayıtlara hiç dokunmaz */

@@ -24,6 +24,7 @@ import {
 import type { ParaBicimi } from "@/lib/format";
 import { odemeAlanlari, TUM_ODEME_ALANLARI } from "@/lib/kasa-alanlari";
 import { unreceiptedCashOut } from "@/lib/asilpos/prefill";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { dayMonthTR, monthTitleTR } from "@/lib/reminders";
@@ -461,12 +462,12 @@ function threeColumns(atProposal: CashRevisionData, now: CashRevisionData, after
  * `scope`: tek şube seçiliyken yalnız o şubenin kasasının istekleri (şube kapsamı C P1-1; konudaki ya da yükteki şube).
  * Tutarlar isteğin şubesinin para biriminde ("Tümü"de de satır satır; P8)
  */
-export async function pendingCashBellRows(scope: BranchScope = ALL_BRANCHES): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {
-  const [day, late, gizli] = await Promise.all([dayBellRows(), lateBellRows(), silinenSubeIstekleri(getDb())]);
+export async function pendingCashBellRows(scope: BranchScope = ALL_BRANCHES, dil: Dil = "tr"): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {
+  const [day, late, gizli] = await Promise.all([dayBellRows(dil), lateBellRows(dil), silinenSubeIstekleri(getDb())]);
   return [...day, ...late].filter((r) => !gizli.has(r.id) && istekKapsamda(r.branchId, scope)).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
-async function dayBellRows(): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {
+async function dayBellRows(dil: Dil): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {
   const branches = await currentBranches();
   const rows = await getDb()
     .select({
@@ -486,12 +487,12 @@ async function dayBellRows(): Promise<{ id: number; bumpedAt: Date; createdAt: D
   return rows.flatMap((r) => {
     if (!r.day) return [];
     const branchId = cashSubjectBranch(r.subject);
-    const para = kutukParasi(branches, branchId);
-    if (r.kind === "kasa-silme") return [{ id: r.id, bumpedAt: r.bumpedAt, createdAt: r.createdAt, branchId, ...deleteBell({ date: r.day, by: r.requestedByName, reason: r.message }) }];
+    const para = paraDilde(kutukParasi(branches, branchId), dil);
+    if (r.kind === "kasa-silme") return [{ id: r.id, bumpedAt: r.bumpedAt, createdAt: r.createdAt, branchId, ...deleteBell({ date: r.day, by: r.requestedByName, reason: r.message }, dil) }];
     const p = CorrectionPayload.safeParse(r.payload);
     if (!p.success) return [];
-    const changes = proposalChanges(p.data.base, p.data.proposed, para);
+    const changes = proposalChanges(p.data.base, p.data.proposed, para, dil);
     const after = computeCash({ ...p.data.proposed }).cashDiff;
-    return [{ id: r.id, bumpedAt: r.bumpedAt, createdAt: r.createdAt, branchId, ...correctionBell({ date: r.day, by: r.requestedByName, changes, before: computeCash(p.data.base).cashDiff, after }, para) }];
+    return [{ id: r.id, bumpedAt: r.bumpedAt, createdAt: r.createdAt, branchId, ...correctionBell({ date: r.day, by: r.requestedByName, changes, before: computeCash(p.data.base).cashDiff, after }, para, dil) }];
   });
 }

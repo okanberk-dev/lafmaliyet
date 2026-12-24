@@ -59,7 +59,7 @@ export const personelIletiMetin = katalog("personel iletisi", {
       yakinKonu: (saat: string, kalan: string, alinacak: boolean) => `Karaoke ${saat} (${kalan} sonra) · ${alinacak ? "ÖDEME ALINACAK" : "ödendi"}`,
       yakinBaslik: (kalan: string) => `Karaoke ${kalan} sonra başlıyor`,
       sayac: (saat: string) => `Odayı saatinden önce hazırlayın; sayaç ${saat} olunca kendiliğinden başlar.`,
-      onIzlemeYakin: (alinacak: boolean) => (alinacak ? "ödeme alınmadı, önden alın" : "ödendi"),
+      onIzlemeYakin: (alinacak: boolean): string => (alinacak ? "ödeme alınmadı, önden alın" : "ödendi"),
     },
     bildirim: {
       istek: (tur: string) => `Onay isteği · ${tur}`,

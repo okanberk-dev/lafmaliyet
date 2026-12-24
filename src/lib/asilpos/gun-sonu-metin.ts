@@ -314,7 +314,7 @@ export const gunSonuMetin = katalog("AsilPOS gün sonu e-postaları", {
       sayilmadiOn: "The drawer wasn’t counted: count it in AsilPOS on the Count sheet.",
       sayilmadiBaslik: (sube) => `${sube} · till not counted`,
       ustSatir: (sube) => `End of day · ${sube}`,
-      altNot: "This email was sent to the addresses under Till › Report recipients › Staff.",
+      altNot: "This email was sent to the addresses under Cash report › Report recipients › Staff.",
       zNo: "Z no.",
       fisSayisi: "Number of receipts",
       toplamSatis: "Total sales",

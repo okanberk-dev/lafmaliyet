@@ -14,6 +14,7 @@ import { autoGaps, autoMissing, autoNote, bankPosAuto, GAP_TEXT, missingLabelOf,
 import { OKC_SOFTWARE_Z_ASILPOS_TEXT, OKC_SOFTWARE_Z_BEKO_TEXT, OKC_SOFTWARE_Z_PAVO_TEXT, okcReadingOnAsilposDay } from "../src/lib/photo-read/okc";
 import type { CashReading } from "../src/lib/photo-read/kasa";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
+import { zilMetin } from "../src/lib/zil-metin";
 
 const DAY = "2026-11-24";
 const NOW = new Date("2026-11-25T00:30:00+03:00");
@@ -285,8 +286,10 @@ test("Gün sonundan önceki personel metni: Beko'lu şubede Pavo anılmaz, öbü
 test("Zil: akşam gövdesi cihazı önce kasanın okc'sinden (asilposIsBeko), şube ayarı yalnız yedek; Pavo ve TokenX metni aynen", () => {
   const bell = readFileSync(new URL("../src/server/bell/kasa.ts", import.meta.url), "utf8");
   assert.match(bell, /const beko = asilpos && \(await asilposIsBeko\(getDb\(\), till\)/);
-  assert.match(bell, /asilpos && beko\n\s+\? "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"/);
-  assert.match(bell, /sonra \$\{tillDeviceGenitive\(device\)\} gün sonu fişinin fotoğrafını ekleyin/);
+  const { kasa } = zilMetin.tr;
+  assert.match(bell, /return beko \? m\.aksamBeko : m\.aksamAsilpos\(/);
+  assert.equal(kasa.aksamBeko, "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin");
+  for (const [d, ad] of [["pavo", "Pavo'nun"], ["tokenx", "TokenX'in"]] as const) assert.ok(kasa.aksamAsilpos(kasa.cihaz[d]).endsWith(`sonra ${ad} gün sonu fişinin fotoğrafını ekleyin`), d);
 });
 
 test("Personelin raporundaki kısa satır: Beko'da banka POS hiç gelmeyeceği için 'henüz gelmedi' denmez; Pavo'da denir", () => {

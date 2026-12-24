@@ -24,6 +24,7 @@ import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { bicim } from "@/lib/dil/bicim";
 import { hataKaydet } from "@/lib/dil/hata";
 import { kasaIsleMetin } from "./kasa-isle-metin";
+import { zilMetin } from "@/lib/zil-metin";
 
 export interface PosState {
   /** Kasada duran eski fiyat; null = kasa panelle aynı */
@@ -360,18 +361,16 @@ export interface PosBellItem {
  * işle'ye (Uyarılar). Bekleyen yoksa satır yok. AsilPOS gününde yalnız yöneticide: AsilPOS'ta ürün fiyatını kasiyer
  * değiştiremez (menüyü yöneten değiştirir), personele görev düşmez.
  */
-export function posBell(role: "admin" | "staff", p: PosSummaryLite, now: Date, kasa: KasaName = "Eski kasa"): PosBellItem | null {
+export function posBell(role: "admin" | "staff", p: PosSummaryLite, now: Date, kasa: KasaName = "Eski kasa", dil: Dil = "tr"): PosBellItem | null {
+  const m = zilMetin(dil).operasyon;
   if (!p.count) return null;
   // yönetici-kapsamı: sube düzey ve metin; kasa kişinin şubesi
   if (role !== "admin" && kasa === "AsilPOS") return null;
-  const base = { id: `kasa-fiyat-${p.newest?.getTime() ?? 0}`, kind: "info" as const, title: `Kasada değişecek ${num(p.count)} fiyat`, timeLabel: p.oldest ? agoLabel(p.oldest, now) : "", unread: true as const };
+  const base = { id: `kasa-fiyat-${p.newest?.getTime() ?? 0}`, kind: "info" as const, title: m.fiyat(ortakBicim(dil).num(p.count)), timeLabel: p.oldest ? agoLabel(p.oldest, now, dil) : "", unread: true as const };
   // yönetici-kapsamı: sube düzey ve metin; kasa kişinin şubesi
-  if (role !== "admin") return { ...base, body: "Eski kasada değiştirip Kasadaki fiyatlar'da işaretleyin", href: "/panel/kasa/fiyatlar", group: "kasa" };
+  if (role !== "admin") return { ...base, body: m.fiyatPersonel, href: "/panel/kasa/fiyatlar", group: "kasa" };
   // AsilPOS gününde listede yalnız siteye bağlı olmayan ürünler var: yerelse AsilPOS'ta elle, siteden geliyorsa bağlanır
-  const body =
-    kasa === "AsilPOS"
-      ? "Siteye bağlı olmayan ürün: AsilPOS'ta yerelse orada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin; AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın"
-      : "Eski kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin";
+  const body = kasa === "AsilPOS" ? m.fiyatAsilpos : m.fiyatEski;
   return { ...base, body, href: "/panel/urunler/fiyatlar?sekme=kasa", group: "uyari" };
 }
 

@@ -5,11 +5,13 @@ import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { DURUM_ANAHTARI, ZIL_ONEKI } from "./eski-adlar";
 import { KASA_GIDEN_KUTUSU, KASA_SUBE_KIMLIGI } from "./kasa-yollari";
 
+import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
 import { dateTimeTR } from "@/lib/format";
 import { paraBirimiAdi } from "@/lib/yabanci-rapor";
 import { addDays, dayLocativeTR, dayMonthTR } from "@/lib/reminders";
 
 import { dayMonthYearTR, daysUntilText, isAsilposDay } from "./switch";
+import { asilposZilMetin } from "./zil-metin";
 
 /**
  * AsilPOS bağlantısının durumu (docs/ASILPOS.md › Durum ve onarım; saf, testleri tests/asilpos.test.ts): `POST /api/pos/gun`
@@ -187,7 +189,7 @@ export function peekPosDay(raw: string): { date: string | null; zNo: number | nu
 }
 
 /** "26 Ekim" (yıl bu yılsa yazılmaz) */
-const dayText = (d: string, today: string) => (d.slice(0, 4) === today.slice(0, 4) ? dayMonthTR(d) : dayMonthYearTR(d));
+const dayText = (d: string, today: string, dil: Dil = VARSAYILAN_DIL) => (d.slice(0, 4) === today.slice(0, 4) ? dayMonthTR(d, dil) : dayMonthYearTR(d, dil));
 
 /** Son retin kullanıcıya metni (yöneticiye; Ayarlar kartı) */
 export function rejectionText(e: AsilposRejection, today: string): string {
@@ -230,14 +232,15 @@ export interface RejectionBell {
 }
 
 /** Retin zildeki kısa nedeni (başlıkta) */
-function rejectionReason(e: AsilposRejection): string {
+function rejectionReason(e: AsilposRejection, dil: Dil): string {
+  const m = asilposZilMetin(dil).ret;
   switch (e.error) {
     case "z_conflict":
-      return "Z numarası çakıştı";
+      return m.zCakisti;
     case "invalid":
-      return e.reason === KESIR_NEDENI ? "küsuratlı tutar" : "gönderim sözleşmeye uymadı";
+      return e.reason === KESIR_NEDENI ? m.kusurat : m.sozlesme;
     case "wrong_branch":
-      return "kasa başka şubeye ayarlı";
+      return m.baskaSube;
     default:
       return `${e.status} ${e.error}`;
   }
@@ -247,18 +250,19 @@ function rejectionReason(e: AsilposRejection): string {
  * Zilin gövdesi: gün, ne oldu ve ne yapılacağı, kısa (zilde iki satır görünür; tamamı Ayarlar › AsilPOS kartında,
  * rejectionText). AsilPOS reddedilen günü kendisi yeniden göndermez: her yol AsilPOS'tan elle Gönder'le biter
  */
-function rejectionBellBody(e: AsilposRejection & { date: string }, today: string, subeSayfasinda: boolean): string {
-  const day = dayText(e.date, today);
+function rejectionBellBody(e: AsilposRejection & { date: string }, today: string, subeSayfasinda: boolean, dil: Dil): string {
+  const m = asilposZilMetin(dil).ret;
+  const day = dayText(e.date, today, dil);
   switch (e.error) {
     case "z_conflict":
-      return `${day}: panelde Z ${e.zNo ?? "?"} kayıtlı, AsilPOS ${e.sentZNo !== null ? `Z ${e.sentZNo}` : "başka bir Z"} gönderdi. AsilPOS'taki doğruysa ${subeSayfasinda ? "şubenin sayfasındaki AsilPOS kartında" : "Ayarlar › AsilPOS'ta"} bu günün kaydını silin, sonra AsilPOS'tan o günü Gönder'e basın.`;
+      return m.zGovde(day, String(e.zNo ?? "?"), e.sentZNo !== null ? m.zNo(e.sentZNo) : m.baskaZ, subeSayfasinda ? m.kartSubede : m.kartAyarlarda);
     case "invalid":
-      if (e.reason === KESIR_NEDENI) return `${day}: ${e.field ?? "bir alan"} küsuratlı; ${paraBirimiAdi(e.expected)} kesirsiz. AsilPOS'ta tutarı düzeltin, sonra o günü Gönder'e basın.`;
-      return `${day}: ilk sorunlu alan ${e.field ?? "bilinmiyor"}. AsilPOS'un sürümünü panelle uyumlu yapın, sonra AsilPOS'tan o günü Gönder'e basın.`;
+      if (e.reason === KESIR_NEDENI) return m.kusuratGovde(day, e.field ?? m.birAlan, paraBirimiAdi(e.expected, dil));
+      return m.sozlesmeGovde(day, e.field ?? m.bilinmiyor);
     case "wrong_branch":
-      return `${day}: AsilPOS ${e.sube ? `"${e.sube}"` : "başka bir şube"} için gönderdi, panel ${e.expected ? `"${e.expected}"` : "AsilPOS'un şubesini"} bekliyor. AsilPOS'ta ${KASA_SUBE_KIMLIGI}ni düzeltin, sonra o günü Gönder'e basın.`;
+      return m.subeGovde(day, e.sube ? `"${e.sube}"` : m.baskaBirSube, e.expected ? `"${e.expected}"` : m.asilposSubesi, KASA_SUBE_KIMLIGI);
     default:
-      return `${day}: hiçbir şey yazılmadı. ${subeSayfasinda ? "Şubenin sayfasındaki AsilPOS kartına" : "Ayarlar › AsilPOS'a"} bakın.`;
+      return subeSayfasinda ? m.yazilmadiSubede(day) : m.yazilmadi(day);
   }
 }
 
@@ -280,14 +284,17 @@ export function rejectionBells(o: {
   now: Date;
   /** Kart şubenin kendi sayfasında (para birimi Türk lirası olmayan şube; Ayarlar orada kapalı) */
   subeSayfasinda?: boolean;
+  /** Zili açanın dili */
+  dil?: Dil;
 }): RejectionBell[] {
+  const dil = o.dil ?? VARSAYILAN_DIL;
   const out: RejectionBell[] = [];
   for (const e of Object.values(o.rejections)) {
     if (!isDayRejection(e) || !isAsilposDay(e.date, o.switchDay)) continue;
     if (o.now.getTime() - Date.parse(e.at) >= REJECTION_BELL_DAYS * 86_400_000) continue;
     const receivedAt = o.received[e.date];
     if (dayRejectionStatus(e, receivedAt ? { receivedAt } : null) !== "open") continue;
-    out.push({ id: `${ZIL_ONEKI}-ret-${e.date}-${e.error}`, date: e.date, at: e.at, title: `${o.branchName} gün sonu alınamadı: ${rejectionReason(e)}`, body: rejectionBellBody(e, o.today, o.subeSayfasinda ?? false) });
+    out.push({ id: `${ZIL_ONEKI}-ret-${e.date}-${e.error}`, date: e.date, at: e.at, title: asilposZilMetin(dil).ret.baslik(o.branchName, rejectionReason(e, dil)), body: rejectionBellBody(e, o.today, o.subeSayfasinda ?? false, dil) });
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }

@@ -263,7 +263,7 @@ test("geçen ayın sayımı sabah e-postasında şube şube: yarım her şubenin
   const lines = ops.slice(ops.indexOf("export async function pastCountDigestLines"));
   assert.match(lines, /const prev = await countProgressByBranch\(month, \{ yabanci: !tumuMu\(scope\) \}\)\.catch\(\(\) => null\);/);
   // Şubeye bağlı alıcının e-postası yalnız o şubenin sayımı (şube kapsamı C P1-11); "Tümü"de hepsi, satır adıyla
-  assert.match(lines, /const counts = prev \? pastCountReminders\(day, prev\.counts\.filter\(\(c\) => kapsamIcerir\(scope, c\.id\)\), prev\.named, dil\) : \[\];/);
+  assert.match(lines, /const counts = prev \? pastCountReminders\(day, prev\.counts\.filter\(\(c\) => kapsamIcerir\(scope, c\.id\)\), prev\.named\) : \[\];/);
   // Tek yarım şubede o şubenin sayımı, birden çoğunda ayın sayımı
   assert.match(lines, /href: counts\.length === 1 \? counts\[0\]\.href : `\/panel\/sayim\?ay=\$\{month\}`/);
 });

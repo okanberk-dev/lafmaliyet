@@ -8,6 +8,7 @@ import { cashDaySubject, cashSubjectBranch, lateBell, lateBranchOf, lateByText, 
 import { asilposDiffs, type AsilposDiff } from "@/lib/asilpos/diffs";
 import { formAsilposDay, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { switchDayFor } from "@/lib/pos/tills";
@@ -453,7 +454,7 @@ export async function lateCards(now = new Date(), dil: Dil = "tr"): Promise<(Lat
 }
 
 /** Yöneticinin zilinde bekleyen geç raporlar: istek başına satır ("Geç kasa raporu onay bekliyor"), isteğin şubesinin para biriminde */
-export async function lateBellRows(): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {
+export async function lateBellRows(dil: Dil = "tr"): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {
   const branches = await currentBranches();
   const rows = await getDb()
     .select({ id: r.id, day: r.day, payload: r.payload, requestedByName: r.requestedByName, bumpedAt: r.bumpedAt, createdAt: r.createdAt })
@@ -464,6 +465,6 @@ export async function lateBellRows(): Promise<{ id: number; bumpedAt: Date; crea
     const p = LatePayload.safeParse(x.payload);
     if (!x.day || !p.success) return [];
     const branchId = lateBranchOf(p.data);
-    return [{ id: x.id, bumpedAt: x.bumpedAt, createdAt: x.createdAt, branchId, ...lateBell({ date: x.day, by: x.requestedByName, zTotal: p.data.zTotal, cashDiff: p.data.cashDiff }, kutukParasi(branches, branchId)) }];
+    return [{ id: x.id, bumpedAt: x.bumpedAt, createdAt: x.createdAt, branchId, ...lateBell({ date: x.day, by: x.requestedByName, zTotal: p.data.zTotal, cashDiff: p.data.cashDiff }, paraDilde(kutukParasi(branches, branchId), dil), dil) }];
   });
 }

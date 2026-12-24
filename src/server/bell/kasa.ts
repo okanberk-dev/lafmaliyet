@@ -3,7 +3,7 @@ import "server-only";
 import { inArray } from "drizzle-orm";
 
 import { logBellFailed, type BellFailed } from "@/lib/bell-failed";
-import { CALENDAR_GROUP, TILL_DEVICE_GROUP, tillDeviceFor, tillDeviceGenitive, turkiyeCihaziOf, type TillDevice } from "@/lib/branch-settings/groups";
+import { CALENDAR_GROUP, TILL_DEVICE_GROUP, tillDeviceFor, turkiyeCihaziOf, type TillDevice } from "@/lib/branch-settings/groups";
 import { DEFAULT_BRANCH_ID, selectedChannel, toplamaSubeleri, tumuMu, type BranchScope } from "@/lib/branches";
 import {
   branchDayKey,
@@ -20,20 +20,26 @@ import {
   unreceiptedLabel,
   type CarryCheck,
 } from "@/lib/cash-report";
-import { closedFollowUp, CLOSED_FOLLOW_UP_TEXT, staffResultBell, staffResultHref } from "@/lib/cash-requests";
+import { bugunOrtakMetin } from "@/lib/bugun-ortak-metin";
+import { cashOutNoteText } from "@/lib/cash-outs";
+import { closedFollowUp, closedFollowUpText, staffResultBell, staffResultHref } from "@/lib/cash-requests";
+import { iletiDiliCoz, type Dil } from "@/lib/dil";
+import { ortakBicim, paraDilde } from "@/lib/dil/ortak-bicim";
 import { ekranParadaAcik } from "@/lib/ekran-para";
-import { dateTR, paraBicimi, type ParaBicimi } from "@/lib/format";
+import { paraBicimi, type ParaBicimi } from "@/lib/format";
 import { asilposDiffs, asilposDiffText } from "@/lib/asilpos/diffs";
 import { ZIL_ONEKI } from "@/lib/asilpos/eski-adlar";
-import { ASILPOS_PHOTO_TEXT, photoUnsureText } from "@/lib/asilpos/foto";
-import { ASILPOS_NO_COUNT_ADMIN_TEXT, STAFF_NO_COUNT_TEXT } from "@/lib/asilpos/gun-sonu";
+import { asilposPhotoText, photoCheckIn, photoUnsureText } from "@/lib/asilpos/foto";
+import { otomatikNotDilinde, yazarDilinde } from "@/lib/asilpos/otomatik-not";
 import { asilposMovesPending, unreceiptedCashOut } from "@/lib/asilpos/prefill";
 import { kasaName } from "@/lib/asilpos/switch";
 import { switchDayFor } from "@/lib/pos/tills";
 import { addDays, longDateTR, todayTR } from "@/lib/reminders";
 import { can } from "@/lib/roles";
 import { waitedText } from "@/lib/staff-requests";
+import { istekBasligi, istekNotuMetni } from "@/lib/istek-gorunumu";
 import { subeParasi } from "@/lib/para";
+import { zilGunu, zilMetin } from "@/lib/zil-metin";
 import type { PanelNotification } from "@/server/actions/notifications";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, currentTillBranch, withBranchScope } from "@/server/branch-scope";
@@ -78,7 +84,7 @@ interface BellTills {
   till: string;
 }
 
-async function bellTills(): Promise<BellTills> {
+async function bellTills(dil: Dil): Promise<BellTills> {
   const [scope, branches, till] = await Promise.all([currentBranchScope(), listBranches(), currentTillBranch()]);
   // "Tümü"nün kasaları ana para birimindekiler (P4: yabancı para birimli şubenin kasa satırı Tümü'nün zilinde yok; o şube
   // seçiliyken kendi satırıyla gelir)
@@ -88,7 +94,7 @@ async function bellTills(): Promise<BellTills> {
     of: (id) => ({ id, name: branches.find((b) => b.id === id)?.name ?? id, named }),
     paraOf: (id) => {
       const b = branches.find((x) => x.id === id);
-      return b ? subeParasi(b) : paraBicimi(null);
+      return b ? paraDilde(subeParasi(b), dil) : paraBicimi(null);
     },
     many: tumuMu(scope) && named ? tills.map(({ id, name }) => ({ id, name })) : null,
     till,
@@ -111,7 +117,8 @@ const kasaHref = (date: string, t: TillOf) => `/panel/kasa?gun=${date}${t.named 
  * fişsiz çıkış varsa ve rapor ertesi gün kasa alanı değiştirilerek düzeltildiyse. "Tümü"de birden çok kasa açıkken
  * yöneticiye her şubenin kasası ayrı.
  */
-async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]> {
+async function cashNotifications(user: CurrentUser, dil: Dil): Promise<PanelNotification[]> {
+  const m = zilMetin(dil).kasa;
   const now = new Date();
   const day = businessDate(now);
   // Online kanal seçiliyken kasa satırı yok (şube ayrımı, 27 Kasım 2026): kanalın kasası yok; önceden Tuzla'nın kasası
@@ -119,7 +126,7 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
   const [selected, known] = await Promise.all([currentBranchScope(), listBranches()]);
   if (selectedChannel(selected, known)) return [];
   // yönetici-kapsamı: sube kasalar kişinin şubelerinin (listBranches)
-  const tills = user.role === "admin" ? await bellTills() : null;
+  const tills = user.role === "admin" ? await bellTills(dil) : null;
   // Okunan kasa: personelin ve yöneticinin tek kasası (okumalar onun kapsamında); "Tümü"de birden çok kasa açıkken
   // süzülmez (hepsi birlikte, şube şube ayrılır)
   const till = tills ? (tills.many ? null : tills.till) : await currentTillBranch();
@@ -131,7 +138,7 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
   const inTill = <T>(fn: () => Promise<T>) => (till ? withBranchScope(till, fn) : fn());
   const reports = await inTill(() => cashReportsBetween(addDays(day, -6), day));
   // yönetici-kapsamı: sube personelin dalı
-  if (user.role !== "admin") return staffCashNotifications(now, day, reports, till ?? (await currentTillBranch()));
+  if (user.role !== "admin") return staffCashNotifications(now, day, reports, till ?? (await currentTillBranch()), dil);
   if (!tills) return [];
   const out: PanelNotification[] = [];
   const yesterday = addDays(day, -1);
@@ -163,9 +170,9 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
     out.push({
       id: `kasa-yok-${yesterday}${idPart(g.till)}`,
       kind: "warning",
-      title: titleOf(noCount ? "Dünkü kasa sayılmadı" : "Dünkü kasa raporu girilmedi", g.till),
-      body: `${longDateTR(yesterday)}${noCount ? ` · ${ASILPOS_NO_COUNT_ADMIN_TEXT}` : ""}${closed?.state === "pending" ? " · Personel: kapalıydık dedi (onay bekliyor)" : ""}`,
-      timeLabel: "Dün",
+      title: titleOf(noCount ? m.sayilmadiDun : m.raporYokDun, g.till),
+      body: `${longDateTR(yesterday, dil)}${noCount ? ` · ${bugunOrtakMetin(dil).sayimsizGun.yonetici}` : ""}${closed?.state === "pending" ? m.kapaliydikDedi : ""}`,
+      timeLabel: zilMetin(dil).gun.dun,
       unread: true,
       href: kasaHref(yesterday, g.till),
       group: "kasa",
@@ -179,16 +186,16 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
       // Rapor güncellenince yeniden okunmamış olur
       id: `kasa-fark-${last.date}${idPart(t)}-r${last.revision}`,
       kind: last.cashDiff < 0 ? "danger" : "warning",
-      title: titleOf(`Kasa: ${diffText(last.cashDiff, tills.paraOf(last.branchId))}`, t),
-      body: [longDateTR(last.date), last.submittedByName, last.note].filter(Boolean).join(" · "),
-      timeLabel: dateTR(last.date),
+      title: titleOf(m.fark(diffText(last.cashDiff, tills.paraOf(last.branchId), dil)), t),
+      body: [longDateTR(last.date, dil), yazarDilinde(last.submittedByName, dil), last.note && otomatikNotDilinde(last.note, dil)].filter(Boolean).join(" · "),
+      timeLabel: ortakBicim(dil).tarih(last.date),
       unread: true,
       href: kasaHref(last.date, t),
       group: "kasa",
     });
   }
   // Bütünlük uyarıları ayrı: okunamazsa yukarıdaki kasa bildirimleri yine görünür
-  out.push(...(await inTill(() => cashIntegrityNotifications(reports, day, user.id, tills)).catch(() => [])));
+  out.push(...(await inTill(() => cashIntegrityNotifications(reports, day, user.id, tills, dil)).catch(() => [])));
   return out;
 }
 
@@ -197,18 +204,16 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
  * ayarı kasa.cihaz; belirtilmediyse Pavo), değilse ModPOS'un Z'si. Türkiye'nin cihazı beklenmeyen şubede (`cihazsiz`,
  * turkiyeCihaziOf) fiş fotoğrafı istenmez
  */
-const eveningText = (asilpos: boolean, device: TillDevice | null = null, beko = false, cihazsiz = false) =>
-  asilpos && cihazsiz
-    ? "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir"
-    : asilpos && beko
-    ? "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"
-    : asilpos
-    ? `Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra ${tillDeviceGenitive(device)} gün sonu fişinin fotoğrafını ekleyin`
-    : "Kapanışta eski kasanın Z raporunu ve kasayı girin";
+function eveningText(asilpos: boolean, device: TillDevice | null, beko: boolean, cihazsiz: boolean, dil: Dil): string {
+  const m = zilMetin(dil).kasa;
+  if (!asilpos) return m.aksamEski;
+  if (cihazsiz) return m.aksamCihazsiz;
+  return beko ? m.aksamBeko : m.aksamAsilpos(m.cihaz[device ?? "pavo"]);
+}
 
 /** Şubelerin kasa raporu saati (şube ayarı isletme.takvim, Çalışma takvimi) ve banka POS'u (kasa.cihaz): açık şube → değer */
 async function tillEvenings(): Promise<{ hourOf: (id: string) => number; deviceOf: (id: string) => TillDevice | null; cihazsizOf: (id: string) => boolean; earliest: number }> {
-  const [hours, devices] = await Promise.all([resolveForTills(CALENDAR_GROUP), resolveForTills(TILL_DEVICE_GROUP)]).catch(() => [new Map(), new Map()] as const);
+  const [hours, devices] = await Promise.all([resolveForTills(CALENDAR_GROUP), resolveForTills(TILL_DEVICE_GROUP)]).catch(() => [new Map(), new Map()] as const); // dil-sabit: ayar grubunun kimliği
   // Şubenin ülkesi (cihaz seçilmediyse yabancı şubede "banka POS'unun"; KP-10): okunamazsa Türkiye, bugünkü metin
   const branches = await listBranches().catch(() => []);
   const hourOf = (id: string) => hours.get(id)?.value.eveningHour ?? CASH_EVENING_HOUR;
@@ -225,9 +230,11 @@ async function tillEvenings(): Promise<{ hourOf: (id: string) => number; deviceO
  * dün; Bugün'ün satırıyla aynı iş, fotoğraf eklenince kalkar), gün sonu gelip çekmecesi sayılmayan gün ("AsilPOS'ta sayın";
  * rapor yazılınca kalkar) ve akşam (20:00'den sonra) bugünün raporu yoksa hatırlatma. Tutar yok
  */
-async function staffCashNotifications(now: Date, day: string, reports: CashReportDTO[], till: string): Promise<PanelNotification[]> {
+async function staffCashNotifications(now: Date, day: string, reports: CashReportDTO[], till: string, dil: Dil): Promise<PanelNotification[]> {
+  const m = zilMetin(dil).kasa;
+  const { bugun, dun } = zilMetin(dil).gun;
   const yesterday = addDays(day, -1);
-  const label = (d: string) => (d === day ? "Bugün" : "Dün");
+  const label = (d: string) => (d === day ? bugun : dun);
   const recent = reports.filter((r) => r.date === day || r.date === yesterday);
   const [marks, noCount] = await Promise.all([
     recent.length ? asilposPhotoMarks(getDb(), recent.map((r) => r.id)).catch(() => null) : null,
@@ -235,15 +242,15 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
   ]);
   // Tuzla'nın Beko'sunda bekleyen fotoğraf Pavo'nun fişi değil, Beko'dan alınan Z raporu (yalnız bekleyen gün varsa sorulur)
   const pendingIds = recent.filter((r) => marks?.get(r.id) === "pending").map((r) => r.id);
-  const bekoTexts = pendingIds.length ? await asilposBekoPhotoTexts(getDb(), pendingIds).catch(() => new Map<number, string>()) : new Map<number, string>();
+  const bekoTexts = pendingIds.length ? await asilposBekoPhotoTexts(getDb(), pendingIds, dil).catch(() => new Map<number, string>()) : new Map<number, string>();
   const out: PanelNotification[] = [];
   for (const r of recent) {
     if (marks?.get(r.id) !== "pending") continue;
     out.push({
       id: `${ZIL_ONEKI}-foto-${r.date}`,
       kind: "warning",
-      title: "Gün sonu fotoğrafı bekliyor",
-      body: bekoTexts.get(r.id) ?? ASILPOS_PHOTO_TEXT.slip,
+      title: m.fotografBekliyor,
+      body: bekoTexts.get(r.id) ?? asilposPhotoText(dil).slip,
       timeLabel: label(r.date),
       unread: true,
       href: `/panel/kasa?gun=${r.date}`,
@@ -252,13 +259,13 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
   }
   for (const d of [day, yesterday]) {
     if (!noCount.has(d)) continue;
-    out.push({ id: `kasa-sayim-${d}`, kind: "warning", title: "Kasa sayılmadı", body: STAFF_NO_COUNT_TEXT, timeLabel: label(d), unread: true, href: `/panel/kasa?gun=${d}`, group: "kasa" });
+    out.push({ id: `kasa-sayim-${d}`, kind: "warning", title: m.sayilmadi, body: bugunOrtakMetin(dil).sayimsizGun.personel, timeLabel: label(d), unread: true, href: `/panel/kasa?gun=${d}`, group: "kasa" });
   }
   // Akşam şubenin saatinden (şube ayarı isletme.takvim; varsayılan 20:00): önce en erken saat, sonra kasa kasa
   const evening = await tillEvenings();
   if (!isCashEvening(now, Math.min(evening.earliest, evening.hourOf(till)))) return out;
   // Şubesiz personel "Tümü"de birden çok kasa açıkken: raporu girilmemiş her kasa ayrı satır (şube kapsamı C P2-10)
-  const perTill = await staffTillsWaiting(day, now, evening);
+  const perTill = await staffTillsWaiting(day, now, evening, dil);
   if (perTill) return [...out, ...perTill];
   if (!isCashEvening(now, evening.hourOf(till))) return out;
   if (reports.some((r) => r.date === day) || noCount.has(day)) return out;
@@ -270,9 +277,9 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
   out.push({
     id: `kasa-bekliyor-${day}`,
     kind: "warning",
-    title: "Bugünün kasa raporu bekliyor",
-    body: eveningText(asilpos, evening.deviceOf(till), beko, evening.cihazsizOf(till)),
-    timeLabel: "Bugün",
+    title: m.bugunBekliyor,
+    body: eveningText(asilpos, evening.deviceOf(till), beko, evening.cihazsizOf(till), dil),
+    timeLabel: bugun,
     unread: true,
     href: "/panel/kasa",
     group: "kasa",
@@ -289,7 +296,8 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
  * de görünür (kimlik raporun sürümü ve AsilPOS'un geliş anından). (ModPOS föyünden farklı rapor satırı canlı bağlantıyla
  * birlikte kaldırıldı; docs/planlar/modpos-kaldirma.md.) Küçük sorgular; AsilPOS okunamazsa yalnız kendi satırları düşer.
  */
-async function cashIntegrityNotifications(reports: CashReportDTO[], day: string, viewer: number, tills: BellTills): Promise<PanelNotification[]> {
+async function cashIntegrityNotifications(reports: CashReportDTO[], day: string, viewer: number, tills: BellTills, dil: Dil): Promise<PanelNotification[]> {
+  const m = zilMetin(dil).kasa;
   if (!reports.length) return [];
   const oldest = reports[reports.length - 1];
   const revised = reports.filter((r) => r.revision > 1).map((r) => r.id);
@@ -300,7 +308,7 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
     loadKasaAsilposDays(oldest.date, day).catch(() => null),
   ]);
   const yesterday = addDays(day, -1);
-  const timeLabel = (date: string) => (date === day ? "Bugün" : date === yesterday ? "Dün" : dateTR(date));
+  const timeLabel = (date: string) => zilGunu(date, day, yesterday, dil);
   const out: PanelNotification[] = [];
   for (const r of reports) {
     const para = tills.paraOf(r.branchId);
@@ -310,8 +318,8 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
     out.push({
       id: `kasa-acilis-${r.date}${idPart(t)}-r${r.revision}`,
       kind: "warning",
-      title: titleOf("Kasa açılışı devirle tutmuyor", t),
-      body: [`${longDateTR(r.date)} · açılış ${para.money(c.opening)}, önceki devir ${para.money(c.carry)} (${carryDiffText(c, para)})`, r.note].filter(Boolean).join(" · "),
+      title: titleOf(m.acilis, t),
+      body: [m.acilisGovde(longDateTR(r.date, dil), para.money(c.opening), para.money(c.carry), carryDiffText(c, para, dil)), r.note && otomatikNotDilinde(r.note, dil)].filter(Boolean).join(" · "),
       timeLabel: timeLabel(r.date),
       unread: true,
       href: kasaHref(r.date, t),
@@ -321,14 +329,14 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
   for (const r of reports) {
     const para = tills.paraOf(r.branchId);
     // Onaylanan düzeltme önerisi: "Mehmet önerdi · Ayşe onayladı"
-    const late = r.revision > 1 ? lateCorrections(r, revisions.filter((x) => x.reportId === r.id), viewer, para, proposed.get(r.id)) : null;
+    const late = r.revision > 1 ? lateCorrections(r, revisions.filter((x) => x.reportId === r.id), viewer, para, proposed.get(r.id), dil) : null;
     if (!late) continue;
     const t = tills.of(r.branchId);
     out.push({
       id: `kasa-duzeltme-${r.date}${idPart(t)}-r${late.revision}`,
       kind: "warning",
-      title: titleOf("Kasa raporu ertesi gün değişti", t),
-      body: [longDateTR(r.date), late.by.join(", "), changesText(late.changes)].join(" · "),
+      title: titleOf(m.gecDegisti, t),
+      body: [longDateTR(r.date, dil), late.by.join(", "), changesText(late.changes, dil)].join(" · "),
       timeLabel: timeLabel(r.date),
       unread: true,
       href: kasaHref(r.date, t),
@@ -340,15 +348,15 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
   for (const r of reports) {
     const para = tills.paraOf(r.branchId);
     const asilpos = asilposOf?.(r.date, r.branchId).day;
-    const diffs = asilpos ? asilposDiffs(r, asilpos) : [];
+    const diffs = asilpos ? asilposDiffs(r, asilpos, dil) : [];
     if (!asilpos || !diffs.length) continue;
     const t = tills.of(r.branchId);
     const after = asilpos.receivedAt > r.updatedAt;
-    const body = `${longDateTR(r.date)} · ${diffs.map((d) => asilposDiffText(d, para)).join("; ")}`;
+    const body = `${longDateTR(r.date, dil)} · ${diffs.map((d) => asilposDiffText(d, para, dil)).join("; ")}`;
     out.push({
       id: `kasa-${ZIL_ONEKI}-${r.date}${idPart(t)}-r${r.revision}-${Date.parse(asilpos.receivedAt)}`,
       kind: "warning",
-      title: titleOf(after ? "AsilPOS rapordan sonra farklı rakamla geldi" : "Kasa raporu AsilPOS'tan farklı", t),
+      title: titleOf(after ? m.asilposSonra : m.asilposFarkli, t),
       body: body.length > 220 ? `${body.slice(0, 219)}…` : body,
       timeLabel: timeLabel(r.date),
       unread: true,
@@ -378,11 +386,11 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
     out.push({
       id: `kasa-fissiz-${r.date}${idPart(t)}-r${r.revision}`,
       kind: "warning",
-      title: titleOf(unreceiptedLabel(u.unreceipted, para), t),
+      title: titleOf(unreceiptedLabel(u.unreceipted, para, dil), t),
       body: [
-        longDateTR(r.date),
-        `Gün içinde çıkan ${para.money(r.cashOut)}, kasadan çıkan satırları ${para.money(u.total)}`,
-        r.cashOutNote?.trim() ? `neye çıktı: ${r.cashOutNote.trim()}` : "neye çıktığı yazılmadı",
+        longDateTR(r.date, dil),
+        m.fissizGovde(para.money(r.cashOut), para.money(u.total)),
+        r.cashOutNote?.trim() ? m.neyeCikti(cashOutNoteText(r.cashOutNote.trim(), dil, { lines: outs.filter((o) => o.date === r.date) })) : m.neyeYazilmadi,
         r.submittedByName,
       ].join(" · "),
       timeLabel: timeLabel(r.date),
@@ -404,11 +412,11 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
     // Kodla okunup bir satırı güvenle seçilmeyen fotoğraf da yöneticinin (yapay zekâ yokken; "yönetici baksın")
     if (!r || (check?.state !== "fark" && check?.state !== "belirsiz")) continue;
     const t = tills.of(r.branchId);
-    const body = check.state === "fark" ? check.issues.join("; ") : `${photoUnsureText(check)}; fotoğrafa bakın.`;
+    const body = check.state === "fark" ? photoCheckIn(check, dil).issues.join("; ") : m.fotografaBakin(photoUnsureText(check, dil));
     out.push({
       id: `kasa-foto-${r.date}${idPart(t)}-${Date.parse(check.at)}`,
       kind: "warning",
-      title: `${check.state === "fark" ? "Kasa fotoğrafı AsilPOS'tan farklı" : "Kasa fotoğrafı okunamadı, yönetici baksın"} · ${t.name} ${longDateTR(r.date)}`,
+      title: `${check.state === "fark" ? m.fotografFarkli : m.fotografOkunamadi} · ${t.name} ${longDateTR(r.date, dil)}`,
       body: body.length > 220 ? `${body.slice(0, 219)}…` : body,
       timeLabel: timeLabel(r.date),
       unread: true,
@@ -438,10 +446,11 @@ async function carryOf(reports: CashReportDTO[], oldest: string, tills: BellTill
  * fotoğraf kaldırma istekleri tek satır, kapalı gün bildirimleri. `strict` müdürün kuralı (loadCashRequestQueue): şubesi
  * bilinmeyen istek de düşer, yalnız kendi şubesininkiler
  */
-async function onayBekleyenler(now: Date, scope: BranchScope, strict = false): Promise<PanelNotification[]> {
+async function onayBekleyenler(now: Date, scope: BranchScope, dil: Dil, strict = false): Promise<PanelNotification[]> {
+  const m = zilMetin(dil).kasa;
   const [rows, outs, closedRows] = await Promise.all([
-    pendingCashBellRows(scope),
-    cashOutBellRow(now, scope, strict),
+    pendingCashBellRows(scope, dil),
+    cashOutBellRow(now, scope, strict, dil),
     pendingClosedRows(scope),
   ]);
   const subesinde = (r: { branchId: string }) => !strict || r.branchId === scope;
@@ -450,7 +459,7 @@ async function onayBekleyenler(now: Date, scope: BranchScope, strict = false): P
     kind: "warning" as const,
     title: r.title,
     body: r.body,
-    timeLabel: waitedText(r.createdAt, now),
+    timeLabel: waitedText(r.createdAt, now, dil),
     unread: true,
     href: `/panel/onaylar#istek-${r.id}`,
     group: "onay" as const,
@@ -460,9 +469,9 @@ async function onayBekleyenler(now: Date, scope: BranchScope, strict = false): P
     out.push({
       id: outs.id,
       kind: "warning",
-      title: `${outs.count} kasa isteği onay bekliyor`,
+      title: m.istekler(outs.count),
       body: outs.text,
-      timeLabel: waitedText(outs.oldestAt, now),
+      timeLabel: waitedText(outs.oldestAt, now, dil),
       unread: true,
       href: `/panel/onaylar#istek-${outs.firstId}`,
       group: "onay",
@@ -473,9 +482,9 @@ async function onayBekleyenler(now: Date, scope: BranchScope, strict = false): P
     out.push({
       id: `istek-${r.id}-${r.bumpedAt.getTime()}`,
       kind: "warning",
-      title: "Kapalı gün onayı bekliyor",
-      body: `${longDateTR(r.day)} · ${r.requestedByName}`,
-      timeLabel: waitedText(r.createdAt, now),
+      title: m.kapaliGun,
+      body: `${longDateTR(r.day, dil)} · ${r.requestedByName}`,
+      timeLabel: waitedText(r.createdAt, now, dil),
       unread: true,
       href: `/panel/onaylar#istek-${r.id}`,
       group: "onay",
@@ -484,20 +493,23 @@ async function onayBekleyenler(now: Date, scope: BranchScope, strict = false): P
   return out;
 }
 
+/** İşlem geçmişindeki kapalı gün olayları (closed-days.ts CLOSED_BELL_ACTIONS): satır Türkçe durur, zilde okuyanın dilinde */
+const KAPALI_OLAYLAR = ["kanit", "rapor", "acilis"] as const;
+
 /**
  * Kasa istekleri (docs/ONAYLAR.md): karar verebilene bekleyenler (yöneticiye seçili kapsamın, müdüre yalnız kendi şubesinin;
  * `onayBekleyenler`), yöneticiye kapalı gün bilgileri; müdüre ve personele son 7 günde sonuçlanan kendi istekleri ("22 Ekim
  * kasa düzeltmeniz onaylandı"). Personelin satırında tutar yok. Müdürün satırı yalnız zildedir: cihaz bildirimi ve e-posta
  * alıcıları değişmez.
  */
-async function requestNotifications(user: CurrentUser): Promise<PanelNotification[]> {
+async function requestNotifications(user: CurrentUser, dil: Dil): Promise<PanelNotification[]> {
   const now = new Date();
   // yönetici-kapsamı: sube istekler kişinin şubelerinin (istekKapsamda)
   if (user.role === "admin") {
     // Tek şube seçiliyken yalnız o şubenin istekleri (şube kapsamı C P1-1; Onaylar da öyle süzer)
     const scope = await currentBranchScope();
     const [out, info] = await Promise.all([
-      onayBekleyenler(now, scope),
+      onayBekleyenler(now, scope, dil),
       // Kapalı gün olayları ve personelin özel günleri: şubenin ve işletme geneli (şube ayrımı, kaydın şubesi)
       closedInfoRows(new Date(now.getTime() - 3 * 86_400_000), scope).catch(() => []),
     ]);
@@ -505,13 +517,16 @@ async function requestNotifications(user: CurrentUser): Promise<PanelNotificatio
     // Özel günler ekranı 4 Aralık 2026'da kaldırıldı (L5): satır Kasa raporu'nun kapalı günler bölümüne gider
     // (/panel/kasa#kapali-gunler; eski /panel/ozel-gunler de oraya yönlenir, /panel/tahmin 4 Kasım 2026'da kalkmıştı)
     for (const r of info) {
-      const verb = r.action === "Özel gün" ? "ekledi" : r.action === "Özel gün güncellendi" ? "düzeltti" : r.action === "Özel gün silindi" ? "sildi" : null;
+      const m = zilMetin(dil).kasa;
+      // dil-sabit: işlem geçmişindeki kayıtlı adlar
+      const verb = r.action === "Özel gün" ? m.ozelGun.eklendi : r.action === "Özel gün güncellendi" ? m.ozelGun.duzeltildi : r.action === "Özel gün silindi" ? m.ozelGun.silindi : null;
+      const olay = KAPALI_OLAYLAR.find((k) => zilMetin.tr.kasa.kapaliOlay[k] === r.action);
       out.push({
         id: `kapali-bilgi-${r.id}`,
         kind: "info",
-        title: verb ? `${r.userName ?? "Personel"} özel gün ${verb}` : r.action,
+        title: verb ? verb(r.userName ?? m.personel) : olay ? m.kapaliOlay[olay] : r.action,
         body: r.detail ?? "",
-        timeLabel: todayTR(r.at) === todayTR(now) ? "Bugün" : dateTR(todayTR(r.at)),
+        timeLabel: todayTR(r.at) === todayTR(now) ? zilMetin(dil).gun.bugun : ortakBicim(dil).tarih(todayTR(r.at)),
         unread: true,
         href: verb ? "/panel/kasa#kapali-gunler" : "/panel/kasa",
         group: "uyari",
@@ -520,12 +535,12 @@ async function requestNotifications(user: CurrentUser): Promise<PanelNotificatio
     return out;
   }
   // Müdür (docs/ROLLER.md): Onaylar'da karar verebildiği istekler, yalnız kilitli olduğu şubenin; şubesiz hesapta yok
-  const bekleyen = can(user.role, "onay") && user.branchId ? await onayBekleyenler(now, user.branchId, true) : [];
-  return [...bekleyen, ...(await kendiSonuclari(user, now))];
+  const bekleyen = can(user.role, "onay") && user.branchId ? await onayBekleyenler(now, user.branchId, dil, true) : [];
+  return [...bekleyen, ...(await kendiSonuclari(user, now, dil))];
 }
 
 /** Personelin ve müdürün kendi kasa isteklerinin sonucu, son 7 gün */
-async function kendiSonuclari(user: CurrentUser, now: Date): Promise<PanelNotification[]> {
+async function kendiSonuclari(user: CurrentUser, now: Date, dil: Dil): Promise<PanelNotification[]> {
   const today = todayTR(now);
   const rows = (await myCashRequests(user.id))
     .filter((r) => r.day && (r.status === "approved" || r.status === "rejected" || r.status === "superseded" || r.status === "expired" || r.status === "revoked"))
@@ -535,7 +550,7 @@ async function kendiSonuclari(user: CurrentUser, now: Date): Promise<PanelNotifi
   const closedDays = rows.flatMap((r) => (r.kind === "kapali-gun" && r.status !== "approved" ? [r.day!] : []));
   const reported = closedDays.length ? await withBranchScope(await currentTillBranch(), () => reportedDays(closedDays)) : new Set<string>();
   return rows.map((r) => {
-    const t = staffResultBell({ kind: r.kind, status: r.status as "approved" | "rejected" | "superseded" | "expired" | "revoked", day: r.day!, note: r.reviewNote, title: r.title });
+    const t = staffResultBell({ kind: r.kind, status: r.status as "approved" | "rejected" | "superseded" | "expired" | "revoked", day: r.day!, note: r.reviewNote && istekNotuMetni({ status: r.status, reviewNote: r.reviewNote }, dil), title: istekBasligi(r, dil) }, dil);
     const at = todayTR(new Date(r.updatedAt));
     // Kapalı gün bildirimi reddedildi ya da kaldırıldı ve gün personele kapandı: geç rapor penceresindeyse personel Z
     // fotoğrafıyla geç rapor girer (yönetici onaylar), değilse raporu yönetici girer
@@ -544,8 +559,8 @@ async function kendiSonuclari(user: CurrentUser, now: Date): Promise<PanelNotifi
       id: `istek-${r.id}-${r.status}`,
       kind: r.status === "approved" ? ("info" as const) : ("warning" as const),
       title: t.title,
-      body: follow === "staff" ? t.body : CLOSED_FOLLOW_UP_TEXT[follow],
-      timeLabel: at === today ? "Bugün" : dateTR(at),
+      body: follow === "staff" ? t.body : closedFollowUpText(follow, dil),
+      timeLabel: at === today ? zilMetin(dil).gun.bugun : ortakBicim(dil).tarih(at),
       unread: true,
       // Sonuç çoğu zaman sabah gelir: gün hâlâ personele açıksa (ya da geç rapor girilecekse) o güne, değilse İsteklerim'e
       // (telefon bildirimi de buraya götürür: src/lib/istek-sonucu.ts)
@@ -561,7 +576,7 @@ async function kendiSonuclari(user: CurrentUser, now: Date): Promise<PanelNotifi
  * bekliyor", bağlantı o şubeyi seçer. Tek kasada ya da seçim bir şubeyse null (bugünkü tek satır). Online kanal seçiliyken
  * buraya gelinmez (cashNotifications kasa satırı üretmez; şube ayrımı): önceden kanal seçiliyken de bütün kasalar okunuyordu
  */
-async function staffTillsWaiting(day: string, now: Date, evening: Awaited<ReturnType<typeof tillEvenings>>): Promise<PanelNotification[] | null> {
+async function staffTillsWaiting(day: string, now: Date, evening: Awaited<ReturnType<typeof tillEvenings>>, dil: Dil): Promise<PanelNotification[] | null> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   // Ana para birimindeki kasalar (P4)
   const tills = toplamaSubeleri(branches);
@@ -580,9 +595,9 @@ async function staffTillsWaiting(day: string, now: Date, evening: Awaited<Return
       return {
         id: `kasa-bekliyor-${day}-${b.id}`,
         kind: "warning" as const,
-        title: `${b.name}: Bugünün kasa raporu bekliyor`,
-        body: eveningText(asilpos, evening.deviceOf(b.id), asilpos && bekos.has(b.id), evening.cihazsizOf(b.id)),
-        timeLabel: "Bugün",
+        title: `${b.name}: ${zilMetin(dil).kasa.bugunBekliyor}`,
+        body: eveningText(asilpos, evening.deviceOf(b.id), asilpos && bekos.has(b.id), evening.cihazsizOf(b.id), dil),
+        timeLabel: zilMetin(dil).gun.bugun,
         unread: true,
         href: `/panel/kasa?sube=${encodeURIComponent(b.id)}`,
         group: "kasa" as const,
@@ -595,9 +610,10 @@ async function staffTillsWaiting(day: string, now: Date, evening: Awaited<Return
  * yine gelir, düşen kaynak `onFailed` ile bildirilir ve zilde "Onaylar yüklenemedi" satırı olur (bulgu 88)
  */
 export async function kasaBell(user: CurrentUser, onFailed: BellFailed = logBellFailed): Promise<PanelNotification[]> {
+  const dil = iletiDiliCoz(user);
   const [cash, requests] = await Promise.all([
-    cashNotifications(user),
-    requestNotifications(user).catch((e: unknown) => (onFailed("istek", e), [] as PanelNotification[])),
+    cashNotifications(user, dil),
+    requestNotifications(user, dil).catch((e: unknown) => (onFailed("istek", e), [] as PanelNotification[])),
   ]);
   return [...cash, ...requests];
 }

@@ -31,6 +31,7 @@ import {
   userAgentLabel,
 } from "../src/lib/admin-security";
 import { ROLE_ORDER } from "../src/lib/constants";
+import { zilMetin } from "../src/lib/zil-metin";
 import { renderNewDeviceNotice, SESSIONS_HREF } from "../src/server/auth/new-device-notice";
 import { deviceSeenBefore } from "../src/server/auth/session";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
@@ -253,7 +254,8 @@ test("yeni cihaz: işlem geçmişine yalnız etiket ve kısaltılmış IP; e-pos
   assert.match(src, /eq\(s\.activityLog\.userId, user\.id\), eq\(s\.activityLog\.action, NEW_DEVICE_ACTION\)/, "zil yalnız kişinin kendi hesabının girişleri");
   const bell = read("src/server/actions/notifications.ts");
   assert.match(bell, /safe\("guvenlik", newDeviceBellRows\(user\)\)/);
-  assert.match(read("src/lib/bell-failed.ts"), /guvenlik: \{ group: "sistem", what: "yeni cihazdan girişler", href: "\/panel\/hesap" \}/);
+  assert.match(read("src/lib/bell-failed.ts"), /guvenlik: \{ group: "sistem", href: "\/panel\/hesap" \}/);
+  assert.equal(zilMetin.tr.okunamadi.ne.guvenlik, "yeni cihazdan girişler");
 });
 
 test("belgeler: zorunluluk ve acil durum değişkenleri ve yeni cihaz uyarısı yazılı", () => {

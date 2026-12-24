@@ -1,5 +1,8 @@
-import { dateTR, num, type ParaBicimi } from "@/lib/format";
+import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import type { ParaBicimi } from "@/lib/format";
 import { daysLeftLabel, type UpcomingItem } from "@/lib/reminders";
+import { zilMetin } from "@/lib/zil-metin";
 
 /** Zilin Ödemeler grubunda en çok kaç satır (sığmayanlar tek özet satırında) */
 export const BELL_PAYMENT_LIMIT = 8;
@@ -23,13 +26,13 @@ type Item = Pick<UpcomingItem, "ref" | "title" | "amount" | "dueDate" | "detail"
 
 const idOf = (i: Item) => `odeme-${i.ref}-${i.dueDate}`;
 
-function row(i: Item, para: ParaBicimi): PaymentBellRow {
+function row(i: Item, para: ParaBicimi, dil: Dil): PaymentBellRow {
   return {
     id: idOf(i),
     kind: i.status === "overdue" ? "danger" : i.status === "today" ? "warning" : "info",
     title: `${i.title}${i.amount !== null ? ` · ${para.tl(i.amount)}` : ""}`,
-    body: [`Son ödeme ${dateTR(i.dueDate)}`, i.detail, i.hint?.text].filter(Boolean).join(" · "),
-    timeLabel: daysLeftLabel(i.daysLeft),
+    body: [zilMetin(dil).odeme.sonOdeme(ortakBicim(dil).tarih(i.dueDate)), i.detail, i.hint?.text].filter(Boolean).join(" · "),
+    timeLabel: daysLeftLabel(i.daysLeft, dil),
     unread: i.status !== "soon",
     href: "/panel/hatirlaticilar",
     group: "odeme",
@@ -44,25 +47,27 @@ function row(i: Item, para: ParaBicimi): PaymentBellRow {
  * en geç vadelisinden: yeni bir ödeme sığmayınca özet yeniden okunmamış olur. `para`: ödemelerin biçimi (işletme geneli
  * kayıt: Türk lirası)
  */
-export function paymentBellRows(items: readonly Item[], para: ParaBicimi, limit = BELL_PAYMENT_LIMIT): PaymentBellRow[] {
+export function paymentBellRows(items: readonly Item[], para: ParaBicimi, limit = BELL_PAYMENT_LIMIT, dil: Dil = VARSAYILAN_DIL): PaymentBellRow[] {
+  const m = zilMetin(dil).odeme;
+  const { num } = ortakBicim(dil);
   const due = items.filter((i) => i.status !== "later");
-  if (due.length <= limit) return due.map((i) => row(i, para));
+  if (due.length <= limit) return due.map((i) => row(i, para, dil));
   const shown = due.slice(0, Math.max(0, limit - 1));
   const hidden = due.slice(shown.length);
   const late = hidden.filter((i) => i.status === "overdue").length;
   const today = hidden.filter((i) => i.status === "today").length;
   const soon = hidden.length - late - today;
-  const counts = [late ? `${num(late)} gecikmiş` : null, today ? `${num(today)} bugün` : null, soon ? `${num(soon)} yakında` : null].filter(Boolean);
+  const counts = [late ? m.gecikmis(num(late)) : null, today ? m.bugun(num(today)) : null, soon ? m.yakinda(num(soon)) : null].filter(Boolean);
   const names = hidden.slice(0, 3).map((i) => i.title);
   const more = hidden.length - names.length;
   const last = hidden[hidden.length - 1];
   return [
-    ...shown.map((i) => row(i, para)),
+    ...shown.map((i) => row(i, para, dil)),
     {
       id: `odeme-diger-${last.ref}-${last.dueDate}`,
       kind: late ? "danger" : today ? "warning" : "info",
-      title: `${num(hidden.length)} ödeme daha`,
-      body: `${counts.join(", ")}: ${names.join(", ")}${more > 0 ? ` ve ${num(more)} ödeme daha` : ""}. Hepsi Ödemeler'de.`,
+      title: m.daha(num(hidden.length)),
+      body: m.dahaGovde(counts.join(", "), names.join(", "), more > 0 ? num(more) : null),
       timeLabel: "",
       unread: late + today > 0,
       href: "/panel/hatirlaticilar",

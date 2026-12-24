@@ -7,7 +7,8 @@ import { asilposSettingsHref } from "@/lib/asilpos/kart-yolu";
 import { gerideKalanlar, gerideKalanMetni, kanalCoz, type KanalSurumu, type KasaSurumRaporu } from "@/lib/asilpos/kasa-surum";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { addDays, todayTR } from "@/lib/reminders";
-import { dateTR } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { zilGunu } from "@/lib/zil-metin";
 import type { PanelNotification } from "@/server/actions/notifications";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadPosTills } from "@/server/pos/tills";
@@ -96,7 +97,7 @@ export const kanalOnbellegiSifirla = () => {
  * sürümü ve kanalın sürümünden: kasa güncellenince satır kalkar, yeni bir sürümde yeniden okunmamış olur. Şube seçimine
  * bakılmaz (kasa sürümü işletme geneli bir bakım işidir). Kasanın AsilPOS kartına götürür (asilposSettingsHref)
  */
-export async function kasaSurumBell(db: DB = getDb(), now: Date = new Date(), fetchImpl: typeof fetch = fetch): Promise<PanelNotification[]> {
+export async function kasaSurumBell(db: DB = getDb(), now: Date = new Date(), fetchImpl: typeof fetch = fetch, dil: Dil = "tr"): Promise<PanelNotification[]> {
   const raporlar = await readKasaSurumleri(db);
   if (!raporlar.length) return [];
   const kanal = await kanalSurumu(fetchImpl, now.getTime());
@@ -107,8 +108,8 @@ export async function kasaSurumBell(db: DB = getDb(), now: Date = new Date(), fe
     return {
       id: `kasa-surum-${k.branchId}-${k.build}-${kanal.build}`,
       kind: "warning" as const,
-      ...gerideKalanMetni(k, kanal),
-      timeLabel: day === today ? "Bugün" : day === addDays(today, -1) ? "Dün" : dateTR(day),
+      ...gerideKalanMetni(k, kanal, dil),
+      timeLabel: zilGunu(day, today, addDays(today, -1), dil),
       unread: true,
       href: asilposSettingsHref({ id: k.branchId || LEGACY_POS_BRANCH_ID, currency: k.currency ?? undefined }),
       group: "sistem" as const,

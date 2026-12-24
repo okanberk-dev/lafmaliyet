@@ -29,6 +29,7 @@ import { settingLinkError, settingLinkTargets, settingMode, settingModeText, set
 import { tillBranches, type BranchRow } from "../src/lib/branches";
 import { ekranParadaAcik } from "../src/lib/ekran-para";
 import { ayarKartiTipteAcik } from "../src/lib/sube-tipi";
+import { zilMetin } from "../src/lib/zil-metin";
 
 const require = createRequire(import.meta.url);
 const stub = (id: string, exports: unknown) => {
@@ -191,13 +192,15 @@ test("D4: zil kasa raporunu kasanın para biriminde kasa raporu açıksa sorar; 
   // Tuzla ve Marina'nın satırları: kimlikler ve başlıklar aynen
   for (const s of [
     "id: `kasa-yok-${yesterday}${idPart(g.till)}`,",
-    'title: titleOf(noCount ? "Dünkü kasa sayılmadı" : "Dünkü kasa raporu girilmedi", g.till),',
+    'title: titleOf(noCount ? m.sayilmadiDun : m.raporYokDun, g.till),',
     "id: `kasa-bekliyor-${day}`,",
-    'title: "Bugünün kasa raporu bekliyor",',
+    "title: m.bugunBekliyor,",
     "id: `kasa-bekliyor-${day}-${b.id}`,",
   ]) {
     assert.ok(kasa.includes(s), s);
   }
+  const { sayilmadiDun, raporYokDun, bugunBekliyor } = zilMetin.tr.kasa;
+  assert.deepEqual([sayilmadiDun, raporYokDun, bugunBekliyor], ["Dünkü kasa sayılmadı", "Dünkü kasa raporu girilmedi", "Bugünün kasa raporu bekliyor"]);
 });
 
 test("D+1: Paraşüt'ün kullanılmadığı şube seçiliyken zilde Paraşüt satırı yok; Tümü ve Türkiye şubeleri aynen", () => {
@@ -215,13 +218,14 @@ test("D+1: Paraşüt'ün kullanılmadığı şube seçiliyken zilde Paraşüt sa
   // Satırların kimliği, başlığı ve adresi aynen (Tuzla, Marina, Tümü)
   for (const s of [
     "id: `fatura-eşitleme-${lastRun.id}`,",
-    'title: account && account.users.length > 1 ? "Paraşüt eşitlemesi başarısız (hesap geneli)" : "Paraşüt eşitlemesi başarısız",',
+    "title: account && account.users.length > 1 ? m.esitlemeHesap : m.esitleme,",
     'href: "/panel/parasut",',
     "id: `fatura-urun-${unlinked}`,",
     'href: "/panel/parasut?durum=bekleyen",',
   ]) {
     assert.ok(fn.includes(s), s);
   }
+  assert.deepEqual([zilMetin.tr.fatura.esitlemeHesap, zilMetin.tr.fatura.esitleme], ["Paraşüt eşitlemesi başarısız (hesap geneli)", "Paraşüt eşitlemesi başarısız"]);
 });
 
 // ---------------------------------------------------------------- D5 Personel belgeleri

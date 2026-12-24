@@ -171,5 +171,5 @@ test("kaynakta: ölçüm pg_database_size; e-posta sistem uyarısı kabuğuyla, 
   assert.match(card, /role="meter"/);
   assert.match(read("src/app/panel/ayarlar/page.tsx"), /async function SettingsContent\(\) \{\s*(const me = )?await requireAdmin\("sube"\);/);
   // Bildirim zil ve şeride sistem uyarısı olarak (yalnız yönetici) gider
-  assert.match(read("src/server/jobs/alerts.ts"), /systemAlerts\(\{ production, cronSecret, now, health, parasutSyncErrorAt, lastBackupAt, dbQuota, runs \}\)/);
+  assert.match(read("src/server/jobs/alerts.ts"), /systemAlerts\(\{ production, cronSecret, now, health, parasutSyncErrorAt, lastBackupAt, dbQuota, runs, dil \}\)/);
 });

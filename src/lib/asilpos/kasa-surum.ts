@@ -1,4 +1,7 @@
+import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
 import { dayLocativeTR } from "@/lib/reminders";
+
+import { asilposZilMetin } from "./zil-metin";
 
 /**
  * Geride kalan kasa sürümü (TUT-1 PR-6, panel payı; docs/ASILPOS.md › Kasanın sürümü). Kasa 10 dakikalık bağlantı
@@ -77,11 +80,9 @@ export function gerideKalanlar(raporlar: readonly KasaSurumRaporu[], kanal: Kana
   return raporlar.filter((r) => r.build !== null && r.build < kanal.build).map((r) => ({ ...r, guncel: kanal.version }));
 }
 
-/** Zil satırı: başlık ve gövde (sade Türkçe) */
-export function gerideKalanMetni(k: GerideKalanKasa, kanal: KanalSurumu): { title: string; body: string } {
+/** Zil satırı: başlık ve gövde (okuyanın dilinde) */
+export function gerideKalanMetni(k: GerideKalanKasa, kanal: KanalSurumu, dil: Dil = VARSAYILAN_DIL): { title: string; body: string } {
+  const m = asilposZilMetin(dil).surum;
   const since = new Date(Date.parse(kanal.date) + 3 * 3_600_000).toISOString().slice(0, 10);
-  return {
-    title: `${k.name} kasası eski sürümde (${k.surum})`,
-    body: `Güncel sürüm ${k.guncel} (${dayLocativeTR(since)} çıktı). Kasa güncellemeyi gün kapalıyken kendisi kurar; kurmuyorsa AsilPOS Uzaktan › Merkez'de bu kasanın güncelleme modu "otomatik" olmalı ya da "Şimdi güncelle".`,
-  };
+  return { title: m.baslik(k.name, k.surum), body: m.govde(k.guncel, dayLocativeTR(since, dil)) };
 }

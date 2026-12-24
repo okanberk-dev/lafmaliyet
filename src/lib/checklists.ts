@@ -16,13 +16,13 @@ import { listeMetin } from "./checklists-metin";
 import type { Dil } from "./dil";
 import { belirsizMi, ortakBicim, sayiYa } from "./dil/ortak-bicim";
 import { sayiMetin } from "./dil/sayi-metin";
-import { num } from "./format";
 import { ozetEpostaMetin } from "./ozet-eposta-metin";
 import { KEEP_DAYS } from "./photo-rules";
 import { addDays, isCalendarDate, longDateTR } from "./reminders";
 import { kimlikZorunlu, type SubeTipi } from "./sube-tipi";
 import { vardiyaOrtakMetin } from "./vardiya-ortak-metin";
 import { kapsamliMi, kontrolKaydiAcik, type KapsamKisisi } from "./yonetici-kapsami";
+import { zilMetin } from "./zil-metin";
 
 // ---------------------------------------------------------------- Türler
 
@@ -801,8 +801,9 @@ export interface BellLite {
 export const BELL_ISSUES = 5;
 
 /** "{a} / {n} madde" ya da başlamadıysa `none` */
-function progressText(l: ChecklistLite, none: string): string {
-  return isStarted(l) && l.run ? `${num(l.run.done)} / ${num(l.run.required)} madde` : none;
+function progressText(l: ChecklistLite, none: string, dil: Dil): string {
+  const { num } = ortakBicim(dil);
+  return isStarted(l) && l.run ? zilMetin(dil).kontrol.madde(num(l.run.done), num(l.run.required)) : none;
 }
 
 /**
@@ -816,7 +817,9 @@ export function checklistBell(i: {
   now: Date;
   today: { day: string; lists: ChecklistLite[] } | null;
   yesterday?: { day: string; lists: ChecklistLite[] } | null;
-}): BellLite[] {
+}, dil: Dil = "tr"): BellLite[] {
+  const m = zilMetin(dil).kontrol;
+  const { bugun, dun } = zilMetin(dil).gun;
   const out: BellLite[] = [];
   const nowBm = nowBusinessMinute(i.now);
   const today = i.today;
@@ -832,9 +835,9 @@ export function checklistBell(i: {
       out.push({
         id: `kontrol-${late ? "gecikti" : "bekliyor"}-${checklistKey(l)}-${today!.day}`,
         kind: late ? "warning" : "info",
-        title: `${listTitle(l.name)} ${late ? "gecikti" : "bekliyor"}`,
-        body: `Son saat ${l.dueAt} · ${progressText(l, `0 / ${num(l.required)} madde`)}`,
-        timeLabel: "Bugün",
+        title: (late ? m.gecikti : m.bekliyor)(listTitle(l.name, dil)),
+        body: m.sonSaat(l.dueAt, progressText(l, m.madde("0", ortakBicim(dil).num(l.required)), dil)),
+        timeLabel: bugun,
         unread: late,
         href: checklistHref(l),
       });
@@ -846,9 +849,9 @@ export function checklistBell(i: {
     out.push({
       id: `kontrol-gecikti-${checklistKey(l)}-${today!.day}`,
       kind: "warning",
-      title: `${listTitle(l.name)} gecikti`,
-      body: `Son saat ${l.dueAt} · ${progressText(l, "başlanmadı")}`,
-      timeLabel: "Bugün",
+      title: m.gecikti(listTitle(l.name, dil)),
+      body: m.sonSaat(l.dueAt, progressText(l, m.baslanmadi, dil)),
+      timeLabel: bugun,
       unread: true,
       href: checklistHref(l),
     });
@@ -859,16 +862,16 @@ export function checklistBell(i: {
     out.push({
       id: `kontrol-eksik-${checklistKey(l)}-${y!.day}`,
       kind: "warning",
-      title: `Dünkü ${lowerFirst(listTitle(l.name))} eksik`,
-      body: `${longDateTR(y!.day)} · ${progressText(l, "hiç açılmadı")}`,
-      timeLabel: "Dün",
+      title: m.dunEksik(dil === "tr" ? lowerFirst(listTitle(l.name)) : listTitle(l.name, dil)),
+      body: `${longDateTR(y!.day, dil)} · ${progressText(l, m.acilmadi, dil)}`,
+      timeLabel: dun,
       unread: true,
       href: `/panel/kontrol/gecmis?gun=${y!.day}`,
     });
   }
   const issues = [
-    ...(today?.lists ?? []).flatMap((l) => (l.run?.issues ?? []).map((x) => ({ x, l, day: today!.day, label: "Bugün" }))),
-    ...(y?.lists ?? []).flatMap((l) => (l.run?.issues ?? []).map((x) => ({ x, l, day: y!.day, label: "Dün" }))),
+    ...(today?.lists ?? []).flatMap((l) => (l.run?.issues ?? []).map((x) => ({ x, l, day: today!.day, label: bugun }))),
+    ...(y?.lists ?? []).flatMap((l) => (l.run?.issues ?? []).map((x) => ({ x, l, day: y!.day, label: dun }))),
   ]
     .filter(({ x }) => x.open)
     .sort((a, b) => Date.parse(b.x.at) - Date.parse(a.x.at))
@@ -877,8 +880,8 @@ export function checklistBell(i: {
     out.push({
       id: `kontrol-sorun-${x.answerId}-v${x.versions}`,
       kind: x.kind === "range" ? "danger" : "warning",
-      title: x.kind === "range" ? x.text : `${x.label}: sorun`,
-      body: clip(`${listTitle(l.name)} · ${x.by} ${timeTR(x.at)}${x.note?.trim() ? ` · Not: ${x.note.trim()}` : ""}`, 120),
+      title: x.kind === "range" ? x.text : m.sorun(x.label),
+      body: clip(`${listTitle(l.name, dil)} · ${x.by} ${timeTR(x.at)}${x.note?.trim() ? m.not(x.note.trim()) : ""}`, 120),
       timeLabel: label,
       unread: true,
       href: `/panel/kontrol/gecmis?gun=${day}`,

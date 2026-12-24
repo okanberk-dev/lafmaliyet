@@ -20,6 +20,7 @@ import { kurus } from "./money";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
 import { onayKasaEkMetin } from "./onaylar-kasa-ek-metin";
 import { raporMetni } from "./rapor-metni-metin";
+import { zilMetin } from "./zil-metin";
 
 /**
  * Gün sonu kasa raporu (saf; testli: tests/kasa-raporu.test.ts). Personel her akşam ModPOS'un Z raporuna ve kasaya
@@ -716,13 +717,14 @@ export function lateCorrections(
   viewer: number | null,
   para: ParaBicimi,
   proposedBy?: ReadonlyMap<number, string>,
+  dil: Dil = "tr",
 ): { revision: number; by: string[]; changes: FieldChange[] } | null {
-  const late = historyOf(report, revisions, para, proposedBy).entries.filter((e) => e.late && (viewer === null || e.byId !== viewer));
+  const late = historyOf(report, revisions, para, proposedBy, dil).entries.filter((e) => e.late && (viewer === null || e.byId !== viewer));
   if (!late.length) return null;
   const oldestFirst = [...late].reverse();
   return {
     revision: late[0].revision,
-    by: [...new Set(oldestFirst.map((e) => (e.proposedBy ? `${e.proposedBy} önerdi · ${e.by} onayladı` : e.by)))],
+    by: [...new Set(oldestFirst.map((e) => (e.proposedBy ? zilMetin(dil).kasa.onerdiOnayladi(e.proposedBy, e.by) : e.by)))],
     changes: oldestFirst.flatMap((e) => e.changes.filter((c) => c.sensitive)),
   };
 }
