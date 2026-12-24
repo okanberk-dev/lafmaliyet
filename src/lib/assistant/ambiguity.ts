@@ -17,6 +17,7 @@ import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { addDays, isCalendarDate } from "@/lib/reminders";
 import { DAY_NAMES, gunAdlari, weekDays, weekLabel, weekStart } from "@/lib/vardiya";
 
+import { kartSatiriVar } from "./kart-satiri";
 import { onizlemeMetin } from "./onizleme-metin";
 import type { AssistantTurn } from "./protocol";
 import { QUESTION_MARK, type Question } from "./question";
@@ -124,7 +125,7 @@ function plainRequest(turns: readonly AssistantTurn[] | undefined, names: readon
   for (const { role, text } of [...(turns ?? [])].reverse()) {
     const said = fold(text);
     // dil-sabit: geçmiş satırı, iki dilde aynı
-    if (role === "user" ? !plain(said) : text.includes("[Onay kartı:") || text.includes(QUESTION_MARK)) open = false;
+    if (role === "user" ? !plain(said) : kartSatiriVar(text) || text.includes(QUESTION_MARK)) open = false;
     if (open && role === "user") request.unshift(said);
     else if (!request.length || talk.test(said)) return null;
   }
@@ -224,8 +225,7 @@ function payScopeAmbiguity(turns: readonly AssistantTurn[] | undefined, month: s
   const users: string[] = [];
   for (const { role, text } of [...turns].reverse()) {
     if (role === "user") users.push(fold(text));
-    // dil-sabit: geçmiş satırı, iki dilde aynı
-    else if (text.includes("[Onay kartı:")) break;
+    else if (kartSatiriVar(text)) break;
   }
   const said = users.join(" ");
   if (!ikisi(dil, topic, EN.payChange).test(said) || ikisi(dil, SCOPE_TALK, EN.scopeTalk).test(said)) return null;

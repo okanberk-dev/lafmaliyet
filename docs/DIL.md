@@ -136,10 +136,14 @@ Asistanın onay kartı hazırlayanın dilinde yazılır; **ne yazılacağı dile
 - İngilizce kart kaydında `dil: "en"` durur, Türkçe kartta alan yoktur (kaydı eskisiyle aynı). `kartDili(card)` kartın sayılarını ve
   çift onayda yazılan tutarı okur; okuyanın dili değil. İngilizce kartta iki türlü okunan "1.250" tutmaz.
 - Düğmeler, durum, sonuç ve retler basanın dilindedir. Kart başka dilde hazırlanmışsa bunu bir satırla söyler (`baskaDil`); içeriği
-  çevrilmez, bir kez onaylanır.
+  çevrilmez, bir kez onaylanır. Planın Geri al sonucu da tek dildedir: elle geri alınan adımın yolu, kart başka dildeyse katalogdan
+  basanın dilinde yazılır (`elleGeriYolu`, `src/lib/assistant/plan-card.ts`).
 - Modelin okuduğu metin her dilde Türkçedir: `ToolInputError` ve `QuestionError`ın iletisi, geçmişe giden "[Onay kartı: …]" satırı,
-  sayfa bağlamı, fişin veri bloğu. Kişiye olduğu gibi gösterilebilen ret `KartReddi`'dir; kartı modelsiz açan yol (öneri
+  sayfa bağlamı, fişin veri bloğu. Geçmişten açılan sohbette kartın satırı ekranda kişinin dilindedir ("[Approval card: …]"), modele
+  giderken Türkçeye döner; netleştirme kuralları iki yazımı da kart sayar (`src/lib/assistant/kart-satiri.ts`). Kartın sayıları modele
+  de kartın yazımıyla gider. Girdinin şemaya uymaması da modelin metnidir. Kişiye olduğu gibi gösterilebilen ret `KartReddi`'dir; kartı modelsiz açan yol (öneri
   şeridi, sesli belge) nedeni `kisiyeRet` ile alır (`src/lib/assistant/ask.ts`), modelin metnini İngilizce görene göstermez.
+- Oturum kapanınca (401) sunucu kişinin dilini bilmez: pencere, sesli görüşme, belge ve fotoğraf yüklemesi kendi metnini gösterir.
 - İşlem geçmişi ve saklanan sohbet yazıldığı gibi kalır.
 
 ## Sayılar

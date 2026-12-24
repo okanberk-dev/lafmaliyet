@@ -17,6 +17,7 @@ import postgres from "postgres";
 import { KartReddi, kisiyeRet, QuestionError } from "../src/lib/assistant/ask";
 import type { OpName } from "../src/lib/assistant/op-specs";
 import { confirmAmountsOf, kartDili, lineText, type OpCard } from "../src/lib/assistant/ops";
+import { elleGeriYolu } from "../src/lib/assistant/plan-card";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
@@ -151,6 +152,7 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
       assert.deepEqual((en.money ?? []).map((m) => m.delta), (money ?? []).map((m) => m.delta));
       assert.deepEqual(confirmAmountsOf(en).map((x) => x.amount), confirmAmountsOf(tr).map((x) => x.amount));
       assert.deepEqual([en.effects, en.undoable, en.note, sayilar(en.subject ?? "")], [bayrak.effects, bayrak.undoable, bayrak.note, sayilar(bayrak.subject ?? "")]);
+      if (!en.undoable) assert.deepEqual([elleGeriYolu(ad, "en"), elleGeriYolu(ad, "tr")], [en.undo, tr.undo], "elle geri alma yolu iki dilde bulunur");
       for (const x of sozler(en)) assert.doesNotMatch(x.replace(/Kalem ve defter|Paraşüt|Marina|Tuzla/g, ""), TURKCE);
 
       const [kart, dil, oteki]: [OpCard, Dil, OpCard] = i % 2 ? [tr, "en", en] : [en, "tr", tr];
@@ -177,6 +179,23 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     const tr = await open("tedarikci_odemesi_ekle", girdi);
     assert.equal((await onayla(tr, "en", ["1.251"])).status, "refused");
     assert.equal((await onayla(tr, "en", ["1.250"])).status, "done");
+  });
+
+  test("planın Geri al'ı: ileti ve kayda yazılan sonuç basanın dilinde, elle geri alınan adımın yolu da", async () => {
+    for (const [kartin, basan] of [["tr", "en"], ["en", "tr"]] as const) {
+      const adimlar = [
+        { islem: "hatirlatici_ekle", girdi: JSON.stringify({ baslik: "Water", tur: "fatura", tutar: 300, ilkTarih: addDays(todayTR(), 9), tekrar: "none", sube: "Tuzla" }) },
+        { islem: "harcama_ekle", girdi: JSON.stringify({ kategori: "Stationery", tutar: 45, tarih: todayTR(), odemeSekli: "kart", sube: "Tuzla" }) },
+      ];
+      const kart = await plan.planSteps(me, { adimlar }, { scope: "tuzla", ...(kartin === "en" ? { dil: "en" as const } : {}) });
+      const yapildi = await onayla(kart, basan, yaz(kart));
+      assert.equal(yapildi.status, "done", yapildi.message);
+      const geri = await confirm.undoOp(me, kart.id, undefined, true, basan);
+      assert.equal(geri.status, "undone", geri.message);
+      assert.ok(geri.message.endsWith(elleGeriYolu("harcama_ekle", basan)), geri.message);
+      assert.ok(!geri.message.includes(elleGeriYolu("harcama_ekle", kartin)), geri.message);
+      assert.ok(JSON.stringify((await satir(kart.id)).result).includes(JSON.stringify(geri.message)));
+    }
   });
 
   test("bayat kart: neden basanın dilinde, hiçbir şey yazılmaz", async () => {

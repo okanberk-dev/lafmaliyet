@@ -94,7 +94,8 @@ export async function planOp(
   if (!opAllowed(name, me.role)) throw new KartReddi(red.rolBu);
   // dil-sabit: girdinin şeması
   const parsed = OP_INPUTS[name].safeParse(raw);
-  if (!parsed.success) throw new KartReddi(red.girdi(parsed.error.issues[0]?.message ?? red.bicim));
+  // Şemanın iletisini yalnız model okur (planSteps'te de öyle): İngilizce görene kisiyeRet'in genel sözü gider
+  if (!parsed.success) throw new ToolInputError(`Girdi geçersiz: ${parsed.error.issues[0]?.message ?? "biçim"}`);
   const input = parsed.data;
   const now = ctx.now ?? new Date();
   const rc = await roleContext(me, ctx.scope);

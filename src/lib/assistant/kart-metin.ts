@@ -51,6 +51,7 @@ export const kartMetin = katalog("asistan onay kartı", {
     },
     adimYapilmadi: "Yapılmadı",
     dogrulama: { mismatch: "yapıldı ama beklenenle uyuşmuyor", unread: "yapıldı, doğrulanamadı", checking: "yapıldı, kontrol ediliyor" },
+    /** Plan adımının başlığının yanında durur, satır kırmaz: İngilizcesi Türkçesinden uzun olmaz */
     dogrulamaBasi: { mismatch: "Yapıldı ama beklenenle uyuşmuyor", unread: "Yapıldı, doğrulanamadı", checking: "Yapıldı, kontrol ediliyor" },
     dogrulamaBasligi: { mismatch: "Yapıldı, kontrol edin", unread: "Yapıldı, doğrulanamadı", checking: "Yapıldı, kontrol ediliyor" },
     geriAcik: "Geri al'a basın ya da ilgili ekranda bakın.",
@@ -107,7 +108,7 @@ export const kartMetin = katalog("asistan onay kartı", {
         `${k}. adım yapılamadı: ${nokta(neden)}${once ? ` Önceki ${once === 1 ? "adım" : "adımlar"} geri alındı; hiçbir şey değişmedi.` : " Hiçbir şey değişmedi."}`,
       belirsiz: (k: number, neden: string, kalan: readonly number[]) =>
         `${k}. adımda sorun çıktı: ${nokta(neden)}${kalan.length ? ` Hâlâ uygulanmış: ${adimTr(kalan)}.` : ""} ${k}. adım da yazmış olabilir. Sonucu ilgili ekranlarda denetleyin; kart yeniden onaylanamaz.`,
-      elle: (ks: readonly number[], yollar: string) => (ks.length ? ` ${adimTr(ks)} kartla geri alınmaz: ${yollar}`.trimEnd() : ""),
+      elle: (ks: readonly number[], yollar: string) => (ks.length ? ` ${adimTr(ks)} kartla geri alınmaz${yollar ? `: ${yollar}` : "; ilgili ekranda bakın."}` : ""),
       geriAlindi: (n: number, elle: string) => `Plan geri alındı (${n} adım).${elle}`,
       geriAlinamadi: (k: number, neden: string, n: number, kalan: readonly number[], elle: string) =>
         `${k}. adım geri alınamadı: ${nokta(neden)}${n ? ` ${n} adım geri alındı.` : ""} Hâlâ uygulanmış: ${adimTr(kalan)}.${elle}`,
@@ -153,7 +154,7 @@ export const kartMetin = katalog("asistan onay kartı", {
     },
     adimYapilmadi: "Not done",
     dogrulama: { mismatch: "done but doesn’t match what was expected", unread: "done, couldn’t be verified", checking: "done, being checked" },
-    dogrulamaBasi: { mismatch: "Done but doesn’t match what was expected", unread: "Done, couldn’t be verified", checking: "Done, being checked" },
+    dogrulamaBasi: { mismatch: "Done, please check", unread: "Done, couldn’t be verified", checking: "Done, being checked" },
     dogrulamaBasligi: { mismatch: "Done, please check", unread: "Done, couldn’t be verified", checking: "Done, being checked" },
     geriAcik: "Press Undo or check the screen concerned.",
     geriGec: "It’s too late to undo; check the screen concerned.",
@@ -209,7 +210,7 @@ export const kartMetin = katalog("asistan onay kartı", {
         `Step ${k} couldn’t be done: ${nokta(neden)}${once ? ` The previous ${once === 1 ? "step was" : "steps were"} undone; nothing has changed.` : " Nothing has changed."}`,
       belirsiz: (k, neden, kalan) =>
         `Something went wrong in step ${k}: ${nokta(neden)}${kalan.length ? ` Still applied: ${adimEn(kalan)}.` : ""} Step ${k} may have been written too. Check the result on the screens concerned; the card can’t be approved again.`,
-      elle: (ks, yollar) => (ks.length ? ` ${bas(adimEn(ks))} can’t be undone from the card: ${yollar}`.trimEnd() : ""),
+      elle: (ks, yollar) => (ks.length ? ` ${bas(adimEn(ks))} can’t be undone from the card${yollar ? `: ${yollar}` : "; check the screen concerned."}` : ""),
       geriAlindi: (n, elle) => `The plan was undone (${cogul(n, "step", "steps")}).${elle}`,
       geriAlinamadi: (k, neden, n, kalan, elle) =>
         `Step ${k} couldn’t be undone: ${nokta(neden)}${n ? ` ${cogul(n, "step was", "steps were")} undone.` : ""} Still applied: ${adimEn(kalan)}.${elle}`,

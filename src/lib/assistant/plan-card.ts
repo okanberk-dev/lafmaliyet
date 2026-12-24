@@ -19,7 +19,8 @@ import type { Dil } from "@/lib/dil";
 
 import { kartMetin } from "./kart-metin";
 import type { OpMoney } from "./op-contract";
-import type { OpName } from "./op-specs";
+import { onizlemeMetin } from "./onizleme-metin";
+import { isOpName, type OpName } from "./op-specs";
 import { CONFIRM_AMOUNTS_MAX, confirmAmountsOf, type OpCard, type OpEffect, type OpPlanStepCard, type OpVerify } from "./ops";
 import type { PlanRun, PlanUndo } from "./plan-steps";
 
@@ -196,10 +197,29 @@ export function planRunMessage(run: Exclude<PlanRun, { status: "done" }>, applie
   return run.status === "failed" ? m.yapilamadi(k, run.error, appliedBefore) : m.belirsiz(k, run.error, adimlar(run.stillApplied));
 }
 
-/** Planın Geri al'ının sonucu: geri alınanlar, kartla geri alınmayan son adım, durduğu yer */
-export function planUndoMessage(r: PlanUndo, steps: readonly Pick<OpPlanStepCard, "title" | "undo">[], dil: Dil = "tr"): string {
+/** Kartla geri alınmayan işlemlerin ekrandaki yolu (önizlemenin `undoable: false` kartında yazdığı; preview.ts) */
+const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr) => string>> = {
+  parasut_urun_bagla: (m) => m.bagla.geriElle,
+  tedarikci_odemesi_ekle: (m) => m.tedarikci.geri,
+  kasadan_cikan_ekle: (m) => m.kasa.geri,
+  harcama_ekle: (m) => m.harcama.geri,
+  zayi_ikram_ekle: (m) => m.zayi.geri,
+  mal_girisi_ekle: (m) => m.giris.geri,
+  personel_ise_giris: (m) => m.personel.giris.geri,
+  sayim_miktari: (m) => m.sayim.geriElle,
+};
+
+/** İşlemin elle geri alma yolu istenen dilde; bilinmiyorsa boş */
+export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil)) ?? "") : "");
+
+/**
+ * Planın Geri al'ının sonucu: geri alınanlar, kartla geri alınmayan son adım, durduğu yer. `dil`: basanın dili, `kartin`:
+ * kartın dili. İkisi ayrıysa adımın yolu karttan değil katalogdan yazılır: ileti tek dilde kalır
+ */
+export function planUndoMessage(r: PlanUndo, steps: readonly Pick<OpPlanStepCard, "tool" | "undo">[], dil: Dil = "tr", kartin: Dil = dil): string {
   const m = kartMetin(dil).plan;
-  const manual = m.elle(adimlar(r.manual), r.manual.map((i) => steps[i]?.undo ?? "").join(" "));
+  const yol = (st: Pick<OpPlanStepCard, "tool" | "undo"> | undefined) => (!st ? "" : dil === kartin ? st.undo : elleGeriYolu(st.tool, dil));
+  const manual = m.elle(adimlar(r.manual), r.manual.map((i) => yol(steps[i])).filter(Boolean).join(" "));
   if (r.status === "undone") return m.geriAlindi(r.messages.length, manual);
   const stopped = r.stillApplied[r.stillApplied.length - 1];
   return m.geriAlinamadi(stopped + 1, r.error, r.messages.length, adimlar(r.stillApplied), manual);

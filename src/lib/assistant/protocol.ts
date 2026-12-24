@@ -13,6 +13,7 @@ import type { Dil } from "@/lib/dil";
 import { zMetin } from "@/lib/dil/hata";
 
 import { cardHistoryLine, isOpCard, isOpStatus, isVerifyState, planStepsOf, restoreSteps, type OpCard, type OpCardState } from "./ops";
+import { kartSatirlariTurkce } from "./kart-satiri";
 import { assistantPage } from "./page-context";
 import { isQuestion, questionLine, type Question } from "./question";
 import { sohbetMetin } from "./sohbet-metin";
@@ -207,7 +208,8 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
 
 /**
  * Sonraki isteğe giden geçmiş: hatayla biten turlar (soru ve yanıtı birlikte) ve boş yanıtlar düşer, uzun yanıt
- * kısaltılır, en son 20 mesaj kalır; geçmiş her zaman soruyla başlar ve yanıtla biter (şemanın kuralı).
+ * kısaltılır, en son 20 mesaj kalır; geçmiş her zaman soruyla başlar ve yanıtla biter (şemanın kuralı). Geçmişten açılan
+ * sohbetin metnindeki İngilizce kart satırı da model için Türkçeye döner (ekrandaki metin değişmez).
  */
 export function historyForRequest(messages: readonly ChatMessage[], max: number = ASSISTANT_LIMITS.history): AssistantTurn[] {
   const pairs: [AssistantTurn, AssistantTurn][] = [];
@@ -216,7 +218,7 @@ export function historyForRequest(messages: readonly ChatMessage[], max: number 
     const a = messages[i + 1];
     if (q.role !== "user" || a.role !== "assistant") continue;
     i++;
-    const reply = replyText(a);
+    const reply = kartSatirlariTurkce(replyText(a));
     if (a.failed || !q.text.trim() || !reply) continue;
     pairs.push([
       { role: "user", text: clip(q.text.trim(), ASSISTANT_LIMITS.message) },

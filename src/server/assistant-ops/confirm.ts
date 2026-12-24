@@ -539,7 +539,7 @@ async function undoSteps(me: OpUser, row: OpRow, now: Date, dil: Dil): Promise<O
   };
   try {
     const r = await undoPlan(steps, applied, runner, dil);
-    const message = planUndoMessage(r, steps.map((st) => st.card), dil);
+    const message = planUndoMessage(r, steps.map((st) => ({ tool: st.parts.name, undo: st.card.undo })), dil, kartDili(((row.preview ?? {}) as { card?: Pick<OpCard, "dil"> }).card ?? {}));
     if (r.status === "undone") {
       await finishUndo(id, "undone", message);
       return withSteps({ ...row, status: "undone" }, { status: "undone", message, undoUntil: null }, now);
