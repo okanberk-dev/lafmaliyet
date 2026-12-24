@@ -34,7 +34,7 @@ const FATURALAR = {
   cashOuts: { count: 3, summary: "Migros 240", duplicates: 2 },
 } as unknown as NonNullable<Parameters<typeof renderDigest>[2]>;
 const ZAM = {
-  changes: [{ name: "Milk", unit: "ml", before: 0.05, after: 0.07, pct: 0.4, monthly: 690 }],
+  changes: [{ name: "Milk", unit: "ml", before: 0.05, after: 0.07, pct: 0.4, monthly: 690 }, { name: "Cheesecake", unit: "dilim", before: 45, after: 60, pct: 0.33, monthly: null }, { name: "Cup", unit: "adet", before: 2, after: 3, pct: 0.5, monthly: null }],
   products: [{ name: "Mocha", size: "M", price: 120, suggestedPrice: 130, basis: "target", ratioBefore: 0.3, ratioAfter: 0.36 }, { name: "Cookie", size: "Tek", price: 60, suggestedPrice: 65, basis: "target", ratioBefore: 0.3, ratioAfter: 0.36 }],
   productCount: 9, monthlyTotal: 1400, basisMonth: "2026-11",
 } as unknown as NonNullable<Parameters<typeof renderDigest>[3]>;
@@ -62,7 +62,11 @@ test("sabah e-postası İngilizce: konu, gövde, düğme ve düz metin; tutarlar
   assert.match(en.text, /\n- Mocha M: /);
   assert.match(en.text, /\n- Cookie One size: /);
   assert.match(en.html, />Cookie · One size</);
+  assert.match(en.text.replace(/\u00a0/g, " "), /\n- Cheesecake: 45 ₺\/slice → 60 ₺\/slice /);
+  assert.match(en.text.replace(/\u00a0/g, " "), /\n- Cup: 2 ₺\/pc → 3 ₺\/pc /);
+  assert.doesNotMatch(en.html, /\/(dilim|adet)\b/);
   const tr = renderDigest(KALEMLER, BUGUN, FATURALAR, ZAM, null, kutular(), null);
+  assert.match(tr.text.replace(/\u00a0/g, " "), /\n- Cheesecake: 45 ₺\/dilim → 60 ₺\/dilim /);
   assert.deepEqual(rakamlar(en.text), rakamlar(tr.text));
   assert.match(tr.text, /\n- Cookie Tek: /, "Türkçesi bugünkü gibi");
   assert.match(tr.html, />Cookie · Tek</);

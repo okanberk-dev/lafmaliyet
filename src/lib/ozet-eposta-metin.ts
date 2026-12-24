@@ -4,6 +4,7 @@
  * belgeleri) satırları. Ad, not, kategori, fatura satırı ve günlük işin kaydettiği hata metni yazıldığı gibi kalır
  */
 
+import { birimAdi } from "./dil/birim";
 import { katalog } from "./dil/katalog";
 
 const cogul = (n: number | string, tekil: string, coklu: string) => (String(n) === "1" ? tekil : coklu);
@@ -196,7 +197,7 @@ export const ozetEpostaMetin = katalog("sabah e-postası", {
       before: { label: "Coming up", title: "Coming up", word: "coming up" },
     },
     yuzde: (n) => `${n}%`,
-    birim: (birim) => (birim === "adet" ? "piece" : birim),
+    birim: (birim) => birimAdi(birim, "en", 1),
     aydaYaklasik: (tutar) => `≈ ${tutar} a month`,
     zamKaybi: (tutar, ay) => `These increases take ≈ ${tutar} of profit a month (at ${ay} sales).`,
     altNot: "This email was sent to the notification addresses of the Asil admin panel. You can change the addresses on the Payments page.",
