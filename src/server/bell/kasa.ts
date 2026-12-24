@@ -38,6 +38,7 @@ import { addDays, longDateTR, todayTR } from "@/lib/reminders";
 import { can } from "@/lib/roles";
 import { waitedText } from "@/lib/staff-requests";
 import { istekBasligi, istekNotuMetni } from "@/lib/istek-gorunumu";
+import { kapaliOlayAyrintisi } from "@/lib/kapali-olay";
 import { subeParasi } from "@/lib/para";
 import { zilGunu, zilMetin } from "@/lib/zil-metin";
 import type { PanelNotification } from "@/server/actions/notifications";
@@ -391,7 +392,7 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
         longDateTR(r.date, dil),
         m.fissizGovde(para.money(r.cashOut), para.money(u.total)),
         r.cashOutNote?.trim() ? m.neyeCikti(cashOutNoteText(r.cashOutNote.trim(), dil, { lines: outs.filter((o) => o.date === r.date) })) : m.neyeYazilmadi,
-        r.submittedByName,
+        yazarDilinde(r.submittedByName, dil),
       ].join(" · "),
       timeLabel: timeLabel(r.date),
       unread: true,
@@ -525,7 +526,8 @@ async function requestNotifications(user: CurrentUser, dil: Dil): Promise<PanelN
         id: `kapali-bilgi-${r.id}`,
         kind: "info",
         title: verb ? verb(r.userName ?? m.personel) : olay ? m.kapaliOlay[olay] : r.action,
-        body: r.detail ?? "",
+        // Kayıt Türkçe durur; gün, neden ve tutar okuyanın dilinde kurulur
+        body: kapaliOlayAyrintisi(r.detail ?? "", dil),
         timeLabel: todayTR(r.at) === todayTR(now) ? zilMetin(dil).gun.bugun : ortakBicim(dil).tarih(todayTR(r.at)),
         unread: true,
         href: verb ? "/panel/kasa#kapali-gunler" : "/panel/kasa",

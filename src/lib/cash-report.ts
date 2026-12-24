@@ -724,7 +724,8 @@ export function lateCorrections(
   const oldestFirst = [...late].reverse();
   return {
     revision: late[0].revision,
-    by: [...new Set(oldestFirst.map((e) => (e.proposedBy ? zilMetin(dil).kasa.onerdiOnayladi(e.proposedBy, e.by) : e.by)))],
+    // Düzelten sistemin kendisi olabilir (gün sonundan güncellenen rapor): adı okuyanın dilinde
+    by: [...new Set(oldestFirst.map((e) => (e.proposedBy ? zilMetin(dil).kasa.onerdiOnayladi(yazarDilinde(e.proposedBy, dil), yazarDilinde(e.by, dil)) : yazarDilinde(e.by, dil))))],
     changes: oldestFirst.flatMap((e) => e.changes.filter((c) => c.sensitive)),
   };
 }

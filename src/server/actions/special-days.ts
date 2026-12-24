@@ -134,7 +134,7 @@ export async function saveSpecialDay(input: SpecialDayInput): Promise<ActionResu
         .returning({ id: s.specialDays.id });
       return { id: row.id, branchId };
     });
-    const summary = specialSummary(values);
+    const summary = specialSummary(values, "tr");
     // İşlem geçmişinde günün şubesi (şube ayrımı; boş = bütün şubeler)
     await logActivity(me, d.id ? "Özel gün güncellendi" : "Özel gün", summary, { branchId: dayBranch });
     refresh();
@@ -169,7 +169,7 @@ export async function deleteSpecialDay(id: number): Promise<ActionResult<Special
       // Şubeli kapalı gün "Geri al"la aynı şubeye döner (işletme geneline değil)
       branchId: row.branchId,
     };
-    await logActivity(me, "Özel gün silindi", specialSummary({ ...values, effect: row.effect }), { branchId: row.branchId });
+    await logActivity(me, "Özel gün silindi", specialSummary({ ...values, effect: row.effect }, "tr"), { branchId: row.branchId });
     refresh();
     return values;
   });
@@ -237,7 +237,7 @@ export async function saveClosedDayAhead(input: z.input<typeof aheadInput>): Pro
         .returning({ id: s.specialDays.id });
       return row.id;
     });
-    await logActivity(me, "Kapalı gün eklendi", specialSummary(values), { branchId });
+    await logActivity(me, "Kapalı gün eklendi", specialSummary(values, "tr"), { branchId });
     refresh();
     return { id };
   });
@@ -280,7 +280,7 @@ export async function deleteClosedDayAhead(id: number): Promise<ActionResult<nul
       await revokeClosedRequests(tx, g.id, "Yönetici kapalı işaretini kaldırdı"); // dil-sabit: isteğin kaydı
       return g;
     });
-    await logActivity(me, "Kapalı gün silindi", specialSummary(gone), { branchId: gone.branchId });
+    await logActivity(me, "Kapalı gün silindi", specialSummary(gone, "tr"), { branchId: gone.branchId });
     refresh();
     return null;
   });

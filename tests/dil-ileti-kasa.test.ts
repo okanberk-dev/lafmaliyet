@@ -5,11 +5,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { renderPavoMail } from "../src/lib/asilpos/bank-pos";
-import type { AsilposPhotoCheck } from "../src/lib/asilpos/foto";
-import { bankPosAuto, dayEndSubjectMarks, dayEndSubjectNoCount, GAP_TEXT, renderDayEnd, renderPhotoMail, renderStaffDayEnd, type DayEndMail } from "../src/lib/asilpos/gun-sonu";
+import { pavoView, renderPavoMail } from "../src/lib/asilpos/bank-pos";
+import { photoCheckIn, photoCheckText, type AsilposPhotoCheck } from "../src/lib/asilpos/foto";
+import { ASILPOS_AUTO_BY, bankPosAuto, dayEndSubjectMarks, dayEndSubjectNoCount, GAP_TEXT, renderDayEnd, renderPhotoMail, renderStaffDayEnd, type DayEndMail } from "../src/lib/asilpos/gun-sonu";
 import { gunSonuMetin } from "../src/lib/asilpos/gun-sonu-metin";
-import { cashEmailSections, whatsappText } from "../src/lib/cash-report";
+import { asilposKasaMetin } from "../src/lib/asilpos/kasa-metin";
+import { cashEmailSections, lateCorrections, revisionDataOf, whatsappText } from "../src/lib/cash-report";
 import { approvalLine, lateApprovalLine } from "../src/lib/cash-requests";
 import { paraBicimi } from "../src/lib/format";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
@@ -21,7 +22,7 @@ const KES = paraBicimi("KES");
 const marina = SAMPLES.marina;
 
 /** Kişinin yazdıkları ve kasanın kendi adları: çevrilmez */
-const VERI = ["Ayşe", "Mehmet", "Okan", "Elif", "buz", "Süt", "süt", "Çay", "Nakit", "Kredi kartı", "Havale", "otomatik", "yoğun gün.", "Kapanış notu (AsilPOS):", marina.report.note ?? ""];
+const VERI = ["Ayşe", "Mehmet", "Okan", "Elif", "buz", "Süt", "süt", "Çay", "Nakit", "Kredi kartı", "Havale", "yoğun gün.", "Kapanış notu (AsilPOS):", marina.report.note ?? ""];
 /** İki dildeki tutarlar: binlik ve kuruş işareti atılınca aynı */
 const rakamlar = (t: string) => [...t.matchAll(/\d[\d.,]*(?=\s?(?:₺|KES))/g)].map((m) => m[0].replace(/[.,]/g, ""));
 
@@ -63,7 +64,7 @@ test("gün sonunun her hâli İngilizce: sayımsız, düzeltilmiş, sayılmış,
   };
   for (const [ad, h] of Object.entries(haller)) {
     const m = renderDayEnd(gun({ ...h, dil: "en" }));
-    ingilizceIleti(ad, m, ["otomatik"]);
+    ingilizceIleti(ad, m);
     assert.deepEqual(rakamlar(m.text), rakamlar(renderDayEnd(gun(h)).text), `${ad}: aynı tutarlar`);
   }
   assert.match(renderDayEnd(gun({ missing: eksik, turkiyeCihazi: true, dil: "en" })).text, /Missing: Card terminal \(Pavo end of day\), Cash register \(device documents\)/);
@@ -109,7 +110,12 @@ test("WhatsApp metni ve e-postanın bölümleri: dil verilmezse Türkçe", () =>
 test("Pavo, fotoğraf ve çalışan e-postaları İngilizce", () => {
   const bankPos = marina.dayEnd.bankPos!;
   const pavo = renderPavoMail({ branchName: "Marina", date: "2026-12-03", bankPos, link: "https://panel.ornek.com", dil: "en" }, marina.dayEnd.para);
-  ingilizceIleti("Pavo", pavo, ["otomatik"]);
+  ingilizceIleti("Pavo", pavo);
+  // Batch'in nasıl alındığı da alıcının dilinde; Türkçesi AsilPOS'un gönderdiği söz
+  const batches = (["otomatik", "elle"] as const).map((trigger, i) => ({ batchNo: `000${i + 1}`, at: "2026-12-03T20:00:00.000Z", total: 10, trigger, dayClosed: i === 1 }));
+  const batchAdlari = (dil: "tr" | "en") => pavoView({ ...bankPos, batches }, marina.dayEnd.para, dil).batches.map((x) => x[0]);
+  assert.deepEqual(batchAdlari("tr"), ["Batch 0001 · otomatik", "Batch 0002 · elle · kapanış"]);
+  assert.deepEqual(batchAdlari("en"), ["Batch 0001 · automatic", "Batch 0002 · by hand · closed"]);
   assert.match(pavo.subject, /^Cash report KR-20261203 · Marina · Thursday 3 December · Pavo comparison/);
   const check = (state: AsilposPhotoCheck["state"]): AsilposPhotoCheck => ({ at: "2026-12-03T20:00:00Z", photos: 1, state, source: null, model: null, rows: [], issues: [], readBankPos: null });
   for (const state of ["uyumlu", "fark", "okunamadi", "okunmadi", "belirsiz"] as const)
@@ -122,4 +128,43 @@ test("Pavo, fotoğraf ve çalışan e-postaları İngilizce", () => {
     ingilizceIleti(`çalışanlar ${kind}`, m);
     if (kind === "alindi") assert.match(m.text, /Total sales: 29,011\sKES/);
   }
+});
+
+test("saklanan fotoğraf karşılaştırması İngilizcede İngilizce biçimle: tutar ve oran; tarih, Z no ve batch no olduğu gibi", () => {
+  const tr = asilposKasaMetin.tr.foto;
+  const satir = (label: string, photo: string, asilpos: string) => ({ label, photo, asilpos, ok: false });
+  const rows = [
+    satir(tr.yazarkasaToplami, "5.380 ₺", "5.330,50 ₺"),
+    satir(tr.yazarkasaKdv, "%10 1.490 ₺ · %1 5,25 ₺ / %10 490 ₺", "%10 1.480 ₺"),
+    satir(tr.bankaDokumu, "1.200 ₺ + 12.345,60 ₺", tr.okunamadi),
+    satir(tr.fisinGunu, "03.12.2026", "04.12.2026"),
+    satir(tr.yazarkasaZNo, tr.fotograftanOkundu("1.234 / 0041"), tr.gonderilmediRaporda("0042")),
+    satir("Batch 0007", "1.000 KES", "1.001 KES"),
+  ];
+  const kayit: AsilposPhotoCheck = { at: "2026-12-03T20:00:00Z", photos: 1, state: "fark", source: null, model: null, rows, issues: rows.map((r) => tr.fotograftaAsilpos(r.label, r.photo, r.asilpos)), readBankPos: null };
+  assert.equal(photoCheckIn(kayit, "tr"), kayit, "Türkçede kayıt olduğu gibi");
+  const en = asilposKasaMetin.en.foto;
+  const out = photoCheckIn(kayit, "en");
+  assert.deepEqual(out.rows.map((r) => [r.photo, r.asilpos].map((x) => x.replaceAll("\u00a0", " "))), [
+    ["5,380 ₺", "5,330.50 ₺"],
+    ["10% 1,490 ₺ · 1% 5.25 ₺ / 10% 490 ₺", "10% 1,480 ₺"],
+    ["1,200 ₺ + 12,345.60 ₺", en.okunamadi],
+    ["03.12.2026", "04.12.2026"],
+    [en.fotograftanOkundu("1.234 / 0041"), en.gonderilmediRaporda("0042")],
+    ["1,000 KES", "1,001 KES"],
+  ]);
+  const need = { count: 1, slip: true, z: false } as Parameters<typeof photoCheckText>[1];
+  for (const metin of [out.issues.join("; "), photoCheckText(kayit, need, 1, "en")]) {
+    assert.deepEqual(turkceSozler(metin), []);
+    assert.doesNotMatch(metin, /%\d|\d\.\d{3}\s(?:₺|KES)|,\d{2}\s₺/);
+  }
+});
+
+test("otomatik raporun göndereni ertesi gün değişen raporun uyarısında alıcının dilinde", () => {
+  const rapor = { ...marina.report, date: "2026-10-22", handedOver: 2_040, revision: 2, cashDiff: -120, countedByName: null, submittedBy: null, submittedByName: ASILPOS_AUTO_BY, createdAt: "2026-10-22T18:00:00.000Z", updatedAt: "2026-10-23T07:05:00.000Z" };
+  const surumler = [{ revision: 1, data: revisionDataOf({ ...rapor, handedOver: 2_400 }), submittedBy: 2, submittedByName: "Ann", submittedAt: "2026-10-22T18:00:00.000Z" }];
+  const kim = (dil: "tr" | "en", oneren?: string) => lateCorrections(rapor, surumler, 99, KES, oneren ? new Map([[2, oneren]]) : undefined, dil)?.by;
+  assert.deepEqual(kim("tr"), ["AsilPOS (otomatik)"]);
+  assert.deepEqual(kim("en"), ["AsilPOS (automatic)"]);
+  assert.deepEqual(kim("en", "Mehmet"), ["Mehmet proposed · AsilPOS (automatic) approved"]);
 });

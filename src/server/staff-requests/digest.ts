@@ -2,7 +2,6 @@ import "server-only";
 
 import { ALL_BRANCHES, type BranchScope, tumuMu } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
-import { istekBasligi } from "@/lib/istek-gorunumu";
 import { ozetBolumuAcik } from "@/lib/ozet-para";
 import { approvalsDigestBox, groupApprovalsDigestBox } from "@/lib/staff-requests";
 import { kimlikZorunlu } from "@/lib/sube-tipi";
@@ -12,7 +11,7 @@ import { getDb } from "@/server/db";
 import { regroupable, type DigestExtraLoad } from "@/server/notify/digest-template";
 
 import { isteklerinSubeleri, requestsInScope, silinenSubeIstekleriniDusur } from "./branch";
-import { pendingRequests } from "./core";
+import { istekBasliklari, pendingRequests } from "./core";
 
 /**
  * Sabah e-postasının "Onay bekleyenler" kutusu (src/server/notify/digest-extras.ts; docs/ONAYLAR.md): bekleyen personel
@@ -44,8 +43,8 @@ export async function loadApprovalsDigest(now = new Date(), scope: BranchScope =
   // İsteğin şubesi yalnız ayrı şube varken okunur (kendi e-postası var: isteği kafelerin haberi sayılmaz)
   const branchOf = branches.some(kimlikZorunlu) ? await isteklerinSubeleri(getDb(), inScope) : new Map<number, string | null>();
   const rows = ayri ? inScope.filter((r) => branchOf.get(r.id) === scope) : inScope;
-  // Saklanan başlık Türkçe; İngilizce kutuda tür ve gün (src/lib/istek-gorunumu.ts)
-  const facts = { rows: rows.map((r) => ({ ...r, title: istekBasligi(r, dil) })), ops, count };
+  // Saklanan başlık Türkçe; İngilizce kutuda tür, gün ve kalem (core.ts)
+  const facts = { rows: await istekBasliklari(getDb(), rows, dil), ops, count };
   const box = approvalsDigestBox(facts, now, dil);
   // Birden çok şubeli grupta kutu bütün şubelerin isteklerinden yeniden kurulur (sayılar toplamın, tekrarsız)
   return box ? { box, logKeys: [], regroup: regroupable(facts, (all) => groupApprovalsDigestBox(all, now, dil), (f, ids) => ({ ...f, rows: f.rows.filter((r) => !ids.has(branchOf.get(r.id) ?? "")) })) } : null;

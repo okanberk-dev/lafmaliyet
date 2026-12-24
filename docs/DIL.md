@@ -160,6 +160,10 @@ okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada ya
 - laffogato.net'in Türkçe reddi (Karaoke › Elle ekle): İngilizce okuyana ret kodundan ve alanından panelin sözüyle söylenir
   (`deskMessageFor`, `src/lib/karaoke/desk.ts`).
 - AsilPOS'un otomatik raporunun notu: `staffAutoNote(not, rapor, dil)` (`src/lib/asilpos/otomatik-not.ts`).
+- Kapalı ve özel günün işlem geçmişindeki ayrıntısı: `kapaliOlayAyrintisi` (`src/lib/kapali-olay.ts`); tanınmayan ayrıntı İngilizcede
+  işlem geçmişine yönlendirir, Türkçesi gösterilmez. Günlük işin ve Paraşüt eşitlemesinin iletisi de öyle: `calismaIletisi`
+  (`src/lib/calisma-iletisi.ts`).
+- Onay bekleyen isteğin yükünden kurulan başlığı: `yukluBaslik` (`src/lib/istek-yuk-basligi.ts`).
 
 ## Panelin adı
 

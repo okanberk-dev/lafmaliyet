@@ -58,7 +58,7 @@ test("gönderim: yalnız yeni istek (güncelleme ve çift dokunuş göndermez), 
   assert.match(push, /const admins = await yoneticiAlicilari\(db, branchId, row\.requestedBy\);/);
   assert.match(read("src/server/notify/reachable.ts"), /eq\(s\.users\.role, "admin"\), eq\(s\.users\.active, true\), yoneticiKitlesi\(subeId\)/);
   assert.match(push, /sendPush\("approvals", \(dil\) => \(\{ kind: "approvals", \.\.\.text\((?:dil)?\) \}\), \{ userIds: admins,/);
-  assert.match(push, /requestPushText\(\{ id: row\.id, kind, title: istekBasligi\(\{ kind, title: row\.title, day: row\.day \}(?:, dil)?\), requestedByName: row\.requestedByName, branchName \}(?:, dil)?\)/);
+  assert.match(push, /requestPushText\(\{ id: row\.id, kind, title: yukluBaslik\(\{ kind, title: row\.title, day: row\.day, payload: row\.payload \}, dil\), requestedByName: row\.requestedByName, branchName \}(?:, dil)?\)/);
   assert.doesNotMatch(push, /r\.message/, "personelin nedeni okunmaz, bildirime girmez");
 });
 

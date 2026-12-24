@@ -13,6 +13,7 @@ import { addDays, dayMonthTR, longDateTR } from "@/lib/reminders";
 import { incompleteSealNote, sealBlockedShortMany, type LedgerIncomplete, type SealBlocker } from "@/lib/stok-defteri/muhur";
 
 import { bugunOrtakMetin } from "./bugun-ortak-metin";
+import { calismaIletisi } from "./calisma-iletisi";
 import type { Dil } from "./dil";
 import { ozetEpostaMetin } from "./ozet-eposta-metin";
 
@@ -636,7 +637,8 @@ export function systemAlerts(i: {
   }
   const out: SystemAlert[] = [];
   const add = (a: Omit<SystemAlert, "href">) => out.push({ ...a, href: JOBS_HREF });
-  const msg = (h: JobHealth) => cut(h.run?.message || m.bilinmeyen, 200);
+  // Kayıttaki ileti Türkçe; İngilizcede bilineni çevrilir
+  const msg = (run: Pick<JobRunLite, "message"> | null) => cut(run?.message ? calismaIletisi(run.message, dil) : m.bilinmeyen, 200);
 
   const g = i.health.gunluk;
   if (g.state === "late") {
@@ -648,11 +650,11 @@ export function systemAlerts(i: {
       day: g.day,
     });
   } else if (g.run && g.state === "failed") {
-    add({ id: `is-gunluk-failed-${g.run.id}`, level: "danger", title: m.sabahHata, body: msg(g), day: g.day });
+    add({ id: `is-gunluk-failed-${g.run.id}`, level: "danger", title: m.sabahHata, body: msg(g.run), day: g.day });
   } else if (g.run && g.state === "stuck") {
     add({ id: `is-gunluk-stuck-${g.run.id}`, level: "danger", title: m.sabahKesildi, body: m.sabahKesildiNeden, day: g.day });
   } else if (g.run && g.state === "partial") {
-    add({ id: `is-gunluk-partial-${g.run.id}`, level: "warning", title: m.sabahAdim, body: msg(g), day: g.day });
+    add({ id: `is-gunluk-partial-${g.run.id}`, level: "warning", title: m.sabahAdim, body: msg(g.run), day: g.day });
   }
 
   const p = i.health.parasut;
@@ -670,7 +672,7 @@ export function systemAlerts(i: {
     if (!surfaced) {
       add(
         p.state === "failed"
-          ? { id: `is-parasut-failed-${p.run.id}`, level: "danger", title: m.parasutHata, body: msg(p), day: p.day }
+          ? { id: `is-parasut-failed-${p.run.id}`, level: "danger", title: m.parasutHata, body: msg(p.run), day: p.day }
           : { id: `is-parasut-stuck-${p.run.id}`, level: "danger", title: m.parasutKesildi, body: m.parasutKesildiNeden, day: p.day },
       );
     }
@@ -678,7 +680,7 @@ export function systemAlerts(i: {
   // Kontrol listesi / karaoke personel e-postası gidemedi (bugünün son çalışması; sonraki başarılı çalışma uyarıyı kaldırır)
   const k = i.runs ? todaysKontrolRun(i.runs, i.now) : null;
   if (k && (k.status === "error" || k.status === "partial")) {
-    out.push({ id: `is-kontrol-${k.id}`, level: "warning", title: m.personelEposta, body: cut(k.message || m.bilinmeyen, 200), href: JOBS_HREF, day: today });
+    out.push({ id: `is-kontrol-${k.id}`, level: "warning", title: m.personelEposta, body: msg(k), href: JOBS_HREF, day: today });
   }
   return [...out, ...backup].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
 }
@@ -706,7 +708,7 @@ export function emailProblems(i: { now: Date; mode: "digest" | "watchdog"; runs:
   const out: EmailProblem[] = [];
   const g = jobHealth("gunluk", i.runs, i.now, { watchSince: i.watchSince, day: yesterday });
   const dayMonth = dil === "en" ? dayMonthTR(yesterday, dil) : longDateTR(yesterday).split(" ").slice(0, 2).join(" ");
-  const gMsg = cut(g.run?.message || m.bilinmeyen, 300);
+  const gMsg = cut(g.run?.message ? calismaIletisi(g.run.message, dil) : m.bilinmeyen, 300);
   const gunluk: Partial<Record<JobState, { title: string; body: string }>> = {
     late: {
       title: m.sabahCalismadi(dayMonth),

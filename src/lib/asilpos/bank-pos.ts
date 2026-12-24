@@ -121,7 +121,7 @@ export function pavoView(b: BankPos, para: ParaBicimi, dil: Dil = "tr"): PavoVie
   if (b.errorCode) rows.push([soz.bankPos.hataKodu2, b.errorCode]);
   const acquirers: [string, string][] = b.acquirers.map((a) => [`· ${a.name}${a.count !== null ? ` (${a.count})` : ""}`, a.total === null ? soz.bankPos.yok : para.money(a.total)]);
   const batches: [string, string][] = (b.batches ?? []).map((x) => [
-    `Batch ${x.batchNo ?? soz.bankPos.noYok} · ${x.trigger}${x.dayClosed ? soz.bankPos.kapanis : ""}`,
+    `Batch ${x.batchNo ?? soz.bankPos.noYok} · ${soz.bankPos.tetik[x.trigger]}${x.dayClosed ? soz.bankPos.kapanis : ""}`,
     x.total === null ? soz.bankPos.okunamadi : para.money(x.total),
   ]);
   return { state, headline, rows, batches, acquirers };

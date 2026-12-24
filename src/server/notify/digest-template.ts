@@ -7,6 +7,7 @@
 
 import type { BranchScope } from "@/lib/branches";
 import { button, C, callout, divider, emailShell, esc, FONT, heading, para, pill, rows as kitRows, sectionTitle, TABLE, TONE, type Tone } from "@/lib/email-kit";
+import { calismaIletisi } from "@/lib/calisma-iletisi";
 import { CASH_OUT_INVOICES_HREF } from "@/lib/cash-outs";
 import { markaAdi, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { dilYereli, type Dil } from "@/lib/dil";
@@ -17,6 +18,7 @@ import { holdInScope, holdReasonSentence, holdsSummary, HOLDS_HREF } from "@/lib
 import { DOCS_HREF } from "@/lib/staff-docs";
 import { ozetEpostaMetin } from "@/lib/ozet-eposta-metin";
 import { ANA_PARA_BICIMI } from "@/lib/para";
+import { boyAdi } from "@/lib/recipe-change";
 import { daysLeftLabel, longDateTR, monthShortTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import type { InvoiceBranchRef } from "@/lib/upcoming-scope";
 import { capped } from "@/server/jobs/capped";
@@ -266,6 +268,8 @@ export interface DigestExtraCtx {
    * (yabanciGunlukAnahtari; digest-extras.ts loadForeignDigestExtras). Verilmezse anahtarın kendisi (Türk lirası e-postaları)
    */
   logKey?: (key: string) => string;
+  /** Bu alıcıların daha önce aldığı günlük anahtarları (bir dili düşmüş gönderim; docs/BILDIRIMLER.md): bildirilmiş sayılır */
+  gitmis?: ReadonlySet<string>;
   /** Kutunun dili (alıcının); verilmezse Türkçe. Kutunun olup olmayacağı ve günlük anahtarları dilden bağımsızdır */
   dil?: Dil;
 }
@@ -660,7 +664,7 @@ ${listTable(group.map(row))}`;
     : [];
   const invoiceSection = inv
     ? [
-        inv.syncError ? callout("bad", [inv.syncError], { title: m.esitlemeBasarisiz, linkHref: `${APP_URL}/panel/parasut`, linkLabel: m.parasutAc, top: 22 }) : "",
+        inv.syncError ? callout("bad", [calismaIletisi(inv.syncError, dil)], { title: m.esitlemeBasarisiz, linkHref: `${APP_URL}/panel/parasut`, linkLabel: m.parasutAc, top: 22 }) : "",
         inv.items.length
           ? `${sectionTitle(`${m.yeniFaturalar}${NB}·${NB}${inv.items.length}`, { aside: pb.money(invoiceTotal), dot: "info", top: rows.length || sys || inv.syncError ? 32 : 24 })}
 ${listTable(inv.items.slice(0, MAX_INVOICE_ROWS).map(invoiceRow))}${inv.items.length > MAX_INVOICE_ROWS ? `\n${para(m.faturaDaha(inv.items.length - MAX_INVOICE_ROWS), { top: 2, muted: true, size: 13 })}` : ""}`
@@ -671,9 +675,11 @@ ${listTable(inv.items.slice(0, MAX_INVOICE_ROWS).map(invoiceRow))}${inv.items.le
         .join("\n")
     : "";
 
+  // Tek boyun adı İngilizcede yazılır ("Tek" veritabanının sözü); Türkçe e-posta ürünün boyunu bugünkü gibi yazar
+  const boy = (size: string) => (dil === "en" && size === "Tek" ? boyAdi("Tek", dil) : size);
   const priceRow = (p: DigestPrices["products"][number], n: number) =>
     listRow({
-      titleHtml: `${esc(p.name)} · ${esc(p.size)}`,
+      titleHtml: `${esc(p.name)} · ${esc(boy(p.size))}`,
       metaHtml: `${m.maliyetOrani} ${esc(pctText(p.ratioBefore, dil))} → ${toneSpan("warn", esc(pctText(p.ratioAfter, dil)))} · ${keep(m.simdi(esc(pb.money(p.price))))}`,
       valueHtml: `<div style="font-size:12px;line-height:17px;font-weight:400;color:${C.mute}">${p.basis === "keep" ? m.zamminPayi : m.onerilen}</div><div>${esc(pb.money(p.suggestedPrice))}</div>`,
       first: n === 0,
@@ -773,7 +779,7 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, m.onerilenBak)}`
         .filter((r) => r.stage === st)
         .map(({ item }) => `- ${item.title} · ${dateTR(item.dueDate)} (${daysLeftLabel(item.daysLeft, dil)}) · ${item.amount !== null ? pb.money(item.amount) : "–"} · ${m.asama[st].label}`),
     ]),
-    ...(inv?.syncError ? ["", m.esitlemeMetni(inv.syncError)] : []),
+    ...(inv?.syncError ? ["", m.esitlemeMetni(calismaIletisi(inv.syncError, dil))] : []),
     ...(inv?.items.length
       ? ["", `${m.yeniFaturalar} (${inv.items.length}) · ${pb.money(invoiceTotal)}`, ...inv.items.slice(0, MAX_INVOICE_ROWS).map((i) => `- ${i.supplier} · ${dateTR(i.date)} · ${i.category} · ${pb.money(i.payable)}${i.unpaid && i.dueDate ? ` · ${m.vade(dateTR(i.dueDate))}` : ""}${i.needsReview ? ` · ${m.kontrolEdin}` : ""}`), ...(inv.items.length > MAX_INVOICE_ROWS ? [m.faturaDaha(inv.items.length - MAX_INVOICE_ROWS)] : [])]
       : []),
@@ -795,7 +801,7 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, m.onerilenBak)}`
                 `${m.bakilacak} (${zam.productCount})`,
                 ...zam.products
                   .slice(0, MAX_PRICE_ROWS)
-                  .map((p) => `- ${p.name} ${p.size}: ${m.maliyetOraniKucuk} ${pctText(p.ratioBefore, dil)} → ${pctText(p.ratioAfter, dil)} · ${m.simdi(pb.money(p.price))} · ${p.basis === "keep" ? m.zamminPayi : m.onerilen} ${pb.money(p.suggestedPrice)}`),
+                  .map((p) => `- ${p.name} ${boy(p.size)}: ${m.maliyetOraniKucuk} ${pctText(p.ratioBefore, dil)} → ${pctText(p.ratioAfter, dil)} · ${m.simdi(pb.money(p.price))} · ${p.basis === "keep" ? m.zamminPayi : m.onerilen} ${pb.money(p.suggestedPrice)}`),
               ]
             : [m.hedefte]),
           `${m.onerilenler}: ${APP_URL}/panel/urunler#zamlar`,

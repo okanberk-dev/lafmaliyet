@@ -7,10 +7,19 @@ import { test } from "node:test";
 
 import { cashOutRequestTitle, photoRemovalTitle } from "../src/lib/cash-out-requests";
 import { correctionTitle, deleteTitle, lateTitle } from "../src/lib/cash-requests";
-import { closedEndedTitle, closedTitle, zGapOf } from "../src/lib/closed-days";
+import { closedEndedTitle, closedTitle, openingText, zGapOf } from "../src/lib/closed-days";
 import { istekBasligi, istekNotu, istekNotuMetni } from "../src/lib/istek-gorunumu";
-import { istekNotuMetin } from "../src/lib/istek-notu-metin";
+import { istekNotuMetin, kapaliOlayMetin } from "../src/lib/istek-notu-metin";
+import { yukluBaslik } from "../src/lib/istek-yuk-basligi";
+import { kapaliOlayAyrintisi } from "../src/lib/kapali-olay";
+import { karaokeDeleteTitle } from "../src/lib/karaoke/timer-requests";
+import { paraBicimi } from "../src/lib/format";
+import { specialSummary, type SpecialDay } from "../src/lib/ozel-gun";
+import { longDateTR } from "../src/lib/reminders";
 import type { StaffRequestKind } from "../src/lib/staff-requests";
+import { lateWasteTitle, wasteDeleteTitle } from "../src/lib/waste-requests";
+
+import { turkceSozler } from "./helpers/ileti-ingilizce";
 
 const kaynak = (p: string) => readFileSync(join(import.meta.dirname, "..", p), "utf8");
 const GUN = "2026-10-22";
@@ -109,4 +118,74 @@ test("ekranlar başlığı, durumu ve notu okuyanın dilinde çizer", () => {
   }
   assert.match(istekler, /istekBasligi\(r, dil\)/);
   assert.match(kaynak("src/app/panel/kasa/closed-day.tsx"), /istekNotu\(p\.ended\.note, dil\)/);
+});
+
+test("zayi, ikram ve karaoke isteğinin bildirimdeki başlığı: Türkçede saklanan, İngilizcede yükten kalem, miktar ve gün", () => {
+  const p = { kind: "zayi" as const, name: "Latte M", qty: 2, unit: "adet", date: GUN };
+  const kayit = { reason: null, note: null, createdBy: 1, createdByName: "Ann", createdAt: `${GUN}T10:00:00Z` };
+  const sut = { ...p, kind: "ikram" as const, name: "Milk", qty: 1.5, unit: "LT" };
+  const oturum = { sessionId: 1, startsAt: "2026-10-22T18:00:00Z", endsAt: "2026-10-22T20:00:00Z", extraMinutes: 0, guests: null, endedAt: null, endedBy: null, createdBy: null };
+  const satirlar: [StaffRequestKind, string, unknown, string][] = [
+    ["zayi-gec", lateWasteTitle(p), p, "Late waste: 2× Latte M · 22 October"],
+    ["zayi-gec", lateWasteTitle(sut), sut, "Late comp: Milk 1.5 LT · 22 October"],
+    ["zayi-sil", wasteDeleteTitle(p), { entryId: 3, entry: { ...p, ...kayit } }, "Waste deletion: 2× Latte M · 22 October"],
+    ["zayi-sil", wasteDeleteTitle(sut), { entryId: 3, entry: { ...sut, ...kayit } }, "Comp deletion: Milk 1.5 LT · 22 October"],
+    ["karaoke-sil", karaokeDeleteTitle(oturum), oturum, "Karaoke timer deletion · 22 Oct 21:00–23:00"],
+  ];
+  for (const [kind, title, payload, en] of satirlar) {
+    assert.equal(yukluBaslik({ kind, title, day: GUN, payload }, "tr"), title);
+    assert.equal(duz(yukluBaslik({ kind, title, day: GUN, payload }, "en")).replace("Thu 22 Oct", "22 Oct"), en);
+  }
+  // Yükü okunamayan istek tür ve günle; öteki türler istekBasligi'nin metniyle
+  assert.equal(duz(yukluBaslik({ kind: "zayi-gec", title: "Geç zayi", day: GUN, payload: {} }, "en")), "Late waste / comp · 22 October");
+  assert.equal(yukluBaslik({ kind: "karaoke-sil", title: "Karaoke", day: null, payload: null }, "en"), "Karaoke timer deletion");
+  assert.equal(duz(yukluBaslik({ kind: "kasa-gec", title: lateTitle(GUN), day: GUN, payload: {} }, "en")), "Late cash report · 22 October");
+  assert.match(kaynak("src/server/staff-requests/push.ts"), /yukluBaslik\(/);
+  assert.match(kaynak("src/server/staff-requests/digest.ts"), /istekBasliklari\(getDb\(\), rows, dil\)/);
+});
+
+test("kapalı gün olayının saklanan ayrıntısı zilde okuyanın dilinde: gün, şube, neden, kapalı kalan şubeler", () => {
+  const gun = longDateTR("2026-11-24");
+  const m = kapaliOlayMetin.tr;
+  const bosluk = zGapOf("2026-12-20", { date: "2026-12-19", zNo: "100" }, { date: "2026-12-21", zNo: "102" }, 0)!.text;
+  const acilis = openingText({ date: "2026-11-23", carry: 2_000 }, { date: "2026-11-25", opening: 765.5 }, paraBicimi("TRY"))!.text;
+  const olaylar: [string, string, string][] = [
+    [m.kaldirildi(gun, "kasa raporu girildi"), "24 Kasım Salı · kasa raporu girildi", "Tuesday 24 November · the cash report was entered"],
+    [m.kaldirildi(gun, "AsilPOS gün sonu geldi (Z 41 · 97 fiş)"), "24 Kasım Salı · AsilPOS gün sonu geldi (Z 41 · 97 fiş)", "Tuesday 24 November · The AsilPOS end of day arrived (Z 41 · 97 receipts)"],
+    [m.kaldirildi(gun, `${m.subede("Marina", "AsilPOS gün sonu geldi (Z 41 · 97 fiş)")} · ${m.kapaliKalan("Tuzla, Nairobi")}`), "24 Kasım Salı · Marina: AsilPOS gün sonu geldi (Z 41 · 97 fiş) · Tuzla, Nairobi kapalı kalıyor", "Tuesday 24 November · Marina: The AsilPOS end of day arrived (Z 41 · 97 receipts) · still closed: Tuzla, Nairobi"],
+    [m.kaldirildi(gun, m.subede("Marina", `Z no boşluğu: ${bosluk}`)), `24 Kasım Salı · Marina: Z no boşluğu: ${duz(bosluk)}`, "Tuesday 24 November · Marina: Z number gap: 1 Z report is missing between Z no. 100 (19 December) and 102 (21 December)"],
+    [m.araligaRapor(gun), "Kapalı aralığın içindeki 24 Kasım Salı gününe rapor girildi; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin", "A report was entered for Tuesday 24 November, inside a closed period; if the period isn’t over, correct it under Cash report › Upcoming closed days"],
+    [m.araligaKanit(gun, "AsilPOS gün sonu geldi (Z 41)"), "Kapalı aralığın içindeki 24 Kasım Salı günü için AsilPOS gün sonu geldi (Z 41); aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin", "Tuesday 24 November, inside a closed period: The AsilPOS end of day arrived (Z 41); if the period isn’t over, correct it under Cash report › Upcoming closed days"],
+    [m.araligaBosluk(gun, bosluk), `24 Kasım Salı kapalı işaretli ama ${duz(bosluk)}; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin`, "Tuesday 24 November is marked closed, but 1 Z report is missing between Z no. 100 (19 December) and 102 (21 December); if the period isn’t over, correct it under Cash report › Upcoming closed days"],
+    [m.acilis(gun, acilis), "24 Kasım Salı kapalı işaretli; 25 Kasım açılışı 23 Kasım devriyle tutmuyor: 1.234,50 ₺ az", "Tuesday 24 November is marked closed; 25 November opening against the 23 November carry-over: doesn’t match, 1,234.50 ₺ under"],
+  ];
+  for (const [saklanan, tr, en] of olaylar) {
+    assert.equal(duz(saklanan), tr);
+    assert.equal(kapaliOlayAyrintisi(saklanan, "tr"), saklanan, "Türkçede kayıt olduğu gibi");
+    assert.equal(duz(kapaliOlayAyrintisi(saklanan, "en")), en);
+    assert.deepEqual(turkceSozler(kapaliOlayAyrintisi(saklanan, "en")), []);
+  }
+  // Tanınmayan eski yazım: Türkçe metin çıkmaz, kaydın yeri söylenir
+  assert.equal(kapaliOlayAyrintisi("24 Kasım: elle yazılmış", "en"), kapaliOlayMetin.en.tanimsiz);
+  assert.equal(kapaliOlayAyrintisi("", "en"), "");
+  // Yazan yer kataloğun işlevlerini kullanır: ayrıntı ve okuyan kalıp ayrışmaz
+  const yazan = kaynak("src/server/closed-days.ts");
+  for (const k of ["kaldirildi", "subede", "kapaliKalan", "araligaRapor", "araligaKanit", "araligaBosluk", "acilis"]) assert.ok(yazan.includes(`kapaliOlayMetin.tr.${k}(`), k);
+});
+
+test("personelin özel gününün saklanan ayrıntısı okuyanın dilinde; adı yazıldığı gibi", () => {
+  const d = (o: Partial<SpecialDay>) => ({ dateFrom: "2026-10-25", dateTo: "2026-10-25", kind: "derbi" as const, title: "Fener – Cimbom (final)", effect: 0.15, ...o });
+  const satirlar: [ReturnType<typeof d>, string, string][] = [
+    [d({}), "25 Ekim Pazar · Fener – Cimbom (final) (Derbi / maç, +%15)", "Sunday 25 October · Fener – Cimbom (final) (Derby / match, +15%)"],
+    [d({ dateTo: "2026-10-28", kind: "avm", effect: -0.3 }), "25–28 Ekim · Fener – Cimbom (final) (AVM etkinliği, −%30)", "25–28 October · Fener – Cimbom (final) (Mall event, −30%)"],
+    [d({ dateTo: "2026-11-02", kind: "kampanya", effect: 0 }), "25 Ekim – 2 Kasım · Fener – Cimbom (final) (Kampanya, etkisi bilinmiyor)", "25 October – 2 November · Fener – Cimbom (final) (Campaign, effect unknown)"],
+    [d({ kind: "diger", effect: 0 }), "25 Ekim Pazar · Fener – Cimbom (final) (Diğer, etkisi bilinmiyor)", "Sunday 25 October · Fener – Cimbom (final) (Other, effect unknown)"],
+    [d({ kind: "kapali", effect: -1 }), "25 Ekim Pazar · Fener – Cimbom (final) (Kafe kapalı)", "Sunday 25 October · Fener – Cimbom (final) (Café closed)"],
+  ];
+  for (const [gun, tr, en] of satirlar) {
+    assert.equal(duz(specialSummary(gun)), tr);
+    assert.equal(kapaliOlayAyrintisi(specialSummary(gun), "tr"), specialSummary(gun));
+    assert.equal(duz(kapaliOlayAyrintisi(specialSummary(gun), "en")), en);
+    assert.equal(specialSummary(gun, "en"), kapaliOlayAyrintisi(specialSummary(gun), "en"));
+  }
 });

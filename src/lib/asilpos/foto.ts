@@ -10,7 +10,7 @@ import { isBekoOkc, okcPrintsOwnZ, type BankPos, type PosOkc } from "./day";
 import type { Dil } from "@/lib/dil";
 import { gunSonuMetin } from "./gun-sonu-metin";
 import { asilposKasaMetin } from "./kasa-metin";
-import { otomatikNotDilinde } from "./otomatik-not";
+import { otomatikNotDilinde, tutarEN } from "./otomatik-not";
 import { otomatikNotMetin } from "./otomatik-not-metin";
 
 /**
@@ -576,7 +576,8 @@ function strictView(raw: KasaOkc): KasaOkc {
 
 /**
  * Saklanan karşılaştırma (asilpos_day_ends.photo_check) Türkçe yazılır; ekranda okuyanın dilinde gösterilir. Kayıt
- * değişmez: sabit sözler kataloğun Türkçesinden bulunur, tutarlar ve numaralar olduğu gibi kalır.
+ * değişmez: sabit sözler kataloğun Türkçesinden bulunur, tutarın ayraçları ve KDV oranının yazımı çevrilir (para birimiyle
+ * biten sayı ve "%10"); tarih, Z no ve batch no olduğu gibi kalır.
  */
 export function photoCheckIn(check: AsilposPhotoCheck, dil: Dil): AsilposPhotoCheck {
   if (dil === "tr") return check;
@@ -591,7 +592,8 @@ export function photoCheckIn(check: AsilposPhotoCheck, dil: Dil): AsilposPhotoCh
     const [bas, son] = yaz("\u0000").split("\u0000");
     return v.length > bas.length + son.length && v.startsWith(bas) && v.endsWith(son) ? hedef(v.slice(bas.length, v.length - son.length)) : null;
   };
-  const metin = (v: string): string => sozler.get(v) ?? kalip(v, tr.fotograftanOkundu, m.fotograftanOkundu) ?? kalip(v, tr.gonderilmediRaporda, m.gonderilmediRaporda) ?? v.split(" / ").map((x) => sozler.get(x) ?? x).join(" / ");
+  const bicim = (v: string): string => v.replace(/\d[\d.,]*(?=\s?(?:₺|[A-Z]{3}\b))/g, tutarEN).replace(/%(\d+)/g, "$1%");
+  const metin = (v: string): string => sozler.get(v) ?? kalip(v, tr.fotograftanOkundu, m.fotograftanOkundu) ?? kalip(v, tr.gonderilmediRaporda, m.gonderilmediRaporda) ?? v.split(" / ").map((x) => sozler.get(x) ?? bicim(x)).join(" / ");
   const rows = check.rows.map((r) => ({ ...r, label: metin(r.label), photo: metin(r.photo), asilpos: metin(r.asilpos) }));
   return { ...check, rows, issues: rows.filter((r) => !r.ok).map((r) => m.fotograftaAsilpos(r.label, r.photo, r.asilpos)) };
 }

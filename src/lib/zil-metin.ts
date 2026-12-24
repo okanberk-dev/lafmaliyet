@@ -366,7 +366,7 @@ export const zilMetin = katalog("zil", {
       zayiGovde: "Late entries and deletion requests",
       zayiCikti: "The entry was removed from the list",
       karaoke: (n) => `${cogul(n, "request", "requests")} to delete a karaoke timer waiting for approval`,
-      karaokeGovde: "Timers someone asked to delete 10 minutes after they were opened",
+      karaokeGovde: "Timers staff asked to delete more than 10 minutes after they were opened",
       fiyat: (n) => `${cogul(n, "till price", "till prices")} to change`,
       fiyatPersonel: "Change them on the old till and mark them under Prices on the till",
       fiyatAsilpos: "Product not linked to the site: if it is a local product in AsilPOS, change it there by hand and mark it under Prices › Update till; if AsilPOS gets the product from the site, link it under Products › Website menu",

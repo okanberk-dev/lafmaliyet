@@ -13,6 +13,7 @@ import { alerts, latestSalesMonth } from "@/lib/calc/insights";
 import { priceAlert } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
 import { CASH_OUT_INVOICES_HREF, pendingCashOutSummary } from "@/lib/cash-outs";
+import { calismaIletisi } from "@/lib/calisma-iletisi";
 import { checklistBell } from "@/lib/checklists";
 import { closedDayBellLists } from "@/lib/closed-days";
 import { anaParaBiriminde } from "@/lib/ekran-para";
@@ -367,7 +368,7 @@ async function invoiceNotifications(user: CurrentUser): Promise<PanelNotificatio
       kind: "danger",
       // Şubenin hesabı başka şubeyle ortaksa eşitleme hesabındır, şubenin değil
       title: account && account.users.length > 1 ? m.esitlemeHesap : m.esitleme,
-      body: (lastRun.message ?? m.bilinmeyen).slice(0, 200),
+      body: (lastRun.message === null ? m.bilinmeyen : calismaIletisi(lastRun.message, dil)).slice(0, 200),
       timeLabel: ortakBicim(dil).tarih(dayTR(lastRun.startedAt)),
       unread: true,
       href: "/panel/parasut",

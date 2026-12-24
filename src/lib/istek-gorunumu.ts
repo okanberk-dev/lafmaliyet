@@ -37,7 +37,7 @@ const ANAHTAR = new Map(Object.entries(istekNotuMetin.tr).map(([k, v]) => [v, k 
 const KANIT = /^AsilPOS gün sonu geldi \(Z (.*?)(?: · (\d+) fiş)?\)$/;
 
 /** Saklanan gün ("19 Aralık") okuyanın dilinde; tanınmayan yazım null */
-function gunAyi(metin: string, dil: Dil): string | null {
+export function gunAyi(metin: string, dil: Dil): string | null {
   const gun = String(Number.parseInt(metin, 10)).padStart(2, "0");
   for (let ay = 1; ay <= 12; ay++) {
     const d = `2000-${String(ay).padStart(2, "0")}-${gun}`;
@@ -46,23 +46,30 @@ function gunAyi(metin: string, dil: Dil): string | null {
   return null;
 }
 
-/** Z boşluğunun notu: iki Z no, iki gün ve boşluk saklanan cümleden okunur (zGapOf) */
-function zBoslugu(not: string, dil: Dil): string | null {
-  const [cumle] = geriOku(zBosluguMetin.tr.kalkti, not) ?? [];
-  const p = cumle === undefined ? null : geriOku(kasaRaporuMetin.tr.closedDays.zNoIleArasinda, cumle);
-  if (!p) return null;
-  const [once, sonra] = [gunAyi(p[1], dil), gunAyi(p[3], dil)];
-  return once && sonra ? zBosluguMetin(dil).kalkti(kasaRaporuMetin(dil).closedDays.zNoIleArasinda(p[0], once, p[2], sonra, p[4])) : null;
+/** Z boşluğunun cümlesi (zGapOf): iki Z no, iki gün ve boşluk saklanan cümleden okunur; tanınmayan yazım null */
+export function zBoslukCumlesi(cumle: string, dil: Dil): string | null {
+  const p = geriOku(kasaRaporuMetin.tr.closedDays.zNoIleArasinda, cumle);
+  const [once, sonra] = p ? [gunAyi(p[1], dil), gunAyi(p[3], dil)] : [null, null];
+  return p && once && sonra ? kasaRaporuMetin(dil).closedDays.zNoIleArasinda(p[0], once, p[2], sonra, p[4]) : null;
 }
 
-/** Sistemin notu okuyanın dilinde; tanınmayan not (yöneticinin elle yazdığı) olduğu gibi */
-export function istekNotu(not: string, dil: Dil): string {
-  if (dil === "tr") return not;
+/** Z boşluğunun notu */
+function zBoslugu(not: string, dil: Dil): string | null {
+  const [cumle] = geriOku(zBosluguMetin.tr.kalkti, not) ?? [];
+  const cevrilen = cumle === undefined ? null : zBoslukCumlesi(cumle, dil);
+  return cevrilen && zBosluguMetin(dil).kalkti(cevrilen);
+}
+
+/** Sistemin yazdığı not okuyanın dilinde; sistemin cümlesi değilse null */
+export function sistemNotu(not: string, dil: Dil): string | null {
   const k = ANAHTAR.get(not);
   if (k) return istekNotuMetin(dil)[k];
   const z = KANIT.exec(not);
-  return z ? asilposKanitiMetin(dil).geldi(z[1], Number(z[2] ?? 0)) : (zBoslugu(not, dil) ?? not);
+  return z ? asilposKanitiMetin(dil).geldi(z[1], Number(z[2] ?? 0)) : zBoslugu(not, dil);
 }
+
+/** Sistemin notu okuyanın dilinde; tanınmayan not (yöneticinin elle yazdığı) olduğu gibi */
+export const istekNotu = (not: string, dil: Dil): string => (dil === "tr" ? not : (sistemNotu(not, dil) ?? not));
 
 /** Karar yöneticinin mi: onayın ve reddin notunu yönetici yazar, çevrilmez; ötekilerin notu sistemin */
 export const kararNotu = (status: StaffRequestStatus): boolean => status === "approved" || status === "rejected";

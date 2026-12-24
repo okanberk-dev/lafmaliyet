@@ -14,6 +14,9 @@ import { and, eq } from "drizzle-orm";
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { revisionDataOf } from "../src/lib/cash-report";
 import { cashDaySubject } from "../src/lib/cash-requests";
+import { kapaliOlayMetin } from "../src/lib/istek-notu-metin";
+import { specialSummary } from "../src/lib/ozel-gun";
+import { longDateTR } from "../src/lib/reminders";
 import type { PanelNotification } from "../src/server/actions/notifications";
 import * as s from "../src/server/db/schema";
 
@@ -26,7 +29,7 @@ const SERVER_URL = process.env.DIL_ILETI_TEST_DATABASE_URL;
 const YAZILAN = [
   "Ali Yönetici", "Nairobi Kasa", "Nairobi kasa notu", "Nairobi Espresso", "Nairobi Market", "Nairobi süt", "Nairobi döküldü", "Nairobi Kasiyer", "Tuzla buz ve süt", "Kapı kolu gevşek", "Işıklar açık", "Sabah listesi",
   "Ayşe Marina", "Marina döküldü", "Marina süt", "Marina Süt AŞ", "Marina kira", "Marina Elektrik", "Marina Kahve", "Ortak Muhasebe ücreti", "Marina kasa notu", "TZMARK kasa notu", "Marina sayım",
-  "Çilekli Latte", "Portakallı Kek", "Tedarikçiyi ara", "Kira", "Ayşe Personel", "tekrar say", "Gün kapanışı için düzeltildi", "25 Eki · Derbi · +%15", "24 Kasım · Marina",
+  "Çilekli Latte", "Portakallı Kek", "Tedarikçiyi ara", "Kira", "Ayşe Personel", "tekrar say", "Gün kapanışı için düzeltildi", "Fener – Cimbom",
 ];
 /** Tohumun ürün, hammadde, kontrol listesi ve tedarikçi adları da (before doldurur) */
 const kayitAdlari: string[] = [];
@@ -92,6 +95,9 @@ describe("zil bakanın dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_DATABASE
       await db.insert(s.userReminders).values(Array.from({ length: 9 }, (_, i) => ({ userId, title: "Tedarikçiyi ara", dueDate: i ? BUGUN : seed.d2, anchorDate: BUGUN })));
       await db.insert(s.activityLog).values({ userId, userName: "Ali Yönetici", action: "Yeni cihazdan giriş", detail: "iPhone · Safari · 10.0.x.x", at });
     }
+    await db.insert(s.parasutSyncRuns).values({ trigger: "cron", status: "error", startedAt: at, finishedAt: at, message: "Paraşüt 20 saniye içinde yanıt vermedi (faturalar)" });
+    // Fişsiz çıkış satırının göndereni sistemin kendisi: adı okuyanın dilinde
+    await db.update(s.cashReports).set({ submittedByName: "AsilPOS (otomatik)" }).where(and(eq(s.cashReports.date, seed.d1), eq(s.cashReports.branchId, "tuzla")));
     // Reçete önerileri, kapalı gün olayları, ödemeler, kontrol listesi
     const [urun] = await db.select({ id: s.products.id }).from(s.products).limit(1);
     const recete = { items: [], notes: null } as never;
@@ -101,8 +107,9 @@ describe("zil bakanın dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_DATABASE
       { kind: "new", proposed: { name: "Portakallı Kek", size: "Tek" } as never, requestedByName: "Ayşe Personel", before: recete, after: recete },
     ]);
     await db.insert(s.activityLog).values([
-      { userId: kisi.tuzlaPersoneli, userName: "Ayşe Personel", action: "Özel gün", detail: "25 Eki · Derbi · +%15", branchId: "tuzla", at },
-      { userId: o.users.admin, userName: "Ali Yönetici", action: "Kapalı aralığa rapor girildi", detail: "24 Kasım · Marina", branchId: "marina", at },
+      { userId: kisi.tuzlaPersoneli, userName: "Ayşe Personel", action: "Özel gün", detail: specialSummary({ dateFrom: "2026-11-29", dateTo: "2026-11-29", kind: "derbi", title: "Fener – Cimbom", effect: 0.15 }), branchId: "tuzla", at },
+      { userId: o.users.admin, userName: "Ali Yönetici", action: "Kapalı aralığa rapor girildi", detail: kapaliOlayMetin.tr.araligaRapor(longDateTR(seed.d1)), branchId: "marina", at },
+      { userId: o.users.admin, userName: "Ali Yönetici", action: "Kapalı gün işareti kaldırıldı (kanıt geldi)", detail: kapaliOlayMetin.tr.kaldirildi(longDateTR(seed.d1), `${kapaliOlayMetin.tr.subede("Marina", "kasa raporu girildi")} · ${kapaliOlayMetin.tr.kapaliKalan("Tuzla")}`), branchId: "marina", at },
     ]);
     await db.insert(s.reminders).values(Array.from({ length: 11 }, (_, i) => ({ title: "Kira", kind: "kira" as const, amount: 1_000 * (i + 1), dueDate: i < 3 ? seed.d2 : i < 5 ? BUGUN : "2026-11-27", anchorDate: BUGUN })));
     await db.insert(s.notificationRecipients).values({ email: "personel@ornek.com" }).onConflictDoNothing();
@@ -135,6 +142,9 @@ describe("zil bakanın dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_DATABASE
       ["1 recipe change waiting for approval", "Proposed by staff: Latte"],
     ]);
     assert.deepEqual(iki(/^onay-yeni-\d+$/).map((r) => r[0]), ["Yeni ürün önerisi: Ayşe Marina Latte · Medium (Ayşe Marina)", "New product proposal: Ayşe Marina Latte · Medium (Ayşe Marina)"]);
+    assert.ok(satir(tr, /^kasa-fissiz-2026-11-24-r/).body.endsWith(" · AsilPOS (otomatik)"));
+    assert.ok(satir(en, /^kasa-fissiz-2026-11-24-r/).body.endsWith(" · AsilPOS (automatic)"));
+    assert.deepEqual(iki(/^karaoke-istek-/).map((r) => r[1]), ["Açılışından 10 dakika sonra silinmesi istenen sayaçlar", "Timers staff asked to delete more than 10 minutes after they were opened"]);
     const acilis = async (kim: number) => (await zil(kim, KENYA.id)).filter((r) => r.id.startsWith("kasa-acilis-")).map((r) => [duz(r.title), duz(r.body)])[0];
     assert.deepEqual([await acilis(o.users.admin), await acilis(kisi.ingilizce)], [
       ["Kasa açılışı devirle tutmuyor · Nairobi", "24 Kasım Salı · açılış 7.777 KES, önceki devir 785.554 KES (777.777 KES az) · Nairobi kasa notu"],
@@ -143,7 +153,13 @@ describe("zil bakanın dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_DATABASE
     const oneri = (rows: PanelNotification[]) => rows.filter((r) => /24 Kasım kasa raporu|24 November/.test(duz(r.title))).map((r) => [duz(r.title), duz(r.body)]);
     assert.deepEqual(oneri(tr), [["24 Kasım kasa raporu: düzeltme önerisi", "Ayşe Personel · Sayılan nakit 785.554 KES → 786.554 KES · kasa farkı tutuyor → 1.000 KES fazla"]]);
     assert.deepEqual(oneri(en), [["Cash report for 24 November: proposed correction", "Ayşe Personel · Counted cash 785,554 KES → 786,554 KES · cash difference matches → 1,000 KES over"]]);
-    assert.deepEqual(iki(/^kapali-bilgi-/)[1], ["A report was entered for a closed period", "24 Kasım · Marina"]);
+    const olay = (rows: PanelNotification[], baslik: RegExp) => rows.filter((r) => r.id.startsWith("kapali-bilgi-") && baslik.test(r.title)).map((r) => duz(r.body));
+    assert.deepEqual(olay(tr, /^Kapalı aralığa/), ["Kapalı aralığın içindeki 24 Kasım Salı gününe rapor girildi; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin"]);
+    assert.deepEqual(olay(en, /closed period/), ["A report was entered for Tuesday 24 November, inside a closed period; if the period isn’t over, correct it under Cash report › Upcoming closed days"]);
+    assert.deepEqual(olay(tr, /işareti kaldırıldı/), ["24 Kasım Salı · Marina: kasa raporu girildi · Tuzla kapalı kalıyor"]);
+    assert.deepEqual(olay(en, /mark removed/), ["Tuesday 24 November · Marina: the cash report was entered · still closed: Tuzla"]);
+    assert.deepEqual([olay(tr, /özel gün/), olay(en, /special day/)], [["29 Kasım Pazar · Fener – Cimbom (Derbi / maç, +%15)"], ["Sunday 29 November · Fener – Cimbom (Derby / match, +15%)"]]);
+    assert.deepEqual(iki(/^fatura-eşitleme-/).map((r) => r[1]), ["Paraşüt 20 saniye içinde yanıt vermedi (faturalar)", "The details are in the panel"]);
     assert.deepEqual(iki(/^yeni-cihaz-/).map((r) => r[0]), ["Yeni cihazdan giriş: iPhone · Safari · 10.0.x.x", "Sign-in from a new device: iPhone · Safari · 10.0.x.x"]);
   });
 

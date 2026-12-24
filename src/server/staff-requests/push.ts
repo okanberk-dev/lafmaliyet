@@ -4,7 +4,7 @@ import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { after } from "next/server";
 
 import type { Dil } from "@/lib/dil";
-import { istekBasligi } from "@/lib/istek-gorunumu";
+import { yukluBaslik } from "@/lib/istek-yuk-basligi";
 import { decisionPushText, DECISION_PUSH_STATUSES, isDecisionPushStatus } from "@/lib/istek-sonucu";
 import { karaokeRequestWhen } from "@/lib/karaoke/timer-requests";
 import { RETIRED_REQUEST_KINDS, requestPushText, type StaffRequestKind } from "@/lib/staff-requests";
@@ -66,7 +66,7 @@ export async function sendRequestPush(db: DB, id: number): Promise<PushResult | 
   if (!admins.length) return null;
   const branchName = open.length > 1 && branchId ? (branches.find((b) => b.id === branchId)?.name ?? null) : null;
   const kind = row.kind as StaffRequestKind;
-  const text = (dil: Dil) => requestPushText({ id: row.id, kind, title: istekBasligi({ kind, title: row.title, day: row.day }, dil), requestedByName: row.requestedByName, branchName }, dil);
+  const text = (dil: Dil) => requestPushText({ id: row.id, kind, title: yukluBaslik({ kind, title: row.title, day: row.day, payload: row.payload }, dil), requestedByName: row.requestedByName, branchName }, dil);
   return sendPush("approvals", (dil) => ({ kind: "approvals", ...text(dil) }), { userIds: admins, ttl: 24 * 3600, urgency: "normal" });
 }
 
@@ -124,7 +124,7 @@ export async function sendDecisionPush(db: DB, id: number, now = new Date()): Pr
         id: row.id,
         kind,
         status: row.status,
-        title: istekBasligi({ kind, title: row.title, day: row.day }, dil),
+        title: yukluBaslik({ kind, title: row.title, day: row.day, payload: row.payload }, dil),
         day: row.day,
         noted: Boolean(row.reviewNote?.trim()),
         item: kind === "zayi-gec" || kind === "zayi-sil" ? wasteRequestItem(kind, row.payload) : null,

@@ -14,8 +14,8 @@ const kacir = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Ürünün eski adıyla yazılmış notlar da tanınır (src/lib/asilpos/kor-kasa.ts ile aynı kural) */
 const kalip = (s: string) => kacir(s).replaceAll("AsilPOS", `(?:AsilPOS|${kacir(ESKI_URUN_ADI)})`);
 
-/** Notta Türkçe yazılmış tutar İngilizce ayraçlarla: "1.250,50 ₺" → "1,250.50 ₺" */
-const tutarEN = (s: string) => s.replace(/\d[\d.,]*/g, (n) => n.replace(/[.,]/g, (c) => (c === "." ? "," : ".")));
+/** Saklanan metinde Türkçe yazılmış tutar İngilizce ayraçlarla: "1.250,50 ₺" → "1,250.50 ₺" */
+export const tutarEN = (s: string) => s.replace(/\d[\d.,]*/g, (n) => n.replace(/[.,]/g, (c) => (c === "." ? "," : ".")));
 
 const TR = otomatikNotMetin.tr;
 const TR_KASA = asilposKasaMetin.tr;

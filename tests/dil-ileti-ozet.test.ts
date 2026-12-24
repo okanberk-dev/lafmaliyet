@@ -10,7 +10,7 @@ import { groupKontrolDigestBox, kontrolDigestBox, runSummary } from "../src/lib/
 import { quotaMessage } from "../src/lib/db-quota";
 import { alertItem } from "../src/lib/error-log";
 import { paraBicimi } from "../src/lib/format";
-import { emailProblems } from "../src/lib/job-health";
+import { emailProblems, jobHealth, systemAlerts } from "../src/lib/job-health";
 import { yabanciOzetNotu } from "../src/lib/ozet-para";
 import { docAlerts, docDigestBox } from "../src/lib/staff-docs";
 import { approvalsDigestBox } from "../src/lib/staff-requests";
@@ -35,7 +35,7 @@ const FATURALAR = {
 } as unknown as NonNullable<Parameters<typeof renderDigest>[2]>;
 const ZAM = {
   changes: [{ name: "Milk", unit: "ml", before: 0.05, after: 0.07, pct: 0.4, monthly: 690 }],
-  products: [{ name: "Mocha", size: "M", price: 120, suggestedPrice: 130, basis: "target", ratioBefore: 0.3, ratioAfter: 0.36 }],
+  products: [{ name: "Mocha", size: "M", price: 120, suggestedPrice: 130, basis: "target", ratioBefore: 0.3, ratioAfter: 0.36 }, { name: "Cookie", size: "Tek", price: 60, suggestedPrice: 65, basis: "target", ratioBefore: 0.3, ratioAfter: 0.36 }],
   productCount: 9, monthlyTotal: 1400, basisMonth: "2026-11",
 } as unknown as NonNullable<Parameters<typeof renderDigest>[3]>;
 
@@ -59,9 +59,26 @@ test("sabah e-postası İngilizce: konu, gövde, düğme ve düz metin; tutarlar
   ingilizceIleti("sabah e-postası", en);
   assert.equal(en.subject.replace(/\s/g, " "), "Payment reminder: 1 overdue, 1 due today, 1 coming up · 1 new invoice · 2 prices waiting for approval · price increase: check the price of 9 products · yesterday’s Closing checklist is incomplete · 1 request waiting for approval · 1 staff document has expired · 1 staff document expires within 30 days");
   assert.match(en.text.replace(/\s/g, " "), /1,250\.50 ₺/);
+  assert.match(en.text, /\n- Mocha M: /);
+  assert.match(en.text, /\n- Cookie One size: /);
+  assert.match(en.html, />Cookie · One size</);
   const tr = renderDigest(KALEMLER, BUGUN, FATURALAR, ZAM, null, kutular(), null);
   assert.deepEqual(rakamlar(en.text), rakamlar(tr.text));
+  assert.match(tr.text, /\n- Cookie Tek: /, "Türkçesi bugünkü gibi");
+  assert.match(tr.html, />Cookie · Tek</);
   assert.deepEqual(renderDigest(KALEMLER, BUGUN, FATURALAR, ZAM, null, kutular("tr"), null, undefined, undefined, "tr"), tr);
+});
+
+test("başarısız eşitlemenin nedeni: Türkçede kayıttaki ileti, İngilizcede bilineni İngilizce, bilinmeyeni yerine panelin yolu", () => {
+  const eposta = (syncError: string, dil: Dil) => renderDigest([], BUGUN, { ...FATURALAR, syncError }, null, null, {}, null, undefined, undefined, dil);
+  for (const [neden, en] of [["Yarıda kesildi (işlev süresi doldu)", "Stopped halfway (the time limit was reached)"], ["bilinmeyen hata", "Unknown error"], ["Paraşüt 20 saniye içinde yanıt vermedi (faturalar)", "The details are in the panel"]]) {
+    const m = eposta(neden, "en");
+    ingilizceIleti(neden, m);
+    assert.ok(m.text.includes(`Paraşüt sync failed: ${en}\n`), m.text);
+    assert.ok(m.html.includes(en));
+    const tr = eposta(neden, "tr");
+    assert.ok(tr.text.includes(`Paraşüt eşitlemesi başarısız: ${neden}\n`) && tr.html.includes(neden));
+  }
 });
 
 test("mağazanın sabah e-postası İngilizce: şubenin parasıyla, şubenin notuyla", () => {
@@ -91,6 +108,16 @@ test("sistem uyarıları İngilizce: günlük işler, kota ve hata kaydı", () =
     ingilizceIleti(`günlük işler ${status}`, en);
     ingilizceIleti(`sabah e-postasında ${status}`, renderDigest([], BUGUN, null, null, { items: sorunlar }, null, null, undefined, undefined, "en"));
   }
+  // Çalışmanın iletisi kayda Türkçe yazılır: bilineni İngilizce, bilinmeyeni yerine panelin yolu; Türkçesi kayıttaki gibi
+  const ileti = "Sabah e-postası: alıcının adresi geri döndü";
+  const sorun = (message: string | null, dil: Dil) => emailProblems({ now: SIMDI, mode: "watchdog", runs: [kosu("gunluk", "error", message)] as never, watchSince: "2026-01-01T00:00:00Z", syncedToday: false, dil })[0].body;
+  assert.deepEqual([sorun(ileti, "tr"), sorun(ileti, "en"), sorun("İş yarıda kaldı", "en"), sorun(null, "en")], [ileti, "The details are in the panel", "The job stopped halfway", "Unknown error"]);
+  ingilizceIleti("iletisi Türkçe iş", renderSystemAlert([{ key: "k", title: "Job", body: sorun(ileti, "en") }], BUGUN, undefined, "en"));
+  const zil = (runs: object[], dil: Dil) => systemAlerts({ production: true, cronSecret: true, now: SIMDI, parasutSyncErrorAt: null, runs, health: { parasut: jobHealth("parasut", runs as never, SIMDI, { watchSince: "2026-01-01T00:00:00Z" }), gunluk: jobHealth("gunluk", runs as never, SIMDI, { watchSince: "2026-01-01T00:00:00Z" }) }, dil } as Parameters<typeof systemAlerts>[0]);
+  const bugun = (job: string, id: number) => ({ ...kosu(job, "error", ileti), id, startedAt: "2026-12-04T05:05:00.000Z" });
+  const isler = [bugun("gunluk", 1), bugun("parasut", 2), bugun("kontrol", 3)];
+  assert.deepEqual(zil(isler, "tr").map((a) => a.body), [ileti, ileti, ileti]);
+  assert.deepEqual(zil(isler, "en").map((a) => a.body), Array(3).fill("The details are in the panel"));
   const kota = quotaMessage(90, 450 * 1024 * 1024, 512, "en");
   ingilizceIleti("kota", renderSystemAlert([kota], BUGUN, DB_QUOTA_ABOUT, "en"));
   const hata = alertItem({ source: "action", name: "Error", message: "write failed", path: "/panel", route: "/panel", digest: "99" } as never, SIMDI, "en");
