@@ -170,7 +170,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
           </div>
         ) : null}
         {eylemler.length ? <FisEylemleri tur={tur} belgeId={belge.id} surum={belge.surum} durum={belge.durum} dil={k.dil} /> : null}
-        <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} urunEkle={can(k.me.role, "katalog.yonet")} />
+        <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} iptal={belge.durum === "iptal"} urunEkle={belge.durum !== "iptal" && can(k.me.role, "katalog.yonet")} />
       </div>
     </DilKoku>
   );
@@ -220,8 +220,11 @@ function DurumKarti({ b, d, dil, yerel, kasa, numuneKasaEski }: { b: BelgeBaslig
   );
 }
 
-/** Okutulan ürünler (ürün, nitelik, adet); uygulandıysa kasanın uygulamadığı satırlar nedeniyle üstte */
-function Urunler({ detay, dil, uygulandi, urunEkle }: { detay: BelgeDetayi; dil: SubeDili; uygulandi: boolean; urunEkle: boolean }) {
+/**
+ * Okutulan ürünler (ürün, nitelik, adet); uygulandıysa kasanın uygulamadığı satırlar nedeniyle üstte. İptal edilen fişte
+ * okutmalar salt okunur: bilinmeyen barkodun yanında ne yapılacağı ve ürün ekleme bağlantısı yok
+ */
+function Urunler({ detay, dil, uygulandi, iptal, urunEkle }: { detay: BelgeDetayi; dil: SubeDili; uygulandi: boolean; iptal: boolean; urunEkle: boolean }) {
   const fm = fisMetinleri(dil);
   const sayi = (n: number) => n.toLocaleString(dil === "en" ? "en-GB" : "tr-TR");
   const satirlar = detay.satirlar.filter((x) => x.sayilan !== 0).sort((a, b) => a.ad.localeCompare(b.ad, dil));
@@ -283,7 +286,7 @@ function Urunler({ detay, dil, uygulandi, urunEkle }: { detay: BelgeDetayi; dil:
       {detay.bilinmeyenler.length ? (
         <section className="flex flex-col gap-2" data-bilinmeyenler="">
           <h2 className="text-base font-semibold text-ink">{fm.bilinmeyenler}</h2>
-          <p className="text-sm text-ink-mute">{fm.bilinmeyenAciklama}</p>
+          {iptal ? null : <p className="text-sm text-ink-mute">{fm.bilinmeyenAciklama}</p>}
           <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
             {detay.bilinmeyenler.map((x) => (
               <li key={x.barkod} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">

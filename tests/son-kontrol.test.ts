@@ -151,11 +151,12 @@ test("Kasa sayfası: AsilPOS gününde personel ekle düğmeleri yerine kısa sa
   assert.match(page, /const entryClosed = staffAsilposEntryClosed\(\{ admin, asilposDay: asilposState\.asilpos \}\);/);
   assert.match(page, /asilposEntryClosed=\{entryClosed\}/, "kasadan çıkanlar kartı");
   // Zayi / ikram satırı: AsilPOS gününde personelde Ekle yok (kısa satır Kasadan çıkanlar kartında, iki kez yazılmaz)
-  assert.match(page, /\{entryClosed \? null : \(\n\s+<ButtonLink href=\{`\/panel\/zayi\?gun=\$\{date\}`\}/, "zayi / ikram kartı");
+  // Mağazada düğme personelde de Stok çıkışı'na gider, kafede Zayi & ikram'a
+  assert.match(page, /\{magaza \? \(\n\s+<ButtonLink href=\{MAGAZA_STOK_CIKISI_YOLU\}[^>]*>[^<]*<\/ButtonLink>\n\s+\) : entryClosed \? null : \(\n\s+<ButtonLink href=\{`\/panel\/zayi\?gun=\$\{date\}`\}/, "zayi / ikram kartı");
   // Geç rapor görünümü de aynı kuralla
   assert.match(page, /staffAsilposEntryClosed\(\{ admin: false, asilposDay: asilposState\.asilpos \}\)/);
   const outs = read("src/app/panel/kasa/cash-outs.tsx");
-  assert.match(outs, /\{asilposEntryClosed \? \(\n\s+<p[^>]*>\n\s+<Info[^>]*\/>\n\s+\{ASILPOS_STAFF_ENTRY_LINE\}\n\s+<\/p>\n\s+\) : canEdit \|\| \(staffActs && locked\) \? \(/);
+  assert.match(outs, /\{asilposEntryClosed \? \(\n\s+<p[^>]*>\n\s+<Info[^>]*\/>\n\s+\{asilposStaffEntryLine\(dil, isTuru\)\}\n\s+<\/p>\n\s+\) : canEdit \|\| \(staffActs && locked\) \? \(/);
   // Fiş fotoğrafı ekle (AsilPOS satırına da) ekleme kuralından bağımsız
   assert.match(outs, /staffReceipt && storage && !o\.locked && o\.kind === "harcama" && o\.photoId === null/);
 });

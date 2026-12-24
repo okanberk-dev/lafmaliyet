@@ -14,7 +14,9 @@ import {
   type FieldChange,
   type LateCashPayload,
 } from "./cash-report";
+import { otomatikNotDilinde, yazarDilinde } from "./asilpos/otomatik-not";
 import { DEFAULT_BRANCH_ID } from "./branches";
+import { cashOutNoteText } from "./cash-outs";
 import { closedBellTitle } from "./closed-days";
 import type { Dil } from "./dil";
 import { tarihEN } from "./dil/tarih";
@@ -325,8 +327,8 @@ export function resultLines(before: CashReportFields, after: CashReportFields, p
   };
 }
 
-/** Alanın ekrandaki değeri (yöneticinin üç sütunu): tutar, metin ya da "—" */
-export function fieldValue(key: FieldChange["key"], d: Partial<CashRevisionData>, para: ParaBicimi, dil: Dil = "tr"): string {
+/** Alanın ekrandaki değeri (yöneticinin üç sütunu): tutar, metin ya da "—". `otomatikNot`: AsilPOS'un o güne yazdığı "Neye çıktı" notu */
+export function fieldValue(key: FieldChange["key"], d: Partial<CashRevisionData>, para: ParaBicimi, dil: Dil = "tr", otomatikNot: string | null = null): string {
   const soz = kasaRaporuMetin(dil);
   if (key === "okcVat") {
     // "%10 8.110 ₺ · KDV 737,27 ₺; %20 1.240 ₺ · KDV 206,67 ₺"
@@ -335,8 +337,9 @@ export function fieldValue(key: FieldChange["key"], d: Partial<CashRevisionData>
   }
   const v = d[key] ?? null;
   if (v === null || v === "") return "—";
-  if (key === "zNo" || key === "receipts" || key === "okcZNo" || key === "okcReceipts" || key === "countedByName") return String(v);
-  if (key === "note" || key === "cashOutNote") return clip(String(v).trim(), 60);
+  if (key === "zNo" || key === "receipts" || key === "okcZNo" || key === "okcReceipts" || key === "countedByName") return key === "countedByName" ? yazarDilinde(String(v), dil) : String(v);
+  if (key === "note") return clip(otomatikNotDilinde(String(v).trim(), dil), 60);
+  if (key === "cashOutNote") return clip(cashOutNoteText(String(v).trim(), dil, { otomatik: v === otomatikNot }), 60);
   return para.money(Number(v));
 }
 

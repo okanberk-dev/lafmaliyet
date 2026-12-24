@@ -279,8 +279,8 @@ test("ekran: Şube ayarları yeni kartları çizer; Komisyon aynı bileşen, şu
 test("kaynak: zil ve Bugün kasa raporu saatini şubeden, akşam fişini şubenin cihazından okur", () => {
   const bell = read("src/server/bell/kasa.ts");
   assert.match(bell, /resolveForTills\(CALENDAR_GROUP\), resolveForTills\(TILL_DEVICE_GROUP\)/);
-  assert.match(bell, /body: eveningText\(asilpos, evening\.deviceOf\(till\), beko\)/);
-  assert.match(bell, /body: eveningText\(asilpos, evening\.deviceOf\(b\.id\), asilpos && bekos\.has\(b\.id\)\)/);
+  assert.match(bell, /body: eveningText\(asilpos, evening\.deviceOf\(till\), beko, evening\.cihazsizOf\(till\)\)/);
+  assert.match(bell, /body: eveningText\(asilpos, evening\.deviceOf\(b\.id\), asilpos && bekos\.has\(b\.id\), evening\.cihazsizOf\(b\.id\)\)/);
   const today = read("src/server/data/today.ts");
   assert.match(today, /resolveBranchSetting\(CALENDAR_GROUP, takvimSubesi\(karaokeScope, featureRows\)\)\.then\(\(r\) => r\.value\.eveningHour\)/);
   assert.match(read("src/app/panel/bugun/logic.ts"), /const c = dayContext\(f\.now, f\.eveningHour\);/);

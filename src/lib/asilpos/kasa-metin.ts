@@ -73,6 +73,7 @@ export const asilposKasaMetin = katalog("asilposKasa", {
       kasaRaporuAsilposGelecek3: "Kasa raporu AsilPOS'tan gelecek; Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin.",
       kapanistaAsilposGunuKapat: "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Pavo'nun gün sonu fişinin (detaylı Z) fotoğrafını eklersiniz.",
       kapanistaAsilposGunuKapat2: "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Beko yazarkasadan alınan Z raporunun fotoğrafını eklersiniz.",
+      kapanistaAsilposGunuKapat3: "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir.",
       asilposKasaSayilmadi: "AsilPOS'ta kasa sayılmadı",
       cekmeceyiAsilposSayinKasa: "Çekmeceyi AsilPOS'ta sayın (Kasa › Geçmiş günler › Kasa föyü); rapor sonra kendiliğinden gelir.",
       kasaRaporuAsilposGelecek4: "Kasa raporu AsilPOS'tan gelecek: kapanışta AsilPOS'ta Günü kapat'a basın.",
@@ -143,6 +144,7 @@ export const asilposKasaMetin = katalog("asilposKasa", {
       tutarTurVeGun: "Tutar, tür ve gün AsilPOS'tan gelir, burada değişmez; fiş, yer, belge ve kategori buradan eklenir.",
       asilposGunuKasadanCikan: "AsilPOS günü: kasadan çıkan para AsilPOS'ta kasa hareketi olarak girilir, gün sonuyla buraya kendiliğinden gelir. Gelen satıra fiş fotoğrafını ve kategoriyi buradan eklersiniz.",
       asilposGunuHarcamaVe: "AsilPOS günü: harcama ve ikram/zayi AsilPOS'tan girilir",
+      magazadaHarcamaVe: "AsilPOS günü: harcama ve ikram AsilPOS'tan girilir",
     },
     korKasa: {
       gunSonuAlindi: "Gün sonu alındı",
@@ -331,6 +333,7 @@ export const asilposKasaMetin = katalog("asilposKasa", {
       kasaRaporuAsilposGelecek3: "The cash report will come from AsilPOS; add a photo of the Z report from the Beko cash register.",
       kapanistaAsilposGunuKapat: "At closing, press Close the day in AsilPOS; the report comes from AsilPOS, then you add a photo of Pavo’s end-of-day slip (detailed Z).",
       kapanistaAsilposGunuKapat2: "At closing, press Close the day in AsilPOS; the report comes from AsilPOS, then you add a photo of the Z report from the Beko cash register.",
+      kapanistaAsilposGunuKapat3: "At closing, press Close the day in AsilPOS; the report comes from AsilPOS.",
       asilposKasaSayilmadi: "The till wasn’t counted in AsilPOS",
       cekmeceyiAsilposSayinKasa: "Count the drawer in AsilPOS (Till › Past days › Count sheet); the report then arrives by itself.",
       kasaRaporuAsilposGelecek4: "The cash report will come from AsilPOS: press Close the day in AsilPOS at closing.",
@@ -401,6 +404,7 @@ export const asilposKasaMetin = katalog("asilposKasa", {
       tutarTurVeGun: "Amount, type and day come from AsilPOS and can’t be changed here; add the receipt, place, document and category here.",
       asilposGunuKasadanCikan: "AsilPOS day: cash paid out is entered in AsilPOS as a cash movement and arrives here with the end of day. You add the receipt photo and category to the line here.",
       asilposGunuHarcamaVe: "AsilPOS day: enter expenses, comps and waste in AsilPOS",
+      magazadaHarcamaVe: "AsilPOS day: enter expenses and comps in AsilPOS",
     },
     korKasa: {
       gunSonuAlindi: "End of day taken",

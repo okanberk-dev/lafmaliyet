@@ -4,6 +4,7 @@ import { KASA_YAZARI } from "./eski-adlar";
 
 import type { PosCashMove } from "./day";
 import type { Dil } from "@/lib/dil";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { asilposKasaMetin } from "./kasa-metin";
 
 /**
@@ -187,8 +188,14 @@ export const asilposCashOutText = (dil: Dil = "tr") => {
 };
 export const ASILPOS_CASH_OUT_TEXT = asilposCashOutText();
 
-/** AsilPOS gününde personelin Kasa sayfasında ekleme düğmelerinin yerindeki kısa satır (kasadan çıkanlar ve zayi / ikram kartı) */
-export const asilposStaffEntryLine = (dil: Dil = "tr") => asilposKasaMetin(dil).cashMoves.asilposGunuHarcamaVe;
+/**
+ * AsilPOS gününde personelin Kasa sayfasında ekleme düğmelerinin yerindeki kısa satır (kasadan çıkanlar ve zayi / ikram
+ * kartı). Mağazada (`isTuru` perakende) zayi geçmez: hasarlı ürün Stok çıkışı'na okutulur, onu hemen alttaki kart söyler
+ */
+export const asilposStaffEntryLine = (dil: Dil = "tr", isTuru?: string | null) => {
+  const soz = asilposKasaMetin(dil).cashMoves;
+  return isTuruOf(isTuru) === "perakende" ? soz.magazadaHarcamaVe : soz.asilposGunuHarcamaVe;
+};
 export const ASILPOS_STAFF_ENTRY_LINE = asilposStaffEntryLine();
 
 /**

@@ -66,11 +66,22 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Dalda, birleşmeyi bekliyor: `dil-gunluk` (#615, 0.146.0, göç yok).** Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri
+**Dalda, birleşmeyi bekliyor: mağazanın açılış provası düzeltmeleri, panel (`magaza-prova-panel`, #617, 0.147.0, göç
+0155).**
+Satışlar'ın ay kutusu AsilPOS'un indirimini bir kez sayar, deneme e-postası AsilPOS'un yazdığı raporda gün sonu e-postasının
+aynısı (gidenin rapor cümlesi günün kaydında durur), Kasa raporu'nda sistemin kendi sözleri okuyanın dilinde, mağazada kafe sözleri yok (geçiş günü onayı, Kontrol listeleri,
+Kasa raporu yardımı), taslakken iptal edilen fiş okutmalarını gösterir. Sıradakiler:
+
+1. Otomatik raporun notundaki "Eksik: …" sözü İngilizce okuyana da Türkçe.
+2. Hatırlatıcılarım'ın üst satırı mağazada da "Kafe" der.
+3. Kafenin geçiş günü alanı, penceresi ve Ayarlar › AsilPOS kartı "hiçbir hesaba girmez" der; yazılmış
+   Kasa raporu ise silinene kadar sayılır (mağazanınki bunu söyler). Kafenin metni ayrı bir işte düzeltilir.
+
+**Birleşti (24 Aralık): `dil-gunluk` (#615, 0.146.0, göç yok).** Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri
 ve avansları, Karaoke ve doluluğu, Ödemeler, Nakit planı, Aylık harcamalar, İşçilik / ciro ve personelin Yardım'ı kişinin
 dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişiklik yok. Bilerek Türkçe kalan: hazır ödeme
 şablonları, paylaşılan ödeme listesi, e-postalar ve önizlemeleri, zil satırları, işe giriş belgeleri. `ekran.sube` kapısının ön
-koşulu olan yol listesi `docs/DIL.md` › Mağaza müdürünün ve personelinin yolları: bu dal girince hepsi çevrilmiş olur, sıradaki
+koşulu olan yol listesi `docs/DIL.md` › Mağaza müdürünün ve personelinin yolları: hepsi çevrildi, sıradaki
 iş kapıyı açmak (`dil-ev-dili`).
 
 **Birleşti (24 Aralık): mağazanın açılış düzeltmeleri, panel (`magaza-acilis-panel`, #616, 0.145.0, göç yok).** Girilmemiş geçiş günü konsolda ve

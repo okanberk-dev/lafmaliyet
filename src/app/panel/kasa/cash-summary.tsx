@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Notice } from "@/components/ui/notice";
 import { Terim } from "@/components/ui/terim";
-import { cashOutLabel, type CashOutLine } from "@/lib/cash-outs";
+import { cashOutLabel, cashOutNoteText, type CashOutLine } from "@/lib/cash-outs";
 import {
   CASH_TOLERANCE,
   carryDiffText,
@@ -29,6 +29,7 @@ import {
 import type { ParaBicimi } from "@/lib/format";
 import { asilposDiffText, type AsilposDiff } from "@/lib/asilpos/diffs";
 import { blindText } from "@/lib/asilpos/kor-kasa";
+import { otomatikNotDilinde } from "@/lib/asilpos/otomatik-not";
 import { okcHasFigures, okcReconcile } from "@/lib/okc-z";
 import { dayMonthTR } from "@/lib/reminders";
 import { handedOverLine } from "@/lib/teslim";
@@ -143,8 +144,8 @@ export function CashBreakdown({
   blind = false,
   birim,
 }: {
-  /** Rapor; kayıtlıysa teslimin "Kime"siyle (Teslim defteri) */
-  report: CashReportFields & { handedToName?: string | null };
+  /** Rapor; kayıtlıysa teslimin "Kime"siyle (Teslim defteri) ve göndereniyle (AsilPOS'un notu okuyanın dilinde) */
+  report: CashReportFields & { handedToName?: string | null; cashOutNoteAuto?: true };
   cashOuts?: (CashOutLine & { id: number; photoId: number | null })[];
   carry?: CarryCheck | null;
   next?: CarryCheck | null;
@@ -212,7 +213,7 @@ export function CashBreakdown({
         )}
         <Line label={blind ? m.cashSummary.nakitSatis : m.cashSummary.nakitSatis2} value={money(report.cash)} />
         {report.cashIn ? <Line label={m.cashSummary.gunIcindeGiren} value={money(report.cashIn)} /> : null}
-        {report.cashOut || cashOuts.length ? <Line label={m.cashSummary.gunIcindeCikan} value={money(report.cashOut)} sub={report.cashOutNote} /> : null}
+        {report.cashOut || cashOuts.length ? <Line label={m.cashSummary.gunIcindeCikan} value={money(report.cashOut)} sub={report.cashOutNote && cashOutNoteText(report.cashOutNote, dil, { otomatik: report.cashOutNoteAuto, lines: cashOuts })} /> : null}
         {cashOuts.length ? (
           <ul className="mb-1 space-y-0.5 border-l-2 border-line pl-2.5 text-xs text-ink-mute">
             {cashOuts.map((o) => (
@@ -248,7 +249,7 @@ export function CashBreakdown({
       {report.note ? (
         <section aria-label={m.cashSummary.not} className={c.cardDiff === null && !okc ? "sm:col-span-2" : undefined}>
           <h3 className="border-b border-line pb-1 text-[13px] font-semibold text-ink-soft">{m.cashSummary.not}</h3>
-          <p className="pt-1.5 text-sm break-words whitespace-pre-line text-ink">{report.note}</p>
+          <p className="pt-1.5 text-sm break-words whitespace-pre-line text-ink">{otomatikNotDilinde(report.note, dil)}</p>
         </section>
       ) : null}
     </div>

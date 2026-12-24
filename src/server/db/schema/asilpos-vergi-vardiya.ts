@@ -254,6 +254,11 @@ export const asilposDayEnds = pgTable(
     dayHash: text("day_hash"),
     /** Gün sonu e-postası: gönderilen içerik özeti, gönderim sayısı, son hata, gönderim anı */
     emailedHash: text("emailed_hash"),
+    /**
+     * O e-postanın raporu nasıl anlattığı ("kendiliğinden yazıldı", "düzeltmesiyle güncellendi"; src/lib/asilpos/gun-sonu.ts
+     * ReportState): deneme e-postası gidenin aynısı olsun. Bu sütundan önce giden e-postada null
+     */
+    emailedReport: text("emailed_report", { enum: ["auto", "updated", "human", "no-count", "none"] }),
     emailCount: integer("email_count").notNull().default(0),
     emailError: text("email_error"),
     emailedAt: timestamp("emailed_at", { withTimezone: true }),

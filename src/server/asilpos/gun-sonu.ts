@@ -19,6 +19,7 @@ import {
   catchUpOrder,
   compareDays,
   dayEndPending,
+  dayEndSubjectMarks,
   dayEndSubjectNoCount,
   dayHash,
   humanDeviceFill,
@@ -35,6 +36,7 @@ import {
   type AutoValues,
   type ReportState,
 } from "@/lib/asilpos/gun-sonu";
+import { sistemYazari } from "@/lib/asilpos/otomatik-not";
 import { BILDIRIM_ONEKI, RESEND_ONEKI } from "@/lib/asilpos/eski-adlar";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { epostaMarkasi, markaliGonderen } from "@/lib/eposta-marka";
@@ -639,6 +641,114 @@ export async function sendStaffDayEnd(db: DB, date: string, branchId: string, no
   return "failed";
 }
 
+/** Gün sonu e-postasının gün kaydından okuduğu alanlar (asilpos_day_ends) */
+type DayEndMailState = Pick<typeof s.asilposDayEnds.$inferSelect, "emailCount" | "missing" | "reportId" | "photoCheck" | "pendingPhotos" | "autoValues">;
+
+/**
+ * Gün sonu e-postasının iletisi: konu, gövde, fotoğraf ekleri ve şubenin markası. Tek yer: gerçek gönderim
+ * (sendDayEndEmail) ve deneme e-postası (dayEndTestMessage). `sent`: o günün e-postası bu içerikle zaten gitti, giden
+ * e-postanın aynısı kurulur (`report`: o e-postanın raporu nasıl anlattığı, emailed_report; eski kayıtta null)
+ */
+async function dayEndMessage(
+  db: DB,
+  o: { date: string; branchId: string; switchDay: string | null; day: StoredDay; st: DayEndMailState; report: ReportState; now: Date; sent?: { report: ReportState | null } | null },
+) {
+  const { date, branchId, switchDay, day, st, report, now } = o;
+  const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+  // Şubenin markası, alıcı kim olursa olsun: mağazanın raporunda L'Affogato yok (src/lib/eposta-marka.ts)
+  const marka = epostaMarkasi(branch);
+  const days = compareDays(date);
+  const [rep, yesterday, lastWeek, online, prevState] = await Promise.all([
+    db.select().from(s.cashReports).where(and(eq(s.cashReports.date, date), eq(s.cashReports.branchId, branchId))).limit(1),
+    dayTotal(db, days.yesterday, branchId, switchDay),
+    dayTotal(db, days.lastWeek, branchId, switchDay),
+    fetchTillOnlineRow(date, branchId),
+    db
+      .select({ key: s.notificationLog.key, subject: s.notificationLog.subject })
+      .from(s.notificationLog)
+      .where(inArray(s.notificationLog.key, notifyKeys(`${BILDIRIM_ONEKI.gun}${branchId}:${date}`))),
+  ]);
+  // Önceki e-posta sayımsız günü taşıdıysa bu sayımlı ilk e-posta "kasa sayıldı"dır, düzeltme değil. Kaydın konusu son
+  // başarılı gönderiminki (düşen gönderim konuyu değiştirmez, aşağıda)
+  // Yeni önekli kayıt varsa onun konusu (notifyKeys sırası)
+  const prevSubject = (notifyKeys(`${BILDIRIM_ONEKI.gun}${branchId}:${date}`).map((k) => prevState.find((r) => r.key === k)).find(Boolean) ?? null)?.subject;
+  const prevNoCount = st.emailCount > 0 && dayEndSubjectNoCount(prevSubject ?? "");
+  // Giden e-postanın aynısı istenirse (deneme e-postası) işaret o e-postanın konusundan: sonraki düzeltme gibi yazılmaz
+  const sent = o.sent ? dayEndSubjectMarks(prevSubject ?? "") : null;
+  const recount = sent ? sent.recount : prevNoCount && report !== "no-count";
+  const corrected = sent ? sent.corrected : st.emailCount > 0 && !recount;
+  const values = rep[0] ? autoValuesOfReport(rep[0]) : null;
+  // Gün sonu fotoğrafı: otomatik raporda (ya da rapor yokken bekleyen) eklenen; elle girilen raporda bölüm yok
+  const auto = rep[0] && st.reportId === rep[0].id && st.autoValues;
+  const photoIds = auto ? await dayPhotoIds(db, rep[0].id) : !rep[0] ? st.pendingPhotos : [];
+  // Rapor yokken bekleyen fotoğraf otomatik raporun yazacağı değerlerle karşılaştırılır (fotoğraf e-postasıyla aynı)
+  const photoCheck = auto ? (st.photoCheck ?? null) : !rep[0] ? await pendingPhotoCheck(db, date, branchId, photoIds, now) : null;
+  // Fotoğrafta okunan ve fotoğrafın kendisi (ek): yönetici gün sonu e-postasında da görür
+  const parts = photoIds.length ? await photoMailParts(db, date, photoIds, day.para) : null;
+  const photo = auto || !rep[0] ? { need: asilposPhotoNeed(day), attached: photoIds.length, check: photoCheck, reads: parts?.reads ?? [] } : null;
+  // Gövde kayıtlı raporun WhatsApp metninin bölümleriyle başlar (sahibin isteği, 5 Aralık 2026). Okunamazsa e-posta yine
+  // gider: başlık, Z ve kasa AsilPOS'un gün sonundan (renderDayEnd)
+  const sections = rep[0]
+    ? await reportTextSections(rep[0], branch?.name ?? branchId, day.para, marka).catch((e) => {
+        console.error("[asilpos] gün sonu e-postasının rapor bölümleri okunamadı:", date, e instanceof Error ? e.message : e);
+        return null;
+      })
+    : null;
+  const msg = renderDayEnd({
+    branchName: branch?.name ?? branchId,
+    date,
+    marka,
+    para: day.para,
+    z: day.z,
+    payments: day.payments,
+    ikram: day.ikram,
+    values,
+    missing: st.missing ?? [],
+    // Giden e-postanın cümlesi kaydından; kaydı olmayan eski e-postada düzeltme, yeniden yazılmış raporu anlatıyordu
+    report: o.sent?.report ?? (sent?.corrected && report === "auto" && (rep[0]?.revision ?? 1) > 1 ? "updated" : report),
+    // Sayımsız giden günün yine sayımsız düzeltmesi de "düzeltildi" (konu ilkinden ayrılsın); yalnız ilk sayım değil
+    corrected,
+    recount,
+    yesterday: { date: days.yesterday, zTotal: yesterday },
+    lastWeek: { date: days.lastWeek, zTotal: lastWeek },
+    online: online ? online.online : null,
+    link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`,
+    bankPos: day.bankPos,
+    okc: day.okc,
+    // Türkiye'nin cihazı olmayan şubede (P12) gelmeyen Pavo ve yazarkasa e-postada boşluk diye yazılmaz
+    ...(day.turkiyeCihazi ? {} : { turkiyeCihazi: false }),
+    // Mobil para açık şubede (Kenya) payı Diğer'den ayrı satır
+    ...(day.mobilPara ? { mobilPara: true } : {}),
+    photo,
+    detail: day.detail,
+    ...(day.iadeler ? { iadeler: day.iadeler } : {}),
+    ...(day.iadelerOkunamadi ? { iadelerOkunamadi: true } : {}),
+    sections,
+    by: rep[0]?.submittedByName ?? null,
+  });
+  return { msg, marka, parts };
+}
+
+/**
+ * Deneme e-postası (Kasa › Rapor alıcıları) için AsilPOS'un otomatik raporunun gün sonu e-postası: gerçek e-postayla aynı
+ * girdiler ve aynı kurucu (dayEndMessage). Raporu otomatik yazılmamış, sonradan bir kişinin düzelttiği (alıcılara son giden
+ * o kişinin Kasa raporu e-postasıdır) ya da gün sonu saklanmamış günde null. Yalnız okur
+ */
+export async function dayEndTestMessage(db: DB, date: string, branchId: string, now = new Date()): Promise<Awaited<ReturnType<typeof dayEndMessage>> | null> {
+  const switchDay = await switchDayOf(branchId, db);
+  if (!isAsilposDay(date, switchDay)) return null;
+  const report = await reportStateOf(db, date, branchId, "skipped");
+  if (report !== "auto") return null;
+  const [rep] = await db.select({ by: s.cashReports.submittedByName }).from(s.cashReports).where(and(eq(s.cashReports.date, date), eq(s.cashReports.branchId, branchId))).limit(1);
+  if (!sistemYazari(rep?.by)) return null;
+  const day = await loadStoredDay(db, date, branchId);
+  const [st] = await db.select().from(s.asilposDayEnds).where(and(eq(s.asilposDayEnds.date, date), eq(s.asilposDayEnds.branchId, branchId))).limit(1);
+  if (!day || !st) return null;
+  // E-posta raporsuz gidip rapor sonra yazıldıysa cümlesi bugünkü rapora uymaz: yalnız otomatik raporun iki hâli taşınır
+  const giden = st.emailedReport === "auto" || st.emailedReport === "updated" ? st.emailedReport : null;
+  return dayEndMessage(db, { date, branchId, switchDay, day, st, report, now, sent: st.emailedHash === day.hash ? { report: giden } : null });
+}
+
 /**
  * Gün sonu e-postası (içerik başına bir kez). Aynı içerik daha önce gittiyse "same"; başka bir gönderim sürüyorsa "busy";
  * Pavo'nun sonucu bekleniyorsa "waiting" (waitsForPavo). Başarısızsa hata kaydedilir; bir sonraki tetik (düzeltme ya da
@@ -695,74 +805,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       await finish({ emailError: "E-posta kurulmamış (RESEND_API_KEY)" });
       return "failed";
     }
-    const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
-    // Şubenin markası, alıcı kim olursa olsun: mağazanın raporunda L'Affogato yok (src/lib/eposta-marka.ts)
-    const marka = epostaMarkasi(branch);
-    const days = compareDays(date);
-    const [rep, yesterday, lastWeek, online, prevState] = await Promise.all([
-      db.select().from(s.cashReports).where(and(eq(s.cashReports.date, date), eq(s.cashReports.branchId, branchId))).limit(1),
-      dayTotal(db, days.yesterday, branchId, switchDay),
-      dayTotal(db, days.lastWeek, branchId, switchDay),
-      fetchTillOnlineRow(date, branchId),
-      db
-        .select({ key: s.notificationLog.key, subject: s.notificationLog.subject })
-        .from(s.notificationLog)
-        .where(inArray(s.notificationLog.key, notifyKeys(`${BILDIRIM_ONEKI.gun}${branchId}:${date}`))),
-    ]);
-    // Önceki e-posta sayımsız günü taşıdıysa bu sayımlı ilk e-posta "kasa sayıldı"dır, düzeltme değil. Kaydın konusu son
-    // başarılı gönderiminki (düşen gönderim konuyu değiştirmez, aşağıda)
-    // Yeni önekli kayıt varsa onun konusu (notifyKeys sırası)
-    const prevSubject = (notifyKeys(`${BILDIRIM_ONEKI.gun}${branchId}:${date}`).map((k) => prevState.find((r) => r.key === k)).find(Boolean) ?? null)?.subject;
-    const prevNoCount = st.emailCount > 0 && dayEndSubjectNoCount(prevSubject ?? "");
-    const recount = prevNoCount && report !== "no-count";
-    const values = rep[0] ? autoValuesOfReport(rep[0]) : null;
-    // Gün sonu fotoğrafı: otomatik raporda (ya da rapor yokken bekleyen) eklenen; elle girilen raporda bölüm yok
-    const auto = rep[0] && st.reportId === rep[0].id && st.autoValues;
-    const photoIds = auto ? await dayPhotoIds(db, rep[0].id) : !rep[0] ? st.pendingPhotos : [];
-    // Rapor yokken bekleyen fotoğraf otomatik raporun yazacağı değerlerle karşılaştırılır (fotoğraf e-postasıyla aynı)
-    const photoCheck = auto ? (st.photoCheck ?? null) : !rep[0] ? await pendingPhotoCheck(db, date, branchId, photoIds, now) : null;
-    // Fotoğrafta okunan ve fotoğrafın kendisi (ek): yönetici gün sonu e-postasında da görür
-    const parts = photoIds.length ? await photoMailParts(db, date, photoIds, day.para) : null;
-    const photo = auto || !rep[0] ? { need: asilposPhotoNeed(day), attached: photoIds.length, check: photoCheck, reads: parts?.reads ?? [] } : null;
-    // Gövde kayıtlı raporun WhatsApp metninin bölümleriyle başlar (sahibin isteği, 5 Aralık 2026). Okunamazsa e-posta yine
-    // gider: başlık, Z ve kasa AsilPOS'un gün sonundan (renderDayEnd)
-    const sections = rep[0]
-      ? await reportTextSections(rep[0], branch?.name ?? branchId, day.para, marka).catch((e) => {
-          console.error("[asilpos] gün sonu e-postasının rapor bölümleri okunamadı:", date, e instanceof Error ? e.message : e);
-          return null;
-        })
-      : null;
-    const msg = renderDayEnd({
-      branchName: branch?.name ?? branchId,
-      date,
-      marka,
-      para: day.para,
-      z: day.z,
-      payments: day.payments,
-      ikram: day.ikram,
-      values,
-      missing: st.missing ?? [],
-      report,
-      // Sayımsız giden günün yine sayımsız düzeltmesi de "düzeltildi" (konu ilkinden ayrılsın); yalnız ilk sayım değil
-      corrected: st.emailCount > 0 && !recount,
-      recount,
-      yesterday: { date: days.yesterday, zTotal: yesterday },
-      lastWeek: { date: days.lastWeek, zTotal: lastWeek },
-      online: online ? online.online : null,
-      link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`,
-      bankPos: day.bankPos,
-      okc: day.okc,
-      // Türkiye'nin cihazı olmayan şubede (P12) gelmeyen Pavo ve yazarkasa e-postada boşluk diye yazılmaz
-      ...(day.turkiyeCihazi ? {} : { turkiyeCihazi: false }),
-      // Mobil para açık şubede (Kenya) payı Diğer'den ayrı satır
-      ...(day.mobilPara ? { mobilPara: true } : {}),
-      photo,
-      detail: day.detail,
-      ...(day.iadeler ? { iadeler: day.iadeler } : {}),
-      ...(day.iadelerOkunamadi ? { iadelerOkunamadi: true } : {}),
-      sections,
-      by: rep[0]?.submittedByName ?? null,
-    });
+    const { msg, marka, parts } = await dayEndMessage(db, { date, branchId, switchDay, day, st, report, now });
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to, ...msg, ...(parts?.attachments.length ? { attachments: parts.attachments } : {}), idempotencyKey: `${RESEND_ONEKI.gun}${branchId}-${date}-${day.hash}` }, opts);
     await db
@@ -775,7 +818,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       return "failed";
     }
     // Pavo karşılaştırması bu e-postayla gittiyse kısa Pavo e-postası ayrıca gitmez
-    await finish({ emailedHash: day.hash, emailCount: st.emailCount + 1, emailedAt: new Date(), emailError: null, ...(day.bankPos ? { pavoEmailedHash: bankPosHash(day.bankPos) } : {}) });
+    await finish({ emailedHash: day.hash, emailedReport: report, emailCount: st.emailCount + 1, emailedAt: new Date(), emailError: null, ...(day.bankPos ? { pavoEmailedHash: bankPosHash(day.bankPos) } : {}) });
     // Z raporu e-postası (sendPhotoEmail) ayrıca gider: sahibin isteği (25 Kasım 2026), Z tutsa da ayrı rapor
     return "sent";
   } catch (e) {

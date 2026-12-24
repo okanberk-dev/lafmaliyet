@@ -16,7 +16,7 @@ import { addDays, longDateTR } from "@/lib/reminders";
 import { adminActor } from "@/lib/roles";
 import { kapsamliMi, kontrolKaydiAcik } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
-import { gorunurSubeler } from "@/server/branch-scope";
+import { gorunurSubeler, selectedBranchRow } from "@/server/branch-scope";
 import { checklistRunBranch, loadRunView } from "@/server/data/checklists";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 import { photoStorage } from "@/server/storage/photos";
@@ -48,12 +48,13 @@ export default function ChecklistRunPage(props: PageProps<"/panel/kontrol/[id]">
 /** Başlık kişinin dilinde: içerik okunurken de görünür */
 async function DilliSayfa({ params, searchParams }: PageProps<"/panel/kontrol/[id]">) {
   const dil = await istekDili();
+  const isTuru = (await selectedBranchRow())?.businessType;
   const m = kontrolMetin(dil);
   return (
     <Suspense
       fallback={
         <>
-          <PageHeader path="/panel/kontrol" role="staff" title={m.kontrolListesi} description={m.yukleniyor} dil={dil} />
+          <PageHeader path="/panel/kontrol" role="staff" title={m.kontrolListesi} description={m.yukleniyor} dil={dil} isTuru={isTuru} />
           <PageSkeleton rows={6} />
         </>
       }
@@ -73,6 +74,7 @@ const ADMIN_HINT = (m: typeof kontrolMetin.tr): Record<string, string> => ({
 
 async function RunContent({ params, searchParams }: { params: PageProps<"/panel/kontrol/[id]">["params"]; searchParams: PageProps<"/panel/kontrol/[id]">["searchParams"] }) {
   const dil = await istekDili();
+  const isTuru = (await selectedBranchRow())?.businessType;
   const m = kontrolMetin(dil);
   const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // yönetici-kapsamı: sube listenin ve kaydın şubesi aşağıda (kontrolKaydiAcik)
@@ -106,7 +108,7 @@ async function RunContent({ params, searchParams }: { params: PageProps<"/panel/
   if (view.branchId === null) {
     return (
       <>
-        <PageHeader path="/panel/kontrol" role={user.role} title={listTitle(view.name, dil)} description={cozHata(RUN_BRANCH_QUESTION, dil)} dil={dil} />
+        <PageHeader path="/panel/kontrol" role={user.role} title={listTitle(view.name, dil)} description={cozHata(RUN_BRANCH_QUESTION, dil)} dil={dil} isTuru={isTuru} />
         <EmptyState
           title={cozHata(RUN_BRANCH_QUESTION, dil)}
           description={m.buListeButunSubelerin}
@@ -133,7 +135,7 @@ async function RunContent({ params, searchParams }: { params: PageProps<"/panel/
   // Bütün şubelerin listesi birden çok şube açıkken şubenin adıyla ("Marina · Açılış listesi")
   const branchName = shared && physical.length > 1 ? (physical.find((b) => b.id === chosen)?.name ?? chosen) : null;
   const title = listTitle(sharedListName(view.name, branchName), dil);
-  const header = <PageHeader path="/panel/kontrol" role={user.role} title={title} description={`${longDateTR(view.day, dil)} · ${view.opensAt} – ${view.dueAt}`} dil={dil} />;
+  const header = <PageHeader path="/panel/kontrol" role={user.role} title={title} description={`${longDateTR(view.day, dil)} · ${view.opensAt} – ${view.dueAt}`} dil={dil} isTuru={isTuru} />;
   const back = (
     <ButtonLink href="/panel/kontrol" variant="ghost" size="sm">
       <ArrowLeft size={14} aria-hidden="true" /> {m.kontrolListeleri}

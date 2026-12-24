@@ -8,6 +8,8 @@ export const kasaRaporuMetin = katalog("kasaRaporu", {
     cashOuts: {
       teslim: (store: string | number) => `Teslim · ${store}`,
       teslim2: "Teslim",
+      teslimNotu: (kime: string | null) => (kime ? `teslim (${kime})` : "teslim"),
+      harcamaNotu: "harcama",
       harcama: "Harcama",
       kasadanCikanlarinToplamiBurada: (sum: string | number, cashOut: string | number) => `Kasadan çıkanların toplamı ${sum}; burada ${cashOut} yazılı. Fişler kasadan ödendiyse tutarı düzeltin.`,
       fislerdenFazlaCikanTutarin: "Fişlerden fazla çıkan tutarın neye çıktığını yazın",
@@ -501,6 +503,8 @@ export const kasaRaporuMetin = katalog("kasaRaporu", {
     cashOuts: {
       teslim: (store) => `Handover · ${store}`,
       teslim2: "Handover",
+      teslimNotu: (kime) => (kime ? `handover (${kime})` : "handover"),
+      harcamaNotu: "expense",
       harcama: "Expense",
       kasadanCikanlarinToplamiBurada: (sum, cashOut) => `Cash-outs add up to ${sum}; ${cashOut} is entered here. If the receipts were paid from the till, correct the amount.`,
       fislerdenFazlaCikanTutarin: "Enter what the amount above the receipts was spent on",

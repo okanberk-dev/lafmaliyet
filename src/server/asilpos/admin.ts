@@ -7,6 +7,7 @@ import { GUN_KILIDI_ONEKI } from "@/lib/asilpos/eski-adlar";
 import { stateKeysOf } from "@/lib/asilpos/status";
 import { dayMonthYearTR, isAsilposDay, switchAffectedMonths, switchDayProblem } from "@/lib/asilpos/switch";
 import { lockRefusal } from "@/lib/closed-period";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { lockGroup, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { schema as s, type DB } from "@/server/db";
@@ -27,7 +28,8 @@ type Actor = { id: number; name: string; role: "admin" | "staff" };
 
 export const ADMIN_ONLY = "Bu işlemi yalnız yönetici yapabilir";
 
-const switchText = (v: string | null) => (v ? dayMonthYearTR(v) : "yok (eski kasa geçerli)");
+/** Günün iletideki yazılışı; günü olmayan mağazada eski kasadan söz edilmez (mağazanın eski kasası olmadı) */
+const switchText = (v: string | null, isTuru: string) => (v ? dayMonthYearTR(v) : isTuruOf(isTuru) === "perakende" ? "yok" : "yok (eski kasa geçerli)");
 
 /**
  * Bir kasanın geçiş gününü yazar (null: siler, kasa yeniden ModPOS gibi sayılır). Çok şube (27 Kasım 2026): her AsilPOS
@@ -43,7 +45,7 @@ export async function writeAsilposSwitchDay(db: DB, me: Actor, branchId: string,
     const problem = switchDayProblem(day, today);
     if (problem) throw new UserError(problem);
   }
-  const [branch] = await db.select({ id: s.branches.id, name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+  const [branch] = await db.select({ id: s.branches.id, name: s.branches.name, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
   if (!branch) throw new UserError("Şube bulunamadı; sayfayı yenileyin");
   const { ids: tillIds } = await loadPosTillIds(db, Date.now(), true);
   if (!tillIds.includes(branchId)) {
@@ -61,7 +63,7 @@ export async function writeAsilposSwitchDay(db: DB, me: Actor, branchId: string,
     if (refusal) throw new UserError(refusal);
     await putBranchSetting(tx, ASILPOS_GROUP, branchId, { switchDay: day }, me.name);
     // Birden çok kasada işlem geçmişi şubenin adıyla
-    return `${tillIds.length > 1 ? `${branch.name}: ` : ""}AsilPOS'a geçiş günü: ${switchText(prev)} → ${switchText(day)}`;
+    return `${tillIds.length > 1 ? `${branch.name}: ` : ""}AsilPOS'a geçiş günü: ${switchText(prev, branch.businessType)} → ${switchText(day, branch.businessType)}`;
   });
   if (result) forgetPosBranches();
   return result;

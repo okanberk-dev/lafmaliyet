@@ -12,6 +12,8 @@ import { daysBetween } from "./reminders";
 import { kurus } from "./money";
 import type { Dil } from "./dil";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
+import { handedToText } from "./teslim";
+import { asilposKasaMetin } from "./asilpos/kasa-metin";
 
 export type CashOutKind = "harcama" | "teslim";
 export type CashOutDocType = "fis" | "e_arsiv" | "fatura" | "yok";
@@ -30,27 +32,53 @@ const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimE
 /** Listede satırın adı: "Migros · süt, beyaz peynir" / "Teslim · patrona" */
 export function cashOutLabel(l: CashOutLine, dil: Dil = "tr"): string {
   const m = kasaRaporuMetin(dil);
-  if (l.kind === "teslim") return l.store ? m.cashOuts.teslim(l.store) : m.cashOuts.teslim2;
+  if (l.kind === "teslim") return l.store ? m.cashOuts.teslim(handedToText(l.store, dil)) : m.cashOuts.teslim2;
   return [l.store, l.description].filter(Boolean).join(" · ") || m.cashOuts.harcama;
 }
 
 /** Bildirimdeki kısa ad: "Migros" / "Teslim · patrona" */
 export function cashOutShortLabel(l: CashOutLine, dil: Dil = "tr"): string {
   const m = kasaRaporuMetin(dil);
-  if (l.kind === "teslim") return l.store ? m.cashOuts.teslim(l.store) : m.cashOuts.teslim2;
+  if (l.kind === "teslim") return l.store ? m.cashOuts.teslim(handedToText(l.store, dil)) : m.cashOuts.teslim2;
   return l.store ?? l.description ?? m.cashOuts.harcama;
 }
 
-/** Akşam raporunun "Neye çıktı" notundaki kısa adı: "Migros", "buz", "teslim (patrona)" */
-function noteWord(l: CashOutLine): string {
-  if (l.kind === "teslim") return l.store ? `teslim (${l.store})` : "teslim";
-  return l.store ?? l.description ?? "harcama";
+/** Akşam raporunun "Neye çıktı" notundaki kısa adı: "Migros", "buz", "teslim (patrona)"; `dil` yalnız gösterirken */
+function noteWord(l: CashOutLine, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil).cashOuts;
+  if (l.kind === "teslim") return m.teslimNotu(l.store ? handedToText(l.store, dil) : null);
+  return l.store ?? l.description ?? m.harcamaNotu;
 }
 
 /** Akşam raporunun "Neye çıktı" notu: "Migros, buz, tamirci" (en çok 200 karakter); satır yoksa null */
 export function cashOutNoteOf(lines: CashOutLine[]): string | null {
   if (!lines.length) return null;
-  return cut(lines.map(noteWord).join(", "), 200);
+  return cut(lines.map((l) => noteWord(l)).join(", "), 200);
+}
+
+/** Notun parçası olarak sistemin sözü: "teslim", "teslim (Ali, Veli)" (adın içindeki virgül bölmez) ya da önceki gün iadesi */
+const SISTEM_SOZU = new RegExp(`(^|, )(?:teslim(?: \\((.+?)\\))?|(${asilposKasaMetin("tr").prefill.oncekiGunNakitIadesi}))(?=, |$)`, "g");
+
+/**
+ * Kayıttaki "Neye çıktı" notu okuyanın dilinde: yalnız sistemin yazdığı sözler (teslim, önceki gün nakit iadesi) çevrilir;
+ * yer adları, ne alındığı ve kişi adları yazıldığı gibi. Not sistemin sayılır: günün satırlarından (`lines`) kendiliğinden
+ * yazılanla aynıysa (satırlardan yeniden kurulur) ya da AsilPOS'un o güne yazdığı notun kendisiyse (`otomatik`; raporun
+ * `cashOutNoteAuto`su). Raporu gönderenin adı kanıt değildir: AsilPOS günü düzeltince gönderen o olur, kişinin notu kalır.
+ * Kişinin yazdığı not hiç değişmez. Kayıt, form ve Türkçe ekran aynı
+ */
+export function cashOutNoteText(note: string, dil: Dil, o: { otomatik?: boolean; lines?: readonly CashOutLine[] }): string {
+  if (dil === "tr") return note;
+  // Satırlardan yazılan not, sonunda önceki gün iadesiyle ya da onsuz (gun-sonu.ts writeAutoReport)
+  const satirlar = (d: Dil, iadeli: boolean): CashOutLine[] => [
+    ...(o.lines ?? []),
+    ...(iadeli ? [{ kind: "harcama" as const, amount: 0, store: null, description: asilposKasaMetin(d).prefill.oncekiGunNakitIadesi }] : []),
+  ];
+  for (const iadeli of [false, true]) {
+    if (cashOutNoteOf(satirlar("tr", iadeli)) === note.trim()) return cut(satirlar(dil, iadeli).map((l) => noteWord(l, dil)).join(", "), 200);
+  }
+  if (!o.otomatik) return note;
+  const m = kasaRaporuMetin(dil).cashOuts;
+  return note.replace(SISTEM_SOZU, (_, ara: string, kime?: string, onceki?: string) => ara + (onceki ? asilposKasaMetin(dil).prefill.oncekiGunNakitIadesi : m.teslimNotu(kime ? handedToText(kime, dil) : null)));
 }
 
 /**

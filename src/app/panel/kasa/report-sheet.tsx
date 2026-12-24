@@ -9,6 +9,7 @@ import { cashOutLabel, type CashOutLine } from "@/lib/cash-outs";
 import { reportChecks } from "@/lib/cash-report-checks";
 import { computeCash, diffKind, diffText, paymentLines, withCardExtra, zSectionTitle, type CarryCheck, type CashOffDevice, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
 import type { AsilposDiff } from "@/lib/asilpos/diffs";
+import { otomatikNotDilinde } from "@/lib/asilpos/otomatik-not";
 import type { PhotoDiff } from "@/lib/photo-read/kasa";
 import { handedOverLine } from "@/lib/teslim";
 import { cn } from "@/lib/utils";
@@ -45,7 +46,7 @@ export function ReportSheet({
   unreceipted = null,
   canDeletePhoto = false,
 }: {
-  report: CashReportFields & { handedToName?: string | null; revision: number; cashDiff: number; countedByName: string | null; submittedByName: string; createdAt: string; updatedAt: string };
+  report: CashReportFields & { handedToName?: string | null; cashOutNoteAuto?: true; revision: number; cashDiff: number; countedByName: string | null; submittedByName: string; createdAt: string; updatedAt: string };
   kasa?: "Eski kasa" | "AsilPOS";
   cardExtra?: number | null;
   /** AsilPOS gününde yazarkasadan geçmeyen satış ödemeleri (Faz 2): kart karşılaştırması düşer */
@@ -72,7 +73,7 @@ export function ReportSheet({
   const f = withCardExtra(report, cardExtra, offDevice, kasa);
   const c = computeCash(f);
   const kind = diffKind(report.cashDiff);
-  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, asilposDiffs, photoDiffs, emailError, unreceipted }, para, dil);
+  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, asilposDiffs, photoDiffs, emailError, unreceipted, outs: cashOuts }, para, dil);
   const zMeta = [report.zNo ? `Z no ${report.zNo}` : null, report.receipts ? m.reportSheet.fis(report.receipts) : null].filter(Boolean).join(" · ");
   const card = <CardDetail report={f} audience="admin" okcAdmin={okcAdmin} kasa={kasa} cardExtra={cardExtra} offDevice={offDevice} para={para} />;
   const edits = Math.max(0, report.revision - 1);
@@ -149,7 +150,7 @@ export function ReportSheet({
       {report.note ? (
         <section aria-label={m.reportSheet.not}>
           <h3 className={H3}>{m.reportSheet.not}</h3>
-          <p className="pt-1.5 text-sm break-words whitespace-pre-line text-ink">{report.note}</p>
+          <p className="pt-1.5 text-sm break-words whitespace-pre-line text-ink">{otomatikNotDilinde(report.note, dil)}</p>
         </section>
       ) : null}
 

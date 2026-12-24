@@ -26,7 +26,9 @@ import {
   type CashRevisionRow,
 } from "@/lib/cash-report";
 import type { ModposDayView } from "@/lib/cash-modpos";
+import { otomatikNotDilinde, yazarDilinde } from "@/lib/asilpos/otomatik-not";
 import { cardDiffLabel, reportFlags } from "@/lib/cash-attention";
+import { clip } from "@/lib/cash-requests";
 import type { SheetCashOutRow } from "@/lib/cash-outs";
 import { okcHasFigures } from "@/lib/okc-z";
 import { type CashMonthTotals, type ImportedDayView, importedLabel } from "@/lib/kasa-gunden-gune";
@@ -69,7 +71,7 @@ const shortDay = (date: string, dil: Dil) => longDateTR(date, dil).replace(/ (\S
 /** "Sayan Ayşe · gönderen Mehmet"; aynı kişiyse ya da eski raporsa yalnız gönderen */
 const whoOf = (r: CashReportDTO, dil: Dil) => {
   const soz = kasaGunMetin(dil);
-  return (r.countedByName && r.countedByName !== r.submittedByName ? soz.cashHistory.sayanGonderen(r.countedByName, r.submittedByName) : r.submittedByName);
+  return (r.countedByName && r.countedByName !== r.submittedByName ? soz.cashHistory.sayanGonderen(yazarDilinde(r.countedByName, dil), yazarDilinde(r.submittedByName, dil)) : yazarDilinde(r.submittedByName, dil));
 };
 
 /**
@@ -352,7 +354,7 @@ export function CashHistory({
                       {report.revision > 1 ? soz.cashHistory.kezDuzeltildi(report.revision - 1) : ""}
                       {lateApproved[report.id] ? ` · ${lateApproved[report.id]}` : ""}
                       {report.emailStatus === "failed" ? soz.cashHistory.ePostaGitmedi2 : ""}
-                      {report.note ? ` · ${report.note.slice(0, 60)}${report.note.length > 60 ? "…" : ""}` : ""}
+                      {report.note ? ` · ${clip(otomatikNotDilinde(report.note, dil), 60)}` : ""}
                     </span>
                   </span>
                   <span className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5">

@@ -58,6 +58,54 @@ export async function reportTextSections(row: typeof s.cashReports.$inferSelect,
 }
 
 /**
+ * Kayıtlı raporun e-postasının iletisi (konu, gövde) ve şubenin markası. Tek yer: gerçek gönderim (emailReport) ve
+ * mağazanın deneme e-postası (sendCashTestEmail). Yalnız okur
+ */
+export async function raporIletisi(row: typeof s.cashReports.$inferSelect, o: { site?: Promise<TillOnlineRow | null>; approval?: string | null } = {}) {
+  const dto = toCashDTO(row);
+  const waste = await dayWaste(row.date, row.branchId);
+  const online = await (o.site ?? fetchTillOnlineRow(row.date, row.branchId));
+  // Yeniden gönderimde de değişenler aynı: son kopya yeniden okunur (anahtar cash-{rapor}-r{sürüm} değişmez). Birden çok
+  // kasa açıkken raporun şubesi konuda, başlıkta ve "Panelde aç"ta (iki şubenin aynı günkü e-postası ayırt edilir)
+  // Şubenin banka POS'u ve yazarkasa sicil no'su (şube ayarı kasa.cihaz): yazarkasa bölümünün başlığında
+  // Kör sayımın sayım geçmişi (docs/KASA-RAPORU.md › Kör sayım): kilitli sayım sonradan değiştiyse ya da raporla
+  // tutmuyorsa Kasa (nakit) bölümünde uyarı. Sayım yoksa (ayar kapalı, AsilPOS günü, yöneticinin girdiği rapor) satır yok
+  const [extras, integrity, branches, device, counts] = await Promise.all([
+    cashReportExtras(dto),
+    cashReportIntegrity(dto),
+    listBranches(),
+    resolveBranchSetting(TILL_DEVICE_GROUP, row.branchId),
+    cashCountsOn(getDb(), row.date, row.branchId),
+  ]);
+  const { device: kind, registerNo } = device.value;
+  // Tutarlar raporun şubesinin para biriminde (Kenya'da KES); şube kütükte yoksa e-posta yazılmaz (Türk lirası varsayılmaz)
+  const para = subeninParasi(branches, row.branchId);
+  // Rapor bir şubenin: alıcı kim olursa olsun o şubenin markasıyla (mağazanınkinde L'Affogato yok)
+  const marka = epostaMarkasiOf(branches, row.branchId);
+  // Yazarkasa dışı tahsilat (sunucu sütunu) yalnız bu yönetici metnine: K4 onu da sayar, "tutmuyor" yanlış alarmı olmaz
+  const msg = renderCashReport({ ...dto, okcOutside: row.okcOutside }, {
+    by: dto.submittedByName,
+    revision: dto.revision,
+    submittedAt: row.updatedAt,
+    waste,
+    ikramValue: waste.ikramValue || null,
+    // AsilPOS gününde gün sonu geldiyse ikram denetimi AsilPOS'un rakamlarıyla (geçiş günü boşken null)
+    asilposIkram: waste.asilpos?.received ? waste.asilpos : null,
+    online,
+    approval: o.approval ?? null,
+    branch: namedTill(branches, row.branchId),
+    // "Başka bir cihaz" başlığa yazılmaz (bilgi taşımaz); yalnız sicil no
+    device: (kind && kind !== "diger") || registerNo ? { label: kind && kind !== "diger" ? tillDeviceLabel(kind) : null, registerNo } : null,
+    ...extras,
+    ...integrity,
+    blindCount: countAttention(counts, row.countedCash, para),
+    para,
+    marka,
+  });
+  return { msg, marka };
+}
+
+/**
  * Raporu alıcılara e-postalar. `site`: laffogato.net'in o günkü online satış satırı (önceden başlatılmış istek; yoksa
  * burada sorulur). Site ulaşılamazsa ya da 8 saniyede yanıt vermezse satır yazılmaz; e-posta yine gider. `approval`:
  * başlığın altına yazılan onay satırı ("Yönetici onayıyla düzeltildi: Mehmet önerdi, Ayşe onayladı."). `idempotencyKey`:
@@ -84,46 +132,7 @@ export async function emailReport(
   } else if (!isEmailConfigured()) {
     outcome = { status: "failed", error: kasaRaporuMetin.tr.staffErrors.ePostaKurulmamis, to: 0 };
   } else {
-    const dto = toCashDTO(row);
-    const waste = await dayWaste(row.date, row.branchId);
-    const online = await (o.site ?? fetchTillOnlineRow(row.date, row.branchId));
-    // Yeniden gönderimde de değişenler aynı: son kopya yeniden okunur (anahtar cash-{rapor}-r{sürüm} değişmez). Birden çok
-    // kasa açıkken raporun şubesi konuda, başlıkta ve "Panelde aç"ta (iki şubenin aynı günkü e-postası ayırt edilir)
-    // Şubenin banka POS'u ve yazarkasa sicil no'su (şube ayarı kasa.cihaz): yazarkasa bölümünün başlığında
-    // Kör sayımın sayım geçmişi (docs/KASA-RAPORU.md › Kör sayım): kilitli sayım sonradan değiştiyse ya da raporla
-    // tutmuyorsa Kasa (nakit) bölümünde uyarı. Sayım yoksa (ayar kapalı, AsilPOS günü, yöneticinin girdiği rapor) satır yok
-    const [extras, integrity, branches, device, counts] = await Promise.all([
-      cashReportExtras(dto),
-      cashReportIntegrity(dto),
-      listBranches(),
-      resolveBranchSetting(TILL_DEVICE_GROUP, row.branchId),
-      cashCountsOn(getDb(), row.date, row.branchId),
-    ]);
-    const { device: kind, registerNo } = device.value;
-    // Tutarlar raporun şubesinin para biriminde (Kenya'da KES); şube kütükte yoksa e-posta yazılmaz (Türk lirası varsayılmaz)
-    const para = subeninParasi(branches, row.branchId);
-    // Rapor bir şubenin: alıcı kim olursa olsun o şubenin markasıyla (mağazanınkinde L'Affogato yok)
-    const marka = epostaMarkasiOf(branches, row.branchId);
-    // Yazarkasa dışı tahsilat (sunucu sütunu) yalnız bu yönetici metnine: K4 onu da sayar, "tutmuyor" yanlış alarmı olmaz
-    const msg = renderCashReport({ ...dto, okcOutside: row.okcOutside }, {
-      by: dto.submittedByName,
-      revision: dto.revision,
-      submittedAt: row.updatedAt,
-      waste,
-      ikramValue: waste.ikramValue || null,
-      // AsilPOS gününde gün sonu geldiyse ikram denetimi AsilPOS'un rakamlarıyla (geçiş günü boşken null)
-      asilposIkram: waste.asilpos?.received ? waste.asilpos : null,
-      online,
-      approval: o.approval ?? null,
-      branch: namedTill(branches, row.branchId),
-      // "Başka bir cihaz" başlığa yazılmaz (bilgi taşımaz); yalnız sicil no
-      device: (kind && kind !== "diger") || registerNo ? { label: kind && kind !== "diger" ? tillDeviceLabel(kind) : null, registerNo } : null,
-      ...extras,
-      ...integrity,
-      blindCount: countAttention(counts, row.countedCash, para),
-      para,
-      marka,
-    });
+    const { msg, marka } = await raporIletisi(row, o);
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: recipients, ...msg, idempotencyKey: o.idempotencyKey ?? cashEmailKey(row) });
     outcome = res.ok ? { status: "sent", error: null, to: recipients.length } : { status: "failed", error: res.error, to: 0 };

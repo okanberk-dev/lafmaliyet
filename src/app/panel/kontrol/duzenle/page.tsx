@@ -8,7 +8,7 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ortakListeSubesi } from "@/lib/checklists";
 import { requireAdmin } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadChecklistTemplates } from "@/server/data/checklists";
 import { photoStorage } from "@/server/storage/photos";
@@ -34,12 +34,13 @@ export default function ChecklistTemplatesPage() {
 /** Başlık kişinin dilinde: içerik okunurken de görünür */
 async function DilliSayfa() {
   const dil = await istekDili();
+  const isTuru = (await selectedBranchRow())?.businessType;
   const m = kontrolMetin(dil);
   return (
     <Suspense
       fallback={
         <>
-          <PageHeader path="/panel/kontrol/duzenle" title={m.listeleriDuzenle} description={m.listelerinMaddeleriVeSaatleri} dil={dil} />
+          <PageHeader path="/panel/kontrol/duzenle" title={m.listeleriDuzenle} description={m.listelerinMaddeleriVeSaatleri} dil={dil} isTuru={isTuru} />
           <PageSkeleton rows={4} />
         </>
       }
@@ -51,6 +52,7 @@ async function DilliSayfa() {
 
 async function TemplatesContent() {
   const dil = await istekDili();
+  const isTuru = (await selectedBranchRow())?.businessType;
   const m = kontrolMetin(dil);
   const sinirli = kapsamliMi(await requireAdmin("sube"));
   // Şube seçiliyken o şubenin ve bütün şubelerin listeleri (şube ayrımı, 27 Kasım 2026; Kontrol listeleri gibi `scoped`):
@@ -61,7 +63,7 @@ async function TemplatesContent() {
   const storage = photoStorage();
   return (
     <>
-      <PageHeader path="/panel/kontrol/duzenle" title={m.listeleriDuzenle} description={m.listelerinMaddeleriVeSaatleri} tabs={<KontrolTabs current="/panel/kontrol/duzenle" role="admin" />} dil={dil} />
+      <PageHeader path="/panel/kontrol/duzenle" title={m.listeleriDuzenle} description={m.listelerinMaddeleriVeSaatleri} tabs={<KontrolTabs current="/panel/kontrol/duzenle" role="admin" />} dil={dil} isTuru={isTuru} />
       {!storage.available ? (
         <Notice
           tone="neutral"

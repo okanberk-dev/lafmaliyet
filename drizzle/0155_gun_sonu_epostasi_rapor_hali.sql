@@ -1,0 +1,1 @@
+ALTER TABLE "asilpos_day_ends" ADD COLUMN "emailed_report" text;

@@ -1674,7 +1674,7 @@ export function beklenenGorur(role: Role | null | undefined): boolean {
 }
 
 /**
- * Tek belge: başlık, satırlar (sayılırken olaylardan canlı toplanır, bitince satır tablosundan), bilinmeyen barkodlar,
+ * Tek belge: başlık, satırlar (sayılırken ve taslakken iptal edilen fişte olaylardan toplanır, bitince satır tablosundan), bilinmeyen barkodlar,
  * cihazlar. Kör sayım: sayanın (yalnız `stok.say`) yanıtında beklenen, fark, hareket ve sayılmayan satırlar YOK
  */
 export async function belgeGetir(kisi: StokKisisi, belgeId: number, db: DB = getDb()): Promise<BelgeDetayi> {
@@ -1685,7 +1685,8 @@ export async function belgeGetir(kisi: StokKisisi, belgeId: number, db: DB = get
   const u = s.perakendeUrunler;
   type Ham = { urunId: number; sayilan: number; ilkOkutma: Date | null; sonOkutma: Date | null; kapsamDisi: boolean; sayilmadi: boolean; kasadaYok: boolean; beklenen: number | null; fark: number | null; hareketGordu: boolean | null; karar: string | null; uygulanmadi: string | null };
   let ham: Ham[];
-  if (b.durum === "sayiliyor" || b.durum === "taslak") {
+  // Taslakken iptal edilen fişin satır tablosu hiç yazılmadı: saklanan okutmaları gösterilir
+  if (b.durum === "sayiliyor" || b.durum === "taslak" || (b.durum === "iptal" && b.tur !== "sayim")) {
     const olaylar = await db.select({ id: o.id, urunId: o.urunId, adet: o.adet, zaman: o.zaman, geriAlinan: o.geriAlinan }).from(o).where(eq(o.belgeId, b.id));
     ham = satirOzeti(olaylar).map((x) => ({ ...x, kapsamDisi: false, sayilmadi: false, kasadaYok: false, beklenen: null, fark: null, hareketGordu: null, karar: null, uygulanmadi: null }));
   } else {

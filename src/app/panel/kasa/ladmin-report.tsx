@@ -14,6 +14,7 @@ import {
   type LadminCashOut,
   type LadminReport,
 } from "@/lib/cash-ladmin";
+import { otomatikNotDilinde } from "@/lib/asilpos/otomatik-not";
 import { diffKind, diffText, reportNo, type CashRevisionRow } from "@/lib/cash-report";
 import { anaParaBicimi } from "@/lib/para";
 
@@ -82,7 +83,7 @@ export function LadminReportCard({
         <FactGrid facts={ladminFacts(report, dil)} label={m.ladminReport.paneldeYazilanRaporOzeti} />
         <div className="grid gap-5 sm:grid-cols-2">
           <LineList title={m.ladminReport.odemelerZRaporu} lines={ladminPayments(report, dil)} />
-          <LineList title={m.ladminReport.nakitKasa} lines={ladminCash(report, prev, next, dil)} />
+          <LineList title={m.ladminReport.nakitKasa} lines={ladminCash(report, prev, next, dil, outs)} />
           <LineList title={m.ladminReport.kart} lines={ladminCard(report, dil)} />
           <LineList title={m.ladminReport.yazarkasaZ} lines={okc} />
           <LineList title={m.ladminReport.kasadanCikanlar} lines={outLines} />
@@ -90,7 +91,7 @@ export function LadminReportCard({
           {report.note ? (
             <section aria-label={m.ladminReport.not}>
               <h3 className={H3}>{m.ladminReport.not}</h3>
-              <p className="pt-1.5 text-sm break-words whitespace-pre-line text-ink">{report.note}</p>
+              <p className="pt-1.5 text-sm break-words whitespace-pre-line text-ink">{otomatikNotDilinde(report.note, dil)}</p>
             </section>
           ) : null}
         </div>

@@ -12,17 +12,17 @@ import { BRANCH_ID_MAX, DEFAULT_BRANCH_ID, namedTill, tillBranches, zFormBranch 
 import { businessDate, carryCheck, changesText, diffText, parseEmails, staffCanReport, waPhone, type CashReportFields } from "@/lib/cash-report";
 import type { Role } from "@/lib/constants";
 import { epostaMarkasiOf, markaliGonderen } from "@/lib/eposta-marka";
-import { adresReddi, allDroppedSentence, droppedListText, recipientRefusal } from "@/lib/notify-recipients";
+import { adresReddi, allDroppedSentence, droppedListText, recipientRefusal, type DroppedRecipient } from "@/lib/notify-recipients";
 import { longDateTR } from "@/lib/reminders";
 import { emailErrorFor, epostaNedeni } from "@/lib/staff-errors";
 import { adminActor, asActor, cashAudience, opsLevel } from "@/lib/roles";
-import { bolumTipteAcik } from "@/lib/sube-tipi";
+import { bolumTipteAcik, isTuruOf } from "@/lib/sube-tipi";
 import { requireAdmin, requireCan, requireUser } from "@/server/auth/dal";
 import { formTillBranch, staffBranchRefusal, withBranchScope } from "@/server/branch-scope";
 import { logSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { lockCashCountCore } from "@/server/cash/blind-count";
-import { emailReport, type CashEmailOutcome } from "@/server/cash/report-email";
+import { emailReport, raporIletisi, type CashEmailOutcome } from "@/server/cash/report-email";
 import { clearOkcCumulativeCore, isAsilposTillDay, removeCashReport, reportSchema, saveCashReport } from "@/server/cash/report-store";
 import { cashWhatsapp } from "@/server/cash/whatsapp";
 import { cashReportIntegrity, cashReportsBetween, getCashReport, loadCashSettings, nextReportAfter, saveCashSettings, toCashDTO } from "@/server/data/cash-reports";
@@ -30,12 +30,12 @@ import { getDb, schema as s } from "@/server/db";
 import { kapsamKaydiKapisi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { renderCashReport } from "@/server/notify/cash-report-template";
 import { blockedAccounts, sendableRecipients } from "@/server/notify/recipients";
-import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
+import { isEmailConfigured, resolveFrom, sendEmail, type SendResult } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { istekDili } from "@/server/dil";
 import { subeninParasi } from "@/server/para";
 import { attachAsilposDayPhotoCore, refreshDayPhotoCheck, setAsilposBankPosCore } from "@/server/asilpos/foto";
-import { sendPhotoEmail } from "@/server/asilpos/gun-sonu";
+import { dayEndTestMessage, sendPhotoEmail } from "@/server/asilpos/gun-sonu";
 import { readUnreadDayPhotos } from "@/server/photo-read/asilpos";
 import { fetchTillOnlineRow } from "@/server/site-sales/sync";
 
@@ -334,7 +334,10 @@ export async function updateCashSettings(input: z.input<typeof settingsSchema>) 
   });
 }
 
-/** Alıcılara deneme e-postası: son raporla (yoksa örnek bir raporla), konusu "[Deneme]" */
+/**
+ * Alıcılara deneme e-postası: son raporla (yoksa örnek bir raporla), konusu "[Deneme]". AsilPOS'un yazdığı raporda gün sonu
+ * e-postasının, mağazada kişinin girdiği ya da düzelttiği raporda Kasa raporu e-postasının aynısı
+ */
 export async function sendCashTestEmail(branchId?: string | null) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
@@ -350,6 +353,26 @@ export async function sendCashTestEmail(branchId?: string | null) {
     if (!recipients.length) throw new UserError(ikiDilde((dil) => kasaHata(dil).yoneticininAdresiniGirin(allDroppedSentence("Alıcıların", dropped, dil)))); // dil-sabit: öznenin kodu (allDroppedSentence çevirir)
     if (!isEmailConfigured()) throw new UserError(dilli(kasaHata, (m) => m.ePostaKurulmamisVerceldeResend));
     const [last] = await withBranchScope(till, () => cashReportsBetween("2000-01-01", businessDate()));
+    const notify = await loadNotifySettings();
+    // Son rapor AsilPOS'tan kendiliğinden yazıldıysa alıcılara giden gün sonu e-postasının aynısı (aynı girdiler, aynı
+    // kurucu, ekleriyle). Elle girilen ve örnek raporda aşağıdaki biçim
+    const gunSonu = last ? await dayEndTestMessage(getDb(), last.date, last.branchId) : null;
+    if (gunSonu) {
+      const { msg, marka, parts } = gunSonu;
+      const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: recipients, ...msg, ...(parts?.attachments.length ? { attachments: parts.attachments } : {}), subject: `[Deneme] ${msg.subject}` });
+      return denemeSonucu(res, recipients, dropped);
+    }
+    // Mağazanın kasası hep AsilPOS'tur: kayıtlı rapor gerçek e-postanın kurucusuyla, örnek eski kasasız, yemek kartsız ve
+    // yazarkasasız. Kafede aşağıdaki biçim
+    const magaza = isTuruOf(branches.find((b) => b.id === till)?.businessType) === "perakende";
+    if (magaza && last) {
+      const [row] = await getDb().select().from(s.cashReports).where(eq(s.cashReports.id, last.id)).limit(1);
+      if (row) {
+        const { msg, marka } = await raporIletisi(row);
+        const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: recipients, ...msg, subject: `[Deneme] ${msg.subject}` });
+        return denemeSonucu(res, recipients, dropped);
+      }
+    }
     const sample: CashReportFields = last ?? {
       date: businessDate(),
       zNo: "0001",
@@ -380,17 +403,39 @@ export async function sendCashTestEmail(branchId?: string | null) {
       okcCard: 7_000,
       okcMealCard: 500,
       okcOther: 0,
+      ...(magaza ? MAGAZA_ORNEGI : {}),
     };
     // Son rapor birden çok kasa açıkken şubesiyle (gerçek e-postadaki gibi konuda ve "Panelde aç"ta)
-    const branch = last ? namedTill(branches, last.branchId) : null;
+    const branch = last ? namedTill(branches, last.branchId) : magaza ? namedTill(branches, till) : null;
     // Kartın şubesinin para birimiyle (Kenya'da KES; örnek raporun rakamları da o birimde okunur)
     const marka = epostaMarkasiOf(branches, till);
-    const msg = renderCashReport(sample, { by: last?.submittedByName ?? "Örnek", revision: 1, submittedAt: new Date(), para: subeninParasi(branches, till), branch, marka }); // dil-sabit: örnek raporun verisi (e-posta Türkçe)
-    const notify = await loadNotifySettings();
+    const msg = renderCashReport(sample, { by: last?.submittedByName ?? "Örnek", revision: 1, submittedAt: new Date(), para: subeninParasi(branches, till), kasa: magaza ? "AsilPOS" : undefined, branch, marka }); // dil-sabit: örnek raporun verisi (e-posta Türkçe)
     const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: recipients, ...msg, subject: `[Deneme] ${msg.subject}` });
-    if (!res.ok) throw new UserError(ikiDilde((dil) => epostaNedeni(res.error, dil)));
-    return { to: recipients.length, skipped: dropped.length ? droppedListText(dropped, await istekDili()) : null };
+    return denemeSonucu(res, recipients, dropped);
   });
+}
+
+/** Örnek raporun mağazada değişen alanları: yemek kartı, banka POS'u ve yazarkasa yok; kart toplamı tamamlar */
+const MAGAZA_ORNEGI = {
+  card: 7_500,
+  mealCard: 0,
+  cashOutNote: "kargo", // dil-sabit: örnek raporun verisi (e-posta Türkçe)
+  bankPos: null,
+  okcZNo: null,
+  okcReceipts: null,
+  okcTotal: null,
+  okcVatTotal: null,
+  okcVat: null,
+  okcCash: null,
+  okcCard: null,
+  okcMealCard: null,
+  okcOther: null,
+} satisfies Partial<CashReportFields>;
+
+/** Deneme e-postasının ekrandaki sonucu: kaç adrese gitti, kim düştü; gitmediyse nedeni */
+async function denemeSonucu(res: SendResult, recipients: readonly string[], dropped: readonly DroppedRecipient[]) {
+  if (!res.ok) throw new UserError(ikiDilde((dil) => epostaNedeni(res.error, dil)));
+  return { to: recipients.length, skipped: dropped.length ? droppedListText(dropped, await istekDili()) : null };
 }
 
 /**

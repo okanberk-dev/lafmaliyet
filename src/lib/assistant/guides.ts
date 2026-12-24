@@ -807,6 +807,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     steps: [
       "Ayarlar › Şube ayarları (ya da Kasa › Rapor alıcıları kartı).",
       "Şubeyi açın; “Tuzla ile aynı”yı açık bırakın ya da kapatıp alıcıları ayrı düzenleyin › Kaydet; Deneme e-postası ile sınayın.",
+      "Son raporu AsilPOS yazdıysa deneme, gün sonu e-postasının aynısıdır; konusunda [Deneme] yazar.",
     ],
     actions: ["updateCashSettings", "sendCashTestEmail", "setBranchSettingLink"],
   },

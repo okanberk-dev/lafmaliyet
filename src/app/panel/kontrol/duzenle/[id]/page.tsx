@@ -15,6 +15,7 @@ import { listTitle, ortakListeSubesi, weekdaysText } from "@/lib/checklists";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { KAPSAM_METINLERI, kapsamliMi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
+import { selectedBranchRow } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadChecklistTemplate } from "@/server/data/checklists";
 import { istekDili, sayfaBasligi } from "@/server/dil";
@@ -38,12 +39,13 @@ export default function ChecklistTemplatePage(props: PageProps<"/panel/kontrol/d
 /** Başlık kişinin dilinde: içerik okunurken de görünür */
 async function DilliSayfa({ params }: PageProps<"/panel/kontrol/duzenle/[id]">) {
   const dil = await istekDili();
+  const isTuru = (await selectedBranchRow())?.businessType;
   const m = kontrolMetin(dil);
   return (
     <Suspense
       fallback={
         <>
-          <PageHeader path="/panel/kontrol/duzenle" title={m.liste2} description={m.yukleniyor} dil={dil} />
+          <PageHeader path="/panel/kontrol/duzenle" title={m.liste2} description={m.yukleniyor} dil={dil} isTuru={isTuru} />
           <PageSkeleton rows={6} />
         </>
       }
@@ -55,6 +57,7 @@ async function DilliSayfa({ params }: PageProps<"/panel/kontrol/duzenle/[id]">) 
 
 async function EditorContent({ params }: { params: PageProps<"/panel/kontrol/duzenle/[id]">["params"] }) {
   const dil = await istekDili();
+  const isTuru = (await selectedBranchRow())?.businessType;
   const m = kontrolMetin(dil);
   const me = await requireAdmin("sube");
   const { id } = await params;
@@ -83,6 +86,7 @@ async function EditorContent({ params }: { params: PageProps<"/panel/kontrol/duz
           </ButtonLink>
         }
         dil={dil}
+        isTuru={isTuru}
       />
       {!photos ? (
         <Notice

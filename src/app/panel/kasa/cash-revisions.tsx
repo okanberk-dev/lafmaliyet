@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { yazarDilinde } from "@/lib/asilpos/otomatik-not";
 import { changeLine, historyOf, stampTR, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
 import { genitive } from "@/lib/recipe-change";
 import { cn } from "@/lib/utils";
@@ -43,7 +44,7 @@ export function CashRevisions({
           <li key={e.revision} className="py-2">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span className="font-medium text-ink tabular">
-                {stampTR(e.at, dil)} · {e.by}
+                {stampTR(e.at, dil)} · {yazarDilinde(e.by, dil)}
                 {e.proposedBy ? m.cashRevisions.onerisi(genitive(e.proposedBy, dil)) : ""}
               </span>
               {e.late ? <Badge tone="amber">{m.cashRevisions.ertesiGun}</Badge> : null}
@@ -62,7 +63,7 @@ export function CashRevisions({
           </li>
         ))}
         <li className="py-2 text-[13px] text-ink-mute tabular">
-          {m.cashRevisions.ilkGonderim(stampTR(h.first.at, dil), h.first.by ? ` · ${h.first.by}` : "")}
+          {m.cashRevisions.ilkGonderim(stampTR(h.first.at, dil), h.first.by ? ` · ${yazarDilinde(h.first.by, dil)}` : "")}
         </li>
       </ol>
     </section>

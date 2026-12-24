@@ -10,6 +10,7 @@ import { asilposDiffsLine, type AsilposDiff } from "./asilpos/diffs";
 import { iadeTextLines, type IadeOzeti } from "./asilpos/iadeler";
 import { staffAutoNote } from "./asilpos/foto";
 import { BLIND_TEXT, blindNote } from "./asilpos/kor-kasa";
+import { yazarDilinde } from "./asilpos/otomatik-not";
 import { photoDiffText, type PhotoDiff } from "./photo-read/kasa";
 import { addDays, dayMonthTR, daysBetween, longDateTR, todayTR } from "./reminders";
 import { handedOverLine } from "./teslim";
@@ -421,7 +422,7 @@ export function revisionChanges(before: Partial<CashRevisionData>, after: Partia
       ? String(a ?? "").trim() === String(b ?? "").trim()
       : (a === null && b === null) || (a !== null && b !== null && Math.abs(Number(a) - Number(b)) < 0.005);
     if (same) continue;
-    const shown = (v: string | number | null) => (v === null || v === "" ? "—" : PLAIN_FIELDS.includes(key) ? String(v) : para.money(Number(v)));
+    const shown = (v: string | number | null) => (v === null || v === "" ? "—" : PLAIN_FIELDS.includes(key) ? (key === "countedByName" ? yazarDilinde(String(v), dil) : String(v)) : para.money(Number(v)));
     out.push({ key, label: changeLabels(dil)[key], from: quiet ? "" : shown(a), to: quiet ? "" : shown(b), sensitive: SENSITIVE.includes(key) });
   }
   return out;

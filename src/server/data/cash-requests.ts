@@ -35,7 +35,7 @@ import { closedDayCards, type ClosedDayCard } from "@/server/closed-days";
 import { lateBellRows, lateCards, type LateCard } from "@/server/data/cash-late";
 import { cashOutCards, type CashOutCard, type PhotoRemovalCard } from "@/server/data/cash-out-requests";
 import { cashOutsOn } from "@/server/data/cash-outs";
-import { nextReportAfter } from "@/server/data/cash-reports";
+import { nextReportAfter, otomatikCikisNotu, otomatikRaporu } from "@/server/data/cash-reports";
 import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
 import { istekKapsamda } from "@/server/kapsam-kosulu";
@@ -364,8 +364,9 @@ async function dayRequestCards(now: Date, dil: Dil): Promise<((CorrectionCard | 
     return d.success ? d.data.reportId : null;
   };
   const ids = [...new Set(rows.flatMap((r) => reportIdOf(r.payload) ?? []))];
-  const reports = ids.length ? await db.select().from(s.cashReports).where(inArray(s.cashReports.id, ids)) : [];
-  const byId = new Map(reports.map((r) => [r.id, r]));
+  const reports = ids.length ? await db.select({ rapor: s.cashReports, not: otomatikCikisNotu }).from(s.cashReports).leftJoin(s.asilposDayEnds, otomatikRaporu).where(inArray(s.cashReports.id, ids)) : [];
+  const byId = new Map(reports.map((r) => [r.rapor.id, r.rapor]));
+  const otomatikNot = new Map(reports.map((r) => [r.rapor.id, r.not]));
   const thisMonth = businessDate(now).slice(0, 7);
   const cards: ((CorrectionCard | DeleteCard) & { branchId: string })[] = [];
   for (const r of rows) {
@@ -418,7 +419,7 @@ async function dayRequestCards(now: Date, dil: Dil): Promise<((CorrectionCard | 
             // Öneriden sonra değişen alanlar da (yöneticinin arada yaptığı düzeltme: onayda korunur)
             ...revisionChanges(p.base, current.data, para, dil).map((c) => c.key),
             ...changes.map((c) => c.key),
-          ], para, dil)
+          ], para, dil, otomatikNot.get(report.id) ?? null)
         : null;
     let receipts: CorrectionCard["receipts"] = null;
     if (changes.some((c) => c.key === "cashOut")) {
@@ -446,11 +447,11 @@ async function dayRequestCards(now: Date, dil: Dil): Promise<((CorrectionCard | 
 }
 
 /** Üç sütunun satırları: öneri anı, şimdi ve onaydan sonra (yalnız herhangi birinde değişen alanlar, form sırasıyla) */
-function threeColumns(atProposal: CashRevisionData, now: CashRevisionData, after: CashRevisionData, keys: readonly FieldChange["key"][], para: ParaBicimi, dil: Dil): ThreeColRow[] {
+function threeColumns(atProposal: CashRevisionData, now: CashRevisionData, after: CashRevisionData, keys: readonly FieldChange["key"][], para: ParaBicimi, dil: Dil, otomatikNot: string | null): ThreeColRow[] {
   const wanted = new Set(keys);
   return (Object.keys(CHANGE_LABELS) as FieldChange["key"][])
     .filter((k) => wanted.has(k))
-    .map((k) => ({ label: changeLabels(dil)[k], atProposal: fieldValue(k, atProposal, para, dil), now: fieldValue(k, now, para, dil), after: fieldValue(k, after, para, dil) }));
+    .map((k) => ({ label: changeLabels(dil)[k], atProposal: fieldValue(k, atProposal, para, dil, otomatikNot), now: fieldValue(k, now, para, dil, otomatikNot), after: fieldValue(k, after, para, dil, otomatikNot) }));
 }
 
 // ---------------------------------------------------------------- Zil (yönetici)

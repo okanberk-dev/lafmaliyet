@@ -32,6 +32,7 @@ import { isPlayable, phase, sessionEnd, sessionStart, trClock, type KaraokeSessi
 import { asilposPhotoText, staffBeforeDayEndTextOf } from "@/lib/asilpos/foto";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import { kasaIc } from "@/lib/asilpos/kasa-adi";
+import { otomatikNotDilinde, yazarDilinde } from "@/lib/asilpos/otomatik-not";
 import { kasaName } from "@/lib/asilpos/switch";
 import { bugunMetin } from "@/lib/bugun-metin";
 import { bugunOrtakMetin } from "@/lib/bugun-ortak-metin";
@@ -139,6 +140,8 @@ export interface CashTill {
   noCount?: string[];
   /** Şubenin yazarkasası Tuzla'nın Beko'su (AsilPOS'un son gönderdiği okc tokenkablo): gün sonundan önceki metin Beko'yu söyler */
   beko?: boolean;
+  /** Türkiye'nin cihazları beklenmeyen şube (turkiyeCihaziOf): gün sonundan önceki metin fotoğraf istemez */
+  cihazsiz?: true;
   /** Şubenin iş türü, yalnız mağazada: kapalı gün metni "kafe" yerine "mağaza" der (src/lib/sube-tipi.ts isYeriMetni) */
   isTuru?: string;
   /** Şubenin AsilPOS'a geçiş günü (yalnız metinler); verilmezse DayFacts.asilposSwitch */
@@ -175,7 +178,7 @@ export interface DayFacts {
    * şube). `tills`: yalnız yönetici, "Tümü"de birden çok kasa açıkken her şubenin kasası; verilince kasa satırları şube
    * başına çıkar (tek şubede yok, satırlar bugünkü gibi)
    */
-  cash: { today: CashLite | null; yesterday: CashLite | null; firstDate: string | null; tills?: CashTill[]; noCount?: string[]; beko?: boolean; isTuru?: string } | null;
+  cash: { today: CashLite | null; yesterday: CashLite | null; firstDate: string | null; tills?: CashTill[]; noCount?: string[]; beko?: boolean; cihazsiz?: true; isTuru?: string } | null;
   /**
    * Yalnız personel: iş gününün zayi / ikram kayıtları (src/lib/waste.ts summarize özeti); `asilpos`: iş günü AsilPOS
    * günü (ürün ikramı AsilPOS'ta işaretlenir; yoksa ya da false bugünkü gibi)
@@ -389,18 +392,18 @@ function cashBadge(r: CashLite, para: ParaBicimi, dil: Dil): string {
 function cashDetail(r: CashLite, full: boolean, para: ParaBicimi, dil: Dil): string {
   const m = bugunMetin(dil);
   const flags = r.flags ?? [];
-  const parts = [`${r.submittedByName} · Z ${para.money(r.zTotal)}`];
+  const parts = [`${yazarDilinde(r.submittedByName, dil)} · Z ${para.money(r.zTotal)}`];
   if (full) parts.push(m.nakitTutar(para.money(r.cash)), m.kartTutar(para.money(r.card)));
   // Ertesi gün düzeltildiyse "güncellendi" ayrıca yazılmaz
   if (full && r.revision > 1 && !flags.includes(CASH_FLAGS.late)) parts.push(m.guncellendi);
   if (flags.length && diffKind(r.cashDiff) === "even") parts.push(diffText(r.cashDiff, para, dil));
   parts.push(...flags.map((f) => uyari(f, dil)));
-  if (full && r.note?.trim()) parts.push(m.not(clip(r.note.trim(), 120)));
+  if (full && r.note?.trim()) parts.push(m.not(clip(otomatikNotDilinde(r.note.trim(), dil), 120)));
   return parts.join(" · ");
 }
 
 /** Bir kasanın günleri (DayFacts.cash ya da "Tümü"de şubenin kasası CashTill) */
-type TillDays = Pick<CashTill, "today" | "yesterday" | "firstDate" | "closed" | "noCount" | "asilposSwitch" | "beko" | "isTuru">;
+type TillDays = Pick<CashTill, "today" | "yesterday" | "firstDate" | "closed" | "noCount" | "asilposSwitch" | "beko" | "cihazsiz" | "isTuru">;
 
 /** Kasanın günü AsilPOS günü mü (şubenin geçiş günü; verilmezse işletmenin olgusu) */
 const tillKasa = (f: DayFacts, till: TillDays | null, day: string) => kasaName(day, till?.asilposSwitch !== undefined ? till.asilposSwitch : (f.asilposSwitch ?? null));
@@ -528,10 +531,10 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null, para
  * Personelin akşam kasa satırı ve zili (src/server/bell/kasa.ts): ModPOS gününde Z raporu ModPOS'tan alınır; AsilPOS
  * gününde (geçiş gününden itibaren) AsilPOS'ta "Günü kapat" gün sonunu panele gönderir, form ondan dolar
  */
-export function eveningCashText(kasa: KasaName, beko?: boolean, dil: Dil = "tr"): string {
+export function eveningCashText(kasa: KasaName, cihaz?: boolean | "cihazsiz", dil: Dil = "tr"): string {
   const m = bugunMetin(dil);
   // AsilPOS gününde rapor AsilPOS'un gün sonundan kendiliğinden yazılır; personel rakam girmez (son denetim, 24 Kasım 2026)
-  return kasa === "AsilPOS" ? staffBeforeDayEndTextOf(beko, dil) : m.kapanistaEskiKasadanZ;
+  return kasa === "AsilPOS" ? staffBeforeDayEndTextOf(cihaz, dil) : m.kapanistaEskiKasadanZ;
 }
 
 /**
@@ -578,11 +581,11 @@ function cashTodayOf(f: DayFacts, c: DayContext, till: TillDays | null, para: Pa
   // Kör kasa (bulgu 0): AsilPOS gününde fark personele yazılmaz
   const diff = r?.blind ? "" : ` · ${diffText(r?.cashDiff ?? 0, para, dil)}`;
   if (r?.asilposPhoto === "done") return { key: "kasa", title, status: "done", badge: m.tamam, detail: dated(c, r.date, m.asilposGunSonu(asilposPhotoText(dil).done, diff)), href, action: m.raporuAc };
-  if (r) return { key: "kasa", title, status: "done", badge: m.gonderildi, detail: dated(c, r.date, m.gonderdi(r.submittedByName, diff)), href, action: m.raporuAc };
+  if (r) return { key: "kasa", title, status: "done", badge: m.gonderildi, detail: dated(c, r.date, m.gonderdi(yazarDilinde(r.submittedByName, dil), diff)), href, action: m.raporuAc };
   // Gün sonu geldi ama çekmece sayılmadı: "Günü kapat"a yeniden değil, AsilPOS'ta sayıma
   if (till.noCount?.includes(c.day)) return { key: "kasa", title, status: "todo", badge: m.sayimYok, detail: dated(c, c.day, bugunOrtakMetin(dil).sayimsizGun.personel), href, action: m.kasaRaporu };
   const kasa = tillKasa(f, till, c.day);
-  if (c.evening) return { key: "kasa", title, status: "todo", detail: dated(c, c.day, eveningCashText(kasa, till.beko, dil)), href: "/panel/kasa", action: kasa === "AsilPOS" ? m.kasaRaporu : m.raporuGir };
+  if (c.evening) return { key: "kasa", title, status: "todo", detail: dated(c, c.day, eveningCashText(kasa, till.cihazsiz ? "cihazsiz" : till.beko, dil)), href: "/panel/kasa", action: kasa === "AsilPOS" ? m.kasaRaporu : m.raporuGir };
   const later = kasa === "AsilPOS" ? m.kapanistaAsilposTaGunu : m.kapanistaGirilirZRaporu;
   return { key: "kasa", title, status: "later", badge: m.aksam, detail: later, href: "/panel/kasa", action: m.kasaRaporu };
 }
