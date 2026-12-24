@@ -393,6 +393,33 @@ describe("denemenin devrinde depo bölümleri, veritabanında", { skip: !SERVER_
     assert.deepEqual(await ayrilmayanlar(ilk), []);
   });
 
+  test("deneme belgelerinin arasında gerçek belge varken bölünmüş mesaj, parçalar hangi sırada gelirse gelsin tek mesajla aynıdır", async () => {
+    const araya: [string, Adim, boolean][] = [
+      ["bölümsüz çıkış", cik("arka", ["bej", 3, null]), true],
+      ["Mağaza'ya transfer", tr("arka", null, ["bej", 3, "A1"]), true],
+      ["bölümsüz sayım", say("arka", [["bej", 4, null]]), true],
+      ["adlı bölüme mal kabul", mk("arka", ["havlu", 2, "A2"]), true],
+      ["bölümsüz mal kabul", mk("arka", ["havlu", 2, null]), false],
+    ];
+    const bolunusler = [[[0, 1, 2]], [[0], [1], [2]], [[2], [1], [0]], [[1], [2], [0]], [[2], [0, 1]], [[1, 2], [0]]];
+    for (const [ne, adim, kapanir] of araya) {
+      for (const parcalar of bolunusler) {
+        await temizle();
+        const deneme = await gir("deneme", mk("arka", ["bej", 10, "A1"]), true);
+        const gercek = await gir("deneme", adim, false);
+        deneme.push(...(await girHepsi("deneme", [mk("arka", ["gri", 5, "A2"]), tr("arka", "ust", ["gri", 2, "U1"])], true)));
+        const belgeler = await anli(deneme);
+        const ilk = await sonGecmis();
+        for (const p of parcalar) assert.equal((await gecis(mesaj(p.map((i) => belgeler[i])))).gercek, p.length);
+        const ad = `${ne} ${JSON.stringify(parcalar)}`;
+        // Öbür depo her durumda ayrılır; kapanan depoda yalnız gerçek belgenin kendi satırı durur
+        const arka = kapanir ? [] : ["0 A1 bej 10", "1 A2 gri 5", "2 A2 gri -2"];
+        assert.deepEqual(await defter("deneme", [...deneme, ...gercek]), [...arka, "2 U1 gri 2", ...(ne === "adlı bölüme mal kabul" ? ["3 A2 havlu 2"] : [])], ad);
+        assert.equal((await ayrilmayanlar(ilk)).length, kapanir ? 1 : 0, ad);
+      }
+    }
+  });
+
   test("iki parça arasındaki gerçek sayım sonraki parçanın malını sıfırladıysa o mal bölümüne yazılmaz", async () => {
     const ids = await girHepsi("deneme", [mk("arka", ["gri", 5, "A1"]), mk("arka", ["bej", 3, "A2"])], true);
     const belgeler = await anli(ids);

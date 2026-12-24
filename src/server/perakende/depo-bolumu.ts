@@ -574,7 +574,10 @@ export async function devriBolumlereAyir(tx: Tx, kim: { id: number | null; name:
 /**
  * Devrin dışından dokunulmuş depolar: bölümlerinde başka belgenin ya da taşımanın satırı var, ya da devrin o depodaki ilk
  * belgesinden sonra başka bir gerçek belge oradan mal almış ya da orayı saymış. İkincisi bölümler henüz boşken satır yazmaz, oysa
- * canlıda bölümleri değiştirirdi. Bölümsüz giren mal ve devrin ilk belgesinden önceki belge bölümlere dokunmaz. Devrin belgeleri yazılmış olmalı
+ * canlıda bölümleri değiştirirdi. Bölümsüz giren mal ve devrin ilk belgesinden önceki belge bölümlere dokunmaz. Devrin belgeleri yazılmış olmalı.
+ *
+ * Kasanın hâlâ denemede duran uygulanmış belgesi de devrin belgesi sayılır: mesajın sonraki parçasıyla gelebilir, depo ilk parçada
+ * kapanmazsa sonuç parçaların sırasına bağlı kalırdı. Hiç devralınmayacaksa da depo ayrılmaz: panel ikisini ayırt edemez
  */
 async function disaridanDokunulan(tx: Tx, subeId: string, devir: { kasa: string; an: Date }, depoIds: readonly number[]): Promise<Set<number>> {
   const t = s.magazaDepoBolumleri;
@@ -599,7 +602,8 @@ async function disaridanDokunulan(tx: Tx, subeId: string, devir: { kasa: string;
         eq(c.durum, "uygulandi"),
         eq(c.egitim, false),
         devirDisi,
-        sql`exists (select 1 from ${c} d where d.branch_id = ${subeId} and d.durum = 'uygulandi' and d.gercek_oldu_at = ${an}::timestamptz and d.kasa_kimligi = ${devir.kasa}
+        sql`exists (select 1 from ${c} d where d.branch_id = ${subeId} and d.durum = 'uygulandi'
+          and ((d.gercek_oldu_at = ${an}::timestamptz and d.kasa_kimligi = ${devir.kasa}) or (d.egitim and coalesce(d.kasa_kimligi, ${devir.kasa}) = ${devir.kasa}))
           and (d.depo_id = ${c.depoId} or d.hedef_depo_id = ${c.depoId}) and (d.uygulandi_at, d.id) < (${c.uygulandiAt}, ${c.id}))`,
       ),
     );

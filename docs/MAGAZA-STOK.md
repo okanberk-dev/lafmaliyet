@@ -1465,7 +1465,8 @@ sayılır.
   - Depoya devrin dışından dokunulmuşsa o depoda ayrım yapılmaz (`disaridanDokunulan`). İki hâli vardır: bölümlerinde başka belgenin
     satırı var (deneme bittikten sonra girilen gerçek mal kabul gibi), ya da devrin o depodaki ilk belgesinden sonra gerçek bir çıkış,
     transfer ya da sayım oradan mal almış ya da orayı saymış. İkincisi bölümler boşken satır yazmaz ama malın yerini değiştirmiştir.
-    Bölümsüz giren mal ve denemeden önceki belge ayrımı durdurmaz.
+    Bölümsüz giren mal ve denemeden önceki belge ayrımı durdurmaz. "İlk belge" aranırken kasanın hâlâ denemede duran uygulanmış
+    belgesi de sayılır: bölünmüş mesajın sonraki parçasıyla gelebilir, depo parçaların sırasından bağımsız kapanır.
     Yazılmış olan yerinde kalır, ayrılmayanın etkisi "Bölümsüz"de görünür (eksi de olabilir), işlem geçmişine depo başına devirde bir
     kez "Deneme malları bölümlere tam ayrılmadı" düşer; işlenmeyen düzeltmede de. Depo bölüm bölüm sayılınca oturur. Öbür depolar
     ayrılır; transferin iki ucu birbirinden bağımsızdır.
