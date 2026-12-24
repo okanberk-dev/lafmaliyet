@@ -232,7 +232,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-stok-listesi="">
           {veri.satirlar.map((x) => (
-            <Satir key={x.id} x={x} b={b} esik={suzgec === "az" || x.azEsigi !== veri.azVarsayilani.esik} />
+            <Satir key={x.id} x={x} b={b} esik={suzgec === "az" || x.azEsigi !== veri.azVarsayilani.esik} bolumsuz={bolum?.secili === null} />
           ))}
         </ul>
       )}
@@ -266,9 +266,9 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
 
 /**
  * Bir ürünün satırı: ad (ya da bilinmeyen ürün), rozetler, nitelikler ve kodlar; miktar ve durum; az kalan süzgecinde ve eşiği
- * mağazanınkinden farklı üründe geçen eşik (`esik`); yöneticide değer
+ * mağazanınkinden farklı üründe geçen eşik (`esik`); yöneticide değer. `bolumsuz`: miktar Bölümsüz'ünkidir, eksiyse çözümü yazar
  */
-function Satir({ x, b, esik }: { x: StokOzetiSatiri; b: Bicim; esik: boolean }) {
+function Satir({ x, b, esik, bolumsuz }: { x: StokOzetiSatiri; b: Bicim; esik: boolean; bolumsuz: boolean }) {
   const m = stokOzetiMetinleri(b.dil);
   const nitelik = niteliklerOzeti(x.nitelikler);
   return (
@@ -295,6 +295,8 @@ function Satir({ x, b, esik }: { x: StokOzetiSatiri; b: Bicim; esik: boolean }) 
             <BolumPaylari paylar={x.bolumler} dil={b.dil} yerel={b.yerel} />
             <EksiBolumsuzNotu paylar={x.bolumler} dil={b.dil} />
           </span>
+        ) : bolumsuz ? (
+          <EksiBolumsuzNotu paylar={[{ id: null, ad: "", arsiv: false, miktar: x.miktar }]} dil={b.dil} />
         ) : null}
       </span>
       <span className="flex flex-col items-end gap-1 text-right">

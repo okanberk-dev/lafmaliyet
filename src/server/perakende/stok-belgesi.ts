@@ -2491,8 +2491,9 @@ export async function farkListesi(
       : (db.select(hafifAlanlar).from(sr).where(eq(sr.belgeId, b.id)) as Promise<(OnaySatiri & { urunId: number; uygulanmadi: string | null; maliyet?: number | null })[]>),
     // İki kez sayılmış olabilir: bölümü yazılmış, geri alınmamış okutmaların (ürün, bölüm, cihaz) üçlüleri
     db
-      .selectDistinct({ urunId: o.urunId, bolum: o.bolum, bolumId: o.bolumId, cihaz: o.cihaz })
+      .selectDistinct({ urunId: o.urunId, bolum: o.bolum, bolumId: o.bolumId, bolumAdi: s.magazaDepoBolumleri.ad, cihaz: o.cihaz })
       .from(o)
+      .leftJoin(s.magazaDepoBolumleri, eq(s.magazaDepoBolumleri.id, o.bolumId))
       .where(and(eq(o.belgeId, b.id), sql`${o.urunId} is not null`, sql`${o.bolum} is not null`, isNull(o.geriAlinan), sql`not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id)`)),
     db
       .select({ barkod: sql<string>`coalesce(${o.barkodNorm}, ${o.barkod})`, adet: sql<string>`sum(${o.adet})`, okutma: sql<number>`count(*) filter (where ${o.geriAlinan} is null)::int` })
@@ -2501,7 +2502,7 @@ export async function farkListesi(
       .groupBy(sql`coalesce(${o.barkodNorm}, ${o.barkod})`)
       .orderBy(sql`coalesce(${o.barkodNorm}, ${o.barkod})`),
   ]);
-  const ikiKez = ikiKezSayilmisOlabilir(bolumlu.map((x) => ({ urunId: x.urunId!, bolum: x.bolum, bolumId: x.bolumId, cihaz: x.cihaz })));
+  const ikiKez = ikiKezSayilmisOlabilir(bolumlu.map((x) => ({ ...x, urunId: x.urunId! })));
   const ikiKezSet = new Set(ikiKez);
   const bilinmeyenler = bilinmeyenHam.map((x) => ({ barkod: x.barkod, sayilan: Number(x.adet), okutma: x.okutma })).filter((x) => x.sayilan !== 0);
   const oz = farkOzeti(hafif, (b.sayilmayanlar as SayilmayanlarKarari | null) ?? null);

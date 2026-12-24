@@ -288,9 +288,19 @@ function BolumSorulari({ belgeId, dil, sorular, disabled, onBolum }: { belgeId: 
               {x.bolumler.map((b) => {
                 const secili = yanit.get(x.urunId)?.bolumId === b.id;
                 return (
-                  <Button key={b.id} type="button" variant={secili ? "primary" : "secondary"} size="lg" aria-pressed={secili} disabled={bekliyor || disabled} onClick={() => sec(x.urunId, b.id)} data-bolum-yanit-secenegi={b.id}>
+                  <Button
+                    key={b.id}
+                    type="button"
+                    variant={secili ? "primary" : "secondary"}
+                    size="lg"
+                    className="h-auto min-h-11 max-w-full rounded-card py-2 text-left whitespace-normal"
+                    aria-pressed={secili}
+                    disabled={bekliyor || disabled}
+                    onClick={() => sec(x.urunId, b.id)}
+                    data-bolum-yanit-secenegi={b.id}
+                  >
                     {secili ? <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /> : null}
-                    {b.ad}
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{b.ad}</span>
                   </Button>
                 );
               })}

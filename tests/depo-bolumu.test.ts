@@ -26,6 +26,7 @@ import {
   bosalacakBolumler,
   depoBolumDagilimi,
   depoUrunleri,
+  eklenemeyenlerdenCikar,
   okutmaBolumuSemasi,
   okutmaDeposu,
   sonBolumEkle,
@@ -35,7 +36,9 @@ import {
   type BolumStogu,
 } from "../src/lib/perakende/depo-bolumu";
 import { bolumDagilimiMetni, DEPO_BOLUMU_HATA_KODLARI, depoBolumuMetinleri, depoBolumuHataKodu, depoBolumuHatasi } from "../src/lib/perakende/depo-bolumu-metin";
+import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { DEPO_KAPALI } from "../src/lib/perakende/ic-depo";
+import { icDepoMetinleri } from "../src/lib/perakende/ic-depo-metin";
 import { belgeSemaHatasi } from "../src/lib/perakende/stok-belgesi";
 
 const hataOf = (r: { success: boolean; error?: unknown }) => (r.success ? null : belgeSemaHatasi(r.error as never));
@@ -55,6 +58,13 @@ test("ad: kırpılır, 1-40 karakter, yazdırılabilir; Bölümsüz ve No sectio
   for (const ad of ["Bölümsüz", "BÖLÜMSÜZ", "bölümsüz", "No section", "NO SECTION", "no  section"]) assert.equal(hataOf(bolumKaydetSemasi.safeParse({ ad })), BOLUM_AD_AYRILMIS, ad);
   for (const id of [0, -1, 1.5, "3"]) assert.equal(hataOf(bolumKaydetSemasi.safeParse({ id, ad: "Raf" })), BOLUM_YOK, String(id));
   assert.equal(hataOf(bolumKaydetSemasi.safeParse({ ad: "Raf", miktar: 3 })), "Tanınmayan alan: miktar");
+});
+
+test("eklenemeyen adlar: yeniden denenen ya da eklenen ad listeden çıkar, ötekiler kalır; adsız satır her denemede çıkar", () => {
+  const l = ["Raf A1", "Raf A2", "", "Raf A3"].map((ad) => ({ ad, metin: "Kaydedilemedi" }));
+  assert.deepEqual(eklenemeyenlerdenCikar(l, " raf  a1 ").map((x) => x.ad), ["Raf A2", "Raf A3"]);
+  assert.deepEqual(eklenemeyenlerdenCikar(l, "Raf B1").map((x) => x.ad), ["Raf A1", "Raf A2", "Raf A3"]);
+  assert.deepEqual(eklenemeyenlerdenCikar(l, "").map((x) => x.ad), ["Raf A1", "Raf A2", "Raf A3"]);
 });
 
 test("sıra sayıları sayı olarak okur; son kullanılanlar en çok üç ve en yenisi önce", () => {
@@ -140,8 +150,8 @@ test("sayım: bölümüyle sayılan ürünün bütün bölümleri sayılana dön
   assert.deepEqual(say(5, [ok(null, 5)], [st(10, 3), st(11, 2)]), []);
 });
 
-test("sayım sürerken çıkan mal: bölümler kasanın bildirdiği miktarı aşarsa ve ürün tek bölümdeyse fazlası oradan düşer", () => {
-  const say = (bakiye: number | undefined, okutmalar: BolumOkutmasi[], stok: BolumStogu[], ek: { adet?: number; sifir?: boolean } = {}) =>
+test("sayım sürerken çıkan mal: bölümler kasanın bildirdiği miktarı aşarsa ve ürün tek bölümdeyse, çıkışın bölümünden düşemeyen kadarı oradan düşer", () => {
+  const say = (bakiye: number | undefined, okutmalar: BolumOkutmasi[], stok: BolumStogu[], ek: { adet?: number; sifir?: boolean; dusemeyen?: number } = {}) =>
     kisa(
       belgeBolumHareketleri({
         yon: "sayim",
@@ -150,8 +160,12 @@ test("sayım sürerken çıkan mal: bölümler kasanın bildirdiği miktarı aş
         okutmalar,
         stok,
         bakiye: new Map(bakiye === undefined ? [] : [[1, bakiye]]),
+        dusemeyen: new Map([[1, ek.dusemeyen ?? 99]]),
       }),
     );
+  // Çıkışın bildirimi henüz gelmediyse ("düşemeyen" yok) sayım düşmez: o bildirim kendisi düşer
+  assert.deepEqual(say(2, [ok(10, 5)], [], { dusemeyen: 0 }), [[10, 5]]);
+  assert.deepEqual(say(1, [ok(10, 5)], [], { dusemeyen: 3 }), [[10, 2]], "yalnız bildirimi gelen çıkış kadar");
   // İlk yerleştirme: 5'i raf 10'da sayıldı, o sırada 3'ü çıktı (defterde bölüm henüz boştu)
   assert.deepEqual(say(2, [ok(10, 5)], []), [[10, 2]]);
   assert.deepEqual(say(0, [ok(10, 5)], []), [], "hepsi çıktıysa satır yazılmaz");
@@ -352,6 +366,19 @@ test("hata cümleleri: her kodun iki dilde metni var, cümle koda döner, nokta 
   }
   assert.equal(depoBolumuHataKodu("başka"), null);
   assert.notEqual(depoBolumuHatasi("en", DEPO_KAPALI), DEPO_KAPALI, "depo cümlesi de çevrilir");
+  // Bölümün olmayan cümle de ekranın dilinde: eylem kişinin dilinde döner, ekran şubenin dilindedir
+  const ortak = [
+    [magazaHata.tr.belge.kapali, magazaHata.en.belge.kapali],
+    [magazaHata.tr.belge.yetkiYok, magazaHata.en.belge.yetkiYok],
+    [magazaHata.tr.belge.onayYok, magazaHata.en.belge.onayYok],
+  ];
+  for (const [t, e] of ortak) {
+    assert.notEqual(t, e);
+    for (const x of [t, e]) assert.deepEqual([depoBolumuHatasi("en", x), depoBolumuHatasi("tr", x)], [e, t]);
+  }
+  assert.equal(depoBolumuHatasi("en", "Tanınmayan cümle"), icDepoMetinleri("en").genelHata, "tanınmayan cümle İngilizce ekranda Türkçe yazılmaz");
+  assert.equal(depoBolumuHatasi("tr", "Tanınmayan cümle"), "Tanınmayan cümle");
+  assert.equal(depoBolumuHatasi("tr", ""), icDepoMetinleri("tr").genelHata);
   assert.equal(en.sayim.bosalacak("Raf A2", 1, 1), "Raf A2: 1 product, 1 piece will be set to zero");
   assert.equal(tr.belge.onay("Raf A1", 14, "Raf A2"), "Bu belgede Raf A1 ile okutulan 14 ürün Raf A2 bölümüne alınır");
 });

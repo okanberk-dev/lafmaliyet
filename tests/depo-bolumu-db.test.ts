@@ -58,7 +58,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
   let oz: typeof import("../src/server/perakende/stok-ozeti");
   const kisi = {} as Record<"ana" | "mudur" | "personel" | "mombasaMuduru", Kisi>;
   const urun = { bej: 0, gri: 0, havlu: 0, mombasa: 0 };
-  const depo = { arka: 0, ust: 0, bos: 0, ilk: 0, mombasa: 0 };
+  const depo = { arka: 0, ust: 0, bos: 0, ilk: 0, gec: 0, mombasa: 0 };
   const bolum = { a1: 0, a2: 0, a10: 0, ust: 0, mombasa: 0 };
 
   before(async () => {
@@ -143,7 +143,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
   const kasada = new Map<string, number>();
   const miktar = (yer: number, urunId: number) => kasada.get(`${yer}:${urunId}`) ?? 0;
   const ekle = (yer: number, urunId: number, n: number) => kasada.set(`${yer}:${urunId}`, miktar(yer, urunId) + n);
-  const depolar = () => [depo.arka, depo.ust, depo.bos, depo.ilk];
+  const depolar = () => [depo.arka, depo.ust, depo.bos, depo.ilk, depo.gec].filter(Boolean);
   const toplam = (urunId: number) => [0, ...depolar()].reduce((t, x) => t + miktar(x, urunId), 0);
   const ozetYaz = async () => {
     const ids = [urun.bej, urun.gri, urun.havlu];
@@ -154,8 +154,8 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
       .values({ branchId: "nairobi", egitim: false, an: new Date("2026-12-20T09:00:00Z"), neden: "belge", bakiyeler, depoBakiyeleri, kasaKimligi: KASA, anahtar: randomUUID() })
       .onConflictDoUpdate({ target: [s.magazaStokOzetleri.branchId, s.magazaStokOzetleri.egitim], set: { bakiyeler, depoBakiyeleri } });
   };
-  /** Onaylı belgeyi kasa uygular: miktarları işler, dokunduğu çiftlerin yeni miktarını bildirir */
-  const uygula = async (id: number, ek: { egitim?: boolean; uygulanmayan?: [number, string][]; fazladan?: [number, number][]; sonra?: number } = {}) => {
+  /** Onaylı belgeyi kasa uygular: miktarları işler, dokunduğu çiftlerin yeni miktarını bildirir (`yolda`: bildirim henüz gelmedi) */
+  const uygula = async (id: number, ek: { yolda?: boolean; egitim?: boolean; uygulanmayan?: [number, string][]; fazladan?: [number, number][]; sonra?: number } = {}) => {
     const x = await belgeOku(id);
     const sr = s.magazaStokBelgeSatirlari;
     const satirlar = await db.select().from(sr).where(eq(sr.belgeId, id)).orderBy(asc(sr.urunId));
@@ -194,7 +194,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
       depoBakiyeleri: [...cift.values()].map(([yer, u]) => [yer, u, miktar(yer, u)] as [number, number, number]),
       anahtar: randomUUID(),
     };
-    await b.kasaUygulandiYaz("nairobi", bildirim, db);
+    if (!ek.yolda) await b.kasaUygulandiYaz("nairobi", bildirim, db);
     return bildirim;
   };
   /** Bölümlerin stoğu: { bölüm: miktar }, "yok" Bölümsüz; Ürün bul'un, stok özetinin ve bölüm listesinin aynı sayıyı verdiği denetlenir */
@@ -640,10 +640,38 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     const yeniRaf1 = await yeniBolum("Raf 1");
     await okut(kisi.mudur, x, urun.bej, 5, r2, "telefon-wanjiru-1");
     await okut(kisi.mudur, x, urun.gri, 2, yeniRaf1, "telefon-wanjiru-1");
+    // Bölümleri bilmeyen eski sayfa yalnız adı yazar: o üründe tek bölümün adıysa aynı bölümdür
+    await okut(kisi.personel, x, urun.havlu, 7, r1);
+    const an = new Date().toISOString();
+    await b.okutmalariYaz(kisi.mudur, x, { cihaz: "telefon-eski-1", cihazAdi: "Zebra 2", gonderim: an, olaylar: [{ id: randomUUID(), zaman: an, adet: 7, urunId: urun.havlu, bolum: "dolap 1" }] }, db);
     await sayimiGonder(x);
     const iki = await b.farkListesi(kisi.mudur, x, "nairobi", {}, db);
-    assert.deepEqual(new Map(iki.satirlar.filter((z) => !z.sayilmadi).map((z) => [z.urunId, z.ikiKez])), new Map([[urun.bej, true], [urun.gri, false]]));
+    assert.deepEqual(new Map(iki.satirlar.filter((z) => !z.sayilmadi).map((z) => [z.urunId, z.ikiKez])), new Map([[urun.bej, true], [urun.gri, false], [urun.havlu, true]]));
     await b.belgeyiIptalEt(kisi.mudur, x, "Yeniden sayılacak", db);
+  });
+
+  test("sayım sürerken çıkan mal: çıkışın bildirimi sayımınkinden sonra gelirse bölümden bir kez düşer", async () => {
+    depo.gec = (await d.depoKaydet(kisi.ana, "nairobi", { ad: "Geç depo" }, db)).id;
+    const r1 = (await y.bolumKaydet(kisi.mudur, "nairobi", depo.gec, { ad: "Raf 1" }, db)).id;
+    const mk = await malKabul(depo.gec);
+    for (const u of [urun.bej, urun.gri]) await okut(kisi.personel, mk, u, 5, u === urun.bej ? r1 : null);
+    await tamamlaUygula(mk);
+    const say = (await b.belgeAc(kisi.personel, "nairobi", { tur: "sayim", kapsam: "tam", depo: depo.gec }, db)).id;
+    for (const u of mallar().slice(0, 2)) await okut(kisi.personel, say, u, 5, r1);
+    // Bej'in çıkışı ile gri'nin ikinci çıkışının bildirimi yolda; gri'nin ilk çıkışınınki sayımdan önce gelir
+    const cik = async (u: number, n: number, yolda: boolean) => {
+      const id = await cikis(depo.gec);
+      await okut(kisi.mudur, id, u, n, r1);
+      return tamamlaUygula(id, { yolda });
+    };
+    const bejGec = await cik(urun.bej, 3, true);
+    await cik(urun.gri, 1, false);
+    const griGec = await cik(urun.gri, 2, true);
+    await sayimiGonder(say);
+    await onaylaUygula(say, "degistirme", { sonra: -3 });
+    assert.deepEqual([await dagilim(depo.gec, urun.bej), await dagilim(depo.gec, urun.gri)], [{ "Raf 1": 5, yok: -3 }, { "Raf 1": 4, yok: -2 }], "yolda olan çıkış kadarı henüz düşmedi");
+    for (const g of [bejGec, griGec]) await b.kasaUygulandiYaz("nairobi", g, db);
+    assert.deepEqual([await dagilim(depo.gec, urun.bej), await dagilim(depo.gec, urun.gri)], [{ "Raf 1": 2 }, { "Raf 1": 2 }]);
   });
 
   test("bölümü olan mağaza kalıcı silinmez sayılır", async () => {

@@ -73,6 +73,17 @@ export function sonBolumlerUste<T extends { id: number }>(liste: readonly T[], s
   return { sonlar: ust, oteki: liste.filter((b) => !ust.includes(b)) };
 }
 
+/** Bölüm sayfasında kaydedilemeyen ad ve nedeni */
+export interface EklenemeyenBolum {
+  ad: string;
+  metin: string;
+}
+
+/** Yeniden denenen ya da eklenen ad listeden çıkar, ötekiler kalır: kaybolmaz. Adsız satır (boş kutuyla Enter) her denemede çıkar */
+export function eklenemeyenlerdenCikar(liste: readonly EklenemeyenBolum[], ad: string): EklenemeyenBolum[] {
+  return liste.filter((x) => x.ad && !depoAdlariAyni(x.ad, metinYaz(ad)));
+}
+
 /** Son kullanılanlara ekle: başa gelir */
 export function sonBolumEkle(sonlar: readonly number[], id: number): number[] {
   return [id, ...sonlar.filter((x) => x !== id)].slice(0, SON_BOLUM_SAKLANAN);
@@ -177,7 +188,8 @@ export type BolumEtkisi =
     }
   /**
    * Depo sayımı: sayılan ürünler (t: satırın ilk okutması) ve "sıfırla" kararıyla sayılmayanlar (t: bitiş anı). `bakiye`: kasanın
-   * bildirdiği yeni miktar (bildirmediyse ürün yok)
+   * bildirdiği yeni miktar (bildirmediyse ürün yok). `dusemeyen`: t'den sonra uygulandığı bildirilmiş çıkışların bu deponun
+   * bölümlerinden düşemeyen adedi; bildirimi henüz gelmeyen çıkış girmez, kendi bildirimi düşer
    */
   | {
       yon: "sayim";
@@ -186,6 +198,7 @@ export type BolumEtkisi =
       okutmalar: readonly BolumOkutmasi[];
       stok: readonly BolumStogu[];
       bakiye?: ReadonlyMap<number, number>;
+      dusemeyen?: ReadonlyMap<number, number>;
     };
 
 function urunBolumAdetleri(okutmalar: readonly BolumOkutmasi[]): Map<number, Map<number | null, number>> {
@@ -266,10 +279,15 @@ export function belgeBolumHareketleri(e: BolumEtkisi): BolumHareketi[] {
   const bitir = (urunId: number, t: Date, bolumler: ReadonlyMap<number, BolumStogu>, sonra: Map<number, number>) => {
     for (const [bolumId, x] of bolumler) if (!sonra.has(bolumId)) sonra.set(bolumId, x.simdi);
     // Sayım sürerken çıkan mal defterde henüz bölümünde değildi: bölümler kasanın miktarını aşıyorsa ve ürün tek bölümdeyse
-    // fazlası oradan çıkmıştır; birden çoksa panel tahmin etmez (çıkışın kuralı)
+    // fazlası oradan çıkmıştır; birden çoksa panel tahmin etmez (çıkışın kuralı). En çok çıkışların düşemediği kadar: bildirimi
+    // yolda olan çıkış kendi adedini kendisi düşer
     const bakiye = e.bakiye?.get(urunId);
+    const dusemeyen = e.dusemeyen?.get(urunId) ?? 0;
     const dolu = [...sonra].filter(([, q]) => q > 0);
-    if (bakiye !== undefined && dolu.length === 1 && dolu[0][1] > bakiye) sonra.set(dolu[0][0], Math.max(0, bakiye));
+    if (bakiye !== undefined && dusemeyen > 0 && dolu.length === 1 && dolu[0][1] > bakiye) {
+      const [[bolumId, q]] = dolu;
+      sonra.set(bolumId, Math.max(0, bakiye, q - dusemeyen));
+    }
     for (const [bolumId, q] of sonra) yaz(bolumId, urunId, q - (bolumler.get(bolumId)?.simdi ?? 0), t);
   };
   for (const { urunId, adet, t } of e.sayilan) {

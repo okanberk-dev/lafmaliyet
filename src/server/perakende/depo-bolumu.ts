@@ -76,6 +76,7 @@ export interface DepoBolumu {
 export type BolumMiktarlari = Map<number, Map<number, Map<number, number>>>;
 
 const dizi = (l: readonly number[]) => `{${l.join(",")}}`;
+const anDizisi = (urunler: readonly number[], anlar: ReadonlyMap<number, Date>) => `{${urunler.map((u) => `"${anlar.get(u)!.toISOString()}"`).join(",")}}`;
 
 function bolumYetkisi(kisi: StokKisisi): void {
   if (!can(kisi.role, "stok.onay")) throw new UserError(BOLUM_YETKI_YOK);
@@ -385,7 +386,7 @@ export async function bolumStoklari(tx: Exec, bolumIds: readonly number[], anlar
   const rows = await tx
     .select({ bolumId: h.bolumId, urunId: h.urunId, simdi: sql<string>`sum(${h.miktar})`, oAn: sql<string>`coalesce(sum(${h.miktar}) filter (where ${h.an} <= x.t), 0)` })
     .from(h)
-    .innerJoin(sql`unnest(${dizi(urunler)}::int[], ${`{${urunler.map((u) => `"${anlar.get(u)!.toISOString()}"`).join(",")}}`}::timestamptz[]) as x(urun_id, t)`, sql`x.urun_id = ${h.urunId}`)
+    .innerJoin(sql`unnest(${dizi(urunler)}::int[], ${anDizisi(urunler, anlar)}::timestamptz[]) as x(urun_id, t)`, sql`x.urun_id = ${h.urunId}`)
     .where(sql`${h.bolumId} = any(${dizi(bolumIds)}::int[])`)
     .groupBy(h.bolumId, h.urunId);
   return rows.map((r) => ({ bolumId: r.bolumId, urunId: r.urunId, simdi: Number(r.simdi), oAn: Number(r.oAn) }));
@@ -394,6 +395,37 @@ export async function bolumStoklari(tx: Exec, bolumIds: readonly number[], anlar
 /** Sayılan ürünün anı: satırın ilk okutması; sonraki hareketler korunur (onaydaki "sıfırlanacak" uyarısı da bununla hesaplar) */
 export function sayilanAni(b: Pick<Belge, "bittiAt" | "onaylandiAt">, ilkOkutma: Date | null, simdi = new Date()): Date {
   return ilkOkutma ?? b.bittiAt ?? b.onaylandiAt ?? simdi;
+}
+
+/**
+ * Ürünlerin sayım anından (t) sonra depodan çıkıp bölümlerinden düşemeyen adedi: uygulandığı bildirilmiş çıkış ve transferlerin
+ * adedi eksi bölüm defterindeki düşüşleri. Belge t'den sonra onaylandıysa da t'den sonradır (kasanın saati geri kalabilir)
+ */
+async function dusemeyenCikislar(tx: Exec, b: Belge, bolumIds: readonly number[], anlar: ReadonlyMap<number, Date>): Promise<Map<number, number>> {
+  if (!anlar.size) return new Map();
+  const c = s.magazaStokBelgeleri;
+  const sr = s.magazaStokBelgeSatirlari;
+  const h = s.magazaStokBolumHareketleri;
+  const urunler = [...anlar.keys()];
+  const dusen = sql`coalesce((select sum(${h.miktar}) from ${h} where ${h.belgeId} = ${c.id} and ${h.urunId} = ${sr.urunId} and ${h.bolumId} = any(${dizi(bolumIds)}::int[])), 0)`;
+  const rows = await tx
+    .select({ urunId: sr.urunId, n: sql<string>`sum(${sr.sayilan} + ${dusen})` })
+    .from(c)
+    .innerJoin(sr, eq(sr.belgeId, c.id))
+    .innerJoin(sql`unnest(${dizi(urunler)}::int[], ${anDizisi(urunler, anlar)}::timestamptz[]) as x(urun_id, t)`, sql`x.urun_id = ${sr.urunId}`)
+    .where(
+      and(
+        eq(c.branchId, b.branchId),
+        eq(c.depoId, b.depoId!),
+        inArray(c.tur, ["cikis", "transfer"]),
+        eq(c.durum, "uygulandi"),
+        eq(c.egitim, false),
+        isNull(sr.uygulanmadi),
+        sql`greatest(${c.uygulandiAt}, ${c.onaylandiAt}) >= x.t`,
+      ),
+    )
+    .groupBy(sr.urunId);
+  return new Map(rows.map((r) => [r.urunId, Number(r.n)]));
 }
 
 /** Sayımın bölümlere etkisi: sayılan satırlar ve "sıfırla" kararıyla sayılmayan ürünler (docs/MAGAZA-STOK.md › Depo bölümleri) */
@@ -417,8 +449,10 @@ async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: r
     const kayitli = await tx.selectDistinct({ urunId: h.urunId }).from(h).where(sql`${h.bolumId} = any(${dizi(bolumIds)}::int[])`);
     sifirlanan = kayitli.filter((r) => !dokunulmaz.has(r.urunId) && (!kapsam || kapsam.has(r.urunId))).map((r) => ({ urunId: r.urunId, t: bitti }));
   }
-  const stok = await bolumStoklari(tx, bolumIds, new Map([...sifirlanan, ...sayilan].map((x) => [x.urunId, x.t])));
-  return belgeBolumHareketleri({ yon: "sayim", sayilan, sifirlanan, okutmalar, stok, bakiye });
+  const anlar = new Map([...sifirlanan, ...sayilan].map((x) => [x.urunId, x.t]));
+  const stok = await bolumStoklari(tx, bolumIds, anlar);
+  const dusemeyen = await dusemeyenCikislar(tx, b, bolumIds, anlar);
+  return belgeBolumHareketleri({ yon: "sayim", sayilan, sifirlanan, okutmalar, stok, bakiye, dusemeyen });
 }
 
 /**

@@ -6,6 +6,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
+import { ingilizceIletiMi } from "../dil/hata";
 import { katalog } from "../dil/katalog";
 import {
   BOLUM_ACIK_BELGE,
@@ -21,7 +22,7 @@ import {
   BOLUM_YOK,
   type BolumPayi,
 } from "./depo-bolumu";
-import { magazaHata, turkceHata } from "./hata-metin";
+import { magazaHata, magazaIngilizcesi, turkceHata } from "./hata-metin";
 import { depoHataKodu, icDepoMetinleri } from "./ic-depo-metin";
 
 export const DEPO_BOLUMU_HATA_KODLARI = [
@@ -58,13 +59,19 @@ export function depoBolumuHataKodu(metin: string | null | undefined): DepoBolumu
   return KOD_BY_METIN.get(turkceHata(metin)) ?? null;
 }
 
-/** Bölüm ekranının hata metni: bölüm ya da depo cümlesi şubenin dilinde, tanınmayan cümle olduğu gibi */
+/**
+ * Bölüm ekranının hata metni, şubenin dilinde: eylem cümleyi isteğin dilinde döndürür, ekran başka dilde olabilir. Bölüm ya da depo
+ * cümlesi kendi metniyle, ötekiler (belgenin, oturumun) hata kataloglarından; İngilizce ekranda tanınmayan cümle genel cümledir
+ */
 export function depoBolumuHatasi(dil: string | null | undefined, metin: string | null | undefined): string {
   const b = depoBolumuHataKodu(metin);
   if (b) return depoBolumuMetinleri(dil).hata[b];
   const d = depoHataKodu(metin);
   if (d) return icDepoMetinleri(dil).hata[d];
-  return metin || icDepoMetinleri(dil).genelHata;
+  const genel = icDepoMetinleri(dil).genelHata;
+  if (!metin) return genel;
+  if (dil !== "en") return turkceHata(metin);
+  return magazaIngilizcesi(metin) ?? (ingilizceIletiMi(metin) ? metin : genel);
 }
 
 const tr = (n: number) => n.toLocaleString("tr-TR");
@@ -97,6 +104,9 @@ export interface DepoBolumuMetinleri {
   /** Depo listesindeki bağlantı */
   baglanti: (n: number) => string;
   sinir: (n: number, enCok: number) => string;
+  /** Eklenemeyen adlar: hepsini yeniden dene, birini listeden çıkar */
+  yenidenDene: string;
+  listedenCikar: (ad: string) => string;
   urunAdet: (urun: number, adet: number) => string;
   /** Hiçbir bölümde olmayan */
   bolumsuz: string;
@@ -177,6 +187,8 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
     geriAlindi: (ad) => `${ad} arşivden çıkarıldı`,
     baglanti: (n) => `Bölümler (${tr(n)})`,
     sinir: (n, enCok) => `${tr(n)} / ${tr(enCok)} bölüm`,
+    yenidenDene: "Yeniden dene",
+    listedenCikar: (ad) => (ad ? `${ad} adını listeden çıkar` : "Listeden çıkar"),
     urunAdet: (urun, adet) => `${tr(urun)} ürün, ${tr(adet)} adet`,
     bolumsuz: "Bölümsüz",
     bolum: "Bölüm",
@@ -251,6 +263,8 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
     geriAlindi: (ad) => `${ad} restored`,
     baglanti: (n) => `Sections (${en(n)})`,
     sinir: (n, enCok) => `${en(n)} / ${en(enCok)} sections`,
+    yenidenDene: "Try again",
+    listedenCikar: (ad) => (ad ? `Remove ${ad} from the list` : "Remove from the list"),
     urunAdet: (urun, adet) => `${urunler(urun)}, ${adetler(adet)}`,
     bolumsuz: "No section",
     bolum: "Section",

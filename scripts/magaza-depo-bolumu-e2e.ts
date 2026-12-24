@@ -15,7 +15,9 @@
  * 8. Türkçe mağazada (320 px) aynı ekranlar Türkçe; bölümü olmayan depoda okutma ekranında ve kamerada bölüm düğmesi yok.
  * 9. Telefon düzeni (320, 390 ve 430 px; iki dil; 17 bölümlü depo, uzun adlar): Depolar listesinde ad okunur, düğme kesilmez;
  *    kayıt sürerken yazılan bölüm adı kaybolmaz; şimdiki bölüm kaydırınca da görünür; "Move to another section" cümlesi ve
- *    "Change section" hatası ekranda; uzun bölüm adı kesilmez; kameranın bölüm listesi odağı alır.
+ *    "Change section" hatası ekranda ve ekranın dilinde (belge başka cihazda tamamlanınca da); uzun bölüm adı kesilmez, "Which
+ *    section did you take it from?" düğmelerinden de taşmaz; kameranın bölüm listesi odağı alır; bağlantı koparken yazılan adların
+ *    hiçbiri kaybolmaz.
  * 10. Bölüm sayfası: başka ürünün yerleştirilmemiş stoğu eksi Bölümsüz'ü örtmez.
  * Her ekranda yatay taşma yok, bölümle ilgili düğmeler en az 44 px; İngilizce mağazada Türkçe harf yok.
  *
@@ -599,6 +601,30 @@ async function main() {
     denetle(/raf ş1/.test(await metinOf(t.s, "[data-bolum-hatasi]")), "eklenemeyen ad hata satırında");
     denetle((await t.s.evaluate(() => (document.querySelector("[data-yeni-bolum]") as HTMLInputElement).value)) === "Raf 4", "yazılmakta olan ad silinmez");
     await t.s.unroute("**/panel/magaza/**");
+    // Bağlantı koptu: üç ad da kaydedilemez, hiçbiri kaybolmaz
+    await t.s.goto(`${BASE}${DEPOLAR}/${v.depoTr}`, { waitUntil: "networkidle" });
+    await t.baglam.setOffline(true);
+    await t.s.click("[data-yeni-bolum]");
+    for (const ad of ["Raf 5", "Raf 6", "Raf 7"]) {
+      await t.s.keyboard.type(ad);
+      await t.s.keyboard.press("Enter");
+      // İlk eklenemeyen ad boş kutuya döner: sonraki ad onun üstüne yazılır
+      await bekle(async () => (await metinOf(t.s, "[data-bolum-hatasi]")).includes(ad), 10_000, `${ad} hata satırında`);
+      await t.s.fill("[data-yeni-bolum]", "");
+    }
+    await t.s.keyboard.type("Raf 5");
+    await duzen(t.s, "Eklenemeyen adlar 430 px", "main", true);
+    await ekran(t.s, "eklenemeyen-adlar");
+    await t.baglam.setOffline(false);
+    await t.s.keyboard.press("Enter");
+    await bekle(async () => (await adlarTr()).includes("Raf 5"), 15_000, "Raf 5 eklenmedi");
+    await bekle(async () => !(await metinOf(t.s, "[data-bolum-hatasi]")).includes("Raf 5"), 5_000, "Raf 5 listeden çıkmadı").catch(() => {});
+    denetle(/^Raf 6: .*Raf 7: /.test(await metinOf(t.s, "[data-bolum-hatasi]")), `yalnız denenen ad çıkar, ötekiler kalır ("${await metinOf(t.s, "[data-bolum-hatasi]")}")`);
+    await t.s.click("[data-yeniden-dene]:not([disabled])");
+    await bekle(async () => (await adlarTr()).length === 6, 15_000, "yeniden denenen adlar").catch(() => {});
+    denetle(ayni((await adlarTr()).slice(3), ["Raf 5", "Raf 6", "Raf 7"]), `Yeniden dene kalanların hepsini ekler (${(await adlarTr()).join(", ")})`);
+    await bekle(async () => !(await varMi(t.s, "[data-eklenemeyenler]")), 5_000, "liste boşalmadı").catch(() => {});
+    denetle(!(await varMi(t.s, "[data-eklenemeyenler]")), "eklenince liste boşalır");
 
     const bolumC = new Map((await sql<{ id: number; ad: string }[]>`SELECT id, ad FROM magaza_depo_bolumleri WHERE depo_id = ${v.depoCok}`).map((r) => [r.ad, r.id]));
     const kisiEn = { id: v.mudur.id, name: v.mudur.name, role: v.mudur.role, branchId: SUBE };
@@ -675,10 +701,58 @@ async function main() {
     await new Promise((r) => setTimeout(r, 200));
     denetle(await y.s.evaluate(() => document.activeElement?.hasAttribute("data-kamera-secim") === true), "liste kapanınca odak düğmesine döner");
 
+    // Belge başka cihazda tamamlandı: ret ekranın dilinde
+    await y.s.setViewportSize({ width: 390, height: 844 });
+    await y.s.goto(`${BASE}${MK}/${cok}`, { waitUntil: "networkidle" });
+    await hazir(y.s);
+    await y.s.click("[data-bolumu-degistir]");
+    await y.s.waitForSelector(`dialog[open] [data-bolum-secenegi='${bolumC.get("Shelf C4")}']`);
+    await b.belgeyiTamamla(kisiEn, cok);
+    await y.s.click(`dialog[open] [data-bolum-secenegi='${bolumC.get("Shelf C4")}']`);
+    await y.s.waitForSelector("[data-bolum-tasi-hatasi]", { timeout: 15_000 });
+    const ret = await metinOf(y.s, "[data-bolum-tasi-hatasi]");
+    denetle(ret.length > 0 && !/[çğışöüÇĞİŞÖÜ]/.test(ret) && !/belge|okutma/i.test(ret), `kapanan belgede ret İngilizce ("${ret}")`);
+    // Uzun adlı iki bölümde duran ürün: Tamamla'nın düğmeleri karttan taşmaz, adın sonu okunur
+    for (const ad of UZUN) await sql`INSERT INTO magaza_stok_bolum_hareketleri (branch_id, bolum_id, urun_id, miktar, belge_id, an) VALUES (${SUBE}, ${bolumC.get(ad)!}, ${v.urun[0]}, 4, ${cok}, now())`;
+    const uzunCikis = (await b.belgeAc(kisiEn, SUBE, { tur: "cikis", neden: "hasar", depo: v.depoCok })).id;
+    await y.s.goto(`${BASE}${CIKIS}/${uzunCikis}`, { waitUntil: "networkidle" });
+    await hazir(y.s);
+    await birak(y.s);
+    await okut(y.s, kodOf(0));
+    await bosKuyruk(y.s);
+    for (const width of [390, 320]) {
+      await y.s.setViewportSize({ width, height: 844 });
+      await y.s.goto(`${BASE}${CIKIS}/${uzunCikis}`, { waitUntil: "networkidle" });
+      await hazir(y.s);
+      await y.s.click("[data-fis-eylemleri-ekran] [data-fis-tamamla]");
+      await y.s.waitForSelector("[data-bolum-sorulari]", { timeout: 15_000 });
+      if (width === 390) {
+        // Seçilen düğme işaretiyle daha geniştir; 320'de ürün artık bölümlü olurdu, orada seçilmemiş hâli ölçülür
+        const sigar = await y.s.evaluate(() => {
+          const k = document.querySelector("[data-bolum-sorulari]")!.getBoundingClientRect();
+          return [...document.querySelectorAll("[data-bolum-yanit-secenegi]")].map((d) => ({ sag: Math.round(d.getBoundingClientRect().right), kart: Math.round(k.right) }));
+        });
+        denetle(sigar.length === 2 && sigar.every((x) => x.sag <= x.kart), `bölüm düğmeleri kartın içinde (${width} px; ${JSON.stringify(sigar)})`);
+      } else {
+        await y.s.click(`[data-bolum-yanit-secenegi='${bolumC.get(UZUN[1])}']`);
+        await y.s.waitForSelector("[data-bolum-yaniti]", { timeout: 15_000 });
+        const govde = await y.s.evaluate(() => {
+          const k = document.querySelector("[data-bolum-sorulari]")!.getBoundingClientRect();
+          const tasan = [...document.querySelectorAll("dialog[open], dialog[open] *")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && e.clientWidth > 1);
+          return { sag: [...document.querySelectorAll("[data-bolum-yanit-secenegi]")].every((d) => d.getBoundingClientRect().right <= k.right), tasan: tasan.length };
+        });
+        denetle(govde.sag && govde.tasan === 0, `seçili düğme de kartın içinde, pencere yana kaymaz (${width} px; ${JSON.stringify(govde)})`);
+      }
+      await duzen(y.s, `Tamamla sorusu ${width} px`, "dialog[open]");
+      await ekran(y.s, `tamamla-uzun-ad-${width}`);
+    }
+
     console.log("10. Bölüm sayfasında eksi Bölümsüz");
     await sql`UPDATE magaza_stok_ozetleri SET depo_bakiyeleri = ${sql.json([[v.depo, v.urun[0], 3], [v.depo, v.urun[1], 1], [v.depo, v.urun[2], 10]])} WHERE branch_id = ${SUBE} AND NOT egitim`;
     await m.s.goto(`${BASE}${DEPOLAR}/${v.depo}`, { waitUntil: "networkidle" });
     denetle(/2 products, 8 pieces/.test(await metinOf(m.s, "[data-bolumsuz]")) && /count the stockroom/.test(await metinOf(m.s, "[data-bolumsuz]")), "toplam artıyken de eksi ürün için uyarı");
+    await m.s.goto(`${BASE}/panel/magaza/stok?yer=${v.depo}&bolum=yok`, { waitUntil: "networkidle" });
+    denetle(/count the stockroom/.test(await metinOf(m.s, "[data-stok-satiri][data-durum='eksi'] [data-bolumsuz-eksi]")) && !(await varMi(m.s, "[data-stok-satiri][data-durum='kalan'] [data-bolumsuz-eksi]")), "stok özetinde Bölümsüz seçiliyken eksi ürün çözümüyle");
     for (const x of [m, p, t, y]) await x.baglam.close();
   } finally {
     await tarayici.close();

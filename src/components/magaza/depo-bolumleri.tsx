@@ -1,15 +1,15 @@
 "use client";
 
-import { Archive, ArchiveRestore, LayoutGrid, Pencil, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, LayoutGrid, Pencil, Plus, RotateCw, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, iconButtonClass } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
-import { BOLUM_AD_EN_COK, BOLUM_SAYISI_EN_COK } from "@/lib/perakende/depo-bolumu";
+import { BOLUM_AD_EN_COK, BOLUM_SAYISI_EN_COK, eklenemeyenlerdenCikar, type EklenemeyenBolum } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuMetinleri, depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -17,7 +17,7 @@ import { magazaDepoBolumuArsivle, magazaDepoBolumuGeriAl, magazaDepoBolumuKaydet
 
 /*
  * Deponun bölümleri (docs/MAGAZA-STOK.md › Depo bölümleri): üstte tek alanlı "Bölüm ekle" (Enter ekler, kutu boşalır ve odak kalır:
- * raflar art arda yazılır; kayıt sürerken yazılan ad sıraya girer, eklenemeyen ad hata satırında durur), altında bölümler ürün ve adediyle, Bölümsüz satırı, kapalı "Arşivdekiler". Yalnız `stok.onay` açar;
+ * raflar art arda yazılır; kayıt sürerken yazılan ad sıraya girer, eklenemeyen adlar eklenene ya da çıkarılana kadar listede durur), altında bölümler ürün ve adediyle, Bölümsüz satırı, kapalı "Arşivdekiler". Yalnız `stok.onay` açar;
  * kural sunucuda, cümle şubenin dilinde
  */
 
@@ -41,7 +41,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
   const [ekleniyor, eklemeyeBasla] = useActionTransition();
-  const [eklenemeyen, setEklenemeyen] = useState<{ ad: string; metin: string }[]>([]);
+  const [eklenemeyen, setEklenemeyen] = useState<EklenemeyenBolum[]>([]);
   const ekleKutusu = useRef<HTMLInputElement>(null);
   /** Yazılıp henüz kaydedilmemiş adlar; `calisan`: sırayı bir gönderim boşaltıyor */
   const sira = useRef<{ adlar: string[]; calisan: boolean }>({ adlar: [], calisan: false });
@@ -63,19 +63,15 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
       router.refresh();
     });
   };
-  /** Kutu hemen boşalır, ad sıraya girer: ilki kaydedilirken yazılan sonraki ad kaybolmaz */
-  const ekle = () => {
+  /** Adlar sırayla kaydedilir; yalnız denenen adın hata satırı kalkar, öteki eklenemeyenler listede kalır */
+  const siraya = (adlar: string[]) => {
     const s = sira.current;
-    ekleKutusu.current?.focus();
-    // Kayıt sürerken boş kutuda Enter (çift basış) bir şey yapmaz; boştayken sunucu "adını yazın" der
-    if (s.calisan && !ad.trim()) return;
-    s.adlar.push(ad);
-    setAd("");
+    s.adlar.push(...adlar);
+    setEklenemeyen((l) => adlar.reduce(eklenemeyenlerdenCikar, l));
     if (s.calisan) return;
     s.calisan = true;
     setHata(null);
     setBilgi(null);
-    setEklenemeyen([]);
     eklemeyeBasla(async () => {
       try {
         for (let yazilan = s.adlar.shift(); yazilan !== undefined; yazilan = s.adlar.shift()) {
@@ -83,9 +79,10 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
           const r = await magazaDepoBolumuKaydet(sube, depo, { ad: denenen }).catch(() => ({ ok: false as const, error: "" }));
           if (r.ok) {
             setBilgi(m.eklendi(r.data.ad));
+            setEklenemeyen((l) => eklenemeyenlerdenCikar(l, r.data.ad));
             router.refresh();
           } else {
-            setEklenemeyen((l) => [...l, { ad: denenen.trim(), metin: depoBolumuHatasi(dil, r.error) }]);
+            setEklenemeyen((l) => [...eklenemeyenlerdenCikar(l, denenen), { ad: denenen.trim(), metin: depoBolumuHatasi(dil, r.error) }]);
             // Kutu boşsa ad geri gelir; başka ad yazılıyorsa o kalır, eklenemeyen adıyla hata satırındadır
             setAd((simdiki) => simdiki || denenen);
           }
@@ -94,6 +91,23 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
         s.calisan = false;
       }
     });
+  };
+  /** Kutu hemen boşalır, ad sıraya girer: ilki kaydedilirken yazılan sonraki ad kaybolmaz */
+  const ekle = () => {
+    const s = sira.current;
+    ekleKutusu.current?.focus();
+    // Kayıt sürerken boş kutuda Enter (çift basış) bir şey yapmaz; boştayken sunucu "adını yazın" der
+    if (s.calisan && !ad.trim()) return;
+    siraya([ad]);
+    setAd("");
+  };
+  /** Eklenemeyen adların hepsi yeniden sıraya girer */
+  const yenidenDene = () => {
+    const adlar = eklenemeyen.map((x) => x.ad).filter(Boolean);
+    ekleKutusu.current?.focus();
+    siraya(adlar);
+    // Kutuya dönmüş ad da deneniyor: ikinci kez gönderilmesin
+    setAd((simdiki) => (adlar.includes(simdiki.trim()) ? "" : simdiki));
   };
   const hataSatiri = (yer: number) =>
     hata && hata.yer === yer ? (
@@ -223,13 +237,31 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
           </Button>
           <span className="pb-3 text-sm text-ink-mute tabular-nums">{m.sinir(veri.bolumler.length, BOLUM_SAYISI_EN_COK)}</span>
           {eklenemeyen.length ? (
-            <ul role="alert" className="flex w-full flex-col gap-1 text-sm text-bad" data-bolum-hatasi="">
-              {eklenemeyen.map((x, i) => (
-                <li key={i} className="[overflow-wrap:anywhere]">
-                  {x.ad ? `${x.ad}: ${x.metin}` : x.metin}
-                </li>
-              ))}
-            </ul>
+            <div className="flex w-full flex-col items-start gap-1" data-eklenemeyenler={eklenemeyen.length}>
+              <ul role="alert" className="flex w-full flex-col gap-1 text-sm text-bad" data-bolum-hatasi="">
+                {eklenemeyen.map((x) => (
+                  <li key={x.ad} className="flex items-center gap-2">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{x.ad ? `${x.ad}: ${x.metin}` : x.metin}</span>
+                    <button
+                      type="button"
+                      className={cn(iconButtonClass(), "size-11")}
+                      aria-label={m.listedenCikar(x.ad)}
+                      title={m.listedenCikar(x.ad)}
+                      onClick={() => setEklenemeyen((l) => l.filter((y) => y !== x))}
+                      data-listeden-cikar=""
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {eklenemeyen.some((x) => x.ad) ? (
+                <Button type="button" variant="secondary" size="lg" disabled={ekleniyor} onClick={yenidenDene} data-yeniden-dene="">
+                  <RotateCw size={16} aria-hidden="true" />
+                  {m.yenidenDene}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </form>
       )}

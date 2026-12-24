@@ -86,7 +86,8 @@ test("iki kez: aynı bölümde aynı ürün iki ayrı cihazdan; aynı cihazın i
     [2, 5],
   );
   assert.deepEqual(ikiKezSayilmisOlabilir([]), []);
-  // Deponun bölümü kimliğiyle: adı arada değişse de aynı bölüm, boşalan adı alan başka bölüm değil
+  // Deponun bölümü kimliğiyle: adı arada değişse de aynı bölüm, boşalan adı alan başka bölüm değil. Kimliksiz okutma (eski sayfa,
+  // çevrimdışı telefon) adıyla o üründe tek bölümü buluyorsa o bölümdür
   assert.deepEqual(
     ikiKezSayilmisOlabilir([
       { urunId: 5, bolum: "Raf A1", bolumId: 10, cihaz: "telefonA" },
@@ -94,10 +95,20 @@ test("iki kez: aynı bölümde aynı ürün iki ayrı cihazdan; aynı cihazın i
       { urunId: 7, bolum: "Raf A1", bolumId: 10, cihaz: "telefonA" },
       { urunId: 7, bolum: "Raf A1", bolumId: 11, cihaz: "telefonB" },
       { urunId: 9, bolum: "Raf A1", bolumId: 10, cihaz: "telefonA" },
-      { urunId: 9, bolum: "Raf A1", bolumId: null, cihaz: "telefonB" },
+      { urunId: 9, bolum: "raf  a1", bolumId: null, cihaz: "telefonB" },
     ]),
-    [5],
+    [5, 9],
   );
+  const iki = (...l: [string | null, number | null, string, string?][]) =>
+    ikiKezSayilmisOlabilir(l.map(([bolum, bolumId, cihaz, bolumAdi]) => ({ urunId: 1, bolum, bolumId, cihaz, bolumAdi })));
+  assert.deepEqual(iki(["Raf A1", null, "eski"], ["Raf A1", 10, "yeni"]), [1], "sıra fark etmez");
+  assert.deepEqual(iki(["Raf A1", 10, "yeni"], ["Raf A1", null, "yeni"]), [], "aynı telefon");
+  assert.deepEqual(iki(["Raf A2", null, "eski"], ["Raf A1", 10, "yeni"]), [], "başka ad");
+  assert.deepEqual(iki([null, null, "eski"], ["Raf A1", 10, "yeni"]), [], "bölümsüz okutma girmez");
+  assert.deepEqual(iki(["Raf Z9", null, "eski"], ["Raf A1", 10, "yeni", "Raf Z9"]), [1], "bölümün bugünkü adı");
+  // Ad iki bölüme uyuyor: hangisi olduğu bilinmez, metin kendi başına kalır
+  assert.deepEqual(iki(["Raf A1", null, "eski"], ["Raf A1", 10, "yeni", "Raf Z9"], ["Raf A1", 11, "yeni", "Raf A1"]), []);
+  assert.deepEqual(iki(["Raf A1", null, "eski"], ["Raf A1", null, "eski2"], ["Raf A1", 10, "yeni", "Raf Z9"], ["Raf A1", 11, "yeni", "Raf A1"]), [1]);
   assert.equal(bolumAnahtari("  Raf  3 "), "raf 3");
   assert.equal(bolumAnahtari("   "), null);
   assert.equal(bolumAnahtari(null), null);
