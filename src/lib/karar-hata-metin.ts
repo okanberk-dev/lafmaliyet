@@ -168,7 +168,7 @@ export const kararHata = katalog("karar hataları", {
     suVeBuz: "Water and ice count as free of cost; to enter a price, set the price source to Invoice / manual",
     urunBulunamadi: "Product not found",
     fiyatNegatif: "The price can’t be negative",
-    posKomisyonu: "Card terminal commission",
+    posKomisyonu: "POS commission",
     hedefMaliyetOrani: "Target cost ratio",
     fiyatBaskaYerde: (tutar) => `The price was changed to ${tutar} somewhere else in the meantime; nothing was saved. The list is up to date now, change it again if you want to.`,
     yuzdeOlamaz: (ad, deger) => `${ad} can’t be ${deger}; enter it as a percentage (e.g. 10 for 10%)`,

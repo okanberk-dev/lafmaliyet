@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 
 import { KartReddi } from "@/lib/assistant/ask";
+import { ToolInputError } from "@/lib/mcp/answers/common";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { receiptContextBlock, receiptFacts, type ReceiptFacts } from "@/lib/assistant/receipt";
 import { businessDate } from "@/lib/cash-report";
