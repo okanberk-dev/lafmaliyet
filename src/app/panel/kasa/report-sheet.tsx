@@ -73,7 +73,7 @@ export function ReportSheet({
   const f = withCardExtra(report, cardExtra, offDevice, kasa);
   const c = computeCash(f);
   const kind = diffKind(report.cashDiff);
-  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, asilposDiffs, photoDiffs, emailError, unreceipted }, para, dil);
+  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, asilposDiffs, photoDiffs, emailError, unreceipted, outs: cashOuts }, para, dil);
   const zMeta = [report.zNo ? `Z no ${report.zNo}` : null, report.receipts ? m.reportSheet.fis(report.receipts) : null].filter(Boolean).join(" · ");
   const card = <CardDetail report={f} audience="admin" okcAdmin={okcAdmin} kasa={kasa} cardExtra={cardExtra} offDevice={offDevice} para={para} />;
   const edits = Math.max(0, report.revision - 1);

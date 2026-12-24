@@ -646,11 +646,11 @@ type DayEndMailState = Pick<typeof s.asilposDayEnds.$inferSelect, "emailCount" |
 /**
  * Gün sonu e-postasının iletisi: konu, gövde, fotoğraf ekleri ve şubenin markası. Tek yer: gerçek gönderim
  * (sendDayEndEmail) ve deneme e-postası (dayEndTestMessage). `sent`: o günün e-postası bu içerikle zaten gitti, giden
- * e-postanın aynısı kurulur
+ * e-postanın aynısı kurulur (`report`: o e-postanın raporu nasıl anlattığı, emailed_report; eski kayıtta null)
  */
 async function dayEndMessage(
   db: DB,
-  o: { date: string; branchId: string; switchDay: string | null; day: StoredDay; st: DayEndMailState; report: ReportState; now: Date; sent?: boolean },
+  o: { date: string; branchId: string; switchDay: string | null; day: StoredDay; st: DayEndMailState; report: ReportState; now: Date; sent?: { report: ReportState | null } | null },
 ) {
   const { date, branchId, switchDay, day, st, report, now } = o;
   const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
@@ -703,8 +703,8 @@ async function dayEndMessage(
     ikram: day.ikram,
     values,
     missing: st.missing ?? [],
-    // Giden düzeltme e-postası "AsilPOS'un düzeltmesiyle güncellendi" diyordu (rapor yeniden yazıldıysa)
-    report: sent?.corrected && report === "auto" && (rep[0]?.revision ?? 1) > 1 ? "updated" : report,
+    // Giden e-postanın cümlesi kaydından; kaydı olmayan eski e-postada düzeltme, yeniden yazılmış raporu anlatıyordu
+    report: o.sent?.report ?? (sent?.corrected && report === "auto" && (rep[0]?.revision ?? 1) > 1 ? "updated" : report),
     // Sayımsız giden günün yine sayımsız düzeltmesi de "düzeltildi" (konu ilkinden ayrılsın); yalnız ilk sayım değil
     corrected,
     recount,
@@ -740,7 +740,9 @@ export async function dayEndTestMessage(db: DB, date: string, branchId: string, 
   const day = await loadStoredDay(db, date, branchId);
   const [st] = await db.select().from(s.asilposDayEnds).where(and(eq(s.asilposDayEnds.date, date), eq(s.asilposDayEnds.branchId, branchId))).limit(1);
   if (!day || !st) return null;
-  return dayEndMessage(db, { date, branchId, switchDay, day, st, report, now, sent: st.emailedHash === day.hash });
+  // E-posta raporsuz gidip rapor sonra yazıldıysa cümlesi bugünkü rapora uymaz: yalnız otomatik raporun iki hâli taşınır
+  const giden = st.emailedReport === "auto" || st.emailedReport === "updated" ? st.emailedReport : null;
+  return dayEndMessage(db, { date, branchId, switchDay, day, st, report, now, sent: st.emailedHash === day.hash ? { report: giden } : null });
 }
 
 /**
@@ -812,7 +814,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       return "failed";
     }
     // Pavo karşılaştırması bu e-postayla gittiyse kısa Pavo e-postası ayrıca gitmez
-    await finish({ emailedHash: day.hash, emailCount: st.emailCount + 1, emailedAt: new Date(), emailError: null, ...(day.bankPos ? { pavoEmailedHash: bankPosHash(day.bankPos) } : {}) });
+    await finish({ emailedHash: day.hash, emailedReport: report, emailCount: st.emailCount + 1, emailedAt: new Date(), emailError: null, ...(day.bankPos ? { pavoEmailedHash: bankPosHash(day.bankPos) } : {}) });
     // Z raporu e-postası (sendPhotoEmail) ayrıca gider: sahibin isteği (25 Kasım 2026), Z tutsa da ayrı rapor
     return "sent";
   } catch (e) {

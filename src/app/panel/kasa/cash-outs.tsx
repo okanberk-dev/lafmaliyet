@@ -107,7 +107,7 @@ export function CashOutsCard({
   storage: boolean;
   reading: ReadingState;
   /** O günün raporunda fişsiz yazılan "Gün içinde çıkan" (varsa): kart "para çıkmadı" demesin */
-  reported?: { amount: number; note: string | null } | null;
+  reported?: { amount: number; note: string | null; by: string } | null;
   /** Personel: gün kapandı (ertesi günün raporu girildi); ekleme ve düzeltme istekle */
   locked?: boolean;
   /** Personel: bu günün bekleyen istekleri */
@@ -363,7 +363,7 @@ export function CashOutsCard({
         // Boş bugünde satır yok: düğmeler hemen başlığın altında (telefonda "çıkmadı" satırı bir ekranın onda birini alıyordu)
         <p className="border-t border-line px-5 py-4 text-sm text-ink-mute">
           {reported && reported.amount > 0
-            ? m.cashOuts.fisiEklenmisCikisYok(money(reported.amount), reported.note ? ` (${cashOutNoteText(reported.note, dil)})` : "")
+            ? m.cashOuts.fisiEklenmisCikisYok(money(reported.amount), reported.note ? ` (${cashOutNoteText(reported.note, dil, { yazar: reported.by })})` : "")
             : today
               ? m.cashOuts.bugunKasadanParaCikmadi
               : m.cashOuts.buGunKasadanPara}

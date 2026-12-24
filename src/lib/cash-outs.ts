@@ -13,6 +13,8 @@ import { kurus } from "./money";
 import type { Dil } from "./dil";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
 import { handedToText } from "./teslim";
+import { asilposKasaMetin } from "./asilpos/kasa-metin";
+import { sistemYazari } from "./asilpos/otomatik-not";
 
 export type CashOutKind = "harcama" | "teslim";
 export type CashOutDocType = "fis" | "e_arsiv" | "fatura" | "yok";
@@ -42,10 +44,11 @@ export function cashOutShortLabel(l: CashOutLine, dil: Dil = "tr"): string {
   return l.store ?? l.description ?? m.cashOuts.harcama;
 }
 
-/** Akşam raporunun "Neye çıktı" notundaki kısa adı: "Migros", "buz", "teslim (patrona)" */
-function noteWord(l: CashOutLine): string {
-  if (l.kind === "teslim") return l.store ? `teslim (${l.store})` : "teslim";
-  return l.store ?? l.description ?? "harcama";
+/** Akşam raporunun "Neye çıktı" notundaki kısa adı: "Migros", "buz", "teslim (patrona)"; `dil` yalnız gösterirken */
+function noteWord(l: CashOutLine, dil: Dil = "tr"): string {
+  const m = kasaRaporuMetin(dil).cashOuts;
+  if (l.kind === "teslim") return m.teslimNotu(l.store ? handedToText(l.store, dil) : null);
+  return l.store ?? l.description ?? m.harcamaNotu;
 }
 
 /** Akşam raporunun "Neye çıktı" notu: "Migros, buz, tamirci" (en çok 200 karakter); satır yoksa null */
@@ -54,20 +57,28 @@ export function cashOutNoteOf(lines: CashOutLine[]): string | null {
   return cut(lines.map(noteWord).join(", "), 200);
 }
 
+/** Notun parçası olarak sistemin sözü: "teslim", "teslim (Ali, Veli)" (adın içindeki virgül bölmez) ya da önceki gün iadesi */
+const SISTEM_SOZU = new RegExp(`(^|, )(?:teslim(?: \\((.+?)\\))?|(${asilposKasaMetin("tr").prefill.oncekiGunNakitIadesi}))(?=, |$)`, "g");
+
 /**
- * Kayıttaki "Neye çıktı" notu okuyanın dilinde: yalnız sistemin yazdığı teslim sözü ("teslim", "teslim (Banka)") çevrilir;
- * yer adları, ne alındığı ve kişi adları yazıldığı gibi. Kayıt, form ve Türkçe ekran değişmez
+ * Kayıttaki "Neye çıktı" notu okuyanın dilinde: yalnız sistemin yazdığı sözler (teslim, önceki gün nakit iadesi) çevrilir;
+ * yer adları, ne alındığı ve kişi adları yazıldığı gibi. Not sistemin sayılır: günün satırlarından (`lines`) kendiliğinden
+ * yazılanla aynıysa (satırlardan yeniden kurulur) ya da raporu AsilPOS yazdıysa (`yazar`). Kişinin yazdığı not hiç
+ * değişmez. Kayıt, form ve Türkçe ekran aynı
  */
-export function cashOutNoteText(note: string, dil: Dil = "tr"): string {
+export function cashOutNoteText(note: string, dil: Dil, o: { yazar?: string | null; lines?: readonly CashOutLine[] }): string {
   if (dil === "tr") return note;
+  // Satırlardan yazılan not, sonunda önceki gün iadesiyle ya da onsuz (gun-sonu.ts writeAutoReport)
+  const satirlar = (d: Dil, iadeli: boolean): CashOutLine[] => [
+    ...(o.lines ?? []),
+    ...(iadeli ? [{ kind: "harcama" as const, amount: 0, store: null, description: asilposKasaMetin(d).prefill.oncekiGunNakitIadesi }] : []),
+  ];
+  for (const iadeli of [false, true]) {
+    if (cashOutNoteOf(satirlar("tr", iadeli)) === note.trim()) return cut(satirlar(dil, iadeli).map((l) => noteWord(l, dil)).join(", "), 200);
+  }
+  if (!sistemYazari(o.yazar)) return note;
   const m = kasaRaporuMetin(dil).cashOuts;
-  return note
-    .split(", ")
-    .map((x) => {
-      const kime = /^teslim(?: \((.+)\))?$/.exec(x);
-      return kime ? m.teslimNotu(kime[1] ? handedToText(kime[1], dil) : null) : x;
-    })
-    .join(", ");
+  return note.replace(SISTEM_SOZU, (_, ara: string, kime?: string, onceki?: string) => ara + (onceki ? asilposKasaMetin(dil).prefill.oncekiGunNakitIadesi : m.teslimNotu(kime ? handedToText(kime, dil) : null)));
 }
 
 /**

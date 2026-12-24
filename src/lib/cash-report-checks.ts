@@ -1,5 +1,5 @@
 import { CASH_TOLERANCE, carryDiffText, computeCash, nextWarning, revenueWord, unreceiptedText, withCardExtra, type CarryCheck, type CashOffDevice, type CashReportFields } from "./cash-report";
-import { cashOutNoteText } from "./cash-outs";
+import { cashOutNoteText, type CashOutLine } from "./cash-outs";
 import type { ParaBicimi } from "./format";
 import { asilposDiffText, type AsilposDiff } from "./asilpos/diffs";
 import { kasaIc } from "./asilpos/kasa-adi";
@@ -23,7 +23,8 @@ export interface ReportCheck {
 }
 
 export function reportChecks(i: {
-  report: CashReportFields;
+  /** Rapor; kayıtlıysa göndereniyle */
+  report: CashReportFields & { submittedByName?: string };
   cardExtra?: number | null;
   /** AsilPOS gününde yazarkasadan geçmeyen satış ödemeleri (Faz 2): kart karşılaştırması düşer (withCardExtra) */
   offDevice?: CashOffDevice | null;
@@ -35,6 +36,8 @@ export function reportChecks(i: {
   emailError?: string | null;
   /** Fişsiz çıkış (bulgu 2; unreceiptedCashOut): "Gün içinde çıkan"ın kasadan çıkan satırlarından fazlası */
   unreceipted?: number | null;
+  /** Günün kasadan çıkan satırları ("Neye çıktı" onlardan yazıldıysa okuyanın dilinde) */
+  outs?: readonly CashOutLine[];
 }, para: ParaBicimi, dil: Dil = "tr"): ReportCheck[] {
   const m = kasaRaporuMetin(dil);
   const kasa = i.kasa ?? "Eski kasa";
@@ -53,7 +56,7 @@ export function reportChecks(i: {
   // Fişsiz çıkış: satır girilmeden yazılan çıkış olması gerekeni düşürür, açığı örtebilir; neye çıktığı yanında (bulgu 2)
   if (i.unreceipted && i.unreceipted >= CASH_TOLERANCE) {
     const note = i.report.cashOutNote?.trim();
-    out.push({ key: "unreceipted", tone: "warn", text: `${unreceiptedText(i.unreceipted, para, dil)}${note ? m.cashReportChecks.neyeCikti(cashOutNoteText(note, dil)) : m.cashReportChecks.neyeCiktigiYazilmadi}` });
+    out.push({ key: "unreceipted", tone: "warn", text: `${unreceiptedText(i.unreceipted, para, dil)}${note ? m.cashReportChecks.neyeCikti(cashOutNoteText(note, dil, { yazar: i.report.submittedByName, lines: i.outs })) : m.cashReportChecks.neyeCiktigiYazilmadi}` });
   }
   if (i.carry) out.push({ key: "carry", tone: "warn", text: m.cashReportChecks.acilisDevri(para.money(i.carry.opening), dayMonthTR(i.carry.prevDate, dil), para.money(i.carry.carry), carryDiffText(i.carry, para, dil)) });
   if (i.next) out.push({ key: "next", tone: "warn", text: nextWarning(i.next, para, dil) });

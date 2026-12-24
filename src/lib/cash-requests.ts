@@ -338,7 +338,9 @@ export function fieldValue(key: FieldChange["key"], d: Partial<CashRevisionData>
   const v = d[key] ?? null;
   if (v === null || v === "") return "—";
   if (key === "zNo" || key === "receipts" || key === "okcZNo" || key === "okcReceipts" || key === "countedByName") return key === "countedByName" ? yazarDilinde(String(v), dil) : String(v);
-  if (key === "note" || key === "cashOutNote") return clip((key === "note" ? otomatikNotDilinde : cashOutNoteText)(String(v).trim(), dil), 60);
+  if (key === "note") return clip(otomatikNotDilinde(String(v).trim(), dil), 60);
+  // Sayanın adı AsilPOS'un kendisiyse raporu ve notu AsilPOS yazdı (revisionDataOf)
+  if (key === "cashOutNote") return clip(cashOutNoteText(String(v).trim(), dil, { yazar: d.countedByName }), 60);
   return para.money(Number(v));
 }
 

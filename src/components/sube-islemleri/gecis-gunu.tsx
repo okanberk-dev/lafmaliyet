@@ -27,6 +27,7 @@ import { saveAsilposSwitchDay } from "@/server/actions/asilpos";
 export function AsilposSwitchDayForm({
   branchId,
   effects,
+  kaldirma = null,
   value,
   today,
   min,
@@ -36,6 +37,8 @@ export function AsilposSwitchDayForm({
 }: {
   branchId: string;
   effects: readonly string[];
+  /** Gün kaldırılırken onay cümlesi (mağazada; switchRemoveText); yoksa kafenin cümlesi */
+  kaldirma?: string | null;
   value: string | null;
   today: string;
   min: string;
@@ -132,7 +135,7 @@ export function AsilposSwitchDayForm({
               {!linked ? <Notice tone="warn" size="sm" title="Bağlantı kurulmadı: anahtar girilene kadar AsilPOS günleri gelmez" /> : null}
             </>
           ) : (
-            <p>AsilPOS&apos;tan gelen bütün günler deneme olur ve hiçbir hesaba girmez.</p>
+            <p>{kaldirma ?? "AsilPOS'tan gelen bütün günler deneme olur ve hiçbir hesaba girmez."}</p>
           )}
           <p className="text-[13px] text-ink-mute">
             {months.length

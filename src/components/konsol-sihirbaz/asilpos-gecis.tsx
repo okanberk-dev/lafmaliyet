@@ -238,6 +238,7 @@ export function AsilposGecisSihirbazi({
                 onDirty={setGunTaslagi}
                 branchId={sube.id}
                 effects={sube.gecis.effects}
+                kaldirma={sube.gecis.kaldirma}
                 value={sube.gecis.value}
                 today={sube.gecis.today}
                 min={sube.gecis.min}

@@ -24,12 +24,15 @@ const DEVIRDEN = new RegExp(`^${kalip(TR.acilisDevirden("\u0001", true)).replace
 const BEKLENENDEN = new RegExp(`^${kalip(TR.acilisBeklenenden("\u0001", true, "\u0002")).replace("\u0001 az", "([^;]+?) (az|fazla)").replace("\u0002", "([^)]+?)")}(${kacir(TR.acilisNedeni)})?`);
 const MOBIL = new RegExp(kalip(TR_KASA.prefill.mobilParaYazilmadiAsilpos("\u0001", "\u0002")).replace("\u0001", "([^)]+?)").replace("\u0002", "([^)]+?)"));
 
+/** Raporu gönderen AsilPOS'un kendisi mi (ürünün eski adıyla yazılmış kayıtlar da); kişi adı ya da boşsa hayır */
+export const sistemYazari = (ad: string | null | undefined): boolean => ad === TR.yazar || ad === OTOMATIK_YAZAR;
+
 /**
  * Raporu gönderenin ya da sayanın adı okuyanın dilinde: yalnız sistemin kendi adı ("AsilPOS (otomatik)") çevrilir, kişi adı
  * yazıldığı gibi kalır
  */
 export function yazarDilinde(ad: string, dil: Dil): string {
-  return dil !== "tr" && (ad === TR.yazar || ad === OTOMATIK_YAZAR) ? otomatikNotMetin(dil).yazar : ad;
+  return dil !== "tr" && sistemYazari(ad) ? otomatikNotMetin(dil).yazar : ad;
 }
 
 export function otomatikNotDilinde(not: string, dil: Dil): string {

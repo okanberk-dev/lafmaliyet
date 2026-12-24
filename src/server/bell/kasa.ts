@@ -3,7 +3,7 @@ import "server-only";
 import { inArray } from "drizzle-orm";
 
 import { logBellFailed, type BellFailed } from "@/lib/bell-failed";
-import { CALENDAR_GROUP, TILL_DEVICE_GROUP, tillDeviceFor, tillDeviceGenitive, type TillDevice } from "@/lib/branch-settings/groups";
+import { CALENDAR_GROUP, TILL_DEVICE_GROUP, tillDeviceFor, tillDeviceGenitive, turkiyeCihaziOf, type TillDevice } from "@/lib/branch-settings/groups";
 import { DEFAULT_BRANCH_ID, selectedChannel, toplamaSubeleri, tumuMu, type BranchScope } from "@/lib/branches";
 import {
   branchDayKey,
@@ -194,17 +194,20 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
 
 /**
  * Akşam hatırlatmasının gövdesi: günün kasası AsilPOS'taysa "Günü kapat" ve banka POS'unun fişi (şubenin cihazı, şube
- * ayarı kasa.cihaz; belirtilmediyse Pavo), değilse ModPOS'un Z'si
+ * ayarı kasa.cihaz; belirtilmediyse Pavo), değilse ModPOS'un Z'si. Türkiye'nin cihazı beklenmeyen şubede (`cihazsiz`,
+ * turkiyeCihaziOf) fiş fotoğrafı istenmez
  */
-const eveningText = (asilpos: boolean, device: TillDevice | null = null, beko = false) =>
-  asilpos && beko
+const eveningText = (asilpos: boolean, device: TillDevice | null = null, beko = false, cihazsiz = false) =>
+  asilpos && cihazsiz
+    ? "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir"
+    : asilpos && beko
     ? "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"
     : asilpos
     ? `Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra ${tillDeviceGenitive(device)} gün sonu fişinin fotoğrafını ekleyin`
     : "Kapanışta eski kasanın Z raporunu ve kasayı girin";
 
 /** Şubelerin kasa raporu saati (şube ayarı isletme.takvim, Çalışma takvimi) ve banka POS'u (kasa.cihaz): açık şube → değer */
-async function tillEvenings(): Promise<{ hourOf: (id: string) => number; deviceOf: (id: string) => TillDevice | null; earliest: number }> {
+async function tillEvenings(): Promise<{ hourOf: (id: string) => number; deviceOf: (id: string) => TillDevice | null; cihazsizOf: (id: string) => boolean; earliest: number }> {
   const [hours, devices] = await Promise.all([resolveForTills(CALENDAR_GROUP), resolveForTills(TILL_DEVICE_GROUP)]).catch(() => [new Map(), new Map()] as const);
   // Şubenin ülkesi (cihaz seçilmediyse yabancı şubede "banka POS'unun"; KP-10): okunamazsa Türkiye, bugünkü metin
   const branches = await listBranches().catch(() => []);
@@ -212,6 +215,7 @@ async function tillEvenings(): Promise<{ hourOf: (id: string) => number; deviceO
   return {
     hourOf,
     deviceOf: (id) => tillDeviceFor(devices.get(id)?.value.device ?? null, branches.find((b) => b.id === id)?.country),
+    cihazsizOf: (id) => !turkiyeCihaziOf(branches.find((b) => b.id === id)?.country),
     earliest: Math.min(CASH_EVENING_HOUR + 24, ...[...hours.values()].map((r) => r.value.eveningHour)),
   };
 }
@@ -267,7 +271,7 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
     id: `kasa-bekliyor-${day}`,
     kind: "warning",
     title: "Bugünün kasa raporu bekliyor",
-    body: eveningText(asilpos, evening.deviceOf(till), beko),
+    body: eveningText(asilpos, evening.deviceOf(till), beko, evening.cihazsizOf(till)),
     timeLabel: "Bugün",
     unread: true,
     href: "/panel/kasa",
@@ -577,7 +581,7 @@ async function staffTillsWaiting(day: string, now: Date, evening: Awaited<Return
         id: `kasa-bekliyor-${day}-${b.id}`,
         kind: "warning" as const,
         title: `${b.name}: Bugünün kasa raporu bekliyor`,
-        body: eveningText(asilpos, evening.deviceOf(b.id), asilpos && bekos.has(b.id)),
+        body: eveningText(asilpos, evening.deviceOf(b.id), asilpos && bekos.has(b.id), evening.cihazsizOf(b.id)),
         timeLabel: "Bugün",
         unread: true,
         href: `/panel/kasa?sube=${encodeURIComponent(b.id)}`,

@@ -11,14 +11,15 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe, mock, test } from "node:test";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { ReactElement } from "react";
 
+import { TEL_KART_ALANI } from "../src/lib/asilpos/eski-adlar";
 import * as s from "../src/server/db/schema";
 
-import { girisYap, KENYA, kur, SIMDI, type Ortam } from "./helpers/para-altin-db";
+import { AKSAM, BUGUN, girisYap, KENYA, kur, SIMDI, type Ortam } from "./helpers/para-altin-db";
 import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 
 const SERVER_URL = process.env.MAGAZA_ACILIS_TEST_DATABASE_URL;
@@ -174,17 +175,26 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     await girisYap(o, o.users.admin, N);
     for (const sp of [{ gun: o.seed.d1 }, { gun: o.seed.d1, gorunum: "ay" }, {}]) {
       const en = await sayfa("kasa/page", sp as Record<string, string>);
-      for (const iz of [/AsilPOS \(otomatik\)/, /otomatik yazıldı/, /Handover · Banka/, /teslim \(Banka\)/, /Groceries|\bice\b|ingredients/i]) assert.equal(iz.exec(en)?.[0] ?? null, null, `${JSON.stringify(sp)}: ${en.slice(Math.max(0, en.search(iz) - 80), en.search(iz) + 80)}`);
+      for (const iz of [/Önceki gün nakit iadesi/, /AsilPOS \(otomatik\)/, /otomatik yazıldı/, /Handover · Banka/, /teslim \(Banka\)/, /Groceries|\bice\b|ingredients|Waste & comps/i]) assert.equal(iz.exec(en)?.[0] ?? null, null, `${JSON.stringify(sp)}: ${en.slice(Math.max(0, en.search(iz) - 80), en.search(iz) + 80)}`);
     }
     const gun = await sayfa("kasa/page", { gun: o.seed.d1 });
     assert.match(gun, /AsilPOS \(automatic\)/);
     assert.match(gun, /Handover · Bank\b/);
+    assert.match(gun, /handover \(Bank\), Cash refunds for earlier days/);
+    // Atılan ürün kartı mağazanın ekranına götürür
+    const kart = await cizSayfa("kasa/page", { gun: o.seed.d1 });
+    assert.match(metin(kart), /Damaged or thrown away/);
+    assert.match(kart, /href="\/panel\/magaza\/stok-cikisi"/);
+    assert.doesNotMatch(kart, /href="\/panel\/zayi/);
     assert.match(gun, /Written automatically from the AsilPOS end of day\./);
     assert.match(gun, /Delivery, cleaning, repairs/);
     assert.match(await sayfa("kasa/teslim/page", { ay: o.ay }), /Bank\b/);
     // Kafe aynı ekranda kendi sözleriyle
     await girisYap(o, o.users.admin, "marina");
-    assert.match(await sayfa("kasa/page", { gun: o.seed.d1 }), /Groceries, ice, repairs/);
+    const kafe = await cizSayfa("kasa/page", { gun: o.seed.d1 });
+    assert.match(metin(kafe), /Groceries, ice, repairs/);
+    assert.match(metin(kafe), /Waste & comps/);
+    assert.match(kafe, /href="\/panel\/zayi\?gun=/);
     await dil("tr");
     await girisYap(o, o.users.admin, N);
     const tr = await sayfa("kasa/page", { gun: o.seed.d1 });
@@ -212,6 +222,115 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     assert.deepEqual(o.giden.at(-1), { ...gercek, subject: `[Deneme] ${gercek.subject}` });
   });
 
+  /** Günün rapor, gün sonu ve e-posta kayıtlarını siler: aynı gün baştan gelsin */
+  const gunuSil = async (branchId: string) => {
+    for (const t of ["cash_reports", "pos_day_reports", "pos_day_revisions", "asilpos_day_ends", "cash_outs"])
+      await o.db.execute(sql`delete from ${sql.identifier(t)} where branch_id = ${branchId} and date = ${o.seed.d1}`);
+    await o.db.delete(s.notificationLog).where(eq(s.notificationLog.branchId, branchId));
+  };
+  /** Gövdeyi alır, gün sonunu işler; giden son e-posta */
+  const isle = async (govde: object, branchId: string, opts?: { noPavoWait: true }) => {
+    const { parsePosDay } = await import("../src/lib/asilpos/day");
+    const { storePosDay } = await import("../src/server/asilpos/ingest");
+    const { runAsilposDayEnd } = await import("../src/server/asilpos/gun-sonu");
+    const gun = parsePosDay(JSON.stringify(govde), SIMDI);
+    assert.ok(gun.ok, JSON.stringify(gun));
+    await storePosDay(o.db, gun.data, SIMDI, branchId);
+    const r = await runAsilposDayEnd(o.db, o.seed.d1, branchId, SIMDI, opts);
+    return { sonuc: [r.report, r.email], giden: o.giden.findLast((e) => /gün sonu|^Kasa raporu/i.test(e.subject)) };
+  };
+  const denemeAyni = async (branchId: string, gercek: Ortam["giden"][number] | undefined, cumle: RegExp) => {
+    const { sendCashTestEmail } = await import("../src/server/actions/cash-report");
+    assert.ok(gercek, "gerçek e-posta");
+    assert.match(gercek.text, cumle);
+    await girisYap(o, o.users.admin, branchId);
+    const r = await sendCashTestEmail(branchId);
+    assert.ok(r.ok, JSON.stringify(r));
+    const { subject, text, html } = o.giden.at(-1)!;
+    assert.deepEqual({ subject, text, html }, { subject: `[Deneme] ${gercek.subject}`, text: gercek.text, html: gercek.html });
+  };
+  const YAZILDI = /Kasa raporu AsilPOS'tan kendiliğinden yazıldı/;
+  const GUNCELLENDI = /Kasa raporu AsilPOS'un düzeltmesiyle güncellendi/;
+
+  test("raporu değiştirmeyen son düzeltmenin deneme e-postası: giden e-postanın cümlesiyle", async () => {
+    const g = magazaGunu(o.seed.d1);
+    const r = await isle({ ...g, revision: 3, z: { ...g.z, receipts: 10 }, payments: g.payments.map((p) => (p.name === "Card" ? { ...p, name: "Card machine" } : p)) }, N, { noPavoWait: true });
+    assert.deepEqual(r.sonuc, ["unchanged", "sent"]);
+    await denemeAyni(N, r.giden, YAZILDI);
+  });
+
+  test("ilk e-postası düşen günün düzeltmesi: deneme e-postası gidenle aynı ('düzeltmesiyle güncellendi', konusunda 'düzeltildi' yok)", async () => {
+    await gunuSil(N);
+    const g = magazaGunu(o.seed.d1);
+    const once = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify({ name: "validation_error", message: "deneme" }), { status: 422 })) as typeof fetch;
+    try {
+      assert.deepEqual((await isle(g, N, { noPavoWait: true })).sonuc, ["written", "failed"]);
+    } finally {
+      globalThis.fetch = once;
+    }
+    const r = await isle({ ...g, revision: 2, z: { ...g.z, receipts: 11 } }, N, { noPavoWait: true });
+    assert.deepEqual(r.sonuc, ["updated", "sent"]);
+    assert.doesNotMatch(r.giden!.subject, /düzeltildi/);
+    await denemeAyni(N, r.giden, GUNCELLENDI);
+  });
+
+  test("Marina'da Pavo'yu bekleyen e-posta: sonuçla gelen gönderim raporu günceller, deneme e-postası gidenle aynı", async () => {
+    await gunuSil("marina");
+    const { bankPos, ...g } = JSON.parse(readFileSync("tests/fixtures/asilpos-gun-iade.json", "utf8").replaceAll("2026-10-26", o.seed.d1));
+    assert.deepEqual((await isle({ ...g, bankPosPending: true }, "marina")).sonuc, ["written", "waiting"]);
+    const r = await isle({ ...g, revision: 2, bankPos: { ...bankPos, status: "ok", pavoCard: 680, [TEL_KART_ALANI]: 680, diff: 0, message: null, errorCode: null }, bankPosPending: false }, "marina");
+    assert.deepEqual(r.sonuc, ["updated", "sent"]);
+    await denemeAyni("marina", r.giden, GUNCELLENDI);
+  });
+
+  test("Türkiye'nin cihazı olmayan mağazada personel gün sonundan önce: Kasa, Bugün ve zil Pavo'yu ve fotoğrafı söylemez; Marina'da söyler", async () => {
+    const [kasiyer] = await o.db.insert(s.users).values({ name: "Mağaza Kasiyeri", email: "kasiyer@ornek.com", role: "staff", branchId: N, passwordHash: "x", locale: "en" }).returning({ id: s.users.id });
+    mock.timers.setTime(AKSAM.getTime());
+    try {
+      await girisYap(o, kasiyer.id, N);
+      const kasa = await sayfa("kasa/page");
+      assert.match(kasa, /At closing, press Close the day in AsilPOS; the report comes from AsilPOS\./);
+      const bugun = await sayfa("bugun/page");
+      assert.match(bugun, /the report comes from AsilPOS/);
+      const { kasaBell } = await import("../src/server/bell/kasa");
+      const { requireUser } = await import("../src/server/auth/dal");
+      const zil = async () => (await kasaBell(await requireUser())).find((n) => n.id.startsWith("kasa-bekliyor-"))?.body;
+      assert.equal(await zil(), "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir");
+      for (const t of [kasa, bugun]) assert.doesNotMatch(t, /Pavo|end-of-day slip/);
+      await girisYap(o, o.users.marinaStaff, "marina");
+      assert.match((await zil()) ?? "", /sonra Pavo'nun gün sonu fişinin fotoğrafını ekleyin$/);
+      assert.match(await sayfa("kasa/page"), /Pavo'nun gün sonu fişinin/);
+    } finally {
+      mock.timers.setTime(SIMDI.getTime());
+    }
+  });
+
+  test("geçiş günü ileri alınınca: aradaki günün ürün satışı düşer, yazılmış Kasa raporu kalır ve sayılır; mağazanın iletisi eski kasa demez", async () => {
+    const { writeAsilposSwitchDay } = await import("../src/server/asilpos/admin");
+    const yonetici = { id: o.users.admin, name: "Yönetici", role: "admin" as const };
+    await dil("en");
+    const yaz = async (gun: string | null) => (await writeAsilposSwitchDay(o.db, yonetici, N, gun, BUGUN))?.replace(/\s/g, " ");
+    const oku = async () => {
+      await girisYap(o, o.users.admin, N);
+      return { satis: await sayfa("satislar/page", { ay: o.ay }), kasa: await sayfa("kasa/page", { gorunum: "ay", ay: o.ay }) };
+    };
+    const kayit = await rapor(N);
+    const once = await oku();
+    assert.match(once.satis, /product list 29,011 KES/);
+    assert.match(once.kasa, /29,011 KES/);
+    try {
+      assert.equal(await yaz("2026-12-01"), "Nairobi: AsilPOS'a geçiş günü: 1 Kasım 2026 → 1 Aralık 2026");
+      const sonra = await oku();
+      assert.doesNotMatch(sonra.satis, /product list 29,011 KES/);
+      assert.match(sonra.kasa, /29,011 KES/, "yazılmış rapor sayılır");
+      assert.deepEqual(await rapor(N), kayit);
+      assert.equal(await yaz(null), "Nairobi: AsilPOS'a geçiş günü: 1 Aralık 2026 → yok");
+    } finally {
+      await yaz(`${o.ay}-01`);
+    }
+  });
+
   test("Kontrol listeleri'nin bağlam satırı ve konsolun geçiş günü onayı mağazada mağazanın sözleriyle", async () => {
     await dil("tr");
     await girisYap(o, o.users.admin, N);
@@ -222,7 +341,11 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     const { subeIslemVerisi } = await import("../src/server/sube-islemleri");
     const { switchEffects } = await import("../src/lib/asilpos/switch");
     const etkiler = async (id: string) => (await subeIslemVerisi(id, o.db, SIMDI))?.gecis?.effects;
-    assert.equal((await etkiler(N))?.length, 4);
+    // Pencerenin kalanı Türkçe: maddeler de, yöneticinin dili ne olursa olsun
+    await dil("en");
+    await girisYap(o, o.users.admin, N);
+    assert.deepEqual(await etkiler(N), switchEffects({ branchName: "Nairobi", modposNames: [], stockEstimate: true, isTuru: "perakende" }));
+    await dil("tr");
     assert.deepEqual(await etkiler("marina"), switchEffects({ branchName: "Marina", modposNames: ["Tuzla"], stockEstimate: true }));
   });
 

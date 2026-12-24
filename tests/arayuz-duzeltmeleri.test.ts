@@ -375,7 +375,7 @@ test("kasa: rapor yokken 'Rapor yok', eksik/fazla alt satırda, fişsiz çıkı�
   assert.match(history, /!totals\.reported \? "Rapor yok"/);
   assert.match(history, /sm:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4/);
   assert.match(read("src/app/panel/kasa/cash-outs.tsx"), /Fişi eklenmiş çıkış yok; raporda \$\{money\(reported\.amount\)\}/);
-  assert.match(read("src/app/panel/kasa/page.tsx"), /reported=\{report \? \{ amount: report\.cashOut, note: report\.cashOutNote \} : null\}/);
+  assert.match(read("src/app/panel/kasa/page.tsx"), /reported=\{report \? \{ amount: report\.cashOut, note: report\.cashOutNote, by: report\.submittedByName \} : null\}/);
   const form = read("src/app/panel/kasa/cash-form.tsx");
   assert.match(form, /document\.getElementById\(fid\(first\)\)/);
   // Kimlikler form başına (useId): Onaylar'da iki "Düzeltip onayla" formu birbirinin alanına gitmez

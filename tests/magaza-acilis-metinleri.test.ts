@@ -9,15 +9,18 @@ import { test } from "node:test";
 
 import { kasaCikanMetin } from "../src/app/panel/kasa/cikan-metin";
 import { kasaMetin } from "../src/app/panel/kasa/metin";
+import { dayTasks, eveningCashText, type DayFacts } from "../src/app/panel/bugun/logic";
 import { listVsPos } from "../src/app/panel/satislar/sales-logic";
 import { baglamSatiri, contextLineOf } from "../src/components/panel/nav";
 import { ASILPOS_AUTO_BY, dayEndSubject, dayEndSubjectMarks } from "../src/lib/asilpos/gun-sonu";
 import { OTOMATIK_YAZAR } from "../src/lib/asilpos/eski-adlar";
 import { yazarDilinde } from "../src/lib/asilpos/otomatik-not";
-import { ASILPOS_SWITCH_EFFECTS, switchEffects } from "../src/lib/asilpos/switch";
+import { ASILPOS_STAFF_BEFORE_DAY_END_TEXT, ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO, staffBeforeDayEndTextOf } from "../src/lib/asilpos/foto";
+import { ASILPOS_SWITCH_EFFECTS, switchEffects, switchRemoveText } from "../src/lib/asilpos/switch";
 import { asilposListPart } from "../src/lib/cash-month";
 import { lineChanges, lineText } from "../src/lib/cash-out-requests";
-import { cashOutLabel, cashOutNoteOf, cashOutNoteText, cashOutShortLabel } from "../src/lib/cash-outs";
+import { ladminOuts } from "../src/lib/cash-ladmin";
+import { cashOutLabel, cashOutNoteOf, cashOutNoteText, cashOutShortLabel, type CashOutLine } from "../src/lib/cash-outs";
 import { revisionChanges } from "../src/lib/cash-report";
 import { fieldValue } from "../src/lib/cash-requests";
 import { ortakBicim } from "../src/lib/dil/ortak-bicim";
@@ -59,10 +62,13 @@ test("kasadan çıkanlar: yalnız sistemin 'Banka' ve 'teslim' sözü çevrilir,
   assert.equal(cashOutLabel({ kind: "harcama", amount: 1, store: "Banka", description: null }, "en"), "Banka");
   const not = cashOutNoteOf([teslim("Banka"), teslim("Grace"), teslim(null), { kind: "harcama", amount: 1, store: "Banka", description: null }])!;
   assert.equal(not, "teslim (Banka), teslim (Grace), teslim, Banka", "kayıt Türkçe");
-  assert.equal(cashOutNoteText(not, "en"), "handover (Bank), handover (Grace), handover, Banka");
-  assert.equal(cashOutNoteText(not), not);
-  assert.equal(cashOutNoteText("banka teslim makbuzu", "en"), "banka teslim makbuzu");
-  assert.equal(fieldValue("cashOutNote", { cashOutNote: "teslim (Banka)" }, kes, "en"), "handover (Bank)");
+  const otomatik = { yazar: ASILPOS_AUTO_BY };
+  assert.equal(cashOutNoteText(not, "en", otomatik), "handover (Bank), handover (Grace), handover, Banka");
+  assert.equal(cashOutNoteText(not, "tr", otomatik), not);
+  assert.equal(cashOutNoteText("banka teslim makbuzu", "en", otomatik), "banka teslim makbuzu");
+  assert.equal(fieldValue("cashOutNote", { cashOutNote: "teslim (Banka)", countedByName: ASILPOS_AUTO_BY }, kes, "en"), "handover (Bank)");
+  assert.equal(fieldValue("cashOutNote", { cashOutNote: "teslim (Banka)", countedByName: "Ayşe" }, kes, "en"), "teslim (Banka)");
+  assert.equal(ladminOuts([{ ...teslim("Banka"), categoryName: null, createdByName: null }], "en")[0].label, "Bank");
   assert.equal(fieldValue("note", { note: "AsilPOS gün sonundan otomatik yazıldı." }, kes, "en"), "Written automatically from the AsilPOS end of day.");
   assert.equal(fieldValue("countedByName", { countedByName: ASILPOS_AUTO_BY }, kes, "en"), "AsilPOS (automatic)");
   const satir = { ...teslim("Banka"), categoryId: null, receiptDate: null, vat: null, docType: "yok" as const, photoId: null } as never;
@@ -70,20 +76,55 @@ test("kasadan çıkanlar: yalnız sistemin 'Banka' ve 'teslim' sözü çevrilir,
   assert.ok(lineChanges(satir, { ...(satir as object), store: "Grace" } as never, kes, "en").some((x) => x.endsWith(": Bank → Grace")));
 });
 
-test("geçiş günü onayı: mağazada kısa liste iki dilde, kafenin sözleri yok; kafenin listesi aynı", () => {
+test("'Neye çıktı' notu: yalnız sistemin yazdığı not çevrilir; kişinin sözü, virgüllü ad ve önceki gün iadesi", () => {
+  const satir = (kind: CashOutLine["kind"], store: string | null, description: string | null = null): CashOutLine => ({ kind, amount: 1, store, description });
+  const otomatik = { yazar: ASILPOS_AUTO_BY };
+  // Kişinin yazdığı not: sistemin sözüyle aynı kelime geçse de olduğu gibi
+  for (const not of ["buz, teslim, süt", "teslim", "teslim (Banka)", "su, Önceki gün nakit iadesi"])
+    for (const o of [{}, { yazar: "Ayşe" }, { yazar: "Ayşe", lines: [satir("harcama", "Migros")] }]) assert.equal(cashOutNoteText(not, "en", o), not, `${not} ${JSON.stringify(o)}`);
+  // Raporu AsilPOS yazdı: adın içindeki virgül ve parantez bölmez, iade satırı da sistemindir
+  assert.equal(cashOutNoteText("teslim (Ali, Veli)", "en", otomatik), "handover (Ali, Veli)");
+  assert.equal(cashOutNoteText("Buz, teslim (Ali (müdür), Veli), teslim (Banka), Önceki gün nakit iadesi", "en", otomatik), "Buz, handover (Ali (müdür), Veli), handover (Bank), Cash refunds for earlier days");
+  assert.equal(cashOutNoteText("Önceki gün nakit iadesi makbuzu", "en", otomatik), "Önceki gün nakit iadesi makbuzu");
+  // Yönetici başka bir alanı düzeltince gönderen kişi olur; satırsız günün iade notu yine sistemindir
+  assert.equal(cashOutNoteText("Önceki gün nakit iadesi", "en", { yazar: "Ayşe" }), "Cash refunds for earlier days");
+  // Kişinin gönderdiği raporda satırlardan kendiliğinden yazılan not: satırlardan yeniden kurulur, satırdaki söz kişinindir
+  const lines = [satir("harcama", null, "teslim"), satir("teslim", "Ali, Veli"), satir("teslim", "Banka"), satir("harcama", null)];
+  assert.equal(cashOutNoteOf(lines), "teslim, teslim (Ali, Veli), teslim (Banka), harcama", "kayıt Türkçe");
+  assert.equal(cashOutNoteText(cashOutNoteOf(lines)!, "en", { yazar: "Ayşe", lines }), "teslim, handover (Ali, Veli), handover (Bank), expense");
+  assert.equal(cashOutNoteText(`${cashOutNoteOf(lines.slice(1, 3))}, Önceki gün nakit iadesi`, "en", { yazar: "Ayşe", lines: lines.slice(1, 3) }), "handover (Ali, Veli), handover (Bank), Cash refunds for earlier days");
+});
+
+test("geçiş günü onayı: mağazada kısa liste, kafenin sözleri yok, yazılmış raporun sayıldığını söyler; kafenin listesi aynı", () => {
   const o = { branchName: "Nairobi", modposNames: ["Tuzla"], stockEstimate: true };
   const tr = switchEffects({ ...o, isTuru: "perakende" });
-  const en = switchEffects({ ...o, isTuru: "perakende", dil: "en" });
-  assert.equal(tr.length, 4);
-  assert.equal(en.length, 4);
-  for (const e of tr) assert.doesNotMatch(e, /kafe|yemek kart|hammadde|eski kasa|tahmini|Komisyon|site|Tuzla/i);
-  for (const e of en) assert.doesNotMatch(e, /caf[eé]|meal|ingredient|old till|estimate|commission|website/i);
+  assert.equal(tr.length, 5);
+  for (const e of [...tr, switchRemoveText("perakende")!]) assert.doesNotMatch(e, /kafe|yemek kart|hammadde|eski kasa|tahmini|Komisyon|site|Tuzla|hiçbir (?:toplama|hesaba)/i);
   assert.match(tr[0], /Satışlar ve Kasa raporu bu günden itibaren/);
-  assert.match(tr[1], /deneme sayılır, hiçbir toplama girmez/);
+  assert.match(tr[1], /deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz/);
   assert.match(tr[2], /mağazanın kataloğundan/);
-  assert.match(tr[3], /sonra değiştirilirse/);
+  assert.match(tr[3], /geriye alınırsa aradaki günler toplamlara girer/);
+  for (const e of [tr[4], switchRemoveText("perakende")!]) assert.match(e, /Kasa raporları kalır ve sayılır/);
   const marina = { branchName: "Marina", modposNames: ["Tuzla"], stockEstimate: true };
-  for (const isTuru of [undefined, null, "kafe"]) assert.deepEqual(switchEffects({ ...marina, isTuru, dil: "en" }), ASILPOS_SWITCH_EFFECTS);
+  for (const isTuru of [undefined, null, "kafe"]) {
+    assert.deepEqual(switchEffects({ ...marina, isTuru }), ASILPOS_SWITCH_EFFECTS);
+    assert.equal(switchRemoveText(isTuru), null);
+  }
+});
+
+test("gün sonundan önce personel: Türkiye'nin cihazı olmayan şubede fotoğraf istenmez; kafelerin metni aynı", () => {
+  assert.equal(staffBeforeDayEndTextOf("cihazsiz"), "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir.");
+  assert.equal(staffBeforeDayEndTextOf("cihazsiz", "en"), "At closing, press Close the day in AsilPOS; the report comes from AsilPOS.");
+  assert.equal(staffBeforeDayEndTextOf(false), ASILPOS_STAFF_BEFORE_DAY_END_TEXT);
+  assert.equal(staffBeforeDayEndTextOf(true), ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO);
+  assert.equal(eveningCashText("AsilPOS", "cihazsiz", "en"), staffBeforeDayEndTextOf("cihazsiz", "en"));
+  const aksam = (cash: object) =>
+    dayTasks(
+      { role: "staff", now: new Date("2026-11-24T21:00:00+03:00"), waste: null, asilposSwitch: "2026-11-01", stock: null, cash: { today: null, yesterday: null, firstDate: "2026-11-01", ...cash } } as unknown as DayFacts,
+      kes,
+    ).find((t) => t.key === "kasa")!.detail;
+  assert.doesNotMatch(aksam({ cihazsiz: true }), /Pavo|fotoğraf/);
+  assert.match(aksam({}), /Pavo'nun gün sonu fişinin/);
 });
 
 test("bağlam satırı mağazada menünün adıyla: 'Mağaza' / 'Store'; kafede ve Tümü'de 'Kafe'", () => {

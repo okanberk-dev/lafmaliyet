@@ -66,15 +66,16 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Dalda, birleşmeyi bekliyor: mağazanın açılış provası düzeltmeleri, panel (`magaza-prova-panel`, #617, 0.147.0, göç yok).**
+**Dalda, birleşmeyi bekliyor: mağazanın açılış provası düzeltmeleri, panel (`magaza-prova-panel`, #617, 0.147.0, göç
+0155).**
 Satışlar'ın ay kutusu AsilPOS'un indirimini bir kez sayar, deneme e-postası AsilPOS'un yazdığı raporda gün sonu e-postasının
-aynısı, Kasa raporu'nda sistemin kendi sözleri okuyanın dilinde, mağazada kafe sözleri yok (geçiş günü onayı, Kontrol listeleri,
+aynısı (gidenin rapor cümlesi günün kaydında durur), Kasa raporu'nda sistemin kendi sözleri okuyanın dilinde, mağazada kafe sözleri yok (geçiş günü onayı, Kontrol listeleri,
 Kasa raporu yardımı), taslakken iptal edilen fiş okutmalarını gösterir. Sıradakiler:
 
-1. Kasadan çıkanların kayıttaki notunda "Önceki gün nakit iadesi" ile rapor denetiminin "Eksik: …" sözü İngilizce okuyana da
-   Türkçe.
-2. Mağazanın Kasa raporu'ndaki "Atılan ürün" kartının düğmesi kafenin Zayi ekranına gider; mağazada Stok çıkışı'na gitmeli.
-3. Hatırlatıcılarım'ın üst satırı mağazada da "Kafe" der.
+1. Otomatik raporun notundaki "Eksik: …" sözü İngilizce okuyana da Türkçe.
+2. Hatırlatıcılarım'ın üst satırı mağazada da "Kafe" der.
+3. Kafenin geçiş günü penceresi "hiçbir hesaba girmez" der; yazılmış Kasa raporu ise silinene kadar sayılır (mağazanınki bunu
+   söyler). Kafenin metni ayrı bir işte düzeltilir.
 
 **Birleşti (24 Aralık): `dil-gunluk` (#615, 0.146.0, göç yok).** Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri
 ve avansları, Karaoke ve doluluğu, Ödemeler, Nakit planı, Aylık harcamalar, İşçilik / ciro ve personelin Yardım'ı kişinin

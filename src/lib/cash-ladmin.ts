@@ -1,5 +1,6 @@
 import { carryCheck, carryDiffText, CASH_TOLERANCE, changesText, computeCash, diffKind, diffText, lastRevision, stampTR, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
 import { cashOutNoteText } from "./cash-outs";
+import { handedToText } from "./teslim";
 import { yazarDilinde } from "./asilpos/otomatik-not";
 import { anaParaBicimi } from "@/lib/para";
 import { kurus } from "./money";
@@ -135,7 +136,7 @@ export function ladminPayments(r: LadminReport, dil: Dil = "tr"): DayLine[] {
  * Nakit kasanın hesabı: açılış (dünkü devirle tutuyor mu) + nakit satış + gün içinde giren − kasadan çıkan = olması
  * gereken; sayılan, fark, teslim ve devreden; ertesi günün açılışı bu devirle tutuyor mu
  */
-export function ladminCash(r: LadminReport, prev: { date: string; amount: number } | null, next: { date: string; openingCash: number } | null, dil: Dil = "tr"): DayLine[] {
+export function ladminCash(r: LadminReport, prev: { date: string; amount: number } | null, next: { date: string; openingCash: number } | null, dil: Dil = "tr", outs: readonly LadminCashOut[] = []): DayLine[] {
   const soz = kasaRaporuMetin(dil);
   const { money } = bicim(dil);
   const c = computeCash(r);
@@ -150,7 +151,7 @@ export function ladminCash(r: LadminReport, prev: { date: string; amount: number
     },
     { label: soz.cashLadmin.nakitSatis, value: money(r.cash) },
     { label: soz.cashLadmin.gunIcindeGiren, value: money(r.cashIn ?? 0), sub: soz.cashLadmin.bozukParaNakitTahsilat },
-    { label: soz.cashLadmin.kasadanCikan, value: money(r.cashOut), sub: r.cashOutNote && cashOutNoteText(r.cashOutNote, dil) },
+    { label: soz.cashLadmin.kasadanCikan, value: money(r.cashOut), sub: r.cashOutNote && cashOutNoteText(r.cashOutNote, dil, { yazar: r.submittedByName, lines: outs }) },
     { label: soz.cashLadmin.olmasiGereken, value: money(c.expectedCash), strong: true },
     { label: soz.cashLadmin.sayilan, value: money(r.countedCash), sub: soz.cashLadmin.sayan(yazarDilinde(r.countedByName ?? r.submittedByName, dil)) },
     { label: soz.cashLadmin.fark, value: diffText(c.cashDiff, anaParaBicimi(dil), dil), tone: c.kind === "even" ? "good" : "warn", strong: true },
@@ -208,10 +209,12 @@ export function ladminOuts(outs: readonly LadminCashOut[], dil: Dil = "tr"): Day
   const soz = kasaRaporuMetin(dil);
   const { money } = bicim(dil);
   if (!outs.length) return [];
+  // Teslimin "Banka"sı okuyanın dilinde; harcamanın yeri yazıldığı gibi
+  const yer = (o: LadminCashOut) => (o.kind === "teslim" && o.store ? handedToText(o.store, dil) : o.store);
   const lines: DayLine[] = outs.map((o) => ({
-    label: o.description || o.store || o.categoryName || (o.kind === "teslim" ? soz.cashLadmin.teslim2 : soz.cashLadmin.harcama),
+    label: o.description || yer(o) || o.categoryName || (o.kind === "teslim" ? soz.cashLadmin.teslim2 : soz.cashLadmin.harcama),
     value: money(o.amount),
-    sub: [o.kind === "teslim" ? soz.cashLadmin.teslim3 : (o.categoryName ?? soz.cashLadmin.kategorisiz), o.description ? o.store : null, o.createdByName].filter(Boolean).join(" · ") || null,
+    sub: [o.kind === "teslim" ? soz.cashLadmin.teslim3 : (o.categoryName ?? soz.cashLadmin.kategorisiz), o.description && o.store ? yer(o) : null, o.createdByName].filter(Boolean).join(" · ") || null,
   }));
   lines.push({ label: soz.cashLadmin.toplamSatir(outs.length), value: money(kurus(outs.reduce((a, o) => a + o.amount, 0))), strong: true });
   return lines;

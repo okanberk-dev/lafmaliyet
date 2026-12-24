@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import type { AsilposBranchData } from "@/components/sube-islemleri/kasa-anahtari";
 import { ASILPOS_GROUP, BRANCH_SETTING_GROUPS } from "@/lib/branch-settings/groups";
 import { branchDeleteError, type BranchRow } from "@/lib/branches";
-import { ASILPOS_SWITCH_MAX_AHEAD, ASILPOS_SWITCH_MIN, switchEffects } from "@/lib/asilpos/switch";
+import { ASILPOS_SWITCH_MAX_AHEAD, ASILPOS_SWITCH_MIN, switchEffects, switchRemoveText } from "@/lib/asilpos/switch";
 import type { KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { uzaktanDurumu, type UzaktanDurumu } from "@/lib/asilpos/uzaktan-anahtari";
 import { businessDate } from "@/lib/cash-report";
@@ -16,12 +16,13 @@ import { loadKasaDurumu, loadSerbestBilgileri } from "@/server/asilpos/kasa-duru
 import { branchSettingsCloseError, resolveBranchSetting } from "@/server/branch-settings";
 import { branchUsageCount, listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
-import { istekDili } from "@/server/dil";
 import { loadPosTillIds } from "@/server/pos/tills";
 
 /** Geçiş günü formunun verisi (src/components/sube-islemleri/gecis-gunu.tsx) */
 export interface GecisGunuVerisi {
   effects: string[];
+  /** Gün kaldırılırken onay cümlesi (switchRemoveText); null: formun kendi cümlesi */
+  kaldirma: string | null;
   value: string | null;
   today: string;
   min: string;
@@ -117,8 +118,8 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
             modposNames: rows.filter((b) => b.active && b.kind === "fiziksel" && b.posSource === "modpos").map((b) => b.name),
             stockEstimate: true,
             isTuru: branch.businessType,
-            dil: await istekDili(),
           }),
+          kaldirma: switchRemoveText(branch.businessType),
           value: setting.value.switchDay,
           today,
           min: ASILPOS_SWITCH_MIN,

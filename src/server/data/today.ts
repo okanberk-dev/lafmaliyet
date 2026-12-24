@@ -17,7 +17,7 @@ import {
 } from "@/app/panel/bugun/logic";
 import { featureInScope, karaokeBranchOf } from "@/lib/branch-features";
 import { adminLevel, cashAudience } from "@/lib/roles";
-import { CALENDAR_GROUP } from "@/lib/branch-settings/groups";
+import { CALENDAR_GROUP, turkiyeCihaziOf } from "@/lib/branch-settings/groups";
 import { selectedChannel, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import { shiftMonth } from "@/lib/calc/engine";
 import { priceAlert } from "@/lib/calc/price-impact";
@@ -428,6 +428,8 @@ export async function loadToday(user: CurrentUser, dil: Dil = "tr"): Promise<Tod
     const isTuru = isTuruOf(featureRows.find((b) => b.id === id)?.businessType);
     return isTuru === "kafe" ? null : { isTuru };
   };
+  // Türkiye'nin cihazları olmayan şubede akşam metni fotoğraf istemez; öbür şubede anahtar yok
+  const cihazsizMi = (id: string | null | undefined) => (turkiyeCihaziOf(featureRows.find((b) => b.id === id)?.country) ? null : { cihazsiz: true as const });
   const tills = view?.tills
     ? view.tills.map((b, i) => ({
         ...b,
@@ -437,6 +439,7 @@ export async function loadToday(user: CurrentUser, dil: Dil = "tr"): Promise<Tod
         ...(tillClosed ? { closed: tillClosed[i]?.yesterday ?? null } : {}),
         ...(noCounts ? { noCount: noCounts[i] ?? [] } : {}),
         ...(bekoOf.get(b.id) ? { beko: true } : {}),
+        ...cihazsizMi(b.id),
         ...magazaMi(b.id),
         ...(switchRaw !== null ? { asilposSwitch: switchDayFor(switchRaw, b.id) } : {}),
         ...(tillHours?.get(b.id) ? { eveningHour: tillHours.get(b.id)!.value.eveningHour } : {}),
@@ -460,7 +463,7 @@ export async function loadToday(user: CurrentUser, dil: Dil = "tr"): Promise<Tod
           ...(tills ? { tills } : {}),
           ...(!tills && noCounts?.[0]?.length ? { noCount: noCounts[0] } : {}),
           ...(!tills && view?.till && bekoOf.get(view.till) ? { beko: true } : {}),
-          ...(tills ? null : magazaMi(view?.till)),
+          ...(tills ? null : { ...cihazsizMi(view?.till), ...magazaMi(view?.till) }),
         }
       : null,
     stock,

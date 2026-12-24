@@ -151,7 +151,8 @@ test("Kasa sayfası: AsilPOS gününde personel ekle düğmeleri yerine kısa sa
   assert.match(page, /const entryClosed = staffAsilposEntryClosed\(\{ admin, asilposDay: asilposState\.asilpos \}\);/);
   assert.match(page, /asilposEntryClosed=\{entryClosed\}/, "kasadan çıkanlar kartı");
   // Zayi / ikram satırı: AsilPOS gününde personelde Ekle yok (kısa satır Kasadan çıkanlar kartında, iki kez yazılmaz)
-  assert.match(page, /\{entryClosed \? null : \(\n\s+<ButtonLink href=\{`\/panel\/zayi\?gun=\$\{date\}`\}/, "zayi / ikram kartı");
+  // Mağazada düğme Stok çıkışı'na gider, kafede Zayi & ikram'a
+  assert.match(page, /\{entryClosed \? null : magaza \? \(\n\s+<ButtonLink href=\{MAGAZA_STOK_CIKISI_YOLU\}[^>]*>[^<]*<\/ButtonLink>\n\s+\) : \(\n\s+<ButtonLink href=\{`\/panel\/zayi\?gun=\$\{date\}`\}/, "zayi / ikram kartı");
   // Geç rapor görünümü de aynı kuralla
   assert.match(page, /staffAsilposEntryClosed\(\{ admin: false, asilposDay: asilposState\.asilpos \}\)/);
   const outs = read("src/app/panel/kasa/cash-outs.tsx");

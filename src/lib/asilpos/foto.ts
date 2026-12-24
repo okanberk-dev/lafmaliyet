@@ -74,8 +74,14 @@ export const ASILPOS_STAFF_BEFORE_DAY_END_TEXT = asilposStaffBeforeDayEndText();
 /** Aynı metin Tuzla'nın Beko'sunda (tokenkablo): Pavo yok, Z raporu Beko yazarkasadan elle alınır */
 export const asilposStaffBeforeDayEndTextBeko = (dil: Dil = "tr") => asilposKasaMetin(dil).foto.kapanistaAsilposGunuKapat2;
 export const ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO = asilposStaffBeforeDayEndTextBeko();
-/** Gün sonundan önceki personel metni: Beko'lu şubede (son gönderdiği okc tokenkablo) Beko'nunki, öbür şubede eski Pavo metni */
-export const staffBeforeDayEndTextOf = (beko: boolean | undefined, dil: Dil = "tr"): string => (beko ? asilposStaffBeforeDayEndTextBeko(dil) : asilposStaffBeforeDayEndText(dil));
+/** Aynı metin Türkiye'nin cihazları olmayan şubede (P12): fotoğraf istenmez */
+export const asilposStaffBeforeDayEndTextCihazsiz = (dil: Dil = "tr") => asilposKasaMetin(dil).foto.kapanistaAsilposGunuKapat3;
+/**
+ * Gün sonundan önceki personel metni: Beko'lu şubede (son gönderdiği okc tokenkablo) Beko'nunki, Türkiye'nin cihazı
+ * beklenmeyen şubede ("cihazsiz", turkiyeCihaziOf) fotoğrafsız, öbür şubede eski Pavo metni
+ */
+export const staffBeforeDayEndTextOf = (cihaz: boolean | "cihazsiz" | undefined, dil: Dil = "tr"): string =>
+  cihaz === "cihazsiz" ? asilposStaffBeforeDayEndTextCihazsiz(dil) : cihaz ? asilposStaffBeforeDayEndTextBeko(dil) : asilposStaffBeforeDayEndText(dil);
 /**
  * Gün sonu geldi ama AsilPOS'ta sayım yok (rapor bekleniyor): personelin Kasa sayfasındaki tek uyarı. Alt başlık "Kasa
  * raporu AsilPOS'tan gelecek" dediği için başlık onu tekrarlamaz; yalnız ne yapılacağı (aynı mesaj dört yerde

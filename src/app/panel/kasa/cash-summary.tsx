@@ -144,8 +144,8 @@ export function CashBreakdown({
   blind = false,
   birim,
 }: {
-  /** Rapor; kayıtlıysa teslimin "Kime"siyle (Teslim defteri) */
-  report: CashReportFields & { handedToName?: string | null };
+  /** Rapor; kayıtlıysa teslimin "Kime"siyle (Teslim defteri) ve göndereniyle (AsilPOS'un notu okuyanın dilinde) */
+  report: CashReportFields & { handedToName?: string | null; submittedByName?: string };
   cashOuts?: (CashOutLine & { id: number; photoId: number | null })[];
   carry?: CarryCheck | null;
   next?: CarryCheck | null;
@@ -213,7 +213,7 @@ export function CashBreakdown({
         )}
         <Line label={blind ? m.cashSummary.nakitSatis : m.cashSummary.nakitSatis2} value={money(report.cash)} />
         {report.cashIn ? <Line label={m.cashSummary.gunIcindeGiren} value={money(report.cashIn)} /> : null}
-        {report.cashOut || cashOuts.length ? <Line label={m.cashSummary.gunIcindeCikan} value={money(report.cashOut)} sub={report.cashOutNote && cashOutNoteText(report.cashOutNote, dil)} /> : null}
+        {report.cashOut || cashOuts.length ? <Line label={m.cashSummary.gunIcindeCikan} value={money(report.cashOut)} sub={report.cashOutNote && cashOutNoteText(report.cashOutNote, dil, { yazar: report.submittedByName, lines: cashOuts })} /> : null}
         {cashOuts.length ? (
           <ul className="mb-1 space-y-0.5 border-l-2 border-line pl-2.5 text-xs text-ink-mute">
             {cashOuts.map((o) => (

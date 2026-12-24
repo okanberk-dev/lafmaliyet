@@ -46,6 +46,7 @@ import { shortDayTR } from "@/lib/cash-requests";
 import type { KasaName, MonthKasa } from "@/lib/asilpos/kasa";
 import { kasaAdi, kasaHal } from "@/lib/asilpos/kasa-adi";
 import { odemeAlanlari, type OdemeAlanlari } from "@/lib/kasa-alanlari";
+import { MAGAZA_STOK_CIKISI_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { GECIS_GUNU_METNI, magazaSatisMetinleri } from "@/lib/perakende/satislar-metin";
 import { beklenenGunler, importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "@/lib/kasa-gunden-gune";
 import { genitive } from "@/lib/recipe-change";
@@ -600,6 +601,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // personelde formdan ÖNCE: metni "kasa raporundan önce girin" derken kart Gönder'in altında duruyordu (inceleme).
   // AsilPOS gününde personelin satırı yok (Kasadan çıkanlar kartı söyler), yalnız gelenler
   const wasteItems = waste ? [waste.ikram ? { label: soz.sayfa.ikram, text: waste.ikram } : null, waste.zayi ? { label: soz.sayfa.zayi, text: waste.zayi } : null].filter((x) => x !== null) : [];
+  // Mağazada atılan ürün Stok çıkışı'na okutulur: Zayi & ikram kafenin ekranı, mağazada kapalı
+  const magaza = isTuruOf(view.isTuru) === "perakende";
   const wasteCard = waste ? (
     <Card>
       <div className="space-y-2 px-5 py-4 text-sm">
@@ -608,10 +611,14 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             <Gift size={18} strokeWidth={1.75} />
           </span>
           <p className="min-w-0 flex-1">
-            <span className="font-semibold text-ink">{soz.sayfa.zayiIkram}</span>
+            <span className="font-semibold text-ink">{magaza ? soz.sayfa.atilanUrun : soz.sayfa.zayiIkram}</span>
             {wasteItems.length ? null : <span className="text-ink-mute"> · {entryClosed || waste.asilpos?.received ? soz.sayfa.yok : soz.sayfa.girilmedi}</span>}
           </p>
-          {entryClosed ? null : (
+          {entryClosed ? null : magaza ? (
+            <ButtonLink href={MAGAZA_STOK_CIKISI_YOLU} variant="secondary" size="sm">
+              {soz.sayfa.stokCikisi}
+            </ButtonLink>
+          ) : (
             <ButtonLink href={`/panel/zayi?gun=${date}`} variant="secondary" size="sm">
               <Gift size={14} />{" "}{soz.sayfa.ekle}
             </ButtonLink>
@@ -624,7 +631,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
         ))}
         {!wasteItems.length && !entryClosed ? (
           <p className="text-[13px] leading-5 text-ink-mute">
-            {waste.asilpos ? (isTuruOf(view.isTuru) === "perakende" ? soz.sayfa.magazadaAtilan : soz.sayfa.atilanYaDaHammadde) : soz.sayfa.odenmedenVerilenYaDa}
+            {magaza ? soz.sayfa.magazadaAtilan : waste.asilpos ? soz.sayfa.atilanYaDaHammadde : soz.sayfa.odenmedenVerilenYaDa}
           </p>
         ) : null}
         {/* AsilPOS gününde (geçiş gününden itibaren) ürün ikramı AsilPOS'tan; panele girilen ürün ikramı sayılmaz */}
@@ -722,7 +729,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       me={user.name}
       storage={storage.available}
       reading={ai.state}
-      reported={report ? { amount: report.cashOut, note: report.cashOutNote } : null}
+      reported={report ? { amount: report.cashOut, note: report.cashOutNote, by: report.submittedByName } : null}
       locked={!admin && !staffOpen}
       requests={outRequests}
       oldDays={oldDays}
@@ -772,7 +779,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // Yönetici formu görür (AsilPOS göndermezse yedek); sunucu da personelin yazımını reddeder (saveCashReport)
   const beforeDayEnd = staffBeforeAsilposDayEnd({ admin, asilposDay: asilposState.asilpos, dayEnd: asilposState.day !== null, hasReport: Boolean(report) });
   // Gün sonundan önceki metin cihaza göre (Tuzla'nın Beko'sunda Pavo anılmaz); yalnız o notice için okunur
-  const beforeDayEndBeko = !admin && beforeDayEnd ? await asilposIsBeko(getDb(), view.till).catch(() => false) : false;
+  // Türkiye'nin cihazı olmayan şubede (P12) fotoğraf istenmez, metin AsilPOS'ta biter
+  const beforeDayEndBeko = view.turkiyeCihazi === false ? "cihazsiz" : !admin && beforeDayEnd ? await asilposIsBeko(getDb(), view.till).catch(() => false) : false;
   if (!admin) {
     return (
       <div className="space-y-4">
@@ -1193,11 +1201,18 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
         asilposMode={asilposState.asilpos}
       />
       <Card>
-        <CardHeader icon={<Gift />} title={soz.sayfa.gununZayiIkrami} description={soz.sayfa.gecRaporaEklenmez} />
+        <CardHeader icon={<Gift />} title={isTuruOf(view.isTuru) === "perakende" ? soz.sayfa.atilanUrun : soz.sayfa.gununZayiIkrami} description={soz.sayfa.gecRaporaEklenmez} />
         <div className="space-y-2 px-5 pb-5 text-sm">
           {/* AsilPOS gününde ikram / zayi gün sonundan gelir (staffAsilposEntryClosed; kasanın günüyle aynı kural) */}
           {staffAsilposEntryClosed({ admin: false, asilposDay: asilposState.asilpos }) ? (
             <p className="text-[13px] text-ink-mute">{asilposStaffEntryLine(dil)}</p>
+          ) : isTuruOf(view.isTuru) === "perakende" ? (
+            <>
+              <p className="text-ink-mute">{soz.sayfa.magazadaAtilan}</p>
+              <ButtonLink href={MAGAZA_STOK_CIKISI_YOLU} variant="secondary" size="sm">
+                {soz.sayfa.stokCikisi}
+              </ButtonLink>
+            </>
           ) : (
             <>
               <p className="text-ink-mute">{soz.sayfa.buGununZayiIkrami}</p>
