@@ -101,7 +101,7 @@ export function RunView(p: RunViewProps) {
   const m = useMetin(kontrolMetin);
   const { num } = ortakBicim(dil);
   const [viewer, setViewer] = useState<{ id: number; caption: string } | null>(null);
-  const summary = runSummary(p.items, p.answers, p.completedAt);
+  const summary = runSummary(p.items, p.answers, p.completedAt, dil);
   const byItem = new Map(p.answers.map((a) => [a.itemId, a]));
   const started = p.run && summary.lastAt !== null;
   const badge = summary.complete

@@ -10,17 +10,18 @@ import { priceLoss } from "@/lib/calc/price-loss";
 import { cariHints, upcomingWithCari } from "@/lib/cari/upcoming";
 import { digestItemBranch, scopeUpcoming, type InvoiceBranchRef } from "@/lib/upcoming-scope";
 import { pendingCashOutSummary } from "@/lib/cash-outs";
-import { allDroppedSentence, ANA_GRUP_ADI, ANA_GRUP_NOTU, digestItemInGroup, droppedListText, droppedLogSuffix, emailKey, hasFirmDigestGroup, type DigestGroup, type DroppedRecipient } from "@/lib/notify-recipients";
+import { allDroppedSentence, ANA_GRUP_ADI, digestItemInGroup, droppedListText, droppedLogSuffix, emailKey, hasFirmDigestGroup, type DigestGroup, type DroppedRecipient } from "@/lib/notify-recipients";
 import { epostasizKalemler, epostasizNotu, ozetBolumuAcik, SABAH_OZETI_EKRANLARI, yabanciOzetGruplari, yabanciOzetNotu, type OzetSubesi } from "@/lib/ozet-para";
-import { epostaMarkasi, kapsaminMarkasi, markaliGonderen } from "@/lib/eposta-marka";
-import type { Dil } from "@/lib/dil";
-import { DIL_ONEKI } from "./dile-gore";
+import { epostaMarkasi, kapsaminMarkasi, markaAdi, markaliGonderen } from "@/lib/eposta-marka";
+import { subeDili, type Dil } from "@/lib/dil";
+import { DIL_ONEKI, dileGoreGonder } from "./dile-gore";
 import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { odemelerHata } from "@/lib/odemeler-hata-metin";
+import { ozetEpostaMetin } from "@/lib/ozet-eposta-metin";
 import { categoryName } from "@/lib/invoice-categories";
 import { dueNotifications, todayTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
-import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
+import { anaParaBicimi, subeParasi } from "@/lib/para";
 import { logActivity } from "@/server/actions/log";
 import { loadModel } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
@@ -36,7 +37,7 @@ import { kiskac, ortakGorunur, satirGorunur } from "@/server/kapsam-kosulu";
 import { latestParasutRun } from "@/server/jobs/runs";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
 
-import { extrasNewsWithout, loadDigestExtras, loadForeignDigestExtras, loadYalnizSubeExtras } from "./digest-extras";
+import { extrasNewsWithout, kutularDilde, loadDigestExtras, loadForeignDigestExtras, loadYalnizSubeExtras } from "./digest-extras";
 import {
   digestHoldsPart,
   groupInvoiceSection,
@@ -50,7 +51,7 @@ import {
   type DigestPrices,
 } from "./digest-template";
 import { activeDigestEmails, activeDigestRecipients, adresHedefi, sabahGruplari, sendableRecipients } from "./recipients";
-import { isEmailConfigured, resolveFrom, sendEmail, sendFailureText } from "./resend";
+import { isEmailConfigured, resolveFrom, sendFailureText } from "./resend";
 import { loadNotifySettings } from "./settings";
 
 export { APP_URL, invoiceNewsOf, renderDigest } from "./digest-template";
@@ -70,7 +71,7 @@ export { APP_URL, invoiceNewsOf, renderDigest } from "./digest-template";
  * faturasız borçlar (cari) firmanın "İşletme geneli" bölümünde (`shared`; src/lib/upcoming-scope.ts). Mahsup firmanın
  * hesabıyla yapılır: liste bütün faturalarla kurulur, sonra süzülür. Verilmezse (sabah e-postası, haftalık özet)
  * bütün ödemeler. "Tümü"nde şubeye ait hatırlatıcının başlığına şubesi eklenir ("Kira · Marina"). `dil`: kalemlerin
- * ayrıntı ve ipucu satırının dili, yalnız ekran verir (e-posta, zil ve asistan Türkçe).
+ * ayrıntı ve ipucu satırının dili (ekranda kişinin, sabah e-postasında alıcının); hangi kalemin geleceği dilden bağımsızdır.
  */
 export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchScope; shared?: boolean; dil?: Dil } = {}) {
   const db = getDb();
@@ -338,21 +339,21 @@ export function digestInvoicesInMainCurrency<L extends Pick<DigestInvoiceLoad, "
   return { ...load, cashOutState, invoices: { ...load.invoices, cashOuts: cashOutPartOf(cashOutState) } };
 }
 
-export function groupDigestInvoices(load: Pick<DigestInvoiceLoad, "invoices" | "cashOutState" | "refs">, branchIds: readonly string[], hasFirmGroup = true, yalnizSube = false): DigestInvoices {
+export function groupDigestInvoices(load: Pick<DigestInvoiceLoad, "invoices" | "cashOutState" | "refs">, branchIds: readonly string[], hasFirmGroup = true, yalnizSube = false, dil: Dil = "tr"): DigestInvoices {
   const { invoices, cashOutState, refs } = load;
-  if (!branchIds.length) return invoices;
+  if (!branchIds.length) return dil === "tr" ? invoices : { ...invoices, cashOuts: cashOutPartOf(cashOutState, dil) };
   // Paraşüt hesabının hatası ve şubesi seçilmemiş faturanın fiyat önerisi işletme genelinin: işletme geneli onun olmayan sınırlı
   // yöneticinin e-postasına (`yalnizSube`; digestGroups) girmez
   const bolum = yalnizSube ? groupInvoiceSection({ ...invoices, syncError: null }, { ...refs, holds: refs.holds.filter((h) => h.branch !== null) }, branchIds) : groupInvoiceSection(invoices, refs, branchIds, hasFirmGroup);
   return {
     ...bolum,
-    cashOuts: cashOutPartOf({ pending: cashOutState.pending.filter((r) => branchIds.includes(r.branchId)), duplicates: cashOutState.duplicates.filter((r) => branchIds.includes(r.branchId)) }),
+    cashOuts: cashOutPartOf({ pending: cashOutState.pending.filter((r) => branchIds.includes(r.branchId)), duplicates: cashOutState.duplicates.filter((r) => branchIds.includes(r.branchId)) }, dil),
   };
 }
 
-function cashOutPartOf({ pending, duplicates }: CashOutState): DigestInvoices["cashOuts"] {
+function cashOutPartOf({ pending, duplicates }: CashOutState, dil: Dil = "tr"): DigestInvoices["cashOuts"] {
   return pending.length || duplicates.length
-    ? { count: pending.length, summary: pendingCashOutSummary(pending, ANA_PARA_BICIMI), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
+    ? { count: pending.length, summary: pendingCashOutSummary(pending, anaParaBicimi(dil), dil), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
     : null;
 }
 
@@ -362,14 +363,15 @@ function cashOutPartOf({ pending, duplicates }: CashOutState): DigestInvoices["c
  * (mergeGroupExtras): konu, başlık ve satır sınırı toplamı söyler. Bütün şubeler grubunun kutuları bunu kullanmaz (bugünkü
  * tek yükleme)
  */
-async function branchGroupExtras(today: string, branchIds: readonly string[], yalnizSube = false): Promise<DigestExtrasResult> {
-  return mergeGroupExtras(await Promise.all(branchIds.map((id) => (yalnizSube ? loadYalnizSubeExtras(today, id) : loadDigestExtras(today, { preview: true, scope: id })))));
+async function branchGroupExtras(today: string, branchIds: readonly string[], yalnizSube = false, dil?: Dil): Promise<DigestExtrasResult> {
+  return mergeGroupExtras(await Promise.all(branchIds.map((id) => (yalnizSube ? loadYalnizSubeExtras(today, id, dil) : loadDigestExtras(today, { preview: true, scope: id, dil })))));
 }
 
 /** Grubun e-postasının kapsam notu; verilmezse şube grubunun olağan notu (branchDigestNote), firmaya gidende not yok */
-export function digestGrupNotu(g: Pick<DigestGroup, "ana" | "yalnizSube"> & { branch: string | null }): string | undefined {
-  if (g.ana) return ANA_GRUP_NOTU;
-  return g.yalnizSube ? `Yalnız ${g.branch}: işletme geneli kayıtlar (ortak ödemeler, zam, komisyon) bu e-postada yok.` : undefined;
+export function digestGrupNotu(g: Pick<DigestGroup, "ana" | "yalnizSube"> & { branch: string | null }, dil: Dil = "tr"): string | undefined {
+  const m = ozetEpostaMetin(dil);
+  if (g.ana) return m.anaGrupNotu;
+  return g.yalnizSube ? m.yalnizSubeNotu(g.branch) : undefined;
 }
 
 /**
@@ -377,9 +379,9 @@ export function digestGrupNotu(g: Pick<DigestGroup, "ana" | "yalnizSube"> & { br
  * grubunda (K19) firmaya giden e-postanınki gibi tek yükleme, ama Türk lirası kasalarının kümesiyle (şubesi bilinmeyen kayıt
  * dahil): yabancı kasanın belgesi, listesi ve isteği girmez. Firmaya giden grupta null (çağıran kapsamsız yükler, bugünkü gibi)
  */
-export function digestGroupExtras(today: string, g: Pick<DigestGroup, "branchIds" | "ana" | "yalnizSube">, tills: readonly { id: string }[]): Promise<DigestExtrasResult> | null {
-  if (g.ana) return loadDigestExtras(today, { preview: true, scope: kumeKapsami(tills.map((t) => t.id), true) });
-  return g.branchIds.length ? branchGroupExtras(today, g.branchIds, g.yalnizSube) : null;
+export function digestGroupExtras(today: string, g: Pick<DigestGroup, "branchIds" | "ana" | "yalnizSube">, tills: readonly { id: string }[], dil?: Dil): Promise<DigestExtrasResult> | null {
+  if (g.ana) return loadDigestExtras(today, { preview: true, scope: kumeKapsami(tills.map((t) => t.id), true), dil });
+  return g.branchIds.length ? branchGroupExtras(today, g.branchIds, g.yalnizSube, dil) : null;
 }
 
 /** Zam bölümünün anahtarı: her gönderimde yeni satır; yalnız son zam e-postasından sonraki zamlar yeni sayılır */
@@ -541,21 +543,56 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
     ...groups.map((g) => ({ ...g, sube: null })),
     ...foreignGroups.map((g) => ({ emails: g.emails, branchIds: [g.sube.id], branch: g.sube.name, news: g.news, extras: g.extras, fresh: g.fresh, sube: g.sube })),
   ];
+  // Alıcının dili (docs/BILDIRIMLER.md › Alıcının dili): neyin gideceğini, tekil anahtarı ve günlüğü yukarıdaki Türkçe okuma
+  // belirler; Türkçe olmayan alıcı varsa aynı kalemlerin ve kutuların o dildeki metni yalnız okunarak yeniden yüklenir
+  const kalemler = new Map<Dil, Promise<Map<string, UpcomingItem>>>();
+  const kalemlerDilde = async <T extends { item: UpcomingItem }>(rows: readonly T[], dil: Dil): Promise<T[]> => {
+    if (!rows.length) return [];
+    if (!kalemler.has(dil)) kalemler.set(dil, loadUpcoming(today, { dil }).then((u) => new Map(u.items.map((i) => [i.ref, i]))));
+    const dilde = await kalemler.get(dil)!.catch((e) => {
+      console.error("Sabah e-postasının kalemleri alıcının dilinde okunamadı", e);
+      return new Map<string, UpcomingItem>();
+    });
+    return rows.map((r) => ({ ...r, item: dilde.get(r.item.ref) ?? r.item }));
+  };
+  const grupDilde = async (g: (typeof groups)[number], dil: Dil) => {
+    const [rows, ekler, sorunlar] = await Promise.all([
+      kalemlerDilde(g.fresh, dil),
+      digestGroupExtras(today, g, tills, dil) ?? loadDigestExtras(today, { preview: true, dil }),
+      g.system.length ? loadEmailProblems("digest", { syncedToday: ctx.syncedToday, dil }).catch(() => []) : [],
+    ]);
+    const sorun = new Map(sorunlar.map((p) => [p.key, p]));
+    return {
+      fresh: rows,
+      invoices: groupDigestInvoices(invoiceLoad, g.branchIds, hasFirmGroup || !!g.yalnizSube, g.yalnizSube, dil),
+      system: g.system.map((p) => sorun.get(p.key) ?? p),
+      extras: { extras: kutularDilde(g.extras.extras, ekler.extras) },
+    };
+  };
+  // Yabancı para birimli kasanın e-postası, alıcının dilinde
+  const yabanciDilde = async (g: Extract<SendGroup, { sube: OzetSubesi }>, dil: Dil) =>
+    dil === "tr" ? g : { fresh: await kalemlerDilde(g.fresh, dil), extras: { ...g.extras, extras: kutularDilde(g.extras.extras, (await loadForeignDigestExtras(today, g.sube, dil)).extras) } };
+  // Panelde hesabı olmayan adresin dili: şubeye bağlı adres şubenin dilinde (hepsi aynı dildeyse), öteki adresler Türkçe
+  const hesapsizDili = (branchIds: readonly string[]): Dil => (branchIds.length && branchIds.every((id) => subeDili(branchRows.find((b) => b.id === id)?.locale) === "en") ? "en" : "tr");
   // Türk lirası grubunun e-postası (bugünkü gibi): içerik, tekil anahtarın tohumu ve günlüğe yazılacak anahtarlar
   const trGroupMail = (g: (typeof groups)[number]) => {
     const { invoices, prices, system } = g;
     const failedRunKey = g.yalnizSube ? null : hataAnahtari;
-    const { subject, html, text } = renderDigest(
-      g.fresh,
-      today,
-      g.invoiceNews || invoices.reviewCount || invoices.priceHolds || invoices.cashOuts ? invoices : null,
-      prices,
-      system.length ? { items: system } : null,
-      g.extras.extras,
-      g.branch,
-      digestGrupNotu(g),
-      kapsaminMarkasi(branchRows, g.branchIds),
-    );
+    const ileti = async (dil: Dil) => {
+      const d = dil === "tr" ? g : await grupDilde(g, dil);
+      return renderDigest(
+        d.fresh,
+        today,
+        g.invoiceNews || invoices.reviewCount || invoices.priceHolds || invoices.cashOuts ? d.invoices : null,
+        prices,
+        system.length ? { items: d.system } : null,
+        d.extras.extras,
+        g.branch,
+        digestGrupNotu(g, dil),
+        kapsaminMarkasi(branchRows, g.branchIds),
+        dil,
+      );
+    };
     // Tekil anahtar içerikten: yeniden deneme ve eşzamanlı gönderim tek e-posta olur. Fatura bölümü son gönderimin
     // anını da taşır; yoksa aynı gün aynı sayıda, aynı tarihli yeni fatura gelince anahtar tutar, Resend 409 döner
     const keySeed = [
@@ -579,7 +616,7 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
       ...system.map((p): [string, string] => [p.key, p.key]),
       ...g.extras.logKeys.map((key): [string, string] => [key, key]),
     ];
-    return { subject, html, text, keySeed, keys };
+    return { ileti, keySeed, keys };
   };
 
   // Personel hesabının ya da pasif hesabın adresi düşer (E-53): özette ödemeler, fatura tutarları, zam ve kâr rakamları
@@ -603,17 +640,26 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
     allDropped.push(...dropped);
     if (!to.length) continue;
     // Yabancı para birimli kasanın e-postası şubenin parasıyla ve kendi tohumuyla (PN09)
-    const { subject, html, text, keySeed, keys } = g.sube ? foreignDigestMail(g.sube, today, g.fresh, g.extras) : trGroupMail(g);
+    const { ileti, keySeed, keys } = g.sube ? foreignDigestMail(g.sube, today, g.fresh, g.extras, (dil) => yabanciDilde(g, dil)) : trGroupMail(g);
+    // Herkese kendi dilinde, dil başına bir ileti; hepsi Türkçeyken bugünkü tek gönderim. `subject` dilden bağımsız (Türkçe)
+    const { res, subject } = await dileGoreGonder(
+      db,
+      {
+        // Grubun kapsadığı şubelerin markasıyla: yalnız mağazaya bağlı adresin özetinde L'Affogato yok
+        from: markaliGonderen(resolveFrom(settings.from), kapsaminMarkasi(branchRows, g.branchIds)),
+        to,
+        hesapsiz: hesapsizDili(g.branchIds),
+        ileti,
+        idempotencyKey: `digest-${today}-${createHash("sha256").update(keySeed).digest("hex").slice(0, 40)}`,
+        branchId: g.branchIds.length === 1 ? g.branchIds[0] : null,
+      },
+      ctx.sendDeadlineAt === undefined ? undefined : { deadlineAt: ctx.sendDeadlineAt },
+    );
     for (const [id, key] of keys) {
       const p = planned.get(id) ?? { key, subject, to: [], groups: 0, ok: 0 };
       p.groups += 1;
       planned.set(id, p);
     }
-    const res = await sendEmail(
-      // Grubun kapsadığı şubelerin markasıyla: yalnız mağazaya bağlı adresin özetinde L'Affogato yok
-      { from: markaliGonderen(resolveFrom(settings.from), kapsaminMarkasi(branchRows, g.branchIds)), to, subject, html, text, idempotencyKey: `digest-${today}-${createHash("sha256").update(keySeed).digest("hex").slice(0, 40)}` },
-      ctx.sendDeadlineAt === undefined ? undefined : { deadlineAt: ctx.sendDeadlineAt },
-    );
     if (!res.ok) {
       // Belirsiz gönderimde (zaman aşımı, ör. sabah işinin 48. saniyesi; ağ hatası; 409) ileti gitmiş olabilir: Son
       // gönderimler, bildirim ve Günlük işler bunu Türkçe söyler; ham hata yalnız sunucu günlüğünde
@@ -681,9 +727,10 @@ export async function foreignDigestContent<T extends { item: UpcomingItem; key: 
   sube: OzetSubesi,
   due: readonly T[],
   itemBranch: (item: UpcomingItem) => string | null,
+  dil?: Dil,
 ): Promise<{ sube: OzetSubesi; fresh: T[]; extras: DigestExtrasResult; news: boolean }> {
   const fresh = ozetBolumuAcik(SABAH_OZETI_EKRANLARI.odemeler, sube) ? due.filter((d) => itemBranch(d.item) === sube.id) : [];
-  const extras = await loadForeignDigestExtras(today, sube);
+  const extras = await loadForeignDigestExtras(today, sube, dil);
   return { sube, fresh, extras, news: fresh.length > 0 || extras.news };
 }
 
@@ -691,16 +738,19 @@ export async function foreignDigestContent<T extends { item: UpcomingItem; key: 
  * Yabancı para birimli kasanın gönderilecek e-postası: içerik, tekil anahtarın tohumu (şubeyi ve para birimini taşır;
  * Türk lirası gruplarınınkiyle tutmaz) ve günlüğe yazılacak anahtarlar (kalemler ve ek kutular)
  */
-function foreignDigestMail(sube: OzetSubesi, today: string, fresh: readonly { item: UpcomingItem; stage: NotifyStage; key: string }[], extras: DigestExtrasResult) {
-  const { subject, html, text } = renderForeignDigest(sube, today, [...fresh], extras);
+function foreignDigestMail(sube: OzetSubesi, today: string, fresh: readonly { item: UpcomingItem; stage: NotifyStage; key: string }[], extras: DigestExtrasResult, dilde: (dil: Dil) => Promise<{ fresh: readonly { item: UpcomingItem; stage: NotifyStage }[]; extras: DigestExtrasResult }>) {
+  const ileti = async (dil: Dil) => {
+    const d = await dilde(dil);
+    return renderForeignDigest(sube, today, [...d.fresh], d.extras, dil);
+  };
   const keySeed = [...fresh.map((f) => f.key), ...(extras.logKeys.length ? [`ek:${extras.logKeys.join(",")}`] : []), `sube:${sube.id}`, `para:${sube.currency ?? ""}`].join("|");
   const keys: [string, string][] = [...fresh.map((f): [string, string] => [f.key, f.key]), ...extras.logKeys.map((key): [string, string] => [key, key])];
-  return { subject, html, text, keySeed, keys };
+  return { ileti, keySeed, keys };
 }
 
 /** Yabancı para birimli şubenin sabah özeti: şubenin biçimi, adı, markası ve kapsam notuyla (renderDigestPara) */
-export function renderForeignDigest(sube: OzetSubesi, today: string, rows: Parameters<typeof renderDigestPara>[0]["rows"], extras: DigestExtrasResult) {
-  return renderDigestPara({ para: subeParasi(sube), rows, today, extras: extras.extras, branch: sube.name, note: yabanciOzetNotu(sube), marka: epostaMarkasi(sube) });
+export function renderForeignDigest(sube: OzetSubesi, today: string, rows: Parameters<typeof renderDigestPara>[0]["rows"], extras: DigestExtrasResult, dil: Dil = "tr") {
+  return renderDigestPara({ para: subeParasi(sube), rows, today, extras: extras.extras, branch: sube.name, note: yabanciOzetNotu(sube, dil), marka: epostaMarkasi(sube), dil });
 }
 
 /**
@@ -721,22 +771,26 @@ export async function sendTestEmail(): Promise<{ ok: true; recipients: number; s
   const { to, dropped } = await sendableRecipients(db, await activeDigestEmails(db));
   if (!to.length) return { ok: false, error: dropped.length ? allDroppedSentence("Etkin bildirim adreslerinin", dropped) : odemelerHata.tr.adresEkleyin };
   const today = todayTR();
-  const sample: UpcomingItem = {
+  const sample = (m: ReturnType<typeof ozetEpostaMetin>["deneme"]): UpcomingItem => ({
     ref: "test:0",
     source: "reminder",
     sourceId: 0,
     kind: "odeme",
-    title: "Deneme hatırlatması",
-    detail: "Bu ileti bildirim ayarlarını sınamak için gönderildi",
+    title: m.baslik,
+    detail: m.ayrinti,
     amount: 1234,
     dueDate: today,
     daysLeft: 0,
     status: "today",
     remindDaysBefore: 0,
     repeat: "none",
+  });
+  // Deneme de alıcının dilinde: gerçek e-postanın göründüğü gibi
+  const ileti = (dil: Dil) => {
+    const m = ozetEpostaMetin(dil).deneme;
+    return { ...renderDigest([{ item: sample(m), stage: "due" }], today, null, null, null, null, null, undefined, undefined, dil), subject: m.konu(markaAdi("laffogato", dil)) };
   };
-  const { html, text } = renderDigest([{ item: sample, stage: "due" }], today);
-  const res = await sendEmail({ from: resolveFrom(settings.from), to, subject: "L'Affogato · deneme bildirimi", html, text });
+  const { res } = await dileGoreGonder(db, { from: resolveFrom(settings.from), to, hesapsiz: "tr", ileti });
   if (!res.ok) return { ok: false, error: res.error };
   return { ok: true, recipients: to.length, skipped: dropped.length ? hataKaydet(ikiDilde((d) => droppedListText(dropped, d))) : null };
 }

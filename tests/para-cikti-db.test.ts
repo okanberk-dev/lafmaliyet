@@ -327,8 +327,9 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       for (const g of giden) {
         const t = `${g.subject}\n${g.html}\n${g.text}`.replaceAll("\u00a0", " ");
         assert.doesNotMatch(t, /₺|\bTL\b/, g.subject);
-        assert.match(t, /777\.777 KES/, g.subject);
-        assert.doesNotMatch(t, /\d,\d+ KES/, `${g.subject}: şilinde kesir yok`);
+        // Hesabı olmayan alıcı mağazanın dilinde okur
+        assert.match(t, /777,777 KES/, g.subject);
+        assert.doesNotMatch(t, /\d\.\d+ KES/, `${g.subject}: şilinde kesir yok`);
       }
       assert.match(giden[0].subject, /Nairobi/);
       for (const g of giden) markasiz(g);
@@ -745,8 +746,8 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     const nairobi = giden.filter((g) => g.subject.startsWith("Nairobi: "));
     assert.equal(nairobi.length, 1, giden.map((g) => g.subject).join(" | "));
     assert.deepEqual([...nairobi[0].to].sort(), ["tuzla-nairobi@ornek.com", "yalniz-nairobi@ornek.com"]);
-    assert.match(nairobi[0].subject, /^Nairobi: Sabah özeti: 1 personel belgesi 30 gün içinde bitiyor$/);
-    assert.match(nairobi[0].text, /Yalnız Nairobi, şubenin parasıyla \(KES\)/);
+    assert.match(nairobi[0].subject, /^Nairobi: Morning summary: 1 staff document expires within 30 days$/);
+    assert.match(nairobi[0].text, /Nairobi only, in the branch’s own currency \(KES\)/);
     assert.match(nairobi[0].text, /Wanjiru Kamau/);
     assert.doesNotMatch(`${nairobi[0].subject}\n${nairobi[0].html}\n${nairobi[0].text}`, TL_IZI);
     assert.doesNotMatch(nairobi[0].text, /Paraşüt|\/panel\/(hatirlaticilar|faturalar|urunler|hammaddeler|ayarlar|onaylar|komisyonlar)/);

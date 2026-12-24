@@ -5,14 +5,16 @@ import { createHash } from "node:crypto";
 import { inArray } from "drizzle-orm";
 
 import { emailProblems, jobHealth, systemAlerts, trClock, type EmailProblem, type JobHealth, type JobKey, type JobRunLite, type SystemAlert } from "@/lib/job-health";
+import type { Dil } from "@/lib/dil";
 import { droppedLogSuffix } from "@/lib/notify-recipients";
 import { logActivity } from "@/server/actions/log";
 import { readLastBackup } from "@/server/backup/state";
 import { getDb, schema as s } from "@/server/db";
 import { readDbQuotaState } from "@/server/db-quota/state";
 import { renderSystemAlert, type SystemAlertAbout } from "@/server/notify/digest-template";
+import { dileGoreGonder } from "@/server/notify/dile-gore";
 import { activeDigestEmails, sendableRecipients } from "@/server/notify/recipients";
-import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
+import { isEmailConfigured, resolveFrom } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 
 import { lastParasutSyncErrorAt, loadJobRuns, parasutSyncedToday, readWatchSince } from "./runs";
@@ -73,14 +75,14 @@ export async function loadSystemAlerts(now = new Date()): Promise<SystemAlert[]>
  * E-postaya girecek sistem uyarıları: daha önce e-postayla gitmemiş olanlar (notification_log anahtarı). Sabah
  * e-postasında Paraşüt işinin metni bugün eşitleme yapılıp yapılmadığına göre değişir; verilmezse sorulur.
  */
-export async function loadEmailProblems(mode: "digest" | "watchdog", opts: { now?: Date; syncedToday?: boolean } = {}): Promise<EmailProblem[]> {
+export async function loadEmailProblems(mode: "digest" | "watchdog", opts: { now?: Date; syncedToday?: boolean; dil?: Dil } = {}): Promise<EmailProblem[]> {
   const now = opts.now ?? new Date();
   const [runs, watchSince, syncedToday] = await Promise.all([
     loadJobRuns(),
     readWatchSince(),
     mode === "digest" ? (opts.syncedToday ?? parasutSyncedToday()) : false,
   ]);
-  const items = emailProblems({ now, mode, runs, watchSince, syncedToday });
+  const items = emailProblems({ now, mode, runs, watchSince, syncedToday, dil: opts.dil });
   if (!items.length) return [];
   const sent = await getDb().select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, items.map((i) => i.key)));
   const done = new Set(sent.map((r) => r.key));
@@ -97,15 +99,16 @@ export async function sendWatchdogAlert(now = new Date()): Promise<"sent" | "non
   const settings = await loadNotifySettings();
   if (!settings.emailEnabled || !isEmailConfigured()) return "none";
   const items = await loadEmailProblems("watchdog", { now });
-  return sendSystemEmail(items, now);
+  return sendSystemEmail(items, now, undefined, (dil) => loadEmailProblems("watchdog", { now, dil }));
 }
 
 /**
  * Sistem uyarısı e-postası (bekçi ve veritabanı kotası): sabah e-postasının alıcılarına, sorun başına bir kez
  * (notification_log anahtarı). Personel hesabının ya da pasif hesabın adresi düşer (E-53; sabah e-postasıyla aynı
  * alıcılar, aynı kural). Yalnız canlıda, e-posta açık ve yapılandırılmışsa; `about` e-postanın konusunu değiştirir.
+ * Alıcı kendi dilinde alır (dileGoreGonder); `dilde`: maddelerin o dildeki metni (anahtarla eşlenir), yoksa verildiği gibi.
  */
-export async function sendSystemEmail(items: EmailProblem[], now = new Date(), about?: SystemAlertAbout): Promise<"sent" | "none" | "error"> {
+export async function sendSystemEmail(items: EmailProblem[], now = new Date(), about?: SystemAlertAbout, dilde?: (dil: Dil) => EmailProblem[] | Promise<EmailProblem[]>): Promise<"sent" | "none" | "error"> {
   if (!isProductionRuntime() || !items.length) return "none";
   const settings = await loadNotifySettings();
   if (!settings.emailEnabled || !isEmailConfigured()) return "none";
@@ -114,14 +117,16 @@ export async function sendSystemEmail(items: EmailProblem[], now = new Date(), a
   const to = recipients.to;
   if (!to.length) return "none";
   const today = trClock(now).day;
-  const { subject, html, text } = renderSystemAlert(items, today, about);
   const keys = items.map((i) => i.key);
-  const res = await sendEmail({
+  const ileti = async (dil: Dil) => {
+    const cevrilen = new Map(dil === "tr" || !dilde ? [] : (await dilde(dil)).map((i) => [i.key, i]));
+    return renderSystemAlert(items.map((i) => cevrilen.get(i.key) ?? i), today, about, dil);
+  };
+  const { res, subject } = await dileGoreGonder(db, {
     from: resolveFrom(settings.from),
     to,
-    subject,
-    html,
-    text,
+    hesapsiz: "tr",
+    ileti,
     idempotencyKey: `system-${today}-${createHash("sha256").update(keys.join("|")).digest("hex").slice(0, 40)}`,
   });
   if (!res.ok) {

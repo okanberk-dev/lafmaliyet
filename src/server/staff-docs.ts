@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, count, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
 import { dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
 import { extensionFor, sniffMime, type DocumentMime } from "@/lib/documents";
 import {
@@ -113,7 +114,7 @@ export async function listStaffDocs(db: DB, scope: BranchScope = ALL_BRANCHES): 
  * Bitmiş ya da 30 gün içinde bitecek, yenilenmemiş, kişisi çalışan belgeler (src/lib/staff-docs.ts docAlerts). Bütün
  * belgeler okunur: süresiz (bitişi boş) bir yenisi de aynı türün eskisini yeniler (supersededIds).
  */
-export async function loadDocAlerts(db: DB, today: string, scope: BranchScope = ALL_BRANCHES): Promise<DocAlert[]> {
+export async function loadDocAlerts(db: DB, today: string, scope: BranchScope = ALL_BRANCHES, dil: Dil = "tr"): Promise<DocAlert[]> {
   const facts = await db
     .select({
       id: s.staffDocuments.id,
@@ -129,15 +130,15 @@ export async function loadDocAlerts(db: DB, today: string, scope: BranchScope = 
     .from(s.staffDocuments)
     .innerJoin(s.staff, eq(s.staff.id, s.staffDocuments.staffId))
     .where(scopeWhere(scope));
-  return docAlerts(facts, today);
+  return docAlerts(facts, today, dil);
 }
 
 /**
  * Sabah e-postasının kutusu (src/server/notify/digest-extras.ts): yalnız daha önce bildirilmemiş aşamalar (bitişe 30
  * gün kala bir kez, bitince bir kez; anahtar notification_log'da). Yeni haber yoksa null.
  */
-export async function loadDocDigest(db: DB, today: string, scope: BranchScope = ALL_BRANCHES, logKey: (key: string) => string = (k) => k): Promise<DigestExtraLoad | null> {
-  const alerts = await loadDocAlerts(db, today, scope);
+export async function loadDocDigest(db: DB, today: string, scope: BranchScope = ALL_BRANCHES, logKey: (key: string) => string = (k) => k, dil: Dil = "tr"): Promise<DigestExtraLoad | null> {
+  const alerts = await loadDocAlerts(db, today, scope, dil);
   if (!alerts.length) return null;
   // Günlük anahtarı bu e-postanın adıyla (yabancı para birimli şubenin özeti şube ekiyle; PN09-eksik). Türk lirası
   // e-postalarında anahtarın kendisi
@@ -145,10 +146,10 @@ export async function loadDocDigest(db: DB, today: string, scope: BranchScope = 
   const keys = named.map((a) => a.key);
   const sent = new Set((await db.select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, keys))).map((r) => r.key));
   const fresh = freshDocAlerts(named, sent);
-  const box = docDigestBox(fresh, today);
+  const box = docDigestBox(fresh, today, dil);
   // Birden çok şubeli grupta kutu bütün şubelerin uyarılarından yeniden kurulur (sayılar toplamın); yabancı kasaların kendi
   // uyarıları çıkarılınca da (Türk lirası haberi var mı)
-  return box ? { box, logKeys: fresh.map((a) => a.key), regroup: regroupable(fresh, (all) => groupDocDigestBox(all, today), docAlertsWithout) } : null;
+  return box ? { box, logKeys: fresh.map((a) => a.key), regroup: regroupable(fresh, (all) => groupDocDigestBox(all, today, dil), docAlertsWithout) } : null;
 }
 
 export interface DocFile {

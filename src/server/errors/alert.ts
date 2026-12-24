@@ -56,7 +56,7 @@ export async function sendCriticalAlert(
     memo.__lafErrorAlert = { day, retryAt: held && !held.ok ? held.at.getTime() + PENDING_MS : Number.POSITIVE_INFINITY };
     return "done";
   }
-  const send = opts.send ?? ((items: EmailProblem[], at: Date) => sendSystemEmail(items, at, ERROR_LOG_ABOUT));
+  const send = opts.send ?? ((items: EmailProblem[], at: Date) => sendSystemEmail(items, at, ERROR_LOG_ABOUT, (dil) => [alertItem(e, now, dil)]));
   const res: SendResult = await send([item], now).catch(() => "error" as const);
   if (res === "sent") await db.update(log).set({ ok: true, error: null }).where(eq(log.key, item.key));
   else await db.delete(log).where(eq(log.key, item.key));

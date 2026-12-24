@@ -203,4 +203,88 @@ describe("iletiler alıcının dilinde", { skip: !SERVER_URL && "DIL_ILETI_TEST_
     assert.match(JSON.stringify(w), /Gün sonu kasa raporu KR-/);
     await o.db.update(s.users).set({ locale: null }).where(eq(s.users.id, o.users.admin));
   });
+
+  // ---------------------------------------------------------------- Sabah e-postası ve sistem uyarısı
+
+  const FIRMA = "firma-adresi@ornek.com";
+  const MAGAZA_ADRESI = "magaza-adresi@ornek.com";
+  const alan = (mails: typeof o.giden, e: string) => mails.filter((m) => m.to.includes(e));
+  let belgeNo = 0;
+  /** Şubenin bir personel belgesi bitiyor: sabah e-postasının haberi */
+  const belge = async (branchId: string) => {
+    const [kisi] = await o.db.insert(s.staff).values({ name: `Jane ${++belgeNo}`, netSalary: 1, branchId, startMonth: o.seed.month }).returning({ id: s.staff.id });
+    await o.db.insert(s.staffDocuments).values({ staffId: kisi.id, kind: "hijyen", validUntil: "2026-12-05" });
+    return `Jane ${belgeNo}`;
+  };
+  /** Belge haberi taşıyan e-postalar (kontrol bekleyen fatura her koşuda ayrıca haberdir) */
+  const belgeli = (mails: typeof o.giden) => mails.filter((m) => /Jane \d/.test(m.text)).map((m) => m.subject);
+  const ozet = async () => (await import("../src/server/notify/digest")).runReminderDigest("manual");
+
+  test("sabah e-postası: aynı grupta iki dil, mağazanın adresi mağazanın dilinde; ikinci koşu kimseye yinelemez", async () => {
+    await o.db.update(s.notificationRecipients).set({ active: false });
+    await o.db.insert(s.notificationRecipients).values([
+      { email: FIRMA, branchIds: [], active: true },
+      { email: SECEN, branchIds: [], active: true },
+      { email: MAGAZA_ADRESI, branchIds: [N], active: true },
+      { email: MAGAZANIN, branchIds: [N], active: true },
+    ]);
+    const tuzlali = await belge("tuzla");
+    const nairobili = await belge(N);
+    const mails = await gidenler(async () => assert.equal((await ozet()).status, "sent"));
+    const [tr, ...trBaska] = alan(mails, FIRMA);
+    const [en, ...enBaska] = alan(mails, SECEN);
+    assert.deepEqual([trBaska.length, enBaska.length], [0, 0]);
+    assert.deepEqual([tr.to, en.to], [[FIRMA], [SECEN]]);
+    assert.match(tr.html, /<html lang="tr"/);
+    assert.match(tr.subject, /personel belgesi 30 gün içinde bitiyor/);
+    assert.match(en.html, /<html lang="en"/);
+    assert.match(en.subject, /staff documents? expires? within 30 days/);
+    for (const m of [tr, en]) for (const k of [tuzlali, nairobili]) assert.ok(m.text.includes(k), `${m.subject}: ${k}`);
+    assert.equal(en.text.split("\n").length, tr.text.split("\n").length, "aynı satırlar, başka dil");
+    // Mağazanın e-postası: hesapsız adres de dil seçmemiş yöneticisi de mağazanın dilinde, tek gönderim
+    const magaza = alan(mails, MAGAZA_ADRESI);
+    assert.equal(magaza.length, 1);
+    assert.deepEqual([...magaza[0].to].sort(), [MAGAZA_ADRESI, MAGAZANIN].sort());
+    ingilizceIleti("mağazanın sabah e-postası", magaza[0]);
+    assert.ok(magaza[0].text.includes(nairobili) && !magaza[0].text.includes(tuzlali));
+    const kayit = await o.db.select({ subject: s.notificationLog.subject }).from(s.notificationLog).where(like(s.notificationLog.key, "belge:%"));
+    assert.ok(kayit.length);
+    for (const k of kayit) assert.match(k.subject ?? "", /personel belgesi/, "kaydın konusu Türkçe");
+    assert.deepEqual(belgeli(await gidenler(ozet)), [], "ikinci koşu");
+  });
+
+  test("sabah e-postasında bir dil düşerse yeniden denemede yalnız o dil gider", async () => {
+    await belge("tuzla");
+    const ilk = await gidenler(() => duser(true, ozet));
+    assert.deepEqual([alan(ilk, FIRMA).length, alan(ilk, SECEN).length], [1, 0]);
+    const sonra = await gidenler(ozet);
+    assert.deepEqual([alan(sonra, FIRMA).length, alan(sonra, SECEN).length], [0, 1]);
+    assert.deepEqual(belgeli(await gidenler(ozet)), []);
+  });
+
+  test("deneme e-postası ve sistem uyarısı alıcının dilinde", async () => {
+    const { sendTestNotification } = await import("../src/server/actions/reminders");
+    await girisYap(o, o.users.admin, "tuzla");
+    const deneme = await gidenler(async () => {
+      const r = await sendTestNotification();
+      assert.ok(r.ok, JSON.stringify(r));
+    });
+    assert.deepEqual([alan(deneme, FIRMA).length, alan(deneme, SECEN).length], [1, 1]);
+    assert.match(alan(deneme, FIRMA)[0].html, /<html lang="tr"/);
+    ingilizceIleti("deneme", alan(deneme, SECEN)[0]);
+
+    const { sendSystemEmail } = await import("../src/server/jobs/alerts");
+    const { DB_QUOTA_ABOUT } = await import("../src/server/notify/digest-template");
+    const { quotaMessage } = await import("../src/lib/db-quota");
+    const uyari = (dil: "tr" | "en") => [{ key: "db-kota:90:deneme", ...quotaMessage(90, 450 * 1024 * 1024, 512, dil) }];
+    // Sistem uyarısı yalnız canlıda gider: ortam değişkeni bu çağrı süresince (istek yine yakalanır)
+    const ortam = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = "production";
+    const sistem = await gidenler(async () => assert.equal(await sendSystemEmail(uyari("tr"), SIMDI, DB_QUOTA_ABOUT, uyari), "sent")).finally(() => {
+      if (ortam === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = ortam;
+    });
+    assert.match(alan(sistem, FIRMA)[0].subject, /^L'Affogato · Veritabanı/);
+    ingilizceIleti("kota uyarısı", alan(sistem, SECEN)[0]);
+  });
 });

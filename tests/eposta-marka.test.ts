@@ -186,7 +186,7 @@ test("gönderenler markayı alıcıdan okur; kişiye giden hiçbir yol atlanmaz"
     assert.ok(read(f).includes("markaliGonderen("), f);
   }
   // Tek şubenin raporunu gönderen dosyalarda markasız gönderen kalmadı (gün sonu, fotoğraf, Pavo, çalışanlar; kasa raporu)
-  assert.equal(read("src/server/asilpos/gun-sonu.ts").match(/sendEmail\(\{ from: markaliGonderen\(/g)?.length, 4);
+  assert.equal(read("src/server/asilpos/gun-sonu.ts").match(/dileGoreGonder\(\s*(?:db,\s*)?(?:\/\/[^\n]*\s*)?\{\s*(?:\/\/[^\n]*\s*)*from: markaliGonderen\(/g)?.length, 4);
   for (const f of ["src/server/asilpos/gun-sonu.ts", "src/server/cash/report-email.ts", "src/server/actions/cash-report.ts"]) assert.doesNotMatch(read(f), /from: resolveFrom\(/, f);
   const davet = read("src/server/actions/invites.ts");
   assert.equal(davet.match(/sendEmail\(\{ from: markaliGonderen\(/g)?.length, 2, "davet/parola ve 'Parolamı unuttum'");

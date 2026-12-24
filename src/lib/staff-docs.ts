@@ -8,11 +8,13 @@
  * belge yenilenip tarihi değişince aşamalar yeniden işler. İşten ayrılmış kişinin belgesi hatırlatılmaz.
  */
 
-import type { Dil } from "@/lib/dil";
+import { dilYereli, type Dil } from "@/lib/dil";
 import { cozHata, zMetin } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { extensionFor, fileSlug, MAX_UPLOAD_BYTES, UPLOAD_MIMES, type DocumentMime } from "./documents";
 import { dateTR, num } from "./format";
 import { daysBetween, isCalendarDate } from "./reminders";
+import { ozetEpostaMetin } from "./ozet-eposta-metin";
 import { belgeOrtakMetin } from "./staff-docs-metin";
 import { ulkeOf } from "./sube-tipi";
 
@@ -135,7 +137,7 @@ export const staffLeft = (endMonth: string | null | undefined, today: string, ac
  * Hatırlatılacak belgeler: bitmiş ya da 30 gün içinde bitecek, yenilenmemiş, kişisi hâlâ çalışan. Sıra: bitenler önce
  * (en eski bitiş başta), sonra yaklaşanlar (en yakın başta); eşitlikte kişinin adı.
  */
-export function docAlerts(docs: readonly DocFact[], today: string): DocAlert[] {
+export function docAlerts(docs: readonly DocFact[], today: string, dil: Dil = "tr"): DocAlert[] {
   const old = supersededIds(docs);
   const out: DocAlert[] = [];
   for (const d of docs) {
@@ -149,7 +151,7 @@ export function docAlerts(docs: readonly DocFact[], today: string): DocAlert[] {
       staffId: d.staffId,
       staffName: d.staffName,
       branchId: d.branchId ?? null,
-      title: docTitle(d),
+      title: docTitle(d, dil),
       stage,
       validUntil,
       daysLeft: daysBetween(today, validUntil),
@@ -164,8 +166,8 @@ function byDocAlert(a: DocAlert, b: DocAlert): number {
 }
 
 /** "Ayşe · Sağlık raporu (5 gün önce bitti)" */
-export function docAlertLine(a: DocAlert, today: string): string {
-  return `${a.staffName} · ${a.title} (${docStatusText(a.validUntil, today).toLocaleLowerCase("tr-TR")})`;
+export function docAlertLine(a: DocAlert, today: string, dil: Dil = "tr"): string {
+  return `${a.staffName} · ${a.title} (${docStatusText(a.validUntil, today, dil).toLocaleLowerCase(dilYereli(dil))})`;
 }
 
 export const DOCS_HREF = "/panel/personel/belgeler";
@@ -184,12 +186,14 @@ const BELL_NAMES = 3;
  * Zil satırları (yalnız yönetici, grup Uyarılar): bitenler tek satır, yaklaşanlar tek satır. Kimlik belgelerden ve
  * bitiş günlerinden türer: yeni belge bitince ya da yaklaşınca satır yeniden okunmamış olur, gün geçti diye olmaz.
  */
-export function docBellRows(alerts: readonly DocAlert[], today: string): DocBellRow[] {
+export function docBellRows(alerts: readonly DocAlert[], today: string, dil: Dil = "tr"): DocBellRow[] {
+  const m = ozetEpostaMetin(dil).belge;
+  const { num } = ortakBicim(dil);
   const rows: DocBellRow[] = [];
   const part = (stage: "soon" | "expired") => alerts.filter((a) => a.stage === stage);
   const body = (list: DocAlert[]) => {
-    const shown = list.slice(0, BELL_NAMES).map((a) => docAlertLine(a, today));
-    return `${shown.join(", ")}${list.length > BELL_NAMES ? ` ve ${num(list.length - BELL_NAMES)} belge daha` : ""}.`;
+    const shown = list.slice(0, BELL_NAMES).map((a) => docAlertLine(a, today, dil));
+    return `${shown.join(", ")}${list.length > BELL_NAMES ? ` ${m.daha(num(list.length - BELL_NAMES))}` : ""}.`;
   };
   const idOf = (list: DocAlert[]) => list.map((a) => `${a.id}.${a.validUntil}`).join("_");
   const expired = part("expired");
@@ -197,7 +201,7 @@ export function docBellRows(alerts: readonly DocAlert[], today: string): DocBell
     rows.push({
       id: `belge-bitti-${idOf(expired)}`,
       kind: "warning",
-      title: expired.length === 1 ? "1 personel belgesinin süresi doldu" : `${num(expired.length)} personel belgesinin süresi doldu`,
+      title: m.doldu(num(expired.length)),
       body: body(expired),
       href: DOCS_HREF,
     });
@@ -207,7 +211,7 @@ export function docBellRows(alerts: readonly DocAlert[], today: string): DocBell
     rows.push({
       id: `belge-yakin-${idOf(soon)}`,
       kind: "info",
-      title: soon.length === 1 ? "1 personel belgesi 30 gün içinde bitiyor" : `${num(soon.length)} personel belgesi 30 gün içinde bitiyor`,
+      title: m.bitiyor(num(soon.length)),
       body: body(soon),
       href: DOCS_HREF,
     });
@@ -231,28 +235,30 @@ const DIGEST_ROWS = 8;
  * Sabah e-postasının "Personel belgeleri" kutusu: yalnız bu sabah ilk kez bildirilenler (freshDocAlerts), bitenler
  * kırmızı, yaklaşanlar turuncu; en çok 8 satır, kalanı "ve N belge daha". Hatırlatma yoksa null.
  */
-export function docDigestBox(alerts: readonly DocAlert[], today: string): DocDigestBox | null {
+export function docDigestBox(alerts: readonly DocAlert[], today: string, dil: Dil = "tr"): DocDigestBox | null {
   if (!alerts.length) return null;
+  const m = ozetEpostaMetin(dil).belge;
+  const { num } = ortakBicim(dil);
   const expired = alerts.filter((a) => a.stage === "expired").length;
   const soon = alerts.length - expired;
   const parts = [
-    expired ? `${num(expired)} personel belgesinin süresi doldu` : null,
-    soon ? (soon === 1 ? "1 personel belgesi 30 gün içinde bitiyor" : `${num(soon)} personel belgesi 30 gün içinde bitiyor`) : null,
+    expired ? m.doldu(num(expired)) : null,
+    soon ? m.bitiyor(num(soon)) : null,
   ].filter((p): p is string => Boolean(p));
   const lines: DocDigestBox["lines"] = alerts.slice(0, DIGEST_ROWS).map((a) => ({
     strong: `${a.staffName} · ${a.title}`,
-    text: `${docStatusText(a.validUntil, today)} (bitiş ${dateTR(a.validUntil)})`,
+    text: m.bitis(docStatusText(a.validUntil, today, dil), dateTR(a.validUntil)),
     tone: a.stage === "expired" ? "bad" : "warn",
   }));
-  if (alerts.length > DIGEST_ROWS) lines.push({ text: `ve ${num(alerts.length - DIGEST_ROWS)} belge daha`, tone: "muted" });
+  if (alerts.length > DIGEST_ROWS) lines.push({ text: m.daha(num(alerts.length - DIGEST_ROWS)), tone: "muted" });
   const subject = parts.join(" · ");
   return {
-    title: "Personel belgeleri",
+    title: m.baslik,
     lines,
     href: DOCS_HREF,
-    link: "Personel belgelerini aç",
+    link: m.ac,
     subjectPart: subject,
-    headline: subject.charAt(0).toLocaleUpperCase("tr-TR") + subject.slice(1),
+    headline: subject.charAt(0).toLocaleUpperCase(dilYereli(dil)) + subject.slice(1),
   };
 }
 
@@ -261,10 +267,10 @@ export function docDigestBox(alerts: readonly DocAlert[], today: string): DocDig
  * birleşir (aynı anahtar bir kez), docAlerts sırasıyla dizilir ve kutu toplamdan kurulur. Konu, başlık, 8 satır sınırı ve
  * "ve N belge daha" satırı toplamı söyler; şube şube kurulan kutular yan yana konsaydı ilk şubenin sayısı kalırdı
  */
-export function groupDocDigestBox(perBranch: readonly (readonly DocAlert[])[], today: string): DocDigestBox | null {
+export function groupDocDigestBox(perBranch: readonly (readonly DocAlert[])[], today: string, dil: Dil = "tr"): DocDigestBox | null {
   const byKey = new Map<string, DocAlert>();
   for (const a of perBranch.flat()) if (!byKey.has(a.key)) byKey.set(a.key, a);
-  return docDigestBox([...byKey.values()].sort(byDocAlert), today);
+  return docDigestBox([...byKey.values()].sort(byDocAlert), today, dil);
 }
 
 /** İndirilen dosyanın adı: "Ayse-Yilmaz_Saglik-raporu_2027-03-12.pdf" (kişi, belge, bitiş) */

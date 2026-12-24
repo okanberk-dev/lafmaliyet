@@ -158,13 +158,13 @@ test("kaynakta: ölçüm pg_database_size; e-posta sistem uyarısı kabuğuyla, 
   assert.match(state, /pg_database_size\(current_database\(\)\)/);
   assert.match(state, /quotaMb\(process\.env\.DB_QUOTA_MB\)/);
   const check = read("src/server/db-quota/check.ts");
-  assert.match(check, /sendSystemEmail\(items, at, DB_QUOTA_ABOUT\)/);
+  assert.match(check, /sendSystemEmail\(items\("tr"\), now, DB_QUOTA_ABOUT, items\)/);
   assert.match(check, /key: `db-kota:\$\{mailLevel\}:\$\{day\}`/);
   const tpl = read("src/server/notify/digest-template.ts");
-  assert.match(tpl, /export const DB_QUOTA_ABOUT: SystemAlertAbout = \{\s*label: "Veritabanı",/);
-  assert.match(tpl, /link: \{ href: `\$\{APP_URL\}\/panel\/ayarlar#veritabani`, label: "Veritabanı kullanımını aç" \}/);
+  assert.match(tpl, /export const DB_QUOTA_ABOUT: SystemAlertAbout = \(dil\) => \{\s*const m = ozetEpostaMetin\(dil\)\.sistem;\s*return \{ label: m\.veritabani,/);
+  assert.match(tpl, /link: \{ href: `\$\{APP_URL\}\/panel\/ayarlar#veritabani`, label: m\.veritabaniAc \}/);
   // Bekçinin e-postası değişmedi: varsayılan konu Günlük işler
-  assert.match(tpl, /export function renderSystemAlert\(items: DigestSystem\["items"\], today: string, about: SystemAlertAbout = JOBS_ABOUT\)/);
+  assert.match(tpl, /export function renderSystemAlert\(items: DigestSystem\["items"\], today: string, konu: SystemAlertAbout = JOBS_ABOUT, dil: Dil = "tr"\)/);
   // Ayarlar kartı yalnız okur; sayfa yönetici (requireAdmin)
   const card = read("src/app/panel/ayarlar/database-card.tsx");
   assert.match(card, /id="veritabani"/);

@@ -251,5 +251,5 @@ test("zil ve sabah e-postası bağlı: yönetici dalında belge satırları, e-p
   const bell = read("src/server/actions/notifications.ts");
   const staffReturn = bell.indexOf('if (user.role !== "admin") return');
   assert.ok(bell.indexOf('safe("belge", staffDocNotifications())') > staffReturn, "yalnız yönetici dalında");
-  assert.match(read("src/server/notify/digest-extras.ts"), /\{ key: "staffDocs", news: true, load: \(today, ctx\) => loadDocDigest\(getDb\(\), today, ctx\.scope \?\? ALL_BRANCHES, ctx\.logKey\) \}/);
+  assert.match(read("src/server/notify/digest-extras.ts"), /\{ key: "staffDocs", news: true, load: \(today, ctx\) => loadDocDigest\(getDb\(\), today, ctx\.scope \?\? ALL_BRANCHES, ctx\.logKey, ctx\.dil\) \}/);
 });

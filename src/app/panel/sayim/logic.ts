@@ -862,16 +862,15 @@ export function staffCountIssue(role: "admin" | "staff", month: string, now: Dat
  * sayım listesi doluysa ve ayın sayımı tamamlanmadıysa (countStatus kuralı, sunucuda today.ts countProgress) tek
  * bildirim. Tutar yok.
  */
-export function monthEndCountPush(day: string, progress: { counted: number; total: number }): { title: string; body: string; url: string; tag: string } | null {
+export function monthEndCountPush(day: string, progress: { counted: number; total: number }, dil: Dil = "tr"): { title: string; body: string; url: string; tag: string } | null {
   if (!isLastDayOfMonth(day) || progress.total <= 0 || progress.counted >= progress.total) return null;
-  const { num } = ortakBicim("tr");
+  const { num } = ortakBicim(dil);
+  const m = bugunOrtakMetin(dil).sayimUyari;
   const month = day.slice(0, 7);
   const left = progress.total - progress.counted;
   return {
-    title: "Bugün ay sonu stok sayımı", // dil-sabit: zilin ve telefon bildiriminin metni
-    body: progress.counted
-      ? `Kapanıştan sonra kalan ${num(left)} kalemi sayın (${num(progress.counted)} / ${num(progress.total)} sayıldı); sayılmayanın stoğu 0 sayılır` // dil-sabit: zilin ve telefon bildiriminin metni
-      : `Kapanıştan sonra ${num(progress.total)} kalem; sayılmayanın stoğu 0 sayılır`, // dil-sabit: zilin ve telefon bildiriminin metni
+    title: m.aySonuBaslik,
+    body: progress.counted ? m.aySonuKalan(num(left), num(progress.counted), num(progress.total)) : m.aySonuHepsi(num(progress.total)),
     url: `/panel/sayim?ay=${month}`,
     tag: `sayim-son-${month}`,
   };
@@ -882,15 +881,16 @@ export function monthEndCountPush(day: string, progress: { counted: number; tota
  * 05:00'te döner) geçen ayın sayımı tamamlanmadıysa. Sayılmayan kalem ay sonu stoğunda 0 sayılır, mal maliyeti şişer.
  * Tamamsa ya da pencere geçtiyse null. Tutar yok.
  */
-export function pastCountReminder(day: string, prev: { counted: number; total: number }): { id: string; title: string; body: string; href: string } | null {
+export function pastCountReminder(day: string, prev: { counted: number; total: number }, dil: Dil = "tr"): { id: string; title: string; body: string; href: string } | null {
   if (Number(day.slice(8, 10)) > COUNT_GRACE_DAYS || prev.total <= 0 || prev.counted >= prev.total) return null;
   const month = shiftMonth(day.slice(0, 7), -1);
-  const { monthLabel, num } = ortakBicim("tr");
+  const { monthLabel, num } = ortakBicim(dil);
+  const m = bugunOrtakMetin(dil).sayimUyari;
   const label = monthLabel(month);
   return {
     id: `sayim-gecen-${month}`,
-    title: prev.counted ? `${label} sayımı yarım: ${num(prev.counted)} / ${num(prev.total)}` : `${label} sayımı girilmedi`, // dil-sabit: zilin ve telefon bildiriminin metni
-    body: `Kalanların stoğu 0 sayılır; ${label} mal maliyeti yüksek çıkar. Ayın 10'una kadar personel de girebilir.`,
+    title: prev.counted ? m.yarim(label, num(prev.counted), num(prev.total)) : m.girilmedi(label),
+    body: m.yarimGovde(label),
     href: `/panel/sayim?ay=${month}`,
   };
 }
@@ -919,9 +919,9 @@ export type BranchCountPush = { branchId: string | null; push: NonNullable<Retur
  * `branchId` birden çok şube açıkken bildirimin şubesidir (alıcılar `countPushReaches`); tek şubede null (herkese,
  * bugünkü gibi). Başlık şubenin adını taşır, etiket şubeye göre ayrılır: iki şubenin bildirimi birbirinin yerine geçmez.
  */
-export function monthEndCountPushes(day: string, counts: readonly BranchCount[], named: boolean): BranchCountPush[] {
+export function monthEndCountPushes(day: string, counts: readonly BranchCount[], named: boolean, dil: Dil = "tr"): BranchCountPush[] {
   return counts.flatMap((b): BranchCountPush[] => {
-    const push = monthEndCountPush(day, b.progress);
+    const push = monthEndCountPush(day, b.progress, dil);
     if (!push) return [];
     if (!named) return [{ branchId: null, push }];
     return [{ branchId: b.id, push: { ...push, title: `${push.title} · ${b.name}`, url: branchHref(push.url, b.id), tag: `${push.tag}-${b.id}` } }];
@@ -946,9 +946,9 @@ export function countPushReaches(user: { role: Role; branchId: string | null }, 
  * her şubenin satırı. Birden çok şube açıkken başlığın önünde şubenin adı ("Marina: Ekim 2026 sayımı yarım: 10 / 72"),
  * adreste `&sube=`; kimlik Tuzla'da bugünkü gibi, öteki şubede sonunda şubesi.
  */
-export function pastCountReminders(day: string, counts: readonly BranchCount[], named: boolean): NonNullable<ReturnType<typeof pastCountReminder>>[] {
+export function pastCountReminders(day: string, counts: readonly BranchCount[], named: boolean, dil: Dil = "tr"): NonNullable<ReturnType<typeof pastCountReminder>>[] {
   return counts.flatMap((b) => {
-    const r = pastCountReminder(day, b.progress);
+    const r = pastCountReminder(day, b.progress, dil);
     if (!r) return [];
     if (!named) return [r];
     return [{ id: b.id === DEFAULT_BRANCH_ID ? r.id : `${r.id}-${b.id}`, title: `${b.name}: ${r.title}`, body: r.body, href: branchHref(r.href, b.id) }];

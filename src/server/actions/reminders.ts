@@ -9,10 +9,12 @@ import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { epostasizKalemler, epostasizNotu } from "@/lib/ozet-para";
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
 import { kapsaminMarkasi } from "@/lib/eposta-marka";
+import type { Dil } from "@/lib/dil";
 import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { kararHata } from "@/lib/karar-hata-metin";
 import { odemelerHata } from "@/lib/odemeler-hata-metin";
+import { ozetEpostaMetin } from "@/lib/ozet-eposta-metin";
 import { epostaNedeni } from "@/lib/staff-errors";
 import { dateTR, tl, type ParaBicimi } from "@/lib/format";
 import {
@@ -44,7 +46,7 @@ import { reminderUnchanged } from "@/lib/recent-paid";
 import { unreachable } from "@/lib/unreachable";
 import { KAPSAM_METINLERI, kapsamliMi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
-import { istekDili } from "@/server/dil";
+import { iletiDiliOf, istekDili } from "@/server/dil";
 import { deleteRecentPayment, NeedsPastConfirm } from "@/server/cari/entries";
 import { undoConversion, type ConvertSnapshot } from "@/server/cari/kasa";
 import { dropAllocations } from "@/server/cari/settle";
@@ -853,8 +855,10 @@ export async function previewDigest() {
 type OnizlemeGrubu = Pick<DigestGroup, "branchIds" | "ana" | "yalnizSube"> & { name: string };
 
 async function digestPreview(group: OnizlemeGrubu | null, hasFirmGroup: boolean, branches: Awaited<ReturnType<typeof listBranches>>) {
+  // Önizleme bakan kişinin alacağı dilde (docs/BILDIRIMLER.md › Alıcının dili)
+  const dil = await onizlemeDili();
   // şube-ayrımı: eposta.firma
-  const { today, items, reminders, invoiceBranches } = await loadUpcoming();
+  const { today, items, reminders, invoiceBranches } = await loadUpcoming(undefined, { dil });
   // Şubenin grubu: şubenin ve işletme genelinin kalemleri (hatırlatıcının ve faturanın şubesi; digestItemInGroup)
   const reminderBranch = new Map(reminders.map((r) => [r.id, r.branchId ?? null]));
   const branchOf = (item: UpcomingItem) => digestItemBranch(item, (id) => reminderBranch.get(id) ?? null, (id) => invoiceBranches.get(id));
@@ -880,11 +884,11 @@ async function digestPreview(group: OnizlemeGrubu | null, hasFirmGroup: boolean,
       : [],
     // Şubenin grubunun fatura bölümü: şubenin ve işletme genelinin faturaları, onay bekleyen fiyatları ve kasadan alımları
     // Kasadan faturalı alımlar ana para birimindeki kasalarınki (P6; gönderimle aynı)
-    loadDigestInvoices().then((r) => ({ invoices: groupDigestInvoices(digestInvoicesInMainCurrency(r, branches), subeler, hasFirmGroup, group?.yalnizSube) })),
+    loadDigestInvoices().then((r) => ({ invoices: groupDigestInvoices(digestInvoicesInMainCurrency(r, branches), subeler, hasFirmGroup, group?.yalnizSube, dil) })),
     isletmeGeneli ? loadDigestPrices().catch(() => null) : null,
-    isletmeGeneli && isProductionRuntime() ? loadEmailProblems("digest").catch(() => []) : [],
+    isletmeGeneli && isProductionRuntime() ? loadEmailProblems("digest", { dil }).catch(() => []) : [],
     // Grubun ek kutuları gönderimle aynı (runReminderDigest); firmaya giden e-postada kapsamsız
-    (group && digestGroupExtras(today, group, toplamaSubeleri(branches))) ?? loadDigestExtras(today, { preview: true }),
+    (group && digestGroupExtras(today, group, toplamaSubeleri(branches), dil)) ?? loadDigestExtras(today, { preview: true, dil }),
   ]);
   const invoiceNews = invoiceNewsOf(invoices);
   const example: UpcomingItem = {
@@ -892,8 +896,8 @@ async function digestPreview(group: OnizlemeGrubu | null, hasFirmGroup: boolean,
     source: "reminder",
     sourceId: 0,
     kind: "kira",
-    title: "Örnek: Kira",
-    detail: "Bugün haber verilecek ödeme, yeni fatura ya da zam yok; e-posta böyle görünür",
+    title: ozetEpostaMetin(dil).deneme.ornek,
+    detail: ozetEpostaMetin(dil).deneme.ornekAyrinti,
     amount: 25000,
     dueDate: today,
     daysLeft: 0,
@@ -912,9 +916,10 @@ async function digestPreview(group: OnizlemeGrubu | null, hasFirmGroup: boolean,
     system.length ? { items: system } : null,
     extras.extras,
     group && !group.ana ? group.name : null,
-    group ? digestGrupNotu({ ...group, branch: group.name }) : undefined,
+    group ? digestGrupNotu({ ...group, branch: group.name }, dil) : undefined,
     // Gönderimle aynı marka: yalnız mağazayı kapsayan önizlemede L'Affogato yok
     kapsaminMarkasi(branches, subeler),
+    dil,
   );
   return {
     subject,
@@ -959,26 +964,31 @@ async function epostasizPreviewNote<T extends { key: string }>(due: readonly T[]
 }
 
 /** Yabancı şubenin önizlemesinde haber yokken örnek kutu (ödeme satırı yerine: Ödemeler o şubede kapalı) */
-const FOREIGN_PREVIEW_BOX: DigestBox = {
-  title: "Örnek: dünkü kontrol listeleri",
-  lines: [{ text: "Bugün bu şube için haber yok; e-posta böyle görünür" }],
+const foreignPreviewBox = (dil: Dil): DigestBox => ({
+  title: ozetEpostaMetin(dil).deneme.ornekKutu,
+  lines: [{ text: ozetEpostaMetin(dil).deneme.ornekKutuMetni }],
   href: "/panel/kontrol/gecmis",
-  link: "Kontrol geçmişini aç",
+  link: ozetEpostaMetin(dil).deneme.ornekKutuAc,
   subjectPart: null,
   headline: null,
-};
+});
+
+/** Önizlemenin dili: bakan kişiye e-posta hangi dilde gidecekse */
+const onizlemeDili = async (): Promise<Dil> => iletiDiliOf((await requireAdmin("sube")).id);
 
 /**
  * Yabancı para birimli şubenin sabah özetinin önizlemesi (PN09): gönderimin kuralıyla (foreignDigestContent), şubenin
  * parasıyla; fatura, zam ve günlük işler o şubenin özetinde yok. Haber yoksa örnek kutuyla gösterilir
  */
 async function foreignDigestPreview(sube: BranchRow) {
+  // Önizleme bakan kişinin alacağı dilde (docs/BILDIRIMLER.md › Alıcının dili)
+  const dil = await onizlemeDili();
   // şube-ayrımı: eposta.firma
-  const { today, items, reminders, invoiceBranches } = await loadUpcoming();
+  const { today, items, reminders, invoiceBranches } = await loadUpcoming(undefined, { dil });
   const reminderBranch = new Map(reminders.map((r) => [r.id, r.branchId ?? null]));
   const itemBranch = (item: UpcomingItem) => digestItemBranch(item, (id) => reminderBranch.get(id) ?? null, (id) => invoiceBranches.get(id));
   const due = dueNotifications(items);
-  const c = await foreignDigestContent(today, sube, due, itemBranch);
+  const c = await foreignDigestContent(today, sube, due, itemBranch, dil);
   // Ödemeler bu şubede kapalıyken şubenin eski ödeme kalemi hiçbir e-postaya girmez: önizleme söyler (PN09-eksik)
   const epostasiz = await epostasizPreviewNote(due, [sube], (d) => itemBranch(d.item));
   const sent = c.fresh.length
@@ -988,7 +998,7 @@ async function foreignDigestPreview(sube: BranchRow) {
         .where(inArray(s.notificationLog.key, c.fresh.map((d) => d.key)))
     : [];
   const sample = !c.news;
-  const { subject, html } = renderForeignDigest(sube, today, c.fresh, sample ? { ...c.extras, extras: { kontrol: FOREIGN_PREVIEW_BOX } } : c.extras);
+  const { subject, html } = renderForeignDigest(sube, today, c.fresh, sample ? { ...c.extras, extras: { kontrol: foreignPreviewBox(dil) } } : c.extras, dil);
   return {
     subject,
     html,

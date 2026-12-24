@@ -17,6 +17,7 @@ import type { Dil } from "./dil";
 import { belirsizMi, ortakBicim, sayiYa } from "./dil/ortak-bicim";
 import { sayiMetin } from "./dil/sayi-metin";
 import { num } from "./format";
+import { ozetEpostaMetin } from "./ozet-eposta-metin";
 import { KEEP_DAYS } from "./photo-rules";
 import { addDays, isCalendarDate, longDateTR } from "./reminders";
 import { kimlikZorunlu, type SubeTipi } from "./sube-tipi";
@@ -524,22 +525,23 @@ export function isAnswered(item: Pick<ChecklistItemSnap, "type">, a: Pick<Answer
 }
 
 /** Sorunun metni (zil, Bugün, e-posta, geçmiş) */
-function issueOf(item: ChecklistItemSnap, a: AnswerLite): IssueLite | null {
+function issueOf(item: ChecklistItemSnap, a: AnswerLite, dil: Dil): IssueLite | null {
+  const m = ozetEpostaMetin(dil).kontrol;
   const base = { answerId: a.id, itemId: item.id, label: item.label, versions: a.history.length };
-  const range = rangeText(item);
+  const range = rangeText(item, dil);
   if (a.status === "issue") {
     if (item.type === "number" && a.value !== null) {
-      return { ...base, kind: "range", open: true, note: a.note, by: a.by, at: a.at, text: `${item.label}: ${valueText(item, a.value)}${range ? ` (${range})` : ""}` };
+      return { ...base, kind: "range", open: true, note: a.note, by: a.by, at: a.at, text: `${item.label}: ${valueText(item, a.value, dil)}${range ? ` (${range})` : ""}` };
     }
-    return { ...base, kind: "issue", open: true, note: a.note, by: a.by, at: a.at, text: `${item.label}: ${a.note?.trim() || "sorun"}` };
+    return { ...base, kind: "issue", open: true, note: a.note, by: a.by, at: a.at, text: `${item.label}: ${a.note?.trim() || m.sorunSozu}` };
   }
   // Düzeltilmiş: şimdi tamam ama önceki bir hâli sorundu (ilk sorunlu hâli yazılır)
   const first = a.history.find((v) => v.status === "issue");
   if (!first) return null;
   if (item.type === "number" && first.value !== null && a.value !== null) {
-    return { ...base, kind: "range", open: false, note: first.note, by: first.by, at: first.at, text: `${item.label}: ${valueText(item, first.value)} → ${valueText(item, a.value)}` };
+    return { ...base, kind: "range", open: false, note: first.note, by: first.by, at: first.at, text: `${item.label}: ${valueText(item, first.value, dil)} → ${valueText(item, a.value, dil)}` };
   }
-  return { ...base, kind: "issue", open: false, note: first.note, by: first.by, at: first.at, text: `${item.label}: sorun giderildi` };
+  return { ...base, kind: "issue", open: false, note: first.note, by: first.by, at: first.at, text: `${item.label}: ${m.giderildi}` };
 }
 
 /**
@@ -547,7 +549,7 @@ function issueOf(item: ChecklistItemSnap, a: AnswerLite): IssueLite | null {
  * sorunlar (açık ve düzeltilmiş), yanıt verenler (ilk yanıtlarının sırasıyla), ilk ve son yanıt. İsteğe bağlı maddeler
  * tamamlanmayı bekletmez. Anlık görüntüde olmayan maddenin yanıtı sayılmaz.
  */
-export function runSummary(items: ChecklistItemSnap[], answers: AnswerLite[], completedAt: string | null = null): RunLite {
+export function runSummary(items: ChecklistItemSnap[], answers: AnswerLite[], completedAt: string | null = null, dil: Dil = "tr"): RunLite {
   const byItem = new Map(answers.map((a) => [a.itemId, a]));
   const known = new Set(items.map((i) => i.id));
   const mine = answers.filter((a) => known.has(a.itemId));
@@ -556,7 +558,7 @@ export function runSummary(items: ChecklistItemSnap[], answers: AnswerLite[], co
   const issues = items
     .flatMap((i) => {
       const a = byItem.get(i.id);
-      const issue = a ? issueOf(i, a) : null;
+      const issue = a ? issueOf(i, a, dil) : null;
       return issue ? [issue] : [];
     })
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
@@ -891,18 +893,21 @@ export function checklistBell(i: {
 export const DIGEST_PROBLEMS = 5;
 
 /** Tamamlanmayan liste: "3 / 12 madde; yapılmayan: A, B, C ve 2 madde daha" ya da "hiç açılmadı" */
-function missingText(l: ChecklistLite): string {
-  if (!isStarted(l) || !l.run) return "hiç açılmadı";
+function missingText(l: ChecklistLite, dil: Dil): string {
+  const m = ozetEpostaMetin(dil).kontrol;
+  const { num } = ortakBicim(dil);
+  if (!isStarted(l) || !l.run) return m.acilmadi;
   const first = l.run.missing.slice(0, 3).join(", ");
   const rest = l.run.missing.length - 3;
-  return `${num(l.run.done)} / ${num(l.run.required)} madde; yapılmayan: ${first}${rest > 0 ? ` ve ${num(rest)} madde daha` : ""}`;
+  return `${m.eksik(num(l.run.done), num(l.run.required), first)}${rest > 0 ? m.maddeDaha(num(rest)) : ""}`;
 }
 
 /** E-postadaki sorun satırı: açıkta bildireni ve notu, düzeltilmişte "(düzeltildi)" */
-function problemText(x: IssueLite): string {
-  if (!x.open) return x.kind === "range" ? `${x.text} (düzeltildi)` : x.text;
+function problemText(x: IssueLite, dil: Dil): string {
+  const m = ozetEpostaMetin(dil).kontrol;
+  if (!x.open) return x.kind === "range" ? m.duzeltildi(x.text) : x.text;
   const note = x.note?.trim() ? `${x.by}: ${x.note.trim()}` : x.by;
-  return x.kind === "range" ? `${x.text} · ${note}` : `${x.label}: sorun · ${note}`;
+  return x.kind === "range" ? `${x.text} · ${note}` : m.sorun(x.label, note);
 }
 
 /**
@@ -910,30 +915,32 @@ function problemText(x: IssueLite): string {
  * sorunları (açık ve düzeltilmiş; en çok 5, fazlası "ve 3 kayıt daha"). O gün kasa raporu da yoksa "kafe kapalıysa
  * önemsemeyin" notu. Eksik ve sorun yoksa kutu yok. Bağlantı yalnız panelin geçmiş ekranına; fotoğraf adresi asla.
  */
-export function kontrolDigestBox(day: string, lists: ChecklistLite[], cashMissing: boolean): DigestBox | null {
+export function kontrolDigestBox(day: string, lists: ChecklistLite[], cashMissing: boolean, dil: Dil = "tr"): DigestBox | null {
+  const m = ozetEpostaMetin(dil).kontrol;
+  const { num } = ortakBicim(dil);
   const missing = lists.filter((l) => !l.run?.complete);
   const problems = lists.flatMap((l) => l.run?.issues ?? []).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   if (!missing.length && !problems.length) return null;
   const lines: DigestBox["lines"] = [
-    ...missing.map((l) => ({ strong: listTitle(l.name), text: missingText(l) })),
-    ...problems.slice(0, DIGEST_PROBLEMS).map((x) => ({ text: problemText(x), tone: x.open ? ("bad" as const) : ("warn" as const) })),
+    ...missing.map((l) => ({ strong: listTitle(l.name, dil), text: missingText(l, dil) })),
+    ...problems.slice(0, DIGEST_PROBLEMS).map((x) => ({ text: problemText(x, dil), tone: x.open ? ("bad" as const) : ("warn" as const) })),
   ];
-  if (problems.length > DIGEST_PROBLEMS) lines.push({ text: `ve ${num(problems.length - DIGEST_PROBLEMS)} kayıt daha`, tone: "muted" });
-  if (cashMissing) lines.push({ text: "Dün kasa raporu da girilmedi; kafe kapalıysa bu bölümü önemsemeyin.", tone: "muted" });
+  if (problems.length > DIGEST_PROBLEMS) lines.push({ text: m.kayitDaha(num(problems.length - DIGEST_PROBLEMS)), tone: "muted" });
+  if (cashMissing) lines.push({ text: m.kasaYok, tone: "muted" });
   const subjectPart = missing.length === 1
-    ? `dünkü ${lowerFirst(listTitle(missing[0].name))} eksik`
+    ? m.konuTek(dil === "en" ? listTitle(missing[0].name, dil) : lowerFirst(listTitle(missing[0].name)))
     : missing.length > 1
-      ? `dünkü ${num(missing.length)} kontrol listesi eksik`
+      ? m.konuCok(num(missing.length))
       : problems.some((x) => x.kind === "range")
-        ? "kontrol listesinde aralık dışı değer"
-        : "kontrol listesinde sorun";
+        ? m.konuAralik
+        : m.konuSorun;
   return {
-    title: `Kontrol listeleri · ${longDateTR(day)}`,
+    title: m.baslik(longDateTR(day, dil)),
     lines,
     href: `/panel/kontrol/gecmis?gun=${day}`,
-    link: "Kontrol geçmişi",
+    link: m.gecmis,
     subjectPart,
-    headline: missing.length ? "Dünkü kontrol listelerinde eksik var" : "Dünkü kontrol listelerinde sorun var",
+    headline: missing.length ? m.mansetEksik : m.mansetSorun,
   };
 }
 
@@ -958,12 +965,13 @@ export function kontrolFactsWithout(f: KontrolDigestFacts, branchIds: ReadonlySe
  * listeleri birleşir ve kutu toplamdan kurulur. Konu ("dünkü 2 kontrol listesi eksik"), başlık (eksik mi sorun mu),
  * sorun sınırı ve "ve N kayıt daha" toplamı söyler; kasa raporu notu raporu girilmeyen bir şube varsa bir kez
  */
-export function groupKontrolDigestBox(all: readonly KontrolDigestFacts[]): DigestBox | null {
+export function groupKontrolDigestBox(all: readonly KontrolDigestFacts[], dil: Dil = "tr"): DigestBox | null {
   if (!all.length) return null;
   return kontrolDigestBox(
     all[0].day,
     all.flatMap((f) => f.lists),
     all.some((f) => f.cashMissing),
+    dil,
   );
 }
 

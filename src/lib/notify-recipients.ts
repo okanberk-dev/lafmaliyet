@@ -18,6 +18,7 @@ import type { Dil } from "./dil";
 import { geriOku } from "./dil/geri-oku";
 import { aliciEkranMetin } from "./alici-ekran-metin";
 import { aliciMetin } from "./alici-metin";
+import { ozetEpostaMetin } from "./ozet-eposta-metin";
 
 /**
  * Adres neden e-posta almaz: personel ya da müdür hesabının ya da pasif bir hesabın adresi; `kapsamli`: şubelerle sınırlı
@@ -269,7 +270,7 @@ export interface DigestGroup {
 /** `ana` grubunun adı (önizleme, hata satırı) */
 export const ANA_GRUP_ADI = aliciEkranMetin.tr.anaGrup;
 /** `ana` grubunun e-postasının kapsam notu */
-export const ANA_GRUP_NOTU = "Türk lirası şubelerinin ve işletme genelinin e-postası; yurt dışı şubelerin kayıtları burada yok.";
+export const ANA_GRUP_NOTU = ozetEpostaMetin.tr.anaGrupNotu;
 
 /**
  * Sabah e-postasının alıcı grupları (şube kapsamı C P1-11; docs/BILDIRIMLER.md › Sabah e-postası): adresin şubeleri boşsa

@@ -18,6 +18,7 @@ import { anaParaSubesi, type BranchRow } from "./branches";
 import type { Dil } from "./dil";
 import { ekranParadaAcik } from "./ekran-para";
 import { odemelerHata } from "./odemeler-hata-metin";
+import { ozetEpostaMetin } from "./ozet-eposta-metin";
 import { HOLDS_HREF } from "./price-hold";
 import type { SubeTipi } from "./sube-tipi";
 import type { WeeklySource } from "./weekly/core";
@@ -93,8 +94,8 @@ export function epostasizNotu(liste: readonly { sube: Pick<BranchRow, "name" | "
 }
 
 /** Yabancı şubenin sabah özetinde kartın üstündeki kapsam notu (Türk lirası şubesinin `branchDigestNote`'u yerine) */
-export function yabanciOzetNotu(sube: Pick<BranchRow, "name" | "currency">): string {
-  return `Yalnız ${sube.name}, şubenin parasıyla (${sube.currency ?? "bilinmeyen para birimi"}). Türk lirası kayıtlar (ödemeler, faturalar, zam, komisyon) Türk lirası şubelerinin e-postasında.`;
+export function yabanciOzetNotu(sube: Pick<BranchRow, "name" | "currency">, dil: Dil = "tr"): string {
+  return ozetEpostaMetin(dil).yabanciNot(sube.name, sube.currency ?? null);
 }
 
 /**

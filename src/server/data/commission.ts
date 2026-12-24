@@ -368,12 +368,12 @@ export async function loadCommissionDigest(today: string, ctx: DigestExtraCtx): 
   // Sabah e-postasının kutusu firmanın (alıcı firma; gönderilen uyarının anahtarı bir kez yazılır)
   // şube-ayrımı: eposta.firma
   const report = await loadLightReport(ALL_BRANCHES, today);
-  const alerts = commissionAlerts(report, today, Infinity);
+  const alerts = commissionAlerts(report, today, Infinity, ctx.dil);
   if (!alerts.length) return null;
   const keys = alerts.map(commissionLogKey);
   const sent = new Set((await getDb().select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, keys))).map((r) => r.key));
   const fresh = freshAlerts(alerts, sent);
-  const box = commissionDigestBox(fresh);
+  const box = commissionDigestBox(fresh, ctx.dil);
   // Birden çok şubeli grupta her şube aynı firma kutusunu yükler: uyarılar bir kez (groupCommissionDigestBox)
-  return box ? { box, logKeys: fresh.map(commissionLogKey), regroup: regroupable(fresh, groupCommissionDigestBox) } : null;
+  return box ? { box, logKeys: fresh.map(commissionLogKey), regroup: regroupable(fresh, (all) => groupCommissionDigestBox(all, ctx.dil)) } : null;
 }

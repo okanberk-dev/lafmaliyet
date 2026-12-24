@@ -7,6 +7,7 @@ import { featureInScope } from "@/lib/branch-features";
 import { ALL_BRANCHES, BRANCH_PARAM, type BranchScope, tumuMu, kapsamIcerir } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { shiftMonth } from "@/lib/calc/engine";
+import type { Dil } from "@/lib/dil";
 import { dateTR, num } from "@/lib/format";
 import { STAFF_KARAOKE_HREF, staffKaraokeResult } from "@/lib/karaoke/timer-requests";
 import { posBell } from "@/lib/prices/pos";
@@ -264,9 +265,9 @@ export async function opsBell(user: CurrentUser, onFailed: BellFailed = logBellF
  * personelin tükendi yaptığı ürünler, yalnız ad, kişi ve süre ("Tiramisu (Selin, 2 gündür)"). Tutar yazılmaz. Satır
  * yoksa boş.
  */
-export async function opsDigestLines(now: Date): Promise<DigestBox["lines"]> {
+export async function opsDigestLines(now: Date, dil: Dil = "tr"): Promise<DigestBox["lines"]> {
   const facts = await soldOutFacts().catch(() => null);
-  const line = soldOutDigestLine(facts?.items ?? [], now);
+  const line = soldOutDigestLine(facts?.items ?? [], now, dil);
   return line ? [{ text: line, tone: "warn" }] : [];
 }
 
@@ -280,14 +281,14 @@ export async function opsDigestLines(now: Date): Promise<DigestBox["lines"]> {
  * birden çoğunda ayın sayımı. Önceden e-postada şube seçimi olmadığı için yalnız Tuzla'nın sayımına bakılıyordu
  * (denetim 21 Kasım #16).
  */
-export async function pastCountDigestLines(now: Date, scope: BranchScope = ALL_BRANCHES): Promise<{ lines: DigestBox["lines"]; href: string | null }> {
+export async function pastCountDigestLines(now: Date, scope: BranchScope = ALL_BRANCHES, dil: Dil = "tr"): Promise<{ lines: DigestBox["lines"]; href: string | null }> {
   const day = businessDate(now);
   if (Number(day.slice(8, 10)) > 10) return { lines: [], href: null };
   const month = shiftMonth(day.slice(0, 7), -1);
   // Şubeye bağlı alıcı bütün kasalardan kendi şubesininkini alır (yabancı para birimli şube de); "Tümü" ana para birimininki (P4)
   const prev = await countProgressByBranch(month, { yabanci: !tumuMu(scope) }).catch(() => null);
   // Şubeye bağlı alıcının e-postası (şube kapsamı C P1-11): yalnız o şubenin sayımı (satır yine şubenin adıyla)
-  const counts = prev ? pastCountReminders(day, prev.counts.filter((c) => kapsamIcerir(scope, c.id)), prev.named) : [];
+  const counts = prev ? pastCountReminders(day, prev.counts.filter((c) => kapsamIcerir(scope, c.id)), prev.named, dil) : [];
   if (!counts.length) return { lines: [], href: null };
   return {
     lines: counts.map((c) => ({ text: `${c.title}. ${c.body}`, tone: "warn" as const })),
