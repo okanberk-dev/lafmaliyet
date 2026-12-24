@@ -345,7 +345,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     await tamamlaUygula(mk);
     assert.deepEqual(await dagilim(depo.arka, urun.bej), { "Raf A1": 5, "Raf A2": 4, yok: 3 });
     const oku = async (bolumSecimi?: BolumSuzgeci, q?: string) => {
-      const r = await oz.stokOzetiEkrani(kisi.mudur, "nairobi", { yer: depo.arka, bolum: bolumSecimi, q }, db);
+      const r = await oz.stokOzetiEkrani(kisi.mudur, "nairobi", { yer: depo.arka, bolum: bolumSecimi, ...(q ? { arama: q } : {}) }, db);
       return { secili: r.bolum?.secili, satirlar: r.satirlar.map((x) => [x.ad, x.miktar, x.bolumler?.length ?? 0]) };
     };
     assert.deepEqual(await oku(), { secili: "tumu", satirlar: [["Duvet Cover Beige", 12, 3], ["Duvet Cover Grey", 4, 0]] });

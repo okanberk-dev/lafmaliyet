@@ -168,7 +168,7 @@ export async function ozetYeri(
   const dagilim = depoBakiyeleriOku(depoBakiyeleri);
   const depolar = await ozetDepolari(db, sube, dagilim);
   if (!depolar) return { yer: "tumu", yerler: [], bakiyeler: toplam };
-  const yer = istenen === null || (typeof istenen === "number" && depolar.some((d) => d.id === istenen)) ? istenen : "tumu";
+  const yer: "tumu" | YerSecimi = istenen === null || (typeof istenen === "number" && depolar.some((d) => d.id === istenen)) ? istenen : "tumu";
   const sonuc = { yer, yerler: [{ id: null, ad: "Mağaza", arsiv: false }, ...depolar], bakiyeler: yerBakiyeleri(toplam, dagilim, yer) };
   if (typeof yer !== "number") return sonuc;
   const bolumler = await depolarinBolumleri(db, sube.id, [yer], secenek.dil);
