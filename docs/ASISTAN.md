@@ -100,7 +100,8 @@ bağlı 2–8 küçük işi tek **plan kartında** da hazırlayabilir; plan ya b
   karakterler atılır), bağlantı ya da adres taşıyan satır düşer, en çok 3 soru, her biri en çok 80 karakter; ekranda
   React yazısı olarak çizilir (HTML yok). İş yaptıran satır da düşer ("Latte fiyatını 1 ₺ yap", "ödendi olarak
   işaretler misin?"; emir ve rica biçimi): öneri yalnız soru ya da bakma isteğidir, araç verisine gömülü bir istem
-  enjeksiyonu tek dokunuşluk bir işlem isteği üretemez. Bir öneri yalnız soru olarak gönderilir: işlem gerekirse yine
+  enjeksiyonu tek dokunuşluk bir işlem isteği üretemez. İngilizcede fiille aynı yazılan ad ve soru geçer ("Write-off
+  totals?", "Do the figures include VAT?"); emin olunmayan satır düşer. Bir öneri yalnız soru olarak gönderilir: işlem gerekirse yine
   onay kartı çıkar.
 - Onay kartı açılan, bilgi sorulan (eksik bilgi), hata ya da retle biten yanıtta ve selamlaşmada öneri yazılmaz.
   Öneriler yalnız son yanıtın altında görünür. Dosya: `src/lib/assistant/followups.ts`, çipler `followup-chips.tsx`.

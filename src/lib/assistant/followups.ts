@@ -49,18 +49,45 @@ const ACTION = new RegExp(
 );
 
 /**
+ * "Do" ile başlayan soru: "do we…" ya da çoğul özne ve ardından yüklem ("Do the figures include VAT?", "Do sales on Sunday
+ * beat Saturday?"). "Do it", "Do that for all branches?", "Do the count for Friday?", "Do payments now?" istektir: nesneyi
+ * zamir, tekil ad, "for" ya da zaman sözü izler. Emin olunmayan yazım istek sayılır (yalnız bir öneri eksilir)
+ */
+const DO_QUESTION_EN = (() => {
+  const son = String.raw`(?:now|again|today|tonight|tomorrow|first|next|later|soon|please|too|instead|and|then|or|for|from|of|on|in|at|to|by|before|after|with|over|under|until|morning|afternoon|evening|night)(?!\p{L})`;
+  const kelime = String.raw`(?!${son})[\p{L}\p{N}’'&-]+`;
+  const cogul = String.raw`(?:staff|people|[\p{L}’'-]*(?!s)\p{L}s)(?!\p{L})`;
+  const zamir = String.raw`(?:it|that|them|so|an?|the\s+same|this(?!\s+(?:week|month|year)[’']s))(?!\p{L})`;
+  const ek = String.raw`(?:\s+(?:of|on|in|at|from|over|under)\s+(?!(?:the|a|an|this|that|next|last|all|every|each|both)(?!\p{L}))${kelime})?`;
+  return String.raw`(?<!(?:you|we|to|please|let[’']?s)\s+)do\s+(?!${zamir})(?:(?:(?:most|all|some|both|many|any)\s+of\s+)?(?:${kelime}\s+){0,3}${cogul}${ek}|(?!(?:the|a|an|my|our)\s)${kelime}\s+and\s+${kelime})\s+${kelime}[^.,;:!?]*\?`;
+})();
+
+/** "Change in …" kalıbının adı: arada en çok iki sözcük olur ("Increase in milk price?"); "a", "the" gibi sözcük isteği gösterir */
+const CHANGE_IN_EN =
+  String.raw`(?:change|increase|decrease|raise|drop|cut|delay)\s+in\s+(?:(?:the|our)\s+)?(?:(?!(?:a|an|the|all|every|each|this|that|my|our|to|by)\s)[\p{L}’'-]+\s+){0,2}` +
+  String.raw`(?:sales|revenue|turnover|costs?|profits?|margins?|spending|expenses|waste|stock|wages|prices?|rent|salary|salaries|pay|bills?|orders|deliveries|payments|customers|refunds|discounts|tips|takings)` +
+  String.raw`(?!\p{L}|\s+(?:by|to)\s+[^\p{L}\s])`;
+
+/**
  * İngilizcede işlem fiiliyle aynı yazılan ad ve soru: "End of day report?", "Add-on sales?", "Close to running out?",
  * "Change in sales?", "Do we owe anyone?". Yalnız bu kalıplar geçer: "Set targets for January", "Record sales of 500" istektir
  */
 const NOT_ACTION_EN = [
   String.raw`end[\s-]of[\s-](?:the[\s-])?(?:day|week|month|year|shift)`,
-  String.raw`(?:add-on|cut-off)s?|write-offs`,
+  String.raw`(?:add-on|cut-off|set-up|drop-off)s?|write-offs`,
+  String.raw`write-off\s+(?:totals?|costs?|value|rate|report|reasons?|trend|history|list|amounts?|by|per)`,
   String.raw`close\s+to\s+(?:running|being|reaching|finishing|expiring|zero|empty|the\s+(?:limit|target))`,
   String.raw`record\s+sales\s+(?:day|week|month)s?`,
   String.raw`set\s+targets?\s+(?:vs|versus|compared)`,
-  String.raw`(?:change|increase|decrease|drop)\s+in\s+(?:sales|revenue|turnover|costs?|profits?|margins?|spending|expenses|waste|stock|wages|prices?)`,
+  CHANGE_IN_EN,
+  String.raw`lower-\p{L}+`,
+  String.raw`lower\s+(?:(?!(?:the|a|an|my|our|it|this|that|all|every|to|by|less|more)\s)[\p{L}’'-]+\s+){1,3}than\s[^.,;:!?]*\?`,
+  String.raw`schedule\s+for\s[^.,;:!?]*\?`,
+  String.raw`(?:transfer|change|pay)\s+history`,
+  String.raw`pay\s+(?:rises|dates?|slips?)`,
   String.raw`complete\s+list`,
   String.raw`do\s+(?:we|i|you|they|any)`,
+  DO_QUESTION_EN,
 ].join("|");
 
 /**
