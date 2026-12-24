@@ -73,7 +73,7 @@ dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişikl
 koşulu olan yol listesi `docs/DIL.md` › Mağaza müdürünün ve personelinin yolları: bu dal girince hepsi çevrilmiş olur, sıradaki
 iş kapıyı açmak (`dil-ev-dili`).
 
-**Yapıldı: mağazanın açılış düzeltmeleri, panel (`magaza-acilis-panel`, 0.145.0, göç yok).** Girilmemiş geçiş günü konsolda ve
+**Birleşti (24 Aralık): mağazanın açılış düzeltmeleri, panel (`magaza-acilis-panel`, #616, 0.145.0, göç yok).** Girilmemiş geçiş günü konsolda ve
 mağazada söylenir, reddedilen gün sonu şubenin sayfasına götürür, stok koduyla sayım, kasada karşılığı olmayan sayım
 onaylanmaz, yurt dışı şubesinin kasa raporunda yazarkasa yok ve M-Pesa ayrı satırda, az kalan eşiği kasaya menü kalemiyle gider
 (`docs/ASILPOS.md` › Geçiş günü, `docs/MAGAZA-STOK.md`, `docs/KASA-RAPORU.md` › Ülkeye bağlı alanlar). Sıradakiler:
