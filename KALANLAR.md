@@ -87,7 +87,7 @@ Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yal
 **Birleştirilmeyi bekliyor (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.149.0, göç yok).**
 `ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe
 mağazada ve dil seçmemiş yöneticide değişiklik yok. Dilini seçmiş kişi seçtiği dilde kalır; İngilizce mağazanın ekibindeyse Hesabım'daki varsayılan
-dil ve Reçete defteri'nin başlığı onda da değişir, English seçmiş herkeste bulunamayan adresin sekme adı İngilizce olur. Giriş sayfası davetten
+dil ve Reçete defteri'nin başlığı onda da değişir, English seçmiş herkeste bulunamayan adresin sekme adı ve bilgisayarda asistan düğmesinin adı İngilizce olur. Giriş sayfası davetten
 gelinse de cihazın dilindedir. Kalanlar:
 
 1. Müdürün asistan penceresi ve onay kartları Türkçe (W13); yanıtı İngilizce. Çevrilince Hesabım'daki "bazı ekranlar henüz Türkçe" notu

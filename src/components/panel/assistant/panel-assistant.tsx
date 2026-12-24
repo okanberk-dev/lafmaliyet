@@ -150,12 +150,15 @@ export function PanelAssistant({
   para = null,
   sesli = null,
   rol = "admin",
+  dugmeAdi,
 }: {
   userId: number;
   branch?: string;
   para?: string | null;
   sesli?: SesliSekme | null;
   rol?: "admin" | "manager";
+  /** Masaüstündeki düğmenin adı, kabuğun dilinde (assistant-gate.tsx) */
+  dugmeAdi: string;
 }) {
   const open = useAssistantOpen();
   /** Seçilen sekme: Panel asistanı (Claude) ya da Sesli asistan */
@@ -647,8 +650,8 @@ export function PanelAssistant({
           ref={triggerRef}
           type="button"
           onClick={() => setAssistantOpen(true)}
-          aria-label="Panel asistanı"
-          title="Panel asistanı (⌘J / Ctrl+J)"
+          aria-label={dugmeAdi}
+          title={`${dugmeAdi} (⌘J / Ctrl+J)`}
           aria-keyshortcuts="Meta+J Control+J"
           aria-haspopup="dialog"
           className={cn(

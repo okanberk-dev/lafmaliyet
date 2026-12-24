@@ -12,7 +12,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Giriş sayfası yine cihazın dilinde açılır. Giriş sayfasında TR düğmesine basıp giren kişiye hesabında Türkçe kullanmak isteyip istemediği bir kez sorulur.
 - Panel asistanının penceresi ve onay kartları şimdilik Türkçe; asistan bu mağazanın müdürüne İngilizce yanıt verir. Hesabım › Dil'deki "Bazı ekranlar henüz Türkçe" notu bu yüzden müdürde durur, mağazanın personelinde kalkar.
 - İngilizce mağazanın ekibinde, dilini kendisi seçmiş olanda da: Hesabım varsayılan dili mağazanın dili olarak yazar, Yardım'daki Onaylar cevabı düğmeleri İngilizce adıyla söyler, mağazada kullanılmayan Reçete defteri adresinin başlığı İngilizcedir.
-- Paneli İngilizce gören herkeste, bulunamayan bir adresin sekme adı da İngilizce.
+- Paneli İngilizce gören herkeste, bulunamayan bir adresin sekme adı ve bilgisayarda Panel asistanı düğmesinin adı da İngilizce.
 
 ## 0.148.0 (24 Aralık 2026)
 
