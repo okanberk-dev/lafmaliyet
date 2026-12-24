@@ -3,6 +3,7 @@
 // - Kullanıcılar: dil gönderilmediyse satır aynı kalır; yönetici başkasının dilini verir ve geri alır.
 // - Davet ve parola bağlantısı: kişinin dili İngilizceyse adreste `dil=en`, değilse bugünkü adres; pencerede, e-postada ve
 //   kurulum e-postasında aynı.
+// - İngilizce mağazanın müdürü seçmeden İngilizce görür; Türkçeyi seçer, seçimini kaldırınca mağazasının diline döner.
 // - Giriş: soru yalnız dil düğmesini bu girişte kullanan, dil seçmemiş kişiye bir kez sorulur; iletiler formun dilinde.
 //
 // DIL_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar).
@@ -23,6 +24,7 @@ const KISILER = {
   asil: { name: "Asıl", email: "asil@ornek.com", role: "admin", branchId: null },
   genel: { name: "Genel", email: "genel@ornek.com", role: "admin", branchId: null },
   mudur: { name: "Mert", email: "mert@ornek.com", role: "manager", branchId: "tuzla" },
+  magaza: { name: "Nadia", email: "nadia@ornek.com", role: "manager", branchId: "nairobi" },
 } as const;
 type Kisi = keyof typeof KISILER;
 
@@ -192,6 +194,32 @@ describe("Kişinin dilini seçmesi", { skip: !SERVER_URL && "DIL_TEST_DATABASE_U
     await girisYap({ ...alanlar, dil: "en", dilSecildi: "1" });
     await girisYap({ email: KISILER.genel.email, password: PAROLA, dil: "tr" });
     assert.equal(o.jar().get(DIL_ONERI_CEREZI), undefined);
+  });
+
+  test("İngilizce mağazanın müdürü: seçmeden İngilizce; Türkçeyi seçer, girişteki soruda da, ve mağazasının diline döner", async () => {
+    const { istekDiliCoz } = await import("../src/lib/dil");
+    const alanlar = { email: KISILER.magaza.email, password: PAROLA };
+    const gordugu = async () => istekDiliCoz(await istek(() => dal.getCurrentUser()));
+    const ayna = () => o.jar().get(OTURUM_DILI_CEREZI)?.value;
+    const soru = () => o.jar().get(DIL_ONERI_CEREZI)?.value;
+    o.yeniTarayici();
+    await girisYap({ ...alanlar, dil: "tr" });
+    assert.deepEqual([await gordugu(), ayna(), soru()], ["en", "en", undefined]);
+    await girisYap({ ...alanlar, dil: "en", dilSecildi: "1" });
+    assert.equal(soru(), undefined, "zaten İngilizce görüyor");
+    // Hesabım'da Türkçe
+    assert.deepEqual(await istek(() => dil.kisiDiliniKaydet("tr")), { ok: true, data: { dil: "tr" } });
+    assert.deepEqual([await gordugu(), ayna(), (await satir(ids.magaza)).locale], ["tr", undefined, "tr"]);
+    await girisYap({ ...alanlar, dil: "en", dilSecildi: "1" });
+    assert.deepEqual([await gordugu(), ayna(), soru()], ["tr", undefined, undefined], "seçimi sonraki girişte de geçerli");
+    // Seçimini kaldırınca mağazasının dili
+    assert.deepEqual(await istek(() => dil.kisiDiliniKaydet(null)), { ok: true, data: { dil: "en" } });
+    assert.deepEqual([await gordugu(), ayna()], ["en", "en"]);
+    // Girişte TR'yi seçen: panel İngilizce açılır, Türkçe isteyip istemediği sorulur
+    await girisYap({ ...alanlar, dil: "tr", dilSecildi: "1" });
+    assert.deepEqual([await gordugu(), soru()], ["en", "tr"]);
+    assert.ok((await istek(() => dil.dilOnerisiniYanitla(true))).ok);
+    assert.deepEqual([await gordugu(), ayna(), soru()], ["tr", undefined, undefined]);
   });
 
   test("giriş iletisi formun dilinde; formda dil yoksa bugünkü Türkçe söz", async () => {

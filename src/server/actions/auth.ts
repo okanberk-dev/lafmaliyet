@@ -16,7 +16,7 @@ import { dilli } from "@/lib/dil/hata";
 import { canOpen, homeFor, isRetiredRole } from "@/lib/roles";
 import { canOpenFor, KAPSAM_METINLERI, kapsamliHesapMi, kapsamliMi, kapsamliYoneticiSubesiz } from "@/lib/yonetici-kapsami";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
-import { clearPending, endSession, kapsamSatirlari, managerWithoutBranch, readDevice, readPending, rememberDevice, requireSignedIn, requireUser, startPending, startSession } from "@/server/auth/dal";
+import { clearPending, endSession, girisDilKisisi, kapsamSatirlari, managerWithoutBranch, readDevice, readPending, rememberDevice, requireSignedIn, requireUser, startPending, startSession } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { charge, ghostAttempt, knownDeviceId, lockedMessage, logLock, loginIp, padTo, refund, slow, TOO_MANY, WRONG } from "@/server/auth/giris-korumalari";
 import { clearDeviceAttempts, consumeRecoveryList, consumeTotpStep } from "@/server/auth/login-locks";
@@ -168,7 +168,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   }
 
   // Giriş sayfasındaki dil düğmesini bu girişte kullanan kişiye bir kez sorulur (docs/DIL.md › Ortak cihaz)
-  await dilOnerisiniKur(formData, user);
+  await dilOnerisiniKur(formData, await girisDilKisisi(user));
   if (user.totpEnabled && user.totpSecret) {
     await refund(user.id, deviceId);
     await startPending(user, next ?? "");

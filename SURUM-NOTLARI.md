@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.149.0 (24 Aralık 2026)
+
+- İngilizce mağazanın müdürü ve personeli, dil seçmemiş olsa da panelin tamamını artık İngilizce görüyor: menü, Bugün, Kasa raporu, Kontrol listeleri, Vardiya, mağaza ekranları, uyarılar ve hata iletileri. Kafelerin ve Türkiye'deki mağazaların ekibinde, yöneticilerde ve dilini kendisi seçmiş kişilerde hiçbir şey değişmez.
+- Türkçe kullanmak isteyen kişi Hesabım › Dil'den Türkçe'yi seçer; seçimi sonraki girişlerde de geçerlidir. Varsayılan, mağazasının diline döndürür.
+- Bu kişiler sayıyı da İngilizce yazımıyla girer ("1,250.50"). "1,5" gibi iki türlü okunabilen bir sayı yazılırsa panel tahmin etmez, sorar.
+- Daveti ya da parola bağlantısı İngilizce gelen kişinin geçtiği giriş sayfası da İngilizce açılır. Giriş sayfasında TR düğmesine basıp giren kişiye hesabında Türkçe kullanmak isteyip istemediği bir kez sorulur.
+- Panel asistanının penceresi ve onay kartları şimdilik Türkçe; asistan bu mağazanın müdürüne İngilizce yanıt verir.
+
 ## 0.148.0 (24 Aralık 2026)
 
 - E-postalar, telefon bildirimleri ve zildeki satırlar artık alıcının dilinde. Dilini English seçen kişi davet, parola, kasa raporu, gün sonu, sabah e-postası, haftalık özet, vardiya, kontrol listesi ve karaoke iletilerini İngilizce alır. Türkçe alan kimsede hiçbir ileti değişmez.

@@ -118,7 +118,7 @@ async function Account() {
   const kurulum = { bekliyor: k.bekliyor, kuruldu: k.kuruldu, "suresi-doldu": k.sureDoldu, iptal: k.iptal };
   // Kişinin kendi hesabı: şubelerle sınırlı yöneticiye de açık ("kendi")
   const user = await requireUser("kendi");
-  // Seçim yokken kişinin göreceği dil; şubesi İngilizce olup ekranları henüz çevrilmemiş kişiye ne zaman değişeceği de yazılır
+  // Seçim yokken kişinin göreceği dil; şubesi İngilizce olup ekranlarının kapısı kapalı kişiye ne zaman değişeceği de yazılır
   const varsayilan = istekDiliCoz({ ...user, locale: null });
   const varsayilanSonra = Boolean(user.evDili) && user.evDili !== varsayilan;
   // Bağlı uygulamalar (Claude bağlantısı) yalnız yöneticide; okunamazsa sayfanın geri kalanı yine açılır
@@ -218,7 +218,8 @@ async function Account() {
             {d.varsayilanNe(DIL_ADI[varsayilan])}
             {varsayilanSonra ? ` ${d.varsayilanSonra}` : ""}
           </p>
-          {dil === "en" ? <p className="text-[13px] leading-5 text-ink-mute">{d.kalanTurkce}</p> : null}
+          {/* İngilizce şubenin müdürü ve personelinde açabildiği her ekran çevrildi */}
+          {dil === "en" && user.evKaynagi !== "sube" ? <p className="text-[13px] leading-5 text-ink-mute">{d.kalanTurkce}</p> : null}
         </CardContent>
       </Card>
       {branchView ? (

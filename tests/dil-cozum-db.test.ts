@@ -16,6 +16,7 @@ import postgres from "postgres";
 
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { Dil } from "../src/lib/dil";
+import { OTURUM_DILI_CEREZI } from "../src/lib/dil/cerez";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.DIL_TEST_DATABASE_URL;
@@ -117,8 +118,25 @@ describe("Kişinin dili oturumda", { skip: !SERVER_URL && "DIL_TEST_DATABASE_URL
   test("ev dili: İngilizce şubeye kilitli müdür ve yalnız o şubeyle sınırlı yönetici", async () => {
     const mudur = await oturum("mudurKenya");
     assert.deepEqual([mudur?.locale, mudur?.evDili, mudur?.evKaynagi], [undefined, "en", "sube"]);
+    // Ekranı eksik şube: Türk lirası kafesinin dili İngilizce ise Reçete defteri henüz Türkçe
+    await db.update(s.branches).set({ locale: "en" }).where(eq(s.branches.id, "tuzla"));
+    const kafe = await oturum("mudurTuzla");
+    assert.deepEqual([kafe?.evDili, kafe?.evKaynagi], ["en", "eksikSube"]);
+    await db.update(s.branches).set({ locale: "tr" }).where(eq(s.branches.id, "tuzla"));
     const yonetici = await oturum("kenya");
     assert.deepEqual([yonetici?.locale, yonetici?.evDili, yonetici?.evKaynagi], [undefined, "en", "kapsam"]);
+  });
+
+  test("girişte ayna çerezi kişinin göreceği dilde: İngilizce mağazanın müdüründe en, Türkçe seçince ve kafede yok", async () => {
+    const ayna = async (k: Key) => {
+      await oturum(k);
+      return jar.get(OTURUM_DILI_CEREZI)?.value;
+    };
+    assert.equal(await ayna("mudurKenya"), "en");
+    await dilYaz("mudurKenya", "tr");
+    assert.equal(await ayna("mudurKenya"), undefined, "Türkçe seçti");
+    await dilYaz("mudurKenya", null);
+    for (const k of ["asil", "genel", "kenya", "karisik", "mudurTuzla", "personel"] as const) assert.equal(await ayna(k), undefined, k);
   });
 
   test("kişinin seçimi panelde ve konsolda okunur, oturum sürümü aynı kalır", async () => {

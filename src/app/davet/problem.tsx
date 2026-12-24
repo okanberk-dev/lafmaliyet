@@ -5,8 +5,10 @@ import Link from "next/link";
 
 import { authButton } from "@/app/giris/auth-ui";
 import { girisMetin } from "@/app/giris/giris-metin";
-import { useMetin } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import type { TokenStatus } from "@/server/auth/tokens";
+
+import { girisAdresi } from "./keys";
 
 export type ProblemStatus = Exclude<TokenStatus, "ok"> | "invalid";
 
@@ -22,6 +24,7 @@ const TEXT: Record<ProblemStatus, readonly [baslik: Sorun, metin: Sorun]> = {
 /** Kullanılamayan bağlantı: neden ve ne yapılacağı, giriş sayfasına düğme */
 export function TokenProblem({ status }: { status: ProblemStatus }) {
   const m = useMetin(girisMetin);
+  const dil = useDil();
   const [baslik, metin] = TEXT[status];
   return (
     <div className="flex flex-col gap-4">
@@ -32,7 +35,7 @@ export function TokenProblem({ status }: { status: ProblemStatus }) {
           <p className="mt-1 text-[15px] leading-6 text-black/70">{m.sorun[metin]}</p>
         </div>
       </div>
-      <Link href="/giris" className={`${authButton} w-full sm:ml-auto sm:w-auto`}>
+      <Link href={girisAdresi(dil)} className={`${authButton} w-full sm:ml-auto sm:w-auto`}>
         {m.sorun.giriseGit}
       </Link>
     </div>

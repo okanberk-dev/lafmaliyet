@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { girisAdresi } from "../src/app/davet/keys";
 import vm from "node:vm";
 
 import { ESKI_INDIR_YOLU } from "../src/lib/asilpos/eski-adlar";
@@ -46,4 +47,11 @@ test("oturum dilinin aynası yalnız gerektiğinde yazılır: Türkçe gören ki
   assert.match(oturumDiliCereziMetni("", "en", true) ?? "", /^ladmin-oturum-dil=en; Path=\/; Max-Age=\d+; SameSite=Lax; Secure$/);
   assert.match(oturumDiliCereziMetni(OTURUM_EN, "tr", false) ?? "", /^ladmin-oturum-dil=; Path=\/; Max-Age=0; SameSite=Lax$/);
   assert.match(dilCereziMetni("en", false), /^ladmin-dil=en; Path=\/; Max-Age=31536000; SameSite=Lax$/);
+});
+
+test("davetten girişe: dil yalnız İngilizcede adreste, Türkçede adres aynı", () => {
+  assert.equal(girisAdresi("tr", { parola: "yeni" }), "/giris?parola=yeni");
+  assert.equal(girisAdresi("tr"), "/giris");
+  assert.equal(girisAdresi("en", { parola: "yeni" }), "/giris?parola=yeni&dil=en");
+  assert.equal(girisAdresi("en"), "/giris?dil=en");
 });
