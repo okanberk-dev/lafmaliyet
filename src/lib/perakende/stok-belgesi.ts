@@ -92,7 +92,7 @@ export const SATIR_TOPLAM_EN_COK = 1_000_000;
 export const BARKOD_EN_COK = 80;
 /** Bölüm etiketinin uzunluğu ("Raf A3", "Depo") */
 export const BOLUM_EN_COK = 40;
-/** Bölüm sayımının en çok kategori yolu */
+/** Kategori sayımının en çok kategori yolu */
 export const KAPSAM_KATEGORI_EN_COK = 50;
 /** Kasaya giden kişi adının uzunluğu (sözleşme: `onaylayan`, `kisi`) */
 export const KISI_ADI_EN_COK = 60;
@@ -334,7 +334,7 @@ const istegeBagliMetin = (alan: MetinAlani, enCok: number) =>
 /** İptalin ve geri çekmenin nedeni: zorunlu, 3–300 karakter */
 export const nedenSemasi = serbestMetin("neden", 300).pipe(z.string().min(3, { message: magazaHata.tr.belge.nedenKisa }));
 
-/** Bölüm sayımının kategori yolları: en az bir, en çok 50; her biri katalogdaki gibi ("Bedroom > Bed Linen") */
+/** Kategori sayımının kategori yolları: en az bir, en çok 50; her biri katalogdaki gibi ("Bedroom > Bed Linen") */
 const kategorilerSemasi = z
   .array(z.string({ message: magazaHata.tr.katalog.kategori.metin }), { message: magazaHata.tr.belge.kategoriSec })
   .min(1, { message: magazaHata.tr.belge.kategoriEnAz })
@@ -361,7 +361,7 @@ const depoAlani = z
   .transform((v) => v ?? null);
 
 /**
- * Yeni belge: sayım (tam ya da bölüm), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da depo transferi (Nereden, Nereye).
+ * Yeni belge: sayım (tam ya da kategori), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da depo transferi (Nereden, Nereye).
  * `depo`: mal kabulde giriş yeri, çıkışta çıkış yeri, sayımda sayılan yer, transferde kaynak; `hedefDepo` yalnız transferde.
  * Yoksa Mağaza. Deponun şubesi, arşivi ve kasanın seviyesi veri katmanında (src/server/perakende/stok-belgesi.ts belgeAc)
  */

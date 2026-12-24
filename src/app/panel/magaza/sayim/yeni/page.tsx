@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Sayım aç (KP-48a): tam ya da bölüm (KP-20 kataloğunun kategori yollarından ağaç). Açılış sayımı yalnız yetkiliye
+ * Sayım aç (KP-48a): tam ya da kategori (KP-20 kataloğunun kategori yollarından ağaç). Açılış sayımı yalnız yetkiliye
  * (`stok.onay`) ve şubede uygulanmış sayım yokken görünür; veri katmanı ayrıca denetler. Uygulanmış sayım yokken başka sayım
  * açan herkes uyarılır (onaylanınca açılış sayımı kapanır). Açık sayım varsa ona gider. Sayılan
  * yer yalnız İç depolar açık, kasa depoları biliyor ve etkin depo varken (depoSecenekleri boşsa form bugünkü gibi)

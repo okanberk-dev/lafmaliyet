@@ -53,7 +53,7 @@ export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza gün�
   tr: {
     baslik: "Bugün mağazada",
     sayimDugmesi: "Sayım",
-    sayim: (o) => (o.acilis ? "Açılış sayımı sürüyor" : o.bolum ? "Bölüm sayımı sürüyor" : "Sayım sürüyor"),
+    sayim: (o) => (o.acilis ? "Açılış sayımı sürüyor" : o.bolum ? "Kategori sayımı sürüyor" : "Sayım sürüyor"),
     onay: "Sayım onayınızı bekliyor",
     malKabul: (n) => `${sayiTr(n)} mal kabul taslakta`,
     cikis: (n) => `${sayiTr(n)} stok çıkışı tamamlanmayı bekliyor`,
@@ -63,7 +63,7 @@ export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza gün�
   en: {
     baslik: "Today in the store",
     sayimDugmesi: "Stock count",
-    sayim: (o) => (o.acilis ? "Opening count in progress" : o.bolum ? "Section count in progress" : "Count in progress"),
+    sayim: (o) => (o.acilis ? "Opening count in progress" : o.bolum ? "Category count in progress" : "Count in progress"),
     onay: "A count is waiting for your approval",
     malKabul: (n) => (n === 1 ? "1 goods receipt in draft" : `${sayiEn(n)} goods receipts in draft`),
     cikis: (n) => (n === 1 ? "1 stock removal waiting to be completed" : `${sayiEn(n)} stock removals waiting to be completed`),

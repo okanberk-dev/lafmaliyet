@@ -294,9 +294,9 @@ export const magazaStokBelgeleri = pgTable(
     surum: integer("surum").notNull(),
     /** Sayımın kapsamı: `tam` ya da `bolum`; mal kabul ve çıkışta boş */
     kapsam: text("kapsam"),
-    /** Bölüm sayımının kategori yolları ("Bedroom > Bed Linen"); kendisi ve altı kapsamdadır */
+    /** Kategori sayımının kategori yolları ("Bedroom > Bed Linen"); kendisi ve altı kapsamdadır */
     kapsamKategoriler: jsonb("kapsam_kategoriler").$type<string[]>(),
-    /** Bölüm sayımının bitiş anındaki ürünleri (perakende ürün kimlikleri; kasaya `kapsamUrunler`) */
+    /** Kategori sayımının bitiş anındaki ürünleri (perakende ürün kimlikleri; kasaya `kapsamUrunler`) */
     kapsamUrunler: jsonb("kapsam_urunler").$type<number[]>(),
     /** Açılış sayımı (kasada hareket türü `acilis`) */
     acilis: boolean("acilis").notNull().default(false),
@@ -493,7 +493,7 @@ export const magazaStokBelgeSatirlari = pgTable(
     sayilan: integer("sayilan").notNull(),
     ilkOkutma: timestamp("ilk_okutma", { withTimezone: true }),
     sonOkutma: timestamp("son_okutma", { withTimezone: true }),
-    /** Bölüm sayımında kapsam dışı ürün (yine yazılır, incelemede ayrı) */
+    /** Kategori sayımında kapsam dışı ürün (yine yazılır, incelemede ayrı) */
     kapsamDisi: boolean("kapsam_disi").notNull().default(false),
     /** Kasanın sonucundaki sayılmayan ürün (kapsamda, sayılmamış, beklenen sıfır değil) */
     sayilmadi: boolean("sayilmadi").notNull().default(false),

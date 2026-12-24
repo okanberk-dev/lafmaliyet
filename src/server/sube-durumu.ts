@@ -114,7 +114,7 @@ export const BAGSIZ_SUBE_TABLOLARI: readonly { tablo: string; sutun: string; ned
 export const SUBE_OLMAYAN_SUTUNLAR: Readonly<Record<string, string>> = {
   "recon_statements.account": "banka hesabının ya da tedarikçinin adı",
   "asistan_oturumlari.kapsam": "asistan görüşmesinin izi: hangi şubelerle açıldığı (virgüllü liste), işlem geçmişi gibi kalır",
-  "magaza_stok_belgeleri.kapsam": "sayımın kapsamı (tam ya da bölüm)",
+  "magaza_stok_belgeleri.kapsam": "sayımın kapsamı (tam ya da kategori)",
 };
 
 /** Şubenin durum kayıtlarının sayısı (önizleme ve işlem geçmişi) */

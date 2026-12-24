@@ -403,7 +403,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       sayim: {
         s: "Sayım yapmak",
-        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**'a basın: **Tam sayım** bütün mağazayı, **Bölüm sayımı** seçtiğiniz kategorileri sayar. Açık sayım varsa **Sayıma devam** aynı sayıma götürür; birkaç kişi birlikte okutabilir. **Bölüm (raf, reyon)** kutusuna rafın adını yazın: aynı rafı iki kişi sayarsa belli olur. Rafta duran her parçayı bir kez okutun.",
+        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**'a basın: **Tam sayım** bütün mağazayı, **Kategori sayımı** seçtiğiniz kategorileri sayar. Açık sayım varsa **Sayıma devam** aynı sayıma götürür; birkaç kişi birlikte okutabilir. **Raf notu** kutusuna rafın adını yazın: aynı rafı iki kişi sayarsa belli olur. Rafta duran her parçayı bir kez okutun.",
       },
       "sayim-bitir": {
         s: "Sayımı bitirmek",
@@ -678,7 +678,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       sayim: {
         s: "Doing a stock count",
-        c: "Open **Stock count** and press **Start a count**: a **Full count** covers the whole store, a **Section count** the categories you choose. If a count is already open, **Continue counting** takes you to it; several people can scan at once. Type the shelf's name in **Section (shelf, aisle)**: if two people count the same shelf, it shows. Scan every item on the shelf once.",
+        c: "Open **Stock count** and press **Start a count**: a **Full count** covers the whole store, a **Category count** the categories you choose. If a count is already open, **Continue counting** takes you to it; several people can scan at once. Type the shelf's name in **Shelf note**: if two people count the same shelf, it shows. Scan every item on the shelf once.",
       },
       "sayim-bitir": {
         s: "Finishing a count",

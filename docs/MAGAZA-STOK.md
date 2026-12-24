@@ -17,7 +17,7 @@ kalır). Şema `src/server/db/schema.ts` `magazaStokBelgeleri`, `magazaStokOkutm
 tablolarına sütun ya da bağ eklenmedi.
 
 **`magaza_stok_belgeleri`** (belge): şube (`on delete restrict`), tür (`sayim`, `mal_kabul`, `cikis`), durum, sürüm; sayımda
-kapsam (`tam` ya da `bolum` ve kategori yolları; bitişte bölümün ürünleri `kapsam_urunler`'e donar), açılış sayımı işareti,
+kapsam (`tam` ya da `bolum` ve kategori yolları; bitişte kategorilerin ürünleri `kapsam_urunler`'e donar), açılış sayımı işareti,
 sayılmayanlar kararı (`degistirme`, `sifirla`); mal kabulde kaynak (`ithalat`, `tedarikci`, `duzeltme`), belge numarası,
 tedarikçi adı; çıkışta neden (`hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`, `numune`, `diger`; `numune` göç 0144'ten); not; kasanın alanları (kasa
 kimliği, eğitim kipi, listenin son verildiği an, son "bekliyor" bildirimi, dışarıda kalan, sonucun ve uygulamanın anı, tekrar
@@ -35,7 +35,7 @@ eksi eşini yazar. "Bu okutma geri alındı mı" `geri_alinan`'ın kısmi dizini
 `g.geri_alinan = o.id` yazılır, belge koşulu eklenmez (planlayıcı belgenin dizinini seçip satır başına belgeyi tarayabilir).
 
 **`magaza_stok_belge_satirlari`** (belgenin satırı, belge ve ürün başına): sayılan (olayların toplamı), ilk okutma (t*: geri
-alınmamış en eski olay; geri alınan ve geri alan olay girmez), son okutma, kapsam dışı (bölüm sayımında bölümün dışındaki
+alınmamış en eski olay; geri alınan ve geri alan olay girmez), son okutma, kapsam dışı (kategori sayımında kategorilerin dışındaki
 ürün), kasanın sonucu (beklenen, fark, hareket gördü, sayılmayan, kasada yok), satırın onay kararı ve kasada uygulanmama
 nedeni. Satırlar bitişte, tamamlamada ve geç okutmada olaylardan yeniden kurulur; sayılırken ekran olaylardan canlı toplar.
 
@@ -336,18 +336,18 @@ neden açılmadığını okur; kafe menülerinin hiçbiri bu adrese götürmez).
 kişinin seçtiği dildedir, seçmemişse Türkçe ("Sayım", "Kontrol", "Vardiya" gibi). Komut paletine, Yardım'ın ekran listesine ve asistana girmez (palet
 `NAV_GROUPS`'tan kurulur; KP-48b ve KP-49'dan sonra, kafe paleti aynı kalacak biçimde `screenFeatureOn` kapısıyla).
 
-- **Sayımlar:** durum, tür (tam, bölüm, açılış), açan, açılış anı, sayılan ürün; "Start a count" ya da açık sayım varsa
+- **Sayımlar:** durum, tür (tam, kategori, açılış), açan, açılış anı, sayılan ürün; "Start a count" ya da açık sayım varsa
   "Continue counting" (sayılmıyorsa "Go to open count"). Satırın Bitir, İncele, saymaya devam, iptal ve geri çekme düğmeleri
   KP-48b'de (§11).
-- **Sayım aç:** tam ya da bölüm (katalogdaki kategori yollarından ağaç; ara seviye seçilebilir, altındaki her yol kapsamdadır).
+- **Sayım aç:** tam ya da kategori (katalogdaki kategori yollarından ağaç; ara seviye seçilebilir, altındaki her yol kapsamdadır).
   **Açılış sayımı** yalnız `stok.onay` sahibine (yönetici, müdür) ve mağazada uygulanmış sayım yokken görünür; veri katmanı da
   denetler (`belgeAc`: "Açılış sayımını yalnız yönetici ve müdür açar", "Bu mağazada uygulanmış bir sayım var…"). Açık sayım
   varken sayfa ona gider.
 - **Sayım ekranı:** okutma kutusu ve klavye gibi okuyucu (KP-47a; aynı kodun tekrarı susturulmaz: aynı ürün art arda sayılır),
   son okutmalar (ürün adı sözlükten, bilinmeyen barkod ayrı işaretli, gönderilemeyen kendi nedeniyle), sayılan ürün ve adet,
-  bölüm etiketi (telefonda hatırlanır, okutmaya `bolum` olarak gider), "Undo last scan", satırda elle adet (geri alma + yeni
+  raf notu (telefonda hatırlanır, okutmaya `bolum` olarak gider), "Undo last scan", satırda elle adet (geri alma + yeni
   olay tek gönderimde; 0 okutmayı siler), bekleyen kuyruğun durumu. Metre ve kilo gibi kesirli birimli ürün telefonda uyarılır,
-  kuyruğa girmez (sunucu da reddeder). Bölüm ve adet kutusu odaktayken DataWedge'in dize biçimiyle gelen kod da okutmadır
+  kuyruğa girmez (sunucu da reddeder). Raf notu ve adet kutusu odaktayken DataWedge'in dize biçimiyle gelen kod da okutmadır
   (KP-47a kuralı: yazı kutusunda 8, 12 ya da 13 haneli sayı, adet kutusunda en az 6 karakter): kutuya yazılmaz, sayılır; bu
   kutular `data-barkod-yok` taşımaz. Okutma kutusunun yanındaki "Scan with camera" ("Kamerayla okut") düğmesi telefonun
   kamerasıyla okutur (KP-47b; [BARKOD.md](BARKOD.md) › Kamerayla okutma): okutma aynı yoldan sayılır, pencere açık kalır;
@@ -365,7 +365,7 @@ panelin sayfasından (Origin = Host). Sözleşme sürümü `v: 1` (`SAYIM_SOZLES
 | Uç | Dosya | İş |
 | --- | --- | --- |
 | `POST /api/magaza/sayim/olaylar` | `src/app/api/magaza/sayim/olaylar/route.ts` | Okutmalar (en çok 200) ya da tek elle düzeltme; olay başına sonuç ve gönderimin ürünlerinin güncel toplamı |
-| `GET /api/magaza/sayim/belge?sube=&belge=&cihaz=` | `src/app/api/magaza/sayim/belge/route.ts` | Ekranın verisi: başlık, sayılan toplamlar, bölüm sayımında kapsamdaki ürün sayısı, bu cihazın ve kişinin son 30 okutması |
+| `GET /api/magaza/sayim/belge?sube=&belge=&cihaz=` | `src/app/api/magaza/sayim/belge/route.ts` | Ekranın verisi: başlık, sayılan toplamlar, kategori sayımında kapsamdaki ürün sayısı, bu cihazın ve kişinin son 30 okutması |
 | `GET /api/magaza/sayim/sozluk?sube=` | `src/app/api/magaza/sayim/sozluk/route.ts` | Sayım sözlüğü: `[kimlik, barkod, ad, satış birimi, nitelik özeti, arşivde mi]`; ETag ile 304, `private, no-cache` |
 
 **Gönderim (POST gövdesi):** `v`, `sube`, `belge`, `kisi` (telefonda kuyruğu yazan kişinin kimliği), `cihaz`
@@ -475,7 +475,7 @@ okutma, 4x CPU yavaşlatmalı ve yavaşlatmasız; iki telefon aynı ürün; çev
 sayfanın yenilenmesi (tek gönderim, her okutma bir kez); 320, 390 ve 1280 px'te taşma ve 44 px hedefler; kör sayım (kasanın stok
 özeti ayırt edici bakiyelerle veritabanındayken personelin ve müdürün sayım sayfası, HTML ve RSC yükü, ekranın verisi ve sözlük
 o sayıları ve `beklenen`/`fark` anahtarını taşımaz). İncelemeden sonra eklenen adım (7): yazılan gönderimin yanıtı düşürülür,
-telefon yeniden gönderir ("yinelenen"): ekrandaki ürün toplamı ve ilerleme sunucuyla aynı; Bölüm ve adet kutusu odaktayken dize
+telefon yeniden gönderir ("yinelenen"): ekrandaki ürün toplamı ve ilerleme sunucuyla aynı; Raf notu ve adet kutusu odaktayken dize
 biçimiyle okutma sayılır, kutuya yazılmaz; sayım sürerken katalogda karşılığı oluşan barkod adıyla görünür; çevrimdışı okutulup
 sekmesi kapanan, sonra iptal edilen sayımın okutmaları Sayımlar'da "yazılamadı" görünür; aynı telefonda müdür girince personelin
 bekleyen okutmaları sayısıyla görünür, kimsenin adına yazılmaz, personel yeniden girince onun adıyla gider; sekme başlığı
@@ -588,7 +588,7 @@ maliyeti girilmemiş ürün sayısı (fark tarafındakiler, Sıfırla seçiliyse
 sıfırlanacaklardakiler de); ikisi de önceden hesaplı, seçim istemcide. Hatalar
 koduyla eşlenir ve ekranın dilinde yazılır (`sayimEylemHatasi`).
 
-**Açılış sayımı olmayan ilk sayım.** Mağazada uygulanmış sayım yokken açılış sayımı olmayan her sayım (tam, bölüm ya da depo)
+**Açılış sayımı olmayan ilk sayım.** Mağazada uygulanmış sayım yokken açılış sayımı olmayan her sayım (tam, kategori ya da depo)
 uygulanınca açılış sayımını ve dosyadan yüklemeyi (§13) kapatır; bu yüzden uyarılır: "Bu açılış sayımı değil. Onaylanınca
 açılış sayımı ve dosyadan yükleme kapanır." (`sayimMetinleri › acilisDegil`, iki dilde). Yerleri:
 
@@ -599,7 +599,7 @@ açılış sayımı ve dosyadan yükleme kapanır." (`sayimMetinleri › acilisD
 
 Yetkili sayfadaki **Açılış sayımına çevir** ile (onay penceresiyle) sayımı açılış sayımı yapar: `stokSayiminiAcilisaCevir` →
 `acilisaCevir`. Kural açılış sayımı açarkenkiyle aynı (`acilisaCevirmeHatasi`): onaylanmamış (sayılıyor, kasada, incelemede)
-tam sayım, yalnız Mağaza'da, mağazada uygulanmış sayım yokken; mağazanın tek açık sayımı zaten bu belgedir. Bölüm ve depo
+tam sayım, yalnız Mağaza'da, mağazada uygulanmış sayım yokken; mağazanın tek açık sayımı zaten bu belgedir. Kategori ve depo
 sayımında uyarı var, düğme yok. Okutmalar, durum ve kasanın hesapladığı fark kalır; belge yeni sürüm alır (eski sayfada "Belge
 değişti", kasadaysa kasa yeniden çeker), kasaya `acilis: true` diye gider. Sayım sürüyorsa dosyadan yükleme açılır; bitmişse
 önce Saymaya devam. Elle geri çevrilmez. İşlem geçmişi: "Stok sayımı açılış sayımına çevrildi". Göç yok (sütun zaten vardı).
@@ -895,7 +895,7 @@ sorunlu; nedeni kodla, metni şubenin dilinde, satır başına en çok 5 neden.
   sorun. Başka kaynaktan (telefon, kasa, başka dosya) zaten sayılmış ürün uyarı: "Already counted in this count: N. The file
   adds to it".
 - Yükleme belgenin ürün sayısını 12.000'in üstüne çıkarırsa dosya hatası.
-- Açılış sayımı hep tam sayım olduğundan "bölümün dışında" uyarısı (kural telefonla aynı: yazılır, onayda işaretlenir) bugün
+- Açılış sayımı hep tam sayım olduğundan "kategorilerin dışında" uyarısı (kural telefonla aynı: yazılır, onayda işaretlenir) bugün
   çıkmaz.
 
 ### Yazma
@@ -988,7 +988,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Stok özeti: kalan, tükenen, eksiye düşen, son sayım | ✓ değerle | ✓ değersiz | ✗ | ✗ |  |
 | E Depolar: liste, yeni depo, arşiv | ✓ | ✓ | ✗ | ✗ |  |
 | E Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı) | ✓ onay bekleyenlerle | ✓ onay bekleyenlerle | ✓ yalnız kendi işleri (kör) | ✗ kart yok |  |
-| A Sayım aç (tam, bölüm), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
+| A Sayım aç (tam, kategori), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
 | A Açılış sayımı aç, sayımı açılış sayımına çevir | ✓ | ✓ | ✗ | ✗ |  |
 | A Beklenen miktar, fark listesi, kasanın bekleme nedeni | ✓ | ✓ | ✗ | ✗ |  |
 | A Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek | ✓ | ✓ | ✗ | ✗ |  |
@@ -1124,7 +1124,7 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
 - **Sayaçlar:** ürün, kalan (> 0), tükenen (= 0), eksi (< 0). Az kalan (> 0 ve ürüne geçen eşikten küçük ya da eşit; aşağıda) kalanın içindedir, sayısı süzgecinde. Özette olup katalogda olmayan ürün "Bilinmeyen ürün #kimlik"
   olarak listelenir; arşivdeki ürün "Arşivde" işaretiyle. Katalogda olup özette olmayan (arşivde olmayan) ürün sayısı ayrıca
   yazılır.
-- **Son sayım:** onaylanmış ya da kasanın uyguladığı son sayım (bölüm ya da tam), anı bitiş anı (yoksa onay anı); deneme
+- **Son sayım:** onaylanmış ya da kasanın uyguladığı son sayım (kategori ya da tam), anı bitiş anı (yoksa onay anı); deneme
   kipinde uygulanan sayım sayılmaz. Bağlantı sayımın kendi ekranını açar. **Açılış sayımı** yapıldı mı (aynı kural).
 - **Stoğun değeri (yalnız yönetici):** Σ miktar × alış maliyeti, şubenin para birimiyle (`paraBicimi`; ekran sınıfı
   `hazir`, `src/lib/ekran-para.ts`). Tükenen ürün 0, eksi bakiye değere katılmaz (ayrıca sayılır), alış maliyeti girilmemiş ürün

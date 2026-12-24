@@ -16,7 +16,7 @@
  * 5. Arşiv: onay penceresiyle; ürün açık listeden düşer, arşiv süzgecinde görünür.
  * 6. Personel (320 px) Ürün bul: kutu açılışta odakta; fiyat, çeşitler, stok (kasanın imzalı ucuyla gönderilen özet), son
  *    okutulanlar; adıyla arama (ad ve renk, stoklu liste, karttan geri dönüş); bilinmeyen barkod "kataloğda yok" (personelde Ürün ekle yok, müdürde barkodla); arşivdeki ürün "Arşivde".
- * 7. Açık tam sayım: personel "stok gizli" görür, müdür adedi görür. Bölüm sayımında bölümün dışındaki ürün görünür; o
+ * 7. Açık tam sayım: personel "stok gizli" görür, müdür adedi görür. Kategori sayımında kategorilerin dışındaki ürün görünür; o
  *    ürün sayıma okutulunca personele o da gizlenir.
  * 8. Personel Ürünler'i açamaz; menüsünde Ürün bul var, Ürünler yok.
  * 9. Tuzla (kafe): mağaza yolları tek cümle, menüde mağaza ekranı yok.
@@ -755,7 +755,7 @@ async function main() {
     } finally {
       await sb.belgeyiIptalEt({ id: mudur.id, name: mudur.name, role: "manager", branchId: SUBE }, sayim.id, "E2E deneme sayımı", db);
     }
-    // Bölüm sayımı (Bath): bölümün dışındaki nevresim görünür; sayıma okutulunca (kapsam dışı okutma) o da gizlenir
+    // Kategori sayımı (Bath): bölümün dışındaki nevresim görünür; sayıma okutulunca (kapsam dışı okutma) o da gizlenir
     const bolum = await sb.belgeAc({ id: mudur.id, name: mudur.name, role: "manager", branchId: SUBE }, SUBE, { tur: "sayim", kapsam: "bolum", kategoriler: ["Bath"] }, db);
     try {
       const pKisi = { id: personel.id, name: personel.name, role: "staff" as const, branchId: SUBE };
@@ -763,14 +763,14 @@ async function main() {
       await p.sayfa.click("#urun-bul-kutu");
       await okuyucu(p.sayfa, barkodOf(2));
       await p.sayfa.waitForSelector(`[data-urun-karti="${gri}"] [data-stok]`, { timeout: 15_000 });
-      denetle((await ozellik(p.sayfa, `[data-urun-karti="${gri}"] [data-stok]`, "data-miktar")) === "3", "bölüm sayımında bölümün dışındaki ürünün adedi görünür");
+      denetle((await ozellik(p.sayfa, `[data-urun-karti="${gri}"] [data-stok]`, "data-miktar")) === "3", "kategori sayımında kategorilerin dışındaki ürünün adedi görünür");
       const zaman = new Date().toISOString();
       await sb.okutmalariYaz(pKisi, bolum.id, { cihaz: "telefon-e2e-otieno", cihazAdi: "Zebra", gonderim: zaman, olaylar: [{ id: randomUUID(), barkod: barkodOf(2), adet: 1, zaman }] }, db);
       await p.sayfa.goto(`${BASE}${BUL}`, { waitUntil: "networkidle" });
       await p.sayfa.click("#urun-bul-kutu");
       await okuyucu(p.sayfa, barkodOf(2));
       await p.sayfa.waitForSelector(`[data-urun-karti="${gri}"] [data-stok='gizli']`, { timeout: 15_000 }).catch(() => {});
-      denetle((await ozellik(p.sayfa, `[data-urun-karti="${gri}"] [data-stok]`, "data-stok")) === "gizli", "bölüm sayımına okutulan kapsam dışı ürünün adedi personele gizli");
+      denetle((await ozellik(p.sayfa, `[data-urun-karti="${gri}"] [data-stok]`, "data-stok")) === "gizli", "kategori sayımına okutulan kapsam dışı ürünün adedi personele gizli");
       denetle(await varMi(p.sayfa, `[data-cesit="${bej}"] [data-miktar='7']`), "okutulmayan çeşidin adedi görünür kalır");
     } finally {
       await sb.belgeyiIptalEt({ id: mudur.id, name: mudur.name, role: "manager", branchId: SUBE }, bolum.id, "E2E deneme sayımı", db);

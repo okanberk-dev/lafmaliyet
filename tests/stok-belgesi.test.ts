@@ -218,7 +218,7 @@ test("belge açma şeması: sayımın kapsamı, bölümün kategorisi, mal kabul
   assert.deepEqual(belgeAcmaSemasi.parse({ tur: "sayim", kapsam: "tam" }), { tur: "sayim", kapsam: "tam", depo: null, not: null });
   // Bölümün kategori yolları katalogdaki gibi yazılır, tekrar düşer
   assert.deepEqual(belgeAcmaSemasi.parse({ tur: "sayim", kapsam: "bolum", kategoriler: [" Bedroom >  Bed Linen ", "Bedroom > Bed Linen", "Kitchen"] }), { tur: "sayim", kapsam: "bolum", kategoriler: ["Bedroom > Bed Linen", "Kitchen"], depo: null, not: null });
-  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "bolum" })), "Bölüm sayımı için en az bir kategori seçin");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "bolum" })), "Kategori sayımı için en az bir kategori seçin");
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "tam", kategoriler: ["A"] })), "Tam sayımda kategori seçilmez");
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "bolum", kategoriler: ["A"], acilis: true })), "Açılış sayımı tam sayımdır");
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "tam", beklenen: 3 })), "Tanınmayan alan: beklenen");

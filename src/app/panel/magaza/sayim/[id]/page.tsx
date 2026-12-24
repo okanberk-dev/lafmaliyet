@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: PageProps<"/panel/magaza/sayi
 
 /**
  * Sayım ekranı (KP-48a, KP-48b). Sayılırken: okutma kutusu, son okutmalar, ürün başına sayılan, elle adet, son okutmayı geri
- * alma, bölüm etiketi, ilerleme, bekleyen kuyruk ve Bitir. Bitince okutma kutusu kapanır, durum görünür: sayan "Sayım bitti,
+ * alma, raf notu, ilerleme, bekleyen kuyruk ve Bitir. Bitince okutma kutusu kapanır, durum görünür: sayan "Sayım bitti,
  * yetkili onaylayacak" görür, sayılan dışında rakam görmez (kör sayım: sayfa ve RSC yükünde beklenen, fark ve stok yok).
  * Yetkili (`stok.onay`) kasanın bekleme nedenini, fark listesini (süzgeç, arama, sayfa: adreste), onayı ve eylemleri görür.
  * Mağazada uygulanmış sayım yokken açılış sayımı olmayan sayımda yetkiliye uyarı ve "Açılış sayımına çevir" (sayılırken ve

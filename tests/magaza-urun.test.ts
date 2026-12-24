@@ -257,7 +257,7 @@ test("kör sayım: açık sayım ürünü kapsıyorsa stok.onay'sız kişi adedi
   assert.equal(stokGizli(true, [tam], havlu), false, "yetkili görür");
   assert.equal(stokGizli(false, [], havlu), false, "sayım yok");
   assert.equal(stokGizli(false, [bolum], havlu), false, "kapsam dışı");
-  // Bölüm sayımına okutulmuş kapsam dışı ürün (okutma reddedilmez, satırı onaya girebilir): adedi sayana gizli
+  // Kategori sayımına okutulmuş kapsam dışı ürün (okutma reddedilmez, satırı onaya girebilir): adedi sayana gizli
   const okutulmus: AcikSayimKapsami = { ...bolum, okutulanlar: [9] };
   assert.equal(sayimKapsar(okutulmus, havlu), true, "okutulan kapsam dışı ürün");
   assert.equal(sayimKapsar(okutulmus, kategorisiz), false, "okutulmayan kapsam dışı ürün");

@@ -336,7 +336,7 @@ export function tekilIhlali(e: unknown): string | null {
 
 /**
  * Belgenin satırlarını olaylardan yeniden kurar (bitişte, tamamlamada, geç gelen okutmada): sayılan, ilk okutma anı (t*), son
- * okutma; bölüm sayımında kapsam dışı işareti. Kasanın sonucu (beklenen, fark, sayılmayan satırlar) silinir: fark yeniden
+ * okutma; kategori sayımında kapsam dışı işareti. Kasanın sonucu (beklenen, fark, sayılmayan satırlar) silinir: fark yeniden
  * hesaplanır. Satır sayısını döner
  */
 async function satirlariKur(tx: Tx, b: Belge): Promise<number> {
@@ -367,7 +367,7 @@ async function satirlariKur(tx: Tx, b: Belge): Promise<number> {
   return satirlar.length;
 }
 
-/** Bölüm sayımının bitiş anındaki ürünleri: kategorilerin kendisi ve altındaki arşivlenmemiş ürünler (kimliğe göre) */
+/** Kategori sayımının bitiş anındaki ürünleri: kategorilerin kendisi ve altındaki arşivlenmemiş ürünler (kimliğe göre) */
 async function kapsamUrunleri(tx: Tx, b: Belge): Promise<number[] | null> {
   if (b.tur !== "sayim" || b.kapsam !== "bolum") return null;
   const t = s.perakendeUrunler;
@@ -759,7 +759,7 @@ export interface AcilanBelge {
 }
 
 /**
- * Yeni belge: sayım (tam ya da bölüm; şubede aynı anda tek açık sayım), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da
+ * Yeni belge: sayım (tam ya da kategori; şubede aynı anda tek açık sayım), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da
  * depo transferi (Nereden, Nereye). Şube istemciden gelir ama kişinin şubesiyle denetlenir; "Tümü", kafe şubesi, stok kapalı
  * ve kapalı şube reddedilir. `numune` nedenli çıkış yalnız kasanın son bildirdiği seviye 2 ve üstüyken açılır
  * (`NUMUNE_KASA_ESKI`). Yer (iç depo) seçilen belge ve transfer yalnız İç depolar açıkken (`DEPO_KAPALI`) ve kasanın son
@@ -844,7 +844,7 @@ function yerEki(depoId: number | null, adlar: ReadonlyMap<number, string>): stri
 function acilisEki(d: ReturnType<typeof belgeAcmaSemasi.parse>, adlar: ReadonlyMap<number, string>): string {
   switch (d.tur) {
     case "sayim":
-      return `${d.kapsam === "tam" ? "tam sayım" : `bölüm sayımı: ${(d.kategoriler ?? []).join(", ")}`}${d.acilis ? ", açılış sayımı" : ""}${yerEki(d.depo, adlar)}`;
+      return `${d.kapsam === "tam" ? "tam sayım" : `kategori sayımı: ${(d.kategoriler ?? []).join(", ")}`}${d.acilis ? ", açılış sayımı" : ""}${yerEki(d.depo, adlar)}`;
     case "mal_kabul":
       return `kaynak ${d.kaynakTur}${d.kaynakNo ? ` ${d.kaynakNo}` : ""}${d.tedarikciAdi ? `, ${d.tedarikciAdi}` : ""}${yerEki(d.depo, adlar)}`;
     case "cikis":
@@ -1225,7 +1225,7 @@ async function bilinmeyenSayisi(tx: Exec, belgeId: number): Promise<number> {
 }
 
 /**
- * Sayımı bitir: olaylardan satırlar kurulur (en çok 12.000; aşarsa bölüm sayımı önerilir), bölüm sayımının ürünleri o anla
+ * Sayımı bitir: olaylardan satırlar kurulur (en çok 12.000; aşarsa kategori sayımı önerilir), kategori sayımının ürünleri o anla
  * dondurulur, belge yeni sürümle kasaya gider (`kasada`). Okutulmuş ürün yoksa bitmez. Bitişten sonra gelen okutma atılmaz
  * (`okutmalariYaz`)
  */
@@ -1856,7 +1856,7 @@ export interface SayimOkutmasi {
 
 export interface SayimDurumu extends SayimToplamlari {
   belge: SayimBasligi;
-  /** Bölüm sayımında kapsamdaki (arşivlenmemiş) ürün sayısı; tam sayımda null */
+  /** Kategori sayımında kapsamdaki (arşivlenmemiş) ürün sayısı; tam sayımda null */
   kapsamUrun: number | null;
   /** Bu cihazın ve kişinin son okutmaları (yeniden eskiye) */
   son: SayimOkutmasi[];
@@ -1958,7 +1958,7 @@ async function sayimToplamlariOf(db: Exec, belgeId: number, sadece?: { urunIds: 
 }
 
 /**
- * Telefonun sayım ekranının verisi (KP-48a): başlık, sayılan toplamlar, bölüm sayımında kapsamın ürün sayısı ve bu cihazın
+ * Telefonun sayım ekranının verisi (KP-48a): başlık, sayılan toplamlar, kategori sayımında kapsamın ürün sayısı ve bu cihazın
  * (bu kişinin) son okutmaları. Kör sayım: beklenen, fark, kasanın sonucu ve sayılmayan satırlar YOK; yetkilinin (`stok.onay`)
  * yanıtı da aynı (bu ekran sayan içindir; farkı KP-48b'nin inceleme ekranı gösterir)
  */
@@ -2489,7 +2489,7 @@ export async function farkListesi(
   };
 }
 
-/** Bölüm sayımının kapsamındaki arşivlenmemiş ürün sayısı (yalnız sayı) */
+/** Kategori sayımının kapsamındaki arşivlenmemiş ürün sayısı (yalnız sayı) */
 async function kapsamUrunSayisi(db: Exec, b: Belge): Promise<number> {
   const t = s.perakendeUrunler;
   const kosul = or(...(b.kapsamKategoriler ?? []).flatMap((k) => [eq(t.kategoriYolu, k), sql`${t.kategoriYolu} like ${`${likeKacis(k)}${KATEGORI_AYRACI}%`} escape '\\'`]));
@@ -2543,7 +2543,7 @@ export async function sayimStokKodlari(kisi: StokKisisi, subeId: string, db: DB 
   return { kodlar: rows.map((r) => [r.id, r.sku ?? "", r.ad, r.birim, niteliklerOzeti(r.nitelikler), 0]), kapali };
 }
 
-/** Bölüm sayımının seçilebilir kategori yolları ve her yoldaki arşivlenmemiş ürün sayısı (Sayım aç ekranı) */
+/** Kategori sayımının seçilebilir kategori yolları ve her yoldaki arşivlenmemiş ürün sayısı (Sayım aç ekranı) */
 export async function sayimKategorileri(kisi: StokKisisi, subeId: string, db: DB = getDb()): Promise<{ yol: string; urun: number }[]> {
   kisiKapisi(kisi, "stok.say");
   const sube = await subeKapisi(db, kisi, subeId, false);
@@ -2632,7 +2632,7 @@ export async function korSayimKapsamlari(subeId: string, db: Exec = getDb()): Pr
     .select({ id: t.id, kapsam: t.kapsam, kategoriler: t.kapsamKategoriler, urunler: t.kapsamUrunler })
     .from(t)
     .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), inArray(t.durum, [...KOR_SAYIM_DURUMLARI])));
-  // Bölüm sayımına okutulan ürünler (kapsam dışı okutma reddedilmez, satırı onaya girebilir): onların adedi de sayana gizli
+  // Kategori sayımına okutulan ürünler (kapsam dışı okutma reddedilmez, satırı onaya girebilir): onların adedi de sayana gizli
   const bolumler = rows.filter((r) => r.kapsam === "bolum").map((r) => r.id);
   const okutulan = new Map<number, number[]>();
   if (bolumler.length) {

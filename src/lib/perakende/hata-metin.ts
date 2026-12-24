@@ -49,8 +49,8 @@ export const BELGE_ADLARI = {
 } as const;
 
 const METIN_ALANI = {
-  tr: { neden: "Neden", not: "Not", belgeNo: "Belge numarası", tedarikci: "Tedarikçinin adı", bolum: "Bölüm", cihazAdi: "Cihazın adı" },
-  en: { neden: "The reason", not: "The note", belgeNo: "The document number", tedarikci: "The supplier's name", bolum: "The section", cihazAdi: "The device name" },
+  tr: { neden: "Neden", not: "Not", belgeNo: "Belge numarası", tedarikci: "Tedarikçinin adı", bolum: "Raf notu", cihazAdi: "Cihazın adı" },
+  en: { neden: "The reason", not: "The note", belgeNo: "The document number", tedarikci: "The supplier's name", bolum: "The shelf note", cihazAdi: "The device name" },
 } as const;
 const AN = {
   tr: { okutma: "Okutmanın anı", gonderim: "Gönderim anı" },
@@ -272,11 +272,11 @@ export const magazaHata = katalog("mağaza hataları", {
       alan: her(METIN_ALANI.tr, (ad) => ({ metin: `${ad} metin olmalı`, uzun: (n: number) => `${ad} en çok ${n} karakter`, karakter: `${ad} yazdırılamayan karakter var` })),
       an: her(AN.tr, (ad) => ({ yok: `${ad} yok`, gecersiz: `${ad} geçersiz` })),
       nedenKisa: "Nedenini yazın (en az 3 karakter)",
-      kapsam: "Sayımın kapsamını seçin: tam ya da bölüm",
+      kapsam: "Sayımın kapsamını seçin: tam ya da kategori",
       kapsamKisa: "Sayımın kapsamını seçin",
-      kategoriSec: "Bölüm sayımı için kategori seçin",
-      kategoriEnAz: "Bölüm sayımı için en az bir kategori seçin",
-      kategoriEnCok: (n: number) => `Bölüm sayımında en çok ${n} kategori`,
+      kategoriSec: "Kategori sayımı için kategori seçin",
+      kategoriEnAz: "Kategori sayımı için en az bir kategori seçin",
+      kategoriEnCok: (n: number) => `Kategori sayımında en çok ${n} kategori`,
       kategoriBos: "Kategori yolu boş",
       tamdaKategori: "Tam sayımda kategori seçilmez",
       kaynakSec: "Mal kabulün kaynağını seçin: ithalat beyanı, tedarikçi faturası ya da düzeltme",
@@ -566,11 +566,11 @@ export const magazaHata = katalog("mağaza hataları", {
       alan: her(METIN_ALANI.en, (ad) => ({ metin: `${ad} must be text`, uzun: (n: number) => `${ad} can be at most ${n} characters`, karakter: `${ad} has a non-printing character` })),
       an: her(AN.en, (ad) => ({ yok: `${ad} is missing`, gecersiz: `${ad} is not valid` })),
       nedenKisa: "Write a reason (at least 3 characters)",
-      kapsam: "Choose what to count: everything or a section",
+      kapsam: "Choose what to count: everything or chosen categories",
       kapsamKisa: "Choose what to count",
-      kategoriSec: "Choose categories for the section count",
-      kategoriEnAz: "Choose at least one category for the section count",
-      kategoriEnCok: (n) => `A section count takes at most ${n} categories`,
+      kategoriSec: "Choose categories for the category count",
+      kategoriEnAz: "Choose at least one category for the category count",
+      kategoriEnCok: (n) => `A category count takes at most ${n} categories`,
       kategoriBos: "The category path is empty",
       tamdaKategori: "A full count takes no categories",
       kaynakSec: "Choose where the stock came from: import declaration, supplier invoice or correction",

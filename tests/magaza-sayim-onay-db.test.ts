@@ -559,7 +559,7 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     assert.equal(kayit?.detail, `Sayım #${ilk.id}: sayılıyor; okutmalar değişmedi`);
     await b.belgeyiIptalEt(mudur, ilk.id, "Baştan sayılacak", db);
 
-    // Bölüm sayımı ve depodaki sayım da uygulanınca açılışı kapatır (uyarı), ama çevrilmez
+    // Kategori sayımı ve depodaki sayım da uygulanınca açılışı kapatır (uyarı), ama çevrilmez
     const bolum = await b.belgeAc(personel, sube, { tur: "sayim", kapsam: "bolum", kategoriler: ["Bathroom"] }, db);
     assert.deepEqual(await b.acilisUyarisi(mudur, bolum.id, sube, db), { cevrilebilir: false });
     await assert.rejects(b.acilisaCevir(mudur, bolum.id, db), /Açılış sayımı tam sayımdır/);
