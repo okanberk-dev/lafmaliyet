@@ -165,8 +165,7 @@ async function main() {
           denetle(sw <= cw, `${ad} ${yol} ${w} px: yatay taşma yok (${sw} / ${cw})`);
           if (EKRAN) await x.screenshot({ path: join(EKRAN, `${ad === "yönetici" ? "admin" : ad === "müdür" ? "manager" : "staff"}${yol.replace(/\W+/g, "-")}-${w}.png`), fullPage: true });
           if (w !== 1280) continue;
-          // Ay sonu tahmini ve İçgörüler sonraki dilimin (docs/DIL.md): `lang="tr"` taşıyan kart sayılmaz
-          const m = await x.evaluate<string>("(() => { const k = document.querySelector('main').cloneNode(true); document.body.append(k); k.querySelectorAll('[lang=tr]').forEach((e) => e.remove()); const t = k.innerText; k.remove(); return t; })()");
+          const m = await metin(x, "main");
           const kalan = kalanlar(m);
           denetle(m.length > 20 && !kalan.length, `${ad} ${yol}: Türkçe sözcük ve sayı yok${kalan.length ? ` (${kalan.slice(0, 20).join(", ")})` : ""}`);
         }

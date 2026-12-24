@@ -256,6 +256,19 @@ Bir ekranın tek adı vardır: menüde, sayfanın başlığında, sekmede ve Yar
 Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cogul`, yer tutuculu metinde `{sayi|tekil|çoğul}`.
 "unpaid" yalnız borçtur; ödenmez ve ikram için kullanılmaz.
 
+## Ay sonu tahmini, İçgörüler ve Kıyas
+
+Hesap dile bakmaz: hangi notun çıktığı, sırası, önemi, tutarı, bağlantısı ve rengi iki dilde aynıdır; dil yalnız cümleyi kuran
+işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNotes`, `subeIcgoruleri`, `kiyasEtiketi`). Dil vermeyen
+çağıran bugünkü Türkçesini alır: Excel dosyası, asistanın ve Claude bağlantısının ay özeti.
+
+- Kıyas satırının kayıttaki adı (`KiyasRow.label`) Türkçedir ve karar onunla verilir; ekrana `kiyasEtiketi(ad, dil)` ile yazılır.
+- Mal maliyetinin açıklamasını hesap motoru Türkçe kurar; kart onu `malMaliyetiAciklamasi(metin, dil)` ile okuyanın dilinde yeniden
+  kurar. Tanınmayan cümle İngilizce okuyana gösterilmez.
+- İçgörülerin günlük özetini yapay zekâ yazar ve özet saklanır: her dilin özeti kendi notlarından, kendi istemiyle yazılır ve kapsamın
+  o dildeki kaydında durur (`ozetKapsami`). Bir dilin özeti öbür dildeki kişiye gösterilmez; o dilde özet yoksa kart özetsiz çizilir.
+  Günlük ve aylık sınır iki dilin toplamınadır.
+
 ## Testler
 
 - `tests/dil-katalog.test.ts`: iki dilin anahtarları, işlevleri, yerleri aynı; İngilizcede Türkçe sözcük yok, sözlükteki
@@ -288,6 +301,8 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
   Türkçe sözcük ve yatay taşma aranır.
 - `tests/dil-bugun.test.ts`, `tests/dil-genel-bakis.test.ts`: Bugün, Onaylar, Zayi, Siparişler ve Genel bakış'ın kurduğu
   cümleler; dil verilmeyen çağrı eski Türkçesiyle aynı, İngilizcesinde Türkçe sözcük yok, tutar ve bağlantı aynı.
+- `tests/dil-ay-sonu-icgoru.test.ts`: ay sonu tahmini, İçgörüler ve Kıyas iki dilde aynı satır, sıra, sayı, renk ve bağlantıyla
+  çizilir; hesap motorunun mal maliyeti cümleleri tanınır, günlük özetin kaydı dile göre ayrıdır.
 - `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: formun gösterdiği tutar, kutusuna aynen yazılınca
   aynı sayı okunur (ikisi de iki dilde); geç raporun kartında teslim alan ve Z no sırası kartın dilinde.
 - `scripts/dil-onay-e2e.ts`: İngilizce müdür onaylar ve reddeder, beş ekranda Türkçe sözcük ve yatay taşma aranır.
@@ -314,8 +329,9 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 | Menü, arama, üst ve alt çubuk, zil penceresi, şube seçici, hata sayfaları, ortak parçalar | İki dilde |
 | Giriş, iki adımlı, davet, parola, uygulama bağlama onayı, indirme sayfası | İki dilde |
 | Hesabım, Hatırlatıcılarım | İki dilde |
-| Bugün | İki dilde; içgörü satırları Türkçe, "Bugün mağazada" kartı şubenin ya da kişinin dilinde |
-| Genel bakış | İki dilde (ay sonu rakamı ve dökümü dahil); ay sonu tahmini kartı ve İçgörüler Türkçe (sonraki dilim) |
+| Bugün | İki dilde (içgörü satırları dahil); "Bugün mağazada" kartı şubenin ya da kişinin dilinde |
+| Genel bakış | İki dilde: ay sonu rakamı, tahmini kartı ve hedef kârı, İçgörüler ve günlük özeti (hiçbir sayfada çizilmeyen Kıyas kartı da) |
+| Gelir-gider | Türkçe; yalnız ay sonu tahmini kartı iki dilde |
 | Onaylar, Zayi & ikram, Siparişler | İki dilde; isteğin kayıttaki başlığı, not ve adlar yazıldığı gibi. Geç raporun dökümü, fotoğrafları ve "Düzeltip onayla" formu da iki dilde |
 | Yönetim konsolu: giriş, kabuk, menü | İki dilde; sayfaları Türkçe |
 | Mağaza ekranları: ürünler, stok özeti, sayım, mal kabul, stok çıkışı, depolar ve transfer, Ürün bul, barkod ve telefonla okutma, etiket penceresi, dosyadan aktarma, baskılar, indirilen dosyaların başlıkları | İki dilde (kişinin, seçmemişse şubenin dilinde); retler de |

@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.159.0 (25 Aralık 2026)
+
+- Paneli İngilizce gören kişide Genel bakış ve Bugün artık baştan sona İngilizce: ay sonu tahmini, dökümü ve hedef kâr penceresi, içgörüler ve günün özeti. Gelir-gider'deki ay sonu tahmini kartı da İngilizce.
+- Rakamlar, notların seçimi ve sırası iki dilde aynıdır. Paneli Türkçe kullananlarda hiçbir şey değişmez.
+
 ## 0.157.0 (25 Aralık 2026)
 
 - Depodaki stoğu bölümler arasında taşıyabilirsiniz: Depo transferi ekranındaki "Bölümler arası taşı" ile nereden ve nereye seçilir, ürünler okutulur ya da listeden işaretlenir. Deponun toplamı ve kasa değişmez; yanlış taşıma hemen ardından "Geri al" ile geri alınır.
