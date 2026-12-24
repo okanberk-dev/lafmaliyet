@@ -486,6 +486,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Kamerayla okutmanın tarayıcı denemesi (KP-47b; npm test'te değil, elle koşulur): kendi deneme şubesinin sayımını
     // kendi yerel veritabanında veri katmanıyla açar, okutmalarını okur ve siler (yalnız localhost)
     "scripts/barkod-kamera-e2e.ts",
+    // Depo bölümlerinin tarayıcı denemesi: kendi mağazaları
+    "scripts/magaza-depo-bolumu-e2e.ts",
     // Kişinin dili denemeleri: kendi deneme mağazalarının belgelerini yazar ve sayfalarını açar (yerel veritabanı)
     "scripts/dil-e2e-ortak.ts",
     "scripts/dil-magaza-e2e.ts",
