@@ -169,6 +169,7 @@ export const giderMetin = katalog("sabit giderler ve yatırımlar", {
     resmiKiraSaklanir: (tutar: string) => ` Kayıtlı resmi kira (${tutar}) saklanır; şirkette stopaja girmez, şahsa dönülünce yine kullanılır.`,
     secilmedi: "Seçilmedi",
     faturadakiKdv: "Faturadaki KDV",
+    // para-ağacı: alan yalnız Türkiye'de çizilir (yabancı para birimli şubede KDV sorulmaz); örnek tutar Türk lirası
     faturadakiKdvIpucu: "Gelir-gider KDV hariç tutarla hesaplanır. Nakit planı gideri faturadaki KDV'siyle öder: kira 10.000 ₺ + %20 KDV ise bankadan 12.000 ₺ çıkar.",
     kdvSahis: (tutar: string) => `Ev sahibi şahıs: KDV yok. Nakit planı aylık ${tutar} öder.`,
     kdvSirket: (tutar: string) => `Ev sahibi şirket: %20 KDV. Nakit planı aylık ${tutar} öder.`,
@@ -352,7 +353,7 @@ export const giderMetin = katalog("sabit giderler ve yatırımlar", {
     geriAl: "Undo",
     gecmisAciklama: "When you change an amount “from this month” or stop an item, earlier months stay as they were; the records are here.",
     degisikligiGeriAl: "Undo the change",
-    geriAlOnay: (ay, tutar, onceki) => `: the change to ${tutar} from ${ay} is deleted; from that month ${onceki} applies.`,
+    geriAlOnay: (ay, tutar, onceki) => `: the change to ${tutar} from ${ay} is deleted; from that month the amount is ${onceki} again.`,
     gideriSil: "Delete expense",
     gideriSilOnay: (aylik) =>
       ` (${aylik} a month) will be deleted for good, along with its change history. Past months don’t change because it isn’t in the accounts of any closed month. This can’t be undone.`,
@@ -401,6 +402,7 @@ export const giderMetin = katalog("sabit giderler ve yatırımlar", {
     resmiKiraSaklanir: (tutar) => ` The saved official rent (${tutar}) is kept; it isn’t used for withholding tax with a company and is used again if you go back to a person.`,
     secilmedi: "Not chosen",
     faturadakiKdv: "VAT on the invoice",
+    // para-ağacı: alan yalnız Türkiye'de çizilir (yabancı para birimli şubede KDV sorulmaz); örnek tutar Türk lirası
     faturadakiKdvIpucu: "Income & expenses uses the amount excl. VAT. The cash plan pays the expense with the VAT on its invoice: if the rent is 10,000 ₺ + 20% VAT, 12,000 ₺ leaves the bank.",
     kdvSahis: (tutar) => `The landlord is a person: no VAT. The cash plan pays ${tutar} a month.`,
     kdvSirket: (tutar) => `The landlord is a company: 20% VAT. The cash plan pays ${tutar} a month.`,

@@ -1576,7 +1576,6 @@ export function FixedDialog({
           <Field
             label={soz.faturadakiKdv}
             htmlFor={`${formId}-v`}
-            // para-ağacı: alan yalnız Türkiye'de çizilir (yabancı para birimli şubede KDV sorulmaz); örnek tutar Türk lirası
             tip={soz.faturadakiKdvIpucu}
             hint={
               landlordType
