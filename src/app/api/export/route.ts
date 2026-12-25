@@ -5,6 +5,7 @@ import { giderMetin } from "@/app/panel/giderler/gider-metin";
 import { branchPurchaseNote } from "@/app/panel/tutarlilik/branch-note";
 import { modeOfScope } from "@/lib/branch-view";
 import { anaParaSubesi, BRANCH_PARAM, branchScopeLabel, type BranchRow, type BranchScope, isKume, kapsamAdi, tumuMu } from "@/lib/branches";
+import { ciktiHata } from "@/lib/cikti-hata-metin";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { createModel, fixedMonthly } from "@/lib/calc/engine";
 import { pnlSabitMetin } from "@/lib/calc/engine/pnl-motor-metin";
@@ -47,8 +48,9 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   // yönetici-kapsamı: sube kişinin şubeleri: adresKapsami, veri kümesi kıskaçla; ortak sekmeler yalnız işletme geneli onunsa
   const kapsamKapali = kapsamKapisi(user, "sube");
   if (kapsamKapali) return kapsamKapali;
+  const dil = await istekDili();
   // yönetici-kapsamı: sube kapsam yukarıdaki kapıda ve adresKapsami'nda
-  if (!user || user.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
+  if (!user || user.role !== "admin") return Response.json({ error: ciktiHata(dil).yoneticiGerekli }, { status: 403 });
 
   const raw = request.nextUrl.searchParams.get(BRANCH_PARAM);
   // Kapsamlı yöneticinin "Tümü"sü tek şubeli kapsamda o şubedir: para birimi kapısı ve dosya biçimi kütüğü ister
@@ -59,7 +61,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   // `download` bağlantısında tarayıcı bu metni göstermez: bağlantıyı çizen ekran aynı kapıyı sorar, bağlantı yerine metni
   // çizer (KapaliDosya). PN10'dan beri dosya yabancı para birimli şubede açık (kayıt hazır); kapı yine tek denetim yeri.
   // "Tümü" dosyası ana para birimindeki şubelerin (P4: ortak yükleyiciler paraBranchWhere ile okur)
-  const kapali = yabanciKapsamKapali("dosya:/api/export", scope, branches);
+  const kapali = yabanciKapsamKapali("dosya:/api/export", scope, branches, dil);
   if (kapali) return new Response(kapali, { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   // Para birimi ana para birimi olmayan şube (PN10): ayrı kitap, yalnız o şubede hazır ekranların rakamları, şubenin para
   // biriminde. Türkiye'nin kitabı (exportWorkbook) bu yoldan geçmez
@@ -85,7 +87,7 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
     const marka = epostaMarkasi(sube);
     // Tanınmayan para birimi: tutarlar "—" olurdu; dosya kurulmaz
     if (!para.bilinen) {
-      return new Response(`${sube.name} şubesinin para birimi (${sube.currency ?? "bilinmeyen"}) tanınmıyor; dışa aktarım dosyası hazırlanamadı.`, {
+      return new Response(ciktiHata(dil).disaParaTaninmiyor(sube.name, sube.currency ?? null), {
         status: 409,
         headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
       });
@@ -154,7 +156,7 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
     });
   } catch (e) {
     console.error("[export] Dışa aktarım dosyası hazırlanamadı", e);
-    return new Response("Dışa aktarım dosyası (.xlsx) hazırlanamadı. Sayfayı yenileyip tekrar deneyin; sorun sürerse hata kaydına bakın.", {
+    return new Response(ciktiHata(dil).disaHazirlanamadi, {
       status: 500,
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
     });
@@ -214,7 +216,7 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope, marka: E
     });
   } catch (e) {
     console.error("[export] Dışa aktarım dosyası hazırlanamadı", e);
-    return new Response("Dışa aktarım dosyası (.xlsx) hazırlanamadı. Sayfayı yenileyip tekrar deneyin; sorun sürerse hata kaydına bakın.", {
+    return new Response(ciktiHata(await istekDili()).disaHazirlanamadi, {
       status: 500,
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
     });

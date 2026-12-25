@@ -171,7 +171,7 @@ onaylamadan onaylamak onaylanamaz onaylanan onaylanana onaylanmaz onaylar onayla
 onaylayacak onaylayamaz onaylayan oncesi ondan onlar onlara onlarda onu onun onunkinin onunla operasyon orada
 oradaki oradan oralarda oran orana oranda orandaki orandan oranla oranlanmaz oranlar oranlara oranlarla oraya
 orijinal ort orta ortada ortak ortalama ortalamalar ortalamaya ortalamayla ortam ortamda ortanca otomatik
-oturum oturuma oturumda oturumlar oturumlardan oturumluk oturumu oturumun oturumunuz ozeti paket paketin
+oturum oturuma oturumda oturumlar oturumlardan oturumluk oturumu oturumun oturumunuz ozeti paket paketi paketin
 paketinin pakette paleti panelde paneldeki panelden panele paneli panelin panelinde panelindeki panelinden
 paneline panelini panelinin panelinize panelinizi panelinki paneliyle panelle panellerde panoya para parametre
 parasut paraya parayla parlama parola parolada parolalar parolayla parti partiden partiler partilerle

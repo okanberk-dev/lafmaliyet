@@ -6,7 +6,6 @@
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/dil-magaza-kalan-db.test.ts
 
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 
 import { eq } from "drizzle-orm";
@@ -89,12 +88,23 @@ describe("indirilen dosyalar ve uçların iletileri", { skip: !URL_ && "DIL_MAGA
     altin("dil-magaza/uclar", await hepsi());
   });
 
+  test("dosya uçları yönetici olmayana isteğin dilinde 403 döner", async () => {
+    for (const [locale, metin] of [[null, "Bu işlem için yönetici girişi gerekli"], ["en", "You need to sign in as an admin for this"]] as const) {
+      await o.db.update(s.users).set({ locale }).where(eq(s.users.id, o.users.tuzlaStaff));
+      await girisYap(o, o.users.tuzlaStaff, ALL_BRANCHES);
+      for (const uc of ["export", "aylik", "paket"] as const) {
+        const res = await iste(uc, `ay=${o.ay}&sube=nairobi`);
+        assert.deepEqual([res.status, await res.json()], [403, { error: metin }], uc);
+      }
+    }
+    await o.db.update(s.users).set({ locale: null }).where(eq(s.users.id, o.users.tuzlaStaff));
+  });
+
   test("dili İngilizce yöneticinin kitabı İngilizce, rakamları aynı; muhasebenin dosyası değişmez", async () => {
     const tr = (await hepsi()) as Record<string, Cikti>;
     await o.db.update(s.users).set({ locale: "en" }).where(eq(s.users.id, o.users.admin));
     try {
       const en = (await hepsi()) as Record<string, Cikti>;
-      if (process.env.DIL_MAGAZA_YAZ) writeFileSync(process.env.DIL_MAGAZA_YAZ, JSON.stringify(en, null, 1));
       assert.deepEqual(en["aylik dosya"], tr["aylik dosya"]);
       assert.equal(en.kitap.ad, tr.kitap.ad, "dosyanın adı");
       assert.deepEqual(en.kitap.kitap!.sekmeler.map((x) => x.ad), ["How to read", "Summary", `Income & expenses ${o.ay.slice(0, 4)}`, "Sales", "Fixed expenses", "Monthly spending"]);
@@ -106,6 +116,16 @@ describe("indirilen dosyalar ve uçların iletileri", { skip: !URL_ && "DIL_MAGA
           // Kayıtta yazan ad ve not olduğu gibi; dosyanın kendi sözünde Türkçe kalmaz
           else if (deger !== asil) assert.deepEqual(turkceKalanlar(deger, TURKCE), [], `${sekme.ad} ${yer}: ${deger}`);
         }
+      // Uçların düz metinleri: durum aynı, Türkçe kalmaz, kapalı ve tanınmayan para biriminin nedeni İngilizce
+      for (const [ad, x] of Object.entries(en)) {
+        assert.equal(x.durum, tr[ad].durum, ad);
+        if (x.metin === undefined) continue;
+        assert.notEqual(x.metin, tr[ad].metin, ad);
+        assert.deepEqual(turkceKalanlar(x.metin, TURKCE), [], `${ad}: ${x.metin}`);
+      }
+      assert.match(en["aylik dosya, şubesiz"].metin!, /^The monthly accounting file is for one branch: choose the branch\./);
+      assert.equal(en["kitap, tanınmayan para birimi"].metin, "The currency of Nairobi (XYZ) isn’t recognised; the export couldn’t be prepared.");
+      assert.match(en.paket.metin!, /works in another currency \(KES\); the accounting package isn’t available in this currency yet\.$/);
     } finally {
       await o.db.update(s.users).set({ locale: null }).where(eq(s.users.id, o.users.admin));
     }

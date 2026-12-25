@@ -4,6 +4,7 @@
  */
 export const CEVRILEN = [
   "src/app/api/export/yabanci-kitap.ts",
+  "src/app/api/muhasebe",
   "src/app/api/foto/[id]",
   "src/app/api/foto/route.ts",
   "src/app/api/magaza",

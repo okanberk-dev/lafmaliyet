@@ -298,7 +298,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     listBranches().catch(() => []),
   ]);
   // Dışa aktarım dosyasının kapısı (P6; src/lib/cikti-para.ts): başka para birimli şubede bağlantı yerine metin
-  const exportKapali = yabanciKapsamKapali("dosya:/api/export", scope, branchRows);
+  const exportKapali = yabanciKapsamKapali("dosya:/api/export", scope, branchRows, dil);
   // Ekrandaki ödeme listesi (kart, gecikme satırı, ayın işleri): alanın kapsamının (şube kipinde şubenin)
   const shownPayments = tumuMu(paymentsArea) ? upcoming : branchPayments;
   const month = resolveMonth(sp.ay, model);
@@ -1026,7 +1026,7 @@ async function YabanciGenelBakis({ searchParams, para, role }: { searchParams: P
     listBranches().catch(() => []),
   ]);
   // Dışa aktarım dosyasının kapısı (P6; src/lib/cikti-para.ts): başka para birimli şubede bağlantı yerine metin
-  const exportKapali = yabanciKapsamKapali("dosya:/api/export", scope, branchRows);
+  const exportKapali = yabanciKapsamKapali("dosya:/api/export", scope, branchRows, dil);
   const month = resolveMonth(sp.ay, model);
   const months = availableMonths(model);
   const d = dashboard(model, month, undefined, dil);

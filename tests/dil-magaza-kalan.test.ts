@@ -23,7 +23,8 @@ import { asilposOpeningNote, autoNote } from "../src/lib/asilpos/gun-sonu";
 import { otomatikNotDilinde } from "../src/lib/asilpos/otomatik-not";
 import { pnlSabitMetin } from "../src/lib/calc/engine/pnl-motor-metin";
 import { cashEmailSections, whatsappText, type CashReportFields } from "../src/lib/cash-report";
-import { CIKTI_PARA_SINIFI, paraKapaliMetni, type CiktiAdi } from "../src/lib/cikti-para";
+import { CIKTI_ADI_EN } from "../src/lib/cikti-hata-metin";
+import { CIKTI_PARA_SINIFI, paraKapaliMetni, yabanciKapsamKapali, type CiktiAdi } from "../src/lib/cikti-para";
 import type { Dil } from "../src/lib/dil";
 import { ortakBicim } from "../src/lib/dil/ortak-bicim";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
@@ -299,6 +300,23 @@ test("panelin harcamaya yazdığı kaynak notu okuyanın dilinde, kayda yine Tü
   for (const x of ["", "fiş", "Kasadan · dün", "Kasadan · 21 Ekim Salısı", "Kasadan · 21 Ekim Çarşamba, ikinci fiş", "From the till · yesterday"]) assert.deepEqual([kayitliNot(x, "en"), saklananNot(x, "en")], [x, x]);
   for (const [dosya, soz] of [["src/server/cash-outs/write.ts", "`Kasadan · ${longDateTR("], ["src/server/asilpos/card-expenses.ts", "`${ASILPOS_CARD_NOTE} · ${longDateTR("], ["src/server/cari/entries.ts", '"Cari · faturasız"']] as const)
     assert.ok(readFileSync(dosya, "utf8").includes(soz), dosya);
+});
+
+test("kapalı çıktının nedeni okuyanın dilinde; asistanın cevabı Türkçe kalır", () => {
+  const nairobi = { id: "nairobi", name: "Nairobi", currency: "KES" };
+  assert.equal(paraKapaliMetni("dosya:/api/export", nairobi, "en"), "Nairobi works in another currency (KES); the export isn’t available in this currency yet.");
+  assert.equal(yabanciKapsamKapali("dosya:/api/muhasebe/paket", "nairobi", [nairobi], "en"), "Nairobi works in another currency (KES); the accounting package isn’t available in this currency yet.");
+  assert.equal(yabanciKapsamKapali("dosya:/api/muhasebe/paket", "nairobi", [nairobi]), paraKapaliMetni("dosya:/api/muhasebe/paket", nairobi));
+  for (const k of Object.keys(CIKTI_ADI_EN)) assert.ok(k in CIKTI_PARA_SINIFI, k);
+  // Dili veren çağrılar: ekran ve indirme uçları; asistan ve Claude bağlantısı vermez (tests/fixtures/para-altin/dil-magaza)
+  for (const [dosya, soz] of [
+    ["src/app/api/export/route.ts", '"dosya:/api/export", scope, branches, dil)'],
+    ["src/app/api/muhasebe/paket/route.ts", '"dosya:/api/muhasebe/paket", scope, branches, dil)'],
+    ["src/app/api/muhasebe/yabanci-aylik/route.ts", '"dosya:/api/muhasebe/yabanci-aylik", branch.id, gorunur, dil)'],
+    ["src/app/panel/page.tsx", '"dosya:/api/export", scope, branchRows, dil)'],
+  ] as const)
+    assert.ok(readFileSync(dosya, "utf8").includes(soz), dosya);
+  for (const dosya of ["src/server/mcp/tools.ts", "src/server/ai/assistant/read-tools.ts", "src/server/assistant-reads/index.ts", "src/server/assistant-ops/resolve.ts"]) assert.doesNotMatch(readFileSync(dosya, "utf8"), /yabanciKapsamKapali\([^)]*, dil\)/, dosya);
 });
 
 test("dosyanın bölüm ve dönem adları ekranın kataloğundan; Türkçesi bugünkü adlar", () => {

@@ -237,6 +237,9 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   "aySonuKartMetin.zararBaslik()",
   "icgoruMetin.ikram.neden()",
   "icgoruMetin.fire.neden()",
+  // Şubenin adı
+  "ciktiHata.kapali()",
+  "ciktiHata.aylikTurkLirasi()",
 ]);
 
 test("sayısı 1 olan İngilizce metin tekil", async () => {

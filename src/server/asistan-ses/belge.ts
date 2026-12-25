@@ -156,7 +156,7 @@ export async function belgeIstegi(req: Request, deps: BelgeDeps): Promise<Respon
     // yabancı şubede şilinle açık (kayıt hazır); panel sohbetinde fişli kart da açık (okuma kaydın şubesinin parasıyla),
     // sesli asistanın fişli kartı ise kapalı kalır (önizlemesi ana para biriminde kurulur: belge-varsayilan.ts). Metin değişmedi
     const cikti = govde.islem === "taslak" && govde.tur === "kasadan_cikan" ? "islem:kasadan_cikan_ekle" : "islem:harcama_ekle";
-    const kapali = karar.sube ? (yabanciKapsamKapali(cikti, karar.sube.id, subeler) ?? (anaParaSubesi(karar.sube) ? null : paraKapaliMetni(cikti, karar.sube))) : null;
+    const kapali = karar.sube ? (yabanciKapsamKapali(cikti, karar.sube.id, subeler, dil) ?? (anaParaSubesi(karar.sube) ? null : paraKapaliMetni(cikti, karar.sube, dil))) : null;
     if (kapali) return hata(409, kapali);
 
     if (govde.islem === "onizle") {

@@ -110,7 +110,8 @@ const COMPANY_WIDE = new Set(["isletme geneli", "isletme", "genel", "hepsi", "tu
  * paraAcikOlmali); önizleme de "₺" göstermez
  */
 export function paraKartiKapisi(cikti: CiktiAdi, branchId: string | null | undefined, branches: readonly BranchRow[]): void {
-  const metin = yabanciKapsamKapali(cikti, branchId, branches);
+  // Aracın yanıtını model okur: her dilde Türkçe
+  const metin = yabanciKapsamKapali(cikti, branchId, branches, "tr");
   if (metin) throw new ToolInputError(metin);
 }
 
