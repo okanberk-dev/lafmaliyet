@@ -119,11 +119,11 @@ test("(c) haftalık taban: girilmemişken yabancı şubede şubenin parasıyla a
 test("(d) çıktı kaydı: sabah ve haftalık özet hazır; ek kutu kaynaklarının her biri ekranını söyler", () => {
   assert.equal(CIKTI_PARA_SINIFI["eposta:sabah-ozeti"].sinif, "hazir");
   assert.equal(CIKTI_PARA_SINIFI["eposta:haftalik-ozet"].sinif, "hazir");
-  assert.deepEqual(DIGEST_EXTRA_EKRANI, { commission: "/panel/komisyonlar", kontrol: "/panel/kontrol/gecmis", approvals: "/panel/onaylar", staffDocs: "/panel/personel/belgeler" });
+  assert.deepEqual(DIGEST_EXTRA_EKRANI, { commission: "/panel/komisyonlar", kontrol: "/panel/kontrol/gecmis", approvals: "/panel/onaylar", staffDocs: "/panel/personel/belgeler", azKalan: "/panel/magaza/stok" });
   assert.deepEqual(Object.keys(DIGEST_EXTRA_EKRANI).sort(), [...DIGEST_EXTRA_KEYS].sort());
   assert.deepEqual(
     (Object.entries(DIGEST_EXTRA_EKRANI) as [string, string][]).filter(([, ekran]) => ozetBolumuAcik(ekran, NAIROBI)).map(([k]) => k),
-    ["kontrol", "approvals", "staffDocs"],
+    ["kontrol", "approvals", "staffDocs", "azKalan"],
   );
 });
 

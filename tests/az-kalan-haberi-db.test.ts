@@ -267,4 +267,51 @@ describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALA
     await esikYaz("tuzla", malzeme.cekirdek, 6000);
     assert.notEqual((await kafe(kisi.ana))[0].id, r.id, "düzelip yeniden azaldı: yeni haber");
   });
+
+  /** Sabah e-postasının kutusu (yalnız bu kaynak); `gonder`: gönderilmiş gibi günlüğe yazar */
+  const kutu = async (o: { scope?: string; dil?: "tr" | "en"; gonder?: boolean } = {}) => {
+    const { loadAzKalanDigest } = await import("../src/server/notify/az-kalan-digest");
+    const r = await loadAzKalanDigest({ scope: o.scope, dil: o.dil }, db);
+    if (r && o.gonder) await db.insert(s.notificationLog).values(r.logKeys.map((key) => ({ key, recipients: "x" })));
+    return r;
+  };
+
+  test("sabah e-postası: şube başına bir satır, yaşıyla; gönderilen haber ertesi sabah yinelenmez, yeni ürün azalınca yalnız o şube", async () => {
+    await db.delete(s.stockThresholds);
+    await esikYaz("tuzla", malzeme.cekirdek, 6000);
+    const an = await ozet({ havlu: 1, perde: 50 });
+    const ilk = await kutu({ dil: "en" });
+    assert.ok(ilk, "haber var");
+    assert.deepEqual(ilk.box.lines.map((l) => l.strong), ["Tuzla · 1 ingredient is low or out", "Nairobi · 1 item is running low"]);
+    assert.match(ilk.box.lines[1].text, /^Sample Towel\. As of the till’s summary of 14 Dec, 21:\d\d\.$/);
+    assert.ok(ilk.box.lines[1].text.includes(`21:${String(an.getUTCMinutes()).padStart(2, "0")}`), "özetin anı");
+    assert.doesNotMatch(JSON.stringify(ilk.box), /miktar|esik|KES|₺/);
+    // Şubeye bağlı adres yalnız kendi şubesininkini alır
+    assert.deepEqual((await kutu({ scope: "nairobi" }))!.logKeys, [ilk.logKeys[1]]);
+    assert.deepEqual((await kutu({ scope: "tuzla" }))!.logKeys, [ilk.logKeys[0]]);
+    assert.equal(await kutu({ scope: "marina" }), null);
+    // Yabancı kasanın kendi haberi Türk lirası haberi sayılmaz
+    assert.equal(ilk.regroup!.without!(new Set(["nairobi"]))!.lines.length, 1);
+    await kutu({ gonder: true });
+    assert.equal(await kutu(), null, "gönderildi: yinelenmez");
+    await ozet({ havlu: 1, perde: 50 });
+    assert.equal(await kutu(), null, "ertesi gün aynı ürün: yinelenmez");
+    await ozet({ havlu: 1, perde: 5 });
+    const yeni = await kutu();
+    assert.deepEqual(yeni!.box.lines.map((l) => l.strong), ["Nairobi · 2 ürün az kaldı"]);
+  });
+
+  test("sabah e-postası: az kalan yokken kutu yok; gövde kutusuzla bayt bayt aynı", async () => {
+    await db.delete(s.stockThresholds);
+    await ozet({ havlu: 40, perde: 50 });
+    assert.equal(await kutu(), null);
+    const { loadDigestExtras } = await import("../src/server/notify/digest-extras");
+    const { renderDigest } = await import("../src/server/notify/digest-template");
+    const ekler = await loadDigestExtras("2026-12-15", { preview: true });
+    assert.equal("azKalan" in ekler.extras && ekler.extras.azKalan != null, false);
+    const govde = (e: Parameters<typeof renderDigest>[5]) => JSON.stringify(renderDigest([], "2026-12-15", null, null, null, e));
+    const { azKalan: _, ...eski } = ekler.extras;
+    assert.equal(govde(ekler.extras), govde(eski));
+  });
+
 });

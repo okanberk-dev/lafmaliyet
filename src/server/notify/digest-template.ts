@@ -18,6 +18,7 @@ import { holdInScope, holdReasonSentence, holdsSummary, HOLDS_HREF } from "@/lib
 import { DOCS_HREF } from "@/lib/staff-docs";
 import { ozetEpostaMetin } from "@/lib/ozet-eposta-metin";
 import { ANA_PARA_BICIMI } from "@/lib/para";
+import { MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { boyAdi } from "@/lib/recipe-change";
 import { daysLeftLabel, longDateTR, monthShortTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import type { InvoiceBranchRef } from "@/lib/upcoming-scope";
@@ -216,6 +217,8 @@ export interface DigestExtras {
   approvals?: DigestBox | null;
   /** Personel belgeleri: bitişe 30 gün kala ve bitince, her aşama bir kez (docs/PERSONEL-BELGE.md) */
   staffDocs?: DigestBox | null;
+  /** Azalan ürünler: şube başına bir satır, her haber bir kez (src/lib/az-kalan-haberi.ts) */
+  azKalan?: DigestBox | null;
 }
 
 /**
@@ -285,7 +288,7 @@ export interface DigestExtraSource {
 }
 
 /** Ek kutuların anahtarları, e-postadaki sırayla (birden çok şubeli alıcı grubu bunlarla birleştirir: mergeGroupExtras) */
-export const DIGEST_EXTRA_KEYS = ["commission", "kontrol", "approvals", "staffDocs"] as const satisfies readonly (keyof DigestExtras)[];
+export const DIGEST_EXTRA_KEYS = ["commission", "kontrol", "approvals", "staffDocs", "azKalan"] as const satisfies readonly (keyof DigestExtras)[];
 
 /**
  * Ek kutuların bağlandığı ekran (PN09; kutunun düğmesi oraya gider): yabancı para birimli şubenin özetinde kutu yalnız bu
@@ -297,6 +300,7 @@ export const DIGEST_EXTRA_EKRANI = {
   kontrol: "/panel/kontrol/gecmis",
   approvals: "/panel/onaylar",
   staffDocs: DOCS_HREF,
+  azKalan: MAGAZA_STOK_YOLU,
 } as const satisfies Record<keyof DigestExtras, string>;
 
 /**
@@ -389,10 +393,10 @@ export async function collectDigestExtras(sources: readonly DigestExtraSource[],
 }
 
 /**
- * Kutu tonları (email-kit): komisyon, kontrol, onay bekleyenler ve personel belgeleri turuncu (fiyat onayı kutusu gibi),
+ * Kutu tonları (email-kit): komisyon, kontrol, onay bekleyenler, personel belgeleri ve azalan ürünler turuncu (fiyat onayı kutusu gibi),
  * tahmin gri (bilgi)
  */
-const BOX_TONE: Record<keyof DigestExtras, Tone> = { commission: "warn", kontrol: "warn", approvals: "warn", staffDocs: "warn" };
+const BOX_TONE: Record<keyof DigestExtras, Tone> = { commission: "warn", kontrol: "warn", approvals: "warn", staffDocs: "warn", azKalan: "warn" };
 /** Kutu satırının rengi: kötü kırmızı, uyarı turuncu, sönük gri ve küçük (metin anlamı taşır, renk yalnız vurgu) */
 const LINE_STYLE: Record<NonNullable<DigestBox["lines"][number]["tone"]>, string> = {
   bad: `color:${TONE.bad.fg}`,
@@ -564,21 +568,23 @@ export function renderDigestPara({ para: bicim, rows, today, invoices, prices, s
   const kon = extras?.kontrol ?? null;
   const apv = extras?.approvals ?? null;
   const doc = extras?.staffDocs ?? null;
+  const azk = extras?.azKalan ?? null;
   const comPart = com?.subjectPart || null;
   const konPart = kon?.subjectPart || null;
   const apvPart = apv?.subjectPart || null;
   const docPart = doc?.subjectPart || null;
+  const azkPart = azk?.subjectPart || null;
   // Konuya eklenen parçaların tek sırası
-  const tail = [invPart, holdPart, zamPart, comPart, konPart, apvPart, docPart];
+  const tail = [invPart, holdPart, zamPart, comPart, konPart, apvPart, docPart, azkPart];
   const extra = [sys ? m.parca.sistem : null, ...tail].filter(Boolean).join(" · ");
   const sysExtra = tail.filter(Boolean).join(" · ");
-  const failExtra = [holdPart, zamPart, comPart, konPart, apvPart, docPart].filter(Boolean).join(" · ");
+  const failExtra = [holdPart, zamPart, comPart, konPart, apvPart, docPart, azkPart].filter(Boolean).join(" · ");
   // "Sabah özeti: <ilk haber>": adayın kuyruktaki yeri (kontrol bekleyen kuyrukta yok); ilk haber kuyruktan çıkar
-  const lead = ([[invPart, 0], [reviewPart, -1], [holdPart, 1], [comPart, 3], [konPart, 4], [apvPart, 5], [docPart, 6]] as const).find(([p]) => p);
+  const lead = ([[invPart, 0], [reviewPart, -1], [holdPart, 1], [comPart, 3], [konPart, 4], [apvPart, 5], [docPart, 6], [azkPart, 7]] as const).find(([p]) => p);
   // Başlığı ya da konu parçası olmayan kutu e-postanın tek içeriğiyse konu ve başlık "yeni bir şey yok" demesin: kutunun
   // parçası (başlıkta ilk harfi büyük), o da yoksa adı. Konunun son dalında parça zaten yoktur (varsa `lead` olurdu)
-  const boxPart = comPart || konPart || apvPart || docPart;
-  const boxLast = boxPart ? upperFirst(boxPart, dil) : com?.title || kon?.title || apv?.title || doc?.title || null;
+  const boxPart = comPart || konPart || apvPart || docPart || azkPart;
+  const boxLast = boxPart ? upperFirst(boxPart, dil) : com?.title || kon?.title || apv?.title || doc?.title || azk?.title || null;
   const subjectOf = rows.length
     ? m.konu.odeme(`${parts.join(", ")}${extra ? ` · ${extra}` : ""}`)
     : sys
@@ -592,7 +598,7 @@ export function renderDigestPara({ para: bicim, rows, today, invoices, prices, s
   const kapsamNotu = scopeNote ?? (branch ? branchDigestNote(branch, dil) : null);
   const total = rows.reduce((a, r) => a + (r.item.amount ?? 0), 0);
   const link = `${APP_URL}/panel/hatirlaticilar`;
-  const boxHeadline = com?.headline || kon?.headline || apv?.headline || doc?.headline || null;
+  const boxHeadline = com?.headline || kon?.headline || apv?.headline || doc?.headline || azk?.headline || null;
   const headline = rows.length
     ? m.baslik.odeme(rows.length)
     : sys
@@ -707,7 +713,7 @@ ${listTable(zam.products.slice(0, MAX_PRICE_ROWS).map(priceRow))}${zam.productCo
 ${linkLine(`${APP_URL}/panel/urunler#zamlar`, m.onerilenBak)}`
     : "";
   // Düğme kutunun bağlantısına: fiyat onayından sonra, zamdan önce (komisyon, sonra kontrol, sonra onay bekleyenler)
-  const actionBox = com ?? kon ?? apv ?? doc;
+  const actionBox = com ?? kon ?? apv ?? doc ?? azk;
   const action = rows.length
     ? { href: link, label: m.dugme.panel }
     : inv && (inv.items.length || inv.reviewCount || inv.syncError || cashOuts)
@@ -720,7 +726,7 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, m.onerilenBak)}`
             ? { href: `${APP_URL}/panel/urunler#zamlar`, label: m.dugme.urunler }
             : { href: JOBS_LINK, label: m.dugme.isler };
   // Ek kutular Paraşüt bölümünden ayrık, birbirine yakın
-  const boxes = [com ? ["commission", com] : null, kon ? ["kontrol", kon] : null, apv ? ["approvals", apv] : null, doc ? ["staffDocs", doc] : null]
+  const boxes = [com ? ["commission", com] : null, kon ? ["kontrol", kon] : null, apv ? ["approvals", apv] : null, doc ? ["staffDocs", doc] : null, azk ? ["azKalan", azk] : null]
     .filter((b): b is [keyof DigestExtras, DigestBox] => b !== null)
     .map(([key, b], i) => boxHtml(b, key, i === 0 ? 22 : 12))
     .join("\n");
@@ -790,6 +796,7 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, m.onerilenBak)}`
     ...(kon ? boxText(kon) : []),
     ...(apv ? boxText(apv) : []),
     ...(doc ? boxText(doc) : []),
+    ...(azk ? boxText(azk) : []),
     ...(zam
       ? [
           "",

@@ -107,6 +107,17 @@ test("sabah e-postası: şube başına bir satır; tek şubede konu şubeyi ve s
   assert.deepEqual(karisik.lines.map((l) => l.strong), ["Örnek Kafe · 1 malzeme azaldı ya da bitti", "Sample Store · 2 ürün az kaldı"]);
 });
 
+test("sabah e-postası, gövde: haber konuya, başlığa, düğmeye ve metne girer; kutu yokken e-posta bayt bayt aynı", async () => {
+  const { renderDigest } = await import("../src/server/notify/digest-template");
+  const m = renderDigest([], "2026-12-15", null, null, null, { azKalan: haberKutusu([magaza()], "tr") });
+  assert.equal(m.subject, "Sabah özeti: Sample Store: 2 ürün az kaldı");
+  assert.match(m.html, /Azalan ürünler/);
+  assert.match(m.html, /\/panel\/magaza\/stok\?durum=az&(amp;)?sube=ornek-magaza/);
+  assert.match(m.text, /Sample Store · 2 ürün az kaldı/);
+  assert.match(m.text, /Kasanın 14 Ara 21:05 özetine göre/);
+  assert.deepEqual(renderDigest([], "2026-12-15", null, null, null, { azKalan: null }), renderDigest([], "2026-12-15", null, null, null));
+});
+
 test("günlük anahtarı şubeyi ve haberi taşır; az kalan bağlantısı Stok özeti'nin süzgecinin adresi", () => {
   assert.equal(haberGunlukAnahtari(magaza()), "azkalan:ornek-magaza:2-abc");
   assert.equal(MAGAZA_AZ_KALAN_YOLU, stokOzetiAdresi(MAGAZA_STOK_YOLU, { suzgec: "az" }));
