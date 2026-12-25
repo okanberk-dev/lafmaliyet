@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.163.0 (25 Aralık 2026)
+
+- Yurt dışı şubesinin dışa aktarma dosyası artık indirenin dilinde: sekme adları, başlıklar, notlar ve tarihler İngilizce seçen kişide İngilizce. Rakamlar, toplamlar ve formüller iki dilde aynı.
+- Paneli İngilizce gören kişide kasanın açılış düzeltmesi cümlesi ve harcamanın nereden geldiğini söyleyen not ("Kasadan", "Şirket kartı") da İngilizce görünür; kayıt değişmez.
+- Sayfa yüklenirken ekran okuyucunun söylediği söz ve içeriği okunamayan telefon bildirimi kişinin dilinde.
+- Dosya indirilemediğinde çıkan açıklama kişinin dilinde.
+- Paneli Türkçe kullananlarda sözler ve dosyalar aynı kalır. Muhasebeciye giden dosyalar, e-postalar ve WhatsApp metni değişmez.
+
 ## 0.162.0 (25 Aralık 2026)
 
 - Paneli İngilizce gören kişide Sabit giderler artık baştan sona İngilizce: aylık toplam ve günlük başabaş, liste, geçmiş, gider penceresi, KDV, stopaj ve kira alanları, onaylar.

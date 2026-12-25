@@ -59,7 +59,7 @@ Aynı tarayıcıyı sırayla kullananların dili birbirine geçmez. Kişinin dil
 | Çerez (`src/lib/dil/cerez.ts`) | Ne | Kim okur |
 | --- | --- | --- |
 | `DIL_CEREZI` | Bu cihazın giriş sayfasının dili; yalnız TR \| EN düğmesi yazar | yalnız girişten önceki sayfalar |
-| `OTURUM_DILI_CEREZI` | Oturumdaki kişinin dilinin aynası, yalnız İngilizceyken vardır; çıkışta ve oturum bitince silinir | yalnız `<html lang>`'ı boyamadan önce düzelten betik |
+| `OTURUM_DILI_CEREZI` | Oturumdaki kişinin dilinin aynası, yalnız İngilizceyken vardır; çıkışta ve oturum bitince silinir | boyamadan önce `<html lang>`'ı ve yükleme iskeletinin adını düzelten betik; içeriği okunamayan bildirimde `public/sw.js` |
 | `DIL_ONERI_CEREZI` | "Bu hesapta … kullanılsın mı?" sorusu, 10 dakika | girişten sonraki ilk sayfa |
 
 Ayna girişte yazılır: kişinin seçimi, yoksa şubesinin dili (`girisDilKisisi`, `src/server/auth/dal.ts`); Türkçe görende çerez oluşmaz.
@@ -87,7 +87,8 @@ oturumun kabuğu çizilince silinir (`src/components/dil/giris-secimi.ts`), ayn�
 `useKitBicimi()` kullanırlar; Türkçe bir sayfada duran "Kapat" düğmesi kabukla aynı dildedir.
 
 **Çizim kuralları.** Sayfalar önceden çizilir ve kişiyi bilmez: dile bağlı metin yalnız istek anında çizilen bölümde
-(Suspense'in içinde) durur, iskelette durmaz. `<html lang>` kökte `tr`'dir; betik ve `DilSaglayici` düzeltir. İstemci
+(Suspense'in içinde) durur, iskelette durmaz. İskeletin tek sözü ekran okuyucuya söylenen adıdır:
+`<Yukleniyor>` (`src/components/dil/yukleniyor.tsx`) sarar, elle "Yükleniyor" yazılmaz. `<html lang>` kökte `tr`'dir; betik ve `DilSaglayici` düzeltir. İstemci
 geçişinde de değişir: büyük harf kuralı (`text-transform: uppercase`) `lang`'a bakar.
 
 ### Uzun yardım metni
@@ -188,12 +189,16 @@ okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada ya
 - E-postanın neden gitmediği: `epostaNedeni` (`src/lib/staff-errors.ts`), metinleri `src/lib/eposta-gonderim-metin.ts`.
 - Notsuz kapalı günün hazır adı: `kapaliGunAdi` (`src/lib/closed-days.ts`).
 - Panelin harcamaya yazdığı açıklama: `kayitliAciklama` (`src/lib/harcama-kayit-metin.ts`); düzeltme penceresinde de kişinin dilinde,
-  kayda yine Türkçe döner (`saklananAciklama`). Kontrol listesinin fotoğraf cümlesi de öyle: `maddeIpucu` (`src/lib/checklists.ts`).
+  kayda yine Türkçe döner (`saklananAciklama`). Harcamanın nereden geldiğini söyleyen not da öyle ("Kasadan · 21 Ekim Çarşamba", şirket
+  kartı, faturasız alım): `kayitliNot`, `saklananNot`; günü `uzunGunOku` (`src/lib/uzun-gun.ts`) okur. Kontrol listesinin fotoğraf cümlesi de öyle: `maddeIpucu` (`src/lib/checklists.ts`).
 - laffogato.net'in Türkçe reddi (Karaoke › Elle ekle): İngilizce okuyana ret kodundan ve alanından panelin sözüyle söylenir
   (`deskMessageFor`, `src/lib/karaoke/desk.ts`).
 - AsilPOS'un otomatik raporunun notu: `staffAutoNote(not, rapor, dil)`; yöneticinin gördüğü tam metin `otomatikNotDilinde(not, dil)`
   (`src/lib/asilpos/otomatik-not.ts`). Sondaki "Eksik: …" bölümünde yalnız sistemin bildiği boşluklar çevrilir
   (`gunSonuMetin.bosluk`); cihazın iletisi, kapanış notu ve tanınmayan söz yazıldığı gibi kalır.
+- Kasanın gönderdiği açılış düzeltmesi ("Açılış ₺1.500,00 yazılmıştı, ₺150,00 olarak düzeltildi"): `acilisDuzeltmesiDilinde`
+  (`src/lib/asilpos/acilis-duzeltmesi.ts`), gün görünümünde ve otomatik notta; tutar aynı, yazımı okuyanın dilinde. Yalnız ekranda çevrilir:
+  e-postaya ve WhatsApp'a giden metin kasanın yazdığıdır (`MetinYeri`). Tanınmayan cümle yazıldığı gibi görünür.
 - Kapalı ve özel günün işlem geçmişindeki ayrıntısı: `kapaliOlayAyrintisi` (`src/lib/kapali-olay.ts`); tanınmayan ayrıntı İngilizcede
   işlem geçmişine yönlendirir, Türkçesi gösterilmez. Günlük işin ve Paraşüt eşitlemesinin iletisi de öyle: `calismaIletisi`
   (`src/lib/calisma-iletisi.ts`).
@@ -218,7 +223,8 @@ e-postadaki gibi panelin adını görür.
 | Yabancı para birimli şubenin dışa aktarma dosyası (sınırlı yönetici indirince) | panelin adı |
 
 Metinleri `src/lib/marka-metin.ts`'te. Hesap bilinmeden çizilen yerler (giriş formu, tanınmayan bağlantı, panelin dışındaki adresin "Sayfa bulunamadı" ekranı) hesabı izleyemez;
-sekmenin ve telefona kurulan uygulamanın adı ve açıklaması, okunamayan bildirimin başlığı herkeste panelin adıdır. Kapsama yeni yer girerse testi `tests/hesap-markasi.test.ts`.
+sekmenin ve telefona kurulan uygulamanın adı ve açıklaması herkeste panelin adıdır. İçeriği okunamayan bildirim de panelin adıyla gelir, oturumdaki kişinin dilinde; dil
+okunamazsa başlık "AsilPOS"tur, metin yazılmaz. Kapsama yeni yer girerse testi `tests/hesap-markasi.test.ts`.
 
 ## Terimler
 
@@ -299,6 +305,16 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   değişince kayıtlı miktarı yeni dilde yazar.
 - Kasanın adı cümlede `kasaCumlede(kasa, dil)` ile geçer ("eski kasa", "the old till").
 
+## İndirilen dosyalar
+
+- Yabancı şubenin dışa aktarım dosyası (`src/app/api/export/yabanci-kitap.ts`) indirenin dilindedir: sekme adları, başlıklar, bölüm ve
+  dönem adları, notlar, tarih ve ay. Rakam, toplam, sıra, formül, biçim ve dosyanın adı iki dilde aynıdır; şube, kategori, gider adı ve
+  kişinin yazdığı not yazıldığı gibi. Sekme adları ekranlarınkiyle aynıdır. Metinleri `yabanci-kitap-metin.ts` ile `yabanci-ay-metin.ts`.
+- Aynı kurucuları kullanan asistan ve Claude bağlantısı dil vermez, yanıtı Türkçe kalır.
+- Muhasebeciye giden dosyalar (yabancı şubenin aylık dosyası, muhasebe paketi) ve Türk lirası şubesinin dışa aktarımı her dilde aynıdır.
+- Dosya uçlarının açıklamaları (yetki, tek şube, ay, para birimi, hazırlanamadı) isteğin dilinde: `ciktiHata`
+  (`src/lib/cikti-hata-metin.ts`). Kapalı çıktının nedeni `yabanciKapsamKapali(…, dil)`; İngilizce söylenen çıktının adı `CIKTI_ADI_EN`'e yazılır.
+
 ## Sabit giderler ve yatırımlar
 
 - Bölüm, dönem, KDV oranı, ev sahibi türü ve stopaj profili kayıtta anahtarıyla durur; ekran adını anahtardan yazar (`giderMetin`,
@@ -353,6 +369,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   `eksikDegerler` (`tests/helpers/dil-deger.ts`) katalog cümlesinin bir dilde düşürdüğü değeri bulur.
 - `tests/dil-analiz.test.ts`, `tests/dil-tutarlilik.test.ts`: menü mühendisliği, senaryo, Tutarlılık'ın tablosu, bulguları ve dökümleri iki
   dilde aynı tutar, sıra, renk ve bağlantıyla; tutar ve miktar kutuları; Claude'a ve indirilen dosyaya giden söz Türkçe.
+- `tests/dil-magaza-kalan.test.ts`, `tests/dil-magaza-kalan-db.test.ts`: yabancı şubenin dosyası iki dilde hücre hücre aynı rakam ve formül,
+  açılış düzeltmesi, harcama notu, uçların açıklamaları; Türkçesi `tests/fixtures/para-altin/dil-magaza` ile bayt bayt aynı.
 - `tests/dil-sabit-gider.test.ts`: Sabit giderler'in özeti, listesi, geçmişi, pencereleri ve yatırımlar iki dilde aynı tutar, sıra,
   seçenek ve renkle; tutar kutularının eyleme gönderdiği kayıt aynı, iki türlü okunan yazım gönderilmez.
 - `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: formun gösterdiği tutar, kutusuna aynen yazılınca
@@ -411,6 +429,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Geçiş gününün satırları, reddedilen gün sonu, mağazanın stok koduyla sayımı ve kasaya gidiş süresi | İki dilde (kişinin, seçmemişse şubenin dilinde); konsoldaki satır Türkçe |
 | Kasa raporu (form, ay, Teslim defteri, AsilPOS ve eski kasa günleri, kapalı günler, istekler) | İki dilde; e-postası alıcının, WhatsApp metni şubenin dilinde. Kayıt Türkçe durur; sistemin kendi yazdığı (raporu gönderen "AsilPOS (otomatik)", otomatik not, teslimin "Banka"sı, "Neye çıktı" notundaki teslim ve önceki gün nakit iadesi) gösterilirken çevrilir (`yazarDilinde`, `otomatikNotDilinde`, `handedToText`, `cashOutNoteText`), kişinin yazdığı ad ve not olduğu gibi. "Neye çıktı" notu yalnız günün satırlarından ya da AsilPOS'un yazdığı notla aynıysa sistemindir (`cashOutNoteAuto`); raporu gönderenin adına bakılmaz |
 | Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok, Geçmiş dönem | İki dilde; işlem geçmişi ve indirilen dosya Türkçe |
+| İndirilen dosyalar | Yabancı şubenin dışa aktarımı ve uçların açıklamaları iki dilde; kafelerin dosyası, muhasebe paketi ve muhasebecinin aylık dosyası Türkçe |
 | Öteki ekranlar | Türkçe |
 
 ## Mağaza müdürünün ve personelinin yolları

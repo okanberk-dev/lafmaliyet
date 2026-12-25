@@ -90,7 +90,14 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Yapılıyor: mağaza ekranlarında ve aylık çalışma kitabında kalan Türkçe sözler (dal `dil-magaza-kalan`).** Yükleniyor yazıları, kasa raporundaki düzeltme cümlesi, yabancı şubenin aylık dosyası ve dışa aktarım iletileri kişinin dilinde.
+**Birleştirilmeyi bekliyor (25 Aralık): mağaza ekranlarında ve aylık çalışma kitabında kalan Türkçe sözler (`dil-magaza-kalan`, #636, 0.163.0,
+göç yok).** Yükleme iskeleti, içeriği okunamayan bildirim, açılış düzeltmesi cümlesi, harcamanın kaynak notu, yabancı şubenin dışa aktarım
+dosyası ve dosya uçlarının açıklamaları kişinin dilinde; Türkçe görende her şey aynı ([docs/DIL.md](docs/DIL.md) › İndirilen dosyalar). Kalanlar:
+
+1. Ayarlar'daki dosya kartlarının kapalı nedeni ve yedek uçlarının iletileri Ayarlar'la birlikte çevrilir.
+2. Fatura kalemleri, tedarikçi fiyatları ve fatura belgesi uçlarının iletileri kendi ekranlarıyla (faturalar, ürünler ve reçete dalgası).
+3. Kasa raporunun İngilizce e-postasında ve WhatsApp metninde kasanın yazdığı açılış düzeltmesi Türkçe kalır (karar ister).
+4. Telefona kurulan uygulamanın kısayol adları Türkçe.
 
 **Birleşti (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
 `ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe
@@ -138,7 +145,7 @@ Türkçede de kırılır. Kalanlar:
 2. **W15:** indirilen dosyalar (Excel, CSV, PDF) Türkçe; Tutarlılık'ın Excel'deki şube notu da.
 3. Öteki dalgalar: ürünler ve reçete, satışlar, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
-**Birleştirilmeyi bekliyor (25 Aralık): sabit giderler ve yatırımlar iki dilde (W8 satırı bitti; `dil-sabit-gider`, #633, 0.162.0, göç
+**Birleşti (25 Aralık): sabit giderler ve yatırımlar iki dilde (W8 satırı bitti; `dil-sabit-gider`, #633, 0.162.0, göç
 yok).** Özet, liste, geçmiş, gider ve yatırım pencereleri, onaylar ve bildirimler kişinin dilinde; tutar ve resmi kira kişinin yazımıyla
 okunur. Hesap, sıra, süzgeç ve kayda yazılan dile bakmaz; Türkçe görende sayfa, Excel, asistanın ve Claude bağlantısının yanıtları
 aynı ([docs/DIL.md](docs/DIL.md) › Sabit giderler ve yatırımlar). Kalanlar, sırasıyla:
