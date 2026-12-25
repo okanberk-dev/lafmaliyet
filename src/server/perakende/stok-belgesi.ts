@@ -2702,7 +2702,7 @@ export async function farkListesi(
   }
   const where = and(...kosul);
   const sira =
-    suzgec === "fark" ? [sql`abs(coalesce(${sr.fark}, 0)) desc`, asc(u.ad), asc(sr.urunId)] : suzgec === "sayilmayan" ? [sql`coalesce(${sr.beklenen}, 0) desc`, asc(u.ad), asc(sr.urunId)] : [asc(u.ad), asc(sr.urunId)];
+    suzgec === "fark" ? [sql`abs(coalesce(${sr.fark}, 0)) desc`, asc(u.ad), asc(sr.urunId)] : suzgec === "sayilmayan" ? [sql`coalesce(${sr.beklenen}, 0) desc`, asc(u.ad), asc(sr.urunId)] : [...(suzgec === "hepsi" ? [asc(sr.sayilmadi)] : []), asc(u.ad), asc(sr.urunId)];
   const [rows, [{ n }]] = await Promise.all([
     db
       .select({

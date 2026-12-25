@@ -223,4 +223,20 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     await assert.rejects(sayilmayanNotlari(kim.yonetici, M, N, satirlar, o.db), "başka şubenin belgesi");
     await o.db.update(s.perakendeUrunler).set({ barkod: null, arsivlendiAt: new Date() }).where(eq(s.perakendeUrunler.id, yeni.id));
   });
+
+  test("sıra: Hepsi'nde sayılanlar önce, sayılmayanlar sonra, sayfalar arasında da; öbür süzgeçlerin sırası aynı", async () => {
+    const { C } = await senaryo();
+    const id = await ac();
+    await okut(id, ["tava", 3], ["kase", 5]);
+    await incelemeye(id, [["tava", 3], ["kase", 5]], [["havlu", 2], ["tabak", 9], ["bardak", -1]], false);
+    const adlar = async (belge: number, ek: Parameters<typeof b.farkListesi>[3] = {}) => (await b.farkListesi(kim.mudur, belge, N, ek, o.db)).satirlar.map((x) => x.ad);
+    assert.deepEqual(await adlar(id), ["Pan", "Zebra Bowl", "Cup", "Plate", "Tea Towel"]);
+    assert.deepEqual([...(await adlar(id, { boy: 2, sayfa: 1 })), ...(await adlar(id, { boy: 2, sayfa: 2 })), ...(await adlar(id, { boy: 2, sayfa: 3 }))], await adlar(id), "sayfalar");
+    assert.deepEqual(await adlar(C), ["Zebra Bowl", "Cup", "Pan", "Plate", "Tea Towel"]);
+    assert.deepEqual(await adlar(id, { suzgec: "sayilmayan" }), ["Plate", "Tea Towel", "Cup"]);
+    assert.deepEqual(await adlar(id, { suzgec: "fark" }), ["Zebra Bowl", "Pan"]);
+    // Ada göre sıralanan öbür süzgeç: sayılan ve sayılmayan karışık kalır
+    await o.db.update(s.magazaStokBelgeSatirlari).set({ uygulanmadi: "urun_yok" }).where(eq(s.magazaStokBelgeSatirlari.belgeId, id));
+    assert.deepEqual(await adlar(id, { suzgec: "uygulanmadi" }), ["Cup", "Pan", "Plate", "Tea Towel", "Zebra Bowl"]);
+  });
 });
