@@ -10,6 +10,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Tek seferlik yatırımlar da İngilizce: liste, ekleme ve düzenleme penceresi.
 - İngilizce yazan kişi aylık tutarı, resmi kirayı ve yatırımı "1,250.50" diye yazar; "1.250" gibi iki türlü okunabilen yazım kaydedilmez, sorulur.
 - Yazdığınız gider adları ve notlar olduğu gibi kalır, rakamlar iki dilde aynıdır. Paneli Türkçe kullananlarda sayfa aynı kalır; indirilen dosyalar Türkçe.
+- Kira giderinde ev sahibi "Şirket" seçilince gizlenen resmi kira kutusunda yanlış bir yazım kaldıysa Kaydet artık sessizce durmaz; kayıtlı resmi kira silinmez.
 
 ## 0.161.0 (25 Aralık 2026)
 

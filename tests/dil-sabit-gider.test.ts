@@ -256,6 +256,24 @@ test("tutar kutuları: aynı tutar iki dilde aynı kaydı gönderir; iki türlü
   for (const d of DILLER) for (const s of ["abc", "-5"]) assert.deepEqual([(await giderYaz(d, s)).hata, (await yatirimYaz(d, s)).hata], [giderMetin(d).gecerliTutarOrGider, giderMetin(d).gecerliTutarOrYatirim], s);
 });
 
+test("gizlenen resmi kira kutusundaki okunamayan yazım kaydı sessizce engellemez, kayıtlı resmi kirayı da silmez", async () => {
+  const yeni = { ...pencere(null), branches: TEK, defaultSection: "kira" as const };
+  const kayitli = { ...pencere(satir(10, { section: "kira", amount: 40_000, officialAmount: 25_000, officialBasis: "net" })), branches: TEK };
+  for (const [d, yazim] of [["en", "100.000"], ["en", "abc"], ["tr", "abc"], ["tr", "-5"]] as const) {
+    const once: [string, string][] = [["-n", "Rent"], ["-a", "5"], ["-of", yazim]];
+    // Kutu görünürken hata yazılır ve gönderilmez
+    const acik = await yaz(d, c.FixedDialog, yeni, once);
+    assert.ok(acik.hata && acik.yuk === null, `${d} ${yazim}`);
+    // Şirkete kirada ve başka bölümde kutu yok: hatası da görünmez, Kaydet çalışır
+    for (const son of [["-landlord", "sirket"], ["-s", "genel"]] as [string, string][]) {
+      const { yuk } = await yaz(d, c.FixedDialog, yeni, [...once, son]);
+      assert.deepEqual([yuk?.amount, yuk?.officialAmount], [5, null], `${d} ${yazim} ${son}`);
+    }
+    const sirket = await yaz(d, c.FixedDialog, kayitli, [["-of", yazim], ["-ob", "brut"], ["-landlord", "sirket"]]);
+    assert.deepEqual([sirket.yuk?.officialAmount, sirket.yuk?.officialBasis], [25_000, "net"], `${d} ${yazim}: kayıtlı resmi kira kalır`);
+  }
+});
+
 test("kayıtlı tutar kutuya kişinin yazımıyla gelir, dokunulmadan kaydedilince ve dil değişince aynı sayıdır", async () => {
   for (const amount of [0, 0.5, 28_500, 1_250.5, 999, 1_234_567.89]) {
     for (const d of DILLER) {

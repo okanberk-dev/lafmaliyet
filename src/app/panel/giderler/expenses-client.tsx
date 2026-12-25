@@ -1283,9 +1283,16 @@ export function FixedDialog({
   useYazimDili(dil, (yazildigi) => setF((x) => ({ ...x, amount: taslakSayisi(x.amount, yazildigi, dil), official: taslakSayisi(x.official, yazildigi, dil) })));
   const prorate = f.prorate ?? f.section !== "kira";
   const resmiOkunan = f.official.trim() === "" ? null : tutarOku(f.official);
-  const official = sayiYa(resmiOkunan);
-  const officialError = belirsizMi(resmiOkunan) ? sayiMetin(dil).belirsiz : official !== null && official < 0 ? soz.gecerliTutar : f.official.trim() !== "" && official === null ? soz.gecerliTutarOrResmi : null;
-  const officialGross = official && official > 0 ? (f.basis === "net" ? official / (1 - KIRA_STOPAJ) : official) : null;
+  const resmiSayi = sayiYa(resmiOkunan);
+  const resmiHata = belirsizMi(resmiOkunan) ? sayiMetin(dil).belirsiz : resmiSayi !== null && resmiSayi < 0 ? soz.gecerliTutar : f.official.trim() !== "" && resmiSayi === null ? soz.gecerliTutarOrResmi : null;
+  // Kutu yalnız şirkete olmayan kirada çizilir. Çizilmeyen kutudaki okunamayan yazım kaydı engellemez (hatası görünmez);
+  // yerine kayıtlı resmi kira geçer, silinmez
+  const resmiSorulur = f.section === "kira" && f.landlord !== "sirket" && !yabanci;
+  const officialError = resmiSorulur ? resmiHata : null;
+  const kayitliResmi = !resmiSorulur && resmiHata !== null;
+  const official = kayitliResmi ? (row?.officialAmount ?? null) : resmiSayi;
+  const officialBasis = kayitliResmi ? (row?.officialBasis ?? "brut") : f.basis;
+  const officialGross = official && official > 0 ? (officialBasis === "net" ? official / (1 - KIRA_STOPAJ) : official) : null;
   const landlordType = f.section === "kira" && f.landlord ? f.landlord : null;
   // Stopaj profili kirada ev sahibi türü ya da resmi kira yoksa geçerli (cash-plan.ts paidWithholdingOf): öyleyse sorulur
   const withholdingAsked = !(f.section === "kira" && (landlordType !== null || officialGross !== null)) && (f.section !== "faturalar" || f.withholding !== "");
@@ -1357,7 +1364,7 @@ export function FixedDialog({
         // Kira alanları (rentSaveFields): resmi kira yalnız kira bölümünde (başka bölüme taşınınca silinir); ev sahibi türü
         // kalemin KDV seçimini ve kayıtlı resmi kirayı ezmez (şirkette motor resmi kirayı saymaz). Yabancı para birimli
         // şubede gönderilmez (alanlar sorulmaz; eylem reddeder)
-        ...(yabanci ? {} : rentSaveFields({ section: f.section, landlord: f.landlord, vatRate: f.vatRate, official, basis: f.basis })),
+        ...(yabanci ? {} : rentSaveFields({ section: f.section, landlord: f.landlord, vatRate: f.vatRate, official, basis: officialBasis })),
         // Stopaj yalnız değiştiyse gider (eski kaydın "yok"u yerinde kalır)
         ...(!yabanci && f.withholding !== initialWithholding(row) ? { taxWithholding: f.withholding || null } : {}),
         prorate,
@@ -1644,7 +1651,7 @@ export function FixedDialog({
           />
         ) : null}
 
-        {f.section === "kira" && landlordType !== "sirket" && !yabanci ? (
+        {resmiSorulur ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field
               label={soz.resmiKiraAylik}
