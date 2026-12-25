@@ -32,28 +32,37 @@ export function satirdakiFark(belge: SatirBelgesi, x: Satir): number | null {
 // ---------------------------------------------------------------- Sıfırın altındaki stok
 
 /**
- * Beklenen miktarı sıfırın altındaki sayılmayan satırın notu:
+ * Beklenen miktarı sıfırın altındaki sayılmayan satırın notu. `stok` panelin sakladığı bugünkü stok, bilinmiyorsa null; `say`:
+ * ürünün sayılması da söylenir (ilk iki türde hep söylenir):
  * - `simdi`: sayılmadan satılmış, stok eksi görünüyor: bugünkü stok eksi, ya da belge incelemede ve sonuçtan yeni stok yok;
- * - `deneme`: belge denemede girilmiş, deneme bitmiş; eksi deneme döneminden. `stok` panelin sakladığı bugünkü stok, bilinmiyorsa null;
+ * - `sayilmisti`: aynısı, ama ürün önceki bir sayımda sayılmış: nedeni bilinmez, yazılmaz;
+ * - `deneme`: belge denemede girilmiş, deneme bitmiş; eksi deneme döneminden;
+ * - `denemeydi`: aynısı, ama bugünkü stok da eksi: denemenin satışı silindiğinden bugünkü eksi denemeden değildir;
  * - `duzeldi`: bugünkü stok artık eksi değil, kapanmış belgede bilinmiyor (null) ya da ürün sonra sayıldı (bugünkü eksi o sayımdan
- *   sonraki satıştandır): cümle geçmiş zamanla
+ *   sonraki satıştandır): cümle geçmiş zamanla. Değiştirme stoğu düzeltmez: yeni stok bilinmiyorsa sayılması yine söylenir
  */
-export type EksiNotu = { tur: "simdi" } | { tur: "deneme" | "duzeldi"; stok: number | null };
+export type EksiNotu = { tur: "simdi" | "sayilmisti" } | { tur: "deneme"; stok: number | null } | { tur: "denemeydi" | "duzeldi"; stok: number | null; say: boolean };
 
-/** Kasanın sonucundan sonra bilinenler */
+/** Kasanın sonucundan sonra bilinenler ve ürünün önceki sayımları */
 export interface SonrakiStok {
   /** Ürünün bu yerdeki bugünkü stoğu; panelde saklı değilse ya da saklanan, sonuçtan eskiyse null */
   stok: number | null;
   /** Ürün aynı yerde, sonuçtan sonra uygulanan bir sayımda sayıldı */
   sonraSayildi: boolean;
+  /** Ürün aynı yerde, bu belgeden önceki uygulanmış bir sayımda sayıldı */
+  onceSayildi: boolean;
+  /** Belge denemede kaldı (gerçek olmadı), kasa ise artık denemede değil: denemenin stoğu bugünkü stok değildir */
+  denemeGecti: boolean;
 }
 
 /** Not gerekmiyorsa null */
-export function eksiNotu(belge: SatirBelgesi & { gercekOldu: boolean }, x: Satir, { stok, sonraSayildi }: SonrakiStok): EksiNotu | null {
+export function eksiNotu(belge: SatirBelgesi & { gercekOldu: boolean }, x: Satir, { stok, sonraSayildi, onceSayildi, denemeGecti }: SonrakiStok): EksiNotu | null {
   if (!x.sayilmadi || (x.beklenen ?? 0) >= 0 || sifirlandi(belge, x)) return null;
-  if (belge.gercekOldu) return { tur: "deneme", stok };
+  if (belge.gercekOldu) return stok !== null && stok < 0 ? { tur: "denemeydi", stok, say: !sonraSayildi } : { tur: "deneme", stok };
+  if (denemeGecti) return { tur: "duzeldi", stok: null, say: false };
   const eksi = stok === null ? belge.durum === "incelemede" : stok < 0;
-  return eksi && !sonraSayildi ? { tur: "simdi" } : { tur: "duzeldi", stok };
+  if (eksi && !sonraSayildi) return { tur: onceSayildi ? "sayilmisti" : "simdi" };
+  return { tur: "duzeldi", stok, say: stok === null && !sonraSayildi };
 }
 
 // ---------------------------------------------------------------- Başka sayımda okutulmuş
@@ -106,6 +115,8 @@ export interface SatirNotu {
   eksi: EksiNotu | null;
   /** Ürünün okutulduğu başka sayımlar */
   baska: BaskaSayim[];
+  /** Mağazanın deposu var: stok belgenin yerinin payıdır, eksinin cümlesi "burada" der */
+  burada: boolean;
 }
 
 // ---------------------------------------------------------------- İptal penceresi

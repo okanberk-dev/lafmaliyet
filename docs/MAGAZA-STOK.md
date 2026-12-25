@@ -575,7 +575,7 @@ bitirmeden önce okutanlara sorun." O okutmalar bağlantı gelince geç okutma o
 `cihaz_adi`, `son_temas`, `kuyrukta`); birincil anahtar (belge, cihaz, kişi): aynı telefonu iki hesap kullanırsa iki satır.
 Her gönderim satırı günceller (aynı işlemde); okutma sayısı okutmalardan sayılır.
 
-**Depo bölümleri** (§16). Bitir penceresi hiç okutulmayan bölümlerin yalnız adını yazar (stok yok, sayım kör kalır). Onay kartı
+**Depo bölümleri** (§16). Bitir penceresi bu sayımda okutulmayan bölümlerin yalnız adını yazar (stok yok, sayım kör kalır). Onay kartı
 sıfırlanacak bölümleri ürün ve adediyle sayar ("Raf A2: 14 ürün, 31 adet sıfırlanacak"); "Bu bölümler gerçekten boş"
 işaretlenmeden **Onayla** kapalıdır.
 
@@ -598,15 +598,20 @@ ada göre); öbür süzgeçlerin sırası değişmedi. Telefonda (sm altı) kart
 `fark`, özetler, süzgeçlerin sayıları, onayın sonucu, kasaya giden belge ve işlem geçmişi değişmez; hiçbiri karar önermez.
 
 - **Fark.** Karar verilmemişken ve Değiştirme'de "—" (stok değişmeyecektir), Sıfırla'da kasanın sıfırladığı satırda uygulanan fark.
-- **Beklenen eksiyse** tek cümle: kasaya göre stok sıfırın altında; genelde satış, stok girilmeden önce yapılmıştır. Belge
-  denemede hesaplanıp deneme bittiyse eksinin deneme döneminden kaldığı ve şu anki stok yazılır. Şimdiki zaman ("sıfırın altında
+- **Beklenen eksiyse** kısa not: kasaya göre stok sıfırın altında. Neden olarak sayılmadan satıldığı ancak ürün aynı yerde daha önce
+  uygulanan hiçbir sayımda sayılmadıysa yazılır; sayıldıysa neden bilinmez, not yalnız durumu ve sayınca düzeleceğini söyler. Belge
+  denemede hesaplanıp deneme bittiyse eksinin deneme döneminden kaldığı ve şu anki stok yazılır. Şu anki stok da eksiyse o eksi gerçek
+  satıştandır (denemenin satışı silinmiştir): not "bu sayımdaki eksi deneme dönemindendi" der, stoğu yazar ve ürün aynı yerde sonra
+  sayılmadıysa sayınca düzeleceğini ekler. Şimdiki zaman ("sıfırın altında
   görünüyor") yalnız saklanan stok hâlâ eksiyken, onay beklerken bir de sonuçtan yeni stok yokken kullanılır; öbür durumda "Bu
   sayımda stok sıfırın altındaydı". Ürün aynı yerde sonradan uygulanan bir sayımda sayıldıysa stok yeniden eksi olsa da böyle yazar:
-  bugünkü eksi o sayımdan sonraki satıştandır. Saklanan stok ancak kasanın sonucundan yeniyse kullanılır: özet sonuçtan sonra
+  bugünkü eksi o sayımdan sonraki satıştandır. Değiştirme stoğu düzeltmez: belge kapanıp yeni stok bilinmiyorken geçmiş zamana
+  "sayınca düzelir" eklenir; stok sıfır ya da üstündeyse, ürün sonra sayıldıysa ya da belge gerçek olmadan denemesi geride kaldıysa
+  eklenmez. Saklanan stok ancak kasanın sonucundan yeniyse kullanılır: özet sonuçtan sonra
   alınmıştır ya da ürünün stoğunu sonra uygulanan bir belge (mal kabul, sayım) yenilemiştir. Stok
   kasanın son özetinden okunur (sayımın yerinde; deneme sürerken denemenin belgesinde denemenin özetinden); özet yoksa ya da ürün
-  özette yoksa sayı yazılmaz. Ürün başka bir yerin sayımında da okutulduysa cümle bu yerin stoğunu anlattığını söyler ("buradaki
-  stok").
+  özette yoksa sayı yazılmaz. Mağazanın deposu varsa cümle, unutulan okutmanınki gibi, bu yerin stoğunu anlattığını söyler ("buradaki
+  stok"); başka yerde sayım yapılmış olması gerekmez.
 - **Başka sayımda okutulduysa** hangisinde, kaç adet ve bağlantısı: iptal edilen ("stoğa girmedi"), geri çekilen, süren ya da
   sayılmış sayım; yenisi önce, en çok iki. Şubenin bütün yerlerine bakılır: belgenin yerindeki (aynı depo ya da Mağaza) son 20 ve öbür
   yerlerdeki son 20 sayım; yer başkaysa adı yazılır ("Sayım #11 (Arka depo): 30 adet sayıldı"). Geri alınan okutma düşülür.

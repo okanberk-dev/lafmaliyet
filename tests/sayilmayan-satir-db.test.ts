@@ -215,14 +215,14 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     await incelemeye(D, [["tabak", 4]], []);
     await uygula(D, "degistirme");
     await ozetYaz(true, [["tabak", 4]]);
-    assert.deepEqual(await notu(), { tur: "duzeldi", stok: 4 });
+    assert.deepEqual(await notu(), { tur: "duzeldi", stok: 4, say: false });
     const { hucre } = satirOku((await ekran(C)).html, "tabak");
     assert.match(hucre, /Stock was below zero at this count\. Stock now: 4/);
     assert.ok(hucre.includes(`Counted in Count #${D}: 4 pcs.`), hucre);
     // Deneme özeti yoksa gerçek özet denemenin belgesine yazılmaz: sayı da şimdiki zaman da yok
     await o.db.delete(s.magazaStokOzetleri);
     await ozetYaz(false, [["tabak", -3]]);
-    assert.deepEqual(await notu(), { tur: "duzeldi", stok: null });
+    assert.deepEqual(await notu(), { tur: "duzeldi", stok: null, say: false });
   });
 
   test("sıfırın altı, onay beklerken: kasanın sonucundan sonra stok düzeldiyse şimdiki zamanla yazılmaz; sonuçtan eski stok hiçbir şey kanıtlamaz", async () => {
@@ -236,14 +236,14 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     await malKabul("tava", 3, 3);
     assert.deepEqual(await notu(C), { tur: "simdi" }, "başka ürünün belgesi bu ürünün stoğunu yenilemez");
     await malKabul("havlu", 10, 9);
-    assert.deepEqual(await notu(C), { tur: "duzeldi", stok: 9 });
+    assert.deepEqual(await notu(C), { tur: "duzeldi", stok: 9, say: false });
     assert.match(satirOku((await ekran(C)).html, "havlu").hucre, /Stock was below zero at this count\. Stock now: 9/);
     assert.deepEqual(await notu(C, "tabak"), { tur: "simdi" });
     await uygula(C, "degistirme", false);
-    assert.deepEqual(await notu(C), { tur: "duzeldi", stok: 9 }, "onaydan sonra aynı cümle");
-    assert.deepEqual(await notu(C, "tabak"), { tur: "duzeldi", stok: null }, "kapanınca da eski özet bugünkü stok diye yazılmaz");
+    assert.deepEqual(await notu(C), { tur: "duzeldi", stok: 9, say: false }, "onaydan sonra aynı cümle");
+    assert.deepEqual(await notu(C, "tabak"), { tur: "duzeldi", stok: null, say: true }, "kapanınca da eski özet bugünkü stok diye yazılmaz");
     await ozetYaz(false, [["havlu", 9], ["tabak", 2], ["tava", 3]]);
-    assert.deepEqual(await notu(C, "tabak"), { tur: "duzeldi", stok: 2 });
+    assert.deepEqual(await notu(C, "tabak"), { tur: "duzeldi", stok: 2, say: false });
   });
 
   test("sıfırın altı: ürün sonraki sayımda sayılıp yeniden eksiye düştüyse 'sayılmadan satıldı' yazmaz; başka yerin sayımı bunu değiştirmez", async () => {
@@ -267,7 +267,83 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     assert.deepEqual(await notu(C), { tur: "simdi" }, "uygulanmamış sayım stoğu değiştirmez");
     await uygula(D, "degistirme", false);
     await ozetYaz(false, [["havlu", -2]]);
-    assert.deepEqual(await notu(C), { tur: "duzeldi", stok: -2 });
+    assert.deepEqual(await notu(C), { tur: "duzeldi", stok: -2, say: false });
+  });
+
+  test("sıfırın altı: önceki sayımda sayılmış üründe neden yazılmaz, onay beklerken de onaydan sonra da; başka yerin ve iptal edilen sayımın sayımı nedeni kaldırmaz", async () => {
+    const ilk = await ac();
+    await okut(ilk, ["havlu", 3]);
+    await incelemeye(ilk, [["havlu", 3]], [], false);
+    await uygula(ilk, "degistirme", false, [["havlu", 3]]);
+    const iptal = await ac();
+    await okut(iptal, ["tabak", 4]);
+    await b.belgeyiIptalEt(kim.mudur, iptal, "Yeniden sayılacak", o.db);
+    const C = await ac();
+    await okut(C, ["kase", 5]);
+    await incelemeye(C, [["kase", 5]], [["havlu", -2], ["tabak", -1]], false);
+    const bak = async (an: string) => {
+      for (const dil of DILLER) {
+        const { html } = await ekran(C, dil);
+        const { hucre } = satirOku(html, "havlu");
+        assert.ok(hucre.includes(dil === "tr" ? `Stok sıfırın altında görünüyor. Sayınca düzelir. Sayım #${ilk}: 3 adet sayıldı.` : `The stock shows below zero. Count it to put it right. Counted in Count #${ilk}: 3 pcs.`), `${an}: ${hucre}`);
+        assert.doesNotMatch(hucre, /Sayılmadan satıl|Sold before/, an);
+        assert.match(satirOku(html, "tabak").hucre, dil === "tr" ? /Sayılmadan satıldığı için/ : /Sold before it was counted,/, an);
+      }
+    };
+    await bak("onay beklerken");
+    await uygula(C, "degistirme", false);
+    await ozetYaz(false, [["havlu", -2], ["tabak", -1], ["kase", 5]]);
+    await bak("uygulandıktan sonra");
+    // Deponun sayımı Mağaza'nın satırındaki nedeni değiştirmez
+    const [depo] = await o.db.insert(s.magazaDepolari).values({ branchId: N, ad: "Shed" }).returning({ id: s.magazaDepolari.id });
+    await o.db.update(s.magazaStokBelgeleri).set({ depoId: depo.id }).where(eq(s.magazaStokBelgeleri.id, ilk));
+    assert.match(satirOku((await ekran(C)).html, "havlu").hucre, /Sold before it was counted here, so the stock here shows below zero/);
+  });
+
+  test("sıfırın altı: deposu olan mağazada stok bu yerin payıdır ve öyle yazılır, başka yerde hiç sayım olmasa da", async () => {
+    const [depo] = await o.db.insert(s.magazaDepolari).values({ branchId: N, ad: "Store room" }).returning({ id: s.magazaDepolari.id });
+    const C = await ac();
+    await okut(C, ["kase", 5]);
+    await incelemeye(C, [["kase", 5]], [["havlu", -1], ["tabak", -1]], false);
+    await uygula(C, "degistirme", false);
+    await ozetYaz(false, [["havlu", 10], ["tabak", 10], ["kase", 5]]);
+    await o.db.update(s.magazaStokOzetleri).set({ depoBakiyeleri: [[depo.id, urun.tabak, 9], [depo.id, urun.havlu, 11]] });
+    const { html } = await ekran(C);
+    assert.match(satirOku(html, "tabak").hucre, /Stock was below zero at this count\. Stock here now: 1/);
+    assert.match(satirOku(html, "havlu").hucre, /Sold before it was counted here, so the stock here shows below zero\. Count it here to put it right\./);
+  });
+
+  test("sıfırın altı: deneme bittikten sonraki gerçek satışın eksisi denemeden kalmış gibi yazılmaz; sayılması söylenir, sonra sayıldıysa söylenmez", async () => {
+    const { C } = await senaryo();
+    await ozetYaz(false, [["havlu", -3], ["tabak", 0], ["bardak", 0], ["tava", 3], ["kase", 5]]);
+    for (const dil of DILLER) {
+      const { html } = await ekran(C, dil);
+      assert.match(satirOku(html, "havlu").hucre, dil === "tr" ? /Bu sayımdaki eksi deneme dönemindendi\. Şu anki stok: −3\. Sayınca düzelir\./ : /At this count the minus was from the trial period\. Stock now: −3\. Count it to put it right\./);
+      assert.match(satirOku(html, "tabak").hucre, dil === "tr" ? /Eksi, deneme döneminden kaldı\. Şu anki stok: 0/ : /The minus is from the trial period\. Stock now: 0/);
+    }
+    const D = await ac();
+    await okut(D, ["havlu", 4]);
+    await incelemeye(D, [["havlu", 4]], [], false);
+    await uygula(D, "degistirme", false);
+    await ozetYaz(false, [["havlu", -1]]);
+    const { hucre } = satirOku((await ekran(C)).html, "havlu");
+    assert.match(hucre, /At this count the minus was from the trial period\. Stock now: −1/);
+    assert.doesNotMatch(hucre, /Count it to put it right/);
+  });
+
+  test("sıfırın altı: Değiştirme ile onaylanınca da sayılması söylenir; denemesi gerçek olmadan geride kalan belgede söylenmez", async () => {
+    const C = await ac();
+    await okut(C, ["kase", 5]);
+    await incelemeye(C, [["kase", 5]], [["havlu", -3]]);
+    assert.match(satirOku((await ekran(C)).html, "havlu").hucre, /Sold before it was counted, so the stock shows below zero\. Count it to put it right\./);
+    await uygula(C, "degistirme");
+    for (const dil of DILLER) assert.match(satirOku((await ekran(C, dil)).html, "havlu").hucre, dil === "tr" ? /Bu sayımda stok sıfırın altındaydı\. Sayınca düzelir\./ : /Stock was below zero at this count\. Count it to put it right\./);
+    await ozetYaz(true, [["havlu", -3]]);
+    assert.match(satirOku((await ekran(C)).html, "havlu").hucre, /the stock shows below zero/);
+    await ozetYaz(false, [["tabak", 2]]);
+    const { hucre } = satirOku((await ekran(C)).html, "havlu");
+    assert.match(hucre, /Stock was below zero at this count\./);
+    assert.doesNotMatch(hucre, /shows below zero|Count it|Stock now/);
   });
 
   test("unutulan okutma: ürün sonra başka yerde sayıldıysa not durur ama hangi yerde sayılmadığını yazar", async () => {

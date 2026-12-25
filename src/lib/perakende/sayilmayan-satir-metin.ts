@@ -19,11 +19,14 @@ const sayilmadiTr = (yer?: string) => `o zamandan beri ${yer ? `burada (${yer}) 
 
 export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
   tr: {
-    /** `burada`: ürün başka yerin sayımında da okutulmuş; stok bu yerin stoğudur */
+    /** Not = durum cümlesi, biliniyorsa stok, gerekiyorsa `say`. `burada`: mağazanın deposu var, stok bu yerin stoğudur */
     eksi: {
-      simdi: (burada: boolean): string => (burada ? "Burada sayılmadan satıldığı için buradaki stok sıfırın altında görünüyor. Burada sayınca düzelir." : "Sayılmadan satıldığı için stok sıfırın altında görünüyor. Sayınca düzelir."),
-      deneme: "Eksi, deneme döneminden kaldı.",
-      duzeldi: "Bu sayımda stok sıfırın altındaydı.",
+      simdi: (burada: boolean): string => (burada ? "Burada sayılmadan satıldığı için buradaki stok sıfırın altında görünüyor." : "Sayılmadan satıldığı için stok sıfırın altında görünüyor."),
+      sayilmisti: (burada: boolean): string => `${burada ? "Buradaki stok" : "Stok"} sıfırın altında görünüyor.`,
+      deneme: (): string => "Eksi, deneme döneminden kaldı.",
+      denemeydi: (): string => "Bu sayımdaki eksi deneme dönemindendi.",
+      duzeldi: (): string => "Bu sayımda stok sıfırın altındaydı.",
+      say: (burada: boolean): string => (burada ? "Burada sayınca düzelir." : "Sayınca düzelir."),
       stok: (n: number, burada: boolean) => `${burada ? "Buradaki stok şu an" : "Şu anki stok"}: ${stokYaz(n, "tr")}`,
     },
     /** `sayim`: "Sayım #2", başka yerdeyse "Sayım #2 (Arka depo)" */
@@ -61,9 +64,12 @@ export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
   },
   en: {
     eksi: {
-      simdi: (burada) => (burada ? "Sold before it was counted here, so the stock here shows below zero. Count it here to put it right." : "Sold before it was counted, so the stock shows below zero. Count it to put it right."),
-      deneme: "The minus is from the trial period.",
-      duzeldi: "Stock was below zero at this count.",
+      simdi: (burada) => (burada ? "Sold before it was counted here, so the stock here shows below zero." : "Sold before it was counted, so the stock shows below zero."),
+      sayilmisti: (burada) => `The stock ${burada ? "here " : ""}shows below zero.`,
+      deneme: () => "The minus is from the trial period.",
+      denemeydi: () => "At this count the minus was from the trial period.",
+      duzeldi: () => "Stock was below zero at this count.",
+      say: (burada) => `Count it ${burada ? "here " : ""}to put it right.`,
       stok: (n, burada) => `Stock ${burada ? "here " : ""}now: ${stokYaz(n, "en")}`,
     },
     baska: {

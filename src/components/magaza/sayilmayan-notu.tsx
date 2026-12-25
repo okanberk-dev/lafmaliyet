@@ -1,11 +1,10 @@
 import Link from "next/link";
 
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import type { EksiNotu } from "@/lib/perakende/sayilmayan-satir";
+import type { EksiNotu, SatirNotu } from "@/lib/perakende/sayilmayan-satir";
 import { sayilmayanSatirMetni } from "@/lib/perakende/sayilmayan-satir-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
-import type { SatirNotu } from "@/lib/perakende/sayilmayan-satir";
 
 /** Fark listesinde sayılmayan ürünün açıklaması (docs/MAGAZA-STOK.md › Sayılmayan ürünün satırı); söylenecek bir şey yoksa çizilmez */
 export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: SubeDili }) {
@@ -14,7 +13,7 @@ export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: 
   const sm = sayimMetinleri(dil);
   return (
     <>
-      {not.eksi ? <Eksi not={not.eksi} dil={dil} burada={not.baska.some((x) => x.yer !== undefined)} /> : null}
+      {not.eksi ? <Eksi not={not.eksi} dil={dil} burada={not.burada} /> : null}
       {not.baska.map((x) => (
         <Link
           key={x.id}
@@ -31,11 +30,11 @@ export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: 
 
 function Eksi({ not, dil, burada }: { not: EksiNotu; dil: SubeDili; burada: boolean }) {
   const m = sayilmayanSatirMetni(dil).eksi;
-  const stok = not.tur === "simdi" ? null : not.stok;
+  const stok = "stok" in not && not.stok !== null ? m.stok(not.stok, burada) : null;
+  const say = not.tur === "simdi" || not.tur === "sayilmisti" || (not.tur !== "deneme" && not.say) ? m.say(burada) : null;
   return (
     <p className="text-xs text-ink-soft" data-eksi-notu={not.tur}>
-      {not.tur === "simdi" ? m.simdi(burada) : m[not.tur]}
-      {stok === null ? null : ` ${m.stok(stok, burada)}`}
+      {[m[not.tur](burada), stok && say ? `${stok}.` : stok, say].filter(Boolean).join(" ")}
     </p>
   );
 }
