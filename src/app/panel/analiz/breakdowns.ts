@@ -1,14 +1,18 @@
 // Senaryo simülatörü kartlarının dökümü (karta dokununca açılan pencere). Saf fonksiyonlar: kaydırıcılar değiştikçe
 // tarayıcıda yeniden kurulur, pencere kartın o anki rakamını gösterir. Kartlar da rakamlarını buradaki hesaplardan
 // alır (zarar etmemek için gereken zam / satış, hedef kâr için günlük ciro); kart ile döküm ayrışmaz.
-// Testleri tests/analiz-dokum.test.ts.
+// `dil` yalnız yazıyı seçer: satırlar, sıra, tutarlar ve bağlantılar iki dilde aynıdır.
+// Testleri tests/analiz-dokum.test.ts, tests/dil-analiz.test.ts.
 
 import { withRemainder, type BreakdownGroup, type BreakdownRow } from "@/lib/breakdown";
 import { fixedMonthly, type Model } from "@/lib/calc/engine";
 import { breakEvenOf, dashboard, expensePlanSub, listDaysText, listShareFactor, type applyScenario, type ScenarioBase } from "@/lib/calc/insights";
-import { BREAK_EVEN_STANDARD_MONTHLY_LABEL } from "@/lib/calc/break-even-label";
 import type { FixedExpense } from "@/lib/calc/types";
-import { money, num, pct, tl } from "@/lib/format";
+import { basabasMetin } from "@/lib/basabas-metin";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
+
+import { analizMetin } from "./analiz-metin";
 
 /** Senaryonun bir yanı (şu an ya da senaryo): `applyScenario`ın sonucu */
 export type ScenarioSide = ReturnType<typeof applyScenario>["base"];
@@ -16,7 +20,7 @@ export type ScenarioSide = ReturnType<typeof applyScenario>["base"];
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 /** Tutar farkı: +1.200 ₺, -800 ₺ */
-const signedTl = (v: number) => `${v > 0 ? "+" : ""}${tl(v)}`;
+export const signedTl = (v: number, dil: Dil = "tr") => `${v > 0 ? "+" : ""}${bicim(dil).tl(v)}`;
 /** Alt satırın parçaları "·" ile; boş parça düşer */
 const join = (...xs: (string | undefined)[]) => xs.filter(Boolean).join(" · ") || undefined;
 /** Yazılı değerli bilgi satırı (tutarı 0 olsa da görünür) */
@@ -32,10 +36,12 @@ const info = (key: string, label: string, amount: number | null, display: string
 /* ───────────────────────── Sabit giderlerin kalemleri (sunucu) ───────────────────────── */
 
 /** Dönemi ayın olmayan kalemin aylığa çevrilişi (Sabit giderler sayfasıyla aynı) */
-function periodText(fe: Pick<FixedExpense, "period" | "amount">, acikGun: number): string | undefined {
-  if (fe.period === "gunluk") return `Günlük ${money(fe.amount)} × ${num(acikGun)} açık gün`;
-  if (fe.period === "haftalik") return `Haftalık ${money(fe.amount)} × 52 ÷ 12`;
-  if (fe.period === "yillik") return `Yıllık ${money(fe.amount)} ÷ 12`;
+function periodText(fe: Pick<FixedExpense, "period" | "amount">, acikGun: number, dil: Dil): string | undefined {
+  const soz = analizMetin(dil);
+  const { money, num } = bicim(dil);
+  if (fe.period === "gunluk") return soz.gunlukAcikGun(money(fe.amount), num(acikGun));
+  if (fe.period === "haftalik") return soz.haftalik(money(fe.amount));
+  if (fe.period === "yillik") return soz.yillik(money(fe.amount));
   return undefined;
 }
 
@@ -47,19 +53,21 @@ const pnlHref = (month: string) => `/panel/gelir-gider?yil=${month.slice(0, 4)}&
  * harcamalar ve bu aya özel Gelir-gider satırları. Toplam `scenarioBase(model, month).fixed` (fark olursa "Diğer").
  * Sunucuda kurulur, senaryo kartlarına hazır gelir.
  */
-export function scenarioFixedItems(model: Model, month: string): BreakdownRow[] {
-  const d = dashboard(model, month);
+export function scenarioFixedItems(model: Model, month: string, dil: Dil = "tr"): BreakdownRow[] {
+  const soz = analizMetin(dil);
+  const { num } = bicim(dil);
+  const d = dashboard(model, month, undefined, dil);
   const f = d.theoretical?.fixedBreakdown ?? d.fixedMonth;
   const k = listShareFactor(f);
-  const share = f.listShare ? ` · ${listDaysText(f.listShare)} payı` : "";
+  const share = f.listShare ? soz.payi(listDaysText(f.listShare, dil)) : "";
   const p = model.personnelFor(month);
   const personnel = f.lines.filter((l) => l.key.startsWith("personnel:"));
   const rows: BreakdownRow[] = [];
   if (personnel.length) {
     rows.push({
       key: "personel",
-      label: "Personel (maaş + SGK)",
-      sub: `${num(p.rows.length)} kişi${share}`,
+      label: soz.personelMaasSgk,
+      sub: soz.kisi(num(p.rows.length), share),
       amount: sum(personnel.map((l) => l.value)) * k,
       href: "/panel/personel",
     });
@@ -67,43 +75,45 @@ export function scenarioFixedItems(model: Model, month: string): BreakdownRow[] 
   for (const l of f.lines) {
     if (l.key.startsWith("personnel:") || !(Math.abs(l.value) >= 0.005)) continue;
     const href = l.key.startsWith("expense:") ? `/panel/harcamalar?ay=${month}` : l.key.startsWith("fixed:") ? "/panel/giderler" : pnlHref(month);
-    const sub = l.key.startsWith("expense:") ? "Aylık harcamalar" : l.overridden ? "Gelir-gider'de düzeltildi" : undefined;
+    const sub = l.key.startsWith("expense:") ? soz.aylikHarcamalar : l.overridden ? soz.gelirGiderDeDuzeltildi : undefined;
     rows.push({ key: l.key, label: l.label, ...(sub || share ? { sub: `${sub ?? ""}${share}`.replace(/^ · /, "") } : {}), amount: l.value * k, href });
   }
-  for (const r of f.manualRows) rows.push({ key: r.key, label: r.label, sub: `Gelir-gider, bu aya özel${share}`, amount: r.amount * k, href: pnlHref(month) });
-  return withRemainder(rows, f.total, "Diğer", "fixed:other");
+  for (const r of f.manualRows) rows.push({ key: r.key, label: r.label, sub: soz.gelirGiderBuAya(share), amount: r.amount * k, href: pnlHref(month) });
+  return withRemainder(rows, f.total, soz.diger, "fixed:other");
 }
 
 /**
  * Başabaşın sabit gideri kalem kalem (breakEvenOf): o ay çalışan personel, o ay geçerli sabit gider kalemleri (standart
  * ay tutarı) ve her ay girilen harcamalar. Toplam `scenarioBase(model, month).breakEvenFixed` (fark olursa "Diğer").
  */
-export function scenarioBreakEvenItems(model: Model, month: string): BreakdownRow[] {
+export function scenarioBreakEvenItems(model: Model, month: string, dil: Dil = "tr"): BreakdownRow[] {
+  const soz = analizMetin(dil);
+  const { num, tl } = bicim(dil);
   const st = model.settings;
   const p = model.personnelFor(month);
   const be = breakEvenOf(model, month);
   const rows: BreakdownRow[] = [
     {
       key: "personel",
-      label: "Personel (işveren maliyeti)",
-      sub: `${num(p.rows.length)} kişi · net maaşlar ${tl(p.net)}`,
+      label: soz.personelIsverenMaliyeti,
+      sub: soz.kisiNetMaaslar(num(p.rows.length), tl(p.net)),
       amount: p.total,
       href: "/panel/personel",
     },
     // Şube seçiliyken işletme geneli kalemler başabaşa girmez (model.fixedOwnInMonth)
     ...model.fixedOwnInMonth(month).map((fe) => {
-      const sub = periodText(fe, st.acikGun);
+      const sub = periodText(fe, st.acikGun, dil);
       return { key: `fixed:${fe.id}`, label: fe.name, ...(sub ? { sub } : {}), amount: fixedMonthly(fe, st), href: "/panel/giderler" };
     }),
     ...be.expenses.map((x) => ({
       key: `expense:${x.cat.id}`,
       label: x.cat.name,
-      sub: `Aylık harcamalar · ${expensePlanSub(x)}`,
+      sub: soz.aylikHarcamalar2(expensePlanSub(x, dil)),
       amount: x.amount,
       href: `/panel/harcamalar?ay=${x.from}`,
     })),
   ];
-  return withRemainder(rows, be.fixed, "Diğer", "fixed:other");
+  return withRemainder(rows, be.fixed, soz.diger, "fixed:other");
 }
 
 /* ───────────────────────── Kartların rakamları ───────────────────────── */
@@ -154,17 +164,19 @@ interface Sides {
 }
 
 /** Brüt kâr oranı satırı: brüt kâr ÷ ciro (KDV dahil) */
-function ratioRow({ b, s, dirty }: Sides): BreakdownRow {
+function ratioRow({ b, s, dirty }: Sides, dil: Dil): BreakdownRow {
+  const soz = analizMetin(dil);
+  const { pct, tl } = bicim(dil);
   const ok = s.grossRatio > 0;
   return info(
     "ratio",
-    "Brüt kâr oranı",
+    soz.brutKarOrani,
     s.grossRatio,
     pct(s.grossRatio, 1),
     join(
-      `Brüt kâr ${tl(s.gross)} ÷ ciro ${tl(s.revenue)} (KDV dahil)`,
-      dirty ? `şu an ${pct(b.grossRatio, 1)}` : undefined,
-      ok ? undefined : "sıfır ya da eksi",
+      soz.brutKarCiroKdv(tl(s.gross), tl(s.revenue)),
+      dirty ? soz.suAnIc(pct(b.grossRatio, 1)) : undefined,
+      ok ? undefined : soz.sifirYaDaEksi,
     ),
     ok ? undefined : "bad",
   );
@@ -174,71 +186,75 @@ function ratioRow({ b, s, dirty }: Sides): BreakdownRow {
  * Başabaşın sabit gider satırları: standart aylık sabit gider + her ay girilen harcamalar (senaryodaki değişim varsa
  * şu anki tutar ve değişim alt satırda), varsa online brüt kâr ve kasanın karşılayacağı kalan
  */
-function fixedRows({ b, s, extraFixed }: Sides): BreakdownRow[] {
+function fixedRows({ b, s, extraFixed }: Sides, dil: Dil): BreakdownRow[] {
+  const soz = analizMetin(dil);
+  const { tl } = bicim(dil);
   const rows = [
     info(
       "fixed",
-      "Aylık sabit giderler",
+      soz.aylikSabitGiderler,
       s.breakEvenFixed,
       tl(s.breakEvenFixed),
-      extraFixed ? `Şu an ${tl(b.breakEvenFixed)}, senaryoda ${signedTl(extraFixed)}` : "Personel dahil, standart ay; her ay girilen harcamalar dahil",
+      extraFixed ? soz.suAnSenaryoda(tl(b.breakEvenFixed), signedTl(extraFixed, dil)) : soz.personelDahilStandartAy,
     ),
   ];
   if (s.onlineCover) {
-    rows.push(info("online", "laffogato.net online brüt kârı", s.onlineCover, tl(s.onlineCover), "Son kapanmış online ay; sabit giderden düşülür (Genel bakış'taki gibi)"));
-    rows.push(info("cover", "Kasanın karşılayacağı", s.toCover, tl(s.toCover), "Sabit giderler − online brüt kâr"));
+    rows.push(info("online", soz.laffogatoNetOnlineBrut, s.onlineCover, tl(s.onlineCover), soz.sonKapanmisOnlineAy));
+    rows.push(info("cover", soz.kasaninKarsilayacagi, s.toCover, tl(s.toCover), soz.sabitGiderlerOnlineBrut));
   }
   return rows;
 }
 
-/** Brüt kâr oranı sıfır ya da eksiyse aylık ciro hesaplanamaz */
-const NO_RATIO = "Brüt kâr oranı sıfır ya da eksi: hesaplanamaz";
-
-const daysRow = (acikGun: number) => info("days", "Ayda açık gün", acikGun, `${num(acikGun)} gün`, "Şube ayarları'ndaki açık gün sayısı (Çalışma takvimi)");
+function daysRow(acikGun: number, dil: Dil): BreakdownRow {
+  const soz = analizMetin(dil);
+  return info("days", soz.aydaAcikGun, acikGun, soz.gun(bicim(dil).num(acikGun)), soz.subeAyarlariNdakiAcik);
+}
 
 /**
  * Aylık net kâr / zarar: brüt kâr (net satış − malzeme − komisyon), indirimler ve sabit giderler kalem kalem. Satırlar
  * kartın rakamını tutar (gelir artı, giderler eksi; verilen sırayla).
  */
-export function profitGroups(o: Sides & { fixedItems: BreakdownRow[]; month: string }): BreakdownGroup[] {
+export function profitGroups(o: Sides & { fixedItems: BreakdownRow[]; month: string }, dil: Dil = "tr"): BreakdownGroup[] {
+  const soz = analizMetin(dil);
+  const { pct, tl } = bicim(dil);
   const { b, s, dirty } = o;
-  const was = (v: number) => (dirty ? `şu an ${tl(v)}` : undefined);
+  const was = (v: number) => (dirty ? soz.suAnIc(tl(v)) : undefined);
   // Sabit gider kalemleri şu anki ayın tutarıyla (senaryo onları değiştirmez), en büyüğü önce; değişim ayrı kalem
   const fixed = withRemainder(
     [...o.fixedItems].sort((x, y) => y.amount - x.amount || x.label.localeCompare(y.label, "tr")).map((r) => ({ ...r, amount: -r.amount })),
     -b.fixed,
-    "Diğer",
+    soz.diger,
     "fixed:other",
   );
   // laffogato.net online brüt kârı: Genel bakış'taki net kârın parçası; kaydırıcılar değiştirmez
   const online: BreakdownRow[] = s.online
-    ? [{ key: "online", label: "laffogato.net online brüt kârı", sub: "Reçeteye göre; senaryo değiştirmez", amount: s.online, href: pnlHref(o.month) }]
+    ? [{ key: "online", label: soz.laffogatoNetOnlineBrut, sub: soz.receteyeGoreSenaryoDegistirmez, amount: s.online, href: pnlHref(o.month) }]
     : [];
   return [
     {
       key: "brut",
-      label: "Brüt kâr",
+      label: soz.brutKar,
       rows: [
         {
           key: "net",
-          label: "Net satış (KDV hariç)",
-          sub: join(`Ciro ${tl(s.revenue)} (KDV dahil)`, was(b.net)),
+          label: soz.netSatisKdvHaric,
+          sub: join(soz.ciroKdvDahil(tl(s.revenue)), was(b.net)),
           amount: s.net,
           href: `/panel/satislar?ay=${o.month}`,
         },
-        { key: "material", label: "Malzeme + ambalaj", sub: join("Reçetelere göre", was(b.material)), amount: -s.material },
-        { key: "commission", label: "POS komisyonu", ...(dirty ? { sub: was(b.commission) } : {}), amount: -s.commission },
+        { key: "material", label: soz.malzemeAmbalaj, sub: join(soz.recetelereGore, was(b.material)), amount: -s.material },
+        { key: "commission", label: soz.posKomisyonu, ...(dirty ? { sub: was(b.commission) } : {}), amount: -s.commission },
       ],
     },
-    ...(online.length ? [{ key: "online", label: "Online satış", rows: online }] : []),
+    ...(online.length ? [{ key: "online", label: soz.onlineSatis, rows: online }] : []),
     {
       key: "indirim",
-      label: "İndirimler",
-      rows: [{ key: "discounts", label: "Yönetici indirimleri (KDV hariç)", ...(dirty ? { sub: was(b.discountsNet) } : {}), amount: -s.discountsNet }],
+      label: soz.indirimler,
+      rows: [{ key: "discounts", label: soz.yoneticiIndirimleriKdvHaric, ...(dirty ? { sub: was(b.discountsNet) } : {}), amount: -s.discountsNet }],
     },
     {
       key: "sabit",
-      label: "Sabit giderler",
+      label: soz.sabitGiderler,
       // Aylık değişimin tabanın dönemine düşen payı (yarım listede yarısı; applyScenario)
       rows: [
         ...fixed,
@@ -246,8 +262,8 @@ export function profitGroups(o: Sides & { fixedItems: BreakdownRow[]; month: str
           ? [
               {
                 key: "extra",
-                label: "Senaryo: sabit gider değişimi",
-                ...(b.period ? { sub: `Aylık ${signedTl(o.extraFixed)}; ${b.period} payı (${pct(b.fixedShare, 0)})` } : {}),
+                label: soz.senaryoSabitGiderDegisimi,
+                ...(b.period ? { sub: soz.aylikPayi(signedTl(o.extraFixed, dil), b.period, pct(b.fixedShare, 0)) } : {}),
                 amount: -o.extraFixed * b.fixedShare,
               },
             ]
@@ -258,7 +274,9 @@ export function profitGroups(o: Sides & { fixedItems: BreakdownRow[]; month: str
 }
 
 /** Olağan bir ayda günlük başabaş: sabit giderler ÷ brüt kâr oranı ÷ açık gün (girdiler ve ara sonuç) */
-export function breakEvenGroups(o: Sides & { acikGun: number; breakEvenItems?: BreakdownRow[] }): BreakdownGroup[] {
+export function breakEvenGroups(o: Sides & { acikGun: number; breakEvenItems?: BreakdownRow[] }, dil: Dil = "tr"): BreakdownGroup[] {
+  const soz = analizMetin(dil);
+  const { tl } = bicim(dil);
   const { s } = o;
   const monthly = s.grossRatio > 0 ? s.toCover / s.grossRatio : null;
   // Sabit giderler kalem kalem (şu anki ay; senaryodaki değişim ayrı kalem): Genel bakış'taki başabaş dökümüyle aynı kalemler
@@ -266,8 +284,8 @@ export function breakEvenGroups(o: Sides & { acikGun: number; breakEvenItems?: B
     ? [
         {
           key: "sabit",
-          label: "Aylık sabit giderler",
-          rows: [...o.breakEvenItems, ...(o.extraFixed ? [{ key: "extra", label: "Senaryo: sabit gider değişimi", amount: o.extraFixed }] : [])],
+          label: soz.aylikSabitGiderler,
+          rows: [...o.breakEvenItems, ...(o.extraFixed ? [{ key: "extra", label: soz.senaryoSabitGiderDegisimi, amount: o.extraFixed }] : [])],
         },
       ]
     : [];
@@ -275,19 +293,21 @@ export function breakEvenGroups(o: Sides & { acikGun: number; breakEvenItems?: B
     ...items,
     {
       key: "hesap",
-      ...(items.length ? { label: "Hesap", noSubtotal: true } : {}),
+      ...(items.length ? { label: soz.hesap, noSubtotal: true } : {}),
       rows: [
-        ...fixedRows(o),
-        ratioRow(o),
-        info("monthly", BREAK_EVEN_STANDARD_MONTHLY_LABEL, monthly, tl(monthly), monthly === null ? NO_RATIO : s.onlineCover ? "Kasanın karşılayacağı ÷ brüt kâr oranı" : "Sabit giderler ÷ brüt kâr oranı"),
-        daysRow(o.acikGun),
+        ...fixedRows(o, dil),
+        ratioRow(o, dil),
+        info("monthly", basabasMetin(dil).olaganBirAydaBasabas, monthly, tl(monthly), monthly === null ? soz.brutKarOraniSifir : s.onlineCover ? soz.kasaninKarsilayacagiBrutKar : soz.sabitGiderlerBrutKar),
+        daysRow(o.acikGun, dil),
       ],
     },
   ];
 }
 
 /** Hedef kâr için günlük ciro: (sabit giderler + hedef kâr) ÷ brüt kâr oranı ÷ açık gün */
-export function targetGroups(o: Sides & { acikGun: number; target: number; targetValid: boolean }): BreakdownGroup[] {
+export function targetGroups(o: Sides & { acikGun: number; target: number; targetValid: boolean }, dil: Dil = "tr"): BreakdownGroup[] {
+  const soz = analizMetin(dil);
+  const { tl } = bicim(dil);
   const { s, target } = o;
   const need = s.toCover + target;
   const monthly = s.grossRatio > 0 ? need / s.grossRatio : null;
@@ -295,14 +315,14 @@ export function targetGroups(o: Sides & { acikGun: number; target: number; targe
     {
       key: "hesap",
       rows: [
-        ...fixedRows(o),
+        ...fixedRows(o, dil),
         o.targetValid
-          ? info("target", "Hedef aylık kâr", target, tl(target))
-          : info("target", "Hedef aylık kâr", target, tl(target), "Sayı okunamadı; 0 sayıldı", "warn"),
-        info("need", "Karşılanacak toplam", need, tl(need), s.onlineCover ? "Kasanın karşılayacağı + hedef kâr" : "Sabit giderler + hedef kâr"),
-        ratioRow(o),
-        info("monthly", "Gereken aylık ciro", monthly, tl(monthly), monthly === null ? NO_RATIO : "Karşılanacak toplam ÷ brüt kâr oranı"),
-        daysRow(o.acikGun),
+          ? info("target", soz.hedefAylikKar, target, tl(target))
+          : info("target", soz.hedefAylikKar, target, tl(target), soz.sayiOkunamadiSayildi, "warn"),
+        info("need", soz.karsilanacakToplam, need, tl(need), s.onlineCover ? soz.kasaninKarsilayacagiHedefKar : soz.sabitGiderlerHedefKar),
+        ratioRow(o, dil),
+        info("monthly", soz.gerekenAylikCiro, monthly, tl(monthly), monthly === null ? soz.brutKarOraniSifir : soz.karsilanacakToplamBrutKar),
+        daysRow(o.acikGun, dil),
       ],
     },
   ];
@@ -312,49 +332,51 @@ export function targetGroups(o: Sides & { acikGun: number; target: number; targe
  * Zarar etmemek için: şu anki ayın rakamları, gereken ortalama zamın ve satış artışının hesabı. Kaydırıcılardan
  * bağımsız (şu anki ay); toplam satırı yok, iki yol ayrı ayrı.
  */
-export function breakEvenNeedGroups(b: ScenarioSide): BreakdownGroup[] {
+export function breakEvenNeedGroups(b: ScenarioSide, dil: Dil = "tr"): BreakdownGroup[] {
+  const soz = analizMetin(dil);
+  const { pct, tl } = bicim(dil);
   const n = breakEvenNeeds(b);
   const amt = (key: string, label: string, v: number, sub?: string, tone?: BreakdownRow["tone"]) => info(key, label, v, tl(v), sub, tone);
   return [
     {
       key: "simdi",
-      label: "Şu anki ay (KDV hariç)",
+      label: soz.suAnkiAyKdv,
       noSubtotal: true,
       rows: [
-        amt("net", "Net satış", b.net),
-        amt("material", "Malzeme + ambalaj", b.material),
-        amt("commission", "POS komisyonu", b.commission),
-        amt("discounts", "Yönetici indirimleri", b.discountsNet),
-        amt("fixed", "Sabit giderler", b.fixed, "Bu ayın tutarları (Genel bakış'taki gibi)"),
-        ...(b.online ? [amt("online", "laffogato.net online brüt kârı", b.online, "Sabit giderin bir kısmını karşılar")] : []),
-        amt("profit", "Net kâr / zarar", b.profit, undefined, b.profit < 0 ? "bad" : "good"),
+        amt("net", soz.netSatis, b.net),
+        amt("material", soz.malzemeAmbalaj, b.material),
+        amt("commission", soz.posKomisyonu, b.commission),
+        amt("discounts", soz.yoneticiIndirimleri, b.discountsNet),
+        amt("fixed", soz.sabitGiderler, b.fixed, soz.buAyinTutarlariGenel),
+        ...(b.online ? [amt("online", soz.laffogatoNetOnlineBrut, b.online, soz.sabitGiderinBirKismini)] : []),
+        amt("profit", soz.netKarZarar, b.profit, undefined, b.profit < 0 ? "bad" : "good"),
       ],
     },
     {
       key: "zam",
-      label: "Ortalama zam",
+      label: soz.ortalamaZam,
       display: pct(n.price, 1),
       note:
         n.price === null
-          ? "Zamla büyüyen gelir sıfır ya da eksi: zam zararı kapatmaz."
-          : "Gereken zam = karşılanacak gider ÷ zamla büyüyen gelir − 1." +
-            (n.price < 0 ? " Eksi çıktı: şu an kârdasınız, fiyatlar bu kadar inse de zarar edilmez." : ""),
+          ? soz.zamlaBuyuyenGelirSifir
+          : soz.gerekenZamKarsilanacakGider +
+            (n.price < 0 ? soz.eksiCiktiSuAn : ""),
       rows: [
-        amt("priceBase", "Zamla büyüyen gelir", n.priceBase, "Net satış − POS komisyonu − indirimler"),
-        amt("cover", "Karşılanacak gider", n.cover, b.online ? "Malzeme + sabit giderler − online brüt kâr; zamla değişmez" : "Malzeme + sabit giderler; zamla değişmez"),
+        amt("priceBase", soz.zamlaBuyuyenGelir, n.priceBase, soz.netSatisPosKomisyonu),
+        amt("cover", soz.karsilanacakGider, n.cover, b.online ? soz.malzemeSabitGiderlerOnline : soz.malzemeSabitGiderlerZamla),
       ],
     },
     {
       key: "satis",
-      label: "Ya da satış artışı",
+      label: soz.yaDaSatisArtisi,
       display: pct(n.volume, 0),
       note:
         n.volume === null
-          ? "Satıştan kalan katkı sıfır ya da eksi: satış artışı zararı kapatmaz."
-          : `Gereken artış = sabit giderler${b.online ? " − online brüt kâr" : ""} ÷ katkı − 1.` + (n.volume < 0 ? " Eksi çıktı: satışlar bu kadar düşse de zarar edilmez." : ""),
+          ? soz.satistanKalanKatkiSifir
+          : soz.gerekenArtisSabitGiderler(b.online ? soz.onlineBrutKar : "") + (n.volume < 0 ? soz.eksiCiktiSatislarBu : ""),
       rows: [
-        amt("contribution", "Satıştan kalan katkı", n.contribution, "Net satış − malzeme − POS komisyonu − indirimler"),
-        amt("fixed", b.online ? "Sabit giderler − online brüt kâr" : "Sabit giderler", n.fixedNet, "Satışla değişmez"),
+        amt("contribution", soz.satistanKalanKatki, n.contribution, soz.netSatisMalzemePos),
+        amt("fixed", b.online ? soz.sabitGiderlerOnlineBrut : soz.sabitGiderler, n.fixedNet, soz.satislaDegismez),
       ],
     },
   ];

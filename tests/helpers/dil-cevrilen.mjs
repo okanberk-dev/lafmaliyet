@@ -242,4 +242,6 @@ export const CEVRILEN = [
   "src/server/asistan-ses/belge-varsayilan.ts",
   "src/server/asistan-ses/oturum.ts",
   "src/server/assistant-ops",
+  "src/app/panel/analiz",
+  "src/components/charts.tsx",
 ];

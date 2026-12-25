@@ -19,13 +19,15 @@ import {
 import { LayoutGroup, motion } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Activity, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Activity, useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useCalmMotion } from "@/components/ui/motion";
 import { AnimatedNumber } from "@/components/akmanos/charts/animated-number";
 import { EASE_OUT, SPRING_PRESS, SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
 import { RangeSlider } from "@/components/akmanos/range-slider";
 import { MenuMatrix } from "@/components/charts";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button, IconLink } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, Well } from "@/components/ui/card";
@@ -39,29 +41,31 @@ import { Segmented } from "@/components/ui/segmented";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { SortButton, Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
 import { aliasSearchText } from "@/lib/product-aliases";
-import { kasaIc } from "@/lib/asilpos/kasa-adi";
+import { ESKI_KASA, kasaCumlede } from "@/lib/asilpos/kasa-adi";
+import { basabasMetin } from "@/lib/basabas-metin";
 import type { BreakdownRow } from "@/lib/breakdown";
-import { parseNumberTR } from "@/lib/calc/expr";
-import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import { applyScenario, type MenuClass, type ScenarioBase } from "@/lib/calc/insights";
-import { num, pct, tl } from "@/lib/format";
 import type { MonthKasa } from "@/lib/asilpos/kasa";
+import type { Dil } from "@/lib/dil";
+import { belirsizMi, bicim, sayiYa, type OkunanSayi } from "@/lib/dil/bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { cn } from "@/lib/utils";
 
 import { productHref } from "../urunler/logic";
-import { breakEvenGroups, breakEvenNeedGroups, breakEvenNeeds, profitGroups, targetDaily, targetGroups } from "./breakdowns";
-import { CARD_SORTS, DEFAULT_SORT, flipSign, normalizeSign, parseSort, selectionAfterSign, sortSlug, type SortDir, type SortKey } from "./logic";
+import { analizMetin } from "./analiz-metin";
+import { breakEvenGroups, breakEvenNeedGroups, breakEvenNeeds, profitGroups, signedTl, targetDaily, targetGroups } from "./breakdowns";
+import { cardSorts, DEFAULT_SORT, flipSign, normalizeSign, parseSort, selectionAfterSign, sortSlug, type SortDir, type SortKey } from "./logic";
 
 /* ───────────────────────── Ortak hareket ───────────────────────── */
 
-const fmtTl = (v: number) => tl(v);
-const fmtNum = (v: number) => num(v);
-
 /**
  * AkmanOS sayacı (charts/animated-number): değer açılışta ve her değişimde yumuşakça sayılır, her karede
- * Türkçe biçimlenir. Ekran okuyucu yalnızca son değeri duyar; hareket azaltıldığında doğrudan son değer yazılır.
+ * okuyanın dilinde biçimlenir. Ekran okuyucu yalnızca son değeri duyar; hareket azaltıldığında doğrudan son değer yazılır.
  */
-function CountUp({ value, format = fmtTl }: { value: number | null | undefined; format?: (v: number) => string }) {
+function CountUp({ value, tur = "tutar" }: { value: number | null | undefined; tur?: "tutar" | "adet" }) {
+  const { num, tl } = useBicim();
+  const format = useCallback((v: number) => (tur === "adet" ? num(v) : tl(v)), [num, tl, tur]);
   if (value === null || value === undefined || !Number.isFinite(value)) return <>–</>;
   return (
     <>
@@ -103,6 +107,7 @@ export type AnalysisView = "menu" | "senaryo";
  * görünüm adrese uyar, ikisi ayrışmaz.
  */
 export function AnalysisTabs({ menu, scenario }: { menu: ReactNode; scenario: ReactNode }) {
+  const soz = useMetin(analizMetin);
   const urlView: AnalysisView = useSearchParams().get("gorunum") === "senaryo" ? "senaryo" : "menu";
   const [view, setView] = useState<AnalysisView>(urlView);
   const [synced, setSynced] = useState<AnalysisView>(urlView);
@@ -124,7 +129,7 @@ export function AnalysisTabs({ menu, scenario }: { menu: ReactNode; scenario: Re
     <div className="flex flex-col gap-4 lg:gap-6">
       {/* Telefonda iki sekme satırı eşit paylaşır, adlar kısalır (yana kaymadan sığsın) */}
       <Segmented
-        label="Analiz aracı"
+        label={soz.analizAraci}
         value={view}
         onChange={change}
         className="self-start max-sm:flex max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center"
@@ -134,8 +139,8 @@ export function AnalysisTabs({ menu, scenario }: { menu: ReactNode; scenario: Re
             label: (
               <>
                 <ChartScatter size={15} aria-hidden="true" />
-                <span className="sm:hidden">Menü analizi</span>
-                <span className="max-sm:hidden">Menü mühendisliği</span>
+                <span className="sm:hidden">{soz.menuAnalizi}</span>
+                <span className="max-sm:hidden">{soz.menuMuhendisligi}</span>
               </>
             ),
           },
@@ -144,8 +149,8 @@ export function AnalysisTabs({ menu, scenario }: { menu: ReactNode; scenario: Re
             label: (
               <>
                 <SlidersHorizontal size={15} aria-hidden="true" />
-                <span className="sm:hidden">Senaryo</span>
-                <span className="max-sm:hidden">Senaryo simülatörü</span>
+                <span className="sm:hidden">{soz.senaryo}</span>
+                <span className="max-sm:hidden">{soz.senaryoSimulatoru}</span>
               </>
             ),
           },
@@ -225,6 +230,8 @@ interface SkippedItem {
  * Satılanlar önce; her ürün reçete kartına gider (Ürünler ekranı kişiye kapalıysa yalnız adı)
  */
 function NoRecipeNote({ items, month, urunlerAcik }: { items: SkippedItem[]; month: string; urunlerAcik: boolean }) {
+  const soz = useMetin(analizMetin);
+  const { num } = useBicim();
   if (!items.length) return null;
   const list = [...items].sort((a, b) => b.qty - a.qty || `${a.name} ${a.size}`.localeCompare(`${b.name} ${b.size}`, "tr"));
   const sold = list.filter((i) => i.qty > 0).length;
@@ -235,14 +242,13 @@ function NoRecipeNote({ items, month, urunlerAcik }: { items: SkippedItem[]; mon
       defaultOpen
       title={
         sold === items.length
-          ? `Bu ay satılan ${num(sold)} ürünün reçetesi boş; gruplara girmedi`
-          : `Reçetesi boş ${num(items.length)} ürün gruplara girmedi${sold ? ` (${num(sold)} tanesi bu ay satıldı)` : ""}`
+          ? soz.buAySatilanUrunun(num(sold))
+          : soz.recetesiBosUrunGruplara(num(items.length), sold ? soz.tanesiBuAySatildi(num(sold)) : "")
       }
-      text="Reçetesini girince gruplara katılır."
+      text={soz.recetesiniGirinceGruplaraKatilir}
     >
       <p>
-        Maliyeti bilinmediği için birim kârı neredeyse fiyatı kadar görünür ve kâr eşiğini yükseltirdi. Reçetesi girilene
-        kadar satışlarının maliyeti ortalama maliyet oranıyla tahmin edilir.
+        {soz.maliyetiBilinmedigiIcinBirim}
       </p>
       <ul className="flex flex-wrap gap-1.5 pt-1">
         {list.map((i) => (
@@ -253,7 +259,7 @@ function NoRecipeNote({ items, month, urunlerAcik }: { items: SkippedItem[]; mon
               acikken="hover:ring-line-strong"
             >
               {i.name} · {i.size}
-              <span className="font-normal text-ink-mute tabular">{num(i.qty)} adet</span>
+              <span className="font-normal text-ink-mute tabular">{soz.adet(num(i.qty))}</span>
             </UrunBaglantisi>
           </li>
         ))}
@@ -286,6 +292,9 @@ export function MenuEngineering({
   /** Ürünler ekranı kişiye açık mı (şubelerle sınırlı yöneticide kapalı olabilir): değilse ürün adı bağlantısız */
   urunlerAcik?: boolean;
 }) {
+  const dil = useDil();
+  const soz = analizMetin(dil);
+  const { num, pct, tl } = bicim(dil);
   // Süzgeçler adreste: ?kategori=3&grup=yildiz&ara=latte&zam=1&satilmayan=1&sirala=satis-azalan
   const [catParam, setCatParam] = useQueryState<string>("kategori", "");
   const [clsParam, setClsParam] = useQueryState<string>("grup", "");
@@ -367,7 +376,7 @@ export function MenuEngineering({
     }
   };
 
-  const catName = cat === null ? "Bütün menü" : (categories.find((c) => c.id === cat)?.name ?? "Kategori");
+  const catName = cat === null ? soz.butunMenu : (categories.find((c) => c.id === cat)?.name ?? soz.kategori);
   const noRecipe = cat === null ? allNoRecipe : allNoRecipe.filter((i) => i.categoryId === cat);
 
   return (
@@ -375,20 +384,20 @@ export function MenuEngineering({
       <Card>
         <CardHeader
           icon={<ChartScatter />}
-          title="Menü mühendisliği"
-          description="Her ürün satış payına (adet) ve birim kârına göre dört gruba ayrılır."
+          title={soz.menuMuhendisligi}
+          description={soz.herUrunSatisPayina}
           meta={
             <>
               <span>{monthLabel}</span>
               <span className="text-ink-quiet">·</span>
               <span className="inline-flex items-center gap-1">
-                Popülerlik eşiği ≥ <span className="font-medium text-ink tabular">%{num(popThreshold * 100, 1)}</span>
-                <InfoTip text="Satış payı (adet) bu eşiğe eşit ya da üstündeyse ürün popüler sayılır. Eşik, eşit payın %70'idir." />
+                {soz.populerlikEsigi}<span className="font-medium text-ink tabular">{soz.esikYuzdesi(num(popThreshold * 100, 1))}</span>
+                <InfoTip text={soz.satisPayiAdetBu} />
               </span>
               <span className="text-ink-quiet">·</span>
               <span className="inline-flex items-center gap-1">
-                Kâr eşiği <span className="font-medium text-ink tabular">{tl(avgCm, 1)}</span>
-                <InfoTip text="Satış ağırlıklı ortalama birim kâr. Birim kârı bu eşiğe eşit ya da üstünde olan ürün çok kazandırır." />
+                {soz.karEsigi}<span className="font-medium text-ink tabular">{tl(avgCm, 1)}</span>
+                <InfoTip text={soz.satisAgirlikliOrtalamaBirim} />
               </span>
             </>
           }
@@ -398,9 +407,9 @@ export function MenuEngineering({
               value={cat ?? ""}
               onChange={(e) => setCatParam(e.target.value)}
               className="w-auto min-w-44 max-sm:w-full"
-              aria-label="Kategori (sınıflar bu kategori içinde yeniden hesaplanır)"
+              aria-label={soz.kategoriSiniflarBuKategori}
             >
-              <option value="">Bütün menü</option>
+              <option value="">{soz.butunMenu}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -417,12 +426,12 @@ export function MenuEngineering({
               ) : (
                 <EmptyState
                   icon={<ChartScatter />}
-                  title="Grafikte gösterilecek satış yok"
-                  description={`${catName} için bu ay satılan ürün yok.`}
+                  title={soz.grafikteGosterilecekSatisYok}
+                  description={soz.icinBuAySatilan(catName)}
                   action={
                     cat !== null ? (
                       <Button variant="secondary" size="sm" onClick={() => setCatParam("")}>
-                        Bütün menüye dön
+                        {soz.butunMenuyeDon}
                       </Button>
                     ) : undefined
                   }
@@ -430,8 +439,7 @@ export function MenuEngineering({
               )}
             </Well>
             <p className="mt-2 text-xs text-ink-mute">
-              Grafikte yalnızca bu ay satılan ürünler var; hiç satılmayanlar tabloda &quot;Zayıf&quot; ya da &quot;Bilmece&quot; olarak görünür. Bir
-              gruba tıklayınca tablo o gruba süzülür; yeniden tıklayınca süzgeç kalkar.
+              {soz.grafikteYalnizcaBuAy}
             </p>
           </div>
 
@@ -445,7 +453,7 @@ export function MenuEngineering({
                     key={k}
                     type="button"
                     aria-pressed={active}
-                    title={active ? "Süzgeci kaldır" : `Tabloda yalnızca ${classInfo[k].label} ürünleri`}
+                    title={active ? soz.suzgeciKaldir : soz.tablodaYalnizcaUrunleri(classInfo[k].label)}
                     onClick={() => pickGroup(k, active)}
                     initial={reduce ? false : REVEAL_FROM}
                     animate={{ opacity: 1, y: 0, transition: revealTransition(reduce, index) }}
@@ -464,19 +472,19 @@ export function MenuEngineering({
                     <span className="flex w-full items-center justify-between gap-2">
                       <IconTile tone={CLASS_LOOK[k].tile}>{CLASS_LOOK[k].icon}</IconTile>
                       <span className="text-2xl leading-none font-semibold tracking-tight text-ink tabular">
-                        <CountUp value={count} format={fmtNum} />
-                        <span className="sr-only"> ürün</span>
+                        <CountUp value={count} tur="adet" />
+                        <span className="sr-only">{soz.urunEki}</span>
                       </span>
                     </span>
                     <span className="flex w-full flex-col gap-1">
                       <span className="text-sm font-semibold text-ink">{classInfo[k].label}</span>
                       <span className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-ink-mute tabular">
                         <span className="whitespace-nowrap">
-                          <Signed value={sum}>{tl(sum)}</Signed> brüt kâr
+                          <Signed value={sum}>{tl(sum)}</Signed>{soz.brutKarEki}
                         </span>
                         {share !== null ? (
-                          <span title="Toplam brüt kârdaki payı">
-                            <span className="sr-only">Toplam brüt kârdaki payı </span>
+                          <span title={soz.toplamBrutKardakiPayi}>
+                            <span className="sr-only">{soz.toplamBrutKardakiPayiOn}</span>
                             {pct(share, 0)}
                           </span>
                         ) : null}
@@ -504,8 +512,8 @@ export function MenuEngineering({
       <Card ref={tableRef} className="scroll-mt-20 lg:scroll-mt-6">
         <CardHeader
           icon={<ListOrdered />}
-          title="Ürünler"
-          description={`Başlığa tıklayınca sıralanır${urunlerAcik ? "; ürün adı ürün kartını açar" : ""}.`}
+          title={soz.urunler}
+          description={soz.basligaTiklayincaSiralanir(urunlerAcik ? soz.urunAdiUrunKartini : "")}
           meta={
             <>
               <span>{catName}</span>
@@ -514,8 +522,8 @@ export function MenuEngineering({
             </>
           }
         />
-        <FilterBar className="px-5 pb-4" active={filtered} onClear={clearFilters} shown={shown.length} total={items.length} unit="ürün">
-          <SearchField value={q} onChange={setQ} placeholder="Ürün ya da kategori ara" label="Ürün ara" className="w-full sm:w-64" />
+        <FilterBar className="px-5 pb-4" active={filtered} onClear={clearFilters} shown={shown.length} total={items.length} unit={soz.urunSozu}>
+          <SearchField value={q} onChange={setQ} placeholder={soz.urunYaDaKategori} label={soz.urunAra} className="w-full sm:w-64" />
           {groups.map(({ k, count }) => (
             <FilterChip key={k} active={cls === k} count={count} onToggle={() => setCls(cls === k ? null : k)}>
               <span aria-hidden="true" className={cn("size-1.5 rounded-full", CLASS_LOOK[k].dot)} />
@@ -524,14 +532,14 @@ export function MenuEngineering({
           ))}
           <span aria-hidden="true" className="mx-0.5 hidden h-5 w-px bg-line-strong sm:block" />
           <FilterChip active={!!lowPrice} count={lowPriceCount} onToggle={() => setLowPrice(lowPrice ? "" : "1")}>
-            Zam önerilen
+            {soz.zamOnerilen}
           </FilterChip>
           <FilterChip active={!!unsold} count={unsoldCount} onToggle={() => setUnsold(unsold ? "" : "1")}>
-            Bu ay satılmayan
+            {soz.buAySatilmayan}
           </FilterChip>
           {/* Kart görünümünde (xl altı) tablo başlığı yok: sıralama seçimle, başlıkların iki yönü de var */}
-          <Select value={sortSlug(sort.key, sort.dir)} onChange={(e) => setSortParam(e.target.value)} aria-label="Sırala" className="w-full sm:w-auto xl:hidden">
-            {CARD_SORTS.map((o) => (
+          <Select value={sortSlug(sort.key, sort.dir)} onChange={(e) => setSortParam(e.target.value)} aria-label={soz.sirala} className="w-full sm:w-auto xl:hidden">
+            {cardSorts(dil).map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
@@ -562,26 +570,26 @@ export function MenuEngineering({
                         </span>
                         <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-mute tabular">
                           <span className={cn(i.qty === 0 && "text-ink-quiet")}>
-                            {num(i.qty)} adet · {pct(i.mix)}
+                            {soz.adet2(num(i.qty), pct(i.mix))}
                           </span>
                           <span>
-                            Birim <Signed value={i.cm}>{tl(i.cm, 2)}</Signed>
+                            {soz.birimOn}<Signed value={i.cm}>{tl(i.cm, 2)}</Signed>
                           </span>
-                          <span>Marj {pct(i.margin)}</span>
+                          <span>{soz.marj(pct(i.margin))}</span>
                         </span>
                       </span>
                       <span className="shrink-0 text-right">
                         <span className="block font-semibold text-ink tabular">
                           <Signed value={i.totalCm}>{tl(i.totalCm)}</Signed>
                         </span>
-                        <span className="block text-xs text-ink-mute">brüt kâr</span>
+                        <span className="block text-xs text-ink-mute">{soz.brutKarIc}</span>
                         <span className="mt-1 block text-xs text-ink-soft tabular">
-                          <span className="text-ink-mute">Fiyat </span>
+                          <span className="text-ink-mute">{soz.fiyatOn}</span>
                           {tl(i.price)}
                           {i.price < i.suggestedPrice ? (
-                            <span className="block text-bad" title="Önerilen fiyat">
+                            <span className="block text-bad" title={soz.onerilenFiyat}>
                               → {tl(i.suggestedPrice)}
-                              <span className="sr-only"> önerilen</span>
+                              <span className="sr-only">{soz.onerilenEki}</span>
                             </span>
                           ) : null}
                         </span>
@@ -592,13 +600,13 @@ export function MenuEngineering({
                 {shown.length > 1 ? (
                   <li className="flex flex-wrap items-baseline justify-between gap-x-3 px-5 py-3.5 text-sm font-semibold text-ink">
                     <span>
-                      {filtered ? "Süzülen" : "Toplam"} · {num(shown.length)} ürün
+                      {soz.urun(filtered ? soz.suzulen : soz.toplam, num(shown.length))}
                     </span>
                     <span className="tabular">
                       <Signed value={shownCm}>{tl(shownCm)}</Signed>
                     </span>
                     <span className="w-full text-xs font-normal text-ink-mute tabular">
-                      {num(shownQty)} adet · satış payı {pct(shownMix)}
+                      {soz.adetSatisPayi(num(shownQty), pct(shownMix))}
                     </span>
                   </li>
                 ) : null}
@@ -608,29 +616,29 @@ export function MenuEngineering({
                   <THead>
                     <tr>
                       <SortTH sticky {...sortProps("name")}>
-                        Ürün
+                        {soz.urun2}
                       </SortTH>
-                      <SortTH {...sortProps("cls")}>Grup</SortTH>
+                      <SortTH {...sortProps("cls")}>{soz.grup}</SortTH>
                       <SortTH numeric wrap {...sortProps("qty")}>
-                        Satış (adet)
+                        {soz.satisAdet}
                       </SortTH>
                       <SortTH numeric wrap {...sortProps("mix")}>
-                        Satış payı
+                        {soz.satisPayi}
                       </SortTH>
                       <SortTH numeric wrap {...sortProps("cm")}>
-                        Birim kâr
+                        {soz.birimKar}
                       </SortTH>
                       <SortTH numeric wrap {...sortProps("totalCm")}>
-                        Toplam brüt kâr
+                        {soz.toplamBrutKar}
                       </SortTH>
                       <SortTH numeric {...sortProps("margin")}>
-                        Marj
+                        {soz.marj2}
                       </SortTH>
                       <SortTH numeric wrap {...sortProps("price")}>
-                        Fiyat (→ önerilen)
+                        {soz.fiyatOnerilen}
                       </SortTH>
                       <TH className="align-bottom">
-                        <span className="sr-only">Eylem</span>
+                        <span className="sr-only">{soz.eylem}</span>
                       </TH>
                     </tr>
                   </THead>
@@ -663,16 +671,16 @@ export function MenuEngineering({
                           {tl(i.price)}
                           {/* Önerilen fiyat alt satırda: sütun dar kalır, tablo xl'de yana kaymadan sığar */}
                           {i.price < i.suggestedPrice ? (
-                            <span className="block text-xs text-bad" title="Önerilen fiyat">
+                            <span className="block text-xs text-bad" title={soz.onerilenFiyat}>
                               → {tl(i.suggestedPrice)}
-                              <span className="sr-only"> önerilen</span>
+                              <span className="sr-only">{soz.onerilenEki}</span>
                             </span>
                           ) : null}
                         </TD>
                         <TD className="w-0">
                           <div className="flex justify-end">
                             {urunlerAcik ? (
-                              <IconLink href={productHref(i.id, month)} label={`${i.name} · ${i.size} ürün kartını aç`}>
+                              <IconLink href={productHref(i.id, month)} label={soz.urunKartiniAc(i.name, i.size)}>
                                 <Eye size={15} aria-hidden="true" />
                               </IconLink>
                             ) : null}
@@ -685,7 +693,7 @@ export function MenuEngineering({
                     <tfoot>
                       <TFootRow>
                         <TD sticky className="whitespace-nowrap">
-                          {filtered ? "Süzülen" : "Toplam"} · {num(shown.length)} ürün
+                          {soz.urun(filtered ? soz.suzulen : soz.toplam, num(shown.length))}
                         </TD>
                         <TD />
                         <TD numeric>{num(shownQty)}</TD>
@@ -705,20 +713,20 @@ export function MenuEngineering({
             </>
           ) : (
             <EmptyState
-              title={items.length ? "Bu süzgece uyan ürün yok" : `${catName} içinde aktif ürün yok`}
+              title={items.length ? soz.buSuzgeceUyanUrun : soz.icindeAktifUrunYok(catName)}
               description={
                 items.length
-                  ? "Arama sözcüğünü ya da seçili grupları değiştirin; süzgeçleri temizleyince bütün ürünler geri gelir."
-                  : "Başka bir kategori seçin ya da bütün menüye dönün."
+                  ? soz.aramaSozcugunuYaDa
+                  : soz.baskaBirKategoriSecin
               }
               action={
                 filtered ? (
                   <Button variant="secondary" size="sm" onClick={clearFilters}>
-                    Süzgeci temizle
+                    {soz.suzgeciTemizle}
                   </Button>
                 ) : cat !== null ? (
                   <Button variant="secondary" size="sm" onClick={() => setCatParam("")}>
-                    Bütün menüye dön
+                    {soz.butunMenuyeDon}
                   </Button>
                 ) : undefined
               }
@@ -767,17 +775,14 @@ function SortTH({
 
 /* ───────────────────────── Senaryo simülatörü ───────────────────────── */
 
-/** Yüzde değişim gösterimi: +%5, -%10, %0 */
-const signedPct = (v: number) => (v > 0 ? `+${pct(v / 100, 0)}` : pct(v / 100, 0));
+/** Yüzde değişim gösterimi: +%5, -%10, %0 (İngilizcede +5%, -10%, 0%) */
+const signedPct = (v: number, dil: Dil) => `${v > 0 ? "+" : ""}${bicim(dil).pct(v / 100, 0)}`;
 
 /**
- * Senaryo alanları: Türkçe yazım kabul edilir (-30.000, 12.500,50); boş alan ve yazılmakta olan tek "-" 0 sayılır,
- * okunamayan değer null döner ve alanda işaretlenir.
+ * Senaryo alanları okuyanın yazımıyla okunur (Türkçede -30.000 ve 12.500,50; İngilizcede -30,000 ve 12,500.50); boş alan
+ * ve yazılmakta olan tek "-" 0 sayılır. Okunamayan (null) ya da iki türlü okunan değer alanda işaretlenir, hesapta 0'dır
  */
-const readTR = (v: string) => (v.trim() === "" || v.trim() === "-" ? 0 : parseNumberTR(v));
-
-/** Tutar farkı: +1.200 ₺, -800 ₺ */
-const signedTl = (v: number) => `${v > 0 ? "+" : ""}${tl(v)}`;
+export const senaryoOku = (v: string, dil: Dil): OkunanSayi => (v.trim() === "" || v.trim() === "-" ? 0 : bicim(dil).tutarOku(v));
 
 /**
  * Yüzde kaydırıcısı: AkmanOS RangeSlider (sürükleme, iz üzerine tıklama, ok / PageUp / Home / End tuşları
@@ -798,6 +803,7 @@ function PercentSlider({
   max: number;
   info?: string;
 }) {
+  const dil = useDil();
   // Tutamacın merkezi izde 3px ile (genişlik - 3px) arasında gezer; %0 işareti aynı aralığa oturur
   const zero = (0 - min) / (max - min);
   const zeroLeft = `calc(3px + (100% - 6px) * ${zero})`;
@@ -815,7 +821,7 @@ function PercentSlider({
             value === 0 ? "bg-panel text-ink-mute" : "bg-info-soft text-info",
           )}
         >
-          {signedPct(value)}
+          {signedPct(value, dil)}
         </span>
       </div>
       <div className="relative">
@@ -827,16 +833,16 @@ function PercentSlider({
           step={1}
           showTicks={false}
           aria-label={label}
-          formatValueText={signedPct}
+          formatValueText={(v) => signedPct(v, dil)}
         />
         <span aria-hidden="true" className="pointer-events-none absolute inset-y-2.5 w-px -translate-x-1/2 bg-ink/25" style={{ left: zeroLeft }} />
       </div>
       <div className="relative h-4 text-[11px] text-ink-mute tabular" aria-hidden="true">
-        <span className="absolute left-0">{signedPct(min)}</span>
+        <span className="absolute left-0">{signedPct(min, dil)}</span>
         <span className="absolute -translate-x-1/2" style={{ left: zeroLeft }}>
-          %0
+          {signedPct(0, dil)}
         </span>
-        <span className="absolute right-0">{signedPct(max)}</span>
+        <span className="absolute right-0">{signedPct(max, dil)}</span>
       </div>
     </div>
   );
@@ -847,11 +853,13 @@ function PercentSlider({
  * renk iyileşmeyi, işaret yönü gösterir.
  */
 function DiffPill({ diff, lowerIsBetter }: { diff: number; lowerIsBetter?: boolean }) {
+  const dil = useDil();
+  const soz = analizMetin(dil);
   const flat = Math.abs(diff) < 1;
   return (
     <GrowthPill value={flat ? 0 : lowerIsBetter ? -diff : diff}>
-      <span className="sr-only">Şu ana göre fark: </span>
-      {flat ? "0 ₺" : signedTl(diff)}
+      <span className="sr-only">{soz.suAnaGoreFark}</span>
+      {flat ? soz.farkSifir : signedTl(diff, dil)}
     </GrowthPill>
   );
 }
@@ -863,7 +871,7 @@ export function ScenarioSimulator({
   monthLabel,
   fixedItems,
   breakEvenItems,
-  kasa = "Eski kasa",
+  kasa = ESKI_KASA,
 }: {
   base: ScenarioBase;
   acikGun: number;
@@ -877,13 +885,23 @@ export function ScenarioSimulator({
   /** Başabaşın sabit gider kalemleri (standart ay + her ay girilen harcamalar): başabaş dökümünde */
   breakEvenItems?: BreakdownRow[];
 }) {
+  const dil = useDil();
+  const soz = analizMetin(dil);
+  const basabas = basabasMetin(dil);
+  const { num, pct, tl } = bicim(dil);
   const [price, setPrice] = useState(0);
   const [cost, setCost] = useState(0);
   const [volume, setVolume] = useState(0);
   const [extra, setExtra] = useState("0");
-  const [target, setTarget] = useState("50.000");
-  const extraParsed = readTR(extra);
-  const targetParsed = readTR(target);
+  const [target, setTarget] = useState(() => num(50_000));
+  useYazimDili(dil, (yazildigi) => {
+    setExtra((t) => taslakSayisi(t, yazildigi, dil));
+    setTarget((t) => taslakSayisi(t, yazildigi, dil));
+  });
+  const extraOkunan = senaryoOku(extra, dil);
+  const targetOkunan = senaryoOku(target, dil);
+  const extraParsed = sayiYa(extraOkunan);
+  const targetParsed = sayiYa(targetOkunan);
   const extraNum = extraParsed ?? 0;
   const { base: b, scenario: s } = applyScenario(base, { priceChangePct: price / 100, costChangePct: cost / 100, volumeChangePct: volume / 100, extraFixed: extraNum }, acikGun);
 
@@ -897,22 +915,22 @@ export function ScenarioSimulator({
   const profitDiff = s.profit - b.profit;
   // Kartların dökümü: kaydırıcılar değişince yeniden kurulur, pencere kartın o anki rakamını gösterir
   const sides = { b, s, dirty, extraFixed: extraNum };
-  const scope = dirty ? " Senaryodaki değerlerle; alt satırda şu anki değer." : "";
+  const scope = dirty ? soz.senaryodakiDegerlerleAltSatirda : "";
 
   const rows: { label: string; b: number; s: number; good: "up" | "down" }[] = [
-    { label: "Ciro (KDV dahil)", b: b.revenue, s: s.revenue, good: "up" },
-    { label: "Net satış (KDV hariç)", b: b.net, s: s.net, good: "up" },
-    { label: "– Malzeme + ambalaj", b: b.material, s: s.material, good: "down" },
-    { label: "– POS komisyonu", b: b.commission, s: s.commission, good: "down" },
-    { label: "Brüt kâr", b: b.gross, s: s.gross, good: "up" },
-    { label: "– İndirimler", b: b.discountsNet, s: s.discountsNet, good: "down" },
-    { label: "– Sabit giderler", b: b.fixed, s: s.fixed, good: "down" },
-    ...(b.online ? [{ label: "+ laffogato.net online brüt kârı", b: b.online, s: s.online, good: "up" as const }] : []),
+    { label: soz.ciroKdvDahil2, b: b.revenue, s: s.revenue, good: "up" },
+    { label: soz.netSatisKdvHaric, b: b.net, s: s.net, good: "up" },
+    { label: soz.malzemeAmbalaj2, b: b.material, s: s.material, good: "down" },
+    { label: soz.posKomisyonu2, b: b.commission, s: s.commission, good: "down" },
+    { label: soz.brutKar, b: b.gross, s: s.gross, good: "up" },
+    { label: soz.indirimler2, b: b.discountsNet, s: s.discountsNet, good: "down" },
+    { label: soz.sabitGiderler2, b: b.fixed, s: s.fixed, good: "down" },
+    ...(b.online ? [{ label: soz.laffogatoNetOnlineBrutKari, b: b.online, s: s.online, good: "up" as const }] : []),
   ];
-  const period = base.listPeriod ? `${base.listPeriod} listesi` : `${monthLabel} satış karması`;
+  const period = base.listPeriod ? soz.listesi(base.listPeriod) : soz.satisKarmasi(monthLabel);
   // Net kâr tam ayın değilse (yarım liste, süren ay) başlıklar dönemi söyler; aylık değişimin o döneme düşen payı sayılır
   const profitTitle = (scenario: boolean) =>
-    base.period ? `${scenario ? "Senaryoda net" : "Net"} kâr / zarar (${base.period})` : `${scenario ? "Senaryoda aylık" : "Aylık"} net kâr / zarar`;
+    base.period ? (scenario ? soz.senaryodaDonemNetKari(base.period) : soz.donemNetKari(base.period)) : scenario ? soz.senaryodaAylikNetKar : soz.aylikNetKar;
   const sharePct = pct(base.fixedShare, 0);
 
   return (
@@ -922,13 +940,13 @@ export function ScenarioSimulator({
           icon={<SlidersHorizontal />}
           title={
             <span className="inline-flex items-center gap-1.5">
-              Senaryo
-              <InfoTip text="Örnek: “Bütün menüye %5 zam yaparsam, süt %10 zamlanırsa, satışlar %15 artarsa ay sonu ne olur?”" />
+              {soz.senaryo}
+              <InfoTip text={soz.ornekButunMenuyeZam} />
             </span>
           }
           // Senaryo kasanın satış listesinin karmasıyladır; "Şu an" Genel bakış'taki net kârla aynı taban (denetim E-12):
           // liste döneminin sabit gideri ve indirimi, online brüt kâr ayrı satır (kaydırıcılar değiştirmez)
-          description={`${base.listPeriod ? `${base.listPeriod} ${kasaIc(kasa)} listesinin` : `${monthLabel} ${kasaIc(kasa)} satış`} karmasından yola çıkar. laffogato.net online brüt kârı ayrı satırda; kaydırıcılar onu değiştirmez.`}
+          description={soz.karmasindanYolaCikarLaffogato(base.listPeriod ? soz.listesinin(base.listPeriod, kasaCumlede(kasa, dil)) : soz.satis(monthLabel, kasaCumlede(kasa, dil)))}
           actions={
             <Button
               variant="secondary"
@@ -942,26 +960,26 @@ export function ScenarioSimulator({
               }}
             >
               <RotateCcw size={14} aria-hidden="true" />
-              Sıfırla
+              {soz.sifirla}
             </Button>
           }
         />
         <CardContent>
           <Well className="grid gap-5 sm:grid-cols-2 xl:grid-cols-1">
             <PercentSlider
-              label="Menü fiyatları"
+              label={soz.menuFiyatlari}
               value={price}
               onChange={setPrice}
               min={-20}
               max={40}
-              info="Bütün ürünlere aynı oranda zam / indirim. Müşterinin satın alma alışkanlığı aynı kalır varsayılır."
+              info={soz.butunUrunlereAyniOranda}
             />
-            <PercentSlider label="Malzeme maliyetleri" value={cost} onChange={setCost} min={-20} max={50} info="Tedarikçi zamları ya da daha ucuz tedarikçi." />
-            <PercentSlider label="Satış adedi" value={volume} onChange={setVolume} min={-50} max={100} info="Daha çok / daha az müşteri." />
+            <PercentSlider label={soz.malzemeMaliyetleri} value={cost} onChange={setCost} min={-20} max={50} info={soz.tedarikciZamlariYaDa} />
+            <PercentSlider label={soz.satisAdedi} value={volume} onChange={setVolume} min={-50} max={100} info={soz.dahaCokDahaAz} />
             <Field
-              label="Aylık sabit gider değişimi (₺)"
-              hint={`ör. reklamı 30.000 ₺ azaltmak için -30.000 (± düğmesi eksi yapar), yeni personel için 25.000${base.period ? `. Net kâra ${base.period} payı (${sharePct}), başabaşa tamamı girer` : ""}`}
-              error={extraParsed === null ? "Sayı okunamadı. Örnek: -30.000 ya da 12.500,50" : undefined}
+              label={soz.aylikSabitGiderDegisimi}
+              hint={soz.orReklamiAzaltmakIcin(base.period ? soz.netKaraPayiBasabasa(base.period, sharePct) : "")}
+              error={belirsizMi(extraOkunan) ? sayiMetin(dil).binlik : extraParsed === null ? soz.sayiOkunamadiOrnekYa : undefined}
               htmlFor="sc-extra"
             >
               {/*
@@ -981,8 +999,8 @@ export function ScenarioSimulator({
                 <Button
                   variant="secondary"
                   size="icon"
-                  aria-label="Artı / eksi: işareti çevir"
-                  title="Artı / eksi"
+                  aria-label={soz.artiEksiIsaretiCevir}
+                  title={soz.artiEksi}
                   aria-controls="sc-extra"
                   onPointerDown={(e) => e.preventDefault()}
                   onMouseDown={(e) => e.preventDefault()}
@@ -1016,13 +1034,13 @@ export function ScenarioSimulator({
             <StatBreakdown
               className="h-full"
               title={profitTitle(dirty)}
-              description={`${period} ile: brüt kâr − indirimler − sabit giderler${b.online ? " + laffogato.net online brüt kârı" : ""} (KDV hariç). Genel bakış'taki net kârla aynı hesap: sabit giderler bu ayın tutarlarıdır${base.listPeriod ? ", listenin dönemine düşen payıyla" : base.period ? ", şimdiye kadarki günlerin payıyla" : ""}.${base.period && extraNum ? ` Aylık sabit gider değişiminin bu döneme düşen payı (${sharePct}) sayılır.` : ""}${scope}`}
-              groups={profitGroups({ ...sides, fixedItems, month })}
+              description={soz.ileBrutKarIndirimler(period, b.online ? soz.laffogatoNetOnlineBrutKari2 : "", base.listPeriod ? soz.listeninDonemineDusenPayiyla : base.period ? soz.simdiyeKadarkiGunlerinPayiyla : "", base.period && extraNum ? soz.aylikSabitGiderDegisiminin(sharePct) : "", scope)}
+              groups={profitGroups({ ...sides, fixedItems, month }, dil)}
               total={s.profit}
-              totalLabel={dirty ? "Senaryoda net kâr / zarar" : "Net kâr / zarar"}
+              totalLabel={dirty ? soz.senaryodaNetKarZarar : soz.netKarZarar}
               order="given"
               shares={false}
-              empty="Bu ay için satış ya da gider yok."
+              empty={soz.buAyIcinSatis}
             >
               <Stat
                 className="h-full"
@@ -1033,7 +1051,7 @@ export function ScenarioSimulator({
                 badge={dirty ? <DiffPill diff={profitDiff} /> : null}
                 sub={
                   <>
-                    Şu an <Signed value={b.profit}>{tl(b.profit)}</Signed>
+                    {soz.suAnOn}<Signed value={b.profit}>{tl(b.profit)}</Signed>
                   </>
                 }
               />
@@ -1042,11 +1060,11 @@ export function ScenarioSimulator({
           <Reveal index={1}>
             <StatBreakdown
               className="h-full"
-              title={BREAK_EVEN_STANDARD_LABEL}
-              description={`Genel bakış'taki başabaşla aynı: (standart aylık sabit gider + her ay girilen harcamalar${b.onlineCover ? " − laffogato.net online brüt kârı" : ""}) ÷ brüt kâr oranı ÷ ${num(acikGun)} açık gün. Ciro KDV dahil; indirimler bu hesaba girmez.${scope}`}
-              groups={breakEvenGroups({ ...sides, acikGun, breakEvenItems })}
+              title={basabas.olaganBirAydaGunluk}
+              description={soz.genelBakisTakiBasabasla(b.onlineCover ? soz.laffogatoNetOnlineBrutKari3 : "", num(acikGun), scope)}
+              groups={breakEvenGroups({ ...sides, acikGun, breakEvenItems }, dil)}
               total={s.breakEvenDaily ?? 0}
-              totalLabel={BREAK_EVEN_STANDARD_LABEL}
+              totalLabel={basabas.olaganBirAydaGunluk}
               totalDisplay={tl(s.breakEvenDaily)}
               order="given"
               shares={false}
@@ -1054,20 +1072,20 @@ export function ScenarioSimulator({
               <Stat
                 className="h-full"
                 icon={<Scale />}
-                label={BREAK_EVEN_STANDARD_LABEL}
-                info={`Sabit giderleri karşılamak için gereken günlük ciro, ${acikGun} açık güne göre. ${BREAK_EVEN_STANDARD_NOTE}`}
+                label={basabas.olaganBirAydaGunluk}
+                info={soz.sabitGiderleriKarsilamakIcin(acikGun, basabas.buStandartBirAyin)}
                 value={<CountUp value={s.breakEvenDaily} />}
                 badge={dirty && s.breakEvenDaily !== null && b.breakEvenDaily !== null ? <DiffPill diff={s.breakEvenDaily - b.breakEvenDaily} lowerIsBetter /> : null}
-                sub={`Şu an ${tl(b.breakEvenDaily)}`}
+                sub={soz.suAnDegeri(tl(b.breakEvenDaily))}
               />
             </StatBreakdown>
           </Reveal>
           <Reveal index={2}>
             <StatBreakdown
               className="h-full"
-              title="Zarar etmemek için"
-              description={`${monthLabel} rakamlarıyla, diğer her şey sabitken tek başına gereken ortalama zam ya da satış artışı. Kaydırıcılar bu kartı değiştirmez.`}
-              groups={breakEvenNeedGroups(b)}
+              title={soz.zararEtmemekIcin}
+              description={soz.rakamlariylaDigerHerSey(monthLabel)}
+              groups={breakEvenNeedGroups(b, dil)}
               order="given"
               shares={false}
               hideTotal
@@ -1075,22 +1093,22 @@ export function ScenarioSimulator({
               <Stat
                 className="h-full"
                 icon={<ShieldCheck />}
-                label="Zarar etmemek için"
-                info="Diğer her şey sabitken, tek başına gereken ortalama zam ya da satış artışı (şu anki aya göre)."
+                label={soz.zararEtmemekIcin}
+                info={soz.digerHerSeySabitken}
                 value={priceForBreakEven !== null ? pct(priceForBreakEven, 1) : "–"}
-                suffix={priceForBreakEven !== null ? "ortalama zam" : undefined}
-                sub={volumeForBreakEven !== null ? `ya da ${pct(volumeForBreakEven, 0)} daha fazla satış` : undefined}
+                suffix={priceForBreakEven !== null ? soz.ortalamaZam2 : undefined}
+                sub={volumeForBreakEven !== null ? soz.yaDaDahaFazla(pct(volumeForBreakEven, 0)) : undefined}
               />
             </StatBreakdown>
           </Reveal>
           <Reveal index={3}>
             <StatBreakdown
               className="h-full"
-              title="Hedef kâr için günlük ciro"
-              description={`(Sabit giderler${b.onlineCover ? " − online brüt kâr" : ""} + hedef kâr) ÷ brüt kâr oranı ÷ ${num(acikGun)} açık gün. Ciro KDV dahil.${scope}`}
-              groups={targetGroups({ ...sides, acikGun, target: targetNum, targetValid: targetParsed !== null })}
+              title={soz.hedefKarIcinGunluk}
+              description={soz.sabitGiderlerHedefKarBrut(b.onlineCover ? soz.onlineBrutKar : "", num(acikGun), scope)}
+              groups={targetGroups({ ...sides, acikGun, target: targetNum, targetValid: targetParsed !== null }, dil)}
               total={dailyForTarget ?? 0}
-              totalLabel="Hedef kâr için günlük ciro"
+              totalLabel={soz.hedefKarIcinGunluk}
               totalDisplay={tl(dailyForTarget)}
               order="given"
               shares={false}
@@ -1098,17 +1116,17 @@ export function ScenarioSimulator({
               <Stat
                 className="h-full"
                 icon={<Target />}
-                label="Hedef kâr için günlük ciro"
-                info="Senaryodaki brüt kâr oranıyla sabit giderleri ve hedef kârı karşılayan günlük ciro."
+                label={soz.hedefKarIcinGunluk}
+                info={soz.senaryodakiBrutKarOraniyla}
                 value={<CountUp value={dailyForTarget} />}
                 badge={dirty && dailyForTarget !== null && baseDailyForTarget !== null ? <DiffPill diff={dailyForTarget - baseDailyForTarget} lowerIsBetter /> : null}
-                sub={`Şu an ${tl(baseDailyForTarget)}`}
+                sub={soz.suAnDegeri(tl(baseDailyForTarget))}
               >
                 {/* Alan döküm düğmesinin üstünde (konumlu): dokununca pencere değil alan açılır */}
                 <div className="relative">
                   <Field
-                    label="Hedef aylık kâr (₺)"
-                    error={targetParsed === null ? "Sayı okunamadı. Örnek: 50.000" : undefined}
+                    label={soz.hedefAylikKar2}
+                    error={belirsizMi(targetOkunan) ? sayiMetin(dil).binlik : targetParsed === null ? soz.sayiOkunamadiOrnek : undefined}
                     htmlFor="sc-target"
                   >
                     <NumberInput
@@ -1129,8 +1147,8 @@ export function ScenarioSimulator({
         <Card>
           <CardHeader
             icon={<Calculator />}
-            title={base.period ? `Karşılaştırma (${base.period})` : "Aylık karşılaştırma"}
-            description={base.period ? "Şu an ile senaryo, kalem kalem; sabit giderler bu döneme düşen payla." : "Şu anki ay ile senaryo, kalem kalem."}
+            title={base.period ? soz.karsilastirma(base.period) : soz.aylikKarsilastirma}
+            description={base.period ? soz.suAnIleSenaryo : soz.suAnkiAyIle}
           />
           {/* Telefonda dört sütun sığmaz: her kalem iki satır (senaryo değeri, altında şu an ve fark) */}
           <ul className="divide-y divide-line px-5 pb-2 sm:hidden">
@@ -1144,9 +1162,9 @@ export function ScenarioSimulator({
                     <span className="shrink-0 font-semibold whitespace-nowrap text-ink tabular">{tl(r.s)}</span>
                   </div>
                   <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-ink-mute tabular">
-                    <span className="whitespace-nowrap">Şu an {tl(r.b)}</span>
+                    <span className="whitespace-nowrap">{soz.suAnDegeri(tl(r.b))}</span>
                     <span className={cn("whitespace-nowrap", Math.abs(d) < 1 ? "" : better ? "text-good" : "text-bad")}>
-                      {Math.abs(d) < 1 ? "fark yok" : signedTl(d)}
+                      {Math.abs(d) < 1 ? soz.farkYok : signedTl(d, dil)}
                     </span>
                   </div>
                 </li>
@@ -1154,17 +1172,17 @@ export function ScenarioSimulator({
             })}
             <li className="py-3">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="text-sm font-semibold text-ink">Net kâr / zarar</span>
+                <span className="text-sm font-semibold text-ink">{soz.netKarZarar}</span>
                 <Signed value={s.profit} className="text-base font-semibold whitespace-nowrap">
                   {tl(s.profit)}
                 </Signed>
               </div>
               <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-ink-mute tabular">
                 <span className="whitespace-nowrap">
-                  Şu an <Signed value={b.profit}>{tl(b.profit)}</Signed>
+                  {soz.suAnOn}<Signed value={b.profit}>{tl(b.profit)}</Signed>
                 </span>
                 <span className={cn("whitespace-nowrap", Math.abs(profitDiff) < 1 ? "" : profitDiff > 0 ? "text-good" : "text-bad")}>
-                  {Math.abs(profitDiff) < 1 ? "fark yok" : signedTl(profitDiff)}
+                  {Math.abs(profitDiff) < 1 ? soz.farkYok : signedTl(profitDiff, dil)}
                 </span>
               </div>
             </li>
@@ -1173,10 +1191,10 @@ export function ScenarioSimulator({
             <Table>
               <THead>
                 <tr>
-                  <TH sticky>{base.period ? "Kalem" : "Aylık"}</TH>
-                  <TH numeric>Şu an</TH>
-                  <TH numeric>Senaryo</TH>
-                  <TH numeric>Fark</TH>
+                  <TH sticky>{base.period ? soz.kalem : soz.aylik}</TH>
+                  <TH numeric>{soz.suAn}</TH>
+                  <TH numeric>{soz.senaryo}</TH>
+                  <TH numeric>{soz.fark}</TH>
                 </tr>
               </THead>
               <tbody>
@@ -1191,7 +1209,7 @@ export function ScenarioSimulator({
                       <TD numeric>{tl(r.b)}</TD>
                       <TD numeric>{tl(r.s)}</TD>
                       <TD numeric className={cn(Math.abs(d) < 1 ? "text-ink-mute" : better ? "text-good" : "text-bad")}>
-                        {Math.abs(d) < 1 ? "–" : signedTl(d)}
+                        {Math.abs(d) < 1 ? "–" : signedTl(d, dil)}
                       </TD>
                     </TR>
                   );
@@ -1200,7 +1218,7 @@ export function ScenarioSimulator({
               <tfoot>
                 <TFootRow className="text-base">
                   <TD sticky className="whitespace-nowrap">
-                    Net kâr / zarar
+                    {soz.netKarZarar}
                   </TD>
                   <TD numeric>
                     <Signed value={b.profit}>{tl(b.profit)}</Signed>
@@ -1209,7 +1227,7 @@ export function ScenarioSimulator({
                     <Signed value={s.profit}>{tl(s.profit)}</Signed>
                   </TD>
                   <TD numeric className={cn(Math.abs(profitDiff) < 1 ? "text-ink-mute" : profitDiff > 0 ? "text-good" : "text-bad")}>
-                    {Math.abs(profitDiff) < 1 ? "–" : signedTl(profitDiff)}
+                    {Math.abs(profitDiff) < 1 ? "–" : signedTl(profitDiff, dil)}
                   </TD>
                 </TFootRow>
               </tfoot>
@@ -1217,8 +1235,7 @@ export function ScenarioSimulator({
           </TableWrap>
           <CardFooter>
             <p className="text-xs">
-              Varsayımlar: satış karması ve indirim oranı sabit; komisyon cironun aynı yüzdesi; sabit giderler {acikGun} açık güne göre. Malzeme maliyeti
-              reçetelere göredir (fire ve ikram hariç).
+              {soz.varsayimlarSatisKarmasiVe(acikGun)}
             </p>
           </CardFooter>
         </Card>
