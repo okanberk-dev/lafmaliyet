@@ -892,7 +892,12 @@ const EKRANI_INGILIZCE: Pick<MagazaYardimMetinleri["soru"], "istek-onay" | "list
     c: "Open {yol:/panel/vardiya}. If someone isn't in the table, tap their name under **Not planned this week** (on a phone, under “Not planned on” that day). If the boxes show M, E and O buttons, pick one (morning, evening, off) or choose **Type it**. By hand, type the hours in the person's day (“10-18”), or “off” for a day off. **Copy last week** fills the empty boxes and **Add person** adds someone without an account. **Save** writes the whole week; staff see it only then.",
   },
 };
-const EN_EKRANI_INGILIZCE: MagazaYardimMetinleri = { ...MAGAZA_YARDIM_METINLERI.en, soru: { ...MAGAZA_YARDIM_METINLERI.en.soru, ...EKRANI_INGILIZCE } };
+const EN_EKRANI_INGILIZCE: MagazaYardimMetinleri = {
+  ...MAGAZA_YARDIM_METINLERI.en,
+  // Şube menüsünün İngilizcesi (kabuk-metin.ts)
+  kafeNotu: "To read the cafés' help, choose a café or All branches in the branch menu.",
+  soru: { ...MAGAZA_YARDIM_METINLERI.en.soru, ...EKRANI_INGILIZCE },
+};
 
 /** Yardım'ın dilindeki metin (tanınmayan dil Türkçe); `ekranDili`: panelin ortak ekranlarının dili (`istekDili`: kişinin seçimi, yoksa kilitli olduğu şubenin dili, yoksa Türkçe) */
 export function magazaYardimMetinleri(dil: string | null | undefined, ekranDili: SubeDili = "tr"): MagazaYardimMetinleri {

@@ -16,6 +16,7 @@ import { buildYabanciWorkbook, type YabanciKitapGirdisi } from "../src/app/api/e
 import { yabanciKitapMetin } from "../src/app/api/export/yabanci-kitap-metin";
 import { giderMetin } from "../src/app/panel/giderler/gider-metin";
 import { Yukleniyor } from "../src/components/dil/yukleniyor";
+import { kabukMetin } from "../src/components/panel/kabuk-metin";
 import { ASILPOS_CARD_NOTE } from "../src/lib/asilpos/card-expenses";
 import { staffAutoNote } from "../src/lib/asilpos/foto";
 import { asilposDayDetail } from "../src/lib/asilpos/gun-ayrinti";
@@ -34,6 +35,7 @@ import { harcamaKayitMetin, kayitliAciklama, kayitliNot, saklananAciklama, sakla
 import { longDateTR } from "../src/lib/reminders";
 import { FIXED_PERIODS, FIXED_SECTIONS } from "../src/lib/constants";
 import { yabanciAySummary, yabanciYilSummary } from "../src/lib/mcp/answers/yabanci-ay";
+import { magazaYardimMetinleri } from "../src/lib/perakende/yardim-metin";
 import { kdvHaricNotu, yabanciKayitNotu } from "../src/lib/yabanci-rapor";
 
 import { AY, BOS_AY, EKIM, kenyaModeli, SATIRLAR, tamDokum, type KenyaSecenek } from "./helpers/kenya-kitap";
@@ -361,4 +363,13 @@ test("kitabın dili dosyayı indirenin; özetin öbür okurları (asistan, Claud
   for (const m of uc.matchAll(/\b(subeYeri|kdvHaricNotu|yabanciKayitNotu|yabanciAySummary|yabanciYilSummary)\(.*/g)) assert.match(m[0], /, dil\)[,;]$/, m[1]);
   for (const f of ["src/server/mcp/tools.ts", "src/server/asistan-ses/ek-okuyucular.ts"])
     for (const cagri of readFileSync(f, "utf8").match(/yabanci(?:Ay|Yil)Summary\([^;\n]*/g) ?? []) assert.doesNotMatch(cagri, /\bdil\b|"en"/, f);
+});
+
+test("Yardım'ın kafe notu menünün o dildeki adını söyler", () => {
+  const not = (dil: Dil, ekran: Dil) => magazaYardimMetinleri(dil, ekran).kafeNotu;
+  assert.ok(not("en", "en").includes(kabukMetin.en.sube.tumu), not("en", "en"));
+  assert.doesNotMatch(not("en", "en"), /Tümü/);
+  // Yardım'ı İngilizce okuyanın ekranı Türkçeyse menüde "Tümü" yazar
+  assert.match(not("en", "tr"), /Tümü/);
+  assert.equal(not("tr", "tr"), "Kafelerin yardımı, şube seçicide bir kafe ya da Tümü seçiliyken açılır.");
 });
