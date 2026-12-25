@@ -1,0 +1,248 @@
+// Sayım onaylanmadan önce bakılacaklar (docs/MAGAZA-STOK.md › Onaylamadan önce bakın), gerçek Postgres'te, veri katmanının kendi
+// işlevleri, kasanın benzetimi (tests/helpers/sayim-kasasi.ts) ve sayfanın sunucu çizimiyle.
+//
+// SAYIM_UYARILARI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
+// Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/sayim-onay-uyarilari-db.test.ts
+
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, beforeEach, describe, mock, test } from "node:test";
+
+import { asc, desc, eq, sql } from "drizzle-orm";
+import type { ReactElement } from "react";
+
+import * as s from "../src/server/db/schema";
+import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
+import { SayimKasasi } from "./helpers/sayim-kasasi";
+import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
+
+const SERVER_URL = process.env.SAYIM_UYARILARI_TEST_DATABASE_URL;
+const DB_NAME = `laffogato_uyarilar_${process.pid}`;
+const N = KENYA.id;
+const KASA = "KASA-nairobi-A1";
+const DILLER = ["tr", "en"] as const;
+type Dil = (typeof DILLER)[number];
+type Kisi = import("../src/server/perakende/stok-belgesi").StokKisisi;
+type Karar = "degistirme" | "sifirla";
+
+describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL && "SAYIM_UYARILARI_TEST_DATABASE_URL yok" }, () => {
+  let o: Ortam;
+  let b: typeof import("../src/server/perakende/stok-belgesi");
+  let kasaModulu: typeof import("../src/server/perakende/stok-kasa");
+  let cikti: typeof import("../src/server/perakende/stok-kasa-cikti");
+  let katalog: typeof import("../src/server/perakende/katalog");
+  let kasa: SayimKasasi;
+  const kim = {} as Record<"yonetici" | "mudur" | "personel", Kisi>;
+
+  before(async () => {
+    o = await kur(SERVER_URL!, DB_NAME, "verili");
+    await o.db.update(s.branches).set({ features: ["stok", "sayim", "malkabul", "icdepo", "barkod"] }).where(eq(s.branches.id, N));
+    kim.yonetici = { id: o.users.admin, name: "Yönetici", role: "admin", branchId: null };
+    for (const [ad, role] of [["mudur", "manager"], ["personel", "staff"]] as const) {
+      const [r] = await o.db.insert(s.users).values({ name: ad, email: `uyarilar-${ad}@ornek.com`, role, branchId: N, passwordHash: "x" }).returning({ id: s.users.id });
+      kim[ad] = { id: r.id, name: ad, role, branchId: N };
+    }
+    b = await import("../src/server/perakende/stok-belgesi");
+    kasaModulu = await import("../src/server/perakende/stok-kasa");
+    cikti = await import("../src/server/perakende/stok-kasa-cikti");
+    katalog = await import("../src/server/perakende/katalog");
+    istemciKancalari("/panel/magaza/sayim");
+  });
+  after(async () => {
+    await o?.kapat();
+  });
+  // Yalnız bu testin geçici veritabanında
+  beforeEach(async () => {
+    await o.db.execute(sql`truncate magaza_stok_belgeleri, magaza_depolari, perakende_urunler cascade`);
+    await o.db.delete(s.magazaStokOzetleri);
+    await kasaModulu.noteKasaStok(o.db, N, 4);
+    kasa = new SayimKasasi(o.db, N, KASA, { belge: b, kasa: kasaModulu, cikti }, ilerle);
+  });
+
+  /** `kur` saati dondurur: hangi bildirimin yeni olduğu kurala girer */
+  function ilerle(): Date {
+    mock.timers.tick(1000);
+    return new Date();
+  }
+  let kod = 0;
+  const barkodYap = () => `BRK-${String(++kod).padStart(5, "0")}`;
+  /** Ürünler; `kasada`: kasa ürünü çekmiş */
+  const urunler = async (ad: string, n: number, kasada = true): Promise<{ id: number; barkod: string }[]> => {
+    const satirlar = await o.db
+      .insert(s.perakendeUrunler)
+      .values(Array.from({ length: n }, (_, i) => ({ branchId: N, ad: `${ad} ${String(i + 1).padStart(2, "0")}`, barkod: barkodYap(), fiyat: 500_00 })))
+      .returning({ id: s.perakendeUrunler.id, barkod: s.perakendeUrunler.barkod });
+    if (kasada) for (const x of satirlar) kasa.bilinen.add(x.id);
+    return satirlar.map((x) => ({ id: x.id, barkod: x.barkod! }));
+  };
+  const okut = async (belge: number, liste: readonly (readonly [string, number])[], telefon: { cihaz?: string; kisi?: Kisi; kuyrukta?: number } = {}) => {
+    const an = ilerle().toISOString();
+    for (let i = 0; i < liste.length; i += 200)
+      await b.okutmalariYaz(
+        telefon.kisi ?? kim.personel,
+        belge,
+        { cihaz: telefon.cihaz ?? "telefon-test-01", cihazAdi: "TC21", gonderim: an, olaylar: liste.slice(i, i + 200).map(([barkod, adet]) => ({ id: randomUUID(), barkod, urunId: null, adet, zaman: an })) },
+        o.db,
+        { kuyrukta: telefon.kuyrukta ?? 0 },
+      );
+  };
+  const ac = async (ek: Record<string, unknown> = {}) => (await b.belgeAc(kim.mudur, N, { tur: "sayim", kapsam: "tam", ...ek } as Parameters<typeof b.belgeAc>[2], o.db)).id;
+  const bitir = async (id: number) => {
+    await b.sayimiBitir(kim.mudur, id, o.db);
+    await kasa.sonuc(id);
+  };
+  const belge = async (id: number) => (await o.db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, id)))[0];
+  const onayla = async (id: number, sayilmayanlar: Karar, bakilan?: readonly string[], ek: { surum?: number | null; kisi?: Kisi } = {}) =>
+    b.sayimiOnayla(ek.kisi ?? kim.mudur, id, { sayilmayanlar, surum: ek.surum === undefined ? (await belge(id)).surum : ek.surum, ...(bakilan ? { bakilan } : {}) }, o.db);
+  /** Baştan sona uygulanmış belge: sayım, mal kabul, çıkış ya da transfer */
+  const sayimUygula = async (liste: readonly (readonly [string, number])[], ek: Record<string, unknown> = {}, karar: Karar = "degistirme") => {
+    const id = await ac(ek);
+    await okut(id, liste);
+    await bitir(id);
+    const n = (await b.farkListesi(kim.mudur, id, N, {}, o.db)).noktalar;
+    await onayla(id, karar, n ? ["azalan", "bilinmeyen", "kasada_yok", "sifirla", "telefon"] : undefined);
+    await kasa.uygula(id);
+    return id;
+  };
+  const fis = async (ek: Record<string, unknown>, liste: readonly (readonly [string, number])[], uygulansin = true) => {
+    const { id } = await b.belgeAc(kim.mudur, N, ek as unknown as Parameters<typeof b.belgeAc>[2], o.db);
+    await okut(id, liste);
+    await b.belgeyiTamamla(kim.mudur, id, o.db);
+    if (uygulansin) await kasa.uygula(id);
+    return id;
+  };
+  const depoAc = async (ad: string) => (await o.db.insert(s.magazaDepolari).values({ branchId: N, ad }).returning({ id: s.magazaDepolari.id }))[0].id;
+  const ekran = async (id: number, dil: Dil = "en", kisi: Kisi = kim.mudur, sorgu: Record<string, string> = {}) => {
+    await o.db.update(s.users).set({ locale: dil }).where(eq(s.users.id, kisi.id));
+    await girisYap(o, kisi.id, N);
+    const { default: Sayfa } = await import("../src/app/panel/magaza/sayim/[id]/page");
+    const html = await ciz(Sayfa({ params: Promise.resolve({ id: String(id) }), searchParams: Promise.resolve(sorgu) }) as ReactElement);
+    return { html, yazi: metin(html).replace(/\s+/g, " ") };
+  };
+  const noktaAdlari = (html: string) => [...html.matchAll(/data-onay-noktasi="([a-z_]+)"/g)].map((m) => m[1]);
+  /** Belgelerin, satırlarının ve işlem geçmişinin tam hâli */
+  const fotograf = async () =>
+    JSON.stringify([await o.db.select().from(s.magazaStokBelgeleri).orderBy(asc(s.magazaStokBelgeleri.id)), await o.db.execute(sql`select * from magaza_stok_belge_satirlari order by belge_id, urun_id`), await o.db.select().from(s.activityLog).orderBy(asc(s.activityLog.id))]);
+  const sonIslem = async () => (await o.db.select().from(s.activityLog).orderBy(desc(s.activityLog.id)).limit(1))[0];
+  const BAKILMADI = /^Onaylanmadı: önce bakılması gerekenler var\. Sayfayı yeniden yükleyin/;
+
+  // ---------------------------------------------------------------- Prova: mağazanın yaşayacağı onay, baştan sona
+
+  test("prova: iki sayım, depoya taşıma, süren sayım; her uyarı görünür, işaretsiz onaylanmaz, her biri çözülür ve onaydan sonra stok belgenin dediğidir", async () => {
+    const eski = await urunler("Old Cushion", 27);
+    const raf1 = await urunler("Cup", 30);
+    const raf2 = await urunler("Towel", 48);
+    const yeni = await urunler("Lamp", 39);
+    const kasasiz = await urunler("New Rug", 4, false);
+    const adet = (i: number) => (i % 7) + 2;
+    const liste = (l: { barkod: string }[]) => l.map((x, i) => [x.barkod, adet(i)] as const);
+    const depo = await depoAc("Back Room");
+
+    const iptal = await ac();
+    await okut(iptal, liste(eski));
+    await b.belgeyiIptalEt(kim.mudur, iptal, "Yeniden sayılacak", o.db);
+    const S1 = await sayimUygula(liste(raf1));
+    const S2 = await sayimUygula(liste(raf2));
+    // Mallar depoya taşındı; ikinci transferi kasa henüz almadı
+    const tasima = { tur: "transfer", depo: null, hedefDepo: depo };
+    await fis(tasima, liste(raf1));
+    const T2 = await fis(tasima, liste(raf2), false);
+
+    // Rafta 45 ürün: ikisi önceden sayılmış (biri eksiğiyle, biri fazlasıyla), 26 tanınmayan barkod
+    const [az, cok] = [raf2[5], raf2[1]];
+    const id = await ac();
+    const kodlar = Array.from({ length: 26 }, (_, i) => [`XX-${100 + i}`, i % 5 ? 1 : 2] as const);
+    await okut(id, [...liste(yeni), ...liste(kasasiz), [az.barkod, 3], [cok.barkod, 9]]);
+    await okut(id, kodlar, { cihaz: "telefon-test-02", kisi: kim.mudur, kuyrukta: 3 });
+    await bitir(id);
+
+    const toplam2 = raf2.reduce((n, _, i) => n + adet(i), 0);
+    const l = await b.farkListesi(kim.mudur, id, N, {}, o.db);
+    const { sonTemas } = l.noktalar!.telefon![0];
+    assert.deepEqual(l.noktalar, {
+      depolu: true,
+      azalan: { urun: 1, adet: adet(5) - 3 },
+      artan: { urun: 1 },
+      bilinmeyen: { kod: 26, adet: 32 },
+      kasadaYok: { urun: 4 },
+      sifirla: { urun: 46, adet: toplam2 - adet(5) - adet(1), sayimlar: [{ id: S2, urun: 46 }] },
+      telefon: [{ cihaz: "telefon-test-02", cihazAdi: "TC21", kisi: "mudur", kuyrukta: 3, sonTemas }],
+      yolda: [{ id: T2, tur: "transfer" }],
+    });
+    assert.deepEqual([l.sayilar.azalan, l.sayilar.artan, l.sayilar.bilinmeyen, l.sayilar.kasada_yok, l.sayilar.sayilmayan], [1, 1, 26, 4, 46]);
+    for (const dil of DILLER) {
+      const { html, yazi } = await ekran(id, dil);
+      // Sıfırla henüz seçilmedi: işareti de yok
+      assert.deepEqual(noktaAdlari(html), ["azalan", "artan", "bilinmeyen", "kasada_yok", "telefon", "yolda"]);
+      assert.match(html, /<button[^>]*disabled=""[^>]*data-onayla=""/);
+      assert.ok(yazi.includes(dil === "tr" ? "Onaylamadan önce bakın" : "Check before you approve"), yazi);
+      assert.ok(yazi.includes(dil === "tr" ? `Depo transferi #${T2}` : `Transfer #${T2}`), yazi);
+    }
+
+    // İşaretsiz ya da bir işareti eksik onay: hiçbir şey yazılmaz
+    const once = await fotograf();
+    const gereken = ["azalan", "bilinmeyen", "kasada_yok", "telefon"];
+    await assert.rejects(onayla(id, "degistirme"), { message: BAKILMADI });
+    for (const eksik of gereken) await assert.rejects(onayla(id, "degistirme", gereken.filter((x) => x !== eksik)), { message: BAKILMADI }, eksik);
+    await assert.rejects(onayla(id, "sifirla", gereken), { message: BAKILMADI }, "Sıfırla kendi işaretini ister");
+    assert.equal(await fotograf(), once);
+
+    // Telefon internete çıktı: üç okutma başka raftan; belge yeni sürüm aldı, eski işaret geçmez
+    const eskiSurum = (await belge(id)).surum;
+    await okut(id, [[az.barkod, 1], [az.barkod, 1], [az.barkod, 2]], { cihaz: "telefon-test-02", kisi: kim.mudur, kuyrukta: 0 });
+    await assert.rejects(onayla(id, "degistirme", gereken, { surum: eskiSurum }), { message: "Belge değişti, yeniden yükleyin" });
+    // Kasa yoldaki transferi aldı: Mağaza'nın payı gitti, sayılmayan ve azalan ürün kalmadı
+    await kasa.uygula(T2);
+    await kasa.sonuc(id);
+    const l2 = await b.farkListesi(kim.mudur, id, N, {}, o.db);
+    assert.deepEqual(l2.noktalar, { depolu: true, artan: { urun: 2 }, bilinmeyen: { kod: 26, adet: 32 }, kasadaYok: { urun: 4 } });
+
+    // 24 barkod ürün yapıldı: okutmaları eşleşti. Kasa ürünleri çekince sayım yeniden açılıp bitirildi
+    const eklenen: number[] = [];
+    for (const [barkod] of kodlar.slice(0, 24)) eklenen.push((await katalog.urunOlustur(kim.yonetici, N, { ad: `Vase ${barkod}`, barkod, fiyat: 900_00 }, o.db)).urun.id);
+    await kasa.sonuc(id);
+    assert.deepEqual((await b.farkListesi(kim.mudur, id, N, {}, o.db)).noktalar?.kasadaYok, { urun: 28 });
+    for (const x of [...eklenen, ...kasasiz.map((k) => k.id)]) kasa.bilinen.add(x);
+    await b.saymayaDevam(kim.mudur, id, o.db);
+    await bitir(id);
+    assert.deepEqual((await b.farkListesi(kim.mudur, id, N, {}, o.db)).noktalar, { depolu: true, artan: { urun: 2 }, bilinmeyen: { kod: 2, adet: 2 } });
+
+    // Kalan iki barkod için işaret; onay kaydı neyin işaretlendiğini söyler
+    await assert.rejects(onayla(id, "degistirme"), { message: BAKILMADI });
+    await onayla(id, "degistirme", ["bilinmeyen"]);
+    assert.match((await sonIslem()).detail!, /; bakıldı: 2 bilinmeyen barkod \(2 adet\)$/);
+    await kasa.uygula(id);
+    const satirlar = await o.db.select().from(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, id));
+    assert.equal(satirlar.length, 45 + 24);
+    for (const x of satirlar) assert.equal(kasa.stok(x.urunId), x.sayilan, `ürün ${x.urunId}`);
+    assert.equal(kasa.stok(az.id), 7);
+    raf1.forEach((x, i) => assert.deepEqual([kasa.stok(x.id), kasa.stok(x.id, depo)], [0, adet(i)], "depodaki mal değişmedi"));
+    raf2.forEach((x, i) => assert.equal(kasa.stok(x.id, depo), adet(i)));
+    // Onaydan sonra blok gider, tanınmayan barkodlar okunur kalır
+    const { html } = await ekran(id, "en", kim.mudur, { suzgec: "bilinmeyen" });
+    assert.deepEqual(noktaAdlari(html), []);
+    assert.match(html, /XX-125/);
+    assert.ok(S1 < S2, "sayımlar sırayla açıldı");
+  });
+
+  test("bakılacak bir şey yoksa ekran ve onay bugünkü gibi: blok yok, işaret istenmez, kayıt aynı", async () => {
+    const [havlu, tabak] = await urunler("Towel", 2);
+    await sayimUygula([[havlu.barkod, 5]]);
+    // Satıştan sonra raftaki kadar sayıldı; hiç sayılmamış ürün ilk kez
+    kasa.oyna(havlu.id, -2);
+    const id = await ac();
+    await okut(id, [[havlu.barkod, 3], [tabak.barkod, 4]]);
+    await bitir(id);
+    const l = await b.farkListesi(kim.mudur, id, N, {}, o.db);
+    assert.equal("noktalar" in l, false);
+    assert.deepEqual(l.sayilar, { hepsi: 2, fark: 1, sayilmayan: 0, iki_kez: 0, bilinmeyen: 0, kasada_yok: 0, uygulanmadi: 0 });
+    for (const dil of DILLER) {
+      const { html } = await ekran(id, dil);
+      assert.deepEqual(noktaAdlari(html), []);
+      assert.doesNotMatch(html, /data-onay-noktalari|data-onay-isareti/);
+      assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*data-onayla=""/, "Onayla açık");
+    }
+    await onayla(id, "degistirme");
+    assert.equal((await sonIslem()).detail, `Sayım #${id}: 1 satırda fark (net +4, 0); sayılmayanlar değişmeyecek`);
+  });
+});
