@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { useDil } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { tryAction } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
@@ -28,17 +28,21 @@ import { BRANCH_REQUIRED, EXPENSE_SHARED } from "@/lib/branches";
 import { editorKey } from "@/lib/editor-key";
 import { SHARED_COSTS_NOTE } from "@/lib/branch-view";
 import { shiftMonth, type FixedHistoryEntry, type RangeStatus } from "@/lib/calc/engine";
-import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
+import { pnlSabitMetin } from "@/lib/calc/engine/pnl-motor-metin";
+import { basabasMetin } from "@/lib/basabas-metin";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { isForeignWithholding, paidWithholdingRate, WITHHOLDING_OPTIONS } from "@/lib/bordro/stopaj";
 import type { FixedPeriod, FixedSection, LandlordType, Withholding } from "@/lib/calc/types";
 import { FIXED_PERIODS, FIXED_SECTION_VAT, FIXED_SECTIONS, FIXED_VAT_RATES, fixedVatRate, LANDLORD_TYPES, PANEL_FIXED_GROUPS, type PanelFixedGroup } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { fixedChoiceForm } from "@/lib/fixed-expense-choices";
+import { giderGrubuMetin } from "@/lib/gider-grubu-metin";
 
 /** Kira stopajı oranı (formun önizlemesi; hesap yılın kuralından: engine.ts rentWithholdingRate, src/lib/bordro/rules.ts) */
 const KIRA_STOPAJ = 0.2;
-import { monthLabel, num, type ParaBicimi } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { yabanciParada } from "@/lib/yabanci-rapor";
 import { cn } from "@/lib/utils";
@@ -51,6 +55,8 @@ import {
   saveInvestment,
 } from "@/server/actions/costs";
 
+import { gecmisMetin } from "./gecmis-metin";
+import { giderMetin } from "./gider-metin";
 import {
   amountChangeText,
   choiceValue,
@@ -68,21 +74,12 @@ import type { SectionTotal } from "./section-totals";
 
 /** Sunucu eyleminin sonucu (server/actions/util ActionResult ile aynı biçim) */
 type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
-const PERIOD_LABEL = Object.fromEntries(FIXED_PERIODS.map((p) => [p.key, p.label])) as Record<FixedPeriod, string>;
 
 const SECTION_ICON: Record<FixedSection, ReactNode> = {
   personel: <Users />,
   faturalar: <Zap />,
   kira: <House />,
   genel: <Store />,
-};
-
-/** Süzgeçteki kısa bölüm adları (tam adlar tabloda) */
-const SECTION_SHORT: Record<FixedSection, string> = {
-  personel: "Personel",
-  faturalar: "Faturalar",
-  kira: "Kira",
-  genel: "Genel",
 };
 
 /** Dağılım çubuğunda ve tablodaki bölüm başlıklarında aynı renk: mürekkep, mavi, turuncu, gri */
@@ -93,8 +90,8 @@ const SECTION_COLOR: Record<FixedSection, string> = {
   genel: "var(--chart-muted)",
 };
 
-function periodRule(period: FixedPeriod, acikGun: number) {
-  return period === "gunluk" ? `× ${acikGun} gün` : period === "haftalik" ? "× 52 ÷ 12" : period === "yillik" ? "÷ 12" : "";
+function periodRule(period: FixedPeriod, acikGun: number, soz: typeof giderMetin.tr) {
+  return period === "gunluk" ? soz.carpiGun(acikGun) : period === "haftalik" ? "× 52 ÷ 12" : period === "yillik" ? "÷ 12" : "";
 }
 
 function monthlyOf(amount: number, period: FixedPeriod, acikGun: number) {
@@ -308,6 +305,9 @@ export function FixedSummary({
   const para = useParaBicimi();
   const { tl } = para;
   const yabanci = yabanciParada(para.birim);
+  const dil = useDil();
+  const soz = useMetin(giderMetin);
+  const bolumAdi = pnlSabitMetin(dil).bolum;
   return (
     <Card className="mb-6 p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
@@ -316,25 +316,26 @@ export function FixedSummary({
             <HeadIcon>
               <Wallet />
             </HeadIcon>
-            <h2 className="text-base font-semibold tracking-tight text-ink">Aylık sabit gider · {month}</h2>
+            <h2 className="text-base font-semibold tracking-tight text-ink">{soz.ozetBaslik(month)}</h2>
           </div>
           <p className="mt-4 text-3xl font-semibold tracking-tight text-ink tabular sm:text-4xl">
             <CountUp value={total} birim={para.birim} />
           </p>
-          <p className="mt-1 text-[13px] text-ink-mute">{yabanci ? <>{acikGun} açık gün varsayımıyla</> : <>{acikGun} açık gün varsayımıyla · KDV hariç</>}</p>
+          <p className="mt-1 text-[13px] text-ink-mute">{yabanci ? soz.acikGunVarsayimi(acikGun) : soz.acikGunVarsayimiKdvHaric(acikGun)}</p>
           {shared?.hidden ? (
             <p className="mt-1.5 max-w-xl text-[13px] text-pretty text-ink-soft">
-              {shared.branch} seçili: işletme geneli kalemler bu listede, toplamda ve başabaşta yok. {SHARED_COSTS_NOTE}.
+              {soz.seciliGizli(shared.branch, cozHata(SHARED_COSTS_NOTE, dil))}
             </p>
           ) : shared && shared.amount > 0 ? (
             <p className="mt-1.5 max-w-xl text-[13px] text-pretty text-ink-soft">
-              {shared.branch} seçili: işletme geneli kalemler (<span className="font-medium whitespace-nowrap text-ink tabular">{tl(shared.amount)}</span>, bilgi) bu
-              toplama ve başabaşa girmez; Tümü&apos;de bir kez sayılır.
+              {soz.seciliBilgiBasi(shared.branch)}
+              <span className="font-medium whitespace-nowrap text-ink tabular">{tl(shared.amount)}</span>
+              {soz.seciliBilgiSonu}
             </p>
           ) : null}
           {monthlyExpenses.length ? (
             <p className="mt-1.5 max-w-xl text-[13px] text-pretty text-ink-soft">
-              Başabaşa ayrıca her ay girilen harcamalar girer:{" "}
+              {soz.basabasaAyrica}{" "}
               {monthlyExpenses.map((x, i) => (
                 <span key={x.name}>
                   {i ? ", " : null}
@@ -343,7 +344,7 @@ export function FixedSummary({
               ))}{" "}
               (
               <Link href={`/panel/harcamalar?ay=${monthlyExpenses[0].from}`} className="underline underline-offset-2 hover:text-ink">
-                Aylık harcamalar
+                {soz.aylikHarcamalar}
               </Link>
               ).
             </p>
@@ -352,7 +353,7 @@ export function FixedSummary({
             <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-ink-soft">
               <CalendarClock size={14} className="shrink-0 text-ink-mute" aria-hidden="true" />
               <span>
-                {next.month} itibarıyla <span className="font-semibold text-ink tabular">{tl(next.total)}</span>{" "}
+                {soz.itibariyla(next.month)} <span className="font-semibold text-ink tabular">{tl(next.total)}</span>{" "}
                 <span className={cn("tabular", next.total > total ? "text-bad" : "text-good")}>
                   ({next.total > total ? "+" : "−"}
                   {tl(Math.abs(next.total - total))})
@@ -369,16 +370,15 @@ export function FixedSummary({
             </span>
             <div className="min-w-0">
               <p className="flex items-center gap-1.5 text-[13px] text-ink-mute">
-                {BREAK_EVEN_STANDARD_LABEL}
-                <InfoTip
-                  text={`Bu giderleri karşılamak için günde ortalama gereken ciro (KDV dahil). Genel bakış ve Analiz'deki başabaşla aynı hesap: sabit giderler ve her ay girilen harcamalar, varsa laffogato.net online satışın brüt kârı düşülerek. ${BREAK_EVEN_STANDARD_NOTE}`}
-                />
+                {basabasMetin(dil).olaganBirAydaGunluk}
+                <InfoTip text={soz.basabasIpucu(basabasMetin(dil).buStandartBirAyin)} />
               </p>
               <p className="text-lg font-semibold text-ink tabular">{tl(breakEvenDaily)}</p>
               <p className="text-xs leading-5 text-ink-mute">
-                KDV dahil{breakEvenRef ? ` · ${breakEvenRef} brüt kâr oranıyla` : null}
-                {monthlyExpenses.length ? " · aylık harcamalar dahil" : null}
-                {breakEvenOnline ? ` · ${breakEvenOnline.month} online brüt kârı (${tl(breakEvenOnline.amount)}) düşüldü` : null}
+                {soz.kdvDahil}
+                {breakEvenRef ? soz.brutKarOraniyla(breakEvenRef) : null}
+                {monthlyExpenses.length ? soz.harcamalarDahil : null}
+                {breakEvenOnline ? soz.onlineKarDusuldu(breakEvenOnline.month, tl(breakEvenOnline.amount)) : null}
               </p>
             </div>
           </Well>
@@ -391,10 +391,10 @@ export function FixedSummary({
         birim={para.birim}
         segments={sections.map((s) => ({
           key: s.key,
-          label: s.label,
+          label: bolumAdi[s.key],
           value: s.total,
           color: SECTION_COLOR[s.key],
-          note: s.key === "personel" && personnelCount !== null ? `${personnelCount} kişi, maaş + SGK` : undefined,
+          note: s.key === "personel" && personnelCount !== null ? soz.kisiMaasSgk(personnelCount) : undefined,
         }))}
       />
     </Card>
@@ -411,10 +411,11 @@ export function FixedSummary({
 function StopajLine({ row }: { row: Pick<FixedRow, "stopaj" | "inRangeNow"> }) {
   const para = useParaBicimi();
   const money = (v: number) => kuruslu(para, v);
+  const soz = useMetin(giderMetin);
   if (!row.inRangeNow || !(row.stopaj > 0.005)) return null;
   return (
-    <span className="block text-xs font-normal text-ink-mute tabular" title="Resmi kiradan hesaplanır; Gelir-gider'de ayrı satırdır">
-      + stopaj {money(row.stopaj)}
+    <span className="block text-xs font-normal text-ink-mute tabular" title={soz.stopajIpucu}>
+      {soz.artiStopaj} {money(row.stopaj)}
     </span>
   );
 }
@@ -480,21 +481,23 @@ type Bolum = "tumu" | FixedSection;
 /** "Temizle" ile sıfırlanan süzgeçler (sıralama korunur) */
 const FIXED_FILTERS = ["ara", "bolum"];
 
-const versionsOf = (r: FixedRow, para: ParaBicimi) =>
-  r.history.filter((h) => h.versionId !== null).map((h) => ({ fromMonth: h.fromMonth!, label: periodAmount(h.period, h.amount, para) }));
+const versionsOf = (r: FixedRow, para: ParaBicimi, dil: Dil) =>
+  r.history.filter((h) => h.versionId !== null).map((h) => ({ fromMonth: h.fromMonth!, label: periodAmount(h.period, h.amount, para, dil) }));
 
 /** Satırın altındaki açıklamalar: "Ekim 2026 itibarıyla · önce 160.000 ₺/ay", "Kasım 2026 itibarıyla 175.000 ₺/ay" */
-function changeNotes(r: FixedRow, para: ParaBicimi): { since: string | null; next: string | null } {
+function changeNotes(r: FixedRow, para: ParaBicimi, dil: Dil): { since: string | null; next: string | null } {
+  const soz = giderMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
   const { entry, prev } = entryAt(r.history, r.valueMonth);
-  const since = entry?.versionId && prev ? `${monthLabel(entry.fromMonth!)} itibarıyla · önce ${periodAmount(prev.period, prev.amount, para)}` : null;
+  const since = entry?.versionId && prev ? soz.itibariylaOnce(monthLabel(entry.fromMonth!), periodAmount(prev.period, prev.amount, para, dil)) : null;
   // Bitiş ayından sonraki değişiklik hiç uygulanmaz: gösterilmez
   const up = r.history.find((h) => h.versionId !== null && h.fromMonth! > r.valueMonth && (!r.endMonth || h.fromMonth! <= r.endMonth));
-  const next = up ? `${monthLabel(up.fromMonth!)} itibarıyla ${periodAmount(up.period, up.amount, para)}` : null;
+  const next = up ? soz.itibariylaTutar(monthLabel(up.fromMonth!), periodAmount(up.period, up.amount, para, dil)) : null;
   return { since, next };
 }
 
 function ChangeLines({ row, className }: { row: FixedRow; className?: string }) {
-  const { since, next } = changeNotes(row, useParaBicimi());
+  const { since, next } = changeNotes(row, useParaBicimi(), useDil());
   if (!since && !next) return null;
   return (
     <span className={cn("block space-y-0.5 text-xs leading-5 font-normal text-ink-mute", className)}>
@@ -546,6 +549,10 @@ export function FixedExpensesClient({
   const yabanci = yabanciParada(para.birim);
   /** Maaşlar satırı (yabancı şubede yok): sayaçlar onu da sayar */
   const staffRow = personnel ? 1 : 0;
+  const dil = useDil();
+  const soz = useMetin(giderMetin);
+  const { monthLabel } = ortakBicim(dil);
+  const bolumAdi = pnlSabitMetin(dil).bolum;
   // Cache Components sayfayı başka rotaya gidilince silmez, <Activity> ile gizler (DOM ve durum kalır). Açık kalmış
   // pencere gizli kopyada kalıp dönüşte eski kalemiyle çıkmasın: sayfa gizlenirken pencereler kapanır
   useLayoutEffect(
@@ -578,10 +585,10 @@ export function FixedExpensesClient({
     .sort((a, b) => b.h.fromMonth!.localeCompare(a.h.fromMonth!) || a.r.name.localeCompare(b.r.name, "tr-TR"));
 
   // Personel satırı Maaşlar sayfasından gelir: düzenlenemez, yine de aranır ve süzülür
-  const personnelLabel = personnel ? `Personel (${personnel.count} kişi, maaş + SGK)` : "";
-  const showPersonnel = personnel !== null && (bolum === "tumu" || bolum === "personel") && matches(`${personnelLabel} SGK otomatik`, q);
+  const personnelLabel = personnel ? soz.personelSatiri(personnel.count) : "";
+  const showPersonnel = personnel !== null && (bolum === "tumu" || bolum === "personel") && matches(`${personnelLabel} ${soz.personelArama}`, q);
   const visible = sortRows(
-    live.filter((r) => (bolum === "tumu" || r.section === bolum) && matches(`${r.name} ${r.note ?? ""} ${PERIOD_LABEL[r.period]}`, q)),
+    live.filter((r) => (bolum === "tumu" || r.section === bolum) && matches(`${r.name} ${r.note ?? ""} ${soz.donem[r.period]}`, q)),
     sira,
     { ad: (r) => r.name, tutar: (r) => r.amount, aylik: (r) => r.monthly },
   );
@@ -592,7 +599,7 @@ export function FixedExpensesClient({
       // Bölüm toplamı bu ay geçerli kalemlerden (başlamamış kalem dahil değil)
       // Kira stopajı da sayılır: sayfanın başındaki aylık toplam ve bölüm kartları onu sayıyor (aynı toplam üç yerde)
       const subtotal = list.filter((r) => r.inRangeNow).reduce((a, r) => a + r.monthly + r.stopaj, 0) + (withPersonnel && personnel ? personnel.total : 0);
-      return { ...sec, rows: list, withPersonnel, subtotal };
+      return { key: sec.key, label: bolumAdi[sec.key], rows: list, withPersonnel, subtotal };
     })
     .filter((g) => g.rows.length > 0 || g.withPersonnel);
 
@@ -600,7 +607,7 @@ export function FixedExpensesClient({
   const shownCount = visible.length + (showPersonnel ? 1 : 0);
   const shownUpcoming = visible.some((r) => !r.inRangeNow);
   const sectionCount = (key: FixedSection) => live.filter((r) => r.section === key).length + (key === "personel" ? staffRow : 0);
-  const totalLabel = filtered ? "Gösterilen kalemlerin toplamı" : `Toplam · ${monthLabel(currentMonth)}`;
+  const totalLabel = filtered ? soz.gosterilenToplam : soz.ayToplami(monthLabel(currentMonth));
 
   /** Kayıttan sonra satır vurgulanır; yeni kalem süzgece takılacaksa süzgeç kaldırılır (eklenen hemen görünsün) */
   function onSaved(id: number, isNew: boolean) {
@@ -634,20 +641,20 @@ export function FixedExpensesClient({
     if (!res) return;
     // Sunucu son sözü söyler: geçmiş bir ayın hesabına girmişse silmez, nedenini yazar
     if (!res.ok) return toast.error(res.error);
-    toast.success(`${deleting.name} silindi`);
+    toast.success(soz.silindi(deleting.name));
     setDeleting(null);
     setEditing(null);
   }
 
   async function stop(r: FixedRow, lastMonth: string) {
-    const done = await run(endFixedExpense(r.id, lastMonth), `${r.name} durduruldu`);
+    const done = await run(endFixedExpense(r.id, lastMonth), soz.durduruldu(r.name));
     if (done) setFlash(r.id);
     return !!done;
   }
 
   async function resume(r: FixedRow, fromMonth: string, mode: "clear" | "copy") {
     if (mode === "clear") {
-      const done = await run(endFixedExpense(r.id, null), `${r.name} devam ediyor`);
+      const done = await run(endFixedExpense(r.id, null), soz.devamEdiyor(r.name));
       if (done) setFlash(r.id);
       return !!done;
     }
@@ -656,7 +663,7 @@ export function FixedExpensesClient({
       // Yabancı para birimli şubenin kalemine faturadaki KDV yazılmaz (Türkiye'nin vergisi; eylem reddeder): verilmez, değişmez.
       // Kalemin kart seçimleri (DP7) yeni kayda geçer; seçim yoksa yeni kayıt da addan bulunur
       saveFixedExpense({ id: null, name: r.name, section: r.section, period: r.period, amount: r.amount, note: r.note, vatRate: yabanci ? undefined : r.vatRate, effectiveFrom: fromMonth, branchId: r.branchId ?? EXPENSE_SHARED, ...(r.panelGroup ? { panelGroup: r.panelGroup } : {}), ...(!yabanci && r.rentStopajItem !== null ? { rentStopajItem: r.rentStopajItem } : {}) }),
-      `${r.name} ${monthLabel(fromMonth)} itibarıyla devam ediyor`,
+      soz.aydanDevamEdiyor(r.name, monthLabel(fromMonth)),
       true,
     );
     if (done) onSaved(done.id, true);
@@ -664,13 +671,13 @@ export function FixedExpensesClient({
   }
 
   async function unstop(r: FixedRow) {
-    const done = await run(endFixedExpense(r.id, null), `${r.name}: bitiş ayı kaldırıldı`);
+    const done = await run(endFixedExpense(r.id, null), soz.bitisKaldirildi(r.name));
     if (done) setFlash(r.id);
   }
 
   async function confirmUndo() {
     if (!undoing) return;
-    const done = await run(deleteFixedExpenseVersion(undoing.versionId), "Değişiklik geri alındı");
+    const done = await run(deleteFixedExpenseVersion(undoing.versionId), soz.degisiklikGeriAlindi);
     if (!done) return;
     setFlash(undoing.row.id);
     setUndoing(null);
@@ -681,7 +688,7 @@ export function FixedExpensesClient({
     const h = r.history[i];
     const prev = r.history[i - 1];
     if (!h || !prev) return;
-    setUndoing({ row: r, versionId, fromMonth: h.fromMonth!, label: periodAmount(h.period, h.amount, para), back: periodAmount(prev.period, prev.amount, para) });
+    setUndoing({ row: r, versionId, fromMonth: h.fromMonth!, label: periodAmount(h.period, h.amount, para, dil), back: periodAmount(prev.period, prev.amount, para, dil) });
   }
 
   const sortHead = (key: string, label: ReactNode, numeric?: boolean) => (
@@ -692,29 +699,29 @@ export function FixedExpensesClient({
 
   const addButton = (
     <Button size="sm" onClick={() => setEditing("new")}>
-      <Plus size={16} /> Gider ekle
+      <Plus size={16} /> {soz.giderEkle}
     </Button>
   );
 
   /** Satır eylemleri: düzenle, durdur / durdurmayı kaldır, (izin varsa) sil */
   const rowActions = (r: FixedRow) => (
     <div className="flex justify-end gap-1.5">
-      <IconButton label={`${r.name}: düzenle`} onClick={() => setEditing(r)}>
+      <IconButton label={soz.duzenleAdi(r.name)} onClick={() => setEditing(r)}>
         <Pencil size={15} />
       </IconButton>
       {r.status === "active" ? (
         r.endMonth ? (
-          <IconButton label={`${r.name}: durdurmayı kaldır (devam ettir)`} onClick={() => void unstop(r)} disabled={pending}>
+          <IconButton label={soz.durdurmayiKaldirAdi(r.name)} onClick={() => void unstop(r)} disabled={pending}>
             <CirclePlay size={15} />
           </IconButton>
         ) : (
-          <IconButton label={`${r.name}: durdur`} onClick={() => setStopping(r)}>
+          <IconButton label={soz.durdurAdi(r.name)} onClick={() => setStopping(r)}>
             <CirclePause size={15} />
           </IconButton>
         )
       ) : null}
       {!r.deleteBlocker ? (
-        <IconButton label={`${r.name}: sil`} tone="danger" onClick={() => setDeleting(r)}>
+        <IconButton label={soz.silAdi(r.name)} tone="danger" onClick={() => setDeleting(r)}>
           <Trash2 size={15} />
         </IconButton>
       ) : null}
@@ -725,33 +732,33 @@ export function FixedExpensesClient({
     <Card>
       <CardHeader
         icon={<Wallet />}
-        title="Aylık sabit giderler"
-        description={`Satıra tıklayınca düzenlenir. Tutarlar ${monthLabel(currentMonth)} değerleri; değişiklikler seçtiğiniz aydan itibaren geçerli olur.`}
+        title={soz.listeBaslik}
+        description={soz.listeAciklama(monthLabel(currentMonth))}
         meta={
           <>
-            <span>Bu ay · {live.filter((r) => r.inRangeNow).length + staffRow} kalem</span>
-            {ended.length ? <span className="text-ink-quiet">· Biten · {ended.length}</span> : null}
+            <span>{soz.buAyKalem(live.filter((r) => r.inRangeNow).length + staffRow)}</span>
+            {ended.length ? <span className="text-ink-quiet">{soz.bitenSayisi(ended.length)}</span> : null}
           </>
         }
         actions={addButton}
       />
 
       <div className="px-5 pb-3">
-        <FilterBar active={filtered} onClear={clearFilters} shown={shownCount} total={live.length + staffRow} unit="kalem">
-          <SearchField value={q} onChange={setQ} placeholder="Gider ara" label="Gider ara (ad ya da not)" className="w-full sm:w-56" />
+        <FilterBar active={filtered} onClear={clearFilters} shown={shownCount} total={live.length + staffRow} unit={soz.kalemBirimi(live.length + staffRow)}>
+          <SearchField value={q} onChange={setQ} placeholder={soz.giderAra} label={soz.giderAraAdi} className="w-full sm:w-56" />
           {/* Beş seçenek telefona sığmaz: orada aynı süzgeç açılır liste olarak */}
           <Segmented<Bolum>
-            label="Bölüm"
+            label={soz.bolum}
             value={bolum}
             onChange={setBolum}
             className="max-sm:hidden"
-            options={[{ value: "tumu", label: "Tümü" }, ...FIXED_SECTIONS.map((s) => ({ value: s.key, label: SECTION_SHORT[s.key], count: sectionCount(s.key) }))]}
+            options={[{ value: "tumu", label: soz.tumu }, ...FIXED_SECTIONS.map((s) => ({ value: s.key, label: soz.kisaBolum[s.key], count: sectionCount(s.key) }))]}
           />
-          <Select value={bolum} onChange={(e) => setBolum(e.target.value as Bolum)} aria-label="Bölüm" className="w-auto flex-1 sm:hidden">
-            <option value="tumu">Tüm bölümler</option>
+          <Select value={bolum} onChange={(e) => setBolum(e.target.value as Bolum)} aria-label={soz.bolum} className="w-auto flex-1 sm:hidden">
+            <option value="tumu">{soz.tumBolumler}</option>
             {FIXED_SECTIONS.map((s) => (
               <option key={s.key} value={s.key}>
-                {s.label} ({sectionCount(s.key)})
+                {bolumAdi[s.key]} ({sectionCount(s.key)})
               </option>
             ))}
           </Select>
@@ -761,12 +768,12 @@ export function FixedExpensesClient({
       {shownCount === 0 ? (
         <EmptyState
           icon={<SearchX />}
-          title="Bu süzgece uyan gider yok"
-          description="Aramayı kısaltın ya da bölüm seçimini kaldırın. Biten kalemler aşağıdaki Geçmiş bölümünde."
+          title={soz.bosBaslik}
+          description={soz.bosAciklama}
           action={
             <>
               <Button size="sm" variant="secondary" onClick={clearFilters}>
-                Süzgeci temizle
+                {soz.suzgeciTemizle}
               </Button>
               {addButton}
             </>
@@ -782,19 +789,19 @@ export function FixedExpensesClient({
             <Table>
               <THead>
                 <tr>
-                  <TH>{sortHead("ad", "Gider kalemi")}</TH>
-                  <TH numeric>{sortHead("tutar", "Tutar", true)}</TH>
-                  <TH>Dönem</TH>
-                  <TH numeric>{sortHead("aylik", "Aylık karşılığı", true)}</TH>
-                  <TH>Kaynak / not</TH>
+                  <TH>{sortHead("ad", soz.giderKalemi)}</TH>
+                  <TH numeric>{sortHead("tutar", soz.tutar, true)}</TH>
+                  <TH>{soz.donemBasligi}</TH>
+                  <TH numeric>{sortHead("aylik", soz.aylikKarsiligi, true)}</TH>
+                  <TH>{soz.kaynakNot}</TH>
                   <TH>
                     <span className="inline-flex items-center gap-1">
-                      Durum{" "}
-                      <InfoTip text="Durdurulan kalem silinmez: son ayına kadar gelir-gider tablosunda kalır, sonraki aylara girmez. Geçmiş ayların hesabına girmiş kalem silinemez." />
+                      {soz.durum}{" "}
+                      <InfoTip text={soz.durumIpucu} />
                     </span>
                   </TH>
                   <TH>
-                    <span className="sr-only">Eylemler</span>
+                    <span className="sr-only">{soz.eylemler}</span>
                   </TH>
                 </tr>
               </THead>
@@ -807,7 +814,7 @@ export function FixedExpensesClient({
                         <SectionLabel section={g.key} label={g.label} count={g.rows.length + (g.withPersonnel ? 1 : 0)} />
                       </th>
                       <td className={cn("px-3 pb-2 text-right text-[13px] font-semibold whitespace-nowrap text-ink tabular", pad)}>
-                        <span className="sr-only">Bölüm toplamı </span>
+                        <span className="sr-only">{soz.bolumToplami} </span>
                         {tl(g.subtotal)}
                       </td>
                       <td colSpan={3} className={pad} />
@@ -823,17 +830,17 @@ export function FixedExpensesClient({
                         <TD numeric className="text-ink-quiet">
                           –
                         </TD>
-                        <TD className="text-[13px] whitespace-nowrap text-ink-mute">Maaşlar sayfasından</TD>
+                        <TD className="text-[13px] whitespace-nowrap text-ink-mute">{soz.maaslarSayfasindan}</TD>
                         <TD numeric className="font-semibold">
                           {tl(personnel.total)}
                         </TD>
-                        <TD className="min-w-44 text-[13px] text-ink-mute">Toplam işveren maliyeti, otomatik</TD>
+                        <TD className="min-w-44 text-[13px] text-ink-mute">{soz.isverenMaliyetiOtomatik}</TD>
                         <TD>
-                          <Badge tone="blue">Otomatik</Badge>
+                          <Badge tone="blue">{soz.otomatik}</Badge>
                         </TD>
                         <TD>
                           <div className="flex justify-end gap-1.5">
-                            <IconLink href="/panel/personel" label="Maaşlar sayfasına git">
+                            <IconLink href="/panel/personel" label={soz.maaslaraGit}>
                               <ArrowUpRight size={16} />
                             </IconLink>
                           </div>
@@ -843,7 +850,7 @@ export function FixedExpensesClient({
 
                     {g.rows.map((r) => {
                       const dim = !r.inRangeNow && "opacity-60";
-                      const rule = periodRule(r.period, acikGun);
+                      const rule = periodRule(r.period, acikGun, soz);
                       return (
                         <TR
                           key={r.id}
@@ -861,7 +868,7 @@ export function FixedExpensesClient({
                           </TD>
                           <TD className={cn("whitespace-nowrap", dim)}>
                             <span className="inline-flex items-center gap-1.5">
-                              <Badge tone="gray">{PERIOD_LABEL[r.period]}</Badge>
+                              <Badge tone="gray">{soz.donem[r.period]}</Badge>
                               {rule ? <span className="text-xs text-ink-mute tabular">{rule}</span> : null}
                             </span>
                           </TD>
@@ -891,7 +898,7 @@ export function FixedExpensesClient({
                   <TD colSpan={3}>{totalLabel}</TD>
                   <TD numeric>{tl(shownTotal)}</TD>
                   <TD colSpan={3} className="text-[13px] font-normal text-ink-mute">
-                    {shownUpcoming ? "Henüz başlamayan kalemler dahil değil" : null}
+                    {shownUpcoming ? soz.baslamayanlarHaric : null}
                   </TD>
                 </TFootRow>
               </tfoot>
@@ -905,7 +912,7 @@ export function FixedExpensesClient({
                 <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-1.5">
                   <SectionLabel section={g.key} label={g.label} count={g.rows.length + (g.withPersonnel ? 1 : 0)} />
                   <span className="shrink-0 text-[13px] font-semibold text-ink tabular">
-                    <span className="sr-only">Bölüm toplamı </span>
+                    <span className="sr-only">{soz.bolumToplami} </span>
                     {tl(g.subtotal)}
                   </span>
                 </div>
@@ -916,7 +923,7 @@ export function FixedExpensesClient({
                         <span className="min-w-0">
                           <span className="block font-medium text-ink">{personnelLabel}</span>
                           <span className="mt-1 flex items-center gap-1.5 text-xs text-ink-mute">
-                            <Badge tone="blue">Otomatik</Badge> Maaşlar sayfasından
+                            <Badge tone="blue">{soz.otomatik}</Badge> {soz.maaslarSayfasindan}
                           </span>
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
@@ -943,7 +950,7 @@ export function FixedExpensesClient({
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line-strong px-5 py-3.5">
               <span className="font-semibold text-ink">{totalLabel}</span>
               <span className="font-semibold text-ink tabular">{tl(shownTotal)}</span>
-              {shownUpcoming ? <span className="w-full text-xs text-ink-mute">Henüz başlamayan kalemler dahil değil</span> : null}
+              {shownUpcoming ? <span className="w-full text-xs text-ink-mute">{soz.baslamayanlarHaric}</span> : null}
             </div>
           </div>
         </>
@@ -952,18 +959,18 @@ export function FixedExpensesClient({
       {/* Geçmiş: biten kalemler ve tutar değişiklikleri (nadiren gerekir, kapalı gelir) */}
       <div className="border-t border-line px-5 py-3.5">
         <Disclosure
-          title="Geçmiş"
+          title={soz.gecmis}
           summary={
             ended.length || changes.length
-              ? [ended.length ? `${ended.length} biten kalem` : "", changes.length ? `${changes.length} tutar değişikliği` : ""].filter(Boolean).join(" · ")
-              : "Henüz yok: durdurulan kalemler ve tutar değişiklikleri burada görünür"
+              ? [ended.length ? soz.bitenKalem(ended.length) : "", changes.length ? soz.tutarDegisikligi(changes.length) : ""].filter(Boolean).join(" · ")
+              : soz.gecmisYok
           }
           headClassName="pointer-coarse:min-h-11"
         >
           <div className="space-y-5 pt-3 pb-1">
             {ended.length ? (
               <div>
-                <p className="mb-2 text-[13px] font-medium text-ink-soft">Biten kalemler</p>
+                <p className="mb-2 text-[13px] font-medium text-ink-soft">{soz.bitenKalemler}</p>
                 <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                   {ended.map((r) => (
                     <li
@@ -974,15 +981,15 @@ export function FixedExpensesClient({
                       <button type="button" onClick={() => setEditing(r)} className="min-w-0 cursor-pointer text-left">
                         <span className="block text-sm font-medium text-ink">{r.name}</span>
                         <span className="block text-xs text-ink-mute">
-                          {rangeText(r)} · son tutar {periodAmount(r.period, r.amount, para)} (aylık {money(r.monthly)})
+                          {soz.sonTutar(rangeText(r, dil), periodAmount(r.period, r.amount, para, dil), money(r.monthly))}
                         </span>
                       </button>
                       <span className="flex items-center gap-1.5">
                         <Button size="xs" variant="secondary" onClick={() => setResuming(r)}>
-                          <CirclePlay size={14} /> Devam ettir
+                          <CirclePlay size={14} /> {soz.devamEttir}
                         </Button>
                         {!r.deleteBlocker ? (
-                          <IconButton label={`${r.name}: sil`} tone="danger" onClick={() => setDeleting(r)}>
+                          <IconButton label={soz.silAdi(r.name)} tone="danger" onClick={() => setDeleting(r)}>
                             <Trash2 size={15} />
                           </IconButton>
                         ) : null}
@@ -994,7 +1001,7 @@ export function FixedExpensesClient({
             ) : null}
             {changes.length ? (
               <div>
-                <p className="mb-2 text-[13px] font-medium text-ink-soft">Tutar değişiklikleri</p>
+                <p className="mb-2 text-[13px] font-medium text-ink-soft">{soz.tutarDegisiklikleri}</p>
                 <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                   {changes.map(({ r, h, prev }) => (
                     <li key={h.versionId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3.5 py-2.5 text-[13px]">
@@ -1002,12 +1009,12 @@ export function FixedExpensesClient({
                         <span className="font-medium text-ink">{r.name}</span>
                         <span className="text-ink-mute">
                           {" "}
-                          · {monthLabel(h.fromMonth!)} itibarıyla{" "}
-                          <span className="font-semibold text-ink tabular">{periodAmount(h.period, h.amount, para)}</span> (önce {periodAmount(prev.period, prev.amount, para)})
+                          {soz.satirItibariyla(monthLabel(h.fromMonth!))}{" "}
+                          <span className="font-semibold text-ink tabular">{periodAmount(h.period, h.amount, para, dil)}</span> {soz.onceParantez(periodAmount(prev.period, prev.amount, para, dil))}
                         </span>
                       </span>
                       <Button size="xs" variant="ghost" onClick={() => askUndo(r, h.versionId!)}>
-                        <Undo2 size={14} /> Geri al
+                        <Undo2 size={14} /> {soz.geriAl}
                       </Button>
                     </li>
                   ))}
@@ -1016,7 +1023,7 @@ export function FixedExpensesClient({
             ) : null}
             {!ended.length && !changes.length ? (
               <p className="text-[13px] text-ink-mute">
-                Bir tutarı &quot;bu aydan itibaren&quot; değiştirdiğinizde ya da bir kalemi durdurduğunuzda önceki aylar eski hâliyle kalır; kayıtları burada görürsünüz.
+                {soz.gecmisAciklama}
               </p>
             ) : null}
           </div>
@@ -1089,16 +1096,16 @@ export function FixedExpensesClient({
         onConfirm={() => void confirmUndo()}
         pending={pending}
         tone="primary"
-        title="Değişikliği geri al"
-        confirmLabel="Geri al"
+        title={soz.degisikligiGeriAl}
+        confirmLabel={soz.geriAl}
         description={
           undoing ? (
             <>
-              <strong className="font-semibold text-ink">{undoing.row.name}</strong>: {monthLabel(undoing.fromMonth)} itibarıyla {undoing.label} değişikliği
-              silinir; o aydan itibaren {undoing.back} geçerli olur.
+              <strong className="font-semibold text-ink">{undoing.row.name}</strong>
+              {soz.geriAlOnay(monthLabel(undoing.fromMonth), undoing.label, undoing.back)}
               {(() => {
                 const hit = undoing.fromMonth < currentMonth ? closed.filter((m) => m >= undoing.fromMonth) : [];
-                return hit.length ? <span className="mt-2 block font-medium text-warn">Kapanmış {spanText(hit)} kâr/zararı da değişir.</span> : null;
+                return hit.length ? <span className="mt-2 block font-medium text-warn">{gecmisMetin(dil).kapanmisKarZarariDa(spanText(hit, dil))}</span> : null;
               })()}
             </>
           ) : null
@@ -1109,13 +1116,13 @@ export function FixedExpensesClient({
         onClose={() => setDeleting(null)}
         onConfirm={() => void confirmDelete()}
         pending={pending}
-        title="Gideri sil"
-        confirmLabel="Gideri sil"
+        title={soz.gideriSil}
+        confirmLabel={soz.gideriSil}
         description={
           deleting ? (
             <>
-              <strong className="font-semibold text-ink">{deleting.name}</strong> (aylık {money(deleting.monthly)}) kalıcı olarak silinecek ve değişiklik
-              geçmişi de gider. Hiçbir kapanmış ayın hesabına girmediği için geçmiş aylar değişmez. Bu işlem geri alınamaz.
+              <strong className="font-semibold text-ink">{deleting.name}</strong>
+              {soz.gideriSilOnay(money(deleting.monthly))}
             </>
           ) : null
         }
@@ -1126,6 +1133,7 @@ export function FixedExpensesClient({
 
 /** Bölüm başlığı: renkli ikon karosu + ad + kalem sayısı (tabloda ve telefon listesinde aynı) */
 function SectionLabel({ section, label, count }: { section: FixedSection; label: string; count: number }) {
+  const soz = useMetin(giderMetin);
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <span
@@ -1136,7 +1144,7 @@ function SectionLabel({ section, label, count }: { section: FixedSection; label:
         {SECTION_ICON[section]}
       </span>
       <span className="truncate text-[13px] font-semibold text-ink">{label}</span>
-      <span className="text-[13px] whitespace-nowrap text-ink-mute tabular">{count} kalem</span>
+      <span className="text-[13px] whitespace-nowrap text-ink-mute tabular">{soz.kalem(count)}</span>
     </span>
   );
 }
@@ -1158,7 +1166,8 @@ function FixedCard({
   onEdit: () => void;
   actions: ReactNode;
 }) {
-  const rule = periodRule(r.period, acikGun);
+  const soz = useMetin(giderMetin);
+  const rule = periodRule(r.period, acikGun, soz);
   const para = useParaBicimi();
   const money = (v: number) => kuruslu(para, v);
   return (
@@ -1168,7 +1177,7 @@ function FixedCard({
           <span className="block font-medium break-words text-ink">{r.name}</span>
           {r.branchName ? <span className="block text-xs text-ink-mute">{r.branchName}</span> : null}
           <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-mute tabular">
-            <Badge tone="gray">{PERIOD_LABEL[r.period]}</Badge>
+            <Badge tone="gray">{soz.donem[r.period]}</Badge>
             {money(r.amount)}
             {rule ? ` ${rule}` : ""}
           </span>
@@ -1177,7 +1186,7 @@ function FixedCard({
         </span>
         <span className="shrink-0 text-right">
           <span className="block font-semibold text-ink tabular">{money(r.monthly)}</span>
-          <span className="block text-xs text-ink-mute">aylık</span>
+          <span className="block text-xs text-ink-mute">{soz.aylik}</span>
           <StopajLine row={r} />
         </span>
       </button>
@@ -1239,6 +1248,11 @@ export function FixedDialog({
   const { tl } = para;
   const money = (v: number) => kuruslu(para, v);
   const yabanci = yabanciParada(para.birim);
+  const dil = useDil();
+  const soz = useMetin(giderMetin);
+  const { monthLabel, num } = ortakBicim(dil);
+  const bolumAdi = pnlSabitMetin(dil).bolum;
+  const grupAdi = giderGrubuMetin(dil);
   /** "Kaydet, yenisini ekle" ile bu pencerede eklenen kalem sayısı */
   const [added, setAdded] = useState(0);
   const [f, setF] = useState({
@@ -1266,7 +1280,7 @@ export function FixedDialog({
   });
   const prorate = f.prorate ?? f.section !== "kira";
   const official = f.official.trim() === "" ? null : parseNumberTR(f.official);
-  const officialError = official !== null && official < 0 ? "Geçerli bir tutar yazın" : f.official.trim() !== "" && official === null ? "Geçerli bir tutar yazın, ör. 100.000" : null;
+  const officialError = official !== null && official < 0 ? soz.gecerliTutar : f.official.trim() !== "" && official === null ? soz.gecerliTutarOrResmi : null;
   const officialGross = official && official > 0 ? (f.basis === "net" ? official / (1 - KIRA_STOPAJ) : official) : null;
   const landlordType = f.section === "kira" && f.landlord ? f.landlord : null;
   // Stopaj profili kirada ev sahibi türü ya da resmi kira yoksa geçerli (cash-plan.ts paidWithholdingOf): öyleyse sorulur
@@ -1293,14 +1307,14 @@ export function FixedDialog({
     row?.status === "ended" ? { mode: "month", month: row.valueMonth } : { mode: "current", month: row?.status === "upcoming" ? row.valueMonth : currentMonth },
   );
   const amount = f.amount.trim() === "" ? 0 : parseNumberTR(f.amount);
-  const amountError = amount === null || amount < 0 ? "Geçerli bir tutar yazın, ör. 1.250,50" : null;
-  const nameError = tried && !f.name.trim() ? "Gider adını yazın" : null;
+  const amountError = amount === null || amount < 0 ? soz.gecerliTutarOrGider : null;
+  const nameError = tried && !f.name.trim() ? soz.giderAdiniYazin : null;
   const monthly = monthlyOf(amount ?? 0, f.period, acikGun);
   const amountChanged = !!row && amount !== null && (f.period !== row.period || Math.abs(amount - row.amount) > 1e-9);
   const eff = choiceValue(choice, currentMonth);
 
   const effect: EffectText | null = !row
-    ? startText({ choice: eff, currentMonth, closed, what: "gider" })
+    ? startText({ choice: eff, currentMonth, closed, what: "gider" }, dil)
     : amountChanged && amount !== null
       ? (() => {
           const from = eff === "all" ? currentMonth : eff;
@@ -1310,10 +1324,10 @@ export function FixedDialog({
             currentMonth,
             closed,
             range: row,
-            before: before ? periodAmount(before.period, before.amount, para) : periodAmount(row.period, row.amount, para),
-            after: periodAmount(f.period, amount, para),
-            versions: versionsOf(row, para),
-          });
+            before: before ? periodAmount(before.period, before.amount, para, dil) : periodAmount(row.period, row.amount, para, dil),
+            after: periodAmount(f.period, amount, para, dil),
+            versions: versionsOf(row, para, dil),
+          }, dil);
         })()
       : null;
 
@@ -1322,10 +1336,10 @@ export function FixedDialog({
     if (!f.name.trim()) return nameRef.current?.focus();
     if (amountError || amount === null) return amountRef.current?.focus();
     // Kuruşsuz para biriminde (KES) küsurat yazılmaz (eylem de reddeder); Türk lirasında hep false
-    if (kesirAsar(amount, para)) return void (toast.error(KESIRSIZ_TUTAR), amountRef.current?.focus());
+    if (kesirAsar(amount, para)) return void (toast.error(cozHata(KESIRSIZ_TUTAR, dil)), amountRef.current?.focus());
     if (officialError) return;
     // Şube sorulan formda şube seçilmeden kaydedilmez (sessizce işletme geneline yazılmaz)
-    if (branches.options.length > 1 && !f.branch) return void (toast.error(BRANCH_REQUIRED), document.getElementById(`${formId}-b`)?.focus());
+    if (branches.options.length > 1 && !f.branch) return void (toast.error(cozHata(BRANCH_REQUIRED, dil)), document.getElementById(`${formId}-b`)?.focus());
     setBusy(true);
     const res = await tryAction(() =>
       saveFixedExpense({
@@ -1357,8 +1371,8 @@ export function FixedDialog({
     if (!res) return;
     if (!res.ok) return toast.error(res.error);
     onSaved(res.data.id, !row);
-    toast.success(row ? `${f.name.trim()} güncellendi` : `${f.name.trim()} eklendi`, {
-      description: res.data.message ?? `Aylık karşılığı ${money(monthly)}`,
+    toast.success(row ? soz.guncellendi(f.name.trim()) : soz.eklendi(f.name.trim()), {
+      description: res.data.message ?? soz.aylikKarsiligiTutar(money(monthly)),
     });
     if (!again) return onClose();
     // Bölüm, dönem ve başlangıç ayı korunur: aynı türden kalemler arka arkaya girilir
@@ -1375,26 +1389,26 @@ export function FixedDialog({
       <>
         {row.status === "ended" ? (
           <Button variant="ghost" onClick={() => onResume(row)} disabled={busy}>
-            <CirclePlay size={16} /> Devam ettir
+            <CirclePlay size={16} /> {soz.devamEttir}
           </Button>
         ) : row.status === "active" && row.endMonth ? (
           <Button variant="ghost" onClick={() => onUnstop(row)} disabled={busy}>
-            <CirclePlay size={16} /> Durdurmayı kaldır
+            <CirclePlay size={16} /> {soz.durdurmayiKaldir}
           </Button>
         ) : row.status === "active" ? (
           <Button variant="ghost" onClick={() => onStop(row)} disabled={busy}>
-            <CirclePause size={16} /> Durdur
+            <CirclePause size={16} /> {soz.durdur}
           </Button>
         ) : null}
         {!row.deleteBlocker ? (
           <Button variant="ghost" className="text-bad hover:bg-bad-soft hover:text-bad" onClick={() => onDelete(row)} disabled={busy}>
-            <Trash2 size={16} /> Sil
+            <Trash2 size={16} /> {soz.sil}
           </Button>
         ) : null}
       </>
     ) : added ? (
       <span className="text-[13px] text-ink-mute tabular" aria-live="polite">
-        {added} gider eklendi
+        {soz.giderEklendi(added)}
       </span>
     ) : null;
   const activeIdx = row ? row.history.indexOf(entryAt(row.history, row.valueMonth).entry ?? row.history[0]) : 0;
@@ -1403,26 +1417,26 @@ export function FixedDialog({
     <Dialog
       open
       onClose={onClose}
-      title={row ? "Gideri düzenle" : "Sabit gider ekle"}
-      description={row ? undefined : "Günlük, haftalık ya da yıllık tutar yazabilirsiniz; aylık karşılığı otomatik hesaplanır."}
+      title={row ? soz.gideriDuzenle : soz.sabitGiderEkle}
+      description={row ? undefined : soz.ekleAciklama}
       footerStart={secondary}
       footerStartOnPhone="body"
       footer={
         <>
           {/* Telefonda yeni giderde üç düğme sığmaz: kapatmak için sağ üstteki × ya da aşağı çekmek yeter */}
           <Button variant="ghost" onClick={onClose} className={cn(!row && "max-sm:hidden")}>
-            {added ? "Kapat" : "Vazgeç"}
+            {added ? soz.kapat : soz.vazgec}
           </Button>
           {/* type="button": Enter her zaman asıl "Kaydet"i çalıştırsın */}
           {!row ? (
             <Button variant="secondary" onClick={() => void save(true)} disabled={busy}>
               {/* Telefonda üç düğme tek satıra sığsın */}
-              <span className="sm:hidden">Kaydet ve yeni</span>
-              <span className="max-sm:hidden">Kaydet, yenisini ekle</span>
+              <span className="sm:hidden">{soz.kaydetVeYeni}</span>
+              <span className="max-sm:hidden">{soz.kaydetYenisiniEkle}</span>
             </Button>
           ) : null}
           <Button type="submit" form={formId} disabled={busy}>
-            {busy ? "Kaydediliyor…" : "Kaydet"}
+            {busy ? soz.kaydediliyor : soz.kaydet}
           </Button>
         </>
       }
@@ -1436,13 +1450,13 @@ export function FixedDialog({
           void save(false);
         }}
       >
-        <Field label="Gider kalemi" htmlFor={`${formId}-n`} error={nameError}>
+        <Field label={soz.giderKalemi} htmlFor={`${formId}-n`} error={nameError}>
           <Input
             ref={nameRef}
             id={`${formId}-n`}
             value={f.name}
             onChange={(e) => setF({ ...f, name: e.target.value })}
-            placeholder="ör. Elektrik, Muhasebeci"
+            placeholder={soz.orGider}
             aria-invalid={nameError ? true : undefined}
             maxLength={120}
             data-autofocus={row ? undefined : true}
@@ -1451,13 +1465,13 @@ export function FixedDialog({
         </Field>
         {branches.options.length > 1 ? (
           <Field
-            label="Şube"
+            label={soz.sube}
             htmlFor={`${formId}-b`}
-            tip="İşletme geneli kalem (muhasebe, yazılım) her şubenin görünümünde sayılır; şubeye bağlı kalem yalnız o şubede."
+            tip={soz.subeIpucu}
           >
             <Select id={`${formId}-b`} value={f.branch} onChange={(e) => setF({ ...f, branch: e.target.value })}>
-              {f.branch === "" ? <option value="">Şubeyi seçin</option> : null}
-              {branches.noShared ? null : <option value={EXPENSE_SHARED}>İşletme geneli</option>}
+              {f.branch === "" ? <option value="">{soz.subeyiSecin}</option> : null}
+              {branches.noShared ? null : <option value={EXPENSE_SHARED}>{soz.isletmeGeneli}</option>}
               {branches.options.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -1468,56 +1482,56 @@ export function FixedDialog({
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field
-            label="Bölüm"
-            tip="Gelir-gider tablosunda bu kalemin görüneceği bölüm."
+            label={soz.bolum}
+            tip={soz.bolumIpucu}
             htmlFor={`${formId}-s`}
-            hint={sectionChanged ? "Bütün aylarda bu bölümde görünür (kâr değişmez)." : undefined}
+            hint={sectionChanged ? soz.bolumDegisti : undefined}
           >
             <Select id={`${formId}-s`} value={f.section} onChange={(e) => setF({ ...f, section: e.target.value as FixedSection })} >
               {FIXED_SECTIONS.map((s) => (
                 <option key={s.key} value={s.key}>
-                  {s.label}
+                  {bolumAdi[s.key]}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Dönem" htmlFor={`${formId}-p`} hint={FIXED_PERIODS.find((p) => p.key === f.period)?.hint}>
+          <Field label={soz.donemBasligi} htmlFor={`${formId}-p`} hint={soz.donemIpucu[f.period]}>
             <Select id={`${formId}-p`} value={f.period} onChange={(e) => setF({ ...f, period: e.target.value as FixedPeriod })}>
               {FIXED_PERIODS.map((p) => (
                 <option key={p.key} value={p.key}>
-                  {p.label}
+                  {soz.donem[p.key]}
                 </option>
               ))}
             </Select>
           </Field>
         </div>
         <Field
-          label="Genel bakış grubu"
+          label={soz.genelBakisGrubu}
           htmlFor={`${formId}-g`}
           tip={
             yabanci
-              ? "Harcamalar'daki “Her ay aynı tutarla sayılan giderler” listesinde kullanılır: Reklam grubundakiler önce ve hep görünür, öbürleri “Diğer sabit giderleri de göster” ile açılır; aylık girişe çevirince açılan kategori bu grupta olur. Kâr değişmez."
-              : "“Para nereye gitti?” bölümünde hangi grupta görünsün. Kâr ve Gelir-gider değişmez."
+              ? soz.grupIpucuYabanci
+              : soz.grupIpucu
           }
-          hint={shown.groupSuggested ? "Kalemin adından önerildi; kaydedince bu grup saklanır." : undefined}
+          hint={shown.groupSuggested ? soz.grupOnerildi : undefined}
         >
           <Select id={`${formId}-g`} value={shown.panelGroup} onChange={(e) => setF({ ...f, group: e.target.value as PanelFixedGroup })}>
             {PANEL_FIXED_GROUPS.map((g) => (
               <option key={g.key} value={g.key}>
-                {g.label}
+                {grupAdi[g.key].ad}
               </option>
             ))}
           </Select>
         </Field>
         <Field
-          label={yabanci ? `${PERIOD_LABEL[f.period]} tutar (${para.simge})` : `${PERIOD_LABEL[f.period]} tutar (${para.simge}, KDV hariç)`}
+          label={yabanci ? soz.donemTutari(soz.donem[f.period], para.simge) : soz.donemTutariKdvHaric(soz.donem[f.period], para.simge)}
           htmlFor={`${formId}-a`}
           error={amountError}
           hint={
             <>
-              Aylık karşılığı: <span className="font-semibold text-ink tabular">{tl(monthly, 2)}</span>
-              {f.period === "gunluk" ? ` (${acikGun} açık gün)` : null}
-              {row && !amountChanged ? <span className="block">{monthLabel(row.valueMonth)} tutarı. Değiştirirseniz hangi aydan itibaren geçerli olacağı sorulur.</span> : null}
+              {soz.aylikKarsiligiEtiketi} <span className="font-semibold text-ink tabular">{tl(monthly, 2)}</span>
+              {f.period === "gunluk" ? soz.acikGunParantez(acikGun) : null}
+              {row && !amountChanged ? <span className="block">{soz.ayinTutari(monthLabel(row.valueMonth))}</span> : null}
             </>
           }
         >
@@ -1527,7 +1541,7 @@ export function FixedDialog({
             value={f.amount}
             onChange={(e) => setF({ ...f, amount: e.target.value })}
             onFocus={(e) => e.currentTarget.select()}
-            placeholder={para.kesir === 0 ? "0" : "0,00"}
+            placeholder={para.kesir === 0 ? "0" : soz.sifir}
             aria-invalid={amountError ? true : undefined}
             className="cell-input pointer-coarse:h-12 pointer-coarse:text-lg"
           />
@@ -1535,18 +1549,18 @@ export function FixedDialog({
 
         {f.section === "kira" && !yabanci ? (
           <Field
-            label="Ev sahibi"
+            label={soz.evSahibiBasligi}
             htmlFor={`${formId}-landlord`}
-            tip="Şahsa kira: KDV yok, stopaj %20 resmi kiradan (muhtasarla ödenir; resmi kira yoksa tutardan, ödemeden kesilir). Şirkete kira: faturalı, %20 KDV, stopaj yok. Seçilmezse KDV ve stopaj aşağıdaki seçimlerden."
-            hint={`${LANDLORD_TYPES.find((t) => t.value === f.landlord)?.hint ?? "Seçilmedi: KDV ve stopaj eski kuralla."}${
-              landlordType === "sirket" && officialGross ? ` Kayıtlı resmi kira (${money(official ?? 0)}) saklanır; şirkette stopaja girmez, şahsa dönülünce yine kullanılır.` : ""
+            tip={soz.evSahibiAciklama}
+            hint={`${f.landlord ? soz.evSahibiIpucu[f.landlord] : soz.evSahibiSecilmedi}${
+              landlordType === "sirket" && officialGross ? soz.resmiKiraSaklanir(money(official ?? 0)) : ""
             }`}
           >
             <Select id={`${formId}-landlord`} value={f.landlord} onChange={(e) => setF({ ...f, landlord: e.target.value as LandlordType | "" })}>
-              <option value="">Seçilmedi</option>
+              <option value="">{soz.secilmedi}</option>
               {LANDLORD_TYPES.map((t) => (
                 <option key={t.value} value={t.value}>
-                  {t.label}
+                  {soz.evSahibi[t.value]}
                 </option>
               ))}
             </Select>
@@ -1555,25 +1569,25 @@ export function FixedDialog({
 
         {yabanci ? null : (
           <Field
-            label="Faturadaki KDV"
+            label={soz.faturadakiKdv}
             htmlFor={`${formId}-v`}
             // para-ağacı: alan yalnız Türkiye'de çizilir (yabancı para birimli şubede KDV sorulmaz); örnek tutar Türk lirası
-            tip="Gelir-gider KDV hariç tutarla hesaplanır. Nakit planı gideri faturadaki KDV'siyle öder: kira 10.000 ₺ + %20 KDV ise bankadan 12.000 ₺ çıkar."
+            tip={soz.faturadakiKdvIpucu}
             hint={
               landlordType
-                ? `Ev sahibi ${landlordType === "sahis" ? "şahıs: KDV yok" : "şirket: %20 KDV"}. Nakit planı aylık ${money(monthly * (1 + vatRate))} öder.`
+                ? (landlordType === "sahis" ? soz.kdvSahis : soz.kdvSirket)(money(monthly * (1 + vatRate)))
                 : foreign
-                  ? "Yurt dışına ödenen: yabancı firma Türk KDV'si kesmez, nakit planı KDV eklemeden öder."
+                  ? soz.kdvYurtDisi
                   : vatRate
-                    ? `Nakit planı aylık ${money(monthly * (1 + vatRate - withheldRate))} öder (KDV dahil${withheldRate ? ", stopaj düşülmüş" : ""}).`
-                    : "Nakit planı KDV eklemeden öder."
+                    ? (withheldRate ? soz.kdvDahilStopajliOder : soz.kdvDahilOder)(money(monthly * (1 + vatRate - withheldRate)))
+                    : soz.kdvEklemedenOder
             }
           >
             <Select id={`${formId}-v`} value={String(vatRate)} disabled={landlordType !== null || foreign} onChange={(e) => setF({ ...f, vatRate: Number(e.target.value) })}>
               {FIXED_VAT_RATES.map((r) => (
                 <option key={r.value} value={String(r.value)}>
-                  {r.label}
-                  {f.vatRate === null && r.value === FIXED_SECTION_VAT[f.section] ? " (bölümün varsayılanı)" : ""}
+                  {soz.kdvOrani(Math.round(r.value * 100))}
+                  {f.vatRate === null && r.value === FIXED_SECTION_VAT[f.section] ? soz.bolumVarsayilani : ""}
                 </option>
               ))}
             </Select>
@@ -1582,22 +1596,22 @@ export function FixedDialog({
 
         {withholdingAsked && !yabanci ? (
           <Field
-            label="Ödemeden kesilen stopaj"
+            label={soz.kesilenStopaj}
             htmlFor={`${formId}-w`}
-            tip="Şahsa ödenen kira, serbest meslek makbuzu ve şahsa internet reklamında stopaj ödemeden kesilir, muhasebeci muhtasarla öder: bankadan net çıkar. Doğrudan yurt dışına ödenende KDV yok. Yalnız nakit planı ve Ödemeler kullanır; Gelir-gider değişmez."
+            tip={soz.kesilenStopajIpucu}
             hint={
               foreign
-                ? "Stopaj ödemeden kesilmez; nakit planı tutarı KDV eklemeden öder."
+                ? soz.stopajYurtDisi
                 : withheldRate
-                  ? `Stopaj %${num(withheldRate * 100)} ödemeden kesilir: nakit planı aylık ${money(monthly * (1 + vatRate - withheldRate))} öder.`
-                  : "Ödemeden stopaj kesilmez."
+                  ? soz.stopajKesilir(num(withheldRate * 100), money(monthly * (1 + vatRate - withheldRate)))
+                  : soz.stopajKesilmez
             }
           >
             <Select id={`${formId}-w`} value={f.withholding} onChange={(e) => setF({ ...f, withholding: e.target.value as Withholding | "" })}>
-              <option value="">Yok</option>
+              <option value="">{soz.yok}</option>
               {WITHHOLDING_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
-                  {o.label}
+                  {soz.stopajTuru[o.value]}
                 </option>
               ))}
             </Select>
@@ -1606,53 +1620,45 @@ export function FixedDialog({
 
         {shown.stopajAsked ? (
           <ToggleRow
-            title="Kira stopajı kalemi"
-            description={`${
-              shown.rentStopajItem
-                ? "Bu kalem kira stopajının kendisi: resmi kirası yazılı bir kira kalemi de varsa aynı stopaj iki kez sayılır, Gelir-gider ve Genel bakış uyarır."
-                : "Kira stopajı değil."
-            }${shown.stopajSuggested ? " Kalemin adından önerildi." : ""}`}
-            tip="Kira stopajı resmi kiradan Gelir-gider'in “Kira stopajı” satırında hesaplanır. Stopajı ayrıca sabit gider olarak girdiyseniz işaretleyin: çift sayım uyarılır, tutarlar değişmez."
+            title={soz.kiraStopajiKalemi}
+            description={`${shown.rentStopajItem ? soz.kiraStopajiKendisi : soz.kiraStopajiDegil}${shown.stopajSuggested ? soz.adindanOnerildi : ""}`}
+            tip={soz.kiraStopajiIpucu}
             checked={shown.rentStopajItem}
             onChange={(v) => setF({ ...f, stopajItem: v })}
-            label="Kira stopajı kalemi"
+            label={soz.kiraStopajiKalemi}
           />
         ) : null}
 
         {f.period !== "gunluk" ? (
           <ToggleRow
-            title="Açık güne göre oranla"
-            description={
-              prorate
-                ? "Açık gün ayın gün sayısından azsa tutar o oranda düşer (ör. 23 / 31 gün)."
-                : "Tam ay: biten ayda tamamı yazılır; süren ayda bugüne kadarki pay (ciroyla aynı dönem)."
-            }
-            tip="Kira gibi açık günden bağımsız ödenen giderlerde kapalı tutun. Personel ve açık günle değişen giderlerde açık."
+            title={soz.acikGuneOranla}
+            description={prorate ? soz.oranlanir : soz.tamAy}
+            tip={soz.oranlaIpucu}
             checked={prorate}
             onChange={(v) => setF({ ...f, prorate: v })}
-            label="Açık güne göre oranla"
+            label={soz.acikGuneOranla}
           />
         ) : null}
 
         {f.section === "kira" && landlordType !== "sirket" && !yabanci ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field
-              label="Resmi (sözleşme) kira, aylık"
+              label={soz.resmiKiraAylik}
               htmlFor={`${formId}-of`}
               error={officialError}
-              tip="Kira sözleşmesindeki tutar. Stopaj (muhtasar) bundan hesaplanır; muhasebeciniz muhtasarla öder."
+              tip={soz.resmiKiraIpucu}
               hint={
                 officialGross
-                  ? `Stopaj aylık ${money(officialGross * KIRA_STOPAJ)} (brüt ${money(officialGross)} × %20): Gelir-gider'de "Kira stopajı", muhtasarla izleyen ayın 26'sında.`
-                  : "Boşsa stopaj hesaplanmaz."
+                  ? soz.resmiKiraStopaji(money(officialGross * KIRA_STOPAJ), money(officialGross))
+                  : soz.resmiKiraBos
               }
             >
-              <NumberInput id={`${formId}-of`} value={f.official} onChange={(e) => setF({ ...f, official: e.target.value })} onFocus={(e) => e.currentTarget.select()} placeholder="ör. 100.000" />
+              <NumberInput id={`${formId}-of`} value={f.official} onChange={(e) => setF({ ...f, official: e.target.value })} onFocus={(e) => e.currentTarget.select()} placeholder={soz.orResmiKira} />
             </Field>
-            <Field label="Resmi kira" htmlFor={`${formId}-ob`} hint={f.basis === "net" ? "Brüt = net ÷ 0,8" : "Stopaj brütün %20'si"}>
+            <Field label={soz.resmiKira} htmlFor={`${formId}-ob`} hint={f.basis === "net" ? soz.brutNetten : soz.stopajBrutten}>
               <Select id={`${formId}-ob`} value={f.basis} onChange={(e) => setF({ ...f, basis: e.target.value as "brut" | "net" })}>
-                <option value="brut">Brüt (stopaj dahil)</option>
-                <option value="net">Net (ev sahibine giden)</option>
+                <option value="brut">{soz.brut}</option>
+                <option value="net">{soz.net}</option>
               </Select>
             </Field>
           </div>
@@ -1660,41 +1666,39 @@ export function FixedDialog({
 
         {!row || amountChanged ? (
           <MonthChoiceField
-            legend={row ? "Yeni tutar hangi aydan itibaren?" : "Hangi aydan itibaren?"}
-            tip="Her ay kendi tutarını taşır: seçtiğiniz aydan önceki aylar değişmez."
+            legend={row ? soz.yeniTutarHangiAy : soz.hangiAy}
+            tip={soz.hangiAyIpucu}
             value={choice}
             onChange={setChoice}
             currentMonth={currentMonth}
             months={months}
-            allLabel={row ? "Bütün aylar (geçmiş de değişir)" : "Baştan beri (geçmiş aylara da eklenir)"}
-            allHint={row ? "Yanlış girilmiş bir tutarı düzeltmek için." : "Kalem hep vardı ama panele yeni giriliyorsa."}
+            allLabel={row ? soz.butunAylar : soz.bastanBeri}
+            allHint={row ? soz.butunAylarIpucu : soz.bastanBeriIpucu}
             effect={effect}
           />
         ) : null}
 
-        <Field label="Kaynak / not" htmlFor={`${formId}-note`} hint="İsteğe bağlı: fatura, sözleşme ya da hesap notu.">
+        <Field label={soz.kaynakNot} htmlFor={`${formId}-note`} hint={soz.notIpucu}>
           <Textarea id={`${formId}-note`} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} rows={2} maxLength={1000} />
         </Field>
 
         {row ? (
           <Disclosure
-            title="Geçmiş"
-            summary={`${rangeText(row)} · ${row.history.length > 1 ? `${row.history.length - 1} tutar değişikliği` : "tutar değişikliği yok"}`}
+            title={soz.gecmis}
+            summary={`${rangeText(row, dil)} · ${row.history.length > 1 ? soz.tutarDegisikligi(row.history.length - 1) : soz.tutarDegisikligiYok}`}
             tile
           >
             <div className="space-y-2.5 pt-0.5">
               <HistoryList
-                rows={row.history.map((h) => ({ fromMonth: h.fromMonth, versionId: h.versionId, label: periodAmount(h.period, h.amount, para) }))}
+                rows={row.history.map((h) => ({ fromMonth: h.fromMonth, versionId: h.versionId, label: periodAmount(h.period, h.amount, para, dil) }))}
                 startMonth={row.startMonth}
                 activeIndex={activeIdx}
                 onUndo={(h) => h.versionId && onUndo(row, h.versionId)}
                 disabled={busy}
               />
               <p className="text-xs leading-5 text-ink-mute">
-                {row.endMonth ? `Son ay: ${monthLabel(row.endMonth)}. ` : ""}
-                {row.deleteBlocker
-                  ? `Silinemez: ${row.deleteBlocker}. Artık kullanılmıyorsa durdurun; geçmiş aylarda kalır.`
-                  : "Hiçbir kapanmış ayın hesabına girmediği için silinebilir."}
+                {row.endMonth ? soz.sonAy(monthLabel(row.endMonth)) : ""}
+                {row.deleteBlocker ? soz.silinemez(row.deleteBlocker) : soz.silinebilir}
               </p>
             </div>
           </Disclosure>
@@ -1721,9 +1725,9 @@ type Investment = {
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** "2026-07" ise "Temmuz 2026", değilse yazıldığı gibi */
-function periodText(date: string | null) {
+function periodText(date: string | null, dil: Dil) {
   if (!date) return "–";
-  return MONTH_RE.test(date) ? monthLabel(date) : date;
+  return MONTH_RE.test(date) ? ortakBicim(dil).monthLabel(date) : date;
 }
 
 /**
@@ -1749,6 +1753,8 @@ export function InvestmentsClient({
   const para = useParaBicimi();
   const { tl } = para;
   const yabanci = yabanciParada(para.birim);
+  const dil = useDil();
+  const soz = useMetin(giderMetin);
   const [sira, setSira] = useQueryState<string>("ysirala", "");
   const sorted = sortRows(rows, sira, { ad: (r) => r.name, donem: (r) => r.date ?? "", tutar: (r) => r.amount });
   const [flash, setFlash] = useFlash();
@@ -1768,7 +1774,7 @@ export function InvestmentsClient({
     setDeletePending(false);
     if (!res) return;
     if (!res.ok) return toast.error(res.error);
-    toast.success(`${deleting.name} silindi`);
+    toast.success(soz.silindi(deleting.name));
     setDeleting(null);
     setEditing(null);
   }
@@ -1781,7 +1787,7 @@ export function InvestmentsClient({
 
   const addButton = (
     <Button size="sm" variant="secondary" onClick={() => setEditing("new")}>
-      <Plus size={16} /> Yatırım ekle
+      <Plus size={16} /> {soz.yatirimEkle}
     </Button>
   );
 
@@ -1789,19 +1795,19 @@ export function InvestmentsClient({
     <Card>
       <CardHeader
         icon={<PiggyBank />}
-        title="Tek seferlik yatırımlar"
+        title={soz.yatirimlar}
         description={
           shared?.hidden
-            ? `Bilgi amaçlı, aylık gidere dahil değil. Yalnız ${shared.branch} şubesinin yatırımları; işletme geneli yatırımlar Tümü'de.`
+            ? soz.yatirimGizli(shared.branch)
             : shared
-              ? `Bilgi amaçlı, aylık gidere dahil değil. Toplam yalnız ${shared.branch} şubesinin; işletme geneli ${shared.count} kayıt (${tl(shared.amount)}) listede, toplama girmez.`
-              : "Bilgi amaçlı, aylık gidere dahil değil."
+              ? soz.yatirimPaylasilan(shared.branch, shared.count, tl(shared.amount))
+              : soz.yatirimAciklama
         }
         meta={
           <>
-            <span className="font-medium text-ink tabular">Toplam {tl(total)}</span>
-            {yabanci ? null : <span>(KDV hariç)</span>}
-            <span className="text-ink-quiet">· {rows.length} kayıt</span>
+            <span className="font-medium text-ink tabular">{soz.toplamTutar(tl(total))}</span>
+            {yabanci ? null : <span>{soz.kdvHaricParantez}</span>}
+            <span className="text-ink-quiet">{soz.kayit(rows.length)}</span>
           </>
         }
         actions={addButton}
@@ -1812,12 +1818,12 @@ export function InvestmentsClient({
             <Table>
               <THead>
                 <tr>
-                  <TH>{sortHead("ad", "Yatırım")}</TH>
-                  <TH>{sortHead("donem", "Dönem")}</TH>
-                  <TH numeric>{sortHead("tutar", "Tutar", true)}</TH>
-                  <TH>Not</TH>
+                  <TH>{sortHead("ad", soz.yatirim)}</TH>
+                  <TH>{sortHead("donem", soz.yatirimDonemi)}</TH>
+                  <TH numeric>{sortHead("tutar", soz.tutar, true)}</TH>
+                  <TH>{soz.not}</TH>
                   <TH>
-                    <span className="sr-only">Eylemler</span>
+                    <span className="sr-only">{soz.eylemler}</span>
                   </TH>
                 </tr>
               </THead>
@@ -1835,7 +1841,7 @@ export function InvestmentsClient({
                       {r.branchName ? <span className="block text-xs font-normal text-ink-mute">{r.branchName}</span> : null}
                     </TD>
                     <TD className="whitespace-nowrap text-ink-soft" title={r.date ?? undefined}>
-                      {periodText(r.date)}
+                      {periodText(r.date, dil)}
                     </TD>
                     <TD numeric className="font-semibold">
                       {tl(r.amount)}
@@ -1849,10 +1855,10 @@ export function InvestmentsClient({
                     </TD>
                     <TD onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-end gap-1.5">
-                        <IconButton label={`${r.name}: düzenle`} onClick={() => setEditing(r)}>
+                        <IconButton label={soz.duzenleAdi(r.name)} onClick={() => setEditing(r)}>
                           <Pencil size={15} />
                         </IconButton>
-                        <IconButton label={`${r.name}: sil`} tone="danger" onClick={() => setDeleting(r)}>
+                        <IconButton label={soz.silAdi(r.name)} tone="danger" onClick={() => setDeleting(r)}>
                           <Trash2 size={15} />
                         </IconButton>
                       </div>
@@ -1862,10 +1868,10 @@ export function InvestmentsClient({
               </tbody>
               <tfoot>
                 <TFootRow>
-                  <TD colSpan={2}>Toplam</TD>
+                  <TD colSpan={2}>{soz.toplam}</TD>
                   <TD numeric>{tl(total)}</TD>
                   <TD colSpan={2} className="text-[13px] font-normal text-ink-mute">
-                    {yabanci ? null : "KDV hariç"}
+                    {yabanci ? null : soz.kdvHaric}
                   </TD>
                 </TFootRow>
               </tfoot>
@@ -1884,7 +1890,7 @@ export function InvestmentsClient({
                   <button type="button" onClick={() => setEditing(r)} className="min-w-0 flex-1 cursor-pointer self-stretch text-left">
                     <span className="block font-medium break-words text-ink">{r.name}</span>
                     <span className="mt-0.5 block text-xs text-ink-mute">
-                      {periodText(r.date)}
+                      {periodText(r.date, dil)}
                       {r.branchName ? ` · ${r.branchName}` : null}
                     </span>
                     {r.note ? <span className="mt-1 line-clamp-2 text-xs text-ink-mute">{r.note}</span> : null}
@@ -1892,10 +1898,10 @@ export function InvestmentsClient({
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
                     <span className="font-semibold text-ink tabular">{tl(r.amount)}</span>
                     <div className="flex gap-1.5">
-                      <IconButton label={`${r.name}: düzenle`} onClick={() => setEditing(r)}>
+                      <IconButton label={soz.duzenleAdi(r.name)} onClick={() => setEditing(r)}>
                         <Pencil size={15} />
                       </IconButton>
-                      <IconButton label={`${r.name}: sil`} tone="danger" onClick={() => setDeleting(r)}>
+                      <IconButton label={soz.silAdi(r.name)} tone="danger" onClick={() => setDeleting(r)}>
                         <Trash2 size={15} />
                       </IconButton>
                     </div>
@@ -1904,7 +1910,7 @@ export function InvestmentsClient({
               ))}
             </ul>
             <div className="flex items-baseline justify-between gap-3 border-t border-line-strong px-5 py-3.5 font-semibold text-ink">
-              <span>Toplam</span>
+              <span>{soz.toplam}</span>
               <span className="tabular">{tl(total)}</span>
             </div>
           </div>
@@ -1912,8 +1918,8 @@ export function InvestmentsClient({
       ) : (
         <EmptyState
           icon={<PiggyBank />}
-          title="Yatırım kaydı yok"
-          description="Açılış, ekipman, dekorasyon gibi tek seferlik harcamaları buraya ekleyin."
+          title={soz.yatirimYok}
+          description={soz.yatirimYokAciklama}
           action={addButton}
         />
       )}
@@ -1925,12 +1931,13 @@ export function InvestmentsClient({
         onClose={() => setDeleting(null)}
         onConfirm={() => void confirmDelete()}
         pending={deletePending}
-        title="Yatırımı sil"
-        confirmLabel="Yatırımı sil"
+        title={soz.yatirimiSil}
+        confirmLabel={soz.yatirimiSil}
         description={
           deleting ? (
             <>
-              <strong className="font-semibold text-ink">{deleting.name}</strong> ({tl(deleting.amount)}) kalıcı olarak silinecek. Bu işlem geri alınamaz.
+              <strong className="font-semibold text-ink">{deleting.name}</strong>
+              {soz.yatirimiSilOnay(tl(deleting.amount))}
             </>
           ) : null
         }
@@ -1955,6 +1962,9 @@ export function InvestmentDialog({
   onDelete: (row: Investment) => void;
 }) {
   const formId = useId();
+  const dil = useDil();
+  const soz = useMetin(giderMetin);
+  const { num } = ortakBicim(dil);
   const nameRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -1971,12 +1981,12 @@ export function InvestmentDialog({
   // Ay seçici yalnızca dönem boşsa ya da YYYY-AA ise; elle yazılmış eski değerler metin olarak kalır
   const [monthPicker] = useState(() => !row?.date || MONTH_RE.test(row.date));
   const parsed = amount.trim() === "" ? 0 : parseNumberTR(amount);
-  const amountError = parsed === null || parsed < 0 ? "Geçerli bir tutar yazın, ör. 12.500" : null;
-  const nameError = tried && !name.trim() ? "Yatırımın adını yazın" : null;
+  const amountError = parsed === null || parsed < 0 ? soz.gecerliTutarOrYatirim : null;
+  const nameError = tried && !name.trim() ? soz.yatirimAdiniYazin : null;
 
   const deleteButton = row ? (
     <Button variant="ghost" className="text-bad hover:bg-bad-soft hover:text-bad" onClick={() => onDelete(row)} disabled={busy}>
-      <Trash2 size={16} /> Sil
+      <Trash2 size={16} /> {soz.sil}
     </Button>
   ) : null;
 
@@ -1984,8 +1994,8 @@ export function InvestmentDialog({
     setTried(true);
     if (!name.trim()) return nameRef.current?.focus();
     if (amountError || parsed === null) return amountRef.current?.focus();
-    if (kesirAsar(parsed, para)) return void (toast.error(KESIRSIZ_TUTAR), amountRef.current?.focus());
-    if (branches.options.length > 1 && !branch) return void (toast.error(BRANCH_REQUIRED), document.getElementById(`${formId}-b`)?.focus());
+    if (kesirAsar(parsed, para)) return void (toast.error(cozHata(KESIRSIZ_TUTAR, dil)), amountRef.current?.focus());
+    if (branches.options.length > 1 && !branch) return void (toast.error(cozHata(BRANCH_REQUIRED, dil)), document.getElementById(`${formId}-b`)?.focus());
     setBusy(true);
     // Tek şube açıkken şube sorulmaz: düzenlemede yatırımın şubesi kalır, yenisi seçili (tek etkin fiziksel) şube
     const branchPart = branches.options.length > 1 ? { branchId: branch } : {};
@@ -1994,7 +2004,7 @@ export function InvestmentDialog({
     if (!res) return;
     if (!res.ok) return toast.error(res.error);
     onSaved(res.data.id);
-    toast.success(row ? `${name.trim()} güncellendi` : `${name.trim()} eklendi`, { description: yabanci ? tl(parsed) : `${tl(parsed)} · KDV hariç` });
+    toast.success(row ? soz.guncellendi(name.trim()) : soz.eklendi(name.trim()), { description: yabanci ? tl(parsed) : soz.tutarKdvHaric(tl(parsed)) });
     onClose();
   }
 
@@ -2002,16 +2012,16 @@ export function InvestmentDialog({
     <Dialog
       open
       onClose={onClose}
-      title={row ? "Yatırımı düzenle" : "Yatırım ekle"}
+      title={row ? soz.yatirimiDuzenle : soz.yatirimEkle}
       footerStart={row ? deleteButton : null}
       footerStartOnPhone="body"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button type="submit" form={formId} disabled={busy}>
-            {busy ? "Kaydediliyor…" : "Kaydet"}
+            {busy ? soz.kaydediliyor : soz.kaydet}
           </Button>
         </>
       }
@@ -2025,23 +2035,23 @@ export function InvestmentDialog({
           void save();
         }}
       >
-        <Field label="Yatırım" htmlFor={`${formId}-n`} error={nameError}>
+        <Field label={soz.yatirim} htmlFor={`${formId}-n`} error={nameError}>
           <Input
             ref={nameRef}
             id={`${formId}-n`}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="ör. Kahve makinesi, tabela"
+            placeholder={soz.orYatirim}
             aria-invalid={nameError ? true : undefined}
             maxLength={160}
             data-autofocus={row ? undefined : true}
           />
         </Field>
         {branches.options.length > 1 ? (
-          <Field label="Şube" htmlFor={`${formId}-b`} tip="İşletme geneli yatırım her şubenin listesinde bilgi olarak görünür, şubenin toplamına girmez; şubeye bağlı yatırım yalnız o şubede.">
+          <Field label={soz.sube} htmlFor={`${formId}-b`} tip={soz.yatirimSubeIpucu}>
             <Select id={`${formId}-b`} value={branch} onChange={(e) => setBranch(e.target.value)}>
-              {branch === "" ? <option value="">Şubeyi seçin</option> : null}
-              {branches.noShared ? null : <option value={EXPENSE_SHARED}>İşletme geneli</option>}
+              {branch === "" ? <option value="">{soz.subeyiSecin}</option> : null}
+              {branches.noShared ? null : <option value={EXPENSE_SHARED}>{soz.isletmeGeneli}</option>}
               {branches.options.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -2051,19 +2061,19 @@ export function InvestmentDialog({
           </Field>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={yabanci ? `Tutar (${para.simge})` : `Tutar (${para.simge}, KDV hariç)`} htmlFor={`${formId}-a`} error={amountError}>
+          <Field label={yabanci ? soz.tutarSimge(para.simge) : soz.tutarSimgeKdvHaric(para.simge)} htmlFor={`${formId}-a`} error={amountError}>
             <NumberInput
               ref={amountRef}
               id={`${formId}-a`}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               onFocus={(e) => e.currentTarget.select()}
-              placeholder={para.kesir === 0 ? "0" : "0,00"}
+              placeholder={para.kesir === 0 ? "0" : soz.sifir}
               aria-invalid={amountError ? true : undefined}
               className="cell-input"
             />
           </Field>
-          <Field label="Dönem" htmlFor={`${formId}-d`} hint="Harcamanın yapıldığı ay; boş bırakılabilir.">
+          <Field label={soz.yatirimDonemi} htmlFor={`${formId}-d`} hint={soz.yatirimAyiIpucu}>
             <Input
               id={`${formId}-d`}
               type={monthPicker ? "month" : "text"}
@@ -2074,7 +2084,7 @@ export function InvestmentDialog({
             />
           </Field>
         </div>
-        <Field label="Not" htmlFor={`${formId}-note`}>
+        <Field label={soz.not} htmlFor={`${formId}-note`}>
           <Textarea id={`${formId}-note`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} />
         </Field>
       </form>
