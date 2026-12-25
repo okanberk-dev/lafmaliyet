@@ -11,7 +11,9 @@ import { degerYaz, onayMetinleri, sayiYaz, type DegerParasi, type OnayMetinleri 
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import type { FarkListesi as FarkListesiVerisi, FarkSatiri } from "@/server/perakende/stok-belgesi";
+import type { SatirNotu } from "@/server/perakende/sayilmayan-satir";
 
+import { SayilmayanNotu } from "./sayilmayan-notu";
 import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
 
 /*
@@ -24,7 +26,7 @@ import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
  * personelin ekranı değersiz haliyle aynı
  */
 
-export function FarkListesi({ liste, dil, yol, para, urunEkle = false }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi; urunEkle?: boolean }) {
+export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi; urunEkle?: boolean; /** Sayılmayan satırların açıklamaları */ notlar?: ReadonlyMap<number, SatirNotu> }) {
   const om = onayMetinleri(dil);
   const deger = liste.ozet.deger && para ? { ...liste.ozet.deger, para } : null;
   const s = (n: number) => sayiYaz(n, dil);
@@ -117,7 +119,7 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false }: { liste
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line sm:hidden" data-fark-kartlari="">
             {liste.satirlar.map((x) => (
               <li key={x.urunId} className="flex flex-col gap-1.5 px-4 py-3" data-fark-satiri={x.urunId}>
-                <UrunHucresi x={x} om={om} />
+                <UrunHucresi x={x} om={om} dil={dil} not={notlar?.get(x.urunId)} />
                 <div className="grid grid-cols-3 gap-2 text-sm">
                   <Sayi ad={om.sayilan} deger={x.sayilmadi ? "—" : s(x.sayilan)} />
                   <Sayi ad={om.beklenen} deger={x.beklenen == null ? "—" : s(x.beklenen)} />
@@ -159,7 +161,7 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false }: { liste
                 {liste.satirlar.map((x) => (
                   <tr key={x.urunId} data-fark-satiri={x.urunId}>
                     <td className="px-4 py-2.5 align-top">
-                      <UrunHucresi x={x} om={om} />
+                      <UrunHucresi x={x} om={om} dil={dil} not={notlar?.get(x.urunId)} />
                     </td>
                     <td className="px-3 py-2.5 text-right align-top tabular-nums">{x.sayilmadi ? "—" : s(x.sayilan)}</td>
                     <td className="px-3 py-2.5 text-right align-top tabular-nums">{x.beklenen == null ? "—" : s(x.beklenen)}</td>
@@ -233,7 +235,7 @@ function satirDegeriYaz(x: FarkSatiri, para: DegerParasi, om: OnayMetinleri): st
   return degerYaz(d.tutar, para, true);
 }
 
-function UrunHucresi({ x, om }: { x: FarkSatiri; om: OnayMetinleri }) {
+function UrunHucresi({ x, om, dil, not }: { x: FarkSatiri; om: OnayMetinleri; dil: SubeDili; not?: SatirNotu }) {
   const alt = [x.nitelik, x.barkod ?? (x.sku ? skuGosterimi(x.sku) : null)].filter(Boolean).join(" · ");
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -249,6 +251,7 @@ function UrunHucresi({ x, om }: { x: FarkSatiri; om: OnayMetinleri }) {
           {x.uygulanmadi ? <Badge tone="red">{om.isaret.uygulanmadi[x.uygulanmadi] ?? om.suzgec.uygulanmadi}</Badge> : null}
         </span>
       ) : null}
+      <SayilmayanNotu not={not} dil={dil} />
     </div>
   );
 }

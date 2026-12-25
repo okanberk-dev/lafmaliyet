@@ -134,10 +134,46 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
       assert.deepEqual(l.sayilar, { hepsi: sayilmayan + 1, fark: 1, sayilmayan, iki_kez: 0, bilinmeyen: 0, kasada_yok: 0, uygulanmadi: 0 });
       for (const dil of DILLER) {
         const { html } = await ekran(id, dil);
-        for (const ad of ["havlu", "tabak", "bardak"] as const) assert.deepEqual(satirOku(html, ad).sayilar, ["—", "-1", "—"], `${dil} ${ad}`);
+        for (const ad of ["havlu", "tabak", "bardak"] as const) {
+          const x = satirOku(html, ad);
+          assert.deepEqual(x.sayilar, ["—", "-1", "—"], `${dil} ${ad}`);
+          assert.match(x.hucre, dil === "tr" ? /Eksi, deneme döneminden kaldı\. Şu anki stok: 0/ : /The minus is from the trial period\. Stock now: 0/);
+        }
         assert.deepEqual(satirOku(html, id === B ? "tava" : "kase").sayilar, id === B ? ["3", "0", "+3"] : ["5", "0", "+5"], "sayılan satır aynı");
       }
     }
     assert.equal(await fotograf(), once, "ekranlar hiçbir şey yazmaz");
+  });
+
+  test("sıfırın altı: incelemede sayılması söylenir; bugünkü stok yalnız gerçek özetten ve belgenin yerinden, bilinmiyorsa yazılmaz", async () => {
+    const { sayilmayanNotlari } = await import("../src/server/perakende/sayilmayan-satir");
+    const id = await ac();
+    await okut(id, ["tava", 3]);
+    await incelemeye(id, [["tava", 3]], [["havlu", -1], ["tabak", 6]]);
+    await ozetYaz(true, [["havlu", -1]]);
+    const notu = async (belge = id) => (await sayilmayanNotlari(kim.mudur, belge, N, (await b.farkListesi(kim.mudur, belge, N, {}, o.db)).satirlar, o.db)).get(urun.havlu)?.eksi;
+    assert.deepEqual(await notu(), { tur: "simdi" });
+    const { html } = await ekran(id);
+    assert.match(satirOku(html, "havlu").hucre, /Sold before it was counted, so the stock shows below zero\. Count it to put it right\./);
+    assert.doesNotMatch(satirOku(html, "tabak").hucre, /below zero|Stock now/);
+    await uygula(id, "degistirme");
+    // Gerçek olmuş belge: özet hiç gelmediyse, ürün özette yoksa ya da yalnız deneme özeti varsa sayı yok
+    await o.db.update(s.magazaStokBelgeleri).set({ egitim: false, gercekOlduAt: new Date() });
+    assert.deepEqual(await notu(), { tur: "deneme", stok: null }, "yalnız deneme özeti");
+    await ozetYaz(false, [["tabak", 2]]);
+    assert.deepEqual(await notu(), { tur: "deneme", stok: null }, "ürün özette yok");
+    await ozetYaz(false, [["havlu", 5]]);
+    assert.deepEqual(await notu(), { tur: "deneme", stok: 5 });
+    // Depo varken Mağaza'nın payı; deponun sayımında deponunki, dağılım bilinmiyorsa hiçbiri
+    const [depo] = await o.db.insert(s.magazaDepolari).values({ branchId: N, ad: "Back room" }).returning({ id: s.magazaDepolari.id });
+    const o2 = s.magazaStokOzetleri;
+    await o.db.update(o2).set({ depoBakiyeleri: [[depo.id, urun.havlu, 4]] }).where(eq(o2.egitim, false));
+    assert.deepEqual(await notu(), { tur: "deneme", stok: 1 });
+    await o.db.update(s.magazaStokBelgeleri).set({ depoId: depo.id });
+    assert.deepEqual(await notu(), { tur: "deneme", stok: 4 });
+    await o.db.update(o2).set({ depoBakiyeleri: [] }).where(eq(o2.egitim, false));
+    assert.deepEqual(await notu(), { tur: "deneme", stok: 0 });
+    await o.db.update(o2).set({ depoBakiyeleri: null }).where(eq(o2.egitim, false));
+    assert.deepEqual(await notu(), { tur: "deneme", stok: null });
   });
 });

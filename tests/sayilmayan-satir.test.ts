@@ -8,7 +8,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { FarkListesi } from "../src/components/magaza/fark-listesi";
-import { satirdakiFark } from "../src/lib/perakende/sayilmayan-satir";
+import { eksiNotu, satirdakiFark } from "../src/lib/perakende/sayilmayan-satir";
+import { sayilmayanSatirMetni } from "../src/lib/perakende/sayilmayan-satir-metin";
 import type { FarkListesi as Liste, FarkSatiri } from "../src/server/perakende/stok-belgesi";
 
 const YOL = "/panel/magaza/sayim/7";
@@ -46,4 +47,30 @@ test("çizim: karar beklerken ve Değiştirme'de fark '—'; Sıfırla ile onayl
   assert.deepEqual(farklar(liste({}, [satir()])), ["—", "-1", "—"]);
   assert.deepEqual(farklar(liste({ durum: "uygulandi", sayilmayanlar: "degistirme" }, [satir()])), ["—", "-1", "—"]);
   assert.deepEqual(farklar(liste({ durum: "uygulandi", sayilmayanlar: "sifirla" }, [satir({ beklenen: 6, fark: -6 })])), ["—", "6", "−6"]);
+});
+
+test("sıfırın altı: denemesi biten belgede deneme dönemi ve bugünkü stok, incelemede sayılması söylenir; stok bilinmiyorsa uydurulmaz", () => {
+  const n = (durum: string, sayilmayanlar: string | null, gercekOldu: boolean, stok: number | null, ek: Partial<FarkSatiri> = {}) => eksiNotu({ durum, sayilmayanlar, gercekOldu }, satir(ek), stok);
+  assert.deepEqual(n("incelemede", null, false, 4), { tur: "simdi" });
+  assert.deepEqual(n("uygulandi", "degistirme", false, null), { tur: "simdi" });
+  assert.deepEqual(n("uygulandi", "degistirme", false, -1), { tur: "simdi" });
+  assert.deepEqual(n("uygulandi", "degistirme", false, 3), { tur: "duzeldi", stok: 3 });
+  assert.deepEqual(n("uygulandi", "degistirme", true, 0), { tur: "deneme", stok: 0 });
+  assert.deepEqual(n("uygulandi", "degistirme", true, null), { tur: "deneme", stok: null });
+  assert.equal(n("uygulandi", "sifirla", true, 0), null, "sıfırlanan satırda uygulanan fark yazar");
+  assert.equal(n("incelemede", null, false, 0, { beklenen: 0 }), null);
+  assert.equal(n("incelemede", null, false, 0, { beklenen: null }), null);
+  assert.equal(n("incelemede", null, false, 0, { sayilmadi: false }), null, "sayılan satır");
+});
+
+test("sıfırın altı, çizim: cümle ürünün altında, kartta ve tabloda; stok bilinmiyorsa 'Stock now' yok", () => {
+  const eksi = (dil: "tr" | "en", not: ReturnType<typeof eksiNotu>) => [...ciz(liste({}, [satir()]), dil, { notlar: new Map([[1, { eksi: not }]]) }).matchAll(/data-eksi-notu="\w+">([^<]*)</g)].map((m) => m[1]);
+  const iki = (x: string) => [x, x];
+  assert.deepEqual(eksi("en", { tur: "simdi" }), iki("Sold before it was counted, so the stock shows below zero. Count it to put it right."));
+  assert.deepEqual(eksi("en", { tur: "deneme", stok: 0 }), iki("The minus is from the trial period. Stock now: 0"));
+  assert.deepEqual(eksi("en", { tur: "deneme", stok: null }), iki("The minus is from the trial period."));
+  assert.deepEqual(eksi("tr", { tur: "deneme", stok: -2 }), iki("Eksi, deneme döneminden kaldı. Şu anki stok: −2"));
+  assert.deepEqual(eksi("tr", { tur: "duzeldi", stok: 1200 }), iki("Bu sayımda stok sıfırın altındaydı. Şu anki stok: 1.200"));
+  assert.deepEqual(eksi("en", null), []);
+  for (const dil of ["tr", "en"] as const) assert.doesNotMatch(JSON.stringify(Object.values(sayilmayanSatirMetni(dil).eksi)), /Sıfırla|Set to zero/);
 });

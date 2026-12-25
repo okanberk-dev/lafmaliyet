@@ -27,3 +27,20 @@ function sifirlandi(belge: SatirBelgesi, x: Omit<Satir, "fark" | "beklenen">): b
 export function satirdakiFark(belge: SatirBelgesi, x: Satir): number | null {
   return !x.sayilmadi || sifirlandi(belge, x) ? x.fark : null;
 }
+
+// ---------------------------------------------------------------- Sıfırın altındaki stok
+
+/**
+ * Beklenen miktarı sıfırın altındaki sayılmayan satırın notu:
+ * - `simdi`: sayılmadan satılmış, stok hâlâ eksi görünüyor (ya da bugünkü stok bilinmiyor);
+ * - `deneme`: belge denemede girilmiş, deneme bitmiş; eksi deneme döneminden. `stok` panelin sakladığı bugünkü stok, bilinmiyorsa null;
+ * - `duzeldi`: belge kapanmış, bugünkü stok artık eksi değil
+ */
+export type EksiNotu = { tur: "simdi" } | { tur: "deneme"; stok: number | null } | { tur: "duzeldi"; stok: number };
+
+/** `stok`: ürünün bu yerdeki bugünkü stoğu; panelde saklı değilse null. Not gerekmiyorsa null */
+export function eksiNotu(belge: SatirBelgesi & { gercekOldu: boolean }, x: Satir, stok: number | null): EksiNotu | null {
+  if (!x.sayilmadi || (x.beklenen ?? 0) >= 0 || sifirlandi(belge, x)) return null;
+  if (belge.gercekOldu) return { tur: "deneme", stok };
+  return belge.durum !== "incelemede" && stok !== null && stok >= 0 ? { tur: "duzeldi", stok } : { tur: "simdi" };
+}
