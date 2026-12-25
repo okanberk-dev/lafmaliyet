@@ -15,7 +15,7 @@ import { businessDate, DAY_TURN_HOUR } from "./cash-report";
 import { listeMetin } from "./checklists-metin";
 import type { Dil } from "./dil";
 import { belirsizMi, ortakBicim, sayiYa } from "./dil/ortak-bicim";
-import { sayiMetin } from "./dil/sayi-metin";
+import { belirsizSozu } from "./dil/sayi-metin";
 import { ozetEpostaMetin } from "./ozet-eposta-metin";
 import { KEEP_DAYS } from "./photo-rules";
 import { addDays, isCalendarDate, longDateTR } from "./reminders";
@@ -451,7 +451,7 @@ export function inRange(i: Pick<ChecklistItemSnap, "min" | "max">, v: number): b
 const readingRaw = (raw: string) => raw.trim().replace(/[−‒–—]/g, "-").replace(/\s+/g, "");
 
 /** Okunamayan ölçümün iletisi: İngilizcede iki türlü okunan sayı ("1,5") tahmin edilmez, sorulur; değilse `empty` */
-export const readingError = (raw: string, empty: string, dil: Dil = "tr"): string => (belirsizMi(ortakBicim(dil).sayiOku(readingRaw(raw))) ? sayiMetin(dil).belirsiz : empty);
+export const readingError = (raw: string, empty: string, dil: Dil = "tr"): string => (belirsizMi(ortakBicim(dil).sayiOku(readingRaw(raw))) ? belirsizSozu(raw, dil) : empty);
 
 /**
  * Yazılan ölçüm: "3,5", "3.5", "-18", "−18" (yazım eksisi). `negative`: alan sabit "−" önekli (dondurucu: iOS'un

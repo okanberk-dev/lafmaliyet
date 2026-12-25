@@ -19,7 +19,7 @@ import { Notice } from "@/components/ui/notice";
 import { dilYereli } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import {
   ADVANCE_KIND_LABEL,
@@ -241,7 +241,7 @@ function AdvanceDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const yazilan = tutarOku(amount);
-    if (belirsizMi(yazilan)) return setError(sayiMetin(dil).belirsiz);
+    if (belirsizMi(yazilan)) return setError(belirsizSozu(amount, dil));
     const value = sayiYa(yazilan);
     const problem = !staffId ? soz.kisiSecin : advanceProblem({ kind, amount: value ?? NaN, date }, { balance, today });
     if (problem) return setError(cozHata(problem, dil));

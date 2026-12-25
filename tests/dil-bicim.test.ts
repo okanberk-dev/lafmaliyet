@@ -2,14 +2,23 @@
 // "25.4%", "December 2026". Kişinin yazdığı sayı gösterildiği dilde okunur; iki türlü okunabilen yazım kabul edilmez.
 
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { countText, parseCount } from "../src/lib/calc/adet";
 import { formatPercentInput, parseNumberTR, parsePercentInput } from "../src/lib/calc/expr";
 import { belirsizMi, bicim, sayiYa } from "../src/lib/dil/bicim";
 import { ORTAK_TR } from "../src/lib/dil/ortak-bicim";
+import { belirsizSozu, sayiMetin } from "../src/lib/dil/sayi-metin";
 import * as f from "../src/lib/format";
+import { hucreSayisi } from "../src/app/panel/gelir-gider/cell-rules";
+import { okcFieldsOf, okcValuesOf } from "../src/app/panel/kasa/okc-form";
+import { amountProblem } from "../src/app/panel/satislar/sales-logic";
 import { formQty, mergeCounts } from "../src/app/panel/sayim/logic";
+import { alinanHatasi } from "../src/app/panel/tutarlilik/alinan-kutusu";
+import { readingError } from "../src/lib/checklists";
+import { readPackagePrice } from "../src/lib/count-item";
+import { parseThresholdInput } from "../src/lib/stock-estimate";
 
 const tr = bicim("tr");
 const en = bicim("en");
@@ -104,6 +113,25 @@ test("İngilizce yüzde ve adet", () => {
   assert.equal(tr.tutarOku, parseNumberTR);
   for (const s of ["1.250", "1,5", "1.250,50", "2.5"]) assert.equal(tr.miktarOku(s, "KG"), parseNumberTR(s), s);
   assert.deepEqual(en.adetOku("1,5", "KG"), { hata: "belirsiz" });
+});
+
+test("iki türlü okunan yazımın sözü: virgül varsa ondalığın, noktayla yazılmışsa binliğin nasıl yazılacağı", () => {
+  const { belirsiz, binlik } = sayiMetin("en");
+  for (const s of ["1,5", "12,50", "1.234,5"]) assert.equal(belirsizSozu(s, "en"), belirsiz, s);
+  for (const s of ["1.250", "1.234.567"]) assert.equal(belirsizSozu(s, "en"), binlik, s);
+  // Bütün kutular aynı sözü seçer
+  const kutular: [string, (s: string) => unknown][] = [
+    ["Gelir-gider hücresi", (s) => hucreSayisi(s, "en").hata],
+    ["Satışlar", (s) => amountProblem(s, "en")],
+    ["kritik eşik", (s) => (parseThresholdInput(s, 1, "en") as { error?: string }).error],
+    ["paket fiyatı", (s) => readPackagePrice(s, "en").error],
+    ["Alınan", (s) => alinanHatasi(s, "ADET", "en", "x")],
+    ["yazarkasa", (s) => okcFieldsOf({ ...okcValuesOf(null), okcTotal: s }, { kesir: 2 }, "en").errors.okcTotal],
+  ];
+  for (const [ad, hata] of kutular) assert.deepEqual([hata("1.250"), hata("1,5")], [binlik, belirsiz], ad);
+  assert.deepEqual([readingError("1.234.567", "x", "en"), readingError("1,5", "x", "en")], [binlik, belirsiz]);
+  const kaynaklar = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((d) => /\.tsx?$/.test(d) && !d.endsWith("sayi-metin.ts"));
+  assert.deepEqual(kaynaklar.filter((d) => /\bsayiMetin\b/.test(readFileSync(`src/${d}`, "utf8"))), [], "söz belirsizSozu ile seçilir");
 });
 
 test("kutunun dolu yazımı kendi dilinde geri okunur", () => {

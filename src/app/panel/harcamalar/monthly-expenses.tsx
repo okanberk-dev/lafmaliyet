@@ -31,7 +31,7 @@ import { PANEL_FIXED_GROUPS } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { belirsizMi, ortakBicim } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { giderGrubuMetin } from "@/lib/gider-grubu-metin";
 import { kayitliAciklama, saklananAciklama } from "@/lib/harcama-kayit-metin";
@@ -266,7 +266,7 @@ export function MonthlyExpenses({
   const save = (d: EntryDraft, done: () => void) => {
     const amount = tutarOku(d.amount);
     if (!d.categoryId) return void toast.error(soz.kategoriSecin);
-    if (belirsizMi(amount)) return void toast.error(sayiMetin(dil).belirsiz);
+    if (belirsizMi(amount)) return void toast.error(belirsizSozu(d.amount, dil));
     if (amount === null || !amount) return void toast.error(soz.tutariYazinOr12);
     // Kuruşsuz para biriminde (KES) küsurat yazılmaz (eylem de reddeder); Türk lirasında hep false
     if (kesirAsar(amount, para)) return void toast.error(cozHata(KESIRSIZ_TUTAR, dil));

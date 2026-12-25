@@ -19,7 +19,7 @@ import type { FixedPeriod, FixedSection } from "@/lib/calc/types";
 import type { Dil } from "@/lib/dil";
 import { belirsizMi, bicim, sayiYa } from "@/lib/dil/bicim";
 import { cozHata } from "@/lib/dil/hata";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import {
   addDays,
@@ -355,7 +355,7 @@ function FormSheet({
 
   const okunan = amount.trim() ? tutarOku(amount) : null;
   const amt = sayiYa(okunan);
-  const amountError = belirsizMi(okunan) ? sayiMetin(dil).belirsiz : amount.trim() && (amt === null || amt < 0) ? soz.sayiGirinOr12 : null;
+  const amountError = belirsizMi(okunan) ? belirsizSozu(amount, dil) : amount.trim() && (amt === null || amt < 0) ? soz.sayiGirinOr12 : null;
   const beforeN = sayiYa(tutarOku(before));
   const beforeError = beforeN === null || !Number.isInteger(beforeN) || beforeN < 0 || beforeN > 60 ? soz.n0Ile60Arasinda : null;
   const invalid = !title.trim() || !dueDate || Boolean(amountError || beforeError);

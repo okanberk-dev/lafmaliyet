@@ -3,7 +3,7 @@ import type { FixedExpense, FixedSection, Settings } from "@/lib/calc/types";
 import { FIXED_SECTIONS } from "@/lib/constants";
 
 /** Sabit giderler sayfasının bölüm kartı: bölümün bu ayki toplamı */
-export type SectionTotal = { key: FixedSection; label: string; total: number };
+export type SectionTotal = { key: FixedSection; total: number };
 
 /**
  * Sabit giderler sayfasının bölüm toplamları (saf; tests/sabit-gider-toplamlari.test.ts). Kalemin aylık tutarı ve resmi
@@ -24,7 +24,6 @@ export function fixedSectionTotals(
 ): SectionTotal[] {
   return FIXED_SECTIONS.map((sec) => ({
     key: sec.key,
-    label: sec.label,
     total:
       // para-ağacı: stopaj oranı bordro kurallarından okunur; kuralların Türk lirası açıklama metinleri çizilmez
       own.filter((f) => f.section === sec.key).reduce((a, f) => a + fixedMonthly(f, settings) + (stopaj ? rentStopajOf(f, month) : 0), 0) +

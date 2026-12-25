@@ -4,7 +4,7 @@
 import { daysInMonth } from "@/lib/calc/engine";
 import type { Dil } from "@/lib/dil";
 import { belirsizMi, bicim } from "@/lib/dil/bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 
 import { gelirGiderTablo } from "./tablo-metin";
 
@@ -56,7 +56,7 @@ export function cleanNote(text: string): string | null {
 export function hucreSayisi(text: string, dil: Dil = "tr"): { deger: number | null; hata: string | null; belirsiz: boolean } {
   const t = text.trim();
   const v = t === "" ? null : bicim(dil).tutarOku(t);
-  if (belirsizMi(v)) return { deger: null, hata: sayiMetin(dil).belirsiz, belirsiz: true };
+  if (belirsizMi(v)) return { deger: null, hata: belirsizSozu(t, dil), belirsiz: true };
   return { deger: v, hata: t !== "" && v === null ? gelirGiderTablo(dil).gecerliSayi : null, belirsiz: false };
 }
 

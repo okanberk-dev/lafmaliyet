@@ -13,6 +13,16 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Kasaya işlenmiş depo transferini düzeltmek için artık doğru yol yazar: ters yönde yeni bir transfer.
 - Kafelerde hiçbir şey değişmez.
 
+## 0.162.0 (25 Aralık 2026)
+
+- Paneli İngilizce gören kişide Sabit giderler artık baştan sona İngilizce: aylık toplam ve günlük başabaş, liste, geçmiş, gider penceresi, KDV, stopaj ve kira alanları, onaylar.
+- Tek seferlik yatırımlar da İngilizce: liste, ekleme ve düzenleme penceresi.
+- İngilizce yazan kişi aylık tutarı, resmi kirayı ve yatırımı "1,250.50" diye yazar; "1.250" gibi iki türlü okunabilen yazım kaydedilmez, sorulur.
+- Yazdığınız gider adları ve notlar olduğu gibi kalır, rakamlar iki dilde aynıdır. Paneli Türkçe kullananlarda sözler ve rakamlar aynı kalır; indirilen dosyalar Türkçe.
+- İngilizce yazan kişi binliği noktayla yazınca ("1.250") uyarı artık nasıl yazacağını da söyler: binlik ayırıcısız ("1250").
+- Küçük telefonda Sabit giderler'in ve Maaşlar'ın kartındaki düğmeler durum yazısının yanına sığmazsa alt satıra iner, karttan taşmaz.
+- Kira giderinde ev sahibi "Şirket" seçilince gizlenen resmi kira kutusunda yanlış bir yazım kaldıysa Kaydet artık sessizce durmaz; kayıtlı resmi kira silinmez.
+
 ## 0.161.0 (25 Aralık 2026)
 
 - Paneli İngilizce gören kişide Analiz & senaryo artık İngilizce: menü mühendisliği, matris, senaryo simülatörü ve bütün dökümler.

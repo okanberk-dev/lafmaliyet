@@ -312,8 +312,8 @@ export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: 
   switch (ekran) {
     case "giderler":
       return {
-        title: `${yer} yalnız şubenin kendi sabit giderleri`,
-        text: `Tutarlar ${ad} ile, girildiği gibi. Maaşlar (Türkiye bordrosu), kira stopajı, başabaş ve işletme geneli giderler Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirasıyla tutulduğu için bu şubede gösterilmez. Kirada ev sahibi türü, faturadaki KDV ve ödemeden kesilen stopaj sorulmaz.`,
+        title: m.yalnizSubeninSabitGiderleri(yer),
+        text: m.sabitGiderlerGirildigiGibi(ad),
       };
     case "harcamalar":
       return {

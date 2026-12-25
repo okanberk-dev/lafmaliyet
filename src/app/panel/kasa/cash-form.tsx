@@ -91,7 +91,7 @@ import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useYazimDili } from "@/components/dil/yazim-dili";
 import { dilYereli, type Dil } from "@/lib/dil";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { kasaFormMetin } from "./form-metin";
 
 type MoneyKey =
@@ -245,7 +245,7 @@ function readValues(v: Values, date: string, para: ParaBicimi, mobile = false, d
     const okunan = tutarOku(raw);
     const n = sayiYa(okunan);
     if (n === null || n < 0) {
-      errors[k] = belirsizMi(okunan) ? sayiMetin(dil).belirsiz : soz.cashForm.gecerliBirTutarYazin;
+      errors[k] = belirsizMi(okunan) ? belirsizSozu(raw, dil) : soz.cashForm.gecerliBirTutarYazin;
       return null;
     }
     // Kesirsiz para biriminde (KES) küsurat reddedilir, sessizce yuvarlanmaz; Türk lirası değişmez
@@ -1030,7 +1030,7 @@ export function CashForm({
   }
 
   /** Okunamayan tutarın nedeni: iki türlü okunan yazım ("1,5" İngilizcede) ayrıca söylenir */
-  const tutarHatasi = (yazi: string) => (belirsizMi(tutarOku(yazi)) ? sayiMetin(dil).belirsiz : soz.cashForm.gecerliBirTutarYazin);
+  const tutarHatasi = (yazi: string) => (belirsizMi(tutarOku(yazi)) ? belirsizSozu(yazi, dil) : soz.cashForm.gecerliBirTutarYazin);
 
   /** Kör sayım: çekmecede sayılanı kilitler (ilk sayım nedensiz). Olması gereken ve fark bundan sonra görünür */
   function lockCount() {
