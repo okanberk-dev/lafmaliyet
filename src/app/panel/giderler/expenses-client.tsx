@@ -1591,9 +1591,7 @@ export function FixedDialog({
                 : foreign
                   ? soz.kdvYurtDisi
                   : vatRate
-                    ? withheldRate
-                      ? soz.kdvDahilStopajliOder(money(monthly * (1 + vatRate - withheldRate)), f.section !== "kira")
-                      : soz.kdvDahilOder(money(monthly * (1 + vatRate)))
+                    ? (withheldRate ? soz.kdvDahilStopajliOder : soz.kdvDahilOder)(money(monthly * (1 + vatRate - withheldRate)))
                     : soz.kdvEklemedenOder
             }
           >
@@ -1610,7 +1608,7 @@ export function FixedDialog({
 
         {withholdingAsked && !yabanci ? (
           <Field
-            label={soz.kesilenStopaj(f.section !== "kira" && !(vatRate && withheldRate))}
+            label={soz.kesilenStopaj}
             htmlFor={`${formId}-w`}
             tip={soz.kesilenStopajIpucu}
             hint={

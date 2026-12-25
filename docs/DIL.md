@@ -307,7 +307,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - Kalemin ve yatırımın adı, notu ve elle yazılmış dönemi ("yaz 2025") yazıldığı gibi. Arama, dönemi ve personel satırını okuyanın
   dilindeki adıyla bulur.
 - Resmî adlar ilk geçişte aslıyla: açıklamada "VAT (KDV)", özette "social security (SGK)", pencerede "withholding tax (stopaj)" ve
-  "withholding return (Muhtasar)". Hangi alanın ilk olduğu bölüme ve ev sahibine göre değişir (katalogda `ilk`).
+  "withholding return (Muhtasar)". Hangi alanın ilk olduğu ev sahibine göre değişir (katalogda `ilk`).
 - İngilizce sözler tablonun ve kartın enine sığar: durum hapında kısa ay ("Until Dec 2026"), stopaj satırı iki satır (`whitespace-pre`). Hap ile
   düğmeler dar telefonda yan yana sığmazsa düğmeler alt satıra iner (Maaşlar'ın kartında da).
 - Kaydın içeriği dile bakmaz: aynı tutar "1.250,50" ya da "1,250.50" yazılınca eyleme giden kayıt aynıdır.

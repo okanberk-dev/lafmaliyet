@@ -177,11 +177,10 @@ export const giderMetin = katalog("sabit giderler ve yatırımlar", {
     kdvSirket: (tutar: string) => `Ev sahibi şirket: %20 KDV. Nakit planı aylık ${tutar} öder.`,
     kdvYurtDisi: "Yurt dışına ödenen: yabancı firma Türk KDV'si kesmez, nakit planı KDV eklemeden öder.",
     kdvDahilOder: (tutar: string) => `Nakit planı aylık ${tutar} öder (KDV dahil).`,
-    /** `ilk`: pencerede stopajın ilk geçişi; İngilizcesi aslıyla yazılır (docs/DIL.md › Terimler) */
-    kdvDahilStopajliOder: ((tutar) => `Nakit planı aylık ${tutar} öder (KDV dahil, stopaj düşülmüş).`) as (tutar: string, ilk: boolean) => string,
+    kdvDahilStopajliOder: (tutar: string) => `Nakit planı aylık ${tutar} öder (KDV dahil, stopaj düşülmüş).`,
     kdvEklemedenOder: "Nakit planı KDV eklemeden öder.",
     bolumVarsayilani: " (bölümün varsayılanı)",
-    kesilenStopaj: ((): string => "Ödemeden kesilen stopaj") as (ilk: boolean) => string,
+    kesilenStopaj: "Ödemeden kesilen stopaj",
     kesilenStopajIpucu:
       "Şahsa ödenen kira, serbest meslek makbuzu ve şahsa internet reklamında stopaj ödemeden kesilir, muhasebeci muhtasarla öder: bankadan net çıkar. Doğrudan yurt dışına ödenende KDV yok. Yalnız nakit planı ve Ödemeler kullanır; Gelir-gider değişmez.",
     stopajYurtDisi: "Stopaj ödemeden kesilmez; nakit planı tutarı KDV eklemeden öder.",
@@ -200,6 +199,7 @@ export const giderMetin = katalog("sabit giderler ve yatırımlar", {
     oranlaIpucu: "Kira gibi açık günden bağımsız ödenen giderlerde kapalı tutun. Personel ve açık günle değişen giderlerde açık.",
     resmiKiraAylik: "Resmi (sözleşme) kira, aylık",
     resmiKiraIpucu: "Kira sözleşmesindeki tutar. Stopaj (muhtasar) bundan hesaplanır; muhasebeciniz muhtasarla öder.",
+    /** `ilk`: pencerede stopajın ve muhtasarın ilk geçişi; İngilizcesi aslıyla yazılır (docs/DIL.md › Terimler) */
     resmiKiraStopaji: ((stopaj, brut) => `Stopaj aylık ${stopaj} (brüt ${brut} × %20): Gelir-gider'de "Kira stopajı", muhtasarla izleyen ayın 26'sında.`) as (stopaj: string, brut: string, ilk: boolean) => string,
     resmiKiraBos: "Boşsa stopaj hesaplanmaz.",
     orResmiKira: "ör. 100.000",
@@ -403,7 +403,7 @@ export const giderMetin = katalog("sabit giderler ve yatırımlar", {
     evSahibiBasligi: "Landlord",
     evSahibiAciklama:
       "Rent paid to a person: no VAT, 20% withholding tax on the official rent (paid with the withholding return (Muhtasar); without an official rent, on the amount, taken off the payment). Rent paid to a company: invoiced, 20% VAT, no withholding tax. If you don’t choose, VAT and withholding tax come from the choices below.",
-    evSahibiSecilmedi: "Not chosen: VAT and withholding tax (stopaj) follow the old rule.",
+    evSahibiSecilmedi: "Not chosen: VAT and the tax taken off the rent follow the old rule.",
     resmiKiraSaklanir: (tutar) => ` The saved official rent (${tutar}) is kept; it isn’t used for withholding tax with a company and is used again if you go back to a person.`,
     secilmedi: "Not chosen",
     faturadakiKdv: "VAT on the invoice",
@@ -413,10 +413,10 @@ export const giderMetin = katalog("sabit giderler ve yatırımlar", {
     kdvSirket: (tutar) => `The landlord is a company: 20% VAT. The cash plan pays ${tutar} a month.`,
     kdvYurtDisi: "Paid abroad: a foreign company doesn’t charge Turkish VAT, so the cash plan pays without adding VAT.",
     kdvDahilOder: (tutar) => `The cash plan pays ${tutar} a month (incl. VAT).`,
-    kdvDahilStopajliOder: (tutar, ilk) => `The cash plan pays ${tutar} a month (incl. VAT, withholding tax${ilk ? " (stopaj)" : ""} taken off).`,
+    kdvDahilStopajliOder: (tutar) => `The cash plan pays ${tutar} a month (incl. VAT, less the tax chosen below).`,
     kdvEklemedenOder: "The cash plan pays without adding VAT.",
     bolumVarsayilani: " (the section’s default)",
-    kesilenStopaj: (ilk) => `Withholding tax${ilk ? " (stopaj)" : ""} taken off the payment`,
+    kesilenStopaj: "Withholding tax (stopaj) taken off the payment",
     kesilenStopajIpucu:
       "For rent paid to a person, freelance work receipts and internet advertising paid to a person, withholding tax is taken off the payment and your accountant pays it with the withholding return (Muhtasar): the net amount leaves the bank. Payments made directly abroad have no VAT. Only the cash plan and Payments use this; Income & expenses doesn’t change.",
     stopajYurtDisi: "No withholding tax is taken off the payment; the cash plan pays the amount without adding VAT.",
@@ -435,7 +435,7 @@ export const giderMetin = katalog("sabit giderler ve yatırımlar", {
     oranlaIpucu: "Keep it off for expenses paid whatever the open days, such as rent. Keep it on for staff and expenses that change with open days.",
     resmiKiraAylik: "Official (contract) rent, monthly",
     resmiKiraIpucu: "The amount in the rental contract. Withholding tax is worked out from it; your accountant pays it with the withholding return.",
-    resmiKiraStopaji: (stopaj, brut, ilk) => `Withholding tax ${stopaj} a month (gross ${brut} × 20%): “Rent withholding tax” in Income & expenses, paid with the withholding return${ilk ? " (Muhtasar)" : ""} on the 26th of the following month.`,
+    resmiKiraStopaji: (stopaj, brut, ilk) => `Withholding tax${ilk ? " (stopaj)" : ""} ${stopaj} a month (gross ${brut} × 20%): “Rent withholding tax” in Income & expenses, paid with the withholding return${ilk ? " (Muhtasar)" : ""} on the 26th of the following month.`,
     resmiKiraBos: "If empty, no withholding tax is worked out.",
     orResmiKira: "e.g. 100000",
     resmiKira: "Official rent",
