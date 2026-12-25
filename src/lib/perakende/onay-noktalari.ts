@@ -7,7 +7,7 @@
  */
 
 import { onayaGirer, sifirlamayaGirer, type OnaySatiri, type SayimCihazi } from "./sayim-onay";
-import type { SayilmayanlarKarari } from "./stok-belgesi";
+import type { BelgeTuru, SayilmayanlarKarari } from "./stok-belgesi";
 
 /** Onaylayanın işaretlediği noktalar. İşaret belgenin sürümüne aittir: belge değişince yeniden istenir */
 export const ONAY_ISARETLERI = ["azalan", "bilinmeyen", "kasada_yok", "sifirla", "telefon"] as const;
@@ -40,7 +40,15 @@ export interface OnayNoktalari {
   sifirla?: { urun: number; adet: number; sayimlar: { id: number; urun: number; yer?: string | null }[] };
   /** Son bildiriminde gönderilmemiş okutması olan telefonlar. Panel yalnız telefonun son bildirdiğini bilir */
   telefon?: BekleyenTelefon[];
+  /** Bu yerin kasayı bekleyen onaylı belgeleri: kasa uygulayınca beklenen sayılar değişebilir (bilgi). En çok `YOLDA_BELGE_EN_COK` bağlantı */
+  yolda?: YoldakiBelgeler;
 }
+
+export interface YoldakiBelgeler {
+  sayi: number;
+  belgeler: { id: number; tur: BelgeTuru }[];
+}
+export const YOLDA_BELGE_EN_COK = 5;
 
 export type BekleyenTelefon = Pick<SayimCihazi, "cihaz" | "cihazAdi" | "kisi"> & { kuyrukta: number; sonTemas: string };
 
@@ -95,10 +103,11 @@ export interface OnayVerisi {
   bilinmeyenler: readonly { sayilan: number }[];
   /** Belgeye okutma gönderen, son bildiriminde bekleyeni olan telefonlar */
   telefonlar: readonly BekleyenTelefon[];
+  yolda: YoldakiBelgeler;
 }
 
 /** Belgenin satırlarından ve okunan kayıtlardan noktalar */
-export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar }: OnayVerisi): OnayBulgulari {
+export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yolda }: OnayVerisi): OnayBulgulari {
   const azalan = satirlar.filter((x) => stokAzalir(x) && onceki.has(x.urunId));
   // Yeni sayı yalnız aynı yerdeki sayımın yerine geçer: başka yerin stoğu bu onayla değişmez
   const artan = satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) > 0 && onceki.get(x.urunId)?.tur === "sayim" && onceki.get(x.urunId)?.yer === undefined);
@@ -122,6 +131,7 @@ export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar }: O
         }
       : {}),
     ...(telefonlar.length ? { telefon: [...telefonlar] } : {}),
+    ...(yolda.sayi ? { yolda } : {}),
   };
   return { noktalar: Object.keys(noktalar).length ? noktalar : null, azalanlar: azalan.map((x) => x.urunId), artanlar: artan.map((x) => x.urunId) };
 }

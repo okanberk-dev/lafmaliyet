@@ -11,6 +11,7 @@ import { after, before, beforeEach, describe, mock, test } from "node:test";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import type { ReactElement } from "react";
 
+import { belgeYolu } from "../src/lib/perakende/magaza-ekranlari";
 import { gerekenIsaretler, type OnayNoktalari } from "../src/lib/perakende/onay-noktalari";
 import * as s from "../src/server/db/schema";
 import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
@@ -389,6 +390,38 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     assert.match((await sonIslem()).detail!, /; bakıldı: telefonda bekleyen 5 okutma$/);
   });
 
+  // ---------------------------------------------------------------- 7. Yoldaki belge
+
+  test("yoldaki belge: aynı yerde kasayı bekleyen belge bağlantısıyla yazar, işaret istemez; başka yerinki ve uygulanan yazmaz", async () => {
+    const [kupa] = await urunler("Item", 1);
+    kasa.oyna(kupa.id, 100);
+    const [depo, uzak] = [await depoAc("Back Room"), await depoAc("Loft")];
+    kasa.oyna(kupa.id, 50, depo);
+    const kabul = (yer: number | null, no: string, uygulansin = false) => fis({ tur: "mal_kabul", kaynakTur: "ithalat", kaynakNo: no, depo: yer }, [[kupa.barkod, 1]], uygulansin);
+    const M = await kabul(null, "IMP-1");
+    await kabul(depo, "IMP-2");
+    await kabul(null, "IMP-3", true);
+    const T = await fis({ tur: "transfer", depo, hedefDepo: null }, [[kupa.barkod, 1]], false);
+    await fis({ tur: "transfer", depo, hedefDepo: uzak }, [[kupa.barkod, 1]], false);
+    const C = await fis({ tur: "cikis", neden: "hasar", depo: null }, [[kupa.barkod, 1]], false);
+    const id = await ac();
+    await okut(id, [[kupa.barkod, 101]]);
+    await bitir(id);
+    assert.deepEqual(await noktalar(id), { yolda: { sayi: 3, belgeler: [{ id: C, tur: "cikis" }, { id: T, tur: "transfer" }, { id: M, tur: "mal_kabul" }] } });
+    const { html, yazi } = await ekran(id, "en");
+    assert.ok(yazi.includes("3 documents for this place are still waiting for the till. The expected figures can change when the till applies them."), yazi);
+    for (const [yol, ad] of [[belgeYolu("cikis", C), `Removal #${C}`], [belgeYolu("transfer", T), `Transfer #${T}`], [belgeYolu("mal_kabul", M), `Receipt #${M}`]]) assert.ok(html.includes(`href="${yol}"`) && yazi.includes(ad), ad);
+    assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*data-onayla=""/, "bilgi onayı kapatmaz");
+    await onayla(id, "degistirme");
+    assert.doesNotMatch((await sonIslem()).detail!, /bakıldı/);
+
+    // Depo sayımında kaynağı ya da girişi o depo olan belgeler
+    const D = await ac({ depo });
+    await okut(D, [[kupa.barkod, 50]]);
+    await bitir(D);
+    assert.equal((await noktalar(D))?.yolda?.sayi, 3);
+  });
+
   // ---------------------------------------------------------------- Prova: mağazanın yaşayacağı onay, baştan sona
 
   test("prova: iki sayım, depoya taşıma, süren sayım; her uyarı görünür, işaretsiz onaylanmaz, her biri çözülür ve onaydan sonra stok belgenin dediğidir", async () => {
@@ -429,7 +462,7 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
       kasadaYok: { urun: 4 },
       sifirla: { urun: 46, adet: toplam2 - adet(5) - adet(1), sayimlar: [{ id: S2, urun: 46 }] },
       telefon: [{ cihaz: "telefon-test-02", cihazAdi: "TC21", kisi: "mudur", kuyrukta: 3, sonTemas }],
-      yolda: [{ id: T2, tur: "transfer" }],
+      yolda: { sayi: 1, belgeler: [{ id: T2, tur: "transfer" }] },
     });
     assert.deepEqual([l.sayilar.azalan, l.sayilar.artan, l.sayilar.bilinmeyen, l.sayilar.kasada_yok, l.sayilar.sayilmayan], [1, 1, 26, 4, 46]);
     for (const dil of DILLER) {
@@ -469,12 +502,12 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     for (const x of [...eklenen, ...kasasiz.map((k) => k.id)]) kasa.bilinen.add(x);
     await b.saymayaDevam(kim.mudur, id, o.db);
     await bitir(id);
-    assert.deepEqual((await b.farkListesi(kim.mudur, id, N, {}, o.db)).noktalar, { artan: { urun: 2 }, bilinmeyen: { kod: 2, adet: 2 } });
+    assert.deepEqual((await b.farkListesi(kim.mudur, id, N, {}, o.db)).noktalar, { artan: { urun: 2 }, bilinmeyen: { kod: 2, adet: 3 } });
 
     // Kalan iki barkod için işaret; onay kaydı neyin işaretlendiğini söyler
     await assert.rejects(onayla(id, "degistirme"), { message: BAKILMADI });
     await onayla(id, "degistirme", gerekenIsaretler(await noktalar(id), "degistirme"));
-    assert.match((await sonIslem()).detail!, /; bakıldı: 2 bilinmeyen barkod \(2 adet\)$/);
+    assert.match((await sonIslem()).detail!, /; bakıldı: 2 bilinmeyen barkod \(3 adet\)$/);
     await kasa.uygula(id);
     const satirlar = await o.db.select().from(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, id));
     assert.equal(satirlar.length, 45 + 24);

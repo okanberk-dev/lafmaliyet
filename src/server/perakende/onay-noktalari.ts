@@ -2,8 +2,9 @@ import "server-only";
 
 import { and, desc, eq, gt, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 
-import { onayBulgulari, oncekiKaydiGereken, type BekleyenTelefon, type OnayBulgulari, type OncekiKayit } from "@/lib/perakende/onay-noktalari";
+import { onayBulgulari, oncekiKaydiGereken, YOLDA_BELGE_EN_COK, type BekleyenTelefon, type OnayBulgulari, type OncekiKayit, type YoldakiBelgeler } from "@/lib/perakende/onay-noktalari";
 import type { OnaySatiri } from "@/lib/perakende/sayim-onay";
+import type { BelgeTuru } from "@/lib/perakende/stok-belgesi";
 import { schema as s } from "@/server/db";
 
 import { denemedeKalanlar } from "./deneme-uyarisi";
@@ -68,6 +69,19 @@ async function bekleyenTelefonlar(db: Exec, belgeId: number): Promise<BekleyenTe
   return rows.map((x) => ({ cihaz: x.cihaz, cihazAdi: x.cihazAdi, kisi: x.kisiAdi, kuyrukta: x.kuyrukta ?? 0, sonTemas: x.sonTemas.toISOString() }));
 }
 
+/** Sayımın yerine giren ya da o yerden çıkan, onaylanmış ama kasanın henüz uygulamadığı belgeler; en yenisi başta */
+async function yoldakiBelgeler(db: Exec, b: Belge): Promise<YoldakiBelgeler> {
+  const t = s.magazaStokBelgeleri;
+  const yer = (sutun: typeof t.depoId | typeof t.hedefDepoId) => sql`${sutun} is not distinct from ${b.depoId}::int`;
+  const rows = await db
+    .select({ id: t.id, tur: t.tur, sayi: sql<number>`count(*) over ()::int` })
+    .from(t)
+    .where(and(eq(t.branchId, b.branchId), eq(t.durum, "onaylandi"), ne(t.id, b.id), or(yer(t.depoId), and(eq(t.tur, "transfer"), yer(t.hedefDepoId)))))
+    .orderBy(desc(t.id))
+    .limit(YOLDA_BELGE_EN_COK);
+  return { sayi: rows[0]?.sayi ?? 0, belgeler: rows.map((x) => ({ id: x.id, tur: x.tur as BelgeTuru })) };
+}
+
 export interface OkunanNoktalar extends OnayBulgulari {
   /** Ürün → stoğa daha önce girdiği belge (bakılan ürünler) */
   onceki: ReadonlyMap<number, OncekiKayit>;
@@ -77,5 +91,6 @@ export interface OkunanNoktalar extends OnayBulgulari {
 export async function onayNoktalariOku(db: Exec, b: Belge, satirlar: readonly (OnaySatiri & { urunId: number })[], bilinmeyenler: readonly { sayilan: number }[]): Promise<OkunanNoktalar> {
   const onceki = await oncekiKayitlar(db, b, oncekiKaydiGereken(satirlar));
   const telefonlar = await bekleyenTelefonlar(db, b.id);
-  return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar }), onceki };
+  const yolda = await yoldakiBelgeler(db, b);
+  return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yolda }), onceki };
 }

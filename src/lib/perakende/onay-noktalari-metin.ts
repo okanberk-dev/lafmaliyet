@@ -54,6 +54,10 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       oneri: "O kişi internet varken sayımı aynı telefonda bir kez açsın: okutmalar kendiliğinden gelir. Panel yalnız telefonun son bildirdiğini bilir.",
       isaret: (n: number) => `Bu ${tr(n)} okutmayı beklemeden onayla`,
     },
+    yolda: {
+      /** Ardından belgelerin bağlantıları */
+      cumle: (n: number) => `Bu yerin ${tr(n)} belgesi hâlâ kasayı bekliyor. Kasa uygulayınca beklenen sayılar değişebilir.`,
+    },
     /** Fark listesinde ürünün geldiği belge (`belge`: "Mal kabul #7, 3 Ara 2026") */
     geldi: (belge: string, n: number) => `${belge}: ${tr(n)} adet geldi.`,
   },
@@ -72,7 +76,7 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     },
     bilinmeyen: {
       cumle: (n, girmeyen) => `${sayiYaz(n, "en")} unknown ${n === 1 ? "barcode" : "barcodes"} (${adet(girmeyen)}) will not go into stock.`,
-      oneri: "Add them as products first: the scans are matched by themselves. After approval you can still read the barcodes here, but they never reach the stock.",
+      oneri: "Add them as products first: their scans are then matched automatically. After approval you can still read the barcodes here, but they never reach the stock.",
       gor: "See the barcodes",
       isaret: (girmeyen) => `Approve without ${girmeyen === 1 ? "this 1 pc" : `these ${adet(girmeyen)}`}`,
     },
@@ -92,8 +96,11 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     },
     telefon: {
       cumle: (n) => `${sayiYaz(n, "en")} ${n === 1 ? "phone" : "phones"} may still hold scans that were not sent.`,
-      oneri: "Ask that person to open this count once on the same phone, with internet: the scans arrive by themselves. The panel only knows what a phone last reported.",
+      oneri: "Ask that person to open this count once on the same phone, with internet: the scans are then sent automatically. The panel only knows what a phone last reported.",
       isaret: (n) => `Approve without waiting for ${n === 1 ? "this 1 scan" : `these ${sayiYaz(n, "en")} scans`}`,
+    },
+    yolda: {
+      cumle: (n) => `${n === 1 ? "1 document for this place is" : `${sayiYaz(n, "en")} documents for this place are`} still waiting for the till. The expected figures can change when the till applies ${n === 1 ? "it" : "them"}.`,
     },
     geldi: (belge, n) => `Came in with ${belge}: ${adet(n)}.`,
   },

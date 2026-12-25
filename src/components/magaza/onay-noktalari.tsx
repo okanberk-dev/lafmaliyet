@@ -11,7 +11,7 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 
-import { belgeAdiYeriyle } from "./sayilmayan-notu";
+import { belgeAdiYeriyle, stokBelgesiAdi } from "./sayilmayan-notu";
 import { Zaman } from "./zaman";
 
 /*
@@ -112,6 +112,17 @@ export function OnayNoktalariBlogu({
               ))}
             </ul>
             {kutu("telefon", m.telefon.isaret(bekleyenOkutma(n.telefon)))}
+          </Nokta>
+        ) : null}
+        {n.yolda ? (
+          <Nokta ad="yolda" cumle={m.yolda.cumle(n.yolda.sayi)}>
+            <div className="flex flex-wrap gap-x-4">
+              {n.yolda.belgeler.map((x) => (
+                <Link key={x.id} href={belgeYolu(x.tur, x.id)} className={BAGLANTI} data-nokta-belgesi={x.id}>
+                  {stokBelgesiAdi(x.tur, x.id, dil)}
+                </Link>
+              ))}
+            </div>
           </Nokta>
         ) : null}
       </ul>
