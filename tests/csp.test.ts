@@ -298,7 +298,7 @@ test("WebAssembly izni olmayan sayfaların başlığı KP-47b'den önceyle bayt 
     }
     assert.deepEqual(
       wasmli,
-      ["/panel/magaza/depo-transferi/7", "/panel/magaza/mal-kabul/7", "/panel/magaza/sayim/7", "/panel/magaza/stok-cikisi/7", "/panel/magaza/urun-bul", "/panel/magaza/urunler", "/panel/magaza/urunler/7", "/panel/magaza/urunler/yeni"],
+      ["/panel/magaza/bolumler-arasi", "/panel/magaza/depo-transferi/7", "/panel/magaza/mal-kabul/7", "/panel/magaza/sayim/7", "/panel/magaza/stok-cikisi/7", "/panel/magaza/urun-bul", "/panel/magaza/urunler", "/panel/magaza/urunler/7", "/panel/magaza/urunler/yeni"],
       "yalnız kamerayı açabilen mağaza sayfaları",
     );
   }
@@ -311,7 +311,7 @@ test("kamera sayfalarında tek fark script-src'deki 'wasm-unsafe-eval'; 'unsafe-
     assert.notDeepEqual(beklenen, ONCEKI[kip]);
     assert.deepEqual(cspHeaders({ enforce, dev: false, env: {}, wasm: true }), beklenen, kip);
     const kurallar = sayfaCspKurallari({ enforce, dev: false, env: {} });
-    for (const yol of ["/panel/magaza/sayim/12", "/panel/magaza/mal-kabul/3", "/panel/magaza/stok-cikisi/45", "/panel/magaza/depo-transferi/9", "/panel/magaza/urun-bul", "/panel/magaza/urunler", "/panel/magaza/urunler/7", "/panel/magaza/urunler/yeni"]) {
+    for (const yol of ["/panel/magaza/sayim/12", "/panel/magaza/mal-kabul/3", "/panel/magaza/stok-cikisi/45", "/panel/magaza/depo-transferi/9", "/panel/magaza/bolumler-arasi", "/panel/magaza/urun-bul", "/panel/magaza/urunler", "/panel/magaza/urunler/7", "/panel/magaza/urunler/yeni"]) {
       const h = yolunBasliklari(kurallar, yol);
       assert.deepEqual(h, beklenen, `${kip} ${yol}: başlık adları aynı, hiçbiri iki kez gitmez`);
       const politika = directives(header(h, enforce ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only")!);

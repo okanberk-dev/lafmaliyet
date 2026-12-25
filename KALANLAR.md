@@ -39,8 +39,8 @@ Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse
 | #618 | 0.148.0 | E-posta, bildirim, zil ve asistanın yanıtı alıcının dilinde |
 
 **Depo bölümleri (#620, 0.151.0; göç 0156).** Depo adlı bölümlere ayrılır, okuturken bölüm seçilir, Ürün bul ve Stok özeti bölümdeki
-adedi yazar ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Depo bölümleri). Sıradaki dilim: bölümler arası taşıma (tarayarak ya da
-listeden, "Bölümsüz"ü düzeltme bağlantısıyla). Canlı mağazada İç depolar'ın açık, en az bir depo ve kasanın seviyesinin 3 olması gerekir;
+adedi yazar ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Depo bölümleri). İkinci dilim: bölümler arası
+taşıma (#627, aşağıda). Canlı mağazada İç depolar'ın açık, en az bir depo ve kasanın seviyesinin 3 olması gerekir;
 deneme kipinde bölümler boş kalır. Kasada "Bölüm sayımı" adının "Kategori sayımı" olması kasa deposunun işidir.
 
 **Sıradaki işler, sırasıyla (24 Aralık):**
@@ -122,6 +122,11 @@ de sonuç aynıdır. Araya başka gerçek belge girmiş depo ayrılmaz, işlem g
 stoğu koruyan bitişi henüz bilmeyen mağazada Stok özeti ve sayım onayı denemeyi bitirmeden beklemeyi, denemede uygulanmış belge
 yeniden girilmemesini söyler. Onay değişmez. Kural `docs/MAGAZA-STOK.md` › Deneme sürerken uyarı. Sırada: kasa seviye 4'ü konuşunca
 aynı işleve (`denemeUyarisiOf`) onun cümlesi eklenir.
+
+**İncelemede (25 Aralık): depodaki malı bölümler arasında taşıma (`bolumler-arasi-tasima`, #627, 0.157.0, göç yok).** Sayım ya da
+belge açmadan, ürün okutarak ya da listeden seçerek bir bölümden ötekine; deponun toplamı ve kasa değişmez. Bölümsüz'ü eksiye düşen
+ürün aynı ekranda doğru bölümden düzeltilir. Kural `docs/MAGAZA-STOK.md` › Bölümler arası taşıma. Bıraktığı: taşımaların kendi
+listesi yok (işlem geçmişinde tek satır); ekrandaki arama ürünün kendi adında arar, eşanlamlı bilmez.
 
 **Birleşti (24 Aralık): A4 indirim etiketi (`etiket-indirimli-pdf`, #621, 0.149.0, göç yok).** Etiket bas penceresinde "Eski fiyatı üstü çizili
 yaz" (yalnız indirimde ürün varsa, kapalı başlar): eski fiyat üstü çizili, yeni fiyat büyük, yer varsa aşağı yuvarlanmış yüzde;

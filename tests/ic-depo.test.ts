@@ -269,6 +269,12 @@ test("Ürün bul'un dağılımı: yalnız dağılım biliniyor ve ürünün depo
     magaza: 5,
     depolar: [{ id: 4, ad: "Arka depo", miktar: 0, bolumler: [pay(3), { id: null, ad: "", arsiv: false, miktar: -3 }] }],
   });
+  // Arşivdeki depo yalnız bölümlerinde stok varken işaretlenir: bölümsüz deponun yanıtı değişmez
+  const arsivli = depolar.map((d) => ({ ...d, arsiv: true }));
+  assert.deepEqual(urunDagilimi(10, 17, dagilim, arsivli, (id, q) => (id === 4 ? [pay(q)] : []))?.depolar, [
+    { id: 4, ad: "Arka depo", miktar: 12, bolumler: [pay(12)], arsiv: true },
+    { id: 2, ad: "Üst kat", miktar: 1 },
+  ]);
 });
 
 test("yer metinleri: iki dilde aynı anahtarlar, terim tablosunun yazımı, İngilizcede Türkçe harf yok", () => {

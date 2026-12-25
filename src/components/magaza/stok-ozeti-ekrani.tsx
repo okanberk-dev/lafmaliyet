@@ -232,7 +232,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-stok-listesi="">
           {veri.satirlar.map((x) => (
-            <Satir key={x.id} x={x} b={b} esik={suzgec === "az" || x.azEsigi !== veri.azVarsayilani.esik} bolumsuz={bolum?.secili === null} />
+            <Satir key={x.id} x={x} b={b} esik={suzgec === "az" || x.azEsigi !== veri.azVarsayilani.esik} bolumsuz={bolum?.secili === null} depo={typeof veri.yer === "number" ? veri.yer : undefined} />
           ))}
         </ul>
       )}
@@ -267,8 +267,10 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
 /**
  * Bir ürünün satırı: ad (ya da bilinmeyen ürün), rozetler, nitelikler ve kodlar; miktar ve durum; az kalan süzgecinde ve eşiği
  * mağazanınkinden farklı üründe geçen eşik (`esik`); yöneticide değer. `bolumsuz`: miktar Bölümsüz'ünkidir, eksiyse çözümü yazar
+ * (`depo`: bölümler arası taşımayı ürünle açan bağlantı)
  */
-function Satir({ x, b, esik, bolumsuz }: { x: StokOzetiSatiri; b: Bicim; esik: boolean; bolumsuz: boolean }) {
+function Satir({ x, b, esik, bolumsuz, depo }: { x: StokOzetiSatiri; b: Bicim; esik: boolean; bolumsuz: boolean; depo?: number }) {
+  const yer = depo === undefined || x.ad === null ? undefined : { depo, urun: x.id };
   const m = stokOzetiMetinleri(b.dil);
   const nitelik = niteliklerOzeti(x.nitelikler);
   return (
@@ -293,10 +295,10 @@ function Satir({ x, b, esik, bolumsuz }: { x: StokOzetiSatiri; b: Bicim; esik: b
         {x.bolumler ? (
           <span className="text-xs text-ink-soft tabular [overflow-wrap:anywhere]">
             <BolumPaylari paylar={x.bolumler} dil={b.dil} yerel={b.yerel} />
-            <EksiBolumsuzNotu paylar={x.bolumler} dil={b.dil} />
+            <EksiBolumsuzNotu paylar={x.bolumler} dil={b.dil} yer={yer} />
           </span>
         ) : bolumsuz ? (
-          <EksiBolumsuzNotu paylar={[{ id: null, ad: "", arsiv: false, miktar: x.miktar }]} dil={b.dil} />
+          <EksiBolumsuzNotu paylar={[{ id: null, ad: "", arsiv: false, miktar: x.miktar }]} dil={b.dil} yer={yer} />
         ) : null}
       </span>
       <span className="flex flex-col items-end gap-1 text-right">

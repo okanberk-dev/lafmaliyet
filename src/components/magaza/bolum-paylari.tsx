@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { Fragment } from "react";
 
-import type { BolumPayi } from "@/lib/perakende/depo-bolumu";
+import { tasimaAdresi, type BolumPayi } from "@/lib/perakende/depo-bolumu";
 import { bolumPayiAdi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
+import { MAGAZA_BOLUMLER_ARASI_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { miktarMetni } from "@/lib/perakende/urun-ekrani";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -27,12 +29,40 @@ export function BolumPaylari({ paylar, dil, yerel }: { paylar: readonly BolumPay
   );
 }
 
-/** Bölümsüz eksiyse tek satır açıklama ve çözümü */
-export function EksiBolumsuzNotu({ paylar, dil }: { paylar: readonly BolumPayi[]; dil: SubeDili }) {
-  if (!paylar.some((p) => p.id === null && p.miktar < 0)) return null;
-  return (
+/**
+ * Bölümsüz eksiyse tek satır açıklama ve çözümü. `yer` verilince cümle, ürünü ve eksik adedi dolu olarak bölümler arası taşımayı
+ * açan bağlantıdır (kişi yalnız hangi bölümden alındığını seçer); düğmenin içindeki satırda bağlantı olmaz, yalnız cümle
+ */
+export function EksiBolumsuzNotu({ paylar, dil, yer }: { paylar: readonly BolumPayi[]; dil: SubeDili; yer?: { depo: number; urun: number } }) {
+  const eksik = paylar.find((p) => p.id === null && p.miktar < 0);
+  if (!eksik) return null;
+  const metin = depoBolumuMetinleri(dil).eksi;
+  return yer ? (
+    <Link
+      href={tasimaAdresi(MAGAZA_BOLUMLER_ARASI_YOLU, { ...yer, hedef: null, adet: Math.ceil(-eksik.miktar) })}
+      className="flex min-h-11 items-center text-xs text-bad underline"
+      data-bolumsuz-eksi=""
+    >
+      {metin}
+    </Link>
+  ) : (
     <span className="block text-xs text-bad" data-bolumsuz-eksi="">
-      {depoBolumuMetinleri(dil).eksi}
+      {metin}
     </span>
+  );
+}
+
+/** Ürünün bölümlü depodaki stoğunu başka bölüme almak: en çok bulunduğu yerden başlar; arşivdeki deponun (`arsiv`) Bölümsüz'ünden taşınmaz */
+export function BolumTasiBaglantisi({ paylar, dil, yer, depoAdi, arsiv }: { paylar: readonly BolumPayi[]; dil: SubeDili; yer: { depo: number; urun: number }; depoAdi: string; arsiv?: boolean }) {
+  const kaynak = paylar.reduce<BolumPayi | null>((m, p) => (p.miktar > (m?.miktar ?? 0) && !(arsiv && p.id === null) ? p : m), null);
+  if (!kaynak) return null;
+  return (
+    <Link
+      href={tasimaAdresi(MAGAZA_BOLUMLER_ARASI_YOLU, { ...yer, kaynak: kaynak.id })}
+      className="inline-flex min-h-11 items-center text-sm text-ink-soft underline hover:text-ink"
+      data-bolumler-arasi-ac={yer.depo}
+    >
+      {depoAdi}: {depoBolumuMetinleri(dil).tasima.ac}
+    </Link>
   );
 }

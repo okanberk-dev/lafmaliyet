@@ -15,8 +15,12 @@ import {
   BOLUM_AD_UZUN,
   BOLUM_AD_VAR,
   BOLUM_ARSIVDE,
+  BOLUM_AYNI,
   BOLUM_COK,
+  BOLUM_DAGILIM_YOK,
   BOLUM_DOLU,
+  BOLUM_ISLEM_FARKLI,
+  BOLUM_SAYIMDA,
   BOLUM_YAZDIRILAMAZ,
   BOLUM_YETKI_YOK,
   BOLUM_YOK,
@@ -37,6 +41,10 @@ export const DEPO_BOLUMU_HATA_KODLARI = [
   "dolu",
   "acik_belge",
   "yetki_yok",
+  "ayni",
+  "sayimda",
+  "islem_farkli",
+  "dagilim_yok",
 ] as const;
 export type DepoBolumuHataKodu = (typeof DEPO_BOLUMU_HATA_KODLARI)[number];
 
@@ -52,6 +60,10 @@ const KOD_BY_METIN: ReadonlyMap<string, DepoBolumuHataKodu> = new Map<string, De
   [BOLUM_DOLU, "dolu"],
   [BOLUM_ACIK_BELGE, "acik_belge"],
   [BOLUM_YETKI_YOK, "yetki_yok"],
+  [BOLUM_AYNI, "ayni"],
+  [BOLUM_SAYIMDA, "sayimda"],
+  [BOLUM_ISLEM_FARKLI, "islem_farkli"],
+  [BOLUM_DAGILIM_YOK, "dagilim_yok"],
 ]);
 
 /** Veri katmanının cümlesi bölüm cümlesiyse kodu, değilse null */
@@ -148,6 +160,67 @@ export interface DepoBolumuMetinleri {
     kapat: string;
     genelHata: string;
   };
+  tasima: {
+    baslik: string;
+    aciklama: string;
+    /** Bu ekrana giden bağlantılar: başlıklarda ve satırda */
+    ac: string;
+    satirdan: string;
+    hepsini: string;
+    duzelt: string;
+    depo: string;
+    nereden: string;
+    nereye: string;
+    secin: string;
+    ara: string;
+    kategori: string;
+    butunKategoriler: string;
+    burada: (n: number) => string;
+    adet: (urun: string) => string;
+    tumu: string;
+    tumunuSec: (urun: string) => string;
+    hepsiniSec: string;
+    secimiKaldir: string;
+    ilkler: (n: number) => string;
+    dahaFazla: (n: number) => string;
+    secilen: (urun: number, adet: number) => string;
+    tasi: string;
+    tasiniyor: string;
+    tasindi: (adet: number) => string;
+    bosKaynak: string;
+    suzgecteYok: string;
+    kaynakSec: string;
+    bolumluYok: string;
+    yukleniyor: string;
+    listeHatasi: string;
+    gizli: (n: number) => string;
+    bekleyen: (n: number) => string;
+    bekliyor: string;
+    /** Bölümsüz'ü eksiye düşen ürün */
+    onarim: (urun: string, adet: number) => string;
+    onarimYok: (urun: string) => string;
+    /** Bağlantı eskimiş ya da düzeltme yapılmış: fazla görünen adet kalmadı */
+    onarimTamam: (urun: string) => string;
+    /** Adresteki depo seçilemiyor */
+    depoSecilemez: string;
+    geriAl: string;
+    yalniz: (urun: string) => string;
+    hepsiniGoster: string;
+    /** Okutma: kaynakta olmayan ürün */
+    burdaYok: (urun: string) => string;
+    yerleri: (yerler: string) => string;
+    stokYok: string;
+    transferAc: string;
+    /** Geri bağlantısı: depo transferi listesi */
+    transfer: string;
+    eklendi: (adet: number) => string;
+    hepsiSecili: (urun: string, n: number) => string;
+    /** Yanıtı gelmeyen taşıma */
+    yanitYok: string;
+    yanitYokAciklama: string;
+    ozet: (kaynak: string, hedef: string, urun: number, adet: number) => string;
+    yenidenDene: string;
+  };
 }
 
 export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü", {
@@ -164,6 +237,10 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       dolu: BOLUM_DOLU,
       acik_belge: BOLUM_ACIK_BELGE,
       yetki_yok: BOLUM_YETKI_YOK,
+      ayni: BOLUM_AYNI,
+      sayimda: BOLUM_SAYIMDA,
+      islem_farkli: BOLUM_ISLEM_FARKLI,
+      dagilim_yok: BOLUM_DAGILIM_YOK,
     },
     baslik: "Bölümler",
     aciklama: "Depodaki raf, dolap gibi yerler. Stok bölümlere ayrılır, deponun toplamı değişmez",
@@ -193,7 +270,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
     bolumsuz: "Bölümsüz",
     bolum: "Bölüm",
     tumu: "Tümü",
-    eksi: "Bölümlerin toplamı depodan fazla: depoyu sayın",
+    eksi: "Bölümlerin toplamı depodan fazla: ürünü doğru bölümden Bölümsüz'e taşıyın",
     dagilimYok: "Kasa depo dağılımını henüz bildirmedi",
     deneme: "Deneme stoğu bölümlere ayrılmaz",
     secici: {
@@ -226,6 +303,60 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       kapat: "Kapat",
       genelHata: "Bölüm değiştirilemedi. Yeniden deneyin",
     },
+    tasima: {
+      baslik: "Bölümler arası taşıma",
+      aciklama: "Deponun içinde yer değiştirir. Mağaza ile depo arası için Depo transferi",
+      ac: "Bölümler arası taşı",
+      satirdan: "Taşı",
+      hepsini: "Hepsini başka bölüme taşı",
+      duzelt: "Eksi ürünleri göster",
+      depo: "Depo",
+      nereden: "Nereden",
+      nereye: "Nereye",
+      secin: "Seçin",
+      ara: "Ürün ara",
+      kategori: "Kategori",
+      butunKategoriler: "Bütün kategoriler",
+      burada: (n) => `Burada ${tr(n)} adet`,
+      adet: (urun) => `${urun}: taşınacak adet`,
+      tumu: "Tümü",
+      tumunuSec: (urun) => `${urun}: tümünü taşı`,
+      hepsiniSec: "Görünenlerin hepsini seç",
+      secimiKaldir: "Seçimi kaldır",
+      ilkler: (n) => `Bir seferde en çok ${tr(n)} ürün taşınır: ilk ${tr(n)} ürün seçildi`,
+      dahaFazla: (n) => `Daha fazla göster (${tr(n)})`,
+      secilen: (u, n) => `Seçilen: ${tr(u)} ürün, ${tr(n)} adet`,
+      tasi: "Taşı",
+      tasiniyor: "Taşınıyor…",
+      tasindi: (n) => `${tr(n)} adet taşındı`,
+      bosKaynak: "Burada taşınacak ürün yok",
+      suzgecteYok: "Aramaya uyan ürün yok",
+      kaynakSec: "Önce nereden taşıyacağınızı seçin",
+      bolumluYok: "Bölümü olan depo yok: önce Depolar'da deponun bölümlerini ekleyin",
+      yukleniyor: "Yükleniyor…",
+      listeHatasi: "Liste yüklenemedi. Yeniden deneyin",
+      gizli: (n) => `Sayım sürdüğü için ${tr(n)} ürün gösterilmiyor`,
+      bekleyen: (n) => `${tr(n)} belge kasayı bekliyor: kasa açıksa en çok 10 dakika, kapalıysa açılınca`,
+      bekliyor: "Belgesi kasayı bekliyor",
+      onarim: (urun, n) => `${urun}: bölümlerde depodakinden ${tr(n)} adet fazla görünüyor. Hangi bölümden alındı?`,
+      onarimYok: (urun) => `${urun} bu deponun hiçbir bölümünde yok`,
+      onarimTamam: (urun) => `${urun}: bölümlerin toplamı depodakinden fazla değil, düzeltilecek adet yok`,
+      depoSecilemez: "Bağlantıdaki depoda bölümler arasında taşınacak stok yok",
+      geriAl: "Geri al",
+      yalniz: (urun) => `Yalnız ${urun}`,
+      hepsiniGoster: "Bütün ürünleri göster",
+      burdaYok: (urun) => `${urun} seçtiğiniz yerde yok`,
+      yerleri: (yerler) => `Bulunduğu yer: ${yerler}`,
+      stokYok: "Hiçbir yerde stoğu görünmüyor",
+      transferAc: "Depo transferi aç",
+      transfer: "Depo transferi",
+      eklendi: (n) => `Taşınacak: ${tr(n)}`,
+      hepsiSecili: (urun, n) => `${urun}: buradaki ${tr(n)} adedin hepsi seçili`,
+      yanitYok: "Taşımanın yanıtı gelmedi",
+      yanitYokAciklama: "Yeniden deneyin: taşıma yazıldıysa ikinci kez yazılmaz",
+      ozet: (a, b, u, n) => `${a} → ${b}: ${tr(u)} ürün, ${tr(n)} adet`,
+      yenidenDene: "Yeniden dene",
+    },
   },
   en: {
     hata: {
@@ -240,6 +371,10 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       dolu: magazaHata.en.depoBolumu.dolu,
       acik_belge: magazaHata.en.depoBolumu.acikBelge,
       yetki_yok: magazaHata.en.depoBolumu.yetkiYok,
+      ayni: magazaHata.en.depoBolumu.ayni,
+      sayimda: magazaHata.en.depoBolumu.sayimda,
+      islem_farkli: magazaHata.en.depoBolumu.islemFarkli,
+      dagilim_yok: magazaHata.en.depoBolumu.dagilimYok,
     },
     baslik: "Sections",
     aciklama: "Shelves, racks and other places in the stockroom. Stock is split over them; the stockroom total doesn't change",
@@ -269,7 +404,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
     bolumsuz: "No section",
     bolum: "Section",
     tumu: "All sections",
-    eksi: "The sections add up to more than the stockroom: count the stockroom",
+    eksi: "The sections add up to more than the stockroom: move the product from the right section to No section",
     dagilimYok: "The till hasn't reported stock per stockroom yet",
     deneme: "Trial stock isn't split into sections",
     secici: {
@@ -301,6 +436,60 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       atla: "You can skip this if you don't know",
       kapat: "Close",
       genelHata: "Couldn't change the section. Try again",
+    },
+    tasima: {
+      baslik: "Move between sections",
+      aciklama: "Moves stock inside the stockroom. Between shop floor and stockroom, use Stock transfer",
+      ac: "Move between sections",
+      satirdan: "Move",
+      hepsini: "Move everything to another section",
+      duzelt: "Show the negative products",
+      depo: "Stockroom",
+      nereden: "From",
+      nereye: "To",
+      secin: "Choose",
+      ara: "Search products",
+      kategori: "Category",
+      butunKategoriler: "All categories",
+      burada: (n) => `${en(n)} here`,
+      adet: (urun) => `${urun}: quantity to move`,
+      tumu: "All",
+      tumunuSec: (urun) => `${urun}: move all`,
+      hepsiniSec: "Select all shown",
+      secimiKaldir: "Clear selection",
+      ilkler: (n) => `You can move at most ${en(n)} products at a time: the first ${en(n)} are selected`,
+      dahaFazla: (n) => `Show more (${en(n)})`,
+      secilen: (u, n) => `Selected: ${urunler(u)}, ${adetler(n)}`,
+      tasi: "Move",
+      tasiniyor: "Moving…",
+      tasindi: (n) => `${en(n)} moved`,
+      bosKaynak: "Nothing to move here",
+      suzgecteYok: "No products match",
+      kaynakSec: "First choose where to move from",
+      bolumluYok: "No stockroom has sections: first add them under Stockrooms",
+      yukleniyor: "Loading…",
+      listeHatasi: "Couldn't load the list. Try again",
+      gizli: (n) => `${urunler(n)} ${n === 1 ? "isn't" : "aren't"} shown because a count is open`,
+      bekleyen: (n) => `${en(n)} ${n === 1 ? "document is" : "documents are"} waiting for the till: 10 minutes at most while it is on, otherwise when it is switched on`,
+      bekliyor: "Its document is waiting for the till",
+      onarim: (urun, n) => `${urun}: the sections show ${en(n)} more than the stockroom has. Which section was it taken from?`,
+      onarimYok: (urun) => `${urun} is not in any section of this stockroom`,
+      onarimTamam: (urun) => `${urun}: the sections don't add up to more than the stockroom, there is nothing to fix`,
+      depoSecilemez: "The stockroom in the link has no stock to move between sections",
+      geriAl: "Undo",
+      yalniz: (urun) => `Only ${urun}`,
+      hepsiniGoster: "Show all products",
+      burdaYok: (urun) => `${urun} is not in the place you chose`,
+      yerleri: (yerler) => `Where it is: ${yerler}`,
+      stokYok: "No stock shown anywhere",
+      transferAc: "Open a stock transfer",
+      transfer: "Stock transfer",
+      eklendi: (n) => `To move: ${en(n)}`,
+      hepsiSecili: (urun, n) => `${urun}: all ${en(n)} here are already selected`,
+      yanitYok: "No answer to the move",
+      yanitYokAciklama: "Try again: if the move was saved, it isn't saved twice",
+      ozet: (a, b, u, n) => `${a} → ${b}: ${urunler(u)}, ${adetler(n)}`,
+      yenidenDene: "Try again",
     },
   },
 });

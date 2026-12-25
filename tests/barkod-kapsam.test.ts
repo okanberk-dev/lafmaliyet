@@ -33,6 +33,8 @@ const IZIN_LISTESI: readonly string[] = [
   "src/components/magaza/urun-bul-ekrani.tsx",
   // Ürün formu (yeni ve düzenleme): formdayken okutulan kod Barkod alanına gider, odaktaki kutuya yazılıp formu kaydetmez
   "src/components/magaza/urun-formu.tsx",
+  // Bölümler arası taşıma: okutulan ürünün taşınacak adedi bir artar
+  "src/components/magaza/bolumler-arasi.tsx",
 ];
 
 function dosyalar(dir: string): string[] {
@@ -146,6 +148,7 @@ function kameraAcanlar(): string[] {
 test("kamera yalnız izin listesindeki mağaza ekranlarında; WebAssembly izni tam olarak onları çizen sayfaların yollarında", () => {
   const acanlar = kameraAcanlar();
   assert.deepEqual(acanlar.sort(), [
+    "src/components/magaza/bolumler-arasi.tsx",
     "src/components/magaza/sayim-ekrani.tsx",
     "src/components/magaza/urun-arama.tsx",
     "src/components/magaza/urun-bul-ekrani.tsx",

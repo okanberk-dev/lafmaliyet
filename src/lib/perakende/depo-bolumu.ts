@@ -1,7 +1,7 @@
 /**
  * Depo bölümlerinin saf kuralları (docs/MAGAZA-STOK.md › Depo bölümleri): bölüm adının kuralı ve kayıt şeması, adların sırası,
- * belgenin okutmalarının hangi depoyu anlattığı, uygulanan belgenin bölümlere etkisi, deponun miktarının bölümlere dağılımı ve
- * stok özetinin bölüm süzgecinin adresi.
+ * belgenin okutmalarının hangi depoyu anlattığı, uygulanan belgenin bölümlere etkisi, deponun miktarının bölümlere dağılımı,
+ * stok özetinin bölüm süzgecinin adresi ve bölümler arası taşıma (şeması, hareketleri, adresi, cihazda bekleyen kaydı).
  *
  * Deponun toplamının tek kaynağı kasadır; bölümler onu yalnız ayırır. "Bölümsüz" saklanmaz: deponun miktarı − bölümlerin toplamı,
  * eksi de olabilir. Adlı bölüm hiçbir zaman eksiye düşmez. Bu yüzden bölümler + Bölümsüz her an deponun miktarına eşittir.
@@ -12,9 +12,11 @@
 
 import { z } from "zod";
 
+import { barkodDenkleri } from "../gs1";
+import { foldListName } from "../named-list";
 import { magazaHata } from "./hata-metin";
-import { depoAdlariAyni } from "./ic-depo";
-import { denetimKarakteriVar, metinYaz } from "./katalog";
+import { DEPO_YOK, depoAdlariAyni } from "./ic-depo";
+import { aramaMetni, barkodYaz, denetimKarakteriVar, KATEGORI_AYRACI, metinYaz, urunKoduYaz, type UrunNiteligi } from "./katalog";
 
 // ---------------------------------------------------------------- Sınırlar ve cümleler
 
@@ -40,6 +42,14 @@ export const BOLUM_COK = h.cok(BOLUM_SAYISI_EN_COK);
 export const BOLUM_DOLU = h.dolu;
 export const BOLUM_ACIK_BELGE = h.acikBelge;
 export const BOLUM_YETKI_YOK = h.yetkiYok;
+export const BOLUM_AYNI = h.ayni;
+export const BOLUM_SAYIMDA = h.sayimda;
+export const BOLUM_ISLEM_FARKLI = h.islemFarkli;
+export const BOLUM_DAGILIM_YOK = h.dagilimYok;
+export const bolumYetmiyor = h.yetmiyor;
+export const bolumDuzeltmeBitti = h.duzeltmeBitti;
+export const bolumDuzeltmeAz = h.duzeltmeAz;
+export const bolumKasaBekliyor = h.kasaBekliyor;
 
 // ---------------------------------------------------------------- Ad ve sıra
 
@@ -447,4 +457,193 @@ export function bolumBakiyesi(
     if (n !== 0) out.push([urunId, n]);
   }
   return out;
+}
+
+// ---------------------------------------------------------------- Bölümler arası taşıma
+
+/** Bir taşımada en çok ürün */
+export const TASIMA_SATIR_EN_COK = 2_000;
+const TASIMA_ADET_EN_COK = 1_000_000_000;
+
+const zIslemId = z.uuid({ message: magazaHata.tr.belge.bilgiGecersiz }).transform((v) => v.toLowerCase());
+const zTasimaDeposu = z.custom<number>(bolumKimligiMi, { message: DEPO_YOK });
+const zTasimaUrunu = z.custom<number>(bolumKimligiMi, { message: magazaHata.tr.katalog.urunYok });
+const zTasimaAdedi = z.number({ message: h.adetGecersiz }).int({ message: h.adetGecersiz }).min(1, { message: h.adetGecersiz }).max(TASIMA_ADET_EN_COK, { message: h.adetGecersiz });
+
+/**
+ * Bölümler arası taşıma: tek kaynak, tek hedef (null: Bölümsüz), her ürün bir kez. `islemId` istemcinin kimliğidir: yanıtı
+ * gelmeyen istek aynı kimlik ve aynı listeyle yinelenir, ikinci kez yazılmaz. `duzeltme`: Bölümsüz'ü eksiye düşen ürünün
+ * satırında eksiği kapatan adet; sunucu o anki eksik daha azsa reddeder (aynı eksik iki kez düzeltilmez)
+ */
+export const bolumTasiSemasi = z
+  .object(
+    {
+      islemId: zIslemId,
+      depoId: zTasimaDeposu,
+      kaynakBolumId: kimlik.nullable(),
+      hedefBolumId: kimlik.nullable(),
+      satirlar: z
+        .array(z.object({ urunId: zTasimaUrunu, adet: zTasimaAdedi }, { message: magazaHata.tr.belge.bilgiGecersiz }).strict(), {
+          message: magazaHata.tr.belge.bilgiGecersiz,
+        })
+        .min(1, { message: h.satirYok })
+        .max(TASIMA_SATIR_EN_COK, { message: h.satirCok(TASIMA_SATIR_EN_COK) })
+        .refine((l) => new Set(l.map((x) => x.urunId)).size === l.length, { message: magazaHata.tr.belge.bilgiGecersiz }),
+      duzeltme: z.object({ urunId: zTasimaUrunu, adet: zTasimaAdedi }, { message: magazaHata.tr.belge.bilgiGecersiz }).strict().optional(),
+    },
+    { message: magazaHata.tr.belge.bilgiGecersiz },
+  )
+  .strict()
+  .refine(({ duzeltme: d, kaynakBolumId, hedefBolumId, satirlar }) => !d || (kaynakBolumId !== null && hedefBolumId === null && satirlar.some((x) => x.urunId === d.urunId && x.adet >= d.adet)), {
+    message: magazaHata.tr.belge.bilgiGecersiz,
+  });
+export type BolumTasimaGirdisi = z.input<typeof bolumTasiSemasi>;
+export type BolumTasimasi = z.output<typeof bolumTasiSemasi>;
+
+/**
+ * Taşımanın deftere yazılacak satırları: ürün başına kaynaktan düşen ve hedefe eklenen; Bölümsüz olan taraf yazılmaz (deponun
+ * miktarı − bölümler). Deponun toplamı değişmez
+ */
+export function tasimaHareketleri(t: Pick<BolumTasimasi, "kaynakBolumId" | "hedefBolumId" | "satirlar">, an: Date): BolumHareketi[] {
+  return t.satirlar.flatMap(({ urunId, adet }) => [
+    ...(t.kaynakBolumId === null ? [] : [{ bolumId: t.kaynakBolumId, urunId, miktar: -adet, an }]),
+    ...(t.hedefBolumId === null ? [] : [{ bolumId: t.hedefBolumId, urunId, miktar: adet, an }]),
+  ]);
+}
+
+/** İki hareket listesi aynı mı (sıra ve an ayırmaz): yinelenen `islemId` kayıtlı taşımayla aynı listeyi mi taşıyor */
+export function hareketlerAyni(a: readonly Omit<BolumHareketi, "an">[], b: readonly Omit<BolumHareketi, "an">[]): boolean {
+  const yaz = (l: readonly Omit<BolumHareketi, "an">[]) => l.map((x) => `${x.bolumId}:${x.urunId}:${x.miktar}`).sort().join(",");
+  return a.length === b.length && yaz(a) === yaz(b);
+}
+
+/** Taşınabilecek adet: bölümün stoğu; Bölümsüz'de deponun miktarı − bölümler, eksiyse sıfır. Defter tam sayı tutar */
+export function tasinabilir(miktar: number): number {
+  return Math.max(0, Math.floor(miktar));
+}
+
+/** Bölümsüz eksiyse bölümlerin toplamının deponun miktarını aştığı adet, değilse sıfır */
+export function eksikAdet(bolumsuz: number): number {
+  return Math.max(0, Math.ceil(-bolumsuz));
+}
+
+/** Taşıma ekranının adresi: `kaynak` ve `hedef` bölüm ya da null (Bölümsüz); alan yoksa seçilmemiş */
+export interface TasimaAdresi {
+  depo?: number;
+  kaynak?: number | null;
+  hedef?: number | null;
+  urun?: number;
+  adet?: number;
+}
+
+export function tasimaAdresi(taban: string, a: TasimaAdresi): string {
+  const u = new URLSearchParams();
+  const yaz = (ad: string, v: number | null | undefined) => {
+    if (v !== undefined) u.set(ad, v === null ? "yok" : String(v));
+  };
+  yaz("depo", a.depo);
+  yaz("kaynak", a.kaynak);
+  yaz("hedef", a.hedef);
+  yaz("urun", a.urun);
+  yaz("adet", a.adet);
+  const q = u.toString();
+  return q ? `${taban}?${q}` : taban;
+}
+
+/** Adresteki sayı ya da "yok"; bozuk değer yok sayılır (şubenin olduğunu veri katmanı denetler) */
+export function tasimaAdresiOku(q: Readonly<Record<string, unknown>>): TasimaAdresi {
+  const out: TasimaAdresi = {};
+  for (const ad of ["depo", "kaynak", "hedef", "urun", "adet"] as const) {
+    const v = bolumSorgusuOku(q[ad]);
+    if (typeof v === "number") out[ad] = v;
+    else if (v === null && (ad === "kaynak" || ad === "hedef")) out[ad] = null;
+  }
+  return out;
+}
+
+/**
+ * Taşıma ekranının adresten başlangıcı. Adresteki depo listede yoksa (`secilemeyen`: başka mağazanın, bölümsüz ya da taşınacak
+ * stoğu kalmamış arşivdeki depo) ilk depo hiçbir yer seçilmeden açılır: bir deponun bağlantısı ötekinin malını listelemez. Bölüm
+ * seçilen deponun olmalı, seçilemeyen bölüm Bölümsüz'e çevrilmez. Kaynak söylenmediyse yerleştirilmemiş maldan başlanır; hedefi
+ * Bölümsüz olan düzeltmede yalnız "Nereden" sorulur, arşivdeki deponun Bölümsüz'ünden taşınacak yer yoktur
+ */
+export function tasimaBaslangici<D extends { id: number; arsiv: boolean; bolumler: readonly { id: number; arsiv: boolean }[] }>(
+  istenen: TasimaAdresi,
+  depolar: readonly D[],
+): { depo: D | undefined; adres: TasimaAdresi; secilemeyen: boolean } {
+  const verilen = depolar.find((d) => d.id === istenen.depo);
+  const depo = verilen ?? depolar[0];
+  if (istenen.depo !== undefined && !verilen) return { depo, adres: {}, secilemeyen: true };
+  const { kaynak, hedef, urun, adet } = istenen;
+  const bolum = (id: number) => verilen?.bolumler.find((b) => b.id === id);
+  const adres: TasimaAdresi = verilen ? { depo: verilen.id } : {};
+  if (kaynak === null ? !depo?.arsiv : kaynak !== undefined && bolum(kaynak)) adres.kaynak = kaynak;
+  if (hedef !== undefined && hedef !== adres.kaynak && (hedef === null || (!verilen?.arsiv && bolum(hedef)?.arsiv === false))) adres.hedef = hedef;
+  if (kaynak === undefined && adres.hedef !== null && depo && !depo.arsiv) adres.kaynak = null;
+  if (verilen && urun !== undefined) Object.assign(adres, { urun }, adet === undefined ? {} : { adet });
+  return { depo, adres, secilemeyen: false };
+}
+
+/** Cihazda saklanan, yanıtı gelmemiş taşıma: gönderilen liste aynen, ekranda yazılacak özetiyle */
+export interface BekleyenTasima {
+  girdi: BolumTasimasi;
+  /** "Raf A1 → Bölümsüz" için adlar; Bölümsüz null */
+  kaynakAd: string | null;
+  hedefAd: string | null;
+}
+
+/** Saklanan metni okur; bozuk ya da eksik kayıt null (gönderilemez) */
+export function bekleyenTasimaOku(ham: string | null): BekleyenTasima | null {
+  if (!ham) return null;
+  try {
+    const v = JSON.parse(ham) as Partial<BekleyenTasima> | null;
+    const p = bolumTasiSemasi.safeParse(v?.girdi);
+    if (!p.success) return null;
+    const ad = (x: unknown) => (typeof x === "string" ? x : null);
+    return { girdi: p.data, kaynakAd: ad(v?.kaynakAd), hedefAd: ad(v?.hedefAd) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Yapılmış taşımanın geri alınması: aynı liste ters yönde, yeni kimlikle; sunucunun bütün denetimlerinden geçer. Kaynağı arşivdeki
+ * bölüm ya da arşivdeki deponun bölümüyse null (oraya taşınmaz); düzeltmede de null (taşınan adet Bölümsüz'ün eksiğini kapattı,
+ * orada geri alınacak mal yok)
+ */
+export function geriAlma(b: BekleyenTasima, depolar: readonly { id: number; arsiv: boolean; bolumler: readonly { id: number; arsiv: boolean }[] }[], islemId: string): BekleyenTasima | null {
+  const { kaynakBolumId, hedefBolumId } = b.girdi;
+  if (b.girdi.duzeltme) return null;
+  const depo = depolar.find((d) => d.id === b.girdi.depoId);
+  if (!depo || (kaynakBolumId !== null && (depo.arsiv || depo.bolumler.find((x) => x.id === kaynakBolumId)?.arsiv !== false))) return null;
+  return { girdi: { ...b.girdi, islemId, kaynakBolumId: hedefBolumId, hedefBolumId: kaynakBolumId }, kaynakAd: b.hedefAd, hedefAd: b.kaynakAd };
+}
+
+export const tasimaToplami = (satirlar: readonly { adet: number }[]): number => satirlar.reduce((m, x) => m + x.adet, 0);
+
+/**
+ * Kaynaktaki ürünlerde arama (istemcide): yazılan sözcüklerin hepsi adda ya da niteliklerde, ya da barkod (denkleriyle) ya da stok
+ * kodunun başı. Boş metin null. Eşanlamlı tablosu (./magaza-arama.ts) istemciye inmez: başka dildeki ad Ürün bul'da aranır
+ */
+export function kaynaktaArama(arama: string): ((x: { ad: string; nitelikler: readonly UrunNiteligi[]; barkod: string | null; sku: string | null }) => boolean) | null {
+  const q = aramaMetni(arama);
+  if (!q) return null;
+  const sozcukler = foldListName(q).split(" ").filter(Boolean);
+  const barkod = barkodYaz(q);
+  const barkodlar = new Set(barkod === null ? [] : barkodDenkleri(barkod));
+  const kod = urunKoduYaz(q);
+  return (x) => {
+    const icerik = foldListName(`${x.ad} ${x.nitelikler.map((n) => n.value).join(" ")}`);
+    return (sozcukler.length > 0 && sozcukler.every((w) => icerik.includes(w))) || (x.barkod !== null && barkodlar.has(x.barkod)) || (kod !== null && !!x.sku?.startsWith(kod));
+  };
+}
+
+/** Kategori süzgecinin seçenekleri: listedeki ürünlerin kategorileri ve üst kategorileri, yolun sırasıyla */
+export function kategoriSecenekleri(urunler: readonly { kategoriYolu: string | null }[]): string[] {
+  const out = new Set<string>();
+  for (const { kategoriYolu } of urunler) {
+    const parcalar = kategoriYolu ? kategoriYolu.split(KATEGORI_AYRACI) : [];
+    for (let i = 1; i <= parcalar.length; i++) out.add(parcalar.slice(0, i).join(KATEGORI_AYRACI));
+  }
+  return [...out].sort((a, b) => a.localeCompare(b, "tr"));
 }

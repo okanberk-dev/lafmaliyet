@@ -340,7 +340,7 @@ function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b
         </div>
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-ink-mute">{m.stok}</span>
-          <StokBilgisi stok={kart.stok} birim={u.satisBirimi} b={b} />
+          <StokBilgisi stok={kart.stok} birim={u.satisBirimi} b={b} tasi={u.id} />
         </div>
       </div>
       {katalogYonet ? (

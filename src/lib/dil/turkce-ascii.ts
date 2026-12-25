@@ -46,13 +46,13 @@ defterin defterinde defterine defterini deger dek deki demektir demeli demeniz d
 demoyu den dene deneme denemeleri denemeniz denemesi denemeydi denemeyi denen denendi denene denenecek denenir
 deneniyor denenler denenmeyecek dener denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor
 denetlenir denetleniyor denetlenmedi denetler denetleyin denetleyip deneyebilirsiniz deneyecek deneyin denince
-denk departman depo depoda depodaki depodan depolar deponun deposu depoya depoyu der derbi derece derin derleme
-derlenemedi destek destekle desteklemiyor desteklenmiyor deterjan devam devir devirden devirle devirleri
-devirlerin devirlerinde devralan devralma devredecek devreden devrederken devredildiyse devredilmez devret
-devretti devri devrindeki devrinden devrine devriyle deyin deyince dezenfekte dikkat dil dilde dili dilim
-dilimi dilimleri dilimlik dilinde dilini dinlemeyi dinliyor dir diske diye diyebilir diyebilirsiniz diyene dk
-dokunarak dokundu dokunmatik dokunmaz dokunulan dokunulmaz dokunun dokununca dokunup dokunur dolaba dolan
-dolanlar dolap dolar dolarsa doldu doldur doldurabilir doldurabilirsiniz dolduran doldurdu doldurma
+denk departman depo depoda depodaki depodakinden depodan depolar deponun deposu depoya depoyu der derbi derece
+derin derleme derlenemedi destek destekle desteklemiyor desteklenmiyor deterjan devam devir devirden devirle
+devirleri devirlerin devirlerinde devralan devralma devredecek devreden devrederken devredildiyse devredilmez
+devret devretti devri devrindeki devrinden devrine devriyle deyin deyince dezenfekte dikkat dil dilde dili
+dilim dilimi dilimleri dilimlik dilinde dilini dinlemeyi dinliyor dir diske diye diyebilir diyebilirsiniz
+diyene dk dokunarak dokundu dokunmatik dokunmaz dokunulan dokunulmaz dokunun dokununca dokunup dokunur dolaba
+dolan dolanlar dolap dolar dolarsa doldu doldur doldurabilir doldurabilirsiniz dolduran doldurdu doldurma
 doldurulacak doldurulamaz doldurulan dolduruldu doldurulmaya doldurulur doldurun doldurur dolu doluluk
 doluluktan dolunca dondu dosya dosyada dosyadaki dosyadan dosyalar dosyaya dosyayla duraklat duran durdu durdur
 durdurana durdurmak durduruldu durdurulsun durdurulup durdurun durdurup durdurur durum duruma durumda
