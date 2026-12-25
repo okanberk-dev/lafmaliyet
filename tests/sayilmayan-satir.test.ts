@@ -8,7 +8,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { FarkListesi } from "../src/components/magaza/fark-listesi";
-import { eksiNotu, satirdakiFark } from "../src/lib/perakende/sayilmayan-satir";
+import { baskaSayimlar, eksiNotu, satirdakiFark } from "../src/lib/perakende/sayilmayan-satir";
 import { sayilmayanSatirMetni } from "../src/lib/perakende/sayilmayan-satir-metin";
 import type { FarkListesi as Liste, FarkSatiri } from "../src/server/perakende/stok-belgesi";
 
@@ -64,7 +64,7 @@ test("sıfırın altı: denemesi biten belgede deneme dönemi ve bugünkü stok,
 });
 
 test("sıfırın altı, çizim: cümle ürünün altında, kartta ve tabloda; stok bilinmiyorsa 'Stock now' yok", () => {
-  const eksi = (dil: "tr" | "en", not: ReturnType<typeof eksiNotu>) => [...ciz(liste({}, [satir()]), dil, { notlar: new Map([[1, { eksi: not }]]) }).matchAll(/data-eksi-notu="\w+">([^<]*)</g)].map((m) => m[1]);
+  const eksi = (dil: "tr" | "en", not: ReturnType<typeof eksiNotu>) => [...ciz(liste({}, [satir()]), dil, { notlar: new Map([[1, { eksi: not, baska: [] }]]) }).matchAll(/data-eksi-notu="\w+">([^<]*)</g)].map((m) => m[1]);
   const iki = (x: string) => [x, x];
   assert.deepEqual(eksi("en", { tur: "simdi" }), iki("Sold before it was counted, so the stock shows below zero. Count it to put it right."));
   assert.deepEqual(eksi("en", { tur: "deneme", stok: 0 }), iki("The minus is from the trial period. Stock now: 0"));
@@ -73,4 +73,26 @@ test("sıfırın altı, çizim: cümle ürünün altında, kartta ve tabloda; st
   assert.deepEqual(eksi("tr", { tur: "duzeldi", stok: 1200 }), iki("Bu sayımda stok sıfırın altındaydı. Şu anki stok: 1.200"));
   assert.deepEqual(eksi("en", null), []);
   for (const dil of ["tr", "en"] as const) assert.doesNotMatch(JSON.stringify(Object.values(sayilmayanSatirMetni(dil).eksi)), /Sıfırla|Set to zero/);
+});
+
+test("başka sayımda okutulmuş: adedi artı olanlar, yenisi önce, en çok ikisi; tanınmayan koddan gelen adet eklenir", () => {
+  const o = (belgeId: number, durum: Parameters<typeof baskaSayimlar>[0][number]["durum"], adet: number, urunId = 1) => ({ belgeId, durum, urunId, adet });
+  const m = baskaSayimlar([o(2, "iptal", 10), o(2, "iptal", 2), o(4, "uygulandi", 0), o(6, "sayiliyor", 5), o(3, "incelemede", 9), o(5, "geri_cekildi", 1, 2), o(1, "uygulandi", 0, 3)]);
+  assert.deepEqual([...m], [
+    [1, [{ id: 6, tur: "suruyor", adet: 5 }, { id: 3, tur: "sayildi", adet: 9 }]],
+    [2, [{ id: 5, tur: "geri_cekildi", adet: 1 }]],
+  ]);
+});
+
+test("başka sayımda okutulmuş, çizim: cümle o sayıma bağlantı, dokunma alanı en az 44 piksel", () => {
+  const baska = [{ id: 6, tur: "suruyor" as const, adet: 5 }, { id: 2, tur: "iptal" as const, adet: 12 }];
+  const oku = (dil: "tr" | "en", b: typeof baska | { id: number; tur: "sayildi" | "geri_cekildi"; adet: number }[] = baska) =>
+    [...ciz(liste({}, [satir()]), dil, { notlar: new Map([[1, { eksi: null, baska: b }]]) }).matchAll(/<a[^>]*data-baska-sayim="\d+"[^>]*>[^<]*<\/a>/g)].map((m) => {
+      assert.match(m[0], /min-h-11/);
+      return [/href="([^"]*)"/.exec(m[0])![1], />([^<]*)</.exec(m[0])![1]];
+    });
+  const en = [["/panel/magaza/sayim/6", "Being counted in Count #6: 5 pcs."], ["/panel/magaza/sayim/2", "Scanned in Count #2: 12 pcs. That count was cancelled, so it is not in the stock."]];
+  assert.deepEqual(oku("en"), [...en, ...en], "kart ve tablo");
+  assert.deepEqual(oku("tr").slice(0, 2).map((x) => x[1]), ["Sayım #6: şu an sayılıyor, 5 adet okutuldu.", "Sayım #2: 12 adet okutuldu. O sayım iptal edildi, stoğa girmedi."]);
+  assert.deepEqual(oku("en", [{ id: 4, tur: "sayildi", adet: 1 }, { id: 3, tur: "geri_cekildi", adet: 30 }]).slice(0, 2).map((x) => x[1]), ["Counted in Count #4: 1 pc.", "Scanned in Count #3: 30 pcs. That count was withdrawn, so it is not in the stock."]);
 });

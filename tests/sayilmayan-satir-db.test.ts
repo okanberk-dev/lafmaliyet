@@ -123,7 +123,7 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
   };
 
   test("baştan sona: iptal edilen sayımda okutulan ürün sonraki sayımların listesinde uygulanmamış fark göstermez; saklanan sayılar aynı", async () => {
-    const { B, C } = await senaryo();
+    const { A, B, C } = await senaryo();
     const once = await fotograf();
     for (const id of [B, C]) {
       // Veri katmanının sayıları bugünkü gibi: saklanan beklenen ve fark, özet ve süzgeçler
@@ -138,8 +138,12 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
           const x = satirOku(html, ad);
           assert.deepEqual(x.sayilar, ["—", "-1", "—"], `${dil} ${ad}`);
           assert.match(x.hucre, dil === "tr" ? /Eksi, deneme döneminden kaldı\. Şu anki stok: 0/ : /The minus is from the trial period\. Stock now: 0/);
+          const n = { havlu: 12, tabak: 4, bardak: 1 }[ad];
+          const okutulan = dil === "tr" ? `Sayım #${A}: ${n} adet okutuldu. O sayım iptal edildi, stoğa girmedi.` : `Scanned in Count #${A}: ${n} ${n === 1 ? "pc" : "pcs"}. That count was cancelled, so it is not in the stock.`;
+          assert.ok(x.hucre.includes(okutulan), x.hucre);
         }
         assert.deepEqual(satirOku(html, id === B ? "tava" : "kase").sayilar, id === B ? ["3", "0", "+3"] : ["5", "0", "+5"], "sayılan satır aynı");
+        if (id === C) assert.ok(satirOku(html, "tava").hucre.includes(dil === "tr" ? `Sayım #${B}: 3 adet sayıldı.` : `Counted in Count #${B}: 3 pcs.`), "başka bölümde sayılmış");
       }
     }
     assert.equal(await fotograf(), once, "ekranlar hiçbir şey yazmaz");
@@ -175,5 +179,48 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     assert.deepEqual(await notu(), { tur: "deneme", stok: 0 });
     await o.db.update(o2).set({ depoBakiyeleri: null }).where(eq(o2.egitim, false));
     assert.deepEqual(await notu(), { tur: "deneme", stok: null });
+  });
+
+  test("başka sayımda okutulmuş: yalnız aynı şubenin aynı yeri; geri alınan okutma ve sonradan tanınan kod hesaba girer; sorgu sayısı satırla artmaz", async () => {
+    const { sayilmayanNotlari } = await import("../src/server/perakende/sayilmayan-satir");
+    const YENI = "8680000000068";
+    // İptal edilen: 12 okutulmuş, 2'si geri alınmış; kataloğa sonradan girecek bir kod ve net adedi sıfır olan ürün
+    const A = await ac();
+    await okut(A, ["havlu", 12], ["tabak", 4], ["tabak", 1]);
+    await okutKod(A, [YENI, 7]);
+    const okutmalar = await o.db.select().from(s.magazaStokOkutmalari).where(eq(s.magazaStokOkutmalari.belgeId, A));
+    const an = new Date().toISOString();
+    await b.okutmalariYaz(kim.personel, A, { cihaz: "telefon-test-01", cihazAdi: "Zebra", gonderim: an, olaylar: okutmalar.filter((x) => x.urunId === urun.tabak).map((x) => ({ id: randomUUID(), barkod: x.barkod, urunId: null, adet: -x.adet, zaman: an, geriAlinan: x.id })) }, o.db);
+    await b.belgeyiIptalEt(kim.mudur, A, "Yeniden sayılacak", o.db);
+    const [yeni] = await o.db.insert(s.perakendeUrunler).values({ branchId: N, ad: "New Mug", barkod: YENI, fiyat: 100_00 }).returning({ id: s.perakendeUrunler.id });
+    // Başka yerin ve başka şubenin sayımı
+    const [depo] = await o.db.insert(s.magazaDepolari).values({ branchId: N, ad: "Attic" }).returning({ id: s.magazaDepolari.id });
+    const D = await ac({ depo: depo.id });
+    await okut(D, ["havlu", 50]);
+    await b.belgeyiIptalEt(kim.mudur, D, "Yeniden sayılacak", o.db);
+    await o.db.insert(s.branches).values({ ...KENYA, id: "mombasa", name: "Mombasa", sortOrder: 9, features: ["stok", "sayim"] }).onConflictDoNothing();
+    const M = (await b.belgeAc(kim.yonetici, "mombasa", { tur: "sayim", kapsam: "tam" }, o.db)).id;
+    await o.db.insert(s.magazaStokOkutmalari).values({ id: randomUUID(), belgeId: M, urunId: urun.havlu, barkod: null, adet: 99, cihaz: "telefon-test-02", zaman: new Date(), istemciZamani: new Date() });
+
+    const C = await ac();
+    await okut(C, ["kase", 5]);
+    await incelemeye(C, [["kase", 5]], [["havlu", -1], ["tabak", 6], ["bardak", 2]]);
+    await o.db.insert(s.magazaStokBelgeSatirlari).values({ belgeId: C, urunId: yeni.id, sayilan: 0, sayilmadi: true, beklenen: 3, fark: -3 });
+    const { satirlar } = await b.farkListesi(kim.mudur, C, N, {}, o.db);
+    const oku = async (l: typeof satirlar, kisi = kim.mudur) => {
+      const sorgular: string[] = [];
+      const gunluklu = new Proxy(o.db, { get: (h, k) => (k === "select" || k === "selectDistinct" ? (...a: unknown[]) => (sorgular.push(String(k)), (h[k] as (...x: unknown[]) => unknown)(...a)) : Reflect.get(h, k)) });
+      return { notlar: await sayilmayanNotlari(kisi, C, N, l, gunluklu), sorgu: sorgular.length };
+    };
+    const hepsi = await oku(satirlar);
+    assert.deepEqual(hepsi.notlar.get(urun.havlu)?.baska, [{ id: A, tur: "iptal", adet: 12 }], "başka yer ve başka şube yok");
+    assert.deepEqual(hepsi.notlar.get(urun.tabak)?.baska, [], "geri alınan okutma sayılmaz");
+    assert.deepEqual(hepsi.notlar.get(urun.bardak)?.baska, []);
+    assert.deepEqual(hepsi.notlar.get(yeni.id)?.baska, [{ id: A, tur: "iptal", adet: 7 }], "okutulduğunda tanınmayan kod");
+    assert.equal(hepsi.notlar.has(urun.kase), false, "sayılan satırın notu yok");
+    assert.equal((await oku(satirlar.filter((x) => x.urunId === urun.havlu))).sorgu, hepsi.sorgu, "bir satır ile dört satır aynı sayıda sorgu");
+    await assert.rejects(sayilmayanNotlari(kim.personel, C, N, satirlar, o.db), "sayan alamaz");
+    await assert.rejects(sayilmayanNotlari(kim.yonetici, M, N, satirlar, o.db), "başka şubenin belgesi");
+    await o.db.update(s.perakendeUrunler).set({ barkod: null, arsivlendiAt: new Date() }).where(eq(s.perakendeUrunler.id, yeni.id));
   });
 });

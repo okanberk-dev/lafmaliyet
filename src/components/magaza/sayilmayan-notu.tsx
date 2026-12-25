@@ -1,12 +1,31 @@
+import Link from "next/link";
+
+import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import type { EksiNotu } from "@/lib/perakende/sayilmayan-satir";
 import { sayilmayanSatirMetni } from "@/lib/perakende/sayilmayan-satir-metin";
+import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import type { SatirNotu } from "@/server/perakende/sayilmayan-satir";
 
 /** Fark listesinde sayılmayan ürünün açıklaması (docs/MAGAZA-STOK.md › Sayılmayan ürünün satırı); söylenecek bir şey yoksa çizilmez */
 export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: SubeDili }) {
-  if (!not?.eksi) return null;
-  return <Eksi not={not.eksi} dil={dil} />;
+  if (!not) return null;
+  const m = sayilmayanSatirMetni(dil).baska;
+  return (
+    <>
+      {not.eksi ? <Eksi not={not.eksi} dil={dil} /> : null}
+      {not.baska.map((x) => (
+        <Link
+          key={x.id}
+          href={`${MAGAZA_SAYIM_YOLU}/${x.id}`}
+          className="flex min-h-11 items-center self-start text-xs text-accent-ink underline underline-offset-2 [overflow-wrap:anywhere]"
+          data-baska-sayim={x.id}
+        >
+          {m[x.tur](sayimMetinleri(dil).belgeAdi(x.id), x.adet)}
+        </Link>
+      ))}
+    </>
+  );
 }
 
 function Eksi({ not, dil }: { not: EksiNotu; dil: SubeDili }) {

@@ -1,11 +1,14 @@
 import "server-only";
 
-import { eksiNotu, type EksiNotu } from "@/lib/perakende/sayilmayan-satir";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+
 import { depoBakiyeleriOku, yerBakiyeleri } from "@/lib/perakende/ic-depo";
-import { getDb, type DB } from "@/server/db";
+import { baskaSayimlar, eksiNotu, SAYIM_PENCERESI, type BaskaSayim, type EksiNotu } from "@/lib/perakende/sayilmayan-satir";
+import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
+import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
-import { belgeKapisi, BELGE_YOK, kisiKapisi, type FarkSatiri, type StokKisisi } from "./stok-belgesi";
+import { barkodlariEsle, belgeKapisi, BELGE_YOK, kisiKapisi, type FarkSatiri, type StokKisisi } from "./stok-belgesi";
 import { stokOzeti } from "./stok-kasa";
 
 /*
@@ -25,6 +28,52 @@ async function sayimOku(db: DB, kisi: StokKisisi, belgeId: unknown, subeId: stri
 /** Sayılmayan satırın açıklaması */
 export interface SatirNotu {
   eksi: EksiNotu | null;
+  /** Ürünün okutulduğu başka sayımlar */
+  baska: BaskaSayim[];
+}
+
+type Belge = typeof s.magazaStokBelgeleri.$inferSelect;
+
+/** Belgenin yerindeki (aynı şube, aynı depo ya da Mağaza) son sayımlar, belge dahil; yenisi önce */
+async function yerinSayimlari(db: DB, b: Belge): Promise<{ id: number; durum: BelgeDurumu }[]> {
+  const t = s.magazaStokBelgeleri;
+  const rows = await db
+    .select({ id: t.id, durum: t.durum })
+    .from(t)
+    .where(and(eq(t.branchId, b.branchId), eq(t.tur, "sayim"), b.depoId === null ? isNull(t.depoId) : eq(t.depoId, b.depoId)))
+    .orderBy(desc(t.id))
+    .limit(SAYIM_PENCERESI + 1);
+  return rows.map((r) => ({ id: r.id, durum: r.durum as BelgeDurumu }));
+}
+
+const okutmaKodu = sql<string>`coalesce(${s.magazaStokOkutmalari.barkodNorm}, ${s.magazaStokOkutmalari.barkod})`;
+
+/**
+ * Bu sayımlarda tanınmadan okutulmuş kodlardan bugün ürünü olanlar. Kapanmış sayımın okutması ürüne sonradan bağlanmaz: ürün
+ * kataloğa sayımın ortasında eklendiyse adedinin bir kısmı üründe, bir kısmı kodda durur
+ */
+async function sonradanTaninan(db: DB, subeId: string, belgeler: readonly number[]): Promise<Map<string, number>> {
+  const o = s.magazaStokOkutmalari;
+  const kodlar = await db.selectDistinct({ kod: okutmaKodu }).from(o).where(and(inArray(o.belgeId, [...belgeler]), isNull(o.urunId)));
+  if (!kodlar.length) return new Map();
+  return new Map([...(await barkodlariEsle(db, subeId, kodlar.map((x) => x.kod)))].map(([kod, u]) => [kod, u.id]));
+}
+
+/** Ürünlerin aynı yerin başka sayımlarındaki okutmaları; sorgu sayısı satırla artmaz */
+async function baskaSayimlardaki(db: DB, b: Belge, urunler: readonly number[]): Promise<Map<number, BaskaSayim[]>> {
+  const durum = new Map((await yerinSayimlari(db, b)).filter((x) => x.id !== b.id).map((x) => [x.id, x.durum]));
+  if (!durum.size) return new Map();
+  const belgeler = [...durum.keys()];
+  const istenen = new Set(urunler);
+  const kodlar = new Map([...(await sonradanTaninan(db, b.branchId, belgeler))].filter(([, u]) => istenen.has(u)));
+  const o = s.magazaStokOkutmalari;
+  const kod = sql<string | null>`case when ${o.urunId} is null then ${okutmaKodu} end`;
+  const rows = await db
+    .select({ belgeId: o.belgeId, urunId: o.urunId, kod, adet: sql<number>`sum(${o.adet})`.mapWith(Number) })
+    .from(o)
+    .where(and(inArray(o.belgeId, belgeler), or(inArray(o.urunId, [...urunler]), kodlar.size ? and(isNull(o.urunId), inArray(okutmaKodu, [...kodlar.keys()])) : undefined)))
+    .groupBy(o.belgeId, o.urunId, kod);
+  return baskaSayimlar(rows.map((r) => ({ belgeId: r.belgeId, durum: durum.get(r.belgeId)!, urunId: r.urunId ?? kodlar.get(r.kod!)!, adet: r.adet })));
 }
 
 /**
@@ -48,7 +97,7 @@ export async function sayilmayanNotlari(kisi: StokKisisi, belgeId: unknown, sube
   const sayilmayan = satirlar.filter((x) => x.sayilmadi);
   if (!sayilmayan.length) return new Map();
   const eksiVar = sayilmayan.some((x) => (x.beklenen ?? 0) < 0);
-  const stok = eksiVar ? await bugunkuStok(db, b.branchId, b.depoId) : () => null;
+  const [stok, baska] = await Promise.all([eksiVar ? bugunkuStok(db, b.branchId, b.depoId) : () => null, baskaSayimlardaki(db, b, sayilmayan.map((x) => x.urunId))]);
   const belge = { durum: b.durum, sayilmayanlar: b.sayilmayanlar, gercekOldu: b.gercekOlduAt !== null };
-  return new Map(sayilmayan.map((x) => [x.urunId, { eksi: eksiNotu(belge, x, stok(x.urunId)) }]));
+  return new Map(sayilmayan.map((x) => [x.urunId, { eksi: eksiNotu(belge, x, stok(x.urunId)), baska: baska.get(x.urunId) ?? [] }]));
 }

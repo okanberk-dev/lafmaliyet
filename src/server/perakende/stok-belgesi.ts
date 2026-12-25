@@ -452,7 +452,7 @@ const ESLESEN_ALANLAR = { id: s.perakendeUrunler.id, barkod: s.perakendeUrunler.
  * En sonda barkodu olmayan, arşivde olmayan ürünün stok kodu, yalnız şubenin bütün ürünleri arasında tek ürün çıkarsa
  * (`StokKoduEslemesi`); barkodu olan ürün stok koduyla bulunmaz, kodu başka ürüne de gitmez
  */
-async function barkodlariEsle(db: Exec, subeId: string, kodlar: readonly string[]): Promise<Map<string, EslesenUrun>> {
+export async function barkodlariEsle(db: Exec, subeId: string, kodlar: readonly string[]): Promise<Map<string, EslesenUrun>> {
   const u = s.perakendeUrunler;
   const out = new Map<string, EslesenUrun>();
   const oku = async (degerler: string[]) => {
