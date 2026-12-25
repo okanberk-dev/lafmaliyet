@@ -9,7 +9,7 @@
  * integration_state'te durur (`azKalanKey`): mağazada kasanın her gerçek özetinde, kafede günde bir (sabah işi) ilerler.
  * Kayıt ilerlemeden okununca da anahtar aynıdır: okuma (`haberAnahtari`) ile ilerletme (`haberIlerlet`) aynı sonucu verir.
  *
- * Saf: veritabanına ve Next'e bağlı değil. Miktar, eşik ve para taşınmaz.
+ * Saf: veritabanına ve Next'e bağlı değil. Haberde miktar, eşik ve para taşınmaz (miktarı yalnız asistanın listesi söyler).
  */
 
 import { azKalanHaberMetin } from "./az-kalan-haberi-metin";
@@ -151,4 +151,12 @@ export function haberKutusu(haberler: readonly AzKalanHaberi[], dil: Dil) {
     subjectPart: konu,
     headline: konu,
   };
+}
+
+// ---------------------------------------------------------------- Asistanın listesi
+
+/** Asistanın stok yanıtı: kasanın son gerçek özetinde az kalan ürünler, en azdan çoğa; özet yoksa `an` null */
+export interface MagazaAzListesi {
+  an: string | null;
+  urunler: { ad: string; kalan: number; esik: number }[];
 }

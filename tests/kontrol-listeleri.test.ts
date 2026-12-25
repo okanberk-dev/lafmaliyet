@@ -849,7 +849,7 @@ test("kaynak: zil kontrol grubu kasadan sonra, iki rolde; personel dalı ilk Pro
   assert.match(src, /group\?: "sistem" \| "hatirlatici" \| "onay" \| "kasa" \| "kontrol" \| "odeme" \| "fatura" \| "uyari";/);
   assert.match(
     src,
-    /safe\("kontrol", checklistNotifications\(user\)\),\n {4}safe\("operasyon", opsBell\(user, onFailed\)\),\n {4}safe\("guvenlik", newDeviceBellRows\(user\)\),\n {4}safe\("magaza", magazaBell\(user\)\),\n {2}\]\);\n {2}if \(user\.role !== "admin"\) return \[\.\.\.failedBellRows\(failed, user\.role, todayTR\(\)\), \.\.\.devices, \.\.\.cash, \.\.\.kontrol, \.\.\.mine, \.\.\.recipes, \.\.\.magaza, \.\.\.ops\];/,
+    /safe\("kontrol", checklistNotifications\(user\)\),\n {4}safe\("operasyon", opsBell\(user, onFailed\)\),\n {4}safe\("guvenlik", newDeviceBellRows\(user\)\),\n {4}safe\("magaza", magazaBell\(user\)\),\n {4}safe\("azKalan", magazaAzKalanBell\(user\)\),\n {2}\]\);\n {2}if \(user\.role !== "admin"\) return \[\.\.\.failedBellRows\(failed, user\.role, todayTR\(\)\), \.\.\.devices, \.\.\.cash, \.\.\.kontrol, \.\.\.mine, \.\.\.recipes, \.\.\.magaza, \.\.\.azKalan, \.\.\.ops\];/,
   );
   assert.match(src, /\.\.\.cash, \.\.\.kontrol, \.\.\.payments,/);
   assert.doesNotMatch(src, /export async function checklistNotifications/);

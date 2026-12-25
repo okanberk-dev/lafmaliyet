@@ -157,7 +157,9 @@ alanların adı; Türkiye'de vergi kodu "KDV oranı" diye yazılır, `alanAdiMet
   dosyalar anar (şema, veri katmanı, şube düzenlemesi, şube silme sayacı). İçe aktarmalar çözülerek bakılır: takma adlı
   (`@/server/perakende/…`), göreli (`../perakende/katalog`) ve dinamik içe aktarma aynı yakalanır; saf kurallar
   (`src/lib/perakende/`) her yerden içe aktarılabilir; kafenin okuyucuları (Ürünler, Fiyatlar,
-  Satışlar, menü ucu, bağlantı, ürün maliyetleri ucu, dışa aktarım, muhasebe paketi, asistan, MCP) dokunmaz. Menü ucunun
+  Satışlar, menü ucu, bağlantı, ürün maliyetleri ucu, dışa aktarım, muhasebe paketi, asistan, MCP) dokunmaz. Tek ayrım (0.163.0):
+  asistanın okumaları mağazanın az kalan ürünlerinin listesini alır (ad, miktar, eşik; fiyat ve maliyet yok, yalnız stoğu açık
+  mağazada). Menü ucunun
   çekirdeği (`src/server/asilpos/menu.ts`) KP-22'den beri izinli listededir: kataloğu yalnız iş türü perakende olan şubede
   okur; kafe dalında perakende tablolarına sorgu gitmediğini `tests/perakende-kasa-menu-db.test.ts` sorgu günlüğüyle denetler.
 - **Altın test** (`tests/perakende-katalog-sabit-db.test.ts`): Tuzla'nın ve Marina'nın ürün listesi ("Tümü" dahil), kasaya

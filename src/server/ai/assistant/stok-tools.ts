@@ -30,6 +30,7 @@ import { countGroupName } from "@/lib/ingredient-lists";
 import { cleanName, foldName, r2, ToolInputError } from "@/lib/mcp/answers/common";
 import { zLimit } from "@/lib/mcp/schemas";
 import type { NamedList } from "@/lib/named-list";
+import type { MagazaAzListesi } from "@/lib/az-kalan-haberi";
 import { branchFeatures } from "@/lib/branch-features";
 import { MAGAZA_AZ_KALAN_YOLU, MAGAZA_STOK_YOLU, magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
 import { anMetni, saatDilimiOf } from "@/lib/perakende/urun-ekrani";
@@ -42,7 +43,6 @@ import { LEDGER_MOVE_LABEL, STOCK_LEDGER_PATH } from "@/lib/stok-defteri/turler"
 import { LEDGER_ALERT_LABEL, ledgerAlertStatus } from "@/lib/stok-defteri/uyari";
 import type { LedgerView } from "@/server/data/stok-defteri";
 import type { StockEntryListRow } from "@/server/data/stok-girisleri";
-import type { MagazaAzListesi } from "@/server/perakende/az-kalan-haberi";
 
 import type { AssistantTool } from "./tool-adapter";
 
@@ -168,7 +168,7 @@ export const stokDurumuInput = z
   .strict();
 
 /** Mağazanın yanıtı: rakamın yaşı (kasanın özetinin anı) her zaman söylenir */
-function magazaStokDurumu(branch: BranchRow, liste: MagazaAzListesi, args: z.infer<typeof stokDurumuInput>) {
+function magazaAzYaniti(branch: BranchRow, liste: MagazaAzListesi, args: z.infer<typeof stokDurumuInput>) {
   if (!liste.an) return { sube: branch.name, not: "Kasa bu mağazanın stok özetini henüz göndermedi: az kalan ürün bilinmiyor.", panelAdresi: MAGAZA_STOK_YOLU };
   const uyarilar: string[] = [];
   let urunler = liste.urunler;
@@ -203,7 +203,7 @@ export function stokDurumu(deps: StockToolDeps): AssistantTool<typeof stokDurumu
       const branch = stockBranch(access, args.sube);
       // Mağaza (kasanın özetiyle izlenen stok): az kalan ürünler, tutarsız; para kapısından önce, çünkü yanıtta para yok. Personel
       // kör sayar: aşağıdaki adsız ve rakamsız yanıt, özete okuma gitmez
-      if ((access.magazaStogu ?? access.audience === "admin") && deps.magazaAzKalan && magazaEkraniAcik(branchFeatures(branch), branch)) return magazaStokDurumu(branch, await deps.magazaAzKalan(branch.id), args);
+      if ((access.magazaStogu ?? access.audience === "admin") && deps.magazaAzKalan && magazaEkraniAcik(branchFeatures(branch), branch)) return magazaAzYaniti(branch, await deps.magazaAzKalan(branch.id), args);
       // Tutar (defterin değeri) yalnız yöneticinin görünümünde: kapı yalnız orada (P6). Müdür ve personelin görünümü ad ve
       // durumdur, başka para birimli şubede de açık kalır
       const kapali = access.audience === "admin" ? yabanciKapsamKapali("arac:stok_durumu", branch.id, access.branches) : null;

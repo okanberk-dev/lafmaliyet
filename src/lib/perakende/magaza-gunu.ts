@@ -45,7 +45,7 @@ export interface MagazaGunuMetinleri {
   malKabul: (n: number) => string;
   cikis: (n: number) => string;
   /** `an`: kasanın özetinin anı, şubenin saatiyle */
-  azKalan: (n: number, an: string) => string;
+  azalan: (n: number, an: string) => string;
   bos: string;
   /** Yetkilinin bekleyen satırındaki noktanın ekran okuyucu etiketi (ActivityItem `dotLabel`) */
   onemli: string;
@@ -62,7 +62,7 @@ export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza gün�
     onay: "Sayım onayınızı bekliyor",
     malKabul: (n) => `${sayiTr(n)} mal kabul taslakta`,
     cikis: (n) => `${sayiTr(n)} stok çıkışı tamamlanmayı bekliyor`,
-    azKalan: (n, an) => `${sayiTr(n)} ürün az kaldı (kasanın ${an} özetine göre)`,
+    azalan: (n, an) => `${sayiTr(n)} ürün az kaldı (kasanın ${an} özetine göre)`,
     bos: "Süren sayım ya da taslak belge yok",
     onemli: "Önemli",
   },
@@ -73,7 +73,7 @@ export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza gün�
     onay: "A count is waiting for your approval",
     malKabul: (n) => (n === 1 ? "1 goods receipt in draft" : `${sayiEn(n)} goods receipts in draft`),
     cikis: (n) => (n === 1 ? "1 stock removal waiting to be completed" : `${sayiEn(n)} stock removals waiting to be completed`),
-    azKalan: (n, an) => `${n === 1 ? "1 item is" : `${sayiEn(n)} items are`} running low (as of the till’s summary of ${an})`,
+    azalan: (n, an) => `${n === 1 ? "1 item is" : `${sayiEn(n)} items are`} running low (as of the till’s summary of ${an})`,
     bos: "No count in progress and no drafts",
     onemli: "Important",
   },
@@ -97,7 +97,7 @@ export function magazaGunuSatirlari(g: MagazaGunu, dil: string | null | undefine
     out.push({ key: "mal-kabul", metin: m.malKabul(g.malKabul.sayi), href: g.malKabul.id ? `${MAGAZA_MAL_KABUL_YOLU}/${g.malKabul.id}` : MAGAZA_MAL_KABUL_YOLU, ton: "is" });
   if (g.cikis && g.cikis.sayi > 0)
     out.push({ key: "cikis", metin: m.cikis(g.cikis.sayi), href: g.cikis.id ? `${MAGAZA_STOK_CIKISI_YOLU}/${g.cikis.id}` : MAGAZA_STOK_CIKISI_YOLU, ton: "onay" });
-  if (g.azKalan) out.push({ key: "az-kalan", metin: m.azKalan(g.azKalan.sayi, anYaz(g.azKalan.an)), href: MAGAZA_AZ_KALAN_YOLU, ton: "is" });
+  if (g.azKalan) out.push({ key: "az-kalan", metin: m.azalan(g.azKalan.sayi, anYaz(g.azKalan.an)), href: MAGAZA_AZ_KALAN_YOLU, ton: "is" });
   if (!out.length) out.push({ key: "bos", metin: m.bos, href: MAGAZA_SAYIM_YOLU, ton: "bilgi" });
   return out;
 }

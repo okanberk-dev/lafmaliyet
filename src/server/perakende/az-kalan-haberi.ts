@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, inArray } from "drizzle-orm";
 
-import { HABER_ADI, haberAnahtari, type AzKalanHaberi } from "@/lib/az-kalan-haberi";
+import { HABER_ADI, haberAnahtari, type AzKalanHaberi, type MagazaAzListesi } from "@/lib/az-kalan-haberi";
 import type { BranchRow } from "@/lib/branches";
 import { bakiyeleriOku, stokOzetiHesapla, type StokOzetiSatiri } from "@/lib/perakende/stok-ozeti";
 import { stokOzetiSuz } from "@/lib/perakende/stok-ozeti-suz";
@@ -77,12 +77,6 @@ export async function magazaAzKalanlari(db: DB, subeler: readonly Pick<BranchRow
     yas: an.toISOString(),
     anahtar: haberAnahtari(durumlar.get(sube.id)!, az.map((r) => r.id)),
   }));
-}
-
-/** Asistanın stok yanıtı: kasanın son gerçek özetinde az kalan ürünler, en azdan çoğa; özet yoksa `an` null */
-export interface MagazaAzListesi {
-  an: string | null;
-  urunler: { ad: string; kalan: number; esik: number }[];
 }
 
 // dışa açık: çağıran (asistanın stok aracı) stok.onay'ı ve şubenin kilidini denetlemiştir
