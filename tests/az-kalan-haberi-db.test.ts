@@ -9,6 +9,7 @@
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/az-kalan-haberi-db.test.ts
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
@@ -118,7 +119,7 @@ describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALA
     await db.execute(sql`DELETE FROM ingredients`);
     const malzemeler = await db
       .insert(s.ingredients)
-      .values(["Örnek çekirdek", "Örnek süt"].map((name, i) => ({ name, category: "Örnek", unit: "gr", packagePrice: 100, packageSize: 1000, priceSource: "manual" as const, countUnit: "KG", countGroup: "ÖRNEK", sortOrder: i + 1 })))
+      .values(["Örnek çekirdek", "Örnek süt"].map((name, i) => ({ name, category: "Örnek", unit: "gr" as const, packagePrice: 100, packageSize: 1000, priceSource: "manual" as const, countUnit: "KG" as const, countGroup: "ÖRNEK", sortOrder: i + 1 })))
       .returning({ id: s.ingredients.id });
     [malzeme.cekirdek, malzeme.sut] = malzemeler.map((m) => m.id);
     for (const branchId of ["tuzla", "marina"]) {
@@ -311,6 +312,24 @@ describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALA
     assert.equal("azKalan" in ekler.extras && ekler.extras.azKalan != null, false);
     const govde = (e: Parameters<typeof renderDigest>[5]) => JSON.stringify(renderDigest([], "2026-12-15", null, null, null, e));
     assert.equal(govde(ekler.extras), govde({ ...ekler.extras, azKalan: undefined }));
+  });
+
+  test("zil: tamamlanmayı bekleyen depo transferi yalnız okutması varsa ve İç depolar açıkken; personelde yok", async () => {
+    const transferler = async (k: Kisi) => {
+      await oturum(k);
+      const { loadPanelNotifications } = await import("../src/server/actions/notifications");
+      return (await loadPanelNotifications()).filter((r) => r.id.startsWith("magaza-transfer-")).map((r) => [r.title, r.href]);
+    };
+    const [depo] = await db.insert(s.magazaDepolari).values({ branchId: "nairobi", ad: "Back room" }).returning({ id: s.magazaDepolari.id });
+    const [belge] = await db.insert(s.magazaStokBelgeleri).values({ branchId: "nairobi", tur: "transfer", durum: "taslak", surum: 90_001, hedefDepoId: depo.id }).returning({ id: s.magazaStokBelgeleri.id });
+    const ozellik = (features: string[]) => db.update(s.branches).set({ features }).where(eq(s.branches.id, "nairobi"));
+    await ozellik([...STOKLU, "icdepo"]);
+    assert.deepEqual(await transferler(kisi.mudur), [], "boş taslak sayılmaz");
+    await db.insert(s.magazaStokOkutmalari).values({ id: randomUUID(), belgeId: belge.id, urunId: urun.havlu, adet: 1, cihaz: "ornek-cihaz-0001", zaman: new Date(), istemciZamani: new Date() });
+    for (const k of [kisi.mudur, kisi.ana]) assert.deepEqual(await transferler(k), [["1 stock transfer waiting to be completed · Nairobi", `/panel/magaza/depo-transferi/${belge.id}?sube=nairobi`]], k.name);
+    assert.deepEqual(await transferler(kisi.personel), []);
+    await ozellik(STOKLU);
+    assert.deepEqual(await transferler(kisi.mudur), [], "özellik kapalı: ekranı da kapalı");
   });
 
   test("asistanın listesi: aynı ürünler, en azdan çoğa, özetin anıyla; özeti olmayan mağazada an yok", async () => {
