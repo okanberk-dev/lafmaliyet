@@ -1576,7 +1576,7 @@ export async function belgeyiGeriCek(kisi: StokKisisi, belgeId: number, neden: u
     const surum = ys.surum;
     const an = new Date();
     await tx.update(s.magazaStokBelgeleri).set({ durum: g.hedef, ...ys, geriCekenId: kisi.id, geriCekildiAt: an, geriCekmeNedeni: n, updatedAt: an }).where(eq(s.magazaStokBelgeleri.id, b.id));
-    await gecmiseYaz(tx, kisi, b.branchId, "Stok belgesi geri çekildi", `${belgeEtiketi(b)}: ${n}; kasada uygulanmadı, stoğa etkisi yok`);
+    await gecmiseYaz(tx, kisi, b.branchId, "Stok belgesi geri çekildi", `${belgeEtiketi(b)}: ${n}; kasada uygulanmadı, stoğa etkisi yok${b.tur === "transfer" ? "; kasa önceden uyguladıysa düzeltmesi ters yönde transferdir" : ""}`);
     return { id: b.id, durum: g.hedef, surum };
   });
 }
@@ -3234,7 +3234,7 @@ export async function kasaUygulandiYaz(
     if (g.bakiyeler?.length) await ozeteBakiyeIsle(tx, subeId, g.egitim, g.bakiyeler, g.an);
     if (g.depoBakiyeleri?.length) await ozeteDepoBakiyeIsle(tx, subeId, g.egitim, g.depoBakiyeleri, g.an);
     await gecmiseYaz(tx, KASA, subeId, g.egitim ? "Kasa stok belgesini eğitimde uyguladı" : "Kasa stok belgesini uyguladı", `${belgeEtiketi(b)}, sürüm ${g.surum}: ${g.uygulanan.length} satır uygulandı, ${g.uygulanmayan.length} uygulanmadı`);
-    if (b.durum === "geri_cekildi") await gecmiseYaz(tx, KASA, subeId, "Geri çekme geç kaldı", `${belgeEtiketi(b)}: kasa geri çekmeden önce uygulamıştı; düzeltme yeni sayımla ya da stok çıkışıyla yapılır`);
+    if (b.durum === "geri_cekildi") await gecmiseYaz(tx, KASA, subeId, "Geri çekme geç kaldı", `${belgeEtiketi(b)}: kasa geri çekmeden önce uygulamıştı; düzeltme ${b.tur === "transfer" ? "ters yönde depo transferiyle" : "yeni sayımla ya da stok çıkışıyla"} yapılır`);
     return { tekrar: false };
   });
 }

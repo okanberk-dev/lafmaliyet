@@ -170,6 +170,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
         <DurumKarti
           b={belge}
+          tur={tur}
           d={d}
           dil={k.dil}
           yerel={k.yerel}
@@ -195,7 +196,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
  * `numuneKasaEski`: tamamlanmış numune çıkışı ve kasa numuneyi bilmiyor (S-14): liste ona vermez, kasa güncellenince alır.
  * `denemeUyari`: belge denemede uygulandı ve kasa hâlâ denemede ya da belgeyi devrediyor; yeniden girilmeyeceğini söyler
  */
-function DurumKarti({ b, d, dil, yerel, kasa, numuneKasaEski, denemeUyari }: { b: BelgeBasligi; d: FisDurumu; dil: SubeDili; yerel: string; kasa: string; numuneKasaEski: boolean; denemeUyari: DenemeNotu | null }) {
+function DurumKarti({ b, tur, d, dil, yerel, kasa, numuneKasaEski, denemeUyari }: { b: BelgeBasligi; tur: FisTuru; d: FisDurumu; dil: SubeDili; yerel: string; kasa: string; numuneKasaEski: boolean; denemeUyari: DenemeNotu | null }) {
   const fm = fisMetinleri(dil);
   const om = onayMetinleri(dil);
   const uygulandi = fisUygulandi(d);
@@ -242,7 +243,7 @@ function DurumKarti({ b, d, dil, yerel, kasa, numuneKasaEski, denemeUyari }: { b
           <GercekOlduNotu iso={b.gercekOldu} yerel={yerel} dil={dil} />
         </p>
       ) : null}
-      {uygulandi ? <p className="text-sm text-ink-mute">{om.geriCekilemez}</p> : null}
+      {uygulandi ? <p className="text-sm text-ink-mute">{tur === "transfer" ? fm.transferUygulandi : om.geriCekilemez}</p> : null}
     </section>
   );
 }

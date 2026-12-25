@@ -302,6 +302,20 @@ test("depo transferi: yol, alt satırda yerler (Mağaza şubenin dilinde), kayna
   const en = fisMetinleri("en");
   assert.equal(tr.kaynakUyarisi(2, "21 Ara 10:00"), "Kaynakta bilinen adetten fazlası aktarılıyor (2 ürün). Kasanın 21 Ara 10:00 tarihli bildirimine göre; transfer yine de tamamlanabilir");
   assert.equal(en.kaynakUyarisi(2, "21 Dec 10:00"), "More than the last known quantity at the source is being moved (2 products). Based on the till's report from 21 Dec 10:00; you can still complete the transfer");
+  // Geri çekilen ya da uygulanmış transferin düzeltmesi ters yönde transferdir; sayım ve stok çıkışı önerilmez. Öbür fişler eskisi gibi
+  const uygulanmis = magazaHata.tr.belge.gecis.uygulandiGeriCekilmez;
+  assert.deepEqual(fisEylemHatasi(uygulanmis.transfer), { kod: "uygulandi" });
+  assert.deepEqual(fisEylemHatasi(magazaHata.en.belge.gecis.uygulandiGeriCekilmez.transfer), { kod: "uygulandi" });
+  for (const x of [uygulanmis.transfer, tr.tur.transfer.geriCekAciklama, tr.hata({ kod: "uygulandi" }, "transfer")]) {
+    assert.match(x, /ters yönde yeni bir transfer/);
+    assert.doesNotMatch(x, /sayım|stok çıkışı/);
+  }
+  for (const x of [magazaHata.en.belge.gecis.uygulandiGeriCekilmez.transfer, en.tur.transfer.geriCekAciklama, en.hata({ kod: "uygulandi" }, "transfer")]) {
+    assert.match(x, /new transfer in the opposite direction/);
+    assert.doesNotMatch(x, /count|removal/);
+  }
+  assert.equal(tr.hata({ kod: "uygulandi" }, "cikis"), "Kasa uyguladı: geri çekilemez, düzeltmeyi yeni belgeyle yapın");
+  assert.match(uygulanmis.mal_kabul, /yeni sayımla ya da stok çıkışıyla/);
   // Bölüm sorusunun reddi: eski sekme veri katmanının cümlesini, yeni sekme kendi kodunun metnini gösterir
   assert.deepEqual(fisEylemHatasi(magazaHata.tr.belge.tamamla.bolumYanitsiz), { kod: "bolum_yanitsiz" });
   assert.deepEqual(fisEylemHatasi(magazaHata.en.belge.tamamla.bolumYanitsiz), { kod: "bolum_yanitsiz" });

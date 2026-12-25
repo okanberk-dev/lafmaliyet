@@ -282,7 +282,11 @@ export const magazaHata = katalog("mağaza hataları", {
         islemYok: her(BELGE_ADLARI.tur.tr, (ad) => `${ad} belgesinde bu işlem yok`),
         iptal: her(BELGE_ADLARI.tur.tr, (ad) => `${ad} iptal edilmiş`),
         geriCekildi: her(BELGE_ADLARI.tur.tr, (ad) => `${ad} geri çekilmiş`),
-        uygulandiGeriCekilmez: her(BELGE_ADLARI.tur.tr, (ad) => `${ad} kasada uygulandı: geri çekilmez, düzeltmeyi yeni sayımla ya da stok çıkışıyla yapın`),
+        uygulandiGeriCekilmez: {
+          ...her(BELGE_ADLARI.tur.tr, (ad) => `${ad} kasada uygulandı: geri çekilmez, düzeltmeyi yeni sayımla ya da stok çıkışıyla yapın`),
+          // Transfer toplamı değiştirmez: düzeltmesi aynı malı ters yönde taşımaktır
+          transfer: `${BELGE_ADLARI.tur.tr.transfer} kasada uygulandı: geri çekilmez, düzeltmeyi ters yönde yeni bir transferle yapın`,
+        },
         uygulandi: her(BELGE_ADLARI.tur.tr, (ad) => `${ad} kasada uygulandı: değiştirilemez`),
         zatenBitti: "Sayım zaten bitirildi: fark kasada hesaplanıyor",
         bitirilemez: her(BELGE_ADLARI.durum.tr, (d) => `Sayım ${d}: bitirilemez`),
@@ -604,7 +608,10 @@ export const magazaHata = katalog("mağaza hataları", {
         islemYok: her(BELGE_ADLARI.tur.en, (ad) => `${ad} doesn't have this action`),
         iptal: her(BELGE_ADLARI.tur.en, (ad) => `${ad} was cancelled`),
         geriCekildi: her(BELGE_ADLARI.tur.en, (ad) => `${ad} was withdrawn`),
-        uygulandiGeriCekilmez: her(BELGE_ADLARI.tur.en, (ad) => `${ad} was applied at the till: it can't be withdrawn, correct it with a new count or a stock removal`),
+        uygulandiGeriCekilmez: {
+          ...her(BELGE_ADLARI.tur.en, (ad) => `${ad} was applied at the till: it can't be withdrawn, correct it with a new count or a stock removal`),
+          transfer: `${BELGE_ADLARI.tur.en.transfer} was applied at the till: it can't be withdrawn, correct it with a new transfer in the opposite direction`,
+        },
         uygulandi: her(BELGE_ADLARI.tur.en, (ad) => `${ad} was applied at the till: it can't be changed`),
         zatenBitti: "The stock count was already finished: the till is working out the difference",
         bitirilemez: her(BELGE_ADLARI.durum.en, (d) => `The stock count is ${d}: it can't be finished`),

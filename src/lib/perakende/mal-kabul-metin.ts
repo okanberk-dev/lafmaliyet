@@ -136,6 +136,8 @@ export interface FisMetinleri {
   kaynakUyarisiSatiri: (aktarilan: number, bilinen: number) => string;
   /** Aynı uyarının personele gideni: ürün, sayı ve miktar yok (kör sayım) */
   kaynagaBak: string;
+  /** Uygulanmış transfer geri çekilemez: düzeltmesi ters yönde transferdir (sayım ya da stok çıkışı toplamı bozardı) */
+  transferUygulandi: string;
   // Hatalar
   hata: (h: FisEylemHatasi, tur: FisTuru) => string;
 }
@@ -238,7 +240,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         iptalBaslik: "Depo transferi iptal edilsin mi?",
         iptalAciklama: "Stok değişmez, okutmalar kayıtta kalır. İptal geri alınmaz.",
         geriCekBaslik: "Depo transferi geri çekilsin mi?",
-        geriCekAciklama: "Kasa henüz uygulamadıysa stok değişmez. Kasa geri çekmeden önce uyguladıysa uygulama geçerli kalır.",
+        geriCekAciklama: "Kasa henüz uygulamadıysa stok değişmez. Kasa geri çekmeden önce uyguladıysa uygulama geçerli kalır: malı ters yönde yeni bir transferle geri taşıyın.",
         hazirNedenler: { iptal: ["Yanlış açıldı", "Ürün taşınmadı", "Yeniden okutulacak"], geriCek: ["Adet hatalı", "Yanlış yer", "Yeniden okutulacak"] },
         telefondaAc: "Transferi aç",
         belgeKapali: "Depo transferi kapandı (tamamlandı ya da iptal edildi): okutma belgeye yazılmadı",
@@ -391,6 +393,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     depolaraGit: "Depolar'a git",
     kaynakUyarisi: (n, an) => `Kaynakta bilinen adetten fazlası aktarılıyor (${tr(n)} ürün). Kasanın ${an} tarihli bildirimine göre; transfer yine de tamamlanabilir`,
     kaynakUyarisiSatiri: (a, b) => `aktarılan ${tr(a)} · bilinen ${tr(b)}`,
+    transferUygulandi: "Kasa uyguladı: geri çekilemez. Malı geri taşımak için ters yönde yeni bir transfer açın",
     kaynagaBak: "Tamamlamadan önce kaynağı kontrol edin: okuttuklarınız gerçekten aldığınız yerden mi, adetleri doğru mu? Doğruysa transferi tamamlayabilirsiniz",
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.tr[tur];
@@ -420,7 +423,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "kasada_hesaplaniyor":
           return `${ad} henüz tamamlanmadı: geri çekmek yerine iptal edin`;
         case "uygulandi":
-          return "Kasa uyguladı: geri çekilemez, düzeltmeyi yeni belgeyle yapın";
+          return tur === "transfer" ? FIS_METINLERI.tr.transferUygulandi : "Kasa uyguladı: geri çekilemez, düzeltmeyi yeni belgeyle yapın";
         case "iptal_edilmis":
           return `${ad} iptal edilmiş`;
         case "geri_cekilmis":
@@ -531,7 +534,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         iptalBaslik: "Cancel this stock transfer?",
         iptalAciklama: "Stock doesn't change and the scans stay on record. A cancellation can't be undone.",
         geriCekBaslik: "Withdraw this stock transfer?",
-        geriCekAciklama: "If the till hasn't applied it yet, stock doesn't change. If the till applied it before the withdrawal, it stays applied.",
+        geriCekAciklama: "If the till hasn't applied it yet, stock doesn't change. If the till applied it before the withdrawal, it stays applied: move the stock back with a new transfer in the opposite direction.",
         hazirNedenler: { iptal: ["Opened by mistake", "Stock wasn't moved", "Will rescan"], geriCek: ["Wrong quantity", "Wrong location", "Will rescan"] },
         telefondaAc: "Open transfer",
         belgeKapali: "The stock transfer is closed (completed or cancelled): the scan wasn't added",
@@ -685,6 +688,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kaynakUyarisi: (n, an) =>
       `More than the last known quantity at the source is being moved (${cogul(n, "product", "products")}). Based on the till's report from ${an}; you can still complete the transfer`,
     kaynakUyarisiSatiri: (a, b) => `moving ${en(a)} · known ${en(b)}`,
+    transferUygulandi: "The till applied it: it can't be withdrawn. To move the stock back, start a new transfer in the opposite direction",
     kaynagaBak: "Check the source before you complete: did the items you scanned really come from there, and are the quantities right? If so, you can complete the transfer",
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.en[tur];
@@ -714,7 +718,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "kasada_hesaplaniyor":
           return `${ad} isn't completed yet: cancel it instead of withdrawing`;
         case "uygulandi":
-          return "The till already applied it: it can't be withdrawn. Correct it with a new document";
+          return tur === "transfer" ? FIS_METINLERI.en.transferUygulandi : "The till already applied it: it can't be withdrawn. Correct it with a new document";
         case "iptal_edilmis":
           return `${ad} was cancelled`;
         case "geri_cekilmis":

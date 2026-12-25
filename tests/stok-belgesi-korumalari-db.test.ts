@@ -7,7 +7,8 @@
 //   (ürünü son yazan bildirimin anı, yoksa özetin anı). Eşit an, bozuk ya da çok ileri an ve anı bilinmeyen kayıt eskisi gibi
 //   yazılır; yinelenen bildirim (aynı anahtar) hiçbir şey yazmaz; bildirim bu yüzden hiçbir durumda reddedilmez;
 // - transferin kaynak uyarısı: yetkili bütün ürünleri görür; personelin yanıtında yalnız "kaynağa bak" vardır, ürün, sayı ve
-//   miktar yoktur, ürün sayısıyla değişmez; sayımı süren ürün için o da gelmez.
+//   miktar yoktur, ürün sayısıyla değişmez; sayımı süren ürün için o da gelmez;
+// - geri çekilen transferin düzeltmesi ters yönde transferdir (sayım ya da stok çıkışı değil).
 //
 // STOK_KORUMA_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi
 // geçici veritabanını açar, sonunda siler.
@@ -296,5 +297,29 @@ describe("mağaza stok belgesinin korumaları, veritabanında", { skip: !SERVER_
     await b.belgeyiIptalEt(kisi.mudur, sayim.id, "Yanlış açıldı", db);
     // Uyarı engel değildir
     assert.equal((await b.belgeyiTamamla(kisi.personel, yirmibes, db)).durum, "onaylandi");
+  });
+
+  // ---------------------------------------------------------------- Transferin geri çekilmesi
+
+  test("geri çekilen transferi kasa önceden uyguladıysa geçmiş ters yönde transferi söyler; mal kabulde cümle eskisi gibi", async () => {
+    const d = await depoAc();
+    const geriCek = async (id: number) => {
+      const t = await b.belgeyiTamamla(kisi.mudur, id, db);
+      await b.belgeyiGeriCek(kisi.mudur, id, "Yanlış yer", db);
+      await b.kasaUygulandiYaz("nairobi", { belge: id, surum: t.surum, kasa: KASA, egitim: false, an: new Date(), uygulanan: [[urun.bej, 1]], uygulanmayan: [], anahtar: `gec-${randomUUID()}` }, db);
+      return [(await gecmis("Stok belgesi geri çekildi"))[0].detail, (await gecmis("Geri çekme geç kaldı"))[0].detail];
+    };
+    const tr = await b.belgeAc(kisi.personel, "nairobi", { tur: "transfer", hedefDepo: d }, db);
+    await gonder(tr.id, [olay({ urunId: urun.bej })]);
+    assert.deepEqual(await geriCek(tr.id), [
+      `Depo transferi #${tr.id}: Yanlış yer; kasada uygulanmadı, stoğa etkisi yok; kasa önceden uyguladıysa düzeltmesi ters yönde transferdir`,
+      `Depo transferi #${tr.id}: kasa geri çekmeden önce uygulamıştı; düzeltme ters yönde depo transferiyle yapılır`,
+    ]);
+    const mk = await b.belgeAc(kisi.personel, "nairobi", { tur: "mal_kabul", kaynakTur: "duzeltme", not: "Raf" }, db);
+    await gonder(mk.id, [olay({ urunId: urun.bej })]);
+    assert.deepEqual(await geriCek(mk.id), [
+      `Mal kabul #${mk.id}: Yanlış yer; kasada uygulanmadı, stoğa etkisi yok`,
+      `Mal kabul #${mk.id}: kasa geri çekmeden önce uygulamıştı; düzeltme yeni sayımla ya da stok çıkışıyla yapılır`,
+    ]);
   });
 });
