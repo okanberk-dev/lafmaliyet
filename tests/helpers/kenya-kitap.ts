@@ -23,7 +23,7 @@ type Vat = NonNullable<TillRow["vat"]>;
 const gun = (date: string, zTotal: number, vat?: Vat, iade?: TillRow["iade"]): TillRow => ({ date, zTotal, card: 0, mealCard: 0, discounts: 0, offRevenue: 0, branchId: SUBE, ...(vat ? { vat } : {}), ...(iade ? { iade } : {}) });
 
 const SABIT: FixedExpense = { id: 9101, name: "Shop rent", section: "kira", period: "aylik", amount: 30_000, note: null, active: true, startMonth: null, endMonth: null, sortOrder: 1, branchId: SUBE };
-const KATEGORI: ExpenseCategory = { id: 9201, name: "Cleaning", section: "genel", panelGroup: "temizlik", invoiceCategory: null, monthly: true, active: true, sortOrder: 1 };
+const KATEGORI: ExpenseCategory = { id: 9201, name: "Cleaning", section: "genel", panelGroup: "diger", invoiceCategory: null, monthly: true, active: true, sortOrder: 1 };
 const harcama = (id: number, date: string, amount: number): ExpenseEntry => ({ id, date, categoryId: KATEGORI.id, description: null, amount, paymentMethod: "nakit", note: null, branchId: SUBE });
 
 export interface KenyaSecenek {
