@@ -23,6 +23,12 @@ export const siteHataMetin = katalog("site hatası", {
     gecersizDonem: "Site dönemi kabul etmedi (geçersiz dönem)",
     cokSiparis: "Dönemde çok sipariş var; site ay ay değil gün gün sorulmalı",
     yanitVermedi: (durum: string) => `Site yanıt vermedi (HTTP ${durum})`,
+    satisYanitiOkunamadi: "Sitenin satış yanıtı okunamadı",
+    satisSurumYok: "Sitenin satış yanıtı okunamadı (sürüm yok)",
+    satisSurumu: (surum: string) => `Sitenin satış yanıtı tanınmayan sürümde (${surum}); panel güncel değil`,
+    satisYeriOkunamadi: (yer: string) => `Sitenin satış yanıtı okunamadı (${yer})`,
+    satisSubesiz: "Site şubeye göre satış vermedi (laffogato.net güncel değil)",
+    satisBaskaDonem: (gelenBas: string, gelenSon: string, bas: string, son: string) => `Site başka bir dönemin satışını gönderdi (${gelenBas} – ${gelenSon}; sorulan ${bas} – ${son})`,
     siparisYanitiOkunamadi: "Sitenin sipariş yanıtı okunamadı",
     siparisSurumYok: "Sitenin sipariş yanıtı okunamadı (sürüm yok)",
     siparisSurumu: (surum: string) => `Sitenin sipariş listesi tanınmayan sürümde (${surum}); panel güncel değil`,
@@ -88,6 +94,12 @@ export const siteHataMetin = katalog("site hatası", {
     gecersizDonem: "The site didn’t accept the period (invalid period)",
     cokSiparis: "Too many orders in the period; ask the site day by day, not month by month",
     yanitVermedi: (durum) => `The site didn’t answer (HTTP ${durum})`,
+    satisYanitiOkunamadi: "The site’s sales response couldn’t be read",
+    satisSurumYok: "The site’s sales response couldn’t be read (no version)",
+    satisSurumu: (surum) => `The site’s sales response is in an unknown version (${surum}); the panel isn’t up to date`,
+    satisYeriOkunamadi: (yer) => `The site’s sales response couldn’t be read (${yer})`,
+    satisSubesiz: "The site didn’t give the sales by branch (laffogato.net isn’t up to date)",
+    satisBaskaDonem: (gelenBas, gelenSon, bas, son) => `The site sent the sales of another period (${gelenBas} – ${gelenSon}; asked for ${bas} – ${son})`,
     siparisYanitiOkunamadi: "The site’s orders response couldn’t be read",
     siparisSurumYok: "The site’s orders response couldn’t be read (no version)",
     siparisSurumu: (surum) => `The site’s order list is in an unknown version (${surum}); the panel isn’t up to date`,
@@ -172,4 +184,38 @@ export function siteHatasi(metin: string, dil: Dil): string {
     if (x) return yaz(...x.slice(1).map((d) => tutar(siteHatasi(d, dil))));
   }
   return metin;
+}
+
+/** Satış çekmesinin saklanan hatası en çok bu kadar karakterdir: son ayın cümlesi yarım kalabilir */
+const KAYIT_SINIRI = 300;
+
+/** Çekilemeyen ayların saklanan hatası, Türkçe: "2026-12: hata · 2026-11: hata" (site-sales/sync.ts) */
+export const siteSatisHataKaydi = (dusen: readonly { month: string; error: string }[]): string | null =>
+  dusen.length
+    ? dusen
+        .map((r) => `${r.month}: ${r.error}`)
+        .join(" · ")
+        .slice(0, KAYIT_SINIRI)
+    : null;
+
+/** Yarım kalan cümle tek bir sabit cümlenin başıysa onun İngilizcesi; değilse "…" */
+function yarimHatasi(bas: string): string {
+  const tam = bas ? [...DUZ].filter(([tr]) => tr.startsWith(bas)) : [];
+  return tam.length === 1 ? tam[0][1] : "…";
+}
+
+/** Satış çekmesinin saklanan hatası okuyanın dilinde: ay ay; sınırda yarım kalan son cümle de */
+export function siteSatisHatasi(metin: string | null, dil: Dil): string | null {
+  if (metin === null || dil !== "en") return metin;
+  const parcalar = metin.split(" · ");
+  return parcalar
+    .map((p, i) => {
+      const [, ay = "", hata] = /^(\d{4}-\d{2}: )?([\s\S]*)$/.exec(p)!;
+      const kesik = metin.length >= KAYIT_SINIRI && i === parcalar.length - 1;
+      // Sınır iki ayın arasına da düşebilir: ayracın kalanı cümlenin değil
+      const cumle = kesik ? hata.replace(/\s*·?\s*$/, "") : hata;
+      const v = siteHatasi(cumle, dil);
+      return ay + (kesik && v === cumle ? yarimHatasi(cumle) : v);
+    })
+    .join(" · ");
 }

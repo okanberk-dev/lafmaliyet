@@ -17,6 +17,7 @@ import type { Dil } from "../dil";
 import { bicim } from "../dil/bicim";
 import { tarihEN } from "../dil/tarih";
 import { genelBakisHesapMetin } from "../genel-bakis-hesap-metin";
+import { pnlMotorMetin } from "./engine/pnl-motor-metin";
 
 /** Eşleşen öteki kayıt */
 export interface DuplicateMatch {
@@ -120,9 +121,9 @@ export const DUPLICATE_ALERT_TITLE = genelBakisHesapMetin.tr.ikiKezBaslik;
 
 /** Hücredeki eşleşme: "harcama olarak da girildi (Muhasebe)", "faturası da var (Yıldız Muhasebe)" */
 const CELL_PART: Record<DuplicateMatch["kind"], (label: string) => string> = {
-  harcama: (l) => `harcama olarak da girildi (${l})`,
-  fatura: (l) => `faturası da var (${l})`,
-  elle: (l) => `Gelir-gider'e elle de yazıldı (${l})`,
+  harcama: pnlMotorMetin.tr.ikizHarcama,
+  fatura: pnlMotorMetin.tr.ikizFatura,
+  elle: pnlMotorMetin.tr.ikizElle,
 };
 
 /** Aynı türden aynı adı bir kez: üç Muhasebe harcaması "harcama olarak da girildi (Muhasebe)" */
@@ -142,7 +143,7 @@ function uniqueMatches(d: DuplicateExpense): DuplicateMatch[] {
  */
 export function duplicateCellWarn(d: DuplicateExpense): string {
   const parts = uniqueMatches(d).map((m) => CELL_PART[m.kind](m.label));
-  return `Bu ay ${parts.join(", ")}: iki kez sayılıyor olabilir. İkisi aynı ödemeyse birini silin ya da bu hücreye 0 yazın.`;
+  return pnlMotorMetin.tr.ikizUyarisi(parts.join(", "));
 }
 
 /**

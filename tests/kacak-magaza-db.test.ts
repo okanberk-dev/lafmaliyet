@@ -43,7 +43,8 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
   /** Sayfanın sunucu çizimi: Suspense'in içindeki içerik (yükleniyor görünümü değil) */
   const ciz1 = async (sayfa: Sayfa, sp: Record<string, string> = {}) => {
     const dis = sayfa({ searchParams: Promise.resolve(sp) }) as ReactElement<{ children: ReactNode }>;
-    const html = await ciz(dis.props.children);
+    // Çevrilmiş sayfanın içeriği bir Suspense içinde (docs/DIL.md): React'in sınır işareti içerik değildir
+    const html = (await ciz(dis.props.children)).replace(/^<!--\$-->([\s\S]*)<!--\/\$-->$/, "$1");
     if (process.env.KACAK_MAGAZA_DOK) console.log(`---- ${JSON.stringify(sp)}\n${metin(html).replace(/\s+/g, " ")}`);
     return html;
   };
@@ -125,7 +126,9 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
 
   test("Tuzla, Marina ve Tümü: sayfanın çizimi PN13 öncesi sayfayla bayt bayt aynı; Nairobi ve şilin karışmaz", async () => {
     // Bilinen tek fark köşe kararı (docs/TASARIM.md §1 "Köşe rolü"): katlanır bölüm 20 px'ten kartın 18 px'ine geçti, özeti
-    // dış kabın köşesini aldı. Taban dosyası değişmez; çizimi bu iki sınıf eşlenerek karşılaştırılır, başka bayt farkı yoktur
+    // dış kabın köşesini aldı. Taban dosyası değişmez; çizimi bu iki sınıf eşlenerek karşılaştırılır. Metin katalogdan tek
+    // parça gelince React komşu metinlerin arasına boş açıklama koymaz: o ayraç iki yanda da atılır, başka bayt farkı yoktur
+    const ayracsiz = (html: string) => html.replaceAll("<!-- -->", "");
     const kose = (html: string) =>
       html
         .replaceAll('class="rounded-3xl bg-panel"', 'class="rounded-card bg-panel"')
@@ -137,7 +140,7 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
         await girisYap(o, o.users.admin, secim);
         const once = await ciz1(taban, sp);
         assert.ok(!bugun.includes("rounded-3xl"), "kaçak raporunda 20 px köşe kalmadı");
-        assert.equal(bugun, kose(once), `${secim} ${JSON.stringify(sp)}`);
+        assert.equal(ayracsiz(bugun), ayracsiz(kose(once)), `${secim} ${JSON.stringify(sp)}`);
         assert.doesNotMatch(bugun, /\bKES\b|Nairobi|Towel/, `${secim}: yabancı şube karışmaz`);
       }
     }
@@ -193,10 +196,15 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
     await o.db.update(s.users).set({ locale: "tr" }).where(eq(s.users.id, o.users.admin));
     await girisYap(o, o.users.admin, KENYA.id);
     assert.deepEqual(await generateMetadata(), { title: "Kaçak raporu" });
-    // Kafede sekmenin adı bugünkü, dil ne olursa olsun (rapor kafede henüz Türkçe)
-    await o.db.update(s.users).set({ locale: "en" }).where(eq(s.users.id, o.users.admin));
+    // Kafede sekmenin adı ve rapor kişinin dilinde; Türkçesi bugünkü
     await girisYap(o, o.users.admin, "marina");
     assert.deepEqual(await generateMetadata(), { title: "Kaçak raporu" });
+    await o.db.update(s.users).set({ locale: "en" }).where(eq(s.users.id, o.users.admin));
+    await girisYap(o, o.users.admin, "marina");
+    assert.deepEqual(await generateMetadata(), { title: { absolute: "Leakage report · Asil admin panel" } });
+    const kafe = metin(await ciz1(yeni, { ay: o.ay }));
+    assert.match(kafe, /Leakage report/);
+    assert.doesNotMatch(kafe, /[çğışöü]/, "Türkçe harf");
     await o.db.update(s.users).set({ locale: "tr" }).where(eq(s.users.id, o.users.admin));
   });
 

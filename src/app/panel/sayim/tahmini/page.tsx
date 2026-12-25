@@ -45,9 +45,9 @@ import { OnlineRefresh } from "./online-refresh";
 import { ReceiptChoice } from "./receipt-choice";
 import { ThresholdInput } from "./threshold-input";
 import type { Dil } from "@/lib/dil";
+import { siteSatisHatasi } from "@/lib/site-menu/site-hata-metin";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { birimAdi } from "@/lib/dil/birim";
-import { cozHata } from "@/lib/dil/hata";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 import { tahminiMetin } from "./metin";
@@ -234,7 +234,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
             action={<OnlineRefresh months={online.missingMonths.slice(-6)} branchId={branchId} />}
           >
             <p>
-              {m.sayfa.gunlukIsBuAyi(onlineState?.lastError ? m.sayfa.sonDeneme(cozHata(onlineState.lastError, dil)) : "")}
+              {m.sayfa.gunlukIsBuAyi(onlineState?.lastError ? m.sayfa.sonDeneme(siteSatisHatasi(onlineState.lastError, dil) ?? "") : "")}
             </p>
           </Notice>
         ) : null}

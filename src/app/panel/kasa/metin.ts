@@ -113,7 +113,7 @@ export const kasaMetin = katalog("kasa", {
       kapanistaAsilposGunuKapat2: (x) => `At closing, Close the day is pressed in AsilPOS; the report is written from AsilPOS’s end of day by itself, and staff only add the photo of the Pavo slip.${x} If AsilPOS doesn’t send it, you enter the report.`,
       nasilCalisir: "How does it work?",
       subelerinKasalari: "Tills of the branches",
-      tumuHerSubeninKasasi: "All: each branch has its own till",
+      tumuHerSubeninKasasi: "All branches: each branch has its own till",
       kasasi: (n) => `${n} till`,
       hangiSubeninKasasi: "Which branch’s till?",
       kasaRaporuSubeBasina: "The cash report is entered for each branch. Choose the branch; the page opens with that branch’s till.",

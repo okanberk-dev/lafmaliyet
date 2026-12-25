@@ -817,7 +817,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       degisti: (ad) => `The count of ${ad} changed in the meantime; check the Stock count screen.`,
     },
     ayar: {
-      kar: (ay) => `${ay} net profit (Income & expenses, All)`,
+      kar: (ay) => `${ay} net profit (Income & expenses, All branches)`,
       degismez: (deger) => `${deger} (doesn’t change)`,
       uyari: "It is written to Settings › Monthly settings; earlier months don’t change.",
       planli: (ay) => `Another change is already entered for ${ay}: from that month on, that value stays.`,

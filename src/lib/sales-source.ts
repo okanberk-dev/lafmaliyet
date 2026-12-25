@@ -1,5 +1,6 @@
 import type { AsilposSalesMonth } from "@/lib/calc/types";
 import { periodKasa, salesMonthKasa } from "@/lib/asilpos/kasa";
+import { kasaAdi } from "@/lib/asilpos/kasa-adi";
 import type { Dil } from "./dil";
 
 import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
@@ -83,10 +84,11 @@ export function periodSalesSource(
   switchDay: string | null,
   asilposSales: { months: readonly AsilposSalesMonth[] } | undefined,
   connectedMonths?: ReadonlySet<string>,
+  dil: Dil = "tr",
 ): SalesSource {
-  const sources = months.map((m) => salesSourceOf(m, switchDay, asilposSales, connectedMonths));
+  const sources = months.map((m) => salesSourceOf(m, switchDay, asilposSales, connectedMonths, dil));
   const last = sources.at(-1);
   if (!last) throw new Error("periodSalesSource: ay yok");
   if (sources.every((s) => s.kind === last.kind)) return last;
-  return { ...last, line: genelBakisHesapMetin.tr.satislar(periodKasa(months, switchDay).both) };
+  return { ...last, line: genelBakisHesapMetin(dil).satislar(kasaAdi(periodKasa(months, switchDay).both, dil)) };
 }

@@ -53,10 +53,10 @@ test("hedef kutusu: Türkçede her zamanki okuma; İngilizcede tutar kuralı, no
   }
   for (const [yazi, sayi] of [["50000", 50_000], ["1250.5", 1250.5], ["50,000", 50_000], ["1,250.50", 1250.5], ["1,250,000", 1_250_000], ["many", null]] as const) assert.equal(hedefOku(yazi, "en"), sayi, yazi);
   for (const yazi of ["50.000", "1.250,50", "1,5"]) assert.deepEqual(hedefOku(yazi, "en"), { hata: "belirsiz" }, yazi);
-  // Düğme dili bağlamdan okur; Gelir-gider'de yalnız ay sonu kartı kişinin dilinde, kendi kökünde
+  // Düğme dili bağlamdan okur; Gelir-gider'in bütünü kişinin dilinde, tek kökte
   assert.match(read("src/app/panel/ay-sonu-hedef.tsx"), /const dil = useDil\(\);/);
   for (const p of ["src/app/panel/page.tsx", "src/app/panel/gelir-gider/page.tsx"]) assert.match(read(p), /<AySonuCard [^\n]* dil=\{dil\} \/>/, p);
-  assert.match(read("src/app/panel/gelir-gider/page.tsx"), /<DilKoku dil=\{dil\}>\s*\{\s*[^\n]*\n\s*<AySonuCard/);
+  assert.match(read("src/app/panel/gelir-gider/page.tsx"), /<DilKoku>\s*<DilliSayfa /);
 });
 
 test("hedef: kapsamın adı ve işlem geçmişinin metni", () => {

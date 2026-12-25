@@ -86,7 +86,7 @@ export const sayimMetin = katalog("sayim", {
     kural: {
       subeGorunumuHavuzYalniz: (lots, x) => `Branch view: the pool is only ${lots} own and business-wide invoices; the other branch’s invoices and invoices with no branch are not in it.${x}`,
       faturalardanKarsilananPayDusuk: " Invoices cover only a small share: choose their branch in Invoices or switch to the whole-business view.",
-      faturalarSubelereBolunmezSube: "Invoices are not split between branches: branch amounts share the same invoices, so their total won’t match All.",
+      faturalarSubelereBolunmezSube: "Invoices are not split between branches: branch amounts share the same invoices, so their total won’t match All branches.",
       ikiKezYazilmisMiktarlari: (x) => `"${x}" is written twice; add the quantities up in one row.`,
       fiyatiGirilmisBirKalem: (x) => `"${x}" already has a price; only an admin can delete it. If there is none left on the shelf, enter 0.`,
       sayan: "Counted by",

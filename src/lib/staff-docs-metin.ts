@@ -115,7 +115,7 @@ export const belgeOrtakMetin = katalog("personel belgesi ve avans ortak", {
     belgeDeposuBuOrtamdaKurulu: "Document storage isn’t set up here; a document with a file can’t be deleted from here.",
     hareketBulunamadiSilinmisOlabilir: "Entry not found; it may have been deleted.",
     onceMaaslardanEkleyin: (sonu: string) => `Add the staff in Payroll first; ${sonu}`,
-    maaslarBuSubedeYok: (sonu: string) => `Payroll isn’t used in this branch (only in the branches in Turkey). Add the person in Payroll in the All view, choosing this branch; their pay is worked out with Turkey’s social security rates. Then ${sonu}`,
+    maaslarBuSubedeYok: (sonu: string) => `Payroll isn’t used in this branch (only in the branches in Turkey). Add the person in Payroll in the All branches view, choosing this branch; their pay is worked out with Turkey’s social security rates. Then ${sonu}`,
     belgelerBuradaGirilir: "their documents are entered here, person by person.",
     avanslarBuradaTutulur: "advances are kept here, person by person.",
     oturumKapanmis: "You’ve been signed out; refresh the page and sign in again.",

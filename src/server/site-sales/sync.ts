@@ -2,6 +2,7 @@ import "server-only";
 
 import { eq, inArray, like, sql, type SQL } from "drizzle-orm";
 
+import { siteSatisHataKaydi } from "@/lib/site-menu/site-hata-metin";
 import { salesMonthsToPull, siteBranchMatches, siteBranchOf, tillRowOrNull, type SiteBranch, type TillOnlineRow } from "@/lib/site-sales/calc";
 import { monthRange, parseSiteSales, readSalesRecord, SiteSalesFormatError, type SiteSales, type SiteSalesMonth } from "@/lib/site-sales/schema";
 import { todayTR } from "@/lib/reminders";
@@ -191,7 +192,7 @@ export async function syncBranchSiteSales(branch: SiteBranch, months: readonly s
   const next: BranchSalesSyncState = {
     lastPullAt: tryAt,
     lastOkAt: failed.length < results.length ? new Date().toISOString() : prev.lastOkAt,
-    lastError: failed.length ? failed.map((r) => `${r.month}: ${r.error}`).join(" · ").slice(0, 300) : null,
+    lastError: siteSatisHataKaydi(failed),
   };
   const patch = JSON.stringify({ [branch]: next });
   await getDb().execute(sql`
@@ -237,7 +238,7 @@ export async function syncSiteSales(months: string[] = salesMonthsToPull(todayTR
   const ok = results.find((r) => r.status === "ok");
   await patchState({
     lastPullAt: tryAt,
-    lastError: failed.length ? failed.map((r) => `${r.month}: ${r.error}`).join(" · ").slice(0, 300) : null,
+    lastError: siteSatisHataKaydi(failed),
     lastMonth: months[0] ?? null,
     ...(ok ? { lastOkAt: new Date().toISOString() } : {}),
   });

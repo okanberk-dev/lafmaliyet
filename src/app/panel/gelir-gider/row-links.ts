@@ -4,8 +4,11 @@
 
 import { shiftMonth } from "@/lib/calc/engine";
 import { COMMISSION_CATEGORY, type Role } from "@/lib/constants";
-import { monthLabel } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { openableHref } from "@/lib/roles";
+
+import { gelirGiderBaglanti } from "./baglanti-metin";
 
 export interface RowLink {
   href: string;
@@ -30,30 +33,32 @@ export function invoicesHref(filters: { kategori?: string; ay?: string; ara?: st
  * - `current`: "bu ay". Stok sayımı bağlantısı bu aydan sonraki bir aya gitmez (gelecek ayın sayımı açılıp yanlış aya
  *   sayılmasın; denetim E-01).
  */
-export function rowLink(key: string, month: string, o: { value?: number | null; current?: string } = {}): RowLink | null {
+export function rowLink(key: string, month: string, o: { value?: number | null; current?: string } = {}, dil: Dil = "tr"): RowLink | null {
+  const soz = gelirGiderBaglanti(dil);
+  const { monthLabel } = ortakBicim(dil);
   const empty = o.value === null;
   const notFuture = (m: string) => !o.current || m <= o.current;
   if (key.startsWith("purchase:")) {
     if (empty) return null;
-    return { href: invoicesHref({ ay: month, ara: key.slice("purchase:".length) }), label: `Faturalar · ${monthLabel(month)}`, scope: "month" };
+    return { href: invoicesHref({ ay: month, ara: key.slice("purchase:".length) }), label: soz.linkFaturalar(monthLabel(month)), scope: "month" };
   }
   // Tahminin kartlı satış oranı Satışlar'da (#m-card alanı)
-  if (key === "commission:pos") return { href: `/panel/satislar?ay=${month}#m-card`, label: `Satışlar · ${monthLabel(month)}`, scope: "month" };
+  if (key === "commission:pos") return { href: `/panel/satislar?ay=${month}#m-card`, label: soz.linkSatislar(monthLabel(month)), scope: "month" };
   // Komisyon faturası: o ayın tarihli faturaları (Gelir-gider faturayı kendi tarihinin ayında sayar). Komisyon & hakediş
   // değil: orada 1-5'inde kesilen yemek kartı faturası önceki aydadır, sayfa yalnız son 13 ayı açar
   if (key.startsWith("commission:")) {
     if (empty) return null;
-    return { href: invoicesHref({ kategori: COMMISSION_CATEGORY, ay: month, ara: key.slice("commission:".length) }), label: `Faturalar · ${monthLabel(month)}`, scope: "month" };
+    return { href: invoicesHref({ kategori: COMMISSION_CATEGORY, ay: month, ara: key.slice("commission:".length) }), label: soz.linkFaturalar(monthLabel(month)), scope: "month" };
   }
-  if (key.startsWith("expense:")) return { href: `/panel/harcamalar?ay=${month}`, label: `Aylık harcamalar · ${monthLabel(month)}`, scope: "month" };
-  if (key === "stock:closing") return notFuture(month) ? { href: `/panel/sayim?ay=${month}`, label: `Stok sayımı · ${monthLabel(month)}`, scope: "month" } : null;
+  if (key.startsWith("expense:")) return { href: `/panel/harcamalar?ay=${month}`, label: soz.linkHarcamalar(monthLabel(month)), scope: "month" };
+  if (key === "stock:closing") return notFuture(month) ? { href: `/panel/sayim?ay=${month}`, label: soz.linkSayim(monthLabel(month)), scope: "month" } : null;
   if (key === "stock:opening") {
     const prev = shiftMonth(month, -1);
-    return notFuture(prev) ? { href: `/panel/sayim?ay=${prev}`, label: `Stok sayımı · ${monthLabel(prev)}`, scope: "month" } : null;
+    return notFuture(prev) ? { href: `/panel/sayim?ay=${prev}`, label: soz.linkSayim(monthLabel(prev)), scope: "month" } : null;
   }
-  if (key === "revenue") return { href: `/panel/satislar?ay=${month}#m-pos`, label: `Satışlar · ${monthLabel(month)}`, scope: "month" };
-  if (key.startsWith("personnel:")) return { href: "/panel/personel", label: "Maaşlar", scope: "row" };
-  if (key.startsWith("fixed:")) return { href: "/panel/giderler", label: "Sabit giderler", scope: "row" };
+  if (key === "revenue") return { href: `/panel/satislar?ay=${month}#m-pos`, label: soz.linkSatislar(monthLabel(month)), scope: "month" };
+  if (key.startsWith("personnel:")) return { href: "/panel/personel", label: soz.linkMaaslar, scope: "row" };
+  if (key.startsWith("fixed:")) return { href: "/panel/giderler", label: soz.linkSabit, scope: "row" };
   return null;
 }
 

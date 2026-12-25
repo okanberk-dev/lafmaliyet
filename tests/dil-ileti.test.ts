@@ -19,6 +19,8 @@ const TURKCE_OZELLIK = new Set(["asistan-onerisi"]);
 
 /** Kaynaktan okunamayan ileti (`dosya ifade`) → metni nereden gelir. Kaynağı kataloglu ve kayıtlı olmalı */
 const DEGISKENLE: Record<string, string> = {
+  "src/server/actions/pnl.ts lock": "monthWriteLock: gelirGiderKural, iki dilli kaydeder",
+  "src/server/actions/pnl.ts refusal": "fixedCellRefusal: gelirGiderKural, iki dilli kaydeder",
   "src/server/cari/entries.ts till.error": "chooseTill: kararHata",
   "src/server/staff-requests/core.ts refusal": "reviewRefusal: REQUEST_TEXT",
   "src/server/actions/cash-requests.ts branchRefusal": "reviewBranchRefusal: istekHataMetin, KAPSAM_METINLERI",

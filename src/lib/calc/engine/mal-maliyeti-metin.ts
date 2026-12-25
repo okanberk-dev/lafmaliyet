@@ -43,7 +43,7 @@ export const malMaliyetiMetin = katalog("mal maliyeti", {
     dayanakRecete: (tuketim) => `usage by recipe (excl. waste) ${tuketim}`,
     odenmezMaliyeti: (tutar) => ` + estimated ingredient cost of no-charge items ${tutar}`,
     sube: (ad, dayanak, fire, odenmez) =>
-      `${ad}: by recipe, from the branch’s sales: ${dayanak} × (1 + ${fire}% waste)${odenmez}. Invoices and stock carried over belong to the whole business and aren’t split between branches; switch to All for the counted cost of goods.`,
+      `${ad}: by recipe, from the branch’s sales: ${dayanak} × (1 + ${fire}% waste)${odenmez}. Invoices and stock carried over belong to the whole business and aren’t split between branches; switch to All branches for the counted cost of goods.`,
     sayim: (acilis, alinan, kapanis) => `Counted: opening ${acilis} + bought ${alinan} − month-end count ${kapanis}.`,
     dagitim: (aralik, toplam, acilis, alinan, sonAy, kapanis, pay, devir) =>
       `Spread over the count period (estimate): ${aralik} total cost of goods ${toplam} (opening ${acilis} + bought ${alinan} − ${sonAy} count ${kapanis}), in proportion to each month’s usage by recipe; this month’s share is ${pay}.${devir}`,

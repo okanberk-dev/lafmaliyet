@@ -121,7 +121,7 @@ export const nakitOrtakMetin = katalog("nakit planı ortak", {
   en: {
     hafta: (i) => (i === 0 ? "This week" : i === 1 ? "Next week" : `Week ${i + 1}`),
     tahmini: "estimated",
-    firmaVergiNotu: "Tax and social security (SGK) payments are for the whole company: see them under All",
+    firmaVergiNotu: "Tax and social security (SGK) payments are for the whole company: see them under All branches",
     stopajli: (ad, brut, oran, odenen) => `${ad} ${brut} gross · ${oran}% withholding tax taken off the payment · paid ${odenen}`,
     cariTuru: { fatura: "waiting for the invoice", devir: "old debt", alim: "purchase without an invoice" },
     giderBitti: (ay, tutar) => `The fixed expense ended in ${ay}; the plan counts the ${tutar} on the reminder. If the payment has ended, turn it off in Payments`,
@@ -217,8 +217,8 @@ export const nakitOrtakMetin = katalog("nakit planı ortak", {
       `${firmaVergisi ? "Tax and SGK payments (whole company)" : "Taxes (VAT, withholding return, provisional and corporate tax, stamp duty; your accountant handles them, write the amount in Payments to see it in the plan)"}, payments in Monthly spending that aren’t entered every month (including the expense entries of supplier debts), yearly expenses${yillik ? ` (${yillik})` : ""}, investments and loans.`,
     subeAkisi: (ad) => `The branch’s cash flow · ${ad}`,
     subeAkisiGizli: (vergi) =>
-      `The branch’s sales estimate and till carry-over with the branch’s own payments, invoices, salaries and fixed expenses. Whole-business payments, invoices and debts without an invoice are under All (no amount or name is shown; you can switch to “Show with amounts” under My account › Branch view). ${vergi}. The balance is the company’s: see what is left with the money you have under All or in the Whole company view.`,
+      `The branch’s sales estimate and till carry-over with the branch’s own payments, invoices, salaries and fixed expenses. Whole-business payments, invoices and debts without an invoice are under All branches (no amount or name is shown; you can switch to “Show with amounts” under My account › Branch view). ${vergi}. The balance is the company’s: see what is left with the money you have under All branches or in the Whole company view.`,
     subeAkisiMetni: (vergi) =>
-      `The branch’s sales estimate and till carry-over with the branch’s own payments, invoices, salaries and fixed expenses. Whole-business payments and debts without an invoice are in the “Whole business” line of each week; they aren’t part of the branch’s flow. ${vergi}. The balance is the company’s: see what is left with the money you have under All or in the Whole company view.`,
+      `The branch’s sales estimate and till carry-over with the branch’s own payments, invoices, salaries and fixed expenses. Whole-business payments and debts without an invoice are in the “Whole business” line of each week; they aren’t part of the branch’s flow. ${vergi}. The balance is the company’s: see what is left with the money you have under All branches or in the Whole company view.`,
   },
 });

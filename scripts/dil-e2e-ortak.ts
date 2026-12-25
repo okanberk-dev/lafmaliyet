@@ -142,6 +142,7 @@ export async function magazaHazirla(sql: postgres.Sql, parola: string): Promise<
       branch_id: sube,
       ad: `${["Duvet Cover", "Pillow Case", "Bath Towel", "Table Runner"][i % 4]} ${i + 1}`,
       barkod: `20000000000${i}${i}`.slice(-12),
+      sku: `DVT-WHITE-200X220-${i + 1}`,
       grup_kodu: i < 4 ? "SET-A" : null,
       kategori_yolu: i % 2 ? "Bedroom > Bed Linen" : "Bathroom",
       satis_birimi: "adet",

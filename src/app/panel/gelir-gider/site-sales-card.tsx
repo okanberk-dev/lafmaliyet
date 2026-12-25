@@ -4,6 +4,7 @@ import { ExternalLink, Globe, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { tryAction, UNREACHABLE_TEXT, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -11,11 +12,12 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Select } from "@/components/ui/form";
 import { InfoTip } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { dateTimeTR, monthLabel, money, num, pct, tl } from "@/lib/format";
 import { monthKasa } from "@/lib/asilpos/kasa";
 import { kasaHal } from "@/lib/asilpos/kasa-adi";
 import { cn } from "@/lib/utils";
 import { refreshSiteSales } from "@/server/actions/site-sales";
+
+import { gelirGiderTablo } from "./tablo-metin";
 
 /** Bir ayın online satışı (KDV hariç, TL) ve kaydın bilgisi; sunucu sayfası hazırlar */
 export interface SiteSalesMonthView {
@@ -80,36 +82,39 @@ export interface SiteSalesCardData {
  * hariç); ModPOS cirosuna eklenmez, kâr / zarar ve oranlar ikisinin toplamıyla hesaplanır.
  */
 export function SiteSalesCard({ data }: { data: SiteSalesCardData }) {
+  const dil = useDil();
+  const soz = useMetin(gelirGiderTablo);
+  const { tarihSaat, monthLabel, money, num, pct, tl } = useBicim();
   const [pending, start] = useActionTransition();
   const [busyMonth, setBusyMonth] = useState<string | null>(null);
   const [pick, setPick] = useState(data.choices.find((m) => !data.months.some((x) => x.month === m)) ?? data.choices[0] ?? "");
 
   const health = !data.configured
-    ? { tone: "gray" as const, text: "Kurulmadı" }
+    ? { tone: "gray" as const, text: soz.kurulmadi }
     : data.lastError
-      ? { tone: "red" as const, text: "Son çekme hatalı" }
+      ? { tone: "red" as const, text: soz.sonCekmeHatali }
       : data.lastOkAt
-        ? { tone: "green" as const, text: "Bağlı" }
-        : { tone: "amber" as const, text: "Henüz çekilmedi" };
+        ? { tone: "green" as const, text: soz.bagli }
+        : { tone: "amber" as const, text: soz.henuzCekilmedi };
 
   // Ayın kasası: geçiş günü boşken her metin eski kasa der; sonra AsilPOS, geçiş ayında "kasada"
-  const headKasa = monthKasa(data.current, data.switchDay).both;
+  const headKasa = monthKasa(data.current, data.switchDay, undefined, dil).both;
   const tillIn = (month: string) => {
-    const k = monthKasa(month, data.switchDay);
-    return k.source === "gecis" ? "kasada" : kasaHal(k.short, "ta");
+    const k = monthKasa(month, data.switchDay, undefined, "tr"); // adını ve ekini kasaHal yazar
+    return k.source === "gecis" ? soz.kasada : kasaHal(k.short, "ta", false, dil);
   };
 
   function pull(months: string[]) {
     setBusyMonth(months.length === 1 ? months[0] : "*");
     start(async () => {
       // Bağlantı yoksa "Kaydedilemedi" denmez (kaydedilen bir şey yok); aynı ayı yeniden çekmek zararsız
-      const res = await tryAction(() => refreshSiteSales(months), { offline: UNREACHABLE_TEXT });
+      const res = await tryAction(() => refreshSiteSales(months), { offline: UNREACHABLE_TEXT }); // dil-sabit: bildirim sayfanın dilinde yazar
       setBusyMonth(null);
       if (!res) return;
-      if (!res.ok) return void toast.error("Siteden çekilemedi", { description: res.error, duration: 10_000 });
+      if (!res.ok) return void toast.error(soz.siteCekilemedi, { description: res.error, duration: 10_000 });
       const { ok, failed } = res.data;
-      if (failed.length) toast.warning(`${ok.join(", ")} çekildi`, { description: failed.map((f) => `${monthLabel(f.month)}: ${f.error}`).join(" · "), duration: 10_000 });
-      else toast.success("laffogato.net'ten çekildi", { description: ok.join(", ") });
+      if (failed.length) toast.warning(soz.cekildi(ok.join(", ")), { description: failed.map((f) => `${monthLabel(f.month)}: ${f.error}`).join(" · "), duration: 10_000 });
+      else toast.success(soz.siteCekildi, { description: ok.join(", ") });
     });
   }
 
@@ -117,8 +122,8 @@ export function SiteSalesCard({ data }: { data: SiteSalesCardData }) {
     <Card>
       <CardHeader
         icon={<Globe />}
-        title="laffogato.net online satışları"
-        description={`Uygulama ve web siparişleri, mağaza kolileri ve ön ödemeli karaoke; tabloda ayrı gelir satırları (KDV hariç). Kasadan (${headKasa}) geçmez; AYLIK CİRO'ya eklenmez ama kâra girer.`}
+        title={soz.siteBaslik}
+        description={soz.siteAciklama(headKasa)}
         meta={
           <Badge tone={health.tone} dot>
             {health.text}
@@ -127,7 +132,7 @@ export function SiteSalesCard({ data }: { data: SiteSalesCardData }) {
         actions={
           data.configured ? (
             <Button variant="secondary" size="sm" onClick={() => pull(data.refreshMonths)} disabled={pending}>
-              <RefreshCw size={14} className={cn(pending && busyMonth === "*" && "animate-spin")} aria-hidden="true" /> Siteden yenile
+              <RefreshCw size={14} className={cn(pending && busyMonth === "*" && "animate-spin")} aria-hidden="true" />{soz.siteYenile}
             </Button>
           ) : undefined
         }
@@ -137,9 +142,9 @@ export function SiteSalesCard({ data }: { data: SiteSalesCardData }) {
           <Notice
             tone="neutral"
             size="sm"
-            title="Site bağlantısı kurulmadı: online satış satırları görünmez"
+            title={soz.siteYok}
             tech={
-              <>Bağlantı karaoke ve menüyle aynı anahtarı kullanır: Vercel&apos;de iki projeye de aynı değerle KARAOKE_SYNC_SECRET ekleyin. Kurulana kadar tabloda online satır görünmez.</>
+              <>{soz.siteAnahtar}</>
             }
           />
         ) : (
@@ -152,74 +157,67 @@ export function SiteSalesCard({ data }: { data: SiteSalesCardData }) {
                     <div className="flex items-start justify-between gap-3">
                       <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pt-1 font-medium text-ink">
                         {monthLabel(m.month)}
-                        <Badge tone={m.closed ? "gray" : "blue"}>{m.closed ? "Ay kapandı" : "Ay sürüyor"}</Badge>
+                        <Badge tone={m.closed ? "gray" : "blue"}>{m.closed ? soz.ayKapandi : soz.aySuruyor}</Badge>
                       </p>
                       <div className="flex shrink-0 items-center gap-2">
                         <span className="text-base font-semibold text-ink tabular">{tl(m.total)}</span>
-                        <IconButton label={`${monthLabel(m.month)} online satışlarını siteden yenile`} onClick={() => pull([m.month])} disabled={pending}>
+                        <IconButton label={soz.ayYenile(monthLabel(m.month))} onClick={() => pull([m.month])} disabled={pending}>
                           <RefreshCw size={14} className={cn(pending && busyMonth === m.month && "animate-spin")} />
                         </IconButton>
                       </div>
                     </div>
                     <p className="mt-1 text-[13px] leading-5 text-ink-soft tabular">
-                      Kafe {tl(m.cafe)} <span className="text-ink-mute">({num(m.cafeOrders)} sipariş)</span> · Mağaza {tl(m.shop)}{" "}
-                      <span className="text-ink-mute">({num(m.shopOrders)})</span> · Karaoke {tl(m.karaoke)} <span className="text-ink-mute">({num(m.bookings)})</span>
+                      {soz.kafe(tl(m.cafe))}<span className="text-ink-mute">{soz.siparis(num(m.cafeOrders))}</span>{soz.magaza(tl(m.shop))}
+                      <span className="text-ink-mute">({num(m.shopOrders)})</span>{soz.karaoke(tl(m.karaoke))}<span className="text-ink-mute">({num(m.bookings)})</span>
                     </p>
                     {/* KDV dahil döküm: siteden gelen ham rakamlar (docs/SITE-SATIS.md › Kâr-zarar) */}
                     <p className="mt-0.5 text-xs leading-5 text-ink-mute tabular">
-                      KDV dahil ciro {money(m.net)}
-                      {m.gross !== m.net ? ` (${money(m.gross)} − iade ${money(m.refunded)})` : ""} · KDV {money(m.vat)}
-                      {m.discount ? ` · sitenin indirimi ${money(m.discount)}` : ""}
-                      {m.delivery ? ` · kargo ${money(m.delivery)}` : ""}
+                      {soz.kdvDahilDokum(money(m.net), m.gross !== m.net ? soz.iadeli(money(m.gross), money(m.refunded)) : "", money(m.vat), m.discount ? soz.indirim(money(m.discount)) : "", m.delivery ? soz.kargo(money(m.delivery)) : "")}
                     </p>
                     <p className="mt-0.5 text-xs leading-5 text-ink-mute">
-                      Çekildi {dateTimeTR(m.pulledAt)}
-                      {m.manualOrders ? ` · panelden elle girilen ${num(m.manualOrders)} sipariş (${money(m.manualNet)}, KDV dahil) ${tillIn(m.month)} olduğu için eklenmedi` : ""}
-                      {m.counterOrders ? ` · kasada ödenen ${num(m.counterOrders)} uygulama siparişi (${money(m.counterNet)}, KDV dahil) ${tillIn(m.month)} da çalındığı için eklenmedi` : ""}
-                      {m.refundPending ? ` · karaokede iadesi bekleyen ${money(m.refundPending)} (KDV dahil; geri ödenince tutardan düşer)` : ""}
-                      {m.unmapped ? ` · ${num(m.unmapped)} kafe satırı panel ürününe bağlı değil (tutarlılıkta sayılmaz)` : ""}
+                      {soz.cekilmeZamani(tarihSaat(m.pulledAt), m.manualOrders ? soz.elleSiparis(num(m.manualOrders), money(m.manualNet), tillIn(m.month)) : "", m.counterOrders ? soz.kasadaOdenen(num(m.counterOrders), money(m.counterNet), tillIn(m.month)) : "", m.refundPending ? soz.iadeBekleyen(money(m.refundPending)) : "", m.unmapped ? soz.bagliDegil(num(m.unmapped)) : "")}
                     </p>
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="rounded-card bg-surface px-4 py-3 text-[13px] text-ink-mute ring-1 ring-line">
-                Bu yıl için henüz çekilmedi. Her sabah bu ay ve önceki iki ay (geç gelen iadeler) kendiliğinden çekilir; şimdi çekmek için Siteden yenile.
+                {soz.yilCekilmedi}
               </p>
             )}
             {data.choices.length ? (
               <div className="flex flex-wrap items-center gap-2">
                 <label htmlFor="site-sales-month" className="text-[13px] text-ink-mute">
-                  Başka bir ay
+                  {soz.baskaAy}
                 </label>
                 <Select id="site-sales-month" value={pick} onChange={(e) => setPick(e.target.value)} className="w-auto">
                   {data.choices.map((m) => (
                     <option key={m} value={m}>
                       {monthLabel(m)}
-                      {data.months.some((x) => x.month === m) ? "" : " (çekilmedi)"}
+                      {data.months.some((x) => x.month === m) ? "" : soz.cekilmedi}
                     </option>
                   ))}
                 </Select>
                 <Button variant="secondary" size="sm" onClick={() => pick && pull([pick])} disabled={pending || !pick}>
-                  Siteden çek
+                  {soz.siteCek}
                 </Button>
               </div>
             ) : null}
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-ink-mute">
               <span>
-                KDV hariç = net − KDV − oranı saklı olmayan siparişlerin ayın KDV&apos;si (bu ay %{num(data.kdvRate * 100, 2)}){" "}
+                {soz.kdvHesabi(num(data.kdvRate * 100, 2))}
                 <InfoTip
-                  text={`Site her siparişin satıldığı oranı saklar; 17 Ekim 2026 öncesi siparişlerde oran yoktur, panel onları siparişin ayında Ayarlar'da geçerli KDV oranıyla ayırır (bu ay ${pct(data.kdvRate, 0)}; karaoke rezervasyonları hizmet oranıyla, bu ay ${pct(data.serviceKdvRate, 0)}). Ödül kuponuyla bedava verilen içeceğin KDV'si tam fiyattan doğar: o ay KDV hariç gelir eksi çıkabilir.`}
+                  text={soz.kdvBilgi(pct(data.kdvRate, 0), pct(data.serviceKdvRate, 0))}
                 />
               </span>
-              <span>Son çekme {data.lastPullAt ? dateTimeTR(data.lastPullAt) : "—"}</span>
+              <span>{soz.sonCekme(data.lastPullAt ? tarihSaat(data.lastPullAt) : "—")}</span>
               <a
                 href={data.sitePanelUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink"
               >
-                laffogato.net paneli <ExternalLink size={13} aria-hidden="true" />
+                {soz.sitePaneli}<ExternalLink size={13} aria-hidden="true" />
               </a>
             </p>
           </>

@@ -306,7 +306,7 @@ export const sesHata = katalog("sesli asistan hataları", {
       tutarYok: "The amount couldn’t be read: type it in the preview.",
       kategoriYok: "Choose an expense category.",
       denemeNotu: (sube) => `Trial mode: the record is written only to the trial branch (${sube}).`,
-      denemeFarkli: (sube, ayni) => `In trial mode the record is written only to the trial branch (${sube}); choose ${ayni} or All in the branch picker at the top.`,
+      denemeFarkli: (sube, ayni) => `In trial mode the record is written only to the trial branch (${sube}); choose ${ayni} or All branches in the branch picker at the top.`,
     },
   },
 });

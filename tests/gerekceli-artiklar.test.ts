@@ -36,21 +36,20 @@ before(async () => {
 
 test("PN13: Kaçak raporunun iskeleti şubeyi bilmez: ortak açıklama, kafenin 'TL olarak'ı ve 'Nasıl çalışır?'u yok; içerik başlığı aynı", () => {
   const src = read("src/app/panel/raporlar/kacak/page.tsx");
-  const fallback = src.slice(src.indexOf("fallback={"), src.indexOf("<LeakContent"));
-  assert.match(fallback, /description=\{DESCRIPTION_YUKLENIYOR\}/);
+  const fallback = src.slice(src.indexOf("fallback={", src.indexOf("function DilliSayfa(")), src.indexOf("<LeakContent"));
+  const ortak = "Şubenin ay sonu sayımıyla beklenen stok arasındaki fark.";
+  assert.ok(fallback.includes(`description="${ortak}"`));
+  assert.match(src.slice(0, src.indexOf("function DilliSayfa(")), /<Suspense fallback=\{<PageSkeleton rows=\{10\} \/>\}>/, "dil okunurken başlıksız iskelet");
   assert.match(fallback, /role="admin" yukleniyor \/>/, "sekmelerin yerinde iskelet (mağazanın sekmeleri kafeninkinden az)");
   assert.match(read("src/app/panel/raporlar/header.tsx"), /tabs=\{yukleniyor \? <SectionTabsSkeleton \/> : <SectionTabs section="raporlar" current=\{path\} role=\{role\} tip=\{tip\} para=\{para\} dil=\{dil\} \/>\}/);
-  assert.doesNotMatch(fallback, /description=\{DESCRIPTION\}|more=/, "iskelette kafenin açıklaması ve uzun metni yok");
-  const ortak = /const DESCRIPTION_YUKLENIYOR = "([^"]+)";/.exec(src)?.[1] ?? "";
-  assert.equal(ortak, "Şubenin ay sonu sayımıyla beklenen stok arasındaki fark.");
+  assert.doesNotMatch(fallback, /TL olarak|more=/, "iskelette kafenin açıklaması ve uzun metni yok");
   assert.doesNotMatch(ortak, /\bTL\b|₺|tahmini|para birimi/i, "kafeye de mağazaya da özgü söz yok");
   // İçerik: kafenin açıklaması ve uzun metni bugünkü gibi (bayt aynılığı tests/kacak-magaza-db.test.ts)
-  assert.match(src, /const DESCRIPTION = "Şubenin ay sonu sayımıyla tahmini stok arasındaki fark, TL olarak\.";/);
-  assert.equal((src.match(/description=\{DESCRIPTION\} more=\{MORE\}/g) ?? []).length, 1, "içerik başlığı kafenin metniyle");
+  assert.equal((src.match(/description="Şubenin ay sonu sayımıyla tahmini stok arasındaki fark, TL olarak\." more="Tahmini stok: önceki ay sonu sayımı \+/g) ?? []).length, 1, "içerik başlığı kafenin metniyle");
   // Kapalı kart (yalnız Türk lirası olmayan kafede): kafenin "TL"li açıklaması ve uzun metni yok, sekmeler tiple ve parayla
   const kapali = src.slice(src.indexOf("if (kapali) {"), src.indexOf("const sp = await searchParams;"));
-  assert.match(kapali, /description=\{DESCRIPTION_YUKLENIYOR\} role="admin" tip=\{await seciliSubeTipi\(\)\} para=\{await seciliParaBirimi\(\)\}/);
-  assert.doesNotMatch(kapali, /description=\{DESCRIPTION\}|more=/);
+  assert.match(kapali, /description="Şubenin ay sonu sayımıyla beklenen stok arasındaki fark\." role="admin" tip=\{await seciliSubeTipi\(\)\} para=\{await seciliParaBirimi\(\)\}/);
+  assert.doesNotMatch(kapali, /TL olarak|more=/);
 });
 
 // ---------------------------------------------------------------- P3: Zayi ve Tahmini stok'un sekme iskeleti

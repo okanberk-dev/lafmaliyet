@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { cashByPerson, dayAssociation, MIN_DAYS, recountByPerson, staffPersonKey, wasteByPerson, type LossCashReport, type LossCount, type LossDay } from "../src/lib/kayip-onleme";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const ali = { key: "u:1", name: "Ali" };
@@ -137,7 +138,7 @@ test("AsilPOS'un çalışan kimliği kişinin anahtarına: hesap, Vardiya adı, 
 });
 
 test("ekran ve yükleyici: yalnız yönetici; AsilPOS'un göndermediği alanlar yazılı; otomatik rapor kişiye yazılmaz", () => {
-  const page = read("src/app/panel/raporlar/kayip/page.tsx");
+  const page = turkceKaynak("src/app/panel/raporlar/kayip/page.tsx");
   assert.match(page, /await requireAdmin\((?:"\w+")?\)/);
   for (const what of ["iptali yapan", "indirimi yapan", "ikramı ve ödenmezi veren", "AsilPOS'ta kasayı sayan"]) assert.ok(page.includes(what), what);
   assert.match(page, /Eski kasa günleri de iptal göndermez/);

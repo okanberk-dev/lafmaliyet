@@ -10,6 +10,6 @@ export const paraMetin = katalog("para", {
   en: {
     kesirsizTutar: "This branch’s currency has no decimals: enter a whole amount",
     baskaParaKaydi: "This record is kept in another currency; the amount can’t be entered here. To enter it, choose the record’s branch in the branch selector.",
-    yabanciIsletmeGeneli: "Business-wide records are kept in Turkish lira and can’t be entered at this branch. To enter one, choose All in the branch selector.",
+    yabanciIsletmeGeneli: "Business-wide records are kept in Turkish lira and can’t be entered at this branch. To enter one, choose All branches in the branch selector.",
   },
 });

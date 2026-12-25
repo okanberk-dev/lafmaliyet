@@ -11,12 +11,13 @@ import { z } from "zod";
 import { zMetin } from "./dil/hata";
 import { karaokeOrtakMetin } from "./karaoke/karaoke-ortak-metin";
 import { bugunOrtakMetin } from "./bugun-ortak-metin";
+import { gelirGiderKural } from "./gelir-gider-kural-metin";
 import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 import { ANA_PARA_BIRIMI, type IsTuru, type Sahiplik, type SubeDili } from "./sube-tipi";
 
 import type { Dil } from "@/lib/dil";
 import { kararHata } from "./karar-hata-metin";
-import { hataKaydet, ikiDilde } from "./dil/hata";
+import { dilli, hataKaydet, ikiDilde } from "./dil/hata";
 import { subeMetin } from "./sube-metin";
 
 /** Panelin varsayılan şubesi; şubesiz geçmiş veri bununla işaretlendi (migration 0054) */
@@ -752,7 +753,7 @@ export function mcpBranchScope(raw: string, known: readonly BranchRow[]): { scop
 
 /** Seçimin ekrandaki adı ("Tümü", "Marina") */
 export function branchScopeLabel(scope: BranchScope, known: readonly BranchRow[], dil: Dil = "tr"): string {
-  const tumu = dil === "en" ? "All" : "Tümü";
+  const tumu = dil === "en" ? "All branches" : "Tümü";
   if (tumuMu(scope)) return tumu;
   return known.find((b) => b.id === scope)?.name ?? tumu;
 }
@@ -814,17 +815,21 @@ export function monthTotalsLocked(scope: BranchScope, known: readonly BranchRow[
 }
 
 /** Kilitli ciro ve açık gün hücresinin açıklaması (monthTotalsLocked) */
-export const MONTH_TOTALS_LOCKED_TEXT = "Tümü'de şubelerin toplamı görünür: ciro ve açık günü yazmak için şube seçiciden şubeyi seçin.";
+export const MONTH_TOTALS_LOCKED_TEXT = zMetin(gelirGiderKural, (m) => m.ayToplamiKilitli);
 
 /**
  * Ay bilgisi (ciro, açık gün, ay notu) bu seçimde yazılamıyorsa nedeni: "Tümü"de birden çok kasa açıkken şubelerin
  * toplamıdır (`monthTotalsLocked`); online kanalın kasa satışı yoktur (ay "online" şubesine inmesin; sunucu da reddeder,
  * `formBranch(…, "sales")`). Yazılabiliyorsa null
  */
-export function monthWriteLock(scope: BranchScope, known: readonly BranchRow[]): string | null {
-  if (monthTotalsLocked(scope, known)) return MONTH_TOTALS_LOCKED_TEXT;
+export function monthWriteLock(scope: BranchScope, known: readonly BranchRow[], dil: Dil = "tr"): string | null {
+  if (monthTotalsLocked(scope, known)) return gelirGiderKural(dil).ayToplamiKilitli;
   const b = known.find((x) => x.id === scope);
-  if (b && b.kind !== "fiziksel") return `${b.name} kanalının kasa satışı yok: ciro, açık gün ve ay notu şubelerde yazılır; şube seçiciden şubeyi seçin.`;
+  if (b && b.kind !== "fiziksel") {
+    const ileti = dilli(gelirGiderKural, (m) => m.kanalKilitli(b.name));
+    hataKaydet(ileti);
+    return ileti[dil];
+  }
   return null;
 }
 
@@ -844,9 +849,9 @@ export function monthWriteBranch(scope: BranchScope, known: readonly BranchRow[]
  * ay satırına iniyordu (24 Kasım şube kapsamı). Yalnız birden çok kasa açıkken; tek şube seçiliyken ya da tek kasa varken
  * null (yazılan zaten gösterilen satırdır)
  */
-export function monthWriteNote(scope: BranchScope, known: readonly BranchRow[]): string | null {
+export function monthWriteNote(scope: BranchScope, known: readonly BranchRow[], dil: Dil = "tr"): string | null {
   if (!monthTotalsLocked(scope, known)) return null;
-  return "Tümü seçili: aylık ciro, açık gün ve ay notu şubelerin toplamıdır, burada yazılmaz; yazmak için şube seçiciden şubeyi seçin.";
+  return gelirGiderKural(dil).tumuNotu;
 }
 
 /**

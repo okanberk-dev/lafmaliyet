@@ -1,6 +1,7 @@
 import { paidWithholdingRate } from "../../bordro/stopaj";
 import { genelBakisHesapMetin } from "../../genel-bakis-hesap-metin";
 import type { FixedExpense, Month, Settings } from "../types";
+import { pnlMotorMetin } from "./pnl-motor-metin";
 import { daysInMonth } from "./yardimcilar";
 
 // ============================================================================
@@ -59,8 +60,7 @@ export function rentStopajOf(f: Pick<FixedExpense, "officialAmount" | "officialB
 }
 
 /** Resmi kiranın stopaj hücresinin çift sayım uyarısı */
-export const rentStopajTwinText = (name: string) =>
-  `"${name}" sabit gideri de sayılıyor: kira stopajı resmi kiradan bu satırda hesaplanır, aynı stopaj iki kez girer. Sabit gideri bitirin (Giderler › Sabit giderler). Tutar kendiliğinden değişmez.`;
+export const rentStopajTwinText = (name: string) => pnlMotorMetin.tr.stopajIkiz(name);
 
 /** Kira stopajının çift sayım uyarısının başlığı (Genel bakış) */
 export const RENT_STOPAJ_TWIN_TITLE = genelBakisHesapMetin.tr.stopajIkiKez;

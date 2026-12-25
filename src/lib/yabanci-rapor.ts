@@ -33,6 +33,7 @@ import { paraMetin } from "./para-metin";
 import type { PosCommission } from "./calc/engine";
 import { kararHata } from "./karar-hata-metin";
 import { ortakBicim } from "./dil/ortak-bicim";
+import { gelirGiderKural } from "./gelir-gider-kural-metin";
 import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 import { giderHata } from "./giderler-hata-metin";
 import { sumKurus } from "./money";
@@ -110,7 +111,7 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
       case "gelir-gider":
         return {
           title: m.karKayitliGiderlerleHesaplanir(yer),
-          text: `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}.${iade} Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${YABANCI_KAR_NOTU}${brut ? ` ${brutYeri}` : ""} Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. ${KART_KOMISYONU_YERI} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+          text: m.gelirGiderKdvBilinen(ad, kdv, iade, m.malStogununDegisimiVe, brut ? ` ${brutYeri}` : "", m.kartKomisyonuYeri),
         };
     }
   }
@@ -129,7 +130,7 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
     case "gelir-gider":
       return {
         title,
-        text: `Tutarlar ${ad} ile. Ciro KDV dahildir; KDV hariç ciro, mal maliyeti, personel (bordro), kira stopajı ve kâr / zarar Türkiye'nin vergi ve bordro kuralıyla hesaplandığı için bu şubede gösterilmez. ${KART_KOMISYONU_YERI} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+        text: m.gelirGiderKdvBilinmeyen(ad, m.kartKomisyonuYeri),
       };
   }
 }
@@ -162,7 +163,7 @@ export const IADE_CIRO_NOTU =
 
 /** Gelir-gider'in yabancı tablosunda net ciro satırının adı ve alt yazısı (Türkiye tablosunun IADE_NET_KEY satırı) */
 export const IADE_NET_ETIKETI = genelBakisHesapMetin.tr.netCiroKdvDahil;
-export const IADE_NET_ALT = "Aylık ciro − önceki günlerin fişinden yapılan iadeler (iadenin yapıldığı ayda)";
+export const IADE_NET_ALT = gelirGiderKural.tr.iadeNetAlt;
 
 /**
  * Satışlar'ın kart komisyonu notu (PN06): kartın komisyonu KDV'ye ve ürün kataloğuna bağlı değildir, ülkenin oranı bilinsin
@@ -170,12 +171,6 @@ export const IADE_NET_ALT = "Aylık ciro − önceki günlerin fişinden yapıla
  */
 export const KART_KOMISYONU_NOTU =
   "Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez.";
-
-/**
- * Gelir-gider notunda banka POS komisyonunun yeri (PN06): Türk kuralıyla gösterilmeyenlerden (bordro, stopaj) ayrı;
- * şubenin kendi kart komisyonu Satışlar'dadır ve kayıtlı giderlerle kâra girmez (P11'in tanımı)
- */
-export const KART_KOMISYONU_YERI = "Kart komisyonu Satışlar'da; kâra girmez.";
 
 /** Yabancı şubenin ayının kart komisyonu (PN06; yabanciKartKomisyonu) */
 export interface YabanciKartKomisyonu {
@@ -289,8 +284,7 @@ export const YABANCI_BRUT_EKRANDA =
  * lirasıdır, yabancı şubenin Gelir-gider'i salt okunurdur (P10a). Ekran "hazir" olduğu için para kapısı reddetmez; eylem
  * bu metinle reddeder
  */
-export const YABANCI_PNL_HUCRESI =
-  "Gelir-gider bu şubede salt okunur: elle yazılan tutarlar Türk lirasıyla, işletme geneli tutulur. Yazmak için şube seçiciden Türkiye şubesini ya da Tümü'yü seçin.";
+export const YABANCI_PNL_HUCRESI = zMetin(gelirGiderKural, (m) => m.yabanciHucre);
 
 /**
  * Kâr hedefi (saveProfitTarget) yabancı para birimli şubeye: hedef ay sonu tahminiyle karşılaştırılır, tahmin Türkiye'nin
@@ -334,7 +328,7 @@ export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: 
     case "kayip":
       return {
         title: m.zayiVeIkraminMaliyeti(yer),
-        text: `Kasa farkı, kör sayım, ikram ve indirim ${ad} ile, şubenin kasa raporlarından. Zayi ve ikram kayıtlarının malzeme maliyeti Türk lirası reçetelerle hesaplandığı için bu şubede gösterilmez; kayıt sayısı kalır.`,
+        text: m.kasaFarkiKorSayim(ad),
       };
   }
 }
@@ -363,5 +357,4 @@ export const YABANCI_GIDER_ALANI = zMetin(giderHata, (m) => m.turkiyeVergiAlanla
  * hücreler şubesiz ve Türk lirasıdır (pnl_entries), yabancı şubenin sabit gideri şilinle. Tuzla ya da "Tümü" seçiliyken
  * de yazılmaz (yazılan lira, o şube seçiliyken şilin diye sayılırdı); yabancı şube seçiliyken Gelir-gider zaten salt okunur
  */
-export const YABANCI_SABIT_HUCRESI =
-  "Bu sabit gider Türk lirası dışında bir para biriminde tutuluyor; Gelir-gider'de elle tutar yazılmaz. Tutarı Sabit giderler'de, şube seçiciden giderin şubesini seçerek düzeltin.";
+export const YABANCI_SABIT_HUCRESI = zMetin(gelirGiderKural, (m) => m.yabanciSabitHucre);

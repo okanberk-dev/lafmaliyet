@@ -114,7 +114,7 @@ export const tahminiMetin = katalog("tahmini", {
       asilposKasaGecmisGunler: (x) => `${x}. In AsilPOS, press Send on that day’s Z report under Till › Past days.`,
       onlineSiparislerAlinmadi: (x) => `Online orders not imported: ${x}`,
       oAylarinKasadanGecmeyen: "Online orders of those months that didn’t go through the till were not deducted; the stock looks higher than it is.",
-      gunlukIsBuAyi: (x) => `The daily job takes this month and the two months before from laffogato.net every morning; Refresh from site in Income & expenses does too.${x}`,
+      gunlukIsBuAyi: (x) => `The daily job takes this month and the two months before from laffogato.net every morning; Refresh from the website in Income & expenses does too.${x}`,
       sonDeneme: (lastError) => ` Last attempt: ${lastError}`,
       satirTuketimeGirmedi: (skipped) => `${skipped} ${Number(skipped) === 1 ? "row was" : "rows were"} not counted as used`,
       uruneBagliOlmayanYa: "Not linked to a product, or the recipe is empty: no ingredients were deducted and the stock looks too high.",

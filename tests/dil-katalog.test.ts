@@ -6,7 +6,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { kabukMetin } from "../src/components/panel/kabuk-metin";
 import { navMetin } from "../src/components/panel/nav-metin";
+import { ALL_BRANCHES, branchScopeLabel } from "../src/lib/branches";
 import { cozHata, dilli, hataKaydet, zMetin } from "../src/lib/dil/hata";
 import { katalog, katalogAdi, katalogMu } from "../src/lib/dil/katalog";
 import { INGILIZCEDE_DE_VAR, KORUNAN_TERIMLER, MARKALAR, turkceKalanlar } from "../src/lib/dil/terimler";
@@ -109,6 +111,20 @@ test("sözlük: rol, ödenmez ve ekran adları her katalogda aynı", async () =>
   assert.deepEqual([...new Set(yanlis)], []);
 });
 
+/** Şube seçicideki seçeneği anan cümle: "Tümü'yü seçin", "under All". Süzgecin "Tümü"sü ve sütun başlığı tek başına "All" kalır */
+const SECIMI_ANAN = /\b(?:[Uu]nder|[Ss]elect|[Cc]hoose|[Ss]how|[Ww]ith|to|or|in|of|for|match|the) All\b(?! branches)|^\W*All(?:’s| is| shows|:)|, All\)/;
+
+test("şube seçicinin seçeneği cümlede seçicideki adıyla: All branches", async () => {
+  assert.equal(kabukMetin.en.sube.tumu, "All branches");
+  assert.equal(branchScopeLabel(ALL_BRANCHES, [], "en"), kabukMetin.en.sube.tumu);
+  const yanlis = (await kataloglar()).flatMap(({ ad, katalog: k }) =>
+    ciftleri(k.tr, k.en)
+      .filter(({ tr, en }) => /Tümü/.test(tr) && !/status filter/.test(en) && SECIMI_ANAN.test(en))
+      .map(({ yol, en }) => `${ad}.${yol}: ${en.slice(0, 120)}`),
+  );
+  assert.deepEqual([...new Set(yanlis)], []);
+});
+
 test("Onaylar: kafenin kapalı olduğu gün ile işlemi bitmiş gün ayrı sözle; gelmeyen gün sonu 'kapatılmadı' değil", () => {
   const { kapaliGun2, kapanmisGun, kilitliGun, asilposUnBuGun } = onayKasaMetin("en");
   assert.equal(new Set([kapaliGun2, kapanmisGun, kilitliGun]).size, 3);
@@ -181,6 +197,16 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   "ayBilgisiMetin.baslik()",
   // Ayın gün sayısı (28 ile 31 arası)
   "ayBilgisiMetin.enFazla()",
+  // Yılın giderleri, ayın gün sayısı ve notun sınırı
+  "gelirGiderMetin.yilGiderleri()",
+  "gelirGiderMetin.yilGiderler()",
+  "gelirGiderTablo.enFazlaGun()",
+  "gelirGiderTablo.ayGunCeker()",
+  "gelirGiderKural.notUzun()",
+  "gelirGiderKural.enFazlaGun()",
+  // Değişken para biriminin adı
+  "genelBakisHesapMetin.gelirGiderKdvBilinen()",
+  "genelBakisHesapMetin.gelirGiderKdvBilinmeyen()",
   "ayBilgisiMetin.devamEden()",
   "ayBilgisiMetin.ceker()",
   // En az iki günde çizilir

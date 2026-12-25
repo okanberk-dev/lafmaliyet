@@ -328,7 +328,7 @@ test("şube başına: tahmin sabit bir şubeye bağlı değil; okuyucu verilen �
   // Sayfa, Kaçak raporu ve asistan aynı metni söyler; şube sorulacaksa seçici gelir
   assert.match(read("src/app/panel/sayim/tahmini/page.tsx"), /<BranchChooser/);
   assert.match(read("src/app/panel/raporlar/kacak/page.tsx"), /<BranchChooser/);
-  assert.match(read("src/app/panel/raporlar/kacak/page.tsx"), /title=\{STOCK_ESTIMATE_OTHER_BRANCH\}/);
+  assert.match(read("src/app/panel/raporlar/kacak/page.tsx"), /title=\{stockEstimateOtherBranch\(\)\}/);
 });
 
 test("şube başına hesap: gün sonu ve zayi günleri şubenin anahtarıyla; aynı girdi iki şubede aynı sonucu verir", () => {

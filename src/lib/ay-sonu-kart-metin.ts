@@ -205,7 +205,7 @@ export const aySonuKartMetin = katalog("ay sonu kartı", {
     parttimePlan: "The rest of the month isn’t planned in Shifts",
     parttimePlanAlt: "Part-time pay counts only the planned days.",
     isletmeGeneli: "Business-wide expenses aren’t part of this branch’s figures",
-    isletmeGeneliAlt: (tutar) => `${tutar} this month; counted once under All.`,
+    isletmeGeneliAlt: (tutar) => `${tutar} this month; counted once under All branches.`,
     erkenAlt: (n) => `The estimate needs at least ${cogul(n, "till day", "till days")} (the opening day doesn’t count). So far and break-even are still shown.`,
     oranYokAlt: "Needs at least 7 open days this month, or last month’s Income & expenses.",
     urunler: "Products",

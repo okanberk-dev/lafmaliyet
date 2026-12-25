@@ -599,7 +599,7 @@ export const odemelerMetin = katalog("ödemeler", {
     siradakiTekrarlar: "Next repeats",
     siradakiTekrarOncekiDonem: "Next repeat; it joins the list when the previous period is marked as paid.",
     isletmeGeneliOdemelerFaturalar: "Payments, invoices and debts without an invoice of the whole business aren’t in this branch’s list or totals.",
-    tumuNdeGorun: "See them under All",
+    tumuNdeGorun: "See them under All branches",
     buSubeninListesindeDegiller: "They aren’t in this branch’s list.",
     faturalarDaSubesiniSecin: "Choose the branch under Invoices",
     isletmeGeneliFaturasizBorc: (n, sharedTotal) => `Whole business · ${cogul(n, "debt", "debts")} without an invoice · ${sharedTotal}`,

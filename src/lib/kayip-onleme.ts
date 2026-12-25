@@ -18,6 +18,8 @@
 // değerlerinin standart sapmasından büyükse.
 
 import { CASH_TOLERANCE } from "./cash-report";
+import type { Dil } from "./dil";
+import { raporSatirMetin } from "./rapor-satir-metin";
 
 /** Sapma için iki tarafta da en az bu kadar gün */
 export const MIN_DAYS = 3;
@@ -50,12 +52,8 @@ export interface LossWasteEntry {
 /** Ölçülen günlük değerler */
 export type LossMetric = "cashDiff" | "iptal" | "ikram" | "discount";
 
-export const LOSS_METRIC_LABEL: Record<LossMetric, string> = {
-  cashDiff: "Kasa farkı",
-  iptal: "İptal",
-  ikram: "İkram / ödenmez",
-  discount: "İndirim",
-};
+/** Ölçünün adı kişinin dilinde; `cumleIci`: küçük harfle */
+export const kayipOlcusu = (m: LossMetric, dil: Dil, cumleIci = false): string => raporSatirMetin(dil)[cumleIci ? "olcuIc" : "olcu"][m];
 
 /** Kötü yön: kasa farkında eksi (eksik), ötekilerde artı */
 const WORSE: Record<LossMetric, -1 | 1> = { cashDiff: -1, iptal: 1, ikram: 1, discount: 1 };

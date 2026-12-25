@@ -6,7 +6,9 @@
  * serbesttir; motor eski değerleri saymaya devam eder (engine.ts pnlMonth).
  */
 
-import { monthLabel } from "./format";
+import { bicim } from "./dil/bicim";
+import { hataKaydet, ikiDilde, zMetin } from "./dil/hata";
+import { gelirGiderKural } from "./gelir-gider-kural-metin";
 
 /** Sabit gider ve stopaj satırının anahtarı: "fixed:12", "stopaj:12" */
 const FIXED_KEY = /^(fixed|stopaj):(\d+)$/;
@@ -18,7 +20,7 @@ export function fixedIdOfKey(key: string): number | null {
 }
 
 /**
- * Hücreye yazmanın reddi (Türkçe neden) ya da null. `item`: anahtarın sabit gideri (silinmişse null); `hasEntry`: o ay o
+ * Hücreye yazmanın reddi (Türkçe neden; İngilizcesi kayıt defterinde) ya da null. `item`: anahtarın sabit gideri (silinmişse null); `hasEntry`: o ay o
  * satırda kayıtlı elle giriş var; `amount` null ise silme (her zaman serbest)
  */
 export function fixedCellRefusal(i: {
@@ -29,9 +31,10 @@ export function fixedCellRefusal(i: {
   amount: number | null;
 }): string | null {
   if (fixedIdOfKey(i.key) === null || i.amount === null || i.hasEntry) return null;
-  if (!i.item) return "Bu sabit gider silinmiş: yeni tutar yazılmaz. Bu ayın gideri başka bir kalemse Sabit giderler'e ya da Aylık harcamalar'a ekleyin.";
-  if (i.item.endMonth && i.month > i.item.endMonth) {
-    return `${i.item.name} ${monthLabel(i.item.endMonth)} sonunda bitti: ${monthLabel(i.month)} için yeni tutar yazılmaz. Gider sürüyorsa Sabit giderler'de bitişini kaldırın; bu ay tek seferlik bir ödemeyse Aylık harcamalar'a yazın.`;
+  if (!i.item) return zMetin(gelirGiderKural, (m) => m.kalemSilinmis);
+  const { name, endMonth } = i.item;
+  if (endMonth && i.month > endMonth) {
+    return hataKaydet(ikiDilde((dil) => gelirGiderKural(dil).kalemBitti(name, bicim(dil).monthLabel(endMonth), bicim(dil).monthLabel(i.month))));
   }
   return null;
 }
@@ -41,4 +44,4 @@ export function fixedCellRefusal(i: {
  * ve stopaj satırı; engine.ts pnlValue `outOfRange`) salt okunurdur: ipucu. Önceden yazılmış tutar (overridden) düzenlenir
  * ve silinir
  */
-export const FIXED_LOCKED_CELL_TEXT = "Kalem bu ayda geçerli değil (Sabit giderler'deki başlangıç / bitiş ayı ya da kalem silinmiş): yeni tutar yazılmaz.";
+export const FIXED_LOCKED_CELL_TEXT = gelirGiderKural.tr.kilitliHucre;

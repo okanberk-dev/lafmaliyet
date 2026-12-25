@@ -2,6 +2,7 @@ import { ShieldAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
@@ -13,10 +14,13 @@ import { Notice } from "@/components/ui/notice";
 import { SegmentedLinks } from "@/components/ui/segmented";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { Terim } from "@/components/ui/terim";
-import { CHANNEL_NO_TILL, selectedChannel } from "@/lib/branches";
+import { selectedChannel } from "@/lib/branches";
+import { bugunOrtakMetin } from "@/lib/bugun-ortak-metin";
 import { businessDate } from "@/lib/cash-report";
-import { dateTR, num, pct, type ParaBicimi } from "@/lib/format";
-import { LOSS_METRIC_LABEL, MIN_DAYS, type LossMetric, type MetricCompare } from "@/lib/kayip-onleme";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim, paraDilde } from "@/lib/dil/ortak-bicim";
+import type { ParaBicimi } from "@/lib/format";
+import { kayipOlcusu, MIN_DAYS, type LossMetric, type MetricCompare } from "@/lib/kayip-onleme";
 import { shiftMonth } from "@/lib/reminders";
 import { COMPARE_SPANS, spanParam } from "@/lib/sube-karsilastirma";
 import { cn } from "@/lib/utils";
@@ -26,41 +30,52 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { monthParam } from "@/server/data/dataset";
 import { loadLossSummary, type LossData } from "@/server/data/kayip-onleme";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { seciliSubeTipi } from "@/server/ekran-tipi";
 import { seciliPara } from "@/server/para";
 
 import { ReportHeader } from "../header";
+import { kayipMetin } from "./kayip-metin";
 
-export const metadata: Metadata = { title: "Kayıp önleme" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => kayipMetin(dil).kayipOnleme);
 
 const PATH = "/panel/raporlar/kayip";
-const TITLE = "Kayıp önleme";
-const DESCRIPTION = "Kasa farkı, iptal, ikram ve indirimin kişiye göre sapması.";
-const MORE =
-  "Kasa farkı kasayı sayana, kör sayım değişikliği değiştirene, zayi ve ikram kaydı girene yazılır. İptal, ikram ve indirimi kimin yaptığını AsilPOS göndermez: kişinin çalıştığı günlerin ortalaması çalışmadığı günlerle karşılaştırılır. Kişiye yazılmaz, tek başına kanıt değildir; aynı gün çalışanların hepsi aynı sapmayı alır.";
 
 /** AsilPOS'tan gelmeyen alanlar (ekranda ve raporda açıkça) */
-const NOT_FROM_ASILPOS = [
-  "iptali yapan",
-  "ikramı ve ödenmezi veren (ödenmezde yalnız kişinin türü gelir: personel, müşteri, patron)",
-  "indirimi yapan",
-  "AsilPOS'ta kasayı sayan (AsilPOS'un kendiliğinden yazdığı kasa raporlarında kişi yok; vardiya devri sayımlarında da)",
+const asilposGondermez = (soz: typeof kayipMetin.tr) => [
+  soz.iptaliYapan,
+  soz.ikramiVeOdenmeziVeren,
+  soz.indirimiYapan,
+  soz.asilposTaKasayiSayan,
 ];
 
 const PICKER_MONTHS = 24;
 const METRICS: LossMetric[] = ["cashDiff", "iptal", "ikram", "discount"];
 
-export default function LossPage({ searchParams }: PageProps<"/panel/raporlar/kayip">) {
+export default function LossPage(props: PageProps<"/panel/raporlar/kayip">) {
+  return (
+    <Suspense fallback={<PageSkeleton rows={12} />}>
+      <DilKoku>
+        <DilliSayfa {...props} />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa({ searchParams }: PageProps<"/panel/raporlar/kayip">) {
+  const dil = await istekDili();
+  const soz = kayipMetin(dil);
   return (
     <Suspense
       fallback={
         <>
-          <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={<MonthPickerSkeleton />} role="admin" />
+          <ReportHeader path={PATH} title={soz.kayipOnleme} description={soz.kayipAciklama} more={soz.kayipNasil} actions={<MonthPickerSkeleton />} role="admin" dil={dil} />
           <PageSkeleton rows={12} />
         </>
       }
     >
-      <EkranKapisi path="/panel/raporlar/kayip" baslik={<PageHeader path={PATH} title={TITLE} description={DESCRIPTION} />}>
+      <EkranKapisi path="/panel/raporlar/kayip" baslik={<PageHeader path={PATH} title={soz.kayipOnleme} description={soz.kayipAciklama} dil={dil} />}>
         <LossContent searchParams={searchParams} />
       </EkranKapisi>
     </Suspense>
@@ -69,6 +84,9 @@ export default function LossPage({ searchParams }: PageProps<"/panel/raporlar/ka
 
 async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/raporlar/kayip">["searchParams"] }) {
   await requireAdmin("sube");
+  const dil = await istekDili();
+  const soz = kayipMetin(dil);
+  const { tarih } = ortakBicim(dil);
   // Seçili şubenin tipi (KP-10): sekmelerin para sınıfına girer (PN13: yabancı para birimli mağazada Kaçak raporu sekmesi var)
   const tip = await seciliSubeTipi();
   const sp = await searchParams;
@@ -79,20 +97,20 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
   const data = await loadLossSummary(last, span);
   // Seçili şubenin para birimi (P10b): kasa farkı, kör sayım, ikram ve indirim şubenin kasasından, onun para biriminde.
   // Yabancı para birimli şubede zayi ve ikramın malzeme maliyeti (Türk lirası reçete) çizilmez, kayıt sayısı kalır
-  const para = await seciliPara();
+  const para = paraDilde(await seciliPara(), dil);
   const yabanci = yabanciParada(para.birim);
   const months = Array.from({ length: PICKER_MONTHS }, (_, i) => shiftMonth(current, i - PICKER_MONTHS + 1));
   const actions = (
     <>
       <SegmentedLinks
-        label="Dönem"
+        label={soz.donem}
         value={String(span)}
-        options={COMPARE_SPANS.map((n) => ({ value: String(n), label: n === 1 ? "1 ay" : `${n} ay`, href: `${PATH}?ay=${last}&sure=${n}` }))}
+        options={COMPARE_SPANS.map((n) => ({ value: String(n), label: n === 1 ? soz.birAy : soz.ayAdet(n), href: `${PATH}?ay=${last}&sure=${n}` }))}
       />
       <MonthPicker months={months} value={last} />
     </>
   );
-  const header = <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} para={para.birim} toplam={<ToplamdaYok path={PATH} />} />;
+  const header = <ReportHeader path={PATH} title={soz.kayipOnleme} description={soz.kayipAciklama} more={soz.kayipNasil} actions={actions} role="admin" tip={tip} para={para.birim} toplam={<ToplamdaYok path={PATH} dil={dil} />} dil={dil} />;
   if (!data) {
     // Online kanal seçiliyken kanalın kasası yok (şube ayrımı): rapor şubelerin
     const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
@@ -101,31 +119,30 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
       <>
         {header}
         {channel ? (
-          <EmptyState icon={<ShieldAlert />} title={CHANNEL_NO_TILL} description="Kayıp önleme şubelerin kasa raporlarından ve AsilPOS'tan; soldan bir şube ya da Tümü'nü seçin." />
+          <EmptyState icon={<ShieldAlert />} title={bugunOrtakMetin(dil).kanalKasasiYok} description={soz.kayipOnlemeSubelerinKasa} />
         ) : (
-          <EmptyState icon={<ShieldAlert />} title="Açık şube yok" description="Ayarlar › Şubeler'de açık bir fiziksel şube olmalı." />
+          <EmptyState icon={<ShieldAlert />} title={soz.acikSubeYok} description={soz.acikSubeAciklama} />
         )}
       </>
     );
   }
   const nameOf = (id: string) => data.branches.find((b) => b.id === id)?.name ?? id;
-  const note = yabanci ? yabanciKayitNotu("kayip", subeYeri(await currentBranchScope(), await listBranches()), para.birim) : null;
+  const note = yabanci ? yabanciKayitNotu("kayip", subeYeri(await currentBranchScope(), await listBranches(), dil), para.birim, dil) : null;
   return (
     <>
       {header}
       <p className="-mt-2 mb-4 text-xs text-pretty text-ink-mute" role="note">
-        {dateTR(data.from)} – {dateTR(data.to)} · {data.branches.map((b) => b.name).join(", ")}
+        {tarih(data.from)} – {tarih(data.to)} · {data.branches.map((b) => b.name).join(", ")}
       </p>
-      <Notice tone="neutral" size="sm" className="mb-6" title="AsilPOS'tan gelmeyenler: kişiye yazılamaz">
-        AsilPOS şunları göndermiyor: {NOT_FROM_ASILPOS.join("; ")}.{data.modpos ? " Eski kasa günleri de iptal göndermez." : ""} Bunlar aşağıda kişinin
-        çalıştığı günlerle karşılaştırılır.
+      <Notice tone="neutral" size="sm" className="mb-6" title={soz.asilposTanGelmeyenlerKisiye}>
+        {soz.asilposSunlariGondermiyorBunlar(asilposGondermez(soz).join("; "), data.modpos ? soz.eskiKasaGunleriDe : "")}
       </Notice>
       {note ? <Notice tone="neutral" size="sm" className="mb-6" title={note.title} text={note.text} /> : null}
       <div className="space-y-6">
-        <CashCard data={data} nameOf={nameOf} para={para} />
-        {data.summary.recount.branches.length ? <RecountCard data={data} nameOf={nameOf} para={para} /> : null}
-        <WasteCard data={data} nameOf={nameOf} para={para} yabanci={yabanci} />
-        <DaysCard data={data} nameOf={nameOf} para={para} />
+        <CashCard data={data} nameOf={nameOf} para={para} dil={dil} />
+        {data.summary.recount.branches.length ? <RecountCard data={data} nameOf={nameOf} para={para} dil={dil} /> : null}
+        <WasteCard data={data} nameOf={nameOf} para={para} yabanci={yabanci} dil={dil} />
+        <DaysCard data={data} nameOf={nameOf} para={para} dil={dil} />
       </div>
     </>
   );
@@ -137,29 +154,31 @@ const signedOf =
   (v: number) =>
     `${v > 0 ? "+" : ""}${tl(v)}`;
 
-function CashCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi }) {
+function CashCard({ data, nameOf, para, dil }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi; dil: Dil }) {
+  const soz = kayipMetin(dil);
+  const { num } = ortakBicim(dil);
   const { rows, branches } = data.summary.cash;
   const { tl } = para;
   const signed = signedOf(para);
   return (
     <Card>
       <CardHeader
-        title="Kasa farkı · kasayı sayana göre"
-        description={`Kasa raporunun "Kasayı sayan"ı (eski raporda gönderen). Sapma: kişinin ortalaması − aynı şubede başkalarının saydığı raporların ortalaması (en az ${MIN_DAYS} rapor).`}
+        title={soz.kasaFarkiKasayiSayana}
+        description={soz.kasaRaporununKasayiSayan(MIN_DAYS)}
       />
       {rows.length ? (
         <TableWrap>
           <Table>
             <THead>
               <tr>
-                <TH sticky>Kişi</TH>
-                <TH>Şube</TH>
-                <TH numeric>Rapor</TH>
-                <TH numeric>Toplam fark</TH>
-                <TH numeric>Ortalama</TH>
-                <TH numeric>Eksik gün</TH>
-                <TH numeric>En büyük eksik</TH>
-                <TH numeric>Sapma</TH>
+                <TH sticky>{soz.kisi}</TH>
+                <TH>{soz.sube}</TH>
+                <TH numeric>{soz.rapor}</TH>
+                <TH numeric>{soz.toplamFark}</TH>
+                <TH numeric>{soz.ortalama}</TH>
+                <TH numeric>{soz.eksikGun}</TH>
+                <TH numeric>{soz.enBuyukEksik}</TH>
+                <TH numeric>{soz.sapma}</TH>
               </tr>
             </THead>
             <tbody>
@@ -169,7 +188,7 @@ function CashCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string)
                     {r.person.name}
                     {r.flag ? (
                       <Badge tone="red" className="ml-2">
-                        dikkat
+                        {soz.dikkat}
                       </Badge>
                     ) : null}
                   </TD>
@@ -184,7 +203,7 @@ function CashCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string)
                     {r.worst < 0 ? tl(r.worst) : "—"}
                   </TD>
                   <TD numeric className={cn("font-semibold", r.flag && "text-bad")}>
-                    {r.deviation === null ? <span className="font-normal text-ink-mute">az rapor</span> : signed(r.deviation)}
+                    {r.deviation === null ? <span className="font-normal text-ink-mute">{soz.azRapor}</span> : signed(r.deviation)}
                   </TD>
                 </TR>
               ))}
@@ -192,22 +211,23 @@ function CashCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string)
           </Table>
         </TableWrap>
       ) : (
-        <p className="px-5 pb-4 text-sm text-ink-mute">Bu dönemde kişisi belli kasa raporu yok.</p>
+        <p className="px-5 pb-4 text-sm text-ink-mute">{soz.buDonemdeKisisiBelli}</p>
       )}
       {branches.some((b) => b.unknown) ? (
         <p className="px-5 pb-4 text-xs text-pretty text-ink-mute">
-          {branches
+          {soz.buRaporlarAsagidaCalistigi(branches
             .filter((b) => b.unknown)
-            .map((b) => `${nameOf(b.branchId)}: ${num(b.unknown)} rapor AsilPOS'tan kendiliğinden yazıldı, kasayı sayan bilinmiyor (toplam fark ${signed(b.unknownTotal)})`)
-            .join(" · ")}
-          . Bu raporlar aşağıda çalıştığı günlere göre bölümünde sayılır.
+            .map((b) => soz.raporAsilposTanKendiliginden(nameOf(b.branchId), num(b.unknown), signed(b.unknownTotal)))
+            .join(" · "))}
         </p>
       ) : null}
     </Card>
   );
 }
 
-function RecountCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi }) {
+function RecountCard({ data, nameOf, para, dil }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi; dil: Dil }) {
+  const soz = kayipMetin(dil);
+  const { num } = ortakBicim(dil);
   const { rows, branches } = data.summary.recount;
   const signed = signedOf(para);
   return (
@@ -215,23 +235,23 @@ function RecountCard({ data, nameOf, para }: { data: LossData; nameOf: (id: stri
       <CardHeader
         title={
           <>
-            <Terim ad="kör sayım">Kör sayım</Terim> · sayımı sonradan değiştirene göre
+            {/* dil-sabit: sözlük anahtarı */}<Terim ad="kör sayım">{soz.korSayim}</Terim>{soz.sayimiSonradanDegistireneGore}
           </>
         }
-        description="Kör sayım açık şubede personel çekmecedeki nakdi önce sayıp kilitler, farkı sonra görür. Kilitten sonraki her değişiklik nedeniyle yazılır; kişi değişikliği yazandır. Değişiklik: yeni sayım − önceki (artı: sayılan arttı, eksik kapandı)."
+        description={soz.korSayimAcikSubede}
       />
       {rows.length ? (
         <TableWrap>
           <Table>
             <THead>
               <tr>
-                <TH sticky>Kişi</TH>
-                <TH>Şube</TH>
-                <TH numeric>Kör sayım</TH>
-                <TH numeric>Değişiklik</TH>
-                <TH numeric>Değiştirdiği gün</TH>
-                <TH numeric>Toplam değişiklik</TH>
-                <TH numeric>En büyük</TH>
+                <TH sticky>{soz.kisi}</TH>
+                <TH>{soz.sube}</TH>
+                <TH numeric>{soz.korSayim}</TH>
+                <TH numeric>{soz.degisiklik}</TH>
+                <TH numeric>{soz.degistirdigiGun}</TH>
+                <TH numeric>{soz.toplamDegisiklik}</TH>
+                <TH numeric>{soz.enBuyuk}</TH>
               </tr>
             </THead>
             <tbody>
@@ -255,24 +275,25 @@ function RecountCard({ data, nameOf, para }: { data: LossData; nameOf: (id: stri
         </TableWrap>
       ) : null}
       <p className="px-5 pb-4 text-xs text-pretty text-ink-mute">
-        {branches.map((b) => `${nameOf(b.branchId)}: kör sayımlı ${num(b.days)} gün, sayımı kilitten sonra değişen ${num(b.changedDays)}`).join(" · ")}. Nedenler
-        günün kasa görünümünde.
+        {soz.nedenlerGununKasaGorunumunde(branches.map((b) => soz.korSayimliGunSayimi(nameOf(b.branchId), num(b.days), num(b.changedDays))).join(" · "))}
       </p>
     </Card>
   );
 }
 
-function WasteCard({ data, nameOf, para, yabanci }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi; yabanci: boolean }) {
+function WasteCard({ data, nameOf, para, yabanci, dil }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi; yabanci: boolean; dil: Dil }) {
+  const soz = kayipMetin(dil);
+  const { num, pct } = ortakBicim(dil);
   const { rows, unknown } = data.summary.waste;
   const { tl } = para;
   return (
     <Card>
       <CardHeader
-        title="Zayi & ikram · kaydı girene göre"
+        title={soz.zayiIkramKaydiGirene}
         description={
           yabanci
-            ? "Panelde girilen zayi ve ikram kayıtlarının sayısı (malzeme maliyeti bu şubede hesaplanmıyor). Kaydı giren, ikramı yapan olmayabilir; AsilPOS'tan gelen satırlarda kişi yok."
-            : "Panelde girilen zayi ve ikram kayıtları, malzeme maliyetiyle (KDV hariç). Kaydı giren, ikramı yapan olmayabilir; AsilPOS'tan gelen satırlarda kişi yok."
+            ? soz.paneldeGirilenZayiVe
+            : soz.paneldeGirilenZayiVeIkram
         }
       />
       {rows.length ? (
@@ -280,14 +301,14 @@ function WasteCard({ data, nameOf, para, yabanci }: { data: LossData; nameOf: (i
           <Table>
             <THead>
               <tr>
-                <TH sticky>Kişi</TH>
-                <TH>Şube</TH>
-                <TH numeric>Kayıt</TH>
+                <TH sticky>{soz.kisi}</TH>
+                <TH>{soz.sube}</TH>
+                <TH numeric>{soz.kayit}</TH>
                 {yabanci ? null : (
                   <>
-                    <TH numeric>Zayi</TH>
-                    <TH numeric>İkram</TH>
-                    <TH numeric>Şubedeki payı</TH>
+                    <TH numeric>{soz.zayi}</TH>
+                    <TH numeric>{soz.ikram}</TH>
+                    <TH numeric>{soz.subedekiPayi}</TH>
                   </>
                 )}
               </tr>
@@ -313,53 +334,56 @@ function WasteCard({ data, nameOf, para, yabanci }: { data: LossData; nameOf: (i
           </Table>
         </TableWrap>
       ) : (
-        <p className="px-5 pb-4 text-sm text-ink-mute">Bu dönemde panelde zayi ya da ikram kaydı yok.</p>
+        <p className="px-5 pb-4 text-sm text-ink-mute">{soz.buDonemdePaneldeZayi}</p>
       )}
-      {unknown.entries && yabanci ? <p className="px-5 pb-4 text-xs text-ink-mute">Kaydedeni bilinmeyen {num(unknown.entries)} kayıt.</p> : null}
+      {unknown.entries && yabanci ? <p className="px-5 pb-4 text-xs text-ink-mute">{soz.kaydedeniBilinmeyenKayit(num(unknown.entries))}</p> : null}
       {unknown.entries && !yabanci ? (
         <p className="px-5 pb-4 text-xs text-ink-mute">
-          Kaydedeni bilinmeyen {num(unknown.entries)} kayıt ({tl(unknown.cost)}).
+          {soz.kaydedeniBilinmeyenTutar(num(unknown.entries), tl(unknown.cost))}
         </p>
       ) : null}
     </Card>
   );
 }
 
-function MetricCell({ m, metric, missing, para }: { m: MetricCompare; metric: LossMetric; missing: boolean; para: ParaBicimi }) {
+function MetricCell({ m, metric, missing, para, dil }: { m: MetricCompare; metric: LossMetric; missing: boolean; para: ParaBicimi; dil: Dil }) {
+  const soz = kayipMetin(dil);
   const { tl } = para;
   const signed = signedOf(para);
-  if (missing) return <span className="text-ink-mute">gelmiyor</span>;
+  if (missing) return <span className="text-ink-mute">{soz.gelmiyor}</span>;
   if (m.worked === null) return <span className="text-ink-mute">—</span>;
   return (
     <span className="inline-flex flex-col items-end">
       <span>{metric === "cashDiff" ? signed(m.worked) : tl(m.worked)}</span>
       <span className={cn("text-xs", m.flag ? "font-semibold text-bad" : "text-ink-mute")}>
-        {m.deviation === null ? "az gün" : `${m.flag ? "▲ " : ""}sapma ${signed(m.deviation)}`}
+        {m.deviation === null ? soz.azGun : soz.sapmaTutari(m.flag ? "▲ " : "", signed(m.deviation))}
       </span>
     </span>
   );
 }
 
-function DaysCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi }) {
+function DaysCard({ data, nameOf, para, dil }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi; dil: Dil }) {
+  const soz = kayipMetin(dil);
+  const { num } = ortakBicim(dil);
   const { rows, branches } = data.summary.days;
   const missingOf = new Map(branches.map((b) => [b.branchId, new Set(b.missingMetrics)]));
   return (
     <Card>
       <CardHeader
-        title="Çalıştığı günlere göre · kişiye yazılmaz"
-        description={`Kişinin çalıştığı günlerin günlük ortalaması ve aynı şubede çalışmadığı günlerinkinden sapması (iki tarafta da en az ${MIN_DAYS} gün). Çalışanlar AsilPOS'un gün sonundaki listesinden, yoksa Vardiya planından. ▲: sapma kötü yönde ve şubenin günden güne oynamasından büyük.`}
+        title={soz.calistigiGunlereGoreKisiye}
+        description={soz.kisininCalistigiGunlerinGunluk(MIN_DAYS)}
       />
       {rows.length ? (
         <TableWrap>
           <Table>
             <THead>
               <tr>
-                <TH sticky>Kişi</TH>
-                <TH>Şube</TH>
-                <TH numeric>Gün</TH>
+                <TH sticky>{soz.kisi}</TH>
+                <TH>{soz.sube}</TH>
+                <TH numeric>{soz.gun}</TH>
                 {METRICS.map((m) => (
                   <TH key={m} numeric>
-                    {LOSS_METRIC_LABEL[m]}
+                    {kayipOlcusu(m, dil)}
                   </TH>
                 ))}
               </tr>
@@ -374,7 +398,7 @@ function DaysCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string)
                   <TD numeric>{num(r.workedDays)}</TD>
                   {METRICS.map((m) => (
                     <TD key={m} numeric>
-                      <MetricCell m={r.metrics[m]} metric={m} missing={missingOf.get(r.branchId)?.has(m) ?? false} para={para} />
+                      <MetricCell m={r.metrics[m]} metric={m} missing={missingOf.get(r.branchId)?.has(m) ?? false} para={para} dil={dil} />
                     </TD>
                   ))}
                 </TR>
@@ -383,7 +407,7 @@ function DaysCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string)
           </Table>
         </TableWrap>
       ) : (
-        <p className="px-5 pb-4 text-sm text-ink-mute">Bu dönemde çalışanı bilinen gün yok: AsilPOS&apos;un personel bağlantısı ya da Vardiya planı gerekir.</p>
+        <p className="px-5 pb-4 text-sm text-ink-mute">{soz.buDonemdeCalisaniBilinen}</p>
       )}
       {/* Şube yoksa (dönemde gün yok) yalnız nokta kalırdı */}
       {branches.length ? (
@@ -391,9 +415,7 @@ function DaysCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string)
           {branches
             .map(
               (b) =>
-                `${nameOf(b.branchId)}: çalışanı bilinen ${num(b.days)} gün (${num(b.asilposDays)} AsilPOS, ${num(b.vardiyaDays)} Vardiya), bilinmeyen ${num(b.unknownDays)}${
-                  b.missingMetrics.length ? `; ${b.missingMetrics.map((m) => LOSS_METRIC_LABEL[m].toLocaleLowerCase("tr-TR")).join(", ")} bu şubede gelmiyor` : ""
-                }`,
+                soz.calisaniBilinenGunAsilpos(nameOf(b.branchId), num(b.days), num(b.asilposDays), num(b.vardiyaDays), num(b.unknownDays), b.missingMetrics.length ? soz.buSubedeGelmiyor(b.missingMetrics.map((m) => kayipOlcusu(m, dil, true)).join(", ")) : ""),
             )
             .join(" · ")}
           .

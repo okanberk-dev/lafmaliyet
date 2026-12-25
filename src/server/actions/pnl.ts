@@ -6,8 +6,11 @@ import { z } from "zod";
 
 import { companyPnlKey, monthWriteLock, yabanciParaKapsami, zFormBranch, kapsamIcerir } from "@/lib/branches";
 import { daysInMonth } from "@/lib/calc/engine";
+import { dilli, hataKaydet, ikiDilde, zMetin } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { fixedCellRefusal, fixedIdOfKey } from "@/lib/fixed-expense-rules";
 import { monthLabel, tl } from "@/lib/format";
+import { gelirGiderKural } from "@/lib/gelir-gider-kural-metin";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { YABANCI_PNL_HUCRESI, YABANCI_SABIT_HUCRESI } from "@/lib/yabanci-rapor";
 import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
@@ -18,13 +21,13 @@ import { kapsamKaydiKapisi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 
 import { logActivity } from "./log";
-import { attempt, UserError, zMonth } from "./util";
+import { attempt, UserError, zAylikCiro, zHucreTutari, zMonth } from "./util";
 
-const zKey = z.string().regex(/^(manual|fixed|stopaj|personnel|commission|stock):[\wçğıöşüÇĞİÖŞÜ:.\- ]{1,80}$/, "Geçersiz satır");
+const zKey = z.string().regex(/^(manual|fixed|stopaj|personnel|commission|stock):[\wçğıöşüÇĞİÖŞÜ:.\- ]{1,80}$/, zMetin(gelirGiderKural, (m) => m.gecersizSatir));
 const zNote = z
   .string()
   .trim()
-  .max(500, "Not en fazla 500 karakter")
+  .max(500, zMetin(gelirGiderKural, (m) => m.notUzun(500)))
   .nullable()
   .transform((v) => (v ? v : null));
 
@@ -47,7 +50,7 @@ export async function setPnlCell(month: string, rowKey: string, amount: number |
     if (yabanciParaKapsami(await currentBranchScope(), await listBranches())) throw new UserError(YABANCI_PNL_HUCRESI);
     // Devir, personel ve POS komisyonu işletmenin toplamıdır (pnl_entries şubesiz): şube seçiliyken yazılan tutar
     // "Tümü"ye girerdi, şubede görünmezdi (docs/SUBE.md › Şube görünümünde maliyet)
-    if (companyPnlKey(key) && !kapsamIcerir(await currentBranchScope(), null)) throw new UserError("Bu satır işletmenin toplamıdır: yazmak için şube seçiciden Tümü'yü seçin");
+    if (companyPnlKey(key) && !kapsamIcerir(await currentBranchScope(), null)) throw new UserError(dilli(gelirGiderKural, (m) => m.toplamSatiri));
     const n = note === undefined ? undefined : zNote.parse(note);
     const db = getDb();
     const fixedId = fixedIdOfKey(key);
@@ -73,7 +76,7 @@ export async function setPnlCell(month: string, rowKey: string, amount: number |
     if (amount === null) {
       await db.delete(s.pnlEntries).where(and(eq(s.pnlEntries.month, m), eq(s.pnlEntries.rowKey, key)));
     } else {
-      const v = z.number().finite().parse(amount);
+      const v = zHucreTutari.parse(amount);
       await db
         .insert(s.pnlEntries)
         .values({ month: m, rowKey: key, amount: v, note: n ?? null })
@@ -129,7 +132,7 @@ export async function setMonthNote(month: string, note: string | null, branchId?
     const n = z
       .string()
       .trim()
-      .max(1000, "Not en fazla 1000 karakter")
+      .max(1000, zMetin(gelirGiderKural, (m) => m.notUzun(1000)))
       .nullable()
       .transform((v) => (v ? v : null))
       .parse(note);
@@ -168,10 +171,10 @@ export async function setMonthField(month: string, field: "posRevenue" | "openDa
           ? z
               .number()
               .int()
-              .min(0, "Açık gün negatif olamaz")
-              .max(dim, `En fazla ${dim} gün (${monthLabel(m)} ${dim} gün çeker)`)
+              .min(0, zMetin(gelirGiderKural, (m) => m.acikGunNegatif))
+              .max(dim, hataKaydet(ikiDilde((dil) => gelirGiderKural(dil).enFazlaGun(dim, ortakBicim(dil).monthLabel(m)))))
               .parse(Math.round(value))
-          : z.number().finite().min(0).parse(value);
+          : zAylikCiro.parse(value);
     if (!openDays && v !== null && kesirAsar(v, para)) throw new UserError(KESIRSIZ_TUTAR);
     const cell = openDays ? { openDays: v } : { posRevenue: v };
     const yaz = (x: Pick<ReturnType<typeof getDb>, "insert">) =>

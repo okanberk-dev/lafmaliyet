@@ -77,7 +77,7 @@ test("pencere ve alt sayfa rounded-modal; bölüm, katlanır özet ve kuyu round
   // kartın köşesinden taşar)
   for (const [f, ozet] of [
     ["src/app/panel/personel/belgeler/docs-board.tsx", "\\{soz\\.ayrilanlarinBelgeleriKisiHatirlatilmaz"],
-    ["src/app/panel/raporlar/kacak/page.tsx", "Bütün kalemler"],
+    ["src/app/panel/raporlar/kacak/page.tsx", "\\{soz\\.butunKalemler\\("],
     ["src/app/panel/raporlar/kacak/magaza.tsx", "\\{m\\.hepsi\\("],
   ]) {
     const s = read(f);

@@ -2,8 +2,11 @@
 // Testleri: tests/gelir-gider-cells.test.ts
 
 import { daysInMonth } from "@/lib/calc/engine";
-import { parseNumberTR } from "@/lib/calc/expr";
-import { monthLabel, tl } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { belirsizMi, bicim } from "@/lib/dil/bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
+
+import { gelirGiderTablo } from "./tablo-metin";
 
 /** Hücre notunun en fazla uzunluğu (server/actions/pnl.ts setPnlCell ile aynı) */
 export const CELL_NOTE_MAX = 500;
@@ -14,12 +17,13 @@ export const MONTH_NOTE_MAX = 1000;
  * Açık gün: tam sayı, 0 ile ayın gün sayısı arası. Sabit giderler açık gün ÷ ayın gün sayısı oranıyla bölünür;
  * gün sayısından büyük bir değer kira, personel gibi giderleri %100'ün üzerine çıkarırdı.
  */
-export function openDaysError(month: string, v: number | null): string | null {
+export function openDaysError(month: string, v: number | null, dil: Dil = "tr"): string | null {
+  const soz = gelirGiderTablo(dil);
   if (v === null) return null;
   const dim = daysInMonth(month);
-  if (!Number.isFinite(v) || v < 0) return "Açık gün negatif olamaz";
-  if (!Number.isInteger(v)) return "Açık gün tam sayı olmalı";
-  if (v > dim) return `En fazla ${dim} gün (${monthLabel(month)} ${dim} gün çeker)`;
+  if (!Number.isFinite(v) || v < 0) return soz.acikGunNegatif;
+  if (!Number.isInteger(v)) return soz.acikGunTam;
+  if (v > dim) return soz.enFazlaGun(dim, bicim(dil).monthLabel(month));
   return null;
 }
 
@@ -48,36 +52,46 @@ export function cleanNote(text: string): string | null {
   return t ? t : null;
 }
 
+/** Kutuya yazılan sayı kişinin yazımıyla (docs/DIL.md › Sayılar): boş metin null; okunamadıysa `hata`, iki türlü okunuyorsa `belirsiz` de */
+export function hucreSayisi(text: string, dil: Dil = "tr"): { deger: number | null; hata: string | null; belirsiz: boolean } {
+  const t = text.trim();
+  const v = t === "" ? null : bicim(dil).tutarOku(t);
+  if (belirsizMi(v)) return { deger: null, hata: sayiMetin(dil).belirsiz, belirsiz: true };
+  return { deger: v, hata: t !== "" && v === null ? gelirGiderTablo(dil).gecerliSayi : null, belirsiz: false };
+}
+
 /**
  * Hücrede Enter'a basılınca kaydı engelleyen sorun (yoksa null). Sorun varsa hücre açık kalır ve yazılan
  * metin korunur (geçersiz girişte hücreden çıkılmaz).
  */
-export function enterProblem(text: string, validate?: (v: number | null) => string | null): string | null {
-  const t = text.trim();
-  const v = t === "" ? null : parseNumberTR(t);
-  if (t !== "" && v === null) return "Geçerli bir sayı girin, ör. 1.250,50";
-  return validate?.(v) ?? null;
+export function enterProblem(text: string, validate?: (v: number | null) => string | null, dil: Dil = "tr"): string | null {
+  const { deger, hata } = hucreSayisi(text, dil);
+  return hata ?? validate?.(deger) ?? null;
 }
 
 /**
  * Not penceresinde kaydedince gösterilecek ileti: tutar da değiştiyse o da söylenir
  * ("Tutar 700 ₺ oldu, not eklendi"), yalnızca not eklendiyse "Not eklendi".
  */
-export function noteSaveMessage(o: {
-  prevValue: number | null;
-  amount: number;
-  prevNote: string | null;
-  note: string | null;
-  /** Hesaplanan hücreye yalnızca not eklendi: tutar elle girilmiş sayılır */
-  freeze?: boolean;
-}): string {
+export function noteSaveMessage(
+  o: {
+    prevValue: number | null;
+    amount: number;
+    prevNote: string | null;
+    note: string | null;
+    /** Hesaplanan hücreye yalnızca not eklendi: tutar elle girilmiş sayılır */
+    freeze?: boolean;
+  },
+  dil: Dil = "tr",
+): string {
+  const soz = gelirGiderTablo(dil);
   const parts: string[] = [];
-  if (o.prevValue === null || Math.abs(o.amount - o.prevValue) >= 0.005) parts.push(`tutar ${tl(o.amount, Number.isInteger(o.amount) ? 0 : 2)} oldu`);
-  if ((o.note ?? null) !== (o.prevNote ?? null)) parts.push(o.note ? (o.prevNote ? "not güncellendi" : "not eklendi") : "not silindi");
-  if (o.freeze) parts.push("hesaplanan tutar artık elle girilmiş sayılır");
-  if (!parts.length) return "Kaydedildi";
+  if (o.prevValue === null || Math.abs(o.amount - o.prevValue) >= 0.005) parts.push(soz.tutarOldu(bicim(dil).tl(o.amount, Number.isInteger(o.amount) ? 0 : 2)));
+  if ((o.note ?? null) !== (o.prevNote ?? null)) parts.push(o.note ? (o.prevNote ? soz.notGuncellendi : soz.notEklendi) : soz.notSilindi);
+  if (o.freeze) parts.push(soz.elleSayilir);
+  if (!parts.length) return soz.kaydedildi;
   const text = parts.join(", ");
-  return text.charAt(0).toLocaleUpperCase("tr-TR") + text.slice(1);
+  return text.charAt(0).toLocaleUpperCase(dil === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
 }
 
 // ---------------------------------------------------------------- Telefon: tek hücre düzenleme sayfası
@@ -119,21 +133,21 @@ const same = (a: number | null, b: number | null) => a !== null && b !== null &&
  * - "save": tutar (ve değiştiyse not) yazılır. `note: undefined` var olan notu korur. Hesaplanan bir hücreye yalnızca
  *   not eklenirse tutar elle girilmiş sayılır (`freeze`).
  */
-export function planCellEdit(o: CellEditInput): CellEditPlan {
-  const t = o.amountText.trim();
-  const amount = t === "" ? null : parseNumberTR(t);
-  if (t !== "" && amount === null) return { action: "error", message: "Geçerli bir sayı girin, ör. 1.250,50" };
+export function planCellEdit(o: CellEditInput, dil: Dil = "tr"): CellEditPlan {
+  const soz = gelirGiderTablo(dil);
+  const { deger: amount, hata } = hucreSayisi(o.amountText, dil);
+  if (hata) return { action: "error", message: hata };
   const problem = o.validate?.(amount) ?? null;
   if (problem) return { action: "error", message: problem };
 
   if (o.field !== "pnl") {
-    const what = o.field === "revenue" ? "Aylık ciro" : "Açık gün";
+    const what = o.field === "revenue" ? soz.aylikCiro : soz.acikGun;
     // Kasa raporlarından gelen değer: boşaltmak bir şey değiştirmez; elle yazılanı boşaltmak kasaya döndürür
-    if (amount === null && o.computed !== null) return o.overridden ? { action: "clear", message: `${what} kasa raporlarına döndü` } : { action: "none" };
-    if (amount === null) return o.value === null ? { action: "none" } : { action: "clear", message: `${what} boşaltıldı` };
+    if (amount === null && o.computed !== null) return o.overridden ? { action: "clear", message: soz.kasayaDondu(what) } : { action: "none" };
+    if (amount === null) return o.value === null ? { action: "none" } : { action: "clear", message: soz.bosaltildi(what) };
     if (same(amount, o.value)) return { action: "none" };
-    const shown = o.field === "revenue" ? tl(amount, Number.isInteger(amount) ? 0 : 2) : `${amount} gün`;
-    return { action: "save", amount, note: undefined, freeze: false, message: `${what} ${shown} oldu` };
+    const shown = o.field === "revenue" ? bicim(dil).tl(amount, Number.isInteger(amount) ? 0 : 2) : soz.gun(amount);
+    return { action: "save", amount, note: undefined, freeze: false, message: soz.oldu(what, shown) };
   }
 
   const note = cleanNote(o.noteText);
@@ -142,9 +156,9 @@ export function planCellEdit(o: CellEditInput): CellEditPlan {
   const stored = o.overridden || (o.kind === "manual" && o.value !== null) || o.prevNote !== null;
 
   if (amount === null) {
-    if (!stored) return note ? { action: "error", message: "Not, bir tutarla birlikte saklanır. Tutar yazın." } : { action: "none" };
-    const base = o.kind === "auto" ? "Hücre hesaplanan değere döndü" : "Hücre boşaltıldı";
-    return { action: "clear", message: o.prevNote ? `${base}; not silindi` : base };
+    if (!stored) return note ? { action: "error", message: soz.notTutarsiz } : { action: "none" };
+    const base = o.kind === "auto" ? soz.hesaplanana : soz.hucreBosaldi;
+    return { action: "clear", message: o.prevNote ? soz.notDaSilindi(base) : base };
   }
   if (same(amount, o.value) && !noteChanged) return { action: "none" };
   const freeze = noteSaveEffect({ kind: o.kind, overridden: o.overridden, amount, computed: o.computed }) === "freeze" && noteChanged;
@@ -153,7 +167,7 @@ export function planCellEdit(o: CellEditInput): CellEditPlan {
     amount,
     note: noteChanged ? note : undefined,
     freeze,
-    message: noteSaveMessage({ prevValue: o.value, amount, prevNote: o.prevNote, note: noteChanged ? note : (o.prevNote ?? null), freeze }),
+    message: noteSaveMessage({ prevValue: o.value, amount, prevNote: o.prevNote, note: noteChanged ? note : (o.prevNote ?? null), freeze }, dil),
   };
 }
 
@@ -164,17 +178,19 @@ export function planCellEdit(o: CellEditInput): CellEditPlan {
  */
 export function planCellRestore(
   before: Pick<CellEditInput, "field" | "kind" | "overridden" | "value" | "prevNote">,
+  dil: Dil = "tr",
 ): Extract<CellEditPlan, { action: "save" }> | null {
+  const soz = gelirGiderTablo(dil);
   if (before.value === null) return null;
   if (before.field !== "pnl") {
     // Kasa raporlarından gelen değer geri yazılmaz (yazılsa elle girilmiş sayılır, sonraki raporla değişmezdi)
     if (before.kind === "auto" && !before.overridden) return null;
-    const what = before.field === "revenue" ? "Aylık ciro" : "Açık gün";
-    return { action: "save", amount: before.value, note: undefined, freeze: false, message: `${what} geri alındı` };
+    const what = before.field === "revenue" ? soz.aylikCiro : soz.acikGun;
+    return { action: "save", amount: before.value, note: undefined, freeze: false, message: soz.geriAlindi(what) };
   }
   const stored = before.overridden || before.kind === "manual" || before.prevNote !== null;
   if (!stored) return null;
-  return { action: "save", amount: before.value, note: before.prevNote ?? undefined, freeze: false, message: "Hücre geri alındı" };
+  return { action: "save", amount: before.value, note: before.prevNote ?? undefined, freeze: false, message: soz.hucreGeri };
 }
 
 /** Telefondaki ay seçiminin varsayılanı: adresteki ay, yoksa bu ay, yoksa verisi olan son ay, yoksa yılın ilk ayı */
