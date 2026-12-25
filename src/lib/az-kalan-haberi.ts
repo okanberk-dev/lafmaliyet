@@ -3,11 +3,13 @@
  * satır; zilde, sabah e-postasında aynı sözlerle. Neyin az kaldığına burada karar VERİLMEZ: mağazada tek kural
  * src/lib/perakende/az-kalan.ts, kafede defterin kendi uyarısı (src/lib/stok-defteri/uyari.ts); buraya kimlikleri gelir.
  *
- * Aynı haber yinelenmez: haberin anahtarı yalnız az kalanlara YENİ bir ürün katılınca değişir. Zil satırının kimliği ve
- * e-postanın günlük anahtarı odur: ürünlerden biri düzelince ya da hiçbir şey değişmeyince aynı kalır (okunan satır okunmuş,
- * gönderilen e-posta gönderilmiş sayılır); düzelen ürün yeniden azalınca değişir. Bilinen az kalanlar şube başına
- * integration_state'te durur (`azKalanKey`): mağazada kasanın her gerçek özetinde, kafede günde bir (sabah işi) ilerler.
- * Kayıt ilerlemeden okununca da anahtar aynıdır: okuma (`haberAnahtari`) ile ilerletme (`haberIlerlet`) aynı sonucu verir.
+ * Aynı haber yinelenmez: az kalanlara katılan ürün bir haber numarası alır (birlikte katılanlar aynı numarayı) ve az kaldığı
+ * sürece onu taşır; düzelince numarası düşer, yeniden azalınca yenisini alır, düşen numara bir daha verilmez. Şubenin haberi
+ * şimdi az kalanların numaralarıdır: zil satırının kimliği en yenisi (okununca ötekiler de okunmuş sayılır), e-posta yalnız
+ * gitmemiş numara varsa gider. Araya giren ürün gelip gidince değişmeyen ürün yeniden haber olmaz.
+ *
+ * Numaralar şube başına integration_state'te durur (`azKalanKey`). Haberi söyleyen (zil, giden e-posta) kaydı da ilerletir
+ * (src/server/az-kalan-durumu.ts); mağazada kasanın her gerçek özeti de. Kayıt ilerlemeden okununca da numara aynıdır.
  *
  * Saf: veritabanına ve Next'e bağlı değil. Haberde miktar, eşik ve para taşınmaz (miktarı yalnız asistanın listesi söyler).
  */
@@ -16,55 +18,87 @@ import { azKalanHaberMetin } from "./az-kalan-haberi-metin";
 import { BRANCH_PARAM } from "./branches";
 import type { Dil } from "./dil";
 import { ortakBicim } from "./dil/ortak-bicim";
-import { MAGAZA_AZ_KALAN_YOLU, MAGAZA_STOK_YOLU } from "./perakende/magaza-ekranlari";
+import { MAGAZA_AZ_KALAN_YOLU } from "./perakende/magaza-ekranlari";
 import { anMetni, saatDilimiOf } from "./perakende/urun-ekrani";
 import { STOCK_LEDGER_PATH } from "./stok-defteri/turler";
+import type { AzalmaIzi } from "./stok-defteri/uyari";
 
 // ---------------------------------------------------------------- Söylenmiş haber
 
 /** Şubenin söylenmiş az kalanları: integration_state › `az_kalan:<şube>` */
 export const azKalanKey = (branchId: string) => `az_kalan:${branchId}`;
 
+/** Şimdi az kalan bir ürün; kafede defterdeki iziyle */
+export interface AzUrun {
+  id: number;
+  iz?: AzalmaIzi;
+}
+
+/** Bilinen az kalan: haber numarası ve (kafede) son görülen izi */
+export interface BilinenAz {
+  id: number;
+  no: number;
+  son?: string;
+  giren?: string;
+}
+
 export interface AzHaberDurumu {
-  /** Bugüne kadar az kalanlara katılan ürün sayısı (yalnız artar) */
+  /** Verilmiş en büyük haber numarası (yalnız artar) */
   sira: number;
-  /** Son katılanların izi */
-  iz: string;
-  /** Son bilinen az kalanların kimlikleri (küçükten büyüğe) */
-  azlar: number[];
+  azlar: BilinenAz[];
+  /** Kafede bu listeyle söylenen haber: defter her zil yüklemesinde baştan yürümesin (`haberTaze`) */
+  haber?: SaklananHaber;
 }
 
-const BOS: AzHaberDurumu = { sira: 0, iz: "", azlar: [] };
-
-const sirali = (ids: readonly number[]) => [...new Set(ids)].sort((a, b) => a - b);
-
-/** Kimlik listesinin kısa izi (FNV-1a; güvenlik için değil, aynı sayıda ama başka ürünü ayırt etmek için) */
-function izOf(ids: readonly number[]): string {
-  let h = 0x811c9dc5;
-  for (const c of ids.join(",")) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
-  return h.toString(36);
+export interface SaklananHaber {
+  /** Defterin okunduğu an (ISO) */
+  an: string;
+  adlar: string[];
+  yas: string | null;
 }
+
+const tamSayi = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x);
+const metin = (x: unknown): x is string => typeof x === "string";
 
 /** Saklanan kayıt; bozuk ya da yoksa boş */
 export function haberDurumuOku(raw: unknown): AzHaberDurumu {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return BOS;
-  const { sira, iz, azlar } = raw as Record<string, unknown>;
-  if (typeof sira !== "number" || !Number.isInteger(sira) || sira < 0 || typeof iz !== "string" || !Array.isArray(azlar)) return BOS;
-  return { sira, iz, azlar: sirali(azlar.filter((x): x is number => typeof x === "number" && Number.isInteger(x))) };
+  const { sira, azlar, haber } = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  if (!tamSayi(sira) || sira < 0 || !Array.isArray(azlar)) return { sira: 0, azlar: [] };
+  const h = haber as SaklananHaber | undefined;
+  return {
+    sira,
+    azlar: (azlar as (BilinenAz | null)[]).flatMap((x) => (tamSayi(x?.id) && tamSayi(x.no) ? [{ id: x.id, no: x.no, ...(metin(x.son) ? { son: x.son } : {}), ...(metin(x.giren) ? { giren: x.giren } : {}) }] : [])),
+    ...(h && metin(h.an) && Array.isArray(h.adlar) ? { haber: { an: h.an, adlar: h.adlar.filter(metin), yas: metin(h.yas) ? h.yas : null } } : {}),
+  };
 }
 
-/** Şimdiki az kalanlarla kaydın sonraki hâli: katılan varsa sıra ve iz değişir, çıkan yalnız listeden düşer */
-export function haberIlerlet(d: AzHaberDurumu, simdi: readonly number[]): AzHaberDurumu {
-  const azlar = sirali(simdi);
-  const bilinen = new Set(d.azlar);
-  const yeni = azlar.filter((id) => !bilinen.has(id));
-  return yeni.length ? { sira: d.sira + yeni.length, iz: izOf(yeni), azlar } : { ...d, azlar };
+/**
+ * Bilinen malzeme son görüldüğünden beri dolup yeniden azaldı mı. Kafenin defteri geçmişi taşır: iki söyleyiş arasında (aynı
+ * gün içinde de) olan buradan okunur. Süren azalma son görülenden sonra başlamış VE arada giriş kaydı değişmiş olmalı: online
+ * satış ayın günlerine her gün yeniden bölündüğü için azalmanın başı tek başına oynayabilir
+ */
+const yenidenAzaldi = (b: BilinenAz, iz: AzalmaIzi | undefined) => iz !== undefined && iz.bas !== null && iz.giren !== b.giren && iz.bas >= (b.son ?? "");
+
+/** Şimdiki az kalanlarla kaydın sonraki hâli: katılan ve yeniden azalan yeni numarayı alır, çıkan düşer */
+export function haberIlerlet(d: AzHaberDurumu, simdi: readonly AzUrun[]): AzHaberDurumu {
+  const bilinen = new Map(d.azlar.map((x) => [x.id, x]));
+  const no = d.sira + 1;
+  const azlar = [...new Map(simdi.map((x) => [x.id, x])).values()].map(({ id, iz }): BilinenAz => {
+    const b = bilinen.get(id);
+    return { id, no: b && !yenidenAzaldi(b, iz) ? b.no : no, ...(iz ? { son: iz.son, giren: iz.giren } : {}) };
+  });
+  return { sira: azlar.some((x) => x.no === no) ? no : d.sira, azlar };
 }
 
-/** Haberin anahtarı; kayıt ilerletilmeden önce ve sonra aynıdır */
-export function haberAnahtari(d: AzHaberDurumu, simdi: readonly number[]): string {
-  const s = haberIlerlet(d, simdi);
-  return `${s.sira}-${s.iz}`;
+/** Haberin numaraları, en yenisi önce; az kalan yoksa boş */
+export const haberNumaralari = (d: Pick<AzHaberDurumu, "azlar">): number[] => [...new Set(d.azlar.map((x) => x.no))].sort((a, b) => b - a);
+
+/** Kafenin saklanan haberi en çok bu kadar kullanılır; stoğu yazan eylemler hemen düşürür (`azHaberiEskit`) */
+export const HABER_TAZE_MS = 10 * 60_000;
+
+export function haberTaze(d: AzHaberDurumu, now: Date): boolean {
+  const yas = d.haber ? now.getTime() - Date.parse(d.haber.an) : NaN;
+  return yas >= 0 && yas < HABER_TAZE_MS;
 }
 
 // ---------------------------------------------------------------- Haber
@@ -83,7 +117,8 @@ export interface AzKalanHaberi {
   adlar: string[];
   /** Rakamın yaşı: mağazada kasanın özetinin anı (ISO), kafede deftere giren son gün sonu (YYYY-MM-DD); yoksa null */
   yas: string | null;
-  anahtar: string;
+  /** Şimdi az kalanların haber numaraları, en yenisi önce */
+  nolar: number[];
 }
 
 /** Haberde adı yazılan ürün sayısı */
@@ -118,10 +153,14 @@ export function haberAdresi(h: Pick<AzKalanHaberi, "tur" | "subeId">): string {
   return h.tur === "magaza" ? `${MAGAZA_AZ_KALAN_YOLU}&${sube}` : `${STOCK_LEDGER_PATH}?${sube}`;
 }
 
-/** Zilin satırı: Uyarılar başlığında, şube başına bir tane; kimliği haberin anahtarından */
+/** Satırla birlikte okunmuş sayılan eski numara sayısı (okunanlar tarayıcıda durur, listesi sınırlı) */
+const EN_COK_ESKI = 30;
+
+/** Zilin satırı: Uyarılar başlığında, şube başına bir tane; kimliği haberin en yeni numarası, eski numaralar onunla okunur */
 export function haberZilSatiri(h: AzKalanHaberi, dil: Dil) {
+  const [id, ...eski] = h.nolar.slice(0, EN_COK_ESKI + 1).map((no) => `az-kalan-${h.subeId}-${no}`);
   return {
-    id: `az-kalan-${h.subeId}-${h.anahtar}`,
+    id,
     kind: "warning" as const,
     title: `${haberBasligi(h, dil)} · ${h.subeAdi}`,
     body: haberGovdesi(h, dil),
@@ -129,25 +168,30 @@ export function haberZilSatiri(h: AzKalanHaberi, dil: Dil) {
     unread: true,
     href: haberAdresi(h),
     group: "uyari" as const,
+    ...(eski.length ? { covers: eski } : {}),
   };
 }
 
-/** Sabah e-postasının günlük anahtarı (notification_log): bu haber bu şube için bir kez gider */
-export const haberGunlukAnahtari = (h: Pick<AzKalanHaberi, "subeId" | "anahtar">) => `azkalan:${h.subeId}:${h.anahtar}`;
+/** Sabah e-postasının günlük anahtarları (notification_log), numara başına bir: her numara şubesi için bir kez gider */
+export const haberGunlukAnahtarlari = (h: Pick<AzKalanHaberi, "subeId" | "nolar">) => h.nolar.map((no) => `azkalan:${h.subeId}:${no}`);
 
-/** Sabah e-postasının kutusu, şube başına bir satır; haber yoksa null (src/server/notify/digest-template.ts DigestBox) */
+/**
+ * Sabah e-postasının kutusu, şube başına bir satır; haber yoksa null (src/server/notify/digest-template.ts DigestBox). Bağlantı
+ * hep bir şubenin kendi ekranınadır: iki ekran da tek şubeyle açılır, "Tümü"de liste yok. Birden çok şubede her satırın kendi
+ * bağlantısı var; kutunun bağlantısı ve e-postanın düğmesi ilk şubenin, adıyla
+ */
 export function haberKutusu(haberler: readonly AzKalanHaberi[], dil: Dil) {
   if (!haberler.length) return null;
   const m = azKalanHaberMetin(dil);
   const [ilk] = haberler;
   const tek = haberler.length === 1;
-  const ayniTur = haberler.every((h) => h.tur === ilk.tur);
+  const ac = (h: AzKalanHaberi) => (h.tur === "magaza" ? m.stokOzetiAc : m.eldekiAc);
   const konu = tek ? `${ilk.subeAdi}: ${haberBasligi(ilk, dil)}` : m.subelerde(ortakBicim(dil).num(haberler.length));
   return {
     title: m.kutu,
-    lines: haberler.map((h) => ({ strong: `${h.subeAdi} · ${haberBasligi(h, dil)}`, text: haberGovdesi(h, dil) })),
-    href: tek ? haberAdresi(ilk) : !ayniTur ? "/panel/bugun" : ilk.tur === "magaza" ? MAGAZA_STOK_YOLU : STOCK_LEDGER_PATH,
-    link: !ayniTur ? m.bugunAc : ilk.tur === "magaza" ? m.stokOzetiAc : m.eldekiAc,
+    lines: haberler.map((h) => ({ strong: `${h.subeAdi} · ${haberBasligi(h, dil)}`, text: haberGovdesi(h, dil), ...(tek ? {} : { href: haberAdresi(h), link: ac(h) }) })),
+    href: haberAdresi(ilk),
+    link: tek ? ac(ilk) : `${ilk.subeAdi}: ${ac(ilk)}`,
     subjectPart: konu,
     headline: konu,
   };

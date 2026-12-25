@@ -1,8 +1,10 @@
 // Azalan ürün haberi, saf (src/lib/az-kalan-haberi.ts; docs/MAGAZA-STOK.md › Az kalan haberi):
-// - haberin anahtarı: değişmeyen liste ve düzelen ürün anahtarı değiştirmez, katılan değiştirir, düzelip yeniden azalan yeniden
-//   haberdir; kayıt ilerletilmeden önce ve sonra aynı anahtar; bozuk kayıt boş sayılır;
+// - haber numarası: az kalanlara katılan ürün numara alır ve az kaldığı sürece taşır; gelip giden başka ürün onu değiştirmez,
+//   düzelip yeniden azalan yeni numara alır, düşen numara bir daha verilmez; bozuk kayıt boş sayılır;
+// - kafe: iki söyleyiş arasında dolup yeniden azalan malzeme defterin geçmişinden tanınır; online satışın günlere yeniden
+//   bölünmesi ve yetmeyen giriş yeni haber değildir;
 // - sözler iki dilde: şube başına tek satır, en çok üç ad, rakamın yaşı, miktar ve para yok; bağlantı şubesiyle;
-// - sabah e-postasının kutusu: tek şube, aynı tür iki şube, karışık; haber yoksa kutu yok;
+// - sabah e-postasının kutusu: tek şube, iki şube, kafe ile mağaza (her satır kendi şubesinin ekranına); haber yoksa kutu yok;
 // - kaynak: neyin az kaldığına haber karar vermez.
 // Çalıştırma: npx tsx --test tests/az-kalan-haberi.test.ts
 
@@ -10,7 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { haberAnahtari, haberBasligi, haberDurumuOku, haberGovdesi, haberGunlukAnahtari, haberIlerlet, haberKutusu, haberZilSatiri, type AzKalanHaberi } from "../src/lib/az-kalan-haberi";
+import { HABER_TAZE_MS, haberBasligi, haberDurumuOku, haberGovdesi, haberGunlukAnahtarlari, haberIlerlet, haberKutusu, haberNumaralari, haberTaze, haberZilSatiri, type AzHaberDurumu, type AzKalanHaberi } from "../src/lib/az-kalan-haberi";
 import { MAGAZA_AZ_KALAN_YOLU, MAGAZA_STOK_YOLU } from "../src/lib/perakende/magaza-ekranlari";
 import { stokOzetiAdresi } from "../src/lib/perakende/stok-ozeti";
 
@@ -25,46 +27,80 @@ const magaza = (o: Partial<AzKalanHaberi> = {}): AzKalanHaberi => ({
   sayi: 2,
   adlar: ["Sample Towel", "Sample Curtain"],
   yas: "2026-12-14T18:05:00.000Z",
-  anahtar: "2-abc",
+  nolar: [2],
   ...o,
 });
-const defter = (o: Partial<AzKalanHaberi> = {}): AzKalanHaberi => ({ tur: "defter", subeId: "ornek-kafe", subeAdi: "Örnek Kafe", ulke: "TR", sayi: 1, adlar: ["Örnek süt"], yas: "2026-12-14", anahtar: "1-x", ...o });
+const defter = (o: Partial<AzKalanHaberi> = {}): AzKalanHaberi => ({ tur: "defter", subeId: "ornek-kafe", subeAdi: "Örnek Kafe", ulke: "TR", sayi: 1, adlar: ["Örnek süt"], yas: "2026-12-14", nolar: [1], ...o });
 
-test("anahtar: aynı liste, sırası değişen liste ve düzelen ürün aynı haber; katılan ürün yeni haber", () => {
-  const ilk = haberIlerlet(YOK, [7, 3]);
-  const k = haberAnahtari(ilk, [3, 7]);
-  assert.equal(haberAnahtari(ilk, [7, 3, 3]), k);
-  assert.equal(haberAnahtari(ilk, [3]), k, "biri düzeldi: yeni haber yok");
-  assert.equal(haberAnahtari(haberIlerlet(ilk, [3]), [3]), k);
-  assert.notEqual(haberAnahtari(ilk, [3, 7, 9]), k);
-  assert.notEqual(haberAnahtari(ilk, [3, 9]), haberAnahtari(ilk, [3, 8]), "aynı sayıda ama başka ürün");
+const az = (...ids: number[]) => ids.map((id) => ({ id }));
+const nolar = (d: AzHaberDurumu, ...ids: number[]) => haberNumaralari(haberIlerlet(d, az(...ids)));
+
+test("numara: aynı liste, sırası değişen liste ve düzelen ürün aynı haber; katılan ürün yeni haber", () => {
+  const ilk = haberIlerlet(YOK, az(7, 3));
+  assert.deepEqual(haberNumaralari(ilk), [1], "birlikte azalanlar tek numara");
+  assert.deepEqual(nolar(ilk, 3, 7, 7), [1]);
+  assert.deepEqual(nolar(ilk, 3), [1], "biri düzeldi: yeni haber yok");
+  assert.deepEqual(nolar(ilk, 3, 7, 9), [2, 1]);
+  assert.deepEqual(nolar(YOK), []);
 });
 
-test("anahtar: düzelip yeniden azalan ürün yeniden haberdir", () => {
-  const ilk = haberIlerlet(YOK, [3]);
-  const duzeldi = haberIlerlet(ilk, []);
-  assert.notEqual(haberAnahtari(duzeldi, [3]), haberAnahtari(ilk, [3]));
-  assert.deepEqual(duzeldi.azlar, []);
+test("numara: araya giren ürün gelip gidince değişmeyen ürünün haberi aynı kalır, okunmuş ve gitmiş sayılır", () => {
+  const a = haberIlerlet(YOK, az(3));
+  const ab = haberIlerlet(a, az(3, 8));
+  assert.deepEqual(haberNumaralari(ab), [2, 1]);
+  const yineA = haberIlerlet(ab, az(3));
+  assert.deepEqual(haberNumaralari(yineA), haberNumaralari(a));
+  const id = (d: AzHaberDurumu) => haberZilSatiri(magaza({ nolar: haberNumaralari(d) }), "tr").id;
+  assert.equal(id(yineA), id(a));
+  assert.deepEqual(haberZilSatiri(magaza({ nolar: haberNumaralari(ab) }), "tr").covers, [id(a)], "yeni satırı okuyan eskisini de okudu");
 });
 
-test("anahtar: kayıt ilerletilmeden önce ve sonra aynı (okuma yazmadan da doğru)", () => {
+test("numara: düzelip yeniden azalan ürün yeniden haberdir; düşen numara başka habere verilmez", () => {
+  const ab = haberIlerlet(haberIlerlet(YOK, az(3)), az(3, 8));
+  const duzeldi = haberIlerlet(ab, az(3));
+  assert.equal(duzeldi.sira, 2);
+  assert.deepEqual(nolar(duzeldi, 3, 8), [3, 1]);
+  assert.deepEqual(nolar(haberIlerlet(duzeldi, []), 3), [3], "herkes düzeldi: sıra başa dönmez");
+});
+
+test("numara: kayıt ilerletilmeden önce ve sonra aynı (önizleme yazmadan da doğru)", () => {
   let d = YOK;
-  for (const az of [[1], [1, 2], [2], [2, 1], [], [5], [5, 1, 2], [5, 1, 2]]) {
-    const once = haberAnahtari(d, az);
-    d = haberIlerlet(d, az);
-    assert.equal(haberAnahtari(d, az), once, JSON.stringify(az));
+  for (const ids of [[1], [1, 2], [2], [2, 1], [], [5], [5, 1, 2], [5, 1, 2]]) {
+    const once = nolar(d, ...ids);
+    d = haberIlerlet(d, az(...ids));
+    assert.deepEqual(nolar(d, ...ids), once, JSON.stringify(ids));
   }
 });
 
-test("saklanan kayıt: bozuk ya da yok ise boş; okunan kayıt aynen döner", () => {
-  for (const raw of [null, undefined, 3, "x", [], {}, { sira: -1, iz: "", azlar: [] }, { sira: 1, iz: 2, azlar: [] }, { sira: 1, iz: "a", azlar: "1" }]) assert.deepEqual(haberDurumuOku(raw), { sira: 0, iz: "", azlar: [] }, JSON.stringify(raw));
-  const d = haberIlerlet(YOK, [4, 2]);
+test("numara, kafe: iki sabah arasında dolup yeniden azalan malzeme yeniden haberdir; süren azalma değildir", () => {
+  const gun = (d: number) => `2026-12-${String(d).padStart(2, "0")}`;
+  // Pazartesi (14) sabahı az: son hareket 13'ünün gün sonu, azalma 13'ünde başladı
+  const pzt = haberIlerlet(YOK, [{ id: 3, iz: { bas: gun(13), son: `${gun(13)}~`, giren: "a" } }]);
+  const sali = (iz: { bas: string | null; son: string; giren: string }) => haberNumaralari(haberIlerlet(pzt, [{ id: 3, iz }]));
+  assert.deepEqual(sali({ bas: gun(14), son: `${gun(14)}~`, giren: "b" }), [2], "14'ünde mal geldi, akşam yine azaldı");
+  assert.deepEqual(sali({ bas: gun(13), son: `${gun(14)}~`, giren: "a" }), [1], "azalma sürüyor");
+  assert.deepEqual(sali({ bas: gun(13), son: `${gun(14)}~`, giren: "b" }), [1], "giriş yetmedi");
+  assert.deepEqual(sali({ bas: gun(14), son: `${gun(14)}~`, giren: "a" }), [1], "giriş yok: online satışın payı günlere yeniden bölündü");
+  assert.deepEqual(sali({ bas: null, son: `${gun(14)}~`, giren: "b" }), [1], "dönemin başından beri az");
+  // Aynı gün: sabahki söyleyişten sonra gelen mal öğlen bitti
+  const oglen = haberIlerlet(YOK, [{ id: 3, iz: { bas: gun(14), son: gun(14), giren: "a" } }]);
+  assert.deepEqual(haberNumaralari(haberIlerlet(oglen, [{ id: 3, iz: { bas: gun(14), son: gun(14), giren: "b" } }])), [2]);
+  assert.deepEqual(haberNumaralari(haberIlerlet(oglen, [{ id: 3, iz: { bas: gun(14), son: gun(14), giren: "a" } }])), [1]);
+});
+
+test("saklanan kayıt: bozuk ya da yok ise boş; okunan kayıt aynen döner; saklanan haber 10 dakika geçerli", () => {
+  for (const raw of [null, undefined, 3, "x", [], {}, { sira: -1, azlar: [] }, { sira: 1, azlar: "1" }]) assert.deepEqual(haberDurumuOku(raw), { sira: 0, azlar: [] }, JSON.stringify(raw));
+  assert.deepEqual(haberDurumuOku({ sira: 2, azlar: [3, null, { id: 4 }, { id: 5, no: 2 }], haber: 1 }), { sira: 2, azlar: [{ id: 5, no: 2 }] });
+  const an = "2026-12-14T05:00:00.000Z";
+  const d: AzHaberDurumu = { ...haberIlerlet(YOK, [{ id: 4, iz: { bas: null, son: "2026-12-13~", giren: "a" } }, { id: 2 }]), haber: { an, adlar: ["Örnek süt"], yas: null } };
   assert.deepEqual(haberDurumuOku(JSON.parse(JSON.stringify(d))), d);
+  const sonra = (ms: number) => haberTaze(d, new Date(Date.parse(an) + ms));
+  assert.deepEqual([sonra(0), sonra(HABER_TAZE_MS - 1), sonra(HABER_TAZE_MS), sonra(-1), haberTaze(YOK, new Date(an))], [true, true, false, false, false]);
 });
 
 test("zil satırı, mağaza: iki dilde tek satır, adlar, özetin anı şubenin saatiyle, bağlantı şubesiyle", () => {
   assert.deepEqual(haberZilSatiri(magaza(), "en"), {
-    id: "az-kalan-ornek-magaza-2-abc",
+    id: "az-kalan-ornek-magaza-2",
     kind: "warning",
     title: "2 items are running low · Sample Store",
     body: "Sample Towel, Sample Curtain. As of the till’s summary of 14 Dec, 21:05.",
@@ -99,12 +135,20 @@ test("sabah e-postası: şube başına bir satır; tek şubede konu şubeyi ve s
   assert.equal(haberKutusu([], "tr"), null);
   const tek = haberKutusu([magaza()], "tr")!;
   assert.deepEqual([tek.title, tek.subjectPart, tek.headline, tek.href, tek.link, tek.lines.length], ["Azalan ürünler", "Sample Store: 2 ürün az kaldı", "Sample Store: 2 ürün az kaldı", "/panel/magaza/stok?durum=az&sube=ornek-magaza", "Stok özeti'nde aç", 1]);
-  const iki = haberKutusu([magaza(), magaza({ subeId: "ikinci" })], "en")!;
-  assert.deepEqual([iki.subjectPart, iki.href, iki.lines.length], ["Stock is running low in 2 branches", MAGAZA_STOK_YOLU, 2]);
-  assert.equal(haberKutusu([defter(), defter({ subeId: "ikinci" })], "tr")!.href, "/panel/sayim/eldeki");
+  assert.equal("href" in tek.lines[0], false, "tek şubede satırın ayrı bağlantısı yok");
+  // Birden çok şubede her satır kendi şubesinin ekranına; kutunun bağlantısı (ve düğme) ilk şubenin, adıyla
+  const iki = haberKutusu([magaza(), magaza({ subeId: "ikinci", subeAdi: "Second Store" })], "en")!;
+  assert.deepEqual([iki.subjectPart, iki.href, iki.link], ["Stock is running low in 2 branches", "/panel/magaza/stok?durum=az&sube=ornek-magaza", "Sample Store: Open in Stock summary"]);
+  assert.deepEqual(iki.lines.map((l) => [l.href, l.link]), [
+    ["/panel/magaza/stok?durum=az&sube=ornek-magaza", "Open in Stock summary"],
+    ["/panel/magaza/stok?durum=az&sube=ikinci", "Open in Stock summary"],
+  ]);
   const karisik = haberKutusu([defter(), magaza()], "tr")!;
-  assert.deepEqual([karisik.href, karisik.link], ["/panel/bugun", "Bugün'ü aç"]);
-  assert.deepEqual(karisik.lines.map((l) => l.strong), ["Örnek Kafe · 1 malzeme azaldı ya da bitti", "Sample Store · 2 ürün az kaldı"]);
+  assert.deepEqual([karisik.href, karisik.link], ["/panel/sayim/eldeki?sube=ornek-kafe", "Örnek Kafe: Eldeki stok'ta aç"]);
+  assert.deepEqual(karisik.lines.map((l) => [l.strong, l.href, l.link]), [
+    ["Örnek Kafe · 1 malzeme azaldı ya da bitti", "/panel/sayim/eldeki?sube=ornek-kafe", "Eldeki stok'ta aç"],
+    ["Sample Store · 2 ürün az kaldı", "/panel/magaza/stok?durum=az&sube=ornek-magaza", "Stok özeti'nde aç"],
+  ]);
 });
 
 test("sabah e-postası, gövde: haber konuya, başlığa, düğmeye ve metne girer; kutu yokken e-posta bayt bayt aynı", async () => {
@@ -115,11 +159,16 @@ test("sabah e-postası, gövde: haber konuya, başlığa, düğmeye ve metne gir
   assert.match(m.html, /\/panel\/magaza\/stok\?durum=az&(amp;)?sube=ornek-magaza/);
   assert.match(m.text, /Sample Store · 2 ürün az kaldı/);
   assert.match(m.text, /Kasanın 14 Ara 21:05 özetine göre/);
+  // Kafe ve mağaza aynı e-postada: iki satırın da kendi bağlantısı, "Bugün" değil
+  const k = renderDigest([], "2026-12-15", null, null, null, { azKalan: haberKutusu([defter(), magaza()], "tr") });
+  for (const yol of [/\/panel\/sayim\/eldeki\?sube=ornek-kafe/, /\/panel\/magaza\/stok\?durum=az&(amp;)?sube=ornek-magaza/]) for (const g of [k.html, k.text]) assert.match(g, yol);
+  assert.doesNotMatch(`${k.html} ${k.text}`, /\/panel\/bugun/);
+  assert.match(k.text, /\n {2}Stok özeti'nde aç: \S+\/panel\/magaza\/stok/);
   assert.deepEqual(renderDigest([], "2026-12-15", null, null, null, { azKalan: null }), renderDigest([], "2026-12-15", null, null, null));
 });
 
-test("günlük anahtarı şubeyi ve haberi taşır; az kalan bağlantısı Stok özeti'nin süzgecinin adresi", () => {
-  assert.equal(haberGunlukAnahtari(magaza()), "azkalan:ornek-magaza:2-abc");
+test("günlük anahtarı şubeyi ve numarayı taşır; az kalan bağlantısı Stok özeti'nin süzgecinin adresi", () => {
+  assert.deepEqual(haberGunlukAnahtarlari(magaza({ nolar: [5, 2] })), ["azkalan:ornek-magaza:5", "azkalan:ornek-magaza:2"]);
   assert.equal(MAGAZA_AZ_KALAN_YOLU, stokOzetiAdresi(MAGAZA_STOK_YOLU, { suzgec: "az" }));
 });
 

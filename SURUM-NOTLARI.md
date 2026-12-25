@@ -10,7 +10,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Sürekli stoğu açık kafede azalan ve biten malzemeler de bildirimlerde ve sabah e-postasında, şube başına tek satır.
 - Aynı haber her gün yinelenmez: yeni bir ürün azalınca ya da düzelen ürün yeniden azalınca bir kez daha gelir.
 - Asistana mağazada neyin azaldığını sorabilirsiniz; yanıt kasanın son özetinin saatini de söyler.
-- Eldeki stok'ta yeni sütun: Kaç gün yeter. Eldeki miktarı son iki haftanın ortalama günlük kullanımına böler.
+- Eldeki stok'ta miktarın altında kaç gün yeteceği yazar: eldeki miktar, son iki haftanın ortalama günlük kullanımına bölünür.
 - Tamamlanmayı bekleyen depo transferi bildirimlerde görünür.
 - Personel bu haberleri ve rakamları görmez.
 

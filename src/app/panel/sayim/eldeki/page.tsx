@@ -198,7 +198,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   // Mühür durumu (Dönem mührü kartı) yalnız bu sayfada istenir: kapatan sayım, engelin ön denetimi, bekleyen kayıtlar
   const view = await loadLedgerView(branch.id, new Date(), { seal: true, dil });
   const { current, opening, lines, start, outflows } = view;
-  // "Kaç gün yeter" sütunu: günlük kullanım Tahmini stok'un hesabından; defter açık değilken ve kullanım okunamazsa "–"
+  // "Kaç gün yeter" (Eldeki sütununun altında): günlük kullanım Tahmini stok'un hesabından; defter açık değilken ve kullanım okunamazsa yazılmaz
   const kullanim = new Map<number, number | null>();
   if (current?.status === "acik") {
     const tahmin = await loadStockEstimate(branch.id).catch((e: unknown) => {
@@ -556,8 +556,10 @@ async function LinesCard({
                 <TH numeric>{m.sayfa.baslangic2}</TH>
                 <TH numeric>{m.sayfa.giren}</TH>
                 <TH numeric>{m.sayfa.dusen}</TH>
-                <TH numeric>{m.sayfa.eldeki}</TH>
-                <TH numeric>{m.sayfa.kacGunYeter}</TH>
+                <TH numeric>
+                  {m.sayfa.eldeki}
+                  <span className="block text-[12px] font-normal whitespace-normal">{m.sayfa.kacGunYeter}</span>
+                </TH>
                 <TH numeric>{m.sayfa.ortMaliyet}</TH>
                 <TH numeric>{m.sayfa.sonGiris}</TH>
                 <TH>{m.sayfa.sonHareket}</TH>
@@ -567,7 +569,7 @@ async function LinesCard({
             {groups.map((g) => (
               <tbody key={g.name}>
                 <tr>
-                  <th colSpan={10} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
+                  <th colSpan={9} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
                     {g.name}
                   </th>
                 </tr>
@@ -582,8 +584,10 @@ async function LinesCard({
                     <TD numeric className="text-ink-mute">{countText(l.openingCountQty, l, dil)}</TD>
                     <TD numeric className="text-ink-mute">{l.inCountQty > 1e-9 ? countText(l.inCountQty, l, dil) : "–"}</TD>
                     <TD numeric className="text-ink-mute">{l.outCountQty > 1e-9 ? countText(-l.outCountQty, l, dil) : "–"}</TD>
-                    <TD numeric>{qtyText(l, dil)}</TD>
-                    <TD numeric className="text-ink-mute">{yeter(l)}</TD>
+                    <TD numeric>
+                      {qtyText(l, dil)}
+                      {yeter(l) !== "–" ? <span className="block text-[12px] text-ink-mute">{yeter(l)}</span> : null}
+                    </TD>
                     <TD numeric className="text-ink-mute">{avgText(l, dil)}</TD>
                     <TD numeric className="text-ink-mute" title={lastEntryTitle(l, dil)}>
                       {lastEntryText(l, dil)}
@@ -597,7 +601,7 @@ async function LinesCard({
             {extras.length ? (
               <tbody>
                 <tr>
-                  <th colSpan={10} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
+                  <th colSpan={9} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
                     {m.sayfa.izlenmeyenKalemlerDegeriAcilisa}
                   </th>
                 </tr>
@@ -612,7 +616,6 @@ async function LinesCard({
                     <TD numeric>{`${miktarBirimi(num(e.qty, 3), e.unit, dil)}`}</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD numeric className="text-ink-mute">–</TD>
-                    <TD numeric className="text-ink-mute">–</TD>
                     <TD className="text-ink-mute">–</TD>
                     <TD numeric>{tl(e.value, 2)}</TD>
                   </TR>
@@ -622,7 +625,6 @@ async function LinesCard({
             <tfoot>
               <TFootRow>
                 <TD>{m.sayfa.toplam2}</TD>
-                <TD />
                 <TD />
                 <TD />
                 <TD />

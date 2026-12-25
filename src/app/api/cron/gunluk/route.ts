@@ -3,7 +3,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import { backupStep, countStep, dailyOutcome, digestStep, gunSonuStep, photosStep, quotaStep, reminderStep, requestsStep, stokDefteriStep, vardiyaStep, type CoreStep, type JobOutcome, type OptionalStep, type StepResult } from "@/lib/job-health";
 import { todayTR } from "@/lib/reminders";
 import { weeklyStep, WEEKLY_DEADLINE_MS, type WeeklyRunResult } from "@/lib/weekly/core";
-import { defterAzHaberiIsle } from "@/server/data/defter-az-kalan";
 import { capped, JOB_SEND_DEADLINE_MS, JOB_TAIL_DEADLINE_MS, tailStepDeadline } from "@/server/jobs/capped";
 import { rejectUnlessCron } from "@/server/jobs/cron-auth";
 import type { AutoBackupResult } from "@/lib/backup/auto";
@@ -189,14 +188,6 @@ export async function GET(request: NextRequest) {
       Math.min(3_000, tailStepDeadline(jobStart) - Date.now()),
       "süre doldu" as const,
     );
-  // Kafenin azalan malzeme haberi (docs/STOK-DEFTERI.md › Zil ve sabah e-postası): söylenmiş az kalanlar bugünküyle ilerler; en çok
-  // 10 sn, kuyruğun 55 sn'sini aşmadan. İş adımı değil: aksarsa ertesi sabah ilerler, yalnız günlüğe yazılır
-  const azHaberiTask = () =>
-    capped<void>(
-      defterAzHaberiIsle().catch((e: Error) => console.error("[cron] azalan malzeme haberi", e.message)),
-      Math.max(0, Math.min(10_000, jobStart + JOB_TAIL_DEADLINE_MS - Date.now())),
-      undefined,
-    );
   // Asistanın telaffuz sözlüğü (docs/ASISTAN-SES.md › Telaffuz sözlüğü): adlar (şube, işletme, ürün, kategori) değiştiyse
   // sözlüğün tek sürümü yüklenir ve yalnız panelin ajanına bağlanır; aynıysa ElevenLabs'e hiç çağrı yok. Asistan kapalıysa ya
   // da ortam eksikse sessizce atlanır. En çok 20 sn (kuyruğun 55 sn sınırından ölçülür; tailStepDeadline 8 sn'ye keserdi: ilk
@@ -276,7 +267,6 @@ export async function GET(request: NextRequest) {
       { error: "süre doldu" },
     );
   const extras = async () => {
-    const azHaberiP = azHaberiTask();
     const [reminders, karaoke, menu, sales, photos, mcp, count, weekly, requests, gunSonu, vardiya, backup, quota, ledger, mutabakat, hatalar, anahtar, telaffuz, asistan] = await Promise.all([
       pushReminderSummaries().catch((e: Error) => ({ error: e.message })),
       // Karaoke eşitlemesi ve KVKK: 3 × 366 günden eski oturumların adı ve notu silinir (docs/KARAOKE.md › KVKK); ardından
@@ -300,7 +290,6 @@ export async function GET(request: NextRequest) {
       telaffuzTask(),
       asistanTask(),
     ]);
-    await azHaberiP;
     const vardiyaResult = vardiyaStep(vardiya);
     const countResult = countStep(count);
     const weeklyResult = weeklyStep(weekly);

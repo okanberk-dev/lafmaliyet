@@ -169,7 +169,7 @@ tahmini stok olduğundan az görünür, sayım düzeltir.
 - Kayda geçmeyen fire (dökülme, tadım) genel fire payıyla yaklaşık düşülür; gerçek fark ay sonu sayımında ve
   Tutarlılık'ta görünür.
 - Tuzla'nın stok defteriyle (sürekli stok, [STOK-DEFTERI.md](STOK-DEFTERI.md)) ilişkisi ayrı iş: tahmin hâlâ ay sonu sayımından
-  başlar. Defterin ekranı (Eldeki stok) buradan yalnız günlük kullanımı alır: "Kaç gün yeter" sütunu eldeki miktarı ona böler
+  başlar. Defterin ekranı (Eldeki stok) buradan yalnız günlük kullanımı alır: "Kaç gün yeter" satırı eldeki miktarı ona böler
   (0.163.0; `yeterGun`, iki ekranda aynı hesap).
 - Tuzla'nın online siparişi: site `branch=tuzla` demezse (eski site) bütün siparişleri Tuzla'nın sayar (siteBranchMatches); site güncelse sorun yok.
 

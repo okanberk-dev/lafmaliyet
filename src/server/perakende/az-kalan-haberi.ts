@@ -1,12 +1,12 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
-import { HABER_ADI, haberAnahtari, type AzKalanHaberi, type MagazaAzListesi } from "@/lib/az-kalan-haberi";
+import { azKalanKey, HABER_ADI, haberIlerlet, haberNumaralari, type AzKalanHaberi, type MagazaAzListesi } from "@/lib/az-kalan-haberi";
 import type { BranchRow } from "@/lib/branches";
 import { bakiyeleriOku, stokOzetiHesapla, type StokOzetiSatiri } from "@/lib/perakende/stok-ozeti";
 import { stokOzetiSuz } from "@/lib/perakende/stok-ozeti-suz";
-import { azHaberDurumlari, azHaberiIsle } from "@/server/az-kalan-durumu";
+import { azHaberiHam, azHaberiIlerlet } from "@/server/az-kalan-durumu";
 import { schema as s, type DB } from "@/server/db";
 
 import { azVarsayilaniOku } from "./az-kalan";
@@ -22,20 +22,25 @@ import { azVarsayilaniOku } from "./az-kalan";
 
 type Exec = DB | Parameters<Parameters<DB["transaction"]>[0]>[0];
 
-/** Az kalan satırlar, en azdan çoğa */
-async function azSatirlari(db: Exec, subeId: string, bakiyeler: unknown): Promise<StokOzetiSatiri[]> {
+/**
+ * Verilen her bakiye listesinin az kalan satırları, en azdan çoğa. Katalogdan yalnız kendi eşiği olan ürünler okunur: ötekilere
+ * (arşivdekine ve katalogda olmayana da) mağazanın eşiği geçer
+ */
+async function azSatirlari(db: Exec, subeId: string, ...listeler: unknown[]): Promise<StokOzetiSatiri[][]> {
   const t = s.perakendeUrunler;
-  const okunan = bakiyeleriOku(bakiyeler);
-  if (!okunan.length) return [];
-  const urunler = await db.select({ id: t.id, azEsigi: t.azEsigi, arsivlendiAt: t.arsivlendiAt }).from(t).where(eq(t.branchId, subeId));
+  const okunan = listeler.map((l) => bakiyeleriOku(l));
+  if (okunan.every((l) => !l.length)) return okunan.map(() => []);
+  const esikliler = await db.select({ id: t.id, azEsigi: t.azEsigi }).from(t).where(and(eq(t.branchId, subeId), isNotNull(t.azEsigi)));
   const { esik } = await azVarsayilaniOku(db, subeId);
-  const { satirlar } = stokOzetiHesapla(
-    okunan,
-    urunler.map((u) => ({ id: u.id, ad: "", sku: null, barkod: null, nitelikler: [], satisBirimi: "", arsiv: u.arsivlendiAt !== null, azEsigi: u.azEsigi })),
-    { azEsigi: esik },
-  );
-  return stokOzetiSuz(satirlar, { suzgec: "az" }).sort((a, b) => a.miktar - b.miktar || a.id - b.id);
+  const katalog = esikliler.map((u) => ({ id: u.id, ad: "", sku: null, barkod: null, nitelikler: [], satisBirimi: "", arsiv: false, azEsigi: u.azEsigi }));
+  return okunan.map((l) => {
+    const { satirlar } = stokOzetiHesapla(l, katalog, { azEsigi: esik });
+    return stokOzetiSuz(satirlar, { suzgec: "az" }).sort((a, b) => a.miktar - b.miktar || a.id - b.id);
+  });
 }
+
+/** Kaydın sırası miktarla oynamasın diye kimlik sırasıyla */
+const azUrunler = (satirlar: readonly StokOzetiSatiri[]) => satirlar.map(({ id }) => ({ id })).sort((a, b) => a.id - b.id);
 
 async function urunAdlari(db: DB, satirlar: readonly { id: number }[]): Promise<Map<number, string>> {
   if (!satirlar.length) return new Map();
@@ -44,30 +49,49 @@ async function urunAdlari(db: DB, satirlar: readonly { id: number }[]): Promise<
   return new Map(rows.map((u) => [u.id, u.ad]));
 }
 
-/** Mağazaların haberleri, verilen sırayla; özeti ya da az kalanı olmayan mağaza listede yok */
-// dışa açık: çağıranlar stok.onay kapısından geçmiş kişinin stoğu açık mağazalarını verir
-export async function magazaAzKalanlari(db: DB, subeler: readonly Pick<BranchRow, "id" | "name" | "country">[]): Promise<AzKalanHaberi[]> {
-  if (!subeler.length) return [];
+const ozetSorgusu = (db: DB, subeler: readonly string[]) => {
   const o = s.magazaStokOzetleri;
-  const ozetler = await db
-    .select({ subeId: o.branchId, an: o.an, bakiyeler: o.bakiyeler })
+  const k = s.integrationState;
+  return db
+    .select({ subeId: o.branchId, an: o.an, bakiyeler: o.bakiyeler, ham: k.value })
     .from(o)
-    .where(and(inArray(o.branchId, subeler.map((b) => b.id)), eq(o.egitim, false)));
+    .leftJoin(k, eq(k.key, sql`${azKalanKey("")} || ${o.branchId}`))
+    .where(and(inArray(o.branchId, [...subeler]), eq(o.egitim, false)));
+};
+
+/**
+ * Mağazaların haberleri, verilen sırayla; özeti ya da az kalanı olmayan mağaza listede yok. Söylenen haberin numarası yazılır
+ * (eşik kasanın özetinden sonra değişmiş olabilir); `yaz: false` yalnız okur
+ */
+// dışa açık: çağıranlar stok.onay kapısından geçmiş kişinin stoğu açık mağazalarını verir
+export async function magazaAzKalanlari(db: DB, subeler: readonly Pick<BranchRow, "id" | "name" | "country">[], yaz = true): Promise<AzKalanHaberi[]> {
+  if (!subeler.length) return [];
+  const ozetler = await ozetSorgusu(db, subeler.map((b) => b.id));
   const bulunan = (
     await Promise.all(
       subeler.map(async (sube) => {
-        const ozet = ozetler.find((x) => x.subeId === sube.id);
-        const az = ozet ? await azSatirlari(db, sube.id, ozet.bakiyeler) : [];
-        return ozet && az.length ? [{ sube, an: ozet.an, az }] : [];
+        const okunan = ozetler.find((x) => x.subeId === sube.id);
+        if (!okunan) return [];
+        let ozet = okunan;
+        let az: StokOzetiSatiri[] = [];
+        const durum = await azHaberiIlerlet(
+          db,
+          sube.id,
+          okunan.ham,
+          async (d, yeniden) => {
+            // Kayıt arada değiştiyse kasa yeni özet göndermiş olabilir
+            if (yeniden) ozet = (await ozetSorgusu(db, [sube.id]))[0] ?? ozet;
+            [az] = await azSatirlari(db, sube.id, ozet.bakiyeler);
+            return haberIlerlet(d, azUrunler(az));
+          },
+          yaz,
+        );
+        return az.length ? [{ sube, an: ozet.an, az, nolar: haberNumaralari(durum) }] : [];
       }),
     )
   ).flat();
-  if (!bulunan.length) return [];
-  const [durumlar, adi] = await Promise.all([
-    azHaberDurumlari(db, bulunan.map((x) => x.sube.id)),
-    urunAdlari(db, bulunan.flatMap((x) => x.az.slice(0, HABER_ADI))),
-  ]);
-  return bulunan.map(({ sube, an, az }) => ({
+  const adi = await urunAdlari(db, bulunan.flatMap((x) => x.az.slice(0, HABER_ADI)));
+  return bulunan.map(({ sube, an, az, nolar }) => ({
     tur: "magaza" as const,
     subeId: sube.id,
     subeAdi: sube.name,
@@ -75,29 +99,43 @@ export async function magazaAzKalanlari(db: DB, subeler: readonly Pick<BranchRow
     sayi: az.length,
     adlar: az.slice(0, HABER_ADI).map((r) => adi.get(r.id) ?? `#${r.id}`),
     yas: an.toISOString(),
-    anahtar: haberAnahtari(durumlar.get(sube.id)!, az.map((r) => r.id)),
+    nolar,
   }));
 }
 
-// dışa açık: çağıran (asistanın stok aracı) stok.onay'ı ve şubenin kilidini denetlemiştir
-export async function magazaAzListesi(db: DB, subeId: string): Promise<MagazaAzListesi> {
+/** Kasanın son gerçek özeti ve az kalanları; özet yoksa null */
+async function sonOzet(db: DB, subeId: string): Promise<{ an: string; az: StokOzetiSatiri[] } | null> {
   const o = s.magazaStokOzetleri;
   const [ozet] = await db
     .select({ an: o.an, bakiyeler: o.bakiyeler })
     .from(o)
     .where(and(eq(o.branchId, subeId), eq(o.egitim, false)));
-  if (!ozet) return { an: null, urunler: [] };
-  const az = await azSatirlari(db, subeId, ozet.bakiyeler);
-  const adi = await urunAdlari(db, az);
-  return { an: ozet.an.toISOString(), urunler: az.map((r) => ({ ad: adi.get(r.id) ?? `#${r.id}`, kalan: r.miktar, esik: r.azEsigi })) };
+  if (!ozet) return null;
+  const [az] = await azSatirlari(db, subeId, ozet.bakiyeler);
+  return { an: ozet.an.toISOString(), az };
+}
+
+/** Bugün'ün mağaza kartı: yalnız sayı ve özetin anı; az kalan yoksa null */
+// dışa açık: çağıran (magazaGunu) stok.onay'ı ve şubenin kapısını denetlemiştir
+export async function magazaAzSayisi(db: DB, subeId: string): Promise<{ sayi: number; an: string } | null> {
+  const r = await sonOzet(db, subeId);
+  return r?.az.length ? { sayi: r.az.length, an: r.an } : null;
+}
+
+// dışa açık: çağıran (asistanın stok aracı) stok.onay'ı ve şubenin kilidini denetlemiştir
+export async function magazaAzListesi(db: DB, subeId: string): Promise<MagazaAzListesi> {
+  const r = await sonOzet(db, subeId);
+  if (!r) return { an: null, urunler: [] };
+  const adi = await urunAdlari(db, r.az);
+  return { an: r.an, urunler: r.az.map((x) => ({ ad: adi.get(x.id) ?? `#${x.id}`, kalan: x.miktar, esik: x.azEsigi })) };
 }
 
 /**
- * Kasanın gerçek özeti yazılırken (aynı işlem ve kilitte) söylenmiş az kalanlar ilerler: önce eski özetinki bugünkü
- * eşiklerle, sonra yenininki
+ * Kasanın gerçek özeti yazılırken (aynı işlemde) kayıt ilerler: önce eski özetinki bugünkü eşiklerle (iki özet arasında değişen
+ * eşik kaybolmasın), sonra yenininki
  */
 // dışa açık: yalnız kasaOzetiYaz çağırır (imzalı uç, şube imzanın şubesi)
 export async function magazaAzHaberiIsle(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], subeId: string, eski: unknown, yeni: unknown): Promise<void> {
-  const kimlikler = async (bakiyeler: unknown) => (await azSatirlari(tx, subeId, bakiyeler)).map((x) => x.id);
-  await azHaberiIsle(tx, subeId, [await kimlikler(eski), await kimlikler(yeni)]);
+  const [once, simdi] = await azSatirlari(tx, subeId, eski, yeni);
+  await azHaberiIlerlet(tx, subeId, await azHaberiHam(tx, subeId), async (d) => haberIlerlet(haberIlerlet(d, azUrunler(once)), azUrunler(simdi)));
 }

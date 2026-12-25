@@ -334,12 +334,13 @@ satır. Mağazada kasanın son stok özetinde az kalan ürünler ("3 ürün az k
 stoğu açık kafede azalan ve biten malzemeler ("2 malzeme azaldı ya da bitti", son gün sonunun günüyle; Eldeki stok'a götürür). En
 çok üç ad yazılır, miktar ve tutar yazılmaz. Zilde mağazanınkini yönetici ve mağazanın müdürü, kafeninkini yalnız yönetici
 görür; personel görmez. Aynı haber her gün yinelenmez: yeni bir ürün azalınca ya da düzelen yeniden azalınca bir kez daha gelir
-(`azkalan:<şube>:<haber>`); az kalan kalmayınca satır kalkar.
+(`azkalan:<şube>:<numara>`); başka bir ürün azalıp düzeldi diye yinelenmez, az kalan kalmayınca satır kalkar. E-posta birden çok
+şubeyi söylüyorsa her satırın kendi şubesinin ekranına bağlantısı vardır; düğme ilk şubeninkidir, adıyla.
 
 **Ek kutular (geliştirici notu).** Başka ekranların sabah e-postasına eklediği kutular (komisyon ve hakediş, dünkü
 kontrol listeleri, onay bekleyenler, personel belgeleri, azalan ürünler) `src/server/notify/digest-extras.ts` › `DIGEST_EXTRA_SOURCES` listesinde birer
 satırdır: `{ key, news, load(today, { preview }) }`; kutunun kendisi (`DigestBox`: başlık, satırlar, panel yolu,
-bağlantı metni, konu parçası, başlık) grubun kendi saf modülünde kurulur ve sınanır. Kaynaklar ötekilerle aynı anda,
+bağlantı metni, konu parçası, başlık; satır isterse kendi bağlantısını taşır) grubun kendi saf modülünde kurulur ve sınanır. Kaynaklar ötekilerle aynı anda,
 her biri en çok 4 saniye yüklenir; hata veren ya da geciken kutu düşer, e-postayı bozmaz. `news: true` kutu e-postayı
 tek başına gönderir; `news: false` kutu yalnız zaten giden e-postaya eklenir (konuya, başlığa ve düğmeye girmez; bugün
 böyle bir kaynak yok, satış tahmini 4 Kasım 2026'da kalktı). Kutunun anahtarları (`komisyon:<uyarı>`, `kontrol:<gün>`) tekil anahtara girer ve yalnız başarılı

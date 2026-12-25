@@ -91,7 +91,7 @@ import { readKasaKaydi } from "@/server/asilpos/kasa-durumu";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
-import { magazaAzKalanlari } from "./az-kalan-haberi";
+import { magazaAzSayisi } from "./az-kalan-haberi";
 import { belgeBolumOkutmalari, belgeBolumOzeti, bolumBakiyeleri, bolumlereAyir, bolumStoklari, depolarinBolumleri, okutmaBolumleri, sayilanAni, secilenBolum, type BelgeBolumleri } from "./depo-bolumu";
 import { geriArsivlenenOku } from "./geri-arsivlenen";
 import { belgeDepolariniKilitle, depoAdlari } from "./ic-depo";
@@ -2864,7 +2864,7 @@ export async function magazaGunu(kisi: StokKisisi, subeId: string, db: DB = getD
   const sube = await subeKapisi(db, kisi, subeId, false);
   const yetkili = beklenenGorur(kisi.role);
   const t = s.magazaStokBelgeleri;
-  const [[sayim], fisler, [az]] = await Promise.all([
+  const [[sayim], fisler, azKalan] = await Promise.all([
     db
       .select({ id: t.id, durum: t.durum, kapsam: t.kapsam, acilis: t.acilis })
       .from(t)
@@ -2878,11 +2878,11 @@ export async function magazaGunu(kisi: StokKisisi, subeId: string, db: DB = getD
       .groupBy(t.tur),
     // Okunamazsa kartın öbür satırları yine gelir
     yetkili
-      ? magazaAzKalanlari(db, [sube]).catch((e: unknown) => {
+      ? magazaAzSayisi(db, sube.id).catch((e: unknown) => {
           console.error("Bugün: az kalan ürünler okunamadı", e);
-          return [];
+          return null;
         })
-      : [],
+      : null,
   ]);
   const fis = (tur: "mal_kabul" | "cikis") => {
     const r = fisler.find((x) => x.tur === tur);
@@ -2894,7 +2894,7 @@ export async function magazaGunu(kisi: StokKisisi, subeId: string, db: DB = getD
     malKabul: fis("mal_kabul"),
     onay: yetkili && sayim?.durum === "incelemede" ? { id: sayim.id } : null,
     cikis: yetkili ? fis("cikis") : null,
-    ...(az?.yas ? { azKalan: { sayi: az.sayi, an: az.yas } } : {}),
+    ...(azKalan ? { azKalan } : {}),
   };
 }
 

@@ -92,7 +92,8 @@ Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yal
 
 **PR'da (25 Aralık): azalan ürün haberi (dal `az-kalan-haberleri`, #637, 0.163.0, göç yok).** Mağazanın az kalan ürünleri Bugün'ün
 mağaza kartında, zilde, sabah e-postasında ve asistanın stok yanıtında; kafenin defter uyarısı zilde ve sabah e-postasında; şube
-başına tek satır, aynı haber yinelenmez. Tamamlanmayı bekleyen depo transferi zilde. Eldeki stok'ta "Kaç gün yeter" sütunu. Açık kalan:
+başına tek satır, aynı haber yinelenmez. Tamamlanmayı bekleyen depo transferi zilde. Eldeki stok'ta "Kaç gün yeter". Kafenin haberi zilde
+en çok 10 dakika saklanır (gün sonu o kadar geç görünebilir; mal girişi ve asgari seviye hemen). Açık kalan:
 tükenen ürün "az kalan" sayılmaz (tek kural sıfırı dışarıda bırakır), haberi de yok; istenirse ayrı iş.
 
 **Birleşti (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**

@@ -19,7 +19,6 @@ export const azKalanHaberMetin = katalog("azalan ürün haberi", {
     subelerde: (n: string) => `${n} şubede ürün azaldı`,
     stokOzetiAc: "Stok özeti'nde aç",
     eldekiAc: "Eldeki stok'ta aç",
-    bugunAc: "Bugün'ü aç",
   },
   en: {
     magaza: (n) => `${n} ${bir(n) ? "item is" : "items are"} running low`,
@@ -33,6 +32,5 @@ export const azKalanHaberMetin = katalog("azalan ürün haberi", {
     subelerde: (n) => `Stock is running low in ${n} ${bir(n) ? "branch" : "branches"}`,
     stokOzetiAc: "Open in Stock summary",
     eldekiAc: "Open in Stock on hand",
-    bugunAc: "Open Today",
   },
 });

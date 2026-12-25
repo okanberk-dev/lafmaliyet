@@ -189,9 +189,10 @@ export interface DigestBox {
   title: string;
   /**
    * Satırlar: `strong` kalın ilk satır (varsa metin altına geçer); `tone` satırın rengi (kötü kırmızı, uyarı turuncu,
-   * sönük gri ve küçük). Metin sarılır (telefonda taşmaz); tutarı money() / tl() ile yazın: sayı ile ₺ ayrılmaz
+   * sönük gri ve küçük). Metin sarılır (telefonda taşmaz); tutarı money() / tl() ile yazın: sayı ile ₺ ayrılmaz. `href` ve
+   * `link`: satırın kendi bağlantısı (kutununkiyle aynı kural)
    */
-  lines: { strong?: string; text: string; tone?: "bad" | "warn" | "muted" }[];
+  lines: { strong?: string; text: string; tone?: "bad" | "warn" | "muted"; href?: string; link?: string }[];
   /** APP_URL'siz panel yolu (ör. "/panel/komisyonlar"); fotoğraf ya da Blob adresi asla: /panel dışı yol panelin girişine düşer */
   href: string;
   /** Bağlantı metni, ör. "Komisyon & hakediş'te aç" (sonuna "→" eklenir; düğme de bunu yazar) */
@@ -421,7 +422,8 @@ function boxHtml(b: DigestBox, key: keyof DigestExtras, top: number): string {
   const lines = b.lines.map((l) => {
     const style = l.tone ? `;${LINE_STYLE[l.tone]}` : "";
     const body = l.strong ? `<strong>${esc(l.strong)}</strong>${l.text ? `<br>${esc(l.text)}` : ""}` : esc(l.text);
-    return `<div style="margin-top:8px${style}">${body}</div>`;
+    const link = l.href && l.link ? `<br><a href="${esc(boxUrl(l.href))}" style="color:${TONE[BOX_TONE[key]].fg};font-weight:600;text-decoration:underline">${esc(l.link)} →</a>` : "";
+    return `<div style="margin-top:8px${style}">${body}${link}</div>`;
   });
   return callout(BOX_TONE[key], [], { title: b.title, html: lines.join(""), linkHref: boxUrl(b.href), linkLabel: b.link, top });
 }
@@ -471,7 +473,7 @@ const centerNote = (text: string) =>
   `<p style="margin:16px 0 0;font-family:${FONT};font-size:13px;line-height:20px;color:${C.mute};text-align:center;word-break:break-word">${esc(text)}</p>`;
 
 /** Ek kutunun düz metni: boş satır, başlık, satırlar, bağlantı */
-const boxText = (b: DigestBox) => ["", b.title, ...b.lines.map((l) => `- ${l.strong ? `${l.strong}${l.text ? `: ${l.text}` : ""}` : l.text}`), `${b.link}: ${boxUrl(b.href)}`];
+const boxText = (b: DigestBox) => ["", b.title, ...b.lines.flatMap((l) => [`- ${l.strong ? `${l.strong}${l.text ? `: ${l.text}` : ""}` : l.text}`, ...(l.href && l.link ? [`  ${l.link}: ${boxUrl(l.href)}`] : [])]), `${b.link}: ${boxUrl(b.href)}`];
 
 /**
  * E-postaların ortak kabuğu: üstte L'Af başlığı ve tarih, ortada beyaz kart (`card`), altta alıcı notu. `card` ve
