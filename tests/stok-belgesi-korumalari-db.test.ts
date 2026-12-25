@@ -176,7 +176,7 @@ describe("mağaza stok belgesinin korumaları, veritabanında", { skip: !SERVER_
   let depo = 0;
   const depoAc = async () => (depo ||= (await db.insert(s.magazaDepolari).values({ branchId: "nairobi", ad: "Arka depo" }).returning({ id: s.magazaDepolari.id }))[0].id);
   const ozetYaz = async (an: Date, bakiyeler: [number, number][], depoBakiyeleri: [number, number, number][] | undefined, egitim = false) =>
-    kasa.kasaOzetiYaz("nairobi", { kasa: KASA, anahtar: `ozet-${randomUUID()}`, egitim, an, neden: "belge", bakiyeler, depoBakiyeleri, disarida: 0 }, db);
+    kasa.kasaOzetiYaz("nairobi", { kasa: KASA, anahtar: `ozet-${randomUUID()}`, egitim, an, neden: "belge", gun: null, bakiyeler, depoBakiyeleri, disarida: 0 }, db);
   const ozetOku = async () => {
     const o = await kasa.stokOzeti("nairobi", db);
     return { bakiyeler: o.gercek?.bakiyeler, depoBakiyeleri: o.gercek?.depoBakiyeleri };

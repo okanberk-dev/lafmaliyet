@@ -329,7 +329,7 @@ function BolumSorulari({
       <Button
         key={bolumId ?? "bilmiyorum"}
         type="button"
-        variant={secili ? "primary" : bolumId === null ? "ghost" : "secondary"}
+        variant={secili ? "primary" : "secondary"}
         size="lg"
         className="h-auto min-h-11 max-w-full rounded-card py-2 text-left whitespace-normal"
         aria-pressed={secili}

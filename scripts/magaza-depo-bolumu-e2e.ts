@@ -10,7 +10,8 @@
  * 4. Yanlış bölümde okutulanların hepsi "Move to another section" ile, tek okutma "Change section" ile değişir.
  * 5. Tamamlanır, kasa uygular: Ürün bul ve Stok özeti bölümleri yazar, toplam deponun miktarıdır; bölüm süzgeci adreste durur.
  * 6. Müdür stok çıkışında bölüm seçmeden okutur: Tamamla penceresi "Which section did you take it from?" sorar, yanıtlanmadan
- *    tamamlanmaz ("I don't know" da yanıttır), seçilen bölüm yazılır.
+ *    tamamlanmaz ("I don't know" da yanıttır), seçilen bölüm yazılır. Kapanan belgeye gelen okutmayı yetkili belgede görür; kaynakta
+ *    bilinenden fazlası aktarılırken personelin uyarısında sayı yoktur (ikisi de 320 px).
  * 7. Depo sayımı: personel tek bölümde sayar; ekranda uyarı, bitişte okutulmayan bölümün yalnız adı. Kasanın farkından sonra müdür
  *    sıfırlanacak bölümü adediyle görür, kutuyu işaretlemeden onaylayamaz; uygulanınca dağılım sayılandır.
  * 8. Türkçe mağazada (320 px) aynı ekranlar Türkçe; bölümü olmayan depoda okutma ekranında ve kamerada bölüm düğmesi yok.
@@ -64,6 +65,7 @@ const DEPOLAR = "/panel/magaza/depolar";
 const UZUN = ["Cage left wall by the loading door lower", "Cage left wall by the loading door upper"];
 const MK = "/panel/magaza/mal-kabul";
 const CIKIS = "/panel/magaza/stok-cikisi";
+const TRANSFER = "/panel/magaza/depo-transferi";
 const SAYIM = "/panel/magaza/sayim";
 
 interface Oge {
@@ -517,6 +519,39 @@ async function main() {
     await bekle(async () => (await sql`SELECT 1 FROM magaza_stok_belgeleri WHERE id = ${cikis} AND durum = 'onaylandi'`).length === 1, 15_000, "çıkış tamamlanmadı");
     await uygula(v.depo, cikis);
     denetle(ayni(await defter(v.urun[0]), { "Shelf A10": 1, "Shelf A2": 1 }), "yanıtlanan bölümden düştü");
+    // Kapanan belgeye gelen okutma: belge değişmez, yetkili 320 px'te ürünü ve adedi görür, personele yazılmaz
+    const mudurKisi = { id: v.mudur.id, name: v.mudur.name, role: v.mudur.role, branchId: SUBE };
+    const personelKisi = { id: v.personel.id, name: v.personel.name, role: v.personel.role, branchId: SUBE };
+    const yolla = (belge: number, adet: number, bolumId: number | null) => {
+      const zaman = new Date().toISOString();
+      return b.okutmalariYaz(personelKisi, belge, { cihaz: "e2e-bolum-tel-gec", cihazAdi: null, gonderim: zaman, olaylar: [{ id: randomUUID(), zaman, adet, urunId: v.urun[0], bolumId }] });
+    };
+    await yolla(cikis, 3, null).catch(() => null);
+    await m.s.setViewportSize({ width: 320, height: 700 });
+    await m.s.goto(`${BASE}${CIKIS}/${cikis}`, { waitUntil: "networkidle" });
+    const yazilmayan = await metinOf(m.s, "[data-yazilmayan-okutmalar]");
+    denetle(yazilmayan.includes(URUNLER[0]) && yazilmayan.includes(kodOf(0)) && /\b3\b/.test(yazilmayan), `yetkili yazılmayan okutmaları görür ("${yazilmayan.slice(0, 160)}")`);
+    await duzen(m.s, "Yazılmayan okutmalar 320 px", "[data-yazilmayan-okutmalar]");
+    await ekran(m.s, "yazilmayan-320");
+    await p.s.goto(`${BASE}${CIKIS}/${cikis}`, { waitUntil: "networkidle" });
+    denetle(!(await varMi(p.s, "[data-yazilmayan-okutmalar]")), "personelin sayfasında yazılmayan okutmalar yok");
+    // Kaynakta bilinenden fazlası: personele yalnız "kaynağı kontrol edin", yetkiliye ürün ve adet. Bilmiyorum 320 px'te sığar
+    const fazla = (await b.belgeAc(personelKisi, SUBE, { tur: "transfer", depo: v.depo })).id;
+    await yolla(fazla, 9, null);
+    for (const [kim, s] of [["personel", p.s], ["yetkili", m.s]] as const) {
+      await s.goto(`${BASE}${TRANSFER}/${fazla}`, { waitUntil: "networkidle" });
+      await hazir(s);
+      await s.click("[data-fis-eylemleri-ekran] [data-fis-tamamla]");
+      await s.waitForSelector("[data-tamamla-ozeti]", { timeout: 15_000 });
+      if (kim === "personel") {
+        const uyari = await metinOf(s, "[data-kaynaga-bak]");
+        denetle(/Check the source/.test(uyari) && !/\d/.test(uyari) && !(await varMi(s, "[data-kaynak-uyarisi]")), "personelin kaynak uyarısında sayı yok");
+      } else denetle((await metinOf(s, "[data-kaynak-uyarisi]")).includes(URUNLER[0]) && !(await varMi(s, "[data-kaynaga-bak]")), "yetkili kaynakta fazlası olan ürünü görür");
+      await duzen(s, `Transferi tamamla, ${kim}, 320 px`, "dialog[open]");
+      await ekran(s, `transfer-tamamla-${kim}-320`);
+    }
+    await b.belgeyiIptalEt(mudurKisi, fazla, "Wrong document");
+    await m.s.setViewportSize({ width: 1280, height: 900 });
 
     console.log("7. Depo sayımı");
     const say = (await b.belgeAc({ id: v.mudur.id, name: v.mudur.name, role: v.mudur.role, branchId: SUBE }, SUBE, { tur: "sayim", kapsam: "tam", depo: v.depo })).id;

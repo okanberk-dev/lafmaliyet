@@ -3355,7 +3355,7 @@ async function ozeteDepoBakiyeIsle(tx: Tx, subeId: string, egitim: boolean, depo
   const simdi = Date.now();
   const an = kiyasAni(bildirimAni, simdi);
   const anlar = await ozetAnlariniOku(tx, subeId, egitim, oz.anahtar);
-  const m = new Map(eski.map((x) => [`${x[0]}:${x[1]}`, x] as const));
+  const m = new Map<string, (typeof eski)[number]>(eski.map((x) => [`${x[0]}:${x[1]}`, x]));
   const yazilan: string[] = [];
   for (const [d, u, q] of await subeninDepoBakiyeleri(tx, subeId, depoBakiyeleri)) {
     const k = `${d}:${u}`;
