@@ -11,17 +11,19 @@ import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { sayimEylemHatasi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
-import { stokSayiminiAcilisaCevir } from "@/server/actions/stok-belgesi";
+import { stokSayiminiAcilisaCevir, stokSayiminiAcilisIsaretle } from "@/server/actions/stok-belgesi";
 
 import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
  * Mağazada uygulanmış sayım yokken açılış sayımı olmayan sayımın uyarısı (yalnız `stok.onay`; docs/MAGAZA-STOK.md › Açılış
  * sayımı olmayan ilk sayım): sayılırken ve onaya gelince. `cevrilebilir` (sunucunun kuralı: tam sayım, Mağaza'da) ise "Açılış
- * sayımına çevir", onay penceresiyle ve belgenin sürümüyle
+ * sayımına çevir", onay penceresiyle ve belgenin sürümüyle. `isaret`: aynı kart, açılış sayımı olmayan mağazanın uygulanmış ilk
+ * tam sayımında (yalnız yönetici) "Açılış sayımı olarak işaretle"
  */
-export function AcilisUyarisi({ belgeId, surum, dil, cevrilebilir }: { belgeId: number; surum: number; dil: SubeDili; cevrilebilir: boolean }) {
-  const m = sayimMetinleri(dil).acilisDegil;
+export function AcilisUyarisi({ belgeId, surum, dil, cevrilebilir, isaret = false }: { belgeId: number; surum: number; dil: SubeDili; cevrilebilir: boolean; isaret?: boolean }) {
+  const sm = sayimMetinleri(dil);
+  const m = isaret ? sm.acilisIsareti : sm.acilisDegil;
   const om = onayMetinleri(dil);
   const router = useRouter();
   const [acik, setAcik] = useState(false);
@@ -32,7 +34,7 @@ export function AcilisUyarisi({ belgeId, surum, dil, cevrilebilir }: { belgeId: 
     setHata(null);
     basla(async () => {
       try {
-        const r = await stokSayiminiAcilisaCevir(belgeId, surum);
+        const r = await (isaret ? stokSayiminiAcilisIsaretle : stokSayiminiAcilisaCevir)(belgeId, surum);
         if (!r.ok) {
           setHata(sayimEylemHatasi(r.error));
           return;
@@ -46,7 +48,7 @@ export function AcilisUyarisi({ belgeId, surum, dil, cevrilebilir }: { belgeId: 
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink sm:flex-row sm:items-center sm:justify-between" data-acilis-uyarisi="">
+    <div className="flex flex-col gap-3 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink sm:flex-row sm:items-center sm:justify-between" data-acilis-uyarisi={isaret ? "isaret" : ""}>
       <p className="flex min-w-0 items-start gap-2">
         <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span className="min-w-0 [overflow-wrap:anywhere]">{m.uyari}</span>

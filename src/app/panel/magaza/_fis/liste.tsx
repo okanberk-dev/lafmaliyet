@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
+import { GercekOlduNotu } from "@/components/magaza/deneme-uyarisi";
 import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
 import { FisTamamla } from "@/components/magaza/fis-tamamla";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
@@ -125,6 +126,11 @@ function Satir({ b, tur, me, sube, dil, yerel }: { b: BelgeOzeti; tur: FisTuru; 
             <Zaman iso={b.acildi} yerel={yerel} /> · {b.netUrun > 0 ? fm.urunAdet(b.netUrun, b.adet) : fm.okutmaYok}
             {b.bilinmeyen > 0 ? ` · ${fm.bilinmeyenVar(b.bilinmeyen)}` : ""}
           </p>
+          {b.gercekOldu ? (
+            <p className="mt-0.5 text-xs text-ink-mute">
+              <GercekOlduNotu iso={b.gercekOldu} yerel={yerel} dil={dil} />
+            </p>
+          ) : null}
           {bekleme ? (
             <p className="mt-0.5 text-xs text-warn" data-kasa-bekliyor="">
               {bekleme}

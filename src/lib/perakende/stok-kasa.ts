@@ -20,15 +20,32 @@ import { anMakul, anSaklanabilir, BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI
 /**
  * Panelin bildiği en yüksek sözleşme seviyesi (bağlantı yanıtındaki `stok.v`). 2: çıkış nedeni `numune` (S-14); 3: iç depolar
  * ve depo transferi (liste yanıtında `depolar`, belgede `depo` ve `hedefDepo`, `uygulandi` ve `ozet` gövdesinde
- * `depoBakiyeleri`, bekleme nedeni `depo_yok`)
+ * `depoBakiyeleri`, bekleme nedeni `depo_yok`); 4: denemenin devri (`uygulananlar` ve `gecis`; belge listesinin ve öbür
+ * bildirimlerin biçimi seviye 3'le aynı). Geri almak için burada 3 yazılır: kasa seviye 3'e döner, uçlar kuyrukta 4 ile
+ * bekleyen bildirimleri kabul etmeye devam eder (`seviyeGecerli`)
  */
-export const STOK_SOZLESME_SEVIYESI = 3;
+export const STOK_SOZLESME_SEVIYESI = 4;
 
 /**
- * Denemenin devri (sözleşme › Denemenin devri): yalnız `uygulananlar` ve `gecis` uçları bu seviyeyle konuşulur. Bağlantı
- * yanıtı `STOK_SOZLESME_SEVIYESI`'ni söylemeye devam eder; öbür uçlar 4'ü kabul etmez
+ * Denemenin devri (sözleşme › Denemenin devri): `uygulananlar` ve `gecis` uçları yalnız bu seviyeyle konuşulur
  */
 export const DEVIR_SEVIYESI = 4;
+
+/**
+ * Kasa denemeyi şimdi bitirse belgeleri devredebilir mi: kasanın bildirdiği ve panelin duyurduğu seviyenin küçüğü devri biliyorsa.
+ * Yalnız denemesi süren kasanın uyarısı buna bakar (`kalir`, `bekle`). Seviye bilinmiyorsa (null) hayır
+ */
+export function devirSeviyesinde(seviye: number | null | undefined, panel: number = STOK_SOZLESME_SEVIYESI): boolean {
+  return typeof seviye === "number" && Math.min(seviye, panel) >= DEVIR_SEVIYESI;
+}
+
+/**
+ * Kasanın sürümü denemede uyguladığı belgeleri korur mu, kasanın kendi bildirdiği seviyeyle: panelin duyurusu sonradan 3'e inse de
+ * bu kasa belgeleri atarak bitirdiği denemeyi `deneme_bitti` özetiyle bildirir. Seviye bilinmiyorsa (null) hayır
+ */
+export function kasaDevirli(seviye: number | null | undefined): boolean {
+  return typeof seviye === "number" && seviye >= DEVIR_SEVIYESI;
+}
 
 /** Çıkış nedeni `numune`'un sözleşme seviyesi (sözleşme › Sürüm uyumu) */
 export const NUMUNE_SEVIYESI = 2;
@@ -147,6 +164,28 @@ export function kasaStokDurumu(kayit: { seviye: number | null } | null): KasaSto
 
 /** Kasanın son bildirdiği seviyenin kaydı: integration_state › `pos_kasa_stok:<şube>` = `{ seviye, at }` */
 export const kasaStokKey = (branchId: string) => `pos_kasa_stok:${branchId}`;
+
+/**
+ * Şubenin kasalarının stok kimlikleri: integration_state › `pos_kasa_stok_kimlik:<şube>` = `{ "<kasa kimliği>": { cekim, bitti } }`.
+ * `cekim`: kasanın belge listesini son çektiği an; `bitti`: kasanın denemesini stoğu sıfırlayarak bitirdiği an (`deneme_bitti` özeti)
+ */
+export const kasaStokKimlikKey = (branchId: string) => `pos_kasa_stok_kimlik:${branchId}`;
+
+/**
+ * Şubenin bugünkü kasası olabilecek stok kimlikleri (docs/MAGAZA-STOK.md › Deneme sürerken uyarı › Hangi kasa); null: ayırt
+ * edilemez, hepsi. Başka kasanın denemede uyguladığı belgeyi bugünkü kasa devralamaz, mal onda yoktur. `konusmalar`: kimlik başına
+ * belge çekimi, sonuç, uygulama ve özet anları. `kayit`: kasanın bağlanırken gönderdiği kimlik ve bağlandığı an.
+ *
+ * Kayıttaki kimlik (konuştuysa) ve bağlandıktan sonra konuşanlar: şubede iki kasa olabilir, yerine başkası geçen kasa o andan sonra
+ * susar. İkisi de yoksa hepsi: aynı kasa yeni kimlikle yeniden bağlanmış olabilir. Kayıt yokken en son konuşan
+ */
+export function bugunkuKasalar(konusmalar: readonly { kasa: string | null; an: Date | null }[], kayit: { kimlik: string | null; at: string } | null): ReadonlySet<string> | null {
+  const xs = konusmalar.flatMap((r) => (r.kasa !== null && r.an ? [{ kasa: r.kasa, an: r.an.getTime() }] : []));
+  const baglandi = kayit ? Date.parse(kayit.at) : NaN;
+  const son = Math.max(...xs.map((r) => r.an));
+  const kasalar = new Set(xs.filter((r) => r.kasa === kayit?.kimlik || (Number.isNaN(baglandi) ? r.an === son : r.an > baglandi)).map((r) => r.kasa));
+  return kasalar.size ? kasalar : null;
+}
 
 /** Kasaya gidecek belgede gösterilecek uyarı (destekliyorsa null) */
 export function kasaStokUyarisi(durum: KasaStokDurumu): string | null {
@@ -351,9 +390,9 @@ export function govdeCoz<T extends BildirimTuru>(tur: T, metin: string, subeId: 
   return { ok: false, hata: "invalid", field: String(i?.path[0] ?? "govde").slice(0, 40) };
 }
 
-/** Konuşulan seviye panelin bildiği bir seviye mi (1 … panelin seviyesi) */
+/** Konuşulan seviye panelin bildiği bir seviye mi (1 … 4; duyurulan seviye düşürülse de) */
 export function seviyeGecerli(v: unknown): v is number {
-  return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= STOK_SOZLESME_SEVIYESI;
+  return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= Math.max(STOK_SOZLESME_SEVIYESI, DEVIR_SEVIYESI);
 }
 
 /** Sorgudaki seviye (`v`, liste ucu) */

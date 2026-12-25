@@ -130,9 +130,11 @@ değer = fark × ürünün bugünkü alış maliyeti (sayım ekranının farkın
 ```
 
 - Ay, sayımın bitiş anının (yoksa onay anının) şubenin saat dilimindeki ayıdır. Onaylanmış ya da kasada uygulanmış sayımlar
-  girer; açılış sayımı (beklenen stoğu yok: farkı kayıp değil başlangıç), deneme kipindeki, geri çekilen ve iptal edilen
-  sayım girmez. Aynı ürün ayda iki sayımda geçerse beklenen, sayılan ve fark toplanır (önceki sayım stoğu düzelttiği için
-  farklar ayrı kayıplardır). Seçicide rapora girecek sayımı olan aylar; ay bitmeden de seçilir (onaylı sayım kesindir).
+  girer; açılış sayımı (beklenen stoğu yok: farkı kayıp değil başlangıç), deneme kipindeki, geri çekilen ve iptal
+  edilen sayım girmez. Denemede yapılan sayım deneme bitip gerçek stok olunca rapora girer: denemenin bittiği aya
+  değil, sayımın bittiği aya ve silinen deneme satışlarına göre düzeltilmiş beklenen miktarı ve farkıyla. Aynı ürün
+  ayda iki sayımda geçerse beklenen, sayılan ve fark toplanır (önceki sayım stoğu düzelttiği için farklar ayrı
+  kayıplardır). Seçicide rapora girecek sayımı olan aylar; ay bitmeden de seçilir (onaylı sayım kesindir).
 - Tutarlar seçili şubenin para biriminde ve biçiminde (`seciliPara`; KES kuruşsuz); Türk lirası yazan biçimleyici yok. Para
   dönüşümü yok, şubeler toplanmaz: rapor tek şubenindir, "Tümü"de mağaza karışmaz (kafe raporunun şube sorusu ana para
   biriminin kasalarını sorar).
@@ -143,7 +145,7 @@ değer = fark × ürünün bugünkü alış maliyeti (sayım ekranının farkın
 - Rapora girmeyenler sayılır: sayılmayan (Sıfırla'nınkiler dışında), kasada karşılığı olmayan, onayda reddedilen, farkı bildirilmeyen satır ve alış
   maliyeti girilmemiş ürün (farkı adetle yazılır, değere girmez).
 - Her satırda beklenen, sayılan, fark, alış maliyeti, değer, beklenene oranı ve ayın hareketleri: mal kabul ve stok çıkışı
-  (onaylanmış ya da uygulanmış, deneme kipinde olmayan fişler) ile satış. Satış gün alımında kasanın perakende kimliğiyle
+  (onaylanmış ya da uygulanmış, deneme kipinde olmayan ya da deneme bitince gerçek olmuş fişler) ile satış. Satış gün alımında kasanın perakende kimliğiyle
   şubenin kataloğuna bağlanan satırlardan (`pos_daily_sales.perakende_urun_id`, [ASILPOS.md](ASILPOS.md)); bağlanmamış satış
   satırı notta sayılır. Hareketler yalnız bilgidir: beklenen kasanın kendi kaydıdır, fark bundan etkilenmez.
 - Kafeye özgü kavramlar mağazada yok ya da mağazanın karşılığıyla söylenir: reçete, genel fire, zayi ve ikram, "AsilPOS gün

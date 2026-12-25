@@ -103,7 +103,8 @@ güne kadar gelen günleri taşır, başlık satırı "Ay bitmedi" ("Month not f
 **Deneme günleri.** Şubenin AsilPOS'a geçiş gününden önceki gün denemedir ([ASILPOS.md](ASILPOS.md)): Kasa raporu ve Satışlar
 gibi bu dosya da onu saymaz. Satışı, vergisi, ödemeleri ve o gün yapılan iade dosyada yoktur; Özet ve Günlük satış kaç günün
 neden dışarıda kaldığını yazar. Geçiş günü boşken gelen her gün denemedir: dosya boş gelir ve geçiş gününün girilmediğini söyler.
-Stok çıkışları bu kurala bağlı değildir: onlarda kasanın deneme kipi belgenin kendisinde yazılıdır.
+Stok çıkışları bu kurala bağlı değildir: onlarda kasanın deneme kipi belgenin kendisinde yazılıdır. Denemede yapılan çıkış
+deneme bitip gerçek stok olunca onaylandığı ayın dosyasına girer; o ayın dosyası daha önce indirildiyse yeniden indirilir.
 
 **Dosyanın adı ve markası.** Yabancı para birimli şubenin dışa aktarım dosyası başlığında ve oluşturanında kafenin adını değil
 "Asil yönetim paneli – şube"yi taşır (`epostaMarkasi`). İndirilen dosyanın adı da şubenin markasıyla başlar, indiren kim olursa

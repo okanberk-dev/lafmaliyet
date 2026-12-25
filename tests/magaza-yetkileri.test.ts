@@ -86,6 +86,7 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   bugun: ["✓ onay bekleyenlerle", "✓ onay bekleyenlerle", "✓ yalnız kendi işleri (kör)", "✗ kart yok"],
   "sayim-say": ["✓", "✓", "✓", "✗"],
   acilis: ["✓", "✓", "✗", "✗"],
+  "acilis-isareti": ["✓", "✗", "✗", "✗"],
   beklenen: ["✓", "✓", "✗", "✗"],
   onay: ["✓", "✓", "✗", "✗"],
   "dosyadan-acilis": ["✓", "✓", "✗", "✗"],
@@ -277,7 +278,7 @@ test("kaynak: her mağaza sunucu eylemi tabloda; requireCan satırın yeteneğin
   // "deger" (para değeri) yalnız yöneticinin ve sunucu eylemi yok: Stok özeti (KP-24a) ve sayım ekranı (KP-24b) sayfası veri
   // katmanını doğrudan okur, değeri yalnız yöneticide hesaplar (maliyetGorur; tests/magaza-stok-ozeti-db.test.ts,
   // tests/magaza-sayim-onay-db.test.ts)
-  assert.deepEqual(gevsek.sort(), ["acilis", "beklenen", "cikis-tamamla", "deger", "maliyet"].sort());
+  assert.deepEqual(gevsek.sort(), ["acilis", "acilis-isareti", "beklenen", "cikis-tamamla", "deger", "maliyet"].sort());
   assert.equal(satirOf("deger").eylemler, undefined, "para değerinin sunucu eylemi yok (KP-24a: sayfa okur)");
   assert.match(read("src/server/perakende/stok-ozeti.ts"), /const deger = maliyetGorur\(kisi\.role\);/, "stoğun değeri maliyeti görenle (yönetici)");
   assert.match(read("src/server/perakende/stok-belgesi.ts"), /const deger = maliyetGorur\(kisi\.role\);/, "farkın değeri maliyeti görenle (yönetici)");

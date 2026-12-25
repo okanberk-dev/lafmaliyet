@@ -3473,12 +3473,14 @@ perakende şubede aşağıdaki "Kasadan mal girişi" uçları 409 `perakende_sub
 ## Mağazada deneme bitince sayımlar ve mal kabuller (24 Aralık 2026)
 
 Mağazanın kasası deneme kipindeyken de sayım, mal kabul, stok çıkışı ve depo transferi yapılır. Panel bunları deneme bitince
-gerçek stok olarak devralmaya hazırdır: yalnız deneme satışları silinir, belgeler kalır, sayımın beklenen miktarı ve farkı
+gerçek stok olarak devralır: yalnız deneme satışları silinir, belgeler kalır, sayımın beklenen miktarı ve farkı
 silinen satışlara göre düzelir. Onaylanmamış ya da kasada uygulanmamış sayımın farkı yeniden hesaplanır, yetkili onu yeniden
 onaylar. Depoya bölüm seçilerek okutulan mal deneme bitince o bölümlerde görünür; deponun toplamı değişmez. Bu sırada o depoda
 gerçek bir mal kabul, çıkış, transfer ya da sayım yapıldıysa deneme malı "Bölümsüz"de kalabilir; o zaman İşlem geçmişi bunu
 söyler: depo bölüm bölüm sayılınca yerleşir. Bunların hepsi, kasanın bunu kullanan sürümüyle açılır; o sürüm gelene kadar
-ekranlarda bir şey değişmez.
+panel denemeyi bitirmeden beklemeyi söyler. Sürüm gelince sayımın onayı ve denemede uygulanan belge, deneme bitince kalacağını
+yazar; gerçek stok olan belgede "Deneme sırasında girildi" notu ve tarihi durur. Mağazanın açılış sayımı yoksa yönetici ilk
+gerçek tam sayımı açılış sayımı olarak işaretleyebilir ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Açılış sayımı olmayan ilk sayım).
 
 ## Kasadan mal girişi (ST1-4b)
 

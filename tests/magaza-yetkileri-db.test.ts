@@ -27,6 +27,7 @@ import postgres from "postgres";
 
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { BOLUM_YETKI_YOK } from "../src/lib/perakende/depo-bolumu";
+import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { DEPO_YETKI_YOK } from "../src/lib/perakende/ic-depo";
 import { BUGUN_YOLU, izinli, MAGAZA_KISILERI, MAGAZA_YETKI_TABLOSU, PERSONEL_SUBESI_KAPALI, SUBESIZ_YENI_HESAP, subesizKalamazMetni, type MagazaKisisi } from "../src/lib/perakende/magaza-yetkileri";
 import { can, type Capability } from "../src/lib/roles";
@@ -171,7 +172,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     d = await import("../src/server/perakende/ic-depo");
     bl = await import("../src/server/perakende/depo-bolumu");
     et = await import("../src/server/perakende/etiket");
-    YETKI_CUMLELERI = [DEPO_YETKI_YOK, b.STOK_YETKI_YOK, b.STOK_ONAY_YOK, b.STOK_SUBESIZ, b.STOK_BASKA_SUBE, b.BELGE_YOK, b.ACILIS_YETKI_YOK, k.KATALOG_YETKI_YOK, k.KATALOG_SUBESIZ, k.URUN_BULMA_YETKI_YOK, BASKA_KATALOG];
+    YETKI_CUMLELERI = [DEPO_YETKI_YOK, b.STOK_YETKI_YOK, b.STOK_ONAY_YOK, b.STOK_SUBESIZ, b.STOK_BASKA_SUBE, b.BELGE_YOK, b.ACILIS_YETKI_YOK, magazaHata.tr.belge.acilis.isaretYetki, k.KATALOG_YETKI_YOK, k.KATALOG_SUBESIZ, k.URUN_BULMA_YETKI_YOK, BASKA_KATALOG];
     const yeni = async (sube: string, girdi: Parameters<typeof k.urunOlustur>[2]) => (await k.urunOlustur(kisi.ana, sube, girdi)).urun.id;
     urun.bej = await yeni("nairobi", { ad: "Duvet Cover Beige", barkod: "8680000000013", kategoriYolu: "Bedroom > Bed Linen", fiyat: 1_990_00, alisMaliyeti: 900_00 });
     urun.gri = await yeni("nairobi", { ad: "Duvet Cover Grey", barkod: "8680000000020", kategoriYolu: "Bedroom > Bed Linen", fiyat: 1_990_00 });
@@ -305,12 +306,13 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
 
   /**
    * Tablonun eylem satırlarının veri katmanındaki temsilî çağrıları. `ret`: ✗ hücrenin cümlesi (personel ve şubesiz için
-   * yalnız tabloda ✗ ise gerekir) ve başka mağazanın müdürünün aldığı cümle. Yönetici ve müdür bütün bu satırlarda ✓
+   * yalnız tabloda ✗ ise gerekir) ve başka mağazanın müdürünün aldığı cümle. Yönetici bütün bu satırlarda ✓, müdür
+   * yalnız yöneticinin satırı dışında (`mudur`)
    */
   interface Cagri {
     ad: string;
     yap: (x: Kisi) => Promise<unknown>;
-    ret: { personel?: string; subesiz: string; baska: string };
+    ret: { mudur?: string; personel?: string; subesiz: string; baska: string };
   }
   const STOK = (personel?: string) => ({ ...(personel ? { personel } : {}), subesiz: personel === b.STOK_ONAY_YOK ? b.STOK_ONAY_YOK : b.STOK_SUBESIZ });
   const cagrilar = (): Record<string, Cagri[]> => ({
@@ -355,6 +357,14 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
         ret: { personel: b.ACILIS_YETKI_YOK, subesiz: b.STOK_SUBESIZ, baska: b.STOK_BASKA_SUBE },
       },
       { ad: "acilisaCevir", yap: async (x) => b.acilisaCevir(x, await tazeSayim({ okut: true })), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.BELGE_YOK } },
+    ],
+    // ✓ hücre kapıdan geçip kuralın cümlesinde durur (sayım uygulanmamış; işaretlemenin kendisi tests/devir-seviyesi-db.test.ts'te)
+    "acilis-isareti": [
+      {
+        ad: "acilisOlarakIsaretle",
+        yap: async (x) => b.acilisOlarakIsaretle(x, await tazeSayim({ okut: true })),
+        ret: { mudur: magazaHata.tr.belge.acilis.isaretYetki, ...STOK(b.STOK_ONAY_YOK), baska: magazaHata.tr.belge.acilis.isaretYetki },
+      },
     ],
     beklenen: [{ ad: "farkListesi", yap: async (x) => b.farkListesi(x, await tazeSayim({ bitir: true }), "nairobi"), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.BELGE_YOK } }],
     onay: [
@@ -522,7 +532,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
           const ad = `${satirId} · ${cagri.ad} · ${tk}`;
           if (izinli(satir, tk)) await gecer(cagri.yap(x), ad);
           else {
-            const cumle = tk === "personel" ? cagri.ret.personel : tk === "subesiz" ? cagri.ret.subesiz : undefined;
+            const cumle = tk === "mudur" ? cagri.ret.mudur : tk === "personel" ? cagri.ret.personel : tk === "subesiz" ? cagri.ret.subesiz : undefined;
             assert.ok(cumle, `${ad}: ✗ hücrenin beklenen cümlesi yazılmamış`);
             await reddeder(cagri.yap(x), cumle, ad);
           }
@@ -1009,6 +1019,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "urun-bul": ["urunBul", "urunKarti"],
       "sayim-say": ["belgeAc (sayım)", "okutmalariYaz (sayım)", "adetDuzelt", "sayimiBitir"],
       acilis: ["belgeAc (açılış sayımı)", "acilisaCevir"],
+      "acilis-isareti": ["acilisOlarakIsaretle"],
       beklenen: ["farkListesi"],
       onay: ["sayimiOnayla", "saymayaDevam", "belgeyiIptalEt", "belgeyiGeriCek"],
       "dosyadan-acilis": ["sayimDosyalari", "sayimDosyasiOnizle"],

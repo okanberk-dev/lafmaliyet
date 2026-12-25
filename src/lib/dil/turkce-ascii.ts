@@ -31,7 +31,7 @@ bilgileriniz bilgilerle bilgisayar bilgisayara bilgisayarda bilgisayardaki bilgi
 bilgisinden bilgiyle bilinen bilinir biliniyor bilinmeyen bilinmez bilinmiyor bilinmiyorsa biliyor biliyorum
 bilmek bilmiyor binlik bir biraz birazdan birbirini birbirinin birden birebir biri birikimli birim birimde
 birimdeki birimi biriminde birimine birimini birimiyle birimle birimli birinden birine birini biriyle birlikte
-biten bitenler biter bitime bitince bitir bitirdi bitirdikten bitirebilirsiniz bitirildi bitirilebilir
+biten bitenler biter bitime bitince bitip bitir bitirdi bitirdikten bitirebilirsiniz bitirildi bitirilebilir
 bitirilemez bitirilen bitiriliyor bitirilmedi bitirilmez bitirilsin bitirin bitirince bitirip bitirirseniz
 bitirmeden bitirmesini bitirmeyin bitiyor bitki bitmek bitmeli bitsin bitti bittikten bittiyse borca borcu
 borcumuz borcundan bordro bordrodan bordrosu bordrosuyla bordroya bordroyu boy boyda boylar boylarda boyluda
