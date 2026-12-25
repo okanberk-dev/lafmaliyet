@@ -263,8 +263,8 @@ function LeakRows({ lines, dil }: { lines: LeakLine[]; dil: Dil }) {
             const d = { unit: l.unit, factor: l.factor };
             return (
               <TR key={l.ingredientId}>
-                {/* İngilizce döküm satırı telefonda kırılır, yoksa sabit sütun rakamları örter; Türkçe sayfanın görünümü aynı kalır */}
-                <TD sticky className={dil === "en" ? "max-sm:min-w-36 sm:whitespace-nowrap" : "whitespace-nowrap"}>
+                {/* Döküm satırı telefonda kırılır, yoksa sabit sütun rakamları örter; 640 px ve üstünde tek satır */}
+                <TD sticky className="max-sm:min-w-36 sm:whitespace-nowrap">
                   {l.name}
                   <span className="block text-xs text-ink-mute">
                     {soz.sayimindanAlisSatisZayi(monthLabel(l.countMonth), stockQty(l.purchased, d, dil), stockQty(l.sold, d, dil), stockQty(l.wasted, d, dil))}
