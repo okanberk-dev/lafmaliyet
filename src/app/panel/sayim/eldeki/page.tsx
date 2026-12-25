@@ -586,7 +586,7 @@ async function LinesCard({
                     <TD numeric className="text-ink-mute">{l.outCountQty > 1e-9 ? countText(-l.outCountQty, l, dil) : "–"}</TD>
                     <TD numeric>
                       {qtyText(l, dil)}
-                      {yeter(l) !== "–" ? <span className="block text-[12px] text-ink-mute">{yeter(l)}</span> : null}
+                      {yeter(l) !== "–" ? <span className="block text-[12px] whitespace-normal text-ink-mute">{yeter(l)}</span> : null}
                     </TD>
                     <TD numeric className="text-ink-mute">{avgText(l, dil)}</TD>
                     <TD numeric className="text-ink-mute" title={lastEntryTitle(l, dil)}>
