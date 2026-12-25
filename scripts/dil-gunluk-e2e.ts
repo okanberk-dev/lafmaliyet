@@ -8,7 +8,8 @@
  *    ("1,500") ve ödeme ("1.5") İngilizce yazımla girilir, kayıttaki değer doğru. Sabit gider
  *    ("1,250.50") ve yatırım ("12,500") da öyle. Müdür vardiya yazar.
  * 3. Yönetici, müdür ve personel: ekranlarda, kayıtlardaki adlar dışında Türkçe sözcük ve Türkçe yazılmış sayı yok; 1280,
- *    768 ve 320 px'te yatay taşma yok.
+ *    768 ve 320 px'te yatay taşma yok. Sabit giderler'de resmi kiralı kira ve bu ay başlayıp biten kalemle: düğmeler dokunmatik
+ *    telefonda (320, 360 px) kartın, 1280 ve 1366 px'te tablonun içinde.
  * 4. Dil seçmemiş yönetici: aynı ekranlar Türkçe (satır satır aynılık: scripts/dil-aynilik-e2e.ts, bu veritabanıyla da koşar).
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
@@ -27,6 +28,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
 import { ALL_BRANCHES, BRANCH_COOKIE } from "../src/lib/branches";
+import { shiftMonth } from "../src/lib/calc/engine";
 import { businessDate } from "../src/lib/cash-report";
 import { sozcukler, turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
@@ -82,6 +84,8 @@ async function main() {
   await sql`UPDATE users SET locale = 'en' WHERE id IN (${k.asil.id}, ${k.mudur.id}, ${k.personel.id})`;
 
   // Kişinin listesi (biri işaret, biri sayı), süren ve silinecek sayaç, bir saat sonraki rezervasyon
+  // Önceki koşunun doldurduğu listeler yanıtlarıyla silinir: aynı veritabanıyla yeniden koşar
+  await sql`DELETE FROM checklist_runs WHERE template_id IN (SELECT id FROM checklist_templates WHERE name = ${LISTE})`;
   await sql`DELETE FROM checklist_templates WHERE name = ${LISTE}`;
   const [liste] = await sql<{ id: number }[]>`INSERT INTO checklist_templates (name, branch_id, opens_at, due_at, active_from) VALUES (${LISTE}, 'tuzla', '00:00', '23:59', now() - interval '3 days') RETURNING id`;
   await sql`INSERT INTO checklist_items (template_id, label, type, unit, min, max, sort_order) VALUES (${liste.id}, 'Doors open', 'check', NULL, NULL, NULL, 1), (${liste.id}, 'Fridge', 'number', '°C', 0, 8, 2)`;
@@ -98,7 +102,14 @@ async function main() {
   await sql`DELETE FROM expense_entries WHERE description = 'Flyers E2E'`;
   await sql`DELETE FROM staff_advances WHERE note = 'Advance E2E'`;
   await sql`DELETE FROM reminders WHERE title = 'Internet E2E'`;
-  await sql`DELETE FROM fixed_expenses WHERE name = 'Alarm E2E'`;
+  await sql`DELETE FROM fixed_expenses WHERE name IN ('Alarm E2E', 'Shop rent E2E', 'New item E2E', 'Stopped item E2E')`;
+  // En uzun satırlar: stopajlı kira; bu ay başlayan ve bu ay biten kalem (düzenle, durdur ya da devam ettir, sil)
+  const buAy = gun.slice(0, 7);
+  await sql`INSERT INTO fixed_expenses (name, section, period, amount, start_month, end_month, branch_id, sort_order, active, official_amount, official_basis, landlord_type) VALUES
+    ('Shop rent E2E', 'kira', 'aylik', 200000, ${shiftMonth(buAy, -2)}, NULL, 'tuzla', 90, true, 200000, 'brut', 'sahis')`;
+  for (const sube of ["tuzla", MAGAZA])
+    await sql`INSERT INTO fixed_expenses (name, section, period, amount, start_month, end_month, branch_id, sort_order, active) VALUES
+      ('New item E2E', 'genel', 'aylik', 3500, ${buAy}, NULL, ${sube}, 91, true), ('Stopped item E2E', 'genel', 'aylik', 3500, ${buAy}, ${buAy}, ${sube}, 92, true)`;
   await sql`DELETE FROM investments WHERE name = 'Sign E2E'`;
 
   // Kayıtta yazılı adlar ve notlar çevrilmez: ekranda geçince Türkçe sayılmaz
@@ -127,8 +138,8 @@ async function main() {
     await tarayici.close();
     throw e;
   });
-  const kisiyle = async (eposta: string, sube: string | null) => {
-    const b = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
+  const kisiyle = async (eposta: string, sube: string | null, ek: Record<string, unknown> = {}) => {
+    const b = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR", ...ek });
     const s = await b.newPage();
     s.on("pageerror", (e: Error) => denetle(false, `sayfa hatası: ${e.message}`));
     await s.goto(`${BASE}/giris`, { waitUntil: "networkidle" });
@@ -307,6 +318,30 @@ async function main() {
           temiz(await metin(x), `${ad} ${yol}`);
           temiz(await x.evaluate<string>("[...document.querySelectorAll('main [aria-label], main [placeholder], main [title]')].flatMap((e) => ['aria-label', 'placeholder', 'title'].map((a) => e.getAttribute(a) ?? '')).filter(Boolean).join('\\n') || 'no labels on this screen'"), `${ad} ${yol} etiketleri`);
         }
+    }
+
+    // Dokunmatik telefonda düğmeler 44 px'tir: hap ile yan yana sığmayan düğmeler karttan taşmaz. Tabloda da kaydırmadan görünürler
+    const { s: t, sec: tsec } = await kisiyle(k.asil.eposta, "tuzla", { isMobile: true, hasTouch: true });
+    /** Düğmelerin kabının sağ kenarını en çok aştığı yer (px); görünen düğme yoksa null */
+    const tasan = (x: Sayfa, kap: string, pay: number) =>
+      x.evaluate<number | null>(`(() => { const o = [...document.querySelectorAll("main ${kap} button[aria-label]")].filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect().right - (b.closest("${kap}").getBoundingClientRect().right - ${pay})); return o.length ? Math.round(Math.max(...o)) : null; })()`);
+    for (const sube of ["tuzla", MAGAZA]) {
+      await tsec(sube);
+      for (const w of [320, 360]) {
+        await t.setViewportSize({ width: w, height: 800 });
+        await ac(t, "/panel/giderler");
+        const [sw, fark] = [await t.evaluate<number>("document.documentElement.scrollWidth"), await tasan(t, "li.px-5", 20)];
+        denetle(sw <= w && fark !== null && fark <= 0, `Sabit giderler (${sube}) ${w} px, dokunmatik: düğmeler kartın içinde (sayfa ${sw}, fark ${fark})`);
+        await cek(t, `giderler-dokunmatik-${sube}-${w}`);
+      }
+      await sec(sube);
+      for (const w of [1280, 1366]) {
+        await s.setViewportSize({ width: w, height: 900 });
+        await ac(s, "/panel/giderler");
+        const fark = await tasan(s, ".overflow-x-auto", 0);
+        denetle(fark !== null && fark <= 0, `Sabit giderler (${sube}) ${w} px: tablonun düğmeleri kaydırmadan görünür (fark ${fark})`);
+        await cek(s, `giderler-tablo-${sube}-${w}`);
+      }
     }
 
     console.log("4. Yönetici (seçimsiz)");

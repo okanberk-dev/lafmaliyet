@@ -249,11 +249,49 @@ test("tutar kutuları: aynı tutar iki dilde aynı kaydı gönderir; iki türlü
   assert.deepEqual(en.yuk, tr.yuk);
   assert.deepEqual((await yatirimYaz("en", "12,500")).yuk, (await yatirimYaz("tr", "12.500")).yuk);
   assert.equal(KAYITLAR.at(-1)?.amount, 12_500);
-  for (const s of ["1.250", "12,5"]) {
-    for (const sonuc of [await giderYaz("en", s), await giderYaz("en", "5", s), await yatirimYaz("en", s)]) assert.deepEqual([sonuc.yuk, sonuc.hata], [null, sayiMetin("en").belirsiz], s);
+  // Noktayla yazana "nokta kullanın" denmez: bin iki yüz ellinin nasıl yazılacağı söylenir
+  for (const [s, soz] of [["1.250", "binlik"], ["12,5", "belirsiz"]] as const) {
+    for (const sonuc of [await giderYaz("en", s), await giderYaz("en", "5", s), await yatirimYaz("en", s)]) assert.deepEqual([sonuc.yuk, sonuc.hata], [null, sayiMetin("en")[soz]], s);
     assert.ok((await giderYaz("tr", s)).yuk && (await yatirimYaz("tr", s)).yuk, `Türkçede ${s} bugünkü gibi okunur`);
   }
   for (const d of DILLER) for (const s of ["abc", "-5"]) assert.deepEqual([(await giderYaz(d, s)).hata, (await yatirimYaz(d, s)).hata], [giderMetin(d).gecerliTutarOrGider, giderMetin(d).gecerliTutarOrYatirim], s);
+});
+
+test("resmî adlar İngilizce sayfada ilk geçişinde aslıyla: VAT (KDV), social security (SGK), withholding tax (stopaj), withholding return (Muhtasar)", () => {
+  /** Görünen metinde İngilizce ad geçiyorsa ilki aslıyla yazılır, sonrakiler yalın */
+  const ilkGecis = (html: string, ad: string, asil: string, not: string) => {
+    const gorunen = duz(html.replace(/<option[\s\S]*?<\/option>/g, "").replace(/ (?:title|aria-label|placeholder)="[^"]*"/g, ""));
+    const hepsi = [...gorunen.matchAll(new RegExp(`${ad}( \\(${asil}\\))?`, "gi"))].map((m) => !!m[1]);
+    assert.deepEqual(hepsi, hepsi.map((_, i) => i === 0), `${not}: ${ad}`);
+    return hepsi.length;
+  };
+  const en = giderMetin("en");
+  assert.equal(ilkGecis(en.aciklama, "VAT", "KDV", "sayfanın açıklaması"), 1);
+  const ozet = ciz("en", c.FixedSummary, { total: 1, month: "", acikGun: 26, sections: [{ key: "personel", total: 1 }] as never, personnelCount: 6, breakEvenDaily: null, breakEvenRef: null, next: null });
+  assert.match(duz(ozet), /6 people, salary \+ social security \(SGK\)/);
+  const stopajli = ciz("en", c.FixedExpensesClient, liste([SATIRLAR[0]], { personnel: null }));
+  assert.match(stopajli, /withholding tax\n\(stopaj\)/);
+  const kira = (x: Partial<Satir>) => satir(20, { section: "kira", amount: 40_000, ...x });
+  const resmi = { officialAmount: 100_000, officialBasis: "brut" as const };
+  let muhtasar = 0;
+  for (const row of [kira({}), kira(resmi), kira({ landlordType: "sahis" }), kira({ landlordType: "sahis", ...resmi }), kira({ landlordType: "sirket" }), kira({ landlordType: "sirket", ...resmi }), satir(21, {}), satir(22, { taxWithholding: "serbest_meslek" }), satir(23, { taxWithholding: "serbest_meslek", vatRate: 0 }), kira({ taxWithholding: "kira" }), kira({ taxWithholding: "kira", vatRate: 0 })]) {
+    const html = ciz("en", c.FixedDialog, pencere(row));
+    const not = JSON.stringify([row.section, row.landlordType, row.officialAmount, row.taxWithholding]);
+    assert.ok(ilkGecis(html, "withholding tax", "stopaj", not), not);
+    muhtasar += ilkGecis(html, "withholding return", "Muhtasar", not);
+  }
+  assert.ok(muhtasar);
+  for (const ipucu of [en.evSahibiAciklama, en.kesilenStopajIpucu]) assert.match(ipucu, /withholding return \(Muhtasar\)/);
+});
+
+test("stopaj satırı geniş tabloyu, durum hapı telefonda düğmeleri taşırmaz", () => {
+  const [tr, en] = DILLER.map((d) => ciz(d, c.FixedExpensesClient, liste()));
+  // Türkçesi tek satır; İngilizcesi iki satır, tabloda tutarın sütununu genişletmez
+  assert.match(tr, /\+ stopaj 20\.000/);
+  assert.match(en, /\+ withholding tax\n\(stopaj\) 20,000/);
+  assert.equal(en.match(/whitespace-pre /g)?.length, 2);
+  // Hap ile üç düğme yan yana sığmazsa düğmeler alt satıra iner
+  assert.match(en, /<div class="[^"]*flex-wrap[^"]*"><span class="[^"]*">(?:<span[^>]*><\/span>)?Active/);
 });
 
 test("gizlenen resmi kira kutusundaki okunamayan yazım kaydı sessizce engellemez, kayıtlı resmi kirayı da silmez", async () => {

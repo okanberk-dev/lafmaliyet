@@ -37,7 +37,7 @@ import { FIXED_PERIODS, FIXED_SECTION_VAT, FIXED_SECTIONS, FIXED_VAT_RATES, fixe
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { fixedChoiceForm } from "@/lib/fixed-expense-choices";
 import { giderGrubuMetin } from "@/lib/gider-grubu-metin";
@@ -416,8 +416,8 @@ function StopajLine({ row }: { row: Pick<FixedRow, "stopaj" | "inRangeNow"> }) {
   const soz = useMetin(giderMetin);
   if (!row.inRangeNow || !(row.stopaj > 0.005)) return null;
   return (
-    <span className="block text-xs font-normal text-ink-mute tabular" title={soz.stopajIpucu}>
-      {soz.artiStopaj} {money(row.stopaj)}
+    <span className="block text-xs font-normal whitespace-pre text-ink-mute tabular" title={soz.stopajIpucu}>
+      {soz.artiStopaj(money(row.stopaj))}
     </span>
   );
 }
@@ -1192,9 +1192,10 @@ function FixedCard({
           <StopajLine row={r} />
         </span>
       </button>
-      <div className="mt-1 flex items-center justify-between gap-2">
+      {/* Uzun durum sözü ile üç düğme dar telefonda yan yana sığmazsa düğmeler alt satıra iner */}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <RangeBadge status={r.status} range={r} currentMonth={currentMonth} />
-        {actions}
+        <div className="ml-auto">{actions}</div>
       </div>
     </li>
   );
@@ -1284,7 +1285,7 @@ export function FixedDialog({
   const prorate = f.prorate ?? f.section !== "kira";
   const resmiOkunan = f.official.trim() === "" ? null : tutarOku(f.official);
   const resmiSayi = sayiYa(resmiOkunan);
-  const resmiHata = belirsizMi(resmiOkunan) ? sayiMetin(dil).belirsiz : resmiSayi !== null && resmiSayi < 0 ? soz.gecerliTutar : f.official.trim() !== "" && resmiSayi === null ? soz.gecerliTutarOrResmi : null;
+  const resmiHata = belirsizMi(resmiOkunan) ? belirsizSozu(f.official, dil) : resmiSayi !== null && resmiSayi < 0 ? soz.gecerliTutar : f.official.trim() !== "" && resmiSayi === null ? soz.gecerliTutarOrResmi : null;
   // Kutu yalnız şirkete olmayan kirada çizilir. Çizilmeyen kutudaki okunamayan yazım kaydı engellemez (hatası görünmez);
   // yerine kayıtlı resmi kira geçer, silinmez
   const resmiSorulur = f.section === "kira" && f.landlord !== "sirket" && !yabanci;
@@ -1319,7 +1320,7 @@ export function FixedDialog({
   );
   const okunan = f.amount.trim() === "" ? 0 : tutarOku(f.amount);
   const amount = sayiYa(okunan);
-  const amountError = belirsizMi(okunan) ? sayiMetin(dil).belirsiz : amount === null || amount < 0 ? soz.gecerliTutarOrGider : null;
+  const amountError = belirsizMi(okunan) ? belirsizSozu(f.amount, dil) : amount === null || amount < 0 ? soz.gecerliTutarOrGider : null;
   const nameError = tried && !f.name.trim() ? soz.giderAdiniYazin : null;
   const monthly = monthlyOf(amount ?? 0, f.period, acikGun);
   const amountChanged = !!row && amount !== null && (f.period !== row.period || Math.abs(amount - row.amount) > 1e-9);
@@ -1590,7 +1591,9 @@ export function FixedDialog({
                 : foreign
                   ? soz.kdvYurtDisi
                   : vatRate
-                    ? (withheldRate ? soz.kdvDahilStopajliOder : soz.kdvDahilOder)(money(monthly * (1 + vatRate - withheldRate)))
+                    ? withheldRate
+                      ? soz.kdvDahilStopajliOder(money(monthly * (1 + vatRate - withheldRate)), f.section !== "kira")
+                      : soz.kdvDahilOder(money(monthly * (1 + vatRate)))
                     : soz.kdvEklemedenOder
             }
           >
@@ -1607,7 +1610,7 @@ export function FixedDialog({
 
         {withholdingAsked && !yabanci ? (
           <Field
-            label={soz.kesilenStopaj}
+            label={soz.kesilenStopaj(f.section !== "kira" && !(vatRate && withheldRate))}
             htmlFor={`${formId}-w`}
             tip={soz.kesilenStopajIpucu}
             hint={
@@ -1660,7 +1663,7 @@ export function FixedDialog({
               tip={soz.resmiKiraIpucu}
               hint={
                 officialGross
-                  ? soz.resmiKiraStopaji(money(officialGross * KIRA_STOPAJ), money(officialGross))
+                  ? soz.resmiKiraStopaji(money(officialGross * KIRA_STOPAJ), money(officialGross), landlordType === null)
                   : soz.resmiKiraBos
               }
             >
@@ -1994,7 +1997,7 @@ export function InvestmentDialog({
   const [monthPicker] = useState(() => !row?.date || MONTH_RE.test(row.date));
   const okunan = amount.trim() === "" ? 0 : tutarOku(amount);
   const parsed = sayiYa(okunan);
-  const amountError = belirsizMi(okunan) ? sayiMetin(dil).belirsiz : parsed === null || parsed < 0 ? soz.gecerliTutarOrYatirim : null;
+  const amountError = belirsizMi(okunan) ? belirsizSozu(amount, dil) : parsed === null || parsed < 0 ? soz.gecerliTutarOrYatirim : null;
   const nameError = tried && !name.trim() ? soz.yatirimAdiniYazin : null;
 
   const deleteButton = row ? (

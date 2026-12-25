@@ -115,7 +115,7 @@ export const gecmisMetin = katalog("tutar geçmişi ve ay seçimi", {
     basliyor: (startMonth) => `Starts ${startMonth}`,
     bittiSonAy: (endMonth) => `Ended · last month ${endMonth}`,
     veSonrasindaHesabaGirmez: (endMonth) => `Not counted from ${endMonth} onwards`,
-    sonAy: (endMonth) => `Last month ${endMonth}`,
+    sonAy: (endMonth) => `Until ${endMonth}`,
     buAyBasladi: "Started this month",
     aktif: "Active",
     itibariyla: (startMonth) => `from ${startMonth}`,

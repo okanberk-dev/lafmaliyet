@@ -30,7 +30,7 @@ import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
 import { cozHata } from "@/lib/dil/hata";
 import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { linkValue, parseLinkValue, type StaffLinkOptions } from "@/lib/staff-link";
 import { ANA_PARA_BICIMI } from "@/lib/para";
@@ -113,7 +113,7 @@ const invalidAmount = (text: string, dil: Dil = "tr") => {
   return v === null || v < 0;
 };
 /** Okunamayan tutarın iletisi: İngilizcede iki türlü okunan sayı ("1,5", "28.500") sorulur */
-const amountError = (text: string, invalid: string, dil: Dil = "tr") => (belirsizMi(bicim(dil).tutarOku(text)) ? sayiMetin(dil).belirsiz : invalidAmount(text, dil) ? invalid : null);
+const amountError = (text: string, invalid: string, dil: Dil = "tr") => (belirsizMi(bicim(dil).tutarOku(text)) ? belirsizSozu(text, dil) : invalidAmount(text, dil) ? invalid : null);
 
 /** "30.000 ₺ net" ya da "30.000 ₺ net + 2.000 ₺ ek" */
 const salaryLabel = (net: number, extras: number, dil: Dil = "tr") => `${bicim(dil).tl(net)} net${extras ? personelMetin(dil).ek(bicim(dil).tl(extras)) : ""}`;
@@ -812,9 +812,10 @@ export function StaffEditor({
                         </span>
                       </dd>
                     </dl>
-                    <div className="flex items-center justify-between gap-2 pl-[42px]">
+                    {/* Uzun durum sözü ile düğmeler dar telefonda yan yana sığmazsa düğmeler alt satıra iner (Sabit giderler gibi) */}
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pl-[42px]">
                       <RangeBadge status={x.status} range={x} currentMonth={currentMonth} />
-                      {rowActions(x)}
+                      <div className="ml-auto">{rowActions(x)}</div>
                     </div>
                   </li>
                 );
