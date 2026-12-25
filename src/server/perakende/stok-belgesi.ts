@@ -2452,10 +2452,15 @@ export interface TamamlamaOnizlemesi extends SayimCihazlari {
   dosyaOlayi?: number;
   /**
    * Transferde kaynakta bilinenden fazlası (yalnız `stok.onay` sahibinin yanıtında; personelin yanıtında anahtar HİÇ yok):
-   * kasanın son gerçek özetine göre (en çok 20 satır, toplam ve özetin anı). Engellemez. Fazla yoksa, özet yoksa ya da kaynak
+   * kasanın son gerçek özetine göre (bütün satırlar, toplam ve özetin anı). Engellemez. Fazla yoksa, özet yoksa ya da kaynak
    * depo iken kasa depo dağılımını bildirmediyse null
    */
   kaynakUyarisi?: KaynakUyarisi | null;
+  /**
+   * Transferde personele "kaynağı kontrol edin": yalnız bilinenden fazlası varken `true`, yoksa anahtar yok. Ürün, sayı ve miktar
+   * taşımaz; sayımı süren ürün için hiç gelmez. Yetkilinin yanıtında yok (o `kaynakUyarisi`'nı görür)
+   */
+  kaynagaBak?: true;
   /**
    * Depodan alınan taslakta "Hangi bölümden aldınız?": bölümsüz okutulmuş olup birden çok bölümde duran ürünler. `adet` bu
    * belgenindir, bölümün yanında miktar yoktur; kör sayımın bu kişiden gizlediği ürün girmez. Yoksa anahtar yok
@@ -2504,29 +2509,47 @@ async function bolumSorulariOf(db: DB, kisi: StokKisisi, b: Belge, depoId: numbe
     .filter((x) => x.bolumler.length > 0);
 }
 
-/** Kaynak uyarısının en çok satırı */
-const KAYNAK_UYARISI_EN_COK = 20;
-
 /**
- * Transferin kaynağında bilinenden fazlası: şubenin GERÇEK özeti (deneme özeti değil). Kaynak Mağaza ise toplam − Σ depolar
+ * Transferin kaynağında bilinen miktarlar: şubenin GERÇEK özeti (deneme özeti değil). Kaynak Mağaza ise toplam − Σ depolar
  * (dağılım bilinmiyorsa toplam), kaynak depo ise o deponun kaydı (yoksa 0; dağılım bilinmiyorsa hesaplanmaz)
  */
-async function kaynakUyarisiOf(db: Exec, b: Belge, kalemler: readonly { urunId: number; ad: string; adet: number }[]): Promise<KaynakUyarisi | null> {
+async function kaynakMiktarlari(db: Exec, b: Belge): Promise<{ miktar: (urunId: number) => number; an: Date } | null> {
   const o = s.magazaStokOzetleri;
   const [oz] = await db.select({ an: o.an, bakiyeler: o.bakiyeler, depoBakiyeleri: o.depoBakiyeleri }).from(o).where(and(eq(o.branchId, b.branchId), eq(o.egitim, false)));
   if (!oz) return null;
   const dagilim = depoBakiyeleriOku(oz.depoBakiyeleri);
   if (b.depoId != null && dagilim === null) return null;
   const kaynak = new Map(yerBakiyeleri(bakiyeleriOku(oz.bakiyeler), dagilim, b.depoId));
-  const fazla = kaynakFazlalari(kalemler, (u) => kaynak.get(u) ?? 0);
-  if (!fazla.length) return null;
-  return { satirlar: fazla.slice(0, KAYNAK_UYARISI_EN_COK), toplam: fazla.length, an: oz.an.toISOString() };
+  return { miktar: (u) => kaynak.get(u) ?? 0, an: oz.an };
+}
+
+/** Yetkilinin kaynak uyarısı: bilinenden fazlası aktarılan bütün ürünler */
+async function kaynakUyarisiOf(db: Exec, b: Belge, kalemler: readonly { urunId: number; ad: string; adet: number }[]): Promise<KaynakUyarisi | null> {
+  const kaynak = await kaynakMiktarlari(db, b);
+  const satirlar = kaynak ? kaynakFazlalari(kalemler, kaynak.miktar) : [];
+  return kaynak && satirlar.length ? { satirlar, toplam: satirlar.length, an: kaynak.an.toISOString() } : null;
+}
+
+/**
+ * Personele "kaynağı kontrol edin" denir mi: yalnız evet ya da hayır, ürün, sayı ve miktar yok. Açık bir sayımın kapsadığı ürün
+ * hesaba girmez (kör sayım: `stokGizli`, stok adedini gizleyen kuralın aynısı)
+ */
+async function kaynagaBakilsinMi(db: DB, b: Belge, kalemler: readonly { urunId: number; ad: string; adet: number }[]): Promise<boolean> {
+  const kaynak = await kaynakMiktarlari(db, b);
+  const fazla = kaynak ? kalemler.filter((x) => kaynakFazlalari([x], kaynak.miktar).length) : [];
+  if (!fazla.length) return false;
+  const u = s.perakendeUrunler;
+  const [urunler, sayimlar] = await Promise.all([
+    db.select({ id: u.id, kategoriYolu: u.kategoriYolu }).from(u).where(sql`${u.id} = any(${`{${fazla.map((x) => x.urunId).join(",")}}`}::int[])`),
+    korSayimKapsamlari(b.branchId, db),
+  ]);
+  return urunler.some((x) => !stokGizli(false, sayimlar, x));
 }
 
 /**
  * Tamamla penceresinin verisi (`stok.say`): okutma gönderen cihazlar (Bitir'in kalıbı: kişi, cihaz adı, son temas, kuyrukta
  * kalan), kasanın stok desteği, özet ve engeller. Stok, beklenen ve kasa bakiyesi YOK; yalnız yetkili (`stok.onay`) taslak
- * transferde kaynakta bilinenden fazlasını görür (`kaynakUyarisi`). Yalnız mal kabul, çıkış ve transfer; sayım ve başka
+ * transferde kaynakta bilinenden fazlasını görür (`kaynakUyarisi`), personel yalnız "kaynağı kontrol edin" uyarısını (`kaynagaBak`). Yalnız mal kabul, çıkış ve transfer; sayım ve başka
  * şubenin belgesi "Belge bulunamadı"
  */
 export async function tamamlamaOnizlemesi(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb()): Promise<TamamlamaOnizlemesi> {
@@ -2580,6 +2603,7 @@ export async function tamamlamaOnizlemesi(kisi: StokKisisi, belgeId: unknown, su
     if (sorular.length) onizleme.bolumSorulari = sorular;
   }
   if (tur === "transfer" && beklenenGorur(kisi.role)) onizleme.kaynakUyarisi = b.durum === "taslak" ? await kaynakUyarisiOf(db, b, kalemler) : null;
+  else if (tur === "transfer" && b.durum === "taslak" && (await kaynagaBakilsinMi(db, b, kalemler))) onizleme.kaynagaBak = true;
   return onizleme;
 }
 

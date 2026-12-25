@@ -5,7 +5,9 @@
 // - eski bakiye yenisini ezmez: kasanın "uygulandı" bildirimleri ters sırayla gelirse ürünün ve (depo, ürün) çiftinin yeni
 //   bakiyesi kalır. Kıyaslanan an bakiyenin kasada okunduğu andır: ikisini de kasa yazar ve panelin saatine kendisi çevirir
 //   (ürünü son yazan bildirimin anı, yoksa özetin anı). Eşit an, bozuk ya da çok ileri an ve anı bilinmeyen kayıt eskisi gibi
-//   yazılır; yinelenen bildirim (aynı anahtar) hiçbir şey yazmaz; bildirim bu yüzden hiçbir durumda reddedilmez.
+//   yazılır; yinelenen bildirim (aynı anahtar) hiçbir şey yazmaz; bildirim bu yüzden hiçbir durumda reddedilmez;
+// - transferin kaynak uyarısı: yetkili bütün ürünleri görür; personelin yanıtında yalnız "kaynağa bak" vardır, ürün, sayı ve
+//   miktar yoktur, ürün sayısıyla değişmez; sayımı süren ürün için o da gelmez.
 //
 // STOK_KORUMA_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi
 // geçici veritabanını açar, sonunda siler.
@@ -255,5 +257,44 @@ describe("mağaza stok belgesinin korumaları, veritabanında", { skip: !SERVER_
       await uygulandi(t(3), [[urun.bej, 1]]);
       assert.deepEqual((await ozetOku()).bakiyeler, [[urun.bej, 12]], bozuk);
     }
+  });
+
+  // ---------------------------------------------------------------- Transferin kaynak uyarısı
+
+  test("kaynak uyarısı: yetkili 25 ürünün hepsini görür; personel yalnız kaynağa bakması gerektiğini, miktarsız ve sayısız", async () => {
+    const d = await depoAc();
+    const cok: number[] = [];
+    for (let i = 0; i < 25; i++) cok.push(await yeniUrun(`Cushion ${String(i).padStart(2, "0")}`, `86810000${String(i).padStart(5, "0")}`));
+    await ozetYaz(new Date(), [...cok.map((id): [number, number] => [id, 4321]), [urun.bej, 50]], []);
+    const ac = async (kalem: [number, number][]) => {
+      const tr = await b.belgeAc(kisi.personel, "nairobi", { tur: "transfer", hedefDepo: d }, db);
+      await gonder(tr.id, kalem.map(([urunId, adet]) => olay({ urunId, adet })));
+      return tr.id;
+    };
+    const personelin = async (id: number) => {
+      const x = await b.tamamlamaOnizlemesi(kisi.personel, id, "nairobi", db);
+      return { ...x, belge: null, cihazlar: null, simdi: null };
+    };
+    const yirmibes = await ac(cok.map((id) => [id, 5000]));
+    const m = await b.tamamlamaOnizlemesi(kisi.mudur, yirmibes, "nairobi", db);
+    assert.equal(m.kaynakUyarisi?.toplam, 25);
+    assert.deepEqual(m.kaynakUyarisi?.satirlar.map((x) => [x.aktarilan, x.bilinen]), Array.from({ length: 25 }, () => [5000, 4321]));
+    assert.ok(!("kaynagaBak" in m), "yetkilide personelin uyarısı yok");
+    const p25 = await personelin(yirmibes);
+    assert.equal(p25.kaynagaBak, true);
+    assert.ok(!("kaynakUyarisi" in p25));
+    assert.doesNotMatch(JSON.stringify(p25), /4321|Cushion|bilinen/);
+    // Uyarı ürün sayısını söylemez: bir ürünün fazlasıyla aynı; fazla yoksa anahtar hiç yok
+    const bir = await ac([[cok[0], 5000]]);
+    const p1 = await personelin(bir);
+    assert.deepEqual({ ...p1, ozet: null }, { ...p25, ozet: null });
+    assert.ok(!("kaynagaBak" in (await personelin(await ac([[cok[0], 4321]])))));
+    // Sayımı süren ürün: personele hiçbir ipucu yok, yetkili görmeye devam eder
+    const sayim = await b.belgeAc(kisi.personel, "nairobi", { tur: "sayim", kapsam: "tam" }, db);
+    assert.ok(!("kaynagaBak" in (await personelin(yirmibes))));
+    assert.equal((await b.tamamlamaOnizlemesi(kisi.mudur, yirmibes, "nairobi", db)).kaynakUyarisi?.toplam, 25);
+    await b.belgeyiIptalEt(kisi.mudur, sayim.id, "Yanlış açıldı", db);
+    // Uyarı engel değildir
+    assert.equal((await b.belgeyiTamamla(kisi.personel, yirmibes, db)).durum, "onaylandi");
   });
 });

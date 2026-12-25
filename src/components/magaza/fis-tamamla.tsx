@@ -31,7 +31,8 @@ import { genelMetin, OkutanCihazlar, Uyari, type CihazVerisi } from "./sayim-bit
  * yazılmaz, `belge_kapali` ile reddedilir; onay kutusu işaretlenmeden düğme kapalı), kasanın stok desteğini ve "kasaya gider; kasa uygulamadan önce yetkili geri çekebilir" notunu gösterir. Eylem belgenin
  * sürümüyle ve (mal kabulde) pencerenin gördüğü dosya olayı sayısıyla gider: belge değiştiyse, pencere açıkken dosya eklendiyse ya
  * da geri alındıysa "Belge değişti, yeniden yükleyin". Stok, beklenen ve kasa bakiyesi yok. Depo transferinde
- * yetkili (yalnız onun yanıtında gelir) kaynakta kasanın son bildirdiğinden fazlası aktarılan ürünleri görür: uyarı, engel değil.
+ * yetkili (yalnız onun yanıtında gelir) kaynakta kasanın son bildirdiğinden fazlası aktarılan bütün ürünleri görür;
+ * personel yalnız "kaynağı kontrol edin" uyarısını (ürün ve sayı yok). İkisi de uyarı, engel değil.
  * Bölümü olan depodan alınan belgede, bölümü söylenmeden okutulup birden çok bölümde duran ürünler için "Hangi bölümden
  * aldınız?" (yalnız bölüm adları, stok yok): yanıt okutmaların bölümünü değiştirir, pencere açıkken düzeltilebilir, geçilebilir
  */
@@ -41,6 +42,7 @@ interface Veri extends CihazVerisi {
   engeller: TamamlamaEngeli[];
   dosyaOlayi: number | null;
   kaynakUyarisi: { satirlar: { ad: string; aktarilan: number; bilinen: number }[]; toplam: number; an: string } | null;
+  kaynagaBak: boolean;
   bolumSorulari: { urunId: number; ad: string; adet: number; bolumler: { id: number; ad: string }[] }[];
 }
 
@@ -107,7 +109,7 @@ export function FisTamamla({
         return;
       }
       const d = r.data;
-      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller, dosyaOlayi: d.dosyaOlayi ?? null, kaynakUyarisi: d.kaynakUyarisi ?? null, bolumSorulari: d.bolumSorulari ?? [], ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}) });
+      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller, dosyaOlayi: d.dosyaOlayi ?? null, kaynakUyarisi: d.kaynakUyarisi ?? null, kaynagaBak: d.kaynagaBak === true, bolumSorulari: d.bolumSorulari ?? [], ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}) });
       if (d.belge.surum !== surum || d.belge.durum !== "taslak") setHata({ kod: "belge_degisti" });
     } catch {
       setYukHatasi({ kod: "genel", metin: "" });
@@ -216,12 +218,17 @@ export function FisTamamla({
                   <ul className="flex flex-col gap-1">
                     {veri.kaynakUyarisi.satirlar.map((x, i) => (
                       <li key={i} className="flex flex-wrap justify-between gap-x-3">
-                        <span className="min-w-0 truncate">{x.ad}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{x.ad}</span>
                         <span className="shrink-0 text-ink-mute tabular-nums">{fm.kaynakUyarisiSatiri(x.aktarilan, x.bilinen)}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
+              ) : null}
+              {veri.kaynagaBak ? (
+                <Uyari ton="warn">
+                  <span data-kaynaga-bak="">{fm.kaynagaBak}</span>
+                </Uyari>
               ) : null}
               {veri.bolumSorulari.length ? <BolumSorulari belgeId={belgeId} dil={dil} sorular={veri.bolumSorulari} disabled={bekliyor} onBolum={onBolum} /> : null}
               <OkutanCihazlar veri={veri} kisiId={kisiId} dil={dil} geriKalanNotu={null} />

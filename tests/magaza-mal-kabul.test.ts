@@ -301,6 +301,10 @@ test("depo transferi: yol, alt satırda yerler (Mağaza şubenin dilinde), kayna
   const en = fisMetinleri("en");
   assert.equal(tr.kaynakUyarisi(2, "21 Ara 10:00"), "Kaynakta bilinen adetten fazlası aktarılıyor (2 ürün). Kasanın 21 Ara 10:00 tarihli bildirimine göre; transfer yine de tamamlanabilir");
   assert.equal(en.kaynakUyarisi(2, "21 Dec 10:00"), "More than the last known quantity at the source is being moved (2 products). Based on the till's report from 21 Dec 10:00; you can still complete the transfer");
+  // Personelin uyarısı: kaynağa bakması söylenir, sayı ve ürün geçmez
+  assert.match(tr.kaynagaBak, /kaynağı kontrol edin/);
+  assert.match(en.kaynagaBak, /Check the source/);
+  for (const m of [tr, en]) assert.doesNotMatch(m.kaynagaBak, /\d|stok|stock|bilinen|known/i);
   assert.deepEqual([tr.yerSoru, en.yerSoru], [
     { mal_kabul: "Giriş yeri", cikis: "Çıkış yeri", nereden: "Nereden", nereye: "Nereye" },
     { mal_kabul: "Receive into", cikis: "Take from", nereden: "From", nereye: "To" },
@@ -318,6 +322,7 @@ test("depo transferi: yol, alt satırda yerler (Mağaza şubenin dilinde), kayna
   assert.match(form, /const yerAlani = \(\) => \(depolar\.length && yerOf\(yer\) != null \? \{ depo: yerOf\(yer\) \} : \{\}\);/);
   // Personelin önizleme yanıtında kaynak uyarısı yok (veri katmanı); pencere yalnız gelirse çizer
   assert.match(read("src/components/magaza/fis-tamamla.tsx"), /veri\.kaynakUyarisi \? \(/);
+  assert.match(read("src/components/magaza/fis-tamamla.tsx"), /veri\.kaynagaBak \? \(/);
   assert.match(read("src/components/magaza/fis-tamamla.tsx"), /stokBelgesiniTamamla\(belgeId, surum, veri\?\.dosyaOlayi\)/, "pencerenin gördüğü dosyalarla gider");
   assert.match(read("src/server/perakende/stok-belgesi.ts"), /if \(tur === "transfer" && beklenenGorur\(kisi\.role\)\) onizleme\.kaynakUyarisi = /);
 });

@@ -134,6 +134,8 @@ export interface FisMetinleri {
   /** Tamamla penceresi (yalnız yetkili): kaynakta kasanın son bildirdiğinden fazlası aktarılıyor; engel değil */
   kaynakUyarisi: (n: number, an: string) => string;
   kaynakUyarisiSatiri: (aktarilan: number, bilinen: number) => string;
+  /** Aynı uyarının personele gideni: ürün, sayı ve miktar yok (kör sayım) */
+  kaynagaBak: string;
   // Hatalar
   hata: (h: FisEylemHatasi, tur: FisTuru) => string;
 }
@@ -389,6 +391,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     depolaraGit: "Depolar'a git",
     kaynakUyarisi: (n, an) => `Kaynakta bilinen adetten fazlası aktarılıyor (${tr(n)} ürün). Kasanın ${an} tarihli bildirimine göre; transfer yine de tamamlanabilir`,
     kaynakUyarisiSatiri: (a, b) => `aktarılan ${tr(a)} · bilinen ${tr(b)}`,
+    kaynagaBak: "Tamamlamadan önce kaynağı kontrol edin: okuttuklarınız gerçekten aldığınız yerden mi, adetleri doğru mu? Doğruysa transferi tamamlayabilirsiniz",
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.tr[tur];
       switch (h.kod) {
@@ -680,6 +683,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kaynakUyarisi: (n, an) =>
       `More than the last known quantity at the source is being moved (${cogul(n, "product", "products")}). Based on the till's report from ${an}; you can still complete the transfer`,
     kaynakUyarisiSatiri: (a, b) => `moving ${en(a)} · known ${en(b)}`,
+    kaynagaBak: "Check the source before you complete: did the items you scanned really come from there, and are the quantities right? If so, you can complete the transfer",
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.en[tur];
       switch (h.kod) {
