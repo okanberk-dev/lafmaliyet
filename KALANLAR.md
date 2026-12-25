@@ -128,6 +128,8 @@ döküm satırı telefonda yalnız İngilizcede kırılır. Kalanlar:
    görünüm bu dilimde bilerek aynı kaldı; İngilizcedeki sınıf (`max-sm:min-w-36 sm:whitespace-nowrap`) iki dile de verilince düzelir.
 5. Öteki dalgalar yukarıdaki sırada: ürünler ve reçete, satışlar, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
+**Yapılıyor: W11c, Analiz & senaryo ve Tutarlılık kişinin dilinde (dal `dil-analiz`).** Kaçak raporunun telefonda rakamları örten sütunu Türkçede de düzelir.
+
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
 görende metinler, kartlar ve ses aynı. Kalanlar:
