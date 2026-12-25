@@ -1,10 +1,11 @@
 /**
- * Raporlar ve Gelir-gider kişinin dilinde (docs/DIL.md), gerçek tarayıcıda; iki kafenin örnek kayıtlarıyla.
+ * Raporlar, Gelir-gider, Analiz & senaryo ve Tutarlılık kişinin dilinde (docs/DIL.md), gerçek tarayıcıda; iki kafenin örnek kayıtlarıyla.
  *
  * 1. İngilizce seçmiş yönetici Gelir-gider'de hücreye "1.250" yazar: iki türlü okunur diye kaydedilmez; "1,250.50" 1250,50
  *    olarak kaydedilir.
  *    Aylık ciroya eksi tutar İngilizce reddedilir. Telefonun ay seçicisinde hiçbir seçenek 390 ve 320 px'te kesilmez.
- * 2. Gelir-gider ve raporlar (Tuzla, Marina, Tümü, Kenya mağazası): kayıtlardaki adlar dışında Türkçe sözcük ve Türkçe
+ *    Senaryonun tutar kutusu ve Tutarlılık'ın Alınan kutusu da aynı kuralla okur; Alınan'a "2.500" yazılmaz, "2,500" 2500 olur.
+ * 2. Gelir-gider, raporlar, Analiz ve Tutarlılık (Tuzla, Marina, Tümü, Kenya mağazası): kayıtlardaki adlar dışında Türkçe sözcük ve Türkçe
  *    yazılmış sayı yok, dökümler ve ipuçları dahil; 1280, 768 ve 320 px'te yatay taşma yok.
  * 3. Dil seçmemiş yöneticide aynı sayfaların tutarları aynı, başlıkları Türkçe (satır satır aynılık: scripts/dil-aynilik-e2e.ts).
  * 4. Dolu Kaçak raporu telefonda (kafe ve mağaza, iki dilde, 390 ve 320 px): sabit ilk sütunun yanında her rakam sütununa yer
@@ -171,6 +172,32 @@ async function main() {
     }
     denetle(Number(yazilan) === 1250.5, `"1,250.50" 1250,50 olarak kaydedildi (${yazilan})`);
 
+    console.log("1b. Senaryonun ve Alınan'ın kutuları (İngilizce)");
+    await ac("/panel/analiz?gorunum=senaryo");
+    await s.fill("#sc-extra", "30.000");
+    denetle(await bekle(s, /can be read two ways/), 'senaryo "30.000": iki türlü okunur, soruldu');
+    await s.fill("#sc-extra", "30,000");
+    denetle(await s.waitForFunction("!/can be read two ways/.test(document.body.innerText)", undefined, { timeout: 20_000 }).then(() => true, () => false), 'senaryo "30,000" okundu');
+    await cek(s, "senaryo-kutu");
+    await ac("/panel/tutarlilik?tum=1");
+    const ALINAN = "main table input[id]:not([disabled]) >> nth=0";
+    const alimlar = async () => (await sql<{ ingredient_id: number; month: string; qty: number }[]>`SELECT ingredient_id, month, qty FROM purchase_quantities ORDER BY month, ingredient_id`).map((x) => `${x.month} ${x.ingredient_id} ${Number(x.qty)}`);
+    const once1 = await alimlar();
+    await s.click(ALINAN);
+    await s.fill(ALINAN, "2.500");
+    await s.keyboard.press("Enter");
+    denetle(await bekle(s, /can be read two ways/), 'Alınan "2.500": iki türlü okunur, soruldu');
+    denetle((await alimlar()).join() === once1.join(), "iki türlü okunan miktar kaydedilmedi");
+    await s.click(ALINAN);
+    await s.fill(ALINAN, "2,500");
+    await s.keyboard.press("Enter");
+    let yeni: string[] = [];
+    for (let i = 0; i < 60 && !yeni.length; i++) {
+      yeni = (await alimlar()).filter((x) => !once1.includes(x));
+      if (!yeni.length) await new Promise((r) => setTimeout(r, 250));
+    }
+    denetle(yeni.length === 1 && yeni[0].endsWith(" 2500"), `Alınan "2,500" 2500 olarak kaydedildi (${yeni.join()})`);
+
     await sec("marina");
     await ac("/panel/gelir-gider");
     const ciro = (await sql`SELECT pos_revenue FROM months WHERE branch_id = 'marina' ORDER BY month`).map((x) => x.pos_revenue).join();
@@ -197,7 +224,7 @@ async function main() {
     await s.setViewportSize({ width: 1280, height: 900 });
 
     console.log("2. Ekranlar (İngilizce)");
-    const RAPORLAR = ["/panel/gelir-gider", "/panel/raporlar", "/panel/raporlar/kayip", "/panel/raporlar/kacak"];
+    const RAPORLAR = ["/panel/gelir-gider", "/panel/raporlar", "/panel/raporlar/kayip", "/panel/raporlar/kacak", "/panel/analiz", "/panel/analiz?gorunum=senaryo", "/panel/tutarlilik?tum=1"];
     const gezi = [
       { ad: "Tuzla", sube: "tuzla", yollar: RAPORLAR },
       { ad: "Marina", sube: "marina", yollar: RAPORLAR },
@@ -226,7 +253,7 @@ async function main() {
     console.log("3. Aynı sayfalar (dil seçilmemiş)");
     await sql`UPDATE users SET locale = NULL WHERE id = ${k.asil.id}`;
     await s.setViewportSize({ width: 1280, height: 900 });
-    const BASLIK: Record<string, string> = { "/panel/gelir-gider": "Gelir-gider", "/panel/raporlar": "Şube karşılaştırma", "/panel/raporlar/kayip": "Kayıp önleme", "/panel/raporlar/kacak": "Kaçak raporu" };
+    const BASLIK: Record<string, string> = { "/panel/gelir-gider": "Gelir-gider", "/panel/raporlar": "Şube karşılaştırma", "/panel/raporlar/kayip": "Kayıp önleme", "/panel/raporlar/kacak": "Kaçak raporu", "/panel/analiz": "Analiz & senaryo", "/panel/analiz?gorunum=senaryo": "Analiz & senaryo", "/panel/tutarlilik?tum=1": "Tutarlılık" };
     for (const { ad, sube, yollar } of gezi) {
       await sec(sube);
       for (const yol of yollar) {
