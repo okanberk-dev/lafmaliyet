@@ -144,6 +144,9 @@ Kalanlar:
 
 1. Yazılmayan okutmalar yalnız gösterilir; yeni belgeye aktaran bir düğme yok, yetkili elle girer.
 2. Bu sürümden önce reddedilmiş okutmaların yalnız sayısı işlem geçmişindedir, barkodu bilinmez.
+3. **Kasa işi:** kasa kapanmış belgeye okutmanın yalnız ilk 100'ünü yollar, kalanının sayısını kendi Denetim kaydına yazar. Kasa
+   `belge_kapali` yanıtından sonra kalan parçaları da yollarsa hepsi karta düşer; panelde değişiklik gerekmez. O zamana kadar kart
+   tam parça gelince kasanın Denetim kaydına bakılmasını söyler.
 
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe

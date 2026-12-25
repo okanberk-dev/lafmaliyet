@@ -170,7 +170,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         {y && liste && sonra.durum === "incelemede" ? (
           <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true && denemeUyari !== "kalir"} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(liste.bosalacakBolumler ? { bosalacakBolumler: liste.bosalacakBolumler } : {})} {...(liste.bilinmeyen ? { bilinmeyen: liste.bilinmeyen } : {})} {...(para ? { para } : {})} {...(denemeUyari ? { denemeUyari } : {})} />
         ) : null}
-        <YazilmayanOkutmalar cihazlar={yazilmayan} dil={k.dil} yerel={k.yerel} />
+        <YazilmayanOkutmalar cihazlar={yazilmayan} tur="sayim" dil={k.dil} yerel={k.yerel} />
         {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
         {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} /> : null}
       </div>

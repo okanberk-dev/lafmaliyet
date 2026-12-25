@@ -531,8 +531,13 @@ async function main() {
     await mt.s.goto(`${BASE}${CIKIS}/${cikis}`, { waitUntil: "networkidle" });
     const yazilmayan = await metinOf(mt.s, "[data-yazilmayan-okutmalar]");
     denetle(yazilmayan.includes(URUNLER[0]) && yazilmayan.includes(kodOf(0)) && /3$/.test(yazilmayan), `yetkili yazılmayan okutmaları görür ("${yazilmayan.slice(0, 160)}")`);
+    denetle(/with a new stock removal/.test(yazilmayan) && !/goods receipt/.test(yazilmayan), "çıkışta kart yeni stok çıkışını söyler");
     await duzen(mt.s, "Yazılmayan okutmalar 320 px", "[data-yazilmayan-okutmalar]");
     await ekran(mt.s, "yazilmayan-320");
+    await mt.s.goto(`${BASE}${CIKIS}`, { waitUntil: "networkidle" });
+    denetle(await varMi(mt.s, `[data-fis-satiri='${cikis}'] [data-yazilmayan-var]`), "yetkilinin listesinde işaret");
+    await p.s.goto(`${BASE}${CIKIS}`, { waitUntil: "networkidle" });
+    denetle(!(await varMi(p.s, "[data-yazilmayan-var]")), "personelin listesinde işaret yok");
     await p.s.goto(`${BASE}${CIKIS}/${cikis}`, { waitUntil: "networkidle" });
     denetle(!(await varMi(p.s, "[data-yazilmayan-okutmalar]")), "personelin sayfasında yazılmayan okutmalar yok");
     // Kaynakta bilinenden fazlası: personele yalnız "kaynağı kontrol edin", yetkiliye ürün ve adet. Bilmiyorum 320 px'te sığar
@@ -547,6 +552,15 @@ async function main() {
         const uyari = await metinOf(s, "[data-kaynaga-bak]");
         denetle(/Check the source/.test(uyari) && !/\d/.test(uyari) && !(await varMi(s, "[data-kaynak-uyarisi]")), "personelin kaynak uyarısında sayı yok");
       } else denetle((await metinOf(s, "[data-kaynak-uyarisi]")).includes(URUNLER[0]) && !(await varMi(s, "[data-kaynaga-bak]")), "yetkili kaynakta fazlası olan ürünü görür");
+      // Bölüm sorusu uzun listenin üstünde; düğmenin kapalı olma nedeni kaydırmadan görünür
+      const yerler = () => s.evaluate(() => {
+        const [soru, liste, neden, dugme] = ["[data-bolum-sorulari]", "[data-kaynak-uyarisi]", "[data-bolum-yanit-bekleyen]", "[data-tamamla-onay]"].map((x) => document.querySelector(`dialog[open] ${x}`)?.getBoundingClientRect());
+        return { sira: !soru || !liste || soru.bottom <= liste.top, neden: !!neden && !!dugme && neden.bottom <= dugme.top && neden.top >= 0 && dugme.bottom <= innerHeight };
+      });
+      // Alttan açılan pencere yerine oturunca
+      await bekle(async () => (await yerler()).neden, 5_000, "pencere").catch(() => {});
+      const gorunur = await yerler();
+      denetle(gorunur.sira && gorunur.neden, `${kim}: soru listenin üstünde, neden düğmenin yanında (${JSON.stringify(gorunur)})`);
       await duzen(s, `Transferi tamamla, ${kim}, 320 px`, "dialog[open]");
       await ekran(s, `transfer-tamamla-${kim}-320`);
     }

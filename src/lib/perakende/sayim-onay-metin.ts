@@ -7,6 +7,7 @@
  */
 
 import type { SayimEylemHatasi, FarkSuzgeci, GeridekiNeden } from "./sayim-onay";
+import type { BelgeTuru } from "./stok-belgesi";
 import type { KasaStokDurumu } from "./stok-kasa";
 import { fiyatMetni } from "./urun-metin";
 import { magazaIngilizcesi } from "./hata-metin";
@@ -72,7 +73,22 @@ export interface OnayMetinleri {
   uygulanmayan: Sayi;
   uygulanmayaniGor: string;
   /** Belge kapandıktan sonra gelen, belgeye yazılmayan okutmalar (yalnız yetkili; docs/MAGAZA-STOK.md › Yazılmayan okutmalar) */
-  yazilmayan: { baslik: string; aciklama: string; taninmayan: string; barkodsuz: string; geriAlma: string; kalem: Sayi };
+  yazilmayan: {
+    baslik: string;
+    aciklama: string;
+    /** Belgenin türüne göre ne yapılacağı */
+    yapilacak: Record<BelgeTuru, string>;
+    /** Eksi adetli satır varken */
+    eksi: string;
+    /** Kasa bir gönderimlik okutma yolladıysa */
+    kasaDevami: string;
+    /** Listedeki satırın işareti */
+    var: string;
+    taninmayan: string;
+    barkodsuz: string;
+    geriAlma: string;
+    kalem: Sayi;
+  };
   acikSayimaGit: string;
   egitimUyarisi: string;
   nedenSatiri: (neden: string) => string;
@@ -226,7 +242,16 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     uygulanmayaniGor: "Uygulanmayanları gör",
     yazilmayan: {
       baslik: "Belgeye yazılmayan okutmalar",
-      aciklama: "Bu okutmalar belge kapandıktan sonra geldi, adetleri belgeye ve stoğa girmedi. Mal gerçekten oradaysa yeni belgeyle girin.",
+      aciklama: "Bu okutmalar belge kapandıktan sonra geldi, adetleri belgeye ve stoğa girmedi.",
+      yapilacak: {
+        sayim: "Rafı kontrol edin; stok tutmuyorsa yeni sayımla düzeltin.",
+        mal_kabul: "Mal gerçekten geldiyse yeni mal kabulle girin.",
+        cikis: "Mal gerçekten çıktıysa yeni stok çıkışıyla düşün.",
+        transfer: "Mal gerçekten taşındıysa aynı yönde yeni transferle girin.",
+      },
+      eksi: "Eksi adet yazılmayan geri almadır: belgede o kadar fazla kayıtlı.",
+      kasaDevami: "Kasadaki okutmaların devamı buraya gelmemiş olabilir: kasanın Denetim kaydında yazılmayan okutma sayısına bakın.",
+      var: "Yazılmayan okutma var",
       taninmayan: "Bilinmeyen barkod",
       barkodsuz: "Barkodu yok",
       geriAlma: "Geri alma yazılmadı",
@@ -427,7 +452,16 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     uygulanmayaniGor: "See lines not applied",
     yazilmayan: {
       baslik: "Scans not added to this document",
-      aciklama: "These scans arrived after the document was closed. Their quantities are not in the document or in the stock. If the goods are really there, enter them with a new document.",
+      aciklama: "These scans arrived after the document was closed. Their quantities are not in the document or in the stock.",
+      yapilacak: {
+        sayim: "Check the shelf. If the stock is wrong, correct it with a new count.",
+        mal_kabul: "If the goods really arrived, enter them with a new goods receipt.",
+        cikis: "If the goods really left, enter them with a new stock removal.",
+        transfer: "If the goods really moved, enter them with a new transfer in the same direction.",
+      },
+      eksi: "A minus is an undo that was not added: the document holds that many too many.",
+      kasaDevami: "More scans from the till may be missing here. Check the number of scans not added in the till's Audit log.",
+      var: "Some scans not added",
       taninmayan: "Unknown barcode",
       barkodsuz: "No barcode",
       geriAlma: "Undo not added",

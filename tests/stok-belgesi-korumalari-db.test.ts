@@ -143,7 +143,7 @@ describe("mağaza stok belgesinin korumaları, veritabanında", { skip: !SERVER_
     assert.equal(JSON.stringify(await b.belgeGetir(kisi.personel, mk.id, db)).replace(/"sonTemas":"[^"]*"/g, ""), onceDetay.replace(/"sonTemas":"[^"]*"/g, ""));
     // Kayıtta kişi adı yok; işlem geçmişinin satırı bugünkü gibi
     assert.doesNotMatch(JSON.stringify(sonra.kasaBildirimleri), /Otieno|Wanjiru/);
-    assert.deepEqual((await gecmis("Kapalı stok belgesine okutma geldi")).map((x) => x.detail), [`Mal kabul #${mk.id} (onaylandı), cihaz TC21: 5 okutma yazılmadı`]);
+    assert.deepEqual((await gecmis("Kapalı stok belgesine okutma geldi")).map((x) => x.detail), [`Mal kabul #${mk.id} (onaylandı), cihaz TC21: okutma yazılmadı, barkodları ve adetleri belgenin sayfasında`]);
     // Kasaya giden belgede kayıt yok
     assert.match(JSON.stringify(await kasa.belgeListesi("nairobi", KASA, null, db, 4)), /8680000000013|"belgeler"/);
     assert.doesNotMatch(JSON.stringify(await kasa.belgeListesi("nairobi", KASA, null, db, 4)), /yazilmayan|5550001112223/);
@@ -168,6 +168,100 @@ describe("mağaza stok belgesinin korumaları, veritabanında", { skip: !SERVER_
     await red(gonder(c.id, [olay({ barkod: "8680000000013", adet: 2 })]), BELGE_KAPALI);
     assert.deepEqual((await b.yazilmayanOkutmalar(kisi.mudur, c.id, "nairobi", db)).map((x) => x.satirlar), [[{ barkod: "8680000000013", ad: "Duvet Cover Beige", adet: 3 }]]);
     assert.equal((await belgeOku(c.id)).kasaBildirimleri.uygulandi.anahtar, "koruma-uygulandi-1");
+  });
+
+  const kart = async (id: number) => (await b.yazilmayanOkutmalar(kisi.mudur, id, "nairobi", db)).map((c) => ({ cihaz: c.cihaz, satirlar: c.satirlar.map((x) => [x.barkod, x.adet]) }));
+  const TEL = "telefon-otieno-1";
+  const kapaliKabul = async (okutmalar: ReturnType<typeof olay>[] = [olay({ barkod: "8680000000020" })]) => {
+    const mk = await b.belgeAc(kisi.personel, "nairobi", { tur: "mal_kabul", kaynakTur: "duzeltme", not: "Raf" }, db);
+    await gonder(mk.id, okutmalar);
+    await b.belgeyiTamamla(kisi.mudur, mk.id, db);
+    return mk.id;
+  };
+  const duzeltme = (olayId: string, yeniAdet: number) => ({ olayId, yeniAdet, geriAlmaId: randomUUID(), yeniOlayId: yeniAdet > 0 ? randomUUID() : null, cihaz: TEL, cihazAdi: "TC21", zaman: simdi(), gonderim: simdi() });
+
+  test("kapanmış belgede adet düzeltmesi: okutması da yazılmamışsa kart düzeltilen adedi gösterir, tekrarı değiştirmez", async () => {
+    const id = await kapaliKabul();
+    const ilk = olay({ barkod: "8680000000013" });
+    await red(gonder(id, [ilk]), BELGE_KAPALI);
+    const elli = duzeltme(ilk.id, 50);
+    for (let i = 0; i < 2; i++) {
+      await red(b.adetDuzelt(kisi.personel, id, elli, db), BELGE_KAPALI);
+      assert.deepEqual(await kart(id), [{ cihaz: TEL, satirlar: [["8680000000013", 50]] }]);
+    }
+    // Düzeltilen okutma yeniden düzeltilir, sonra sıfırlanır: kartta hayalet adet kalmaz
+    const on = duzeltme(elli.yeniOlayId!, 12);
+    await red(b.adetDuzelt(kisi.personel, id, on, db), BELGE_KAPALI);
+    assert.deepEqual(await kart(id), [{ cihaz: TEL, satirlar: [["8680000000013", 12]] }]);
+    const sifir = duzeltme(on.yeniOlayId!, 0);
+    for (let i = 0; i < 2; i++) await red(b.adetDuzelt(kisi.personel, id, sifir, db), BELGE_KAPALI);
+    assert.deepEqual(await kart(id), []);
+    // Hiç bilinmeyen okutmanın düzeltmesi: neden yine belgenin kapalı olması, açık belgede bulunamaması
+    await red(b.adetDuzelt(kisi.personel, id, duzeltme(randomUUID(), 5), db), BELGE_KAPALI);
+    assert.deepEqual(await kart(id), []);
+    const acik = await b.belgeAc(kisi.personel, "nairobi", { tur: "cikis", neden: "hasar" }, db);
+    await red(b.adetDuzelt(kisi.personel, acik.id, duzeltme(ilk.id, 5), db), "Geri alınan okutma bu belgede yok");
+    await b.belgeyiIptalEt(kisi.mudur, acik.id, "Test bitti", db);
+  });
+
+  test("yazılmayan geri alma ve düzeltme açık belgenin kurallarına uyar: bir okutma bir kez geri alınır, bir kez düzeltilir", async () => {
+    const a = olay({ barkod: "8680000000013", adet: 4 });
+    const bes = olay({ barkod: "8680000000020", adet: 5 });
+    const id = await kapaliKabul([a, bes, olay({ barkod: "8680000000013", adet: -4, geriAlinan: a.id })]);
+    // Belge açıkken geri alınmış okutmanın ikinci geri alması, yazılmayan gerçek okutmayı örtmez
+    await red(gonder(id, [olay({ barkod: "8680000000013", adet: 4 })]), BELGE_KAPALI);
+    await red(gonder(id, [olay({ barkod: "8680000000013", adet: -4, geriAlinan: a.id })]), BELGE_KAPALI);
+    assert.deepEqual(await kart(id), [{ cihaz: TEL, satirlar: [["8680000000013", 4]] }]);
+    // Aynı okutmanın iki düzeltmesinden yalnız ilki; tutmayan ve asılı bilinmeyen geri alma da sayılmaz
+    await red(b.adetDuzelt(kisi.personel, id, duzeltme(bes.id, 7), db), BELGE_KAPALI);
+    await red(b.adetDuzelt(kisi.personel, id, duzeltme(bes.id, 7), db), BELGE_KAPALI);
+    await red(gonder(id, [olay({ barkod: "8680000000020", adet: -5, geriAlinan: bes.id }), olay({ barkod: "8680000000020", adet: -9, geriAlinan: randomUUID() })]), BELGE_KAPALI);
+    assert.deepEqual(await kart(id), [{ cihaz: TEL, satirlar: [["8680000000013", 4], ["8680000000020", 2]] }]);
+  });
+
+  test("yazılmayan okutma sonradan belgeye girerse kayıttan düşer; kayıttaki okutmanın geri alması açık belgede de işlenir", async () => {
+    const c = await b.belgeAc(kisi.personel, "nairobi", { tur: "sayim", kapsam: "tam" }, db);
+    await gonder(c.id, [olay({ barkod: "8680000000013", adet: 10 })]);
+    const bit = await b.sayimiBitir(kisi.personel, c.id, db);
+    await b.kasaSonucuYaz("nairobi", { belge: c.id, surum: bit.surum, kasa: KASA, egitim: false, satirlar: [[urun.bej, 10, 0, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 }, db);
+    const onay = await b.sayimiOnayla(kisi.mudur, c.id, { sayilmayanlar: "degistirme" }, db);
+    const yedi = olay({ barkod: "8680000000013", adet: 7 });
+    const kalan = olay({ barkod: "8680000000020", adet: 2 });
+    await red(gonder(c.id, [yedi, kalan]), BELGE_KAPALI);
+    assert.deepEqual(await kart(c.id), [{ cihaz: TEL, satirlar: [["8680000000013", 7], ["8680000000020", 2]] }]);
+    await b.kasaDurumuYaz("nairobi", { belge: c.id, surum: onay.surum, kasa: KASA, neden: "yeniden_hesap" }, db);
+    // Yanıtı kaybolan gönderim yeniden gelir, bu kez belgeye girer
+    assert.equal((await gonder(c.id, [yedi])).yazilan, 1);
+    assert.deepEqual(await kart(c.id), [{ cihaz: TEL, satirlar: [["8680000000020", 2]] }]);
+    assert.equal((await gonder(c.id, [yedi])).yinelenen, 1);
+    assert.deepEqual(await kart(c.id), [{ cihaz: TEL, satirlar: [["8680000000020", 2]] }]);
+    const g = await gonder(c.id, [olay({ barkod: "8680000000020", adet: -2, geriAlinan: kalan.id })]);
+    assert.deepEqual(g.reddedilen.map((x) => x.neden), ["geri_alinan_yok"]);
+    assert.deepEqual(await kart(c.id), []);
+    // Belgeye giren son okutmayla kayıt bütünüyle kalkar
+    assert.equal((await gonder(c.id, [kalan])).yazilan, 1);
+    assert.deepEqual(await kart(c.id), [{ cihaz: TEL, satirlar: [["8680000000020", -2]] }], "geri alması yazılmadı");
+    await b.belgeyiIptalEt(kisi.mudur, c.id, "Test bitti", db);
+  });
+
+  test("yetkili kayda yönlendirilir: işlem geçmişi ve belge listesi; personelin listesinde iz yok", async () => {
+    const id = await kapaliKabul();
+    await red(gonder(id, [olay({ barkod: "8680000000013" })]), BELGE_KAPALI);
+    assert.equal((await gecmis("Kapalı stok belgesine okutma geldi"))[0].detail, `Mal kabul #${id} (onaylandı), cihaz TC21: okutma yazılmadı, barkodları ve adetleri belgenin sayfasında`);
+    const satir = async (kim: Kisi) => (await b.belgeleriListele(kim, "nairobi", { tur: "mal_kabul" }, db)).belgeler;
+    assert.deepEqual((await satir(kisi.mudur)).filter((x) => x.id === id).map((x) => x.yazilmayanVar), [true]);
+    assert.ok((await satir(kisi.personel)).every((x) => !("yazilmayanVar" in x)));
+  });
+
+  test("kasanın gönderimi tam parçaysa kart kasanın denetim kaydına yönlendirir", async () => {
+    const id = await kapaliKabul();
+    const yolla = (n: number) =>
+      assert.rejects(b.kasaOkutmalariYaz("nairobi", { belge: id, kasa: KASA, gonderim: { cihaz: `kasa:${KASA}`, cihazAdi: null, gonderim: simdi(), olaylar: Array.from({ length: n }, () => olay({ barkod: "8680000000013" })) }, kisiler: new Map() }, db));
+    await yolla(99);
+    assert.deepEqual((await b.yazilmayanOkutmalar(kisi.mudur, id, "nairobi", db)).map((c) => c.devamiOlabilir), [false]);
+    await yolla(100);
+    const [c] = await b.yazilmayanOkutmalar(kisi.mudur, id, "nairobi", db);
+    assert.deepEqual([c.devamiOlabilir, c.satirlar[0].adet], [true, 199]);
   });
 
   // ---------------------------------------------------------------- Eski bakiye yenisini ezmez
@@ -258,6 +352,36 @@ describe("mağaza stok belgesinin korumaları, veritabanında", { skip: !SERVER_
       await uygulandi(t(3), [[urun.bej, 1]]);
       assert.deepEqual((await ozetOku()).bakiyeler, [[urun.bej, 12]], bozuk);
     }
+  });
+
+  test("özetin anı panelin saatinden ileriyse özetten sonra gelen bildirim yine yazılır", async () => {
+    const d = await depoAc();
+    await ozetYaz(new Date(Date.now() + 1500), [[urun.bej, 5]], [[d, urun.bej, 5]]);
+    const an = new Date(Date.now() + 200);
+    // Bildirim özetin anı geçtikten sonra ulaşır
+    await new Promise((r) => setTimeout(r, 1700));
+    await uygulandi(an, [[urun.bej, 7]], [[d, urun.bej, 7]]);
+    assert.deepEqual(await ozetOku(), { bakiyeler: [[urun.bej, 7]], depoBakiyeleri: [[d, urun.bej, 7]] });
+    // Özet gelmeden önceki bildirim eskidir
+    await uygulandi(new Date(Date.now() - 5 * DAKIKA), [[urun.bej, 1]], [[d, urun.bej, 1]]);
+    assert.deepEqual(await ozetOku(), { bakiyeler: [[urun.bej, 7]], depoBakiyeleri: [[d, urun.bej, 7]] });
+  });
+
+  test("geç gelen özet, ondan sonra bildirilmiş ürünü ve depo çiftini geri döndürmez; öbürlerini yeniler", async () => {
+    const d = await depoAc();
+    // Önceki denemelerin özetinden yeni olsun
+    const t0 = Date.now();
+    const t = (ms: number) => new Date(t0 + ms);
+    await ozetYaz(t(0), [[urun.bej, 5], [urun.gri, 2]], [[d, urun.bej, 5], [d, urun.gri, 2]]);
+    await new Promise((r) => setTimeout(r, 300));
+    await uygulandi(t(200), [[urun.bej, 9]], [[d, urun.bej, 0]]);
+    await ozetYaz(t(100), [[urun.bej, 5], [urun.gri, 3]], [[d, urun.bej, 5], [d, urun.gri, 3]]);
+    assert.deepEqual(await ozetOku(), { bakiyeler: [[urun.bej, 9], [urun.gri, 3]], depoBakiyeleri: [[d, urun.gri, 3]] });
+    // Korunan bakiyenin anı da durur: araya giren eski bildirim yazılmaz; daha yeni özet hepsini yeniler
+    await uygulandi(t(150), [[urun.bej, 6]], [[d, urun.bej, 6]]);
+    assert.deepEqual(await ozetOku(), { bakiyeler: [[urun.bej, 9], [urun.gri, 3]], depoBakiyeleri: [[d, urun.gri, 3]] });
+    await ozetYaz(t(250), [[urun.bej, 8]], [[d, urun.bej, 1]]);
+    assert.deepEqual(await ozetOku(), { bakiyeler: [[urun.bej, 8]], depoBakiyeleri: [[d, urun.bej, 1]] });
   });
 
   // ---------------------------------------------------------------- Transferin kaynak uyarısı

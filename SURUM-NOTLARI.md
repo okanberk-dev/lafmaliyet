@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.163.0 (25 Aralık 2026)
 
-- Mağazada kapanmış bir belgeye sonradan gelen okutmalar artık kaybolmaz: yetkili belgenin sayfasında "Yazılmayan okutmalar" kartında cihazı, ürünü, barkodu ve adedi görür. Belgenin kendisi değişmez.
+- Mağazada kapanmış bir belgeye telefondan sonradan gelen okutmalar ve adet düzeltmeleri artık kaybolmaz: yetkili belgenin sayfasında cihazı, ürünü, barkodu ve adedi görür, belge listesinde "Yazılmayan okutma var" yazar. Belgenin kendisi değişmez. Kasadan bir seferde 100'den çok okutma geldiyse kart kasanın Denetim kaydına bakılmasını söyler.
 - Kasadan geç gelen eski bir stok bilgisi, daha yeni stok rakamının üstüne yazılmaz.
 - Depo transferinde kaynakta bilinenden fazla ürün aktarılıyorsa personel de "Kaynağı kontrol edin" uyarısını görür (adet yazmaz); yetkili artık ürünlerin tamamını görür.
 - "Hangi bölümden aldınız?" sorusu yanıtlanmadan belge tamamlanmaz. Bilinmiyorsa "Bilmiyorum" seçilir; çok ürün varsa kalanlar tek dokunuşla işaretlenir.

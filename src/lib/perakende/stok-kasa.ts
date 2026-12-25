@@ -434,6 +434,9 @@ export function arsivBelgeleriCoz(raw: string): number[] | null {
  */
 export const KASA_KISI_ADI = "Kasa";
 
+/** Kasanın bir gönderimde yolladığı en çok okutma (sözleşme 200'e izin verir): tam parçanın devamı olabilir */
+export const KASA_OLAY_PARCASI = 100;
+
 /**
  * Kasanın okutma gönderimi okutma şemasının girdisine çevrilir (KP-55): cihaz `kasa:<kasa kimliği>`, adı "Kasa"; olayın
  * kişisi (kasadaki görünen ad; yoksa ekranda "Kasa") ayrı haritada. Olayların ayrıntılı kuralı (uuid, adet, geri alma, bölüm,

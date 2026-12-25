@@ -72,7 +72,7 @@ Satırlar yeniden kurulunca belge 12.000 satırı aşıyorsa ya da birimi okutma
 kasaya gitmez: yeni sürümle **sayılıyor**'a döner ("Stok sayımı yeniden okutmaya açıldı" ve nedeni), Bitir'in denetimi yeniden
 işler ("bölüm bölüm sayın", "okutmasını geri alın"). Onaydan sonra (onaylandı, uygulandı, iptal, geri çekildi) okutma
 reddedilir: kişiye "Belge okutmaya kapalı (onaylandı, uygulandı ya da iptal edildi): bu okutmalar yazılmadı", işlem geçmişine
-"Kapalı stok belgesine okutma geldi" (belge, durumu, cihaz, olay sayısı). Kuyruğu boşalmayan cihaz aynı gönderimi yeniden
+"Kapalı stok belgesine okutma geldi" (belge, durumu, cihaz; barkodların ve adetlerin belgenin sayfasında olduğu). Kuyruğu boşalmayan cihaz aynı gönderimi yeniden
 dener: satır belge ve cihaz başına 24 saatte bir yazılır, gerçek kayıtları örtmez.
 
 **Yazılmayan okutmalar** (0.163.0): kapalı belgeye gelen okutmalar artık yalnız sayıyla değil, barkoduyla saklanır
@@ -80,13 +80,22 @@ dener: satır belge ve cihaz başına 24 saatte bir yazılır, gerçek kayıtlar
 
 - Cihaz başına bir küme; kümede her ürün ya da bilinmeyen barkod **bir kez**, reddedilen okutmaların toplam adediyle. Geri alma
   eksi yazar, toplam sıfıra inebilir.
-- Aynı gönderimin yeniden denemesi toplamı artırmaz: sayılan okutmaların kimlikleri kümede durur (cihaz başına en çok
-  `YAZILMAYAN_IZ_EN_COK`, 1.000). Sınır yalnız kimliklere uygulanır, barkod hiçbir zaman atılmaz; sınırı aşan cihazın çok eski
+- Aynı gönderimin yeniden denemesi toplamı artırmaz: sayılan okutmaların kısa izi, satırı ve adedi kümede durur (cihaz başına en
+  çok `YAZILMAYAN_IZ_EN_COK`, 1.000). Sınır yalnız izlere uygulanır, barkod hiçbir zaman atılmaz; sınırı aşan cihazın çok eski
   gönderimi yeniden gelirse adet bir daha eklenebilir, satır sayısı değişmez.
+- **Elle adet düzeltmesi** (`adetDuzelt`): düzeltilen okutma da yazılmamışsa kayıttaki adedi düzeltilir (1 okutuldu, 50 yapıldı:
+  kart 50 yazar; 0 yapıldı: satır kalkar). Telefona `belge_kapali` döner.
+- **Geri alma açık belgenin kurallarıyla** sayılır: bir okutma belgede ve kayıtta toplam bir kez geri alınır, adedi tutmalıdır;
+  asılı hiçbir yerde olmayan geri alma sayılmaz. Aynı okutmanın ikinci düzeltmesi bütünüyle düşer.
+- **Sonradan belgeye giren okutma kayıttan düşer:** sayım kasaya ya da saymaya dönünce yanıtı kaybolmuş gönderim yeniden gelip
+  yazılırsa aynı adet hem belgede hem kartta görünmez (`yazilmayanCikar`, belgenin kilidi altında).
+- **Kasanın sınırı:** kasa okutmaları 100'erli parçalarla yollar ve `belge_kapali` yanıtından sonra kalan parçaları yollamaz; onların
+  yalnız sayısı kasanın Denetim kaydındadır. Kasadan tam parça gelmişse kart yetkiliyi oraya yönlendirir (`KASA_OLAY_PARCASI`).
+  Telefon bütün parçalarını yollar.
 - Kişi adı yok; cihaz, telefonun ya da kasanın kendi adıdır. Belgenin durumu, sürümü, satırları ve toplamları değişmez, kasaya
   bir şey gitmez: kayıt yalnız bilgidir, düzeltmeyi yetkili yapar.
-- Yalnız `stok.onay` görür: kapanmış belgenin sayfasında "Yazılmayan okutmalar" kartı (cihaz başına ürün, barkod, adet). Personelin
-  yanıtında anahtar hiç yoktur.
+- Yalnız `stok.onay` görür: kapanmış belgenin sayfasında "Belgeye yazılmayan okutmalar" kartı (cihaz başına ürün, barkod, adet; ne
+  yapılacağı belgenin türüne göre), belge listesinde "Yazılmayan okutma var" (`yazilmayanVar`). Personelin yanıtında anahtar hiç yoktur.
 - Dosyadan eklenen satırlar girmez: onların reddi ekranda satır satır yazar, dosya elde durur.
 - Bu sürümden önce reddedilenler geri getirilemez; o belgelerde kart çıkmaz.
 
@@ -346,7 +355,11 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
     bozuk saat sonraki doğru bakiyeleri durduramaz.
   - **Yinelenen bildirim** (aynı tekrar anahtarı) buraya hiç gelmez: `tekrar`, hiçbir şey yazılmaz.
   - **Anı olmayan bakiye** (bu sürümden önce işlenmiş, kaydı okunamayan) özetin anıyla karşılaştırılır; özetin anı da yoksa yazılır.
-  - Kasanın yeni özeti saklanan bütün anları düşürür. Depodaki miktarı sıfırlanan ürünün anı durur: silinmiş çift eski bildirimle geri gelmez.
+  - **Özetin anı ileriyse** (kasanın saati yeni düzeltilmiş): özetin panele geldiği an da saklanır (`varis`) ve kıyasta o geçer;
+    özetten sonra uygulanan belgenin bakiyesi durmaz.
+  - **Özet de geç gelebilir:** aynı kasanın, gelen özetin anından sonra bildirdiği ürün ve depo çifti saklanan miktarında kalır, anı
+    yeni özete taşınır (`yeniBildirimleriKoru`); öbür bakiyeler özetten yenilenir.
+  - Kasanın yeni özeti kalan bütün anları düşürür. Depodaki miktarı sıfırlanan ürünün anı durur: silinmiş çift eski bildirimle geri gelmez.
   - **Bildirim bu yüzden hiç reddedilmez:** kasanın yanıtı aynıdır; anların okunması ya da yazılması aksarsa bakiye eskisi gibi
     işlenir, günlüğe satır düşer.
 - **Denemenin devri** (sözleşme seviyesi 4, `DEVIR_SEVIYESI`; bağlantı yanıtı 4 der, `STOK_SOZLESME_SEVIYESI`). Veri katmanı

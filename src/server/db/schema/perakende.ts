@@ -316,8 +316,8 @@ export interface DevirOncesi {
 
 /**
  * Kapanmış belgeye gelip yazılmayan okutmalar, cihaz başına (docs/MAGAZA-STOK.md › Yazılmayan okutmalar). Kişi adı yok. Her
- * barkod bir kez durur, adedi toplamdır; hiçbiri düşmez. `kimlikler` son okutmaların kısa izidir: aynı gönderim yeniden
- * gelirse iki kez sayılmaz
+ * barkod bir kez durur, adedi toplamdır; hiçbiri düşmez. `izler` son okutmalardır: aynı gönderim yeniden gelirse iki kez
+ * sayılmaz, geri alma ve düzeltme asıl okutmayı bulur, sonradan belgeye giren okutma düşülür
  */
 export interface YazilmayanCihaz {
   cihaz: string;
@@ -326,7 +326,10 @@ export interface YazilmayanCihaz {
   an: string;
   /** `[barkod, ürün kimliği, toplam adet]`: elle seçilen üründe barkod, tanınmayan barkodda ürün boş */
   satirlar: [string | null, number | null, number][];
-  kimlikler: string[];
+  /** `[okutmanın kısa izi, satırın sırası, adet, geri almada asıl okutmanın izi]` */
+  izler: ([string, number, number] | [string, number, number, string])[];
+  /** Kasanın gönderimi tam parçaydı: kalanını yollamadan "yazılmadı" saymış olabilir */
+  devamiOlabilir?: true;
 }
 
 /**
