@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 import { kabukMetin } from "../src/components/panel/kabuk-metin";
 import { navMetin } from "../src/components/panel/nav-metin";
-import { ALL_BRANCHES, branchScopeLabel, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { ALL_BRANCHES, branchScopeLabel } from "../src/lib/branches";
 import { cozHata, dilli, hataKaydet, zMetin } from "../src/lib/dil/hata";
 import { katalog, katalogAdi, katalogMu } from "../src/lib/dil/katalog";
 import { INGILIZCEDE_DE_VAR, KORUNAN_TERIMLER, MARKALAR, turkceKalanlar } from "../src/lib/dil/terimler";
@@ -116,7 +116,7 @@ const SECIMI_ANAN = /\b(?:[Uu]nder|[Ss]elect|[Cc]hoose|[Ss]how|[Ww]ith|to|or|in|
 
 test("şube seçicinin seçeneği cümlede seçicideki adıyla: All branches", async () => {
   assert.equal(kabukMetin.en.sube.tumu, "All branches");
-  assert.equal(branchScopeLabel(ALL_BRANCHES, DEFAULT_BRANCHES, "en"), kabukMetin.en.sube.tumu);
+  assert.equal(branchScopeLabel(ALL_BRANCHES, [], "en"), kabukMetin.en.sube.tumu);
   const yanlis = (await kataloglar()).flatMap(({ ad, katalog: k }) =>
     ciftleri(k.tr, k.en)
       .filter(({ tr, en }) => /Tümü/.test(tr) && !/status filter/.test(en) && SECIMI_ANAN.test(en))
