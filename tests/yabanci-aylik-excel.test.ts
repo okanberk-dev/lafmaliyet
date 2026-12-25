@@ -177,6 +177,7 @@ test("çalışma kitabı: dört sekme, şubenin dilinde; günlük satış satır
 
 test("boş sayfalar açıkça yazar: stok takibi kapalı, iade yok, Z yok; vergi dökümü olmayan gün Not'ta", () => {
   const tr = buildYabanciAylikWorkbook(veri({ branch: { ...veri().branch, locale: "tr" }, days: [], iadeler: [], stok: { acik: false, satirlar: [] } }));
+  assert.deepEqual([buildYabanciAylikWorkbook(veri()).creator, tr.creator], ["Asil admin panel", "Asil yönetim paneli"], "dosyanın yazarı dosyanın dilinde");
   assert.deepEqual(
     tr.worksheets.map((w) => w.name),
     ["Özet", "Günlük satış", "Önceki gün iadeleri", "Stok çıkışları"],
