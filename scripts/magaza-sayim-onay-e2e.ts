@@ -246,7 +246,8 @@ async function duzen(sayfa: Sayfa, ad: string, dokunmatik = true): Promise<void>
     );
   }
   const alan = pencere ? ["dialog[open]"] : ["[data-sayim-ekrani]", "[data-sayim-durumu]", "[data-sayim-listesi]"];
-  const hedef = alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=radio])`, `${a} label:has(input[type=radio])`]).join(", ");
+  // Kutunun ve seçeneğin dokunma alanı etiketidir
+  const hedef = alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=radio]):not([type=checkbox])`, `${a} label:has(input[type=radio], input[type=checkbox])`]).join(", ");
   for (const o of await sayfa.$$(hedef)) {
     if (!(await o.isVisible())) continue;
     const k = await o.boundingBox();
