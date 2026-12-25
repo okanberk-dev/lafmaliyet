@@ -760,7 +760,7 @@ export function FixedExpensesClient({
             <option value="tumu">{soz.tumBolumler}</option>
             {FIXED_SECTIONS.map((s) => (
               <option key={s.key} value={s.key}>
-                {bolumAdi[s.key]} ({sectionCount(s.key)})
+                {soz.suzgecBolumu[s.key]} ({sectionCount(s.key)})
               </option>
             ))}
           </Select>

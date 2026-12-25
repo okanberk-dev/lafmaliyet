@@ -112,6 +112,9 @@ test("anahtarların Türkçe adları sabitlerle aynı, İngilizcesi eksiksiz", (
   assert.deepEqual(WITHHOLDING_OPTIONS.map((o) => tr.stopajTuru[o.value]), WITHHOLDING_OPTIONS.map((o) => o.label));
   assert.deepEqual(FIXED_VAT_RATES.map((r) => tr.kdvOrani(Math.round(r.value * 100))), FIXED_VAT_RATES.map((r) => r.label));
   assert.deepEqual(FIXED_SECTIONS.map((s) => pnlSabitMetin("tr").bolum[s.key]), FIXED_SECTIONS.map((s) => s.label));
+  assert.deepEqual(FIXED_SECTIONS.map((s) => tr.suzgecBolumu[s.key]), FIXED_SECTIONS.map((s) => s.label));
+  // Telefondaki süzgeç geniş ekrandakiyle aynı kısa adı yazar: uzun ad 320 px'te karttan taşar
+  assert.deepEqual(en.suzgecBolumu, en.kisaBolum);
   assert.deepEqual(FIXED_VAT_RATES.map((r) => en.kdvOrani(Math.round(r.value * 100))), ["No VAT", "1%", "10%", "20%"]);
 });
 
