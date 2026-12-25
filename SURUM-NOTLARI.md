@@ -10,7 +10,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Raporlar da İngilizce: Şube karşılaştırma, Kayıp önleme ve kafenin Kaçak raporu. Analiz ve Tutarlılık henüz Türkçe.
 - Gelir-gider'de aylık ciroya eksi tutar yazılınca neden kaydedilmediği artık anlaşılır yazılır: "Tutar eksi olamaz".
 - İngilizce yazan kişi Gelir-gider'de tutarı "1,250.50" diye yazar; "1.250" gibi iki türlü okunabilen yazım kaydedilmez, sorulur.
-- Yazdığınız adlar ve notlar olduğu gibi kalır, rakamlar iki dilde aynıdır. Paneli Türkçe kullananlarda hiçbir şey değişmez; indirilen dosyalar Türkçe.
+- Yazdığınız adlar ve notlar olduğu gibi kalır, rakamlar iki dilde aynıdır. Paneli Türkçe kullananlarda metinler ve rakamlar aynı kalır; indirilen dosyalar Türkçe.
+- Kaçak raporu telefonda artık okunuyor (kafede ve mağazada, iki dilde): adın altındaki alış, satış ve zayi satırı alta kayar, tablo sola kaydırılınca bütün rakamlar görünür. Tablet ve bilgisayarda görünüm aynı.
 
 ## 0.159.1 (25 Aralık 2026)
 

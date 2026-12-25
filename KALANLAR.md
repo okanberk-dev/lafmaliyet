@@ -117,7 +117,8 @@ Kasa raporunun sayıldığını söyler; sayım listesi ve sayımın kendi sayfa
 **Birleştirilmeyi bekliyor (25 Aralık): Raporlar ve Gelir-gider iki dilde (W11b; `dil-raporlar`, #631, 0.160.0, göç yok).** Şube
 karşılaştırma, Kayıp önleme, kafenin Kaçak raporu ve Gelir-gider'in tablosu, telefon görünümü, dökümleri, hücre ve not formları, online
 satış kartı kişinin dilinde. Hesap motoru dile bakmaz; Türkçe görende sayfalar, Excel, asistanın ve Claude bağlantısının yanıtları
-aynı ([docs/DIL.md](docs/DIL.md) › Gelir-gider ve Raporlar). Kalanlar:
+aynı ([docs/DIL.md](docs/DIL.md) › Gelir-gider ve Raporlar). Kaçak raporu telefonda iki
+dilde okunur: adın altındaki döküm satırı kırılır (metin aynı). Kalanlar:
 
 1. **W11c** (W11 satırı bununla biter; Raporlar ve Gelir-gider tek incelemeye sığdı, bu ikisi ayrı PR): Analiz & senaryo (`src/app/panel/analiz`) ve Tutarlılık (`src/app/panel/tutarlilik`, `src/server/actions/consistency.ts`) Türkçe. Tutarlılığın şube
    notunu (`branch-note.ts`) Excel de kullanır: orada Türkçe kalır.

@@ -263,7 +263,7 @@ function LeakRows({ lines, dil }: { lines: LeakLine[]; dil: Dil }) {
             const d = { unit: l.unit, factor: l.factor };
             return (
               <TR key={l.ingredientId}>
-                <TD sticky className="whitespace-nowrap">
+                <TD sticky className="max-sm:min-w-36 sm:whitespace-nowrap">
                   {l.name}
                   <span className="block text-xs text-ink-mute">
                     {soz.sayimindanAlisSatisZayi(monthLabel(l.countMonth), stockQty(l.purchased, d, dil), stockQty(l.sold, d, dil), stockQty(l.wasted, d, dil))}

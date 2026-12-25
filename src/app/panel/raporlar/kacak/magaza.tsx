@@ -159,7 +159,7 @@ function MagazaSatirlari({ satirlar, y: { m, b, para } }: { satirlar: MagazaKaca
         <tbody>
           {satirlar.map((l) => (
             <TR key={l.urunId}>
-              <TD sticky className="whitespace-nowrap">
+              <TD sticky className="max-sm:min-w-36 sm:whitespace-nowrap">
                 {l.ad}
                 <span className="block text-xs text-ink-mute">
                   {l.sku ? `${skuGosterimi(l.sku)} · ` : ""}

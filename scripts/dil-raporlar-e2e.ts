@@ -7,6 +7,8 @@
  * 2. Gelir-gider ve raporlar (Tuzla, Marina, Tümü, Kenya mağazası): kayıtlardaki adlar dışında Türkçe sözcük ve Türkçe
  *    yazılmış sayı yok, dökümler ve ipuçları dahil; 1280, 768 ve 320 px'te yatay taşma yok.
  * 3. Dil seçmemiş yöneticide aynı sayfaların tutarları aynı, başlıkları Türkçe (satır satır aynılık: scripts/dil-aynilik-e2e.ts).
+ * 4. Dolu Kaçak raporu telefonda (kafe ve mağaza, iki dil, 390 ve 320 px): sabit ilk sütunun yanında her rakam sütununa yer
+ *    kalır, sona kaydırınca son sütun görünür. İngilizcesinde Türkçe sözcük yok.
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
  *   DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/predeploy.ts
@@ -27,12 +29,13 @@ import { ALL_BRANCHES, BRANCH_COOKIE } from "../src/lib/branches";
 import { businessDate } from "../src/lib/cash-report";
 import { sozcukler, turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import { shiftMonth } from "../src/lib/reminders";
 import { monthRange } from "../src/lib/site-sales/schema";
 import type { DB } from "../src/server/db";
 import * as sema from "../src/server/db/schema";
 import { seedSubeAyrimi } from "../tests/helpers/sube-ayrimi-tohum";
 
-import { durul, girisYap, hazirla, MAGAZA, sunucuAc, sunucuKapat, tarayiciAc, type Sayfa } from "./dil-e2e-ortak";
+import { durul, girisYap, hazirla, MAGAZA, magazaHazirla, sunucuAc, sunucuKapat, tarayiciAc, type Sayfa } from "./dil-e2e-ortak";
 import { isLocalDbUrl } from "./test-db";
 
 const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
@@ -55,6 +58,21 @@ const bekle = (s: Sayfa, r: RegExp) => s.waitForFunction(`${r}.test(document.bod
 /** Ekrandaki lira ve şilin tutarları, ayraçsız ve sıralı */
 const tutarlar = (m: string) => [...m.matchAll(/[−-]?\d[\d.,]*\s(?:₺|KES)/g)].map((x) => x[0].replace(/[.,\s]/g, "")).sort().join(" ");
 
+/** Görünen tabloların ilk sütunu, kaydırma alanı, en geniş öteki hücresi; sona kaydırınca son hücre sabit sütunun dışında mı */
+const SABIT_SUTUN = `[...document.querySelectorAll("main table")].filter((t) => t.offsetParent).map((t) => {
+  const alan = t.parentElement;
+  alan.scrollLeft = alan.scrollWidth;
+  const [ilk, ...oteki] = [...t.querySelector("tbody tr").children].map((h) => h.getBoundingClientRect());
+  const a = alan.getBoundingClientRect(), son = oteki.at(-1);
+  return { alan: Math.floor(a.width), ilk: Math.ceil(ilk.width), genis: Math.ceil(Math.max(...oteki.map((h) => h.width))), son: son.left >= ilk.right - 1 && son.right <= a.right + 1 };
+})`;
+interface SabitSutun {
+  alan: number;
+  ilk: number;
+  genis: number;
+  son: boolean;
+}
+
 async function main() {
   if (!isLocalDbUrl(DB_URL)) {
     console.error("E2E_DATABASE_URL bu bilgisayardaki, göçleri uygulanmış bir Postgres olmalı: deneme kayıt yazar.");
@@ -71,6 +89,13 @@ async function main() {
   }
   await sql`UPDATE users SET locale = 'en' WHERE id = ${k.asil.id}`;
   await sql`DELETE FROM pnl_entries WHERE row_key = 'manual:sigorta'`;
+  // 4. adımın kayıtları: Marina'nın geçiş günü öteki adımların sayfalarını değiştirir, orada yazılır
+  const KACAK = "e2e-dil-kacak";
+  const kacakSil = async () => {
+    await sql`DELETE FROM branch_settings WHERE updated_by = ${KACAK}`;
+    await sql`DELETE FROM stock_counts WHERE counted_by = ${KACAK}`;
+  };
+  await kacakSil();
   // Siteden çekilmiş bir ay: online satışın üç satırı ve ipuçları da çizilsin
   const ay = gun.slice(0, 7);
   const tutar = { orders: 2, grossMinor: 120_000, discountMinor: 0, deliveryMinor: 0, refundedMinor: 10_000, netMinor: 110_000, kdvMinor: 5_000, unknownKdvNetMinor: 55_000 };
@@ -212,6 +237,34 @@ async function main() {
         denetle(tr === en, `${ad} ${yol}: tutarlar iki dilde aynı${tr === en ? ` (${tr ? tr.split(" ").length : 0})` : ` (tr ${tr.slice(0, 300)} / en ${en?.slice(0, 300)})`}`);
       }
     }
+
+    console.log("4. Dolu Kaçak raporu telefonda");
+    // Kafe: art arda iki ay sonu sayımı, eksik ve fazla çıkan kalemler. Mağaza: stok kodlu ürünlerin uygulanmış sayımı
+    const [once, sonra] = [shiftMonth(ay, -2), shiftMonth(ay, -1)];
+    await sql`INSERT INTO branch_settings (branch_id, grp, value, updated_by) VALUES ('marina', 'pos.lafpos', ${sql.json({ switchDay: `${once}-01` })}, ${KACAK})`;
+    const malzemeler = await sql<{ id: number }[]>`SELECT id FROM ingredients WHERE active AND id NOT IN (SELECT ingredient_id FROM stock_counts WHERE branch_id = 'marina') ORDER BY id LIMIT 6`;
+    for (const [i, { id }] of malzemeler.entries())
+      for (const [m, adet] of [[once, 125_500], [sonra, i % 2 ? 98_750 : 141_250]] as const) await sql`INSERT INTO stock_counts (month, branch_id, ingredient_id, qty, counted_by) VALUES (${m}, 'marina', ${id}, ${adet}, ${KACAK})`;
+    await magazaHazirla(sql, parola);
+    await sql`UPDATE perakende_urunler SET sku = 'DVT-WHITE-200X220-' || id WHERE branch_id = ${MAGAZA}`;
+    for (const dil of ["en", null] as const) {
+      await sql`UPDATE users SET locale = ${dil} WHERE id = ${k.asil.id}`;
+      for (const [ad, sube, enAz] of [["Marina", "marina", 3], ["Kenya mağazası", MAGAZA, 1]] as const) {
+        await sec(sube);
+        for (const w of [390, 320]) {
+          const yer = `${ad} Kaçak raporu, ${dil ?? "dil seçilmemiş"}, ${w} px`;
+          await s.setViewportSize({ width: w, height: 844 });
+          await ac("/panel/raporlar/kacak");
+          await s.evaluate("document.querySelectorAll('main details').forEach((d) => { d.open = true; })");
+          if (dil) temiz(await metin(s), yer);
+          const t = await s.evaluate<SabitSutun[]>(SABIT_SUTUN);
+          denetle(t.length >= enAz, `${yer}: tablolar dolu (${t.length})`);
+          denetle(t.every((x) => x.son && x.ilk + x.genis <= x.alan), `${yer}: sabit sütunun yanında her rakam görünür (${t.map((x) => `${x.ilk} + ${x.genis} / ${x.alan}${x.son ? "" : ", son sütun örtülü"}`).join("; ")})`);
+          await cek(s, `kacak-dolu-${sube}-${dil ?? "tr"}-${w}`);
+        }
+      }
+    }
+    await kacakSil();
   } finally {
     await tarayici.close();
     await sunucuKapat(sunucu);
