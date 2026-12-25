@@ -66,6 +66,7 @@ export function SayimOnayPaneli({
   denemeUyari,
   bilgi,
   noktalar,
+  yerel = dil === "en" ? "en-GB" : "tr-TR",
 }: {
   belgeId: number;
   surum: number;
@@ -83,6 +84,8 @@ export function SayimOnayPaneli({
   bilgi?: ReactNode;
   /** Onaylamadan önce bakılacaklar; yoksa blok çizilmez, işaret istenmez */
   noktalar?: OnayNoktalari;
+  /** Tarihlerin biçimi */
+  yerel?: string;
 }) {
   const om = onayMetinleri(dil);
   const router = useRouter();
@@ -176,7 +179,7 @@ export function SayimOnayPaneli({
           <Checkbox label={bm.sayim.onayKutusu} checked={bolumlerBos} onChange={(e) => setBolumlerBos(e.target.checked)} className="min-h-11" data-bolumler-bos="" />
         </div>
       ) : null}
-      {noktalar ? <OnayNoktalariBlogu noktalar={noktalar} karar={karar} isaretli={isaretli} isaretle={isaretle} dil={dil} yol={`${MAGAZA_SAYIM_YOLU}/${belgeId}`} /> : null}
+      {noktalar ? <OnayNoktalariBlogu noktalar={noktalar} karar={karar} isaretli={isaretli} isaretle={isaretle} dil={dil} yerel={yerel} yol={`${MAGAZA_SAYIM_YOLU}/${belgeId}`} /> : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <Button variant="primary" size="lg" disabled={!etkin} onClick={() => setAcik(true)} data-onayla="">
           <CheckCircle2 size={18} aria-hidden="true" />

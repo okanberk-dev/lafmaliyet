@@ -3,14 +3,16 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/form";
-import { gorunenNoktalar, noktaIsareti, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
+import { bekleyenOkutma, gorunenNoktalar, noktaIsareti, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
 import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
-import type { NoktaSuzgeci } from "@/lib/perakende/sayim-onay";
+import { cihazEtiketi, type NoktaSuzgeci } from "@/lib/perakende/sayim-onay";
+import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 
 import { belgeAdiYeriyle } from "./sayilmayan-notu";
+import { Zaman } from "./zaman";
 
 /*
  * "Onaylamadan önce bakın" (docs/MAGAZA-STOK.md; yalnız `stok.onay`, incelemede): onay kartında kararın altında, Onayla'nın
@@ -23,6 +25,7 @@ export function OnayNoktalariBlogu({
   isaretli,
   isaretle,
   dil,
+  yerel,
   yol,
 }: {
   noktalar: OnayNoktalari;
@@ -31,10 +34,12 @@ export function OnayNoktalariBlogu({
   isaretli: readonly string[];
   isaretle: (isaret: string, secili: boolean) => void;
   dil: SubeDili;
+  yerel: string;
   /** Sayımın sayfası: satırlar fark listesinin süzgecinde */
   yol: string;
 }) {
   const m = onayNoktalariMetni[dil];
+  const om = onayMetinleri(dil);
   const n = gorunenNoktalar(noktalar, karar);
   if (!n) return null;
   const kutu = (ad: OnayIsareti, etiket: string) => {
@@ -95,6 +100,18 @@ export function OnayNoktalariBlogu({
               {m.sifirla.gor}
             </Satirlar>
             {kutu("sifirla", m.sifirla.isaret(n.sifirla.urun))}
+          </Nokta>
+        ) : null}
+        {n.telefon ? (
+          <Nokta ad="telefon" cumle={m.telefon.cumle(n.telefon.length)} oneri={m.telefon.oneri}>
+            <ul className="flex flex-col gap-1">
+              {n.telefon.map((x) => (
+                <li key={`${x.kisi}:${x.cihaz}`} data-bekleyen-telefon={x.cihaz}>
+                  {[x.kisi, cihazEtiketi(x, om.kasa, om.telefon)].filter(Boolean).join(" · ")}: {om.kuyruktaBekleyen(x.kuyrukta)}, {om.sonTemas.toLocaleLowerCase(dil)} <Zaman iso={x.sonTemas} yerel={yerel} />
+                </li>
+              ))}
+            </ul>
+            {kutu("telefon", m.telefon.isaret(bekleyenOkutma(n.telefon)))}
           </Nokta>
         ) : null}
       </ul>

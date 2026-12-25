@@ -348,6 +348,47 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     assert.doesNotMatch((await sonIslem()).detail!, /bakıldı/);
   });
 
+  // ---------------------------------------------------------------- 6. Telefonda bekleyen okutma
+
+  test("telefonda bekleyen okutma: son bildiriminde bekleyeni olan telefon işaret ister; hepsini gönderen, bildirmeyen istemez", async () => {
+    const [kupa] = await urunler("Item", 1);
+    const id = await ac();
+    await okut(id, [[kupa.barkod, 1]], { cihaz: "telefon-test-01" });
+    await okut(id, [[kupa.barkod, 1]], { cihaz: "telefon-test-02", kisi: kim.mudur, kuyrukta: 3 });
+    // Eski sayfa: bekleyenini bildirmez
+    const an = ilerle().toISOString();
+    await b.okutmalariYaz(kim.personel, id, { cihaz: "telefon-test-03", cihazAdi: "Old", gonderim: an, olaylar: [{ id: randomUUID(), barkod: kupa.barkod, urunId: null, adet: 1, zaman: an }] }, o.db);
+    await bitir(id);
+    const n = await noktalar(id);
+    assert.deepEqual(n, { telefon: [{ cihaz: "telefon-test-02", cihazAdi: "TC21", kisi: "mudur", kuyrukta: 3, sonTemas: n!.telefon![0].sonTemas }] });
+    const { yazi } = await ekran(id, "en");
+    for (const x of ["1 phone may still hold scans that were not sent.", "mudur · TC21 · T-02: 3 scans waiting on the phone", "The panel only knows what a phone last reported.", "Approve without waiting for these 3 scans"]) assert.ok(yazi.includes(x), `${x} yok: ${yazi}`);
+    await assert.rejects(onayla(id, "degistirme"), { message: BAKILMADI });
+
+    // Telefon internete çıkınca okutmaları gelir, sayım yeniden kasaya gider, nokta kalkar
+    await okut(id, [[kupa.barkod, 1], [kupa.barkod, 1], [kupa.barkod, 1]], { cihaz: "telefon-test-02", kisi: kim.mudur, kuyrukta: 0 });
+    assert.equal((await belge(id)).durum, "kasada");
+    await kasa.sonuc(id);
+    assert.equal(await noktalar(id), undefined);
+    await onayla(id, "degistirme");
+    await kasa.uygula(id);
+    assert.equal(kasa.stok(kupa.id), 6);
+  });
+
+  test("telefonda bekleyen okutma: kaybolan telefon sayımı kilitlemez, işaretle onaylanır; bekleyen sayı artarsa işaret yeniden istenir", async () => {
+    const [kupa] = await urunler("Item", 1);
+    const id = await ac();
+    await okut(id, [[kupa.barkod, 1]], { cihaz: "telefon-test-02", kuyrukta: 2 });
+    await bitir(id);
+    const isaret = gerekenIsaretler(await noktalar(id), "degistirme");
+    assert.deepEqual(isaret, ["telefon:1:2"]);
+    // Belgeye yeni okutma yazılmadan bildirim: sürüm aynı, sayı değişti
+    await o.db.update(s.magazaStokCihazlari).set({ kuyrukta: 5 }).where(eq(s.magazaStokCihazlari.belgeId, id));
+    await assert.rejects(onayla(id, "degistirme", isaret), { message: BAKILMADI });
+    await onayla(id, "degistirme", ["telefon:1:5"]);
+    assert.match((await sonIslem()).detail!, /; bakıldı: telefonda bekleyen 5 okutma$/);
+  });
+
   // ---------------------------------------------------------------- Prova: mağazanın yaşayacağı onay, baştan sona
 
   test("prova: iki sayım, depoya taşıma, süren sayım; her uyarı görünür, işaretsiz onaylanmaz, her biri çözülür ve onaydan sonra stok belgenin dediğidir", async () => {

@@ -48,6 +48,12 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       gor: "Bu ürünleri gör",
       isaret: (n: number) => `${n === 1 ? "Bu ürünün" : `Bu ${tr(n)} ürünün`} stoğunu sıfırla`,
     },
+    telefon: {
+      /** Ardından telefonların listesi */
+      cumle: (n: number) => `${tr(n)} telefonda gönderilmemiş okutma kalmış olabilir.`,
+      oneri: "O kişi internet varken sayımı aynı telefonda bir kez açsın: okutmalar kendiliğinden gelir. Panel yalnız telefonun son bildirdiğini bilir.",
+      isaret: (n: number) => `Bu ${tr(n)} okutmayı beklemeden onayla`,
+    },
     /** Fark listesinde ürünün geldiği belge (`belge`: "Mal kabul #7, 3 Ara 2026") */
     geldi: (belge: string, n: number) => `${belge}: ${tr(n)} adet geldi.`,
   },
@@ -83,6 +89,11 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       oneri: "If these goods are still in the store or in a stockroom, choose Keep.",
       gor: "See these products",
       isaret: (n) => `Set ${n === 1 ? "this product" : `these ${urun(n)}`} to zero`,
+    },
+    telefon: {
+      cumle: (n) => `${sayiYaz(n, "en")} ${n === 1 ? "phone" : "phones"} may still hold scans that were not sent.`,
+      oneri: "Ask that person to open this count once on the same phone, with internet: the scans arrive by themselves. The panel only knows what a phone last reported.",
+      isaret: (n) => `Approve without waiting for ${n === 1 ? "this 1 scan" : `these ${sayiYaz(n, "en")} scans`}`,
     },
     geldi: (belge, n) => `Came in with ${belge}: ${adet(n)}.`,
   },

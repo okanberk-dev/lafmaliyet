@@ -1,8 +1,8 @@
 import "server-only";
 
-import { and, desc, eq, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 
-import { onayBulgulari, oncekiKaydiGereken, type OnayBulgulari, type OncekiKayit } from "@/lib/perakende/onay-noktalari";
+import { onayBulgulari, oncekiKaydiGereken, type BekleyenTelefon, type OnayBulgulari, type OncekiKayit } from "@/lib/perakende/onay-noktalari";
 import type { OnaySatiri } from "@/lib/perakende/sayim-onay";
 import { schema as s } from "@/server/db";
 
@@ -61,6 +61,13 @@ async function oncekiKayitlar(db: Exec, b: Belge, urunler: readonly number[]): P
   return new Map(rows.map((r) => [r.urunId, { id: r.id, tur: r.tur as OncekiKayit["tur"], adet: r.adet, an: r.an.toISOString(), ...(r.burada ? {} : { yer: r.yer }) }]));
 }
 
+/** Son bildiriminde gönderilmemiş okutması olan telefonlar; bekleyenini bildirmeyen cihaz (eski sayfa, kasa) bilinmez, sayılmaz */
+async function bekleyenTelefonlar(db: Exec, belgeId: number): Promise<BekleyenTelefon[]> {
+  const c = s.magazaStokCihazlari;
+  const rows = await db.select().from(c).where(and(eq(c.belgeId, belgeId), gt(c.kuyrukta, 0))).orderBy(desc(c.sonTemas), c.cihaz, c.kisiId);
+  return rows.map((x) => ({ cihaz: x.cihaz, cihazAdi: x.cihazAdi, kisi: x.kisiAdi, kuyrukta: x.kuyrukta ?? 0, sonTemas: x.sonTemas.toISOString() }));
+}
+
 export interface OkunanNoktalar extends OnayBulgulari {
   /** Ürün → stoğa daha önce girdiği belge (bakılan ürünler) */
   onceki: ReadonlyMap<number, OncekiKayit>;
@@ -69,5 +76,6 @@ export interface OkunanNoktalar extends OnayBulgulari {
 /** Onay bekleyen sayımın noktaları; `satirlar` belgenin bütün satırları, `bilinmeyenler` ürüne bağlanmamış bütün barkodları */
 export async function onayNoktalariOku(db: Exec, b: Belge, satirlar: readonly (OnaySatiri & { urunId: number })[], bilinmeyenler: readonly { sayilan: number }[]): Promise<OkunanNoktalar> {
   const onceki = await oncekiKayitlar(db, b, oncekiKaydiGereken(satirlar));
-  return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler }), onceki };
+  const telefonlar = await bekleyenTelefonlar(db, b.id);
+  return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar }), onceki };
 }
