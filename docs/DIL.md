@@ -165,7 +165,8 @@ ile sarılır, tutarları da Türkçe yazılır. Cihazda duran taslak yazıldı�
 çağırır; `tests/dil-form-acikken.test.ts` listede olmayan yeni kullanımı yakalar.
 
 Nokta ve ardından üç rakam ("1.250") Türkçede bin iki yüz ellidir, İngilizcede bir tam çeyrek. İngilizce kutuda tutar ve adet için iki
-türlü okunur sayılır ve sorulur (`tutarOku`, `miktarOku`; "1,250" ya da "1250" sorulmaz). KG ve LT üç ondalık taşır: kabul edilir, kutunun
+türlü okunur sayılır ve sorulur (`tutarOku`, `miktarOku`; "1,250" ya da "1250" sorulmaz). Uyarıyı `belirsizSozu(yazım, dil)` seçer:
+virgülle yazana ondalığın noktayla, noktayla yazana binliğin ayırıcısız yazılacağı söylenir. KG ve LT üç ondalık taşır: kabul edilir, kutunun
 altında okunan miktar yazar ("= 1.25 KG"; `okunanMiktar`, `src/lib/dil/okunan-miktar.ts`): sayım satırı, listede olmayanlar, mal girişi,
 kritik eşik ve zayi. Miktar okuyan yeni kutu da bunu yazar; testi arar.
 
@@ -305,6 +306,10 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   indirilen dosyaların, muhasebe paketinin, işlem geçmişinin ve Claude bağlantısının sözüdür: iki yerin Türkçesi testle eş tutulur.
 - Kalemin ve yatırımın adı, notu ve elle yazılmış dönemi ("yaz 2025") yazıldığı gibi. Arama, dönemi ve personel satırını okuyanın
   dilindeki adıyla bulur.
+- Resmî adlar ilk geçişte aslıyla: açıklamada "VAT (KDV)", özette "social security (SGK)", pencerede "withholding tax (stopaj)" ve
+  "withholding return (Muhtasar)". Hangi alanın ilk olduğu bölüme ve ev sahibine göre değişir (katalogda `ilk`).
+- İngilizce sözler tablonun ve kartın enine sığar: durum hapında kısa ay ("Until Dec 2026"), stopaj satırı iki satır (`whitespace-pre`). Hap ile
+  düğmeler dar telefonda yan yana sığmazsa düğmeler alt satıra iner (Maaşlar'ın kartında da).
 - Kaydın içeriği dile bakmaz: aynı tutar "1.250,50" ya da "1,250.50" yazılınca eyleme giden kayıt aynıdır.
 - `investmentBranchLabel` ve `yabanciKayitNotu` dil verilmeyince Türkçedir (indirilen dosyalar vermez).
 
@@ -358,7 +363,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   o ekranın dilinde; formun alanı sunucunun reddinden iki dilde bulunur (metin, sunucunun kataloğuyla karşılaştırılır).
 - `tests/helpers/yardim-sabit.ts`: kafenin Yardım'ının sabit kaydı, sayfayı saran Türkçe dil kökünü saymaz.
 - `scripts/dil-gunluk-e2e.ts`: İngilizce personel kontrol listesini doldurur ve istek gönderir, yönetici sayaç, harcama, avans,
-  ödeme, sabit gider ve yatırım girer; günlük ekranlarda Türkçe sözcük ve yatay taşma aranır.
+  ödeme, sabit gider ve yatırım girer; günlük ekranlarda Türkçe sözcük ve yatay taşma aranır, Sabit giderler'in düğmeleri dokunmatik
+  telefonda kartın, bilgisayarda tablonun içinde kalır.
 - `scripts/dil-raporlar-e2e.ts`: İngilizce yönetici Gelir-gider'in hücresine, senaryoya ve Alınan kutusuna yazar; Gelir-gider, raporlar, Analiz ve
   Tutarlılık'ta (iki kafe, Tümü, Kenya mağazası) Türkçe sözcük ve yatay taşma aranır, tutarlar iki dilde aynıdır. Dolu Kaçak raporunda
   (kafe, mağaza; iki dilde) telefonda sabit ilk sütunun yanında her rakam görünür.

@@ -144,6 +144,8 @@ aynı ([docs/DIL.md](docs/DIL.md) › Sabit giderler ve yatırımlar). Kalanlar,
 1. **W15:** indirilen dosyalar (Excel, CSV, PDF, muhasebe paketi) Türkçe.
 2. **W3:** satışlar ve fiyatlar.
 3. Öteki dalgalar: ürünler ve reçete, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
+4. Resmî terimin aslı ("VAT (KDV)", "withholding tax (stopaj)") daha önce çevrilen ekranların çoğunda ilk geçişte yazılmıyor (Gelir-gider,
+   Genel bakış, Nakit planı, Ödemeler, Harcamalar, Analiz): ekran ekran eklenir; örnek `tests/dil-sabit-gider.test.ts`.
 
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
