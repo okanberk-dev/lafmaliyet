@@ -114,6 +114,8 @@ Kasa raporunun sayıldığını söyler; sayım listesi ve sayımın kendi sayfa
 
 1. Telefonda geçmiş günün başlığına binen "WhatsApp için kopyala" panelde değil: düğme kasanın Geçmiş günler ekranında, kasa deposunun işi.
 
+- **Yapılıyor (W11b, `dil-raporlar`): Raporlar, Analiz, Tutarlılık ve Gelir-gider'in kalanı kişinin dilinde.**
+
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
 görende metinler, kartlar ve ses aynı. Kalanlar:
