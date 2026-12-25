@@ -76,7 +76,7 @@ export const raporlarMetin = katalog("Raporlar", {
     // raporlar/page.tsx
     subeKarsilastirma: "Branch comparison",
     karsilastirmaAciklama: "Branches side by side, month by month: revenue, cash difference, comps, waste, labour, expenses and profit.",
-    karsilastirmaNasil: "The figures are the same as on their own screens (Income & expenses, Waste & comps, cash reports). With a branch selected, only that branch or all of them side by side: My account › Branch view. Business-wide expenses aren’t split between branches; the total is in Income & expenses under All.",
+    karsilastirmaNasil: "The figures are the same as on their own screens (Income & expenses, Waste & comps, cash reports). With a branch selected, only that branch or all of them side by side: My account › Branch view. Business-wide expenses aren’t split between branches; the total is in Income & expenses under All branches.",
     donem: "Period",
     birAy: "1 month",
     ayAdet: (n) => `${n} ${String(n) === "1" ? "month" : "months"}`,
@@ -125,7 +125,7 @@ export const raporlarMetin = katalog("Raporlar", {
     gunAsilposGunSonu: (missingDays, dateTR, missingDays2) => `AsilPOS end-of-day records are missing for ${missingDays} ${String(missingDays) === "1" ? "day" : "days"} (${dateTR}${missingDays2}): the sales of those days weren’t deducted, so leakage looks larger than it is.`,
     satisZayiSatiriUrune: (skippedLines, skippedNames) => `${skippedLines} sales / waste ${String(skippedLines) === "1" ? "line isn’t" : "lines aren’t"} linked to a product or the recipe is empty (${skippedNames}): the usage wasn’t deducted, so leakage looks larger than it is.`,
     fiyatiOlmayanKaleminFarki: (unpriced, slice, unpriced2) => `The difference of ${unpriced} ${String(unpriced) === "1" ? "item" : "items"} without a price wasn’t converted to TL: ${slice}${unpriced2}.`,
-    tahminiOlanMalzemeSonunda: (notCounted, month) => `${notCounted} ${String(notCounted) === "1" ? "ingredient" : "ingredients"} with an estimate weren’t counted at the end of ${month}: not in the report.`,
+    tahminiOlanMalzemeSonunda: (notCounted, month) => `${notCounted} ${String(notCounted) === "1" ? "ingredient with an estimate wasn’t" : "ingredients with an estimate weren’t"} counted at the end of ${month}: not in the report.`,
     malzemeninTahminiYokOnceki: (noEstimate) => `${noEstimate} ${String(noEstimate) === "1" ? "ingredient has" : "ingredients have"} no estimate (no previous count, or it is from before AsilPOS): not in the report.`,
     kacakOldugundanBuyukGorunebilir: "Leakage may look larger than it is",
     raporaGirmeyenler: "Not in the report",

@@ -75,7 +75,7 @@ export const kayipMetin = katalog("Kayıp önleme", {
     ikramiVeOdenmeziVeren: "who gave a comp or a no charge (for no charge, only the type of person arrives: staff, customer, owner)",
     indirimiYapan: "who gave a discount",
     asilposTaKasayiSayan: "who counted the till on AsilPOS (cash reports written automatically by AsilPOS have no person; nor do the counts at a shift handover)",
-    kayipOnlemeSubelerinKasa: "Loss prevention uses the cash reports of the branches and AsilPOS; choose a branch or All on the left.",
+    kayipOnlemeSubelerinKasa: "Loss prevention uses the cash reports of the branches and AsilPOS; choose a branch or All branches on the left.",
     acikSubeYok: "No open branch",
     acikSubeAciklama: "There must be an open physical branch in Settings › Branches.",
     asilposTanGelmeyenlerKisiye: "Not sent by AsilPOS: can’t be recorded against a person",

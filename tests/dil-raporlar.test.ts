@@ -50,6 +50,8 @@ test("cümledeki her değer iki dilde de yazılır; sayısı 1 olan ad tekil, sa
   assert.equal(raporlarMetin("en").sayimiYok("Örnek", "November 2026"), "No count at Örnek in November 2026");
   assert.equal(raporlarMetin("en").kalem("1"), "1 item");
   assert.equal(raporlarMetin("en").kalem("12"), "12 items");
+  for (const n of [1, "1"]) assert.equal(raporlarMetin("en").tahminiOlanMalzemeSonunda(n, "November 2026"), "1 ingredient with an estimate wasn’t counted at the end of November 2026: not in the report.");
+  assert.equal(raporlarMetin("en").tahminiOlanMalzemeSonunda("12", "November 2026"), "12 ingredients with an estimate weren’t counted at the end of November 2026: not in the report.");
   assert.equal(kayipMetin("en").kaydedeniBilinmeyenKayit("1"), "1 record with an unknown person.");
 });
 

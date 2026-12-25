@@ -120,7 +120,7 @@ export const nakitMetin = katalog("nakit planı", {
     odenecek: "To pay",
     kesinTahmini: (outKnown, outEstimated) => `Definite ${outKnown} · estimated ${outEstimated}`,
     netAkis: "Net flow",
-    isletmeGeneliOdemelerTumu: "Business-wide payments are under All",
+    isletmeGeneliOdemelerTumu: "Business-wide payments are under All branches",
     isletmeGeneliAyrica: (sharedTotal) => `Whole business ${sharedTotal} separately`,
     n6HaftaSonra: "In 6 weeks",
     enSikisik: (date, value) => `Tightest: ${date} · ${value}`,

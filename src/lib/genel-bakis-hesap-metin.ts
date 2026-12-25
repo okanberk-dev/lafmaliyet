@@ -174,8 +174,8 @@ export const genelBakisHesapMetin = katalog("genel bakış hesabı", {
     ikiKezKalem: (ad, ay, liste) => `${ad}: fixed cost and, in ${ay}, ${liste}`,
     ikiKezDaha: (n) => ` and ${n} more`,
     ikiKezNeYapilir: "If both are the same payment, delete one or enter 0 for the fixed cost this month.",
-    ortakListeBekleniyor: (sube) => `Under All, this month’s sales are counted once ${sube} list arrives; select the branch to see them day by day.`,
-    ortakListeYuklenmedi: (sube, ay) => `${sube} sales list for ${ay} wasn’t uploaded: under All, this month’s sales aren’t counted (select the branch to see them).`,
+    ortakListeBekleniyor: (sube) => `Under All branches, this month’s sales are counted once ${sube} list arrives; select the branch to see them day by day.`,
+    ortakListeYuklenmedi: (sube, ay) => `${sube} sales list for ${ay} wasn’t uploaded: under All branches, this month’s sales aren’t counted (select the branch to see them).`,
     urunAdi: "products",
     satirAdi: "lines",
     hammaddeAdi: "ingredients",
@@ -193,15 +193,15 @@ export const genelBakisHesapMetin = katalog("genel bakış hesabı", {
     subeSecili: (ad, kanal, ortakYok) => {
       const ne = kanal ? "channel" : "branch";
       const ortak = ortakYok
-        ? `aren’t part of the ${ne}’s profit and their amount isn’t shown here; they count once under All (nothing is shared out; to see the amount: My account › Branch view › Business-wide expenses: Show with amounts).`
-        : `aren’t part of the ${ne}’s profit: their total is in the "Business-wide share (information)" row, and they count once under All (nothing is shared out).`;
+        ? `aren’t part of the ${ne}’s profit and their amount isn’t shown here; they count once under All branches (nothing is shared out; to see the amount: My account › Branch view › Business-wide expenses: Show with amounts).`
+        : `aren’t part of the ${ne}’s profit: their total is in the "Business-wide share (information)" row, and they count once under All branches (nothing is shared out).`;
       return {
         title: `${ad} selected: only this ${ne}; business-wide expenses ${ortakYok ? "as a note only" : "for information"}`,
         text:
           `Revenue, till, staff and expenses linked to this ${ne} are only this ${ne}’s. Business-wide expenses (expenses and fixed costs without a branch, ` +
           `business-wide invoices, amounts entered by hand in Income & expenses, commission invoices) ${ortak} Invoices assigned to this ${ne} are in its expenses; ` +
-          `invoices without a branch are in no branch (Invoices › the "No branch selected" box under All). The cost of goods is worked out by recipe from the ` +
-          `${ne}’s sales (stock carried over belongs to the whole business). For the business total, the counted cost of goods and amounts entered by hand, select All on the left.`,
+          `invoices without a branch are in no branch (Invoices › the "No branch selected" box under All branches). The cost of goods is worked out by recipe from the ` +
+          `${ne}’s sales (stock carried over belongs to the whole business). For the business total, the counted cost of goods and amounts entered by hand, select All branches on the left.`,
       };
     },
     kaldirilanMutabakat: {
@@ -238,7 +238,7 @@ export const genelBakisHesapMetin = katalog("genel bakış hesabı", {
     faturayaGore: "by invoice",
     faturayaGore2: "By invoice",
     gelirGiderEGore: "by Income & expenses",
-    seciliFaturalarIsletmeGenelinde: (name) => `${name} selected: invoices belong to the whole business and aren’t split by branch. The ratio by invoice and bought − used appear under All; the branch’s cost of goods is worked out by recipe from its sales.`,
+    seciliFaturalarIsletmeGenelinde: (name) => `${name} selected: invoices belong to the whole business and aren’t split by branch. The ratio by invoice and bought − used appear under All branches; the branch’s cost of goods is worked out by recipe from its sales.`,
     personelMaasSgk: "Staff (salary + SGK)",
     aylikHarcamalar: (name) => `${name} (Monthly spending)`,
     ciroGirilmediGiderKara: (month, expenses, x) => `${month}: revenue not entered; ${expenses} of expenses${x} left out of profit`,
@@ -320,6 +320,6 @@ export const genelBakisHesapMetin = katalog("genel bakış hesabı", {
     buAyinEskiKasa: "There is no old till product list for this month and none can be uploaded any more",
     satisListesiYokOteki: (owner, month) => `${owner} sales list is missing for ${month}: the other branches’ sales this month aren’t counted either (select the branch to see them).`,
     satisListesininSonGunu: (owner, through) => `${owner} sales list ends on ${through}: the other branches’ sales are counted up to that day too.`,
-    satislarTumuDeListesi: (branchName) => `Sales: under All once ${branchName} list arrives (day by day with the branch selected)`,
+    satislarTumuDeListesi: (branchName) => `Sales: under All branches once ${branchName} list arrives (day by day with the branch selected)`,
   },
 });

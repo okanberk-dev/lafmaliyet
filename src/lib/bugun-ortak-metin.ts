@@ -138,7 +138,7 @@ export const bugunOrtakMetin = katalog("bugün ve genel bakış ortak", {
       isaret: (kim, ne, n) => `${kim} (${ne}, ${n} ${n === "1" ? "price" : "prices"})`,
       isaretledi: (liste) => `Marked at the till: ${liste}.`,
     },
-    isletmeGeneli: (n) => `${n} business-wide ${n === 1 ? "record" : "records"} · under All`,
+    isletmeGeneli: (n) => `${n} business-wide ${n === 1 ? "record" : "records"} · under All branches`,
     sayimsizGun: {
       personel: "There is no end-of-day count in AsilPOS, so the cash report wasn’t written. Count the drawer in AsilPOS under Till › Past days › Count sheet; AsilPOS then sends the day again.",
       yonetici: "The AsilPOS end of day arrived, but the drawer wasn’t counted. The report is written by itself once the count arrives; count it in AsilPOS under Till › Past days › Count sheet.",

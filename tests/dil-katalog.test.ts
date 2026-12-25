@@ -6,7 +6,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { kabukMetin } from "../src/components/panel/kabuk-metin";
 import { navMetin } from "../src/components/panel/nav-metin";
+import { ALL_BRANCHES, branchScopeLabel, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { cozHata, dilli, hataKaydet, zMetin } from "../src/lib/dil/hata";
 import { katalog, katalogAdi, katalogMu } from "../src/lib/dil/katalog";
 import { INGILIZCEDE_DE_VAR, KORUNAN_TERIMLER, MARKALAR, turkceKalanlar } from "../src/lib/dil/terimler";
@@ -106,6 +108,20 @@ test("sözlük: rol, ödenmez ve ekran adları her katalogda aynı", async () =>
       if (/\bmanagers?\b/i.test(en) && !/müdür|yetkili/i.test(tr)) yaz();
       if (SOZLUK.some(([t, i]) => t.test(tr) && !i.test(en))) yaz();
     }
+  assert.deepEqual([...new Set(yanlis)], []);
+});
+
+/** Şube seçicideki seçeneği anan cümle: "Tümü'yü seçin", "under All". Süzgecin "Tümü"sü ve sütun başlığı tek başına "All" kalır */
+const SECIMI_ANAN = /\b(?:[Uu]nder|[Ss]elect|[Cc]hoose|[Ss]how|[Ww]ith|to|or|in|of|for|match|the) All\b(?! branches)|^\W*All(?:’s| is| shows|:)|, All\)/;
+
+test("şube seçicinin seçeneği cümlede seçicideki adıyla: All branches", async () => {
+  assert.equal(kabukMetin.en.sube.tumu, "All branches");
+  assert.equal(branchScopeLabel(ALL_BRANCHES, DEFAULT_BRANCHES, "en"), kabukMetin.en.sube.tumu);
+  const yanlis = (await kataloglar()).flatMap(({ ad, katalog: k }) =>
+    ciftleri(k.tr, k.en)
+      .filter(({ tr, en }) => /Tümü/.test(tr) && !/status filter/.test(en) && SECIMI_ANAN.test(en))
+      .map(({ yol, en }) => `${ad}.${yol}: ${en.slice(0, 120)}`),
+  );
   assert.deepEqual([...new Set(yanlis)], []);
 });
 

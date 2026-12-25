@@ -72,7 +72,7 @@ export const sayimOrtakMetin = katalog("sayimOrtak", {
       hepsininSubesiSecildi: "; all of them have a branch.",
       faturaBaskaSubede: (branches) => `${branches} ${Number(branches) === 1 ? "invoice" : "invoices"} at another branch`,
       faturaIsletmeGeneli: (shared) => `${shared} business-wide ${Number(shared) === 1 ? "invoice" : "invoices"}`,
-      tumuGorunur: (x) => `${x}: shown under All.`,
+      tumuGorunur: (x) => `${x}: shown under All branches.`,
     },
     oneri: {
       guvenYuksek: "high confidence",

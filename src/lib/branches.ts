@@ -753,7 +753,7 @@ export function mcpBranchScope(raw: string, known: readonly BranchRow[]): { scop
 
 /** Seçimin ekrandaki adı ("Tümü", "Marina") */
 export function branchScopeLabel(scope: BranchScope, known: readonly BranchRow[], dil: Dil = "tr"): string {
-  const tumu = dil === "en" ? "All" : "Tümü";
+  const tumu = dil === "en" ? "All branches" : "Tümü";
   if (tumuMu(scope)) return tumu;
   return known.find((b) => b.id === scope)?.name ?? tumu;
 }

@@ -174,7 +174,7 @@ export const giderHata = katalog("gider ve maaş kayıt iletileri", {
     buKategorideHarcamaVar: (n) => `This category has ${cogul(n, "record", "records")} of spending; make it inactive instead of deleting it (past months are kept)`,
     sabitGiderBulunamadi: "Fixed expense not found",
     ayindaZatenBitmis: (name, endMonth) => `${name} already ended in ${endMonth}`,
-    isletmeGeneliGiderNotu: "Business-wide expenses aren’t part of this branch’s profit (they count under All)",
+    isletmeGeneliGiderNotu: "Business-wide expenses aren’t part of this branch’s profit (they count under All branches)",
     sirketKartiDuzeltme: "This spending was entered in AsilPOS with the company card; its amount, day and branch come from the till (you can correct the category, description and note)",
     sirketKartiSilme: "This spending was entered in AsilPOS with the company card; it can’t be deleted (it would come back when the day is sent again)",
     turkiyeVergiAlanlari: "Landlord type, official rent, VAT on the invoice and withholding tax taken off the payment are Turkish tax rules; they aren’t written on this branch’s expense.",
