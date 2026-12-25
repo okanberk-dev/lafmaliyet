@@ -21,6 +21,8 @@ import { altin } from "./helpers/para-altin";
 import { girisYap, kur, type Ortam } from "./helpers/para-altin-db";
 
 const TURKCE = new Set<string>(TURKCE_ASCII);
+/** Uydurma şubenin kayıtlarında kişinin yazdığı Türkçe adlar ve notlar (tests/helpers/para-altin-db.ts): İngilizce dosyada da yazıldığı gibi */
+const KISININ_YAZDIGI = new Set(["Nairobi yatırımı", "Nairobi gideri"]);
 interface Cikti {
   durum: number;
   ad?: string;
@@ -108,14 +110,18 @@ describe("indirilen dosyalar ve uçların iletileri", { skip: !URL_ && "DIL_MAGA
       assert.deepEqual(en["aylik dosya"], tr["aylik dosya"]);
       assert.equal(en.kitap.ad, tr.kitap.ad, "dosyanın adı");
       assert.deepEqual(en.kitap.kitap!.sekmeler.map((x) => x.ad), ["How to read", "Summary", `Income & expenses ${o.ay.slice(0, 4)}`, "Sales", "Fixed expenses", "Monthly spending"]);
+      const ayniKalan = new Set<string>();
       for (const [i, sekme] of en.kitap.kitap!.sekmeler.entries())
         for (const [k, [yer, deger]] of sekme.hucreler.entries()) {
           const [asilYer, asil] = tr.kitap.kitap!.sekmeler[i].hucreler[k];
           assert.equal(yer, asilYer);
           if (typeof deger !== "string") assert.deepEqual(deger, asil, `${sekme.ad} ${yer}`);
-          // Kayıtta yazan ad ve not olduğu gibi; dosyanın kendi sözünde Türkçe kalmaz
+          // Dosyanın kendi sözünde ve panelin açtığı kategorinin adında Türkçe kalmaz
           else if (deger !== asil) assert.deepEqual(turkceKalanlar(deger, TURKCE), [], `${sekme.ad} ${yer}: ${deger}`);
+          // İki dilde aynı yazan hücre yalnız kişinin yazdığı ad ya da nottur: panelin sözü çevrilmeden geçemez
+          else if (turkceKalanlar(deger, TURKCE).length) ayniKalan.add(deger);
         }
+      assert.deepEqual([...ayniKalan].filter((x) => !KISININ_YAZDIGI.has(x)), []);
       // Uçların düz metinleri: durum aynı, Türkçe kalmaz, kapalı ve tanınmayan para biriminin nedeni İngilizce
       for (const [ad, x] of Object.entries(en)) {
         assert.equal(x.durum, tr[ad].durum, ad);

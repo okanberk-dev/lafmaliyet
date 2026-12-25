@@ -10,7 +10,7 @@ import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { createModel, fixedMonthly } from "@/lib/calc/engine";
 import { pnlSabitMetin } from "@/lib/calc/engine/pnl-motor-metin";
 import { epostaMarkasi, type EpostaMarkasi } from "@/lib/eposta-marka";
-import { kayitliAciklama, kayitliNot } from "@/lib/harcama-kayit-metin";
+import { kayitliAciklama, kayitliKategori, kayitliNot } from "@/lib/harcama-kayit-metin";
 import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
 import { subeParasi } from "@/lib/para";
 import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciKayitNotu } from "@/lib/yabanci-rapor";
@@ -101,7 +101,7 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
     const bolumAdi: Readonly<Record<string, string>> = pnlSabitMetin(dil).bolum;
     const donemAdi: Readonly<Record<string, string>> = giderMetin(dil).donem;
     const odemeAdi: Readonly<Record<string, string>> = yabanciKitapMetin(dil).odeme;
-    const kategori = new Map((model.ds.expenseCategories ?? []).map((c) => [c.id, c.name]));
+    const kategori = new Map((model.ds.expenseCategories ?? []).map((c) => [c.id, kayitliKategori(c.name, dil)]));
     const wb = buildYabanciWorkbook({
       sube: sube.name,
       para,

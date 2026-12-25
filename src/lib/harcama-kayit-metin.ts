@@ -62,3 +62,36 @@ export const kayitliNot = (metin: string, dil: Dil = "tr"): string => (dil === "
 
 /** Not kutusundaki yazım kayda dönerken: panelin cümlesi yeniden Türkçe */
 export const saklananNot = (metin: string, dil: Dil = "tr"): string => (dil === "en" ? notCevir(metin, "en", "tr") : metin);
+
+/**
+ * Panelin kendi açtığı kategorilerin adı (geçişler drizzle/0011_aylik_harcamalar.sql ve 0090_temizlik_sarf.sql). Kayıtta
+ * Türkçe durur: karşılaştırmalar (src/server/data/cari.ts › NAKIT_MALZEME), kasa ve raporların Türkçesi ona bakar
+ */
+export const kategoriAdiMetin = katalog("harcama kategorisi", {
+  tr: {
+    nakitMalzeme: "Nakit malzeme alımı",
+    bakimOnarim: "Bakım & onarım",
+    faturaDisi: "Diğer fatura dışı",
+    temizlikSarf: "Temizlik & sarf malzemesi",
+  },
+  en: {
+    nakitMalzeme: "Cash purchases of supplies",
+    bakimOnarim: "Maintenance & repairs",
+    faturaDisi: "Other without an invoice",
+    temizlikSarf: "Cleaning & consumables",
+  },
+});
+
+const KATEGORI_ADLARI = Object.keys(kategoriAdiMetin.tr) as (keyof typeof kategoriAdiMetin.tr)[];
+const KATEGORI_EN: ReadonlyMap<string, string> = new Map(KATEGORI_ADLARI.map((k) => [kategoriAdiMetin.tr[k], kategoriAdiMetin.en[k]]));
+const KATEGORI_SATIRI_EN: ReadonlyMap<string, string> = new Map([...KATEGORI_EN].map(([ad, en]) => [ad.toLocaleUpperCase("tr-TR"), en]));
+
+/** Harcama kategorisinin adı okuyanın dilinde: yalnız panelin açtığı ad, harfi harfine; kişinin yazdığı ya da değiştirdiği ad olduğu gibi */
+export const kayitliKategori = (ad: string, dil: Dil = "tr"): string => (dil === "en" ? (KATEGORI_EN.get(ad) ?? ad) : ad);
+
+/** Gelir-gider motorunun büyük harfli satır adından (src/lib/calc/engine/model.ts › expenseRows); panelin açtığı ad değilse null */
+export const kategoriSatiriEN = (satir: string): string | null => KATEGORI_SATIRI_EN.get(satir) ?? null;
+
+/** Kategori penceresinden kayda dönen ad: gösterilen ad değiştirilmediyse kayıttaki kalır, değiştirildiyse yazılan */
+export const saklananKategori = (yazim: string, kayittaki: string | undefined, dil: Dil = "tr"): string =>
+  kayittaki !== undefined && yazim.trim() === kayitliKategori(kayittaki, dil) ? kayittaki : yazim;

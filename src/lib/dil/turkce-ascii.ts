@@ -192,7 +192,7 @@ rozetiyle rulo sa saat saate saati saatin saatinde saatinden saatine saatini saa
 saatlerin saatlerindeki saatlerine saatli saatlik saatsiz saatte saattekidir saatten saattir sabah sabahki
 sabit sabitken sabitle sabitleme sabitlemesi sabitlemeyi sabitlendi sabitlenir sabitlensin sabitler sahibe
 sahibi sahibin sahibine sahibiyle sahip sahipken sahiplenir sahiplikten sahipsiz sahiptir sakin saklama
-saklamaz saklanan saklanandan saklanmadan saklanmaz saklar sal saniye saniyede sapma sapmada sapmaya satan
+saklamaz saklanan saklanandan saklanmadan saklanmaz saklar sal saniye saniyede sapma sapmada sapmaya sarf satan
 satanlar satir satirlar satmak satmaz sayabilirsiniz sayan sayana sayanlar sayar sayfa sayfada sayfadaki
 sayfadakileri sayfadan sayfalama sayfalar sayfaya sayi sayilan sayma saymak saymamak saymaya saymaz sefer
 seferde seferlik seferlikti sekme sekmede sekmeleri sekmesinde sekmesiyle sekmeyi senaryo senaryoda senaryodaki

@@ -32,6 +32,7 @@ import { CashOutDialog, type CashOutDialogMode, type CashOutRequestMode } from "
 import { useKasaParasi } from "./kasa-parasi";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import type { Dil } from "@/lib/dil";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { kasaCikanMetin } from "./cikan-metin";
 
 const time = (iso: string) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -43,7 +44,13 @@ function rowSub(o: CashOutView, dil: Dil): string {
   const tail =
     o.kind === "teslim"
       ? null
-      : (o.categoryName ?? (o.expenseEntryId !== null ? m.cashOuts.harcamalaraYazildi : o.docType === "fatura" || o.docType === "e_arsiv" ? m.cashOuts.fatura : m.cashOuts.harcamalaraEklenmedi));
+      : o.categoryName
+        ? kayitliKategori(o.categoryName, dil)
+        : o.expenseEntryId !== null
+          ? m.cashOuts.harcamalaraYazildi
+          : o.docType === "fatura" || o.docType === "e_arsiv"
+            ? m.cashOuts.fatura
+            : m.cashOuts.harcamalaraEklenmedi;
   return [time(o.createdAt), o.createdByName, tail].filter(Boolean).join(" · ");
 }
 

@@ -284,7 +284,7 @@ export const harcamaMetin = katalog("harcamalar", {
     kaydediliyor: "Saving…",
     ekle: "Add",
     onceBirKategoriEkleyin: "Add a category first",
-    orReklamInfluencerNakit: "e.g. Advertising, Influencer, Cash supplies",
+    orReklamInfluencerNakit: "e.g. Advertising, Influencer, Cash purchases of supplies",
     kategoriEkle: "Add category",
     kategoriKategoriKaleminUstune: "By category; tap an entry to correct it.",
     kategoriKategoriFaturadanGelenler: "By category. Entries from invoices are corrected in Invoices; tap the ones entered here to correct them.",

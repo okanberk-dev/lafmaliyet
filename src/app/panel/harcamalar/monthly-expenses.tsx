@@ -34,7 +34,7 @@ import { belirsizMi, ortakBicim } from "@/lib/dil/ortak-bicim";
 import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { giderGrubuMetin } from "@/lib/gider-grubu-metin";
-import { kayitliAciklama, kayitliNot, saklananAciklama, saklananNot } from "@/lib/harcama-kayit-metin";
+import { kayitliAciklama, kayitliKategori, kayitliNot, saklananAciklama, saklananKategori, saklananNot } from "@/lib/harcama-kayit-metin";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { genitive } from "@/lib/recipe-change";
 import { yabanciParada } from "@/lib/yabanci-rapor";
@@ -287,7 +287,7 @@ export function MonthlyExpenses({
       });
       if (!r.ok) return void toast.error(r.error);
       const cat = categories.find((c) => c.id === Number(d.categoryId));
-      toast.success(`${d.id ? soz.duzeltildi : soz.eklendi}: ${cat?.name ?? soz.harcama2} · ${tl(amount, 2)}${branches.ask ? ` · ${branchName(d.branchId)}` : ""}`);
+      toast.success(`${d.id ? soz.duzeltildi : soz.eklendi}: ${cat ? kayitliKategori(cat.name, dil) : soz.harcama2} · ${tl(amount, 2)}${branches.ask ? ` · ${branchName(d.branchId)}` : ""}`);
       done();
     });
   };
@@ -443,7 +443,7 @@ export function MonthlyExpenses({
           risk="para"
           live="polite"
           className="mb-4"
-          title={soz.icinGirilmedi(missing.map((c) => c.name).join(", "), monthLabel(month))}
+          title={soz.icinGirilmedi(missing.map((c) => kayitliKategori(c.name, dil)).join(", "), monthLabel(month))}
           text={soz.girilmezseAyinGideriEksik}
         />
       ) : null}
@@ -466,7 +466,7 @@ export function MonthlyExpenses({
                   >
                     {active.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name}
+                        {kayitliKategori(c.name, dil)}
                       </option>
                     ))}
                     <option value="__new">{soz.yeniKategori}</option>
@@ -544,10 +544,10 @@ export function MonthlyExpenses({
                   const rows = entries.filter((e) => e.categoryId === c.id);
                   const invs = invoices.filter((i) => i.categoryId === c.id);
                   return (
-                    <section key={c.id} className="rounded-card bg-surface px-3 py-2.5" aria-label={c.name}>
+                    <section key={c.id} className="rounded-card bg-surface px-3 py-2.5" aria-label={kayitliKategori(c.name, dil)}>
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                         <h3 className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink">
-                          {c.name}
+                          {kayitliKategori(c.name, dil)}
                           <Badge tone={c.panelGroup === "reklam" ? "violet" : c.section === "mal" ? "green" : "gray"}>
                             {c.panelGroup === "reklam" ? soz.reklam : SECTION_SHORT(soz)[c.section]}
                           </Badge>
@@ -695,7 +695,7 @@ export function MonthlyExpenses({
               <li key={c.id} className={cn("flex flex-wrap items-center justify-between gap-2 py-2.5", !c.active && "opacity-60")}>
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-ink">
-                    {c.name}
+                    {kayitliKategori(c.name, dil)}
                     {c.monthly ? <Badge tone="gray">{soz.herAy}</Badge> : null}
                     {!c.active ? <Badge tone="gray">{soz.pasif}</Badge> : null}
                   </span>
@@ -705,7 +705,7 @@ export function MonthlyExpenses({
                   </span>
                 </span>
                 {kategoriNotu ? null : (
-                  <IconButton label={soz.kategorisiniDuzenle(c.name)} onClick={() => setCatEdit(c)}>
+                  <IconButton label={soz.kategorisiniDuzenle(kayitliKategori(c.name, dil))} onClick={() => setCatEdit(c)}>
                     <Pencil size={15} />
                   </IconButton>
                 )}
@@ -881,7 +881,7 @@ function EntryDialog({
                 .filter((c) => c.active || String(c.id) === draft.categoryId)
                 .map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {kayitliKategori(c.name, dil)}
                   </option>
                 ))}
             </Select>
@@ -946,8 +946,10 @@ function CategoryDialog({
   const { num } = ortakBicim(dil);
   const [pending, start] = useActionTransition();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Panelin açtığı kategorinin adı okuyanın dilinde; değiştirilmeden kaydedilirse kayıttaki ad kalır (saklananKategori)
+  const ad = category ? kayitliKategori(category.name, dil) : "";
   const [f, setF] = useState({
-    name: category?.name ?? "",
+    name: ad,
     section: category?.section ?? ("genel" as Section),
     panelGroup: category?.panelGroup ?? ("diger" as Group),
     invoiceCategory: category?.invoiceCategory ?? "",
@@ -956,7 +958,7 @@ function CategoryDialog({
   });
   const submit = () =>
     start(async () => {
-      const r = await saveExpenseCategory({ id: category?.id ?? null, ...f, invoiceCategory: f.invoiceCategory || null });
+      const r = await saveExpenseCategory({ id: category?.id ?? null, ...f, name: saklananKategori(f.name, category?.name, dil), invoiceCategory: f.invoiceCategory || null });
       if (!r.ok) return void toast.error(r.error);
       toast.success(category ? soz.kaydedildi(f.name) : soz.eklendi2(f.name));
       onSaved(category ? null : r.data.id);
@@ -1043,7 +1045,7 @@ function CategoryDialog({
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title={category?.entryCount ? soz.silinemiyor(category.name) : soz.silinsinMi(category?.name ?? "")}
+        title={category?.entryCount ? soz.silinemiyor(ad) : soz.silinsinMi(ad)}
         description={
           category?.entryCount
             ? soz.buKategorideHarcamaVar(num(category.entryCount), category.active ? soz.bununYerinePasifYapabilirsiniz : soz.kategoriZatenPasifGecmis)
@@ -1067,7 +1069,7 @@ function CategoryDialog({
             }
             const r = await deleteExpenseCategory(category.id);
             if (!r.ok) return void toast.error(r.error);
-            toast.success(soz.silindi2(category.name));
+            toast.success(soz.silindi2(ad));
             setConfirmDelete(false);
             onSaved(null);
           })

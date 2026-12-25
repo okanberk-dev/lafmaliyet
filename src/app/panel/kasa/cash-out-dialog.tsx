@@ -36,6 +36,7 @@ import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { useYazimDili } from "@/components/dil/yazim-dili";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { kasaCikanMetin } from "./cikan-metin";
 
 /** Pencerenin taslağı (metin alanları formdaki gibi) */
@@ -436,12 +437,12 @@ export function CashOutDialog({
             </div>
           ) : null}
           {writes ? (
-            <Field label={chip("categoryId", m.cashOutDialog.kategori)} htmlFor="co-cat" hint={suggested ? m.cashOutDialog.onerilen(suggested.name) : undefined} className="sm:col-span-2">
+            <Field label={chip("categoryId", m.cashOutDialog.kategori)} htmlFor="co-cat" hint={suggested ? m.cashOutDialog.onerilen(kayitliKategori(suggested.name, dil)) : undefined} className="sm:col-span-2">
               <Select id="co-cat" value={draft.categoryId} onChange={set("categoryId")} disabled={categoryFixed} data-warn={warn("categoryId")}>
                 <option value="">{m.cashOutDialog.kategoriSecin}</option>
                 {options.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {kayitliKategori(c.name, dil)}
                   </option>
                 ))}
               </Select>

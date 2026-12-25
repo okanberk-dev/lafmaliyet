@@ -13,6 +13,7 @@ import { costBranchFormDefault } from "@/lib/branches";
 import { rentStopajOf, shiftMonth } from "@/lib/calc/engine";
 import { breakEvenOf } from "@/lib/calc/insights";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { investmentBranchLabel, investmentTotals } from "@/lib/investments";
 import { subeParaBirimi } from "@/lib/para";
 import { subeYeri, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
@@ -202,7 +203,7 @@ async function ExpensesContent() {
         breakEvenDaily={be ? be.daily : null}
         breakEvenRef={be?.refMonth ? monthLabel(be.refMonth) : null}
         breakEvenOnline={be?.onlineCover ? { month: monthLabel(be.onlineCover.month), amount: be.onlineCover.grossProfit } : null}
-        monthlyExpenses={be ? be.expenses.map((x) => ({ name: x.cat.name, amount: x.amount, from: x.from })) : []}
+        monthlyExpenses={be ? be.expenses.map((x) => ({ name: kayitliKategori(x.cat.name, dil), amount: x.amount, from: x.from })) : []}
         next={Math.abs(nextTotal - total) >= 1 ? { month: monthLabel(nextMonth), total: nextTotal } : null}
         shared={
           model.ds.branchView && !yabanci

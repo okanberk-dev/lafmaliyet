@@ -195,6 +195,11 @@ okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada ya
   kartı, faturasız alım): `kayitliNot`, `saklananNot`; günü `uzunGunOku` (`src/lib/uzun-gun.ts`) okur. Panelin sözü metnin neresindeyse
   çevrilir (`gomuluCevir`), kişinin önüne ve ardına yazdığı olduğu gibi kalır: İngilizce gören "…, taxi" eklese de kayıtta söz Türkçedir.
   Düzeltme kutusunda çevrilen her saklanan söz bu kurala uyar. Kontrol listesinin fotoğraf cümlesi de öyle: `maddeIpucu` (`src/lib/checklists.ts`).
+- Panelin kendi açtığı dört harcama kategorisinin adı (göç 0011 ve 0090; "Nakit malzeme alımı", "Temizlik & sarf malzemesi" gibi):
+  `kayitliKategori`, Gelir-gider'in satırında `kategoriSatiriEN` (`src/lib/harcama-kayit-metin.ts`); Aylık harcamalar, kasadan çıkan, Onaylar,
+  Genel bakış, Analiz ve yabancı şubenin dosyası. Kayıttaki ad, ada bakan karşılaştırmalar ve kasaya giden liste Türkçe kalır; adı harfi
+  harfine aynı olmayan kategori kişinindir, yazıldığı gibi görünür. Kategori penceresinde adı değiştirilmeden kaydedilen kategori kayıttaki
+  adını korur (`saklananKategori`). Göçle yeni kategori açılırsa adı buraya girer; `tests/dil-kayitli-kategori.test.ts` göç dosyalarını okur.
 - laffogato.net'in Türkçe reddi (Karaoke › Elle ekle): İngilizce okuyana ret kodundan ve alanından panelin sözüyle söylenir
   (`deskMessageFor`, `src/lib/karaoke/desk.ts`).
 - AsilPOS'un otomatik raporunun notu: `staffAutoNote(not, rapor, dil)`; yöneticinin gördüğü tam metin `otomatikNotDilinde(not, dil)`
@@ -294,7 +299,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   kalıbı `pnl-motor-metin.ts`'e, çevirisi bu dosyaya girer; `tests/dil-gelir-gider-motor.test.ts` tanınmayanı yakalar.
 - Kuralların retleri (`gelirGiderKural`) iki dilde kaydedilir. Online satışın saklanan hatası Türkçedir, okurken çevrilir
   (`siteSatisHatasi`): kayıt 300 karakterdir, sınırda yarım kalan son cümle de çevrilir ya da "…" olur. İşlem geçmişi Türkçe.
-- Kişinin yazdığı ad (sabit gider, harcama kategorisi, tedarikçi, ay notu) iki dilde yazıldığı gibi.
+- Kişinin yazdığı ad (sabit gider, harcama kategorisi, tedarikçi, ay notu) iki dilde yazıldığı gibi; panelin açtığı kategoriler okuyanın dilinde
+  (Saklanan metin).
 - Mağazanın Kaçak raporu mağaza ekranlarının dilindedir (`magazaDili`); kafeninki ve öteki raporlar kişinin dilinde.
 
 ## Analiz & senaryo ve Tutarlılık
@@ -374,7 +380,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - `tests/dil-analiz.test.ts`, `tests/dil-tutarlilik.test.ts`: menü mühendisliği, senaryo, Tutarlılık'ın tablosu, bulguları ve dökümleri iki
   dilde aynı tutar, sıra, renk ve bağlantıyla; tutar ve miktar kutuları; Claude'a ve indirilen dosyaya giden söz Türkçe.
 - `tests/dil-magaza-kalan.test.ts`, `tests/dil-magaza-kalan-db.test.ts`: yabancı şubenin dosyası iki dilde hücre hücre aynı rakam ve formül,
-  açılış düzeltmesi, harcama notu, uçların açıklamaları; Türkçesi `tests/fixtures/para-altin/dil-magaza` ile bayt bayt aynı.
+  açılış düzeltmesi, harcama notu, uçların açıklamaları; Türkçesi `tests/fixtures/para-altin/dil-magaza` ile bayt bayt aynı. İki dilde aynı
+  yazan hücre yalnız kişinin yazdığı ad ya da not olabilir.
 - `tests/dil-sabit-gider.test.ts`: Sabit giderler'in özeti, listesi, geçmişi, pencereleri ve yatırımlar iki dilde aynı tutar, sıra,
   seçenek ve renkle; tutar kutularının eyleme gönderdiği kayıt aynı, iki türlü okunan yazım gönderilmez.
 - `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: formun gösterdiği tutar, kutusuna aynen yazılınca
@@ -423,7 +430,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Karaoke, Karaoke doluluğu | İki dilde; rezervasyondaki ad ve not yazıldığı gibi |
 | Maaşlar, Personel belgeleri, Personel avansları, İşçilik / ciro | İki dilde; işe giriş belgeleri ve devlete verilen kâğıtlar Türkçe |
 | Ödemeler, Nakit planı | İki dilde; hazır ödeme şablonunun adı ve notu ile paylaşılan ödeme listesi Türkçe, e-posta önizlemesi bakanın alacağı e-postanın dilinde |
-| Aylık harcamalar | İki dilde; kategori adları yazıldığı gibi |
+| Aylık harcamalar | İki dilde; panelin açtığı kategoriler okuyanın dilinde, kişinin yazdığı ad yazıldığı gibi |
 | Sabit giderler ve yatırımlar | İki dilde: özet, liste, geçmiş, gider ve yatırım pencereleri; kalem adı ve not yazıldığı gibi. İndirilen dosya Türkçe |
 | Özel günler | Kendi ekranı yok: adres Kasa raporu'nun kapalı günlerine gider |
 | Personelin Yardım'ı | İki dilde (kafede ve mağazada) |
