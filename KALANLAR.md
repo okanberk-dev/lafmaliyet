@@ -100,6 +100,12 @@ gelinse de cihazın dilindedir. Kalanlar:
 2. Reçete defteri çevrilmedi: dili İngilizce seçilen Türk lirası kafesinde ekran kapısı kapalı (`src/lib/dil/ev-ekranlari.ts`). Çevrilince
    liste boşaltılır; testi arar.
 
+**İncelemede (24 Aralık): denemede uygulanan stok belgeleri deneme bitince gerçek sayılır, panel ucu (`deneme-devir-ucu`, #625, 0.154.0, göç 0157
+yalnız ekleme).** Kasa uyguladığı belgeleri `uygulananlar`'dan okur, ne değiştiğini `gecis` ile bildirir; panel belgeleri gerçek
+stok yapar, sayımların beklenen miktarını düzeltir, uygulanmamış deneme sayımlarını kasaya döndürür. Bağlantı yanıtı seviyeyi
+3 söyler: kasa henüz bu uçlara gitmez, ekranlar aynı (`docs/MAGAZA-STOK-SOZLESME.md` › Denemenin devri). Sıradakiler: gerçek
+olan depo belgelerinin bölümlere ayrılması (`gercek_oldu_at` ile bulunur), sonra ekran metinleri ve seviyenin duyurulması; kasa tarafı kasa deposunda.
+
 **İncelemede (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve
 stoğu koruyan bitişi henüz bilmeyen mağazada Stok özeti ve sayım onayı denemeyi bitirmeden beklemeyi, denemede uygulanmış belge
 yeniden girilmemesini söyler. Onay değişmez. Kural `docs/MAGAZA-STOK.md` › Deneme sürerken uyarı. Sırada: kasa seviye 4'ü konuşunca

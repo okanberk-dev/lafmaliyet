@@ -1,0 +1,1 @@
+ALTER TABLE "magaza_stok_belgeleri" ADD COLUMN "gercek_oldu_at" timestamp with time zone;

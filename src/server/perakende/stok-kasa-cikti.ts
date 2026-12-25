@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 
 import { BELGE_EN_COK_BAYT, depoSeviyede, STOK_SOZLESME_SEVIYESI, type SiraAnahtari } from "@/lib/perakende/stok-kasa";
 import { schema as s, type DB } from "@/server/db";
@@ -10,7 +10,8 @@ import { schema as s, type DB } from "@/server/db";
  * belgenin alanları (konuşulan seviyeye göre: seviye 3'te belgenin yeri `depo` ve transferin hedefi `hedefDepo`), satırları
  * sözleşmenin dizi biçiminde ve listedeki sıra anahtarı. Belge listesi (src/server/perakende/
  * stok-kasa.ts) bununla yazar; veri katmanı (src/server/perakende/stok-belgesi.ts) bitir, tamamla ve onayda belgenin bu
- * biçimdeki boyunu denetler (`kasayaSigmaz`): en büyük belge de listenin tek sayfasına sığar. Yalnız mağaza şubesinin belgesi
+ * biçimdeki boyunu denetler (`kasayaSigmaz`): en büyük belge de listenin tek sayfasına sığar. Uygulanan belgelerin okuması
+ * (src/server/perakende/stok-devir.ts) aynı biçime uygulama bilgisini ekler (`arsivCikti`). Yalnız mağaza şubesinin belgesi
  * için çağrılır; kafe şubesinde hiçbir yoldan gelinmez.
  */
 
@@ -25,12 +26,31 @@ export function siraAnahtari(b: Pick<Belge, "id" | "tur" | "onaylandiAt">): Sira
   return b.tur === "sayim" ? { grup: 1, an: 0, id: b.id } : { grup: 0, an: b.onaylandiAt?.getTime() ?? 0, id: b.id };
 }
 
-/** Belgenin satırları sözleşmenin dizi biçiminde (konumlar sabit; ürün kimliğine göre) */
-async function satirlari(tx: Tx, b: Belge): Promise<{ satirlar: unknown[][]; sifirla?: unknown[][] }> {
+export interface CiktiSatiri {
+  belgeId: number;
+  urunId: number;
+  barkod: string | null;
+  sku: string | null;
+  sayilan: number;
+  ilk: Date | null;
+  son: Date | null;
+  sayilmadi: boolean;
+  kasadaYok: boolean;
+  karar: string | null;
+  fark: number | null;
+  beklenen: number | null;
+  uygulanmadi: string | null;
+}
+
+/** Belgelerin satırları tek sorguda, belge başına ürün kimliğine göre; satırı olmayan belgenin girdisi yok */
+export async function ciktiSatirlari(tx: Pick<Tx, "select">, belgeler: readonly number[]): Promise<Map<number, CiktiSatiri[]>> {
+  const m = new Map<number, CiktiSatiri[]>();
+  if (!belgeler.length) return m;
   const sr = s.magazaStokBelgeSatirlari;
   const u = s.perakendeUrunler;
   const rows = await tx
     .select({
+      belgeId: sr.belgeId,
       urunId: sr.urunId,
       barkod: u.barkod,
       sku: u.sku,
@@ -42,11 +62,22 @@ async function satirlari(tx: Tx, b: Belge): Promise<{ satirlar: unknown[][]; sif
       karar: sr.karar,
       fark: sr.fark,
       beklenen: sr.beklenen,
+      uygulanmadi: sr.uygulanmadi,
     })
     .from(sr)
     .innerJoin(u, eq(u.id, sr.urunId))
-    .where(eq(sr.belgeId, b.id))
-    .orderBy(asc(sr.urunId));
+    .where(sql`${sr.belgeId} = any(${`{${belgeler.join(",")}}`}::int[])`)
+    .orderBy(asc(sr.belgeId), asc(sr.urunId));
+  for (const r of rows) {
+    const x = m.get(r.belgeId);
+    if (x) x.push(r);
+    else m.set(r.belgeId, [r]);
+  }
+  return m;
+}
+
+/** Belgenin satırları sözleşmenin dizi biçiminde (konumlar sabit; ürün kimliğine göre) */
+function satirlari(b: Belge, rows: readonly CiktiSatiri[]): { satirlar: unknown[][]; sifirla?: unknown[][] } {
   if (b.tur !== "sayim") return { satirlar: rows.filter((r) => r.sayilan > 0).map((r) => [r.urunId, r.barkod, r.sku, r.sayilan]) };
   if (b.durum === "kasada") {
     return {
@@ -65,6 +96,10 @@ async function satirlari(tx: Tx, b: Belge): Promise<{ satirlar: unknown[][]; sif
  * deposuz belge seviye 2'dekiyle bayt bayt aynı)
  */
 export async function belgeCikti(tx: Tx, b: Belge, v: number): Promise<Record<string, unknown>> {
+  return belgeBicimi(b, (await ciktiSatirlari(tx, [b.id])).get(b.id) ?? [], v);
+}
+
+function belgeBicimi(b: Belge, rows: readonly CiktiSatiri[], v: number): Record<string, unknown> {
   const out: Record<string, unknown> = { id: b.id, surum: b.surum, tur: b.tur, durum: b.durum };
   if (b.durum === "onaylandi") {
     out.onaylandi = iso(b.onaylandiAt);
@@ -85,7 +120,20 @@ export async function belgeCikti(tx: Tx, b: Belge, v: number): Promise<Record<st
     if (b.depoId != null) out.depo = b.depoId;
     if (b.tur === "transfer" && b.hedefDepoId != null) out.hedefDepo = b.hedefDepoId;
   }
-  return { ...out, ...(await satirlari(tx, b)) };
+  return { ...out, ...satirlari(b, rows) };
+}
+
+/**
+ * Onaylanmış belgenin arşiv biçimi (sözleşme › Denemenin devri `uygulananlar`): listedeki onaylı belgenin biçimi, belgenin
+ * bugünkü durumu ve uygulama bilgisi. Uygulanmamış belgede `uygulandi` yok. `reddedilen` yalnız sayımda: yetkilinin onaylamadığı
+ * satırlar. `uygulanmayan`: kasanın deftere yazmadığı satırlar, kasada karşılığı olmayan sayılmış ürünler dahil
+ */
+export function arsivCikti(b: Belge, rows: readonly CiktiSatiri[], v: number): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...belgeBicimi({ ...b, durum: "onaylandi" }, rows, v), durum: b.durum, egitim: b.egitim === true };
+  if (b.durum === "uygulandi") out.uygulandi = iso(b.uygulandiAt);
+  if (b.tur === "sayim") out.reddedilen = rows.filter((r) => r.karar === "ret").map((r) => [r.urunId, r.barkod, r.sku, r.sayilan]);
+  out.uygulanmayan = rows.flatMap((r) => (r.uygulanmadi ? [[r.urunId, r.uygulanmadi]] : r.kasadaYok && r.karar !== "ret" ? [[r.urunId, "urun_yok"]] : []));
+  return out;
 }
 
 /** Belgenin kasaya giden biçimindeki boyu (bayt, sıkıştırmasız), panelin en yüksek seviyesindeki (en uzun) biçimiyle */

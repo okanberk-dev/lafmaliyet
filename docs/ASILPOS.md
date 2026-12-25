@@ -3470,6 +3470,13 @@ belgeyi alıp uygular; kasa ile sözleşme [MAGAZA-STOK-SOZLESME.md](MAGAZA-STOK
 bildirimleri ve stok özeti `/api/panel/pos/stok/…` altında ([MAGAZA-STOK.md › Kasa uçları](MAGAZA-STOK.md#9-kasa-uçları-kp-46b));
 perakende şubede aşağıdaki "Kasadan mal girişi" uçları 409 `perakende_sube` döner.
 
+## Mağazada deneme bitince sayımlar ve mal kabuller (24 Aralık 2026)
+
+Mağazanın kasası deneme kipindeyken de sayım, mal kabul, stok çıkışı ve depo transferi yapılır. Panel bunları deneme bitince
+gerçek stok olarak devralmaya hazırdır: yalnız deneme satışları silinir, belgeler kalır, sayımın beklenen miktarı ve farkı
+silinen satışlara göre düzelir. Onaylanmamış ya da kasada uygulanmamış sayımın farkı yeniden hesaplanır, yetkili onu yeniden
+onaylar. Bu, kasanın bunu kullanan sürümüyle açılır; o sürüm gelene kadar ekranlarda bir şey değişmez.
+
 ## Kasadan mal girişi (ST1-4b)
 
 4 Aralık 2026. Faturası panele gelmeyen şubede (Marina; ileride dışarıya satılan işletmeler) personel teslim aldığı malı

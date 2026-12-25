@@ -54,9 +54,12 @@ describe("depo bölümlerinin göçü, veritabanında", { skip: !SERVER_URL && "
     const gunluk = JSON.parse(readFileSync(join(eskiGoc, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
     const sira = gunluk.entries.findIndex((e) => e.tag === ETIKET);
     assert.ok(sira > 0, "göç günlükte");
-    gunluk.entries.splice(sira);
-    writeFileSync(join(eskiGoc, "meta/_journal.json"), JSON.stringify(gunluk));
+    const girdiler = gunluk.entries;
+    writeFileSync(join(eskiGoc, "meta/_journal.json"), JSON.stringify({ ...gunluk, entries: girdiler.slice(0, sira) }));
     await migrate(db, { migrationsFolder: eskiGoc });
+    // Sonra yalnız bu göçe kadar göçülür: sonraki göçler bu testin konusu değil (tabloya boş sütun ekleyebilirler; kendi
+    // testleri denetler)
+    writeFileSync(join(eskiGoc, "meta/_journal.json"), JSON.stringify({ ...gunluk, entries: girdiler.slice(0, sira + 1) }));
   });
 
   after(async () => {
@@ -105,7 +108,7 @@ describe("depo bölümlerinin göçü, veritabanında", { skip: !SERVER_URL && "
     const once = await anlik();
     assert.deepEqual([once.belgeler.length, once.okutmalar.length], [3, 1]);
 
-    await migrate(db, { migrationsFolder: "drizzle" });
+    await migrate(db, { migrationsFolder: eskiGoc });
     assert.deepEqual(await anlik(), once, "göç kayıtlara dokunmaz (yeni sütunlar boş)");
 
     // Bölümün adı: depoda büyük-küçük harf ayrımsız tekil, kırpılmış, en çok 40
@@ -140,7 +143,7 @@ describe("depo bölümlerinin göçü, veritabanında", { skip: !SERVER_URL && "
 
     // İkinci göç bir şey yapmaz
     const son = await anlik();
-    await migrate(db, { migrationsFolder: "drizzle" });
+    await migrate(db, { migrationsFolder: eskiGoc });
     assert.deepEqual(await anlik(), son);
   });
 });
