@@ -316,15 +316,16 @@ export interface DevirOncesi {
 
 /**
  * `kasa_bildirimleri`'nin bir türü: belgenin o andaki sürümü ve bildirimin tekrar anahtarları. `an` ve `duzeltilen` yalnız
- * `gecis`'te, `oncesi` ve `gecOkutma` yalnız `devir`'de (sayımın kasaya döndüğü sürümle; geç gelen okutmanın yeni sürümüne
- * taşınır, kişinin eylemi yeni sürüm verince geçersizdir)
+ * `gecis`'te (`an` `isaret`'te de), `oncesi` ve `gecOkutma` yalnız `devir`'de (sayımın kasaya döndüğü sürümle; geç gelen okutmanın yeni sürümüne
+ * taşınır, kişinin eylemi yeni sürüm verince geçersizdir). `isaret` kasanın değildir: yönetici sayımı açılış sayımı olarak işaretledi
+ * (`an`: işaretlendiği an), işaret kalkınca silinir
  */
 export interface KasaBildirimKaydi {
   surum: number;
   anahtar: string;
   neden?: string;
   anahtarlar?: string[];
-  /** Belgeyi anan en yeni `gecis` mesajının anı (ISO) */
+  /** Belgeyi anan en yeni `gecis` mesajının anı; `isaret`'te işaretlendiği an (ISO) */
   an?: string;
   /** Kasanın düzelttiği ürünler, düzelten en yeni mesajın anına göre: `[Unix ms, ürün kimlikleri]` */
   duzeltilen?: [number, number[]][];

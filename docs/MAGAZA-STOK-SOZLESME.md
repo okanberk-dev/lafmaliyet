@@ -41,7 +41,7 @@ KP-20 birleşince ana dala girer).
   açılışında panele giden `kasa.kimlik`). Anahtar şube başınadır; kimlik aynı şubedeki iki kasa sunucusunu ayırır. Panel
   belgeyi ilk çeken kimliği belgeye yazar; o belge başka kimliğe listede görünmez, başka kimlikle gelen bildirim 409
   `baska_kasa` alır. Panelin "Kasayı serbest bırak"ı uygulanmamış belgelerin sahipliğini de bırakır.
-- **Gövdenin ortak alanları:** her POST'ta `v` (konuşulan sözleşme seviyesi: 1 … 3), `sube`, `kasa`. Olaylar dışında `anahtar`
+- **Gövdenin ortak alanları:** her POST'ta `v` (konuşulan sözleşme seviyesi: 1 … 4), `sube`, `kasa`. Olaylar dışında `anahtar`
   (8–80 karakter, `[A-Za-z0-9_-]`): kasa kaydı açarken üretir, her denemede aynıdır. Panel tekrarı her denetimden önce
   yanıtlar (`tekrar: true`). Aynı belge, sürüm ve bildirim türüne farklı anahtarla gelen ikinci bildirim de `tekrar: true`
   alır; ilk yazılan geçer. `durum`'da tekrar ölçüsü belge, sürüm ve `neden`dir: aynı sürüme başka nedenle gelen durum
@@ -65,8 +65,8 @@ KP-20 birleşince ana dala girer).
 
 | Yön | Alan | Tür | Ne zaman gider | Yokken |
 | --- | --- | --- | --- | --- |
-| sorgu (kasa → panel) | `stok` | `0` ya da sözleşme seviyesi (`1`; `numune`'u bilen kasada `2`; depoları bilen kasada `3`) | yalnız profili `perakende` olan kasada: defter açıksa seviye; sürüm belgeyi biliyor ama defter kapalıysa `0` | eski kasa ya da kafe kasası: panel perakende şubede "Kasanın sürümü stok belgesini desteklemiyor" der; kafe şubesinde hiçbir şey olmaz |
-| yanıt (panel → kasa) | `stok: { isaret, v }` | `isaret`: metin, 1–32 karakter, `[0-9A-Za-z_-]`; `v`: panelin bildiği en yüksek sözleşme seviyesi (`1`; `numune`'u bilen panelde `2`; depoları bilen panelde `3`) | yalnız şube `perakende` ve `stok` açıkken; belge hiç yokken `isaret: "0"` | `stok` yoksa (kafe şubesi, eski panel ya da okunamadı): kasa belge çekmez, yeni özet göndermez; bekleyen bildirimler kendi kurallarıyla gider. `stok` var ama `v` yoksa ya da tam sayı değilse kasa `1` sayar |
+| sorgu (kasa → panel) | `stok` | `0` ya da sözleşme seviyesi (`1`; `numune`'u bilen kasada `2`; depoları bilen kasada `3`; denemeyi devreden kasada `4`) | yalnız profili `perakende` olan kasada: defter açıksa seviye; sürüm belgeyi biliyor ama defter kapalıysa `0` | eski kasa ya da kafe kasası: panel perakende şubede "Kasanın sürümü stok belgesini desteklemiyor" der; kafe şubesinde hiçbir şey olmaz |
+| yanıt (panel → kasa) | `stok: { isaret, v }` | `isaret`: metin, 1–32 karakter, `[0-9A-Za-z_-]`; `v`: panelin bildiği en yüksek sözleşme seviyesi (`1`; `numune`'u bilen panelde `2`; depoları bilen panelde `3`; denemeyi devralan panelde `4`) | yalnız şube `perakende` ve `stok` açıkken; belge hiç yokken `isaret: "0"` | `stok` yoksa (kafe şubesi, eski panel ya da okunamadı): kasa belge çekmez, yeni özet göndermez; bekleyen bildirimler kendi kurallarıyla gider. `stok` var ama `v` yoksa ya da tam sayı değilse kasa `1` sayar |
 
 - `isaret` şubenin belgelerindeki en büyük `surum`dur; kasa yalnız eşitliğe bakar. Belge kasanın işini gerektiren duruma
   geçince (`kasada`, `onaylandi`), kasanın işi kalkınca (iptal, geri çekme, saymaya devam, geç gelen okutma) ve sayım, mal
@@ -274,10 +274,13 @@ Ortak alanlara ek olarak sonuç, durum ve uygulandı `belge` (belgenin `id`'si),
 
 - Kasa deneme kipindeyken de belgeyi çeker, hesaplar ve uygular; bildirimler ve özet `egitim: true` taşır. Panel bunları
   ayrı gösterir: belge "Eğitimde uygulandı", deneme özeti gerçek stok sayılmaz. Onay penceresi sonucu `egitim: true` olan
-  sayımda "Kasa eğitim kipinde: bu sayım gerçek stoğa uygulanmaz" der; kasa hâlâ denemede ve seviyesi 4'ün altındaysa
-  denemeyi bitirmeden beklemeyi de söyler ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Deneme sürerken uyarı).
+  sayımda, kasa seviye 4 konuşuyorsa sayımın deneme bitince kalacağını, yalnız deneme satışlarının silineceğini söyler;
+  altındaysa "Kasa eğitim kipinde: bu sayım gerçek stoğa uygulanmaz" der ve kasa hâlâ denemedeyken denemeyi bitirmeden
+  beklemeyi de söyler ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Deneme sürerken uyarı).
 - Onaylı sayımın `egitim`'i kasanın şimdiki kipinden farklıysa kasa uygulamaz (`egitim_degisti`): deneme bitince silinen
   defterle hesaplanmış fark gerçek deftere yazılmaz.
+- Seviye 4 konuşan kasada "Denemeyi bitir" stoğu devreder (aşağıda): yalnız deneme satışları silinir, `gecis`'in andığı belge
+  panelde "Uygulandı" olur. Aşağıdaki iki madde seviye 4'ün altındaki kasanın ve kasadaki temiz başlangıcın kuralıdır.
 - "Denemeyi bitir" kasanın stok tablolarını boşaltır (`stock_docs_applied` ve depo bakiyeleri dahil; depo listesi kalır) ve `neden: deneme_bitti` özetini
   gönderir; panel deneme özetini siler (o özet kuyrukta gerçek özetle değiştirildiyse gerçek özet de siler). Eğitimde uygulanmış belge panelde öyle kalır, kasaya yeniden gitmez. Açılış sayımı
   gerçek kullanıma geçtikten sonra yapılır.
@@ -285,8 +288,9 @@ Ortak alanlara ek olarak sonuç, durum ve uygulandı `belge` (belgenin `id`'si),
 ### Denemenin devri (seviye 4)
 
 Deneme bitince yalnız deneme satışları silinir; denemede yapılan sayım, mal kabul, çıkış ve depo transferi kasada ve panelde
-gerçek stok olarak kalır. İki uç bunun içindir ve **yalnız `v` 4 ile** konuşur; öbür uçlar 4'ü kabul etmez. Bağlantı
-yanıtındaki `stok.v` 4 olana kadar kasa bu uçlara gitmez, yukarıdaki "Denemeyi bitir" kuralı geçerlidir. İmza, şube, kasa
+gerçek stok olarak kalır. İki uç bunun içindir ve **yalnız `v` 4 ile** konuşur; öbür uçlar 4'ü de kabul eder ve seviye
+3'teki gibi yanıtlar. Bağlantı yanıtındaki `stok.v` 4 değilken kasa bu uçlara gitmez, yukarıdaki "Denemeyi bitir" kuralı
+geçerlidir. İmza, şube, kasa
 kimliği, hız sınırı (öbür bildirimlerle ortak, dakikada 30), hata kodları ve bilinmeyen alan kuralı öbür uçlarınkidir.
 
 **`uygulananlar` (yalnız okur).** Bu kasanın uyguladığı belgeler, uygulama anına (eşitse kimliğe) göre. `belge=1,2,…` (en çok
@@ -337,7 +341,7 @@ biçimindedir (seviye 3 alanları dahil); farkları:
 
 ### Sürüm uyumu
 
-- Sözleşme seviyesi bugün 3'tür. Pazarlık iki yönlüdür: kasa kendi seviyesini bağlantı sorusunda (`stok`), panel kendi
+- Sözleşme seviyesi bugün 4'tür. Pazarlık iki yönlüdür: kasa kendi seviyesini bağlantı sorusunda (`stok`), panel kendi
   en yüksek seviyesini yanıtta (`stok.v`) söyler. Kasa listede ve her gövdede ikisinin küçüğüyle (`v`) konuşur; panel o
   seviyede yanıtlar. Bilmediği seviyeye panel 400 `invalid` (`field: "v"`) döner; bu, kasa panelden yüksek seviyede
   konuşmadıkça olmaz. Panel → kasa yanıtına yeni alan seviye artırmadan eklenebilir (kasa yok sayar); kasa → panel
@@ -361,8 +365,9 @@ biçimindedir (seviye 3 alanları dahil); farkları:
   sorusundaki seviyesi 3 ve üstüyken sunar ve kabul eder; konuşulan seviyesi 3'ün altındaki listede `depolar`, transfer
   ve depolu belge verilmez (belgeye kasa kimliği de yazılmaz). İşaret değişmez: depo listesi belge çekimlerinde ve
   Yönetim › Stok açılınca tazelenir.
-- **Seviye 4: denemenin devri.** Yalnız `uygulananlar` ve `gecis` uçlarının seviyesidir (yukarıda); panel ikisini hazır
-  tutar, seviyeyi `stok.v` ile sonra duyurur. O zamana kadar bağlantı sorusu, liste ve öbür gövdeler seviye 3'teki gibidir.
+- **Seviye 4: denemenin devri.** `uygulananlar` ve `gecis` uçlarını açar (yukarıda); liste ve öbür gövdeler seviye 3'teki
+  gibidir, seviye 1–3 konuşan kasa aynı yanıtları alır. Panel 4 numaralı gövdeyi duyurduğu seviyeden bağımsız kabul eder:
+  duyuru 3'e indirilirse kasa seviye 3 konuşur, `gecis`'i 4 yeniden duyurulana kadar bekletir; yolda olan bildirimler yazılır.
 - Panel kasanın seviyesini son bağlantı sorusundan bilir. Perakende şubede `stok` hiç gelmediyse belge ve Stok ekranı
   "Kasanın sürümü stok belgesini desteklemiyor; kasa güncellenince kendiliğinden alır", `0` geldiyse "Kasada stok kapalı
   (şube profili kasaya henüz ulaşmadı)" der. Belge yine açılır, biter ve onaylanır; kasa destekleyince çeker. Kasada stok

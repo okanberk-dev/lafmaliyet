@@ -7,11 +7,16 @@
  * ./deneme-uyarisi-metin.ts; tests/deneme-uyarisi.test.ts sınar.
  */
 
-/** Deneme bitince stoğu ve sayımları koruyan kasanın sözleşme seviyesi */
-export const STOK_KORUYAN_SEVIYE = 4;
+import { devirSeviyesinde } from "./stok-kasa";
 
-/** `bekle`: denemeyi bitirmeden stoğu koruyan kasa sürümü beklenir */
-export type DenemeUyarisi = "bekle";
+/**
+ * `bekle`: denemeyi bitirmeden stoğu koruyan kasa sürümü beklenir. `kalir`: kasa o sürümde ve hâlâ denemede; deneme bitince
+ * sayımlar ve belgeler kalır, yalnız deneme satışları silinir
+ */
+export type DenemeUyarisi = "bekle" | "kalir";
+
+/** Denemede uygulanmış belgenin notu. `yolda`: kasa gerçek kullanımda, belgenin gerçek stok olduğu bildirimi henüz gelmedi */
+export type DenemeNotu = DenemeUyarisi | "yolda";
 
 export interface DenemeKaniti {
   /** Şubenin mağaza stoğu var mı (perakende ve `stok` özelliği açık) */
@@ -61,5 +66,5 @@ export function bildirimKaniti(bildirimler: readonly KasaBildirimi[], kayit: { k
 /** Ekrana yazılacak uyarı; gerekmiyorsa null. Bilinmeyen seviye stoğu korumayan sürüm sayılır */
 export function denemeUyarisiOf(k: DenemeKaniti): DenemeUyarisi | null {
   if (!k.stokVar || !kasaDenemede(k)) return null;
-  return k.seviye !== null && k.seviye >= STOK_KORUYAN_SEVIYE ? null : "bekle";
+  return devirSeviyesinde(k.seviye) ? "kalir" : "bekle";
 }

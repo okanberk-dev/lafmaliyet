@@ -58,6 +58,7 @@ import { stokOzetiHesapla } from "../src/lib/perakende/stok-ozeti";
 import type { FarkListesi as FarkListesiVerisi } from "../src/server/perakende/stok-belgesi";
 import { KOR_SAYIM_YASAK_ANAHTARLAR, sayimZarfiSemasi } from "../src/lib/perakende/sayim-ucu";
 import { acilisaCevirmeHatasi, acilisUyarisiGerekir, BELGE_DURUMLARI, gecis } from "../src/lib/perakende/stok-belgesi";
+import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { sayimMetinleri } from "../src/lib/perakende/sayim-metin";
 import { KASA_STOK_METNI } from "../src/lib/perakende/stok-kasa";
 import { semaKaynagi } from "./helpers/bolunmus-kaynak";
@@ -580,6 +581,10 @@ test("açılış sayımına çevirme: yalnız onaylanmamış, tam, Mağaza'daki 
   assert.equal(sayimEylemHatasi(acilisaCevirmeHatasi({ ...incelemede, egitim: true })!).kod, "acilis_olmaz");
   assert.equal(acilisaCevirmeHatasi({ ...incelemede, egitim: false }), null);
   assert.deepEqual([true, false, null].map((egitim) => acilisUyarisiGerekir({ ...incelemede, egitim })), [false, true, true]);
+  // Deneme bitince kalan sayım (kasa seviye 4'te) açılışı kapatır: uyarılır, çevrilir
+  assert.equal(acilisaCevirmeHatasi({ ...incelemede, egitim: true }, true), null);
+  assert.equal(acilisUyarisiGerekir({ ...incelemede, egitim: true }, true), true);
+  for (const h of [magazaHata.tr.belge.acilis.isaretYetki, magazaHata.tr.belge.acilis.isaretVar, magazaHata.tr.belge.acilis.isaretIlk]) assert.equal(sayimEylemHatasi(h).kod, "acilis_olmaz", h);
   // Her ret ekranda tek anlamla (sayfayı yeniden yükleyin), İngilizce mağazada Türkçe cümle yok
   for (const durum of BELGE_DURUMLARI) {
     const h = acilisaCevirmeHatasi({ ...duz, durum });
@@ -596,13 +601,14 @@ test("açılış sayımı uyarısı: iki dilde aynı içerik; sayım açarken, s
   // Sayım sayfası: yalnız yetkilide sorulur; sayılırken ve bitince aynı uyarı, onay penceresinde de
   const sayfa = read("src/app/panel/magaza/sayim/[id]/page.tsx");
   assert.match(sayfa, /beklenenGorur\(k\.me\.role\) \? acilisUyarisi\(kisi, belge\.id, k\.sube\.id\) : null/);
-  assert.equal(sayfa.match(/<AcilisUyarisi /g)?.length, 1, "tek yerde kurulur");
+  assert.equal(sayfa.match(/<AcilisUyarisi /g)?.length, 2, "çevirme ve işaretleme");
+  assert.match(sayfa, /belge\.durum === "uygulandi" && acilisIsaretlenebilir\(kisi, belge\.id, k\.sube\.id\)/);
   assert.equal(sayfa.match(/\{uyari\}/g)?.length, 2, "sayılırken ve bitmiş sayımda");
   assert.match(sayfa, /<SayimOnayPaneli [^>]*acilisDegil=\{acilisUyar !== null\}/);
   const panel = read("src/components/magaza/sayim-onay-paneli.tsx");
   assert.match(panel, /\{acilisDegil \? <Uyari ton="warn">\{sayimMetinleri\(dil\)\.acilisDegil\.uyari\}<\/Uyari> : null\}/, "onay penceresinde");
   const kart = read("src/components/magaza/acilis-uyarisi.tsx");
-  assert.match(kart, /stokSayiminiAcilisaCevir\(belgeId, surum\)/, "belgenin sürümüyle");
+  assert.match(kart, /\(isaret \? stokSayiminiAcilisIsaretle : stokSayiminiAcilisaCevir\)\(belgeId, surum\)/, "belgenin sürümüyle");
   assert.match(read("src/server/actions/stok-belgesi.ts"), /export async function stokSayiminiAcilisaCevir\([^)]*\) \{\n\s+return tutucuyla\(async \(\) => \{\n\s+const me = await requireCan\("stok\.onay", "sube"\);/);
 });
 

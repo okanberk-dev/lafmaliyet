@@ -9,6 +9,7 @@ import {
   gunlukHatasi,
   imlecYaz,
   kasaStokKey,
+  kasaStokKimlikKey,
   LISTE_DEPO_EN_COK,
   LISTE_EN_COK_BAYT,
   numuneSeviyede,
@@ -90,6 +91,19 @@ export async function noteKasaStok(db: Pick<DB, "execute">, branchId: string, se
   }
 }
 
+/**
+ * Kasanın stok kimliğinin kaydı (`kasaStokKimlikKey`): `cekim` belge listesini çektiği, `bitti` denemesini stoğu sıfırlayarak
+ * bitirdiği an. Kimlik başına en yeni an kalır; öteki kasanın kaydına dokunulmaz
+ */
+async function noteStokKimligi(db: Pick<DB, "execute">, branchId: string, kasa: string, alan: "cekim" | "bitti", an: Date): Promise<void> {
+  const iso = an.toISOString();
+  await db.execute(sql`
+    insert into integration_state (key, value) values (${kasaStokKimlikKey(branchId)}, jsonb_build_object(${kasa}::text, jsonb_build_object(${alan}::text, ${iso}::text)))
+    on conflict (key) do update set updated_at = now(),
+      value = integration_state.value || jsonb_build_object(${kasa}::text,
+        coalesce(integration_state.value -> ${kasa}::text, '{}'::jsonb) || jsonb_build_object(${alan}::text, greatest(integration_state.value -> ${kasa}::text ->> ${alan}::text, ${iso}::text)))`);
+}
+
 // ---------------------------------------------------------------- Belge listesi
 
 /** Liste yanıtındaki depo (seviye 3): `aktif: false` arşivdeki depo */
@@ -125,10 +139,11 @@ const ZARF_PAYI = 2048;
  * konuşulan seviye: 2'den küçükse `numune` nedenli çıkış, 3'ten küçükse depo transferi ve depolu belge verilmez
  * (kilitlenmez, kasa kimliği yazılmaz; sözleşme › Sürüm uyumu): kasa seviyesini yükseltince listeyi yeniden çeker ve alır.
  * Seviye 3 ve üstünde her sayfada şubenin bütün depoları (`depolar`, arşivdekiler dahil; baytı sayfanın bütçesinden
- * düşülür), adaylardan SONRA aynı işlemde okunur: verilen her belgenin deposu listededir
+ * düşülür), adaylardan SONRA aynı işlemde okunur: verilen her belgenin deposu listededir. Çeken kasanın kimliği ve anı ayrıca
+ * saklanır (`noteStokKimligi`; hatası listeyi bozmaz): denemede değişen kasa ilk çekiminde tanınır
  */
 export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnahtari | null, db: DB = getDb(), v = 1): Promise<BelgeListesi> {
-  return db.transaction(async (tx) => {
+  const liste = await db.transaction(async (tx) => {
     const [sube] = await tx
       .select({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, businessType: s.branches.businessType, features: s.branches.features })
       .from(s.branches)
@@ -199,6 +214,14 @@ export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnah
     }
     return { isaret, depolar, belgeler, acik, devam: sonraki };
   });
+  if (!devam) {
+    try {
+      await noteStokKimligi(db, subeId, kasa, "cekim", new Date());
+    } catch (e) {
+      console.error("[stok belgesi] kasanın stok kimliği yazılamadı:", gunlukHatasi(e));
+    }
+  }
+  return liste;
 }
 
 // ---------------------------------------------------------------- Stok özeti
@@ -248,6 +271,8 @@ export async function kasaOzetiYaz(
     if (g.neden === "deneme_bitti") {
       const an = deneme && deneme.an > g.an ? deneme.an : g.an;
       await yaz(true, { an, neden: "deneme_bitti", gun: null, bakiyeler: null, depoBakiyeleri: null, disarida: 0 });
+      // Özetin tek satırını sonraki deneme özeti ezer, şubenin öteki kasası da yazar; bitiş kimlik başına ayrıca durur
+      await noteStokKimligi(tx, subeId, g.kasa, "bitti", deneme?.kasaKimligi === g.kasa ? an : g.an);
       await gecmis("Kasa denemeyi bitirdi", "Deneme kipinin stok özeti silindi");
       return { tekrar: false };
     }

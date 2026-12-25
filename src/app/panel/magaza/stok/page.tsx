@@ -94,7 +94,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
           description={m.aciklama(k.sube.name)}
           actions={veri.ozet && veri.toplam > 0 ? <StokOzetiIndir key={`${suzgec}|${q}|${deneme}|${veri.yer}|${veri.bolum?.secili}`} subeId={k.sube.id} dil={k.dil} suzgec={suzgec} q={q} deneme={deneme} yer={yerSorgusu(veri.yer)} bolum={veri.bolum ? bolumSorgusu(veri.bolum.secili) : null} /> : undefined}
         />
-        {uyari ? (
+        {uyari === "bekle" ? (
           <div className="mb-4">
             <DenemeUyarisi tur={uyari} dil={k.dil} />
           </div>

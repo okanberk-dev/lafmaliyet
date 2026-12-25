@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
-import { DenemeUyarisi } from "@/components/magaza/deneme-uyarisi";
+import { DenemeUyarisi, GercekOlduNotu } from "@/components/magaza/deneme-uyarisi";
 import { EtiketDugmesi } from "@/components/magaza/etiket-penceresi";
 import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
 import { KasaSuresi } from "@/components/magaza/kasa-suresi";
@@ -18,7 +18,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { hasFeature } from "@/lib/branch-features";
-import type { DenemeUyarisi as DenemeUyariTuru } from "@/lib/perakende/deneme-uyarisi";
+import type { DenemeNotu } from "@/lib/perakende/deneme-uyarisi";
 import { fisDurumu, fisEylemleriOf, fisUygulandi, tamamlayamaz, type FisDurumu, type FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { fisYolu } from "@/lib/perakende/magaza-ekranlari";
@@ -26,7 +26,7 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { numuneSeviyede } from "@/lib/perakende/stok-kasa";
 import { can } from "@/lib/roles";
 import type { SubeDili } from "@/lib/sube-tipi";
-import { denemeUyarisiOku } from "@/server/perakende/deneme-uyarisi";
+import { denemeNotuOku } from "@/server/perakende/deneme-uyarisi";
 import { ayniBelgeNoluMalKabuller, beklenenGorur, belgeGetir, belgeninBolumleri, fisBasligi, kasaStokDestegi, type BelgeBasligi, type BelgeDetayi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
 
@@ -155,7 +155,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
   }
 
   // Tamamlanmış, iptal ya da geri çekilmiş fiş: durum, okutulan ürünler, yetkiliye eylemler
-  const [detay, kasa, denemeUyari] = await Promise.all([belgeGetir(kisi, belge.id), belge.durum === "onaylandi" ? kasaStokDestegi(k.sube.id) : null, d === "uygulandi_egitim" ? denemeUyarisiOku(k.sube) : null]);
+  const [detay, kasa, denemeUyari] = await Promise.all([belgeGetir(kisi, belge.id), belge.durum === "onaylandi" ? kasaStokDestegi(k.sube.id) : null, d === "uygulandi_egitim" ? denemeNotuOku(k.sube, belge.id) : null]);
   const eylemler = fisEylemleriOf(tur, belge.durum, k.me.role).filter((e) => e !== "tamamla");
   return (
     <DilKoku dil={k.dil}>
@@ -186,9 +186,9 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
 
 /**
  * `numuneKasaEski`: tamamlanmış numune çıkışı ve kasa numuneyi bilmiyor (S-14): liste ona vermez, kasa güncellenince alır.
- * `denemeUyari`: belge denemede uygulandı ve kasa hâlâ denemede; yeniden girmeyi değil beklemeyi söyler
+ * `denemeUyari`: belge denemede uygulandı ve kasa hâlâ denemede ya da belgeyi devrediyor; yeniden girilmeyeceğini söyler
  */
-function DurumKarti({ b, d, dil, yerel, kasa, numuneKasaEski, denemeUyari }: { b: BelgeBasligi; d: FisDurumu; dil: SubeDili; yerel: string; kasa: string; numuneKasaEski: boolean; denemeUyari: DenemeUyariTuru | null }) {
+function DurumKarti({ b, d, dil, yerel, kasa, numuneKasaEski, denemeUyari }: { b: BelgeBasligi; d: FisDurumu; dil: SubeDili; yerel: string; kasa: string; numuneKasaEski: boolean; denemeUyari: DenemeNotu | null }) {
   const fm = fisMetinleri(dil);
   const om = onayMetinleri(dil);
   const uygulandi = fisUygulandi(d);
@@ -229,6 +229,11 @@ function DurumKarti({ b, d, dil, yerel, kasa, numuneKasaEski, denemeUyari }: { b
             <span data-egitim-notu="">{fm.egitimNotu}</span>
           </Uyari>
         )
+      ) : null}
+      {b.gercekOldu ? (
+        <p className="text-sm text-ink">
+          <GercekOlduNotu iso={b.gercekOldu} yerel={yerel} dil={dil} />
+        </p>
       ) : null}
       {uygulandi ? <p className="text-sm text-ink-mute">{om.geriCekilemez}</p> : null}
     </section>

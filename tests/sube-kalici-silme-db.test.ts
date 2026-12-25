@@ -214,7 +214,7 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
       for (const m of d.matchAll(new RegExp(`\`([\\w.-]+:)\\$\\{${kimlik}\\}[\`:]`, "g"))) onekler.add(m[1]);
       for (const m of d.matchAll(new RegExp(`\\$\\{(\\w+)\\}\\$\\{${kimlik}\\}[\`:]`, "g"))) onekler.add(deger(d, m[1]) ?? "");
     }
-    for (const o of ["asilpos.kasa:", "asilpos.hazirlik:", "asilpos.ilk-personel:", "pos_kasa_surum:", "pos_menu:", "pos_kasa_stok:", "sube_fiyat_sabitleme:", "site_sales_sube:"]) assert.ok(onekler.has(o), `tarama ${o} anahtarını görmeli`);
+    for (const o of ["asilpos.kasa:", "asilpos.hazirlik:", "asilpos.ilk-personel:", "pos_kasa_surum:", "pos_menu:", "pos_kasa_stok:", "pos_kasa_stok_kimlik:", "sube_fiyat_sabitleme:", "site_sales_sube:"]) assert.ok(onekler.has(o), `tarama ${o} anahtarını görmeli`);
     onekler.delete(""); // genel yardımcının parametresi (`${prefix}${id}`): önekleri çağıranlarda
     const kapsanan = new Set(durumlar.subeDurumAnahtarlari("SUBE"));
     // Aynı kalıpta üretilen ama durum kaydı olmayan adlar: nakit planının satır kimliği, gün ve stok özeti danışma kilitleri

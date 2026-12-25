@@ -272,6 +272,9 @@ export const magazaHata = katalog("mağaza hataları", {
         cevrilemez: her(BELGE_ADLARI.durum.tr, (d) => `Sayım ${d}: açılış sayımına çevrilemez`),
         deneme: "Kasa bu sayımı deneme kipinde hesapladı: açılış sayımına çevrilemez",
         evetHayir: "Açılış sayımı evet ya da hayır olmalı",
+        isaretYetki: "Uygulanmış sayımı açılış sayımı olarak yalnız yönetici işaretler",
+        isaretVar: "Bu mağazanın açılış sayımı var",
+        isaretIlk: "Yalnız Mağaza'nın uygulanmış ilk tam sayımı açılış sayımı olarak işaretlenir",
       },
       gecis: {
         tamamlaIle: her(BELGE_ADLARI.tur.tr, (ad) => `${ad} belgesi sayım gibi bitirilmez: Tamamla ile kapanır`),
@@ -590,6 +593,9 @@ export const magazaHata = katalog("mağaza hataları", {
         cevrilemez: her(BELGE_ADLARI.durum.en, (d) => `The stock count is ${d}: it can't be made the opening count`),
         deneme: "The till worked this count out in training mode: it can't be made the opening count",
         evetHayir: "Opening count must be yes or no",
+        isaretYetki: "Only an admin can mark an applied count as the opening count",
+        isaretVar: "This store already has an opening count",
+        isaretIlk: "Only the shop floor's first applied full count can be marked as the opening count",
       },
       gecis: {
         tamamlaIle: her(BELGE_ADLARI.tur.en, (ad) => `${ad} isn't finished like a count: close it with Complete`),

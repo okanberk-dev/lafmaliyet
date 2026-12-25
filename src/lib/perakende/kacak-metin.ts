@@ -13,7 +13,7 @@ export const kacakMetin = katalog("mağazanın kaçak raporu", {
     baslik: "Kaçak raporu",
     aciklama: "Mağazanın sayımıyla kasanın beklenen stoğu arasındaki fark, şubenin para biriminde.",
     nasil:
-      "Beklenen stok kasanın kaydıdır: önceki sayım + mal kabul − satış − stok çıkışı. Sayılan bundan azsa fark kaçaktır, fazlaysa çoğu kez okutulmamış bir mal kabuldür. Değer ürünün bugünkü alış maliyetiyle; açılış sayımı ve deneme kipindeki sayım rapora girmez.",
+      "Beklenen stok kasanın kaydıdır: önceki sayım + mal kabul − satış − stok çıkışı. Sayılan bundan azsa fark kaçaktır, fazlaysa çoğu kez okutulmamış bir mal kabuldür. Değer ürünün bugünkü alış maliyetiyle; açılış sayımı ve deneme sürerken yapılan sayım rapora girmez. Deneme bitip gerçek stok olan sayım, yapıldığı ayda girer.",
     dayanak: (sube: string, ay: string, sayim: string) => `${sube} · ${ay} · ${sayim} onaylı sayım ↔ kasanın beklenen stoğu.`,
     kacak: "Kaçak (eksik çıkan)",
     kacakAlt: (n: string) => `${n} ürün`,
@@ -28,7 +28,7 @@ export const kacakMetin = katalog("mağazanın kaçak raporu", {
     stokKapali: { baslik: "Bu mağazada stok kapalı", aciklama: "Kaçak, mağazanın sayımlarından çıkar: şube ayarlarında Stok özelliği açılınca sayım yapılır ve rapor gelir." },
     sayimYok: {
       baslik: (sube: string, ay: string) => `${locativeTR(sube)} ${ay} sayımı yok`,
-      aciklama: "Kaçak, onaylanan sayımın kasanın beklenen stoğuyla farkından çıkar. Açılış sayımı ve deneme kipindeki sayım rapora girmez.",
+      aciklama: "Kaçak, onaylanan sayımın kasanın beklenen stoğuyla farkından çıkar. Açılış sayımı ve deneme sürerken yapılan sayım rapora girmez; deneme bitip gerçek stok olan sayım, yapıldığı ayda girer.",
       sayim: "Sayım",
     },
     girmeyen: {
@@ -51,7 +51,7 @@ export const kacakMetin = katalog("mağazanın kaçak raporu", {
     baslik: "Leakage report",
     aciklama: "The difference between the store's counts and the till's expected stock, in the branch's currency.",
     nasil:
-      "Expected stock is the till's record: previous count + goods received − sales − stock removals. If less was counted, the difference is leakage; if more, it is most often a goods receipt that wasn't scanned. Valued at the product's purchase cost today; the opening count and counts in training mode aren't in the report.",
+      "Expected stock is the till's record: previous count + goods received − sales − stock removals. If less was counted, the difference is leakage; if more, it is most often a goods receipt that wasn't scanned. Valued at the product's purchase cost today; the opening count and counts in training mode aren't in the report. A count that becomes real stock when the trial ends appears in the month it was made.",
     dayanak: (sube, ay, sayim) => `${sube} · ${ay} · ${cok(sayim, "approved count", "approved counts")} ↔ the till's expected stock.`,
     kacak: "Leakage (short)",
     kacakAlt: (n) => cok(n, "product", "products"),
@@ -66,7 +66,7 @@ export const kacakMetin = katalog("mağazanın kaçak raporu", {
     stokKapali: { baslik: "Stock is off in this store", aciklama: "Leakage comes from the store's counts: once Stock is turned on in the branch settings you can count, and the report fills in." },
     sayimYok: {
       baslik: (sube, ay) => `No count at ${sube} in ${ay}`,
-      aciklama: "Leakage is the difference between an approved count and the till's expected stock. The opening count and counts in training mode aren't in the report.",
+      aciklama: "Leakage is the difference between an approved count and the till's expected stock. The opening count and counts in training mode aren't in the report; a count that becomes real stock when the trial ends appears in the month it was made.",
       sayim: "Stock count",
     },
     girmeyen: {

@@ -58,6 +58,8 @@ export interface SayimMetinleri {
     baslik: string;
     aciklama: string;
   };
+  /** Açılış sayımı olmayan mağazada uygulanmış ilk tam sayım: yalnız yönetici işaretler */
+  acilisIsareti: { uyari: string; cevir: string; cevriliyor: string; baslik: string; aciklama: string };
   // Sayım ekranı
   okutmayaKapali: string;
   bolumEtiket: string;
@@ -179,6 +181,13 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
       cevriliyor: "Çevriliyor…",
       baslik: "Açılış sayımına çevrilsin mi?",
       aciklama: "Okutulanlar kalır. Kasanın stoğu bu sayımla kurulur, farkı kayıp sayılmaz; sayım sürerken dosyadan da yüklenebilir. Geri çevrilemez.",
+    },
+    acilisIsareti: {
+      uyari: "Bu mağazanın açılış sayımı yok. Bu, uygulanmış ilk tam sayım: stok bu sayımla kurulduysa açılış sayımı olarak işaretleyin.",
+      cevir: "Açılış sayımı olarak işaretle",
+      cevriliyor: "İşaretleniyor…",
+      baslik: "Açılış sayımı olarak işaretlensin mi?",
+      aciklama: "Stok ve sayılanlar değişmez. Bu sayımın farkı kayıp raporundan çıkar. Geri alınamaz.",
     },
     okutmayaKapali: "Bu sayım okutmaya kapalı: yeni okutma yazılmaz.",
     bolumEtiket: "Raf notu",
@@ -321,6 +330,13 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
       cevriliyor: "Changing…",
       baslik: "Make this the opening count?",
       aciklama: "Everything scanned stays. The till's stock is set from this count and its differences aren't treated as losses; while counting you can also load counts from a file. This can't be undone.",
+    },
+    acilisIsareti: {
+      uyari: "This store has no opening count. This is its first applied full count: if the stock was set from it, mark it as the opening count.",
+      cevir: "Mark as the opening count",
+      cevriliyor: "Marking…",
+      baslik: "Mark this as the opening count?",
+      aciklama: "Stock and counted quantities don't change. This count's differences leave the shrinkage report. This can't be undone.",
     },
     okutmayaKapali: "This count is closed: new scans aren't recorded.",
     bolumEtiket: "Shelf note",

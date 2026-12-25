@@ -148,24 +148,25 @@ const ACILISA_CEVRILEN_DURUMLAR = ["sayiliyor", "kasada", "incelemede"] as const
 
 /**
  * Sayım açılış sayımına çevrilebilir mi (belge açarkenki kuralla aynı: tam sayım, yalnız Mağaza'da): çevrilemezse nedeni, çevrilirse
- * null. Kasanın deneme kipinde hesapladığı sayım çevrilmez (sözleşme › Eğitim). Mağazada uygulanmış sayım olmaması ve yetki (`stok.onay`) veri katmanında. Tek açık sayım kuralı ayrıca bakılmaz: çevrilen
+ * null. Kasanın deneme kipinde hesapladığı sayım, deneme bitince kalmıyorsa çevrilmez (`devirli`: kasa sözleşme seviye 4'te;
+ * sözleşme › Eğitim). Mağazada uygulanmış sayım olmaması ve yetki (`stok.onay`) veri katmanında. Tek açık sayım kuralı ayrıca bakılmaz: çevrilen
  * belge şubenin açık sayımıdır, ikincisi veritabanında olamaz
  */
-export function acilisaCevirmeHatasi(b: { tur: BelgeTuru; durum: BelgeDurumu; kapsam: string | null; acilis: boolean; depoId: number | null; egitim: boolean | null }): string | null {
+export function acilisaCevirmeHatasi(b: { tur: BelgeTuru; durum: BelgeDurumu; kapsam: string | null; acilis: boolean; depoId: number | null; egitim: boolean | null }, devirli = false): string | null {
   if (b.tur !== "sayim") return magazaHata.tr.belge.acilis.yalnizSayim;
   if (b.acilis) return magazaHata.tr.belge.acilis.zaten;
   if (!(ACILISA_CEVRILEN_DURUMLAR as readonly BelgeDurumu[]).includes(b.durum)) return magazaHata.tr.belge.acilis.cevrilemez[b.durum];
   if (b.kapsam !== "tam") return ACILIS_TAM;
   if (b.depoId !== null) return ACILIS_DEPODA;
-  return b.egitim === true ? magazaHata.tr.belge.acilis.deneme : null;
+  return b.egitim === true && !devirli ? magazaHata.tr.belge.acilis.deneme : null;
 }
 
 /**
  * Açılış sayımı olmayan, onaylanmamış sayım (uygulanmış sayım yokken yetkili uyarılır); bölüm ve depo sayımı da açılışı kapatır.
- * Deneme kipinde hesaplanan sayım kapatmaz: uyarılmaz (ekranda deneme kipi uyarısı var)
+ * Deneme kipinde hesaplanan sayım, deneme bitince kalmıyorsa kapatmaz: uyarılmaz (ekranda deneme kipi uyarısı var)
  */
-export function acilisUyarisiGerekir(b: { tur: BelgeTuru; durum: BelgeDurumu; acilis: boolean; egitim: boolean | null }): boolean {
-  return b.tur === "sayim" && !b.acilis && b.egitim !== true && (ACILISA_CEVRILEN_DURUMLAR as readonly BelgeDurumu[]).includes(b.durum);
+export function acilisUyarisiGerekir(b: { tur: BelgeTuru; durum: BelgeDurumu; acilis: boolean; egitim: boolean | null }, devirli = false): boolean {
+  return b.tur === "sayim" && !b.acilis && (b.egitim !== true || devirli) && (ACILISA_CEVRILEN_DURUMLAR as readonly BelgeDurumu[]).includes(b.durum);
 }
 
 /**

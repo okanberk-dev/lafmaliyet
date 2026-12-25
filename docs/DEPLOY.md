@@ -826,6 +826,9 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
     - Kör kasa: yeni sürümün yazdığı otomatik kasa raporu notunda ürünün yeni adı geçer; geri dönülürse eski sürüm bu
       notlardaki açılış cümlesini (beklenen açılış) personelden gizlemez. Yalnız yeni sürümün yazdığı günler; ileri
       yayınla düzelir.
+  - **Mağaza stoğunun seviye 4 duyurusu** (0.158.0; migration yok): bu sürümden geriye, 0.158.0'dan önceki bir dağıtıma Instant
+    Rollback yapmayın. Önceki sürümler kasanın 4 numaralı bildirimini 400 ile reddeder, kasa da onu kalıcı ret sayıp bekletir. Duyuru
+    `STOK_SOZLESME_SEVIYESI` 3 yazılıp ileri yayınla geri alınır ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Seviye duyurusunu geri almak).
 - **Aynı anda iki canlı derleme (26 Kas 2026).** Migration bir danışma kilidi altında çalışır
   (`scripts/migrate.ts`): ikinci derleme `… Başka bir migration sürüyor (pid …); bitmesi bekleniyor, en çok 10 dk`
   yazar, öteki bitince uygulanmış migration'ları **kilidi aldıktan sonra** okur ve `✓ Veritabanı şeması güncel` der.

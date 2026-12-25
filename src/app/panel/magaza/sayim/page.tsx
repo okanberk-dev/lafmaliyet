@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
+import { GercekOlduNotu } from "@/components/magaza/deneme-uyarisi";
 import { SayimBitir } from "@/components/magaza/sayim-bitir";
 import { SayimEylemleri } from "@/components/magaza/sayim-eylemleri";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
@@ -112,6 +113,11 @@ async function Icerik() {
                     <p className="mt-0.5 text-xs text-ink-mute">
                       <Zaman iso={b.acildi} yerel={k.yerel} /> · {m.sayilanUrun(b.urun)}
                     </p>
+                    {yetkili && b.gercekOldu ? (
+                      <p className="mt-0.5 text-xs text-ink-mute">
+                        <GercekOlduNotu iso={b.gercekOldu} yerel={k.yerel} dil={k.dil} />
+                      </p>
+                    ) : null}
                   </div>
                   <ChevronRight size={18} className="shrink-0 text-ink-mute" aria-hidden="true" />
                 </Link>
