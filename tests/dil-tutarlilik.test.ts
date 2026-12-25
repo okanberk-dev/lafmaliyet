@@ -20,6 +20,7 @@ import { ratioGuide, severityInfo } from "../src/app/panel/tutarlilik/severity";
 import { tutarlilikMetin } from "../src/app/panel/tutarlilik/tutarlilik-metin";
 import { DilSaglayici } from "../src/components/dil/dil-saglayici";
 import type { BreakdownGroup, BreakdownRow } from "../src/lib/breakdown";
+import { viewChipText } from "../src/lib/branch-view";
 import { createModel } from "../src/lib/calc/engine";
 import { consistency } from "../src/lib/calc/insights";
 import type { Dil } from "../src/lib/dil";
@@ -180,6 +181,13 @@ test("şube notu: sayfa kişinin dilinde; Excel dil vermez, notu Türkçe kalır
   const cagrilar = yalinKaynak("src/app/api/export/route.ts").match(/branchPurchaseNote\([^;\n]*/g) ?? [];
   assert.ok(cagrilar.length > 0);
   for (const s of cagrilar) assert.doesNotMatch(s, /dil|"en"/);
+});
+
+test("şube görünümü çipinin bulgu notu ekranın dilinde", () => {
+  const not = (dil?: Dil) => viewChipText("tutarlilik", "sube", "Branch", dil).firmOnly ?? "";
+  assert.equal(not(), "Bulgular firmanın (şube sütunu yok): şube görünümünde yalnız sayısı, liste Tümü'de");
+  assert.match(not("en"), /Findings belong to the company/);
+  assert.deepEqual(turkce(not("en")), []);
 });
 
 test("Alınan kutusu: kişinin yazımı okunur, iki türlü okunan yazım kaydedilmez; dil değişince miktar değişmez", () => {

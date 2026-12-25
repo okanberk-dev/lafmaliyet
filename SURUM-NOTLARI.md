@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.161.0 (25 Aralık 2026)
+
+- Paneli İngilizce gören kişide Analiz & senaryo artık İngilizce: menü mühendisliği, matris, senaryo simülatörü ve bütün dökümler.
+- Tutarlılık da İngilizce: kartlar, malzeme tablosu, alım pencereleri, bulgular ve online siparişler. Yazdığınız bulgular ve notlar olduğu gibi kalır.
+- İngilizce yazan kişi senaryonun tutarını ve alınan miktarı "12,500.50" diye yazar; "12.500" gibi iki türlü okunabilen yazım hesaba girmez ve kaydedilmez, sorulur.
+- Kaçak raporu telefonda artık Türkçede de okunur: adın altındaki alış, satış ve zayi satırı alta kayar, tablo sola kaydırılınca bütün rakamlar görünür. Tablette ve bilgisayarda görünüm aynı.
+- Genel bakış'ın grafiklerindeki yüzdeler ve sabit gider dökümünde o aya özel satırların adı da İngilizce görende artık İngilizce.
+- Rakamlar iki dilde aynıdır. Paneli Türkçe kullananlarda öteki sayfalar aynı kalır; indirilen dosyalar Türkçe.
+
 ## 0.160.0 (25 Aralık 2026)
 
 - Paneli İngilizce gören kişide Gelir-gider artık baştan sona İngilizce: tablo, telefondaki ay görünümü, satırların ve hücrelerin açıklamaları, uyarılar, dökümler, tutar ve not pencereleri, online satış kartı.

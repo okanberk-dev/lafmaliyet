@@ -87,7 +87,7 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     label: "Tutarlılık",
     help: "Yalnız şube: şubenin satışı ve Z'si, reçete kullanımı, sayımı ve zayisi; alım yalnız şubeye seçilmiş faturalardan.",
     modes: SUBE_FIRMA,
-    firmOnly: "Bulgular firmanın (şube sütunu yok): şube görünümünde yalnız sayısı, liste Tümü'de",
+    firmOnly: gorunumCipEkMetin.tr.tutarlilikFirmanin,
     defaults: { admin: "sube" },
     screens: ["/panel/tutarlilik"],
   },
@@ -244,7 +244,7 @@ export function viewChipText(area: ViewArea, mode: ViewMode, branchName: string,
       : { title: ek.ortakTutarla(branchName), switchLabel: ek.yalnizNot, switchTo: "sube", firmOnly: null };
   }
   return mode === "sube"
-    ? { title: m.subeGorunumu(branchName), switchLabel: m.firmayaGec, switchTo: "firma", firmOnly: area === "odemeler" ? ek.odemelerFirmanin : area === "nakit" ? ek.nakitFirmanin : VIEW_AREAS[area].firmOnly }
+    ? { title: m.subeGorunumu(branchName), switchLabel: m.firmayaGec, switchTo: "firma", firmOnly: area === "odemeler" ? ek.odemelerFirmanin : area === "nakit" ? ek.nakitFirmanin : area === "tutarlilik" ? ek.tutarlilikFirmanin : VIEW_AREAS[area].firmOnly }
     : { title: m.firmaGeneli(branchName), switchLabel: only, switchTo: "sube", firmOnly: null };
 }
 

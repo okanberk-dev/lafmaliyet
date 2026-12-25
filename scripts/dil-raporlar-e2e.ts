@@ -110,7 +110,7 @@ async function main() {
 
   // Kayıtta yazılı adlar ve notlar çevrilmez: ekranda geçince Türkçe sayılmaz
   const adlar = await sql<{ ad: string | null }[]>`
-    SELECT name AS ad FROM users UNION SELECT name FROM branches UNION SELECT name FROM staff UNION SELECT person_name FROM shifts UNION SELECT name FROM expense_categories
+    SELECT name AS ad FROM users UNION SELECT section FROM findings UNION SELECT title FROM findings UNION SELECT regexp_split_to_table(detail, E'\\n') FROM findings UNION SELECT name FROM branches UNION SELECT name FROM staff UNION SELECT person_name FROM shifts UNION SELECT name FROM expense_categories
     UNION SELECT description FROM expense_entries UNION SELECT name FROM fixed_expenses UNION SELECT supplier FROM invoices UNION SELECT category FROM invoices UNION SELECT name FROM suppliers
     UNION SELECT store FROM cash_outs UNION SELECT description FROM cash_outs UNION SELECT name FROM products UNION SELECT name FROM ingredients UNION SELECT note FROM months UNION SELECT note FROM pnl_entries
     UNION SELECT channel FROM commission_months UNION SELECT name FROM waste_entries UNION SELECT reason FROM waste_entries UNION SELECT pos_name FROM sales_lines UNION SELECT submitted_by_name FROM cash_reports UNION SELECT name FROM count_groups UNION SELECT name FROM ingredient_categories UNION SELECT name FROM categories`;
@@ -180,7 +180,7 @@ async function main() {
     denetle(await s.waitForFunction("!/can be read two ways/.test(document.body.innerText)", undefined, { timeout: 20_000 }).then(() => true, () => false), 'senaryo "30,000" okundu');
     await cek(s, "senaryo-kutu");
     await ac("/panel/tutarlilik?tum=1");
-    const ALINAN = "main table input[id]:not([disabled]) >> nth=0";
+    const ALINAN = "main table input[aria-label*='quantity bought']:not([disabled]) >> nth=0";
     const alimlar = async () => (await sql<{ ingredient_id: number; month: string; qty: number }[]>`SELECT ingredient_id, month, qty FROM purchase_quantities ORDER BY month, ingredient_id`).map((x) => `${x.month} ${x.ingredient_id} ${Number(x.qty)}`);
     const once1 = await alimlar();
     await s.click(ALINAN);
