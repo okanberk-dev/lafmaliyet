@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { YAZILMAYAN_IZ_EN_COK, yazilmayanBul, yazilmayanCikar, yazilmayanEkle, yazilmayanVar, type BelgedekiAsil, type YazilmayanOkutma } from "../src/lib/perakende/yazilmayan-okutma";
+import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
+import { YAZILMAYAN_IZ_EN_COK, yazilmayanBul, yazilmayanCikar, yazilmayanEkle, yazilmayanVar, yazilmayanYolu, type BelgedekiAsil, type YazilmayanOkutma } from "../src/lib/perakende/yazilmayan-okutma";
 
 const AN = "2026-12-20T09:00:00.000Z";
 const SONRA = "2026-12-20T10:00:00.000Z";
@@ -75,6 +76,51 @@ test("belgeye giren okutma kayıttan çıkar: boşalan satır ve cihaz kalkar, k
   assert.deepEqual([yazilmayanVar(b), yazilmayanVar([]), yazilmayanVar(yazilmayanEkle(b, gonder([geri("g", "3", -1)]))!)], [true, false, false]);
 });
 
+test("yazılmayan düzeltmenin asılı belgede geri alınınca düzeltme bütünüyle kalkar: yeni adedi, onun düzeltmesi ve geri alması da", () => {
+  const duzelt = (k: ReturnType<typeof yazilmayanEkle>, g: string, asil: string, eski: number, n: string, adet: number, belgede: BelgedekiAsil = "yok", cihaz = "telefon-1") =>
+    yazilmayanEkle(k!, { ...gonder([geri(g, asil, -eski, belgede), okutma(n, "111", adet)], cihaz), duzeltme: true });
+  const cik = (k: ReturnType<typeof yazilmayanEkle>, girenler: string[], geriAlinanlar: string[]) => yazilmayanCikar(k!, new Set(girenler), new Set(geriAlinanlar));
+  // Belgedeki 1'in 50 yapılması yazılmadı; sonra aynı düzeltme yeni kimlikle ya da düz geri alma belgeye girdi
+  const a = duzelt([], "g1", "belge", 1, "n1", 50, "uygun")!;
+  assert.deepEqual(a[0].satirlar, [["111", null, 49]]);
+  assert.deepEqual(cik(a, ["g9", "n9"], ["belge"]), []);
+  // Zincir: 50 sonra 12 yapıldı (başka telefondan), 12 de geri alındı; ilgisiz okutma kalır
+  const b = yazilmayanEkle(duzelt(a, "g2", "n1", 50, "n2", 12, "yok", "telefon-2")!, gonder([okutma("baska", "111", 3)]))!;
+  assert.equal(b.reduce((t, c) => t + c.satirlar.reduce((n, x) => n + x[2], 0), 0), 14);
+  assert.deepEqual(cik(b, ["g9"], ["belge"])!.map((c) => [c.cihaz, c.satirlar]), [["telefon-1", [["111", null, 3]]]]);
+  const c = yazilmayanEkle(b, gonder([geri("g3", "n2", -12)]))!;
+  assert.deepEqual(cik(c, ["g9"], ["belge"])!.map((x) => [x.cihaz, x.satirlar]), [["telefon-1", [["111", null, 3]]]]);
+  // Düzeltmenin kendisi (aynı kimlikle) belgeye girdiyse sonraki düzeltmesi kayıtta kalır: belgede 50, kartta -38, gerçek 12
+  const d = cik(duzelt(a, "g2", "n1", 50, "n2", 12)!, ["g1", "n1"], ["belge"])!;
+  assert.deepEqual(d[0].satirlar, [["111", null, -38]]);
+  // Yeni adet geri alma değildir: yeniden düzeltilir ama bir kez
+  assert.equal(duzelt(duzelt(a, "g2", "n1", 50, "n2", 12)!, "g4", "n1", 50, "n4", 7), null);
+});
+
+test("kartın yol göstermesi: eksi satırın adımı belgenin türüne ve durumuna göre; açık sayımda şimdi okutulur, iptal belgede eksi için iş yok", () => {
+  const yol = (dil: "tr" | "en", tur: Parameters<typeof yazilmayanYolu>[1], durum: Parameters<typeof yazilmayanYolu>[2], adetler: number[]) => yazilmayanYolu(onayMetinleri(dil).yazilmayan, tur, durum, adetler).join(" ");
+  const eksiTr = { mal_kabul: /yeni stok çıkışıyla/, cikis: /mal kabulle/, transfer: /ters yönde/, sayim: /yeni sayımla/ };
+  const eksiEn = { mal_kabul: /new stock removal/, cikis: /goods receipt of type Correction/, transfer: /opposite direction/, sayim: /new count/ };
+  const artiEn = { mal_kabul: /new goods receipt/, cikis: /new stock removal/, transfer: /same direction/, sayim: /new count/ };
+  for (const tur of ["mal_kabul", "cikis", "transfer", "sayim"] as const) {
+    assert.match(yol("tr", tur, "onaylandi", [-5]), eksiTr[tur]);
+    assert.match(yol("en", tur, "uygulandi", [-5]), eksiEn[tur]);
+    assert.match(yol("en", tur, "uygulandi", [3]), artiEn[tur]);
+    assert.doesNotMatch(yol("en", tur, "uygulandi", [3]), /minus/i);
+    assert.equal(yazilmayanYolu(onayMetinleri("en").yazilmayan, tur, "onaylandi", [3, -5]).length, 2);
+    // Stoğa girmemiş belge: fazlası da yok
+    for (const durum of ["iptal", "geri_cekildi"] as const) {
+      assert.match(yol("tr", tur, durum, [-5]), /bir şey yapmayın/);
+      assert.match(yol("en", tur, durum, [-5]), /nothing to do/);
+    }
+  }
+  assert.doesNotMatch(yol("en", "mal_kabul", "onaylandi", [-5]), /goods receipt/, "yalnız eksi varken mal kabul önerilmez");
+  assert.match(yol("en", "sayim", "sayiliyor", [7]), /open again.*scan/);
+  assert.match(yol("tr", "sayim", "sayiliyor", [7, -2]), /yeniden açık.*okutun.*geri alın/);
+  for (const durum of ["kasada", "incelemede"] as const) assert.match(yol("en", "sayim", durum, [7]), new RegExp(onayMetinleri("en").saymayaDevam));
+  assert.match(yol("tr", "sayim", "kasada", [-7]), new RegExp(onayMetinleri("tr").saymayaDevam));
+});
+
 test("rastgele geçmiş: belgede ve kayıtta duranların toplamı, belge hiç kapanmasaydı yazılacak toplama eşittir", () => {
   let tohum = 7;
   const rast = (n: number) => (tohum = (tohum * 48271) % 2147483647) % n;
@@ -110,4 +156,70 @@ test("rastgele geçmiş: belgede ve kayıtta duranların toplamı, belge hiç ka
     const kayittaki = kayit!.reduce((t, c) => t + c.satirlar.reduce((n, x) => n + x[2], 0), 0);
     assert.equal(topla(belge) + kayittaki, topla(gercek), `geçmiş ${tur}`);
   }
+});
+
+test("rastgele geçmiş, adet düzeltmesiyle: aynı okutmanın belgeye giren son işlemi, yazılmamış öncekinin ve ona bağlı olanların yerine geçer", () => {
+  let tohum = 11;
+  const rast = (n: number) => (tohum = (tohum * 48271) % 2147483647) % n;
+  type O = { id: string; adet: number; asil?: string; yerine?: string };
+  let gecersiz = 0;
+  for (let tur = 0; tur < 400; tur++) {
+    const belge = new Map<string, O>();
+    // Belgeye girsin girmesin geçerli sayılan bütün işlemler
+    const gercek = new Map<string, O>();
+    let kayit: ReturnType<typeof yazilmayanEkle> = [];
+    const okutulan: O[] = [];
+    const geriAlan = (m: Map<string, O>, id: string) => [...m.values()].find((x) => x.asil === id);
+    const kaldir = (id: string) => {
+      for (const x of [...gercek.values()]) {
+        if (!gercek.has(x.id) || belge.has(x.id) || (x.asil !== id && x.yerine !== id)) continue;
+        gercek.delete(x.id);
+        kaldir(x.id);
+      }
+    };
+    for (let i = 0; i < 25; i++) {
+      const acik = rast(2) === 1;
+      const zar = rast(5);
+      const asil = okutulan.length ? okutulan[rast(okutulan.length)] : undefined;
+      if (zar < 2 || !asil) {
+        const o: O = { id: `o${i}`, adet: 1 + rast(9) };
+        okutulan.push(o);
+        gercek.set(o.id, o);
+        if (acik) belge.set(o.id, o);
+        else kayit = yazilmayanEkle(kayit!, gonder([okutma(o.id, "111", o.adet)], `tel-${rast(2)}`)) ?? kayit;
+        continue;
+      }
+      if (zar === 2 && !belge.has(asil.id) && gercek.has(asil.id) && acik && !asil.yerine) {
+        // Yanıtı kaybolan okutma yeniden geldi, belgeye girdi
+        belge.set(asil.id, asil);
+        kayit = yazilmayanCikar(kayit!, new Set([asil.id])) ?? kayit;
+        continue;
+      }
+      // Düz geri alma ya da düzeltme
+      const g: O = { id: `g${i}`, adet: -asil.adet, asil: asil.id };
+      const yeni: O | null = zar === 3 ? null : { id: `n${i}`, adet: 1 + rast(9), yerine: asil.id };
+      const belgede = belge.has(asil.id);
+      const uygun = belgede && !geriAlan(belge, asil.id);
+      if (acik && belgede) {
+        if (!uygun) continue;
+        if (geriAlan(gercek, asil.id)) gecersiz++;
+        kaldir(asil.id);
+        for (const x of yeni ? [g, yeni] : [g]) {
+          belge.set(x.id, x);
+          gercek.set(x.id, x);
+        }
+        kayit = yazilmayanCikar(kayit!, new Set([g.id, ...(yeni ? [yeni.id] : [])]), new Set([asil.id])) ?? kayit;
+      } else {
+        if (gercek.has(asil.id) && !geriAlan(gercek, asil.id)) for (const x of [g, yeni]) if (x) gercek.set(x.id, x);
+        const durum: BelgedekiAsil = !belgede ? "yok" : uygun ? "uygun" : "uymaz";
+        if (yeni && !belgede && !yazilmayanBul(kayit!, asil.id)) continue;
+        kayit = yazilmayanEkle(kayit!, { ...gonder([geri(g.id, asil.id, g.adet, durum), ...(yeni ? [okutma(yeni.id, "111", yeni.adet)] : [])], `tel-${rast(2)}`), duzeltme: !!yeni }) ?? kayit;
+      }
+      if (yeni && gercek.has(yeni.id)) okutulan.push(yeni);
+    }
+    const topla = (m: Map<string, O>) => [...m.values()].reduce((t, x) => t + x.adet, 0);
+    const kayittaki = kayit!.reduce((t, c) => t + c.satirlar.reduce((n, x) => n + x[2], 0), 0);
+    assert.equal(topla(belge) + kayittaki, topla(gercek), `geçmiş ${tur}`);
+  }
+  assert.ok(gecersiz > 50, `yerine geçen işlem denendi (${gecersiz})`);
 });

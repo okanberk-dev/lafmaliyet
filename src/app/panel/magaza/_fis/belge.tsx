@@ -185,7 +185,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
           </div>
         ) : null}
         {eylemler.length ? <FisEylemleri tur={tur} belgeId={belge.id} surum={belge.surum} durum={belge.durum} dil={k.dil} /> : null}
-        {yazilmayan ? <YazilmayanOkutmalar cihazlar={yazilmayan} tur={tur} dil={k.dil} yerel={k.yerel} /> : null}
+        {yazilmayan ? <YazilmayanOkutmalar cihazlar={yazilmayan} tur={tur} durum={belge.durum} dil={k.dil} yerel={k.yerel} /> : null}
         <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} iptal={belge.durum === "iptal"} urunEkle={belge.durum !== "iptal" && can(k.me.role, "katalog.yonet")} />
       </div>
     </DilKoku>

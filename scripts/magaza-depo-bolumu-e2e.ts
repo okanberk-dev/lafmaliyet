@@ -552,19 +552,56 @@ async function main() {
         const uyari = await metinOf(s, "[data-kaynaga-bak]");
         denetle(/Check the source/.test(uyari) && !/\d/.test(uyari) && !(await varMi(s, "[data-kaynak-uyarisi]")), "personelin kaynak uyarısında sayı yok");
       } else denetle((await metinOf(s, "[data-kaynak-uyarisi]")).includes(URUNLER[0]) && !(await varMi(s, "[data-kaynaga-bak]")), "yetkili kaynakta fazlası olan ürünü görür");
-      // Bölüm sorusu uzun listenin üstünde; düğmenin kapalı olma nedeni kaydırmadan görünür
+      // Pencere açılınca kaynak uyarısının cümlesi de düğmenin kapalı olma nedeni de kaydırmadan görünür
       const yerler = () => s.evaluate(() => {
-        const [soru, liste, neden, dugme] = ["[data-bolum-sorulari]", "[data-kaynak-uyarisi]", "[data-bolum-yanit-bekleyen]", "[data-tamamla-onay]"].map((x) => document.querySelector(`dialog[open] ${x}`)?.getBoundingClientRect());
-        return { sira: !soru || !liste || soru.bottom <= liste.top, neden: !!neden && !!dugme && neden.bottom <= dugme.top && neden.top >= 0 && dugme.bottom <= innerHeight };
+        const [cumle, neden, dugme] = ["[data-kaynak-uyarisi-cumlesi], dialog[open] [data-kaynaga-bak]", "[data-bolum-yanit-bekleyen]", "[data-tamamla-onay]"].map((x) => document.querySelector(`dialog[open] ${x}`)?.getBoundingClientRect());
+        return { uyari: !!cumle && !!neden && cumle.height > 0 && cumle.top >= 0 && cumle.bottom <= neden.top, neden: !!neden && !!dugme && neden.bottom <= dugme.top && neden.top >= 0 && dugme.bottom <= innerHeight };
       });
       // Alttan açılan pencere yerine oturunca
       await bekle(async () => (await yerler()).neden, 5_000, "pencere").catch(() => {});
       const gorunur = await yerler();
-      denetle(gorunur.sira && gorunur.neden, `${kim}: soru listenin üstünde, neden düğmenin yanında (${JSON.stringify(gorunur)})`);
+      denetle(gorunur.uyari && gorunur.neden, `${kim}: uyarı ve neden kaydırmadan görünür (${JSON.stringify(gorunur)})`);
       await duzen(s, `Transferi tamamla, ${kim}, 320 px`, "dialog[open]");
       await ekran(s, `transfer-tamamla-${kim}-320`);
+      if (kim === "yetkili") {
+        denetle(!(await gorunurMu(s, "[data-kaynak-urunleri] li")), "ürün listesi katlı açılır");
+        await s.click("[data-kaynak-urunleri] summary");
+        denetle(await s.isVisible("[data-kaynak-urunleri] li"), "dokununca ürünler görünür");
+        await s.click("[data-kaynak-urunleri] summary");
+      }
+      // Son soru yanıtlanınca başka telefon hâlâ okutuyor olabilir: düğme kapalı, nedeni altbilgide, dokununca kutuya gider
+      await s.click("[data-bolum-bilmiyorum]");
+      const kapaliMi = () => s.evaluate(() => (document.querySelector("dialog[open] [data-tamamla-onay]") as HTMLButtonElement).disabled);
+      denetle((await kapaliMi()) && (await gorunurMu(s, "[data-gec-kalan-bekleyen]")), `${kim}: onay kutusu işaretlenmeden düğmenin nedeni yazar`);
+      await duzen(s, `Onay bekleyen Tamamla, ${kim}, 320 px`, "dialog[open]");
+      await s.click("[data-gec-kalan-bekleyen]");
+      denetle(await gorunurMu(s, "[data-gec-kalan-onay]"), `${kim}: neden, onay kutusuna götürür`);
+      await ekran(s, `transfer-onay-kutusu-${kim}-320`);
+      await s.click("[data-gec-kalan-onay]");
+      denetle(!(await kapaliMi()) && !(await varMi(s, "[data-gec-kalan-bekleyen]")), `${kim}: işaretlenince düğme açılır`);
     }
     await b.belgeyiIptalEt(mudurKisi, fazla, "Wrong document");
+    // Onaylanınca gelen okutma yazılmadı, sonra sayım yeniden açıldı: yetkili okutma ekranında da görür, personel görmez
+    const yeniden = (await b.belgeAc(mudurKisi, SUBE, { tur: "sayim", kapsam: "tam", depo: v.depo })).id;
+    await yolla(yeniden, 1, null);
+    const bitti = await b.sayimiBitir(mudurKisi, yeniden);
+    await b.kasaSonucuYaz(SUBE, { belge: yeniden, surum: bitti.surum, kasa: KASA, egitim: false, satirlar: [[v.urun[0], 1, 0, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 });
+    const onayli = await b.sayimiOnayla(mudurKisi, yeniden, { sayilmayanlar: "degistirme" });
+    await yolla(yeniden, 7, null).catch(() => null);
+    await b.kasaDurumuYaz(SUBE, { belge: yeniden, surum: onayli.surum, kasa: KASA, neden: "yeniden_hesap" });
+    await b.saymayaDevam(mudurKisi, yeniden);
+    await mt.s.goto(`${BASE}${SAYIM}/${yeniden}`, { waitUntil: "networkidle" });
+    await hazir(mt.s);
+    const acikKart = await metinOf(mt.s, "[data-yazilmayan-okutmalar]");
+    denetle(/The count is open again/.test(acikKart) && acikKart.includes(URUNLER[0]) && /7$/.test(acikKart), `açık sayımda kart ("${acikKart.slice(0, 160)}")`);
+    await mt.s.click("[data-yazilmayan-okutmalar] summary");
+    denetle(await mt.s.isVisible("[data-yazilmayan-cihaz]"), "liste dokununca açılır");
+    await duzen(mt.s, "Açık sayımda yazılmayan okutmalar 320 px", "[data-yazilmayan-okutmalar]");
+    await ekran(mt.s, "yazilmayan-acik-sayim-320");
+    await p.s.goto(`${BASE}${SAYIM}/${yeniden}`, { waitUntil: "networkidle" });
+    await hazir(p.s);
+    denetle(!(await varMi(p.s, "[data-yazilmayan-okutmalar]")), "personelin okutma ekranında kart yok");
+    await b.belgeyiIptalEt(mudurKisi, yeniden, "Wrong document");
     await mt.baglam.close();
 
     console.log("7. Depo sayımı");

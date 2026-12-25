@@ -16,6 +16,7 @@
 
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
@@ -241,6 +242,51 @@ describe("mağaza stok belgesinin korumaları, veritabanında", { skip: !SERVER_
     // Belgeye giren son okutmayla kayıt bütünüyle kalkar
     assert.equal((await gonder(c.id, [kalan])).yazilan, 1);
     assert.deepEqual(await kart(c.id), [{ cihaz: TEL, satirlar: [["8680000000020", -2]] }], "geri alması yazılmadı");
+    await b.belgeyiIptalEt(kisi.mudur, c.id, "Test bitti", db);
+  });
+
+  test("yazılmayan düzeltme: sayım yeniden açılınca aynı düzeltme ya da düz geri alma belgeye girerse kartta bir şey kalmaz", async () => {
+    for (const sonraki of ["düzeltme", "geri alma"] as const) {
+      const c = await b.belgeAc(kisi.personel, "nairobi", { tur: "sayim", kapsam: "tam" }, db);
+      const bir = olay({ barkod: "8680000000013" });
+      await gonder(c.id, [bir]);
+      const bit = await b.sayimiBitir(kisi.personel, c.id, db);
+      await b.kasaSonucuYaz("nairobi", { belge: c.id, surum: bit.surum, kasa: KASA, egitim: false, satirlar: [[urun.bej, 1, 0, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 }, db);
+      const onay = await b.sayimiOnayla(kisi.mudur, c.id, { sayilmayanlar: "degistirme" }, db);
+      const elli = duzeltme(bir.id, 50);
+      await red(b.adetDuzelt(kisi.personel, c.id, elli, db), BELGE_KAPALI);
+      assert.deepEqual(await kart(c.id), [{ cihaz: TEL, satirlar: [["8680000000013", 49]] }]);
+      // Yazılmayan yeni adet de düzeltildi: ona bağlı olan da birlikte kalkar
+      if (sonraki === "geri alma") await red(b.adetDuzelt(kisi.personel, c.id, duzeltme(elli.yeniOlayId!, 12), db), BELGE_KAPALI);
+      await b.kasaDurumuYaz("nairobi", { belge: c.id, surum: onay.surum, kasa: KASA, neden: "yeniden_hesap" }, db);
+      if (sonraki === "düzeltme") await b.adetDuzelt(kisi.personel, c.id, duzeltme(bir.id, 50), db);
+      else assert.equal((await gonder(c.id, [olay({ barkod: "8680000000013", adet: -1, geriAlinan: bir.id })])).yazilan, 1);
+      const [t] = await db.select({ adet: sql<number>`sum(${s.magazaStokOkutmalari.adet})::int` }).from(s.magazaStokOkutmalari).where(eq(s.magazaStokOkutmalari.belgeId, c.id));
+      assert.equal(t.adet, sonraki === "düzeltme" ? 50 : 0, sonraki);
+      assert.deepEqual(await kart(c.id), [], sonraki);
+      assert.ok(!("yazilmayan" in (await belgeOku(c.id)).kasaBildirimleri), "boş kayıt kalmaz");
+      await b.belgeyiIptalEt(kisi.mudur, c.id, "Test bitti", db);
+    }
+  });
+
+  test("yeniden açılan sayımda da yetkili yazılmayan okutmaları görür: listedeki işaretin sayfada karşılığı vardır", async () => {
+    const c = await b.belgeAc(kisi.personel, "nairobi", { tur: "sayim", kapsam: "tam" }, db);
+    await gonder(c.id, [olay({ barkod: "8680000000013" })]);
+    const bit = await b.sayimiBitir(kisi.personel, c.id, db);
+    await b.kasaSonucuYaz("nairobi", { belge: c.id, surum: bit.surum, kasa: KASA, egitim: false, satirlar: [[urun.bej, 1, 0, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 }, db);
+    const onay = await b.sayimiOnayla(kisi.mudur, c.id, { sayilmayanlar: "degistirme" }, db);
+    await red(gonder(c.id, [olay({ barkod: "8680000000020", adet: 7 })]), BELGE_KAPALI);
+    await b.kasaDurumuYaz("nairobi", { belge: c.id, surum: onay.surum, kasa: KASA, neden: "yeniden_hesap" }, db);
+    assert.equal((await b.saymayaDevam(kisi.mudur, c.id, db)).durum, "sayiliyor");
+    const satir = (await b.belgeleriListele(kisi.mudur, "nairobi", { tur: "sayim" }, db)).belgeler.find((x) => x.id === c.id);
+    assert.equal(satir?.yazilmayanVar, true);
+    assert.deepEqual(await kart(c.id), [{ cihaz: TEL, satirlar: [["8680000000020", 7]] }]);
+    await red(b.yazilmayanOkutmalar(kisi.personel, c.id, "nairobi", db), b.STOK_ONAY_YOK);
+    // Sayılıyor dalı okutma ekranıyla erken döner: kart orada da çizilir, yalnız yetkiliye okunur
+    const sayfa = readFileSync("src/app/panel/magaza/sayim/[id]/page.tsx", "utf8");
+    const sayilirken = sayfa.slice(sayfa.indexOf('if (belge.durum === "sayiliyor"'), sayfa.indexOf("// Bitmiş sayım"));
+    assert.match(sayilirken, /<YazilmayanOkutmalar /);
+    assert.match(sayilirken, /beklenenGorur\(k\.me\.role\) \? yazilmayanOkutmalar\(/);
     await b.belgeyiIptalEt(kisi.mudur, c.id, "Test bitti", db);
   });
 

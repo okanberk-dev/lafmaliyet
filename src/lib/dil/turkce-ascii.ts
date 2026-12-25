@@ -212,30 +212,30 @@ tablette tablo tabloda tablodaki tablodan tablolar tablosu tablosuna tablosunda 
 tablosunun tablosuyla tabloyu tadilat tahakkuk tahmin tahminden tahmindir tahmine tahmini tahminidir tahminin
 tahminine tahmininin tahminle tahminler tahsil tahsilat tahsilata tahsilatlar tahsilattan taki takim takini
 takip takiyle taksit takvim takvimde takvimdir takvimi talebi talep tam tamam tamamen tamamla tamamlamadan
-tamamlanabilir tamamlanamaz tamamlanan tamamlananlar tamamlanmaz tamamlanmazsa tamamlar tamamlayabilirsiniz
-tamamlayan tamir tane tanesi tanesinin tara taraf tarafta taramadan taranmaz tarar tarif tarifesi tarih tarihe
-tarihi tarihinde tarihinden tarihine tarihini tarihiyle tarihler tarihleri tarihleriyle tarihli tarihte
-tarihten taslak taslakta taslaktan tatil tazelenir te tedarik tek teki teknik tekrar tekrarlar tekstili telefon
-telefona telefonda telefondaki telefondan telefonla telefonlar telefonu telefonum telefonun telefonuna
-telefonunda telefonunuz telefonunuza telefonunuzda telefonunuzdaki telefonunuzu tem tema temaya temizle
-temizlendi temizlenince temizlenmesini temizlensin temizler temizleyin temizleyince temizlik temkinli temposu
-tempoyla tercih terminaliyle termometreyi termostat ters teslim teslimat teslimde teslimden teslime teslimi
-teslimleri tipi tire tireden toplam toplama toplamda toplamdaki toplamdan toplamlar toplamlara toplu transferde
-transfere transferi transferin transferine transferiyle transferle tur turuncu tut tutacak tutar tutara tutarda
-tutardaki tutardan tutarla tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa tuttu tutturan tutulmadan
-tutulmaz tutulur tutuluyor tutun tutup tutuyor ucu ucuz ucuza un una unda undan unki unun unutma unuttum
-unutulan unvan urun uyan uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar uygulamaya
-uygulamayla uygulamaz uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz uygular uygun uyku uykuya
-uymuyor uyumaz uyumlu uyumsuz uyumu uyumunu uyuyor uzak uzakta uzaktaki uzaktan uzar uzat uzatma uzun uzunsa
-vade vadeden vadeli vadesi vadesinde vadesinden vadesiz vadeyi vakti var vardiya vardiyadaki vardiyalar
-vardiyalardan vardiyaya varken varsa ve ver verdi verdim verdiyseniz veren veresiye vergi vergiler vergisi
-vergisiyle veri verildi verildiyse verilecek verilemez verilen veriler verilerinizi verilir veriliyor verilmedi
-verilmeyi verilmez verilmiyor verilsin verin verince verinin verip verir veririm verirken verisi verisine
-verisini veriyi veriyle vermeden vermedi vermek vermesini vermezseniz vermiyor veya vitrinde webde webin wi ya
-yan yana yanda yandan yap yapabilir yapabilirsin yapabilirsiniz yapacak yapamaz yapan yapana yapar yaparken
-yaparsam yapay yapma yapmak yapmam yapmaz yapsa yasal yatak yatay yaz yazabilir yazabilirsiniz yazamaz yazan
-yazar yazarak yazarkasa yazarkasada yazarkasadan yazarken yazma yazmadan yazmak yazmamak yazmaya yazmaz ye
-yedek yedekle yedekler yedekleri yedekte yedekten yemek yeni yeniden yenile yenileme yenilemeniz yenilemeyi
+tamamlamak tamamlanabilir tamamlanamaz tamamlanan tamamlananlar tamamlanmaz tamamlanmazsa tamamlar
+tamamlayabilirsiniz tamamlayan tamir tane tanesi tanesinin tara taraf tarafta taramadan taranmaz tarar tarif
+tarifesi tarih tarihe tarihi tarihinde tarihinden tarihine tarihini tarihiyle tarihler tarihleri tarihleriyle
+tarihli tarihte tarihten taslak taslakta taslaktan tatil tazelenir te tedarik tek teki teknik tekrar tekrarlar
+tekstili telefon telefona telefonda telefondaki telefondan telefonla telefonlar telefonu telefonum telefonun
+telefonuna telefonunda telefonunuz telefonunuza telefonunuzda telefonunuzdaki telefonunuzu tem tema temaya
+temizle temizlendi temizlenince temizlenmesini temizlensin temizler temizleyin temizleyince temizlik temkinli
+temposu tempoyla tercih terminaliyle termometreyi termostat ters teslim teslimat teslimde teslimden teslime
+teslimi teslimleri tipi tire tireden toplam toplama toplamda toplamdaki toplamdan toplamlar toplamlara toplu
+transferde transfere transferi transferin transferine transferiyle transferle tur turuncu tut tutacak tutar
+tutara tutarda tutardaki tutardan tutarla tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa tuttu
+tutturan tutulmadan tutulmaz tutulur tutuluyor tutun tutup tutuyor ucu ucuz ucuza un una unda undan unki unun
+unutma unuttum unutulan unvan urun uyan uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar
+uygulamaya uygulamayla uygulamaz uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz uygular uygun
+uyku uykuya uymuyor uyumaz uyumlu uyumsuz uyumu uyumunu uyuyor uzak uzakta uzaktaki uzaktan uzar uzat uzatma
+uzun uzunsa vade vadeden vadeli vadesi vadesinde vadesinden vadesiz vadeyi vakti var vardiya vardiyadaki
+vardiyalar vardiyalardan vardiyaya varken varsa ve ver verdi verdim verdiyseniz veren veresiye vergi vergiler
+vergisi vergisiyle veri verildi verildiyse verilecek verilemez verilen veriler verilerinizi verilir veriliyor
+verilmedi verilmeyi verilmez verilmiyor verilsin verin verince verinin verip verir veririm verirken verisi
+verisine verisini veriyi veriyle vermeden vermedi vermek vermesini vermezseniz vermiyor veya vitrinde webde
+webin wi ya yan yana yanda yandan yap yapabilir yapabilirsin yapabilirsiniz yapacak yapamaz yapan yapana yapar
+yaparken yaparsam yapay yapma yapmak yapmam yapmaz yapsa yasal yatak yatay yaz yazabilir yazabilirsiniz yazamaz
+yazan yazar yazarak yazarkasa yazarkasada yazarkasadan yazarken yazma yazmadan yazmak yazmamak yazmaya yazmaz
+ye yedek yedekle yedekler yedekleri yedekte yedekten yemek yeni yeniden yenile yenileme yenilemeniz yenilemeyi
 yenilendi yenilenecek yenilenemedi yenilenen yenilenince yenilenir yenileniyor yenilenmeli yeniler yenilerini
 yenileyebilirsiniz yenileyin yenileyince yenileyip yenisi yenisini yenisiyle yer yerde yerden yere yerel
 yerelde yerelse yeri yerin yerinde yerine yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki yetkiler

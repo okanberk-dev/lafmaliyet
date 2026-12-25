@@ -10,6 +10,8 @@
 
 import type { YazilmayanCihaz } from "@/server/db/schema/perakende";
 
+import type { BelgeDurumu, BelgeTuru } from "./stok-belgesi";
+
 /** Cihaz başına hatırlanan okutma izi: bir gönderim en çok 200 okutmadır, yeniden deneyen cihaz son gönderimini yollar */
 export const YAZILMAYAN_IZ_EN_COK = 1000;
 
@@ -43,6 +45,8 @@ type Iz = YazilmayanCihaz["izler"][number];
 
 /** Satırın anahtarı: barkod, yoksa ürün */
 const anahtarOf = (barkod: string | null, urunId: number | null) => (barkod !== null ? `b${barkod}` : `u${urunId ?? ""}`);
+/** Geri almanın izi: adedi eksidir (dördüncü alan düzeltmenin yeni adedinde de doludur) */
+const geriAlmaMi = (x: Iz) => x[3] !== undefined && x[2] < 0;
 const kopya = (c: YazilmayanCihaz): YazilmayanCihaz => ({ ...c, satirlar: c.satirlar.map((x): Satir => [...x]), izler: [...c.izler] });
 
 /** Kayıttaki okutma (bütün cihazlarda); yoksa null */
@@ -67,6 +71,8 @@ export function yazilmayanEkle(onceki: readonly YazilmayanCihaz[] | undefined, g
   };
   for (const c of cihazlar) for (const x of c.izler) ekle(c, x);
   const satirNo = new Map(bu.satirlar.map((x, i) => [anahtarOf(x[0], x[1]), i]));
+  // Düzeltmenin yeni adedi düzelttiği okutmanın izini taşır: o okutma sonradan belgede geri alınırsa ikisi birlikte kalkar
+  const duzeltilen = gonderim.duzeltme ? gonderim.okutmalar.find((o) => o.asil)?.asil?.iz : undefined;
   let yeni = false;
   for (const o of gonderim.okutmalar) {
     if (izler.has(o.iz)) continue;
@@ -74,7 +80,7 @@ export function yazilmayanEkle(onceki: readonly YazilmayanCihaz[] | undefined, g
     let no: number | undefined;
     if (o.asil) {
       const kayitta = izler.get(o.asil.iz);
-      const uygun = !geriAlinan.has(o.asil.iz) && (kayitta ? kayitta.x[3] === undefined && o.adet === -kayitta.x[2] : o.asil.belgede === "uygun");
+      const uygun = !geriAlinan.has(o.asil.iz) && (kayitta ? !geriAlmaMi(kayitta.x) && o.adet === -kayitta.x[2] : o.asil.belgede === "uygun");
       if (!uygun) {
         // Asıl okutma hiçbir yerde yoksa geri alınacak adet de yoktur; düzeltmenin yeni adedi yine sayılır
         if (gonderim.duzeltme && (kayitta || o.asil.belgede !== "yok" || geriAlinan.has(o.asil.iz))) break;
@@ -97,7 +103,8 @@ export function yazilmayanEkle(onceki: readonly YazilmayanCihaz[] | undefined, g
     const satir = c.satirlar[no];
     satir[1] ??= o.urunId;
     satir[2] += o.adet;
-    const x: Iz = o.asil ? [o.iz, no, o.adet, o.asil.iz] : [o.iz, no, o.adet];
+    const asil = o.asil?.iz ?? duzeltilen;
+    const x: Iz = asil !== undefined ? [o.iz, no, o.adet, asil] : [o.iz, no, o.adet];
     c.izler.push(x);
     ekle(c, x);
     c.an = gonderim.an;
@@ -112,10 +119,17 @@ export function yazilmayanEkle(onceki: readonly YazilmayanCihaz[] | undefined, g
 
 /**
  * Sonradan belgeye giren okutmaları kayıttan düşer; boşalan satır ve cihaz kalkar. Kayıtta hiçbiri yoksa null. `geriAlinanlar`:
- * belgede şimdi geri alınan okutmalar; kayıtta duran geri almaları da düşer, aynı okutma iki kez geri alınmış sayılmaz
+ * belgede şimdi geri alınan okutmalar. Aynı okutma iki kez geri alınmış ya da düzeltilmiş sayılmaz: kayıtta duran geri alması,
+ * düzeltmesinin yeni adedi ve o adedin sonraki geri alması ile düzeltmesi de düşer. Kendisi belgeye giren düzeltmenin
+ * sonrakileri kayıtta kalır
  */
 export function yazilmayanCikar(onceki: readonly YazilmayanCihaz[] | undefined, girenler: ReadonlySet<string>, geriAlinanlar: ReadonlySet<string> = new Set()): YazilmayanCihaz[] | null {
-  const cikar = (x: Iz) => girenler.has(x[0]) || (x[3] !== undefined && geriAlinanlar.has(x[3]));
+  const dusen = new Set(geriAlinanlar);
+  for (let once = -1; once !== dusen.size; ) {
+    once = dusen.size;
+    for (const c of onceki ?? []) for (const x of c.izler) if (x[3] !== undefined && dusen.has(x[3]) && !girenler.has(x[0])) dusen.add(x[0]);
+  }
+  const cikar = (x: Iz) => girenler.has(x[0]) || (x[3] !== undefined && dusen.has(x[3]));
   if (!onceki?.some((c) => c.izler.some(cikar))) return null;
   return onceki
     .map((eski) => {
@@ -139,4 +153,28 @@ export function yazilmayanCikar(onceki: readonly YazilmayanCihaz[] | undefined, 
 /** Yetkiliye gösterilecek bir şey var mı: toplamı sıfırdan farklı satır */
 export function yazilmayanVar(kayit: readonly YazilmayanCihaz[] | undefined): boolean {
   return !!kayit?.some((c) => c.satirlar.some((x) => x[2] !== 0));
+}
+
+/** Kartın yol gösteren cümleleri (src/lib/perakende/sayim-onay-metin.ts › yazilmayan) */
+export interface YazilmayanYolMetni {
+  /** Artı satırlar: belgenin türüne göre ne yapılacağı */
+  yapilacak: Record<BelgeTuru, string>;
+  /** Eksi satırlar: belgede fazla duran nasıl düzeltilir */
+  eksi: Record<BelgeTuru, string>;
+  /** Yeniden okutmaya açılmış sayım */
+  sayimAcik: { yapilacak: string; eksi: string };
+  /** Kasada ya da incelemede bekleyen sayım: onaydan önce yeniden açılabilir */
+  sayimOnaysiz: { yapilacak: string; eksi: string };
+  /** İptal edilen ya da geri çekilen belgenin eksi satırı: belge stoğa girmedi */
+  eksiEtkisiz: string;
+}
+
+/** Kartta ne yapılacağı: yalnız kartta olan satırların (artı, eksi) cümlesi, belgenin türüne ve durumuna göre */
+export function yazilmayanYolu(m: YazilmayanYolMetni, tur: BelgeTuru, durum: BelgeDurumu, adetler: readonly number[]): string[] {
+  const etkisiz = durum === "iptal" || durum === "geri_cekildi";
+  const sayim = tur !== "sayim" ? null : durum === "sayiliyor" ? m.sayimAcik : durum === "kasada" || durum === "incelemede" ? m.sayimOnaysiz : null;
+  return [
+    ...(adetler.some((x) => x > 0) ? [sayim?.yapilacak ?? m.yapilacak[tur]] : []),
+    ...(adetler.some((x) => x < 0) ? [etkisiz ? m.eksiEtkisiz : (sayim?.eksi ?? m.eksi[tur])] : []),
+  ];
 }

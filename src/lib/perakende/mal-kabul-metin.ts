@@ -119,6 +119,8 @@ export interface FisMetinleri {
   /** Pencerede gönderilmemiş okutma varken: tamamlanınca yazılmaz (sayımın "geç gelen yazılır" notunun yerine) */
   gecKalanNotu: string;
   gecKalanOnay: string;
+  /** Altbilgide, kutu işaretlenmediği için Tamamla kapalıyken (dokununca kutuya gider) */
+  gecKalanOnayBekliyor: string;
   /** Eğitimde uygulanan belgenin notu (durum kartı) */
   egitimNotu: string;
   // İç depolar (yer seçimi yalnız İç depolar açık, kasa depoları biliyor ve en az bir depo varken)
@@ -133,6 +135,8 @@ export interface FisMetinleri {
   depolaraGit: string;
   /** Tamamla penceresi (yalnız yetkili): kaynakta kasanın son bildirdiğinden fazlası aktarılıyor; engel değil */
   kaynakUyarisi: (n: number, an: string) => string;
+  /** Uyarının altındaki katlı ürün listesi */
+  kaynakUrunleri: (n: number) => string;
   kaynakUyarisiSatiri: (aktarilan: number, bilinen: number) => string;
   /** Aynı uyarının personele gideni: ürün, sayı ve miktar yok (kör sayım) */
   kaynagaBak: string;
@@ -385,6 +389,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kasaUyarisi: "Belge yine de kaydedildi.",
     gecKalanNotu: "Tamamlarsanız henüz gönderilmemiş okutmalar bu belgeye yazılmaz: önce okutanların bitirmesini bekleyin.",
     gecKalanOnay: "Gönderilmemiş okutmaların yazılmayacağını biliyorum",
+    gecKalanOnayBekliyor: "Tamamlamak için gönderilmemiş okutmaların yazılmayacağını onaylayın",
     egitimNotu: "Kasa deneme kipindeydi: deneme bitince bu belgenin etkisi silinir. Gerçek stok için kasa gerçek kullanıma geçince yeni belgeyle kaydedin.",
     yerSoru: { mal_kabul: "Giriş yeri", cikis: "Çıkış yeri", nereden: "Nereden", nereye: "Nereye" },
     magaza: "Mağaza",
@@ -392,6 +397,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     depoYok: "Önce Depolar'dan bir depo açın",
     depolaraGit: "Depolar'a git",
     kaynakUyarisi: (n, an) => `Kaynakta bilinen adetten fazlası aktarılıyor (${tr(n)} ürün). Kasanın ${an} tarihli bildirimine göre; transfer yine de tamamlanabilir`,
+    kaynakUrunleri: (n) => `${tr(n)} ürünü göster`,
     kaynakUyarisiSatiri: (a, b) => `aktarılan ${tr(a)} · bilinen ${tr(b)}`,
     transferUygulandi: "Kasa uyguladı: geri çekilemez. Malı geri taşımak için ters yönde yeni bir transfer açın",
     kaynagaBak: "Tamamlamadan önce kaynağı kontrol edin: okuttuklarınız gerçekten aldığınız yerden mi, adetleri doğru mu? Doğruysa transferi tamamlayabilirsiniz",
@@ -679,6 +685,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kasaUyarisi: "The document was saved anyway.",
     gecKalanNotu: "If you complete now, scans that haven't been sent yet won't be added to this document: wait for everyone to finish first.",
     gecKalanOnay: "I understand unsent scans won't be added",
+    gecKalanOnayBekliyor: "To complete, confirm that unsent scans won't be added",
     egitimNotu: "The till was in training mode: this document's effect is cleared when training ends. Record it again with a new document once the till is in real use.",
     yerSoru: { mal_kabul: "Receive into", cikis: "Take from", nereden: "From", nereye: "To" },
     magaza: "Shop floor",
@@ -687,6 +694,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     depolaraGit: "Go to Stockrooms",
     kaynakUyarisi: (n, an) =>
       `More than the last known quantity at the source is being moved (${cogul(n, "product", "products")}). Based on the till's report from ${an}; you can still complete the transfer`,
+    kaynakUrunleri: (n) => `Show ${cogul(n, "product", "products")}`,
     kaynakUyarisiSatiri: (a, b) => `moving ${en(a)} · known ${en(b)}`,
     transferUygulandi: "The till applied it: it can't be withdrawn. To move the stock back, start a new transfer in the opposite direction",
     kaynagaBak: "Check the source before you complete: did the items you scanned really come from there, and are the quantities right? If so, you can complete the transfer",

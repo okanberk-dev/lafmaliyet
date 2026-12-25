@@ -326,7 +326,7 @@ export interface YazilmayanCihaz {
   an: string;
   /** `[barkod, ürün kimliği, toplam adet]`: elle seçilen üründe barkod, tanınmayan barkodda ürün boş */
   satirlar: [string | null, number | null, number][];
-  /** `[okutmanın kısa izi, satırın sırası, adet, geri almada asıl okutmanın izi]` */
+  /** `[okutmanın kısa izi, satırın sırası, adet, geri almada ve düzeltmenin yeni adedinde asıl okutmanın izi]` */
   izler: ([string, number, number] | [string, number, number, string])[];
   /** Kasanın gönderimi tam parçaydı: kalanını yollamadan "yazılmadı" saymış olabilir */
   devamiOlabilir?: true;

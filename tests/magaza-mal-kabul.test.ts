@@ -496,6 +496,18 @@ test("Tamamla: gönderilmemiş okutma varken fişte ek onay; sayımın 'yine de 
   assert.match(src, /<OkutanCihazlar [^>]*geriKalanNotu=\{null\}/);
   assert.match(src, /disabled=\{!veri \|\| engelli \|\| yanitsiz > 0 \|\| bekliyor \|\| \(gecKalan && !gecKalanBiliniyor\)\}/);
   assert.match(src, /fm\.gecKalanNotu/);
+  const tr = fisMetinleri("tr");
+  const en = fisMetinleri("en");
+  // Kapalı düğmenin nedeni her zaman altbilgide: yanıtsız soru ya da işaretlenmemiş onay kutusu (oraya götürür)
+  assert.match(src, /const onayBekliyor = gecKalan && !engelli && !gecKalanBiliniyor;/);
+  assert.match(src, /yanitsiz > 0 \? \([\s\S]*?\) : onayBekliyor \? \([\s\S]*?fm\.gecKalanOnayBekliyor/);
+  assert.match(tr.gecKalanOnayBekliyor, /yazılmayacağını/);
+  assert.match(en.gecKalanOnayBekliyor, /won't be added/);
+  // Kaynak uyarısının cümlesi özetin altında, sorulardan ve cihazlardan önce; ürünler altında katlı
+  const govde = src.slice(src.indexOf('data-tamamla-ozeti=""'));
+  assert.ok(govde.indexOf("data-kaynak-uyarisi=") > 0 && govde.indexOf("data-kaynak-uyarisi=") < govde.indexOf("<BolumSorulari "));
+  assert.match(govde, /<details data-kaynak-urunleri="">/);
+  assert.deepEqual([tr.kaynakUrunleri(25), en.kaynakUrunleri(1), en.kaynakUrunleri(25)], ["25 ürünü göster", "Show 1 product", "Show 25 products"]);
   // Sayımın Bitir'i eski notla (varsayılan)
   assert.match(read("src/components/magaza/sayim-bitir.tsx"), /<OkutanCihazlar veri=\{veri\} kisiId=\{kisiId\} dil=\{dil\} \/>/);
 });

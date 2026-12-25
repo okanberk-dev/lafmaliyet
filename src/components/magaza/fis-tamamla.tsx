@@ -2,7 +2,7 @@
 
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -28,10 +28,11 @@ import { genelMetin, OkutanCihazlar, Uyari, type CihazVerisi } from "./sayim-bit
  * listesinde. Pencere belgeye girecek ürünü ve toplam adedi, Tamamla'yı durduranları (bilinmeyen barkod, arşivdeki ürün: varsa
  * onay düğmesi kapalı), okutan cihazları (Bitir'in kalıbı: başka telefonda bekleyen okutma varsa "hâlâ okutuyor olabilir"),
  * gönderilmemiş okutma varsa "tamamlarsanız yazılmaz" uyarısı ve ek onay (sayımdan farklı: kapanan belgeye geç okutma
- * yazılmaz, `belge_kapali` ile reddedilir; onay kutusu işaretlenmeden düğme kapalı), kasanın stok desteğini ve "kasaya gider; kasa uygulamadan önce yetkili geri çekebilir" notunu gösterir. Eylem belgenin
+ * yazılmaz, `belge_kapali` ile reddedilir; onay kutusu işaretlenmeden düğme kapalı, altbilgi nedenini yazar ve kutuya götürür), kasanın stok desteğini ve "kasaya gider; kasa uygulamadan önce yetkili geri çekebilir" notunu gösterir. Eylem belgenin
  * sürümüyle ve (mal kabulde) pencerenin gördüğü dosya olayı sayısıyla gider: belge değiştiyse, pencere açıkken dosya eklendiyse ya
  * da geri alındıysa "Belge değişti, yeniden yükleyin". Stok, beklenen ve kasa bakiyesi yok. Depo transferinde
- * yetkili (yalnız onun yanıtında gelir) kaynakta kasanın son bildirdiğinden fazlası aktarılan bütün ürünleri görür;
+ * yetkili (yalnız onun yanıtında gelir) kaynakta kasanın son bildirdiğinden fazlası aktarıldığını özetin altında, bütün ürünleri
+ * uyarıyı açınca görür;
  * personel yalnız "kaynağı kontrol edin" uyarısını (ürün ve sayı yok). İkisi de uyarı, engel değil.
  * Bölümü olan depodan alınan belgede, bölümü söylenmeden okutulup birden çok bölümde duran ürünler için "Hangi bölümden
  * aldınız?" (yalnız bölüm adları, stok yok): yanıt okutmaların bölümünü değiştirir, pencere açıkken düzeltilebilir. Her soru yanıtlanır:
@@ -93,6 +94,7 @@ export function FisTamamla({
   const [gecKalanBiliniyor, setGecKalanBiliniyor] = useState(false);
   const [bolumYanitlari, setBolumYanitlari] = useState<ReadonlyMap<number, BolumYaniti>>(() => new Map());
   const [bekliyor, basla] = useActionTransition();
+  const onayKutusu = useRef<HTMLInputElement>(null);
 
   const yukle = async () => {
     setVeri(null);
@@ -163,6 +165,12 @@ export function FisTamamla({
   const yanitsiz = veri?.bolumSorulari.filter((x) => !bolumYanitlari.has(x.urunId)).length ?? 0;
   const gecKalan = !!veri && gecKalanOnayiGerekir({ geride: geridekiCihazlar(veri.cihazlar, { cihaz: veri.buCihaz, kisiId, simdi: veri.simdi }).length, yerel: veri.yerel });
 
+  const onayBekliyor = gecKalan && !engelli && !gecKalanBiliniyor;
+  const onayaGit = () => {
+    onayKutusu.current?.scrollIntoView({ block: "center" });
+    onayKutusu.current?.focus({ preventScroll: true });
+  };
+
   return (
     <>
       <Button variant={yer === "ekran" ? "primary" : "secondary"} size={yer === "ekran" ? "lg" : "sm"} className={cn(yer === "ekran" && "w-full sm:w-auto")} onClick={() => void ac()} data-fis-tamamla="">
@@ -186,6 +194,12 @@ export function FisTamamla({
                 <p role="status" className="basis-full text-sm font-medium text-ink" data-bolum-yanit-bekleyen={yanitsiz}>
                   {depoBolumuMetinleri(dil).belge.yanitBekleyen(yanitsiz)}
                 </p>
+              ) : onayBekliyor ? (
+                <div role="status" className="basis-full">
+                  <button type="button" onClick={onayaGit} className="flex min-h-11 w-full cursor-pointer items-center text-left text-sm font-medium text-ink underline underline-offset-2" data-gec-kalan-bekleyen="">
+                    {fm.gecKalanOnayBekliyor}
+                  </button>
+                </div>
               ) : null}
               <Button variant="ghost" size="lg" onClick={() => setAcik(false)} disabled={bekliyor}>
                 {om.vazgec}
@@ -234,6 +248,25 @@ export function FisTamamla({
                   </ul>
                 </div>
               ) : null}
+              {/* Cümle pencere açılınca görünür; uzun olabilen liste katlı, soruları ve onayı aşağı itmez */}
+              {veri.kaynakUyarisi ? (
+                <div className="rounded-card bg-warn-soft px-4 pt-3 pb-1 text-sm text-ink" role="status" data-kaynak-uyarisi="">
+                  <p className="font-medium" data-kaynak-uyarisi-cumlesi="">
+                    {fm.kaynakUyarisi(veri.kaynakUyarisi.toplam, anMetni(veri.kaynakUyarisi.an, dil))}
+                  </p>
+                  <details data-kaynak-urunleri="">
+                    <summary className="flex min-h-11 cursor-pointer items-center font-medium underline underline-offset-2">{fm.kaynakUrunleri(veri.kaynakUyarisi.toplam)}</summary>
+                    <ul className="flex flex-col gap-1 pb-2">
+                      {veri.kaynakUyarisi.satirlar.map((x, i) => (
+                        <li key={i} className="flex flex-wrap justify-between gap-x-3">
+                          <span className="min-w-0 [overflow-wrap:anywhere]">{x.ad}</span>
+                          <span className="shrink-0 text-ink-mute tabular-nums">{fm.kaynakUyarisiSatiri(x.aktarilan, x.bilinen)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </div>
+              ) : null}
               {veri.kaynagaBak ? (
                 <Uyari ton="warn">
                   <span data-kaynaga-bak="">{fm.kaynagaBak}</span>
@@ -245,6 +278,7 @@ export function FisTamamla({
                 <div className="flex flex-col gap-1 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" role="alert" data-gec-kalan="">
                   <p className="font-medium">{fm.gecKalanNotu}</p>
                   <Checkbox
+                    ref={onayKutusu}
                     label={fm.gecKalanOnay}
                     checked={gecKalanBiliniyor}
                     onChange={(e) => setGecKalanBiliniyor(e.target.checked)}
@@ -259,20 +293,6 @@ export function FisTamamla({
             <Uyari ton="bad" alert>
               {hataMetni(hata)}
             </Uyari>
-          ) : null}
-          {/* Uzun olabilen liste en sonda: yanıt, onay ve hata onun altında kalmaz */}
-          {veri && !kasaUyarisi && veri.kaynakUyarisi ? (
-            <div className="flex flex-col gap-1.5 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" role="status" data-kaynak-uyarisi="">
-              <p className="font-medium">{fm.kaynakUyarisi(veri.kaynakUyarisi.toplam, anMetni(veri.kaynakUyarisi.an, dil))}</p>
-              <ul className="flex flex-col gap-1">
-                {veri.kaynakUyarisi.satirlar.map((x, i) => (
-                  <li key={i} className="flex flex-wrap justify-between gap-x-3">
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{x.ad}</span>
-                    <span className="shrink-0 text-ink-mute tabular-nums">{fm.kaynakUyarisiSatiri(x.aktarilan, x.bilinen)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
           ) : null}
         </div>
       </Dialog>

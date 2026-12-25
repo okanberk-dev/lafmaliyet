@@ -87,6 +87,9 @@ dener: satır belge ve cihaz başına 24 saatte bir yazılır, gerçek kayıtlar
   kart 50 yazar; 0 yapıldı: satır kalkar). Telefona `belge_kapali` döner.
 - **Geri alma açık belgenin kurallarıyla** sayılır: bir okutma belgede ve kayıtta toplam bir kez geri alınır, adedi tutmalıdır;
   asılı hiçbir yerde olmayan geri alma sayılmaz. Aynı okutmanın ikinci düzeltmesi bütünüyle düşer.
+- **Belgeye giren işlem yazılmayanın yerine geçer:** yazılmayan bir düzeltmenin okutması, sayım yeniden açılınca belgede geri
+  alınır ya da düzeltilirse eski düzeltme bütünüyle kayıttan kalkar (geri alması, yeni adedi ve o adedin sonraki düzeltmeleri).
+  Yeni adedin izi bunun için düzelttiği okutmayı da tutar.
 - **Sonradan belgeye giren okutma kayıttan düşer:** sayım kasaya ya da saymaya dönünce yanıtı kaybolmuş gönderim yeniden gelip
   yazılırsa aynı adet hem belgede hem kartta görünmez (`yazilmayanCikar`, belgenin kilidi altında).
 - **Kasanın sınırı:** kasa okutmaları 100'erli parçalarla yollar ve `belge_kapali` yanıtından sonra kalan parçaları yollamaz; onların
@@ -95,7 +98,9 @@ dener: satır belge ve cihaz başına 24 saatte bir yazılır, gerçek kayıtlar
 - Kişi adı yok; cihaz, telefonun ya da kasanın kendi adıdır. Belgenin durumu, sürümü, satırları ve toplamları değişmez, kasaya
   bir şey gitmez: kayıt yalnız bilgidir, düzeltmeyi yetkili yapar.
 - Yalnız `stok.onay` görür: kapanmış belgenin sayfasında "Belgeye yazılmayan okutmalar" kartı (cihaz başına ürün, barkod, adet; ne
-  yapılacağı belgenin türüne göre), belge listesinde "Yazılmayan okutma var" (`yazilmayanVar`). Personelin yanıtında anahtar hiç yoktur.
+  yapılacağı `yazilmayanYolu`: artı ve eksi satırlar için ayrı cümle, belgenin türüne ve durumuna göre; iptal edilen ve geri
+  çekilen belgenin eksi satırı için iş yoktur). Yeniden okutmaya açılan sayımda kart okutma ekranının üstünde, listesi katlı durur
+  ve eksiklerin şimdi okutulmasını söyler. Belge listesinde "Yazılmayan okutma var" (`yazilmayanVar`). Personelin yanıtında anahtar hiç yoktur.
 - Dosyadan eklenen satırlar girmez: onların reddi ekranda satır satır yazar, dosya elde durur.
 - Bu sürümden önce reddedilenler geri getirilemez; o belgelerde kart çıkmaz.
 
@@ -807,7 +812,7 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
 - **Geç gelen okutma:** Tamamla belgeyi kapatır; sonradan gelen okutma `belge_kapali` ile reddedilir, belgeye yazılmaz (sayımdan
   farklı: orada geç gelen yazılır ve sayım yeniden kasaya gider). Bu yüzden başka telefon hâlâ okutuyor olabilirse ya da bu
   telefonda gönderilmemiş okutma varsa pencere "Tamamlarsanız henüz gönderilmemiş okutmalar bu belgeye yazılmaz: önce okutanların
-  bitirmesini bekleyin" der ve onay kutusu işaretlenmeden Tamamla kapalıdır (`gecKalanOnayiGerekir`; sayımın "yine de
+  bitirmesini bekleyin" der ve onay kutusu işaretlenmeden Tamamla kapalıdır, nedeni düğmenin üstünde yazar ve kutuya götürür (`gecKalanOnayiGerekir`; sayımın "yine de
   bitirebilirsiniz" notu fişte yok). Reddedilen okutmalar kapanmış belgenin ekranında nedeniyle ("Mal kabul kapandı") listelenir
   ve "Listeden kaldır" ile telefondan silinir; telefondaki kuyruk uyarısı bulunulan belgeye bağlantı vermez (`TelefondakiKuyruklar`
   `bu`; kapanmış sayımın ekranı da aynı).
@@ -1460,7 +1465,8 @@ ayarlarında **İç depolar** ile açılır (varsayılan kapalı) ve kasanın g�
   `uygulandi`. İptal (taslakta) ve geri çekme (kasa uygulamadan önce) `stok.onay`, nedenli. Tamamla engelleri mal kabulünkiyle
   aynı. Kasa transferi tek işlemde uygular: kaynaktan düşer, hedefe ekler; yolda mal yoktur.
 - **Kaynakta bilinenden fazlası:** yetkili (yönetici, müdür) Tamamla penceresinde, kasanın son gerçek özetine göre kaynağın
-  bildiği adedi aşan ürünlerin **hepsini** ve özetin anını görür ("Kaynakta bilinen adetten fazlası aktarılıyor (N ürün)…"); engel değildir.
+  bildiği adedi aşan ürünlerin **hepsini** ve özetin anını görür ("Kaynakta bilinen adetten fazlası aktarılıyor (N ürün)…"): cümle özetin
+  hemen altındadır, ürünler onun altında katlı durur; engel değildir.
   Personelin yanıtında bu liste hiç yoktur (kör sayım): aynı durumda yalnız `kaynagaBak: true` gider, pencere "Kaynağı kontrol edin"
   der; ürün adı, adet ve ürün sayısı yazmaz. Açık bir kör sayımın kapsamındaki ürün bu işareti doğurmaz. Kaynak depo ve dağılım
   bilinmiyorsa uyarı hesaplanmaz.
