@@ -12,7 +12,7 @@ import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import type { CountUnit, Unit } from "./calc/types";
 import type { Dil } from "./dil";
 import { belirsizMi, ortakBicim } from "./dil/ortak-bicim";
-import { sayiMetin } from "./dil/sayi-metin";
+import { belirsizSozu } from "./dil/sayi-metin";
 import { money, monthLabel } from "./format";
 import { OTHER_INGREDIENT_CATEGORY } from "./ingredient-lists";
 import { listIndex, listName, type NamedList } from "./named-list";
@@ -219,7 +219,7 @@ export function readMoneyText(text: string, field: { label: string; accusative: 
   const t = text.trim();
   if (!t) return { value: null, error: null };
   const parsed = t.includes("%") ? null : ortakBicim(dil).tutarOku(t);
-  if (belirsizMi(parsed)) return { value: null, error: sayiMetin(dil).belirsiz };
+  if (belirsizMi(parsed)) return { value: null, error: belirsizSozu(t, dil) };
   if (parsed === null) return { value: null, error: soz.kalem.sayiylaYazin(field.accusative) };
   const value = Math.round(parsed * 100) / 100;
   if (!(value > 0)) return { value: null, error: soz.kalem.s0BuyukOlmali(field.label) };

@@ -1,13 +1,15 @@
 /**
  * Günlük işlerin ekranları kişinin dilinde (docs/DIL.md), gerçek tarayıcıda; iki kafenin örnek kayıtlarıyla: Kontrol
- * listeleri, Vardiya, Personel, Karaoke, Hatırlatıcılar, Harcamalar, İşçilik / ciro ve personelin Yardım'ı.
+ * listeleri, Vardiya, Personel, Karaoke, Hatırlatıcılar, Harcamalar, Sabit giderler, İşçilik / ciro ve personelin Yardım'ı.
  *
  * 1. İngilizce seçmiş personel kontrol listesini doldurur: madde işaretlenir; sayı maddesinde "1,5" iki türlü okunur diye
  *    sorulur, "4.5" 4,5 olarak kaydedilir. Karaokede yanlış açılmış sayacın silinmesini ister (Onaylar'a düşer).
  * 2. İngilizce seçmiş yönetici: sayacın sitedeki rezervasyonla çakışması İngilizce sorulur; harcama ("1,250.50"), avans
- *    ("1,500") ve ödeme ("1.5") İngilizce yazımla girilir, kayıttaki değer doğru. Müdür vardiya yazar.
+ *    ("1,500") ve ödeme ("1.5") İngilizce yazımla girilir, kayıttaki değer doğru. Sabit gider
+ *    ("1,250.50") ve yatırım ("12,500") da öyle. Müdür vardiya yazar.
  * 3. Yönetici, müdür ve personel: ekranlarda, kayıtlardaki adlar dışında Türkçe sözcük ve Türkçe yazılmış sayı yok; 1280,
- *    768 ve 320 px'te yatay taşma yok.
+ *    768 ve 320 px'te yatay taşma yok. Sabit giderler'de resmi kiralı kira ve bu ay başlayıp biten kalemle: düğmeler dokunmatik
+ *    telefonda (320, 360, 390 px) kartın, 1280 ve 1366 px'te tablonun içinde; telefonda bölüm başlıkları kesilmez.
  * 4. Dil seçmemiş yönetici: aynı ekranlar Türkçe (satır satır aynılık: scripts/dil-aynilik-e2e.ts, bu veritabanıyla da koşar).
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
@@ -26,6 +28,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
 import { ALL_BRANCHES, BRANCH_COOKIE } from "../src/lib/branches";
+import { shiftMonth } from "../src/lib/calc/engine";
 import { businessDate } from "../src/lib/cash-report";
 import { sozcukler, turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
@@ -81,6 +84,8 @@ async function main() {
   await sql`UPDATE users SET locale = 'en' WHERE id IN (${k.asil.id}, ${k.mudur.id}, ${k.personel.id})`;
 
   // Kişinin listesi (biri işaret, biri sayı), süren ve silinecek sayaç, bir saat sonraki rezervasyon
+  // Önceki koşunun doldurduğu listeler yanıtlarıyla silinir: aynı veritabanıyla yeniden koşar
+  await sql`DELETE FROM checklist_runs WHERE template_id IN (SELECT id FROM checklist_templates WHERE name = ${LISTE})`;
   await sql`DELETE FROM checklist_templates WHERE name = ${LISTE}`;
   const [liste] = await sql<{ id: number }[]>`INSERT INTO checklist_templates (name, branch_id, opens_at, due_at, active_from) VALUES (${LISTE}, 'tuzla', '00:00', '23:59', now() - interval '3 days') RETURNING id`;
   await sql`INSERT INTO checklist_items (template_id, label, type, unit, min, max, sort_order) VALUES (${liste.id}, 'Doors open', 'check', NULL, NULL, NULL, 1), (${liste.id}, 'Fridge', 'number', '°C', 0, 8, 2)`;
@@ -97,12 +102,21 @@ async function main() {
   await sql`DELETE FROM expense_entries WHERE description = 'Flyers E2E'`;
   await sql`DELETE FROM staff_advances WHERE note = 'Advance E2E'`;
   await sql`DELETE FROM reminders WHERE title = 'Internet E2E'`;
+  await sql`DELETE FROM fixed_expenses WHERE name IN ('Alarm E2E', 'Shop rent E2E', 'New item E2E', 'Stopped item E2E')`;
+  // En uzun satırlar: stopajlı kira; bu ay başlayan ve bu ay biten kalem (düzenle, durdur ya da devam ettir, sil)
+  const buAy = gun.slice(0, 7);
+  await sql`INSERT INTO fixed_expenses (name, section, period, amount, start_month, end_month, branch_id, sort_order, active, official_amount, official_basis, landlord_type) VALUES
+    ('Shop rent E2E', 'kira', 'aylik', 200000, ${shiftMonth(buAy, -2)}, NULL, 'tuzla', 90, true, 200000, 'brut', 'sahis')`;
+  for (const sube of ["tuzla", MAGAZA])
+    await sql`INSERT INTO fixed_expenses (name, section, period, amount, start_month, end_month, branch_id, sort_order, active) VALUES
+      ('New item E2E', 'genel', 'aylik', 3500, ${buAy}, NULL, ${sube}, 91, true), ('Stopped item E2E', 'genel', 'aylik', 3500, ${buAy}, ${buAy}, ${sube}, 92, true)`;
+  await sql`DELETE FROM investments WHERE name = 'Sign E2E'`;
 
   // Kayıtta yazılı adlar ve notlar çevrilmez: ekranda geçince Türkçe sayılmaz
   const adlar = await sql<{ ad: string | null }[]>`
     SELECT name AS ad FROM users UNION SELECT name FROM branches UNION SELECT name FROM staff UNION SELECT person_name FROM shifts UNION SELECT note FROM staff_advances UNION SELECT created_by_name FROM staff_advances
     UNION SELECT name FROM checklist_templates UNION SELECT description FROM checklist_templates UNION SELECT label FROM checklist_items UNION SELECT section FROM checklist_items UNION SELECT hint FROM checklist_items UNION SELECT unit FROM checklist_items
-    UNION SELECT name FROM expense_categories UNION SELECT invoice_category FROM expense_categories UNION SELECT description FROM expense_entries UNION SELECT name FROM fixed_expenses UNION SELECT supplier FROM invoices UNION SELECT category FROM invoices UNION SELECT description FROM invoices
+    UNION SELECT name FROM expense_categories UNION SELECT invoice_category FROM expense_categories UNION SELECT description FROM expense_entries UNION SELECT name FROM fixed_expenses UNION SELECT note FROM fixed_expenses UNION SELECT name FROM investments UNION SELECT note FROM investments UNION SELECT date FROM investments UNION SELECT supplier FROM invoices UNION SELECT category FROM invoices UNION SELECT description FROM invoices
     UNION SELECT name FROM suppliers UNION SELECT title FROM reminders UNION SELECT note FROM reminders UNION SELECT name FROM notification_recipients UNION SELECT subject FROM notification_log UNION SELECT title FROM special_days
     UNION SELECT title FROM staff_requests UNION SELECT store FROM cash_outs UNION SELECT description FROM cash_outs UNION SELECT name FROM products UNION SELECT note FROM months`;
   const yazilar = [...new Set(adlar.map((x) => x.ad?.trim() ?? "").filter((x) => x.length > 2))].sort((x, y) => y.length - x.length);
@@ -124,8 +138,8 @@ async function main() {
     await tarayici.close();
     throw e;
   });
-  const kisiyle = async (eposta: string, sube: string | null) => {
-    const b = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
+  const kisiyle = async (eposta: string, sube: string | null, ek: Record<string, unknown> = {}) => {
+    const b = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR", ...ek });
     const s = await b.newPage();
     s.on("pageerror", (e: Error) => denetle(false, `sayfa hatası: ${e.message}`));
     await s.goto(`${BASE}/giris`, { waitUntil: "networkidle" });
@@ -227,6 +241,34 @@ async function main() {
     denetle(Number(odeme?.amount) === 1.5, `"1.5" 1,5 olarak kaydedildi (${JSON.stringify(odeme)})`);
     await ileti(s, "ödeme iletisi");
 
+    await ac(s, "/panel/giderler");
+    await s.click("main button:has-text('Add expense')");
+    await s.waitForSelector("dialog[open] input[id$='-a']", { timeout: 15_000 });
+    temiz(await metin(s, "dialog[open]"), "gider penceresi");
+    await cek(s, "gider-penceresi");
+    await s.fill("dialog[open] input[id$='-n']", "Alarm E2E");
+    await s.fill("dialog[open] input[id$='-a']", "1.250");
+    await s.click("dialog[open] button[type=submit]");
+    denetle(await bekle(s, /can be read two ways/), "sabit giderde \"1.250\": iki türlü okunur");
+    await s.fill("dialog[open] input[id$='-a']", "1,250.50");
+    // Şube sorulan formda ilk gerçek seçenek
+    await s.evaluate("(() => { const x = document.querySelector('dialog[open] select[id$=\"-b\"]'); if (!x || x.value) return; x.value = [...x.options].find((o) => o.value).value; x.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    await s.click("dialog[open] button[type=submit]");
+    const gider = await satir(() => sql<{ amount: number }[]>`SELECT amount FROM fixed_expenses WHERE name = 'Alarm E2E'`);
+    denetle(Number(gider?.amount) === 1250.5, `"1,250.50" 1250,50 olarak kaydedildi (${JSON.stringify(gider)})`);
+    await ileti(s, "gider iletisi");
+    await ac(s, "/panel/giderler");
+    await s.click("main button:has-text('Add investment')");
+    await s.waitForSelector("dialog[open] input[id$='-a']", { timeout: 15_000 });
+    temiz(await metin(s, "dialog[open]"), "yatırım penceresi");
+    await s.fill("dialog[open] input[id$='-n']", "Sign E2E");
+    await s.fill("dialog[open] input[id$='-a']", "12,500");
+    await s.evaluate("(() => { const x = document.querySelector('dialog[open] select[id$=\"-b\"]'); if (!x || x.value) return; x.value = [...x.options].find((o) => o.value).value; x.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    await s.click("dialog[open] button[type=submit]");
+    const yatirim = await satir(() => sql<{ amount: number }[]>`SELECT amount FROM investments WHERE name = 'Sign E2E'`);
+    denetle(Number(yatirim?.amount) === 12500, `"12,500" 12500 olarak kaydedildi (${JSON.stringify(yatirim)})`);
+    await ileti(s, "yatırım iletisi");
+
     const { s: m } = await kisiyle(k.mudur.eposta, null);
     await ac(m, "/panel/vardiya");
     await m.click("main [role=group] button[aria-pressed=false]");
@@ -250,13 +292,14 @@ async function main() {
       "/panel/hatirlaticilar/nakit",
       "/panel/harcamalar",
       `/panel/harcamalar?ay=${ay}`,
+      "/panel/giderler",
       "/panel/raporlar/iscilik",
     ];
     const gezi: { ad: string; s: Sayfa; sube: string | null; yollar: string[] }[] = [
       { ad: "yönetici", s, sube: "tuzla", yollar: YONETICI },
       { ad: "yönetici (Marina)", s, sube: "marina", yollar: ["/panel/kontrol", "/panel/vardiya", "/panel/karaoke", "/panel/personel/avans", "/panel/raporlar/iscilik"] },
-      { ad: "yönetici (Tümü)", s, sube: ALL_BRANCHES, yollar: ["/panel/kontrol", "/panel/vardiya", "/panel/personel", "/panel/personel/avans", "/panel/hatirlaticilar", "/panel/hatirlaticilar/nakit", "/panel/harcamalar", "/panel/raporlar/iscilik"] },
-      { ad: "yönetici (mağaza)", s, sube: MAGAZA, yollar: ["/panel/kontrol", "/panel/kontrol/duzenle", "/panel/vardiya", "/panel/karaoke", "/panel/personel", "/panel/personel/belgeler", "/panel/hatirlaticilar", "/panel/hatirlaticilar/nakit", "/panel/harcamalar", "/panel/raporlar/iscilik", "/panel/yardim/personel"] },
+      { ad: "yönetici (Tümü)", s, sube: ALL_BRANCHES, yollar: ["/panel/kontrol", "/panel/vardiya", "/panel/personel", "/panel/personel/avans", "/panel/hatirlaticilar", "/panel/hatirlaticilar/nakit", "/panel/harcamalar", "/panel/giderler", "/panel/raporlar/iscilik"] },
+      { ad: "yönetici (mağaza)", s, sube: MAGAZA, yollar: ["/panel/kontrol", "/panel/kontrol/duzenle", "/panel/vardiya", "/panel/karaoke", "/panel/personel", "/panel/personel/belgeler", "/panel/hatirlaticilar", "/panel/hatirlaticilar/nakit", "/panel/harcamalar", "/panel/giderler", "/panel/raporlar/iscilik", "/panel/yardim/personel"] },
       { ad: "müdür", s: m, sube: null, yollar: [...GUNLUK, "/panel/raporlar/iscilik"] },
       { ad: "personel", s: p, sube: null, yollar: GUNLUK },
     ];
@@ -277,11 +320,40 @@ async function main() {
         }
     }
 
+    // Dokunmatik telefonda düğmeler 44 px'tir: hap ile yan yana sığmayan düğmeler karttan taşmaz. Tabloda da kaydırmadan görünürler
+    const { s: t, sec: tsec } = await kisiyle(k.asil.eposta, "tuzla", { isMobile: true, hasTouch: true });
+    /** Düğmelerin kabının sağ kenarını en çok aştığı yer (px); görünen düğme yoksa null */
+    const tasan = (x: Sayfa, kap: string, pay: number) =>
+      x.evaluate<number | null>(`(() => { const o = [...document.querySelectorAll("main ${kap} button[aria-label]")].filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect().right - (b.closest("${kap}").getBoundingClientRect().right - ${pay})); return o.length ? Math.round(Math.max(...o)) : null; })()`);
+    /** Telefon listesinin görünen bölüm başlıkları: kaç tane, hangilerinin adı yerine sığmıyor */
+    const kesilen = (x: Sayfa) =>
+      x.evaluate<[number, string[]]>(`(() => { const o = [...document.querySelectorAll("main section[aria-label] > div:first-child .truncate")].filter((b) => b.offsetParent); return [o.length, o.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent)]; })()`);
+    for (const sube of ["tuzla", MAGAZA]) {
+      await tsec(sube);
+      for (const w of [320, 360, 390]) {
+        await t.setViewportSize({ width: w, height: 800 });
+        await ac(t, "/panel/giderler");
+        const [sw, fark] = [await t.evaluate<number>("document.documentElement.scrollWidth"), await tasan(t, "li.px-5", 20)];
+        denetle(sw <= w && fark !== null && fark <= 0, `Sabit giderler (${sube}) ${w} px, dokunmatik: düğmeler kartın içinde (sayfa ${sw}, fark ${fark})`);
+        const [baslik, kesik] = await kesilen(t);
+        denetle(baslik > 0 && !kesik.length, `Sabit giderler (${sube}) ${w} px: bölüm başlıkları kesilmez (${baslik} başlık${kesik.length ? `, kesilen: ${kesik.join(", ")}` : ""})`);
+        await cek(t, `giderler-dokunmatik-${sube}-${w}`);
+      }
+      await sec(sube);
+      for (const w of [1280, 1366]) {
+        await s.setViewportSize({ width: w, height: 900 });
+        await ac(s, "/panel/giderler");
+        const fark = await tasan(s, ".overflow-x-auto", 0);
+        denetle(fark !== null && fark <= 0, `Sabit giderler (${sube}) ${w} px: tablonun düğmeleri kaydırmadan görünür (fark ${fark})`);
+        await cek(s, `giderler-tablo-${sube}-${w}`);
+      }
+    }
+
     console.log("4. Yönetici (seçimsiz)");
     await sql`UPDATE users SET locale = NULL WHERE id IN (${k.asil.id}, ${k.mudur.id}, ${k.personel.id})`;
     await sec("tuzla");
     await s.setViewportSize({ width: 1280, height: 900 });
-    for (const [yol, ad] of [["/panel/kontrol", "Kontrol listeleri"], ["/panel/vardiya", "Vardiya"], ["/panel/karaoke", "Karaoke"], ["/panel/personel", "Maaşlar"], ["/panel/hatirlaticilar", "Ödemeler"], ["/panel/harcamalar", "Aylık harcamalar"], ["/panel/raporlar/iscilik", "İşçilik / ciro"]] as const) {
+    for (const [yol, ad] of [["/panel/kontrol", "Kontrol listeleri"], ["/panel/vardiya", "Vardiya"], ["/panel/karaoke", "Karaoke"], ["/panel/personel", "Maaşlar"], ["/panel/hatirlaticilar", "Ödemeler"], ["/panel/harcamalar", "Aylık harcamalar"], ["/panel/giderler", "Sabit giderler"], ["/panel/raporlar/iscilik", "İşçilik / ciro"]] as const) {
       await ac(s, yol);
       denetle((await metin(s, "main h1")).includes(ad), `${yol}: başlık "${ad}"`);
     }

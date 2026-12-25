@@ -80,8 +80,8 @@ test("formlar: varsayılan kuraldan, sorulurken boş seçimle kaydedilmez; İşl
   const giderler = read("src/app/panel/giderler/page.tsx");
   assert.match(giderler, /fallback: costBranchFormDefault\(scope, all\)/);
   const client = read("src/app/panel/giderler/expenses-client.tsx");
-  assert.match(client, /if \(branches\.options\.length > 1 && !f\.branch\) return void \(toast\.error\(BRANCH_REQUIRED\), document\.getElementById\(`\$\{formId\}-b`\)\?\.focus\(\)\);/);
-  assert.match(client, /if \(branches\.options\.length > 1 && !branch\) return void \(toast\.error\(BRANCH_REQUIRED\), document\.getElementById\(`\$\{formId\}-b`\)\?\.focus\(\)\);/);
+  assert.match(client, /if \(branches\.options\.length > 1 && !f\.branch\) return void \(toast\.error\(cozHata\(BRANCH_REQUIRED\)\), document\.getElementById\(`\$\{formId\}-b`\)\?\.focus\(\)\);/);
+  assert.match(client, /if \(branches\.options\.length > 1 && !branch\) return void \(toast\.error\(cozHata\(BRANCH_REQUIRED\)\), document\.getElementById\(`\$\{formId\}-b`\)\?\.focus\(\)\);/);
   assert.match(client, /<option value=\{EXPENSE_SHARED\}>İşletme geneli<\/option>/);
   assert.doesNotMatch(client, /branchId: f\.branch \|\| null/);
   assert.doesNotMatch(client, /branchId: branch \|\| null/);

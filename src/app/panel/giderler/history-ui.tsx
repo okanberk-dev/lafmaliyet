@@ -258,25 +258,27 @@ export function Disclosure({
 export function RangeBadge({ status, range, currentMonth }: { status: RangeStatus; range: MonthRange; currentMonth: string }) {
   const soz = useMetin(gecmisMetin);
   const dil = useDil();
-  const { monthLabel } = ortakBicim(dil);
+  const { monthLabel, monthShort } = ortakBicim(dil);
+  // İngilizcede kısa ay ("Until Dec 2026"): uzun hap tabloda düğmeleri karttan taşırır
+  const hapAyi = (m: string) => (dil === "en" ? `${monthShort(m)} ${m.slice(0, 4)}` : monthLabel(m));
   if (status === "upcoming") {
     return (
       <Badge tone="blue" dot>
-        {soz.basliyor(monthLabel(range.startMonth!))}
+        {soz.basliyor(hapAyi(range.startMonth!))}
       </Badge>
     );
   }
   if (status === "ended") {
     return (
       <Badge tone="gray" dot>
-        {soz.bittiSonAy(monthLabel(range.endMonth!))}
+        {soz.bittiSonAy(hapAyi(range.endMonth!))}
       </Badge>
     );
   }
   if (range.endMonth) {
     return (
       <Badge tone="amber" dot title={soz.veSonrasindaHesabaGirmez(monthLabel(shiftMonth(range.endMonth, 1)))}>
-        {soz.sonAy(monthLabel(range.endMonth))}
+        {soz.sonAy(hapAyi(range.endMonth))}
       </Badge>
     );
   }

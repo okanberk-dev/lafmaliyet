@@ -21,7 +21,7 @@ import { branchRequired } from "@/lib/branches";
 import { birimAdi } from "@/lib/dil/birim";
 import { ortakBicim, belirsizMi } from "@/lib/dil/ortak-bicim";
 import { okunanMiktar } from "@/lib/dil/okunan-miktar";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakMiktari } from "@/lib/dil/taslak-sayi";
 import { clockTR } from "@/lib/ozel-gun";
 import { longDateTR } from "@/lib/reminders";
@@ -170,7 +170,7 @@ export function WasteBoard({
     if (sending.current || pending) return;
     if (!picked) return void toast.error(m.onceSecin(itemLabel.toLocaleLowerCase(dil)));
     const n = miktarOku(qty, birim);
-    if (belirsizMi(n)) return void (toast.error(sayiMetin(dil).belirsiz), document.getElementById("zi-miktar")?.focus());
+    if (belirsizMi(n)) return void (toast.error(belirsizSozu(qty, dil)), document.getElementById("zi-miktar")?.focus());
     if (n === null || n <= 0) return void (toast.error(m.miktariYazinOr1), document.getElementById("zi-miktar")?.focus());
     if (late && message.trim().length < 3) return void (toast.error(T.messageShort), document.getElementById("zi-aciklama")?.focus());
     if (!branchId) return void (setBranchTried(true), toast.error(branchRequired(dil)), document.getElementById("zi-sube")?.focus());

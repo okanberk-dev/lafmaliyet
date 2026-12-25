@@ -33,10 +33,10 @@ export function investmentTotals(rows: readonly InvestmentLite[], scope: BranchS
   return { total: sum(own), shared: sum(shared), sharedCount: shared.length };
 }
 
-/** Satırın şube etiketi: birden çok şube açıkken "Tümü"de şubenin adı ya da "İşletme geneli", şube seçiliyken yalnız işletme geneli */
-export function investmentBranchLabel(branchId: string | null, scope: BranchScope, names: ReadonlyMap<string, string>, manyBranches: boolean): string | null {
+/** Satırın şube etiketi (`genel`: işletme genelinin ekrandaki adı): birden çok şube açıkken "Tümü"de şubenin adı ya da "İşletme geneli", şube seçiliyken yalnız işletme geneli */
+export function investmentBranchLabel(branchId: string | null, scope: BranchScope, names: ReadonlyMap<string, string>, manyBranches: boolean, genel = "İşletme geneli"): string | null {
   if (!manyBranches) return null;
   // yönetici-kapsamı: muaf kaydın adı
-  if (branchId === null) return "İşletme geneli";
+  if (branchId === null) return genel;
   return tumuMu(scope) ? (names.get(branchId) ?? branchId) : null;
 }

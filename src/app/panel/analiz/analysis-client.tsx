@@ -48,7 +48,7 @@ import { applyScenario, type MenuClass, type ScenarioBase } from "@/lib/calc/ins
 import type { MonthKasa } from "@/lib/asilpos/kasa";
 import type { Dil } from "@/lib/dil";
 import { belirsizMi, bicim, sayiYa, type OkunanSayi } from "@/lib/dil/bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { cn } from "@/lib/utils";
 
@@ -985,7 +985,7 @@ export function ScenarioSimulator({
             <Field
               label={soz.aylikSabitGiderDegisimi}
               hint={soz.orReklamiAzaltmakIcin(base.period ? soz.netKaraPayiBasabasa(base.period, sharePct) : "")}
-              error={belirsizMi(extraOkunan) ? sayiMetin(dil).binlik : extraParsed === null ? soz.sayiOkunamadiOrnekYa : undefined}
+              error={belirsizMi(extraOkunan) ? belirsizSozu(extra, dil) : extraParsed === null ? soz.sayiOkunamadiOrnekYa : undefined}
               htmlFor="sc-extra"
             >
               {/*
@@ -1132,7 +1132,7 @@ export function ScenarioSimulator({
                 <div className="relative">
                   <Field
                     label={soz.hedefAylikKar2}
-                    error={belirsizMi(targetOkunan) ? sayiMetin(dil).binlik : targetParsed === null ? soz.sayiOkunamadiOrnek : undefined}
+                    error={belirsizMi(targetOkunan) ? belirsizSozu(target, dil) : targetParsed === null ? soz.sayiOkunamadiOrnek : undefined}
                     htmlFor="sc-target"
                   >
                     <NumberInput
