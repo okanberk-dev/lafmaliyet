@@ -10,6 +10,7 @@ import { baglanMetin } from "@/app/baglan/baglan-metin";
 import { AuthShell } from "@/app/giris/auth-shell";
 import { AuthHeading, authCard, authLink } from "@/app/giris/auth-ui";
 import { DilKoku } from "@/components/dil/dil-koku";
+import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { consentLines, MAX_ACTIVE_GRANTS, mcpEnabled } from "@/lib/mcp/oauth";
 import { STAFF_HOME } from "@/lib/roles";
 import { twoFactorSetupHref } from "@/lib/admin-security";
@@ -37,8 +38,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function ConnectPage({ searchParams }: PageProps<"/baglan">) {
   return (
     <AuthShell>
-      {/* İstek ve oturum okunana kadar kartın yeri tutulur (giriş sayfasındaki gibi); dil-sabit: iskelet önceden çizilir */}
-      <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[560px] w-full animate-pulse rounded-3xl bg-white/15" />}>
+      {/* İstek ve oturum okunana kadar kartın yeri tutulur (giriş sayfasındaki gibi) */}
+      <Suspense fallback={<Yukleniyor className="h-[560px] w-full animate-pulse rounded-3xl bg-white/15" />}>
         <DilKoku kok="oturum">
           <ConnectContent searchParams={searchParams} />
         </DilKoku>

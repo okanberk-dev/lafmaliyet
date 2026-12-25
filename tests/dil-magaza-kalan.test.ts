@@ -4,9 +4,16 @@
 //
 // Çalıştırma: npx tsx --test tests/dil-magaza-kalan.test.ts
 
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
 import { buildYabanciWorkbook, type YabanciKitapGirdisi } from "../src/app/api/export/yabanci-kitap";
+import { Yukleniyor } from "../src/components/dil/yukleniyor";
 import { asilposDayDetail } from "../src/lib/asilpos/gun-ayrinti";
 import { asilposOpeningNote, autoNote } from "../src/lib/asilpos/gun-sonu";
 import { cashEmailSections, whatsappText, type CashReportFields } from "../src/lib/cash-report";
@@ -146,4 +153,21 @@ test("altın: açılışı düzeltilmiş günün WhatsApp, e-posta ve Türkçe e
     }
   }
   altin("dil-magaza/acilis-duzeltmesi", dokum);
+});
+
+// ---------------------------------------------------------------- P1-01: yükleme iskeletinin adı
+
+/** Sonraki parçaların ekranları (kullanıcılar, şubenin sayfası, ayarlar, konsolun genel durumu): iskeletleri onlarla çevrilir */
+const SONRAKI_ISKELETLER = ["src/app/panel/ayarlar/older-activity.tsx", "src/app/panel/ayarlar/page.tsx", "src/app/panel/kullanicilar/page.tsx", "src/app/yonetim/(konsol)/genel-durum.tsx"];
+
+test("yükleme iskeletinin adı kaynakta gömülü değil; Türkçe iskelet bugünkü gibi", () => {
+  const dosyalar = ["src/app", "src/components"].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx")).map((f) => join(d, f)));
+  const gomulu = dosyalar.filter((f) => /aria-label="Yükleniyor"/.test(readFileSync(f, "utf8"))).sort();
+  assert.deepEqual(gomulu, SONRAKI_ISKELETLER);
+  assert.equal(
+    renderToStaticMarkup(createElement(Yukleniyor, { className: "h-4" }, createElement("i"))),
+    '<div aria-busy="true" aria-label="Yükleniyor" class="h-4"><i></i></div>',
+    "önceden çizilen kopya",
+  );
+  assert.match(readFileSync("src/components/dil/yukleniyor.tsx", "utf8"), /useSayfaDili\(\)/, "sayfa içi geçişte sayfanın dili");
 });

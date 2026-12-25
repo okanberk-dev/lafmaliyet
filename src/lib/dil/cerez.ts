@@ -10,6 +10,7 @@
 import { ESKI_INDIR_YOLU } from "@/lib/asilpos/eski-adlar";
 
 import { DILLER, VARSAYILAN_DIL, type Dil } from "./index";
+import { yukleniyorMetin } from "./yukleniyor-metin";
 
 export const DIL_CEREZI = "ladmin-dil";
 export const OTURUM_DILI_CEREZI = "ladmin-oturum-dil";
@@ -37,8 +38,14 @@ export function oturumDiliCereziMetni(cerezler: string, dil: Dil, https: boolean
 }
 
 /**
+ * Yükleme iskeletleri önceden Türkçe çizilir ve React onlara dokunmadan içerik gelir: İngilizce sayfada ekran okuyucudaki
+ * adları HTML geldikçe düzelir. Türkçe sayfada hiç çalışmaz; belge bitince durur (sonraki iskeletleri bileşen kendisi yazar)
+ */
+const ISKELET_ADI = `if(m[1]==="en"&&typeof MutationObserver!=="undefined"){var y=function(){document.querySelectorAll('[aria-busy][aria-label="${yukleniyorMetin.tr.etiket}"]').forEach(function(e){e.setAttribute("aria-label","${yukleniyorMetin.en.etiket}")})},g=new MutationObserver(y);g.observe(document.documentElement,{childList:true,subtree:true});document.addEventListener("DOMContentLoaded",function(){y();g.disconnect()})}`;
+
+/**
  * İlk boyamadan önce `<html lang>`'ı düzelten betik (kök düzen `<head>`; tema betiğinin yanında): kabuk Türkçe
  * önceden çizilidir, `lang` CSS'in büyük harfini ve ekran okuyucuyu belirler. İki adımlı kod adımı girişin parçasıdır,
  * kurulum adımı oturumludur; ikisinde de sayfanın kendisi doğrusunu yazar. QR menüsü (/menu) müşterinindir, dokunulmaz
  */
-export const DIL_SCRIPT = `(function(){var p=location.pathname;if(/^\\/menu(\\/|$)/.test(p))return;var c=[${GIRIS_YOLLARI.map((y) => `"${y}"`).join(",")}].some(function(y){return p===y||p.indexOf(y+"/")===0})?"${DIL_CEREZI}":"${OTURUM_DILI_CEREZI}";var m=document.cookie.match(new RegExp("(?:^|; )"+c+"=(${DILLER.join("|")})(?:;|$)"));if(m)document.documentElement.lang=m[1]})()`;
+export const DIL_SCRIPT = `(function(){var p=location.pathname;if(/^\\/menu(\\/|$)/.test(p))return;var c=[${GIRIS_YOLLARI.map((y) => `"${y}"`).join(",")}].some(function(y){return p===y||p.indexOf(y+"/")===0})?"${DIL_CEREZI}":"${OTURUM_DILI_CEREZI}";var m=document.cookie.match(new RegExp("(?:^|; )"+c+"=(${DILLER.join("|")})(?:;|$)"));if(m){document.documentElement.lang=m[1];${ISKELET_ADI}}})()`;

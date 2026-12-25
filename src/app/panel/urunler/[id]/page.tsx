@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { Suspense } from "react";
 
+import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { PageHeader } from "@/components/panel/page-header";
 import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
@@ -72,11 +73,7 @@ function RecipeSkeleton() {
           </ButtonLink>
         }
       />
-      <div
-        className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]"
-        aria-busy="true"
-        aria-label="Yükleniyor"
-      >
+      <Yukleniyor className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-4">
           <div className="space-y-2.5 rounded-card bg-panel p-5">
             <div className="mb-4 flex items-center gap-3">
@@ -102,7 +99,7 @@ function RecipeSkeleton() {
           <Skeleton className="h-10 rounded-full bg-surface" />
           <Skeleton className="h-32 rounded-card bg-surface/70" />
         </div>
-      </div>
+      </Yukleniyor>
     </>
   );
 }

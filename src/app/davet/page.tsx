@@ -5,6 +5,7 @@ import { AuthShell, HesapMarkasi } from "@/app/giris/auth-shell";
 import { girisMetin } from "@/app/giris/giris-metin";
 import { formatExpiry } from "@/app/panel/kullanicilar/access";
 import { GirisKoku } from "@/components/dil/giris-koku";
+import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { gecerliDil, type Dil } from "@/lib/dil";
 import { markaMetin } from "@/lib/marka-metin";
 import { tokenStatus } from "@/server/auth/tokens";
@@ -35,8 +36,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/davet">): P
 export default function InvitePage({ searchParams }: PageProps<"/davet">) {
   return (
     <AuthShell dilDugmesi>
-      {/* dil-sabit: iskelet önceden çizilir, kişiyi bilmez */}
-      <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[460px] w-full animate-pulse rounded-3xl bg-white/15" />}>
+      <Suspense fallback={<Yukleniyor className="h-[460px] w-full animate-pulse rounded-3xl bg-white/15" />}>
         <InviteContent searchParams={searchParams} />
       </Suspense>
     </AuthShell>

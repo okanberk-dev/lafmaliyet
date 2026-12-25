@@ -53,7 +53,7 @@ test("rounded-3xl yalnız giriş ekranlarında; panelde ve ortak bileşenlerde y
 test("giriş ekranlarının yükleme iskeleti kartın köşesinde", () => {
   for (const f of ["src/app/giris/page.tsx", "src/app/giris/iki-adim/page.tsx", "src/app/yonetim/giris/page.tsx", "src/app/davet/page.tsx", "src/app/baglan/page.tsx"]) {
     const s = read(f);
-    const iskelet = s.match(/<Suspense fallback=\{<div aria-busy="true" aria-label="Yükleniyor" className="([^"]+)" \/>\}>/);
+    const iskelet = s.match(/<Suspense fallback=\{<Yukleniyor className="([^"]+)" \/>\}>/);
     assert.ok(iskelet, `${f}: iskelet`);
     assert.match(iskelet[1], /\brounded-3xl\b/, `${f}: kartla aynı köşe`);
     assert.doesNotMatch(iskelet[1], /\brounded-2xl\b/, f);
