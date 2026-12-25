@@ -416,6 +416,7 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     assert.doesNotMatch((await sonIslem()).detail!, /bakıldı/);
 
     // Depo sayımında kaynağı ya da girişi o depo olan belgeler
+    await kasa.uygula(id);
     const D = await ac({ depo });
     await okut(D, [[kupa.barkod, 50]]);
     await bitir(D);
