@@ -135,7 +135,7 @@ export const aySonuKartMetin = katalog("ay sonu kartı", {
     urunMaliyeti: "Product cost",
     komisyon: "Card and platform commission",
     sabitGiderler: "Fixed costs",
-    sabitAlt: (gun, ay) => `rent, salaries, bills · day ${gun} of ${ay}`,
+    sabitAlt: (gun, ay) => `rent, salaries, bills · ${gun} / ${ay} days of the month`,
     net: "Net",
     gelirGiderAc: "Open in Income & expenses",
     boyleGiderse: "Month end at this rate",
@@ -189,7 +189,7 @@ export const aySonuKartMetin = katalog("ay sonu kartı", {
     eksikGunAlt: "The estimate counts these as sales days. If the café was closed, choose “Café was closed” in Cash report.",
     elleAy: (n) => `The month’s revenue was typed in: ${cogul(n, "day", "days")}`,
     elleAyAlt: (ad, rapor, n) =>
-      `${ad ? `${ad}: ` : ""}Cash reports cover ${cogul(rapor, "day", "days")}; the estimate uses the ${cogul(n, "day", "days")} typed in. Update or delete the month’s figures in Sales list.`,
+      `${ad ? `${ad}: ` : ""}Cash reports cover ${cogul(rapor, "day", "days")}; the estimate uses the ${cogul(n, "day", "days")} typed in. Update or delete the month details in Sales list.`,
     tahminiGider: (adlar) => `Not entered yet, estimated: ${adlar}`,
     tahminiGiderAlt: "Counted at last month’s amount; the real figure replaces it once entered.",
     komisyonGecikme: "Some commission invoices haven’t arrived",

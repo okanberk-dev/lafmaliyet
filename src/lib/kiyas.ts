@@ -525,7 +525,7 @@ export function changeSpeech(g: number, dil: Dil = "tr"): string {
   return g > 0 ? m.artis(pctText(g, dil)) : m.dusus(pctText(g, dil));
 }
 
-/** "+1.234 ₺" / "−1.234 ₺"; İngilizcede paranın İngilizce yazılışı ("+1,234 ₺", "−KES 1,234") */
+/** "+1.234 ₺" / "−1.234 ₺"; İngilizcede paranın İngilizce yazılışı ("+1,234 ₺", "−1,234 KES") */
 export function diffText(v: number, para: ParaBicimi, dil: Dil = "tr"): string {
   const n = Math.round(v);
   const isaret = n > 0 ? "+" : n < 0 ? "−" : "±";

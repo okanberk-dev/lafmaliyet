@@ -206,6 +206,33 @@ test("ay sonu: İngilizcede aynı satırlar, değerler, tonlar ve bağlantılar;
   }
 });
 
+test("ay sonu: sabit giderin sayısı İngilizcede de gün sayısıdır, takvim günü değil", () => {
+  // Ay içinde açılan şube: sayılan 11 gün, kesim 20 Kasım
+  const yeni = DURUMLAR.find(([ad]) => ad.startsWith("yeni/"))![1];
+  assert.equal(yeni.todate.prorationDays, 11);
+  assert.match(metin.aySonuHeader(yeni, "en").description, /As of 20\sNovember\s·\s/);
+  const sabit = (dil: Dil) => metin.aySonuBlocks(yeni, dil).todate.rows.find((r) => r.key === "sabit")!.sub;
+  assert.equal(sabit("tr"), "kira, maaş, faturalar · ayın 11 / 30 günü");
+  assert.equal(sabit("en"), "rent, salaries, bills · 11 / 30 days of the month");
+});
+
+test("ay sonu: elle yazılan ayın kaydı İngilizcede panelin her yerindeki adıyla anılır", async () => {
+  const { genelBakisKartMetin } = await import("../src/lib/genel-bakis-kart-metin");
+  const kayit = genelBakisKartMetin("en").ayBilgileri.toLowerCase();
+  const elle = metin.aySonuNotes({ ...DURUMLAR[0][1], notes: NOTLAR.filter((n) => n.code === "elle-ay") }, {}, "en")[0];
+  assert.ok(elle.text?.endsWith(`Update or delete the ${kayit} in Sales list.`), elle.text);
+});
+
+test("ay sonu paneli: Ayrıntılar hapı tek satırda kalır, sığmazsa yanındaki başlık kırılır", async () => {
+  const { AySonuCard } = await import("../src/app/panel/ay-sonu-card");
+  for (const dil of ["tr", "en"] as const) {
+    const html = ciz(dil, createElement(AySonuCard, { data: DURUMLAR[0][1], role: "admin", place: "genel-bakis", dil }));
+    const hap = /<span class="([^"]*)">(?:Ayrıntılar|Details)[^<]*›<\/span>/.exec(html);
+    assert.ok(hap, dil);
+    for (const sinif of ["shrink-0", "whitespace-nowrap"]) assert.ok(hap[1].split(" ").includes(sinif), `${dil}: ${sinif}`);
+  }
+});
+
 test("ay sonu kartı: iki ekranda İngilizce; düğümler, renkler ve bağlantılar aynı", async () => {
   const { AySonuCard } = await import("../src/app/panel/ay-sonu-card");
   const { ProfitTargetButton } = await import("../src/app/panel/ay-sonu-hedef");
@@ -360,5 +387,6 @@ test("Kıyas kartı: İngilizcede aynı satırlar, sayılar ve renkler; satır a
   assert.deepEqual([kiyasEtiketi("Kasım", "en"), kiyasEtiketi("Kasım", "tr"), kiyasEtiketi("Geçen hafta", "en")], ["November", "Kasım", "Last week"]);
   assert.deepEqual([0.831, -0.634, 0.0001].map((g) => [changeText(g), changeText(g, "en"), changeSpeech(g, "en")]), [["↑ +%83,1", "↑ +83.1%", "up 83.1%"], ["↓ %63,4", "↓ 63.4%", "down 63.4%"], ["→ %0,0", "→ 0.0%", "no change"]]);
   assert.deepEqual([1234.5, -1234.5, 0].map((v) => diffText(v, paraBicimi("TRY"), "en").replace(/\s/g, " ")), ["+1,235 ₺", "−1,234 ₺", "±0 ₺"]);
+  assert.deepEqual([1234, -1234].map((v) => diffText(v, paraBicimi("KES"), "en").replace(/\s/g, " ")), ["+1,234 KES", "−1,234 KES"]);
   assert.deepEqual([1234.5, -1234.5].map((v) => diffText(v, paraBicimi("TRY")).replace(/\s/g, " ")), ["+1.235 ₺", "−1.234 ₺"]);
 });

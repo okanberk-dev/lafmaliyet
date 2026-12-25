@@ -336,7 +336,7 @@ function ProfitPanel({ a, notes, dil }: { a: AySonu; notes: number; dil: Dil }) 
       <AsilDots tone="paper" />
       <span className="flex items-start justify-between gap-3">
         <span className="text-[13px] font-medium text-ink-soft">{m.boyleGiderse}</span>
-        <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-white/15 ring-inset transition-colors group-hover/ays:bg-white/20">
+        <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-ink ring-1 ring-white/15 ring-inset transition-colors group-hover/ays:bg-white/20">
           {m.ayrintilar(notes)} ›
         </span>
       </span>
