@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { daysLeftText, yeterGun } from "../src/lib/stock-estimate";
 import { LEDGER_ALERT_LABEL, ledgerAlerts, ledgerAlertStatus, ledgerAlertText, type LedgerAlert } from "../src/lib/stok-defteri/uyari";
 import type { LedgerMove } from "../src/lib/stok-defteri";
 
@@ -88,4 +89,17 @@ test("kaynak: Bugün'ün kartı personelde miktarsız; Eldeki stok'un personel g
   const rule = read("src/lib/stok-defteri/gorunum.ts");
   assert.match(rule, /return view\.alerts\.map\(\(a\) => \(\{ name: a\.name, status: a\.status \}\)\);/);
   assert.match(rule, /export interface StaffAlertRow \{\n  name: string;\n  status: LedgerAlert\["status"\];\n\}/);
+});
+
+test("Kaç gün yeter: eldeki miktar ÷ Tahmini stok'un günlük kullanımı; kullanım yoksa –; sütun yalnız yöneticinin tablosunda", () => {
+  assert.equal(yeterGun(3000, 500), 6);
+  assert.equal(yeterGun(-200, 500), 0, "eksi stok 0 gün");
+  for (const yok of [null, undefined, 0]) assert.equal(yeterGun(3000, yok), null);
+  assert.deepEqual([yeterGun(3000, 500), yeterGun(100, 500), yeterGun(3000, null)].map((g) => daysLeftText(g)), ["≈ 6 gün", "1 günden az", "–"]);
+  const page = read("src/app/panel/sayim/eldeki/page.tsx");
+  assert.ok(page.indexOf("<StaffAlerts") < page.indexOf("loadStockEstimate(branch.id)"), "personel görünümü kullanımı okumadan döner");
+  assert.match(page, /l\.recount \? null : yeterGun\(/, "yeniden sayılacak kalemde –");
+  // Tablonun her satırı 10 sütun: grup başlıkları
+  assert.equal(page.match(/colSpan=\{10\}/g)?.length, 2);
+  assert.doesNotMatch(page, /colSpan=\{9\}/);
 });

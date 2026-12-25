@@ -17,6 +17,7 @@ import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/t
 import { Terim } from "@/components/ui/terim";
 import { countGroupName } from "@/lib/ingredient-lists";
 import type { NamedList } from "@/lib/named-list";
+import { daysLeftText, yeterGun } from "@/lib/stock-estimate";
 import { dayAblativeTR, dayMonthTR } from "@/lib/reminders";
 import { isLineAiKind } from "@/lib/invoice-line-ai";
 import { invoiceToStockText } from "@/lib/stok-defteri/kabul";
@@ -59,6 +60,7 @@ import {
 import { acikAdres } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentBranchView, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
+import { loadStockEstimate } from "@/server/data/stock-estimate";
 import { loadLedgerView, type LedgerView } from "@/server/data/stok-defteri";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { lineAiPage, type LineAiPage } from "@/server/invoice-line-ai";
@@ -196,6 +198,15 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   // Mühür durumu (Dönem mührü kartı) yalnız bu sayfada istenir: kapatan sayım, engelin ön denetimi, bekleyen kayıtlar
   const view = await loadLedgerView(branch.id, new Date(), { seal: true, dil });
   const { current, opening, lines, start, outflows } = view;
+  // "Kaç gün yeter" sütunu: günlük kullanım Tahmini stok'un hesabından; defter açık değilken ve kullanım okunamazsa "–"
+  const kullanim = new Map<number, number | null>();
+  if (current?.status === "acik") {
+    const tahmin = await loadStockEstimate(branch.id).catch((e: unknown) => {
+      console.error("Eldeki stok: günlük kullanım okunamadı", e);
+      return null;
+    });
+    for (const l of tahmin?.estimate.lines ?? []) kullanim.set(l.ingredientId, l.dailyUse);
+  }
   // Fatura kalemine yapay zekâ önerisi (ST1-AI): bağlanmamış, çarpanı ya da birimi bekleyen kalemlerin saklı önerileri (istek gitmez)
   const lineAi = await lineAiPage([...new Set(view.pending.filter((e) => isLineAiKind(e.kind)).map((e) => e.key))]);
   const waiting = pendingEntryCount(view.pending) + (outflows?.pending.length ?? 0);
@@ -329,7 +340,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
             {view.recipeless.length ? <RecipelessCard lines={view.recipeless} countGroups={view.countGroups} /> : null}
             {view.alerts.length ? <AlertsNotice alerts={view.alerts} /> : null}
             {sealDue ? sealCard : null}
-            <LinesCard lines={lines} countGroups={view.countGroups} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} kip={view.kip} thresholds={view.thresholds} />
+            <LinesCard lines={lines} countGroups={view.countGroups} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} kip={view.kip} thresholds={view.thresholds} kullanim={kullanim} />
             {waiting > 0 || view.pending.length ? (
               <div id="bekleyenler" className="space-y-4">
                 {view.pending.length ? <PendingEntriesCard entries={view.pending} branchId={branch.id} lineAi={lineAi} acik={(href) => acikAdres(user, href) !== null} /> : null}
@@ -488,6 +499,7 @@ async function LinesCard({
   viewNote,
   kip,
   thresholds,
+  kullanim,
 }: {
   lines: OnHandLine[];
   countGroups: NamedList;
@@ -496,10 +508,14 @@ async function LinesCard({
   viewNote: string | null;
   kip: StockLedgerKip;
   thresholds: Record<number, number>;
+  /** Malzemenin günlük kullanımı, kendi biriminde (Tahmini stok); bilinmiyorsa null ya da yok */
+  kullanim: ReadonlyMap<number, number | null>;
 }) {
   const dil = await istekDili();
   const m = eldekiMetin(dil);
   const { num, tl } = bicim(dil);
+  // Yeniden sayılması gereken kalemin miktarı güvenilir değil
+  const yeter = (l: OnHandLine) => daysLeftText(l.recount ? null : yeterGun(l.qty, kullanim.get(l.ingredientId)), dil);
   const total = onHandValue(lines, { extras });
   // Gruplar ilk görüldükleri sırayla, aynı adlı grup tek: açılışa sonradan eklenen (Açılışa ekle, yeniden mühür) satırlar sondadır
   const groups: { name: string; lines: OnHandLine[] }[] = [];
@@ -541,6 +557,7 @@ async function LinesCard({
                 <TH numeric>{m.sayfa.giren}</TH>
                 <TH numeric>{m.sayfa.dusen}</TH>
                 <TH numeric>{m.sayfa.eldeki}</TH>
+                <TH numeric>{m.sayfa.kacGunYeter}</TH>
                 <TH numeric>{m.sayfa.ortMaliyet}</TH>
                 <TH numeric>{m.sayfa.sonGiris}</TH>
                 <TH>{m.sayfa.sonHareket}</TH>
@@ -550,7 +567,7 @@ async function LinesCard({
             {groups.map((g) => (
               <tbody key={g.name}>
                 <tr>
-                  <th colSpan={9} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
+                  <th colSpan={10} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
                     {g.name}
                   </th>
                 </tr>
@@ -566,6 +583,7 @@ async function LinesCard({
                     <TD numeric className="text-ink-mute">{l.inCountQty > 1e-9 ? countText(l.inCountQty, l, dil) : "–"}</TD>
                     <TD numeric className="text-ink-mute">{l.outCountQty > 1e-9 ? countText(-l.outCountQty, l, dil) : "–"}</TD>
                     <TD numeric>{qtyText(l, dil)}</TD>
+                    <TD numeric className="text-ink-mute">{yeter(l)}</TD>
                     <TD numeric className="text-ink-mute">{avgText(l, dil)}</TD>
                     <TD numeric className="text-ink-mute" title={lastEntryTitle(l, dil)}>
                       {lastEntryText(l, dil)}
@@ -579,7 +597,7 @@ async function LinesCard({
             {extras.length ? (
               <tbody>
                 <tr>
-                  <th colSpan={9} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
+                  <th colSpan={10} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
                     {m.sayfa.izlenmeyenKalemlerDegeriAcilisa}
                   </th>
                 </tr>
@@ -594,6 +612,7 @@ async function LinesCard({
                     <TD numeric>{`${miktarBirimi(num(e.qty, 3), e.unit, dil)}`}</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD numeric className="text-ink-mute">–</TD>
+                    <TD numeric className="text-ink-mute">–</TD>
                     <TD className="text-ink-mute">–</TD>
                     <TD numeric>{tl(e.value, 2)}</TD>
                   </TR>
@@ -603,6 +622,7 @@ async function LinesCard({
             <tfoot>
               <TFootRow>
                 <TD>{m.sayfa.toplam2}</TD>
+                <TD />
                 <TD />
                 <TD />
                 <TD />
@@ -633,6 +653,7 @@ async function LinesCard({
                       <span className="block text-[12px] text-ink-mute tabular">
                         {m.sayfa.ortMaliyetSonGiris(avgText(l, dil), lastEntryText(l, dil))}
                       </span>
+                      {yeter(l) !== "–" ? <span className="block text-[12px] text-ink-mute tabular">{m.sayfa.gunYeter(yeter(l))}</span> : null}
                       <span className="block text-[12px] text-ink-mute">{lastText(l, dil)}</span>
                     </span>
                     <span className="shrink-0 text-right tabular">
@@ -667,6 +688,7 @@ async function LinesCard({
           <p className="pb-3 text-[12px] text-ink-mute">{m.sayfa.acilisStokSayimiTutari(tl(openingValue, 2))}</p>
         </div>
         {viewNote ? <p className="pb-3 text-[12px] text-ink-mute">{viewNote}</p> : null}
+        <p className="pb-3 text-[12px] text-ink-mute">{m.sayfa.kacGunYeterNotu}</p>
       </CardContent>
     </Card>
   );
