@@ -4,7 +4,11 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { monthLabel, num } from "@/lib/format";
+import { dilli, zMetin } from "@/lib/dil/hata";
+import { monthLabel, num } from "@/lib/format"; // dil-sabit: işlem geçmişinin ayı ve sayısı
+import { onayMetin } from "@/lib/onaylar-metin";
+import { stokHata } from "@/lib/stok-hata-metin";
+import { tutarlilikHata } from "@/lib/tutarlilik-hata-metin";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 import { MANAGED_QTY_NOTE, NO_PURCHASE_NOTE } from "@/server/parasut/constants";
@@ -12,6 +16,8 @@ import { MANAGED_QTY_NOTE, NO_PURCHASE_NOTE } from "@/server/parasut/constants";
 import { logActivity } from "./log";
 import { attempt, UserError, zClientKey, zMonth, zOptText, zText } from "./util";
 import { ekranAcikOlmali } from "@/server/ekran-tipi";
+
+const MALZEME_SECIN = zMetin(onayMetin, (m) => m.malzemeSecin);
 
 /**
  * Ay içinde faturayla alınan miktar (malzemenin kendi biriminde: gr, ml, adet). 0 geçerlidir: "bu ay hiç alınmadı"
@@ -22,10 +28,10 @@ export async function setPurchaseQty(month: string, ingredientId: number, qty: n
     const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/tutarlilik");
     const m = zMonth.parse(month);
-    const id = z.number().int().positive("Malzeme seçin").parse(ingredientId);
+    const id = z.number().int().positive(MALZEME_SECIN).parse(ingredientId);
     const db = getDb();
     const [ing] = await db.select({ name: s.ingredients.name, unit: s.ingredients.unit }).from(s.ingredients).where(eq(s.ingredients.id, id));
-    if (!ing) throw new UserError("Malzeme bulunamadı (sayfayı yenileyin)");
+    if (!ing) throw new UserError(dilli(stokHata, (m) => m.malzemeBulunamadiSayfayiYenileyin));
     if (qty === null) {
       await db.delete(s.purchaseQuantities).where(and(eq(s.purchaseQuantities.month, m), eq(s.purchaseQuantities.ingredientId, id)));
     } else {
@@ -40,7 +46,7 @@ export async function setPurchaseQty(month: string, ingredientId: number, qty: n
           // (0)" satırına yazılan miktar da elle girilmiş olur
           set:
             note === undefined
-              ? { qty: v, note: sql`case when ${s.purchaseQuantities.note} in (${MANAGED_QTY_NOTE}, ${NO_PURCHASE_NOTE}) then null else ${s.purchaseQuantities.note} end` }
+              ? { qty: v, note: sql`case when ${s.purchaseQuantities.note} in (${MANAGED_QTY_NOTE}, ${NO_PURCHASE_NOTE}) then null else ${s.purchaseQuantities.note} end` } // dil-sabit: kayıttaki işaret notu
               : { qty: v, note: n },
         });
     }
@@ -61,14 +67,14 @@ export async function setNoPurchase(month: string, ingredientIds: number[], undo
     const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/tutarlilik");
     const m = zMonth.parse(month);
-    const ids = [...new Set(z.array(z.number().int().positive()).min(1, "Malzeme seçin").max(500, "Tek seferde en fazla 500 malzeme").parse(ingredientIds))];
+    const ids = [...new Set(z.array(z.number().int().positive()).min(1, MALZEME_SECIN).max(500, zMetin(tutarlilikHata, (m) => m.enFazla500Malzeme)).parse(ingredientIds))];
     const back = z.boolean().parse(undo);
     const db = getDb();
     const pq = s.purchaseQuantities;
     const changed = back
       ? await db
           .delete(pq)
-          .where(and(eq(pq.month, m), inArray(pq.ingredientId, ids), eq(pq.note, NO_PURCHASE_NOTE), eq(pq.qty, 0)))
+          .where(and(eq(pq.month, m), inArray(pq.ingredientId, ids), eq(pq.note, NO_PURCHASE_NOTE), eq(pq.qty, 0))) // dil-sabit: kayıttaki işaret notu
           .returning({ ingredientId: pq.ingredientId })
       : await (async () => {
           // Silinmiş malzeme (eski sekme) atlanır; alım satırı olan malzemeye dokunulmaz
@@ -76,14 +82,14 @@ export async function setNoPurchase(month: string, ingredientIds: number[], undo
           if (!live.length) return [];
           return db
             .insert(pq)
-            .values(live.map((r) => ({ month: m, ingredientId: r.id, qty: 0, note: NO_PURCHASE_NOTE })))
+            .values(live.map((r) => ({ month: m, ingredientId: r.id, qty: 0, note: NO_PURCHASE_NOTE }))) // dil-sabit: kayıttaki işaret notu
             .onConflictDoNothing({ target: [pq.month, pq.ingredientId] })
             .returning({ ingredientId: pq.ingredientId });
         })();
     if (changed.length) {
       const names = await db.select({ name: s.ingredients.name }).from(s.ingredients).where(inArray(s.ingredients.id, changed.map((r) => r.ingredientId)));
       const list = names.map((r) => r.name).sort((a, b) => a.localeCompare(b, "tr"));
-      const head = list.length > 5 ? `${list.slice(0, 5).join(", ")} ve ${list.length - 5} malzeme daha` : list.join(", ");
+      const head = list.length > 5 ? `${list.slice(0, 5).join(", ")} ve ${list.length - 5} malzeme daha` : list.join(", "); // dil-sabit: işlem geçmişi
       await logActivity(me, back ? "Alım yok geri alındı" : "Alım yok (0)", `${monthLabel(m)} · ${head}`);
       refresh();
     }
@@ -100,7 +106,7 @@ export async function saveFinding(input: { id: number | null; section: string; t
     const me = await requireAdmin();
     await ekranAcikOlmali("/panel/tutarlilik");
     const data = z
-      .object({ id: z.number().int().nullable(), section: zText("Bölüm", 80), title: zText("Başlık", 200), detail: zOptText(2000), clientKey: zClientKey })
+      .object({ id: z.number().int().nullable(), section: zText(dilli(tutarlilikHata, (m) => m.bolum), 80), title: zText(dilli(tutarlilikHata, (m) => m.baslik), 200), detail: zOptText(2000), clientKey: zClientKey })
       .parse(input);
     const db = getDb();
     if (data.id) await db.update(s.findings).set({ section: data.section, title: data.title, detail: data.detail }).where(eq(s.findings.id, data.id));

@@ -9,7 +9,6 @@ import { isUnpriced } from "../count-item";
 import { panelGroupOf } from "../fixed-expense-choices";
 import { duplicateAlertDetail } from "./duplicate-expense";
 import { currentMonthTR, fixedMonthly, ratioOrZero, MEAL_CARD_KEY, PART_TIME_KEY, shiftMonth, uncountedCogsText, type ListPeriod, type Model, type MonthlyExpensePlan, type OnlineMonthCalc, type ProductCalc, type StockSheet } from "./engine";
-import { monthLabel, num } from "../format";
 import { OPTION_PRODUCTS } from "../site-sales/calc";
 import { isSummaryRow } from "./pos-paste";
 import { staffWarnings } from "./personnel";

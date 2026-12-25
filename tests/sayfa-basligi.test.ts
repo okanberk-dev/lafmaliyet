@@ -85,7 +85,7 @@ test("bir ekran bir ad: kenar çubuğu, H1, sekme başlığı, palet ve telefon 
     assert.match(page, new RegExp(`export const metadata: Metadata = \\{ title: "${h1}" \\};|sayfaBasligi\\(\\(dil\\) => "${h1}"\\)`), `${href} metadata.title`);
   }
   // H1'ler: sabit ya da doğrudan başlıkta
-  assert.match(read("src/app/panel/tutarlilik/page.tsx"), /const TITLE = "Tutarlılık";/);
+  assert.match(read("src/app/panel/tutarlilik/page.tsx"), /title=\{?"Tutarlılık"/);
   assert.match(read("src/app/panel/personel/page.tsx"), /title="Maaşlar"/);
   assert.match(read("src/app/panel/hatirlaticilar/reminders-client.tsx"), /title="Ödemeler"/);
   // Ödemeler ↔ Nakit planı sekmeyle bağlı; Ödemeler başlığındaki "Nakit planı" düğmesi kalktı (K7)
