@@ -260,7 +260,7 @@ Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cog
 
 Hesap dile bakmaz: hangi notun çıktığı, sırası, önemi, tutarı, bağlantısı ve rengi iki dilde aynıdır; dil yalnız cümleyi kuran
 işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNotes`, `subeIcgoruleri`, `kiyasEtiketi`). Dil vermeyen
-çağıran bugünkü Türkçesini alır: Excel dosyası, asistanın ve Claude bağlantısının ay özeti.
+çağıran bugünkü Türkçesini alır: indirilen aylık dosya, asistanın ve Claude bağlantısının ay özeti.
 
 - Kıyas satırının kayıttaki adı (`KiyasRow.label`) Türkçedir ve karar onunla verilir; ekrana `kiyasEtiketi(ad, dil)` ile yazılır.
 - Mal maliyetinin açıklamasını hesap motoru Türkçe kurar; kart onu `malMaliyetiAciklamasi(metin, dil)` ile okuyanın dilinde yeniden
