@@ -441,7 +441,7 @@ biçimindedir (seviye 3 alanları dahil); farkları:
   belgede boştur. `kasa_bildirimleri.gecis` tekrar anahtarlarını (en çok 64) ve hangi ürünün hangi anda düzeltildiğini,
   `kasa_bildirimleri.devir` devrin kasaya döndürdüğü onaylı sayımın önceki onayını ve satırlarını tutar (geç okutmanın verdiği
   yeni sürüme taşınır, kişinin eylemiyle düşer).
-  Depodaki belgenin bölümlerine bu mesajda dokunulmaz ([MAGAZA-STOK.md](MAGAZA-STOK.md) §9).
+  Gerçek olan depo belgesi panelde bölümlerine de ayrılır; kasa bölüm bilmez, yanıt değişmez ([MAGAZA-STOK.md](MAGAZA-STOK.md) §16).
 - **Özetin depo dağılımı:** `magaza_stok_ozetleri.depo_bakiyeleri` (`[depoId, perakendeId, miktar]`; yalnız şubenin deposu
   ve ürünü, sıfırsız, sıralı). Seviye 3 özeti tam listeyi yazar; alan yokken ve seviye 2 özetinde NULL ("bilinmiyor").
   `uygulandi`'nın `depoBakiyeleri` her çifti yazar, sıfırsa siler, NULL dağılıma dokunmaz. Deneme özeti silinirken dağılımı
