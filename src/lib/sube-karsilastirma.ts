@@ -3,7 +3,9 @@
 // ay hesabı, Zayi & ikram'ın ay özeti, kasa raporları, Kıyas'ın fiş kuralı); burada yalnız toplanır ve orana çevrilir.
 // Testi tests/sube-karsilastirma.test.ts.
 
+import type { Dil } from "./dil";
 import type { KiyasCell } from "./kiyas";
+import { raporSatirMetin } from "./rapor-satir-metin";
 
 /** Bir şubenin bir ayı. "Bilinmiyor" null'dır, sıfır değildir (ciro girilmemiş ay, fiş sayısı yazılmamış gün) */
 export interface BranchMonthFigures {
@@ -99,35 +101,40 @@ export interface CompareRowDef {
 
 const share = (num: number | null, den: number | null): number | null => (num === null || !den || den <= 0 ? null : num / den);
 
-/** Karşılaştırmanın satırları, ekranda bu sırayla */
+const satir = raporSatirMetin.tr.satir;
+
+/** Karşılaştırmanın satırları, ekranda bu sırayla. Adları Türkçedir; ekran kişinin dilindekini `karsilastirmaSatiri`ndan yazar */
 export const COMPARE_ROWS: readonly CompareRowDef[] = [
-  { key: "ciro", label: "Ciro (KDV dahil)", format: "tl", better: "high", hint: "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç", value: (f) => f.revenue },
-  { key: "acik-gun", label: "Açık gün", format: "int", hint: "Gelir-gider'in açık günü", value: (f) => f.openDays },
-  { key: "gunluk", label: "Açık gün başına ciro", format: "tl", better: "high", hint: "Ciro ÷ açık gün", value: (f) => share(f.revenue, f.openDays) },
-  { key: "fis", label: "Fiş sayısı", format: "int", better: "high", hint: "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz", value: (f) => f.receipts },
+  { key: "ciro", label: satir.ciro.ad, format: "tl", better: "high", hint: satir.ciro.ipucu, value: (f) => f.revenue },
+  { key: "acik-gun", label: satir["acik-gun"].ad, format: "int", hint: satir["acik-gun"].ipucu, value: (f) => f.openDays },
+  { key: "gunluk", label: satir.gunluk.ad, format: "tl", better: "high", hint: satir.gunluk.ipucu, value: (f) => share(f.revenue, f.openDays) },
+  { key: "fis", label: satir.fis.ad, format: "int", better: "high", hint: satir.fis.ipucu, value: (f) => f.receipts },
   {
     key: "sepet",
-    label: "Ortalama sepet",
+    label: satir.sepet.ad,
     format: "tl",
     better: "high",
-    hint: "Fişi bilinen günlerin cirosu ÷ fiş sayısı",
+    hint: satir.sepet.ipucu,
     value: (f) => (f.receipts ? r2(f.receiptRevenue / f.receipts) : null),
   },
-  { key: "kasa-farki", label: "Kasa farkı", format: "tl", better: "zero", hint: "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)", value: (f) => f.cashDiff },
-  { key: "ikram", label: "Ödenmez / ikram (Z)", format: "tl", better: "low", hint: "Z'deki ödenmez / ikram tutarı, menü fiyatıyla", value: (f) => f.offRevenue },
-  { key: "ikram-oran", label: "Ödenmez / ciro", format: "pct", better: "low", hint: "Ödenmez / ikram ÷ ciro (KDV dahil)", value: (f) => share(f.offRevenue, f.revenue) },
-  { key: "indirim", label: "İndirim (Z)", format: "tl", better: "low", hint: "Z'deki indirim toplamı; girilmeyen gün sayılmaz", value: (f) => f.discounts },
-  { key: "zayi", label: "Zayi (malzeme maliyeti)", format: "tl", better: "low", hint: "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç", value: (f) => f.zayiCost },
-  { key: "ikram-maliyet", label: "İkram (malzeme maliyeti)", format: "tl", better: "low", hint: "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç", value: (f) => f.ikramCost },
-  { key: "ciro-net", label: "Ciro (KDV hariç)", format: "tl", better: "high", hint: "Gelir-gider'in kâra giren cirosu", value: (f) => f.revenueNet },
-  { key: "mal", label: "Mal maliyeti", format: "tl", better: "low", hint: "Gelir-gider: şubenin satışından reçeteye göre", value: (f) => f.cogs },
-  { key: "mal-oran", label: "Mal maliyeti / ciro", format: "pct", better: "low", hint: "Mal maliyeti ÷ ciro (KDV hariç)", value: (f) => share(f.cogs, f.revenueNet) },
-  { key: "iscilik", label: "İşçilik", format: "tl", better: "low", hint: "Gelir-gider'in personel giderleri (işveren maliyeti)", value: (f) => f.labor },
-  { key: "iscilik-oran", label: "İşçilik / ciro", format: "pct", better: "low", hint: "İşçilik ÷ ciro (KDV hariç)", value: (f) => share(f.labor, f.revenueNet) },
-  { key: "gider", label: "Giderler (mal dahil)", format: "tl", better: "low", hint: "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez", value: (f) => f.expenses },
-  { key: "kar", label: "Kâr / zarar", format: "tl", better: "high", hint: "Gelir-gider: ciro (KDV hariç) − giderler", value: (f) => (f.revenueNet === null ? null : f.profit) },
-  { key: "kar-oran", label: "Kâr / ciro", format: "pct", better: "high", hint: "Kâr ÷ ciro (KDV hariç)", value: (f) => (f.revenueNet === null ? null : share(f.profit, f.revenueNet)) },
+  { key: "kasa-farki", label: satir["kasa-farki"].ad, format: "tl", better: "zero", hint: satir["kasa-farki"].ipucu, value: (f) => f.cashDiff },
+  { key: "ikram", label: satir.ikram.ad, format: "tl", better: "low", hint: satir.ikram.ipucu, value: (f) => f.offRevenue },
+  { key: "ikram-oran", label: satir["ikram-oran"].ad, format: "pct", better: "low", hint: satir["ikram-oran"].ipucu, value: (f) => share(f.offRevenue, f.revenue) },
+  { key: "indirim", label: satir.indirim.ad, format: "tl", better: "low", hint: satir.indirim.ipucu, value: (f) => f.discounts },
+  { key: "zayi", label: satir.zayi.ad, format: "tl", better: "low", hint: satir.zayi.ipucu, value: (f) => f.zayiCost },
+  { key: "ikram-maliyet", label: satir["ikram-maliyet"].ad, format: "tl", better: "low", hint: satir["ikram-maliyet"].ipucu, value: (f) => f.ikramCost },
+  { key: "ciro-net", label: satir["ciro-net"].ad, format: "tl", better: "high", hint: satir["ciro-net"].ipucu, value: (f) => f.revenueNet },
+  { key: "mal", label: satir.mal.ad, format: "tl", better: "low", hint: satir.mal.ipucu, value: (f) => f.cogs },
+  { key: "mal-oran", label: satir["mal-oran"].ad, format: "pct", better: "low", hint: satir["mal-oran"].ipucu, value: (f) => share(f.cogs, f.revenueNet) },
+  { key: "iscilik", label: satir.iscilik.ad, format: "tl", better: "low", hint: satir.iscilik.ipucu, value: (f) => f.labor },
+  { key: "iscilik-oran", label: satir["iscilik-oran"].ad, format: "pct", better: "low", hint: satir["iscilik-oran"].ipucu, value: (f) => share(f.labor, f.revenueNet) },
+  { key: "gider", label: satir.gider.ad, format: "tl", better: "low", hint: satir.gider.ipucu, value: (f) => f.expenses },
+  { key: "kar", label: satir.kar.ad, format: "tl", better: "high", hint: satir.kar.ipucu, value: (f) => (f.revenueNet === null ? null : f.profit) },
+  { key: "kar-oran", label: satir["kar-oran"].ad, format: "pct", better: "high", hint: satir["kar-oran"].ipucu, value: (f) => (f.revenueNet === null ? null : share(f.profit, f.revenueNet)) },
 ];
+
+/** Satırın kişinin dilindeki adı ve açıklaması (Türkçesi `COMPARE_ROWS`'unkiyle aynı) */
+export const karsilastirmaSatiri = (key: string, dil: Dil): { ad: string; ipucu: string } => raporSatirMetin(dil).satir[key as keyof typeof satir];
 
 export interface CompareBranchInput {
   id: string;
