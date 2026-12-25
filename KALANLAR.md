@@ -90,6 +90,8 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**Yapılıyor: azalan ürün haberi (dal `az-kalan-haberleri`).** Azalan ürünler Bugün'de, bildirimlerde, sabah e-postasında ve asistanın stok yanıtında; şube başına tek satır, aynı haber her gün yinelenmez.
+
 **Birleşti (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
 `ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe
 mağazada ve dil seçmemiş yöneticide değişiklik yok. Dilini seçmiş kişi seçtiği dilde kalır; İngilizce mağazanın ekibindeyse Hesabım'daki varsayılan
