@@ -45,7 +45,7 @@ stok özeti, **`magaza_stok_ozetleri`** (birincil anahtar şube ve eğitim; an, 
 perakende kimliksiz ürün sayısı, kasa kimliği, tekrar anahtarı; şubeye `restrict` bağ). Kasanın bildirdiği stok seviyesi
 tabloya değil, bağlantı bilgilerinin anahtar-değer deposuna (`integration_state`, `pos_kasa_stok:<şube>`) yazılır; kasaların
 stok kimlikleri de orada durur (`pos_kasa_stok_kimlik:<şube>`: kimlik başına son belge çekimi ve denemenin temiz başlangıçla
-bittiği an).
+bittiği an). Özete sonradan işlenen bakiyelerin anları da orada (`pos_kasa_stok_anlar:<şube>`; §9 › Eski bakiye yenisini ezmez).
 Göç `drizzle/0157_deneme_devri.sql` (yalnız ekleme) belgeye `gercek_oldu_at`'i ekler: denemede uygulanan belgenin gerçek stok
 sayıldığı an (§9 › Denemenin devri).
 
@@ -74,6 +74,21 @@ işler ("bölüm bölüm sayın", "okutmasını geri alın"). Onaydan sonra (ona
 reddedilir: kişiye "Belge okutmaya kapalı (onaylandı, uygulandı ya da iptal edildi): bu okutmalar yazılmadı", işlem geçmişine
 "Kapalı stok belgesine okutma geldi" (belge, durumu, cihaz, olay sayısı). Kuyruğu boşalmayan cihaz aynı gönderimi yeniden
 dener: satır belge ve cihaz başına 24 saatte bir yazılır, gerçek kayıtları örtmez.
+
+**Yazılmayan okutmalar** (0.163.0): kapalı belgeye gelen okutmalar artık yalnız sayıyla değil, barkoduyla saklanır
+(`kasa_bildirimleri.yazilmayan`, göç yok; `yazilmayanlariYaz`, saf kural `src/lib/perakende/yazilmayan-okutma.ts`):
+
+- Cihaz başına bir küme; kümede her ürün ya da bilinmeyen barkod **bir kez**, reddedilen okutmaların toplam adediyle. Geri alma
+  eksi yazar, toplam sıfıra inebilir.
+- Aynı gönderimin yeniden denemesi toplamı artırmaz: sayılan okutmaların kimlikleri kümede durur (cihaz başına en çok
+  `YAZILMAYAN_IZ_EN_COK`, 1.000). Sınır yalnız kimliklere uygulanır, barkod hiçbir zaman atılmaz; sınırı aşan cihazın çok eski
+  gönderimi yeniden gelirse adet bir daha eklenebilir, satır sayısı değişmez.
+- Kişi adı yok; cihaz, telefonun ya da kasanın kendi adıdır. Belgenin durumu, sürümü, satırları ve toplamları değişmez, kasaya
+  bir şey gitmez: kayıt yalnız bilgidir, düzeltmeyi yetkili yapar.
+- Yalnız `stok.onay` görür: kapanmış belgenin sayfasında "Yazılmayan okutmalar" kartı (cihaz başına ürün, barkod, adet). Personelin
+  yanıtında anahtar hiç yoktur.
+- Dosyadan eklenen satırlar girmez: onların reddi ekranda satır satır yazar, dosya elde durur.
+- Bu sürümden önce reddedilenler geri getirilemez; o belgelerde kart çıkmaz.
 
 **Kasanın "bekliyor" durumu** (`kasaDurumuYaz`; sözleşme › Panelde): yalnız kasaya giden belgeye (kasada, onaylandı) yazılır,
 öbür durumda `belge_degisti`. Tekrar ölçüsü belge, sürüm ve neden: aynı sürüme aynı nedenle gelen ikincisi (sayısı başka olsa
@@ -244,6 +259,8 @@ yarışı, mal kabul ve çıkış, kasanın yeniden hesabı, şube kilidi, işle
 belgeye yinelenen gönderim), `tests/stok-belgesi-sabit-db.test.ts`. KP-46b: `tests/stok-kasa.test.ts` (veritabanısız: gövde
 şemaları, imleç, seviye, uç kaynakları, senkron bütçesi, göç), `tests/stok-kasa-db.test.ts` (`STOK_KASA_TEST_DATABASE_URL`: her
 uç, imza, şube, tekrar, sayfalama, sınırlar, eğitim, özet, bağlantı alanı, hammadde uçları, kasayı serbest bırakma),
+`tests/stok-belgesi-korumalari-db.test.ts` (`STOK_KORUMA_TEST_DATABASE_URL`: yazılmayan okutmalar, ters sırada gelen bakiyeler,
+personelin kaynak uyarısı, geri çekilen transfer), `tests/yazilmayan-okutma.test.ts` ve `tests/stok-ani.test.ts` (saf kuralları),
 `tests/stok-kasa-sabit-db.test.ts` (`STOK_KASA_SABIT_TEST_DATABASE_URL`: kafenin bağlantı ve hammadde yanıtları, sorgu
 günlüğü). KP-48a: `tests/magaza-sayim.test.ts` (veritabanısız: kuyruk, olay ve zarf denetimi, sözlük, kategori ağacı,
 metinler, menü, kör sayım), `tests/magaza-sayim-db.test.ts` (`MAGAZA_SAYIM_TEST_DATABASE_URL`: uçların kapısı, kafe dalında sorgu
@@ -316,6 +333,22 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   hiçbir şey değişmez (bağlantı yanıtında `stok` yok).
 - **Eğitim:** sonuç ve uygulandı belgenin eğitim kipini taşır; deneme özeti gerçek özetin yerine geçmez, her gerçek özet ve
   `deneme_bitti` deneme bakiyelerini siler. Özetin anı saklanandan yeni değilse yok sayılır (`tekrar`).
+- **Eski bakiye yenisini ezmez** (0.163.0; `src/lib/perakende/stok-ani.ts`, `ozeteBakiyeIsle`, `ozeteDepoBakiyeIsle`): "uygulandı"
+  bildirimi yolda bekleyip daha yeni bir bakiyeden sonra gelebilir. Belge yine uygulandı yazılır, bakiyesi özete girmez.
+  - **Karşılaştırılan an:** bildirimin `an`'ı (kasanın belgeyi uyguladığı an; kasa yazar ve bağlantıda öğrendiği saat farkıyla
+    panel saatine çevirir) ile o ürünün, depoda o depo ve ürünün, özete en son işlenen bildiriminin anı. Ürün özetten beri hiç
+    bildirilmediyse özetin anı geçer. Ürün ve yer başına ayrı ayrı: bir bildirimin bir ürünü eski, öbürü yeni olabilir. Gerçek
+    ve deneme özetinin anları ayrıdır.
+  - **Eski** (kesinlikle küçük an): yok sayılır. **Eşit an:** yazılır, bugüne kadarki gibi (kasa aynı milisaniyede iki belge
+    uygularsa sonra gelen geçerlidir).
+  - **Saat farkı:** panelin saatinden ileri an şimdiye çekilerek saklanır; 10 dakikadan çok ileri an ve okunamayan an
+    karşılaştırılmaz, bakiye yazılır, anı saklanmaz. Saklanan an panelin saatine göre gelecekteyse o da karşılaştırılmaz:
+    bozuk saat sonraki doğru bakiyeleri durduramaz.
+  - **Yinelenen bildirim** (aynı tekrar anahtarı) buraya hiç gelmez: `tekrar`, hiçbir şey yazılmaz.
+  - **Anı olmayan bakiye** (bu sürümden önce işlenmiş, kaydı okunamayan) özetin anıyla karşılaştırılır; özetin anı da yoksa yazılır.
+  - Kasanın yeni özeti saklanan bütün anları düşürür. Depodaki miktarı sıfırlanan ürünün anı durur: silinmiş çift eski bildirimle geri gelmez.
+  - **Bildirim bu yüzden hiç reddedilmez:** kasanın yanıtı aynıdır; anların okunması ya da yazılması aksarsa bakiye eskisi gibi
+    işlenir, günlüğe satır düşer.
 - **Denemenin devri** (sözleşme seviyesi 4, `DEVIR_SEVIYESI`; bağlantı yanıtı 4 der, `STOK_SOZLESME_SEVIYESI`). Veri katmanı
   `src/server/perakende/stok-devir.ts`, arşivin biçimi `stok-kasa-cikti.ts` `arsivCikti`. `gecisiIsle` şubeyi ve ilgili bütün
   belgeleri kimlik sırasıyla kilitler; kasanın öbür bildirimleri bekler. Aynı mesaj yeniden, ters sırada, parça parça ya da
@@ -770,7 +803,8 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
 - **Taslakken iptal edilen fişin okutmaları durur** (24 Aralık 2026): mal kabul, stok çıkışı ve transfer sayfası onları salt okunur
   gösterir (`belgeGetir`); ürün tanıtma bağlantısı ve etiket yoktur, stok hareketi yazılmaz.
 - **İptal ve geri çekme:** yalnız `stok.onay`; neden zorunlu (hazır nedenler ya da serbest). Geri çekme tamamlanmış ve kasanın
-  henüz uygulamadığı belgede; uygulanmışta "Kasa uyguladı: geri çekilemez". Geri çekilen ve iptal edilen kasanın listesine
+  henüz uygulamadığı belgede; uygulanmışta "Kasa uyguladı: geri çekilemez". Depo transferinde düzeltme her yerde ters yönde yeni
+  transferdir (pencere, durum kartı, ret cümlesi, işlem geçmişi): sayım ya da stok çıkışı mağazanın toplamını bozardı. Geri çekilen ve iptal edilen kasanın listesine
   girmez.
 - **Kapı:** belge bu şubenin ve bu türün olmalı; başka şube, başka tür, kafe ve "Tümü" reddedilir. Telefon ucu üç türü de
   kabul eder; GET belge yanıtının başlığına yalnız `tur` eklendi (ek alan, sözleşme aynı).
@@ -1413,8 +1447,10 @@ ayarlarında **İç depolar** ile açılır (varsayılan kapalı) ve kasanın g�
   `uygulandi`. İptal (taslakta) ve geri çekme (kasa uygulamadan önce) `stok.onay`, nedenli. Tamamla engelleri mal kabulünkiyle
   aynı. Kasa transferi tek işlemde uygular: kaynaktan düşer, hedefe ekler; yolda mal yoktur.
 - **Kaynakta bilinenden fazlası:** yetkili (yönetici, müdür) Tamamla penceresinde, kasanın son gerçek özetine göre kaynağın
-  bildiği adedi aşan ürünleri ve özetin anını görür ("Kaynakta bilinen adetten fazlası aktarılıyor (N ürün)…"); engel değildir.
-  Personelin yanıtında bu anahtar hiç yoktur (kör sayım). Kaynak depo ve dağılım bilinmiyorsa uyarı hesaplanmaz.
+  bildiği adedi aşan ürünlerin **hepsini** ve özetin anını görür ("Kaynakta bilinen adetten fazlası aktarılıyor (N ürün)…"); engel değildir.
+  Personelin yanıtında bu liste hiç yoktur (kör sayım): aynı durumda yalnız `kaynagaBak: true` gider, pencere "Kaynağı kontrol edin"
+  der; ürün adı, adet ve ürün sayısı yazmaz. Açık bir kör sayımın kapsamındaki ürün bu işareti doğurmaz. Kaynak depo ve dağılım
+  bilinmiyorsa uyarı hesaplanmaz.
 - **Sayım:** yalnız seçilen yeri sayar (beklenen o yerin miktarı, fark o yere yazılır, "Sıfırla" yalnız o yerde). Mağazada
   yine tek açık sayım olur. Açılış sayımı yalnız Mağaza'da.
 - **Arşiv:** içinde stok olan (kasanın son gerçek özetine göre) ya da açık belgesi olan (sayılıyor, kasada, incelemede, taslak,
@@ -1531,7 +1567,10 @@ sayılır.
 listesindeki "Başka bölüme al" o bölümde okutulanların hepsini (bütün telefonların) taşır. Telefonda bekleyen okutma varken önce
 gönderilir, gönderilemezse "Önce bekleyen okutmalar gitmeli". Reddin nedeni her zaman ekranın dilindedir. Adet ve belgenin sürümü değişmez. Stok çıkışını ve depodan Mağaza'ya
 transferi tamamlarken, bölümü söylenmeden okutulup birden çok bölümde duran ürünler için "Hangi bölümden aldınız?" sorulur (yalnız
-bölüm adları; geçilebilir). Pencere açıkken başka düğme yanıtı düzeltir ve yalnız o yanıtın değiştirdiği okutmaları taşır.
+bölüm adları). Her ürün yanıt ister: bölümlerden biri ya da "Bilmiyorum" (çok ürün için "Kalan N ürün: Bilmiyorum"); Bilmiyorum
+denenin çıkışı Bölümsüz'den düşer, sayısı işlem geçmişine yazılır. Yanıtsız soru varken Tamamla kapalıdır, sunucu da reddeder
+(`belgeyiTamamla`, `bolumuBilinmeyen`); güncellemeden önce açılmış sekme nedenini okur, sayfa yenilenince soru gelir. Sayımı
+süren ürün personele sorulmaz, onu durdurmaz da. Pencere açıkken başka düğme yanıtı düzeltir ve yalnız o yanıtın değiştirdiği okutmaları taşır.
 
 **Kim ne görür:** bölümleri yönetici ve müdür düzenler (`stok.onay`), okuturken herkes seçer (`stok.say`). Okutma ekranında bölümün
 yanındaki sayı yalnız **o belgede** okutulandır. Kör sayımda personele hiçbir yanıt bölümde kaç adet olduğunu söylemez.

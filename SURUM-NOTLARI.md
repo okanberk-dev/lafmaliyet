@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.163.0 (25 Aralık 2026)
+
+- Mağazada kapanmış bir belgeye sonradan gelen okutmalar artık kaybolmaz: yetkili belgenin sayfasında "Yazılmayan okutmalar" kartında cihazı, ürünü, barkodu ve adedi görür. Belgenin kendisi değişmez.
+- Kasadan geç gelen eski bir stok bilgisi, daha yeni stok rakamının üstüne yazılmaz.
+- Depo transferinde kaynakta bilinenden fazla ürün aktarılıyorsa personel de "Kaynağı kontrol edin" uyarısını görür (adet yazmaz); yetkili artık ürünlerin tamamını görür.
+- "Hangi bölümden aldınız?" sorusu yanıtlanmadan belge tamamlanmaz. Bilinmiyorsa "Bilmiyorum" seçilir; çok ürün varsa kalanlar tek dokunuşla işaretlenir.
+- Kasaya işlenmiş depo transferini düzeltmek için artık doğru yol yazar: ters yönde yeni bir transfer.
+- Kafelerde hiçbir şey değişmez.
+
 ## 0.161.0 (25 Aralık 2026)
 
 - Paneli İngilizce gören kişide Analiz & senaryo artık İngilizce: menü mühendisliği, matris, senaryo simülatörü ve bütün dökümler.
