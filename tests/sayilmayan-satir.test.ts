@@ -2,6 +2,7 @@
 // Uçtan uca, veritabanında: tests/sayilmayan-satir-db.test.ts. Çalıştırma: npx tsx --test tests/sayilmayan-satir.test.ts
 
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
@@ -142,4 +143,11 @@ test("unutulan okutma, çizim: liste kapalı gelir, açma satırı ve bağlantı
   assert.match(html, /230 products \(1,500 pcs\)/);
   assert.match(html, /and 229 more products/);
   for (const dil of ["tr", "en"] as const) assert.doesNotMatch(renderToStaticMarkup(createElement(UnutulanOkutmalar, { veri, dil })), /Sıfırla|Set to zero|Değiştirme|Keep/);
+});
+
+test("asistan mağaza sayımının onayını önizlemez ve satırını yazmaz: farkı yazan tek yer fark listesidir", () => {
+  // Asistanın sayım kartı kafenin hammadde sayımıdır. Mağaza sayımı asistana eklenirse satırı `satirdakiFark` ile yazılmalı
+  const dosyalar = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? dosyalar(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
+  for (const f of [...dosyalar("src/server/assistant-ops"), "src/lib/assistant/onizleme-metin.ts", "src/lib/assistant/sonuc-metin.ts"])
+    assert.doesNotMatch(readFileSync(f, "utf8"), /magazaStok|perakende\/(stok-belgesi|sayim-onay)|farkListesi/, f);
 });
