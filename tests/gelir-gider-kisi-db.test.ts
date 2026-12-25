@@ -154,7 +154,9 @@ describe("Gelir-gider: muhasebeciye personel hücreleri kişisiz", { skip: !SERV
   /** Sayfanın içeriği: <Suspense> içindeki sunucu bileşeni oturumla çağrılır, döndürdüğü ağaç (istemciye giden prop'lar) */
   const render = async (): Promise<unknown> => {
     const outer = Page({ searchParams: Promise.resolve({ yil: YEAR }) } as never) as ReactElement<{ children: ReactElement }>;
-    const inner = outer.props.children;
+    // Dili kişiden gelen sayfa: DilKoku › DilliSayfa › Suspense › içerik (docs/DIL.md)
+    const govde = (outer.props.children.props as { children: ReactElement }).children;
+    const inner = ((await (govde.type as (p: unknown) => Promise<unknown>)(govde.props)) as typeof outer).props.children;
     return await (inner.type as (p: unknown) => Promise<unknown>)(inner.props);
   };
 

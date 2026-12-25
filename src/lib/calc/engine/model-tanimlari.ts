@@ -178,7 +178,7 @@ export const PERSONNEL_SUB_KEYS: readonly string[] = ["personnel:employer", MEAL
 export function partTimeText(rows: readonly Pick<StaffCost, "staff" | "calledDays" | "dailyWages">[]): string {
   const parts = rows
     .filter((r) => r.calledDays !== null)
-    .map((r) => soz.partTimeKisi(r.staff.name, r.calledDays, tl(r.staff.dailyWage ?? 0), r.staff.extras ? soz.partTimeEk(tl(r.staff.extras)) : ""));
+    .map((r) => soz.partTimeKisi(r.staff.name, r.calledDays!, tl(r.staff.dailyWage ?? 0), r.staff.extras ? soz.partTimeEk(tl(r.staff.extras)) : ""));
   return parts.length ? soz.partTimeDokumu(parts.join(" · ")) : soz.partTimeYok;
 }
 
@@ -234,7 +234,7 @@ export function mealCardText(
     parts.push(`${head}${Math.abs(ratio - 1) > 1e-9 ? soz.yemekKartiOran(days, dim) : ""}`);
   }
   if (fromAsilpos.length) {
-    const who = opts.names === false ? soz.kisiSayisi(fromAsilpos.length) : fromAsilpos.map((r) => soz.kisiGun(r.staff?.name ?? "kişi", r.asilposDays)).join(", ");
+    const who = opts.names === false ? soz.kisiSayisi(fromAsilpos.length) : fromAsilpos.map((r) => soz.kisiGun(r.staff?.name ?? "kişi", r.asilposDays!)).join(", ");
     parts.push(soz.yemekKartiAsilpos(who, tl(sum(fromAsilpos.map((r) => r.mealCard)))));
   }
   return soz.yemekKartiDokumu(parts.join("; "));

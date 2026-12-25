@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.160.0 (25 Aralık 2026)
+
+- Paneli İngilizce gören kişide Gelir-gider artık baştan sona İngilizce: tablo, telefondaki ay görünümü, satırların ve hücrelerin açıklamaları, uyarılar, dökümler, tutar ve not pencereleri, online satış kartı.
+- Raporlar da İngilizce: Şube karşılaştırma, Kayıp önleme ve kafenin Kaçak raporu. Analiz ve Tutarlılık henüz Türkçe.
+- İngilizce yazan kişi Gelir-gider'de tutarı "1,250.50" diye yazar; "1.250" gibi iki türlü okunabilen yazım kaydedilmez, sorulur.
+- Yazdığınız adlar ve notlar olduğu gibi kalır, rakamlar iki dilde aynıdır. Paneli Türkçe kullananlarda hiçbir şey değişmez; indirilen dosyalar Türkçe.
+
 ## 0.159.1 (25 Aralık 2026)
 
 - Ay sonu tahmininin ayrıntısında, açık renkli kartların köşesindeki "Döküm" yazısı artık okunuyor (açık ve koyu görünümde).

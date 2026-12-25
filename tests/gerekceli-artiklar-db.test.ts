@@ -56,7 +56,7 @@ describe("gerekçeli artıklar, veritabanında", { skip: !SERVER_URL && "GEREKCE
   });
 
   test("PN13 ve P3: yükleme iskeleti şubeyi bilmez (açıklama ortak, sekme yerine iskelet)", async () => {
-    const kacak = await ciz(kok(sayfa.kacak).props.fallback);
+    const kacak = await ciz(await iskelet(sayfa.kacak));
     const k = metin(kacak);
     assert.match(k, /Kaçak raporu\s+Şubenin ay sonu sayımıyla beklenen stok arasındaki fark\./);
     assert.doesNotMatch(k, /TL olarak|\bTL\b|Nasıl çalışır|tahmini stok/, "kafenin açıklaması ve uzun metni yok");

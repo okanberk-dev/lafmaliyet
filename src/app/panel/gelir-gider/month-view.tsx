@@ -581,7 +581,7 @@ function CellSheet({
           : kind === "auto" && cell.computed !== null
             ? soz.hesaplananDeger(fmt(cell.computed, format), cell.overridden ? soz.elleTutarGecerli : "")
             : days
-              ? soz.ayGunCeker(monthLabel(month), target.dim)
+              ? soz.ayGunCeker(monthLabel(month), target.dim!)
               : field === "revenue"
                 ? soz.posAlani
                 : soz.elleTutar
@@ -621,9 +621,9 @@ function CellSheet({
             kind === "auto" && field === "pnl"
               ? soz.bosHesaplanana
               : fromKasa
-                ? soz.bosKasaya(days ? soz.tamSayiCumle(target.dim) : "")
+                ? soz.bosKasaya(days ? soz.tamSayiCumle(target.dim!) : "")
                 : days
-                ? soz.tamSayi(target.dim)
+                ? soz.tamSayi(target.dim!)
                 : soz.bosHucre
           }
         >

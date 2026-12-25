@@ -155,7 +155,7 @@ okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Katalo
 (`num(n)`) giderse İngilizcenin tekili `String(n) === "1"` ile seçilir. Tarih iki dilde gün.ay.yıl; para biriminin işareti
 değişmez. Sayı yazılan ekran çevrilirken kutusu gösterimle **aynı anda** okuma kuralına (`sayiOku`, `yuzdeOku`, `adetOku`)
 geçer; para tutarı hep `tutarOku` ile okunur: Zayi'nin miktarı, Onaylar'da yeni ürünün satış fiyatı, Satışlar'daki ay bilgisi formu, Kasa raporu'nun tutarları, sayım,
-mal girişi, kritik eşik, harcama, avans, maaş, ödeme, nakit planı ve kontrol
+mal girişi, kritik eşik, harcama, avans, maaş, ödeme, nakit planı, Gelir-gider'in hücreleri ve kontrol
 listesinin sayı maddesi geçti; mağaza ekranlarının kutuları kendi kuralını okur (`fiyatOku`, adet). Çevrilmemiş ekranın
 kutusu Türkçe yazımı okur. `sayiOku` iki türlü okunan yazıda sayı değil `{ hata: "belirsiz" }` döndürür: hesaba girecek yerde
 `sayiYa(…)` ile sarılır. Çevrilmemiş form İngilizce bir bölümün içinde çizilecekse `<DilSaglayici dil="tr" istek={istek}>`
@@ -271,6 +271,19 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   o dildeki kaydında durur (`ozetKapsami`). Bir dilin özeti öbür dildeki kişiye gösterilmez; o dilde özet yoksa kart özetsiz çizilir.
   Günlük ve aylık sınır iki dilin toplamınadır.
 
+## Gelir-gider ve Raporlar
+
+- Hesap motoru (`src/lib/calc/engine`) dilden bağımsızdır: satır adını, ipucunu, hücrenin açıklamasını ve uyarısını Türkçe kurar. Aynı
+  sözler indirilen dosyaya, asistanın ve Claude bağlantısının yanıtına gider; orada Türkçe kalır.
+- Ekran motorun sözünü okuyanın dilinde yeniden kurar (`pnlSatirAdiEN`, `pnlSatirIpucu`, `pnlSatirAlti`, `pnlHucresi`;
+  `pnl-motor-ceviri.ts`): cümlenin değişkenleri kataloğun Türkçe kalıbından okunur (`geri-oku.ts`), rakamlar motorun yazdıklarıdır.
+  Tanınmayan ipucu İngilizce okuyana yazılmaz, tanınmayan uyarının yerine "Check this amount." çıkar. Motora yeni cümle eklenince
+  kalıbı `pnl-motor-metin.ts`'e, çevirisi bu dosyaya girer; `tests/dil-gelir-gider-motor.test.ts` tanınmayanı yakalar.
+- Kuralların retleri (`gelirGiderKural`) iki dilde kaydedilir. Online satışın saklanan hatası Türkçedir, okurken çevrilir
+  (`siteSatisHatasi`). İşlem geçmişi Türkçe.
+- Kişinin yazdığı ad (sabit gider, harcama kategorisi, tedarikçi, ay notu) iki dilde yazıldığı gibi.
+- Mağazanın Kaçak raporu mağaza ekranlarının dilindedir (`magazaDili`); kafeninki ve öteki raporlar kişinin dilinde.
+
 ## Testler
 
 - `tests/dil-katalog.test.ts`: iki dilin anahtarları, işlevleri, yerleri aynı; İngilizcede Türkçe sözcük yok, sözlükteki
@@ -305,6 +318,9 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   cümleler; dil verilmeyen çağrı eski Türkçesiyle aynı, İngilizcesinde Türkçe sözcük yok, tutar ve bağlantı aynı.
 - `tests/dil-ay-sonu-icgoru.test.ts`: ay sonu tahmini, İçgörüler ve Kıyas iki dilde aynı satır, sıra, sayı, renk ve bağlantıyla
   çizilir; hesap motorunun mal maliyeti cümleleri tanınır, günlük özetin kaydı dile göre ayrıdır.
+- `tests/dil-raporlar.test.ts`, `tests/dil-gelir-gider.test.ts`, `tests/dil-gelir-gider-motor.test.ts`: raporlar, Gelir-gider'in tablosu, telefon
+  görünümü, dökümleri ve hücre formu iki dilde aynı tutar, sıra, bağlantı ve kararla; İngilizcesinde Türkçe sözcük yok.
+  `eksikDegerler` (`tests/helpers/dil-deger.ts`) katalog cümlesinin bir dilde düşürdüğü değeri bulur.
 - `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: formun gösterdiği tutar, kutusuna aynen yazılınca
   aynı sayı okunur (ikisi de iki dilde); geç raporun kartında teslim alan ve Z no sırası kartın dilinde.
 - `scripts/dil-onay-e2e.ts`: İngilizce müdür onaylar ve reddeder, beş ekranda Türkçe sözcük ve yatay taşma aranır.
@@ -333,7 +349,9 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Hesabım, Hatırlatıcılarım | İki dilde |
 | Bugün | İki dilde (içgörü satırları dahil); "Bugün mağazada" kartı şubenin ya da kişinin dilinde |
 | Genel bakış | İki dilde: ay sonu rakamı, tahmini kartı ve hedef kârı, İçgörüler ve günlük özeti (hiçbir sayfada çizilmeyen Kıyas kartı da) |
-| Gelir-gider | Türkçe; yalnız ay sonu tahmini kartı iki dilde |
+| Gelir-gider | İki dilde: tablo, telefon görünümü, dökümler, hücre ve not formları, online satış kartı; kişinin yazdığı adlar ve notlar yazıldığı gibi. İndirilen dosya Türkçe |
+| Raporlar: Şube karşılaştırma, Kayıp önleme, kafenin Kaçak raporu | İki dilde |
+| Analiz & senaryo, Tutarlılık | Türkçe |
 | Onaylar, Zayi & ikram, Siparişler | İki dilde; isteğin kayıttaki başlığı, not ve adlar yazıldığı gibi. Geç raporun dökümü, fotoğrafları ve "Düzeltip onayla" formu da iki dilde |
 | Yönetim konsolu: giriş, kabuk, menü | İki dilde; sayfaları Türkçe |
 | Mağaza ekranları: ürünler, stok özeti, sayım, mal kabul, stok çıkışı, depolar ve transfer, Ürün bul, barkod ve telefonla okutma, etiket penceresi, dosyadan aktarma, baskılar, indirilen dosyaların başlıkları | İki dilde (kişinin, seçmemişse şubenin dilinde); retler de |
