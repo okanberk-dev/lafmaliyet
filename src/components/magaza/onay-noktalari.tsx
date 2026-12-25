@@ -34,6 +34,13 @@ export function OnayNoktalariBlogu({ noktalar: n, isaretli, isaretle, dil, yol }
             {kutu("azalan", m.azalan.isaret(n.azalan.urun))}
           </Nokta>
         ) : null}
+        {n.artan ? (
+          <Nokta ad="artan" cumle={m.artan.cumle(n.artan.urun)}>
+            <Satirlar yol={yol} suzgec="artan">
+              {m.artan.gor}
+            </Satirlar>
+          </Nokta>
+        ) : null}
       </ul>
     </section>
   );

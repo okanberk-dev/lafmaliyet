@@ -23,6 +23,10 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       gor: "Bu ürünleri gör",
       isaret: (n: number) => `Baktım: ${n === 1 ? "bu ürünün" : `bu ${tr(n)} ürünün`} stoğu azalsın`,
     },
+    artan: {
+      cumle: (n: number) => `${tr(n)} ürün burada daha önce sayılmıştı, stoğu artacak. Yeni sayı eskisinin yerine geçer, üstüne eklenmez.`,
+      gor: "Bu ürünleri gör",
+    },
     /** Fark listesinde ürünün geldiği belge (`belge`: "Mal kabul #7, 3 Ara 2026") */
     geldi: (belge: string, n: number) => `${belge}: ${tr(n)} adet geldi.`,
   },
@@ -34,6 +38,10 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       oneri: "If more of the goods lie on another shelf, tap Reopen count and scan them too. If they were really sold or lost, approve.",
       gor: "See these products",
       isaret: (n) => `I checked: lower the stock of ${n === 1 ? "this product" : `these ${sayiYaz(n, "en")} products`}`,
+    },
+    artan: {
+      cumle: (n) => `${n === 1 ? "1 product was counted here before and its" : `${urun(n)} were counted here before and their`} stock goes up. The new figure replaces the old one, it isn't added to it.`,
+      gor: "See these products",
     },
     geldi: (belge, n) => `Came in with ${belge}: ${adet(n)}.`,
   },

@@ -279,7 +279,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     sayimBitti: "Sayım bitti: okutma kapandı",
     farkBaslik: "Fark listesi",
     farkHazirDegil: "Fark kasada hesaplanınca burada görünür.",
-    suzgec: { hepsi: "Hepsi", fark: "Fark olan", azalan: "Stok azalıyor", sayilmayan: "Sayılmayan", iki_kez: "İki kez sayılmış olabilir", bilinmeyen: "Bilinmeyen barkod", kasada_yok: "Kasada yok", uygulanmadi: "Uygulanmayan" },
+    suzgec: { hepsi: "Hepsi", fark: "Fark olan", azalan: "Stok azalıyor", artan: "Önce sayılmış, artıyor", sayilmayan: "Sayılmayan", iki_kez: "İki kez sayılmış olabilir", bilinmeyen: "Bilinmeyen barkod", kasada_yok: "Kasada yok", uygulanmadi: "Uygulanmayan" },
     suzgecAciklama: {
       sayilmayan: "Kapsamda olup bu sayımda okutulmayan ürünler: onayda Değiştirme ya da Sıfırla seçilir.",
       iki_kez: "Aynı bölümde aynı ürün iki ayrı cihazdan okutulmuş: iki kişi aynı rafı saymış olabilir.",
@@ -506,7 +506,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     sayimBitti: "The count is finished: scanning is closed",
     farkBaslik: "Differences",
     farkHazirDegil: "The difference appears here once the till has worked it out.",
-    suzgec: { hepsi: "All", fark: "With a difference", azalan: "Stock goes down", sayilmayan: "Not counted", iki_kez: "May be counted twice", bilinmeyen: "Unknown barcodes", kasada_yok: "Not at the till", uygulanmadi: "Not applied" },
+    suzgec: { hepsi: "All", fark: "With a difference", azalan: "Stock goes down", artan: "Counted before, goes up", sayilmayan: "Not counted", iki_kez: "May be counted twice", bilinmeyen: "Unknown barcodes", kasada_yok: "Not at the till", uygulanmadi: "Not applied" },
     suzgecAciklama: {
       sayilmayan: "Products in scope that were not scanned in this count: choose Keep or Set to zero when approving.",
       iki_kez: "The same product was scanned in the same section from two devices: two people may have counted the same shelf.",

@@ -199,6 +199,31 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     assert.equal((await b.farkListesi(kim.mudur, id, N, { suzgec: "azalan" }, o.db)).suzgec, "hepsi", "boş süzgeç bütün listeyi açar");
   });
 
+  // ---------------------------------------------------------------- 2. Önce sayılmış, artıyor
+
+  test("önce sayılmış, artan: yalnız aynı yerde sayılmış ürün, bilgi olarak; işaret istemez", async () => {
+    const [kupa, hali, lamba, saat] = await urunler("Item", 4);
+    const depo = await depoAc("Back Room");
+    const S1 = await sayimUygula([[kupa.barkod, 18], [saat.barkod, 3]]);
+    await sayimUygula([[hali.barkod, 6]], { depo });
+    await fis({ tur: "mal_kabul", kaynakTur: "ithalat", kaynakNo: "IMP-1", depo: null }, [[lamba.barkod, 2]]);
+    const id = await ac();
+    await okut(id, [[kupa.barkod, 25], [hali.barkod, 4], [lamba.barkod, 5], [saat.barkod, 3]]);
+    await bitir(id);
+    assert.deepEqual(await noktalar(id), { artan: { urun: 1 } });
+    const l = await b.farkListesi(kim.mudur, id, N, { suzgec: "artan" }, o.db);
+    assert.deepEqual([l.sayilar.artan, l.satirlar.map((x) => [x.urunId, x.beklenen, x.sayilan, x.fark, x.onceki?.id])], [1, [[kupa.id, 18, 25, 7, S1]]]);
+    const { html, yazi } = await ekran(id, "en", kim.mudur, { suzgec: "artan" });
+    assert.ok(yazi.includes("1 product was counted here before and its stock goes up. The new figure replaces the old one, it isn't added to it."), yazi);
+    assert.ok(yazi.includes(`Counted in Count #${S1}: 18 pcs.`), yazi);
+    assert.doesNotMatch(html, /data-onay-isareti/);
+    assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*data-onayla=""/, "bilgi onayı kapatmaz");
+    await onayla(id, "degistirme");
+    assert.doesNotMatch((await sonIslem()).detail!, /bakıldı/);
+    await kasa.uygula(id);
+    assert.equal(kasa.stok(kupa.id), 25, "eklenmedi, yerine geçti");
+  });
+
   // ---------------------------------------------------------------- Prova: mağazanın yaşayacağı onay, baştan sona
 
   test("prova: iki sayım, depoya taşıma, süren sayım; her uyarı görünür, işaretsiz onaylanmaz, her biri çözülür ve onaydan sonra stok belgenin dediğidir", async () => {
@@ -233,7 +258,6 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     const l = await b.farkListesi(kim.mudur, id, N, {}, o.db);
     const { sonTemas } = l.noktalar!.telefon![0];
     assert.deepEqual(l.noktalar, {
-      depolu: true,
       azalan: { urun: 1, adet: adet(5) - 3 },
       artan: { urun: 1 },
       bilinmeyen: { kod: 26, adet: 32 },
@@ -269,7 +293,7 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     await kasa.uygula(T2);
     await kasa.sonuc(id);
     const l2 = await b.farkListesi(kim.mudur, id, N, {}, o.db);
-    assert.deepEqual(l2.noktalar, { depolu: true, artan: { urun: 2 }, bilinmeyen: { kod: 26, adet: 32 }, kasadaYok: { urun: 4 } });
+    assert.deepEqual(l2.noktalar, { artan: { urun: 2 }, bilinmeyen: { kod: 26, adet: 32 }, kasadaYok: { urun: 4 } });
 
     // 24 barkod ürün yapıldı: okutmaları eşleşti. Kasa ürünleri çekince sayım yeniden açılıp bitirildi
     const eklenen: number[] = [];
@@ -279,7 +303,7 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     for (const x of [...eklenen, ...kasasiz.map((k) => k.id)]) kasa.bilinen.add(x);
     await b.saymayaDevam(kim.mudur, id, o.db);
     await bitir(id);
-    assert.deepEqual((await b.farkListesi(kim.mudur, id, N, {}, o.db)).noktalar, { depolu: true, artan: { urun: 2 }, bilinmeyen: { kod: 2, adet: 2 } });
+    assert.deepEqual((await b.farkListesi(kim.mudur, id, N, {}, o.db)).noktalar, { artan: { urun: 2 }, bilinmeyen: { kod: 2, adet: 2 } });
 
     // Kalan iki barkod için işaret; onay kaydı neyin işaretlendiğini söyler
     await assert.rejects(onayla(id, "degistirme"), { message: BAKILMADI });

@@ -430,7 +430,7 @@ test("onay: sayılmayan varsa seçim zorunlu, varsayılan yok; yoksa sorulmaz ve
 });
 
 test("süzgeç, arama ve sayfa adresten güvenle okunur", () => {
-  assert.deepEqual([...FARK_SUZGECLERI], ["hepsi", "fark", "azalan", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"]);
+  assert.deepEqual([...FARK_SUZGECLERI], ["hepsi", "fark", "azalan", "artan", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"]);
   assert.equal(farkSuzgeciOku("iki_kez"), "iki_kez");
   assert.equal(farkSuzgeciOku("drop table"), "hepsi");
   assert.equal(farkSuzgeciOku(undefined), "hepsi");

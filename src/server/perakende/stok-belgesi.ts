@@ -2822,7 +2822,7 @@ export async function farkListesi(
   // Sayılanların hiçbiri kasada yoksa onaylanmaz (`sayimiOnayla`): sayılan hiçbir adet yazılmazdı
   const kasadaHicYok = hicbiriKasadaYok(hafif);
   const bulgu = b.durum === "incelemede" && !kasadaHicYok ? await onayNoktalariOku(db, b, hafif) : null;
-  const noktaUrunleri = { azalan: bulgu?.azalanlar ?? [] };
+  const noktaUrunleri = { azalan: bulgu?.azalanlar ?? [], artan: bulgu?.artanlar ?? [] };
   const sayilar: SuzgecSayilari = {
     hepsi: hafif.length,
     fark: oz.farkOlan,
@@ -2832,6 +2832,7 @@ export async function farkListesi(
     kasada_yok: oz.kasadaYok,
     uygulanmadi: hafif.filter((x) => x.uygulanmadi).length,
     ...(noktaUrunleri.azalan.length ? { azalan: noktaUrunleri.azalan.length } : {}),
+    ...(noktaUrunleri.artan.length ? { artan: noktaUrunleri.artan.length } : {}),
   };
   const istenen = secenek.suzgec ?? "hepsi";
   // Onaydan sonra ya da belge değişince noktanın süzgeci boşalır: eski bağlantı bütün listeyi açar

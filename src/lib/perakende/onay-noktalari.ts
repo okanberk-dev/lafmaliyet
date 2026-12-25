@@ -26,13 +26,16 @@ export interface OncekiKayit {
 export interface OnayNoktalari {
   /** Stoğu onayla azalacak, daha önce sayılmış ya da belgeyle gelmiş ürün; `adet`: düşecek adet */
   azalan?: { urun: number; adet: number };
+  /** Bu yerde daha önce sayılmış, stoğu onayla artacak ürün (bilgi) */
+  artan?: { urun: number };
 }
 
 export interface OnayBulgulari {
   /** Söylenecek nokta yoksa null */
   noktalar: OnayNoktalari | null;
-  /** Fark listesinin "Stok azalıyor" süzgecinin ürünleri */
+  /** Fark listesinin süzgeçlerindeki ürünler ("Stok azalıyor", "Önce sayılmış, artıyor") */
   azalanlar: number[];
+  artanlar: number[];
 }
 
 type Satir = OnaySatiri & { urunId: number };
@@ -45,18 +48,21 @@ export function stokAzalir(x: OnaySatiri): boolean {
   return onayaGirer(x) && (x.fark ?? 0) < 0;
 }
 
-/** Önceki kaydına bakılacak ürünler */
+/** Önceki kaydına bakılacak ürünler: onayla stoğu değişenler */
 export function oncekiKaydiGereken(satirlar: readonly Satir[]): number[] {
-  return satirlar.filter(stokAzalir).map((x) => x.urunId);
+  return satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) !== 0).map((x) => x.urunId);
 }
 
 /** Belgenin satırlarından ve okunan kayıtlardan noktalar. `onceki`: ürün → önceki kaydı (`oncekiKaydiGereken` ürünleri için) */
 export function onayBulgulari({ satirlar, onceki }: { satirlar: readonly Satir[]; onceki: ReadonlyMap<number, OncekiKayit> }): OnayBulgulari {
   const azalan = satirlar.filter((x) => stokAzalir(x) && onceki.has(x.urunId));
+  // Yeni sayı yalnız aynı yerdeki sayımın yerine geçer: başka yerin stoğu bu onayla değişmez
+  const artan = satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) > 0 && onceki.get(x.urunId)?.tur === "sayim" && onceki.get(x.urunId)?.yer === undefined);
   const noktalar: OnayNoktalari = {
     ...(azalan.length ? { azalan: { urun: azalan.length, adet: azalan.reduce((n, x) => n - (x.fark ?? 0), 0) } } : {}),
+    ...(artan.length ? { artan: { urun: artan.length } } : {}),
   };
-  return { noktalar: Object.keys(noktalar).length ? noktalar : null, azalanlar: azalan.map((x) => x.urunId) };
+  return { noktalar: Object.keys(noktalar).length ? noktalar : null, azalanlar: azalan.map((x) => x.urunId), artanlar: artan.map((x) => x.urunId) };
 }
 
 /**
