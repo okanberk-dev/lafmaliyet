@@ -15,6 +15,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { alinanCevir, alinanHatasi, alinanOku, alinanYazisi } from "../src/app/panel/tutarlilik/alinan-kutusu";
 import { branchPurchaseNote } from "../src/app/panel/tutarlilik/branch-note";
+import { bolumKaydi, bolumYazisi, GENEL_BOLUM, yeniBulguBolumu } from "../src/app/panel/tutarlilik/bulgu-bolumu";
 import { consistencyBreakdowns } from "../src/app/panel/tutarlilik/breakdowns";
 import { ratioGuide, severityInfo } from "../src/app/panel/tutarlilik/severity";
 import { tutarlilikMetin } from "../src/app/panel/tutarlilik/tutarlilik-metin";
@@ -140,6 +141,38 @@ test("boş tablo ve bulgular iki dilde; bulgunun metni yazıldığı gibi, gün�
       assert.deepEqual([turkce(metni(en)), trSayi(metni(en))], [[], []], adres);
     }
   for (const d of DILLER) assert.ok(metni(ciz(d, c.Findings, { items, scopeBadge: null })).includes("06.10.2026"), d);
+});
+
+test("bir malzeme, bir bulgu: İngilizcede sayılan ad tekil; Türkçede bugünkü gibi", () => {
+  const duz = (html: string) => metni(html).replace(/\s+/g, " ");
+  const malzeme = (dil: Dil, n: number) => duz(ciz(dil, c.ConsistencyTable, tablo(dil, { rows: tablo(dil).rows.slice(0, n) }), "tum=1"));
+  const bulgu = (dil: Dil, n: number) =>
+    duz(ciz(dil, c.Findings, { items: [1, 2].slice(0, n).map((id) => ({ id, section: "Stock", title: `Finding ${id}`, detail: null, resolved: false, createdAt: "2026-10-05T10:00:00.000Z" })), scopeBadge: null }));
+  assert.doesNotMatch(malzeme("en", 1), /(?<![\d.,])1 ingredients\b/);
+  // Süzgeç satırı ve sayfalama
+  assert.match(malzeme("en", 1), /Clear 1 ingredient\b[\s\S]*Page 1 \/ 1 · 1 ingredient\b/);
+  assert.match(malzeme("tr", 1), /Temizle 1 malzeme(?!\p{L})[\s\S]*· 1 malzeme(?!\p{L})/u);
+  assert.match(malzeme("en", 2), /(?<![\d.,])2 ingredients\b/);
+  assert.match(bulgu("en", 1), /(?<![\d.,])1 finding\b/);
+  assert.match(bulgu("en", 2), /(?<![\d.,])2 findings\b/);
+  assert.match(bulgu("tr", 1), /(?<![\d.,])1 bulgu(?!\p{L})/u);
+});
+
+test("yeni bulgunun hazır bölümü iki dilde aynı kaydedilir, ekranda okuyanın dilinde görünür", () => {
+  const [tr, en] = DILLER.map((d) => tutarlilikMetin(d));
+  assert.equal(yeniBulguBolumu(undefined, []), "Genel");
+  assert.deepEqual([yeniBulguBolumu(undefined, ["Stock", "Invoices"]), yeniBulguBolumu("Invoices", ["Stock", "Invoices"])], ["Stock", "Invoices"]);
+  // Dokunulmayan hazır bölüm de, ekrandaki adıyla yeniden yazılan da aynı kayda gider
+  for (const soz of [tr, en]) assert.equal(bolumKaydi(` ${bolumYazisi(GENEL_BOLUM, soz)} `, soz), "Genel");
+  assert.deepEqual([bolumYazisi(GENEL_BOLUM, tr), bolumYazisi(GENEL_BOLUM, en)], ["Genel", "General"]);
+  // Kişinin yazdığı bölüm adı olduğu gibi
+  for (const soz of [tr, en]) for (const ad of ["Genel kontrol", "Stock"]) assert.deepEqual([bolumYazisi(ad, soz), bolumKaydi(ad, soz)], [ad, ad]);
+  const ekran = metni(ciz("en", c.Findings, { items: [{ id: 1, section: GENEL_BOLUM, title: "First", detail: null, resolved: false, createdAt: "2026-10-05T10:00:00.000Z" }], scopeBadge: null }));
+  assert.ok(ekran.includes("General") && !ekran.includes("Genel"));
+  // Pencere kaydı bu kuraldan kurar, katalogdaki adı doğrudan göndermez
+  const kaynak = yalinKaynak("src/app/panel/tutarlilik/consistency-client.tsx");
+  assert.doesNotMatch(kaynak, /soz\.genelBolum/);
+  assert.match(kaynak, /const section = yazilanBolum === null \? kayitliBolum : bolumKaydi\(yazilanBolum, soz\)/);
 });
 
 test("önem çubuğu ve sayaç: oranlar, renkler ve rakam aynı", () => {

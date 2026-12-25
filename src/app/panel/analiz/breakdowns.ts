@@ -4,7 +4,7 @@
 // `dil` yalnız yazıyı seçer: satırlar, sıra, tutarlar ve bağlantılar iki dilde aynıdır.
 // Testleri tests/analiz-dokum.test.ts, tests/dil-analiz.test.ts.
 
-import { withRemainder, type BreakdownGroup, type BreakdownRow } from "@/lib/breakdown";
+import { byName, withRemainder, type BreakdownGroup, type BreakdownRow } from "@/lib/breakdown";
 import { fixedMonthly, type Model } from "@/lib/calc/engine";
 import { breakEvenOf, dashboard, expensePlanSub, listDaysText, listShareFactor, type applyScenario, type ScenarioBase } from "@/lib/calc/insights";
 import type { FixedExpense } from "@/lib/calc/types";
@@ -79,7 +79,14 @@ export function scenarioFixedItems(model: Model, month: string, dil: Dil = "tr")
     rows.push({ key: l.key, label: l.label, ...(sub || share ? { sub: `${sub ?? ""}${share}`.replace(/^ · /, "") } : {}), amount: l.value * k, href });
   }
   for (const r of f.manualRows) rows.push({ key: r.key, label: r.label, sub: soz.gelirGiderBuAya(share), amount: r.amount * k, href: pnlHref(month) });
-  return withRemainder(rows, f.total, soz.diger, "fixed:other");
+  const out = withRemainder(rows, f.total, soz.diger, "fixed:other");
+  if (dil === "tr") return out;
+  // Eşit tutarlı kalemlerin sırası okunan ada bağlı kalmasın: çevrilen ad, Türkçesinin sırasını taşır
+  const adlar = new Map(scenarioFixedItems(model, month, "tr").map((r) => [r.key, r.label]));
+  return out.map((r) => {
+    const ad = adlar.get(r.key);
+    return ad === undefined || ad === r.label ? r : { ...r, sortLabel: ad };
+  });
 }
 
 /**
@@ -221,7 +228,7 @@ export function profitGroups(o: Sides & { fixedItems: BreakdownRow[]; month: str
   const was = (v: number) => (dirty ? soz.suAnIc(tl(v)) : undefined);
   // Sabit gider kalemleri şu anki ayın tutarıyla (senaryo onları değiştirmez), en büyüğü önce; değişim ayrı kalem
   const fixed = withRemainder(
-    [...o.fixedItems].sort((x, y) => y.amount - x.amount || x.label.localeCompare(y.label, "tr")).map((r) => ({ ...r, amount: -r.amount })),
+    [...o.fixedItems].sort((x, y) => y.amount - x.amount || byName(x, y)).map((r) => ({ ...r, amount: -r.amount })),
     -b.fixed,
     soz.diger,
     "fixed:other",

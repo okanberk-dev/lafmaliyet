@@ -18,7 +18,7 @@ export const grafikMetin = katalog("grafikler", {
     satisPayiAdet: "Sales share (units)",
     birimKar: "Unit profit",
     satis: "Sales",
-    adetPay: (adet, pay) => `${adet} pcs (${pay})`,
+    adetPay: (adet, pay) => `${adet} ${adet === "1" ? "pc" : "pcs"} (${pay})`,
     sinif: "Group",
   },
 });

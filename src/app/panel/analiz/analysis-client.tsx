@@ -427,7 +427,7 @@ export function MenuEngineering({
                 <EmptyState
                   icon={<ChartScatter />}
                   title={soz.grafikteGosterilecekSatisYok}
-                  description={soz.icinBuAySatilan(catName)}
+                  description={cat === null ? soz.butunMenudeSatilanYok : soz.icinBuAySatilan(catName)}
                   action={
                     cat !== null ? (
                       <Button variant="secondary" size="sm" onClick={() => setCatParam("")}>
@@ -473,14 +473,18 @@ export function MenuEngineering({
                       <IconTile tone={CLASS_LOOK[k].tile}>{CLASS_LOOK[k].icon}</IconTile>
                       <span className="text-2xl leading-none font-semibold tracking-tight text-ink tabular">
                         <CountUp value={count} tur="adet" />
-                        <span className="sr-only">{soz.urunEki}</span>
+                        <span className="sr-only">{soz.urunEki(count)}</span>
                       </span>
                     </span>
                     <span className="flex w-full flex-col gap-1">
                       <span className="text-sm font-semibold text-ink">{classInfo[k].label}</span>
                       <span className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-ink-mute tabular">
-                        <span className="whitespace-nowrap">
-                          <Signed value={sum}>{tl(sum)}</Signed>{soz.brutKarEki}
+                        {/* Dar telefonda İngilizcenin uzun sözü alt satıra iner, karodan taşmaz; tutar bölünmez. Türkçesi tek satır */}
+                        <span className="whitespace-nowrap max-sm:[&:lang(en)]:whitespace-normal">
+                          <span className="whitespace-nowrap">
+                            <Signed value={sum}>{tl(sum)}</Signed>
+                          </span>
+                          {soz.brutKarEki}
                         </span>
                         {share !== null ? (
                           <span title={soz.toplamBrutKardakiPayi}>
@@ -522,7 +526,7 @@ export function MenuEngineering({
             </>
           }
         />
-        <FilterBar className="px-5 pb-4" active={filtered} onClear={clearFilters} shown={shown.length} total={items.length} unit={soz.urunSozu}>
+        <FilterBar className="px-5 pb-4" active={filtered} onClear={clearFilters} shown={shown.length} total={items.length} unit={soz.urunSozu(items.length)}>
           <SearchField value={q} onChange={setQ} placeholder={soz.urunYaDaKategori} label={soz.urunAra} className="w-full sm:w-64" />
           {groups.map(({ k, count }) => (
             <FilterChip key={k} active={cls === k} count={count} onToggle={() => setCls(cls === k ? null : k)}>
@@ -713,11 +717,13 @@ export function MenuEngineering({
             </>
           ) : (
             <EmptyState
-              title={items.length ? soz.buSuzgeceUyanUrun : soz.icindeAktifUrunYok(catName)}
+              title={items.length ? soz.buSuzgeceUyanUrun : cat === null ? soz.butunMenudeUrunYok : soz.icindeAktifUrunYok(catName)}
               description={
                 items.length
                   ? soz.aramaSozcugunuYaDa
-                  : soz.baskaBirKategoriSecin
+                  : cat === null
+                    ? soz.butunMenudeUrunYokAciklama
+                    : soz.baskaBirKategoriSecin
               }
               action={
                 filtered ? (

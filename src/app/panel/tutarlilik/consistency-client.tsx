@@ -37,6 +37,7 @@ import { deleteFinding, saveFinding, setFindingResolved, setNoPurchase, setPurch
 import { MANAGED_QTY_NOTE, NO_PURCHASE_NOTE } from "@/lib/purchase-notes";
 
 import { alinanCevir, alinanHatasi, alinanOku, alinanYazisi } from "./alinan-kutusu";
+import { bolumKaydi, bolumYazisi, yeniBulguBolumu } from "./bulgu-bolumu";
 import { RATIO_BAD, RATIO_WARN, ratioGuide, scopeTotals, severityInfo, severityOf, tableScope, type StockCheck } from "./severity";
 import { tutarlilikMetin } from "./tutarlilik-metin";
 
@@ -641,7 +642,7 @@ function ConsistencyTableBody({
 
       {rows.length ? (
         <>
-          <FilterBar active={filtered} onClear={clear} shown={visible.length} total={rows.length} unit={soz.malzemeBirimi} className="px-5 pb-3">
+          <FilterBar active={filtered} onClear={clear} shown={visible.length} total={rows.length} unit={soz.malzemeBirimi(rows.length)} className="px-5 pb-3">
             <SearchField className="max-sm:basis-full sm:flex-1 sm:basis-56" value={q} onChange={setQ} placeholder={soz.malzemeAra} label={soz.malzemeAra} />
             <Segmented<SevFilter>
               label={soz.farkSuzgeci}
@@ -1024,7 +1025,7 @@ function ConsistencyTableBody({
           />
         )}
 
-        {visible.length ? <Pagination page={paged.page} pageCount={paged.pageCount} onChange={paged.setPage} total={paged.total} unit={soz.malzemeBirimi} className="border-t border-line" /> : null}
+        {visible.length ? <Pagination page={paged.page} pageCount={paged.pageCount} onChange={paged.setPage} total={paged.total} unit={soz.malzemeBirimi(paged.total)} className="border-t border-line" /> : null}
       </div>
 
       {hasStock && !hasComparison ? (
@@ -1345,7 +1346,7 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
   const allSections = [...new Set(list.map((i) => i.section))];
   const section = allSections.includes(sectionParam) ? sectionParam : "";
   const inView = (i: FindingItem) => view === "tumu" || (view === "cozulen" ? i.resolved : !i.resolved);
-  const searched = list.filter((i) => matches(`${i.title} ${i.detail ?? ""} ${i.section}`, q));
+  const searched = list.filter((i) => matches(`${i.title} ${i.detail ?? ""} ${bolumYazisi(i.section, soz)}`, q));
   const visible = searched.filter((i) => inView(i) && (!section || i.section === section));
   const sections = [...new Set(visible.map((i) => i.section))];
   const resolvedCount = list.filter((i) => i.resolved).length;
@@ -1425,7 +1426,7 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
         </div>
       ) : null}
       {list.length ? (
-        <FilterBar active={filtered} onClear={clear} shown={visible.length} total={list.length} unit={soz.bulguBirimi} className="px-5 pb-4">
+        <FilterBar active={filtered} onClear={clear} shown={visible.length} total={list.length} unit={soz.bulguBirimi(list.length)} className="px-5 pb-4">
           <SearchField className="max-sm:basis-full sm:flex-1 sm:basis-56" value={q} onChange={setQ} placeholder={soz.bulgulardaAra} label={soz.bulgulardaAra} shortcut={false} />
           <Segmented<FindingView>
             label={soz.bulguDurumu}
@@ -1446,7 +1447,7 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
                   onToggle={() => setSection(section === s ? "" : s)}
                   count={searched.filter((i) => i.section === s && inView(i)).length}
                 >
-                  {s}
+                  {bolumYazisi(s, soz)}
                 </FilterChip>
               ))}
             </div>
@@ -1460,7 +1461,7 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
           return (
             <div key={sec}>
               <p className="mb-2 text-[13px] font-semibold text-ink-soft">
-                {sec} <span className="font-normal text-ink-mute tabular">· {num(secList.length)}</span>
+                {bolumYazisi(sec, soz)} <span className="font-normal text-ink-mute tabular">· {num(secList.length)}</span>
               </p>
               {/* Telefonda çerçevesiz (kartın içinde ikinci kutu metni ~185 px'e daraltırdı); satırların üzerine gelme boşluğu kalır */}
               <ul className="flex flex-col rounded-card bg-surface p-1.5 ring-1 ring-line max-sm:-mx-1.5 max-sm:bg-transparent max-sm:ring-0">
@@ -1580,7 +1581,10 @@ function FindingDialog({
 }) {
   const soz = useMetin(tutarlilikMetin);
   const { tarih } = useBicim();
-  const [section, setSection] = useState(item?.section ?? defaultSection ?? sections[0] ?? soz.genelBolum);
+  const [kayitliBolum, setKayitliBolum] = useState(item?.section ?? yeniBulguBolumu(defaultSection, sections));
+  /** Kutuya elle yazılan ad; dokunulmadıysa null (kutu kayıttaki bölümü okuyanın dilinde gösterir) */
+  const [yazilanBolum, setYazilanBolum] = useState<string | null>(null);
+  const section = yazilanBolum === null ? kayitliBolum : bolumKaydi(yazilanBolum, soz);
   const [title, setTitle] = useState(item?.title ?? "");
   const [detail, setDetail] = useState(item?.detail ?? "");
   const [busy, setBusy] = useState(false);
@@ -1645,17 +1649,25 @@ function FindingDialog({
     >
       <form id="finding-form" onSubmit={submit} className="space-y-3 pb-2">
         <Field label={soz.bolum} htmlFor="fd-s" hint={soz.benzerBulgularAyniBolumde}>
-          <Input id="fd-s" list="finding-sections" value={section} onChange={(e) => setSection(e.target.value)} maxLength={80} />
+          <Input id="fd-s" list="finding-sections" value={yazilanBolum ?? bolumYazisi(kayitliBolum, soz)} onChange={(e) => setYazilanBolum(e.target.value)} maxLength={80} />
           <datalist id="finding-sections">
             {sections.map((s) => (
-              <option key={s} value={s} />
+              <option key={s} value={bolumYazisi(s, soz)} />
             ))}
           </datalist>
           {sections.length > 1 ? (
             <div className="flex flex-wrap gap-1.5 pt-0.5">
               {sections.map((s) => (
-                <FilterChip key={s} active={section === s} onToggle={() => setSection(s)} className="h-8 text-xs">
-                  {s}
+                <FilterChip
+                  key={s}
+                  active={section === s}
+                  onToggle={() => {
+                    setKayitliBolum(s);
+                    setYazilanBolum(null);
+                  }}
+                  className="h-8 text-xs"
+                >
+                  {bolumYazisi(s, soz)}
                 </FilterChip>
               ))}
             </div>

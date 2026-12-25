@@ -292,6 +292,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   Claude bağlantısına giden sınıf adları `MENU_CLASS_INFO` ile Türkçe, ekrana gidenler `menuClassInfo(dil)` ile okuyanın dilinde.
 - Tutarlılık'ın şube notunu (`branchPurchaseNote`) indirilen dosya da yazar: orada dil verilmez, Türkçedir. Alımın kayıttaki hazır notu
   (`src/lib/purchase-notes.ts`) Türkçe saklanır, ekranda okuyanın dilinde gösterilir; elle yazılan not yazıldığı gibi.
+- Yeni bulgunun hazır bölümü de böyledir (`bulgu-bolumu.ts`): kimin eklediğine bakmadan "Genel" saklanır, ekranda "General" görünür.
+- Eşit tutarlı sabit gider kalemleri iki dilde aynı sıradadır: çevrilen ad, dökümde Türkçesinin sırasını taşır (`sortLabel`, `src/lib/breakdown.ts`).
 - "Alınan" kutusu (`alinan-kutusu.ts`) üç ondalık taşır; iki türlü okunan miktar kaydedilmez, nedeni söylenir. Dokunulmamış kutu dil
   değişince kayıtlı miktarı yeni dilde yazar.
 - Kasanın adı cümlede `kasaCumlede(kasa, dil)` ile geçer ("eski kasa", "the old till").

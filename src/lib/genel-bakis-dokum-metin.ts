@@ -225,7 +225,7 @@ export const genelBakisDokumMetin = katalog("genel bakış dökümü", {
       `The bank POS commission is for the days in the sales list (${gunler}): bank cards in those days’ cash reports (meal cards excluded) × the branch’s POS rate, spread over the lines by revenue share. Income & expenses counts every cash report of the month so far (${ayTutari}); once the list catches up with the cash reports, both amounts are the same. Meal card commissions count with their own invoices.`,
     hizmetPayi: (t, oran) => `; services (karaoke) ${t} ÷ (1 + ${oran})`,
     hizmetOrani: (oran) => `, services (karaoke) ÷ (1 + ${oran})`,
-    adet: (n) => `${n} pcs`,
+    adet: (n) => `${n} ${n === "1" ? "pc" : "pcs"}`,
     rezervasyon: (n) => `${n} ${n === "1" ? "booking" : "bookings"}`,
     veAyrac: " and ",
     kartSubeninPosOrani: "Card × the branch’s POS rate (meal cards excluded), same as Income & expenses",

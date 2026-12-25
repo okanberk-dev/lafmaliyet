@@ -23,12 +23,15 @@ import { Figure } from "../src/components/ui/figure";
 import type { BreakdownGroup, BreakdownRow } from "../src/lib/breakdown";
 import { createModel } from "../src/lib/calc/engine";
 import { applyScenario, MENU_CLASS_INFO, menuClassInfo, menuEngineering, scenarioBase, type ScenarioBase } from "../src/lib/calc/insights";
+import { MANUAL_PNL_ROWS } from "../src/lib/constants";
 import type { Dil } from "../src/lib/dil";
 import { bicim } from "../src/lib/dil/bicim";
 import { taslakSayisi } from "../src/lib/dil/taslak-sayi";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { kasaCumlede } from "../src/lib/asilpos/kasa-adi";
+import { genelBakisDokumMetin } from "../src/lib/genel-bakis-dokum-metin";
+import { genelBakisMetin } from "../src/lib/genel-bakis-metin";
 import { menuSinifiMetin } from "../src/lib/menu-sinifi-metin";
 import { baslangicVeriKumesi } from "./fixtures/baslangic";
 import { eksikDegerler } from "./helpers/dil-deger";
@@ -113,6 +116,36 @@ test("menü mühendisliği: sınıf, sıra, renk, bağlantı ve tutarlar iki dil
   assert.match(metni(ciz("tr", MenuEngineering, menuProps("tr"))), /Popülerlik eşiği ≥ \n%\d/);
 });
 
+test("bir ürün, bir adet: İngilizcede sayılan ad tekil; çoğunda ve Türkçede bugünkü gibi", () => {
+  const props = (dil: Dil, adet: number) => {
+    const p = menuProps(dil);
+    return { ...p, items: p.items.slice(0, adet).map((i) => ({ ...i, qty: 1 })), noRecipe: [{ id: 9001, name: "Item 9001", size: "M", categoryId: 1, qty: 1 }] };
+  };
+  const duz = (dil: Dil, adet: number) => metni(ciz(dil, MenuEngineering, props(dil, adet))).replace(/\s+/g, " ");
+  const bir = duz("en", 1);
+  assert.doesNotMatch(bir, /(?<![\d.,])1 (?:products|pcs)\b/);
+  assert.match(bir, /(?<![\d.,])1 product\b/);
+  assert.match(bir, /(?<![\d.,])1 pc · /);
+  assert.match(duz("en", 2), /(?<![\d.,])2 products\b[\s\S]*(?<![\d.,])2 pcs · sales share/);
+  assert.match(duz("tr", 1), /(?<![\d.,])1 ürün\b[\s\S]*(?<![\d.,])1 adet · /);
+  // Matrisin ipucu ve Genel bakış'ın ürün satırları da aynı kuralla
+  assert.deepEqual([grafikMetin("en").adetPay("1", "5%"), grafikMetin("en").adetPay("1,250", "5%"), grafikMetin("tr").adetPay("1", "%5")], ["1 pc (5%)", "1,250 pcs (5%)", "1 adet (%5)"]);
+  for (const k of [genelBakisMetin, genelBakisDokumMetin]) assert.deepEqual([k("en").adet("1"), k("en").adet("12"), k("tr").adet("1")], ["1 pc", "12 pcs", "1 adet"]);
+});
+
+test("boş matris: kategori seçiliyken adı yazılır, bütün menüde ayrı cümle; Türkçesi bugünkü gibi", () => {
+  const bos = (dil: Dil, adres = "") => metni(ciz(dil, MenuEngineering, { ...menuProps(dil), items: [] }, adres));
+  assert.match(bos("en"), /No products with a recipe were sold this month\./);
+  assert.doesNotMatch(bos("en"), /(?:from|in) Whole menu/);
+  assert.match(bos("en", "kategori=1"), /No products from Group 1 were sold this month\./);
+  assert.match(bos("tr"), /Bütün menü için bu ay satılan ürün yok\.[\s\S]*Bütün menü içinde aktif ürün yok[\s\S]*Başka bir kategori seçin ya da bütün menüye dönün\./);
+  assert.match(bos("tr", "kategori=1"), /Group 1 için bu ay satılan ürün yok\./);
+});
+
+test("grup karosu: dar telefonda yalnız İngilizcenin sözü alt satıra iner, tutar bölünmez", () => {
+  for (const d of DILLER) assert.match(ciz(d, MenuEngineering, menuProps(d)), /<span class="whitespace-nowrap max-sm:\[&amp;:lang\(en\)\]:whitespace-normal"><span class="whitespace-nowrap">[^]*?₺[^]*?<\/span> (?:brüt kâr|gross\u00a0profit)<\/span>/);
+});
+
 test("sıralama seçenekleri: değer ve sıra aynı", () => {
   assert.deepEqual(cardSorts("en").map((o) => o.value), cardSorts("tr").map((o) => o.value));
   assert.deepEqual(cardSorts("en").flatMap((o) => turkce(o.label)), []);
@@ -171,6 +204,22 @@ test("bu aya özel Gelir-gider satırının adı İngilizcede katalogdan, Türk�
   assert.equal(bul()?.label, "İŞYERİ SİGORTASI");
   assert.equal(bul("en")?.label, "Business insurance");
   assert.equal(bul("en")?.amount, bul()?.amount);
+});
+
+test("tutarı eşit sabit giderler iki dilde aynı sırada: sıra Türkçe ada göre, okunan ada göre değil", () => {
+  const ayKalemleri = ["diger", "dogalgaz", "sigorta", "su", "harici"].map((k) => `manual:${k}`).filter((k) => MANUAL_PNL_ROWS.some((r) => r.key === k));
+  assert.ok(ayKalemleri.length > 3, "aya özel satırlar motorda var");
+  const m = createModel({ ...veri, currentMonth: "2026-10", pnlEntries: [...veri.pnlEntries.filter((e) => e.month !== ay), ...ayKalemleri.map((rowKey) => ({ month: ay, rowKey, amount: 5_000, note: null }))] });
+  const sirasi = (dil?: Dil) => {
+    const r = applyScenario(scenarioBase(m, ay, dil), { priceChangePct: 0, costChangePct: 0, volumeChangePct: 0, extraFixed: 0 }, acikGun);
+    return profitGroups({ b: r.base, s: r.scenario, dirty: false, extraFixed: 0, fixedItems: scenarioFixedItems(m, ay, dil), month: ay }, dil).find((g) => g.key === "sabit")!.rows;
+  };
+  const [tr, en] = [sirasi("tr"), sirasi("en")];
+  const esitler = tr.filter((r) => ayKalemleri.includes(r.key)).map((r) => r.label);
+  assert.equal(esitler.length, ayKalemleri.length);
+  assert.deepEqual(esitler, [...esitler].sort((a, b) => a.localeCompare(b, "tr")), "Türkçe sıra ada göre");
+  assert.deepEqual(en.map((r) => r.key), tr.map((r) => r.key));
+  assert.ok(tr.every((r) => !("sortLabel" in r)), "Türkçe satıra alan eklenmez");
 });
 
 test("senaryo simülatörü: tutarlar, sınıflar ve bağlantılar aynı; İngilizcede Türkçe sözcük ve sayı yok", () => {
