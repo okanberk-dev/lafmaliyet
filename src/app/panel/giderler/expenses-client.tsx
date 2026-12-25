@@ -7,6 +7,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { toast } from "sonner";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { tryAction } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
@@ -30,13 +31,14 @@ import { SHARED_COSTS_NOTE } from "@/lib/branch-view";
 import { shiftMonth, type FixedHistoryEntry, type RangeStatus } from "@/lib/calc/engine";
 import { pnlSabitMetin } from "@/lib/calc/engine/pnl-motor-metin";
 import { basabasMetin } from "@/lib/basabas-metin";
-import { parseNumberTR } from "@/lib/calc/expr";
 import { isForeignWithholding, paidWithholdingRate, WITHHOLDING_OPTIONS } from "@/lib/bordro/stopaj";
 import type { FixedPeriod, FixedSection, LandlordType, Withholding } from "@/lib/calc/types";
 import { FIXED_PERIODS, FIXED_SECTION_VAT, FIXED_SECTIONS, FIXED_VAT_RATES, fixedVatRate, LANDLORD_TYPES, PANEL_FIXED_GROUPS, type PanelFixedGroup } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
-import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
+import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { fixedChoiceForm } from "@/lib/fixed-expense-choices";
 import { giderGrubuMetin } from "@/lib/gider-grubu-metin";
 
@@ -1250,7 +1252,7 @@ export function FixedDialog({
   const yabanci = yabanciParada(para.birim);
   const dil = useDil();
   const soz = useMetin(giderMetin);
-  const { monthLabel, num } = ortakBicim(dil);
+  const { monthLabel, num, tutarOku } = ortakBicim(dil);
   const bolumAdi = pnlSabitMetin(dil).bolum;
   const grupAdi = giderGrubuMetin(dil);
   /** "Kaydet, yenisini ekle" ile bu pencerede eklenen kalem sayısı */
@@ -1278,9 +1280,11 @@ export function FixedDialog({
     // Şube: kalemin şubesi, şubesizse "isletme" (işletme geneli); yeni kalemde varsayılan (""= sorulur)
     branch: row ? (row.branchId ?? EXPENSE_SHARED) : branches.fallback,
   });
+  useYazimDili(dil, (yazildigi) => setF((x) => ({ ...x, amount: taslakSayisi(x.amount, yazildigi, dil), official: taslakSayisi(x.official, yazildigi, dil) })));
   const prorate = f.prorate ?? f.section !== "kira";
-  const official = f.official.trim() === "" ? null : parseNumberTR(f.official);
-  const officialError = official !== null && official < 0 ? soz.gecerliTutar : f.official.trim() !== "" && official === null ? soz.gecerliTutarOrResmi : null;
+  const resmiOkunan = f.official.trim() === "" ? null : tutarOku(f.official);
+  const official = sayiYa(resmiOkunan);
+  const officialError = belirsizMi(resmiOkunan) ? sayiMetin(dil).belirsiz : official !== null && official < 0 ? soz.gecerliTutar : f.official.trim() !== "" && official === null ? soz.gecerliTutarOrResmi : null;
   const officialGross = official && official > 0 ? (f.basis === "net" ? official / (1 - KIRA_STOPAJ) : official) : null;
   const landlordType = f.section === "kira" && f.landlord ? f.landlord : null;
   // Stopaj profili kirada ev sahibi türü ya da resmi kira yoksa geçerli (cash-plan.ts paidWithholdingOf): öyleyse sorulur
@@ -1306,8 +1310,9 @@ export function FixedDialog({
   const [choice, setChoice] = useState<MonthChoice>(() =>
     row?.status === "ended" ? { mode: "month", month: row.valueMonth } : { mode: "current", month: row?.status === "upcoming" ? row.valueMonth : currentMonth },
   );
-  const amount = f.amount.trim() === "" ? 0 : parseNumberTR(f.amount);
-  const amountError = amount === null || amount < 0 ? soz.gecerliTutarOrGider : null;
+  const okunan = f.amount.trim() === "" ? 0 : tutarOku(f.amount);
+  const amount = sayiYa(okunan);
+  const amountError = belirsizMi(okunan) ? sayiMetin(dil).belirsiz : amount === null || amount < 0 ? soz.gecerliTutarOrGider : null;
   const nameError = tried && !f.name.trim() ? soz.giderAdiniYazin : null;
   const monthly = monthlyOf(amount ?? 0, f.period, acikGun);
   const amountChanged = !!row && amount !== null && (f.period !== row.period || Math.abs(amount - row.amount) > 1e-9);
@@ -1964,13 +1969,14 @@ export function InvestmentDialog({
   const formId = useId();
   const dil = useDil();
   const soz = useMetin(giderMetin);
-  const { num } = ortakBicim(dil);
+  const { num, tutarOku } = ortakBicim(dil);
   const nameRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const [name, setName] = useState(row?.name ?? "");
   const [amount, setAmount] = useState(row ? num(row.amount, 2) : "");
+  useYazimDili(dil, (yazildigi) => setAmount((t) => taslakSayisi(t, yazildigi, dil)));
   const [date, setDate] = useState(row?.date ?? "");
   const [note, setNote] = useState(row?.note ?? "");
   const [branch, setBranch] = useState(row ? (row.branchId ?? EXPENSE_SHARED) : branches.fallback);
@@ -1980,8 +1986,9 @@ export function InvestmentDialog({
   const yabanci = yabanciParada(para.birim);
   // Ay seçici yalnızca dönem boşsa ya da YYYY-AA ise; elle yazılmış eski değerler metin olarak kalır
   const [monthPicker] = useState(() => !row?.date || MONTH_RE.test(row.date));
-  const parsed = amount.trim() === "" ? 0 : parseNumberTR(amount);
-  const amountError = parsed === null || parsed < 0 ? soz.gecerliTutarOrYatirim : null;
+  const okunan = amount.trim() === "" ? 0 : tutarOku(amount);
+  const parsed = sayiYa(okunan);
+  const amountError = belirsizMi(okunan) ? sayiMetin(dil).belirsiz : parsed === null || parsed < 0 ? soz.gecerliTutarOrYatirim : null;
   const nameError = tried && !name.trim() ? soz.yatirimAdiniYazin : null;
 
   const deleteButton = row ? (
