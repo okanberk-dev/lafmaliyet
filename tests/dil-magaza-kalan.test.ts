@@ -24,6 +24,7 @@ import { asilposOpeningNote, autoNote } from "../src/lib/asilpos/gun-sonu";
 import { otomatikNotDilinde } from "../src/lib/asilpos/otomatik-not";
 import { pnlSabitMetin } from "../src/lib/calc/engine/pnl-motor-metin";
 import { cashEmailSections, whatsappText, type CashReportFields } from "../src/lib/cash-report";
+import { monthPdfName } from "../src/lib/checklist-month";
 import { maddeIpucu, PHOTO_PRIVACY_HINT } from "../src/lib/checklists";
 import { CIKTI_ADI_EN } from "../src/lib/cikti-hata-metin";
 import { CIKTI_PARA_SINIFI, paraKapaliMetni, yabanciKapsamKapali, type CiktiAdi } from "../src/lib/cikti-para";
@@ -36,6 +37,8 @@ import { longDateTR } from "../src/lib/reminders";
 import { FIXED_PERIODS, FIXED_SECTIONS } from "../src/lib/constants";
 import { yabanciAySummary, yabanciYilSummary } from "../src/lib/mcp/answers/yabanci-ay";
 import { magazaYardimMetinleri } from "../src/lib/perakende/yardim-metin";
+import { staffDocFileName } from "../src/lib/staff-docs";
+import { pdfFileName } from "../src/lib/vardiya";
 import { kdvHaricNotu, yabanciKayitNotu } from "../src/lib/yabanci-rapor";
 
 import { AY, BOS_AY, EKIM, kenyaModeli, SATIRLAR, tamDokum, type KenyaSecenek } from "./helpers/kenya-kitap";
@@ -372,4 +375,27 @@ test("Yardım'ın kafe notu menünün o dildeki adını söyler", () => {
   // Yardım'ı İngilizce okuyanın ekranı Türkçeyse menüde "Tümü" yazar
   assert.match(not("en", "tr"), /Tümü/);
   assert.equal(not("tr", "tr"), "Kafelerin yardımı, şube seçicide bir kafe ya da Tümü seçiliyken açılır.");
+});
+
+test("indirilen belgelerin adı belgenin dilinde; Türkçesi bayt bayt aynı", () => {
+  assert.equal(pdfFileName("tuzla", "2026-11-23"), "vardiya-tuzla-2026-11-23.pdf");
+  assert.equal(pdfFileName("nairobi", "2026-11-23", "en"), "shift-plan-nairobi-2026-11-23.pdf");
+  assert.equal(monthPdfName("2026-10", "marina"), "kontrol-listeleri-2026-10-marina.pdf");
+  assert.equal(monthPdfName("2026-10", null), "kontrol-listeleri-2026-10.pdf");
+  assert.equal(monthPdfName("2026-10", "nairobi", "en"), "checklists-2026-10-nairobi.pdf");
+  assert.equal(monthPdfName("2026-10", null, "en"), "checklists-2026-10.pdf");
+  const belge = { staffName: "Ada Örnek", kind: "saglik", validUntil: "2027-03-12" };
+  assert.equal(staffDocFileName(belge, "application/pdf"), "Ada-Ornek_Saglik-raporu_2027-03-12.pdf");
+  const en = staffDocFileName(belge, "application/pdf", "en");
+  assert.match(en, /^Ada-Ornek_[A-Za-z-]+_2027-03-12\.pdf$/);
+  assert.deepEqual(turkceKalanlar(en.replace("Ada-Ornek", "").replace(/[-_.]/g, " "), TURKCE_ASCII), [], en);
+  assert.equal(staffDocFileName({ staffName: "", kind: "diger", label: "" }, "image/jpeg"), "personel_Diger-belge.jpg");
+  assert.equal(staffDocFileName({ staffName: "", kind: "diger", label: "" }, "image/jpeg", "en"), "staff_Other-document.jpg");
+  // Dili veren uçlar: PDF şubenin, belge isteyenin dilinde
+  for (const [dosya, soz] of [
+    ["src/app/api/vardiya/pdf/route.ts", "pdfFileName(branch.id, monday, dil)"],
+    ["src/app/api/kontrol/pdf/route.ts", "monthPdfName(month, tumuMu(scope) ? null : scope, belgeDili)"],
+    ["src/app/api/personel/belge/[id]/route.ts", "readStaffDocFile(getDb(), id, dil)"],
+  ] as const)
+    assert.ok(readFileSync(dosya, "utf8").includes(soz), dosya);
 });

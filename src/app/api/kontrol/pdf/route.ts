@@ -67,7 +67,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
     return new Response(bytes as Uint8Array<ArrayBuffer>, {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${monthPdfName(month, tumuMu(scope) ? null : scope)}"`,
+        "Content-Disposition": `inline; filename="${monthPdfName(month, tumuMu(scope) ? null : scope, belgeDili)}"`,
         "Cache-Control": "private, no-store",
       },
     });
