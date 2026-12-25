@@ -357,9 +357,9 @@ function listeVerisi(): FarkListesiVerisi {
     boy: 50,
     toplam: 3,
     satirlar: [
-      { urunId: 1, ad: "Duvet Cover", barkod: "8680000000013", sku: null, nitelik: "", sayilan: 2, beklenen: 5, fark: -3, sayilmadi: false, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null },
-      { urunId: 2, ad: "Bath Towel", barkod: null, sku: "TW-70", nitelik: "", sayilan: 1, beklenen: 0, fark: 1, sayilmadi: false, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null },
-      { urunId: 3, ad: "Throw", barkod: null, sku: null, nitelik: "", sayilan: 0, beklenen: 6, fark: null, sayilmadi: true, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null },
+      { urunId: 1, ad: "Duvet Cover", barkod: "8680000000013", sku: null, nitelik: "", sayilan: 2, beklenen: 5, fark: -3, sayilmadi: false, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null, karar: null },
+      { urunId: 2, ad: "Bath Towel", barkod: null, sku: "TW-70", nitelik: "", sayilan: 1, beklenen: 0, fark: 1, sayilmadi: false, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null, karar: null },
+      { urunId: 3, ad: "Throw", barkod: null, sku: null, nitelik: "", sayilan: 0, beklenen: 6, fark: null, sayilmadi: true, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null, karar: null },
     ],
     bilinmeyenler: [],
   };

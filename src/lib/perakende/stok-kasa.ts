@@ -172,6 +172,12 @@ export const kasaStokKey = (branchId: string) => `pos_kasa_stok:${branchId}`;
 export const kasaStokKimlikKey = (branchId: string) => `pos_kasa_stok_kimlik:${branchId}`;
 
 /**
+ * Son özetten sonra "uygulandı" bildirimiyle yazılan bakiyelerin anları: integration_state › `pos_kasa_stok_anlar:<şube>` =
+ * `{ gercek, deneme }`, her biri `OzetAnlari` (src/lib/perakende/stok-ani.ts)
+ */
+export const kasaStokAnlarKey = (branchId: string) => `pos_kasa_stok_anlar:${branchId}`;
+
+/**
  * Şubenin bugünkü kasası olabilecek stok kimlikleri (docs/MAGAZA-STOK.md › Deneme sürerken uyarı › Hangi kasa); null: ayırt
  * edilemez, hepsi. Başka kasanın denemede uyguladığı belgeyi bugünkü kasa devralamaz, mal onda yoktur. `konusmalar`: kimlik başına
  * belge çekimi, sonuç, uygulama ve özet anları. `kayit`: kasanın bağlanırken gönderdiği kimlik ve bağlandığı an.
@@ -427,6 +433,9 @@ export function arsivBelgeleriCoz(raw: string): number[] | null {
  * şubenin dilindeki "Kasa"/"Till" metnini gösterir (Bitir'in cihaz listesi: sayimCihazlari)
  */
 export const KASA_KISI_ADI = "Kasa";
+
+/** Kasanın bir gönderimde yolladığı en çok okutma (sözleşme 200'e izin verir): tam parçanın devamı olabilir */
+export const KASA_OLAY_PARCASI = 100;
 
 /**
  * Kasanın okutma gönderimi okutma şemasının girdisine çevrilir (KP-55): cihaz `kasa:<kasa kimliği>`, adı "Kasa"; olayın

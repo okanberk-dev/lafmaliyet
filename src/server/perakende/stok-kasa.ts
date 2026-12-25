@@ -3,6 +3,8 @@ import "server-only";
 import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
+import { depoBakiyeleriOku } from "@/lib/perakende/ic-depo";
+import { ozettenYeniler } from "@/lib/perakende/stok-ani";
 import {
   baglantiStokAlani,
   depoSeviyede,
@@ -22,7 +24,7 @@ import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
 
-import { KasaBelgeHatasi, subeninDepoBakiyeleri, subeninUrunleri } from "./stok-belgesi";
+import { KasaBelgeHatasi, ozetAnlariniOku, ozetAnlariniYaz, subeninDepoBakiyeleri, subeninUrunleri, type Tx } from "./stok-belgesi";
 import { belgeCikti, siraAnahtari } from "./stok-kasa-cikti";
 
 /**
@@ -229,6 +231,37 @@ export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnah
 const KASA_ADI = "AsilPOS";
 
 /**
+ * Yolda beklemiş özet, ondan sonra "uygulandı" bildirimiyle işlenmiş bakiyeyi geri döndürmez (docs/MAGAZA-STOK.md › Eski bakiye
+ * yenisini ezmez): aynı kasanın özetten yeni bildirdiği ürün ve depo çifti saklanan miktarında kalır, anı yeni özete taşınır.
+ * Özetin anı panelin saatinden ileriyse geldiği an da saklanır
+ */
+async function yeniBildirimleriKoru(
+  tx: Tx,
+  subeId: string,
+  eski: typeof s.magazaStokOzetleri.$inferSelect | null,
+  g: Pick<OzetGovdesi, "kasa" | "anahtar" | "egitim" | "an">,
+  bakiyeler: [number, number][],
+  depoBakiyeleri: [number, number, number][] | null,
+  simdi: Date,
+): Promise<{ bakiyeler: [number, number][]; depoBakiyeleri: [number, number, number][] | null }> {
+  const eskiAnlar = eski?.bakiyeler && eski.kasaKimligi === g.kasa ? await ozetAnlariniOku(tx, subeId, g.egitim, eski.anahtar) : null;
+  const urun = ozettenYeniler(eskiAnlar?.urun ?? {}, g.an, simdi.getTime());
+  const depo = depoBakiyeleri ? ozettenYeniler(eskiAnlar?.depo ?? {}, g.an, simdi.getTime()) : {};
+  const ileri = g.an > simdi;
+  const urunVar = Object.keys(urun).length > 0;
+  const depoVar = Object.keys(depo).length > 0;
+  if (urunVar || depoVar || ileri) await ozetAnlariniYaz(tx, subeId, g.egitim, { ozet: g.anahtar, urun, depo, ...(ileri ? { varis: simdi.getTime() } : {}) });
+  const cift = (x: readonly [number, number, number]) => `${x[0]}:${x[1]}`;
+  return {
+    bakiyeler: urunVar ? [...bakiyeler.filter(([id]) => !(id in urun)), ...eski!.bakiyeler!.filter(([id]) => id in urun)].sort((a, b) => a[0] - b[0]) : bakiyeler,
+    // Depoda sıfıra inen çift saklanan dağılımda yoktur: özettekiyle geri gelmez
+    depoBakiyeleri: depoVar
+      ? [...depoBakiyeleri!.filter((x) => !(cift(x) in depo)), ...(depoBakiyeleriOku(eski!.depoBakiyeleri) ?? []).filter((x) => cift(x) in depo)].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+      : depoBakiyeleri,
+  };
+}
+
+/**
  * Kasanın stok özeti (sözleşme › Bildirimler `ozet`): şube başına son gerçek ve son deneme özeti. Kafe şubesinde özet tablosu
  * okunmadan `perakende_degil`; sonra aynı tekrar anahtarı her öbür denetimden önce `tekrar` (şube başına kilitle: eşzamanlı
  * yeniden deneme de). Bakiyelere yalnız şubenin kataloğundaki ürünler girer. Anı saklanandan yeni değilse yok sayılır (`tekrar`); `egitim: true` özet gerçek özetin yerine
@@ -283,7 +316,8 @@ export async function kasaOzetiYaz(
     const bakiyeler = [...new Map(g.bakiyeler.filter(([id]) => subeninki.has(id)).map(([id, q]) => [id, q] as const))].sort((a, b) => a[0] - b[0]);
     // Depo dağılımı: alan yokken bilinmiyor (NULL); varsa tam liste (öncekinin yerine geçer)
     const depoBakiyeleri = g.depoBakiyeleri ? (await subeninDepoBakiyeleri(tx, subeId, g.depoBakiyeleri)).filter(([, , q]) => q !== 0) : null;
-    await yaz(g.egitim, { an: g.an, neden: g.neden, gun: g.gun ?? null, bakiyeler, depoBakiyeleri, disarida: g.disarida ?? 0 });
+    const korunan = await yeniBildirimleriKoru(tx, subeId, hedef, g, bakiyeler, depoBakiyeleri, simdi);
+    await yaz(g.egitim, { an: g.an, neden: g.neden, gun: g.gun ?? null, bakiyeler: korunan.bakiyeler, depoBakiyeleri: korunan.depoBakiyeleri, disarida: g.disarida ?? 0 });
     if (!g.egitim && deneme?.bakiyeler) {
       // Kimlik, özeti silen kasanınki olur (`deneme_bitti` satırındaki gibi): biten, gerçek özeti gönderen kasanın denemesidir
       await tx.update(o).set({ bakiyeler: null, depoBakiyeleri: null, kasaKimligi: g.kasa, updatedAt: simdi }).where(and(eq(o.branchId, subeId), eq(o.egitim, true)));

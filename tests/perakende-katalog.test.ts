@@ -365,6 +365,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağaza stok belgesi (KP-46a): okutmayı ürünle eşleyen veri katmanı ve onun sunucu eylemleri
     // (tests/stok-belgesi.test.ts kendi sızıntı kapısıyla denetler)
     "src/server/perakende/stok-belgesi.ts",
+    // Sayılmayan ürünün satırı ve unutulan okutma: ürünün adını, niteliğini ve barkodunu okur (docs/MAGAZA-STOK.md § 11)
+    "src/server/perakende/sayilmayan-satir.ts",
     "src/server/actions/stok-belgesi.ts",
     // Mağazanın iç depoları: stok belgesinin kapısını ve işlem geçmişini kullanır; ürün ve katalog okumaz (yalnız depo adı,
     // kodu ve özetin depo dağılımının sayısı); Depolar sayfası ve eylemleri yalnız bu veri katmanını çağırır
@@ -410,6 +412,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Bitiş ve onay (KP-48b): fark listesi veri katmanının satır türünü okur (yalnız tür; satırın adı ve barkodu katalogdan,
     // yalnız stok.onay'a ve yalnız mağaza sayım sayfasında); tarayıcı denemesi aynı kurallarla deneme ürünlerini yazar
     "src/components/magaza/fark-listesi.tsx",
+    // Kapanmış belgeye yazılmayan okutmalar (yetkilinin kartı; yalnız türler)
+    "src/components/magaza/yazilmayan-okutmalar.tsx",
     "scripts/magaza-sayim-onay-e2e.ts",
     // Mal kabul ve stok çıkışı (KP-49): listesi ve belge ekranı veri katmanını okur (okutulan ürünün adı ve niteliği
     // katalogdan; stok, beklenen ve kasa bakiyesi yok); tarayıcı denemesi kendi deneme ürünlerini yazar (npm test'te değil)

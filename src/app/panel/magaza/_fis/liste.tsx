@@ -131,6 +131,11 @@ function Satir({ b, tur, me, sube, dil, yerel }: { b: BelgeOzeti; tur: FisTuru; 
               <GercekOlduNotu iso={b.gercekOldu} yerel={yerel} dil={dil} />
             </p>
           ) : null}
+          {b.yazilmayanVar ? (
+            <p className="mt-0.5 text-xs text-warn" data-yazilmayan-var="">
+              {om.yazilmayan.var}
+            </p>
+          ) : null}
           {bekleme ? (
             <p className="mt-0.5 text-xs text-warn" data-kasa-bekliyor="">
               {bekleme}

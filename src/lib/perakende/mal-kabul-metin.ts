@@ -119,6 +119,8 @@ export interface FisMetinleri {
   /** Pencerede gönderilmemiş okutma varken: tamamlanınca yazılmaz (sayımın "geç gelen yazılır" notunun yerine) */
   gecKalanNotu: string;
   gecKalanOnay: string;
+  /** Altbilgide, kutu işaretlenmediği için Tamamla kapalıyken (dokununca kutuya gider) */
+  gecKalanOnayBekliyor: string;
   /** Eğitimde uygulanan belgenin notu (durum kartı) */
   egitimNotu: string;
   // İç depolar (yer seçimi yalnız İç depolar açık, kasa depoları biliyor ve en az bir depo varken)
@@ -133,7 +135,13 @@ export interface FisMetinleri {
   depolaraGit: string;
   /** Tamamla penceresi (yalnız yetkili): kaynakta kasanın son bildirdiğinden fazlası aktarılıyor; engel değil */
   kaynakUyarisi: (n: number, an: string) => string;
+  /** Uyarının altındaki katlı ürün listesi */
+  kaynakUrunleri: (n: number) => string;
   kaynakUyarisiSatiri: (aktarilan: number, bilinen: number) => string;
+  /** Aynı uyarının personele gideni: ürün, sayı ve miktar yok (kör sayım) */
+  kaynagaBak: string;
+  /** Uygulanmış transfer geri çekilemez: düzeltmesi ters yönde transferdir (sayım ya da stok çıkışı toplamı bozardı) */
+  transferUygulandi: string;
   // Hatalar
   hata: (h: FisEylemHatasi, tur: FisTuru) => string;
 }
@@ -236,7 +244,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         iptalBaslik: "Depo transferi iptal edilsin mi?",
         iptalAciklama: "Stok değişmez, okutmalar kayıtta kalır. İptal geri alınmaz.",
         geriCekBaslik: "Depo transferi geri çekilsin mi?",
-        geriCekAciklama: "Kasa henüz uygulamadıysa stok değişmez. Kasa geri çekmeden önce uyguladıysa uygulama geçerli kalır.",
+        geriCekAciklama: "Kasa henüz uygulamadıysa stok değişmez. Kasa geri çekmeden önce uyguladıysa uygulama geçerli kalır: malı ters yönde yeni bir transferle geri taşıyın.",
         hazirNedenler: { iptal: ["Yanlış açıldı", "Ürün taşınmadı", "Yeniden okutulacak"], geriCek: ["Adet hatalı", "Yanlış yer", "Yeniden okutulacak"] },
         telefondaAc: "Transferi aç",
         belgeKapali: "Depo transferi kapandı (tamamlandı ya da iptal edildi): okutma belgeye yazılmadı",
@@ -381,6 +389,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kasaUyarisi: "Belge yine de kaydedildi.",
     gecKalanNotu: "Tamamlarsanız henüz gönderilmemiş okutmalar bu belgeye yazılmaz: önce okutanların bitirmesini bekleyin.",
     gecKalanOnay: "Gönderilmemiş okutmaların yazılmayacağını biliyorum",
+    gecKalanOnayBekliyor: "Tamamlamak için gönderilmemiş okutmaların yazılmayacağını onaylayın",
     egitimNotu: "Kasa deneme kipindeydi: deneme bitince bu belgenin etkisi silinir. Gerçek stok için kasa gerçek kullanıma geçince yeni belgeyle kaydedin.",
     yerSoru: { mal_kabul: "Giriş yeri", cikis: "Çıkış yeri", nereden: "Nereden", nereye: "Nereye" },
     magaza: "Mağaza",
@@ -388,7 +397,10 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     depoYok: "Önce Depolar'dan bir depo açın",
     depolaraGit: "Depolar'a git",
     kaynakUyarisi: (n, an) => `Kaynakta bilinen adetten fazlası aktarılıyor (${tr(n)} ürün). Kasanın ${an} tarihli bildirimine göre; transfer yine de tamamlanabilir`,
+    kaynakUrunleri: (n) => `${tr(n)} ürünü göster`,
     kaynakUyarisiSatiri: (a, b) => `aktarılan ${tr(a)} · bilinen ${tr(b)}`,
+    transferUygulandi: "Kasa uyguladı: geri çekilemez. Malı geri taşımak için ters yönde yeni bir transfer açın",
+    kaynagaBak: "Tamamlamadan önce kaynağı kontrol edin: okuttuklarınız gerçekten aldığınız yerden mi, adetleri doğru mu? Doğruysa transferi tamamlayabilirsiniz",
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.tr[tur];
       switch (h.kod) {
@@ -401,6 +413,8 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "bos":
         case "okutma_yok":
           return "Henüz okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin";
+        case "bolum_yanitsiz":
+          return "Hangi bölümden aldığınızı söylemediğiniz ürün var: bölümünü seçin, bilmiyorsanız Bilmiyorum'a dokunun";
         case "cok_satir":
           return "Belge 12.000 ürünü aşıyor: iki belgeye bölün";
         case "kesirli":
@@ -415,7 +429,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "kasada_hesaplaniyor":
           return `${ad} henüz tamamlanmadı: geri çekmek yerine iptal edin`;
         case "uygulandi":
-          return "Kasa uyguladı: geri çekilemez, düzeltmeyi yeni belgeyle yapın";
+          return tur === "transfer" ? FIS_METINLERI.tr.transferUygulandi : "Kasa uyguladı: geri çekilemez, düzeltmeyi yeni belgeyle yapın";
         case "iptal_edilmis":
           return `${ad} iptal edilmiş`;
         case "geri_cekilmis":
@@ -526,7 +540,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         iptalBaslik: "Cancel this stock transfer?",
         iptalAciklama: "Stock doesn't change and the scans stay on record. A cancellation can't be undone.",
         geriCekBaslik: "Withdraw this stock transfer?",
-        geriCekAciklama: "If the till hasn't applied it yet, stock doesn't change. If the till applied it before the withdrawal, it stays applied.",
+        geriCekAciklama: "If the till hasn't applied it yet, stock doesn't change. If the till applied it before the withdrawal, it stays applied: move the stock back with a new transfer in the opposite direction.",
         hazirNedenler: { iptal: ["Opened by mistake", "Stock wasn't moved", "Will rescan"], geriCek: ["Wrong quantity", "Wrong location", "Will rescan"] },
         telefondaAc: "Open transfer",
         belgeKapali: "The stock transfer is closed (completed or cancelled): the scan wasn't added",
@@ -671,6 +685,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kasaUyarisi: "The document was saved anyway.",
     gecKalanNotu: "If you complete now, scans that haven't been sent yet won't be added to this document: wait for everyone to finish first.",
     gecKalanOnay: "I understand unsent scans won't be added",
+    gecKalanOnayBekliyor: "To complete, confirm that unsent scans won't be added",
     egitimNotu: "The till was in training mode: this document's effect is cleared when training ends. Record it again with a new document once the till is in real use.",
     yerSoru: { mal_kabul: "Receive into", cikis: "Take from", nereden: "From", nereye: "To" },
     magaza: "Shop floor",
@@ -679,7 +694,10 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     depolaraGit: "Go to Stockrooms",
     kaynakUyarisi: (n, an) =>
       `More than the last known quantity at the source is being moved (${cogul(n, "product", "products")}). Based on the till's report from ${an}; you can still complete the transfer`,
+    kaynakUrunleri: (n) => `Show ${cogul(n, "product", "products")}`,
     kaynakUyarisiSatiri: (a, b) => `moving ${en(a)} · known ${en(b)}`,
+    transferUygulandi: "The till applied it: it can't be withdrawn. To move the stock back, start a new transfer in the opposite direction",
+    kaynagaBak: "Check the source before you complete: did the items you scanned really come from there, and are the quantities right? If so, you can complete the transfer",
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.en[tur];
       switch (h.kod) {
@@ -692,6 +710,8 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "bos":
         case "okutma_yok":
           return "Nothing has been scanned yet: scan first, or cancel the document";
+        case "bolum_yanitsiz":
+          return "You haven't said which section some products came from: choose the section, or tap I don't know";
         case "cok_satir":
           return "The document has more than 12,000 products: split it in two";
         case "kesirli":
@@ -706,7 +726,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "kasada_hesaplaniyor":
           return `${ad} isn't completed yet: cancel it instead of withdrawing`;
         case "uygulandi":
-          return "The till already applied it: it can't be withdrawn. Correct it with a new document";
+          return tur === "transfer" ? FIS_METINLERI.en.transferUygulandi : "The till already applied it: it can't be withdrawn. Correct it with a new document";
         case "iptal_edilmis":
           return `${ad} was cancelled`;
         case "geri_cekilmis":
