@@ -91,6 +91,7 @@ interface Sayfa {
   route(url: string, f: (r: { request(): { method(): string }; continue(): Promise<void> }) => Promise<void>): Promise<void>;
   unroute(url: string): Promise<void>;
   setViewportSize(v: { width: number; height: number }): Promise<void>;
+  isVisible(s: string): Promise<boolean>;
   $$(s: string): Promise<Oge[]>;
 }
 interface Baglam {
