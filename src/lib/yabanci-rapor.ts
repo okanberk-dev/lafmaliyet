@@ -111,7 +111,7 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
       case "gelir-gider":
         return {
           title: m.karKayitliGiderlerleHesaplanir(yer),
-          text: `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}.${iade} Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${YABANCI_KAR_NOTU}${brut ? ` ${brutYeri}` : ""} Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. ${KART_KOMISYONU_YERI} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+          text: m.gelirGiderKdvBilinen(ad, kdv, iade, m.malStogununDegisimiVe, brut ? ` ${brutYeri}` : "", m.kartKomisyonuYeri),
         };
     }
   }
@@ -130,7 +130,7 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
     case "gelir-gider":
       return {
         title,
-        text: `Tutarlar ${ad} ile. Ciro KDV dahildir; KDV hariç ciro, mal maliyeti, personel (bordro), kira stopajı ve kâr / zarar Türkiye'nin vergi ve bordro kuralıyla hesaplandığı için bu şubede gösterilmez. ${KART_KOMISYONU_YERI} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+        text: m.gelirGiderKdvBilinmeyen(ad, m.kartKomisyonuYeri),
       };
   }
 }
@@ -171,12 +171,6 @@ export const IADE_NET_ALT = gelirGiderKural.tr.iadeNetAlt;
  */
 export const KART_KOMISYONU_NOTU =
   "Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez.";
-
-/**
- * Gelir-gider notunda banka POS komisyonunun yeri (PN06): Türk kuralıyla gösterilmeyenlerden (bordro, stopaj) ayrı;
- * şubenin kendi kart komisyonu Satışlar'dadır ve kayıtlı giderlerle kâra girmez (P11'in tanımı)
- */
-export const KART_KOMISYONU_YERI = "Kart komisyonu Satışlar'da; kâra girmez.";
 
 /** Yabancı şubenin ayının kart komisyonu (PN06; yabanciKartKomisyonu) */
 export interface YabanciKartKomisyonu {
@@ -334,7 +328,7 @@ export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: 
     case "kayip":
       return {
         title: m.zayiVeIkraminMaliyeti(yer),
-        text: `Kasa farkı, kör sayım, ikram ve indirim ${ad} ile, şubenin kasa raporlarından. Zayi ve ikram kayıtlarının malzeme maliyeti Türk lirası reçetelerle hesaplandığı için bu şubede gösterilmez; kayıt sayısı kalır.`,
+        text: m.kasaFarkiKorSayim(ad),
       };
   }
 }

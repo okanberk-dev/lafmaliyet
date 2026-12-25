@@ -331,6 +331,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - `tests/helpers/yardim-sabit.ts`: kafenin Yardım'ının sabit kaydı, sayfayı saran Türkçe dil kökünü saymaz.
 - `scripts/dil-gunluk-e2e.ts`: İngilizce personel kontrol listesini doldurur ve istek gönderir, yönetici sayaç, harcama, avans
   ve ödeme girer; günlük ekranlarda Türkçe sözcük ve yatay taşma aranır.
+- `scripts/dil-raporlar-e2e.ts`: İngilizce yönetici Gelir-gider'in hücresine tutar yazar; Gelir-gider ve raporlarda (iki kafe, Tümü, Kenya
+  mağazası) Türkçe sözcük ve yatay taşma aranır, tutarlar iki dilde aynıdır.
 - `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı; kafenin yanında Türkiye mağazasının müdürü ve personeli de.
   `scripts/dil-magaza-e2e.ts`: Kenya mağazasının dil seçmemiş müdürü ve personeli telefonda mağazanın her yolunu, her

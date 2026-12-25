@@ -1,0 +1,195 @@
+/**
+ * Raporlar ve Gelir-gider kişinin dilinde (docs/DIL.md), gerçek tarayıcıda; iki kafenin örnek kayıtlarıyla.
+ *
+ * 1. İngilizce seçmiş yönetici Gelir-gider'de hücreye "1.250" yazar: iki türlü okunur diye kaydedilmez; "1,250.50" 1250,50
+ *    olarak kaydedilir.
+ * 2. Gelir-gider ve raporlar (Tuzla, Marina, Tümü, Kenya mağazası): kayıtlardaki adlar dışında Türkçe sözcük ve Türkçe
+ *    yazılmış sayı yok, dökümler ve ipuçları dahil; 1280, 768 ve 320 px'te yatay taşma yok.
+ * 3. Dil seçmemiş yöneticide aynı sayfaların tutarları aynı, başlıkları Türkçe (satır satır aynılık: scripts/dil-aynilik-e2e.ts).
+ *
+ *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
+ *   DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/predeploy.ts
+ *   npx next build
+ *   NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/dil-raporlar-e2e.ts
+ *
+ * Seçenekler (ortam): E2E_PORT (3963), E2E_KANAL (chrome: kurulu Chrome), E2E_EKRAN (ekran görüntülerinin klasörü).
+ */
+
+import { randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+
+import { ALL_BRANCHES, BRANCH_COOKIE } from "../src/lib/branches";
+import { businessDate } from "../src/lib/cash-report";
+import { sozcukler, turkceKalanlar } from "../src/lib/dil/terimler";
+import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import type { DB } from "../src/server/db";
+import * as sema from "../src/server/db/schema";
+import { seedSubeAyrimi } from "../tests/helpers/sube-ayrimi-tohum";
+
+import { durul, girisYap, hazirla, MAGAZA, sunucuAc, sunucuKapat, tarayiciAc, type Sayfa } from "./dil-e2e-ortak";
+import { isLocalDbUrl } from "./test-db";
+
+const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
+const PORT = Number(process.env.E2E_PORT ?? 3963);
+const BASE = `http://localhost:${PORT}`;
+const EKRAN = process.env.E2E_EKRAN?.trim() || null;
+
+let adim = 0;
+const hatalar: string[] = [];
+function denetle(kosul: unknown, metin: string): void {
+  adim++;
+  console.log(`  ${kosul ? "✓" : "✗"} ${metin}`);
+  if (!kosul) hatalar.push(metin);
+}
+
+const metin = (s: Sayfa, secici = "main") => s.evaluate<string>(`document.querySelector(${JSON.stringify(secici)})?.innerText ?? ""`);
+const adlari = (s: Sayfa) =>
+  s.evaluate<string>("[...document.querySelectorAll('main [aria-label], main [placeholder], main [title]')].flatMap((e) => ['aria-label', 'placeholder', 'title'].map((a) => e.getAttribute(a) ?? '')).filter(Boolean).join('\\n')");
+const bekle = (s: Sayfa, r: RegExp) => s.waitForFunction(`${r}.test(document.body.innerText)`, undefined, { timeout: 20_000 }).then(() => true, () => false);
+/** Ekrandaki lira ve şilin tutarları, ayraçsız ve sıralı */
+const tutarlar = (m: string) => [...m.matchAll(/[−-]?\d[\d.,]*\s(?:₺|KES)/g)].map((x) => x[0].replace(/[.,\s]/g, "")).sort().join(" ");
+
+async function main() {
+  if (!isLocalDbUrl(DB_URL)) {
+    console.error("E2E_DATABASE_URL bu bilgisayardaki, göçleri uygulanmış bir Postgres olmalı: deneme kayıt yazar.");
+    process.exit(2);
+  }
+  if (EKRAN) mkdirSync(EKRAN, { recursive: true });
+  const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
+  const parola = randomBytes(18).toString("base64url");
+  const k = await hazirla(sql, parola);
+  const gun = businessDate();
+  if (!(await sql`SELECT 1 FROM shifts LIMIT 1`).length) {
+    const tohum = postgres(DB_URL, { max: 2, onnotice: () => {} });
+    await seedSubeAyrimi(drizzle(tohum, { schema: sema }) as unknown as DB, gun).finally(() => tohum.end());
+  }
+  await sql`UPDATE users SET locale = 'en' WHERE id = ${k.asil.id}`;
+  await sql`DELETE FROM pnl_entries WHERE row_key = 'manual:sigorta'`;
+
+  // Kayıtta yazılı adlar ve notlar çevrilmez: ekranda geçince Türkçe sayılmaz
+  const adlar = await sql<{ ad: string | null }[]>`
+    SELECT name AS ad FROM users UNION SELECT name FROM branches UNION SELECT name FROM staff UNION SELECT person_name FROM shifts UNION SELECT name FROM expense_categories
+    UNION SELECT description FROM expense_entries UNION SELECT name FROM fixed_expenses UNION SELECT supplier FROM invoices UNION SELECT category FROM invoices UNION SELECT name FROM suppliers
+    UNION SELECT store FROM cash_outs UNION SELECT description FROM cash_outs UNION SELECT name FROM products UNION SELECT name FROM ingredients UNION SELECT note FROM months UNION SELECT note FROM pnl_entries
+    UNION SELECT channel FROM commission_months UNION SELECT name FROM waste_entries UNION SELECT reason FROM waste_entries UNION SELECT pos_name FROM sales_lines UNION SELECT submitted_by_name FROM cash_reports UNION SELECT name FROM count_groups UNION SELECT name FROM ingredient_categories UNION SELECT name FROM categories`;
+  // Satırın altındaki malzeme kategorileri küçük harfle yazılır
+  const yazilar = [...new Set(adlar.flatMap((x) => [x.ad?.trim() ?? "", x.ad?.trim().toLocaleLowerCase("tr-TR") ?? ""]).filter((x) => x.length > 2))].sort((x, y) => y.length - x.length);
+  const PARCA = new Set(adlar.filter((x) => x.ad && (x.ad.trim().length < 3 || /^\p{Lu}[\p{Ll}\d]+ \p{Lu}\p{L}*$/u.test(x.ad))).flatMap((x) => sozcukler(x.ad!)).map((x) => x.toLocaleLowerCase("tr-TR")));
+  const kalanlar = (ham: string) => {
+    let m = ham.replace(/\S+@\S+/g, " ");
+    for (const y of yazilar) m = m.split(y).join(" ");
+    return [
+      ...turkceKalanlar(m, TURKCE_ASCII).filter((x) => !PARCA.has(x.toLocaleLowerCase("tr-TR")) && !/^\p{Lu}{1,2}$/u.test(x)),
+      ...(m.match(/(?<![\d.,])(?!0)\d{1,3}(?:\.\d{3})+(?![\d.])|(?<![\d.,])\d+,\d{1,2}(?!\d)/g) ?? []),
+    ];
+  };
+
+  // Önce tarayıcı: Playwright bulunamazsa geride açık sunucu kalmasın
+  const tarayici = await tarayiciAc();
+  const sunucu = await sunucuAc(process.cwd(), PORT, DB_URL, randomBytes(32).toString("hex")).catch(async (e) => {
+    await tarayici.close();
+    throw e;
+  });
+  const temiz = (m: string, ad: string) => {
+    const kalan = [...new Set(kalanlar(m))];
+    const satir = m.split("\n").find((x) => kalanlar(x).length);
+    denetle(m.trim() && !kalan.length, `${ad}: Türkçe sözcük ve sayı yok${kalan.length ? ` (${kalan.slice(0, 20).join(", ")}; "${satir?.slice(0, 200)}")` : ""}`);
+  };
+  const cek = async (s: Sayfa, ad: string) => void (EKRAN && (await s.screenshot({ path: join(EKRAN, `${ad}.png`), fullPage: true })));
+  try {
+    const b = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
+    const s = await b.newPage();
+    s.on("pageerror", (e: Error) => denetle(false, `sayfa hatası: ${e.message}`));
+    await s.goto(`${BASE}/giris`, { waitUntil: "networkidle" });
+    await girisYap(s, k.asil.eposta, parola);
+    const sec = (x: string) => b.addCookies([{ name: BRANCH_COOKIE, value: x, url: BASE, sameSite: "Lax" }]);
+    const ac = async (yol: string) => {
+      await s.goto(`${BASE}${yol}`, { waitUntil: "networkidle" });
+      await durul(s);
+    };
+
+    console.log("1. Gelir-gider'de hücreye tutar yazmak (İngilizce)");
+    await sec(ALL_BRANCHES);
+    await ac("/panel/gelir-gider");
+    const HUCRE = "main tr:has-text('Business insurance') button[data-pnl-col]";
+    const KUTU = "main tr:has-text('Business insurance') input[inputmode=decimal]";
+    await s.click(HUCRE);
+    await s.fill(KUTU, "1.250");
+    await s.keyboard.press("Enter");
+    denetle(await bekle(s, /can be read two ways/), '"1.250": iki türlü okunur, İngilizce soruldu');
+    denetle(!(await sql`SELECT 1 FROM pnl_entries WHERE row_key = 'manual:sigorta'`).length, "iki türlü okunan yazım kaydedilmedi");
+    await cek(s, "hucre-belirsiz");
+    await ac("/panel/gelir-gider");
+    await s.click(HUCRE);
+    await s.fill(KUTU, "1,250.50");
+    await s.keyboard.press("Enter");
+    let yazilan: number | null = null;
+    for (let i = 0; i < 60 && yazilan === null; i++) {
+      yazilan = (await sql<{ amount: number }[]>`SELECT amount FROM pnl_entries WHERE row_key = 'manual:sigorta'`)[0]?.amount ?? null;
+      if (yazilan === null) await new Promise((r) => setTimeout(r, 250));
+    }
+    denetle(Number(yazilan) === 1250.5, `"1,250.50" 1250,50 olarak kaydedildi (${yazilan})`);
+
+    console.log("2. Ekranlar (İngilizce)");
+    const RAPORLAR = ["/panel/gelir-gider", "/panel/raporlar", "/panel/raporlar/kayip", "/panel/raporlar/kacak"];
+    const gezi = [
+      { ad: "Tuzla", sube: "tuzla", yollar: RAPORLAR },
+      { ad: "Marina", sube: "marina", yollar: RAPORLAR },
+      { ad: "Tümü", sube: ALL_BRANCHES, yollar: RAPORLAR },
+      { ad: "Kenya mağazası", sube: MAGAZA, yollar: ["/panel/gelir-gider", "/panel/raporlar/kayip"] },
+    ];
+    const okunan = new Map<string, string>();
+    for (const { ad, sube, yollar } of gezi) {
+      await sec(sube);
+      for (const yol of yollar)
+        for (const w of [1280, 768, 320]) {
+          await s.setViewportSize({ width: w, height: 900 });
+          await ac(yol);
+          const [sw, cw] = await s.evaluate<[number, number]>("[document.documentElement.scrollWidth, document.documentElement.clientWidth]");
+          denetle(sw <= cw, `${ad} ${yol} ${w} px: yatay taşma yok (${sw} / ${cw})`);
+          await cek(s, `${sube}${yol.replace(/\W+/g, "-")}-${w}`);
+          if (w === 768) continue;
+          await s.evaluate("document.querySelectorAll('main details').forEach((d) => { d.open = true; })");
+          const m = await metin(s);
+          if (w === 1280) okunan.set(`${sube} ${yol}`, tutarlar(m));
+          temiz(m, `${ad} ${yol} ${w} px`);
+          temiz((await adlari(s)) || "no labels", `${ad} ${yol} ${w} px: ipuçları ve adlar`);
+        }
+    }
+
+    console.log("3. Aynı sayfalar (dil seçilmemiş)");
+    await sql`UPDATE users SET locale = NULL WHERE id = ${k.asil.id}`;
+    await s.setViewportSize({ width: 1280, height: 900 });
+    const BASLIK: Record<string, string> = { "/panel/gelir-gider": "Gelir-gider", "/panel/raporlar": "Şube karşılaştırma", "/panel/raporlar/kayip": "Kayıp önleme", "/panel/raporlar/kacak": "Kaçak raporu" };
+    for (const { ad, sube, yollar } of gezi) {
+      await sec(sube);
+      for (const yol of yollar) {
+        await ac(yol);
+        await s.evaluate("document.querySelectorAll('main details').forEach((d) => { d.open = true; })");
+        const m = await metin(s);
+        if (sube !== MAGAZA) denetle((await metin(s, "main h1")).includes(BASLIK[yol]), `${ad} ${yol}: başlık "${BASLIK[yol]}"`);
+        const [tr, en] = [tutarlar(m), okunan.get(`${sube} ${yol}`)];
+        denetle(tr === en, `${ad} ${yol}: tutarlar iki dilde aynı${tr === en ? ` (${tr ? tr.split(" ").length : 0})` : ` (tr ${tr.slice(0, 300)} / en ${en?.slice(0, 300)})`}`);
+      }
+    }
+  } finally {
+    await tarayici.close();
+    await sunucuKapat(sunucu);
+    await sql.end();
+  }
+  console.log(`\n${adim} adım, ${hatalar.length} hata`);
+  if (hatalar.length) {
+    console.log(`- ${hatalar.join("\n- ")}`);
+    process.exit(1);
+  }
+  console.log("Hepsi geçti.");
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(1);
+});

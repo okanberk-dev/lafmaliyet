@@ -30,6 +30,7 @@ import { fixedCellRefusal } from "../src/lib/fixed-expense-rules";
 import { gelirGiderKural } from "../src/lib/gelir-gider-kural-metin";
 import { siteSatisHatasi } from "../src/lib/site-menu/site-hata-metin";
 import { parseSiteSales } from "../src/lib/site-sales/schema";
+import { kdvHaricNotu, yabanciKayitNotu } from "../src/lib/yabanci-rapor";
 import { baslangicVeriKumesi } from "./fixtures/baslangic";
 import { eksikDegerler } from "./helpers/dil-deger";
 import { yalinKaynak } from "./helpers/yalin-kaynak";
@@ -249,4 +250,23 @@ test("sayfa dili istekten okur, motor dilsiz kalır; sonuç dille saklanmaz", ()
   // İşlem geçmişi Türkçe
   const eylem = yalinKaynak("src/server/actions/site-sales.ts");
   assert.match(eylem, /logActivity\(me, "laffogato\.net online satışları çekildi", ok\.map\(\(m\) => monthLabel\(m\)\)/);
+});
+
+test("yabancı para birimli şubenin notları: Türkçesi bugünkü, İngilizcesi aynı para ve oranla", () => {
+  for (const oran of [0.16, null])
+    for (const iadeli of [false, true])
+      for (const brut of [false, true]) {
+        const tr = kdvHaricNotu("gelir-gider", "Kenya şubesinde", "KES", oran, iadeli, brut);
+        assert.deepEqual(kdvHaricNotu("gelir-gider", "Kenya şubesinde", "KES", oran, iadeli, brut, "tr"), tr);
+        assert.match(tr.text, /^Tutarlar Kenya şilini ile\. .* burada yok\.$/);
+        const en = kdvHaricNotu("gelir-gider", "At the Kenya branch", "KES", oran, iadeli, brut, "en");
+        assert.deepEqual(turkce(`${en.title} ${en.text}`), [], en.text);
+        assert.match(en.text, /^Amounts are in Kenyan shillings?\. /);
+        assert.equal(en.text.includes("16%"), oran !== null);
+        assert.equal(/Refunds on receipts/.test(en.text), oran !== null && iadeli);
+        assert.equal(/Gross margin uses/.test(en.text), oran !== null && brut);
+      }
+  const kayip = yabanciKayitNotu("kayip", "At the Kenya branch", "KES", "en");
+  assert.deepEqual(turkce(`${kayip.title} ${kayip.text}`), []);
+  assert.match(kayip.text, /in Kenyan shilling/);
 });

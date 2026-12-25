@@ -188,6 +188,9 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   "gelirGiderTablo.ayGunCeker()",
   "gelirGiderKural.notUzun()",
   "gelirGiderKural.enFazlaGun()",
+  // Değişken para biriminin adı
+  "genelBakisHesapMetin.gelirGiderKdvBilinen()",
+  "genelBakisHesapMetin.gelirGiderKdvBilinmeyen()",
   "ayBilgisiMetin.devamEden()",
   "ayBilgisiMetin.ceker()",
   // En az iki günde çizilir

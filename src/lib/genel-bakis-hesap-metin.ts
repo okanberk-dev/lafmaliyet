@@ -129,6 +129,13 @@ export const genelBakisHesapMetin = katalog("genel bakış hesabı", {
     netCiroKdvDahil: "Net ciro (KDV dahil – önceki gün iadeleri düşülmüş)",
     karZararKayitliGiderlerle: "Kâr / zarar (kayıtlı giderlerle)",
     malStogununDegisimiVe: "Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer.",
+    kartKomisyonuYeri: "Kart komisyonu Satışlar'da; kâra girmez.",
+    gelirGiderKdvBilinen: (ad: string | number, kdv: string | number, iade: string | number, karNotu: string | number, brut: string | number, kart: string | number) =>
+      `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}.${iade} Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${karNotu}${brut} Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. ${kart} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+    gelirGiderKdvBilinmeyen: (ad: string | number, kart: string | number) =>
+      `Tutarlar ${ad} ile. Ciro KDV dahildir; KDV hariç ciro, mal maliyeti, personel (bordro), kira stopajı ve kâr / zarar Türkiye'nin vergi ve bordro kuralıyla hesaplandığı için bu şubede gösterilmez. ${kart} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+    kasaFarkiKorSayim: (ad: string | number) =>
+      `Kasa farkı, kör sayım, ikram ve indirim ${ad} ile, şubenin kasa raporlarından. Zayi ve ikram kayıtlarının malzeme maliyeti Türk lirası reçetelerle hesaplandığı için bu şubede gösterilmez; kayıt sayısı kalır.`,
     brutMarjMagazaninKatalogundaki: "Brüt marj mağazanın kataloğundaki alış fiyatlarıyla, maliyeti bilinen satıştan hesaplanır; maliyeti bilinmeyen satış ayrı söylenir, kâr / zarara girmez.",
     brutMarjBuradaVerilmez: "Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde.",
     zayiVeIkraminMaliyeti: (yer: string | number) => `${yer} zayi ve ikramın maliyeti henüz hesaplanmıyor`,
@@ -280,6 +287,13 @@ export const genelBakisHesapMetin = katalog("genel bakış hesabı", {
     netCiroKdvDahil: "Net revenue (incl. VAT – after refunds of earlier days)",
     karZararKayitliGiderlerle: "Profit / loss (with recorded expenses)",
     malStogununDegisimiVe: "Stock changes and payroll aren’t included; salaries count if they are entered under Monthly spending.",
+    kartKomisyonuYeri: "Card commission is under Sales; it isn’t part of profit.",
+    gelirGiderKdvBilinen: (ad, kdv, iade, karNotu, brut, kart) =>
+      `Amounts are in ${ad}. For revenue excl. VAT, ${kdv}.${iade} Profit / loss = revenue excl. VAT − the branch’s fixed expenses and monthly spending. ${karNotu}${brut} Goods purchases and stock carried over, staff (payroll) and rent withholding tax follow Turkey’s tax and payroll rules or use invoices in Turkish lira, so they aren’t shown for this branch. ${kart} Business-wide expenses and amounts typed by hand are in Turkish lira; they aren’t here.`,
+    gelirGiderKdvBilinmeyen: (ad, kart) =>
+      `Amounts are in ${ad}. Revenue includes VAT; revenue excl. VAT, cost of goods, staff (payroll), rent withholding tax and profit / loss follow Turkey’s tax and payroll rules, so they aren’t shown for this branch. ${kart} Business-wide expenses and amounts typed by hand are in Turkish lira; they aren’t here.`,
+    kasaFarkiKorSayim: (ad) =>
+      `Cash differences, blind counts, comps and discounts are in ${ad}, from the branch’s cash reports. The ingredient cost of waste and comp records uses recipes in Turkish lira, so it isn’t shown for this branch; the number of records stays.`,
     brutMarjMagazaninKatalogundaki: "Gross margin uses the purchase prices in the shop’s catalogue and sales with a known cost; sales with unknown cost are stated separately and aren’t part of profit / loss.",
     brutMarjBuradaVerilmez: "Gross margin isn’t given here: it is on the panel under Overview and Income & expenses, with the purchase prices in the shop’s catalogue, for roles that see purchase prices.",
     zayiVeIkraminMaliyeti: (yer) => `${yer}, the cost of waste and comps isn’t worked out yet`,
