@@ -21,7 +21,7 @@ import type { Settings } from "@/lib/calc/types";
 import { nameKey } from "@/lib/count-item";
 import type { Dil } from "@/lib/dil";
 import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { onayMetin } from "@/lib/onaylar-metin";
 import { istekDurumuMetin } from "@/lib/personel-istek-metin";
@@ -452,7 +452,7 @@ function NewProductCard({
 
   function approve() {
     if (priceValue === null) {
-      setPriceError(belirsizMi(okunan) ? sayiMetin(dil).belirsiz : m.satisFiyatiniYazinKdv(econ.cost > 0 ? m.hedefMaliyetOraniyla(tl(econ.suggestedPrice)) : ""));
+      setPriceError(belirsizMi(okunan) ? belirsizSozu(price, dil) : m.satisFiyatiniYazinKdv(econ.cost > 0 ? m.hedefMaliyetOraniyla(tl(econ.suggestedPrice)) : ""));
       document.getElementById(priceId)?.focus();
       return;
     }

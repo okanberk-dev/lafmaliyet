@@ -1,7 +1,7 @@
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
 import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 
 import { personelMetin } from "./personel-metin";
 
@@ -67,7 +67,7 @@ export function checkRates(t: RateTexts, dil: Dil = "tr"): RateCheck {
     const v = sayiYa(okunan);
     values[k] = v;
     if (text === "") errors[k] = m.oranYazinYoksa0;
-    else if (belirsizMi(okunan)) errors[k] = sayiMetin(dil).belirsiz;
+    else if (belirsizMi(okunan)) errors[k] = belirsizSozu(text, dil);
     else if (v === null) errors[k] = m.sayiYazinOr14;
     else if (v < 0) errors[k] = m.negatifOlamaz;
     else if (v >= 1) errors[k] = m.n100DenKucukOlmali;

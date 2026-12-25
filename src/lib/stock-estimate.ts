@@ -24,7 +24,7 @@ import { missingAsilposDays } from "./asilpos/status";
 import type { Dil } from "./dil";
 import { miktarBirimi } from "./dil/birim";
 import { belirsizMi, ortakBicim } from "./dil/ortak-bicim";
-import { sayiMetin } from "./dil/sayi-metin";
+import { belirsizSozu } from "./dil/sayi-metin";
 import { odemeKartiMetin } from "./odeme-karti-metin";
 import { tillDayKey } from "./pos/tills";
 import { addDays, shiftMonth, todayTR } from "./reminders";
@@ -417,7 +417,7 @@ export function parseThresholdInput(raw: string, factor: number, dil: Dil = "tr"
   const text = raw.trim();
   if (!text) return { value: null };
   const v = ortakBicim(dil).miktarOku(text, esikBirimi(factor));
-  if (belirsizMi(v)) return { error: sayiMetin(ileti).belirsiz };
+  if (belirsizMi(v)) return { error: belirsizSozu(text, ileti) };
   if (v === null) return { error: soz.tahmin.esigiSayiylaYazinOr };
   if (v < 0) return { error: soz.tahmin.esikEksiOlamaz };
   if (v > 100_000) return { error: soz.tahmin.esikCokBuyuk };

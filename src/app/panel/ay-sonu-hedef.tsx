@@ -16,7 +16,7 @@ import { tumuMu } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { belirsizMi, ortakBicim } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { kurus } from "@/lib/money";
 import { saveProfitTarget } from "@/server/actions/ay-sonu";
@@ -56,7 +56,7 @@ export function ProfitTargetButton({ id: scope, name: scopeName, amount }: { id:
     const raw = text.trim();
     if (!raw) return amount === null ? setOpen(false) : save(null);
     const value = hedefOku(raw, dil);
-    if (belirsizMi(value)) return setError(sayiMetin(dil).binlik);
+    if (belirsizMi(value)) return setError(belirsizSozu(raw, dil));
     if (value === null || !(value > 0) || value > PROFIT_TARGET_MAX) return setError(cozHata(PROFIT_TARGET_ERROR, dil));
     save(kurus(value));
   };

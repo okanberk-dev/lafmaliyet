@@ -9,7 +9,7 @@ import type { MonthField, TillMonth } from "@/lib/calc/types";
 import { listDiscount, type AsilposListPart } from "@/lib/cash-month";
 import type { Dil } from "@/lib/dil";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import type { ParaBicimi } from "@/lib/format";
 import { kurus } from "@/lib/money";
 
@@ -91,7 +91,7 @@ export function fieldValue(f: MonthField, text: string, dil: Dil = "tr"): number
 }
 
 /** Okunamayan tutarın iletisi: İngilizcede iki türlü okunan yazım sorulur */
-export const amountProblem = (text: string, dil: Dil = "tr"): string => (belirsizMi(ortakBicim(dil).tutarOku(text)) ? sayiMetin(dil).belirsiz : ayBilgisiMetin(dil).sayiGirin);
+export const amountProblem = (text: string, dil: Dil = "tr"): string => (belirsizMi(ortakBicim(dil).tutarOku(text)) ? belirsizSozu(text, dil) : ayBilgisiMetin(dil).sayiGirin);
 
 /**
  * Yazım başka dile çevrilir (dil form açıkken değişti; docs/DIL.md › Sayılar). `kayitli`: alanın kayıtlı ve kasadaki değeri;

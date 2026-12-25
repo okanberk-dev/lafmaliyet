@@ -12,7 +12,7 @@ import { kesirAsar } from "@/lib/para";
 import { paraMetin } from "@/lib/para-metin";
 import type { Dil } from "@/lib/dil";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { kasaFormMetin } from "./form-metin";
 
 /** Yazarkasa tutar alanları (formdaki sırayla); döküm `okcT*` / `okcV*` olarak iki sütunda yazılır */
@@ -78,7 +78,7 @@ export function okcFieldsOf(v: OkcValues, para: Pick<ParaBicimi, "kesir">, dil: 
   const m = kasaFormMetin(dil);
   const { tutarOku } = ortakBicim(dil);
   const errors: Partial<Record<OkcKey, string>> = {};
-  for (const k of OKC_MONEY_KEYS) if (v[k].trim() && amountOf(v[k], dil) === null) errors[k] = belirsizMi(tutarOku(v[k])) ? sayiMetin(dil).belirsiz : m.okcForm.gecerliBirTutarYazin;
+  for (const k of OKC_MONEY_KEYS) if (v[k].trim() && amountOf(v[k], dil) === null) errors[k] = belirsizMi(tutarOku(v[k])) ? belirsizSozu(v[k], dil) : m.okcForm.gecerliBirTutarYazin;
   // Kesirsiz para biriminde (KES) küsurat reddedilir, sessizce yuvarlanmaz (kasanın öbür tutarları gibi); Türk lirası değişmez
   for (const k of OKC_MONEY_KEYS) {
     const n = v[k].trim() ? sayiYa(tutarOku(v[k].trim())) : null;
