@@ -28,7 +28,7 @@ import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { fixedCellRefusal } from "../src/lib/fixed-expense-rules";
 import { gelirGiderKural } from "../src/lib/gelir-gider-kural-metin";
-import { siteSatisHatasi } from "../src/lib/site-menu/site-hata-metin";
+import { siteHatasi, siteSatisHatasi, siteSatisHataKaydi } from "../src/lib/site-menu/site-hata-metin";
 import { parseSiteSales } from "../src/lib/site-sales/schema";
 import { kdvHaricNotu, yabanciKayitNotu } from "../src/lib/yabanci-rapor";
 import { baslangicVeriKumesi } from "./fixtures/baslangic";
@@ -37,6 +37,7 @@ import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const turkce = (s: string) => turkceKalanlar(s, TURKCE_ASCII);
 
+let MonthView: typeof import("../src/app/panel/gelir-gider/month-view").MonthView;
 let PnlGrid: typeof import("../src/app/panel/gelir-gider/pnl-grid").PnlGrid;
 let SiteSalesCard: typeof import("../src/app/panel/gelir-gider/site-sales-card").SiteSalesCard;
 before(async () => {
@@ -45,6 +46,7 @@ before(async () => {
     const yol = require.resolve(`../src/server/actions/${ad}`);
     require.cache[yol] = { id: yol, filename: yol, loaded: true, exports: { setMonthField() {}, setMonthNote() {}, setPnlCell() {}, refreshSiteSales() {} } } as unknown as NodeJS.Module;
   }
+  ({ MonthView } = await import("../src/app/panel/gelir-gider/month-view"));
   ({ PnlGrid } = await import("../src/app/panel/gelir-gider/pnl-grid"));
   ({ SiteSalesCard } = await import("../src/app/panel/gelir-gider/site-sales-card"));
 });
@@ -230,6 +232,59 @@ test("online satış kartı: saklanan hata okuyanın dilinde, rakamlar aynı", (
   assert.match(kart("en", "2026-11-10"), /not added: already on the till/);
   assert.match(kart("tr", null), /eski kasada olduğu için eklenmedi/);
   assert.match(kart("tr", "2026-11-10"), /kasada olduğu için eklenmedi/);
+});
+
+test("online satışın saklanan hatası sınırda yarım kalırsa İngilizce okuyana yarım Türkçe cümle çıkmaz", () => {
+  const imza = "Site isteği reddetti (imza): iki projedeki KARAOKE_SYNC_SECRET aynı mı, sunucu saatleri doğru mu?";
+  const aylar = ["2026-11", "2026-10", "2026-09"];
+  const kayit = siteSatisHataKaydi(aylar.map((month) => ({ month, error: imza })))!;
+  assert.equal(kayit.length, 300, "üç ayın cümlesi sınırı aşar");
+  assert.equal(siteSatisHatasi(kayit, "tr"), kayit);
+  assert.equal(siteSatisHatasi(kayit, "en"), aylar.map((a) => `${a}: ${siteHatasi(imza, "en")}`).join(" · "));
+  assert.equal(siteSatisHataKaydi([]), null);
+  // Sınır cümlenin, ayın ya da ayracın neresine düşerse düşsün
+  const uzun = aylar.map((a) => `${a}: ${imza}`).join(" · ");
+  const YETMEZ = "2026-08: Site 8 saniyede yanıt vermedi · ";
+  for (const on of ["", YETMEZ, YETMEZ.repeat(2), YETMEZ.repeat(4), YETMEZ.repeat(5)])
+    for (let kay = 0; kay < 45; kay++) {
+      const metin = `${on}2026-07: Site yanıt vermedi (HTTP ${"5".repeat(3 + kay)}) · ${uzun}`.slice(0, 300);
+      const en = siteSatisHatasi(metin, "en")!;
+      assert.deepEqual(turkce(en), [], `${metin}\n→ ${en}`);
+    }
+});
+
+test("Gelir-gider'in tutar ve ciro kuralı: reddin iletisi iki dilde", async () => {
+  const require = createRequire(import.meta.url);
+  const p = require.resolve("server-only");
+  require.cache[p] = { id: p, filename: p, loaded: true, exports: {} } as unknown as NodeJS.Module;
+  const { zAylikCiro, zHucreTutari } = await import("../src/server/actions/util");
+  const ileti = (kural: typeof zAylikCiro, v: unknown) => kural.safeParse(v).error?.issues[0]?.message ?? null;
+  for (const [kural, v, tr, en] of [
+    [zAylikCiro, -500, "Tutar eksi olamaz", "The amount can’t be negative"],
+    [zAylikCiro, Number.NaN, "Tutar girin", "Enter an amount"],
+    [zHucreTutari, Number.NaN, "Tutar girin", "Enter an amount"],
+    [zHucreTutari, Number.POSITIVE_INFINITY, "Tutar girin", "Enter an amount"],
+  ] as const) {
+    assert.equal(ileti(kural, v), tr);
+    assert.equal(cozHata(tr, "en"), en);
+  }
+  assert.equal(zAylikCiro.parse(0), 0);
+  assert.equal(zHucreTutari.parse(-500), -500, "elle yazılan tutar eksi olabilir");
+  // Eylemin sayı kuralı iletisiz kalmaz: zod'un kendi İngilizce cümlesi ekrana çıkardı
+  assert.doesNotMatch(yalinKaynak("src/server/actions/pnl.ts"), /z\.number\(\)\.finite\(\)/);
+});
+
+test("telefonun ay seçicisi: İngilizcede kısa ay ve kısa ek, Türkçede bugünkü", () => {
+  const { aylar, sections } = tablo("en");
+  const secenekler = (dil: Dil) =>
+    [
+      ...ciz(dil, MonthView, {
+        months: aylar, month: "2026-10", onMonth: () => {}, activeMonths: aylar.slice(8, 10), sections: sections as never, shownSections: sections as never, showOpenDays: false,
+        openDays: aylar.map(() => null), dims: aylar.map(() => 30), monthNotes: aylar.map(() => null), currentMonth: "2026-10", onMonthNote: () => {}, onSave: async () => null,
+      }).matchAll(/<option[^>]*>(.*?)<\/option>/g),
+    ].map((m) => m[1].replace(/<!-- -->/g, ""));
+  assert.deepEqual(secenekler("tr").slice(7, 11), ["Ağustos 2026 · veri yok", "Eylül 2026", "Ekim 2026 · bu ay", "Kasım 2026 · veri yok"]);
+  assert.deepEqual(secenekler("en").slice(7, 11), ["Aug 2026 · no data", "Sep 2026", "Oct 2026 · now", "Nov 2026 · no data"]);
 });
 
 test("reddedilen hücrenin iletisi iki dilde kayıtlı", () => {

@@ -122,7 +122,7 @@ export function MonthView({
   const [pending, start] = useTransition();
   const dil = useDil();
   const soz = useMetin(gelirGiderTablo);
-  const { monthLabel, pct, tl } = useBicim();
+  const { monthLabel, monthShort, pct, tl } = useBicim();
   const fmt = useFmt();
   const [target, setTarget] = useState<EditTarget | null>(null);
   const i = months.indexOf(month);
@@ -187,11 +187,15 @@ export function MonthView({
             value={month}
             onChange={(e) => go(e.target.value)}
             aria-label={soz.aySecin}
-            className="h-11 min-w-0 flex-1 cursor-pointer appearance-none rounded-full border-0 bg-surface px-3 text-center text-base font-semibold text-ink ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-ink/25 focus:outline-none"
+            className={cn(
+              "h-11 min-w-0 flex-1 cursor-pointer appearance-none rounded-full border-0 bg-surface text-center text-base font-semibold text-ink ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-ink/25 focus:outline-none",
+              // İngilizce ay adı ve eki daha uzun: kısa ayla ve kutunun bütün eninde 320 px'e sığar
+              dil === "en" ? "px-0" : "px-3",
+            )}
           >
             {months.map((m) => (
               <option key={m} value={m}>
-                {monthLabel(m)}
+                {dil === "en" ? `${monthShort(m)} ${m.slice(0, 4)}` : monthLabel(m)}
                 {m === currentMonth ? soz.buAy : activeMonths.includes(m) ? "" : soz.veriYokEk}
               </option>
             ))}

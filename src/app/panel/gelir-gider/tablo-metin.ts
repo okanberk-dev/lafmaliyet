@@ -290,7 +290,7 @@ export const gelirGiderTablo = katalog("gelir-gider tablosu", {
     ay: "Month",
     oncekiAy: (ay) => `Previous month: ${ay}`,
     aySecin: "Choose a month",
-    buAy: " · this month",
+    buAy: " · now",
     veriYokEk: " · no data",
     sonrakiAy: (ay) => `Next month: ${ay}`,
     ayKarZarar: (ay) => `${ay} profit / loss`,

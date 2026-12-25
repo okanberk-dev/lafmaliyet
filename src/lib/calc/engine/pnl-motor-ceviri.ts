@@ -128,7 +128,20 @@ const oran = ilki(kalip("ayAyOran", sayi), sayi);
 const kasa: Cevir = (s) => kasaAdi(s, "en");
 const KASADA: Readonly<Record<string, string>> = { kasada: "the till", "eski kasada": "the old till", "AsilPOS'ta": "AsilPOS" };
 const siteKdv = kalip("siteKdv", duz("siparislerin", "rezervasyonlarin"), oran, kasa);
-const kaynak = duz("siteKaynagi");
+/** Online satışın ipucu KDV cümlesi ve kaynağıyla biter, aralarında yalnız boşluk var: sabit kaynak ayrılır, gövde baştan sona okunur */
+const magazaOnline = ekli((s) => {
+  const v = siteKdv(geriOku((kdv: string) => tr.magazaOnlineIpucu(kdv, ""), s)?.[0] ?? "");
+  return v && en.magazaOnlineIpucu(v, "");
+}, "siteKaynagi");
+const karaokeOnline = ekli((s) => {
+  const v = siteKdv(geriOku((kdv: string) => tr.karaokeIpucu(kdv, ""), s)?.[0] ?? "");
+  return v && en.karaokeIpucu(v, "");
+}, "siteKaynagi");
+const kafeOnline = ekli((s) => {
+  const a = geriOku((kasada: string, kdv: string) => tr.kafeOnlineIpucu(kasada, kdv, ""), s);
+  const [k, v] = a ? [KASADA[a[0]], siteKdv(a[1])] : [];
+  return k && v ? en.kafeOnlineIpucu(k, v, "") : null;
+}, "siteKaynagi");
 const kural = gelirGiderKural;
 const kilit: Cevir = (s) => {
   if (s === ` ${kural.tr.ayToplamiKilitli}`) return ` ${kural.en.ayToplamiKilitli}`;
@@ -159,9 +172,9 @@ const IPUCU = ilki(
   kalip("harcamaIpucu", varsa(kalip("harcamaIpucuFatura", oldugu))),
   kalip("aylikCiroIpucu", varsa(kilit)),
   kalip("aylikCiroHaricIpucu", oran, oran, varsa(duz("iadeMatrahiDusuldu"))),
-  kalip("kafeOnlineIpucu", (s) => KASADA[s] ?? null, siteKdv, kaynak),
-  kalip("magazaOnlineIpucu", siteKdv, kaynak),
-  kalip("karaokeIpucu", siteKdv, kaynak),
+  kafeOnline,
+  magazaOnline,
+  karaokeOnline,
   kalip("toplamCiroIpucu", kasa),
 );
 

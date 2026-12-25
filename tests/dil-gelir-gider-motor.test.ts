@@ -15,6 +15,7 @@ import { pnlMotorMetin, pnlSabitMetin } from "../src/lib/calc/engine/pnl-motor-m
 import { rentStopajTwinText } from "../src/lib/calc/engine/sabit-giderler";
 import { duplicateCellWarn } from "../src/lib/calc/duplicate-expense";
 import type { Dataset } from "../src/lib/calc/types";
+import type { SiteSalesMonth } from "../src/lib/site-sales/schema";
 import { FIXED_SECTIONS, MANUAL_PNL_ROWS } from "../src/lib/constants";
 import { baslangicVeriKumesi } from "./fixtures/baslangic";
 import { eksikDegerler } from "./helpers/dil-deger";
@@ -117,14 +118,33 @@ test("satır adları: kalıp satır İngilizce, kullanıcının yazdığı ad ek
   assert.equal(ad("stopaj:3", "DEPO KİRASI STOPAJI", "Depo kirası"), "Depo kirası withholding tax");
   assert.equal(ad("commission:pos", "BANKA POS KOMİSYONU (%1,5)"), "Bank POS commission (1.5%)");
   const ipucu = (kilit: string) => pnlSatirIpucu({ key: "revenue", hint: pnlMotorMetin.tr.aylikCiroIpucu(kilit) }, "en")!;
-  assert.match(ipucu(` ${MONTH_TOTALS_LOCKED_TEXT}`), /All shows the total of the branches/);
+  assert.match(ipucu(` ${MONTH_TOTALS_LOCKED_TEXT}`), /All branches shows their total/);
   assert.equal(pnlSatirIpucu({ key: "fixed:1", hint: "Sözleşme mayısta biter" }, "en"), "Sözleşme mayısta biter", "sabit giderin notu kullanıcınındır");
 });
+
+/** Sitenin bir ayı: online satış satırları yalnız siteden çekilmiş ay varsa kurulur */
+function siteAyi(month: string): SiteSalesMonth {
+  const tutar = { orders: 2, grossMinor: 120_000, discountMinor: 0, deliveryMinor: 0, refundedMinor: 10_000, netMinor: 110_000, kdvMinor: 5_000, unknownKdvNetMinor: 55_000 };
+  return {
+    month, pulledAt: `${month}-28T09:00:00.000Z`, now: `${month}-28T09:00:00.000Z`, from: `${month}-01`, to: `${month}-28`, closed: true, cafe: { ...tutar, lines: [] }, shop: tutar,
+    karaoke: { bookings: 1, collectedMinor: 60_000, refundedMinor: 0, netMinor: 60_000, refundPendingMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 60_000 },
+    manual: { orders: 0, grossMinor: 0, netMinor: 0 },
+  };
+}
 
 test("başlangıç verisinin bütün yılı: motorun her sözü İngilizcede tanınır, rakamı aynı", () => {
   const ds: Dataset = baslangicVeriKumesi();
   const yillar = [...new Set(ds.months.map((m) => m.month.slice(0, 4)))];
-  for (const gorunum of [ds, { ...ds, branchView: { id: "tuzla", name: "Merkez", kind: "fiziksel" } } as Dataset]) {
+  const yil0 = yillar.at(-1)!;
+  // Geçiş günü boş, yılın başında, ortasında, sonrasında; KDV oranı yıl içinde değişmiş ya da aynı
+  const gecisler = [null, `${yil0}-01-01`, `${yil0}-10-15`, `${Number(yil0) + 1}-02-01`];
+  const online = gecisler.flatMap((asilposGecisGunu) =>
+    [undefined, ["kdv", "kdvHizmet"].map((key) => ({ key, branchId: "", fromMonth: `${yil0}-10`, value: 0.125 }))].map(
+      (settingVersions) => ({ ...ds, settings: { ...ds.settings, asilposGecisGunu }, settingVersions, siteSales: [siteAyi(`${yil0}-09`), siteAyi(`${yil0}-10`)] }) as Dataset,
+    ),
+  );
+  const kurulan = new Set<string>();
+  for (const gorunum of [ds, { ...ds, branchView: { id: "tuzla", name: "Merkez", kind: "fiziksel" } } as Dataset, ...online]) {
     const model = createModel(gorunum);
     for (const yil of yillar) {
       const months = Array.from({ length: 12 }, (_, i) => `${yil}-${String(i + 1).padStart(2, "0")}`);
@@ -135,6 +155,11 @@ test("başlangıç verisinin bütün yılı: motorun her sözü İngilizcede tan
         if (def.hint && !def.key.startsWith("fixed:")) {
           const h = pnlSatirIpucu(def, "en");
           assert.ok(h, `ipucu tanınmadı: ${def.key} ${def.hint}`);
+          assert.equal(TURKCE.test(h.replaceAll("SGK", "")), false, `${def.key}: ${h}`);
+          if (def.key.startsWith("site:")) {
+            kurulan.add(h);
+            assert.match(h, /VAT of (?:orders|bookings) with an unknown rate\..*Refresh from the website\)\.$/);
+          }
         }
         assert.equal(pnlSatirIpucu(def, "tr"), def.hint);
         assert.equal(pnlSatirAlti(def.sub, "tr"), def.sub);
@@ -153,4 +178,6 @@ test("başlangıç verisinin bütün yılı: motorun her sözü İngilizcede tan
       }
     }
   }
+  assert.ok(kurulan.size >= 9, `online satışın üç satırı, geçişe ve orana göre ayrı ipuçlarıyla (${kurulan.size})`);
+  assert.ok([...kurulan].some((h) => /month by month/.test(h)), "yıl içinde değişen oran");
 });

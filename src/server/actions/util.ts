@@ -70,6 +70,9 @@ const M = {
 export const zMoney = z.number({ message: M.sayiGirin }).finite(M.gecersizSayi);
 /** Kasa tutarı: eksi olamaz (kasa raporu, kasadan çıkanlar) */
 export const zAmount = z.number({ message: M.tutarGirin }).finite(M.gecersizTutar).min(0, M.tutarEksi).max(100_000_000, M.tutarBuyuk);
+/** Gelir-gider'in hücresi: elle yazılan tutar (eksi olabilir) ve ayın cirosu (olamaz); üst sınırları yok */
+export const zHucreTutari = z.number({ message: M.tutarGirin }).finite(M.gecersizTutar);
+export const zAylikCiro = zHucreTutari.min(0, M.tutarEksi);
 /** Eksi olabilen tutar (iade, düzeltme): en çok ±100.000.000 ₺, fazladan yazılmış bir sıfır ayın kârını silmesin (FC-06) */
 export const zSignedAmount = zMoney.min(-100_000_000, M.tutarBuyuk).max(100_000_000, M.tutarBuyuk);
 export const zRate = z.number({ message: M.oranGirin }).min(0, M.oranEksi).max(1, M.oranBuyuk);

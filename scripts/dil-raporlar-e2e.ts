@@ -3,6 +3,7 @@
  *
  * 1. İngilizce seçmiş yönetici Gelir-gider'de hücreye "1.250" yazar: iki türlü okunur diye kaydedilmez; "1,250.50" 1250,50
  *    olarak kaydedilir.
+ *    Aylık ciroya eksi tutar İngilizce reddedilir. Telefonun ay seçicisinde hiçbir seçenek 390 ve 320 px'te kesilmez.
  * 2. Gelir-gider ve raporlar (Tuzla, Marina, Tümü, Kenya mağazası): kayıtlardaki adlar dışında Türkçe sözcük ve Türkçe
  *    yazılmış sayı yok, dökümler ve ipuçları dahil; 1280, 768 ve 320 px'te yatay taşma yok.
  * 3. Dil seçmemiş yöneticide aynı sayfaların tutarları aynı, başlıkları Türkçe (satır satır aynılık: scripts/dil-aynilik-e2e.ts).
@@ -26,6 +27,7 @@ import { ALL_BRANCHES, BRANCH_COOKIE } from "../src/lib/branches";
 import { businessDate } from "../src/lib/cash-report";
 import { sozcukler, turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import { monthRange } from "../src/lib/site-sales/schema";
 import type { DB } from "../src/server/db";
 import * as sema from "../src/server/db/schema";
 import { seedSubeAyrimi } from "../tests/helpers/sube-ayrimi-tohum";
@@ -69,6 +71,15 @@ async function main() {
   }
   await sql`UPDATE users SET locale = 'en' WHERE id = ${k.asil.id}`;
   await sql`DELETE FROM pnl_entries WHERE row_key = 'manual:sigorta'`;
+  // Siteden çekilmiş bir ay: online satışın üç satırı ve ipuçları da çizilsin
+  const ay = gun.slice(0, 7);
+  const tutar = { orders: 2, grossMinor: 120_000, discountMinor: 0, deliveryMinor: 0, refundedMinor: 10_000, netMinor: 110_000, kdvMinor: 5_000, unknownKdvNetMinor: 55_000 };
+  const siteAyi = {
+    version: 1, month: ay, pulledAt: `${gun}T06:00:00.000Z`, now: `${gun}T06:00:00.000Z`, ...monthRange(ay), closed: false, cafe: { ...tutar, lines: [] }, shop: tutar,
+    karaoke: { bookings: 1, collectedMinor: 60_000, refundedMinor: 0, netMinor: 60_000, refundPendingMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 60_000 },
+    manual: { orders: 0, grossMinor: 0, netMinor: 0 },
+  };
+  await sql`INSERT INTO integration_state (key, value) VALUES (${`site_sales:${ay}`}, ${sql.json(siteAyi)}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
 
   // Kayıtta yazılı adlar ve notlar çevrilmez: ekranda geçince Türkçe sayılmaz
   const adlar = await sql<{ ad: string | null }[]>`
@@ -133,6 +144,31 @@ async function main() {
       if (yazilan === null) await new Promise((r) => setTimeout(r, 250));
     }
     denetle(Number(yazilan) === 1250.5, `"1,250.50" 1250,50 olarak kaydedildi (${yazilan})`);
+
+    await sec("marina");
+    await ac("/panel/gelir-gider");
+    const ciro = (await sql`SELECT pos_revenue FROM months WHERE branch_id = 'marina' ORDER BY month`).map((x) => x.pos_revenue).join();
+    await s.click("main tr:has-text('Monthly revenue (incl. VAT') button[data-pnl-col] >> nth=0");
+    await s.fill("main tr:has-text('Monthly revenue (incl. VAT') input[inputmode=decimal]", "-500");
+    await s.keyboard.press("Enter");
+    denetle(await bekle(s, /The amount can’t be negative/), "aylık ciroya eksi tutar: İngilizce reddedildi");
+    denetle((await sql`SELECT pos_revenue FROM months WHERE branch_id = 'marina' ORDER BY month`).map((x) => x.pos_revenue).join() === ciro, "eksi ciro kaydedilmedi");
+    await sec(ALL_BRANCHES);
+    for (const w of [390, 320]) {
+      await s.setViewportSize({ width: w, height: 844 });
+      await ac("/panel/gelir-gider");
+      const [en, secenekler] = await s.evaluate<[number, [string, number][]]>(`(() => {
+        const s = document.querySelector("main select[aria-label='Choose a month']");
+        const b = getComputedStyle(s), c = document.createElement("canvas").getContext("2d");
+        c.font = b.fontWeight + " " + b.fontSize + " " + b.fontFamily;
+        const aylar = "January February March April May June July August September October November December".split(" ").map((a) => a.slice(0, 3) + " 2026 · no data");
+        return [s.clientWidth - parseFloat(b.paddingLeft) - parseFloat(b.paddingRight), [...[...s.options].map((o) => o.text), ...aylar].map((t) => [t, c.measureText(t).width])];
+      })()`);
+      const uzun = secenekler.reduce((a, b) => (b[1] > a[1] ? b : a));
+      denetle(uzun[1] <= en, `ay seçici ${w} px: en uzun seçenek sığıyor ("${uzun[0]}" ${uzun[1].toFixed(1)} / ${en})`);
+      await cek(s, `ay-secici-${w}`);
+    }
+    await s.setViewportSize({ width: 1280, height: 900 });
 
     console.log("2. Ekranlar (İngilizce)");
     const RAPORLAR = ["/panel/gelir-gider", "/panel/raporlar", "/panel/raporlar/kayip", "/panel/raporlar/kacak"];

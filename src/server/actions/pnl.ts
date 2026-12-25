@@ -21,7 +21,7 @@ import { kapsamKaydiKapisi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 
 import { logActivity } from "./log";
-import { attempt, UserError, zMonth } from "./util";
+import { attempt, UserError, zAylikCiro, zHucreTutari, zMonth } from "./util";
 
 const zKey = z.string().regex(/^(manual|fixed|stopaj|personnel|commission|stock):[\wçğıöşüÇĞİÖŞÜ:.\- ]{1,80}$/, zMetin(gelirGiderKural, (m) => m.gecersizSatir));
 const zNote = z
@@ -76,7 +76,7 @@ export async function setPnlCell(month: string, rowKey: string, amount: number |
     if (amount === null) {
       await db.delete(s.pnlEntries).where(and(eq(s.pnlEntries.month, m), eq(s.pnlEntries.rowKey, key)));
     } else {
-      const v = z.number().finite().parse(amount);
+      const v = zHucreTutari.parse(amount);
       await db
         .insert(s.pnlEntries)
         .values({ month: m, rowKey: key, amount: v, note: n ?? null })
@@ -174,7 +174,7 @@ export async function setMonthField(month: string, field: "posRevenue" | "openDa
               .min(0, zMetin(gelirGiderKural, (m) => m.acikGunNegatif))
               .max(dim, hataKaydet(ikiDilde((dil) => gelirGiderKural(dil).enFazlaGun(dim, ortakBicim(dil).monthLabel(m)))))
               .parse(Math.round(value))
-          : z.number().finite().min(0).parse(value);
+          : zAylikCiro.parse(value);
     if (!openDays && v !== null && kesirAsar(v, para)) throw new UserError(KESIRSIZ_TUTAR);
     const cell = openDays ? { openDays: v } : { posRevenue: v };
     const yaz = (x: Pick<ReturnType<typeof getDb>, "insert">) =>

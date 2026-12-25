@@ -186,11 +186,36 @@ export function siteHatasi(metin: string, dil: Dil): string {
   return metin;
 }
 
-/** Satış çekmesinin saklanan hatası ("2026-12: hata · 2026-11: hata"; site-sales/sync.ts) okuyanın dilinde: ay ay */
-export const siteSatisHatasi = (metin: string | null, dil: Dil): string | null =>
-  metin === null || dil !== "en"
-    ? metin
-    : metin
-        .split(" · ")
-        .map((p) => p.replace(/^(\d{4}-\d{2}: )?([\s\S]*)$/, (_, ay: string | undefined, hata: string) => (ay ?? "") + siteHatasi(hata, dil)))
-        .join(" · ");
+/** Satış çekmesinin saklanan hatası en çok bu kadar karakterdir: son ayın cümlesi yarım kalabilir */
+const KAYIT_SINIRI = 300;
+
+/** Çekilemeyen ayların saklanan hatası, Türkçe: "2026-12: hata · 2026-11: hata" (site-sales/sync.ts) */
+export const siteSatisHataKaydi = (dusen: readonly { month: string; error: string }[]): string | null =>
+  dusen.length
+    ? dusen
+        .map((r) => `${r.month}: ${r.error}`)
+        .join(" · ")
+        .slice(0, KAYIT_SINIRI)
+    : null;
+
+/** Yarım kalan cümle tek bir sabit cümlenin başıysa onun İngilizcesi; değilse "…" */
+function yarimHatasi(bas: string): string {
+  const tam = bas ? [...DUZ].filter(([tr]) => tr.startsWith(bas)) : [];
+  return tam.length === 1 ? tam[0][1] : "…";
+}
+
+/** Satış çekmesinin saklanan hatası okuyanın dilinde: ay ay; sınırda yarım kalan son cümle de */
+export function siteSatisHatasi(metin: string | null, dil: Dil): string | null {
+  if (metin === null || dil !== "en") return metin;
+  const parcalar = metin.split(" · ");
+  return parcalar
+    .map((p, i) => {
+      const [, ay = "", hata] = /^(\d{4}-\d{2}: )?([\s\S]*)$/.exec(p)!;
+      const kesik = metin.length >= KAYIT_SINIRI && i === parcalar.length - 1;
+      // Sınır iki ayın arasına da düşebilir: ayracın kalanı cümlenin değil
+      const cumle = kesik ? hata.replace(/\s*·?\s*$/, "") : hata;
+      const v = siteHatasi(cumle, dil);
+      return ay + (kesik && v === cumle ? yarimHatasi(cumle) : v);
+    })
+    .join(" · ");
+}

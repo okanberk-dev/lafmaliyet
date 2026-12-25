@@ -33,15 +33,15 @@ export const gelirGiderKural = katalog("gelir-gider kuralları", {
     onlineSatisOncesi: (ay: string) => `${ay} öncesinde sitede online satış yok`,
   },
   en: {
-    ayToplamiKilitli: "All shows the total of the branches: to enter revenue and open days, choose the branch in the branch selector.",
+    ayToplamiKilitli: "All branches shows their total: to enter revenue and open days, choose the branch in the branch selector.",
     kanalKilitli: (ad) => `${ad} is a channel without till sales: revenue, open days and the month note are entered for the branches; choose the branch in the branch selector.`,
-    tumuNotu: "All is selected: monthly revenue, open days and the month note are totals of the branches and can’t be entered here; to enter them, choose the branch in the branch selector.",
+    tumuNotu: "All branches is selected: monthly revenue, open days and the month note are totals of the branches and can’t be entered here; to enter them, choose the branch in the branch selector.",
     kalemSilinmis: "This fixed expense was deleted: no new amount can be entered. If this month’s expense is a different item, add it to Fixed expenses or Monthly spending.",
     kalemBitti: (ad, bitis, ay) =>
       `${ad} ended at the end of ${bitis}: no new amount can be entered for ${ay}. If the expense continues, remove its end month in Fixed expenses; if it is a one-off payment this month, enter it in Monthly spending.`,
     kilitliHucre: "The item doesn’t apply in this month (its start / end month in Fixed expenses, or the item was deleted): no new amount can be entered.",
     yabanciHucre:
-      "Income & expenses is read-only in this branch: amounts entered by hand are kept in Turkish lira for the whole business. To enter them, choose a branch in Turkey or All in the branch selector.",
+      "Income & expenses is read-only in this branch: amounts entered by hand are kept in Turkish lira for the whole business. To enter them, choose a branch in Turkey or All branches in the branch selector.",
     yabanciSabitHucre:
       "This fixed expense is kept in a currency other than Turkish lira; no amount can be entered by hand in Income & expenses. Correct the amount in Fixed expenses, with the expense’s branch chosen in the branch selector.",
     iadeNetAlt: "Monthly revenue − refunds made on receipts of earlier days (in the month of the refund)",
@@ -50,7 +50,7 @@ export const gelirGiderKural = katalog("gelir-gider kuralları", {
     tumu: "All",
     gecersizSatir: "Invalid row",
     notUzun: (enCok) => `The note can be at most ${enCok} characters`,
-    toplamSatiri: "This row is the total for the whole business: to enter it, choose All in the branch selector",
+    toplamSatiri: "This row is the total for the whole business: to enter it, choose All branches in the branch selector",
     acikGunNegatif: "Open days can’t be negative",
     enFazlaGun: (gun, ay) => `${gun} days at most (${ay} has ${gun} days)`,
     ileriAySatisi: "The sales of a future month can’t be imported",
