@@ -256,6 +256,54 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     assert.deepEqual([kasa.stok(kupa.id), kasa.stok(urun.id)], [2, 4]);
   });
 
+  // ---------------------------------------------------------------- 4. Kasada yok
+
+  test("kasada olmayan ürün: işaretle dışarıda kalır; kasa ürünü alınca sayım yeniden açılıp bitirilir, nokta gider", async () => {
+    const [kupa] = await urunler("Item", 1);
+    const yok = await urunler("New Item", 2, false);
+    const say = async () => {
+      const id = await ac();
+      await okut(id, [[kupa.barkod, 2], [yok[0].barkod, 3], [yok[1].barkod, 4]]);
+      await bitir(id);
+      return id;
+    };
+    const A = await say();
+    assert.deepEqual(await noktalar(A), { kasadaYok: { urun: 2 } });
+    const l = await b.farkListesi(kim.mudur, A, N, { suzgec: "kasada_yok" }, o.db);
+    assert.deepEqual([l.sayilar.kasada_yok, l.satirlar.length], [2, 2]);
+    const { html, yazi } = await ekran(A, "en");
+    assert.ok(yazi.includes("2 products are not at the till yet: they will be left out."), yazi);
+    assert.ok(yazi.includes("Approve without these 2 products"), yazi);
+    assert.match(html, /suzgec=kasada_yok#fark/);
+    await assert.rejects(onayla(A, "degistirme"), { message: BAKILMADI });
+    await onayla(A, "degistirme", gerekenIsaretler(await noktalar(A)));
+    assert.match((await sonIslem()).detail!, /; bakıldı: kasada olmayan 2 ürün$/);
+    await kasa.uygula(A);
+    assert.deepEqual([kasa.stok(kupa.id), kasa.stok(yok[0].id)], [2, 0]);
+
+    // Bir sonrakinde kasa ürünleri çekti
+    const B = await say();
+    for (const x of yok) kasa.bilinen.add(x.id);
+    await b.saymayaDevam(kim.mudur, B, o.db);
+    await bitir(B);
+    assert.equal(await noktalar(B), undefined);
+    await onayla(B, "degistirme");
+    await kasa.uygula(B);
+    assert.deepEqual([kasa.stok(yok[0].id), kasa.stok(yok[1].id)], [3, 4]);
+  });
+
+  test("sayılanların hiçbiri kasada yoksa blok yok: onay eski iletisiyle kapalı, işaretle açılmaz", async () => {
+    const [yok] = await urunler("New Item", 1, false);
+    const id = await ac();
+    await okut(id, [[yok.barkod, 3], ["XX-1", 1]]);
+    await bitir(id);
+    assert.equal(await noktalar(id), undefined);
+    const { html } = await ekran(id, "en");
+    assert.deepEqual(noktaAdlari(html), []);
+    assert.match(html, /data-hicbiri-kasada-yok/);
+    await assert.rejects(onayla(id, "degistirme", ["kasada_yok:1", "bilinmeyen:1:1"]), /kasada henüz yok/);
+  });
+
   // ---------------------------------------------------------------- Prova: mağazanın yaşayacağı onay, baştan sona
 
   test("prova: iki sayım, depoya taşıma, süren sayım; her uyarı görünür, işaretsiz onaylanmaz, her biri çözülür ve onaydan sonra stok belgenin dediğidir", async () => {

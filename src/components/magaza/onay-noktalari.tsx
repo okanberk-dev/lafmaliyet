@@ -49,6 +49,14 @@ export function OnayNoktalariBlogu({ noktalar: n, isaretli, isaretle, dil, yol }
             {kutu("bilinmeyen", m.bilinmeyen.isaret(n.bilinmeyen.adet))}
           </Nokta>
         ) : null}
+        {n.kasadaYok ? (
+          <Nokta ad="kasada_yok" cumle={m.kasadaYok.cumle(n.kasadaYok.urun)} oneri={m.kasadaYok.oneri}>
+            <Satirlar yol={yol} suzgec="kasada_yok">
+              {m.kasadaYok.gor}
+            </Satirlar>
+            {kutu("kasada_yok", m.kasadaYok.isaret(n.kasadaYok.urun))}
+          </Nokta>
+        ) : null}
       </ul>
     </section>
   );

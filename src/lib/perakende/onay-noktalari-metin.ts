@@ -33,6 +33,12 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       gor: "Barkodları gör",
       isaret: (girmeyen: number) => `Bu ${tr(girmeyen)} adet olmadan onayla`,
     },
+    kasadaYok: {
+      cumle: (n: number) => `${tr(n)} ürün henüz kasada yok: sayım dışında kalacak.`,
+      oneri: "Kasada günü açın, ürünler gelsin diye birkaç dakika bekleyin. Sonra Saymaya devam'a dokunup sayımı yeniden bitirin.",
+      gor: "Bu ürünleri gör",
+      isaret: (n: number) => `${n === 1 ? "Bu ürün" : `Bu ${tr(n)} ürün`} olmadan onayla`,
+    },
     /** Fark listesinde ürünün geldiği belge (`belge`: "Mal kabul #7, 3 Ara 2026") */
     geldi: (belge: string, n: number) => `${belge}: ${tr(n)} adet geldi.`,
   },
@@ -54,6 +60,12 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       oneri: "Add them as products first: the scans are matched by themselves. After approval you can still read the barcodes here, but they never reach the stock.",
       gor: "See the barcodes",
       isaret: (girmeyen) => `Approve without ${girmeyen === 1 ? "this 1 pc" : `these ${adet(girmeyen)}`}`,
+    },
+    kasadaYok: {
+      cumle: (n) => `${urun(n)} ${n === 1 ? "is" : "are"} not at the till yet: ${n === 1 ? "it" : "they"} will be left out.`,
+      oneri: "Open the day on the till and wait a few minutes until it has them. Then tap Reopen count and finish the count again.",
+      gor: "See these products",
+      isaret: (n) => `Approve without ${n === 1 ? "this product" : `these ${urun(n)}`}`,
     },
     geldi: (belge, n) => `Came in with ${belge}: ${adet(n)}.`,
   },

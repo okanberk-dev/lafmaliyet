@@ -47,8 +47,6 @@ export interface OnayOzeti {
   fazla: number;
   sayilmayan: number;
   sayilmayanBeklenen: number;
-  /** Sayılan ama kasada karşılığı olmayan ürün (adedi yazılmaz) */
-  kasadaYok?: number;
   /** Sayılanların hiçbiri kasada yok: onay kapalı, sayım yeniden açılır */
   hicbiriKasadaYok?: boolean;
   /** Yalnız yöneticinin özetinde */
@@ -211,7 +209,6 @@ export function SayimOnayPaneli({
           <ul className="flex flex-col gap-1.5 text-sm text-ink">
             <li data-degisecek={degisecek}>{om.degisecek(degisecek)}</li>
             {sor ? <li data-sifirlanacak={sifirlanacak}>{gidecek === "sifirla" ? om.sifirlanacak(sifirlanacak) : om.sayilmayanDegismez(ozet.sayilmayan)}</li> : null}
-            {ozet.kasadaYok ? <li data-kasada-yok={ozet.kasadaYok}>{om.kasadaYokSatiri(ozet.kasadaYok)}</li> : null}
             <li className="text-ink-mute">{om.eksikFazla(ozet.eksik, ozet.fazla)}</li>
           </ul>
           {deger && para ? (

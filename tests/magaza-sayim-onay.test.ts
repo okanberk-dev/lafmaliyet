@@ -701,8 +701,6 @@ test("sayılanların hepsi kasada yoksa onay kapalı; bir kısmı yoksa açık; 
   assert.equal(onayDugmesiEtkin(o), true);
   assert.equal(onayDugmesiEtkin({ ...o, hicbiriKasadaYok: true }), false);
   assert.equal(onayDugmesiEtkin({ ...o, sayilmayan: 2, karar: "sifirla", hicbiriKasadaYok: true }), false);
-  assert.equal(onayMetinleri("tr").kasadaYokSatiri(3), "3 ürün kasada yok: adedi yazılmaz");
-  assert.equal(onayMetinleri("en").kasadaYokSatiri(3), "3 products are not at the till: their quantity will not be saved");
   const { magazaHata, magazaIngilizcesi } = await import("../src/lib/perakende/hata-metin");
   const tr = magazaHata.tr.belge.onay.hicbiriKasadaYok;
   assert.ok(tr.includes(`“${onayMetinleri("tr").saymayaDevam}”`), "düğmenin adı ekrandaki gibi");

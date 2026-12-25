@@ -9,7 +9,7 @@
 import { onayaGirer, type OnaySatiri } from "./sayim-onay";
 
 /** Onaylayanın işaretlediği noktalar. İşaret belgenin sürümüne aittir: belge değişince yeniden istenir */
-export const ONAY_ISARETLERI = ["azalan", "bilinmeyen"] as const;
+export const ONAY_ISARETLERI = ["azalan", "bilinmeyen", "kasada_yok"] as const;
 export type OnayIsareti = (typeof ONAY_ISARETLERI)[number];
 
 /** Ürünün stoğa daha önce girdiği uygulanmış belge: sayıldığı sayım ya da geldiği mal kabul, transfer */
@@ -30,6 +30,8 @@ export interface OnayNoktalari {
   artan?: { urun: number };
   /** Katalogda olmayan barkodlar: adetleri stoğa girmez */
   bilinmeyen?: { kod: number; adet: number };
+  /** Sayılan ama kasanın henüz tanımadığı ürün: adedi yazılmaz. Hiçbiri kasada yoksa onay zaten kapalı (`hicbiriKasadaYok`) */
+  kasadaYok?: { urun: number };
 }
 
 export interface OnayBulgulari {
@@ -70,10 +72,12 @@ export function onayBulgulari({ satirlar, onceki, bilinmeyenler }: OnayVerisi): 
   const artan = satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) > 0 && onceki.get(x.urunId)?.tur === "sayim" && onceki.get(x.urunId)?.yer === undefined);
   // Artı adedi olmayan barkodun (yalnız geri alma) stoğa girmeyen malı yok
   const girmeyen = bilinmeyenler.reduce((n, x) => n + Math.max(0, x.sayilan), 0);
+  const kasadaYok = satirlar.filter((x) => x.kasadaYok).length;
   const noktalar: OnayNoktalari = {
     ...(azalan.length ? { azalan: { urun: azalan.length, adet: azalan.reduce((n, x) => n - (x.fark ?? 0), 0) } } : {}),
     ...(artan.length ? { artan: { urun: artan.length } } : {}),
     ...(girmeyen > 0 ? { bilinmeyen: { kod: bilinmeyenler.length, adet: girmeyen } } : {}),
+    ...(kasadaYok ? { kasadaYok: { urun: kasadaYok } } : {}),
   };
   return { noktalar: Object.keys(noktalar).length ? noktalar : null, azalanlar: azalan.map((x) => x.urunId), artanlar: artan.map((x) => x.urunId) };
 }
@@ -86,6 +90,7 @@ export function noktaIsareti(n: OnayNoktalari | null | undefined, ad: OnayIsaret
   const sayilar = {
     azalan: n?.azalan && [n.azalan.urun, n.azalan.adet],
     bilinmeyen: n?.bilinmeyen && [n.bilinmeyen.kod, n.bilinmeyen.adet],
+    kasada_yok: n?.kasadaYok && [n.kasadaYok.urun],
   }[ad];
   return sayilar ? [ad, ...sayilar].join(":") : null;
 }
@@ -105,6 +110,7 @@ export function isaretKaydi(n: OnayNoktalari | null | undefined): string {
   const parcalar = [
     n?.azalan ? `stoğu azalan ${n.azalan.urun} ürün (${n.azalan.adet} adet)` : null,
     n?.bilinmeyen ? `${n.bilinmeyen.kod} bilinmeyen barkod (${n.bilinmeyen.adet} adet)` : null,
+    n?.kasadaYok ? `kasada olmayan ${n.kasadaYok.urun} ürün` : null,
   ].filter(Boolean);
   return parcalar.length ? `; bakıldı: ${parcalar.join(", ")}` : "";
 }
