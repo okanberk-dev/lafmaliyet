@@ -260,7 +260,10 @@ ve çevrilmesi, uyarının çizimi `tests/magaza-acilis-uyarisi.test.ts`'te) ve 
 `tests/magaza-sayim-dosya.test.ts` (veritabanısız: başlık eşleme, zaman, adet, plan, kimlik, özet, metinler, yol, sayfanın
 kapısı, sayım ekranındaki bağlantı, ekranın düzeni, kör sayım taraması), `tests/magaza-sayim-dosya-db.test.ts`
 (`MAGAZA_SAYIM_DOSYA_TEST_DATABASE_URL`: yetki ve kafe, yazma, özet, geri alma, Bitir'in cihaz listesi, ölçüm) ve tarayıcı
-denemesi `scripts/magaza-sayim-dosya-e2e.ts` (§13 › Testler).
+denemesi `scripts/magaza-sayim-dosya-e2e.ts` (§13 › Testler). Sayılmayan ürünün satırı ve unutulan okutma:
+`tests/sayilmayan-satir.test.ts` (veritabanısız: kural, iki dilde çizim, dokunma alanı) ve `tests/sayilmayan-satir-db.test.ts`
+(`SAYILMAYAN_SATIR_TEST_DATABASE_URL`: iptal, deneme, Değiştirme ve Sıfırla baştan sona gerçek işlevlerle, özet ve kayıtlar öncesiyle
+aynı, başka yer ve şube, sorgu sayısı, sıra ve sayfalar, iptal penceresi, sayanın ekranı).
 
 ## 8. Sıradakiler
 
@@ -586,8 +589,39 @@ iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; b
 harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"; deponun bölümünü kimliği ayırır, adı arada değişse de), bilinmeyen barkod, kasada yok,
 uygulanmayan (kasa uyguladıktan sonra). Arama adda ve nitelikte Ürünler'in kuralıyla (harf
 katlanmış, eşanlamlılarıyla), barkod ve SKU'nun içinde (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
-(`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
+(`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Hepsi'nde sayılan ürünler önce, sayılmayanlar sonra gelir (ikisi de
+ada göre); öbür süzgeçlerin sırası değişmedi. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
 ürün, eksik adet, fazla adet.
+
+**Sayılmayan ürünün satırı** (`stok.onay`; saf kural `src/lib/perakende/sayilmayan-satir.ts`, metinler
+`sayilmayan-satir-metin.ts`, okumalar `src/server/perakende/sayilmayan-satir.ts`). Yalnız gösterim ve bilgi: saklanan `beklenen` ve
+`fark`, özetler, süzgeçlerin sayıları, onayın sonucu, kasaya giden belge ve işlem geçmişi değişmez; hiçbiri karar önermez.
+
+- **Fark.** Karar verilmemişken ve Değiştirme'de "—" (stok değişmeyecektir), Sıfırla'da kasanın sıfırladığı satırda uygulanan fark.
+- **Beklenen eksiyse** tek cümle: kasaya göre stok sıfırın altında; genelde satış, stok girilmeden önce yapılmıştır. Belge
+  denemede hesaplanıp deneme bittiyse eksinin deneme döneminden kaldığı ve şu anki stok yazılır. Stok kasanın son özetinden okunur
+  (sayımın yerinde); özet yoksa ya da ürün özette yoksa sayı yazılmaz.
+- **Başka sayımda okutulduysa** hangisinde, kaç adet ve bağlantısı: iptal edilen ("stoğa girmedi"), geri çekilen, süren ya da
+  sayılmış sayım; yenisi önce, en çok iki. Aynı şubenin aynı yerindeki (aynı depo ya da Mağaza) son 20 sayıma bakılır; geri alınan
+  okutma düşülür, okutulduğunda tanınmayan kod bugün bir ürünün barkoduysa o üründen sayılır. Sorgu sayısı satırla artmaz.
+
+**Okutması olan sayımın iptali.** Sayım ekranındaki ve Sayımlar satırındaki iptal penceresi açılınca `stokIptalOzeti` okunur: "Bu
+sayımda 33 ürün (66 adet) okutuldu. İptal ederseniz stoğa girmez, yeniden okutulması gerekir." Bilinmeyen barkodlar ayrı sayıdır.
+Okutma yoksa ya da sayılar okunamadıysa pencere eskisi gibidir.
+
+**Unutulan okutma** (`unutulanOkutmalar`, kural `unutulanAramasi`; `stok.onay`). Yalnız iptal edilen sayımda okutulup ondan sonra
+hiç sayılmayan ürünler, adetleri ve açılır listesiyle (ad, nitelik, barkod, adet; en çok 200 ürün, kalanı sayıyla) iki yerde yazılır:
+o sayımın kendi sayfasında ve sonraki tam sayımın onay kartında (incelemedeyken). Bilgidir: onayı durdurmaz, stoğa yazmaz.
+
+- Katılan sayımlar: aynı şubenin aynı yerindeki son 20 sayımdan iptal edilenler ve geri çekilenler (onun okutması da stoğa girmez).
+  Onay kartında yalnız o sayımdan önce açılmış olanlar.
+- Ürün, o sayımdan **sonra** açılmış ve iptal edilmemiş, geri çekilmemiş bir sayımda (sürende de) okutulduysa çıkar; daha eski
+  sayımda sayılmış olması çıkarmaz. Sıfırla okutma sayılmaz. Bildirim ürün okutulunca kendiliğinden kalkar.
+- Ürün birkaç iptal edilen sayımda okutulduysa bir kez, son okutulduğu sayımdaki adediyle yazılır.
+- Ürünü olmayan barkodlar ayrı bir sayıdır; kod sonradan bir ürüne verildiyse ürün sayılır.
+
+Kategori sayımının onayında yazılmaz (sayılmayanlar kategorinin dışında olabilir). Asistanın mağaza sayımı önizlemesi yoktur
+(`onizleme-metin.ts`'teki sayım kafenin hammadde sayımıdır), bu yüzden orada değişen bir şey yok; eklenirse aynı kural kullanılır.
 
 **Farkın değeri** (KP-24b; yalnız yönetici, §14). Özette eksiğin değeri Σ (−fark) × alış maliyeti, fazlanın değeri
 Σ fark × alış maliyeti ve net değer (fazla − eksik); satırlar `farkOzeti`'ninkiler (onaya giren, farkı sıfır olmayan:

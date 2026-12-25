@@ -135,7 +135,9 @@ Türkçede de kırılır. Kalanlar:
 2. **W15:** indirilen dosyalar (Excel, CSV, PDF) Türkçe; Tutarlılık'ın Excel'deki şube notu da.
 3. Öteki dalgalar: ürünler ve reçete, satışlar, giderler, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
-**Yapılıyor: sayım onayında sayılmayan ürünün satırı ne olduğunu söyler (dal `sayilmayan-satir-anlami`).** Uygulanmayacak fark yazılmaz, ürün başka sayımda okutulduysa hangisinde olduğu, iptal edilen sayımda kalan okutmalar görünür.
+**Yapıldı, birleşmeyi bekliyor: sayım onayında sayılmayan ürünün satırı ne olduğunu söyler (dal `sayilmayan-satir-anlami`, #635, 0.164.0, göç yok).**
+Uygulanmayacak fark yazılmaz; ürün başka sayımda okutulduysa hangisinde olduğu, iptal edilen sayımda kalan okutmalar ve iptal
+penceresinde okutulan adet görünür ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) › 11. Bitiş ve onay ekranı). Saklanan fark, onay ve kasaya giden aynı.
 
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe

@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.164.0 (25 Aralık 2026)
+
+- Mağazada sayım onaylarken, sayılmayan ürünün satırında artık uygulanmayacak bir fark yazmaz: çizgi görürsünüz. "Sıfırla" ile onaylandıysa uygulanan fark yazılır.
+- Sayılmayan ürün başka bir sayımda okutulduysa satırında yazar ve o sayımı açar: "Sayım #2: 12 adet okutuldu. O sayım iptal edildi, stoğa girmedi."
+- Stoğu sıfırın altında görünen ürünün nedeni tek cümleyle yazılır; deneme döneminden kaldıysa bu ve şu anki stok da yazılır.
+- Okutması olan bir sayımı iptal ederken kaç ürün ve adet okutulduğu ve bunların stoğa girmeyeceği yazılır.
+- Yalnız iptal edilen sayımda okutulmuş ürünler unutulmaz: o sayımın sayfasında ve sonraki tam sayımın onayında listesiyle çıkar, ürün sayılınca kendiliğinden kalkar. Onayı durdurmaz.
+- Fark listesinde "Hepsi" seçiliyken sayılan ürünler önce gelir. Stok, onayın sonucu ve kasaya giden bilgi aynıdır; sayan kişi bunları görmez.
+
 ## 0.161.0 (25 Aralık 2026)
 
 - Paneli İngilizce gören kişide Analiz & senaryo artık İngilizce: menü mühendisliği, matris, senaryo simülatörü ve bütün dökümler.
