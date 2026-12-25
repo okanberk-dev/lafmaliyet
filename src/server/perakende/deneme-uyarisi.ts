@@ -1,13 +1,13 @@
 import "server-only";
 
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 import { bildirimKaniti, denemeUyarisiOf, kasaDenemede, type DenemeNotu, type DenemeUyarisi } from "@/lib/perakende/deneme-uyarisi";
 import { kasaDevirli } from "@/lib/perakende/stok-kasa";
 import { readKasaKaydi } from "@/server/asilpos/kasa-durumu";
 import { getDb, schema as s, type DB } from "@/server/db";
 
-import { denemeBelgesiKasada, kasaStokDestegi } from "./stok-belgesi";
+import { denemeBelgeleriKasada, denemeBelgesiKasada, kasaStokDestegi } from "./stok-belgesi";
 import { stokSubesi } from "./stok-kasa";
 
 /**
@@ -45,5 +45,23 @@ export async function denemeUyarisiOku(sube: Parameters<typeof stokSubesi>[0] & 
  */
 export async function denemeNotuOku(sube: Parameters<typeof denemeUyarisiOku>[0], belgeId: number, db: DB = getDb()): Promise<DenemeNotu | null> {
   if (!stokSubesi(sube) || !(await denemeBelgesiKasada(db, sube.id, eq(s.magazaStokBelgeleri.id, belgeId)))) return null;
-  return (await denemeUyarisiOku(sube, db)) ?? (kasaDevirli((await kasaStokDestegi(sube.id, db)).seviye) ? "yolda" : null);
+  return kasadakininNotu(sube, db);
+}
+
+/** Malı bugünkü kasada duran deneme belgesinin notu */
+const kasadakininNotu = async (sube: Parameters<typeof denemeUyarisiOku>[0], db: DB): Promise<DenemeNotu | null> =>
+  (await denemeUyarisiOku(sube, db)) ?? (kasaDevirli((await kasaStokDestegi(sube.id, db)).seviye) ? "yolda" : null);
+
+/**
+ * Denemede uygulanmış belgelerden (`belgeler`) gerçek stoğa girmeyenler: `denemeNotuOku`'nun null dedikleri. Deneme sürerken ve devir
+ * bildirimi yoldayken belge bunlardan değildir. Aday yoksa sorgu yok; sorgu sayısı belge sayısıyla artmaz
+ */
+export async function denemedeKalanlar(subeId: string, belgeler: readonly number[], db: DB = getDb()): Promise<Set<number>> {
+  if (!belgeler.length) return new Set();
+  const b = s.branches;
+  const [sube] = await db.select({ id: b.id, kind: b.kind, active: b.active, businessType: b.businessType, features: b.features }).from(b).where(eq(b.id, subeId));
+  if (!sube || !stokSubesi(sube)) return new Set();
+  const kasada = await denemeBelgeleriKasada(db, subeId, inArray(s.magazaStokBelgeleri.id, [...belgeler]));
+  const kalir = kasada.size > 0 && (await kasadakininNotu(sube, db)) !== null;
+  return new Set(belgeler.filter((id) => !(kalir && kasada.has(id))));
 }

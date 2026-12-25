@@ -270,6 +270,112 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     assert.deepEqual(await notu(C), { tur: "duzeldi", stok: -2, say: false });
   });
 
+  /** Tamamlanan ve kasanın uyguladığı çıkış ya da transfer */
+  const cikar = async (ad: Ad, adet: number, ek: Record<string, unknown>) => {
+    kasaAni();
+    const { id } = await b.belgeAc(kim.mudur, N, ek as unknown as Parameters<typeof b.belgeAc>[2], o.db);
+    await okut(id, [ad, adet]);
+    const { surum } = await b.belgeyiTamamla(kim.mudur, id, o.db);
+    await b.kasaUygulandiYaz(N, { belge: id, surum, kasa: KASA, egitim: false, an: kasaAni(), uygulanan: [[urun[ad], adet]], uygulanmayan: [], bakiyeler: [], anahtar: `uyg-${++anahtar}` }, o.db);
+  };
+
+  test("sıfırın altı: deponun sayımında ve Mağaza'dan belgeyle çıkan üründe neden satış diye yazılmaz; yalnız satıştan eksiye düşende yazılır", async () => {
+    const [depo] = await o.db.insert(s.magazaDepolari).values({ branchId: N, ad: "Loft" }).returning({ id: s.magazaDepolari.id });
+    const hucre = async (id: number, ad: Ad, dil: Dil) => satirOku((await ekran(id, dil)).html, ad).hucre;
+    const nedensiz = async (id: number, ad: Ad, not: string) => {
+      for (const dil of DILLER) {
+        const x = await hucre(id, ad, dil);
+        assert.ok(x.includes(dil === "tr" ? "Buradaki stok sıfırın altında görünüyor. Burada sayınca düzelir." : "The stock here shows below zero. Count it here to put it right."), `${not}: ${x}`);
+        assert.doesNotMatch(x, /satıl|[Ss]old/, not);
+      }
+    };
+    // Depodan satış olmaz: eksi yalnız belgeden gelebilir
+    await cikar("havlu", 5, { tur: "transfer", depo: depo.id, hedefDepo: null });
+    const L = await ac({ depo: depo.id });
+    await okut(L, ["kase", 5]);
+    await incelemeye(L, [["kase", 5]], [["havlu", -5]], false);
+    await nedensiz(L, "havlu", "depo");
+    await uygula(L, "degistirme", false);
+    await cikar("tabak", 5, { tur: "transfer", depo: null, hedefDepo: depo.id });
+    await cikar("bardak", 2, { tur: "cikis", neden: "hasar", depo: null });
+    const C = await ac();
+    await okut(C, ["kase", 5]);
+    await incelemeye(C, [["kase", 5]], [["tabak", -5], ["bardak", -2], ["havlu", -1], ["tava", -1]], false);
+    await nedensiz(C, "tabak", "transfer");
+    await nedensiz(C, "bardak", "çıkış");
+    // Mağaza'ya giren transfer eksiltmez; sonuçtan sonraki çıkış o anki eksiyi açıklamaz
+    await cikar("tava", 1, { tur: "cikis", neden: "hasar", depo: null });
+    for (const ad of ["havlu", "tava"] as const) assert.match(await hucre(C, ad, "en"), /Sold before it was counted here, so the stock here shows below zero\./, ad);
+  });
+
+  test("sıfırın altı: Sıfırla ile onaylanınca uygulanan farkın yanında stoğun sıfırlandığı yazar; denemesi bitince deneme dönemi ve şu anki stok", async () => {
+    const C = await ac();
+    await okut(C, ["kase", 5]);
+    await incelemeye(C, [["kase", 5]], [["havlu", -1], ["tabak", 6]]);
+    const { surum } = await b.sayimiOnayla(kim.mudur, C, { sayilmayanlar: "sifirla" }, o.db);
+    const bak = async (tr: string, en: string) => {
+      for (const dil of DILLER) {
+        const { html } = await ekran(C, dil);
+        const x = satirOku(html, "havlu");
+        assert.deepEqual(x.sayilar, ["—", "-1", "+1"], dil);
+        assert.ok(x.hucre.includes(dil === "tr" ? tr : en), x.hucre);
+        assert.doesNotMatch(x.hucre, /Sayınca|Count it/);
+        assert.doesNotMatch(satirOku(html, "tabak").hucre, /sıfır|zero/, "eksi olmayan satır");
+      }
+    };
+    await bak("Bu sayımda stok sıfırın altındaydı, sıfırlanacak.", "Stock was below zero at this count. It will be set to zero.");
+    await b.kasaUygulandiYaz(N, { belge: C, surum, kasa: KASA, egitim: true, an: kasaAni(), uygulanan: [], uygulanmayan: [], bakiyeler: [], anahtar: `uyg-${++anahtar}` }, o.db);
+    await bak("Bu sayımda stok sıfırın altındaydı, sıfırlandı.", "Stock was below zero at this count. It was set to zero.");
+    await devir.gecisiIsle(N, { kasa: KASA, anahtar: `gecis-${++anahtar}`, an: new Date(), neden: "deneme_bitti", belgeler: [[C, new Date(), []]], duzeltmeler: [] } as unknown as Parameters<typeof devir.gecisiIsle>[1], o.db);
+    await ozetYaz(false, [["havlu", 0], ["tabak", 0], ["kase", 5]]);
+    await bak("Eksi, deneme döneminden kaldı. Bu sayımda sıfırlandı. Şu anki stok: 0", "The minus is from the trial period. This count set it to zero. Stock now: 0");
+  });
+
+  test("denemede uygulanıp gerçek olmayan sayım: satırda stoğa girmediği yazar, iptal edilen sayımda kalanları gizlemez; devri yoldaysa sayılmış sayılır", async () => {
+    const { sayilmayanNotlari, unutulanOkutmalar } = await import("../src/server/perakende/sayilmayan-satir");
+    const bitir = () => kasa.kasaOzetiYaz(N, { kasa: KASA, anahtar: `ozet-${++anahtar}`, egitim: true, an: kasaAni(), neden: "deneme_bitti", gun: null, bakiyeler: [], disarida: 0 } as unknown as Parameters<typeof kasa.kasaOzetiYaz>[1], o.db);
+    // Stoğu koruyan kasa sıfırdan başladığını söyler; eskisi yalnız gerçek özetini gönderir
+    for (const seviye of [4, 3]) {
+      await o.db.execute(sql`truncate magaza_stok_belgeleri cascade`);
+      await o.db.delete(s.magazaStokOzetleri);
+      await kasa.noteKasaStok(o.db, N, seviye);
+      const A = await ac();
+      await okut(A, ["havlu", 12], ["tabak", 4]);
+      await okutKod(A, ["8680000000990", 2]);
+      await b.belgeyiIptalEt(kim.mudur, A, "Yeniden sayılacak", o.db);
+      const D = await ac();
+      await okut(D, ["havlu", 30]);
+      await incelemeye(D, [["havlu", 30]], []);
+      await uygula(D, "degistirme");
+      await ozetYaz(true, [["havlu", 30]]);
+      assert.equal((await unutulanOkutmalar(kim.mudur, A, N, o.db))?.urun, 1, "deneme sürerken havlu sayılmıştır");
+      if (seviye === 4) {
+        await ozetYaz(false, [["havlu", 30]]);
+        assert.equal((await unutulanOkutmalar(kim.mudur, A, N, o.db))?.urun, 1, "devir bildirimi yolda");
+        await bitir();
+      }
+      await ozetYaz(false, [["havlu", -1]]);
+      const C = await ac();
+      await okut(C, ["kase", 5]);
+      await incelemeye(C, [["kase", 5]], [["havlu", -1]], false);
+      const { satirlar } = await b.farkListesi(kim.mudur, C, N, {}, o.db);
+      assert.deepEqual((await sayilmayanNotlari(kim.mudur, C, N, satirlar, o.db)).get(urun.havlu)?.baska, [{ id: D, tur: "deneme", adet: 30 }, { id: A, tur: "iptal", adet: 12 }], `seviye ${seviye}`);
+      for (const dil of DILLER) {
+        const onay = await ekran(C, dil);
+        const { hucre } = satirOku(onay.html, "havlu");
+        assert.ok(hucre.includes(dil === "tr" ? `Sayım #${D}: 30 adet sayıldı. O sayım denemedeydi, gerçek stoğa girmedi.` : `Counted in Count #${D}: 30 pcs. That count was in the trial, so it is not in the stock.`), hucre);
+        for (const { yazi } of [onay, await ekran(A, dil)]) {
+          assert.ok(yazi.includes(dil === "tr" ? "2 ürün (16 adet) stoğa girmedi ve o zamandan beri deneme dışında sayılmadı." : "2 products (16 pcs) scanned in "), yazi);
+          assert.ok(yazi.includes(dil === "tr" ? "1 bilinmeyen barkod da o zamandan beri sayılmadı." : "have not been counted since, except in the trial."), yazi);
+        }
+      }
+      await b.belgeyiIptalEt(kim.mudur, C, "Yeniden sayılacak", o.db);
+      const E = await ac();
+      await okut(E, ["havlu", 11], ["tabak", 4]);
+      assert.deepEqual(await unutulanOkutmalar(kim.mudur, A, N, o.db).then((x) => [x?.urun, x?.bilinmeyen, x?.deneme]), [0, 1, undefined], "gerçek sayımda okutulunca kalkar");
+    }
+  });
+
   test("sıfırın altı: önceki sayımda sayılmış üründe neden yazılmaz, onay beklerken de onaydan sonra da; başka yerin ve iptal edilen sayımın sayımı nedeni kaldırmaz", async () => {
     const ilk = await ac();
     await okut(ilk, ["havlu", 3]);
@@ -553,7 +659,7 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     await okutKod(A, [KOD, 7]);
     await b.belgeyiIptalEt(kim.mudur, A, "Yeniden sayılacak", o.db);
     assert.deepEqual(await unutulanOkutmalar(kim.mudur, A, N, o.db).then((x) => [x?.urun, x?.bilinmeyen]), [0, 1]);
-    assert.match((await ekran(A)).yazi, /1 unknown barcode scanned in this count has not been counted since\./);
+    assert.match((await ekran(A)).yazi, /1 unknown barcode scanned in this count has not been counted since\. Add this product to the catalogue, then scan it in a new count\./);
     const [yeni] = await o.db.insert(s.perakendeUrunler).values({ branchId: N, ad: "Late Mug", barkod: KOD, fiyat: 100_00 }).returning({ id: s.perakendeUrunler.id });
     assert.deepEqual(await unutulanOkutmalar(kim.mudur, A, N, o.db).then((x) => [x?.urun, x?.adet, x?.bilinmeyen, x?.satirlar[0].urunId]), [1, 7, 0, yeni.id]);
     const C = await ac();

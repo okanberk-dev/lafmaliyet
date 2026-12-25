@@ -15,9 +15,11 @@ export function UnutulanOkutmalar({ veri, dil, burada = false }: { veri: Unutula
   const m = sayilmayanSatirMetni(dil).unutulan;
   const geriCekilen = veri.kaynaklar.some((x) => x.geriCekildi);
   const yer = veri.yer === undefined ? undefined : (veri.yer ?? sayimMetinleri(dil).magaza);
-  const urun = burada ? m.burada.urun(veri.urun, veri.adet, yer) : m.onayda.urun(veri.urun, veri.adet, geriCekilen, yer);
-  const barkod = burada ? m.burada.barkod(veri.bilinmeyen, yer) : m.onayda.barkod(veri.bilinmeyen, geriCekilen, yer);
-  const yalnizBarkod = burada ? m.burada.yalnizBarkod(veri.bilinmeyen, yer) : m.onayda.yalnizBarkod(veri.bilinmeyen, geriCekilen, yer);
+  const urunEki = { yer, deneme: veri.deneme?.urun };
+  const barkodEki = { yer, deneme: veri.deneme?.barkod };
+  const urun = burada ? m.burada.urun(veri.urun, veri.adet, urunEki) : m.onayda.urun(veri.urun, veri.adet, geriCekilen, urunEki);
+  const barkod = burada ? m.burada.barkod(veri.bilinmeyen, barkodEki) : m.onayda.barkod(veri.bilinmeyen, geriCekilen, barkodEki);
+  const yalnizBarkod = burada ? m.burada.yalnizBarkod(veri.bilinmeyen, barkodEki) : m.onayda.yalnizBarkod(veri.bilinmeyen, geriCekilen, barkodEki);
   const fazla = veri.urun - veri.satirlar.length;
   return (
     <section className="flex flex-col gap-1.5 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" data-unutulan="">

@@ -31,10 +31,11 @@ export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: 
 function Eksi({ not, dil, burada }: { not: EksiNotu; dil: SubeDili; burada: boolean }) {
   const m = sayilmayanSatirMetni(dil).eksi;
   const stok = "stok" in not && not.stok !== null ? m.stok(not.stok, burada) : null;
-  const say = ("say" in not ? not.say : not.tur !== "deneme") ? m.say(burada) : null;
+  const say = ("say" in not ? not.say : not.tur === "simdi" || not.tur === "nedensiz") ? m.say(burada) : null;
+  const sifir = "sifirlandi" in not ? m.denemedeSifirlandi : null;
   return (
     <p className="text-xs text-ink-soft" data-eksi-notu={not.tur}>
-      {[m[not.tur](burada), stok && say ? `${stok}.` : stok, say].filter(Boolean).join(" ")}
+      {[m[not.tur](burada), sifir, stok && say ? `${stok}.` : stok, say].filter(Boolean).join(" ")}
     </p>
   );
 }

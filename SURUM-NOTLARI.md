@@ -6,8 +6,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.164.0 (25 Aralık 2026)
 
-- Mağazada sayım onaylarken, sayılmayan ürünün satırında artık uygulanmayacak bir fark yazmaz: çizgi görürsünüz. "Sıfırla" ile onaylandıysa uygulanan fark yazılır.
-- Sayılmayan ürün başka bir sayımda okutulduysa satırında yazar ve o sayımı açar: "Sayım #2: 12 adet okutuldu. O sayım iptal edildi, stoğa girmedi." Sayım başka bir depodaysa adı da yazar.
+- Mağazada sayım onaylarken, sayılmayan ürünün satırında artık uygulanmayacak bir fark yazmaz: çizgi görürsünüz. "Sıfırla" ile onaylandıysa uygulanan fark ve stoğun sıfırlandığı yazılır.
+- Sayılmayan ürün başka bir sayımda okutulduysa satırında yazar ve o sayımı açar: "Sayım #2: 12 adet okutuldu. O sayım iptal edildi, stoğa girmedi." Sayım başka bir depodaysa adı, denemede kalıp gerçek stoğa girmediyse bu da yazar.
 - Stoğu sıfırın altında görünen ürünün satırında bu ve sayınca düzeleceği yazar; biliniyorsa nedeni de. Deneme döneminden kaldıysa bu ve şu anki stok yazılır.
 - Okutması olan bir sayımı iptal ederken kaç ürün ve adet okutulduğu ve bunların stoğa girmeyeceği yazılır.
 - İptal edilen sayımda okutulup sonra sayılmayan ürünler unutulmaz: o sayımın sayfasında ve sonraki tam sayımın onayında listesiyle çıkar, ürün aynı yerde sayılınca kendiliğinden kalkar. Onayı durdurmaz.

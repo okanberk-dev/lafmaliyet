@@ -45,8 +45,8 @@ cirosundan cirosunu cirosunun cirosuyla ciroya ciroyla ciroyu cmt cum cuma cumar
 dahilse daire dairesi daki dakika dakikada dakikaya damga dan davet davetlisiniz dayanak dayanan de dedi
 dediniz defter defterde defterdeki defterdekinden deftere defteri defterin defterinde defterine defterini deger
 dek deki dekontundaki dekorasyon demektir demeli demeniz demiyorsa demoda demosunun demoyu den dene deneme
-denemeleri denemeniz denemesi denemeydi denemeyi denen denendi denene denenecek denenir deneniyor denenler
-denenmeyecek dener denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor denetlenir
+denemedeydi denemeleri denemeniz denemesi denemeydi denemeyi denen denendi denene denenecek denenir deneniyor
+denenler denenmeyecek dener denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor denetlenir
 denetleniyor denetlenmedi denetler denetleyin denetleyip deneyebilirsiniz deneyecek deneyin denince denk
 departman depo depoda depodaki depodakinden depodan depolar deponun deposu depoya depoyu der derbi derece
 derecesinde derin derleme derlenemedi destek destekle desteklemiyor desteklenmiyor deterjan devam devir
