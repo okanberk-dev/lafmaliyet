@@ -1,6 +1,6 @@
 /**
  * Tutarlılık'ın dili (docs/DIL.md): kartların dökümleri, reçete ↔ fatura tablosu, bulgular ve "Alınan" kutusu kişinin
- * dilinde. Rakam, sıra, sınıf, renk ve bağlantı iki dilde aynı; Excel'in şube notu, işlem geçmişi ve kayıttaki not Türkçe.
+ * dilinde. Rakam, sıra, sınıf, renk ve bağlantı iki dilde aynı; indirilen dosyanın şube notu, işlem geçmişi ve kayıttaki not Türkçe.
  * Çalıştırma: npx tsx --test tests/dil-tutarlilik.test.ts
  */
 
@@ -171,7 +171,7 @@ test("kartların dökümü: satır, sıra, tutar, bağlantı ve ton aynı; İngi
   }
 });
 
-test("şube notu: sayfa kişinin dilinde; Excel dil vermez, notu Türkçe kalır", () => {
+test("şube notu: sayfa kişinin dilinde; indirilen dosya dil vermez, notu Türkçe kalır", () => {
   assert.equal(branchPurchaseNote({ invoices: 1_200, manual: 2 }), branchPurchaseNote({ invoices: 1_200, manual: 2 }, "tr"));
   assert.match(branchPurchaseNote({ invoices: 1_200, manual: 2 }), /1\.200 .*fatura.*2 elle alım/);
   for (const o of [{ invoices: 1_200, manual: 2 }, { invoices: 1, manual: 0 }, { invoices: 0, manual: 1 }, { invoices: 0, manual: 0 }]) {

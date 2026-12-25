@@ -1420,8 +1420,8 @@ const MENU_CLASS_TONE: Record<MenuClass, string> = { star: "green", plowhorse: "
 
 /** Sınıfların adı, önerisi ve rozet rengi okuyanın dilinde (Analiz & senaryo) */
 export function menuClassInfo(dil: Dil = "tr"): Record<MenuClass, { label: string; advice: string; tone: string }> {
-  const m = menuSinifiMetin(dil);
-  const sinif = (k: MenuClass) => ({ ...m[k], tone: MENU_CLASS_TONE[k] });
+  const metin = menuSinifiMetin(dil);
+  const sinif = (k: MenuClass) => ({ ...metin[k], tone: MENU_CLASS_TONE[k] });
   return { star: sinif("star"), plowhorse: sinif("plowhorse"), puzzle: sinif("puzzle"), dog: sinif("dog") };
 }
 

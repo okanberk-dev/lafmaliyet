@@ -188,15 +188,17 @@ async function main() {
     await s.keyboard.press("Enter");
     denetle(await bekle(s, /can be read two ways/), 'Alınan "2.500": iki türlü okunur, soruldu');
     denetle((await alimlar()).join() === once1.join(), "iki türlü okunan miktar kaydedilmedi");
+    // Aynı veritabanıyla ikinci koşuda kutuda 2500 durur: değişmeyen miktar yazılmaz, öteki sayı denenir
+    const miktar = (await s.evaluate<string>("[...document.querySelectorAll(\"main table input[aria-label*='quantity bought']\")].find((x) => !x.disabled)?.value ?? ''")).replace(",", "") === "2500" ? 3_500 : 2_500;
     await s.click(ALINAN);
-    await s.fill(ALINAN, "2,500");
+    await s.fill(ALINAN, miktar.toLocaleString("en-GB"));
     await s.keyboard.press("Enter");
     let yeni: string[] = [];
     for (let i = 0; i < 60 && !yeni.length; i++) {
       yeni = (await alimlar()).filter((x) => !once1.includes(x));
       if (!yeni.length) await new Promise((r) => setTimeout(r, 250));
     }
-    denetle(yeni.length === 1 && yeni[0].endsWith(" 2500"), `Alınan "2,500" 2500 olarak kaydedildi (${yeni.join()})`);
+    denetle(yeni.length === 1 && yeni[0].endsWith(` ${miktar}`), `Alınan "${miktar.toLocaleString("en-GB")}" ${miktar} olarak kaydedildi (${yeni.join()})`);
 
     await sec("marina");
     await ac("/panel/gelir-gider");

@@ -290,7 +290,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 
 - Sınıf, eşik, önem ve hesap (`src/lib/calc/insights.ts`, `severity.ts`) dile bakmaz; dil son parametredir ve vermeyen çağıran Türkçe alır.
   Claude bağlantısına giden sınıf adları `MENU_CLASS_INFO` ile Türkçe, ekrana gidenler `menuClassInfo(dil)` ile okuyanın dilinde.
-- Tutarlılık'ın şube notunu (`branchPurchaseNote`) Excel de yazar: orada dil verilmez, Türkçedir. Alımın kayıttaki hazır notu
+- Tutarlılık'ın şube notunu (`branchPurchaseNote`) indirilen dosya da yazar: orada dil verilmez, Türkçedir. Alımın kayıttaki hazır notu
   (`src/lib/purchase-notes.ts`) Türkçe saklanır, ekranda okuyanın dilinde gösterilir; elle yazılan not yazıldığı gibi.
 - "Alınan" kutusu (`alinan-kutusu.ts`) üç ondalık taşır; iki türlü okunan miktar kaydedilmez, nedeni söylenir. Dokunulmamış kutu dil
   değişince kayıtlı miktarı yeni dilde yazar.
@@ -334,7 +334,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   görünümü, dökümleri ve hücre formu iki dilde aynı tutar, sıra, bağlantı ve kararla; İngilizcesinde Türkçe sözcük yok.
   `eksikDegerler` (`tests/helpers/dil-deger.ts`) katalog cümlesinin bir dilde düşürdüğü değeri bulur.
 - `tests/dil-analiz.test.ts`, `tests/dil-tutarlilik.test.ts`: menü mühendisliği, senaryo, Tutarlılık'ın tablosu, bulguları ve dökümleri iki
-  dilde aynı tutar, sıra, renk ve bağlantıyla; tutar ve miktar kutuları; Claude'a ve Excel'e giden söz Türkçe.
+  dilde aynı tutar, sıra, renk ve bağlantıyla; tutar ve miktar kutuları; Claude'a ve indirilen dosyaya giden söz Türkçe.
 - `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: formun gösterdiği tutar, kutusuna aynen yazılınca
   aynı sayı okunur (ikisi de iki dilde); geç raporun kartında teslim alan ve Z no sırası kartın dilinde.
 - `scripts/dil-onay-e2e.ts`: İngilizce müdür onaylar ve reddeder, beş ekranda Türkçe sözcük ve yatay taşma aranır.
