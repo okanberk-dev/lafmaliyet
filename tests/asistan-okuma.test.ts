@@ -741,6 +741,9 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/ai/assistant/read-tools": ["DayIkramRead", "ReadToolDeps", "TaskRead"],
     "@/server/ai/assistant/stok-tools": ["StockToolDeps"],
     "@/lib/stok-defteri/gorunum": ["stockLedgerAudience"],
+    "@/lib/roles": ["can"],
+    // Mağazanın az kalan ürünleri (yalnız okur)
+    "@/server/perakende/az-kalan-haberi": ["magazaAzListesi"],
     "@/server/actions/notifications": ["loadPanelNotifications"],
     "@/server/auth/dal": ["getCurrentUser"],
     "@/server/branch-scope": ["currentBranchScope", "currentBranches", "staffBranchLock"],

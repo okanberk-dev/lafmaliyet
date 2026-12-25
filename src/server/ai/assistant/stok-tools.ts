@@ -4,7 +4,7 @@
  * verilir, gerçekleri src/server/assistant-reads/index.ts; tests/asistan-stok.test.ts). Üç SALT OKUR araç:
  *
  * - `stok_durumu`: Eldeki stok (sürekli stok defteri): azalan ve biten malzemeler, tek malzemenin eldeki miktarı, toplam değer,
- *   bekleyenlerin sayısı.
+ *   bekleyenlerin sayısı. Mağazada kasanın son özetindeki az kalan ürünler ve özetin anı (yönetici ve müdür).
  * - `stok_donemi`: dönem (açık / durduruldu / mühürlü), mührün durumu ve bekleme nedeni, son mühürlü dönem, sayım durumu.
  * - `stok_hareketleri`: Mal girişi ekranının Son kayıtlar listesi (mal girişi, düzeltme, transfer).
  *
@@ -30,6 +30,9 @@ import { countGroupName } from "@/lib/ingredient-lists";
 import { cleanName, foldName, r2, ToolInputError } from "@/lib/mcp/answers/common";
 import { zLimit } from "@/lib/mcp/schemas";
 import type { NamedList } from "@/lib/named-list";
+import { branchFeatures } from "@/lib/branch-features";
+import { MAGAZA_AZ_KALAN_YOLU, MAGAZA_STOK_YOLU, magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
+import { anMetni, saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { onHandValue, type OnHandLine } from "@/lib/stok-defteri/eldeki";
 import { PENDING_ENTRY_LABEL, pendingEntryCount } from "@/lib/stok-defteri/giris";
 import { staffAlertRows } from "@/lib/stok-defteri/gorunum";
@@ -39,6 +42,7 @@ import { LEDGER_MOVE_LABEL, STOCK_LEDGER_PATH } from "@/lib/stok-defteri/turler"
 import { LEDGER_ALERT_LABEL, ledgerAlertStatus } from "@/lib/stok-defteri/uyari";
 import type { LedgerView } from "@/server/data/stok-defteri";
 import type { StockEntryListRow } from "@/server/data/stok-girisleri";
+import type { MagazaAzListesi } from "@/server/perakende/az-kalan-haberi";
 
 import type { AssistantTool } from "./tool-adapter";
 
@@ -61,10 +65,14 @@ export interface StockAccess {
   scope: string;
   /** Şubeler (kasası olan etkin fiziksel şubeler süzülür) */
   branches: BranchRow[];
+  /** Mağazanın stoğunu görebilir mi (`stok.onay`, gerçek rolden: yönetici ve müdür). Verilmezse yalnız yönetici */
+  magazaStogu?: boolean;
 }
 
 export interface StockToolDeps {
   stockAccess(): Promise<StockAccess>;
+  /** Mağazanın az kalan ürünleri (Stok özeti'nin az kalan süzgeciyle aynı liste) ve kasanın özetinin anı */
+  magazaAzKalan?(branchId: string): Promise<MagazaAzListesi>;
   /** Eldeki stok'un okuyucusu (loadLedgerView); `seal`: mühür durumu da (yalnız yöneticinin dönem sorusu) */
   ledger(branchId: string, opts: { seal: boolean }): Promise<LedgerView>;
   /** Mal girişi ekranının Son kayıtlar listesi (loadRecentEntries); tutar yalnız `withAmount` ile */
@@ -159,6 +167,28 @@ export const stokDurumuInput = z
   })
   .strict();
 
+/** Mağazanın yanıtı: rakamın yaşı (kasanın özetinin anı) her zaman söylenir */
+function magazaStokDurumu(branch: BranchRow, liste: MagazaAzListesi, args: z.infer<typeof stokDurumuInput>) {
+  if (!liste.an) return { sube: branch.name, not: "Kasa bu mağazanın stok özetini henüz göndermedi: az kalan ürün bilinmiyor.", panelAdresi: MAGAZA_STOK_YOLU };
+  const uyarilar: string[] = [];
+  let urunler = liste.urunler;
+  if (args.malzeme) {
+    urunler = urunler.filter((u) => matches(u.ad, args.malzeme!));
+    if (!urunler.length) uyarilar.push(`“${cleanName(args.malzeme, 40)}” az kalan ürünler arasında değil; miktarı Stok özeti ekranında.`);
+  }
+  const cut = urunler.slice(0, args.malzeme || args.hepsi ? STOCK_LINES_MAX : STOCK_ALERTS_MAX);
+  return {
+    sube: branch.name,
+    ozetAni: anMetni(liste.an, "tr-TR", saatDilimiOf(branch.country)),
+    azKalanSayisi: liste.urunler.length,
+    azKalanlar: cut.map((u) => ({ urun: cleanName(u.ad, 60), kalan: num(u.kalan, 3), azKalanEsigi: u.esik })),
+    ...(urunler.length > cut.length ? { listedeOlmayan: urunler.length - cut.length } : {}),
+    kaynak: "Stok özeti ekranının az kalan süzgeciyle aynı: miktarlar kasanın `ozetAni` anındaki özetinden, şu anki stok değil; yanıtta bu anı söyle. Tükenen ürünler bu listede değil, Stok özeti'nde ayrı süzgeçte.",
+    panelAdresi: MAGAZA_AZ_KALAN_YOLU,
+    ...(uyarilar.length ? { uyarilar } : {}),
+  };
+}
+
 export function stokDurumu(deps: StockToolDeps): AssistantTool<typeof stokDurumuInput> {
   return {
     name: "stok_durumu",
@@ -171,6 +201,9 @@ export function stokDurumu(deps: StockToolDeps): AssistantTool<typeof stokDurumu
     run: async (args) => {
       const access = await deps.stockAccess();
       const branch = stockBranch(access, args.sube);
+      // Mağaza (kasanın özetiyle izlenen stok): az kalan ürünler, tutarsız; para kapısından önce, çünkü yanıtta para yok. Personel
+      // kör sayar: aşağıdaki adsız ve rakamsız yanıt, özete okuma gitmez
+      if ((access.magazaStogu ?? access.audience === "admin") && deps.magazaAzKalan && magazaEkraniAcik(branchFeatures(branch), branch)) return magazaStokDurumu(branch, await deps.magazaAzKalan(branch.id), args);
       // Tutar (defterin değeri) yalnız yöneticinin görünümünde: kapı yalnız orada (P6). Müdür ve personelin görünümü ad ve
       // durumdur, başka para birimli şubede de açık kalır
       const kapali = access.audience === "admin" ? yabanciKapsamKapali("arac:stok_durumu", branch.id, access.branches) : null;

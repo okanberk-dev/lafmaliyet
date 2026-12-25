@@ -37,14 +37,16 @@ async function azSatirlari(db: Exec, subeId: string, bakiyeler: unknown): Promis
   return stokOzetiSuz(satirlar, { suzgec: "az" }).sort((a, b) => a.miktar - b.miktar || a.id - b.id);
 }
 
-export interface MagazaAzKalani extends AzKalanHaberi {
-  /** İlk ürünler, en azdan çoğa (`enCok` kadar); miktar yalnız yetkilinin yanıtında kullanılır */
-  satirlar: { ad: string; miktar: number; esik: number }[];
+async function urunAdlari(db: DB, satirlar: readonly { id: number }[]): Promise<Map<number, string>> {
+  if (!satirlar.length) return new Map();
+  const t = s.perakendeUrunler;
+  const rows = await db.select({ id: t.id, ad: t.ad }).from(t).where(inArray(t.id, satirlar.map((r) => r.id)));
+  return new Map(rows.map((u) => [u.id, u.ad]));
 }
 
 /** Mağazaların haberleri, verilen sırayla; özeti ya da az kalanı olmayan mağaza listede yok */
 // dışa açık: çağıranlar stok.onay kapısından geçmiş kişinin stoğu açık mağazalarını verir
-export async function magazaAzKalanlari(db: DB, subeler: readonly Pick<BranchRow, "id" | "name" | "country">[], enCok = HABER_ADI): Promise<MagazaAzKalani[]> {
+export async function magazaAzKalanlari(db: DB, subeler: readonly Pick<BranchRow, "id" | "name" | "country">[]): Promise<AzKalanHaberi[]> {
   if (!subeler.length) return [];
   const o = s.magazaStokOzetleri;
   const ozetler = await db
@@ -61,29 +63,39 @@ export async function magazaAzKalanlari(db: DB, subeler: readonly Pick<BranchRow
     )
   ).flat();
   if (!bulunan.length) return [];
-  const t = s.perakendeUrunler;
-  const [durumlar, adlar] = await Promise.all([
+  const [durumlar, adi] = await Promise.all([
     azHaberDurumlari(db, bulunan.map((x) => x.sube.id)),
-    db
-      .select({ id: t.id, ad: t.ad })
-      .from(t)
-      .where(inArray(t.id, bulunan.flatMap((x) => x.az.slice(0, enCok).map((r) => r.id)))),
+    urunAdlari(db, bulunan.flatMap((x) => x.az.slice(0, HABER_ADI))),
   ]);
-  const adi = new Map(adlar.map((u) => [u.id, u.ad]));
-  return bulunan.map(({ sube, an, az }) => {
-    const satirlar = az.slice(0, enCok).map((r) => ({ ad: adi.get(r.id) ?? `#${r.id}`, miktar: r.miktar, esik: r.azEsigi }));
-    return {
-      tur: "magaza" as const,
-      subeId: sube.id,
-      subeAdi: sube.name,
-      ulke: sube.country ?? null,
-      sayi: az.length,
-      adlar: satirlar.slice(0, HABER_ADI).map((r) => r.ad),
-      yas: an.toISOString(),
-      anahtar: haberAnahtari(durumlar.get(sube.id)!, az.map((r) => r.id)),
-      satirlar,
-    };
-  });
+  return bulunan.map(({ sube, an, az }) => ({
+    tur: "magaza" as const,
+    subeId: sube.id,
+    subeAdi: sube.name,
+    ulke: sube.country ?? null,
+    sayi: az.length,
+    adlar: az.slice(0, HABER_ADI).map((r) => adi.get(r.id) ?? `#${r.id}`),
+    yas: an.toISOString(),
+    anahtar: haberAnahtari(durumlar.get(sube.id)!, az.map((r) => r.id)),
+  }));
+}
+
+/** Asistanın stok yanıtı: kasanın son gerçek özetinde az kalan ürünler, en azdan çoğa; özet yoksa `an` null */
+export interface MagazaAzListesi {
+  an: string | null;
+  urunler: { ad: string; kalan: number; esik: number }[];
+}
+
+// dışa açık: çağıran (asistanın stok aracı) stok.onay'ı ve şubenin kilidini denetlemiştir
+export async function magazaAzListesi(db: DB, subeId: string): Promise<MagazaAzListesi> {
+  const o = s.magazaStokOzetleri;
+  const [ozet] = await db
+    .select({ an: o.an, bakiyeler: o.bakiyeler })
+    .from(o)
+    .where(and(eq(o.branchId, subeId), eq(o.egitim, false)));
+  if (!ozet) return { an: null, urunler: [] };
+  const az = await azSatirlari(db, subeId, ozet.bakiyeler);
+  const adi = await urunAdlari(db, az);
+  return { an: ozet.an.toISOString(), urunler: az.map((r) => ({ ad: adi.get(r.id) ?? `#${r.id}`, kalan: r.miktar, esik: r.azEsigi })) };
 }
 
 /**

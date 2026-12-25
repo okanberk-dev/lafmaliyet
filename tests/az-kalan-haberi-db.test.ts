@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
@@ -310,8 +310,13 @@ describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALA
     const ekler = await loadDigestExtras("2026-12-15", { preview: true });
     assert.equal("azKalan" in ekler.extras && ekler.extras.azKalan != null, false);
     const govde = (e: Parameters<typeof renderDigest>[5]) => JSON.stringify(renderDigest([], "2026-12-15", null, null, null, e));
-    const { azKalan: _, ...eski } = ekler.extras;
-    assert.equal(govde(ekler.extras), govde(eski));
+    assert.equal(govde(ekler.extras), govde({ ...ekler.extras, azKalan: undefined }));
   });
 
+  test("asistanın listesi: aynı ürünler, en azdan çoğa, özetin anıyla; özeti olmayan mağazada an yok", async () => {
+    const { magazaAzListesi } = await import("../src/server/perakende/az-kalan-haberi");
+    const an = await ozet({ havlu: 2, perde: 9, tabak: 1, kase: 0 });
+    assert.deepEqual(await magazaAzListesi(db, "nairobi"), { an: an.toISOString(), urunler: [{ ad: "Sample Towel", kalan: 2, esik: 3 }, { ad: "Sample Curtain", kalan: 9, esik: 10 }] });
+    assert.deepEqual(await magazaAzListesi(db, "stoksuz"), { an: null, urunler: [] });
+  });
 });

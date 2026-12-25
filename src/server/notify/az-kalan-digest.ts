@@ -2,7 +2,7 @@ import "server-only";
 
 import { inArray } from "drizzle-orm";
 
-import { haberGunlukAnahtari, haberKutusu, type AzKalanHaberi } from "@/lib/az-kalan-haberi";
+import { haberGunlukAnahtari, haberKutusu } from "@/lib/az-kalan-haberi";
 import { branchFeatures } from "@/lib/branch-features";
 import { ALL_BRANCHES, kapsamIcerir } from "@/lib/branches";
 import { magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
@@ -30,9 +30,8 @@ export async function loadAzKalanDigest(ctx: Omit<DigestExtraCtx, "preview">, db
       subeler.filter((b) => magazaEkraniAcik(branchFeatures(b), b)),
     ),
   ]);
-  // Mağazanın yanıtındaki satırlar (miktar) e-postaya taşınmaz
   const sira = new Map(subeler.map((b, i) => [b.id, i]));
-  const haberler: AzKalanHaberi[] = [...defterler, ...magazalar.map(({ satirlar: _, ...h }) => h)].sort((a, b) => sira.get(a.subeId)! - sira.get(b.subeId)!);
+  const haberler = [...defterler, ...magazalar].sort((a, b) => sira.get(a.subeId)! - sira.get(b.subeId)!);
   if (!haberler.length) return null;
   const adli = haberler.map((h) => ({ h, key: (ctx.logKey ?? ((k: string) => k))(haberGunlukAnahtari(h)) }));
   const giden = new Set((await db.select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, adli.map((x) => x.key)))).map((r) => r.key));

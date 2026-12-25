@@ -17,6 +17,7 @@ import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant
 import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
 import { loadPanelNotifications } from "@/server/actions/notifications";
 import { getCurrentUser } from "@/server/auth/dal";
+import { can } from "@/lib/roles";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { currentBranches, currentBranchScope, staffBranchLock } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -36,6 +37,7 @@ import { seciliPara } from "@/server/para";
 import { getDb, schema as s } from "@/server/db";
 import { loadAsilposCard } from "@/server/asilpos/status";
 import { loadSwitchDays } from "@/server/pos/tills";
+import { magazaAzListesi } from "@/server/perakende/az-kalan-haberi";
 import { loadShiftWeek, shiftsOn, todayShifts } from "@/server/vardiya/store";
 
 /*
@@ -184,8 +186,10 @@ export const assistantReads: ReadToolDeps & StockToolDeps = {
     const [user, scope, branches, lock] = await Promise.all([getCurrentUser(), currentBranchScope(), listBranches(), staffBranchLock()]);
     // yönetici-kapsamı: kapali asistan yolu şubelerle sınırlı yöneticiye kapalı (K12)
     if (!user || kapsamliMi(user)) throw new Error("Stok okuması oturum ister");
-    return { audience: stockLedgerAudience(user.role), lock, scope, branches };
+    return { audience: stockLedgerAudience(user.role), lock, scope, branches, magazaStogu: can(user.role, "stok.onay") };
   },
+  // Stok özeti'nin az kalan süzgeciyle aynı liste (kapıyı araç koyar: stok.onay ve şubenin kilidi)
+  magazaAzKalan: (branchId) => magazaAzListesi(getDb(), branchId),
   // Eldeki stok'un okuyucusu; mühür durumu yalnız yöneticinin dönem sorusunda (sayfanın kendisi gibi)
   ledger: (branchId, opts) => loadLedgerView(branchId, new Date(), { seal: opts.seal }),
   // Mal girişi sayfasının Son kayıtlar listesi; tutar yalnız yöneticiye (withAmount)
