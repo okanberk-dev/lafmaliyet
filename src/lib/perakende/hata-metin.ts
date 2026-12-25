@@ -372,6 +372,7 @@ export const magazaHata = katalog("mağaza hataları", {
         arsiv: (ad: string) => `Belgede arşivdeki ürün var (${ad}): önce ürünü arşivden geri alın ya da okutmayı geri alın`,
         kesirli: (ad: string) => `Belgede adetle sayılmayan ürün var (${ad}): okutmasını geri alın`,
         sigmaz: `Belge ${SIGMAZ_TR}: iki belgeye bölün`,
+        bolumYanitsiz: "Hangi bölümden aldığınızı söylemediğiniz ürün var: bölümünü seçin, bilmiyorsanız Bilmiyorum'a dokunun. Bu seçenek görünmüyorsa sayfayı yenileyin",
       },
       dosya: {
         sayimDegisti: "Sayım ya da dosya önizlemeden sonra değişti: yeniden önizleyin",
@@ -693,6 +694,7 @@ export const magazaHata = katalog("mağaza hataları", {
         arsiv: (ad) => `An archived product is included (${ad}): restore it from the archive or undo the scan`,
         kesirli: (ad) => `A product isn't counted in units (${ad}): undo its scan`,
         sigmaz: `The document is ${SIGMAZ_EN}: split it in two`,
+        bolumYanitsiz: "You haven't said which section some products came from: choose the section, or tap I don't know. If you can't see that option, reload the page",
       },
       dosya: {
         sayimDegisti: "The count or the file changed after the preview: preview again",

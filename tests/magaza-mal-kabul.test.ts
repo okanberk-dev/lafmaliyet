@@ -20,6 +20,7 @@ import { NAV_FOOTER, NAV_GROUPS, paletSayfalari, screenFeatureOn } from "../src/
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { fisAltSatiri, transferYonu } from "../src/app/panel/magaza/_fis/ortak";
+import { magazaHata } from "../src/lib/perakende/hata-metin";
 import {
   ayniBelgeNolar,
   FIS_TURLERI,
@@ -301,6 +302,11 @@ test("depo transferi: yol, alt satırda yerler (Mağaza şubenin dilinde), kayna
   const en = fisMetinleri("en");
   assert.equal(tr.kaynakUyarisi(2, "21 Ara 10:00"), "Kaynakta bilinen adetten fazlası aktarılıyor (2 ürün). Kasanın 21 Ara 10:00 tarihli bildirimine göre; transfer yine de tamamlanabilir");
   assert.equal(en.kaynakUyarisi(2, "21 Dec 10:00"), "More than the last known quantity at the source is being moved (2 products). Based on the till's report from 21 Dec 10:00; you can still complete the transfer");
+  // Bölüm sorusunun reddi: eski sekme veri katmanının cümlesini, yeni sekme kendi kodunun metnini gösterir
+  assert.deepEqual(fisEylemHatasi(magazaHata.tr.belge.tamamla.bolumYanitsiz), { kod: "bolum_yanitsiz" });
+  assert.deepEqual(fisEylemHatasi(magazaHata.en.belge.tamamla.bolumYanitsiz), { kod: "bolum_yanitsiz" });
+  assert.match(tr.hata({ kod: "bolum_yanitsiz" }, "transfer"), /Bilmiyorum/);
+  assert.match(en.hata({ kod: "bolum_yanitsiz" }, "cikis"), /I don't know/);
   // Personelin uyarısı: kaynağa bakması söylenir, sayı ve ürün geçmez
   assert.match(tr.kaynagaBak, /kaynağı kontrol edin/);
   assert.match(en.kaynagaBak, /Check the source/);
@@ -323,7 +329,7 @@ test("depo transferi: yol, alt satırda yerler (Mağaza şubenin dilinde), kayna
   // Personelin önizleme yanıtında kaynak uyarısı yok (veri katmanı); pencere yalnız gelirse çizer
   assert.match(read("src/components/magaza/fis-tamamla.tsx"), /veri\.kaynakUyarisi \? \(/);
   assert.match(read("src/components/magaza/fis-tamamla.tsx"), /veri\.kaynagaBak \? \(/);
-  assert.match(read("src/components/magaza/fis-tamamla.tsx"), /stokBelgesiniTamamla\(belgeId, surum, veri\?\.dosyaOlayi\)/, "pencerenin gördüğü dosyalarla gider");
+  assert.match(read("src/components/magaza/fis-tamamla.tsx"), /stokBelgesiniTamamla\(belgeId, surum, veri\?\.dosyaOlayi, /, "pencerenin gördüğü dosyalarla gider");
   assert.match(read("src/server/perakende/stok-belgesi.ts"), /if \(tur === "transfer" && beklenenGorur\(kisi\.role\)\) onizleme\.kaynakUyarisi = /);
 });
 
@@ -474,7 +480,7 @@ test("Tamamla: gönderilmemiş okutma varken fişte ek onay; sayımın 'yine de 
   assert.equal(gecKalanOnayiGerekir({ geride: 0, yerel: 2 }), true);
   const src = read("src/components/magaza/fis-tamamla.tsx");
   assert.match(src, /<OkutanCihazlar [^>]*geriKalanNotu=\{null\}/);
-  assert.match(src, /disabled=\{!veri \|\| engelli \|\| bekliyor \|\| \(gecKalan && !gecKalanBiliniyor\)\}/);
+  assert.match(src, /disabled=\{!veri \|\| engelli \|\| yanitsiz > 0 \|\| bekliyor \|\| \(gecKalan && !gecKalanBiliniyor\)\}/);
   assert.match(src, /fm\.gecKalanNotu/);
   // Sayımın Bitir'i eski notla (varsayılan)
   assert.match(read("src/components/magaza/sayim-bitir.tsx"), /<OkutanCihazlar veri=\{veri\} kisiId=\{kisiId\} dil=\{dil\} \/>/);

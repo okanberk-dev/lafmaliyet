@@ -404,6 +404,8 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "bos":
         case "okutma_yok":
           return "Henüz okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin";
+        case "bolum_yanitsiz":
+          return "Hangi bölümden aldığınızı söylemediğiniz ürün var: bölümünü seçin, bilmiyorsanız Bilmiyorum'a dokunun";
         case "cok_satir":
           return "Belge 12.000 ürünü aşıyor: iki belgeye bölün";
         case "kesirli":
@@ -696,6 +698,8 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "bos":
         case "okutma_yok":
           return "Nothing has been scanned yet: scan first, or cancel the document";
+        case "bolum_yanitsiz":
+          return "You haven't said which section some products came from: choose the section, or tap I don't know";
         case "cok_satir":
           return "The document has more than 12,000 products: split it in two";
         case "kesirli":

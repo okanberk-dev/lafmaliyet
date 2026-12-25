@@ -29,27 +29,27 @@ bildirimdeki bildirimden bildirimi bildiriminde bildirimine bildiriminin bildiri
 bildirimlere bildirimleri bildirimlerim bildirin bildirir bildirmedi bildirmediniz bilen bilerek bilgi bilgiler
 bilgileri bilgilerinden bilgilerine bilgilerini bilgileriniz bilgilerle bilgisayar bilgisayara bilgisayarda
 bilgisayardaki bilgisayardan bilgisi bilgisinde bilgisinden bilgisini bilgisiyle bilgiyle bilinen bilinenler
-bilinir biliniyor bilinmeyen bilinmez bilinmiyor bilinmiyorsa biliyor biliyorum bilmece bilmek bilmiyor binlik
-bir biraz birazdan birbirini birbirinin birden birebir biri birikimli birim birimde birimdeki birimi biriminde
-birimine birimini birimiyle birimle birimli birinden birine birini biriyle birlikte biten bitenler biter bitime
-bitince bitip bitir bitirdi bitirdikten bitirebilirsiniz bitirildi bitirilebilir bitirilemez bitirilen
-bitiriliyor bitirilmedi bitirilmez bitirilsin bitirin bitirince bitirip bitirirseniz bitirmeden bitirmesini
-bitirmeyin bitiyor bitki bitmedi bitmek bitmeli bitsin bitti bittikten bittiyse borca borcu borcumuz borcundan
-bordro bordrodaki bordrodan bordronun bordrosu bordrosuyla bordroya bordroyu boy boyda boylar boylarda boyluda
-boyu boyunca boyunu bozar bozuk bozulan bozuldu bozulsa bu bul buldu bulgu bulgular bulgularda bulguyu bulmak
-bulun bulunamayan bulunan bulundu bulunmayan bulunsun bulunulan bulunur bulur bulut buluta bulutta buluttan
-buna bundan bunlar bunlara bunlardan bunlarla bunu bunun bununla burada buradaki buradakiler buradakinden
-buradan buraya buz cadde cift cihaz cihaza cihazda cihazdaki cihazdan cihazlar cihazlara cihazlarda
-cihazlardaki cins ciro ciroda cirodaki cirodan cironun cirosu cirosudur cirosuna cirosunda cirosundan cirosunu
-cirosunun cirosuyla ciroya ciroyla ciroyu cmt cum cuma cumartesi da daha dahil dahildir dahilse daire dairesi
-daki dakika dakikada dakikaya damga dan davet davetlisiniz dayanak dayanan de dedi dediniz defter defterde
-defterdeki defterdekinden deftere defteri defterin defterinde defterine defterini deger dek deki dekontundaki
-demektir demeli demeniz demiyorsa demoda demosunun demoyu den dene deneme denemeleri denemeniz denemesi
-denemeydi denemeyi denen denendi denene denenecek denenir deneniyor denenler denenmeyecek dener denetim
-denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor denetlenir denetleniyor denetlenmedi denetler
-denetleyin denetleyip deneyebilirsiniz deneyecek deneyin denince denk departman depo depoda depodaki
-depodakinden depodan depolar deponun deposu depoya depoyu der derbi derece derecesinde derin derleme
-derlenemedi destek destekle desteklemiyor desteklenmiyor deterjan devam devir devirden devirle devirler
+bilinir biliniyor bilinmeyen bilinmez bilinmiyor bilinmiyorsa biliyor biliyorum bilmece bilmek bilmiyor
+bilmiyorum binlik bir biraz birazdan birbirini birbirinin birden birebir biri birikimli birim birimde birimdeki
+birimi biriminde birimine birimini birimiyle birimle birimli birinden birine birini biriyle birlikte biten
+bitenler biter bitime bitince bitip bitir bitirdi bitirdikten bitirebilirsiniz bitirildi bitirilebilir
+bitirilemez bitirilen bitiriliyor bitirilmedi bitirilmez bitirilsin bitirin bitirince bitirip bitirirseniz
+bitirmeden bitirmesini bitirmeyin bitiyor bitki bitmedi bitmek bitmeli bitsin bitti bittikten bittiyse borca
+borcu borcumuz borcundan bordro bordrodaki bordrodan bordronun bordrosu bordrosuyla bordroya bordroyu boy boyda
+boylar boylarda boyluda boyu boyunca boyunu bozar bozuk bozulan bozuldu bozulsa bu bul buldu bulgu bulgular
+bulgularda bulguyu bulmak bulun bulunamayan bulunan bulundu bulunmayan bulunsun bulunulan bulunur bulur bulut
+buluta bulutta buluttan buna bundan bunlar bunlara bunlardan bunlarla bunu bunun bununla burada buradaki
+buradakiler buradakinden buradan buraya buz cadde cift cihaz cihaza cihazda cihazdaki cihazdan cihazlar
+cihazlara cihazlarda cihazlardaki cins ciro ciroda cirodaki cirodan cironun cirosu cirosudur cirosuna cirosunda
+cirosundan cirosunu cirosunun cirosuyla ciroya ciroyla ciroyu cmt cum cuma cumartesi da daha dahil dahildir
+dahilse daire dairesi daki dakika dakikada dakikaya damga dan davet davetlisiniz dayanak dayanan de dedi
+dediniz defter defterde defterdeki defterdekinden deftere defteri defterin defterinde defterine defterini deger
+dek deki dekontundaki demektir demeli demeniz demiyorsa demoda demosunun demoyu den dene deneme denemeleri
+denemeniz denemesi denemeydi denemeyi denen denendi denene denenecek denenir deneniyor denenler denenmeyecek
+dener denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor denetlenir denetleniyor
+denetlenmedi denetler denetleyin denetleyip deneyebilirsiniz deneyecek deneyin denince denk departman depo
+depoda depodaki depodakinden depodan depolar deponun deposu depoya depoyu der derbi derece derecesinde derin
+derleme derlenemedi destek destekle desteklemiyor desteklenmiyor deterjan devam devir devirden devirle devirler
 devirleri devirlerin devirlerinde devralan devralma devredecek devreden devrederken devredildiyse devredilmez
 devret devretti devri devrindeki devrinden devrine devriyle deyin deyince dezenfekte dikkat dikkatinizi dil
 dilde dili dilim dilimi dilimleri dilimlik dilinde dilini dinlemeyi dinliyor dir diske diye diyebilir

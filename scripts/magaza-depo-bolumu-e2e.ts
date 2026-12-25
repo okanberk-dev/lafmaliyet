@@ -9,7 +9,8 @@
  * 3. Bağlantı kesikken okutur: seçili bölüm okutmayla kuyrukta durur, bağlantı gelince o bölüme yazılır.
  * 4. Yanlış bölümde okutulanların hepsi "Move to another section" ile, tek okutma "Change section" ile değişir.
  * 5. Tamamlanır, kasa uygular: Ürün bul ve Stok özeti bölümleri yazar, toplam deponun miktarıdır; bölüm süzgeci adreste durur.
- * 6. Müdür stok çıkışında bölüm seçmeden okutur: Tamamla penceresi "Which section did you take it from?" sorar, yanıt yazılır.
+ * 6. Müdür stok çıkışında bölüm seçmeden okutur: Tamamla penceresi "Which section did you take it from?" sorar, yanıtlanmadan
+ *    tamamlanmaz ("I don't know" da yanıttır), seçilen bölüm yazılır.
  * 7. Depo sayımı: personel tek bölümde sayar; ekranda uyarı, bitişte okutulmayan bölümün yalnız adı. Kasanın farkından sonra müdür
  *    sıfırlanacak bölümü adediyle görür, kutuyu işaretlemeden onaylayamaz; uygulanınca dağılım sayılandır.
  * 8. Türkçe mağazada (320 px) aynı ekranlar Türkçe; bölümü olmayan depoda okutma ekranında ve kamerada bölüm düğmesi yok.
@@ -498,9 +499,14 @@ async function main() {
     await m.s.waitForSelector("[data-bolum-sorulari]", { timeout: 15_000 });
     denetle(/Which section did you take it from\?/.test(await metinOf(m.s, "[data-bolum-sorulari]")), "Tamamla sorar");
     await ekran(m.s, "tamamla-sorusu-1280");
+    // Yanıtsız soruyla tamamlanmaz; "I don't know" yanıttır, sonra bölüm seçilebilir
+    const onayKapali = () => m.s.evaluate(() => (document.querySelector("[data-tamamla-onay]") as HTMLButtonElement | null)?.disabled ?? null);
+    denetle((await onayKapali()) === true && /1 product still needs an answer/.test(await metinOf(m.s, "[data-bolum-yanit-bekleyen]")), "yanıtsız soruyla düğme kapalı ve nedeni yazar");
+    await m.s.click("[data-bolum-bilmiyorum]");
+    denetle((await onayKapali()) === false && !(await varMi(m.s, "[data-bolum-yanit-bekleyen]")), "Bilmiyorum denince düğme açılır");
     // Yanlış düğmeye basıldı: pencerede düzeltilir
     await m.s.click(`[data-bolum-yanit-secenegi='${a2}']`);
-    await m.s.waitForSelector("[data-bolum-yaniti]", { timeout: 15_000 });
+    await m.s.waitForSelector(`[data-bolum-yaniti='${a2}']`, { timeout: 15_000 });
     const duzeltilir = await varMi(m.s, `[data-bolum-yanit-secenegi='${a10}']`);
     denetle(duzeltilir, "yanıttan sonra bölüm düğmeleri durur");
     if (duzeltilir) {

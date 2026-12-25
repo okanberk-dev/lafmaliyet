@@ -1378,9 +1378,10 @@ export async function sayimiBitir(kisi: StokKisisi, belgeId: number, db: DB = ge
  * Ekran belgenin gördüğü sürümünü verirse (KP-49) ve belge o arada değiştiyse "Belge değişti, yeniden yükleyin". Okutma, dosya ve
  * dosyanın geri alınması sürümü değiştirmez; dosya bir gelişin tamamını birden değiştirdiği için pencerenin gördüğü dosya
  * olaylarının sayısı da (`beklenenDosyaOlayi`; önizlemenin `dosyaOlayi`'sı, yalnız mal kabul) tutmalıdır. Telefonun okutması bu
- * sayıya girmez
+ * sayıya girmez. Depodan alınan belgede bu kişiye sorulan "Hangi bölümden aldınız?" (`bolumSorulariOf`, önizlemenin aynısı) yanıtsız
+ * kalmaz: bölüm seçilince soru kapanır, "Bilmiyorum" denen ürünler `bolumuBilinmeyen`'le gelir
  */
-export async function belgeyiTamamla(kisi: StokKisisi, belgeId: number, db: DB = getDb(), beklenenSurum?: number | null, beklenenDosyaOlayi?: number | null): Promise<EylemSonucu> {
+export async function belgeyiTamamla(kisi: StokKisisi, belgeId: number, db: DB = getDb(), beklenenSurum?: number | null, beklenenDosyaOlayi?: number | null, bolumuBilinmeyen?: readonly number[] | null): Promise<EylemSonucu> {
   kisiKapisi(kisi, "stok.say");
   const { belge } = await belgeKapisi(db, kisi, belgeId, true);
   const sonuc = await db.transaction(async (tx) => {
@@ -1388,6 +1389,8 @@ export async function belgeyiTamamla(kisi: StokKisisi, belgeId: number, db: DB =
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     const g = gecisDenetle(kisi, "tamamla", b, beklenenSurum);
     if (b.tur === "mal_kabul" && beklenenDosyaOlayi != null && (await dosyaOlayiSayisi(tx, b.id)) !== beklenenDosyaOlayi) throw new UserError(BELGE_DEGISTI);
+    // Son eşlemeden önce sorulur: pencerenin gösterdiği sorularla aynı
+    const sorular = b.depoId !== null && bolumdenAliyorMu(b) ? await bolumSorulariOf(tx, kisi, b, b.depoId) : [];
     await bekleyenOkutmalariBagla(tx, kisi, b.branchId, [b]);
     const depoAd = await depoluBelgeKapisi(tx, sube, b);
     const bilinmeyen = await bilinmeyenSayisi(tx, b.id);
@@ -1398,6 +1401,7 @@ export async function belgeyiTamamla(kisi: StokKisisi, belgeId: number, db: DB =
     const satirlar = await tamamlamaSatirlari(tx, b.id);
     const [engel] = tamamlamaEngelleri({ bilinmeyen: 0, satirlar });
     if (engel) throw new UserError(tamamlamaEngeliMetni(engel));
+    if (sorular.some((x) => !bolumuBilinmeyen?.includes(x.urunId))) throw new UserError(magazaHata.tr.belge.tamamla.bolumYanitsiz);
     const ys = await yeniSurumle(tx, b.branchId);
     const surum = ys.surum;
     const an = new Date();
@@ -1407,7 +1411,7 @@ export async function belgeyiTamamla(kisi: StokKisisi, belgeId: number, db: DB =
       .where(eq(s.magazaStokBelgeleri.id, b.id));
     if (await kasayaSigmazMi(tx, b.id)) throw new UserError(magazaHata.tr.belge.tamamla.sigmaz);
     const adet = satirlar.reduce((t, x) => t + x.sayilan, 0);
-    await gecmiseYaz(tx, kisi, b.branchId, `${TUR_ADI[b.tur as BelgeTuru]} tamamlandı`, `${belgeEtiketi(b)}: ${tamamlamaEki(b, depoAd)}; ${satirlar.length} kalem, ${adet} adet`);
+    await gecmiseYaz(tx, kisi, b.branchId, `${TUR_ADI[b.tur as BelgeTuru]} tamamlandı`, `${belgeEtiketi(b)}: ${tamamlamaEki(b, depoAd)}; ${satirlar.length} kalem, ${adet} adet${sorular.length ? `; ${sorular.length} ürünün bölümü bilinmiyor` : ""}`);
     return { id: b.id, durum: g.hedef, surum };
   });
   return kasaUyarisiyla(db, belge.branchId, sonuc);
@@ -2482,7 +2486,7 @@ export interface KaynakUyarisi {
 }
 
 /** Depodan alınan belgede bölümü sorulacak ürünler (`TamamlamaOnizlemesi.bolumSorulari`), ada göre */
-async function bolumSorulariOf(db: DB, kisi: StokKisisi, b: Belge, depoId: number): Promise<BolumSorusu[]> {
+async function bolumSorulariOf(db: Exec, kisi: StokKisisi, b: Belge, depoId: number): Promise<BolumSorusu[]> {
   const bolumler = await depolarinBolumleri(db, b.branchId, [depoId]);
   if (bolumler.length < 2) return [];
   const bolumsuz = new Map((await belgeBolumOkutmalari(db, b.id)).filter((x) => x.bolumId === null && x.adet > 0).map((x) => [x.urunId, x.adet]));
